@@ -32,6 +32,10 @@ export function partGeometry(p: Part): THREE.BufferGeometry {
   else g = new THREE.BoxGeometry(...p.s)
   if (p.rot) g.rotateX(p.rot)
   g.translate(...p.o)
+  if (p.xf) {   // M266: one twin placed on its own (twins-place.ts xfPoint applies the same order)
+    const { pivot: v, offset: d } = p.xf
+    g.translate(-v[0], -v[1], -v[2]); g.rotateZ(p.xf.roll); g.rotateX(p.xf.pitch); g.rotateY(p.xf.yaw); g.translate(v[0] + d[0], v[1] + d[1], v[2] + d[2])
+  }
   if (g.index) { const f = g.toNonIndexed(); g.dispose(); g = f }
   return g
 }

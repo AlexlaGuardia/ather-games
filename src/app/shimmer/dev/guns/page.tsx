@@ -13,7 +13,7 @@
  * full aim gives way to the scope ring, drawn here as in the game.
  */
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { FpGun, ScopeRing, VM, GUN_DEFAULTS, setGunTune, resetGunTune, loadGunTune, selectGunTune, defaultsFor, dialedGun, rhythmDefaultsFor, previewGunModel, todayModelOf, setRhythm, noteCycle, type FpGunApi, type GunTune } from '../../open/shared/fp-gun'
 import { RHYTHM_DIALS, burstCycle, holdGun, stepGun, type GunState, type RangeGun } from '../../open/shared/gunplay'
@@ -25,6 +25,7 @@ import { SoundBench } from './sound-bench'
 import { BUILD_DIALS, bakedBuild, BENCH_KITS, builtModel, hasSocket, hasStock, isBenchKit, sightFor, loadBuilds, saveBuild, type GunBuild, type BuildKey, type BenchKitId } from '../../open/shared/gun-build'
 import { BENCH_GUNS, BENCH_ONLY_GUNS, STAT_DIALS, benchGun, heldDps, loadStats, saveStats, type GunStats, type StatKey } from '../../open/shared/gun-bench'
 import { CompareStrip } from './compare'
+import { TWIN_DIALS, loadTwinsPlace, saveTwinsPlace, placeTwins, twinCentres, cleanTwinsPlace, TWINS_PLACE_BAKED, type TwinsPlace } from '../../open/shared/twins-place'
 
 type Preview = 'hip' | 'aim' | 'run' | 'fire'
 const PREVIEWS: { id: Preview; label: string }[] = [{ id: 'hip', label: 'Hip' }, { id: 'aim', label: 'Aim' }, { id: 'run', label: 'Run' }, { id: 'fire', label: 'Fire' }]
@@ -118,7 +119,14 @@ export default function GunTuner() {
   useEffect(() => { setBuilds(loadBuilds()) }, [])
   const build = kit ? builds[kit.id] ?? bakedBuild(kit.id) : bakedBuild('twins')   // M265: a gun starts on its baked build (Alex's bench)
   const setBuild = (b: GunBuild | null) => { if (kit) setBuilds(saveBuild(kit.id, b)) }
-  const built = kit ? builtModel(kit.id, kitSight, build) : null
+  // M266 (Alex 11-28): the Twins' per-gun placement (twins-place.ts), this browser's, loaded after mount
+  const [place, setPlaceState] = useState<TwinsPlace>(() => cleanTwinsPlace(null))
+  useEffect(() => { setPlaceState(loadTwinsPlace()) }, [])
+  const setPlace = (p: TwinsPlace | null) => setPlaceState(saveTwinsPlace(p))
+  const raw = kit ? builtModel(kit.id, kitSight, build) : null
+  const placeSig = JSON.stringify(place)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const built = useMemo(() => (raw && kit?.id === 'twins' ? placeTwins(raw, place, build.scale * build.width) : raw), [raw, placeSig])
   useEffect(() => {
     if (!v2 || !built) return
     previewGunModel(v2.id, built, v2.hold); bump(n => n + 1)
@@ -135,12 +143,13 @@ export default function GunTuner() {
   const setStat = (k: StatKey | null, v?: number) => setStats(saveStats(row.id, k ? { ...(stats[row.id] ?? {}), [k]: v } : null))
   // per gun (11-19): picking a gun loads ITS numbers into the sliders
   useEffect(() => { selectGunTune(gunId); bump(n => n + 1) }, [gunId])
-  const values = () => JSON.stringify({ gun: gunId, ...Object.fromEntries(Object.keys(GUN_DEFAULTS).map(k => [k, VM[k as keyof GunTune]])), ...(gun.burst > 1 ? { BURST_GAP: gun.burstGap, BURST_DELAY: gun.fireCd } : { FIRE_INTERVAL: gun.fireCd }), ...(kit ? { BUILD: build } : {}), ...(stats[gunId] ? { STATS: stats[gunId] } : {}) })
+  const values = () => JSON.stringify({ gun: gunId, ...Object.fromEntries(Object.keys(GUN_DEFAULTS).map(k => [k, VM[k as keyof GunTune]])), ...(gun.burst > 1 ? { BURST_GAP: gun.burstGap, BURST_DELAY: gun.fireCd } : { FIRE_INTERVAL: gun.fireCd }), ...(kit ? { BUILD: build } : {}), ...(gunId === 'twins' ? { TWINS_PLACE: place } : {}), ...(stats[gunId] ? { STATS: stats[gunId] } : {}) })
   useEffect(() => {   // M150 s5: what the bench shows, for the prod check (scripts/m150-bench-sliders-check.mts)
     const zs = built ? built.parts.flatMap(p => (p.shape === 'poly' && p.axis !== 'z' ? p.pts!.map(q => q[0]) : [p.o[2] - (p.shape === 'plate' ? 0 : p.s[2] / 2)])) : []
     ;(window as unknown as { __gunBench?: unknown }).__gunBench = { id: gun.id, damage: gun.damage, crit: gun.crit, pellets: gun.pellets, burst: gun.burst, projSpeed: gun.projSpeed, charge: gun.charge ?? 0,
       clip: gun.clip, reloadTime: gun.reloadTime, fireCd: gun.fireCd, dps: heldDps(gun), parts: built?.parts.length ?? 0, front: zs.length ? Math.min(...zs) : 0, back: zs.length ? Math.max(...zs) : 0,
-      top: built?.top ?? 0, grip: built?.grip ?? null, preview: !!v2, burstGap: gun.burstGap, vm: { ...VM }, build: kit ? { ...build } : null }   // M265: the hold + build too
+      top: built?.top ?? 0, grip: built?.grip ?? null, preview: !!v2, burstGap: gun.burstGap, vm: { ...VM }, build: kit ? { ...build } : null,
+      twins: gunId === 'twins' && built ? { place: JSON.parse(placeSig), centres: twinCentres(built), grip: built.grip, fore: built.fore } : null }   // M266   // M265: the hold + build too
   })
   const base = rhythmDefaultsFor(row)   // M197: what the dials read with nobody's moves (the row, under any baked rhythm)
   const dials = gun.burst > 1
@@ -183,6 +192,21 @@ export default function GunTuner() {
           {PREVIEWS.map(p => <button key={p.id} data-preview={p.id} onClick={() => setPreview(p.id)} style={{ ...chip, opacity: preview === p.id ? 1 : 0.45 }}>{p.label}</button>)}
           <button onClick={() => setPaused(!paused)} style={{ ...chip, opacity: paused ? 1 : 0.45 }}>{paused ? 'Paused' : 'Pause'}</button>
         </div>
+        {gunId === 'twins' && (['left', 'right'] as const).map(side => (
+          <section key={side} data-twin={side} style={{ marginBottom: 12 }}>
+            <span className="gx-label" style={{ fontSize: 10, letterSpacing: '0.14em', textTransform: 'uppercase', color: '#c8b98a' }}>{side === 'left' ? 'Left gun' : 'Right gun'}</span>
+            <span style={{ fontSize: 10, color: '#8b8598', marginLeft: 6 }}>placement: saved to this browser</span>
+            {TWIN_DIALS.map(d => (
+              <label key={d.k} style={{ display: 'grid', gridTemplateColumns: '92px 1fr 46px', gap: 6, alignItems: 'center', fontSize: 11, marginTop: 4 }}>
+                <span style={{ color: '#b5afc2' }}>{d.label}</span>
+                <input type="range" data-twin-knob={`${side}.${d.k}`} min={d.min} max={d.max} step={d.step} value={place[side][d.k]}
+                  onChange={e => setPlace({ ...place, [side]: { ...place[side], [d.k]: Number(e.target.value) } })} />
+                <span data-twin-val={`${side}.${d.k}`} style={{ fontVariantNumeric: 'tabular-nums', textAlign: 'right', color: place[side][d.k] === TWINS_PLACE_BAKED[side][d.k] ? '#8b8598' : '#e8b04a' }}>{place[side][d.k].toFixed(3)}</span>
+              </label>
+            ))}
+            <button data-twin-reset={side} style={{ ...chip, marginTop: 6 }} onClick={() => setPlace({ ...place, [side]: { ...TWINS_PLACE_BAKED[side] } })}>Reset {side} gun</button>
+          </section>
+        ))}
           <section data-rhythm style={{ marginBottom: 12 }}>
             <button onClick={() => setPreview('fire')} style={{ all: 'unset', cursor: 'pointer', display: 'block' }}>
               <span className="gx-label" style={{ fontSize: 10, letterSpacing: '0.14em', textTransform: 'uppercase', color: preview === 'fire' ? '#e8b04a' : '#c8b98a' }}>{gun.burst > 1 ? 'Burst' : 'Fire rate'}</span>

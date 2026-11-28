@@ -6,7 +6,11 @@
 // Charred 68.5 / 133.7; the lines below keep the M245 wording): a Shambler spawns at 150 hp; the Lance hits
 // 108 body / 216 head (head = body x 2.0, NO headKill rule): its HEADSHOT drops the full 150 Shambler in one only because 216 > 150,
 // its body shot does not (150 -> 42); the Charred Rifle hits 77 body / 154 head (150 -> 73). 0 page errors. Shots to --out.
-//   OWNER_KEY=... npx tsx scripts/m150-bench-sliders-check.mts [--url https://ather.games] [--out docs/looks/guns-2026-11-27b] [--only bench|live]
+// C) M266 TWINS (owner, desktop 1280, --only twins or with bench): a LEFT gun and a RIGHT gun placement section, six dials each
+// (x / y / z / yaw / pitch / roll); untouched = the pair as before; a left dial moves only the left gun and a right dial only the
+// right (window.__gunBench.twins.centres), the model redraws, saved to open:twins-place.v1, Copy values carries TWINS_PLACE {left,
+// right}; a reload keeps both; reset per gun forgets it.
+//   OWNER_KEY=... npx tsx scripts/m150-bench-sliders-check.mts [--url https://ather.games] [--out docs/looks/guns-2026-11-27b] [--only bench|live|twins]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
 import { dismissStartCard } from './lib/start-card.mts'
@@ -86,6 +90,55 @@ async function bench() {
   await p.close()
 }
 
+// ── C: M266, each twin placed on its own ──
+async function twins() {
+  const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 760 })
+  p.on('pageerror', e => errs.push('twins: ' + String(e).slice(0, 200)))
+  await p.evaluateOnNewDocument('window.__name = (f) => f')
+  const KEY = process.env.OWNER_KEY; if (!KEY) { say(false, 'OWNER_KEY not set'); return }
+  await p.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'load', timeout: 120000 })
+  const load = async () => {
+    await p.goto(`${url}/shimmer/dev/guns?gun=twins&preview=hip`, { waitUntil: 'load', timeout: 240000 })
+    await p.waitForFunction(() => !!(window as any).__fpGun?.key() && !!(window as any).__gunBench?.twins, { timeout: 240000 })
+    await sleep(1200)
+  }
+  const set = (k: string, v: number) => p.evaluate((k, v) => {
+    const el = document.querySelector(`[data-twin-knob="${k}"]`) as HTMLInputElement | null; if (!el) return false
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, String(v)); el.dispatchEvent(new Event('input', { bubbles: true })); return true
+  }, k, v)
+  const read = () => p.evaluate(() => ({ t: (window as any).__gunBench.twins as { place: any; centres: { left: number[]; right: number[] }; grip: number[]; fore: number[] }, key: (window as any).__fpGun.key() as string,
+    knobs: [...document.querySelectorAll('[data-twin-knob]')].map(e => e.getAttribute('data-twin-knob')!),
+    saved: localStorage.getItem('open:twins-place.v1'), values: document.querySelector('[data-values]')?.textContent ?? '' }))
+  const same = (a: number[], b: number[]) => a.every((v, i) => Math.abs(v - b[i]) < 1e-6)
+  await p.evaluate(() => localStorage.removeItem('open:twins-place.v1'))
+  await load(); let r = await read()
+  const want = ['left', 'right'].flatMap(s => ['x', 'y', 'z', 'yaw', 'pitch', 'roll'].map(k => `${s}.${k}`))
+  say(want.every(k => r.knobs.includes(k)) && r.knobs.length === 12, `twins: LEFT gun + RIGHT gun placement dials (${r.knobs.length}: ${r.knobs.join(',')})`)
+  const c0 = r.t.centres, k0 = r.key
+  say(r.saved === null && Object.values(r.t.place.left).every(v => v === 0) && Object.values(r.t.place.right).every(v => v === 0) && c0.left[0] < c0.right[0], `twins: untouched = the pair as before (left x ${c0.left[0]}, right x ${c0.right[0]})`)
+  await p.screenshot({ path: `${out}/m266-twins-before.png` })
+  // the LEFT gun: out to the left, a touch up, turned in
+  await set('left.x', -0.06); await set('left.y', 0.01); await set('left.yaw', 0.15); await sleep(600); r = await read()
+  say(r.t.centres.left[0] < c0.left[0] - 0.05 && same(r.t.centres.right, c0.right) && r.key !== k0, `twins: left dials move ONLY the left gun (left x ${c0.left[0]} -> ${r.t.centres.left[0]}, right stays ${r.t.centres.right[0]}), redrawn`)
+  const c1 = r.t.centres, k1 = r.key
+  // the RIGHT gun: out to the right, rolled
+  await set('right.x', 0.05); await set('right.roll', -0.3); await sleep(600); r = await read()
+  say(r.t.centres.right[0] > c1.right[0] + 0.03 && same(r.t.centres.left, c1.left) && r.key !== k1, `twins: right dials move ONLY the right gun (right x ${c1.right[0]} -> ${r.t.centres.right[0]}, left stays ${r.t.centres.left[0]}), redrawn`)
+  const gap = r.t.centres.right[0] - r.t.centres.left[0]
+  say(gap > c0.right[0] - c0.left[0] + 0.1, `twins: two separate guns (centre gap ${(c0.right[0] - c0.left[0]).toFixed(3)} -> ${gap.toFixed(3)} m)`)
+  await p.screenshot({ path: `${out}/m266-twins-placed.png` })
+  const sv = JSON.parse(r.saved ?? '{}'), cp = (() => { try { return JSON.parse(r.values).TWINS_PLACE } catch { return null } })()
+  say(sv.left?.x === -0.06 && sv.left?.yaw === 0.15 && sv.right?.x === 0.05 && sv.right?.roll === -0.3, `twins: saved to open:twins-place.v1 (${r.saved})`)
+  say(!!cp && cp.left.x === -0.06 && cp.left.y === 0.01 && cp.right.x === 0.05 && cp.right.roll === -0.3 && Object.keys(cp.left).length === 6 && Object.keys(cp.right).length === 6, `twins: Copy values carries both sets (TWINS_PLACE ${JSON.stringify(cp)})`)
+  const c2 = r.t.centres
+  await load(); r = await read()
+  say(same(r.t.centres.left, c2.left) && same(r.t.centres.right, c2.right) && r.t.place.right.roll === -0.3, 'twins: a reload keeps both guns where they were put')
+  await p.click('[data-twin-reset="left"]'); await sleep(600); r = await read()
+  say(same(r.t.centres.left, c0.left) && same(r.t.centres.right, c2.right) && JSON.parse(r.saved ?? '{}').left?.x === 0, 'twins: Reset left gun puts only the left back')
+  await p.evaluate(() => localStorage.removeItem('open:twins-place.v1'))
+  await p.close()
+}
+
 // ── B: LIVE, a fresh non-owner keeper at 390 ──
 const TUT = { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null }
 const LO = { v: 1, kael: true, vessels: [{ id: 'starter-bracelet', kind: 'bracelet', label: 'Bracelet', word: null }, { id: 'starter-glove', kind: 'glove', label: 'Glove', word: null }], tactical: 'starter-bracelet', signature: 'starter-glove' }
@@ -142,8 +195,9 @@ async function live(gunId: string) {
   await p.close()
 }
 try {
-  if (only !== 'live') await bench().catch(e => say(false, 'bench: ' + String(e).slice(0, 300)))
-  if (only !== 'bench') for (const id of ['lance', 'charred-rifle']) await live(id).catch(e => say(false, `live ${id}: ` + String(e).slice(0, 300)))
+  if (only !== 'live' && only !== 'twins') await bench().catch(e => say(false, 'bench: ' + String(e).slice(0, 300)))
+  if (only !== 'live') await twins().catch(e => say(false, 'twins: ' + String(e).slice(0, 300)))
+  if (only !== 'bench' && only !== 'twins') for (const id of ['lance', 'charred-rifle']) await live(id).catch(e => say(false, `live ${id}: ` + String(e).slice(0, 300)))
 } finally {
   say(errs.length === 0, `page errors: ${errs.slice(0, 4).join(' | ') || 0}`)
   console.log(bad ? 'FAIL' : 'ALL PASS'); await br.close(); process.exit(bad ? 1 : 0)

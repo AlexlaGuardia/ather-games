@@ -23,7 +23,10 @@ export type Part = { o: [number, number, number]; s: [number, number, number]; c
   /** M149, all optional (no model before it sets one). axis: which way a cyl / poly runs (cyl: z, poly: x). seg: a cyl's sides. end: a cyl's
    *  other diameter (its +axis end), or a poly's far (-z) end scale. rot: a turn about x. pts: a poly's outline ([z, y] along x, [x, y]
    *  along z), s[0] = its depth; bevel = its chamfer; hole = an outline cut through it. plate: s = w, h, flat, facing +z. */
-  axis?: 'x' | 'y' | 'z'; seg?: number; end?: number; rot?: number; pts?: [number, number][]; hole?: [number, number][]; bevel?: number }
+  axis?: 'x' | 'y' | 'z'; seg?: number; end?: number; rot?: number; pts?: [number, number][]; hole?: [number, number][]; bevel?: number
+  /** M266: a turn + move AFTER the part is placed (roll about z, pitch about x, yaw about y, about `pivot`, then `offset`): one gun of the
+   *  Twins pair placed on its own (twins-place.ts). Absent = none. */
+  xf?: { pivot: [number, number, number]; offset: [number, number, number]; yaw: number; pitch: number; roll: number } }
 export type Model = { parts: Part[]; grip: [number, number, number]; fore: [number, number, number]; top: number; sightZ: number; eye?: number; optic?: OpticId
   /** M149: one mesh per colour instead of one per part (cheap draw calls) */ merge?: boolean
   /** M149: how close the eye comes to this sight, as a share of the gun's own ADS_DIST dial (1 = the dial) */ adsK?: number
