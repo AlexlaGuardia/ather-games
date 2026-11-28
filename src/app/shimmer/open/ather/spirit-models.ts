@@ -714,7 +714,7 @@ export const SECOND_FORMS: Partial<Record<Species, Partial<Record<SpiritElement,
 // M244 sheet 2 (sprites, 11-27): VULNARC's four (Storm), owner preview, same tools (sculpt_awaken.py kor / celle / arcvex / ceth;
 // Vulnarkor on the biped rig, rig_biped.py), Vulnarc's own look as the base: Vulnarkor a crystal-shard mantle + bolts round her,
 // Vulnarcelle a big crackling mane, Arcvex a jagged crest + two ice-white copies that run, Vulnarceth her storm cloud + two discs.
-export const AWAKEN_LEN: Readonly<Record<string, number>> = { vulnarok: 1.463, vulnalys: 1.487, vulnavex: 1.87, vulnamyr: 1.283, vulnarkor: 1.393, vulnarcelle: 1.366, arcvex: 1.817, vulnarceth: 1.377, orethar: 1.239, vulnoraya: 1.726, vulnoris: 1.457, vulnorun: 1.581, vulnitar: 1.509, marelle: 1.42, vulnisk: 1.83, vulnixeth: 1.393, luminok: 0.7608, lumilys: 0.6819, lumivex: 1.2647, elhae: 0.714, luminthar: 0.758, lumicelle: 0.9167, arcet: 0.9748, lumiceth: 0.8779, orebrak: 0.7853, lumoraya: 0.7803, lumorvex: 0.785, lumorun: 0.7898, lumixok: 0.7538, marisse: 0.7761, lumixis: 1.1673, lumixeth: 0.7659, mystowk: 0.7049, mystowelle: 0.7487, mystowis: 0.9564, mysteth: 0.7899 }
+export const AWAKEN_LEN: Readonly<Record<string, number>> = { vulnarok: 1.463, vulnalys: 1.487, vulnavex: 1.87, vulnamyr: 1.283, vulnarkor: 1.393, vulnarcelle: 1.366, arcvex: 1.817, vulnarceth: 1.377, orethar: 1.239, vulnoraya: 1.726, vulnoris: 1.457, vulnorun: 1.581, vulnitar: 1.509, marelle: 1.42, vulnisk: 1.83, vulnixeth: 1.393, luminok: 0.7608, lumilys: 0.6819, lumivex: 1.2647, elhae: 0.714, luminthar: 0.758, lumicelle: 0.9167, arcet: 0.9748, lumiceth: 0.8779, orebrak: 1.871, lumoraya: 0.7803, lumorvex: 0.785, lumorun: 1.8681, lumixok: 0.7538, marisse: 0.7761, lumixis: 1.1673, lumixeth: 0.7659, mystowk: 0.7049, mystowelle: 0.7487, mystowis: 0.9564, mysteth: 0.7899 }
 export const AWAKEN_GROW: Readonly<Record<string, number>> = { vulnarok: 2.03, vulnalys: 1.99, vulnavex: 2.1, vulnamyr: 1.52, vulnarkor: 1.98, vulnarcelle: 2, arcvex: 2.84, vulnarceth: 1.75, orethar: 2.43, vulnoraya: 1.75, vulnoris: 2.7, vulnorun: 2.68, vulnitar: 1.66, marelle: 2.18, vulnisk: 2.84, vulnixeth: 2.89, luminok: 2.86, lumilys: 3.25, lumivex: 3.29, elhae: 3.18, luminthar: 3.14, lumicelle: 2.62, arcet: 3.58, lumiceth: 3.58, orebrak: 3.35, lumoraya: 3.15, lumorvex: 3.26, lumorun: 2.84, lumixok: 3.23, marisse: 3.02, lumixis: 3.56, lumixeth: 3.76, mystowk: 2.66, mystowelle: 2.77, mystowis: 2.7, mysteth: 2.76 }
 const awakened = (name: string, glbLen: number, aura: string, far: number, el: 'mana' | 'storm' | 'earth' | 'water' = 'mana'): SpiritLook => {
   const b = SECOND_FORMS.fox![el]!, h = VRIG_H * AWAKEN_GROW[name]
@@ -744,6 +744,17 @@ const lumAwakened = (name: string, aura: string, low: number, top: number, cull:
 const lumBroke = (name: string, aura: string, walk: number, run: number, el: 'earth' | 'water' = 'earth'): SpiritLook => {
   const b = SECOND_FORMS.firefly![el]!, base = BASE_PREVIEW.firefly!, h = base.h * AWAKEN_GROW[name]
   return { ...b, name, url: `/open/spirits/${name}-rigged.glb`, h, trot: grownTrot(base.trot, base.h, h), rig: { ...b.rig!, glbLen: AWAKEN_LEN[name], clipV: { walk: walk / LUMINARA_UNIT, run: run / LUMINARA_UNIT } },
+    glow: { part: 'aura', emissive: aura, lo: 0.35, hi: 0.7, hz: 0.35 } }
+}
+// M267 s2a (world, 11-28): OREBRAK + LUMORUN rebuilt to the locked dino art (029 / 032; docs/looks/m267-2026-11-28/s2a): heavy brown
+// quadrupeds with gold back plates out of a moss mantle, built fresh (sculpt_dinoq.py) on the M132 QUADRUPED rig (rig_dinoq.py = rig_lotl.py +
+// Lumorun's 3-bone swan neck), so they take the quadruped contract (MARLOTL_RIG: b_neck / b_head, lie) and its 1:1 clip speeds (v / 0.69
+// glb/s); size = Luminore's unit x her dial as before. 'aura' = the glow as energy: a crack of light on the chest (+ Orebrak's tail flame).
+export const LUM_DINO = new Set(['orebrak', 'lumorun'])
+const lumDino = (name: string, aura: string): SpiritLook => {
+  const b = SECOND_FORMS.firefly!.earth!, base = BASE_PREVIEW.firefly!, h = base.h * AWAKEN_GROW[name]
+  return { ...b, name, url: `/open/spirits/${name}-rigged.glb`, h, trot: grownTrot(base.trot, base.h, h),
+    rig: { ...MARLOTL_RIG, glbLen: AWAKEN_LEN[name], clipV: { walk: 0.34 / 0.69, run: 1.0 / 0.69 }, avatar: { z: -0.3, far: 2.2 } },
     glow: { part: 'aura', emissive: aura, lo: 0.35, hi: 0.7, hz: 0.35 } }
 }
 // M244 sheet 8 (assets, 11-28): MYSTOWL's four (Mana), owl preview, OWLS like her (docs/looks/m244-mystowl-2026-11-28): the live Mystowl's
@@ -925,10 +936,10 @@ export const AWAKENED_FORMS: Readonly<Record<string, SpiritLook>> = {
   lumicelle: lumAwakened('lumicelle', '#d4f0ff', 1.588, 3.356, { c: [0, 2.27, -0.04], r: 1.63, min: [-0.95, 1.06, -0.81], max: [0.95, 3.48, 0.72] }, 'storm'),
   arcet: lumAwakened('arcet', '#dcf2ff', 2.067, 3.471, { c: [-0.14, 2.64, -0.8], r: 1.94, min: [-1.06, 1.68, -2.32], max: [0.79, 3.59, 0.72] }, 'storm'),
   lumiceth: lumAwakened('lumiceth', '#c8ecff', 1.626, 3.253, { c: [0, 2.23, -0.11], r: 1.46, min: [-0.63, 1.09, -0.94], max: [0.63, 3.37, 0.72] }, 'storm'),
-  orebrak: lumBroke('orebrak', '#ffc040', 0.301, 0.7195),
+  orebrak: lumDino('orebrak', '#ffb040'),
   lumoraya: lumBroke('lumoraya', '#ffe09a', 0.301, 0.7195),
   lumorvex: lumBroke('lumorvex', '#fff0a0', 0.3225, 0.7709),
-  lumorun: lumBroke('lumorun', '#fff0c8', 0.301, 0.7195),
+  lumorun: lumDino('lumorun', '#ffb848'),
   lumixok: lumBroke('lumixok', '#9ef0f4', 0.3225, 0.7709, 'water'),
   marisse: lumBroke('marisse', '#d8fbff', 0.2795, 0.6681, 'water'),
   lumixis: lumBroke('lumixis', '#a8eef4', 0.3942, 0.9422, 'water'),

@@ -151,7 +151,17 @@ try {
         ok(lo > 1.0, `#${row.num} ${c}: in the air, lowest body / aura vertex ${lo.toFixed(3)} glb (> 1.0)`)
       }
     }
-    if (['orebrak', 'lumoraya', 'lumorvex', 'lumorun', 'lumixok', 'marisse', 'lumixis', 'lumixeth'].includes(look)) {   // + sheet 9: Luminix's four (the same break-out)   // sheet 7: Luminore's four BROKE OUT of the egg: on the ground (no hover), on two legs with two arms
+    if (['orebrak', 'lumorun'].includes(look)) {   // M267 s2a: Orebrak + Lumorun rebuilt to the dino art: the QUADRUPED rig (four leg chains, no arms), on the ground in every clip
+      const s1 = await sample('walk', 14, 70), names = s1?.names ?? []
+      const legs = ['fl', 'fr', 'hl', 'hr'].flatMap(f => ['up', 'lo', 'paw'].map(k => `b_${f}_${k}`)).filter(x => names.includes(x))
+      ok(legs.length === 12 && !names.includes('b_hover') && !names.some(x => /^b_(arm|farm|leg|shin)_/.test(x)) && (look !== 'lumorun' || ['b_neck', 'b_neck2', 'b_neck3', 'b_head'].every(x => names.includes(x))), `#${row.num} on the quadruped rig: four legs (${legs.length} leg bones), no arms${look === 'lumorun' ? ', a 3-bone swan neck' : ''} (${names.length} bones)`)
+      const BODY_UP: Record<string, number> = { idle: 0.02, walk: 0.03, run: 0.05, sit: 0.03, lie: 0.03 }
+      for (const c of ['idle', 'walk', 'run', 'sit', 'lie']) {
+        const s2 = await sample(c, 6, 250), o = s2?.out ?? [{ low: -9, blow: 9 }], lo = Math.min(...o.map(x => x.low)), bhi = Math.max(...o.map(x => x.blow))
+        ok(lo >= -0.0015 && bhi < BODY_UP[c], `#${row.num} ${c}: nothing under the ground (lowest body / aura ${(lo * 1000).toFixed(1)} mm glb) and her feet on it (body lowest at most ${(bhi * 1000).toFixed(1)} mm)`)
+      }
+    }
+    if (['lumoraya', 'lumorvex', 'lumixok', 'marisse', 'lumixis', 'lumixeth'].includes(look)) {   // + sheet 9: Luminix's four (the same break-out)   // sheet 7: Luminore's four BROKE OUT of the egg: on the ground (no hover), on two legs with two arms
       const s1 = await sample('walk', 14, 70), names = s1?.names ?? []
       const BODY_UP: Record<string, number> = { idle: 0.02, walk: 0.03, run: 0.04, sit: 0.03, lie: 0.10 }   // the lie: a folded motif or a raised arm may hold her a little up
       const limbs = ['b_leg_l', 'b_shin_l', 'b_leg_r', 'b_shin_r', 'b_arm_l', 'b_farm_l', 'b_arm_r', 'b_farm_r'].filter(x => names.includes(x))

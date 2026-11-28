@@ -1,6 +1,6 @@
 // BETA M244 sheet 1: the four awakened Vulnara forms (owner preview). Run: npx tsx src/app/shimmer/open/ather/spirit-awakened.test.ts
 import { existsSync, readFileSync } from 'node:fs'
-import { AWAKENED_FORMS, AWAKEN_GROW, AWAKEN_LEN, SECOND_FORMS, formGrow } from './spirit-models'
+import { AWAKENED_FORMS, AWAKEN_GROW, AWAKEN_LEN, LUM_DINO, SECOND_FORMS, formGrow } from './spirit-models'
 import { AWAKENED_BRANCHES, AWAKENED_NAMES } from '../../spirits/spirit'
 import { PUBLIC_FORMS } from './spirit-public'
 import { alexSized } from '../../dev/editors/m249-sized'  // M249 s2: sizes Alex set in the gallery pass (pinned exactly by gallery-size-m249.test.ts)
@@ -242,7 +242,7 @@ for (const n of waterNames) {
 {
   const parent = SECOND_FORMS.firefly!.earth!, met = (n: string) => JSON.parse(readFileSync(`docs/looks/m244-luminore-2026-11-28/${n}-metrics.json`, 'utf8'))
   const egg = JSON.parse(readFileSync('docs/looks/m202-luminara-line-2026-11-27/luminore-metrics.json', 'utf8'))
-  for (const n of oreNames) {
+  for (const n of oreNames.filter(n => !LUM_DINO.has(n))) {   // M267 s2a: Orebrak + Lumorun left the biped for the dino quadruped (their block below)
     const L = AWAKENED_FORMS[n], f = `public${L.url}`, m = met(n)
     ok(L.name === n && L.form === 'earth' && L.url === `/open/spirits/${n}-rigged.glb` && L.glow?.part === 'aura' && L.skin?.emissive === parent.skin?.emissive, `${n}: her own glb, an earth form look off Luminore, aura = glow part`)
     ok(alexSized('awakened:' + n, 'form:luminore') || (AWAKEN_GROW[n] > formGrow('luminore') && L.h > parent.h * 1.15 && m.dial === AWAKEN_GROW[n]), `${n}: grown past Luminore (dial ${AWAKEN_GROW[n]} vs ${formGrow('luminore')}; rig dial ${m.dial})`)
@@ -261,9 +261,29 @@ for (const n of waterNames) {
   // a new silhouette vs the egg, read off the files: arms out past her body, legs under it
   const ext = (n: string, mesh: string, _d: 'luminore' | 'mine') => { const j = glbJson(n), mi = j.nodes.find((x: { name?: string }) => x.name === mesh).mesh, a = j.accessors[j.meshes[mi].primitives[0].attributes.POSITION]; return { min: a.min as number[], max: a.max as number[] } }
   const eggB = ext('luminore', 'body', 'luminore'), eggW = eggB.max[0] - eggB.min[0], eggH = eggB.max[1] - eggB.min[1]
-  for (const n of oreNames) { const b = ext(n, 'body', 'mine'); ok(b.max[0] - b.min[0] > 1.15 * eggW && b.max[1] - b.min[1] > 1.2 * eggH, `${n}: arms + legs (body ${(b.max[0] - b.min[0]).toFixed(2)} wide x ${(b.max[1] - b.min[1]).toFixed(2)} tall vs the egg ${eggW.toFixed(2)} x ${eggH.toFixed(2)})`) }
-  ok(ext('lumoraya', 'body', 'mine').max[0] > ext('lumorun', 'body', 'mine').max[0] + .15 && ext('orebrak', 'body', 'mine').max[0] > ext('lumorun', 'body', 'mine').max[0] + .08, 'lumoraya: her arms flung out; orebrak: the broad brute (both wider than hushed Lumorun, arms at her sides)')
-  ok(ext('lumoraya', 'aura', 'mine').max[1] - ext('lumoraya', 'aura', 'mine').min[1] > 1.4 && ext('lumorvex', 'aura', 'mine').max[2] > 1.0 && ext('orebrak', 'aura', 'mine').max[0] > 0.7, 'motifs: Lumoraya\'s rays tower behind her, Lumorvex\'s beam reaches ahead, Orebrak\'s prism fans out to her side')
+  for (const n of oreNames.filter(n => !LUM_DINO.has(n))) { const b = ext(n, 'body', 'mine'); ok(b.max[0] - b.min[0] > 1.15 * eggW && b.max[1] - b.min[1] > 1.2 * eggH, `${n}: arms + legs (body ${(b.max[0] - b.min[0]).toFixed(2)} wide x ${(b.max[1] - b.min[1]).toFixed(2)} tall vs the egg ${eggW.toFixed(2)} x ${eggH.toFixed(2)})`) }
+  ok(ext('lumoraya', 'body', 'mine').max[0] > ext('lumorvex', 'body', 'mine').max[0] + .05, 'lumoraya: her arms flung out (wider than lean Lumorvex)')   // M267 s2a: Orebrak + Lumorun compared in their own block
+  ok(ext('lumoraya', 'aura', 'mine').max[1] - ext('lumoraya', 'aura', 'mine').min[1] > 1.4 && ext('lumorvex', 'aura', 'mine').max[2] > 1.0, 'motifs: Lumoraya\'s rays tower behind her, Lumorvex\'s beam reaches ahead')
+}
+// M267 s2a: OREBRAK + LUMORUN rebuilt to the locked dino art (029 / 032) on the QUADRUPED rig (docs/looks/m267-2026-11-28/s2a): four legs,
+// no arms, plates, the glow as energy (chest crack; Orebrak's tail flame), Lumorun's swan neck on three bones, every clip on the ground
+{
+  const parent = SECOND_FORMS.firefly!.earth!, met = (n: string) => JSON.parse(readFileSync(`docs/looks/m267-2026-11-28/s2a/${n}-metrics.json`, 'utf8'))
+  ok([...LUM_DINO].sort().join() === 'lumorun,orebrak', 'the two dino quadrupeds of slice 2a')
+  const box = (n: string, mesh: string) => { const j = glbJson(n), mi = j.nodes.find((x: { name?: string }) => x.name === mesh).mesh, a = j.accessors[j.meshes[mi].primitives[0].attributes.POSITION]; return { min: a.min as number[], max: a.max as number[] } }
+  for (const n of LUM_DINO) {
+    const L = AWAKENED_FORMS[n], m = met(n), j = glbJson(n), nodes: string[] = j.nodes.map((x: { name?: string }) => x.name)
+    ok(L.name === n && L.form === 'earth' && L.url === `/open/spirits/${n}-rigged.glb` && L.glow?.part === 'aura' && L.skin?.emissive === parent.skin?.emissive && L.rig?.neck === 'b_neck' && L.rig?.head === 'b_head', `${n}: her own glb, an earth look off Luminore, aura = glow part, the quadruped neck / head contract`)
+    ok(!L.rig?.hover && !L.rig?.cull && Math.abs(L.h - parent.h / formGrow('luminore') * AWAKEN_GROW[n]) < 1e-6, `${n}: grounded, sized by her dial ${AWAKEN_GROW[n]}`)
+    ok(Math.abs(m.glb_long - AWAKEN_LEN[n]) < 1e-3 && Math.abs(L.rig!.clipV!.walk - m.walk.plays_1to1_at_mps / 0.69) < 1e-3 && Math.abs(L.rig!.clipV!.run - m.run.plays_1to1_at_mps / 0.69) < 1e-3, `${n}: wired numbers = her rig metrics (glbLen ${m.glb_long}, 1:1 at ${m.walk.plays_1to1_at_mps} / ${m.run.plays_1to1_at_mps})`)
+    ok(['body', 'eyes', 'aura', 'b_neck', 'b_head', 'b_tail4'].every(x => nodes.includes(x)) && ['fl', 'fr', 'hl', 'hr'].every(f => ['up', 'lo', 'paw'].every(k => nodes.includes(`b_${f}_${k}`))) && !nodes.some(x => /^b_(arm|farm|leg|shin|hover)/.test(x ?? '')), `${n}: four legs (12 leg bones), a tail, no arms / biped legs / hover`)
+    ok((j.animations as { name: string }[]).map(a => a.name).sort().join() === 'idle,lie,run,sit,walk', `${n}: five clips`)
+    for (const c of ['idle', 'walk', 'run', 'sit', 'lie']) ok(m[c].lowest_m > -0.001 && m[c].edge_stretch_p99 < 2.6, `${n} ${c}: on the ground (lowest ${m[c].lowest_m} m), skin holds (edge p99 ${m[c].edge_stretch_p99})`)
+    ok(box(n, 'aura').min[1] > 0 && box(n, 'body').max[1] > 1.0, `${n}: aura above the ground, her plates / neck stand over 1 glb`)
+  }
+  ok(box('lumorun', 'body').max[1] > box('orebrak', 'body').max[1] + 0.1, 'lumorun: the swan neck rises over Orebrak\'s plates')
+  ok(box('orebrak', 'aura').min[2] < -0.9 && box('lumorun', 'aura').min[2] > 0, "orebrak: her flame tuft on the tail tip; lumorun: only the chest crack")
+  ok(met('lumorun').bones === met('orebrak').bones + 2, 'lumorun: two more bones (the neck chain)')
 }
 // M244 sheet 9: Luminix's four BROKE OUT of the water egg: grounded (no hover), legs + arms, taller than Luminore's four, the shell / wave on
 // a GROUND bone that folds away while she walks / runs (it stays where she hatched), each a new silhouette (Lumixis lean, not an egg)
