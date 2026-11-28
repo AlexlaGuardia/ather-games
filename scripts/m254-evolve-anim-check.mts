@@ -126,6 +126,13 @@ try {
   ok(isForm(c), `C ${tag} reload: she draws ${FN} (rig h ${c?.h.toFixed(3)})`)
   ok(mc.plays === 0 && mc.frames === 0, `C ${tag} reload: NO replay (plays ${mc.plays}, frames ${mc.frames})`)
   if (shots) await p.screenshot({ path: `${shots}/${tag}-reload.png` }).catch(() => {})
+  // D (M255 after the moment): she walks out to the Wilds AS her form. On a stuck trip, say where the keeper is instead of a bare timeout.
+  await p.evaluate(() => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'greg', tile: 'first-wilds', x: -300, y: 0, z: 300, biome: 2, made: 0 } }))
+  const inWilds = await p.waitForFunction(() => (window as any).__ather.zone() === 'wilds', { timeout: 120000 }).then(() => true).catch(() => false)
+  if (!inWilds) console.log(`   (the Wilds trip did not land: zone ${await p.evaluate(() => (window as any).__ather.zone()).catch(e => String(e).slice(0, 80))}, state ${await p.evaluate(() => JSON.stringify((window as any).__ather.state()).slice(0, 300)).catch(() => '?')})`)
+  if (shots && !inWilds) await p.screenshot({ path: `${shots}/${tag}-wilds-stuck.png` }).catch(() => {})
+  if (inWilds) { await sleep(4000); const d = await rig(); ok(isForm(d), `D ${tag} the Wilds: she walks out as ${FN} (rig h ${d?.h.toFixed(3)})`); if (shots) await p.screenshot({ path: `${shots}/${tag}-wilds.png` }).catch(() => {}) }
+  else ok(false, `D ${tag} the Wilds: the trip landed (see the line above)`)
   ok(!errs.length, `${tag}: 0 page errors${errs.length ? ': ' + errs.join(' | ') : ''}`)
 } finally { await br.close() }
 console.log(fails ? `\nFAIL ${fails}` : '\nALL PASS')
