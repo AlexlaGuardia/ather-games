@@ -23,7 +23,7 @@
 // Headings use the trot's convention: atan2(dx, dz). The keeper's yaw is the camera's: forward = (-sin yaw, -cos yaw).
 
 import { isIdle } from './idle-mode'
-import { roamSlots, stepCrowded, keeperNeed, ROAM, type RoamState } from './follow-roam'   // M259 s2/s3
+import { roamSlots, stepCrowded, keeperNeed, fileYield, ROAM, type RoamState } from './follow-roam'   // M259 s2/s3
 
 export type Vec = { x: number; z: number }
 export type Keeper = { x: number; z: number; yaw: number }
@@ -244,6 +244,11 @@ export function makeFormation(members: () => readonly Member[], where?: (id: str
         if (clock - heldAt < 3) for (const id in rs) delete rs[id].vMax   // home off an idle skit: she hurries back (M126 s3b), no stroll cap
         a = { ...a, slots: { ...a.slots, ...rs } }
       } else if (o.roam) roam.clear()
+      // M259 s4b: single file (and an arc slot with no roam spot: a turn's lagged arc) yields to a keeper who turns into it
+      // (shared/follow-roam.ts fileYield); a roaming spirit's own yield is the roam's, unless her spot is still in the way or
+      // behind the keeper (no spot out of it found in tight ground: the roam waits ROAM.retry, the keeper does not). Held
+      // through the pause between two steps (until the stopped fan), so a step-by-step walk never drops it mid-way.
+      if (o.roam && where && dir && !stopped) a = { ...a, slots: fileYield(a.slots, ms, k, { dir, len: Math.max(speed, ROAM.pace) * ROAM.ahead }, where) }
       // M253: she faces her company -> the spirits look at her (where each really stands, else her slot)
       const spirits = ms.filter(m => m.kind === 'spirit')
       facing = !hold && facesCompany(k, spirits.map(m => where?.(m.id) ?? a.slots[m.id]).filter((p): p is Vec => !!p), speed >= FORM.moveOn, facing)

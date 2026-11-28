@@ -46,19 +46,19 @@ const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.z - b.z)
   ok(dist(s0.a, s1.a) < 1e-9 && dist(s0.b, s1.b) < 1e-9, 'roam: a spot holds (no jitter frame to frame)')
   const s2 = roamSlots(st, ms, I({ clock: 100, freeze: true }))
   ok(dist(s0.a, s2.a) < 1e-9, 'roam: she faces her company (freeze) = no wander, they stay where they stand')
-  const s3 = roamSlots(st, ms, I({ clock: 100 }))
+  const s3 = roamSlots(st, ms, I({ clock: 100 + ROAM.settleS + 1 }))   // M259 s4b: a wander waits settleS after a facing
   ok(dist(s0.a, s3.a) > 1e-6, 'roam: her time is up = a new spot (wander)')
   ok(s3.a.vMax === ROAM.stroll, `roam: a wander is a stroll (vMax ${s3.a.vMax})`)
   // she walks right at a's spot: a steps aside
   const a = st.get('a')!, at = { x: a.x - 0.5, z: a.z }
-  const s4 = roamSlots(st, ms, I({ clock: 101, walking: true, speed: 4, k: { ...at, yaw: 0 }, dir: { x: 1, z: 0 } }))
+  const s4 = roamSlots(st, ms, I({ clock: 105, walking: true, speed: 4, k: { ...at, yaw: 0 }, dir: { x: 1, z: 0 } }))
   ok(dist(s4.a, at) >= ROAM.inR + 0.5 - 1e-6, `roam: walking into her space = she steps aside (${dist(s4.a, at).toFixed(2)} m)`)
   // she walks off: past drift a spot is re-picked round her
   const far = { x: 40, z: 0, yaw: 0 }
-  const s5 = roamSlots(st, ms, I({ clock: 102, walking: true, speed: 4, k: far, dir: { x: 1, z: 0 } }))
+  const s5 = roamSlots(st, ms, I({ clock: 106, walking: true, speed: 4, k: far, dir: { x: 1, z: 0 } }))
   ok(dist(s5.a, far) <= roamOut() + 0.5 + 1e-6 && dist(s5.b, far) <= roamOut() + 0.5 + 1e-6, `roam: she walked off past drift = new spots round her (${dist(s5.a, far).toFixed(1)}, ${dist(s5.b, far).toFixed(1)} m)`)
   ok((s5.a.vMax ?? 0) >= 4 + ROAM.jog - 1e-9, `roam: catching up keeps her pace + a jog (vMax ${s5.a.vMax})`)
-  const s6 = roamSlots(st, ms.slice(0, 1), I({ clock: 103, k: far }))
+  const s6 = roamSlots(st, ms.slice(0, 1), I({ clock: 107, k: far }))
   ok(!s6.b && !st.has('b'), 'roam: a spirit who left the company drops her spot')
 }
 
@@ -170,6 +170,96 @@ for (let run = 0; run < 6; run++) for (const fps of [4, 5, 8, 30]) for (const ta
   while (gone < 25) { acc += dt; while (acc >= 0.25 && gone < 25) { acc -= 0.25; k.x += ux; k.z += uz; gone++ } frame() }
   walking = false
   ok(near >= 1.5, `run ${run} fps ${fps}: walking through ${target}'s spot, none within 1.5 m of her (min ${near.toFixed(2)} m, ${who})`)
+}
+
+// 7. M259 s4b: SINGLE FILE YIELDS (the EliteDesk plot fail: min 0.85 / 0.88 m, layout file). The keeper walks 14 m along +x past a
+// house's south face, turns the corner and walks 12 m up its east face (+z), a wall 3 m off on one side and the plot's edge on
+// the other, so the company is in single file; a follower cutting the corner stands AHEAD of her when she turns. 1 m jumps every
+// 0.25 s at 4 / 5 / 8 / 30 fps, the walker as in 6 (her vMax, refused into a body or the keeper's space, never into a wall).
+const walkFile = (fps: number, edge: number) => {
+  const house = { x0: 3, x1: 11, z0: 3, z1: 9 }
+  const blockedFor = (r: number): Blocked => (x, z) => (x > house.x0 - r && x < house.x1 + r && z > house.z0 - r && z < house.z1 + r) || z < -edge + r || x > 14 + edge - r || z > 12 + edge - r || x < -8
+  const ms: Member[] = [{ id: 'big1', kind: 'spirit', r: 0.85, temper: 0.9 }, { id: 'big2', kind: 'spirit', r: 0.88, temper: 0.5 }, { id: 'fox', kind: 'spirit', r: 0.42, temper: 0.12 }]
+    .map(m => ({ ...m, blocked: blockedFor(m.r) }) as Member)
+  const pos = new Map<string, Vec>([['big1', { x: -2.5, z: 0.3 }], ['big2', { x: -5, z: -0.3 }], ['fox', { x: -7, z: 0 }]])
+  const F = makeFormation(() => ms, id => pos.get(id), { roam: true })
+  const k: Keeper = { x: 0, z: 0, yaw: -Math.PI / 2 }, dt = 1 / fps   // facing +x, the way she sets off
+  let near = Infinity, who = '', walking = false, files = 0, wall = 0
+  const frame = () => {
+    const a = F.tick(k, dt); if (walking && a.layout === 'file') files++
+    for (const m of ms) {
+      const p = pos.get(m.id)!, s = a.slots[m.id]; if (!s) continue
+      const d = dist(p, s), v = Math.min(d, Math.min(s.vMax ?? 9, 9) * Math.min(dt, 0.25))
+      if (d > 0.12) for (const turn of [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6]) {
+        const h = Math.atan2(s.x - p.x, s.z - p.z) + turn, nx = p.x + Math.sin(h) * v, nz = p.z + Math.cos(h) * v
+        const bodies = [...ms.filter(o => o.id !== m.id).map(o => ({ ...pos.get(o.id)!, r: o.r })), { x: k.x, z: k.z, r: keeperNeed(m.r) - m.r }]
+        if (!m.blocked!(nx, nz) && !stepCrowded(p, nx, nz, m.r, bodies)) { pos.set(m.id, { x: nx, z: nz }); break }
+      }
+      const q = pos.get(m.id)!
+      if (m.blocked!(q.x, q.z)) wall++
+      if (walking && dist(q, k) < near) { near = dist(q, k); who = `${m.id} at ${q.x.toFixed(1)},${q.z.toFixed(1)} keeper ${k.x},${k.z}` }
+    }
+  }
+  for (let t = 0; t < 4; t += dt) frame()
+  walking = true
+  const legs: [number, number][] = [[1, 0], [0, 1], [-1, 0], [0, -1]], n = [14, 12, 14, 12]
+  for (let l = 0; l < 4; l++) { const [ux, uz] = legs[l]; k.yaw = Math.atan2(-ux, -uz); let acc = 0, gone = 0
+    while (gone < n[l]) { acc += dt; while (acc >= 0.25 && gone < n[l]) { acc -= 0.25; k.x += ux; k.z += uz; gone++ } frame() } }
+  walking = false
+  return { near, who, files, wall }
+}
+for (const edge of [2.0, 2.5]) for (const fps of [4, 5, 8, 30]) {
+  const r = walkFile(fps, edge)
+  ok(r.files > 0, `file walk fps ${fps} edge ${edge}: single file formed (${r.files} frames)`)
+  ok(r.near >= 1.5, `file walk fps ${fps} edge ${edge}: round the corner none within 1.5 m of her (min ${r.near.toFixed(2)} m, ${r.who})`)
+  ok(r.wall === 0, `file walk fps ${fps} edge ${edge}: nobody in a wall (${r.wall})`)
+}
+
+// 7b. SINGLE FILE WALK-BACK: in a 3.2 m passage the company is in single file behind her; she turns back and walks at the
+// follower who now stands ahead of her in the passage (0.6 m off her line). Her file slot is back along the trail, i.e. through
+// the keeper: she must get a slot that takes her OUT of the way instead: up the passage ahead of her (no room aside), or into a
+// side bay when there is one; and a follower behind her keeps her file slot.
+for (const bay of [false, true]) {
+  const blocked: Blocked = (x, z) => Math.abs(x) > 1.6 - 0.85 && !(bay && x > 0 && x < 4 && z < -3.5 && z > -6.5)
+  const ms: Member[] = [{ id: 'big', kind: 'spirit', r: 0.85, blocked }, { id: 'fox', kind: 'spirit', r: 0.42, blocked }]
+  const pos = new Map<string, Vec>([['big', { x: 0.3, z: -3.2 }], ['fox', { x: 0, z: 6 }]])
+  const F = makeFormation(() => ms, id => pos.get(id), { roam: true }), k: Keeper = { x: 0, z: 4, yaw: 0 }
+  let a = F.tick(k, 0.1); for (let i = 0; i < 20; i++) { k.z -= 0.2; a = F.tick(k, 0.1) }   // walks -z 4 m up the passage at 2 m/s, to (0, 0)
+  const s = a.slots.big, d0 = dist(pos.get('big')!, k), wayD = pathDist(s, k, { x: 0, z: -1 }, 4 * ROAM.ahead)
+  ok(a.layout === 'file', `walk-back${bay ? ' (bay)' : ''}: single file in the passage (${a.layout})`)
+  ok(!blocked(s.x, s.z), `walk-back${bay ? ' (bay)' : ''}: her yield slot is on her ground`)
+  if (bay) ok(wayD >= keeperNeed(0.85) && s.z < k.z, `walk-back (bay): the follower ahead steps into the bay (not back past her), out of her way (${wayD.toFixed(2)} m off it, slot ${s.x.toFixed(1)},${s.z.toFixed(1)})`)
+  else ok(s.z < pos.get('big')!.z - 1 && dist(s, k) > d0 + 1, `walk-back: no room aside, the follower ahead backs off up the passage ahead of her (slot ${s.x.toFixed(1)},${s.z.toFixed(1)}; she is ${d0.toFixed(1)} m off)`)
+  ok(a.slots.fox.z > k.z, `walk-back${bay ? ' (bay)' : ''}: the follower behind her keeps her file slot behind (${a.slots.fox.z.toFixed(1)})`)
+}
+
+// 8. M253 x M259 s4b: stood, faced, then turned away, each spirit stood on her spot looks OUT (> 60 deg off the keeper), read
+// 2.5 s after the turn as m253 leg 5a does: her look-out face is read off where the keeper stands NOW (not where she stood when
+// the spot was picked), and no wander starts the moment the keeper turns away. Many seeds (the ids pick the spots).
+{
+  let bad = 0, worst = 180, seen = 0
+  for (let run = 0; run < 40; run++) {
+    const ms: Member[] = ['a', 'b', 'c'].map((id, i) => ({ id: `${id}${run}`, kind: 'spirit', r: [0.85, 0.88, 0.42][i], temper: [0.9, 0.5, 0.12][i] }) as Member)
+    const pos = new Map<string, Vec>(ms.map((m, i) => [m.id, { x: (i - 1) * 3, z: 3 }]))
+    const head = new Map<string, number>()
+    const F = makeFormation(() => ms, id => pos.get(id), { roam: true }), k: Keeper = { x: 0, z: 0, yaw: 0 }, dt = 1 / 10
+    const frame = () => { const a = F.tick(k, dt)
+      for (const m of ms) { const p = pos.get(m.id)!, s = a.slots[m.id]; if (!s) continue
+        const d = dist(p, s)
+        if (d > 0.12) { const v = Math.min(d, Math.min(s.vMax ?? 9, 9) * dt), h = Math.atan2(s.x - p.x, s.z - p.z); pos.set(m.id, { x: p.x + Math.sin(h) * v, z: p.z + Math.cos(h) * v }); head.set(m.id, h) }
+        else head.set(m.id, s.look ? Math.atan2(k.x - p.x, k.z - p.z) : s.face) } }
+    const hold = (s: number) => { for (let t = 0; t < s; t += dt) frame() }
+    const mid = () => { const c = ms.reduce((o, m) => ({ x: o.x + pos.get(m.id)!.x / 3, z: o.z + pos.get(m.id)!.z / 3 }), { x: 0, z: 0 }); return Math.atan2(c.x - k.x, c.z - k.z) }
+    hold(6)
+    for (let i = 0; i < 16; i++) { k.z -= 0.25; hold(0.25 / 3) }   // walks 4 m at 3 m/s
+    hold(2); k.yaw = mid() ; hold(2.5)                            // her back to them (forward = -(sin, cos) yaw: away from the middle)
+    k.yaw = mid() + Math.PI; hold(0.5); hold(2)                    // turned round to them, held
+    k.yaw = mid(); hold(2.5)                                      // 5a: turned away
+    for (const m of ms) { const p = pos.get(m.id)!, h = head.get(m.id); if (h === undefined) continue; seen++
+      const off = Math.abs(Math.atan2(Math.sin(h - Math.atan2(k.x - p.x, k.z - p.z)), Math.cos(h - Math.atan2(k.x - p.x, k.z - p.z)))) * 180 / Math.PI
+      worst = Math.min(worst, off); if (off <= 60) bad++ }
+  }
+  ok(seen === 120 && bad === 0, `faced then turned away: every spirit looks out again, > 60 deg off her (${bad} of ${seen} not; worst ${worst.toFixed(1)} deg)`)
 }
 
 ok(FORM.moveOn > 0, 'formation dials present')

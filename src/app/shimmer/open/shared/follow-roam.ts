@@ -39,9 +39,12 @@ export const ROAM = {
   pace: 4,       // m/s: the least pace her way is read ahead at (a smoothed pace dips between steps; she walks ~4 m/s)
   near: 1.6,     // m centre to centre: nearer than this a following spirit never steps towards the walking keeper (s3 body test)
   gapK: 0.3,     // m kept between the keeper's body and hers on top of both radii (the same test, a small spirit's floor is near)
+  settleS: 3,    // s: after the keeper stops facing her company, the least wait before a spirit wanders (M259 s4b)
 } as const
 
-export type Spot = { x: number; z: number; face: number; vMax?: number; next: number; cool: number }
+/** `off` (M259 s4b) = her look-out turn off straight away from the keeper (+-ROAM.look): her face is read off where the keeper
+ *  stands NOW, so a spot picked while the keeper was elsewhere never leaves her stood there half-facing her */
+export type Spot = { x: number; z: number; face: number; off?: number; vMax?: number; next: number; cool: number }
 export type RoamState = Map<string, Spot>
 export type RoamWhy = 'new' | 'wander' | 'drift' | 'yield' | 'ground'
 
@@ -182,13 +185,16 @@ export function roamSlots(st: RoamState, members: readonly Member[], I: RoamIn, 
         ?? (yside ? pickSpot(I.k, m, taken, rand, roamOut(t), lean, { way, side: (-yside) as 1 | -1, from }) : null)
         ?? (yside && way && p ? stepAside(I.k, p, m, way, yside) : null)
       if (c) {
-        const face = Math.atan2(c.x - I.k.x, c.z - I.k.z) + (rand() * 2 - 1) * ROAM.look   // looking out, about her
+        const off = (rand() * 2 - 1) * ROAM.look, face = Math.atan2(c.x - I.k.x, c.z - I.k.z) + off   // looking out, about her
         const vMax = why === 'wander' || why === 'ground' ? ROAM.stroll : why === 'drift' || why === 'yield' ? Math.max(ROAM.stroll, I.speed + ROAM.jog) : undefined
-        st.set(m.id, { x: c.x, z: c.z, face, vMax, next: I.clock + roamWait(t) * (0.6 + 0.8 * rand()), cool: 0 })
+        st.set(m.id, { x: c.x, z: c.z, face, off, vMax, next: I.clock + roamWait(t) * (0.6 + 0.8 * rand()), cool: 0 })
       } else if (s && why !== 'drift' && why !== 'ground') s.cool = I.clock + ROAM.retry   // keep the old spot a while
       else { st.delete(m.id); continue }   // nowhere to stand round her: the formation slot
     }
     const v = st.get(m.id)!
+    // M259 s4b: faced (M253), her own time waits: once the keeper turns away she settles back to looking out before a wander
+    if (I.freeze) v.next = Math.max(v.next, I.clock + ROAM.settleS)
+    if (v.off !== undefined && Math.hypot(v.x - I.k.x, v.z - I.k.z) > 1e-6) v.face = Math.atan2(v.x - I.k.x, v.z - I.k.z) + v.off
     // M259 s4: while the keeper walks a stroll cap never holds a spirit in her way: at least the keeper's pace + a jog
     const vMax = v.vMax !== undefined && I.walking ? Math.max(v.vMax, I.speed + ROAM.jog) : v.vMax
     out[m.id] = { x: v.x, z: v.z, face: v.face, ...(vMax !== undefined ? { vMax } : {}) }
@@ -205,6 +211,30 @@ export function stepAside(k: Vec, p: Vec, m: Pick<Member, 'r' | 'blocked'>, w: W
     const c = { x: k.x + w.dir.x * along + sx * lat, z: k.z + w.dir.z * along + sz * lat }
     if (taken ? spotOk(k, c, m.r, m.blocked, taken) : !m.blocked?.(c.x, c.z)) return c }
   return null
+}
+/** M259 s4b: SINGLE FILE YIELDS. In tight space the file's slots run back along her trail, but a keeper who turns back (round a
+ *  house corner, a U-turn in a passage) walks straight at a follower who now stands AHEAD of her. A member whose body is in her
+ *  way ahead (`w`, read ahead like the roam's yield) gets a slot out of it: straight aside on the side she is on (out of the way,
+ *  else just out of the keeper's space when a wall is near), else back off ahead of her along her way (she leads until it
+ *  opens), else aside across the way if that walk keeps clear of the keeper. Each must be her ground, reached in a straight
+ *  line. Kept until the keeper is past her (she is then behind, and the file takes her again). A slot already out of the way,
+ *  reached without passing the keeper or crossing her way (a roam yield's spot), is left as it is. */
+export function fileYield(slots: Record<string, Slot>, members: readonly Member[], k: Vec, w: Way, at: (id: string) => Vec | undefined): Record<string, Slot> {
+  const out = { ...slots }, rx = w.dir.z, rz = -w.dir.x   // unit, to her right (sideOf's sign)
+  for (const m of members) {
+    const p = at(m.id), sl = slots[m.id]; if (!p || !sl) continue
+    const px = p.x - k.x, pz = p.z - k.z, along = px * w.dir.x + pz * w.dir.z, lat = px * rx + pz * rz, wc = wayClear(m.r)
+    if (along < -0.2 || along > w.len + m.r + ROAM.keeperR || Math.abs(lat) >= wc + 0.5) continue   // behind her, past her way, or out of it
+    // her slot already out of the way, the walk there clear of the keeper and not across her way (a roam yield): hers stands
+    const end = { x: k.x + w.dir.x * w.len, z: k.z + w.dir.z * w.len }
+    if (pathDist(sl, k, w.dir, w.len) >= wc && segDist(p, sl, k, k) >= Math.min(keeperNeed(m.r), Math.hypot(px, pz)) && !segCross(p, sl, k, end)) continue
+    const side = lat >= 0 ? 1 : -1, a = Math.max(0, along), at2 = (fw: number, l: number): Vec => ({ x: k.x + w.dir.x * fw + rx * l, z: k.z + w.dir.z * fw + rz * l })
+    const need = keeperNeed(m.r) + 0.3, ahead = Math.max(a, need) + w.len
+    const cands: Vec[] = [at2(a, side * (wc + 0.3)), at2(a, side * need), at2(ahead, lat), at2(ahead * 0.6, lat), at2(a, -side * (wc + 0.3)), at2(a, -side * need)]
+    const c = cands.find((c, i) => !m.blocked?.(c.x, c.z) && sightClear(p, c, m.blocked) && (i < 4 || segDist(p, c, k, k) >= need))
+    if (c) out[m.id] = { x: c.x, z: c.z, face: Math.atan2(k.x - c.x, k.z - c.z) }
+  }
+  return out
 }
 const rngs = new Map<string, () => number>()
 function roamRngOf(id: string) { let r = rngs.get(id); if (!r) { r = roamRng(id); rngs.set(id, r) } return r }
