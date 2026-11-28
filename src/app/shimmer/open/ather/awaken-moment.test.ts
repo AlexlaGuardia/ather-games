@@ -1,4 +1,5 @@
 // BETA M264: awakening plays the M254 moment + a caption, once. Run: npx tsx src/app/shimmer/open/ather/awaken-moment.test.ts
+import { readFileSync } from 'node:fs'
 import { AWAKENED_NAMES } from '../../spirits/spirit'
 import { linesAt } from '../shared/hud-say'
 import { playAwakening } from './awaken-moment'
@@ -19,6 +20,9 @@ ok(a?.branch === 'ace' && a.el === 'storm' && a.name === arcvik, `awakenedNow: t
 ok(awakenedNow(aw, aw, 'frog') === null, 'awakenedNow: already awakened before (a reload, a later save) -> null')
 ok(awakenedNow(pre, pre, 'frog') === null && awakenedNow(pre, null, 'frog') === null, 'awakenedNow: no awakening in the write -> null')
 ok(AWAKEN_WORDS.awakened('Arcvik').includes('Arcvik'), 'the caption names her new form')
+// signed canon, word for word (Alex 11-28): the file's MAIN line, `She awakens as ${name}.`
+const canonLine = readFileSync('/root/athernyx/CANON/game/shimmer-lines-batch-2026-11-28b.md', 'utf8').match(/MAIN ships, `([^`]+)`/)?.[1] ?? ''
+ok(/SIGNED by Alex/.test(readFileSync('/root/athernyx/CANON/game/shimmer-lines-batch-2026-11-28b.md', 'utf8')) && canonLine.replace('${name}', 'Arcvik') === AWAKEN_WORDS.awakened('Arcvik'), `caption = the signed canon line (${canonLine})`)
 
 _resetEvolve()
 ok(playAwakening('pot-a', 'frog', pre, aw), 'playAwakening: plays on the awakening write')
