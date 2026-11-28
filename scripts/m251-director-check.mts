@@ -23,10 +23,11 @@ import { gladeNodes } from '../src/app/shimmer/open/ather/glade-nodes'
 import { parseGladeLayer } from '../src/app/shimmer/open/ather/glade-layer'
 const KEEP = { FIRST_STEPS_TITLE, FOLD_TEXT, ANSWERS }
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m251-s2-2026-11-28')
+const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m251-2026-11-28/final')
 const desk = false
 mkdirSync(out, { recursive: true })
-const LOG = `${out}/director.jsonl`; writeFileSync(LOG, '')
+const PART = (() => { const i = process.argv.indexOf('--part'); return i > 0 ? process.argv[i + 1] : 'both' })()
+const LOG = `${out}/director-${PART}.jsonl`; writeFileSync(LOG, '')
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)), L = (id: string) => GLADE_LINES[id]?.text ?? (console.log(`(no line ${id})`), `<${id}>`)
 let fails = 0, nodes = gladeNodes([], () => 0)
 const ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
@@ -140,7 +141,7 @@ async function beat(k: K, name: string, shot = true) {
   const rec = { n: id, beat: name, s: Math.round((Date.now() - T0) / 1000), step: j?.fs?.note ?? null, journal: j?.ids ?? null,
     tut: t ? { greg: t.greg, heard: t.heard, met: t.met, gifts: t.gifts, b2: t.b2, m70: t.m70, dial: t.dial, folded: t.folded } : null, ...c }
   appendFileSync(LOG, JSON.stringify(rec) + '\n'); console.log(JSON.stringify(rec))
-  if (shot) await k.p.screenshot({ path: `${out}/${id}-${name}.png` }).catch(() => {})
+  if (shot) await k.p.screenshot({ path: `${out}/p${PART}-${id}-${name.replace(/[^\w.-]+/g, '-')}.png` }).catch(() => {})
 }
 // a talk read line by line, recording the beats it passes: `mark(line) -> beat name | null`
 async function talk(k: K, want: string[], mark: (l: string, i: number) => string | null, max = 30) {
@@ -159,7 +160,7 @@ const walkTo = async (k: K, id: string) => { const f = await k.at(id); if (!f) r
 // reports itself when it draws: bang / trail / arrow / dial / diamond / compass / pin). A trail beat = the trail + the '!' at its head
 // (one guide, the route). The journal holds First Steps only. Part 1 = an anonymous newborn, beats 1-11. Part 2 = owner ?tut=debug,
 // jump to 17, 18 (the gate goes STRAIGHT to the Wilds), 19-24; the big one drops 100 grey matter.
-//   OWNER_KEY=... npx tsx scripts/m251-director-check.mts [--url https://ather.games] [--part 1|2|both]
+//   OWNER_KEY=... npx tsx scripts/m251-director-check.mts [--url https://ather.games] [--part 1|1b|2|both]  (1 = Part B's order, the map runs to its end; 1b = the one-talk path, Esc skips the map)
 import { SCRIPT, guideHere } from '../src/app/shimmer/open/ather/tutorial-script'
 const part = flag('--part', 'both')
 const tb = (k: K) => k.p.evaluate(() => (window as any).__tutBeat?.() ?? null) as Promise<{ on: boolean; beat: string | null; n: number; kind: string; guides: string[] } | null>
@@ -169,7 +170,7 @@ async function guide(k: K, tag: string, wantBeat: string | RegExp, settle = 1800
   await poll(async () => { r = await tb(k); return !!r && (typeof wantBeat === 'string' ? r.beat === wantBeat : wantBeat.test(r.beat ?? '')) }, 12000)
   await sleep(settle); r = await tb(k)
   const z = await k.A('zone') as string, b = SCRIPT.find(x => x.id === r?.beat)
-  const talking = (await k.opts()).length > 0 || r?.beat === 'map' || !!(await k.p.evaluate(() => (window as any).__ather?.panel?.() ?? null))
+  const talking = (await k.opts()).length > 0 || r?.beat === 'map' || (await k.p.evaluate(() => !!((window as any).__ather?.panel?.() ?? document.querySelector('[data-cutscene]'))))   // a cutscene has the screen whichever beat is current
   const want = b ? guideHere(b, { zone: (z === 'glade' || z === 'wilds' || z === 'plot' ? z : 'other') as any, cutscene: false, mapSeen: true, arrowDone: true }, talking).kind : 'none'
   const got = [...(r?.guides ?? [])].sort().join(',')
   const j = await k.journal()
@@ -182,28 +183,52 @@ const pickOpt = async (k: K, want: string[]) => { const o = await k.opts(); cons
 let reached = 'start'
 try {
   { const layer = parseGladeLayer(await (await fetch(`${url}/shimmer/open/glade-edits`, { cache: 'no-store' })).json()); setGladePeople(layer.props); nodes = gladeNodes(layer.props ?? [], () => 0) }
-  if (part !== '2') {
+  p1: if (part === '1' || part === '1b' || part === 'both') {
+    const variant = part === '1b' ? 'b' : 'a'
     const k = await open(undefined, true), { p } = k
     await sleep(2000)
     await guide(k, '01-wake', 'wake'); reached = 'wake'
     await k.A('open', 'greg'); await poll(async () => (await k.opts()).length > 0, 10000)
     await guide(k, '02-greg-talk', /^(wake|greg-talk)$/, 1500)
-    let sawMap = false, sawLines = false
-    const wants = [L('greg.b1.choice.a'), L('greg.b1.choice.b'), L('greg.b1.choice.c'), ANSWERS.more]
-    await talk(k, wants, () => null)
-    for (let w = 0; w < 40; w++) {
-      const r = await tb(k)
-      if (r?.beat === 'map') { if (!sawMap) { sawMap = true; await guide(k, '05-map-cutscene', 'map', 600) } await sleep(1500); continue }
-      if ((await k.opts()).length) { if (r?.beat === 'wilds-lines' && !sawLines) { sawLines = true; await guide(k, '06-wilds-lines', 'wilds-lines', 400) } await talk(k, wants, () => null); await sleep(1500); continue }
-      if (r && ['greg-talk', 'wilds-ask', 'wilds-lines'].includes(r.beat ?? '')) { await k.A('open', 'greg'); await poll(async () => (await k.opts()).length > 0, 8000); continue }
-      break
+    const [cA, cB, cC] = ['a', 'b', 'c'].map(x => L(`greg.b1.choice.${x}`))
+    if (variant === 'b') {
+      // 1b: the one-talk path (Moglins?, Spirits?, The Wilds? without closing), Esc skips the map
+      await talk(k, [cA, cB, cC, ANSWERS.more], () => null)
+      ok(await poll(() => p.evaluate(() => !!document.querySelector('[data-cutscene]')), 8000), '1b: The Wilds? line 1 -> the map cutscene starts')
+      await guide(k, '1b-05-map-cutscene', /^(map|grimoire)$/, 1500)
+      await p.keyboard.press('Escape')
+      const samp: string[] = []; for (let q = 0; q < 30; q++) { samp.push(await p.evaluate(() => `${document.querySelector('[data-cutscene]') ? 'C' : '-'}${(window as any).__ather?.panel?.()?.kind ?? (window as any).__ather?.panel?.() ?? '0'}:${document.querySelectorAll('[data-talk-option]').length}`)); await sleep(100) }
+      console.log('  after Esc (cutscene/panel:options every 100 ms):', samp.join(' '))
+      ok(await poll(() => p.evaluate(() => !document.querySelector('[data-cutscene]')), 3000), '1b: Esc skips the cutscene')
+      ok(await poll(async () => (await k.line()) === L('greg.b1.wilds.2'), 6000), `1b: back in Greg's talk on wilds.2 ("${(await k.line()).slice(0, 40)}")`)
+      const ls = await talk(k, [ANSWERS.more, ANSWERS.bye], () => null)
+      ok(ls.join('|') === ['greg.b1.wilds.2', 'greg.b1.wilds.3', 'greg.b1.wilds.4'].map(L).join('|'), `1b: wilds.2-4 read in order (${ls.length})`)
+      ok((await k.tut())?.greg?.wilds === true, '1b: greg.wilds set (sent to Bonn)')
+      await guide(k, '1b-03-grimoire-arrow', 'grimoire', 800)
+      await guide(k, '1b-07-bonn', 'bonn', 1500); reached = 'bonn'
+      await p.close(); break p1
     }
-    ok(sawMap, 'beat 5: the map cutscene ran (director on beat map)')
-    await p.keyboard.press('Escape'); await sleep(800)
+    // 1: Part B's order. Moglins?, Spirits?, then "Back soon" -> beat 3 the grimoire arrow
+    const l2 = await talk(k, [cA, cB, ANSWERS.more, ANSWERS.bye], () => null)
+    ok(l2.includes(L('greg.b1.spirits.3')) && !(await k.opts()).length, `beat 2: Moglins? + Spirits? heard, talk closed (${l2.length} lines)`)
     await guide(k, '03-grimoire-arrow', 'grimoire', 800); reached = 'grimoire'
+    await guide(k, '04-wilds-ask (talk away: ! on Greg)', 'wilds-ask', 1200)   // the arrow retires after 8 s
+    await k.A('open', 'greg'); await poll(async () => (await k.opts()).length > 0, 10000)
+    await talk(k, [cC, ANSWERS.more], () => null, 2)   // the hub -> The Wilds? -> wilds.1 -> "And then?"
+    ok(await poll(() => p.evaluate(() => !!document.querySelector('[data-cutscene]')), 8000), 'beat 5: the map cutscene starts after wilds.1')
+    await p.evaluate(() => { const w = window as any; w.__stages = []; setInterval(() => { const v = document.querySelector('[data-greg-map]')?.getAttribute('data-greg-map'); if (v && w.__stages[w.__stages.length - 1] !== v) w.__stages.push(v) }, 100) })   // the stages, as the page shows them (screenshots are too slow to sample a 15 s cutscene)
+    await guide(k, '05-map-cutscene', 'map', 1200); reached = 'map'
+    ok(await poll(() => p.evaluate(() => !document.querySelector('[data-cutscene]')), 25000), 'beat 5: the cutscene runs to its end by itself')
+    { const st = await p.evaluate(() => (window as any).__stages) as string[]; ok(st.join(',') === 'clear,ripple,dark', `beat 5: the map's stages ran on the timer: ${st.join(' -> ')}`) }
+    ok(await poll(async () => (await k.line()) === L('greg.b1.wilds.2'), 6000), `beat 5 -> 6: back in Greg's talk on wilds.2 ("${(await k.line()).slice(0, 40)}")`)
+    await guide(k, '06-wilds-lines', 'wilds-lines', 600)
+    const l6 = await talk(k, [ANSWERS.more, ANSWERS.bye], () => null)
+    ok(l6.join('|') === ['greg.b1.wilds.2', 'greg.b1.wilds.3', 'greg.b1.wilds.4'].map(L).join('|'), `beat 6: wilds.2-4 read in order (${l6.length})`)
+    ok((await k.tut())?.greg?.wilds === true && !(await k.opts()).length, 'beat 6: greg.wilds set, talk closed')
     await guide(k, '07-bonn', 'bonn', 1500)
-    await walkTo(k, 'bonn')
-    for (let tr = 0; tr < 3; tr++) { await p.keyboard.press('KeyE'); if (await poll(async () => (await k.opts()).length > 0, 5000)) { for (let i = 0; i < 20 && (await k.opts()).length; i++) await pickOpt(k, []); break } await walkTo(k, 'bonn') }
+    await walkTo(k, 'bonn'); let saw9 = false
+    for (let tr = 0; tr < 3; tr++) { await p.keyboard.press('KeyE'); if (await poll(async () => (await k.opts()).length > 0, 5000)) { for (let i = 0; i < 20 && (await k.opts()).length; i++) { await pickOpt(k, []); if (!saw9 && (await k.tut())?.gifts?.includes('pruner') && (await k.opts()).length) { saw9 = true; await guide(k, '09-bonn-rest (in his talk, pruner given)', /^(dial|bonn-rest)$/, 400) } } break } await walkTo(k, 'bonn') }
+    ok(saw9, 'beats 8-9: the pruner is given inside Bonn\'s talk (no pointer while it has the screen)')
     await p.keyboard.press('Escape'); await sleep(900)
     await guide(k, '08-dial', 'dial'); reached = 'dial'
     await p.evaluate(() => (document.querySelector('[data-dial-hint="1"]') as HTMLElement | null)?.click()); await sleep(1200); await p.keyboard.press('Escape'); await sleep(900)
@@ -216,11 +241,20 @@ try {
     await guide(k, 'tour-sax', 'tour-sax')
     await p.close()
   }
-  if (part !== '1') {
+  if (part === '2' || part === 'both') {
     const k = await open(undefined, true, true), { p } = k
     await poll(() => p.evaluate(() => !!(window as any).__tutJump), 20000)
     ok(await p.evaluate(() => !!document.querySelector('[data-tut-debug]')), '?tut=debug strip shows for the owner')
     const jump = async (id: string) => { await p.evaluate((i: string) => (window as any).__tutJump(i), id); await sleep(1200) }
+    // the map's Skip BUTTON (part 1 lets it run out, 1b skips with Esc): jump to the Wilds ask, The Wilds?, tap Skip
+    await jump('wilds-ask'); await k.A('open', 'greg'); await poll(async () => (await k.opts()).length > 0, 10000)
+    await talk(k, [L('greg.b1.choice.c'), ANSWERS.more], () => null, 2)
+    ok(await poll(() => p.evaluate(() => !!document.querySelector('[data-cutscene]')), 8000), 'skip: the map cutscene starts')
+    await beat(k, '2-05-map-skip-button'); await p.evaluate(() => (document.querySelector('[data-cutscene-skip]') as HTMLElement | null)?.click())
+    ok(await poll(() => p.evaluate(() => !document.querySelector('[data-cutscene]')), 3000), 'skip: the Skip button ends the cutscene')
+    ok(await poll(async () => (await k.line()) === L('greg.b1.wilds.2'), 6000), `skip: back in Greg's talk on wilds.2 ("${(await k.line()).slice(0, 40)}")`)
+    await p.keyboard.press('Escape'); await sleep(800)
+    for (const s of TOUR.filter(x => x !== 'bonn' && x !== 'hazel' && x !== 'otto')) { await jump(`tour-${s}`); await guide(k, `${SCRIPT.find(b => b.id === `tour-${s}`)?.n}-tour-${s}`, `tour-${s}`) }   // 12-16 (part 1 walks 10-11)
     await jump('gate-ask'); await guide(k, '17-gate-ask', 'gate-ask'); reached = 'gate-ask'
     await jump('gate'); await guide(k, '18-gate', 'gate')
     { const gt = { x: -212, z: 212 }, sx = gt.x + 2.4, sz = gt.z - 0.4; await k.A('gladeAt', sx, sz, Math.atan2(-(gt.x - sx), -(gt.z - sz)))
@@ -248,5 +282,5 @@ try {
   }
 } catch (e) { fails++; console.log('STOPPED:', String(e).slice(0, 300)) } finally { await br.close() }
 ok(errs.length === 0, `page errors ${errs.length} ${errs.slice(0, 3).join(' | ')}`)
-ok(cerrs.length === 0, `console errors ${cerrs.length} ${cerrs.slice(0, 3).join(' | ')}`)
+ok(cerrs.length === 0, `console errors ${cerrs.length}${cerrs.length ? ':\n    ' + [...new Set(cerrs)].join('\n    ') : ''}`)
 console.log(`reached: ${reached} · ${fails ? `FAIL ${fails}` : 'PASS'} · ${Math.round((Date.now() - T0) / 1000)} s`); process.exit(fails ? 1 : 0)
