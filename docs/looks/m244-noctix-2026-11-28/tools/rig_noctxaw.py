@@ -16,7 +16,7 @@ D = os.path.join(HERE, '..'); GIN, GOUT, MOUT = os.path.join(D, 'build', f'{FORM
 DIAL = dict(noctithar=3.0, undelle=2.6, noctivex=2.55, noctixeth=2.85)[FORM]
 OPEN = dict(noctithar=(.10, .05, 0, .34), undelle=(.30, .10, 0, .30), noctivex=(.22, .05, .12, .34), noctixeth=(.0, .10, .05, .15))[FORM]   # flap, tip, sweep, spread
 HANG = FORM == 'noctithar'       # Noctithar hovers: legs hanging; his wake (aura, under his feet) is what sits on the water, so his body floats ~7 cm glb up
-TOES = FORM == 'undelle'         # Undelle dances on her toes: feet pointed down into the ripple rings
+TOES = False                     # (Undelle's pointed toes were tried: the game re-plants the bat's feet flat at runtime, so the idle floated 4.9 cm in the gallery; she stands flat in her rings)
 HOVER = 0
 STATS = {}
 _write = K.write

@@ -36,11 +36,11 @@ for (const n of looks) {
   ok(m.noctaw?.idle_wings === 'open' && m.idle.span_m > 0.75 * m.span_rest_glb * m.height_m, `${n}: idle wings open (idle span ${m.idle.span_m} m vs rest ${(m.span_rest_glb * m.height_m).toFixed(3)} m)`)
 }
 // BODY, not only pose (canon + Alex's 'pose over prop'): Noctithar HOVERS (legs hanging, his body well up, his wake on the water is his lowest
-// point); Undelle dances on her toes in her ripple rings (the rings on the floor, her toes in them); Noctivex runs on fin feet with spray behind;
+// point); Undelle stands in her ripple rings (the rings on the floor round her feet); Noctivex runs on fin feet with spray behind;
 // Noctixeth the roundest, her lure drop on her head bone; the four silhouettes differ
 const th = M.noctithar, un = M.undelle, vx = M.noctivex, xe = M.noctixeth
 ok(th.noctaw?.hang === true && ['idle', 'sit'].every(c => th[c].lowest_m > 0.04) && th.all_lowest_with_aura_glb < 0.004, `noctithar: he hovers, his wake on the water (idle body lowest ${th.idle.lowest_m} m, sit ${th.sit.lowest_m}; with wake ${th.all_lowest_with_aura_glb} glb)`)
-ok(un.noctaw?.toes === true && un.idle.lowest_m < 0.01 && un.all_lowest_with_aura_glb < 0.004, `undelle: on her toes on the water, ripple rings on the floor (idle lowest ${un.idle.lowest_m} m)`)
+ok(un.idle.lowest_m < 0.002 && un.all_lowest_with_aura_glb < 0.004 && un.noctaw?.toes === undefined, `undelle: stands flat in her ripple rings on the floor (idle lowest ${un.idle.lowest_m} m; pointed toes float in the game, which re-plants the feet)`)
 ok([vx, xe].every(x => x.idle.lowest_m < 0.002 && x.sit.lowest_m < 0.01), `noctivex + noctixeth stand on the ground (idle ${vx.idle.lowest_m} / ${xe.idle.lowest_m}, sit ${vx.sit.lowest_m} / ${xe.sit.lowest_m})`)
 ok(th.noctaw?.aura?.root > 0 && un.noctaw?.aura?.root > 0 && vx.noctaw?.aura?.root > 0 && xe.noctaw?.aura?.head > 0, 'the water rides the root (wake, ripples, spray); the lure rides her head')
 ok(xe.noctaw?.aura?.root === undefined, 'noctixeth: the whole lure follows her head (nothing on the root)')

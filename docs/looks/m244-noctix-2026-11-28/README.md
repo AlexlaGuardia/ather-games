@@ -12,18 +12,18 @@ athernyx assets/stage3/sheets/m244-noctix-awakened-vs-locked.jpg.
   doing something because of what SHE is doing, never a prop she holds: his downdraft's wake, her ripples, the runner's spray, the lure.
 - `tools/rig_noctxaw.py <form>` = sheet 21's rig wrapper re-pointed: rig_noct.py unchanged (32 bones), idle wings OPEN. Noctithar's legs hang in
   every resting clip and his wake (under his feet in the sculpt) is his lowest point, so the wake sits on the floor and his body floats over it;
-  Undelle points her toes into her ripple rings in the idle. 1 mm ground headroom.
+  Undelle stands flat in her ripple rings (pointed toes were tried: the game re-plants the feet, so she floated 4.9 cm in the gallery). 1 mm ground headroom.
 
 | form | branch | dial | body + pose | motif (aura) |
 |---|---|---|---|---|
 | noctithar | Champion | 3.0 | the brute: shaggy crown + cheek ruff, muscled chest, widest wings, HOVERING low, legs hanging | two wake rings on the water under him + a V of spray to the sides |
-| undelle | Virtuoso, pure | 2.6 | the dancer: slim, pale, tall ears, a curled tail, wings raised like arms, on her toes | three ripple rings spreading round her feet |
+| undelle | Virtuoso, pure | 2.6 | the dancer: slim, pale, tall ears, a curled tail, wings raised like arms, standing in her rings | three ripple rings spreading round her feet |
 | noctivex | Ace | 2.55 | the runner: lean, long wings swept back, open grin, broad flat FIN feet | spray kicked up behind each fin + droplets |
 | noctixeth | Enigma | 2.85 | the pebble: round, small wings, bubbles, the drop gem, fangs | a LURE: a thin stalk off her brow arcing out front, a glowing drop at its tip |
 
 ## Rough / for Alex
 1. Noctithar's art hovers high over a splash; here he floats ~15 cm glb over his wake (the floor check reads the wake, not his feet).
-2. Undelle stands on both toes; her art balances on one. Noctivex's run is the line's flight clip (the rig's run = fly); her art runs on the water.
+2. Undelle stands flat; her art balances on one toe (a toe pose floats in the game). Noctivex's run is the line's flight clip (the rig's run = fly); her art runs on the water.
 3. Noctixeth's lure comes off her brow, not her mouth (no jaw rig); the lure glows as energy.
 4. No ear / tail springs baked (as sheets 20 + 21).
 5. Player-facing text: none added (the names are the canon line, word for word, read by spirit-noctixaw.test against the canon file).
