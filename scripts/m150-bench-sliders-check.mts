@@ -171,24 +171,28 @@ async function twins() {
   await p.evaluate(() => localStorage.removeItem('open:twins-place.v1')); await load(); await p.click('[data-preview="hip"]'); await sleep(800)
   const dps0 = await p.evaluate(() => (window as any).__gunBench.dps as number)
   await p.click('[data-preview="fire"]'); await sleep(400)
+  // swiftshader draws a few frames a second, so a shot is found by its gun's own fire stamp (at), not by a kick jump between frames
+  // (the kick decays inside the frame it lands in); the interval is read on the preview's own clock (__gunTuner.times)
   const fx = await p.evaluate(() => new Promise<any>(res => {
-    const W = window as any, ev: { side: string; t: number; other: number; flash: number; oflash: number }[] = []
-    let pL = 0, pR = 0, both = 0, rig = 0, mz: any = null; const t0 = performance.now()
+    const W = window as any, ev: { side: string; k: number; ok: number; flash: number; oflash: number; okUp: boolean }[] = []
+    let aL = W.__fpGun.twins()?.at.left, aR = W.__fpGun.twins()?.at.right, pL = 0, pR = 0, both = 0, rig = 0, mz: any = null, frames = 0; const t0 = performance.now()
     const f = () => {
-      const tw = W.__fpGun.twins(); if (!tw) return res({ none: true })
-      const dL = tw.kick.left - pL, dR = tw.kick.right - pR; pL = tw.kick.left; pR = tw.kick.right; rig = Math.max(rig, tw.rigKick); mz = tw.muzzle
-      if (dL > 0.5 && dR > 0.5) both++
-      if (dL > 0.5) ev.push({ side: 'l', t: performance.now(), other: dR, flash: tw.flash.left, oflash: tw.flash.right })
-      if (dR > 0.5) ev.push({ side: 'r', t: performance.now(), other: dL, flash: tw.flash.right, oflash: tw.flash.left })
-      if (performance.now() - t0 < 2600) requestAnimationFrame(f); else res({ ev, both, rig, mz, hands: W.__gunTuner?.hands, fireCd: W.__gunTuner?.fireCd, dps: W.__gunBench.dps })
+      const tw = W.__fpGun.twins(); if (!tw) return res({ none: true }); frames++
+      const nL = tw.at.left !== aL, nR = tw.at.right !== aR; aL = tw.at.left; aR = tw.at.right; rig = Math.max(rig, tw.rigKick); mz = tw.muzzle
+      if (nL && nR) both++
+      if (nL) ev.push({ side: 'l', k: tw.kick.left, ok: tw.kick.right, flash: tw.flash.left, oflash: tw.flash.right, okUp: tw.kick.right > pR + 1e-9 })
+      if (nR) ev.push({ side: 'r', k: tw.kick.right, ok: tw.kick.left, flash: tw.flash.right, oflash: tw.flash.left, okUp: tw.kick.left > pL + 1e-9 })
+      pL = tw.kick.left; pR = tw.kick.right
+      if ((ev.length < 8 || W.__gunTuner?.times?.length < 8) && performance.now() - t0 < 60000) requestAnimationFrame(f)
+      else res({ ev, both, rig, mz, frames, vis: document.visibilityState, hands: W.__gunTuner?.hands, times: W.__gunTuner?.times, fireCd: W.__gunTuner?.fireCd, dps: W.__gunBench.dps })
     }; requestAnimationFrame(f) }))
   await p.screenshot({ path: `${out}/m269-twins-fire.png` })
-  const seq = (fx.ev ?? []).map((e: any) => e.side).join(''), gaps = (fx.ev ?? []).slice(1).map((e: any, i: number) => (e.t - fx.ev[i].t) / 1000)
+  const seq = (fx.ev ?? []).map((e: any) => e.side).join(''), tm: number[] = fx.times ?? [], gaps = tm.slice(1).map((t, i) => t - tm[i])
   const meanGap = gaps.length ? gaps.reduce((x: number, y: number) => x + y, 0) / gaps.length : 0
-  say(!fx.none && seq.length >= 6 && !/ll|rr/.test(seq) && !/ll|rr/.test(fx.hands ?? 'll'), `twins fire: rounds alternate guns (kicks ${seq}, rounds ${fx.hands})`)
-  say(fx.both === 0 && fx.rig < 1e-6 && (fx.ev ?? []).every((e: any) => e.other <= 0 && e.flash > 0.5 && e.flash > e.oflash), `twins fire: each gun kicks + flashes ONLY on its own shot (both-at-once ${fx.both}, whole-rig kick ${fx.rig}, ${seq.length} shots)`)
+  say(!fx.none && seq.length >= 6 && !/ll|rr/.test(seq) && !/ll|rr/.test(fx.hands ?? 'll'), `twins fire: rounds alternate guns (kicks ${seq}, rounds ${fx.hands}; ${fx.frames} frames, ${fx.vis})`)
+  say(fx.both === 0 && fx.rig < 1e-6 && seq.length >= 6 && (fx.ev ?? []).every((e: any) => !e.okUp && e.k > e.ok && e.flash > e.oflash), `twins fire: each gun kicks + flashes ONLY on its own shot (both-at-once ${fx.both}, whole-rig kick ${fx.rig}, ${seq.length} shots)`)
   say(!!fx.mz && fx.mz.left[0] < fx.mz.right[0] - 0.05, `twins fire: the flashes sit at two muzzles, left of screen and right (${JSON.stringify(fx.mz)})`)
-  say(Math.abs(meanGap - fx.fireCd) < fx.fireCd * 0.25, `twins fire: one fire interval between consecutive shots of EITHER gun (mean ${meanGap.toFixed(3)} s, interval ${fx.fireCd} s)`)
+  say(Math.abs(meanGap - fx.fireCd) < fx.fireCd * 0.25, `twins fire: one fire interval between consecutive shots of EITHER gun (mean ${meanGap.toFixed(3)} s on the preview clock, interval ${fx.fireCd} s; ${gaps.map(g => g.toFixed(2)).join(' ')})`)
   say(Math.abs(fx.dps - dps0) < 1e-6 && dps0 > 0, `twins fire: DPS read-out unchanged (${dps0.toFixed(1)} -> ${fx.dps.toFixed(1)})`)
   await p.evaluate(() => localStorage.removeItem('open:twins-place.v1'))
   await p.close()
