@@ -9,7 +9,7 @@
 //   - while it is up, no key press / click / wheel reaches the game's own listeners (the walker, the hotbar, E): only the
 //     overlay's buttons and TalkChoices hear them. Key RELEASES pass, so a key held into the cutscene is let go of cleanly.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { createCutsceneRunner, type CameraPose, type Cutscene, type CutsceneView } from './cutscene'
+import { createCutsceneRunner, createResumeGuard, type CameraPose, type Cutscene, type CutsceneView } from './cutscene'
 import { TalkBox, TalkChoices, type TalkNode } from './npc-talk'
 
 export interface CutsceneHudProps {
@@ -28,9 +28,11 @@ export interface CutsceneHudProps {
 export function useCutscene(o: { hold: (on: boolean) => void; camera?: (pose: CameraPose | null) => void }) {
   const [view, setView] = useState<CutsceneView | null>(null)
   const opts = useRef(o); opts.current = o
+  const guard = useMemo(() => createResumeGuard(() => Date.now()), [])
   const runner = useMemo(() => createCutsceneRunner({
     hold: on => {
       if (on && typeof document !== 'undefined' && document.pointerLockElement) document.exitPointerLock?.()   // the mouse is the overlay's now
+      if (!on) guard.ended()
       opts.current.hold(on)
     },
     camera: p => opts.current.camera?.(p),
@@ -39,6 +41,12 @@ export function useCutscene(o: { hold: (on: boolean) => void; camera?: (pose: Ca
     clearTimer: h => window.clearTimeout(h as number),
   }), [])
   useEffect(() => () => { if (runner.active()) runner.skip() }, [runner])   // a page leaving mid-cutscene never strands the keeper
+  // M251 tidy: a late Esc (the map ran out a beat before the keeper's skip) is swallowed here, so the talk it resumes stays open
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (guard.swallow(e.code)) { e.preventDefault(); e.stopImmediatePropagation() } }
+    window.addEventListener('keydown', key, true)
+    return () => window.removeEventListener('keydown', key, true)
+  }, [guard])
   return { view, start: (c: Cutscene) => runner.start(c), next: runner.next, skip: runner.skip, active: () => runner.active() }
 }
 

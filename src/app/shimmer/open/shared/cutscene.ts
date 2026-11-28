@@ -98,3 +98,23 @@ export function createCutsceneRunner(host: CutsceneHost): CutsceneRunner {
     active: () => cur?.id ?? null,
   }
 }
+
+// M251 tidy: THE KEY THAT ENDED A CUTSCENE NEVER REACHES WHAT RESUMES AFTER IT. A keeper who presses Esc to skip a beat too late
+// (the timer ran the cutscene out first) lands that Esc on the talk the cutscene hands back to, and the talk closes. So for a
+// short window after any end (timer, Skip, Esc) an Escape is swallowed. Long enough for a late skip press (~1 s, the tester's
+// report), short enough that a keeper who means to leave the talk is never kept in it.
+export const CUTSCENE_RESUME_GUARD_MS = 1000
+
+export interface ResumeGuard {
+  /** the cutscene just ended (the runner's host.hold(false)) */
+  ended: () => void
+  /** true = this key is the late skip press: swallow it, the resumed talk / panel must not hear it */
+  swallow: (code: string) => boolean
+}
+export function createResumeGuard(now: () => number, ms = CUTSCENE_RESUME_GUARD_MS): ResumeGuard {
+  let endedAt: number | null = null
+  return {
+    ended: () => { endedAt = now() },
+    swallow: code => code === 'Escape' && endedAt !== null && now() - endedAt >= 0 && now() - endedAt < ms,
+  }
+}

@@ -1,5 +1,5 @@
 // M251 s3a: the cutscene runner. Run: npx tsx src/app/shimmer/open/shared/cutscene.test.ts
-import { createCutsceneRunner, type Cutscene, type CutsceneHost, type CutsceneView, type CameraPose } from './cutscene'
+import { createCutsceneRunner, createResumeGuard, CUTSCENE_RESUME_GUARD_MS, type Cutscene, type CutsceneHost, type CutsceneView, type CameraPose } from './cutscene'
 
 let pass = 0; const fails: string[] = []
 const ok = (c: boolean, m: string) => { if (c) pass++; else fails.push(m) }
@@ -92,6 +92,30 @@ const L = (key: string) => ({ kind: 'line' as const, speaker: 'Greg', key, text:
   runner.start({ id: 't', steps: [L('a')], onEnd: () => { throw new Error('boom') } })
   let threw = false; try { runner.skip() } catch { threw = true }
   ok(threw && !r.held() && runner.active() === null, 'input released even when onEnd throws')
+}
+// 6. M251 tidy: the late skip press. The map runs out on its timer, the talk resumes, and the keeper's Esc (meant as a skip) lands a
+//    beat later: the guard swallows it, the talk stays open. Wired as useCutscene wires it (host.hold(false) -> guard.ended()), the
+//    keydown chain as the page has it (the guard's capture listener first, the page's "Esc closes the talk" after it).
+{
+  let t = 0
+  const r = rig(), guard = createResumeGuard(() => t)
+  const host = { ...r.host, hold: (on: boolean) => { if (!on) guard.ended(); r.host.hold(on) } }
+  const runner = createCutsceneRunner(host)
+  let talk = false
+  const press = (code: string) => { if (guard.swallow(code)) return 'swallowed'; if (code === 'Escape' && talk) talk = false; return 'heard' }
+  t = 5000; ok(press('Escape') === 'heard', 'no cutscene yet: Esc is the page\'s')
+  runner.start({ id: 'map', steps: [{ ...L('n1'), ms: 4000 }, { ...L('n2'), ms: 4000 }], onEnd: () => { talk = true } })
+  r.fire(); t = 13000; r.fire()   // ran out by itself; the talk is back
+  ok(talk && !r.held(), 'the map ran out, Greg\'s talk resumed')
+  t = 13000 + 150; ok(press('Escape') === 'swallowed' && talk, 'Esc 150 ms after the end: swallowed, the talk stays open')
+  t = 13000 + CUTSCENE_RESUME_GUARD_MS - 1; ok(press('Escape') === 'swallowed' && talk, 'Esc just inside the window: still swallowed')
+  t = 13000 + 300; ok(press('KeyE') === 'heard', 'only Esc is guarded: E (the talk\'s pick) is heard at once')
+  t = 13000 + CUTSCENE_RESUME_GUARD_MS; ok(press('Escape') === 'heard' && !talk, 'past the window: Esc closes the talk as before')
+  // a skip (Esc / Skip button) ends it too: the same window covers a held key's repeat
+  talk = false; runner.start({ id: 'map', steps: [{ ...L('n1'), ms: 4000 }], onEnd: () => { talk = true } })
+  t = 20000; runner.skip(); t = 20400
+  ok(press('Escape') === 'swallowed' && talk, 'after a skip: a second Esc 400 ms on does not close the resumed talk')
+  ok(CUTSCENE_RESUME_GUARD_MS >= 500 && CUTSCENE_RESUME_GUARD_MS <= 1500, `guard window ${CUTSCENE_RESUME_GUARD_MS} ms: covers a late press, never traps a keeper`)
 }
 
 console.log(`cutscene: ${pass} pass, ${fails.length} fail`)
