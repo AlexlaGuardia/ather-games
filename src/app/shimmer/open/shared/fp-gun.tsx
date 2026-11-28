@@ -83,6 +83,9 @@ export const GUN_BAKED: Readonly<Record<string, Partial<GunTune>>> = {
     R_DX: 0.002, R_DY: 0.044, R_DZ: 0.08, R_PITCH: -1.12, R_ROLL: 0.8, L_DX: -0.012, L_DY: -0.032, L_DZ: -0.032, L_PITCH: 1.34, L_ROLL: -2.17 },
   grinder: { S: 1.2, HIP_X: 0.145, HIP_Y: -0.175, HIP_Z: -0.355, ADS_DIST: 0.37, ADS_IN: 0.15, ADS_OUT: 0.11, BOB: 0.012, BOB_ADS: 0.15, KICK_Z: 0.05, KICK_PITCH: 0.12, KICK_DECAY: 14, HAND: 0.85,
     R_DX: 0.002, R_DY: 0.044, R_DZ: 0.08, R_PITCH: -1.12, R_ROLL: 0.8, L_DX: -0.012, L_DY: -0.032, L_DZ: -0.032, L_PITCH: 1.34, L_ROLL: -2.17 },
+  // M266 bake (Alex 11-28 18:04, "done tuning the Twins": docs/looks/m266-2026-11-28/alex-twins-values.json, word for word). Still bench only.
+  twins: { S: 0.55, HIP_X: 0.17, HIP_Y: -0.2, HIP_Z: -0.5, ADS_DIST: 0.34, ADS_IN: 0.15, ADS_OUT: 0.11, BOB: 0.012, BOB_ADS: 0.15, KICK_Z: 0.168, KICK_PITCH: 0.33, KICK_DECAY: 4.5, HAND: 1.05,
+    R_DX: 0.02, R_DY: -0.014, R_DZ: 0.012, R_PITCH: -0.35, R_ROLL: -0.41, L_DX: -0.112, L_DY: 0, L_DZ: -0.004, L_PITCH: -1.12, L_ROLL: 0.52 },
 }
 /** LIVE numbers for the gun in hand: defaults, then the gun's baked tune, then this browser's tune for that gun. */
 export const VM: GunTune = { ...GUN_DEFAULTS }

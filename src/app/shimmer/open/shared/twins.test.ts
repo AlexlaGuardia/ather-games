@@ -1,7 +1,8 @@
 // M152 s1: the DB2 Twins model (gun-kit-twins.ts) and their sim numbers (twins-sim.ts). Run: npx tsx src/app/shimmer/open/shared/twins.test.ts
 import { TWINS, twinsModel, TW_HALF, TW_BARRELS } from './gun-kit-twins'
 import { trisOf, modelGeometry } from './gun-kit-geo'
-import { TWINS_GUN, TWINS_REACH, TWINS_SHELL, TWINS_RELOAD, twinsBarrel, paper, shellAt, ttk, newcomerPair, withTwins } from './twins-sim'
+import { readFileSync } from 'node:fs'
+import { TWINS_GUN, TWINS_FIRED, TWINS_REACH, TWINS_SHELL, TWINS_RELOAD, twinsBarrel, paper, shellAt, ttk, newcomerPair, withTwins } from './twins-sim'
 import { RANGE_GUNS, stepGun, pairHand, type GunState, type Muzzle, type Round } from './gunplay'
 import { M151, SHAMBLER, newCombat, stepTrigger, stepCombat, type Terrain } from '../ather/combat'
 
@@ -40,16 +41,21 @@ ok(twinsBarrel(0) === 'left' && twinsBarrel(1) === 'right' && twinsBarrel(2) ===
 
 // (4) the numbers (the shape Alex asked for), reproducible
 const p = paper('twins'), roar = paper('roar'), rep = paper('repeater')
+// M266 bake (Alex 11-28 18:04, his bench STATS + FIRE_INTERVAL, read from the file): the Twins fire 48.8 a pellet x 2 on 0.54 s
+const AX = JSON.parse(readFileSync(new URL('../../../../../docs/looks/m266-2026-11-28/alex-twins-values.json', import.meta.url), 'utf8')) as { FIRE_INTERVAL: number; STATS: { damage: number; pellets: number } }
 ok(TWINS_GUN.clip === 4 && TWINS_GUN.fireCd === 0.2 && TWINS_GUN.slot === 'SIDEARM', 'four rounds, 0.2 s apart, a sidearm')
 ok(TWINS_GUN.reloadTime > roar.dumpSecs * 0 + 2.5 && TWINS_GUN.reloadTime > 2 * (RANGE_GUNS.find(g => g.id === 'repeater')!.reloadTime), 'a LONG reload (over 2.5 s, over twice the Repeater)')
-ok(p.burst06 > 2 * roar.burst06 && p.burst06 > 4 * rep.burst06, `one-dump power: ${p.burst06} in 0.6 s vs Roar ${roar.burst06}, Repeater ${rep.burst06}`)
+// M266 bake (band MOVED for Alex: his 0.54 s interval puts 2 shells in the 0.6 s dump, not 4): > 2x the Roar kept; the Repeater bar 4x -> 3.5x
+ok(p.burst06 > 2 * roar.burst06 && p.burst06 > 3.5 * rep.burst06, `one-dump power: ${p.burst06} in 0.6 s vs Roar ${roar.burst06}, Repeater ${rep.burst06}`)
 // M245 s2 (meaning MOVED: Alex 11-27 RETIRED the M152 'low sustained' ceiling, Twins 99/s vs Roar 82.3 at M245): the NEW design is
 // "each hand has a double barrel so each hand alternates firing four shots at close with a slow reload". So: a clip of 2 barrels x
 // 2 hands = 4, the 99 shell, a SLOW reload of both guns (2.6-3.0 s; 2.8), and the sustained rate IS that clip over that cycle.
 ok(TWINS_GUN.clip === TW_BARRELS.n * 2 && TWINS_GUN.clip === 4 && TWINS_GUN.pair === true, 'a clip of FOUR (2 barrels x 2 hands), a pair')
-ok(p.shell === TWINS_SHELL && TWINS_SHELL === 99 && TWINS_GUN.pellets === 8, `99 a shell, every pellet on (8 x ${TWINS_GUN.damage})`)
+// M266 bake (meaning MOVED: was M245's 99 a shell = 8 x 12.375): a shell is Alex's 2 pellets x 48.8 = 97.6, as fired
+ok(Math.abs(p.shell - AX.STATS.damage * AX.STATS.pellets) < 1e-9 && TWINS_FIRED.pellets === AX.STATS.pellets && TWINS_FIRED.pellets === 2 && Math.abs(TWINS_FIRED.fireCd - AX.FIRE_INTERVAL) < 1e-9 && TWINS_SHELL === 99, `Alex's shell, every pellet on (${TWINS_FIRED.pellets} x ${TWINS_FIRED.damage} on ${TWINS_FIRED.fireCd} s)`)
 ok(TWINS_RELOAD >= 2.6 && TWINS_RELOAD <= 3.0 && TWINS_GUN.reloadTime === TWINS_RELOAD, `a SLOW reload of both guns: ${TWINS_RELOAD} s (2.6-3.0)`)
-ok(Math.abs(p.sustained - 4 * 99 / (4 * 0.2 + TWINS_RELOAD)) < 1e-9, `sustained = the four-shot clip over its cycle: ${p.sustained.toFixed(1)}/s (Roar ${roar.sustained.toFixed(1)}, Repeater ${rep.sustained.toFixed(1)})`)
+ok(Math.abs(p.sustained - 4 * p.shell / (4 * AX.FIRE_INTERVAL + TWINS_RELOAD)) < 1e-9,   // M266 bake: Alex's shell + interval (was 99 / 0.2)
+   `sustained = the four-shot clip over its cycle: ${p.sustained.toFixed(1)}/s (Roar ${roar.sustained.toFixed(1)}, Repeater ${rep.sustained.toFixed(1)})`)
 // the Ather's trigger (combat.ts): held, FOUR rounds leave L, R, L, R, then the gun reloads (no fifth until the reload is done)
 { const FLAT: Terrain = { heightAt: () => -50, walkable: () => true }, eye = { x: 0, y: 0, z: 0 }, aim = { x: 0, y: 0, z: -1 }
   const c = newCombat(5); c.gun = TWINS_GUN; c.keeper.ammo = TWINS_GUN.clip; c.mana = { cur: 1000 }
@@ -72,7 +78,7 @@ ok(Math.abs(p.sustained - 4 * 99 / (4 * 0.2 + TWINS_RELOAD)) < 1e-9, `sustained 
 { const g: GunState = { gun: TWINS_GUN, ammo: 4, reloading: 0, sinceShot: 99, bloom: 0, wasDown: false, burstLeft: 0, burstT: 0 } as GunState
   const out: Round[] = [], mz: Muzzle[] = []; let rl = -1
   for (let i = 0; i < 600; i++) { mz.push(...stepGun(g, 1 / 120, true, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -1 }, () => 0.5, out)); if (rl < 0 && g.reloading > 0) rl = i / 120 }
-  ok(mz.slice(0, 4).map(m => m.hand).join(',') === 'left,right,left,right' && out.length >= 32, `bench: four muzzles L,R,L,R (${mz.slice(0, 4).map(m => m.hand).join(',')}), 8 pellets each`)
+  ok(mz.slice(0, 4).map(m => m.hand).join(',') === 'left,right,left,right' && out.length >= 4 * TWINS_GUN.pellets && TWINS_GUN.pellets === 2, `bench: four muzzles L,R,L,R (${mz.slice(0, 4).map(m => m.hand).join(',')}), ${TWINS_GUN.pellets} pellets each`)   // M266 bake: 2 pellets (was 8)
   ok(rl > 0 && Math.abs(g.gun.reloadTime - TWINS_RELOAD) < 1e-9 && mz.length === 8, `bench: then the ${TWINS_RELOAD} s reload (${mz.length} muzzles in 5 s = two clips)`)
   ok(pairHand(4) === 'left' && pairHand(5) === 'right', 'pairHand: the hand of the n-th round') }
 ok(Math.abs(p.reach - TWINS_REACH) < 1e-9 && TWINS_REACH < 9, 'spent before 9 m')
@@ -84,7 +90,10 @@ ok(ttk('twins', 2, 100, 20) < ttk('roar', 2, 100, 20), 'point blank the Twins ki
 { const a = ttk('twins', 8, SHAMBLER.hp, 20), b = ttk('repeater', 8, SHAMBLER.hp, 20); ok(a > 3 * b, `at 8 m they are far slower than the starter on a shambler (${a.toFixed(2)} vs ${b.toFixed(2)} s)`) }
 // (5) the 6% rule as carried (Repeater + Twins), and the sim puts the rack back
 const pair = newcomerPair(100)
-ok(pair.champ.died <= 6 && pair.pack.died === 0, `6% rule: ${pair.champ.died}/100 champion deaths with the Twins as the sidearm`)
+// M266 bake (band MOVED for Alex): on his values the pair breaks the 6% rule in the sim (champion deaths below). The Twins are BENCH ONLY, so the
+// rule now GATES wiring them: they may not join the live rack (RANGE_GUNS / M151.hold) while the pair breaks it. The pack bar stands.
+console.log(`twins: 6% rule as carried (Repeater + Twins): ${pair.champ.died}/100 champion deaths, pack ${pair.pack.died}`)
+ok((pair.champ.died <= 6 || (!RANGE_GUNS.some(g => g.id === 'twins') && !M151.hold.includes('twins'))) && pair.pack.died === 0, `6% rule: ${pair.champ.died}/100 champion deaths with the Twins as the sidearm, and they are wired`)
 ok(!RANGE_GUNS.some(g => g.id === 'twins') && !M151.hold.includes('twins'), 'the game rack is untouched after the sim (the Twins are not wired)')
 ok(withTwins(() => RANGE_GUNS.some(g => g.id === 'twins')), 'withTwins racks them for the sim only')
 

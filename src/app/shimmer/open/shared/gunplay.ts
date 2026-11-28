@@ -47,17 +47,19 @@ export const M265_RHYTHM: Readonly<Record<string, { BURST_GAP?: number; BURST_DE
   backbone: { ...M195_BACKBONE_RHYTHM },   // M195, unchanged on the M265 bench (0.07 / 0.6)
   repeater: { FIRE_INTERVAL: 0.35 }, 'charred-rifle': { FIRE_INTERVAL: 0.7 }, lance: { FIRE_INTERVAL: 1.5 },
   grinder: { FIRE_INTERVAL: 0.32 },   // bench only
+  twins: { FIRE_INTERVAL: 0.54 },   // M266 bake (Alex 11-28 18:04, alex-twins-values.json): bench only; one interval between consecutive shots (M269)
 }
 /** M265: the bench's gameplay stats Alex set (open:gun-stats.v1), ONLY the keys he moved. damage / crit are a round AS FIRED (on the
  *  rhythm above: the bench applied them after the rhythm), so a gun's ROW carries them x row cycle / baked cycle (m265Bake). A faster
  *  round keeps the gun's reach (speed x life), as the bench did. */
-export const M265_STATS: Readonly<Record<string, Partial<Pick<RangeGun, 'damage' | 'crit' | 'projSpeed' | 'clip' | 'reloadTime' | 'burst'>>>> = {
+export const M265_STATS: Readonly<Record<string, Partial<Pick<RangeGun, 'damage' | 'crit' | 'projSpeed' | 'clip' | 'reloadTime' | 'burst' | 'pellets'>>>> = {
   repeater: { projSpeed: 100 },
   spitter: { projSpeed: 98, reloadTime: 1.25 },
   backbone: { burst: 4, projSpeed: 110, clip: 28 },
   lance: { damage: 98.1, crit: 209.9, projSpeed: 199, clip: 6, reloadTime: 2.45 },
   'charred-rifle': { damage: 68.5, crit: 133.7, projSpeed: 107, clip: 21 },
   grinder: { damage: 30.5, projSpeed: 105 },   // bench only; head = body x HEAD_MULT (he did not move it)
+  twins: { damage: 48.8, crit: 91.3, pellets: 2, projSpeed: 94 },   // M266 bake (Alex 11-28 18:04, alex-twins-values.json STATS); bench only
 }
 /** M245 / M265: guns whose damage a round is set AS FIRED on the baked rhythm (the Backbone's M245 24 was sized on its M195 rhythm) */
 const FIRED_ANCHOR = new Set(['backbone'])
@@ -71,6 +73,7 @@ export function m265Bake(g: RangeGun): RangeGun {
   if (s?.clip !== undefined) out.clip = s.clip
   if (s?.reloadTime !== undefined) out.reloadTime = s.reloadTime
   if (s?.burst !== undefined) out.burst = s.burst
+  if (s?.pellets !== undefined) out.pellets = s.pellets
   const fired = s?.damage ?? (FIRED_ANCHOR.has(g.id) ? g.damage : undefined)
   if (fired === undefined) return out
   const firedCrit = s?.crit ?? headOf(g.id, fired)

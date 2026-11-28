@@ -34,14 +34,14 @@ for (const [id, t] of Object.entries(tune)) {
 for (const id of ['spitter', 'roar']) { const row = BENCH_GUNS.find(g => g.id === id)!; ok(gun(id) === row || near(gun(id).fireCd, row.fireCd), `${id}: no rhythm baked (row fire rate)`) }
 ok(gun('roar').clip === 6 && gun('roar').pellets === 8 && gun('roar').damage === 12, 'Roar: no stats set, its row stands (6 clip, 8 x 12)')
 ok(gun('spitter').damage === 16 && gun('spitter').clip === 24, 'Spitter: damage / clip untouched (16, 24)')
-// (3) builds: the bench starts each gun on Alex's dials; the Twins stay as modelled
+// (3) builds: the bench starts each gun on Alex's dials (M266 bake: the Twins' build is his Twins paste, m266-twins-baked.test)
 for (const [id, b] of Object.entries(builds)) {
   ok(Object.entries(b).every(([k, v]) => bakedBuild(id as BenchKitId)[k as keyof typeof BUILD_ZERO] === v), `${id}: every build dial baked`)
   ok(builtModel(id as BenchKitId, BENCH_KITS[id as BenchKitId].own, bakedBuild(id as BenchKitId)) !== builtModel(id as BenchKitId, BENCH_KITS[id as BenchKitId].own, BUILD_ZERO), `${id}: the baked build moves the model`)
 }
-ok(!('twins' in BUILD_BAKED) && JSON.stringify(bakedBuild('twins')) === JSON.stringify(BUILD_ZERO), 'the Twins build stays as modelled')
-// (4) the Twins untouched, the Grinder still bench only
-ok(firedGun(TWINS_GUN) === TWINS_GUN && !stats.twins && !tune.twins && !builds.twins, 'the Twins: nothing baked')
+ok(!builds.twins && JSON.stringify(bakedBuild('twins')) !== JSON.stringify(BUILD_ZERO), 'the M265 file holds no Twins build (M266 bake: theirs is baked from the Twins paste)')
+// (4) the Twins not in the M265 file (M266 bake moved this: they are baked from alex-twins-values.json), the Grinder still bench only
+ok(!stats.twins && !tune.twins && !builds.twins && TWINS_GUN.id === 'twins', 'the Twins: nothing from the M265 file (M266 bake: m266-twins-baked.test)')
 ok(BENCH_ONLY_GUNS.has('grinder') && !RANGE_GUNS.some(g => g.id === 'grinder'), 'the Grinder stays bench only (no player holds it)')
 
 console.log(`m265-baked: ${pass} pass, ${fails.length} fail`)

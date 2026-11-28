@@ -50,7 +50,10 @@ ok(Object.values(TINTS).every(t => /^#[0-9a-f]{6}$/i.test(t.hex)), 'every tint i
     ok(GUN_TUNE_KEYS.every(k => defaultsFor(g)[k] === tune[g][k]), `${g}: every hands key ships as Alex tuned it`)
     selectGunTune(g); ok(GUN_TUNE_KEYS.every(k => VM[k] === tune[g][k]), `${g}: in hand, the live numbers are his`)
   }
-  ok(GUN_TUNE_KEYS.every(k => defaultsFor('twins')[k] === GUN_DEFAULTS[k]), 'the Twins stay untouched (on the base)')
+  // M266 bake (meaning MOVED: the Twins were on the base until Alex tuned them, 11-28 18:04): their hold ships as his Twins paste (read from the file)
+  const tw = JSON.parse(readFileSync(new URL('../../../../../docs/looks/m266-2026-11-28/alex-twins-values.json', import.meta.url), 'utf8')) as Record<string, number>
+  ok(GUN_TUNE_KEYS.every(k => typeof tw[k] === 'number' && defaultsFor('twins')[k] === tw[k]), 'the Twins: every hands key ships as Alex tuned it')
+  selectGunTune('twins'); ok(GUN_TUNE_KEYS.every(k => VM[k] === tw[k]), 'the Twins: in hand, the live numbers are his')
   ok(GUN_TUNE_KEYS.every(k => defaultsFor('breacher')[k] === GUN_DEFAULTS[k]), 'an untuned gun stays on the base') }
 
 console.log(`fp-gun: ${pass} pass, ${fail} fail`)

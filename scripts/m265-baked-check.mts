@@ -38,7 +38,8 @@ async function bench() {
     await p.waitForFunction(id => (window as any).__gunBench?.id === id && !!(window as any).__gunBench?.vm, { timeout: 240000 }, g)
     await sleep(800)
     const b = await p.evaluate(() => (window as any).__gunBench as Record<string, any>)
-    if (g === 'twins') { say(!!b.build && Object.values(b.build).every(v => v === 0 || v === 1) && near(b.damage * b.pellets, 99), `twins: untouched (build as modelled, 99 a shell, its kit hold S ${b.vm.S})`); continue }
+    // M266 bake (meaning MOVED: the Twins were untouched until Alex tuned them 11-28 18:04): full check = scripts/m266-twins-baked-check.mts
+    if (g === 'twins') { const A = JSON.parse(readFileSync('docs/looks/m266-2026-11-28/alex-twins-values.json', 'utf8')); say(!!b.build && Object.keys(A.BUILD).every(k => near(b.build[k], A.BUILD[k])) && near(b.damage, A.STATS.damage) && b.pellets === A.STATS.pellets && near(b.fireCd, A.FIRE_INTERVAL), `twins: baked from Alex's Twins paste (build, ${b.pellets} x ${b.damage} on ${b.fireCd} s)`); continue }
     const t = TUNE[g], holdMiss = Object.keys(t).filter(k => !RHYTHM.includes(k) && !near(b.vm[k], t[k]))
     say(holdMiss.length === 0, `${g}: hold, ${Object.keys(t).length - RHYTHM.filter(k => k in t).length} keys = Alex's${holdMiss.length ? ' MISS ' + holdMiss.map(k => `${k} ${b.vm[k]} != ${t[k]}`).join(', ') : ''}`)
     if ('FIRE_INTERVAL' in t) say(near(b.fireCd, t.FIRE_INTERVAL), `${g}: fire interval ${b.fireCd} = ${t.FIRE_INTERVAL}`)

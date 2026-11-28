@@ -3,36 +3,44 @@ import * as THREE from 'three'
 import { TWIN_DIALS, TWIN_ZERO, twinsAt, twinsAimBlend, TWINS_PLACE_KEY, TWINS_PLACE_BAKED, RIGHT_PARTS, cleanTwinsPlace, loadTwinsPlace, saveTwinsPlace, placeTwins, twinCentres, twinMuzzles, twinPivots, xfPoint, isPlaceZero, type TwinsPlace } from './twins-place'
 import { builtModel, bakedBuild } from './gun-build'
 import { TWINS } from './gun-kit-twins'
+import { readFileSync } from 'node:fs'
 import { partGeometry } from './gun-kit-geo'
 
 let pass = 0; const fails: string[] = []
 const ok = (c: boolean, l: string) => { if (c) pass++; else fails.push(l) }
 const near = (a: number, b: number, e = 1e-6) => Math.abs(a - b) < e
 
-// the dials: both twins, x / y / z + yaw / pitch / roll, zero inside every range; baked = zero (nothing moves until Alex does)
+// the dials: both twins, x / y / z + yaw / pitch / roll, zero inside every range
 ok(TWIN_DIALS.map(d => d.k).join() === 'x,y,z,yaw,pitch,roll', 'six dials a twin: x y z yaw pitch roll')
 for (const d of TWIN_DIALS) ok(d.min < 0 && d.max > 0 && d.step > 0, `${d.k}: zero sits inside its range`)
-ok(isPlaceZero(TWINS_PLACE_BAKED), 'baked placement = the pair as drawn before M266')
+// M266 bake (meaning MOVED: baked was zero until Alex tuned): baked = his TWINS_PLACE (alex-twins-values.json, read from the file), word for word
+const AX = JSON.parse(readFileSync(new URL('../../../../../docs/looks/m266-2026-11-28/alex-twins-values.json', import.meta.url), 'utf8')) as { TWINS_PLACE: TwinsPlace }
+const BAKED = JSON.stringify(TWINS_PLACE_BAKED), isBaked = (p: unknown) => JSON.stringify(p) === BAKED
+const ZERO: TwinsPlace = { left: { ...TWIN_ZERO }, right: { ...TWIN_ZERO }, aim: { left: { ...TWIN_ZERO }, right: { ...TWIN_ZERO } } }
+for (const s of ['left', 'right'] as const) for (const d of TWIN_DIALS) {
+  ok(TWINS_PLACE_BAKED[s][d.k] === AX.TWINS_PLACE[s][d.k], `baked ${s}.${d.k} ${TWINS_PLACE_BAKED[s][d.k]} = Alex's ${AX.TWINS_PLACE[s][d.k]}`)
+  ok(TWINS_PLACE_BAKED.aim[s][d.k] === AX.TWINS_PLACE.aim[s][d.k], `baked aim.${s}.${d.k} ${TWINS_PLACE_BAKED.aim[s][d.k]} = Alex's ${AX.TWINS_PLACE.aim[s][d.k]}`) }
+ok(isBaked(cleanTwinsPlace(AX.TWINS_PLACE)) && !isPlaceZero(TWINS_PLACE_BAKED) && !isPlaceZero(TWINS_PLACE_BAKED.aim), 'baked placement = Alex\'s (inside every dial range: cleaning it changes nothing)')
 
 // cleaning: junk -> baked; out of range -> clamped; a missing side or dial -> baked
 const c0 = cleanTwinsPlace('nonsense')
-ok(isPlaceZero(c0) && isPlaceZero(c0.aim) && Object.keys(c0).join() === 'left,right,aim' && Object.keys(c0.aim).join() === 'left,right', 'junk cleans to both twins at zero, aim too (M268: + aim)')
+ok(isBaked(c0) && Object.keys(c0).join() === 'left,right,aim' && Object.keys(c0.aim).join() === 'left,right', 'junk cleans to both twins baked, aim too (M268: + aim)')
 const c1 = cleanTwinsPlace({ left: { x: 9, yaw: 'a' }, right: { roll: -99, z: 0.05 } })
-ok(c1.left.x === 0.6 && c1.left.yaw === 0 && c1.right.roll === -3.1 && c1.right.z === 0.05 && c1.right.x === 0, 'clamped and filled')
+ok(c1.left.x === 0.6 && c1.left.yaw === TWINS_PLACE_BAKED.left.yaw && c1.right.roll === -3.1 && c1.right.z === 0.05 && c1.right.x === TWINS_PLACE_BAKED.right.x, 'clamped and filled (a missing dial = baked)')
 
 // save / load round trip through a DEVICE key, and reset removes it
 const mem = new Map<string, string>()
 ;(globalThis as unknown as { localStorage: Storage }).localStorage = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => void mem.set(k, v), removeItem: k => void mem.delete(k), clear: () => mem.clear(), key: () => null, length: 0 }
 ok(TWINS_PLACE_KEY === 'open:twins-place.v1', 'the key')
-ok(isPlaceZero(loadTwinsPlace()), 'nothing saved = zero')
+ok(isBaked(loadTwinsPlace()), 'nothing saved = baked')
 const want: TwinsPlace = { left: { ...TWIN_ZERO, x: -0.04, yaw: 0.2 }, right: { ...TWIN_ZERO, x: 0.03, roll: -0.3, y: 0.01 }, aim: { left: { ...TWIN_ZERO, x: 0.12, pitch: -0.2 }, right: { ...TWIN_ZERO, y: 0.03, z: -0.05 } } }
 const back = saveTwinsPlace(want)
 ok(JSON.stringify(back) === JSON.stringify(want), 'save returns what was saved')
 ok(JSON.stringify(loadTwinsPlace()) === JSON.stringify(want), 'load reads it back, both twins')
 ok(JSON.parse(mem.get(TWINS_PLACE_KEY)!).left.x === -0.04, 'stored as {left, right} under the key')
 saveTwinsPlace(null)
-ok(!mem.has(TWINS_PLACE_KEY) && isPlaceZero(loadTwinsPlace()), 'reset removes the key')
-mem.set(TWINS_PLACE_KEY, '{broken'); ok(isPlaceZero(loadTwinsPlace()), 'a broken save loads as zero')
+ok(!mem.has(TWINS_PLACE_KEY) && isBaked(loadTwinsPlace()), 'reset removes the key (back to baked)')
+mem.set(TWINS_PLACE_KEY, '{broken'); ok(isBaked(loadTwinsPlace()), 'a broken save loads as baked')
 
 // the Copy values shape: TWINS_PLACE = { left: {x,y,z,yaw,pitch,roll}, right: {...} }, numbers only, a paste cleans to itself
 const copy = JSON.parse(JSON.stringify({ gun: 'twins', TWINS_PLACE: want }))
@@ -48,8 +56,8 @@ saveTwinsPlace(want)
 ok(JSON.parse(mem.get(TWINS_PLACE_KEY)!).aim.left.x === 0.12 && loadTwinsPlace().aim.right.z === -0.05 && loadTwinsPlace().aim.left.pitch === -0.2, 'aim saved under the same key and loads back')
 mem.set(TWINS_PLACE_KEY, JSON.stringify({ left: { ...TWIN_ZERO, x: -0.1 }, right: { ...TWIN_ZERO, roll: 0.4 } }))
 const old = loadTwinsPlace()
-ok(old.left.x === -0.1 && old.right.roll === 0.4 && isPlaceZero(old.aim), 'an old v1 save (no aim) keeps its placement, aim = zero')
-ok(cleanTwinsPlace({ aim: { left: { x: 5 }, right: 'junk' } }).aim.left.x === 0.6 && isPlaceZero({ left: cleanTwinsPlace({ aim: { right: 'junk' } }).aim.right, right: TWIN_ZERO }), 'aim dials clamp like the hip dials; junk = zero')
+ok(old.left.x === -0.1 && old.right.roll === 0.4 && JSON.stringify(old.aim) === JSON.stringify(TWINS_PLACE_BAKED.aim), 'an old v1 save (no aim) keeps its placement, aim = baked')
+ok(cleanTwinsPlace({ aim: { left: { x: 5 }, right: 'junk' } }).aim.left.x === 0.6 && JSON.stringify(cleanTwinsPlace({ aim: { right: 'junk' } }).aim.right) === JSON.stringify(TWINS_PLACE_BAKED.aim.right), 'aim dials clamp like the hip dials; junk = baked')
 saveTwinsPlace(null)
 // twinsAt: hip at 0, hip + aim at 1, halfway between; all-zero aim = the hip placement at every blend (today's aim)
 const h0 = twinsAt(want, 0), h1 = twinsAt(want, 1), hh = twinsAt(want, 0.5)
@@ -66,7 +74,7 @@ ok(twinsAimBlend(0.2) === Math.round(0.2 * 0.2 * (3 - 0.4) * 20) / 20 && twinsAi
 // placing: zero = the very model; the right gun's parts come first in the built Twins
 const m = builtModel('twins', null, bakedBuild('twins'))
 ok(RIGHT_PARTS === TWINS.right.parts.length && m.parts.length === TWINS.right.parts.length + TWINS.left.parts.length, 'built Twins = right parts then left parts')
-ok(placeTwins(m, twinsAt(cleanTwinsPlace(null), 1)) === m, 'zero placement = the very model (no visual change)')
+ok(placeTwins(m, twinsAt(ZERO, 1)) === m && placeTwins(m, twinsAt(cleanTwinsPlace(null), 1)) !== m, 'zero placement = the very model (no visual change); the baked one moves it')
 const base = twinCentres(m)
 ok(base.left[0] < base.right[0] - TWINS.gap / 2, `before: the left gun sits left of the right (${base.left[0]} vs ${base.right[0]})`)
 

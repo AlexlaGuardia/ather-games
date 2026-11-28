@@ -6,7 +6,7 @@
 // halves. Shape (Alex, BETA M152): two barrels x two shots = four before the reload (early reload allowed), LEFT gun first, 0.2 s
 // apart held, huge shove point blank, nearly nothing past ~8 m, one-dump power with a low sustained rate. Numbers = build (Jin).
 import type { RangeGun } from './gunplay'
-import { RANGE_GUNS, headOf, pairHand, holdGun, stepGun } from './gunplay'
+import { RANGE_GUNS, headOf, pairHand, holdGun, stepGun, m265Bake, firedGun } from './gunplay'
 import { newCombat, spawnHollow, stepCombat, stepTrigger, heldGun, swapGun, stepAway, M151, BODY_Y, type Combat } from '../ather/combat'
 import { FLAT, SIM, championFight, packFight, summarise, type Summary } from '../ather/wilds-sim'
 import { groupPack } from '../ather/combat'
@@ -17,7 +17,9 @@ export const TWINS_REACH = 8.5
 export const TWINS_SHELL = 99
 /** M245 s2: the SLOW reload of both guns, seconds (Jin's pick in Alex's "slow reload", 2.6-3.0 asked; was 3.2) */
 export const TWINS_RELOAD = 2.8
-export const TWINS_GUN: RangeGun = {
+// M266 bake (Alex 11-28 18:04, alex-twins-values.json STATS + FIRE_INTERVAL): gunplay M265_STATS / M265_RHYTHM .twins over this row, as
+// M265 did the Grinder: 48.8 a pellet x 2 pellets (head 91.3) AS FIRED on 0.54 s, round speed 94 (reach kept). The row below is pre-bake.
+export const TWINS_GUN: RangeGun = m265Bake({
   id: 'twins', name: 'DB2 TWINS', slot: 'SIDEARM', auto: false,
   // four rounds (L, R, L, R), 0.2 s apart held, then the long reload. Early reload allowed (the engine's reload on a part clip).
   // M245 s2 (Alex 11-27: "each hand has a double barrel so each hand alternates firing four shots at close with a slow reload"):
@@ -29,7 +31,9 @@ export const TWINS_GUN: RangeGun = {
   damage: TWINS_SHELL / 8, crit: headOf('twins', TWINS_SHELL / 8), hipSpread: 11, adsSpread: 8.8, bloomPerShot: 0, bloomMax: 0, bloomDecay: 6, adsBloomScale: 0,
   kickPitch: 0.05, kickYaw: 0.014, converge: 6, headR: 0.05, trailR: 0.04, hipMove: 0.88, adsMove: 0.72,
   burst: 1, burstGap: 0, pellets: 8, shove: 0.55, color: '#a27e3c',
-}
+})
+/** M266 bake: the Twins as everyone fires them (the row on its baked 0.54 s interval: 48.8 a pellet x 2): what the sim carries */
+export const TWINS_FIRED: RangeGun = firedGun(TWINS_GUN)
 /** which gun of the pair fires the n-th round of a clip (0-based): LEFT first (rune 1), then right, alternating */
 export const twinsBarrel = pairHand
 
@@ -46,12 +50,12 @@ export function twinsHeld(g: RangeGun = TWINS_GUN, secs = 3, refill = false, dt 
   return out
 }
 const DT = 1 / 240
-const gunOf = (id: string): RangeGun => id === 'twins' ? TWINS_GUN : RANGE_GUNS.find(g => g.id === id)!
+const gunOf = (id: string): RangeGun => id === 'twins' ? TWINS_FIRED : RANGE_GUNS.find(g => g.id === id)!
 /** run fn with the Twins on the rack and held-fire on (as the game will), then put everything back */
 export function withTwins<T>(fn: () => T): T {
-  const hold = M151.hold, had = RANGE_GUNS.includes(TWINS_GUN)
-  M151.hold = [...hold, 'twins']; if (!had) RANGE_GUNS.push(TWINS_GUN)
-  try { return fn() } finally { M151.hold = hold; if (!had) { const i = RANGE_GUNS.indexOf(TWINS_GUN); if (i >= 0) RANGE_GUNS.splice(i, 1) } }
+  const hold = M151.hold, had = RANGE_GUNS.includes(TWINS_FIRED)
+  M151.hold = [...hold, 'twins']; if (!had) RANGE_GUNS.push(TWINS_FIRED)
+  try { return fn() } finally { M151.hold = hold; if (!had) { const i = RANGE_GUNS.indexOf(TWINS_FIRED); if (i >= 0) RANGE_GUNS.splice(i, 1) } }
 }
 function rangeCombat(id: string, seed: number, d: number) {
   const c = newCombat(seed), g = gunOf(id); c.gun = g; c.keeper.ammo = g.clip
@@ -144,7 +148,7 @@ export function newcomerPair(seeds = 200): { champ: Summary; pack: Summary; twin
   return withTwins(() => {
     const carried = ['repeater', 'twins']; let twinsT = 0, allT = 0
     SIM.pick = (c, dist, dt) => {
-      const want = dist <= PAIR_DRAW && (c.gun.id === 'twins' ? c.keeper.ammo > 0 || c.keeper.reloading > 0 : (c.rack?.twins?.ammo ?? TWINS_GUN.clip) > 0) ? TWINS_GUN : gunOf('repeater')
+      const want = dist <= PAIR_DRAW && (c.gun.id === 'twins' ? c.keeper.ammo > 0 || c.keeper.reloading > 0 : (c.rack?.twins?.ammo ?? TWINS_FIRED.clip) > 0) ? TWINS_FIRED : gunOf('repeater')
       if (c.gun.id !== want.id) swapGun(c, want)
       stepAway(c, dt, true, carried)
       allT += dt; if (c.gun.id === 'twins') twinsT += dt

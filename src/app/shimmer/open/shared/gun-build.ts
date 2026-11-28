@@ -191,6 +191,8 @@ export const BUILD_BAKED: Readonly<Partial<Record<BenchKitId, GunBuild>>> = {
   repeater: { scale: 0.79, gripY: 0, gripZ: 0, foreZ: 0.004, muzzleY: 0, muzzleZ: 0, railY: -0.008, seatZ: 0.004, socketY: 0.01, socketZ: -0.002, length: 1, barrel: 1, stock: 1, height: 0.94, width: 1.06 },
   roar: { scale: 1.25, gripY: 0, gripZ: 0, foreZ: 0, muzzleY: -0.003, muzzleZ: 0.002, railY: -0.005, seatZ: 0, socketY: 0.009, socketZ: 0.026, length: 0.86, barrel: 1, stock: 0.77, height: 1, width: 1.4 },
   grinder: { scale: 1, gripY: 0, gripZ: 0, foreZ: 0, muzzleY: 0, muzzleZ: 0, railY: -0.011, seatZ: 0.112, socketY: 0.007, socketZ: -0.004, length: 0.95, barrel: 1, stock: 1, height: 1, width: 1.41 },
+  // M266 bake (Alex 11-28 18:04, docs/looks/m266-2026-11-28/alex-twins-values.json BUILD, word for word)
+  twins: { scale: 1.28, gripY: 0.022, gripZ: -0.024, foreZ: -0.014, muzzleY: 0, muzzleZ: 0, railY: 0, seatZ: -0.012, socketY: 0, socketZ: 0, length: 1.24, barrel: 1.42, stock: 1, height: 1, width: 1.5 },
 }
 /** a gun's build with nobody's dials: its baked build, else as modelled */
 export const bakedBuild = (id: BenchKitId): GunBuild => ({ ...BUILD_ZERO, ...(BUILD_BAKED[id] ?? {}) })

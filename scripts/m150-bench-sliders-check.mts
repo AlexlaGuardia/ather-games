@@ -15,7 +15,7 @@
 // the glove x sliders (L_DX, R_DX) read +-0.6.
 //   OWNER_KEY=... npx tsx scripts/m150-bench-sliders-check.mts [--url https://ather.games] [--out docs/looks/guns-2026-11-27b] [--only bench|live|twins]
 import puppeteer, { type Page } from 'puppeteer-core'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/guns-2026-11-27b'), only = flag('--only', '')
@@ -117,8 +117,17 @@ async function twins() {
   await load(); let r = await read()
   const want = ['left', 'right'].flatMap(s => ['x', 'y', 'z', 'yaw', 'pitch', 'roll'].map(k => `${s}.${k}`))
   say(want.every(k => r.knobs.includes(k)) && r.knobs.length === 12, `twins: LEFT gun + RIGHT gun placement dials (${r.knobs.length}: ${r.knobs.join(',')})`)
-  const c0 = r.t.centres, k0 = r.key
-  say(r.saved === null && Object.values(r.t.place.left).every(v => v === 0) && Object.values(r.t.place.right).every(v => v === 0) && c0.left[0] < c0.right[0], `twins: untouched = the pair as before (left x ${c0.left[0]}, right x ${c0.right[0]})`)
+  let c0 = r.t.centres, k0 = r.key
+  // M266 bake (meaning MOVED: untouched was all zero until Alex tuned, 11-28 18:04): untouched = his TWINS_PLACE, hip + aim, word for word
+  const TP = JSON.parse(readFileSync('docs/looks/m266-2026-11-28/alex-twins-values.json', 'utf8')).TWINS_PLACE
+  const asTP = (pl: any) => ['left', 'right'].every(s => ['x', 'y', 'z', 'yaw', 'pitch', 'roll'].every(k => Math.abs(pl?.[s]?.[k] - TP[s][k]) < 1e-9 && Math.abs(pl?.aim?.[s]?.[k] - TP.aim[s][k]) < 1e-9))
+  say(r.saved === null && asTP(r.t.place) && c0.left[0] < c0.right[0], `twins: untouched = Alex's baked placement (left x ${r.t.place.left.x}, right x ${r.t.place.right.x}; centres ${c0.left[0]} / ${c0.right[0]})`)
+  await p.screenshot({ path: `${out}/m266-twins-baked.png` })
+  // the dial legs below move each gun from the pair AS DRAWN (all zero, a keeper's own save), so the old relative reads still hold
+  const cB = c0
+  await p.evaluate(() => { const z = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 }; localStorage.setItem('open:twins-place.v1', JSON.stringify({ left: z, right: z, aim: { left: z, right: z } })) })
+  await load(); r = await read(); c0 = r.t.centres; k0 = r.key
+  say(Object.values(r.t.place.left).every(v => v === 0) && c0.left[0] < c0.right[0], `twins: a zero save draws the pair as before (left x ${c0.left[0]}, right x ${c0.right[0]})`)
   await p.screenshot({ path: `${out}/m266-twins-before.png` })
   // the LEFT gun: out to the left, a touch up, turned in
   await set('left.x', -0.06); await set('left.y', 0.01); await set('left.yaw', 0.15); await sleep(600); r = await read()
@@ -137,7 +146,7 @@ async function twins() {
   await load(); r = await read()
   say(same(r.t.centres.left, c2.left) && same(r.t.centres.right, c2.right) && r.t.place.right.roll === -0.3, 'twins: a reload keeps both guns where they were put')
   await p.click('[data-twin-reset="left"]'); await sleep(600); r = await read()
-  say(same(r.t.centres.left, c0.left) && same(r.t.centres.right, c2.right) && JSON.parse(r.saved ?? '{}').left?.x === 0, 'twins: Reset left gun puts only the left back')
+  say(same(r.t.centres.left, cB.left) && same(r.t.centres.right, c2.right) && JSON.parse(r.saved ?? '{}').left?.x === TP.left.x, 'twins: Reset left gun puts only the left back (to the baked placement, M266 bake)')
   // ── M268: the Twins' AIM placement (added to each twin's placement in the sights) ──
   const c3 = r.t.centres
   const aimSet = (k: string, v: number) => p.evaluate((k, v) => {
@@ -193,6 +202,7 @@ async function twins() {
   say(fx.both === 0 && fx.rig < 1e-6 && seq.length >= 6 && (fx.ev ?? []).every((e: any) => !e.okUp && e.k > e.ok && e.flash > e.oflash), `twins fire: each gun kicks + flashes ONLY on its own shot (both-at-once ${fx.both}, whole-rig kick ${fx.rig}, ${seq.length} shots; ${(fx.ev ?? []).map((e: any) => `${e.side} k${e.k.toFixed(2)}/${e.ok.toFixed(2)} f${e.flash}/${e.oflash}${e.okUp ? ' UP' : ''}`).join(' ')})`)
   say(!!fx.mz && fx.mz.left[0] < fx.mz.right[0] - 0.05, `twins fire: the flashes sit at two muzzles, left of screen and right (${JSON.stringify(fx.mz)})`)
   say(Math.abs(meanGap - fx.fireCd) < fx.fireCd * 0.25, `twins fire: one fire interval between consecutive shots of EITHER gun (mean ${meanGap.toFixed(3)} s on the preview clock, interval ${fx.fireCd} s; ${gaps.map(g => g.toFixed(2)).join(' ')})`)
+  say(Math.abs(fx.fireCd - 0.54) < 1e-9, `twins fire: on the baked interval (${fx.fireCd} s = Alex's 0.54, M266 bake)`)
   say(Math.abs(fx.dps - dps0) < 1e-6 && dps0 > 0, `twins fire: DPS read-out unchanged (${dps0.toFixed(1)} -> ${fx.dps.toFixed(1)})`)
   await p.evaluate(() => localStorage.removeItem('open:twins-place.v1'))
   await p.close()

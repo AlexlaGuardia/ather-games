@@ -27,7 +27,12 @@ export const TWIN_DIALS: { k: TwinKey; label: string; min: number; max: number; 
   { k: 'roll', label: 'roll', min: -3.1, max: 3.1, step: 0.01 },
 ]
 /** what everyone gets (Alex's pastes land here); empty = the pair as drawn before M266 */
-export const TWINS_PLACE_BAKED: TwinsPlace = { left: { ...TWIN_ZERO }, right: { ...TWIN_ZERO }, aim: { left: { ...TWIN_ZERO }, right: { ...TWIN_ZERO } } }
+// M266 bake (Alex 11-28 18:04, docs/looks/m266-2026-11-28/alex-twins-values.json TWINS_PLACE, word for word)
+export const TWINS_PLACE_BAKED: TwinsPlace = {
+  left: { x: -0.452, y: 0.046, z: 0, yaw: -0.04, pitch: 0.04, roll: 0 },
+  right: { x: 0.016, y: 0.046, z: 0, yaw: 0.04, pitch: 0.04, roll: 0 },
+  aim: { left: { x: 0.408, y: -0.122, z: 0, yaw: 0, pitch: 0, roll: 0 }, right: { x: 0.176, y: -0.112, z: 0, yaw: 0, pitch: 0, roll: 0 } },
+}
 
 const clamp = (k: TwinKey, v: unknown, def: number): number => {
   const d = TWIN_DIALS.find(x => x.k === k)!, n = typeof v === 'number' && Number.isFinite(v) ? v : def
