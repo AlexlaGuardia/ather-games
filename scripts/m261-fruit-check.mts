@@ -15,6 +15,7 @@ import { wildSpots, type IndexTile } from '../src/app/shimmer/open/ather/forage'
 import { aimAt } from './lib/aim.mts'
 import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
+const legBC = flag('--leg', '') === 'bc'   // B + C only, fruit seeded in the bag (a fresh keeper wakes at home; leg A leaves her in the Wilds)
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m261-2026-11-28')
 mkdirSync(out, { recursive: true })
 const KEY = process.env.OWNER_KEY || (existsSync('.env') ? /OWNER_KEY=(.+)/.exec(readFileSync('.env', 'utf8'))?.[1]?.trim() : undefined)
@@ -33,11 +34,12 @@ try {
   await p.goto(`${new URL(url).origin}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {})
   await p.goto(`${new URL(url).origin}/api/owner`, { waitUntil: 'load', timeout: 60000 })
   if (!await p.evaluate(() => fetch('/api/owner', { cache: 'no-store' }).then(r => r.json()).then(d => !!d.owner))) { ok(false, 'owner cookie took'); process.exit(1) }
-  await p.evaluateOnNewDocument((at: number) => {
+  await p.evaluateOnNewDocument((at: number, bc: boolean) => {
     if (sessionStorage.getItem('m261')) return; sessionStorage.setItem('m261', '1')
     localStorage.setItem('ather:shimmer:birthRune', 'star')
     const slots: unknown[] = Array(32).fill(null)
     const put: [number, string, number][] = [[1, 'waymark', 12], [9, 'shimmerscale', 2], [10, 'aqual_sauce', 2], [11, 'roast_tuskroot', 1]]
+    if (bc) put.push([12, 'sunfruit', 2], [13, 'moonberry', 2], [14, 'stonemelon', 1])
     for (const [k, id, n] of put) slots[k] = { id, n }
     localStorage.setItem('open.inv.v1', JSON.stringify({ v: 1, slots, gifts: ['bait1'] }))
     localStorage.setItem('open.works.v1', JSON.stringify({ v: 1, rooms: [], chests: [], pieces: [] }))
@@ -45,7 +47,7 @@ try {
     localStorage.setItem('ather.spiritParty.v1', JSON.stringify(['vx-m261']))
     localStorage.setItem('ather.spiritFollow.v1', JSON.stringify(['vx-m261']))
     localStorage.removeItem('ather.forage.v1')
-  }, Date.now() - BLOOM_MS - 60000)
+  }, Date.now() - BLOOM_MS - 60000, legBC)
   const read = (k: string) => p.evaluate(key => JSON.parse(localStorage.getItem(key) ?? 'null'), k)
   const bag = async () => { const r: Record<string, number> = {}; for (const s of ((await read('open.inv.v1'))?.slots ?? []) as ({ id: string; n: number } | null)[]) if (s) r[s.id] = (r[s.id] ?? 0) + s.n; return r }
   const shot = async (n: string) => { try { await p.screenshot({ path: `${out}/${n}.png` }) } catch { /* slow frame */ } }
@@ -57,10 +59,12 @@ try {
     await p.goto(`${url}/shimmer/open/ather?hour=14&spirits=3d${q}`, { waitUntil: 'load', timeout: 240000 })
     await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(2500)
     try { await dismissStartCard(p) } catch { /* best effort */ }
+    // after the Wilds leg the save wakes the keeper in the Wilds: go home first (m241's way)
+    if ((await A('zone')) !== 'plot') { await A('travel', { kind: 'plot' }).catch(() => null); await poll(async () => (await A('zone')) === 'plot', 90000); await p.waitForFunction(() => !!(window as any).__ather?.tp, { timeout: 240000 }); await sleep(3000); try { await dismissStartCard(p) } catch { /* best effort */ } }
   }
 
   // ── A. the Wilds: find + pick each fruit in its zone
-  await load()
+  await load()   // the first game load spends the seed (B's room is written after it)
   const idx = JSON.parse(readFileSync('public/open/wilds/tiles.json', 'utf8')) as { tiles: IndexTile[] }
   const zoneOf = new Map<string, string>(); for (const t of idx.tiles) for (const n of t.nodes) zoneOf.set(`${t.name}:${n.i},${n.j}`, n.zone ?? 'meadows')
   const all = wildSpots(idx.tiles)
@@ -85,7 +89,7 @@ try {
   }
   const GIVE: Record<string, number> = { sunfruit: 2, moonberry: 2, stonemelon: 1 }
   const ZONES: Record<string, string[]> = { sunfruit: ['meadows', 'springs'], moonberry: ['thicket', 'trails'], stonemelon: ['trails'] }
-  for (const kind of ['sunfruit', 'moonberry', 'stonemelon']) {
+  for (const kind of legBC ? [] : ['sunfruit', 'moonberry', 'stonemelon']) {
     const f = await find(kind)
     const z = f ? zoneOf.get(f.id.split(':').slice(1, 3).join(':')) : undefined
     ok(!!f && !!z && ZONES[kind].includes(z), `A a wild ${kind} in its zone (${f?.id}, zone ${z})`)
@@ -115,7 +119,7 @@ try {
   await click('[data-act="focus"] button')
   ok(await poll(async () => ((await outOf())[D] ?? 0) >= 1, 120000), `B the hearth grilled ${D}`)
   await click('[data-act="collect-all"] button'); await sleep(800)
-  const cb = await bag()
+  await sleep(1500); const cb = await bag()
   ok((cb[D] ?? 0) >= 1, `B collected (${JSON.stringify({ dish: cb[D], sunfruit: cb.sunfruit })})`)
   await p.keyboard.press('Escape'); await sleep(500)
 
@@ -136,6 +140,7 @@ try {
       await sleep(3000)
       const t = await p.evaluate(() => { const q = (window as any).__spiritModel?.trots?.fox; return q ? { x: q.x, z: q.z, y: q.y, h: q.h } : null }) as { x: number; z: number; y: number; h: number } | null
       if (!t) { await sleep(500); continue }
+      await p.evaluate((x, z) => (window as any).__ather.tp(x + 1.8, z + 0.6, 0), t.x, t.z); await sleep(600)   // stand by her (m240's way)
       await aimAt(p, t.x, t.z, t.y - (await p.evaluate((x, z) => (window as any).__ather.ground(x, z), t.x, t.z) as number) + t.h * 0.5, 4)
       await p.keyboard.press('e'); await sleep(900)
       if (await opts()) {
