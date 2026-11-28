@@ -25,7 +25,7 @@ export const SKIT = {
   sniffMin: 1.8,      // m from her slot a sniff spot is at least
   sniffMax: 3.0,      // m at most
   sniffKeep: 1.6,     // m: never nearer the keeper than this
-  sniffFar: 5.5,      // m: never further from the keeper than this
+  sniffFar: 13,       // m: never further from the keeper than this (M259: was 5.5; a roaming spirit's own spot is up to ~10.5 m out)
   sniffHold: [4.5, 7.5] as [number, number],   // s at one spot before the next
   playOut: 3.4,       // m from the keeper: the centre the two play round
   playR: 1.1,         // m: the ring they run

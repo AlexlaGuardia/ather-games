@@ -248,6 +248,9 @@ export function makeFormation(members: () => readonly Member[], where?: (id: str
       const spirits = ms.filter(m => m.kind === 'spirit')
       facing = !hold && facesCompany(k, spirits.map(m => where?.(m.id) ?? a.slots[m.id]).filter((p): p is Vec => !!p), speed >= FORM.moveOn, facing)
       if (facing) a = lookAtKeeper(a, k, spirits)
+      // M259 s2: faced, a roaming spirit stops where she stands (her spot moves under her feet) and turns to look, not finishing a wander first
+      if (facing && o.roam && a.layout === 'arc') for (const m of spirits) { const p = where?.(m.id), sp = roam.get(m.id), sl = a.slots[m.id]
+        if (p && sp && sl && Math.hypot(p.x - k.x, p.z - k.z) > FORM.keeperR + m.r && !m.blocked?.(p.x, p.z)) { sp.x = p.x; sp.z = p.z; a.slots[m.id] = { ...sl, x: p.x, z: p.z } } }
       last = a
       return a
     },
