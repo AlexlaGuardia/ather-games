@@ -98,6 +98,19 @@ function claimBudget(frameKey: number): number {
  *  tile. On SwiftShader a tile's ground takes many seconds to come in (one piece a slow frame), so a shot waits for 0. */
 const pendingOf = new Set<() => number>()
 if (typeof window !== 'undefined') (window as unknown as { __groundPending?: () => number }).__groundPending = () => { let n = 0; for (const f of pendingOf) n += f(); return n }
+/** M257 s2 probe: ground pieces built (resident) over every mounted tile. A piece is ~234 KB of typed arrays (977 cells x 60
+ *  floats: position, colour, layer, normal) on the CPU, and as much again on the GPU once it has drawn. */
+const builtOf = new Set<() => number>()
+if (typeof window !== 'undefined') (window as unknown as { __groundBuilt?: () => number }).__groundBuilt = () => { let n = 0; for (const f of builtOf) n += f(); return n }
+/** ★ M257 s2 (11-28, MP memory): Ground used to build ALL 64 pieces of every mounted tile, nearest first, whatever the distance,
+ *  and kept them; only `visible` honoured the draw range. stream() keeps a 5x5 ring mounted, so a keeper in the Wilds walked
+ *  toward 25 x 64 pieces (~15 MB of arrays per tile) that were never drawn: browser memory climbed for minutes after arriving
+ *  while the renderer's geometry count (drawn pieces only) stayed flat. Now a piece is built only within BUILD_R of the keeper
+ *  and given back (geometry disposed, arrays freed) past DROP_R; the gap is hysteresis, so pacing a border never churns. */
+export const GROUND_BUILD_R = DAY.fogFar + 30 + 40   // TREE_DRAW_R (declared below) + 40
+export const GROUND_DROP_R = DAY.fogFar + 30 + 160
+/** which pieces to build (inRange) and which to give back (drop), by a piece's edge distance to the keeper. PURE. */
+export function groundReach(d: number, r: number): 'build' | 'keep' | 'drop' { const e = d - r; return e < GROUND_BUILD_R ? 'build' : e > GROUND_DROP_R ? 'drop' : 'keep' }
 
 /** The ground pieces: frustum-culled by three, and hidden past the fog by distance from the keeper. */
 function Ground({ W, focus, off }: { W: Wilds; focus: Focus; off: { x: number; z: number } }) {
@@ -107,17 +120,17 @@ function Ground({ W, focus, off }: { W: Wilds; focus: Focus; off: { x: number; z
   const built = useRef<(THREE.Mesh | null)[]>([])
   const matRef = useRef(mat); matRef.current = mat
   // build the nearest still-missing piece; false when none is left
-  const buildNext = (lx: number, lz: number) => {
+  const buildNext = (lx: number, lz: number, any = false) => {
     let best = -1, bd = Infinity
     plan.forEach((k, i) => { if (built.current[i]) return; const d = Math.hypot(k.cx - lx, k.cz - lz); if (d < bd) { bd = d; best = i } })
-    if (best < 0 || !group.current) return false
+    if (best < 0 || !group.current || (!any && groundReach(bd, plan[best].r) !== 'build')) return false
     const m = new THREE.Mesh(chunkGeometry(W, plan[best]), matRef.current)
     built.current[best] = m; group.current.add(m)
     return true
   }
   useLayoutEffect(() => {
     built.current = plan.map(() => null)
-    const f = focus.current; buildNext(f.x - off.x, f.z - off.z)
+    const f = focus.current; buildNext(f.x - off.x, f.z - off.z, true)   // one piece at mount even if far: arrive()'s compile finds the material
     const g = group.current
     return () => { for (const m of built.current) if (m) { g?.remove(m); m.geometry.dispose() } built.current = [] }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -125,7 +138,8 @@ function Ground({ W, focus, off }: { W: Wilds; focus: Focus; off: { x: number; z
   useEffect(() => { for (const m of built.current) if (m) m.material = mat }, [mat])
   useEffect(() => {
     const f = () => { const q = focus.current, lx = q.x - off.x, lz = q.z - off.z; let n = 0; plan.forEach((k, i) => { if (!built.current[i] && Math.hypot(k.cx - lx, k.cz - lz) - k.r < TREE_DRAW_R) n++ }); return n }
-    pendingOf.add(f); return () => { pendingOf.delete(f) }
+    const b = () => built.current.reduce((n, m) => n + (m ? 1 : 0), 0)
+    pendingOf.add(f); builtOf.add(b); return () => { pendingOf.delete(f); builtOf.delete(b) }
   }, [plan, focus, off])
   useFrame(state => {
     const f = focus.current, lx = f.x - off.x, lz = f.z - off.z
@@ -135,7 +149,10 @@ function Ground({ W, focus, off }: { W: Wilds; focus: Focus; off: { x: number; z
       while ((performance.now() - t0 < left || !budget.built) && buildNext(lx, lz)) budget.built = true   // nearest first
       budget.used += performance.now() - t0
     }
-    plan.forEach((k, i) => { const m = built.current[i]; if (m) m.visible = Math.hypot(k.cx - lx, k.cz - lz) - k.r < TREE_DRAW_R })
+    const g = group.current
+    plan.forEach((k, i) => { const m = built.current[i]; if (!m) return; const d = Math.hypot(k.cx - lx, k.cz - lz)
+      if (groundReach(d, k.r) === 'drop') { g?.remove(m); m.geometry.dispose(); built.current[i] = null; return }
+      m.visible = d - k.r < TREE_DRAW_R })
   })
   return <group ref={group} />
 }
