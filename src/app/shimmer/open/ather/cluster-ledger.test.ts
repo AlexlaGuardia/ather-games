@@ -159,8 +159,10 @@ C.takeBackCorner(ash)
   let cInf = inf({ saved: ['s1-1'], lost: ['s2-2'], active: act('s3-3', 100, 50, 3), told: 2, assigned: 3 })
   let dInf = inf({ saved: ['s2-2'], lost: ['s1-1', 's3-3'], told: 1, assigned: 1 })
   const post = (u: string, i: Infection, now: number) => { const sent = infectOf(i), r = C.clusterLedger(u, contribution(sv.s, sv.m, i.told, i), now); return r.ok ? intoInfection(i, r.value, sent) : i }
+  C.clusterLedger(cedar, contribution(sv.s, sv.m, 0), 1500)   // a send before her season loaded (no infection) does not spend her join
   cInf = post(cedar, cInf, 2000)
   C.offerQuarter(cedar, 'dovey', 'nw'); C.answerOffer(dove, cid2, 'nw', true, 2, 3000)
+  C.clusterLedger(dove, contribution(sv.s, sv.m, 0), 3500)
   dInf = post(dove, dInf, 4000)
   ok(dInf.saved.join() === 's1-1,s2-2' && dInf.active?.id === 's3-3' && !dInf.lost.length, `★ s2 record JOIN: two different settlement states merge per place, saved > held > lost (${JSON.stringify(infectOf(dInf))})`)
   cInf = post(cedar, cInf, 5000)

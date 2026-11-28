@@ -247,7 +247,9 @@ try {
   ok(await poll(async () => { const b = await ledg(B); return !!b.clean && !b.clean.includes('z61,61') && b.grey.includes('z61,61') }, 40000, 1000),
     `★ M161 s2 RETAKE: a zone retaken for A is retaken in B's save (B ${JSON.stringify(await ledg(B))})`)
   // a change by one shows for the other: A's own infection clock runs out on s90-3 (__infect: a week passes, a week played) -> lost
-  ok(await A.evaluate((wk: number) => { const f = (window as any).__infect; if (!f) return false; f.pass(wk + 5000); f.play(wk); return true }, INFECT_WEEK_MS), 'A: a week passes and is played on s90-3 (her own step loses it)')
+  // (as __infect pass + play: the stamps move back a week, a week is played; the hook re-reads the save every tick and step() loses it)
+  ok(await A.evaluate((wk: number) => { const k = Object.keys(localStorage).find(x => x.endsWith('ather.infection.v1')); const s = k ? JSON.parse(localStorage.getItem(k) ?? 'null') : null
+    if (!s?.active) return false; s.active = { ...s.active, at: s.active.at - wk - 5000, online: wk }; if (s.next !== null) s.next -= wk + 5000; localStorage.setItem(k!, JSON.stringify(s)); return true }, INFECT_WEEK_MS), 'A: a week passes and is played on s90-3 (her own step loses it)')
   ok(await poll(async () => infIs(await ledg(A), INF_LOST), 30000, 1000), `A's own rules lose s90-3 (${JSON.stringify((await ledg(A)).inf)})`)
   ok(await poll(async () => infIs(await ledg(B), INF_LOST), 40000, 1000), `★ M161 s2 a change by one shows for the other: s90-3 lost on B (${JSON.stringify((await ledg(B)).inf)})`)
   await shot(B, 'g-s2-b')

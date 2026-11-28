@@ -418,10 +418,12 @@ export function clusterLedger(user_id: string, mine: ClusterLedger | null, now =
     } catch { /* a bad row reads as empty; the next send rewrites it */ }
   }
   const joined = (d.prepare('SELECT joined_at FROM cluster_members WHERE user_id = ?').get(user_id) as { joined_at: number } | undefined)?.joined_at ?? 0
+  // her join stamp is spent only by a send that carries her infection (a send before her season loaded carries none)
   const join = !(by[user_id] !== undefined && by[user_id] >= joined)
+  const stamp = !!mine?.infect && join
   const next = mine ? unionLedger(had, mine, join) : had
-  if (mine && join) by = Object.fromEntries(Object.entries({ ...by, [user_id]: Math.max(now, joined) }).filter(([k]) => membersOf(me.cluster_id).includes(k)))
-  if (!row || JSON.stringify(next) !== JSON.stringify(had) || (mine && join)) {
+  if (stamp) by = Object.fromEntries(Object.entries({ ...by, [user_id]: Math.max(now, joined) }).filter(([k]) => membersOf(me.cluster_id).includes(k)))
+  if (!row || JSON.stringify(next) !== JSON.stringify(had) || stamp) {
     d.prepare(
       'INSERT INTO cluster_ledgers (cluster_id, data, updated_at) VALUES (?, ?, ?) ' +
       'ON CONFLICT(cluster_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at',
