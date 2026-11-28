@@ -70,14 +70,14 @@ function rss(root: number): { all: number; gpu: number } {
   return { all: Math.round(all), gpu: Math.round(gpu) }
 }
 const R: { all: number; gpu: number }[] = []
-type S = { geo: number; tex: number; prog: number; heap: number; hollows: number; drops: number; meshes: number }
+type S = { envs: number; geo: number; tex: number; prog: number; heap: number; hollows: number; drops: number; meshes: number }
 async function sample(p: Page): Promise<S> {
   const cdp = await p.createCDPSession()
   await cdp.send('HeapProfiler.collectGarbage').catch(() => {}); await sleep(200); await cdp.send('HeapProfiler.collectGarbage').catch(() => {})
   const heap = ((await cdp.send('Runtime.getHeapUsage')) as { usedSize: number }).usedSize / 1048576
   await cdp.detach().catch(() => {})
   const r = await p.evaluate(() => { const w = window as any, m = w.__glMemory?.() ?? {}, c = w.__ather?.combat?.()
-    return { geo: m.geometries ?? -1, tex: m.textures ?? -1, prog: m.programs ?? -1, hollows: c?.hollows?.length ?? -1, drops: c?.drops?.length ?? -1, meshes: w.__programOwners?.()?.length ?? -1 } })
+    return { geo: m.geometries ?? -1, tex: m.textures ?? -1, prog: m.programs ?? -1, hollows: c?.hollows?.length ?? -1, envs: w.__goop?.envs?.() ?? 0, drops: c?.drops?.length ?? -1, meshes: w.__programOwners?.()?.length ?? -1 } })
   return { ...r, heap: +heap.toFixed(1) }
 }
 try {
@@ -116,7 +116,7 @@ try {
     lastN = (await ev(n, '__fight', 'drops')) as number
     const [sh, sn] = [await sample(h), await sample(n)]; H.push(sh); N.push(sn)
     const pid = br.process()?.pid; const r = pid ? rss(pid) : { all: -1, gpu: -1 }; R.push(r)
-    console.log(`   t=${((Date.now() - t0) / 1000).toFixed(0).padStart(3)}s  H geo ${sh.geo} tex ${sh.tex} prog ${sh.prog} heap ${sh.heap} hol ${sh.hollows} drops ${sh.drops} meshes ${sh.meshes}  |  N geo ${sn.geo} tex ${sn.tex} prog ${sn.prog} heap ${sn.heap} hol ${sn.hollows} drops ${sn.drops} meshes ${sn.meshes}  |  browser RSS ${r.all} MB (gpu ${r.gpu})`)
+    console.log(`   t=${((Date.now() - t0) / 1000).toFixed(0).padStart(3)}s  H geo ${sh.geo} tex ${sh.tex} env ${sh.envs} prog ${sh.prog} heap ${sh.heap} hol ${sh.hollows} drops ${sh.drops} meshes ${sh.meshes}  |  N geo ${sn.geo} tex ${sn.tex} env ${sn.envs} prog ${sn.prog} heap ${sn.heap} hol ${sn.hollows} drops ${sn.drops} meshes ${sn.meshes}  |  browser RSS ${r.all} MB (gpu ${r.gpu})`)
     const wait = EVERY * 1000 - 5000 - 1500; if (wait > 0) await sleep(wait)
   }
   { const c1 = [await census(h), await census(n)]
@@ -129,7 +129,7 @@ try {
   for (const [tag, A] of [['H', H], ['N', N]] as const) {
     const first = A.slice(0, third), last = A.slice(-third)
     const g = (s: S) => s.geo - 4 * Math.max(0, s.hollows)
-    const tx = (s: S) => s.tex - Math.max(0, s.hollows)   // a Walker's skeleton holds one bone texture while it stands (freed with it)
+    const tx = (s: S) => s.tex - Math.max(0, s.hollows) - 2 * s.envs   // a Walker's skeleton holds one bone texture while it stands (freed with it); each ground env (hollow-goop.ts, one per biome x grey step, <= 50, freed on leaving the Wilds) is a texture + its PMREM
     ok(mx(last, tx) <= mx(first, tx) + 3, `2. ${tag} textures plateau, net of Hollows drawn (first third max ${mx(first, tx)}, last ${mx(last, tx)}; raw ${mx(first, s => s.tex)} -> ${mx(last, s => s.tex)})`)
     console.log(`   (info) ${tag} scene meshes ${mx(first, s => s.meshes)} -> ${mx(last, s => s.meshes)}: the Wilds ground pieces (white vertex-colour Lambert) build one a frame under SwiftShader, bounded by the tiles loaded; the census below names any other climber`)
     ok(mx(last, s => s.prog) <= mx(first, s => s.prog) + 2, `2. ${tag} programs plateau (first ${mx(first, s => s.prog)}, last ${mx(last, s => s.prog)})`)
