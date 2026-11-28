@@ -194,6 +194,7 @@ import { CombatLayer, type CombatHud, type SightLink } from './combat-layer'
 import { canReload, type CombatEvent, type Terrain } from './combat'
 import { ownerOf, nodeRegions, GAME_DAY_MS, SUB, type WildsNode } from './nodes'
 import { clearAt, hasSpread, loadSpread, saveSpread, loadSkew, saveSkew, type SpreadState } from './spread'
+import { useClusterLedger } from './use-cluster-ledger'   // BETA M161: a cluster shares the Wilds and the clue count
 import { fuseZones, mergeRegions } from './zones'
 import { neglect, zoneNeighbours, NEGLECT_LINES, type NeglectEvent } from './neglect'   // M235 s2
 import { withLost, lostDepthAt, type LostGround } from './lost-void'   // M235 s2
@@ -743,6 +744,10 @@ function AtherSliceGame() {
     const turned = catchUp(cur), s = spreadRef.current!
     hudSay(`Day ${Math.floor((clock() - s.epoch) / GAME_DAY_MS)} · ${allNodes.length - s.clean.length}/${allNodes.length} infected${turned.length ? ` · +${turned.length} spread` : ''}`, 'info', 5)
   }, [allNodes, catchUp]) // eslint-disable-line react-hooks/exhaustive-deps
+  // ★ BETA M161 (canon 4bdec6b; Alex 11-28 join = union, leave = keep everything): a cluster's ONE Wilds ledger (cluster-ledger.ts).
+  // While she stands in a cluster her clears + clue count go up and the cluster's come back into her own save, so leaving keeps it all.
+  useClusterLedger({ on: !!cl0.view?.members.some(m => m.user_id === cl0.me), spread: () => spreadRef.current, smap: () => smapRef.current, season: () => netRef.current?.season ?? null,
+    apply: (s, m) => { setSmap(m); saveSpread(s); spreadRef.current = s; setSpread(s) }, rev: spread?.clean.join() ?? '' })
   const ownNodes = useMemo(() => spread ? allNodes.filter(n => !spread.clean.includes(n.id) && !lostIds.has(n.id)) : [], [allNodes, spread, lostIds])   // M235 s2: a lost zone has no champion (it is void)
   // M235 s2: a LOST zone is void in the world (lost-void.ts): the field the tiles carve with, and the loaded tiles it touches re-parse
   const lostGround = useMemo<LostGround>(() => ({ tileAt: (x, z) => { const w = wwRef.current; if (!w) return null; const { tx, ty } = tileOf(x, z), t = w.at(tx, ty); if (!t) return null; const cx = tx * TILE_M, cz = ty * TILE_M; return { sections: nodesByTile.get(t.name) ?? [], x0: cx - TILE_M / 2, z0: cz - TILE_M / 2, x1: cx + TILE_M / 2, z1: cz + TILE_M / 2 } }, zoneOf: id => fused.zoneOf.get(id) ?? id, lost: lostIds }), [nodesByTile, fused, lostIds]) // eslint-disable-line react-hooks/exhaustive-deps

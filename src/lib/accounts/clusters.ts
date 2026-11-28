@@ -20,6 +20,7 @@
 import { randomBytes } from 'node:crypto'
 import { accountsDb, areFriends, getAccountByUsername } from './db'
 import { cleanClusterName } from './cluster-name'
+import { emptyLedger, parseLedger, unionLedger, type ClusterLedger } from '@/app/shimmer/open/ather/cluster-ledger'
 
 export type Quarter = 'ne' | 'nw' | 'sw' | 'se'
 export const QUARTERS: readonly Quarter[] = ['ne', 'nw', 'sw', 'se']
@@ -191,6 +192,7 @@ function dropEmpty(cluster_id: string): void {
   d.prepare('DELETE FROM cluster_offers WHERE cluster_id = ?').run(cluster_id)
   d.prepare('DELETE FROM cluster_consents WHERE cluster_id = ?').run(cluster_id)
   d.prepare('DELETE FROM clusters WHERE cluster_id = ?').run(cluster_id)
+  d.prepare('DELETE FROM cluster_ledgers WHERE cluster_id = ?').run(cluster_id)
 }
 
 /** BETA M188 s3: any CURRENT member names (or renames) their cluster. No title (guard 3): nobody's word outranks. */
@@ -304,6 +306,7 @@ export function takeBackCorner(user_id: string): Result {
     d.prepare('DELETE FROM cluster_offers WHERE cluster_id = ?').run(me.cluster_id)
     d.prepare('DELETE FROM cluster_consents WHERE cluster_id = ?').run(me.cluster_id)
     d.prepare('DELETE FROM clusters WHERE cluster_id = ?').run(me.cluster_id)
+    d.prepare('DELETE FROM cluster_ledgers WHERE cluster_id = ?').run(me.cluster_id)
   }
   return { ok: true, value: true }
 }
@@ -394,4 +397,24 @@ export function markHere(user_id: string, now = Date.now()): Partial<Record<Quar
   const out: Partial<Record<Quarter, boolean>> = {}
   for (const r of rows) out[r.quarter] = r.seen_at !== null && now - r.seen_at <= AWAKE_MS
   return out
+}
+
+// ── BETA M161: the cluster's one Wilds ledger (open/ather/cluster-ledger.ts carries the shape and the union) ──────────────────
+// Members only, and only YOUR cluster's: the session says who you are, nothing in the body names a cluster. What you send is
+// folded in (grow-only: union of cleared zones, the higher clue count), and the cluster's whole record comes back.
+export function clusterLedger(user_id: string, mine: ClusterLedger | null, now = Date.now()): Result<ClusterLedger> {
+  const me = memberRow(user_id)
+  if (!me) return fail('You do not stand in a cluster')
+  const d = accountsDb()
+  const row = d.prepare('SELECT data FROM cluster_ledgers WHERE cluster_id = ?').get(me.cluster_id) as { data: string } | undefined
+  let had: ClusterLedger = emptyLedger()
+  if (row) { try { had = parseLedger(JSON.parse(row.data)) ?? had } catch { /* a bad row reads as empty; the next send rewrites it */ } }
+  const next = mine ? unionLedger(had, mine) : had
+  if (!row || JSON.stringify(next) !== JSON.stringify(had)) {
+    d.prepare(
+      'INSERT INTO cluster_ledgers (cluster_id, data, updated_at) VALUES (?, ?, ?) ' +
+      'ON CONFLICT(cluster_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at',
+    ).run(me.cluster_id, JSON.stringify(next), now)
+  }
+  return { ok: true, value: next }
 }

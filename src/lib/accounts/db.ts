@@ -162,6 +162,14 @@ const SCHEMA = `
       data       TEXT NOT NULL,
       updated_at INTEGER NOT NULL
     );
+    -- BETA M161 (canon 4bdec6b, one clear = one step for all): the cluster's ONE Wilds ledger (open/ather/cluster-ledger.ts):
+    -- cleared zones + the clue count, grow-only (union). Every member's client sends its own and writes the reply into its own
+    -- save, so leaving keeps it all. Goes with the cluster record when nobody stands in it any more.
+    CREATE TABLE IF NOT EXISTS cluster_ledgers (
+      cluster_id TEXT PRIMARY KEY,
+      data       TEXT NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
     -- BETA M188 s4: brewings posted to the Chordstone (brewings.ts). A host schedules one (a time, public or private,
     -- the potion, which of its steps keepers may sign up for); a seat is one keeper on one open step = their RSVP, live
     -- until \`at\`. door_* = what the host's own client posts in the last minutes (its chord code + plot id) so an RSVP

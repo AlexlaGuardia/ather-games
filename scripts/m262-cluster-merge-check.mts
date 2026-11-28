@@ -10,6 +10,8 @@
 //      once it lifts: both in the plot zone, each one's world draws the OTHER's garden (clusterMates), both cards show both
 //   ★ s2 (Alex 11-28): 3b an ask 11 min old lapses; after the yes both stand on the asker's Green in ONE room (same server instance
 //   id), each sees the other keeper + her spirit; B reloads -> back in that room.
+//   ★ M161 (Alex 11-28 join = union, leave = everything): seeded with DIFFERENT Wilds ledgers (server save + local), after the merge
+//   both saves hold the union + the higher clue count; A clears a zone -> B's save has it; B leaves -> keeps it all (through a reload).
 //   0 page errors. Cleanup: every test keeper takes back their corner / ask.
 //   npx tsx scripts/m262-cluster-merge-check.mts [--url https://ather.games] [--out dir]
 // ⚠ Writes the LIVE accounts db (data/accounts.db) for the test keepers only: run from the repo root, on the box.
@@ -57,10 +59,19 @@ const FOX_KEYS = (): Record<string, string> => ({
   'ather.grimoire.v1': JSON.stringify({ v: 1, pages: [{ species: 'fox', stage: 'seen', at: 1 }], pots: { s0: { seed: 'mana_seed_fox', at: Date.now() - 864e5, v: 2, tends: [], bloomed: true } }, met: [] }),
   'ather.spiritFollow.v1': JSON.stringify(['s0']), 'ather.spiritParty.v1': JSON.stringify(['s0']),
 })
+// ★ BETA M161 leg: each keeper's Wilds ledger, DIFFERENT (A: z61,61 + z61,62, 2 clues; B: z61,62 + z63,63, 4 clues). The spread map's
+// rule day sits far ahead so no grey roll can take a seeded zone during the run (spread-map rollSections), seen = when cleared.
+const T0 = Date.now() - 3600_000
+const LEDGER_SEED: Record<string, { clean: string[]; told: number }> = { [KA.id]: { clean: ['z61,61', 'z61,62'], told: 2 }, [KB.id]: { clean: ['z61,62', 'z63,63'], told: 4 } }
+const LEDGER_KEYS = (id: string): Record<string, string> => { const l = LEDGER_SEED[id]; return {
+  'ather.nodes.v2': JSON.stringify({ v: 2, epoch: T0, at: T0, clean: l.clean }),
+  'ather.spreadmap.v1': JSON.stringify({ v: 1, seen: Object.fromEntries(l.clean.map((z, i) => [z, T0 + i * 1000])), first: true, grey: {}, rule: { seed: 7, day: 1e9, since: T0 }, zones: 1 }),
+  'ather.infection.v1': JSON.stringify({ v: 1, season: 1, next: null, active: null, saved: [], lost: [], told: l.told, assigned: l.told }),
+} }
 for (const k of [KA, KB]) {
   const row = getOpenSave(k.id); if (!row) continue   // no server save yet: the boot PUSHES the seeded local one
   const doc = JSON.parse(row.data) as { garden?: { keys?: Record<string, string> } }
-  doc.garden = { ...(doc.garden ?? {}), keys: { ...(doc.garden?.keys ?? {}), ...FOX_KEYS() } }
+  doc.garden = { ...(doc.garden ?? {}), keys: { ...(doc.garden?.keys ?? {}), ...FOX_KEYS(), ...LEDGER_KEYS(k.id) } }
   if (casOpenSave(k.id, row.rev, JSON.stringify(doc)) === null) throw new Error(`could not seed ${k.name}'s server save (stale rev)`)
 }
 
@@ -78,7 +89,7 @@ const open = async (who: { id: string; name: string }): Promise<Page> => {
   p.on('pageerror', e => errs.push(`${who.name}: ${String(e).slice(0, 180)}`))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.setCookie({ name: 'ather_session', value: mintSession(who.id, who.name), domain: new URL(url).hostname, path: '/', httpOnly: true })
-  await p.evaluateOnNewDocument((tut: unknown, id: string) => {
+  await p.evaluateOnNewDocument((tut: unknown, id: string, ledger: Record<string, string>) => {
     if (sessionStorage.getItem('m262')) return; sessionStorage.setItem('m262', '1')
     localStorage.setItem('ather:epoch', '2')
     const pre = `u:${id}:`
@@ -89,7 +100,8 @@ const open = async (who: { id: string; name: string }): Promise<Page> => {
     localStorage.setItem(`${pre}open.works.v1`, JSON.stringify({ v: 1, rooms: [], chests: [], pieces: [{ id: 's0', item: 'spirit_planter', x: -134, z: 100, q: 0, placedAt: 1 }] }))
     localStorage.setItem(`${pre}ather.grimoire.v1`, JSON.stringify({ v: 1, pages: [{ species: 'fox', stage: 'seen', at: 1 }], pots: { s0: pot }, met: [] }))
     localStorage.setItem(`${pre}ather.spiritFollow.v1`, JSON.stringify(['s0'])); localStorage.setItem(`${pre}ather.spiritParty.v1`, JSON.stringify(['s0']))
-  }, TUT, who.id)
+    for (const [k, v] of Object.entries(ledger)) localStorage.setItem(`${pre}${k}`, v)   // M161
+  }, TUT, who.id, LEDGER_KEYS(who.id))
   // the merge veil is short: record the moment it first shows, in the page, so a poll between frames cannot miss it
   await p.evaluateOnNewDocument(() => {
     const w = window as any; w.__m262veil = 0
@@ -204,6 +216,32 @@ try {
     ok(await waitCard(p, c => c.members.length === 2 && c.members.includes(KA.name) && c.members.includes(KB.name), 20000), `${n}'s Cluster card shows both (${JSON.stringify((await card(p))?.members)})`)
   }
   await shot(A, 'd-merged-a'); await shot(B, 'd-merged-b')
+  // ★ BETA M161: one Wilds ledger for the cluster. JOIN = UNION (zones + the higher clue count); A clears -> B has it; B leaves and
+  // keeps it all (her own save, through a reload), A keeps all.
+  const ledg = (p: Page) => p.evaluate(() => {
+    const w = window as any, s = w.__ather.spread?.() as { clean: string[] } | null
+    const k = Object.keys(localStorage).find(x => x.endsWith('ather.infection.v1')), inf = k ? JSON.parse(localStorage.getItem(k) ?? 'null') : null
+    return { clean: s ? [...s.clean].sort() : null, told: inf?.told ?? null, on: w.__clusterLedger?.on?.() ?? null }
+  })
+  const UNION = ['z61,61', 'z61,62', 'z63,63']
+  const hasAll = (c: string[] | null, ids: string[]) => !!c && ids.every(z => c.includes(z))
+  ok(await poll(async () => { const [a, b] = await Promise.all([ledg(A), ledg(B)]); return hasAll(a.clean, UNION) && hasAll(b.clean, UNION) && a.told === 4 && b.told === 4 }, 40000, 1000),
+    `★ M161 JOIN = UNION: both saves hold every zone either cleared + the higher clue count (A ${JSON.stringify(await ledg(A))}, B ${JSON.stringify(await ledg(B))})`)
+  { const rec = C.clusterLedger(KA.id, null); ok(rec.ok && hasAll(Object.keys(rec.value.clean), UNION) && rec.value.told === 4, `the cluster's one record on the server: ${rec.ok ? JSON.stringify(rec.value) : rec.error}`) }
+  const node = await A.evaluate(() => { const w = (window as any).__ather; const n = (w.wmNodes?.() ?? []) as { id: string; infected: boolean }[]; const pick = n.find(x => x.infected) ?? n[0]; return pick && w.wmClear(pick.id) ? pick.id : null })
+  ok(!!node, `A clears a zone (${node})`)
+  ok(!!node && await poll(async () => (await ledg(B)).clean?.includes(node!) ?? false, 40000, 1000), `★ M161 A's clear: B sees it cleared (${node} in B's save: ${(await ledg(B)).clean?.includes(node ?? '')})`)
+  await shot(B, 'f-ledger-b')
+  // B leaves (takes back her corner; her client hears it on its next cluster read)
+  ok(C.takeBackCorner(KB.id).ok, 'B takes back her corner (leaves)')
+  ok(await poll(async () => (await ledg(B)).on === false, 45000, 1000), 'B\'s client hears she is out')
+  const keepB = [...UNION, ...(node ? [node] : [])]
+  ok(hasAll((await ledg(B)).clean, keepB) && (await ledg(B)).told === 4, `★ M161 LEAVE = EVERYTHING: B keeps the union + A's new clear + 4 clues (${JSON.stringify(await ledg(B))})`)
+  await sleep(4000)   // the cloud save carries it (use-cloud-save) before the reload adopts the server copy
+  await B.reload({ waitUntil: 'load', timeout: 240000 })
+  await B.waitForFunction(() => !!(window as any).__ather?.spread?.(), { timeout: 240000, polling: 1000 }); await dismissStartCard(B)
+  ok(await poll(async () => hasAll((await ledg(B)).clean, keepB) && (await ledg(B)).told === 4, 20000, 1000), `★ M161 and after a reload, out of the cluster, it is still hers (${JSON.stringify(await ledg(B))})`)
+  ok(hasAll((await ledg(A)).clean, keepB) && (await ledg(A)).told === 4, `A keeps all (${JSON.stringify(await ledg(A))})`)
   ok(errs.length === 0, `0 page errors (${errs.length}${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''})`)
 } catch (e) {
   ok(false, `threw: ${String(e).slice(0, 300)}`)
