@@ -69,7 +69,10 @@ try {
   ok(isForm(b), `B ${tag} reload: she still draws ${FN} (rig h ${b?.h.toFixed(3)})`)
   // C
   await p.evaluate(() => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'greg', tile: 'first-wilds', x: -300, y: 0, z: 300, biome: 2, made: 0 } }))
-  await p.waitForFunction(() => (window as any).__ather.zone() === 'wilds', { timeout: 120000 }); await sleep(4000)
+  const inWilds = await p.waitForFunction(() => (window as any).__ather.zone() === 'wilds', { timeout: 120000 }).then(() => true).catch(() => false)
+  if (!inWilds) { console.log(`   (the Wilds trip did not land: zone ${await p.evaluate(() => (window as any).__ather.zone()).catch(e => String(e).slice(0, 80))}, state ${await p.evaluate(() => JSON.stringify((window as any).__ather.state()).slice(0, 300)).catch(() => '?')})`); await shot('c-wilds-stuck') }
+  ok(inWilds, `C ${tag}: the trip to the Wilds landed`)
+  await sleep(4000)
   const kp = await p.evaluate(() => { const s = (window as any).__ather.state(); return { x: s.px as number, z: s.pz as number } }).catch(() => ({ x: -300, z: 300 }))
   const c = await rig(kp); await sleep(1500)
   ok(!!c, `C ${tag} the Wilds: she walks with the keeper (rig at ${c?.x.toFixed(1)}, ${c?.z.toFixed(1)}; keeper ${Number(kp.x).toFixed(1)}, ${Number(kp.z).toFixed(1)})`)
