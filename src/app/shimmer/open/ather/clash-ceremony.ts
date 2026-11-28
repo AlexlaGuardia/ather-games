@@ -17,7 +17,7 @@ export interface ClashCam {
   /** 0 = fixed on the ring's centre; 1 = follows the two spirits' midpoint */ follow: number
 }
 /** the ring's camera (v2d: pulled back and fixed on the centre, so no trailing can push a spirit to the edge) */
-export const CLASH_CAM: ClashCam = { height: 14, distance: 12, angle: 0, fov: 42, fit: 7.2, follow: 0 }
+export const CLASH_CAM: ClashCam = { height: 7.5, distance: 7, angle: -35, fov: 37, fit: 9.4, follow: 0.75 }
 /** the tuner's slider ranges */
 export const CAM_RANGE: Record<keyof ClashCam, [number, number, number]> = {
   height: [4, 30, 0.5], distance: [0, 30, 0.5], angle: [-180, 180, 5], fov: [20, 80, 1], fit: [0, 12, 0.2], follow: [0, 1, 0.05],

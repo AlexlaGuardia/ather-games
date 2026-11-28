@@ -23,11 +23,11 @@ for (const [name, aspect] of [['desk 960x800', 1.2], ['phone 390x520', 0.75], ['
   for (let a = 0; a < 16; a++) for (const y of [0, 1.4]) { const th = (a / 16) * Math.PI * 2; if (!inFrame(aspect, Math.sin(th) * (RING_R - 0.5), Math.cos(th) * (RING_R - 0.5), y)) all = false }
   ok(all, `${name}: every spot a spirit can stand (and her head) is in frame`)
 }
-ok(CLASH_CAM.follow === 0, 'default camera is fixed on the centre (no trailing)')
+ok(CLASH_CAM.follow >= 0 && CLASH_CAM.follow <= 1, 'default camera follow is a valid 0..1 dial (Alex 11-28: 0.75, was 0 fixed)')
 ok(camPose(CLASH_CAM, 0.75).scale > camPose(CLASH_CAM, 1.2).scale, 'a narrow screen pulls the camera back')
 ok(camPose({ ...CLASH_CAM, fit: 0 }, 0.75).scale === 1, 'fit 0 = the table as is')
-ok(Math.hypot(camPose(CLASH_CAM, 1.2).y, camPose(CLASH_CAM, 1.2).z) > 14, 'pulled back from v2a (was ~7-12 m off at desk)')
-ok(camLine(CLASH_CAM).startsWith('{ height: 14,'), 'copy line names every value')
+ok(Math.hypot(camPose(CLASH_CAM, 1.2).y, camPose(CLASH_CAM, 1.2).z) > 10, 'pulled back from v2a (was ~7-12 m off at desk; Alex 11-28 tuned to ~10.3)')
+ok(camLine(CLASH_CAM).startsWith('{ height: 7.5,'), 'copy line names every value')
 // ── the ceremony's beat lengths ──
 ok(ceremonyMs('intro') === CEREMONY.intro && ceremonyMs('tree', 100) === FLOOR_MS && ceremonyMs('intro', 2) === CEREMONY.intro / 2, 'beats shorten with speed, never under the floor')
 ok(formName('base') === 'Base form' && formName('fire') === 'Fire form', 'form names')
