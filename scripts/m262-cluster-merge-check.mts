@@ -12,6 +12,8 @@
 //   id), each sees the other keeper + her spirit; B reloads -> back in that room.
 //   ★ M161 (Alex 11-28 join = union, leave = everything): seeded with DIFFERENT Wilds ledgers (server save + local), after the merge
 //   both saves hold the union + the higher clue count; A clears a zone -> B's save has it; B leaves -> keeps it all (through a reload).
+//   ★ M161 s2 (Alex 11-28 share both): seeded with DIFFERENT settlement infections -> both get one state (saved > held > lost);
+//   A's grey takes z61,61 back -> retaken in B's save; A's own clock loses s90-3 -> lost on B; B leaves -> keeps both.
 //   0 page errors. Cleanup: every test keeper takes back their corner / ask.
 //   npx tsx scripts/m262-cluster-merge-check.mts [--url https://ather.games] [--out dir]
 // ⚠ Writes the LIVE accounts db (data/accounts.db) for the test keepers only: run from the repo root, on the box.
