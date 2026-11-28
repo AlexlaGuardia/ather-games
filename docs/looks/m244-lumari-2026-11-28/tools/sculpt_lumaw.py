@@ -25,7 +25,7 @@ D = dict(  # per form: egg radii scale (x, y, z), wing fn, tail fn, tail dir, be
                   tf=lambda TF: [(r, (t[0] * .9, t[1] * .8), w * 1.15) for r, t, w in TF], td=None, bk=None, thigh='0.0780, 0.0300', er=.92,
                   wing=None, coat=('#291650', '#4e2c88', '#7e52bc')),
     lumarelle=dict(egg=(1.0, 1.0, 1.02), fe=lambda FE: FE,
-                   tf=lambda TF: [((.0, .0), (.0, .750), .060), ((.05, .0), (.170, .700), .056), ((.07, .02), (.280, .520), .050)], td=(0, -.30, -.30), bk=None,
+                   tf=lambda TF: [((.0, .0), (.0, .750), .060), ((.025, .0), (.045, .720), .058), ((.04, .01), (.085, .660), .054)], td=(0, -.30, -.30), bk=None,
                    thigh=None, er=1.0, wing=('#7a52bc', '#a07ad8', '#c8aeec', '#e6d8fa'), coat=None),
     lumaris=dict(egg=(.80, .92, 1.0), fe=lambda FE: [(a, tuple(np.array(a) + (np.array(b) - np.array(a)) * 1.12), w * .62) for a, b, w in FE],
                  tf=lambda TF: [(r, (t[0] * .55, t[1] * .9), w * .7) for r, t, w in TF], td=(0, -.20, -.32),
@@ -104,5 +104,5 @@ def glb_with_aura(path, parts):
 B.glb = glb_with_aura
 if __name__ == '__main__':
     bsrc = open(os.path.join(LINE, 'hov_common.py')).read(); a0 = bsrc.index('def build('); a1 = bsrc.index('def hexes(')
-    b = bsrc[a0:a1].replace("lo, hi, h = V3(-.9512, -.46, -.92), V3(.9512, 1.20, .56), .0058", f"lo, hi, h = V3(-.9512, -.46, {-1.30 if FORM == 'lumarelle' else -.92}), V3(.9512, 1.20, .56), .0058")
+    b = bsrc[a0:a1].replace("lo, hi, h = V3(-.9512, -.46, -.92), V3(.9512, 1.20, .56), .0058", f"lo, hi, h = V3(-.9512, {-.72 if FORM == 'sylun' else -.46}, {-1.30 if FORM == 'lumarelle' else -.92}), V3(.9512, 1.20, .56), .0058")
     assert b != bsrc[a0:a1]; exec(compile(b, 'build', 'exec'), H.__dict__); H.build(sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 2500)

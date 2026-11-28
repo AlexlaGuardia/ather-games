@@ -159,5 +159,7 @@
    4.38,
    1.26
   ]
- }
+ },
+ "upside_down": false,
+ "head_below_tail": false
 }

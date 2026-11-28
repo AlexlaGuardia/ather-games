@@ -825,8 +825,25 @@ export const TIDE_AWAKENED: Readonly<Record<string, SpiritLook>> = {
   tidemerk: tideAw('tidemerk', '#dcf8fc', 1.814),
   tidemyr: tideAw('tidemyr', '#d4f2fa', 1.624),
 }
+// M244 sheet 19 (assets 11-28): LUMARI's four (Mana), owner preview, HOVERERS like her (docs/looks/m244-lumari-2026-11-28): the live Lumari's
+// sculpt re-shaped by name (sculpt_lumaw.py) on the Hovari line's own 24-bone hover rig (rig_hov.py via rig_lumaw.py), hanging at Lumari's height
+// (HOVER x 3.75 / her grow). Her 'aura' = her motif as ENERGY (M250): Lumarkor's gold mantle + chest ring, Lumarelle's song ribbons + light orbs,
+// Lumaris's energy trail, Sylun's ghost wings (she hangs upside down: the rig turns her body over). low / top / cull = her metrics (glb units).
+export const LUMARI_AW_GROW: Readonly<Record<string, number>> = { lumarkor: 4.9, lumarelle: 4.6, lumaris: 4.4, sylun: 4.7 }
+const lumariAw = (name: string, aura: string, glbLen: number, low: number, top: number, cull: Cull): SpiritLook => {
+  const b = SECOND_FORMS.hummingbird!.mana!, base = SPIRIT_RIGS.hummingbird!, h = base.h * LUMARI_AW_GROW[name]
+  return { ...b, name, url: `/open/spirits/${name}-rigged.glb`, h, trot: grownTrot(base.trot, base.h, h), rig: { ...b.rig!, glbLen, hover: { ...b.rig!.hover!, low, top }, cull },
+    glow: { part: 'aura', emissive: aura, lo: 0.45, hi: 0.9, hz: 0.4, energy: true } }
+}
+export const LUMARI_AWAKENED: Readonly<Record<string, SpiritLook>> = {
+  lumarkor: lumariAw('lumarkor', '#ffd468', 0.805, 2.874, 4.256, { c: [0.03, 3.31, 0.17], r: 1.72, min: [-0.95, 2.25, -0.93], max: [1.0, 4.38, 1.26] }),
+  lumarelle: lumariAw('lumarelle', '#ffe08c', 1.1973, 2.759, 4.597, { c: [-0.08, 3.51, -0.08], r: 2.26, min: [-1.32, 2.03, -1.42], max: [1.16, 4.98, 1.26] }),
+  lumaris: lumariAw('lumaris', '#f6b8ee', 0.9857, 3.321, 4.76, { c: [0.05, 3.74, -0.06], r: 2.13, min: [-1.12, 2.6, -1.55], max: [1.22, 4.88, 1.44] }),
+  sylun: lumariAw('sylun', '#dcc4ff', 0.7319, 3.271, 4.951, { c: [0, 4.0, -0.03], r: 1.77, min: [-1.08, 2.92, -1.07], max: [1.08, 5.09, 1.02] }),
+}
 /** by look name (spirit.ts AWAKENED_NAMES, lower-cased) */
 export const AWAKENED_FORMS: Readonly<Record<string, SpiritLook>> = {
+  ...LUMARI_AWAKENED,   // M244 sheet 19: Lumari's four (above)
   ...CROAK_AWAKENED,   // M244 sheet 9: Croakarc's four (above, by croakarc())
   ...CROAKARA_AWAKENED,   // M244 sheet 11: Croakara's four (above)
   ...CROAKORE_AWAKENED,   // M244 sheet 12: Croakore's four (above)

@@ -19,7 +19,7 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
 const ONLY = flag('--only', '').split(',').filter(Boolean).map(Number)
 const AW = GALLERY.filter(r => r.aw && (!ONLY.length || ONLY.includes(r.num)))
-ok(GALLERY.filter(r => r.aw).length === 92, `92 awakened rows in the roster (${GALLERY.filter(r => r.aw).map(r => `#${r.num} ${r.name}`).join(', ')})`)
+ok(GALLERY.filter(r => r.aw).length === 96, `96 awakened rows in the roster (${GALLERY.filter(r => r.aw).map(r => `#${r.num} ${r.name}`).join(', ')})`)
 const br = await puppeteer.launch({ protocolTimeout: 900000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 try {
   const errs: string[] = []
@@ -134,6 +134,14 @@ try {
     if (['luminok', 'lumilys', 'lumivex', 'elhae', 'luminthar', 'lumicelle', 'arcet', 'lumiceth'].includes(look)) {   // sheets 5 + 6: Luminel's + Luminarc's four HOVER like them: the hover rig, every clip (body + aura) up in the air
       const s1 = await sample('idle', 2, 100), names = s1?.names ?? []
       ok(names.includes('b_hover') && names.includes('b_fw_l') && !names.some(x => /^b_(fl|fr|hl|hr|leg)_/.test(x)), `#${row.num} on the hover rig (${names.length} bones, b_hover + wing bones, no legs)`)
+      for (const c of ['idle', 'walk', 'run', 'sit', 'lie']) {
+        const s2 = await sample(c, 6, 250), lo = Math.min(...(s2?.out ?? [{ low: -9 }]).map(o => o.low))
+        ok(lo > 1.0, `#${row.num} ${c}: in the air, lowest body / aura vertex ${lo.toFixed(3)} glb (> 1.0)`)
+      }
+    }
+    if (['lumarkor', 'lumarelle', 'lumaris', 'sylun'].includes(look)) {   // sheet 19: Lumari's four HOVER like her: the Hovari line's hover rig, every clip (body + aura) up in the air
+      const s1 = await sample('idle', 2, 100), names = s1?.names ?? []
+      ok(['b_hover', 'b_arm_l', 'b_hand_r', 'b_tip_l', 'b_fan_l', 'b_lids'].every(x => names.includes(x)) && !names.some(x => /^b_(leg|shin|fl|fr|hl|hr)_/.test(x)), `#${row.num} on the Hovari hover rig (${names.length} bones, b_hover + wing chain, no walking legs)`)
       for (const c of ['idle', 'walk', 'run', 'sit', 'lie']) {
         const s2 = await sample(c, 6, 250), lo = Math.min(...(s2?.out ?? [{ low: -9 }]).map(o => o.low))
         ok(lo > 1.0, `#${row.num} ${c}: in the air, lowest body / aura vertex ${lo.toFixed(3)} glb (> 1.0)`)

@@ -181,6 +181,8 @@ export const AWAKENED_NAMES: Readonly<Partial<Record<string, Readonly<Record<Awa
   tidemere: { champion: 'Tidemok', virtuoso: 'Tidessa', ace: 'Tidemerk', enigma: 'Tidemyr' },
   // M244 sheet 18: Marlotl (Water), canon spirits-species.md 'Marlotl (Water)' (art LOCKED athernyx #089-092)
   marlotl: { champion: 'Marlothar', virtuoso: 'Marnami', ace: 'Marlivex', enigma: 'Marleth' },
+  // M244 sheet 19: Lumari (Mana), canon spirits-species.md 'Named, the Hovari line' (art LOCKED athernyx #129-132)
+  lumari: { champion: 'Lumarkor', virtuoso: 'Lumarelle', ace: 'Lumaris', enigma: 'Sylun' },
 }
 
 /** Get second form name, or null if base element */
