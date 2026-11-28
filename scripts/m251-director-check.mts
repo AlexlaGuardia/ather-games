@@ -32,7 +32,7 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)), L = (id: stri
 let fails = 0, nodes = gladeNodes([], () => 0)
 const ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio'] })
-const errs: string[] = [], cerrs: string[] = []
+const errs: string[] = [], cerrs: string[] = [], bpBad: string[] = []; let bpSeen = 0   // M251 tidy: house-blueprints asks (Wilds entry) that 404 / fail
 const poll = async (f: () => Promise<unknown>, ms = 60000) => { for (let t = 0; t < ms; t += 500) { if (await f().catch(() => false)) return true; await sleep(500) } return false }
 const T0 = Date.now(), late = () => Date.now() - T0 > 460000
 async function open(seed?: Record<string, unknown>, born = false, owner = false) {
@@ -40,6 +40,8 @@ async function open(seed?: Record<string, unknown>, born = false, owner = false)
   await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 })
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   p.on('console', m => { if (m.type() === 'error') cerrs.push(`${m.text().slice(0, 120)} @ ${m.location()?.url ?? '?'}`) })
+  p.on('response', r => { if (!r.url().includes('/house-blueprints')) return; bpSeen++; if (r.status() >= 400) bpBad.push(`${r.status()} ${r.url().replace(/^.*house-blueprints/, '')}`) })
+  p.on('requestfailed', r => { if (r.url().includes('/house-blueprints')) bpBad.push(`failed ${r.url().replace(/^.*house-blueprints/, '')}`) })
   if (owner) { await p.goto(`${url}/owner?key=${encodeURIComponent(process.env.OWNER_KEY ?? '')}`, { waitUntil: 'networkidle2', timeout: 60000 }) }
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   if (seed) await p.evaluateOnNewDocument((s: string) => { if (sessionStorage.getItem('seeded')) return; sessionStorage.setItem('seeded', '1'); localStorage.setItem('ather:shimmer:birthRune', 'star'); for (const [k, v] of Object.entries(JSON.parse(s))) localStorage.setItem(k, v as string) }, JSON.stringify(Object.fromEntries(Object.entries(seed).map(([k, v]) => [k, JSON.stringify(v)]))))
@@ -218,7 +220,11 @@ try {
     ok(await poll(() => p.evaluate(() => !!document.querySelector('[data-cutscene]')), 8000), 'beat 5: the map cutscene starts after wilds.1')
     await p.evaluate(() => { const w = window as any; w.__stages = []; setInterval(() => { const v = document.querySelector('[data-greg-map]')?.getAttribute('data-greg-map'); if (v && w.__stages[w.__stages.length - 1] !== v) w.__stages.push(v) }, 100) })   // the stages, as the page shows them (screenshots are too slow to sample a 15 s cutscene)
     await guide(k, '05-map-cutscene', 'map', 1200); reached = 'map'
-    ok(await poll(() => p.evaluate(() => !document.querySelector('[data-cutscene]')), 25000), 'beat 5: the cutscene runs to its end by itself')
+    // M251 tidy: the keeper presses Esc ONCE right as the map runs out (a beat late to skip it): it must not close Greg's talk
+    const ranOut = await p.waitForFunction(() => !document.querySelector('[data-cutscene]'), { polling: 'raf', timeout: 25000 }).then(() => true, () => false)
+    ok(ranOut, 'beat 5: the cutscene runs to its end by itself')
+    if (ranOut) { await p.keyboard.press('Escape'); await sleep(1200)
+      ok((await k.opts()).length > 0 && (await k.line()) === L('greg.b1.wilds.2'), `beat 5: Esc right as the map ends leaves Greg's talk open on wilds.2 ("${(await k.line()).slice(0, 40)}")`) }
     { const st = await p.evaluate(() => (window as any).__stages) as string[]; ok(st.join(',') === 'clear,ripple,dark', `beat 5: the map's stages ran on the timer: ${st.join(' -> ')}`) }
     ok(await poll(async () => (await k.line()) === L('greg.b1.wilds.2'), 6000), `beat 5 -> 6: back in Greg's talk on wilds.2 ("${(await k.line()).slice(0, 40)}")`)
     await guide(k, '06-wilds-lines', 'wilds-lines', 600)
@@ -282,5 +288,6 @@ try {
   }
 } catch (e) { fails++; console.log('STOPPED:', String(e).slice(0, 300)) } finally { await br.close() }
 ok(errs.length === 0, `page errors ${errs.length} ${errs.slice(0, 3).join(' | ')}`)
+ok(bpBad.length === 0, `house-blueprints asks ${bpSeen}, failed/404 ${bpBad.length}${bpBad.length ? ': ' + bpBad.slice(0, 9).join(' ') : ''}`)
 ok(cerrs.length === 0, `console errors ${cerrs.length}${cerrs.length ? ':\n    ' + [...new Set(cerrs)].join('\n    ') : ''}`)
 console.log(`reached: ${reached} · ${fails ? `FAIL ${fails}` : 'PASS'} · ${Math.round((Date.now() - T0) / 1000)} s`); process.exit(fails ? 1 : 0)
