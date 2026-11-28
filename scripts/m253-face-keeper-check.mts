@@ -84,12 +84,14 @@ try {
   K = { ...K, yaw: Math.PI }
   const r3 = await p.evaluate(async (x: number, z: number, yaw: number) => {
     const w = window as any; w.__ather.tp(x, z, yaw); const t0 = performance.now()
-    await new Promise(r => setTimeout(r, 500))
-    return { f: JSON.parse(JSON.stringify(w.__formation ?? null)), ms: performance.now() - t0 }
-  }, K.x, K.z, K.yaw) as { f: F; ms: number }
+    let frames = 0, game = 0, last = t0, run = true   // frames drawn, and the game time the trot saw (its dt is capped at 0.25 s a frame)
+    const tick = (n: number) => { frames++; game += Math.min(0.25, (n - last) / 1000); last = n; if (run) requestAnimationFrame(tick) }; requestAnimationFrame(tick)
+    await new Promise(r => setTimeout(r, 500)); run = false
+    return { f: JSON.parse(JSON.stringify(w.__formation ?? null)), ms: performance.now() - t0, frames, game }
+  }, K.x, K.z, K.yaw) as { f: F; ms: number; frames: number; game: number }
   const f3 = r3.f, e3 = offEye(f3)
   ok(!!f3.facing, '3a. turned round to them: the check-out mode (facing)')
-  ok(e3.every(a => a < 15) && r3.ms < 700, `3b. 0.5 s after the turn every spirit looks at her within 15 deg (${fmt(e3)}; read at ${r3.ms.toFixed(0)} ms)`)
+  ok(e3.every(a => a < 15) && r3.ms < 700, `3b. 0.5 s after the turn every spirit looks at her within 15 deg (${fmt(e3)}; read at ${r3.ms.toFixed(0)} ms, ${r3.frames} frames, ${(r3.game * 1000).toFixed(0)} ms of game time)`)
   await shot('b-faced')
 
   // 4. held
