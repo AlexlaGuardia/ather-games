@@ -195,6 +195,8 @@ export const AWAKENED_NAMES: Readonly<Partial<Record<string, Readonly<Record<Awa
   noctore: { champion: 'Petrakor', virtuoso: 'Noctorelle', ace: 'Noctoris', enigma: 'Noctormyr' },
   // M244 sheet 26: Noctix (Water), canon spirits-species.md 'Named, the Noctyx line' (art LOCKED athernyx #157-160, Magii #19164)
   noctix: { champion: 'Noctithar', virtuoso: 'Undelle', ace: 'Noctivex', enigma: 'Noctixeth' },
+  // M244 sheet 27: Lumebear (Mana), canon spirits-species.md 'Named, the Dewbear line' (art LOCKED athernyx #113-116, Magii #19149): the cocoon's break-out
+  lumebear: { champion: 'Lumebrak', virtuoso: 'Lumebaya', ace: 'Lumebis', enigma: 'Lumun' },
 }
 
 /** Get second form name, or null if base element */

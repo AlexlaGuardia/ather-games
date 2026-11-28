@@ -870,6 +870,25 @@ export const NOCTIX_AWAKENED: Readonly<Record<string, SpiritLook>> = {
   noctivex: noctixAw('noctivex', '#c4f4ff'),
   noctixeth: noctixAw('noctixeth', '#c4faff'),
 }
+// M244 sheet 27 (play 11-28): LUMEBEAR's four (Mana), owner preview, the first Dewbear-line sheet (docs/looks/m244-lumebear-2026-11-28): the
+// cocoon's BREAK-OUT (canon): the rune vessel opens and a bear steps out, each body read from her locked art in Lumebear's number space
+// (sculpt_lumaw.py on m202's pipeline): Lumebrak the brute (huge belly, a snarl, crystal shards bursting from her back), Lumebaya slender
+// with a raised head, a long tail and the staves worn as a skirt of plates, Lumebis the round smiling runner, Lumun the vessel kept as a
+// rune-plated hood + cape. On the Dewbear line's 24-bone quadruped plan (rig_bear.py via rig_lumaw.py). 'aura' = her motif as ENERGY:
+// Lumebrak's gold cracks, Lumebaya's skirt runes, Lumebis's streaks + streaming trail, Lumun's cloak runes + halo. glbLen = metrics glb_long.
+export const LUMEBEAR_AW_DIAL: Readonly<Record<string, number>> = { lumebrak: 3.4, lumebaya: 2.9, lumebis: 2.8, lumun: 3.1 }
+export const LUMEBEAR_AW_LEN: Readonly<Record<string, number>> = { lumebrak: 1.0368, lumebaya: 0.8131, lumebis: 1.0371, lumun: 0.9081 }
+const lumebearAw = (name: string, aura: string): SpiritLook => {
+  const b = SECOND_FORMS['water-bear']!.mana!, base = SPIRIT_RIGS['water-bear']!, h = base.h * LUMEBEAR_AW_DIAL[name]
+  return { ...b, name, url: `/open/spirits/${name}-rigged.glb`, h, trot: grownTrot(base.trot, base.h, h), rig: { ...b.rig!, glbLen: LUMEBEAR_AW_LEN[name] },
+    glow: { part: 'aura', emissive: aura, lo: 0.45, hi: 0.9, hz: 0.4, energy: true } }
+}
+export const LUMEBEAR_AWAKENED: Readonly<Record<string, SpiritLook>> = {
+  lumebrak: lumebearAw('lumebrak', '#ffc850'),
+  lumebaya: lumebearAw('lumebaya', '#ffd060'),
+  lumebis: lumebearAw('lumebis', '#ffd460'),
+  lumun: lumebearAw('lumun', '#ffe08a'),
+}
 // M244 sheet 10 (landed by world 11-28): VOLTOWL's four (Storm), owl preview, the sheet-8 route off the live Voltowl (docs/looks/m244-voltowl-2026-11-28):
 // her sculpt re-shaped by name (sculpt_voltaw.py) on the live owl rig (rig_owl.py via rig_voltaw.py). Her 'aura' = her motif: Voltowrak's crest of
 // bolts + shoulder shards + lightning under her, Voltowaya's figure-eight ribbon + bright wing edges, Voltwis's spear of lightning, Voltoweth's
@@ -991,6 +1010,7 @@ export const AWAKENED_FORMS: Readonly<Record<string, SpiritLook>> = {
   ...NOCTARC_AWAKENED,   // M244 sheet 21: Noctarc's four (above)
   ...NOCTORE_AWAKENED,   // M244 sheet 25: Noctore's four (above)
   ...NOCTIX_AWAKENED,   // M244 sheet 26: Noctix's four (above)
+  ...LUMEBEAR_AWAKENED,   // M244 sheet 27: Lumebear's four (above)
   ...TIDE_AWAKENED,   // M244 sheet 11: Tidemere's four (above, on her glide rig)
   vulnarok: awakened('vulnarok', AWAKEN_LEN.vulnarok, '#ffcf5a', 2.4),
   vulnalys: awakened('vulnalys', AWAKEN_LEN.vulnalys, '#b48cff', 1.7),
