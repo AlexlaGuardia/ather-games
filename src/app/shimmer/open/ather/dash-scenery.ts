@@ -45,17 +45,25 @@ export function dodgeLane(L: Lane, boxes: readonly Box[], o: number): Float32Arr
   const n = Math.max(1, Math.ceil(L.len / DODGE.step)) + 1, out = new Float32Array(n).fill(o)
   if (!boxes.length || L.line.length < 2) return out
   const lim = L.width / 2 + DODGE.reach, inW = L.width / 2 - DODGE.r
-  // raw: the nearest clear offset at each sample (inside the width first; then past its edge)
-  const dev = new Float32Array(n)
-  for (let k = 0; k < n; k++) {
-    const d = Math.min(L.len, k * DODGE.step), free = (v: number) => { const p = where(L, d, v); return !blockedAt(boxes, p.x, p.z) }
-    if (free(o)) continue
-    let best: number | null = null
-    for (const cap of [inW, lim]) {
-      for (let j = 1; j * DODGE.fine <= 2 * lim && best === null; j++) for (const s of [1, -1]) { const v = o + s * j * DODGE.fine; if (Math.abs(v) <= cap && free(v)) { best = v; break } }
-      if (best !== null) break
-    }
-    dev[k] = best === null ? 0 : best - o
+  // raw: how far she must swerve at each sample, to each side (inside the width first, then past its edge; Infinity = no room)
+  const need = (d: number, side: number) => {
+    const free = (v: number) => { const p = where(L, d, v); return !blockedAt(boxes, p.x, p.z) }
+    if (free(o)) return 0
+    for (const cap of [inW, lim]) for (let j = 1; j * DODGE.fine <= 2 * lim; j++) { const v = o + side * j * DODGE.fine; if (Math.abs(v) > cap) break; if (free(v)) return j * DODGE.fine }
+    return Infinity
+  }
+  const dev = new Float32Array(n), R = new Float32Array(n), Lf = new Float32Array(n)
+  for (let k = 0; k < n; k++) { const d = Math.min(L.len, k * DODGE.step); R[k] = need(d, 1); Lf[k] = need(d, -1) }
+  // one side per obstacle: a run of blocked samples swerves all one way (the side with the smaller biggest swerve), never zig-zags
+  for (let k = 0; k < n;) {
+    if (R[k] === 0 && Lf[k] === 0) { k++; continue }
+    const blk = (q: number) => !(R[q] === 0 && Lf[q] === 0), G = Math.ceil(3 / DODGE.step)   // blocked samples under 3 m apart are one obstacle
+    let e = k; for (;;) { while (e < n && blk(e)) e++; let g = e; while (g < n && g < e + G && !blk(g)) g++; if (g < n && g < e + G) e = g; else break }
+    let mr = 0, ml = 0; for (let q = k; q < e; q++) { mr = Math.max(mr, R[q]); ml = Math.max(ml, Lf[q]) }
+    const side = mr <= ml ? 1 : -1
+    for (let q = k; q < e; q++) { const v = side > 0 ? R[q] : Lf[q]; dev[q] = Number.isFinite(v) ? side * v : 0 }
+    for (let q = k + 1; q < e - 1; q++) if (dev[q] === 0) dev[q] = side * DODGE.fine   // the gap inside one obstacle holds her side (the ramp fills it)
+    k = e
   }
   // ramp in and out: a swerve is held DODGE.slope m sideways per m along from both sides (the bigger swerve wins where two meet)
   const raw = dev.slice(), dm = DODGE.slope * DODGE.step

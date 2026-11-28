@@ -55,5 +55,17 @@ ok(dodgeLane(L, [], 0.7).every(v => Math.abs(v - 0.7) < 1e-6), 'no solid pieces:
 const wall = [{ x0: -20, x1: 20, y0: 0, y1: 2, z0: -0.5, z1: 0.5 }]
 ok(dodgeLane(L, wall, 0).every(Number.isFinite), 'a piece wider than the course + reach: the lane stays finite')
 
+// ── 4. prod 11-28 (m247-course-editor-check run 1): a rock ON a CURVE made the nearest side flip between samples (-1.3 m then +1.1 m)
+//    and the zig-zag cut through it. One side per obstacle now: the 11-28 oval + Large rock, every lane, never inside.
+{
+  const ov: Pt[] = Array.from({ length: 401 }, (_, i) => [25 * Math.cos(i / 400 * 2 * Math.PI), 18 * Math.sin(i / 400 * 2 * Math.PI)] as Pt), oc = cumul(ov)
+  const OL: Lane = { line: ov, cum: oc, s0: 3, len: 120, width: 4 }
+  const ob = dashScenery(cleanDashProps({ props: [{ id: 'p1', k: 'filler:rock-large', x: 15.5, z: 14, q: 0, s: 1 }] }), () => 0).boxes
+  let inside = 0, flips = 0
+  for (const o of [0, ...lanes]) { const lane = dodgeLane(OL, ob, o); for (let k = 1; k < lane.length; k++) if ((lane[k] - o) * (lane[k - 1] - o) < -1e-6) flips++   // float32 lanes: ignore rounding dust
+    for (let d = 0; d <= OL.len; d += 0.05) { const v = offAt(lane, d), p = pointAt(ov, oc, OL.s0 + d); if (blockedAt(ob, p.x + Math.cos(p.heading) * v, p.z - Math.sin(p.heading) * v, 0)) inside++ } }
+  ok(ob.length === 1 && inside === 0 && flips === 0, `a rock on a curve: one side per obstacle, never through it (${inside} samples inside, ${flips} side flips)`)
+}
+
 if (fails) { console.log(`FAIL ${fails}`); process.exit(1) }
 console.log('PASS')
