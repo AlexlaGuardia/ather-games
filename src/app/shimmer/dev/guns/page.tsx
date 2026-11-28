@@ -15,7 +15,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
-import { FpGun, ScopeRing, VM, GUN_DEFAULTS, setGunTune, resetGunTune, loadGunTune, selectGunTune, defaultsFor, dialedGun, rhythmDefaultsFor, previewGunModel, todayModelOf, setRhythm, noteCycle, type FpGunApi, type GunTune } from '../../open/shared/fp-gun'
+import { FpGun, ScopeRing, fpGunAds, VM, GUN_DEFAULTS, setGunTune, resetGunTune, loadGunTune, selectGunTune, defaultsFor, dialedGun, rhythmDefaultsFor, previewGunModel, todayModelOf, setRhythm, noteCycle, type FpGunApi, type GunTune } from '../../open/shared/fp-gun'
 import { RHYTHM_DIALS, burstCycle, holdGun, stepGun, type GunState, type RangeGun } from '../../open/shared/gunplay'
 import { playShot } from '../../open/shared/gun-sound'
 import { OPTICS, viewFov, opticOf } from '../../open/shared/optics'
@@ -25,7 +25,7 @@ import { SoundBench } from './sound-bench'
 import { BUILD_DIALS, bakedBuild, BENCH_KITS, builtModel, hasSocket, hasStock, isBenchKit, sightFor, loadBuilds, saveBuild, type GunBuild, type BuildKey, type BenchKitId } from '../../open/shared/gun-build'
 import { BENCH_GUNS, BENCH_ONLY_GUNS, STAT_DIALS, benchGun, heldDps, loadStats, saveStats, type GunStats, type StatKey } from '../../open/shared/gun-bench'
 import { CompareStrip } from './compare'
-import { TWIN_DIALS, loadTwinsPlace, saveTwinsPlace, placeTwins, twinCentres, cleanTwinsPlace, TWINS_PLACE_BAKED, type TwinsPlace } from '../../open/shared/twins-place'
+import { TWIN_DIALS, loadTwinsPlace, saveTwinsPlace, placeTwins, twinCentres, cleanTwinsPlace, twinsAt, twinsAimBlend, isPlaceZero, TWINS_PLACE_BAKED, type TwinsPlace } from '../../open/shared/twins-place'
 
 type Preview = 'hip' | 'aim' | 'run' | 'fire'
 const PREVIEWS: { id: Preview; label: string }[] = [{ id: 'hip', label: 'Hip' }, { id: 'aim', label: 'Aim' }, { id: 'run', label: 'Run' }, { id: 'fire', label: 'Fire' }]
@@ -53,14 +53,14 @@ const GROUPS: { title: string; note: string; show: Preview; knobs: Knob[] }[] = 
   ] },
   { title: 'Right glove', note: 'on the grip', show: 'hip', knobs: [
     { k: 'HAND', label: 'glove size', min: 0.3, max: 1.4, step: 0.01 },
-    { k: 'R_DX', label: 'x', min: -0.08, max: 0.08, step: 0.002 },
+    { k: 'R_DX', label: 'x', min: -0.6, max: 0.6, step: 0.002 },   // M268: +-0.6 (was +-0.08) so a glove can follow a Twin
     { k: 'R_DY', label: 'y', min: -0.08, max: 0.08, step: 0.002 },
     { k: 'R_DZ', label: 'z', min: -0.08, max: 0.08, step: 0.002 },
     { k: 'R_PITCH', label: 'tilt', min: -3.1, max: 3.1, step: 0.01 },
     { k: 'R_ROLL', label: 'roll', min: -3.1, max: 3.1, step: 0.01 },
   ] },
   { title: 'Left glove', note: 'under the foregrip', show: 'hip', knobs: [
-    { k: 'L_DX', label: 'x', min: -0.08, max: 0.08, step: 0.002 },
+    { k: 'L_DX', label: 'x', min: -0.6, max: 0.6, step: 0.002 },   // M268: +-0.6 (was +-0.08): the left glove reaches the left Twin
     { k: 'L_DY', label: 'y', min: -0.08, max: 0.08, step: 0.002 },
     { k: 'L_DZ', label: 'z', min: -0.12, max: 0.12, step: 0.002 },
     { k: 'L_PITCH', label: 'tilt', min: -3.1, max: 3.1, step: 0.01 },
@@ -86,6 +86,13 @@ function Driver({ api, gun, preview, paused }: { api: React.RefObject<FpGunApi |
     }
     api.current?.step({ gun, aiming: preview === 'aim', speed: preview === 'run' ? 6.5 : 0, firedAt: fired.current, reloading: false, now }, paused ? 0 : dt)
   })
+  return null
+}
+
+/** M268: the rig's ADS blend for the Twins' aim placement, read each frame, reported only when its 1/20 step changes */
+function AimBlend({ on, set }: { on: boolean; set: (e: number) => void }) {
+  const last = useRef(-1)
+  useFrame(() => { const e = on ? twinsAimBlend(fpGunAds().t) : 0; if (e !== last.current) { last.current = e; set(e) } })
   return null
 }
 
@@ -125,8 +132,11 @@ export default function GunTuner() {
   const setPlace = (p: TwinsPlace | null) => setPlaceState(saveTwinsPlace(p))
   const raw = kit ? builtModel(kit.id, kitSight, build) : null
   const placeSig = JSON.stringify(place)
+  // M268: the aim placement eases in with the rig's ADS (hip + blend x aim); no aim dials moved = no per-step redraws
+  const [aimE, setAimE] = useState(0)
+  const aimOn = kit?.id === 'twins' && !isPlaceZero(place.aim)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const built = useMemo(() => (raw && kit?.id === 'twins' ? placeTwins(raw, place, build.scale * build.width) : raw), [raw, placeSig])
+  const built = useMemo(() => (raw && kit?.id === 'twins' ? placeTwins(raw, twinsAt(place, aimOn ? aimE : 0), build.scale * build.width) : raw), [raw, placeSig, aimOn ? aimE : 0])
   useEffect(() => {
     if (!v2 || !built) return
     previewGunModel(v2.id, built, v2.hold); bump(n => n + 1)
@@ -149,7 +159,7 @@ export default function GunTuner() {
     ;(window as unknown as { __gunBench?: unknown }).__gunBench = { id: gun.id, damage: gun.damage, crit: gun.crit, pellets: gun.pellets, burst: gun.burst, projSpeed: gun.projSpeed, charge: gun.charge ?? 0,
       clip: gun.clip, reloadTime: gun.reloadTime, fireCd: gun.fireCd, dps: heldDps(gun), parts: built?.parts.length ?? 0, front: zs.length ? Math.min(...zs) : 0, back: zs.length ? Math.max(...zs) : 0,
       top: built?.top ?? 0, grip: built?.grip ?? null, preview: !!v2, burstGap: gun.burstGap, vm: { ...VM }, build: kit ? { ...build } : null,
-      twins: gunId === 'twins' && built ? { place: JSON.parse(placeSig), centres: twinCentres(built), grip: built.grip, fore: built.fore } : null }   // M266   // M265: the hold + build too
+      twins: gunId === 'twins' && built ? { place: JSON.parse(placeSig), aimE: aimOn ? aimE : 0, centres: twinCentres(built), grip: built.grip, fore: built.fore } : null }   // M266   // M265: the hold + build too
   })
   const base = rhythmDefaultsFor(row)   // M197: what the dials read with nobody's moves (the row, under any baked rhythm)
   const dials = gun.burst > 1
@@ -242,6 +252,21 @@ export default function GunTuner() {
               <span className="gx-label" style={{ fontSize: 10, letterSpacing: '0.14em', textTransform: 'uppercase', color: preview === g.show ? '#e8b04a' : '#c8b98a' }}>{g.title}</span>
               <span style={{ fontSize: 10, color: '#8b8598', marginLeft: 6 }}>{g.note}</span>
             </button>
+            {g.show === 'aim' && gunId === 'twins' && (['left', 'right'] as const).map(side => (
+              <div key={side} data-twin-aim={side} style={{ marginTop: 6 }}>
+                <span style={{ fontSize: 10, color: '#c8b98a' }}>{side === 'left' ? 'Left gun' : 'Right gun'} aim</span>
+                <span style={{ fontSize: 10, color: '#8b8598', marginLeft: 6 }}>added to its placement while aiming</span>
+                {TWIN_DIALS.map(d => (
+                  <label key={d.k} style={{ display: 'grid', gridTemplateColumns: '92px 1fr 46px', gap: 6, alignItems: 'center', fontSize: 11, marginTop: 4 }}>
+                    <span style={{ color: '#b5afc2' }}>{d.label}</span>
+                    <input type="range" data-twin-aim-knob={`${side}.${d.k}`} min={d.min} max={d.max} step={d.step} value={place.aim[side][d.k]}
+                      onChange={e => { setPlace({ ...place, aim: { ...place.aim, [side]: { ...place.aim[side], [d.k]: Number(e.target.value) } } }); setPreview('aim') }} />
+                    <span data-twin-aim-val={`${side}.${d.k}`} style={{ fontVariantNumeric: 'tabular-nums', textAlign: 'right', color: place.aim[side][d.k] === TWINS_PLACE_BAKED.aim[side][d.k] ? '#8b8598' : '#e8b04a' }}>{place.aim[side][d.k].toFixed(3)}</span>
+                  </label>
+                ))}
+                <button data-twin-aim-reset={side} style={{ ...chip, marginTop: 6 }} onClick={() => setPlace({ ...place, aim: { ...place.aim, [side]: { ...TWINS_PLACE_BAKED.aim[side] } } })}>Reset {side} aim</button>
+              </div>
+            ))}
             {g.knobs.map(n => (
               <label key={n.k} style={{ display: 'grid', gridTemplateColumns: '92px 1fr 46px', gap: 6, alignItems: 'center', fontSize: 11, marginTop: 4 }}>
                 <span style={{ color: '#b5afc2' }}>{n.label}</span>
@@ -270,6 +295,7 @@ export default function GunTuner() {
           <Fov fov={fov} />
           <FpGun ref={api} />
           <Driver api={api} gun={gun} preview={preview} paused={paused} />
+          <AimBlend on={aimOn} set={setAimE} />
         </Canvas>
         <ScopeRing />
         {kit && built && <CompareStrip today={todayModelOf(row)} fresh={built} body={row.color} />}

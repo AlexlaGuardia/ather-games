@@ -10,7 +10,12 @@ import type { BuiltModel } from './gun-build'
 import { TWINS } from './gun-kit-twins'
 
 export interface TwinPlace { x: number; y: number; z: number; yaw: number; pitch: number; roll: number }
-export type TwinsPlace = { left: TwinPlace; right: TwinPlace }
+/** one placement of both guns (the hip placement, or the aim offsets) */
+export type TwinsPair = { left: TwinPlace; right: TwinPlace }
+/** M268 (Alex 11-28: 'the aiming for the dual guns will be a little diff'): `aim` = each twin's extra move WHILE AIMING, added on top of
+ *  its hip placement as the sights come up (eased by the rig's own ADS blend), gone again on release. All zero = today's aim. Saved in
+ *  the same key (a v1 save from before M268 has no `aim` and loads with it at zero) and copied inside TWINS_PLACE as `aim: {left, right}`. */
+export type TwinsPlace = TwinsPair & { aim: TwinsPair }
 export type TwinKey = keyof TwinPlace
 export const TWIN_ZERO: TwinPlace = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 }
 export const TWIN_DIALS: { k: TwinKey; label: string; min: number; max: number; step: number }[] = [
@@ -22,7 +27,7 @@ export const TWIN_DIALS: { k: TwinKey; label: string; min: number; max: number; 
   { k: 'roll', label: 'roll', min: -3.1, max: 3.1, step: 0.01 },
 ]
 /** what everyone gets (Alex's pastes land here); empty = the pair as drawn before M266 */
-export const TWINS_PLACE_BAKED: TwinsPlace = { left: { ...TWIN_ZERO }, right: { ...TWIN_ZERO } }
+export const TWINS_PLACE_BAKED: TwinsPlace = { left: { ...TWIN_ZERO }, right: { ...TWIN_ZERO }, aim: { left: { ...TWIN_ZERO }, right: { ...TWIN_ZERO } } }
 
 const clamp = (k: TwinKey, v: unknown, def: number): number => {
   const d = TWIN_DIALS.find(x => x.k === k)!, n = typeof v === 'number' && Number.isFinite(v) ? v : def
@@ -31,10 +36,27 @@ const clamp = (k: TwinKey, v: unknown, def: number): number => {
 /** a saved (or pasted) placement, both twins, every dial present and in range (a missing one = the baked number) */
 export function cleanTwinsPlace(p: unknown): TwinsPlace {
   const o = (p && typeof p === 'object' ? p : {}) as Record<string, Record<string, unknown> | undefined>
-  const side = (s: 'left' | 'right'): TwinPlace => Object.fromEntries(TWIN_DIALS.map(d => [d.k, clamp(d.k, o[s]?.[d.k], TWINS_PLACE_BAKED[s][d.k])])) as unknown as TwinPlace
+  const pair = (src: Record<string, Record<string, unknown> | undefined>, def: TwinsPair): TwinsPair => {
+    const side = (s: 'left' | 'right'): TwinPlace => Object.fromEntries(TWIN_DIALS.map(d => [d.k, clamp(d.k, src[s]?.[d.k], def[s][d.k])])) as unknown as TwinPlace
+    return { left: side('left'), right: side('right') }
+  }
+  const a = (o.aim && typeof o.aim === 'object' ? o.aim : {}) as Record<string, Record<string, unknown> | undefined>
+  return { ...pair(o, TWINS_PLACE_BAKED), aim: pair(a, TWINS_PLACE_BAKED.aim) }
+}
+export const isPlaceZero = (p: TwinsPair) => (['left', 'right'] as const).every(s => TWIN_DIALS.every(d => p[s][d.k] === 0))
+/** where the pair sits at an ADS blend `e` (0 = hip, 1 = in the sights; the rig's eased adsT): hip + e x aim, dial by dial */
+export function twinsAt(p: TwinsPlace, e: number): TwinsPair {
+  const k = Math.max(0, Math.min(1, e))
+  const side = (s: 'left' | 'right'): TwinPlace => Object.fromEntries(TWIN_DIALS.map(d => [d.k, p[s][d.k] + p.aim[s][d.k] * k])) as unknown as TwinPlace
   return { left: side('left'), right: side('right') }
 }
-export const isPlaceZero = (p: TwinsPlace) => (['left', 'right'] as const).every(s => TWIN_DIALS.every(d => p[s][d.k] === 0))
+
+/** the bench's ADS blend for the pair: the rig's adsT through the same smoothstep the rig glides the gun with, in 1/20 steps (each
+ *  step re-composes the model, so a raise is ~20 redraws, not one a frame forever) */
+export function twinsAimBlend(adsT: number): number {
+  const t = Math.max(0, Math.min(1, adsT)), e = t * t * (3 - 2 * t)
+  return Math.round(e * 20) / 20
+}
 
 // ── saved on this browser ──
 export const TWINS_PLACE_KEY = 'open:twins-place.v1'
@@ -61,7 +83,7 @@ export function twinPivots(m: Pick<BuiltModel, 'grip' | 'parts'>, gapK = 1): { l
 /** the built Twins with each gun moved by its own dials. All zero = the very model passed in. `gapK` = the build's scale x width
  *  (how far the left grip sits from the right one in the built model). The right glove rides the right gun's grip, the left glove
  *  (the model's fore) the left gun's offset, so the hands follow their guns; turns move the gun, not the glove anchor. */
-export function placeTwins<M extends BuiltModel>(m: M, p: TwinsPlace, gapK = 1): M {
+export function placeTwins<M extends BuiltModel>(m: M, p: TwinsPair, gapK = 1): M {
   if (isPlaceZero(p)) return m
   const piv = twinPivots(m, gapK)
   const move = (part: Part, s: 'left' | 'right'): Part => {

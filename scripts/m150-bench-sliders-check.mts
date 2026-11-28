@@ -10,6 +10,9 @@
 // (x / y / z / yaw / pitch / roll); untouched = the pair as before; a left dial moves only the left gun and a right dial only the
 // right (window.__gunBench.twins.centres), the model redraws, saved to open:twins-place.v1, Copy values carries TWINS_PLACE {left,
 // right}; a reload keeps both; reset per gun forgets it.
+// M268: the Aim section shows a LEFT + RIGHT aim placement (six dials each); at the hip they do nothing, in the sights (ADS) each twin
+// goes to its own aim spot and back on release; saved in open:twins-place.v1 (aim), Copy carries TWINS_PLACE.aim; a reload keeps it;
+// the glove x sliders (L_DX, R_DX) read +-0.6.
 //   OWNER_KEY=... npx tsx scripts/m150-bench-sliders-check.mts [--url https://ather.games] [--out docs/looks/guns-2026-11-27b] [--only bench|live|twins]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
@@ -135,6 +138,34 @@ async function twins() {
   say(same(r.t.centres.left, c2.left) && same(r.t.centres.right, c2.right) && r.t.place.right.roll === -0.3, 'twins: a reload keeps both guns where they were put')
   await p.click('[data-twin-reset="left"]'); await sleep(600); r = await read()
   say(same(r.t.centres.left, c0.left) && same(r.t.centres.right, c2.right) && JSON.parse(r.saved ?? '{}').left?.x === 0, 'twins: Reset left gun puts only the left back')
+  // ── M268: the Twins' AIM placement (added to each twin's placement in the sights) ──
+  const c3 = r.t.centres
+  const aimSet = (k: string, v: number) => p.evaluate((k, v) => {
+    const el = document.querySelector(`[data-twin-aim-knob="${k}"]`) as HTMLInputElement | null; if (!el) return false
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, String(v)); el.dispatchEvent(new Event('input', { bubbles: true })); return true
+  }, k, v)
+  const aimRead = () => p.evaluate(() => ({ aimKnobs: [...document.querySelectorAll('[data-twin-aim-knob]')].map(e => e.getAttribute('data-twin-aim-knob')!),
+    ldx: (document.querySelector('[data-knob="L_DX"]') as HTMLInputElement | null)?.min, ldxMax: (document.querySelector('[data-knob="L_DX"]') as HTMLInputElement | null)?.max,
+    rdx: (document.querySelector('[data-knob="R_DX"]') as HTMLInputElement | null)?.min, aimE: (window as any).__gunBench.twins?.aimE as number, ads: (window as any).__fpGun.ads() as number }))
+  let a = await aimRead()
+  say(want.every(k => a.aimKnobs.includes(k)) && a.aimKnobs.length === 12, `twins aim: LEFT + RIGHT aim dials in the Aim section (${a.aimKnobs.length}: ${a.aimKnobs.join(',')})`)
+  say(a.ldx === '-0.6' && a.ldxMax === '0.6' && a.rdx === '-0.6', `glove x reach: L_DX min ${a.ldx} max ${a.ldxMax}, R_DX min ${a.rdx}`)
+  await aimSet('left.x', 0.1); await aimSet('right.y', 0.04); await aimSet('right.pitch', -0.2)
+  await p.click('[data-preview="hip"]'); await sleep(1200); r = await read(); a = await aimRead()
+  say(a.aimE === 0 && same(r.t.centres.left, c3.left) && same(r.t.centres.right, c3.right), `twins aim: at the hip the aim dials do nothing (aimE ${a.aimE}, left x ${r.t.centres.left[0]})`)
+  const kHip = r.key
+  await p.click('[data-preview="aim"]'); await sleep(1500); r = await read(); a = await aimRead()
+  const ca = r.t.centres
+  say(a.ads > 0.99 && a.aimE === 1 && Math.abs(ca.left[0] - (c3.left[0] + 0.1)) < 2e-3 && ca.right[1] > c3.right[1] + 0.02 && r.key !== kHip,
+    `twins aim: in the sights each twin moves to its aim spot (ads ${a.ads.toFixed(2)}, left x ${c3.left[0]} -> ${ca.left[0]}, right y ${c3.right[1]} -> ${ca.right[1]}), redrawn`)
+  await p.screenshot({ path: `${out}/m268-twins-aim.png` })
+  await p.click('[data-preview="hip"]'); await sleep(1500); r = await read(); a = await aimRead()
+  say(a.aimE === 0 && same(r.t.centres.left, c3.left) && same(r.t.centres.right, c3.right), `twins aim: released, both back at the hip placement (left x ${r.t.centres.left[0]})`)
+  const sva = JSON.parse(r.saved ?? '{}').aim, cpa = (() => { try { return JSON.parse(r.values).TWINS_PLACE?.aim } catch { return null } })()
+  say(sva?.left?.x === 0.1 && sva?.right?.y === 0.04 && sva?.right?.pitch === -0.2, `twins aim: saved in open:twins-place.v1 (aim ${JSON.stringify(sva)})`)
+  say(!!cpa && cpa.left.x === 0.1 && cpa.right.y === 0.04 && cpa.right.pitch === -0.2 && Object.keys(cpa.left).length === 6 && Object.keys(cpa.right).length === 6, `twins aim: Copy values carries TWINS_PLACE.aim (${JSON.stringify(cpa)})`)
+  await load(); await p.click('[data-preview="aim"]'); await sleep(1500); r = await read()
+  say(r.t.place.aim?.left?.x === 0.1 && same(r.t.centres.left, ca.left) && same(r.t.centres.right, ca.right), 'twins aim: a reload keeps the aim placement (same aim spots)')
   await p.evaluate(() => localStorage.removeItem('open:twins-place.v1'))
   await p.close()
 }
