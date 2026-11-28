@@ -30,8 +30,8 @@ export function SettlementBuildings({ net, loaded }: { net: Network; loaded: (x:
   useEffect(() => {
     if (fetched.current) return; fetched.current = true
     let alive = true
-    for (const p of TRADES) fetch(`/shimmer/open/house-blueprints?id=${tradeBlueprintId(p)}`, { cache: 'no-store' })
-      .then(r => (r.ok ? r.json() : null)).then(j => { const bp = j ? parseHouse(j) : null; if (alive && bp) { setTradeBlueprint(p, bp); setRev(n => n + 1) } }).catch(() => {})
+    for (const p of TRADES) fetch(`/shimmer/open/house-blueprints?soft=1&id=${tradeBlueprintId(p)}`, { cache: 'no-store' })
+      .then(r => (r.status === 200 ? r.json() : null)).then(j => { const bp = j ? parseHouse(j) : null; if (alive && bp) { setTradeBlueprint(p, bp); setRev(n => n + 1) } }).catch(() => {})
     const on = () => setRev(n => n + 1); window.addEventListener('settlement-blueprints', on)
     return () => { alive = false; window.removeEventListener('settlement-blueprints', on) }
   }, [])

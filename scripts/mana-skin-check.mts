@@ -40,7 +40,8 @@ async function charge(p: any, where: string, errs: string[]) {
     const w = window as any, out: [number, number, number][] = []
     const t = performance.now(); while (!w.__skin.held() && performance.now() - t < 3000) await new Promise(r => setTimeout(r, 20))
     const t0 = performance.now()
-    while (performance.now() - t0 < 14000) { out.push([(performance.now() - t0) / 1000, w.__skin.cur(), w.__casts.mana()]); await new Promise(r => setTimeout(r, 80)) }
+    // slow headless frames run the game clock behind the wall clock: sample 14 s, and keep going (to 60 s) until the climb has had game time to show
+    while (performance.now() - t0 < 14000 || (w.__skin.cur() <= 0.5 && performance.now() - t0 < 60000)) { out.push([(performance.now() - t0) / 1000, w.__skin.cur(), w.__casts.mana()]); await new Promise(r => setTimeout(r, 80)) }
     return out
   }) as [number, number, number][]
   await up(p)
