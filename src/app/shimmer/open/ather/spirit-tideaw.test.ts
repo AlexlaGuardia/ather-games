@@ -3,6 +3,7 @@
 // sheet of water, so each is on Tidemere's own legless glide rig and draws her water sheet + trail (spirit-water.ts).
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { AWAKENED_FORMS, TIDE_AWAKENED, TIDE_AW_DIAL, SECOND_FORMS, formGrow } from './spirit-models'
+import { alexSized } from '../../dev/editors/m249-sized'  // M249 s3: sizes Alex set in his 2nd gallery pass (pinned exactly by gallery-size-m249.test.ts)
 import { AWAKENED_BRANCHES, AWAKENED_NAMES } from '../../spirits/spirit'
 import { PUBLIC_FORMS } from './spirit-public'
 import { isWaterForm } from './spirit-water'
@@ -37,7 +38,7 @@ for (const n of looks) {
   ok(L.url === `/open/spirits/${n}-rigged.glb` && existsSync(g) && statSync(g).size === m.glb_bytes, `${n}: her glb is in public/ and is the one the metrics measured (${m.glb_bytes} B)`)
   ok(existsSync(`public/open/spirits/${n}-icon.png`), `${n}: her gallery icon (our render)`)
   ok(!PUBLIC_FORMS.has(n), `${n}: not in PUBLIC_FORMS (owner preview only)`)
-  ok(TIDE_AW_DIAL[n] > formGrow('tidemere') && L.h > parent.h * 1.2 && Math.abs(m.dial * 2.1 / 1.4 - TIDE_AW_DIAL[n]) < 0.006, `${n}: grown past Tidemere (dial ${TIDE_AW_DIAL[n]} vs ${formGrow('tidemere')}; = rig dial ${m.dial} x 2.1 / 1.4, M249 grew Tidemere)`)
+  ok(TIDE_AW_DIAL[n] > formGrow('tidemere') && L.h > parent.h * 1.2 && (alexSized(`awakened:${n}`) || Math.abs(m.dial * 2.1 / 1.4 - TIDE_AW_DIAL[n]) < 0.006), `${n}: grown past Tidemere (dial ${TIDE_AW_DIAL[n]} vs ${formGrow('tidemere')}; = rig dial ${m.dial} x 2.1 / 1.4, M249 grew Tidemere)`)
   ok(L.glow?.part === 'aura' && existsSync(g) && meshNames(g).includes('aura'), `${n}: her motif (aura part) is in the glb and glows`)
   ok(Math.abs(L.rig!.glbLen - m.glb_long) < 1e-3 && L.rig!.clipV.walk === parent.rig!.clipV.walk && L.rig!.clipV.run === parent.rig!.clipV.run, `${n}: glbLen = her metrics (${m.glb_long}), Tidemere's clip speeds`)
   // the glide rig: Tidemere's 14 bones, flipper + blade bones, NO legs (read out of the glb itself)

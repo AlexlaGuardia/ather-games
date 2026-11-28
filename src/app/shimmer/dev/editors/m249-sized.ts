@@ -6,6 +6,8 @@
 import { readFileSync } from 'fs'
 import { join } from 'path'
 
-export const ALEX_SIZED: ReadonlySet<string> = new Set(Object.keys(
-  JSON.parse(readFileSync(join(process.cwd(), 'docs/looks/m249-sizes-2026-11-28/alex-gallery-sizes.json'), 'utf8')) as Record<string, number>))
+// M249 s3 (11-28): his SECOND pass (alex-gallery-sizes-2.json, 21 awakened forms) counts too.
+const passKeys = (f: string): string[] => Object.keys(
+  JSON.parse(readFileSync(join(process.cwd(), 'docs/looks/m249-sizes-2026-11-28', f), 'utf8')) as Record<string, number>)
+export const ALEX_SIZED: ReadonlySet<string> = new Set([...passKeys('alex-gallery-sizes.json'), ...passKeys('alex-gallery-sizes-2.json')])
 export const alexSized = (...slots: string[]): boolean => slots.some(s => ALEX_SIZED.has(s))

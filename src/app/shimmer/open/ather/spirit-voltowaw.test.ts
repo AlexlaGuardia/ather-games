@@ -1,6 +1,7 @@
 // BETA M244 sheet 10: Voltowl's four AWAKENED forms (owner preview). Run: npx tsx src/app/shimmer/open/ather/spirit-voltowaw.test.ts
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { AWAKENED_FORMS, VOLTOWL_AWAKENED, VOLTOWL_AW_DIAL, VOLTOWL_AW_LEN, SECOND_FORMS, formGrow } from './spirit-models'
+import { alexSized } from '../../dev/editors/m249-sized'  // M249 s3: sizes Alex set in his 2nd gallery pass (pinned exactly by gallery-size-m249.test.ts)
 import { AWAKENED_BRANCHES, AWAKENED_NAMES } from '../../spirits/spirit'
 import { PUBLIC_FORMS } from './spirit-public'
 import { GALLERY } from '../../dev/editors/spirit-gallery'
@@ -30,7 +31,7 @@ for (const n of looks) {
   ok(existsSync(`public/open/spirits/${n}-icon.png`), `${n}: her gallery icon (our render)`)
   ok(!PUBLIC_FORMS.has(n), `${n}: not in PUBLIC_FORMS (owner preview only)`)
   ok(L.name === n && L.form === 'storm' && L.glow?.part === 'aura' && L.skin?.emissive === parent.skin?.emissive, `${n}: a storm form look off Voltowl, aura = glow part`)
-  ok(VOLTOWL_AW_DIAL[n] > formGrow('voltowl') && L.h > parent.h * 1.2 && Math.abs(m.dial * 1.88 / 1.4 - VOLTOWL_AW_DIAL[n]) < 0.006, `${n}: grown past Voltowl (dial ${VOLTOWL_AW_DIAL[n]} vs ${formGrow('voltowl')}; = rig dial ${m.dial} x 1.88 / 1.4, M249 grew Voltowl)`)
+  ok(VOLTOWL_AW_DIAL[n] > formGrow('voltowl') && L.h > parent.h * 1.2 && (alexSized(`awakened:${n}`) || Math.abs(m.dial * 1.88 / 1.4 - VOLTOWL_AW_DIAL[n]) < 0.006), `${n}: grown past Voltowl (dial ${VOLTOWL_AW_DIAL[n]} vs ${formGrow('voltowl')}; = rig dial ${m.dial} x 1.88 / 1.4, M249 grew Voltowl)`)
   ok(!L.rig?.hover && !!L.rig?.fly && Math.abs(m.glb_long - VOLTOWL_AW_LEN[n]) < 1e-3 && L.rig!.glbLen === VOLTOWL_AW_LEN[n], `${n}: an owl on the ground that flies, glbLen = her metrics (${m.glb_long})`)
   for (const c of ['idle', 'walk', 'sit', 'lie']) ok(m[c].lowest_m > -0.0005 && m[c].lowest_m < 0.01, `${n} ${c}: on the ground, nothing under it (lowest ${m[c].lowest_m} m)`)
   ok(m.run.lowest_m > 0.05 && m.all_lowest_with_aura_glb > -0.0015, `${n}: the run is FLIGHT (lowest ${m.run.lowest_m} m); her aura never under the ground (${m.all_lowest_with_aura_glb} glb)`)

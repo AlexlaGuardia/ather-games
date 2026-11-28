@@ -2,7 +2,8 @@
 // CLEARED (slider = x1), so what the stage draws is the table alone: each sampled form's drawn design height (data-gallery-design-h =
 // look.h x slider) must equal her look.h from the committed tables (new values), and differ from the pre-pass height (look.h / his
 // slider) by his factor. Also: the rig is measured (data-gallery-spirit-h > 0), 0 page / console errors. Never Alex's browser.
-//   OWNER_KEY=... npx tsx scripts/m249-sizes-prod-check.mts [--url https://ather.games]
+// M249 s3: + his SECOND pass (alex-gallery-sizes-2.json, 21 awakened forms); `--pass 2` runs only those samples, `--pass 1` only the first.
+//   OWNER_KEY=... npx tsx scripts/m249-sizes-prod-check.mts [--url https://ather.games] [--pass 1|2]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { readFileSync } from 'fs'
 import { GALLERY } from '../src/app/shimmer/dev/editors/spirit-gallery'
@@ -10,10 +11,13 @@ import { SECOND_FORMS, AWAKENED_FORMS } from '../src/app/shimmer/open/ather/spir
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), KEY = process.env.OWNER_KEY
 if (!KEY) { console.error('no OWNER_KEY'); process.exit(2) }
-const sizes: Record<string, number> = JSON.parse(readFileSync('docs/looks/m249-sizes-2026-11-28/alex-gallery-sizes.json', 'utf8'))
+const sizes: Record<string, number> = { ...JSON.parse(readFileSync('docs/looks/m249-sizes-2026-11-28/alex-gallery-sizes.json', 'utf8')),
+  ...JSON.parse(readFileSync('docs/looks/m249-sizes-2026-11-28/alex-gallery-sizes-2.json', 'utf8')) }
 const formH: Record<string, number> = {}
 for (const byEl of Object.values(SECOND_FORMS)) for (const L of Object.values(byEl ?? {})) if (L?.name) formH[L.name] = L.h
-const SAMPLE: [string, 'form' | 'awakened'][] = [['voltari', 'form'], ['luminel', 'form'], ['vulnitar', 'awakened'], ['mesamun', 'awakened'], ['croakarkor', 'awakened'], ['tidowrok', 'awakened']]
+const PASS1: [string, 'form' | 'awakened'][] = [['voltari', 'form'], ['luminel', 'form'], ['vulnitar', 'awakened'], ['mesamun', 'awakened'], ['croakarkor', 'awakened'], ['tidowrok', 'awakened']]
+const PASS2: [string, 'form' | 'awakened'][] = [['voltmeraya', 'awakened'], ['tidemerk', 'awakened'], ['cragkor', 'awakened'], ['arclelle', 'awakened'], ['voltwis', 'awakened']]
+const pass = flag('--pass', 'all'), SAMPLE = pass === '1' ? PASS1 : pass === '2' ? PASS2 : [...PASS1, ...PASS2]
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
 const errs: string[] = [], cerrs: string[] = []

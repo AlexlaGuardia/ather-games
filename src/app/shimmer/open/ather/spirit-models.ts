@@ -514,7 +514,7 @@ export const MESAMERE_AWAKENED: Readonly<Record<string, SpiritLook>> = {
 // legs, arms, a four-bone tail; clipV = the metrics' v_glb); Arclun stays on four legs (rig_arclun.py = the live rig_lotl.py + a 'halo'
 // bone for her rings). 'aura' = her motif: Arclotar's bolts (chest), Arclelle's ribbons of current (chest), Arcis's lightning orb (root),
 // Arclun's sound rings (halo). glbLen = her rest nose-to-tail, glb units.
-export const ARCLOTL_AW_DIAL: Readonly<Record<string, number>> = { arclotar: 2.98, arclelle: 2.82, arcis: 2.9, arclun: 2.98 }
+export const ARCLOTL_AW_DIAL: Readonly<Record<string, number>> = { arclotar: 4.26, arclelle: 3.24, arcis: 3.42, arclun: 4.71 }
 const arcAw = (name: string, aura: string, rig: RigLook): SpiritLook => {
   const b = lotlForm('storm', 'arclotl', '#a8d2ff', '#dcecff', ARCLOTL_RIG), h = LOTL_UNIT * ARCLOTL_AW_DIAL[name] / formGrow('marlotl')
   return { ...b, name, url: `/open/spirits/${name}-rigged.glb`, h, trot: grownTrot(b.trot, b.h, h), rig, glow: { part: 'aura', emissive: aura, lo: 0.35, hi: 0.7, hz: 0.35 } }
@@ -530,7 +530,7 @@ export const ARCLOTL_AWAKENED: Readonly<Record<string, SpiritLook>> = {
 // rig_mesaaw.py with her names: 18 bones, five clips at the base's 0.464 m per glb unit + baked head / tail springs). h = the base
 // Shellmere's x her dial. 'aura' = the motif: Aurmerok's gold sun disc, Aurmelys's sound rings + spiral, Aurmevex's gold ring + dots,
 // Aurhael's gold crown, halo + dots. glbLen = her metrics' glb_long.
-export const AURMERE_AW_DIAL: Readonly<Record<string, number>> = { aurmerok: 2.92, aurmelys: 2.43, aurmevex: 2.36, aurhael: 2.57 }
+export const AURMERE_AW_DIAL: Readonly<Record<string, number>> = { aurmerok: 5.05, aurmelys: 3.67, aurmevex: 3.19, aurhael: 3.42 }
 const aurAw = (name: string, aura: string, glbLen: number): SpiritLook => {
   const b = shellForm('mana', 'aurmere', '#b49cff', '#e8dcff', glbLen), base = BASE_PREVIEW.turtle!, h = base.h * AURMERE_AW_DIAL[name]
   return { ...b, name, url: `/open/spirits/${name}-rigged.glb`, h, trot: grownTrot(base.trot, base.h, h), glow: { part: 'aura', emissive: aura, lo: 0.35, hi: 0.7, hz: 0.35 } }
@@ -546,7 +546,7 @@ export const AURMERE_AWAKENED: Readonly<Record<string, SpiritLook>> = {
 // biped (rig_cragaw.py = rig_arcaw.py); Craglaya, Craglix and Craglomyr stay on four legs (rig_cragq.py = rig_arclun.py: the live rig_lotl.py
 // + a 'halo' bone). 'aura' = her motif: Cragkor's crystal spires (root), Craglaya's pebble ring + Craglix's ripple rings (halo), Craglomyr's
 // brow crystals (head). glbLen = her rest nose-to-tail, glb units.
-export const CRAGLOTL_AW_DIAL: Readonly<Record<string, number>> = { cragkor: 3.7, craglaya: 3.6, craglix: 3.5, craglomyr: 3.7 }
+export const CRAGLOTL_AW_DIAL: Readonly<Record<string, number>> = { cragkor: 4.37, craglaya: 6.98, craglix: 6.06, craglomyr: 4.77 }
 const cragAw = (name: string, aura: string, rig: RigLook): SpiritLook => {
   const b = lotlForm('earth', 'craglotl', '#ffae4a', '#ffe2b4', CRAGLOTL_RIG), h = LOTL_UNIT * CRAGLOTL_AW_DIAL[name] / formGrow('marlotl')
   return { ...b, name, url: `/open/spirits/${name}-rigged.glb`, h, trot: grownTrot(b.trot, b.h, h), rig, glow: { part: 'aura', emissive: aura, lo: 0.35, hi: 0.7, hz: 0.35 } }
@@ -581,7 +581,7 @@ export const MARLOTL_AWAKENED: Readonly<Record<string, SpiritLook>> = {
 // x her dial (sheet 15b's dials x 1.95 / 1.4, as M249 grew Voltmere 1.4 -> 1.95). 'aura' = the motif, ENERGY per BETA M250 (see-through,
 // additive, crackling): Voltmerkor's ice-crystal crown + flank lightning, Voltmeraya's faint arcs + plate sheen, Voltvis's lightning jet off
 // her tail, Voltmeth's storm cloud + its bolts. glbLen = her metrics' glb_long.
-export const VOLTMERE_AW_DIAL: Readonly<Record<string, number>> = { voltmerkor: 2.93, voltmeraya: 2.44, voltvis: 2.37, voltmeth: 2.58 }
+export const VOLTMERE_AW_DIAL: Readonly<Record<string, number>> = { voltmerkor: 2.93, voltmeraya: 5.42, voltvis: 3.58, voltmeth: 5.19 }
 const voltAw = (name: string, aura: string, glbLen: number): SpiritLook => {
   const b = shellForm('storm', 'voltmere', '#a8d2ff', '#dcecff', glbLen), base = BASE_PREVIEW.turtle!, h = base.h * VOLTMERE_AW_DIAL[name]
   return { ...b, name, url: `/open/spirits/${name}-rigged.glb`, h, trot: grownTrot(base.trot, base.h, h), glow: { part: 'aura', emissive: aura, lo: 0.45, hi: 1.1, hz: 0.6, energy: true } }
@@ -775,7 +775,7 @@ export const TIDEOWL_AWAKENED: Readonly<Record<string, SpiritLook>> = {
 // her sculpt re-shaped by name (sculpt_voltaw.py) on the live owl rig (rig_owl.py via rig_voltaw.py). Her 'aura' = her motif: Voltowrak's crest of
 // bolts + shoulder shards + lightning under her, Voltowaya's figure-eight ribbon + bright wing edges, Voltwis's spear of lightning, Voltoweth's
 // cyclone. Dials = the sheet's (1.85 / 1.75 / 1.8 / 1.85) x 1.88 / 1.4, as M249 grew Voltowl 1.4 -> 1.88 (not in Alex's size pass).
-export const VOLTOWL_AW_DIAL: Readonly<Record<string, number>> = { voltowrak: 2.48, voltowaya: 2.35, voltwis: 2.42, voltoweth: 2.48 }
+export const VOLTOWL_AW_DIAL: Readonly<Record<string, number>> = { voltowrak: 2.48, voltowaya: 2.35, voltwis: 3.07, voltoweth: 3.22 }
 export const VOLTOWL_AW_LEN: Readonly<Record<string, number>> = { voltowrak: 0.5677, voltowaya: 0.5369, voltwis: 0.9532, voltoweth: 0.5492 }
 const voltowlAwakened = (name: string, aura: string): SpiritLook => {
   const b = SECOND_FORMS.owl!.storm!, base = SPIRIT_RIGS.owl!, h = base.h * VOLTOWL_AW_DIAL[name]
@@ -794,7 +794,7 @@ export const VOLTOWL_AWAKENED: Readonly<Record<string, SpiritLook>> = {
 // WATER_FORMS). Her clips at Tidemere's speeds; h = the base Shellmere's x her dial. 'aura' = her motif: Tidemok's crystal spikes, Tidessa's
 // coral crown + pearls, Tidemerk's peeling spray, Tidemyr's reef + waterfall. glbLen = her idle nose to tail (rig metrics glb_long).
 // Dials = the sheet's (1.9 / 1.75 / 1.8 / 1.85) x 2.1 / 1.4, as M249 grew Tidemere 1.4 -> 2.1 (not in Alex's size pass).
-export const TIDE_AW_DIAL: Readonly<Record<string, number>> = { tidemok: 2.85, tidessa: 2.63, tidemerk: 2.7, tidemyr: 2.78 }
+export const TIDE_AW_DIAL: Readonly<Record<string, number>> = { tidemok: 3.93, tidessa: 4.26, tidemerk: 5.91, tidemyr: 4.81 }
 const tideAw = (name: string, aura: string, glbLen: number): SpiritLook => {
   const b = SECOND_FORMS.turtle!.water!, base = BASE_PREVIEW.turtle!, h = base.h * TIDE_AW_DIAL[name]
   return { ...b, name, url: `/open/spirits/${name}-rigged.glb`, h, trot: grownTrot(base.trot, base.h, h), rig: { ...b.rig!, glbLen },

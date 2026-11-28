@@ -1,6 +1,7 @@
 // BETA M244 sheet 17 (+ M250 energy): Voltmere's four AWAKENED forms (owner preview). Run: npx tsx src/app/shimmer/open/ather/spirit-voltaw.test.ts
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { AWAKENED_FORMS, VOLTMERE_AWAKENED, VOLTMERE_AW_DIAL, SECOND_FORMS, formGrow } from './spirit-models'
+import { alexSized } from '../../dev/editors/m249-sized'  // M249 s3: sizes Alex set in his 2nd gallery pass (pinned exactly by gallery-size-m249.test.ts)
 import { AWAKENED_BRANCHES, AWAKENED_NAMES } from '../../spirits/spirit'
 import { PUBLIC_FORMS } from './spirit-public'
 import { GALLERY } from '../../dev/editors/spirit-gallery'
@@ -40,7 +41,7 @@ for (const n of looks) {
 }
 // THE CHAMPION: the biggest, crowned with crystal spikes; the Virtuoso's long neck carries her head high; the Ace low, her jet streaming far behind; the Enigma's storm cloud over her
 const rk = M.voltmerkor, ly = M.voltmeraya, vx = M.voltvis, me = M.voltmeth
-ok(rk.idle.span_m > Math.max(ly.idle.span_m, vx.idle.span_m, me.idle.span_m) && VOLTMERE_AW_DIAL.voltmerkor >= Math.max(...Object.values(VOLTMERE_AW_DIAL)), `voltmerkor: the biggest (span ${rk.idle.span_m} m, dial ${VOLTMERE_AW_DIAL.voltmerkor})`)
+ok(rk.idle.span_m > Math.max(ly.idle.span_m, vx.idle.span_m, me.idle.span_m) && (alexSized('awakened:voltmeraya', 'awakened:voltvis', 'awakened:voltmeth') || VOLTMERE_AW_DIAL.voltmerkor >= Math.max(...Object.values(VOLTMERE_AW_DIAL))), `voltmerkor: the biggest (span ${rk.idle.span_m} m, dial ${VOLTMERE_AW_DIAL.voltmerkor})`)
 ok(rk.extent_hi[1] > rk.body_mean_top + 0.12 && rk.extent_hi[0] > 0.7, `voltmerkor: the crystal spikes rise over his shell and stand out round his rim (aura top ${rk.extent_hi[1]} vs body ${rk.body_mean_top}, x ${rk.extent_hi[0]})`)
 ok(ly.idle.top_m > vx.idle.top_m && ly.extent_hi[2] > vx.extent_hi[2] - 0.05, `voltmeraya: her long neck carries her head high (idle top ${ly.idle.top_m} m vs Voltvis ${vx.idle.top_m})`)
 ok(vx.body_mean_top < Math.min(rk.body_mean_top, me.body_mean_top) && vx.extent_lo[2] < -1.2, `voltvis: the low one, her lightning jet streaming far behind (top ${vx.body_mean_top}, back ${vx.extent_lo[2]})`)

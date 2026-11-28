@@ -7,7 +7,7 @@
 // Run: npx tsx src/app/shimmer/dev/editors/gallery-size-m249.test.ts
 import { readFileSync } from 'fs'
 import { join } from 'path'
-import { tableValue, awakenedSlot, type SizeForm } from './gallery-size'
+import { tableValue, awakenedSlot, sizeLines, type SizeForm } from './gallery-size'
 import { GROWN } from '../../sprites/creature-size'
 import type { Species } from '../../spirits/spirit'
 
@@ -17,6 +17,8 @@ const dir = join(process.cwd(), 'docs/looks/m249-sizes-2026-11-28')
 const sizes: Record<string, number> = JSON.parse(readFileSync(join(dir, 'alex-gallery-sizes.json'), 'utf8'))
 const before: Record<string, number> = JSON.parse(readFileSync(join(dir, 'tables-before.json'), 'utf8'))
 const r2 = (n: number) => Math.round(n * 100) / 100
+const sizes2: Record<string, number> = JSON.parse(readFileSync(join(dir, 'alex-gallery-sizes-2.json'), 'utf8'))
+const before2: Record<string, number> = JSON.parse(readFileSync(join(dir, 'tables-before-2.json'), 'utf8'))
 
 const PENDING_CANON = ['base:firefly', 'base:rabbit', 'base:hummingbird', 'base:bat']
 const formOf = (k: string): SizeForm => {
@@ -45,7 +47,10 @@ let followed = 0
 for (const [k, was] of Object.entries(before)) {
   if (!k.startsWith('follow:')) continue
   const [, table, name] = k.split(':'), a = awakenedSlot(name), f = sizes[`form:${FOLLOW_FORM[table]}`]
-  ok(!sizes[`awakened:${name}`] && a?.table === table && a.was === r2(was * f), `${name}: follows ${FOLLOW_FORM[table]} x${f}: ${a?.was} = ${r2(was * f)} (${was})`)
+  // M249 s3: all 12 were then sized by Alex in pass 2, ON the follow dial: the follow value is what he tuned on (his number wins, pinned below)
+  const p2 = `awakened:${name}`
+  if (p2 in sizes2) ok(before2[p2] === r2(was * f), `${name}: pass 2 tuned on the follow dial ${before2[p2]} = ${r2(was * f)} (${was} x${f})`)
+  else ok(!sizes[p2] && a?.table === table && a.was === r2(was * f), `${name}: follows ${FOLLOW_FORM[table]} x${f}: ${a?.was} = ${r2(was * f)} (${was})`)
   followed++
 }
 ok(followed === 12, `12 unsized awakened dials follow their 2nd form (got ${followed})`)
@@ -53,5 +58,19 @@ ok(followed === 12, `12 unsized awakened dials follow their 2nd form (got ${foll
 ok(awakenedSlot('mesamun')?.table === 'MESAMERE_AW_DIAL' && awakenedSlot('croakarkor')?.table === 'CROAK_AW_DIAL', 'dial lookup')
 ok(awakenedSlot('vulnitar')?.table === 'AWAKEN_GROW', 'AWAKEN_GROW lookup')
 
+// M249 s3 (11-28): his SECOND pass, 21 awakened forms (docs/looks/m249-sizes-2026-11-28/alex-gallery-sizes-2.json), tuned on HEAD's tables
+// (the 6db003f2 follow dials included). tables-before-2.json = each slot's table value then. Same rule: table = Copy values (was x slider, 2 dp).
+ok(Object.keys(sizes2).length === 21, `pass 2: 21 entries (got ${Object.keys(sizes2).length})`)
+let written2 = 0
+for (const [k, s] of Object.entries(sizes2)) {
+  const f = formOf(k), now = tableValue(f), was = before2[k]
+  if (f.kind !== 'awakened' || now == null || was == null) { ok(false, `pass 2: ${k} has no awakened table slot`); continue }
+  ok(now === r2(was * s), `pass 2: ${k}: table ${now}, Copy values printed ${r2(was * s)} (${was} x ${s})`)
+  ok(sizeLines(f, 1)[1] === `${f.name}: ${now},`, `pass 2: ${k}: Copy values sees her slot (${sizeLines(f, 1).join(' ')})`)
+  written2++
+}
+ok(written2 === 21, `pass 2: 21 awakened values written (got ${written2})`)
+ok(awakenedSlot('voltmeraya')?.table === 'VOLTMERE_AW_DIAL' && awakenedSlot('voltwis')?.table === 'VOLTOWL_AW_DIAL' && awakenedSlot('tidemerk')?.table === 'TIDE_AW_DIAL', 'pass 2: Voltmere / Voltowl / Tidemere dials visible to Copy values')
+
 if (fails) { console.error(`${fails} failed`); process.exit(1) }
-console.log(`gallery-size-m249: PASS (96 sizes written, 4 base sizes canon-ruled: ${PENDING_CANON.join(', ')})`)
+console.log(`gallery-size-m249: PASS (96 + ${written2} sizes written, 4 base sizes canon-ruled: ${PENDING_CANON.join(', ')})`)
