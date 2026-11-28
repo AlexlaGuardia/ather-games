@@ -63,7 +63,7 @@ try {
     const tick = () => { const f = w.__formation; if (D.on && f) { D.n++; const k = f.keeper, sp = f.members.filter((m: any) => m.kind === 'spirit')
       for (const m of sp) { D.r[m.id] = m.r; const q = f.pos[m.id]; if (!q) continue; const d = Math.hypot(q.x - k.x, q.z - k.z)
         if (d > D.maxD) { D.maxD = d; D.at = `${m.id} at ${q.x.toFixed(1)},${q.z.toFixed(1)} keeper ${k.x.toFixed(1)},${k.z.toFixed(1)}` }
-        if (D.walk) D.minWalk = Math.min(D.minWalk, d)
+        if (D.walk && d < D.minWalk) { D.minWalk = d; D.minAt = `${m.id} at ${q.x.toFixed(1)},${q.z.toFixed(1)} keeper ${k.x.toFixed(1)},${k.z.toFixed(1)} layout ${f.layout} slot ${f.slots[m.id] ? f.slots[m.id].x.toFixed(1) + ',' + f.slots[m.id].z.toFixed(1) : '-'}` }
         if (solid) for (const b of solid) { const dx = Math.max(b.x0 - q.x, 0, q.x - b.x1), dz = Math.max(b.z0 - q.z, 0, q.z - b.z1); if (Math.hypot(dx, dz) < m.r - 0.05 && D.inside.length < 20) D.inside.push(`${m.id} ${q.x.toFixed(2)},${q.z.toFixed(2)}`) } }
       const a = f.pos.pa, b = f.pos.pb, ra = sp.find((m: any) => m.id === 'pa')?.r, rb = sp.find((m: any) => m.id === 'pb')?.r
       if (a && b && ra && rb) D.gap = Math.min(D.gap, Math.hypot(a.x - b.x, a.z - b.z) - ra - rb) }
@@ -80,7 +80,7 @@ try {
   }
   const run = async (name: string, path: { x: number; z: number }[], solid: boolean) => {
     await tp(path[0].x, path[0].z, 0); await sleep(6000)   // they gather round her
-    await p.evaluate((s: any) => { const D = (window as any).__m259; Object.assign(D, { on: true, n: 0, maxD: 0, minWalk: 99, gap: 99, inside: [], at: '' }); (window as any).__m259s = s }, solid ? SOLID : null)
+    await p.evaluate((s: any) => { const D = (window as any).__m259; Object.assign(D, { on: true, n: 0, maxD: 0, minWalk: 99, gap: 99, inside: [], at: '', minAt: '' }); (window as any).__m259s = s }, solid ? SOLID : null)
     // the sampler reads its solid list from the closure: re-arm it with this run's
     await p.evaluate((solid: any) => { const w = window as any, D = w.__m259; D.solid = solid }, solid ? SOLID : null)
     let len = 0; for (let i = 1; i < path.length; i++) len += Math.hypot(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z)
@@ -92,7 +92,7 @@ try {
     ok(D.n > 20, `${name}: sampled (${D.n} frames)`)
     ok(len >= 50, `${name}: she walked ${len.toFixed(0)} m (>= 50)`)
     ok(D.maxD <= 30, `${name} 1. every spirit within 30 m of her every frame (max ${D.maxD.toFixed(1)} m; ${D.at})`)
-    ok(D.minWalk >= 1.5, `${name} 2. none within 1.5 m of her while she walks (min ${D.minWalk.toFixed(2)} m)`)
+    ok(D.minWalk >= 1.5, `${name} 2. none within 1.5 m of her while she walks (min ${D.minWalk.toFixed(2)} m; ${D.minAt})`)
     ok(D.gap >= -0.05, `${name} 3. the two awakened bodies never overlap (closest gap ${D.gap.toFixed(2)} m)`)
     if (solid) ok(D.inside.length === 0, `${name} 4. no body inside a house wall (${D.inside.length}${D.inside.length ? ': ' + D.inside.slice(0, 4).join(' | ') : ''})`)
     ok((D.r.pa ?? 0) >= 0.8 && (D.r.pb ?? 0) >= 0.8, `${name} 5. the awakened forms are big bodies (r ${(D.r.pa ?? 0).toFixed(2)}, ${(D.r.pb ?? 0).toFixed(2)})`)
