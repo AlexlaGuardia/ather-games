@@ -133,6 +133,17 @@ export function awaken(p: Pot | undefined, sp: Species, b: AwakenedBranch, statO
   if (force ? !(ck.keys[0].met && ck.name) : !ck.met) return null
   return { ...p, awakened: b }
 }
+/** M264: the awakening caption (player-facing). ★ PLACEHOLDER for @lark (ask: "M264 awakening caption"); lark replaces the line,
+ *  the shape (one function of her new form's name) stays. */
+export const AWAKEN_WORDS = {
+  awakened: (name: string) => `${name} has awakened.`,
+}
+/** M264: did this save write just awaken her? Her branch's element (the moment's colour) + her awakened name, or null. */
+export function awakenedNow(prev: Pick<Pot, 'awakened'> | undefined, next: Pot | null | undefined, sp: Species): { branch: AwakenedBranch; el: FormElement; name: string } | null {
+  if (!next?.awakened || prev?.awakened) return null
+  const name = awakenedName(sp, next, next.awakened)
+  return name ? { branch: next.awakened, el: BRANCH_ELEMENT[next.awakened], name } : null
+}
 /** a player's line is public only when its flag is on; the owner sees every one */
 export const awakenOpen = (sp: Species, p: Pick<Pot, 'element'> | undefined, owner: boolean) => { const l = lineOf(sp, p); return !!l && (owner || AWAKEN_PUBLIC_LINES.has(l)) }
 

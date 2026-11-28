@@ -10,6 +10,7 @@ import { useBook, getPots, setPots } from './spirit-panels'
 import { recStatOf } from './second-form-view'
 import { loadStats } from './spirit-stats'
 import { hudSay } from '../shared/hud-say'
+import { playAwakening } from './awaken-moment'
 
 // the /api/owner gate (the same call spirit-panels.tsx + Options' Dev tab make), asked once per page
 let ownerP: Promise<boolean> | null = null
@@ -29,6 +30,7 @@ export function AwakenDev({ sp, id, statsV }: { sp: Species; id: string; statsV:
   const force = () => {
     const cur = getPots()[id], next = awaken(cur, sp, branch, recStatOf(sp, loadStats()[id]), true)
     if (!next) return
+    playAwakening(id, sp, cur, next)   // M264: the owner's Force plays the same moment + caption
     setPots({ ...getPots(), [id]: next }); hudSay(AWAKEN_DEV_UI.done(name ?? branch), 'item', 4)
   }
   const done = pot.awakened ? awakenedName(sp, pot, pot.awakened) : null

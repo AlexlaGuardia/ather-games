@@ -6,6 +6,9 @@
 //  B. Vulnara (fox, Mana), Steep 4 Mana + 3 Earth -> would be Vulnarok: HELD, she does NOT awaken, no vulnarok glb.
 //  C. Lumebear (water-bear, Mana), Steep 8 Mana: unmodelled line, she does NOT awaken.
 //  0 page errors. FAIL before = prod's AWAKEN_PUBLIC_LINES is empty (A does not awaken).
+// M264 (play, 11-28): A's awakening is a MOMENT: the M254 evolution moment plays once for her (build > ... > done), her panel avatar
+//  shows Croakarc while the shell builds and Arcvik after, then the caption AWAKEN_WORDS.awakened('Arcvik') shows. RELOAD: she is
+//  still Arcvik (save + garden + panel) and the moment does NOT replay (plays 0). FAIL before = no moment (plays 0), no caption.
 //   npx tsx scripts/m244-public-check.mts [--phone] [--url https://ather.games] [--out docs/looks/m244-public-2026-11-28]
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'fs'
@@ -17,6 +20,7 @@ import type { StatRec } from '../src/app/shimmer/open/ather/spirit-stats'
 import type { Species } from '../src/app/shimmer/spirits/spirit'
 import { aimAt } from './lib/aim.mts'
 import { dismissStartCard } from './lib/start-card.mts'
+import { AWAKEN_WORDS } from '../src/app/shimmer/open/ather/spirit-awaken'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const phone = process.argv.includes('--phone')
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m244-public-2026-11-28') + (phone ? '/390' : '/desk')
@@ -91,12 +95,29 @@ try {
   ok(!u0.some(u => /arcvik|vulnarok/.test(u)), `0 nobody is awakened on load (${u0.join()})`)
   ok(!!(await p.evaluate(() => !!document.querySelector('[data-awaken-dev]'))) === false, '0 no owner dev block anywhere')
   for (const s of SUBS) {
+    // M264: record her moment from before her panel opens: phase, her panel avatar's look, the caption lines (every 40 ms, 60 s cap)
+    if (s.leg === 'A') await p.evaluate((id: string) => { const w = window as any; w.__m264rec = []; const t0 = performance.now()
+      const iv = setInterval(() => { const m = w.__evolveMoment, av = document.querySelector('[data-panel="spirit"] [data-spirit-avatar]')
+        w.__m264rec.push({ t: performance.now() - t0, ph: m?.phase?.[id] ?? null, av: av?.getAttribute('data-spirit-look') ?? null, cap: [...document.querySelectorAll('[data-say="caption"]')].map(e => e.textContent ?? '') })
+        if (performance.now() - t0 > 60000) clearInterval(iv) }, 40) }, s.id)
     const opened = await openPanel(s.sp)
     ok(opened, `${s.leg} ${s.sp}: her panel opens`)
     await sleep(1500)
     await shot(`${s.leg}-${s.sp}-panel`)
     const aw = (await saved())[s.id]?.awakened
     if (s.leg === 'A') ok(aw === 'ace', `A Croakarc, keys met: she awakens by herself into Ace (save ${aw})`)
+    if (s.leg === 'A') {
+      await sleep(4500)   // the moment is 2.7 s, then the caption
+      await shot('A-m264-after-moment')
+      const rec = await p.evaluate(() => (window as any).__m264rec ?? []) as { t: number; ph: string | null; av: string | null; cap: string[] }[]
+      const m = await p.evaluate((id: string) => { const q = (window as any).__evolveMoment; return { plays: q?.plays?.[id] ?? 0, frames: q?.frames?.[id] ?? 0, phase: q?.phase?.[id] ?? null } }, s.id)
+      const phases = [...new Set(rec.map(r => r.ph).filter(Boolean))]
+      ok(m.plays === 1 && m.frames > 0 && m.phase === 'done', `A M264: her awakening plays the evolution moment ONCE (plays ${m.plays}, ${m.frames} frames, phases ${phases.join(' > ')})`)
+      const avB = rec.filter(r => r.ph === 'build' && r.av).map(r => r.av!), avA = rec.filter(r => r.ph === 'done' && r.av).map(r => r.av!)
+      ok(avB.length > 0 && avB.every(x => !/arcvik/i.test(x)) && avA.length > 0 && avA.every(x => /arcvik/i.test(x)), `A M264: shell builds on her second form, she comes out Arcvik (avatar ${[...new Set(avB)].join('/')} -> ${[...new Set(avA)].join('/')})`)
+      const want = AWAKEN_WORDS.awakened('Arcvik'), capAt = rec.find(r => r.cap.includes(want)), doneAt = rec.find(r => r.ph === 'done')
+      ok(!!capAt && (!doneAt || capAt.t >= doneAt.t - 200), `A M264: then the caption "${want}" (at ${capAt?.t.toFixed(0)} ms; moment done at ${doneAt?.t.toFixed(0)} ms)`)
+    }
     else ok(opened && !aw, `${s.leg} ${s.sp}: keys met but she does NOT awaken (save ${aw ?? 'none'})`)
     ok(!(await p.evaluate(() => !!document.querySelector('[data-awaken-dev]'))), `${s.leg} no owner dev block in a player's panel`)
     await p.keyboard.press('Escape'); await sleep(800)
@@ -108,6 +129,22 @@ try {
   const t = await p.evaluate(() => { const q = (window as any).__spiritModel?.trots?.frog; return q ? { x: q.x, z: q.z } : null }) as { x: number; z: number } | null
   if (t) { await p.evaluate((x, z) => (window as any).__ather.tp(x, z, 0), t.x, t.z + 3.5); await sleep(1500); await aimAt(p, t.x, t.z, 1, 4); await sleep(1500) }
   await shot('A-arcvik-garden')
+  // M264: RELOAD (the seed runs once per tab: sessionStorage): she stays awakened and the moment does not replay
+  await p.reload({ waitUntil: 'load', timeout: 240000 })
+  await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(2500)
+  try { await dismissStartCard(p) } catch { /* best effort */ }
+  ok((await saved())['pub-a']?.awakened === 'ace', `R M264 after reload: her save still says ace`)
+  await p.evaluate((x, z) => (window as any).__ather.tp(x, z, 0), KEEP.x, KEEP.z)
+  let u2: string[] = []
+  for (let i = 0; i < 90; i++) { await sleep(1000); u2 = await urls(); if (u2.some(u => u.includes('arcvik'))) break }
+  ok(u2.some(u => u.includes('arcvik-rigged.glb')), `R M264 after reload: the garden draws Arcvik (${u2.filter(u => /arcvik|croakarc/.test(u)).join()})`)
+  const reopened = await openPanel('frog')
+  if (reopened) { await sleep(4000); await shot('R-arcvik-panel') }
+  const look = await p.evaluate(() => document.querySelector('[data-panel="spirit"] [data-spirit-avatar]')?.getAttribute('data-spirit-look') ?? null)
+  ok(reopened && /arcvik/i.test(look ?? ''), `R M264 after reload: her panel shows ${look}`)
+  const m2 = await p.evaluate(() => { const q = (window as any).__evolveMoment; return q?.plays?.['pub-a'] ?? 0 })
+  const cap2 = await p.evaluate(() => [...document.querySelectorAll('[data-say="caption"]')].map(e => e.textContent ?? ''))
+  ok(m2 === 0 && !cap2.includes(AWAKEN_WORDS.awakened('Arcvik')), `R M264 after reload: no replay (moment plays ${m2}, caption ${cap2.length ? cap2.join('|') : 'none'})`)
   ok(errs.length === 0, `0 page errors ${errs.join(' | ')}`)
 } finally { await br.close() }
 console.log(fails ? `${fails} FAIL` : 'ALL PASS')

@@ -43,6 +43,7 @@ import { LESSON_UI } from './clash-lessons'   // M233 v2c: her Clash lessons
 import { followRefuseLine, talkLine } from './party-spirit-lines'   // M109: the SIGNED lines (canon script, word for word)
 import { PARTY_FULL_LINE } from './spirit-roster'
 import { autoAwaken } from './spirit-awaken'   // M244 RULE s2: the flag-gated auto-awaken hook
+import { playAwakening } from './awaken-moment'   // M264: her awakening plays the M254 moment + a caption
 import { AwakenDev } from './spirit-awaken-dev'   // M244 RULE s1: the owner's awakening readout + force
 
 
@@ -112,7 +113,8 @@ export function feedSpirit(id: string, sp: Parameters<typeof feedDish>[1], mid: 
   const bag = take(getInv(), mid, 1)
   if (!bag) return null
   if (r.evolved) beginEvolve(id, r.evolved)   // M254: before the save write, so her drawers hold her old look to the peak
-  setInv(bag); setPots({ ...getPots(), [id]: autoAwaken(r.pot, sp, recStatOf(sp, loadStats()[id])) ?? r.pot }); saveFed(withFed(loadFed(), id, mid, Date.now())); spiritCheer.add(id)
+  const aw = autoAwaken(r.pot, sp, recStatOf(sp, loadStats()[id])); if (aw && !r.evolved) playAwakening(id, sp, r.pot, aw)   // M264: before the save write
+  setInv(bag); setPots({ ...getPots(), [id]: aw ?? r.pot }); saveFed(withFed(loadFed(), id, mid, Date.now())); spiritCheer.add(id)
   const steep = r.steep.length ? `${r.steep.map(el => ELEMENT_LABEL[el]).join(' + ')} · ${MEAL_UI.steep(mealsOf(r.pot).length)}` : ''
   hudSay(r.evolved && r.formName ? MEAL_UI.evolved(r.formName) : r.snack ? `${DISH_UI.fed(itemDef(mid).name, r.bond, '')} · ${DISH_UI.snack}` : DISH_UI.fed(itemDef(mid).name, r.bond, steep), 'item', 5)
   return r
@@ -141,7 +143,7 @@ export function SpiritPanel({ sp, id, phone, onClose }: { sp: Parameters<typeof 
     const r = settleForm(pot, sp, recStatOf(sp, loadStats()[id]))
     if (r) { beginEvolve(id, r.evolved); setPots({ ...getPots(), [id]: r.pot }); hudSay(MEAL_UI.evolved(r.formName), 'item', 5); return }   // M254
     const aw = autoAwaken(pot, sp, recStatOf(sp, loadStats()[id]))   // M244 RULE s2: a prereq changed (dish / training / Steep); flag-gated (AWAKEN_PUBLIC_LINES: the 21 public lines)
-    if (aw) setPots({ ...getPots(), [id]: aw })
+    if (aw) { playAwakening(id, sp, pot, aw); setPots({ ...getPots(), [id]: aw }) }   // M264: the moment, before the save write
   }, [id, pot, sp, statsV])
   // M204 -> M234 s2: every spirit dish in the bag (the grill, the element meals, the roasts), one row each
   const mealRows = useMemo(() => SPIRIT_DISH_IDS.map(did => ({ id: did, d: dishOf(did)!, n: countOf(inv, did) })).filter(r => r.n > 0), [inv])
