@@ -162,7 +162,7 @@ try {
   const RH: S[] = [], RN: S[] = [], RR: typeof R = []
   const rsample = async (label: string) => { const [a, b] = [await sample(h), await sample(n)]; RH.push(a); RN.push(b); const pid = br.process()?.pid; const r = pid ? rss(pid) : { all: -1, gpu: -1 }; RR.push(r)
     console.log(`   ${label}  H gnd ${a.ground} pend ${a.pend} geo ${a.geo} tex ${a.tex} heap ${a.heap}  |  N gnd ${b.ground} pend ${b.pend} geo ${b.geo} tex ${b.tex} heap ${b.heap}  |  RSS ${r.all} MB (gpu ${r.gpu})`) }
-  { const p0 = await h.evaluate(() => { const a = (window as any).__ather.state?.(); return a ? { x: a.x, z: a.z } : null }) as { x: number; z: number } | null
+  { const p0 = await h.evaluate(() => { const a = (window as any).__ather.state?.(); return a ? { x: a.px, z: a.pz } : null })   // walker state = the loco (px, pz) as { x: number; z: number } | null
     const st = p0 ?? anchor ?? { x: 0, z: 0 }, t1 = Date.now(); let k = 0, lastS = 0
     while (Date.now() - t1 < ROAM_SECS * 1000) { k++
       const x = st.x + k * 2.5, z = st.z + k * 0.8   // ~2.6 m a step, a step every ~250 ms
