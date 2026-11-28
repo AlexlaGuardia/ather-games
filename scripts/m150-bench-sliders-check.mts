@@ -156,8 +156,9 @@ async function twins() {
   const kHip = r.key
   await p.click('[data-preview="aim"]'); await sleep(1500); r = await read(); a = await aimRead()
   const ca = r.t.centres
-  say(a.ads > 0.99 && a.aimE === 1 && Math.abs(ca.left[0] - (c3.left[0] + 0.1)) < 2e-3 && ca.right[1] > c3.right[1] + 0.02 && r.key !== kHip,
-    `twins aim: in the sights each twin moves to its aim spot (ads ${a.ads.toFixed(2)}, left x ${c3.left[0]} -> ${ca.left[0]}, right y ${c3.right[1]} -> ${ca.right[1]}), redrawn`)
+  say(a.ads > 0.99 && a.aimE === 1 && Math.abs(ca.left[0] - (c3.left[0] + 0.1)) < 2e-3 && ca.right[1] > c3.right[1] + 0.01 && Math.abs(ca.right[2] - c3.right[2]) > 1e-3 && r.key !== kHip,   // y +0.04 less the -0.2 pitch about the grip lowering the barrel's centre; the pitch moves z
+   
+    `twins aim: in the sights each twin moves to its aim spot (ads ${a.ads.toFixed(2)}, left x ${c3.left[0]} -> ${ca.left[0]}, right y ${c3.right[1]} -> ${ca.right[1]}, z ${c3.right[2]} -> ${ca.right[2]}), redrawn`)
   await p.screenshot({ path: `${out}/m268-twins-aim.png` })
   await p.click('[data-preview="hip"]'); await sleep(1500); r = await read(); a = await aimRead()
   say(a.aimE === 0 && same(r.t.centres.left, c3.left) && same(r.t.centres.right, c3.right), `twins aim: released, both back at the hip placement (left x ${r.t.centres.left[0]})`)
