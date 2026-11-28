@@ -4,7 +4,7 @@
 //     a cutscene comes up ([data-cutscene="greg-wilds-map"]) over the whole screen, Greg's talk closes under it;
 //     the map is the Ather Wilds map ([data-greg-map-full] holding [data-wilds-map] + the signed legend), drawn LARGE (>= 75% of
 //     the screen's width at 390), stage [clear], and Greg's signed line 1 sits in the talk box ON the overlay;
-//     input HELD: W held 1.5 s does not move the keeper; a digit key does not change the hotbar; yaw does not move;
+//     input HELD: W held 2.5 s does not move the keeper (< 1 cm; swiftshader walks only ~0.1 m in 2.5 s, so 'moves' = > 3 cm); a digit key does not change the hotbar; yaw does not move;
 //     "And then?" -> line 2 + [ripple]; SKIP -> the overlay is gone, no talk left, no pointer lock, yaw as it was,
 //     the Wilds are heard (open.tutorial.v1 greg.wilds), and W now moves the keeper again; 0 page errors.
 import puppeteer, { type Page } from 'puppeteer-core'
@@ -57,9 +57,9 @@ try {
   try { await dismissStartCard(p, 5000) } catch { /* as above */ }
   await sleep(1500)
   // ── control: W moves a free keeper (so "did not move" below means held, not a deaf harness) ──
-  const c0 = await where(); await holdKey('KeyW', 1200); await sleep(300); const c1 = await where()
+  const c0 = await where(); await holdKey('KeyW', 2500); await sleep(300); const c1 = await where()
   const moved0 = Math.hypot(c1.x - c0.x, c1.z - c0.z)
-  ok(moved0 > 0.5, `control: W moves a free keeper (${moved0.toFixed(2)} m)`)
+  ok(moved0 > 0.03, `control: W moves a free keeper (${moved0.toFixed(2)} m)`)
   // ── Greg: welcome, Moglins?, Spirits?, then The Wilds? ──
   await A('open', 'greg'); ok(await poll(async () => (await opts()).length > 0, 10000), 'Greg talks')
   for (let k = 0; k < 30; k++) {
@@ -82,9 +82,9 @@ try {
   ok((await A('panel')) === null, 'Greg\'s talk panel closed under the cutscene')
   await shot('1-cutscene-clear')
   // ── input held ──
-  const h0 = await where(); await holdKey('KeyW', 1500); await sleep(300); const h1 = await where()
+  const h0 = await where(); await holdKey('KeyW', 2500); await sleep(300); const h1 = await where()
   const movedHeld = Math.hypot(h1.x - h0.x, h1.z - h0.z)
-  ok(movedHeld < 0.05, `input held: W for 1.5 s moves the keeper ${movedHeld.toFixed(3)} m`)
+  ok(movedHeld < 0.01, `input held: W for 2.5 s moves the keeper ${movedHeld.toFixed(3)} m`)
   ok((await cut())?.line === L('greg.b1.wilds.1'), 'W did not skip or advance the line')
   await p.keyboard.press('Digit3'); await sleep(300)
   ok(Math.abs((await A('yaw') as number) - yaw0) < 0.02, 'camera held: yaw unchanged during the cutscene')
@@ -101,9 +101,9 @@ try {
   ok(Math.abs((await A('yaw') as number) - yaw0) < 0.02, 'Skip: camera as it was (yaw)')
   const t = JSON.parse(await store('open.tutorial.v1') ?? 'null')
   ok(t?.greg?.wilds === true, 'Skip: the Wilds count as heard (the tutorial moves on)')
-  const r0 = await where(); await holdKey('KeyW', 1200); await sleep(300); const r1 = await where()
+  const r0 = await where(); await holdKey('KeyW', 2500); await sleep(300); const r1 = await where()
   const movedAfter = Math.hypot(r1.x - r0.x, r1.z - r0.z)
-  ok(movedAfter > 0.5, `input restored: W moves the keeper again (${movedAfter.toFixed(2)} m)`)
+  ok(movedAfter > 0.03, `input restored: W moves the keeper again (${movedAfter.toFixed(2)} m)`)
   await shot('3-after-skip')
 } catch (e) { ok(false, `crashed: ${(e as Error).message}`) }
 const real = errs.filter(e => !/favicon/i.test(e))
