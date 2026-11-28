@@ -69,7 +69,7 @@ try {
   const saved = () => p.evaluate(() => JSON.parse(localStorage.getItem('ather.grimoire.v1') ?? 'null')?.pots ?? {}) as Promise<Record<string, { awakened?: string }>>
   const opts = () => p.evaluate(() => [...document.querySelectorAll('[data-talk-option]')].length)
   async function openPanel(sp: Species): Promise<boolean> {
-    for (let k = 0; k < 10; k++) {
+    for (let k = 0; k < 16; k++) {
       await sleep(2000)
       const t = await p.evaluate(s => { const q = (window as any).__spiritModel?.trots?.[s]; return q ? { x: q.x, z: q.z, y: q.y, h: q.h } : null }, sp) as { x: number; z: number; y: number; h: number } | null
       if (!t) continue
@@ -78,9 +78,10 @@ try {
       await p.keyboard.press('e'); await sleep(900)
       if (await opts()) {
         const picked = await p.evaluate(() => { const b = [...document.querySelectorAll('[data-talk-option]')].find(x => (x.textContent ?? '').replace('›', '').trim().startsWith('Open')) as HTMLButtonElement | undefined; b?.click(); return !!b })
-        if (!picked) return false
-        for (let i = 0; i < 20; i++) { await sleep(500); if (await p.evaluate(s => document.querySelector('[data-panel="spirit"] [data-spirit-sheet]')?.getAttribute('data-spirit-sheet') === s, sp)) return true }
-        return false
+        if (picked) {
+          for (let i = 0; i < 20; i++) { await sleep(500); if (await p.evaluate(s => document.querySelector('[data-panel="spirit"] [data-spirit-sheet]')?.getAttribute('data-spirit-sheet') === s, sp)) return true }
+          console.log(`  (${sp}: another spirit answered: ${await p.evaluate(() => document.querySelector('[data-spirit-sheet]')?.getAttribute('data-spirit-sheet'))}; retry)`)
+        }
       }
       await p.keyboard.press('Escape'); await sleep(400)
     }
