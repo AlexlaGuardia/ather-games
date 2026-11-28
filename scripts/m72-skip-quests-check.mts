@@ -105,12 +105,16 @@ try {
     for (let tr = 0; tr < 4; tr++) { await walkTo(id); await p.keyboard.press('KeyE'); if (await poll(async () => (await opts()).length > 0, 5000)) break }
     const ls: string[] = [], sc: string[] = []
     for (let i = 0; i < 12 && (await opts()).length; i++) { await poll(async () => !!(await line()), 4000); ls.push(await line()); sc.push(await scene()); if (i === 0) await p.screenshot({ path: `${out}/talk-${id}-${ls.length}.png` }).catch(() => {}); await pick() }
-    await p.keyboard.press('Escape'); await sleep(800)
+    // M72: Esc only while a talk/panel is still up. With nothing open, Esc (mouse free in headless) opens Options, which
+    // rightly holds every channel at 0% (11-28 run: Otto's stone "stalled" 120 s under the Options menu)
+    if ((await opts()).length || await A('panel')) await p.keyboard.press('Escape'); await sleep(800)
     return { ls, sc }
   }
   const work = async (node: 'tree' | 'crystal', n: { id: string; x: number; z: number }, f: 'bonn' | 'otto') => {
     const h = node === 'tree' ? 1.2 : 0.5, aimed = async () => node === 'tree' ? (await A('aim')) === n.id : ((await A('crystal')) as { id: string } | null)?.id === n.id
     let on = false
+    const menu = () => p.evaluate(() => !!document.querySelector('[data-panel="options"]')) as Promise<boolean>
+    ok(!(await menu()), `${f}: no Options menu over the work`)
     for (let k = 0; k < 4 && !on; k++) {
       await A('setMana', 100); await A('gladeAt', n.x, n.z + 4.5, 0); await sleep(2500)
       for (let i = 0; i < 12 && !(await aimed()); i++) { await aimAt(p, n.x, n.z, h); await frame(); await sleep(300) }
@@ -127,7 +131,7 @@ try {
       if ((await tut())?.skip?.[f] === 'done') return true
       const ch = await A('chan') as { id: string; done: number } | null
       if (sy.join(' / ') !== lastSay) { lastSay = sy.join(' / '); console.log(`   says: ${lastSay.slice(0, 200)}`) }
-      if (++tick % 10 === 0) console.log(`   ${f} wait ${tick / 2}s: chan ${JSON.stringify(ch)} gather ${JSON.stringify(await A('gather'))} panel ${JSON.stringify(await A('panel'))} talk ${(await opts()).length} cut ${await p.evaluate(() => !!document.querySelector('[data-cutscene]'))} vis ${await p.evaluate(() => document.visibilityState)}`)
+      if (++tick % 10 === 0) console.log(`   ${f} wait ${tick / 2}s: chan ${JSON.stringify(ch)} gather ${JSON.stringify(await A('gather'))} panel ${JSON.stringify(await A('panel'))} talk ${(await opts()).length} cut ${await p.evaluate(() => !!document.querySelector('[data-cutscene]'))} options ${await menu()} vis ${await p.evaluate(() => document.visibilityState)}`)
       if (!ch && tick % 6 === 0) { for (let i = 0; i < 6 && !(await aimed()); i++) { await aimAt(p, n.x, n.z, h); await frame(); await sleep(200) } await A(node === 'tree' ? 'prune' : 'mine') }   // let go early (a toast says why): work it again
       return false
     }, 120000)
