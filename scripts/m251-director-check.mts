@@ -38,7 +38,7 @@ async function open(seed?: Record<string, unknown>, born = false, owner = false)
   const p: Page = await (await br.createBrowserContext()).newPage()
   await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 })
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
-  p.on('console', m => { if (m.type() === 'error') cerrs.push(m.text().slice(0, 200)) })
+  p.on('console', m => { if (m.type() === 'error') cerrs.push(`${m.text().slice(0, 120)} @ ${m.location()?.url ?? '?'}`) })
   if (owner) { await p.goto(`${url}/owner?key=${encodeURIComponent(process.env.OWNER_KEY ?? '')}`, { waitUntil: 'networkidle2', timeout: 60000 }) }
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   if (seed) await p.evaluateOnNewDocument((s: string) => { if (sessionStorage.getItem('seeded')) return; sessionStorage.setItem('seeded', '1'); localStorage.setItem('ather:shimmer:birthRune', 'star'); for (const [k, v] of Object.entries(JSON.parse(s))) localStorage.setItem(k, v as string) }, JSON.stringify(Object.fromEntries(Object.entries(seed).map(([k, v]) => [k, JSON.stringify(v)]))))
@@ -189,8 +189,10 @@ try {
     await k.A('open', 'greg'); await poll(async () => (await k.opts()).length > 0, 10000)
     await guide(k, '02-greg-talk', /^(wake|greg-talk)$/, 600)
     let sawMap = false, sawLines = false
-    for (let i = 0; i < 34 && ((await k.opts()).length || (await tb(k))?.beat === 'map'); i++) {
+    for (let i = 0, idle = 0; i < 80 && idle < 4; i++) {
       const r = await tb(k)
+      if (!(await k.opts()).length) { idle = r?.beat === 'map' || r?.beat === 'wilds-ask' ? 0 : idle + 1; if (r?.beat === 'map' && !sawMap) { sawMap = true; await guide(k, '05-map-cutscene', 'map', 600) } await sleep(1200); continue }
+      idle = 0
       if (r?.beat === 'map' && !sawMap) { sawMap = true; await guide(k, '05-map-cutscene', 'map', 600) }
       if (r?.beat === 'wilds-lines' && !sawLines && (await k.opts()).length) { sawLines = true; await guide(k, '06-wilds-lines', 'wilds-lines', 400) }
       if (r?.beat === 'map') { await sleep(1200); continue }
