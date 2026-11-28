@@ -20,7 +20,7 @@ if (!process.env.ATHER_SESSION_SECRET) {
   if (m) process.env.ATHER_SESSION_SECRET = m[1].trim()
 }
 const { mintSession } = await import('../src/lib/accounts/session')
-const { upsertGoogleAccount, claimUsername, addFriend, acceptFriend, accountsDb } = await import('../src/lib/accounts/db')
+const { upsertGoogleAccount, claimUsername, addFriend, acceptFriend, accountsDb, getOpenSave, casOpenSave } = await import('../src/lib/accounts/db')
 const C = await import('../src/lib/accounts/clusters')
 import { CHORDSTONE, GATE_FACE } from '../src/app/shimmer/open/ather/plot'
 import { dismissStartCard } from './lib/start-card.mts'
@@ -50,6 +50,19 @@ const reset = () => {
 }
 reset()
 const [KA, KB] = K
+// ★ M262 s2 spirit leg: a signed-in keeper's boot ADOPTS the account's save (cloud-sync decideBoot) and that replaces the
+// localStorage seeds below, so the fox must live in the SERVER save too, as it does for a real keeper. Seed it there (garden keys).
+const FOX_KEYS = (): Record<string, string> => ({
+  'open.works.v1': JSON.stringify({ v: 1, rooms: [], chests: [], pieces: [{ id: 's0', item: 'spirit_planter', x: -134, z: 100, q: 0, placedAt: 1 }] }),
+  'ather.grimoire.v1': JSON.stringify({ v: 1, pages: [{ species: 'fox', stage: 'seen', at: 1 }], pots: { s0: { seed: 'mana_seed_fox', at: Date.now() - 864e5, v: 2, tends: [], bloomed: true } }, met: [] }),
+  'ather.spiritFollow.v1': JSON.stringify(['s0']), 'ather.spiritParty.v1': JSON.stringify(['s0']),
+})
+for (const k of [KA, KB]) {
+  const row = getOpenSave(k.id); if (!row) continue   // no server save yet: the boot PUSHES the seeded local one
+  const doc = JSON.parse(row.data) as { garden?: { keys?: Record<string, string> } }
+  doc.garden = { ...(doc.garden ?? {}), keys: { ...(doc.garden?.keys ?? {}), ...FOX_KEYS() } }
+  if (casOpenSave(k.id, row.rev, JSON.stringify(doc)) === null) throw new Error(`could not seed ${k.name}'s server save (stale rev)`)
+}
 
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'] })
 const TUT = { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null, m70: 'none', m70node: null, m70side: 'none', folded: true }
