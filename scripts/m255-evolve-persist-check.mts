@@ -68,8 +68,13 @@ try {
   const b = await rig(); await sleep(1500)
   ok(isForm(b), `B ${tag} reload: she still draws ${FN} (rig h ${b?.h.toFixed(3)})`)
   // C
-  await p.evaluate(() => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'greg', tile: 'first-wilds', x: -300, y: 0, z: 300, biome: 2, made: 0 } }))
-  const inWilds = await p.waitForFunction(() => (window as any).__ather.zone() === 'wilds', { timeout: 120000 }).then(() => true).catch(() => false)
+  // travel() answers "The Wilds are still loading." and does nothing until the Wilds world is built (right after a reload): retry, and say what it answered.
+  let inWilds = false
+  for (let k = 0; k < 8 && !inWilds; k++) {
+    await p.evaluate(() => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'greg', tile: 'first-wilds', x: -300, y: 0, z: 300, biome: 2, made: 0 } }))
+    inWilds = await p.waitForFunction(() => (window as any).__ather.zone() === 'wilds', { timeout: 15000 }).then(() => true).catch(() => false)
+    if (!inWilds) console.log(`   (try ${k + 1}: not landed; page says "${await p.evaluate(() => /Wilds are still loading|not bound|DARK|dark/i.exec(document.body.innerText)?.[0] ?? '-').catch(() => '?')}")`)
+  }
   if (!inWilds) { console.log(`   (the Wilds trip did not land: zone ${await p.evaluate(() => (window as any).__ather.zone()).catch(e => String(e).slice(0, 80))}, state ${await p.evaluate(() => JSON.stringify((window as any).__ather.state()).slice(0, 300)).catch(() => '?')})`); await shot('c-wilds-stuck') }
   ok(inWilds, `C ${tag}: the trip to the Wilds landed`)
   await sleep(4000)
