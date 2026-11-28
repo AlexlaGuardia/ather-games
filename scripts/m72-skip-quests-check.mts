@@ -1,0 +1,151 @@
+// BETA M72 = M251 s2b: THE SKIP PATH'S TWO TOOL QUESTS on prod (390x844 touch, anonymous fresh newborn, keyless).
+// A newborn walks straight to the gate and downs the big one unasked; Chamomile thanks; back in the Glade:
+//   1. the two quests appear (journal: tool-bonn + tool-otto beside First Steps), the director is on tool-bonn with ONE guide (the '!')
+//   2. Bonn: the SIGNED skip lines in order (batch 11-28a § 3), the pruner handed + lit; still tool-bonn (the try step), still ONE guide
+//   3. the first cut with it: her signed done line, the quest closes, tool-otto with ONE guide
+//   4. Otto: the same with the spike and a stone; then the director moves on to home; both tools held; 0 page errors
+//   npx tsx scripts/m72-skip-quests-check.mts [--url https://ather.games] [--out docs/looks/m72-2026-11-28]
+import puppeteer, { type Page } from 'puppeteer-core'
+import { mkdirSync } from 'node:fs'
+import { dismissStartCard } from './lib/start-card.mts'
+import { aimAt } from './lib/aim.mts'
+import { GLADE_LINES } from '../src/app/shimmer/open/ather/glade-tutorial-lines'
+import { SETTLERS, SETTLEMENT, pickTarget } from '../src/app/shimmer/open/ather/first-settlement'
+import { gladeKeepers } from '../src/app/shimmer/open/ather/glade-cluster'
+import { setGladePeople } from '../src/app/shimmer/open/ather/glade-people'
+import { SKIP_SCRIPT } from '../src/app/shimmer/open/ather/glade-friend-talk'
+import { gladeNodes } from '../src/app/shimmer/open/ather/glade-nodes'
+import { parseGladeLayer } from '../src/app/shimmer/open/ather/glade-layer'
+const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
+const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m72-2026-11-28')
+mkdirSync(out, { recursive: true })
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)), L = (id: string) => GLADE_LINES[id]?.text ?? `<${id}>`
+let fails = 0
+const ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
+const poll = async (f: () => Promise<unknown>, ms = 60000) => { for (let t = 0; t < ms; t += 500) { if (await f().catch(() => false)) return true; await sleep(500) } return false }
+const T0 = Date.now()
+const layer = parseGladeLayer(await (await fetch(`${url}/shimmer/open/glade-edits`, { cache: 'no-store' })).json()); setGladePeople(layer.props)
+const nodes = gladeNodes(layer.props ?? [], () => 0)
+const tree = nodes.trees.find(t => t.kind === 'goldwood') ?? nodes.trees[0], stone = nodes.crystals.find(c => c.kind === 'raw') ?? nodes.crystals[0]
+console.log(`glade nodes: tree ${tree?.id}, stone ${stone?.id}`)
+const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio'] })
+const errs: string[] = []
+let reached = 'start'
+try {
+  const p: Page = await (await br.createBrowserContext()).newPage()
+  await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 })
+  p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
+  await p.evaluateOnNewDocument('window.__name = (f) => f')
+  const A = (fn: string, ...args: unknown[]) => p.evaluate((f: string, a: unknown[]) => (window as any).__ather?.[f]?.(...a), fn, args)
+  const frame = () => p.evaluate('new Promise(r => { let k = 3; (function t() { if (--k <= 0) r(0); else requestAnimationFrame(t) })() })')
+  const tut = async () => p.evaluate(() => { const k = Object.keys(localStorage).find(x => x.endsWith('open.tutorial.v1')); return k ? JSON.parse(localStorage.getItem(k)!) : null }) as Promise<any>
+  const tb = () => p.evaluate(() => (window as any).__tutBeat?.() ?? null) as Promise<{ on: boolean; beat: string | null; n: number; kind: string; guides: string[] } | null>
+  const journal = () => p.evaluate(() => { const j = (window as any).__journal?.(); return j ? j.entries.filter((e: any) => !e.struck).map((e: any) => ({ id: e.id, title: e.title, note: e.note })) : [] }) as Promise<{ id: string; title: string; note: string }[]>
+  const line = () => p.evaluate(() => { const b = document.querySelector('[data-talk-bubble]'); if (!b) return ''; const sc = b.querySelector('[data-talk-scene]')?.textContent ?? ''; return (b.firstElementChild?.textContent ?? '').slice(sc.length) }) as Promise<string>
+  const scene = () => p.evaluate(() => document.querySelector('[data-talk-bubble] [data-talk-scene]')?.textContent ?? '') as Promise<string>
+  const opts = () => p.evaluate(() => [...document.querySelectorAll('[data-talk-option]')].map(e => (e.textContent ?? '').trim())) as Promise<string[]>
+  const pick = async () => { await p.evaluate(() => (document.querySelector('[data-talk-option]') as HTMLElement | null)?.click()); await sleep(700) }
+  const says = () => p.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-say]')].map(e => (e.textContent ?? '').trim())) as Promise<string[]>
+  const zone = (z: string, ms = 120000) => poll(async () => (await A('zone')) === z, ms)
+  /** the director's beat + the guides that actually drew (each guide reports itself) */
+  const oneGuide = async (tag: string, want: string, ms = 15000) => {
+    await poll(async () => (await tb())?.beat === want, ms); await sleep(1800)
+    const r = await tb(), got = [...(r?.guides ?? [])].sort().join(',')
+    ok(r?.beat === want && r.kind === 'bang' && got === 'bang', `${tag}: beat ${r?.n} ${r?.beat} (want ${want}), guides drawn [${got}] = exactly the one '!'`)
+    await p.screenshot({ path: `${out}/${tag}.png` }).catch(() => {})
+    return r
+  }
+  // ── born ──
+  await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 })
+  await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="birth"]')), 90000)
+  for (let k = 0; k < 3 && !(await p.$('[data-creator-done]')); k++) { await p.evaluate(() => { let b: HTMLElement | null = null; for (const e of document.querySelectorAll<HTMLElement>('button, a, [role="button"]')) if (/^BE BORN/i.test((e.innerText ?? '').trim())) b = e; b?.click() }); await poll(() => p.evaluate(() => !!document.querySelector('[data-creator-done]')), 30000) }
+  await (await p.$('[data-creator-done]'))?.click()
+  await sleep(1500); try { await dismissStartCard(p) } catch (e) { console.log('start card:', String(e).slice(0, 120)) }
+  ok(await zone('glade', 60000), 'born in the Glade'); await sleep(2500); reached = 'born'
+  const t0 = await tut(); ok(t0?.live && !t0.greg.welcome && t0.gifts.length === 0, `a fresh newborn (gifts [${t0?.gifts}])`)
+  // ── straight to the gate (no Greg, no tour) ──
+  { const gt = { x: -212, z: 212 }, sx = gt.x + 2.4, sz = gt.z - 0.4; await A('gladeAt', sx, sz, Math.atan2(-(gt.x - sx), -(gt.z - sz)))
+    await poll(() => p.evaluate(() => /E · the gate/.test(document.body.innerText)), 15000); await p.keyboard.press('KeyE') }
+  ok(await zone('wilds'), 'straight through the gate: the Wilds'); await poll(() => p.evaluate(() => (window as any).__settlement?.()?.y != null), 60000); await sleep(2500); reached = 'wilds'
+  // ── the big one, unasked (the M146 B path) ──
+  const near = pickTarget((await A('nodes')) as any[])!
+  await p.evaluate((x, z) => (window as any).__ather.tp(x, z + 18, 0), near.x, near.z)
+  ok(await poll(() => p.evaluate(() => !!(window as any).__ather.combat().champ), 60000), 'its champion wakes')
+  await poll(() => p.evaluate(() => (window as any).__ather.combat().champ?.state !== 'rise'), 90000)
+  const breakIt = async () => {
+    await p.evaluate(() => { const c = (window as any).__ather.combat(); c.keeper.hp = c.keeper.maxHp; const ch = c.champ; ch.hp = 1; ch.state = 'recover'; ch.t = 30 })
+    await p.waitForFunction(() => {
+      const c = (window as any).__ather.combat(), ch = c.champ
+      if (!ch || ch.state === 'submerge') return true
+      c.keeper.hp = c.keeper.maxHp; c.keeper.sinceShot = 99; c.keeper.ammo = 12; c.keeper.reloading = 0; c.keeper.bloom = 0
+      c.rounds.push({ x: ch.x, y: ch.y + 1.7, z: ch.z + 6, vx: 0, vy: 0, vz: -40, life: 1, dmg: 10, crit: 16 })
+      return false
+    }, { timeout: 60000, polling: 400 })
+  }
+  await breakIt(); await p.waitForFunction(() => { const ch = (window as any).__ather.combat().champ; return ch && ch.state !== 'submerge' }, { timeout: 90000 })
+  await breakIt(); await p.waitForFunction(() => { const ch = (window as any).__ather.combat().champ; return ch && ch.state !== 'submerge' && ch.bar === 2 }, { timeout: 90000 })
+  await breakIt()
+  ok(await poll(async () => (await tut())?.m70 === 'down', 30000), 'the big one down, nobody asked (m70 down)'); reached = 'down'
+  // ── Chamomile thanks ──
+  await p.evaluate((x, z) => (window as any).__ather.tp(x, z, 0), SETTLEMENT.x + 3, SETTLEMENT.z + 3); await sleep(3000)
+  { const s = SETTLERS.find(x => x.id === 'chamomile')!, px = s.x + Math.sin(s.yaw) * 2.2, pz = s.z + Math.cos(s.yaw) * 2.2
+    for (let tr = 0; tr < 4; tr++) { await p.evaluate((x, z, y) => { const g = (window as any).__ather; g.tp(x, z, y); g.look?.(y, -Math.atan2(0.8, 2.2)) }, px, pz, Math.atan2(px - s.x, pz - s.z)); await sleep(1800); await p.keyboard.press('KeyE'); if (await poll(async () => (await opts()).length > 0, 6000)) { for (let i = 0; i < 16 && (await opts()).length; i++) await pick(); break } } }
+  await p.keyboard.press('Escape'); await sleep(600)
+  ok(await poll(async () => (await tut())?.m70 === 'thanked', 10000), 'Chamomile thanks (m70 thanked)'); reached = 'thanked'
+  const tw = await tut(); ok(!tw.gifts.includes('pruner') && !tw.gifts.includes('spike'), `no tool yet (gifts [${tw.gifts}])`)
+  // ── home to the Glade: the two quests ──
+  await A('travel', { kind: 'glade' }); ok(await zone('glade'), 'back in the Glade'); await sleep(3000)
+  const j1 = await journal()
+  ok(j1.some(e => e.id === 'tool-bonn' && e.note === L('quest.b1.skip.bonn')) && j1.some(e => e.id === 'tool-otto' && e.note === L('quest.b1.skip.otto')), `the two quests appear in the journal, signed steps (${j1.map(e => `${e.id}:${e.title}`).join(' | ')})`)
+  await oneGuide('01-tool-bonn', 'tool-bonn'); reached = 'tool-bonn'
+  // ── Bonn ──
+  const walkTo = async (id: string) => { const f = gladeKeepers().find(x => x.id === id)!; const x = f.x + Math.sin(f.yaw) * 1.8, z = f.z + Math.cos(f.yaw) * 1.8, yaw = Math.atan2(-(f.x - x), -(f.z - z)); await A('gladeAt', x, z, yaw); await sleep(1500); await A('look', yaw, -0.15); await sleep(1200) }
+  const talkTo = async (id: string) => {
+    for (let tr = 0; tr < 4; tr++) { await walkTo(id); await p.keyboard.press('KeyE'); if (await poll(async () => (await opts()).length > 0, 5000)) break }
+    const ls: string[] = [], sc: string[] = []
+    for (let i = 0; i < 12 && (await opts()).length; i++) { await poll(async () => !!(await line()), 4000); ls.push(await line()); sc.push(await scene()); if (i === 0) await p.screenshot({ path: `${out}/talk-${id}-${ls.length}.png` }).catch(() => {}); await pick() }
+    await p.keyboard.press('Escape'); await sleep(800)
+    return { ls, sc }
+  }
+  const work = async (node: 'tree' | 'crystal', n: { id: string; x: number; z: number }, f: 'bonn' | 'otto') => {
+    const h = node === 'tree' ? 1.2 : 0.5, aimed = async () => node === 'tree' ? (await A('aim')) === n.id : ((await A('crystal')) as { id: string } | null)?.id === n.id
+    let on = false
+    for (let k = 0; k < 4 && !on; k++) {
+      await A('setMana', 100); await A('gladeAt', n.x, n.z + 4.5, 0); await sleep(2500)
+      for (let i = 0; i < 12 && !(await aimed()); i++) { await aimAt(p, n.x, n.z, h); await frame(); await sleep(300) }
+      if (!(await aimed())) continue
+      await A(node === 'tree' ? 'prune' : 'mine')
+      on = await poll(async () => !!(await A('chan')), 6000)
+    }
+    ok(on, `${f}: the ${node} ${n.id} worked with the new tool (stance ${JSON.stringify(await A('stance'))})`)
+    const doneLine = `${f === 'bonn' ? 'Bonn' : 'Otto'}: ${L(`${f}.b1.skip.done`)}`
+    let heard = false
+    const closed = await poll(async () => { await A('setMana', 100); if ((await says()).some(s => s.includes(doneLine))) heard = true; return (await tut())?.skip?.[f] === 'done' }, 90000)
+    if (!heard) heard = await poll(async () => (await says()).some(s => s.includes(doneLine)), 3000)
+    ok(closed, `${f}: the first ${node === 'tree' ? 'cut' : 'break'} closes the quest (skip.${f} done)`)
+    ok(heard, `${f}: says the signed done line "${doneLine}"`)
+    await p.screenshot({ path: `${out}/${f}-done.png` }).catch(() => {})
+  }
+  const b = await talkTo('bonn')
+  ok(b.ls.join('|') === SKIP_SCRIPT.bonn.map(L).join('|'), `Bonn: the signed skip lines in order (${b.ls.length}/${SKIP_SCRIPT.bonn.length})${b.ls.join('|') === SKIP_SCRIPT.bonn.map(L).join('|') ? '' : ' ' + b.ls.join(' | ')}`)
+  ok(b.sc.includes(L('bonn.b1.skip.gift.scene')), 'Bonn: the hand-over carries the signed scene')
+  const tb1 = await tut(); ok(tb1.gifts.includes('pruner') && !!((await A('tools')) as any)?.forestry, `the pruner handed and lit (gifts [${tb1.gifts}])`)
+  await oneGuide('02-tool-bonn-try', 'tool-bonn'); reached = 'bonn-gift'
+  if (tree) await work('tree', tree, 'bonn'); else ok(false, 'no Glade tree in the live layer')
+  await oneGuide('03-tool-otto', 'tool-otto'); reached = 'tool-otto'
+  // ── Otto ──
+  const o = await talkTo('otto')
+  ok(o.ls.join('|') === SKIP_SCRIPT.otto.map(L).join('|'), `Otto: the signed skip lines in order (${o.ls.length}/${SKIP_SCRIPT.otto.length})${o.ls.join('|') === SKIP_SCRIPT.otto.map(L).join('|') ? '' : ' ' + o.ls.join(' | ')}`)
+  ok(o.sc.includes(L('otto.b1.skip.gift.scene')), 'Otto: the hand-over carries the signed scene')
+  const to1 = await tut(); ok(to1.gifts.includes('spike') && !!((await A('tools')) as any)?.prospecting, `the spike handed and lit (gifts [${to1.gifts}])`)
+  await oneGuide('04-tool-otto-try', 'tool-otto')
+  if (stone) await work('crystal', stone, 'otto'); else ok(false, 'no Glade stone in the live layer')
+  ok(await poll(async () => (await tb())?.beat === 'home', 10000), `then home to Greg (beat ${(await tb())?.beat})`); reached = 'home'
+  const tz = await tut(), tools = (await A('tools')) as any
+  ok(tz.gifts.includes('pruner') && tz.gifts.includes('spike') && !!tools?.forestry && !!tools?.prospecting, 'the newborn ends with both tools')
+  ok(!(await journal()).some(e => e.id.startsWith('tool-')), 'both quests leave the journal')
+  await p.screenshot({ path: `${out}/05-home.png` }).catch(() => {})
+} catch (e) { fails++; console.log('STOPPED:', String(e).slice(0, 300)) } finally { await br.close() }
+ok(errs.length === 0, `page errors ${errs.length} ${errs.slice(0, 3).join(' | ')}`)
+console.log(`reached: ${reached} · ${fails ? `FAIL ${fails}` : 'PASS'} · ${Math.round((Date.now() - T0) / 1000)} s`); process.exit(fails ? 1 : 0)

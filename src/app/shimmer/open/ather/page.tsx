@@ -91,7 +91,7 @@ import { loadTut, saveTut, freshTut, TUT_EVENT, gift as tutGift, allHeard, tessP
 import { gardenOpen, foldOffered, foldNode, buyPick, FOLD_TEXT, type FoldStep } from './garden-fold'   // M71 s1: Greg folds the first garden
 import { friendStart, friendNode, nodeBeside, guideTalks, isGuideId, FRIEND_NAME, moglinPrompt, GARDEN_FRIENDS, type FriendCursor, type GardenFriend, type Talker } from './glade-friend-talk'   // M68 s3a
 import { line as gladeLine } from './glade-tutorial-lines'
-import { endFirstSteps, peekFirstSteps } from './glade-tutorial'
+import { endFirstSteps, peekFirstSteps, skipTried } from './glade-tutorial'   // M72: skipTried = the skip path's tool quests' try step
 import { firstStepsHello } from './glade-greg-talk'
 import { walkedTour, type Stop } from './glade-tutorial'   // M155: the guided tour
 import { FIRST_STEPS_ID, firstStepsEntries, mapSpots, type FirstStepsWorld } from './first-steps'   // M146: the one opening quest
@@ -1315,7 +1315,7 @@ function AtherSliceGame() {
   const treeDial = (t: Tree) => edgeDial(TREE_DIAL[t.kind], toolsRef.current.forestry), crystalDial = (c: Crystal) => edgeDial(crystalDialOf(c.kind), toolsRef.current.prospecting)
   const atNode = (id: string) => (isKeeperNode(id) ? zoneRef0.current === 'glade' : zoneRef0.current === 'wilds')   // M153 s1b: the Glade's own nodes there, the Wilds' there
   const rung = (node: 'tree' | 'crystal') => rungOf(toolsRef.current[node === 'tree' ? 'forestry' : 'prospecting'])
-  const nodeTry = (id: string, node: 'tree' | 'crystal', regrowMs: number, need: number) => ({ firstSteps: peekFirstSteps(), tutorial: isKeeperNode(id), tool: !!toolsRef.current[node === 'tree' ? 'forestry' : 'prospecting'], regrowMs, need, rung: rung(node) })   // M155 s2
+  const nodeTry = (id: string, node: 'tree' | 'crystal', regrowMs: number, need: number) => ({ held: tutGuide().hold, firstSteps: peekFirstSteps(), tutorial: isKeeperNode(id), tool: !!toolsRef.current[node === 'tree' ? 'forestry' : 'prospecting'], regrowMs, need, rung: rung(node) })   // M155 s2
   const pruneAimed = useCallback(() => {
     const t = aimRef.current.tree
     if (!t || !atNode(t.id)) return
@@ -1398,6 +1398,7 @@ function AtherSliceGame() {
     const perk = typeof ex === 'string' ? ex : ex?.perk
     const egg = ch.node === 'crystal' && ch.c.kind === 'egg' && typeof ex === 'object' && ex?.found ? `It was ${CRYSTAL_NAME[ex.found as keyof typeof CRYSTAL_NAME]}! ` : ''
     if (ch.node === 'crystal') { const found = (ch.w.extra as { found: Exclude<CrystalKind, 'egg'> }).found; cFxRef.current?.burst(ch.c, { found }) }
+    { const tq = skipTried(loadTut(), sk); if (tq.f) { setTut(tq.t); hudSay(`${FRIEND_NAME[tq.f]}: ${gladeLine(`${tq.f}.b1.skip.done`)}`, 'chat') } }   // M72: the first cut / break closes the tool quest (signed done line)
     stopChannel(`${egg}${perk ? `${perk}! ` : ''}+${x.xp} ${skill}${x.levelUp ? `. ${skill} ${x.levelUp}!` : ''}${edgeSay}`)
   }, [stopChannel, ww, gladeShape])
   const lootKeeper = useCallback(() => dollDrive.current, []), lootCan = useCallback(() => fadeRef.current === 0 && !sinkRef.current && !(vitalsRef.current.hp <= 0), [])   // M141
@@ -1851,7 +1852,7 @@ function AtherSliceGame() {
       bigone: t.m70node ? allNodes.find(n => n.id === t.m70node) ?? null : null }
   }
   useEffect(() => {
-    const post = () => postEntries('first-steps', fsOn ? firstStepsEntries(loadTut(), fsWorld.current()) : [])
+    const post = () => postEntries('first-steps', firstStepsEntries(loadTut(), fsWorld.current()))   // off = [] (M72: the tool quests stay until tried)
     post(); const id = setInterval(post, 1000); return () => clearInterval(id)
   }, [allNodes, fsOn])
   // ── M251 s2: THE TUTORIAL DIRECTOR. Twice a second: the current beat (tutorial-script.ts, read off the save + where you stand), and
@@ -1884,7 +1885,7 @@ function AtherSliceGame() {
       // beat 3: the arrow at the grimoire's slot, 8 s of free play at most (Part B), then it retires for good
       if (b.id === 'grimoire' && !tutPanel.current && !c.cutscene) { beat3At.current ??= Date.now(); if (Date.now() - beat3At.current > 8000) retireArrow('grimoire') } else beat3At.current = null
       const gh = guideHere(b, c, !!tutPanel.current || c.cutscene)   // a talk / panel / cutscene has the screen: no pointer behind it; a talk left half-way points back
-      setTutGuide({ on: true, beat: b.id, n: b.n, kind: gh.kind, spot: gh.kind === 'bang' || gh.kind === 'trail' ? spotOf(gh.target, fsWorld.current()) : null })
+      setTutGuide({ on: true, beat: b.id, n: b.n, hold: b.camera !== 'play', kind: gh.kind, spot: gh.kind === 'bang' || gh.kind === 'trail' ? spotOf(gh.target, fsWorld.current()) : null })
     }
     tick(); const id = setInterval(tick, 500); addEventListener(TUT_EVENT, tick)
     return () => { clearInterval(id); removeEventListener(TUT_EVENT, tick); setTutGuide(TUT_OFF); setBigOneNode(null) }

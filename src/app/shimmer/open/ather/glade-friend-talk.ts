@@ -15,7 +15,7 @@ import type { TalkNode } from '../shared/npc-talk'
 import { ANSWERS } from './greg-talk'
 import { ASK } from './folk-talk'
 import { GLADE_LINES, line } from './glade-tutorial-lines'
-import { GIFT_OF, GUIDES, guideDue, hearFriend, meetGuide, stopDone, type Friend, type Gift, type Guide, type Stop, type Tut } from './glade-tutorial'
+import { GIFT_OF, GUIDES, guideDue, hearFriend, meetGuide, skipStep, stopDone, type Friend, type Gift, type Guide, type SkipGiver, type Stop, type Tut } from './glade-tutorial'
 
 export type GardenFriend = Exclude<Friend, 'fennel'>
 export const GARDEN_FRIENDS: readonly GardenFriend[] = ['otto', 'tess', 'bonn']
@@ -52,14 +52,25 @@ const NODE_LINES: readonly string[] = ['bonn.b1.try.1', 'otto.b1.gift.2']
 /** a pointer, and the stop it points at */
 const POINTS: Readonly<Record<string, Stop>> = { 'hazel.b1.point.1': 'otto', 'sax.b1.point.1': 'tess', 'yarrow.b1.point.1': 'mallow', 'mallow.b1.point.1': 'fennel' }
 /** the signed scene box above a line */
-export const SCENE_OF: Readonly<Record<string, string>> = { 'bonn.b1.momo.1': 'bonn.b1.momo.scene', 'bonn.b1.gift.1': 'bonn.b1.gift.scene', 'bonn.b1.try.1': 'bonn.b1.try.scene', 'otto.b1.gift.1': 'otto.b1.gift.scene', 'otto.b1.gift.2': 'otto.b1.try.scene' }
+export const SCENE_OF: Readonly<Record<string, string>> = { 'bonn.b1.skip.gift': 'bonn.b1.skip.gift.scene', 'otto.b1.skip.gift': 'otto.b1.skip.gift.scene', 'bonn.b1.momo.1': 'bonn.b1.momo.scene', 'bonn.b1.gift.1': 'bonn.b1.gift.scene', 'bonn.b1.try.1': 'bonn.b1.try.scene', 'otto.b1.gift.1': 'otto.b1.gift.scene', 'otto.b1.gift.2': 'otto.b1.try.scene' }
+
+/** M72 (BETA M251 s2b): the skip path's tool quest talk (batch 11-28a § 3, SIGNED): ask, ask, the hand-over (the signed tour line,
+ *  reused) and, for Bonn, her signed 'try it'. Once the tool is in hand and not yet tried, a talk is the line that says where to try it. */
+export const SKIP_SCRIPT: Readonly<Record<SkipGiver, readonly string[]>> = {
+  bonn: ['bonn.b1.skip.1', 'bonn.b1.skip.2', 'bonn.b1.skip.gift', 'bonn.b1.skip.try'],
+  otto: ['otto.b1.skip.1', 'otto.b1.skip.2', 'otto.b1.skip.gift'],
+}
+const SKIP_TRY: Readonly<Record<SkipGiver, readonly string[]>> = { bonn: ['bonn.b1.skip.try'], otto: ['otto.b1.skip.gift'] }
+const isSkipGiver = (f: Talker): f is SkipGiver => f === 'bonn' || f === 'otto'
 
 /** Decided ONCE when the talk opens (hearing them on the last line must not swap the script under the bubble): true = the first talk
  *  after Greg sent you, false = the bark (before Greg sends you, after, legacy). A guide is only opened when due (guideTalks). */
 export const firstTalk = (t: Tut, f: Talker) => (isGuideId(f) ? guideDue(t, f) : t.live && t.greg.wilds && !t.heard.includes(f))
-export interface FriendCursor { f: Talker; first: boolean; i: number; script: readonly string[] }
+export interface FriendCursor { f: Talker; first: boolean; i: number; script: readonly string[]; /** M72: the skip path's tool quest talk */ skip?: 'ask' | 'try' }
 export function friendStart(t: Tut, f: Talker, beside = false): FriendCursor {
   const first = firstTalk(t, f)
+  const sk = !first && isSkipGiver(f) ? skipStep(t, f) : null
+  if (sk && isSkipGiver(f)) return { f, first, i: 0, script: sk === 'ask' ? SKIP_SCRIPT[f] : SKIP_TRY[f], skip: sk }
   const script = first ? SCRIPT[f].filter(l => (beside || !NODE_LINES.includes(l)) && !(POINTS[l] && stopDone(t, POINTS[l])))
     : isGuideId(f) ? SCRIPT[f].slice(1, 2) : [`${f}.b1.bark`]
   return { f, first, i: 0, script }
@@ -67,7 +78,7 @@ export function friendStart(t: Tut, f: Talker, beside = false): FriendCursor {
 /** The line ids the talk walks. */
 export const friendScript = (c: FriendCursor): readonly string[] => c.script
 /** The script's line that hands the gift over (gift .1); -1 = none (a guide gives nothing). */
-export const giftAt = (c: FriendCursor) => (c.first ? c.script.indexOf(`${c.f}.b1.gift.1`) : -1)
+export const giftAt = (c: FriendCursor) => (c.first ? c.script.indexOf(`${c.f}.b1.gift.1`) : c.skip === 'ask' ? c.script.indexOf(`${c.f}.b1.skip.gift`) : -1)
 
 export interface FriendActs {
   set: (t: Tut) => void
@@ -79,7 +90,7 @@ export interface FriendActs {
 
 export function friendNode(t: Tut, c: FriendCursor, act: FriendActs): TalkNode {
   const s = c.script, k = Math.max(0, Math.min(c.i, s.length - 1)), scene = SCENE_OF[s[k]]
-  const said = { line: line(s[k]), ...(c.first && scene && GLADE_LINES[scene] ? { scene: line(scene) } : {}) }
+  const said = { line: line(s[k]), ...((c.first || c.skip === 'ask') && scene && GLADE_LINES[scene] ? { scene: line(scene) } : {}) }
   if (k === s.length - 1) return { ...said, options: [{ label: friendBye(c.f), pick: () => act.go(null) }] }
   return { ...said, options: [{ label: ANSWERS.more, pick: () => advanceFriend(t, { ...c, i: k }, act) }] }
 }

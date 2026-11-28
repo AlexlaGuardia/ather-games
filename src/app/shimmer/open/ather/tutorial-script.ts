@@ -6,7 +6,7 @@
 //   (the zone, the map cutscene, the grimoire arrow's own save). The current beat = the first in order not done, so a reload
 //   resumes where it was, and a beat the keeper went past (the skip path) reads done.
 // ★ PURE. Lines are cited by id in the doc; the director never says a word itself.
-import { firstStepsOn, stopDone, type Stop, type Tut, TOUR, GUIDES, FRIENDS, GIFTS, freshTut } from './glade-tutorial'
+import { firstStepsOn, stopDone, skipOwed, SKIP_GIVERS, type SkipGiver, type Stop, type Tut, TOUR, GUIDES, FRIENDS, GIFTS, freshTut } from './glade-tutorial'
 import { GREG_MAP_CUTSCENE } from './greg-map-cutscene'
 
 export type GuideKind = 'bang' | 'trail' | 'arrow' | 'dial' | 'none'
@@ -44,6 +44,15 @@ const STOP_BEATS: Beat[] = TOUR.filter(s => s !== 'bonn').map((stop, k) => ({
   done: (t: Tut) => stopDone(t, stop),
 }))
 const m70Past = (t: Tut, ...s: Tut['m70'][]) => s.includes(t.m70)
+/** M72 (BETA M251 s2b): the skip path's two tool quests, Bonn's pruner then Otto's spike (glade-tutorial.ts skipOwed), between the
+ *  settlement's thanks and home. ONE guide each: the '!' on the giver, through the hand-over and the try (the tree / stone stands
+ *  beside them). They read done for every keeper who had the tour's gift talk, so the walk-through path never sees them.
+ *  Numbered 21.1 / 21.2: Part B's 24 keep their numbers. */
+const SKIP_BEATS: Beat[] = SKIP_GIVERS.map((f: SkipGiver, k) => ({
+  n: 21 + (k + 1) / 10, id: `tool-${f}`, zone: 'glade' as const, guide: { kind: 'bang' as const, target: { at: 'stop' as const, stop: f } }, camera: 'play' as const,
+  done: (t: Tut) => !skipOwed(t, f),
+}))
+export const SKIP_IDS = SKIP_BEATS.map(b => b.id)
 
 const BEATS: Beat[] = [
   { n: 1, id: 'wake', zone: 'glade', guide: { kind: 'bang', target: { at: 'greg' } }, camera: 'play', done: t => t.greg.welcome },
@@ -63,6 +72,7 @@ const BEATS: Beat[] = [
   { n: 19, id: 'chamomile', zone: 'wilds', guide: { kind: 'bang', target: { at: 'settlement' } }, camera: 'play', done: t => t.m70 !== 'none' },
   { n: 20, id: 'bigone', zone: 'wilds', guide: { kind: 'trail', target: { at: 'bigone' } }, camera: 'play', done: t => m70Past(t, 'down', 'thanked') },
   { n: 21, id: 'thanks', zone: 'wilds', guide: { kind: 'trail', target: { at: 'settlement' } }, camera: 'play', done: t => t.m70 === 'thanked' },
+  ...SKIP_BEATS,                                                                                              // 21.1-21.2 (M72)
   { n: 22, id: 'home', zone: 'glade', guide: { kind: 'bang', target: { at: 'greg' } }, camera: 'play', done: t => t.fs === 'done' },
   { n: 23, id: 'fold', zone: 'glade', guide: { kind: 'none' }, away: { kind: 'bang', target: { at: 'greg' } }, camera: 'talk', done: t => t.folded },
   { n: 24, id: 'garden', zone: 'glade', guide: { kind: 'bang', target: { at: 'garden' } }, camera: 'play', done: t => t.folded && t.garden !== 'owed' },
@@ -101,6 +111,10 @@ export function guideHere(b: Beat | null, c: Ctx, talking = false): { kind: Guid
 export function seedTutAt(id: string): Tut | null {
   const n = SCRIPT.find(b => b.id === id)?.n
   if (!n) return null
+  if (SKIP_IDS.includes(id)) {   // M72: a skipper, back from the settlement's thanks with no tour behind them; Otto's waits on Bonn's
+    const s = { ...freshTut(), m70: 'thanked' as const, m70node: null, gifts: ['m70pack' as const] }
+    return id === 'tool-otto' ? { ...s, gifts: [...s.gifts, 'pruner' as const], skip: { bonn: 'done' as const } } : s
+  }
   let t: Tut = freshTut()
   const at = (k: number, f: (t: Tut) => Tut) => { if (n > k) t = f(t) }
   at(1, t => ({ ...t, greg: { ...t.greg, welcome: true } }))

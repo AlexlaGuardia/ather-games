@@ -17,6 +17,7 @@ ok(Object.keys(MOREL_NODE_HINT).length === 3 && main('MOREL_INTRO.caption') === 
 const T: NodeTry = { firstSteps: true, tutorial: true, tool: true, regrowMs: 0, need: 1, rung: 1 }
 ok(nodeHint(T) === null, 'a node you can work: nothing'); ok(nodeHint({ ...T, tool: false }) === 'tool_missing', 'no tool'); ok(nodeHint({ ...T, regrowMs: 5 }) === 'regrowing', 'not grown back')
 ok(nodeHint({ ...T, need: 2 }) === 'too_tough' && nodeHint({ ...T, need: 2, rung: 2 }) === null && nodeHint({ ...T, rung: 3 }) === null, 'too tough = past the tool in hand')
+ok(nodeHint({ ...T, tool: false, held: true }) === null && nodeHint({ ...T, regrowMs: 5, held: true }) === null && nodeHint({ ...T, tool: false, held: false }) === 'tool_missing', 'M251 s2b: held on a talk / cutscene beat (the director), back after')
 ok(nodeHint({ ...T, tool: false, need: 3, regrowMs: 9 }) === 'tool_missing' && nodeHint({ ...T, need: 3, regrowMs: 9 }) === 'regrowing', 'one at a time, the first true thing')
 ok(nodeHint({ ...T, tutorial: false, tool: false }) === null && nodeHint({ ...T, tutorial: false, regrowMs: 9 }) === null && nodeHint({ ...T, tutorial: false, need: 2 }) === 'too_tough', 'the Wilds\' nodes: only the warning')
 for (const o of [{ tool: false }, { regrowMs: 9 }, { need: 3 }]) ok(nodeHint({ ...T, ...o, firstSteps: false }) === null, 'past First Steps: never')

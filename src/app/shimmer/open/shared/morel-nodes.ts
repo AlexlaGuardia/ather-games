@@ -6,10 +6,10 @@
 import { COOL, MAX_HINTS } from './morel'
 
 export type NodeHint = 'tool_missing' | 'too_tough' | 'regrowing'
-export interface NodeTry { firstSteps: boolean; /** one of the Glade's own nodes (keeper-nodes.ts) */ tutorial: boolean; tool: boolean; regrowMs: number; need: number; rung: number }
+export interface NodeTry { /** M251 s2b: the tutorial director holds Morel on a talk / cutscene beat */ held?: boolean; firstSteps: boolean; /** one of the Glade's own nodes (keeper-nodes.ts) */ tutorial: boolean; tool: boolean; regrowMs: number; need: number; rung: number }
 /** Which hint this try earns. The order is the game's own: no tool, not grown back, then the work that would drain you. */
 export function nodeHint(t: NodeTry): NodeHint | null {
-  if (!t.firstSteps) return null
+  if (!t.firstSteps || t.held) return null
   if (!t.tool) return t.tutorial ? 'tool_missing' : null
   if (t.regrowMs > 0) return t.tutorial ? 'regrowing' : null
   return t.need > t.rung ? 'too_tough' : null

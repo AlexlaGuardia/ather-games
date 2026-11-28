@@ -3,8 +3,10 @@
 // save, so a reload (parse a saved copy) resumes on the same beat; a skipped stretch reads done; legacy + pre-M251 gardens never run it.
 // Also: the champion's 100 (Alex 11-28), the signed ather-nodes line (batch 11-28a § 2), and the journal hold.
 import { readFileSync } from 'fs'
-import { SCRIPT, BEAT_IDS, cutsceneAt, currentBeat, directorOn, guideHere, seedTutAt, type Ctx } from './tutorial-script'
-import { freshTut, legacyTut, parseTut, heardWelcome, heardMoglins, heardSpirits, gift, heardWilds, hearFriend, answerGate, endFirstSteps, type Tut } from './glade-tutorial'
+import { SCRIPT, BEAT_IDS, SKIP_IDS, cutsceneAt, currentBeat, directorOn, guideHere, seedTutAt, type Ctx } from './tutorial-script'
+import { freshTut, legacyTut, parseTut, heardWelcome, heardMoglins, heardSpirits, gift, heardWilds, hearFriend, answerGate, endFirstSteps, skipStep, skipTried, socketLit, type Tut, type Gift as TutGift } from './glade-tutorial'
+import { friendStart, friendNode, advanceFriend, giftAt, SKIP_SCRIPT } from './glade-friend-talk'
+import { GLADE_LINES, line } from './glade-tutorial-lines'
 import { acceptM70, m70Down } from './first-settlement'
 import { tryFold } from './garden-fold'
 import { champChunk, setBigOneNode, CHAMP, FIRST_CHUNK } from './champion'
@@ -15,11 +17,14 @@ const ok = (c: unknown, m: string) => { if (c) pass++; else { fail++; console.lo
 const C = (o: Partial<Ctx> = {}): Ctx => ({ zone: 'glade', cutscene: false, mapSeen: false, arrowDone: false, ...o })
 const at = (t: Tut, c = C()) => currentBeat(t, c)?.id ?? null
 
-// ── the sheet: 24 beats, numbered in order, unique ids, ONE guide each, Part B's kinds ──
-ok(SCRIPT.length === 24, `24 beats (got ${SCRIPT.length})`)
-ok(SCRIPT.every((b, i) => b.n === i + 1), 'numbered 1-24 in order')
-ok(new Set(BEAT_IDS).size === 24, 'unique ids')
-const PART_B: Record<number, string> = { 1: 'bang:greg', 2: 'none', 3: 'arrow', 4: 'none', 5: 'none', 6: 'none', 7: 'bang:bonn', 8: 'dial', 9: 'none',
+// ── the sheet: Part B's 24 beats numbered 1-24 in order (+ M72's two skip-path tool quests, 21.1 / 21.2), unique ids, ONE guide each ──
+const MAIN = SCRIPT.filter(b => Number.isInteger(b.n)), MAIN_IDS = MAIN.map(b => b.id)
+ok(MAIN.length === 24, `24 Part B beats (got ${MAIN.length})`)
+ok(MAIN.every((b, i) => b.n === i + 1), 'numbered 1-24 in order')
+ok(SCRIPT.every((b, i) => i === 0 || b.n > SCRIPT[i - 1].n), 'the whole script in number order')
+ok(SKIP_IDS.join() === 'tool-bonn,tool-otto' && SCRIPT.filter(b => !Number.isInteger(b.n)).map(b => `${b.n}:${b.id}`).join() === '21.1:tool-bonn,21.2:tool-otto', 'M72: the two tool quests sit between the thanks and home')
+ok(new Set(BEAT_IDS).size === SCRIPT.length, 'unique ids')
+const PART_B: Record<number, string> = { 21.1: 'bang:bonn', 21.2: 'bang:otto', 1: 'bang:greg', 2: 'none', 3: 'arrow', 4: 'none', 5: 'none', 6: 'none', 7: 'bang:bonn', 8: 'dial', 9: 'none',
   10: 'bang:hazel', 11: 'bang:otto', 12: 'bang:sax', 13: 'bang:tess', 14: 'bang:yarrow', 15: 'bang:mallow', 16: 'bang:fennel',
   17: 'bang:greg', 18: 'bang:gate', 19: 'bang:settlement', 20: 'trail:bigone', 21: 'trail:settlement', 22: 'bang:greg', 23: 'none', 24: 'bang:garden' }
 for (const b of SCRIPT) {
@@ -50,7 +55,7 @@ t = endFirstSteps(t); step(A)
 const f = tryFold(t, 100); ok(f.ok, 'the fold takes the champion\'s 100'); if (f.ok) t = f.t
 step(A); ok(t.garden === 'owed', 'a live fold owes beat 24')
 t = { ...t, garden: 'done' }; step(C({ arrowDone: true, zone: 'plot' }))
-ok(seen.join() === BEAT_IDS.join(), `walked all 24 in order: ${seen.join()}`)
+ok(seen.join() === MAIN_IDS.join(), `walked all 24 in order, no tool quest (they had the tour's gifts): ${seen.join()}`)
 ok(!directorOn(t) && currentBeat(t, A) === null, 'in the garden: the script is over, every guide back on its own rule')
 
 // ── one guide per beat, and across the gate it points the way (still ONE) ──
@@ -58,8 +63,8 @@ for (const b of SCRIPT) for (const zone of ['glade', 'wilds', 'plot'] as const) 
   const g = guideHere(b, C({ zone }))
   ok(['bang', 'trail', 'arrow', 'dial', 'none'].includes(g.kind), `beat ${b.id} in ${zone}: one guide kind`)
 }
-ok(guideHere(SCRIPT[18], C({ zone: 'glade' })).target?.at === 'gate', 'Chamomile from the Glade: the ! on the gate')
-ok(guideHere(SCRIPT[21], C({ zone: 'wilds' })).kind === 'trail' && guideHere(SCRIPT[21], C({ zone: 'wilds' })).target?.at === 'stone', 'home from the Wilds: the trail to the stone')
+ok(guideHere(MAIN[18], C({ zone: 'glade' })).target?.at === 'gate', 'Chamomile from the Glade: the ! on the gate')
+ok(guideHere(MAIN[21], C({ zone: 'wilds' })).kind === 'trail' && guideHere(MAIN[21], C({ zone: 'wilds' })).target?.at === 'stone', 'home from the Wilds: the trail to the stone')
 ok(guideHere(SCRIPT[0], C({ zone: 'plot' })).kind === 'none', 'a Glade beat seen from elsewhere: nothing')
 for (const b of SCRIPT) ok(guideHere(b, C(), true).kind === 'none', `beat ${b.id}: nothing while a talk / cutscene has the screen`)
 ok(guideHere(SCRIPT[3], C()).kind === 'bang' && guideHere(SCRIPT[3], C()).target?.at === 'greg', 'Wilds? owed, talk closed: the ! leads back to Greg (nobody is lost)')
@@ -80,6 +85,62 @@ ok(at(sk, C({ zone: 'wilds' })) === 'thanks', `skip path: big one down unasked -
 ok(SCRIPT.slice(16, 20).every(b => b.done(sk, C({ zone: 'wilds' }))), 'skip path marks the gate ask, the gate, Chamomile and the big one done')
 // walked the stops early: the marker passes over them (Hazel met before Bonn's dial -> the dial reads done)
 ok(SCRIPT[7].done({ ...seedTutAt('dial')!, met: ['hazel'] }, A), 'dial passed once Hazel is met')
+
+// ── M72 (BETA M251 s2b): the skip path's two tool quests, gift-and-try (batch 11-28a § 3, SIGNED). A newborn walks straight to the
+// gate and downs the big one: the intro beats read done, then Bonn's pruner and Otto's spike, ONE guide each (the '!' on the giver) ──
+{
+  const W = C({ zone: 'wilds' })
+  let s2 = acceptM70(freshTut(), 'n7'); s2 = m70Down(s2, 'n7')
+  ok(at(s2, W) === 'thanks' && skipStep(s2, 'bonn') === 'ask' && skipStep(s2, 'otto') === 'ask', `skipper: big one down -> thanks, both quests owed (${at(s2, W)})`)
+  s2 = { ...s2, m70: 'thanked' }
+  ok(at(s2) === 'tool-bonn', `skipper home: tool-bonn (got ${at(s2)})`)
+  const gB = guideHere(currentBeat(s2, C()), C()), gBw = guideHere(currentBeat(s2, W), W)
+  ok(gB.kind === 'bang' && (gB.target as { stop?: string })?.stop === 'bonn', 'tool-bonn in the Glade: the ! on Bonn')
+  ok(gBw.kind === 'trail' && gBw.target?.at === 'stone', 'tool-bonn from the Wilds: the trail to the stone (still ONE)')
+  ok(guideHere(currentBeat(s2, C()), C(), true).kind === 'none', 'tool-bonn while her talk has the screen: nothing')
+  // Bonn: ask, ask, hand-over (gift), try it; the gift lights the forestry socket
+  const talkThrough = (t0: Tut, f: 'bonn' | 'otto') => {
+    let tt = t0, c = friendStart(tt, f), lines: string[] = []
+    const act = { set: (x: Tut) => { tt = x }, go: (i: number | null) => { if (i !== null) c = { ...c, i } }, give: (g: TutGift) => { tt = gift(tt, g).t; return true } }
+    for (let k = 0; k < 10; k++) { const nd = friendNode(tt, c, act); lines.push(nd.line); if (c.i >= c.script.length - 1) break; advanceFriend(tt, c, act) }
+    return { t: tt, c, lines }
+  }
+  const b = talkThrough(s2, 'bonn')
+  ok(b.c.skip === 'ask' && b.c.script.join() === SKIP_SCRIPT.bonn.join(), 'Bonn opens the skip talk (not her bark)')
+  ok(b.lines.join('|') === SKIP_SCRIPT.bonn.map(line).join('|'), `Bonn says the signed skip lines in order (${b.lines.length})`)
+  ok(b.t.gifts.includes('pruner') && socketLit(b.t, 'forestry') && !socketLit(b.t, 'prospecting'), 'the pruner handed: forestry lit, prospecting still empty')
+  ok(friendNode(s2, { ...friendStart(s2, 'bonn'), i: 2 }, { set: () => {}, go: () => {}, give: () => true }).scene === line('bonn.b1.skip.gift.scene'), 'the hand-over carries the signed scene box')
+  s2 = b.t
+  ok(skipStep(s2, 'bonn') === 'try' && at(s2) === 'tool-bonn', 'pruner in hand, not tried: still tool-bonn (the try step)')
+  const again = friendStart(s2, 'bonn')
+  ok(again.skip === 'try' && again.script.join() === 'bonn.b1.skip.try' && giftAt(again) === -1, 'talk again before trying: her try line, nothing handed')
+  ok(skipTried(s2, 'prospecting').f === null, 'a stone broken does not close Bonn\'s quest')
+  const tb = skipTried(s2, 'forestry'); ok(tb.f === 'bonn', 'the first cut closes Bonn\'s quest'); s2 = tb.t
+  ok(at(parseTut(JSON.parse(JSON.stringify(s2)))!) === 'tool-otto', 'reload: Bonn\'s quest stays done, on to tool-otto')
+  const gO = guideHere(currentBeat(s2, C()), C()); ok(gO.kind === 'bang' && (gO.target as { stop?: string })?.stop === 'otto', 'tool-otto: the ! on Otto')
+  const o = talkThrough(s2, 'otto')
+  ok(o.lines.join('|') === SKIP_SCRIPT.otto.map(line).join('|') && o.t.gifts.includes('spike') && socketLit(o.t, 'prospecting'), 'Otto: the signed skip lines, the spike handed and lit')
+  s2 = o.t
+  ok(at(s2) === 'tool-otto' && friendStart(s2, 'otto').script.join() === 'otto.b1.skip.gift', 'spike in hand: still tool-otto; a talk = where to try it')
+  s2 = skipTried(s2, 'prospecting').t
+  ok(at(s2) === 'home' && s2.gifts.includes('pruner') && s2.gifts.includes('spike'), `both tried: home to Greg, both tools held (got ${at(s2)})`)
+  ok(friendStart(s2, 'bonn').script.join() === 'bonn.b1.bark' && friendStart(s2, 'otto').script.join() === 'otto.b1.bark', 'quests done: their barks again')
+  s2 = endFirstSteps(s2); ok(at(s2) === 'fold', 'then the fold as ever')
+  // a partial skipper: had Bonn's tour talk, never Otto's -> only Otto's quest
+  const part = { ...seedTutAt('tour-otto')!, b2: 'none' as const, m70: 'thanked' as const }
+  ok(skipStep(part, 'bonn') === null && at(part) === 'tool-otto', `walked as far as Otto, then the gate: only Otto's quest (got ${at(part)})`)
+  // the walk-through keeper and a newborn: never owed
+  ok(SKIP_IDS.every(id => SCRIPT.find(b => b.id === id)!.done(seedTutAt('home')!, C())), 'tour keeper: both quests read done')
+  ok(skipStep(freshTut(), 'bonn') === null && friendStart(freshTut(), 'bonn').script.join() === 'bonn.b1.bark', 'a newborn before the gate: no quest, Bonn barks')
+  ok(skipStep(legacyTut(), 'otto') === null, 'legacy: never')
+  // the lines are SIGNED, word for word: each id's bold Main in batch 11-28a § 3 (scene brackets off)
+  const b28 = readFileSync('/root/athernyx/CANON/game/shimmer-lines-batch-2026-11-28a.md', 'utf8'), sec3 = b28.slice(b28.indexOf('## 3.'), b28.indexOf('## Counts'))
+  const ids = [...SKIP_SCRIPT.bonn, ...SKIP_SCRIPT.otto, 'bonn.b1.skip.gift.scene', 'otto.b1.skip.gift.scene', 'bonn.b1.skip.done', 'otto.b1.skip.done', 'quest.b1.skip.bonn', 'quest.b1.skip.otto']
+  for (const id of ids) {
+    const row = sec3.split('\n').find(r => r.startsWith(`| \`${id}\``)), m = row?.split('|')[2].trim().match(/^\*\*(.+?)\*\*/)
+    ok(!!m && m[1].replace(/^\[SCENE: (.*)\]$/, '$1') === GLADE_LINES[id]?.text, `signed ${id} word for word`)
+  }
+}
 
 // ── never for a legacy keeper or a pre-M251 garden ──
 ok(!directorOn(legacyTut()), 'legacy: off')

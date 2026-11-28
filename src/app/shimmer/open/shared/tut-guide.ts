@@ -15,13 +15,15 @@ export interface TutGuideNow {
   beat: string | null
   n: number
   kind: GuideKind
+  /** the beat is a talk / cutscene beat (camera not 'play'): Morel's node hints are held (docs/tutorial-script.md Part C `Mo`) */
+  hold?: boolean
   /** the world spot of a 'bang' / 'trail' guide (the trail's head carries the '!') */
   spot: { zone: Zone; x: number; z: number } | null
 }
 export const TUT_OFF: TutGuideNow = { on: false, beat: null, n: 0, kind: 'none', spot: null }
 let now: TutGuideNow = TUT_OFF
 const subs = new Set<() => void>()
-const same = (a: TutGuideNow, b: TutGuideNow) => a.on === b.on && a.beat === b.beat && a.kind === b.kind
+const same = (a: TutGuideNow, b: TutGuideNow) => a.on === b.on && a.beat === b.beat && a.kind === b.kind && !!a.hold === !!b.hold
   && (a.spot === b.spot || (!!a.spot && !!b.spot && a.spot.zone === b.spot.zone && Math.abs(a.spot.x - b.spot.x) < 0.3 && Math.abs(a.spot.z - b.spot.z) < 0.3))
 
 export function setTutGuide(g: TutGuideNow) {

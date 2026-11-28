@@ -6,7 +6,7 @@
 // ★ M155 (Alex 11-25): the friends' step is a GUIDED TOUR, one stop and one marker at a time (glade-tutorial.ts › TOUR).
 // ★ PURE. The skip path (the gate is open from the start) runs through the same steps: the settlement's state leads, so a
 //   keeper who never talked to anyone still ends at Greg.
-import { firstStepsOn, tourStop, type Stop, type Tut } from './glade-tutorial'
+import { firstStepsOn, tourStop, skipStep, SKIP_GIVERS, type SkipGiver, type Stop, type Tut } from './glade-tutorial'
 import { line } from './glade-tutorial-lines'
 import { SETTLEMENT } from './first-settlement'
 import type { JournalEntry, Zone } from '../shared/journal'
@@ -65,7 +65,16 @@ export function mapSpots(t: Tut, w: FirstStepsWorld) {
   return stepSpots(t, w).filter(x => x.zone === side)
 }
 export function firstStepsEntries(t: Tut, w: FirstStepsWorld): JournalEntry[] {
-  if (!firstStepsOn(t)) return []
+  const tools = toolQuestEntries(t, w)
+  if (!firstStepsOn(t)) return tools
   const [where, ...also] = stepSpots(t, w)
-  return [{ id: FIRST_STEPS_ID, hand: 'keeper', title: FIRST_STEPS_TITLE, note: stepLine(t), where: where ?? null, also }]
+  return [{ id: FIRST_STEPS_ID, hand: 'keeper', title: FIRST_STEPS_TITLE, note: stepLine(t), where: where ?? null, also }, ...tools]
+}
+/** M72 (BETA M251 s2b): the skip path's two tool quests, one line each while owed (glade-tutorial.ts skipStep). The step is SIGNED
+ *  (batch 11-28a § 3 quest.b1.skip.*); the title is the quest's own name in that batch (3a / 3b). Posted with First Steps (the same
+ *  source, so the director's journal hold keeps them) and after it, until tried. Marks: the giver, and the Wilds' way home. */
+export const TOOL_QUEST_TITLE: Readonly<Record<SkipGiver, string>> = { bonn: "Bonn's pruner", otto: "Otto's spike" }
+export function toolQuestEntries(t: Tut, w: FirstStepsWorld): JournalEntry[] {
+  return SKIP_GIVERS.filter(f => skipStep(t, f)).map(f => ({ id: `tool-${f}`, hand: 'keeper' as const, title: TOOL_QUEST_TITLE[f], note: line(`quest.b1.skip.${f}`),
+    where: { zone: 'glade' as const, x: w.stops[f].x, z: w.stops[f].z }, also: [{ zone: 'wilds' as const, x: w.stone.x, z: w.stone.z }] }))
 }

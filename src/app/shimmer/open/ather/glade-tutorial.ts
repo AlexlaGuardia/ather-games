@@ -60,6 +60,8 @@ export interface Tut {
   /** M251 s2 (tutorial-script.ts beat 24): Greg has just folded the garden and the keeper has not stepped in yet ('owed'). Absent
    *  on every save from before it (and on every legacy keeper): their garden is never owed. */
   garden?: 'owed' | 'done'
+  /** M72 (BETA M251 s2b): the skip path's tool quests tried (gift-and-try, batch 11-28a § 3). Absent = none tried yet. */
+  skip?: Partial<Record<SkipGiver, 'done'>>
 }
 export const freshTut = (): Tut => ({ v: 1, live: true, greg: { welcome: false, moglins: false, spirits: false, wilds: false }, heard: [], gifts: [], b2: 'none', baitDay: null, m70: 'none', m70node: null, m70side: 'none', folded: false })
 /** What an older save becomes: the whole tutorial done, every gift counted as given (they already hold their tools). */
@@ -139,6 +141,23 @@ export function gift(t: Tut, g: Gift): { t: Tut; fresh: boolean } {
   return { t: { ...t, gifts: [...t.gifts, g] }, fresh: true }
 }
 
+// ── M72 (BETA M251 s2b): THE SKIP PATH'S TWO TOOL QUESTS (Magii ruling: gift-and-try, no errand; lines SIGNED batch 11-28a § 3) ──
+// A keeper who downed the big one without the tour's gift talk (Bonn's pruner, Otto's spike) is owed it: visiting the giver hands the
+// worn tool (the signed tour hand-over, reused), then the first cut / break with it closes the quest. Order = the tour's (Bonn first).
+export type SkipGiver = 'bonn' | 'otto'
+export const SKIP_GIVERS: readonly SkipGiver[] = ['bonn', 'otto']
+/** the skill each gift lights (rinsticks.ts sockets) */
+export const SKIP_SKILL: Readonly<Record<SkipGiver, 'forestry' | 'prospecting'>> = { bonn: 'forestry', otto: 'prospecting' }
+/** The quest is owed: a live keeper past the big one who never had this friend's tour gift talk, and has not tried the tool yet. */
+export const skipOwed = (t: Tut, f: SkipGiver) => t.live && (t.m70 === 'down' || t.m70 === 'thanked') && !t.heard.includes(f) && t.skip?.[f] !== 'done'
+/** Where it stands: 'ask' = go and see the giver · 'try' = the tool is in hand, try it · null = not owed (done, or never). */
+export const skipStep = (t: Tut, f: SkipGiver): 'ask' | 'try' | null => (!skipOwed(t, f) ? null : t.gifts.includes(GIFT_OF[f]) ? 'try' : 'ask')
+/** The first finished work of `skill`: the quest whose tool that is, if it is at 'try', is done. `f` null = nothing changed. */
+export function skipTried(t: Tut, skill: 'forestry' | 'prospecting'): { t: Tut; f: SkipGiver | null } {
+  const f = SKIP_GIVERS.find(g => SKIP_SKILL[g] === skill && skipStep(t, g) === 'try')
+  return f ? { t: { ...t, skip: { ...t.skip, [f]: 'done' } }, f } : { t, f: null }
+}
+
 /** Tool sockets start EMPTY for a live tutorial keeper (Magii 846719a): the worn spike is lit by Otto, the worn pruner by Bonn.
  *  A legacy keeper (born before the tutorial) keeps theirs. Read by rinsticks.ts › loadTools; only BASIC tools are ever held back. */
 export const socketLit = (t: Tut, skill: 'forestry' | 'prospecting') => !t.live || t.gifts.includes(skill === 'forestry' ? 'pruner' : 'spike')
@@ -189,6 +208,7 @@ export function parseTut(v: unknown): Tut | null {
     ...(o.fs === 'done' ? { fs: 'done' as const } : {}),
     ...(o.dial === 'done' ? { dial: 'done' as const } : {}),
     ...(o.garden === 'owed' || o.garden === 'done' ? { garden: o.garden } : {}),
+    ...(o.skip && typeof o.skip === 'object' && SKIP_GIVERS.some(g => o.skip![g] === 'done') ? { skip: Object.fromEntries(SKIP_GIVERS.filter(g => o.skip![g] === 'done').map(g => [g, 'done' as const])) } : {}),
     folded: o.folded !== false,   // M71: only an explicit false (a post-M71 newborn) is unfolded; a save without the field had its garden
     ...(Array.isArray(o.met) ? { met: [...new Set(o.met.filter((g): g is Guide => GUIDES.includes(g)))] } : {}),
   }

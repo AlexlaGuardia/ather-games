@@ -87,7 +87,8 @@ for (const s of TOUR) {
   u = T.k.t; ok(stopDone(u, s), `${s}: done`); ok(stopDone(rt(u), s), `${s}: kept over a reload`)
   if (isGuideId(s)) { const b = talk(rt(u), s); ok(!b.k.c!.first, `${s}: once`); ok(T.k.handed.length === 0, `${s}: hands nothing`) }
 }
-for (const id of Object.values(SCENE_OF)) ok(isCanon(id), `${id} is the signed scene`)
+// M72's skip-path scenes are batch 11-28a's (checked word for word against it in tutorial-script.test.ts); this table reads 11-25a
+for (const id of Object.values(SCENE_OF).filter(x => !x.includes('.skip.'))) ok(isCanon(id), `${id} is the signed scene`)
 { const s = friendScript(friendStart(sent(), 'bonn')); ok(s.indexOf('bonn.b1.momo.1') === s.indexOf('bonn.b1.greet.2') + 1 && s.indexOf('bonn.b1.stay.1') === s.indexOf('bonn.b1.momo.1') + 1 && SCENE_OF['bonn.b1.momo.1'] === 'bonn.b1.momo.scene', 'Momo: after the greet, before stay, his box above') }
 ok(friendScript(friendStart(hearFriend(sent(), 'bonn'), 'bonn')).every(x => !x.includes('momo')), 'Momo: nothing after the first talk')
 ok(Object.keys(GLADE_LINES).every(k => !/flint|pip/i.test(k)) && Object.values(GLADE_LINES).every(l => !/\b(Flint|Pip)\b/.test(l.text)), 'Flint and Pip: not yet')
