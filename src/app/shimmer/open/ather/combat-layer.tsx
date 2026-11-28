@@ -24,7 +24,7 @@ import { liveSpirits, followIds } from './spirit-follow'
 import { runCast, stepFields, stepPieces, channelAim, type ChannelRun, type CastHit } from './combat-casts'
 import type { CastSpec } from '../../play3d/cast'
 import { touch } from '../shared/touch'
-import { wakeChampion, tellOf, CHAMP } from './champion'
+import { wakeChampion, tellOf, CHAMP, champChunk } from './champion'
 import { WAKE_R, STRAY_R, type WildsNode } from './nodes'
 import { playShot, playEmpty, playReload } from '../shared/gun-sound'
 import { play as sfx } from '../shared/sfx'   // M36 batch 2: Hollow sounds (proposed = silent until Alex's yay)
@@ -743,7 +743,7 @@ export function CombatLayer({ T, locked, frozen, active, safe, onEvents, onHud, 
       for (const d of N.inDowns) {
         const node = believeDown(N.shown, d.from, d.data, feet, at); if (!node) continue
         N.shown = { ...N.shown!, done: true, key: (d.data as { k: number }).k }; C.champ = undefined
-        C.drops.push({ id: C.nextId++, x: N.shown.x, y: T.heightAt(N.shown.x, N.shown.z), z: N.shown.z, amount: CHAMP.chunk, age: 0 })   // each keeper's own, as alone
+        C.drops.push({ id: C.nextId++, x: N.shown.x, y: T.heightAt(N.shown.x, N.shown.z), z: N.shown.z, amount: champChunk(node), age: 0 })   // each keeper's own, as alone (M251 s2: the big one's 100)
         if (N.host) N.seen.add(C.nextId - 1)
         heard.push({ kind: 'champ-down', nodeId: node, here: true })
       }

@@ -54,6 +54,12 @@ export const CHAMP = {
   chunk: 30,                                       // grey matter for the kill
 }
 export const PANIC_MIN_WINDUP = 0.55
+/** M251 s2 (Alex 11-28 07:5x): the FIRST champion, the first settlement's big one (M70), drops 100 grey matter so Greg's fold
+ *  (garden-fold.ts FOLD_COST 100) is paid from it. The page names that node while First Steps waits on it (null = none). */
+export const FIRST_CHUNK = 100
+let bigOneNode: string | null = null
+export const setBigOneNode = (id: string | null) => { bigOneNode = id }
+export const champChunk = (nodeId: string) => (bigOneNode !== null && nodeId === bigOneNode ? FIRST_CHUNK : CHAMP.chunk)
 /** The waves a break summons: [shamblers, floaters], ringed round the node. */
 export const WAVES: [number, number][] = [[4, 0], [4, 2]]
 /** M120 (keeper rule, 09-24): the Wilds' Hollows got tougher (combat.ts SHAMBLER/FLOATER hp), but a champion's wave adds keep
@@ -130,7 +136,7 @@ export function hurtChampion(c: Combat, T: Terrain, ch: Champion, dmg: number) {
     ch.bar = (ch.bar + 1) as 0 | 1 | 2; ch.hp = CHAMP.barHp
     return
   }
-  c.drops.push({ id: c.nextId++, x: ch.x, y: T.heightAt(ch.x, ch.z), z: ch.z, amount: CHAMP.chunk, age: 0 })
+  c.drops.push({ id: c.nextId++, x: ch.x, y: T.heightAt(ch.x, ch.z), z: ch.z, amount: champChunk(ch.nodeId), age: 0 })
   const there = (c.others ?? []).filter(o => thereAt(c, ch, o)).map(o => o.id), me = c.keeper.at
   c.events.push({ kind: 'champ-down', nodeId: ch.nodeId, x: ch.x, z: ch.z, ...(c.others ? { there, here: !me || thereAt(c, ch, me) } : {}) })
   c.champ = undefined

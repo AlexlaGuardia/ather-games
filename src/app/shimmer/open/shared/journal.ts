@@ -52,9 +52,13 @@ function loadPrefs(): JournalPrefs {
   try { const p = JSON.parse(localStorage.getItem(gardenKey(KEY)) ?? 'null') as JournalPrefs | null; if (p && p.v === 1) return p } catch { /* private */ }
   return { v: 1, active: null, marker: {}, trail: {} }
 }
+/** M251 s2 (tut-guide.ts): while the tutorial's script runs, the journal shows ONE source (First Steps) and the world points only
+ *  where the director says: no compass marks, no pins, and the trail only on a trail beat. null = no hold (every source, as ever). */
+let hold: { source: string; trail: { zone: Zone; x: number; z: number } | null } | null = null
+export function holdJournal(h: typeof hold) { hold = h; emit() }
 function emit() {
   if (!prefs) prefs = typeof window === 'undefined' ? SERVER.prefs : loadPrefs()
-  const entries = [...bySource.values()].flat()
+  const entries = hold ? [...(bySource.get(hold.source) ?? [])] : [...bySource.values()].flat()
   snap = { entries, prefs: withDefault(prefs, entries) }
   if (typeof window !== 'undefined') (window as unknown as { __journal?: () => typeof snap }).__journal = () => snap   // checks' READ-only probe (trail-check)
   subs.forEach(f => f())
@@ -93,6 +97,7 @@ export const useJournal = () => useSyncExternalStore(subscribe, getJournal, serv
 
 /** What the world should point at, in this zone: every entry with its marker on, and the trailed ones. */
 export function guides(zone: Zone) {
+  if (hold) { const tr = hold.trail; return { markers: [] as { id: string; title: string; x: number; z: number; active: boolean }[], trails: tr && tr.zone === zone ? [{ id: hold.source, x: tr.x, z: tr.z, active: true }] : [] } }   // M251 s2
   const { entries, prefs: p } = getJournal()
   // one line may point at several spots (M146 `also`): each is a mark of its own; only the first is the routed (active) trail
   const here = entries.filter(e => !e.struck).flatMap(e => [...(e.where ? [e.where] : []), ...(e.also ?? [])].filter(w => w.zone === zone).map((w, k) => ({ e, w, k })))

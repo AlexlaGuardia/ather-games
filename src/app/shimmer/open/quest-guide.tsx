@@ -15,6 +15,7 @@ import * as THREE from 'three'
 import { guides, postEntries, setActive, type Zone } from './shared/journal'
 import { FADE_S, fadeStep } from './shared/quest-fade'
 import { GuideRoute, clear, maxRiseAlong, trailAhead, type RoadGraph, type RouteWorld } from './shared/gps-route'
+import { markDrawn } from './shared/tut-guide'
 import { QuestBang } from './quest-bang'   // BETA M212: the tutorial '!' over the step's target
 
 const TRAIL_REACH = 48, TRAIL_STEP = 1.6, MAX_DOTS = 3 * Math.ceil(TRAIL_REACH / TRAIL_STEP), MAX_BEACONS = 8
@@ -102,6 +103,7 @@ export function QuestGuide({ zone, ground, feetY, water, roads }: { zone: Zone; 
     }
     if (dots.current) { dots.current.count = nd; dots.current.instanceMatrix.needsUpdate = true; if (dots.current.instanceColor) dots.current.instanceColor.needsUpdate = true }
     ;(window as unknown as { __questGuide?: unknown }).__questGuide = probe
+    markDrawn('trail', g.trails.some(k => k.active))   // M251 s2: the director's probe (shared/tut-guide.ts)
     let nb = 0
     for (const mk of pillar ? g.markers.slice(0, MAX_BEACONS) : []) {
       const y = ground(mk.x, mk.z)

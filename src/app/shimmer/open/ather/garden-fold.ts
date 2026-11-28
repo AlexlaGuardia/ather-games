@@ -40,7 +40,7 @@ export function tryFold(t: Tut, grey: number): FoldResult {
   if (!foldOffered(t)) return { ok: false, why: 'offer', need: 0 }
   const have = Math.max(0, Math.floor(grey))
   if (have < FOLD_COST) return { ok: false, why: 'grey', need: FOLD_COST - have }
-  return { ok: true, t: { ...t, folded: true }, grey: have - FOLD_COST }
+  return { ok: true, t: { ...t, folded: true, ...(t.live ? { garden: 'owed' as const } : {}) }, grey: have - FOLD_COST }   // M251 s2: beat 24 (walk in) is owed
 }
 
 /** ★ SIGNED by Alex 2026-11-24 (athernyx c1d5903): shimmer-lines-batch-2026-11-24b.md › B3 + C, MAIN word for word

@@ -55,6 +55,7 @@ import { createSkillSet, type SkillSet } from '../../engine/skills'
 import type { Vitals } from '../../engine/vitals'
 import { hudSay, linesAt, subscribe, type Line } from './hud-say'
 import { play as sfx } from './sfx'   // M36 batch 2: Morel's chime (proposed = silent until Alex's yay)
+import { markDrawn, useTutGuide } from './tut-guide'   // BETA M251 s2: the tutorial director
 import { ARROWS, arrowShows, current, retireArrow, slotOf, useArrows } from './first-arrow'   // BETA M145: first-time arrows
 /** how long the wheel's cursor stays lit without a roll */
 const BROWSE_MS = 2500
@@ -225,9 +226,11 @@ function FirstArrow({ entries, sel, show, phone }: { entries: readonly (HotbarEn
   // USED = the player picks that slot (a CHANGE of selection onto it: a slot already lit when the thing landed does not count)
   const prevSel = useRef(sel)
   useEffect(() => { if (id && slot !== null && sel === slot && prevSel.current !== slot) retireArrow(id); prevSel.current = sel }, [sel, slot, id])
-  const on = !!id && slot !== null && !!rect && show
+  const tg = useTutGuide()   // M251 s2: while the tutorial's script runs, the arrow shows on its own beat only
+  const on = !!id && slot !== null && !!rect && show && (!tg.on || tg.kind === 'arrow')
   // probe (scripts/m145-m212-check.mts) reads this; it never writes
-  useEffect(() => { (window as unknown as { __arrow?: unknown }).__arrow = { id, slot, shown: on, rect } }, [id, slot, on, rect])
+  useEffect(() => { (window as unknown as { __arrow?: unknown }).__arrow = { id, slot, shown: on, rect }; markDrawn('arrow', on) }, [id, slot, on, rect])
+  useEffect(() => () => markDrawn('arrow', false), [])
   if (!on || !rect) return null
   const sz = phone ? 54 : 72, down = rect.top > rect.vh / 2
   const style: React.CSSProperties = { position: 'fixed', zIndex: 36, left: rect.x - sz / 2, width: sz, height: sz * 1.25, cursor: 'pointer', pointerEvents: 'auto',

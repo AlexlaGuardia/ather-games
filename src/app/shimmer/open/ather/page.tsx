@@ -87,7 +87,7 @@ import { gregTalk } from './greg-talk'
 import { tutStart, tutNode, grimoireGift, pedestalOwed, type TutCursor } from './glade-greg-talk'   // M68 s2 (+ M123 s1 pedestalOwed)
 import { armArrow } from '../shared/first-arrow'   // BETA M145: the first-time arrow at the grimoire's slot
 import { useSpiritsDev } from './spirit-model'   // M123: Greg's grimoire hand-over for a legacy keeper (every keeper since s2)
-import { loadTut, saveTut, gift as tutGift, allHeard, tessPacket, type Tut, type Gift as TutGift } from './glade-tutorial'
+import { loadTut, saveTut, freshTut, TUT_EVENT, gift as tutGift, allHeard, tessPacket, type Tut, type Gift as TutGift } from './glade-tutorial'
 import { gardenOpen, foldOffered, foldNode, buyPick, FOLD_TEXT, type FoldStep } from './garden-fold'   // M71 s1: Greg folds the first garden
 import { friendStart, friendNode, nodeBeside, guideTalks, isGuideId, FRIEND_NAME, moglinPrompt, GARDEN_FRIENDS, type FriendCursor, type GardenFriend, type Talker } from './glade-friend-talk'   // M68 s3a
 import { line as gladeLine } from './glade-tutorial-lines'
@@ -128,6 +128,12 @@ import { TalkBubble, TalkChoices, type TalkNode } from '../shared/npc-talk'
 import { GregWildsMap } from './greg-wilds-map'   // M236: Greg's Wilds map
 import { gregMapCutscene, GREG_MAP_PANEL } from './greg-map-cutscene'   // M251 s3a: ...as a cutscene
 import { useCutscene } from '../shared/cutscene-overlay'
+import { SCRIPT, currentBeat, guideHere, seedTutAt, type Ctx as TutCtx, type Target as TutTarget } from './tutorial-script'   // M251 s2: the tutorial director
+import { setTutGuide, useTutGuide, tutGuide, markDrawn, TUT_OFF } from '../shared/tut-guide'
+import { getArrows, retireArrow } from '../shared/first-arrow'
+import { setBigOneNode } from './champion'
+import { atherNodesTitle, atherNodesNote } from './ather-nodes-line'   // SIGNED 11-28a
+import { useIsOwner } from '@/app/_components/useIsOwner'
 import { ANSWERS } from './greg-talk'
 import type { GregMapStage } from './greg-map'
 import { gemsGiven, markGemsGiven, stageOf, gregsGems, errandEntries, birthSeat } from '../business/errand'
@@ -946,7 +952,7 @@ function AtherSliceGame() {
   useEffect(() => {
     if (fade || !gateQueued.current) return
     gateQueued.current = false
-    if (zone.kind === 'glade' && near.current?.kind === 'gate') setPanel(p => p ?? { kind: 'map', view: 'ather', travel: true })
+    if (zone.kind === 'glade' && near.current?.kind === 'gate') { if (tutGuide().on) leaveGlade(); else setPanel(p => p ?? { kind: 'map', view: 'ather', travel: true }) }   // M251 s2: straight out in the tutorial
   }, [fade, zone])
   const gladeFall = arriveGlade
 
@@ -1133,7 +1139,7 @@ function AtherSliceGame() {
       // veil after an arrival lasts seconds; the gate's E pressed in that window was the edesk's 'through the gate' red.
       const p = fadeRef.current ? null
         : tourRef.current?.talk ? null   // M32: Greg is talking at a stop; E answers him, nothing else
-        : n?.kind === 'gate' ? 'E · the gate (fold map)'
+        : n?.kind === 'gate' ? (zone.kind === 'glade' && tutGuide().on ? 'E · the gate' : 'E · the gate (fold map)')   // M251 s2
         : n?.kind === 'chordstone' ? 'E · the Chordstone'   // M188 s2
         : n?.kind === 'greg' ? 'E · Gregory (buy ground)'
         : n?.kind === 'gfennel' ? moglinPrompt('fennel') : n?.kind === 'fennel' ? 'E · Fennel'
@@ -1553,8 +1559,10 @@ function AtherSliceGame() {
   // compass marks: what the keeper might be heading for, by zone
   const gregMark = useGregMark()   // M155: one marker at a time
   const fsOn = useFirstSteps()   // M146: First Steps is on: the current step's marks and nothing else
+  const tg = useTutGuide()   // M251 s2: the director's one guide (tutorial-script.ts); while on, no compass marks at all
+  useEffect(() => { markDrawn('diamond', gregMark && zone.kind === 'glade') }, [gregMark, zone.kind])
   useEffect(() => {
-    marksRef.current = fsOn ? [] : zone.kind === 'glade'
+    marksRef.current = fsOn || tg.on ? [] : zone.kind === 'glade'
       ? [{ x: gregInGlade().x, z: gregInGlade().z, color: '#f2cf63', title: 'Gregory' }, { x: GLADE_GATE.x, z: GLADE_GATE.z, color: '#e7c766', title: 'the gate' }]
       : zone.kind === 'plot'
       ? [{ x: GATE.x, z: GATE.z, color: '#e7c766', title: 'the gate' }]
@@ -1569,7 +1577,8 @@ function AtherSliceGame() {
           ...waymarks.filter(w => ww?.byName.has(w.tile)).map(w => { const o = ww!.offsetOf(w.tile); return { x: w.x + o.x, z: w.z + o.z, color: '#6fd3c4', title: 'your waymark' } }),
         ]
     marksRef.current = [...marksRef.current, ...questMarks(zone.kind === 'plot' ? 'ather' : zone.kind)]   // the journal's waymarks (pack.tsx); M67 s1b-2: the Glade has its own (the pool, Greg)
-  }, [zone, nearNodes, waymarks, journal, ww, net, standing, fsOn, gladeLayer])
+    markDrawn('compass', marksRef.current.some(m => (m as { glare?: boolean }).glare))   // M251 s2 probe
+  }, [zone, nearNodes, waymarks, journal, ww, net, standing, fsOn, gladeLayer, tg])
   // THE FIRST ERRAND (business/errand.ts, Magii + Alex 11-16): Greg hands the birth letter's gems; the journal points to
   // the school's runesmith, then the Enchant Temple in the Citadel (those waymarks light on the continent page)
   const birth = useBirth(), loadoutNow = useLoadout()
@@ -1594,7 +1603,7 @@ function AtherSliceGame() {
   }, [])
   const [given, setGiven] = useState(false)
   useEffect(() => setGiven(gemsGiven()), [])
-  const errandStage = fsOn ? 'none' as const : stageOf(birth, inv, loadoutNow, given)   // M146: no errand, gems or glove before First Steps is done
+  const errandStage = fsOn || tg.on ? 'none' as const : stageOf(birth, inv, loadoutNow, given)   // M146: no errand, gems or glove before First Steps is done
   const errandToHold = errandStage === 'smith' || errandStage === 'temple'   // M32 trail: the next step is through Rune Hold
   // M32 trail (hub 11-19): the way on to the runesmith is continuous. On the plot it is the gate; in the Wilds it is the Glade's
   // waymark stone (both open the fold map, which then opens on Rune Hold for an errand keeper); on the continent, the door.
@@ -1824,8 +1833,8 @@ function AtherSliceGame() {
       if (!open.length) { postEntries('ather-nodes', []); return }
       const p = poseRef.current
       const n = open.reduce((a, b) => (Math.hypot(b.x - p.x, b.z - p.z) < Math.hypot(a.x - p.x, a.z - p.z) ? b : a))
-      postEntries('ather-nodes', [{ id: 'ather-node', hand: 'keeper', title: `Clear the infected ${BIOME_NAME[n.biome].toLowerCase()} ground`,
-        note: `Grey has welled up at a node in the ${BIOME_NAME[n.biome]}. Its champion rises when you come close: break all three bars and the ground goes quiet for a while. ${nodes.length} node${nodes.length === 1 ? '' : 's'} infected in the Wilds.`,
+      postEntries('ather-nodes', [{ id: 'ather-node', hand: 'keeper', title: atherNodesTitle(BIOME_NAME[n.biome].toLowerCase()),   // SIGNED 11-28a § 2
+        note: atherNodesNote(BIOME_NAME[n.biome].toLowerCase(), nodes.length),
         where: { zone: 'wilds', x: n.x, z: n.z } }])
     }
     post(); const id = setInterval(post, 3000); return () => clearInterval(id)
@@ -1841,6 +1850,54 @@ function AtherSliceGame() {
     const post = () => postEntries('first-steps', fsOn ? firstStepsEntries(loadTut(), fsWorld.current()) : [])
     post(); const id = setInterval(post, 1000); return () => clearInterval(id)
   }, [allNodes, fsOn])
+  // ── M251 s2: THE TUTORIAL DIRECTOR. Twice a second: the current beat (tutorial-script.ts, read off the save + where you stand), and
+  // its ONE guide into shared/tut-guide.ts, which every guide reads. Also: the big one's 100 grey matter, the grimoire arrow's 8 s,
+  // and beat 24's walk into the garden. Nothing here says a word.
+  const mapSeen = useRef(false), cutWas = useRef(false), beat3At = useRef<number | null>(null)
+  useEffect(() => { if (cutWas.current && !cutOn) mapSeen.current = true; cutWas.current = cutOn }, [cutOn])
+  const tutPanel = useRef(panel); tutPanel.current = panel
+  useEffect(() => {
+    const spotOf = (tt: TutTarget | undefined, w: FirstStepsWorld) => {
+      if (!tt) return null
+      const g = (p: { x: number; z: number } | null) => (p ? { zone: 'glade' as const, x: p.x, z: p.z } : null), o = (p: { x: number; z: number } | null) => (p ? { zone: 'wilds' as const, x: p.x, z: p.z } : null)
+      switch (tt.at) {
+        case 'greg': return g(w.greg)
+        case 'gate': case 'garden': return g(w.gate)
+        case 'stop': return g(w.stops[tt.stop])
+        case 'stone': return o(w.stone)
+        case 'settlement': return o(settlerAt('chamomile'))
+        case 'bigone': return o(w.bigone)
+        default: return null
+      }
+    }
+    const tick = () => {
+      const t = loadTut(), zk = zoneRef.current
+      const c: TutCtx = { zone: zk === 'glade' || zk === 'wilds' || zk === 'plot' ? zk : 'other', cutscene: !!cut.active(), mapSeen: mapSeen.current, arrowDone: getArrows().done.includes('grimoire') }
+      if (t.garden === 'owed' && t.folded && zk === 'plot') { saveTut({ ...t, garden: 'done' }); return }   // beat 24: home
+      const b = currentBeat(t, c)
+      setBigOneNode(b && t.m70 !== 'down' && t.m70 !== 'thanked' ? (t.m70node ?? pickTarget(nodesRef0.current)?.id ?? null) : null)
+      if (!b) { setTutGuide(TUT_OFF); return }
+      // beat 3: the arrow at the grimoire's slot, 8 s of free play at most (Part B), then it retires for good
+      if (b.id === 'grimoire' && !tutPanel.current && !c.cutscene) { beat3At.current ??= Date.now(); if (Date.now() - beat3At.current > 8000) retireArrow('grimoire') } else beat3At.current = null
+      const gh = tutPanel.current || c.cutscene ? { kind: 'none' as const } : guideHere(b, c)   // a talk / panel / cutscene has the screen: no pointer behind it
+      setTutGuide({ on: true, beat: b.id, n: b.n, kind: gh.kind, spot: gh.kind === 'bang' || gh.kind === 'trail' ? spotOf(gh.target, fsWorld.current()) : null })
+    }
+    tick(); const id = setInterval(tick, 500); addEventListener(TUT_EVENT, tick)
+    return () => { clearInterval(id); removeEventListener(TUT_EVENT, tick); setTutGuide(TUT_OFF); setBigOneNode(null) }
+  }, [allNodes])   // eslint-disable-line react-hooks/exhaustive-deps
+  // ?tut=debug (owner or dev only): the beat now, jump to a beat (the save as it stands when that beat begins), reset
+  const isOwner = useIsOwner()
+  const [tutDebug, setTutDebug] = useState(false)
+  useEffect(() => { setTutDebug(new URLSearchParams(location.search).get('tut') === 'debug') }, [])
+  const tutJump = (id: string) => {
+    const s = seedTutAt(id); if (!s) return
+    const n = SCRIPT.find(b => b.id === id)!.n
+    if (n > 3) retireArrow('grimoire')
+    mapSeen.current = n > 5
+    saveTut(n >= 20 && s.m70 === 'open' ? { ...s, m70node: pickTarget(nodesRef0.current)?.id ?? null } : s)
+    setPanel(null)
+  }
+  useEffect(() => { if (tutDebug && (isOwner || process.env.NODE_ENV !== 'production')) (window as unknown as { __tutJump?: unknown }).__tutJump = tutJump })   // the check's handle on the strip's own jump
   // M70 s1: Lamps Out in the journal (signed quest-log lines; re-read every 3 s, the tutorial save moves in talks and fights)
   useEffect(() => {
     const post = () => {
@@ -1950,6 +2007,7 @@ function AtherSliceGame() {
             if (t?.kind === 'greg') openGreg(); else if (t?.kind === 'friend') openFriend(t.f as GardenFriend); else if (t?.kind === 'fennel') gFennel.open(); else if (t?.kind === 'folk') openGladeFolk(u.ref!)
           }
         }
+        else if (n.kind === 'gate' && zone.kind === 'glade' && tutGuide().on) leaveGlade()   // M251 s2 (Alex 11-28): in the tutorial the gate goes STRAIGHT to the Wilds
         else setPanel({ kind: 'map', view: 'ather', travel: true })   // Alex 11-20: the map opens on the side you stand on (the Ather here); an errand keeper's Rune Hold goal waits one Tab away
         return
       }
@@ -1987,6 +2045,16 @@ function AtherSliceGame() {
   ]
   return (
     <div style={{ position: 'fixed', inset: 0, background: '#bcd6e6' }}>
+      {tutDebug && (isOwner || process.env.NODE_ENV !== 'production') && (
+        <div data-tut-debug style={{ position: 'fixed', top: 4, left: '50%', transform: 'translateX(-50%)', zIndex: 90, background: 'rgba(20,14,8,.85)', color: '#f3e3c3', font: '12px monospace', padding: '4px 8px', borderRadius: 6, display: 'flex', gap: 6, alignItems: 'center', maxWidth: 'calc(100vw - 32px)', flexWrap: 'wrap' }}>
+          <span data-tut-beat={tg.beat ?? ''}>{tg.on ? `beat ${tg.n} ${tg.beat} · ${tg.kind}` : 'tutorial off'}</span>
+          <select data-tut-jump aria-label="jump to beat" value="" onChange={e => { if (e.target.value) tutJump(e.target.value) }}>
+            <option value="">jump to beat</option>
+            {SCRIPT.map(b => <option key={b.id} value={b.id}>{b.n} {b.id}</option>)}
+          </select>
+          <button type="button" data-tut-reset onClick={() => { saveTut(freshTut()); mapSeen.current = false; setPanel(null) }}>reset tutorial</button>
+        </div>
+      )}
       <Canvas
         camera={{ fov: 75, near: 0.05, far: 900, position: [HOME_LANDING.x, 3, HOME_LANDING.z] }}
         onClick={(e) => { if (!panel && !isTouch && !isBuilding()) (e.target as HTMLCanvasElement).requestPointerLock?.() }}

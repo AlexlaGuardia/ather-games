@@ -8,6 +8,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { getJournal, type Zone } from './shared/journal'
 import { BANG_Y, bangScale, bangSpot } from './shared/quest-bang'
+import { markDrawn, tutGuide } from './shared/tut-guide'   // BETA M251 s2: the director says where (and whether)
 
 export function QuestBang({ zone, ground }: { zone: Zone; ground: (x: number, z: number) => number }) {
   const g = useRef<THREE.Group>(null)
@@ -25,7 +26,10 @@ export function QuestBang({ zone, ground }: { zone: Zone; ground: (x: number, z:
   }), [])
   useFrame(({ clock }) => {
     const o = g.current; if (!o) return
-    const at = bangSpot(getJournal().entries, zone)
+    // M251 s2: while the tutorial's script runs, the '!' stands only on a bang / trail beat, over the director's spot in this zone
+    const tg = tutGuide()
+    const at = tg.on ? ((tg.kind === 'bang' || tg.kind === 'trail') && tg.spot?.zone === zone ? tg.spot : null) : bangSpot(getJournal().entries, zone)
+    markDrawn('bang', !!at)
     const w = window as unknown as { __questBang?: unknown }
     if (!at) { o.visible = false; w.__questBang = { on: false, zone }; return }
     const t = clock.elapsedTime, dist = Math.hypot(at.x - camera.position.x, at.z - camera.position.z), s = bangScale(dist)
