@@ -19,7 +19,7 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
 const ONLY = flag('--only', '').split(',').filter(Boolean).map(Number)
 const AW = GALLERY.filter(r => r.aw && (!ONLY.length || ONLY.includes(r.num)))
-/* +4 Noctix, sheet 26 */ ok(GALLERY.filter(r => r.aw).length === 116, `116 awakened rows in the roster (${GALLERY.filter(r => r.aw).map(r => `#${r.num} ${r.name}`).join(', ')})`)
+/* +4 Noctix, sheet 26; +4 Tidari, sheet 24 */ ok(GALLERY.filter(r => r.aw).length === 120, `120 awakened rows in the roster (${GALLERY.filter(r => r.aw).map(r => `#${r.num} ${r.name}`).join(', ')})`)
 const br = await puppeteer.launch({ protocolTimeout: 900000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 try {
   const errs: string[] = []
@@ -144,7 +144,7 @@ try {
         ok(lo > 1.0, `#${row.num} ${c}: in the air, lowest body / aura vertex ${lo.toFixed(3)} glb (> 1.0)`)
       }
     }
-    if (['lumarkor', 'lumarelle', 'lumaris', 'sylun', 'voltarok', 'voltarelle', 'fulvex', 'voltareth', 'geothar', 'obsidaya', 'obsidis', 'obsidmyr'].includes(look)) {   // sheet 19 + 22 + 23: Lumari's + Voltari's + Obsidari's four HOVER like them: the Hovari line's hover rig, every clip (body + aura) up in the air
+    if (['lumarkor', 'lumarelle', 'lumaris', 'sylun', 'voltarok', 'voltarelle', 'fulvex', 'voltareth', 'geothar', 'obsidaya', 'obsidis', 'obsidmyr', 'tidarok', 'nimbelle', 'tidarvex', 'tidareth'].includes(look)) {   // sheet 19 + 22 + 23 + 24: Lumari's + Voltari's + Obsidari's + Tidari's four HOVER like them: the Hovari line's hover rig, every clip (body + aura) up in the air
       const s1 = await sample('idle', 2, 100), names = s1?.names ?? []
       ok(['b_hover', 'b_arm_l', 'b_hand_r', 'b_tip_l', 'b_fan_l', 'b_lids'].every(x => names.includes(x)) && !names.some(x => /^b_(leg|shin|fl|fr|hl|hr)_/.test(x)), `#${row.num} on the Hovari hover rig (${names.length} bones, b_hover + wing chain, no walking legs)`)
       for (const c of ['idle', 'walk', 'run', 'sit', 'lie']) {
