@@ -27,6 +27,7 @@
 // ⚠ Built from the Carved Hearth kit (ui/hearth-hud*.tsx, Alex's Full-hearth pick 09-23). Change a LOOK there; change
 // an ARRANGEMENT here. Never fork either into a page.
 
+import { CutsceneOverlay, type CutsceneHudProps } from './cutscene-overlay'   // M251 s3a
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { HearthHudLayer, hudMapBox, Corner, toolReadout, type ToolFamily } from '../../ui/hearth-hud-layer'
 import { HearthCompass, compassWidth, HearthHotbar, HearthVitals, HearthClock, HudPlate, WELL, useHudSize, type CompassMark, type CompassPose } from '../../ui/hearth-hud'
@@ -244,7 +245,7 @@ function FirstArrow({ entries, sel, show, phone }: { entries: readonly (HotbarEn
   )
 }
 
-export function GameHud({ size, pose, marks, vitals, mana, tools, skills, entries, sel, onSelect, onEquip, casts, dimmed, input, fight, minimap, status = [], prompts = [] }: {
+export function GameHud({ size, pose, marks, vitals, mana, tools, skills, entries, sel, onSelect, onEquip, casts, dimmed, input, fight, minimap, status = [], prompts = [], cutscene }: {
   size: HudSize
   pose: React.RefObject<CompassPose | null>
   marks?: React.RefObject<readonly CompassMark[]>
@@ -271,6 +272,8 @@ export function GameHud({ size, pose, marks, vitals, mana, tools, skills, entrie
   status?: readonly Status[]
   /** BETA M218: the world prompts for right now (E verbs, refusals); the template places them off the centre. [] = none */
   prompts?: readonly HudPromptLine[]
+  /** BETA M251 s3a: the running cutscene (cutscene-overlay.tsx useCutscene + the page's panels and words); it covers the HUD */
+  cutscene?: CutsceneHudProps
 }) {
   // M184: the server (no save) draws the three dials EMPTY, and so does the first client render; a page that does not hold
   // the tools itself (the continent) gets the keeper's own after mount, so a newborn sees the same empty dials there
@@ -391,6 +394,7 @@ export function GameHud({ size, pose, marks, vitals, mana, tools, skills, entrie
           ? <Messages align="left" style={{ left: 'max(16px, env(safe-area-inset-left))', top: 12, maxWidth: phoneCompassX - compassWidth('phone') / 2 - 16 - 12 }} />
           : <Messages align="center" style={{ left: '50%', transform: 'translateX(-50%)', top: PHONE_ROW_TOP + 48 }} />}
         <HudPrompts lines={allPrompts} size={size} vw={vw} vh={vh} />
+        {cutscene && <CutsceneOverlay {...cutscene} />}
       </div>
     )
   }
@@ -414,6 +418,7 @@ export function GameHud({ size, pose, marks, vitals, mana, tools, skills, entrie
       {picked && T.current && <ToolPanelView panel={toolPanel(T.current, picked)} phone={false} onClose={closePanel} />}
       {casts && <CastPlates casts={casts} />}
       <HudPrompts lines={allPrompts} size={size} vw={vw} vh={vh} />
+      {cutscene && <CutsceneOverlay {...cutscene} />}
     </div>
   )
 }

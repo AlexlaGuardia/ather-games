@@ -19,7 +19,9 @@ const cache = new WeakMap<object, GregArea>()
 const NO_WAYMARKS: never[] = []   // one array, so the map's per-tile cache holds across the ripple
 let blank: Fog | null = null   // the newborn's fog: nothing walked (display only, never the keeper's)
 
-export function GregWildsMap({ stage, world, tileOff }: { stage: GregMapStage; world: WildsWorld; tileOff: { x: number; z: number } }) {
+export function GregWildsMap({ stage, world, tileOff, full }: { stage: GregMapStage; world: WildsWorld; tileOff: { x: number; z: number }
+  /** M251 s3a: drawn full screen by Greg's map cutscene (greg-map-cutscene.ts), not in a talk's panel slot */
+  full?: boolean }) {
   const area = useMemo(() => { let a = cache.get(world.index); if (!a) { a = buildGregArea(world.index.tiles, world.index.tileM); cache.set(world.index, a) } return a }, [world])
   // the ripple: zones turn one rank at a time from the moment this stage shows (a timer, not rAF: it must run in a hidden tab too)
   const [turned, setTurned] = useState(turnedAt(stage, area.n))
@@ -42,9 +44,9 @@ export function GregWildsMap({ stage, world, tileOff }: { stage: GregMapStage; w
     <AreaView world={world} regionsByTile={regionsByTile} cx={area.cx} cz={area.cz} fog={f} tileOff={tileOff} waymarks={NO_WAYMARKS} />
   )
   return (
-    <div data-greg-map={stage} data-greg-turned={turned} data-greg-zones={area.n} data-greg-hollow={hollow} data-greg-clear={dark ? 0 : area.n - hollow}
+    <div data-greg-map={stage} data-greg-map-full={full ? '1' : undefined} data-greg-turned={turned} data-greg-zones={area.n} data-greg-hollow={hollow} data-greg-clear={dark ? 0 : area.n - hollow}
       style={{ background: 'rgba(20,22,26,.82)', borderRadius: 10, padding: 6, boxShadow: '0 4px 14px rgba(0,0,0,.35)' }}>
-      <div data-greg-map-view style={{ position: 'relative', width: 'min(100%, 34vh)', aspectRatio: '1', margin: '0 auto', borderRadius: 6, overflow: 'hidden', background: '#334' }}>
+      <div data-greg-map-view style={{ position: 'relative', width: full ? 'min(calc(100vw - 44px), 52vh)' : 'min(100%, 34vh)', aspectRatio: '1', margin: '0 auto', borderRadius: 6, overflow: 'hidden', background: '#334' }}>
         {view(under, null)}
         {over && fog && (
           <div data-greg-dark={up ? '1' : '0'} style={{ position: 'absolute', inset: 0, opacity: up ? 1 : 0, transition: `opacity ${FADE_MS}ms ease-in` }}>

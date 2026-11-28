@@ -125,7 +125,12 @@ import { tourStops, giveGloveWord, TABLE_STOP, TABLE_KEEPER, GLOVE_GIVE, TOUR_NE
 import { GregModel } from '../shared/greg-model'
 import { getLoadout, setLoadout } from '../shared/loadout'
 import { TalkBubble, TalkChoices, type TalkNode } from '../shared/npc-talk'
-import { withGregMap } from './greg-wilds-map'   // M236: Greg's Wilds talk plays the map
+import { withGregMap, GregWildsMap } from './greg-wilds-map'   // M236: Greg's Wilds talk plays the map
+import { gregMapCutscene, GREG_MAP_PANEL } from './greg-map-cutscene'   // M251 s3a: ...as a cutscene
+import { useCutscene } from '../shared/cutscene-overlay'
+import { heardWilds } from './glade-tutorial'
+import { ANSWERS } from './greg-talk'
+import type { GregMapStage } from './greg-map'
 import { gemsGiven, markGemsGiven, stageOf, gregsGems, errandEntries, birthSeat } from '../business/errand'
 import { skillPointerEntries } from '../business/skill-pointers'
 import { SEATS } from '../business/letters'
@@ -450,7 +455,8 @@ function AtherSliceGame() {
   const building = useBuildMode()
   useBuildKeys(isPlacing)
   useOptionsKeys(panel !== null || birthUp || building)
-  useEffect(() => { frozen.current = panel !== null || optionsOpen || birthUp || building || !!tour?.talk }, [panel, optionsOpen, birthUp, building, tour])
+  const [cutOn, setCutOn] = useState(false)   // M251 s3a: a cutscene holds the input (useCutscene below)
+  useEffect(() => { frozen.current = panel !== null || optionsOpen || birthUp || building || !!tour?.talk || cutOn }, [panel, optionsOpen, birthUp, building, tour, cutOn])
   // panels are clicked, so they free the mouse; closing one takes the camera back (shared/menu-lock.ts)
   const canvasEl = useRef<HTMLCanvasElement | null>(null)
   const getCanvas = useCallback(() => canvasEl.current, [])
@@ -1650,7 +1656,11 @@ function AtherSliceGame() {
     if (talkStep < 0) return null
     if (tut && tutC) return withGregMap(tutNode(tut, tutC, {
       set: setTut,
-      go: c => { setTutC(c); if (!c) setPanel(null) },
+      go: c => {
+        // M251 s3a: "The Wilds?" plays Greg's map as a cutscene (his talk closes under it); s2's director will start it by id
+        if (c && c.b === 'wilds' && c.i === 0 && !cut.active()) { setTutC(null); setPanel(null); cut.start(gregMapCutscene(() => { const t0 = loadTut(), t1 = heardWilds(t0); if (t1 !== t0) setTut(t1) })); return }
+        setTutC(c); if (!c) setPanel(null)
+      },
       grimoire: () => {
         const g = grimoireGift(tut.gifts.includes('grimoire'), ownsPedestal())
         if (!g.record) return true
@@ -1748,6 +1758,16 @@ function AtherSliceGame() {
   const friendAt = friendC ? gladeTalkerAt(friendC.f) : null
   const friendHead = friendAt && zone.kind === 'glade' ? { x: friendAt.x, y: gladeZoneGround(friendAt.x, friendAt.z) + (friendC && isGuideId(friendC.f) ? MOGLIN_HEIGHT.chibi : 1.75), z: friendAt.z } : null
   const talkFocus = useRef<{ x: number; y: number; z: number } | null>(null)
+  // M251 s3a: cutscenes (shared/cutscene.ts). hold = the same freeze a panel gives (walker, camera, pad, hotbar); a camera step
+  // borrows the talk focus and hands back whatever it held before
+  const camWas = useRef<{ v: typeof talkFocus.current } | null>(null)
+  const cut = useCutscene({
+    hold: on => { setCutOn(on); if (on) frozen.current = true },
+    camera: p => { if (p) { camWas.current ??= { v: talkFocus.current }; talkFocus.current = p } else if (camWas.current) { talkFocus.current = camWas.current.v; camWas.current = null } },
+  })
+  const cutPanels = useMemo(() => ({
+    [GREG_MAP_PANEL]: (pr: Readonly<Record<string, unknown>>) => (ww ? <GregWildsMap stage={pr.stage as GregMapStage} world={ww} tileOff={tileOff} full /> : null),
+  }), [ww, tileOff])
   // M32 (Magii 944ad1d): Greg lights the starter glove with the birth's ruled word, only while its seat is empty
   function lightGlove() {
     const r = giveGloveWord(getLoadout(), birth); if (!r) return
@@ -2048,7 +2068,8 @@ function AtherSliceGame() {
       <GameHud size={hudSize} pose={poseRef} marks={marksRef} vitals={vitalsRef} mana={manaRef} entries={hotbar} sel={litSlot(stance, inv)} onSelect={i => setStance(st => selectSlot(st, i, getInv()))} onEquip={i => setStance(st => equipSlot(st, i, getInv()))} tools={toolsRef} skills={skillsRef} casts={castHud}
         // never dimmed in the Ather (Alex 11-17: 'the hotbar stays greyed out and doesnt highlight'): the plot uses the bar now
         // (Keepstones, furniture, bait), and HearthHotbar drops the selected slot's light while dimmed (selected = i === sel && !dimmed)
-        dimmed={false} input={!panel && !fade && !optionsOpen && !building} fight={!!chud?.champ}
+        dimmed={false} input={!panel && !fade && !optionsOpen && !building && !cutOn} fight={!!chud?.champ}
+        cutscene={cut.view ? { view: cut.view, panels: cutPanels, next: cut.next, skip: cut.skip, words: { more: ANSWERS.more, done: ANSWERS.bye, skip: 'Skip' }, phone: hudSize === 'phone' } : undefined}
         minimap={ww && zone.kind !== 'glade' && <AtherMiniMap size={hudSize} zone={zone.kind} world={ww} wrev={wrev} fog={fog} tileOff={tileOff} pose={poseRef} waymarks={waymarks} regionsByTile={regionsByTile} cluster={cl.frame}
           owned={owned} onExpand={() => setPanel({ kind: 'map', view: 'ather', travel: false })} quest={fsOn} />}
         status={[
@@ -2131,7 +2152,7 @@ function AtherSliceGame() {
       {isTouch && !panel && !building && (
         <TouchControls showFire={zone.kind === 'wilds'} actions={touchActions} holds={SKIN_HOLDS} />
       )}
-      <PadBridge menuOpen={panel !== null || optionsOpen || birthUp || building || !!tour?.talk} />
+      <PadBridge menuOpen={panel !== null || optionsOpen || birthUp || building || !!tour?.talk || cutOn} />
       <BoopLayer stowed={() => stanceRef.current.kind === 'stowed'} holding={() => stanceRef.current.kind === 'item'} pose={() => poseRef.current} />{/* M232: R2 / right-click punch, the boop */}
       {/* M179: the card closes on the CLICK, not on pointerdown: closing on pointerdown let the tap's click land on the pill
           under it (E · use at the waymark opened the fold map, gun-fit-check phone leg, 11-25) */}

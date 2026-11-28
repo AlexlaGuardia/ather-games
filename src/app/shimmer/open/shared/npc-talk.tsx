@@ -23,17 +23,25 @@ export function TalkBubble({ at, name, line, scene }: { at: [number, number, num
   useEffect(() => { const tok = setTalkAt(ax, az); return () => clearTalkAt(tok) }, [ax, az])
   return (
     <Html position={at} center zIndexRange={[40, 0]} style={{ pointerEvents: 'none' }}>
-      <div data-talk-bubble style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', transform: 'translateY(-50%)' }}>
-        <div style={{ position: 'relative', maxWidth: 'min(300px, 72vw)', width: 'max-content', padding: '9px 13px', borderRadius: 14,
-          background: 'rgba(250,244,232,.96)', color: '#2a2320', font: '500 14px/1.45 system-ui', boxShadow: '0 4px 14px rgba(0,0,0,.35)' }}>
-          {scene && <div data-talk-scene style={{ fontStyle: 'italic', opacity: 0.72, fontSize: 13, marginBottom: line ? 5 : 0 }}>{scene}</div>}
-          {line}
-          <div style={{ position: 'absolute', left: '50%', bottom: -7, marginLeft: -7, width: 14, height: 14, transform: 'rotate(45deg)', background: 'rgba(250,244,232,.96)' }} />
-        </div>
-        <div data-talk-name style={{ marginTop: 10, padding: '2px 9px', borderRadius: 6, background: 'rgba(20,22,26,.72)', color: '#f3e3c3',
-          font: '700 11px system-ui', letterSpacing: '0.16em', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>{name}</div>
-      </div>
+      <TalkBox name={name} line={line} scene={scene} />
     </Html>
+  )
+}
+
+/** The talk box itself (the bubble with the speaker's name plate under it): drawn over an NPC's head by TalkBubble, and on the
+ *  HUD by a cutscene (M251 s3a, cutscene-overlay.tsx), so a cutscene's lines are this same box, never a new look. */
+export function TalkBox({ name, line, scene }: { name: string; line: string; scene?: string }) {
+  return (
+    <div data-talk-bubble style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', transform: 'translateY(-50%)' }}>
+      <div style={{ position: 'relative', maxWidth: 'min(300px, 72vw)', width: 'max-content', padding: '9px 13px', borderRadius: 14,
+        background: 'rgba(250,244,232,.96)', color: '#2a2320', font: '500 14px/1.45 system-ui', boxShadow: '0 4px 14px rgba(0,0,0,.35)' }}>
+        {scene && <div data-talk-scene style={{ fontStyle: 'italic', opacity: 0.72, fontSize: 13, marginBottom: line ? 5 : 0 }}>{scene}</div>}
+        {line}
+        <div style={{ position: 'absolute', left: '50%', bottom: -7, marginLeft: -7, width: 14, height: 14, transform: 'rotate(45deg)', background: 'rgba(250,244,232,.96)' }} />
+      </div>
+      <div data-talk-name style={{ marginTop: 10, padding: '2px 9px', borderRadius: 6, background: 'rgba(20,22,26,.72)', color: '#f3e3c3',
+        font: '700 11px system-ui', letterSpacing: '0.16em', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>{name}</div>
+    </div>
   )
 }
 
