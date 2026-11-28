@@ -12,7 +12,8 @@ import type { TalkNode } from '../shared/npc-talk'
 import { HearthFrame, H } from '../../ui/hearth'
 import { StatRadar } from './moglin-card-view'
 import { SpiritAvatar } from './spirit-model'
-import { spiritModelFor } from './spirit-models'
+import { keeperSpiritLook } from './spirit-keeper-look'   // M255: her panel shows her form (was the species' base beside her meal bar)
+import { useOwnerFlag } from './use-owner-flag'
 import { spiritSheet } from './spirit-sheet'
 import { TRAIN_UI } from './training-lines'   // M129: the SIGNED words (batch 11-24b)
 import { GROWTH_LABEL } from './spirit-growth'   // M118 s1: the growth bar's label
@@ -118,7 +119,7 @@ export function feedSpirit(id: string, sp: Parameters<typeof feedDish>[1], mid: 
 export function SpiritPanel({ sp, id, phone, onClose }: { sp: Parameters<typeof spiritSheet>[0]; /** M110: her planter id (the stat record) */ id?: string; phone: boolean; onClose: () => void }) {
   const [statsV, setStatsV] = useState(0)
   useEffect(() => subscribeStats(() => setStatsV(v => v + 1)), [])   // M110 s1: a play while the panel is open shows at once
-  const sheet = useMemo(() => spiritSheet(sp, id ? loadStats()[id] : undefined), [sp, id, statsV]), look = spiritModelFor(sp)
+  const sheet = useMemo(() => spiritSheet(sp, id ? loadStats()[id] : undefined), [sp, id, statsV])
   // M118 s2: her training pool, the plot's training pieces, which the keeper lets her use, and what one play there WILL spend
   const [asgV, setAsgV] = useState(0)
   useEffect(() => subscribeAssign(() => setAsgV(v => v + 1)), [])
@@ -130,7 +131,7 @@ export function SpiritPanel({ sp, id, phone, onClose }: { sp: Parameters<typeof 
   }, [sp, id, statsV, asgV])
   // M201: her second form: the bar each element's form asks of her stat (live record), and why she is not evolving
   // M204: her pot carries her element + her meal bar (infusions.ts); the bar's counts are what the form gate reads
-  const pot = useBook().pots[id ?? ''], inv = useInv(), meals = mealsOf(pot)
+  const pot = useBook().pots[id ?? ''], inv = useInv(), meals = mealsOf(pot), owner = useOwnerFlag(), look = keeperSpiritLook(sp, pot, owner)
   const form = useMemo(() => secondFormView(sp, id ? loadStats()[id] : undefined, pot?.element ?? 'base', mealCounts(mealsOf(pot))), [sp, id, statsV, pot])
   // M204: meals already in when her stat reached the bar (training, growth): she takes her form as the panel opens
   useEffect(() => {

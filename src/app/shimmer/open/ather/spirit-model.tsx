@@ -370,7 +370,7 @@ function Turntable({ children }: { children: ReactNode }) {
 export function SpiritAvatar({ sp, look, size, meals }: { sp: Species; look: SpiritLook; size: number; /** M204 s2: her bar = her accent */ meals?: readonly unknown[] }) {
   const L = rigLook(sp, look, useSpiritRig()), h = L.h, far = L.rig?.avatar.far ?? 1   // M132 s2: rigged she is long (tail behind), so the camera stands back
   return (
-    <div data-spirit-avatar={sp} data-spirit-accent={accentOf(meals)?.hex ?? ''} style={{ width: size, height: size, borderRadius: 12, overflow: 'hidden', flex: 'none',
+    <div data-spirit-avatar={sp} data-spirit-look={L.name} data-spirit-accent={accentOf(meals)?.hex ?? ''} style={{ width: size, height: size, borderRadius: 12, overflow: 'hidden', flex: 'none',
       background: 'radial-gradient(circle at 50% 42%, rgba(255,236,190,.55), rgba(58,39,22,.18) 72%)' }}>
       <Canvas key={L.url} dpr={[1, 1.5]} frameloop="always" gl={{ antialias: true, alpha: true }} camera={{ position: [0, h * 0.7 * far, h * 2.4 * far], fov: 32 }}
         onCreated={({ camera }) => camera.lookAt(0, h * 0.45, 0)}>

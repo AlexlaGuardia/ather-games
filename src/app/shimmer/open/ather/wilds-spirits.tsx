@@ -11,7 +11,9 @@ import { bodyRadius } from './obstacles'
 import { structFree, type Terrain } from './combat'
 import { followIds, spiritLive, subscribeFollow } from './spirit-follow'
 import { speciesOf } from './spirit-seeds'
-import { spiritModelFor, type SpiritLook } from './spirit-models'
+import type { SpiritLook } from './spirit-models'
+import { keeperSpiritLook } from './spirit-keeper-look'   // M255: her form walks out with her (was the species' base)
+import { useOwnerFlag } from './use-owner-flag'
 import { SpiritOnPlanter } from './spirit-model'
 import { useBook } from './spirit-panels'
 import { formationSlot } from '../shared/follow-formation'
@@ -26,9 +28,9 @@ const LOST = 30   // m: left this far behind (a waymark, a fall) she is set down
 type Pose = { x: number; z: number; yaw: number }
 
 export function WildsSpirits({ T, keeper }: { T: Terrain; keeper: React.MutableRefObject<Pose> }) {
-  const ids = useSyncExternalStore(subscribeFollow, followIds, () => EMPTY), b = useBook()
+  const ids = useSyncExternalStore(subscribeFollow, followIds, () => EMPTY), b = useBook(), owner = useOwnerFlag()
   return <>{ids.map(id => { const p = b.pots[id]; if (!p?.bloomed) return null
-    const sp = speciesOf(p.seed), look = spiritModelFor(sp)
+    const sp = speciesOf(p.seed), look = keeperSpiritLook(sp, p, owner)
     return look && sp ? <Walker key={id} id={id} sp={sp} look={look} T={T} keeper={keeper} /> : null   // no 3D model yet (the gold orb): she stays home, as on the plot
   })}</>
 }
