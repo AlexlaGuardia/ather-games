@@ -148,6 +148,8 @@ try {
     C.answerOffer(k.id, cid, q, true, 0, 0)
   }
   ok(C.getCluster(KA.id)?.members.length === 4, 'four keepers stand in it')
+  // M262: A's world sees its cluster gain keepers: the merge load screen + home closes the panel; let it lift, open the stone again
+  await sleep(8000); await poll(async () => !(await A.$('[data-cluster-merge]')), 20000); await openStone(A)
   ok(await waitCard(A, c => members(c).length === 4 && c.full && !c.inv, 20000), `A's card: four member seats, 'All four seats are taken', no '+ inv' (${JSON.stringify(await card(A))})`)
   const refused = await A.evaluate(async (n: string) => {
     const r: string[] = []
