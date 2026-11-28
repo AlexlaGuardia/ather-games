@@ -45,8 +45,14 @@ export function setKeeperAt(x: number, z: number, yaw: number, feet?: number, gr
 
 export type LiveSpirit = { id: string; sp: Species; x: number; y: number; z: number; h: number; at: number }
 export const spiritLive = new Map<string, LiveSpirit>()
-/** the spirits drawn in the last half second (an unmounted one drops out on its own) */
-export const liveSpirits = (now = Date.now()) => [...spiritLive.values()].filter(s => now - s.at < 500)
+/** How old a spirit's last drawn frame may be and still count as drawn. An unmounted spirit is deleted outright (spirit-model's
+ *  cleanup), so this only has to outlast the slowest real frame. The E pick runs in the walker's tick, BEFORE the spirits' own
+ *  frame, so it always reads her from the frame before: at the old 500 ms, any frame slower than half a second (a big desktop
+ *  window on a weak GPU, a load hitch; 2.3 to 5.4 s per frame measured in a 1440 headless run, 11-28) dropped every spirit from
+ *  the pick, and E on the spirit you look at opened nothing. */
+export const LIVE_MS = 8000
+/** the spirits drawn lately (an unmounted one is deleted on unmount) */
+export const liveSpirits = (now = Date.now()) => [...spiritLive.values()].filter(s => now - s.at < LIVE_MS)
 
 /** M126 s4: the E pick's radius = her body's (long as well as tall), so a low long body is as easy to press E on as a tall one */
 export const spiritPickR = (sp: Species, h: number) => Math.max(0.25, h * 0.6, bodyRadius(GROWN[sp] ?? { height: h }))
