@@ -9,9 +9,11 @@ const ok = (c: boolean, m: string) => { if (c) pass++; else { fail++; console.lo
 // the reach each gun had before M177 (m): what the character panel shows, and what a cast's bolt range reads
 const REACH: Record<string, number> = { repeater: 72, spitter: 61.2, backbone: 92, roar: 20.9, lance: 129.6, 'charred-rifle': 154 }
 const BEFORE: Record<string, number> = { repeater: 40, spitter: 34, backbone: 46, roar: 38, lance: 54, 'charred-rifle': 70 }
+// M265 (Alex 11-28 17:0x, keeping the Charred Rifle at 107 m/s: '~100 is where most guns will be'): its floor is 100 m/s, not 1.7x its 70
+const FLOOR_CHARRED = 100
 for (const g of RANGE_GUNS) {
   ok(g.id in M177_SPEED && g.id in ROUND_LOOK, `${g.id}: has an M177 speed and look`)
-  ok(g.projSpeed === (M265_STATS[g.id]?.projSpeed ?? M177_SPEED[g.id]) && g.projSpeed >= BEFORE[g.id] * 1.7,   // M265: Alex's bench round speeds over M177's
+  ok(g.projSpeed === (M265_STATS[g.id]?.projSpeed ?? M177_SPEED[g.id]) && g.projSpeed >= (g.id === 'charred-rifle' ? FLOOR_CHARRED : BEFORE[g.id] * 1.7),   // M265: Alex's bench round speeds over M177's
      `${g.id}: flies ${g.projSpeed} m/s (before ${BEFORE[g.id]})`)
   ok(Math.abs(g.projSpeed * g.projLife - REACH[g.id]) < 1e-6, `${g.id}: reach kept ${(g.projSpeed * g.projLife).toFixed(2)} m (was ${REACH[g.id]})`)
   const L = ROUND_LOOK[g.id]

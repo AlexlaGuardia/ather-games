@@ -47,7 +47,9 @@ const bb = gun('backbone')
 ok(gr.fireCd > firedGun(bb).burstGap && gr.damage > BACKBONE_DAMAGE * 1.2, 'Grinder: slower than the Backbone fires inside a burst, more per bullet')
 const band = RANGE_GUNS.map(heldDps), lo = Math.min(...band), hi = Math.max(...band), gd = heldDps(GRINDER_GUN)
 ok(gd >= lo && gd <= hi, `Grinder DPS held ${gd.toFixed(1)} inside the range's band ${lo.toFixed(1)}..${hi.toFixed(1)}`)
-ok(gd > heldDps(bb), `Grinder out-damages the Backbone held (${gd.toFixed(1)} vs ${heldDps(bb).toFixed(1)})`)
+// M265 (Alex 11-28 17:0x): the band is damage PER CLIP as fired (was DPS held, where the 4-round Backbone burst out-paces it)
+const perClip = (g: typeof gr) => g.damage * g.pellets * g.clip, fb = firedGun(bb)
+ok(perClip(gr) > perClip(fb), `Grinder out-damages the Backbone per clip as fired (${perClip(gr).toFixed(0)} vs ${perClip(fb).toFixed(0)})`)
 ok(BENCH_GUNS.some(g => g.id === 'twins' && g.pellets > 1), 'the Twins are on the bench (their sim row)')
 
 // ── (1) the gameplay dials ──
