@@ -102,6 +102,11 @@ type PlotPiece = { id: string; item: string; x: number; z: number; q?: number; o
 export function bodyRadius(size: { height: number; length?: number }): number {
   return Math.max(0.15, size.length !== undefined ? size.length / 2 : size.height * 0.6)
 }
+/** M259 s3: a spirit's footprint radius at the height she is DRAWN (`h`, an awakened form is two or three times her species'
+ *  grown size): the grown radius scaled up with her, never down */
+export function formRadius(size: { height: number; length?: number }, h: number): number {
+  return bodyRadius(size) * Math.max(1, h / Math.max(0.05, size.height))
+}
 /** pieces that are ground, not things: she walks on them */
 const isGround = (item: string) => item.includes('_slab') || item === 'lift'
 /** a w x d rect at local (lx, lz) of a piece at (x, z) turned q quarter-turns, as its xz bounds */

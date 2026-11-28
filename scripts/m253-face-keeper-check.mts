@@ -5,10 +5,12 @@
 // (ather.spiritFollow.v1), no Mana'mal. Hooks: __ather.tp (moves + turns the keeper), __formation (read-only probe,
 // shared/follow-formation.ts: keeper, where each spirit stands, which way each faces (yaw, +z at 0), facing = the check-out mode).
 //  1. Boot: the formation holds the 3 spirits.
-//  2. Walk 4 m, stop 3 s: they stand behind her, NOT looking at her (out-facing, > 60 deg off her).
-//  3. She turns round in place (yaw + pi): facing; 0.5 s later each spirit's forward points at her within 15 deg.
+//  2. Walk 4 m, stop, turn her BACK to the spirits (M259: they roam round her on their own spots, so "behind" is read off where
+//     they stand, not assumed): NOT looking at her (out-facing, > 60 deg off her).
+//  3. She turns in place to face them (towards the spirits' middle): facing; 0.5 s later each spirit's forward points at her within 15 deg.
 //  4. Held: 2 s later still within 15 deg.
-//  5. She turns away: facing off, they look out again (> 60 deg off); she walks 4 m and all three follow (within 4 m of her).
+//  5. She turns away: facing off, they look out again (> 60 deg off); she walks 4 m and all three keep with her (M259 s2: within the
+//     30 m roam max and never on her, > 1.2 m; was within 4 m, the M126 heel).
 //  6. 0 page errors.
 //   npx tsx scripts/m253-face-keeper-check.mts [--url https://ather.games] [--out dir]
 import puppeteer from 'puppeteer-core'
@@ -74,14 +76,18 @@ try {
   ok(!!f0 && spirits(f0).length === 3 && spirits(f0).every(id => f0!.yaw?.[id] !== undefined), `1. the formation holds the 3 spirits, each with a facing (${f0 ? spirits(f0).join(',') : 'none'}; yaw probe ${f0?.yaw ? 'present' : 'MISSING'})`)
 
   // 2. walk 4 m (-z, facing -z), stop: behind her, looking out
-  await walk({ x: K.x, z: K.z - 4 }, 0); const f2 = (await hold(4000))!
+  /** M259: the yaw whose forward (-sin, -cos) points at (toward = true) or away from the spirits' middle */
+  const yawTo = (f: F, toward: boolean) => { const ids = spirits(f).filter(id => f.pos[id]), cx = ids.reduce((a, id) => a + f.pos[id].x, 0) / ids.length - f.keeper.x, cz = ids.reduce((a, id) => a + f.pos[id].z, 0) / ids.length - f.keeper.z
+    return toward ? Math.atan2(-cx, -cz) : Math.atan2(cx, cz) }
+  await walk({ x: K.x, z: K.z - 4 }, 0); const f1 = (await hold(2000))!
+  K = { ...K, yaw: yawTo(f1, false) }; const f2 = (await hold(2500))!
   const e2 = offEye(f2)
   ok(!f2.facing && e2.every(a => a > 60), `2. stopped, her back to them: not the check-out mode, they look out (${fmt(e2)} deg off her)`)
   await shot('a-back-to-them')
 
   // 3. she turns round in place: 0.5 s
   // the turn and the read in ONE in-page call, timed by the page's own clock (a round trip under swiftshader takes ~0.5 s itself)
-  K = { ...K, yaw: Math.PI }
+  K = { ...K, yaw: yawTo(f2, true) }
   const r3 = await p.evaluate(async (x: number, z: number, yaw: number) => {
     const w = window as any; w.__ather.tp(x, z, yaw); const t0 = performance.now()
     let frames = 0, game = 0, last = t0, run = true   // frames drawn, and the game time the trot saw (its dt is capped at 0.25 s a frame)
@@ -101,11 +107,11 @@ try {
   ok(!!f4.facing && e4.every(a => a < 15), `4. held while she keeps facing them (${fmt(e4)})`)
 
   // 5. she turns away, then walks on
-  K = { ...K, yaw: 0 }; const f5 = (await hold(2500))!, e5 = offEye(f5)
+  K = { ...K, yaw: yawTo(f4, false) }; const f5 = (await hold(2500))!, e5 = offEye(f5)
   ok(!f5.facing && e5.every(a => a > 60), `5a. turned away: back to normal, they look out again (${fmt(e5)})`)
   await walk({ x: K.x, z: K.z - 4 }, 0); const f6 = (await hold(3000))!
   const dk = spirits(f6).map(id => Math.hypot(f6.pos[id].x - f6.keeper.x, f6.pos[id].z - f6.keeper.z))
-  ok(dk.every(d => d < 4), `5b. she walks 4 m on: all three follow (${fmt(dk)} m from her)`)
+  ok(dk.length === 3 && dk.every(d => d <= 30 && d > 1.2), `5b. she walks 4 m on: all three keep with her, within the 30 m roam and not on her (${fmt(dk)} m from her)`)
   await shot('c-walked-on')
 
   ok(errs.length === 0, `6. 0 page errors (${errs.length}${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''})`)

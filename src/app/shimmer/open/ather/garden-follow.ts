@@ -62,9 +62,17 @@ export type FollowNav = {
   /** she could not get anywhere for TRAIL.lost s: a spot by the keeper, out of their sight and hers there too; else null */
   lost: (pos: Vec, k: Vec & { yaw: number }, slot: Vec, dt: number) => Vec | null
 }
+/** m: M259 s3: a body past this radius keeps clear of walls on the keeper's trail too */
+export const BIG_R = 0.6
 export function gardenFollow(r: number, y0: number, trail: Trail = keeperTrail): FollowNav {
   let y = y0, stuck = 0, from: Vec | null = null
-  const heightAt = (x: number, z: number, near: number) => openAt(x, z, r, near) ?? trail.at(x, z, near)
+  // M259 s3: for a BIG body (past BIG_R: the awakened forms) the keeper's trail too keeps her whole body clear of walls (the keeper
+  // is slim; an awakened form brushing a corner the keeper brushed would stand half inside it), so a body too big for a door does
+  // not pass it. A small one goes wherever the keeper went, as before (M126: doors, stairs).
+  const trailAt = (x: number, z: number, near: number) => { const h = trail.at(x, z, near); if (h === null || !cur || r <= BIG_R) return h
+    for (const b of cur.solid) if (b.y0 < h + 1 && b.y1 > h + 0.3 && distTo(b, x, z) < r) return null
+    return h }
+  const heightAt = (x: number, z: number, near: number) => openAt(x, z, r, near) ?? trailAt(x, z, near)
   const blocked = (x: number, z: number) => heightAt(x, z, y) === null
   const guide = makeGuide(trail, blocked)
   return {

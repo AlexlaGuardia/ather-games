@@ -27,10 +27,10 @@ import { energize, glowAt, hullPush, makeRigBody, rigCount, type RigBody } from 
 import type { Species } from '../../spirits/spirit'
 import { slotOf } from './spirit-seeds'   // M122: a spirit's slot in her planter
 import { fightSlot } from '../shared/spirit-fight'   // M127 s1
-import { joinFormation, leaveFormation, tickFormation, formationSlot, reportFormationPos, inFormation } from '../shared/follow-formation'   // M126 s1
+import { joinFormation, leaveFormation, tickFormation, formationSlot, reportFormationPos, inFormation, formationCrowded } from '../shared/follow-formation'   // M126 s1
 import { skitSlot } from '../shared/idle-skits'   // M126 s2
-import { fetchLift, fetchSlot, joinFetch, leaveFetch } from './spirit-fetch'   // M141 s2 (s3: her style's lift)
-import { bodyRadius } from './obstacles'
+import { FETCH, fetchLift, fetchSlot, joinFetch, leaveFetch } from './spirit-fetch'   // M141 s2 (s3: her style's lift)
+import { formRadius } from './obstacles'   // M259 s3: her body at the size she is drawn
 import { gardenFollow, gardenGround } from './garden-follow'   // M126
 import { GROUND_Y } from './plot'
 import { GROWN } from '../../sprites/creature-size'
@@ -118,7 +118,7 @@ function SpiritModel({ sp, look, nav, id, avatar, dev, meals, gallery, clip, evo
   // M107: the procedural trot (spirit-trot.ts) when a nav is given, with this species' dials; seeded by home so two
   // planters never move in step
   // M126: in the garden a follower walks the keeper's ground (doors, steps, floors, the way to the gate), not just her own roam
-  const fnav = useMemo(() => (nav?.roam && id ? gardenFollow(bodyRadius(GROWN[sp] ?? { height: 0.5 }), GROUND_Y) : null), [nav, id, sp])
+  const fnav = useMemo(() => (nav?.roam && id ? gardenFollow(formRadius(GROWN[sp] ?? { height: 0.5 }, look.h), GROUND_Y) : null), [nav, id, sp, look.h])
   const trot = useMemo<Trot | null>(() => nav ? makeTrot(fnav ? { ...nav, get follow() { return gardenGround() ? fnav : null } } : nav, Math.round(nav.home.x * 31 + nav.home.z * 17) + (id ? slotOf(id) : 0) * 101, look.trot) : null, [nav, look, id, fnav])   // M122: a second spirit on one planter trots her own way
   const tmp = useMemo(() => ({ v: new THREE.Vector3(), q: new THREE.Quaternion(), e: new THREE.Euler(0, 0, 0, 'YXZ'), bb: new THREE.Box3(), hAt: -1, fy: NaN, hWorld: 0, lWorld: 0, keepMax: 0 }), [])
   const parts = useMemo(() => {
@@ -217,17 +217,17 @@ function SpiritModel({ sp, look, nav, id, avatar, dev, meals, gallery, clip, evo
   useEffect(() => {
     if (!trot || !id || !dev) return
     // M126 s1: a following spirit takes her place in the one formation (shared/follow-formation.ts), spaced by her body
-    const target = () => { tickFormation(keeperAt); return { x: keeperAt.x, z: keeperAt.z, yaw: keeperAt.yaw, slot: fightSlot(id) ?? fetchSlot(id) ?? skitSlot(id, keeperAt) ?? formationSlot(id) } }   // M141 s2: her fetch before her skit   // M127: a fight's spot first;   // M126 s2: idle = her skit's spot
+    const target = () => { tickFormation(keeperAt); return { x: keeperAt.x, z: keeperAt.z, yaw: keeperAt.yaw, slot: fightSlot(id) ?? fetchSlot(id) ?? skitSlot(id, keeperAt) ?? formationSlot(id), crowd: (f: { x: number; z: number }, x: number, z: number) => formationCrowded(id, f, x, z) } }   // M259 s3: never into another's body   // M141 s2: her fetch before her skit   // M127: a fight's spot first;   // M126 s2: idle = her skit's spot
     const sync = () => {
       const on = isFollowing(id)
-      if (on && nav) joinFormation({ id, kind: 'spirit', r: bodyRadius(GROWN[sp] ?? { height: 0.5 }), blocked: (x, z) => (fnav && gardenGround() ? fnav.slotBlocked(x, z) : nav.blocked(x, z)), y: fnav ? (x, z, near) => (gardenGround() ? fnav.height(x, z, near) : null) : undefined })
+      if (on && nav) joinFormation({ id, kind: 'spirit', r: formRadius(GROWN[sp] ?? { height: 0.5 }, look.h), temper: FETCH[sp]?.chance, blocked: (x, z) => (fnav && gardenGround() ? fnav.slotBlocked(x, z) : nav.blocked(x, z)), y: fnav ? (x, z, near) => (gardenGround() ? fnav.height(x, z, near) : null) : undefined })
       else leaveFormation(id)
       if (on) joinFetch(id, sp); else leaveFetch(id)   // M141 s2: only a following spirit fetches
       trot.follow(on ? target : null)
     }
     sync(); const off = subscribeFollow(sync)
     return () => { off(); spiritLive.delete(id); leaveFormation(id); leaveFetch(id) }
-  }, [trot, id, dev, nav, sp, fnav])
+  }, [trot, id, dev, nav, sp, fnav, look.h])
   // M109 s4 THE PARTY KEEPS NEAR: while her planter id is in the party she picks her runs round the keeper (loose company)
   useEffect(() => {
     if (!trot || !id || !dev) return

@@ -158,7 +158,8 @@ function segDist(a: { x: number; z: number }, b: { x: number; z: number }, k: { 
 /** where the keeper is (world xz; yaw 0 looks down -z) */
 /** M126 s1: `slot` = her place in the formation (shared/follow-formation.ts): where she walks to and, stood there, which way
  *  she faces. No slot = the old ring round the keeper (a call home, the tests' bare keeper). */
-export type FollowTarget = () => { x: number; z: number; yaw: number; slot?: { x: number; z: number; face: number; /** M253: the keeper faces her company: look at the keeper */ look?: boolean; act?: 'sniff' | 'lie'; /** M141 s2: a fetch is never faster than the keeper walks */ vMax?: number } | null }
+export type FollowTarget = () => { x: number; z: number; yaw: number; slot?: { x: number; z: number; face: number; /** M253: the keeper faces her company: look at the keeper */ look?: boolean; act?: 'sniff' | 'lie'; /** M141 s2: a fetch is never faster than the keeper walks */ vMax?: number } | null
+  /** M259 s3: a step from `from` to (x, z) that ends inside another follower's body is refused (none = no one to mind) */ crowd?: (from: { x: number; z: number }, x: number, z: number) => boolean }
 
 const TAU = Math.PI * 2
 const wrap = (a: number) => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI
@@ -509,7 +510,7 @@ export function makeTrot(nav: SpiritNav, seed = 1, dials?: Partial<TrotDials>): 
           if (stp > 1e-4) for (let i = 0; i < 9 && !moved; i++) {
             const h = h0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.4, nx = pos.x + Math.sin(h) * stp, nz = pos.z + Math.cos(h) * stp
             // M126: a slow frame's long step is asked all along it, so it never lands on the far side of a wall
-            if (ffree(nx, nz) && (stp < 0.3 || lineClear(pos, { x: nx, z: nz }, (x, z) => !ffree(x, z))) && (i === 0 || Math.hypot(nx - k.x, nz - k.z) >= Math.min(d, F.keep))) { pos = { x: nx, z: nz }; heading = h; speed = v; vRun = v; moved = true }
+            if (ffree(nx, nz) && !k.crowd?.(pos, nx, nz) && (stp < 0.3 || lineClear(pos, { x: nx, z: nz }, (x, z) => !ffree(x, z))) && (i === 0 || Math.hypot(nx - k.x, nz - k.z) >= Math.min(d, F.keep))) { pos = { x: nx, z: nz }; heading = h; speed = v; vRun = v; moved = true }
           }
           if (!moved && !goal) fGo = false
         }

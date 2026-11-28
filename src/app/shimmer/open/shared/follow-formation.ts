@@ -23,15 +23,17 @@
 // Headings use the trot's convention: atan2(dx, dz). The keeper's yaw is the camera's: forward = (-sin yaw, -cos yaw).
 
 import { isIdle } from './idle-mode'
+import { roamSlots, stepCrowded, type RoamState } from './follow-roam'   // M259 s2/s3
 
 export type Vec = { x: number; z: number }
 export type Keeper = { x: number; z: number; yaw: number }
 export type Blocked = (x: number, z: number) => boolean
 export type MemberKind = 'manamal' | 'spirit'
 /** `y` (M126) = the height of its ground there, when the member knows better than the page (a house floor, the stairs) */
-export type Member = { id: string; kind: MemberKind; r: number; blocked?: Blocked; y?: (x: number, z: number, near?: number) => number | null }
+export type Member = { id: string; kind: MemberKind; r: number; blocked?: Blocked; y?: (x: number, z: number, near?: number) => number | null
+  /** M259 s2: her temperament 0 (stays close) .. 1 (roams far and often); none = 0.5 */ temper?: number }
 /** `look` (M253) = the keeper faces her company: stood there she looks AT the keeper (face = toward them, from where she stands) */
-export type Slot = { x: number; z: number; face: number; look?: true }
+export type Slot = { x: number; z: number; face: number; look?: true; /** M259 s2: her pace cap to it (a wander is a stroll) */ vMax?: number }
 export type Layout = 'arc' | 'file'
 /** `side` = which side of the keeper the Mana'mal's arc slot is on (1 right, -1 left) */
 export type Side = 1 | -1
@@ -176,7 +178,7 @@ export function assignSlots(k: Keeper, yaw: number, members: readonly Member[], 
 export const FACE = {
   enter: 50 * Math.PI / 180,   // rad: her forward this near the spirits' middle = she faces them
   leave: 70 * Math.PI / 180,   // rad: once faced, she has turned away past this
-  near: 10,                    // m: spirits further off than this are not "her company" right now (a call home, a lost one)
+  near: 16,                    // m: spirits further off than this are not "her company" right now (a call home, a lost one); M259: past the roam's drift (12)
 } as const
 /** M253: does the keeper face her company? `at` = where the spirits stand, `was` = faced last frame (the hysteresis). */
 export function facesCompany(k: Keeper, at: readonly Vec[], walking: boolean, was = false): boolean {
@@ -202,7 +204,9 @@ export type Formation = {
   state: () => { layout: Layout; lagYaw: number; speed: number; stopped: boolean; trail: number; facing: boolean }
   last: () => Assigned
 }
-export function makeFormation(members: () => readonly Member[], where?: (id: string) => Vec | undefined): Formation {
+/** `o.roam` (M259 s2) = spirits keep their own spots round the keeper (shared/follow-roam.ts) instead of the arc at her heel */
+export function makeFormation(members: () => readonly Member[], where?: (id: string) => Vec | undefined, o: { roam?: boolean } = {}): Formation {
+  const roam: RoamState = new Map(); let clock = 0, dir: Vec | null = null, heldAt = -Infinity
   let lead: string[] = [], side: Side = 1   // the side it last had is kept until that one is refused (no flicker between two)
   let wantYaw = NaN, gone = 0, stood = 0   // s4: the facing they last WALKED with, metres of this walk, s since their last step
   let facing = false, lagYaw = NaN, prev: Vec | null = null, speed = 0, still = 0, trail: Vec[] = [], fileLeft = 0, last: Assigned = { layout: 'arc', slots: {} }
@@ -210,12 +214,13 @@ export function makeFormation(members: () => readonly Member[], where?: (id: str
     tick(k, dt, hold = false) {
       dt = Math.max(0, Math.min(0.1, dt))
       const jump = !prev || Math.hypot(k.x - prev.x, k.z - prev.z) > FORM.teleport
-      if (jump || !Number.isFinite(lagYaw)) { lagYaw = wantYaw = k.yaw; gone = 0; stood = 0; trail = []; speed = 0; still = 0; fileLeft = 0 }
+      clock += dt
+      if (jump || !Number.isFinite(lagYaw)) { lagYaw = wantYaw = k.yaw; gone = 0; stood = 0; trail = []; speed = 0; still = 0; fileLeft = 0; roam.clear(); dir = null }
       else {
         const v = dt > 1e-4 ? Math.hypot(k.x - prev!.x, k.z - prev!.z) / dt : speed
         speed += (v - speed) * (1 - Math.exp(-dt * 6))
         // s4: this frame's own step, not the smoothed speed, so a turn made right after the stop is already a turn in place
-        if (v > FORM.moveOn) { stood = 0; gone += v * dt; if (gone >= FORM.turnStep) wantYaw = k.yaw }
+        if (v > FORM.moveOn) { stood = 0; gone += v * dt; if (gone >= FORM.turnStep) wantYaw = k.yaw; const n = Math.hypot(k.x - prev!.x, k.z - prev!.z) || 1; dir = { x: (k.x - prev!.x) / n, z: (k.z - prev!.z) / n } }
         else { stood += dt; if (stood > FORM.turnStand) gone = 0 }
         if (!hold) lagYaw = wrap(lagYaw + wrap(wantYaw - lagYaw) * (1 - Math.exp(-dt * FORM.lagK)))
       }
@@ -231,6 +236,14 @@ export function makeFormation(members: () => readonly Member[], where?: (id: str
       else if (fileLeft > 0) { fileLeft -= dt; a = assignSlots(k, lagYaw, ms, { stopped, trail, forceFile: true, lead }) }
       else lead = []
       if (a.side) side = a.side
+      // M259 s2: in open ground each spirit keeps her own spot round the keeper (no spot she may use = her arc slot)
+      if (o.roam && a.layout === 'arc') {
+        const walking = speed >= FORM.moveOn, others = ms.filter(m => m.kind !== 'spirit' && a.slots[m.id]).map(m => ({ x: a.slots[m.id].x, z: a.slots[m.id].z, r: m.r }))
+        const rs = roamSlots(roam, ms, { k, clock, walking, speed, dir: walking ? dir : null, freeze: facing || hold, others }, m => m.temper ?? 0.5)
+        if (hold) heldAt = clock
+        if (clock - heldAt < 3) for (const id in rs) delete rs[id].vMax   // home off an idle skit: she hurries back (M126 s3b), no stroll cap
+        a = { ...a, slots: { ...a.slots, ...rs } }
+      } else if (o.roam) roam.clear()
       // M253: she faces her company -> the spirits look at her (where each really stands, else her slot)
       const spirits = ms.filter(m => m.kind === 'spirit')
       facing = !hold && facesCompany(k, spirits.map(m => where?.(m.id) ?? a.slots[m.id]).filter((p): p is Vec => !!p), speed >= FORM.moveOn, facing)
@@ -247,7 +260,7 @@ export function makeFormation(members: () => readonly Member[], where?: (id: str
 const roster = new Map<string, Member>()
 const pos = new Map<string, Vec>()
 const yaws = new Map<string, number>()   // M253: which way each really faces (the probe; the trot's convention, +z at 0)
-const live = makeFormation(() => [...roster.values()], id => pos.get(id))
+const live = makeFormation(() => [...roster.values()], id => pos.get(id), { roam: true })   // M259 s2: the company roams
 let tickedAt = -1
 export function joinFormation(m: Member) { roster.set(m.id, m) }
 export function leaveFormation(id: string) { roster.delete(id); pos.delete(id); yaws.delete(id); delete live.last().slots[id] }
@@ -273,6 +286,14 @@ export function tickFormation(k: Keeper, now = typeof performance !== 'undefined
 export const formationSlot = (id: string): Slot | null => live.last().slots[id] ?? null
 /** where a member really stands this frame (the probe reads it; M127 can too) */
 export function reportFormationPos(id: string, x: number, z: number, yaw?: number) { if (roster.has(id)) { pos.set(id, { x, z }); if (yaw !== undefined) yaws.set(id, yaw) } }
+/** M259 s3: a step of member `id` from `from` to (x, z) that would end inside another member's body (and nearer it than
+ *  before) is refused, so two big spirits never overlap. Reads where each really stands (reportFormationPos). */
+export function formationCrowded(id: string, from: Vec, x: number, z: number): boolean {
+  const me = roster.get(id); if (!me) return false
+  const bodies: { x: number; z: number; r: number }[] = []
+  for (const m of roster.values()) { if (m.id === id) continue; const p = pos.get(m.id); if (p) bodies.push({ x: p.x, z: p.z, r: m.r }) }
+  return stepCrowded(from, x, z, me.r, bodies)
+}
 /** M126: the ground's height as the first spirit knows it (a house floor, the stairs), or null = the page's own */
 export function sharedY(x: number, z: number, near?: number): number | null {
   for (const m of roster.values()) if (m.kind === 'spirit' && m.y) return m.y(x, z, near)
