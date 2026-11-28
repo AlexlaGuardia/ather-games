@@ -12,10 +12,11 @@
 //   2 on BOTH: textures and programs PLATEAU (the last third's max <= the first third's max + slack), geometries the same
 //     measured against the Hollows drawn (geometries - 4 per Hollow, a Hollow mounts at most a few per-instance pieces);
 //   3 JS heap after GC grows < 25 MB from the first third to the last; 4 no page errors.
-//   npx tsx scripts/m257-mp-memory-check.mts [--url https://ather.games] [--secs 150] [--every 10]
+//   npx tsx scripts/m257-mp-memory-check.mts [--url https://ather.games] [--secs 150] [--every 10] [--roam]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { GAME_DAY_MS } from '../src/app/shimmer/open/ather/nodes'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
+const ROAM = process.argv.includes('--roam')
 const url = flag('--url', 'https://ather.games'), SECS = +flag('--secs', '150'), EVERY = +flag('--every', '10')
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
@@ -50,6 +51,8 @@ const wilds = async (p: Page) => { for (let i = 0; i < 30 && (await ev(p, '__ath
   await p.waitForFunction(() => (window as any).__ather.zone() === 'wilds', { timeout: 15000, polling: 1000 }).catch(() => {}) } }
 const tough = (p: Page) => p.evaluate(() => { const k = (window as any).__ather.combat().keeper; k.maxHp = 1e6; k.hp = 1e6 })
 const met = (a: Page, b: Page, ia: string, ib: string) => poll(async () => (await ev(a, '__mp', 'peers'))?.some((q: any) => q.id === ib) && (await ev(b, '__mp', 'peers'))?.some((q: any) => q.id === ia), 90000)
+/** the scene's meshes by owner path (the last 3 names) + geometry type: what the diff names when a count climbs */
+const census = (p: Page) => p.evaluate(() => { const o: Record<string, number> = {}; for (const r of ((window as any).__programOwners?.() ?? []) as { path: string; geo: string }[]) { const k = r.path.split('/').filter(Boolean).slice(-4, -1).join('/') + ':' + r.geo; o[k] = (o[k] ?? 0) + 1 } return o }) as Promise<Record<string, number>>
 type S = { geo: number; tex: number; prog: number; heap: number; hollows: number; drops: number; meshes: number }
 async function sample(p: Page): Promise<S> {
   const cdp = await p.createCDPSession()
@@ -74,26 +77,33 @@ try {
   await tough(h); await tough(n)
   ok(await poll(async () => ((await ev(h, '__fight', 'ids')) as any[])?.length > 0, 120000), '0. the host has Hollows')
   const H: S[] = [], N: S[] = []
-  let kills = 0, nDropsSeen = 0, lastN = 0
+  let kills = 0, nDropsSeen = 0, lastN = 0, anchor: { x: number; z: number } | null = null
+  const census0 = [await census(h), await census(n)]
   const t0 = Date.now()
   while (Date.now() - t0 < SECS * 1000) {
     // both stand beside the host's nearest Hollow; the host fells two; each keeper walks onto its nearest drop
+    // --roam: the old walk (tp beside the nearest Hollow, onto each drop); default: BOTH STAND at one spot the whole run, so
+    // nothing the world streams in for a new place can pass for a fight leak (run 1 on prod: geometries stepped +100 per new spot)
     const hs = (await ev(h, '__fight', 'ids')) as { id: number; x: number; z: number }[]
-    if (hs.length) { const t = hs[0]
-      await h.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z), t.x + 5, t.z + 2)
-      await n.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z), t.x - 4, t.z + 3) }
+    if (!anchor && hs.length) anchor = { x: hs[0].x + 5, z: hs[0].z + 2 }
+    const at = ROAM && hs.length ? { x: hs[0].x + 5, z: hs[0].z + 2 } : anchor
+    if (at) { await h.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z), at.x, at.z)
+      await n.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z), at.x - 6, at.z + 1) }
     await tough(h); await tough(n)
     await sleep(1500)
-    kills += await h.evaluate(() => { const c = (window as any).__ather.combat(); let k = 0; for (const o of c.hollows) { if (k >= 2) break; if (o.hp > 0) { o.hp = 0; k++ } } return k }) as number
+    kills += await h.evaluate(() => { const c = (window as any).__ather.combat(); let k = 0; for (const o of c.hollows) { if (k >= 3) break; if (o.hp > 0) { o.hp = 0; k++ } } return k }) as number
     await sleep(2500)
     const dn = (await ev(n, '__fight', 'drops')) as number; if (dn > lastN) nDropsSeen += dn - lastN; lastN = dn
-    for (const p of [h, n]) await p.evaluate(() => { const a = (window as any).__ather, d = a.combat().drops[0]; if (d) a.tp(d.x, d.z) })
+    if (ROAM) for (const p of [h, n]) await p.evaluate(() => { const a = (window as any).__ather, d = a.combat().drops[0]; if (d) a.tp(d.x, d.z) })
     await sleep(1000)
     lastN = (await ev(n, '__fight', 'drops')) as number
     const [sh, sn] = [await sample(h), await sample(n)]; H.push(sh); N.push(sn)
     console.log(`   t=${((Date.now() - t0) / 1000).toFixed(0).padStart(3)}s  H geo ${sh.geo} tex ${sh.tex} prog ${sh.prog} heap ${sh.heap} hol ${sh.hollows} drops ${sh.drops} meshes ${sh.meshes}  |  N geo ${sn.geo} tex ${sn.tex} prog ${sn.prog} heap ${sn.heap} hol ${sn.hollows} drops ${sn.drops} meshes ${sn.meshes}`)
     const wait = EVERY * 1000 - 5000 - 1500; if (wait > 0) await sleep(wait)
   }
+  { const c1 = [await census(h), await census(n)]
+    for (const [i, tag] of [[0, 'H'], [1, 'N']] as const) { const d = Object.entries(c1[i]).map(([k, v]) => [k, v - (census0[i][k] ?? 0)] as const).filter(([, v]) => v).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 8)
+      console.log(`   (census ${tag}) scene meshes that changed most, first -> last: ${d.map(([k, v]) => `${v > 0 ? '+' : ''}${v} ${k}`).join(' · ') || 'none'}`) } }
   ok(kills >= 6, `1. a fight: ${kills} Hollows felled on the host`)
   ok(nDropsSeen > 0, `1. the guest was shown shared drops (${nDropsSeen} laid on N)`)
   const third = Math.max(1, Math.floor(H.length / 3))
