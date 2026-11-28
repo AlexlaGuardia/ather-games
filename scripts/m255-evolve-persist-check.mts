@@ -6,7 +6,10 @@
 //  B reload: the save still says element water + 3 meals; her rig is still Lepnix.
 //  C the Wilds: she walks out with the keeper AS LEPNIX (before the fix: her base Lepara's h).
 //  D home, E at her -> Open: the panel's avatar draws Lepnix (data-spirit-look), beside her bar.
-//  0 page errors.   npx tsx scripts/m255-evolve-persist-check.mts [--desktop] [--url ..] [--shots dir]
+//  --line noctyx [--el mana|storm|earth|water] (M255 follow-up, Alex 11-28 "Make them public"): the same legs for a Noctyx evolved to
+//    one element (Noctara / Noctarc / Noctore / Noctix, public since then), so a NON-owner's Noctyx draws her form on the plot, in the
+//    Wilds follow trio and on her panel avatar.
+//  0 page errors.   npx tsx scripts/m255-evolve-persist-check.mts [--desktop] [--url ..] [--shots dir] [--line noctyx --el storm]
 // The cloud round trip (collectDoc -> applyDoc -> parseBook) is the unit test's: spirit-keeper-look.test.ts (no test account on prod).
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'fs'
@@ -18,8 +21,9 @@ const url = flag('--url', 'https://ather.games'), shots = flag('--shots', ''), d
 if (shots) mkdirSync(shots, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
-const FORM = formLook('rabbit', 'water')!, BASE = spiritModelFor('rabbit')!
-ok(FORM.name === 'lepnix' && Math.abs(FORM.h - BASE.h) > 0.05, `the instrument: Lepnix h ${FORM.h.toFixed(3)} vs Lepara h ${BASE.h.toFixed(3)} tell apart`)
+const NOCT = flag('--line', 'lepara') === 'noctyx', SP = NOCT ? 'bat' : 'rabbit', EL = NOCT ? flag('--el', 'storm') : 'water'
+const FORM = formLook(SP as any, EL as any)!, BASE = spiritModelFor(SP as any)!, FN = FORM.name, BN = BASE.name
+ok((NOCT ? /^noct/.test(FN) : FN === 'lepnix') && Math.abs(FORM.h - BASE.h) > 0.05, `the instrument: ${FN} h ${FORM.h.toFixed(3)} vs ${BN} h ${BASE.h.toFixed(3)} tell apart`)
 const TUT = { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null }
 const errs: string[] = [], got: string[] = []
 const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
@@ -28,7 +32,7 @@ try {
   const p: Page = await (await br.createBrowserContext()).newPage()
   await p.setViewport(desk ? { width: 900, height: 600 } : { width: 390, height: 844, isMobile: true, hasTouch: true })
   p.on('pageerror', e => errs.push(String(e).slice(0, 200))); p.on('response', r => { if (/open\/spirits\//.test(r.url())) got.push(`${r.url().split('/').pop()!.split('?')[0]} ${r.status()}`) })
-  const pots = { p0: { seed: 'mana_seed_rabbit', at: Date.now() - 20 * 86400000, v: 2, tends: [], bloomed: true, element: 'water', meals: ['water', 'water', 'water'] } }
+  const pots = { p0: { seed: `mana_seed_${SP}`, at: Date.now() - 20 * 86400000, v: 2, tends: [], bloomed: true, element: EL, meals: [EL, EL, EL] } }
   const pieces = [{ id: 'p0', item: 'spirit_planter', x: -134, z: 100, q: 0, placedAt: 1 }]
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument((s: any) => {
@@ -36,9 +40,9 @@ try {
     if (sessionStorage.getItem('m255')) return; sessionStorage.setItem('m255', '1')
     localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('open.inv.v1', JSON.stringify({ v: 1, slots: Array(32).fill(null), gifts: ['bait1'] }))
     localStorage.setItem('open.works.v1', JSON.stringify({ v: 1, rooms: [], chests: [], pieces: s.pieces })); localStorage.setItem('open.tutorial.v1', JSON.stringify(s.tut))
-    localStorage.setItem('ather.grimoire.v1', JSON.stringify({ v: 1, pages: [{ species: 'rabbit', stage: 'seen', at: 1 }], pots: s.pots, met: [] }))
+    localStorage.setItem('ather.grimoire.v1', JSON.stringify({ v: 1, pages: [{ species: s.sp, stage: 'seen', at: 1 }], pots: s.pots, met: [] }))
     localStorage.setItem('ather.spiritFollow.v1', JSON.stringify(['p0'])); localStorage.setItem('ather.spiritParty.v1', JSON.stringify(['p0']))
-  }, { pieces, pots, tut: TUT })
+  }, { pieces, pots, tut: TUT, sp: SP })
   const load = async () => {
     await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 240000 })
     await p.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__ather?.travel, { timeout: 240000 }); await sleep(3000)
@@ -54,25 +58,25 @@ try {
   ok(owner === false, `${tag}: a NON-owner test keeper (/api/owner says ${owner})`)
   // A
   const a = await rig(); await sleep(2000)
-  ok(isForm(a), `A ${tag} plot: she draws Lepnix (rig h ${a?.h.toFixed(3)}; Lepnix ${FORM.h.toFixed(3)}, base ${BASE.h.toFixed(3)})`)
-  ok(got.some(g => /^lepnix.*\.glb 200$/.test(g)), `A ${tag}: her Lepnix glb 200 (${[...new Set(got)].filter(g => /lep/.test(g)).join(', ')})`)
+  ok(isForm(a), `A ${tag} plot: she draws ${FN} (rig h ${a?.h.toFixed(3)}; ${FN} ${FORM.h.toFixed(3)}, base ${BASE.h.toFixed(3)})`)
+  ok(got.some(g => new RegExp(`^${FN}.*\\.glb 200$`).test(g)), `A ${tag}: her ${FN} glb 200 (${[...new Set(got)].filter(g => g.startsWith(FN.slice(0, 3))).join(', ')})`)
   await shot('a-plot')
   // B
   await load()
   const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('ather.grimoire.v1') ?? '{}').pots?.p0)
-  ok(saved?.element === 'water' && saved?.meals?.length === 3, `B ${tag} reload: her save still element ${saved?.element}, ${saved?.meals?.length} meals`)
+  ok(saved?.element === EL && saved?.meals?.length === 3, `B ${tag} reload: her save still element ${saved?.element}, ${saved?.meals?.length} meals`)
   const b = await rig(); await sleep(1500)
-  ok(isForm(b), `B ${tag} reload: she still draws Lepnix (rig h ${b?.h.toFixed(3)})`)
+  ok(isForm(b), `B ${tag} reload: she still draws ${FN} (rig h ${b?.h.toFixed(3)})`)
   // C
   await p.evaluate(() => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'greg', tile: 'first-wilds', x: -300, y: 0, z: 300, biome: 2, made: 0 } }))
   await p.waitForFunction(() => (window as any).__ather.zone() === 'wilds', { timeout: 120000 }); await sleep(4000)
   const kp = await p.evaluate(() => { const s = (window as any).__ather.state(); return { x: s.px as number, z: s.pz as number } }).catch(() => ({ x: -300, z: 300 }))
   const c = await rig(kp); await sleep(1500)
   ok(!!c, `C ${tag} the Wilds: she walks with the keeper (rig at ${c?.x.toFixed(1)}, ${c?.z.toFixed(1)}; keeper ${Number(kp.x).toFixed(1)}, ${Number(kp.z).toFixed(1)})`)
-  ok(isForm(c), `C ${tag} the Wilds: she is STILL Lepnix (rig h ${c?.h.toFixed(3)}; base would be ${BASE.h.toFixed(3)})`)
+  ok(isForm(c), `C ${tag} the Wilds: she is STILL ${FN} (rig h ${c?.h.toFixed(3)}; base would be ${BASE.h.toFixed(3)})`)
   await shot('c-wilds')
   const savedC = await p.evaluate(() => JSON.parse(localStorage.getItem('ather.grimoire.v1') ?? '{}').pots?.p0)
-  ok(savedC?.element === 'water' && savedC?.meals?.length === 3, `C ${tag}: her save untouched by the trip (${savedC?.element}, ${savedC?.meals?.length} meals)`)
+  ok(savedC?.element === EL && savedC?.meals?.length === 3, `C ${tag}: her save untouched by the trip (${savedC?.element}, ${savedC?.meals?.length} meals)`)
   // D
   await p.evaluate(() => (window as any).__ather.travel({ kind: 'home' }))
   await p.waitForFunction(() => (window as any).__ather.zone() !== 'wilds', { timeout: 120000 }); await sleep(2500)
@@ -92,7 +96,7 @@ try {
     await shot('d-panel')
     await p.keyboard.press('Escape'); await sleep(600)
   }
-  ok(look === 'lepnix', `D ${tag} her panel's avatar draws Lepnix (data-spirit-look ${look}, accent ${accent || '-'})`)
+  ok(look === FN, `D ${tag} her panel's avatar draws ${FN} (data-spirit-look ${look}, accent ${accent || '-'})`)
   ok(!errs.length, `${tag}: 0 page errors${errs.length ? ': ' + errs.join(' | ') : ''}`)
 } finally { await br.close() }
 console.log(fails ? `\nFAIL ${fails}` : '\nALL PASS')

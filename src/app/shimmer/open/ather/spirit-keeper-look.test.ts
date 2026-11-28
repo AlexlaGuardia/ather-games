@@ -24,8 +24,11 @@ ok(keeperSpiritLook('bat', noct, true) !== spiritModelFor('bat'), 'owner\'s evol
 const lep = pot('mana_seed_rabbit', { element: 'water', meals: ['water', 'water', 'water'] })
 ok(PUBLIC_FORMS.has('lepnix') && keeperSpiritLook('rabbit', lep, false)?.name === 'lepnix', 'a player\'s evolved Lepara (public line) draws Lepnix')
 // the owner-preview gate is unchanged: a form Alex has not OK'd draws her base for a player
-ok(!PUBLIC_FORMS.has('noctara') ? keeperSpiritLook('bat', noct, false) === spiritModelFor('bat') : keeperSpiritLook('bat', noct, false)?.name === 'noctara',
-  'a player\'s evolved Noctyx follows PUBLIC_FORMS (base while the line is owner preview)')
+ok(PUBLIC_FORMS.has('noctara') && keeperSpiritLook('bat', noct, false)?.name === 'noctara',
+  'a player\'s evolved Noctyx draws Noctara (the Noctyx line is public, Alex 11-28)')
+const arc = pot('mana_seed_axolotl', { element: 'storm', meals: ['storm', 'storm', 'storm'] })
+ok(!PUBLIC_FORMS.has('arclotl') && keeperSpiritLook('axolotl', arc, false) === spiritModelFor('axolotl') && keeperSpiritLook('axolotl', arc, true)?.name === 'arclotl',
+  'a form Alex has not OK\'d (Arclotl) still draws her base for a player, her form for the owner')
 // a base spirit (no element) draws her base; meals alone never pick a form
 ok(keeperSpiritLook('bat', pot('mana_seed_bat', { meals: ['mana', 'mana'] }), true) === spiritModelFor('bat'), 'a base Noctyx with meals draws her base')
 ok(keeperSpiritLook(null, noct, true) === null, 'no species = null (the orb)')
