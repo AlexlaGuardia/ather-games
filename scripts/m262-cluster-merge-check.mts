@@ -24,6 +24,10 @@ if (!process.env.ATHER_SESSION_SECRET) {
   const m = readFileSync('.env', 'utf8').match(/^ATHER_SESSION_SECRET=(.*)$/m)
   if (m) process.env.ATHER_SESSION_SECRET = m[1].trim()
 }
+// ★ M161 s2b: the infections run for the OWNER only (use-infection.tsx useInfectionsOn = THE ONE SWITCH, M128). A runs as the owner so her
+// own infection clock (and the check hook __infect, ?infect=1) is live; B stays a plain keeper whose save only the cluster ledger moves.
+const OWNER_KEY = process.env.OWNER_KEY || /^OWNER_KEY=(.+)$/m.exec(readFileSync('.env', 'utf8'))?.[1]?.trim()
+if (!OWNER_KEY) { console.error('no OWNER_KEY (A runs as the owner: the infections are owner-only)'); process.exit(2) }
 const { mintSession } = await import('../src/lib/accounts/session')
 const { upsertGoogleAccount, claimUsername, addFriend, acceptFriend, accountsDb, getOpenSave, casOpenSave } = await import('../src/lib/accounts/db')
 const C = await import('../src/lib/accounts/clusters')
@@ -91,11 +95,12 @@ const load = async (p: Page) => {
   await p.waitForFunction(() => !!(window as any).__ather?.travel && !!(window as any).__ather?.state && !!(window as any).__mp, { timeout: 240000, polling: 1000 })
   await dismissStartCard(p)
 }
-const open = async (who: { id: string; name: string }): Promise<Page> => {
+const open = async (who: { id: string; name: string }, asOwner = false): Promise<Page> => {
   const p = await (await br.createBrowserContext()).newPage()
   await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 1 })
   p.on('pageerror', e => errs.push(`${who.name}: ${String(e).slice(0, 180)}`))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
+  if (asOwner) await p.goto(`${url}/owner?key=${encodeURIComponent(OWNER_KEY!)}`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {})
   await p.setCookie({ name: 'ather_session', value: mintSession(who.id, who.name), domain: new URL(url).hostname, path: '/', httpOnly: true })
   await p.evaluateOnNewDocument((tut: unknown, id: string, ledger: Record<string, string>) => {
     if (sessionStorage.getItem('m262')) return; sessionStorage.setItem('m262', '1')
@@ -118,6 +123,12 @@ const open = async (who: { id: string; name: string }): Promise<Page> => {
   await load(p)
   return p
 }
+// what lies on top of the "Tap to start" card's centre when a tap will not close it (game or check: name it, never guess)
+const cardWhy = (p: Page) => p.evaluate(() => {
+  const el = [...document.querySelectorAll('div')].find(d => d.children.length === 0 && /^Tap to start$/i.test((d.textContent ?? '').trim()))
+  if (!el) return 'card gone'; const r = el.getBoundingClientRect(), top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) as HTMLElement | null
+  return `vis=${document.visibilityState} focus=${document.hasFocus()} top=${top === el ? 'the card' : (top?.outerHTML ?? 'null').slice(0, 220)}`
+}).catch(e => String(e).slice(0, 80))
 const side = { x: Math.cos(GATE_FACE), z: -Math.sin(GATE_FACE) }
 const STAND = { x: CHORDSTONE.x + side.x * 2.4, z: CHORDSTONE.z + side.z * 2.4, yaw: Math.atan2(side.x, side.z) }
 const openStone = async (p: Page) => {
@@ -148,7 +159,8 @@ const veil = (p: Page) => p.evaluate(() => (window as any).__m262veil as number)
 const nobodyIn = () => K.every(k => !C.getCluster(k.id))
 const ask = async (A: Page) => { await openStone(A); await waitCard(A, c => c.mode === 'none' && !c.asked, 15000); return click(A, `[data-cluster-create="${KB.name}"]`) }
 try {
-  const A = await open(KA), B = await open(KB)
+  const A = await open(KA, true), B = await open(KB)
+  console.log(`  (A at boot: hook ${await A.evaluate(() => !!(window as any).__infect)}, ${await A.evaluate(() => JSON.stringify((window as any).__infect?.state?.() ?? null))})`)
   // 1
   ok(await openStone(A), 'A: E at the Chordstone, the Cluster card')
   ok(await ask(A), `A asks ${KB.name} in ("Ask in")`)
@@ -217,7 +229,7 @@ try {
   await shot(A, 'e-together-a'); await shot(B, 'e-together-b')
   // reload B: back on her own Green, still in the cluster's one room
   await B.reload({ waitUntil: 'load', timeout: 240000 })
-  await B.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__mp, { timeout: 240000, polling: 1000 }); await B.bringToFront(); await dismissStartCard(B).catch(e => ok(false, `B's start card after the reload: ${String(e).slice(0, 120)}`))   // a background tab takes no tap
+  await B.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__mp, { timeout: 240000, polling: 1000 }); await B.bringToFront(); await dismissStartCard(B).catch(async e => ok(false, `B's start card after the reload: ${String(e).slice(0, 120)} [${await cardWhy(B)}]`))   // a background tab takes no tap
   ok(await poll(async () => { const [a, b] = await Promise.all([mpOf(A), mpOf(B)]); return !!b.room && b.room === a.room && a.peers.some((q: any) => q.name === KB.name) && b.peers.some((q: any) => q.name === KA.name) }, 60000, 700), `★ s2. B reloads: back in the shared room (${(await mpOf(B)).room}), they see each other again`)
   for (const [p, n] of [[A, 'A'], [B, 'B']] as const) {
     await openStone(p)
@@ -241,15 +253,15 @@ try {
     `★ M161 JOIN = UNION: both saves hold every zone either cleared + the higher clue count (A ${JSON.stringify(await ledg(A))}, B ${JSON.stringify(await ledg(B))})`)
   { const rec = C.clusterLedger(KA.id, null); ok(rec.ok && hasAll(Object.keys(rec.value.clean), UNION) && rec.value.told === 4, `the cluster's one record on the server: ${rec.ok ? JSON.stringify(rec.value) : rec.error}`) }
   ok(await poll(async () => { const [a, b] = await Promise.all([ledg(A), ledg(B)]); return infIs(a, INF_JOIN) && infIs(b, INF_JOIN) }, 40000, 1000),
-    `★ M161 s2 JOIN: two different settlement states merge per place (saved > held > lost), both see ONE state (A ${JSON.stringify((await ledg(A)).inf)}, B ${JSON.stringify((await ledg(B)).inf)})`)
+    `★ M161 s2 JOIN: two different settlement states merge per place (saved > held > lost), both see ONE state (A ${JSON.stringify((await ledg(A)).inf)}, B ${JSON.stringify((await ledg(B)).inf)}; A's own step events ${await A.evaluate(() => JSON.stringify((window as any).__infect?.events?.() ?? null))})`)
   // the grey takes z61,61 back on A's ground (wmGrey = rollSections' write) -> retaken in B's save too
   ok(await A.evaluate(() => (window as any).__ather.wmGrey('z61,61')), 'A: the grey takes z61,61 back (her ground)')
   ok(await poll(async () => { const b = await ledg(B); return !!b.clean && !b.clean.includes('z61,61') && b.grey.includes('z61,61') }, 40000, 1000),
     `★ M161 s2 RETAKE: a zone retaken for A is retaken in B's save (B ${JSON.stringify(await ledg(B))})`)
   // a change by one shows for the other: A's own infection clock runs out on s90-3 (__infect: a week passes, a week played) -> lost
   // (as __infect pass + play: the stamps move back a week, a week is played; the hook re-reads the save every tick and step() loses it)
-  ok(await A.evaluate((wk: number) => { const k = Object.keys(localStorage).find(x => x.endsWith('ather.infection.v1')); const s = k ? JSON.parse(localStorage.getItem(k) ?? 'null') : null
-    if (!s?.active) return false; s.active = { ...s.active, at: s.active.at - wk - 5000, online: wk }; if (s.next !== null) s.next -= wk + 5000; localStorage.setItem(k!, JSON.stringify(s)); return true }, INFECT_WEEK_MS), 'A: a week passes and is played on s90-3 (her own step loses it)')
+  ok(await A.evaluate((wk: number) => { const f = (window as any).__infect; if (!f || f.state()?.active?.id !== 's90-3') return false; f.pass(wk + 5000); f.play(wk); return true }, INFECT_WEEK_MS),
+    `A: a week passes and is played on s90-3 (__infect pass + play; her own step loses it) (hook ${await A.evaluate(() => !!(window as any).__infect)}, held ${await A.evaluate(() => (window as any).__infect?.state()?.active?.id ?? null)})`)
   ok(await poll(async () => infIs(await ledg(A), INF_LOST), 30000, 1000), `A's own rules lose s90-3 (${JSON.stringify((await ledg(A)).inf)})`)
   ok(await poll(async () => infIs(await ledg(B), INF_LOST), 40000, 1000), `★ M161 s2 a change by one shows for the other: s90-3 lost on B (${JSON.stringify((await ledg(B)).inf)})`)
   await shot(B, 'g-s2-b')
@@ -264,7 +276,7 @@ try {
   ok(hasAll((await ledg(B)).clean, keepB) && (await ledg(B)).told === 4, `★ M161 LEAVE = EVERYTHING: B keeps the union + A's new clear + 4 clues (${JSON.stringify(await ledg(B))})`)
   await sleep(4000)   // the cloud save carries it (use-cloud-save) before the reload adopts the server copy
   await B.reload({ waitUntil: 'load', timeout: 240000 })
-  await B.waitForFunction(() => !!(window as any).__ather?.spread?.(), { timeout: 240000, polling: 1000 }); await B.bringToFront(); await dismissStartCard(B).catch(e => ok(false, `B's start card after the M161 reload: ${String(e).slice(0, 120)}`))
+  await B.waitForFunction(() => !!(window as any).__ather?.spread?.(), { timeout: 240000, polling: 1000 }); await B.bringToFront(); await dismissStartCard(B).catch(async e => ok(false, `B's start card after the M161 reload: ${String(e).slice(0, 120)} [${await cardWhy(B)}]`))
   ok(await poll(async () => hasAll((await ledg(B)).clean, keepB) && (await ledg(B)).told === 4, 20000, 1000), `★ M161 and after a reload, out of the cluster, it is still hers (${JSON.stringify(await ledg(B))})`)
   { const b = await ledg(B); ok(infIs(b, INF_LOST) && !b.clean?.includes('z61,61'), `★ M161 s2 LEAVE: B keeps the cluster's settlement state + the retake as of the leave, after a reload (${JSON.stringify(b)})`) }
   ok(hasAll((await ledg(A)).clean, keepB) && (await ledg(A)).told === 4, `A keeps all (${JSON.stringify(await ledg(A))})`)

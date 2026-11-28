@@ -187,6 +187,29 @@ C.takeBackCorner(ash)
   ok(back.ok && back.value.infect?.lost.join() === 's3-3' && !('by' in back.value), 's2: cedar keeps it on the record; the join stamps never leave the server')
   C.takeBackCorner(cedar) }
 
+// ── s2b (prod 11-28): the JOINER sends first, then the asker's join lands; the joiner's next send still carries her old loss of the
+// place the asker holds. She had not seen the asker's join yet, so it merges by the JOIN rule: the held place stays held for both. ──
+{ const [elm, fern] = ['elmmy', 'fernn'].map(mk), T = Date.now() + 60_000   // the join stamps run on the server's clock (joined_at): sends after it
+  addFriend(elm, 'fernn'); acceptFriend(fern, elm)
+  const f3 = C.foldCluster(elm, 'ne', true, 1, 10000); const cid3 = f3.ok ? f3.value.cluster_id : ''
+  const sv = save({ 'z3,3': 100 })
+  let eInf = inf({ saved: ['s1-1'], lost: ['s2-2'], active: act('s3-3', 100, 50, 3), told: 2, assigned: 3 })
+  let fInf = inf({ saved: ['s2-2'], lost: ['s1-1', 's3-3'], told: 1, assigned: 1 })
+  const post = (u: string, i: Infection, now: number) => { const sent = infectOf(i), r = C.clusterLedger(u, contribution(sv.s, sv.m, i.told, i), now); return r.ok ? intoInfection(i, r.value, sent) : i }
+  C.offerQuarter(elm, 'fernn', 'nw'); C.answerOffer(fern, cid3, 'nw', true, 2, 11000)
+  fInf = post(fern, fInf, T + 12000)   // the joiner first: the record is hers (s3-3 lost)
+  eInf = post(elm, eInf, T + 13000)    // the asker's join: s3-3 held beats lost
+  ok(eInf.active?.id === 's3-3', `(the asker's join keeps s3-3 held: ${JSON.stringify(infectOf(eInf))})`)
+  fInf = post(fern, fInf, T + 14000)   // her save still says s3-3 lost (she had not seen the asker's join)
+  ok(fInf.active?.id === 's3-3' && !fInf.lost.length && fInf.saved.join() === 's1-1,s2-2', `★ s2b her stale loss does not undo the other's join: s3-3 held for her (${JSON.stringify(infectOf(fInf))})`)
+  eInf = post(elm, eInf, T + 15000)
+  ok(JSON.stringify(infectOf(eInf)) === JSON.stringify(infectOf(fInf)), `★ s2b both see one state (${JSON.stringify(infectOf(eInf))})`)
+  // and then a real loss by one still travels (the catch-up never re-stamps, so later sends merge as in the cluster)
+  eInf = { ...eInf, active: null, lost: [...eInf.lost, 's3-3'] }
+  eInf = post(elm, eInf, T + 16000); fInf = post(fern, fInf, T + 17000)
+  ok(!fInf.active && fInf.lost.includes('s3-3') && !eInf.active, `★ s2b after the catch-up a loss by one shows for the other, not reverted by her stale held (${JSON.stringify(infectOf(fInf))})`)
+  C.takeBackCorner(fern); C.takeBackCorner(elm) }
+
 // ── wiring (the page and the hook) ──
 const pg = readFileSync(join(process.cwd(), 'src/app/shimmer/open/ather/page.tsx'), 'utf8'), hk = readFileSync(join(process.cwd(), 'src/app/shimmer/open/ather/use-cluster-ledger.tsx'), 'utf8')
 ok(/useClusterLedger\(\{ on: !!cl0\.view\?\.members\.some\(m => m\.user_id === cl0\.me\)/.test(pg), 'the page syncs only while she stands in a cluster')

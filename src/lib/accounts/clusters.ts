@@ -404,30 +404,41 @@ export function markHere(user_id: string, now = Date.now()): Partial<Record<Quar
 // folded in (union of cleared zones, the higher clue count; s2: the later retake per zone, lost zones, the settlement infection),
 // and the cluster's whole record comes back. s2: `by` (kept in the row, never sent) = when each member first sent since she
 // joined: that first send merges the infection by the JOIN rule (better state per place), every later one as in the cluster.
+// s2b (prod 11-28): `seen` (also kept in the row, never sent) = the newest join stamp her last reply showed her (a send carrying her
+// infection; the reply is the whole record, which she adopts).
+// A send she made before she had seen ANOTHER member's join is merged by the JOIN rule too: her save still holds what she had
+// before that join (B joins first, A's join lands, B's next send still says s90-3 lost), so her old loss cannot read as a new one.
 export function clusterLedger(user_id: string, mine: ClusterLedger | null, now = Date.now()): Result<ClusterLedger> {
   const me = memberRow(user_id)
   if (!me) return fail('You do not stand in a cluster')
   const d = accountsDb()
   const row = d.prepare('SELECT data FROM cluster_ledgers WHERE cluster_id = ?').get(me.cluster_id) as { data: string } | undefined
-  let had: ClusterLedger = emptyLedger(), by: Record<string, number> = {}
+  let had: ClusterLedger = emptyLedger(), by: Record<string, number> = {}, seen: Record<string, number> = {}
   if (row) {
     try {
       const raw = JSON.parse(row.data) as { by?: unknown }
       had = parseLedger(raw) ?? had
       if (raw.by && typeof raw.by === 'object') for (const [k, t] of Object.entries(raw.by)) if (typeof t === 'number' && Number.isFinite(t)) by[k] = t
+      const rs = (raw as { seen?: unknown }).seen
+      if (rs && typeof rs === 'object') for (const [k, t] of Object.entries(rs)) if (typeof t === 'number' && Number.isFinite(t)) seen[k] = t
     } catch { /* a bad row reads as empty; the next send rewrites it */ }
   }
   const joined = (d.prepare('SELECT joined_at FROM cluster_members WHERE user_id = ?').get(user_id) as { joined_at: number } | undefined)?.joined_at ?? 0
   // her join stamp is spent only by a send that carries her infection (a send before her season loaded carries none)
-  const join = !(by[user_id] !== undefined && by[user_id] >= joined)
-  const stamp = !!mine?.infect && join
+  const first = !(by[user_id] !== undefined && by[user_id] >= joined)
+  const behind = Object.entries(by).some(([k, t]) => k !== user_id && t > (seen[user_id] ?? -Infinity))   // s2b: another's join she has not seen
+  const join = first || behind
+  const stamp = !!mine?.infect && first   // only her FIRST send spends her join (a catch-up never re-stamps, or every send would be a join)
   const next = mine ? unionLedger(had, mine, join) : had
-  if (stamp) by = Object.fromEntries(Object.entries({ ...by, [user_id]: Math.max(now, joined) }).filter(([k]) => membersOf(me.cluster_id).includes(k)))
-  if (!row || JSON.stringify(next) !== JSON.stringify(had) || stamp) {
+  const ms = membersOf(me.cluster_id), keep = (r: Record<string, number>) => Object.fromEntries(Object.entries(r).filter(([k]) => ms.includes(k)))
+  if (stamp) by = keep({ ...by, [user_id]: Math.max(now, joined) })
+  const top = Math.max(0, ...Object.values(by)), look = !!mine?.infect && seen[user_id] !== top   // the stamps' own clock, never `now`
+  if (look) seen = keep({ ...seen, [user_id]: top })
+  if (!row || JSON.stringify(next) !== JSON.stringify(had) || stamp || look) {
     d.prepare(
       'INSERT INTO cluster_ledgers (cluster_id, data, updated_at) VALUES (?, ?, ?) ' +
       'ON CONFLICT(cluster_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at',
-    ).run(me.cluster_id, JSON.stringify({ ...next, by }), now)
+    ).run(me.cluster_id, JSON.stringify({ ...next, by, seen }), now)
   }
   return { ok: true, value: next }
 }
