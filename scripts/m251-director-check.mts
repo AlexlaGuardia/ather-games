@@ -170,7 +170,7 @@ async function guide(k: K, tag: string, wantBeat: string | RegExp, settle = 1800
   await sleep(settle); r = await tb(k)
   const z = await k.A('zone') as string, b = SCRIPT.find(x => x.id === r?.beat)
   const talking = (await k.opts()).length > 0 || r?.beat === 'map' || !!(await k.p.evaluate(() => (window as any).__ather?.panel?.() ?? null))
-  const want = talking ? 'none' : b ? guideHere(b, { zone: (z === 'glade' || z === 'wilds' || z === 'plot' ? z : 'other') as any, cutscene: false, mapSeen: true, arrowDone: true }).kind : 'none'
+  const want = b ? guideHere(b, { zone: (z === 'glade' || z === 'wilds' || z === 'plot' ? z : 'other') as any, cutscene: false, mapSeen: true, arrowDone: true }, talking).kind : 'none'
   const got = [...(r?.guides ?? [])].sort().join(',')
   const j = await k.journal()
   ok(!!r && (typeof wantBeat === 'string' ? r.beat === wantBeat : wantBeat.test(r.beat ?? '')), `${tag}: beat ${r?.n} ${r?.beat} (want ${wantBeat})`)
@@ -187,16 +187,16 @@ try {
     await sleep(2000)
     await guide(k, '01-wake', 'wake'); reached = 'wake'
     await k.A('open', 'greg'); await poll(async () => (await k.opts()).length > 0, 10000)
-    await guide(k, '02-greg-talk', /^(wake|greg-talk)$/, 600)
+    await guide(k, '02-greg-talk', /^(wake|greg-talk)$/, 1500)
     let sawMap = false, sawLines = false
-    for (let i = 0, idle = 0; i < 80 && idle < 4; i++) {
+    const wants = [L('greg.b1.choice.a'), L('greg.b1.choice.b'), L('greg.b1.choice.c'), ANSWERS.more]
+    await talk(k, wants, () => null)
+    for (let w = 0; w < 40; w++) {
       const r = await tb(k)
-      if (!(await k.opts()).length) { idle = r?.beat === 'map' || r?.beat === 'wilds-ask' ? 0 : idle + 1; if (r?.beat === 'map' && !sawMap) { sawMap = true; await guide(k, '05-map-cutscene', 'map', 600) } await sleep(1200); continue }
-      idle = 0
-      if (r?.beat === 'map' && !sawMap) { sawMap = true; await guide(k, '05-map-cutscene', 'map', 600) }
-      if (r?.beat === 'wilds-lines' && !sawLines && (await k.opts()).length) { sawLines = true; await guide(k, '06-wilds-lines', 'wilds-lines', 400) }
-      if (r?.beat === 'map') { await sleep(1200); continue }
-      await pickOpt(k, [L('greg.b1.choice.a'), L('greg.b1.choice.b'), L('greg.b1.choice.c'), ANSWERS.more])
+      if (r?.beat === 'map') { if (!sawMap) { sawMap = true; await guide(k, '05-map-cutscene', 'map', 600) } await sleep(1500); continue }
+      if ((await k.opts()).length) { if (r?.beat === 'wilds-lines' && !sawLines) { sawLines = true; await guide(k, '06-wilds-lines', 'wilds-lines', 400) } await talk(k, wants, () => null); await sleep(1500); continue }
+      if (r && ['greg-talk', 'wilds-ask', 'wilds-lines'].includes(r.beat ?? '')) { await k.A('open', 'greg'); await poll(async () => (await k.opts()).length > 0, 8000); continue }
+      break
     }
     ok(sawMap, 'beat 5: the map cutscene ran (director on beat map)')
     await p.keyboard.press('Escape'); await sleep(800)

@@ -29,6 +29,8 @@ export interface Beat {
   /** the zone the beat's target stands in ('any' = no target) */
   zone: 'glade' | 'wilds' | 'any'
   guide: { kind: GuideKind; target?: Target }
+  /** a talk beat whose talk was closed half-way: the '!' leads back to the speaker (the talk itself shows no pointer) */
+  away?: { kind: 'bang'; target: Target }
   camera: Camera
   /** a cutscene the beat starts, by id (shared/cutscene.ts) */
   cutscene?: string
@@ -45,16 +47,16 @@ const m70Past = (t: Tut, ...s: Tut['m70'][]) => s.includes(t.m70)
 
 const BEATS: Beat[] = [
   { n: 1, id: 'wake', zone: 'glade', guide: { kind: 'bang', target: { at: 'greg' } }, camera: 'play', done: t => t.greg.welcome },
-  { n: 2, id: 'greg-talk', zone: 'any', guide: { kind: 'none' }, camera: 'talk', done: t => t.greg.moglins && t.greg.spirits },
+  { n: 2, id: 'greg-talk', zone: 'glade', guide: { kind: 'none' }, away: { kind: 'bang', target: { at: 'greg' } }, camera: 'talk', done: t => t.greg.moglins && t.greg.spirits },
   // the grimoire arrow: only once Greg's talk is closed (the arrow hides under a talk box anyway); never armed = nothing owed
   { n: 3, id: 'grimoire', zone: 'any', guide: { kind: 'arrow', target: { at: 'slot', item: 'grimoire_pedestal' } }, camera: 'play', done: (t, c) => c.arrowDone || !t.gifts.includes('grimoire') },
-  { n: 4, id: 'wilds-ask', zone: 'any', guide: { kind: 'none' }, camera: 'talk', done: (t, c) => t.greg.wilds || c.cutscene || c.mapSeen },
+  { n: 4, id: 'wilds-ask', zone: 'glade', guide: { kind: 'none' }, away: { kind: 'bang', target: { at: 'greg' } }, camera: 'talk', done: (t, c) => t.greg.wilds || c.cutscene || c.mapSeen },
   { n: 5, id: 'map', zone: 'any', guide: { kind: 'none' }, camera: 'cutscene', cutscene: GREG_MAP_CUTSCENE, startsAt: { b: 'wilds', i: 1 }, done: (t, c) => t.greg.wilds || c.mapSeen },
-  { n: 6, id: 'wilds-lines', zone: 'any', guide: { kind: 'none' }, camera: 'talk', done: t => t.greg.wilds },
+  { n: 6, id: 'wilds-lines', zone: 'glade', guide: { kind: 'none' }, away: { kind: 'bang', target: { at: 'greg' } }, camera: 'talk', done: t => t.greg.wilds },
   { n: 7, id: 'bonn', zone: 'glade', guide: { kind: 'bang', target: { at: 'stop', stop: 'bonn' } }, camera: 'play', done: t => t.gifts.includes('pruner') || t.heard.includes('bonn') },
   // the dial: its own beat once the pruner is lit; walking on to Hazel without it passes it (nobody is stuck on a glow)
   { n: 8, id: 'dial', zone: 'any', guide: { kind: 'dial', target: { at: 'dial' } }, camera: 'play', done: t => t.dial === 'done' || stopDone(t, 'hazel') },
-  { n: 9, id: 'bonn-rest', zone: 'any', guide: { kind: 'none' }, camera: 'talk', done: t => t.heard.includes('bonn') },
+  { n: 9, id: 'bonn-rest', zone: 'glade', guide: { kind: 'none' }, away: { kind: 'bang', target: { at: 'stop', stop: 'bonn' } }, camera: 'talk', done: t => t.heard.includes('bonn') },
   ...STOP_BEATS,                                                                                              // 10-16
   { n: 17, id: 'gate-ask', zone: 'glade', guide: { kind: 'bang', target: { at: 'greg' } }, camera: 'play', done: t => t.b2 === 'accepted' || t.m70 !== 'none' },
   { n: 18, id: 'gate', zone: 'glade', guide: { kind: 'bang', target: { at: 'gate' } }, camera: 'play', done: (t, c) => t.m70 !== 'none' || c.zone === 'wilds' },
@@ -62,7 +64,7 @@ const BEATS: Beat[] = [
   { n: 20, id: 'bigone', zone: 'wilds', guide: { kind: 'trail', target: { at: 'bigone' } }, camera: 'play', done: t => m70Past(t, 'down', 'thanked') },
   { n: 21, id: 'thanks', zone: 'wilds', guide: { kind: 'trail', target: { at: 'settlement' } }, camera: 'play', done: t => t.m70 === 'thanked' },
   { n: 22, id: 'home', zone: 'glade', guide: { kind: 'bang', target: { at: 'greg' } }, camera: 'play', done: t => t.fs === 'done' },
-  { n: 23, id: 'fold', zone: 'any', guide: { kind: 'none' }, camera: 'talk', done: t => t.folded },
+  { n: 23, id: 'fold', zone: 'glade', guide: { kind: 'none' }, away: { kind: 'bang', target: { at: 'greg' } }, camera: 'talk', done: t => t.folded },
   { n: 24, id: 'garden', zone: 'glade', guide: { kind: 'bang', target: { at: 'garden' } }, camera: 'play', done: t => t.folded && t.garden !== 'owed' },
 ]
 /** The skip path (M72): a keeper who went out through the gate and took Chamomile's ask (or downed the big one unasked) is past
@@ -84,9 +86,10 @@ export function currentBeat(t: Tut | null, c: Ctx): Beat | null {
 
 /** The guide to draw NOW, in this zone: the beat's own when its target is here; across the gate it points the way (in the Glade
  *  at a Wilds beat: the '!' on the gate; in the Wilds at a Glade beat: the trail to Greg's waymark stone). Nowhere else. */
-export function guideHere(b: Beat | null, c: Ctx): { kind: GuideKind; target?: Target } {
-  if (!b) return { kind: 'none' }
-  const g = b.guide
+/** `talking` = a talk / panel / cutscene has the screen: no pointer at all. Otherwise a talk beat left half-way points back (`away`). */
+export function guideHere(b: Beat | null, c: Ctx, talking = false): { kind: GuideKind; target?: Target } {
+  if (!b || talking) return { kind: 'none' }
+  const g = b.away ?? b.guide
   if (b.zone === 'any' || b.zone === c.zone) return g
   if (c.zone === 'glade' && b.zone === 'wilds') return { kind: 'bang', target: { at: 'gate' } }
   if (c.zone === 'wilds' && b.zone === 'glade') return { kind: 'trail', target: { at: 'stone' } }

@@ -61,6 +61,9 @@ for (const b of SCRIPT) for (const zone of ['glade', 'wilds', 'plot'] as const) 
 ok(guideHere(SCRIPT[18], C({ zone: 'glade' })).target?.at === 'gate', 'Chamomile from the Glade: the ! on the gate')
 ok(guideHere(SCRIPT[21], C({ zone: 'wilds' })).kind === 'trail' && guideHere(SCRIPT[21], C({ zone: 'wilds' })).target?.at === 'stone', 'home from the Wilds: the trail to the stone')
 ok(guideHere(SCRIPT[0], C({ zone: 'plot' })).kind === 'none', 'a Glade beat seen from elsewhere: nothing')
+for (const b of SCRIPT) ok(guideHere(b, C(), true).kind === 'none', `beat ${b.id}: nothing while a talk / cutscene has the screen`)
+ok(guideHere(SCRIPT[3], C()).kind === 'bang' && guideHere(SCRIPT[3], C()).target?.at === 'greg', 'Wilds? owed, talk closed: the ! leads back to Greg (nobody is lost)')
+ok(guideHere(SCRIPT[8], C()).target?.at === 'stop', 'Bonn left half-way: the ! back on her')
 
 // ── resume after reload: the beat is read off the saved copy, every beat ──
 for (const id of BEAT_IDS) {

@@ -1883,7 +1883,7 @@ function AtherSliceGame() {
       if (!b) { setTutGuide(TUT_OFF); return }
       // beat 3: the arrow at the grimoire's slot, 8 s of free play at most (Part B), then it retires for good
       if (b.id === 'grimoire' && !tutPanel.current && !c.cutscene) { beat3At.current ??= Date.now(); if (Date.now() - beat3At.current > 8000) retireArrow('grimoire') } else beat3At.current = null
-      const gh = tutPanel.current || c.cutscene ? { kind: 'none' as const } : guideHere(b, c)   // a talk / panel / cutscene has the screen: no pointer behind it
+      const gh = guideHere(b, c, !!tutPanel.current || c.cutscene)   // a talk / panel / cutscene has the screen: no pointer behind it; a talk left half-way points back
       setTutGuide({ on: true, beat: b.id, n: b.n, kind: gh.kind, spot: gh.kind === 'bang' || gh.kind === 'trail' ? spotOf(gh.target, fsWorld.current()) : null })
     }
     tick(); const id = setInterval(tick, 500); addEventListener(TUT_EVENT, tick)
