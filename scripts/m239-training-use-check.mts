@@ -121,7 +121,7 @@ try {
     const d = Object.fromEntries(['pwr', 'grd', 'agi', 'vig'].map(k => [k, (fin[id]?.g[k] ?? 0) - (g0[id][k] ?? 0)]))
     const atCap = (g0[id][toy.stat] ?? 0) >= TRAIN.cap
     const wantD = Object.fromEntries(['pwr', 'grd', 'agi', 'vig'].map(k => [k, k === toy.stat && !atCap ? TRAIN.gain : 0]))
-    ok(JSON.stringify(d) === JSON.stringify(wantD), `3 ${sp}: her session = +${TRAIN.gain} ${toy.stat} (${JSON.stringify(d)} want ${JSON.stringify(wantD)})`)
+    ok(JSON.stringify(d) === JSON.stringify(wantD), `3 ${sp}: her session = +${atCap ? 0 : TRAIN.gain} ${toy.stat}${atCap ? ' (at the cap)' : ''} (${JSON.stringify(d)} want ${JSON.stringify(wantD)})`)
     const quiet = doneAt[id] !== undefined ? ((Date.now() - doneAt[id]) / 1000).toFixed(0) : '-'
     ok(fin[id]?.day === DAY && fin[id]?.plays === 1 && maxPlays[id] === 1 && doneAt[id] !== undefined && Date.now() - doneAt[id] >= 60000,
       `3 ${sp}: ONE session today (record day ${fin[id]?.day} = ${DAY}, record plays ${fin[id]?.plays}, trot plays ${maxPlays[id]}, ${quiet} s quiet after it)`)
