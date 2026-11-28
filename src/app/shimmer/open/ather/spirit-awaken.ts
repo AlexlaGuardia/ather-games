@@ -10,8 +10,10 @@
 //     (+) a FEAT on a handful of awakenings only (AWAKEN_FEATS; Alex picks which; ONE today).
 //   Counts are AT LEAST (her other slots are free). A Steep that opens two branches: awakeningDue takes the branch whose element
 //   she holds most of, a tie goes to the pure branch, then canon branch order (Jin's tie-break; flag to Alex if it fights a sheet).
-// NO player-facing awakening yet: AWAKEN_PUBLIC_LINES is empty (all off). The owner sees the awakened model (keeperAwakenedLook)
-// and drives it from her panel's owner dev block (spirit-talk.tsx AwakenDev). Numbers = the hub's (Jin's), not canon.
+// PUBLIC LINES (M244 public, Alex 11-28 "turn on the finished"): AWAKEN_PUBLIC_LINES holds the 21 modelled lines; a player's spirit
+// on one of them awakens by herself (autoAwaken) and draws her awakened model. Vulnara stays OFF (Alex's NAY on the v3 sheet; one line
+// to turn on) and so does every unmodelled line. The owner still sees all and drives them from her panel's owner dev block
+// (spirit-talk.tsx AwakenDev). Numbers = the hub's (Jin's), not canon.
 // ★ PURE: no React, no storage. Run: npx tsx src/app/shimmer/open/ather/spirit-awaken.test.ts
 import { AWAKENED_BRANCHES, AWAKENED_NAMES, SECOND_FORM_NAMES, type AwakenedBranch, type Species } from '../../spirits/spirit'
 import { formBar, type FormElement, type GateStat, type StatOf } from '../../spirits/second-form-gate'
@@ -37,8 +39,18 @@ export type Feat = { kind: 'mealsEaten'; need: number }
 /** keyed `${second form lowercase}:${branch}`. Canon a5ad0b0: Croakara's Champion = eat 99 meals (Pot.mealsEaten, hidden). */
 export const AWAKEN_FEATS: Readonly<Record<string, Feat>> = { 'croakara:champion': { kind: 'mealsEaten', need: 99 } }
 
-/** the LINES (second form lowercase) whose awakenings every keeper may take + see. ALL OFF (M244 RULE s1): owner only. */
-export const AWAKEN_PUBLIC_LINES: ReadonlySet<string> = new Set<string>()
+/** the LINES held back from players although modelled: Vulnara (Alex's NAY on v3 stands; delete her here to turn her on) */
+export const AWAKEN_HELD_LINES: ReadonlySet<string> = new Set<string>(['vulnara'])
+/** the LINES (second form lowercase, AWAKENED_NAMES keys) whose awakenings every keeper may take + see (M244 public, 11-28).
+ *  Explicit on purpose: a new sheet does not go public by landing. spirit-awaken.test.ts proves each has its four models + glbs. */
+export const AWAKEN_PUBLIC_LINES: ReadonlySet<string> = new Set<string>([
+  'vulnarc', 'vulnore', 'vulnix',
+  'luminel', 'luminarc', 'luminore', 'luminix',
+  'mystowl', 'tideowl', 'voltowl',
+  'croakarc', 'croakara', 'croakore', 'croakrill',
+  'mesamere', 'aurmere', 'voltmere', 'tidemere',
+  'arclotl', 'craglotl', 'marlotl',
+].filter(l => !AWAKEN_HELD_LINES.has(l)))
 
 /** her second form's name, lowercase ('vulnara'), or null = she has not taken it */
 export const lineOf = (sp: Species, p: Pick<Pot, 'element'> | undefined): string | null =>

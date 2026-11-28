@@ -140,7 +140,7 @@ export function SpiritPanel({ sp, id, phone, onClose }: { sp: Parameters<typeof 
     if (!id || !pot) return
     const r = settleForm(pot, sp, recStatOf(sp, loadStats()[id]))
     if (r) { beginEvolve(id, r.evolved); setPots({ ...getPots(), [id]: r.pot }); hudSay(MEAL_UI.evolved(r.formName), 'item', 5); return }   // M254
-    const aw = autoAwaken(pot, sp, recStatOf(sp, loadStats()[id]))   // M244 RULE s2: a prereq changed (dish / training / Steep); flag-gated, all off
+    const aw = autoAwaken(pot, sp, recStatOf(sp, loadStats()[id]))   // M244 RULE s2: a prereq changed (dish / training / Steep); flag-gated (AWAKEN_PUBLIC_LINES: the 21 public lines)
     if (aw) setPots({ ...getPots(), [id]: aw })
   }, [id, pot, sp, statsV])
   // M204 -> M234 s2: every spirit dish in the bag (the grill, the element meals, the roasts), one row each

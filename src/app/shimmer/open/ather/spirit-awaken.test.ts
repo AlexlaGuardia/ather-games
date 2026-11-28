@@ -1,7 +1,8 @@
 // BETA M244 RULE s1: the awakening engine. Run: npx tsx src/app/shimmer/open/ather/spirit-awaken.test.ts
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
+import { AWAKENED_NAMES } from '../../spirits/spirit'
 import {
-  BRANCH_ELEMENT, PURE_NEED_DEFAULT, PURE_NEED, MIX_OWN, MIX_BRANCH, AWAKEN_FEATS, AWAKEN_PUBLIC_LINES,
+  BRANCH_ELEMENT, PURE_NEED_DEFAULT, PURE_NEED, MIX_OWN, MIX_BRANCH, AWAKEN_FEATS, AWAKEN_PUBLIC_LINES, AWAKEN_HELD_LINES,
   awakenCheck, awakenChecks, awakeningDue, awaken, awakeningLean, awakenMissing, autoAwaken, keeperAwakenedLook, steepNeed, awakenedName, lineOf,
 } from './spirit-awaken'
 import { BOND_MAX } from './spirit-dishes'
@@ -79,11 +80,12 @@ ok(awaken(pot(fox, undefined, [], 0), 'fox', 'champion', WEAK, true) === null, '
 const rabbit = 'mana_seed_rabbit' // Lepaura (rabbit, Mana): no awakened names yet -> an unnamed line
 ok(awaken(pot(rabbit, 'mana', [], 0), 'rabbit', 'champion', WEAK, true) === null, 'force refuses an unnamed branch (no model)')
 
-// ── the look: owner sees it, players do not (every line's public flag off)
+// ── the look: owner sees every line; players see the PUBLIC lines only (M244 public 11-28; MOVED from 'every line's flag off')
 const aw = { ...ready, awakened: 'champion' as const }
 ok(keeperAwakenedLook('fox', aw, true) === AWAKENED_FORMS.vulnarok, 'owner: an awakened Vulnara draws Vulnarok')
-ok(keeperAwakenedLook('fox', aw, false) === null, 'player: no awakened look (flag off)')
-ok(AWAKEN_PUBLIC_LINES.size === 0, 'NO line is public yet (Luminara line awakenings stay owner-only too)')
+ok(keeperAwakenedLook('fox', aw, false) === null, 'player: no awakened Vulnara look (Vulnara held)')
+ok(keeperAwakenedLook('firefly', { ...pot('mana_seed_firefly', 'storm', []), awakened: 'ace' }, false) === AWAKENED_FORMS.arcet, 'player: Luminarc Ace draws Arcet (public)')
+ok(keeperAwakenedLook('water-bear', { ...pot('mana_seed_water-bear', 'mana', []), awakened: 'ace' }, false) === null, 'player: unmodelled Lumebear draws nothing')
 ok(keeperAwakenedLook('fox', ready, true) === null, 'not awakened -> no awakened look')
 ok(keeperAwakenedLook('firefly', { ...pot('mana_seed_firefly', 'storm', []), awakened: 'ace' }, true) === AWAKENED_FORMS.arcet, 'owner: Luminarc Ace draws Arcet')
 
@@ -104,12 +106,31 @@ ok(awakeningLean(pot(fox, 'mana', []), 'fox', STRONG) !== null && awakeningLean(
 ok(awakeningLean({ ...ready, awakened: 'champion' }, 'fox', STRONG) === null, 'lean: awakened none')
 ok(autoAwaken(ready, 'fox', STRONG, FLAG_ON)?.awakened === 'champion', 'hook: flag ON + all keys met -> awakens')
 ok(autoAwaken(ready, 'fox', STRONG, FLAG_OFF) === null, 'hook: flag OFF -> nothing')
-ok(autoAwaken(ready, 'fox', STRONG) === null, 'hook: default flags (all off) -> nothing for players')
+ok(autoAwaken(ready, 'fox', STRONG) === null, 'hook: default flags -> Vulnara (held) does not awaken for players')
 ok(autoAwaken(ready, 'fox', WEAK, FLAG_ON) === null, 'hook: flag ON but a key unmet (stat) -> nothing')
 ok(autoAwaken(pot(fox, 'mana', steep({ mana: 4, earth: 3 }), BOND_MAX - 1), 'fox', STRONG, FLAG_ON) === null, 'hook: flag ON but bond short -> nothing')
 ok(autoAwaken(pot(fox, 'mana', steep({ mana: 4, earth: 3 }), BOND_MAX, { awakened: 'champion' }), 'fox', STRONG, FLAG_ON) === null, 'hook: already awakened -> nothing')
 ok(autoAwaken(pot(rabbit, 'mana', steep({ mana: 4, earth: 3 }), BOND_MAX), 'rabbit', STRONG, new Set(['lepaura'])) === null, 'hook: unnamed branch -> nothing')
 ok(autoAwaken(ready, 'fox', STRONG, new Set(['luminore'])) === null, "hook: another line's flag does not open hers")
+
+// ── M244 PUBLIC (11-28): the 21 finished lines. Every public line has all four awakened looks wired AND each glb on disk;
+// Vulnara (held) + every unmodelled line stay closed; a public line's ready spirit awakens by herself with the DEFAULT flags.
+const EXPECT_PUBLIC = Object.keys(AWAKENED_NAMES).filter(l => l !== 'vulnara').sort()
+ok([...AWAKEN_PUBLIC_LINES].sort().join() === EXPECT_PUBLIC.join() && AWAKEN_PUBLIC_LINES.size === 21, `21 public lines = every named line but Vulnara (${[...AWAKEN_PUBLIC_LINES].sort()})`)
+ok(AWAKEN_HELD_LINES.has('vulnara') && !AWAKEN_PUBLIC_LINES.has('vulnara'), 'Vulnara held, not public')
+for (const line of AWAKEN_PUBLIC_LINES) {
+  const names = Object.values(AWAKENED_NAMES[line] ?? {})
+  ok(names.length === 4, `${line}: four awakened names`)
+  for (const n of names) {
+    const look = AWAKENED_FORMS[n.toLowerCase()], f = look ? `public${look.url}` : ''
+    ok(!!look && look.url === `/open/spirits/${n.toLowerCase()}-rigged.glb` && existsSync(f) && statSync(f).size > 100_000, `${line} > ${n}: look wired + ${f || 'no look'} on disk`)
+  }
+}
+ok(lineOf('water-bear', { element: 'mana' }) === 'lumebear' && !AWAKEN_PUBLIC_LINES.has('lumebear'), 'Lumebear (unmodelled) not public')
+const firefly = (el: El, spec: Partial<Record<El, number>>) => pot('mana_seed_firefly', el, steep(spec))
+ok(autoAwaken(firefly('storm', { storm: 8 }), 'firefly', STRONG)?.awakened === 'ace', 'player hook: Luminarc 8 Storm, keys met -> awakens Ace (default flags)')
+ok(autoAwaken(firefly('storm', { storm: 7 }), 'firefly', STRONG) === null, 'player hook: Luminarc 7 Storm -> nothing (key unmet)')
+ok(autoAwaken(pot('mana_seed_water-bear', 'mana', steep({ mana: 8 })), 'water-bear', STRONG) === null, 'player hook: Lumebear keys met -> nothing (unmodelled)')
 
 console.log(`spirit-awaken: ${pass} pass, ${fails.length} fail`)
 for (const f of fails) console.log('  FAIL ' + f)

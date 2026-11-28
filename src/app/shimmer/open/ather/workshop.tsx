@@ -67,7 +67,7 @@ import { SpiritOnPlanter, useFormPreview, useSpiritsDev } from './spirit-model'
 import { formLook, spiritModelFor } from './spirit-models'
 import { basePreviewFor } from './spirit-base-preview'
 import { keeperFormLook } from './spirit-public'   // M226: the OK'd forms for every keeper
-import { keeperAwakenedLook } from './spirit-awaken'   // M244 RULE s1: her awakened model (owner only: every line's flag off)
+import { keeperAwakenedLook } from './spirit-awaken'   // M244 RULE s1: her awakened model (players: the public lines; owner: all)
 import { plotFootprints, footDist, footBlocked, bodyRadius, playSize, type Foot, type PieceFoot } from './obstacles'   // M117 s1
 import { GROWN } from '../../sprites/creature-size'
 import type { Species } from '../../spirits/spirit'
