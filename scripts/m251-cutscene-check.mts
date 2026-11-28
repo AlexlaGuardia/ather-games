@@ -89,21 +89,23 @@ try {
   ok(c?.line === N(0) && /greg/i.test(c?.name ?? ''), `signed narration 1 in the talk box on the overlay: "${c?.line}" (${c?.name})`)
   ok(c?.skip, 'a Skip button')
   ok((await A('panel')) === null, 'Greg\'s talk panel closed under the cutscene')
-  await shot('1-cutscene-clear')
-  // ── input held ──
-  const h0 = await where(); await holdKey('KeyW', 2500); await sleep(300); const h1 = await where()
-  const movedHeld = Math.hypot(h1.x - h0.x, h1.z - h0.z)
-  ok(movedHeld < 0.01, `input held: W for 2.5 s moves the keeper ${movedHeld.toFixed(3)} m`)
-  ok(!!(await cut()), 'W did not end the cutscene')   // (the line itself moves on its timer, so it is not compared here)
-  await p.keyboard.press('Digit3'); await sleep(300)
-  ok(Math.abs((await A('yaw') as number) - yaw0) < 0.02, 'camera held: yaw unchanged during the cutscene')
-  // ── advance ──
+  // (no screenshots while it runs: a swiftshader page shot takes seconds and the stages are on a timer)
+  // ── the timer moves it, not a tap ──
   ok(await poll(async () => (await cut())?.stage === 'ripple', 9000), 'on its own (timer, no tap): the next stage')
   c = await cut()
   ok(c?.stage === 'ripple' && c.line === N(1), `timer -> narration 2 "${c?.line}" + map [${c?.stage}]`)
-  await sleep(1200); await shot('2-cutscene-ripple')
+  // ── input held (during the ripple + dark stages, ~10 s left) ──
+  const h0 = await where(); await holdKey('KeyW', 2500); const h1 = await where()
+  const movedHeld = Math.hypot(h1.x - h0.x, h1.z - h0.z)
+  ok(movedHeld < 0.01, `input held: W for 2.5 s moves the keeper ${movedHeld.toFixed(3)} m`)
+  ok(!!(await cut()), 'W did not end the cutscene')
   // ── skip ──
-  await p.evaluate(() => document.querySelector<HTMLButtonElement>('[data-cutscene-skip]')?.click()); await sleep(900)
+  // one round trip (a slow swiftshader page): a digit key, the yaw while it is up, then Skip
+  const at = await p.evaluate(() => { (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit3', key: '3', bubbles: true }))   /* on the focused element, as a real key; dispatched ON window it would be at-target there and no capture blocker could stop it */; const yaw = (window as any).__ather?.yaw?.() as number
+    const b = document.querySelector<HTMLButtonElement>('[data-cutscene-skip]'); b?.click(); return { yaw, up: !!b } }); await sleep(900)
+  ok(at.up, 'Skip pressed while the cutscene was still running')
+  ok(!(await A('panel')) || (await A('panel')) === 'talk', 'the digit key opened nothing')
+  ok(Math.abs(at.yaw - yaw0) < 0.02, `camera held: yaw unchanged during the cutscene (${(at.yaw - yaw0).toFixed(3)})`)
   ok(!(await cut()), 'Skip: the cutscene is gone')
   ok(await poll(async () => (await bubble()) === L('greg.b1.wilds.2'), 8000), `Skip: Greg's talk is back on his wilds.2 ("${await bubble()}")`)
   ok(await p.evaluate(() => !document.querySelector('[data-greg-map]')), 'Skip: no map left in his talk')
