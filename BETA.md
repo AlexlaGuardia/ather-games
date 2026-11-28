@@ -340,7 +340,7 @@ Steps (one worker each, in order; each keeps `beta-m7-saves` green):
 - **Rules:** only rows on this list. No new systems, no lore, nothing public. Canon gate + tests before every build.
 
 ## Night shift queue 11-28 -> 11-29 (Alex 22:5x: night shift; lanes take the top unstruck line; looks ship owner-preview + Alex's queue, nothing waits on him; drop to 3 lanes if the box sheds)
-1. Awakened lines, art locked, owner preview: Hovari #141-144 (Tidar line) -> Noctyx #153-156 -> #157-160 -> Lumebear, Aurlotl, Lepnix, Leparc (Magii #19149)
+1. Awakened lines, art locked, owner preview: Hovari #141-144 (Tidar line) -> ~~Noctyx #153-156~~ ✅ bd9fd93f (sheet 25, gallery #159-162) -> #157-160 (sprites-M244-noctix) -> Lumebear, Aurlotl, Lepnix, Leparc (Magii #19149)
 2. ~~M161 s2b settlement change travels~~ ✅ 41353be5 -> M161 gaps stay for Alex (+ shared infection shows only once M128 switch is on)
 3. M260 s2 race asserts 6/7 rerun on a QUIET box (load < 3)
 4. Gallery check uncapped rerun (M267 s2a rows 75/78)
