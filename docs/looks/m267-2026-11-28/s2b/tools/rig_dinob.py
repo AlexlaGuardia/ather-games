@@ -70,15 +70,16 @@ DIALS = dict(dance=1.55, frill=.12, sail=.14, walk=dict(n=32), run=dict(n=64)) i
 # n: keys per gait cycle; at the plan's 24 / 32 the glb's linear blend between keys dipped a fast foot 2 mm under the ground
 plan = TB.Plan(SK, DIALS, low=low, masks=MASKS)
 C, T_, ST, FEET, SOLVED = plan.clips(H); print('solved', SOLVED, 'reach', ST)
+aura = dict(live['aura'], W=np.zeros((len(live['aura']['POSITION']), len(nb)))); aura['W'][:, nb.index('spine')] = 1
+AV = live['aura']['POSITION'].astype(float)
 LIFT = {}
 for c in C:   # every frame lifted by its OWN deficit (the extras / neck share move things after the plan's solve): nothing under the ground
     mx = 0.
     for p in C[c]:
-        lo = K.skin(V0, W, SK, p)[:, 1].min()
+        lo = min(K.skin(V0, W, SK, p)[:, 1].min(), K.skin(AV, aura['W'], SK, p)[:, 1].min())   # the belly crack too (prod: under the ground in the lie)
         if lo < .0018: p.T['root'] = p.T['root'] + np.array([0, .0018 - lo, 0]); mx = max(mx, .0018 - lo)
     LIFT[c] = round(float(mx), 4)
 print('lift', LIFT)
-aura = dict(live['aura'], W=np.zeros((len(live['aura']['POSITION']), len(nb)))); aura['W'][:, nb.index('spine')] = 1
 e = np.zeros((len(live['eyes']['POSITION']), len(nb))); e[:, nb.index('head')] = 1
 K.write(OUT, {'body': dict(m, W=W), 'eyes': dict(live['eyes'], W=e), 'aura': aura}, SK, C, {c: (len(v) - 1) / T_[c] for c, v in C.items()})
 # ── metrics: read the FILE back (three's way) ──

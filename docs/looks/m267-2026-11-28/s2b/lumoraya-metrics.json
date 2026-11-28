@@ -4,7 +4,7 @@
   "run": 0.0,
   "idle": 0.0082,
   "sit": 0.0018,
-  "lie": 0.0
+  "lie": 0.0138
  },
  "form": "lumoraya",
  "bones": 28,
@@ -80,13 +80,13 @@
  },
  "lie": {
   "dur_s": 5.6,
-  "lowest_glb": 0.005,
-  "lowest_m": 0.0035,
-  "mean_top_glb": 0.779,
-  "top_glb": 0.782,
+  "lowest_glb": 0.0188,
+  "lowest_m": 0.0132,
+  "mean_top_glb": 0.789,
+  "top_glb": 0.792,
   "length_glb": 1.471,
   "feet_alternate": false,
-  "body_lowest_max_glb": 0.011,
+  "body_lowest_max_glb": 0.0188,
   "leg_reach_ratio_max": 1.0
  },
  "glb_long": 1.033
