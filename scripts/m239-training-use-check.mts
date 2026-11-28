@@ -9,6 +9,7 @@
 //  3. ONE session a game day (Alex 11-27): her play gives +1 to that piece's stat (0 at the cap), the record is stamped with
 //     today, and for 60 s after it she plays nothing more (trot plays and record plays stay 1).
 //  4. her panel radar reads the record (round(base x (1 + g%))).   5. 0 page errors.
+//   (the done-check name m239-train-check = this file)
 //   npx tsx scripts/m239-training-use-check.mts [--desktop] [--url http://localhost:3210]   (OWNER_KEY from env or .env; on the box)
 import puppeteer from 'puppeteer-core'
 import { existsSync, readFileSync, mkdirSync } from 'fs'
@@ -67,7 +68,7 @@ try {
     for (const k of ['ather.spiritFollow.v1', 'ather.spiritFed.v1']) localStorage.removeItem(k)
     localStorage.setItem('ather.spiritParty.v1', JSON.stringify(['vx-check', 'mx-check']))
     localStorage.setItem('ather.trainAssign.v1', JSON.stringify(asg))
-    localStorage.setItem('ather.spiritStats.v1', JSON.stringify({ 'vx-check': { form: 'base', g: { agi: cap }, plays: 0 } }))   // AGI at the cap
+    localStorage.setItem('ather.spiritStats.v1', JSON.stringify({ 'vx-check': { form: 'base', g: { grd: cap }, plays: 0 } }))   // GRD (her only allowed piece) at the cap: her session must add 0
   }, PIECES, POTS(Date.now() - BLOOM_MS - 60000), ASSIGN, TRAIN.cap)
   const book = () => p.evaluate(() => JSON.parse(localStorage.getItem('ather.spiritStats.v1') ?? '{}')) as Promise<Record<string, Rec>>
   await p.goto(`${url}/shimmer/open/ather?hour=14&spirits=3d`, { waitUntil: 'load', timeout: 180000 })
@@ -129,11 +130,16 @@ try {
   ok(both === 0, `2 never two spirits on one piece (${both} of ${samples} samples)`)
   // 4. her panel radar reads the record
   const panelAxes = async (sp: 'fox' | 'axolotl') => {
-    for (let k = 0; k < 10; k++) {
-      const t = await p.evaluate((s) => { const q = (window as any).__spiritModel?.trots?.[s]; return q ? { x: q.x, z: q.z, y: q.y, h: q.h } : null }, sp) as { x: number; z: number; y: number; h: number } | null
+    const where = () => p.evaluate((s) => { const q = (window as any).__spiritModel?.trots?.[s]; return q ? { x: q.x, z: q.z, y: q.y, h: q.h } : null }, sp) as Promise<{ x: number; z: number; y: number; h: number } | null>
+    for (let k = 0; k < 16; k++) {
+      let t = await where()
       if (!t) { await sleep(500); continue }
       await p.evaluate((x, z) => (window as any).__ather.tp(x, z, 0), t.x, t.z + 1.5)
-      await aimAt(p, t.x, t.z, t.y - (await p.evaluate((x, z) => (window as any).__ather.ground(x, z), t.x, t.z) as number) + t.h * 0.5, 4)
+      // 1280 headless frames are slow and she may still be strolling: aim at where she is AFTER the tp, then once more
+      for (let a = 0; a < 2; a++) {
+        await sleep(250); t = (await where()) ?? t
+        await aimAt(p, t.x, t.z, t.y - (await p.evaluate((x, z) => (window as any).__ather.ground(x, z), t.x, t.z) as number) + t.h * 0.5, 4)
+      }
       await p.keyboard.press('e'); await sleep(900)
       const picked = await p.evaluate(() => { const b = [...document.querySelectorAll('[data-talk-option]')].find(x => (x.textContent ?? '').replace('›', '').trim().startsWith('Open')) as HTMLButtonElement | undefined; b?.click(); return !!b })
       if (!picked) { await p.keyboard.press('Escape'); await sleep(400); continue }
