@@ -609,6 +609,7 @@ Steps (one worker each, in order; each keeps `beta-m7-saves` green):
 - Already on the board, Nyx-side: M49 deeds inside shipyards/shops · M80 E = get in the car · M115 suppliers · M108 Kael's ship gate · M128 settlement infections · M58 Nyx ground layers + ribbons (opt-in)
 
 ## Alex's queue (🔒: look / feel / canon; clear it when you have a minute)
+- 🟨 **M244 sheet 20 Noctara's four (11-28, PUSHED 455dff82, NOT YET BUILT: build refused on uncommitted glade dev saves):** docs/looks/m244-noctara-2026-11-28/line-sheet.jpg. Noctarok heavy with fangs + gold belly rings, Noctaralys a round puff with shut eyes hovering in a gold halo ring, Noctavex the slim dart with a violet streak, Aethun grey in a torn mantle with amber motes; all hold their wings open in the idle. Owner preview only. Rough: Aethun's mantle reads faint, Noctarok has no scowl.
 - M259 spirits roam (LIVE): walk with your three on your plot round the house and in the Wilds: personal space OK? (single file round a corner can still come ~1 m close sometimes). Dials in follow-roam.ts ROAM (drift 12 m, out 5-10 m, wander 5-15 s).
 - M254 evolution moment (LIVE, strip sent: docs/looks/m254-2026-11-28/strip.png): motes + element shell, white flash hides the swap at 1.3 s, she springs out (2.7 s). Look OK? Hub note: the shell is green on a Lepara -> water Lepnix; should it take her NEW element's colour?
 - M253 trio looks at you (LIVE): on your phone, stop and turn to face your three; do they turn to you fast enough, and is the 'facing them' angle right (50° on, 70° off)?
