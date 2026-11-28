@@ -125,10 +125,9 @@ import { tourStops, giveGloveWord, TABLE_STOP, TABLE_KEEPER, GLOVE_GIVE, TOUR_NE
 import { GregModel } from '../shared/greg-model'
 import { getLoadout, setLoadout } from '../shared/loadout'
 import { TalkBubble, TalkChoices, type TalkNode } from '../shared/npc-talk'
-import { withGregMap, GregWildsMap } from './greg-wilds-map'   // M236: Greg's Wilds talk plays the map
+import { GregWildsMap } from './greg-wilds-map'   // M236: Greg's Wilds map
 import { gregMapCutscene, GREG_MAP_PANEL } from './greg-map-cutscene'   // M251 s3a: ...as a cutscene
 import { useCutscene } from '../shared/cutscene-overlay'
-import { heardWilds } from './glade-tutorial'
 import { ANSWERS } from './greg-talk'
 import type { GregMapStage } from './greg-map'
 import { gemsGiven, markGemsGiven, stageOf, gregsGems, errandEntries, birthSeat } from '../business/errand'
@@ -1654,11 +1653,12 @@ function AtherSliceGame() {
   const talkStep = panel?.kind === 'talk' ? panel.step : -1
   const talkNode = useMemo(() => {
     if (talkStep < 0) return null
-    if (tut && tutC) return withGregMap(tutNode(tut, tutC, {
+    if (tut && tutC) return tutNode(tut, tutC, {
       set: setTut,
       go: c => {
-        // M251 s3a: "The Wilds?" plays Greg's map as a cutscene (his talk closes under it); s2's director will start it by id
-        if (c && c.b === 'wilds' && c.i === 0 && !cut.active()) { setTutC(null); setPanel(null); cut.start(gregMapCutscene(() => { const t0 = loadTut(), t1 = heardWilds(t0); if (t1 !== t0) setTut(t1) })); return }
+        // M251 s3a: "The Wilds?" plays Greg's narrated map as a cutscene (his talk closes under it), then (end or skip) his talk
+        // resumes on the Wilds lines, map-free. s2's director will start it by id.
+        if (c && c.b === 'wilds' && c.i === 0 && !cut.active()) { setTutC(null); setPanel(null); cut.start(gregMapCutscene(() => { setTutC({ b: 'wilds', i: 0 }); setPanel({ kind: 'talk', step: 0 }) })); return }
         setTutC(c); if (!c) setPanel(null)
       },
       grimoire: () => {
@@ -1671,7 +1671,7 @@ function AtherSliceGame() {
         }
         setTut(tutGift(tut, 'grimoire').t); return true
       },
-    }), ww, tileOff)
+    })
     if (tut && foldC) return foldNode(tut, foldC, {
       grey: () => gardenRef.current.grey,
       pay: (t, grey) => { const g = { ...gardenRef.current, grey }; setGarden(g); saveGarden(g); setTut(t); hudSay(FOLD_TEXT.folded(grey), 'item') },   // garden first, then the flag

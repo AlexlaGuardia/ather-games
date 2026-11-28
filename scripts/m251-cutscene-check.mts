@@ -3,19 +3,23 @@
 //   A newborn talks to Greg (welcome, Moglins?, Spirits?) and picks The Wilds?:
 //     a cutscene comes up ([data-cutscene="greg-wilds-map"]) over the whole screen, Greg's talk closes under it;
 //     the map is the Ather Wilds map ([data-greg-map-full] holding [data-wilds-map] + the signed legend), drawn LARGE (>= 75% of
-//     the screen's width at 390), stage [clear], and Greg's signed line 1 sits in the talk box ON the overlay;
+//     the screen's width at 390), stage [clear], and Greg's narration 1 sits in the talk box ON the overlay (greg.map.narr.1:
+//     until @lark's lines are signed, the stage's signed legend word: greg-map-cutscene.ts narration());
 //     input HELD: W held 2.5 s does not move the keeper (< 1 cm; swiftshader walks only ~0.1 m in 2.5 s, so 'moves' = > 3 cm); a digit key does not change the hotbar; yaw does not move;
-//     "And then?" -> line 2 + [ripple]; SKIP -> the overlay is gone, no talk left, no pointer lock, yaw as it was,
-//     the Wilds are heard (open.tutorial.v1 greg.wilds), and W now moves the keeper again; 0 page errors.
+//     "And then?" -> narration 2 + [ripple]; SKIP -> the overlay is gone, no pointer lock, yaw as it was, Greg's talk is back on
+//     his signed Wilds line 1 with NO map in it; his four lines + goodbye -> the Wilds are heard (open.tutorial.v1 greg.wilds),
+//     and W now moves the keeper again; 0 page errors.
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
 import { GLADE_LINES } from '../src/app/shimmer/open/ather/glade-tutorial-lines'
 import { ANSWERS } from '../src/app/shimmer/open/ather/greg-talk'
+import { narration, GREG_MAP_NARRATION } from '../src/app/shimmer/open/ather/greg-map-cutscene'
 import { dismissStartCard } from './lib/start-card.mts'
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), DESK = process.argv.includes('--desk'), out = flag('--out', '/tmp/m251-cutscene')
 mkdirSync(out, { recursive: true })
+const N = (k: number) => narration(GREG_MAP_NARRATION[k].key, GREG_MAP_NARRATION[k].stage).text
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)), L = (id: string) => GLADE_LINES[id].text
 let fails = 0
 const ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
@@ -77,7 +81,7 @@ try {
   ok(c?.id === 'greg-wilds-map' && c.panel === 'greg-map', `the Greg map cutscene (${c?.id} / ${c?.panel})`)
   ok(c && c.full && c.wilds >= 1 && c.legend, `the Ather Wilds map renderer + legend (full=${c?.full}, [data-wilds-map] x${c?.wilds}, legend ${c?.legend})`)
   ok(c && c.mapW >= VW * (DESK ? 0.3 : 0.75) && c.cover >= VW * (DESK ? 800 : 844) * 0.98, `full screen: overlay covers the screen, map ${c?.mapW.toFixed(0)} px wide of ${VW}`)
-  ok(c?.line === L('greg.b1.wilds.1') && /greg/i.test(c?.name ?? ''), `line 1 in the talk box on the overlay: "${c?.line}" (${c?.name})`)
+  ok(c?.line === N(0) && /greg/i.test(c?.name ?? ''), `narration 1 in the talk box on the overlay: "${c?.line}" (${c?.name})`)
   ok(c?.skip, 'a Skip button')
   ok((await A('panel')) === null, 'Greg\'s talk panel closed under the cutscene')
   await shot('1-cutscene-clear')
@@ -85,22 +89,27 @@ try {
   const h0 = await where(); await holdKey('KeyW', 2500); await sleep(300); const h1 = await where()
   const movedHeld = Math.hypot(h1.x - h0.x, h1.z - h0.z)
   ok(movedHeld < 0.01, `input held: W for 2.5 s moves the keeper ${movedHeld.toFixed(3)} m`)
-  ok((await cut())?.line === L('greg.b1.wilds.1'), 'W did not skip or advance the line')
+  ok((await cut())?.line === N(0), 'W did not skip or advance the line')
   await p.keyboard.press('Digit3'); await sleep(300)
   ok(Math.abs((await A('yaw') as number) - yaw0) < 0.02, 'camera held: yaw unchanged during the cutscene')
   // ── advance ──
   await pick(ANSWERS.more)
   c = await cut()
-  ok(c?.stage === 'ripple' && c.line === L('greg.b1.wilds.2'), `"And then?" -> line 2 "${c?.line}" + map [${c?.stage}]`)
+  ok(c?.stage === 'ripple' && c.line === N(1), `"And then?" -> narration 2 "${c?.line}" + map [${c?.stage}]`)
   await sleep(1200); await shot('2-cutscene-ripple')
   // ── skip ──
   await p.evaluate(() => document.querySelector<HTMLButtonElement>('[data-cutscene-skip]')?.click()); await sleep(900)
   ok(!(await cut()), 'Skip: the cutscene is gone')
-  ok(!(await opts()).length && (await A('panel')) === null, 'Skip: no talk left open')
+  const bubble = () => p.evaluate(() => { const b = document.querySelector('[data-talk-bubble]'); if (!b) return ''; const sc = b.querySelector('[data-talk-scene]')?.textContent ?? ''; return (b.firstElementChild?.textContent ?? '').slice(sc.length) }) as Promise<string>
+  ok(await poll(async () => (await bubble()) === L('greg.b1.wilds.1'), 8000), `Skip: Greg's talk is back on his Wilds line 1 ("${await bubble()}")`)
+  ok(await p.evaluate(() => !document.querySelector('[data-greg-map]')), 'Skip: no map left in his talk')
+  for (let k = 0; k < 6; k++) { const o = await opts(); if (o.includes(ANSWERS.bye)) { await pick(ANSWERS.bye); break } if (o.includes(ANSWERS.more)) await pick(ANSWERS.more); else break }
+  await sleep(600)
+  ok(!(await opts()).length && (await A('panel')) === null, 'his four Wilds lines + goodbye: the talk closes')
   ok(await p.evaluate(() => !document.pointerLockElement), 'Skip: no stuck pointer lock')
   ok(Math.abs((await A('yaw') as number) - yaw0) < 0.02, 'Skip: camera as it was (yaw)')
   const t = JSON.parse(await store('open.tutorial.v1') ?? 'null')
-  ok(t?.greg?.wilds === true, 'Skip: the Wilds count as heard (the tutorial moves on)')
+  ok(t?.greg?.wilds === true, 'the Wilds are heard (the tutorial moves on as before)')
   const r0 = await where(); await holdKey('KeyW', 2500); await sleep(300); const r1 = await where()
   const movedAfter = Math.hypot(r1.x - r0.x, r1.z - r0.z)
   ok(movedAfter > 0.03, `input restored: W moves the keeper again (${movedAfter.toFixed(2)} m)`)
