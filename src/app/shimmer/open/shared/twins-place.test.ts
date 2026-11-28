@@ -18,7 +18,7 @@ ok(isPlaceZero(TWINS_PLACE_BAKED), 'baked placement = the pair as drawn before M
 const c0 = cleanTwinsPlace('nonsense')
 ok(isPlaceZero(c0) && Object.keys(c0).join() === 'left,right', 'junk cleans to both twins at zero')
 const c1 = cleanTwinsPlace({ left: { x: 9, yaw: 'a' }, right: { roll: -99, z: 0.05 } })
-ok(c1.left.x === 0.2 && c1.left.yaw === 0 && c1.right.roll === -3.1 && c1.right.z === 0.05 && c1.right.x === 0, 'clamped and filled')
+ok(c1.left.x === 0.6 && c1.left.yaw === 0 && c1.right.roll === -3.1 && c1.right.z === 0.05 && c1.right.x === 0, 'clamped and filled')
 
 // save / load round trip through a DEVICE key, and reset removes it
 const mem = new Map<string, string>()

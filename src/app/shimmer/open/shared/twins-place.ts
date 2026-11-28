@@ -14,9 +14,9 @@ export type TwinsPlace = { left: TwinPlace; right: TwinPlace }
 export type TwinKey = keyof TwinPlace
 export const TWIN_ZERO: TwinPlace = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 }
 export const TWIN_DIALS: { k: TwinKey; label: string; min: number; max: number; step: number }[] = [
-  { k: 'x', label: 'x (right)', min: -0.2, max: 0.2, step: 0.002 },
-  { k: 'y', label: 'y (up)', min: -0.15, max: 0.15, step: 0.002 },
-  { k: 'z', label: 'z (back)', min: -0.2, max: 0.2, step: 0.002 },
+  { k: 'x', label: 'x (right)', min: -0.6, max: 0.6, step: 0.002 },
+  { k: 'y', label: 'y (up)', min: -0.25, max: 0.25, step: 0.002 },
+  { k: 'z', label: 'z (back)', min: -0.3, max: 0.3, step: 0.002 },
   { k: 'yaw', label: 'yaw', min: -1.6, max: 1.6, step: 0.01 },
   { k: 'pitch', label: 'pitch', min: -1.6, max: 1.6, step: 0.01 },
   { k: 'roll', label: 'roll', min: -3.1, max: 3.1, step: 0.01 },
