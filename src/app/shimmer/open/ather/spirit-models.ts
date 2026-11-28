@@ -771,6 +771,25 @@ export const TIDEOWL_AWAKENED: Readonly<Record<string, SpiritLook>> = {
   tidowsk: tideowlAwakened('tidowsk', '#bff4ff'),
   tidowmyr: tideowlAwakened('tidowmyr', '#e6fbff'),
 }
+// M244 sheet 20 (world 11-28): NOCTARA's four (Mana), owner preview, the first Noctyx-line awakened sheet (docs/looks/m244-noctara-2026-11-28):
+// the live Noctara's tools (m202 noct.py) re-shaped by name (sculpt_noctaw.py), each body her own (canon: "Noctara's four must differ in BODY"):
+// Noctarok heavy + muscled with fangs, Noctaralys a round puff with shut eyes HOVERING with her legs tucked (~2 cm up), Noctavex a slim dart
+// with long raised wings, Aethun grey in a torn mantle. On the live 32-bone flier rig (rig_noct.py via rig_noctaw.py), her idle with her wings
+// OPEN (all four arts). 'aura' = her motif as ENERGY: gold belly rings + brow ring, Noctaralys's halo ring + motes, Noctavex's violet streak,
+// Aethun's amber motes. glbLen = her idle nose to tail (metrics glb_long). Dials vs Noctara's 1.78.
+export const NOCTARA_AW_DIAL: Readonly<Record<string, number>> = { noctarok: 2.6, noctaralys: 2.3, noctavex: 2.2, aethun: 2.45 }
+export const NOCTARA_AW_LEN: Readonly<Record<string, number>> = { noctarok: 0.4773, noctaralys: 0.5632, noctavex: 0.6481, aethun: 0.4751 }
+const noctaraAw = (name: string, aura: string): SpiritLook => {
+  const b = SECOND_FORMS.bat!.mana!, base = SPIRIT_RIGS.bat!, h = base.h * NOCTARA_AW_DIAL[name]
+  return { ...b, name, url: `/open/spirits/${name}-rigged.glb`, h, trot: grownTrot(base.trot, base.h, h), rig: { ...b.rig!, glbLen: NOCTARA_AW_LEN[name] },
+    glow: { part: 'aura', emissive: aura, lo: 0.45, hi: 0.9, hz: 0.4, energy: true } }
+}
+export const NOCTARA_AWAKENED: Readonly<Record<string, SpiritLook>> = {
+  noctarok: noctaraAw('noctarok', '#ffc848'),
+  noctaralys: noctaraAw('noctaralys', '#ffd870'),
+  noctavex: noctaraAw('noctavex', '#c8a0ff'),
+  aethun: noctaraAw('aethun', '#ffb040'),
+}
 // M244 sheet 10 (landed by world 11-28): VOLTOWL's four (Storm), owl preview, the sheet-8 route off the live Voltowl (docs/looks/m244-voltowl-2026-11-28):
 // her sculpt re-shaped by name (sculpt_voltaw.py) on the live owl rig (rig_owl.py via rig_voltaw.py). Her 'aura' = her motif: Voltowrak's crest of
 // bolts + shoulder shards + lightning under her, Voltowaya's figure-eight ribbon + bright wing edges, Voltwis's spear of lightning, Voltoweth's
@@ -820,6 +839,7 @@ export const AWAKENED_FORMS: Readonly<Record<string, SpiritLook>> = {
   ...MARLOTL_AWAKENED,   // M244 sheet 18: Marlotl's four (above)
   ...VOLTMERE_AWAKENED,   // M244 sheet 17: Voltmere's four (above)
   ...VOLTOWL_AWAKENED,   // M244 sheet 10: Voltowl's four (above)
+  ...NOCTARA_AWAKENED,   // M244 sheet 20: Noctara's four (above)
   ...TIDE_AWAKENED,   // M244 sheet 11: Tidemere's four (above, on her glide rig)
   vulnarok: awakened('vulnarok', AWAKEN_LEN.vulnarok, '#ffcf5a', 2.4),
   vulnalys: awakened('vulnalys', AWAKEN_LEN.vulnalys, '#b48cff', 1.7),

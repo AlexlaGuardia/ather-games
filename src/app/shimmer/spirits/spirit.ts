@@ -175,6 +175,8 @@ export const AWAKENED_NAMES: Readonly<Partial<Record<string, Readonly<Record<Awa
   voltmere: { champion: 'Voltmerkor', virtuoso: 'Voltmeraya', ace: 'Voltvis', enigma: 'Voltmeth' },
   // M244 sheet 10: Voltowl (Storm), canon spirits-species.md 'Named, the Athowl line' (art LOCKED athernyx #065-068)
   voltowl: { champion: 'Voltowrak', virtuoso: 'Voltowaya', ace: 'Voltwis', enigma: 'Voltoweth' },
+  // M244 sheet 20: Noctara (Mana), canon spirits-species.md 'Named, the Noctyx line' (art LOCKED athernyx #145-148)
+  noctara: { champion: 'Noctarok', virtuoso: 'Noctaralys', ace: 'Noctavex', enigma: 'Aethun' },
   // M244 sheet 11: Tidemere (Water), canon spirits-species.md 'Tidemere (Water)' (art LOCKED athernyx #061-064; hub yay 11-28)
   tidemere: { champion: 'Tidemok', virtuoso: 'Tidessa', ace: 'Tidemerk', enigma: 'Tidemyr' },
   // M244 sheet 18: Marlotl (Water), canon spirits-species.md 'Marlotl (Water)' (art LOCKED athernyx #089-092)
