@@ -17,6 +17,7 @@
 import { spawnHollow, hurtKeeper, structFree, sees, STEER_LOOK, type Combat, type Terrain } from './combat'
 import { steer, type SteerMem } from './obstacles'
 import type { WildsNode } from './nodes'
+import { startCrumble } from './champ-crumble'
 
 export type Attack = 'slam' | 'lunge' | 'volley'
 export type ChampState = 'rise' | 'idle' | 'windup' | 'act' | 'recover' | 'submerge' | 'home'
@@ -140,6 +141,7 @@ export function hurtChampion(c: Combat, T: Terrain, ch: Champion, dmg: number) {
   const there = (c.others ?? []).filter(o => thereAt(c, ch, o)).map(o => o.id), me = c.keeper.at
   c.events.push({ kind: 'champ-down', nodeId: ch.nodeId, x: ch.x, z: ch.z, ...(c.others ? { there, here: !me || thereAt(c, ch, me) } : {}) })
   c.champ = undefined
+  startCrumble(c, ch.nodeId, ch.nx, ch.nz)   // M252: its ground crumbles outward from the node, and the Hollows on it with it
 }
 
 /** M59: through the one hurt path (frame defence, then the Mana Skin, then health) */

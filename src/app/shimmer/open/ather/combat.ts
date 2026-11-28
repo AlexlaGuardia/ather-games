@@ -16,6 +16,7 @@
 import { canFire, spreadDeg, bloomAfterShot, bloomAfterRest, weaponDef, type WeaponDef } from '../../engine/weapons'
 import { RANGE_GUNS, M245_HOLLOW_SCALE, pairHand } from '../shared/gunplay'
 import { stepChampion, hitChampion, CHAMP, type Champion } from './champion'
+import { stepCrumbles, type Crumble } from './champ-crumble'
 import { easeRemote, NET_HIT_MAX } from '../shared/fight-share'   // M28: a non-host's Hollows ease to the host's snapshot
 import { ECON, payReload } from '../shared/vitals-economy'
 import { stepFlit, flitHit, type FlitStep } from './flit-pose'
@@ -54,6 +55,9 @@ export interface Hollow {
   mass?: number
   /** M120 s3c floater: its pose, stepped here (flit-pose.ts); what a round can hit follows it and FlitBody draws it */
   flit?: FlitStep
+  /** M252: crumbling with its champion's ground (champ-crumble.ts): seconds into its dissolve (negative = the front not yet
+   *  here). While set it stands still, is no target and does no harm. */
+  crumble?: number
 }
 /** M120: a pack's shared heading (where its members drift while nobody has noticed the keeper) */
 export interface Pack { wx: number; wz: number; t: number }
@@ -214,6 +218,8 @@ export interface Combat {
   lures?: ReadonlyMap<number, { x: number; z: number }>
   /** The node's champion, when one is up (champion.ts). */
   champ?: Champion
+  /** M252: champions' masks crumbling away (champ-crumble.ts), and the grey-matter drops crumbled Hollows have left so far (checks read it) */
+  crumbles?: Crumble[]; crumbleDrops?: number
   /** Champions that went back under, by node: the bar each had reached. */
   dormant?: Record<string, number>
   /** M156 s3: the health a handed-over one had left (used once, as it rises) */
@@ -253,6 +259,8 @@ export type CombatEvent =
   | { kind: 'splash'; x: number; y: number; z: number; hurt: boolean }
   /** M120 s2: crawler `gone` pooled into crawler `id`, which is now `mass` strong */
   | { kind: 'merge'; id: number; gone: number; mass: number; x: number; z: number }
+  /** M252: a Hollow crumbled away with its champion's ground (its grey matter is in drops) */
+  | { kind: 'crumbled'; id: number; x: number; y: number; z: number }
 
 export function newCombat(seed = 1, gunId = 'repeater'): Combat {
   const gun: WeaponDef = RANGE_GUNS.find(g => g.id === gunId) ?? weaponDef(gunId)!
@@ -351,7 +359,7 @@ const bodyR = (h: Hollow) => h.kind === 'crawler' ? CRAWLER.radius * crawlerGrow
 /** M120 s2: pool every touching pair of crawlers standing on drained ground. One pass, so a chain of three pools over two steps. */
 export function mergeCrawlers(c: Combat, T: Terrain) {
   if (!c.drained) return
-  const cs = c.hollows.filter(h => h.kind === 'crawler' && h.hp > 0)
+  const cs = c.hollows.filter(h => h.kind === 'crawler' && h.hp > 0 && h.crumble === undefined)
   if (cs.length < 2) return
   const gone = new Set<number>()
   for (let a = 0; a < cs.length; a++) for (let b = a + 1; b < cs.length; b++) {
@@ -474,7 +482,7 @@ function shoveBody(c: Combat, T: Terrain, h: Hollow, r: Round) {
  *  decides (same as a round, M28). Returns what it did, or null when nothing was in reach. Call AFTER stepCombat (its
  *  events reset at the step's start); a Hollow taken to 0 here dies on the next step (kill event + drop). */
 export function punchHollow(c: Combat, T: Terrain, feet: { x: number; y: number; z: number }, yaw: number): { id: number; outcome: BoopOutcome } | null {
-  const cands = c.hollows.filter(h => h.hp > 0).map(h => ({ id: String(h.id), x: h.x, z: h.z, y: h.y, h }))
+  const cands = c.hollows.filter(h => h.hp > 0 && h.crumble === undefined).map(h => ({ id: String(h.id), x: h.x, z: h.z, y: h.y, h }))
   const t = pickPunchTarget({ x: feet.x, z: feet.z, y: feet.y, yaw }, cands); if (!t) return null
   const h = t.h, outcome = hollowOutcome(h.state)
   h.hitFlash = 0.12
@@ -653,7 +661,7 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
     }
     let best: { h: Hollow; head: boolean } | null = null
     for (const h of c.hollows) {
-      if (h.hp <= 0 || Math.hypot(h.x - mx, h.z - mz) > 6 + half) continue
+      if (h.hp <= 0 || h.crumble !== undefined || Math.hypot(h.x - mx, h.z - mz) > 6 + half) continue
       if (h.kind === 'floater') {
         if (flitHit(h, ox, oy, oz, r.x, r.y, r.z)) {   // M120 s3c: core, wings, tail, legs (Alex 11-24)
           best = { h, head: false }; break }
@@ -703,6 +711,7 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
   for (const h of c.hollows) if (h.pack && h.state !== 'wander') roused.add(h.pack)
   for (const h of c.hollows) {
     h.hitFlash = Math.max(0, h.hitFlash - dt); h.t -= dt
+    if (h.crumble !== undefined && !c.remote) continue   // M252: crumbling with its champion's ground (stepCrumbles)
     if (c.remote) { easeRemote(h, dt); h.y = T.heightAt(h.x, h.z) + (h.kind === 'floater' ? FLOATER.hover : 0); continue }   // M28: the host's word
     if (h.fx) {
       for (const key in h.fx) { const kk = key as HollowFx; h.fx[kk] = Math.max(0, (h.fx[kk] ?? 0) - dt) }
@@ -807,6 +816,7 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
     c.drops.push({ id: c.nextId++, x: h.x, y: T.heightAt(h.x, h.z), z: h.z, amount: dropOf(c, h), age: 0 })
   }
   c.hollows = c.hollows.filter(h => h.hp > 0)
+  stepCrumbles(c, T, dt)   // M252: the fallen champions' ground, and the Hollows crumbling with it
   // M120 s2: crawlers that touch on drained ground POOL into one (mass, hp, strength add); the bigger keeps its id
   if (!c.remote) mergeCrawlers(c, T)
   // keep a crowd from stacking into one body
@@ -955,5 +965,5 @@ const performanceSafeNow = (c: Combat) => (c.clock = (c.clock ?? 0))
 /** After the fold returns a downed keeper home: full health, a full clip, the Wilds' crowd forgets them. */
 export function revive(c: Combat) {
   c.keeper.hp = c.keeper.maxHp; c.keeper.sinceHurt = 99; c.keeper.ammo = c.gun.clip; c.keeper.reloading = 0; c.rack = undefined
-  c.hollows = []; c.rounds = []; c.spits = []; c.fields = []; c.pieces = []; c.decoy = null; c.champ = undefined
+  c.hollows = []; c.rounds = []; c.spits = []; c.fields = []; c.pieces = []; c.decoy = null; c.champ = undefined; c.crumbles = []
 }

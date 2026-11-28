@@ -24,7 +24,9 @@ import { liveSpirits, followIds } from './spirit-follow'
 import { runCast, stepFields, stepPieces, channelAim, type ChannelRun, type CastHit } from './combat-casts'
 import type { CastSpec } from '../../play3d/cast'
 import { touch } from '../shared/touch'
-import { wakeChampion, tellOf, CHAMP, champChunk } from './champion'
+import { wakeChampion, tellOf, CHAMP, champChunk, hurtChampion } from './champion'
+import { startCrumble } from './champ-crumble'
+import { InfectMask, CrumbleWrap, CrumbleBits, infectionProbe } from './champ-crumble-view'   // M252
 import { WAKE_R, STRAY_R, type WildsNode } from './nodes'
 import { playShot, playEmpty, playReload } from '../shared/gun-sound'
 import { play as sfx } from '../shared/sfx'   // M36 batch 2: Hollow sounds (proposed = silent until Alex's yay)
@@ -677,7 +679,10 @@ export function CombatLayer({ T, locked, frozen, active, safe, onEvents, onHud, 
       spawnHollow(c.current, T, x, z, kind)
     }, camAim: () => { const f = camera.getWorldDirection(new THREE.Vector3()); return { x: f.x, y: f.y, z: f.z, cx: camera.position.x, cy: camera.position.y, cz: camera.position.z } }, nodes: () => nodesRef.current, walls: (x0: number, z0: number, x1: number, z1: number) => T.structures ? [...T.structures(x0, z0, x1, z1)] : [], fall: () => { c.current.keeper.hp = 0; onEventsRef.current([{ kind: 'down' }]) }, drained: (x: number, z: number) => c.current.drained?.(x, z) ?? null, owner: (x: number, z: number) => ownerRef.current?.(x, z) ?? null,
       spend: (id: string) => { probeSpent.current.add(id) }, flit: flitProbe, walker: walkerProbe, drawnScale: (id: number) => DRAWN_SCALE.get(id) ?? null,   // M120 s2 checks: clear a node for THIS visit only (nothing saved)
-      wake: (i = 0) => { const n = nodesRef.current[i]; if (n && !c.current.champ && !c.current.remote) wakeChampion(c.current, T, n) } }
+      wake: (i = 0) => { const n = nodesRef.current[i]; if (n && !c.current.champ && !c.current.remote) wakeChampion(c.current, T, n) },
+      // M252 checks: the champion falls now (its last bar, through the one hurt path); the masks and the crumble as they stand
+      fell: () => { const ch = c.current.champ; if (!ch || c.current.remote) return false; ch.state = 'idle'; ch.bar = 2; ch.hp = 1; hurtChampion(c.current, T, ch, 1e6); return true },
+      infection: () => infectionProbe(c.current, nodesRef.current, id => spent.current.has(id) || probeSpent.current.has(id)) }
     return () => { window.removeEventListener('mousedown', down); window.removeEventListener('mouseup', up); window.removeEventListener('contextmenu', menu) }
   }, [locked, frozen, camera, T, gl])
 
@@ -746,6 +751,7 @@ export function CombatLayer({ T, locked, frozen, active, safe, onEvents, onHud, 
         C.drops.push({ id: C.nextId++, x: N.shown.x, y: T.heightAt(N.shown.x, N.shown.z), z: N.shown.z, amount: champChunk(node), age: 0 })   // each keeper's own, as alone (M251 s2: the big one's 100)
         if (N.host) N.seen.add(C.nextId - 1)
         heard.push({ kind: 'champ-down', nodeId: node, here: true })
+        { const k = nodesRef.current.find(x => x.id === node); if (k) startCrumble(C, node, k.x, k.z, !C.remote) }   // M252: its ground crumbles here too
       }
       if (N.share && N.host && at - N.hostAt < HAND_MS) for (const h of N.inHands) { const id = (h.data as { n?: unknown } | null)?.n; const k = nodesRef.current.find(x => x.id === id); if (k && !spent.current.has(k.id)) takeHand(C, h.data, peer(h.from), k) }
       N.inDowns = []; N.inHands = []
@@ -858,15 +864,15 @@ export function CombatLayer({ T, locked, frozen, active, safe, onEvents, onHud, 
         if (e.kind === 'skin') sfx('mana-skin-tick')   // M59: a soft glassy tick per absorbed blow (proposed = silent until Alex's yay)
         if (e.kind === 'skin-pop') { hud.current.skinPopAt = now; sfx('mana-skin-pop') }   // the whip-crack; the bar shatters off popAt
         if (e.kind === 'hurt-other') openNet()?.relay(HURT_KIND, encodeHurt(e.dmg), e.id)   // #1651: addressed to the guest it reached
+        if (e.kind === 'crumbled') dispersals.current.push({ x: e.x, y: e.y, z: e.z, at: performance.now() / 1000, colour: goopWorld.current.groundAt(e.x, e.z) })   // M252: the ground blooms where it crumbled
         if (e.kind === 'hit' && e.killed) { const L = lastAt.current.get(e.id); if (L) dispersals.current.push({ ...L, at: performance.now() / 1000, colour: goopWorld.current.groundAt(L.x, L.z) }) }   // M34
         if (e.kind === 'hit') { const L = lastAt.current.get(e.id); sfx(e.killed ? 'hollow-disperse' : 'hollow-hit', L ? { at: { x: L.x, y: L.y + 0.8, z: L.z } } : {}) }   // M36
         if (e.kind === 'champ-down') {
           spent.current.add(e.nodeId)
           const fall = { n: e.nodeId, k: Math.floor(Math.random() * 2 ** 31) }
           for (const to of e.there ?? []) { openNet()?.relay(DOWN_KIND, fall, to); for (const d of DOWN_AGAIN) net.current.again.push({ at: performance.now() + d, to, data: fall }) }   // M156 s3
-          // its ground goes quiet at once: the Hollows standing on it melt back into nothing (no drops; the chunk is the pay)
-          const own = ownerRef.current
-          if (own) C.hollows = C.hollows.filter(h => own(h.x, h.z) !== e.nodeId)
+          // M252: its ground crumbles outward (champ-crumble.ts, started by the sim): the Hollows inside INFECT_R crumble with it,
+          // each leaving grey matter; those outside are not touched (was: everything on its ground melted at once, no drops)
         }
       }
       onEvents(C.events)
@@ -924,6 +930,8 @@ export function CombatLayer({ T, locked, frozen, active, safe, onEvents, onHud, 
   return (
     <>
       {nodes.filter(n => !spent.current.has(n.id)).map(n => <NodeMound key={n.id} n={n} y={T.heightAt(n.x, n.z)} />)}
+      {nodes.map(n => <InfectMask key={'m' + n.id} n={n} T={T} c={c} cleared={id => spent.current.has(id) || probeSpent.current.has(id)} />)}
+      <CrumbleBits c={c} />
       <ChampionBody c={c} />
       <CastFlash fx={fx} />
       <FieldDiscs c={c} />
@@ -931,7 +939,7 @@ export function CombatLayer({ T, locked, frozen, active, safe, onEvents, onHud, 
       {channel && <ChannelBeam channel={channel} T={T} />}
       <PieceBlocks c={c} />
       <Tells c={c} heightAt={T.heightAt} />
-      {ids.map(h => h.kind === 'floater' ? <FlitBody key={h.id} c={c} id={h.id} world={goopWorld} /> : h.kind === 'shambler' ? <WalkerBody key={h.id} c={c} id={h.id} world={goopWorld} /> : <SproutBody key={h.id} c={c} id={h.id} kind={h.kind as SproutKind} world={goopWorld} />)}
+      {ids.map(h => <CrumbleWrap key={h.id} c={c} id={h.id}>{h.kind === 'floater' ? <FlitBody c={c} id={h.id} world={goopWorld} /> : h.kind === 'shambler' ? <WalkerBody c={c} id={h.id} world={goopWorld} /> : <SproutBody c={c} id={h.id} kind={h.kind as SproutKind} world={goopWorld} />}</CrumbleWrap>)}
       <Dispersals list={dispersals} />
       <instancedMesh ref={spitsMesh} args={[undefined, undefined, 32]} frustumCulled={false}>
         <icosahedronGeometry args={[0.3, 0]} /><meshPhongMaterial color="#3a3c40" emissive="#8a8d92" specular="#ffffff" shininess={90} flatShading />
