@@ -352,6 +352,7 @@ Steps (one worker each, in order; each keeps `beta-m7-saves` green):
 - **HUB chores between reviews:** prod check suite rotation; morning checkpoint 09:00 with every sheet for Alex in one batch
 
 ## Inbox (Alex's brain dump: hub writes here at once, dated, his words; triaged into rows / queue / CANON_GAPS / killed)
+- 11-28 18:2x Alex (tuning Twins): "the sliders for the x dont let me go far enough to the left with the left gun since it starts all the way on the right" -> M266 fix: x +-0.6 (y +-0.25, z +-0.3), small worker
 - 11-28 16:2x Alex: "so orebrak, lumoraya, lumorun and lumorvex need a rework.. these are basically the same creature lets have some fun with it and have them each adopt a dino look" -> M267 · then: "and lose the egg shells lol" -> M267 (no shell pieces on the four)
 - 11-28 16:0x Alex: "so i wonder about adding some kind of background music to the game.. but all i have made in suno is music for the kindled mug once we get to it.." -> untriaged (idea: game background music; his Suno tracks are for the Kindled Mug when it comes)
 - 11-28 15:0x Alex: "yes agreed" (awakening plays the M254 evolution moment + a lark line) -> M264 · "im done with the gun bench ... get the new values for each of the guns except the twins that one needs new sliders for the placement of each of the twins.. rn they are macked together" -> M265 (bake bench values) + M266 (Twins per-gun placement sliders)
