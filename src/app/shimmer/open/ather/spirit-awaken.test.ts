@@ -54,7 +54,7 @@ const frog = 'mana_seed_frog', cp = (n: number) => pot(frog, 'mana', steep({ man
 ok(!awakenCheck(cp(98), 'frog', 'champion', STRONG).met, 'Croakara Champion: 98 meals eaten -> not yet')
 ok(awakenCheck(cp(98), 'frog', 'champion', STRONG).keys.some(k => k.key === 'feat' && k.need === 99 && k.have === 98), 'the feat key shows 98/99')
 ok(keyMet(cp(98), 'frog', 'champion', 'feat') === false && keyMet(cp(99), 'frog', 'champion', 'feat') === true, 'the feat key: 98 unmet, 99 met')
-ok(!awakenCheck(cp(99), 'frog', 'champion', STRONG).met, 'Croakara Champion is UNNAMED: keys met but no form to take (no awakening)')
+ok(awakenCheck(cp(99), 'frog', 'champion', STRONG).met, 'Croakara Champion (named since M244 sheet 11): 99 meals + every key -> awakens')
 ok(awakenCheck(cp(99), 'frog', 'champion', STRONG).keys.every(k => k.met), '... every key met at 99')
 ok(!awakenCheck(pot(frog, 'mana', steep({ mana: 8 })), 'frog', 'enigma', STRONG).keys.some(k => k.key === 'feat'), 'Croakara Enigma has no feat key')
 ok(!awakenCheck(pot(fox, 'mana', steep({ mana: 4, earth: 3 })), 'fox', 'champion', STRONG).keys.some(k => k.key === 'feat'), 'Vulnara Champion has no feat key')
@@ -76,7 +76,8 @@ ok(awaken(ready, 'fox', 'champion', STRONG)?.awakened === 'champion', 'awaken se
 ok(awaken(ready, 'fox', 'champion', WEAK) === null, 'awaken refuses unmet keys')
 ok(awaken(pot(fox, 'mana', [], 0), 'fox', 'champion', WEAK, true)?.awakened === 'champion', 'force skips the keys')
 ok(awaken(pot(fox, undefined, [], 0), 'fox', 'champion', WEAK, true) === null, 'force still needs a second form')
-ok(awaken(pot(frog, 'mana', [], 0), 'frog', 'champion', WEAK, true) === null, 'force refuses an unnamed branch (no model)')
+const rabbit = 'mana_seed_rabbit' // Lepaura (rabbit, Mana): no awakened names yet -> an unnamed line
+ok(awaken(pot(rabbit, 'mana', [], 0), 'rabbit', 'champion', WEAK, true) === null, 'force refuses an unnamed branch (no model)')
 
 // ── the look: owner sees it, players do not (every line's public flag off)
 const aw = { ...ready, awakened: 'champion' as const }
@@ -107,7 +108,7 @@ ok(autoAwaken(ready, 'fox', STRONG) === null, 'hook: default flags (all off) -> 
 ok(autoAwaken(ready, 'fox', WEAK, FLAG_ON) === null, 'hook: flag ON but a key unmet (stat) -> nothing')
 ok(autoAwaken(pot(fox, 'mana', steep({ mana: 4, earth: 3 }), BOND_MAX - 1), 'fox', STRONG, FLAG_ON) === null, 'hook: flag ON but bond short -> nothing')
 ok(autoAwaken(pot(fox, 'mana', steep({ mana: 4, earth: 3 }), BOND_MAX, { awakened: 'champion' }), 'fox', STRONG, FLAG_ON) === null, 'hook: already awakened -> nothing')
-ok(autoAwaken(pot(frog, 'mana', steep({ mana: 4, earth: 3 }), BOND_MAX, { mealsEaten: 99 }), 'frog', STRONG, new Set(['croakara'])) === null, 'hook: unnamed branch -> nothing')
+ok(autoAwaken(pot(rabbit, 'mana', steep({ mana: 4, earth: 3 }), BOND_MAX), 'rabbit', STRONG, new Set(['lepaura'])) === null, 'hook: unnamed branch -> nothing')
 ok(autoAwaken(ready, 'fox', STRONG, new Set(['luminore'])) === null, "hook: another line's flag does not open hers")
 
 console.log(`spirit-awaken: ${pass} pass, ${fails.length} fail`)
