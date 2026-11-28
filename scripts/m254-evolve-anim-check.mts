@@ -1,0 +1,117 @@
+// BETA M254 s1: THE EVOLUTION MOMENT PLAYS ONCE, SWAPS AT ITS PEAK, ENDS ON HER FORM, AND NEVER REPLAYS.
+// A TEST keeper: a fresh NON-owner profile (seeded, every non-GET stubbed, nothing saved anywhere), hour 14, 390x844 (or --desktop).
+// She is a BASE Lepara with 3 Water meals in her Steep and her trained stats at the cap, so she is owed Lepnix (a PUBLIC form): the
+// moment her panel opens, settleForm flips her save (the same path a meal's evolve takes) and begins the moment.
+//  A before: no moment, her rig is Lepara (base h).
+//  B open her panel: __evolveMoment.plays.p0 = 1; an in-page recorder (every 40 ms: phase + her world rig's h) shows her BASE while
+//    the shell builds and her FORM after the peak; it ends 'done' with her rig on Lepnix; frames drawn > 0; the panel avatar = lepnix.
+//    --world (default): the panel is closed at once so the strip shoots her in the world; --panel: the panel stays open (its avatar).
+//  C reload: her save is element water; she draws Lepnix; NO moment (plays absent, 0 frames) = no replay.
+//  0 page errors.   npx tsx scripts/m254-evolve-anim-check.mts [--desktop] [--panel] [--url ..] [--shots dir]
+import puppeteer, { type Page } from 'puppeteer-core'
+import { mkdirSync } from 'fs'
+import { dismissStartCard } from './lib/start-card.mts'
+import { aimAt } from './lib/aim.mts'
+import { formLook, spiritModelFor } from '../src/app/shimmer/open/ather/spirit-models'
+import { formBar } from '../src/app/shimmer/spirits/second-form-gate'
+import { recStatOf } from '../src/app/shimmer/open/ather/second-form-view'
+import { parseRec } from '../src/app/shimmer/open/ather/spirit-stats'
+const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
+const url = flag('--url', 'https://ather.games'), shots = flag('--shots', ''), desk = process.argv.includes('--desktop'), panelMode = process.argv.includes('--panel')
+const tag = (desk ? 'desktop' : '390') + (panelMode ? '-panel' : '-world')
+if (shots) mkdirSync(shots, { recursive: true })
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
+const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
+const SP = 'rabbit', EL = 'water', FORM = formLook(SP as any, EL as any)!, BASE = spiritModelFor(SP as any)!, FN = FORM.name
+const REC = { form: 'base', g: { pwr: 20, grd: 20, agi: 20, vig: 20 }, plays: 40, xp: 400, grown: 10 }
+const bar = formBar(SP as any, EL as any, recStatOf(SP as any, parseRec(REC)!))
+ok(FN === 'lepnix' && Math.abs(FORM.h - BASE.h) > 0.05 && bar.met, `the instrument: ${FN} h ${FORM.h.toFixed(3)} vs ${BASE.name} ${BASE.h.toFixed(3)}; her seeded stats meet the ${EL} bar (${bar.met})`)
+const TUT = { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null }
+const errs: string[] = []
+const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+const KEEP = { x: -130, z: 108 }
+try {
+  const p: Page = await (await br.createBrowserContext()).newPage()
+  await p.setViewport(desk ? { width: 900, height: 600 } : { width: 390, height: 844, isMobile: true, hasTouch: true })
+  p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
+  const pots = { p0: { seed: `mana_seed_${SP}`, at: Date.now() - 20 * 86400000, v: 2, tends: [], bloomed: true, meals: [EL, EL, EL] } }
+  const pieces = [{ id: 'p0', item: 'spirit_planter', x: -134, z: 100, q: 0, placedAt: 1 }]
+  await p.evaluateOnNewDocument('window.__name = (f) => f')
+  await p.evaluateOnNewDocument((s: any) => {
+    const f = window.fetch.bind(window); window.fetch = (u, i) => ((i?.method ?? 'GET').toUpperCase() !== 'GET') ? Promise.resolve(new Response('{}', { status: 200 })) : f(u, i); navigator.sendBeacon = () => true
+    if (sessionStorage.getItem('m254')) return; sessionStorage.setItem('m254', '1')
+    localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('open.inv.v1', JSON.stringify({ v: 1, slots: Array(32).fill(null), gifts: ['bait1'] }))
+    localStorage.setItem('open.works.v1', JSON.stringify({ v: 1, rooms: [], chests: [], pieces: s.pieces })); localStorage.setItem('open.tutorial.v1', JSON.stringify(s.tut))
+    localStorage.setItem('ather.grimoire.v1', JSON.stringify({ v: 1, pages: [{ species: s.sp, stage: 'seen', at: 1 }], pots: s.pots, met: [] }))
+    localStorage.setItem('ather.spiritStats.v1', JSON.stringify({ p0: s.rec }))
+  }, { pieces, pots, tut: TUT, sp: SP, rec: REC })
+  const load = async () => {
+    await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 240000 })
+    await p.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__ather?.travel, { timeout: 240000 }); await sleep(3000)
+    await dismissStartCard(p).catch(e => console.log('   (start card: ' + String(e).slice(0, 120) + ')'))
+    await p.evaluate((x, z) => (window as any).__ather.tp(x, z, 0), KEEP.x, KEEP.z)
+  }
+  const rig = () => p.waitForFunction(() => { const r = (window as any).__spiritModel?.rigs?.get('p0'); return r ? { h: r.h, x: r.x, y: r.y, z: r.z } : null }, { timeout: 120000 })
+    .then(h => h.jsonValue() as Promise<{ h: number; x: number; y: number; z: number }>).catch(() => null)
+  const isForm = (r: { h: number } | null) => !!r && Math.abs(r.h - FORM.h) < 1e-6, isBase = (r: { h: number } | null) => !!r && Math.abs(r.h - BASE.h) < 1e-6
+  const moment = () => p.evaluate(() => { const m = (window as any).__evolveMoment; return m ? { plays: m.plays.p0 ?? 0, frames: m.frames.p0 ?? 0, phase: m.phase.p0 ?? null, swaps: m.swaps.p0 ?? 0 } : { plays: 0, frames: 0, phase: null, swaps: 0 } })
+  await load()
+  const owner = await p.evaluate(() => fetch('/api/owner', { cache: 'no-store' }).then(r => r.json()).then(d => !!d.owner).catch(() => null))
+  ok(owner === false, `${tag}: a NON-owner test keeper (/api/owner says ${owner})`)
+  // A
+  const a = await rig(); await sleep(1500)
+  ok(isBase(a), `A ${tag} before: she is her base ${BASE.name} (rig h ${a?.h.toFixed(3)})`)
+  ok((await moment()).plays === 0, `A ${tag}: no moment on load`)
+  // B: E at her -> Open (the panel's settleForm flips her save and begins the moment)
+  let opened = false
+  for (let k = 0; k < 10 && !opened; k++) {
+    await sleep(2000)
+    const t = await p.evaluate(() => { const r = (window as any).__spiritModel?.rigs?.get('p0'); return r ? { x: r.x, z: r.z, y: r.y, h: r.h } : null }) as { x: number; z: number; y: number; h: number } | null
+    if (!t) continue
+    await aimAt(p, t.x, t.z, t.y - (await p.evaluate((x, z) => (window as any).__ather.ground(x, z), t.x, t.z) as number) + t.h * 0.5, 4)
+    await p.keyboard.press('e'); await sleep(900)
+    // the recorder starts the instant before the click: phase + her world rig's h every 40 ms
+    opened = await p.evaluate(() => {
+      const b = [...document.querySelectorAll('[data-talk-option]')].find(x => (x.textContent ?? '').replace('›', '').trim().startsWith('Open')) as HTMLButtonElement | undefined
+      if (!b) return false
+      const w = window as any; w.__m254rec = []
+      const t0 = performance.now(), iv = setInterval(() => { const m = w.__evolveMoment, r = w.__spiritModel?.rigs?.get('p0'), av = document.querySelector('[data-panel="spirit"] [data-spirit-avatar]')
+        w.__m254rec.push({ t: performance.now() - t0, ph: m?.phase?.p0 ?? null, h: r?.h ?? null, av: av?.getAttribute('data-spirit-look') ?? null }); if (performance.now() - t0 > 6000) clearInterval(iv) }, 40)
+      b.click(); return true
+    })
+    if (!opened) { await p.keyboard.press('Escape'); await sleep(400) }
+  }
+  ok(opened, `B ${tag}: her panel opened (E at her -> Open)`)
+  if (!panelMode) { await sleep(150); await p.keyboard.press('Escape') }
+  // the strip: as many frames as the box draws in the moment's 2.7 s (+ the settle)
+  const t0 = Date.now(); let k = 0
+  while (Date.now() - t0 < 3600) { if (shots) await p.screenshot({ path: `${shots}/${tag}-strip-${String(k).padStart(2, '0')}.png` }).catch(() => {}); else await sleep(200); k++ }
+  await sleep(2500)
+  const rec = await p.evaluate(() => (window as any).__m254rec ?? []) as { t: number; ph: string | null; h: number | null; av: string | null }[]
+  const m = await moment(), b = await rig()
+  ok(m.plays === 1, `B ${tag}: the moment played exactly ONCE (plays ${m.plays})`)
+  ok(m.frames > 0 && m.phase === 'done', `B ${tag}: it was drawn (${m.frames} frames) and ended (phase ${m.phase})`)
+  const build = rec.filter(r => r.ph === 'build' && r.h != null), after = rec.filter(r => (r.ph === 'settle' || r.ph === 'done') && r.h != null)
+  ok(build.length > 0 && build.every(r => Math.abs(r.h! - BASE.h) < 1e-6), `B ${tag}: while the shell builds she is still ${BASE.name} (${build.length} samples, h ${[...new Set(build.map(r => r.h!.toFixed(3)))].join('/')})`)
+  ok(after.length > 0 && after.every(r => Math.abs(r.h! - FORM.h) < 1e-6), `B ${tag}: after the peak she is ${FN} (${after.length} samples, h ${[...new Set(after.map(r => r.h!.toFixed(3)))].join('/')})`)
+  const phases = [...new Set(rec.map(r => r.ph).filter(Boolean))]
+  console.log(`   phases seen: ${phases.join(' > ')}; recorder ${rec.length} samples over ${(rec.at(-1)?.t ?? 0).toFixed(0)} ms; strip ${k} shots`)
+  ok(isForm(b), `B ${tag}: it ends on her form (rig h ${b?.h.toFixed(3)}, ${FN} ${FORM.h.toFixed(3)})`)
+  if (panelMode) {
+    const avB = rec.filter(r => r.ph === 'build' && r.av).map(r => r.av), avA = rec.filter(r => r.ph === 'done' && r.av).map(r => r.av)
+    ok(avB.length > 0 && avB.every(x => x === BASE.name) && avA.length > 0 && avA.every(x => x === FN), `B ${tag}: her panel's avatar ${[...new Set(avB)].join('/')} while building -> ${[...new Set(avA)].join('/')} after`)
+  }
+  const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('ather.grimoire.v1') ?? '{}').pots?.p0)
+  ok(saved?.element === EL, `B ${tag}: her save says element ${saved?.element}`)
+  // C: reload = her form, no replay
+  await p.keyboard.press('Escape').catch(() => {})
+  await load()
+  const c = await rig(); await sleep(4000)
+  const mc = await moment()
+  ok(isForm(c), `C ${tag} reload: she draws ${FN} (rig h ${c?.h.toFixed(3)})`)
+  ok(mc.plays === 0 && mc.frames === 0, `C ${tag} reload: NO replay (plays ${mc.plays}, frames ${mc.frames})`)
+  if (shots) await p.screenshot({ path: `${shots}/${tag}-reload.png` }).catch(() => {})
+  ok(!errs.length, `${tag}: 0 page errors${errs.length ? ': ' + errs.join(' | ') : ''}`)
+} finally { await br.close() }
+console.log(fails ? `\nFAIL ${fails}` : '\nALL PASS')
+process.exit(fails ? 1 : 0)

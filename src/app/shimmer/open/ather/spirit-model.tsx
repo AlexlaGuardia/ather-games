@@ -37,6 +37,7 @@ import { GROWN } from '../../sprites/creature-size'
 import { accentOf, accentAt } from './spirit-accent'   // M204 s2: her glow accent from her bar
 import { isFxForm, makeSpiritFx, type SpiritFx } from './spirit-fx'   // M204 s2: the second forms' effects
 import { isWaterForm, makeTideGlide, type TideGlide } from './spirit-water'   // M202: Tidemere glides on her own water
+import { EvolveBody, EvolveFx, useEvolveLook } from './evolve-fx'   // M254: the evolution moment (old look to the peak, then her form)
 
 export const VULNYX_URL = SPIRIT_MODELS.fox!.url
 /** World height of the model (the glb is 1 unit tall). Small and lithe: ~0.55 m, about a third of a keeper. */
@@ -100,7 +101,8 @@ export function useFormPreview(): SpiritElement | null {
 let grad: THREE.DataTexture | null = null
 const gradTex = () => { if (grad) return grad; grad = new THREE.DataTexture(new Uint8Array([110, 110, 110, 255, 185, 185, 185, 255, 255, 255, 255, 255]), 3, 1, THREE.RGBAFormat); grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true; return grad }
 
-function SpiritModel({ sp, look, nav, id, avatar, dev, meals, gallery, clip }: { sp: Species; look: SpiritLook; nav?: SpiritNav
+function SpiritModel({ sp, look, nav, id, avatar, dev, meals, gallery, clip, evo }: { sp: Species; look: SpiritLook; nav?: SpiritNav
+  /** M254: the planter id whose evolution moment this copy plays (the world copy + the panel's avatar) */ evo?: string
   /** M213: the /dev spirit gallery's copy: centred like the avatar, but counted by the probe, with her form fx, and playing `clip` in place */ gallery?: boolean
   /** M213: the clip the gallery plays (walk / run in place at the clip's own speed) */ clip?: RigClip
   /** M204 s2: her bar (the pot's meals): her glow accent */ meals?: readonly unknown[]
@@ -332,13 +334,14 @@ function SpiritModel({ sp, look, nav, id, avatar, dev, meals, gallery, clip }: {
           Luminara), so the gallery drew her above its camera's view and showed neither model nor art.
           M244 feet fix: the gallery's floor takes a hoverer's own idle low (rig.hover.low, each form's metrics), not avatar.y: the
           Luminara line's forms share the base's avatar.y 2.75 but hang lower (Luminel 2.44, Luminok 1.79), so they sank into the floor */}
-      {body && <group scale={H} position={[-rig.pivot.x * H, gallery ? -(rig.hover?.low ?? rig.avatar.y ?? 0) * H : avatar ? -(rig.avatar.y ?? 0) * H : 0, -pz * H]}><primitive object={body.root} /></group>}
+      <EvolveBody id={evo}>{body && <group scale={H} position={[-rig.pivot.x * H, gallery ? -(rig.hover?.low ?? rig.avatar.y ?? 0) * H : avatar ? -(rig.avatar.y ?? 0) * H : 0, -pz * H]}><primitive object={body.root} /></group>}</EvolveBody>
+      <EvolveFx id={evo} h={H} cy={(rig.hover && !avatar ? (rig.hover.low + rig.hover.top) / 2 : 0.5) * H} />
     </group>
   }
   if (!parts) return null
   return (
     <group ref={g} name={`spirit-model-${look.name}`} userData={{ spiritModel: look.name }}>
-      <group scale={H} position={[-parts.cx * H, 0, -parts.cz * H]}>
+      <EvolveBody id={evo}><group scale={H} position={[-parts.cx * H, 0, -parts.cz * H]}>
         <mesh geometry={parts.body} material={parts.skin} />
         <mesh geometry={parts.body} material={parts.halo} scale={1.06} position={[-parts.cx * 0.06, -0.03, -parts.cz * 0.06]} />
         {parts.glowGeo && parts.glow && <>
@@ -346,7 +349,8 @@ function SpiritModel({ sp, look, nav, id, avatar, dev, meals, gallery, clip }: {
           <mesh geometry={parts.glowGeo} material={parts.halo} scale={1.06} position={[-parts.cx * 0.06, -0.03, -parts.cz * 0.06]} />
         </>}
         <mesh geometry={parts.eyes} material={parts.eye} />
-      </group>
+      </group></EvolveBody>
+      <EvolveFx id={evo} h={H} cy={0.5 * H} />
     </group>
   )
 }
@@ -356,8 +360,8 @@ function SpiritModel({ sp, look, nav, id, avatar, dev, meals, gallery, clip }: {
  *  height comes from `nav.perch`. */
 export function SpiritOnPlanter({ sp, look, y, fallback, nav, id, dev, meals }: { sp: Species; look: SpiritLook; y: number; fallback: ReactNode; nav?: SpiritNav; id?: string; dev?: boolean
   /** M204 s2: her bar (the pot's meals) = her glow accent */ meals?: readonly unknown[] }) {
-  const L = rigLook(sp, look, useSpiritRig())
-  return <Suspense fallback={fallback}><group position-y={nav ? 0 : y}><SpiritModel key={L.url} sp={sp} look={L} nav={nav} id={id} dev={dev} meals={meals} /></group></Suspense>
+  const L = rigLook(sp, useEvolveLook(id, look), useSpiritRig())   // M254: her old look until the peak of her evolution moment
+  return <Suspense fallback={fallback}><group position-y={nav ? 0 : y}><SpiritModel key={L.url} sp={sp} look={L} nav={nav} id={id} dev={dev} meals={meals} evo={id} /></group></Suspense>
 }
 
 /** M109 s1: the spirit panel's AVATAR: her live model (the same SpiritModel, idle: bob + breath + look round) on a slow
@@ -367,8 +371,9 @@ function Turntable({ children }: { children: ReactNode }) {
   useFrame((_, dt) => { if (g.current) g.current.rotation.y += dt * 0.5 })
   return <group ref={g}>{children}</group>
 }
-export function SpiritAvatar({ sp, look, size, meals }: { sp: Species; look: SpiritLook; size: number; /** M204 s2: her bar = her accent */ meals?: readonly unknown[] }) {
-  const L = rigLook(sp, look, useSpiritRig()), h = L.h, far = L.rig?.avatar.far ?? 1   // M132 s2: rigged she is long (tail behind), so the camera stands back
+export function SpiritAvatar({ sp, look, size, meals, id }: { sp: Species; look: SpiritLook; size: number; /** M204 s2: her bar = her accent */ meals?: readonly unknown[]
+  /** M254: her planter id: the panel plays her evolution moment too */ id?: string }) {
+  const L = rigLook(sp, useEvolveLook(id, look), useSpiritRig()), h = L.h, far = L.rig?.avatar.far ?? 1   // M132 s2: rigged she is long (tail behind), so the camera stands back
   return (
     <div data-spirit-avatar={sp} data-spirit-look={L.name} data-spirit-accent={accentOf(meals)?.hex ?? ''} style={{ width: size, height: size, borderRadius: 12, overflow: 'hidden', flex: 'none',
       background: 'radial-gradient(circle at 50% 42%, rgba(255,236,190,.55), rgba(58,39,22,.18) 72%)' }}>
@@ -376,7 +381,7 @@ export function SpiritAvatar({ sp, look, size, meals }: { sp: Species; look: Spi
         onCreated={({ camera }) => camera.lookAt(0, h * 0.45, 0)}>
         <ambientLight intensity={0.9} />
         <directionalLight position={[1.5, 3, 2.5]} intensity={1.3} />
-        <Suspense fallback={null}><Turntable><SpiritModel sp={sp} look={L} avatar meals={meals} /></Turntable></Suspense>
+        <Suspense fallback={null}><Turntable><SpiritModel sp={sp} look={L} avatar meals={meals} evo={id} /></Turntable></Suspense>
       </Canvas>
     </div>
   )

@@ -12,6 +12,7 @@ import type { TalkNode } from '../shared/npc-talk'
 import { HearthFrame, H } from '../../ui/hearth'
 import { StatRadar } from './moglin-card-view'
 import { SpiritAvatar } from './spirit-model'
+import { beginEvolve } from './evolve-moment'   // M254: her evolution moment plays once, as her save flips her form
 import { keeperSpiritLook } from './spirit-keeper-look'   // M255: her panel shows her form (was the species' base beside her meal bar)
 import { useOwnerFlag } from './use-owner-flag'
 import { spiritSheet } from './spirit-sheet'
@@ -110,6 +111,7 @@ export function feedSpirit(id: string, sp: Parameters<typeof feedDish>[1], mid: 
   if (!r.ok) { hudSay(r.why === 'full' ? DISH_UI.full : MEAL_UI.locked, 'info', 4); return r }
   const bag = take(getInv(), mid, 1)
   if (!bag) return null
+  if (r.evolved) beginEvolve(id, r.evolved)   // M254: before the save write, so her drawers hold her old look to the peak
   setInv(bag); setPots({ ...getPots(), [id]: autoAwaken(r.pot, sp, recStatOf(sp, loadStats()[id])) ?? r.pot }); saveFed(withFed(loadFed(), id, mid, Date.now())); spiritCheer.add(id)
   const steep = r.steep.length ? `${r.steep.map(el => ELEMENT_LABEL[el]).join(' + ')} · ${MEAL_UI.steep(mealsOf(r.pot).length)}` : ''
   hudSay(r.evolved && r.formName ? MEAL_UI.evolved(r.formName) : r.snack ? `${DISH_UI.fed(itemDef(mid).name, r.bond, '')} · ${DISH_UI.snack}` : DISH_UI.fed(itemDef(mid).name, r.bond, steep), 'item', 5)
@@ -137,7 +139,7 @@ export function SpiritPanel({ sp, id, phone, onClose }: { sp: Parameters<typeof 
   useEffect(() => {
     if (!id || !pot) return
     const r = settleForm(pot, sp, recStatOf(sp, loadStats()[id]))
-    if (r) { setPots({ ...getPots(), [id]: r.pot }); hudSay(MEAL_UI.evolved(r.formName), 'item', 5); return }
+    if (r) { beginEvolve(id, r.evolved); setPots({ ...getPots(), [id]: r.pot }); hudSay(MEAL_UI.evolved(r.formName), 'item', 5); return }   // M254
     const aw = autoAwaken(pot, sp, recStatOf(sp, loadStats()[id]))   // M244 RULE s2: a prereq changed (dish / training / Steep); flag-gated, all off
     if (aw) setPots({ ...getPots(), [id]: aw })
   }, [id, pot, sp, statsV])
@@ -167,7 +169,7 @@ export function SpiritPanel({ sp, id, phone, onClose }: { sp: Parameters<typeof 
           <div data-bond={bond} data-bond-today={today} className="mb-2 text-center text-[12px] font-bold tabular-nums" style={{ color: H.inkSoft }}>{DISH_UI.bondLine(bond, today)}</div>
         )}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
-          {look && <SpiritAvatar sp={sp} look={look} size={phone ? 124 : 132} meals={meals} />}
+          {look && <SpiritAvatar sp={sp} look={look} size={phone ? 124 : 132} meals={meals} id={id} />}
           <StatRadar phone={phone} attr="spirit" ink={ink}
             axes={sheet.axes.map(a => ({ key: a.stat, label: a.label, reach: a.reach, mark: String(a.value), tint: H.ink }))} />
         </div>
