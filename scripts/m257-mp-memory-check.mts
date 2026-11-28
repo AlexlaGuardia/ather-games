@@ -52,7 +52,7 @@ const wilds = async (p: Page) => { for (let i = 0; i < 30 && (await ev(p, '__ath
 const tough = (p: Page) => p.evaluate(() => { const k = (window as any).__ather.combat().keeper; k.maxHp = 1e6; k.hp = 1e6 })
 const met = (a: Page, b: Page, ia: string, ib: string) => poll(async () => (await ev(a, '__mp', 'peers'))?.some((q: any) => q.id === ib) && (await ev(b, '__mp', 'peers'))?.some((q: any) => q.id === ia), 90000)
 /** the scene's meshes by owner path (the last 3 names) + geometry type: what the diff names when a count climbs */
-const census = (p: Page) => p.evaluate(() => { const o: Record<string, number> = {}; for (const r of ((window as any).__programOwners?.() ?? []) as { path: string; geo: string }[]) { const k = r.path.split('/').filter(Boolean).slice(-4, -1).join('/') + ':' + r.geo; o[k] = (o[k] ?? 0) + 1 } return o }) as Promise<Record<string, number>>
+const census = (p: Page) => p.evaluate(() => { const o: Record<string, number> = {}; for (const r of ((window as any).__programOwners?.() ?? []) as { path: string; geo: string; obj: string; mat: string; col?: string; inst: boolean; n?: number }[]) { const k = `${r.obj}${r.inst ? `(${r.n})` : ''} ${r.mat} ${r.geo} #${r.col ?? '-'} @${r.path.slice(-90)}`; o[k] = (o[k] ?? 0) + 1 } return o }) as Promise<Record<string, number>>
 type S = { geo: number; tex: number; prog: number; heap: number; hollows: number; drops: number; meshes: number }
 async function sample(p: Page): Promise<S> {
   const cdp = await p.createCDPSession()
@@ -102,8 +102,8 @@ try {
     const wait = EVERY * 1000 - 5000 - 1500; if (wait > 0) await sleep(wait)
   }
   { const c1 = [await census(h), await census(n)]
-    for (const [i, tag] of [[0, 'H'], [1, 'N']] as const) { const d = Object.entries(c1[i]).map(([k, v]) => [k, v - (census0[i][k] ?? 0)] as const).filter(([, v]) => v).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 8)
-      console.log(`   (census ${tag}) scene meshes that changed most, first -> last: ${d.map(([k, v]) => `${v > 0 ? '+' : ''}${v} ${k}`).join(' · ') || 'none'}`) } }
+    for (const [i, tag] of [[0, 'H'], [1, 'N']] as const) { const d = Object.entries(c1[i]).map(([k, v]) => [k, v - (census0[i][k] ?? 0)] as const).filter(([, v]) => v).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 6)
+      console.log(`   (census ${tag}) scene meshes that changed most, first -> last: ${d.map(([k, v]) => `\n      ${v > 0 ? '+' : ''}${v} ${k}`).join('') || 'none'}`) } }
   ok(kills >= 6, `1. a fight: ${kills} Hollows felled on the host`)
   ok(nDropsSeen > 0, `1. the guest was shown shared drops (${nDropsSeen} laid on N)`)
   const third = Math.max(1, Math.floor(H.length / 3))
@@ -111,7 +111,9 @@ try {
   for (const [tag, A] of [['H', H], ['N', N]] as const) {
     const first = A.slice(0, third), last = A.slice(-third)
     const g = (s: S) => s.geo - 4 * Math.max(0, s.hollows)
-    ok(mx(last, s => s.tex) <= mx(first, s => s.tex) + 2, `2. ${tag} textures plateau (first third max ${mx(first, s => s.tex)}, last ${mx(last, s => s.tex)})`)
+    const tx = (s: S) => s.tex - Math.max(0, s.hollows)   // a Walker's skeleton holds one bone texture while it stands (freed with it)
+    ok(mx(last, tx) <= mx(first, tx) + 2, `2. ${tag} textures plateau, net of Hollows drawn (first third max ${mx(first, tx)}, last ${mx(last, tx)}; raw ${mx(first, s => s.tex)} -> ${mx(last, s => s.tex)})`)
+    ok(mx(last, s => s.meshes) <= mx(first, s => s.meshes) + 30, `2. ${tag} meshes in the scene plateau (first third max ${mx(first, s => s.meshes)}, last ${mx(last, s => s.meshes)})`)
     ok(mx(last, s => s.prog) <= mx(first, s => s.prog) + 2, `2. ${tag} programs plateau (first ${mx(first, s => s.prog)}, last ${mx(last, s => s.prog)})`)
     ok(mx(last, g) <= mx(first, g) + 6, `2. ${tag} geometries plateau, net of Hollows drawn (first ${mx(first, g)}, last ${mx(last, g)}; raw ${mx(first, s => s.geo)} -> ${mx(last, s => s.geo)})`)
     const dh = mean(last, s => s.heap) - mean(first, s => s.heap)
