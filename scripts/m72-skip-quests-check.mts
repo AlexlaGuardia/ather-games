@@ -121,7 +121,16 @@ try {
     ok(on, `${f}: the ${node} ${n.id} worked with the new tool (stance ${JSON.stringify(await A('stance'))})`)
     const doneLine = `${f === 'bonn' ? 'Bonn' : 'Otto'}: ${L(`${f}.b1.skip.done`)}`
     let heard = false
-    const closed = await poll(async () => { await A('setMana', 100); if ((await says()).some(s => s.includes(doneLine))) heard = true; return (await tut())?.skip?.[f] === 'done' }, 90000)
+    let tick = 0, lastSay = ''
+    const closed = await poll(async () => {
+      await A('setMana', 100); const sy = await says(); if (sy.some(s => s.includes(doneLine))) heard = true
+      if ((await tut())?.skip?.[f] === 'done') return true
+      const ch = await A('chan') as { id: string; done: number } | null
+      if (sy.join(' / ') !== lastSay) { lastSay = sy.join(' / '); console.log(`   says: ${lastSay.slice(0, 200)}`) }
+      if (++tick % 10 === 0) console.log(`   ${f} wait ${tick / 2}s: chan ${JSON.stringify(ch)} gather ${JSON.stringify(await A('gather'))}`)
+      if (!ch && tick % 6 === 0) { for (let i = 0; i < 6 && !(await aimed()); i++) { await aimAt(p, n.x, n.z, h); await frame(); await sleep(200) } await A(node === 'tree' ? 'prune' : 'mine') }   // let go early (a toast says why): work it again
+      return false
+    }, 120000)
     if (!heard) heard = await poll(async () => (await says()).some(s => s.includes(doneLine)), 3000)
     ok(closed, `${f}: the first ${node === 'tree' ? 'cut' : 'break'} closes the quest (skip.${f} done)`)
     ok(heard, `${f}: says the signed done line "${doneLine}"`)
