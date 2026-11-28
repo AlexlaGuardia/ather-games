@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { readSessionToken, SESSION_COOKIE } from '@/lib/accounts/session'
 import {
   getCluster, offersFor, foldCluster, offerQuarter, consentOffer, withdrawOffer, answerOffer, reportFold,
-  takeBackCorner, isQuarter, myQuarter, invitesFor, markHere, startCluster, nameCluster,
+  takeBackCorner, isQuarter, myQuarter, invitesFor, markHere, startCluster, nameCluster, pendingAsks, cancelAsk,
 } from '@/lib/accounts/clusters'
 
 // Garden clusters — the shared record (lib/accounts/clusters.ts carries canon's four guards).
@@ -19,9 +19,9 @@ const int = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) | 0 : 0)
 
 export function GET(req: NextRequest) {
   const user_id = me(req)
-  if (!user_id) return NextResponse.json({ cluster: null, offers: [], quarter: null, invites: [] }, noStore)
+  if (!user_id) return NextResponse.json({ cluster: null, offers: [], quarter: null, invites: [], asked: [] }, noStore)
   // `quarter` = where the ASKER stands, so their client can frame the cluster around their own fold.
-  return NextResponse.json({ cluster: getCluster(user_id), offers: offersFor(user_id), quarter: myQuarter(user_id), invites: invitesFor(user_id) }, noStore)
+  return NextResponse.json({ cluster: getCluster(user_id), offers: offersFor(user_id), quarter: myQuarter(user_id), invites: invitesFor(user_id), asked: pendingAsks(user_id) }, noStore)
 }
 
 export async function POST(req: NextRequest) {
@@ -52,8 +52,10 @@ export async function POST(req: NextRequest) {
       r = answerOffer(user_id, String(b.cluster_id ?? ''), quarter as never, b.yes === true, int(b.seed), int(b.tier)); break }
     case 'report': r = { ok: reportFold(user_id, int(b.seed), int(b.tier)), error: 'You do not stand in a cluster' }; break
     case 'takeBack': r = takeBackCorner(user_id); break
+    // M262: take back your own unanswered Chordstone ask (nothing merged, so nothing else changes)
+    case 'cancelAsk': r = cancelAsk(user_id); break
     default: return bad('Unknown action')
   }
   if (!r.ok) return bad(r.error ?? 'No')
-  return NextResponse.json({ cluster: getCluster(user_id), offers: offersFor(user_id), quarter: myQuarter(user_id), invites: invitesFor(user_id) }, noStore)
+  return NextResponse.json({ cluster: getCluster(user_id), offers: offersFor(user_id), quarter: myQuarter(user_id), invites: invitesFor(user_id), asked: pendingAsks(user_id) }, noStore)
 }

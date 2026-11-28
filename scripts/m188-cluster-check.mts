@@ -2,7 +2,7 @@
 // dummy_elder, dummy_fir: `dummy-m188-*` google subs, never a real Google id, all friends with each other; never Alex's
 // account, never his cluster). Each run first takes back any corner they hold, so it starts from nobody-in-a-cluster.
 //   1. A (ash) at the Chordstone, E, Cluster card: types a name, asks B (birch) in from its friend list
-//   2. A's card: the name on top, A (you) + B (asked)
+//   2. A's card: the ask waiting on B, nobody seated (M262: asking merges nothing)
 //   3. B's card: the invite (names A), Join -> B's card: the name + both members; A's card: the same, both members
 //   4. B (any member, no title) renames it; A's card shows the new name
 //   5. A invites B into the CHORD from B's row ('invited'); B's world shows the chord invite naming A
@@ -92,6 +92,7 @@ const card = (p: Page) => p.evaluate(() => {
     seats: [...c.querySelectorAll('[data-cluster-seat]')].map(s => ({ kind: s.getAttribute('data-seat-kind'), name: s.getAttribute('data-seat-name') })),
     full: !!c.querySelector('[data-cluster-full]'), inv: !!c.querySelector('[data-cluster-inv]'), err: c.querySelector('[data-cluster-err]')?.textContent ?? null,
     invite: c.querySelector('[data-cluster-invite]')?.textContent ?? null,
+    asked: c.querySelector('[data-cluster-asked]')?.getAttribute('data-cluster-asked') ?? null,
   }
 })
 type Card = NonNullable<Awaited<ReturnType<typeof card>>>
@@ -112,14 +113,18 @@ try {
   await typeName(A, NAME1)
   ok(await click(A, `[data-cluster-create="${KB.name}"]`), `A asks ${KB.name} in from the card's friend list ("Ask in")`)
   // 2
-  ok(await waitCard(A, c => c.name === NAME1 && c.seats[0].kind === 'member' && c.seats[0].name === KA.name && c.seats[1].kind === 'asked' && c.seats[1].name === KB.name, 15000),
-    `A's card: the name "${NAME1}" on top, ${KA.name} (you) + ${KB.name} asked (${JSON.stringify(await card(A))})`)
+  // M262 (Alex 11-28): asking merges nothing. A's card shows the ask (no seats filled) until B says yes; the name comes with it.
+  ok(await waitCard(A, c => c.asked === KB.name && c.seats.every(s => s.kind !== 'member'), 15000),
+    `A's card: the ask waiting on ${KB.name}, nobody seated yet (${JSON.stringify(await card(A))})`)
   await shot(A, 'b-asked')
   // 3
   ok(await openStone(B), 'B: the Chordstone panel, Cluster card')
   ok(await waitCard(B, c => !!c.invite && c.invite.includes(KA.name)), `B's card shows the invite naming ${KA.name} (${(await card(B))?.invite})`)
   await shot(B, 'c-invite')
   ok(await click(B, '[data-cluster-join]'), 'B: Join')
+  // M262: the yes sends both home through the merge load screen (the panel closes with the arrival): let it lift, open the stone again
+  await sleep(1500); await poll(async () => !(await B.$('[data-cluster-merge]')), 20000); await openStone(B)
+  await sleep(6000); await poll(async () => !(await A.$('[data-cluster-merge]')), 20000); await openStone(A)
   ok(await waitCard(B, c => c.name === NAME1 && members(c).length === 2 && members(c).includes(KA.name) && members(c).includes(KB.name), 15000), `B's card: "${NAME1}" + both members (${JSON.stringify(await card(B))})`)
   ok(await waitCard(A, c => c.name === NAME1 && members(c).length === 2, 20000), `A's card: "${NAME1}" + both members (${JSON.stringify(await card(A))})`)
   await shot(B, 'd-joined-b'); await shot(A, 'd-joined-a')

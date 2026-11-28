@@ -542,6 +542,25 @@ function AtherSliceGame() {
   const arriveGlade = useCallback(() => whenGladePeopleKnown(() => arrive({ kind: 'glade' }, gladeNewbornSpot())), [arrive])
   // M71 s1: a keeper Greg has not folded a garden for has no home yet: 'home' (H, the map, a fall, the Hollows) is the Glade
   const goHome = useCallback(() => { if (gardenOpen(loadTut())) arrive({ kind: 'plot' }, HOME_LANDING); else arriveGlade() }, [arrive])   // M208: home = the Green, at the gate
+  // ★ BETA M262 (Alex 11-28: "it should have sent involved parties to a loadscreen while the two gardens are merged"): when my
+  // cluster GAINS a keeper while I play (my friend said yes to my ask, I said yes to theirs, a mate's ask was answered), the
+  // load screen goes up, I walk home through the veil (the M44 arrival: new ground built, shaders warmed behind it) and it
+  // lifts on the merged cluster, my mates' gardens drawn round the Green. The first read at page load is not a merge.
+  const [merging, setMerging] = useState(false)
+  const mergeKey = cl0.loaded ? (cl0.view?.members ?? []).map(m => m.user_id).sort().join('|') : null
+  const lastMerge = useRef<string | null>(null), mergeTimer = useRef(0)
+  useEffect(() => {
+    if (mergeKey === null) return
+    const prev = lastMerge.current
+    lastMerge.current = mergeKey
+    const was = prev ? prev.split('|').length : 0, now = mergeKey ? mergeKey.split('|').length : 0
+    if (prev === null || now < 2 || now <= was) return
+    setMerging(true)
+    if (!visitNow) goHome()
+    clearTimeout(mergeTimer.current)
+    mergeTimer.current = window.setTimeout(() => { cl0.refresh(); setMerging(false) }, 2600)   // a fresh read (the mate's garden picture) before it lifts
+  }, [mergeKey])   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => clearTimeout(mergeTimer.current), [])
   // M61: going visiting (or coming home) = a walk through the veil to the plot's threshold. Play together's Visit button calls the
   // handler; ?visit=<host>&vn=<name> is how the continent page hands a visit over.
   const visitHost = visitNow?.host ?? null, lastHost = useRef<string | null>(null)
@@ -1221,6 +1240,7 @@ function AtherSliceGame() {
       wildsLoaded: () => [...(wwRef.current?.loaded.keys() ?? [])],   // read-only probe (M9 wilds-release-check): the parsed Wilds tiles held now
       open: (k: 'gate' | 'greg' | 'athernyx') => { if (k === 'greg') openGreg(); else setPanel({ kind: 'map', view: k === 'athernyx' ? 'athernyx' : 'ather', travel: true }) },
       travel: (d: Dest) => travel(d),
+      clusterMates: () => clusterRef.current.mates.map(m => m.name),   // M262 check: whose gardens stand round my Green
       grant: (grey = 0, pages = 0) => updateGarden({ ...garden, grey: garden.grey + grey, pages: garden.pages + pages }),
       resetGarden: () => updateGarden(freshGarden()),
       // M241 probes (m241-forage-check): the forage spots of this zone nearest the keeper (+ picked), and CHECK-ONLY forageAge: age every pick by ms (fast-forward the regrow)
@@ -2227,6 +2247,7 @@ function AtherSliceGame() {
       <BirthGate />
       {panel?.kind === 'pack' && <PackMenu tab={panel.tab} onTab={t => setPanel({ kind: 'pack', tab: t })} onClose={() => setPanel(null)} sel={litSlot(stance, inv)} isTouch={isTouch} />}
       {resuming && <LoadScreen side="ather" />}
+      {merging && !resuming && <div data-cluster-merge style={{ position: 'absolute', inset: 0 }}><LoadScreen side="ather" /></div>}
       <div ref={voidDark} data-veil="void" style={{ position: 'absolute', inset: 0, background: '#000', opacity: 0, pointerEvents: 'none' }} />
       <div data-veil={resuming ? 'resume' : 'fade'} style={{ position: 'absolute', inset: 0, background: '#f6f1e4', opacity: resuming ? 1 : fade, transition: resuming ? 'none' : 'opacity 0.35s', pointerEvents: 'none' }} />
       {isTouch && !panel && !building && (

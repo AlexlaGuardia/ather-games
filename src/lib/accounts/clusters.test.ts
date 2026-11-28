@@ -137,11 +137,16 @@ check('★ the garden left with the corner', !Object.values(C.mateGardens(alex))
   check('★ no cluster with yourself', !C.startCluster(ka, 'kay_a', true, 1, 0).ok && C.getCluster(ka) === null)
   check('a bad name makes nothing', !C.startCluster(ka, 'kay_b', true, 1, 0, '<b>x</b>').ok && C.getCluster(ka) === null)
   const s0 = C.startCluster(ka, 'kay_b', true, 1, 0, '  Low   Meadow ')
-  check('★ made with a friend: you stand in, the friend is asked', s0.ok && s0.value.members.length === 1 && s0.value.offers.length === 1 && s0.value.offers[0].invitee_id === kb, JSON.stringify(s0))
+  // ★ M262 (Alex 11-28): asking merges NOTHING. The asker stands in no cluster until the friend says yes.
+  check('★ M262 asked, not merged: nobody stands in yet, the friend is asked', s0.ok && s0.value.members.length === 0 && s0.value.offers.length === 1 && s0.value.offers[0].invitee_id === kb, JSON.stringify(s0))
+  check('★ M262 the asker is in NO cluster while the ask waits', C.getCluster(ka) === null && C.myQuarter(ka) === null)
+  check('the asker sees their own ask', C.pendingAsks(ka).length === 1 && C.pendingAsks(ka)[0].invitee === 'kay_b')
+  check('one ask at a time', !C.startCluster(ka, 'kay_c', true, 1, 0).ok)
   check('and named (whitespace collapsed)', s0.ok && s0.value.name === 'Low Meadow')
-  check('the friend sees the invite', C.invitesFor(kb).length === 1)
+  check('the friend sees the invite, from the asker, nothing to wait on', C.invitesFor(kb).length === 1 && C.invitesFor(kb)[0].keepers.join() === 'kay_a' && C.invitesFor(kb)[0].waiting === 0)
   const cid2 = s0.ok ? s0.value.cluster_id : ''
-  check('★ the friend joins on their own yes', (() => { const r = C.answerOffer(kb, cid2, 'nw', true, 0, 0); return r.ok && r.value?.members.length === 2 })())
+  check('★ the friend joins on their own yes: BOTH seated at once', (() => { const r = C.answerOffer(kb, cid2, 'nw', true, 0, 0); return r.ok && r.value?.members.length === 2 })())
+  check('the asker in ne, the friend in nw', C.myQuarter(ka) === 'ne' && C.myQuarter(kb) === 'nw' && C.pendingAsks(ka).length === 0)
   check('both read the same name', C.getCluster(kb)?.name === 'Low Meadow' && C.getCluster(ka)?.name === 'Low Meadow')
   check('★ ANY member renames it (no title)', C.nameCluster(kb, 'Brook Side').ok && C.getCluster(ka)?.name === 'Brook Side')
   check('a stranger cannot', !C.nameCluster(kz, 'Mine').ok && C.getCluster(ka)?.name === 'Brook Side')
@@ -154,6 +159,29 @@ check('★ the garden left with the corner', !Object.values(C.mateGardens(alex))
   check('★★ a fifth cannot be asked: every quarter is somebody\'s', (['ne', 'nw', 'sw', 'se'] as const).every(q => !C.offerQuarter(ka, 'kay_e', q).ok) && C.invitesFor(ke).length === 0)
   check('the view shape stays title-free with a name', !/leader|owner|founder|head|admin|host/i.test(JSON.stringify(Object.keys(C.getCluster(ka)!))))
   for (const k of [ka, kb, kc, kd]) C.takeBackCorner(k)
+}
+
+// §M262 a declined or cancelled Chordstone ask changes nothing for anyone
+{
+  const [la, lb, lc] = ['lay_a', 'lay_b', 'lay_c'].map(mk)
+  friends(la, lb, 'lay_b'); friends(la, lc, 'lay_c')
+  const n0 = (accountsDb().prepare('SELECT COUNT(*) AS n FROM clusters').get() as { n: number }).n
+  const a = C.startCluster(la, 'lay_b', true, 0, 0)
+  check('M262 asked', a.ok && C.invitesFor(lb).length === 1)
+  check('★ M262 a no: nobody in a cluster, the ask and its record gone', C.answerOffer(lb, a.ok ? a.value.cluster_id : '', 'nw', false, 0, 0).ok
+    && C.getCluster(la) === null && C.getCluster(lb) === null && C.pendingAsks(la).length === 0 && C.invitesFor(lb).length === 0
+    && (accountsDb().prepare('SELECT COUNT(*) AS n FROM clusters').get() as { n: number }).n === n0)
+  const b = C.startCluster(la, 'lay_c', true, 0, 0)
+  check('★ M262 the asker cancels: the friend\'s invite goes, nobody in', b.ok && C.cancelAsk(la).ok && C.invitesFor(lc).length === 0 && C.getCluster(la) === null
+    && (accountsDb().prepare('SELECT COUNT(*) AS n FROM clusters').get() as { n: number }).n === n0)
+  check('nothing to cancel twice', !C.cancelAsk(la).ok)
+  check('a friend cannot cancel somebody else\'s ask', (() => { C.startCluster(la, 'lay_b', true, 0, 0); const r = C.cancelAsk(lb); return !r.ok && C.invitesFor(lb).length === 1 })())
+  // the asker joined another cluster meanwhile: the old ask cannot drag them out
+  C.foldCluster(lc, 'ne', true, 0, 0); friends(lc, la, 'lay_a'); C.offerQuarter(lc, 'lay_a', 'sw')
+  const cOther = C.getCluster(lc)!.cluster_id
+  check('the asker joins elsewhere', C.answerOffer(la, cOther, 'sw', true, 0, 0).ok)
+  const inv = C.invitesFor(lb)[0]
+  check('★ M262 then the old ask is refused and gone, the asker stays where they are', !C.answerOffer(lb, inv.cluster_id, 'nw', true, 0, 0).ok && C.getCluster(lb) === null && C.myQuarter(la) === 'sw' && C.invitesFor(lb).length === 0)
 }
 
 try { unlinkSync(path) } catch { /* */ }

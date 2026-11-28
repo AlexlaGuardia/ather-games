@@ -90,6 +90,11 @@ export function invitesFor(user_id: string): { cluster_id: string; quarter: Quar
       SELECT a.username FROM cluster_members m LEFT JOIN accounts a ON a.user_id = m.user_id
       WHERE m.cluster_id = ? ORDER BY m.joined_at
     `).all(o.cluster_id) as { username: string | null }[]).map(r => r.username ?? 'a keeper')
+    // M262: an unanswered ask has nobody in yet: the face to show is the friend who asked
+    if (!keepers.length) {
+      const by = d.prepare('SELECT a.username FROM cluster_offers o LEFT JOIN accounts a ON a.user_id = o.proposed_by WHERE o.cluster_id = ? AND o.quarter = ?').get(o.cluster_id, o.quarter) as { username: string | null } | undefined
+      keepers.push(by?.username ?? 'a keeper')
+    }
     const consented = new Set((d.prepare('SELECT member_id FROM cluster_consents WHERE cluster_id = ? AND quarter = ?')
       .all(o.cluster_id, o.quarter) as { member_id: string }[]).map(r => r.member_id))
     const waiting = membersOf(o.cluster_id).filter(m => !consented.has(m)).length
@@ -117,9 +122,11 @@ export function foldCluster(user_id: string, quarter: Quarter, hasEnchant: boole
 
 /**
  * BETA M188 s3 (Alex 11-26: "the player needs at least one friend to create a cluster no cost.. only four can join"):
- * the Chordstone's cluster card makes a cluster WITH a friend, in one step: every check on the friend runs BEFORE the
- * fold, so no cluster is made without a friend asked into it. The asker stands in `ne`, the friend is offered `nw`;
- * the friend joins with their own yes (the asker's is counted). Nothing is spent. Same guards as fold + offer.
+ * the Chordstone's cluster card makes a cluster WITH a friend. Every check on the friend runs first.
+ * ★ BETA M262 (Alex 11-28, two windows: "formed the cluster as soon as the invite was sent"): ASKING MERGES NOTHING. This
+ * writes a cluster record with NO members (the asker's yes is the offer's first consent) and offers the friend `nw`. The
+ * asker is not in a cluster until the friend says yes: then `answerOffer` seats the asker in `ne` and the friend in `nw`
+ * in one step. A no, or the asker's own `cancelAsk`, drops the record: nothing changed. Nothing is spent.
  */
 export function startCluster(user_id: string, username: string, hasEnchant: boolean, seed: number, tier: number, name?: unknown): Result<ClusterView> {
   if (memberRow(user_id)) return fail('You already stand in a cluster')
@@ -128,14 +135,46 @@ export function startCluster(user_id: string, username: string, hasEnchant: bool
   if (target.user_id === user_id) return fail('A cluster needs a friend')
   if (!areFriends(user_id, target.user_id)) return fail('Only a friend can be asked into a cluster')
   if (memberRow(target.user_id)) return fail('They already stand in a cluster')
+  if (!hasEnchant) return fail('Folding a cluster takes Enchant')
+  if (pendingAsks(user_id).length) return fail('You already asked a friend. Wait for their answer or cancel it')
   const clean = name === undefined || name === '' ? null : cleanClusterName(name)
   if (name !== undefined && name !== '' && !clean) return fail('That name will not do')
-  const f = foldCluster(user_id, 'ne', hasEnchant, seed, tier)
-  if (!f.ok) return f
-  if (clean) accountsDb().prepare('UPDATE clusters SET name = ? WHERE cluster_id = ?').run(clean, f.value.cluster_id)
-  const o = offerQuarter(user_id, target.username ?? username, 'nw')
-  if (!o.ok) { takeBackCorner(user_id); return o }
-  return o
+  void seed; void tier   // the asker's plot facts come with the yes (reportFold keeps them current after)
+  const d = accountsDb()
+  const id = `c_${randomBytes(9).toString('hex')}`
+  const now = Date.now()
+  d.prepare('INSERT INTO clusters (cluster_id, folded_by, created_at) VALUES (?, ?, ?)').run(id, user_id, now)
+  if (clean) d.prepare('UPDATE clusters SET name = ? WHERE cluster_id = ?').run(clean, id)
+  d.prepare('INSERT INTO cluster_offers (cluster_id, quarter, invitee_id, proposed_by, created_at) VALUES (?, ?, ?, ?, ?)')
+    .run(id, 'nw', target.user_id, user_id, now)
+  d.prepare('INSERT OR IGNORE INTO cluster_consents (cluster_id, quarter, member_id) VALUES (?, ?, ?)').run(id, 'nw', user_id)
+  return { ok: true, value: viewOf(id)! }
+}
+
+/** M262: the asks THIS keeper made from the Chordstone that nobody has answered yet (a cluster with no members). */
+export function pendingAsks(user_id: string): { cluster_id: string; quarter: Quarter; invitee: string | null }[] {
+  return accountsDb().prepare(`
+    SELECT o.cluster_id, o.quarter, a.username AS invitee FROM cluster_offers o
+    LEFT JOIN accounts a ON a.user_id = o.invitee_id
+    WHERE o.proposed_by = ? AND NOT EXISTS (SELECT 1 FROM cluster_members m WHERE m.cluster_id = o.cluster_id)
+  `).all(user_id) as { cluster_id: string; quarter: Quarter; invitee: string | null }[]
+}
+
+/** M262: the asker takes back their own unanswered ask. Only their own, and only while nobody is in: nothing else changes. */
+export function cancelAsk(user_id: string): Result {
+  const asks = pendingAsks(user_id)
+  if (!asks.length) return fail('No ask to cancel')
+  for (const a of asks) dropEmpty(a.cluster_id)
+  return { ok: true, value: true }
+}
+
+/** A cluster record nobody stands in is nothing: it and its offers go (M262: an unanswered ask, declined or cancelled). */
+function dropEmpty(cluster_id: string): void {
+  if (membersOf(cluster_id).length) return
+  const d = accountsDb()
+  d.prepare('DELETE FROM cluster_offers WHERE cluster_id = ?').run(cluster_id)
+  d.prepare('DELETE FROM cluster_consents WHERE cluster_id = ?').run(cluster_id)
+  d.prepare('DELETE FROM clusters WHERE cluster_id = ?').run(cluster_id)
 }
 
 /** BETA M188 s3: any CURRENT member names (or renames) their cluster. No title (guard 3): nobody's word outranks. */
@@ -199,8 +238,18 @@ export function answerOffer(user_id: string, cluster_id: string, quarter: Quarte
   const d = accountsDb()
   const o = d.prepare('SELECT invitee_id FROM cluster_offers WHERE cluster_id = ? AND quarter = ?').get(cluster_id, quarter) as { invitee_id: string } | undefined
   if (!o || o.invitee_id !== user_id) return fail('No such offer for you')
-  if (!yes) { dropOffer(cluster_id, quarter); return { ok: true, value: null } }
+  if (!yes) { dropOffer(cluster_id, quarter); dropEmpty(cluster_id); return { ok: true, value: null } }
   if (memberRow(user_id)) return fail('You already stand in a cluster')
+  // M262: an ask from the Chordstone (nobody in yet): the yes seats the asker in `ne` and the friend in the asked quarter, together
+  if (!membersOf(cluster_id).length) {
+    const by = (d.prepare('SELECT proposed_by FROM cluster_offers WHERE cluster_id = ? AND quarter = ?').get(cluster_id, quarter) as { proposed_by: string }).proposed_by
+    if (memberRow(by)) { dropEmpty(cluster_id); return fail('They stand in another cluster now') }
+    const now = Date.now()
+    d.prepare('INSERT INTO cluster_members (cluster_id, quarter, user_id, seed, tier, joined_at) VALUES (?, ?, ?, ?, ?, ?)').run(cluster_id, 'ne', by, 0, 0, now)
+    d.prepare('INSERT INTO cluster_members (cluster_id, quarter, user_id, seed, tier, joined_at) VALUES (?, ?, ?, ?, ?, ?)').run(cluster_id, quarter, user_id, seed | 0, tier | 0, now + 1)
+    dropOffer(cluster_id, quarter)
+    return { ok: true, value: viewOf(cluster_id) }
+  }
   const consented = new Set((d.prepare('SELECT member_id FROM cluster_consents WHERE cluster_id = ? AND quarter = ?')
     .all(cluster_id, quarter) as { member_id: string }[]).map(r => r.member_id))
   const waiting = membersOf(cluster_id).filter(m => !consented.has(m))

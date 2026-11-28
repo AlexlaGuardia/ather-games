@@ -117,7 +117,13 @@ function ClusterCard({ c }: { c: Cl }) {
           </div>
         </div>
       ))}
-      {signedIn && !inCluster && (
+      {signedIn && !inCluster && c.asked.map(a => (
+        <div key={a.cluster_id} className="mt-2 rounded-[10px] px-2.5 py-2" data-cluster-asked={a.invitee ?? ''} style={{ boxShadow: `inset 0 0 0 1.5px ${H.rule}` }}>
+          <div className="text-[12px] font-bold">You asked {a.invitee ?? 'a friend'}. Waiting for their answer.</div>
+          <div className="flex gap-1.5 mt-1.5"><button data-cluster-cancel className={smallBtn} onClick={() => run('cancelAsk')}>Cancel</button></div>
+        </div>
+      ))}
+      {signedIn && !inCluster && !c.asked.length && (
         <div className="mt-2" data-cluster-make>
           <div className="text-[11px] font-extrabold uppercase tracking-[.1em] hk-faint">Make one with</div>
           {pals.length ? pals.map(f => (
