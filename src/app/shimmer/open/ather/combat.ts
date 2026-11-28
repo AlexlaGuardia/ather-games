@@ -293,6 +293,15 @@ export function applyNetHurt(c: Combat, raw: number) {
   if (!(raw > 0) || raw > 50 || k.hp <= 0) return
   hurtKeeper(c, raw)
 }
+/** M258 (Alex 11-28, live MP: the guest "kept playing at 0" with a stuck gun): the host's blows that reached me this frame, and
+ *  what they did (hurt / skin / DOWN). The events are TAKEN OUT of c.events and handed back, because the frame loop applies these
+ *  BEFORE stepCombat, which starts c.events again: a guest's 'down' pushed there was wiped, so it sat at 0 hp forever (no fold
+ *  home, no regen, a held gun and a reload both refused at 0 hp). The caller hands them to the page after the step. */
+export function takeNetHurts(c: Combat, raws: readonly number[]): CombatEvent[] {
+  const n0 = c.events.length
+  for (const r of raws) applyNetHurt(c, r)
+  return c.events.splice(n0)
+}
 
 // ── M59 THE MANA SKIN ──────────────────────────────────────────────────────────────────────────────────────────────────
 /** The field whose Mana Skin holds the keeper right now: the one with the most shell left, among the live, unpopped fields

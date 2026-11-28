@@ -15,7 +15,7 @@ import { armedGun, sigilKey } from '../shared/gun-sigil'   // M93 s4: the fitted
 import { useLoadout } from '../shared/loadout'
 import { useBirth } from '../birth-gate'
 import { weaponDef } from '../../engine/weapons'
-import { newCombat, stepCombat, punchHollow, applyNetHit, applyNetHurt, skinOf, fire, reload, populate, revive, spawnHollow, SETTLE, topUpDue, HEAD_Y, fxOn, SHAMBLER, FLOATER, CRAWLER, crawlerScale, type Combat, type Terrain, type CombatEvent, type Hollow, type HollowKind, stepTrigger, dropBurst, swapGun, stepAway, canReload, heldGun, M151 } from './combat'
+import { newCombat, stepCombat, punchHollow, applyNetHit, takeNetHurts, skinOf, fire, reload, populate, revive, spawnHollow, SETTLE, topUpDue, HEAD_Y, fxOn, SHAMBLER, FLOATER, CRAWLER, crawlerScale, type Combat, type Terrain, type CombatEvent, type Hollow, type HollowKind, stepTrigger, dropBurst, swapGun, stepAway, canReload, heldGun, M151 } from './combat'
 import { live as liveSolids } from './dynamic-solids'
 import { noteCombat } from '../shared/idle-mode'
 import { noteHollowNear, SKIT } from '../shared/idle-skits'   // M126 s2
@@ -729,7 +729,7 @@ export function CombatLayer({ T, locked, frozen, active, safe, onEvents, onHud, 
         N.hitT -= dt
         if (N.outHits.length && N.hitT <= 0) { N.hitT = 0.1; n!.relay(HIT_KIND, encodeHits(N.outHits), N.hostId); N.outHits = [] }
         for (const k of N.inKills) layDrop(C, T, k)
-        for (const d of N.inHurt) applyNetHurt(C, d)   // #1651: the host's Hollow reached me (dropped while I am down: applyNetHurt)
+        heard.push(...takeNetHurts(C, N.inHurt))   // #1651: the host's Hollow reached me (dropped while I am down). M258: its events (the DOWN) ride `heard`, past stepCombat's reset
         N.inKills = []; N.inHits = []; N.inHurt = []
         C.others = undefined
       } else {

@@ -1,6 +1,7 @@
 // node test: npx tsx src/app/shimmer/open/shared/fight-share.test.ts (BETA M28 slice 2)
 import { hostOf, sharing, encodeSnap, applySnap, SNAP_MAX, encodeHits, decodeHits, newDrops, decodeKills, layDrop, encodeHurt, decodeHurt, type NetHollow } from './fight-share'
-import { newCombat, spawnHollow, stepCombat, applyNetHit, applyNetHurt, blowCost, SHAMBLER, type Terrain } from '../ather/combat'
+import { newCombat, spawnHollow, stepCombat, applyNetHit, applyNetHurt, takeNetHurts, blowCost, SHAMBLER, type Terrain } from '../ather/combat'
+import { readFileSync } from 'node:fs'
 import { NET_HIT_MAX } from './fight-share'
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
@@ -83,5 +84,17 @@ ok(!guest.hollows.some(h => h.id === g0.id), 'gone from the host = gone from the
   G.keeper.hp = 0; G.events = []; applyNetHurt(G, wire)
   ok(G.keeper.hp === 0 && !G.events.length, 'a hurt that lands while down is dropped (no double death)')
   ok(decodeHurt({ d: 999 }) === null && decodeHurt({ d: -1 }) === null && decodeHurt('x') === null, 'junk hurt on the wire is refused')
+}
+// M258 (Alex 11-28, live MP at the tutorial champion: the guest "kept playing at 0", gun stuck, no reload): the host's blow that
+// takes a guest to 0 must reach the page as a 'down' AFTER the frame's step (combat-layer applies net hurts before stepCombat,
+// which starts c.events again). takeNetHurts hands the events back for the layer's `heard` list.
+{
+  const G = newCombat(14); G.remote = true; G.keeper.hp = 5
+  const heard = takeNetHurts(G, [SHAMBLER.damage])
+  stepCombat(G, T, { x: 0, y: 0, z: 0 }, 1 / 30); G.events.push(...heard)   // the layer's order
+  ok(G.keeper.hp === 0 && G.events.some(e => e.kind === 'down'), `a guest felled by the host's blow gets its DOWN past the step (hp ${G.keeper.hp}, ${G.events.map(e => e.kind).join()})`)
+  ok(takeNetHurts(G, [SHAMBLER.damage]).length === 0, 'a blow while down hands back nothing (no double death)')
+  const L = readFileSync(new URL('../ather/combat-layer.tsx', import.meta.url), 'utf8')
+  ok(/heard\.push\(\.\.\.takeNetHurts\(C, N\.inHurt\)\)/.test(L) && !/applyNetHurt\(C/.test(L), 'combat-layer hands the net hurts\' events to `heard` (never a bare applyNetHurt before the step)')
 }
 console.log(fails ? `FAIL (${fails})` : 'PASS'); process.exit(fails ? 1 : 0)
