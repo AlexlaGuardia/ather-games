@@ -91,7 +91,7 @@ try {
   await p.evaluate((x, z) => (window as any).__ather.tp(x, z, 0), SETTLEMENT.x + 3, SETTLEMENT.z + 3); await sleep(3000)
   { const s = SETTLERS.find(x => x.id === 'chamomile')!, px = s.x + Math.sin(s.yaw) * 2.2, pz = s.z + Math.cos(s.yaw) * 2.2
     for (let tr = 0; tr < 4; tr++) { await p.evaluate((x, z, y) => { const g = (window as any).__ather; g.tp(x, z, y); g.look?.(y, -Math.atan2(0.8, 2.2)) }, px, pz, Math.atan2(px - s.x, pz - s.z)); await sleep(1800); await p.keyboard.press('KeyE'); if (await poll(async () => (await opts()).length > 0, 6000)) { for (let i = 0; i < 16 && (await opts()).length; i++) await pick(); break } } }
-  await p.keyboard.press('Escape'); await sleep(600)
+  if ((await opts()).length || await A('panel')) await p.keyboard.press('Escape'); await sleep(600)   // never an Esc with nothing open (= Options)
   ok(await poll(async () => (await tut())?.m70 === 'thanked', 10000), 'Chamomile thanks (m70 thanked)'); reached = 'thanked'
   const tw = await tut(); ok(!tw.gifts.includes('pruner') && !tw.gifts.includes('spike'), `no tool yet (gifts [${tw.gifts}])`)
   // ── home to the Glade: the two quests ──
