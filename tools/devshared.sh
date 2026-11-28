@@ -132,15 +132,23 @@ shared_recycle() {
   ) 9>"$SHARED_LOCKF"
 }
 shared_recycle_if_bloated() {
-  local mb="${1:-3000}" idle="${2:-300}" rss quiet
+  local mb="${1:-3000}" idle="${2:-300}" rss quiet avail floor
   shared_alive || return 0
-  rss=$(shared_tree_rss_mb); [ "$rss" -ge "$mb" ] || return 0
+  avail="${DEVSHARED_AVAIL_MB:-$(awk '/^MemAvailable:/{print int($2/1024)}' /proc/meminfo)}"   # override = tests only
+  # Under box pressure the size bar drops by 500 MB: 11-28 09:32 it was 3.36 GB, busy, browser held, and the box
+  # went warn -> shed in 4 min. A shed leaves every lane's preview dead; a recycle restarts it for them.
+  floor=$mb; [ "$avail" -lt 1000 ] && floor=$((mb - 500))
+  rss=$(shared_tree_rss_mb); [ "$rss" -ge "$floor" ] || return 0
   quiet=$(( $(date +%s) - $(stat -c %Y "$SHARED_LOG" 2>/dev/null || echo 0) ))
-  # Hard ceiling at mb+1000: with several lanes on it the log may never go quiet for $idle s (11-27: 3.4 GB
-  # and climbing, swap full). Past the ceiling the quiet-log rule is waived; the box-browser rule is not.
-  if [ "$quiet" -lt "$idle" ] && [ "$rss" -lt $((mb + 1000)) ]; then
+  # Quiet-log rule is waived past the hard ceiling (mb+500; was +1000 until 11-28: with several lanes on it the
+  # log may never go quiet) OR when the box is under 1000 MB available.
+  if [ "$quiet" -lt "$idle" ] && [ "$rss" -lt $((mb + 500)) ] && [ "$avail" -ge 1000 ]; then
     echo "shared dev server ${rss} MB >= ${mb} but busy (log ${quiet}s ago); not recycling"; return 0
   fi
-  [ -f "$COORD_DIR/browser" ] && { echo "shared dev server ${rss} MB but the box browser is held; not recycling"; return 0; }
+  # Box-browser rule is waived only below 500 MB available: the shed is next and kills the check anyway.
+  if [ -f "$COORD_DIR/browser" ] && [ "$avail" -ge 500 ]; then
+    echo "shared dev server ${rss} MB but the box browser is held; not recycling"; return 0
+  fi
+  echo "devshared: recycling at ${rss} MB, box ${avail} MB available"
   shared_recycle
 }

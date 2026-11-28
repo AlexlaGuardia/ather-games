@@ -49,7 +49,7 @@ out=$("$C" reap); echo "$out" | grep -q "cleared stale devwin record 'sprites'";
 # 5. the devwin script writes the record shape the reaper reads (textual — starting next dev is not a test)
 D="$(dirname "$C")/devwin.sh"
 grep -q "DEVWINS_DIR/\$LANE" "$D" && grep -q "trap cleanup_devwin EXIT INT TERM" "$D" && grep -q 'wait "\$DEV_PID"' "$D"; ok $? "devwin.sh registers, traps and waits"
-grep -q "printf 'lane=%s\\\\npid=%s\\\\nport=%s\\\\nsession=%s\\\\nts=%s\\\\n'" "$D"; ok $? "…in the record shape coord reads (lane/pid/port/session/ts)"
+[ "$(grep -c "printf 'lane=%s\\\\npid=%s\\\\nport=%s\\\\nsession=%s\\\\nts=%s\\\\n" "$D")" -ge 2 ]; ok $? "…in the record shape coord reads (lane/pid/port/session/ts)"
 
 rm -rf "$BOARD"
 echo "coord-devwin: $pass passed, $fail failed"
