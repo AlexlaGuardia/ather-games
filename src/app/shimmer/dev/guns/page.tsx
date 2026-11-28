@@ -70,9 +70,10 @@ const GROUPS: { title: string; note: string; show: Preview; knobs: Knob[] }[] = 
 const chip: React.CSSProperties = { background: '#211f2b', border: '1px solid #38344a', color: '#ddd6ea', padding: '5px 10px', borderRadius: 4, fontSize: 11, cursor: 'pointer' }
 
 /** Feeds the rig a synthetic input for the preview, every frame. Fire shoots a round every 0.6 s. */
+const hands: string[] = []   // M269: the Twins' last rounds' guns, 'l' / 'r' (the bench check reads it)
 let shots = 0   // M197: rounds the Fire preview has let go (the fire-rate check reads __gunTuner)
 function Driver({ api, gun, preview, paused }: { api: React.RefObject<FpGunApi | null>; gun: RangeGun; preview: Preview; paused: boolean }) {
-  const fired = useRef(-Infinity), held = useRef<GunState | null>(null)
+  const fired = useRef(-Infinity), held = useRef<GunState | null>(null), hand = useRef<'left' | 'right' | undefined>(undefined)
   useFrame((_, dt) => {
     const now = performance.now()
     if (preview === 'fire' && !paused) {
@@ -80,11 +81,12 @@ function Driver({ api, gun, preview, paused }: { api: React.RefObject<FpGunApi |
       // M197: every gun now, on its dialled fire rate (single guns re-fire at their fire interval, held)
       const g = held.current && held.current.gun.id === gun.id ? held.current : (held.current = holdGun(gun))
       g.gun = gun; if (g.ammo <= 0 || g.reloading > 0) { g.ammo = gun.clip; g.reloading = 0 }
-      const n = stepGun(g, Math.min(dt, 0.05), true, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -1 }, Math.random, []).length
-      if (n) { fired.current = now; if (gun.burst > 1) noteCycle(gun.fireCd); playShot(gun.id); shots += n }
-      ;(window as unknown as { __gunTuner?: unknown }).__gunTuner = { id: gun.id, fireCd: gun.fireCd, burstGap: gun.burstGap, shots }
+      const out = stepGun(g, Math.min(dt, 0.05), true, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -1 }, Math.random, []), n = out.length
+      // M269: a pair (the Twins) alternates: each round names its gun (left, right, left...), and only that gun kicks and flashes
+      if (n) { fired.current = now; hand.current = out[n - 1].hand; if (hand.current) { hands.push(hand.current[0]); if (hands.length > 24) hands.shift() } if (gun.burst > 1) noteCycle(gun.fireCd); playShot(gun.id); shots += n }
+      ;(window as unknown as { __gunTuner?: unknown }).__gunTuner = { id: gun.id, fireCd: gun.fireCd, burstGap: gun.burstGap, shots, hands: hands.join('') }
     }
-    api.current?.step({ gun, aiming: preview === 'aim', speed: preview === 'run' ? 6.5 : 0, firedAt: fired.current, reloading: false, now }, paused ? 0 : dt)
+    api.current?.step({ gun, aiming: preview === 'aim', speed: preview === 'run' ? 6.5 : 0, firedAt: fired.current, hand: hand.current, reloading: false, now }, paused ? 0 : dt)
   })
   return null
 }

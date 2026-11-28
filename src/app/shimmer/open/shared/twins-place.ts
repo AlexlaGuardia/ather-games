@@ -112,3 +112,14 @@ export function twinCentres(m: Pick<BuiltModel, 'parts'>): { left: [number, numb
   }
   return { right: avg(m.parts.slice(0, RIGHT_PARTS)), left: avg(m.parts.slice(RIGHT_PARTS)) }
 }
+/** M269: each twin's muzzle (the front of its barrels, after its xf) in the built model's frame: where that gun's flash sits when it
+ *  fires (the alternate fire). The front-most z-running barrel / bore of that gun's parts; any part when it has none. */
+export function twinMuzzles(m: Pick<BuiltModel, 'parts'>, split = RIGHT_PARTS): { left: [number, number, number]; right: [number, number, number] } {
+  const front = (ps: Part[]): [number, number, number] => {
+    const bar = ps.filter(q => (q.shape === 'cyl' || q.shape === 'tube') && (q.axis ?? 'z') === 'z'), use = bar.length ? bar : ps
+    let best: [number, number, number] = [0, 0, 0], bz = Infinity
+    for (const q of use) { const pt: [number, number, number] = [q.o[0], q.o[1], q.o[2] - q.s[2] / 2], w = q.xf ? xfPoint(pt, q.xf) : pt; if (w[2] < bz) { bz = w[2]; best = w } }
+    return best
+  }
+  return { right: front(m.parts.slice(0, split)), left: front(m.parts.slice(split)) }
+}

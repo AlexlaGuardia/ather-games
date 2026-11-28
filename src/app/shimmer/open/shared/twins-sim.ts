@@ -6,7 +6,7 @@
 // halves. Shape (Alex, BETA M152): two barrels x two shots = four before the reload (early reload allowed), LEFT gun first, 0.2 s
 // apart held, huge shove point blank, nearly nothing past ~8 m, one-dump power with a low sustained rate. Numbers = build (Jin).
 import type { RangeGun } from './gunplay'
-import { RANGE_GUNS, headOf, pairHand } from './gunplay'
+import { RANGE_GUNS, headOf, pairHand, holdGun, stepGun } from './gunplay'
 import { newCombat, spawnHollow, stepCombat, stepTrigger, heldGun, swapGun, stepAway, M151, BODY_Y, type Combat } from '../ather/combat'
 import { FLAT, SIM, championFight, packFight, summarise, type Summary } from '../ather/wilds-sim'
 import { groupPack } from '../ather/combat'
@@ -33,6 +33,18 @@ export const TWINS_GUN: RangeGun = {
 /** which gun of the pair fires the n-th round of a clip (0-based): LEFT first (rune 1), then right, alternating */
 export const twinsBarrel = pairHand
 
+/** M269 (Alex 11-28: the Twins ALTERNATE fire): the trigger held `secs` on a pair gun, the shots as the engine lets them go (gunplay
+ *  stepGun, the same call the bench Fire preview and combat make): each one's time and the gun (hand) it leaves. Left, right, left...
+ *  one gun at a time; the fire interval is the time between consecutive shots of EITHER gun (so DPS = one gun's numbers, unchanged), and
+ *  the clip counts both guns' shots. `refill` = the bench's spent clip refilling at once (no reload), else the real reload runs. */
+export function twinsHeld(g: RangeGun = TWINS_GUN, secs = 3, refill = false, dt = 1 / 240): { t: number; hand: 'left' | 'right' | undefined }[] {
+  const st = holdGun(g), out: { t: number; hand: 'left' | 'right' | undefined }[] = []
+  for (let t = 0; t <= secs + 1e-9; t += dt) {
+    if (refill && (st.ammo <= 0 || st.reloading > 0)) { st.ammo = g.clip; st.reloading = 0 }
+    for (const f of stepGun(st, dt, true, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -1 }, () => 0.5, [])) out.push({ t, hand: f.hand })
+  }
+  return out
+}
 const DT = 1 / 240
 const gunOf = (id: string): RangeGun => id === 'twins' ? TWINS_GUN : RANGE_GUNS.find(g => g.id === id)!
 /** run fn with the Twins on the rack and held-fire on (as the game will), then put everything back */

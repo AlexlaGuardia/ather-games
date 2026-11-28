@@ -34,6 +34,7 @@ import { getSightLooks, lookFor } from './sight-looks'
 import { withRhythm, M265_RHYTHM, type RangeGun } from './gunplay'
 import { fittedModel, fittedSight } from './gun-fit'
 import { getLoadout } from './loadout'
+import { RIGHT_PARTS, twinMuzzles } from './twins-place'
 
 // ── the tune (metres / radians, the viewmodel's own frame: the camera's) ──
 // ★ TUNABLE LIKE THE HANDS (Alex 11-18: "a similar dev tool for the guns like we made for the hands so I can tweak it later"):
@@ -202,8 +203,23 @@ const publish = () => {
 }
 export const fpGunAds = () => ({ t: adsT, optic })
 
-function buildModel(m: Model, color: string, o: Optic, mats: Record<Part['c'], THREE.Material>): THREE.Group {
+function buildModel(m: Model, color: string, o: Optic, mats: Record<Part['c'], THREE.Material>, pair = false): THREE.Group {
   const g = new THREE.Group()
+  if (pair && m.merge && m.parts.length > RIGHT_PARTS) {   // M269: the Twins as TWO guns (each kicks and flashes on its own shot)
+    ;(mats.body as THREE.MeshStandardMaterial).color.set(color)
+    const mz = twinMuzzles(m), piv = { right: m.grip, left: m.fore }, twins: Record<string, unknown> = {}
+    for (const side of ['right', 'left'] as const) {
+      const t = new THREE.Group(), sub = side === 'right' ? m.parts.slice(0, RIGHT_PARTS) : m.parts.slice(RIGHT_PARTS)
+      for (const [c, geo] of modelGeometry({ ...m, parts: sub })) { const mesh = new THREE.Mesh(geo, mats[c]); mesh.renderOrder = ORDER; mesh.frustumCulled = false; t.add(mesh) }
+      // the flash: a small additive star at THIS gun's muzzle, lit only for a beat after its own shot
+      const fl = new THREE.Mesh(new THREE.PlaneGeometry(0.07, 0.07), new THREE.MeshBasicMaterial({ color: '#ffd27a', transparent: true, opacity: 0, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }))
+      fl.position.set(mz[side][0], mz[side][1], mz[side][2] - 0.02); fl.renderOrder = ORDER + 0.5; fl.frustumCulled = false; t.add(fl)
+      g.add(t); twins[side] = { g: t, flash: fl, pivot: piv[side] }
+    }
+    g.userData.twins = twins
+    g.scale.setScalar(VM.S)
+    return g
+  }
   const add = (geo: THREE.BufferGeometry, mat: THREE.Material, p: [number, number, number], r?: [number, number, number]) => {
     const mesh = new THREE.Mesh(geo, mat); mesh.position.set(...p); if (r) mesh.rotation.set(...r); mesh.renderOrder = ORDER; mesh.frustumCulled = false; g.add(mesh)
   }
@@ -246,6 +262,7 @@ export interface FpGunInput {
   aiming: boolean         // right mouse / the phone's aim button held
   speed: number           // horizontal m/s, from the walker
   firedAt: number         // ms of the last round out (recoil)
+  hand?: 'left' | 'right' // M269: a pair (the Twins): which gun that round left; only that gun kicks and flashes
   reloading: boolean      // drops you out of the sights
   charging?: number       // 0..1, a charged gun's build (the Charred Rifle): mana running, so the mark flares
   look?: SightLook        // override the owner's cut (tests); by default the keeper's own (sight-looks.ts) or the plain default
@@ -281,7 +298,7 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
   }, [])
   const keeperLook = useLook()
   useEffect(() => { const c = OPT.accent[keeperLook.accent]; tintMittens(rig.R, c); tintMittens(rig.L, c) }, [keeperLook.accent, rig])   // M29: the keeper's mittens hold the gun
-  const st = useRef({ phase: 0, kick: 0, punch: 0, lastFired: -Infinity })
+  const st = useRef({ phase: 0, kick: 0, punch: 0, lastFired: -Infinity, kickL: 0, kickR: 0, atL: -Infinity, atR: -Infinity })
   const markTex = useRef<{ key: string; tex: THREE.CanvasTexture | null }>({ key: '', tex: null })
   // M149: the prism's eyepiece. The scene once more through a narrow camera into a small texture, drawn inside the sight's own glass.
   // Built on first use, so a keeper with no prism never pays for it; nothing in the game carries one yet.
@@ -332,7 +349,7 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
       const key = `${i.gun.id}:${o.id}${preview[i.gun.id] ? `:p${previewStamp}` : fs ? `:s${fs}` : ''}`
       if (rig.key !== key) {
         if (rig.model) { rig.held.remove(rig.model); rig.model.traverse(x => { if (x instanceof THREE.Mesh) x.geometry.dispose() }) }
-        rig.model = buildModel(m, i.gun.color, o, mats); rig.held.add(rig.model); rig.key = key
+        rig.model = buildModel(m, i.gun.color, o, mats, !!i.gun.pair); rig.held.add(rig.model); rig.key = key
       }
       // the gloves on the gun (every frame, so the tuner moves them): the right fist wraps the grip from behind and below, the
       // left cups the foregrip, both under the sight line, never over it
@@ -348,8 +365,24 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
       optic = o; publish()
       lastSight = { y: sightOf(m, o).y, z: sightOf(m, o).z }; lastPost = m.post ?? null
       // recoil: a fresh round kicks, then it springs home
-      if (i.firedAt > s.lastFired) { s.lastFired = i.firedAt; s.kick = Math.min(1.5, s.kick + 1); if (i.gun.burst > 1) s.punch = 1 }
-      s.kick *= Math.exp(-VM.KICK_DECAY * d)
+      type Twin = { g: THREE.Group; flash: THREE.Mesh; pivot: [number, number, number] }
+      const tw = rig.model?.userData.twins as { left: Twin; right: Twin } | undefined
+      if (i.firedAt > s.lastFired) {
+        s.lastFired = i.firedAt
+        // M269: the Twins alternate: the round's own gun kicks (and flashes), the other holds still; the rig itself does not kick
+        if (tw && i.hand) { if (i.hand === 'left') { s.kickL = Math.min(1.5, s.kickL + 1); s.atL = i.firedAt } else { s.kickR = Math.min(1.5, s.kickR + 1); s.atR = i.firedAt } }
+        else s.kick = Math.min(1.5, s.kick + 1)
+        if (i.gun.burst > 1) s.punch = 1
+      }
+      s.kick *= Math.exp(-VM.KICK_DECAY * d); s.kickL *= Math.exp(-VM.KICK_DECAY * d); s.kickR *= Math.exp(-VM.KICK_DECAY * d)
+      if (tw) for (const [side, k, at, glove] of [['left', s.kickL, s.atL, rig.L], ['right', s.kickR, s.atR, rig.R]] as const) {
+        // back and up about that gun's own grip (model units: the group is scaled by VM.S), its glove riding with it
+        const t = tw[side], a = k * VM.KICK_PITCH, p = t.pivot, kz = k * VM.KICK_Z / VM.S, ca = Math.cos(a), sa = Math.sin(a)
+        t.g.rotation.set(a, 0, 0)
+        t.g.position.set(0, p[1] - (p[1] * ca - p[2] * sa), p[2] - (p[1] * sa + p[2] * ca) + kz)
+        ;(t.flash.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 1 - (i.now - at) / 70)
+        glove.position.z += k * VM.KICK_Z; glove.rotation.x += a
+      }
       // M148: a burst gun's rounds 0.09 s apart read as one shove on a slow spring, so each round also snaps (gone before the next),
       // and just before it is ready the gun comes home with a small dip: the beat a player times the next burst on
       s.punch *= Math.exp(-30 * d)
@@ -375,7 +408,7 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
   }), [camera, rig, mats])
   useEffect(() => { loadGunTune() }, [])   // this browser's tune from /shimmer/dev/guns
   useEffect(() => {
-    ;(window as unknown as { __fpGun?: unknown }).__fpGun = { ads: () => adsT, optic: () => optic?.id ?? null, shown: () => rig.root.visible, key: () => rig.key, mark: () => (look ? `${look.mark}:${look.tint}` : null), glow: () => glow, kick: () => st.current.punch, lens: () => lensCost.current, ...(process.env.NODE_ENV !== 'production' ? { preview: previewGunModel, info: () => ({ ...gl.info.render }) } : {}), pos: () => rig.held.position.toArray(), aim: () => { const v = new THREE.Vector3(0, lastSight.y, lastSight.z); rig.model?.localToWorld(v); v.project(camera); return [v.x, v.y] }, post: () => { if (!lastPost || !rig.model) return null; const v = new THREE.Vector3(0, lastPost[0], lastPost[1]); rig.model.localToWorld(v); v.project(camera); return [v.x, v.y] }, irons: () => isIrons(optic?.id), vm: () => ({ S: VM.S, HAND: VM.HAND, HIP_Z: VM.HIP_Z }) }   // M190: the hold in use (read only)
+    ;(window as unknown as { __fpGun?: unknown }).__fpGun = { ads: () => adsT, optic: () => optic?.id ?? null, shown: () => rig.root.visible, key: () => rig.key, mark: () => (look ? `${look.mark}:${look.tint}` : null), glow: () => glow, kick: () => st.current.punch, twins: () => { const tw = rig.model?.userData.twins as Record<'left' | 'right', { flash: THREE.Mesh }> | undefined; if (!tw) return null; const scr = (o: THREE.Object3D) => { const v = new THREE.Vector3(); o.getWorldPosition(v); v.project(camera); return [Math.round(v.x * 1e3) / 1e3, Math.round(v.y * 1e3) / 1e3] }; const op = (o: THREE.Mesh) => Math.round((o.material as THREE.MeshBasicMaterial).opacity * 100) / 100; return { kick: { left: st.current.kickL, right: st.current.kickR }, flash: { left: op(tw.left.flash), right: op(tw.right.flash) }, muzzle: { left: scr(tw.left.flash), right: scr(tw.right.flash) }, rigKick: st.current.kick } },   /* M269 */ lens: () => lensCost.current, ...(process.env.NODE_ENV !== 'production' ? { preview: previewGunModel, info: () => ({ ...gl.info.render }) } : {}), pos: () => rig.held.position.toArray(), aim: () => { const v = new THREE.Vector3(0, lastSight.y, lastSight.z); rig.model?.localToWorld(v); v.project(camera); return [v.x, v.y] }, post: () => { if (!lastPost || !rig.model) return null; const v = new THREE.Vector3(0, lastPost[0], lastPost[1]); rig.model.localToWorld(v); v.project(camera); return [v.x, v.y] }, irons: () => isIrons(optic?.id), vm: () => ({ S: VM.S, HAND: VM.HAND, HIP_Z: VM.HIP_Z }) }   // M190: the hold in use (read only)
     return () => {
       adsT = 0; optic = null; publish()
       rig.root.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose() })

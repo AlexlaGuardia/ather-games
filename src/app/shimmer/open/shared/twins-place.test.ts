@@ -1,6 +1,6 @@
 // M266: the Twins' per-gun placement (twins-place.ts). Run: npx tsx src/app/shimmer/open/shared/twins-place.test.ts
 import * as THREE from 'three'
-import { TWIN_DIALS, TWIN_ZERO, twinsAt, twinsAimBlend, TWINS_PLACE_KEY, TWINS_PLACE_BAKED, RIGHT_PARTS, cleanTwinsPlace, loadTwinsPlace, saveTwinsPlace, placeTwins, twinCentres, twinPivots, xfPoint, isPlaceZero, type TwinsPlace } from './twins-place'
+import { TWIN_DIALS, TWIN_ZERO, twinsAt, twinsAimBlend, TWINS_PLACE_KEY, TWINS_PLACE_BAKED, RIGHT_PARTS, cleanTwinsPlace, loadTwinsPlace, saveTwinsPlace, placeTwins, twinCentres, twinMuzzles, twinPivots, xfPoint, isPlaceZero, type TwinsPlace } from './twins-place'
 import { builtModel, bakedBuild } from './gun-build'
 import { TWINS } from './gun-kit-twins'
 import { partGeometry } from './gun-kit-geo'
@@ -98,6 +98,13 @@ ok(near(c00.x, 0.01) && near(c00.y, 0.02) && near(c00.z, -0.03), 'no xf = drawn 
 const A = placeTwins(m, twinsAt({ left: { ...TWIN_ZERO }, right: { ...TWIN_ZERO }, aim: { left: { ...TWIN_ZERO, x: 0.1 }, right: { ...TWIN_ZERO } } }, 1))
 ok(near(twinCentres(A).left[0], base.left[0] + 0.1, 1e-3) && JSON.stringify(twinCentres(A).right) === JSON.stringify(base.right), 'aim: the left aim dial moves only the left gun in the sights')
 ok(placeTwins(m, twinsAt({ left: { ...TWIN_ZERO }, right: { ...TWIN_ZERO }, aim: { left: { ...TWIN_ZERO, x: 0.1 }, right: { ...TWIN_ZERO } } }, 0)) === m, 'aim: at the hip the aim dials do nothing')
+
+// M269: each gun's muzzle (its flash on its own shot): the left one left of the right one, both at the barrels' front, and a dial
+// that moves ONE gun moves only that gun's muzzle
+{ const mz = twinMuzzles(m), zs = m.parts.map(q => q.o[2] - q.s[2] / 2)
+  ok(mz.left[0] < mz.right[0] - 0.05 && Math.abs(mz.left[2] - Math.min(...zs)) < 0.03 && Math.abs(mz.left[2] - mz.right[2]) < 1e-6, `muzzles: left x ${mz.left[0].toFixed(3)} < right x ${mz.right[0].toFixed(3)}, at the front (z ${mz.left[2].toFixed(3)})`)
+  const moved = twinMuzzles(placeTwins(m, { left: { ...TWIN_ZERO, x: -0.1 }, right: { ...TWIN_ZERO } }))
+  ok(Math.abs(moved.left[0] - (mz.left[0] - 0.1)) < 1e-6 && JSON.stringify(moved.right) === JSON.stringify(mz.right), 'muzzles: the left gun moved, only its muzzle moved') }
 
 console.log(`twins-place: ${pass} passed, ${fails.length} failed`)
 if (fails.length) { for (const f of fails) console.log('  FAIL ' + f); process.exit(1) }
