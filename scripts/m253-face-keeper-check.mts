@@ -86,12 +86,14 @@ try {
     const w = window as any; w.__ather.tp(x, z, yaw); const t0 = performance.now()
     let frames = 0, game = 0, last = t0, run = true   // frames drawn, and the game time the trot saw (its dt is capped at 0.25 s a frame)
     const tick = (n: number) => { frames++; game += Math.min(0.25, (n - last) / 1000); last = n; if (run) requestAnimationFrame(tick) }; requestAnimationFrame(tick)
-    await new Promise(r => setTimeout(r, 500)); run = false
+    // 0.5 s of GAME time (the trot's clock): the swiftshader phone draws ~3 fps, so 0.5 s of wall clock is one or two trot steps;
+    // a real phone draws 0.5 s of game in 0.5 s. Read at the first frame past 0.5 s of game time (5 s cap).
+    await new Promise<void>(r => { const t = () => { if (game >= 0.5 || performance.now() - t0 > 5000) { run = false; r() } else setTimeout(t, 10) }; t() })
     return { f: JSON.parse(JSON.stringify(w.__formation ?? null)), ms: performance.now() - t0, frames, game }
   }, K.x, K.z, K.yaw) as { f: F; ms: number; frames: number; game: number }
   const f3 = r3.f, e3 = offEye(f3)
   ok(!!f3.facing, '3a. turned round to them: the check-out mode (facing)')
-  ok(e3.every(a => a < 15) && r3.ms < 700, `3b. 0.5 s after the turn every spirit looks at her within 15 deg (${fmt(e3)}; read at ${r3.ms.toFixed(0)} ms, ${r3.frames} frames, ${(r3.game * 1000).toFixed(0)} ms of game time)`)
+  ok(e3.every(a => a < 15) && r3.game >= 0.5 && r3.game < 0.75, `3b. 0.5 s (game time) after the turn every spirit looks at her within 15 deg (${fmt(e3)}; read at ${r3.ms.toFixed(0)} ms, ${r3.frames} frames, ${(r3.game * 1000).toFixed(0)} ms of game time)`)
   await shot('b-faced')
 
   // 4. held
