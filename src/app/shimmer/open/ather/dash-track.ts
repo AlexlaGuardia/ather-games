@@ -9,6 +9,7 @@
 //  - LANES: racer i runs offset across the course's width (laneOffset), never off it.
 import { CLIMB_H, GAP_DROP, FIXED_TRACK, trackOf, sectionAt, type Track, type Section } from './fair-dash-race'
 import { courseLine, cumul, courseSections, raceSpan, pointAt, type DashCourse, type Pt } from './dash-course'
+import { dashDeltaAt } from '../../world/dash-builder'   // M260 s1: the floor Alex sculpts
 
 /** the sand floor's height under the raised dirt track (m) */
 export const FLOOR = -2.6
@@ -17,7 +18,7 @@ export const MIN_RACE = 20
 /** the fallback stadium: straights of FB_STRAIGHT m joined by half circles of FB_R m, centred on the floor */
 export const FB_STRAIGHT = 36, FB_R = 14, FB_WIDTH = 6
 
-export interface RaceTrack { track: Track; line: Pt[]; cum: number[]; s0: number; width: number; published: boolean }
+export interface RaceTrack { track: Track; line: Pt[]; cum: number[]; s0: number; width: number; published: boolean; /** M260 s1: the sculpted floor's lift (m) at a point: the sand, the track and the racers all stand on it; 0 = the flat tent */ lift: (x: number, z: number) => number }
 
 /** the fallback line: a stadium loop (counter-clockwise from the bottom straight's left end), every 1 m */
 export function fallbackLine(): Pt[] {
@@ -30,14 +31,15 @@ export function fallbackLine(): Pt[] {
 }
 
 /** the race's track: the published course when it races (sections + at least MIN_RACE m), else the fixed one on the stadium */
-export function raceTrack(c: DashCourse | null | undefined): RaceTrack {
+export function raceTrack(c: DashCourse | null | undefined, ground?: Record<string, number> | null): RaceTrack {
+  const lift = ground ? (x: number, z: number) => dashDeltaAt(ground, x, z) : () => 0
   if (c) {
     const line = courseLine(c.strokes), cum = cumul(line), secs = courseSections(c, line, cum)
     const track = trackOf(secs as Section[])
-    if (secs.length && track.len >= MIN_RACE) return { track, line, cum, s0: raceSpan(c, line, cum).s0, width: c.width, published: true }
+    if (secs.length && track.len >= MIN_RACE) return { track, line, cum, s0: raceSpan(c, line, cum).s0, width: c.width, published: true, lift }
   }
   const line = fallbackLine()
-  return { track: FIXED_TRACK, line, cum: cumul(line), s0: 0, width: FB_WIDTH, published: false }
+  return { track: FIXED_TRACK, line, cum: cumul(line), s0: 0, width: FB_WIDTH, published: false, lift }
 }
 
 /** where the gap starts from: the top of a climb right before it, else the track's own level */

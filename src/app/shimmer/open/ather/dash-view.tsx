@@ -39,7 +39,7 @@ function TrackMesh({ rt }: { rt: RaceTrack }) {
       const y = kind === 'swim' ? -0.9 : trackY(rt.track, d), nx = Math.cos(p.heading), nz = -Math.sin(p.heading)
       c.set(KIND_COL[kind] ?? KIND_COL.run)
       // 4 verts per sample: left wall foot, left top, right top, right wall foot
-      for (const [o, yy] of [[-half, FLOOR], [-half, y], [half, y], [half, FLOOR]] as const) { pos.push(p.x + nx * o, yy, p.z + nz * o); col.push(c.r, c.g, c.b) }
+      for (const [o, yy] of [[-half, FLOOR], [-half, y], [half, y], [half, FLOOR]] as const) { const x = p.x + nx * o, z = p.z + nz * o; pos.push(x, yy + rt.lift(x, z), z); col.push(c.r, c.g, c.b) }   // M260 s1: on the sculpted floor
       if (k) { const a = (k - 1) * 4, b = k * 4; for (const [u, v] of [[0, 1], [1, 2], [2, 3]]) idx.push(a + u, b + u, a + v, a + v, b + u, b + v) }
     }
     const g = new THREE.BufferGeometry()
@@ -50,7 +50,7 @@ function TrackMesh({ rt }: { rt: RaceTrack }) {
   const water = useMemo(() => rt.track.sections.filter(s => s.kind === 'swim').map(s => {
     const pos: number[] = [], idx: number[] = [], half = rt.width / 2 + 0.25, N = Math.max(2, Math.ceil(s.len / 0.5))
     for (let k = 0; k <= N; k++) { const p = racerAt(rt, s.at + (k / N) * s.len, 0), nx = Math.cos(p.heading), nz = -Math.sin(p.heading)
-      pos.push(p.x - nx * half, -0.3, p.z - nz * half, p.x + nx * half, -0.3, p.z + nz * half); if (k) { const a = (k - 1) * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3) } }
+      pos.push(p.x - nx * half, -0.3 + rt.lift(p.x - nx * half, p.z - nz * half), p.z - nz * half, p.x + nx * half, -0.3 + rt.lift(p.x + nx * half, p.z + nz * half), p.z + nz * half); if (k) { const a = (k - 1) * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3) } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g
   }), [rt])
   useEffect(() => () => { geo.dispose(); water.forEach(w => w.dispose()) }, [geo, water])
@@ -59,8 +59,8 @@ function TrackMesh({ rt }: { rt: RaceTrack }) {
     <group>
       <mesh geometry={geo}><meshLambertMaterial vertexColors side={THREE.DoubleSide} /></mesh>
       {water.map((g, i) => <mesh key={i} geometry={g}><meshLambertMaterial color="#4aa0d0" transparent opacity={0.6} side={THREE.DoubleSide} /></mesh>)}
-      <mesh position={[st.x, 0.02, st.z]} rotation-y={st.heading}><boxGeometry args={[w, 0.04, 0.3]} /><meshBasicMaterial color="#fbf4e4" /></mesh>
-      <group position={[fin.x, 0, fin.z]} rotation-y={fin.heading} data-dash-finish>
+      <mesh position={[st.x, 0.02 + rt.lift(st.x, st.z), st.z]} rotation-y={st.heading}><boxGeometry args={[w, 0.04, 0.3]} /><meshBasicMaterial color="#fbf4e4" /></mesh>
+      <group position={[fin.x, rt.lift(fin.x, fin.z), fin.z]} rotation-y={fin.heading} data-dash-finish>
         <mesh position={[-w / 2, 1.4, 0]}><boxGeometry args={[0.25, 2.8, 0.25]} /><meshLambertMaterial color="#8d4119" /></mesh>
         <mesh position={[w / 2, 1.4, 0]}><boxGeometry args={[0.25, 2.8, 0.25]} /><meshLambertMaterial color="#8d4119" /></mesh>
         <mesh position={[0, 2.8, 0]}><boxGeometry args={[w + 0.3, 0.5, 0.35]} /><meshLambertMaterial color="#c8642a" /></mesh>
@@ -80,19 +80,27 @@ function striped(geo: THREE.BufferGeometry, panels: number): THREE.BufferGeometr
   return g
 }
 /** the big tent round the floor, the sand, and the ground under the bleachers */
-function TentHall() {
+function TentHall({ lift }: { lift: (x: number, z: number) => number }) {
   const g = useMemo(() => ({
     wall: striped(new THREE.CylinderGeometry(TENT.r, TENT.r, TENT.wall, TENT.panels * 2, 1, true), TENT.panels),
     roof: striped(new THREE.ConeGeometry(TENT.r * 1.02, TENT.peak - TENT.wall, TENT.panels * 2, 1, true), TENT.panels),
   }), [])
   useEffect(() => () => { g.wall.dispose(); g.roof.dispose() }, [g])
+  // M260 s1: the sand floor is the floor Alex sculpted (1 m grid, the builder tile's own), lifted by the sculpt
+  const sand = useMemo(() => {
+    const geo = new THREE.PlaneGeometry(ARENA, ARENA, ARENA, ARENA); geo.rotateX(-Math.PI / 2)
+    const P = geo.attributes.position as THREE.BufferAttribute
+    for (let k = 0; k < P.count; k++) P.setY(k, FLOOR + lift(P.getX(k), P.getZ(k)))
+    geo.computeVertexNormals(); return geo
+  }, [lift])
+  useEffect(() => () => sand.dispose(), [sand])
   return (
     <group data-dash-tent>
       <mesh geometry={g.wall} position-y={FLOOR + TENT.wall / 2}><meshLambertMaterial vertexColors side={THREE.DoubleSide} /></mesh>
       <mesh geometry={g.roof} position-y={FLOOR + TENT.wall + (TENT.peak - TENT.wall) / 2}><meshLambertMaterial vertexColors side={THREE.DoubleSide} /></mesh>
       <mesh position-y={FLOOR + TENT.peak / 2}><cylinderGeometry args={[0.6, 0.6, TENT.peak, 10]} /><meshLambertMaterial color="#6b4a30" /></mesh>
       <mesh rotation-x={-Math.PI / 2} position-y={FLOOR - 0.02}><circleGeometry args={[TENT.r, 48]} /><meshLambertMaterial color="#6e5a44" /></mesh>
-      <mesh rotation-x={-Math.PI / 2} position-y={FLOOR}><planeGeometry args={[ARENA, ARENA]} /><meshLambertMaterial color="#e2c98f" /></mesh>
+      <mesh geometry={sand}><meshLambertMaterial color="#e2c98f" /></mesh>
     </group>
   )
 }
@@ -145,7 +153,7 @@ function Bleachers({ cheer }: { cheer: () => number }) {
 function Blocks({ rt, lane, n, hp }: { rt: RaceTrack; lane: number; n: number; hp: () => number[] }) {
   const refs = useRef<(THREE.Mesh | null)[]>([]), o = laneOffset(lane, n, rt.width), bw = Math.max(0.6, (rt.width - 0.8) / n * 0.85)
   useFrame(() => { const h = hp(); refs.current.forEach((m, k) => { if (!m) return; const f = h[k] / BLOCKS.hp; m.visible = f > 0; m.scale.setScalar(0.55 + 0.45 * f) }) })
-  return <>{rt.track.blocks.map((d, k) => { const p = racerAt(rt, d, o), y = trackY(rt.track, d)
+  return <>{rt.track.blocks.map((d, k) => { const p = racerAt(rt, d, o), y = trackY(rt.track, d) + rt.lift(p.x, p.z)
     return <mesh key={k} ref={m => { refs.current[k] = m }} position={[p.x, y + 0.45, p.z]} rotation-y={p.heading}><boxGeometry args={[bw, 0.9, 0.7]} /><meshLambertMaterial color="#b0a49a" /></mesh> })}</>
 }
 
@@ -164,7 +172,7 @@ export function clipFor(doing: Doing, go: boolean, flier: boolean): RigClip {
 }
 
 export const RACER_SCALE = 1.6
-type Probe = { track: 'published' | 'fallback'; len: number; width: number; racers: { sp: string; you: boolean; x: number; y: number; z: number; d: number; off: number; clip: string }[] }
+type Probe = { track: 'published' | 'fallback'; len: number; width: number; /** M260 s1: sculpted vertices under the race */ ground: number; racers: { sp: string; you: boolean; x: number; y: number; z: number; d: number; off: number; clip: string }[] }
 function Racer3D({ e, rt, lane, n, at, clip, probe }: { e: Entry; rt: RaceTrack; lane: number; n: number; at: () => RunState; clip: RigClip; probe: Probe }) {
   const g = useRef<THREE.Group>(null), flier = FLIERS.includes(e.species), swimmer = SWIMMERS.includes(e.species), o = laneOffset(lane, n, rt.width)
   const look = useMemo(() => spiritModelFor(e.species as Species), [e.species]), acc = useRef(1)
@@ -176,6 +184,7 @@ function Racer3D({ e, rt, lane, n, at, clip, probe }: { e: Entry; rt: RaceTrack;
     if (sec.kind === 'glide' && flier && s.d > sec.at) y = flyY(rt.track, s.d)
     if (sec.kind === 'swim') y = swimmer ? -0.5 + 0.05 * Math.sin(t * 6) : -0.42
     const bump = s.doing === 'blocks' ? Math.max(0, Math.sin(t * 9)) * 0.15 : 0   // she butts the block
+    y += rt.lift(p.x, p.z)   // M260 s1: the hill Alex sculpted
     grp.position.set(p.x + Math.sin(p.heading) * bump, y, p.z + Math.cos(p.heading) * bump)
     grp.rotation.y = p.heading
     acc.current += dt
@@ -202,9 +211,9 @@ function Follow({ rt, lane, n, at, phone }: { rt: RaceTrack; lane: number; n: nu
     const back = phone ? 8 : 6.5, up = phone ? 5 : 3.8
     // the cam rides over the track UNDER it too (down a gap it stays above the top of the climb behind her, never inside the berm)
     const s = at(), p = racerAt(rt, s.d, laneOffset(lane, n, rt.width) * 0.5), y = Math.max(trackY(rt.track, s.d), trackY(rt.track, Math.max(0, s.d - back)), trackY(rt.track, Math.max(0, s.d - back / 2)), -0.5)
-    const ahead = racerAt(rt, s.d + 4, 0)
-    const want = new THREE.Vector3(p.x - Math.sin(p.heading) * back, y + up, p.z - Math.cos(p.heading) * back)
-    const lk = new THREE.Vector3(ahead.x, trackY(rt.track, Math.min(rt.track.len, s.d + 4)) + 0.6, ahead.z)
+    const ahead = racerAt(rt, s.d + 4, 0), cx = p.x - Math.sin(p.heading) * back, cz = p.z - Math.cos(p.heading) * back
+    const want = new THREE.Vector3(cx, Math.max(y + rt.lift(p.x, p.z), rt.lift(cx, cz)) + up, cz)   // M260 s1: over the sculpt, never inside a hill
+    const lk = new THREE.Vector3(ahead.x, trackY(rt.track, Math.min(rt.track.len, s.d + 4)) + rt.lift(ahead.x, ahead.z) + 0.6, ahead.z)
     const k = first.current ? 1 : 1 - Math.exp(-dt * 3); first.current = false
     cam.position.lerp(want, k); look.current.lerp(lk, k); cam.lookAt(look.current)
   })
@@ -232,10 +241,11 @@ function Stepper({ racers, states, rolls, onTick, speed, rt }: { racers: Entry[]
 }
 
 const COUNT_S = 3, WAIT_S = 15
-export function DashRace({ racers, seed, phone, onDone, speed, course }: { racers: Entry[]; seed: number; phone: boolean; onDone: (r: RaceResult) => void; /** M243 dev: fixed steps at this speed */ speed?: number
-  /** M247 s2: the published course (GET /shimmer/open/dash-edits); none = the fixed course on the stadium loop */ course?: DashCourse | null }) {
-  const rt = useMemo(() => raceTrack(course), [course])
-  const probe = useMemo<Probe>(() => ({ track: rt.published ? 'published' : 'fallback', len: rt.track.len, width: rt.width, racers: [] }), [rt])
+export function DashRace({ racers, seed, phone, onDone, speed, course, ground }: { racers: Entry[]; seed: number; phone: boolean; onDone: (r: RaceResult) => void; /** M243 dev: fixed steps at this speed */ speed?: number
+  /** M247 s2: the published course (GET /shimmer/open/dash-edits); none = the fixed course on the stadium loop */ course?: DashCourse | null
+  /** M260 s1: the published floor sculpt (dash-builder dm deltas); none = flat */ ground?: Record<string, number> | null }) {
+  const rt = useMemo(() => raceTrack(course, ground), [course, ground])
+  const probe = useMemo<Probe>(() => ({ track: rt.published ? 'published' : 'fallback', len: rt.track.len, width: rt.width, ground: Object.keys(ground ?? {}).length, racers: [] }), [rt, ground])
   useEffect(() => { const w = window as unknown as { __dash?: Probe }; w.__dash = probe; return () => { if (w.__dash === probe) delete w.__dash } }, [probe])
   const states = useRef<RunState[]>(racers.map(() => startState(rt.track)))
   const rolls = useMemo(() => racers.map((_, i) => seeded(seed + i * 7919)), [racers, seed])
@@ -270,7 +280,7 @@ export function DashRace({ racers, seed, phone, onDone, speed, course }: { racer
         <hemisphereLight args={['#fff1d8', '#6e5a44', 0.9]} />
         <ambientLight intensity={0.35} />
         <directionalLight position={[10, 40, 8]} intensity={1.0} />
-        <TentHall />
+        <TentHall lift={rt.lift} />
         <Bleachers cheer={cheerLevel} />
         <TrackMesh rt={rt} />
         {racers.map((e, i) => <Racer3D key={i} e={e} rt={rt} lane={i} n={n} at={() => states.current[i]} probe={probe}

@@ -7,14 +7,17 @@
 //   the section, and at the end every racer has a finish time + rank in the standings and A gets a place.
 // ⚠ Writes the LIVE accounts db for test keepers only (dummy_m247_a..d): run from the repo root, on the box. Their dash rows +
 //   tries are deleted at the start and at the end.
-//   npx tsx scripts/m247-race-check.mts [--phone] [--url https://ather.games] [--out /tmp/m247r]
+// M260 s1: --served <file> = race on THAT dash-edits answer (the page's GET is answered in the page with it: m247-course-editor-check
+//   writes the scratch publish there), and assert every racer stands on the sculpted floor (racer y vs the served ground's lift).
+//   npx tsx scripts/m247-race-check.mts [--phone] [--url https://ather.games] [--out /tmp/m247r] [--served file]
 import puppeteer from 'puppeteer-core'
 import { mkdirSync, readFileSync } from 'fs'
 import { dismissStartCard } from './lib/start-card.mts'
 import { fairDoor, tentsOf, tentLabel, type Network } from '../src/app/shimmer/open/ather/network'
 import { COURSE_LEN } from '../src/app/shimmer/open/ather/fair-dash-race'
 import { cleanCourse } from '../src/app/shimmer/open/ather/dash-course'
-import { raceTrack } from '../src/app/shimmer/open/ather/dash-track'
+import { raceTrack, trackY } from '../src/app/shimmer/open/ather/dash-track'
+import { cleanDashGround } from '../src/app/shimmer/world/dash-builder'
 if (!process.env.ATHER_SESSION_SECRET) {
   const m = readFileSync('.env', 'utf8').match(/^ATHER_SESSION_SECRET=(.*)$/m)
   if (m) process.env.ATHER_SESSION_SECRET = m[1].trim()
@@ -44,8 +47,9 @@ const ghost = (k: { id: string }, sp: 'owl' | 'turtle' | 'axolotl', name: string
 ghost(KB, 'owl', 'Athowl', 300000); ghost(KC, 'turtle', 'Turtle', 300001); ghost(KD, 'axolotl', 'Manalotl', 300002)
 
 // the served course: what the race must run
-const served = await fetch(`${url}/shimmer/open/dash-edits`, { cache: 'no-store' }).then(async r => ({ ok: r.ok, type: r.headers.get('content-type') ?? '', j: await r.json().catch(() => null) })).catch(() => ({ ok: false, type: '', j: null }))
-const want = raceTrack(cleanCourse(served.j))
+const SERVED = process.argv.includes('--served') ? process.argv[process.argv.indexOf('--served') + 1] : ''
+const served = SERVED ? { ok: true, type: 'application/json', j: JSON.parse(readFileSync(SERVED, 'utf8')) } : await fetch(`${url}/shimmer/open/dash-edits`, { cache: 'no-store' }).then(async r => ({ ok: r.ok, type: r.headers.get('content-type') ?? '', j: await r.json().catch(() => null) })).catch(() => ({ ok: false, type: '', j: null }))
+const ground = cleanDashGround(served.j), want = raceTrack(cleanCourse(served.j), ground)
 ok(served.ok && /json/.test(served.type) && served.j?.v === 1, `0a. GET /shimmer/open/dash-edits answers the published course as JSON (${served.j?.course ? 'a course is published' : 'none published'})`)
 console.log(`   expect: ${want.published ? 'published' : 'fallback'} track, ${want.track.len.toFixed(1)} m, width ${want.width}, ${want.track.sections.map(s => s.kind).join('>')}`)
 const net = await (await fetch(`${url}/open/wilds/network-s1.json`, { cache: 'no-store' })).json() as Network
@@ -58,6 +62,7 @@ try {
   if (PHONE) await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 })
   else await p.setViewport({ width: 1440, height: 900 })
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
+  if (SERVED) { await p.setRequestInterception(true); p.on('request', r => { if (r.url().includes('/shimmer/open/dash-edits')) r.respond({ status: 200, contentType: 'application/json', body: JSON.stringify(served.j) }); else r.continue() }) }
   await p.setCookie({ name: 'ather_session', value: mintSession(KA.id, KA.name), domain: new URL(url).hostname, path: '/', httpOnly: true })
   const TUT = { v: 1, live: true, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: [], gifts: ['pruner', 'spike'], b2: 'none', baitDay: null, m70: 'none', m70node: null, m70side: 'none', folded: true }
   const POTS = { 'vx-m247': { seed: 'mana_seed_fox', at: 1, bloomed: true } }
@@ -112,12 +117,12 @@ try {
   ok(scene.models === 5 && !!models && models.mounted >= 5 && ['fox', 'owl', 'turtle', 'axolotl'].every(s => (models.species[s] ?? 0) >= 1), `3. the five racers are REAL spirit models (${scene.models} with a model; probe mounted ${models?.mounted}, ${JSON.stringify(models?.species)})`)
   // sample the race: every racer on the course, clips by section
   const clips: Record<string, Set<string>> = {}, shot = new Set<string>()
-  let worstOff = 0, samples = 0, racersSeen = 0, dMax = 0
+  let worstOff = 0, samples = 0, racersSeen = 0, dMax = 0, maxLift = 0, worstBelow = -Infinity
   for (let i = 0; i < 1200 && !(await p.$('[data-dash-result]')); i++) {
     const pr = await p.evaluate(() => { const d = (window as any).__dash; return d ? { width: d.width, racers: d.racers.filter(Boolean) } : null }).catch(() => null)
     if (pr) {
       racersSeen = Math.max(racersSeen, pr.racers.length)
-      for (const r of pr.racers) { samples++; worstOff = Math.max(worstOff, r.off - pr.width / 2); dMax = Math.max(dMax, r.d); (clips[r.sp] ??= new Set()).add(r.clip) }
+      for (const r of pr.racers) { const lf = want.lift(r.x, r.z); maxLift = Math.max(maxLift, lf); worstBelow = Math.max(worstBelow, trackY(want.track, r.d) + lf - 0.2 - r.y); samples++; worstOff = Math.max(worstOff, r.off - pr.width / 2); dMax = Math.max(dMax, r.d); (clips[r.sp] ??= new Set()).add(r.clip) }
     }
     const sec = await p.evaluate(() => (document.querySelector('[data-dash-section]') as HTMLElement | null)?.dataset.dashSection ?? '').catch(() => '')
     if (sec && !shot.has(sec)) { shot.add(sec); await p.screenshot({ path: `${out}/2-race-${shot.size}-${sec}.png` }) }
@@ -128,6 +133,7 @@ try {
   }
   console.log('   clips', JSON.stringify(Object.fromEntries(Object.entries(clips).map(([k, v]) => [k, [...v]]))))
   ok(racersSeen === 5 && samples > 50 && worstOff <= 0.05, `4. all five racers stay ON the course (within half its width of the line): ${samples} samples, worst ${worstOff.toFixed(2)} m past the edge`)
+  if (ground) ok(maxLift > 1 && worstBelow <= 0.05, `4b. M260: they run ON the sculpted floor (the course's ground rises ${maxLift.toFixed(2)} m; worst racer ${worstBelow.toFixed(2)} m under it)`)
   ok(dMax > want.track.len * 0.9, `5. they run it to the finish (furthest ${dMax.toFixed(1)} of ${want.track.len.toFixed(1)} m)`)
   ok(Object.values(clips).some(c => c.has('run')) && Object.values(clips).some(c => c.has('walk') || c.has('idle') || c.has('lie')) && Object.values(clips).some(c => c.has('sit')), `6. the clip follows the section (run, a slower walk/idle in water/climb/blocks, sit when home)`)
   const res = await p.evaluate(() => { const r = document.querySelector('[data-dash-result]') as HTMLElement | null; return r ? { ms: r.dataset.dashResult, place: r.dataset.dashPlace, rows: [...r.querySelectorAll('div')].length } : null })

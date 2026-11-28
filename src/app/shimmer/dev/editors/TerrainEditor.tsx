@@ -36,6 +36,8 @@ import type { OvTile, OvSource } from './builder-overview'
 import { loadRegion, type Region } from '../../open/region'
 import { wildsOverlay, wildsPathRoads, gladeOverlay, nyxOverlay, poisIn, roadsIn, POI_COLOR, ROAD_COLOR, EMPTY_OVERLAY, type Overlay, type OvRoad } from './builder-pois'
 import { GLADE_TILE_CENTER, GLADE_SIZE } from '../../world/glade-builder'
+import { DASH_BRUSH_TILE, DASH_LAYER_TILE, DASH_WATER_Y, DASH_SIZE, DASH_TILE_CENTER, sampleDashBase } from '../../world/dash-builder'   // M260 s1
+import { useDashCourse, useCourseShape, SprayPanel, CourseOverlay, hasCourse } from './dash-spray'   // M260 s1: the spray can
 import { NYX_TILE_M } from '../../world/nyx-builder'
 import { zoneParts } from '../../open/ather/zone-parts'   // M84 s3: Fly shows each zone's build
 import { flattenZone, normRect, bigEnough, overlapping, zoneAt, newZoneId, zoneOverlay, zoneLabel, ZONE_KINDS, KIND_LABEL, ZONE_FRONTS, FRONT_LABEL, ZONE_BLEND_M, type Zone, type ZoneKind, type ZoneTag, type ZoneFront } from '../../world/builder-zones'
@@ -62,8 +64,9 @@ interface BSnap { draft: Layer; draftAt: number | null; index: Index; state: 'un
 // M83 s3: the Nyx continent = virtual 1 km tiles cut from its one exported region (world/nyx-builder.ts), on the Wilds' tile grid.
 const MAP_NAME: Record<BuilderMap, string> = { wilds: 'the Wilds', glade: 'Moonwell Glade', nyx: 'Nyx continent', dash: 'Dash course' }
 const LOAD_NAME: Record<BuilderMap, string> = { wilds: 'Wilds', glade: 'Glade', nyx: 'continent', dash: 'Dash course' }
-// M247 s1: the Dash course workspace (its own editor: a flat tent floor, the spray can, the dash-cam preview), same store + Publish
-const DashCourseEditor = dynamic(() => import('./DashCourseEditor'), { ssr: false })
+// M260 s1: the Dash tent floor is a builder map like the Glade (world/dash-builder.ts: one virtual tile), every tool here works on
+// it; it adds the SPRAY CAN (dash-spray.tsx: M247's course layer) and the PLAY panel (DashPlayPanel: a test run from the race's cam)
+const DashPlayPanel = dynamic(() => import('./DashPlayPanel'), { ssr: false })
 /** the tile picker / ring's view of a tiled map (a WildsWorld has these; the Nyx continent builds its own) */
 type Grid = { at(tx: number, ty: number): { name: string; tx: number; ty: number } | undefined; byName: Map<string, { name: string; tx: number; ty: number }> }
 const GLADE_FOCUS = { x: -100, z: 110 }   // Fly opens over Greg's garden (the tile's centre is void, between the islands)
@@ -84,9 +87,9 @@ const isCheck = (n: string) => n.startsWith('check:')
 /** ox, oz = the tile's centre in world coords (a Wilds tile: tx/ty * TILE_M; the Glade's tile: its own centre). `voidV` (Glade):
  *  vertices that are NOT ground: heightAt answers NaN there, so the brush skips them, and Fly drops their triangles. */
 interface Base { meta: WildsMeta; tx: number; ty: number; ox: number; oz: number; h: Float32Array; voided?: Uint8Array; voidV?: Uint8Array }
-type Tool = Brush | 'water' | 'dry' | 'falls' | 'void' | 'zone' | 'place' | 'nodes' | 'settle'
-const TOOLS: Tool[] = [...BRUSHES, 'water', 'dry', 'falls', 'void', 'zone', 'nodes', 'settle']
-const TOOL_KEY: Record<Tool, string> = { raise: 'Raise', lower: 'Lower', flatten: 'Flatten', smooth: 'Smooth', water: 'Water', dry: 'Dry', falls: 'Falls', void: 'Void', zone: 'Zone', place: 'Place', nodes: 'Nodes', settle: 'Settlements' }
+type Tool = Brush | 'water' | 'dry' | 'falls' | 'void' | 'zone' | 'place' | 'nodes' | 'settle' | 'spray'
+const TOOLS: Tool[] = [...BRUSHES, 'water', 'dry', 'falls', 'void', 'zone', 'nodes', 'settle', 'spray']   // M260 s1: 'spray' = the Dash course's can (dash map only)
+const TOOL_KEY: Record<Tool, string> = { raise: 'Raise', lower: 'Lower', flatten: 'Flatten', smooth: 'Smooth', water: 'Water', dry: 'Dry', falls: 'Falls', void: 'Void', zone: 'Zone', place: 'Place', nodes: 'Nodes', settle: 'Settlements', spray: 'Spray can' }
 // M84 s1: the building zones live beside the edits; a change marks this key dirty so autosave / Save send them
 const ZONES_KEY = 'zones/'
 // M104: the void brush's cells live in the same store under one key (not a tile name: '/' never passes TILE_NAME), so one undo
@@ -105,6 +108,7 @@ const KIND_ZONE: Record<NodeKindZone, { label: string; node: string; rgb: string
 const NODES_KEY = 'nodes/'
 // M237: the settlement edits (settlement-edits.ts) are a list beside the store, like the zones; a change marks this key dirty
 const SETTLES_KEY = 'settlements/'
+const COURSE_KEY = 'course/'   // M260 s1: the dirty-set name of the Dash course (the layer's `course`)
 // the editor keeps heights and water in ONE store (so one undo history covers both): '<tile>' = heights, 'water/<tile>' = water
 const wkey = (t: string) => WATER_PREFIX + t, fkey = (t: string) => FALLS_PREFIX + t
 const tileOfKey = (k: string) => k.startsWith(WATER_PREFIX) ? k.slice(WATER_PREFIX.length) : k.startsWith(FALLS_PREFIX) ? k.slice(FALLS_PREFIX.length) : k
@@ -120,14 +124,15 @@ export default function TerrainEditor() {
     setMap(m)
     try { const u = new URL(window.location.href); u.searchParams.set('map', m); window.history.replaceState(null, '', u) } catch { /* */ }
   }
-  return map === 'dash' ? <DashCourseEditor onMap={pick} /> : map ? <MapEditor key={map} map={map} onMap={pick} /> : <div className="text-xs font-mono text-white/50">loading…</div>
+  return map ? <MapEditor key={map} map={map} onMap={pick} /> : <div className="text-xs font-mono text-white/50">loading…</div>
 }
 
 function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => void }) {
-  const glade = map === 'glade', nyx = map === 'nyx'
-  const [status, setStatus] = useState(glade ? 'sampling the Glade…' : nyx ? 'loading the continent…' : 'loading the Wilds index…')
+  const glade = map === 'glade', nyx = map === 'nyx', dash = map === 'dash'
+  const solo = glade || dash, SOLO = dash ? DASH_LAYER_TILE : GLADE_LAYER_TILE   // M260 s1: the one-virtual-tile maps (the Glade, the Dash floor)
+  const [status, setStatus] = useState(glade ? 'sampling the Glade…' : dash ? 'laying the Dash floor…' : nyx ? 'loading the continent…' : 'loading the Wilds index…')
   const [tiles, setTiles] = useState<{ name: string; tx: number; ty: number; land: number }[]>([])
-  const [tile, setTile] = useState(glade ? GLADE_LAYER_TILE : 'first-wilds')
+  const [tile, setTile] = useState(solo ? SOLO : 'first-wilds')
   const [brush, setBrush] = useState<Tool>('raise')
   const [level, setLevel] = useState<number | null>(null)   // water level (m, absolute); null = the first Water click picks ground + 1 m
   const [picking, setPicking] = useState(false)
@@ -173,7 +178,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
   // M237 s5: the moved/added settlements no path reaches (islands): their marker, list line and panel warn; Publish asks first
   const [islands, setIslands] = useState<string[]>([])
   useEffect(() => {
-    if (glade || nyx || !baseNet || !settles.length) { setRoutedRoads(null); setIslands([]); return }
+    if (solo || nyx || !baseNet || !settles.length) { setRoutedRoads(null); setIslands([]); return }
     let dead = false
     const t = setTimeout(() => { routeSettlementDraft(baseNet, settles).then(r => { if (dead) return; setRoutedRoads(r.net === baseNet ? null : wildsPathRoads(r.net)); setIslands(r.islands ?? []) }).catch(() => { /* the bake's paths stand */ }) }, 350)   // a drag settles first
     return () => { dead = true; clearTimeout(t) }
@@ -196,6 +201,9 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
   const edits = useRef<Edits>({})
   const hist = useRef(new EditHistory())
   const dirtyRef = useRef(new Set<string>())
+  // M260 s1: the Dash course (dash map): its own state + undo, one dirty name, saved in the same layer as the sculpt
+  const dashCourse = useDashCourse(useCallback(() => { dirtyRef.current.add(COURSE_KEY); setDirty([...dirtyRef.current]) }, []))
+  const dashShape = useCourseShape(dashCourse.course)
   const canvas = useRef<HTMLCanvasElement>(null)
   const paint = useRef<{ x: number; z: number; target?: number; timer: number } | null>(null)
   const opts = useRef({ brush, radius, strength, level, picking, fallW, voidMode, nzType, nzStep }); opts.current = { brush, radius, strength, level, picking, fallW, voidMode, nzType, nzStep }
@@ -213,14 +221,15 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
   // ── the world: index + network + voids, then the edits file ──
   useEffect(() => {
     let dead = false
-    if (glade) {   // M83 s2a: no index, no tiles to parse: sample the Glade's ground once, then the draft
-      builderCall('glade').then(b => {
+    if (solo) {   // M83 s2a: no index, no tiles to parse: sample the Glade's ground once, then the draft (M260 s1: the Dash floor = flat)
+      builderCall(map).then(b => {
         if (dead) return
         if (!b) { setStatus('could not read the builder draft (owner only)'); return }
-        const G = sampleGladeBase(gladeZoneGround), T = GLADE_BRUSH_TILE
-        const meta: WildsMeta = { name: T.name, cell: T.cell, nx: T.nx, nz: T.nz, sizeX: T.sizeX, sizeZ: T.sizeZ, waterY: GLADE_WATER_Y, source: { x0: 0, y0: 0, x1: 0, y1: 0, mPerPx: T.cell } }
+        const G = dash ? sampleDashBase() : sampleGladeBase(gladeZoneGround), T = dash ? DASH_BRUSH_TILE : GLADE_BRUSH_TILE
+        const meta: WildsMeta = { name: T.name, cell: T.cell, nx: T.nx, nz: T.nz, sizeX: T.sizeX, sizeZ: T.sizeZ, waterY: dash ? DASH_WATER_Y : GLADE_WATER_Y, source: { x0: 0, y0: 0, x1: 0, y1: 0, mPerPx: T.cell } }
         bases.current.set(T.name, { meta, tx: 0, ty: 0, ox: T.ox, oz: T.oz, h: G.h, voided: G.voided, voidV: G.voidV })
-        setOvData(gladeOverlay())
+        if (glade) setOvData(gladeOverlay())
+        if (dash) dashCourse.load(b.draft.course)
         setSnapB(b); setSavedAt(b.draftAt)
         const store: Edits = { ...b.draft.tiles }; for (const [t, m] of Object.entries(b.draft.water)) store[wkey(t)] = { ...m }; for (const [t, m] of Object.entries(b.draft.falls)) store[fkey(t)] = { ...m }
         if (b.draft.voids) store[VOIDS_KEY] = { ...b.draft.voids }; if (b.draft.nodes) store[NODES_KEY] = { ...b.draft.nodes }
@@ -272,7 +281,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
       setRev(r => r + 1)
     }).catch(err => setStatus(`failed to load: ${String(err)}`))
     return () => { dead = true }
-  }, [glade, nyx])
+  }, [solo, nyx])   // eslint-disable-line react-hooks/exhaustive-deps
 
   // M105: the continent's shop doors come from each town's plan (business/doors.ts, the game's own): only once the overlay is opened
   useEffect(() => {
@@ -320,7 +329,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
 
   // ── M83 overview: every Wilds tile's raw heights, a few at a time (glade/nyx have theirs in memory already) ──
   useEffect(() => {
-    if (glade || nyx || !tiles.length) return
+    if (solo || nyx || !tiles.length) return
     let dead = false
     const todo = tiles.map(t => t.name).filter(n => !rawRef.current.has(n))
     const worker = async () => {
@@ -331,7 +340,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
     for (let i = 0; i < 6; i++) worker()
     return () => { dead = true }
   }, [tiles, glade, nyx])
-  const ovTiles = useMemo((): OvTile[] => glade ? [{ name: GLADE_LAYER_TILE, tx: 0, ty: 0 }] : tiles, [glade, tiles])
+  const ovTiles = useMemo((): OvTile[] => solo ? [{ name: SOLO, tx: 0, ty: 0 }] : tiles, [solo, SOLO, tiles])
   const ovSource = useCallback((t: OvTile): OvSource | null => {
     const B = bases.current.get(t.name)
     if (B) {
@@ -351,7 +360,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
   // ── the edited ground, in WORLD coords (what the brush reads) ──
   const heightAt = useCallback((x: number, z: number): number => {
     let name: string, B: Base | undefined
-    if (glade) { name = GLADE_LAYER_TILE; B = bases.current.get(name) }
+    if (solo) { name = SOLO; B = bases.current.get(name) }
     else {
       const w = gridRef.current; if (!w) return NaN
       const { tx, ty } = tileOf(x, z), t = w.at(tx, ty); if (!t) return NaN
@@ -366,9 +375,9 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
     const fx = Math.min(nx - 1 - 1e-6, Math.max(0, rx)), fz = Math.min(nz - 1 - 1e-6, Math.max(0, rz))
     const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j
     const at = (ii: number, jj: number) => { const k = jj * nx + ii; return B.h[k] + (E?.[k] ?? 0) / 10 }
-    if (glade) return triLerp(at(i, j), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1), u, v)   // M157: the ground the game draws and walks
+    if (solo) return triLerp(at(i, j), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1), u, v)   // M157: the ground the game draws and walks (M260: dash-builder dashDeltaAt reads the same triangles)
     return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v
-  }, [glade])   // nyx reads gridRef (set before ready)
+  }, [solo, SOLO])   // nyx reads gridRef (set before ready)
   // M84 s3: the zones' builds in Fly (world coords, on the draft's ground), read-only; rebuilt when the zones or the ground change
   const flyParts = useMemo(() => (view === 'fly' ? zoneParts(zones, heightAt) : []), [view, zones, heightAt, rev])
   const brushTiles = useCallback((): BrushTile[] => [...bases.current.entries()].map(([name, B]) => ({ name, ox: B.ox, oz: B.oz, nx: B.meta.nx, nz: B.meta.nz, cell: B.meta.cell, sizeX: B.meta.sizeX, sizeZ: B.meta.sizeZ })), [])
@@ -455,12 +464,12 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
         if (Object.keys(rm).length) markDirty(mergeEdits(edits.current, { [fkey(name)]: rm }))
       }
     } else if (o.brush === 'void') {
-      if (glade || nyx) return   // no voids on this map
+      if (solo || nyx) return   // no voids on this map
       markDirty(mergeEdits(edits.current, { [VOIDS_KEY]: paintVoids(edits.current[VOIDS_KEY], x, z, o.radius, o.voidMode) }))
     } else if (o.brush === 'nodes') {   // M86: node zones (the Wilds only)
-      if (glade || nyx) return
+      if (solo || nyx) return
       markDirty(mergeEdits(edits.current, { [NODES_KEY]: paintNodeZones(x, z, o.radius, o.nzType === 'erase' ? null : zoneCode(o.nzType, o.nzStep)) }))
-    } else if (o.brush !== 'falls' && o.brush !== 'zone' && o.brush !== 'place' && o.brush !== 'settle') {
+    } else if (o.brush !== 'falls' && o.brush !== 'zone' && o.brush !== 'place' && o.brush !== 'settle' && o.brush !== 'spray') {
       const d = applyBrush(heightAt, brushTiles(), edits.current, { kind: o.brush, x, z, r: o.radius, s: o.strength, target })
       markDirty(mergeEdits(edits.current, d))
     }
@@ -469,7 +478,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
 
   // M104: rebuild the void field when the void cells changed (never mid-stroke: rev only moves on stroke end / undo / load)
   useEffect(() => {
-    const w = worldRef.current, src = voidSrc.current; if (!w || !src || glade || nyx || paint.current) return
+    const w = worldRef.current, src = voidSrc.current; if (!w || !src || solo || nyx || paint.current) return
     const ov = edits.current[VOIDS_KEY] as VoidEdits | undefined, sig = sigOf(ov)
     if (sig === voidSig.current) return
     voidSig.current = sig
@@ -496,6 +505,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
     if (!ready) return
     if (opts.current.brush === 'settle') return   // M237: the settlement markers take their own clicks (settlements-tool.tsx)
     if (opts.current.brush === 'place') return   // M153: Place mode's clicks are its own (place-mode.tsx)
+    if (opts.current.brush === 'spray') { if (dash) dashCourse.begin(p.x, p.z); return }   // M260 s1: the spray can (dash-spray.tsx)
     if (opts.current.picking) { setLevel(Math.round(heightAt(p.x, p.z) * 10) / 10); setPicking(false); return }
     if (opts.current.brush === 'falls') { const b = bases.current.get(tileRef.current)!; line.current = [[p.x - b.ox, p.z - b.oz]]; return }
     if (opts.current.brush === 'zone') { zoneDrag.current = { ax: p.x, az: p.z, bx: p.x, bz: p.z }; setZoneBox(null); return }   // M84 s1: drag a rectangle
@@ -517,6 +527,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
     const p = { x: px, z: pz }
     const B = bases.current.get(tileRef.current)
     setHover({ x: Math.round(p.x - (B ? B.ox : 0)), z: Math.round(p.z - (B ? B.oz : 0)), h: heightAt(p.x, p.z), d: 0 })
+    if (dashCourse.move(p.x, p.z)) return   // M260 s1
     if (paint.current) { paint.current.x = p.x; paint.current.z = p.z }
     const zd = zoneDrag.current; if (zd) { zd.bx = p.x; zd.bz = p.z; setZoneBox(normRect(zd.ax, zd.az, zd.bx, zd.bz)) }
     if (line.current && B) { const q: [number, number] = [p.x - B.ox, p.z - B.oz], l = line.current[line.current.length - 1]; if (Math.hypot(q[0] - l[0], q[1] - l[1]) >= 3) { line.current.push(q); redraw() } }
@@ -526,6 +537,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
     hist.current.begin(edits.current, [k]); markDirty(mergeEdits(edits.current, { [k]: add })); hist.current.commit(); setRev(r => r + 1); return true
   }
   const endStroke = () => {
+    if (dashCourse.end()) return   // M260 s1
     const zd = zoneDrag.current
     if (zd) { zoneDrag.current = null; setZoneBox(null); endZoneDrag(zd); return }
     if (line.current) { const pts = line.current; line.current = null; if (!commitLine(pts, opts.current.fallW)) redraw(); return }
@@ -577,6 +589,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
     }
     if (zonesRef.current.length) L.zones = zonesRef.current
     if (settlesRef.current.length) L.settlements = settlesRef.current   // M237
+    if (dash && hasCourse(dashCourse.ref.current)) L.course = dashCourse.ref.current   // M260 s1: the course rides with the floor
     return L
   }
   const loadLayer = (L: Layer) => {
@@ -585,6 +598,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
     if (L.nodes) store[NODES_KEY] = { ...L.nodes }
     if (L.props) store[PROPS_KEY] = propsToStore(L.props)
     setSettles(L.settlements ?? [], false); setSelSettle(null)
+    if (dash) dashCourse.load(L.course)   // M260 s1
     edits.current = store; setZones(L.zones ?? []); setSelZone(null); hist.current = new EditHistory(); dirtyRef.current.clear(); setDirty([]); setRev(r => r + 1)
   }
   const save = useCallback(async (auto = false): Promise<boolean> => {
@@ -644,7 +658,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
     hist.current.begin(edits.current, [PROPS_KEY]); edits.current[PROPS_KEY] = propsToStore(ps); hist.current.commit()
     markDirty([PROPS_KEY]); setRev(r => r + 1)
   }, [])   // eslint-disable-line react-hooks/exhaustive-deps
-  const canPlace = glade || map === 'wilds'   // M85 s1: Scenery mode on the Wilds too (Nyx: later)
+  const canPlace = solo || map === 'wilds'   // M85 s1: Scenery mode on the Wilds too (Nyx: later); M260 s1 the Dash floor (its pieces draw in the race later)
   const placing = canPlace && view === 'fly' && brush === 'place'
   const canPlaceRef = useRef(canPlace); canPlaceRef.current = canPlace
   // M168 s2: the draft's water as drawn (a lily's level); worked out only when asked
@@ -719,11 +733,14 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
       /** what the game will draw on this tile: sheets (auto from ponds + lines) */
       sheets: () => { const b = B(); if (!b) return []; const nm = tileRef.current, E = edits.current[nm], H = Float32Array.from(b.h, (v, k) => v + (E?.[k] ?? 0) / 10), hAt = (x: number, z: number) => heightAt(b.ox + x, b.oz + z); return fallSheets(b.meta, H, hAt, ponds(b.meta, H, edits.current[wkey(nm)]).cells, fallLines(edits.current[fkey(nm)])).map(q => ({ auto: q.auto, top: q.top, bottom: q.bottom })) },
       undo, redo, save, dirty: () => [...dirtyRef.current],
+      /** M260 s1: the Dash course (dash map): the course, its line + checks, and the spray can at WORLD (x, z) points (one stroke) */
+      dash: dash ? { course: () => dashCourse.ref.current, line: () => dashShape.line, checks: () => ({ tight: dashShape.tight, cam: dashShape.cam }), sections: () => dashShape.secs,
+        spray: (pts: [number, number][]) => { if (!pts.length) return false; dashCourse.begin(pts[0][0], pts[0][1], 'spray'); for (const q of pts.slice(1)) dashCourse.move(q[0], q[1]); return dashCourse.end() } } : null,
       publish, rollback, builder: () => snapB, savedAt: () => savedAt,
       strength, radius, brush, lockLook, setLockLook,
       /** M104: the void brush at tile-local (lx, lz): mode -1 erase / 1 paint, one undo step; the field rebuilds + tiles re-parse */
       voidStroke: (lx: number, lz: number, r: number, mode: -1 | 1) => {
-        const b = B(); if (!b || glade || nyx) return false
+        const b = B(); if (!b || solo || nyx) return false
         hist.current.begin(edits.current, allKeys())
         markDirty(mergeEdits(edits.current, { [VOIDS_KEY]: paintVoids(edits.current[VOIDS_KEY], b.ox + lx, b.oz + lz, r, mode) }))
         hist.current.commit(); setRev(v => v + 1); return true
@@ -733,7 +750,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
       voidCells: () => Object.keys(edits.current[VOIDS_KEY] ?? {}).length,
       /** M86: the node-zone brush at tile-local (lx, lz): type none / forest / crystal (thickness d) or 'erase', one undo step */
       nodeStroke: (lx: number, lz: number, r: number, type: NodeZoneType | 'erase', d = 2) => {
-        const b = B(); if (!b || glade || nyx) return false
+        const b = B(); if (!b || solo || nyx) return false
         hist.current.begin(edits.current, allKeys())
         markDirty(mergeEdits(edits.current, { [NODES_KEY]: paintNodeZones(b.ox + lx, b.oz + lz, r, type === 'erase' ? null : zoneCode(type, d)) }))
         hist.current.commit(); setRev(v => v + 1); return true
@@ -750,7 +767,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
       /** M153 s1a: the placed pieces in the draft, what the hand holds, and the layer a save would send */
       props: () => propsOfStore(edits.current[PROPS_KEY]), place: { on: placing, slot: place.slot, slots: place.slots, snap: place.snap, turn: place.turn, hand: place.hand, target: place.target, moving: place.api.moving, inv: place.inv, put: place.api.put, /** M85 s2 */ scat: place.scat, setScat: place.setScat, radius: place.sRadius, density: place.sDensity, kinds: place.sKinds, dab: place.api.dab, /** M85 s3 */ sel: place.sel, stamps: place.stamps, stampHand: place.sHand, clip: place.clip }, layer: () => layerRef.current(),
     }
-  }, [ready, tile, map, heightAt, brushTiles, undo, redo, save, publish, rollback, snapB, savedAt, strength, radius, brush, lockLook, showOv, ovAll, ovDoors, voidRev, status, glade, nyx, selZone, placing, place])
+  }, [ready, tile, map, heightAt, brushTiles, undo, redo, save, publish, rollback, snapB, savedAt, strength, radius, brush, lockLook, showOv, ovAll, ovDoors, voidRev, status, glade, nyx, selZone, placing, place, dashShape])
 
   // M105: the overlay cut to the open tile (tile view) and to its 3x3 ring (Fly); off = undefined, nothing drawn
   const Bt = bases.current.get(tile)
@@ -760,10 +777,11 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
     return { pois: poisIn(ovAll, x0, z0, x1, z1), roads: roadsIn(ovAll, x0, z0, x1, z1) }
   }, [showOv, Bt, ovAll])
   const flyOv = useMemo((): Overlay | undefined => {
+    if (dash && dashShape.line.length >= 2) return { pois: [], roads: [{ kind: 'course', pts: dashShape.line }] }   // M260 s1: the sprayed line, draped in Fly
     if (!showOv || !Bt) return undefined
     const S = Bt.meta.sizeX, x0 = Bt.ox - S * 1.5, z0 = Bt.oz - Bt.meta.sizeZ * 1.5, x1 = Bt.ox + S * 1.5, z1 = Bt.oz + Bt.meta.sizeZ * 1.5
     return { pois: poisIn(ovAll, x0, z0, x1, z1), roads: roadsIn(ovAll, x0, z0, x1, z1) }
-  }, [showOv, Bt, ovAll])
+  }, [showOv, Bt, ovAll, dash, dashShape.line])
   const cur = tiles.find(t => t.name === tile)
   const step = (dx: number, dy: number) => { const w = gridRef.current; if (!w || !cur) return; const t = w.at(cur.tx + dx, cur.ty + dy); if (t) setTile(t.name) }
   const B = bases.current.get(tile)
@@ -789,7 +807,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
           {full && (
             <div className="absolute top-3 left-3 z-10 flex flex-col gap-1.5 pointer-events-none [&>*]:pointer-events-auto">
               <div className="flex gap-1 items-center rounded bg-black/70 border border-white/10 px-2 py-1.5">
-                {TOOLS.map((t, i) => <button key={t} className={`${btn} ${brush === t ? on : off}`} disabled={(t === 'void' || t === 'nodes' || t === 'settle') && (glade || nyx)} onClick={() => setBrush(t)}>{i + 1} {t[0].toUpperCase() + t.slice(1)}</button>)}
+                {TOOLS.filter(t => t !== 'spray' || dash).map((t, i) => <button key={t} className={`${btn} ${brush === t ? on : off}`} disabled={(t === 'void' || t === 'nodes' || t === 'settle') && (solo || nyx)} onClick={() => setBrush(t)}>{i + 1} {t[0].toUpperCase() + t.slice(1)}</button>)}
                 {brush === 'void' && <button className={`${btn} ${on}`} onClick={() => setVoidMode(m => (m === -1 ? 1 : -1))}>{voidMode === -1 ? 'Erase' : 'Paint'} (V)</button>}
                 {canPlace && <button className={`${btn} ${placing ? on : off}`} onClick={() => setBrush(b => (b === 'place' ? 'raise' : 'place'))}>{glade ? 'Place (P)' : 'Scenery (P)'}</button>}
                 <span className="text-[11px] font-mono text-white/70 tabular-nums pl-2">radius {radius} m [ ] · strength {strength.toFixed(2)} - =</span>
@@ -803,7 +821,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
             </div>
           )}
           {/* the 3x3 ring only: bases caches every tile opened this session (builder-fly-check saw 18 meshes after two tiles) */}
-          <BuilderFly tiles={[...bases.current.entries()].filter(([, b]) => Math.abs(b.tx - B.tx) <= 1 && Math.abs(b.ty - B.ty) <= 1).map(([name, b]): FlyTile => ({ name, ox: b.ox, oz: b.oz, nx: b.meta.nx, nz: b.meta.nz, cell: b.meta.cell, sizeX: b.meta.sizeX, sizeZ: b.meta.sizeZ, h: b.h, waterY: b.meta.waterY, voidV: b.voidV, noSea: glade, full: glade }))}
+          <BuilderFly tiles={[...bases.current.entries()].filter(([, b]) => Math.abs(b.tx - B.tx) <= 1 && Math.abs(b.ty - B.ty) <= 1).map(([name, b]): FlyTile => ({ name, ox: b.ox, oz: b.oz, nx: b.meta.nx, nz: b.meta.nz, cell: b.meta.cell, sizeX: b.meta.sizeX, sizeZ: b.meta.sizeZ, h: b.h, waterY: b.meta.waterY, voidV: b.voidV, noSea: solo, full: solo }))}
             deltas={n => edits.current[n]} rev={rev} heightAt={heightAt} radius={radius} focus={glade ? GLADE_FOCUS : { x: B.ox, z: B.oz }}
             onBegin={beginAt} onMove={moveAt} onEnd={endStroke} lockLook={lockLook} onLock={setLocked} overlay={flyOv} parts={flyParts} pool={glade}
             place={canPlace ? place.api : undefined} placing={placing} fixed={glade} />
@@ -833,7 +851,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
               </g>) })}
           </svg>
         )}
-        {B && !glade && !nyx && (brush === 'settle' || showOv) && <SettlementMarkers box={{ x0: B.ox - B.meta.sizeX / 2, z0: B.oz - B.meta.sizeZ / 2, sx: B.meta.sizeX, sz: B.meta.sizeZ }} list={settleList} base={baseNet} sel={selSettle} active={brush === 'settle'} islands={islands}
+        {B && !solo && !nyx && (brush === 'settle' || showOv) && <SettlementMarkers box={{ x0: B.ox - B.meta.sizeX / 2, z0: B.oz - B.meta.sizeZ / 2, sx: B.meta.sizeX, sz: B.meta.sizeZ }} list={settleList} base={baseNet} sel={selSettle} active={brush === 'settle'} islands={islands}
           onAdd={(x, z) => { if (!baseNet || namesForNextAdd(baseNet, settleList) === 0) return; const r = addSettlementEdit(settlesRef.current, baseNet, x, z); setSettles(r.edits); setSelSettle(r.id) }}
           onMove={(id, x, z) => setSettles(moveSettlementEdit(settlesRef.current, id, x, z))} onSelect={setSelSettle} />}
         {B && (brush === 'zone' || zoneBox) && (
@@ -843,18 +861,21 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
             {zoneBox && <rect x={zoneBox.x0} y={zoneBox.z0} width={zoneBox.x1 - zoneBox.x0} height={zoneBox.z1 - zoneBox.z0} fill="rgba(255,255,255,0.12)" stroke="white" strokeDasharray="4 3" strokeWidth={1.5} vectorEffect="non-scaling-stroke" data-testid="zone-drag" />}
           </svg>
         )}
+        {dash && B && <CourseOverlay box={{ x0: B.ox - B.meta.sizeX / 2, z0: B.oz - B.meta.sizeZ / 2, sx: B.meta.sizeX, sz: B.meta.sizeZ }} course={dashCourse.course} shape={dashShape} />}
         {(!ready || status) && <div className="absolute left-2 top-2 text-xs font-mono bg-black/70 px-2 py-1 rounded">{status || 'loading…'}</div>}
-        <div className="absolute right-2 bottom-2 text-[10px] font-mono text-white/50 bg-black/50 px-1.5 rounded">{MAP_NAME[map]} · +x → · +z ↓ · 1 km</div>
+        <div className="absolute right-2 bottom-2 text-[10px] font-mono text-white/50 bg-black/50 px-1.5 rounded">{MAP_NAME[map]} · +x → · +z ↓ · {dash ? `${DASH_SIZE} m` : '1 km'}</div>
       </div>
       {/* M83: the whole map, the open tile lit, click to open (Alex 11-23) */}
-      {(glade ? ready : tiles.length > 0) && <BuilderOverview tiles={ovTiles} tile={tile} onPick={n => n !== tile && setTile(n)} source={ovSource}
-        edits={n => edits.current[n]} waterY={glade ? GLADE_WATER_Y : nyx ? NYX_WATER_Y : 0} rev={rev + rawN} tint={showEdits}
-        overlay={showOv ? { data: ovAll, c0: glade ? GLADE_TILE_CENTER : { x: 0, z: 0 }, tileM: glade ? GLADE_SIZE : nyx ? NYX_TILE_M : TILE_M } : undefined}
-        px={glade ? 128 : 32} maxW={glade ? 300 : 560} note={!glade && !nyx && rawN < tiles.length ? `loading tiles ${rawN}/${tiles.length}…` : undefined} />}
+      {(solo ? ready : tiles.length > 0) && <BuilderOverview tiles={ovTiles} tile={tile} onPick={n => n !== tile && setTile(n)} source={ovSource}
+        edits={n => edits.current[n]} waterY={glade ? GLADE_WATER_Y : dash ? DASH_WATER_Y : nyx ? NYX_WATER_Y : 0} rev={rev + rawN} tint={showEdits}
+        overlay={showOv ? { data: ovAll, c0: glade ? GLADE_TILE_CENTER : dash ? DASH_TILE_CENTER : { x: 0, z: 0 }, tileM: glade ? GLADE_SIZE : dash ? DASH_SIZE : nyx ? NYX_TILE_M : TILE_M } : undefined}
+        px={solo ? 128 : 32} maxW={solo ? 300 : 560} note={!solo && !nyx && rawN < tiles.length ? `loading tiles ${rawN}/${tiles.length}…` : undefined} />}
+      {dash && ready && <DashPlayPanel course={dashCourse.course} shape={dashShape} ground={heightAt} rev={rev} />}
       </div>
 
       <div className="flex flex-col gap-3 min-w-[240px] text-sm">
-        {glade ? <div className="text-xs text-white/55"><div className="text-[10px] uppercase tracking-[0.18em] text-white/40 mb-1">Map</div>Moonwell Glade: Greg's garden, the three friends' gardens, the Green and the paths. Off the islands is void (you sculpt the land the Glade has).</div> : <div>
+        {dash ? <div className="text-xs text-white/55" data-testid="dash-map-note"><div className="text-[10px] uppercase tracking-[0.18em] text-white/40 mb-1">Map</div>Dash course: the tent floor, {DASH_SIZE} m square. Sculpt it with any brush, mark the course with the Spray can, test it with Play, Publish = the race.</div>
+        : glade ? <div className="text-xs text-white/55"><div className="text-[10px] uppercase tracking-[0.18em] text-white/40 mb-1">Map</div>Moonwell Glade: Greg's garden, the three friends' gardens, the Green and the paths. Off the islands is void (you sculpt the land the Glade has).</div> : <div>
           <div className="text-[10px] uppercase tracking-[0.18em] text-white/40 mb-1">Tile</div>
           <div className="flex gap-1 items-center">
             <select value={tile} onChange={e => setTile(e.target.value)} className="bg-black/40 border border-white/15 rounded px-2 py-1 font-mono text-xs flex-1">
@@ -871,10 +892,11 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
         <div>
           <div className="text-[10px] uppercase tracking-[0.18em] text-white/40 mb-1">Brush</div>
           <div className="flex flex-wrap gap-1">
-            {TOOLS.map((b, i) => <button key={b} className={`${btn} ${brush === b ? on : off} disabled:opacity-35`} disabled={(b === 'void' || b === 'nodes' || b === 'settle') && (glade || nyx)} onClick={() => setBrush(b)} data-testid={`brush-${b}`}>{i + 1} {TOOL_KEY[b]}</button>)}
+            {TOOLS.filter(b => b !== 'spray' || dash).map((b, i) => <button key={b} className={`${btn} ${brush === b ? on : off} disabled:opacity-35`} disabled={(b === 'void' || b === 'nodes' || b === 'settle') && (solo || nyx)} onClick={() => setBrush(b)} data-testid={`brush-${b}`}>{i + 1} {TOOL_KEY[b]}</button>)}
           </div>
-          {(glade || nyx) && <div className="text-[11px] text-white/40 mt-1" data-testid="void-note">Void brush: {glade ? 'the Glade' : 'the Nyx continent'} has no cloud voids; it works on the Wilds.</div>}
-          {brush === 'void' && !glade && !nyx && <div className="flex flex-col gap-1 mt-2" data-testid="void-panel">
+          {(solo || nyx) && <div className="text-[11px] text-white/40 mt-1" data-testid="void-note">Void brush: {glade ? 'the Glade' : dash ? 'the Dash floor' : 'the Nyx continent'} has no cloud voids; it works on the Wilds.</div>}
+          {brush === 'spray' && dash && <SprayPanel api={dashCourse} shape={dashShape} btn={btn} on={on} off={off} />}
+          {brush === 'void' && !solo && !nyx && <div className="flex flex-col gap-1 mt-2" data-testid="void-panel">
             <div className="flex gap-1">
               <button className={`${btn} ${voidMode === -1 ? on : off}`} onClick={() => setVoidMode(-1)} data-testid="void-erase">Erase</button>
               <button className={`${btn} ${voidMode === 1 ? on : off}`} onClick={() => setVoidMode(1)} data-testid="void-paint">Paint</button>
@@ -882,7 +904,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
             </div>
             <div className="text-[11px] text-white/45">{voidMode === -1 ? 'erase: the crust holds there, Settle ground you can walk (a cooled neck). Green = erased.' : 'paint: the crust is gone, a void like the generated ones (never on a path, a settlement or the Glade). Red = painted.'} The ground updates when you let go. Publish refuses if a zone would be cut off from Moonwell.</div>
           </div>}
-          {brush === 'nodes' && !glade && !nyx && <div className="flex flex-col gap-1 mt-2" data-testid="nodes-panel">
+          {brush === 'nodes' && !solo && !nyx && <div className="flex flex-col gap-1 mt-2" data-testid="nodes-panel">
             <div className="flex flex-wrap gap-1">
               {(['none', 'forest', 'crystal', 'erase'] as const).map(t => <button key={t} className={`${btn} ${nzType === t ? on : off}`} onClick={() => setNzType(t)} data-testid={`nodes-${t}`}>{t === 'none' ? 'No nodes' : t === 'forest' ? 'Dense forest' : t === 'crystal' ? 'Crystal bed' : 'Default'}</button>)}
             </div>
@@ -896,7 +918,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
             </div>}
             <div className="text-[11px] text-white/45">{nzType === 'none' ? 'no trees, crystals or stones stand here (paths, clearings). Grey.' : nzType === 'forest' ? `adds ${FOREST_PER_CELL[nzStep - 1]} trees per ${NZ_CELL} m square, of the zone's own kinds. Green.` : nzType === 'crystal' ? `adds ${CRYSTAL_PER_CELL[nzStep - 1]} crystal nodes per ${NZ_CELL} m square, of the zone's own kinds. Violet.` : isKindZone(nzType) ? `adds ${KIND_PER_CELL[nzStep - 1]} ${KIND_ZONE[nzType].node} nodes per ${NZ_CELL} m square, only that kind. ${KIND_ZONE[nzType].col}.` : "back to the map's own rule."} Players see it after Publish.</div>
           </div>}
-          {brush === 'settle' && !glade && !nyx && <SettlementsPanel list={settleList} base={baseNet} sel={selSettle} islands={islands} removed={removedIds(settles)} btn={btn} on={on} off={off}
+          {brush === 'settle' && !solo && !nyx && <SettlementsPanel list={settleList} base={baseNet} sel={selSettle} islands={islands} removed={removedIds(settles)} btn={btn} on={on} off={off}
             onSelect={setSelSettle} onGo={q => { const w = gridRef.current, t = w?.at(Math.floor((q.x + TILE_M / 2) / TILE_M), Math.floor((q.z + TILE_M / 2) / TILE_M)); if (t && t.name !== tile) setTile(t.name) }}
             onPatch={(id, p, clear) => { let e = patchEdit(settlesRef.current, id, p); if (clear?.length) e = patchEdit(e, id, Object.fromEntries(clear.map(k => [k, undefined]))); setSettles(e) }}
             onRemove={id => { setSettles(removeSettlementEdit(settlesRef.current, id)); setSelSettle(null) }}
