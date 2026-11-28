@@ -1,0 +1,112 @@
+// ── MULTIPLAYER: CLIENT MEMORY IN A FIGHT WITH SHARED DROPS (BETA M257, assets / Jin, 11-28) ───────────────────────────────
+// Alex 11-28 (live MP test, his PC and his tester's Task Manager): the game's memory climbs on entering the WILDS with Hollows
+// about and SHARED DROPS in a party. play-M258 measured 2 keepers IDLE in the Wilds: JS heap flat. This one FIGHTS.
+// PROD ONLY (the game socket lives behind the public tunnel). Two throwaway browsers in one throwaway party (H starts it,
+// N the guest), seeded past the tutorial; nothing of Alex's. Saves are stubbed (POSTs answered locally).
+// SETUP (stated): both keepers tough (hp 1e6) and stood beside the host's Hollows. Every tick the HOST takes up to 2 of its
+//   own Hollows to 0 (hp written through __ather.combat(), the sim's "a Hollow taken to 0 outside this step" path: a kill
+//   event + a drop, which the host relays to N as a shared drop), and both keepers walk onto the nearest drop to pick it up.
+// SAMPLES every --every s (10) for --secs s (150), host and guest: renderer geometries / textures / programs (__glMemory),
+//   JS heap after a forced GC, Hollows drawn, drops lying, drops seen in total, meshes in the scene (__programOwners).
+// PASS = 1 a fight happened: >= 6 Hollows killed on the host, the guest was shown drops (its drop list grew);
+//   2 on BOTH: textures and programs PLATEAU (the last third's max <= the first third's max + slack), geometries the same
+//     measured against the Hollows drawn (geometries - 4 per Hollow, a Hollow mounts at most a few per-instance pieces);
+//   3 JS heap after GC grows < 25 MB from the first third to the last; 4 no page errors.
+//   npx tsx scripts/m257-mp-memory-check.mts [--url https://ather.games] [--secs 150] [--every 10]
+import puppeteer, { type Page } from 'puppeteer-core'
+import { GAME_DAY_MS } from '../src/app/shimmer/open/ather/nodes'
+const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
+const url = flag('--url', 'https://ather.games'), SECS = +flag('--secs', '150'), EVERY = +flag('--every', '10')
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
+let fails = 0
+const ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
+const errs: string[] = []
+const CODE = 'MM' + Math.random().toString(36).slice(2, 7).toUpperCase().replace(/[^A-Z2-9]/g, 'X')
+const rid = (p: string) => p + Math.random().toString(36).slice(2, 8), IDH = rid('p_zz'), IDN = rid('p_mm')
+const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--js-flags=--expose-gc'] })
+const poll = async (fn: () => Promise<unknown>, ms: number) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await sleep(400) } return false }
+const ev = (p: Page, obj: string, f: string) => p.evaluate((o: string, k: string) => (window as any)[o]?.[k]?.(), obj, f) as Promise<any>
+async function open(tag: string, id: string, seed: Record<string, unknown>): Promise<Page> {
+  const p = await (await br.createBrowserContext()).newPage()
+  await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 0.4 })
+  p.on('pageerror', e => errs.push(`${tag}: ${String(e).slice(0, 180)}`))
+  await p.evaluateOnNewDocument('window.__name = (f) => f')
+  await p.evaluateOnNewDocument((c: string, id: string, s: string) => {
+    if (location.protocol !== 'https:') return
+    { const f = window.fetch.bind(window); window.fetch = (u, i) => ((i?.method ?? 'GET').toUpperCase() !== 'GET' && /save|garden|owner/.test(String(u))) ? Promise.resolve(new Response('{}', { status: 200 })) : f(u, i) }
+    if (sessionStorage.getItem('m257')) return; sessionStorage.setItem('m257', '1')
+    localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('ather:mp:party', c); localStorage.setItem('ather:mp:id', id)
+    for (const [k, v] of Object.entries(JSON.parse(s))) localStorage.setItem(k, JSON.stringify(v))
+  }, CODE, id, JSON.stringify(seed))
+  return p
+}
+const load = async (p: Page) => {
+  await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await p.waitForFunction(() => !!(window as any).__ather?.zone && !!(window as any).__mp && !!(window as any).__lobby, { timeout: 240000, polling: 1000 })
+  await sleep(2500)
+}
+const wilds = async (p: Page) => { for (let i = 0; i < 30 && (await ev(p, '__ather', 'zone')) !== 'wilds'; i++) {
+  await p.evaluate(() => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'greg', tile: 'first-wilds', x: -300, y: 0, z: 300, biome: 2, made: 0 } }))
+  await p.waitForFunction(() => (window as any).__ather.zone() === 'wilds', { timeout: 15000, polling: 1000 }).catch(() => {}) } }
+const tough = (p: Page) => p.evaluate(() => { const k = (window as any).__ather.combat().keeper; k.maxHp = 1e6; k.hp = 1e6 })
+const met = (a: Page, b: Page, ia: string, ib: string) => poll(async () => (await ev(a, '__mp', 'peers'))?.some((q: any) => q.id === ib) && (await ev(b, '__mp', 'peers'))?.some((q: any) => q.id === ia), 90000)
+type S = { geo: number; tex: number; prog: number; heap: number; hollows: number; drops: number; meshes: number }
+async function sample(p: Page): Promise<S> {
+  const cdp = await p.createCDPSession()
+  await cdp.send('HeapProfiler.collectGarbage').catch(() => {}); await sleep(200); await cdp.send('HeapProfiler.collectGarbage').catch(() => {})
+  const heap = ((await cdp.send('Runtime.getHeapUsage')) as { usedSize: number }).usedSize / 1048576
+  await cdp.detach().catch(() => {})
+  const r = await p.evaluate(() => { const w = window as any, m = w.__glMemory?.() ?? {}, c = w.__ather?.combat?.()
+    return { geo: m.geometries ?? -1, tex: m.textures ?? -1, prog: m.programs ?? -1, hollows: c?.hollows?.length ?? -1, drops: c?.drops?.length ?? -1, meshes: w.__programOwners?.()?.length ?? -1 } })
+  return { ...r, heap: +heap.toFixed(1) }
+}
+try {
+  const now = Date.now(), WORKS = { v: 1, rooms: [], chests: [], pieces: [] }
+  const rule = { seed: 7, day: Math.floor(now / GAME_DAY_MS) + 1, since: now }
+  const base = { 'open.works.v1': WORKS, 'open.tutorial.v1': { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], owned: true } }
+  const map = { v: 1, seen: {}, first: true, grey: {}, rule }
+  const h = await open('H', IDH, { ...base, 'ather.spreadmap.v1': map })
+  await load(h); await wilds(h); await sleep(3000)
+  const n = await open('N', IDN, { ...base, 'ather.spreadmap.v1': map })
+  await load(n); await wilds(n)
+  ok(await met(h, n, IDH, IDN), '0. both in the Wilds, one party')
+  ok(await poll(async () => (await ev(h, '__fight', 'hostId')) === IDH && (await ev(n, '__fight', 'hostId')) === IDH, 30000), '0. H hosts, both agree')
+  await tough(h); await tough(n)
+  ok(await poll(async () => ((await ev(h, '__fight', 'ids')) as any[])?.length > 0, 120000), '0. the host has Hollows')
+  const H: S[] = [], N: S[] = []
+  let kills = 0, nDropsSeen = 0, lastN = 0
+  const t0 = Date.now()
+  while (Date.now() - t0 < SECS * 1000) {
+    // both stand beside the host's nearest Hollow; the host fells two; each keeper walks onto its nearest drop
+    const hs = (await ev(h, '__fight', 'ids')) as { id: number; x: number; z: number }[]
+    if (hs.length) { const t = hs[0]
+      await h.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z), t.x + 5, t.z + 2)
+      await n.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z), t.x - 4, t.z + 3) }
+    await tough(h); await tough(n)
+    await sleep(1500)
+    kills += await h.evaluate(() => { const c = (window as any).__ather.combat(); let k = 0; for (const o of c.hollows) { if (k >= 2) break; if (o.hp > 0) { o.hp = 0; k++ } } return k }) as number
+    await sleep(2500)
+    const dn = (await ev(n, '__fight', 'drops')) as number; if (dn > lastN) nDropsSeen += dn - lastN; lastN = dn
+    for (const p of [h, n]) await p.evaluate(() => { const a = (window as any).__ather, d = a.combat().drops[0]; if (d) a.tp(d.x, d.z) })
+    await sleep(1000)
+    lastN = (await ev(n, '__fight', 'drops')) as number
+    const [sh, sn] = [await sample(h), await sample(n)]; H.push(sh); N.push(sn)
+    console.log(`   t=${((Date.now() - t0) / 1000).toFixed(0).padStart(3)}s  H geo ${sh.geo} tex ${sh.tex} prog ${sh.prog} heap ${sh.heap} hol ${sh.hollows} drops ${sh.drops} meshes ${sh.meshes}  |  N geo ${sn.geo} tex ${sn.tex} prog ${sn.prog} heap ${sn.heap} hol ${sn.hollows} drops ${sn.drops} meshes ${sn.meshes}`)
+    const wait = EVERY * 1000 - 5000 - 1500; if (wait > 0) await sleep(wait)
+  }
+  ok(kills >= 6, `1. a fight: ${kills} Hollows felled on the host`)
+  ok(nDropsSeen > 0, `1. the guest was shown shared drops (${nDropsSeen} laid on N)`)
+  const third = Math.max(1, Math.floor(H.length / 3))
+  const mx = (a: S[], f: (s: S) => number) => Math.max(...a.map(f)), mean = (a: S[], f: (s: S) => number) => a.reduce((s, x) => s + f(x), 0) / a.length
+  for (const [tag, A] of [['H', H], ['N', N]] as const) {
+    const first = A.slice(0, third), last = A.slice(-third)
+    const g = (s: S) => s.geo - 4 * Math.max(0, s.hollows)
+    ok(mx(last, s => s.tex) <= mx(first, s => s.tex) + 2, `2. ${tag} textures plateau (first third max ${mx(first, s => s.tex)}, last ${mx(last, s => s.tex)})`)
+    ok(mx(last, s => s.prog) <= mx(first, s => s.prog) + 2, `2. ${tag} programs plateau (first ${mx(first, s => s.prog)}, last ${mx(last, s => s.prog)})`)
+    ok(mx(last, g) <= mx(first, g) + 6, `2. ${tag} geometries plateau, net of Hollows drawn (first ${mx(first, g)}, last ${mx(last, g)}; raw ${mx(first, s => s.geo)} -> ${mx(last, s => s.geo)})`)
+    const dh = mean(last, s => s.heap) - mean(first, s => s.heap)
+    ok(dh < 25, `3. ${tag} JS heap after GC ${mean(first, s => s.heap).toFixed(1)} -> ${mean(last, s => s.heap).toFixed(1)} MB (+${dh.toFixed(1)})`)
+  }
+  ok(errs.length === 0, `4. page errors: ${errs.length} ${errs.join(' | ')}`)
+} catch (e) { ok(false, `error: ${String(e).slice(0, 300)}`) } finally { await br.close() }
+console.log(fails ? `FAIL (${fails})` : 'PASS'); process.exit(fails ? 1 : 0)
