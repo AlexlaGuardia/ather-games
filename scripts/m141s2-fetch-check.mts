@@ -56,10 +56,16 @@ try {
   const roll = sumOf(rec.drops.filter(d => d.n > 0).map(d => ({ item: d.id, n: d.n })))
   await tp(sx, sz)   // stand still, 6 m out
   const seen = new Set<string>(), trace: string[] = []; let nearest = 99, gotAny = false
+  // M259 s4: the phases are sampled IN THE PAGE every frame: the toss is 0.55 s in the air, and this loop's round trip (frame,
+  // fetch, state, loot, bag, 400 ms) on a slow box is longer than that, so a toss that paid the bag was missed (EliteDesk 11-28)
+  await p.evaluate(() => { const w = window as any, S: string[] = w.__fetchSeen = []
+    const tick = () => { try { for (const r of (w.__ather?.fetch?.() ?? [])) if (r.phase && !S.includes(r.phase)) S.push(r.phase) } catch { /* between zones */ } if (w.__fetchSeen === S) requestAnimationFrame(tick) }
+    requestAnimationFrame(tick) })
   const t0 = Date.now()
   while (Date.now() - t0 < 240000) {
     await frame()
     const st = (await A<{ id: string; phase: string | null }[]>('fetch()')) ?? []; for (const r of st) if (r.phase) seen.add(r.phase)
+    for (const ph of (await p.evaluate(() => (window as any).__fetchSeen as string[] | undefined)) ?? []) seen.add(ph)
     const k = await A<{ px: number; pz: number }>('state()'), l = await lootOf(p); for (const d of l) nearest = Math.min(nearest, Math.hypot(d.x - k.px, d.z - k.pz))
     if (seen.has('carry') && !gotAny) await shot('1-carry')
     if (Date.now() - t0 > (trace.length + 1) * 15000) { const sp = await p.evaluate(() => { const r = [...((window as any).__spiritModel?.rigs?.values() ?? [])][0]; return r ? { x: +r.x.toFixed(2), z: +r.z.toFixed(2), mode: r.mode, v: +r.v.toFixed(2) } : null })

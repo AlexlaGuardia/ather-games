@@ -217,7 +217,7 @@ function SpiritModel({ sp, look, nav, id, avatar, dev, meals, gallery, clip, evo
   useEffect(() => {
     if (!trot || !id || !dev) return
     // M126 s1: a following spirit takes her place in the one formation (shared/follow-formation.ts), spaced by her body
-    const target = () => { tickFormation(keeperAt); return { x: keeperAt.x, z: keeperAt.z, yaw: keeperAt.yaw, slot: fightSlot(id) ?? fetchSlot(id) ?? skitSlot(id, keeperAt) ?? formationSlot(id), crowd: (f: { x: number; z: number }, x: number, z: number) => formationCrowded(id, f, x, z) } }   // M259 s3: never into another's body   // M141 s2: her fetch before her skit   // M127: a fight's spot first;   // M126 s2: idle = her skit's spot
+    const target = () => { tickFormation(keeperAt); const own = fightSlot(id) ?? fetchSlot(id) ?? skitSlot(id, keeperAt), form = !own; return { x: keeperAt.x, z: keeperAt.z, yaw: keeperAt.yaw, slot: own ?? formationSlot(id), crowd: (f: { x: number; z: number }, x: number, z: number) => formationCrowded(id, f, x, z, form) } }   // M259 s4: on her formation slot the keeper is a body too   // M259 s3: never into another's body   // M141 s2: her fetch before her skit   // M127: a fight's spot first;   // M126 s2: idle = her skit's spot
     const sync = () => {
       const on = isFollowing(id)
       if (on && nav) joinFormation({ id, kind: 'spirit', r: formRadius(GROWN[sp] ?? { height: 0.5 }, look.h), temper: FETCH[sp]?.chance, blocked: (x, z) => (fnav && gardenGround() ? fnav.slotBlocked(x, z) : nav.blocked(x, z)), y: fnav ? (x, z, near) => (gardenGround() ? fnav.height(x, z, near) : null) : undefined })

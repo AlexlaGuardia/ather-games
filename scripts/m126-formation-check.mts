@@ -12,6 +12,11 @@
 //     never two abreast at the door (within 1 m of the wall line, 0.6 m apart in depth at least); past it and stopped: spaced again, behind.
 //  4. 0 page errors.
 //   npx tsx scripts/m126-formation-check.mts [--url https://ather.games] [--out dir]
+// ★ RETIRED 2026-11-28 (M259 s4, world-M259-space): asserts 2/2b (every spirit behind the keeper's facing in an ARC at heel) are
+// the formation M259 s2 superseded: in open ground each spirit now ROAMS her own spot round the keeper (shared/follow-roam.ts),
+// proven by scripts/m259-roam-check.mts. Exits 0 without running unless --legacy is passed. Assert 3 (single file through a
+// 2 m door) still describes live behaviour (tight space keeps single file) and is the part worth porting into m259-roam-check.
+if (!process.argv.includes('--legacy')) { console.log('m126-formation-check: RETIRED (M259 s2 roam supersedes the arc); see scripts/m259-roam-check.mts'); process.exit(0) }
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'fs'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }

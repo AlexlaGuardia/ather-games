@@ -32,6 +32,13 @@ export const ROAM = {
   retry: 0.6,    // s before a failed pick is tried again
   sample: 0.4,   // m between ground tests on the keeper -> spot sight line
   keeperR: 0.35, // m: the keeper's own body
+  ahead: 0.9,    // s: the keeper's path is read this far ahead (her pace x this): a yield is decided on where she WILL be, so a
+                 //    slow frame (a phone at 4-6 fps) still steps aside in time, never once she is already on top of her
+  lane: 2.0,     // s: walking, no spot is picked in her way this far ahead (her pace x this, at least laneMin m)
+  laneMin: 4,    // m
+  pace: 4,       // m/s: the least pace her way is read ahead at (a smoothed pace dips between steps; she walks ~4 m/s)
+  near: 1.6,     // m centre to centre: nearer than this a following spirit never steps towards the walking keeper (s3 body test)
+  gapK: 0.3,     // m kept between the keeper's body and hers on top of both radii (the same test, a small spirit's floor is near)
 } as const
 
 export type Spot = { x: number; z: number; face: number; vMax?: number; next: number; cool: number }
@@ -58,6 +65,30 @@ function sightClear(a: Vec, b: Vec, blocked: Blocked | undefined): boolean {
 }
 
 export type Taken = { x: number; z: number; r: number }
+/** distance from p to the keeper's path ahead: the segment k -> k + dir * len */
+export function pathDist(p: Vec, k: Vec, dir: Vec, len: number): number {
+  const px = p.x - k.x, pz = p.z - k.z, t = Math.max(0, Math.min(len, px * dir.x + pz * dir.z))
+  return Math.hypot(px - dir.x * t, pz - dir.z * t)
+}
+/** distance between the segments a0-a1 and b0-b1 (0 = they cross) */
+export function segCross(a0: Vec, a1: Vec, b0: Vec, b1: Vec): boolean {   // a proper crossing (touching an end is not)
+  const cr = (o: Vec, p: Vec, q: Vec) => (p.x - o.x) * (q.z - o.z) - (p.z - o.z) * (q.x - o.x)
+  const d1 = cr(b0, b1, a0), d2 = cr(b0, b1, a1), d3 = cr(a0, a1, b0), d4 = cr(a0, a1, b1)
+  return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))
+}
+export function segDist(a0: Vec, a1: Vec, b0: Vec, b1: Vec): number {
+  if (segCross(a0, a1, b0, b1)) return 0
+  const pd = (p: Vec, s0: Vec, s1: Vec) => { const L = Math.hypot(s1.x - s0.x, s1.z - s0.z); return L < 1e-9 ? Math.hypot(p.x - s0.x, p.z - s0.z) : pathDist(p, s0, { x: (s1.x - s0.x) / L, z: (s1.z - s0.z) / L }, L) }
+  return Math.min(pd(a0, b0, b1), pd(a1, b0, b1), pd(b0, a0, a1), pd(b1, a0, a1))
+}
+/** which side of her way p is on (1 = right of dir, -1 = left) */
+export const sideOf = (p: Vec, k: Vec, dir: Vec): 1 | -1 => ((p.x - k.x) * dir.z - (p.z - k.z) * dir.x) >= 0 ? 1 : -1
+/** the keeper's way for a pick or a yield: where she is heading, how far ahead is read, and the width each side kept clear */
+export type Way = { dir: Vec; len: number }
+/** the half-width of her way kept clear of a spirit of radius r */
+export const wayClear = (r: number) => ROAM.yield + r + ROAM.keeperR
+/** M259 s4: the nearest a following spirit may step towards the keeper, centre to centre (her body + the keeper's + gapK, at least near) */
+export const keeperNeed = (r: number) => Math.max(ROAM.near, r + ROAM.keeperR + ROAM.gapK)
 /** may a spirit of radius r stand at c: ground, sight of the keeper, out of her space, clear of every taken spot */
 export function spotOk(k: Vec, c: Vec, r: number, blocked: Blocked | undefined, taken: readonly Taken[]): boolean {
   if (Math.hypot(c.x - k.x, c.z - k.z) < ROAM.inR + r - 1e-9) return false
@@ -66,14 +97,23 @@ export function spotOk(k: Vec, c: Vec, r: number, blocked: Blocked | undefined, 
   return sightClear(k, c, blocked)
 }
 
-/** pick a spot round the keeper: `dir` (unit, the way she walks) leans it ahead and to her sides; none = all round */
-export function pickSpot(k: Vec, m: Pick<Member, 'r' | 'blocked'>, taken: readonly Taken[], rand: () => number, out: number, dir?: Vec | null): Vec | null {
+/** pick a spot round the keeper: `dir` (unit, the way she walks) leans it ahead and to her sides; none = all round.
+ *  `o.way` (M259 s4) = she walks: no spot in her way (within wayClear of her path ahead). `o.side` = a yield: the spot is on
+ *  that side of her way, and `o.from` (where the spirit stands) = the straight walk there never comes within keeperNeed of her
+ *  (nor nearer than she is now) and never crosses her way ahead (o.way): she never cuts in front of her. */
+export function pickSpot(k: Vec, m: Pick<Member, 'r' | 'blocked'>, taken: readonly Taken[], rand: () => number, out: number, dir?: Vec | null,
+  o: { way?: Way; side?: 1 | -1; from?: Vec } = {}): Vec | null {
   const lo = ROAM.inR + m.r, hi = Math.max(lo + 0.5, out + m.r)
-  const base = dir ? Math.atan2(dir.x, dir.z) : 0
-  for (let i = 0; i < ROAM.tries; i++) {
-    const a = dir ? base + (rand() - 0.5) * Math.PI * 1.2 : rand() * Math.PI * 2
+  const base = dir ? Math.atan2(dir.x, dir.z) : 0, w = o.way, wc = wayClear(m.r)
+  // a yield: centred square off her way on the spirit's side (from a little ahead to a little behind), never across her
+  const side = o.side && dir ? base + o.side * Math.PI / 2 : null
+  for (let i = 0; i < ROAM.tries * (side !== null ? 2 : 1); i++) {
+    const a = side !== null ? side + (rand() - 0.5) * Math.PI * 0.9 : dir ? base + (rand() - 0.5) * Math.PI * 1.2 : rand() * Math.PI * 2
     const rr = lo + (hi - lo) * Math.sqrt(rand())   // even over the ring's area
     const c = { x: k.x + Math.sin(a) * rr, z: k.z + Math.cos(a) * rr }
+    if (w && pathDist(c, k, w.dir, w.len) < wc) continue
+    if (o.from && (segDist(o.from, c, k, k) < Math.min(keeperNeed(m.r), Math.hypot(o.from.x - k.x, o.from.z - k.z))
+      || (w && segCross(o.from, c, k, { x: k.x + w.dir.x * w.len, z: k.z + w.dir.z * w.len })))) continue
     if (spotOk(k, c, m.r, m.blocked, taken)) return c
   }
   return null
@@ -87,6 +127,12 @@ export type RoamIn = {
   dir?: Vec | null    // unit: the way she walks (null stood)
   freeze?: boolean    // she faces her company (M253): no wander, no yield; they stay where they stand and look at her
   others?: readonly Taken[]   // members who do not roam (the Mana'mal's slot)
+  at?: (id: string) => Vec | undefined   // M259 s4: where each really stands (a yield reads her body, not only her spot)
+}
+/** M259 s4: her way while she walks (null stood): the path read ahead for a yield */
+export function wayOf(I: RoamIn, secs: number, min = 0): Way | null {
+  if (!I.walking || !I.dir) return null
+  return { dir: I.dir, len: Math.max(min, Math.max(I.speed, ROAM.pace) * secs) }
 }
 
 /** why this spirit's spot must change now (null = keep it) */
@@ -97,8 +143,17 @@ export function roamWhy(s: Spot | undefined, m: Member, I: RoamIn): RoamWhy | nu
   if (I.clock < s.cool) return null
   if (m.blocked?.(s.x, s.z)) return 'ground'
   if (I.freeze) return null
-  if (I.walking && d < ROAM.yield + m.r + ROAM.keeperR) return 'yield'
-  if (I.clock >= s.next) return 'wander'
+  if (I.walking && d < wayClear(m.r)) return 'yield'
+  // M259 s4: decided on her path ahead, not only where she is now: her spot in the way, or the spirit herself in it with her
+  // spot across it (she would cross in front of her)
+  const w = wayOf(I, ROAM.ahead)
+  if (w) {
+    const wc = wayClear(m.r)
+    if (pathDist(s, I.k, w.dir, w.len) < wc) return 'yield'
+    const p = I.at?.(m.id)
+    if (p && pathDist(p, I.k, w.dir, w.len) < wc && sideOf(p, I.k, w.dir) !== sideOf(s, I.k, w.dir)) return 'yield'
+  }
+  if (I.clock >= s.next && !I.walking) return 'wander'   // M259 s4: she wanders while the keeper stands, not across her walk
   return null
 }
 
@@ -114,7 +169,18 @@ export function roamSlots(st: RoamState, members: readonly Member[], I: RoamIn, 
       const taken: Taken[] = [{ x: I.k.x, z: I.k.z, r: ROAM.keeperR }, ...(I.others ?? []),
         ...sp.filter(o => o.id !== m.id && st.has(o.id)).map(o => ({ x: st.get(o.id)!.x, z: st.get(o.id)!.z, r: o.r }))]
       const rand = rng(m.id), t = temper(m)
-      const c = pickSpot(I.k, m, taken, rand, roamOut(t), why === 'drift' || why === 'yield' || (why === 'new' && I.walking) ? I.dir : null)
+      const way = wayOf(I, ROAM.lane, ROAM.laneMin) ?? undefined, p = I.at?.(m.id) ?? (s ? { x: s.x, z: s.z } : undefined)
+      const yside = why === 'yield' && way && p ? sideOf(p, I.k, way.dir) : undefined
+      const lean = why === 'drift' || why === 'yield' || (why === 'new' && I.walking) ? I.dir : null
+      const from = why === 'yield' || why === 'wander' ? p : undefined   // a wander never strolls across in front of her either
+      // a yield: first straight out of her way (the shortest way out, so a slow frame or a slow turner still clears in time)
+      // and while SHE stands in the way it is only ever straight out (a spot she may use, else just ground): a pick across the
+      // ring would walk her along the way, or round past the keeper, while the keeper walks into her
+      const inWay = !!(yside && way && p && pathDist(p, I.k, way.dir, way.len) < wayClear(m.r))
+      const aside = yside && way && p ? stepAside(I.k, p, m, way, yside, taken) ?? (inWay ? stepAside(I.k, p, m, way, yside) : null) : null
+      const c = aside ?? pickSpot(I.k, m, taken, rand, roamOut(t), lean, { way, side: yside, from })
+        ?? (yside ? pickSpot(I.k, m, taken, rand, roamOut(t), lean, { way, side: (-yside) as 1 | -1, from }) : null)
+        ?? (yside && way && p ? stepAside(I.k, p, m, way, yside) : null)
       if (c) {
         const face = Math.atan2(c.x - I.k.x, c.z - I.k.z) + (rand() * 2 - 1) * ROAM.look   // looking out, about her
         const vMax = why === 'wander' || why === 'ground' ? ROAM.stroll : why === 'drift' || why === 'yield' ? Math.max(ROAM.stroll, I.speed + ROAM.jog) : undefined
@@ -123,9 +189,22 @@ export function roamSlots(st: RoamState, members: readonly Member[], I: RoamIn, 
       else { st.delete(m.id); continue }   // nowhere to stand round her: the formation slot
     }
     const v = st.get(m.id)!
-    out[m.id] = { x: v.x, z: v.z, face: v.face, ...(v.vMax !== undefined ? { vMax: v.vMax } : {}) }
+    // M259 s4: while the keeper walks a stroll cap never holds a spirit in her way: at least the keeper's pace + a jog
+    const vMax = v.vMax !== undefined && I.walking ? Math.max(v.vMax, I.speed + ROAM.jog) : v.vMax
+    out[m.id] = { x: v.x, z: v.z, face: v.face, ...(vMax !== undefined ? { vMax } : {}) }
   }
   return out
+}
+/** M259 s4: a yield: straight out of her way on the side she is on (else the other), to just past its edge and out of her space.
+ *  With `taken` it must be a spot she may use (spotOk); without (the last resort, crowded ground) ground only, so a spirit in
+ *  the keeper's way always gets out of it. null = no ground there either. */
+export function stepAside(k: Vec, p: Vec, m: Pick<Member, 'r' | 'blocked'>, w: Way, side: 1 | -1, taken?: readonly Taken[]): Vec | null {
+  const nx = w.dir.z * side, nz = -w.dir.x * side   // unit, to her side of the way (sideOf's sign)
+  const along = Math.max(0, (p.x - k.x) * w.dir.x + (p.z - k.z) * w.dir.z), lat = Math.max(wayClear(m.r) + 0.3, ROAM.inR + m.r)
+  for (const s of (taken ? [side] : [side, -side]) as (1 | -1)[]) { const sx = nx * s * side, sz = nz * s * side
+    const c = { x: k.x + w.dir.x * along + sx * lat, z: k.z + w.dir.z * along + sz * lat }
+    if (taken ? spotOk(k, c, m.r, m.blocked, taken) : !m.blocked?.(c.x, c.z)) return c }
+  return null
 }
 const rngs = new Map<string, () => number>()
 function roamRngOf(id: string) { let r = rngs.get(id); if (!r) { r = roamRng(id); rngs.set(id, r) } return r }

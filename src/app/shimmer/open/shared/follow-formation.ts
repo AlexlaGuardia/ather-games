@@ -23,7 +23,7 @@
 // Headings use the trot's convention: atan2(dx, dz). The keeper's yaw is the camera's: forward = (-sin yaw, -cos yaw).
 
 import { isIdle } from './idle-mode'
-import { roamSlots, stepCrowded, type RoamState } from './follow-roam'   // M259 s2/s3
+import { roamSlots, stepCrowded, keeperNeed, ROAM, type RoamState } from './follow-roam'   // M259 s2/s3
 
 export type Vec = { x: number; z: number }
 export type Keeper = { x: number; z: number; yaw: number }
@@ -239,7 +239,7 @@ export function makeFormation(members: () => readonly Member[], where?: (id: str
       // M259 s2: in open ground each spirit keeps her own spot round the keeper (no spot she may use = her arc slot)
       if (o.roam && a.layout === 'arc') {
         const walking = speed >= FORM.moveOn, others = ms.filter(m => m.kind !== 'spirit' && a.slots[m.id]).map(m => ({ x: a.slots[m.id].x, z: a.slots[m.id].z, r: m.r }))
-        const rs = roamSlots(roam, ms, { k, clock, walking, speed, dir: walking ? dir : null, freeze: facing || hold, others }, m => m.temper ?? 0.5)
+        const rs = roamSlots(roam, ms, { k, clock, walking, speed, dir: walking ? dir : null, freeze: facing || hold, others, at: where }, m => m.temper ?? 0.5)
         if (hold) heldAt = clock
         if (clock - heldAt < 3) for (const id in rs) delete rs[id].vMax   // home off an idle skit: she hurries back (M126 s3b), no stroll cap
         a = { ...a, slots: { ...a.slots, ...rs } }
@@ -249,8 +249,9 @@ export function makeFormation(members: () => readonly Member[], where?: (id: str
       facing = !hold && facesCompany(k, spirits.map(m => where?.(m.id) ?? a.slots[m.id]).filter((p): p is Vec => !!p), speed >= FORM.moveOn, facing)
       if (facing) a = lookAtKeeper(a, k, spirits)
       // M259 s2: faced, a roaming spirit stops where she stands (her spot moves under her feet) and turns to look, not finishing a wander first
+      // (M259 s4: only out of the keeper's personal space; nearer, she goes on to her spot, so she is never parked in her first step)
       if (facing && o.roam && a.layout === 'arc') for (const m of spirits) { const p = where?.(m.id), sp = roam.get(m.id), sl = a.slots[m.id]
-        if (p && sp && sl && Math.hypot(p.x - k.x, p.z - k.z) > FORM.keeperR + m.r && !m.blocked?.(p.x, p.z)) { sp.x = p.x; sp.z = p.z; a.slots[m.id] = { ...sl, x: p.x, z: p.z } } }
+        if (p && sp && sl && Math.hypot(p.x - k.x, p.z - k.z) >= ROAM.inR + m.r && !m.blocked?.(p.x, p.z)) { sp.x = p.x; sp.z = p.z; a.slots[m.id] = { ...sl, x: p.x, z: p.z } } }
       last = a
       return a
     },
@@ -264,7 +265,7 @@ const roster = new Map<string, Member>()
 const pos = new Map<string, Vec>()
 const yaws = new Map<string, number>()   // M253: which way each really faces (the probe; the trot's convention, +z at 0)
 const live = makeFormation(() => [...roster.values()], id => pos.get(id), { roam: true })   // M259 s2: the company roams
-let tickedAt = -1
+let tickedAt = -1, keeperWas: Vec | null = null
 export function joinFormation(m: Member) { roster.set(m.id, m) }
 export function leaveFormation(id: string) { roster.delete(id); pos.delete(id); yaws.delete(id); delete live.last().slots[id] }
 export const inFormation = (id: string) => roster.has(id)
@@ -276,9 +277,9 @@ export const formationPos = (id: string): Vec | undefined => pos.get(id)
 export function tickFormation(k: Keeper, now = typeof performance !== 'undefined' ? performance.now() : Date.now()): Assigned {
   if (tickedAt >= 0 && now - tickedAt < 4) return live.last()
   const dt = tickedAt < 0 ? 0 : (now - tickedAt) / 1000
-  tickedAt = now
+  tickedAt = now; keeperWas = { x: k.x, z: k.z }
   const a = live.tick(k, dt, isIdle())
-  if (typeof window !== 'undefined') {   // read-only probe for scripts/m126-formation-check.mts
+  if (typeof window !== 'undefined') {   // read-only probe for scripts/m259-roam-check.mts (and the retired m126-formation-check)
     const st = live.state(); (window as unknown as { __formation?: unknown }).__formation = {
       ...st, keeper: { x: k.x, z: k.z, yaw: k.yaw }, slots: a.slots, members: [...roster.values()].map(m => ({ id: m.id, kind: m.kind, r: m.r })),
       pos: Object.fromEntries(pos), yaw: Object.fromEntries(yaws),
@@ -291,9 +292,12 @@ export const formationSlot = (id: string): Slot | null => live.last().slots[id] 
 export function reportFormationPos(id: string, x: number, z: number, yaw?: number) { if (roster.has(id)) { pos.set(id, { x, z }); if (yaw !== undefined) yaws.set(id, yaw) } }
 /** M259 s3: a step of member `id` from `from` to (x, z) that would end inside another member's body (and nearer it than
  *  before) is refused, so two big spirits never overlap. Reads where each really stands (reportFormationPos). */
-export function formationCrowded(id: string, from: Vec, x: number, z: number): boolean {
+/** M259 s4: `keeper` = she walks to her FORMATION slot (not a fetch / a fight / a skit): the keeper is a body too, kept
+ *  keeperNeed(r) off centre to centre, so a catch-up never runs through her nor a trot steps into her personal space */
+export function formationCrowded(id: string, from: Vec, x: number, z: number, keeper = false): boolean {
   const me = roster.get(id); if (!me) return false
   const bodies: { x: number; z: number; r: number }[] = []
+  if (keeper && keeperWas) bodies.push({ x: keeperWas.x, z: keeperWas.z, r: keeperNeed(me.r) - me.r })
   for (const m of roster.values()) { if (m.id === id) continue; const p = pos.get(m.id); if (p) bodies.push({ x: p.x, z: p.z, r: m.r }) }
   return stepCrowded(from, x, z, me.r, bodies)
 }
