@@ -118,6 +118,7 @@ export const FOLLOW = {
   settle: 0.12,     // m from the slot that counts as there
   slotOff: 0.45,    // M126 s1: m from her formation slot before she sets off again
   sitAfter: 4,      // s standing by before she sits
+  lookTurnK: 7,     // M253: yaw smoothing /s at least, turning to look at the keeper (a slow-turning species still meets her eye in ~0.5 s)
 }
 // ── M109 s4 THE PARTY KEEPS NEAR (Magii RULED 0aee8bd/9b4dfe8: the party = up to 8 the keeper has asked along; they keep
 // near the keeper in the garden; every other bloomed spirit roams the garden by temperament). Loose company, NOT Follow: she
@@ -157,7 +158,7 @@ function segDist(a: { x: number; z: number }, b: { x: number; z: number }, k: { 
 /** where the keeper is (world xz; yaw 0 looks down -z) */
 /** M126 s1: `slot` = her place in the formation (shared/follow-formation.ts): where she walks to and, stood there, which way
  *  she faces. No slot = the old ring round the keeper (a call home, the tests' bare keeper). */
-export type FollowTarget = () => { x: number; z: number; yaw: number; slot?: { x: number; z: number; face: number; act?: 'sniff' | 'lie'; /** M141 s2: a fetch is never faster than the keeper walks */ vMax?: number } | null }
+export type FollowTarget = () => { x: number; z: number; yaw: number; slot?: { x: number; z: number; face: number; /** M253: the keeper faces her company: look at the keeper */ look?: boolean; act?: 'sniff' | 'lie'; /** M141 s2: a fetch is never faster than the keeper walks */ vMax?: number } | null }
 
 const TAU = Math.PI * 2
 const wrap = (a: number) => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI
@@ -428,7 +429,7 @@ export function makeTrot(nav: SpiritNav, seed = 1, dials?: Partial<TrotDials>): 
     held = toy?.id ?? null
     if (toy) toyLeft = toy.id; else if (toyLeft && !nav.blocked(pos.x, pos.z)) toyLeft = undefined
     dt = Math.min(dt, 0.25); t += dt; lived += dt; sinceLand += dt; toyRest += dt   // a slow frame still covers real time (a phone at 4 fps trots at speed)
-    let speed = 0, heading = yaw, wantSit = 0, sniff = 0, happyAir = 0
+    let speed = 0, heading = yaw, wantSit = 0, sniff = 0, happyAir = 0, turnK = D.turnK
     if (cheerPending && mode !== 'hopDown' && mode !== 'hopUp') { const c = cheerPending; cheerPending = null; startHappy(c.to) }
     // M109 s4: in the party and the keeper has walked off: a beat (or her perch) is cut short and she sets off back
     if (nearTo && !followTo && t > NEAR.beatMin && (mode === 'check' || mode === 'look' || mode === 'sniff' || mode === 'sit' || mode === 'tilt')) {
@@ -515,7 +516,8 @@ export function makeTrot(nav: SpiritNav, seed = 1, dials?: Partial<TrotDials>): 
         fIdle = 0
       } else {
         fIdle += dt
-        heading = k.slot ? k.slot.face : Math.atan2(k.x - pos.x, k.z - pos.z)   // stood by: she faces her slot's way (M126), else watches the keeper
+        heading = k.slot && !k.slot.look ? k.slot.face : Math.atan2(k.x - pos.x, k.z - pos.z)   // stood by: she faces her slot's way (M126), else watches the keeper (M253: and while the keeper faces her company, from where she really stands)
+        if (k.slot?.look) turnK = Math.max(turnK, F.lookTurnK)
         if (fIdle > F.sitAfter) wantSit = 1
         // M126 s2: an idle skit's spot (shared/idle-skits.ts): nose down a while, look up, nose down again; or lie = sit at once
         if (k.slot?.act === 'sniff' && fIdle % 3 < 1.9) sniff = 1
@@ -597,7 +599,7 @@ export function makeTrot(nav: SpiritNav, seed = 1, dials?: Partial<TrotDials>): 
     else if (mode === 'happy') { air = happyAir; lift = Math.cos(Math.PI * (Math.min(t / D.happyHop, D.happyHops) % 1)) * (happyAir > 0 ? 1 : 0); y = happyY }
     else if (mode !== 'hopDown' && mode !== 'hopUp') { lift *= Math.exp(-dt * 6); y = mode === 'perch' ? nav.perch!.y : 0 }
 
-    yawPrev = yaw; yaw = yaw + wrap(heading - yaw) * (1 - Math.exp(-dt * D.turnK))
+    yawPrev = yaw; yaw = yaw + wrap(heading - yaw) * (1 - Math.exp(-dt * turnK))
     const yawRate = wrap(yaw - yawPrev) / Math.max(dt, 1e-3)
     const sq = Math.exp(-sinceLand * D.squashK) * (mode === 'trot' || mode === 'play' || (mode === 'follow' && speed > 0) || sinceLand < 0.3 ? 1 : 0)
     if (mode !== 'play') brace = Math.max(0, brace - dt * 4)

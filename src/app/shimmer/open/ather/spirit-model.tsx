@@ -316,7 +316,7 @@ function SpiritModel({ sp, look, nav, id, avatar, dev, meals, gallery, clip }: {
       // M109: the E pick reads it. M173 s2: a hoverer is picked (and shoots) where she hangs, not at her feet
       const hov = rig?.hover
       if (dev && id) spiritLive.set(id, { id, sp, x: ps.x, y: baseY + floor + ps.y + alt + fl + (hov ? hov.low * look.h : 0), z: ps.z, h: hov ? (hov.top - hov.low) * look.h : look.h, at: Date.now() })
-      if (id && inFormation(id)) reportFormationPos(id, ps.x, ps.z)   // M126 s1: the probe's real spacing
+      if (id && inFormation(id)) reportFormationPos(id, ps.x, ps.z, ps.yaw)   // M126 s1: the probe's real spacing
       return
     }
     g.current.position.y = Math.sin(t * 1.4) * 0.02 * look.h / 0.55

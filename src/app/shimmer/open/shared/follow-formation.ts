@@ -30,7 +30,8 @@ export type Blocked = (x: number, z: number) => boolean
 export type MemberKind = 'manamal' | 'spirit'
 /** `y` (M126) = the height of its ground there, when the member knows better than the page (a house floor, the stairs) */
 export type Member = { id: string; kind: MemberKind; r: number; blocked?: Blocked; y?: (x: number, z: number, near?: number) => number | null }
-export type Slot = { x: number; z: number; face: number }
+/** `look` (M253) = the keeper faces her company: stood there she looks AT the keeper (face = toward them, from where she stands) */
+export type Slot = { x: number; z: number; face: number; look?: true }
 export type Layout = 'arc' | 'file'
 /** `side` = which side of the keeper the Mana'mal's arc slot is on (1 right, -1 left) */
 export type Side = 1 | -1
@@ -168,17 +169,43 @@ export function assignSlots(k: Keeper, yaw: number, members: readonly Member[], 
   return { layout: 'file', slots: file }
 }
 
+// ── M253 (Alex 11-28): "when the player turns and faces the trio of spirits that follow lets make it so they are looking at the
+// keeper since this mode is how the player checks em out and feeds them". The check-out mode is the s4 turn in place: stood
+// still, the arc does not turn with her, so she can turn round to the company (and aim a dish at one). Faced = she is not
+// walking and her forward is within FACE.enter of the spirits' middle (kept until FACE.leave: no flicker on the edge).
+export const FACE = {
+  enter: 50 * Math.PI / 180,   // rad: her forward this near the spirits' middle = she faces them
+  leave: 70 * Math.PI / 180,   // rad: once faced, she has turned away past this
+  near: 10,                    // m: spirits further off than this are not "her company" right now (a call home, a lost one)
+} as const
+/** M253: does the keeper face her company? `at` = where the spirits stand, `was` = faced last frame (the hysteresis). */
+export function facesCompany(k: Keeper, at: readonly Vec[], walking: boolean, was = false): boolean {
+  if (walking) return false
+  const near = at.filter(p => Math.hypot(p.x - k.x, p.z - k.z) <= FACE.near)
+  if (!near.length) return false
+  const c = { x: near.reduce((s, p) => s + p.x, 0) / near.length - k.x, z: near.reduce((s, p) => s + p.z, 0) / near.length - k.z }
+  const d = Math.hypot(c.x, c.z); if (d < 1e-3) return was
+  const f = forwardOf(k.yaw), cos = Math.max(-1, Math.min(1, (f.x * c.x + f.z * c.z) / d))
+  return Math.acos(cos) <= (was ? FACE.leave : FACE.enter)
+}
+/** M253: the spirits' slots turned to look at the keeper (the Mana'mal keeps its own) */
+export function lookAtKeeper(a: Assigned, k: Vec, members: readonly Member[]): Assigned {
+  const slots = { ...a.slots }
+  for (const m of members) { const s = slots[m.id]; if (m.kind === 'spirit' && s) slots[m.id] = { ...s, face: headingTo(s, k), look: true } }
+  return { ...a, slots }
+}
+
 // ── the live formation: the lagged facing, walking/stopped, the trail, single file's hold ────────────────────────────
 export type Formation = {
   /** `hold` = the keeper idles: the yaw is the idle camera looking about, so the facing stays as they left it */
   tick: (k: Keeper, dt: number, hold?: boolean) => Assigned
-  state: () => { layout: Layout; lagYaw: number; speed: number; stopped: boolean; trail: number }
+  state: () => { layout: Layout; lagYaw: number; speed: number; stopped: boolean; trail: number; facing: boolean }
   last: () => Assigned
 }
 export function makeFormation(members: () => readonly Member[], where?: (id: string) => Vec | undefined): Formation {
   let lead: string[] = [], side: Side = 1   // the side it last had is kept until that one is refused (no flicker between two)
   let wantYaw = NaN, gone = 0, stood = 0   // s4: the facing they last WALKED with, metres of this walk, s since their last step
-  let lagYaw = NaN, prev: Vec | null = null, speed = 0, still = 0, trail: Vec[] = [], fileLeft = 0, last: Assigned = { layout: 'arc', slots: {} }
+  let facing = false, lagYaw = NaN, prev: Vec | null = null, speed = 0, still = 0, trail: Vec[] = [], fileLeft = 0, last: Assigned = { layout: 'arc', slots: {} }
   return {
     tick(k, dt, hold = false) {
       dt = Math.max(0, Math.min(0.1, dt))
@@ -204,10 +231,14 @@ export function makeFormation(members: () => readonly Member[], where?: (id: str
       else if (fileLeft > 0) { fileLeft -= dt; a = assignSlots(k, lagYaw, ms, { stopped, trail, forceFile: true, lead }) }
       else lead = []
       if (a.side) side = a.side
+      // M253: she faces her company -> the spirits look at her (where each really stands, else her slot)
+      const spirits = ms.filter(m => m.kind === 'spirit')
+      facing = !hold && facesCompany(k, spirits.map(m => where?.(m.id) ?? a.slots[m.id]).filter((p): p is Vec => !!p), speed >= FORM.moveOn, facing)
+      if (facing) a = lookAtKeeper(a, k, spirits)
       last = a
       return a
     },
-    state: () => ({ layout: last.layout, lagYaw, speed, stopped: still > FORM.stopAfter, trail: trail.length }),
+    state: () => ({ layout: last.layout, lagYaw, speed, stopped: still > FORM.stopAfter, trail: trail.length, facing }),
     last: () => last,
   }
 }
@@ -215,10 +246,11 @@ export function makeFormation(members: () => readonly Member[], where?: (id: str
 // ── the one live formation every follower reads ─────────────────────────────────────────────────────────────────────
 const roster = new Map<string, Member>()
 const pos = new Map<string, Vec>()
+const yaws = new Map<string, number>()   // M253: which way each really faces (the probe; the trot's convention, +z at 0)
 const live = makeFormation(() => [...roster.values()], id => pos.get(id))
 let tickedAt = -1
 export function joinFormation(m: Member) { roster.set(m.id, m) }
-export function leaveFormation(id: string) { roster.delete(id); pos.delete(id); delete live.last().slots[id] }
+export function leaveFormation(id: string) { roster.delete(id); pos.delete(id); yaws.delete(id); delete live.last().slots[id] }
 export const inFormation = (id: string) => roster.has(id)
 /** M126 s2: who walks in it, and where each really stands (the idle skits read both) */
 export const formationMembers = (): Member[] => [...roster.values()]
@@ -233,14 +265,14 @@ export function tickFormation(k: Keeper, now = typeof performance !== 'undefined
   if (typeof window !== 'undefined') {   // read-only probe for scripts/m126-formation-check.mts
     const st = live.state(); (window as unknown as { __formation?: unknown }).__formation = {
       ...st, keeper: { x: k.x, z: k.z, yaw: k.yaw }, slots: a.slots, members: [...roster.values()].map(m => ({ id: m.id, kind: m.kind, r: m.r })),
-      pos: Object.fromEntries(pos),
+      pos: Object.fromEntries(pos), yaw: Object.fromEntries(yaws),
     }
   }
   return a
 }
 export const formationSlot = (id: string): Slot | null => live.last().slots[id] ?? null
 /** where a member really stands this frame (the probe reads it; M127 can too) */
-export function reportFormationPos(id: string, x: number, z: number) { if (roster.has(id)) pos.set(id, { x, z }) }
+export function reportFormationPos(id: string, x: number, z: number, yaw?: number) { if (roster.has(id)) { pos.set(id, { x, z }); if (yaw !== undefined) yaws.set(id, yaw) } }
 /** M126: the ground's height as the first spirit knows it (a house floor, the stairs), or null = the page's own */
 export function sharedY(x: number, z: number, near?: number): number | null {
   for (const m of roster.values()) if (m.kind === 'spirit' && m.y) return m.y(x, z, near)
