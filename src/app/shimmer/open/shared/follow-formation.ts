@@ -141,7 +141,7 @@ export function fileSlots(k: Keeper, yaw: number, members: readonly Member[], tr
   const out: Record<string, Slot> = {}
   let s = 0, prevR: number = FORM.keeperR
   fileOrder(members, lead).forEach((m, i) => {
-    s += i === 0 ? FORM.fileFirst + m.r : prevR + m.r + FORM.gap
+    s += i === 0 ? Math.max(FORM.fileFirst + m.r, keeperNeed(m.r) + 0.3) : prevR + m.r + FORM.gap   // M259 s4: the first never inside her personal space
     prevR = m.r
     const { p, face } = along(s); out[m.id] = { ...p, face }; if (on) walked?.add(m.id)
   })
