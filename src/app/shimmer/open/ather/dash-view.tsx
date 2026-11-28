@@ -19,6 +19,9 @@ import { raceTrack, trackY, flyY, laneOffset, racerAt, FLOOR, type RaceTrack } f
 import { SpiritFigure } from './spirit-model'
 import { spiritModelFor } from './spirit-models'
 import type { RigClip } from './spirit-rig'
+import { SceneryView } from './scenery-view'   // M260 s2: the Glade's own instanced scenery draw
+import { dashScenery, dodgeLane, offAt, pieceGround } from './dash-scenery'
+import type { Prop } from '../../world/builder-props'
 
 export interface Entry extends Racer { who: string; name: string; you?: boolean }
 export interface RaceResult { ms: number; place: number; order: { who: string; name: string; ms: number | null; you: boolean }[] }
@@ -172,14 +175,14 @@ export function clipFor(doing: Doing, go: boolean, flier: boolean): RigClip {
 }
 
 export const RACER_SCALE = 1.6
-type Probe = { track: 'published' | 'fallback'; len: number; width: number; /** M260 s1: sculpted vertices under the race */ ground: number; racers: { sp: string; you: boolean; x: number; y: number; z: number; d: number; off: number; clip: string }[] }
-function Racer3D({ e, rt, lane, n, at, clip, probe }: { e: Entry; rt: RaceTrack; lane: number; n: number; at: () => RunState; clip: RigClip; probe: Probe }) {
-  const g = useRef<THREE.Group>(null), flier = FLIERS.includes(e.species), swimmer = SWIMMERS.includes(e.species), o = laneOffset(lane, n, rt.width)
+type Probe = { track: 'published' | 'fallback'; len: number; width: number; /** M260 s1: sculpted vertices under the race */ ground: number; /** M260 s2: placed pieces drawn, and the blocking boxes (x0,x1,z0,z1) */ scenery: { drawn: number; boxes: number[][] }; racers: { sp: string; you: boolean; x: number; y: number; z: number; d: number; off: number; clip: string; /** M260 s2: how far she swerved round a piece (m) */ dodge: number }[] }
+function Racer3D({ e, rt, lane, n, at, clip, probe, path }: { e: Entry; rt: RaceTrack; lane: number; n: number; at: () => RunState; clip: RigClip; probe: Probe; /** M260 s2: her lane round the solid pieces (dash-scenery dodgeLane) */ path: Float32Array }) {
+  const g = useRef<THREE.Group>(null), flier = FLIERS.includes(e.species), swimmer = SWIMMERS.includes(e.species), o0 = laneOffset(lane, n, rt.width)
   const look = useMemo(() => spiritModelFor(e.species as Species), [e.species]), acc = useRef(1)
   useFrame(({ clock }, dt) => {
     const s = at(), t = clock.elapsedTime, grp = g.current
     if (!grp) return
-    const sec = sectionAt(s.d, rt.track), p = racerAt(rt, s.d, o)
+    const o = offAt(path, s.d), sec = sectionAt(s.d, rt.track), p = racerAt(rt, s.d, o)
     let y = trackY(rt.track, s.d)
     if (sec.kind === 'glide' && flier && s.d > sec.at) y = flyY(rt.track, s.d)
     if (sec.kind === 'swim') y = swimmer ? -0.5 + 0.05 * Math.sin(t * 6) : -0.42
@@ -189,7 +192,7 @@ function Racer3D({ e, rt, lane, n, at, clip, probe }: { e: Entry; rt: RaceTrack;
     grp.rotation.y = p.heading
     acc.current += dt
     if (acc.current > 0.25) { acc.current = 0; const q = project(rt.line, rt.cum, grp.position.x, grp.position.z)
-      probe.racers[lane] = { sp: e.species, you: !!e.you, x: +p.x.toFixed(2), y: +y.toFixed(2), z: +p.z.toFixed(2), d: +s.d.toFixed(1), off: +q.d.toFixed(2), clip } }
+      probe.racers[lane] = { sp: e.species, you: !!e.you, x: +p.x.toFixed(2), y: +y.toFixed(2), z: +p.z.toFixed(2), d: +s.d.toFixed(1), off: +q.d.toFixed(2), clip, dodge: +Math.abs(o - o0).toFixed(2) } }
   })
   const ring = ELEMENT_COLORS[(e.element as Element)] ?? ELEMENT_COLORS.base
   return (
@@ -241,11 +244,16 @@ function Stepper({ racers, states, rolls, onTick, speed, rt }: { racers: Entry[]
 }
 
 const COUNT_S = 3, WAIT_S = 15
-export function DashRace({ racers, seed, phone, onDone, speed, course, ground }: { racers: Entry[]; seed: number; phone: boolean; onDone: (r: RaceResult) => void; /** M243 dev: fixed steps at this speed */ speed?: number
+export function DashRace({ racers, seed, phone, onDone, speed, course, ground, props }: { racers: Entry[]; seed: number; phone: boolean; onDone: (r: RaceResult) => void; /** M243 dev: fixed steps at this speed */ speed?: number
   /** M247 s2: the published course (GET /shimmer/open/dash-edits); none = the fixed course on the stadium loop */ course?: DashCourse | null
-  /** M260 s1: the published floor sculpt (dash-builder dm deltas); none = flat */ ground?: Record<string, number> | null }) {
+  /** M260 s1: the published floor sculpt (dash-builder dm deltas); none = flat */ ground?: Record<string, number> | null
+  /** M260 s2: the published scenery (dash-scenery cleanDashProps) */ props?: readonly Prop[] }) {
   const rt = useMemo(() => raceTrack(course, ground), [course, ground])
-  const probe = useMemo<Probe>(() => ({ track: rt.published ? 'published' : 'fallback', len: rt.track.len, width: rt.width, ground: Object.keys(ground ?? {}).length, racers: [] }), [rt, ground])
+  // M260 s2: the pieces stand on the track (inside its width) or the sand; the solid ones block and each racer's lane goes round them
+  const scen = useMemo(() => dashScenery(props ?? [], pieceGround({ line: rt.line, cum: rt.cum, s0: rt.s0, len: rt.track.len, width: rt.width }, (d, x, z) => trackY(rt.track, d) + rt.lift(x, z), (x, z) => FLOOR + rt.lift(x, z))), [props, rt])
+  const paths = useMemo(() => racers.map((_, i) => dodgeLane({ line: rt.line, cum: rt.cum, s0: rt.s0, len: rt.track.len, width: rt.width }, scen.boxes, laneOffset(i, racers.length, rt.width))), [racers, rt, scen])
+  const probe = useMemo<Probe>(() => ({ track: rt.published ? 'published' : 'fallback', len: rt.track.len, width: rt.width, ground: Object.keys(ground ?? {}).length,
+    scenery: { drawn: scen.items.length, boxes: scen.boxes.map(b => [b.x0, b.x1, b.z0, b.z1].map(v => +v.toFixed(3))) }, racers: [] }), [rt, ground, scen])
   useEffect(() => { const w = window as unknown as { __dash?: Probe }; w.__dash = probe; return () => { if (w.__dash === probe) delete w.__dash } }, [probe])
   const states = useRef<RunState[]>(racers.map(() => startState(rt.track)))
   const rolls = useMemo(() => racers.map((_, i) => seeded(seed + i * 7919)), [racers, seed])
@@ -273,7 +281,7 @@ export function DashRace({ racers, seed, phone, onDone, speed, course, ground }:
   const cool = mine.cool / CHEER.cooldown
   const n = racers.length
   return (
-    <div data-dash-race data-dash-go={go ? '1' : '0'} data-dash-scene="tent" data-dash-track={probe.track} data-dash-len={rt.track.len.toFixed(1)} data-dash-fans={fanCount()}
+    <div data-dash-race data-dash-go={go ? '1' : '0'} data-dash-scene="tent" data-dash-track={probe.track} data-dash-len={rt.track.len.toFixed(1)} data-dash-scenery={scen.items.length} data-dash-fans={fanCount()}
       data-dash-models={racers.filter(r => !!spiritModelFor(r.species as Species)).length} style={{ position: 'fixed', inset: 0, zIndex: 60, background: '#3a2a22' }}>
       <Canvas dpr={[1, 1.5]} camera={{ position: [-5, 4, 8], fov: phone ? 62 : 50, near: 0.1, far: 400 }} gl={{ antialias: true }}>
         <color attach="background" args={['#3a2a22']} />
@@ -283,7 +291,8 @@ export function DashRace({ racers, seed, phone, onDone, speed, course, ground }:
         <TentHall lift={rt.lift} />
         <Bleachers cheer={cheerLevel} />
         <TrackMesh rt={rt} />
-        {racers.map((e, i) => <Racer3D key={i} e={e} rt={rt} lane={i} n={n} at={() => states.current[i]} probe={probe}
+        <SceneryView items={scen.items} />
+        {racers.map((e, i) => <Racer3D key={i} e={e} rt={rt} lane={i} n={n} at={() => states.current[i]} probe={probe} path={paths[i]}
           clip={clipFor(S[i].doing, go, FLIERS.includes(e.species))} />)}
         {racers.map((_, i) => <Blocks key={i} rt={rt} lane={i} n={n} hp={() => states.current[i].blocks} />)}
         <Follow rt={rt} lane={me} n={n} at={() => states.current[me]} phone={phone} />

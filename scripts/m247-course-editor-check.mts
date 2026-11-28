@@ -10,12 +10,15 @@
 //   turn; the big Play button: the test Vulnyx advances every second, ON the hill (her height = the sculpt), the race's dash cam above
 //   the ground; ctrl+s + reload keeps sculpt + course; a hairpin is flagged, the can's Undo takes it back; Publish lands terrain +
 //   course on the scratch store (written to <out>/scratch-dash-edits.json for m247-race-check --served); 0 page errors.
+// M260 s2: PLACED SCENERY: in Fly's Place mode (P, E inventory, the hotbar) a Large rock ON the sprayed path + a tree and a rock
+//   beside it; Play draws them (window.__dashPlay.scenery, scenery-view's own __scenery) and she runs ROUND the solid rock (never inside
+//   a blocking box, sampled every 50 ms); the scratch publish carries `props` (for m247-race-check --served).
 //   OWNER_KEY=... npx tsx scripts/m247-course-editor-check.mts [--url https://ather.games] [--out dir]
 import puppeteer, { type Page, type HTTPRequest } from 'puppeteer-core'
 import { createHash } from 'crypto'
 import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m260-s1-2026-11-28')
+const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m260-s2-2026-11-28')
 mkdirSync(out, { recursive: true })
 const KEY = process.env.OWNER_KEY || (existsSync('.env') ? /OWNER_KEY=(.+)/.exec(readFileSync('.env', 'utf8'))?.[1]?.trim() : undefined)
 if (!KEY) { console.log('no OWNER_KEY'); process.exit(2) }
@@ -104,8 +107,23 @@ try {
   ok(ck0.tight.length === 0, `2. the loop has no tight turn (${ck0.tight.length}); cam spots ${ck0.cam.length}`)
   ok(hill === await T('heightAt', 25, 0), '2. spraying never touched the sculpt')
   await o.screenshot({ path: `${out}/b-course-sprayed.png` })
+  // 2b. M260 s2: place scenery in Fly (Place mode, the Glade's own): a Large rock ON the path, a tree + a rock beside it
+  const onPath = line[18], beside = (i: number, m: number) => { const a = line[i - 1], b = line[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; return [line[i][0] - dz / l * m, line[i][1] + dx / l * m] as [number, number] }
+  const PIECES: [string, [number, number]][] = [['filler:rock-large', onPath], ['tree:grove', beside(30, 6)], ['filler:rock-medium', beside(10, -5)]]
+  await o.click('[data-testid="view-fly"]'); await sleep(3500)
+  await o.keyboard.press('KeyP'); await sleep(700)
+  for (const [k, at] of PIECES) {
+    await o.keyboard.press('KeyE'); await sleep(600); await o.click(`[data-testid="place-item-${k}"]`); await sleep(400); await o.keyboard.press('KeyE'); await sleep(600)
+    await o.evaluate((x: number, z: number) => (window as W).__terrain.place.put(x, z), at[0], at[1]); await sleep(500)
+  }
+  const placed = await T('props') as any[]
+  ok(PIECES.every(([k]) => placed.some(p => p.k === k)), `2b. M260 s2: Place mode puts 3 pieces on the Dash floor (${placed.map(p => `${p.k}@${p.x},${p.z}`).join(' ')})`)
+  await o.screenshot({ path: `${out}/b2-scenery-placed-fly.png` })
+  await o.keyboard.press('KeyP'); await sleep(400)
+  await o.click('[data-testid="view-2d"]'); await sleep(600)
   // 3. the big Play button: she runs it at race speed, on the hill, the race's dash cam above the ground
   await o.click('[data-testid="dash-play"]')
+  await o.evaluate(() => { const w = window as W; w.__m260 = []; w.__m260i = setInterval(() => { const p = w.__dashPlay?.pose(); if (p) w.__m260.push([p.x, p.z, p.d]) }, 50) })
   const ps: any[] = []
   for (let k = 0; k < 5; k++) { await sleep(1000); ps.push(await o.evaluate(() => (window as W).__dashPlay?.pose())) }
   const T0 = await o.evaluate(() => (window as W).__dashPlay?.T) as number
@@ -119,6 +137,15 @@ try {
   const model = await o.evaluate(() => (window as W).__spiritModel?.species?.fox ?? (window as W).__spiritModel?.mounted ?? 0)
   ok(Number(model) > 0, `3. her real model is mounted (${model})`)
   await o.screenshot({ path: `${out}/c-play-from-race-cam.png` })
+  { // M260 s2: Play draws the placed scenery and she goes ROUND the solid rock on the path
+    for (let k = 0; k < 6 && ((await o.evaluate(() => (window as W).__dashPlay?.pose()?.d)) as number) < 30; k++) await sleep(1000)
+    const r = await o.evaluate(() => { const w = window as W; clearInterval(w.__m260i); const P = w.__dashPlay; return { sc: P.scenery, drawn: w.__scenery?.(), samples: w.__m260 as number[][] } }) as any
+    const inside = r.samples.filter((s: number[]) => r.sc.boxes.some((b: number[]) => s[0] > b[0] && s[0] < b[1] && s[1] > b[2] && s[1] < b[3]))
+    const rk = r.sc.boxes.find((b: number[]) => onPath[0] > b[0] - 1 && onPath[0] < b[1] + 1 && onPath[1] > b[2] - 1 && onPath[1] < b[3] + 1)
+    const past = r.samples.filter((s: number[]) => Math.hypot(s[0] - onPath[0], s[1] - onPath[1]) < 3)
+    ok(r.sc.drawn >= 3 && r.sc.boxes.length >= 3 && (r.drawn?.drawn ?? 0) >= 3, `3b. M260 s2: Play draws the placed scenery (${r.sc.drawn} pieces, ${r.sc.boxes.length} blocking boxes; scenery-view drew ${r.drawn?.drawn} instances in ${r.drawn?.meshes} meshes)`)
+    ok(!!rk && past.length > 3 && inside.length === 0, `3b. M260 s2: she runs ROUND the rock on the path (${past.length} samples within 3 m of it, ${inside.length} of ${r.samples.length} inside any blocking box)`)
+  }
   await (await o.$('[data-testid="dash-preview"]'))!.screenshot({ path: `${out}/c-play-panel-closeup.png` })
   await o.evaluate(() => (window as W).__dashPlay?.stop()); await sleep(300)
   // 3b. the Fly view shows the sculpt with the course draped on it
@@ -146,7 +173,8 @@ try {
   const pubOk = await T('publish', 'm260 check')
   await sleep(800)
   ok(!!pubOk && posts.includes('dash:publish') && S.index.live === 2 && !!S.live.tiles?.dash && JSON.stringify(S.live.course?.marks) === JSON.stringify(c1.marks), `6. Publish lands terrain + course on the SCRATCH store (live v${S.index.live}, ${Object.keys(S.live.tiles?.dash ?? {}).length} sculpted vertices + the course)`)
-  writeFileSync(`${out}/scratch-dash-edits.json`, JSON.stringify({ v: 1, course: S.live.course, ground: S.live.tiles.dash }))
+  ok(PIECES.every(([k]) => (S.live.props ?? []).some((p: any) => p.k === k)), `6. M260 s2: the publish carries the placed scenery (${(S.live.props ?? []).length} pieces)`)
+  writeFileSync(`${out}/scratch-dash-edits.json`, JSON.stringify({ v: 1, course: S.live.course, ground: S.live.tiles.dash, props: S.live.props }))
   console.log(`  wrote ${out}/scratch-dash-edits.json (what GET /shimmer/open/dash-edits would serve): m247-race-check --served it`)
   const real1 = await store(); const h1 = hashes(real1.j)
   ok(JSON.stringify(h0) === JSON.stringify(h1), `7. the REAL store is untouched (${JSON.stringify(h1)}; ${posts.length} POSTs answered by the scratch store)`)
