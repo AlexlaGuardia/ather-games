@@ -19,7 +19,7 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
 const ONLY = flag('--only', '').split(',').filter(Boolean).map(Number)
 const AW = GALLERY.filter(r => r.aw && (!ONLY.length || ONLY.includes(r.num)))
-ok(GALLERY.filter(r => r.aw).length === 108, `108 awakened rows in the roster (${GALLERY.filter(r => r.aw).map(r => `#${r.num} ${r.name}`).join(', ')})`)
+ok(GALLERY.filter(r => r.aw).length === 112, `112 awakened rows in the roster (${GALLERY.filter(r => r.aw).map(r => `#${r.num} ${r.name}`).join(', ')})`)
 const br = await puppeteer.launch({ protocolTimeout: 900000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 try {
   const errs: string[] = []
@@ -72,7 +72,8 @@ try {
     // NAMED hoverers (not a skip: asserted from both sides at her own height). Noctaralys: art #146 draws her floating, legs tucked, over a
     // ground shadow; rig_noctaw.py HOVER = .022 glb (her lowest point that far up in idle), ~9 cm as drawn (prod be8ffef3 read 9.1 cm)
     // Keravis: art #151 draws her in flight, legs hanging, over a ground shadow; rig_noctcaw.py HOVER = .07 glb (her lowest point, the lightning), ~12 cm (prod 48f3a65a read 12.1 cm)
-    const OFF_FLOOR: Record<string, number> = { noctaralys: 0.09, keravis: 0.12 }, off = OFF_FLOOR[look] ?? 0
+    // Noctoris: art #155 draws her in flight, legs hanging, over a ground shadow; rig_noctoaw.py HOVER = .07 glb (her lowest point, the trail), dial 2.2
+    const OFF_FLOOR: Record<string, number> = { noctaralys: 0.09, keravis: 0.12, noctoris: 0.10 }, off = OFF_FLOOR[look] ?? 0
     ok(floorLow !== null && Math.abs(floorLow - off) <= 0.03, `#${row.num} idle: her lowest point ${off ? `hovering ${(off * 100).toFixed(0)} cm (named: drawn airborne)` : 'on the gallery floor'} (${floorLow === null ? 'no rig' : `${(floorLow * 100).toFixed(1)} cm`}, within 3 cm)`)
     // M244 s1b: the biped (Vulnarok), the running copies (Vulnavex), the sit clearance (Vulnamyr), read off the live rig in the page
     const sample = (clip: string, n: number, gap: number) => p.click(`[data-gallery-clip="${clip}"]`).then(() => sleep(1800)).then(() => p.evaluate(async (n: number, gap: number) => {
