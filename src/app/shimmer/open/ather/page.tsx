@@ -463,7 +463,10 @@ function AtherSliceGame() {
   useBuildKeys(isPlacing)
   useOptionsKeys(panel !== null || birthUp || building)
   const [cutOn, setCutOn] = useState(false)   // M251 s3a: a cutscene holds the input (useCutscene below)
-  useEffect(() => { frozen.current = panel !== null || optionsOpen || birthUp || building || !!tour?.talk || cutOn }, [panel, optionsOpen, birthUp, building, tour, cutOn])
+  // M72: frozen is DERIVED, never latched: the panel/menu inputs (as rendered) OR the cutscene's live hold (a ref the runner sets
+  // both ways at once, so a hold(true)+hold(false) in one batch, where cutOn never changes, cannot leave the keeper frozen)
+  const freezeUi = useRef(false), cutHeld = useRef(false)
+  useEffect(() => { freezeUi.current = panel !== null || optionsOpen || birthUp || building || !!tour?.talk; frozen.current = freezeUi.current || cutHeld.current }, [panel, optionsOpen, birthUp, building, tour, cutOn])
   // panels are clicked, so they free the mouse; closing one takes the camera back (shared/menu-lock.ts)
   const canvasEl = useRef<HTMLCanvasElement | null>(null)
   const getCanvas = useCallback(() => canvasEl.current, [])
@@ -1776,7 +1779,7 @@ function AtherSliceGame() {
   // borrows the talk focus and hands back whatever it held before
   const camWas = useRef<{ v: typeof talkFocus.current } | null>(null)
   const cut = useCutscene({
-    hold: on => { setCutOn(on); if (on) frozen.current = true },
+    hold: on => { cutHeld.current = on; frozen.current = freezeUi.current || on; setCutOn(on) },
     camera: p => { if (p) { camWas.current ??= { v: talkFocus.current }; talkFocus.current = p } else if (camWas.current) { talkFocus.current = camWas.current.v; camWas.current = null } },
   })
   const cutPanels = useMemo(() => ({
