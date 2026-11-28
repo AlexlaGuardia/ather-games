@@ -1,0 +1,98 @@
+{
+ "lift": {
+  "walk": 0.0018,
+  "run": 0.0,
+  "idle": 0.0018,
+  "sit": 0.0079,
+  "lie": 0.0023
+ },
+ "form": "lumorvex",
+ "bones": 27,
+ "glb_bytes": 726292,
+ "solved": {
+  "sit": {
+   "drop": -0.3614509820938111,
+   "tail": 1.1661357641220096
+  },
+  "lie": {
+   "drop": -0.27705295085906995,
+   "tail": -0.5779916048049925
+  }
+ },
+ "dials": {
+  "neckshare": 0.5,
+  "walk": {
+   "lean": 0.12,
+   "reach": 0.17,
+   "v": 0.62,
+   "n": 32
+  },
+  "run": {
+   "lean": 0.42,
+   "reach": 0.3,
+   "v": 3.0,
+   "arm": 0.95,
+   "n": 64
+  }
+ },
+ "H": 0.7,
+ "clipV_glb": {
+  "walk": 0.8857,
+  "run": 4.2857
+ },
+ "walk": {
+  "dur_s": 0.64,
+  "lowest_glb": 0.0017,
+  "lowest_m": 0.0012,
+  "mean_top_glb": 1.329,
+  "top_glb": 1.333,
+  "length_glb": 1.435,
+  "feet_alternate": true,
+  "body_lowest_max_glb": 0.0018,
+  "leg_reach_ratio_max": 0.89
+ },
+ "run": {
+  "dur_s": 0.467,
+  "lowest_glb": 0.0021,
+  "lowest_m": 0.0015,
+  "mean_top_glb": 1.215,
+  "top_glb": 1.234,
+  "length_glb": 1.284,
+  "feet_alternate": true,
+  "body_lowest_max_glb": 0.0568,
+  "leg_reach_ratio_max": 1.01
+ },
+ "idle": {
+  "dur_s": 4.8,
+  "lowest_glb": 0.0018,
+  "lowest_m": 0.0013,
+  "mean_top_glb": 1.359,
+  "top_glb": 1.366,
+  "length_glb": 1.394,
+  "feet_alternate": false,
+  "body_lowest_max_glb": 0.0018
+ },
+ "sit": {
+  "dur_s": 5.0,
+  "lowest_glb": 0.0018,
+  "lowest_m": 0.0013,
+  "mean_top_glb": 1.015,
+  "top_glb": 1.018,
+  "length_glb": 0.988,
+  "feet_alternate": false,
+  "body_lowest_max_glb": 0.0021,
+  "leg_reach_ratio_max": 0.75
+ },
+ "lie": {
+  "dur_s": 5.6,
+  "lowest_glb": 0.0018,
+  "lowest_m": 0.0012,
+  "mean_top_glb": 0.628,
+  "top_glb": 0.632,
+  "length_glb": 1.583,
+  "feet_alternate": false,
+  "body_lowest_max_glb": 0.0044,
+  "leg_reach_ratio_max": 1.0
+ },
+ "glb_long": 1.394
+}

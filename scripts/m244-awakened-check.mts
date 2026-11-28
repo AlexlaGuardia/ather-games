@@ -19,7 +19,7 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
 const ONLY = flag('--only', '').split(',').filter(Boolean).map(Number)
 const AW = GALLERY.filter(r => r.aw && (!ONLY.length || ONLY.includes(r.num)))
-ok(GALLERY.filter(r => r.aw).length === 104, `104 awakened rows in the roster (${GALLERY.filter(r => r.aw).map(r => `#${r.num} ${r.name}`).join(', ')})`)
+ok(GALLERY.filter(r => r.aw).length === 108, `108 awakened rows in the roster (${GALLERY.filter(r => r.aw).map(r => `#${r.num} ${r.name}`).join(', ')})`)
 const br = await puppeteer.launch({ protocolTimeout: 900000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 try {
   const errs: string[] = []
@@ -143,7 +143,7 @@ try {
         ok(lo > 1.0, `#${row.num} ${c}: in the air, lowest body / aura vertex ${lo.toFixed(3)} glb (> 1.0)`)
       }
     }
-    if (['lumarkor', 'lumarelle', 'lumaris', 'sylun', 'voltarok', 'voltarelle', 'fulvex', 'voltareth'].includes(look)) {   // sheet 19 + 22: Lumari's + Voltari's four HOVER like them: the Hovari line's hover rig, every clip (body + aura) up in the air
+    if (['lumarkor', 'lumarelle', 'lumaris', 'sylun', 'voltarok', 'voltarelle', 'fulvex', 'voltareth', 'geothar', 'obsidaya', 'obsidis', 'obsidmyr'].includes(look)) {   // sheet 19 + 22 + 23: Lumari's + Voltari's + Obsidari's four HOVER like them: the Hovari line's hover rig, every clip (body + aura) up in the air
       const s1 = await sample('idle', 2, 100), names = s1?.names ?? []
       ok(['b_hover', 'b_arm_l', 'b_hand_r', 'b_tip_l', 'b_fan_l', 'b_lids'].every(x => names.includes(x)) && !names.some(x => /^b_(leg|shin|fl|fr|hl|hr)_/.test(x)), `#${row.num} on the Hovari hover rig (${names.length} bones, b_hover + wing chain, no walking legs)`)
       for (const c of ['idle', 'walk', 'run', 'sit', 'lie']) {
@@ -161,7 +161,19 @@ try {
         ok(lo >= -0.0015 && bhi < BODY_UP[c], `#${row.num} ${c}: nothing under the ground (lowest body / aura ${(lo * 1000).toFixed(1)} mm glb) and her feet on it (body lowest at most ${(bhi * 1000).toFixed(1)} mm)`)
       }
     }
-    if (['lumoraya', 'lumorvex', 'lumixok', 'marisse', 'lumixis', 'lumixeth'].includes(look)) {   // + sheet 9: Luminix's four (the same break-out)   // sheet 7: Luminore's four BROKE OUT of the egg: on the ground (no hover), on two legs with two arms
+    if (['lumoraya', 'lumorvex'].includes(look)) {   // M267 s2b: Lumoraya + Lumorvex rebuilt to the dino art: the TAILED BIPED (plans/tailbiped.py): two leg chains of four, arms, a tail; her frill + sail / his second neck bone; feet on the ground
+      const s1 = await sample('walk', 14, 70), names = s1?.names ?? []
+      const legs = names.filter(x => /^b_leg_[lr]_(up|lo|mt|paw)$/.test(x)), d = (s1?.out ?? []).map(o => (o.bones.b_leg_l_paw?.[2] ?? 0) - (o.bones.b_leg_r_paw?.[2] ?? 0))
+      const own = look === 'lumoraya' ? ['b_frill', 'b_sail'] : ['b_neck2']
+      ok(legs.length === 8 && ['b_arm_l_up', 'b_arm_r_lo', 'b_tail4', ...own].every(x => names.includes(x)) && !names.includes('b_hover') && !names.some(x => /^b_(fl|fr|hl|hr|shin|farm)_/.test(x)), `#${row.num} on the tailed biped: ${legs.length} leg bones, arms, tail, ${own.join(' + ')} (${names.length} bones)`)
+      ok(d.length > 0 && Math.max(...d) > 0.05 && Math.min(...d) < -0.05, `#${row.num} walks with feet alternating (left minus right lead ${Math.min(...d).toFixed(3)} .. ${Math.max(...d).toFixed(3)} glb)`)
+      const BODY_UP: Record<string, number> = { idle: 0.02, walk: 0.03, run: 0.08, sit: 0.03, lie: 0.03 }   // the run has a flight phase (both feet up)
+      for (const c of ['idle', 'walk', 'run', 'sit', 'lie']) {
+        const s2 = await sample(c, 6, 250), o = s2?.out ?? [{ low: -9, blow: 9 }], lo = Math.min(...o.map(x => x.low)), bhi = Math.max(...o.map(x => x.blow))
+        ok(lo >= -0.0015 && bhi < BODY_UP[c], `#${row.num} ${c}: nothing under the ground (lowest body / aura ${(lo * 1000).toFixed(1)} mm glb) and her feet on it (body lowest at most ${(bhi * 1000).toFixed(1)} mm)`)
+      }
+    }
+    if (['lumixok', 'marisse', 'lumixis', 'lumixeth'].includes(look)) {   // + sheet 9: Luminix's four (the same break-out)   // sheet 7: Luminore's four BROKE OUT of the egg: on the ground (no hover), on two legs with two arms
       const s1 = await sample('walk', 14, 70), names = s1?.names ?? []
       const BODY_UP: Record<string, number> = { idle: 0.02, walk: 0.03, run: 0.04, sit: 0.03, lie: 0.10 }   // the lie: a folded motif or a raised arm may hold her a little up
       const limbs = ['b_leg_l', 'b_shin_l', 'b_leg_r', 'b_shin_r', 'b_arm_l', 'b_farm_l', 'b_arm_r', 'b_farm_r'].filter(x => names.includes(x))
