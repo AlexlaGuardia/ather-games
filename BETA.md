@@ -339,6 +339,13 @@ Steps (one worker each, in order; each keeps `beta-m7-saves` green):
 - **Never waits on Alex:** a 🔒 row goes to the queue and the next row is taken. A row that fails twice is ⛔ blocked.
 - **Rules:** only rows on this list. No new systems, no lore, nothing public. Canon gate + tests before every build.
 
+## Night shift queue 11-28 -> 11-29 (Alex 22:5x: night shift; lanes take the top unstruck line; looks ship owner-preview + Alex's queue, nothing waits on him; drop to 3 lanes if the box sheds)
+1. Awakened lines, art locked, owner preview: Hovari #141-144 (Tidar line) -> Noctyx #153-156 -> #157-160 -> Lumebear, Aurlotl, Lepnix, Leparc (Magii #19149)
+2. M161 s2b settlement change travels (in flight) -> then M161 gaps stay for Alex
+3. M260 s2 race asserts 6/7 rerun on a QUIET box (load < 3)
+4. Gallery check uncapped rerun (M267 s2a rows 75/78)
+5. Twins: when Alex tunes, read open:twins-place.v1 -> bake TWINS_PLACE_BAKED (needs Alex's word)
+
 ## Night shift queue 11-27 -> 11-28 (hub-drafted 20:44 for Alex; lanes take the top unstruck line, hub strikes on ship; looks ship to 🟨 + Alex's queue, never wait on him; 3 lanes max, box memory)
 - **IN FLIGHT at clear:** sprites = ~~Luminore + Luminix grounded egg forms~~ ✅ 023d85bb (hub YAY line-sheet-v2; Luminara line -> PUBLIC in sprites-vulnix-awakened) · world = ~~Tidemere water-glide~~ ✅ 790dca2d (legless glide rig, water sheet + drying trail; m202-forms-check turtle ALL PASS 390; swim-in-water NOT built: no spirit swim state) · assets = M244 s2b Vulnarc fixes (Vulnarkor mantle, Vulnarcelle chin) + M249 gallery size sliders w/ keeper for scale
 - **★ ALEX 21:1x (to bed): "trusting your judgement on all the spirit model calls to get our grimoire filled out tonight" + Replicate credits OK for reruns / missing concept art + "same goes if you want to get into updating the gun models". So tonight the HUB makes the look calls on spirit sheets (hub yay = [RULED-AFK], Magii may lock AFK, Alex reviews in the morning and can reverse); every new form ships OWNER-PREVIEW first, public only once the line's awakening rule exists.
