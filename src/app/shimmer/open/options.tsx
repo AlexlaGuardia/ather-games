@@ -197,6 +197,11 @@ export function OpenOptions({ onClose, keys = WALK_KEYS, extraGame, inGarden = f
     <div data-panel="options" className="fixed inset-0 z-[40] pointer-events-none">
       <OptionsPanel onClose={onClose} isOwner={isOwner}
         leave={<KeepersSection canSwitch={inGarden} title="Keepers list" />}
+        // BETA M263 (Alex 11-28): 'Exit game' under Resume, to the landing page. A plain <a href>, so it is a FULL document
+        // navigation: the browser fires pagehide/beforeunload and every save-on-leave the game already has runs (cloud-sync's
+        // beacon, the Ather fog/spot/work flushes, the continent map) and the MP socket closes cleanly (peers see a 'left').
+        // A client-side router push would skip all of those. Words for @lark: 'Exit game' (Alex's), tail 'home'.
+        exit={<OptionRow href="/" label="Exit game" tail="home" />}
         game={<>
           <Toggle id="tooltips" label="Tooltips" sub="explanations on hover, and a warning before a buy that is not written for you" on={s.tooltips} onFlip={() => setSettings({ tooltips: !s.tooltips })} />
           {extraGame}

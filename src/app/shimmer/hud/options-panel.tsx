@@ -46,7 +46,7 @@ export function OptionSlider({ label, value, min = 0, max = 1, step = 0.05, onCh
 export const OptionHead = ({ children, tone = 'hk-soft' }: { children: React.ReactNode; tone?: string }) =>
   <div className={`hk-label pt-2 text-[14px] ${tone}`}>{children}</div>
 
-export function OptionsPanel({ onClose, isOwner, game, chord, video, sound, controls, dev, initial = 'game', leave }: {
+export function OptionsPanel({ onClose, isOwner, game, chord, video, sound, controls, dev, initial = 'game', leave, exit }: {
   onClose: () => void
   /**
    * The keeper of the realm (`/api/owner`). Gates the Dev TAB. ⚠ This flag hides the DOOR; the dev
@@ -66,6 +66,8 @@ export function OptionsPanel({ onClose, isOwner, game, chord, video, sound, cont
   initial?: OptionsTab
   /** replaces The Room + All games (the open world puts its Keepers list there, Alex 11-19) */
   leave?: React.ReactNode
+  /** BETA M263: the row DIRECTLY under Resume (the open world's 'Exit game' to the landing page) */
+  exit?: React.ReactNode
 }) {
   const [tab, setTab] = useState<OptionsTab>(initial)
   const tabs: [OptionsTab, string][] = [['game', 'Game'], ['video', 'Video'], ['sound', 'Sound'], ['controls', 'Controls']]
@@ -83,6 +85,7 @@ export function OptionsPanel({ onClose, isOwner, game, chord, video, sound, cont
         {/* Where you leave from. Both worlds autosave on every change, so a hard nav out never
             loses progress. */}
         <OptionRow onClick={onClose} label="▶ Resume" tail="esc" />
+        {exit}
         {game}
         {leave ?? (<>
           <OptionRow href="/room?wall=0" label="⌂ The Room" tail="leave" />
