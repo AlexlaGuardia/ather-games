@@ -740,7 +740,7 @@ cmd_status() {
     fi
   fi
   echo "--- memory ---"
-  echo "  $(mem_avail_mb) MB available, $(mem_pending_mb) MB reserved by running jobs (peaks: build/sweep 2800, dev server 2200, tsc 1900, browser 1500; +${MEM_FLOOR} floor)"
+  echo "  $(mem_avail_mb) MB available, $(mem_pending_mb) MB reserved by running jobs (peaks: build/sweep 2800, dev server 2200, tsc 1900, browser 1500, blender 1200; +${MEM_FLOOR} floor)"
   echo "--- build lock ---"
   if [ -d "$LOCKDIR" ]; then
     echo "  HELD — $(lock_owner_info | tr '\n' ' ')  age=$(lock_age)s"
