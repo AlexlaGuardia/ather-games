@@ -899,10 +899,27 @@ export const VOLTARI_AWAKENED: Readonly<Record<string, SpiritLook>> = {
   fulvex: voltariAw('fulvex', '#cfe8ff', 0.9844, 3.291, 4.752, { c: [0.03, 3.71, 0.17], r: 1.94, min: [-1.09, 2.55, -1.06], max: [1.16, 4.87, 1.4] }),
   voltareth: voltariAw('voltareth', '#eef6ff', 0.6775, 3.375, 4.593, { c: [0, 3.73, -0.01], r: 1.51, min: [-0.9, 2.74, -0.89], max: [0.9, 4.71, 0.86] }),
 }
+// M244 sheet 23 (play 11-28): OBSIDARI's four (Earth), owner preview, HOVERERS like her (docs/looks/m244-obsidari-2026-11-28): sheet 22's route on the
+// live Obsidari's sculpt re-shaped by name (sculpt_obsaw.py) on the Hovari 24-bone hover rig (rig_hov.py via rig_obsaw.py), hanging at the line's height
+// (HOVER x 3.75 / her grow). 'aura' = her motif as ENERGY (M250): Geothar's obsidian armour shards + green gems, Obsidaya's cradle of rings + back
+// crystals, Obsidis's prism wings (on the wing bones), Obsidmyr's floating gem crown. Geothar / Obsidaya / Obsidmyr's art stands or sits: they hover here.
+export const OBSIDARI_AW_GROW: Readonly<Record<string, number>> = { geothar: 4.9, obsidaya: 4.6, obsidis: 4.4, obsidmyr: 4.5 }
+const obsidariAw = (name: string, aura: string, glbLen: number, low: number, top: number, cull: Cull): SpiritLook => {
+  const b = SECOND_FORMS.hummingbird!.earth!, base = SPIRIT_RIGS.hummingbird!, h = base.h * OBSIDARI_AW_GROW[name]
+  return { ...b, name, url: `/open/spirits/${name}-rigged.glb`, h, trot: grownTrot(base.trot, base.h, h), rig: { ...b.rig!, glbLen, hover: { ...b.rig!.hover!, low, top }, cull },
+    glow: { part: 'aura', emissive: aura, lo: 0.45, hi: 0.9, hz: 0.4, energy: true } }
+}
+export const OBSIDARI_AWAKENED: Readonly<Record<string, SpiritLook>> = {
+  geothar: obsidariAw('geothar', '#7dffa8', 0.8207, 2.914, 4.258, { c: [0.05, 3.32, 0.18], r: 1.64, min: [-0.86, 2.27, -0.84], max: [0.95, 4.38, 1.2] }),
+  obsidaya: obsidariAw('obsidaya', '#b4f090', 1.2887, 2.757, 4.545, { c: [-0, 3.34, -0.05], r: 1.97, min: [-0.95, 1.99, -1.29], max: [0.95, 4.69, 1.18] }),
+  obsidis: obsidariAw('obsidis', '#f2e6ff', 0.9104, 3.394, 4.715, { c: [0.03, 3.76, 0.17], r: 1.77, min: [-0.98, 2.68, -0.96], max: [1.05, 4.83, 1.29] }),
+  obsidmyr: obsidariAw('obsidmyr', '#d8ffb0', 0.7417, 3.409, 4.954, { c: [0.03, 3.93, 0.17], r: 1.61, min: [-0.8, 2.79, -0.78], max: [0.85, 5.07, 1.12] }),
+}
 /** by look name (spirit.ts AWAKENED_NAMES, lower-cased) */
 export const AWAKENED_FORMS: Readonly<Record<string, SpiritLook>> = {
   ...LUMARI_AWAKENED,   // M244 sheet 19: Lumari's four (above)
   ...VOLTARI_AWAKENED,   // M244 sheet 22: Voltari's four (above)
+  ...OBSIDARI_AWAKENED,   // M244 sheet 23: Obsidari's four (above)
   ...CROAK_AWAKENED,   // M244 sheet 9: Croakarc's four (above, by croakarc())
   ...CROAKARA_AWAKENED,   // M244 sheet 11: Croakara's four (above)
   ...CROAKORE_AWAKENED,   // M244 sheet 12: Croakore's four (above)

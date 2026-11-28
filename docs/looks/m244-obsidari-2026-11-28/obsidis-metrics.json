@@ -1,0 +1,165 @@
+{
+ "bones": 24,
+ "glb_bytes": 326440,
+ "tris": {
+  "body": 4560,
+  "eyes": 970,
+  "shimmer": 144
+ },
+ "unit_m": 0.219,
+ "hover_m": 0.7670454545454545,
+ "beak_tip_to_tail_tip_m": 0.369,
+ "idle": {
+  "dur_s": 2.4,
+  "lowest_m": 0.743,
+  "top_m": 1.031,
+  "edge_stretch_p99": 1.29,
+  "edge_stretch_max": 3.1,
+  "worst_edge_at": [
+   "chest",
+   0.18,
+   0.69,
+   -0.06
+  ],
+  "span_m": 0.367,
+  "length_m": 0.33
+ },
+ "walk": {
+  "dur_s": 0.72,
+  "lowest_m": 0.78,
+  "top_m": 1.029,
+  "edge_stretch_p99": 1.21,
+  "edge_stretch_max": 2.94,
+  "worst_edge_at": [
+   "chest",
+   0.18,
+   0.69,
+   -0.06
+  ],
+  "span_m": 0.365,
+  "length_m": 0.367,
+  "stride_m": 0.576,
+  "plays_1to1_at_mps": 0.8,
+  "beats_per_cycle": 6,
+  "wing_hz_at_1to1": 8.3,
+  "cadence_at_mps": {
+   "0.55": 0.95,
+   "1.15": 2.0,
+   "1.92": 3.33,
+   "2.8": 4.86,
+   "4.2": 7.29,
+   "6.5": 11.28
+  }
+ },
+ "run": {
+  "dur_s": 0.48,
+  "lowest_m": 0.785,
+  "top_m": 0.99,
+  "edge_stretch_p99": 1.51,
+  "edge_stretch_max": 3.36,
+  "worst_edge_at": [
+   "head",
+   0.03,
+   0.71,
+   0.19
+  ],
+  "span_m": 0.361,
+  "length_m": 0.371,
+  "stride_m": 1.92,
+  "plays_1to1_at_mps": 4.0,
+  "beats_per_cycle": 5,
+  "wing_hz_at_1to1": 10.4,
+  "cadence_at_mps": {
+   "0.55": 0.29,
+   "1.15": 0.6,
+   "1.92": 1.0,
+   "2.8": 1.46,
+   "4.2": 2.19,
+   "6.5": 3.39
+  }
+ },
+ "sit": {
+  "dur_s": 3.0,
+  "lowest_m": 0.657,
+  "top_m": 0.927,
+  "edge_stretch_p99": 1.34,
+  "edge_stretch_max": 3.52,
+  "worst_edge_at": [
+   "chest",
+   0.18,
+   0.69,
+   -0.06
+  ],
+  "span_m": 0.365,
+  "length_m": 0.309
+ },
+ "lie": {
+  "dur_s": 4.4,
+  "lowest_m": 0.614,
+  "top_m": 0.88,
+  "edge_stretch_p99": 1.65,
+  "edge_stretch_max": 5.35,
+  "worst_edge_at": [
+   "chest",
+   0.18,
+   0.69,
+   -0.06
+  ],
+  "span_m": 0.18,
+  "length_m": 0.298
+ },
+ "glance": {
+  "dur_s": 1.92,
+  "lowest_m": 0.743,
+  "top_m": 1.031,
+  "edge_stretch_p99": 1.38,
+  "edge_stretch_max": 3.34,
+  "worst_edge_at": [
+   "chest",
+   0.18,
+   0.69,
+   -0.06
+  ],
+  "span_m": 0.367,
+  "length_m": 0.339
+ },
+ "form": "obsidis",
+ "grow": 4.4,
+ "body_mean_top": 1.106,
+ "hover_low": 3.394,
+ "hover_top": 4.715,
+ "all_lowest_with_aura_glb": 2.802,
+ "glb_long": 0.9104,
+ "body_verts": 2978,
+ "aura_tris": 640,
+ "extent_lo": [
+  -0.862,
+  2.802,
+  -0.844
+ ],
+ "extent_hi": [
+  0.931,
+  4.715,
+  1.175
+ ],
+ "cull": {
+  "c": [
+   0.03,
+   3.76,
+   0.17
+  ],
+  "r": 1.77,
+  "min": [
+   -0.98,
+   2.68,
+   -0.96
+  ],
+  "max": [
+   1.05,
+   4.83,
+   1.29
+  ]
+ },
+ "dive": 0,
+ "head_below_tail": false
+}
