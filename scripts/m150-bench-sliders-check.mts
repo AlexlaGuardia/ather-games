@@ -190,7 +190,7 @@ async function twins() {
   const seq = (fx.ev ?? []).map((e: any) => e.side).join(''), tm: number[] = fx.times ?? [], gaps = tm.slice(1).map((t, i) => t - tm[i])
   const meanGap = gaps.length ? gaps.reduce((x: number, y: number) => x + y, 0) / gaps.length : 0
   say(!fx.none && seq.length >= 6 && !/ll|rr/.test(seq) && !/ll|rr/.test(fx.hands ?? 'll'), `twins fire: rounds alternate guns (kicks ${seq}, rounds ${fx.hands}; ${fx.frames} frames, ${fx.vis})`)
-  say(fx.both === 0 && fx.rig < 1e-6 && seq.length >= 6 && (fx.ev ?? []).every((e: any) => !e.okUp && e.k > e.ok && e.flash > e.oflash), `twins fire: each gun kicks + flashes ONLY on its own shot (both-at-once ${fx.both}, whole-rig kick ${fx.rig}, ${seq.length} shots)`)
+  say(fx.both === 0 && fx.rig < 1e-6 && seq.length >= 6 && (fx.ev ?? []).every((e: any) => !e.okUp && e.k > e.ok && e.flash > e.oflash), `twins fire: each gun kicks + flashes ONLY on its own shot (both-at-once ${fx.both}, whole-rig kick ${fx.rig}, ${seq.length} shots; ${(fx.ev ?? []).map((e: any) => `${e.side} k${e.k.toFixed(2)}/${e.ok.toFixed(2)} f${e.flash}/${e.oflash}${e.okUp ? ' UP' : ''}`).join(' ')})`)
   say(!!fx.mz && fx.mz.left[0] < fx.mz.right[0] - 0.05, `twins fire: the flashes sit at two muzzles, left of screen and right (${JSON.stringify(fx.mz)})`)
   say(Math.abs(meanGap - fx.fireCd) < fx.fireCd * 0.25, `twins fire: one fire interval between consecutive shots of EITHER gun (mean ${meanGap.toFixed(3)} s on the preview clock, interval ${fx.fireCd} s; ${gaps.map(g => g.toFixed(2)).join(' ')})`)
   say(Math.abs(fx.dps - dps0) < 1e-6 && dps0 > 0, `twins fire: DPS read-out unchanged (${dps0.toFixed(1)} -> ${fx.dps.toFixed(1)})`)
