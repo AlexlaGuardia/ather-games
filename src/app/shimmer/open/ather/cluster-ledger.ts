@@ -140,7 +140,8 @@ export function intoSpread(s: SpreadState, m: SpreadMap, l: ClusterLedger, seaso
   return { s: { ...s, at, clean: [...new Set([...s.clean, ...added])].filter(id => !drop.has(id)).sort() }, m: m1, added, retaken, fell }
 }
 
-const shape = (x: LedgerInfect) => JSON.stringify({ ...x, active: x.active ? { ...x.active, online: 0 } : null })
+/** a place's state (which is held, saved, lost); the clocks (`next`, `online`) move on their own every tick and are merged by max */
+const shape = (x: LedgerInfect) => JSON.stringify({ season: x.season, active: x.active ? { ...x.active, online: 0 } : null, saved: x.saved, lost: x.lost })
 
 /** the higher clue count (and `assigned` never under `told`, as parseInfection keeps it); s2: the cluster's infection state. `sent` =
  *  what this save sent with the request (her save moved since = her newer step is kept, merged as in the cluster). Same object
@@ -151,10 +152,10 @@ export function intoInfection(inf: Infection, l: ClusterLedger, sent?: LedgerInf
   if (!rec || rec.season !== inf.season) return out
   const own = infectOf(inf)
   const t: LedgerInfect = sent && shape(sent) === shape(own)
-    ? { ...rec, active: rec.active ? { ...rec.active, online: Math.max(rec.active.online, own.active?.id === rec.active.id ? own.active.online : 0) } : null }
+    ? { ...rec, next: own.next === null ? rec.next : rec.next === null ? own.next : Math.max(rec.next, own.next), active: rec.active ? { ...rec.active, online: Math.max(rec.active.online, own.active?.id === rec.active.id ? own.active.online : 0) } : null }
     : mergeInfect(rec, own, false)!
   // the record already holds what she sent: adopting it wholesale is the JOIN rule landing; only `online` she ran since is kept
-  if (shape(t) === shape(own) && (t.active?.online ?? 0) === (own.active?.online ?? 0)) return out
+  if (shape(t) === shape(own) && t.next === own.next && (t.active?.online ?? 0) === (own.active?.online ?? 0)) return out
   const was = inf.active
   const active = t.active ? { ...t.active, sent: was && was.id === t.active.id ? was.sent : [] } : null
   const assigned = was?.id === active?.id ? out.assigned : Math.max(out.told, active?.clue ?? 0)

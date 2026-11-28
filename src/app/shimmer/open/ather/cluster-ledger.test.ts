@@ -102,6 +102,10 @@ const act = (id: string, at: number, online = 0, clue = 1) => ({ id, at, online,
   ok(got.active?.id === 's3-3' && got.saved.join() === 's1-1,s2-2' && !got.lost.length && got.next === 9000, '★ s2: B adopts the cluster\'s one state (unchanged since she sent = the JOIN result lands)')
   ok(JSON.stringify(got.active?.sent) === '[]' && got.assigned === 3, 's2: a place newly held here pings for her (own sent), its clue assigned')
   ok(intoInfection(got, l, infectOf(got)) === got, 's2: nothing new: the same object back')
+  // her own clock moved while the request was out (step set `next` on its first tick): still the JOIN result, next = the later
+  const ticked = { ...mine, next: 12000 }
+  const gt = intoInfection(ticked, l, infectOf(mine))
+  ok(gt.active?.id === 's3-3' && !gt.lost.length && gt.next === 12000, `★ s2: a clock that moved during the request is not a step: the JOIN result still lands (prod 11-28) (${JSON.stringify(infectOf(gt))})`)
   // her save moved while the request was out (she lost s3-3 just now): her newer step is kept, never undone
   const moved = { ...got, active: null, lost: ['s3-3'] }
   const kept = intoInfection(moved, l, infectOf(got))
