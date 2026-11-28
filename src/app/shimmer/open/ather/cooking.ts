@@ -56,11 +56,24 @@ export interface GrillDef extends FoodDef { in: readonly { id: string; n: number
 export const FIERY_SPICE = 'fiery_fuli_powder'
 export const MOONBERRY = 'moonberry'
 export const MOONBERRY_BOND = 3
+/** ★ BETA M261 (Alex 11-28, world/cuisine.md › THE WILDS FRUIT ROSTER, locked): the four Wilds fruits. Fruit goes into a
+ *  cooking recipe, or is fed RAW to a keeper's own spirit for a little bond (spirit-dishes.ts RAW_FRUIT_BOND); a cooked dish
+ *  gives more. Each fruit grills into Grilled Rinn for the same "little more bond" Moonberry's dish gives (alchemy.md). */
+export const SUNFRUIT = 'sunfruit', STONEMELON = 'stonemelon', GREENSCALE_FRUIT = 'greenscale'
+export const FRUITS: readonly string[] = [SUNFRUIT, MOONBERRY, STONEMELON, GREENSCALE_FRUIT]
+export const isFruit = (id: string | null | undefined): id is string => !!id && FRUITS.includes(id)
+/** a fruit's bond in a dish, on top of the dish's own (one dial for all four, = Moonberry's) */
+export const FRUIT_DISH_BOND = MOONBERRY_BOND
 const GRILL_BASE = [{ id: 'shimmerscale', n: 1 }, { id: 'aqual_sauce', n: 1 }]
+/** M261: Grilled Rinn with a fruit (placeholder names composed of canon names, for @lark, like the Moonberry one) */
+const fruitGrill = (id: string, name: string): GrillDef => ({ name: `Grilled Rinn with ${name}`, blurb: `Grilled Rinn with Aqual Sauce and ${name}. Water, and a little more bond. ${FEED}`, in: [...GRILL_BASE, { id, n: 1 }], steep: ['water', 'water', 'water'], bond: 4 + FRUIT_DISH_BOND })
 export const GRILLED: Readonly<Record<string, GrillDef>> = {
   grilled_rinn: { name: 'Grilled Rinn with Aqual Sauce', blurb: `A Shimmerscale grilled with Aqual Sauce. Water for a spirit. ${FEED}`, in: GRILL_BASE, steep: ['water', 'water', 'water'], bond: 4 },
   grilled_rinn_spicy: { name: 'Spicy Grilled Rinn', blurb: `Grilled Rinn with Aqual Sauce and a Firewort kick: Water, and a touch of Mana. ${FEED}`, in: [...GRILL_BASE, { id: FIERY_SPICE, n: 1 }], steep: ['water', 'water', 'water', 'mana'], bond: 4 },
   grilled_rinn_moonberry: { name: 'Grilled Rinn with Moonberry', blurb: `Grilled Rinn with Aqual Sauce and Moonberry. Water, and a little more bond. ${FEED}`, in: [...GRILL_BASE, { id: MOONBERRY, n: 1 }], steep: ['water', 'water', 'water'], bond: 4 + MOONBERRY_BOND },
+  grilled_rinn_sunfruit: fruitGrill(SUNFRUIT, 'Sunfruit'),
+  grilled_rinn_stonemelon: fruitGrill(STONEMELON, 'Stonemelon'),
+  grilled_rinn_greenscale: fruitGrill(GREENSCALE_FRUIT, 'Greenscale'),
 }
 
 /** BETA M206 (world, Alex 11-26): THE RINNSHOP'S FILET TAB prepares a caught rinn. Jin's pick of the Ather's own roster

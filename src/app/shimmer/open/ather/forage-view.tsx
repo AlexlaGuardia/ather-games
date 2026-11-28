@@ -4,7 +4,7 @@
 // changes when it is picked: the blue berries on it. A Firewort spot is a small code-drawn clump of red-orange herb that shows
 // a cut stub once picked. Blockout looks (Alex judges later).
 import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
-import { loadPicks, savePicks, pickSpot, isPicked, prunePicks, type ForageSpot, type Picks } from './forage'
+import { loadPicks, savePicks, pickSpot, isPicked, prunePicks, SUNFRUIT_BUSH_K, type ForageSpot, type Picks } from './forage'
 import { getInv, setInv } from '../shared/bag'
 import { give, itemDef } from '../shared/inventory'
 import { hudSay } from '../shared/hud-say'
@@ -31,13 +31,34 @@ export function pickForage(s: ForageSpot, now = Date.now()): { id: string; n: nu
   return got
 }
 /** the prompt over an unpicked spot (TODO @lark: plain functional label) */
-export const foragePrompt = (s: ForageSpot) => `E · pick ${s.kind === 'moonberry' ? 'Moonberry' : 'Firewort'}`
+const FORAGE_NAME: Readonly<Record<ForageSpot['kind'], string>> = { moonberry: 'Moonberry', firewort: 'Firewort', sunfruit: 'Sunfruit', stonemelon: 'Stonemelon' }
+export const foragePrompt = (s: ForageSpot) => `E · pick ${FORAGE_NAME[s.kind]}`
 /** the woodland bushes as scenery pieces (the model draws them; never solid) */
 export const bushProps = (spots: readonly ForageSpot[]): Prop[] =>
-  spots.filter(s => s.kind === 'moonberry' && s.id.startsWith('fm:')).map(s => ({ id: s.id, k: 'bush:moonberry-bush', x: s.x, z: s.z, q: (s.x * 7.3 + s.z * 3.1) % 4, s: 1 }) as Prop)
+  spots.filter(s => (s.kind === 'moonberry' && s.id.startsWith('fm:')) || (s.kind === 'sunfruit' && s.id.startsWith('fu:')))   // M261: + wild sunfruit bushes
+    .map(s => ({ id: s.id, k: s.kind === 'sunfruit' ? SUNFRUIT_BUSH_K : 'bush:moonberry-bush', x: s.x, z: s.z, q: (s.x * 7.3 + s.z * 3.1) % 4, s: 1 }) as Prop)
 
 function useNow(ms: number) { const [n, setN] = useState(() => Date.now()); useEffect(() => { const t = setInterval(() => setN(Date.now()), ms); return () => clearInterval(t) }, [ms]); return n }
 const BERRY: readonly (readonly [number, number, number])[] = [[0.32, 0.42, 0.22], [-0.28, 0.48, 0.25], [0.1, 0.58, -0.3], [-0.2, 0.35, -0.38], [0.4, 0.3, -0.12], [-0.42, 0.3, 0.02], [0.05, 0.62, 0.1]]
+/** M261: the sunfruit bush's golden fruit (the bush model is 0.95 tall) */
+const SUN: readonly (readonly [number, number, number])[] = [[0.3, 0.72, 0.18], [-0.26, 0.78, -0.12], [0.06, 0.88, -0.28], [-0.1, 0.66, 0.34]]
+/** ★ M261: THE STONEMELON PATCH, code-built in the house style of the M241 bushes (flat-shaded primitives, Lambert, a soft
+ *  emissive): a low mat of broad dusty leaves on the ground with a short vine, and the melon(s) sitting in it. Picked = the
+ *  leaves stay, the melons are gone until it grows back. Placeholder look (Alex judges later). */
+const MELON_LEAF: readonly (readonly [number, number, number])[] = [[0.42, 0.06, 0.1], [-0.36, 0.05, 0.28], [0.05, 0.07, -0.44], [-0.3, 0.06, -0.3], [0.28, 0.05, 0.42], [0.55, 0.04, -0.3]]
+const MELONS: readonly (readonly [number, number, number, number])[] = [[0.05, 0.2, 0.02, 0.26], [-0.42, 0.14, -0.02, 0.18]]
+function StonemelonPatch({ picked }: { picked: boolean }) {
+  return (
+    <group>
+      {MELON_LEAF.map(([x, y, z], i) => <mesh key={i} position={[x, y, z]} rotation={[0, i * 1.1, 0]} scale={[1, 0.28, 0.8]}><sphereGeometry args={[0.24, 6, 4]} /><meshLambertMaterial color={i % 2 ? '#5d7a3e' : '#4c6a33'} emissive="#16220c" /></mesh>)}
+      <mesh position={[0.1, 0.05, 0.12]} rotation={[0, 0.7, Math.PI / 2]}><cylinderGeometry args={[0.025, 0.025, 0.9, 5]} /><meshLambertMaterial color="#6b5a2a" /></mesh>
+      {!picked && MELONS.map(([x, y, z, r], i) => (
+        <group key={i} position={[x, y, z]} rotation={[0, i * 0.9, 0]}>
+          <mesh scale={[1.15, 0.85, 1]}><icosahedronGeometry args={[r, 1]} /><meshLambertMaterial color="#76805c" emissive="#1e2416" flatShading /></mesh>
+          <mesh scale={[1.17, 0.87, 0.5]}><icosahedronGeometry args={[r, 1]} /><meshLambertMaterial color="#959d78" emissive="#1e2416" flatShading /></mesh>
+        </group>))}
+    </group>)
+}
 
 /** Berries on the unpicked bushes, Firewort clumps (or stubs) — only the spots within `r` m of the keeper. */
 export function ForageView({ spots, ground, focus, r = 70 }: { spots: readonly ForageSpot[]; ground: (x: number, z: number) => number; focus: React.MutableRefObject<{ x: number; z: number }>; r?: number }) {
@@ -49,6 +70,11 @@ export function ForageView({ spots, ground, focus, r = 70 }: { spots: readonly F
       {near.map(s => {
         const y = ground(s.x, s.z); if (!Number.isFinite(y)) return null
         const picked = isPicked(p, s.id, now)
+        if (s.kind === 'stonemelon') return <group key={s.id} position={[s.x, y, s.z]} userData={{ forage: s.id, picked }}><StonemelonPatch picked={picked} /></group>   // M261
+        if (s.kind === 'sunfruit') return picked ? null : (   // M261: the golden fruit on a wild sunfruit bush
+          <group key={s.id} position={[s.x, y, s.z]} userData={{ forage: s.id }}>
+            {SUN.map(([x, yy, z], i) => <mesh key={i} position={[x, yy, z]}><sphereGeometry args={[0.09, 7, 6]} /><meshLambertMaterial color="#f0c94a" emissive="#8a5f10" /></mesh>)}
+          </group>)
         if (s.kind === 'moonberry') return picked ? null : (
           <group key={s.id} position={[s.x, y, s.z]} userData={{ forage: s.id }}>
             {BERRY.map(([x, yy, z], i) => <mesh key={i} position={[x, yy, z]}><sphereGeometry args={[0.055, 6, 5]} /><meshLambertMaterial color="#4f7fe0" emissive="#1d3a8a" /></mesh>)}

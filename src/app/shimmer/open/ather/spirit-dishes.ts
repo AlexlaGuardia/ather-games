@@ -14,7 +14,7 @@
 // ★ PURE: no React, no storage. Run: npx tsx src/app/shimmer/open/ather/spirit-dishes.test.ts
 import type { Species } from '../../spirits/spirit'
 import type { FormElement, StatOf } from '../../spirits/second-form-gate'
-import { DISHES, GRILLED } from './cooking'
+import { DISHES, GRILLED, FRUITS, isFruit } from './cooking'
 import { elementOfMeal, feedMeals, mealsOf, BAR_SLOTS } from './infusions'
 import type { Pot } from './spirit-seeds'
 
@@ -24,19 +24,24 @@ export const BOND_MAX = 255
 export const BOND_DAY_CAP = 12
 /** an element meal's bond (a Shimmerscale + an infusion) */
 export const MEAL_BOND = 2
+/** ★ M261 (Alex 11-28, cuisine.md › THE WILDS FRUIT ROSTER): a RAW fruit fed to her by hand gives a LITTLE bond, about a third
+ *  of a cooked dish's (Grilled Rinn 4, a fruit dish 7), under the same BOND_DAY_CAP. One dial (Jin's; feel: Alex). */
+export const RAW_FRUIT_BOND = 1
 
-export interface SpiritDish { steep: readonly FormElement[]; bond: number }
+/** `raw` (M261) = a raw fruit: bond only, and it is not a meal (Pot.mealsEaten counts cooked food only) */
+export interface SpiritDish { steep: readonly FormElement[]; bond: number; raw?: true }
 /** what a bag item gives a spirit when fed, or null = not a spirit dish */
 export function dishOf(id: string | null | undefined): SpiritDish | null {
   if (!id) return null
   if (Object.prototype.hasOwnProperty.call(DISHES, id)) return { steep: [], bond: DISHES[id].bond }
   if (Object.prototype.hasOwnProperty.call(GRILLED, id)) return { steep: GRILLED[id].steep, bond: GRILLED[id].bond }
+  if (isFruit(id)) return { steep: [], bond: RAW_FRUIT_BOND, raw: true }   // M261: a raw fruit
   const el = elementOfMeal(id)
   return el ? { steep: [el], bond: MEAL_BOND } : null
 }
 export const isSpiritDish = (id: string | null | undefined): id is string => !!dishOf(id)
 /** every spirit dish id, in the order her panel lists them: the grill, the meals, then the roasts */
-export const SPIRIT_DISH_IDS: readonly string[] = [...Object.keys(GRILLED), ...['mana', 'storm', 'earth', 'water'].map(el => `${el}_meal`), ...Object.keys(DISHES)]
+export const SPIRIT_DISH_IDS: readonly string[] = [...Object.keys(GRILLED), ...['mana', 'storm', 'earth', 'water'].map(el => `${el}_meal`), ...Object.keys(DISHES), ...FRUITS]
 
 /** M244: her lifetime meals eaten (Pot.mealsEaten; unset or bad = 0). Hidden: a future awakening feat's condition. */
 export const mealsEatenOf = (p: Pot | undefined) => Math.max(0, Math.floor(Number(p?.mealsEaten) || 0))
@@ -65,7 +70,7 @@ export function feedDish(pot: Pot, sp: Species, id: string, statOf: StatOf, day:
     next = r.pot; evolved = r.evolved; formName = r.formName
   }
   if (bond > 0) next = { ...next, bond: bondOf(pot) + bond, bondDay: day, bondToday: bondToday(pot, day) + bond }
-  next = { ...next, mealsEaten: mealsEatenOf(pot) + 1 }   // M244: she ate it (meal, dish or snack)
+  if (!d.raw) next = { ...next, mealsEaten: mealsEatenOf(pot) + 1 }   // M244: she ate it (meal, dish or snack); M261: a raw fruit is not a meal
   return { ok: true, pot: next, steep, bond, evolved, formName, locked: mealsOf(next).length >= BAR_SLOTS, snack: room <= 0 }
 }
 

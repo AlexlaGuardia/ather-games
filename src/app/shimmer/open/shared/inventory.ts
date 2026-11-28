@@ -14,7 +14,7 @@ import { NYX_RINN } from '../continent/rinning-nyx'
 import { keeperKey } from '@/lib/keeper-local'
 import { FURNITURE, KEEPSTONES } from '../ather/furniture'
 import { SEED_IDS, SEED_NAME, SEED_BLURB, seedIcon } from '../ather/seed-items'
-import { MEATS, DISHES, FILLETS, SCALES, SCALES_DEF, STAPLES, GRILLED, MOONBERRY } from '../ather/cooking'
+import { MEATS, DISHES, FILLETS, SCALES, SCALES_DEF, STAPLES, GRILLED, MOONBERRY, SUNFRUIT, STONEMELON } from '../ather/cooking'
 import { ELEMENTS, INFUSION, LEGACY_SPICE, mealId, MEAL_UI, SPICE_MIXES } from '../ather/infusions'   // M204 + M207; M234 s2 spice mixes
 import { renameRetired } from '../ather/farming'   // M204 s3: retired crops
 import { POTIONS } from '../ather/alchemy'
@@ -181,6 +181,10 @@ OPEN_ITEMS[INFUSION.water.id].blurb = `Made at the ${ALC_STATIONS[INFUSION.water
 for (const [id, d] of Object.entries(GRILLED)) { OPEN_ITEMS[id] = { name: d.name, blurb: d.blurb, icon: '/open/icons/meal-water.svg', stack: 20, kind: 'material' }; ITEM_GROUP[id] = 'cooking' }
 for (const m of SPICE_MIXES) { OPEN_ITEMS[m.id] = { name: m.name, blurb: `Made at the ${ALC_STATIONS[m.at].name}. Grill it into a Grilled Rinn with Aqual Sauce at the hearth for the spicy kick.`, icon: '/open/icons/violet-crystal.svg', stack: 99, kind: 'material' }; ITEM_GROUP[m.id] = 'cooking' }
 OPEN_ITEMS[MOONBERRY] = { name: 'Moonberry', blurb: 'A cool blue berry. Grilled into a dish, it gives a spirit a little more bond.', icon: '/open/icons/moonberry.svg', stack: 99, kind: 'material' }; ITEM_GROUP[MOONBERRY] = 'cooking'
+// M261 (cuisine.md › THE WILDS FRUIT ROSTER): the other two Wilds fruits (canon names + looks: Sunfruit "a warm golden fruit that
+//    glows faintly", Stonemelon "a dense melon with a tough rind"). Code-drawn placeholder icons; blurbs = placeholders for @lark.
+OPEN_ITEMS[SUNFRUIT] = { name: 'Sunfruit', blurb: 'A warm golden fruit that glows faintly. Feed it to a spirit, or grill it into a dish.', icon: '/open/icons/sunfruit.svg', stack: 99, kind: 'material' }; ITEM_GROUP[SUNFRUIT] = 'cooking'
+OPEN_ITEMS[STONEMELON] = { name: 'Stonemelon', blurb: 'A dense melon with a tough rind. Feed it to a spirit, or grill it into a dish.', icon: '/open/icons/stonemelon.svg', stack: 99, kind: 'material' }; ITEM_GROUP[STONEMELON] = 'cooking'
 // POTIONS (2026-11-17, ather/alchemy.ts): canon's brews the open world can reach, boiled in the alchemy room's cauldron; held and
 //    clicked to drink (ather/page.tsx). Icons: tools/art/potion_icons.py.
 for (const [id, p] of Object.entries(POTIONS)) { OPEN_ITEMS[id] = { name: p.name, blurb: p.blurb, icon: `/open/icons/${id.replace(/_/g, '-')}.svg`, stack: 20, kind: 'material' }; ITEM_GROUP[id] = 'alchemy' }

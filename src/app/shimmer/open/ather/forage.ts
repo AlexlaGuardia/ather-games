@@ -11,11 +11,20 @@
 // PURE but for the guarded localStorage load/save. Numbers are dials (Jin's; feel: Alex).
 import { keeperKey } from '@/lib/keeper-local'
 import { GAME_DAY_MS } from './nodes'
-import { MOONBERRY } from './cooking'
+import { MOONBERRY, SUNFRUIT, STONEMELON } from './cooking'
 import type { Zone } from './forestry'
 import { cropId, seedId } from './farming'
 
-export type ForageKind = 'moonberry' | 'firewort'
+// ★ BETA M261 (Alex 11-28, world/cuisine.md › THE WILDS FRUIT ROSTER, locked): the four Wilds fruits by their ruled ground.
+//   Ground -> this season's zones (zone borders + which zone reads as which ground = Jin's, shimmer-geography.md):
+//   · SUNFRUIT  meadow + basin   -> Spirit Meadows + Mana Springs (the low ground where mana pools: the basin of the herb
+//     table, where Violetbloom's "air standing" ground is). Wild sunfruit bushes (the sunfruit-bush model).
+//   · MOONBERRY woodland + shore -> Twilight Thicket + Wooded Trails (M241) + the SHORE: any land within a few metres of open
+//     water, found per square by `shoreSpots` (the zone layer has no shore zone; the water is the shore).
+//   · STONEMELON highland         -> Wooded Trails (the Spine's foothills: the build's highland, as infusions.ts reads it for
+//     Stormgrass "unbroken sky"). A code-drawn melon patch (forage-view.tsx).
+//   · GREENSCALE: the Tensacia's fruit (forestry.ts, M135), with its logs where Alex places a Tensacia; not a forage spot.
+export type ForageKind = 'moonberry' | 'firewort' | 'sunfruit' | 'stonemelon'
 export interface ForageSpot { id: string; kind: ForageKind; x: number; z: number }
 export type Picks = Readonly<Record<string, number>>
 
@@ -23,6 +32,8 @@ export type Picks = Readonly<Record<string, number>>
 export const FORAGE_GIVES: Readonly<Record<ForageKind, readonly { id: string; n: number }[]>> = {
   moonberry: [{ id: MOONBERRY, n: 2 }],
   firewort: [{ id: cropId('firewort'), n: 1 }, { id: seedId('firewort'), n: 1 }],
+  sunfruit: [{ id: SUNFRUIT, n: 2 }],
+  stonemelon: [{ id: STONEMELON, n: 1 }],
 }
 /** How long a picked spot takes to grow back (one game day). */
 export const FORAGE_REGROW_MS = GAME_DAY_MS
@@ -49,6 +60,12 @@ export const MOONBERRY_BUSH_K = 'bush:moonberry-bush'
 export const WOODLAND: readonly Zone[] = ['thicket', 'trails']
 /** Spots per square (each zone square is NODE_M on a side). */
 export const MOONBERRY_PER_SQUARE = 3
+/** M261: meadow + basin (Sunfruit), highland (Stonemelon) */
+export const SUNFRUIT_ZONES: readonly Zone[] = ['meadows', 'springs']
+export const HIGHLAND: readonly Zone[] = ['trails']
+export const SUNFRUIT_PER_SQUARE = 1, STONEMELON_PER_SQUARE = 2, SHORE_PER_SQUARE = 1
+/** the bush the sunfruit grows on (scenery.ts BUSHES) */
+export const SUNFRUIT_BUSH_K = 'bush:sunfruit-bush'
 export const FIREWORT_PER_EDGE = 3
 const NODE_M = 200, TILE_M = 1000, HALF = TILE_M / 2
 /** how far into the Scald from the shared edge Firewort grows (m) */
@@ -74,6 +91,10 @@ export function wildSpots(tiles: readonly IndexTile[], all: readonly IndexTile[]
     const zone = n.zone ?? 'meadows', x0 = t.tx * TILE_M - HALF + n.i * NODE_M, z0 = t.ty * TILE_M - HALF + n.j * NODE_M, base = `${t.name}:${n.i},${n.j}`
     if (WOODLAND.includes(zone)) for (let k = 0; k < MOONBERRY_PER_SQUARE; k++)
       out.push({ id: `fm:${base}:${k}`, kind: 'moonberry', x: x0 + 20 + h01(base, 2 * k) * (NODE_M - 40), z: z0 + 20 + h01(base, 2 * k + 1) * (NODE_M - 40) })
+    if (SUNFRUIT_ZONES.includes(zone)) for (let k = 0; k < SUNFRUIT_PER_SQUARE; k++)   // M261
+      out.push({ id: `fu:${base}:${k}`, kind: 'sunfruit', x: x0 + 20 + h01(base, 40 + 2 * k) * (NODE_M - 40), z: z0 + 20 + h01(base, 41 + 2 * k) * (NODE_M - 40) })
+    if (HIGHLAND.includes(zone)) for (let k = 0; k < STONEMELON_PER_SQUARE; k++)   // M261
+      out.push({ id: `fx:${base}:${k}`, kind: 'stonemelon', x: x0 + 20 + h01(base, 60 + 2 * k) * (NODE_M - 40), z: z0 + 20 + h01(base, 61 + 2 * k) * (NODE_M - 40) })
     if (zone !== 'arid') continue
     // the Scald's edge: each side that meets a green square grows a band of Firewort just inside the Scald
     const gi = t.tx * 5 + n.i, gj = t.ty * 5 + n.j
@@ -89,6 +110,27 @@ export function wildSpots(tiles: readonly IndexTile[], all: readonly IndexTile[]
         out.push({ id: `ff:${base}:${side}:${k}`, kind: 'firewort', x, z })
       }
     }
+  }
+  return out
+}
+/** ★ M261: SHORE Moonberry. Per square (every zone but the Scald + caverns), a grid of points on dry land with open water
+ *  within SHORE_M; up to SHORE_PER_SQUARE of them (picked by the seeded hash) grow a moonberry bush. `water(x, z)` = is that
+ *  point open water (the page passes the Wilds' biome). Deterministic for the same world. */
+export const SHORE_M = 6, SHORE_STEP = 25
+export function shoreSpots(tiles: readonly IndexTile[], water: (x: number, z: number) => boolean): ForageSpot[] {
+  const out: ForageSpot[] = []
+  for (const t of tiles) for (const n of t.nodes) {
+    const zone = n.zone ?? 'meadows'
+    if (zone === 'arid' || zone === 'caverns') continue
+    const x0 = t.tx * TILE_M - HALF + n.i * NODE_M, z0 = t.ty * TILE_M - HALF + n.j * NODE_M, base = `${t.name}:${n.i},${n.j}`
+    const cands: { x: number; z: number; r: number }[] = []
+    for (let a = SHORE_STEP / 2; a < NODE_M; a += SHORE_STEP) for (let b = SHORE_STEP / 2; b < NODE_M; b += SHORE_STEP) {
+      const x = x0 + a, z = z0 + b
+      if (water(x, z)) continue
+      if (water(x + SHORE_M, z) || water(x - SHORE_M, z) || water(x, z + SHORE_M) || water(x, z - SHORE_M)) cands.push({ x, z, r: h01(base, Math.round(a * 1000 + b)) })
+    }
+    cands.sort((p, q) => p.r - q.r)
+    cands.slice(0, SHORE_PER_SQUARE).forEach((c, k) => out.push({ id: `fm:${base}:s${k}`, kind: 'moonberry', x: c.x, z: c.z }))
   }
   return out
 }
