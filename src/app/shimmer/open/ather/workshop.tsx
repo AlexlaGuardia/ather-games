@@ -1975,7 +1975,11 @@ function BenchPanel({ room, onClose }: { room: Room; onClose: () => void }) {
   const store = <StorePanel r={r} pick={pick} narrow={narrow} width={lay.store} onClose={onClose} />
   return (
     <div data-station={r.kind} className="fixed inset-0 z-[60] bg-black/25 backdrop-blur-[3px] pointer-events-auto overflow-y-auto" onClick={onClose} onContextMenu={e => e.preventDefault()}
-      style={{ display: 'flex', flexDirection: narrow ? 'column' : 'row', alignItems: narrow ? 'center' : 'flex-start', justifyContent: 'center', gap: narrow ? 22 : GAP, padding: narrow ? '34px 0 24px' : `34px ${GUTTER}px 16px` }}>
+      style={{ display: 'flex', flexDirection: narrow ? 'column' : 'row', alignItems: narrow ? 'center' : 'flex-start',
+        // M261: on a phone the three panels are taller than the screen; plain 'center' spilled the Crafting panel (Done /
+        // Collect all) off the top where it can't be scrolled to. 'safe center' falls back to the start edge on overflow
+        // (a browser without it drops the value and gets flex-start: still reachable).
+        justifyContent: narrow ? 'safe center' : 'center', gap: narrow ? 22 : GAP, padding: narrow ? '34px 0 24px' : `34px ${GUTTER}px 16px` }}>
       {narrow ? <>{now}{work}{store}</> : (
         // M199 (Alex 11-26): wide before it scrolls. Store on the LEFT, the crafting centre (what is crafting now, over the
         // bench's tabs) on the RIGHT, side by side; every body is capped to the screen's height so the overlay itself never scrolls.
