@@ -89,7 +89,7 @@ async function run(PHONE: boolean) {
     for (let t = 0; t < 3; t++) {
       await p.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z, Math.PI / 4), TABLE.x + 1.6, TABLE.z + 1.6); await sleep(1800)
       await p.keyboard.press('e'); await sleep(1200)
-      if (await tapEl('[data-act="plan"]') && await poll(() => p.evaluate(() => (window as any).__build?.on() === true))) break
+      if (await poll(() => p.evaluate(() => (window as any).__build?.on() === true), 4000)) break   // M210 s1: E at the table lifts straight into the builder (was: the table panel, then PLAN)
     }
     await p.evaluate((x: number, z: number) => (window as any).__build.to(x, z, 0), X0 + 2, RZ); await sleep(500)
     return await p.evaluate(() => (window as any).__build?.on() === true)

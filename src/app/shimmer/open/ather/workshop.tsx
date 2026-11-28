@@ -47,7 +47,7 @@ import { stairBoxes, landingRails, stairCellSet, toggleStair, dirOfYaw, type Sta
 import { deckRect, planDecks, deckBoxes, supported as deckSupported, builtDeckCells, DECK_T, type Decks } from './plot-decks'
 import { colBoxes, toggleCol, colAt, paintColumn, colColour, colStandsOn, parseCol, COL_T, type Cols, trimmedRect, COL_CAP } from './plot-cols'
 import { FURNITURE, REFINE, STONE_REFINE, BENCH_JOBS, KEEPSTONES, isPiece, ALC_LIVE, WOOD_COLOR, type Job } from './furniture'
-import { buildCatalog, buildBoxes, opens, pieceSpan, type PieceBox } from './build-catalog'   // M169
+import { buildCatalog, buildBoxes, opens, pieceSpan, raised as upOnWalls, type PieceBox } from './build-catalog'   // M169
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'   // M169 s2: CutBody
 import { BuildIcon } from './build-icon'
 import { AlchemyPanel } from './alchemy-panel'
@@ -91,7 +91,8 @@ import { FOCUSES, BENCH, makeFocus, reachOf, focusName, type FocusSkill } from '
 import { EDGE, EDGE_METALS, EDGE_TOOLS, FIT_METAL, EDGE_TEXT, canTakeEdge, edgeOn, edgeLeft, fitEdge, warnAt, type EdgeFamily, repairCost, repairEdge, repairAllPlan, repairAll, costText, REPAIR_TEXT } from './edges'   // M134 s1 + s2
 import { METAL_RING } from '../../ui/tool-stage'
 import { TOOL_DEFS } from '../../engine/tools'
-import { isBuilding, useBuildMode, enterBuild, exitBuild, buildPoint, onBuildTap, setBuildTool, buildTool, useBuildTool, onBuildDraw, buildYaw, buildFocus, setPlanLift, setPlanInsets, viewTo } from './build-mode'
+import { isBuilding, useBuildMode, enterBuild, exitBuild, buildPoint, onBuildTap, setBuildTool, buildTool, useBuildTool, onBuildDraw, buildYaw, buildFocus, setPlanLift, setPlanInsets, viewTo, setBuildBounds, onBuildE } from './build-mode'
+import { plotBounds } from './plan-bounds'   // M210 s1
 import { cancelPlan, hasDraft, planSpot, draftKeys, builtUnderPlan } from './plan-draft'   // M138
 import { PlanGrid } from './plan-grid-view'   // M142
 import { useQuest, questEvent } from './use-rinquest'
@@ -741,7 +742,7 @@ function WallGhost() {
 // every card. Tapping a lit card picks that tool and wood (the catalog IS the paint picker). Same rule as the 09-27 law:
 // a material is a LOOK, never power.
 const WOOD_GATE: Record<WallMat, number> = { goldwood: 1, shimmeroak: 4, dawnwood: 10, brick: 0, stucco: 0 }   // forestry.ts TREE_TIER gates
-function Catalog({ onPick }: { onPick: () => void }) {
+function Catalog({ onPick, onRoom }: { onPick: () => void; onRoom?: (k: TablePick) => void }) {
   const inv = useInv(), bank = useBank(), lvl = forestryLevel(), stored = useWorks().stored
   const sd = (sub: string, n: number) => (n ? `${n} stored · ${sub}` : sub)   // M144: 'N stored' on the card (placeholder words, @lark)
   const breakDownKind = (k: string) => {   // M144: Break down = exactly the pre-M144 take-down refund, into the bag
@@ -750,7 +751,7 @@ function Catalog({ onPick }: { onPick: () => void }) {
     setInv(r.inv); setWorks({ ...w, stored: r.store, wallCarry: r.carry })
     hudSay(r.full ? `${r.done} broken down. Your bag is full: the rest stays stored.` : `${storedName(k)}: broken down into your bag.`, 'item')
   }
-  const pickPiece = (item: string) => { setBuildTool('look'); setPlanLevel(0); setPlacing({ kind: 'piece', item, q: 0, plan: true }); onPick() }   // M143
+  const pickPiece = (item: string) => { setBuildTool('look'); if (!upOnWalls(FURNITURE[item])) setPlanLevel(0); setPlacing({ kind: 'piece', item, q: 0, plan: true }); onPick() }   // M143
   const pick = (t: 'walls' | 'paint' | 'door' | 'window', m?: WallMat, fp?: FloorPat, rail = false) => { setPlacing(null); if (m) { wallMat = m } if (t === 'walls') wallRail = rail; if (fp) { paintPat = fp; paintCol = FLOOR_PATS[fp].color } wdEmit(); setBuildTool(t); onPick() }
   const card = (key: string, label: string, sub: string, lit: boolean, onClick: () => void, swatch?: string, icon?: React.ReactNode) => (
     <button key={key} type="button" data-cat={key} data-lit={lit} disabled={!lit} onClick={onClick}
@@ -765,6 +766,10 @@ function Catalog({ onPick }: { onPick: () => void }) {
   const kinds = Object.entries(stored ?? {}).filter(([, e]) => e.n > 0)
   return (
     <div data-catalog style={{ display: 'grid', gap: 8, padding: '10px', borderRadius: 14, background: 'rgba(255,250,235,.9)', boxShadow: '0 2px 10px rgba(0,0,0,.25)', maxHeight: '52vh', overflowY: 'auto' }}>
+      {onRoom && <div data-cat-group="rooms" style={{ display: 'grid', gap: 5 }}>   {/* M210 s1: the table's rooms, here now the middle bar is gone */}
+        <div style={{ font: '700 11px system-ui', letterSpacing: '.12em', textTransform: 'uppercase', color: H.ink, opacity: 0.7 }}>Rooms · tap one to see what it takes</div>
+        <BuildStrip sel={null} onSel={onRoom} size={48} />
+      </div>}
       {kinds.length > 0 && <div data-cat-group="stored" style={{ display: 'grid', gap: 5 }}>
         <div style={{ font: '700 11px system-ui', letterSpacing: '.12em', textTransform: 'uppercase', color: H.ink, opacity: 0.7 }}>Stored · taken down, a plan uses them first</div>
         {kinds.map(([k, e]) => <div key={k} data-stored={k} data-n={e.n} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 8px', borderRadius: 10, background: 'rgba(255,250,235,.96)', boxShadow: `inset 0 0 0 1px ${H.rule}` }}>
@@ -1518,7 +1523,7 @@ export function workPrompt(n: WorkNear): string {
 const lab: React.CSSProperties = { color: H.inkSoft, fontSize: 10, fontWeight: 700, letterSpacing: '0.16em', textTransform: 'uppercase' }
 
 export function WorkshopPanel({ near, owned, onClose }: { near: WorkNear; owned: ReadonlySet<string>; onClose: () => void }) {
-  if (near.kind === 'table') return <TablePanel owned={owned} onClose={onClose} />
+  if (near.kind === 'table') return <TableLift onClose={onClose} />   // M210 s1: E at the table = straight into the overhead builder
   if (near.kind === 'bench' && near.room.kind === 'farm') return <FarmHost room={near.room} onClose={onClose} />
   if (near.kind === 'bench') return <BenchPanel room={near.room} onClose={onClose} />
   if (near.kind === 'chest') return <BankPanel id={near.id} onClose={onClose} />
@@ -1624,7 +1629,13 @@ function BuildCard({ k, onBuilt }: { k: TablePick; onBuilt: () => void }) {
   )
 }
 
-function TablePanel({ owned, onClose }: { owned: ReadonlySet<string>; onClose: () => void }) {
+/** M210 s1 (Alex 11-26): hitting the table brings you to the overhead builder, over your garden only: no panel in between */
+function TableLift({ onClose }: { onClose: () => void }) {
+  useEffect(() => { startBuild(null); onClose() }, [])   // eslint-disable-line react-hooks/exhaustive-deps
+  return null
+}
+/** the pre-M210 table panel (PLAN + the rooms strip); kept for M210 s2's one-panel rework, nothing opens it now */
+export function TablePanel({ owned, onClose }: { owned: ReadonlySet<string>; onClose: () => void }) {
   const inv = useInv(), w = useWorks()
   const [sel, setSel] = useState<TablePick | null>(null)
   return (
@@ -1752,6 +1763,19 @@ function PlanBom({ slim = false }: { slim?: boolean }) {
     </div>
   )
 }
+/** M210 s1 (Alex 11-26): where the hotbar was, a big 'Back to the garden' and a few key guides (placeholder words, @lark) */
+export const PLAN_GUIDES = { back: 'Back to the garden', desk: ['E · catalog', 'R · turn', 'WASD · move', 'wheel · zoom', 'Esc · back'], touch: ['Catalog · pick a piece', 'drag · move', 'pinch · zoom'] } as const
+function PlanBack({ touchy }: { touchy: boolean }) {
+  return (
+    <div data-plan-back style={{ position: 'fixed', bottom: 'calc(14px + env(safe-area-inset-bottom, 0px))', left: '50%', transform: 'translateX(-50%)', zIndex: 42, pointerEvents: 'none', display: 'grid', justifyItems: 'center', gap: 6, width: 'min(520px, calc(100vw - 32px))' }}>
+      <div data-plan-guides style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '4px 10px', font: '700 12px system-ui', color: '#fff', textShadow: '0 1px 2px rgba(0,0,0,.7)' }}>
+        {(touchy ? PLAN_GUIDES.touch : PLAN_GUIDES.desk).map(g => <span key={g} data-guide>{g}</span>)}
+      </div>
+      <button type="button" data-act="land" onClick={() => { setPlacing(null); exitBuild() }}
+        style={{ pointerEvents: 'auto', border: 0, borderRadius: 14, padding: '0 28px', height: 54, minWidth: 240, cursor: 'pointer', background: '#e0823f', color: '#fff', ...hearthDisplay, fontSize: 18, fontWeight: 700, letterSpacing: '0.04em', boxShadow: '0 2px 10px rgba(0,0,0,.3)' }}>{PLAN_GUIDES.back}</button>
+    </div>
+  )
+}
 /** Flying (build-mode.tsx): the strip rides along at the top so you can pick the next thing without landing. */
 export function BuildBar({ owned }: { owned: ReadonlySet<string> }) {
   const b = useBuildMode(), p = usePlacing(), tool = useBuildTool(), rail = useWallRail(), phone = usePhoneBar()
@@ -1765,12 +1789,16 @@ export function BuildBar({ owned }: { owned: ReadonlySet<string> }) {
     const pc = at && plannedAt(getW(), at.x, at.z); if (pc) setPlacing({ kind: 'piece', item: pc.item, q: pc.q, plan: true, from: pc.id })   // M143: a tap picks a planned piece up to move it (it stays planned until set)
   }); return () => onBuildTap(null) }, [b])
   useEffect(() => { if (!b) { setSel(null); setCat(false); if (placing?.kind === 'piece' && placing.plan) setPlacing(null) } }, [b])
+  // M210 s1: the builder is HER garden: the lens is boxed to the squares she holds, and E (nothing on the pointer) opens the catalog
+  useEffect(() => { if (!b) return; setBuildBounds(plotBounds(owned)); return () => setBuildBounds(null) }, [b, owned])
+  useEffect(() => { if (!b) return; onBuildE(() => { setSel(null); setCat(c => !c) }); return () => onBuildE(null) }, [b])
   // 11-21: tell the plan lens how much the bar covers (top) and the HUD / materials strip (bottom), so the work is framed in the free band
   useEffect(() => {
     if (!b) return
     const f = () => {
       const bar = document.querySelector('[data-build-bar]')?.getBoundingClientRect(), bom = document.querySelector('[data-plan-bom][data-slim]')?.getBoundingClientRect()
-      setPlanInsets(bar ? Math.round(bar.bottom) : 0, bom ? Math.round(innerHeight - bom.top) : (phone ? 108 : 0))
+      const back = document.querySelector('[data-plan-back]')?.getBoundingClientRect()   // M210 s1: the Back button + guides at the bottom
+      setPlanInsets(bar ? Math.round(bar.bottom) : 0, Math.max(bom ? Math.round(innerHeight - bom.top) : 0, back ? Math.round(innerHeight - back.top) : 0, phone ? 108 : 0))
     }
     f(); const t = setInterval(f, 300); return () => { clearInterval(t); setPlanInsets(0, 0) }
   }, [b, phone])
@@ -1779,14 +1807,11 @@ export function BuildBar({ owned }: { owned: ReadonlySet<string> }) {
     <>
     <FloorSwitch />
     <PlanBom slim={phone} />
+    <style>{'[data-hud="hotbar"] { display: none !important }'}</style>   {/* M210 s1: no hotbar in the builder */}
+    <PlanBack touchy={!!touchy} />
     <div data-build-bar style={{ position: 'fixed', top: typeof window !== 'undefined' && window.innerWidth < 600 ? 112 : 96, left: '50%', transform: 'translateX(-50%)', width: 'min(560px, calc(100vw - 24px))', zIndex: 41, pointerEvents: 'none', display: 'grid', gap: 6 }}>
       <style>{'[data-build-bar] > *:not([data-build-hint]) { pointer-events: auto }'}</style>   {/* the bar's gaps let a tap through to the drawing; its panels take it */}
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '6px 8px', borderRadius: 14, background: 'rgba(255,250,235,.88)', boxShadow: '0 2px 10px rgba(0,0,0,.25)', minWidth: 0 }}>
-        <button type="button" data-act="land" onClick={() => { setPlacing(null); exitBuild() }}
-          style={{ flex: '0 0 auto', border: 0, borderRadius: 10, padding: '0 10px', height: 52, cursor: 'pointer', background: H.ink, color: '#fff', font: '700 12px system-ui', lineHeight: 1.15 }}>Back to<br />keeper</button>
-        <BuildStrip sel={sel} onSel={k => { setBuildTool('look'); setSel(s => (s === k ? null : k)) }} size={44} />
-      </div>
-      {cat && <Catalog onPick={() => setCat(false)} />}
+      {cat && <Catalog onPick={() => setCat(false)} onRoom={k => { setBuildTool('look'); setCat(false); setSel(k) }} />}
       <WallTools owned={ownedRef} cat={cat} onCat={() => { setSel(null); setCat(c => !c) }} />
       {tool === 'blueprint' && <BlueprintBar />}
       {sel && <BuildCard k={sel} onBuilt={() => setSel(null)} />}

@@ -2241,7 +2241,7 @@ function AtherSliceGame() {
           </div>
         </div>
       )}
-      {!isLocked && !panel && !optionsOpen && !isTouch && !padKind && played && (
+      {!isLocked && !panel && !optionsOpen && !isTouch && !padKind && played && !building && (   /* M210 s1: not over the planning table's builder */
         <div style={{ position: 'absolute', left: '50%', top: '42%', transform: 'translateX(-50%)', padding: '7px 16px', borderRadius: 999, background: 'rgba(12,16,20,0.66)', color: '#f4efe2', font: '600 12px system-ui', letterSpacing: '0.16em', textTransform: 'uppercase', pointerEvents: 'none' }}>Click to resume</div>
       )}
       {!isLocked && !panel && !isTouch && !padKind && !played && (

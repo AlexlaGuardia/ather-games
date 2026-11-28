@@ -18,6 +18,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { GROUND_Y } from './plot'
 import { getPlanLevel, setPlanLevel } from './plot-level'
 import { levelBase } from './plot-floors'
+import { clampLens, type PlanBox } from './plan-bounds'   // M210 s1: the lens stays over her plot
 
 export const BUILD_CAM = { PITCH: 0.98, H0: 22, HMIN: 7, HMAX: 48, REACH: 140, PAN: 1.15, EASE: 10, TURN: 1.6, PAINT_LIFT: -0.32 } as const
 // PAINT_LIFT (Alex 11-20, ask #2 "frame lower"): with Paint on, the tall paint bar covers the TOP of the view (desktop and phone),
@@ -97,6 +98,7 @@ export function useBuildKeys(placing: () => boolean) {
       if (PAN_KEYS.has(e.code)) { held.add(e.code); e.preventDefault(); e.stopImmediatePropagation(); return }
       // Esc with nothing on the pointer leaves; while placing, workshop's keys take Esc first (cancel the ghost)
       if (e.code === 'Escape' && !placing()) { exitBuild(); e.preventDefault(); e.stopImmediatePropagation(); return }
+      if (e.code === 'KeyE' && !e.repeat && !placing() && eKey && !(e.target as HTMLElement)?.closest?.('input,textarea,select')) { eKey(); e.preventDefault(); e.stopImmediatePropagation(); return }   // M210 s1
       // the page's own keys (E to talk, I bag, M map, C cluster…) stay quiet while you fly: nothing near you is reachable
       if (['KeyE', 'KeyI', 'KeyJ', 'KeyP', 'KeyU', 'KeyM', 'KeyC', 'KeyO', 'Tab', 'Space'].includes(e.code) && !placing()) { e.preventDefault(); e.stopImmediatePropagation() }
     }
@@ -115,10 +117,15 @@ export function lensFor(v: { x: number; z: number; h: number; yaw: number }, pit
   return { px: v.x + Math.sin(v.yaw) * back, py: GROUND_Y + v.h, pz: v.z + Math.cos(v.yaw) * back, pitch: -pitch, yaw: v.yaw }
 }
 /** Pure: keep the view within reach of where the keeper lifted off. */
-export function clampView(x: number, z: number, hx: number, hz: number, reach: number = BUILD_CAM.REACH) {
-  const dx = x - hx, dz = z - hz, d = Math.hypot(dx, dz)
-  return d <= reach ? { x, z } : { x: hx + (dx / d) * reach, z: hz + (dz / d) * reach }
+export function clampView(x: number, z: number, hx: number, hz: number, reach: number = BUILD_CAM.REACH, b: PlanBox | null = bounds) {
+  return clampLens(x, z, hx, hz, reach, b)
 }
+/** M210 s1: the planning table's builder is HER garden: the lens pans only over the squares she holds (+ a margin). null = unboxed */
+let bounds: PlanBox | null = null
+export function setBuildBounds(b: PlanBox | null) { bounds = b; if (b && on) { const c = clampView(want.x, want.z, home.x, home.z); want.x = c.x; want.z = c.z } }
+/** M210 s1: E with nothing on the pointer (desktop): opens / shuts the catalog. One handler; the last registered wins. */
+let eKey: (() => void) | null = null
+export function onBuildE(f: (() => void) | null) { eKey = f }
 
 /** Called by the page from the walker's onTick (after the walker set the first-person camera): fly the lens. */
 export function stepBuildCam(cam: THREE.Camera, dt: number) {
