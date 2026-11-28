@@ -31,7 +31,7 @@ import { box, type Part, type Model } from './gun-kit'
 import { modelGeometry, KIT_MATS } from './gun-kit-geo'
 import { MARKS, TINTS, drawMark, markGlow, defaultLook, type SightLook } from './sight-marks'
 import { getSightLooks, lookFor } from './sight-looks'
-import { withRhythm, M195_BACKBONE_RHYTHM, type RangeGun } from './gunplay'
+import { withRhythm, M265_RHYTHM, type RangeGun } from './gunplay'
 import { fittedModel, fittedSight } from './gun-fit'
 import { getLoadout } from './loadout'
 
@@ -64,28 +64,24 @@ export const GUN_DEFAULTS: Readonly<GunTune> = {
 // ★ PER GUN (Alex 11-19, tuning the Repeater: "do I have to pass you the values for each one"). The tune used to be ONE set for
 //   every gun, so tuning the Repeater moved the Breacher too. Now: GUN_DEFAULTS is the base, GUN_BAKED[id] is a gun's tuned
 //   numbers everyone gets (Alex's pastes land here), and this browser's per-gun slider moves sit on top (GUN_TUNE_KEY, v2 map).
-// M190 (Alex 11-26, the Lance: "floating in front ... the size in the hands"): the Lance was never tuned, so it sat on the 11-18
-//   base (S 0.55, HIP_Z -0.5): half the size of every tuned gun and a hand further out. Its long body's grip / foregrip sit where
-//   the Backbone's do (REACHER grip z 0.12 / fore -0.3 vs the kit's 0.1 / -0.26), so it takes this hold until Alex
-//   tunes it in /shimmer/dev/guns (a paste lands here and replaces this line).
-const BACKBONE_HOLD: Partial<GunTune> = { S: 1.2, HIP_X: 0.145, HIP_Y: -0.175, HIP_Z: -0.355, ADS_DIST: 0.34, ADS_IN: 0.15, ADS_OUT: 0.11, BOB: 0.006, BOB_ADS: 0.12, KICK_Z: 0.162, KICK_PITCH: 0.255, KICK_DECAY: 2,
-    HAND: 0.85, R_DX: 0.002, R_DY: 0.044, R_DZ: 0.08, R_PITCH: -1.12, R_ROLL: 0.8, L_DX: -0.012, L_DY: -0.032, L_DZ: -0.032, L_PITCH: 1.34, L_ROLL: -2.17 }
-// M195 (Alex 11-26, from the Gun Tuner, word for word): the Backbone everyone holds. Its rhythm (BURST_GAP / BURST_DELAY) is in
-//   GUN_RHYTHM_BAKED below. The Lance keeps the 11-22 hold above (M190) until Alex tunes it.
-const BACKBONE_M195: Partial<GunTune> = { S: 1.2, HIP_X: 0.145, HIP_Y: -0.175, HIP_Z: -0.355, ADS_DIST: 0.34, ADS_IN: 0.15, ADS_OUT: 0.11, BOB: 0.014, BOB_ADS: 0.17, KICK_Z: 0.05, KICK_PITCH: 0.075, KICK_DECAY: 2,
-    HAND: 0.85, R_DX: 0.002, R_DY: 0.044, R_DZ: 0.08, R_PITCH: -1.12, R_ROLL: 0.8, L_DX: -0.012, L_DY: -0.032, L_DZ: -0.032, L_PITCH: 1.34, L_ROLL: -2.17 }
+// M265 (Alex 11-28, "im done with the gun bench ... except the twins"): every tuned gun's hold, his bench (open:gun-tune.v2) word for
+//   word (docs/looks/m265-2026-11-28/alex-bench-values.json). Replaces the 11-19 Repeater / 11-22 Spitter / M195 Backbone / M190 Lance
+//   lines (git history). Its rhythm (FIRE_INTERVAL / BURST_*) is gunplay M265_RHYTHM. The Grinder stays BENCH ONLY (gun-bench BENCH_ONLY_GUNS).
 export const GUN_BAKED: Readonly<Record<string, Partial<GunTune>>> = {
-  // Alex 11-19, the Repeater: bigger in hand, closer and lower, a stronger kick that settles fast, fuller gloves
-  repeater: { S: 1.18, HIP_X: 0.07, HIP_Y: -0.125, HIP_Z: -0.365, ADS_DIST: 0.155, ADS_IN: 0.13, ADS_OUT: 0.13, BOB: 0.008, BOB_ADS: 0.19,
-    KICK_Z: 0.066, KICK_PITCH: 0.255, KICK_DECAY: 25, HAND: 0.94,
-    R_DX: 0.026, R_DY: 0.036, R_DZ: 0.042, R_PITCH: -0.91, R_ROLL: -0.36, L_DX: -0.008, L_DY: 0.018, L_DZ: 0.036, L_PITCH: -0.58, L_ROLL: -0.69 },
-  // Alex 11-22, the SPITTER (docs/handoff/gun-hands-tune-2026-11-22.json, all 23 keys)
-  spitter: { S: 1.2, HIP_X: 0.13, HIP_Y: -0.19, HIP_Z: -0.385, ADS_DIST: 0.295, ADS_IN: 0.15, ADS_OUT: 0.11, BOB: 0.012, BOB_ADS: 0.15, KICK_Z: 0.034, KICK_PITCH: 0.01, KICK_DECAY: 40,
-    HAND: 0.64, R_DX: -0.004, R_DY: 0.018, R_DZ: 0.034, R_PITCH: -1.07, R_ROLL: -1.23, L_DX: -0.022, L_DY: -0.07, L_DZ: 0.12, L_PITCH: -2.11, L_ROLL: -0.36 },
-  // M195 (Alex 11-26): the BACKBONE, his tuner paste (11-22's heavy slow kick was BACKBONE_HOLD)
-  backbone: BACKBONE_M195,
-  // M190: the Lance holds like the Backbone (see BACKBONE_HOLD) until Alex tunes it
-  lance: BACKBONE_HOLD,
+  spitter: { S: 1.2, HIP_X: 0.1, HIP_Y: -0.18, HIP_Z: -0.355, ADS_DIST: 0.37, ADS_IN: 0.14, ADS_OUT: 0.09, BOB: 0.012, BOB_ADS: 0.15, KICK_Z: 0.034, KICK_PITCH: 0.01, KICK_DECAY: 40, HAND: 1.09,
+    R_DX: 0.034, R_DY: -0.008, R_DZ: 0.034, R_PITCH: -1.07, R_ROLL: -1.23, L_DX: -0.022, L_DY: -0.07, L_DZ: 0.12, L_PITCH: -0.69, L_ROLL: -1.23 },
+  backbone: { S: 1.2, HIP_X: 0.145, HIP_Y: -0.175, HIP_Z: -0.355, ADS_DIST: 0.34, ADS_IN: 0.15, ADS_OUT: 0.11, BOB: 0.014, BOB_ADS: 0.17, KICK_Z: 0.05, KICK_PITCH: 0.075, KICK_DECAY: 2, HAND: 0.85,
+    R_DX: 0.002, R_DY: 0.044, R_DZ: 0.08, R_PITCH: -1.12, R_ROLL: 0.8, L_DX: -0.012, L_DY: -0.032, L_DZ: -0.032, L_PITCH: 1.34, L_ROLL: -2.17 },
+  roar: { S: 1.2, HIP_X: 0.175, HIP_Y: -0.2, HIP_Z: -0.46, ADS_DIST: 0.34, ADS_IN: 0.15, ADS_OUT: 0.11, BOB: 0.012, BOB_ADS: 0.15, KICK_Z: 0.05, KICK_PITCH: 0.12, KICK_DECAY: 14, HAND: 0.6,
+    R_DX: 0.008, R_DY: -0.012, R_DZ: 0.012, R_PITCH: -0.35, R_ROLL: -0.45, L_DX: -0.006, L_DY: -0.02, L_DZ: 0, L_PITCH: 0.15, L_ROLL: 0.55 },
+  'charred-rifle': { S: 1.2, HIP_X: 0.17, HIP_Y: -0.2, HIP_Z: -0.4, ADS_DIST: 0.34, ADS_IN: 0.15, ADS_OUT: 0.11, BOB: 0.012, BOB_ADS: 0.15, KICK_Z: 0.02, KICK_PITCH: 0.06, KICK_DECAY: 11.5, HAND: 1.3,
+    R_DX: 0.008, R_DY: -0.012, R_DZ: 0.012, R_PITCH: -0.35, R_ROLL: -0.45, L_DX: -0.012, L_DY: -0.034, L_DZ: 0.036, L_PITCH: -0.74, L_ROLL: -1.12 },
+  repeater: { S: 1.18, HIP_X: 0.07, HIP_Y: -0.125, HIP_Z: -0.365, ADS_DIST: 0.33, ADS_IN: 0.09, ADS_OUT: 0.09, BOB: 0.008, BOB_ADS: 0.19, KICK_Z: 0.018, KICK_PITCH: 0.065, KICK_DECAY: 12.5, HAND: 0.94,
+    R_DX: 0.026, R_DY: 0.036, R_DZ: 0.042, R_PITCH: -0.91, R_ROLL: -0.19, L_DX: -0.008, L_DY: 0.018, L_DZ: 0.036, L_PITCH: -0.58, L_ROLL: -0.69 },
+  lance: { S: 1.2, HIP_X: 0.145, HIP_Y: -0.175, HIP_Z: -0.355, ADS_DIST: 0.34, ADS_IN: 0.15, ADS_OUT: 0.11, BOB: 0.006, BOB_ADS: 0.12, KICK_Z: 0.096, KICK_PITCH: 0.45, KICK_DECAY: 5.5, HAND: 1.36,
+    R_DX: 0.002, R_DY: 0.044, R_DZ: 0.08, R_PITCH: -1.12, R_ROLL: 0.8, L_DX: -0.012, L_DY: -0.032, L_DZ: -0.032, L_PITCH: 1.34, L_ROLL: -2.17 },
+  grinder: { S: 1.2, HIP_X: 0.145, HIP_Y: -0.175, HIP_Z: -0.355, ADS_DIST: 0.37, ADS_IN: 0.15, ADS_OUT: 0.11, BOB: 0.012, BOB_ADS: 0.15, KICK_Z: 0.05, KICK_PITCH: 0.12, KICK_DECAY: 14, HAND: 0.85,
+    R_DX: 0.002, R_DY: 0.044, R_DZ: 0.08, R_PITCH: -1.12, R_ROLL: 0.8, L_DX: -0.012, L_DY: -0.032, L_DZ: -0.032, L_PITCH: 1.34, L_ROLL: -2.17 },
 }
 /** LIVE numbers for the gun in hand: defaults, then the gun's baked tune, then this browser's tune for that gun. */
 export const VM: GunTune = { ...GUN_DEFAULTS }
@@ -95,9 +91,7 @@ export interface Rhythm { BURST_GAP?: number; BURST_DELAY?: number; FIRE_INTERVA
 export const RHYTHM_KEYS = ['BURST_GAP', 'BURST_DELAY', 'FIRE_INTERVAL'] as const
 /** M195: a gun's rhythm everyone fires (Alex's tuner pastes land here); this browser's dials sit on top. Absent = the gun's row.
  *  M197: a single-fire gun's dial is FIRE_INTERVAL (seconds between rounds); a burst gun's are BURST_GAP + BURST_DELAY. */
-export const GUN_RHYTHM_BAKED: Readonly<Record<string, Rhythm>> = {
-  backbone: { ...M195_BACKBONE_RHYTHM },   // M195, Alex 11-26 (gunplay.ts: BACKBONE_ROW_DAMAGE is sized on it)
-}
+export const GUN_RHYTHM_BAKED: Readonly<Record<string, Rhythm>> = M265_RHYTHM   // M265: Alex's bench rhythm per gun (gunplay rows are sized on it)
 const rhythmOf = (t: Rhythm | undefined): Rhythm => Object.fromEntries(RHYTHM_KEYS.filter(k => typeof t?.[k] === 'number').map(k => [k, t![k]]))
 export const GUN_TUNE_KEY = 'open:gun-tune.v2'
 export const GUN_TUNE_KEYS = Object.keys(GUN_DEFAULTS) as (keyof GunTune)[]

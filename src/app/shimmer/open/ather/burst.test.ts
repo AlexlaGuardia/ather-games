@@ -1,7 +1,7 @@
 // BETA M148: the Backbone's burst rhythm in the Ather (combat.ts stepTrigger) and on the range (gunplay stepGun).
 // Run: npx tsx src/app/shimmer/open/ather/burst.test.ts
 import { newCombat, stepCombat, stepTrigger, dropBurst, fire, reload, type Combat, type Terrain } from './combat'
-import { RANGE_GUNS, HEAD_MULT, BACKBONE_DAMAGE, M195_BACKBONE_RHYTHM, RHYTHM_DIALS, burstCycle, withRhythm, holdGun, stepGun, type RangeGun, type Round } from '../shared/gunplay'
+import { RANGE_GUNS, firedGun, HEAD_MULT, BACKBONE_DAMAGE, M195_BACKBONE_RHYTHM, RHYTHM_DIALS, burstCycle, withRhythm, holdGun, stepGun, type RangeGun, type Round } from '../shared/gunplay'
 import { weaponDef } from '../../engine/weapons'
 import { dialedGun, setRhythm, setGunTune, selectGunTune, resetGunTune, defaultsFor, settleAt, SETTLE_S, GUN_DEFAULTS } from '../shared/fp-gun'
 let pass = 0; const fails: string[] = []
@@ -17,41 +17,44 @@ const drive = (c: Combat, secs: number, dt: number, down: (t: number) => boolean
 }
 const near = (a: number, b: number, e = 1e-9) => Math.abs(a - b) <= e
 
-// the numbers
-ok(bb.burst === 3 && bb.burstGap === 0.09 && bb.fireCd === 0.45 && near(burstCycle(bb), 0.63), 'gap 0.09, delay 0.45, cycle 0.63')
-const DPS = 3 * bb.damage / 0.63
+// the numbers. M265 (meaning MOVED, Alex 11-28 bench: 4 rounds a burst, clip 28): the row keeps M148's gap 0.09 / delay 0.45, its cycle
+// is now 3 x 0.09 + 0.45 = 0.72 s; every count below is the 4-round burst's (was 3 / 0.63 s / clip 30)
+const N = 4
+ok(bb.burst === N && bb.burstGap === 0.09 && bb.fireCd === 0.45 && near(burstCycle(bb), 0.72), 'M265: 4 a burst, gap 0.09, delay 0.45, cycle 0.72')
+const CYC = burstCycle(bb), DPS = N * bb.damage / CYC
 const rep = { ...RANGE_GUNS.find(g => g.id === 'repeater')!, fireCd: weaponDef('repeater')!.fireCd }   // M148's ceiling: the Repeater as it was (0.16 s); M151 slowed the held one
 /** held damage a second, and over clip + reload (perfect taps on the Repeater) */
 const rates = (g: RangeGun, d: number) => { const last = Math.ceil(g.clip / g.burst) - 1, cyc = g.burst > 1 ? burstCycle(g) : g.fireCd; return { hold: g.burst * d / cyc, sus: g.clip * d / (last * cyc + (g.burst - 1) * g.burstGap + g.reloadTime) } }
 // M245 s2 (meaning MOVED: Alex 11-27 RETIRED M148's 'the Backbone never out-damages the old Repeater' ceiling): the Backbone's damage a
 // second IS its table value: 3 rounds of BACKBONE_DAMAGE (24 body, x HEAD_MULT head) a baked M195 cycle (0.07 x 2 + 0.6 = 0.74 s)
 // held, and that clip of 30 over its bursts + the 1.6 s reload sustained. The row carries it on the row's 0.63 s cycle.
-const BAKED = 2 * M195_BACKBONE_RHYTHM.BURST_GAP + M195_BACKBONE_RHYTHM.BURST_DELAY
+// M265: 4 rounds a baked cycle of 3 x 0.07 + 0.6 = 0.81 s, the clip of 28 over 7 bursts + the 1.6 s reload
+const BAKED = (N - 1) * M195_BACKBONE_RHYTHM.BURST_GAP + M195_BACKBONE_RHYTHM.BURST_DELAY
 for (const k of ['damage', 'crit'] as const) {
   const hand = withRhythm(bb, M195_BACKBONE_RHYTHM.BURST_GAP, M195_BACKBONE_RHYTHM.BURST_DELAY)   // the Backbone in hand (baked rhythm)
   const b = rates(hand, hand[k]), row = rates(bb, bb[k]), r = rates(rep, rep[k]), body = 24 * (k === 'crit' ? 1.5 : 1)   // Alex's table (BETA M245): 24 body, head x 1.5
-  const hold = 3 * body / BAKED, sus = 30 * body / (9 * BAKED + 2 * M195_BACKBONE_RHYTHM.BURST_GAP + 1.6)
+  const hold = N * body / BAKED, sus = 28 * body / (6 * BAKED + (N - 1) * M195_BACKBONE_RHYTHM.BURST_GAP + 1.6)
   console.log(`${k}: Backbone ${b.hold.toFixed(1)} held / ${b.sus.toFixed(1)} with reloads (table ${hold.toFixed(1)} / ${sus.toFixed(1)}); old Repeater ${r.hold.toFixed(1)} / ${r.sus.toFixed(1)}`)
-  ok(BACKBONE_DAMAGE === 24 && near(hand[k], body, 1e-6) && near(b.hold, hold, 1e-6) && near(row.hold, hold, 1e-6), `${k}: the Backbone held = its table, 3 x ${body} a ${BAKED.toFixed(2)} s cycle (hand ${b.hold.toFixed(2)}, row ${row.hold.toFixed(2)} vs ${hold.toFixed(2)})`)
+  ok(BACKBONE_DAMAGE === 24 && near(hand[k], body, 1e-6) && near(b.hold, hold, 1e-6) && near(row.hold, hold, 1e-6), `${k}: the Backbone held = its table, ${N} x ${body} a ${BAKED.toFixed(2)} s cycle (hand ${b.hold.toFixed(2)}, row ${row.hold.toFixed(2)} vs ${hold.toFixed(2)})`)
   ok(near(b.sus, sus, 1e-6), `${k}: the Backbone sustained (clip + reload) = its table (${b.sus.toFixed(2)} vs ${sus.toFixed(2)})`) }
 ok(near(bb.crit / bb.damage, HEAD_MULT.backbone, 1e-9), 'the head shot scales with it (M245: x HEAD_MULT, was 19/12)')
-ok(bb.clip === 30 && bb.reloadTime === 1.6, 'clip and reload as they were')
+ok(bb.clip === 28 && bb.reloadTime === 1.6, 'M265: clip 28 (was 30), reload as it was')
 
-// hold 3 s = 5 bursts = 15 rounds at every frame rate, steady
+// hold 2.6 s = 4 whole bursts (the 5th starts at 2.88 s) = 16 rounds at every frame rate, steady (M265: was 3 s = 5 x 3)
 for (const fps of [20, 30, 60, 144]) {
-  const at = drive(mk(), 3, 1 / fps, () => true)
-  ok(at.length === 15, `${fps} fps: hold 3 s fires ${at.length}, not 15`)
-  const starts = at.filter((_, i) => i % 3 === 0), worst = Math.max(...starts.map((t, i) => Math.abs(t - i * 0.63)))
+  const at = drive(mk(), 2.6, 1 / fps, () => true)
+  ok(at.length === 4 * N, `${fps} fps: hold 2.6 s fires ${at.length}, not ${4 * N}`)
+  const starts = at.filter((_, i) => i % N === 0), worst = Math.max(...starts.map((t, i) => Math.abs(t - i * CYC)))
   ok(worst <= 1 / fps + 1e-6, `${fps} fps: burst starts drift (${worst.toFixed(4)} s)`)
-  if (fps >= 60) ok(at.every((t, i) => i % 3 === 0 || Math.abs(t - at[i - 1] - 0.09) <= 1 / fps + 1e-6), `${fps} fps: rounds 0.09 apart`)
+  if (fps >= 60) ok(at.every((t, i) => i % N === 0 || Math.abs(t - at[i - 1] - 0.09) <= 1 / fps + 1e-6), `${fps} fps: rounds 0.09 apart`)
 }
 // 20 s held: never drifts above the perfect rhythm, across reloads
-{ const at = drive(mk(), 6.2, 1 / 60, () => true); ok(at.length === 30, `one clip = ${at.length} rounds, then the reload`) }
-{ const c = mk(), at = drive(c, 12, 1 / 60, () => true); const r = at[30] - at[29]; ok(at.length > 30 && r >= bb.reloadTime && r < bb.reloadTime + 0.1 && c.mana!.cur < 1000, `holds through the reload (${r?.toFixed(2)} s) and it is paid`); ok(at.slice(30).length % 3 === 0 || c.keeper.burstLeft! > 0, 'whole bursts after it') }
+{ const at = drive(mk(), 5.5, 1 / 60, () => true); ok(at.length === bb.clip, `one clip = ${at.length} rounds, then the reload`) }   // M265: 7 bursts end 4.59 s, the reload runs past 5.5
+{ const c = mk(), at = drive(c, 12, 1 / 60, () => true), C = bb.clip; const r = at[C] - at[C - 1]; ok(at.length > C && r >= bb.reloadTime && r < bb.reloadTime + 0.1 && c.mana!.cur < 1000, `holds through the reload (${r?.toFixed(2)} s) and it is paid`); ok(at.slice(C).length % N === 0 || c.keeper.burstLeft! > 0, 'whole bursts after it') }
 // a tap = one burst, released or not
-ok(drive(mk(), 1.5, 1 / 60, t => t === 0).length === 3, 'a tap is one burst')
+ok(drive(mk(), 1.5, 1 / 60, t => t === 0).length === N, 'a tap is one burst')
 // release mid-burst finishes it, and no more
-ok(drive(mk(), 3, 1 / 60, t => t < 0.7).length === 6, 'released in the 2nd burst: it finishes, no 3rd')
+ok(drive(mk(), 3, 1 / 60, t => t < CYC + 0.03).length === 2 * N, 'released in the 2nd burst: it finishes, no 3rd')   // M265: the 2nd burst starts at 0.72 s (was 0.63, released at 0.7)
 // never above a perfect tapper, and a spammer never above the hold
 const held = drive(mk(), 5, 1 / 60, () => true).length
 for (const period of [2, 3, 5, 9, 38]) { const n = drive(mk(), 5, 1 / 60, t => Math.round(t * 60) % period === 0).length; ok(n <= held, `tapping every ${period} frames (${n}) beats holding (${held})`) }
@@ -69,13 +72,15 @@ for (const period of [2, 3, 5, 9, 38]) { const n = drive(mk(), 5, 1 / 60, t => M
 { const c = mk(); drive(c, 0.05, 1 / 60, () => true); dropBurst(c); ok(drive(c, 1, 1 / 60, () => false).length === 0, 'put away mid-burst: the rest never leaves') }
 
 // the range holds the same count
-{ const g = holdGun(bb), out: Round[] = []; let n = 0; for (let i = 0; i < 180; i++) n += stepGun(g, 1 / 60, true, eye, aim, Math.random, out).length; ok(n === 15, `the range: hold 3 s fires ${n}`) }
+{ const g = holdGun(bb), out: Round[] = []; let n = 0; for (let i = 0; i < 156; i++) n += stepGun(g, 1 / 60, true, eye, aim, Math.random, out).length; ok(n === 4 * N, `the range: hold 2.6 s fires ${n}`) }
 
 // every other gun: rows untouched, and fire() still one round per call
 // M245 (Alex 11-27): the damage / crit re-numbered (was repeater 10/16, spitter 7/11, roar 7/9, lance 22/34, charred 22/55); rhythms untouched
-const ROWS = { repeater: [0.22, 18, 27, 1, 0], spitter: [0.11, 16, 24, 1, 0], roar: [0.8, 12, 15, 1, 0], lance: [0.5, 108, 216, 1, 0], 'charred-rifle': [0.9, 77, 154, 1, 0] } as Record<string, number[]>
-// M197 (meaning moved): a single gun now HAS a rhythm, its fire interval; undialled it is the row, and `gap` never touches it
-for (const [id, r] of Object.entries(ROWS)) { const g = RANGE_GUNS.find(x => x.id === id)!; ok(JSON.stringify([g.fireCd, g.damage, g.crit, g.burst, g.burstGap]) === JSON.stringify(r), `${id} changed`); ok(dialedGun(g) === g && withRhythm(g, 0.1) === g && withRhythm(g, 0.1, g.fireCd) === g, `${id}: undialled = the row`) }
+// M265 (meaning MOVED, Alex 11-28 bench): the Repeater / Lance / Charred Rifle now fire on a baked fire interval (0.35 / 1.5 / 0.7 s), so
+// they are checked AS FIRED [interval, body, head, burst, gap]; the Spitter / Roar keep their rows (undialled = the row)
+const ROWS = { repeater: [0.35, 18 * 0.35 / 0.22, 27 * 0.35 / 0.22, 1, 0], spitter: [0.11, 16, 24, 1, 0], roar: [0.8, 12, 15, 1, 0], lance: [1.5, 98.1, 209.9, 1, 0], 'charred-rifle': [0.7, 68.5, 133.7, 1, 0] } as Record<string, number[]>
+// M197 (meaning moved): a single gun now HAS a rhythm, its fire interval; undialled it is the gun as fired, and `gap` never touches it
+for (const [id, r] of Object.entries(ROWS)) { const g = RANGE_GUNS.find(x => x.id === id)!, f = firedGun(g); ok([f.fireCd, f.damage, f.crit, f.burst, f.burstGap].every((v, i) => near(v, r[i], 1e-6)), `${id} changed`); ok(near(dialedGun(g).fireCd, f.fireCd) && dialedGun(g).damage === f.damage && withRhythm(g, 0.1) === g && withRhythm(g, 0.1, g.fireCd) === g && (id === 'spitter' || id === 'roar' ? f === g : true), `${id}: undialled = the gun as fired`) }
 { const c = mk(RANGE_GUNS.find(g => g.id === 'lance')!); ok(fire(c, eye, aim) && !fire(c, eye, aim) && c.keeper.ammo === c.gun.clip - 1, 'Lance: one round a call') }
 
 // M195 (Alex 11-26, the Gun Tuner paste, word for word): every keeper's Backbone holds and fires on these numbers
@@ -83,8 +88,8 @@ for (const [id, r] of Object.entries(ROWS)) { const g = RANGE_GUNS.find(x => x.i
   const want = JSON.parse(PASTE), d = defaultsFor('backbone'), live = dialedGun(bb)
   const got = JSON.stringify({ gun: 'backbone', ...Object.fromEntries(Object.keys(GUN_DEFAULTS).map(k => [k, d[k as keyof typeof d]])), BURST_GAP: live.burstGap, BURST_DELAY: live.fireCd })
   ok(got === PASTE, `M195: the Backbone everyone gets = Alex's paste (${got})`)
-  ok(want.BURST_GAP === live.burstGap && want.BURST_DELAY === live.fireCd && near(3 * live.damage / burstCycle(live), DPS, 1e-6), "M195: Alex's rhythm, the Backbone's damage a second kept")
-  ok(JSON.stringify(defaultsFor('lance')) !== JSON.stringify(d) && defaultsFor('lance').KICK_Z === 0.162, 'M195: the Lance keeps its 11-22 hold (M190)') }
+  ok(want.BURST_GAP === live.burstGap && want.BURST_DELAY === live.fireCd && near(N * live.damage / burstCycle(live), DPS, 1e-6), "M195: Alex's rhythm, the Backbone's damage a second kept")
+  ok(JSON.stringify(defaultsFor('lance')) !== JSON.stringify(d) && defaultsFor('lance').KICK_Z === 0.096, "M265: the Lance has its own hold (Alex's bench, KICK_Z 0.096; was the M190 11-22 hold)") }
 // M197: a single gun's fire interval feeds the live gun (dialedGun), damage a second held, clamped, kept by a hand slider, reset
 { const sp = RANGE_GUNS.find(g => g.id === 'spitter')!, dps = sp.damage / sp.fireCd
   selectGunTune('spitter'); setRhythm('spitter', { FIRE_INTERVAL: 0.2 }); const w = dialedGun(sp)
@@ -97,7 +102,7 @@ selectGunTune('backbone'); resetGunTune()
 
 // the dials
 ok(withRhythm(bb, 0.09, 0.45) === bb, 'on its own rhythm = the row itself')
-for (const [g, d] of [[0.04, 0.3], [0.16, 0.9], [0.1, 0.6]]) { const w = withRhythm(bb, g, d); ok(near(3 * w.damage / burstCycle(w), DPS, 1e-6), `dial ${g} / ${d}: damage a second holds`) }
+for (const [g, d] of [[0.04, 0.3], [0.16, 0.9], [0.1, 0.6]]) { const w = withRhythm(bb, g, d); ok(near(N * w.damage / burstCycle(w), DPS, 1e-6), `dial ${g} / ${d}: damage a second holds`) }
 { const w = withRhythm(bb, 0, 0); ok(w.burstGap === RHYTHM_DIALS.gap.min && w.fireCd === RHYTHM_DIALS.delay.min, 'a silly dial is clamped'); ok(withRhythm(bb, NaN, NaN) === bb, 'a broken dial is the row') }
 // M195 (meaning moved): undialled, the Backbone is on its BAKED rhythm (0.07 / 0.6), not the row's
 selectGunTune('backbone'); setRhythm('backbone', { BURST_DELAY: 0.5 }); ok(dialedGun(bb).fireCd === 0.5 && dialedGun(bb).burstGap === 0.07, 'one dial moved, the other its baked rhythm')

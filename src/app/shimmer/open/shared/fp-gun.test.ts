@@ -41,22 +41,17 @@ ok(Object.values(MARKS).every(k => k.strokes.length > 0), 'every cut has somethi
 ok(isLook({ mark: 'ring', tint: 'mana' }) && !isLook({ mark: 'laser', tint: 'mana' }) && !isLook({ mark: 'ring', tint: 'neon' }) && !isLook(null), 'a stored look is checked before it is trusted')
 ok(Object.values(TINTS).every(t => /^#[0-9a-f]{6}$/i.test(t.hex)), 'every tint is a colour')
 
-// Alex's 11-22 per-gun hands (SPITTER + BACKBONE) are the SHIPPED numbers: every key of the handoff file, read from the file itself
-{ const tune = JSON.parse(readFileSync(new URL('../../../../../docs/handoff/gun-hands-tune-2026-11-22.json', import.meta.url), 'utf8')) as Record<string, Record<string, number>>
-  // M195 (Alex 11-26): the Backbone's hands are now his Gun Tuner paste (docs/handoff/gun-tune-backbone-2026-11-26.json, word for word)
-  tune.backbone = JSON.parse(readFileSync(new URL('../../../../../docs/handoff/gun-tune-backbone-2026-11-26.json', import.meta.url), 'utf8'))
-  delete tune.backbone.gun; delete tune.backbone.BURST_GAP; delete tune.backbone.BURST_DELAY
-  for (const g of ['spitter', 'backbone']) {
-    ok(GUN_TUNE_KEYS.every(k => defaultsFor(g)[k] === tune[g][k]) && Object.keys(tune[g]).length === GUN_TUNE_KEYS.length, `${g}: every hands key ships as Alex tuned it`)
+// M265 (meaning MOVED, Alex 11-28 "im done with the gun bench ... except the twins"): every tuned gun's hold ships as his bench saved it
+// (open:gun-tune.v2, read from the committed file itself). Replaces the 11-22 Spitter / M195 Backbone / M190 Lance-holds-like-the-Backbone asserts.
+{ const tune = JSON.parse(readFileSync(new URL('../../../../../docs/looks/m265-2026-11-28/alex-bench-values.json', import.meta.url), 'utf8'))['open:gun-tune.v2'] as Record<string, Record<string, number>>
+  const seven = ['spitter', 'backbone', 'roar', 'charred-rifle', 'repeater', 'lance', 'grinder']
+  ok(seven.every(g => tune[g]) && !tune.twins, 'the bench file holds the seven guns, not the Twins')
+  for (const g of seven) {
+    ok(GUN_TUNE_KEYS.every(k => defaultsFor(g)[k] === tune[g][k]), `${g}: every hands key ships as Alex tuned it`)
     selectGunTune(g); ok(GUN_TUNE_KEYS.every(k => VM[k] === tune[g][k]), `${g}: in hand, the live numbers are his`)
   }
-  ok(defaultsFor('backbone').KICK_DECAY !== defaultsFor('spitter').KICK_DECAY && defaultsFor('repeater').S === 1.18, 'each gun keeps its own tune (the Repeater untouched)')
+  ok(GUN_TUNE_KEYS.every(k => defaultsFor('twins')[k] === GUN_DEFAULTS[k]), 'the Twins stay untouched (on the base)')
   ok(GUN_TUNE_KEYS.every(k => defaultsFor('breacher')[k] === GUN_DEFAULTS[k]), 'an untuned gun stays on the base') }
-
-// M190 (Alex 11-26: the Lance 'floating in front', wrong size): the Lance holds like the Backbone, not on the 11-18 base
-{ selectGunTune('lance'); const t = JSON.parse(readFileSync(new URL('../../../../../docs/handoff/gun-hands-tune-2026-11-22.json', import.meta.url), 'utf8')).backbone as Record<string, number>
-  ok(GUN_TUNE_KEYS.every(k => VM[k] === t[k]), "lance: in hand, every key is the Backbone's 11-22 tuned hold (M195 moved the Backbone, not the Lance)")
-  ok(VM.S >= 1.1 && VM.HIP_Z > -0.42, `lance: in-hand size + reach match the tuned family (S ${VM.S}, HIP_Z ${VM.HIP_Z})`) }
 
 console.log(`fp-gun: ${pass} pass, ${fail} fail`)
 if (fail) process.exit(1)

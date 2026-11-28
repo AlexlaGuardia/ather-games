@@ -75,9 +75,12 @@ const tanH = (d: number) => Math.tan(d * Math.PI / 360), P = OPTICS.prism3
 ok(Math.abs(tanH(75) / tanH(viewFov(75, P)) * (0.05 / 2 / 0.16) / tanH(lensFov(0.05, 0.16, P.mag / P.view!)) - 3) < 1e-9, 'prism: what is in the glass is a true 3x')
 for (const o of ['reddot', 'scope2', 'scope3'] as const) ok(viewFov(75, OPTICS[o], 0.7) === adsFov(75, OPTICS[o], 0.7), `${o}: the view is unchanged`)
 // an untuned gun's preview hold sits UNDER a saved or baked tune and goes when the preview goes
-selectGunTune('charred-rifle'); previewGunModel('charred-rifle', v2Model('charred-rifle', 'ring'), V2_GUNS['charred-rifle'].hold)
-ok(VM.S === 1.2, 'preview: an untuned gun wears the hold'); previewGunModel('charred-rifle', null)
+// M265: every family gun is baked now (Alex's bench), so an untuned id stands in for the untuned gun (was the Charred Rifle)
+selectGunTune('m265-untuned'); previewGunModel('m265-untuned', v2Model('charred-rifle', 'ring'), V2_GUNS['charred-rifle'].hold)
+ok(VM.S === 1.2, 'preview: an untuned gun wears the hold'); previewGunModel('m265-untuned', null)
 ok(GUN_TUNE_KEYS.every(k => VM[k] === GUN_DEFAULTS[k]), 'preview off: back on the shipped numbers')
+selectGunTune('charred-rifle'); previewGunModel('charred-rifle', v2Model('charred-rifle', 'ring'), { ...V2_GUNS['charred-rifle'].hold, S: 0.7 })
+ok(GUN_TUNE_KEYS.every(k => VM[k] === defaultsFor('charred-rifle')[k]), 'a baked gun keeps its baked hold over a preview hold'); previewGunModel('charred-rifle', null)
 selectGunTune('backbone'); previewGunModel('backbone', v2Model('backbone', 'holo'), { S: 9, HIP_X: 9 })
 ok(GUN_TUNE_KEYS.every(k => VM[k] === defaultsFor('backbone')[k]), "a hold never beats Alex's baked numbers"); previewGunModel('backbone', null)
 

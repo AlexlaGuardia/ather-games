@@ -40,14 +40,50 @@ export const pairHand = (n: number): 'left' | 'right' => (n % 2 === 0 ? 'left' :
 export const BACKBONE_DAMAGE = 24
 /** M195 (Alex 11-26, the Gun Tuner paste): the Backbone's baked rhythm (fp-gun GUN_RHYTHM_BAKED reads it) */
 export const M195_BACKBONE_RHYTHM = { BURST_GAP: 0.07, BURST_DELAY: 0.6 }
-/** M245: what the Backbone's ROW carries a round so the baked rhythm fires BACKBONE_DAMAGE (row cycle 0.63 s, baked 0.74 s) */
-export const BACKBONE_ROW_DAMAGE = BACKBONE_DAMAGE * (2 * 0.09 + 0.45) / (2 * M195_BACKBONE_RHYTHM.BURST_GAP + M195_BACKBONE_RHYTHM.BURST_DELAY)
+/** M265 (Alex 11-28, "im done with the gun bench": his bench values, docs/looks/m265-2026-11-28/alex-bench-values.json, word for word).
+ *  THE RHYTHM everyone fires (fp-gun GUN_RHYTHM_BAKED reads this): a burst gun's BURST_GAP + BURST_DELAY, a single gun's FIRE_INTERVAL.
+ *  A rhythm keeps the gun's damage a second (withRhythm), exactly as the bench showed it while he dialled; Spitter / Roar keep their rows. */
+export const M265_RHYTHM: Readonly<Record<string, { BURST_GAP?: number; BURST_DELAY?: number; FIRE_INTERVAL?: number }>> = {
+  backbone: { ...M195_BACKBONE_RHYTHM },   // M195, unchanged on the M265 bench (0.07 / 0.6)
+  repeater: { FIRE_INTERVAL: 0.35 }, 'charred-rifle': { FIRE_INTERVAL: 0.7 }, lance: { FIRE_INTERVAL: 1.5 },
+  grinder: { FIRE_INTERVAL: 0.32 },   // bench only
+}
+/** M265: the bench's gameplay stats Alex set (open:gun-stats.v1), ONLY the keys he moved. damage / crit are a round AS FIRED (on the
+ *  rhythm above: the bench applied them after the rhythm), so a gun's ROW carries them x row cycle / baked cycle (m265Bake). A faster
+ *  round keeps the gun's reach (speed x life), as the bench did. */
+export const M265_STATS: Readonly<Record<string, Partial<Pick<RangeGun, 'damage' | 'crit' | 'projSpeed' | 'clip' | 'reloadTime' | 'burst'>>>> = {
+  repeater: { projSpeed: 100 },
+  spitter: { projSpeed: 98, reloadTime: 1.25 },
+  backbone: { burst: 4, projSpeed: 110, clip: 28 },
+  lance: { damage: 98.1, crit: 209.9, projSpeed: 199, clip: 6, reloadTime: 2.45 },
+  'charred-rifle': { damage: 68.5, crit: 133.7, projSpeed: 107, clip: 21 },
+  grinder: { damage: 30.5, projSpeed: 105 },   // bench only; head = body x HEAD_MULT (he did not move it)
+}
+/** M245 / M265: guns whose damage a round is set AS FIRED on the baked rhythm (the Backbone's M245 24 was sized on its M195 rhythm) */
+const FIRED_ANCHOR = new Set(['backbone'])
+/** M265: a row with Alex's bench stats baked in. A gun whose fired damage is anchored (FIRED_ANCHOR, or a damage he set) carries
+ *  fired x row cycle / baked cycle so the baked rhythm fires exactly that; any other gun keeps its row damage and the rhythm scales it. */
+export function m265Bake(g: RangeGun): RangeGun {
+  const s = M265_STATS[g.id], r = M265_RHYTHM[g.id]
+  if (!s && !r) return g
+  const out: RangeGun = { ...g }
+  if (s?.projSpeed !== undefined) { out.projSpeed = s.projSpeed; out.projLife = (g.projSpeed * g.projLife) / s.projSpeed }
+  if (s?.clip !== undefined) out.clip = s.clip
+  if (s?.reloadTime !== undefined) out.reloadTime = s.reloadTime
+  if (s?.burst !== undefined) out.burst = s.burst
+  const fired = s?.damage ?? (FIRED_ANCHOR.has(g.id) ? g.damage : undefined)
+  if (fired === undefined) return out
+  const firedCrit = s?.crit ?? headOf(g.id, fired)
+  // inline cycles (this runs while RANGE_GUNS is built, above burstCycle / withRhythm's consts); the values sit inside RHYTHM_DIALS
+  const cyc = (gap: number, delay: number) => (out.burst - 1) * gap + delay
+  const baked = out.burst > 1 ? cyc(r?.BURST_GAP ?? out.burstGap, r?.BURST_DELAY ?? out.fireCd) : (r?.FIRE_INTERVAL ?? out.fireCd)
+  const k = cyc(out.burstGap, out.fireCd) / baked
+  return { ...out, damage: fired * k, crit: firedCrit * k }
+}
 /** M245 (Alex 11-27, BETA M245): the open world's BODY damage a round, every gun re-numbered with the Hollows' hp (shambler 45 -> 150,
  *  crawler 35 -> 120, floater 30 -> 100). engine/weapons.ts (play3d's guns) is untouched: these are applied over its values, as M177's
  *  speeds are. Champions (champion.ts CHAMP.barHp) are scaled by M245_CHAMP_SCALE so their time-to-kill holds. */
 export const M245_DAMAGE: Record<string, number> = { repeater: 18, spitter: 16, backbone: BACKBONE_DAMAGE, roar: 12, lance: 108, 'charred-rifle': 77 }
-/** M245: the damage a round a gun's ROW carries for M245_DAMAGE to be what it fires in hand (only the Backbone has a baked rhythm) */
-const ROW_DAMAGE: Record<string, number> = { backbone: BACKBONE_ROW_DAMAGE }
 /** M245 HEADSHOTS (Alex 11-27): HEAD = BODY x this, ONE table for every gun (bench guns too). Most guns 1.5x, shotguns 1.25x a pellet,
  *  precision rifles 2x. Replaces the M150 s5 Lance headKill insta-kill: a Lance head (216) drops a 150 shambler only because 216 > 150. */
 export const HEAD_MULT: Record<string, number> = {
@@ -64,9 +100,9 @@ export const M245_BEFORE: Record<string, { damage: number; crit: number; pellets
   repeater: { damage: 10, crit: 16 }, spitter: { damage: 7, crit: 11 }, backbone: { damage: 10.4, crit: 16.5 }, roar: { damage: 7, crit: 9, pellets: 9 },
   lance: { damage: 22, crit: 34 }, 'charred-rifle': { damage: 22, crit: 55 },
 }
-const reDamage = (g: RangeGun): RangeGun => {
-  const d = M245_DAMAGE[g.id], row = ROW_DAMAGE[g.id]
-  return row ? { ...g, damage: row, crit: row * (HEAD_MULT[g.id] ?? 1.5) } : d ? { ...g, damage: d, crit: headOf(g.id, d) } : g
+const reDamage = (g: RangeGun): RangeGun => {   // M265: the Backbone's row carry (its rhythm) moved to m265Bake
+  const d = M245_DAMAGE[g.id]
+  return d ? { ...g, damage: d, crit: headOf(g.id, d) } : g
 }
 /** M245: what non-gun damage on a Hollow (the fist, casts, a spirit's hit, burning) is scaled by to keep its hits-to-kill: the shambler's
  *  and floater's hp factor (150/45 = 100/30 = 10/3). */
@@ -118,7 +154,9 @@ export const RANGE_GUNS: RangeGun[] = ([
     bloomDecay: 6, adsBloomScale: 0, kickPitch: 0.03, kickYaw: 0.006,
     converge: 60, headR: 0.09, trailR: 0.07, hipMove: 0.85, adsMove: 0.55,
     burst: 1, burstGap: 0, pellets: 1, shove: 0.2, color: '#6b4a2f', charge: 0.35, noSigil: true },
-] as RangeGun[]).map(quicken).map(reDamage)
+] as RangeGun[]).map(quicken).map(reDamage).map(m265Bake)
+/** M245 / M265: what the Backbone's ROW carries a round so the baked rhythm fires BACKBONE_DAMAGE (M265: 4 a burst, row cycle 0.72 s, baked 0.81 s) */
+export const BACKBONE_ROW_DAMAGE = RANGE_GUNS.find(g => g.id === 'backbone')!.damage
 /** M245: the factor champion bar hp (and a champion's wave adds, its heal, the guest-hit caps) is scaled by: the DEFAULT gun's
  *  (the Repeater, every newcomer's) damage factor, 18 / 10 = 1.8. The 09-24 keeper rule (a newcomer with the default gun keeps pace;
  *  wilds-teeth / wilds-merge sims) holds a champion fight to the newcomer's time-to-kill, and only this factor keeps it: the
@@ -147,6 +185,8 @@ export function withRhythm<G extends RangeGun>(g: G, gap?: number, delay?: numbe
   const k = burstCycle({ burst: g.burst, burstGap, fireCd }) / burstCycle(g)
   return { ...g, burstGap, fireCd, damage: tidy(g.damage * k), crit: tidy(g.crit * k) }
 }
+/** M265: a gun as everyone fires it (nobody's dials): its row on its baked rhythm (M265_RHYTHM). fp-gun rhythmDefaultsFor is this. */
+export function firedGun<G extends RangeGun>(g: G): G { const r = M265_RHYTHM[g.id]; return r ? withRhythm(g, r.BURST_GAP, g.burst > 1 ? r.BURST_DELAY : r.FIRE_INTERVAL) : g }
 export const gunForSlate = (slate: string) => RANGE_GUNS.find(g => g.slot === slate) ?? null
 
 export interface Round {

@@ -180,6 +180,21 @@ export function builtModel(id: BenchKitId, sightId: V2SightId | null, build?: Pa
   cache.set(key, m); return m
 }
 
+/** M265 (Alex 11-28, "im done with the gun bench ... except the twins"): each model's build dials, his bench (open:gun-build.v1) word
+ *  for word (docs/looks/m265-2026-11-28/alex-bench-values.json). The bench starts every gun here (bakedBuild); the Twins stay as built.
+ *  The open world still draws today's models (gun-fit), so these move the new-family model wherever it is drawn (the bench). */
+export const BUILD_BAKED: Readonly<Partial<Record<BenchKitId, GunBuild>>> = {
+  backbone: { scale: 1, gripY: 0, gripZ: 0, foreZ: 0, muzzleY: 0, muzzleZ: 0, railY: 0, seatZ: 0, socketY: 0.017, socketZ: -0.072, length: 1, barrel: 1.41, stock: 1.11, height: 1, width: 1.5 },
+  'charred-rifle': { scale: 1.06, gripY: 0.006, gripZ: 0, foreZ: 0.012, muzzleY: 0, muzzleZ: -0.004, railY: -0.007, seatZ: 0.094, socketY: 0, socketZ: 0, length: 1.06, barrel: 1.21, stock: 0.88, height: 1, width: 1.08 },
+  lance: { scale: 1, gripY: 0, gripZ: 0, foreZ: 0, muzzleY: 0, muzzleZ: 0, railY: -0.005, seatZ: 0.108, socketY: 0.018, socketZ: -0.072, length: 1.13, barrel: 1, stock: 1.26, height: 1, width: 1.5 },
+  spitter: { scale: 1, gripY: 0, gripZ: 0, foreZ: 0, muzzleY: 0, muzzleZ: 0, railY: -0.007, seatZ: 0.002, socketY: 0, socketZ: 0, length: 1, barrel: 1.14, stock: 1.35, height: 1, width: 1.33 },
+  repeater: { scale: 0.79, gripY: 0, gripZ: 0, foreZ: 0.004, muzzleY: 0, muzzleZ: 0, railY: -0.008, seatZ: 0.004, socketY: 0.01, socketZ: -0.002, length: 1, barrel: 1, stock: 1, height: 0.94, width: 1.06 },
+  roar: { scale: 1.25, gripY: 0, gripZ: 0, foreZ: 0, muzzleY: -0.003, muzzleZ: 0.002, railY: -0.005, seatZ: 0, socketY: 0.009, socketZ: 0.026, length: 0.86, barrel: 1, stock: 0.77, height: 1, width: 1.4 },
+  grinder: { scale: 1, gripY: 0, gripZ: 0, foreZ: 0, muzzleY: 0, muzzleZ: 0, railY: -0.011, seatZ: 0.112, socketY: 0.007, socketZ: -0.004, length: 0.95, barrel: 1, stock: 1, height: 1, width: 1.41 },
+}
+/** a gun's build with nobody's dials: its baked build, else as modelled */
+export const bakedBuild = (id: BenchKitId): GunBuild => ({ ...BUILD_ZERO, ...(BUILD_BAKED[id] ?? {}) })
+
 // ── saved on this browser (a dev tool's numbers, a DEVICE key: keeper-local.test DEVICE_KEYS) ──
 export const GUN_BUILD_KEY = 'open:gun-build.v1'
 export function loadBuilds(): Partial<Record<BenchKitId, GunBuild>> {

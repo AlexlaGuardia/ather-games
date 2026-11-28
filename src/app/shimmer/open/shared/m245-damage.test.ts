@@ -1,7 +1,7 @@
 // M245 (Alex 11-27): Hollows 100-150 hp, every gun re-numbered, head = body x HEAD_MULT, champions keep their time-to-kill.
 // Prints the before/after table (shots to kill per gun per Hollow, body + head; champion time-to-kill) and asserts it.
 // Run: npx tsx src/app/shimmer/open/shared/m245-damage.test.ts
-import { RANGE_GUNS, withRhythm, M195_BACKBONE_RHYTHM, M245_DEFAULT_GUN, M245_BEFORE, M245_DAMAGE, M245_CHAMP_SCALE, M245_HOLLOW_SCALE, HEAD_MULT, BACKBONE_DAMAGE, type RangeGun } from './gunplay'
+import { RANGE_GUNS, firedGun, M265_STATS, M245_DEFAULT_GUN, M245_BEFORE, M245_DAMAGE, M245_CHAMP_SCALE, M245_HOLLOW_SCALE, HEAD_MULT, BACKBONE_DAMAGE, type RangeGun } from './gunplay'
 import { BENCH_GUNS, GRINDER_GUN, heldDps } from './gun-bench'
 import { TWINS_GUN } from './twins-sim'
 import { SHAMBLER, CRAWLER, FLOATER, FX } from '../ather/combat'
@@ -12,21 +12,25 @@ import { CHAMP_DPS_MAX } from './fight-share'
 
 let pass = 0; const fails: string[] = []
 const ok = (c: boolean, l: string) => { if (c) pass++; else fails.push(l) }
-/** a gun as everyone fires it: the Backbone on its baked M195 rhythm (fp-gun GUN_RHYTHM_BAKED), the rest their rows */
-const live = <G extends RangeGun>(g: G): G => g.id === 'backbone' ? withRhythm(g, M195_BACKBONE_RHYTHM.BURST_GAP, M195_BACKBONE_RHYTHM.BURST_DELAY) : g
+/** a gun as everyone fires it: its row on its baked rhythm (M265: every gun's, gunplay M265_RHYTHM; was the Backbone's M195 only) */
+const live = <G extends RangeGun>(g: G): G => firedGun(g)
 const gun = (id: string) => live(BENCH_GUNS.find(g => g.id === id)!)
 
 // (1) Alex's numbers, exactly
 ok(SHAMBLER.hp === 150 && CRAWLER.hp === 120 && FLOATER.hp === 100, `Hollow hp ${SHAMBLER.hp}/${CRAWLER.hp}/${FLOATER.hp} = 150/120/100`)
-const want: Record<string, [number, number]> = { lance: [108, 1], repeater: [18, 1], spitter: [16, 1], backbone: [24, 1], 'charred-rifle': [77, 1], roar: [12, 8], grinder: [29, 1] }
-for (const [id, [d, p]] of Object.entries(want)) ok(gun(id).damage === d && gun(id).pellets === p, `${id}: body ${gun(id).damage} x${gun(id).pellets} = ${d} x${p}`)
+// M265 (meaning MOVED, Alex 11-28 bench): Lance 108 -> 98.1, Charred 77 -> 68.5, Grinder 29 -> 30.5 as fired (his damage dial); the
+// Repeater's M245 18 rides his 0.35 s fire interval, which keeps its damage a second (18 x 0.35 / 0.22 a round, as his bench showed it)
+const want: Record<string, [number, number]> = { lance: [98.1, 1], repeater: [18 * 0.35 / 0.22, 1], spitter: [16, 1], backbone: [24, 1], 'charred-rifle': [68.5, 1], roar: [12, 8], grinder: [30.5, 1] }
+for (const [id, [d, p]] of Object.entries(want)) ok(Math.abs(gun(id).damage - d) < 1e-9 && gun(id).pellets === p, `${id}: body ${gun(id).damage} x${gun(id).pellets} = ${d} x${p}`)
 ok(BACKBONE_DAMAGE === 24, 'BACKBONE_DAMAGE 24')
 ok(Math.abs(TWINS_GUN.damage * TWINS_GUN.pellets - 99) < 1e-9, `Twins: 99 a shell (${TWINS_GUN.pellets} x ${TWINS_GUN.damage})`)
 ok(!RANGE_GUNS.some(g => g.id === 'grinder' || g.id === 'twins'), 'Grinder + Twins stay bench only')
 // (2) head = body x the one table: 1.5 most, 1.25 shotguns (a pellet), 2 precision rifles
 const mult: Record<string, number> = { repeater: 1.5, spitter: 1.5, backbone: 1.5, grinder: 1.5, roar: 1.25, twins: 1.25, lance: 2, 'charred-rifle': 2 }
-for (const [id, m] of Object.entries(mult)) ok(HEAD_MULT[id] === m && Math.abs(gun(id).crit - Math.round(gun(id).damage * m * 10) / 10) < 1e-9, `${id}: head ${gun(id).crit} = ${gun(id).damage} x ${m}`)
-ok(gun('lance').crit === 216 && gun('charred-rifle').crit === 154, 'Lance head 216, Charred head 154')
+// M265: a head Alex set on the bench (Lance 209.9, Charred 133.7) is his word over the table; every other gun still follows it
+// (a row scaled by its rhythm keeps head / body = the multiplier exactly, not the one-decimal round: the Repeater 42.95 / 28.64)
+for (const [id, m] of Object.entries(mult)) ok(HEAD_MULT[id] === m && (M265_STATS[id]?.crit !== undefined || Math.abs(gun(id).crit - Math.round(gun(id).damage * m * 10) / 10) < 1e-9 || Math.abs(gun(id).crit / gun(id).damage - m) < 1e-9), `${id}: head ${gun(id).crit} = ${gun(id).damage} x ${m}`)
+ok(Math.abs(gun('lance').crit - 209.9) < 1e-9 && Math.abs(gun('charred-rifle').crit - 133.7) < 1e-9, 'M265: Lance head 209.9 (was 216), Charred head 133.7 (was 154)')
 
 // (3) the table
 const before = (g: RangeGun): RangeGun => { const o = M245_BEFORE[g.id]; return o ? { ...g, damage: o.damage, crit: o.crit, pellets: o.pellets ?? g.pellets } : g }

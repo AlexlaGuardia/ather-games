@@ -2,7 +2,8 @@
 // GAMEPLAY dials (damage, head damage, round speed, clip, reload; pellets / burst / charge where the gun has them; its fire-rate dial)
 // and DIMENSION dials (overall length, barrel, stock where it has one, body height, width + the s4 build dials); each moves the gun
 // or its numbers (window.__gunBench, the gun in hand) and saves (open:gun-stats.v1 / open:gun-build.v1); a reload keeps them.
-// B) LIVE (fresh non-owner profile, phone 390x844, every POST stubbed), M245's numbers: a Shambler spawns at 150 hp; the Lance hits
+// B) LIVE (fresh non-owner profile, phone 390x844, every POST stubbed), M245's numbers (M265 11-28: Alex's bench, Lance 98.1 / 209.9,
+// Charred 68.5 / 133.7; the lines below keep the M245 wording): a Shambler spawns at 150 hp; the Lance hits
 // 108 body / 216 head (head = body x 2.0, NO headKill rule): its HEADSHOT drops the full 150 Shambler in one only because 216 > 150,
 // its body shot does not (150 -> 42); the Charred Rifle hits 77 body / 154 head (150 -> 73). 0 page errors. Shots to --out.
 //   OWNER_KEY=... npx tsx scripts/m150-bench-sliders-check.mts [--url https://ather.games] [--out docs/looks/guns-2026-11-27b] [--only bench|live]
@@ -64,11 +65,11 @@ async function bench() {
     // dimensions
     const k0 = r.key, f0 = r.b.front, bk0 = r.b.back, t0 = r.b.top
     await set('data-build-knob', 'length', 1.2); await sleep(500); r = await read()
-    say(r.key !== k0 && Math.abs(r.b.front - f0 * 1.2) < 0.002 && JSON.parse(r.savedB ?? '{}')[g]?.length === 1.2, `${g}: length 1.2 redraws (front ${f0.toFixed(3)} -> ${r.b.front.toFixed(3)}), saved`)
+    say(r.key !== k0 && Math.abs(r.b.front - f0 * 1.2 / (b0.build?.length ?? 1)) < 0.002 && JSON.parse(r.savedB ?? '{}')[g]?.length === 1.2, `${g}: length 1.2 redraws (front ${f0.toFixed(3)} -> ${r.b.front.toFixed(3)}), saved`)
     const f1 = r.b.front, bk1 = r.b.back
-    await set('data-build-knob', 'barrel', 1.5); await sleep(500); r = await read()
-    say(r.b.front < f1 - 0.01 && Math.abs(r.b.back - bk1) < 1e-6, `${g}: barrel 1.5 reaches further forward (${f1.toFixed(3)} -> ${r.b.front.toFixed(3)}), the back stays`)
-    if (hasStock) { const bb = r.b.back; await set('data-build-knob', 'stock', 1.4); await sleep(500); r = await read(); say(r.b.back > bb + 0.01, `${g}: stock 1.4 reaches further back (${bb.toFixed(3)} -> ${r.b.back.toFixed(3)})`) }
+    await set('data-build-knob', 'barrel', 1.75); await sleep(500); r = await read()   // M265: 1.5 -> 1.75 (the Backbone is baked at 1.41)
+    say(r.b.front < f1 - 0.01 && Math.abs(r.b.back - bk1) < 1e-6, `${g}: barrel 1.75 reaches further forward (${f1.toFixed(3)} -> ${r.b.front.toFixed(3)}), the back stays`)
+    if (hasStock) { const bb = r.b.back; await set('data-build-knob', 'stock', 1.6); await sleep(500); r = await read(); say(r.b.back > bb + 0.01, `${g}: stock 1.6 reaches further back (${bb.toFixed(3)} -> ${r.b.back.toFixed(3)})`) }
     await set('data-build-knob', 'height', 1.25); await sleep(500); r = await read(); say(r.b.top > t0 * 1.2, `${g}: height 1.25 lifts the rail (${t0.toFixed(3)} -> ${r.b.top.toFixed(3)})`)
     const kw = r.key; await set('data-build-knob', 'width', 0.8); await sleep(500); r = await read(); say(r.key !== kw, `${g}: width 0.8 redraws`)
     void bk0
@@ -76,9 +77,9 @@ async function bench() {
   }
   // reload keeps a gun's moves; reset forgets them
   await load('gun=grinder&set=new&preview=hip'); let r = await read()
-  say(r.b.damage === 30 && r.b.projSpeed === 150 && Math.abs(r.b.front) > 0 && JSON.parse(r.savedB ?? '{}').grinder?.barrel === 1.5, 'reload: the Grinder comes back with its stats and dimensions')
+  say(r.b.damage === 30 && r.b.projSpeed === 150 && Math.abs(r.b.front) > 0 && JSON.parse(r.savedB ?? '{}').grinder?.barrel === 1.75, 'reload: the Grinder comes back with its stats and dimensions')
   await p.click('[data-stats-reset]'); await sleep(400); await p.click('[data-build-reset]'); await sleep(600); r = await read()
-  say(Math.abs(r.b.damage - 29 * r.b.fireCd / 0.22) < 1e-9 && !JSON.parse(r.savedS ?? '{}').grinder && !JSON.parse(r.savedB ?? '{}').grinder, `reset: the Grinder's stats + build back to its row (damage ${r.b.damage.toFixed(2)} = M245's 29 on its still-dialled ${r.b.fireCd} s rhythm, which keeps DPS)`)
+  say(Math.abs(r.b.damage - 30.5 * r.b.fireCd / 0.32) < 1e-6 && !JSON.parse(r.savedS ?? '{}').grinder && !JSON.parse(r.savedB ?? '{}').grinder && Math.abs(r.b.build.barrel - 1) < 1e-9 && Math.abs(r.b.build.width - 1.41) < 1e-9, `reset: the Grinder's stats + build back to its baked row (M265: damage ${r.b.damage.toFixed(2)} = Alex's 30.5 at 0.32 s, on its still-dialled ${r.b.fireCd} s rhythm, which keeps DPS; build = his width 1.41)`)
   await load('gun=twins&set=new&preview=hip'); r = await read()
   say(r.b.damage === 30 && JSON.parse(r.savedB ?? '{}').twins?.width === 0.8, 'reload: the Twins keep theirs too')
   await p.evaluate(() => { localStorage.removeItem('open:gun-stats.v1'); localStorage.removeItem('open:gun-build.v1'); localStorage.removeItem('open:gun-tune.v2') })
@@ -127,16 +128,16 @@ async function live(gunId: string) {
   }
   const tries = async (zone: 'head' | 'body') => { for (let i = 0; i < 4; i++) { const r = await shoot(zone); if (r && (zone === 'head' ? r.head : r.body)) return r } return null }
   if (gunId === 'lance') {
-    say(held.dmg === 108 && held.crit === 216 && !held.headKill, `live lance: M245 numbers in hand (body ${held.dmg} == 108, head ${held.crit} == 216 = 2.0x, headKill ${held.headKill} == false)`)
+    say(Math.abs(held.dmg - 98.1) < 1e-6 && Math.abs(held.crit - 209.9) < 1e-6 && !held.headKill, `live lance: M265 numbers in hand (body ${held.dmg} == 98.1, head ${held.crit} == 209.9, headKill ${held.headKill} == false)`)
     const h = await tries('head')
-    say(!!h && h.head && h.killed && h.hp0 === 150, `live lance: a HEADSHOT (216) drops a full 150 hp shambler in one (${JSON.stringify(h)})`)
+    say(!!h && h.head && h.killed && h.hp0 === 150, `live lance: a HEADSHOT (209.9) drops a full 150 hp shambler in one (${JSON.stringify(h)})`)
     await p.screenshot({ path: `${out}/live-lance-390.png` })
     const b = await tries('body')
-    say(!!b && b.body && !b.killed && b.hp0 === 150 && Math.abs(b.hp0 - b.hp - 108) < 0.01, `live lance: a BODY shot (108) does not (${b?.hp0} -> ${b?.hp}, want 150 -> 42)`)
+    say(!!b && b.body && !b.killed && b.hp0 === 150 && Math.abs(b.hp0 - b.hp - 98.1) < 0.01, `live lance: a BODY shot (98.1) does not (${b?.hp0} -> ${b?.hp}, want 150 -> 51.9)`)
   } else {
-    say(held.dmg === 77 && held.crit === 154 && !held.headKill, `live charred-rifle: M245 numbers in hand (body ${held.dmg} == 77, head ${held.crit} == 154 = 2.0x)`)
+    say(Math.abs(held.dmg - 68.5) < 1e-6 && Math.abs(held.crit - 133.7) < 1e-6 && !held.headKill, `live charred-rifle: M265 numbers in hand (body ${held.dmg} == 68.5, head ${held.crit} == 133.7)`)
     const b = await tries('body')
-    say(!!b && b.body && !b.killed && b.hp0 === 150 && Math.abs(b.hp0 - b.hp - 77) < 0.01, `live charred-rifle: a body shot takes 77 (${b?.hp0} -> ${b?.hp}, want 150 -> 73)`)
+    say(!!b && b.body && !b.killed && b.hp0 === 150 && Math.abs(b.hp0 - b.hp - 68.5) < 0.01, `live charred-rifle: a body shot takes 68.5 (${b?.hp0} -> ${b?.hp}, want 150 -> 81.5)`)
   }
   await p.close()
 }

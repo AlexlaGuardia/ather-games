@@ -3,7 +3,7 @@
 // the tuner's rhythm dials (fp-gun setRhythm); this file is the rest of a gun's numbers (damage a round, crit, pellets, burst, round
 // speed, charge, clip, reload), saved per gun to this browser and copied with "Copy values". ⚠ BENCH ONLY: the game never reads these
 // stats (the tuner's Fire preview and its read-out do); a number goes live when Jin bakes it into gunplay.ts on Alex's word.
-import { RANGE_GUNS, BACKBONE_DAMAGE, M177_SPEED, headOf, type RangeGun } from './gunplay'
+import { RANGE_GUNS, BACKBONE_DAMAGE, M177_SPEED, headOf, m265Bake, type RangeGun } from './gunplay'
 import { TWINS_GUN } from './twins-sim'
 
 /** M9 GRINDER (canon game/weapons.md › Models, Magii 842ef49, Alex 11-27: "a third full auto long gun with a slower fire rate but higher
@@ -13,14 +13,15 @@ import { TWINS_GUN } from './twins-sim'
  *  Backbone (16.6) at 0.22 s would be 75.6 a second, a Roar at range, so it starts at 1.3x; the damage dial goes to 1.6x and past. */
 /** M245 (Alex 11-27): 29 a round (was 13.5); head = body x HEAD_MULT (1.5x). Still bench only. */
 export const GRINDER_DAMAGE = 29
-export const GRINDER_GUN: RangeGun = {
+/** M265 (Alex 11-28): his bench numbers baked (gunplay M265_STATS / M265_RHYTHM: 30.5 a round as fired on 0.32 s, round speed 105). */
+export const GRINDER_GUN: RangeGun = m265Bake({
   id: 'grinder', name: 'M9 GRINDER', slot: 'LONGBARREL', auto: true,
   fireCd: 0.22, projSpeed: M177_SPEED.backbone, projLife: 92 / M177_SPEED.backbone,   // the Backbone's reach (46 m/s x 2.0 s)
   damage: GRINDER_DAMAGE, crit: headOf('grinder', GRINDER_DAMAGE), clip: 40, reloadTime: 2.2, reloadMana: 13,
   hipSpread: 2.0, adsSpread: 0.22, bloomPerShot: 0.32, bloomMax: 3.0, bloomDecay: 5, adsBloomScale: 0.4, kickPitch: 0.014, kickYaw: 0.006,
   converge: 40, headR: 0.08, trailR: 0.065, hipMove: 0.76, adsMove: 0.46,
   burst: 1, burstGap: 0, pellets: 1, shove: 0.08, color: '#8a7650',
-}
+})
 /** every gun on the bench: the range's, then the bench-only Twins (M152) and Grinder */
 export const BENCH_GUNS: RangeGun[] = [...RANGE_GUNS, TWINS_GUN, GRINDER_GUN]
 export const BENCH_ONLY_GUNS = new Set(['twins', 'grinder'])

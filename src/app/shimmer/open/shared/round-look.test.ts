@@ -1,7 +1,7 @@
 // npx tsx src/app/shimmer/open/shared/round-look.test.ts
 // BETA M177: rounds you see are thin and fast. Per gun: faster flight with the same reach, a thinner needle than the old
 // 5 cm box, drawn behind the round (its front = the hit point), grown out of the barrel, never sub-pixel far off.
-import { RANGE_GUNS, M177_SPEED } from './gunplay'
+import { RANGE_GUNS, M177_SPEED, M265_STATS } from './gunplay'
 import { WEAPONS } from '../../engine/weapons'
 import { ROUND_LOOK, ROUND_LOOK_BEFORE, roundLook, streakOf, MUZZLE_CLEAR, MIN_ANGLE } from './round-look'
 let pass = 0, fail = 0
@@ -11,7 +11,8 @@ const REACH: Record<string, number> = { repeater: 72, spitter: 61.2, backbone: 9
 const BEFORE: Record<string, number> = { repeater: 40, spitter: 34, backbone: 46, roar: 38, lance: 54, 'charred-rifle': 70 }
 for (const g of RANGE_GUNS) {
   ok(g.id in M177_SPEED && g.id in ROUND_LOOK, `${g.id}: has an M177 speed and look`)
-  ok(g.projSpeed === M177_SPEED[g.id] && g.projSpeed >= BEFORE[g.id] * 1.7, `${g.id}: flies ${g.projSpeed} m/s (before ${BEFORE[g.id]})`)
+  ok(g.projSpeed === (M265_STATS[g.id]?.projSpeed ?? M177_SPEED[g.id]) && g.projSpeed >= BEFORE[g.id] * 1.7,   // M265: Alex's bench round speeds over M177's
+     `${g.id}: flies ${g.projSpeed} m/s (before ${BEFORE[g.id]})`)
   ok(Math.abs(g.projSpeed * g.projLife - REACH[g.id]) < 1e-6, `${g.id}: reach kept ${(g.projSpeed * g.projLife).toFixed(2)} m (was ${REACH[g.id]})`)
   const L = ROUND_LOOK[g.id]
   ok(L.w <= ROUND_LOOK_BEFORE.w * 0.65 && L.w > 0.005, `${g.id}: the needle is thinner (${L.w} m, before ${ROUND_LOOK_BEFORE.w})`)

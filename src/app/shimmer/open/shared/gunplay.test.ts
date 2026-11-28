@@ -1,5 +1,5 @@
 // The test lane's guns, by numbers. Run: npx tsx src/app/shimmer/open/shared/gunplay.test.ts
-import { RANGE_GUNS, gunForSlate, holdGun, stepGun, stepRounds, reloadGun, hitscan, stepPlates, PLATE, type Round, type Target } from './gunplay'
+import { RANGE_GUNS, firedGun, gunForSlate, holdGun, stepGun, stepRounds, reloadGun, hitscan, stepPlates, PLATE, type Round, type Target } from './gunplay'
 
 let pass = 0
 const fails: string[] = []
@@ -14,11 +14,11 @@ ok(['SIDEARM', 'SHORTBARREL', 'LONGBARREL', 'BREACHER', 'REACHER'].every(s => !!
 ok(RANGE_GUNS.map(g => g.name).join() === 'REPEATER,SPITTER,BACKBONE,ROAR,LANCE,CHARRED RIFLE', `rack names drifted: ${RANGE_GUNS.map(g => g.name)}`)
 // ★ the Charred Rifle (canon 11-15): a primary, single fire after a short charge, heavier than any round on the racks, never takes a sigil
 const cr = RANGE_GUNS.find(g => g.id === 'charred-rifle')!
-ok(!!cr && cr.slot !== 'SIDEARM' && !cr.auto && (cr.charge ?? 0) > 0 && cr.noSigil === true && cr.damage === 77 && cr.damage > Math.max(...RANGE_GUNS.filter(g => g !== cr && g.id !== 'lance' && g.pellets === 1).map(g => g.damage)), 'the Charred Rifle: a charged single-fire primary that packs a punch (M245, Alex 11-27: 77, second only to the Lance) and takes no sigil')
+ok(!!cr && cr.slot !== 'SIDEARM' && !cr.auto && (cr.charge ?? 0) > 0 && cr.noSigil === true && firedGun(cr).damage === 68.5 && firedGun(cr).damage > Math.max(...RANGE_GUNS.filter(g => g !== cr && g.id !== 'lance' && g.pellets === 1).map(g => firedGun(g).damage)), 'the Charred Rifle: a charged single-fire primary that packs a punch (M245, Alex 11-27: 77, second only to the Lance) and takes no sigil')
 ok(new Set(RANGE_GUNS.map(g => g.color)).size === RANGE_GUNS.length, 'two racks share a colour')
 
-const run = (id: string, frames: number, down: (i: number) => boolean) => {
-  const g = holdGun(RANGE_GUNS.find(w => w.id === id)!), out: Round[] = []
+const run = (id: string, frames: number, down: (i: number) => boolean, asFired = false) => {
+  const row = RANGE_GUNS.find(w => w.id === id)!, g = holdGun(asFired ? firedGun(row) : row), out: Round[] = []
   let shots = 0
   for (let i = 0; i < frames; i++) shots += stepGun(g, DT, down(i), eye, aim, rand, out).length
   return { g, out, shots }
@@ -27,9 +27,10 @@ const run = (id: string, frames: number, down: (i: number) => boolean) => {
 // ★ holding the trigger fires on every gun (Alex 11-15): a semi-auto held re-fires at its fireCd
 const rp = run('repeater', 60, () => true)
 ok(rp.shots >= 5 && rp.shots <= 7, `the Repeater held for 1 s fires ${rp.shots} (expected ~6 at fireCd 0.16)`)
-// and a burst gun held fires burst after burst: 2.5 s of Backbone = 4 bursts of 3, fireCd apart
-const bh = run('backbone', 150, () => true)
-ok(bh.shots === 12, `the Backbone held for 2.5 s fires ${bh.shots} (whole bursts, several of them)`)
+// and a burst gun held fires burst after burst. M265 (meaning MOVED, Alex's bench: 4 a burst on 0.07 / 0.6): the Backbone AS FIRED,
+// 2.5 s held = bursts at 0, 0.81, 1.62 s whole (12) + the 2.43 s burst's first rounds before 2.5 s
+const bh = run('backbone', 150, () => true, true)
+ok(bh.shots >= 13 && bh.shots <= 14, `the Backbone held for 2.5 s fires ${bh.shots} (whole bursts, several of them)`)
 // aiming down the sights tightens the cone: the same 200 rounds land closer to the aim line
 {
   const spreadOf = (ads: boolean) => {
@@ -44,9 +45,9 @@ ok(bh.shots === 12, `the Backbone held for 2.5 s fires ${bh.shots} (whole bursts
 // auto: holding fires many
 const sp = run('spitter', 60, () => true)
 ok(sp.shots >= 8, `the Spitter held for 1 s fires ${sp.shots} (auto)`)
-// the Backbone's burst: one press = three rounds, and the burst finishes even if the trigger is released
-const bb = run('backbone', 40, i => i === 0)
-ok(bb.shots === 3, `one Backbone press fires ${bb.shots}, not a 3-round burst`)
+// the Backbone's burst: one press = FOUR rounds (M265, Alex's bench; was three), and the burst finishes even if the trigger is released
+const bb = run('backbone', 40, i => i === 0, true)
+ok(bb.shots === 4, `one Backbone press fires ${bb.shots}, not a 4-round burst`)
 // the Roar: one round, eight pellets (M245, Alex 11-27: was nine)
 const ro = run('roar', 2, i => i === 0)
 ok(ro.shots === 1 && ro.out.length === 8, `the Roar fired ${ro.shots} rounds / ${ro.out.length} pellets`)
