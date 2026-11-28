@@ -10,6 +10,7 @@
 //  shows Croakarc while the shell builds and Arcvik after, then the caption AWAKEN_WORDS.awakened('Arcvik') shows. RELOAD: she is
 //  still Arcvik (save + garden + panel) and the moment does NOT replay (plays 0). FAIL before = no moment (plays 0), no caption.
 //   npx tsx scripts/m244-public-check.mts [--phone] [--url https://ather.games] [--out docs/looks/m244-public-2026-11-28]
+//   --query evofx=0 = extra URL params (React #177 hunt: the pre-M264 instant swap; the M264 moment asserts then fail by design)
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'fs'
 import { BLOOM_MS } from '../src/app/shimmer/open/ather/spirit-seeds'
@@ -64,7 +65,7 @@ try {
     localStorage.setItem('ather.spiritParty.v1', JSON.stringify(d.party))
   }, JSON.stringify({ pieces, pages, pots, stats, party: SUBS.map(s => s.id) }))
   const shot = async (n: string) => { pe.note(`shot ${n}`); try { await p.screenshot({ path: `${out}/${n}.png` }) } catch { /* slow frame */ } }
-  await p.goto(`${url}/shimmer/open/ather?hour=14&spirits=3d`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?hour=14&spirits=3d${flag('--query', '') ? '&' + flag('--query', '') : ''}`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(2500)
   try { await dismissStartCard(p) } catch { /* best effort */ }
   const owner = await p.evaluate(() => fetch('/api/owner', { cache: 'no-store' }).then(r => r.json()).then(d => !!d.owner).catch(() => false))
