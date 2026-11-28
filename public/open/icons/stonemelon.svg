@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Stonemelon (canon fruit: a dense melon with a tough rind; earthy). Code-drawn PLACEHOLDER, M261. -->
+  <ellipse cx="16" cy="27.5" rx="11" ry="2" fill="#000" opacity=".25"/>
+  <path d="M15 8.5 Q16 6 18 5.5" fill="none" stroke="#5a3a10" stroke-width="1.5" stroke-linecap="round"/>
+  <ellipse cx="16" cy="18" rx="11.5" ry="9" fill="#6f7a5a" stroke="#2e3324" stroke-width="1"/>
+  <path d="M8 13.5 Q16 11 24 13.5 M6 18 Q16 15.5 26 18 M8 22.5 Q16 21 24 22.5" fill="none" stroke="#8f9873" stroke-width="1.4"/>
+  <path d="M11 11 Q16 9.5 21 11" fill="none" stroke="#b9bf9a" stroke-width="1" opacity=".7"/>
+  <circle cx="10" cy="15" r="1.1" fill="#4a5038"/><circle cx="21" cy="21" r="1.2" fill="#4a5038"/><circle cx="18" cy="13.5" r=".9" fill="#4a5038"/>
+</svg>
