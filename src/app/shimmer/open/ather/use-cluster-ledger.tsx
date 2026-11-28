@@ -4,8 +4,10 @@
 // save: on a timer, and soon after its own spread ledger changes (a clear). Writing back every time IS "leave keeps everything".
 // The spread ledger lives in the page's state (it saves it), so the page applies it; the clue count is written here, into the
 // infection save the infection hook re-reads every tick (the page never reads that save itself).
+// s2: the grey's retakes / lost zones come back through the same spread write, and the settlement infection (held / saved / lost
+// places + clocks) through the same infection write; what she sent rides along so her own newer step is never undone.
 import { useEffect, useRef } from 'react'
-import { contribution, intoInfection, intoSpread, parseLedger, type ClusterLedger } from './cluster-ledger'
+import { contribution, infectOf, intoInfection, intoSpread, parseLedger, type ClusterLedger } from './cluster-ledger'
 import { loadInfection, saveInfection } from './infection'
 import type { SpreadState } from './spread'
 import type { SpreadMap } from './spread-map'
@@ -34,16 +36,17 @@ export function useClusterLedger(o: {
     const sn = season(), inf = sn === null ? null : loadInfection(sn)
     busy.current = true
     try {
-      const r = await fetch('/api/cluster/ledger', { method: 'POST', cache: 'no-store', headers: { 'content-type': 'application/json' }, body: JSON.stringify(contribution(s, smap(), inf?.told ?? 0)) })
+      const sent = inf ? infectOf(inf) : null
+      const r = await fetch('/api/cluster/ledger', { method: 'POST', cache: 'no-store', headers: { 'content-type': 'application/json' }, body: JSON.stringify(contribution(s, smap(), inf?.told ?? 0, inf)) })
       if (!r.ok) return null
       const l = parseLedger((await r.json().catch(() => null))?.ledger)
       if (!l || !live.current.on) return null
       last.current = l
       const s1 = live.current.spread(); if (!s1) return l   // re-read: a clear may have landed while the request was out
-      const m = intoSpread(s1, live.current.smap(), l)
-      if (m.added.length) live.current.apply(m.s, m.m)
       const sn1 = live.current.season()
-      if (sn1 !== null) { const i0 = loadInfection(sn1), i1 = intoInfection(i0, l); if (i1 !== i0) saveInfection(i1) }
+      const m = intoSpread(s1, live.current.smap(), l, sn1)
+      if (m.added.length || m.retaken.length || m.fell.length) live.current.apply(m.s, m.m)
+      if (sn1 !== null) { const i0 = loadInfection(sn1), i1 = intoInfection(i0, l, sn1 === sn ? sent : null); if (i1 !== i0) saveInfection(i1) }
       return l
     } catch { return null } finally { busy.current = false }
   })
