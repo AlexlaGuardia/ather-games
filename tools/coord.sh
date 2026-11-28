@@ -112,7 +112,7 @@ mem_pending_mb() {   # memory admitted jobs have reserved but not yet grown into
   echo "$pend"
 }
 cmd_memgate() {
-  local peak="${1:-2200}" maxw="${2:-900}" what="${3:-heavy step}" owner="${4:-}" waited=0 have pend eff said=0
+  local peak="${1:-2800}" maxw="${2:-900}" what="${3:-heavy step}" owner="${4:-}" waited=0 have pend eff said=0
   local need=$((peak + MEM_FLOOR))
   [ "${MEM_GATE:-1}" = 0 ] && return 0
   mkdir -p "$RESERVE_DIR"
@@ -402,7 +402,7 @@ release_lock() { rm -rf "$LOCKDIR"; }
 cmd_sweep() {
   LOCK_KIND=sweep acquire_lock || exit 1
   trap release_lock EXIT
-  cmd_memgate 2200 900 "sweep" $$ || exit 1
+  cmd_memgate 2800 900 "sweep" $$ || exit 1
   echo ">> build lock acquired by '$WIN' for a SWEEP — deploys will wait on this"
   signal "$WIN sweeping (holds the build lock)"
   cd "$REPO"
@@ -438,7 +438,7 @@ cmd_build() {
   acquire_lock || exit 1
   trap release_lock EXIT
   echo ">> build lock acquired by '$WIN'"
-  cmd_memgate 2200 900 "build: $msg" $$ || exit 1
+  cmd_memgate 2800 900 "build: $msg" $$ || exit 1
   # ── ★★ THE BUILD CARRIES ITS OWN OBSERVATION, TAKEN HERE (2026-08-20, second incident) ────────
   # The post-deploy warning below tells you what you just shipped. That is one line too late by
   # design, and the fix for it is NOT "remember to run `git status` first" — the same seat DID run
@@ -740,7 +740,7 @@ cmd_status() {
     fi
   fi
   echo "--- memory ---"
-  echo "  $(mem_avail_mb) MB available, $(mem_pending_mb) MB reserved by running jobs (peaks: build/sweep/shared 2200, tsc 1900, browser 1500; +${MEM_FLOOR} floor)"
+  echo "  $(mem_avail_mb) MB available, $(mem_pending_mb) MB reserved by running jobs (peaks: build/sweep 2800, dev server 2200, tsc 1900, browser 1500; +${MEM_FLOOR} floor)"
   echo "--- build lock ---"
   if [ -d "$LOCKDIR" ]; then
     echo "  HELD — $(lock_owner_info | tr '\n' ' ')  age=$(lock_age)s"
