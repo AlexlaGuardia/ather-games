@@ -177,6 +177,8 @@ export const AWAKENED_NAMES: Readonly<Partial<Record<string, Readonly<Record<Awa
   voltowl: { champion: 'Voltowrak', virtuoso: 'Voltowaya', ace: 'Voltwis', enigma: 'Voltoweth' },
   // M244 sheet 11: Tidemere (Water), canon spirits-species.md 'Tidemere (Water)' (art LOCKED athernyx #061-064; hub yay 11-28)
   tidemere: { champion: 'Tidemok', virtuoso: 'Tidessa', ace: 'Tidemerk', enigma: 'Tidemyr' },
+  // M244 sheet 18: Marlotl (Water), canon spirits-species.md 'Marlotl (Water)' (art LOCKED athernyx #089-092)
+  marlotl: { champion: 'Marlothar', virtuoso: 'Marnami', ace: 'Marlivex', enigma: 'Marleth' },
 }
 
 /** Get second form name, or null if base element */

@@ -8,7 +8,7 @@
 //   awakened form -> spirit-models.ts AWAKEN_GROW.<name> (x the Vulnyx rig height)
 // ★ PURE: no three, no React. Run: npx tsx src/app/shimmer/dev/editors/gallery-size.test.ts
 import { GROWN } from '../../sprites/creature-size'
-import { AWAKEN_GROW, formGrow, CROAK_AW_DIAL, CROAKARA_AW_DIAL, CROAKORE_AW_DIAL, CROAKRILL_AW_DIAL, MESAMERE_AW_DIAL, ARCLOTL_AW_DIAL, AURMERE_AW_DIAL, CRAGLOTL_AW_DIAL, TIDEOWL_AW_DIAL } from '../../open/ather/spirit-models'
+import { AWAKEN_GROW, formGrow, CROAK_AW_DIAL, CROAKARA_AW_DIAL, CROAKORE_AW_DIAL, CROAKRILL_AW_DIAL, MESAMERE_AW_DIAL, ARCLOTL_AW_DIAL, AURMERE_AW_DIAL, CRAGLOTL_AW_DIAL, TIDEOWL_AW_DIAL, MARLOTL_AW_DIAL } from '../../open/ather/spirit-models'
 import type { Species } from '../../spirits/spirit'
 
 export const GALLERY_SIZE_KEY = 'open:gallery-size.v1'
@@ -30,7 +30,7 @@ const num = (n: number) => String(r2(n))
 // M249 s2 (sprites, 11-28): the awakened lines sized on their OWN dial (x her base rig's height, same shape as AWAKEN_GROW), which
 // tableValue / sizeLines could not see (Copy values printed nothing for them). A new line's dial joins this list.
 export const AWAKENED_DIALS: Readonly<Record<string, Readonly<Record<string, number>>>> = {
-  AWAKEN_GROW, CROAK_AW_DIAL, CROAKARA_AW_DIAL, CROAKORE_AW_DIAL, CROAKRILL_AW_DIAL, MESAMERE_AW_DIAL, ARCLOTL_AW_DIAL, AURMERE_AW_DIAL, CRAGLOTL_AW_DIAL, TIDEOWL_AW_DIAL,
+  AWAKEN_GROW, CROAK_AW_DIAL, CROAKARA_AW_DIAL, CROAKORE_AW_DIAL, CROAKRILL_AW_DIAL, MESAMERE_AW_DIAL, ARCLOTL_AW_DIAL, AURMERE_AW_DIAL, CRAGLOTL_AW_DIAL, TIDEOWL_AW_DIAL, MARLOTL_AW_DIAL,
 }
 /** which table sizes this awakened form, and its number there */
 export function awakenedSlot(name: string): { table: string; was: number } | null {

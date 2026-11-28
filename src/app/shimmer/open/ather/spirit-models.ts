@@ -557,6 +557,24 @@ export const CRAGLOTL_AWAKENED: Readonly<Record<string, SpiritLook>> = {
   craglix: cragAw('craglix', '#ffe2aa', lotlRig(1.8815, -0.2)),
   craglomyr: cragAw('craglomyr', '#96f0dc', lotlRig(1.4846, -0.2)),
 }
+// M244 sheet 18 (sprites, 11-28): MARLOTL's four AWAKENED forms (Water), OWNER PREVIEW (docs/looks/m244-marlotl-2026-11-28): the live
+// Marlotl's sculpt (m202-marlotl-v2) re-shaped by name (sculpt_marlaw.py), in the lotl number space (h = LOTL_UNIT x her dial / Marlotl's,
+// so the line reads at true relative size). All four stay on four legs (rig_marlq.py = rig_cragq.py: the live rig_lotl.py + a 'halo' bone).
+// Marlotl is unsized by Alex (formGrow 1.4 at HEAD), so the dials sit ~1.3x hers as Craglotl's did before her x2.0 follow. 'aura' = her
+// motif as ENERGY (BETA M250): Marlothar's water surging round her feet + Marnami's still ripples (halo), Marlivex's light off her frills +
+// Marleth's rain ribbons (head). glbLen = her rest nose-to-tail, glb units.
+export const MARLOTL_AW_DIAL: Readonly<Record<string, number>> = { marlothar: 1.85, marnami: 1.9, marlivex: 1.75, marleth: 1.8 }
+const marlAw = (name: string, aura: string, glbLen: number): SpiritLook => {
+  const b = marlotl(), h = LOTL_UNIT * MARLOTL_AW_DIAL[name] / formGrow('marlotl')
+  return { ...b, name, url: `/open/spirits/${name}-rigged.glb`, h, trot: grownTrot(b.trot, b.h, h), rig: lotlRig(glbLen, -0.25),
+    glow: { part: 'aura', emissive: aura, lo: 0.45, hi: 1.0, hz: 0.5, energy: true } }
+}
+export const MARLOTL_AWAKENED: Readonly<Record<string, SpiritLook>> = {
+  marlothar: marlAw('marlothar', '#c4f6ff', 1.9124),
+  marnami: marlAw('marnami', '#aaecf6', 1.978),
+  marlivex: marlAw('marlivex', '#d2fffa', 2.0278),
+  marleth: marlAw('marleth', '#b4ecff', 2.0268),
+}
 // M244 sheet 17 (assets, 11-28): VOLTMERE's four AWAKENED forms (Storm), OWNER PREVIEW (docs/looks/m244-voltmere-2026-11-28): the live
 // Voltmere's sculpt re-shaped by name (sculpt_voltaw.py), all four WALK on the Shellmere line's own legged rig (rig_voltaw.py = sheet 15b's
 // rig_aurmaw.py with her names: 18 bones, five clips at the base's 0.464 m per glb unit + baked head / tail springs). h = the base Shellmere's
@@ -799,6 +817,7 @@ export const AWAKENED_FORMS: Readonly<Record<string, SpiritLook>> = {
   ...ARCLOTL_AWAKENED,   // M244 sheet 15: Arclotl's four (above)
   ...AURMERE_AWAKENED,   // M244 sheet 15b: Aurmere's four (above)
   ...CRAGLOTL_AWAKENED,   // M244 sheet 16: Craglotl's four (above)
+  ...MARLOTL_AWAKENED,   // M244 sheet 18: Marlotl's four (above)
   ...VOLTMERE_AWAKENED,   // M244 sheet 17: Voltmere's four (above)
   ...VOLTOWL_AWAKENED,   // M244 sheet 10: Voltowl's four (above)
   ...TIDE_AWAKENED,   // M244 sheet 11: Tidemere's four (above, on her glide rig)

@@ -194,7 +194,7 @@ try {
         ok(lo >= -0.003 && bhi < (c === 'lie' ? 0.10 : 0.04), `#${row.num} ${c}: nothing under the ground (lowest body / aura ${(lo * 1000).toFixed(1)} mm glb) and her body on it (body lowest at most ${(bhi * 1000).toFixed(1)} mm)`)
       }
     }
-    if (['arclun', 'craglaya', 'craglix', 'craglomyr'].includes(look)) {   // + sheet 16: Craglotl's three on four legs (her rig_lotl skeleton + the halo bone; Craglomyr's crystals ride her head)   // sheet 15: Arclun stays on four legs (the live Arclotl's rig_lotl skeleton) + a halo bone for her sound rings: on the ground in every clip
+    if (['arclun', 'craglaya', 'craglix', 'craglomyr', 'marlothar', 'marnami', 'marlivex', 'marleth'].includes(look)) {   // + sheet 18: Marlotl's four, all on four legs (rig_marlq.py = rig_cragq.py + the halo bone)   // + sheet 16: Craglotl's three on four legs (her rig_lotl skeleton + the halo bone; Craglomyr's crystals ride her head)   // sheet 15: Arclun stays on four legs (the live Arclotl's rig_lotl skeleton) + a halo bone for her sound rings: on the ground in every clip
       const s1 = await sample('idle', 2, 100), names = s1?.names ?? []
       ok(['b_fl_up', 'b_hr_paw', 'b_ear_l', 'b_tail4', 'b_halo'].every(x => names.includes(x)) && !names.includes('b_hover') && !names.includes('b_arm_l'), `#${row.num} on the lotl quadruped rig + halo (${names.length} bones)`)
       for (const c of ['idle', 'walk', 'run', 'sit', 'lie']) {
@@ -202,7 +202,7 @@ try {
         ok(lo >= -0.003 && bhi < 0.04, `#${row.num} ${c}: nothing under the ground (lowest body / aura ${(lo * 1000).toFixed(1)} mm glb) and her body on it (body lowest at most ${(bhi * 1000).toFixed(1)} mm)`)
       }
     }
-    if (['voltmerkor', 'voltmeraya', 'voltvis', 'voltmeth'].includes(look)) {   // BETA M250 on sheet 17: her lightning / storm is ENERGY (see-through, additive, no outline hull) and it crackles
+    if (['voltmerkor', 'voltmeraya', 'voltvis', 'voltmeth', 'marlothar', 'marnami', 'marlivex', 'marleth'].includes(look)) {   // + sheet 18: Marlotl's water is energy too   // BETA M250 on sheet 17: her lightning / storm is ENERGY (see-through, additive, no outline hull) and it crackles
       const ops: number[] = []; let mat: { tr: boolean; bl: number; dw: boolean; hull: boolean } | null = null
       for (let i = 0; i < 12; i++) {
         const e = await p.evaluate(() => { const b = (window as any).__spiritModel?.rigs?.get('gallery')?.body, m = b?.meshes?.aura?.material; return m ? { tr: !!m.transparent, bl: m.blending, dw: !!m.depthWrite, hull: !!b.meshes.auraHull, op: m.opacity as number } : null })
