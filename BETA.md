@@ -345,7 +345,7 @@ Steps (one worker each, in order; each keeps `beta-m7-saves` green):
 3. M260 s2 race asserts 6/7 rerun on a QUIET box (load < 3)
 4. Gallery check uncapped rerun (M267 s2a rows 75/78)
 4b. M267 s2b Lumorvex walk lift fix (-> assets lane, small; when load < 6)
-5. Twins: when Alex tunes, read open:twins-place.v1 -> bake TWINS_PLACE_BAKED (needs Alex's word)
+5. Twins: ALEX DONE TUNING (values pasted, docs/looks/m266-2026-11-28/alex-twins-values.json) -> bake NEXT FREE LANE
 
 ## Night shift queue 11-27 -> 11-28 (hub-drafted 20:44 for Alex; lanes take the top unstruck line, hub strikes on ship; looks ship to 🟨 + Alex's queue, never wait on him; 3 lanes max, box memory)
 - **IN FLIGHT at clear:** sprites = ~~Luminore + Luminix grounded egg forms~~ ✅ 023d85bb (hub YAY line-sheet-v2; Luminara line -> PUBLIC in sprites-vulnix-awakened) · world = ~~Tidemere water-glide~~ ✅ 790dca2d (legless glide rig, water sheet + drying trail; m202-forms-check turtle ALL PASS 390; swim-in-water NOT built: no spirit swim state) · assets = M244 s2b Vulnarc fixes (Vulnarkor mantle, Vulnarcelle chin) + M249 gallery size sliders w/ keeper for scale
@@ -362,6 +362,7 @@ Steps (one worker each, in order; each keeps `beta-m7-saves` green):
 - **HUB chores between reviews:** prod check suite rotation; morning checkpoint 09:00 with every sheet for Alex in one batch
 
 ## Inbox (Alex's brain dump: hub writes here at once, dated, his words; triaged into rows / queue / CANON_GAPS / killed)
+- 11-28 18:04 Alex: "alright i think im done tuning the twins for now" + pasted values -> docs/looks/m266-2026-11-28/alex-twins-values.json -> bake (M266/M265 route)
 - 11-28 21:3x Alex: "for the dual guns can we make them alternate fire at least for the twins this is how id like them to work" -> M269
 - 11-28 20:1x Alex: "seems like the same deal with the left hand X slider.. but yea it'll just have to wait its turn no use rushing it" -> M268 (hand L_DX is +-0.08 in dev/guns/page.tsx:63; widen for the Twins)
 - 11-28 18:4x Alex (tuning Twins): "and some extra sliders in the aim section as well.. the aiming for the dual guns will be a little diff" -> M268
