@@ -87,7 +87,7 @@ function RemoteSpirit({ peer, e, i, ground }: { peer: RemotePlayer; e: TrioEntry
     const stale = performance.now() - peer.lastSeen > STALE_MS
     o.visible = !stale; if (stale) return
     // her keeper's DRAWN pose (open-mp's Peer eases peer.x / z / yaw every frame)
-    const k = { x: peer.x, z: peer.z, yaw: peer.yaw }, s = trailStep(st.current, trailSlot(k, i, Math.max(r, L.h * 0.35)), k, Math.min(dt, 0.1))
+    const k = { x: peer.x, z: peer.z, yaw: peer.yaw }, s = trailStep(st.current, trailSlot(k, i, Math.max(r, L.h * 0.35)), k, Math.min(dt, 0.5))   // not 0.1: at a phone's worst frame rate a tighter cap left her metres behind (m259 check, the Wilds)
     st.current = s
     const gy = ground ? ground(s.x, s.z) : peer.y
     // the clip plays centred on her (SpiritFigure = the gallery's copy, a hoverer's low point on the floor): lift a hoverer to her hang

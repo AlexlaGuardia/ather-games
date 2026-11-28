@@ -48,6 +48,11 @@ ok(gap < 6 && t.z > walk.z, `she keeps up behind a keeper walking 3 m/s for 5 s 
 ok(trailClip(maxV, 0.5) !== 'idle' && Math.abs(Math.sin(t.yaw) * 0) < 1 && Math.cos(t.yaw) < -0.9, `walking: a moving clip (${trailClip(maxV, 0.5)}) and she faces the way she goes`)
 for (let i = 0; i < 240; i++) t = trailStep(t, trailSlot(walk, 0, 0.2), walk, 1 / 60)
 ok(trailClip(t.v, 0.5) === 'idle' && Math.hypot(t.x - trailSlot(walk, 0, 0.2).x, t.z - trailSlot(walk, 0, 0.2).z) < 0.3, 'she stops: settles on her spot, idle')
+{ // a phone at 2 fps: she still keeps up (frames of 0.5 s)
+  const kk = { x: 0, z: 0, yaw: 0 }; let q = trailStep(newTrail(), trailSlot(kk, 0, 0.2), kk, 0.5)
+  kk.x = 16; for (let i = 0; i < 8; i++) q = trailStep(q, trailSlot(kk, 0, 0.2), kk, 0.5)
+  ok(Math.hypot(q.x - trailSlot(kk, 0, 0.2).x, q.z - trailSlot(kk, 0, 0.2).z) < 1, `2 fps: 16 m behind, she is on her spot within 4 s (${Math.hypot(q.x - trailSlot(kk, 0, 0.2).x, q.z - trailSlot(kk, 0, 0.2).z).toFixed(2)} m off)`)
+}
 const far = { x: walk.x + TRAIL_SNAP + 30, z: walk.z, yaw: 0 }
 t = trailStep(t, trailSlot(far, 0, 0.2), far, 1 / 60)
 ok(Math.hypot(t.x - far.x, t.z - far.z) < 3, 'a waymark jump: set down beside her at once')
