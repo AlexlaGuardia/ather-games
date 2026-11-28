@@ -127,7 +127,7 @@ try {
       if ((await tut())?.skip?.[f] === 'done') return true
       const ch = await A('chan') as { id: string; done: number } | null
       if (sy.join(' / ') !== lastSay) { lastSay = sy.join(' / '); console.log(`   says: ${lastSay.slice(0, 200)}`) }
-      if (++tick % 10 === 0) console.log(`   ${f} wait ${tick / 2}s: chan ${JSON.stringify(ch)} gather ${JSON.stringify(await A('gather'))}`)
+      if (++tick % 10 === 0) console.log(`   ${f} wait ${tick / 2}s: chan ${JSON.stringify(ch)} gather ${JSON.stringify(await A('gather'))} panel ${JSON.stringify(await A('panel'))} talk ${(await opts()).length} cut ${await p.evaluate(() => !!document.querySelector('[data-cutscene]'))} vis ${await p.evaluate(() => document.visibilityState)}`)
       if (!ch && tick % 6 === 0) { for (let i = 0; i < 6 && !(await aimed()); i++) { await aimAt(p, n.x, n.z, h); await frame(); await sleep(200) } await A(node === 'tree' ? 'prune' : 'mine') }   // let go early (a toast says why): work it again
       return false
     }, 120000)
