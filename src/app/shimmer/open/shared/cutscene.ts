@@ -4,14 +4,16 @@
 // lines show in the game's own talk box, and SKIP (the button, Esc, pad B) ends it at once. On end or skip the host hands the
 // game back exactly as it was: camera restored, input released, onEnd called ONCE. The tutorial director (M251 s2) starts one
 // by id (a page keeps its cutscenes in a registry: id -> Cutscene).
-//   line    a speaker's line (and an optional [SCENE] stage direction); waits for the player's "next"
+//   line    a speaker's line (and an optional [SCENE] stage direction); waits for the player's "next", or with `ms` moves on
+//           by itself after that long (a timed line: the overlay shows no answer button, only Skip)
 //   panel   what covers the screen from here on (a panel id the page draws, with props), null = the world again
 //   camera  a camera pose the host eases to, null = hand the camera back
 //   wait    a pause of `ms`, then on by itself
 // ★ PURE: no DOM, no React, no clock of its own (the host gives it a timer), so a test drives it step by step.
 
 export interface CameraPose { x: number; y: number; z: number }
-export interface CutsceneLine { speaker: string; /** the signed line's id (where its words come from) */ key: string; text: string; scene?: string }
+export interface CutsceneLine { speaker: string; /** the signed line's id (where its words come from) */ key: string; text: string; scene?: string
+  /** timed: on by itself after this many ms (no answer button) */ ms?: number }
 export type CutsceneStep =
   | ({ kind: 'line' } & CutsceneLine)
   | { kind: 'panel'; panel: string | null; props?: Readonly<Record<string, unknown>> }
@@ -73,10 +75,11 @@ export function createCutsceneRunner(host: CutsceneHost): CutsceneRunner {
       const s = c.steps[at]
       if (s.kind === 'panel') panel = s.panel ? { id: s.panel, props: s.props ?? {} } : null
       else if (s.kind === 'camera') { camMoved = camMoved || !!s.pose; host.camera?.(s.pose) }
-      else if (s.kind === 'line') { line = { speaker: s.speaker, key: s.key, text: s.text, scene: s.scene }; waiting = 'line'; show(); return }
-      else if (s.kind === 'wait') {
+      else if (s.kind === 'line' && s.ms === undefined) { line = { speaker: s.speaker, key: s.key, text: s.text, scene: s.scene }; waiting = 'line'; show(); return }
+      else if (s.kind === 'line' || s.kind === 'wait') {
+        if (s.kind === 'line') line = { speaker: s.speaker, key: s.key, text: s.text, scene: s.scene, ms: s.ms }
         waiting = 'wait'; show(); const here = at
-        timer = host.setTimer(() => { timer = null; if (cur === c && waiting === 'wait' && at === here) { waiting = null; run(here + 1) } }, Math.max(0, s.ms))
+        timer = host.setTimer(() => { timer = null; if (cur === c && waiting === 'wait' && at === here) { waiting = null; run(here + 1) } }, Math.max(0, s.ms ?? 0))
         return
       }
     }

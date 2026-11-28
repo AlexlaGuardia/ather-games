@@ -3,7 +3,8 @@
 // The HUD half of a cutscene (cutscene.ts holds the rules). <GameHud cutscene={...}> draws it; a page passes DATA only: its
 // panels (id -> how to draw that panel's props), the button words, and the hook's view / next / skip.
 //   - over everything (the world, the HUD, the phone's thumbs): a full-screen panel when the step has one, else see-through
-//   - the line in the game's own talk box (npc-talk.tsx TalkBox) and its answer button (TalkChoices), no new look
+//   - the line in the game's own talk box (npc-talk.tsx TalkBox) and its answer button (TalkChoices), no new look; a TIMED
+//     line (cutscene.ts `ms`) has no answer button, it moves on by itself
 //   - SKIP top-right; Esc (and pad B, which the pad bridge turns into Esc while a menu holds the pad) skips too
 //   - while it is up, no key press / click / wheel reaches the game's own listeners (the walker, the hotbar, E): only the
 //     overlay's buttons and TalkChoices hear them. Key RELEASES pass, so a key held into the cutscene is let go of cleanly.
@@ -64,12 +65,12 @@ export function CutsceneOverlay({ view, panels, next, skip, words, phone }: Cuts
     }
   }, [!!view])   // eslint-disable-line react-hooks/exhaustive-deps
   const line = view?.line ?? null
-  const node = useMemo<TalkNode | null>(() => (line ? { line: line.text, options: [{ label: view!.last ? words.done : words.more, pick: next }] } : null),
+  const node = useMemo<TalkNode | null>(() => (line && line.ms === undefined ? { line: line.text, options: [{ label: view!.last ? words.done : words.more, pick: next }] } : null),
     [line, view?.last, words.done, words.more, next])   // eslint-disable-line react-hooks/exhaustive-deps
   if (!view) return null
   const draw = view.panel ? panels[view.panel.id] : undefined
   return (
-    <div ref={root} data-cutscene={view.id} data-cutscene-at={view.at} data-cutscene-panel={view.panel?.id ?? ''}
+    <div ref={root} data-cutscene={view.id} data-cutscene-timed={line?.ms !== undefined ? '1' : undefined} data-cutscene-at={view.at} data-cutscene-panel={view.panel?.id ?? ''}
       style={{ position: 'fixed', inset: 0, zIndex: 1000, pointerEvents: 'auto', background: view.panel ? 'rgba(10,11,14,.94)' : 'transparent' }}>
       {view.panel && draw && (
         <div data-cutscene-panel-view style={{ position: 'absolute', left: 0, right: 0, top: phone ? 56 : 48, bottom: phone ? 300 : 230,

@@ -68,6 +68,18 @@ const L = (key: string) => ({ kind: 'line' as const, speaker: 'Greg', key, text:
   run2.skip(); r2.fire()
   ok(n2 === 1 && r2.view() === null, 'a timer after a skip does nothing')
 }
+// 3b. a timed line: shown, next ignored, on by itself; the last timed line ends the cutscene
+{
+  const r = rig(), runner = createCutsceneRunner(r.host), ends: string[] = []
+  runner.start({ id: 'tl', steps: [{ ...L('a'), ms: 4000 }, { ...L('b'), ms: 3000 }], onEnd: h => ends.push(h) })
+  ok(r.view()?.line?.key === 'a' && r.view()?.line?.ms === 4000, 'timed line shows with its ms')
+  runner.next()
+  ok(r.view()?.line?.key === 'a', 'next ignored on a timed line')
+  r.fire()
+  ok(r.view()?.line?.key === 'b' && r.held(), 'timer -> next timed line, still held')
+  r.fire()
+  ok(ends.join() === 'end' && !r.held() && r.view() === null, 'last timed line -> end, released')
+}
 // 4. no camera step: the camera is never touched (a full-screen panel needs no pose); no lines at all ends at once
 {
   const r = rig(), runner = createCutsceneRunner(r.host); let n = 0

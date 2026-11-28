@@ -1,25 +1,26 @@
 // BETA M251 s3a: GREG'S WILDS MAP IS A CUTSCENE. On prod, non-owner, a NEWBORN keeper. npx tsx scripts/m251-cutscene-check.mts
 //   [--url ...] [--out ...] [--desk]   (390x844 by default; --desk = 1280x800). Shots -> --out (default /tmp/m251-cutscene).
-//   A newborn talks to Greg (welcome, Moglins?, Spirits?) and picks The Wilds?:
-//     a cutscene comes up ([data-cutscene="greg-wilds-map"]) over the whole screen, Greg's talk closes under it;
+//   A newborn talks to Greg (welcome, Moglins?, Spirits?), picks The Wilds?, reads Greg's wilds.1 (talk, no map) and taps on:
+//     (beat sheet beat 5) a cutscene comes up ([data-cutscene="greg-wilds-map"]) over the whole screen, Greg's talk closes under it;
 //     the map is the Ather Wilds map ([data-greg-map-full] holding [data-wilds-map] + the signed legend), drawn LARGE (>= 75% of
-//     the screen's width at 390), stage [clear], and Greg's narration 1 sits in the talk box ON the overlay (greg.map.narr.1:
-//     until @lark's lines are signed, the stage's signed legend word: greg-map-cutscene.ts narration());
-//     input HELD: W held 2.5 s does not move the keeper (< 1 cm; swiftshader walks only ~0.1 m in 2.5 s, so 'moves' = > 3 cm); a digit key does not change the hotbar; yaw does not move;
-//     "And then?" -> narration 2 + [ripple]; SKIP -> the overlay is gone, no pointer lock, yaw as it was, Greg's talk is back on
-//     his signed Wilds line 1 with NO map in it; his four lines + goodbye -> the Wilds are heard (open.tutorial.v1 greg.wilds),
-//     and W now moves the keeper again; 0 page errors.
+//     the screen's width at 390), stage [clear], Greg's SIGNED narration greg.map.narr.1 in the talk box ON the overlay, timed
+//     (no answer button, only Skip);
+//     input HELD: W held 2.5 s does not move the keeper (< 1 cm; swiftshader walks only ~0.1 m in 2.5 s, so 'moves' = > 3 cm);
+//     a digit key changes nothing; yaw does not move;
+//     ON ITS OWN (timer, no tap) -> narration 2 + [ripple]; SKIP -> the overlay is gone, no pointer lock, yaw as it was, Greg's
+//     talk is back on his signed wilds.2 with NO map in it; his lines + goodbye -> the Wilds are heard (open.tutorial.v1
+//     greg.wilds), and W now moves the keeper again; 0 page/console errors.
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
 import { GLADE_LINES } from '../src/app/shimmer/open/ather/glade-tutorial-lines'
 import { ANSWERS } from '../src/app/shimmer/open/ather/greg-talk'
-import { narration, GREG_MAP_NARRATION } from '../src/app/shimmer/open/ather/greg-map-cutscene'
+import { GREG_MAP_NARRATION } from '../src/app/shimmer/open/ather/greg-map-cutscene'
 import { dismissStartCard } from './lib/start-card.mts'
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), DESK = process.argv.includes('--desk'), out = flag('--out', '/tmp/m251-cutscene')
 mkdirSync(out, { recursive: true })
-const N = (k: number) => narration(GREG_MAP_NARRATION[k].key, GREG_MAP_NARRATION[k].stage).text
+const N = (k: number) => GLADE_LINES[GREG_MAP_NARRATION[k].key].text
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)), L = (id: string) => GLADE_LINES[id].text
 let fails = 0
 const ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
@@ -73,15 +74,19 @@ try {
   }
   ok((await opts()).includes(L('greg.b1.choice.c')), 'The Wilds? is offered')
   ok(!(await cut()), 'no cutscene before The Wilds?')
+  const bubble = () => p.evaluate(() => { const b = document.querySelector('[data-talk-bubble]'); if (!b) return ''; const sc = b.querySelector('[data-talk-scene]')?.textContent ?? ''; return (b.firstElementChild?.textContent ?? '').slice(sc.length) }) as Promise<string>
   await pick(L('greg.b1.choice.c'))
-  ok(await poll(async () => (await cut())?.stage === 'clear', 15000), 'The Wilds? -> a cutscene with the map [clear]')
+  ok((await bubble()) === L('greg.b1.wilds.1') && !(await cut()) && await p.evaluate(() => !document.querySelector('[data-greg-map]')), `The Wilds? -> Greg's wilds.1 in his talk, no map yet ("${await bubble()}")`)
+  await pick(ANSWERS.more)
+  ok(await poll(async () => (await cut())?.stage === 'clear', 15000), 'after wilds.1 -> a cutscene with the map [clear]')
   await sleep(500)
   let c = await cut()
   const yaw0 = await A('yaw') as number
   ok(c?.id === 'greg-wilds-map' && c.panel === 'greg-map', `the Greg map cutscene (${c?.id} / ${c?.panel})`)
   ok(c && c.full && c.wilds >= 1 && c.legend, `the Ather Wilds map renderer + legend (full=${c?.full}, [data-wilds-map] x${c?.wilds}, legend ${c?.legend})`)
   ok(c && c.mapW >= VW * (DESK ? 0.3 : 0.75) && c.cover >= VW * (DESK ? 800 : 844) * 0.98, `full screen: overlay covers the screen, map ${c?.mapW.toFixed(0)} px wide of ${VW}`)
-  ok(c?.line === N(0) && /greg/i.test(c?.name ?? ''), `narration 1 in the talk box on the overlay: "${c?.line}" (${c?.name})`)
+  ok(await p.evaluate(() => document.querySelector('[data-cutscene]')?.getAttribute('data-cutscene-timed') === '1' && !document.querySelector('[data-cutscene] [data-talk-option]')), 'timed: no answer button on the overlay')
+  ok(c?.line === N(0) && /greg/i.test(c?.name ?? ''), `signed narration 1 in the talk box on the overlay: "${c?.line}" (${c?.name})`)
   ok(c?.skip, 'a Skip button')
   ok((await A('panel')) === null, 'Greg\'s talk panel closed under the cutscene')
   await shot('1-cutscene-clear')
@@ -89,19 +94,18 @@ try {
   const h0 = await where(); await holdKey('KeyW', 2500); await sleep(300); const h1 = await where()
   const movedHeld = Math.hypot(h1.x - h0.x, h1.z - h0.z)
   ok(movedHeld < 0.01, `input held: W for 2.5 s moves the keeper ${movedHeld.toFixed(3)} m`)
-  ok((await cut())?.line === N(0), 'W did not skip or advance the line')
+  ok(!!(await cut()), 'W did not end the cutscene')   // (the line itself moves on its timer, so it is not compared here)
   await p.keyboard.press('Digit3'); await sleep(300)
   ok(Math.abs((await A('yaw') as number) - yaw0) < 0.02, 'camera held: yaw unchanged during the cutscene')
   // ── advance ──
-  await pick(ANSWERS.more)
+  ok(await poll(async () => (await cut())?.stage === 'ripple', 9000), 'on its own (timer, no tap): the next stage')
   c = await cut()
-  ok(c?.stage === 'ripple' && c.line === N(1), `"And then?" -> narration 2 "${c?.line}" + map [${c?.stage}]`)
+  ok(c?.stage === 'ripple' && c.line === N(1), `timer -> narration 2 "${c?.line}" + map [${c?.stage}]`)
   await sleep(1200); await shot('2-cutscene-ripple')
   // ── skip ──
   await p.evaluate(() => document.querySelector<HTMLButtonElement>('[data-cutscene-skip]')?.click()); await sleep(900)
   ok(!(await cut()), 'Skip: the cutscene is gone')
-  const bubble = () => p.evaluate(() => { const b = document.querySelector('[data-talk-bubble]'); if (!b) return ''; const sc = b.querySelector('[data-talk-scene]')?.textContent ?? ''; return (b.firstElementChild?.textContent ?? '').slice(sc.length) }) as Promise<string>
-  ok(await poll(async () => (await bubble()) === L('greg.b1.wilds.1'), 8000), `Skip: Greg's talk is back on his Wilds line 1 ("${await bubble()}")`)
+  ok(await poll(async () => (await bubble()) === L('greg.b1.wilds.2'), 8000), `Skip: Greg's talk is back on his wilds.2 ("${await bubble()}")`)
   ok(await p.evaluate(() => !document.querySelector('[data-greg-map]')), 'Skip: no map left in his talk')
   for (let k = 0; k < 6; k++) { const o = await opts(); if (o.includes(ANSWERS.bye)) { await pick(ANSWERS.bye); break } if (o.includes(ANSWERS.more)) await pick(ANSWERS.more); else break }
   await sleep(600)

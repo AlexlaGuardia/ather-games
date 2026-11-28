@@ -1656,9 +1656,9 @@ function AtherSliceGame() {
     if (tut && tutC) return tutNode(tut, tutC, {
       set: setTut,
       go: c => {
-        // M251 s3a: "The Wilds?" plays Greg's narrated map as a cutscene (his talk closes under it), then (end or skip) his talk
-        // resumes on the Wilds lines, map-free. s2's director will start it by id.
-        if (c && c.b === 'wilds' && c.i === 0 && !cut.active()) { setTutC(null); setPanel(null); cut.start(gregMapCutscene(() => { setTutC({ b: 'wilds', i: 0 }); setPanel({ kind: 'talk', step: 0 }) })); return }
+        // M251 s3a (beat sheet beat 5): after "The Wilds?" line 1, Greg's narrated map plays as a cutscene (his talk closes under
+        // it), then (timer end or Skip) his talk resumes on wilds.2, map-free. s2's director will start it by id.
+        if (c && c.b === 'wilds' && c.i === 1 && !cut.active()) { setTutC(null); setPanel(null); cut.start(gregMapCutscene(() => { setTutC({ b: 'wilds', i: 1 }); setPanel({ kind: 'talk', step: 0 }) })); return }
         setTutC(c); if (!c) setPanel(null)
       },
       grimoire: () => {
