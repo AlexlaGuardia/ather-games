@@ -23,7 +23,7 @@ if (shots) mkdirSync(shots, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
 const SP = 'rabbit', EL = 'water', FORM = formLook(SP as any, EL as any)!, BASE = spiritModelFor(SP as any)!, FN = FORM.name
-const REC = { form: 'base', g: { pwr: 20, grd: 20, agi: 20, vig: 20 }, plays: 40, xp: 400, grown: 10 }
+const REC = { form: 'base', g: { pwr: 20, grd: 20, agi: 20, vig: 20 }, plays: 40, xp: 400, grown: 30 }
 const bar = formBar(SP as any, EL as any, recStatOf(SP as any, parseRec(REC)!))
 ok(FN === 'lepnix' && Math.abs(FORM.h - BASE.h) > 0.05 && bar.met, `the instrument: ${FN} h ${FORM.h.toFixed(3)} vs ${BASE.name} ${BASE.h.toFixed(3)}; her seeded stats meet the ${EL} bar (${bar.met})`)
 const TUT = { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null }
@@ -44,6 +44,7 @@ try {
     localStorage.setItem('open.works.v1', JSON.stringify({ v: 1, rooms: [], chests: [], pieces: s.pieces })); localStorage.setItem('open.tutorial.v1', JSON.stringify(s.tut))
     localStorage.setItem('ather.grimoire.v1', JSON.stringify({ v: 1, pages: [{ species: s.sp, stage: 'seen', at: 1 }], pots: s.pots, met: [] }))
     localStorage.setItem('ather.spiritStats.v1', JSON.stringify({ p0: s.rec }))
+    localStorage.setItem('ather.spiritFollow.v1', JSON.stringify(['p0'])); localStorage.setItem('ather.spiritParty.v1', JSON.stringify(['p0']))   // she stays by the keeper (E reaches her)
   }, { pieces, pots, tut: TUT, sp: SP, rec: REC })
   const load = async () => {
     await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 240000 })
