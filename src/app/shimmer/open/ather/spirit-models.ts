@@ -860,9 +860,26 @@ export const LUMARI_AWAKENED: Readonly<Record<string, SpiritLook>> = {
   lumaris: lumariAw('lumaris', '#f6b8ee', 0.9857, 3.321, 4.76, { c: [0.05, 3.74, -0.06], r: 2.13, min: [-1.12, 2.6, -1.55], max: [1.22, 4.88, 1.44] }),
   sylun: lumariAw('sylun', '#dcc4ff', 0.7319, 3.271, 4.951, { c: [0, 4.0, -0.03], r: 1.77, min: [-1.08, 2.92, -1.07], max: [1.08, 5.09, 1.02] }),
 }
+// M244 sheet 22 (assets 11-28): VOLTARI's four (Storm), owner preview, HOVERERS like her (docs/looks/m244-voltari-2026-11-28): sheet 19's route on the
+// live Voltari's sculpt re-shaped by name (sculpt_voltaw.py) on the Hovari 24-bone hover rig (rig_hov.py via rig_voltaw.py), hanging at Voltari's height
+// (HOVER x 3.75 / her grow). 'aura' = her motif as ENERGY (M250): Voltarok's forked lightning feelers + shoulder shards, Voltarelle's hoop (she dives
+// nose-down through it: the rig pitches her body), Fulvex's two ghost after-images, Voltareth's drifting sparks. low / top / cull = her metrics (glb).
+export const VOLTARI_AW_GROW: Readonly<Record<string, number>> = { voltarok: 4.9, voltarelle: 4.6, fulvex: 4.4, voltareth: 4.5 }
+const voltariAw = (name: string, aura: string, glbLen: number, low: number, top: number, cull: Cull): SpiritLook => {
+  const b = SECOND_FORMS.hummingbird!.storm!, base = SPIRIT_RIGS.hummingbird!, h = base.h * VOLTARI_AW_GROW[name]
+  return { ...b, name, url: `/open/spirits/${name}-rigged.glb`, h, trot: grownTrot(base.trot, base.h, h), rig: { ...b.rig!, glbLen, hover: { ...b.rig!.hover!, low, top }, cull },
+    glow: { part: 'aura', emissive: aura, lo: 0.45, hi: 0.9, hz: 0.4, energy: true } }
+}
+export const VOLTARI_AWAKENED: Readonly<Record<string, SpiritLook>> = {
+  voltarok: voltariAw('voltarok', '#d6ecff', 0.8333, 2.856, 4.499, { c: [0, 3.41, 0.07], r: 1.76, min: [-0.96, 2.19, -0.94], max: [0.96, 4.62, 1.08] }),
+  voltarelle: voltariAw('voltarelle', '#e4f4ff', 1.2242, 3.101, 4.6, { c: [-0.02, 3.87, -0.32], r: 1.99, min: [-1.14, 2.58, -1.51], max: [1.09, 5.16, 0.87] }),
+  fulvex: voltariAw('fulvex', '#cfe8ff', 0.9844, 3.291, 4.752, { c: [0.03, 3.71, 0.17], r: 1.94, min: [-1.09, 2.55, -1.06], max: [1.16, 4.87, 1.4] }),
+  voltareth: voltariAw('voltareth', '#eef6ff', 0.6775, 3.375, 4.593, { c: [0, 3.73, -0.01], r: 1.51, min: [-0.9, 2.74, -0.89], max: [0.9, 4.71, 0.86] }),
+}
 /** by look name (spirit.ts AWAKENED_NAMES, lower-cased) */
 export const AWAKENED_FORMS: Readonly<Record<string, SpiritLook>> = {
   ...LUMARI_AWAKENED,   // M244 sheet 19: Lumari's four (above)
+  ...VOLTARI_AWAKENED,   // M244 sheet 22: Voltari's four (above)
   ...CROAK_AWAKENED,   // M244 sheet 9: Croakarc's four (above, by croakarc())
   ...CROAKARA_AWAKENED,   // M244 sheet 11: Croakara's four (above)
   ...CROAKORE_AWAKENED,   // M244 sheet 12: Croakore's four (above)

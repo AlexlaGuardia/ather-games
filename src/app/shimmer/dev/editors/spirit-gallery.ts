@@ -27,6 +27,7 @@ export const AWAKENED: readonly (readonly [Species, GalleryElement, AwakenedBran
   .concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['bat', 'mana', b]))   // M244 sheet 20: Noctara's four (bat, the first Noctyx-line sheet)
   .concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['hummingbird', 'mana', b]))   // M244 sheet 19: Lumari's four (hummingbird, #143-#146: built after Noctara's)
   .concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['bat', 'storm', b]))   // M244 sheet 21: Noctarc's four (bat, the second Noctyx-line sheet)
+  .concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['hummingbird', 'storm', b]))   // M244 sheet 22: Voltari's four (hummingbird, the second Hovari-line sheet)
 
 export type GalleryRow = {
   /** grimoire # (1-50) */ num: number
