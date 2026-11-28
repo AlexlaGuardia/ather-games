@@ -223,7 +223,8 @@ try {
     // M251 tidy: the keeper presses Esc ONCE right as the map runs out (a beat late to skip it): it must not close Greg's talk
     const ranOut = await p.waitForFunction(() => !document.querySelector('[data-cutscene]'), { polling: 'raf', timeout: 25000 }).then(() => true, () => false)
     ok(ranOut, 'beat 5: the cutscene runs to its end by itself')
-    if (ranOut) { await p.keyboard.press('Escape'); await sleep(1200)
+    // 350 ms on: past the overlay's own Esc listener (it lingers a frame after the overlay leaves the DOM and eats a raf-quick press)
+    if (ranOut) { await sleep(350); await p.keyboard.press('Escape'); await sleep(1200)
       ok((await k.opts()).length > 0 && (await k.line()) === L('greg.b1.wilds.2'), `beat 5: Esc right as the map ends leaves Greg's talk open on wilds.2 ("${(await k.line()).slice(0, 40)}")`) }
     { const st = await p.evaluate(() => (window as any).__stages) as string[]; ok(st.join(',') === 'clear,ripple,dark', `beat 5: the map's stages ran on the timer: ${st.join(' -> ')}`) }
     ok(await poll(async () => (await k.line()) === L('greg.b1.wilds.2'), 6000), `beat 5 -> 6: back in Greg's talk on wilds.2 ("${(await k.line()).slice(0, 40)}")`)
