@@ -345,6 +345,7 @@ Steps (one worker each, in order; each keeps `beta-m7-saves` green):
 2. ~~M161 s2b settlement change travels~~ ✅ 41353be5 -> M161 gaps stay for Alex (+ shared infection shows only once M128 switch is on)
 3. M260 s2 race asserts 6/7 rerun on a QUIET box (load < 3)
 4. Gallery check uncapped rerun (M267 s2a rows 75/78)
+4a. M249 bake Alex's 18:3x gallery sizes (docs/looks/m249-2026-11-28/alex-gallery-sizes-1830.json) -> NEXT FREE LANE
 4b. M267 s2b Lumorvex walk lift fix (-> assets lane, small; when load < 6)
 5. Twins: ALEX DONE TUNING (values pasted, docs/looks/m266-2026-11-28/alex-twins-values.json) -> bake NEXT FREE LANE
 
@@ -363,6 +364,7 @@ Steps (one worker each, in order; each keeps `beta-m7-saves` green):
 - **HUB chores between reviews:** prod check suite rotation; morning checkpoint 09:00 with every sheet for Alex in one batch
 
 ## Inbox (Alex's brain dump: hub writes here at once, dated, his words; triaged into rows / queue / CANON_GAPS / killed)
+- 11-28 18:32 Alex: "im done tuneing the sizes of the newest spirits in the gallery plus i tweaked a few others that were off in game" -> hub read open:gallery-size.v1 from his browser (20 entries) -> docs/looks/m249-2026-11-28/alex-gallery-sizes-1830.json -> M249 bake, next free lane
 - 11-28 18:29 Alex: "marleth.. needs a concept art rework.. reimagine it as a bipedal in a mana trance with water enveloping its limbs to move around" + "croakorelle, croakoris croakormyr need a rework as well for individuality.. relle mud princess.. lures like hair now, ris bipedal frog and the lures into whips, and myr is a mess of lures suspended in the air with all you can see is half the body dangling while it uses four lures like limbs to move around" -> M270 (art lock re-opened via Magii)
 - 11-28 18:04 Alex: "alright i think im done tuning the twins for now" + pasted values -> docs/looks/m266-2026-11-28/alex-twins-values.json -> bake (M266/M265 route)
 - 11-28 21:3x Alex: "for the dual guns can we make them alternate fire at least for the twins this is how id like them to work" -> M269
