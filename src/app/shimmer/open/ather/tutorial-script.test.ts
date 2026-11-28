@@ -3,7 +3,7 @@
 // save, so a reload (parse a saved copy) resumes on the same beat; a skipped stretch reads done; legacy + pre-M251 gardens never run it.
 // Also: the champion's 100 (Alex 11-28), the signed ather-nodes line (batch 11-28a § 2), and the journal hold.
 import { readFileSync } from 'fs'
-import { SCRIPT, BEAT_IDS, currentBeat, directorOn, guideHere, seedTutAt, type Ctx } from './tutorial-script'
+import { SCRIPT, BEAT_IDS, cutsceneAt, currentBeat, directorOn, guideHere, seedTutAt, type Ctx } from './tutorial-script'
 import { freshTut, legacyTut, parseTut, heardWelcome, heardMoglins, heardSpirits, gift, heardWilds, hearFriend, answerGate, endFirstSteps, type Tut } from './glade-tutorial'
 import { acceptM70, m70Down } from './first-settlement'
 import { tryFold } from './garden-fold'
@@ -29,6 +29,7 @@ for (const b of SCRIPT) {
 }
 ok(SCRIPT.find(b => b.n === 5)?.camera === 'cutscene' && SCRIPT.find(b => b.n === 5)?.cutscene === 'greg-wilds-map', 'beat 5 = the map cutscene, by id')
 
+ok(cutsceneAt({ b: 'wilds', i: 1 })?.id === 'map' && cutsceneAt({ b: 'wilds', i: 0 }) === null && cutsceneAt(null) === null, 'beat 5 starts at wilds.1, nowhere else')
 // ── a newborn walks it in order (the reducers the page calls) ──
 let t = freshTut()
 const seen: string[] = []

@@ -126,12 +126,14 @@ import { GregModel } from '../shared/greg-model'
 import { getLoadout, setLoadout } from '../shared/loadout'
 import { TalkBubble, TalkChoices, type TalkNode } from '../shared/npc-talk'
 import { GregWildsMap } from './greg-wilds-map'   // M236: Greg's Wilds map
-import { gregMapCutscene, GREG_MAP_PANEL } from './greg-map-cutscene'   // M251 s3a: ...as a cutscene
+import { gregMapCutscene, GREG_MAP_PANEL, GREG_MAP_CUTSCENE } from './greg-map-cutscene'   // M251 s3a: ...as a cutscene
 import { useCutscene } from '../shared/cutscene-overlay'
-import { SCRIPT, currentBeat, guideHere, seedTutAt, type Ctx as TutCtx, type Target as TutTarget } from './tutorial-script'   // M251 s2: the tutorial director
+import { SCRIPT, cutsceneAt, currentBeat, guideHere, seedTutAt, type Ctx as TutCtx, type Target as TutTarget } from './tutorial-script'   // M251 s2: the tutorial director
 import { setTutGuide, useTutGuide, tutGuide, markDrawn, TUT_OFF } from '../shared/tut-guide'
 import { getArrows, retireArrow } from '../shared/first-arrow'
 import { setBigOneNode } from './champion'
+/** the director's cutscenes by id (one start path: tutorial-script.ts beat.cutscene) */
+const CUTSCENE_OF: Readonly<Record<string, typeof gregMapCutscene>> = { [GREG_MAP_CUTSCENE]: gregMapCutscene }
 import { atherNodesTitle, atherNodesNote } from './ather-nodes-line'   // SIGNED 11-28a
 import { useIsOwner } from '@/app/_components/useIsOwner'
 import { ANSWERS } from './greg-talk'
@@ -1667,7 +1669,9 @@ function AtherSliceGame() {
       go: c => {
         // M251 s3a (beat sheet beat 5): after "The Wilds?" line 1, Greg's narrated map plays as a cutscene (his talk closes under
         // it), then (timer end or Skip) his talk resumes on wilds.2, map-free. s2's director will start it by id.
-        if (c && c.b === 'wilds' && c.i === 1 && !cut.active()) { setTutC(null); setPanel(null); cut.start(gregMapCutscene(() => { setTutC({ b: 'wilds', i: 1 }); setPanel({ kind: 'talk', step: 0 }) })); return }
+        // M251 s2: the director starts the beat's cutscene by id (tutorial-script.ts cutsceneAt: beat 5 = Greg's map, after wilds.1)
+        const sb = cutsceneAt(c)
+        if (c && sb && !cut.active() && CUTSCENE_OF[sb.cutscene!]) { setTutC(null); setPanel(null); cut.start(CUTSCENE_OF[sb.cutscene!](() => { setTutC(c); setPanel({ kind: 'talk', step: 0 }) })); return }
         setTutC(c); if (!c) setPanel(null)
       },
       grimoire: () => {

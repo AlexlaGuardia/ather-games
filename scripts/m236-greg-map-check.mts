@@ -1,3 +1,6 @@
+// ★ RETIRED 2026-11-28 (M251 s2): Greg's map no longer plays inside his talk; it is the director's beat 5 cutscene (tutorial-script.ts,
+//   started by id after wilds.1). Its checks: scripts/m251-cutscene-check.mts + scripts/m251-director-check.mts. Kept for history only.
+console.log('m236-greg-map-check: RETIRED (M251 s2), see m251-cutscene-check / m251-director-check'); process.exit(0)
 // BETA M236: GREG'S WILDS TALK PLAYS THE MAP. On prod, non-owner, a NEWBORN keeper. npx tsx scripts/m236-greg-map-check.mts
 //   [--url ...] [--out ...] [--desk]   (390x844 by default; --desk = 1280x800). Shots -> --out (docs/looks/m236-2026-11-27 for Alex).
 //   A newborn talks to Greg: welcome, Moglins?, Spirits?, then The Wilds?: no map on any line before the Wilds;

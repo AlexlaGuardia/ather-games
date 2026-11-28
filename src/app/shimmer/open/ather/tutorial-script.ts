@@ -32,6 +32,8 @@ export interface Beat {
   camera: Camera
   /** a cutscene the beat starts, by id (shared/cutscene.ts) */
   cutscene?: string
+  /** where in Greg's talk the beat's cutscene starts: the talk cursor (glade-greg-talk.ts TutCursor) about to show this line */
+  startsAt?: { b: string; i: number }
   done: (t: Tut, c: Ctx) => boolean
 }
 
@@ -47,7 +49,7 @@ const BEATS: Beat[] = [
   // the grimoire arrow: only once Greg's talk is closed (the arrow hides under a talk box anyway); never armed = nothing owed
   { n: 3, id: 'grimoire', zone: 'any', guide: { kind: 'arrow', target: { at: 'slot', item: 'grimoire_pedestal' } }, camera: 'play', done: (t, c) => c.arrowDone || !t.gifts.includes('grimoire') },
   { n: 4, id: 'wilds-ask', zone: 'any', guide: { kind: 'none' }, camera: 'talk', done: (t, c) => t.greg.wilds || c.cutscene || c.mapSeen },
-  { n: 5, id: 'map', zone: 'any', guide: { kind: 'none' }, camera: 'cutscene', cutscene: GREG_MAP_CUTSCENE, done: (t, c) => t.greg.wilds || c.mapSeen },
+  { n: 5, id: 'map', zone: 'any', guide: { kind: 'none' }, camera: 'cutscene', cutscene: GREG_MAP_CUTSCENE, startsAt: { b: 'wilds', i: 1 }, done: (t, c) => t.greg.wilds || c.mapSeen },
   { n: 6, id: 'wilds-lines', zone: 'any', guide: { kind: 'none' }, camera: 'talk', done: t => t.greg.wilds },
   { n: 7, id: 'bonn', zone: 'glade', guide: { kind: 'bang', target: { at: 'stop', stop: 'bonn' } }, camera: 'play', done: t => t.gifts.includes('pruner') || t.heard.includes('bonn') },
   // the dial: its own beat once the pruner is lit; walking on to Hazel without it passes it (nobody is stuck on a glow)
@@ -68,6 +70,8 @@ const BEATS: Beat[] = [
 const pastGate = (t: Tut) => t.m70 !== 'none'
 export const SCRIPT: readonly Beat[] = BEATS.map(b => (b.n <= 17 ? { ...b, done: (t: Tut, c: Ctx) => pastGate(t) || b.done(t, c) } : b))
 export const BEAT_IDS = SCRIPT.map(b => b.id)
+/** The ONE start path for a beat's cutscene (M251 s3a's runner): the beat whose cutscene starts at this talk cursor, or null. */
+export const cutsceneAt = (c: { b: string; i: number } | null): Beat | null => (c ? SCRIPT.find(b => b.cutscene && b.startsAt?.b === c.b && b.startsAt.i === c.i) ?? null : null)
 
 /** The script runs: a tutorial keeper from the first wake until they step into the garden Greg folded (beat 24). A legacy
  *  keeper, and every save from before M251 that already has its garden, never sees it. */
