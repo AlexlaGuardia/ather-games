@@ -209,7 +209,7 @@ try {
   await shot(A, 'e-together-a'); await shot(B, 'e-together-b')
   // reload B: back on her own Green, still in the cluster's one room
   await B.reload({ waitUntil: 'load', timeout: 240000 })
-  await B.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__mp, { timeout: 240000, polling: 1000 }); await dismissStartCard(B)
+  await B.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__mp, { timeout: 240000, polling: 1000 }); await B.bringToFront(); await dismissStartCard(B).catch(e => ok(false, `B's start card after the reload: ${String(e).slice(0, 120)}`))   // a background tab takes no tap
   ok(await poll(async () => { const [a, b] = await Promise.all([mpOf(A), mpOf(B)]); return !!b.room && b.room === a.room && a.peers.some((q: any) => q.name === KB.name) && b.peers.some((q: any) => q.name === KA.name) }, 60000, 700), `★ s2. B reloads: back in the shared room (${(await mpOf(B)).room}), they see each other again`)
   for (const [p, n] of [[A, 'A'], [B, 'B']] as const) {
     await openStone(p)
@@ -239,7 +239,7 @@ try {
   ok(hasAll((await ledg(B)).clean, keepB) && (await ledg(B)).told === 4, `★ M161 LEAVE = EVERYTHING: B keeps the union + A's new clear + 4 clues (${JSON.stringify(await ledg(B))})`)
   await sleep(4000)   // the cloud save carries it (use-cloud-save) before the reload adopts the server copy
   await B.reload({ waitUntil: 'load', timeout: 240000 })
-  await B.waitForFunction(() => !!(window as any).__ather?.spread?.(), { timeout: 240000, polling: 1000 }); await dismissStartCard(B)
+  await B.waitForFunction(() => !!(window as any).__ather?.spread?.(), { timeout: 240000, polling: 1000 }); await B.bringToFront(); await dismissStartCard(B).catch(e => ok(false, `B's start card after the M161 reload: ${String(e).slice(0, 120)}`))
   ok(await poll(async () => hasAll((await ledg(B)).clean, keepB) && (await ledg(B)).told === 4, 20000, 1000), `★ M161 and after a reload, out of the cluster, it is still hers (${JSON.stringify(await ledg(B))})`)
   ok(hasAll((await ledg(A)).clean, keepB) && (await ledg(A)).told === 4, `A keeps all (${JSON.stringify(await ledg(A))})`)
   ok(errs.length === 0, `0 page errors (${errs.length}${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''})`)
