@@ -55,9 +55,11 @@ for (const el of SPIRIT_ELEMENTS) {
 { const L = formLook('axolotl', 'water')!, b = SPIRIT_RIGS.axolotl!
   ok(!!L && L.name === 'marlotl' && L.url === '/open/spirits/marlotl-rigged.glb' && L.form === 'water', `axolotl water: Marlotl ${L?.url}`)
   ok(!!L.rig && L.rig === MARLOTL_RIG && L.rig !== b.rig, 'axolotl water: her own rig')
-  ok(formGrow('marlotl') === 1.4, `axolotl water: size dial ${formGrow('marlotl')}`)
+  // M249 s4: Alex sized Marlotl by eye (pass 3, 1.4 -> 1.82); gallery-size-m249.test pins his number, this keeps the by-length rule
+  const gM = formGrow('marlotl')
+  ok(alexSized('form:marlotl') || gM === 1.4, `axolotl water: size dial ${gM}`)
   const len = L.h * MARLOTL_RIG.glbLen, baseLen = b.h * b.rig!.glbLen
-  ok(Math.abs(len - 0.9 * 1.4) < 1e-9 && Math.abs(len / baseLen - 1.4) < 0.01, `axolotl water: 1.4 x her base's length (${len.toFixed(3)} vs ${baseLen.toFixed(3)} m)`)
+  ok(Math.abs(len - 0.9 * gM) < 1e-9 && Math.abs(len / baseLen - gM) < 0.01, `axolotl water: ${gM} x her base's length (${len.toFixed(3)} vs ${baseLen.toFixed(3)} m)`)
   ok((L.trot.stride ?? 0) > (b.trot.stride ?? 0), 'axolotl water: her stride grows with her')
   ok(fs.existsSync('public' + L.url), `axolotl water: ${L.url} shipped`)
   const { j, col, n } = glb(L.url), names = (j.nodes as { name: string }[]).map(x => x.name), clips = (j.animations as { name: string }[]).map(a => a.name)

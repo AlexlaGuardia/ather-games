@@ -278,7 +278,7 @@ export const FORM_GROW = 1.2
 // sisters; her floor + hull are deeper than s1's so she keeps the art's teal (Vulnarc read paler than her art).
 // Marlotl (Manalotl's Water form, the first of the Manalotl line; her own body: webbed gill fins, a dorsal crest, a tall paddle
 // tail fin, a long slim trunk on sprawled legs; docs/looks/m202-marlotl-2026-11-26) 1.4 x the Manalotl's 0.90 m nose to tail.
-export const FORM_GROW_BY: Readonly<Record<string, number>> = { vulnore: 1.9, vulnara: 1.4, vulnarc: 1.69, vulnix: 1.82, marlotl: 1.4, cragbear: 2.25, aurlotl: 2.27, arclotl: 2.25, craglotl: 2.8, lumebear: 2.14, voltbear: 2.13, tidebear: 2.3, noctarc: 2.1, noctara: 1.78, noctore: 1.89, noctix: 1.9, mystowl: 1.68, voltowl: 1.88, cragowl: 1.88, tideowl: 1.89, croakrill: 2.27, croakara: 2.11, croakore: 2.49, croakarc: 2.81, mesamere: 1.97, aurmere: 1.95, voltmere: 1.95, tidemere: 2.1, lepaura: 1.99, leparc: 1.89, lepore: 2.25, lepnix: 2.24, voltari: 3.75, lumari: 3.75, obsidari: 3.75, tidari: 3.75, luminel: 2.7, luminarc: 2.81, luminore: 2.25, luminix: 2.25 }
+export const FORM_GROW_BY: Readonly<Record<string, number>> = { vulnore: 1.9, vulnara: 1.4, vulnarc: 1.69, vulnix: 1.82, marlotl: 1.82, cragbear: 2.25, aurlotl: 2.27, arclotl: 2.25, craglotl: 2.8, lumebear: 2.14, voltbear: 2.13, tidebear: 2.3, noctarc: 1.45, noctara: 1.78, noctore: 1.89, noctix: 1.9, mystowl: 1.68, voltowl: 1.88, cragowl: 1.88, tideowl: 1.89, croakrill: 2.27, croakara: 2.11, croakore: 2.49, croakarc: 2.81, mesamere: 1.97, aurmere: 1.95, voltmere: 1.95, tidemere: 2.1, lepaura: 1.99, leparc: 1.89, lepore: 2.25, lepnix: 2.24, voltari: 3.75, lumari: 3.75, obsidari: 3.75, tidari: 3.75, luminel: 2.7, luminarc: 2.81, luminore: 2.25, luminix: 2.25 }
 export const formGrow = (name: string): number => FORM_GROW_BY[name] ?? FORM_GROW
 const secondForm = (sp: Species, form: SpiritElement, name: string, emissive: string, hull: string): SpiritLook => {
   const b = SPIRIT_RIGS[sp]!, g = formGrow(name)
@@ -410,7 +410,7 @@ function croakarc(): SpiritLook { return { ...croakForm('storm', 'croakarc', '#a
 // baked tail springs); Arcvik stays a skink on the live Croakarc rig (rig_arcvik.py). 'aura' = her motif: Croakarkor's bulb lure (head) +
 // crackle (chest), Croakarielle's ring of orbs (chest), Arcvik's bolt striking the ground ahead of her (root), Croakarcun's free-floating
 // lure on one thread ('float', a root child that bobs). CROAK_AW_DIAL = her dial; clipV = the metrics' v_glb (glb units a second).
-export const CROAK_AW_DIAL: Readonly<Record<string, number>> = { croakarkor: 3.96, croakarielle: 3.33, arcvik: 3.74, croakarcun: 3.73 }
+export const CROAK_AW_DIAL: Readonly<Record<string, number>> = { croakarkor: 4.95, croakarielle: 4.33, arcvik: 4.26, croakarcun: 4.33 }
 const croakUpRig = (glbLen: number, walk: number, run: number): RigLook => ({
   glbLen, pivot: { x: 0, z: 0 }, clipV: { walk, run }, runAt: [0.9, 0.75], hull: 0.024, neck: 'b_neck', head: 'b_head', lie: true, cadence: 12, avatar: { z: 0, far: 2.0 },
 })
@@ -430,7 +430,7 @@ export const CROAK_AWAKENED: Readonly<Record<string, SpiritLook>> = {
 // bones + clips, rig_croakaraw.py: + baked lure springs); Croakalys stands UP on sheet 9's ground biped (rig_croakalys.py). 'aura' = her
 // motif: Croakgulp's gold belly swirl, Croakalys's streaks of song (chest), Croakavis's ghost copy behind her (root), Araeth's copper pot +
 // potion bottles hanging from her globe (lure tip). glbLen + the clip timing (hRig = rig metrics height_m) are her metrics'.
-export const CROAKARA_AW_DIAL: Readonly<Record<string, number>> = { croakgulp: 3.6, croakalys: 2.83, croakavis: 3.29, araeth: 3.38 }
+export const CROAKARA_AW_DIAL: Readonly<Record<string, number>> = { croakgulp: 3.6, croakalys: 3.11, croakavis: 3.29, araeth: 3.38 }
 const croakaraAw = (name: string, aura: string, glbLen: number, hRig: number, rig?: RigLook): SpiritLook => {
   const b = croakForm('mana', 'croakara', '#b49cff', '#e8dcff', glbLen, hRig), base = BASE_PREVIEW.frog!, h = base.h * CROAKARA_AW_DIAL[name]
   return { ...b, name, url: `/open/spirits/${name}-rigged.glb`, h, trot: grownTrot(base.trot, base.h, h), rig: rig ?? b.rig, glow: { part: 'aura', emissive: aura, lo: 0.35, hi: 0.7, hz: 0.35 } }
@@ -563,7 +563,7 @@ export const CRAGLOTL_AWAKENED: Readonly<Record<string, SpiritLook>> = {
 // Marlotl is unsized by Alex (formGrow 1.4 at HEAD), so the dials sit ~1.3x hers as Craglotl's did before her x2.0 follow. 'aura' = her
 // motif as ENERGY (BETA M250): Marlothar's water surging round her feet + Marnami's still ripples (halo), Marlivex's light off her frills +
 // Marleth's rain ribbons (head). glbLen = her rest nose-to-tail, glb units.
-export const MARLOTL_AW_DIAL: Readonly<Record<string, number>> = { marlothar: 1.85, marnami: 1.9, marlivex: 1.75, marleth: 1.8 }
+export const MARLOTL_AW_DIAL: Readonly<Record<string, number>> = { marlothar: 3.9, marnami: 4.35, marlivex: 3.82, marleth: 3.89 }
 const marlAw = (name: string, aura: string, glbLen: number): SpiritLook => {
   const b = marlotl(), h = LOTL_UNIT * MARLOTL_AW_DIAL[name] / formGrow('marlotl')
   return { ...b, name, url: `/open/spirits/${name}-rigged.glb`, h, trot: grownTrot(b.trot, b.h, h), rig: lotlRig(glbLen, -0.25),
@@ -715,7 +715,7 @@ export const SECOND_FORMS: Partial<Record<Species, Partial<Record<SpiritElement,
 // Vulnarkor on the biped rig, rig_biped.py), Vulnarc's own look as the base: Vulnarkor a crystal-shard mantle + bolts round her,
 // Vulnarcelle a big crackling mane, Arcvex a jagged crest + two ice-white copies that run, Vulnarceth her storm cloud + two discs.
 export const AWAKEN_LEN: Readonly<Record<string, number>> = { vulnarok: 1.463, vulnalys: 1.487, vulnavex: 1.87, vulnamyr: 1.283, vulnarkor: 1.393, vulnarcelle: 1.366, arcvex: 1.817, vulnarceth: 1.377, orethar: 1.239, vulnoraya: 1.726, vulnoris: 1.457, vulnorun: 1.581, vulnitar: 1.509, marelle: 1.42, vulnisk: 1.83, vulnixeth: 1.393, luminok: 0.7608, lumilys: 0.6819, lumivex: 1.2647, elhae: 0.714, luminthar: 0.758, lumicelle: 0.9167, arcet: 0.9748, lumiceth: 0.8779, orebrak: 1.871, lumoraya: 1.033, lumorvex: 1.394, lumorun: 1.8681, lumixok: 0.7538, marisse: 0.7761, lumixis: 1.1673, lumixeth: 0.7659, mystowk: 0.7049, mystowelle: 0.7487, mystowis: 0.9564, mysteth: 0.7899 }
-export const AWAKEN_GROW: Readonly<Record<string, number>> = { vulnarok: 2.03, vulnalys: 1.99, vulnavex: 2.1, vulnamyr: 1.52, vulnarkor: 1.98, vulnarcelle: 2, arcvex: 2.84, vulnarceth: 1.75, orethar: 2.43, vulnoraya: 1.75, vulnoris: 2.7, vulnorun: 2.68, vulnitar: 1.66, marelle: 2.18, vulnisk: 2.84, vulnixeth: 2.89, luminok: 2.86, lumilys: 3.25, lumivex: 3.29, elhae: 3.18, luminthar: 3.14, lumicelle: 2.62, arcet: 3.58, lumiceth: 3.58, orebrak: 3.35, lumoraya: 3.15, lumorvex: 3.26, lumorun: 2.84, lumixok: 3.23, marisse: 3.02, lumixis: 3.56, lumixeth: 3.76, mystowk: 2.66, mystowelle: 2.77, mystowis: 2.7, mysteth: 2.76 }
+export const AWAKEN_GROW: Readonly<Record<string, number>> = { vulnarok: 2.03, vulnalys: 1.99, vulnavex: 2.1, vulnamyr: 1.52, vulnarkor: 1.98, vulnarcelle: 2, arcvex: 2.84, vulnarceth: 1.75, orethar: 2.43, vulnoraya: 1.75, vulnoris: 2.7, vulnorun: 2.68, vulnitar: 1.66, marelle: 2.18, vulnisk: 2.84, vulnixeth: 2.89, luminok: 2.86, lumilys: 2.86, lumivex: 3.29, elhae: 2.67, luminthar: 2.42, lumicelle: 2.62, arcet: 3.58, lumiceth: 2.86, orebrak: 3.35, lumoraya: 3.15, lumorvex: 3.26, lumorun: 2.84, lumixok: 3.23, marisse: 3.02, lumixis: 3.56, lumixeth: 3.76, mystowk: 2.66, mystowelle: 2.77, mystowis: 2.7, mysteth: 2.76 }
 const awakened = (name: string, glbLen: number, aura: string, far: number, el: 'mana' | 'storm' | 'earth' | 'water' = 'mana'): SpiritLook => {
   const b = SECOND_FORMS.fox![el]!, h = VRIG_H * AWAKEN_GROW[name]
   return { ...b, name, url: `/open/spirits/${name}-rigged.glb`, h, trot: grownTrot(b.trot, b.h, h), rig: { ...b.rig!, glbLen, avatar: { z: b.rig!.avatar.z, far } },

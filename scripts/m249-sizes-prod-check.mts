@@ -3,21 +3,30 @@
 // look.h x slider) must equal her look.h from the committed tables (new values), and differ from the pre-pass height (look.h / his
 // slider) by his factor. Also: the rig is measured (data-gallery-spirit-h > 0), 0 page / console errors. Never Alex's browser.
 // M249 s3: + his SECOND pass (alex-gallery-sizes-2.json, 21 awakened forms); `--pass 2` runs only those samples, `--pass 1` only the first.
-//   OWNER_KEY=... npx tsx scripts/m249-sizes-prod-check.mts [--url https://ather.games] [--pass 1|2]
+// M249 s4: + his THIRD pass (docs/looks/m249-2026-11-28/alex-gallery-sizes-1830.json): `--pass 3` runs ALL 15 form/awakened slots of it (the 5 base
+// slots wait on canon) and also asserts the table moved by his factor from tables-before-3.json, and that the gallery's form height IS the game's formLook.
+//   OWNER_KEY=... npx tsx scripts/m249-sizes-prod-check.mts [--url https://ather.games] [--pass 1|2|3]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { readFileSync } from 'fs'
 import { GALLERY } from '../src/app/shimmer/dev/editors/spirit-gallery'
-import { SECOND_FORMS, AWAKENED_FORMS } from '../src/app/shimmer/open/ather/spirit-models'
+import { SECOND_FORMS, AWAKENED_FORMS, formLook } from '../src/app/shimmer/open/ather/spirit-models'
+import { tableValue } from '../src/app/shimmer/dev/editors/gallery-size'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), KEY = process.env.OWNER_KEY
 if (!KEY) { console.error('no OWNER_KEY'); process.exit(2) }
 const sizes: Record<string, number> = { ...JSON.parse(readFileSync('docs/looks/m249-sizes-2026-11-28/alex-gallery-sizes.json', 'utf8')),
   ...JSON.parse(readFileSync('docs/looks/m249-sizes-2026-11-28/alex-gallery-sizes-2.json', 'utf8')) }
+const sizes3: Record<string, number> = JSON.parse(readFileSync('docs/looks/m249-2026-11-28/alex-gallery-sizes-1830.json', 'utf8'))
+const before3: Record<string, number> = JSON.parse(readFileSync('docs/looks/m249-2026-11-28/tables-before-3.json', 'utf8'))
+Object.assign(sizes, sizes3)
 const formH: Record<string, number> = {}
 for (const byEl of Object.values(SECOND_FORMS)) for (const L of Object.values(byEl ?? {})) if (L?.name) formH[L.name] = L.h
 const PASS1: [string, 'form' | 'awakened'][] = [['voltari', 'form'], ['luminel', 'form'], ['vulnitar', 'awakened'], ['mesamun', 'awakened'], ['croakarkor', 'awakened'], ['tidowrok', 'awakened']]
 const PASS2: [string, 'form' | 'awakened'][] = [['voltmeraya', 'awakened'], ['tidemerk', 'awakened'], ['cragkor', 'awakened'], ['arclelle', 'awakened'], ['voltwis', 'awakened']]
-const pass = flag('--pass', 'all'), SAMPLE = pass === '1' ? PASS1 : pass === '2' ? PASS2 : [...PASS1, ...PASS2]
+const PASS3 = Object.keys(sizes3).filter(k => !k.startsWith('base:')).map(k => [k.split(':')[1], k.split(':')[0]] as [string, 'form' | 'awakened'])
+const pass = flag('--pass', 'all'), SAMPLE = pass === '1' ? PASS1 : pass === '2' ? PASS2 : pass === '3' ? PASS3 : [...PASS1, ...PASS2, ...PASS3]
+// pass 1/2 samples he re-tuned in pass 3 are judged by pass 3 (the table moved again)
+const GAME_FORM: Record<string, [string, string]> = { marlotl: ['axolotl', 'water'], noctarc: ['bat', 'storm'] }
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
 const errs: string[] = [], cerrs: string[] = []
@@ -48,6 +57,11 @@ try {
     ok(d.slot === `${kind}:${name}` && d.scale === 1 && d.saved === '', `#${row.num} ${name}: slot ${d.slot}, slider x${d.scale}, storage '${d.saved}' (fresh)`)
     ok(want != null && Math.abs(d.design - want) < 0.0015, `${name}: drawn table height ${d.design} m = new table ${want?.toFixed(3)} m (pre-pass ${(want! / s).toFixed(3)} m, x${s})`)
     ok(d.sh > 0, `${name}: rig measured ${d.sh} m`)
+    const k3 = `${kind}:${name}`
+    if (k3 in sizes3) { const now = tableValue(kind === 'form' ? { kind, name } : { kind, name })!, was = before3[k3]
+      ok(Math.abs(now - Math.round(was * sizes3[k3] * 100) / 100) < 1e-9, `${name}: pass 3 table ${was} -> ${now} (x${sizes3[k3]}, Copy values)`)
+      if (kind === 'form' && GAME_FORM[name]) { const g = formLook(GAME_FORM[name][0] as never, GAME_FORM[name][1] as never)?.h
+        ok(g != null && Math.abs(d.design - g) < 0.0015, `${name}: the game's formLook(${GAME_FORM[name].join(', ')}).h ${g?.toFixed(3)} = the gallery's ${d.design}`) } }
   }
   ok(errs.length === 0, `page errors: ${errs.length} ${errs.slice(0, 4).join(' | ')}`)
   ok(cerrs.length === 0, `console errors: ${cerrs.length} ${cerrs.slice(0, 4).join(' | ')}`)

@@ -19,6 +19,10 @@ const before: Record<string, number> = JSON.parse(readFileSync(join(dir, 'tables
 const r2 = (n: number) => Math.round(n * 100) / 100
 const sizes2: Record<string, number> = JSON.parse(readFileSync(join(dir, 'alex-gallery-sizes-2.json'), 'utf8'))
 const before2: Record<string, number> = JSON.parse(readFileSync(join(dir, 'tables-before-2.json'), 'utf8'))
+// M249 s4: pass 3 (below); a slot he re-tuned there is pinned by pass 3, and pass 1 checks he tuned ON pass 1's number
+const d3 = join(process.cwd(), 'docs/looks/m249-2026-11-28')
+const sizes3: Record<string, number> = JSON.parse(readFileSync(join(d3, 'alex-gallery-sizes-1830.json'), 'utf8'))
+const before3: Record<string, number> = JSON.parse(readFileSync(join(d3, 'tables-before-3.json'), 'utf8'))
 
 const PENDING_CANON = ['base:firefly', 'base:rabbit', 'base:hummingbird', 'base:bat']
 const formOf = (k: string): SizeForm => {
@@ -33,7 +37,8 @@ for (const [k, s] of Object.entries(sizes)) {
   const f = formOf(k), now = tableValue(f), was = before[k]
   if (now == null || was == null) { unmapped.push(k); continue }
   if (f.kind === 'base') { pending.push(k); const flier = k === 'base:firefly' || k === 'base:hummingbird'; ok(Math.abs(now - (flier ? was : was * s)) < 1e-9, `${k}: GROWN height ${now} = ${flier ? 'the build\'s (flier: canon rules the LENGTH)' : `${was} x ${s}`}`); continue }
-  ok(now === r2(was * s), `${k}: table ${now}, Copy values printed ${r2(was * s)} (${was} x ${s})`)
+  if (k in sizes3) ok(before3[k] === r2(was * s), `${k}: pass 3 tuned on pass 1's ${before3[k]} = ${r2(was * s)} (${was} x ${s})`)
+  else ok(now === r2(was * s), `${k}: table ${now}, Copy values printed ${r2(was * s)} (${was} x ${s})`)
   written++
 }
 ok(unmapped.length === 0, `keys with no table slot: ${unmapped.join(', ')}`)
@@ -72,5 +77,22 @@ for (const [k, s] of Object.entries(sizes2)) {
 ok(written2 === 21, `pass 2: 21 awakened values written (got ${written2})`)
 ok(awakenedSlot('voltmeraya')?.table === 'VOLTMERE_AW_DIAL' && awakenedSlot('voltwis')?.table === 'VOLTOWL_AW_DIAL' && awakenedSlot('tidemerk')?.table === 'TIDE_AW_DIAL', 'pass 2: Voltmere / Voltowl / Tidemere dials visible to Copy values')
 
+// M249 s4 (11-28 ~18:30): his THIRD pass (docs/looks/m249-2026-11-28/alex-gallery-sizes-1830.json, 20 slots), tuned on prod's tables
+// then (tables-before-3.json). The 15 form / awakened slots: table = Copy values (was x slider, 2 dp). The 5 BASE slots are GROWN, canon-gated
+// (npm run canon grown-sizes): until Magii rules them (CANON_GAPS 'Spirit SIZES re-set, pass 3') GROWN must still read its pre-pass value;
+// when the ruling lands, flip BASE3_RULED and each must equal was x slider (the fliers: the LENGTH, as pass 1).
+const BASE3_RULED = false
+ok(Object.keys(sizes3).length === 20, `pass 3: 20 entries (got ${Object.keys(sizes3).length})`)
+let written3 = 0, base3 = 0
+for (const [k, s] of Object.entries(sizes3)) {
+  const f = formOf(k), now = tableValue(f), was = before3[k]
+  if (now == null || was == null) { ok(false, `pass 3: ${k} has no table slot / no before value`); continue }
+  if (f.kind === 'base') { base3++; ok(Math.abs(now - (BASE3_RULED ? r2(was * s) : was)) < 1e-9, `pass 3: ${k}: GROWN height ${now} (${BASE3_RULED ? `ruled ${was} x ${s}` : `pending canon: still ${was}`})`); continue }
+  ok(now === r2(was * s), `pass 3: ${k}: table ${now}, Copy values printed ${r2(was * s)} (${was} x ${s})`)
+  ok(sizeLines(f, 1)[1] === `${f.name}: ${now},`, `pass 3: ${k}: Copy values sees her slot (${sizeLines(f, 1).join(' ')})`)
+  written3++
+}
+ok(written3 === 15 && base3 === 5, `pass 3: 15 form/awakened written + 5 base pending (got ${written3} + ${base3})`)
+
 if (fails) { console.error(`${fails} failed`); process.exit(1) }
-console.log(`gallery-size-m249: PASS (96 + ${written2} sizes written, 4 base sizes canon-ruled: ${PENDING_CANON.join(', ')})`)
+console.log(`gallery-size-m249: PASS (96 + ${written2} + ${written3} sizes written, 4 base sizes canon-ruled: ${PENDING_CANON.join(', ')}; pass 3's ${base3} bases pending canon)`)
