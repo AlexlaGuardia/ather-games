@@ -27,8 +27,10 @@ export const ECON = {
   reloadMana: 3,
   /** M176: seconds a gun must be out of hand before it reloads itself (at the same mana a hand reload costs; short = it waits) */
   awayReload: 4,
-  /** M80 hold F: the keeper's own Mana Skin. Most skin a charge holds */
-  skinCap: 50,
+  /** M80 hold F: the keeper's own Mana Skin. Most skin a charge holds (M256, Alex 11-28: 100) */
+  skinCap: 100,
+  /** M256: a Barrier birth rune adds this much more (Alex 11-28: "the barrier birthstone adds another 20") */
+  skinBarrierBonus: 20,
   /** skin bought per mana (Alex: 2 mana per 10 skin) */
   skinPerMana: 5,
   /** seconds F must be held before the skin starts filling */
@@ -36,6 +38,11 @@ export const ECON = {
   /** skin per second while filling (the row names none: 20/s fills the cap in 2.5 s for 10 mana; Alex tunes) */
   skinRate: 20,
 } as const
+
+/** M256: the most Mana Skin this keeper holds: 100, 120 when born of Barrier. The one place the cap is read. */
+export function skinCapFor(birthRune: string | null | undefined): number {
+  return ECON.skinCap + (birthRune === 'barrier' ? ECON.skinBarrierBonus : 0)
+}
 
 /** The refill clock rides on the mana object itself: `seen` = the bar after the last tick, `spentAt` = when it last went DOWN. */
 export type ManaPool = { cur: number; max: number; regen: number; seen?: number; spentAt?: number }

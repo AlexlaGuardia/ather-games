@@ -1,5 +1,5 @@
 // M78 mana + health economy. Run: npx tsx src/app/shimmer/open/shared/vitals-economy.test.ts
-import { ECON, manaTick, draughtHeal, potionCdLeft, payReload, skinStep, type ManaPool } from './vitals-economy'
+import { ECON, manaTick, draughtHeal, potionCdLeft, payReload, skinStep, skinCapFor, type ManaPool } from './vitals-economy'
 import { holdGun, reloadGun, RANGE_GUNS } from './gunplay'
 import { newCombat, stepCombat, hurtKeeper, reload, skinOf } from '../ather/combat'
 import { drink } from '../ather/alchemy'
@@ -76,6 +76,11 @@ ok(potionCdLeft(100, 115) === 0, 'ready at 15 s')
   hold(0.1, false); const s0 = skin.cur; skin.cur = 20; hold(0.5); ok(skin.cur === 20, 'letting go resets the stall'); void s0
   const m2 = { cur: 1 }, k2 = { cur: 0 }, c2 = { heldFor: 0 }; for (let t = 0; t < 4; t += 0.05) skinStep(c2, true, 0.05, m2, k2)
   ok(near(k2.cur, 5) && m2.cur < 1e-9, `no mana = no more charge (skin ${k2.cur}, mana ${m2.cur})`) }
+// M256: cap 100 for everyone, 120 with a Barrier birth rune
+ok(ECON.skinCap === 100 && skinCapFor(null) === 100 && skinCapFor('life') === 100 && skinCapFor('barrier') === 120, 'skin cap 100, Barrier-born 120')
+{ const run = (cap: number) => { const ch = { heldFor: 0 }, m = { cur: 100 }, s = { cur: 0 }; for (let t = 0; t < 12; t += 0.05) skinStep(ch, true, 0.05, m, s, cap); return { s: s.cur, m: m.cur } }
+  const a = run(skinCapFor(null)), b = run(skinCapFor('barrier'))
+  ok(near(a.s, 100) && near(a.m, 80), `fills to 100 for 20 mana (${a.s}, ${a.m})`); ok(near(b.s, 120) && near(b.m, 76), `Barrier-born fills to 120 for 24 mana (${b.s}, ${b.m})`) }
 // a charge is a spend for the M78 refill pause
 { const m: ManaPool = { cur: 50, max: 100, regen: ECON.manaRegen }, sk = { cur: 0 }, ch = { heldFor: 0 }
   manaTick(m, 0, 0.05); let t = 0

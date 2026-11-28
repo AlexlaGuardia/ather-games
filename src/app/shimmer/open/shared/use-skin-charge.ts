@@ -3,11 +3,13 @@
 // touch.held. The numbers are shared/vitals-economy.ts › ECON.skin*; the page owns the pool ({ cur }) so combat
 // (ather/combat.ts › Combat.skin) drains it with every blow and pops it at 0 like the M59 field skin.
 import { useEffect, useRef, type MutableRefObject } from 'react'
-import { ECON, skinStep, type SkinCharge } from './vitals-economy'
+import { skinCapFor, skinStep, type SkinCharge } from './vitals-economy'
+import { getBirth } from '../birth-gate'
 import { touch } from './touch'
 
 export const SKIN_CODE = 'KeyF'
-export type SkinPool = { cur: number }
+/** `cap` = this keeper's skin cap (skinCapFor(birth rune)), kept fresh by the hook; combat reads it for the bar's size */
+export type SkinPool = { cur: number; cap?: number }
 type Vit = { shield: number; shieldMax: number }
 
 /** `active()` false = F does nothing (a menu is open, driving, the birth ritual). `vitals` + `drawn()` true = this hook
@@ -31,8 +33,9 @@ export function useSkinCharge(o: {
       const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now
       const O = oRef.current
       const held = (scripted.current ?? (key.current || touch.held.has(SKIN_CODE))) && O.active()
-      skinStep(ch, held, dt, O.mana.current, O.skin.current)
-      if (O.vitals && (O.drawn?.() ?? true)) { const v = O.vitals.current, s = O.skin.current.cur; v.shield = s; v.shieldMax = s > 0 ? ECON.skinCap : 0 }
+      const cap = skinCapFor(getBirth()); O.skin.current.cap = cap
+      skinStep(ch, held, dt, O.mana.current, O.skin.current, cap)
+      if (O.vitals && (O.drawn?.() ?? true)) { const v = O.vitals.current, s = O.skin.current.cur; v.shield = s; v.shieldMax = s > 0 ? cap : 0 }
       raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)

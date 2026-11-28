@@ -185,7 +185,7 @@ export interface Combat {
   mana?: { cur: number }
   /** M80: the keeper's OWN Mana Skin, charged by holding F (shared/use-skin-charge.ts). Takes a blow after any field's skin;
    *  pops at 0 like it. Unset = none. */
-  skin?: { cur: number }
+  skin?: { cur: number; cap?: number }
   /** BETA M28 shared fights: a NON-HOST in a party. The host runs the Hollows (fight-share.ts snapshots); here they only
    *  ease to the host's word: no AI, no spawning, no spit; a round that hits one flashes it and queues the hit in `netHits`
    *  (slice 3 sends them to the host), and never changes its hp (the host decides that). */
@@ -300,7 +300,7 @@ export function skinField(c: Combat): CombatField | null {
 export function skinOf(c: Combat): { skin: number; skinMax: number } {
   const f = skinField(c)
   if (f) return { skin: f.shell!, skinMax: f.shellMax ?? f.shell! }
-  return c.skin && c.skin.cur > 0 ? { skin: c.skin.cur, skinMax: ECON.skinCap } : { skin: 0, skinMax: 0 }   // M80: the keeper's own
+  return c.skin && c.skin.cur > 0 ? { skin: c.skin.cur, skinMax: c.skin.cap ?? ECON.skinCap } : { skin: 0, skinMax: 0 }   // M80: the keeper's own
 }
 function popSkin(c: Combat, f: CombatField) {
   f.shell = 0; f.popped = true; f.until = c.clock ?? 0   // "gone at the first hard blow": the field goes with its skin
