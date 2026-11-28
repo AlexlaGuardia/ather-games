@@ -8,6 +8,8 @@
 //   3. A asks again, then Cancels -> B's invite is gone, nobody in a cluster
 //   4. A asks again, B Joins -> ★ B gets the load screen ([data-cluster-merge]) at once, ★ A gets it within seconds (no reload);
 //      once it lifts: both in the plot zone, each one's world draws the OTHER's garden (clusterMates), both cards show both
+//   ★ s2 (Alex 11-28): 3b an ask 11 min old lapses; after the yes both stand on the asker's Green in ONE room (same server instance
+//   id), each sees the other keeper + her spirit; B reloads -> back in that room.
 //   0 page errors. Cleanup: every test keeper takes back their corner / ask.
 //   npx tsx scripts/m262-cluster-merge-check.mts [--url https://ather.games] [--out dir]
 // ⚠ Writes the LIVE accounts db (data/accounts.db) for the test keepers only: run from the repo root, on the box.
@@ -69,6 +71,11 @@ const open = async (who: { id: string; name: string }): Promise<Page> => {
     const pre = `u:${id}:`
     localStorage.setItem(`${pre}ather:shimmer:birthRune`, 'star'); localStorage.setItem(`${pre}ather:shimmer:runes`, JSON.stringify(['star']))
     localStorage.setItem(`${pre}open.tutorial.v1`, JSON.stringify(tut))
+    // M262 s2: one spirit walks with each (m259's pot shape), so the merged room shows her spirits too
+    const pot = { seed: 'mana_seed_fox', at: Date.now() - 864e5, v: 2, tends: [], bloomed: true }
+    localStorage.setItem(`${pre}open.works.v1`, JSON.stringify({ v: 1, rooms: [], chests: [], pieces: [{ id: 's0', item: 'spirit_planter', x: -134, z: 100, q: 0, placedAt: 1 }] }))
+    localStorage.setItem(`${pre}ather.grimoire.v1`, JSON.stringify({ v: 1, pages: [{ species: 'fox', stage: 'seen', at: 1 }], pots: { s0: pot }, met: [] }))
+    localStorage.setItem(`${pre}ather.spiritFollow.v1`, JSON.stringify(['s0'])); localStorage.setItem(`${pre}ather.spiritParty.v1`, JSON.stringify(['s0']))
   }, TUT, who.id)
   // the merge veil is short: record the moment it first shows, in the page, so a poll between frames cannot miss it
   await p.evaluateOnNewDocument(() => {
@@ -133,6 +140,13 @@ try {
   ok(await click(A, '[data-cluster-cancel]'), 'A: Cancel')
   ok(await poll(async () => C.invitesFor(KB.id).length === 0 && nobodyIn(), 10000), '★ 3. after Cancel: B\'s invite gone, nobody in a cluster')
   ok(!(await veil(A)) && !(await veil(B)), 'no load screen on a Cancel')
+  // 3b ★ M262 s2: an ask left unanswered for 10 min lapses (backdated in the record: 11 min old)
+  ok(await ask(A), 'A asks (to be left waiting)')
+  ok(await poll(async () => C.invitesFor(KB.id).length === 1, 10000), 'B holds the invite')
+  accountsDb().prepare('UPDATE cluster_offers SET created_at = ? WHERE proposed_by = ?').run(Date.now() - 11 * 60_000, KA.id)
+  ok(await poll(async () => C.invitesFor(KB.id).length === 0 && C.pendingAsks(KA.id).length === 0 && nobodyIn(), 10000), '★ 3b. an ask 11 min old is gone (B\'s invite, A\'s ask, nobody in)')
+  ok(await waitCard(A, c => !c.asked && c.members.length === 0, 20000), `A's card: the lapsed ask is gone (${JSON.stringify(await card(A))})`)
+  ok(!(await veil(A)) && !(await veil(B)), 'no load screen on a lapse')
   // 4 accept
   ok(await ask(A), 'A asks a third time')
   ok(await waitCard(B, c => !!c.invite && c.invite.includes(KA.name), 20000), 'B sees the invite')
@@ -149,6 +163,29 @@ try {
   const mates = await Promise.all([A, B].map(p => p.evaluate(() => (window as any).__ather.clusterMates?.() as string[] | undefined)))
   ok(mates[0]?.includes(KB.name) && mates[1]?.includes(KA.name), `★ each one's world draws the other's garden (A: ${JSON.stringify(mates[0])}, B: ${JSON.stringify(mates[1])})`)
   ok(C.getCluster(KA.id)?.members.length === 2 && C.getCluster(KA.id)?.members.find(m => m.user_id === KA.id)?.quarter === 'ne' && C.getCluster(KB.id)?.members.find(m => m.user_id === KB.id)?.quarter === 'nw', 'the record: A in ne, B in nw')
+  // ★ M262 s2: ONE room, both on the asker's Green, each sees the other (and her spirit) within seconds
+  const mpOf = (p: Page) => p.evaluate(() => { const m = (window as any).__mp; return { zone: m.zone(), room: m.room?.() ?? null, me: m.me(), peers: m.peers().map((q: any) => ({ id: q.id, name: q.name, x: q.x, z: q.z })) } })
+  const spOf = (p: Page) => p.evaluate(() => { const s = (window as any).__mpSpirits; return { heard: s.heard(), drawn: s.drawn() } })
+  const tSee = Date.now()
+  const seen = await poll(async () => { const [a, b] = await Promise.all([mpOf(A), mpOf(B)]); return a.peers.some((q: any) => q.name === KB.name) && b.peers.some((q: any) => q.name === KA.name) }, 30000, 400)
+  const [ma, mb] = await Promise.all([mpOf(A), mpOf(B)])
+  ok(ma.zone === 'open:cluster' && mb.zone === 'open:cluster', `both in the cluster zone (${ma.zone}, ${mb.zone})`)
+  ok(!!ma.room && ma.room === mb.room && /^party_CL/.test(ma.room), `★ s2. the SAME room id on both (${ma.room} / ${mb.room})`)
+  ok(seen, `★ s2. each sees the other keeper (${((Date.now() - tSee) / 1000).toFixed(1)} s after the lift; A sees ${JSON.stringify(ma.peers.map((q: any) => q.name))}, B sees ${JSON.stringify(mb.peers.map((q: any) => q.name))})`)
+  const dWire = Math.hypot(ma.me.x - mb.me.x, ma.me.z - mb.me.z)
+  ok(dWire < 8, `★ s2. together on the asker's Green: ${dWire.toFixed(1)} m apart in the cluster's frame`)
+  const GATE0 = { x: -212, z: 212 }
+  ok(Math.hypot(ma.me.x - GATE0.x, ma.me.z - GATE0.z) < 9 && Math.hypot(mb.me.x - GATE0.x, mb.me.z - GATE0.z) < 9, `both by the gate (A ${JSON.stringify(ma.me)}, B ${JSON.stringify(mb.me)})`)
+  { const bOnA = ma.peers.find((q: any) => q.name === KB.name); ok(!!bOnA && Math.hypot(bOnA.x - mb.me.x, bOnA.z - mb.me.z) < 2, `A draws B where B stands (A is ne: frames agree) (${JSON.stringify(bOnA)})`) }
+  const idOf = (m: typeof ma, n: string) => m.peers.find((q: any) => q.name === n)?.id as string | undefined
+  const spirits = await poll(async () => { const [sa, sb] = await Promise.all([spOf(A), spOf(B)]); const ib = idOf(ma, KB.name), ia = idOf(mb, KA.name)
+    return !!ib && !!ia && (sa.heard[ib]?.length ?? 0) > 0 && (sb.heard[ia]?.length ?? 0) > 0 && sa.drawn.some((d: any) => d.peer === ib) && sb.drawn.some((d: any) => d.peer === ia) }, 30000, 500)
+  ok(spirits, `★ s2. each draws the other's spirit (A heard ${JSON.stringify((await spOf(A)).heard)}, B heard ${JSON.stringify((await spOf(B)).heard)})`)
+  await shot(A, 'e-together-a'); await shot(B, 'e-together-b')
+  // reload B: back on her own Green, still in the cluster's one room
+  await B.reload({ waitUntil: 'load', timeout: 240000 })
+  await B.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__mp, { timeout: 240000, polling: 1000 }); await dismissStartCard(B)
+  ok(await poll(async () => { const [a, b] = await Promise.all([mpOf(A), mpOf(B)]); return !!b.room && b.room === a.room && a.peers.some((q: any) => q.name === KB.name) && b.peers.some((q: any) => q.name === KA.name) }, 60000, 700), `★ s2. B reloads: back in the shared room (${(await mpOf(B)).room}), they see each other again`)
   for (const [p, n] of [[A, 'A'], [B, 'B']] as const) {
     await openStone(p)
     ok(await waitCard(p, c => c.members.length === 2 && c.members.includes(KA.name) && c.members.includes(KB.name), 20000), `${n}'s Cluster card shows both (${JSON.stringify((await card(p))?.members)})`)

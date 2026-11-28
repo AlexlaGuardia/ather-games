@@ -85,9 +85,14 @@ function useVisible(): boolean {
 /** `held` (BETA M27 slice 4): the gun in this keeper's hand right now (id, or null): the party sees it on our rig. */
 /** BETA M248: `where().y` is the keeper's REAL feet height and `where().s` its state code (mp-state encodeState); a page that
  *  sends no `s` stays an old client (its y is read as ground and snapped). */
-export function useOpenMultiplayer(zone: string | null, where: () => { x: number; y: number; z: number; yaw: number; s?: number } | null, held?: () => string | null) {
+/** BETA M262 s2: `room` = a cluster's own room (ather/cluster-room.ts): its party code replaces the chord's for this socket, and
+ *  `mapIn` turns each peer's sent pose into this page's frame (the page sends in the cluster's frame through `where`). */
+export interface OpenRoom { party: string; mapIn: (p: { x: number; z: number; yaw: number }) => { x: number; z: number; yaw: number } }
+export function useOpenMultiplayer(zone: string | null, where: () => { x: number; y: number; z: number; yaw: number; s?: number } | null, held?: () => string | null, room?: OpenRoom | null) {
   const visible = useVisible()
-  const { party } = useParty()
+  const { party: chordParty } = useParty()
+  const party = room?.party ?? chordParty
+  const mapInRef = useRef<OpenRoom['mapIn'] | null>(null); mapInRef.current = room?.mapIn ?? null
   const { session } = useAccount()
   const whereRef = useRef(where); whereRef.current = where
   // stable ref objects whose `current` reads the page's live pose each time the hook sends
@@ -95,7 +100,7 @@ export function useOpenMultiplayer(zone: string | null, where: () => { x: number
   const yawRef = useMemo(() => ({ get current() { return whereRef.current()?.yaw ?? 0 } }) as React.RefObject<number>, [])
   const stateRef = useMemo(() => ({ get current() { return whereRef.current()?.s ?? null } }) as React.RefObject<number | null>, [])
   const myLook = useLook()
-  const mp = useMultiplayer({ enabled: !!zone && visible && (!!party || publicMpAllowed()), zoneId: zone ?? '', posRef, yawRef, stateRef, party, playerName: session?.username ?? '', sprite: LOOK_SYNC ? LOOK_SPRITE + packLook(myLook) : undefined })
+  const mp = useMultiplayer({ enabled: !!zone && visible && (!!party || publicMpAllowed()), zoneId: zone ?? '', posRef, yawRef, stateRef, party, playerName: session?.username ?? '', sprite: LOOK_SYNC ? LOOK_SPRITE + packLook(myLook) : undefined, mapIn: mapInRef })
   peersBox.current = mp.peers.current
   const heldRef = useRef(held); heldRef.current = held
   useEffect(() => {   // M27 slice 4: say what I hold (change / a newcomer / 10 s keepalive); hear what they hold
@@ -112,6 +117,7 @@ export function useOpenMultiplayer(zone: string | null, where: () => { x: number
     live: () => { const now = performance.now(); return [...mp.peers.current.values()].filter(p => now - p.lastSeen <= STALE_MS).map(p => p.id) } }
   if (typeof window !== 'undefined') (window as unknown as { __mp?: unknown }).__mp = {
     zone: () => zone, status: () => mp.status.current, party: () => party, me: () => whereRef.current(),
+    room: () => mp.instance.current || null,   // M262 s2: the server's instance id (the same string for everyone in one room)
     peers: () => [...mp.peers.current.values()].map(p => ({ id: p.id, name: p.name, x: p.x, y: p.y, z: p.z, tx: p.tx, ty: p.ty, tz: p.tz, sprite: p.sprite ?? null, st: decodeState(p.dir) })),   // M248: y = drawn, ty = sent, st = their state
     shown: () => Object.fromEntries(SHOWN),   // M248: the state each drawn peer is posed in right now (m248-mp-jump-check)
     figures: () => [...FIGURES],   // M29: peers drawn as their own keeper (look-sync-check)

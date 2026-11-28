@@ -137,9 +137,14 @@ export function useMultiplayer(opts: {
   sprite?: string
   /** BETA M248: a small state code sent as the move's `direction` (the server forwards it whole); null / absent = none sent */
   stateRef?: React.RefObject<number | null>
+  /** BETA M262 s2: turns a peer's sent pose into this page's frame (a cluster room: every member sees the cluster turned round
+   *  herself). Read at each message; null / absent = as sent. */
+  mapIn?: React.RefObject<((p: { x: number; z: number; yaw: number }) => { x: number; z: number; yaw: number }) | null>
 }) {
-  const { enabled, zoneId, posRef, yawRef, party = null, playerName = '', sprite, stateRef } = opts
+  const { enabled, zoneId, posRef, yawRef, party = null, playerName = '', sprite, stateRef, mapIn } = opts
   const peers = useRef<Map<string, RemotePlayer>>(new Map())
+  /** M262 s2: the server's instance id for this socket (instance_state), '' until it says */
+  const instance = useRef<string>('')
   const selfId = useRef<string>('')
   const status = useRef<'off' | 'connecting' | 'live' | 'error'>('off')
   // ── RELAY (ather.games BETA M28 shared fights, server afc1d34): an opaque party message to the rest of the instance (or
@@ -169,7 +174,10 @@ export function useMultiplayer(opts: {
     const upsert = (p: Record<string, unknown>) => {
       const id = String(p.player_id ?? '')
       if (!id || id === selfId.current) return
-      const x = Number(p.x ?? 0), y = Number(p.y ?? 0), z = Number(p.z ?? 0), yaw = Number(p.yaw ?? 0)
+      let x = Number(p.x ?? 0), z = Number(p.z ?? 0), yaw = Number(p.yaw ?? 0)
+      const y = Number(p.y ?? 0)
+      const mi = mapIn?.current
+      if (mi) { const m = mi({ x, z, yaw }); x = m.x; z = m.z; yaw = m.yaw }
       const cur = peers.current.get(id)
       const dir = typeof p.direction === 'number' ? p.direction : undefined   // M248
       if (cur) {
@@ -226,6 +234,7 @@ export function useMultiplayer(opts: {
         try { msg = JSON.parse(ev.data as string) } catch { return }
         switch (msg.type) {
           case 'instance_state': {
+            instance.current = typeof msg.instance_id === 'string' ? msg.instance_id : ''
             peers.current.clear()
             for (const p of (msg.players as Record<string, unknown>[]) ?? []) upsert(p)
             break
@@ -250,6 +259,7 @@ export function useMultiplayer(opts: {
       const reconnect = () => {
         if (sendTimer) { clearInterval(sendTimer); sendTimer = null }
         peers.current.clear()
+        instance.current = ''
         if (closed) return
         status.current = 'error'
         // backoff — a dropped tunnel shouldn't turn into a reconnect storm
@@ -272,9 +282,10 @@ export function useMultiplayer(opts: {
       if (retry) clearTimeout(retry)
       try { ws?.close() } catch { /* nothing to close */ }
       peers.current.clear()
+      instance.current = ''
       status.current = 'off'
     }
   }, [enabled, zoneId, posRef, yawRef, party, playerName, sprite, stateRef])
 
-  return { peers, status, selfId, relay, onRelay }
+  return { peers, status, selfId, relay, onRelay, instance }
 }

@@ -33,8 +33,9 @@ import { seenCount } from './grimoire-book'
 import type { AlcStation } from './alchemy-set'
 import { useParty, storedParty } from '@/lib/party'
 import { selfPlayerId } from '../../play3d/multiplayer'
-import { clusterFrame } from './cluster'
-import { guestLanding, freeLanding, type Seat, type Spot } from './green-landing'   // M208 s2: four landing spots on the Green
+import { clusterFrame, relQuarter, type Quarter } from './cluster'
+import { clusterParty, CLUSTER_ZONE, toCluster, fromCluster, mergeLanding } from './cluster-room'   // BETA M262 s2: one room per cluster
+import { guestLanding, freeLanding, quarterLanding, type Seat, type Spot } from './green-landing'   // M208 s2: four landing spots on the Green
 import { setLobbyZone, setVisitHandler, hostHome } from '../shared/play-together'
 import { chordFull, visitRefusal } from '../shared/chord'   // M217: a chord holds four; the fifth hears why
 import { Canvas } from '@react-three/fiber'
@@ -71,7 +72,7 @@ import { ClusterScene } from './cluster-scene'
 import { cycleLook, LookChip } from './ground-look'
 import { GroundCover, coverFromUrl } from './ground-cover'
 import { coverClear } from './cover-clear'
-import { useOpenMultiplayer, RemoteKeepers, OPEN_WILDS, openNet } from '../shared/open-mp'
+import { useOpenMultiplayer, RemoteKeepers, OPEN_WILDS, openNet, type OpenRoom } from '../shared/open-mp'
 import { pickState, encodeState } from '../shared/mp-state'   // BETA M248: others see me jump
 import { lastPunchAt } from '../shared/boop'
 import { OpenSocial } from '../shared/play-together'
@@ -556,7 +557,13 @@ function AtherSliceGame() {
     const was = prev ? prev.split('|').length : 0, now = mergeKey ? mergeKey.split('|').length : 0
     if (prev === null || now < 2 || now <= was) return
     setMerging(true)
-    if (!visitNow) goHome()
+    // ★ M262 s2 (Alex 11-28): both land TOGETHER on the ASKER's Green (the first keeper in: the Chordstone's asker sits ne): the asker
+    // on her spot 5 m before the gate, everyone else a step beside it, all in the cluster's one room (plotMp above)
+    if (!visitNow) {
+      const v = cl0.view, meQ = v?.members.find(m => m.user_id === cl0.me)?.quarter as Quarter | undefined, first = v?.members[0]
+      if (gardenOpen(loadTut()) && v && meQ && first) arrive({ kind: 'plot' }, mergeLanding(quarterLanding(relQuarter(meQ, first.quarter as Quarter)), first.user_id === cl0.me))
+      else goHome()
+    }
     clearTimeout(mergeTimer.current)
     mergeTimer.current = window.setTimeout(() => { cl0.refresh(); setMerging(false) }, 2600)   // a fresh read (the mate's garden picture) before it lifts
   }, [mergeKey])   // eslint-disable-line react-hooks/exhaustive-deps
@@ -1018,19 +1025,27 @@ function AtherSliceGame() {
   // M61: on a plot IN A PARTY there is a socket now: your own plot = open:plot:<you> (you host), a mate's = open:plot:<them>.
   // The party instance is the only way in (strangers never match into one); no party = no socket on the plot, as before.
   const { party } = useParty()
-  const plotMp = zone.kind === 'plot' && party ? plotZone(visitNow ? visitNow.host : selfPlayerId()) : null
+  // ★ BETA M262 s2 (Alex 11-28): a member of a linked cluster on her own ground is in the CLUSTER'S room (cluster-room.ts: the
+  // cluster's party code, poses sent in the cluster's frame and turned into mine on arrival), chord or no chord; a visit is as before
+  const myQ = (cl0.view?.members.find(m => m.user_id === cl0.me)?.quarter ?? null) as Quarter | null
+  const roomParty = zone.kind === 'plot' && !visitNow && myQ && (cl0.view?.members.length ?? 0) >= 2 ? clusterParty(cl0.view?.cluster_id) : null
+  const clusterRoom = useMemo<OpenRoom | null>(() => roomParty && myQ ? { party: roomParty, mapIn: p => fromCluster(p, myQ) } : null, [roomParty, myQ])
+  const clusterRoomRef = useRef(clusterRoom); clusterRoomRef.current = clusterRoom
+  const myQRef = useRef(myQ); myQRef.current = myQ
+  const plotMp = clusterRoom ? CLUSTER_ZONE : zone.kind === 'plot' && party ? plotZone(visitNow ? visitNow.host : selfPlayerId()) : null
+  const hostingPlot = !!plotMp && !visitNow && !clusterRoom
   // M248: the REAL feet height + a state code (mpBody, set in onTick); before the first tick, the ground as before
   const mpBody = useRef<{ y: number; s: number } | null>(null), mpLand = useRef({ air: false, at: -1e9, punch: -1e9 })
-  const mp = useOpenMultiplayer(zone.kind === 'wilds' ? OPEN_WILDS : plotMp, () => { const p = poseRef.current, b = mpBody.current, y = b && Number.isFinite(b.y) ? b.y : ground(p.x, p.z); return { x: p.x, y: Number.isFinite(y) ? y : 0, z: p.z, yaw: p.yaw, ...(b ? { s: b.s } : {}) } },
-    () => (stanceRef.current.kind === 'weapon' ? heldRef.current : null))   // M27 slice 4: the party sees my gun
+  const mp = useOpenMultiplayer(zone.kind === 'wilds' ? OPEN_WILDS : plotMp, () => { const p0 = poseRef.current, b = mpBody.current, y = b && Number.isFinite(b.y) ? b.y : ground(p0.x, p0.z), q = myQRef.current, p = clusterRoomRef.current && q ? toCluster(p0, q) : p0; return { x: p.x, y: Number.isFinite(y) ? y : 0, z: p.z, yaw: p.yaw, ...(b ? { s: b.s } : {}) } },   // M262 s2: a cluster room hears the cluster's frame
+    () => (stanceRef.current.kind === 'weapon' ? heldRef.current : null), clusterRoom)   // M27 slice 4: the party sees my gun
   useShareTrio(mp, zone.kind === 'wilds' || !!plotMp)   // M259 s1: say what walks with me, hear theirs
   const heightRef = useRef(ground); heightRef.current = ground
   const visitRev = useMemo(() => ({ works, owned: garden.owned }), [works, garden.owned])   // stable until the plot changes
-  const plotNet = usePlotVisitNet({ relay: mp.relay, onRelay: mp.onRelay, hosting: !!plotMp && !visitNow, visit: visitNow,
+  const plotNet = usePlotVisitNet({ relay: mp.relay, onRelay: mp.onRelay, hosting: hostingPlot, visit: visitNow,
     snapOf: (): PlotSnap => ({ works: currentWorks(), owned: [...garden.owned], moglins: snapMoglins(loadVillage().moglins), farm: currentFarm(), water: currentWater(), seat: mySeatRef.current ?? undefined }),   // M208 s2: seat   // leftovers: the host's Moglins, beds + tanks
     live: () => openNet()?.live() ?? [], rev: visitRev,   // M61 s2: a new works / owned = a re-send
     say: m => hudSay(m, 'info', 5) })   // s3: sent home / the host left
-  usePartyBrew({ relay: mp.relay, onRelay: mp.onRelay, hosting: !!plotMp && !visitNow, visit: visitNow, guests: plotNet.guests, works: currentWorks })
+  usePartyBrew({ relay: mp.relay, onRelay: mp.onRelay, hosting: hostingPlot, visit: visitNow, guests: plotNet.guests, works: currentWorks })
   const guestsHere = plotNet.guests.map(id => ({ id, name: mp.peers.current.get(id)?.name || 'A friend' }))
   useEffect(() => { setLobbyZone(lobbyZoneOf({ kind: zone.kind, folded: gardenOpen(loadTut()), arriving: resuming, visiting: visitNow?.host ?? null, self: selfPlayerId() })) }, [zone.kind, visitNow, resuming, epoch])   // M156
   // third person (V): your own keeper, the segmented doll (open/shared/third-person.tsx), driven from the tick below

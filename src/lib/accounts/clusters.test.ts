@@ -184,6 +184,29 @@ check('★ the garden left with the corner', !Object.values(C.mateGardens(alex))
   check('★ M262 then the old ask is refused and gone, the asker stays where they are', !C.answerOffer(lb, inv.cluster_id, 'nw', true, 0, 0).ok && C.getCluster(lb) === null && C.myQuarter(la) === 'sw' && C.invitesFor(lb).length === 0)
 }
 
+// §M262 s2 an unanswered Chordstone ask expires after ASK_TTL_MS (10 min); a standing cluster's open-quarter offer does not
+{
+  const [ta, tb, tc] = ['ttl_a', 'ttl_b', 'ttl_c'].map(mk)
+  friends(ta, tb, 'ttl_b'); friends(ta, tc, 'ttl_c'); friends(tc, tb, 'ttl_b')
+  check('M262 s2 TTL is 10 min', C.ASK_TTL_MS === 600_000)
+  const a = C.startCluster(ta, 'ttl_b', true, 0, 0)
+  const cid2 = a.ok ? a.value.cluster_id : ''
+  check('M262 s2 a fresh ask stands through expiry', a.ok && C.expireAsks() === 0 && C.invitesFor(tb).length === 1 && C.pendingAsks(ta).length === 1)
+  check('M262 s2 9 min old: still stands', C.expireAsks(Date.now() + 9 * 60_000) === 0 && C.invitesFor(tb).length === 1)
+  accountsDb().prepare('UPDATE cluster_offers SET created_at = ? WHERE cluster_id = ?').run(Date.now() - 11 * 60_000, cid2)
+  check('★ M262 s2 11 min old: gone for both (the invite, the ask, the record)', C.invitesFor(tb).length === 0 && C.pendingAsks(ta).length === 0
+    && !accountsDb().prepare('SELECT 1 FROM clusters WHERE cluster_id = ?').get(cid2))
+  check('★ M262 s2 a yes to the expired ask seats nobody', !C.answerOffer(tb, cid2, 'nw', true, 0, 0).ok && C.getCluster(ta) === null && C.getCluster(tb) === null)
+  check('M262 s2 the asker may ask again after it lapsed', C.startCluster(ta, 'ttl_b', true, 0, 0).ok)
+  C.cancelAsk(ta)
+  // a standing cluster's offer is not an ask: it does not lapse
+  C.foldCluster(tc, 'ne', true, 0, 0); C.offerQuarter(tc, 'ttl_b', 'sw')
+  const cc = C.getCluster(tc)!.cluster_id
+  accountsDb().prepare('UPDATE cluster_offers SET created_at = ? WHERE cluster_id = ?').run(Date.now() - 60 * 60_000, cc)
+  check('M262 s2 an old offer in a standing cluster stays', C.invitesFor(tb).some(i => i.cluster_id === cc))
+  C.takeBackCorner(tc)
+}
+
 try { unlinkSync(path) } catch { /* */ }
 console.log(failures ? `❌ clusters: ${failures} failed` : '✅ clusters: all passed')
 if (failures) process.exit(1)

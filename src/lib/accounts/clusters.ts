@@ -74,6 +74,7 @@ function viewOf(cluster_id: string): ClusterView | null {
 
 /** Offers waiting on THIS keeper's answer (they are the invitee). */
 export function offersFor(user_id: string): { cluster_id: string; quarter: Quarter }[] {
+  expireAsks()
   return accountsDb().prepare('SELECT cluster_id, quarter FROM cluster_offers WHERE invitee_id = ?').all(user_id) as { cluster_id: string; quarter: Quarter }[]
 }
 
@@ -151,8 +152,23 @@ export function startCluster(user_id: string, username: string, hasEnchant: bool
   return { ok: true, value: viewOf(id)! }
 }
 
+/** ★ BETA M262 s2: an unanswered Chordstone ask expires after this long (Jin's number, 10 min; a dial for Alex). Only an ask
+ *  nobody stands in yet expires: an offer for an open quarter of a standing cluster is the members' business. */
+export const ASK_TTL_MS = 10 * 60_000
+/** M262 s2: drop every unanswered Chordstone ask older than ASK_TTL_MS (the record and its offer: nothing changed for anyone).
+ *  Run before every read or write that sees asks, so an expired ask is never shown, answered or counted. */
+export function expireAsks(now = Date.now()): number {
+  const old = accountsDb().prepare(`
+    SELECT DISTINCT o.cluster_id FROM cluster_offers o
+    WHERE o.created_at < ? AND NOT EXISTS (SELECT 1 FROM cluster_members m WHERE m.cluster_id = o.cluster_id)
+  `).all(now - ASK_TTL_MS) as { cluster_id: string }[]
+  for (const o of old) dropEmpty(o.cluster_id)
+  return old.length
+}
+
 /** M262: the asks THIS keeper made from the Chordstone that nobody has answered yet (a cluster with no members). */
 export function pendingAsks(user_id: string): { cluster_id: string; quarter: Quarter; invitee: string | null }[] {
+  expireAsks()
   return accountsDb().prepare(`
     SELECT o.cluster_id, o.quarter, a.username AS invitee FROM cluster_offers o
     LEFT JOIN accounts a ON a.user_id = o.invitee_id
@@ -235,6 +251,7 @@ function dropOffer(cluster_id: string, quarter: string): void {
  * checked now, against who is in now. Otherwise the offer stands and the answer says who is left.
  */
 export function answerOffer(user_id: string, cluster_id: string, quarter: Quarter, yes: boolean, seed: number, tier: number): Result<ClusterView | null> {
+  expireAsks()   // M262 s2: a yes to an expired ask finds nothing
   const d = accountsDb()
   const o = d.prepare('SELECT invitee_id FROM cluster_offers WHERE cluster_id = ? AND quarter = ?').get(cluster_id, quarter) as { invitee_id: string } | undefined
   if (!o || o.invitee_id !== user_id) return fail('No such offer for you')
