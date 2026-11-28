@@ -15,14 +15,17 @@ export type EvolvePhase = 'build' | 'burst' | 'settle' | 'done'
 type Moment = { id: string; at: number; el: string | null }
 const moments = new Map<string, Moment>()
 const subs = new Set<() => void>()
-const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now())
+// the look strip's hook (scripts/m254-evolve-anim-check.mts --strip): window.__evolveNow pins the moment's clock so a slow
+// (swiftshader) browser can shoot each beat; unset = the real clock. window.__evolveMoment.bump() re-renders the drawers after a step.
+const now = () => { const w = typeof window !== 'undefined' ? (window as unknown as { __evolveNow?: unknown }).__evolveNow : undefined
+  return typeof w === 'number' ? w : typeof performance !== 'undefined' ? performance.now() : Date.now() }
 
-type Probe = { plays: Record<string, number>; swaps: Record<string, number>; frames: Record<string, number>; phase: Record<string, EvolvePhase> }
+type Probe = { plays: Record<string, number>; swaps: Record<string, number>; frames: Record<string, number>; phase: Record<string, EvolvePhase>; bump?: () => void }
 let srvProbe: Probe | null = null
 export const evolveProbe = (): Probe => {
   if (typeof window === 'undefined') return (srvProbe ??= { plays: {}, swaps: {}, frames: {}, phase: {} })
   const w = window as unknown as { __evolveMoment?: Probe }
-  return (w.__evolveMoment ??= { plays: {}, swaps: {}, frames: {}, phase: {} })
+  return (w.__evolveMoment ??= { plays: {}, swaps: {}, frames: {}, phase: {}, bump: () => { for (const f of subs) f() } })
 }
 
 /** `?evofx=0` = no moment (the swap is instant, as before M254) */

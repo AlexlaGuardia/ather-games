@@ -18,6 +18,9 @@ import { recStatOf } from '../src/app/shimmer/open/ather/second-form-view'
 import { parseRec } from '../src/app/shimmer/open/ather/spirit-stats'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), shots = flag('--shots', ''), desk = process.argv.includes('--desktop'), panelMode = process.argv.includes('--panel')
+// --strip (needs --shots): pin the moment's clock (window.__evolveNow) and shoot STRIP_N beats, so a ~3 fps swiftshader browser still
+// shows every beat; the asserts on the real clock are then skipped for the strip run (the plays-once / ends-on-form / reload ones stay).
+const strip = process.argv.includes('--strip') && !!shots, STRIP_N = 12, STRIP_T = 2.7
 const tag = (desk ? 'desktop' : '390') + (panelMode ? '-panel' : '-world')
 if (shots) mkdirSync(shots, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
@@ -64,6 +67,7 @@ try {
   ok(isBase(a), `A ${tag} before: she is her base ${BASE.name} (rig h ${a?.h.toFixed(3)})`)
   ok((await moment()).plays === 0, `A ${tag}: no moment on load`)
   // B: E at her -> Open (the panel's settleForm flips her save and begins the moment)
+  if (strip) await p.evaluate(() => { (window as any).__m254strip = 1 })
   let opened = false
   for (let k = 0; k < 10 && !opened; k++) {
     await sleep(2000)
@@ -78,6 +82,7 @@ try {
       const w = window as any; w.__m254rec = []
       const t0 = performance.now(), iv = setInterval(() => { const m = w.__evolveMoment, r = w.__spiritModel?.rigs?.get('p0'), av = document.querySelector('[data-panel="spirit"] [data-spirit-avatar]')
         w.__m254rec.push({ t: performance.now() - t0, ph: m?.phase?.p0 ?? null, h: r?.h ?? null, av: av?.getAttribute('data-spirit-look') ?? null }); if (performance.now() - t0 > 6000) clearInterval(iv) }, 40)
+      if ((window as any).__m254strip) w.__evolveNow = performance.now()   // the strip pins the clock at the moment's start
       b.click(); return true
     })
     if (!opened) { await p.keyboard.press('Escape'); await sleep(400) }
@@ -86,15 +91,24 @@ try {
   if (!panelMode) { await sleep(150); await p.keyboard.press('Escape') }
   // the strip: as many frames as the box draws in the moment's 2.7 s (+ the settle)
   const t0 = Date.now(); let k = 0
-  while (Date.now() - t0 < 3600) { if (shots) await p.screenshot({ path: `${shots}/${tag}-strip-${String(k).padStart(2, '0')}.png` }).catch(() => {}); else await sleep(200); k++ }
+  if (strip) {
+    await sleep(1500)   // her panel closes; the pinned clock holds the moment at t 0
+    for (; k < STRIP_N; k++) {
+      const t = STRIP_T * k / (STRIP_N - 1)
+      await p.evaluate((tt: number) => { const w = window as any; w.__m254base ??= w.__evolveNow; w.__evolveNow = w.__m254base + tt * 1000; w.__evolveMoment?.bump?.() }, t)
+      await p.evaluate(`new Promise(r => { let k = 4; (function tick() { if (--k <= 0) r(0); else requestAnimationFrame(tick) })() })`); await sleep(k === 0 ? 400 : 250)
+      await p.screenshot({ path: `${shots}/${tag}-strip-${String(k).padStart(2, '0')}-t${t.toFixed(2)}.png` }).catch(() => {})
+    }
+    await p.evaluate(() => { const w = window as any; delete w.__evolveNow; w.__evolveMoment?.bump?.() })
+  } else while (Date.now() - t0 < 3600) { if (shots) await p.screenshot({ path: `${shots}/${tag}-strip-${String(k).padStart(2, '0')}.png` }).catch(() => {}); else await sleep(200); k++ }
   await sleep(2500)
   const rec = await p.evaluate(() => (window as any).__m254rec ?? []) as { t: number; ph: string | null; h: number | null; av: string | null }[]
   const m = await moment(), b = await rig()
   ok(m.plays === 1, `B ${tag}: the moment played exactly ONCE (plays ${m.plays})`)
   ok(m.frames > 0 && m.phase === 'done', `B ${tag}: it was drawn (${m.frames} frames) and ended (phase ${m.phase})`)
   const build = rec.filter(r => r.ph === 'build' && r.h != null), after = rec.filter(r => (r.ph === 'settle' || r.ph === 'done') && r.h != null)
-  ok(build.length > 0 && build.every(r => Math.abs(r.h! - BASE.h) < 1e-6), `B ${tag}: while the shell builds she is still ${BASE.name} (${build.length} samples, h ${[...new Set(build.map(r => r.h!.toFixed(3)))].join('/')})`)
-  ok(after.length > 0 && after.every(r => Math.abs(r.h! - FORM.h) < 1e-6), `B ${tag}: after the peak she is ${FN} (${after.length} samples, h ${[...new Set(after.map(r => r.h!.toFixed(3)))].join('/')})`)
+  if (!strip) ok(build.length > 0 && build.every(r => Math.abs(r.h! - BASE.h) < 1e-6), `B ${tag}: while the shell builds she is still ${BASE.name} (${build.length} samples, h ${[...new Set(build.map(r => r.h!.toFixed(3)))].join('/')})`)
+  if (!strip) ok(after.length > 0 && after.every(r => Math.abs(r.h! - FORM.h) < 1e-6), `B ${tag}: after the peak she is ${FN} (${after.length} samples, h ${[...new Set(after.map(r => r.h!.toFixed(3)))].join('/')})`)
   const phases = [...new Set(rec.map(r => r.ph).filter(Boolean))]
   console.log(`   phases seen: ${phases.join(' > ')}; recorder ${rec.length} samples over ${(rec.at(-1)?.t ?? 0).toFixed(0)} ms; strip ${k} shots`)
   ok(isForm(b), `B ${tag}: it ends on her form (rig h ${b?.h.toFixed(3)}, ${FN} ${FORM.h.toFixed(3)})`)
