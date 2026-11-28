@@ -22,6 +22,7 @@ import { gameDay } from '../src/app/shimmer/open/ather/spirit-seeds'
 import { GAME_DAY_MS } from '../src/app/shimmer/open/ather/nodes'
 import { aimAt } from './lib/aim.mts'
 import { dismissStartCard } from './lib/start-card.mts'
+import { capturePageErrors } from './lib/page-errors.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), desk = process.argv.includes('--desktop'), WATCH = Number(flag('--watch', '420'))
 const VW = desk ? { width: 1280, height: 800 } : { width: 390, height: 844 }, tag = desk ? 'desk' : '390'
@@ -44,7 +45,8 @@ const SPOF: Record<string, 'fox' | 'axolotl'> = { 'vx-check': 'fox', 'mx-check':
 const POTS = (at: number) => ({ 'vx-check': { seed: 'mana_seed_fox', at, bloomed: true }, 'mx-check': { seed: 'mana_seed_axolotl', at: at + 1, bloomed: true } })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
-const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} [${tag}] ${m}`); if (!c) fails++ }
+let notePE = (_: string) => {}
+const ok = (c: boolean, m: string) => { notePE(`after: ${m.slice(0, 80)}`); console.log(`${c ? 'PASS' : 'FAIL'} [${tag}] ${m}`); if (!c) fails++ }
 type Rec = { form?: string; g: Record<string, number>; plays: number; day?: number }
 // a game day is 64 min: never let the watch straddle a day boundary (the pick and the session are per day)
 { const left = GAME_DAY_MS - Date.now() % GAME_DAY_MS, need = (WATCH + 180) * 1000; if (left < need) { console.log(`waiting ${(left / 1000 + 5).toFixed(0)} s for the next game day`); await sleep(left + 5000) } }
@@ -53,7 +55,7 @@ console.log(`game day ${DAY}: today's pieces Vulnyx ${TODAY['vx-check']} / Manal
 const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 try {
   const p = await (await br.createBrowserContext()).newPage(); await p.setViewport(VW)
-  const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
+  const errs: string[] = []; const pe = capturePageErrors(p, errs, tag); notePE = pe.note
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.goto(`${new URL(url).origin}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {})
   await p.goto(`${new URL(url).origin}/api/owner`, { waitUntil: 'load', timeout: 60000 })

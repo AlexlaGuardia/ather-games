@@ -20,6 +20,7 @@ import type { StatRec } from '../src/app/shimmer/open/ather/spirit-stats'
 import type { Species } from '../src/app/shimmer/spirits/spirit'
 import { aimAt } from './lib/aim.mts'
 import { dismissStartCard } from './lib/start-card.mts'
+import { capturePageErrors } from './lib/page-errors.mts'
 import { AWAKEN_WORDS } from '../src/app/shimmer/open/ather/spirit-awaken'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const phone = process.argv.includes('--phone')
@@ -27,7 +28,8 @@ const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/look
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
-const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
+let notePE = (_: string) => {}
+const ok = (c: boolean, m: string) => { notePE(`after: ${m.slice(0, 80)}`); console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
 type Sub = { leg: string; sp: Species; el: FormElement; meals: FormElement[]; id: string; x: number; z: number }
 const rep = (e: FormElement, n: number) => Array(n).fill(e) as FormElement[]
 const SUBS: Sub[] = [
@@ -49,7 +51,7 @@ const KEEP = { x: -130, z: 106 }
 const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 try {
   const p = await (await br.createBrowserContext()).newPage(); await p.setViewport(phone ? { width: 390, height: 844 } : { width: 1440, height: 900 })
-  const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
+  const errs: string[] = []; const pe = capturePageErrors(p, errs, phone ? '390' : 'desk'); notePE = pe.note
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument((seed: string) => {
     if (sessionStorage.getItem('m244p')) return; sessionStorage.setItem('m244p', '1')
@@ -61,7 +63,7 @@ try {
     localStorage.setItem('ather.spiritStats.v1', JSON.stringify(d.stats))
     localStorage.setItem('ather.spiritParty.v1', JSON.stringify(d.party))
   }, JSON.stringify({ pieces, pages, pots, stats, party: SUBS.map(s => s.id) }))
-  const shot = async (n: string) => { try { await p.screenshot({ path: `${out}/${n}.png` }) } catch { /* slow frame */ } }
+  const shot = async (n: string) => { pe.note(`shot ${n}`); try { await p.screenshot({ path: `${out}/${n}.png` }) } catch { /* slow frame */ } }
   await p.goto(`${url}/shimmer/open/ather?hour=14&spirits=3d`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(2500)
   try { await dismissStartCard(p) } catch { /* best effort */ }
@@ -146,6 +148,7 @@ try {
   const cap2 = await p.evaluate(() => [...document.querySelectorAll('[data-say="caption"]')].map(e => e.textContent ?? ''))
   ok(m2 === 0 && !cap2.includes(AWAKEN_WORDS.awakened('Arcvik')), `R M264 after reload: no replay (moment plays ${m2}, caption ${cap2.length ? cap2.join('|') : 'none'})`)
   ok(errs.length === 0, `0 page errors ${errs.join(' | ')}`)
+  pe.dump(`${out}/page-errors.json`)
 } finally { await br.close() }
 console.log(fails ? `${fails} FAIL` : 'ALL PASS')
 process.exit(fails ? 1 : 0)

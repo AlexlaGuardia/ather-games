@@ -16,6 +16,7 @@
 import puppeteer from 'puppeteer-core'
 import { mkdirSync, readFileSync } from 'fs'
 import { dismissStartCard } from './lib/start-card.mts'
+import { capturePageErrors } from './lib/page-errors.mts'
 import { fairDoor, tentsOf, tentLabel, type Network } from '../src/app/shimmer/open/ather/network'
 import { COURSE_LEN } from '../src/app/shimmer/open/ather/fair-dash-race'
 import { cleanCourse } from '../src/app/shimmer/open/ather/dash-course'
@@ -34,7 +35,8 @@ const url = flag('--url', 'https://ather.games'), PHONE = process.argv.includes(
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const errs: string[] = [], fails: string[] = []
-const ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails.push(m) }
+let notePE = (_: string) => {}
+const ok = (c: unknown, m: string) => { notePE(`after: ${m.slice(0, 80)}`); console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails.push(m) }
 
 const [KA, KB, KC, KD] = ['dummy_m247_a', 'dummy_m247_b', 'dummy_m247_c', 'dummy_m247_d'].map(n => {
   const a = upsertGoogleAccount(`dummy-m247-${n}`, null, null)
@@ -65,7 +67,7 @@ try {
   const ctx = await br.createBrowserContext(), p = await ctx.newPage()
   if (PHONE) await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 })
   else await p.setViewport({ width: 1440, height: 900 })
-  p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
+  notePE = capturePageErrors(p, errs, PHONE ? '390' : 'desk').note
   if (SERVED) { await p.setRequestInterception(true); p.on('request', r => { if (r.url().includes('/shimmer/open/dash-edits')) r.respond({ status: 200, contentType: 'application/json', body: JSON.stringify(served.j) }); else r.continue() }) }
   await p.setCookie({ name: 'ather_session', value: mintSession(KA.id, KA.name), domain: new URL(url).hostname, path: '/', httpOnly: true })
   const TUT = { v: 1, live: true, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: [], gifts: ['pruner', 'spike'], b2: 'none', baitDay: null, m70: 'none', m70node: null, m70side: 'none', folded: true }
