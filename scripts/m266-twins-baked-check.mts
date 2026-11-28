@@ -46,7 +46,7 @@ try {
   say(bMiss.length === 0, `build: ${Object.keys(A.BUILD).length} dials = Alex's${bMiss.length ? ' MISS ' + bMiss.join(',') : ''}`)
   const pl = b.twins.place, pMiss = ['left', 'right'].flatMap(s => Object.keys(A.TWINS_PLACE[s]).filter(k => !near(pl[s][k], A.TWINS_PLACE[s][k]) || !near(pl.aim[s][k], A.TWINS_PLACE.aim[s][k])).map(k => `${s}.${k}`))
   say(pMiss.length === 0, `TWINS_PLACE: left, right, aim.left, aim.right = Alex's${pMiss.length ? ' MISS ' + pMiss.join(',') : ''}`)
-  const groups: [string, [string, string][], number][] = [['hold', r.hold, HOLD.length], ['rhythm', r.dial, 1], ['stats', r.stat, Object.keys(A.STATS).length], ['build', r.build, Object.keys(A.BUILD).length], ['twin', r.twin, 12], ['aim', r.aim, 12]]
+  const groups: [string, [string, string][], number][] = [['hold', r.hold, HOLD.length], ['rhythm', r.dial, 1], ['stats', r.stat, Object.keys(A.STATS).length], ['build', r.build, Object.keys(A.BUILD).length - 1 /* the Twins show no stock dial (page hasStock): 14 of 15 */], ['twin', r.twin, 12], ['aim', r.aim, 12]]
   for (const [name, list, min] of groups) { const amber = list.filter(([, c]) => c !== GREY); say(list.length >= min && amber.length === 0, `${name} dials grey (= baked): ${list.length} read-outs, ${amber.length} amber${amber.length ? ' ' + amber.map(([k, c]) => `${k}:${c}`).join(',') : ''}`) }
   await p.screenshot({ path: `${out}/baked-bench${phone ? '-390' : ''}.png` })
   // the Fire preview: M269 alternate fire on the baked interval

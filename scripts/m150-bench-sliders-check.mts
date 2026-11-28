@@ -159,7 +159,7 @@ async function twins() {
   let a = await aimRead()
   say(want.every(k => a.aimKnobs.includes(k)) && a.aimKnobs.length === 12, `twins aim: LEFT + RIGHT aim dials in the Aim section (${a.aimKnobs.length}: ${a.aimKnobs.join(',')})`)
   say(a.ldx === '-0.6' && a.ldxMax === '0.6' && a.rdx === '-0.6', `glove x reach: L_DX min ${a.ldx} max ${a.ldxMax}, R_DX min ${a.rdx}`)
-  await aimSet('left.x', 0.1); await aimSet('right.y', 0.04); await aimSet('right.pitch', -0.2)
+  await aimSet('left.x', 0.1); await aimSet('right.y', 0.04); await aimSet('right.pitch', -0.1)   // M266 bake: -0.1 (was -0.2): Alex's longer Twins build (scale 1.28, barrel 1.42) makes a -0.2 pitch drop the barrel centre past the +0.04 y
   await p.click('[data-preview="hip"]'); await sleep(1200); r = await read(); a = await aimRead()
   say(a.aimE === 0 && same(r.t.centres.left, c3.left) && same(r.t.centres.right, c3.right), `twins aim: at the hip the aim dials do nothing (aimE ${a.aimE}, left x ${r.t.centres.left[0]})`)
   const kHip = r.key
@@ -172,8 +172,8 @@ async function twins() {
   await p.click('[data-preview="hip"]'); await sleep(1500); r = await read(); a = await aimRead()
   say(a.aimE === 0 && same(r.t.centres.left, c3.left) && same(r.t.centres.right, c3.right), `twins aim: released, both back at the hip placement (left x ${r.t.centres.left[0]})`)
   const sva = JSON.parse(r.saved ?? '{}').aim, cpa = (() => { try { return JSON.parse(r.values).TWINS_PLACE?.aim } catch { return null } })()
-  say(sva?.left?.x === 0.1 && sva?.right?.y === 0.04 && sva?.right?.pitch === -0.2, `twins aim: saved in open:twins-place.v1 (aim ${JSON.stringify(sva)})`)
-  say(!!cpa && cpa.left.x === 0.1 && cpa.right.y === 0.04 && cpa.right.pitch === -0.2 && Object.keys(cpa.left).length === 6 && Object.keys(cpa.right).length === 6, `twins aim: Copy values carries TWINS_PLACE.aim (${JSON.stringify(cpa)})`)
+  say(sva?.left?.x === 0.1 && sva?.right?.y === 0.04 && sva?.right?.pitch === -0.1, `twins aim: saved in open:twins-place.v1 (aim ${JSON.stringify(sva)})`)
+  say(!!cpa && cpa.left.x === 0.1 && cpa.right.y === 0.04 && cpa.right.pitch === -0.1 && Object.keys(cpa.left).length === 6 && Object.keys(cpa.right).length === 6, `twins aim: Copy values carries TWINS_PLACE.aim (${JSON.stringify(cpa)})`)
   await load(); await p.click('[data-preview="aim"]'); await sleep(1500); r = await read()
   say(r.t.place.aim?.left?.x === 0.1 && same(r.t.centres.left, ca.left) && same(r.t.centres.right, ca.right), 'twins aim: a reload keeps the aim placement (same aim spots)')
   // ── M269: the Twins ALTERNATE fire: left, right, left, each from its own muzzle, only that gun kicks + flashes, DPS unchanged ──
