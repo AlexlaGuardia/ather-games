@@ -1,10 +1,11 @@
 // M80 (Alex 11-22): F = shield up, E = the car. Hold F (phone: the SHIELD hold) in BOTH worlds: nothing for 1 s, then the
-// keeper's own Mana Skin climbs 10 per 2 mana, stops on release, stops at the cap (50). On Nyx, E gets in / out of the
+// keeper's own Mana Skin climbs 10 per 2 mana, stops on release, stops at the cap (100; 120 Barrier-born, --birth barrier). On Nyx, E gets in / out of the
 // courser and F no longer does. ⚠ The stall + fill run on frame dt (clamped 0.1 s), so swiftshader at ~1 fps takes several
 // real seconds per game second: the key-hold trace runs 14 s. The numbers are pinned by shared/vitals-economy.test.ts; this proves the wiring.
 //   npx tsx scripts/mana-skin-check.mts [--url https://ather.games] [--phone]      (--phone = 390x844 touch, the SHIELD button)
 import puppeteer from 'puppeteer-core'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
+const birth = flag('--birth', 'star'), CAP = birth === 'barrier' ? 120 : 100
 const url = flag('--url', 'https://ather.games'), phone = process.argv.includes('--phone')
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const b = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
@@ -15,10 +16,10 @@ async function page() {
   await p.setViewport(phone ? { width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 1 } : { width: 1100, height: 700 })
   const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
-  await p.evaluateOnNewDocument(() => { try {
+  await p.evaluateOnNewDocument((BIRTH: string) => { try {
     if (sessionStorage.getItem('msc')) return; sessionStorage.setItem('msc', '1')
-    localStorage.setItem('ather:shimmer:birthRune', 'star')
-  } catch { /* a storage-less frame */ } })
+    localStorage.setItem('ather:shimmer:birthRune', BIRTH)
+  } catch { /* a storage-less frame */ } }, birth)
   return { p, errs }
 }
 const skin = (p: any) => p.evaluate(() => (window as any).__skin.cur() as number)
@@ -48,16 +49,16 @@ async function charge(p: any, where: string, errs: string[]) {
   ok(last[1] > 0.5, `${where}: then the skin climbs (${last[1].toFixed(1)} by ${last[0].toFixed(1)} s)`)
   // read the ratio where the skin first reaches the cap (or the end): past the cap nothing is spent, so 3 s later the refill
   // resumes and would make the mana spent look smaller
-  const at = tr.find(([, sk]) => sk >= 49.99) ?? last, spent = m0 - at[2]
+  const at = tr.find(([, sk]) => sk >= CAP - 0.01) ?? last, spent = m0 - at[2]
   ok(spent > 0 && Math.abs(at[1] / spent - 5) < 0.6, `${where}: 10 skin per 2 mana (skin ${at[1].toFixed(1)} for ${spent.toFixed(2)} mana at ${at[0].toFixed(1)} s, ratio ${(at[1] / spent).toFixed(2)})`)
   await sleep(300); const r0 = await skin(p); await sleep(1500); const r1 = await skin(p)
   ok(Math.abs(r1 - r0) < 0.01, `${where}: letting go stops it (${r0.toFixed(2)} -> ${r1.toFixed(2)})`)
   // the cap: a scripted hold until it stops climbing (slow headless frames fill slowly: dt is clamped)
   await p.evaluate(() => (window as any).__skin.hold(true))
-  let s = 0; for (let i = 0; i < 90 && s < 49.999; i++) { await sleep(1000); s = await skin(p) }
+  let s = 0; for (let i = 0; i < 90 && s < CAP - 0.001; i++) { await sleep(1000); s = await skin(p) }
   const mc = await mana(p); await sleep(2000); const s2 = await skin(p), mc2 = await mana(p)
   await p.evaluate(() => (window as any).__skin.hold(null))
-  ok(s >= 49.999 && s2 <= 50.001 && mc2 >= mc - 0.01, `${where}: stops at the cap 50 and spends no more (skin ${s2.toFixed(2)}, mana ${mc.toFixed(2)} -> ${mc2.toFixed(2)})`)
+  ok(s >= CAP - 0.001 && s2 <= CAP + 0.001 && mc2 >= mc - 0.01, `${where}: [${birth}] stops at the cap ${CAP} and spends no more (skin ${s2.toFixed(2)}, mana ${mc.toFixed(2)} -> ${mc2.toFixed(2)})`)
   const bar = await p.evaluate(() => !!document.querySelector('[data-hud] [data-skin], [data-skin]'))
   console.log(`  (health bar skin node present: ${bar})`)
   ok(errs.length === 0, `${where}: 0 page errors ${errs.slice(0, 2).join(' | ')}`)
