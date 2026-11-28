@@ -1,0 +1,75 @@
+diff --git a/scripts/m244-awakened-check.mts b/scripts/m244-awakened-check.mts
+index 43496914..ecae96c0 100644
+--- a/scripts/m244-awakened-check.mts
++++ b/scripts/m244-awakened-check.mts
+@@ -139,6 +139,14 @@ try {
+         ok(lo > 1.0, `#${row.num} ${c}: in the air, lowest body / aura vertex ${lo.toFixed(3)} glb (> 1.0)`)
+       }
+     }
++    if (['lumarkor', 'lumarelle', 'lumaris', 'sylun'].includes(look)) {   // sheet 19: Lumari's four HOVER like her: the Hovari line's hover rig, every clip (body + aura) up in the air
++      const s1 = await sample('idle', 2, 100), names = s1?.names ?? []
++      ok(['b_hover', 'b_arm_l', 'b_hand_r', 'b_tip_l', 'b_fan_l', 'b_lids'].every(x => names.includes(x)) && !names.some(x => /^b_(leg|shin|fl|fr|hl|hr)_/.test(x)), `#${row.num} on the Hovari hover rig (${names.length} bones, b_hover + wing chain, no walking legs)`)
++      for (const c of ['idle', 'walk', 'run', 'sit', 'lie']) {
++        const s2 = await sample(c, 6, 250), lo = Math.min(...(s2?.out ?? [{ low: -9 }]).map(o => o.low))
++        ok(lo > 1.0, `#${row.num} ${c}: in the air, lowest body / aura vertex ${lo.toFixed(3)} glb (> 1.0)`)
++      }
++    }
+     if (['orebrak', 'lumoraya', 'lumorvex', 'lumorun', 'lumixok', 'marisse', 'lumixis', 'lumixeth'].includes(look)) {   // + sheet 9: Luminix's four (the same break-out)   // sheet 7: Luminore's four BROKE OUT of the egg: on the ground (no hover), on two legs with two arms
+       const s1 = await sample('walk', 14, 70), names = s1?.names ?? []
+       const BODY_UP: Record<string, number> = { idle: 0.02, walk: 0.03, run: 0.04, sit: 0.03, lie: 0.10 }   // the lie: a folded motif or a raised arm may hold her a little up
+diff --git a/src/app/shimmer/dev/editors/spirit-gallery.ts b/src/app/shimmer/dev/editors/spirit-gallery.ts
+index 478e2f45..21aad4ea 100644
+--- a/src/app/shimmer/dev/editors/spirit-gallery.ts
++++ b/src/app/shimmer/dev/editors/spirit-gallery.ts
+@@ -23,7 +23,7 @@ export const DISCOVERY: readonly (readonly [Species, GalleryElement])[] = [
+ ]
+ 
+ /** M244: the awakened forms built so far, stage-3 ledger order (n = index + 1) */
+-export const AWAKENED: readonly (readonly [Species, GalleryElement, AwakenedBranch])[] = (['mana', 'storm', 'earth', 'water'] as const).flatMap(el => AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['fox', el, b])).concat((['mana', 'storm', 'earth', 'water'] as const).flatMap(el => AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['firefly', el, b]))).concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['owl', 'mana', b])).concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['frog', 'storm', b])).concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['frog', 'mana', b])).concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['frog', 'earth', b])).concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['frog', 'water', b])).concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['owl', 'water', b])).concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['turtle', 'earth', b])).concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['axolotl', 'storm', b])).concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['turtle', 'mana', b])).concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['axolotl', 'earth', b])).concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['turtle', 'storm', b])).concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['owl', 'storm', b])).concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['turtle', 'water', b])).concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['axolotl', 'water', b]))   // sheet 2: Vulnarc's four (#055-#058); sheet 3: Vulnore's (#059-#062); sheet 4: Vulnix's (#063-#066); sheet 5: Luminel's (#067-#070); sheet 6: Luminarc's (#071-#074); sheet 7: Luminore's (#075-#078); sheet 9: Luminix's (#079-#082); sheet 8: Mystowl's (#083-#086, owl, after every firefly line); sheet 9b: Croakarc's (#087-#090, frog); sheet 11: Croakara's (#091-#094, frog); sheet 12: Croakore's (#095-#098, frog); sheet 12b: Croakrill's (#099-#102, frog); sheet 13: Tideowl's (#103-#106, owl); sheet 14: Mesamere's (#107-#110, turtle); sheet 15: Arclotl's (axolotl, after Mesamere's); sheet 15b: Aurmere's (#115-#118, turtle); sheet 16: Craglotl's (#119-#122, axolotl); sheet 17: Voltmere's (#123-#126, turtle); sheet 10: Voltowl's (#127-#130, owl); sheet 11: Tidemere's (#131-#134, turtle); sheet 18: Marlotl's (#135-#138, axolotl)
++export const AWAKENED: readonly (readonly [Species, GalleryElement, AwakenedBranch])[] = (['mana', 'storm', 'earth', 'water'] as const).flatMap(el => AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['fox', el, b])).concat((['mana', 'storm', 'earth', 'water'] as const).flatMap(el => AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['firefly', el, b]))).concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['owl', 'mana', b])).concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['frog', 'storm', b])).concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['frog', 'mana', b])).concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['frog', 'earth', b])).concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['frog', 'water', b])).concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['owl', 'water', b])).concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['turtle', 'earth', b])).concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['axolotl', 'storm', b])).concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['turtle', 'mana', b])).concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['axolotl', 'earth', b])).concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['turtle', 'storm', b])).concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['owl', 'storm', b])).concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['turtle', 'water', b])).concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['axolotl', 'water', b])).concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['hummingbird', 'mana', b]))   // sheet 2: Vulnarc's four (#055-#058); sheet 3: Vulnore's (#059-#062); sheet 4: Vulnix's (#063-#066); sheet 5: Luminel's (#067-#070); sheet 6: Luminarc's (#071-#074); sheet 7: Luminore's (#075-#078); sheet 9: Luminix's (#079-#082); sheet 8: Mystowl's (#083-#086, owl, after every firefly line); sheet 9b: Croakarc's (#087-#090, frog); sheet 11: Croakara's (#091-#094, frog); sheet 12: Croakore's (#095-#098, frog); sheet 12b: Croakrill's (#099-#102, frog); sheet 13: Tideowl's (#103-#106, owl); sheet 14: Mesamere's (#107-#110, turtle); sheet 15: Arclotl's (axolotl, after Mesamere's); sheet 15b: Aurmere's (#115-#118, turtle); sheet 16: Craglotl's (#119-#122, axolotl); sheet 17: Voltmere's (#123-#126, turtle); sheet 10: Voltowl's (#127-#130, owl); sheet 11: Tidemere's (#131-#134, turtle); sheet 18: Marlotl's (#135-#138, axolotl); sheet 19: Lumari's (#139-#142, hummingbird)
+   .concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['bat', 'mana', b]))   // M244 sheet 20: Noctara's four (bat, the first Noctyx-line sheet)
+ 
+ export type GalleryRow = {
+diff --git a/src/app/shimmer/open/ather/spirit-models.ts b/src/app/shimmer/open/ather/spirit-models.ts
+index 4c977b40..eeb82742 100644
+--- a/src/app/shimmer/open/ather/spirit-models.ts
++++ b/src/app/shimmer/open/ather/spirit-models.ts
+@@ -825,8 +825,25 @@ export const TIDE_AWAKENED: Readonly<Record<string, SpiritLook>> = {
+   tidemerk: tideAw('tidemerk', '#dcf8fc', 1.814),
+   tidemyr: tideAw('tidemyr', '#d4f2fa', 1.624),
+ }
++// M244 sheet 19 (assets 11-28): LUMARI's four (Mana), owner preview, HOVERERS like her (docs/looks/m244-lumari-2026-11-28): the live Lumari's
++// sculpt re-shaped by name (sculpt_lumaw.py) on the Hovari line's own 24-bone hover rig (rig_hov.py via rig_lumaw.py), hanging at Lumari's height
++// (HOVER x 3.75 / her grow). Her 'aura' = her motif as ENERGY (M250): Lumarkor's gold mantle + chest ring, Lumarelle's song ribbons + light orbs,
++// Lumaris's energy trail, Sylun's ghost wings (she hangs upside down: the rig turns her body over). low / top / cull = her metrics (glb units).
++export const LUMARI_AW_GROW: Readonly<Record<string, number>> = { lumarkor: 4.9, lumarelle: 4.6, lumaris: 4.4, sylun: 4.7 }
++const lumariAw = (name: string, aura: string, glbLen: number, low: number, top: number, cull: Cull): SpiritLook => {
++  const b = SECOND_FORMS.hummingbird!.mana!, base = SPIRIT_RIGS.hummingbird!, h = base.h * LUMARI_AW_GROW[name]
++  return { ...b, name, url: `/open/spirits/${name}-rigged.glb`, h, trot: grownTrot(base.trot, base.h, h), rig: { ...b.rig!, glbLen, hover: { ...b.rig!.hover!, low, top }, cull },
++    glow: { part: 'aura', emissive: aura, lo: 0.45, hi: 0.9, hz: 0.4, energy: true } }
++}
++export const LUMARI_AWAKENED: Readonly<Record<string, SpiritLook>> = {
++  lumarkor: lumariAw('lumarkor', '#ffd468', 0.805, 2.874, 4.256, { c: [0.03, 3.31, 0.17], r: 1.72, min: [-0.95, 2.25, -0.93], max: [1.0, 4.38, 1.26] }),
++  lumarelle: lumariAw('lumarelle', '#ffe08c', 0, 0, 0, { c: [0, 0, 0], r: 0, min: [0, 0, 0], max: [0, 0, 0] }),
++  lumaris: lumariAw('lumaris', '#f6b8ee', 0, 0, 0, { c: [0, 0, 0], r: 0, min: [0, 0, 0], max: [0, 0, 0] }),
++  sylun: lumariAw('sylun', '#dcc4ff', 0, 0, 0, { c: [0, 0, 0], r: 0, min: [0, 0, 0], max: [0, 0, 0] }),
++}
+ /** by look name (spirit.ts AWAKENED_NAMES, lower-cased) */
+ export const AWAKENED_FORMS: Readonly<Record<string, SpiritLook>> = {
++  ...LUMARI_AWAKENED,   // M244 sheet 19: Lumari's four (above)
+   ...CROAK_AWAKENED,   // M244 sheet 9: Croakarc's four (above, by croakarc())
+   ...CROAKARA_AWAKENED,   // M244 sheet 11: Croakara's four (above)
+   ...CROAKORE_AWAKENED,   // M244 sheet 12: Croakore's four (above)
+diff --git a/src/app/shimmer/spirits/spirit.ts b/src/app/shimmer/spirits/spirit.ts
+index 6fb682b2..ba2266aa 100644
+--- a/src/app/shimmer/spirits/spirit.ts
++++ b/src/app/shimmer/spirits/spirit.ts
+@@ -181,6 +181,8 @@ export const AWAKENED_NAMES: Readonly<Partial<Record<string, Readonly<Record<Awa
+   tidemere: { champion: 'Tidemok', virtuoso: 'Tidessa', ace: 'Tidemerk', enigma: 'Tidemyr' },
+   // M244 sheet 18: Marlotl (Water), canon spirits-species.md 'Marlotl (Water)' (art LOCKED athernyx #089-092)
+   marlotl: { champion: 'Marlothar', virtuoso: 'Marnami', ace: 'Marlivex', enigma: 'Marleth' },
++  // M244 sheet 19: Lumari (Mana), canon spirits-species.md 'Named, the Hovari line' (art LOCKED athernyx #129-132)
++  lumari: { champion: 'Lumarkor', virtuoso: 'Lumarelle', ace: 'Lumaris', enigma: 'Sylun' },
+ }
+ 
+ /** Get second form name, or null if base element */
