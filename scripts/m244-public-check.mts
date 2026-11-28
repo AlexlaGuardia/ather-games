@@ -1,8 +1,8 @@
 // ── BETA M244 PUBLIC (2026-11-28, sprites-M244-public): AWAKENED LINES GO PUBLIC (21 lines; Vulnara held; unmodelled closed) ──
 // A NON-OWNER fresh keeper (no owner cookie, seeded save, ?spirits=3d) with three bloomed second forms, each with EVERY key met
 // (Steep, the same stat gate as her first evolution via a seeded stat record, bond 255):
-//  A. Luminarc (firefly, Storm), Steep 8 Storm -> pure Ace = Arcet. Her panel opens -> she awakens by herself (autoAwaken), the save
-//     holds awakened=ace, and the garden draws arcet-rigged.glb.
+//  A. Croakarc (frog, Storm), Steep 8 Storm -> pure Ace = Arcvik. Her panel opens -> she awakens by herself (autoAwaken), the save
+//     holds awakened=ace, and the garden draws arcvik-rigged.glb. (A walker, not the hovering Luminarc: E aim is reliable on her.)
 //  B. Vulnara (fox, Mana), Steep 4 Mana + 3 Earth -> would be Vulnarok: HELD, she does NOT awaken, no vulnarok glb.
 //  C. Lumebear (water-bear, Mana), Steep 8 Mana: unmodelled line, she does NOT awaken.
 //  0 page errors. FAIL before = prod's AWAKEN_PUBLIC_LINES is empty (A does not awaken).
@@ -27,7 +27,7 @@ const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}
 type Sub = { leg: string; sp: Species; el: FormElement; meals: FormElement[]; id: string; x: number; z: number }
 const rep = (e: FormElement, n: number) => Array(n).fill(e) as FormElement[]
 const SUBS: Sub[] = [
-  { leg: 'A', sp: 'firefly', el: 'storm', meals: rep('storm', 8), id: 'pub-a', x: -130, z: 102.5 },
+  { leg: 'A', sp: 'frog', el: 'storm', meals: rep('storm', 8), id: 'pub-a', x: -130, z: 102.5 },
   { leg: 'B', sp: 'fox', el: 'mana', meals: [...rep('mana', 4), ...rep('earth', 3)], id: 'pub-b', x: -124, z: 102.5 },
   { leg: 'C', sp: 'water-bear', el: 'mana', meals: rep('mana', 8), id: 'pub-c', x: -136, z: 102.5 },
 ]
@@ -64,7 +64,7 @@ try {
   const owner = await p.evaluate(() => fetch('/api/owner', { cache: 'no-store' }).then(r => r.json()).then(d => !!d.owner).catch(() => false))
   ok(!owner, '0 NOT the owner (a player)')
   await p.evaluate((x, z) => (window as any).__ather.tp(x, z, 0), KEEP.x, KEEP.z)
-  for (let i = 0; i < 90; i++) { await sleep(500); if (await p.evaluate(() => !!(window as any).__spiritModel?.trots?.firefly)) break }
+  for (let i = 0; i < 90; i++) { await sleep(500); if (await p.evaluate(() => !!(window as any).__spiritModel?.trots?.frog)) break }
   const urls = () => p.evaluate(() => Object.keys((window as any).__spiritModel?.urls ?? {})) as Promise<string[]>
   const saved = () => p.evaluate(() => JSON.parse(localStorage.getItem('ather.grimoire.v1') ?? 'null')?.pots ?? {}) as Promise<Record<string, { awakened?: string }>>
   const opts = () => p.evaluate(() => [...document.querySelectorAll('[data-talk-option]')].length)
@@ -88,7 +88,7 @@ try {
     return false
   }
   const u0 = await urls()
-  ok(!u0.some(u => /arcet|vulnarok/.test(u)), `0 nobody is awakened on load (${u0.join()})`)
+  ok(!u0.some(u => /arcvik|vulnarok/.test(u)), `0 nobody is awakened on load (${u0.join()})`)
   ok(!!(await p.evaluate(() => !!document.querySelector('[data-awaken-dev]'))) === false, '0 no owner dev block anywhere')
   for (const s of SUBS) {
     const opened = await openPanel(s.sp)
@@ -96,18 +96,18 @@ try {
     await sleep(1500)
     await shot(`${s.leg}-${s.sp}-panel`)
     const aw = (await saved())[s.id]?.awakened
-    if (s.leg === 'A') ok(aw === 'ace', `A Luminarc, keys met: she awakens by herself into Ace (save ${aw})`)
+    if (s.leg === 'A') ok(aw === 'ace', `A Croakarc, keys met: she awakens by herself into Ace (save ${aw})`)
     else ok(opened && !aw, `${s.leg} ${s.sp}: keys met but she does NOT awaken (save ${aw ?? 'none'})`)
     ok(!(await p.evaluate(() => !!document.querySelector('[data-awaken-dev]'))), `${s.leg} no owner dev block in a player's panel`)
     await p.keyboard.press('Escape'); await sleep(800)
   }
   let u1: string[] = []
-  for (let i = 0; i < 60; i++) { await sleep(1000); u1 = await urls(); if (u1.some(u => u.includes('arcet'))) break }
-  ok(u1.some(u => u.includes('arcet-rigged.glb')), `A the garden draws Arcet for a player (${u1.join()})`)
+  for (let i = 0; i < 60; i++) { await sleep(1000); u1 = await urls(); if (u1.some(u => u.includes('arcvik'))) break }
+  ok(u1.some(u => u.includes('arcvik-rigged.glb')), `A the garden draws Arcvik for a player (${u1.join()})`)
   ok(!u1.some(u => /vulnarok|vulnamyr|vulnalys|vulnavex/.test(u)), 'B no Vulnara awakened model drawn')
-  const t = await p.evaluate(() => { const q = (window as any).__spiritModel?.trots?.firefly; return q ? { x: q.x, z: q.z } : null }) as { x: number; z: number } | null
+  const t = await p.evaluate(() => { const q = (window as any).__spiritModel?.trots?.frog; return q ? { x: q.x, z: q.z } : null }) as { x: number; z: number } | null
   if (t) { await p.evaluate((x, z) => (window as any).__ather.tp(x, z, 0), t.x, t.z + 3.5); await sleep(1500); await aimAt(p, t.x, t.z, 1, 4); await sleep(1500) }
-  await shot('A-arcet-garden')
+  await shot('A-arcvik-garden')
   ok(errs.length === 0, `0 page errors ${errs.join(' | ')}`)
 } finally { await br.close() }
 console.log(fails ? `${fails} FAIL` : 'ALL PASS')
