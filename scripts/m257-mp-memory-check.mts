@@ -16,12 +16,20 @@
 //   2 on BOTH: textures and programs PLATEAU (the last third's max <= the first third's max + slack), geometries the same
 //     measured against the Hollows drawn (geometries - 4 per Hollow, a Hollow mounts at most a few per-instance pieces);
 //   3 JS heap after GC grows < 25 MB from the first third to the last; 4 no page errors.
-//   npx tsx scripts/m257-mp-memory-check.mts [--url https://ather.games] [--secs 150] [--every 10] [--roam]
+// ★ s2 (assets-M257s2-ground, 11-28): the RSS climb was the Wilds GROUND: every mounted tile (5x5 ring) built all 64 pieces
+//   (~234 KB of arrays each) whatever the distance and kept them; the renderer's geometry count only sees DRAWN pieces, so it
+//   stayed flat while memory climbed. Now: the baseline waits for __groundPending() = 0, then STAND (the fight, --secs), then
+//   ROAM (--roam-secs: both keepers WALK in small steps, ~10 m/s, then --tps far teleports). New asserts:
+//   5 standing: ground pieces built flat (__groundBuilt, or the white vertex-colour meshes on an older build);
+//   6 roaming: ground pieces built stay under a cap (pieces near the keeper, not the ring's 1600); 7 after the teleports the
+//   renderer's geometries come back to the standing plateau (tiles that leave give theirs back).
+//   npx tsx scripts/m257-mp-memory-check.mts [--url https://ather.games] [--secs 150] [--every 10] [--roam-secs 150] [--tps 3]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { readdirSync, readFileSync } from 'fs'
 import { GAME_DAY_MS } from '../src/app/shimmer/open/ather/nodes'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const ROAM = process.argv.includes('--roam')
+const ROAM = false   // s2: the fight phase always stands; roaming is its own phase below
+const ROAM_SECS = +flag('--roam-secs', '150'), TPS = +flag('--tps', '3'), GROUND_CAP = +flag('--ground-cap', '150')
 const url = flag('--url', 'https://ather.games'), SECS = +flag('--secs', '150'), EVERY = +flag('--every', '10')
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
@@ -70,14 +78,17 @@ function rss(root: number): { all: number; gpu: number } {
   return { all: Math.round(all), gpu: Math.round(gpu) }
 }
 const R: { all: number; gpu: number }[] = []
-type S = { envs: number; geo: number; tex: number; prog: number; heap: number; hollows: number; drops: number; meshes: number }
+type S = { envs: number; geo: number; tex: number; prog: number; heap: number; hollows: number; drops: number; meshes: number; ground: number; pend: number }
 async function sample(p: Page): Promise<S> {
   const cdp = await p.createCDPSession()
   await cdp.send('HeapProfiler.collectGarbage').catch(() => {}); await sleep(200); await cdp.send('HeapProfiler.collectGarbage').catch(() => {})
   const heap = ((await cdp.send('Runtime.getHeapUsage')) as { usedSize: number }).usedSize / 1048576
   await cdp.detach().catch(() => {})
   const r = await p.evaluate(() => { const w = window as any, m = w.__glMemory?.() ?? {}, c = w.__ather?.combat?.()
-    return { geo: m.geometries ?? -1, tex: m.textures ?? -1, prog: m.programs ?? -1, hollows: c?.hollows?.length ?? -1, envs: w.__goop?.envs?.() ?? 0, drops: c?.drops?.length ?? -1, meshes: w.__programOwners?.()?.length ?? -1 } })
+    return { geo: m.geometries ?? -1, tex: m.textures ?? -1, prog: m.programs ?? -1, hollows: c?.hollows?.length ?? -1, envs: w.__goop?.envs?.() ?? 0, drops: c?.drops?.length ?? -1, meshes: w.__programOwners?.()?.length ?? -1,
+      // ground pieces resident: the s2 probe, else (an older build) the white vertex-colour ground meshes in the scene
+      ground: w.__groundBuilt ? w.__groundBuilt() : ((w.__programOwners?.() ?? []) as { geo: string; obj: string; col?: string }[]).filter(r => r.obj === 'Mesh' && r.geo === 'BufferGeometry' && r.col === 'ffffff').length,
+      pend: w.__groundPending?.() ?? -1 } })
   return { ...r, heap: +heap.toFixed(1) }
 }
 try {
@@ -93,6 +104,10 @@ try {
   ok(await poll(async () => (await ev(h, '__fight', 'hostId')) === IDH && (await ev(n, '__fight', 'hostId')) === IDH, 30000), '0. H hosts, both agree')
   await tough(h); await tough(n)
   ok(await poll(async () => ((await ev(h, '__fight', 'ids')) as any[])?.length > 0, 120000), '0. the host has Hollows')
+  { const hs0 = (await ev(h, '__fight', 'ids')) as { x: number; z: number }[]
+    if (hs0.length) { await h.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z), hs0[0].x + 5, hs0[0].z + 2); await n.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z), hs0[0].x - 1, hs0[0].z + 3) }
+    const t = Date.now(), settled = await poll(async () => (await h.evaluate(() => (window as any).__groundPending?.())) === 0 && (await n.evaluate(() => (window as any).__groundPending?.())) === 0, 240000)
+    ok(settled, `0. baseline after the ground came in: __groundPending 0 on both (${((Date.now() - t) / 1000).toFixed(0)} s)`) }
   const H: S[] = [], N: S[] = []
   let kills = 0, nDropsSeen = 0, lastN = 0, anchor: { x: number; z: number } | null = null
   const census0 = [await census(h), await census(n)]
@@ -116,7 +131,7 @@ try {
     lastN = (await ev(n, '__fight', 'drops')) as number
     const [sh, sn] = [await sample(h), await sample(n)]; H.push(sh); N.push(sn)
     const pid = br.process()?.pid; const r = pid ? rss(pid) : { all: -1, gpu: -1 }; R.push(r)
-    console.log(`   t=${((Date.now() - t0) / 1000).toFixed(0).padStart(3)}s  H geo ${sh.geo} tex ${sh.tex} env ${sh.envs} prog ${sh.prog} heap ${sh.heap} hol ${sh.hollows} drops ${sh.drops} meshes ${sh.meshes}  |  N geo ${sn.geo} tex ${sn.tex} env ${sn.envs} prog ${sn.prog} heap ${sn.heap} hol ${sn.hollows} drops ${sn.drops} meshes ${sn.meshes}  |  browser RSS ${r.all} MB (gpu ${r.gpu})`)
+    console.log(`   t=${((Date.now() - t0) / 1000).toFixed(0).padStart(3)}s  H gnd ${sh.ground} pend ${sh.pend} N gnd ${sn.ground} pend ${sn.pend} | H geo ${sh.geo} tex ${sh.tex} env ${sh.envs} prog ${sh.prog} heap ${sh.heap} hol ${sh.hollows} drops ${sh.drops} meshes ${sh.meshes}  |  N geo ${sn.geo} tex ${sn.tex} env ${sn.envs} prog ${sn.prog} heap ${sn.heap} hol ${sn.hollows} drops ${sn.drops} meshes ${sn.meshes}  |  browser RSS ${r.all} MB (gpu ${r.gpu})`)
     const wait = EVERY * 1000 - 5000 - 1500; if (wait > 0) await sleep(wait)
   }
   { const c1 = [await census(h), await census(n)]
@@ -139,6 +154,32 @@ try {
   }
   if (R.length && R[0].all > 0) { const first = R.slice(0, third), last = R.slice(-third), m = (a: typeof R, k: 'all' | 'gpu') => a.reduce((s, x) => s + x[k], 0) / a.length
     ok(m(last, 'all') - m(first, 'all') < 150, `3. browser RSS (both keepers, Task Manager's number) ${m(first, 'all').toFixed(0)} -> ${m(last, 'all').toFixed(0)} MB; gpu process ${m(first, 'gpu').toFixed(0)} -> ${m(last, 'gpu').toFixed(0)} MB`) }
+  // 5 standing: the ground pieces resident stay flat once the baseline is taken (before s2 the far tiles kept building)
+  for (const [tag, A] of [['H', H], ['N', N]] as const) { const first = A.slice(0, third), last = A.slice(-third)
+    ok(mx(last, s => s.ground) <= mx(first, s => s.ground) + 8, `5. ${tag} standing: ground pieces built flat (first third max ${mx(first, s => s.ground)}, last ${mx(last, s => s.ground)})`) }
+  // ROAM: both keepers walk (small steps, ~10 m/s, one heading), then teleport far a few times, waiting for the ground each time
+  const stand = { H: mx(H.slice(-third), s => s.geo), N: mx(N.slice(-third), s => s.geo) }
+  const RH: S[] = [], RN: S[] = [], RR: typeof R = []
+  const rsample = async (label: string) => { const [a, b] = [await sample(h), await sample(n)]; RH.push(a); RN.push(b); const pid = br.process()?.pid; const r = pid ? rss(pid) : { all: -1, gpu: -1 }; RR.push(r)
+    console.log(`   ${label}  H gnd ${a.ground} pend ${a.pend} geo ${a.geo} tex ${a.tex} heap ${a.heap}  |  N gnd ${b.ground} pend ${b.pend} geo ${b.geo} tex ${b.tex} heap ${b.heap}  |  RSS ${r.all} MB (gpu ${r.gpu})`) }
+  { const p0 = await h.evaluate(() => { const a = (window as any).__ather.state?.(); return a ? { x: a.x, z: a.z } : null }) as { x: number; z: number } | null
+    const st = p0 ?? anchor ?? { x: 0, z: 0 }, t1 = Date.now(); let k = 0, lastS = 0
+    while (Date.now() - t1 < ROAM_SECS * 1000) { k++
+      const x = st.x + k * 2.5, z = st.z + k * 0.8   // ~2.6 m a step, a step every ~250 ms
+      await h.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z), x, z); await n.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z), x - 3, z + 1)
+      await sleep(200)
+      if (Date.now() - lastS > EVERY * 1000) { lastS = Date.now(); await rsample(`walk t=${((Date.now() - t1) / 1000).toFixed(0).padStart(3)}s x+${(k * 2.5).toFixed(0)}m`) } }
+    for (let i = 1; i <= TPS; i++) { const x = st.x + (i % 2 ? -1 : 1) * 1500 * i, z = st.z + 900 * (i % 3 - 1)
+      await h.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z), x, z); await n.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z), x - 3, z + 1)
+      await sleep(4000)
+      await poll(async () => (await h.evaluate(() => (window as any).__groundPending?.())) === 0 && (await n.evaluate(() => (window as any).__groundPending?.())) === 0, 120000)
+      await sleep(10000); await rsample(`tp ${i} (${x.toFixed(0)}, ${z.toFixed(0)})`) }
+    await sleep(20000); await rsample('settled') }
+  for (const [tag, A] of [['H', RH], ['N', RN]] as const) {
+    ok(mx(A, s => s.ground) <= GROUND_CAP, `6. ${tag} roaming: ground pieces built stay near the keeper (max ${mx(A, s => s.ground)}, cap ${GROUND_CAP}; the 5x5 ring holds 1600)`)
+    const end = A[A.length - 1].geo - 4 * Math.max(0, A[A.length - 1].hollows), sp = stand[tag]
+    ok(end <= sp + 60, `7. ${tag} after the teleports, renderer geometries back near the standing plateau (standing ${sp}, end ${A[A.length - 1].geo}, net of Hollows ${end})`) }
+  if (RR.length && RR[0].all > 0) console.log(`   (info) roam RSS ${RR.map(r => r.all).join(' ')} MB; gpu ${RR.map(r => r.gpu).join(' ')}`)
   ok(errs.length === 0, `4. page errors: ${errs.length} ${errs.join(' | ')}`)
 } catch (e) { ok(false, `error: ${String(e).slice(0, 300)}`) } finally { await br.close() }
 console.log(fails ? `FAIL (${fails})` : 'PASS'); process.exit(fails ? 1 : 0)
