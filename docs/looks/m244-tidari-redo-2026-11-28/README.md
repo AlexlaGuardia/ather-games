@@ -4,10 +4,10 @@ Alex 11-28: "too alike" (the first pass, docs/looks/m244-tidari-2026-11-28: four
 
 | form | art read | redo (sculpt_tidaw.py / rig_tidaw.py IDLE_POSE) |
 |---|---|---|
-| tidarok | big wings flung up in a V, spiky crest, stands in a splash, short tail | spiky crest (no crown drop), the biggest egg, long broad blades RAISED in a V, slow heavy beat, chest up, short tail; splash crown aura |
-| nimbelle | slim glider, wings spread flat and long, body tipped up, beak to the sky, long fan tail, mist | no crown piece, slim, the longest blades spread FLAT (shallow glide flutter), body pitched up, a long fanned tail; mist aura |
+| tidarok | big wings flung up in a V, spiky crest, stands in a splash, short tail | spiky crest (no crown drop), the biggest egg, long broad blades RAISED in a V, slow heavy beat, chest up, short tail; no aura (PROP-STRIP 11-29: her splash crown under her stripped) |
+| nimbelle | slim glider, wings spread flat and long, body tipped up, beak to the sky, long fan tail, mist | no crown piece, slim, the longest blades spread FLAT (shallow glide flutter), body pitched up, a long fanned tail; droplets in the air (PROP-STRIP 11-29: the mist below her stripped) |
 | tidarvex | a round ball, beak OPEN with the tongue out, blush, drop on her crown | near-round egg, a static open lower jaw + pink tongue on her head (eyes mesh), pink blush, lopsided fast beat, tipped forward; short level fan; wake aura |
-| tidareth | perched still, wings FOLDED, long tail fan, dripping into a puddle | wings FOLDED along her flanks (the line's sleep fold), hanging still and upright, long tail fan; drips + ripple rings aura |
+| tidareth | perched still, wings FOLDED, long tail fan, dripping into a puddle | wings FOLDED along her flanks (the line's sleep fold), hanging still and upright, long tail fan; drips hanging on her chest (PROP-STRIP 11-29: the falling drop + ripple rings under her stripped) |
 
 Walk / run / sit / lie stay the Hovari line's flight. Rig, grow and hover height unchanged (Hovari 24-bone rig, HOVER x 3.75 / grow).
 Still not done: Tidarok and Tidareth STAND in their art; here they hover (the line's rig). Run the sculpts with a python that has trimesh

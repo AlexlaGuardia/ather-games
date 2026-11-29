@@ -1048,8 +1048,9 @@ export const OBSIDARI_AWAKENED: Readonly<Record<string, SpiritLook>> = {
 }
 // M244 sheet 24 (world 11-28): TIDARI's four (Water), owner preview, HOVERERS like her (docs/looks/m244-tidari-2026-11-28; REDO 11-29 docs/looks/m244-tidari-redo-2026-11-28: each holds her art's pose in idle): sheet 22's route on the
 // live Tidari's sculpt re-shaped by name (sculpt_tidaw.py) on the Hovari 24-bone hover rig (rig_hov.py via rig_tidaw.py), hanging at the line's height
-// (HOVER x 3.75 / her grow). 'aura' = her motif as ENERGY (M250): Tidarok's splash crown + ring under her, Nimbelle's mist she rides, Tidarvex's wake of
-// droplets + swirl trails, Tidareth's drips + ripple rings. Tidarok / Tidareth's art stands: they hover here.
+// (HOVER x 3.75 / her grow). 'aura' = her motif as ENERGY (M250): Tidarok has none (PROP-STRIP 11-29: her splash crown under her was stripped),
+// Nimbelle's droplets in the air (her mist below her stripped), Tidarvex's wake of droplets + swirl trails, Tidareth's drips on her chest (the falling
+// drop + ripple rings under her stripped). Tidarok / Tidareth's art stands: they hover here.
 export const TIDARI_AW_GROW: Readonly<Record<string, number>> = { tidarok: 4.9, nimbelle: 4.6, tidarvex: 4.4, tidareth: 4.5 }
 const tidariAw = (name: string, aura: string, glbLen: number, low: number, top: number, cull: Cull): SpiritLook => {
   const b = SECOND_FORMS.hummingbird!.water!, base = SPIRIT_RIGS.hummingbird!, h = base.h * formAnchor('hummingbird') * TIDARI_AW_GROW[name]

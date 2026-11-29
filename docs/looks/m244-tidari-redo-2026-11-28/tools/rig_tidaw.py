@@ -23,7 +23,9 @@ D = os.path.join(HERE, '..'); GIN, GOUT, MOUT = (os.path.join(D, f'{FORM}{x}') f
 _write = K.write
 def write(path, parts, sk, clips, fps):
     nb = list(sk); ix = nb.index
-    A = K.Glb(GIN).meshes()['aura']; aP = A['POSITION'].astype(float); aw = np.zeros((len(aP), len(nb))); o = 0
+    live = K.Glb(GIN).meshes()
+    if 'aura' not in live: return _write(path, parts, sk, clips, fps)                    # PROP-STRIP 11-29: Tidarok ships no aura part
+    A = live['aura']; aP = A['POSITION'].astype(float); aw = np.zeros((len(aP), len(nb))); o = 0
     for n, bone in json.load(open(GIN.replace('.glb', '-aura.json'))): aw[o:o + n, ix(bone)] = 1; o += n
     assert o == len(aP) and (aw.sum(1) > .99).all(), 'every aura vertex on a bone'
     parts = dict(parts, aura=dict(A, POSITION=(aP + np.array(sk['hover'][1]) + (0, AURA_DY, 0)).astype(np.float32), W=aw))      # the hover plan's UP, as the body
@@ -34,6 +36,8 @@ def write(path, parts, sk, clips, fps):
     return _write(path, parts, sk, clips, fps)
 DIVE = .75
 AURA_DY = dict(tidarvex=-.22).get(FORM, 0.)   # REDO: Tidarvex's wake trails a little lower, so the still wake (not her beating toes) is what meets the gallery floor
+# PROP-STRIP 11-29: Tidarok's splash, Nimbelle's mist and Tidareth's ripple rings were never her lowest point (her hanging body is, in every
+# clip), so stripping them leaves hover_low / extents / cull as they were: no floor point needed, her hover does not move.
 IDLE_POSE = dict(   # wings() kwargs for the hover stance, beats per idle cycle, pelvis pitch (+ = nose down), head counter
     tidarok=dict(w=dict(base=-.02, amp=.22, back=-.30, sweep=.12, pitch=-.10, tip=.14), beats=12, pitch=-.16, head=.10),
     nimbelle=dict(w=dict(base=-.62, amp=.09, back=-.16, sweep=.05, pitch=-.06, tip=.06, lag=(.3, .6)), beats=6, pitch=-.42, head=-.10),
@@ -55,11 +59,11 @@ tops = [np.ptp(P.verts('body', P.globals('idle', T['idle'] * k / 120))[:, 1]) fo
 lo, hi = np.full(3, 9.), np.full(3, -9.); il, it = 9., -9.; alow = 9.
 for c in clips:
     for k in range(60):
-        g = P.globals(c, T[c] * k / 60); X = np.vstack([P.verts(q, g) for q in ('body', 'eyes', 'shimmer', 'aura')]); lo = np.minimum(lo, X.min(0)); hi = np.maximum(hi, X.max(0)); alow = min(alow, X[:, 1].min())
+        g = P.globals(c, T[c] * k / 60); X = np.vstack([P.verts(q, g) for q in ('body', 'eyes', 'shimmer', 'aura') if q in P.m]); lo = np.minimum(lo, X.min(0)); hi = np.maximum(hi, X.max(0)); alow = min(alow, X[:, 1].min())
         if c == 'idle': il, it = min(il, X[:, 1].min()), max(it, X[:, 1].max())
 ctr = (lo + hi) / 2; M = json.load(open(MOUT)); bv = P.m['body']['POSITION']
 M.update(form=FORM, grow=GROW, body_mean_top=round(float(np.mean(tops)), 3), hover_low=round(float(il), 3), hover_top=round(float(it), 3), all_lowest_with_aura_glb=round(float(alow), 3),
-         glb_long=round(float(np.ptp(bv[:, 2])), 4), body_verts=int(len(bv)), aura_tris=len(P.m['aura']['F']), extent_lo=lo.round(3).tolist(), extent_hi=hi.round(3).tolist(),
+         glb_long=round(float(np.ptp(bv[:, 2])), 4), body_verts=int(len(bv)), aura_tris=len(P.m['aura']['F']) if 'aura' in P.m else 0, extent_lo=lo.round(3).tolist(), extent_hi=hi.round(3).tolist(),
          cull=dict(c=[round(float(x), 2) for x in ctr], r=round(float(np.linalg.norm(hi - ctr)) + .12, 2), min=[round(float(x) - .12, 2) for x in lo], max=[round(float(x) + .12, 2) for x in hi]))
 uy = M['hover_m'] / M['unit_m']; X0 = P.verts('body', P.globals('idle', 0)); hd, tl = bv[:, 1] - uy > .75, bv[:, 1] - uy < .25
 M.update(dive=0, head_below_tail=bool(X0[hd, 1].mean() < X0[tl, 1].mean()))

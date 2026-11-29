@@ -1,6 +1,6 @@
 {
  "bones": 24,
- "glb_bytes": 336796,
+ "glb_bytes": 310192,
  "tris": {
   "body": 4768,
   "eyes": 1146,
@@ -131,7 +131,7 @@
  "all_lowest_with_aura_glb": 2.472,
  "glb_long": 0.7266,
  "body_verts": 3205,
- "aura_tris": 1016,
+ "aura_tris": 0,
  "extent_lo": [
   -0.853,
   2.472,

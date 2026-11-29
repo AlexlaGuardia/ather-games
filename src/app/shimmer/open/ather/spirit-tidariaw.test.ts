@@ -22,13 +22,21 @@ if (existsSync(L3)) { const locks = JSON.parse(readFileSync(L3, 'utf8')).locks a
   for (const r of rows) ok(locks.some(l => l.name === r.name && l.second_form === 'Tidari' && l.branch_name.toLowerCase() === r.aw!.branch), `${r.name}: a stage-3 lock off Tidari, ${r.aw!.branch}`) }
 ok(!AWAKEN_PUBLIC_LINES.has('tidari'), 'Tidari is NOT a public awakening line (owner preview until Alex looks)')
 const parent = SECOND_FORMS.hummingbird!.water!, M: Record<string, any> = {}
+const glbNodes = (f: string): string[] => { const b = readFileSync(f), jl = b.readUInt32LE(12); return JSON.parse(b.subarray(20, 20 + jl).toString('utf8')).nodes.map((x: { name?: string }) => x.name) }
+// PROP-STRIP 11-29 (Alex 11-28: nothing that is not part of her): the pre-strip idle low (hover_low: her hover height in the game, which the
+// gallery stands on its floor). Hover-vs-stand is Alex's open call, so stripping her ground prop must not move it (her hanging body, not the
+// prop, was always her lowest point)
+const HELD: Record<string, number> = { tidarok: 2.95, nimbelle: 2.539, tidareth: 2.934 }
+const auraBones = (n: string): string[] => existsSync(`${DIR}/${n}-aura.json`) ? (JSON.parse(readFileSync(`${DIR}/${n}-aura.json`, 'utf8')) as [number, string][]).map(x => x[1]) : []
 for (const n of looks) {
   const L = TIDARI_AWAKENED[n], m = M[n] = JSON.parse(readFileSync(`${DIR}/${n}-metrics.json`, 'utf8'))
   ok(L.url === `/open/spirits/${n}-rigged.glb` && existsSync(`public${L.url}`) && statSync(`public${L.url}`).size === m.glb_bytes, `${n}: her glb is in public/ and is the one the metrics measured (${m.glb_bytes} B)`)
   ok(existsSync(`public/open/spirits/${n}-icon.png`), `${n}: gallery icon (our render)`)
   ok(!PUBLIC_FORMS.has(n), `${n}: not in PUBLIC_FORMS (owner preview only)`)
   ok(TIDARI_AW_GROW[n] === m.grow && TIDARI_AW_GROW[n] > formGrow('tidari') && L.h > parent.h * 1.1, `${n}: grown past Tidari (grow ${TIDARI_AW_GROW[n]} vs ${formGrow('tidari')}, = her metrics)`)
-  ok(L.glow?.part === 'aura' && L.glow.energy === true && m.aura_tris > 0, `${n}: the motif (aura part, ${m.aura_tris} tris) is M250 ENERGY, not a solid prop`)
+  const bare = n === 'tidarok', hasAura = existsSync(`public${L.url}`) && glbNodes(`public${L.url}`).includes('aura')
+  ok(L.glow?.part === 'aura' && L.glow.energy === true && (bare ? m.aura_tris === 0 && !hasAura : m.aura_tris > 0 && hasAura), `${n}: ${bare ? 'no aura part (her splash, a ground prop, stripped 11-29)' : `the motif (aura part, ${m.aura_tris} tris) is M250 ENERGY, not a solid prop`}`)
+  if (HELD[n] !== undefined) ok(m.hover_low === HELD[n] && L.rig!.hover!.low === HELD[n], `${n}: her prop is gone, her hover is not moved (hover_low ${m.hover_low} = pre-strip ${HELD[n]})`)
   ok(Math.abs(L.rig!.glbLen - m.glb_long) < 1e-3, `${n}: glbLen = her metrics (${m.glb_long})`)
   ok(Math.abs(L.rig!.hover!.low - m.hover_low) < 1e-3 && Math.abs(L.rig!.hover!.top - m.hover_top) < 1e-3, `${n}: hover low / top = her idle metrics (${m.hover_low} / ${m.hover_top})`)
   ok(JSON.stringify(L.rig!.cull) === JSON.stringify(m.cull), `${n}: culling = her metrics (${JSON.stringify(m.cull)})`)
@@ -36,13 +44,14 @@ for (const n of looks) {
   ok(m.body_verts <= 9800, `${n}: body under ~9k verts (${m.body_verts})`)
   ok(m.all_lowest_with_aura_glb > 1.0 && ['idle', 'walk', 'run', 'sit', 'lie', 'glance'].every(c => m[c].lowest_m > 0.2), `${n}: every clip up in the air (lowest with aura ${m.all_lowest_with_aura_glb} glb)`)
 }
-// the body changes, not the colour: the Champion the biggest over her splash, the Virtuoso the longest tail riding her mist, the Ace a compact
-// bullet trailing her wake back past the Champion's tail, the Enigma's ripple rings spread wide below her
+// the body changes, not the colour: the Champion the biggest, the Virtuoso the longest tail, the Ace a compact bullet trailing her wake back
+// past the Champion's tail, the Enigma's drips hanging on her. PROP-STRIP 11-29: nothing on the ground under any of them any more
 const tk = M.tidarok, nb = M.nimbelle, tv = M.tidarvex, te = M.tidareth
-ok(TIDARI_AW_GROW.tidarok >= Math.max(...Object.values(TIDARI_AW_GROW)) && tk.aura_tris > 200 && tk.glb_long < nb.glb_long, `tidarok: the biggest (grow ${TIDARI_AW_GROW.tidarok}), her splash (${tk.aura_tris} tris)`)
+ok(TIDARI_AW_GROW.tidarok >= Math.max(...Object.values(TIDARI_AW_GROW)) && tk.aura_tris === 0 && tk.glb_long < nb.glb_long, `tidarok: the biggest (grow ${TIDARI_AW_GROW.tidarok}), no splash under her (${tk.aura_tris} aura tris)`)
+ok(nb.aura_tris > 0 && nb.aura_tris <= 5 * 80 && auraBones('nimbelle').length === 5, `nimbelle: only her five droplets in the air (${nb.aura_tris} tris, ${auraBones('nimbelle').length} pieces), no mist below her`)
 ok(nb.glb_long > Math.max(tk.glb_long, tv.glb_long, te.glb_long), `nimbelle: the longest nose to tail (${nb.glb_long} vs ${tk.glb_long} / ${tv.glb_long} / ${te.glb_long})`)
 ok(tv.glb_long < Math.min(nb.glb_long, te.glb_long) && tv.extent_lo[2] < tk.extent_lo[2] - 0.1, `tidarvex: compact (${tv.glb_long}), her wake streaming back past the Champion's tail (z ${tv.extent_lo[2]} vs ${tk.extent_lo[2]})`)
-ok(te.aura_tris > Math.max(tk.aura_tris, nb.aura_tris, tv.aura_tris) && te.hover_low - te.extent_lo[1] > 0.5, `tidareth: her ripple rings (${te.aura_tris} tris, the most aura) spread ${(te.hover_low - te.extent_lo[1]).toFixed(2)} below her hover`)
+ok(te.aura_tris > 0 && auraBones('tidareth').length === 3 && auraBones('tidareth').every(b => b === 'chest'), `tidareth: only her drips, hanging on her chest (${auraBones('tidareth').join(', ')}; ${te.aura_tris} tris); no falling drop or ripple rings under her`)
 // REDO 11-29 (Alex 'too alike'): each holds her art's pose in idle (rig_tidaw.py IDLE_POSE): Tidareth's wings FOLDED (the narrowest by far),
 // Nimbelle's spread flat in a glide (the widest)
 const span = (m: any) => m.idle.span_m

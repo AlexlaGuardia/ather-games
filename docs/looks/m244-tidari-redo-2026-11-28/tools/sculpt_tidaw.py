@@ -99,15 +99,12 @@ def ring(c, u, v, r, rt, col, bone, k=40):
     tube(np.vstack([Q, Q[1:3]]), rt, rt, col, bone, 5)
 PALE, AQUA, FOAM, WHITE = (190, 240, 245), (120, 210, 240), (225, 250, 250), (240, 252, 255)
 rng = np.random.default_rng(141)
+# PROP-STRIP 11-29 (Alex 11-28: nothing that is not part of her): the ground props are gone: Tidarok's splash crown of water spikes, its ring
+# and the flung drops (her WHOLE aura: she ships no aura part), Nimbelle's mist puffs below her, Tidareth's falling drop + the ripple rings
+# beneath her. Kept: Nimbelle's few droplets in the air round her, Tidareth's drips hanging on her chest, Tidarvex untouched.
 if FORM == 'tidarok':
-    for k in range(9):                                                                                               # the splash: a crown of water spikes under her
-        a = k / 9 * 2 * np.pi + .2; r0 = .20; c = np.array([r0 * np.cos(a), .06, .02 + r0 * np.sin(a)]); o = np.array([np.cos(a), 0, np.sin(a)])
-        h = .16 + .07 * (k % 3); tube(np.array([c, c + o * .06 + (0, h * .55, 0), c + o * .13 + (0, h, 0)]), .030, .006, FOAM if k % 2 else AQUA, 'hover', 6)
-        if k % 2 == 0: blob(c + o * .20 + (0, h + .08, 0), .022, WHITE, 'hover')
-    ring((0, .05, .02), (1, 0, 0), (0, 0, 1), .21, .018, AQUA, 'hover')
+    pass
 elif FORM == 'nimbelle':
-    for k, (x, z, r) in enumerate([(0, .02, .17), (.18, -.08, .13), (-.18, -.06, .13), (.10, .16, .11), (-.12, .15, .11), (.30, .08, .09), (-.30, .10, .09), (0, -.24, .11)]):
-        blob((x, -.02 + .03 * (k % 2), z), r, FOAM if k % 2 else PALE, 'hover', (1, .55, 1))                            # the mist she rides
     for k in range(5): blob((rng.uniform(-.35, .35), rng.uniform(.30, .95), rng.uniform(-.2, .3)), .014, AQUA, 'hover')   # a few droplets
 elif FORM == 'tidarvex':
     for k in range(8):                                                                                               # a wake of droplets off her tail
@@ -116,12 +113,12 @@ elif FORM == 'tidarvex':
         t = np.linspace(0, 1, 14); P = np.c_[s * (.16 + .05 * np.sin(t * 9)), .52 + .06 * np.cos(t * 9), -.18 - .70 * t]; tube(P, .012, .003, PALE, 'hover', 5)
 elif FORM == 'tidareth':
     for x, z, h in ((.05, .10, .07), (-.06, .06, .05), (.0, -.04, .06)): drop((x, .18 - h, z), .020, AQUA, 'chest', up=False)   # drips hanging under her
-    drop((.0, -.02, .04), .042, PALE, 'hover', up=True)                                                              # the drop falling
-    for r, y in ((.14, -.13), (.24, -.135), (.34, -.14)): ring((0, y, .04), (1, 0, 0), (0, 0, 1), r, .010, PALE if r < .3 else AQUA, 'hover')   # ripples where it lands
 else: raise SystemExit('form?')
 S.AURA = AURA
 _glb = B.glb
 def glb_with_aura(path, parts):
+    if not AURA:                                                                                                     # PROP-STRIP 11-29: Tidarok has no aura part left
+        print('aura none'); json.dump([], open(path.replace('.glb', '-aura.json'), 'w')); return _glb(path, parts)
     V, Fs, Cc, bones, o = [], [], [], [], 0
     for P, f, col, bone in AURA:
         V.append(P); Fs.append(f + o); Cc.append(np.c_[np.broadcast_to(np.round(255 * (np.array(col, float) / 255.) ** 2.2), (len(P), 3)), np.full(len(P), 255)]); bones.append([len(P), bone]); o += len(P)
