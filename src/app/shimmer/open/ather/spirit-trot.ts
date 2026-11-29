@@ -210,7 +210,7 @@ export function makeTrot(nav: SpiritNav, seed = 1, dials?: Partial<TrotDials>): 
   let pos = nav.perch ? { x: home.x, z: home.z } : at(ang, rad), y = nav.perch?.y ?? 0, lift = 0
   // M109 follow: the target, the keeper's smoothed speed, whether she is on her way to the slot, how long she has stood by
   let fresh = true, lived = 0   // M126: not stepped as a follower yet; s she has lived
-  let followTo: FollowTarget | null = null, kPrev: { x: number; z: number } | null = null, kV = 0, fGo = false, fIdle = 0
+  let followTo: FollowTarget | null = null, kPrev: { x: number; z: number } | null = null, kV = 0, fGo = false, fIdle = 0, satUp = false
   // M109 s2 the happy beat: who she faces, where she hops from (the perch or the ground), which hop she is on, a cheer that
   // came mid perch-hop (starts when she lands), how many cheers so far (the probe)
   let happyTo: FollowTarget | null = null, happyBase = 0, happyBack = false, happyN = -1, happyY = 0, cheerPending: { to: FollowTarget | null } | null = null, cheers = 0
@@ -525,6 +525,8 @@ export function makeTrot(nav: SpiritNav, seed = 1, dials?: Partial<TrotDials>): 
         napping = k.slot?.act === 'lie'
         if (napping) wantSit = 1
         if (k.slot?.sit) wantSit = 1   // M271: came up to sit in front of the keeper
+        if (satUp && !k.slot?.sit) fIdle = 0   // M271: the keeper walked / turned away: she gets up (her roam spot is where she sat)
+        satUp = !!k.slot?.sit
         // M109 s3: called home and arrived: a moment sat by the keeper, then she is free again
         if (calling && fIdle > 0.8) { calling = false; followTo = callPrev; callPrev = null; if (!followTo) { syncPolar(); go('sit', rand(...D.sitS)) } }
       }

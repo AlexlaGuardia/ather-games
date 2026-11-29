@@ -35,7 +35,11 @@ const front = (k: Keeper, p: Vec) => { const f = forwardOf(k.yaw), d = dist(k, p
   const lr = sitSlots(k, [{ id: 'R', kind: 'spirit', r: 0.4 }, { id: 'L', kind: 'spirit', r: 0.4 }], id => at.get(id))
   const side = (p: Vec) => (p.x - k.x) * rt.x + (p.z - k.z) * rt.z
   ok(side(lr.R) > side(lr.L), 'ordered by where they stand (right stays right)')
-  const wall = sitSlots(k, [{ id: 'a', kind: 'spirit', r: 0.4, blocked: (x, z) => front(k, { x, z }) > 0.5 && dist(k, { x, z }) > 1 }]).a
+  { const bed = (x: number, z: number) => dist({ x, z }, { x: k.x + forwardOf(k.yaw).x * SIT.r, z: k.z + forwardOf(k.yaw).z * SIT.r }) < 0.9
+    const team: Member[] = ['a', 'b', 'c'].map(id => ({ id, kind: 'spirit' as const, r: 0.45, blocked: bed })), s = sitSlots(k, team), ps = team.map(m => s[m.id])
+    ok(ps.every(Boolean) && ps.every(p => !bed(p.x, p.z) && dist(p, k) >= SIT.r - 1e-9 && dist(p, k) <= SIT.far + 1e-9 && front(k, p) > 0.4)
+      && ps.every((p, i) => ps.every((q, j) => i === j || dist(p, q) >= 0.9 + SIT.gap - 1e-6)), `a bed on the spot ahead: all three still sit, moved round it (${ps.map(p => p ? dist(p, k).toFixed(2) + '/' + front(k, p).toFixed(2) : 'none').join(', ')})`) }
+  const wall = sitSlots(k, [{ id: 'a', kind: 'spirit', r: 0.4, blocked: (x, z) => front(k, { x, z }) > 0 && dist(k, { x, z }) > 1 }]).a
   ok(!wall, 'a spot behind a wall from her is left out (she stays where she is)')
 }
 
@@ -72,8 +76,10 @@ for (const [tag, L] of looks) {
   k.yaw += 0.6; step(60 * 4)                              // she turns 46 deg (still faced): they come round in front of her again
   const turned = trots.map(t => t.pose())
   ok(f.state().sitting && turned.every(p => front(k, p) > 0.5 && dist(p, k) >= 1.8 && dist(p, k) <= 2.4 && p.sit > 0.6), `${tag}: turned 46 deg -> sat in front of her again (${turned.map(p => front(k, p).toFixed(2) + '/' + dist(p, k).toFixed(2)).join(', ')})`)
+  step(60 * 3)                                            // sat on (longer than the trot's own FOLLOW.sitAfter)
   const yaw0 = k.yaw; k.yaw += Math.PI; step(30)       // she turns away in place: they are free again
   ok(!f.state().sitting && !team.some(m => f.last().slots[m.id]?.sit), `${tag}: turned away in place -> no sit spots`)
+  ok(trots.every(t => t.pose().sit < 0.3), `${tag}: turned away in place -> they get up (${trots.map(t => t.pose().sit.toFixed(2)).join(', ')})`)
   k.yaw = yaw0; step(20)                                 // and back: a glance again, SIT.after before they sit anew
   ok(!f.state().sitting, `${tag}: turned back -> waits SIT.after again`)
   k.yaw += Math.PI; step(60, 3)                          // she turns and walks off: they get up (1 s on)

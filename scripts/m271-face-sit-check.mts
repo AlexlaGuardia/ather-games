@@ -98,7 +98,7 @@ try {
   f3 = f3!
   const ids = spirits(f3), r = Object.fromEntries(f3.members.map(m => [m.id, m.r]))
   const eye = ids.map(id => { const q = f3!.pos[id], y = f3!.yaw?.[id]; return y === undefined ? NaN : Math.abs(wrap(y - Math.atan2(f3!.keeper.x - q.x, f3!.keeper.z - q.z))) * 180 / Math.PI })
-  console.log(`   faced at ${((Date.now() - t3) / 1000).toFixed(1)} s: ${ids.map((id, i) => `${id} ${dK(f3!, id).toFixed(2)} m, front ${front(f3!, id).toFixed(2)}, sit ${(s3[id] ?? 0).toFixed(2)}, eye ${eye[i].toFixed(0)}`).join(' | ')}`)
+  console.log(`   faced at ${((Date.now() - t3) / 1000).toFixed(1)} s: ${ids.map((id, i) => `${id} ${dK(f3!, id).toFixed(2)} m, front ${front(f3!, id).toFixed(2)}, sit ${(s3[id] ?? 0).toFixed(2)}, eye ${eye[i].toFixed(0)}, slot ${(f3 as any).slots?.[id]?.sit ? 'sit' : 'no-sit'} ${(f3 as any).slots?.[id] ? Math.hypot((f3 as any).slots[id].x - f3!.pos[id].x, (f3 as any).slots[id].z - f3!.pos[id].z).toFixed(2) : '-'} m off it`).join(' | ')}`)
   ok(good && !!f3.sitting, `3a. faced and stood: the formation sits them (sitting ${!!f3.sitting}, reached ${good})`)
   ok(ids.every(id => dK(f3!, id) >= 1.8 && dK(f3!, id) <= 2.4), `3b. every spirit 1.8-2.4 m from her (${ids.map(id => dK(f3!, id).toFixed(2)).join(', ')})`)
   ok(ids.every(id => front(f3!, id) > 0.5), `3c. every spirit in front of her (cos ${ids.map(id => front(f3!, id).toFixed(2)).join(', ')})`)

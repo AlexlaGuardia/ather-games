@@ -228,6 +228,8 @@ export const SIT = {
   gap: 0.25,     // m between two sitting bodies on top of their radii
   pace: 3.5,     // m/s: the walk up (a trot: from the roam's 5-10 m out she is there in 2-3 s)
   moved: 0.6,    // m the keeper moves off where they sat round her = she walked on: they get up
+  far: 2.4,      // m: the furthest a refused spot is moved out to
+  spread: 65 * Math.PI / 180,   // rad: no spot further round from her forward than this
   turn: 35 * Math.PI / 180,   // rad she turns while they sit before they shuffle round in front of her again (a glance about does not)
 } as const
 /** M271: the sit spots in front of anchor `k` for `spirits` (left to right as they stand now, so no two cross on the way up);
@@ -241,10 +243,21 @@ export function sitSlots(k: Keeper, spirits: readonly Member[], where?: (id: str
   const sp = [...spirits].sort((a, b) => lat(a) - lat(b))
   const steps = sp.slice(1).map((m, i) => 2 * Math.asin(Math.min(1, (sp[i].r + m.r + SIT.gap) / (2 * R))))
   let a = -steps.reduce((s, x) => s + x, 0) / 2   // negative = her left; one spirit sits straight ahead
+  const at = (ang: number, rr: number): Vec => ({ x: k.x + (f.x * Math.cos(ang) + rt.x * Math.sin(ang)) * rr, z: k.z + (f.z * Math.cos(ang) + rt.z * Math.sin(ang)) * rr })
+  const placed: { p: Vec; r: number }[] = []
+  const fits = (m: Member, p: Vec) => !(m.blocked && (m.blocked(p.x, p.z) || !lineClear(k, p, m.blocked))) && placed.every(o => Math.hypot(p.x - o.p.x, p.z - o.p.z) >= o.r + m.r + SIT.gap - 1e-9)
   sp.forEach((m, i) => {
     if (i) a += steps[i - 1]
-    const p = { x: k.x + (f.x * Math.cos(a) + rt.x * Math.sin(a)) * R, z: k.z + (f.z * Math.cos(a) + rt.z * Math.sin(a)) * R }
-    if (m.blocked && (m.blocked(p.x, p.z) || !lineClear(k, p, m.blocked))) return
+    // her arc spot; refused (a bed, a wall, another sitter), the nearest along the arc and a little further out that is free,
+    // still in front of her (within SIT.spread of her forward) and inside SIT.far; none = she stays where she is
+    let p: Vec | null = null
+    for (let j = 0; j <= 12 && !p; j++) for (const rr of [R, R + 0.2, R + 0.4]) {
+      if (rr > Math.max(R, SIT.far) + 1e-9) continue
+      for (const sg of j ? [1, -1] : [1]) { const ang = a + sg * j * 0.12; if (Math.abs(ang) > SIT.spread) continue; const c = at(ang, rr); if (fits(m, c)) { p = c; break } }
+      if (p) break
+    }
+    if (!p) return
+    placed.push({ p, r: m.r })
     out[m.id] = { ...p, face: headingTo(p, k), look: true, sit: true, vMax: SIT.pace }
   })
   return out
