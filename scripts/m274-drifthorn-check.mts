@@ -4,7 +4,7 @@
 //   owner    OWNER profile (every non-GET stubbed: nothing saved), Drifthorn as the companion on the companions preview (the keeper
 //            page's own Follower; the live page hydrates the owner account's real companion): the MODEL is mounted (window.__manamalModel.mounted.drifthorn), its glb fetched, and it walks when she does
 //   player   NON-owner keeper, same seed: no model mounted, the glb never asked for (she keeps the glow)
-//   OWNER_KEY=... npx tsx scripts/m274-drifthorn-check.mts [--id drifthorn] [--url https://ather.games] [--shots dir]
+//   OWNER_KEY=... npx tsx scripts/m274-drifthorn-check.mts [--id drifthorn] [--desk] [--url https://ather.games] [--shots dir]
 // M274 s2: --id runs the same three cases for any built Mana'mal (rootback, ...); the default stays drifthorn.
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'fs'
@@ -19,8 +19,9 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
 const TUT = { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null, m70: 'none', m70node: null, m70side: 'none', folded: true }
 const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
-async function page(owner: boolean) {
-  const ctx = await br.createBrowserContext(), p = await ctx.newPage(); await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true })
+const DESK = process.argv.includes('--desk')   // the gallery is desktop-first: --desk runs its case at 1440x900 (the preview cases stay 390)
+async function page(owner: boolean, desk = false) {
+  const ctx = await br.createBrowserContext(), p = await ctx.newPage(); await p.setViewport(desk ? { width: 1440, height: 900 } : { width: 390, height: 844, isMobile: true, hasTouch: true })
   const errs: string[] = [], glb: string[] = []
   p.on('pageerror', e => errs.push(String(e).slice(0, 200))); p.on('request', r => { if (/manamals\/.*\.glb/.test(r.url())) glb.push(r.url()) })
   await p.evaluateOnNewDocument('window.__name = (f) => f')
@@ -36,7 +37,7 @@ const probe = (p: Page) => p.evaluate(() => (window as any).__manamalModel ?? { 
 try {
   // ── gallery (owner) ──
   {
-    const { ctx, p, errs } = await page(true)
+    const { ctx, p, errs } = await page(true, DESK)
     await p.evaluateOnNewDocument(() => { const f = window.fetch.bind(window); window.fetch = (u, i) => ((i?.method ?? 'GET').toUpperCase() !== 'GET') ? Promise.resolve(new Response('{}', { status: 200 })) : f(u, i); navigator.sendBeacon = () => true })
     await p.goto(`${url}/shimmer/dev?mode=spirits&spirit=1`, { waitUntil: 'load', timeout: 240000 })
     const row = await p.waitForSelector(`[data-manamal-row="${ID}"]`, { timeout: 120000 }).catch(() => null)
