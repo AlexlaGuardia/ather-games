@@ -119,6 +119,8 @@ export function savedKeeperClips(saved: Record<string, unknown>): Partial<Record
   }
   return out
 }
+/** the code-made clips as written above, frozen before the saved ones are applied (tests assert on these, never on Alex's saved data) */
+export const PLACEHOLDER_CLIPS: Record<ClipId, KeeperClip> = JSON.parse(JSON.stringify(KEEPER_CLIPS))
 Object.assign(KEEPER_CLIPS, savedKeeperClips(SAVED_CLIPS as Record<string, unknown>))
 
 /** A limb's sampled offset. Missing fields = rest (0 offset, scale 1). */

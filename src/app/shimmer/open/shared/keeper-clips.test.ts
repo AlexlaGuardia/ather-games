@@ -1,33 +1,39 @@
 // BETA M295: placeholder keeper clips (keeper-clips.ts). npx tsx src/app/shimmer/open/shared/keeper-clips.test.ts
-import { KEEPER_CLIPS, CLIP_IDS, CLIP_LIMBS, sampleClip, stepPlayer, newPlayer, restPose, clipForLocal, clipForPeer, CLIP_FADE, type ClipId, type LocalBody } from './keeper-clips'
+import { KEEPER_CLIPS, PLACEHOLDER_CLIPS, savedKeeperClips, CLIP_IDS, CLIP_LIMBS, sampleClip, stepPlayer, newPlayer, restPose, clipForLocal, clipForPeer, CLIP_FADE, type ClipId, type LocalBody } from './keeper-clips'
 import { pickState, decodeState, encodeState, MP_STATES, type BodyNow } from './mp-state'
 import { THIRD } from './third-person'
 let f = 0; const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) f++ }
 
 // the data: every clip is loadable as JSON (the M296 tool), keys in order inside 0..1, limbs known
-const back = JSON.parse(JSON.stringify(KEEPER_CLIPS))
+const back = JSON.parse(JSON.stringify(PLACEHOLDER_CLIPS))
 ok(CLIP_IDS.every(id => back[id] && back[id].dur > 0), 'every clip survives a JSON round trip with a length')
-for (const id of CLIP_IDS) for (const [l, keys] of Object.entries(KEEPER_CLIPS[id].tracks)) {
+for (const id of CLIP_IDS) for (const [l, keys] of Object.entries(PLACEHOLDER_CLIPS[id].tracks)) {
   ok((CLIP_LIMBS as readonly string[]).includes(l), `${id}: ${l} is a limb`)
   ok(keys!.length > 0 && keys!.every((k, i) => k.t >= 0 && k.t <= 1 && (i === 0 || k.t >= keys![i - 1].t)), `${id}.${l}: keys in order inside 0..1`)
-  if (KEEPER_CLIPS[id].loop) { const a = keys![0], b = keys![keys!.length - 1]; ok(a.t === 0 && b.t === 1 && JSON.stringify([a.p, a.r, a.s]) === JSON.stringify([b.p, b.r, b.s]), `${id}.${l}: a loop ends where it starts (no pop)`) }
+  if (PLACEHOLDER_CLIPS[id].loop) { const a = keys![0], b = keys![keys!.length - 1]; ok(a.t === 0 && b.t === 1 && JSON.stringify([a.p, a.r, a.s]) === JSON.stringify([b.p, b.r, b.s]), `${id}.${l}: a loop ends where it starts (no pop)`) }
 }
 
 // movement: walk + run swing the feet front-to-back, opposite each other; idle breathes; nothing is a statue
 const span = (id: ClipId, limb: (typeof CLIP_LIMBS)[number], axis: number, field: 'p' | 'r' | 's' = 'p') => {
-  const c = KEEPER_CLIPS[id]; let lo = Infinity, hi = -Infinity
+  const c = PLACEHOLDER_CLIPS[id]; let lo = Infinity, hi = -Infinity
   for (let i = 0; i <= 40; i++) { const p = sampleClip(c, c.dur * i / 40)[limb]; const v = field === 's' ? p.s : p[field][axis]; lo = Math.min(lo, v); hi = Math.max(hi, v) }
   return hi - lo
 }
 ok(span('walk', 'foot-l', 2) > 0.2 && span('walk', 'foot-r', 2) > 0.2, 'walk: both feet swing front to back (>0.2 m)')
 ok(span('run', 'foot-l', 2) > span('walk', 'foot-l', 2) && span('run', 'foot-l', 1) > span('walk', 'foot-l', 1), 'run: a longer, higher stride than walk')
-{ const p = sampleClip(KEEPER_CLIPS.walk, 0); ok(Math.sign(p['foot-l'].p[2]) === -Math.sign(p['foot-r'].p[2]) && p['foot-l'].p[2] !== 0, 'walk: the feet are opposite') }
-{ const p = sampleClip(KEEPER_CLIPS.walk, 0); ok(Math.sign(p['hand-l'].p[2]) === -Math.sign(p['foot-l'].p[2]), 'walk: a hand swings against its foot') }
+{ const p = sampleClip(PLACEHOLDER_CLIPS.walk, 0); ok(Math.sign(p['foot-l'].p[2]) === -Math.sign(p['foot-r'].p[2]) && p['foot-l'].p[2] !== 0, 'walk: the feet are opposite') }
+{ const p = sampleClip(PLACEHOLDER_CLIPS.walk, 0); ok(Math.sign(p['hand-l'].p[2]) === -Math.sign(p['foot-l'].p[2]), 'walk: a hand swings against its foot') }
 ok(span('idle', 'root', 0, 's') > 0.01 && span('idle', 'head', 1) > 0.01, 'idle: breathes (root squash) and the head bobs')
 for (const id of CLIP_IDS) ok(CLIP_LIMBS.some(l => span(id, l, 0) + span(id, l, 1) + span(id, l, 2) + span(id, l, 0, 'r') + span(id, l, 0, 's') > 0.01), `${id}: something moves`)
-ok(sampleClip(KEEPER_CLIPS.jump, 99)['foot-l'].p[1] > 0.1, 'jump: a one-shot holds its last key (feet tucked)')
-ok(sampleClip(KEEPER_CLIPS.cast, 0.35)['hand-r'].p[1] > 0.2, 'cast: the right hand comes up')
-ok(sampleClip(KEEPER_CLIPS.hit, 0.084).root.r[0] < -0.2, 'hit: the body rocks back')
+ok(sampleClip(PLACEHOLDER_CLIPS.jump, 99)['foot-l'].p[1] > 0.1, 'jump: a one-shot holds its last key (feet tucked)')
+ok(sampleClip(PLACEHOLDER_CLIPS.cast, 0.35)['hand-r'].p[1] > 0.2, 'cast: the right hand comes up')
+ok(sampleClip(PLACEHOLDER_CLIPS.hit, 0.084).root.r[0] < -0.2, 'hit: the body rocks back')
+
+// saved clips replace the placeholders (a FIXTURE, never anim-clips.json: that is Alex's live data)
+{ const fx = { 'keeper/walk': { dur: 7, loop: false, tracks: { root: [{ t: 0, s: 1 }, { t: 1, s: 1.2 }] } } }
+  const merged = { ...PLACEHOLDER_CLIPS, ...savedKeeperClips(fx) }
+  ok(merged.walk.dur === 7 && merged.walk.dur !== PLACEHOLDER_CLIPS.walk.dur, 'a saved clip overrides its placeholder')
+  ok(merged.idle === PLACEHOLDER_CLIPS.idle, 'a clip with no saved version keeps its placeholder') }
 
 // the player: a change crossfades (no snap), then settles on the new clip
 { const pl = newPlayer('walk'), out = restPose(); for (let i = 0; i < 30; i++) stepPlayer(pl, 'walk', 1, 1 / 60, out)
