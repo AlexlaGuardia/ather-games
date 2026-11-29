@@ -1,0 +1,1037 @@
+[
+ {
+  "id": "spirit-awakened-vulnara",
+  "area": "spirits",
+  "name": "Vulnara awakened line (4 forms)",
+  "status": "review",
+  "first30": false,
+  "row": "M244",
+  "note": "Modelled, owner preview. Flip to done when signed off."
+ },
+ {
+  "id": "spirit-awakened-marlotl",
+  "area": "spirits",
+  "name": "Marlotl awakened line (4 forms)",
+  "status": "review",
+  "first30": false,
+  "row": "M244",
+  "note": "Modelled, owner preview. Flip to done when signed off."
+ },
+ {
+  "id": "spirit-awakened-noctarc",
+  "area": "spirits",
+  "name": "Noctarc awakened line (4 forms)",
+  "status": "review",
+  "first30": false,
+  "row": "M244",
+  "note": "Modelled, owner preview. Flip to done when signed off."
+ },
+ {
+  "id": "spirit-awakened-mystowl",
+  "area": "spirits",
+  "name": "Mystowl awakened line (4 forms)",
+  "status": "review",
+  "first30": false,
+  "row": "M244",
+  "note": "Modelled, owner preview. Flip to done when signed off."
+ },
+ {
+  "id": "spirit-awakened-voltari",
+  "area": "spirits",
+  "name": "Voltari awakened line (4 forms)",
+  "status": "review",
+  "first30": false,
+  "row": "M244",
+  "note": "Modelled, owner preview. Flip to done when signed off."
+ },
+ {
+  "id": "spirit-awakened-lepore",
+  "area": "spirits",
+  "name": "Lepore awakened line (4 forms)",
+  "status": "needed",
+  "first30": false,
+  "row": null,
+  "note": "Not modelled yet (no awakened forms in the gallery)."
+ },
+ {
+  "id": "spirit-awakened-mesamere",
+  "area": "spirits",
+  "name": "Mesamere awakened line (4 forms)",
+  "status": "review",
+  "first30": false,
+  "row": "M244",
+  "note": "Modelled, owner preview. Flip to done when signed off."
+ },
+ {
+  "id": "spirit-awakened-croakrill",
+  "area": "spirits",
+  "name": "Croakrill awakened line (4 forms)",
+  "status": "review",
+  "first30": false,
+  "row": "M244",
+  "note": "Modelled, owner preview. Flip to done when signed off."
+ },
+ {
+  "id": "spirit-awakened-cragbear",
+  "area": "spirits",
+  "name": "Cragbear awakened line (4 forms)",
+  "status": "needed",
+  "first30": false,
+  "row": null,
+  "note": "Not modelled yet (no awakened forms in the gallery)."
+ },
+ {
+  "id": "spirit-awakened-luminel",
+  "area": "spirits",
+  "name": "Luminel awakened line (4 forms)",
+  "status": "review",
+  "first30": false,
+  "row": "M244",
+  "note": "Modelled, owner preview. Flip to done when signed off."
+ },
+ {
+  "id": "spirit-awakened-vulnarc",
+  "area": "spirits",
+  "name": "Vulnarc awakened line (4 forms)",
+  "status": "review",
+  "first30": false,
+  "row": "M244",
+  "note": "Modelled, owner preview. Flip to done when signed off."
+ },
+ {
+  "id": "spirit-awakened-vulnore",
+  "area": "spirits",
+  "name": "Vulnore awakened line (4 forms)",
+  "status": "review",
+  "first30": false,
+  "row": "M244",
+  "note": "Modelled, owner preview. Flip to done when signed off."
+ },
+ {
+  "id": "spirit-awakened-vulnix",
+  "area": "spirits",
+  "name": "Vulnix awakened line (4 forms)",
+  "status": "review",
+  "first30": false,
+  "row": "M244",
+  "note": "Modelled, owner preview. Flip to done when signed off."
+ },
+ {
+  "id": "spirit-awakened-aurlotl",
+  "area": "spirits",
+  "name": "Aurlotl awakened line (4 forms)",
+  "status": "review",
+  "first30": false,
+  "row": "M244",
+  "note": "Modelled, owner preview. Flip to done when signed off."
+ },
+ {
+  "id": "spirit-awakened-arclotl",
+  "area": "spirits",
+  "name": "Arclotl awakened line (4 forms)",
+  "status": "review",
+  "first30": false,
+  "row": "M244",
+  "note": "Modelled, owner preview. Flip to done when signed off."
+ },
+ {
+  "id": "spirit-awakened-craglotl",
+  "area": "spirits",
+  "name": "Craglotl awakened line (4 forms)",
+  "status": "review",
+  "first30": false,
+  "row": "M244",
+  "note": "Modelled, owner preview. Flip to done when signed off."
+ },
+ {
+  "id": "spirit-awakened-lumebear",
+  "area": "spirits",
+  "name": "Lumebear awakened line (4 forms)",
+  "status": "review",
+  "first30": false,
+  "row": "M244",
+  "note": "Modelled, owner preview. Flip to done when signed off."
+ },
+ {
+  "id": "spirit-awakened-voltbear",
+  "area": "spirits",
+  "name": "Voltbear awakened line (4 forms)",
+  "status": "needed",
+  "first30": false,
+  "row": null,
+  "note": "Not modelled yet (no awakened forms in the gallery)."
+ },
+ {
+  "id": "spirit-awakened-tidebear",
+  "area": "spirits",
+  "name": "Tidebear awakened line (4 forms)",
+  "status": "needed",
+  "first30": false,
+  "row": null,
+  "note": "Not modelled yet (no awakened forms in the gallery)."
+ },
+ {
+  "id": "spirit-awakened-aurmere",
+  "area": "spirits",
+  "name": "Aurmere awakened line (4 forms)",
+  "status": "review",
+  "first30": false,
+  "row": "M244",
+  "note": "Modelled, owner preview. Flip to done when signed off."
+ },
+ {
+  "id": "spirit-awakened-voltmere",
+  "area": "spirits",
+  "name": "Voltmere awakened line (4 forms)",
+  "status": "review",
+  "first30": false,
+  "row": "M244",
+  "note": "Modelled, owner preview. Flip to done when signed off."
+ },
+ {
+  "id": "spirit-awakened-tidemere",
+  "area": "spirits",
+  "name": "Tidemere awakened line (4 forms)",
+  "status": "review",
+  "first30": false,
+  "row": "M244",
+  "note": "Modelled, owner preview. Flip to done when signed off."
+ },
+ {
+  "id": "spirit-awakened-voltowl",
+  "area": "spirits",
+  "name": "Voltowl awakened line (4 forms)",
+  "status": "review",
+  "first30": false,
+  "row": "M244",
+  "note": "Modelled, owner preview. Flip to done when signed off."
+ },
+ {
+  "id": "spirit-awakened-cragowl",
+  "area": "spirits",
+  "name": "Cragowl awakened line (4 forms)",
+  "status": "needed",
+  "first30": false,
+  "row": null,
+  "note": "Not modelled yet (no awakened forms in the gallery)."
+ },
+ {
+  "id": "spirit-awakened-tideowl",
+  "area": "spirits",
+  "name": "Tideowl awakened line (4 forms)",
+  "status": "review",
+  "first30": false,
+  "row": "M244",
+  "note": "Modelled, owner preview. Flip to done when signed off."
+ },
+ {
+  "id": "spirit-awakened-croakara",
+  "area": "spirits",
+  "name": "Croakara awakened line (4 forms)",
+  "status": "review",
+  "first30": false,
+  "row": "M244",
+  "note": "Modelled, owner preview. Flip to done when signed off."
+ },
+ {
+  "id": "spirit-awakened-croakore",
+  "area": "spirits",
+  "name": "Croakore awakened line (4 forms)",
+  "status": "review",
+  "first30": false,
+  "row": "M244",
+  "note": "Modelled, owner preview. Flip to done when signed off."
+ },
+ {
+  "id": "spirit-awakened-croakarc",
+  "area": "spirits",
+  "name": "Croakarc awakened line (4 forms)",
+  "status": "review",
+  "first30": false,
+  "row": "M244",
+  "note": "Modelled, owner preview. Flip to done when signed off."
+ },
+ {
+  "id": "spirit-awakened-luminarc",
+  "area": "spirits",
+  "name": "Luminarc awakened line (4 forms)",
+  "status": "review",
+  "first30": false,
+  "row": "M244",
+  "note": "Modelled, owner preview. Flip to done when signed off."
+ },
+ {
+  "id": "spirit-awakened-luminore",
+  "area": "spirits",
+  "name": "Luminore awakened line (4 forms)",
+  "status": "review",
+  "first30": false,
+  "row": "M244",
+  "note": "Modelled, owner preview. Flip to done when signed off."
+ },
+ {
+  "id": "spirit-awakened-luminix",
+  "area": "spirits",
+  "name": "Luminix awakened line (4 forms)",
+  "status": "review",
+  "first30": false,
+  "row": "M244",
+  "note": "Modelled, owner preview. Flip to done when signed off."
+ },
+ {
+  "id": "spirit-awakened-leparc",
+  "area": "spirits",
+  "name": "Leparc awakened line (4 forms)",
+  "status": "review",
+  "first30": false,
+  "row": "M244",
+  "note": "Modelled, owner preview. Flip to done when signed off."
+ },
+ {
+  "id": "spirit-awakened-lepnix",
+  "area": "spirits",
+  "name": "Lepnix awakened line (4 forms)",
+  "status": "review",
+  "first30": false,
+  "row": "M244",
+  "note": "Modelled, owner preview. Flip to done when signed off."
+ },
+ {
+  "id": "spirit-awakened-lepaura",
+  "area": "spirits",
+  "name": "Lepaura awakened line (4 forms)",
+  "status": "needed",
+  "first30": false,
+  "row": null,
+  "note": "Not modelled yet (no awakened forms in the gallery)."
+ },
+ {
+  "id": "spirit-awakened-lumari",
+  "area": "spirits",
+  "name": "Lumari awakened line (4 forms)",
+  "status": "review",
+  "first30": false,
+  "row": "M244",
+  "note": "Modelled, owner preview. Flip to done when signed off."
+ },
+ {
+  "id": "spirit-awakened-obsidari",
+  "area": "spirits",
+  "name": "Obsidari awakened line (4 forms)",
+  "status": "review",
+  "first30": false,
+  "row": "M244",
+  "note": "Modelled, owner preview. Flip to done when signed off."
+ },
+ {
+  "id": "spirit-awakened-tidari",
+  "area": "spirits",
+  "name": "Tidari awakened line (4 forms)",
+  "status": "review",
+  "first30": false,
+  "row": "M244",
+  "note": "Modelled, owner preview. Flip to done when signed off."
+ },
+ {
+  "id": "spirit-awakened-noctara",
+  "area": "spirits",
+  "name": "Noctara awakened line (4 forms)",
+  "status": "review",
+  "first30": false,
+  "row": "M244",
+  "note": "Modelled, owner preview. Flip to done when signed off."
+ },
+ {
+  "id": "spirit-awakened-noctore",
+  "area": "spirits",
+  "name": "Noctore awakened line (4 forms)",
+  "status": "review",
+  "first30": false,
+  "row": "M244",
+  "note": "Modelled, owner preview. Flip to done when signed off."
+ },
+ {
+  "id": "spirit-awakened-noctix",
+  "area": "spirits",
+  "name": "Noctix awakened line (4 forms)",
+  "status": "review",
+  "first30": false,
+  "row": "M244",
+  "note": "Modelled, owner preview. Flip to done when signed off."
+ },
+ {
+  "id": "spirit-icons",
+  "area": "spirits",
+  "name": "Grimoire icons (186)",
+  "status": "done",
+  "first30": false,
+  "row": null,
+  "note": "Base + second forms use the painted art (/spirits/), awakened forms use /open/spirits/<look>-icon.png. Test checks every one on disk."
+ },
+ {
+  "id": "spirit-sheets-21-30",
+  "area": "spirits",
+  "name": "Vulnara + awakened sheets 21-30",
+  "status": "review",
+  "first30": false,
+  "row": "M244",
+  "note": "Owner preview, waiting on Alex."
+ },
+ {
+  "id": "spirit-biped-rig",
+  "area": "spirits",
+  "name": "Lumarkor + Vulnarok biped rig",
+  "status": "needed",
+  "first30": false,
+  "row": null,
+  "note": "Both need a biped rig."
+ },
+ {
+  "id": "manamal-drifthorn",
+  "area": "manamals",
+  "name": "Drifthorn",
+  "status": "review",
+  "first30": false,
+  "row": "M274",
+  "note": "Modelled, owner preview (MANAMAL_PUBLIC false)."
+ },
+ {
+  "id": "manamal-vaultstrider",
+  "area": "manamals",
+  "name": "Vaultstrider",
+  "status": "needed",
+  "first30": false,
+  "row": null,
+  "note": "In canon, no model yet (not every one is planned for play)."
+ },
+ {
+  "id": "manamal-dustwhisker",
+  "area": "manamals",
+  "name": "Dustwhisker",
+  "status": "review",
+  "first30": false,
+  "row": "M274",
+  "note": "Modelled, owner preview (MANAMAL_PUBLIC false)."
+ },
+ {
+  "id": "manamal-tuskroot",
+  "area": "manamals",
+  "name": "Tuskroot",
+  "status": "review",
+  "first30": false,
+  "row": "M274",
+  "note": "Modelled, owner preview (MANAMAL_PUBLIC false)."
+ },
+ {
+  "id": "manamal-hearthwing",
+  "area": "manamals",
+  "name": "Hearthwing",
+  "status": "needed",
+  "first30": false,
+  "row": null,
+  "note": "In canon, no model yet (not every one is planned for play)."
+ },
+ {
+  "id": "manamal-copperback",
+  "area": "manamals",
+  "name": "Copperback",
+  "status": "needed",
+  "first30": false,
+  "row": null,
+  "note": "In canon, no model yet (not every one is planned for play)."
+ },
+ {
+  "id": "manamal-rootback",
+  "area": "manamals",
+  "name": "Rootback",
+  "status": "review",
+  "first30": false,
+  "row": "M274",
+  "note": "Modelled, owner preview (MANAMAL_PUBLIC false)."
+ },
+ {
+  "id": "manamal-gemdigger",
+  "area": "manamals",
+  "name": "Gemdigger",
+  "status": "needed",
+  "first30": false,
+  "row": null,
+  "note": "In canon, no model yet (not every one is planned for play)."
+ },
+ {
+  "id": "manamal-stoneback",
+  "area": "manamals",
+  "name": "Stoneback",
+  "status": "needed",
+  "first30": false,
+  "row": null,
+  "note": "In canon, no model yet (not every one is planned for play)."
+ },
+ {
+  "id": "manamal-thornmane",
+  "area": "manamals",
+  "name": "Thornmane",
+  "status": "needed",
+  "first30": false,
+  "row": null,
+  "note": "In canon, no model yet (not every one is planned for play)."
+ },
+ {
+  "id": "manamal-embermole",
+  "area": "manamals",
+  "name": "Embermole",
+  "status": "review",
+  "first30": false,
+  "row": "M274",
+  "note": "Modelled, owner preview (MANAMAL_PUBLIC false)."
+ },
+ {
+  "id": "manamal-veilprowler",
+  "area": "manamals",
+  "name": "Veilprowler",
+  "status": "needed",
+  "first30": false,
+  "row": null,
+  "note": "In canon, no model yet (not every one is planned for play)."
+ },
+ {
+  "id": "manamal-herald",
+  "area": "manamals",
+  "name": "The Herald",
+  "status": "needed",
+  "first30": false,
+  "row": null,
+  "note": "In canon, no model yet (not every one is planned for play)."
+ },
+ {
+  "id": "manamal-shimmer-swarm",
+  "area": "manamals",
+  "name": "Shimmer Swarm",
+  "status": "needed",
+  "first30": false,
+  "row": null,
+  "note": "In canon, no model yet (not every one is planned for play)."
+ },
+ {
+  "id": "manamal-crystalmite",
+  "area": "manamals",
+  "name": "Crystalmite",
+  "status": "needed",
+  "first30": false,
+  "row": null,
+  "note": "In canon, no model yet (not every one is planned for play)."
+ },
+ {
+  "id": "manamal-glowmite",
+  "area": "manamals",
+  "name": "Glowmite",
+  "status": "review",
+  "first30": false,
+  "row": "M274",
+  "note": "Modelled, owner preview (MANAMAL_PUBLIC false)."
+ },
+ {
+  "id": "manamal-ashskitter",
+  "area": "manamals",
+  "name": "Ashskitter",
+  "status": "needed",
+  "first30": false,
+  "row": null,
+  "note": "In canon, no model yet (not every one is planned for play)."
+ },
+ {
+  "id": "manamal-ridgeback",
+  "area": "manamals",
+  "name": "Ridgeback",
+  "status": "needed",
+  "first30": false,
+  "row": null,
+  "note": "In canon, no model yet (not every one is planned for play)."
+ },
+ {
+  "id": "manamal-sporehound",
+  "area": "manamals",
+  "name": "Sporehound",
+  "status": "review",
+  "first30": false,
+  "row": "M274",
+  "note": "Modelled, owner preview (MANAMAL_PUBLIC false)."
+ },
+ {
+  "id": "manamal-quillfang",
+  "area": "manamals",
+  "name": "Quillfang",
+  "status": "needed",
+  "first30": false,
+  "row": null,
+  "note": "In canon, no model yet (not every one is planned for play)."
+ },
+ {
+  "id": "manamal-strider",
+  "area": "manamals",
+  "name": "Strider",
+  "status": "needed",
+  "first30": false,
+  "row": null,
+  "note": "In canon, no model yet (not every one is planned for play)."
+ },
+ {
+  "id": "manamal-drayhorn",
+  "area": "manamals",
+  "name": "Drayhorn",
+  "status": "needed",
+  "first30": false,
+  "row": null,
+  "note": "In canon, no model yet (not every one is planned for play)."
+ },
+ {
+  "id": "manamal-craghopper",
+  "area": "manamals",
+  "name": "Craghopper",
+  "status": "needed",
+  "first30": false,
+  "row": null,
+  "note": "In canon, no model yet (not every one is planned for play)."
+ },
+ {
+  "id": "manamal-shellback",
+  "area": "manamals",
+  "name": "Shellback",
+  "status": "needed",
+  "first30": false,
+  "row": null,
+  "note": "In canon, no model yet (not every one is planned for play)."
+ },
+ {
+  "id": "manamal-sporeling",
+  "area": "manamals",
+  "name": "Sporeling",
+  "status": "review",
+  "first30": false,
+  "row": "M274",
+  "note": "Modelled, owner preview (MANAMAL_PUBLIC false)."
+ },
+ {
+  "id": "manamal-duskpuff",
+  "area": "manamals",
+  "name": "Duskpuff (Rinn-Kin)",
+  "status": "needed",
+  "first30": false,
+  "row": null,
+  "note": "In canon, no model yet (not every one is planned for play)."
+ },
+ {
+  "id": "manamal-frilldrift",
+  "area": "manamals",
+  "name": "Frilldrift (Rinn-Kin)",
+  "status": "needed",
+  "first30": false,
+  "row": null,
+  "note": "In canon, no model yet (not every one is planned for play)."
+ },
+ {
+  "id": "manamal-prismstrike",
+  "area": "manamals",
+  "name": "Prismstrike (Rinn-Kin)",
+  "status": "needed",
+  "first30": false,
+  "row": null,
+  "note": "In canon, no model yet (not every one is planned for play)."
+ },
+ {
+  "id": "manamal-coilguard",
+  "area": "manamals",
+  "name": "Coilguard (Rinn-Kin)",
+  "status": "needed",
+  "first30": false,
+  "row": null,
+  "note": "In canon, no model yet (not every one is planned for play)."
+ },
+ {
+  "id": "manamal-wakepup",
+  "area": "manamals",
+  "name": "Wakepup",
+  "status": "review",
+  "first30": false,
+  "row": "M274",
+  "note": "Modelled, owner preview (game roster, not in the manamals.md tables)."
+ },
+ {
+  "id": "manamal-deepsail",
+  "area": "manamals",
+  "name": "Deepsail",
+  "status": "review",
+  "first30": false,
+  "row": "M274",
+  "note": "Modelled, owner preview (game roster, not in the manamals.md tables)."
+ },
+ {
+  "id": "manamal-stillwyrm",
+  "area": "manamals",
+  "name": "Stillwyrm",
+  "status": "review",
+  "first30": false,
+  "row": "M274",
+  "note": "Modelled, owner preview (game roster, not in the manamals.md tables)."
+ },
+ {
+  "id": "npc-restyle",
+  "area": "npcs",
+  "name": "Folk / friends / Greg / settlers restyle",
+  "status": "needed",
+  "first30": true,
+  "row": "M303",
+  "note": "M303 s2 NPC style rules."
+ },
+ {
+  "id": "npc-burrfolk-traders",
+  "area": "npcs",
+  "name": "Burrfolk traders",
+  "status": "needed",
+  "first30": false,
+  "row": "M112",
+  "note": "Unbuilt."
+ },
+ {
+  "id": "npc-lingston-exchange",
+  "area": "npcs",
+  "name": "Lingston Exchange",
+  "status": "placeholder",
+  "first30": false,
+  "row": "M228",
+  "note": "At a stand-in spot."
+ },
+ {
+  "id": "tree-goldwood",
+  "area": "world",
+  "name": "Goldwood tree model",
+  "status": "done",
+  "first30": true,
+  "row": null,
+  "note": "Node model live."
+ },
+ {
+  "id": "tree-shimmeroak",
+  "area": "world",
+  "name": "Shimmeroak tree model",
+  "status": "done",
+  "first30": true,
+  "row": null,
+  "note": "Node model live."
+ },
+ {
+  "id": "tree-starwillow",
+  "area": "world",
+  "name": "Starwillow tree model",
+  "status": "done",
+  "first30": false,
+  "row": null,
+  "note": "Node model live."
+ },
+ {
+  "id": "tree-dawnwood",
+  "area": "world",
+  "name": "Dawnwood tree model",
+  "status": "done",
+  "first30": false,
+  "row": null,
+  "note": "Node model live."
+ },
+ {
+  "id": "tree-tensacia",
+  "area": "world",
+  "name": "Tensacia tree model",
+  "status": "placeholder",
+  "first30": false,
+  "row": null,
+  "note": "Drawn as the old trunk + crown; no model yet."
+ },
+ {
+  "id": "gem-node-aqual",
+  "area": "world",
+  "name": "Aqual gem node",
+  "status": "needed",
+  "first30": false,
+  "row": null,
+  "note": "Node model missing."
+ },
+ {
+  "id": "gem-node-dinloid",
+  "area": "world",
+  "name": "Dinloid gem node",
+  "status": "needed",
+  "first30": false,
+  "row": null,
+  "note": "Node model missing."
+ },
+ {
+  "id": "gem-node-fuli",
+  "area": "world",
+  "name": "Fuli gem node",
+  "status": "needed",
+  "first30": false,
+  "row": null,
+  "note": "Node model missing."
+ },
+ {
+  "id": "gem-node-rhyloid",
+  "area": "world",
+  "name": "Rhyloid gem node",
+  "status": "needed",
+  "first30": false,
+  "row": null,
+  "note": "Node model missing."
+ },
+ {
+  "id": "prismspine",
+  "area": "world",
+  "name": "Prismspine",
+  "status": "needed",
+  "first30": false,
+  "row": null,
+  "note": "Model missing."
+ },
+ {
+  "id": "tidepalm",
+  "area": "world",
+  "name": "Tidepalm",
+  "status": "needed",
+  "first30": false,
+  "row": null,
+  "note": "Model missing."
+ },
+ {
+  "id": "rootwalkers",
+  "area": "world",
+  "name": "Rootwalkers",
+  "status": "needed",
+  "first30": false,
+  "row": "M131",
+  "note": "Unmodelled."
+ },
+ {
+  "id": "spirit-bed",
+  "area": "world",
+  "name": "Spirit bed",
+  "status": "placeholder",
+  "first30": true,
+  "row": null,
+  "note": "Blockout."
+ },
+ {
+  "id": "grimoire-pedestal",
+  "area": "world",
+  "name": "Grimoire pedestal",
+  "status": "placeholder",
+  "first30": true,
+  "row": null,
+  "note": "Blockout."
+ },
+ {
+  "id": "anemonyx",
+  "area": "world",
+  "name": "Anemonyx",
+  "status": "placeholder",
+  "first30": false,
+  "row": null,
+  "note": "Blockout."
+ },
+ {
+  "id": "smithy-bench",
+  "area": "buildings",
+  "name": "Smithy bench",
+  "status": "needed",
+  "first30": false,
+  "row": "M134",
+  "note": ""
+ },
+ {
+  "id": "carpentry-station",
+  "area": "buildings",
+  "name": "Carpentry station",
+  "status": "needed",
+  "first30": false,
+  "row": null,
+  "note": ""
+ },
+ {
+  "id": "masonry-station",
+  "area": "buildings",
+  "name": "Masonry station",
+  "status": "needed",
+  "first30": false,
+  "row": null,
+  "note": ""
+ },
+ {
+  "id": "settlements",
+  "area": "buildings",
+  "name": "Settlements",
+  "status": "needed",
+  "first30": false,
+  "row": "M39",
+  "note": ""
+ },
+ {
+  "id": "darter",
+  "area": "buildings",
+  "name": "Darter",
+  "status": "placeholder",
+  "first30": false,
+  "row": null,
+  "note": ""
+ },
+ {
+  "id": "gate-spiral",
+  "area": "buildings",
+  "name": "Gate spiral look",
+  "status": "needed",
+  "first30": false,
+  "row": null,
+  "note": "Look not locked."
+ },
+ {
+  "id": "elevator-furniture",
+  "area": "buildings",
+  "name": "Elevator furniture",
+  "status": "placeholder",
+  "first30": false,
+  "row": null,
+  "note": "Blockout."
+ },
+ {
+  "id": "training-furniture",
+  "area": "buildings",
+  "name": "Training furniture",
+  "status": "placeholder",
+  "first30": false,
+  "row": null,
+  "note": "Blockout."
+ },
+ {
+  "id": "gem-icons",
+  "area": "items-icons",
+  "name": "Gem icons (4)",
+  "status": "needed",
+  "first30": false,
+  "row": null,
+  "note": ""
+ },
+ {
+  "id": "sauce-infusion-icons",
+  "area": "items-icons",
+  "name": "Sauce + infusion icons",
+  "status": "needed",
+  "first30": false,
+  "row": null,
+  "note": ""
+ },
+ {
+  "id": "pruner-spike-icons",
+  "area": "items-icons",
+  "name": "Pruner + spike icons and held look",
+  "status": "needed",
+  "first30": false,
+  "row": "M230",
+  "note": ""
+ },
+ {
+  "id": "glove-t1",
+  "area": "guns-tools",
+  "name": "Glove tier 1+ model",
+  "status": "needed",
+  "first30": false,
+  "row": null,
+  "note": ""
+ },
+ {
+  "id": "gun-sights",
+  "area": "guns-tools",
+  "name": "Gun sights",
+  "status": "needed",
+  "first30": false,
+  "row": "M149",
+  "note": ""
+ },
+ {
+  "id": "sigil-art",
+  "area": "guns-tools",
+  "name": "Sigil art",
+  "status": "needed",
+  "first30": false,
+  "row": "M93",
+  "note": ""
+ },
+ {
+  "id": "keeper-clips",
+  "area": "animation",
+  "name": "Keeper clips (walk / emotes / inspect)",
+  "status": "placeholder",
+  "first30": true,
+  "row": null,
+  "note": "Code placeholders."
+ },
+ {
+  "id": "deepsail-ride",
+  "area": "animation",
+  "name": "Deepsail ride",
+  "status": "needed",
+  "first30": false,
+  "row": null,
+  "note": ""
+ },
+ {
+  "id": "evolution-moment",
+  "area": "animation",
+  "name": "Evolution moment",
+  "status": "needed",
+  "first30": false,
+  "row": "M264",
+  "note": ""
+ },
+ {
+  "id": "spirit-idles",
+  "area": "animation",
+  "name": "Per-spirit idles",
+  "status": "needed",
+  "first30": false,
+  "row": null,
+  "note": ""
+ },
+ {
+  "id": "move-vfx-audit",
+  "area": "vfx",
+  "name": "Per-move VFX audit (~223 moves)",
+  "status": "needed",
+  "first30": false,
+  "row": null,
+  "note": "Unaudited."
+ },
+ {
+  "id": "awakening-burst",
+  "area": "vfx",
+  "name": "Awakening burst",
+  "status": "needed",
+  "first30": false,
+  "row": null,
+  "note": "Unbuilt."
+ },
+ {
+  "id": "lark-todos",
+  "area": "text",
+  "name": "Literal TODO @lark lines (16)",
+  "status": "needed",
+  "first30": true,
+  "row": null,
+  "note": "Grep: TODO @lark."
+ },
+ {
+  "id": "lark-placeholders",
+  "area": "text",
+  "name": "'placeholder for @lark' comments (~100)",
+  "status": "review",
+  "first30": true,
+  "row": null,
+  "note": "Many may be signed already: sweep before writing."
+ }
+]
