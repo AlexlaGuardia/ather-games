@@ -19,6 +19,13 @@ ok(!!w && w.h >= 0.3 && w.h <= 0.6 && w.walkV < w.runV, `Wakepup, the tow swimme
 ok(COMPANIONS.some(c => c.id === 'wakepup'), 'Wakepup is on the roster (M273)')
 { const b = readFileSync(join(ROOT, 'public', w!.url)), n = b.readUInt32LE(12), j = JSON.parse(b.subarray(20, 20 + n).toString()) as { animations?: { name: string }[] }
   ok((j.animations ?? []).some(a => a.name === 'swim'), 'Wakepup: the glb carries the extra swim clip for the tow') }
+const ds = manamalModel('deepsail')   // M274 Deepsail: the ridden one, carries a 1.74 m keeper on its flat back
+ok(!!ds && ds.h >= 0.8 && ds.h <= 1.4 && ds.walkV < ds.runV, `Deepsail, the ridden raft: 0.8-1.4 m to the fin, walk under run (got ${ds?.h})`)
+ok(COMPANIONS.some(c => c.id === 'deepsail'), 'Deepsail is on the roster (M273)')
+{ const b = readFileSync(join(ROOT, 'public', ds!.url)), n = b.readUInt32LE(12), j = JSON.parse(b.subarray(20, 20 + n).toString()) as { animations?: { name: string }[] }
+  ok((j.animations ?? []).some(a => a.name === 'swim'), 'Deepsail: the glb carries the extra swim clip for the ride') }
+{ const m = JSON.parse(readFileSync(join(ROOT, 'docs/looks/m274-deepsail-2026-11-29/deepsail-metrics.json'), 'utf8'))
+  ok(m.walk.length_m >= 1.74 && m.deck_m < 0.9 && m.walk.span_m > 2, `Deepsail carries a keeper: ${m.walk.length_m} m long (>= a 1.74 m keeper), deck ${m.deck_m} m, span ${m.walk.span_m} m`) }
 for (const [id, s] of Object.entries(MANAMAL_MODELS)) {
   const glb = join(ROOT, 'public', s!.url), icon = join(ROOT, 'public', s!.icon)
   ok(existsSync(glb) && existsSync(icon), `${id}: glb + icon are in public/`)

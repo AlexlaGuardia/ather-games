@@ -26,6 +26,11 @@ export const MANAMAL_MODELS: Partial<Record<ManamalModelId, ManamalModelSpec>> =
   // 0.40 m to the ear tops, 1.16 m nose to tail tip (a keeper is 1.74 m: a long, low, strong swimmer, its own size slot). walk 1:1 at
   // 0.5 m/s, run (a bound) 2.0. The glb carries a SIXTH clip `swim` (outside MANAMAL_CLIPS) for the M273 tow (wakepup-metrics.json)
   wakepup: { url: '/open/manamals/wakepup-rigged.glb', icon: '/open/manamals/wakepup-icon.png', h: 0.4, walkV: 0.5, runV: 2.0, emissive: '#b4f2da', emissiveI: 0.06 },
+  // the Rinning @100 Mana'mal a keeper RIDES through water (canon: broad flat-backed glider, wide wing-like flippers, deep teal with pale
+  // edges, a living raft): ~1.0 m to the dorsal fin tip, a flat deck at 0.68 m, 2.9 m nose to fluke, 2.6 m across the fore flippers (room
+  // for a 1.74 m keeper astride, the fin behind as a backrest). walk = a flipper crawl 1:1 at 0.45 m/s, run = both fore flippers crutching,
+  // 1.3. The glb carries a SIXTH clip `swim` (outside MANAMAL_CLIPS) for the M273 ride (deepsail-metrics.json)
+  deepsail: { url: '/open/manamals/deepsail-rigged.glb', icon: '/open/manamals/deepsail-icon.png', h: 1.0, walkV: 0.45, runV: 1.3, emissive: '#cfeee0', emissiveI: 0.06 },
   stillwyrm: { url: '/open/manamals/stillwyrm-rigged.glb', icon: '/open/manamals/stillwyrm-icon.png', h: 1.6, walkV: 1.0, runV: 2.2, emissive: '#bfe8e0', emissiveI: 0.08 },
 }
 export const manamalModel = (id: ManamalModelId): ManamalModelSpec | null => MANAMAL_MODELS[id] ?? null
