@@ -10,6 +10,8 @@ import { mkdirSync } from 'fs'
 import { SCENERY } from '../src/app/shimmer/open/ather/scenery'
 import { aimAt } from './lib/aim.mts'
 import { fakeClock } from './lib/clock.mts'
+// M272: a modelled tree node's pruned amount (wilds-scene's probe): 0 full .. 1 pruned, null = not drawn
+const dep = (g: Page, id: string) => g.evaluate((i: string) => { const d = (window as any).__nodeTrees?.dep(i); return d == null ? null : Math.round(d * 1000) / 1000 }, id)
 import { collect, lootOf, sumOf } from './lib/loot.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/tutorial-nodes-check'), LOOP = process.argv.includes('--loop')
@@ -138,6 +140,7 @@ try {
   const k1 = await keeper('k1'); let g = k1.g
   ok(await treeAim(g) === TID, `6. k1 (390x844) in the Glade: the Goldwood node under the crosshair`)
   ok(!!(await saw(g, /Click or E · prune the Goldwood \(5 mana\)/)), '6. the Wilds\' own prompt: 5 mana'); await shot(g, 'k1-tree')
+  ok(await dep(g, TID) === 0, `6b. M272: the Goldwood node draws the built model, full (dep ${await dep(g, TID)})`)
   ok(!!(await g.$('button, [data-touch]')) && /use/i.test(await text(g)), '6. the phone has its use button')
   await setMana(g, 2); const t0 = await g.evaluate(() => Date.now()); await E(g); await workOut(g)
   ok(!!(await saw(g, /Out of mana\. The Goldwood keeps what is done\./)), '7. out of mana halfway: today\'s line')
@@ -157,6 +160,7 @@ try {
   await collect(g, () => frame(g)); const logs = await count(g, 'goldwood_log'); ok(logs >= 2 && logs <= 4, `9. picked up (${logs} logs)`)
   await treeAim(g); const w = await saw(g, /Goldwood, regrowing \([\d:]+\)\./); ok(hms(w) > 23.5 * 3600 && hms(w) <= 24 * 3600, `10. spent: "${w}"`); await shot(g, 'k1-spent')
   await E(g); ok(await A(g, 'chan()') === null && (await ls(g, 'open.gladespent.v1'))?.[TID] === r1.until, '10. E on it starts nothing')
+  { await frame(g); const d = await dep(g, TID); ok(d === 1, `10b. M272: spent = the model's pruned state, smaller crown in colour (dep ${d})`) }
   ok(await cryAim(g) === CID, '11. the crystal node'); ok(!!(await saw(g, /prospect the Raw Mana \(7 mana\)/)), '11. 7 mana'); await shot(g, 'k1-crystal')
   await setMana(g, 100); const m0 = await A<number>(g, 'mana()'); await E(g); await workOut(g); const m1 = await A<number>(g, 'mana()')
   ok(!!(await saw(g, /\+20 Prospecting/)) && m0 - m1 > 5 && m0 - m1 <= 7.01, `11. gathered: +20 Prospecting, ${(m0 - m1).toFixed(1)} mana`)
@@ -170,7 +174,9 @@ try {
 
   // ── the clock ──
   skip = 23.5; g = await k1.load(); await treeAim(g); ok(!!(await saw(g, /Goldwood, regrowing \(\d+:\d\d\)\./)), '13. 23.5 hours on: still spent')
+  { await frame(g); const d = await dep(g, TID); ok(d === 1, `13b. M272: still the pruned model (dep ${d})`) }
   skip = 24.5; g = await k1.load(); await treeAim(g); ok(!!(await saw(g, /prune the Goldwood \(5 mana\)/)), '13. 24.5 hours on: whole again'); await shot(g, 'k1-regrown')
+  { await frame(g); const d = await dep(g, TID); ok(d === 0, `13c. M272: regrown = the full model (dep ${d})`) }
   await setMana(g, 3); await E(g); await shot(g, 'k1-working'); await workOut(g); ok(!!(await ls(g, 'open.gladework.v1'))?.[`tree:${TID}`], '13. worked again, left halfway')
 
   // ── rolled back ──

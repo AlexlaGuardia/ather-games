@@ -1,0 +1,69 @@
+// BETA M272: the pruning tree node models (goldwood first). Run: npx tsx src/app/shimmer/open/ather/node-trees.test.ts
+import { readFileSync } from 'fs'
+import * as THREE from 'three'
+import { NODE_TREE_MODELS, nodeTreeBuild, nodeTreeGeometry, nodeTreeMaterial, depOf, CUT_MS, REGROW_MS, goldScale, GOLD_REF, hasNodeModel } from './node-trees'
+import { crownOf } from './forestry'
+import { TREE_DIAL } from './gather-dials'
+let fails = 0
+const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
+
+ok(NODE_TREE_MODELS.join() === 'goldwood' && hasNodeModel('goldwood') && !hasNodeModel('shimmeroak'), `built: ${NODE_TREE_MODELS.join(', ')} (the rest still draw trunk + crown)`)
+const box = (a: THREE.BufferAttribute) => new THREE.Box3().setFromBufferAttribute(a)
+const lum = (r: number, g: number, b: number) => 0.2126 * r + 0.7152 * g + 0.0722 * b
+for (const kind of NODE_TREE_MODELS) {
+  const g = nodeTreeBuild(kind), again = nodeTreeBuild(kind)
+  const pos = g.getAttribute('position') as THREE.BufferAttribute, cut = g.getAttribute('aCut') as THREE.BufferAttribute, colr = g.getAttribute('color') as THREE.BufferAttribute
+  const tris = pos.count / 3
+  // nodes are many (~250 goldwoods inside the 230 m ring): far under the brief's 1.5k so the Wilds stays inside 400k tris @1280
+  ok(tris <= 600, `${kind}: ${tris} triangles (<= 600 each, both states in the one mesh)`)
+  ok(!!cut && cut.count === pos.count && !!colr && Array.from(pos.array).every(Number.isFinite) && Array.from(cut.array).every(Number.isFinite), `${kind}: one mesh, two states (every vertex has a full place and a pruned place), coloured`)
+  ok(Array.from(again.getAttribute('position').array).join() === Array.from(pos.array).join() && Array.from(again.getAttribute('aCut').array).join() === Array.from(cut.array).join(), `${kind}: the same shape every build`)
+  ok(nodeTreeGeometry(kind) === nodeTreeGeometry(kind), `${kind}: one shared geometry`)
+  // FULL fits crownOf at the reference size (so the aim ellipsoid, the stream and the prompt still meet the drawn crown)
+  const F = box(pos), C = box(cut), cr = crownOf({ ...GOLD_REF, y: 0, kind: 'goldwood' })
+  ok(Math.abs(F.max.y - (cr.cy + cr.hh)) < 0.3 && F.min.y < 0 && F.min.y > -0.6, `${kind}: full stands 0 .. ${F.max.y.toFixed(2)} m (crownOf top ${(cr.cy + cr.hh).toFixed(2)})`)
+  const fw = F.max.x - F.min.x, cw = C.max.x - C.min.x
+  ok(fw > 2 * cr.r * 1.2 && fw < 2 * cr.r * 1.8, `${kind}: full crown ${fw.toFixed(2)} m wide (round and broad, like the art)`)
+  // PRUNED: a SMALLER crown (lower, narrower), the trunk and roots untouched
+  ok(C.max.y < F.max.y - 1 && C.max.y > F.max.y * 0.6, `${kind}: pruned crown top ${C.max.y.toFixed(2)} m (< full ${F.max.y.toFixed(2)}, still a crown)`)
+  ok(cw < fw * 0.85, `${kind}: pruned ${cw.toFixed(2)} m wide < full ${fw.toFixed(2)}`)
+  let still = 0, low = 0
+  for (let i = 0; i < pos.count; i++) if (pos.getY(i) < 2) { low++; if (Math.abs(pos.getX(i) - cut.getX(i)) + Math.abs(pos.getY(i) - cut.getY(i)) + Math.abs(pos.getZ(i) - cut.getZ(i)) < 1e-6) still++ }
+  ok(low > 0 && still === low, `${kind}: trunk + roots stay put when pruned (${still}/${low} low vertices)`)
+  // IN COLOUR, NEVER GREY (Alex: grey is the greying, a different canon thing): the pruned tree's visible crown keeps its gold. Every
+  // vertex keeps its colour (one mesh), so check the pruned state's upper half is gold-saturated, and its leaves never wash out.
+  let gold = 0, up = 0, sat = 0
+  for (let i = 0; i < pos.count; i++) {
+    if (cut.getY(i) < 3.2) continue
+    const r = colr.getX(i), gg = colr.getY(i), b = colr.getZ(i), mx = Math.max(r, gg, b), mn = Math.min(r, gg, b)
+    if (mx - mn < 0.001 && mx < 0.001) continue
+    up++; sat += mx > 0 ? (mx - mn) / mx : 0; if (r > b * 2 && gg > b * 1.5 && lum(r, gg, b) > 0.15) gold++
+  }
+  ok(up > 0 && gold / up > 0.6 && sat / up > 0.5, `${kind}: pruned crown in colour (${(100 * gold / up).toFixed(0)}% gold faces, mean saturation ${(sat / up).toFixed(2)})`)
+  // the cut faces: hidden (a point) when full, a pale disc when pruned
+  let caps = 0
+  for (let i = 0; i < pos.count; i += 3) { const fa = new THREE.Triangle(new THREE.Vector3().fromBufferAttribute(pos, i), new THREE.Vector3().fromBufferAttribute(pos, i + 1), new THREE.Vector3().fromBufferAttribute(pos, i + 2)).getArea(), ca = new THREE.Triangle(new THREE.Vector3().fromBufferAttribute(cut, i), new THREE.Vector3().fromBufferAttribute(cut, i + 1), new THREE.Vector3().fromBufferAttribute(cut, i + 2)).getArea(); if (fa < 1e-6 && ca > 1e-3) caps++ }
+  ok(caps >= 4 * 6, `${kind}: ${caps} cut-face triangles show only when pruned (4 limbs)`)
+}
+// sizes: a tree's own scale from crownOf's numbers
+{ const a = goldScale(GOLD_REF), b = goldScale({ tall: 6.5, r: 2.6 }); ok(a.sx === 1 && a.sy === 1 && b.sx > 1 && b.sy < 1, 'goldScale: the reference is 1, a short wide tree draws short and wide') }
+
+// the two states over time
+const T = TREE_DIAL.goldwood.respawnMs
+ok(depOf(0, T) === 0 && depOf(-5, T) === 0, 'whole (no timer) = full')
+ok(depOf(T, T) === 0 && depOf(T - CUT_MS / 2, T) > 0.2 && depOf(T - CUT_MS / 2, T) < 0.8 && depOf(T - CUT_MS, T) === 1, 'right after a prune the crown cuts back over CUT_MS')
+ok(depOf(T / 2, T) === 1, 'mid-timer: pruned')
+ok(depOf(24 * 3600_000 - 1000, T) === 1 && depOf(24 * 3600_000, T) === 1, 'a Glade keeper node\'s 24 h timer (longer than the dial) reads pruned, not full')
+const ramp = Math.min(REGROW_MS, T / 4)
+ok(depOf(ramp / 2, T) > 0.2 && depOf(ramp / 2, T) < 0.8 && depOf(1, T) < 0.01 && depOf(ramp, T) === 1, `it regrows over the timer's last ${ramp / 1000} s, smoothly`)
+let mono = true; for (let l = ramp; l > 0; l -= ramp / 50) if (depOf(l - ramp / 50, T) > depOf(l, T) + 1e-9) mono = false
+ok(mono, 'the regrow only ever grows')
+// the material slides by the instance's aDep (onBeforeCompile), lit live, no texture, no glow
+{ const m = nodeTreeMaterial(), sh = { vertexShader: '#include <common>\n#include <begin_vertex>', fragmentShader: '' } as unknown as THREE.WebGLProgramParametersWithUniforms
+  m.onBeforeCompile(sh, undefined as unknown as THREE.WebGLRenderer)
+  ok(sh.vertexShader.includes('attribute float aDep') && sh.vertexShader.includes('mix(vec3(position), aCut, aDep)') && m.vertexColors && !m.map && m.emissive.getHex() === 0, 'material: mixes position -> aCut by aDep; vertex colour, no map, no glow') }
+// the Wilds draws it: one instanced mesh for the kind (was trunk + crown = 2), the pruned amount per tree
+{ const src = readFileSync(new URL('./wilds-scene.tsx', import.meta.url), 'utf8')
+  ok(/hasNodeModel\(kind\)/.test(src) && /setAttribute\('aDep'/.test(src) && /depOf\(left, TREE_DIAL\[kind\]\.respawnMs\)/.test(src), 'wilds-scene: a modelled kind draws ONE instanced mesh with a per-tree aDep from the forestry timer') }
+
+console.log(fails ? `\n${fails} FAILED` : '\nall passed'); process.exit(fails ? 1 : 0)

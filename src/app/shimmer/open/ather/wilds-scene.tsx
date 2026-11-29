@@ -5,7 +5,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import * as THREE from 'three'
 import { BIOME, type Wilds, type BiomeId, type Tree } from './wilds'
-import { TREE_KINDS, isPruned, subscribeForestry, forestryRev, crownOf, shakeOf, type TreeKind } from './forestry'
+import { TREE_KINDS, isPruned, regrowIn, subscribeForestry, forestryRev, crownOf, shakeOf, type TreeKind } from './forestry'
+import { TREE_DIAL } from './gather-dials'
+import { hasNodeModel, nodeTreeGeometry, nodeTreeMaterial, goldScale, depOf } from './node-trees'   // M272: a kind with a built model
 import { useFrame } from '@react-three/fiber'
 import { GREG_WAYMARK, isLit, type Waymark } from './waymarks'
 import { Crystals } from './crystal-nodes'
@@ -170,6 +172,13 @@ export const LOOK: Record<TreeKind, { trunk: string; crown: string; emissive?: s
  *  and the night and the gloom only pull it closer, so a crown past this ring is painted fog colour anyway. Before
  *  this every tree on the four loaded 1 km tiles drew every frame: ~38k trees, 9.1M vertices a frame (wilds-perf.mts). */
 export const TREE_DRAW_R = DAY.fogFar + 30
+const Y_AXIS = new THREE.Vector3(0, 1, 0)
+// M272 probe (checks): every drawn modelled tree's pruned amount by id. window.__nodeTrees.dep(id) = 0 full .. 1 pruned, null = not drawn
+const NODE_PROBE = new Map<object, () => { id: string; dep: number; kind: string }[]>()
+if (typeof window !== 'undefined') (window as unknown as { __nodeTrees: unknown }).__nodeTrees = {
+  dep: (id: string) => { for (const f of NODE_PROBE.values()) { const h = f().find(t => t.id === id); if (h) return h.dep } return null },
+  drawn: () => [...NODE_PROBE.values()].flatMap(f => f()),
+}
 const RELAY_M = 12   // re-lay the near set once the keeper has walked this far
 type Focus = React.MutableRefObject<{ x: number; z: number }>
 
@@ -178,17 +187,40 @@ function TreeKindMesh({ trees, kind, focus, off }: { trees: Tree[]; kind: TreeKi
   const frev = useSyncExternalStore(subscribeForestry, forestryRev, () => 0)
   const L = LOOK[kind]
   // each DRAWN crown's resting placement, so the one the light is cutting can sway about its base and settle back
-  const base = useRef<{ x: number; y: number; z: number; sx: number; sy: number; id: string; bottom: number }[]>([])
+  const base = useRef<{ x: number; y: number; z: number; sx: number; sy: number; id: string; bottom: number; yaw?: number }[]>([])
+  const model = hasNodeModel(kind)
+  // M272: the model's geometry is the shared build plus this mesh's own per-tree pruned amount (0 full .. 1 pruned), and the drawn
+  // trees still on a timer (their amount slides each frame: the cut-back right after a prune, the regrow over the timer's end)
+  const live = useRef<number[]>([])
+  const mgeo = useMemo(() => { if (!model) return null; const g = nodeTreeGeometry(kind).clone(); const a = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, trees.length)), 1); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aDep', a); return g }, [model, kind, trees.length])
+  const mmat = useMemo(() => (model ? nodeTreeMaterial() : null), [model])
+  useEffect(() => () => { mgeo?.dispose() }, [mgeo])
+  useEffect(() => () => { mmat?.dispose() }, [mmat])
+  useEffect(() => {
+    if (!model) return
+    const key = {}
+    NODE_PROBE.set(key, () => { const cm = crown.current, a = cm?.geometry.getAttribute('aDep'); if (!cm || !a) return []; return base.current.slice(0, cm.count).map((b, j) => ({ id: b.id, dep: a.getX(j), kind })) })
+    return () => { NODE_PROBE.delete(key) }
+  }, [model, kind])
   const swaying = useRef(-1)
   const laidAt = useRef<{ x: number; z: number } | null>(null)
   const lay = (fx: number, fz: number) => {
-    const tm = trunk.current, cm = crown.current; if (!tm || !cm) return
+    const tm = model ? crown.current : trunk.current, cm = crown.current; if (!tm || !cm) return
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color()
     const now = Date.now(), R2 = TREE_DRAW_R * TREE_DRAW_R, lx = fx - off.x, lz = fz - off.z
     let j = 0
-    base.current = []
+    base.current = []; live.current = []
+    const dep = model ? cm.geometry.getAttribute('aDep') as THREE.InstancedBufferAttribute | undefined : undefined
     trees.forEach((t, k) => {
       const dx = t.x - lx, dz = t.z - lz; if (dx * dx + dz * dz > R2) return
+      if (model) {   // M272: the built model, ONE mesh: its own size from crownOf's numbers, a turn and a shade by k, the pruned slide in aDep
+        const gs = goldScale(t), left = regrowIn(t.id, now)
+        q.setFromAxisAngle(Y_AXIS, k * 2.39996); p.set(t.x, t.y, t.z); s.set(gs.sx, gs.sy, gs.sx); cm.setMatrixAt(j, m.compose(p, q, s))
+        base.current[j] = { x: t.x, y: t.y, z: t.z, sx: gs.sx, sy: gs.sy, id: t.id, bottom: t.y, yaw: k * 2.39996 }
+        cm.setColorAt(j, c.setScalar(0.94 + ((k * 0.11) % 0.08) * 1.2))
+        if (dep) { dep.setX(j, depOf(left, TREE_DIAL[kind].respawnMs)); if (left > 0) live.current.push(j) }
+        j++; return
+      }
       const cut = isPruned(t.id, now), w = L.trunkW, cr = crownOf(t, cut ? 0.55 : 1), h = cr.trunkH
       p.set(t.x, t.y + h / 2, t.z); s.set(w, h, w); tm.setMatrixAt(j, m.compose(p, q, s))
       // a crown's BOTTOM sits above the keeper's eye (crownOf; the willow's skirt hangs low on purpose)
@@ -203,6 +235,7 @@ function TreeKindMesh({ trees, kind, focus, off }: { trees: Tree[]; kind: TreeKi
     tm.count = j; cm.count = j
     tm.instanceMatrix.needsUpdate = true; cm.instanceMatrix.needsUpdate = true
     if (cm.instanceColor) cm.instanceColor.needsUpdate = true
+    if (dep) dep.needsUpdate = true
     swaying.current = -1
     laidAt.current = { x: fx, z: fz }
   }
@@ -211,9 +244,20 @@ function TreeKindMesh({ trees, kind, focus, off }: { trees: Tree[]; kind: TreeKi
     if (!la || Math.hypot(f.x - la.x, f.z - la.z) > RELAY_M) lay(f.x, f.z)
     const cm = crown.current; if (!cm) return
     const now = Date.now()
+    if (model && live.current.length) {   // M272: slide each timed tree's pruned amount (a handful at most; the rest never move)
+      const dep = cm.geometry.getAttribute('aDep') as THREE.InstancedBufferAttribute, total = TREE_DIAL[kind].respawnMs
+      live.current = live.current.filter(j => { const b = base.current[j], left = b ? regrowIn(b.id, now) : 0; dep.setX(j, depOf(left, total)); return left > 0 })
+      dep.needsUpdate = true
+    }
     let k = swaying.current
     if (k < 0) { k = base.current.findIndex(b => shakeOf(b.id, now) >= 0); if (k < 0) return; swaying.current = k }
     const b = base.current[k], u = shakeOf(b.id, now), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler()
+    if (model) {   // M272: one mesh, so the whole tree shivers about its foot (smaller, the trunk moves with it)
+      const yq = new THREE.Quaternion().setFromAxisAngle(Y_AXIS, b.yaw ?? 0), sc = new THREE.Vector3(b.sx, b.sy, b.sx), at = new THREE.Vector3(b.x, b.y, b.z)
+      if (u < 0) cm.setMatrixAt(k, m.compose(at, yq, sc))
+      else { const amp = 0.035 * (1 - u); q.setFromEuler(e.set(Math.sin(u * 38) * amp, 0, Math.cos(u * 31) * amp * 0.7)).multiply(yq); cm.setMatrixAt(k, m.compose(at, q, sc)) }
+      cm.instanceMatrix.needsUpdate = true; if (u < 0) swaying.current = -1; return
+    }
     if (u < 0) { cm.setMatrixAt(k, m.compose(new THREE.Vector3(b.x, b.y, b.z), q, new THREE.Vector3(b.sx, b.sy, b.sx))); cm.instanceMatrix.needsUpdate = true; swaying.current = -1; return }
     // a quick shiver that dies away: tilt about the crown's base, so the top moves and the bottom stays on the trunk
     const amp = 0.16 * (1 - u), a1 = Math.sin(u * 38) * amp, a2 = Math.cos(u * 31) * amp * 0.7
@@ -227,6 +271,7 @@ function TreeKindMesh({ trees, kind, focus, off }: { trees: Tree[]; kind: TreeKi
   // A prune (frev) or a new tile re-lays at once; walking re-lays from useFrame.
   useEffect(() => { laidAt.current = null }, [trees, frev, L])
   if (trees.length === 0) return null
+  if (model && mgeo && mmat) return <instancedMesh name={`node-tree-${kind}`} frustumCulled={false} ref={crown} args={[mgeo, mmat, trees.length]} />
   // frustumCulled off: an InstancedMesh is culled by its base geometry's bounds at the origin (see open/hillside/page.tsx)
   return (
     <>
