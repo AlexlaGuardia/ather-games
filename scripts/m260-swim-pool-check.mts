@@ -68,7 +68,7 @@ try {
   const lv: string[] = []
   for (const want of ['2.5', '-1.5']) {
     const inp = await o.$('[data-testid="water-level"] input')
-    await inp!.click({ clickCount: 3 }); await o.keyboard.press('Backspace'); await o.keyboard.type(want); await sleep(300)
+    await inp!.click(); await inp!.evaluate((e: any) => e.select()); await o.keyboard.press('Backspace'); await o.keyboard.type(want)   // select(): a triple-click left '2.' behind; await sleep(300)
     const shown = await o.$eval('[data-testid="water-level"] input', (e: any) => e.value)
     await o.mouse.move(cv.x + cv.width / 2, cv.y + cv.height / 2); await o.mouse.move(cv.x + cv.width / 2 + 2, cv.y + cv.height / 2 + 2); await sleep(300)
     const tag = await o.$eval('[data-testid="water-level-tag"]', e => e.textContent ?? '').catch(() => '')
