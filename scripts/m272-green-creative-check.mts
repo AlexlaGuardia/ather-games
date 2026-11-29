@@ -117,17 +117,28 @@ try {
   console.log('  keeper scenery', JSON.stringify(sc), 'green-edits served', served)
   const ids = placed.map(p => p.id)
   ok(sc && ids.every(id => sc.items.some((i: any) => i.id === id && Number.isFinite(i.y))) && sc.drawn > 0, `keeper (390): home draws both published Green pieces (${sc?.items.map((i: any) => i.k + '@y' + i.y).join(', ')})`)
-  // stand 4 m beyond the tree (face 13), facing the gate, and walk at it: the trunk stops the keeper short of face 9
-  const yaw = Math.atan2(-(GATE.x - TREE.x), -(GATE.z - TREE.z)), start = onGreen(0, 13)
-  await g.evaluate((x: number, z: number, y: number) => (window as W).__ather.tp(x, z, y), start.x, start.z, yaw); await sleep(2500)
-  const s0 = await g.evaluate(() => { const s = (window as W).__ather.state(); return { x: s.px, z: s.pz } })
-  await g.screenshot({ path: `${out}/d-keeper-green-390.png` as `${string}.png` })
-  await g.keyboard.down('KeyW'); await sleep(3500); await g.keyboard.up('KeyW'); await sleep(800)
-  const s1 = await g.evaluate(() => { const s = (window as W).__ather.state(); return { x: s.px, z: s.pz } })
-  const faceOf = (p: { x: number; z: number }) => Math.hypot(p.x - GATE.x, p.z - GATE.z)
-  const moved = Math.hypot(s1.x - s0.x, s1.z - s0.z), f1 = faceOf(s1)
-  console.log(`  walk: from ${faceOf(s0).toFixed(2)} m to ${f1.toFixed(2)} m off the gate (moved ${moved.toFixed(2)} m)`)
-  ok(moved > 1.5 && f1 > 9.2, `keeper (390): walking at the Pearlwood stops at its trunk (${moved.toFixed(1)} m walked, stands ${f1.toFixed(2)} m off the gate, the trunk at 9)`)
+  // stand 4 m beyond the tree (face 13), facing the gate, and walk at it until the keeper stops; then the SAME walk 4 m to the side
+  // (nothing solid on that line) as the control: it must get past face 9, the walk at the tree must not (swiftshader frames are slow,
+  // so the walk is held in 1 s steps until it stalls or crosses, up to 30 s)
+  const faceOf = (p: { x: number; z: number }) => Math.hypot(p.x - GATE.x, p.z - GATE.z) * Math.sign((p.x - GATE.x) * (TREE.x - GATE.x) + (p.z - GATE.z) * (TREE.z - GATE.z))
+  const pos = () => g.evaluate(() => { const s = (window as W).__ather.state(); return { x: s.px as number, z: s.pz as number } })
+  const walkFrom = async (side: number) => {
+    const st = onGreen(side, 13), tgt = onGreen(side, 0), yaw = Math.atan2(-(tgt.x - st.x), -(tgt.z - st.z))
+    await g.evaluate((x: number, z: number, y: number) => (window as W).__ather.tp(x, z, y), st.x, st.z, yaw); await sleep(2500)
+    const s0 = await pos(); let last = s0, still = 0
+    for (let t = 0; t < 30 && still < 3; t++) {
+      await g.keyboard.down('KeyW'); await sleep(1000); await g.keyboard.up('KeyW'); await sleep(200)
+      const p = await pos(); if (Math.hypot(p.x - last.x, p.z - last.z) < 0.05) still++; else still = 0; last = p
+      if (Math.abs(faceOf(p)) < 7) break
+    }
+    return { moved: Math.hypot(last.x - s0.x, last.z - s0.z), face: faceOf(last) }
+  }
+  const ctl = await walkFrom(-4)
+  console.log(`  control (side -4, nothing solid): walked ${ctl.moved.toFixed(2)} m, stands at face ${ctl.face.toFixed(2)}`)
+  ok(ctl.face < 9, `keeper (390): control walk on an open line passes face 9 (${ctl.face.toFixed(2)})`)
+  const hit = await walkFrom(0)
+  console.log(`  at the tree (side 0): walked ${hit.moved.toFixed(2)} m, stands at face ${hit.face.toFixed(2)}`)
+  ok(hit.moved > 2.5 && hit.face > 9.2, `keeper (390): walking at the Pearlwood stops at its trunk (${hit.moved.toFixed(1)} m walked, stands at face ${hit.face.toFixed(2)}, the trunk at 9)`)
   await g.screenshot({ path: `${out}/e-keeper-at-trunk-390.png` as `${string}.png` })
   await g.close()
 } catch (e) { ok(false, `keeper crashed: ${String(e).slice(0, 300)}`) }
