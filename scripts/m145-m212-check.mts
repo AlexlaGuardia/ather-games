@@ -173,6 +173,9 @@ try {
     // the next stop: the '!' moves again
     ok(await k.friend(TOUR[0]), `${T}: ${TOUR[0]} heard`)
     await k.step(`${T} A ${TOUR[1]}`, L(`quest.b1.step.${TOUR[1]}`), 1, 1)
+    // M251 s2 (17bccc5c): Bonn's pruner lights the dial = director beat 8, where the '!' waits (one guide per beat). Press the dial as a keeper
+    // would (the save's dial 'done', m194-tool-beat-check owns the dial itself) so the next beat, the tour's next stop, is current.
+    await p.evaluate(() => { const t = JSON.parse(localStorage.getItem('open.tutorial.v1') ?? 'null'); if (t && t.dial !== 'done') { t.dial = 'done'; localStorage.setItem('open.tutorial.v1', JSON.stringify(t)); window.dispatchEvent(new Event('ather-tutorial')) } })
     const j3 = await k.journal(); ok(await poll(async () => d2(await bang(k), j3.fs.where) < 0.5, 6000), `${T}: the '!' moved on to ${TOUR[1]}`)
     await p.browserContext().close()
     // ── D: a veteran ──
