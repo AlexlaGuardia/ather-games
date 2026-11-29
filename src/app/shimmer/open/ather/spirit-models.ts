@@ -124,8 +124,11 @@ const HOVARI_TROT: Partial<TrotDials> = {
   glance: 0.08, glanceHold: [0.3, 0.7], glanceMax: 0.85,
   happyHops: 4, happyHop: 0.22, happyH: 0.06, happyWig: 0.1,
 }
-/** the Hovari glb: one unit = 0.219 m (docs/looks/hovari-2026-11-24 v2: beak tip to tail tip 0.300 m = canon's ~0.30 long) */
-export const HOVARI_UNIT = 0.219
+/** the Hovari glb unit her line was TUNED on: 0.219 m (docs/looks/hovari-2026-11-24 v2: beak tip to tail tip 0.300 m) */
+export const HOVARI_TUNED_UNIT = 0.219
+/** M249 s4: the Hovari glb, one unit in metres, from her GROWN length (canon re-ruled ~0.53 m long, athernyx fa70790): beak tip to
+ *  tail tip = GROWN.hummingbird.length. Her forms keep the size they were tuned at (formAnchor), on HOVARI_TUNED_UNIT. */
+export const HOVARI_UNIT = GROWN.hummingbird.length! * (HOVARI_TUNED_UNIT / 0.300)
 
 export const SPIRIT_MODELS: Partial<Record<Species, SpiritLook>> = {
   // Vulnyx: grown 0.70 m (shipped M102/M107 at 0.55), gold; tail out along +x, swings in z; ear flick; trot = TROT's
@@ -172,7 +175,7 @@ export const SPIRIT_MODELS: Partial<Record<Species, SpiritLook>> = {
     sway: { along: 'z', sign: -1, from: 2, to: 3, dir: 'x', amp: 0, ampRun: 0, hz: 1, hzRun: 1, lag: 0 },
     trot: DEWBEAR_TROT,
   },
-  // Hovari: 0.30 m beak to tail (GROWN length); the v2 proof's tints (emissive 0.14, hull 0.50); the wing blur `shimmer` glows.
+  // Hovari: GROWN length beak to tail (0.53 m since the M249 s4 re-rule; 0.30 m before); the v2 proof's tints (emissive 0.14, hull 0.50); the wing blur `shimmer` glows.
   hummingbird: {
     name: 'hovari', url: '/open/spirits/hovari.glb', h: HOVARI_UNIT,
     skin: { emissive: '#6bf2db', emissiveI: 0.14 }, hull: { color: '#adfff0', opacity: 0.50 },
@@ -224,10 +227,12 @@ export const DEWBEAR_RIG: RigLook = {
   glbLen: 1.58, pivot: { x: 0, z: 0 }, clipV: { walk: 1.0 / 0.5, run: 2.8 / 0.5 }, runAt: [1.0, 0.85], hull: 0.024,
   neck: 'b_neck', head: 'b_head', lie: true, cadence: 15, avatar: { z: 0, far: 1.3 },
 }
+// M249 s4: the rig is in glb UNITS (the clips hang her ~4 units up), so it reads the unit it was tuned on: the 0.53 m Hovari
+// hangs 0.53 / 0.30 as high as the 0.30 m one did (her clips, scaled with her)
 export const HOVARI_RIG: RigLook = {
-  glbLen: 1.09, pivot: { x: 0, z: 0 }, clipV: { walk: 0.8 / HOVARI_UNIT, run: 4.0 / HOVARI_UNIT }, runAt: [1.4, 1.1], hull: 0.030,
+  glbLen: 1.09, pivot: { x: 0, z: 0 }, clipV: { walk: 0.8 / HOVARI_TUNED_UNIT, run: 4.0 / HOVARI_TUNED_UNIT }, runAt: [1.4, 1.1], hull: 0.030,
   neck: 'b_neck', head: 'b_head', lie: true,
-  hover: { flap: [1.0, 1.25], low: 0.874 / HOVARI_UNIT, top: 1.16 / HOVARI_UNIT },
+  hover: { flap: [1.0, 1.25], low: 0.874 / HOVARI_TUNED_UNIT, top: 1.16 / HOVARI_TUNED_UNIT },
   cull: { c: [0, 4.4, 0.07], r: 1.3, min: [-0.95, 3.4, -0.9], max: [0.95, 5.4, 1.05] },
   avatar: { z: 0.07, far: 1.6, y: 4.0 },
 }
@@ -960,7 +965,7 @@ export const TIDE_AWAKENED: Readonly<Record<string, SpiritLook>> = {
 // Lumaris's energy trail, Sylun's ghost wings (she hangs upside down: the rig turns her body over). low / top / cull = her metrics (glb units).
 export const LUMARI_AW_GROW: Readonly<Record<string, number>> = { lumarkor: 4.9, lumarelle: 4.6, lumaris: 4.4, sylun: 4.7 }
 const lumariAw = (name: string, aura: string, glbLen: number, low: number, top: number, cull: Cull): SpiritLook => {
-  const b = SECOND_FORMS.hummingbird!.mana!, base = SPIRIT_RIGS.hummingbird!, h = base.h * LUMARI_AW_GROW[name]
+  const b = SECOND_FORMS.hummingbird!.mana!, base = SPIRIT_RIGS.hummingbird!, h = base.h * formAnchor('hummingbird') * LUMARI_AW_GROW[name]
   return { ...b, name, url: `/open/spirits/${name}-rigged.glb`, h, trot: grownTrot(base.trot, base.h, h), rig: { ...b.rig!, glbLen, hover: { ...b.rig!.hover!, low, top }, cull },
     glow: { part: 'aura', emissive: aura, lo: 0.45, hi: 0.9, hz: 0.4, energy: true } }
 }
@@ -976,7 +981,7 @@ export const LUMARI_AWAKENED: Readonly<Record<string, SpiritLook>> = {
 // nose-down through it: the rig pitches her body), Fulvex's two ghost after-images, Voltareth's drifting sparks. low / top / cull = her metrics (glb).
 export const VOLTARI_AW_GROW: Readonly<Record<string, number>> = { voltarok: 4.9, voltarelle: 4.6, fulvex: 4.4, voltareth: 4.5 }
 const voltariAw = (name: string, aura: string, glbLen: number, low: number, top: number, cull: Cull): SpiritLook => {
-  const b = SECOND_FORMS.hummingbird!.storm!, base = SPIRIT_RIGS.hummingbird!, h = base.h * VOLTARI_AW_GROW[name]
+  const b = SECOND_FORMS.hummingbird!.storm!, base = SPIRIT_RIGS.hummingbird!, h = base.h * formAnchor('hummingbird') * VOLTARI_AW_GROW[name]
   return { ...b, name, url: `/open/spirits/${name}-rigged.glb`, h, trot: grownTrot(base.trot, base.h, h), rig: { ...b.rig!, glbLen, hover: { ...b.rig!.hover!, low, top }, cull },
     glow: { part: 'aura', emissive: aura, lo: 0.45, hi: 0.9, hz: 0.4, energy: true } }
 }
@@ -992,7 +997,7 @@ export const VOLTARI_AWAKENED: Readonly<Record<string, SpiritLook>> = {
 // crystals, Obsidis's prism wings (on the wing bones), Obsidmyr's floating gem crown. Geothar / Obsidaya / Obsidmyr's art stands or sits: they hover here.
 export const OBSIDARI_AW_GROW: Readonly<Record<string, number>> = { geothar: 4.9, obsidaya: 4.6, obsidis: 4.4, obsidmyr: 4.5 }
 const obsidariAw = (name: string, aura: string, glbLen: number, low: number, top: number, cull: Cull): SpiritLook => {
-  const b = SECOND_FORMS.hummingbird!.earth!, base = SPIRIT_RIGS.hummingbird!, h = base.h * OBSIDARI_AW_GROW[name]
+  const b = SECOND_FORMS.hummingbird!.earth!, base = SPIRIT_RIGS.hummingbird!, h = base.h * formAnchor('hummingbird') * OBSIDARI_AW_GROW[name]
   return { ...b, name, url: `/open/spirits/${name}-rigged.glb`, h, trot: grownTrot(base.trot, base.h, h), rig: { ...b.rig!, glbLen, hover: { ...b.rig!.hover!, low, top }, cull },
     glow: { part: 'aura', emissive: aura, lo: 0.45, hi: 0.9, hz: 0.4, energy: true } }
 }
@@ -1008,7 +1013,7 @@ export const OBSIDARI_AWAKENED: Readonly<Record<string, SpiritLook>> = {
 // droplets + swirl trails, Tidareth's drips + ripple rings. Tidarok / Tidareth's art stands: they hover here.
 export const TIDARI_AW_GROW: Readonly<Record<string, number>> = { tidarok: 4.9, nimbelle: 4.6, tidarvex: 4.4, tidareth: 4.5 }
 const tidariAw = (name: string, aura: string, glbLen: number, low: number, top: number, cull: Cull): SpiritLook => {
-  const b = SECOND_FORMS.hummingbird!.water!, base = SPIRIT_RIGS.hummingbird!, h = base.h * TIDARI_AW_GROW[name]
+  const b = SECOND_FORMS.hummingbird!.water!, base = SPIRIT_RIGS.hummingbird!, h = base.h * formAnchor('hummingbird') * TIDARI_AW_GROW[name]
   return { ...b, name, url: `/open/spirits/${name}-rigged.glb`, h, trot: grownTrot(base.trot, base.h, h), rig: { ...b.rig!, glbLen, hover: { ...b.rig!.hover!, low, top }, cull },
     glow: { part: 'aura', emissive: aura, lo: 0.45, hi: 0.9, hz: 0.4, energy: true } }
 }
