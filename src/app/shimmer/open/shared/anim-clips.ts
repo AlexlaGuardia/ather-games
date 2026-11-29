@@ -108,6 +108,16 @@ export const clipU = (c: Pick<AnimClip, 'dur' | 'loop'>, time: number) => { cons
 const BUNDLED = cleanClips(SAVED)
 /** a saved clip for a rig, or null */
 export const savedClip = (rig: string, clip: string): AnimClip | null => BUNDLED[clipKey(rig, clip)] ?? null
+/** BETA M296 s2: a glb's rig name, as the editor lists it ('spirit:vulnyx-rigged' for /open/spirits/vulnyx-rigged.glb) */
+export const glbRig = (kind: 'spirit' | 'manamal', url: string) => `${kind}:${(url.split('/').pop() ?? '').replace(/\.glb$/i, '')}`
+/** BETA M296 s2: the saved OFFSET clips that layer on a glb's own clips, by glb clip name: a clip saved under the glb clip's own name
+ *  (`spirit:vulnyx-rigged/idle`) whose base is that clip (or unset). A clip saved under a NEW name is not played in place of any glb
+ *  clip. Only clips with at least one track come back; none at all = null (the model then does no offset work per frame). */
+export function savedOffsets(rig: string, glbClips: readonly string[], clips: Record<string, AnimClip> = BUNDLED): Record<string, AnimClip> | null {
+  const out: Record<string, AnimClip> = {}
+  for (const n of glbClips) { const c = clips[clipKey(rig, n)]; if (c && (c.base ?? n) === n && Object.keys(c.tracks).length) out[n] = c }
+  return Object.keys(out).length ? out : null
+}
 /** THE KEEPER'S CLIP: Alex's saved one if he saved it, else the M295 placeholder (keeper-clips.ts applies the saved json over
  *  KEEPER_CLIPS at load, so stepPlayer / sampleClip already play it; this is the same lookup for anyone reading a clip by id). */
 export const keeperClip = (id: ClipId): KeeperClip => KEEPER_CLIPS[id]

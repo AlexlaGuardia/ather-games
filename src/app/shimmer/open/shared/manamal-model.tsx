@@ -16,6 +16,8 @@ import { useOwnerFlag } from '../ather/use-owner-flag'
 import { manamalClip, type ManamalClip, type ManamalModelSpec, type ManamalModelId } from './manamal-models'
 export { MANAMAL_MODELS, MANAMAL_PUBLIC, manamalModel } from './manamal-models'
 import { MANAMAL_PUBLIC, manamalModel } from './manamal-models'
+import { glbRig } from './anim-clips'
+import { makeClipOffsets } from './anim-offsets'   // M296 s2: the animation editor's saved clips layer on the glb's
 
 /** read-only probe for the checks: the Mana'mal models mounted now, by id, and the clip each plays */
 type MmProbe = { mounted: Record<string, number>; clips: Record<string, string> }
@@ -33,7 +35,7 @@ const lin = (geo: THREE.BufferGeometry) => {
 export function ManamalModel({ spec, clip, tag, flip }: { spec: ManamalModelSpec; clip?: ManamalClip; tag: string; /** the companion's nose is -z (the glb's is +z) */ flip?: boolean }) {
   const gltf = useGLTF(spec.url)
   const g = useRef<THREE.Group>(null)
-  const { obj, mixer, actions } = useMemo(() => {
+  const { obj, mixer, actions, off, actList } = useMemo(() => {
     const obj = clone(gltf.scene)
     const skin = new THREE.MeshToonMaterial({ vertexColors: true, emissive: new THREE.Color(spec.emissive), emissiveIntensity: spec.emissiveI })
     const eye = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })
@@ -44,10 +46,13 @@ export function ManamalModel({ spec, clip, tag, flip }: { spec: ManamalModelSpec
     })
     const mixer = new THREE.AnimationMixer(obj), actions: Record<string, THREE.AnimationAction> = {}
     for (const a of gltf.animations) actions[a.name] = mixer.clipAction(a)
-    return { obj, mixer, actions }
+    // M296 s2: offsets saved for this glb's clips, bound to this copy's bones once (null = none saved: nothing per frame)
+    const off = makeClipOffsets(glbRig('manamal', spec.url), Object.keys(actions), n => obj.getObjectByName(n)), actList = Object.entries(actions)
+    return { obj, mixer, actions, off, actList }
   }, [gltf, spec])
   const cur = useRef<string>('')
   useEffect(() => { const p = probe(); p.mounted[tag] = (p.mounted[tag] ?? 0) + 1; return () => { p.mounted[tag] = Math.max(0, (p.mounted[tag] ?? 1) - 1); delete p.clips[tag]; mixer.stopAllAction() } }, [tag, mixer])
+  useEffect(() => { off?.revive(); return () => off?.dispose() }, [off])
   useFrame((_, dt) => {
     const u = g.current?.parent?.userData ?? {}
     // M273 s3: the parent may ask for a named clip outside MANAMAL_CLIPS (userData.clip, e.g. Sporeling's 'dance' at the alchemy
@@ -63,7 +68,7 @@ export function ManamalModel({ spec, clip, tag, flip }: { spec: ManamalModelSpec
     }
     const a = actions[name]
     if (a) a.timeScale = clip || name === asked ? 1 : name === 'walk' ? Math.max(0.6, (Number(u.speed) || 0) / spec.walkV) : name === 'run' ? Math.max(0.6, (Number(u.speed) || 0) / spec.runV) : 1
-    mixer.update(Math.min(0.05, dt))
+    off?.before(); mixer.update(Math.min(0.05, dt)); off?.after(actList)
   })
   return <group ref={g} scale={spec.h} rotation-y={flip ? Math.PI : 0}><primitive object={obj} /></group>
 }

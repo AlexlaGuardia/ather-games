@@ -12,6 +12,7 @@ import * as THREE from 'three'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { hullPush, makeRigBody, type RigBody } from './spirit-rig-body'
 import type { RigLook } from './spirit-rig'
+import { glbRig } from '../shared/anim-clips'
 import { DEWBEAR_URL, SPIRIT_RAMP, BLUE_AT, BLUE_COLOR } from './blue-look'
 import { BLUE_H } from './glade-blue'
 import { fromShore } from './moonwell'
@@ -64,7 +65,7 @@ function Bears({ bench, loaded, keeper }: Props) {
     const skins = YOUNG_TINTS.slice(0, YOUNG_N).map(t => new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: rampTex(), color: t, emissive: t, emissiveIntensity: 0.08 }))
     const bodies: RigBody[] = [], holders: THREE.Group[] = [], tumblers: THREE.Group[] = []
     skins.forEach((skin, i) => {
-      const b = makeRigBody({ scene, animations: gltf.animations }, RIG, { skin, glow: null, halo, eye })
+      const b = makeRigBody({ scene, animations: gltf.animations }, RIG, { skin, glow: null, halo, eye }, undefined, glbRig('spirit', DEWBEAR_URL))   // M296 s2
       const holder = new THREE.Group(), tum = new THREE.Group(), inner = new THREE.Group()
       holder.scale.setScalar(YOUNG_H); tum.position.y = 0.45; inner.position.y = -0.45   // the tumble turns about her middle
       inner.add(b.root); tum.add(inner); holder.add(tum); holder.userData = { youngDewbear: i }

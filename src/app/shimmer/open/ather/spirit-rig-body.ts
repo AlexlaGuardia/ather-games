@@ -3,6 +3,7 @@
 import * as THREE from 'three'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { flapCycles } from './spirit-fly'   // M173
+import { makeClipOffsets } from '../shared/anim-offsets'   // M296 s2: the animation editor's saved clips
 import { RIG_CLIPS, STAND, fadeWeights, gaitCycles, strideLen, type RigClip, type RigLook } from './spirit-rig'
 
 export type RigMats = { skin: THREE.Material; glow: THREE.Material | null; halo: THREE.Material; eye: THREE.Material; /** M250: the glow part's outline (null = none: energy has no solid edge); default halo */ glowHalo?: THREE.Material | null }
@@ -71,7 +72,7 @@ export function hullPush(m: THREE.Material, width: number) {
 }
 
 export type RigBody = ReturnType<typeof makeRigBody>
-export function makeRigBody(gltf: RigGltf, rig: RigLook, mats: RigMats, glowPart?: string) {
+export function makeRigBody(gltf: RigGltf, rig: RigLook, mats: RigMats, glowPart?: string, /** M296 s2: her rig name ('spirit:vulnyx-rigged'): her saved offset clips play on her own */ animRig?: string) {
   const { geos, ext, low } = prepare(gltf.scene, glowPart)
   const src = clone(gltf.scene), b0 = src.getObjectByName('body') as THREE.SkinnedMesh
   const bones = b0.skeleton.bones, skeleton = new THREE.Skeleton(bones, b0.skeleton.boneInverses.map(m => m.clone()))
@@ -91,6 +92,8 @@ export function makeRigBody(gltf: RigGltf, rig: RigLook, mats: RigMats, glowPart
   const has = RIG_CLIPS.filter(c => gltf.animations.some(x => x.name === c))
   for (const c of has) { const a = mixer.clipAction(gltf.animations.find(x => x.name === c)!); a.play(); a.setEffectiveWeight(c === 'idle' ? 1 : 0); act[c] = a }
   act.walk.timeScale = act.run.timeScale = 0   // their time is set by the ground she covers
+  // M296 s2: the clips saved for her rig in the animation editor, bound to her bones once (null = none saved: no work per frame)
+  const off = animRig ? makeClipOffsets(animRig, has, n => bones.find(b => b.name === n)) : null, actList = Object.entries(act)
   const neck = bones.find(b => b.name === rig.neck)!, head = bones.find(b => b.name === rig.head)!, nq = neck.quaternion.clone(), hq = head.quaternion.clone()
   const q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), v = new THREE.Vector3()
   let w: Record<RigClip, number> = { ...STAND }, phase = 0, want: RigClip = 'idle', rate = 0, capped = false, dead = false, lift = 0
@@ -111,8 +114,10 @@ export function makeRigBody(gltf: RigGltf, rig: RigLook, mats: RigMats, glowPart
       for (const c of has) { const on = w[c] > 0; act[c].enabled = on; act[c].setEffectiveWeight(w[c]) }
       act.walk.time = phase * act.walk.getClip().duration; act.run.time = phase * act.run.getClip().duration
       neck.quaternion.copy(nq); head.quaternion.copy(hq)   // the mixer writes a bone only when its track changed: take last frame's turn off first
+      off?.before()
       mixer.update(dt)
       nq.copy(neck.quaternion); hq.copy(head.quaternion)
+      off?.after(actList)
       if (Math.abs(o.look) + Math.abs(o.sniff) + Math.abs(o.tilt) > 1e-3) {
         neck.quaternion.multiply(q.setFromEuler(e.set(0.3 * o.sniff, 0.45 * o.look, 0)))
         head.quaternion.multiply(q.setFromEuler(e.set(0.3 * o.sniff, 0.4 * o.look, 0.38 * o.tilt)))
@@ -138,7 +143,7 @@ export function makeRigBody(gltf: RigGltf, rig: RigLook, mats: RigMats, glowPart
     at(part: string, i: number, out: THREE.Vector3) { const m = meshes[part]; out.fromBufferAttribute(m.geometry.getAttribute('position') as THREE.BufferAttribute, i); m.applyBoneTransform(i, out); return out.applyMatrix4(m.matrixWorld) },
     dispose() {
       if (dead) return; dead = true
-      mixer.stopAllAction(); mixer.uncacheRoot(root); skeleton.dispose(); root.removeFromParent()
+      off?.dispose(); mixer.stopAllAction(); mixer.uncacheRoot(root); skeleton.dispose(); root.removeFromParent()
       rigCount.live--; rigCount.disposed++
     },
   }

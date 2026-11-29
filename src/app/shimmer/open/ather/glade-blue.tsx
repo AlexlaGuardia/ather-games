@@ -11,6 +11,7 @@ import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { hullPush, makeRigBody, type RigBody } from './spirit-rig-body'
 import type { RigLook } from './spirit-rig'
 import { GROWN } from '../../sprites/creature-size'
+import { glbRig } from '../shared/anim-clips'
 import { BLUE_HULL, BLUE_SKIN, DEWBEAR_URL, SPIRIT_RAMP, blueTint } from './blue-look'
 
 export const BLUE_H = GROWN['water-bear'].height
@@ -35,7 +36,7 @@ function BlueBody({ clip = 'idle' }: { clip?: 'idle' | 'lie' | 'sit' }) {
     const halo = new THREE.MeshBasicMaterial({ color: BLUE_HULL.color, transparent: true, opacity: BLUE_HULL.opacity, side: THREE.BackSide, depthWrite: false, toneMapped: false })
     const eye = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })
     hullPush(halo, RIG.hull)
-    const b = makeRigBody({ scene, animations: gltf.animations }, RIG, { skin, glow: null, halo, eye })
+    const b = makeRigBody({ scene, animations: gltf.animations }, RIG, { skin, glow: null, halo, eye }, undefined, glbRig('spirit', DEWBEAR_URL))   // M296 s2
     body.current = b; g.current?.add(b.root)
     return () => { body.current = null; b.dispose(); for (const m of [skin, halo, eye]) m.dispose() }
   }, [scene, gltf])
