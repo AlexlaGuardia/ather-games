@@ -55,6 +55,7 @@ const page = async (tag: string, met: string[], works: string) => {
   }, JSON.stringify({ active: null, met, sentHome: true }), works, RUNS)
   await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
   await dismissStartCard(p, 90000)
+  if (!desk) { await p.touchscreen.tap(195, 844 - 200); await sleep(600) }   // past the touch intro (plot-brew-check / lift-phone-check)
   await p.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__manamal, { timeout: 180000, polling: 1000 }); await sleep(4000)
   return p
 }
@@ -100,6 +101,7 @@ const tap = async (p: Page, sel: string) => { const b = await p.evaluate((s: str
     if (await isPhone(p)) { if (await poll(() => p.evaluate(() => !!document.querySelector('[data-touch="use"][data-touch-near]')), 6000)) await tap(p, '[data-touch="use"][data-touch-near]') }
     else await p.keyboard.press('e')
     opened = await poll(async () => !!(await p.$('[data-panel="alchemy"]')), 8000)
+    if (!opened) console.log('   (try', i, JSON.stringify(await p.evaluate(() => { const g = (window as any).__ather, s = g.state(); return { px: s.px ?? s.x, pz: s.pz ?? s.z, yaw: s.yaw, near: g.near?.() ?? null, panel: g.panel?.() ?? null, chips: [...document.querySelectorAll('[data-touch]')].map(e => e.getAttribute('data-touch') + (e.hasAttribute('data-touch-near') ? '*' : '')) } })), ')')
   }
   ok(opened, 'A. E at the Desk still opens it')
   const bottles = async () => p.evaluate(() => { let n = 0; for (const s of JSON.parse(localStorage.getItem('open.inv.v1') ?? 'null')?.slots ?? []) if (s?.id?.startsWith('potion:health:')) n += s.n; return n })
