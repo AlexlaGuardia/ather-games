@@ -85,8 +85,18 @@ for (const [i, s] of spots.entries()) {
   const built = up && (await openCard('rinnshop')) && (await click('[data-build-card="rinnshop"] [data-act="build"] button')); await sleep(1200)
   await p.evaluate((x, z) => (window as any).__build.to(x, z), s.x, s.z); await sleep(2500)
   const mid = await p.evaluate(() => { const r = document.querySelector('canvas')!.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })
+  // the ghost follows the pointer's ray to the ground: find the screen point whose ground point is the spot (a coarse grid, then the best)
+  let best = { x: mid.x, y: mid.y, d: Infinity }
+  for (let gy = 260; gy <= 700; gy += 40) for (let gx = 40; gx <= 350; gx += 40) {
+    await p.mouse.move(gx, gy); await sleep(120)
+    const q = await p.evaluate(() => (window as any).__build.point()) as { x: number; z: number } | null
+    if (q) { const d = Math.hypot(q.x - s.x, q.z - s.z); if (d < best.d) best = { x: gx, y: gy, d } }
+  }
+  mid.x = best.x; mid.y = best.y
   await p.mouse.move(mid.x - 3, mid.y); await sleep(300); await p.mouse.move(mid.x, mid.y); await sleep(800)
+  await shot(`m276-0-aim-${i}`)
   await p.mouse.click(mid.x, mid.y); await sleep(1500)
+  await shot(`m276-0-after-${i}`)
   const after = await rinnshops()
   ok(!!built && after === before + 1, `Rinnshop #${before + 1} placed at (${s.x}, ${s.z}) through the table (${before} -> ${after})`)
   if (i === 0) {
@@ -97,11 +107,14 @@ for (const [i, s] of spots.entries()) {
   }
 }
 ok(await rinnshops() === ROOMS_PER_KIND, `${ROOMS_PER_KIND} Rinnshops stand (${await rinnshops()})`)
-await openCard('rinnshop')
-const card = await p.evaluate(() => ({ state: document.querySelector('[data-pick="rinnshop"]')?.getAttribute('data-state'), build: !!document.querySelector('[data-build-card="rinnshop"] [data-act="build"]'), text: document.querySelector('[data-build-card="rinnshop"]')?.textContent ?? '' }))
-await shot('m276-1-full-card')
+// the catalog strip carries each room's state (it closes when a card is picked, so read it first)
+await click('[data-act="wall-catalog"]'); await sleep(600)
+const strip = await p.evaluate(() => ({ r: document.querySelector('[data-pick="rinnshop"]')?.getAttribute('data-state'), f: document.querySelector('[data-pick="farm"]')?.getAttribute('data-state') }))
+await click('[data-pick="rinnshop"]'); await sleep(500)
+const card = await p.evaluate(() => ({ state: '', build: !!document.querySelector('[data-build-card="rinnshop"] [data-act="build"] button:not([disabled])'), text: document.querySelector('[data-build-card="rinnshop"]')?.textContent ?? '' }))
+await shot('m276-1-full-card'); card.state = strip.r ?? ''
 ok(card.state === 'full' && !card.build && /That is all a plot holds/.test(card.text), `the 6th is refused: card ${card.state}, Build button ${card.build ? 'shown' : 'gone'}`)
-const farmCard = await p.evaluate(() => document.querySelector('[data-pick="farm"]')?.getAttribute('data-state'))
+const farmCard = strip.f
 ok(!!farmCard && farmCard !== 'full', `the cap is per kind: the Farm card is ${farmCard}`)
 await p.keyboard.press('Escape'); await sleep(600); await click('[data-act="land"]'); await sleep(1500)
 await p.evaluate((x, z) => (window as any).__ather.tp(x, z, Math.PI), spots[0].x, spots[0].z + 14); await sleep(1500); await shot('m276-2-rooms')
