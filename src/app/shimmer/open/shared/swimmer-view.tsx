@@ -30,6 +30,11 @@ export function SwimmerView({ def, at }: { def: MutableRefObject<SwimmerDef | nu
   const d = activeSwimmer(swimmerPick(), metCompanions().map(c => c.id), { owner }, openLevel('rinning'))
   def.current = d
   useEffect(() => () => { def.current = null }, [def])
+  useFrame(() => {   // the probe's pace readout runs with or without a swimmer (no swimmer = the bob)
+    const k = at.current, pr = probe(); if (!k || !pr) return
+    const sp = Math.hypot(k.vx, k.vz); pr.held = k.held
+    if (k.held) pr.heldMax = Math.max(pr.heldMax, sp); else if (k.swimming) pr.bobMax = Math.max(pr.bobMax, sp)
+  })
   const pr = probe()
   if (pr) { pr.pick = swimmerPick(); pr.active = d?.id ?? null; pr.how = d?.how ?? null }
   return d ? <Swimmer key={d.id} d={d} at={at} /> : null
@@ -45,7 +50,6 @@ function Swimmer({ d, at }: { d: SwimmerDef; at: MutableRefObject<SwimAt | null>
   useFrame((_, dtRaw) => {
     const grp = g.current, bg = body.current, k = at.current, pr = probe(); if (!grp || !bg) return
     const sp = k ? Math.hypot(k.vx, k.vz) : 0
-    if (pr && k) { pr.held = k.held; if (k.held) pr.heldMax = Math.max(pr.heldMax, sp); else if (k.swimming) pr.bobMax = Math.max(pr.bobMax, sp) }
     if (!k || !k.held) { grp.visible = false; rope.visible = false; if (pr) { pr.shown = false; pr.rope = false }; return }
     const dt = Math.min(0.05, dtRaw), want = swimmerPose(d, { x: k.x, y: k.y, z: k.z, heading: swimHeading(k.vx, k.vz, k.yaw), top: k.top })
     if (!grp.visible) { grp.position.set(want.x, want.y, want.z); grp.rotation.y = want.yaw }   // it appears in place, never swims in from afar

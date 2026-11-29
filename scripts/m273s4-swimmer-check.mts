@@ -22,7 +22,8 @@ const ok = (c: boolean, m: string) => { console.log(c ? '  ok  ' : '  FAIL', m);
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const poll = async (fn: () => Promise<boolean>, ms = 90000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await sleep(700) } return false }
 const SWIM_PACE = 3.4   // locomotion SWIM_SPEED: the bob
-// a meadow shore with DEEP sea 6-14 m off it (feet >= 3 m under the top: she swims, never wades)
+// a meadow shore with the sea's full depth 10-22 m off it (the Wilds' sea floor sits at -1.2 under a 0 top: standing there her chest
+// is under, so she swims; first-wilds has nothing deeper)
 const D = 'public/open/wilds/', bin = rf(D + 'first-wilds.bin'), bio = rf(D + 'first-wilds.biome')
 const W = parseWilds(JSON.parse(rf(D + 'first-wilds.json', 'utf8')) as WildsMeta, new Int16Array(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength)), new Uint8Array(bio))
 let LAND: { x: number; z: number } | null = null, SEA: { x: number; z: number; yaw: number }[] = []
@@ -31,7 +32,7 @@ for (let z = -400; z < 400 && !LAND; z += 6) for (let x = -400; x < 400 && !LAND
   for (let a = 0; a < 8 && !LAND; a++) {
     const dx = Math.cos(a * Math.PI / 4), dz = Math.sin(a * Math.PI / 4)
     const pts = [10, 14, 18, 22].map(r => ({ x: x + dx * r, z: z + dz * r, yaw: Math.atan2(dx, dz) }))   // facing back to the shore
-    if (pts.every(q => W.biomeAt(q.x, q.z) === BIOME.water && W.heightAt(q.x, q.z) < -3)) { LAND = { x, z }; SEA = pts }
+    if (pts.every(q => W.biomeAt(q.x, q.z) === BIOME.water && W.heightAt(q.x, q.z) < -1.1)) { LAND = { x, z }; SEA = pts }
   }
 }
 if (!LAND) { console.log('no deep shore found'); process.exit(1) }
@@ -88,7 +89,7 @@ const swimFor = async (p: Page, ms: number) => {
 // ── A: no swimmer: she bobs
 {
   const p = await page('A', [], null, 10)
-  ok(await intoWater(p, 'swimming'), 'A. deep water in the Moonwell: she is swimming')
+  ok(await intoWater(p, 'swimming'), 'A. in the sea off the shore: she is swimming')
   await swimFor(p, 6000)
   const s = await st(p), w = await sw(p)
   await p.screenshot({ path: `${out}/a-bob.png` }).catch(() => {})
