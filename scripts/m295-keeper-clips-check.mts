@@ -88,7 +88,10 @@ try {
   await poll(async () => ((await a.evaluate(() => (window as any).__keeperClips?.all?.()?.me?.clip)) === 'idle'), 15000)
   const fps = await a.evaluate(() => new Promise<number>(r => { let n = 0; const t0 = performance.now(); const f = () => { n++; if (performance.now() - t0 < 1000) requestAnimationFrame(f); else r(n) }; requestAnimationFrame(f) }))
   const jA = sampleJump(a, 'me', 15000), jB = sampleJump(b, aid!, 15000)
-  await sleep(200); await a.keyboard.down('Space'); await sleep(250); await a.keyboard.up('Space')
+  // hold Space until A is in the air (cap 4 s): at ~2 fps a 250 ms tap can fall between two frames and never be read
+  await sleep(200); await a.keyboard.down('Space')
+  await poll(async () => ['jump', 'fall'].includes(await a.evaluate(() => (window as any).__keeperClips?.all?.()?.me?.clip)), 4000)
+  await a.keyboard.up('Space')
   const [j1, j2] = await Promise.all([jA, jB])
   console.log(`  (A at ~${fps} fps; jump window ${j1.length} samples)`)
   ok(j1.some(s => s.clip === 'jump') && j1.some(s => s.clip === 'fall'), `4. A jumps: its doll plays ${clips(j1)}`)
