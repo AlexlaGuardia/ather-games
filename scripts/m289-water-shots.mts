@@ -5,8 +5,10 @@
 // the camera of the last render; every water mesh (material.userData.water, or the flat #7cc2d6 / #4aa0d0 under ?water=off) is
 // projected and a 24x24 grid of screen points is tested against its triangles = the fraction of the view WATER covers (occlusion
 // ignored). Each view tries standoffs / headings round the water until >= MIN_COVER of the screen is water, else the shot FAILS.
-// ⚠ KNOWN LIMIT (11-29): cover() ignores TERRAIN OCCLUSION, so a pass on the Wilds pond does NOT prove the water is visible: the
-// w0_1 shots 'pass' while the picture is plain meadow (water at y 2.0 may sit under the ground, or be tiny). Glade + Dash are real.
+// 11-29 (world-wildspond-bug): cover() now counts a screen point only when the water there is SEEN: the segment camera -> water
+// point must stay above __ather.ground (the walker's terrain) all the way, and in the Wilds the tile's SEA PLANE (a 4-vertex
+// PlaneGeometry at waterY, mostly under the land) is left out, so the pond itself has to fill the view. Before this the sea plane
+// under the meadow made every Wilds framing 'pass' at the first standoff (16%) while the picture was plain meadow.
 //   OWNER_KEY=... npx tsx scripts/m289-water-shots.mts [--url https://ather.games] [--gl d3d12|swiftshader] [--vw 390] [--out dir] [--hours 13,19,23] [--only glade,wilds,dash]
 import puppeteer, { type Page, type HTTPRequest } from 'puppeteer-core'
 import { mkdirSync, writeFileSync, readFileSync } from 'fs'
@@ -18,6 +20,7 @@ const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), gl = flag('
 const VW = Number(flag('--vw', '390')), out = flag('--out', '/tmp/m289-water'); mkdirSync(out, { recursive: true })
 const ONLY = flag('--only', 'glade,wilds,dash').split(','), MIN_COVER = Number(flag('--min-cover', '0.12'))
 const HOURS = flag('--hours', '13,19,23').split(',').map(Number)
+const WILDS_PONDS: [string, number, number][] = [['w0_1', -174, 658], ['w1_-3', 1108, -3396]].filter(([n]) => flag('--ponds', 'w0_1,w1_-3').split(',').includes(n as string)) as [string, number, number][]
 const KEY = process.env.OWNER_KEY ?? ''
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let pass = 0; const fails: string[] = []; const errs: string[] = []
@@ -90,7 +93,8 @@ window.__THREE_DEVTOOLS__.addEventListener('observe', (e) => {
 (() => {
   const mul = (a, b) => { const o = new Array(16).fill(0); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let t = 0; for (let k = 0; k < 4; k++) t += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = t; } return o; };
   const isW = (o) => { const m = Array.isArray(o.material) ? o.material[0] : o.material; if (!m) return false; if (m.userData && m.userData.water !== undefined) return true; const h = m.color && m.color.getHexString && m.color.getHexString(); return h === '7cc2d6' || h === '4aa0d0'; };
-  const meshes = () => { const out = [], sc = window.__wsc; if (!sc) return out; sc.updateMatrixWorld(); sc.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || !isW(o) || !o.geometry.attributes.position) return; for (let q = o; q; q = q.parent) if (!q.visible) return; out.push(o); }); return out; };
+  const isSea = (o) => window.__wNoSea && o.geometry.type === 'PlaneGeometry' && o.geometry.attributes.position.count === 4;
+  const meshes = () => { const out = [], sc = window.__wsc; if (!sc) return out; sc.updateMatrixWorld(); sc.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || !isW(o) || !o.geometry.attributes.position || isSea(o)) return; for (let q = o; q; q = q.parent) if (!q.visible) return; out.push(o); }); return out; };
   window.__water = {
     // the water vertex nearest (x, z) in xz, and the centroid of the water within 30 m of it
     near(x, z) {
@@ -101,21 +105,29 @@ window.__THREE_DEVTOOLS__.addEventListener('observe', (e) => {
       let sx = 0, sy = 0, sz = 0, n = 0;
       for (const o of ms) { const p = o.geometry.attributes.position, e = o.matrixWorld.elements;
         for (let i = 0; i < p.count; i++) { const X = p.getX(i), Y = p.getY(i), Z = p.getZ(i), wx = e[0] * X + e[4] * Y + e[8] * Z + e[12], wy = e[1] * X + e[5] * Y + e[9] * Z + e[13], wz = e[2] * X + e[6] * Y + e[10] * Z + e[14]; if (Math.hypot(wx - best.x, wz - best.z) < 30) { sx += wx; sy += wy; sz += wz; n++; } } }
-      return { meshes: ms.length, d: best.d, x: sx / n, y: sy / n, z: sz / n, n };
+      const gr = window.__ather && window.__ather.ground, gc = gr ? gr(sx / n, sz / n) : NaN;
+      return { meshes: ms.length, d: best.d, x: sx / n, y: sy / n, z: sz / n, n, ground: gc };
     },
     // fraction of a G x G screen grid that lies inside a projected water triangle (all three corners in front of the camera)
     cover(G = 24) {
       const cam = window.__wcam, ms = meshes(); if (!cam || !ms.length) return { cover: 0, meshes: ms.length };
       cam.updateMatrixWorld(); const VP = mul(cam.projectionMatrix.elements, cam.matrixWorldInverse.elements), hit = new Uint8Array(G * G);
+      const ce = cam.matrixWorld.elements, cx = ce[12], cy = ce[13], cz = ce[14], gr = window.__ather && window.__ather.ground;
+      let hidden = 0;
+      // the water point is SEEN when the segment from the camera to it never dips under the terrain (sampled every ~0.5 m)
+      const seen = (x, y, z) => { if (!gr) return true; const L = Math.hypot(x - cx, y - cy, z - cz), N = Math.max(8, Math.min(200, Math.ceil(L / 0.5)));
+        for (let s = 1; s < N; s++) { const t = s / N; if (t * L > L - 0.3) break; const g = gr(cx + (x - cx) * t, cz + (z - cz) * t); if (Number.isFinite(g) && g > cy + (y - cy) * t + 0.02) return false; } return true; };
       for (const o of ms) { const M = mul(VP, o.matrixWorld.elements), p = o.geometry.attributes.position, ix = o.geometry.index, n = ix ? ix.count : p.count, pr = [];
-        const P = (i) => { if (pr[i]) return pr[i]; const X = p.getX(i), Y = p.getY(i), Z = p.getZ(i), w = M[3] * X + M[7] * Y + M[11] * Z + M[15]; return (pr[i] = w <= 0.01 ? null : [(M[0] * X + M[4] * Y + M[8] * Z + M[12]) / w, (M[1] * X + M[5] * Y + M[9] * Z + M[13]) / w]); };
+        const E = o.matrixWorld.elements;
+        const P = (i) => { if (pr[i] !== undefined) return pr[i]; const X = p.getX(i), Y = p.getY(i), Z = p.getZ(i), w = M[3] * X + M[7] * Y + M[11] * Z + M[15]; return (pr[i] = w <= 0.01 ? null : [(M[0] * X + M[4] * Y + M[8] * Z + M[12]) / w, (M[1] * X + M[5] * Y + M[9] * Z + M[13]) / w, E[0] * X + E[4] * Y + E[8] * Z + E[12], E[1] * X + E[5] * Y + E[9] * Z + E[13], E[2] * X + E[6] * Y + E[10] * Z + E[14]]); };
         for (let t = 0; t + 2 < n; t += 3) { const a = P(ix ? ix.getX(t) : t), b = P(ix ? ix.getX(t + 1) : t + 1), c = P(ix ? ix.getX(t + 2) : t + 2); if (!a || !b || !c) continue;
           const x0 = Math.min(a[0], b[0], c[0]), x1 = Math.max(a[0], b[0], c[0]), y0 = Math.min(a[1], b[1], c[1]), y1 = Math.max(a[1], b[1], c[1]); if (x1 < -1 || x0 > 1 || y1 < -1 || y0 > 1) continue;
           const gi0 = Math.max(0, Math.floor((x0 + 1) / 2 * G)), gi1 = Math.min(G - 1, Math.floor((x1 + 1) / 2 * G)), gj0 = Math.max(0, Math.floor((y0 + 1) / 2 * G)), gj1 = Math.min(G - 1, Math.floor((y1 + 1) / 2 * G));
           const den = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]); if (Math.abs(den) < 1e-12) continue;
           for (let gj = gj0; gj <= gj1; gj++) for (let gi = gi0; gi <= gi1; gi++) { if (hit[gj * G + gi]) continue; const px = (gi + 0.5) / G * 2 - 1, py = (gj + 0.5) / G * 2 - 1,
-            l1 = ((b[1] - c[1]) * (px - c[0]) + (c[0] - b[0]) * (py - c[1])) / den, l2 = ((c[1] - a[1]) * (px - c[0]) + (a[0] - c[0]) * (py - c[1])) / den; if (l1 >= 0 && l2 >= 0 && l1 + l2 <= 1) hit[gj * G + gi] = 1; } } }
-      let k = 0; for (let i = 0; i < hit.length; i++) k += hit[i]; return { cover: k / hit.length, meshes: ms.length };
+            l1 = ((b[1] - c[1]) * (px - c[0]) + (c[0] - b[0]) * (py - c[1])) / den, l2 = ((c[1] - a[1]) * (px - c[0]) + (a[0] - c[0]) * (py - c[1])) / den; if (l1 >= 0 && l2 >= 0 && l1 + l2 <= 1) { const l3 = 1 - l1 - l2;
+            if (seen(l1 * a[2] + l2 * b[2] + l3 * c[2], l1 * a[3] + l2 * b[3] + l3 * c[3], l1 * a[4] + l2 * b[4] + l3 * c[4])) hit[gj * G + gi] = 1; else hidden++; } } } }
+      let k = 0; for (let i = 0; i < hit.length; i++) k += hit[i]; return { cover: k / hit.length, meshes: ms.length, hidden };
     },
   };
 })();`
@@ -125,7 +137,8 @@ const coverOf = (p: Page) => p.evaluate(() => (window as any).__water?.cover?.()
 async function frame(p: Page, name: string, seed: { x: number; z: number }, place: (x: number, z: number, yaw: number, pitch: number) => Promise<void>, settle: number) {
   const t = await p.evaluate((x, z) => (window as any).__water?.near?.(x, z), seed.x, seed.z) as any
   if (!t?.n) { ok(false, `${name}: water found near ${seed.x.toFixed(0)},${seed.z.toFixed(0)} (${t?.meshes ?? 0} water meshes)`); return null }
-  console.log(`  ${name}: water centre ${t.x.toFixed(0)},${t.y.toFixed(1)},${t.z.toFixed(0)} (${t.n} verts, nearest ${t.d.toFixed(0)} m from the seed)`)
+  console.log(`  ${name}: water centre ${t.x.toFixed(0)},${t.y.toFixed(1)},${t.z.toFixed(0)} (${t.n} verts, nearest ${t.d.toFixed(0)} m from the seed), ground there ${Number(t.ground).toFixed(2)}`)
+  ok(!(t.ground > t.y), `${name}: the water at its centre stands above the ground (water ${t.y.toFixed(2)}, ground ${Number(t.ground).toFixed(2)})`)
   let best: { cover: number; vx: number; vz: number; yaw: number; pitch: number } | null = null
   const dirs = [0, 1, 2, 3, 4, 5, 6, 7].map(i => i * Math.PI / 4)
   for (const strict of [true, false]) for (const stand of [16, 26, 38]) for (const pitch of [-0.35, -0.55]) for (const a of dirs) {
@@ -164,7 +177,7 @@ try {
     if (!f) { ok(false, `${name}: framed`); return }
     await sleep(1500)
     const cv = await coverOf(p)
-    ok(cv.cover >= MIN_COVER, `${name}: water in frame (${(cv.cover * 100).toFixed(0)}% of the screen, ${cv.meshes} water meshes; min ${(MIN_COVER * 100).toFixed(0)}%)`)
+    ok(cv.cover >= MIN_COVER, `${name}: water SEEN in frame (${(cv.cover * 100).toFixed(0)}% of the screen, ${cv.hidden ?? 0} samples behind terrain, ${cv.meshes} water meshes; min ${(MIN_COVER * 100).toFixed(0)}%)`)
     await shot(p, name, { zone, hour, q, cover: +cv.cover.toFixed(3), standoff: +Math.hypot(f.vx - f.tgt.x, f.vz - f.tgt.z).toFixed(0), pitch: f.pitch })
   }
   if (ONLY.includes('glade') && pond) for (const [q, hour] of runs) {
@@ -186,11 +199,14 @@ try {
     ok(await until(async () => (await A('zone')) === 'wilds', 240000), `${tag}: in the Wilds`)
     await sleep(6000); await dismissStartCard(p, 30000).catch(() => false)
     await p.keyboard.press('Backquote'); await sleep(6000)
-    // w0_1's pond (-174,658): go there, let its tile build, then aim at the water the scene actually holds
-    await p.evaluate(() => { const g = (window as any).__ather; g.pin?.(false); g.tp(-174, 700, 0) }); await sleep(16000)
-    await p.evaluate(() => (window as any).__ather.tp(-174, 700, 0)); await p.keyboard.press('ShiftLeft'); await sleep(300)
-    const place = async (x: number, z: number, yaw: number, pitch: number) => { await p.evaluate((X, Z, Y) => { const g = (window as any).__ather; g.pin?.(false); g.tp(X, Z, Y) }, x, z, yaw); await sleep(7000); await p.evaluate((X, Z, Y) => { const g = (window as any).__ather; g.tp(X, Z, Y); g.pin?.(true) }, x, z, yaw); await A('look', yaw, pitch) }
-    await finish(`wilds-pond-${tag}-${VW}`, await frame(p, `wilds ${tag}`, { x: -174, z: 658 }, place, 1500), 'wilds', hour, q)
+    // each Wilds pond (w0_1 at -174,658; w1_-3 at 1108,-3396): go there, let its tile build, then aim at the water the scene holds
+    for (const [pn, sx, sz] of WILDS_PONDS) {
+      await p.evaluate((X, Z) => { const g = (window as any).__ather; g.pin?.(false); g.tp(X, Z + 42, 0) }, sx, sz); await sleep(16000)
+      await p.evaluate((X, Z) => (window as any).__ather.tp(X, Z + 42, 0), sx, sz); await p.keyboard.press('ShiftLeft'); await sleep(300)
+      const place = async (x: number, z: number, yaw: number, pitch: number) => { await p.evaluate((X, Z, Y) => { const g = (window as any).__ather; g.pin?.(false); g.tp(X, Z, Y) }, x, z, yaw); await sleep(7000); await p.evaluate((X, Z, Y) => { const g = (window as any).__ather; g.tp(X, Z, Y); g.pin?.(true) }, x, z, yaw); await A('look', yaw, pitch) }
+      await p.evaluate(() => { (window as any).__wNoSea = true })   // the pond itself must fill the view, not the tile's sea plane
+      await finish(`wilds-pond-${pn}-${tag}-${VW}`, await frame(p, `wilds ${pn} ${tag}`, { x: sx, z: sz }, place, 1500), 'wilds', hour, q)
+    }
     await A('pin', false)
   }
   writeFileSync(`${out}/m289-water-${VW}.json`, JSON.stringify(rows, null, 1))

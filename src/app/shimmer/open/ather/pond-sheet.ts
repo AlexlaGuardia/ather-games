@@ -60,6 +60,10 @@ export function pondSheetArrays(cells: readonly PondCell[], g: SheetGrid): { pos
   return { pos: Float32Array.from(P), idx: Uint32Array.from(I) }
 }
 
+/** A Wilds tile's pond grid (wilds-scene Ponds): cell (0, 0)'s low corner is the tile's (-sizeX/2, -sizeZ/2), tile-local, the same
+ *  frame as W.h and the swim boxes (wilds-edits ponds); the sheet sits 5 cm under each cell's level. wilds-ponds-ground.test pins it. */
+export const wildsPondGrid = (meta: { cell: number; sizeX: number; sizeZ: number }): SheetGrid => ({ x0: -meta.sizeX / 2, z0: -meta.sizeZ / 2, cell: meta.cell, drop: 0.05 })
+
 /** the sheet as a geometry (normals straight up), null when nothing is painted */
 export function pondSheet(cells: readonly PondCell[], g: SheetGrid): THREE.BufferGeometry | null {
   if (!cells.length) return null

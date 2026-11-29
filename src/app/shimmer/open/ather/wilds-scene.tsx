@@ -12,7 +12,7 @@ import { useFrame } from '@react-three/fiber'
 import { GREG_WAYMARK, isLit, type Waymark } from './waymarks'
 import { Crystals } from './crystal-nodes'
 import { P } from './palette'
-import { pondSheet } from './pond-sheet'
+import { pondSheet, wildsPondGrid } from './pond-sheet'
 import { useWaterMaterial } from '../shared/water-material'   // BETA M289: stylised water (ripples, Fresnel, shore foam, sky colour)
 import { GROUND, useGroundMaterial } from './ground-look'
 import { DAY } from '../shared/sky-palette'
@@ -313,8 +313,7 @@ export function WaymarkStone({ w, greg, dark }: { w: Waymark; greg?: boolean; da
 function Ponds({ W }: { W: Wilds }) {
   const geo = useMemo(() => {
     const cells = W.ponds; if (!cells?.length) return null
-    const { cell, sizeX, sizeZ } = W.meta, hx = sizeX / 2, hz = sizeZ / 2
-    return pondSheet(cells, { x0: -hx, z0: -hz, cell, drop: 0.05 })   // M293: welded strips (pond-sheet.ts), the same coverage as one quad per cell
+    return pondSheet(cells, wildsPondGrid(W.meta))   // M293: welded strips (pond-sheet.ts), the same coverage as one quad per cell
   }, [W])
   useEffect(() => () => geo?.dispose(), [geo])
   const mat = useWaterMaterial(() => W.ponds?.length ? wildsWaterOpts(W) : { color: P.water, opacity: 0.8 }, [W])   // M289: foam from the tile's own heightfield
