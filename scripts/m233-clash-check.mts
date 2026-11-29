@@ -29,7 +29,9 @@ const ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`)
 const a0 = upsertGoogleAccount('dummy-m233-dummy_m233_a', null, null)
 if (!a0.username) { const c = claimUsername(a0.user_id, 'dummy_m233_a'); if (!c.ok) throw new Error(`claim: ${JSON.stringify(c)}`) }
 const KA = { id: a0.user_id, name: 'dummy_m233_a' }
-const wipe = () => { accountsDb().prepare('DELETE FROM fair_clash WHERE user_id = ?').run(KA.id) }
+// her CLOUD save too: a signed-in keeper loads her account save over the seeded localStorage (11-29: an earlier run's save with
+// grimoire pots {} came back, so the sign-up had no vx-m233 to pick); same fix as m238-bonded-check 5c7617b1
+const wipe = () => { const db = accountsDb(); db.prepare('DELETE FROM fair_clash WHERE user_id = ?').run(KA.id); db.prepare('DELETE FROM saves WHERE user_id = ?').run(KA.id) }
 wipe()
 
 const net = await (await fetch(`${url}/open/wilds/network-s1.json`, { cache: 'no-store' })).json() as Network
