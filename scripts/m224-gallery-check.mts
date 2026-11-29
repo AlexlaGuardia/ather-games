@@ -5,14 +5,14 @@
 //     the stage canvas draws pixels that are not the empty backdrop (a model that throws or never mounts leaves the stage empty)
 //   art rows (data-gallery-state=art): the locked art <img> has loaded (naturalWidth > 0)
 // plus 0 page errors and 0 console errors over the whole run.
-//   OWNER_KEY=... npx tsx scripts/m224-gallery-check.mts [--url https://ather.games] [--shots dir] [--w 1440 --h 900] [--from 1]
+//   OWNER_KEY=... npx tsx scripts/m224-gallery-check.mts [--url https://ather.games] [--shots dir] [--w 1440 --h 900] [--from 1] [--to N] (--to: stop after row N)
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'fs'
 import sharp from 'sharp'
 import { GALLERY } from '../src/app/shimmer/dev/editors/spirit-gallery'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), shots = flag('--shots', ''), KEY = process.env.OWNER_KEY
-const W = Number(flag('--w', '1440')), H = Number(flag('--h', '900')), from = Number(flag('--from', '1'))
+const W = Number(flag('--w', '1440')), H = Number(flag('--h', '900')), from = Number(flag('--from', '1')), to = Number(flag('--to', '0'))
 if (shots) mkdirSync(shots, { recursive: true })
 if (!KEY) { console.error('no OWNER_KEY'); process.exit(2) }
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
@@ -54,7 +54,7 @@ const look = async () => ({ ...(await p.evaluate(() => {
   return { st, title, sel, stage: document.querySelector('[data-spirit-stage]')?.getAttribute('data-spirit-stage') ?? '', art: art ? { src: art.src, w: art.naturalWidth, done: art.complete } : null,
     urls: P ? Object.keys(P.urls ?? {}).filter((k: string) => P.urls[k]) : [], verts }
 })), drawn: await drawnPx() })
-for (let k = from - 1; k < GALLERY.length; k++) {
+for (let k = from - 1; k < (to > 0 ? Math.min(to, GALLERY.length) : GALLERY.length); k++) {
   const row = GALLERY[k]
   if (k > from - 1) { await p.keyboard.press('ArrowDown') }
   // wait for her (a model can take a while on SwiftShader): up to 40 s

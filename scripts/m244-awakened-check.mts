@@ -82,7 +82,7 @@ try {
       const T = (r.root.matrixWorld.clone ? r.root.matrixWorld.clone().invert() : null)
       for (let k = 0; k < n; k++) {
         await new Promise(res => setTimeout(res, gap)); r.root.updateMatrixWorld(true); const inv = r.root.matrixWorld.clone().invert(), bones: Record<string, number[]> = {}
-        for (const b of r.bones) if (/^b_(leg_[lr]_paw|e0_head|head)$/.test(b.name)) { const v = b.getWorldPosition(new (b.position.constructor)()).applyMatrix4(inv); bones[b.name] = [v.x, v.y, v.z] }
+        for (const b of r.bones) if (/^b_(leg_[lr]_paw|e0_head|head|lg_(fl|fr|hl|hr)_2)$/.test(b.name)) { const v = b.getWorldPosition(new (b.position.constructor)()).applyMatrix4(inv); bones[b.name] = [v.x, v.y, v.z] }
         let low = 9, blow = 9; const v = new (r.root.position.constructor)()
         for (const part of ['body', 'aura']) { const m = r.meshes[part]; if (!m) continue; const c = m.geometry.getAttribute('position').count; for (let i = 0; i < c; i += 2) { r.at(part, i, v); v.applyMatrix4(inv); if (v.y < low) low = v.y; if (part === 'body' && v.y < blow) blow = v.y } }
         out.push({ bones, low, blow })
@@ -212,13 +212,26 @@ try {
       const e = (s1?.out ?? []).map(o => o.bones.b_e0_head ?? [0, 0, 0]), ex = Math.max(...e.map(q => Math.hypot(q[0] - e[0][0], q[1] - e[0][1], q[2] - e[0][2])))
       ok(ex > 0.005, `#${row.num} her echoes move with her (echo 0 head travels ${ex.toFixed(3)} glb in the walk)`)
     }
-    if (['croakgulp', 'croakavis', 'araeth', 'oregrak', 'croakorelle', 'croakormyr', 'croakrillok', 'croakrillvex', 'croakrilleth'].includes(look)) {   // + sheet 12: Croakore's four, the same frog rig   // sheet 11: Croakara's three sitting frogs on the live Croakara rig (hops lift her): nothing under the ground in any clip, her body on it at rest
+    if (['croakgulp', 'croakavis', 'araeth', 'oregrak', 'croakorelle', 'croakrillok', 'croakrillvex', 'croakrilleth'].includes(look)) {   // + sheet 12: Croakore's four, the same frog rig   // sheet 11: Croakara's three sitting frogs on the live Croakara rig (hops lift her): nothing under the ground in any clip, her body on it at rest
       const s1 = await sample('idle', 2, 100), names = s1?.names ?? []
       ok(['b_thigh_l', 'b_foot_r', 'b_paw_l', 'b_lure3', 'b_throat'].every(x => names.includes(x)) && !names.includes('b_tail4'), `#${row.num} on the live Croakara frog rig (${names.length} bones: thighs, paws, throat, the lure chain)`)
       if (look === 'croakorelle') ok(Array.from({ length: 12 }, (_, k) => [`b_hair${k}a`, `b_hair${k}b`]).flat().every(x => names.includes(x)), `#${row.num} M270: her hair, 12 lure strands on their own two-bone chains (${names.filter(x => x.startsWith('b_hair')).length} hair bones)`)
       for (const c of ['idle', 'walk', 'run', 'sit', 'lie']) {
         const s2 = await sample(c, 6, 250), o = s2?.out ?? [{ low: -9, blow: 9 }], lo = Math.min(...o.map(x => x.low)), bhi = Math.max(...o.map(x => x.blow))
         ok(lo >= -0.003 && (['walk', 'run'].includes(c) || bhi < 0.04), `#${row.num} ${c}: nothing under the ground (lowest body / aura ${(lo * 1000).toFixed(1)} mm glb)${['walk', 'run'].includes(c) ? '' : ` and her body on it (${(bhi * 1000).toFixed(1)} mm)`}`)
+      }
+    }
+    if (look === 'croakormyr') {   // M270 (Alex 11-28, his own doodle, Magii #19480): she left the frog rig: a tangle hanging between FOUR curled lure legs (plans/lurewalker.py): four 5-bone leg chains + the body hang bone, no frog limbs; the legs walk her (diagonal pairs), nothing under the ground, her feet on it
+      const s1 = await sample('walk', 16, 40), names = s1?.names ?? []
+      const legs = ['fl', 'fr', 'hl', 'hr'].flatMap(f => [0, 1, 2, 3, 4].map(k => `b_lg_${f}_${k}`)).filter(x => names.includes(x))
+      ok(legs.length === 20 && names.includes('b_body') && names.includes('b_head') && !names.some(x => /^b_(thigh|foot|paw|leg|arm|fl|fr|hl|hr|hover|lure)/.test(x)), `#${row.num} on the lure-walker rig: four lure legs (${legs.length} leg bones), the hang bone, no frog limbs (${names.length} bones)`)
+      const lead = (a: string, b: string) => (s1?.out ?? []).map(o => (o.bones[`b_lg_${a}_2`]?.[2] ?? 0) - (o.bones[`b_lg_${b}_2`]?.[2] ?? 0))
+      const df = lead('fl', 'fr'), dh = lead('hl', 'hr')
+      ok(df.length > 0 && Math.max(...df) > 0.05 && Math.min(...df) < -0.05 && Math.max(...dh) > 0.05 && Math.min(...dh) < -0.05, `#${row.num} walks on her four legs, feet alternating (front left minus right ${Math.min(...df).toFixed(3)} .. ${Math.max(...df).toFixed(3)}, hind ${Math.min(...dh).toFixed(3)} .. ${Math.max(...dh).toFixed(3)} glb)`)
+      const BODY_UP: Record<string, number> = { idle: 0.02, walk: 0.03, run: 0.05, sit: 0.03, lie: 0.03 }
+      for (const c of ['idle', 'walk', 'run', 'sit', 'lie']) {
+        const s2 = await sample(c, 6, 250), o = s2?.out ?? [{ low: -9, blow: 9 }], lo = Math.min(...o.map(x => x.low)), bhi = Math.max(...o.map(x => x.blow))
+        ok(lo >= -0.0015 && bhi < BODY_UP[c], `#${row.num} ${c}: nothing under the ground (lowest body / aura ${(lo * 1000).toFixed(1)} mm glb) and her feet on it (body lowest at most ${(bhi * 1000).toFixed(1)} mm)`)
       }
     }
     if (['croakarkor', 'croakarielle', 'arcvik', 'croakarcun', 'croakalys', 'rillesse', 'arclotar', 'arclelle', 'arcis', 'cragkor', 'croakoris'].includes(look)) {   // + M270: Croakoris stands up on the same biped (+ two whip chains)   // + sheet 16: Cragkor stands up on the same biped   // + sheet 15: Arclotar / Arclelle / Arcis stand up on the same biped   // + sheet 11: Croakalys stands up on the same biped   // sheet 9b: Croakarc's four: three stand UP on the ground biped (legs + arms + a tail), Arcvik stays the skink; all on the ground, her motif drawn

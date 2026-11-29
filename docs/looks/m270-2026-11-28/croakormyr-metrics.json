@@ -1,0 +1,130 @@
+{
+ "bones": 24,
+ "glb_bytes": 383572,
+ "tris": {
+  "body": 8932,
+  "eyes": 204,
+  "aura": 1760
+ },
+ "verts": {
+  "body": 4829,
+  "eyes": 214,
+  "aura": 924
+ },
+ "height_m": 0.4034,
+ "plan": "lurewalker",
+ "legs": 4,
+ "leg_bones": 20,
+ "walk": {
+  "dur_s": 0.26,
+  "lowest_glb": 0.0022,
+  "lowest_m": 0.0009,
+  "body_lowest_max_glb": 0.0056,
+  "ball_bottom_glb": [
+   0.32,
+   0.346
+  ],
+  "leg_reach_ratio_max": 0.85,
+  "lead_fl_minus_fr": [
+   -0.177,
+   0.177
+  ],
+  "lead_hl_minus_hr": [
+   -0.177,
+   0.177
+  ],
+  "foot_lift_max": 0.074,
+  "body_sway_x": 0.032
+ },
+ "run": {
+  "dur_s": 0.152,
+  "lowest_glb": 0.0003,
+  "lowest_m": 0.0001,
+  "body_lowest_max_glb": 0.009,
+  "ball_bottom_glb": [
+   0.282,
+   0.335
+  ],
+  "leg_reach_ratio_max": 0.911,
+  "lead_fl_minus_fr": [
+   -0.384,
+   0.384
+  ],
+  "lead_hl_minus_hr": [
+   -0.385,
+   0.385
+  ],
+  "foot_lift_max": 0.12,
+  "body_sway_x": 0.02
+ },
+ "idle": {
+  "dur_s": 4.8,
+  "lowest_glb": 0.0045,
+  "lowest_m": 0.0018,
+  "body_lowest_max_glb": 0.0056,
+  "ball_bottom_glb": [
+   0.341,
+   0.352
+  ],
+  "leg_reach_ratio_max": null,
+  "lead_fl_minus_fr": [
+   -0.0,
+   0.0
+  ],
+  "lead_hl_minus_hr": [
+   -0.0,
+   0.0
+  ],
+  "foot_lift_max": 0.0,
+  "body_sway_x": 0.048
+ },
+ "sit": {
+  "dur_s": 5.0,
+  "lowest_glb": 0.0059,
+  "lowest_m": 0.0024,
+  "body_lowest_max_glb": 0.0061,
+  "ball_bottom_glb": [
+   0.007,
+   0.013
+  ],
+  "leg_reach_ratio_max": 0.618
+ },
+ "lie": {
+  "dur_s": 5.6,
+  "lowest_glb": -0.0,
+  "lowest_m": -0.0,
+  "body_lowest_max_glb": 0.0061,
+  "ball_bottom_glb": [
+   -0.0,
+   0.006
+  ],
+  "leg_reach_ratio_max": 0.749
+ },
+ "glbLen": 1.019,
+ "body_box": [
+  [
+   -0.427,
+   0.0,
+   -0.51
+  ],
+  [
+   0.427,
+   1.052,
+   0.51
+  ]
+ ],
+ "aura_box": [
+  [
+   -0.411,
+   0.153,
+   -0.489
+  ],
+  [
+   0.411,
+   1.084,
+   0.489
+  ]
+ ],
+ "aura_lowest_glb": 0.1515,
+ "body_mean_top": 1.052
+}

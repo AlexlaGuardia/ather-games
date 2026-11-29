@@ -451,6 +451,9 @@ const croakoreAw = (name: string, aura: string, glbLen: number, hRig: number): S
   const b = croakForm('earth', 'croakore', '#ffae4a', '#ffe2b4', glbLen, hRig), base = BASE_PREVIEW.frog!, h = base.h * formAnchor('frog') * CROAKORE_AW_DIAL[name]
   return { ...b, name, url: `/open/spirits/${name}-rigged.glb`, h, trot: grownTrot(base.trot, base.h, h), glow: { part: 'aura', emissive: aura, lo: 0.35, hi: 0.7, hz: 0.35 } }
 }
+export const CROAKORMYR_RIG: RigLook = {
+  glbLen: 1.019, pivot: { x: 0, z: 0 }, clipV: { walk: 0.55 / 0.4034, run: 2.4 / 0.4034 }, runAt: [0.9, 0.75], hull: 0.024, neck: 'b_neck', head: 'b_head', lie: true, cadence: 12, avatar: { z: 0, far: 1.7 },
+}
 export const CROAKORE_AWAKENED: Readonly<Record<string, SpiritLook>> = {
   oregrak: croakoreAw('oregrak', '#ffa838', 0.841, 0.3916),
   // M270 (Alex 11-28, new locked art 038): Croakorelle's lures are HAIR: 12 strands off her crown, each on its own two-bone chain (baked springs
@@ -459,7 +462,10 @@ export const CROAKORE_AWAKENED: Readonly<Record<string, SpiritLook>> = {
   // M270 (Alex 11-28, new locked art 039): Croakoris STANDS UP: a bipedal frog on sheet 11's ground biped (rig_croakalys.py's plan) + a whip
   // chain a side off her head (docs/looks/m270-2026-11-28/tools rig_croakoris.py); her lures are whips with burning bulbs; clipV = v_glb
   croakoris: { ...croakoreAw('croakoris', '#ffb040', 1.162, 0.3994), rig: croakUpRig(1.162, 1.0451, 2.4625) },
-  croakormyr: croakoreAw('croakormyr', '#ffb850', 0.847, 0.4034),
+  // M270 (Alex 11-28, his own doodle, Magii #19480, art 040): Croakormyr is a TANGLE of glowing-tipped lures, a cheeky frog face peeking out,
+  // hanging between FOUR long lure legs curled at the tips; the legs walk her (docs/looks/m270-2026-11-28/croakormyr-tools, the new
+  // lure-walker plan docs/looks/rig-2026-11-24/tools/plans/lurewalker.py: body hang bone + four 5-bone leg chains). Same dial, same clip timing.
+  croakormyr: { ...croakoreAw('croakormyr', '#ffd060', 1.019, 0.4034), rig: CROAKORMYR_RIG },
 }
 // M244 sheet 12b (sprites, 11-28): CROAKRILL's four AWAKENED forms (Water), OWNER PREVIEW (docs/looks/m244-croakrill-2026-11-28): the live
 // Croakrill's sculpt re-shaped by name (sculpt_croakrillaw.py / sculpt_rillesse.py), in the croak unit space (h = the base Croakling's x her
