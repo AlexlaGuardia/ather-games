@@ -12,7 +12,9 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Wilds, Crystal } from './wilds'
-import { CRYSTAL_KINDS, SEEPS, isSeep, isStone, isMined, subscribeProspecting, prospectingRev, TIER, type CrystalKind, type SeepKind } from './prospecting'
+import { CRYSTAL_KINDS, SEEPS, isSeep, isStone, isMined, subscribeProspecting, prospectingRev, TIER, regrowIn, crystalDial, type CrystalKind, type SeepKind } from './prospecting'
+import { isGemKind, nodeGemGeometry, nodeGemMaterial, type GemKind } from './node-gems'   // M272: the four gems, built models
+import { depOf } from './node-trees'
 import { dayProgress, daylight } from '../../engine/day-cycle'
 import { nearOf, sameNear, RELAY_M } from './draw-range'
 
@@ -284,6 +286,61 @@ function StoneMesh({ nodes, draw }: { nodes: Crystal[]; draw: Crystal[] }) {
   )
 }
 
+// ── M272: THE FOUR GEMS, MODELLED (node-gems.ts): ONE mesh, TWO states. Each drawn gem carries its depleted amount in `aDep` (0 full ..
+// 1 cut to stubs, the tree nodes' depOf: the cut-back right after a mine, the regrow over the timer's end); its base rocks are in the
+// model, so no crag foot. One draw call per kind per tile (+ its glow points while any stands full).
+const GEM_PROBE = new Map<object, () => { id: string; dep: number; kind: string }[]>()
+if (typeof window !== 'undefined') (window as unknown as { __nodeGems: unknown }).__nodeGems = {
+  dep: (id: string) => { for (const f of GEM_PROBE.values()) { const h = f().find(t => t.id === id); if (h) return h.dep } return null },
+  drawn: () => [...GEM_PROBE.values()].flatMap(f => f()),
+}
+function GemMesh({ nodes, draw, kind }: { nodes: Crystal[]; draw: Crystal[]; kind: GemKind }) {
+  const mesh = useRef<THREE.InstancedMesh>(null), glow = useRef<THREE.PointsMaterial>(null), next = useRef(0), night = useRef(0)
+  const rev = useSyncExternalStore(subscribeProspecting, prospectingRev, () => 0)
+  const L = CRYSTAL_LOOK[kind], total = crystalDial(kind).respawnMs
+  const geo = useMemo(() => { const g = nodeGemGeometry(kind).clone(), a = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, nodes.length)), 1); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aDep', a); return g }, [kind, nodes.length])
+  const mat = useMemo(() => nodeGemMaterial(kind), [kind])
+  useEffect(() => () => geo.dispose(), [geo])
+  useEffect(() => () => mat.dispose(), [mat])
+  const laid = useRef<Crystal[]>([]), live = useRef<number[]>([])
+  useEffect(() => {
+    const im = mesh.current; if (!im) return
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), e = new THREE.Euler(), now = Date.now()
+    const dep = geo.getAttribute('aDep') as THREE.InstancedBufferAttribute
+    laid.current = []; live.current = []
+    draw.forEach((c, j) => {
+      p.set(c.x, c.y - 0.06, c.z); q.setFromEuler(e.set(0, c.rot, 0)); s.setScalar(c.s); im.setMatrixAt(j, m.compose(p, q, s))
+      const left = regrowIn(c.id, now); dep.setX(j, depOf(left, total)); if (left > 0) live.current.push(j)
+      laid.current.push(c)
+    })
+    packed(im, draw.length); dep.needsUpdate = true
+  }, [draw, rev, geo, total])
+  useEffect(() => { const key = {}; GEM_PROBE.set(key, () => { const a = geo.getAttribute('aDep'); return laid.current.slice(0, mesh.current?.count ?? 0).map((c, j) => ({ id: c.id, dep: a.getX(j), kind })) }); return () => { GEM_PROBE.delete(key) } }, [geo, kind])
+  // the light inside: a soft glow at each standing gem's heart (a worked one keeps only its stubs' own dim light)
+  const glowGeo = useMemo(() => {
+    const now = Date.now(), pts = draw.filter(c => !isMined(c.id, now)), g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pts.flatMap(c => [c.x, c.y + 0.6 * c.s, c.z]), 3)); return g
+  }, [draw, rev])
+  useEffect(() => () => glowGeo.dispose(), [glowGeo])
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime
+    if (t > next.current) { next.current = t + 1; night.current = 1 - daylight(dayProgress()) }
+    if (glow.current) glow.current.opacity = 0.14 + 0.4 * night.current
+    if (!live.current.length) return
+    const dep = geo.getAttribute('aDep') as THREE.InstancedBufferAttribute, now = Date.now()
+    live.current = live.current.filter(j => { const c = laid.current[j], left = c ? regrowIn(c.id, now) : 0; dep.setX(j, depOf(left, total)); return left > 0 })
+    dep.needsUpdate = true
+  })
+  if (!nodes.length) return null
+  return (
+    <>
+      <instancedMesh frustumCulled={false} ref={mesh} args={[geo, mat, nodes.length]} />
+      <points geometry={glowGeo} frustumCulled={false} visible={glowGeo.getAttribute('position').count > 0}>
+        <pointsMaterial ref={glow} map={soft()} color={L.glow} size={1.1 + 0.4 * TIER[kind]} sizeAttenuation transparent opacity={0.25} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+      </points>
+    </>
+  )
+}
 /** the crag foot under every node, one mesh for the tile */
 function Feet({ nodes, draw }: { nodes: Crystal[]; draw: Crystal[] }) {
   const ref = useRef<THREE.InstancedMesh>(null)
@@ -326,16 +383,18 @@ export function Crystals({ W, focus, off }: { W: Pick<Wilds, 'crystals'> & { hei
   const hAt = useMemo(() => W.heightAt ? (x: number, z: number) => W.heightAt!(x, z) : undefined, [W])
   const crack = useMemo(crackGeometry, [])
   useEffect(() => () => crack.dispose(), [crack])
-  const byKind = useMemo(() => CRYSTAL_KINDS.filter(k => !isSeep(k) && !isStone(k)).map(k => [k, W.crystals.filter(c => c.kind === k)] as const), [W])
+  const byKind = useMemo(() => CRYSTAL_KINDS.filter(k => !isSeep(k) && !isStone(k) && !isGemKind(k)).map(k => [k, W.crystals.filter(c => c.kind === k)] as const), [W])
   const seeps = useMemo(() => SEEPS.map(k => [k, W.crystals.filter(c => c.kind === k)] as const), [W])
-  const rocks = useMemo(() => W.crystals.filter(c => !isSeep(c.kind) && !isStone(c.kind)), [W])
+  const gems = useMemo(() => CRYSTAL_KINDS.filter(isGemKind).map(k => [k, W.crystals.filter(c => c.kind === k)] as const), [W])   // M272
+  const rocks = useMemo(() => W.crystals.filter(c => !isSeep(c.kind) && !isStone(c.kind) && !isGemKind(c.kind)), [W])
   const stones = useMemo(() => W.crystals.filter(c => isStone(c.kind)), [W])
   const near = useNear(W.crystals, focus, off)
   const nearBy = useMemo(() => { const m = new Map<string, Crystal[]>(); for (const c of near) { const a = m.get(c.kind); if (a) a.push(c); else m.set(c.kind, [c]) } return m }, [near])
-  const nearRocks = useMemo(() => near.filter(c => !isSeep(c.kind) && !isStone(c.kind)), [near])
+  const nearRocks = useMemo(() => near.filter(c => !isSeep(c.kind) && !isStone(c.kind) && !isGemKind(c.kind)), [near])
   return (
     <>
       <Feet nodes={rocks} draw={nearRocks} />
+      {gems.map(([k, ns]) => <GemMesh key={k} kind={k} nodes={ns} draw={nearBy.get(k) ?? NONE} />)}
       {byKind.map(([k, ns]) => <KindMesh key={k} kind={k} nodes={ns} draw={nearBy.get(k) ?? NONE} cluster={cluster} chips={chips} />)}
       {seeps.map(([k, ns]) => <SeepMesh key={k} kind={k} nodes={ns} draw={nearBy.get(k) ?? NONE} crack={crack} heightAt={hAt} />)}
       <StoneMesh nodes={stones} draw={nearBy.get('stone') ?? NONE} />
