@@ -38,7 +38,7 @@ async function bench(w: number, h: number, phone: boolean) {
   const savedFile = await p.evaluate(async () => { const r = await fetch('/shimmer/save-keeper-proportions', { cache: 'no-store' }); return r.ok ? (await r.json()).models : null })
   ok(savedFile !== null || !url.startsWith('https'), `${vt}: the saved proportions file reads (owner)`)
   await p.goto(`${url}/shimmer/dev/keeper-body`, { waitUntil: 'load', timeout: 240000 })
-  await p.waitForSelector('[data-pick="head-0"]', { timeout: 240000 })
+  await p.waitForSelector('[data-pick="size-0"]', { timeout: 240000 })
   await p.waitForFunction(() => !/loading/.test(document.querySelector('[data-status]')?.textContent ?? ''), { timeout: 60000 }); await sleep(2500)
   // 1. the whole keeper is on screen: the canvas sits inside the window and the edited figure's crown + feet project inside it
   const cv = await p.$eval('[data-bench-canvas]', e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height] })
@@ -82,22 +82,17 @@ async function bench(w: number, h: number, phone: boolean) {
   ok(Math.abs(v3[1] - v2[1]) > 0.2, `${vt}: a ${phone ? 'one-finger' : 'mouse'} drag turns the view round the keeper (${v2[1]?.toFixed(2)} -> ${v3[1]?.toFixed(2)} rad)`)
   await p.screenshot({ path: `${DIR}/${tag}-${vt}-dragged.png` })
   if (!phone) {   // reload, so the head shots below face the camera (a drag back lands wherever the damping lets it)
-    await p.reload({ waitUntil: 'load', timeout: 240000 }); await p.waitForSelector('[data-pick="head-0"]', { timeout: 240000 })
+    await p.reload({ waitUntil: 'load', timeout: 240000 }); await p.waitForSelector('[data-pick="size-0"]', { timeout: 240000 })
     await p.waitForFunction(() => !/loading/.test(document.querySelector('[data-status]')?.textContent ?? ''), { timeout: 60000 }); await sleep(2500)
   }
-  // 6. a cartoon head picked = the CLASSIC head shape: chin taper 0.00 + chin length 0.00, its mouth on (desk only)
+  // 6. (M300: the head try-on picker is retired, so the "cartoon head lands on the classic shape" step is retired with it.)
+  // Re-pointed: the hair dials move the hair on a Hair row pick (desk only), and the edits stay unsaved
   if (!phone) {
-    await setDial('jaw', 0.5); await setDial('chin', 0.1); await sleep(300)
-    for (const hd of [1, 4, 8]) {
-      await click(`[data-pick="head-${hd}"]`); await sleep(900)
-      ok(await dialVal('jaw') === '0.00' && await dialVal('chin') === '0.00', `head ${hd}: picked on the classic head (chin taper ${await dialVal('jaw')}, chin length ${await dialVal('chin')})`)
-      const c = (await (await p.$('canvas'))!.boundingBox())!
-      await p.screenshot({ path: `${DIR}/${tag}-head-${hd}.png`, clip: { x: c.x + c.width * 0.25, y: c.y, width: c.width * 0.5, height: c.height * 0.55 } })
-    }
+    await click('[data-pick="hair-3"]'); await sleep(900)
     const s0 = await metric('data-sig'); await setDial('hairSize', 1.2); await setDial('hairY', 0.03); await sleep(600)
-    ok(await metric('data-sig') !== s0, 'D female: Hair size + Hair height move the hair')
+    ok(await metric('data-sig') !== s0, 'Hair row pick (Swept): Hair size + Hair height move the hair')
     const c = (await (await p.$('canvas'))!.boundingBox())!
-    await p.screenshot({ path: `${DIR}/${tag}-head-8-hair-tuned.png`, clip: { x: c.x + c.width * 0.25, y: c.y, width: c.width * 0.5, height: c.height * 0.55 } })
+    await p.screenshot({ path: `${DIR}/${tag}-hair-3-tuned.png`, clip: { x: c.x + c.width * 0.25, y: c.y, width: c.width * 0.5, height: c.height * 0.55 } })
     ok(await p.$eval('[data-act="save"]', e => (e as HTMLButtonElement).disabled === false), 'edits are pending (unsaved: this check never saves)')
   }
   await ctx.close()

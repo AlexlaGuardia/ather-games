@@ -1,3 +1,5 @@
+// ── M300 (11-29): the Face / Head / Torso try-on pickers left the bench (it renders CREATOR_ROWS now); the steps that clicked them
+// are retired or re-pointed where marked 'M300' below. Everything still asserted runs on the new rows (Gender, Scarf, Belt).
 // ── M216 s1: the keeper body bench is ONE SOURCE per proportion. Owner, prod, desk 1280 + 390x844. READ-ONLY: never saves.
 // Every face (Classic + the four sets) sits on the dials' head: at Chin taper 0 + Chin length 0 a set's head is where
 // Classic's is (the M116 sets lifted it for their own baked chin = the double chin), the chin / eye sliders move a face set,
@@ -37,7 +39,7 @@ const dialVal = (key: string) => p.$eval(`[data-dial-value="${key}"]`, e => e.te
 try {
   await p.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'load', timeout: 120000 })
   await p.goto(`${url}/shimmer/dev/keeper-body`, { waitUntil: 'load', timeout: 240000 })
-  await p.waitForSelector('[data-pick="face-0"]', { timeout: 240000 })
+  await p.waitForSelector('[data-pick="size-0"]', { timeout: 240000 })
   await p.waitForFunction(() => !/loading/.test(document.querySelector('[data-status]')?.textContent ?? ''), { timeout: 60000 }); await sleep(1000)
   await click('[data-act="compare"]'); await btn('Turntable'); await sleep(600)   // one figure, still, facing the camera
   // every slider shows its live number, including the M216 chin length + eye spacing / height
@@ -46,83 +48,49 @@ try {
   let shown = 0; for (const k of dials) if (await dialVal(k)) shown++
   ok(dials.length > 0 && shown === dials.length, `every slider shows its live number (${shown}/${dials.length})`)
   ok(await dialVal('jaw') === '0.00', `Medium / Broad chin taper reads 0.00 (${await dialVal('jaw')})`)
-  // every face at chin taper 0: the head sits where Classic's does (no baked chin lifting it), shot of each
-  await click('[data-pick="face-0"]'); await sleep(500)
-  const classicY = await metric('data-head-y'), classicH = await metric('data-height')
-  for (let face = 0; face <= 4; face++) {
-    await click(`[data-pick="face-${face}"]`); await sleep(900)
-    const y = await metric('data-head-y'), h = await metric('data-height')
-    ok(y === classicY && h === classicH, `face ${face} at chin taper 0: head ${y} / crown ${h} = Classic's ${classicY} / ${classicH} (no own chin)`)
-    const c = (await (await p.$('canvas'))!.boundingBox())!
-    await p.screenshot({ path: `${DIR}/${tag}-face${face}.png`, clip: { x: c.x + c.width * 0.3, y: c.y, width: c.width * 0.4, height: c.height * 0.55 } })
-  }
-  // on a face set the chin + eye sliders move the head (before: the set ignored them); the build fingerprint, not the canvas
-  // (the idle float redraws the canvas every frame)
-  await click('[data-pick="face-4"]'); await sleep(600)
-  const dials4 = await p.$$eval('[data-dial]', es => es.map(e => e.getAttribute('data-dial')!))
-  for (const k of dials4) {
-    const dv0 = Number((await dialVal(k))!.replace('+', '')), el = await p.$(`[data-dial="${k}"]`)
-    const [mn, mx] = await el!.evaluate(e => [Number((e as HTMLInputElement).min), Number((e as HTMLInputElement).max)])
-    const a = await metric('data-sig')
-    await setDial(k, dv0 + (mx - dv0 > dv0 - mn ? (mx - dv0) * 0.7 : -(dv0 - mn) * 0.7)); await sleep(500)
-    const b = await metric('data-sig')
-    await setDial(k, dv0); await sleep(400)
-    ok(a !== b && await metric('data-sig') === a, `face 4 (Strong): slider ${k} moves the figure and comes back`)
-  }
-  // ── s2a: the head picker ──
-  const heads = await p.$$eval('[data-pick^="head-"]', es => es.map(e => (e.textContent ?? '').trim()))
-  ok(heads.length === 9 && heads[0] === 'Classic', `head picker: Classic + 8 heads (${heads.join(' / ')})`)
-  await click('[data-pick="face-0"]'); await sleep(400)
-  const sigs = new Set<string>([await metric('data-sig')])
-  for (let h = 1; h <= 8; h++) {
-    await click('[data-pick="head-0"]'); await click('[data-act="reset-model"]'); await sleep(400)
-    await click(`[data-pick="head-${h}"]`); await sleep(900)
-    const sig = await metric('data-sig'), jaw = await dialVal('jaw')
-    ok(!sigs.has(sig), `head ${h} (${heads[h]}): the figure changes (new build sig)`); sigs.add(sig)
-    ok(jaw !== '0.00', `head ${h}: its starting chin taper landed ON the slider (${jaw})`)
-    ok(await p.$('[data-head-note]') !== null, `head ${h}: the starts-at note shows`)
-    const c = (await (await p.$('canvas'))!.boundingBox())!
-    await p.screenshot({ path: `${DIR}/head-${h}-${heads[h].replace(/\s+/g, '-')}.png`, clip: { x: c.x + c.width * 0.3, y: c.y, width: c.width * 0.4, height: c.height * 0.55 } })
-    // every slider moves the figure on this head and comes back
-    const ks = await p.$$eval('[data-dial]', es => es.map(e => e.getAttribute('data-dial')!))
+  // M300 RETIRED here: the five face-set steps ("face N at chin taper 0 sits where Classic's head does", face 4 sliders) and the
+  // nine-head steps (each head changes the figure, its starts land on the sliders, the starts-at note, every slider per head):
+  // the Face + Head try-on pickers were removed from the bench, so those subjects no longer exist. Kept: every slider moves the
+  // figure and comes back (the default Medium / Broad keeper); per Gender in the s2b block below.
+  {
     let moved = 0; const dead: string[] = []
-    for (const k of ks) {
+    for (const k of dials) {
       const dv0 = Number((await dialVal(k))!.replace('+', '')), el = await p.$(`[data-dial="${k}"]`)
       const [mn, mx] = await el!.evaluate(e => [Number((e as HTMLInputElement).min), Number((e as HTMLInputElement).max)])
       const a = await metric('data-sig')
-      await setDial(k, dv0 + (mx - dv0 > dv0 - mn ? (mx - dv0) * 0.7 : -(dv0 - mn) * 0.7)); await sleep(250)
-      const b = await metric('data-sig'); await setDial(k, dv0); await sleep(250)
+      await setDial(k, dv0 + (mx - dv0 > dv0 - mn ? (mx - dv0) * 0.7 : -(dv0 - mn) * 0.7)); await sleep(300)
+      const b = await metric('data-sig'); await setDial(k, dv0); await sleep(300)
       if (a !== b && await metric('data-sig') === a) moved++; else dead.push(k)
     }
-    ok(moved === ks.length, `head ${h}: every slider moves it and comes back (${moved}/${ks.length}${dead.length ? ', dead: ' + dead.join(',') : ''})`)
+    ok(moved === dials.length, `default keeper: every slider moves the figure and comes back (${moved}/${dials.length}${dead.length ? ', dead: ' + dead.join(',') : ''})`)
   }
   ok(await dialVal('mouthLift') !== null, 'slider mouthLift (Mouth height) on the bench')
-  await click('[data-pick="head-0"]'); await click('[data-act="reset-model"]'); await sleep(400)
-  // ── s2b: the body pickers ──
+  await click('[data-act="reset-model"]'); await sleep(400)
+  // ── s2b: the body pickers (M300: Gender replaces Torso; Scarf + Belt stay) ──
   const opts = async (k: string) => p.$$eval(`[data-pick^="${k}-"]`, es => es.map(e => (e.textContent ?? '').trim()))
-  const torsos = await opts('torso'), scarves = await opts('scarf'), belts = await opts('belt')
-  ok(torsos.length === 6 && scarves.length === 6 && belts.length === 5, `pickers: Torso ${torsos.length} / Scarf ${scarves.length} / Belt ${belts.length} (${torsos.join(' / ')} | ${belts.join(' / ')})`)
+  const genders = await opts('gender'), scarves = (await opts('scarf')).slice(0, 6), belts = await opts('belt')   // scarf-<i> also names the colour swatches after the 6 shape chips
+  ok(genders.length === 2 && scarves.length === 6 && belts.length === 5, `pickers: Gender ${genders.length} / Scarf ${scarves.length} / Belt ${belts.length} (${genders.join(' / ')} | ${belts.join(' / ')})`)
   for (const k of ['belt', 'beltY']) ok(await dialVal(k) !== null, `slider ${k} on the bench`)
   // the canvas runs taller than an 820 viewport: shots need the whole canvas on screen (a clip past the viewport comes out black)
   await p.setViewport({ width: 1280, height: 1400 }); await sleep(800)
   const shot = async (name: string) => { const c = (await (await p.$('canvas'))!.boundingBox())!; await p.screenshot({ path: `${DIR}/${name}.png`, clip: { x: c.x + c.width * 0.3, y: c.y + c.height * 0.14, width: c.width * 0.4, height: Math.min(c.height * 0.72, 1400 - c.y - c.height * 0.14) } }) }
   const bodySigs = new Set<string>()
-  for (const [k, list] of [['torso', torsos], ['scarf', scarves], ['belt', belts]] as const) {
+  const base = async () => { await click('[data-act="reset-model"]'); await click('[data-pick="gender-0"]'); await click('[data-pick="scarf-0"]'); await click('[data-pick="belt-0"]') }
+  for (const [k, list] of [['gender', genders], ['scarf', scarves], ['belt', belts]] as const) {
     const seen = new Set<string>()
     for (let i = 0; i < list.length; i++) {
-      await click('[data-act="reset-model"]'); await click('[data-pick="torso-0"]'); await click('[data-pick="scarf-0"]'); await click('[data-pick="belt-0"]'); await sleep(300)
+      await base(); await sleep(300)
       await click(`[data-pick="${k}-${i}"]`); await sleep(700)
       const sig = await metric('data-sig'); seen.add(sig); bodySigs.add(sig)
       await shot(`${k}-${i}-front`)
     }
     ok(seen.size === list.length, `${k}: every pick changes the figure (${seen.size}/${list.length} distinct sigs)`)
   }
-  // B male's starting width lands ON the slider (the torso bakes none of it)
-  await click('[data-act="reset-model"]'); await click('[data-pick="torso-2"]'); await sleep(500)
-  ok(await dialVal('torsoW') === '1.06' && await p.$('[data-torso-note]') !== null, `torso B male: its start (torso width 1.06) landed on the slider (${await dialVal('torsoW')}) + note`)
-  // every slider moves the figure and comes back, on each torso
-  for (let t = 0; t < 6; t++) {
-    await click('[data-act="reset-model"]'); await click(`[data-pick="torso-${t}"]`); await click(`[data-pick="scarf-${t}"]`); await click(`[data-pick="belt-${[0, 3, 0, 4, 1, 2][t]}"]`); await sleep(500)
+  // M300 RETIRED: "torso B male: its start (torso width 1.06) landed on the slider" - the Torso A/B/C picker is gone (Gender
+  // only flips male / female and an old B / C keeper keeps its letter), so the bench can no longer select torso B.
+  // every slider moves the figure and comes back, on Male and on Female (was: on each of the six torsos)
+  for (let t = 0; t < 2; t++) {
+    await click('[data-act="reset-model"]'); await click(`[data-pick="gender-${t}"]`); await click(`[data-pick="scarf-${t}"]`); await click(`[data-pick="belt-${[0, 3][t]}"]`); await sleep(500)
     const ks = await p.$$eval('[data-dial]', es => es.map(e => e.getAttribute('data-dial')!))
     let moved = 0; const dead: string[] = []
     for (const k of ks) {
@@ -133,18 +101,18 @@ try {
       const b = await metric('data-sig'); await setDial(k, dv0); await sleep(200)
       if (a !== b && await metric('data-sig') === a) moved++; else dead.push(k)
     }
-    ok(moved === ks.length, `torso ${t} (${torsos[t]}): every slider moves it and comes back (${moved}/${ks.length}${dead.length ? ', dead: ' + dead.join(',') : ''})`)
+    ok(moved === ks.length, `${genders[t]}: every slider moves it and comes back (${moved}/${ks.length}${dead.length ? ', dead: ' + dead.join(',') : ''})`)
   }
   // side views for Alex's sheet: orbit the camera a quarter turn (OrbitControls: 2*PI*dx/height), then every pick again
   {
     const c = (await (await p.$('canvas'))!.boundingBox())!, cx = c.x + c.width / 2, cy = c.y + c.height * 0.6
     await p.mouse.move(cx, cy); await p.mouse.down(); for (let s = 1; s <= 10; s++) await p.mouse.move(cx - (c.height / 4) * (s / 10), cy); await p.mouse.up(); await sleep(500)
-    for (const [k, list] of [['torso', torsos], ['scarf', scarves], ['belt', belts]] as const) for (let i = 0; i < list.length; i++) {
-      await click('[data-act="reset-model"]'); await click('[data-pick="torso-0"]'); await click('[data-pick="scarf-0"]'); await click('[data-pick="belt-0"]'); await sleep(200)
+    for (const [k, list] of [['gender', genders], ['scarf', scarves], ['belt', belts]] as const) for (let i = 0; i < list.length; i++) {
+      await base(); await sleep(200)
       await click(`[data-pick="${k}-${i}"]`); await sleep(600); await shot(`${k}-${i}-side`)
     }
   }
-  await click('[data-act="reset-model"]'); await click('[data-pick="torso-0"]'); await click('[data-pick="scarf-0"]'); await click('[data-pick="belt-0"]'); await sleep(300)
+  await base(); await sleep(300)
   // 390x844: fits, the new sliders reachable
   await p.setViewport({ width: 390, height: 844 }); await sleep(1200)
   ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), '390: no sideways page scroll')
@@ -163,25 +131,19 @@ try {
   const tapped = await q.evaluate(() => { const e = [...document.querySelectorAll<HTMLElement>('button, [role="button"], div, span')].filter(e => /^BE BORN/i.test((e.innerText ?? '').trim()) && (e.innerText ?? '').length < 40).sort((a, b) => a.getBoundingClientRect().width * a.getBoundingClientRect().height - b.getBoundingClientRect().width * b.getBoundingClientRect().height)[0]; if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })
   if (tapped) await q.mouse.click(tapped.x, tapped.y)
   ok(await poll(() => q.evaluate(() => !!document.querySelector('[data-panel="keeper-creator"]')), 30000), 'creator shows after the born moment')
-  const labels = await q.evaluate(() => [...document.querySelectorAll('[data-creator-row="head"] [data-opt]')].map(e => (e.textContent ?? '').trim()))
-  ok(labels.length === 9 && labels[0] === 'Classic', `creator: Head row offers the same 9 (${labels.join(' / ')})`)
-  for (const h of [3, 8]) {
-    await q.evaluate((n: number) => (document.querySelector(`[data-creator-row="head"] [data-opt="${n}"]`) as HTMLElement).click(), h); await sleep(1500)
-    const rows = await q.evaluate(() => [...document.querySelectorAll('[data-creator-row]')].map(e => e.getAttribute('data-creator-row')))
-    ok(!rows.includes('eyes') && !rows.includes('hairStyle') && !rows.includes('face') && rows.includes('hair'), `creator head ${h}: the rows a head draws hide, hair colour stays (${rows.join(',')})`)
-    await q.screenshot({ path: `${DIR}/creator-head-${h}.png`, clip: { x: 0, y: 0, width: 390, height: 360 } })
-  }
+  // M300 RETIRED: "Head row offers the same 9" + "the rows a head draws hide" + "Looks good saves the head" - the creator has no Head
+  // row any more (m300-creator-check asserts the exact row list + order); head stays 0 (Classic) for a new keeper.
   // s2b: the same body rows, each pick changes the creator's figure, and the save keeps them
-  for (const [k, n] of [['torso', 6], ['scarfStyle', 6], ['belt', 5]] as const) {
-    const ls = await q.evaluate((k: string) => [...document.querySelectorAll(`[data-creator-row="${k}"] [data-opt]`)].map(e => (e.textContent ?? '').trim()), k)
+  for (const [k, n] of [['gender', 2], ['scarf', 6], ['belt', 5]] as const) {
+    const ls = await q.evaluate((k: string) => [...document.querySelectorAll(`[data-creator-row="${k}"] > div:not([data-creator-colour]) > [data-opt]`)].map(e => (e.textContent ?? '').trim()), k)
     ok(ls.length === n, `creator: ${k} row offers ${n} (${ls.join(' / ')})`)
   }
-  for (const [k, v] of [['torso', 5], ['scarfStyle', 3], ['belt', 4]] as const) { await q.evaluate((k: string, v: number) => (document.querySelector(`[data-creator-row="${k}"] [data-opt="${v}"]`) as HTMLElement).click(), k, v); await sleep(800) }
+  // the row's OWN chips only (the Scarf row nests a colour row of [data-opt] swatches inside it)
+  for (const [k, v] of [['gender', 1], ['scarf', 3], ['belt', 4]] as const) { await q.evaluate((k: string, v: number) => (document.querySelector(`[data-creator-row="${k}"] > div:not([data-creator-colour]) > [data-opt="${v}"]`) as HTMLElement).click(), k, v); await sleep(800) }
   await q.screenshot({ path: `${DIR}/creator-body.png`, clip: { x: 0, y: 0, width: 390, height: 420 } })
   await q.evaluate(() => (document.querySelector('[data-creator-done]') as HTMLElement | null)?.click()); await sleep(1500)
   const look = await q.evaluate(() => JSON.parse(localStorage.getItem('open.look.v1') ?? 'null'))
-  ok(look?.head === 8, `creator: Looks good saves the head (${look?.head})`)
-  ok(look?.torso === 5 && look?.scarfStyle === 3 && look?.belt === 4, `creator: the save keeps torso / scarf shape / belt (${look?.torso} / ${look?.scarfStyle} / ${look?.belt})`)
+  ok(look?.head === 0 && look?.torso === 1 && look?.scarfStyle === 3 && look?.belt === 4, `creator: the save keeps gender (Female = torso 1) / scarf shape / belt, head stays Classic (${look?.head} / ${look?.torso} / ${look?.scarfStyle} / ${look?.belt})`)
 } catch (e) { ok(false, `creator crashed: ${String(e).slice(0, 300)}`) }
 // ── s2b: an OLD save (Curved, no scarf shape / belt / head rows) loads with no page error ──
 try {
