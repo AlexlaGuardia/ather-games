@@ -16,6 +16,7 @@ import { existsSync, readFileSync } from 'fs'
 import { BLOOM_MS } from '../src/app/shimmer/open/ather/spirit-seeds'
 import { SPECIES_BASE, expNeed, grownStat } from '../src/app/shimmer/open/ather/spirit-growth'
 import { aimAt } from './lib/aim.mts'
+import { walkUpToSpirit } from './lib/walk-up.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games')
 const KEY = process.env.OWNER_KEY || (existsSync('.env') ? /OWNER_KEY=(.+)/.exec(readFileSync('.env', 'utf8'))?.[1]?.trim() : undefined)
@@ -62,6 +63,7 @@ try {
       // M126 s4: a FOLLOWING spirit's place comes along with the keeper, so a tp beside her sends her off again; stand still, let her
       // settle, then turn and aim from there (a player's case)
       await sleep(3000)
+      await walkUpToSpirit(p, 'fox')   // 11-29: M259 s2 roam keeps her off the keeper; walk up like a player (see lib/walk-up.mts)
       const t = await p.evaluate(() => { const q = (window as any).__spiritModel?.trots?.fox; return q ? { x: q.x, z: q.z, y: q.y, h: q.h } : null }) as { x: number; z: number; y: number; h: number } | null
       if (!t) { await sleep(500); continue }
       await aimAt(p, t.x, t.z, t.y - (await p.evaluate((x, z) => (window as any).__ather.ground(x, z), t.x, t.z) as number) + t.h * 0.5, 4)
@@ -86,8 +88,8 @@ try {
   }
   const noLevel = (t: string) => !/\bLv\b|\blevel\b|\bLVL\b/i.test(t)
   const p1 = await panel()
-  const want1 = Object.fromEntries(STATS.map(k => [k, SPECIES_BASE.fox[k] + (k === 'agi' ? 3 : 0)]))
-  ok(!!p1 && STATS.every(k => p1.axes[k] === want1[k]), `1 radar = the rebased fixed base + the old save's AGI +3: ${JSON.stringify(p1?.axes)} want ${JSON.stringify(want1)}`)
+  const want1 = Object.fromEntries(STATS.map(k => [k, Math.round(SPECIES_BASE.fox[k] * (1 + (k === 'agi' ? 3 : 0) * 0.01))]))   // M200 (1d639703): a spent point = 1% of her grown stat
+  ok(!!p1 && STATS.every(k => p1.axes[k] === want1[k]), `1 radar = the rebased fixed base x the old save's AGI +3%: ${JSON.stringify(p1?.axes)} want ${JSON.stringify(want1)}`)
   ok(!!p1 && STATS.every(k => Number.isFinite(p1.axes[k])), '1 the M110 save loaded: no NaN')
   ok(p1?.growth === 0, `1 the growth bar is there and empty (${p1?.growth})`)
   ok(!!p1 && noLevel(p1.text) && /Growth/.test(p1.text), `1 panel text: 'Growth', no level number (${JSON.stringify(p1?.text.replace(/\s+/g, ' ').slice(0, 160))})`)
@@ -123,7 +125,7 @@ try {
   await p.waitForFunction(() => (window as any).__ather.zone() !== 'wilds', { timeout: 120000 }); await sleep(2500)
   await home()
   const p4 = await panel()
-  const want4 = Object.fromEntries(STATS.map(k => [k, Math.round(grownStat('fox', k, 1) + (k === 'agi' ? 3 : 0))]))
+  const want4 = Object.fromEntries(STATS.map(k => [k, Math.round(grownStat('fox', k, 1) * (1 + (k === 'agi' ? 3 : 0) * 0.01))]))   // M200 (1d639703): x(1 + pts%), not + pts
   ok(!!p4 && !!p1 && STATS.every(k => p4.axes[k] > p1.axes[k]), `4 every stat rose: ${JSON.stringify(p1?.axes)} -> ${JSON.stringify(p4?.axes)}`)
   ok(!!p4 && STATS.every(k => p4.axes[k] === want4[k]), `4 = the species curve at one growth: want ${JSON.stringify(want4)}`)
   ok(!!p4 && Math.abs((p4.growth ?? -1) - 1 / expNeed(1)) < 0.002, `4 the bar part-filled ${p4?.growth} (= 1/${expNeed(1)})`)

@@ -13,6 +13,7 @@ import { SECOND_FORM_UI } from '../src/app/shimmer/open/ather/second-form-view'
 import { existsSync, readFileSync } from 'fs'
 import { BLOOM_MS } from '../src/app/shimmer/open/ather/spirit-seeds'
 import { aimAt } from './lib/aim.mts'
+import { walkUpToSpirit } from './lib/walk-up.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games')
 const KEY = process.env.OWNER_KEY || (existsSync('.env') ? /OWNER_KEY=(.+)/.exec(readFileSync('.env', 'utf8'))?.[1]?.trim() : undefined)
@@ -54,6 +55,7 @@ try {
       // M126 s4: a FOLLOWING spirit's place comes along with the keeper, so a tp beside her sends her off again; stand still, let her
       // settle, then turn and aim from there (a player's case)
       await sleep(3000)
+      await walkUpToSpirit(p, 'fox')   // 11-29: M259 s2 roam keeps her off the keeper; walk up like a player (see lib/walk-up.mts)
       const t = await p.evaluate(() => { const q = (window as any).__spiritModel?.trots?.fox; return q ? { x: q.x, z: q.z, y: q.y, h: q.h } : null }) as { x: number; z: number; y: number; h: number } | null
       if (!t) { await sleep(500); continue }
       await aimAt(p, t.x, t.z, t.y - (await p.evaluate((x, z) => (window as any).__ather.ground(x, z), t.x, t.z) as number) + t.h * 0.5, 4)
