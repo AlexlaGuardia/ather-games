@@ -559,8 +559,8 @@ export const AURMERE_AWAKENED: Readonly<Record<string, SpiritLook>> = {
 // M244 sheet 16 (world, 11-28): CRAGLOTL's four AWAKENED forms (Earth), OWNER PREVIEW (docs/looks/m244-craglotl-2026-11-28): the live
 // Craglotl's sculpt re-shaped by name (sculpt_cragaw.py), in the lotl number space (as Arclotl's). Cragkor STANDS UP on sheet 9's ground
 // biped (rig_cragaw.py = rig_arcaw.py); Craglaya, Craglix and Craglomyr stay on four legs (rig_cragq.py = rig_arclun.py: the live rig_lotl.py
-// + a 'halo' bone). 'aura' = her motif: Cragkor's crystal spires (root), Craglaya's pebble ring + Craglix's ripple rings (halo), Craglomyr's
-// brow crystals (head). glbLen = her rest nose-to-tail, glb units.
+// + a 'halo' bone). 'aura' = her motif: Craglomyr's brow crystals (head); Cragkor / Craglaya / Craglix have none (PROP-STRIP 11-29: their
+// ground spires / pebble ring / ripple rings were stripped). glbLen = her rest nose-to-tail, glb units.
 export const CRAGLOTL_AW_DIAL: Readonly<Record<string, number>> = { cragkor: 4.37, craglaya: 6.98, craglix: 6.06, craglomyr: 4.77 }
 const cragAw = (name: string, aura: string, rig: RigLook): SpiritLook => {
   const b = lotlForm('earth', 'craglotl', '#ffae4a', '#ffe2b4', CRAGLOTL_RIG), h = LOTL_UNIT * CRAGLOTL_AW_DIAL[name] / formGrow('marlotl')
@@ -593,8 +593,8 @@ export const AURLOTL_AWAKENED: Readonly<Record<string, SpiritLook>> = {
 // Marlotl's sculpt (m202-marlotl-v2) re-shaped by name (sculpt_marlaw.py), in the lotl number space (h = LOTL_UNIT x her dial / Marlotl's,
 // so the line reads at true relative size). All four stay on four legs (rig_marlq.py = rig_cragq.py: the live rig_lotl.py + a 'halo' bone).
 // Marlotl is unsized by Alex (formGrow 1.4 at HEAD), so the dials sit ~1.3x hers as Craglotl's did before her x2.0 follow. 'aura' = her
-// motif as ENERGY (BETA M250): Marlothar's water surging round her feet + Marnami's still ripples (halo), Marlivex's light off her frills +
-// Marleth's rain ribbons (head). glbLen = her rest nose-to-tail, glb units.
+// motif as ENERGY (BETA M250): Marlivex's light off her frills + Marleth's rain ribbons (head); Marlothar + Marnami have none (PROP-STRIP
+// 11-29: their splash + ripple rings on the ground were stripped). glbLen = her rest nose-to-tail, glb units.
 export const MARLOTL_AW_DIAL: Readonly<Record<string, number>> = { marlothar: 3.9, marnami: 4.35, marlivex: 3.82, marleth: 3.89 }
 const marlAw = (name: string, aura: string, glbLen: number): SpiritLook => {
   const b = marlotl(), h = LOTL_UNIT * MARLOTL_AW_DIAL[name] / formGrow('marlotl')

@@ -19,6 +19,9 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
 const ONLY = flag('--only', '').split(',').filter(Boolean).map(Number)
 const AW = GALLERY.filter(r => r.aw && (!ONLY.length || ONLY.includes(r.num)))
+// PROP-STRIP 11-29 (Alex 11-28: nothing that is not part of her, so she moves normally): forms whose WHOLE aura was a ground prop now ship
+// with no aura part at all (as the base forms). For them the assert flips: no aura mesh mounted. Add a look here only when its sculpt drops the part.
+const NO_AURA = new Set(['cragkor', 'craglaya', 'craglix', 'marlothar', 'marnami'])
 /* +4 Noctix, sheet 26; +4 Tidari, sheet 24; +4 Lumebear, sheet 27; +4 Aurlotl, sheet 28; +4 Lepnix, sheet 29; +4 Leparc, sheet 30 */ ok(GALLERY.filter(r => r.aw).length === 136, `136 awakened rows in the roster (${GALLERY.filter(r => r.aw).map(r => `#${r.num} ${r.name}`).join(', ')})`)
 const br = await puppeteer.launch({ protocolTimeout: 900000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 try {
@@ -41,11 +44,11 @@ try {
         body: n('body'), aura: n('aura'), eyes: n('eyes'), clips: (r?.body?.mixer as any)?._actions?.length ?? 0 }
     })
     let s = await read(); const t0 = Date.now()
-    while (Date.now() - t0 < 60000 && !(s.body > 0 && s.aura > 0)) { await sleep(500); s = await read() }
-    const look = row.aw!.look
+    const look = row.aw!.look, bare = NO_AURA.has(look)
+    while (Date.now() - t0 < 60000 && !(s.body > 0 && s.eyes > 0 && (bare || s.aura > 0))) { await sleep(500); s = await read() }
     ok(s.st === 'model' && s.title.toLowerCase() === row.name.toLowerCase() && s.stage === look, `#${row.num} ${row.name}: stage ${s.stage}, title ${s.title}`)
     ok(s.urls.some(u => u.includes(`/${look}-rigged.glb`)) && !s.urls.some(u => u.includes('/vulnara-rigged.glb')), `#${row.num} her own glb (${s.urls.filter(u => u.includes('rigged')).join(', ')})`)
-    ok(s.body > 2000 && s.eyes > 0 && s.aura > 0, `#${row.num} body ${s.body} verts, eyes ${s.eyes}, aura ${s.aura} (echoes / spirals / halo)`)
+    ok(s.body > 2000 && s.eyes > 0 && (bare ? s.aura === 0 : s.aura > 0), `#${row.num} body ${s.body} verts, eyes ${s.eyes}, aura ${s.aura} ${bare ? '(none: her ground prop was stripped 11-29)' : '(echoes / spirals / halo)'}`)
     for (const c of ['walk', 'run', 'sit', 'idle']) {
       await p.click(`[data-gallery-clip="${c}"]`).catch(() => {}); await sleep(1600)
       const on = await p.$eval(`[data-gallery-clip="${c}"]`, e => e.getAttribute('aria-pressed')).catch(() => null)
@@ -278,7 +281,7 @@ try {
         ok(lo >= -0.003 && bhi < 0.04, `#${row.num} ${c}: nothing under the ground (lowest body / aura ${(lo * 1000).toFixed(1)} mm glb) and her body on it (body lowest at most ${(bhi * 1000).toFixed(1)} mm)`)
       }
     }
-    if (['voltmerkor', 'voltmeraya', 'voltvis', 'voltmeth', 'marlothar', 'marnami', 'marlivex', 'marleth', 'aurlok', 'aurlysse', 'aurlis', 'aureth', 'leparkor', 'leparaya', 'brontis', 'leparceth'].includes(look)) {   // + sheet 30: Leparc's storm is energy   // + sheet 28: Aurlotl's mana is energy   // + sheet 18: Marlotl's water is energy too   // BETA M250 on sheet 17: her lightning / storm is ENERGY (see-through, additive, no outline hull) and it crackles
+    if (['voltmerkor', 'voltmeraya', 'voltvis', 'voltmeth', 'marlivex', 'marleth', 'aurlok', 'aurlysse', 'aurlis', 'aureth', 'leparkor', 'leparaya', 'brontis', 'leparceth'].includes(look)) {   // PROP-STRIP 11-29: Marlothar + Marnami left this list (no aura part left to be energy)   // + sheet 30: Leparc's storm is energy   // + sheet 28: Aurlotl's mana is energy   // + sheet 18: Marlotl's water is energy too   // BETA M250 on sheet 17: her lightning / storm is ENERGY (see-through, additive, no outline hull) and it crackles
       const ops: number[] = []; let mat: { tr: boolean; bl: number; dw: boolean; hull: boolean } | null = null
       for (let i = 0; i < 12; i++) {
         const e = await p.evaluate(() => { const b = (window as any).__spiritModel?.rigs?.get('gallery')?.body, m = b?.meshes?.aura?.material; return m ? { tr: !!m.transparent, bl: m.blending, dw: !!m.depthWrite, hull: !!b.meshes.auraHull, op: m.opacity as number } : null })

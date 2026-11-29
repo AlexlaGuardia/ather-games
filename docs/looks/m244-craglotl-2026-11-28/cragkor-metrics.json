@@ -3,11 +3,11 @@
  "ground": true,
  "biped": true,
  "bones": 18,
- "glb_bytes": 713512,
+ "glb_bytes": 707844,
  "tris": {
   "body": 13966,
   "eyes": 8560,
-  "aura": 168
+  "aura": 0
  },
  "unit_m": 0.6562,
  "jiggle_peak_rad": {

@@ -4,9 +4,9 @@ Each starts from the LIVE Marlotl (m202-marlotl-v2 tools/sculpt_marlotl_v2.py, i
 eyes, webbed gill frills, dorsal crest, paddle tail fin, sprawled webbed legs, pale spots, the teal palette) and re-shapes her BY NAME.
 All four stay on four legs (the art: every one a sprawled axolotl on the ground) on the lotl quadruped + halo bone (rig_marlq.py = rig_cragq.py).
   thar  MARLOTHAR (Champion)      broader, gills bigger and raised (the tall spiky fin crest), a taller saw-tooth dorsal crest, an OPEN roaring
-                                  mouth. Aura (halo): water surging round her feet (splash arcs + ripple rings on the ground).
+                                  mouth. (PROP-STRIP 11-29: her splash arcs + ripple rings on the ground are gone; no aura.)
   nami  MARNAMI (Virtuoso, pure)  the big-bellied water-dragon build: widest, a big round pale belly hanging low, a blunt snout, three dorsal
-                                  sails, gills mostly lost, a small tail fin. Aura (halo): still ripple rings round her on the ground.
+                                  sails, gills mostly lost, a small tail fin. (PROP-STRIP 11-29: her ripple rings on the ground are gone; no aura.)
   vex   MARLIVEX (Ace)            slim and glassy: narrower, longer, gills long and swept back, pale rib bands across her belly, a brighter
                                   paler coat. Aura (head): light streaming off her frills.
   leth  MARLETH (Enigma)          long and fine: longer, long gills (the art's trailing tail threads are left off, see the README). Aura (head): long gill ribbons streaming down
@@ -144,15 +144,9 @@ def arc(p0, out, h, ln, col, r=.009):
 def aura_parts():
     out = []
     paws = [V3(sx * L[k][2][0], 0, L[k][2][2]) for k in ('f', 'h') for sx in (1, -1)]
-    if FORM == 'thar':                      # water surging round her feet
-        for i, p in enumerate(paws):
-            for j, a in enumerate(np.radians([-50, -10, 30, 70])):
-                sx = np.sign(p[0]); d = nz(V3(sx * np.cos(a), 0, np.sin(a) * (1 if p[2] > 0 else -1)))
-                out.append(arc(p + d * .03 + V3(0, .004, 0), d, .10 + .05 * ((i + j) % 3), .14 + .03 * (j % 2), SPRAY))
-        for R_ in (.50, .66): out.append(ring(V3(0, .006, -.05), R_, .008, SPRAY))
-    elif FORM == 'nami':                    # still water round her: wide ripple rings on the ground
-        for R_ in (.52, .68, .84): out.append(ring(V3(0, .006, -.06), R_, .008, POOL))
-    elif FORM == 'vex':                     # light streaming back off each frill
+    # PROP-STRIP 11-29 (Alex 11-28: nothing that is not part of her, so she moves normally in the game): Marlothar's splash arcs + ripple
+    # rings at her feet and Marnami's ripple rings on the ground were ground props and are gone; those two carry no aura part at all now.
+    if FORM == 'vex':                       # light streaming back off each frill
         for r, d, ln in GILLS:
             for sx in (1, -1):
                 tip = (V3(*r) + V3(*d) * ln) * V3(sx, 1, 1) - V3(0, DY, 0); s = np.linspace(0, 1, 8)
@@ -167,6 +161,7 @@ def aura_parts():
 _glb = S.glb
 def glb_with_aura(path, parts):
     aV, aF, aC = [], [], []; o = 0
+    if not aura_parts(): print('aura: none (ground props stripped 11-29)'); return _glb(path, parts)
     for v, f, col in aura_parts(): aV.append(v); aF.append(f + o); o += len(v); aC.append(np.tile((*lin(col), 255), (len(v), 1)))
     aV, aF, aC = np.vstack(aV), np.vstack(aF), np.vstack(aC).astype(np.uint8)
     parts = dict(parts, aura=(aV, aF, aC, S.normals(aV, aF))); print('aura tris', len(aF), 'y', aV[:, 1].min().round(3), aV[:, 1].max().round(3)); return _glb(path, parts)

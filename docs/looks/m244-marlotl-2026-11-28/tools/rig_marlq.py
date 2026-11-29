@@ -68,7 +68,9 @@ def eye_weights(E, V0, W, head):
 live = K.Glb(IN).meshes(); parts = {}; m = live['body']; V0 = m['POSITION'].astype(float)
 w = K.skin_weights(V0, m['F'], B, 7, RIG); W = np.zeros((len(V0), len(nb)))
 for i, n in enumerate(nm): W[:, nb.index(n)] += w[:, i]
-W = K.four(W); aw = np.zeros((len(live['aura']['POSITION']), len(nb))); aw[:, nb.index(getattr(SM, 'AURA_Q', 'halo'))] = 1; parts['aura'] = dict(live['aura'], W=aw); parts['body'] = dict(m, W=W); parts['eyes'] = dict(live['eyes'], W=eye_weights(live['eyes']['POSITION'].astype(float), V0, W, nb.index('head')))
+W = K.four(W)
+if 'aura' in live: aw = np.zeros((len(live['aura']['POSITION']), len(nb))); aw[:, nb.index(getattr(SM, 'AURA_Q', 'halo'))] = 1; parts['aura'] = dict(live['aura'], W=aw)   # PROP-STRIP 11-29: Marlothar + Marnami have none
+parts['body'] = dict(m, W=W); parts['eyes'] = dict(live['eyes'], W=eye_weights(live['eyes']['POSITION'].astype(float), V0, W, nb.index('head')))
 LEGS = ('fl', 'fr', 'hl', 'hr'); SOLE = {f: V0[(W[:, nb.index(f + '_paw')] > .5) & (V0[:, 1] < .10)] - np.array(SK[f + '_paw'][1]) for f in LEGS}
 LEN = {f: sum(np.linalg.norm(np.array(SK[f + a][1]) - np.array(SK[f + b][1])) for a, b in (('_up', '_lo'), ('_lo', '_paw'))) for f in LEGS}
 def clear(f, R):

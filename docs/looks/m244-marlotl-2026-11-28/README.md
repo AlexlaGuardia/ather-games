@@ -11,8 +11,8 @@ All four stay on four legs (the art: each a sprawled axolotl) on `tools/rig_marl
 'halo' bone; one change, the run plants its paws 4 mm up because her webbed fingers reach past the paw joint).
 | form | dial | silhouette | motif (aura, ENERGY per M250) |
 |---|---|---|---|
-| Marlothar (Champion) | 1.85 | broader, big raised spiky frills, a tall saw-tooth crest, an OPEN roaring mouth | water surging round her feet: splash arcs + ripple rings (halo) |
-| Marnami (Virtuoso, pure) | 1.9 | the heavy barrel: a big pale belly hung low, a heavy back, blunt snout, three dorsal sails, gills mostly lost, a small tail fin | still ripple rings round her (halo) |
+| Marlothar (Champion) | 1.85 | broader, big raised spiky frills, a tall saw-tooth crest, an OPEN roaring mouth | none (PROP-STRIP 11-29: the splash arcs + ripple rings on the ground were stripped) |
+| Marnami (Virtuoso, pure) | 1.9 | the heavy barrel: a big pale belly hung low, a heavy back, blunt snout, three dorsal sails, gills mostly lost, a small tail fin | none (PROP-STRIP 11-29: the ripple rings on the ground were stripped) |
 | Marlivex (Ace) | 1.75 | slim and glassy: narrower, longer, a brighter paler coat, long frills swept back + up, pale rib bands across her belly | light streaming back off her frills (head) |
 | Marleth (Enigma) | 1.8 | long and fine: longer, long frills | long gill ribbons hanging down like rain (head) |
 

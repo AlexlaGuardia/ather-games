@@ -33,7 +33,9 @@ for (const n of looks) {
   ok(CRAGLOTL_AW_DIAL[n] > formGrow('craglotl') && Math.abs(L.h / parent.h - CRAGLOTL_AW_DIAL[n] / formGrow('craglotl')) < 1e-9, `${n}: grown past Craglotl in the same number space (dial ${CRAGLOTL_AW_DIAL[n]} vs ${formGrow('craglotl')})`)
   if (!existsSync(`public${L.url}`)) continue
   const j = glbJson(n), nodes: string[] = j.nodes.map((x: { name?: string }) => x.name), bones = nodes.filter(x => x?.startsWith('b_')), body = ext(n, 'body')
-  ok(['body', 'eyes', 'aura'].every(x => nodes.includes(x)), `${n}: body / eyes / aura parts`)
+  // PROP-STRIP 11-29 (Alex 11-28: nothing that is not part of her): Cragkor's spires, Craglaya's pebbles + Craglix's ripples were ground
+  // props, stripped; those three carry NO aura part (as the base forms); only Craglomyr's brow crystals (on her head) stay
+  ok(['body', 'eyes'].every(x => nodes.includes(x)) && nodes.includes('aura') === (n === 'craglomyr'), `${n}: body / eyes${n === 'craglomyr' ? ' / aura' : ', no aura (ground prop stripped)'} parts`)
   ok((j.animations as { name: string }[]).map(a => a.name).sort().join() === 'idle,lie,run,sit,walk', `${n}: five clips`)
   ok(body.count < 9000, `${n}: body under 9k verts (${body.count})`)
   ok(Math.abs(L.rig!.glbLen - (body.max[2] - body.min[2])) < 2e-3, `${n}: glbLen = her rest nose-to-tail (${L.rig!.glbLen} vs ${(body.max[2] - body.min[2]).toFixed(3)})`)
@@ -51,11 +53,9 @@ for (const n of looks) {
 // what makes each HER, read off the files (rest-pose accessor extents)
 if (looks.every(n => existsSync(`public/open/spirits/${n}-rigged.glb`))) {
   const w = (n: string, k: number, mesh = 'body') => { const e = ext(n, mesh); return e.max[k] - e.min[k] }
-  const sp = ext('cragkor', 'aura'); ok(sp.min[1] >= 0 && sp.min[1] < 0.01 && sp.max[1] > 0.3 && sp.min[2] < -0.5, `cragkor: crystal spires standing on the ground behind her (y ${sp.min[1].toFixed(3)}..${sp.max[1].toFixed(2)})`)
+  for (const n of ['cragkor', 'craglaya', 'craglix']) ok(!glbJson(n).nodes.some((x: { name?: string }) => x.name === 'aura'), `${n}: no ground prop (spires / pebble ring / ripple rings stripped 11-29)`)
   ok(w('craglaya', 0) > w('craglix', 0) + 0.12 && w('craglaya', 0) > w('craglomyr', 0), `craglaya: the widest of the four-legged three (${w('craglaya', 0).toFixed(2)} vs ${w('craglix', 0).toFixed(2)} / ${w('craglomyr', 0).toFixed(2)})`)
-  const pb = ext('craglaya', 'aura'); ok(pb.min[1] >= 0 && pb.max[1] < 0.1 && w('craglaya', 0, 'aura') > 1.5, `craglaya: a ring of pebbles round her on the ground (${w('craglaya', 0, 'aura').toFixed(2)} wide, top ${pb.max[1].toFixed(3)})`)
   ok(w('craglix', 2) > w('craglaya', 2) + 0.2, `craglix: the long one (${w('craglix', 2).toFixed(2)} vs Craglaya ${w('craglaya', 2).toFixed(2)})`)
-  const rp = ext('craglix', 'aura'); ok(rp.min[1] >= 0 && rp.max[1] < 0.03 && w('craglix', 0, 'aura') > 1.3, `craglix: flat ripple rings under her (${w('craglix', 0, 'aura').toFixed(2)} wide)`)
   ok(ext('craglomyr', 'body').max[1] > ext('craglaya', 'body').max[1] + 0.25, `craglomyr: TALL, antlers up (${ext('craglomyr', 'body').max[1].toFixed(2)} vs Craglaya ${ext('craglaya', 'body').max[1].toFixed(2)})`)
   const gm = ext('craglomyr', 'aura'); ok(gm.min[1] > 0.5 && w('craglomyr', 0, 'aura') < 0.7, `craglomyr: crystals along her brow (aura y ${gm.min[1].toFixed(2)}..${gm.max[1].toFixed(2)})`)
 }

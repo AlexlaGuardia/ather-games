@@ -9,9 +9,9 @@ Each is the LIVE Craglotl's sculpt (m202-manalotl-line tools/sculpt_craglotl.py,
 `tools/sculpt_cragaw.py`: her dome head, smile, amber eyes, leaf-flame gills, moss, back stones and warm belly stay on all four.
 | form | dial | rig | silhouette | motif (aura) | body verts |
 |---|---|---|---|---|---|
-| Cragkor (Champion, pure) | 1.85 | ground biped (rig_cragaw.py = rig_arcaw.py, 'kor' braced idle) | STANDS: stocky barrel, mossy arms, big gills raised, a ring of little yellow flowers on her crown, short thick tail | pale crystal spires standing on the ground behind her (root) | 8854 |
-| Craglaya (Virtuoso) | 1.8 | lotl quadruped (rig_cragq.py = rig_arclun.py) | widest + lowest, an OPEN grin, bigger gills, crown stone | a ring of warm glowing pebbles on the ground (halo) | 8875 |
-| Craglix (Ace) | 1.75 | lotl quadruped | narrow, long, a long tail with a leaf fin, gills swept back | ripple rings flat on the ground under her (halo) | 7128 |
+| Cragkor (Champion, pure) | 1.85 | ground biped (rig_cragaw.py = rig_arcaw.py, 'kor' braced idle) | STANDS: stocky barrel, mossy arms, big gills raised, a ring of little yellow flowers on her crown, short thick tail | none (PROP-STRIP 11-29: the crystal spires on the ground were stripped) | 8854 |
+| Craglaya (Virtuoso) | 1.8 | lotl quadruped (rig_cragq.py = rig_arclun.py) | widest + lowest, an OPEN grin, bigger gills, crown stone | none (PROP-STRIP 11-29: the pebble ring on the ground was stripped) | 8875 |
+| Craglix (Ace) | 1.75 | lotl quadruped | narrow, long, a long tail with a leaf fin, gills swept back | none (PROP-STRIP 11-29: the ripple rings on the ground were stripped) | 7128 |
 | Craglomyr (Enigma) | 1.85 | lotl quadruped | TALL on long legs, coral antlers, a banded gold belly, orange eyes, greyer coat | glowing crystals along her brow (head bone) | 6638 |
 
 ## Rebuild

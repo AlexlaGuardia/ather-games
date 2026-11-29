@@ -36,7 +36,10 @@ for (const n of looks) {
   ok(awakenedSlot(n)?.table === 'MARLOTL_AW_DIAL' && awakenedSlot(n)?.was === MARLOTL_AW_DIAL[n], `${n}: the gallery size tool reads her dial (${JSON.stringify(awakenedSlot(n))})`)
   if (!existsSync(`public${L.url}`)) continue
   const j = glbJson(n), nodes: string[] = j.nodes.map((x: { name?: string }) => x.name), bones = nodes.filter(x => x?.startsWith('b_')), body = ext(n, 'body')
-  ok(['body', 'eyes', 'aura'].every(x => nodes.includes(x)), `${n}: body / eyes / aura parts`)
+  // PROP-STRIP 11-29 (Alex 11-28: nothing that is not part of her): Marlothar's splash arcs + rings and Marnami's ripple rings were ground
+  // props, stripped; those two carry NO aura part; Marlivex's frill light + Marleth's gill ribbons (off her body) stay
+  const bare = n === 'marlothar' || n === 'marnami'
+  ok(['body', 'eyes'].every(x => nodes.includes(x)) && nodes.includes('aura') === !bare, `${n}: body / eyes${bare ? ', no aura (ground prop stripped)' : ' / aura'} parts`)
   ok((j.animations as { name: string }[]).map(a => a.name).sort().join() === 'idle,lie,run,sit,walk', `${n}: five clips`)
   ok(body.count < 9000, `${n}: body under 9k verts (${body.count})`)
   ok(Math.abs(L.rig!.glbLen - (body.max[2] - body.min[2])) < 2e-3, `${n}: glbLen = her rest nose-to-tail (${L.rig!.glbLen} vs ${(body.max[2] - body.min[2]).toFixed(3)})`)
@@ -47,10 +50,9 @@ for (const n of looks) {
 // what makes each HER, read off the files (rest-pose accessor extents)
 if (looks.every(n => existsSync(`public/open/spirits/${n}-rigged.glb`))) {
   const w = (n: string, k: number, mesh = 'body') => { const e = ext(n, mesh); return e.max[k] - e.min[k] }
-  const sp = ext('marlothar', 'aura'); ok(sp.min[1] >= 0 && sp.max[1] > 0.08 && sp.max[1] < 0.3 && w('marlothar', 0, 'aura') > 0.9, `marlothar: water surging round her feet, from the ground (y ${sp.min[1].toFixed(3)}..${sp.max[1].toFixed(2)})`)
+  for (const n of ['marlothar', 'marnami']) ok(!glbJson(n).nodes.some((x: { name?: string }) => x.name === 'aura'), `${n}: no ground prop (splash arcs / ripple rings stripped 11-29)`)
   ok(ext('marlothar', 'body').max[1] > ext('marlivex', 'body').max[1] + 0.05, `marlothar: the tall raised frills + crest (top ${ext('marlothar', 'body').max[1].toFixed(2)} vs Marlivex ${ext('marlivex', 'body').max[1].toFixed(2)})`)
   ok(w('marnami', 0) < w('marlothar', 0) && ext('marnami', 'body').min[1] >= 0, `marnami: gills mostly lost (her width ${w('marnami', 0).toFixed(2)} under Marlothar's frills ${w('marlothar', 0).toFixed(2)})`)
-  const pl = ext('marnami', 'aura'); ok(pl.min[1] >= 0 && pl.max[1] < 0.03 && w('marnami', 0, 'aura') > 1.5, `marnami: still ripple rings on the ground round her (${w('marnami', 0, 'aura').toFixed(2)} wide)`)
   const lv = ext('marlivex', 'aura'); ok(lv.min[1] > 0.2 && lv.min[2] < -0.1, `marlivex: light streaming back off her frills (aura y ${lv.min[1].toFixed(2)}.., z ${lv.min[2].toFixed(2)})`)
   ok(w('marleth', 2) > w('marlothar', 2) + 0.05, `marleth: longer than Marlothar (${w('marleth', 2).toFixed(2)} vs ${w('marlothar', 2).toFixed(2)})`)
   const rn = ext('marleth', 'aura'); ok(rn.min[1] > 0.15 && rn.max[1] - rn.min[1] > 0.2, `marleth: gill ribbons hanging down like rain, clear of the ground (aura y ${rn.min[1].toFixed(2)}..${rn.max[1].toFixed(2)})`)

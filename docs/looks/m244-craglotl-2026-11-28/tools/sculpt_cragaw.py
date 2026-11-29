@@ -3,12 +3,12 @@ Art LOCKED athernyx assets/stage3/085-088 (PRIVATE, read for shape + colour). Ea
 sculpt_craglotl.py, imported, never edited: her broad dome head with no neck, the big smile, amber eyes, four short leaf-flame gills a side,
 moss over her crown and back, stones in her back, the warm belly, the palette) and re-shapes her BY NAME:
   kor  CRAGKOR (Champion, pure)  STANDS UP (sheet 9's ground biped, as Arclotar): a stocky barrel on thick legs, mossy arms out, big flame
-                                 gills, a ring of little yellow flowers on her crown, a short thick tail. Aura (root): pale crystal spires
-                                 standing on the ground behind her.
-  laya CRAGLAYA (Virtuoso)       four legs, the widest + lowest: a broad crouch, an OPEN grin, bigger gills. Aura (halo): a ring of warm
-                                 glowing pebbles round her on the ground.
-  lix  CRAGLIX (Ace)             four legs, sleek: narrower, longer, a long tail with a leaf fin, gills swept back. Aura (halo): ripple rings
-                                 on the ground under her.
+                                 gills, a ring of little yellow flowers on her crown, a short thick tail. (PROP-STRIP 11-29: her crystal
+                                 spires on the ground are gone; no aura.)
+  laya CRAGLAYA (Virtuoso)       four legs, the widest + lowest: a broad crouch, an OPEN grin, bigger gills. (PROP-STRIP 11-29: her ring of
+                                 glowing pebbles on the ground is gone; no aura.)
+  lix  CRAGLIX (Ace)             four legs, sleek: narrower, longer, a long tail with a leaf fin, gills swept back. (PROP-STRIP 11-29: her ripple
+                                 rings on the ground are gone; no aura.)
   myr  CRAGLOMYR (Enigma)        four legs, TALL (long legs, the body carried high), coral antlers branching off her crown, a banded belly.
                                  Aura (head): glowing crystals along her brow.
 Exposes the names the rigs read: biped (rig_cragaw.py = rig_arcaw.py): P_, HC, HS, TCU, trunk_up, head_up, legs_up, tail_up, arm_side,
@@ -225,15 +225,10 @@ def ring(c, R_, r, col, n=56):
     P = np.array(P); P[:, 1] = np.maximum(P[:, 1], .003); return P, np.array(F), col
 def aura_parts():
     out = []
-    if FORM == 'kor':                       # pale crystal spires on the ground behind + beside her
-        for k, (x, z, h, r, tx, tz) in enumerate(((-.55, -.30, .55, .055, -.15, -.05), (-.66, -.08, .38, .045, -.25, .05), (-.42, -.52, .42, .050, -.08, -.15), (.56, -.34, .48, .052, .15, -.08), (.68, -.12, .32, .042, .25, .0), (.38, -.58, .36, .046, .05, -.18), (-.08, -.70, .30, .045, 0, -.2))):
-            out.append(crystal(V3(x, 0, z), V3(tx, 1, tz), r, h, SPIRE))
-    elif FORM == 'laya':                    # a ring of warm glowing pebbles round her on the ground
-        for k in range(11):
-            a = 2 * np.pi * k / 11 + .2; R_ = .80 + .06 * np.sin(3 * a); out.append(pebble(V3(np.sin(a) * R_ * 1.1, .02, np.cos(a) * R_ - .10), .035 + .012 * (k % 3), PEB, k))
-    elif FORM == 'lix':                     # ripple rings spreading on the ground under her
-        for R_ in (.42, .58, .74): out.append(ring(V3(0, .006, -.12), R_, .007, RIP))
-    elif FORM == 'myr':                     # glowing crystals along her brow (they ride her head)
+    # PROP-STRIP 11-29 (Alex 11-28: nothing that is not part of her, so she moves normally in the game): Cragkor's crystal spires on the
+    # ground, Craglaya's ring of glowing pebbles on the ground and Craglix's ripple rings under her were ground props and are gone; those
+    # three carry no aura part at all now (as the base forms). Craglomyr's brow crystals ride her head and stay.
+    if FORM == 'myr':                       # glowing crystals along her brow (they ride her head)
         for k, (x, z, h, tx) in enumerate(((.0, .46, .10, 0), (.09, .44, .085, .3), (-.09, .44, .085, -.3), (.18, .40, .075, .5), (-.18, .40, .075, -.5), (.25, .33, .06, .7), (-.25, .33, .06, -.7))):
             yy = .330 + .215 * np.sqrt(max(0., 1 - (x / .30) ** 2 - ((z - .39) / .235) ** 2)) + R - .02
             out.append(crystal(V3(x, yy, z), V3(tx, 1, .25), .022, h, GEM))
@@ -241,6 +236,7 @@ def aura_parts():
 _glb = S.glb
 def glb_with_aura(path, parts):
     aV, aF, aC = [], [], []; o = 0
+    if not aura_parts(): print('aura: none (ground props stripped 11-29)'); return _glb(path, parts)
     for v, f, col in aura_parts(): aV.append(v); aF.append(f + o); o += len(v); aC.append(np.tile((*lin(col), 255), (len(v), 1)))
     aV, aF, aC = np.vstack(aV), np.vstack(aF), np.vstack(aC).astype(np.uint8)
     parts = dict(parts, aura=(aV, aF, aC, S.normals(aV, aF))); print('aura tris', len(aF), 'y', aV[:, 1].min().round(3), aV[:, 1].max().round(3)); return _glb(path, parts)
