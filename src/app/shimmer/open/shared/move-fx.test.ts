@@ -1,7 +1,9 @@
 // Run: npx tsx src/app/shimmer/open/shared/move-fx.test.ts
 // BETA M292 s1: the moves JSON cleaner (every field in bounds, bad fields keep defaults), the key gate, the default families and
 // the workbench collection (real moves, three groups, unique keys).
-import { cleanEntry, cleanMoves, defaultEntry, defaultBaseFor, isMoveKey, savedMoveFx, MOVE_SHARED, MOVE_STATUS } from './move-fx'
+import { cleanEntry, cleanMoves, defaultEntry, defaultBaseFor, isMoveKey, savedMoveFx, MOVE_SHARED, MOVE_STATUS, baseKeyOf, variantKeyFor, copySettings, spiritCastsIn } from './move-fx'
+import { HIT_FEEL } from './hit-feel'
+import { benchElements, soundOptions } from '../../dev/editors/moves-bench/move-list'
 import { FX_PRESETS } from './fx-pool-core'
 import { benchMoves } from '../../dev/editors/moves-bench/move-list'
 import { KEEPER_MOVES } from '../../play3d/keeper-moves'
@@ -54,6 +56,39 @@ ok(tac.length === KEEPER_MOVES.filter(k => k.tier === 'tactical').length && tac.
 ok(sig.length === KEEPER_MOVES.filter(k => k.tier === 'ultimate').length && sig.length > 0, `signatures = registry ultimates (${sig.length})`)
 ok(sp.length >= 8 && sp.every(x => x.list && x.element !== 'keeper'), `spirit movelists by species (${sp.length})`)
 ok(L.filter(x => x.group !== 'spirits').every(x => KEEPER_MOVES.some(k => `keeper:${k.id}` === x.key && k.name === x.name)), 'keeper names are the registry names')
+
+// ── s2 ──
+// variants
+ok(isMoveKey('keeper:static-burst~2') && isMoveKey('spirit:veil_strike~99'), 'variant keys accepted')
+ok(!isMoveKey('keeper:x~0') && !isMoveKey('keeper:x~100') && !isMoveKey('keeper:x~') && !isMoveKey('keeper:x~2~3'), 'bad variant keys refused')
+ok(baseKeyOf('keeper:static-burst~7') === 'keeper:static-burst' && baseKeyOf('spirit:a') === 'spirit:a', 'baseKeyOf strips the variant')
+ok(variantKeyFor('keeper:a', {}) === 'keeper:a~2', 'first variant is ~2')
+ok(variantKeyFor('keeper:a~2', { 'keeper:a~2': 1, 'keeper:a~3': 1 }) === 'keeper:a~4', 'next free variant, from a variant too')
+ok(savedMoveFx('keeper:static-burst~2') === null, 'the game never reads a variant key')
+// hit feel on an entry
+const h = cleanEntry({ base: 'puff', hit: { stopMs: 9999, shakePx: -3, flash: 0, junk: 1 } })
+ok(!!h.hit && h.hit.stopMs === 120 && h.hit.shakePx === 0 && h.hit.flash === 0, 'entry hit feel cleaned in bounds; flash 0 = off kept')
+ok(h.hit!.shakeMs === HIT_FEEL.shakeMs, 'missing hit knobs keep the global table')
+ok(cleanEntry({ base: 'puff' }).hit === undefined && cleanEntry({ hit: [1] }).hit === undefined, 'no hit object = no per-move feel')
+// copy settings
+const A = cleanEntry({ status: 'locked', note: 'A', base: 'ring', scale: 2, dur: 3, at: 'target', sound: 'a-snd', hit: { stopMs: 80 } })
+const B = cleanEntry({ status: 'tuned', note: 'B', base: 'puff', scale: 0.4, sound: 'b-snd' })
+const C2 = copySettings(A, B)
+ok(C2.base === 'ring' && C2.scale === 2 && C2.dur === 3 && C2.at === 'target' && C2.hit?.stopMs === 80, 'copy takes the look + hit feel')
+ok(C2.status === 'tuned' && C2.note === 'B' && C2.sound === 'b-snd', 'copy keeps the target move status, note, sound')
+ok(copySettings(B, A).hit === undefined, 'copying from a move without hit feel drops it')
+ok(C2.fx !== A.fx, 'copy does not share the preset object')
+// spirit casts in a clash log
+const log = [{ kind: 'start', side: 0 as const, move: 'melee' }, { kind: 'start', side: 1 as const, move: 'bonded', moveId: 'ember' }, { kind: 'hit', side: 1 as const, move: 'bonded', moveId: 'ember' }, { kind: 'start', side: 0 as const, move: 'bonded', moveId: 'gust' }]
+const casts = spiritCastsIn(log, 0)
+ok(casts.length === 2 && casts[0].key === "spirit:ember" && casts[0].side === 1 && casts[1].key === "spirit:gust", 'bonded starts only, in order, with side')
+ok(spiritCastsIn(log, 2).length === 1 && spiritCastsIn(log, 4).length === 0, 'reads only from the new part of the log')
+// chips + sound slot
+const els = benchElements(benchMoves())
+ok(els[0] === 'keeper' && els.length >= 4 && new Set(els).size === els.length, `element chips unique, keeper first (${els.join(',')})`)
+ok(benchMoves().every(m => els.includes(m.element)), 'every move falls under a chip')
+const so = soundOptions()
+ok(so.some(o => o.id === 'move-static-burst-cast' && o.status === 'needed'), 'sound slot lists the M298 move ids with their status')
 
 console.log(fails.length ? `❌ ${pass} passed, ${fails.length} FAILED` : `✅ ${pass} passed`)
 for (const f of fails) console.log(`   · ${f}`)

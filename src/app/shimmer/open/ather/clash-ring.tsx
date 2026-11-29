@@ -26,6 +26,7 @@ import type { BoutRecord } from './clash-lessons'   // M233 v2c
 import { fightRunner, RING_R, type BoutPlay, type BoutPose, type BoutRunner, type BoutAct } from './clash-bout'
 import { CLASH_UI as L, type ClashTier } from './fair-clash-rules'
 import { CLASH_CAM, camPose, ceremonyMs, treeMarks, formName, type ClashCam, type Beat } from './clash-ceremony'   // M233 v2d
+import { fireSpiritCasts } from '../shared/move-fx-view'   // M292 s2: a spirit's saved Move Workbench look
 
 export interface RingEntrant { name: string; species: Species; element: Element; /** M233 v2d: the keeper's name on her corner card (unset = the troupe's) */ keeper?: string; /** a fresh evened battle Spirit */ spirit: () => Spirit
   /** M238: her favourite (bonded) move + twist, and her own known move ids (the keeper's spirit only) */
@@ -162,6 +163,7 @@ export function ClashRing({ tier, title, entrants, runner = fightRunner, result,
           <directionalLight position={[3, 8, 4]} intensity={1.4} />
           <Arena />
           {live && bt && (['a', 'b'] as const).map(s => { const e = entrants[seatOf(s)!]; return <Fighter key={`${live.i}-${s}`} e={e} side={s} live={liveRef} /> })}
+          <SpiritMoveFx live={liveRef} />
           <RingCamera live={liveRef} cam={cam} out={outFrame} />
           <ModelProbe />
         </Canvas>
@@ -344,6 +346,21 @@ export function Arena() {
       ))}
     </group>
   )
+}
+
+/** M292 s2: each NEW spirit cast in the bout's engine log fires that move's SAVED burst (move-fx.json, the Move Workbench) from
+ *  her through the ring scene's shared FX pool; a move with no saved entry fires nothing new (shared/move-fx-view.ts) */
+function SpiritMoveFx({ live }: { live: { current: Live | null } }) {
+  const scene = useThree(s => s.scene)
+  const read = useRef({ play: null as BoutPlay | null, n: 0 })
+  useFrame(() => {
+    const l = live.current, log = l?.play.log; if (!l || !log) return
+    const r = read.current; if (r.play !== l.play) { r.play = l.play; r.n = 0 }
+    if (log.length <= r.n) return
+    const f = l.play.at(tOf(l))
+    r.n = fireSpiritCasts(scene, log, r.n, (side, out) => { const p = f[side === 0 ? 'a' : 'b']; return out.set(p.x, 0.35 * FIG, p.z) })
+  })
+  return null
 }
 
 const ACT_COL: Partial<Record<BoutAct, string>> = { windup: '#f0b040', strike: '#e0482f', guard: '#4f9fd8', evade: '#ffffff', hit: '#a8482f' }

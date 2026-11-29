@@ -5,7 +5,10 @@
 // ★ PURE (no react): move-fx.test.ts pins it.
 import { KEEPER_MOVES } from '../../../play3d/keeper-moves'
 import { castForMove } from '../../../play3d/cast'
-import { SPECIES_SIGNATURES } from '../../../engine/moves'
+import { SPECIES_SIGNATURES, ALL_MOVES } from '../../../engine/moves'
+/** s2: the sub-list of spirit moves learned (not a species signature) */
+export const LEARNED = 'learned (any species)'
+import SOUNDS from '../../../open/shared/sounds.json'
 
 export type BenchGroup = 'tacticals' | 'signatures' | 'spirits'
 export const GROUP_LABEL: Record<BenchGroup, string> = { tacticals: 'Tacticals', signatures: 'Signatures', spirits: 'Spirit movelists' }
@@ -39,5 +42,25 @@ export function benchMoves(): BenchMove[] {
       out.push({ key, name: mv.name, group: 'spirits', list: species, tag: mv.state, element: mv.element, unbuilt: false })
     }
   }
+  // s2: the moves a spirit LEARNS (engine/moves ALL_MOVES beyond the signatures): the Clash throws these as her bonded move, so a
+  // spirit move seen in the game can be tuned here too
+  for (const mv of Object.values(ALL_MOVES)) {
+    const key = `spirit:${mv.id}`
+    if (seen.has(key) || !/^[a-z0-9_-]{1,48}$/.test(mv.id)) continue
+    seen.add(key)
+    out.push({ key, name: mv.name, group: 'spirits', list: LEARNED, tag: mv.state, element: mv.element, unbuilt: false })
+  }
   return out
+}
+
+/** s2: the element chips over the collection, in the order the collection first shows them ('keeper' = the keeper's own moves) */
+export function benchElements(moves: readonly BenchMove[]): string[] {
+  const out: string[] = []
+  for (const m of moves) if (m.element && !out.includes(m.element)) out.push(m.element)
+  return out
+}
+
+/** s2: the sound slot's choices: every sounds.json id (M298) with its status ('needed' = listed, no recording yet) */
+export function soundOptions(): { id: string; status: string }[] {
+  return (SOUNDS as { id: string; status?: string }[]).filter(s => typeof s.id === 'string' && /^[A-Za-z0-9_./-]{1,80}$/.test(s.id)).map(s => ({ id: s.id, status: s.status ?? '' }))
 }

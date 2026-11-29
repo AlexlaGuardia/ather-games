@@ -128,3 +128,18 @@ export class SlotRing {
   constructor(readonly n: number) {}
   next(): number { if (this.n <= 0) return -1; const k = this.i; this.i = (this.i + 1) % this.n; return k }
 }
+
+// ── M292 s2: PER-MOVE hit feel ────────────────────────────────────────────────────────────────────────────────────────────
+// A move saved in the Move Workbench with its own hit feel (move-fx.ts entry.hit) owns the hits that land while it plays: the
+// cast opens a window of its clip length (entry.dur, at least MOVE_FEEL_MIN s) and every hit the keeper gives inside it uses the
+// move's feel; outside it (or a move with no hit feel saved) the global table. A cast's damage lands inside its own clip, so the
+// window is the move's; a gun round fired inside it borrows the feel (flagged: the sim does not tag hits with a move yet).
+export const MOVE_FEEL_MIN = 0.5
+export interface MoveFeel { key: string; f: HitFeel; until: number }
+/** the feel a hit given at `now` uses: the move's while its window is open, else `base` */
+export const feelAt = (base: Readonly<HitFeel>, mv: MoveFeel | null, now: number): Readonly<HitFeel> => (mv && now < mv.until ? mv.f : base)
+/** open a move's window at `now` (s) for `dur` s */
+export const moveFeel = (key: string, f: HitFeel, now: number, dur: number): MoveFeel => ({ key, f, until: now + Math.max(MOVE_FEEL_MIN, dur) })
+/** the knobs a MOVE may set (the bench's per-move group): the giving side + the number style; the taken side is the keeper's
+ *  own (no move of theirs makes a Hollow hit softer) and numMax sizes a pool at mount, so both stay global */
+export const MOVE_HIT_PARAMS: readonly HitFeelParam[] = HIT_FEEL_PARAMS.filter(p => p.side !== 'take' && p.key !== 'numMax')

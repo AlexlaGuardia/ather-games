@@ -8,7 +8,8 @@
 import { useEffect } from 'react'
 import * as THREE from 'three'
 import { fxPoolFor } from './fx-pool'
-import { savedMoveFx } from './move-fx'
+import { savedMoveFx, spiritCastsIn, type CastLogEvent } from './move-fx'
+import { HF } from './hit-feel-fx'
 
 export const CAST_EVENT = 'ather-cast'
 /** where a 'target' move plays: this far along the aim (the bench's target dummy stands 6 m out) */
@@ -18,7 +19,8 @@ export const announceCast = (moveId: string) => {
   if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent<CastEventDetail>(CAST_EVENT, { detail: { moveId } }))
 }
 
-type W = Window & { __moveFx?: { last: { key: string; count: number; base: string; at: string; particles: number } | null; fired: number } }
+type Last = { key: string; count: number; base: string; at: string; particles: number }
+type W = Window & { __moveFx?: { last: Last | null; fired: number; spirit?: { seen: string[]; fired: number; last: Last | null } } }
 
 export function useMoveFx(scene: THREE.Scene, camera: THREE.Camera, hand: (out: THREE.Vector3) => THREE.Vector3) {
   useEffect(() => {
@@ -29,6 +31,7 @@ export function useMoveFx(scene: THREE.Scene, camera: THREE.Camera, hand: (out: 
       const id = (ev as CustomEvent<CastEventDetail>).detail?.moveId
       const key = `keeper:${id}`, e = id ? savedMoveFx(key) : null
       if (!e) return
+      if (e.hit) HF.castMove(key, e.hit, e.dur)   // s2: its hits use its own saved hit feel while it plays
       if (e.at === 'hand') hand(at)
       else { camera.getWorldDirection(fwd); at.copy(camera.position).addScaledVector(fwd, AIM_DIST) }
       const pool = fxPoolFor(scene), p0 = pool.stats.particles
@@ -39,4 +42,22 @@ export function useMoveFx(scene: THREE.Scene, camera: THREE.Camera, hand: (out: 
     window.addEventListener(CAST_EVENT, on)
     return () => window.removeEventListener(CAST_EVENT, on)
   }, [scene, camera, hand])
+}
+
+/** s2: SPIRIT MOVES. The Clash ring (clash-ring.tsx) calls this every frame with the bout's growing engine log: each NEW spirit
+ *  cast whose move has a saved entry fires its burst from her (`from(side)`), or on her foe for a 'target' move, through the
+ *  ring scene's one shared pool. Unsaved moves fire nothing new. Returns the log length it has read up to. */
+export function fireSpiritCasts(scene: THREE.Scene, log: readonly CastLogEvent[], read: number, at: (side: 0 | 1, out: THREE.Vector3) => THREE.Vector3): number {
+  if (log.length <= read) return log.length
+  const w = window as W
+  const st = (w.__moveFx = w.__moveFx ?? { last: null, fired: 0 }).spirit ??= { seen: [], fired: 0, last: null }
+  for (const c of spiritCastsIn(log, read)) {
+    if (st.seen.length < 40) st.seen.push(c.key)
+    const e = savedMoveFx(c.key); if (!e) continue
+    const p = at(e.at === 'hand' ? c.side : ((1 - c.side) as 0 | 1), new THREE.Vector3())
+    const pool = fxPoolFor(scene), p0 = pool.stats.particles
+    pool.emit(e.fx, { x: p.x, y: p.y, z: p.z, scale: e.scale })
+    st.fired++; st.last = { key: c.key, count: e.fx.count, base: e.base, at: e.at, particles: pool.stats.particles - p0 }
+  }
+  return log.length
 }

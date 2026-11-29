@@ -1,6 +1,6 @@
 // M291: hit feel's pure half: the knob table + its bounds, the shake/flash/number decays, the hit-stop clocks, the slot ring.
 // Run: npx tsx src/app/shimmer/open/shared/hit-feel.test.ts
-import { cleanHitFeel, flashAt, HIT_FEEL, HIT_FEEL_PARAMS, hitFeelOn, numberAt, Shaker, shakeAt, SlotRing, StopClocks, stopFor } from './hit-feel'
+import { cleanHitFeel, feelAt, flashAt, HIT_FEEL, HIT_FEEL_PARAMS, hitFeelOn, moveFeel, MOVE_FEEL_MIN, MOVE_HIT_PARAMS, numberAt, Shaker, shakeAt, SlotRing, StopClocks, stopFor } from './hit-feel'
 
 let fails = 0, n = 0
 const ok = (c: boolean, m: string) => { n++; if (!c) { fails++; console.log('FAIL ' + m) } }
@@ -90,6 +90,15 @@ const ok = (c: boolean, m: string) => { n++; if (!c) { fails++; console.log('FAI
   const r = new SlotRing(3)
   ok([r.next(), r.next(), r.next(), r.next()].join() === '0,1,2,0', 'ring wraps (oldest reused)')
   ok(new SlotRing(0).next() === -1, 'zero slots = none')
+}
+
+// M292 s2: per-move feel window
+{
+  const mv = moveFeel('keeper:x', { ...HIT_FEEL, stopMs: 100 }, 10, 1.5)
+  ok(feelAt(HIT_FEEL, mv, 10).stopMs === 100 && feelAt(HIT_FEEL, mv, 11.49).stopMs === 100, 'inside the move window: the move feel')
+  ok(feelAt(HIT_FEEL, mv, 11.5) === HIT_FEEL && feelAt(HIT_FEEL, null, 10) === HIT_FEEL, 'after it / no move: the global table')
+  ok(moveFeel('k', HIT_FEEL, 0, 0.1).until === MOVE_FEEL_MIN, 'a short clip still opens MOVE_FEEL_MIN')
+  ok(MOVE_HIT_PARAMS.every(p => p.side !== 'take' && p.key !== 'numMax') && MOVE_HIT_PARAMS.some(p => p.key === 'stopMs') && MOVE_HIT_PARAMS.some(p => p.key === 'flash'), 'per-move knobs = giving side, no numMax')
 }
 
 console.log(`hit-feel: ${n - fails}/${n} pass`)

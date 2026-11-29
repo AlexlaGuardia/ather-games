@@ -11,12 +11,23 @@
 // ★ PURE (no three, no react): tsx tests it (move-fx.test.ts), the save route cleans with it.
 import SAVED from './move-fx.json'
 import { FX_PRESETS, parsePreset, type FxPreset } from './fx-pool-core'
+import { cleanHitFeel, type HitFeel } from './hit-feel'
 
 /** the status pill: untuned (nothing saved), tuned (saved), locked (Alex signed it off) */
 export const MOVE_STATUS = ['untuned', 'tuned', 'locked'] as const
 export type MoveStatus = typeof MOVE_STATUS[number]
-export const MOVE_KEY_RE = /^(keeper|spirit):[a-z0-9_-]{1,48}$/
+// s2: a VARIANT is `<move key>~<n>` (n 2..99): a saved copy Alex can tune beside the real one. The game reads exact keys only, so
+// a variant never plays in the game until its settings are copied back onto the move itself ("copy settings from").
+export const MOVE_KEY_RE = /^(keeper|spirit):[a-z0-9_-]{1,48}(~[1-9][0-9]?)?$/
 export const isMoveKey = (k: unknown): k is string => typeof k === 'string' && MOVE_KEY_RE.test(k)
+/** the move a key (or variant key) belongs to */
+export const baseKeyOf = (k: string): string => k.replace(/~[0-9]+$/, '')
+/** the next free variant key of `key` among `saved` (`keeper:x~2`, then ~3 ...); null when 99 are taken */
+export function variantKeyFor(key: string, saved: Readonly<Record<string, unknown>>): string | null {
+  const b = baseKeyOf(key)
+  for (let n = 2; n <= 99; n++) if (!(`${b}~${n}` in saved)) return `${b}~${n}`
+  return null
+}
 
 export type MoveAt = 'hand' | 'target'
 export interface MoveFxEntry {
@@ -33,6 +44,8 @@ export interface MoveFxEntry {
   dur: number
   /** M298's sound slot: a sounds.json id or a path, '' = none yet */
   sound: string
+  /** s2: this move's own HIT FEEL (every hit-feel.ts knob, in bounds); absent = its hits use the global table (HIT_FEEL) */
+  hit?: HitFeel
 }
 
 type SharedNum = { key: 'scale' | 'dur'; kind: 'num'; min: number; max: number; step: number; label: string }
@@ -78,7 +91,17 @@ export function cleanEntry(raw: unknown): MoveFxEntry {
     if (s.kind === 'num') { if (typeof v === 'number' && Number.isFinite(v)) out[s.key] = clamp(v, s.min, s.max) }
     else if (s.options.includes(v as MoveAt)) out.at = v as MoveAt
   }
+  if (r.hit && typeof r.hit === 'object' && !Array.isArray(r.hit)) out.hit = cleanHitFeel(r.hit)
   out.fx.id = base
+  return out
+}
+
+/** s2 "copy settings from": `from`'s LOOK (family, preset, shared knobs, hit feel) onto `into`; `into` keeps its own status pill,
+ *  note and sound slot (those say something about THAT move, not about how it looks) */
+export function copySettings(from: MoveFxEntry, into: MoveFxEntry): MoveFxEntry {
+  const f = cleanEntry(from)
+  const out: MoveFxEntry = { ...f, status: into.status, note: into.note, sound: into.sound }
+  if (!f.hit) delete out.hit
   return out
 }
 export function cleanMoves(raw: unknown): Record<string, MoveFxEntry> {
@@ -92,3 +115,17 @@ export function cleanMoves(raw: unknown): Record<string, MoveFxEntry> {
 const BUNDLED = cleanMoves(SAVED)
 /** a saved move look, or null (null = the game plays what it always did) */
 export const savedMoveFx = (key: string): MoveFxEntry | null => BUNDLED[key] ?? null
+
+// ── s2: SPIRIT moves in the game ──────────────────────────────────────────────────────────────────────────────────────────
+// A Clash bout's engine log (clash-fight.ts FightEvent) grows as the ring plays it; a spirit throwing her move is a 'start'
+// event with move 'bonded' and its moveId. The ring fires that move's saved burst (if any) from her, once per event.
+export interface CastLogEvent { kind: string; side: 0 | 1; move?: string; moveId?: string }
+/** the spirit casts in log[from..]: the side and the move key (`spirit:<id>`), in order */
+export function spiritCastsIn(log: readonly CastLogEvent[], from: number): { side: 0 | 1; key: string }[] {
+  const out: { side: 0 | 1; key: string }[] = []
+  for (let i = Math.max(0, from); i < log.length; i++) {
+    const e = log[i]
+    if (e.kind === 'start' && e.move === 'bonded' && e.moveId) out.push({ side: e.side, key: `spirit:${e.moveId}` })
+  }
+  return out
+}

@@ -15,9 +15,10 @@ import { Timeline, type AnimClock } from '../anim/timeline'
 import { EYE_STAND } from '../../../open/shared/locomotion'
 import { FxPool } from '../../../open/shared/fx-pool'
 import { FX_PARAMS, FX_PRESETS, FX_CAP, parsePreset, type FxPreset } from '../../../open/shared/fx-pool-core'
-import { cleanEntry, defaultEntry, MOVE_SHARED, MOVE_STATUS, type MoveFxEntry, type MoveStatus } from '../../../open/shared/move-fx'
+import { baseKeyOf, cleanEntry, copySettings, defaultEntry, MOVE_SHARED, MOVE_STATUS, variantKeyFor, type MoveFxEntry, type MoveStatus } from '../../../open/shared/move-fx'
+import { flashAt, HIT_FEEL, MOVE_HIT_PARAMS, shakeAt, StopClocks, type HitFeel } from '../../../open/shared/hit-feel'
 import { levelOf } from '../cost-meter'
-import { benchMoves, GROUP_LABEL, type BenchGroup, type BenchMove } from './move-list'
+import { benchMoves, benchElements, GROUP_LABEL, soundOptions, type BenchGroup, type BenchMove } from './move-list'
 
 const EPOCH = 1000
 /** where the burst plays: the caster's right hand (caster at the origin facing +Z) or on the target dummy */
@@ -34,7 +35,9 @@ const chip: React.CSSProperties = { ...ui, padding: '4px 9px', cursor: 'pointer'
 
 type W = Window & { __fxNow?: number; __moveBench?: Record<string, unknown> }
 
-function Stage() {
+/** s2 HIT FEEL preview: the hit lands on the dummy at HIT_AT s into the clip (a bench marker, not a move timing) */
+export const HIT_AT = 0.1
+function Stage({ target: tRef }: { target?: React.MutableRefObject<THREE.Mesh | null> }) {
   // the caster (seen only in the orbit panel: the game hides your own body in first person) + a target dummy + ground
   const caster = useMemo(() => {
     const g = new THREE.Group()
@@ -46,8 +49,8 @@ function Stage() {
   }, [])
   const target = useMemo(() => {
     const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 1.1, 4, 12), new THREE.MeshStandardMaterial({ color: '#8a5c5c', roughness: 0.9 }))
-    m.position.set(0, 0.9, 6); return m
-  }, [])
+    m.position.set(0, 0.9, 6); if (tRef) tRef.current = m; return m
+  }, [tRef])
   return (
     <>
       <hemisphereLight args={['#dfe9f5', '#4a4636', 1.1]} />
@@ -102,6 +105,32 @@ function FxDriver({ entry, clock, loop, low, gen, cost }: {
   return null
 }
 
+/** s2: plays the move's HIT FEEL on the dummy, driven by the timeline (so 0.25x and scrubbing show it exactly): the dummy's
+ *  sway HOLDS through the hit-stop, it flashes, and the panels shake by the same screen px the game shakes (hit-feel.ts). */
+function HitPreview({ feel, clock, target, shakeEl }: {
+  feel: React.MutableRefObject<Readonly<HitFeel>>; clock: React.MutableRefObject<AnimClock>; target: React.MutableRefObject<THREE.Mesh | null>
+  shakeEl: React.MutableRefObject<HTMLDivElement | null>
+}) {
+  const o = useMemo(() => ({ x: 0, y: 0 }), [])
+  useFrame(() => {
+    const f = feel.current, t = clock.current.t, ms = (t - HIT_AT) * 1000
+    // the dummy's pose clock: a StopClocks replay of one stop at HIT_AT (pure: the same t = the same pose, scrub-safe)
+    const sc = new StopClocks(); sc.stop(1, HIT_AT, f.stopMs / 1000)
+    const pose = t >= HIT_AT ? sc.time(1, t) : t, stopped = sc.stopped(1, t)
+    const m = target.current
+    if (m) {
+      m.rotation.z = Math.sin(pose * 7) * 0.12 * (t >= HIT_AT ? 1 : 0.3)
+      const k = flashAt(ms, f.flashMs, f.flash), mat = m.material as THREE.MeshStandardMaterial
+      mat.emissive.setRGB(0.9 * k, 0.92 * k, k)
+    }
+    shakeAt(ms, f.shakeMs, f.shakePx, f.shakeHz, o)
+    if (shakeEl.current) shakeEl.current.style.transform = o.x || o.y ? `translate(${o.x.toFixed(2)}px,${o.y.toFixed(2)}px)` : ''
+    const w = window as W
+    w.__moveBench = { ...w.__moveBench, hit: { t, stopped, pose, shakeX: o.x, shakeY: o.y, flash: flashAt(ms, f.flashMs, f.flash), stopMs: f.stopMs, shakePx: f.shakePx } }
+  }, 1)
+  return null
+}
+
 function Slider({ label, min, max, step, value, onChange, k }: { label: string; min: number; max: number; step: number; value: number; onChange: (v: number) => void; k: string }) {
   return (
     <label style={{ display: 'grid', gridTemplateColumns: '1fr 44px', gap: 4, alignItems: 'center', fontSize: 11 }}>
@@ -146,6 +175,20 @@ function Knobs({ d, set }: { d: MoveFxEntry; set: (d: MoveFxEntry) => void }) {
   )
 }
 
+/** s2: the per-move HIT FEEL group, generated from hit-feel.ts MOVE_HIT_PARAMS. Off = the move's hits use the global table. */
+function HitKnobs({ d, set }: { d: MoveFxEntry; set: (d: MoveFxEntry) => void }) {
+  const h = d.hit
+  return (
+    <div data-hit-group style={{ display: 'grid', gap: 6 }}>
+      <label style={{ fontSize: 11, display: 'flex', gap: 6, alignItems: 'center', color: '#e8b04a' }}>
+        <input data-knob="hit.on" type="checkbox" checked={!!h} onChange={e => { const n = { ...d }; if (e.target.checked) n.hit = { ...HIT_FEEL }; else delete n.hit; set(n) }} />
+        hit feel: this move's own {h ? '' : '(off: the global table)'}</label>
+      {h && MOVE_HIT_PARAMS.map(p => <Slider key={p.key} k={`hit.${p.key}`} label={p.key === 'flash' ? 'flash strength (0 = off)' : p.label} min={p.min} max={p.max} step={p.step} value={h[p.key]}
+        onChange={v => set({ ...d, hit: { ...h, [p.key]: v } })} />)}
+    </div>
+  )
+}
+
 export default function MoveBench() {
   const moves = useMemo(() => benchMoves(), [])
   const [saved, setSaved] = useState<Record<string, MoveFxEntry>>({})
@@ -153,6 +196,11 @@ export default function MoveBench() {
   const [sel, setSel] = useState<string>(() => moves.find(m => !m.unbuilt)?.key ?? moves[0]?.key ?? '')
   const [draft, setDraftState] = useState<MoveFxEntry>(() => { const m = moves.find(x => x.key === sel); return defaultEntry(sel, m?.tag ?? '') })
   const [filter, setFilter] = useState('')
+  const [el, setEl] = useState('')   // s2: element chip ('' = all)
+  const [copyFrom, setCopyFrom] = useState('')
+  const sounds = useMemo(() => soundOptions(), [])
+  const targetRef = useRef<THREE.Mesh | null>(null), shakeEl = useRef<HTMLDivElement | null>(null)
+  const feel = useRef<Readonly<HitFeel>>(HIT_FEEL)
   const [low, setLow] = useState(false)
   const [msg, setMsg] = useState('')
   const [loopOn, setLoopOn] = useState(true)
@@ -162,27 +210,45 @@ export default function MoveBench() {
   const fp = useRef<FpEye>({ pos: [0, EYE_STAND, 0], pitch: 0.12 })
   const orbit = useRef<Orbit>({ az: Math.PI / 2, el: 0.25, dist: 12, target: [0, 1, 3] })   // from the side: caster + target both in frame
   const [, bump] = useState(0)
-  const setDraft = useCallback((d: MoveFxEntry) => { entry.current = d; gen.current++; setDraftState(d) }, [])
+  const setDraft = useCallback((d: MoveFxEntry) => { entry.current = d; feel.current = d.hit ?? HIT_FEEL; gen.current++; setDraftState(d) }, [])
 
   useEffect(() => {
     fetch('/shimmer/save-moves', { cache: 'no-store' }).then(r => r.ok ? r.json() : Promise.reject(r.status))
       .then(j => { setSaved(j.moves ?? {}); setLoaded(true) }).catch(e => { setMsg(`could not load saves (${e})`); setLoaded(true) })
   }, [])
   const pick = useCallback((key: string, from = saved) => {
-    const m = moves.find(x => x.key === key)
+    const m = moves.find(x => x.key === baseKeyOf(key))
     setSel(key); setDraft(from[key] ? cleanEntry(from[key]) : defaultEntry(key, m?.tag ?? '')); clock.current.t = 0; clock.current.playing = true; setMsg('')
   }, [moves, saved, setDraft])
   useEffect(() => { if (loaded) pick(sel) }, [loaded])   // eslint-disable-line react-hooks/exhaustive-deps -- once, when the saves arrive
 
+  const post = async (key: string, body: Record<string, unknown>) => {
+    const r = await fetch('/shimmer/save-moves', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key, ...body }) })
+    const j = await r.json()
+    if (!r.ok) throw new Error(j.error ?? r.status)
+    return j
+  }
   const save = async () => {
     setMsg('saving...')
     const status: MoveStatus = draft.status === 'untuned' ? 'tuned' : draft.status
     try {
-      const r = await fetch('/shimmer/save-moves', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: sel, entry: { ...draft, status } }) })
-      const j = await r.json()
-      if (!r.ok) throw new Error(j.error ?? r.status)
-      setSaved(s => ({ ...s, [sel]: j.entry })); setDraft(cleanEntry(j.entry)); setMsg(`saved ${sel} -> ${j.file} (${j.live})`)
+      const j = await post(sel, { entry: { ...draft, status } })
+      setSaved(s => ({ ...s, [sel]: j.entry })); setDraft(cleanEntry(j.entry)); setMsg(`saved ${sel} -> ${j.file} (${sel.includes('~') ? 'a variant: bench only' : j.live})`)
     } catch (e) { setMsg(`save failed: ${e instanceof Error ? e.message : e}`) }
+  }
+  /** s2: the current draft saved as a NEW variant of this move (`<key>~n`), then opened */
+  const duplicate = async () => {
+    const vk = variantKeyFor(sel, saved); if (!vk) { setMsg('no free variant slot'); return }
+    setMsg('saving variant...')
+    try {
+      const j = await post(vk, { entry: { ...draft, status: draft.status === 'untuned' ? 'tuned' : draft.status } })
+      const next = { ...saved, [vk]: j.entry }; setSaved(next); pick(vk, next); setMsg(`saved variant ${vk} (bench only: copy it onto the move to play it in the game)`)
+    } catch (e) { setMsg(`variant failed: ${e instanceof Error ? e.message : e}`) }
+  }
+  const removeVariant = async () => {
+    if (!sel.includes('~')) return
+    try { await post(sel, { remove: true }); const next = { ...saved }; delete next[sel]; setSaved(next); pick(baseKeyOf(sel), next); setMsg(`removed ${sel}`) }
+    catch (e) { setMsg(`remove failed: ${e instanceof Error ? e.message : e}`) }
   }
 
   // the meter, written to the DOM 4x a second (not a react render per frame)
@@ -199,8 +265,10 @@ export default function MoveBench() {
 
   const groups: BenchGroup[] = ['tacticals', 'signatures', 'spirits']
   const f = filter.trim().toLowerCase()
-  const shown = (m: BenchMove) => !f || m.name.toLowerCase().includes(f) || m.element.includes(f) || m.list.includes(f) || m.tag.includes(f)
-  const cur = moves.find(m => m.key === sel)
+  const shown = (m: BenchMove) => (!el || m.element === el) && (!f || m.name.toLowerCase().includes(f) || m.element.includes(f) || m.list.includes(f) || m.tag.includes(f))
+  const elements = useMemo(() => benchElements(moves), [moves])
+  const variantsOf = (k: string) => Object.keys(saved).filter(v => v !== k && baseKeyOf(v) === k).sort()
+  const cur = moves.find(m => m.key === baseKeyOf(sel))
   const status = (k: string): MoveStatus => saved[k]?.status ?? 'untuned'
 
   return (
@@ -208,6 +276,9 @@ export default function MoveBench() {
       <style>{'.mb-col{max-height:86dvh}@media (max-width:700px){.mb-col{max-height:30dvh;max-width:none!important}}'}</style>
       <aside data-collection className="mb-col" style={{ flex: '1 1 220px', maxWidth: 260, minWidth: 200, overflowY: 'auto', background: '#1a1922', border: '1px solid #2c2a38', borderRadius: 6, padding: 8 }}>
         <input data-knob="filter" placeholder="filter: name, element, species" value={filter} onChange={e => setFilter(e.target.value)} style={{ ...ui, width: '100%', padding: 4, boxSizing: 'border-box', marginBottom: 6 }} />
+        <div data-chips style={{ display: 'flex', flexWrap: 'wrap', gap: 3, marginBottom: 4 }}>
+          {['', ...elements].map(x => <button key={x || 'all'} data-chip={x || 'all'} onClick={() => setEl(x)} style={{ ...chip, padding: '2px 6px', fontSize: 10, background: el === x ? '#3a3156' : '#211f2b', borderColor: el === x ? '#6a5aa0' : '#38344a' }}>{x || 'all'}</button>)}
+        </div>
         {groups.map(g => {
           const list = moves.filter(m => m.group === g && shown(m))
           return <div key={g} data-group={g}>
@@ -220,6 +291,8 @@ export default function MoveBench() {
                 <span style={{ fontSize: 9, color: '#8d86a0' }}>{g === 'spirits' ? m.element : m.tag}</span>
                 <span data-pill={status(m.key)} style={{ fontSize: 9, padding: '1px 5px', borderRadius: 8, background: PILL[status(m.key)], color: '#fff' }}>{status(m.key)}</span>
               </button>
+              {variantsOf(m.key).map(v => <button key={v} data-move={v} data-variant-of={m.key} onClick={() => pick(v)} style={{ display: 'flex', width: 'calc(100% - 12px)', marginLeft: 12, gap: 6, padding: '2px 5px', marginBottom: 2, borderRadius: 4, cursor: 'pointer', fontSize: 10, textAlign: 'left',
+                background: v === sel ? '#2c2840' : 'transparent', border: '1px solid ' + (v === sel ? '#5a5080' : 'transparent'), color: '#b8b0c8' }}><span style={{ flex: 1 }}>{m.name} · variant {v.split('~')[1]}</span></button>)}
             </div>)}
           </div>
         })}
@@ -227,14 +300,17 @@ export default function MoveBench() {
 
       <main style={{ flex: '3 1 420px', minWidth: 300, display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
-          <b data-selected={sel} style={{ fontSize: 14 }}>{cur?.name ?? sel}</b>
+          <b data-selected={sel} style={{ fontSize: 14 }}>{cur?.name ?? sel}{sel.includes('~') ? ` · variant ${sel.split('~')[1]}` : ''}</b>
           <span style={{ color: '#9a94a8', fontSize: 11 }}>{cur ? `${GROUP_LABEL[cur.group]} · ${cur.group === 'spirits' ? `${cur.list} · ${cur.element} · ${cur.tag}` : cur.tag}${cur.unbuilt ? ' · no sim shape yet' : ''}` : ''}</span>
         </div>
         <div style={{ height: 'min(56dvh, 520px)', minHeight: 320, borderRadius: 6, overflow: 'hidden', border: '1px solid #2c2a38' }}>
-          <TwinView fp={fp} orbit={orbit}>
-            <Stage />
-            <FxDriver entry={entry} clock={clock} loop={loop} low={low} gen={gen} cost={cost} />
-          </TwinView>
+          <div ref={shakeEl} data-shake style={{ width: '100%', height: '100%' }}>
+            <TwinView fp={fp} orbit={orbit}>
+              <Stage target={targetRef} />
+              <FxDriver entry={entry} clock={clock} loop={loop} low={low} gen={gen} cost={cost} />
+              <HitPreview feel={feel} clock={clock} target={targetRef} shakeEl={shakeEl} />
+            </TwinView>
+          </div>
         </div>
         <Timeline clip={{ dur: draft.dur, loop: loopOn, tracks: {} }} tracks={[]} track="" sel={null} clock={clock}
           onClip={c => { loop.current = c.loop; setLoopOn(c.loop); if (c.dur !== draft.dur) setDraft({ ...draft, dur: Math.min(4, Math.max(0.3, c.dur)) }) }}
@@ -250,6 +326,8 @@ export default function MoveBench() {
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
           <button data-act="save" style={{ ...chip, background: '#3a3156', borderColor: '#6a5aa0' }} onClick={save}>Save</button>
           <button data-act="revert" style={chip} onClick={() => pick(sel)}>Revert</button>
+          <button data-act="variant" style={chip} onClick={duplicate} title="save these settings as a new variant of this move">Duplicate as variant</button>
+          {sel.includes('~') && <button data-act="remove-variant" style={chip} onClick={removeVariant}>Remove variant</button>}
           <label style={{ fontSize: 11 }}>status{' '}
             <select data-knob="status" style={ui} value={draft.status} onChange={e => setDraft({ ...draft, status: e.target.value as MoveStatus })}>
               {MOVE_STATUS.map(s => <option key={s}>{s}</option>)}</select></label>
@@ -260,8 +338,22 @@ export default function MoveBench() {
             {Object.keys(FX_PRESETS).map(k => <option key={k}>{k}</option>)}</select></label>
         <label style={{ fontSize: 11, color: '#9a94a8' }}>note
           <input data-knob="note" value={draft.note} maxLength={200} onChange={e => setDraft({ ...draft, note: e.target.value })} style={{ ...ui, width: '100%', padding: 3, boxSizing: 'border-box' }} /></label>
-        <label style={{ fontSize: 11, color: '#9a94a8' }}>sound slot (M298)
-          <input data-knob="sound" value={draft.sound} placeholder="none yet" maxLength={80} onChange={e => setDraft({ ...draft, sound: e.target.value.replace(/[^A-Za-z0-9_./-]/g, '') })} style={{ ...ui, width: '100%', padding: 3, boxSizing: 'border-box' }} /></label>
+        <label style={{ fontSize: 11, color: '#9a94a8', display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>copy settings from{' '}
+          <select data-knob="copy-from" style={{ ...ui, maxWidth: 150 }} value={copyFrom} onChange={e => setCopyFrom(e.target.value)}>
+            <option value="">(a saved move)</option>
+            {Object.keys(saved).filter(k => k !== sel).sort().map(k => <option key={k} value={k}>{(moves.find(m => m.key === baseKeyOf(k))?.name ?? k) + (k.includes('~') ? ` · variant ${k.split('~')[1]}` : '')}</option>)}</select>
+          <button data-act="copy" style={chip} disabled={!copyFrom || !saved[copyFrom]} onClick={() => { setDraft(copySettings(saved[copyFrom], draft)); setMsg(`copied ${copyFrom}'s settings (not saved yet)`) }}>Copy</button></label>
+        <label style={{ fontSize: 11, color: '#9a94a8' }}>sound slot (M298, sounds.json)
+          <select data-knob="sound" style={{ ...ui, width: '100%' }} value={draft.sound} onChange={e => setDraft({ ...draft, sound: e.target.value })}>
+            <option value="">none yet</option>
+            {draft.sound && !sounds.some(o => o.id === draft.sound) ? <option value={draft.sound}>{draft.sound} (not in sounds.json)</option> : null}
+            {sounds.filter(o => o.id.startsWith(`move-${baseKeyOf(sel).split(':')[1]}-`)).map(o => <option key={o.id} value={o.id}>{o.id}{o.status === 'needed' ? ' (needed)' : ''}</option>)}
+            <option disabled>──────────</option>
+            {sounds.filter(o => !o.id.startsWith(`move-${baseKeyOf(sel).split(':')[1]}-`)).map(o => <option key={o.id} value={o.id}>{o.id}{o.status === 'needed' ? ' (needed)' : ''}</option>)}
+          </select>
+          {(s => s ? <span data-sound-status={s.status} style={{ fontSize: 10, color: s.status === 'needed' ? '#e8b04a' : '#6fcf7f' }}>{s.status === 'needed' ? 'needed: no recording yet (M298)' : s.status}</span> : null)(sounds.find(o => o.id === draft.sound))}</label>
+        <HitKnobs d={draft} set={setDraft} />
+        <div style={{ borderTop: '1px solid #2c2a38', margin: '2px 0' }} />
         <Knobs d={draft} set={setDraft} />
       </aside>
     </div>

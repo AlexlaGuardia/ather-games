@@ -15,6 +15,9 @@ import { mkdirSync, writeFileSync } from 'fs'
 import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), gl = flag('--gl', 'swiftshader')
+// M292 s2: --cast <keeper move id> --stop <ms>: announce that cast (the CustomEvent use-casts.ts sends) right before the round, so the
+// hit lands inside the move's window and must use ITS saved hit feel (move-fx.json entry.hit) instead of the global table
+const CAST = flag('--cast', ''), STOP = Number(flag('--stop', '45'))
 const out = flag('--out', 'docs/looks/m291-2026-11-29'); mkdirSync(out + '/frames', { recursive: true })
 const KEY = process.env.OWNER_KEY ?? ''
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -76,6 +79,7 @@ for (let i = 0; i < 5 && !give; i++) {
   await p.evaluate((y, q) => (window as any).__ather.look(y, q), Math.atan2(-dx, -dz), Math.atan2(b.y + 0.85 - b.cy, dist)); await sleep(900)
   await p.evaluate(() => { const c = (window as any).__ather.combat(); c.keeper.ammo = c.gun.clip; c.keeper.bloom = 0; c.keeper.sinceShot = 99; (window as any).__log.length = 0 })
   const g0 = await p.evaluate(() => (window as any).__hitFeel.stats().gives)
+  if (CAST) await p.evaluate((id: string) => window.dispatchEvent(new CustomEvent('ather-cast', { detail: { moveId: id } })), CAST)
   await pull()
   await sleep(1200)   // no screenshot while it plays out: a shot stalls the page ~0.5 s and the 160 ms shake falls between frames
   const r = await p.evaluate((g0) => { const W = window as any; return { log: W.__log.slice(), gives: W.__hitFeel.stats().gives - g0, last: W.__hitFeel.stats().lastGive } }, g0)
@@ -88,7 +92,11 @@ if (give) {
   const lag = (e: any) => e.now - e.pose   // seconds this target has spent stopped, all told
   const before = L.filter(e => e.now < hitNow - 1e-6).at(-1), after = L.filter(e => e.now > hitNow + 0.2).at(0)
   const paused = before && after ? (lag(after) - lag(before)) * 1000 : NaN
-  ok(paused >= 30 && paused <= 60.5, `hit-stop: the target's animation clock paused ${paused.toFixed(1)} ms (30-60; knob ${give.last.stopMs})`)
+  if (!CAST) ok(paused >= 30 && paused <= 60.5, `hit-stop: the target's animation clock paused ${paused.toFixed(1)} ms (30-60; knob ${give.last.stopMs})`)
+  else {
+    ok(give.last.move === `keeper:${CAST}` && give.last.stopMs === STOP, `the hit used ${CAST}'s own feel: move ${give.last.move}, stop ${give.last.stopMs} ms (want ${STOP}), shake ${give.last.shakePx} px`)
+    ok(paused >= STOP - 15 && paused <= STOP + 0.5, `hit-stop: the target's animation clock paused ${paused.toFixed(1)} ms (${STOP - 15}-${STOP})`)
+  }
   ok(L.some(e => e.stopped), `the target was inside its stop on ${L.filter(e => e.stopped).length} frame(s)`)
   const shaken = L.filter(e => e.now >= hitNow && (e.view.x !== 0 || e.view.y !== 0))
   const backAt = L.find(e => e.now >= hitNow + knobs.shakeMs / 1000 - 1e-6)

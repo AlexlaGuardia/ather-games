@@ -873,7 +873,7 @@ export function CombatLayer({ T, locked, frozen, active, safe, onEvents, onHud, 
         if (e.kind === 'hurt') HF.take(e.amount)   // M291: the lighter side (no hit-stop on the keeper)
         if (e.kind === 'hit') { const L = lastAt.current.get(e.id), h = C.hollows.find(k => k.id === e.id), hp = h ? Math.max(0, h.hp) : 0   // M291 hit feel
           if (L) { HF.give(e.id, L.x, L.y + (h?.kind === 'floater' ? 0.3 : 0.9), L.z, Math.max(0, (lastHp.current.get(e.id) ?? hp) - hp), e.killed, e.head); lastHp.current.set(e.id, hp)
-            if (h && !C.remote && !e.killed && HF.on) h.hold = Math.max(h.hold ?? 0, HF.f.stopMs / 1000) }
+            if (h && !C.remote && !e.killed && HF.on) h.hold = Math.max(h.hold ?? 0, HF.feelNow().stopMs / 1000) }   // M292 s2: a move's own feel in its window
           if (e.killed) HF.forget(e.id) }
         if (e.kind === 'impact' && e.by === 'spit') fx.current.push({ kind: 'area', x: e.x, y: e.y - 0.08, z: e.z, r: 0.45, hit: 0, at: now, from: { x: e.x, y: e.y, z: e.z }, colour: '#9a9aa2' })   // M117 s3: a spit splashes on the wall (placeholder look)
         if (e.kind === 'splash') fx.current.push({ kind: 'area', x: e.x, y: e.y + 0.04, z: e.z, r: FLOATER.splashR, hit: 0, at: now, from: { x: e.x, y: e.y, z: e.z }, colour: '#9a9aa2' })   // M120: a floater's shot splashes where it lands (placeholder look, the wall ring's)
