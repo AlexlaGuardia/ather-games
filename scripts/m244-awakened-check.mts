@@ -19,7 +19,7 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
 const ONLY = flag('--only', '').split(',').filter(Boolean).map(Number)
 const AW = GALLERY.filter(r => r.aw && (!ONLY.length || ONLY.includes(r.num)))
-/* +4 Noctix, sheet 26; +4 Tidari, sheet 24; +4 Lumebear, sheet 27; +4 Aurlotl, sheet 28; +4 Lepnix, sheet 29 */ ok(GALLERY.filter(r => r.aw).length === 132, `132 awakened rows in the roster (${GALLERY.filter(r => r.aw).map(r => `#${r.num} ${r.name}`).join(', ')})`)
+/* +4 Noctix, sheet 26; +4 Tidari, sheet 24; +4 Lumebear, sheet 27; +4 Aurlotl, sheet 28; +4 Lepnix, sheet 29; +4 Leparc, sheet 30 */ ok(GALLERY.filter(r => r.aw).length === 136, `136 awakened rows in the roster (${GALLERY.filter(r => r.aw).map(r => `#${r.num} ${r.name}`).join(', ')})`)
 const br = await puppeteer.launch({ protocolTimeout: 900000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 try {
   const errs: string[] = []
@@ -73,7 +73,8 @@ try {
     // ground shadow; rig_noctaw.py HOVER = .022 glb (her lowest point that far up in idle), ~9 cm as drawn (prod be8ffef3 read 9.1 cm)
     // Keravis: art #151 draws her in flight, legs hanging, over a ground shadow; rig_noctcaw.py HOVER = .07 glb (her lowest point, the lightning), ~12 cm (prod 48f3a65a read 12.1 cm)
     // Noctoris: art #155 draws her in flight, legs hanging, over a ground shadow; rig_noctoaw.py HOVER = .07 glb (her lowest point, the trail), ~15 cm (prod bd9fd93f read 15.3 cm)
-    const OFF_FLOOR: Record<string, number> = { noctaralys: 0.09, keravis: 0.12, noctoris: 0.15 }, off = OFF_FLOOR[look] ?? 0
+    // Leparceth: art #128 draws her meditating, hovering over a ground glow; rig_leparcaw.py HOVER = .07 glb (her lowest point in idle), x h (rabbit .733 x dial 2.7) = 13.9 cm
+    const OFF_FLOOR: Record<string, number> = { noctaralys: 0.09, keravis: 0.12, noctoris: 0.15, leparceth: 0.14 }, off = OFF_FLOOR[look] ?? 0
     ok(floorLow !== null && Math.abs(floorLow - off) <= 0.03, `#${row.num} idle: her lowest point ${off ? `hovering ${(off * 100).toFixed(0)} cm (named: drawn airborne)` : 'on the gallery floor'} (${floorLow === null ? 'no rig' : `${(floorLow * 100).toFixed(1)} cm`}, within 3 cm)`)
     // M244 s1b: the biped (Vulnarok), the running copies (Vulnavex), the sit clearance (Vulnamyr), read off the live rig in the page
     const sample = (clip: string, n: number, gap: number) => p.click(`[data-gallery-clip="${clip}"]`).then(() => sleep(1800)).then(() => p.evaluate(async (n: number, gap: number) => {
@@ -233,6 +234,17 @@ try {
         ok(hy.length > 0 && Math.max(...hy) - Math.min(...hy) > 0.06, `#${row.num} rears in her idle (head ${Math.min(...hy).toFixed(3)} .. ${Math.max(...hy).toFixed(3)} glb)`)
       }
     }
+    if (['leparkor', 'leparaya', 'brontis', 'leparceth'].includes(look)) {   // M244 sheet 30: Leparc's four on the live Leparc's own rig (the base Lepara's 20 bones) + the glow bone (the aura); her idle = the art's pose: three stand UP, Leparceth sits up HOVERING
+      const s1 = await sample('idle', 2, 100), names = s1?.names ?? []
+      ok(['b_hips', 'b_chest', 'b_head', 'b_nose', 'b_tail', 'b_arm_l', 'b_paw_r', 'b_thigh_l', 'b_foot_r', 'b_glow'].every(x => names.includes(x)) && names.length === 21 && !names.includes('b_hover'), `#${row.num} on the Lepara rig + glow bone (${names.length} bones)`)
+      for (const c of ['idle', 'walk', 'run', 'sit', 'lie']) {
+        const s2 = await sample(c, 6, 250), o = s2?.out ?? [{ low: -9, blow: 9 }], lo = Math.min(...o.map(x => x.low)), bhi = Math.max(...o.map(x => x.blow))
+        if (look === 'leparceth' && c === 'idle') ok(lo > 0.05 && Math.min(...o.map(x => x.blow)) > 0.05, `#${row.num} idle: HOVERS (art #128: lowest body / aura ${(lo * 1000).toFixed(1)} mm glb off the ground)`)
+        else ok(lo >= -0.003 && bhi < 0.04, `#${row.num} ${c}: nothing under the ground (lowest body / aura ${(lo * 1000).toFixed(1)} mm glb) and her body on it (body lowest at most ${(bhi * 1000).toFixed(1)} mm)`)
+      }
+      const s3 = await sample('idle', 8, 400), hy = (s3?.out ?? []).map(o => o.bones.b_head?.[1] ?? 0)   // up in her idle: the head joint well over the live rest head (.48 glb)
+      ok(hy.length > 0 && Math.min(...hy) > 0.52, `#${row.num} stands / sits up in her idle (head ${Math.min(...hy).toFixed(3)} .. ${Math.max(...hy).toFixed(3)} glb)`)
+    }
     if (look === 'croakormyr') {   // M270 (Alex 11-28, his own doodle, Magii #19480): she left the frog rig: a tangle hanging between FOUR curled lure legs (plans/lurewalker.py): four 5-bone leg chains + the body hang bone, no frog limbs; the legs walk her (diagonal pairs), nothing under the ground, her feet on it
       const s1 = await sample('walk', 16, 40), names = s1?.names ?? []
       const legs = ['fl', 'fr', 'hl', 'hr'].flatMap(f => [0, 1, 2, 3, 4].map(k => `b_lg_${f}_${k}`)).filter(x => names.includes(x))
@@ -264,7 +276,7 @@ try {
         ok(lo >= -0.003 && bhi < 0.04, `#${row.num} ${c}: nothing under the ground (lowest body / aura ${(lo * 1000).toFixed(1)} mm glb) and her body on it (body lowest at most ${(bhi * 1000).toFixed(1)} mm)`)
       }
     }
-    if (['voltmerkor', 'voltmeraya', 'voltvis', 'voltmeth', 'marlothar', 'marnami', 'marlivex', 'marleth', 'aurlok', 'aurlysse', 'aurlis', 'aureth'].includes(look)) {   // + sheet 28: Aurlotl's mana is energy   // + sheet 18: Marlotl's water is energy too   // BETA M250 on sheet 17: her lightning / storm is ENERGY (see-through, additive, no outline hull) and it crackles
+    if (['voltmerkor', 'voltmeraya', 'voltvis', 'voltmeth', 'marlothar', 'marnami', 'marlivex', 'marleth', 'aurlok', 'aurlysse', 'aurlis', 'aureth', 'leparkor', 'leparaya', 'brontis', 'leparceth'].includes(look)) {   // + sheet 30: Leparc's storm is energy   // + sheet 28: Aurlotl's mana is energy   // + sheet 18: Marlotl's water is energy too   // BETA M250 on sheet 17: her lightning / storm is ENERGY (see-through, additive, no outline hull) and it crackles
       const ops: number[] = []; let mat: { tr: boolean; bl: number; dw: boolean; hull: boolean } | null = null
       for (let i = 0; i < 12; i++) {
         const e = await p.evaluate(() => { const b = (window as any).__spiritModel?.rigs?.get('gallery')?.body, m = b?.meshes?.aura?.material; return m ? { tr: !!m.transparent, bl: m.blending, dw: !!m.depthWrite, hull: !!b.meshes.auraHull, op: m.opacity as number } : null })
