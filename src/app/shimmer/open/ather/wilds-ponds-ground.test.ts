@@ -10,7 +10,8 @@
 import { readFileSync } from 'fs'
 import { join } from 'path'
 import { parseWilds, type WildsMeta } from './wilds'
-import { pondSheetArrays, wildsPondGrid } from './pond-sheet'
+import * as THREE from 'three'
+import { pondSheet, pondSheetArrays, wildsPondGrid } from './pond-sheet'
 
 let pass = 0
 const fails: string[] = []
@@ -55,6 +56,17 @@ for (const name of watered) {
   }
   const share = seen / n, need = name === 'w0_1' ? 1 : MIN_SEEN
   ok(share >= need, `${name}: water above the drawn ground at ${(share * 100).toFixed(1)}% of ${n} points (need ${(need * 100).toFixed(0)}%)`)
+  // (3) 11-29 (world-pond-cull): three frustum-culls the pond mesh by its geometry's bounding sphere, so that sphere must hold the
+  // whole sheet and sit on it (not at the tile origin): a sheet whose verts were moved after the sphere was taken would vanish
+  // from the shore. The tile offset is the group's (wilds-scene), so local = what three tests.
+  const geo = pondSheet(cells, g)!
+  geo.computeBoundingSphere()
+  const bs = geo.boundingSphere!, pv = new THREE.Vector3()
+  let outside = 0
+  for (let k = 0; k < pos.length; k += 3) if (bs.distanceToPoint(pv.set(pos[k], pos[k + 1], pos[k + 2])) > 1e-3) outside++
+  const cx = pos.reduce((a, v, k) => (k % 3 === 0 ? a + v : a), 0) / (pos.length / 3), cz = pos.reduce((a, v, k) => (k % 3 === 2 ? a + v : a), 0) / (pos.length / 3)
+  ok(outside === 0 && Math.hypot(bs.center.x - cx, bs.center.z - cz) < bs.radius && bs.radius < Math.hypot(sizeX, sizeZ), `${name}: the pond mesh's bounding sphere holds its sheet (${outside} verts outside, centre ${bs.center.x.toFixed(0)},${bs.center.z.toFixed(0)} r ${bs.radius.toFixed(0)})`)
+  geo.dispose()
   console.log(`  ${name}: ${cells.length} wet cells, ${pos.length / 3} sheet verts, water above ground at ${(share * 100).toFixed(1)}%`)
 }
 

@@ -149,7 +149,7 @@ const coverOf = (p: Page) => p.evaluate(() => (window as any).__water?.cover?.()
 // try standoffs / headings round the water until it fills >= MIN_COVER of the screen; place(x, z, yaw, pitch) puts the keeper there
 async function frame(p: Page, name: string, seed: { x: number; z: number }, place: (x: number, z: number, yaw: number, pitch: number) => Promise<void>, settle: number) {
   const t = await p.evaluate((x, z) => (window as any).__water?.near?.(x, z), seed.x, seed.z) as any
-  if (!t?.n) { ok(false, `${name}: water found near ${seed.x.toFixed(0)},${seed.z.toFixed(0)} (${t?.meshes ?? 0} water meshes)`); return null }
+  if (!t?.n || t.d > 150) { ok(false, `${name}: water found near ${seed.x.toFixed(0)},${seed.z.toFixed(0)} (${t?.meshes ?? 0} water meshes, nearest ${t?.d?.toFixed?.(0) ?? '-'} m; max 150)`); return null }   // 11-29: not some other zone's water km away
   console.log(`  ${name}: water centre ${t.x.toFixed(0)},${t.y.toFixed(1)},${t.z.toFixed(0)} (${t.n} verts, nearest ${t.d.toFixed(0)} m from the seed), ground there ${Number(t.ground).toFixed(2)}`)
   ok(!(t.ground > t.y), `${name}: the water at its centre stands above the ground (water ${t.y.toFixed(2)}, ground ${Number(t.ground).toFixed(2)})`)
   let best: { cover: number; vx: number; vz: number; yaw: number; pitch: number } | null = null
@@ -190,7 +190,8 @@ try {
   const finish = async (name: string, f: Awaited<ReturnType<typeof frame>>, zone: string, hour: number, q: string) => {
     if (!f) { ok(false, `${name}: framed`); return }
     await sleep(1500)
-    const cv = await coverOf(p)
+    const cv = await coverOf(p), zNow = await A('zone')
+    ok(zNow === zone, `${name}: still in the ${zone} at the shot (zone ${zNow})`)   // 11-29 world-pond-cull: a downed keeper is sent home (the Glade) and its pond sheet passed for the Wilds pond
     ok(cv.cover >= MIN_COVER, `${name}: water SEEN in frame (${(cv.cover * 100).toFixed(0)}% of the screen, ${cv.hidden ?? 0} samples behind terrain, ${cv.meshes} water meshes; min ${(MIN_COVER * 100).toFixed(0)}%)`)
     await shot(p, name, { zone, hour, q, cover: +cv.cover.toFixed(3), standoff: +Math.hypot(f.vx - f.tgt.x, f.vz - f.tgt.z).toFixed(0), pitch: f.pitch })
   }
@@ -207,19 +208,30 @@ try {
     await finish(`glade-pond-${tag}-${VW}`, await frame(p, `glade ${tag}`, pond, place, 1800), 'glade', hour, q)
     await A('pin', false)
   }
-  if (ONLY.includes('wilds')) for (const [q, hour] of runs) {
-    const tag = tagOf(q, hour)
+  // 11-29 (world-pond-cull): the framing loop keeps a fresh keeper pinned in the Wilds for minutes; the Hollows down her and the
+  // game sends her HOME (page.tsx 'down' -> goHome = the Glade). Every later 'Wilds' frame was then the Glade's pond sheet
+  // (BufferGeometry/2242v = gladePonds' sheet, measured) and the w0_1 pond was 'absent'. So: back to the Wilds whenever she is not there.
+  const toWilds = async (q: string, hour: number) => {
     await p.goto(`${url}/shimmer/open/ather?${qsOf(q, hour)}&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
-    ok(await until(async () => (await A('zone')) === 'wilds', 240000), `${tag}: in the Wilds`)
+    const there = await until(async () => (await A('zone')) === 'wilds', 240000)
     await sleep(6000); await dismissStartCard(p, 30000).catch(() => false)
     await p.keyboard.press('Backquote'); await sleep(6000)
+    return there
+  }
+  let homeTrips = 0
+  if (ONLY.includes('wilds')) for (const [q, hour] of runs) {
+    const tag = tagOf(q, hour)
+    ok(await toWilds(q, hour), `${tag}: in the Wilds`)
     // each Wilds pond (w0_1 at -174,658; w1_-3 at 1108,-3396): go there, let its tile build, then aim at the water the scene holds
     for (const [pn, sx, sz] of WILDS_PONDS) {
+      if ((await A('zone')) !== 'wilds') { homeTrips++; console.log(`  (keeper sent home before ${pn}: back to the Wilds, trip ${homeTrips})`); await toWilds(q, hour) }
       await p.evaluate((X, Z) => { const g = (window as any).__ather; g.pin?.(false); g.tp(X, Z + 42, 0) }, sx, sz); await sleep(16000)
       await p.evaluate((X, Z) => (window as any).__ather.tp(X, Z + 42, 0), sx, sz); await p.keyboard.press('ShiftLeft'); await sleep(300)
       await p.evaluate(() => { (window as any).__wNoSea = true })
       await until(async () => ((await p.evaluate((X, Z) => (window as any).__water?.near?.(X, Z), sx, sz) as any)?.d ?? 1e9) < 60, 90000)   // its tile streamed in
-      const place = async (x: number, z: number, yaw: number, pitch: number) => { await p.evaluate((X, Z, Y) => { const g = (window as any).__ather; g.pin?.(false); g.tp(X, Z, Y) }, x, z, yaw); await sleep(7000); await p.evaluate((X, Z, Y) => { const g = (window as any).__ather; g.tp(X, Z, Y); g.pin?.(true) }, x, z, yaw); await A('look', yaw, pitch) }
+      const place = async (x: number, z: number, yaw: number, pitch: number) => {
+        if ((await A('zone')) !== 'wilds') { homeTrips++; console.log(`  (keeper sent home, zone ${await A('zone')}: back to the Wilds, trip ${homeTrips})`); await toWilds(q, hour); await p.evaluate(() => { (window as any).__wNoSea = true }) }
+        await p.evaluate((X, Z, Y) => { const g = (window as any).__ather; g.pin?.(false); g.tp(X, Z, Y) }, x, z, yaw); await sleep(7000); await p.evaluate((X, Z, Y) => { const g = (window as any).__ather; g.tp(X, Z, Y); g.pin?.(true) }, x, z, yaw); await A('look', yaw, pitch) }
       await p.evaluate(() => { (window as any).__wNoSea = true })   // the pond itself must fill the view, not the tile's sea plane
       await finish(`wilds-pond-${pn}-${tag}-${VW}`, await frame(p, `wilds ${pn} ${tag}`, { x: sx, z: sz }, place, 1500), 'wilds', hour, q)
     }
