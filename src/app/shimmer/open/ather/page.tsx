@@ -113,6 +113,7 @@ import { zoneParts, zonePartBoxes, withZoneParts, publishedZones } from './zone-
 import { ZonePartsView } from './zone-parts-view'
 import { sceneryPlaced, sceneryBoxes, wildsPublishedProps } from './scenery'   // M153 s1a: the Glade's published scenery (drawn + solid); M85 s1 the Wilds'
 import { SceneryView } from './scenery-view'
+import { DRAW_R } from './draw-range'   // M293
 import { useGreenProps } from './green-layer-view'   // M272 s1b: the home Green's published scenery (Creative map 'green')
 import { isNode } from '../../world/builder-props'
 import { gladeNodes, WILDS_NODE } from './glade-nodes'   // M153 s1b: the Glade's tutorial nodes
@@ -2135,7 +2136,7 @@ function AtherSliceGame() {
         <PerfGaugeProbe />
         {zone.kind === 'wilds' && <WarmProxies key={epoch} />}   {/* M44: late-mounting shader variants, compiled behind the arrival veil */}
         {zone.kind === 'wilds' && <ZonePartsView parts={wildsParts} />}   {/* M84 s3b */}
-        {zone.kind === 'wilds' && wildsDecor.length > 0 && <SceneryView items={wildsDecor} />}
+        {zone.kind === 'wilds' && wildsDecor.length > 0 && <SceneryView items={wildsDecor} drawR={DRAW_R} />}   {/* M293: past the fog not drawn */}
         {zone.kind === 'wilds' && ww && <ForageView spots={wildsForage} ground={ww.heightAt} focus={pos} />}   {/* M241 */}
         {zone.kind === 'glade' && gladeForage.length > 0 && <ForageView spots={gladeForage} ground={gladeZoneGround} focus={pos} />}   {/* M241 */}
         {zone.kind === 'wilds' && wildsOwnNodes.trees.length > 0 && <GladeNodesView nodes={wildsOwnNodes} focus={poseRef} />}   {/* M85 s1 */}

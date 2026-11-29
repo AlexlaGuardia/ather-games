@@ -401,7 +401,7 @@ export function WildsScene({ W, waymarks, focus, off, infected }: { W: Wilds; wa
       <Ponds W={W} />
       <Waterfalls W={W} />
       <Trees W={W} focus={focus} off={off} />
-      <Crystals W={W} />
+      <Crystals W={W} focus={focus} off={off} />
       {W.meta.name === GREG_WAYMARK.tile && <WaymarkStone w={greg} greg />}
       {waymarks.filter(w => w.tile === W.meta.name).map(w => <WaymarkStone key={w.id} w={w} dark={!!infected && !isLit(w, infected)} />)}
     </>

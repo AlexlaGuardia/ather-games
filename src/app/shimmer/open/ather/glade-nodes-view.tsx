@@ -12,5 +12,5 @@ export function GladeNodesView({ nodes, focus }: { nodes: GladeNodes; focus: Rea
     g.__gatherNodes = p
     return () => { if (g.__gatherNodes === p) delete g.__gatherNodes }
   }, [nodes])
-  return <group name="glade-nodes"><Trees W={nodes} focus={focus} off={OFF} /><Crystals W={nodes} /></group>
+  return <group name="glade-nodes"><Trees W={nodes} focus={focus} off={OFF} /><Crystals W={nodes} focus={focus} off={OFF} /></group>
 }

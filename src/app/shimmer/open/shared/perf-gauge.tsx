@@ -11,9 +11,11 @@
 //   <PerfGauge/> goes outside: owner-only. A non-owner never installs the key listener, so the switch can never turn on and
 //     neither half mounts anything. The owner toggles it with the Backquote key (`), which nothing else in the open world binds.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useThree } from '@react-three/fiber'
 import { FrameProbe, type FrameStats } from '../../play3d/frame-probe'
 import { useOwnerFlag } from '../ather/use-owner-flag'
 import { gaugeRows, isGaugeToggle } from './perf-gauge-core'
+import { sceneBreakdown } from './scene-breakdown'
 
 let on = false
 const subs = new Set<() => void>()
@@ -27,7 +29,18 @@ export function useGaugeOn(): boolean { return useSyncExternalStore(subscribe, g
 /** Inside the Canvas. Nothing at all while the gauge is off. */
 export function PerfGaugeProbe() {
   const shown = useGaugeOn()
-  return shown ? <FrameProbe statsRef={stats} /> : null
+  return shown ? <><FrameProbe statsRef={stats} /><BreakdownProbe /></> : null
+}
+
+/** M293: while the gauge is on, window.__ather.breakdown() = who draws what this frame (shared/scene-breakdown.ts). */
+function BreakdownProbe() {
+  const scene = useThree(s => s.scene), camera = useThree(s => s.camera)
+  useEffect(() => {
+    const g = window as unknown as { __ather?: Record<string, unknown> }
+    g.__ather = { ...(g.__ather ?? {}), breakdown: (depth?: number) => sceneBreakdown(scene, camera, depth) }
+    return () => { if (g.__ather) delete g.__ather.breakdown }
+  }, [scene, camera])
+  return null
 }
 
 /** Outside the Canvas: the owner's key + the corner readout (polled at 4 Hz, never per frame). */

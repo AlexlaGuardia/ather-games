@@ -5,6 +5,8 @@
 // Nothing here is a node or a keeper's piece: no E, no pickup.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { useFrame } from '@react-three/fiber'
+import { RELAY_M } from './draw-range'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -125,8 +127,9 @@ function Template({ need, onBaked }: { need: { item: string } | { room: GladeRoo
 }
 
 const UP = new THREE.Vector3(0, 1, 0)
-function KindInstances({ K, items, ghost }: { K: SceneryKind; items: readonly PlacedProp[]; ghost?: boolean }) {
+function KindInstances({ K, items, ghost, drawR }: { K: SceneryKind; items: readonly PlacedProp[]; ghost?: boolean; drawR?: number }) {
   const { parts, need, onBaked } = useBaked(K)
+  const laidAt = useRef<{ x: number; z: number; meshes: THREE.InstancedMesh[] } | null>(null)
   const meshes = useMemo(() => {
     if (!parts || !items.length) return []
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sh = new THREE.Matrix4()
@@ -142,6 +145,27 @@ function KindInstances({ K, items, ghost }: { K: SceneryKind; items: readonly Pl
     })
   }, [parts, items, ghost])
   useEffect(() => () => { for (const im of meshes) { im.dispose(); if (im.userData.ghost) (im.material as THREE.Material).dispose() } }, [meshes])
+  // M293: with a draw range (the Wilds), only the pieces within drawR of the camera are packed into the instances (as the trees
+  // and the crystal nodes: past the fog is fog colour anyway), re-picked every RELAY_M the camera moves; the id list follows
+  useFrame(({ camera }) => {
+    if (!drawR || !meshes.length) return
+    const e = camera.matrixWorld.elements, c = { x: e[12], z: e[14] }, la = laidAt.current   // world position (a rig may parent the camera)
+    if (la && la.meshes === meshes && Math.hypot(c.x - la.x, c.z - la.z) <= RELAY_M) return
+    laidAt.current = { x: c.x, z: c.z, meshes }
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sh = new THREE.Matrix4(), r2 = drawR * drawR, ids: string[] = []
+    let j = 0
+    for (const it of items) {
+      const dx = it.x - c.x, dz = it.z - c.z; if (dx * dx + dz * dz > r2) continue
+      m.compose(new THREE.Vector3(it.x, it.y, it.z), q.setFromAxisAngle(UP, -it.q * Math.PI / 2), new THREE.Vector3(it.s, it.s, it.s)); if (it.tilt) m.multiply(tiltMatrix(it.tilt, sh))
+      for (const im of meshes) im.setMatrixAt(j, m)
+      ids.push(it.id); j++
+    }
+    for (const im of meshes) {
+      im.count = j; im.visible = j > 0; im.instanceMatrix.needsUpdate = true
+      if (j > 0) im.computeBoundingSphere()
+      if (!im.userData.ghost) im.userData.scenery = ids
+    }
+  })
   if (need) return <Template need={need} onBaked={onBaked} />
   return <>{meshes.map(im => <primitive key={im.uuid} object={im} />)}</>
 }
@@ -152,7 +176,7 @@ function RoomPlinth({ p }: { p: PlacedProp }) {
   return r ? <mesh position={[p.x, (p.y + 0.02 + p.low!) / 2, p.z]} rotation-y={r.yaw} raycast={() => {}} userData={{ roomPlinth: p.id }}><boxGeometry args={[r.w - 0.02, p.y + 0.02 - p.low!, r.d - 0.02]} /><meshLambertMaterial color="#b98d5a" /></mesh> : null
 }
 
-export function SceneryView({ items, ghost }: { items: readonly PlacedProp[]; ghost?: boolean }) {
+export function SceneryView({ items, ghost, drawR }: { items: readonly PlacedProp[]; ghost?: boolean; drawR?: number }) {
   const byKind = useMemo(() => {
     const m = new Map<string, PlacedProp[]>()
     for (const i of items) { const a = m.get(i.k); if (a) a.push(i); else m.set(i.k, [i]) }
@@ -168,5 +192,5 @@ export function SceneryView({ items, ghost }: { items: readonly PlacedProp[]; gh
     return () => { if (w.__scenery === f) delete w.__scenery }
   }, [items, ghost])
   if (!items.length) return null
-  return <group name={ghost ? 'scenery-ghost' : 'scenery'} ref={root}>{byKind.map(({ K, list }) => <KindInstances key={K.k} K={K} items={list} ghost={ghost} />)}{items.map(p => <RoomPlinth key={p.id} p={p} />)}</group>
+  return <group name={ghost ? 'scenery-ghost' : 'scenery'} ref={root}>{byKind.map(({ K, list }) => <KindInstances key={K.k} K={K} items={list} ghost={ghost} drawR={drawR} />)}{items.map(p => <RoomPlinth key={p.id} p={p} />)}</group>
 }

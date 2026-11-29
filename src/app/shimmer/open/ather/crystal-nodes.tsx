@@ -7,13 +7,14 @@
 // its foot and a few dull chips until it grows back.
 // One InstancedMesh per kind per tile, like the trees. Code-drawn filler: Alex judges the look.
 
-import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Wilds, Crystal } from './wilds'
 import { CRYSTAL_KINDS, SEEPS, isSeep, isStone, isMined, subscribeProspecting, prospectingRev, TIER, type CrystalKind, type SeepKind } from './prospecting'
 import { dayProgress, daylight } from '../../engine/day-cycle'
+import { nearOf, sameNear, RELAY_M } from './draw-range'
 
 /** one soft round falloff for every node's glow (made once) */
 let SOFT: THREE.CanvasTexture | null = null
@@ -72,7 +73,7 @@ function chipsGeometry() {
   return mergeGeometries(parts)!
 }
 
-function KindMesh({ nodes, kind, cluster, chips }: { nodes: Crystal[]; kind: CrystalKind; cluster: THREE.BufferGeometry; chips: THREE.BufferGeometry }) {
+function KindMesh({ nodes, draw, kind, cluster, chips }: { nodes: Crystal[]; draw: Crystal[]; kind: CrystalKind; cluster: THREE.BufferGeometry; chips: THREE.BufferGeometry }) {
   const live = useRef<THREE.InstancedMesh>(null), dead = useRef<THREE.InstancedMesh>(null), mat = useRef<THREE.MeshLambertMaterial>(null)
   const glow = useRef<THREE.PointsMaterial>(null), next = useRef(0), night = useRef(0)
   const rev = useSyncExternalStore(subscribeProspecting, prospectingRev, () => 0)
@@ -80,22 +81,24 @@ function KindMesh({ nodes, kind, cluster, chips }: { nodes: Crystal[]; kind: Cry
   useEffect(() => {
     if (!live.current || !dead.current) return
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), e = new THREE.Euler()
-    const hide = new THREE.Matrix4().makeScale(0, 0, 0), now = Date.now()
-    nodes.forEach((c, k) => {
+    const now = Date.now()
+    // M293: packed, not hidden: live nodes fill the live mesh from 0, worked ones the dead mesh, and each draws only its count
+    // (a zero-scaled instance still costs its every vertex); only the nodes within the draw range (`draw`) are laid at all
+    let a = 0, b = 0
+    for (const c of draw) {
       const gone = isMined(c.id, now)
       p.set(c.x, c.y - 0.08, c.z); q.setFromEuler(e.set(0, c.rot, 0)); s.set(c.s, c.s * (kind === 'ather' || kind === 'pure' ? 1.15 : 1), c.s)
-      live.current!.setMatrixAt(k, gone ? hide : m.compose(p, q, s))
-      dead.current!.setMatrixAt(k, gone ? m.compose(p, q, s) : hide)
-    })
-    live.current.instanceMatrix.needsUpdate = true; dead.current.instanceMatrix.needsUpdate = true
-  }, [nodes, rev, kind])
+      if (gone) dead.current.setMatrixAt(b++, m.compose(p, q, s)); else live.current.setMatrixAt(a++, m.compose(p, q, s))
+    }
+    packed(live.current, a); packed(dead.current, b)
+  }, [draw, rev, kind])
   // the light inside: a soft glow at each LIVE node's heart, faint by day, full after dusk (worked nodes give none)
   const glowGeo = useMemo(() => {
-    const now = Date.now(), pts = nodes.filter(c => !isMined(c.id, now))
+    const now = Date.now(), pts = draw.filter(c => !isMined(c.id, now))
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.Float32BufferAttribute(pts.flatMap(c => [c.x, c.y + 0.55 * c.s, c.z]), 3))
     return g
-  }, [nodes, rev])
+  }, [draw, rev])
   useEffect(() => () => glowGeo.dispose(), [glowGeo])
   // the Ather Crystal pulses; the hidden one drifts through the four elements' light
   useFrame(({ clock }) => {
@@ -173,7 +176,7 @@ function crackGeometry() {
   const g = new THREE.OctahedronGeometry(1, 0); g.scale(0.75, 0.012, 0.07); g.translate(0, 0.02, 0)
   return g
 }
-function SeepMesh({ nodes, kind, crack, heightAt }: { nodes: Crystal[]; kind: SeepKind; crack: THREE.BufferGeometry; heightAt?: (x: number, z: number) => number }) {
+function SeepMesh({ nodes, draw, kind, crack, heightAt }: { nodes: Crystal[]; draw: Crystal[]; kind: SeepKind; crack: THREE.BufferGeometry; heightAt?: (x: number, z: number) => number }) {
   const live = useRef<THREE.InstancedMesh>(null), dry = useRef<THREE.InstancedMesh>(null), cracks = useRef<THREE.InstancedMesh>(null)
   const glow = useRef<THREE.PointsMaterial>(null), ribMat = useRef<THREE.MeshLambertMaterial>(null), next = useRef(0), night = useRef(0)
   const rev = useSyncExternalStore(subscribeProspecting, prospectingRev, () => 0)
@@ -182,9 +185,10 @@ function SeepMesh({ nodes, kind, crack, heightAt }: { nodes: Crystal[]; kind: Se
   const Z = SEEP_SIZE[kind]
   useEffect(() => {
     if (!live.current || !dry.current || !cracks.current) return
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), hide = new THREE.Matrix4().makeScale(0, 0, 0), now = Date.now()
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), now = Date.now()
     const lit = new THREE.Color(SEEP_LOOK.leak), dark = new THREE.Color(SEEP_LOOK.dark), tilt = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), n = new THREE.Vector3()
-    nodes.forEach((c, k) => {
+    let a = 0, b = 0, k = 0   // M293: packed (see KindMesh), only the seeps within the draw range
+    for (const c of draw) {
       const gone = isMined(c.id, now), p = new THREE.Vector3(c.x, c.y - 0.03, c.z)
       // the tent lies ON the ground: tilted to the slope under it (a seep on a hillside, legs on the hill, not in the air)
       q.setFromEuler(e.set(0, c.rot, 0))
@@ -193,21 +197,20 @@ function SeepMesh({ nodes, kind, crack, heightAt }: { nodes: Crystal[]; kind: Se
         if (Number.isFinite(gx) && Number.isFinite(gz)) q.premultiply(tilt.setFromUnitVectors(up, n.set(gx, 2 * d, gz).normalize()))
       }
       const tentM = m.clone().compose(p, q, new THREE.Vector3(c.s, c.s, c.s))
-      live.current!.setMatrixAt(k, gone ? hide : tentM)
-      dry.current!.setMatrixAt(k, gone ? tentM : hide)
-      cracks.current!.setMatrixAt(k, m.clone().compose(p, q, new THREE.Vector3(Z.foot * c.s, 1, Z.foot * c.s)))
-      cracks.current!.setColorAt(k, gone ? dark : lit)
-    })
-    for (const r of [live, dry, cracks]) r.current!.instanceMatrix.needsUpdate = true
+      if (gone) dry.current.setMatrixAt(b++, tentM); else live.current.setMatrixAt(a++, tentM)
+      cracks.current.setMatrixAt(k, m.clone().compose(p, q, new THREE.Vector3(Z.foot * c.s, 1, Z.foot * c.s)))
+      cracks.current.setColorAt(k++, gone ? dark : lit)
+    }
+    packed(live.current, a); packed(dry.current, b); packed(cracks.current, k)
     if (cracks.current.instanceColor) cracks.current.instanceColor.needsUpdate = true
-  }, [nodes, rev, Z, heightAt])
+  }, [draw, rev, Z, heightAt])
   // the leak's light low in the crack, for live seeps only
   const glowGeo = useMemo(() => {
-    const now = Date.now(), pts = nodes.filter(c => !isMined(c.id, now))
+    const now = Date.now(), pts = draw.filter(c => !isMined(c.id, now))
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.Float32BufferAttribute(pts.flatMap(c => [c.x, c.y + 0.12, c.z]), 3))
     return g
-  }, [nodes, rev])
+  }, [draw, rev])
   useEffect(() => () => glowGeo.dispose(), [glowGeo])
   // the crystal breathes a little, slow (nothing rises, nothing sprays: it seeps)
   useFrame(({ clock }) => {
@@ -251,7 +254,7 @@ function rubbleGeometry() {
   for (const [x, z, r] of [[0.15, 0.05, 0.14], [-0.16, 0.1, 0.11], [0.02, -0.18, 0.1], [-0.05, 0.02, 0.09]]) { const g = new THREE.DodecahedronGeometry(r, 0); g.scale(1, 0.6, 1); g.translate(x, r * 0.5, z); parts.push(g.toNonIndexed()) }
   return mergeGeometries(parts)!
 }
-function StoneMesh({ nodes }: { nodes: Crystal[] }) {
+function StoneMesh({ nodes, draw }: { nodes: Crystal[]; draw: Crystal[] }) {
   const live = useRef<THREE.InstancedMesh>(null), dead = useRef<THREE.InstancedMesh>(null)
   const rev = useSyncExternalStore(subscribeProspecting, prospectingRev, () => 0)
   const body = useMemo(stoneGeometry, []), rubble = useMemo(rubbleGeometry, [])
@@ -259,15 +262,15 @@ function StoneMesh({ nodes }: { nodes: Crystal[] }) {
   useEffect(() => {
     if (!live.current || !dead.current) return
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), e = new THREE.Euler()
-    const hide = new THREE.Matrix4().makeScale(0, 0, 0), now = Date.now()
-    nodes.forEach((c, k) => {
+    const now = Date.now()
+    let a = 0, b = 0   // M293: packed (see KindMesh), only the stones within the draw range
+    for (const c of draw) {
       const gone = isMined(c.id, now)
       p.set(c.x, c.y - 0.06, c.z); q.setFromEuler(e.set(0, c.rot, 0)); s.set(c.s, c.s, c.s)
-      live.current!.setMatrixAt(k, gone ? hide : m.compose(p, q, s))
-      dead.current!.setMatrixAt(k, gone ? m.compose(p, q, s) : hide)
-    })
-    live.current.instanceMatrix.needsUpdate = true; dead.current.instanceMatrix.needsUpdate = true
-  }, [nodes, rev])
+      if (gone) dead.current.setMatrixAt(b++, m.compose(p, q, s)); else live.current.setMatrixAt(a++, m.compose(p, q, s))
+    }
+    packed(live.current, a); packed(dead.current, b)
+  }, [draw, rev])
   if (!nodes.length) return null
   return (
     <>
@@ -282,14 +285,14 @@ function StoneMesh({ nodes }: { nodes: Crystal[] }) {
 }
 
 /** the crag foot under every node, one mesh for the tile */
-function Feet({ nodes }: { nodes: Crystal[] }) {
+function Feet({ nodes, draw }: { nodes: Crystal[]; draw: Crystal[] }) {
   const ref = useRef<THREE.InstancedMesh>(null)
   useEffect(() => {
     if (!ref.current) return
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler()
-    nodes.forEach((c, k) => ref.current!.setMatrixAt(k, m.compose(new THREE.Vector3(c.x, c.y - 0.05, c.z), q.setFromEuler(e.set(0, c.rot * 1.7, 0)), new THREE.Vector3(0.62 * c.s, 0.32 * c.s, 0.55 * c.s))))
-    ref.current.instanceMatrix.needsUpdate = true
-  }, [nodes])
+    draw.forEach((c, k) => ref.current!.setMatrixAt(k, m.compose(new THREE.Vector3(c.x, c.y - 0.05, c.z), q.setFromEuler(e.set(0, c.rot * 1.7, 0)), new THREE.Vector3(0.62 * c.s, 0.32 * c.s, 0.55 * c.s))))
+    packed(ref.current, draw.length)
+  }, [draw])
   if (!nodes.length) return null
   return (
     <instancedMesh frustumCulled={false} ref={ref} args={[undefined, undefined, nodes.length]}>
@@ -298,7 +301,26 @@ function Feet({ nodes }: { nodes: Crystal[] }) {
   )
 }
 
-export function Crystals({ W }: { W: Pick<Wilds, 'crystals'> & { heightAt?: (x: number, z: number) => number } }) {
+/** M293: an instanced mesh drawing its first n instances (none = not drawn at all, so not even its state is set up) */
+function packed(im: THREE.InstancedMesh, n: number) { im.count = n; im.visible = n > 0; im.instanceMatrix.needsUpdate = true }
+
+type Focus = React.MutableRefObject<{ x: number; z: number }>
+const NONE: Crystal[] = []
+/** M293: the nodes within the draw range (draw-range.ts) of the keeper, re-picked every RELAY_M walked; all of them with no focus */
+function useNear(all: Crystal[], focus?: Focus, off?: { x: number; z: number }): Crystal[] {
+  const pick = () => { if (!focus) return all; const f = focus.current; return nearOf(all, f.x - (off?.x ?? 0), f.z - (off?.z ?? 0)) }
+  const [near, setNear] = useState(pick)
+  const laid = useRef<{ x: number; z: number; all: Crystal[] } | null>(null)
+  useFrame(() => {
+    const f = focus?.current, la = laid.current
+    if (la && la.all === all && (!f || Math.hypot(f.x - la.x, f.z - la.z) <= RELAY_M)) return
+    laid.current = { x: f?.x ?? 0, z: f?.z ?? 0, all }
+    const n = pick(); setNear(prev => sameNear(prev, n) ? prev : n)
+  })
+  return laid.current?.all === all || !laid.current ? near : all   // a new tile list draws whole for the one frame before it is picked
+}
+
+export function Crystals({ W, focus, off }: { W: Pick<Wilds, 'crystals'> & { heightAt?: (x: number, z: number) => number }; focus?: Focus; off?: { x: number; z: number } }) {
   const cluster = useMemo(clusterGeometry, []), chips = useMemo(chipsGeometry, [])
   useEffect(() => () => { cluster.dispose(); chips.dispose() }, [cluster, chips])
   const hAt = useMemo(() => W.heightAt ? (x: number, z: number) => W.heightAt!(x, z) : undefined, [W])
@@ -308,12 +330,15 @@ export function Crystals({ W }: { W: Pick<Wilds, 'crystals'> & { heightAt?: (x: 
   const seeps = useMemo(() => SEEPS.map(k => [k, W.crystals.filter(c => c.kind === k)] as const), [W])
   const rocks = useMemo(() => W.crystals.filter(c => !isSeep(c.kind) && !isStone(c.kind)), [W])
   const stones = useMemo(() => W.crystals.filter(c => isStone(c.kind)), [W])
+  const near = useNear(W.crystals, focus, off)
+  const nearBy = useMemo(() => { const m = new Map<string, Crystal[]>(); for (const c of near) { const a = m.get(c.kind); if (a) a.push(c); else m.set(c.kind, [c]) } return m }, [near])
+  const nearRocks = useMemo(() => near.filter(c => !isSeep(c.kind) && !isStone(c.kind)), [near])
   return (
     <>
-      <Feet nodes={rocks} />
-      {byKind.map(([k, ns]) => <KindMesh key={k} kind={k} nodes={ns} cluster={cluster} chips={chips} />)}
-      {seeps.map(([k, ns]) => <SeepMesh key={k} kind={k} nodes={ns} crack={crack} heightAt={hAt} />)}
-      <StoneMesh nodes={stones} />
+      <Feet nodes={rocks} draw={nearRocks} />
+      {byKind.map(([k, ns]) => <KindMesh key={k} kind={k} nodes={ns} draw={nearBy.get(k) ?? NONE} cluster={cluster} chips={chips} />)}
+      {seeps.map(([k, ns]) => <SeepMesh key={k} kind={k} nodes={ns} draw={nearBy.get(k) ?? NONE} crack={crack} heightAt={hAt} />)}
+      <StoneMesh nodes={stones} draw={nearBy.get('stone') ?? NONE} />
     </>
   )
 }

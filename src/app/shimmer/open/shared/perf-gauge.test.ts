@@ -29,7 +29,7 @@ ok(gaugeRows(null).length === 1, 'before the first sample: one placeholder row')
 const src = readFileSync('src/app/shimmer/open/shared/perf-gauge.tsx', 'utf8')
 ok(/if \(!owner\) \{ setOn\(false\); return \}/.test(src), 'a non-owner never installs the key listener')
 ok(/if \(!owner \|\| !shown\) return null/.test(src), 'a non-owner never mounts the overlay')
-ok(/return shown \? <FrameProbe statsRef=\{stats\} \/> : null/.test(src), 'the probe (a useFrame) mounts only while shown')
+ok(/return shown \? <><FrameProbe statsRef=\{stats\} \/><BreakdownProbe \/><\/> : null/.test(src), 'the probe (a useFrame) + the M293 breakdown hook mount only while shown')
 ok(/from '\.\.\/\.\.\/play3d\/frame-probe'/.test(src) && /from '\.\/frame-probe'/.test(readFileSync('src/app/shimmer/play3d/GfxPanel.tsx', 'utf8')), 'one instrument: the gauge and play3d GfxPanel read the same frame-probe')
 
 console.log(`perf-gauge: ${pass} pass, ${fails.length} fail`)
