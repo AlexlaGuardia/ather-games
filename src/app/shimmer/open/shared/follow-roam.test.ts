@@ -257,7 +257,8 @@ for (const bay of [false, true]) {
     hold(6)
     for (let i = 0; i < 16; i++) { k.z -= 0.25; hold(0.25 / 3) }   // walks 4 m at 3 m/s
     hold(2); k.yaw = mid() ; hold(2.5)                            // her back to them (forward = -(sin, cos) yaw: away from the middle)
-    k.yaw = mid() + Math.PI; hold(0.5); hold(2)                    // turned round to them, held
+    k.yaw = mid() + Math.PI; hold(0.5); hold(0.5)                  // turned round to them, held 1 s (under SIT.after: since M271 a
+    //   longer stand has them come up and sit, and sat they stay facing her however she turns, Alex 11-29: face-sit.test)
     k.yaw = mid(); hold(2.5)                                      // 5a: turned away
     for (const m of ms) { const p = pos.get(m.id)!, h = head.get(m.id); if (h === undefined) continue; seen++
       const off = Math.abs(Math.atan2(Math.sin(h - Math.atan2(k.x - p.x, k.z - p.z)), Math.cos(h - Math.atan2(k.x - p.x, k.z - p.z)))) * 180 / Math.PI

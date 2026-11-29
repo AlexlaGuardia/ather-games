@@ -77,18 +77,22 @@ for (const [tag, L] of looks) {
   ok(ps.every((p, i) => ps.every((q, j) => i === j || dist(p, q) >= 2 * r)), `${tag}: no two bodies overlap`)
   step(60 * 3)                                            // and they stay
   ok(f.state().sitting && trots.every(t => t.pose().sit > 0.6), `${tag}: still sat 3 s on`)
-  k.yaw += 0.2; step(60)                                  // a glance about (under SIT.turn): nobody shuffles
+  k.yaw += 0.2; step(60)                                  // a glance about: nobody shuffles
   ok(team.every(m => dist(f.last().slots[m.id], sitSpots[m.id]) < 1e-9), `${tag}: a 0.2 rad glance about leaves their spots`)
-  k.yaw += 0.6; step(60 * 4)                              // she turns 46 deg (still faced): they come round in front of her again
-  const turned = trots.map(t => t.pose())
-  ok(f.state().sitting && turned.every(p => front(k, p) > 0.5 && dist(p, k) >= 1.8 && dist(p, k) <= 2.4 && p.sit > 0.6), `${tag}: turned 46 deg -> sat in front of her again (${turned.map(p => front(k, p).toFixed(2) + '/' + dist(p, k).toFixed(2)).join(', ')})`)
-  step(60 * 3)                                            // sat on (longer than the trot's own FOLLOW.sitAfter)
-  const yaw0 = k.yaw; k.yaw += Math.PI; step(30)       // she turns away in place: they are free again
-  ok(!f.state().sitting && !team.some(m => f.last().slots[m.id]?.sit), `${tag}: turned away in place -> no sit spots`)
-  ok(trots.every(t => t.pose().sit < 0.3), `${tag}: turned away in place -> they get up (${trots.map(t => t.pose().sit.toFixed(2)).join(', ')})`)
-  k.yaw = yaw0; step(20)                                 // and back: a glance again, SIT.after before they sit anew
-  ok(!f.state().sitting, `${tag}: turned back -> waits SIT.after again`)
-  k.yaw += Math.PI; step(60, 3)                          // she turns and walks off: they get up (1 s on)
+  // Alex 11-29: "once they reach the player the camera shouldnt matter.. they wait on either the player to click them or the player
+  // moves out of the radius": turning in place never moves nor frees them; out of the 2 m circle they get up
+  const yawSat = k.yaw - 0.2, pose0 = trots.map(t => t.pose())
+  const unmoved = () => f.state().sitting && team.every(m => dist(f.last().slots[m.id], sitSpots[m.id]) < 1e-9) && trots.every((t, j) => dist(t.pose(), pose0[j]) < 0.05 && t.pose().sit > 0.6)
+  const drift = () => trots.map((t, j) => dist(t.pose(), pose0[j]).toFixed(2) + '/' + t.pose().sit.toFixed(2)).join(', ')
+  k.yaw = yawSat + Math.PI / 2; step(60 * 3)              // she turns 90 deg in place
+  ok(unmoved(), `${tag}: turned 90 deg in place -> still sat, unmoved (${drift()})`)
+  k.yaw = yawSat + Math.PI; step(60 * 3)                  // her back to them, in place
+  ok(unmoved(), `${tag}: her back to them in place -> still sat, unmoved (${drift()})`)
+  step(30, 3)                                              // she steps 1.5 m off, away from them (inside the circle)
+  ok(f.state().sitting && team.every(m => f.last().slots[m.id]?.sit), `${tag}: 1.5 m off -> still sat (inside SIT.moved ${SIT.moved})`)
+  step(20, 3); step(30)                                    // 2.5 m off: out of the circle
+  ok(!f.state().sitting && !team.some(m => f.last().slots[m.id]?.sit), `${tag}: 2.5 m off -> out of the circle, no sit spots`)
+  step(60, 3)                                              // and walks on: up again
   const after = trots.map(t => t.pose())
   ok(!f.state().sitting && !team.some(m => f.last().slots[m.id]?.sit), `${tag}: walked off -> no sit spots`)
   ok(after.every(p => p.sit < 0.3), `${tag}: walked off -> up again (${after.map(p => p.sit.toFixed(2)).join(', ')})`)

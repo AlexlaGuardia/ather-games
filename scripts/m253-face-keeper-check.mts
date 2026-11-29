@@ -111,7 +111,10 @@ try {
 
   // 5. she turns away, then walks on
   K = { ...K, yaw: yawTo(f4, false) }; const f5 = (await hold(2500))!, e5 = offEye(f5)
-  ok(!f5.facing && e5.every(a => a > 60), `5a. turned away: back to normal, they look out again (${fmt(e5)})`)
+  // Alex 11-29 (M271 feel): once sat, turning (or the camera) never frees them: they stay sat facing her until she steps out of the
+  // 2 m circle or clicks one. So 5a (was: "they look out again") reads: her facing ends, they stay sat watching her. The look-out
+  // after an UNSAT glance is follow-roam.test "faced then turned away".
+  ok(!f5.facing && !!(f5 as any).sitting && e5.every(a => a < 25), `5a. turned away while they sit: her facing ends, they stay sat watching her (${fmt(e5)}; sitting ${!!(f5 as any).sitting})`)
   await walk({ x: K.x, z: K.z - 4 }, 0); const f6 = (await hold(3000))!
   const dk = spirits(f6).map(id => Math.hypot(f6.pos[id].x - f6.keeper.x, f6.pos[id].z - f6.keeper.z))
   ok(dk.length === 3 && dk.every(d => d <= 30 && d > 1.2), `5b. she walks 4 m on: all three keep with her, within the 30 m roam and not on her (${fmt(dk)} m from her)`)

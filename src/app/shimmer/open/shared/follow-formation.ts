@@ -221,16 +221,18 @@ export function lookAtKeeper(a: Assigned, k: Vec, members: readonly Member[]): A
 // walk up to and sit 2m in front of them". Faced (M253) and stood SIT.after s, each spirit walks up to a spot SIT.r in front of
 // the keeper (her forward as it was when they set off, so a little look about with the camera does not shuffle them), spread on
 // a small arc by body size so no two overlap, never inside her personal space (keeperNeed, M259), and sits there facing her
-// (inside E reach, 4.2 m). They stay sat until she walks or turns away (the M253 facing ends), then the roam takes them back.
+// (inside E reach, 4.2 m). Alex 11-29: once sat the camera does not matter: turning in place or looking about never moves or frees
+// them; they get up only when she steps out of the SIT.moved circle (or walks into one of them), or she clicks / E's one (Stay /
+// Open, the follower's own path), then the roam takes them back until the next time she faces them and stands.
 export const SIT = {
   after: 1.2,    // s faced and stood before they come up
   r: 2.0,        // m from the keeper, centre to centre
   gap: 0.25,     // m between two sitting bodies on top of their radii
   pace: 3.5,     // m/s: the walk up (a trot: from the roam's 5-10 m out she is there in 2-3 s)
-  moved: 0.6,    // m the keeper moves off where they sat round her = she walked on: they get up
+  moved: 2.0,    // m (Alex 11-29): she steps out of the 2 m circle round where she stood when they sat = they get up
+  yield: 0.6,    // m: walking, she comes this near a sitter (on top of both bodies) = they get up and out of her way first
   far: 2.4,      // m: the furthest a refused spot is moved out to
   spread: 65 * Math.PI / 180,   // rad: no spot further round from her forward than this
-  turn: 35 * Math.PI / 180,   // rad she turns while they sit before they shuffle round in front of her again (a glance about does not)
 } as const
 /** M271: the sit spots in front of anchor `k` for `spirits` (left to right as they stand now, so no two cross on the way up);
  *  a spot her `blocked` refuses, or one a straight line from the keeper does not reach, is left out (she stays where she is). */
@@ -329,16 +331,16 @@ export function makeFormation(members: () => readonly Member[], where?: (id: str
       if (facing) a = lookAtKeeper(a, k, spirits)
       // M259 s2: faced, a roaming spirit stops where she stands (her spot moves under her feet) and turns to look, not finishing a wander first
       // (M259 s4: only out of the keeper's personal space; nearer, she goes on to her spot, so she is never parked in her first step)
-      // M271: faced and stood SIT.after s (open ground, the roam's arc) = they come up and sit in front of her, until she walks / turns away
+      // M271: faced and stood SIT.after s (open ground, the roam's arc) = they come up and sit in front of her, until she steps out of SIT.moved
+      // (turning in place never frees them, Alex 11-29) or walks into one of them
       // The idle camera looking about (hold) is not her turning away: they stay sat (an idle skit, M126 s2, still takes them first).
       // Up again, each one's roam spot is where she sat, so the roam's own yield steps her out of a walking keeper's way (M259).
       if (!hold) facedFor = facing && speed < FORM.moveOn && o.roam && a.layout === 'arc' ? facedFor + wall : 0
-      if (sitAt && !hold && (!facedFor || Math.hypot(k.x - sitAt.x, k.z - sitAt.z) > SIT.moved)) {
+      const into = speed >= FORM.moveOn && Object.keys(sitting).some(id => { const p = where?.(id), m = spirits.find(o => o.id === id); return !!p && !!m && Math.hypot(p.x - k.x, p.z - k.z) < m.r + FORM.keeperR + SIT.yield })
+      if (sitAt && !hold && (Math.hypot(k.x - sitAt.x, k.z - sitAt.z) > SIT.moved || into)) {
         for (const id in sitting) { const p = where?.(id), sp = roam.get(id), sl = a.slots[id]; if (p && sp) { sp.x = p.x; sp.z = p.z; if (sl) a.slots[id] = { ...sl, x: p.x, z: p.z } } }
         sitAt = null; sitting = {}
       }
-      // she turns a good way while they sit (still faced: FACE.leave is 70 deg) = they shuffle round to sit in front of her again
-      if (sitAt && !hold && Math.abs(wrap(k.yaw - sitAt.yaw)) > SIT.turn) { sitAt = { x: sitAt.x, z: sitAt.z, yaw: k.yaw }; sitting = sitSlots(sitAt, spirits.filter(m => sitting[m.id]), where) }
       if (!sitAt && facedFor >= SIT.after) { sitAt = { x: k.x, z: k.z, yaw: k.yaw }; sitting = sitSlots(sitAt, spirits, where) }
       if (sitAt && o.roam && a.layout === 'arc') for (const id in sitting) if (a.slots[id]) a.slots[id] = sitting[id]
       if (facing && o.roam && a.layout === 'arc') for (const m of spirits) { const p = where?.(m.id), sp = roam.get(m.id), sl = a.slots[m.id]

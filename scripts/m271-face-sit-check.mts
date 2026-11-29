@@ -9,7 +9,8 @@
 //  3. She turns to face them and stands: within 15 s (25 s --desktop: swiftshader draws a 1280 frame ~1/s and the trot caps a frame at 0.25 s) every spirit is 1.8-2.4 m from her, in front of her (within 60 deg of her
 //     forward), sat (her sit clip's weight > 0.5), facing her (within 25 deg), and no two bodies overlap.
 //  4. E at one of them opens her (the talk options offer Open).
-//  5. She turns away and walks 4 m: within 1.5 s of setting off nobody is sat any more; 3 s after she stops, all three keep with
+//  3g. She turns 90 deg in place and stands 2.5 s: still sat (sit > 0.5), none moved 0.3 m (Alex 11-29: the camera does not matter).
+//  5. She turns away and walks 4 m (out of the 2 m circle): within 1.5 s of setting off nobody is sat any more; 3 s after she stops, all three keep with
 //     her (within the 30 m roam, not on her: > 1.2 m) and the formation is roaming again (sitting off).
 //  6. 0 page errors.
 //   npx tsx scripts/m271-face-sit-check.mts [--url https://ather.games] [--out dir] [--desktop]
@@ -108,6 +109,12 @@ try {
   ok(!pairs.length, `3f. no two bodies overlap (${pairs.join(', ') || 'none'})`)
   await shot('b-sat')
 
+  // 3g. Alex 11-29: "once they reach the player the camera shouldnt matter": she turns 90 deg in place and stands 2.5 s: still sat, unmoved
+  { const p0 = f3.pos, yaw3 = K.yaw, s0 = await sits(); K = { ...K, yaw: K.yaw + Math.PI / 2 }; const f4b = (await hold(2500))!, s4b = await sits()
+    const mv = spirits(f4b).map(id => p0[id] && f4b.pos[id] ? Math.hypot(f4b.pos[id].x - p0[id].x, f4b.pos[id].z - p0[id].z) : 99)
+    ok(!!f4b.sitting && mv.length === 3 && mv.every(d => d < 0.3) && Object.values(s4b).every(v => v > 0.5), `3g. she turns 90 deg in place: still sat, unmoved (moved ${mv.map(d => d.toFixed(2)).join(', ')} m; sit ${Object.values(s0).map(v => v.toFixed(2)).join(', ')} -> ${Object.values(s4b).map(v => v.toFixed(2)).join(', ')}; sitting ${!!f4b.sitting})`)
+    K = { ...K, yaw: yaw3 }; await hold(600) }
+
   // 4. E at the one sat nearest straight ahead opens her
   const mid = [...ids].sort((a, b) => front(f3!, b) - front(f3!, a))[0], q = f3.pos[mid]
   const gy = await p.evaluate((x: number, z: number) => (window as any).__ather.ground(x, z), q.x, q.z) as number
@@ -123,7 +130,7 @@ try {
   const f4 = (await hold(600))!
   K = { ...K, yaw: f4.keeper.yaw }
 
-  // 5. she turns away and walks on
+  // 5. she turns away and walks on (4 m: out of the 2 m circle)
   const away = yawTo(f4, false), dir = { x: -Math.sin(away), z: -Math.cos(away) }
   const to = { x: K.x + dir.x * 4, z: K.z + dir.z * 4 }
   const t5 = Date.now(); await walk(to, away)
