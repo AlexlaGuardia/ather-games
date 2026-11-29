@@ -51,15 +51,19 @@ export function ManamalModel({ spec, clip, tag, flip }: { spec: ManamalModelSpec
   useEffect(() => { const p = probe(); p.mounted[tag] = (p.mounted[tag] ?? 0) + 1; return () => { p.mounted[tag] = Math.max(0, (p.mounted[tag] ?? 1) - 1); delete p.clips[tag]; mixer.stopAllAction() } }, [tag, mixer])
   useFrame((_, dt) => {
     const u = g.current?.parent?.userData ?? {}
-    const want = clip ?? manamalClip(Number(u.speed) || 0, Number(u.nap) || 0)
+    // M273 s3: the parent may ask for a named clip outside MANAMAL_CLIPS (userData.clip, e.g. Sporeling's 'dance' at the alchemy
+    // table); a glb without it keeps its usual pick. userData.playing says back what plays (the idler drops its code dance for it)
+    const asked = typeof u.clip === 'string' && actions[u.clip] ? u.clip : null
+    const want = clip ?? asked ?? manamalClip(Number(u.speed) || 0, Number(u.nap) || 0)
     const name = actions[want] ? want : 'idle'
+    if (g.current?.parent) g.current.parent.userData.playing = name
     if (cur.current !== name) {
       const next = actions[name], prev = actions[cur.current]
       if (next) { next.reset().setEffectiveWeight(1).play(); if (prev) next.crossFadeFrom(prev, 0.25, false) }
       cur.current = name; probe().clips[tag] = name
     }
     const a = actions[name]
-    if (a) a.timeScale = clip ? 1 : name === 'walk' ? Math.max(0.6, (Number(u.speed) || 0) / spec.walkV) : name === 'run' ? Math.max(0.6, (Number(u.speed) || 0) / spec.runV) : 1
+    if (a) a.timeScale = clip || name === asked ? 1 : name === 'walk' ? Math.max(0.6, (Number(u.speed) || 0) / spec.walkV) : name === 'run' ? Math.max(0.6, (Number(u.speed) || 0) / spec.runV) : 1
     mixer.update(Math.min(0.05, dt))
   })
   return <group ref={g} scale={spec.h} rotation-y={flip ? Math.PI : 0}><primitive object={obj} /></group>

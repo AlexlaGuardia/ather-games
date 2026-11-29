@@ -14,7 +14,7 @@ import { slabLift, type Works } from './rooms'
 import { floorAt } from './plot-found'
 import { areaOf, idlersOf, startIdle, stepIdle, craftCount, IDLE, type Area, type IdlerId, type Idle, type IdleAt } from './workroom-idlers'
 
-type Row = { id: IdlerId; at: IdleAt; ax: number; az: number; x: number; z: number; frames: number; bad: number; dances: number; dancing: boolean }
+type Row = { id: IdlerId; at: IdleAt; ax: number; az: number; x: number; z: number; frames: number; bad: number; dances: number; dancing: boolean; clip?: string | null }
 type Probe = { list: Row[] }
 const probe = (): Probe | null => (typeof window === 'undefined' ? null : ((window as unknown as { __workroomIdlers?: Probe }).__workroomIdlers ??= { list: [] }))
 
@@ -46,12 +46,16 @@ function Idler({ id, area, ground, works }: { id: IdlerId; area: Area; ground: (
     grp.visible = true
     grp.position.set(n.x, y, n.z)
     let dy = n.yaw - grp.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); grp.rotation.y += dy * Math.min(1, dt * 5)
-    // the dance: little hops and a spin, easing out as it ends
-    const k = n.dance > 0 ? Math.min(1, n.dance / 0.4) : 0, ph = (IDLE.dance - n.dance) * 7
+    // the dance: a model with a 'dance' clip plays it by name (Sporeling's glb, hub 41fac735: 2.4 s = IDLE.dance); the glow (or a
+    // model without one) does little hops and a spin, easing out as it ends
+    const u = dg.userData
+    u.clip = n.dance > 0 ? 'dance' : undefined
+    const byClip = n.dance > 0 && u.playing === 'dance'
+    const k = n.dance > 0 && !byClip ? Math.min(1, n.dance / 0.4) : 0, ph = (IDLE.dance - n.dance) * 7
     dg.position.y = k * Math.abs(Math.sin(ph)) * 0.22
-    dg.rotation.y = n.dance > 0 ? (IDLE.dance - n.dance) * Math.PI * 1.6 : dg.rotation.y * Math.max(0, 1 - dt * 6)
+    dg.rotation.y = n.dance > 0 && !byClip ? (IDLE.dance - n.dance) * Math.PI * 1.6 : dg.rotation.y * Math.max(0, 1 - dt * 6)
     dg.rotation.z = k * Math.sin(ph * 0.5) * 0.25
-    const u = dg.userData; u.speed = n.dance > 0 ? 1.2 : n.speed; u.still = n.speed < 0.15 && n.dance <= 0 ? (Number(u.still) || 0) + dt : 0; u.nap = 0; u.t = t.current
+    u.speed = n.dance > 0 ? 1.2 : n.speed; u.still = n.speed < 0.15 && n.dance <= 0 ? (Number(u.still) || 0) + dt : 0; u.nap = 0; u.t = t.current
     const pr = probe()
     if (pr) {
       let row = pr.list.find(r => r.id === id)
@@ -60,6 +64,7 @@ function Idler({ id, area, ground, works }: { id: IdlerId; area: Area; ground: (
       if (!a.clear(n.x, n.z)) row.bad++
       if (danced && n.dance > 0) row.dances++
       row.dancing = n.dance > 0
+      row.clip = typeof u.playing === 'string' ? u.playing : null
     }
   })
   return <group ref={g} visible={false}><group ref={d}><CompanionBody id={id} /></group></group>
