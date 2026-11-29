@@ -75,9 +75,10 @@ try {
   await p.keyboard.press('KeyV'); await sleep(2500)
   await view(Math.PI, -0.35)
   for (let i = 0; i < 8; i++) { await p.screenshot({ path: `${out}/sway-${tag}-${i}.png` }); await sleep(250) }
-  await p.evaluate(() => (window as any).__ather.pin?.(false))
+  // the walk starts on the patch's north side so the trail stays inside it (the keeper covers ~5 m/s)
+  await p.evaluate((X, Z) => { const g = (window as any).__ather; g.pin?.(false); g.tp(X, Z, Math.PI) }, PATCH.x, PATCH.z - 14); await view(Math.PI, -0.35); await sleep(1200)
   await p.keyboard.down('KeyW')
-  for (let i = 0; i < 5; i++) { await sleep(280); await p.screenshot({ path: `${out}/walk-${tag}-${i}.png` }) }
+  for (let i = 0; i < 4; i++) { await sleep(200); await p.screenshot({ path: `${out}/walk-${tag}-${i}.png` }) }
   await p.keyboard.up('KeyW')
   await sleep(300)
   const st = await p.evaluate(() => { const s = (window as any).__ather.state(); return { x: s.px as number, z: s.pz as number } })
