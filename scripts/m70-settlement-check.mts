@@ -54,6 +54,8 @@ try {
     const s = SETTLERS.find(x => x.id === id)!, fx = Math.sin(s.yaw), fz = Math.cos(s.yaw), px = s.x + fx * 2.2, pz = s.z + fz * 2.2
     for (let k = 0; k < 3; k++) {
       await p.evaluate((x, z, y) => { const g = (window as any).__ather; g.tp(x, z, y); g.look?.(y, -Math.atan2(0.8, 2.2)) }, px, pz, Math.atan2(px - s.x, pz - s.z)); await sleep(1500)
+      const pre = await p.evaluate(() => { const w = window as any; return { near: w.__ather?.near?.() ?? null, keeper: w.__folk?.keeper?.() ?? null, panel: w.__ather?.panel?.() ?? null } })
+      if (pre.near?.id !== id) console.log(`  · talkTo(${id}) try ${k}: before E, near=${JSON.stringify(pre.near)} keeper=${JSON.stringify(pre.keeper)} panel=${pre.panel} (stood at ${px.toFixed(2)},${pz.toFixed(2)})`)
       await p.keyboard.press('KeyE'); await p.mouse.move(5, 5)
       if (await poll(async () => !!(await p.$('[data-talk-choices]')), 6000)) return true
     }
