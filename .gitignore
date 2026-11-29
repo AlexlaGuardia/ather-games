@@ -85,3 +85,8 @@ tools/worldmap/out/
 .next_b
 .next-active
 .hive-state.json
+
+# board.py generated views (rebuilt by every board.py set/note/new; never commit)
+/BETA.md
+/board/areas/
+/board/ALEX.md
