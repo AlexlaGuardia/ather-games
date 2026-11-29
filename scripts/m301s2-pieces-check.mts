@@ -55,9 +55,8 @@ try {
   alex = JSON.stringify(KEYS.map(k => f0.sculpts?.[k] ?? null))
   console.log(`Alex's saved pieces before the run: ${KEYS.map(k => `${k} ${f0.sculpts?.[k]?.offsets?.length ?? 'none'}`).join(', ')}`)
   for (const k of KEYS) await post(p, { piece: `zz-check-${k}`, remove: true })   // a clean slate on the check keys only
-  const S = <T,>(fn: (w: W) => T) => p.evaluate(fn as never) as Promise<T>
   const posOf = (pc: string) => p.evaluate((pc: string) => (window as unknown as W).__sculpt.posOf(pc), pc)
-  const st = () => S(w => w.__sculpt.state())
+  const st = () => p.evaluate(() => (window as unknown as W).__sculpt.state())
   const screenOf = (v: V3) => p.evaluate((v: V3) => (window as unknown as W).__sculptScreen(v), v)
   const hitAt = (x: number, y: number) => p.evaluate((x: number, y: number) => (window as unknown as W).__sculptHit(x, y), x, y)
   const tap = async (sel: string) => { await p.click(sel).catch(e => ok(false, `tap ${sel}: ${e}`)); await sleep(300) }
