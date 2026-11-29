@@ -29,7 +29,7 @@ const VIEWS: { name: string; x: number; z: number; note: string }[] = [
   { name: 'edge', x: -85, z: 205, note: 'meadow (-180,200) | thicket (10,210) biome edge' },
   { name: 'vantage', x: NaN, z: NaN, note: 'highest walkable ground within 450 m of the waymark (found in page)' },
   // M293 s4 shot view (only with --only bigtop): 45 m in front of the tent nearest the start (network-s1.json tents[4]), facing it
-  { name: 'bigtop', x: 172 + Math.sin(0.4968) * 45, z: 1154 + Math.cos(0.4968) * 45, note: 'facing the big top at (172,1154)', face: Math.atan2(Math.sin(0.4968), Math.cos(0.4968)) } as any,
+  { name: 'bigtop', x: 172 + Math.sin(0.4968) * 45, z: 1154 + Math.cos(0.4968) * 45, note: 'facing the big top at (172,1154)', face: 0.4968, via: [-90, 1270] } as any,
 ]
 const YAWS = [0, Math.PI / 2, Math.PI, Math.PI * 1.5]
 const rows: any[] = []
@@ -55,6 +55,7 @@ try {
         return b })
       v.x = best.x; v.z = best.z; v.note += ` -> (${best.x},${best.z}) y ${best.y.toFixed(1)}`
     }
+    if ((v as any).via) { await p.evaluate((X, Z) => { const g = (window as any).__ather; g.pin?.(false); g.tp(X, Z, 0) }, (v as any).via[0], (v as any).via[1]); await sleep(12000) }
     await p.evaluate((X, Z) => { const g = (window as any).__ather; g.pin?.(false); g.tp(X, Z, 0) }, v.x, v.z)
     await sleep(14000)   // stream the tiles round the new spot
     await p.evaluate((X, Z) => { const g = (window as any).__ather; g.tp(X, Z, 0); g.pin?.(true) }, v.x, v.z)
