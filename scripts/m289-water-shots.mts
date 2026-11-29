@@ -51,9 +51,12 @@ async function gladePond(): Promise<{ x: number; z: number; cells: number } | nu
     while (st.length) { const q = st.pop()!; grp.push(q); for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = key(q.i + di, q.j + dj), n = set.get(k); if (n && !seen.has(k)) { seen.add(k); st.push(n) } } }
     if (grp.length > best.length) best = grp
   }
+  // a SHORE cell (wet, its +z neighbour dry and the next 3 dry too) of the biggest group, nearest the group's middle: stand on the
+  // dry side 14 m out, facing -z across the water
   const mi = best.reduce((a, c) => a + c.i, 0) / best.length, mj = best.reduce((a, c) => a + c.j, 0) / best.length
-  const mid = best.reduce((a, c) => (Math.hypot(c.i - mi, c.j - mj) < Math.hypot(a.i - mi, a.j - mj) ? c : a))
-  return { x: GLADE_TILE_CENTER.x - GLADE_SIZE / 2 + (mid.i + 0.5) * GLADE_CELL, z: GLADE_TILE_CENTER.z - GLADE_SIZE / 2 + (mid.j + 0.5) * GLADE_CELL, cells: best.length }
+  const shore = best.filter(c => [1, 2, 3, 4].every(d => !set.has(key(c.i, c.j + d))) && [1, 2, 3, 4, 5, 6].every(d => set.has(key(c.i, c.j - d))))
+  const pick = (shore.length ? shore : best).reduce((a, c) => (Math.hypot(c.i - mi, c.j - mj) < Math.hypot(a.i - mi, a.j - mj) ? c : a))
+  return { x: GLADE_TILE_CENTER.x - GLADE_SIZE / 2 + (pick.i + 0.5) * GLADE_CELL, z: GLADE_TILE_CENTER.z - GLADE_SIZE / 2 + (pick.j + 1) * GLADE_CELL, cells: best.length }
 }
 async function waterRows(p: Page) {
   const b = await p.evaluate(() => (window as any).__ather?.breakdown?.(2)).catch(() => null) as any
@@ -76,6 +79,7 @@ try {
   ok(!!pond, `the Glade has a painted pond (${pond?.cells} cells at ${pond?.x.toFixed(0)},${pond?.z.toFixed(0)})`)
   const ctx = await br.createBrowserContext(), p = await ctx.newPage()
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
+  p.on('console', m => { const t = m.text(); if (m.type() === 'error' && /shader|WebGLProgram|GLSL|ERROR: 0:/i.test(t)) errs.push('SHADER ' + t.slice(0, 300)) })
   await p.setViewport(VW === 390 ? { width: 390, height: 844, isMobile: true, hasTouch: true } : { width: VW, height: Math.round(VW * 9 / 16) })
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   const A = (fn: string, ...args: unknown[]) => p.evaluate((f: string, a: unknown[]) => (window as any).__ather?.[f]?.(...a), fn, args)
@@ -89,20 +93,24 @@ try {
   ok(await until(async () => (await A('zone')) === 'glade', 90000), 'born in the Glade')
   let sea: { x: number; z: number; sx: number; sz: number } | null = null
   const runs: [string, number][] = [['off', 13], ...HOURS.map(h => ['high', h] as [string, number])]
+  const qsOf = (q: string, hour: number) => `hour=${hour}${q === 'off' ? '&water=off' : ''}`, tagOf = (q: string, hour: number) => (q === 'off' ? 'off' : 'h' + String(hour).padStart(2, '0'))
   for (const [q, hour] of runs) {
-    const qs = `hour=${hour}${q === 'off' ? '&water=off' : ''}`, tag = `${q === 'off' ? 'off' : 'h' + String(hour).padStart(2, '0')}`
-    // the Glade
+    const qs = qsOf(q, hour), tag = tagOf(q, hour)
+    // the Glade (all hours first: a reload keeps the keeper's zone, so the Wilds come after)
     await p.goto(`${url}/shimmer/open/ather?${qs}`, { waitUntil: 'load', timeout: 240000 })
     await sleep(3000); await dismissStartCard(p, 30000).catch(() => false)
     ok(await until(async () => (await A('zone')) === 'glade', 90000), `${tag}: in the Glade`)
     await p.keyboard.press('Backquote'); await sleep(30000)   // the Glade keeps loading after arrival
     if (pond) {
-      const vx = pond.x, vz = pond.z + 16, yaw = face(vx, vz, pond.x, pond.z)
+      const vx = pond.x, vz = pond.z + 14, yaw = face(vx, vz, pond.x, pond.z - 30)
       await A('pin', false); await A('gladeAt', vx, vz, yaw); await sleep(4000); await p.keyboard.press('Shift'); await sleep(400)
-      await A('pin', true); await A('look', yaw, -0.32)
+      await A('pin', true); await A('look', yaw, -0.42)
       await shot(p, `glade-pond-${tag}-${VW}`, { zone: 'glade', hour, q })
       await A('pin', false)
     }
+  }
+  for (const [q, hour] of runs) {
+    const qs = qsOf(q, hour), tag = tagOf(q, hour)
     // the Wilds
     await p.goto(`${url}/shimmer/open/ather?${qs}&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
     ok(await until(async () => (await A('zone')) === 'wilds', 240000), `${tag}: in the Wilds`)
@@ -113,25 +121,27 @@ try {
         const g = (window as any).__ather, st = g.state(), X = st.px, Z = st.pz
         let best: { x: number; z: number; d: number } | null = null
         for (let x = X - 1500; x <= X + 1500; x += 25) for (let z = Z - 1500; z <= Z + 1500; z += 25) {
-          const y = g.ground(x, z); if (!Number.isFinite(y) || y > -2.5) continue
+          let wet = true
+          for (let a = -50; a <= 50 && wet; a += 25) for (let b = -50; b <= 50 && wet; b += 25) { const y = g.ground(x + a, z + b); if (!Number.isFinite(y) || y > -1.5 || y < -14) wet = false }
+          if (!wet) continue
           const d = Math.hypot(x - X, z - Z); if (!best || d < best.d) best = { x, z, d }
         }
         if (!best) return null
         // stand on the first dry ground walking back toward the waymark, 20 m inland of the water's edge
         const L = best.d, ux = (X - best.x) / L, uz = (Z - best.z) / L
-        for (let t = 5; t < L; t += 2) { const y = g.ground(best.x + ux * t, best.z + uz * t); if (Number.isFinite(y) && y > 0.4) return { x: best.x, z: best.z, sx: best.x + ux * (t + 14), sz: best.z + uz * (t + 14) } }
+        for (let t = 5; t < L; t += 2) { const y = g.ground(best.x + ux * t, best.z + uz * t); if (Number.isFinite(y) && y > 0.4) return { x: best.x, z: best.z, sx: best.x + ux * (t + 10), sz: best.z + uz * (t + 10) } }
         return null
       }) as typeof sea
       ok(!!sea, `found the sea near the waymark (${sea ? `${sea.x},${sea.z} from ${sea.sx.toFixed(0)},${sea.sz.toFixed(0)}` : 'none'})`)
     }
-    const views: [string, number, number, number, number][] = [['wilds-pond', -174, 735, -174, 658]]
+    const views: [string, number, number, number, number][] = [['wilds-pond', -174, 700, -174, 640]]
     if (sea) views.push(['sea', sea.sx, sea.sz, sea.x, sea.z])
     for (const [name, vx, vz, tx, tz] of views) {
       await p.evaluate((X, Z) => { const g = (window as any).__ather; g.pin?.(false); g.tp(X, Z, 0) }, vx, vz)
       await sleep(16000)
       await p.evaluate((X, Z) => { const g = (window as any).__ather; g.tp(X, Z, 0); g.pin?.(true) }, vx, vz)
       await p.keyboard.press('ShiftLeft'); await sleep(200)
-      await A('look', face(vx, vz, tx, tz), -0.2)
+      await A('look', face(vx, vz, tx, tz), -0.4)
       await shot(p, `${name}-${tag}-${VW}`, { zone: 'wilds', hour, q })
       await A('pin', false)
     }
