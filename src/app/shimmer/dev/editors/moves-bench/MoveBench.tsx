@@ -160,7 +160,7 @@ export default function MoveBench() {
   const clock = useRef<AnimClock>({ t: 0, playing: true, rate: 1 })
   const cost = useRef({ live: 0, calls: 0, tris: 0 })
   const fp = useRef<FpEye>({ pos: [0, EYE_STAND, 0], pitch: 0.12 })
-  const orbit = useRef<Orbit>({ az: Math.PI / 2 + 0.5, el: 0.3, dist: 9, target: [0, 1, 3] })
+  const orbit = useRef<Orbit>({ az: Math.PI / 2, el: 0.25, dist: 12, target: [0, 1, 3] })   // from the side: caster + target both in frame
   const [, bump] = useState(0)
   const setDraft = useCallback((d: MoveFxEntry) => { entry.current = d; gen.current++; setDraftState(d) }, [])
 
