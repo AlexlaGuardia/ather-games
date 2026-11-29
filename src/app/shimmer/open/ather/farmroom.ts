@@ -59,9 +59,11 @@ export function plantAt(sv: FarmSave, w: Works, inv: Inv, roomId: string, bed: n
 
 /** Harvest a ready bed. Crops and the seeds that come back go into the room's store; what does not fit goes to the composter;
  *  if the composter is full too, the harvest is refused (the bed stays ready). */
-export function harvestAt(sv: FarmSave, w: Works, roomId: string, bed: number, now: number, rand: () => number): { ok: true; sv: FarmSave; works: Works; say: string } | { ok: false; why: string } {
-  const h = harvest(sv.farm, bed, now, rand)
-  if (!h.ok) return { ok: false, why: h.why === 'not ready' ? 'Not ready yet.' : 'Nothing to harvest.' }
+/** `perk` (M273 s2): the Farming Mana'mal's passive fired (Tuberfind, its label): one more crop, named in the line. */
+export function harvestAt(sv: FarmSave, w: Works, roomId: string, bed: number, now: number, rand: () => number, perk: string | null = null): { ok: true; sv: FarmSave; works: Works; say: string } | { ok: false; why: string } {
+  const h0 = harvest(sv.farm, bed, now, rand)
+  if (!h0.ok) return { ok: false, why: h0.why === 'not ready' ? 'Not ready yet.' : 'Nothing to harvest.' }
+  const h = perk ? { ...h0, crops: h0.crops.map((c, i) => (i === 0 ? { ...c, n: c.n + 1 } : c)) } : h0
   let store = storeOf(w, roomId); if (!store) return { ok: false, why: 'No farm here.' }
   const overflow: Item[] = []
   for (const it of [...h.crops, ...h.seeds]) { const p = putIn(store, ROOM_STORE_SLOTS, it.id, it.n); store = p.bank; if (p.left > 0) overflow.push({ id: it.id, n: p.left }) }
@@ -69,7 +71,7 @@ export function harvestAt(sv: FarmSave, w: Works, roomId: string, bed: number, n
   if (c.refused.length) return { ok: false, why: 'The store and the composter are both full. Take something out of the store first.' }
   const fed = overflow.reduce((a, o) => a + o.n, 0)
   const crop = h.crops[0]
-  const say = `${crop.n} ${crop.id.split(':')[1].replace(/_/g, ' ')} harvested${h.spentDose ? ' · the composter spent a dose' : ''}${fed ? ` · ${fed} went into the composter` : ''}`
+  const say = `${perk ? `${perk}! ` : ''}${crop.n} ${crop.id.split(':')[1].replace(/_/g, ' ')} harvested${h.spentDose ? ' · the composter spent a dose' : ''}${fed ? ` · ${fed} went into the composter` : ''}`
   return { ok: true, sv: { ...sv, farm: c.farm }, works: withStore(w, roomId, store.stacks), say }
 }
 

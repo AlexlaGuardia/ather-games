@@ -12,6 +12,7 @@ import { HearthFrame, HearthButton, Well, H } from '../../ui/hearth'
 import { getInv, setInv, useInv } from '../shared/bag'
 import { itemDef } from '../shared/inventory'
 import { hudSay } from '../shared/hud-say'
+import { perkBonus } from '../shared/companion'   // M273 s2: Tuberfind, the Farming Mana'mal's passive
 import { CROPS, phaseOf, parseGraded, growMs, water as waterBed, CHARGE_CAP, DOSE_COST, type Bed, type CropId } from './farming'
 import { plumbingOf, capacityOf, wholeOf, msToNext, settle, stale, draw, freshWater, loadWater, saveWater, type WaterSave } from './water'
 import { loadFarmSave, saveFarmSave, freshFarmSave, plantAt, harvestAt, feedAt, seedsReach, dosesOf, roomLeft, msLeft, isArmed, BEDS, type FarmSave } from './farmroom'
@@ -104,7 +105,7 @@ export function FarmPanel({ room, works, setWorks, onClose }: { room: Room; work
     setFarm(m.sv); setWorks(m.works); setInv(m.inv); setPick(null)
   }
   const doHarvest = (i: number) => {
-    const m = harvestAt(currentFarm(), works, r.id, i, farmNow(), Math.random)
+    const m = harvestAt(currentFarm(), works, r.id, i, farmNow(), Math.random, perkBonus('farming'))
     if (!m.ok) { hudSay(m.why, 'info'); return }
     setFarm(m.sv); setWorks(m.works); hudSay(m.say, 'item', 4)
   }

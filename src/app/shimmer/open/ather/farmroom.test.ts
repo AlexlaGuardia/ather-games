@@ -35,6 +35,9 @@ if (p.ok) {
   ok(!harvestAt(p.sv, p.works, room.id, 0, T0 + 60_000, Math.random).ok, 'not ready refuses')
   const h = harvestAt(p.sv, p.works, room.id, 0, T0 + 5 * 60_000, Math.random)
   ok(h.ok && stackOf(h.works, cropId('goldleaf')) === 1 && stackOf(h.works, seedId('goldleaf')) === 4 && h.sv.farm.beds[0] === null, 'harvest: crop + 2 seeds into the store, bed empty')
+  // M273 s2: Tuberfind (the Farming Mana'mal's passive) fired = one more crop, named in the line
+  const ht = harvestAt(p.sv, p.works, room.id, 0, T0 + 5 * 60_000, Math.random, 'Tuberfind')
+  ok(ht.ok && stackOf(ht.works, cropId('goldleaf')) === 2 && ht.say.startsWith('Tuberfind! 2 goldleaf'), `Tuberfind: no extra crop (${ht.ok ? ht.say : ''})`)
   // overflow: a full store sends the harvest to the composter
   const full = Array.from({ length: ROOM_STORE_SLOTS }, (_, i) => ({ id: `seed:${Object.keys(CROPS)[i % 10]}:${'DCBAS'[Math.floor(i / 10)]}`, n: 99 }))
   const hf = harvestAt(p.sv, W(full), room.id, 0, T0 + 5 * 60_000, Math.random)

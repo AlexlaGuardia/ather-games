@@ -12,6 +12,7 @@ import { useWideLayout, wideSingle } from './wide-panel'   // M199
 import { ALC_STATIONS, ALC_POTIONS, ALC_POTION_ORDER, INTERMEDIATES, stepsAt, chainOf, pickFor, gradeFrom, gradeOrNull, fills, type AlcStation, type Have } from './alchemy-set'
 import { loadRuns, saveRuns, startRun, collectRun, runFrac, runLeft, type Runs } from './alchemy-runs'
 import { extraBottles } from './alchemist-boon'
+import { perkBonus } from '../shared/companion'   // M273 s2: Sporebloom, the Alchemy Mana'mal's passive
 import { INFUSION, MEAL_UI, infusionsAt, recipeTake, slotHave, spiceMixesAt, type InfusionRecipe } from './infusions'   // M207: the stations make the four infusions; M234 s2: + the spice mixes
 
 export const haveOf = (inv: Inv): Have => {
@@ -54,11 +55,12 @@ export function AlchemyPanel({ pid, station, onClose, footer, boon }: { pid: str
     const last = run.k === ALC_POTIONS[run.potion].steps.length - 1, b = last && boon ? boon() : null
     const fixed = (window as unknown as { __alcRoll?: number }).__alcRoll
     const extra = b && b.chance > 0 ? extraBottles(b.chance, 1, typeof fixed === 'number' ? () => fixed : Math.random) : 0
-    const got = { id: c.got.id, n: c.got.n + extra }
+    const spore = last ? perkBonus('alchemy', typeof fixed === 'number' ? () => fixed : Math.random) : null   // M273 s2: the potion comes out doubled
+    const got = { id: c.got.id, n: (c.got.n + extra) * (spore ? 2 : 1) }
     const g = give(getInv(), got.id, got.n)
     if (g.left) { hudSay('Your bag is full. Make room and come back for it.', 'info', 4); return }
     setInv(g.inv); setRuns(c.runs); saveRuns(c.runs)
-    hudSay(`${itemDef(got.id).name}${got.n > 1 ? ` × ${got.n}` : ''}.${extra ? ` One extra, thanks to ${b!.name}.` : ''} ${nextLine(run.potion, run.k)}`, 'item', 4)
+    hudSay(`${spore ? `${spore}! ` : ''}${itemDef(got.id).name}${got.n > 1 ? ` × ${got.n}` : ''}.${extra ? ` One extra, thanks to ${b!.name}.` : ''} ${nextLine(run.potion, run.k)}`, 'item', 4)
   }, [run, now, runs, pid, boon])
 
   const start = (potion: string, k: number) => {

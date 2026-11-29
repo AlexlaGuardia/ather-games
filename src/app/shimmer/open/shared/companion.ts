@@ -10,8 +10,11 @@
 //   Rinning      Embermole      Prismstrike          Truesight
 //   Alchemy      Sporeling      Sporehound           Sporebloom
 //
-// ONE companion walks with you at a time (the Character tab picks it). Its perk only works on its own skill.
-// Magnitudes are BUILD (Jin's by the boundary): lesser = beast.ts › PERK_MAX_BONUS (the old roster's number), true = double.
+// ★ BETA M273 s2 (Magii RULED 11-29 #19813, athernyx 3d0ede6 · shimmer-skilling.md › AMENDED 2026-11-29): every EARNED skill
+//   Mana'mal is a PASSIVE: its perk works on its own skill while owned, nothing walks with you or appears on cue. Per skill the
+//   strongest tier owned counts (no stacking). Magnitudes are BUILD (Jin's): MANAMAL_PASSIVE below, kept small (convenience over
+//   power, Alex 09-24). The keeper picks ONE as their FAV (the Character tab): it idles on the centre Green (manamal-fav.ts);
+//   the store keeps it in `active`, the field it always had, so an old pick carries over as the fav.
 // The old Shimmer's happiness/hunger care loop is NOT carried over: the open world has no feeding yet, so the perk
 // runs at full strength. Whether care returns here is a design call for later, not a canon one.
 //
@@ -20,7 +23,7 @@
 //   code has to remember to announce a companion.
 
 import type { SkillId } from '../../engine/skills'
-import { PERK_INFO, PERK_MAX_BONUS, type BeastPerk } from '../../beasts/beast'
+import { PERK_INFO, type BeastPerk } from '../../beasts/beast'
 import { openLevel, subscribeForestry } from '../ather/forestry'
 import { gardenKey } from '@/lib/keeper-local'
 import { ownerSlot } from './owner-store'
@@ -59,8 +62,17 @@ export const COMPANIONS: CompanionDef[] = [
 export const companionDef = (id: CompanionId) => COMPANIONS.find(c => c.id === id)!
 export const perkLabel = (c: CompanionDef) => PERK_INFO[c.perk].label
 
-/** The perk's chance on its own skill (build magnitudes): the lesser companion's number is the old roster's. */
-export const perkChance = (c: CompanionDef) => PERK_MAX_BONUS[c.perk] * (c.tier === 'true' ? 2 : 1)
+/** BETA M273 s2: THE PASSIVES TABLE (Jin's numbers): the chance, per action of the skill, that its owned Mana'mal's perk fires.
+ *  lesser = the @15 Mana'mal, true = the @100 one. What a fire does lives at each call site (named in `does`). */
+export const MANAMAL_PASSIVE: Readonly<Record<'farming' | 'forestry' | 'prospecting' | 'rinning' | 'alchemy', { lesser: number; true: number; does: string }>> = {
+  forestry:    { lesser: 0.05, true: 0.10, does: 'one more log from a prune (Grovekin)' },
+  prospecting: { lesser: 0.05, true: 0.10, does: 'one more of what broke (Gemsense); the true one now and then a gem too' },
+  farming:     { lesser: 0.05, true: 0.10, does: 'one more crop from a harvest (Tuberfind)' },
+  rinning:     { lesser: 0.05, true: 0.10, does: 'a second of the same rinn (Truesight)' },
+  alchemy:     { lesser: 0.05, true: 0.10, does: 'a finished potion comes out doubled (Sporebloom)' },
+}
+/** The perk's chance on its own skill (MANAMAL_PASSIVE). */
+export const perkChance = (c: CompanionDef) => (MANAMAL_PASSIVE as Partial<Record<SkillId, { lesser: number; true: number }>>)[c.skill]?.[c.tier] ?? 0
 /** Gemdigger's strong Gemsense also turns up a GEM now and then (canon: "bonus ore + gem-drop chance"). */
 export const GEM_DROP_CHANCE = 0.06
 export const GEM_ITEM = 'pure_mana_core'
@@ -69,7 +81,7 @@ export const GEM_ITEM = 'pure_mana_core'
 export function perkLine(c: CompanionDef): string {
   const pct = Math.round(perkChance(c) * 100)
   const skill = c.skill[0].toUpperCase() + c.skill.slice(1)
-  return `${perkLabel(c)} · ${pct}% chance of a bonus find when ${VERB[c.skill]}${c.id === 'gemdigger' ? `, and now and then a gem` : ''} (${skill})`
+  return `${perkLabel(c)} · ${pct}% chance of a bonus ${c.skill === 'alchemy' ? 'potion' : 'find'} when ${VERB[c.skill]}${c.id === 'gemdigger' ? `, and now and then a gem` : ''} (${skill})`
 }
 const VERB: Record<SkillId, string> = { farming: 'you harvest', forestry: 'you prune', prospecting: 'you prospect', rinning: 'you land a rinn', alchemy: 'you brew', mana: 'you channel' }
 
@@ -130,19 +142,40 @@ export function setCompanion(id: CompanionId | null) {
   save(); bump()
 }
 
-/** The perk roll for a skill action: true when the companion out is this skill's and its perk fires. */
+/** BETA M273 s2: the Mana'mal whose passive works on this skill: the strongest tier the keeper owns (null = none earned). */
+export function passiveOf(skill: SkillId): CompanionDef | null {
+  load()
+  const own = COMPANIONS.filter(c => c.skill === skill && st.met.includes(c.id))
+  return own.find(c => c.tier === 'true') ?? own[0] ?? null
+}
+/** Every passive the keeper has, one per skill (the readout: window.__manamal.passives()). */
+export const passives = () => COMPANIONS.filter(c => passiveOf(c.skill)?.id === c.id).map(c => ({ skill: c.skill, id: c.id, perk: perkLabel(c), chance: perkChance(c) }))
+/** every roll since load, per skill: { n rolled, hits } (checks read it; nothing in play does) */
+const rolls: Partial<Record<SkillId, { n: number; hits: number; who: CompanionId }>> = {}
+
+/** The perk roll for a skill action (M273 s2: a PASSIVE): true when an owned Mana'mal of this skill fires its perk. */
 export function perkFires(skill: SkillId, rand: () => number = Math.random): boolean {
-  const c = activeCompanion()
-  return !!c && c.skill === skill && rand() < perkChance(c)
+  const c = passiveOf(skill)
+  if (!c) return false
+  const hit = rand() < perkChance(c), r = rolls[skill] ?? (rolls[skill] = { n: 0, hits: 0, who: c.id })
+  r.n++; if (hit) r.hits++; r.who = c.id
+  return hit
 }
 
-/** perkFires, named: the perk's label when it fires (for the toast), else null. Grovekin (prune) and Truesight (a
- *  landed rinn) are rolled at the call site this way: forestry.ts cannot import this file (it imports forestry). */
+/** perkFires, named: the perk's label when it fires (for the toast), else null. Grovekin (prune), Truesight (a landed rinn),
+ *  Tuberfind (a harvest) and Sporebloom (a finished potion) are rolled at the call site this way: forestry.ts cannot import
+ *  this file (it imports forestry). */
 export function perkBonus(skill: SkillId, rand: () => number = Math.random): string | null {
-  return perkFires(skill, rand) ? perkLabel(activeCompanion()!) : null
+  return perkFires(skill, rand) ? perkLabel(passiveOf(skill)!) : null
 }
+
+// ── the FAV (M273 s2): the one the keeper picked; it idles on the centre Green ──
+export const favCompanion = activeCompanion
+export const setFav = setCompanion
 
 if (typeof window !== 'undefined') {
+  // M273 s2 readout (checks): the table, what this keeper owns, the rolls, the fav
+  ;(window as unknown as { __manamal?: unknown }).__manamal = { table: MANAMAL_PASSIVE, passives, rolls: () => JSON.parse(JSON.stringify(rolls)), fav: () => activeCompanion()?.id ?? null, met: () => metCompanions().map(c => c.id) }
   // no read here (see load()): the first checkJoins comes from forestry's bump once the owner is known and skills load
   subscribeForestry(() => { checkJoins() })
 }

@@ -1,5 +1,5 @@
 // The open world's Mana'mal companion (companion.ts) + Gemsense in prospecting. Run: npx tsx src/app/shimmer/open/shared/companion.test.ts
-import { perkBonus, COMPANIONS, checkJoins, takeJoined, activeCompanion, setCompanion, perkFires, perkChance, unlockedBy, _resetCompanion, companionDef } from './companion'
+import { perkBonus, COMPANIONS, checkJoins, takeJoined, activeCompanion, setCompanion, perkFires, perkChance, unlockedBy, _resetCompanion, companionDef, passiveOf, passives, MANAMAL_PASSIVE } from './companion'
 import { mine, _resetProspecting, CRYSTAL_ITEM } from '../ather/prospecting'
 import { _resetForestry, _setOpenLevel } from '../ather/forestry'
 import type { SkillId } from '../../engine/skills'
@@ -36,32 +36,46 @@ ok(activeCompanion() === null, 'a join called a companion out after the keeper s
 setCompanion('prismstrike'); ok(activeCompanion() === null, 'an unmet companion can be called out')
 setCompanion('drifthorn'); ok(activeCompanion()?.id === 'drifthorn', 'a met companion cannot be called out')
 
-// the perk: only on its own skill, at its chance
-setCompanion('glowmite')
-let hits = 0; for (let i = 0; i < 10000; i++) if (perkFires('prospecting', Math.random)) hits++
-ok(Math.abs(hits / 10000 - perkChance(companionDef('glowmite'))) < 0.02, `Gemsense fires ${hits / 100}%`)
-ok(!perkFires('forestry', () => 0), 'Gemsense fires on forestry')
-setCompanion(null); ok(!perkFires('prospecting', () => 0), 'a perk fires with nobody out')
-
-// in mine(): a bonus shard of what broke, and Gemdigger's gem
+// M273 s2 (Magii #19813): the perk is a PASSIVE: every OWNED Mana'mal's works on its own skill, the fav does not matter
 _resetForestry(); _resetProspecting(); _resetCompanion()
-_setOpenLevel('prospecting', 100); checkJoins(); setCompanion('glowmite')
+ok(!perkFires('prospecting', () => 0) && passiveOf('prospecting') === null, 'a perk fires with no Mana\'mal earned')
+checkJoins(lv({ prospecting: 15 })); setCompanion(null)
+ok(passiveOf('prospecting')?.id === 'glowmite' && perkFires('prospecting', () => 0), 'Gemsense needs Glowmite to be the fav (it is a passive)')
+let hits = 0; for (let i = 0; i < 20000; i++) if (perkFires('prospecting', Math.random)) hits++
+ok(Math.abs(hits / 20000 - MANAMAL_PASSIVE.prospecting.lesser) < 0.01, `Gemsense fires ${hits / 200}% (table ${MANAMAL_PASSIVE.prospecting.lesser * 100}%)`)
+ok(!perkFires('forestry', () => 0), 'Gemsense fires on forestry')
+checkJoins(lv({ prospecting: 100, forestry: 15 })); setCompanion('drifthorn')
+ok(passiveOf('prospecting')?.id === 'gemdigger' && perkChance(passiveOf('prospecting')!) === MANAMAL_PASSIVE.prospecting.true, 'the true Mana\'mal does not take over its skill\'s passive')
+ok(perkFires('prospecting', () => MANAMAL_PASSIVE.prospecting.true - 0.001) && !perkFires('prospecting', () => MANAMAL_PASSIVE.prospecting.true + 0.001), 'the true chance is not the table\'s')
+ok(perkFires('forestry', () => 0) && perkFires('prospecting', () => 0), 'two owned passives do not both work (fav = Drifthorn)')
+ok(passives().map(p => p.id).sort().join() === 'drifthorn,gemdigger', `passives readout: ${JSON.stringify(passives())}`)
+// the table: small, true = stronger, every canon skill
+for (const k of ['farming', 'forestry', 'prospecting', 'rinning', 'alchemy'] as const) {
+  const t = MANAMAL_PASSIVE[k]; ok(t.lesser > 0 && t.true > t.lesser && t.true <= 0.15, `${k}: passive not small / not stronger at 100`)
+}
+
+// in mine(): a bonus shard of what broke, and Gemdigger's gem (owned, not out)
+_resetForestry(); _resetProspecting(); _resetCompanion()
+_setOpenLevel('prospecting', 15); checkJoins(); setCompanion(null)
 let r = mine('violet', 't:1', () => 0)
 ok(r.ok && r.perk === 'Gemsense' && r.drops.find(d => d.id === CRYSTAL_ITEM.violet)?.n === 2, `Gemsense did not add a violet: ${JSON.stringify(r)}`)
-setCompanion('gemdigger')
+ok(!(r.ok && r.drops.some(d => d.id === 'pure_mana_core')), 'Glowmite drops a gem')
+_setOpenLevel('prospecting', 100); checkJoins(); setCompanion('glowmite')
 r = mine('violet', 't:2', () => 0)
-ok(r.ok && r.drops.some(d => d.id === 'pure_mana_core'), 'Gemdigger never drops a gem at roll 0')
+ok(r.ok && r.drops.some(d => d.id === 'pure_mana_core'), 'owned Gemdigger never drops a gem at roll 0 (Glowmite is the fav)')
 r = mine('violet', 't:3', () => 0.99)
 // M159 (0d54c77f) appends dewls to every crystal, so count the perk's own effects, not the drop list's length
 ok(r.ok && !r.perk && r.drops.find(d => d.id === CRYSTAL_ITEM.violet)?.n === 1 && !r.drops.some(d => d.id === 'pure_mana_core'), `a perk fired at roll 0.99: ${JSON.stringify(r)}`)
-setCompanion(null)
+_resetCompanion()
 r = mine('raw', 't:4', () => 0)
-ok(r.ok && !r.perk, 'mine rolled a perk with nobody out')
+ok(r.ok && !r.perk, 'mine rolled a perk with no Mana\'mal')
 
-// Grovekin / Truesight at the call sites: perkBonus names the perk only on its own skill
-_resetCompanion(); _setOpenLevel('forestry', 15); _setOpenLevel('rinning', 15); checkJoins()
-setCompanion('drifthorn'); ok(perkBonus('forestry', () => 0) === 'Grovekin' && perkBonus('rinning', () => 0) === null, 'Grovekin misfires')
-setCompanion('embermole'); ok(perkBonus('rinning', () => 0) === 'Truesight' && perkBonus('rinning', () => 0.99) === null, 'Truesight misfires')
+// Grovekin / Truesight / Tuberfind / Sporebloom at the call sites: perkBonus names the perk only on its own skill
+_resetCompanion(); _setOpenLevel('forestry', 15); _setOpenLevel('rinning', 15); _setOpenLevel('prospecting', 1); checkJoins(); setCompanion(null)
+ok(perkBonus('forestry', () => 0) === 'Grovekin' && perkBonus('farming', () => 0) === null, 'Grovekin misfires')
+ok(perkBonus('rinning', () => 0) === 'Truesight' && perkBonus('rinning', () => 0.99) === null, 'Truesight misfires')
+_setOpenLevel('farming', 15); _setOpenLevel('alchemy', 15); checkJoins()
+ok(perkBonus('farming', () => 0) === 'Tuberfind' && perkBonus('alchemy', () => 0) === 'Sporebloom', 'Tuberfind / Sporebloom misfire')
 
 console.log(`companion: ${pass} pass, ${fails.length} fail`)
 if (fails.length) { fails.forEach(f => console.log('  ✗ ' + f)); process.exit(1) }

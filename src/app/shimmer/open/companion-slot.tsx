@@ -1,8 +1,8 @@
 'use client'
 
-// THE COMPANION SECTION on the Character tab (shared/companion.ts; BETA M66 s2): an AVATAR card for the companion walking
-// with you, then an icon GRID of the whole roster (COMPANIONS, the canon two-tier list, nothing added). Met ones in colour,
-// tap to call one out (tap the one already out to send it home); not-yet-met ones in GREY with the skill level that brings
+// THE COMPANION SECTION on the Character tab (shared/companion.ts; BETA M66 s2): an AVATAR card for the keeper's FAV (M273 s2:
+// it idles on the centre Green; every met Mana'mal works as a passive, nothing walks with you), then an icon GRID of the whole roster (COMPANIONS, the canon two-tier list, nothing added). Met ones in colour,
+// tap to pick the fav (tap the fav again to clear it); not-yet-met ones in GREY with the skill level that brings
 // them (canon: 15 lesser, 100 true Mana'mal). The grid scrolls inside its own box if the roster outgrows it.
 
 import { useSyncExternalStore } from 'react'
@@ -36,11 +36,11 @@ export function CompanionSlot() {
       <div data-companion-avatar={out?.id ?? ''} className="flex items-center gap-3 rounded-[12px] px-3 py-3" style={{ background: 'rgba(255,250,235,.5)', boxShadow: `inset 0 0 0 1px ${H.rule}` }}>
         <Well size={76}>{out ? <Mark c={out} size={60} /> : null}</Well>
         <div className="min-w-0 flex-1">
-          <div className="text-[11px] font-bold uppercase tracking-[.14em]" style={{ color: H.inkFaint }}>Mana&apos;mal</div>
+          <div className="text-[11px] font-bold uppercase tracking-[.14em]" style={{ color: H.inkFaint }}>Fav Mana&apos;mal</div>
           <div className="text-[19px] font-semibold truncate" style={{ ...hearthDisplay, color: H.ink }}>
-            {out ? out.name : <span style={{ color: H.inkFaint }}>{met.length ? 'Home' : 'None yet'}</span>}
+            {out ? out.name : <span style={{ color: H.inkFaint }}>{met.length ? 'No fav' : 'None yet'}</span>}
           </div>
-          <div className="text-[12px]" style={{ color: H.inkSoft }}>{out ? out.kind : met.length ? 'Tap one below to call it out' : 'A skill at 15 brings its first companion'}</div>
+          <div className="text-[12px]" style={{ color: H.inkSoft }}>{out ? out.kind : met.length ? 'Tap one below to pick your fav' : 'A skill at 15 brings its first companion'}</div>
           {out && <div className="text-[12px] font-semibold" style={{ color: H.ember }}>{perkLine(out)}</div>}
         </div>
       </div>
@@ -53,7 +53,7 @@ export function CompanionSlot() {
           const unlocked = isMet(c), on = out?.id === c.id
           return (
             <button key={c.id} type="button" data-cell={c.id} data-unlocked={unlocked ? '1' : '0'} disabled={!unlocked} onClick={() => tap(c)}
-              aria-label={unlocked ? `${c.name}${on ? ', out' : ''}` : `${c.name}, locked: ${SKILL(c.skill)} ${c.level}`}
+              aria-label={unlocked ? `${c.name}${on ? ', fav' : ''}` : `${c.name}, locked: ${SKILL(c.skill)} ${c.level}`}
               className="flex flex-col items-center gap-0.5 rounded-[10px] py-1.5 min-w-0"
               style={{ background: on ? 'rgba(200,100,42,.14)' : unlocked ? 'rgba(255,250,235,.55)' : 'rgba(0,0,0,.04)', boxShadow: on ? `inset 0 0 0 1.5px ${H.ember}` : `inset 0 0 0 1px ${H.rule}` }}>
               <Mark c={c} size={34} grey={!unlocked} />

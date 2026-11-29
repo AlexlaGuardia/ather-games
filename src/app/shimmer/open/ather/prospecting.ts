@@ -25,7 +25,7 @@
 
 import { CRYSTAL_DIAL, HIGH_GEM_DIAL, SEEP_DIAL, STONE_DIAL, METAL_DIAL, type GatherDial } from './gather-dials'
 import { addOpenXp, type Zone } from './forestry'
-import { perkFires, activeCompanion, perkLabel, GEM_DROP_CHANCE, GEM_ITEM } from '../shared/companion'
+import { perkFires, passiveOf, perkLabel, GEM_DROP_CHANCE, GEM_ITEM } from '../shared/companion'
 import { gardenKey } from '@/lib/keeper-local'
 import { ownerSlot } from '../shared/owner-store'
 import { isKeeperNode, onKeeperNodes, setSpent, spentUntil, waitClock } from './keeper-nodes'   // M153 s1b
@@ -59,6 +59,16 @@ export const isSeep = (k: string): k is SeepKind => (SEEPS as readonly string[])
 export const SEEP_SHARDS: Record<SeepKind, readonly [number, number]> = { seep_s: [1, 2], seep_m: [2, 4], seep_l: [4, 7] }
 /** of the seeps the Wilds place, the share of each size (small common, large rare) */
 export const SEEP_SHARE: Record<SeepKind, number> = { seep_s: 0.6, seep_m: 0.3, seep_l: 0.1 }
+/** ★ M281 (RULED athernyx ab40dea, Alex 11-29): Pure Mana Core is a RARE drop and Ather Crystal a VERY RARE one from a LARGE mana
+ *  seep (they have no nodes of their own). Chance per large-seep harvest, ONE roll: [0, ather) = Ather Crystal, [ather, ather+pure)
+ *  = Pure Mana Core. A small or medium seep never rolls it. Placeholder numbers (Jin's, the one dial). */
+export const SEEP_RARE_DROPS = { ather: 0.005, pure: 0.04 } as const
+/** the item a large-seep rare roll `u` (0..1) lands on, or null */
+export const seepRareDrop = (u: number): 'ather_crystal' | 'pure_mana_core' | null =>
+  u < SEEP_RARE_DROPS.ather ? 'ather_crystal' : u < SEEP_RARE_DROPS.ather + SEEP_RARE_DROPS.pure ? 'pure_mana_core' : null
+let seepRoll: number | null = null
+/** checks only (window.__ather.seepRoll): force the large-seep rare roll; null = random again */
+export const _forceSeepRoll = (u: number | null) => { seepRoll = u }
 /** a raw-node roll's place inside its band (0..1) → which seep stands there */
 export const seepOf = (u: number): SeepKind => (u < SEEP_SHARE.seep_s ? 'seep_s' : u < SEEP_SHARE.seep_s + SEEP_SHARE.seep_m ? 'seep_m' : 'seep_l')
 // ★ M185 s3 (Alex 11-26: "stone nodes apear near the other nodes like chains so a player can find groups of nodes"; placement +
@@ -232,10 +242,11 @@ export function minePlan(kind: CrystalKind, rand: () => number = Math.random): {
   // Gemsense (Glowmite @15, Gemdigger @100): a bonus shard of what broke; Gemdigger's pouch now and then a gem too
   let perk: string | undefined
   if (perkFires('prospecting', rand)) {
-    const c = activeCompanion()!
+    const c = passiveOf('prospecting')!   // M273 s2: the owned one (a passive), not the one out
     drops[drops.length - 1].n += 1; perk = perkLabel(c)
     if (c.id === 'gemdigger' && rand() < GEM_DROP_CHANCE) drops.push({ id: GEM_ITEM, n: 1 })
   }
+  if (found === 'seep_l') { const r = seepRareDrop(seepRoll ?? rand()); if (r) drops.push({ id: r, n: 1 }) }   // M281
   // now and then a crystal node gives up an old UNIQUE Keepstone with its crystal still set (canon 5a20b8f; furniture.ts)
   if (rand() < (KEEPSTONE_FIND[CRYSTAL_ITEM[found]] ?? 0)) drops.push({ id: keepstoneFor(CRYSTAL_ITEM[found]), n: 1 })
   drops.push(...rollHerb(CRYSTAL_HERB[found], rand))   // M204: Violetbloom by a broken Fuli (infusions.ts)
