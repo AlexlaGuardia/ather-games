@@ -38,7 +38,7 @@ try {
     return calls
   }
   // ── the nearest generated settlement: door 0's lamp, from 3.2 m out in front of its door
-  const me = await p.evaluate(() => (window as any).__ather.state()) as { x: number; z: number }
+  const me = await p.evaluate(() => { const st = (window as any).__ather.state(); return { x: st.px as number, z: st.pz as number } })
   const sets = await p.evaluate(() => (window as any).__atherNet?.().settlements ?? []) as { id: string; x: number; z: number }[]
   const s = sets.filter(t => t.id !== 'moonwell').sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0]
   ok(!!s, `a settlement near the waymark (${s?.id} at ${s?.x},${s?.z}; keeper ${me.x.toFixed(0)},${me.z.toFixed(0)})`)
