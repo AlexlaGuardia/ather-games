@@ -104,7 +104,7 @@ const swimFor = async (p: Page, ms: number) => {
   await p.evaluate(() => document.querySelector('[data-swimmer]')?.scrollIntoView({ block: 'center' })); await sleep(1000)
   const list = await p.evaluate(() => [...document.querySelectorAll('[data-swimmer-list] [data-swim-cell]')].map(e => e.getAttribute('data-swim-cell')))
   await p.screenshot({ path: `${out}/b-list.png` }).catch(() => {})
-  ok(list.join() === 'wakepup', `B. the Swimmer list shows only the owned water-able one (${JSON.stringify(list)})`)
+  ok(list.join() === (owner ? 'wakepup,stillwyrm' : 'wakepup'), `B. the Swimmer list shows only the owned water-able ones${owner ? ' (+ the owner\'s Stillwyrm)' : ''} (${JSON.stringify(list)})`)
   const cell = await p.$('[data-swim-cell="wakepup"]'); if (cell) await cell.click(); await sleep(800)
   const picked = await p.evaluate(() => ({ attr: document.querySelector('[data-swimmer]')?.getAttribute('data-swimmer'), saved: JSON.parse(localStorage.getItem('open.companion.v1') ?? 'null')?.swimmer }))
   ok(picked.attr === 'wakepup' && picked.saved === 'wakepup', `B. tap = the pick (${JSON.stringify(picked)})`)
