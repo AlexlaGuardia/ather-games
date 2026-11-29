@@ -110,6 +110,8 @@ for (const [ids, tag] of [[['fox', 'axolotl'], 'duo'], [['fox', 'fox', 'axolotl'
   ok(near(openAt(-140, 98.6, r, 2.8), GROUND_Y + 1.2), `s5c: the raised floor from the top step (${openAt(-140, 98.6, r, 2.8)})`)
   ok(near(openAt(-140, 96.6, r, GROUND_Y), GROUND_Y), `s5c: the ground at the foot of the steps (${openAt(-140, 96.6, r, GROUND_Y)})`)
   ok(near(openAt(-140, 96.3, r, 2.65), GROUND_Y), `s5c: the ground from stale feet on a step (y 2.65: ${openAt(-140, 96.3, r, 2.65)})`)
+  // prod's bodies are bigger than the test's bloomed fox (pc stood on the bottom step under the rim, 3 / 3 runs): r 0.78
+  ok(near(openAt(-140, 97.2, 0.78, 2.4), 2.4) && near(openAt(-140, 97.93, 0.78, 2.8), 2.8), `s5c: a big body on the bottom step, and in the doorway strip behind the top step (${openAt(-140, 97.2, 0.78, 2.4)}, ${openAt(-140, 97.93, 0.78, 2.8)})`)
   ok(openAt(-140, 97.625, r, GROUND_Y) === null, 's5c: the top step from the ground is two steps: no')
   ok(near(openAt(-138.8, 97.3, 0.3, GROUND_Y), GROUND_Y), `s5c: a slim body on the ground beside the flight: the steps are no wall (${openAt(-138.8, 97.3, 0.3, GROUND_Y)})`)
   ok(openAt(-143, 98.6, r, GROUND_Y) === null && openAt(-143, 97.5, r, GROUND_Y) === null, 's5c: away from the steps the raised floor and its rim are still no')

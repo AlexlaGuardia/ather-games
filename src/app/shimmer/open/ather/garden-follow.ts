@@ -12,6 +12,7 @@ import type { Frame } from './cluster'
 import { clusterGround, mateAt } from './cluster'
 import type { Box } from '../terrain-world'
 import { doorSteps } from './plot-found'
+import { WALL_T } from './plot-walls'
 import { keeperTrail, makeGuide, TRAIL, type Trail } from '../shared/keeper-trail'
 import type { Vec } from '../shared/follow-formation'
 
@@ -35,6 +36,7 @@ const SLOPE = 0.8     // m: the valley's slope between her and the point asked f
 // m: M126 s5c: by the door steps, one step up or down is the same way: a step is at most 0.45 (plot-found doorSteps), and feet
 // from the keeper's trail can stand between two step tops (prod: 2.65 / 2.91 on steps of 2.4 / 2.8); two steps (0.8+) stay no
 const STEP_UP = 0.7
+const STEP_LIP = WALL_T / 2 + 0.01   // m: plot-found doorSteps start WALL_T/2 out from the wall's line
 const STEP_NEAR = 0.45   // m: past her body, this close to a door step she is 'at the steps' (one step deep: plot-found STEP_DEPTH)
 /** the open ground's height at (x, z) for a body of radius r whose feet are at y; null = not open ground there */
 export function openAt(x: number, z: number, r: number, y: number): number | null {
@@ -45,10 +47,13 @@ export function openAt(x: number, z: number, r: number, y: number): number | nul
     // M126 s5c: on a door step the ground is the step's top; at the steps one step's rise is no wall (up / down the flight, and
     // the rim of the raised floor at its head); off them, the same floor only, as before
     let h = pieceFloor(g.works, { item: '', x, z }), near = false
-    for (const b of g.steps) { const d = distTo(b, x, z); if (d < r + STEP_NEAR) near = true; if (d === 0) h = Math.max(h, b.y1) }
-    const rise = near ? STEP_UP : SAME
+    // (a step's top reaches on over the half wall it starts behind: the strip in the doorway between the top step and the wall's
+    // line was ground height under the raised floor's rim, a wall to any body; and at the steps a body keeps one step deep clear
+    // of a riser, not her whole radius: prod's bigger bodies stood on the bottom step under the rim and never came up)
+    for (const b of g.steps) { const d = distTo(b, x, z); if (d < r + STEP_NEAR) near = true; if (d <= STEP_LIP) h = Math.max(h, b.y1) }
+    const rise = near ? STEP_UP : SAME, clear = near ? Math.min(r, STEP_NEAR) : r
     if (Math.abs(h - y) > rise) return null
-    for (const b of g.solid) if (b.y0 < h + 1 && b.y1 > h + Math.max(0.3, rise) && distTo(b, x, z) < r) return null
+    for (const b of g.solid) if (b.y0 < h + 1 && b.y1 > h + Math.max(0.3, rise) && distTo(b, x, z) < clear) return null
     return footBlocked(g.feet, x, z, r) ? null : h
   }
   const f = g.frame; if (!f?.linked || !f.meadow || mateAt(f, x, z)) return null
