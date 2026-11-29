@@ -296,3 +296,4 @@
 - 11-29 08:4x: "can we do an update pass on my account.. keeper inventory ig.. the guns are stale plus the rooms that i built early still have walls and it seems i can only build a total of 1.. lets raise the total rooms of a single type you can place in one plot to at least 5 for now.. we can test and adjust" -> rows: room cap 5 per type per plot; Alex account refresh (stale guns, early rooms' walls), back up his save first
 - 11-29 09:0x: "lol lets get a size tool for the manamals gallery" -> M277
 - 11-29 09:2x: "the event where a zone is inffected for too long looks insane.. in a good way, but the black light that shines up should only be a temporary thing ... then fades out just leaving the empty void.. but if we could also reset me accounts wilds map that would be huge" -> M278 + M276 part 3
+- 11-29 09:4x: "i would like to make a unique manamal for myself thats not obtainable ingame ... just one legendary rinkin for now" -> M280
