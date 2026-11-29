@@ -15,6 +15,7 @@
 // touch-controls (stick, drag-look, jump/slide/fire, context taps that press the same keys this page handles).
 
 import { OwnerReady } from '../shared/owner-ready'
+import { PerfGauge, PerfGaugeProbe } from '../shared/perf-gauge'   // M283: the owner's perf gauge (Backquote)
 import { LoadScreen } from '../shared/load-screen'
 import { loadMeter, hintFor, TILE_BYTES } from '../shared/load-progress'   // M187
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
@@ -2125,6 +2126,7 @@ function AtherSliceGame() {
         onCreated={({ gl, scene, camera }) => { rendererRef.current = { gl, scene, camera }; canvasEl.current = gl.domElement; gl.debug.checkShaderErrors = process.env.NODE_ENV !== 'production' }}
       >
         <ProgramKeeper />
+        <PerfGaugeProbe />
         {zone.kind === 'wilds' && <WarmProxies key={epoch} />}   {/* M44: late-mounting shader variants, compiled behind the arrival veil */}
         {zone.kind === 'wilds' && <ZonePartsView parts={wildsParts} />}   {/* M84 s3b */}
         {zone.kind === 'wilds' && wildsDecor.length > 0 && <SceneryView items={wildsDecor} />}
@@ -2195,6 +2197,7 @@ function AtherSliceGame() {
           />
         )}
       </Canvas>
+      <PerfGauge />
       {!building && <div style={{ position: 'absolute', left: '50%', top: '50%', width: 4, height: 4, margin: -2, borderRadius: 2, background: 'rgba(255,255,255,0.85)', boxShadow: '0 0 0 1px rgba(0,0,0,0.35)', pointerEvents: 'none' }} />}
       <GameHud size={hudSize} pose={poseRef} marks={marksRef} vitals={vitalsRef} mana={manaRef} entries={hotbar} sel={litSlot(stance, inv)} onSelect={i => setStance(st => selectSlot(st, i, getInv()))} onEquip={i => setStance(st => equipSlot(st, i, getInv()))} tools={toolsRef} skills={skillsRef} casts={castHud}
         // never dimmed in the Ather (Alex 11-17: 'the hotbar stays greyed out and doesnt highlight'): the plot uses the bar now
