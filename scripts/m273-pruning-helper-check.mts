@@ -54,7 +54,7 @@ const watch = async () => {
 }
 const load = async () => {
   await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
-  await dismissStartCard(p)
+  await dismissStartCard(p, 90000)   // a loaded desk took >15 s on the second load
   await p.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__ather?.prune && !!(window as any).__manamalHelper, { timeout: 180000, polling: 1000 }); await sleep(3000)
 }
 const travel = async (x: number, z: number) => { for (let k = 0; k < 8; k++) { await p.evaluate((x, z) => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'check', tile: 'first-wilds', x, y: 0, z, biome: 2, made: 0 } }), x, z); await sleep(5000); await frame(); const s = await A<{ px: number; pz: number }>('state()'); if (await A('zone()') === 'wilds' && Math.hypot(s.px - x, s.pz - z) < 30) { await sleep(3000); return true } } return false }
