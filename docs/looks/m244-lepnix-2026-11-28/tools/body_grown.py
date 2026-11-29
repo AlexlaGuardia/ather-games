@@ -74,7 +74,7 @@ WING = dict(   # sweep back (deg), roll (deg: + raises the wing), size, root col
     lepnithar=(8, 10, 1.30, '#9fd8f4', '#4f9ee0', '#2f5cb8'),     # big war wings, raised, indigo tips (art #121)
     maraya=(18, 4, 1.10, '#e8f6fd', '#b4e2f6', '#7cc4ea'),        # pale, swept back (art #122)
     lepnivex=(62, -42, 1.02, '#9ff0f0', '#5cccd8', '#3aa8c0'),    # low + back, the racer (art #123)
-    lepnixeth=(6, 6, 1.30, '#e8fdff', '#a8f0fb', '#78dcf0'))     # wide, raised, glassy (art #124: drawn in the energy part)
+    lepnixeth=(6, 6, 1.30, '#5ab4c8', '#3c94b0', '#2a7898'))     # wide, raised, glassy (art #124: drawn in the ADDITIVE energy part, so dark glass: pale went white-hot on prod)
 
 def wings(form):
     sweep, roll, sc, c0, c1, c2 = WING[form]; C8 = lambda s: np.array([int(s[i:i + 2], 16) for i in (1, 3, 5)], float)
