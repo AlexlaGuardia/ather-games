@@ -26,17 +26,18 @@ def write(path, parts, sk, clips, fps):
     A = K.Glb(GIN).meshes()['aura']; aP = A['POSITION'].astype(float); aw = np.zeros((len(aP), len(nb))); o = 0
     for n, bone in json.load(open(GIN.replace('.glb', '-aura.json'))): aw[o:o + n, ix(bone)] = 1; o += n
     assert o == len(aP) and (aw.sum(1) > .99).all(), 'every aura vertex on a bone'
-    parts = dict(parts, aura=dict(A, POSITION=(aP + np.array(sk['hover'][1])).astype(np.float32), W=aw))      # the hover plan's UP, as the body
+    parts = dict(parts, aura=dict(A, POSITION=(aP + np.array(sk['hover'][1]) + (0, AURA_DY, 0)).astype(np.float32), W=aw))      # the hover plan's UP, as the body
     if FORM == 'voltarelle':   # sheet 22 only: no Tidari form dives (kept so the copy stays a checked diff)
         a = DIVE; jy = sk['pelvis'][1][1]; d = np.array((0, .20, 0))                # pitch about her body's middle (.20 over the pelvis joint)
         for c, poses in clips.items():
             for p in poses: p.R['pelvis'] = p.R['pelvis'] @ K.rx(a); p.T['pelvis'] = p.T['pelvis'] + d - K.rx(a) @ d
     return _write(path, parts, sk, clips, fps)
 DIVE = .75
+AURA_DY = dict(tidarvex=-.22).get(FORM, 0.)   # REDO: Tidarvex's wake trails a little lower, so the still wake (not her beating toes) is what meets the gallery floor
 IDLE_POSE = dict(   # wings() kwargs for the hover stance, beats per idle cycle, pelvis pitch (+ = nose down), head counter
     tidarok=dict(w=dict(base=-.02, amp=.22, back=-.30, sweep=.12, pitch=-.10, tip=.14), beats=12, pitch=-.16, head=.10),
     nimbelle=dict(w=dict(base=-.62, amp=.09, back=-.16, sweep=.05, pitch=-.06, tip=.06, lag=(.3, .6)), beats=6, pitch=-.42, head=-.10),
-    tidarvex=dict(w=dict(base=-.10, amp=.55, back=.20, sweep=.30, dl=.38, dr=-.46), beats=22, pitch=.34, head=-.30),
+    tidarvex=dict(w=dict(base=-.10, amp=.55, back=.20, sweep=.30, dl=.38, dr=-.46), beats=22, pitch=.16, head=-.16),
     tidareth=dict(w=dict(base=-1.30, amp=.03, back=1.50, sweep=.03, pitch=.10, tip=.04, bend=.16, lag=(.3, .6), petals=0), beats=4, pitch=-.06, head=.0))[FORM]
 K.write = write
 src = open(os.path.join(LINE, 'rig_hov.py')).read()
