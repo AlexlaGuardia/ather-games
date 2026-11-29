@@ -48,6 +48,50 @@ export const ROWS: readonly { key: LookKey; label: string; swatch: boolean }[] =
   { key: 'brows', label: 'Brows', swatch: false }, { key: 'mouth', label: 'Mouth', swatch: false }, { key: 'ears', label: 'Ears', swatch: false }, { key: 'topColor', label: 'Body colour', swatch: true },
   { key: 'accent', label: 'Hands and feet', swatch: true }, { key: 'scarf', label: 'Scarf', swatch: true },
 ]
+// ── THE CREATOR'S OPTION LIST (BETA M300, Alex 11-29 "our char creation has gotten a bit messy and id like to nail it down") ──
+// ★ THE ONE SOURCE for what a keeper picks: the in-game creator (keeper-creator.tsx) AND the keeper body bench
+//   (dev/keeper-body) both render exactly this list, in this order. Size, Gender, then Hair, Eyes, Mouth, Scarf, Belt; a row
+//   with a colour carries its swatch row, and the colours with no row of their own (skin, body, hands and feet) follow.
+//   The head is one default head (Classic, no head / face / brows / ears / torso-shape choice). Those rows stay IN the Look (a
+//   saved keeper keeps its look and the pack order is frozen); a new keeper takes their defaults.
+export type CreatorId = 'size' | 'gender' | 'hair' | 'eyes' | 'mouth' | 'scarf' | 'belt'
+export interface CreatorRow { id: CreatorId; label: string; opts: readonly string[]; colour?: { key: LookKey; label: string } }
+/** Gender = the torso's male / female half (isFemaleTorso: odd = female, which also picks the Curved models' dials) */
+export const GENDERS = ['Male', 'Female'] as const
+export const CREATOR_ROWS: readonly CreatorRow[] = [
+  { id: 'size', label: 'Size', opts: OPT.frame },
+  { id: 'gender', label: 'Gender', opts: GENDERS },
+  { id: 'hair', label: 'Hair', opts: OPT.hairStyle, colour: { key: 'hair', label: 'Hair colour' } },
+  { id: 'eyes', label: 'Eyes', opts: OPT.eyes },
+  { id: 'mouth', label: 'Mouth', opts: OPT.mouth },
+  { id: 'scarf', label: 'Scarf', opts: OPT.scarfStyle, colour: { key: 'scarf', label: 'Scarf colour' } },
+  { id: 'belt', label: 'Belt', opts: OPT.belt },
+]
+/** the colours with no row of their own, after the rows (labels as before M300) */
+export const CREATOR_COLOURS: readonly { key: LookKey; label: string }[] = [
+  { key: 'skin', label: 'Skin' }, { key: 'topColor', label: 'Body colour' }, { key: 'accent', label: 'Hands and feet' },
+]
+/** which Look field each row writes (gender writes the torso's parity, keeping its letter) */
+const CREATOR_KEY: Record<Exclude<CreatorId, 'gender'>, LookKey> = { size: 'frame', hair: 'hairStyle', eyes: 'eyes', mouth: 'mouth', scarf: 'scarfStyle', belt: 'belt' }
+export const creatorValue = (l: Look, id: CreatorId): number => id === 'gender' ? (isFemaleTorso(l.torso) ? 1 : 0) : l[CREATOR_KEY[id]]
+/** A creator pick. Gender flips the torso's male / female half (A male <-> A female; an old B / C keeper keeps its letter).
+ *  Hair, Eyes and Mouth are the Classic head's rows: an OLD keeper on a cartoon head (head > 0, which draws its own) or an
+ *  old face set (face > 0, which draws its own eyes) drops to the Classic head the moment one of them is picked, so the pick
+ *  shows. Nothing changes until a pick: an old keeper loads looking exactly as saved. */
+export function pickCreator(l: Look, id: CreatorId, i: number): Look {
+  const row = CREATOR_ROWS.find(r => r.id === id)
+  if (!row || !Number.isInteger(i) || i < 0 || i >= row.opts.length) return l
+  if (id === 'gender') return setLook(l, 'torso', l.torso - (l.torso % 2) + i)
+  const out = setLook(l, CREATOR_KEY[id], i)
+  if (id === 'hair' || id === 'eyes' || id === 'mouth') return { ...out, head: 0, face: 0 }
+  return out
+}
+/** every Look field the creator can write (the rows + their colours + the lone colours) */
+export const CREATOR_KEYS: readonly LookKey[] = [
+  ...CREATOR_ROWS.flatMap(r => [r.id === 'gender' ? 'torso' as LookKey : CREATOR_KEY[r.id], ...(r.colour ? [r.colour.key] : [])]),
+  ...CREATOR_COLOURS.map(c => c.key),
+]
+
 export const FRAME_NOTE = ['A smaller hitbox and +5% move speed.', 'The baseline: no bonus.', 'A bigger hitbox and +10% defence.'] as const
 
 export type Look = { v: 1 } & Record<LookKey, number>
@@ -89,10 +133,15 @@ export function parseLook(raw: unknown): Look | null {
   return out
 }
 export const setLook = (l: Look, k: LookKey, i: number): Look => (i >= 0 && i < OPT[k].length ? { ...l, [k]: i } : l)
-/** A random keeper (every row drawn fairly). Frame is left as it was: it's the one PvP choice, so it is never rolled for you. */
+/** A random keeper: every CREATOR row and colour drawn fairly (M300: only what the creator offers; a removed row is never
+ *  rolled). Size (frame) is left as it was: it's the one PvP choice, so it is never rolled for you. */
 export function randomLook(l: Look, rnd: () => number = Math.random): Look {
   let out = l
-  for (const r of ROWS) if (r.key !== 'frame') out = setLook(out, r.key, Math.floor(rnd() * OPT[r.key].length))
+  for (const r of CREATOR_ROWS) {
+    if (r.id !== 'size') out = pickCreator(out, r.id, Math.floor(rnd() * r.opts.length))
+    if (r.colour) out = setLook(out, r.colour.key, Math.floor(rnd() * OPT[r.colour.key].length))
+  }
+  for (const c of CREATOR_COLOURS) out = setLook(out, c.key, Math.floor(rnd() * OPT[c.key].length))
   return out
 }
 

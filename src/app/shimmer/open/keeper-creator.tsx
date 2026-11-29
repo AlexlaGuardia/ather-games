@@ -8,7 +8,7 @@ import { useEffect, useRef, useState, type ElementRef } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import { HearthFrame, HearthButton, H, hearthDisplay } from '../ui/hearth'
-import { OPT, ROWS, HEAD_OWNS, FRAME_NOTE, setLook, randomLook, type Look, type LookKey } from './shared/keeper-look'
+import { OPT, CREATOR_ROWS, CREATOR_COLOURS, FRAME_NOTE, creatorValue, pickCreator, setLook, randomLook, type CreatorId, type Look, type LookKey } from './shared/keeper-look'
 import { getLook, saveLook } from './shared/look-store'
 import { KeeperFigure } from './shared/keeper-figure-view'
 
@@ -31,9 +31,24 @@ function Preview({ look }: { look: Look }) {
   )
 }
 
+const RowLabel = ({ text }: { text: string }) => <div className="text-[11px] font-bold uppercase tracking-[.14em] mb-1" style={{ color: H.inkSoft }}>{text}</div>
+function Chip({ on, i, label, display, onClick }: { on: boolean; i: number; label: string; display: boolean; onClick: () => void }) {
+  return <button type="button" aria-pressed={on} data-opt={i} onClick={onClick}
+    className="px-2.5 h-8 rounded-[9px] text-[13px] font-semibold transition-transform active:scale-95"
+    style={{ ...(display ? hearthDisplay : {}), color: on ? '#fff' : H.ink, background: on ? H.ember : H.paperHi, boxShadow: `inset 0 0 0 1px ${H.rule}` }}>{label}</button>
+}
+function Swatches({ look, k, pick }: { look: Look; k: LookKey; pick: (k: LookKey, i: number) => void }) {
+  return <div className="flex flex-wrap gap-1.5">
+    {OPT[k].map((v, i) => <button key={i} type="button" aria-pressed={look[k] === i} data-opt={i} onClick={() => pick(k, i)} title={v}
+      className="w-8 h-8 rounded-full transition-transform active:scale-90"
+      style={{ background: v, boxShadow: look[k] === i ? `0 0 0 2.5px ${H.paperHi}, 0 0 0 4.5px ${H.ember}` : `inset 0 0 0 1px ${H.rule}` }} />)}
+  </div>
+}
+
 export function KeeperCreator({ onDone, first = false }: { onDone: () => void; first?: boolean }) {
   const [look, setL] = useState<Look>(() => getLook())
   const pick = (k: LookKey, i: number) => setL(l => setLook(l, k, i))
+  const pickRow = (id: CreatorId, i: number) => setL(l => pickCreator(l, id, i))
   const done = () => { saveLook(look); onDone() }
   return (
     <HearthFrame title={first ? 'Who are you?' : 'Your look'} maxWidth={820} onClose={done} dataPanel="keeper-creator" fixed closable={!first}
@@ -48,19 +63,24 @@ export function KeeperCreator({ onDone, first = false }: { onDone: () => void; f
           <Preview look={look} />
         </div>
         <div className="grid gap-3 content-start">
-          {ROWS.filter(r => !(look.head > 0 && HEAD_OWNS.includes(r.key))).map(r => (
-            <div key={r.key} data-creator-row={r.key}>
-              <div className="text-[11px] font-bold uppercase tracking-[.14em] mb-1" style={{ color: H.inkSoft }}>{r.label}</div>
+          {/* M300: exactly the creator list (keeper-look.ts CREATOR_ROWS, the bench renders the same), then the lone colours */}
+          {CREATOR_ROWS.map(r => (
+            <div key={r.id} data-creator-row={r.id}>
+              <RowLabel text={r.label} />
               <div className="flex flex-wrap gap-1.5">
-                {OPT[r.key].map((v, i) => r.swatch
-                  ? <button key={i} type="button" aria-pressed={look[r.key] === i} data-opt={i} onClick={() => pick(r.key, i)} title={v}
-                      className="w-8 h-8 rounded-full transition-transform active:scale-90"
-                      style={{ background: v, boxShadow: look[r.key] === i ? `0 0 0 2.5px ${H.paperHi}, 0 0 0 4.5px ${H.ember}` : `inset 0 0 0 1px ${H.rule}` }} />
-                  : <button key={i} type="button" aria-pressed={look[r.key] === i} data-opt={i} onClick={() => pick(r.key, i)}
-                      className="px-2.5 h-8 rounded-[9px] text-[13px] font-semibold transition-transform active:scale-95"
-                      style={{ ...(r.key === 'frame' ? hearthDisplay : {}), color: look[r.key] === i ? '#fff' : H.ink, background: look[r.key] === i ? H.ember : H.paperHi, boxShadow: `inset 0 0 0 1px ${H.rule}` }}>{v}</button>)}
+                {r.opts.map((v, i) => <Chip key={i} on={creatorValue(look, r.id) === i} i={i} label={v} display={r.id === 'size'} onClick={() => pickRow(r.id, i)} />)}
               </div>
-              {r.key === 'frame' && <p data-frame-note className="mt-1 text-[12.5px]" style={{ color: H.inkSoft }}>{FRAME_NOTE[look.frame]}</p>}
+              {r.id === 'size' && <p data-frame-note className="mt-1 text-[12.5px]" style={{ color: H.inkSoft }}>{FRAME_NOTE[look.frame]}</p>}
+              {r.colour && <div data-creator-colour={r.colour.key} className="mt-2">
+                <RowLabel text={r.colour.label} />
+                <Swatches look={look} k={r.colour.key} pick={pick} />
+              </div>}
+            </div>
+          ))}
+          {CREATOR_COLOURS.map(c => (
+            <div key={c.key} data-creator-colour={c.key}>
+              <RowLabel text={c.label} />
+              <Swatches look={look} k={c.key} pick={pick} />
             </div>
           ))}
         </div>

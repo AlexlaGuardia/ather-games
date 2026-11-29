@@ -1,5 +1,5 @@
 // The keeper's look + body (keeper-look.ts, keeper-figure.ts, BETA M29). Run: npx tsx src/app/shimmer/open/shared/keeper-look.test.ts
-import { OPT, ROWS, DEFAULT_LOOK, FRAME_STATS, frameStats, parseLook, setLook, packLook, unpackLook, randomLook, LOOK_KEY, type Look, type LookKey } from './keeper-look'
+import { OPT, ROWS, DEFAULT_LOOK, FRAME_STATS, frameStats, parseLook, setLook, packLook, unpackLook, randomLook, LOOK_KEY, CREATOR_KEYS, type Look, type LookKey } from './keeper-look'
 import { buildKeeper } from './keeper-figure'
 let pass = 0
 const fails: string[] = []
@@ -35,7 +35,9 @@ ok(FRAME_STATS.length === OPT.frame.length, 'frame: a frame without stats')
 let seed = 1; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
 const rolls = Array.from({ length: 40 }, () => randomLook({ ...DEFAULT_LOOK, frame: 2 }, rnd))
 ok(rolls.every(l => l.frame === 2), 'random: Random changed the frame')
-ok((Object.keys(OPT) as LookKey[]).filter(k => k !== 'frame').every(k => new Set(rolls.map(l => l[k])).size > 1), 'random: a look row never changes under Random')
+// M300: Random rolls exactly what the creator offers (CREATOR_KEYS, minus frame); a row the creator dropped is never rolled
+ok(CREATOR_KEYS.filter(k => k !== 'frame').every(k => new Set(rolls.map(l => l[k])).size > 1), 'random: a creator row never changes under Random')
+ok((Object.keys(OPT) as LookKey[]).filter(k => !CREATOR_KEYS.includes(k)).every(k => rolls.every(l => l[k] === DEFAULT_LOOK[k])), 'random: Random rolled a row the creator no longer offers')
 
 // the body: every option builds, floating limbs are named parts, the frame changes the size
 let built = true

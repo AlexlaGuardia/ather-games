@@ -10,9 +10,11 @@
  * DEPLOY (the bench itself reads the file live, so save + reload shows the saved shape at once). Floating limbs stay
  * (Alex 11-23), so "arms" and "legs" are hand / foot size + placement and how high the torso floats.
  *
- * TRY-ON (BETA M116c, Alex 11-23 "add it to the char dev tool for me to mess with later"): per model, a Face set, the
- * sheet's 5 Mouths and, on the Curved models, the 3 female Torso shapes (bench-looks.ts). BENCH ONLY: they show on this
- * turntable and save to data/keeper-bench.json (/shimmer/save-keeper-bench); no keeper in the game sees them.
+ * KEEPER OPTIONS (BETA M300, Alex 11-29 "nail char creation down"): the creator's own list (keeper-look.ts CREATOR_ROWS),
+ * the same rows in the same order as the in-game creator: Size + Gender pick the model (6 = 3 sizes x male / female), Hair,
+ * Eyes, Mouth, Scarf, Belt + the colours dress the figure here (a preview: not saved; a keeper picks them in the creator).
+ * The M116c / M216 try-on pickers (head, face set, bench mouths, torso shapes) are retired from the bench with the creator's
+ * own rows; bench-looks.ts keeps the builder and the data/keeper-bench.json parser (the route stays, nothing writes it now).
  *
  * DOLL VS RAYMAN: the 11-17 placeholder comparison, kept behind its tab (doll-vs-rayman.tsx).
  */
@@ -23,12 +25,11 @@ import type * as THREE from 'three'
 import { OrbitControls } from '@react-three/drei'
 import { KeeperFigure } from '../../open/shared/keeper-figure-view'
 import { poseKeeper } from '../../open/shared/keeper-figure'
-import { DEFAULT_LOOK, OPT, type Look } from '../../open/shared/keeper-look'
+import { CREATOR_COLOURS, CREATOR_ROWS, DEFAULT_LOOK, OPT, creatorValue, pickCreator, type CreatorId, type Look, type LookKey } from '../../open/shared/keeper-look'
 import { DIALS, DEFAULT_PROPORTIONS, MODELS, MODEL_LABEL, parseFile, type DialKey, type Proportions } from '../../open/shared/keeper-proportions'
 import { DollVsRayman } from './doll-vs-rayman'
 import { EYE_STAND } from '../../open/shared/locomotion'
-import { BENCH_MOUTHS, HEAD_STARTS, benchKeeper, defaultBench, pickHead, pickTorso, parseBenchFile, sameBench, type BenchLook } from './bench-looks'
-import { TORSO_STARTS } from '../../open/shared/keeper-bodies'
+import { benchKeeper, type BenchLook } from './bench-looks'
 
 const chip: React.CSSProperties = { background: '#211f2b', border: '1px solid #38344a', color: '#ddd6ea', padding: '5px 10px', borderRadius: 4, fontSize: 11, cursor: 'pointer' }
 const BACKDROPS = [
@@ -120,38 +121,33 @@ function ProportionsBench() {
   // M225 read-only probe: where the edited figure's crown + feet land on the canvas (NDC y, -1..1 = on screen)
   useEffect(() => { (window as unknown as { __benchFrame?: (h: number, x: number) => number[] }).__benchFrame = (h, x) => { const c = orbit.current?.object; if (!c) return []; c.updateMatrixWorld(); const v = c.position.clone().set(x, h, 0).project(c), f = c.position.clone().set(x, 0, 0).project(c); return [v.y, f.y, v.x, f.x] } }, [])
   const [compare, setCompare] = useState(true)
-  const [eyes, setEyes] = useState(2)   // Round: the eye-size dial reads best on whites + pupils
+  // M300: the creator rows' picks (preview only). Eyes start Round: the eye-size dial reads best on whites + pupils
+  const [picks, setPicks] = useState<Look>(() => ({ ...DEFAULT_LOOK, eyes: 2 }))
   const [bd, setBd] = useState(BACKDROPS[0])
   const [status, setStatus] = useState('loading the saved file...')
-  const [benchAll, setBenchAll] = useState<Record<string, BenchLook> | null>(null)
-  const [benchEdits, setBenchEdits] = useState<Record<string, BenchLook>>({})
 
   useEffect(() => {
     fetch('/shimmer/save-keeper-proportions', { cache: 'no-store' }).then(r => r.json())
       .then(j => { setSavedAll(parseFile(j.models)); setStatus('') })
       .catch(e => { setSavedAll(parseFile({})); setStatus(`could not read the file (${e}): showing today's body`) })
-    fetch('/shimmer/save-keeper-bench', { cache: 'no-store' }).then(r => r.json())
-      .then(j => setBenchAll(parseBenchFile(j.models)))
-      .catch(() => setBenchAll(parseBenchFile({})))
   }, [])
 
   const saved = savedAll?.[model] ?? DEFAULT_PROPORTIONS
   const cur = edits[model] ?? saved
-  const benchSaved = benchAll?.[model] ?? defaultBench(model)
-  const bench = benchEdits[model] ?? benchSaved
-  const benchDirty = !sameBench(bench, benchSaved)
-  const pick = (k: keyof BenchLook, v: number) => {
-    setBenchEdits(e => ({ ...e, [model]: { ...(e[model] ?? benchSaved), [k]: v } }))
-    // M216 one source: a torso option's starting numbers go ONTO the sliders (never laid over them), so every number shows
-    if (k === 'torso') setEdits(e => ({ ...e, [model]: pickTorso(e[model] ?? saved, v) }))
-    // M216 s2a: a cartoon head's starting jaw / chin / mouth height go onto the sliders the same way (the head bakes none)
-    if (k === 'head' && v > 0) setEdits(e => ({ ...e, [model]: pickHead(e[model] ?? saved, v) }))
-  }
   const dialsDirty = !same(cur, saved)
-  const dirty = dialsDirty || benchDirty
+  const dirty = dialsDirty
   const set = useCallback((k: DialKey, v: number) => setEdits(e => ({ ...e, [model]: { ...(e[model] ?? saved), [k]: v } })), [model, saved])
   const [fi, ti] = model.split('-')
-  const look: Look = useMemo(() => ({ ...DEFAULT_LOOK, frame: ['small', 'medium', 'large'].indexOf(fi), torso: ['broad', 'curved'].indexOf(ti), eyes }), [fi, ti, eyes])
+  const look: Look = useMemo(() => ({ ...picks, frame: ['small', 'medium', 'large'].indexOf(fi), torso: ['broad', 'curved'].indexOf(ti) }), [picks, fi, ti])
+  // the shipped build of that look (no try-on laid over it: the bench shows what the creator makes)
+  const bench: BenchLook = useMemo(() => ({ face: look.face, mouth: 0, torso: look.torso, head: look.head, scarf: look.scarfStyle, belt: look.belt }), [look])
+  /** a creator row: Size + Gender choose the model (its dials are what the sliders edit), the rest dress the preview */
+  const pickRow = (id: CreatorId, i: number) => {
+    if (id === 'size') setModel(`${['small', 'medium', 'large'][i]}-${ti}`)
+    else if (id === 'gender') setModel(`${fi}-${i ? 'curved' : 'broad'}`)
+    else setPicks(l => pickCreator(l, id, i))
+  }
+  const pickColour = (k: LookKey, i: number) => setPicks(l => ({ ...l, [k]: i }))
   const metrics = useMemo(() => { const k = benchKeeper(look, cur, bench); const m = { height: k.height, headY: k.headY, sig: figureSig(k) }; k.group.clear(); return m }, [look, cur, bench])
 
   const save = async () => {
@@ -164,23 +160,29 @@ function ProportionsBench() {
         setSavedAll(a => ({ ...(a ?? {}), [model]: j.dials }))
         setEdits(e => { const n = { ...e }; delete n[model]; return n })
       }
-      if (benchDirty) {
-        const r = await fetch('/shimmer/save-keeper-bench', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model, bench }) })
-        const j = await r.json()
-        if (!r.ok || !j.ok) throw new Error(j.error ?? `HTTP ${r.status}`)
-        setBenchAll(a => ({ ...(a ?? {}), [model]: j.bench }))
-        setBenchEdits(e => { const n = { ...e }; delete n[model]; return n })
-      }
-      setStatus(`saved ${MODEL_LABEL(model)}.${dialsDirty ? ' Dials in the game at the next deploy.' : ''}${benchDirty ? ' Try-on kept on this bench only.' : ''}`)
+      setStatus(`saved ${MODEL_LABEL(model)}. Dials in the game at the next deploy.`)
     } catch (e) { setStatus(`save failed: ${e instanceof Error ? e.message : e}`) }
   }
 
-  const picker = (k: keyof BenchLook, label: string, opts: readonly string[]) => (
-    <div key={k} data-picker={k} style={{ padding: '3px 0' }}>
-      <span className="gx-label" style={{ fontSize: 10, letterSpacing: '0.06em', textTransform: 'uppercase', color: bench[k] !== defaultBench(model)[k] ? '#e8d49a' : '#9a94a8' }}>{label}</span>
+  // M300: the creator's rows, the creator's order (CREATOR_ROWS); data-pick ids are `<row id>-<index>`
+  const optChip = (key: string, on: boolean, label: string, onClick: () => void) =>
+    <button key={key} data-pick={key} data-on={on ? '1' : '0'} onClick={onClick} style={{ ...chip, padding: '3px 7px', opacity: on ? 1 : 0.45 }}>{label}</button>
+  const swatches = (k: LookKey, label: string) => (
+    <div key={k} data-bench-colour={k} style={{ padding: '2px 0 3px' }}>
+      <span className="gx-label" style={{ fontSize: 9, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#7f7a8c' }}>{label}</span>
       <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 3 }}>
-        {opts.map((o, i) => <button key={o} data-pick={`${k}-${i}`} data-on={bench[k] === i ? '1' : '0'} onClick={() => pick(k, i)} style={{ ...chip, padding: '3px 7px', opacity: bench[k] === i ? 1 : 0.45 }}>{o}</button>)}
+        {OPT[k].map((c, i) => <button key={i} data-pick={`${k}-${i}`} data-on={look[k] === i ? '1' : '0'} onClick={() => pickColour(k, i)} title={c}
+          style={{ width: 18, height: 18, borderRadius: 9, background: c, cursor: 'pointer', border: look[k] === i ? '2px solid #e8d49a' : '1px solid #38344a' }} />)}
       </div>
+    </div>
+  )
+  const optRow = (r: typeof CREATOR_ROWS[number]) => (
+    <div key={r.id} data-picker={r.id} style={{ padding: '3px 0' }}>
+      <span className="gx-label" style={{ fontSize: 10, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#9a94a8' }}>{r.label}</span>
+      <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 3 }}>
+        {r.opts.map((o, i) => optChip(`${r.id}-${i}`, creatorValue(look, r.id) === i, o, () => pickRow(r.id, i)))}
+      </div>
+      {r.colour && swatches(r.colour.key, r.colour.label)}
     </div>
   )
 
@@ -205,7 +207,7 @@ function ProportionsBench() {
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', padding: '8px 12px' }}>
           {MODELS.map(m => (
             <button key={m} data-model={m} onClick={() => setModel(m)} style={{ ...chip, opacity: model === m ? 1 : 0.45 }}>
-              {MODEL_LABEL(m)}{(edits[m] && savedAll && !same(edits[m], savedAll[m])) || (benchEdits[m] && benchAll && !sameBench(benchEdits[m], benchAll[m])) ? ' •' : ''}
+              {MODEL_LABEL(m)}{edits[m] && savedAll && !same(edits[m], savedAll[m]) ? ' •' : ''}
             </button>
           ))}
         </div>
@@ -225,7 +227,6 @@ function ProportionsBench() {
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', padding: '8px 12px', borderTop: '1px solid #2c2a38' }}>
           <button data-act="spin" onClick={() => setSpin(!spin)} style={{ ...chip, opacity: spin ? 1 : 0.45 }}>{spin ? 'Turntable on' : 'Turntable off (drag to turn, wheel to zoom)'}</button>
           <button data-act="compare" onClick={() => setCompare(!compare)} style={{ ...chip, opacity: compare ? 1 : 0.45 }}>Beside today</button>
-          <button onClick={() => setEyes((eyes + 1) % OPT.eyes.length)} style={chip}>Eyes: {OPT.eyes[eyes]}</button>
           {BACKDROPS.map(b => <button key={b.id} onClick={() => setBd(b)} style={{ ...chip, opacity: bd.id === b.id ? 1 : 0.4 }}>{b.label}</button>)}
           <span data-metrics style={{ fontSize: 10, color: '#8b8598', alignSelf: 'center', fontVariantNumeric: 'tabular-nums' }} data-head-y={metrics.headY.toFixed(4)} data-height={metrics.height.toFixed(4)} data-sig={metrics.sig}>
             height {metrics.height.toFixed(2)} m · head at {metrics.headY.toFixed(2)} m
@@ -237,22 +238,15 @@ function ProportionsBench() {
           <span className="gx-title" style={{ fontSize: 12, letterSpacing: '0.12em', textTransform: 'uppercase', color: '#c8b98a' }}>{MODEL_LABEL(model)}</span>
           <span style={{ flex: 1 }} />
           <button data-act="reset-model" onClick={() => setEdits(e => ({ ...e, [model]: { ...DEFAULT_PROPORTIONS } }))} style={chip} title="every dial back to today's body (save to keep it)">Reset all</button>
-          <button data-act="save" onClick={save} disabled={!dirty || !savedAll || !benchAll} style={{ ...chip, background: dirty ? '#3c5a3a' : '#211f2b', opacity: dirty ? 1 : 0.4 }}>Save</button>
+          <button data-act="save" onClick={save} disabled={!dirty || !savedAll} style={{ ...chip, background: dirty ? '#3c5a3a' : '#211f2b', opacity: dirty ? 1 : 0.4 }}>Save</button>
         </div>
         <div data-status style={{ fontSize: 11, color: status.startsWith('save failed') || status.startsWith('could not') ? '#e88' : '#9ac49a', minHeight: 16 }}>{status || (dirty ? 'unsaved changes' : '')}</div>
-        <h2 className="gx-label" style={{ fontSize: 10, letterSpacing: '0.14em', color: '#7f7a8c', margin: '10px 0 2px' }}>TRY-ON (BENCH ONLY)</h2>
-        {picker('head', 'Head', OPT.head)}
-        {bench.head > 0 && <div data-head-note style={{ fontSize: 10, color: '#c8b98a', padding: '2px 0' }}>
-          {OPT.head[bench.head]} starts at {Object.entries(HEAD_STARTS[bench.head]).map(([k, v]) => `${DIALS.find(d => d.key === k)?.label.toLowerCase()} ${v}`).join(', ')} on the sliders
-        </div>}
-        {bench.head === 0 ? picker('face', 'Face', OPT.face) : <div style={{ fontSize: 10, color: '#6f6a7c', padding: '3px 0' }}>Face sets: Classic head only</div>}
-        {picker('mouth', 'Mouth', BENCH_MOUTHS)}
-        {picker('torso', 'Torso', OPT.torso)}
-        {Object.keys(TORSO_STARTS[bench.torso] ?? {}).length > 0 && <div data-torso-note style={{ fontSize: 10, color: '#c8b98a', padding: '2px 0' }}>
-          {OPT.torso[bench.torso]} starts at {Object.entries(TORSO_STARTS[bench.torso]).map(([k, v]) => `${DIALS.find(d => d.key === k)?.label.toLowerCase()} ${v}`).join(', ')} on the sliders
-        </div>}
-        {picker('scarf', 'Scarf', OPT.scarfStyle)}
-        {picker('belt', 'Belt', OPT.belt)}
+        {/* M300: the creator's list, one source with the in-game creator (keeper-look.ts CREATOR_ROWS) */}
+        <h2 className="gx-label" style={{ fontSize: 10, letterSpacing: '0.14em', color: '#7f7a8c', margin: '10px 0 2px' }}>KEEPER OPTIONS (THE CREATOR'S LIST)</h2>
+        <div data-bench-options>
+          {CREATOR_ROWS.map(optRow)}
+          {CREATOR_COLOURS.map(c => swatches(c.key, c.label))}
+        </div>
         {/* M225 (Alex 11-27 "tune the eyes and hair so they fit nicely"): the head, face + hair dials together, then the body */}
         <h2 className="gx-label" style={{ fontSize: 10, letterSpacing: '0.14em', color: '#7f7a8c', margin: '10px 0 2px' }}>HEAD, FACE + HAIR</h2>
         {FACE_KEYS.map(k => row(DIALS.find(d => d.key === k)!))}
