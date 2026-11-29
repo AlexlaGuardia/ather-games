@@ -8,6 +8,7 @@
 // In-page sampler every frame off __formation (keeper, where each spirit stands, each member's body radius r):
 //   A. PLOT: the keeper walks a 52 m loop round the house at 4 m/s, then stands 8 s.
 //   B. WILDS: travel to the first Wilds, walk 50 m, stand 8 s.
+//   (Paced in GAME time: a frame counts min(its length, 0.25 s), the trot's own floor. See walkPath.)
 // Each: (1) every spirit within 30 m of her, every frame; (2) none nearer than 1.5 m while she walks; (3) the two awakened bodies
 // never overlap (centre distance >= rA + rB - 0.05); (4) PLOT: no body inside a house wall (circle of r vs each wall box, 0.05 slack,
 // the same test the garden's ground uses); (5) the two awakened forms ARE big (r >= 0.8); (6) 0 page errors.
@@ -72,20 +73,31 @@ try {
   const setSolid = (on: boolean) => p.evaluate((s: any) => { (window as any).__m259solid = s }, on ? SOLID : null)
   void setSolid
   const tp = (x: number, z: number, yaw: number) => p.evaluate((a: number, b: number, c: number) => { (window as any).__ather.tp(a, b, c) }, x, z, yaw)
+  // GAME TIME (11-29): the keeper's own walk caps a frame at 0.05 s (locomotion.ts) and a spirit's trot at 0.25 s (spirit-trot.ts:
+  // "a phone at 4 fps trots at speed"), so below 4 fps the game itself slows. The box runs this at ~1 fps with 2-4 s frames; a
+  // wall-clock keeper there walked 3-13 m a frame while the trot may cover 2.25, which no keeper can do in the game (0.2 m a frame).
+  // So the walk, the gather and the stand run on a game clock that counts each frame as min(its length, 0.25 s): unchanged at 4+ fps
+  // (every phone and desk run), and still 5x faster than a real keeper's walk on a slower frame. The 30 m bound is untouched.
+  await p.evaluate(() => { const w = window as any; w.__m259g = 0; let last = performance.now()
+    const tick = () => { const now = performance.now(); w.__m259g += Math.min(0.25, (now - last) / 1000); last = now; requestAnimationFrame(tick) }; requestAnimationFrame(tick) })
+  const gclock = () => p.evaluate(() => (window as any).__m259g as number)
+  const gsleep = async (s: number, every?: () => Promise<unknown>) => { const g0 = await gclock(), t0 = Date.now()
+    while (((await gclock()) - g0 < s || Date.now() - t0 < s * 1000) && Date.now() - t0 < 120000) { if (every) await every(); await sleep(250) } }
   const walkPath = async (pts: { x: number; z: number }[], mps = 4) => {
     await p.evaluate(() => { (window as any).__m259.walk = true })
-    for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], d = Math.hypot(b.x - a.x, b.z - a.z), n = Math.ceil(d / (mps * 0.25)), yaw = Math.atan2(-(b.x - a.x), -(b.z - a.z))
-      for (let s = 1; s <= n; s++) { const t0 = Date.now(); await tp(a.x + (b.x - a.x) * s / n, a.z + (b.z - a.z) * s / n, yaw); const w = 250 - (Date.now() - t0); if (w > 0) await sleep(w) } }
+    for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], d = Math.hypot(b.x - a.x, b.z - a.z), yaw = Math.atan2(-(b.x - a.x), -(b.z - a.z))
+      const g0 = await gclock(), w0 = Date.now(); let s = 0
+      while (s < d && Date.now() - w0 < 180000) { const t0 = Date.now(); s = Math.min(d, ((await gclock()) - g0) * mps); await tp(a.x + (b.x - a.x) * s / d, a.z + (b.z - a.z) * s / d, yaw); const w = 250 - (Date.now() - t0); if (w > 0) await sleep(w) } }
     await p.evaluate(() => { (window as any).__m259.walk = false })
   }
   const run = async (name: string, path: { x: number; z: number }[], solid: boolean) => {
-    await tp(path[0].x, path[0].z, 0); await sleep(6000)   // they gather round her
+    await tp(path[0].x, path[0].z, 0); await gsleep(6)   // they gather round her (6 s of game time)
     await p.evaluate((s: any) => { const D = (window as any).__m259; Object.assign(D, { on: true, n: 0, maxD: 0, minWalk: 99, gap: 99, inside: [], at: '', minAt: '' }); (window as any).__m259s = s }, solid ? SOLID : null)
     // the sampler reads its solid list from the closure: re-arm it with this run's
     await p.evaluate((solid: any) => { const w = window as any, D = w.__m259; D.solid = solid }, solid ? SOLID : null)
     let len = 0; for (let i = 1; i < path.length; i++) len += Math.hypot(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z)
     await walkPath(path); await shot(`${name}-walked`)
-    const end = path[path.length - 1]; for (let i = 0; i < 32; i++) { await tp(end.x, end.z, 0); await sleep(250) }
+    const end = path[path.length - 1]; await gsleep(8, () => tp(end.x, end.z, 0))   // she stands 8 s (game time)
     await shot(`${name}-stood`)
     const D = await p.evaluate(() => { const D = (window as any).__m259; D.on = false; return JSON.parse(JSON.stringify(D)) })
     console.log(`   ${name}: ${D.n} frames sampled, walk ${len.toFixed(0)} m; r ${Object.entries(D.r).map(([k, v]: any) => `${k} ${v.toFixed(2)}`).join(', ')}`)
