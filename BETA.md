@@ -376,6 +376,7 @@ Steps (one worker each, in order; each keeps `beta-m7-saves` green):
 - **HUB chores between reviews:** prod check suite rotation; morning checkpoint 09:00 with every sheet for Alex in one batch
 
 ## Inbox (Alex's brain dump: hub writes here at once, dated, his words; triaged into rows / queue / CANON_GAPS / killed)
+- 11-29 06:0x serb relaying Alex (yes ~06:10): ASSET-WEIGHT AUDIT (tester: 'AI-built games run heavy'; public/ 668 MB, 266 files >1 MB, 108 MB glb): read-only audit of what actually loads in Wilds + town (pixel dims, VRAM), flag oversized, propose resize/webp/KTX2 rows -> worker running, report docs/asset-weight-audit-2026-11-29.md
 - 11-29 05:2x Alex: Twins source = 'City shops, above Lance' -> sold in the citadel + rune-hold gun shops at ~5500 Marks (above Lance 4500), secondary-slot sidearm; flip TWINS_GUN into RANGE_GUNS + GUN_PRICES/GUNSHOP_STOCK, re-pin m245-damage:28 + m266-twins-baked:33.
 - 11-29 05:1x Alex: Twins 'Turn them on' -> Twins LIVE in the game with his baked bench values (6% rule retired for the champion 11-28); Dash course editor 'Keep M260, fix water tool' -> M260 stays; redo the water tool so it reads obviously + bring back the pre-M260 course LOOK. Gun bench picks + Vulnara notes still his.
 - 11-29 05:0x Alex: "4.2m is fine, tidarok can hover" -> M254/e7de0a1c follower E reach 4.2 m RULED; Tidarok hover-vs-stand CLOSED: she hovers (as live).
