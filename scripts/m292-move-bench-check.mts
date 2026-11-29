@@ -7,13 +7,13 @@
 // --game: instead, opens the Ather plot as owner, announces a cast of MOVE (the same CustomEvent use-casts.ts sends after a cast went
 // off: no key is pressed, no mana spent) and reads open-hands' move-fx-view: the burst fired from the bundled JSON with the saved count.
 //   OWNER_KEY=... npx tsx scripts/m292-move-bench-check.mts [--url https://ather.games] [--file src/app/shimmer/open/shared/move-fx.json]
-//     [--move keeper:static-burst] [--count 40] [--shots dir] [--game]
+//     [--move keeper:static-burst] [--count 40] [--shots dir] [--game] [--vw 390] [--look (one shot at --vw, nothing saved)]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync, readFileSync } from 'fs'
 import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), shots = flag('--shots', ''), FILE = flag('--file', ''), KEY = process.env.OWNER_KEY
-const MOVE = flag('--move', 'keeper:static-burst'), COUNT = Number(flag('--count', '40')), GAME = process.argv.includes('--game')
+const MOVE = flag('--move', 'keeper:static-burst'), COUNT = Number(flag('--count', '40')), GAME = process.argv.includes('--game'), VW = Number(flag('--vw', '390')), LOOK = process.argv.includes('--look')
 if (shots) mkdirSync(shots, { recursive: true })
 if (!KEY) { console.error('no OWNER_KEY'); process.exit(2) }
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
@@ -31,7 +31,7 @@ if (!GAME) {
 type MB = { live: number; calls: number; t: number; rate: number; fxNow: number; count: number; cap: number; tier: string; frames: number }
 const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 try {
-  const P: Page = await (await br.createBrowserContext()).newPage(); await P.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 })
+  const P: Page = await (await br.createBrowserContext()).newPage(); await P.setViewport({ width: VW, height: VW < 600 ? 844 : 800, deviceScaleFactor: 1 })
   P.on('pageerror', e => errs.push(String(e).slice(0, 300)))
   await P.evaluateOnNewDocument('window.__name = (f) => f')
   await P.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {})
@@ -70,6 +70,7 @@ try {
       return waitFor(async () => ((await mb())?.frames ?? 0) > 5 && await P.evaluate(() => document.querySelectorAll('[data-move]').length > 0), 120000)
     }
     ok(await open(), 'the workbench opened and its canvas draws')
+    if (LOOK) { await P.evaluate((m: string) => (document.querySelector(`[data-move="${m}"]`) as HTMLElement | null)?.click(), MOVE); await sleep(2500); await shot(`look-${VW}`); await br.close(); process.exit(0) }
     const col = await P.evaluate(() => ({ moves: document.querySelectorAll('[data-move]').length, groups: [...document.querySelectorAll('[data-group]')].map(g => `${g.getAttribute('data-group')}:${g.querySelectorAll('[data-move]').length}`), pills: [...new Set([...document.querySelectorAll('[data-pill]')].map(p => p.getAttribute('data-pill')))] }))
     console.log('   collection', JSON.stringify(col))
     ok(col.moves > 50 && col.groups.length === 3 && col.groups.every(g => Number(g.split(':')[1]) > 0), `collection: ${col.moves} moves in ${col.groups.join(', ')}`)
@@ -78,7 +79,7 @@ try {
     await sleep(1500)
     ok(await P.evaluate((m: string) => document.querySelector('[data-selected]')?.getAttribute('data-selected') === m, MOVE), 'it is the selected move')
     const f0 = (await tw()).frames; await sleep(2000); const tv = await tw()
-    ok(tv.frames > f0 + 3 && tv.stacked, `both panels draw on one canvas (frames ${f0} -> ${tv.frames}, stacked at 390: ${tv.stacked})`)
+    ok(tv.frames > f0 + 3 && tv.stacked === (VW < 600), `both panels draw on one canvas (frames ${f0} -> ${tv.frames}, stacked at ${VW}: ${tv.stacked})`)
     let peak = 0; for (let i = 0; i < 12; i++) { peak = Math.max(peak, (await mb())?.live ?? 0); await sleep(150) }
     const m1 = await mb()
     ok(peak > 0 && (m1?.calls ?? 0) >= 2, `the move plays: peak ${peak} live particles, ${m1?.calls} draw calls over both panels`)

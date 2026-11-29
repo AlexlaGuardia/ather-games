@@ -205,7 +205,8 @@ export default function MoveBench() {
 
   return (
     <div data-move-bench style={{ display: 'flex', flexWrap: 'wrap', gap: 10, color: '#ddd6ea', fontSize: 12 }}>
-      <aside data-collection style={{ flex: '1 1 220px', maxWidth: 260, minWidth: 200, maxHeight: '86dvh', overflowY: 'auto', background: '#1a1922', border: '1px solid #2c2a38', borderRadius: 6, padding: 8 }}>
+      <style>{'.mb-col{max-height:86dvh}@media (max-width:700px){.mb-col{max-height:30dvh;max-width:none!important}}'}</style>
+      <aside data-collection className="mb-col" style={{ flex: '1 1 220px', maxWidth: 260, minWidth: 200, overflowY: 'auto', background: '#1a1922', border: '1px solid #2c2a38', borderRadius: 6, padding: 8 }}>
         <input data-knob="filter" placeholder="filter: name, element, species" value={filter} onChange={e => setFilter(e.target.value)} style={{ ...ui, width: '100%', padding: 4, boxSizing: 'border-box', marginBottom: 6 }} />
         {groups.map(g => {
           const list = moves.filter(m => m.group === g && shown(m))
