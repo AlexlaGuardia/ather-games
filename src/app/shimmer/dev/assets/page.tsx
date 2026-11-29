@@ -18,7 +18,9 @@ const COLOR: Record<AssetStatus, string> = { needed: '#d46a6a', placeholder: '#d
 const AUDIO_COLOR: Record<(typeof AUDIO_COLS)[number], string> = { needed: '#d9a441', proposed: '#8b8598', yay: '#5fbf7a' }
 const btn: CSSProperties = { minHeight: 44, padding: '0 14px', borderRadius: 8, border: '1px solid #3a3550', background: '#1b1826', color: '#e6e1f0', fontSize: 14, fontWeight: 700 }
 const h2: CSSProperties = { fontSize: 12, letterSpacing: '.1em', textTransform: 'uppercase', color: '#8b8598', margin: '18px 0 8px' }
-const th: CSSProperties = { textAlign: 'right', padding: '3px 6px', fontWeight: 600 }
+const th: CSSProperties = { textAlign: 'right', padding: '3px 5px', fontWeight: 600 }
+/** column heads short enough for five statuses + all at 390 px */
+const SHORT: Record<AssetStatus, string> = { needed: 'need', placeholder: 'temp', 'art-locked': 'lock', review: 'review', done: 'done' }
 
 export default function AssetsPage() {
   const [rows, setRows] = useState<AssetEntry[]>(LEDGER)
@@ -63,7 +65,7 @@ export default function AssetsPage() {
         </div>
         <div style={{ overflowX: 'auto' }}>
           <table data-counts style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
-            <thead><tr style={{ color: '#8b8598' }}><th style={{ ...th, textAlign: 'left' }}>area</th>{ASSET_STATUSES.map(s => <th key={s} style={{ ...th, color: COLOR[s] }}>{s === 'art-locked' ? 'locked' : s}</th>)}<th style={th}>all</th></tr></thead>
+            <thead><tr style={{ color: '#8b8598' }}><th style={{ ...th, textAlign: 'left' }}>area</th>{ASSET_STATUSES.map(s => <th key={s} style={{ ...th, color: COLOR[s] }}>{SHORT[s]}</th>)}<th style={th}>all</th></tr></thead>
             <tbody>{counts.map(c => <tr key={c.area} data-area-row={c.area} style={{ borderTop: '1px solid #2a2640', fontWeight: c.area === 'TOTAL' ? 700 : 400 }}>
               <td style={{ padding: '3px 6px' }}>{c.area}</td>{ASSET_STATUSES.map(s => <td key={s} data-c={s} style={{ ...th, fontWeight: 400 }}>{c[s]}</td>)}<td data-c="total" style={{ ...th, fontWeight: 400 }}>{c.total}</td></tr>)}</tbody>
           </table>
