@@ -8,6 +8,8 @@ import { newLoadout, setLoadout, type Loadout } from './loadout'
 import { modelOf } from './fp-gun'
 import { RANGE_GUNS } from './gunplay'
 import { opticOf } from './optics'
+import { isLiveFamily, liveModel } from './live-guns'
+import { gameBuild } from './gun-build'
 
 let pass = 0, fail = 0
 const ok = (c: boolean, m: string) => { if (c) pass++; else { fail++; console.log('✗', m) } }
@@ -66,10 +68,10 @@ const lensL = fitSight(Lb, 'backbone', 'lens')
 if (lensL.ok) {
   setLoadout(lensL.loadout)
   const m = modelOf(gun('backbone'))
-  ok(m.optic === 'reddot' && m.eye === kitModel('backbone', 'lens').eye, `fp-gun draws the Backbone with the lens (optic ${m.optic})`)
+  ok(m.optic === 'reddot' && m.eye === liveModel('backbone', 'lens', 'irons-long').eye, `M150 s6: fp-gun draws the Backbone with the lens (optic ${m.optic})`)
   ok(modelOf(gun('backbone')) === m, 'the same model object every frame (geometry is not rebuilt per frame)')
   const hood = fitSight(lensL.loadout, 'backbone', 'hood')
-  if (hood.ok) { setLoadout(hood.loadout); ok(modelOf(gun('backbone')) !== m && modelOf(gun('backbone')).eye === kitModel('backbone', 'hood').eye, 'refitting changes the model in hand') }
+  if (hood.ok) { setLoadout(hood.loadout); ok(modelOf(gun('backbone')) !== m && modelOf(gun('backbone')).eye === liveModel('backbone', 'hood', 'irons-long').eye, 'M150 s6 (on the family rail): refitting changes the model in hand') }
   setLoadout(owning('backbone'))
   ok(modelOf(gun('backbone')).optic === opticOf(gun('backbone')).id && modelOf(gun('backbone')).optic === 'irons-long', 'no fitting: the Backbone aims through its irons (M178)')
   ok(fittedModel(owning('repeater'), 'repeater') === null && modelOf(gun('repeater')).optic === 'irons' && !!modelOf(gun('repeater')).post, 'the Repeater keeps its own body, on irons (M178)')
@@ -81,7 +83,10 @@ if (lensL.ok) {
 for (const g of RANGE_GUNS.filter(g => g.id !== 'twins')) {
   const m = modelOf(g)
   ok((m.optic === 'irons' || m.optic === 'irons-long') && !!m.post, `${g.id}: by default its model aims through irons with a front post`)
-  ok(!!m.post && m.post[0] === m.eye && m.post[1] < m.sightZ - 0.15, `${g.id}: the post tip is ON the sight line, well ahead of the rear notch (a pistol's sight radius at least)`)
+  // M150 s6 LIVE: a family model's sightZ is its SEAT (the iron's rear notch stands 0.05 behind it, x the gun's scale), so the radius is
+  // measured from the notch; at least 0.12 m (the family Repeater's short pistol radius, 0.145 at its 0.79 scale)
+  const rear = isLiveFamily(g.id) ? m.sightZ + 0.05 * gameBuild(g.id).scale : m.sightZ
+  ok(!!m.post && Math.abs(m.post[0] - m.eye!) < 1e-9 && m.post[1] < rear - 0.12, `${g.id}: the post tip is ON the sight line, well ahead of the rear notch (a pistol's sight radius at least)`)
 }
 for (const id of ['backbone', 'charred-rifle'] as const) ok(defaultSight(id) === 'irons' && fittedSight(owning(id), id) === 'irons', `${id}: nothing fitted -> irons`)
 { const f2 = fitSight(owning('backbone'), 'backbone', 'irons')

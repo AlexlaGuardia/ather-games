@@ -18,6 +18,7 @@
 import type { Model, Part } from './gun-kit'
 import { V2_GUNS, V2_SIGHTS, GRINDER_KIT, v2Model, isCorePart, type V2Gun, type V2GunId, type V2SightId } from './gun-kit-v2'
 import { TWINS, TW_BARRELS, TW_CORE } from './gun-kit-twins'
+import savedBuilds from './gun-build.json'
 
 export interface GunBuild { scale: number; gripY: number; gripZ: number; foreZ: number; muzzleY: number; muzzleZ: number; railY: number; seatZ: number; socketY: number; socketZ: number
   length: number; barrel: number; stock: number; height: number; width: number }
@@ -136,7 +137,7 @@ export function dimPart(kit: Pick<BenchKit, 'barrelZ' | 'stockZ'>, d: Dims, p: P
 export type BuiltModel = Model & { muzzle: [number, number]; socket: [number, number] | null }
 const k3 = (v: [number, number, number], k: number): [number, number, number] => [v[0] * k, v[1] * k, v[2] * k]
 const k2 = (pts: [number, number][] | undefined, k: number) => pts?.map(([a, b]): [number, number] => [a * k, b * k])
-function scalePart(p: Part, k: number): Part {
+export function scalePart(p: Part, k: number): Part {
   // a plate's / disc's flat axis is 0; poly outlines carry the shape; a cyl's `end` is a diameter, a poly's `end` is a ratio
   return { ...p, o: k3(p.o, k), s: k3(p.s, k), ...(p.pts ? { pts: k2(p.pts, k) } : {}), ...(p.hole ? { hole: k2(p.hole, k) } : {}),
     ...(p.bevel != null ? { bevel: p.bevel * k } : {}), ...(p.end != null && p.shape !== 'poly' ? { end: p.end * k } : {}) }
@@ -196,6 +197,40 @@ export const BUILD_BAKED: Readonly<Partial<Record<BenchKitId, GunBuild>>> = {
 }
 /** a gun's build with nobody's dials: its baked build, else as modelled */
 export const bakedBuild = (id: BenchKitId): GunBuild => ({ ...BUILD_ZERO, ...(BUILD_BAKED[id] ?? {}) })
+
+// ── M150 s6 (Alex 11-29: all 6 family guns LIVE): THE GAME'S BUILDS, the one place Alex's dials land. gun-build.json is written by the
+//    owner route /shimmer/save-gun-build (the bench's "Send my dials to the game"), imported here, so a sent dial is live in the game at
+//    the next deploy. A gun the file does not name falls back to BUILD_BAKED (the bench defaults as they stood). The Twins and the
+//    bench-only Grinder never read it (Twins: M152's own bake; Grinder: no player holds it).
+/** a gun-build.json body, cleaned: only known bench guns, every dial present and in range */
+export function cleanBuildFile(o: unknown): Partial<Record<BenchKitId, GunBuild>> {
+  const out: Partial<Record<BenchKitId, GunBuild>> = {}
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return out
+  for (const id of Object.keys(BENCH_KITS) as BenchKitId[]) { const v = (o as Record<string, unknown>)[id]; if (v && typeof v === 'object' && !Array.isArray(v)) out[id] = cleanBuild(v as Partial<Record<BuildKey, unknown>>) }
+  return out
+}
+const sameBuild = (a: GunBuild, b: GunBuild) => BUILD_DIALS.every(d => a[d.k] === b[d.k])
+/** the save route's merge: incoming guns over the file; `conflicts` = guns the file already holds with DIFFERENT dials (an overwrite
+ *  the owner must confirm), `changed` = guns whose dials the merge writes (new or different) */
+export function mergeBuildFile(cur: Partial<Record<BenchKitId, GunBuild>>, incoming: Partial<Record<BenchKitId, GunBuild>>) {
+  const next = { ...cur }, conflicts: BenchKitId[] = [], changed: BenchKitId[] = []
+  for (const id of Object.keys(incoming) as BenchKitId[]) {
+    const had = cur[id], now = incoming[id]!
+    if (had && !sameBuild(had, now)) conflicts.push(id)
+    if (!had || !sameBuild(had, now)) changed.push(id)
+    next[id] = now
+  }
+  return { next, conflicts, changed }
+}
+/** gun-build.json as written: one gun per line, the bench's key order */
+export const buildFileText = (f: Partial<Record<BenchKitId, GunBuild>>): string => {
+  const ids = (Object.keys(BENCH_KITS) as BenchKitId[]).filter(id => f[id])
+  return `{${ids.map(id => `\n ${JSON.stringify(id)}: ${JSON.stringify(f[id]).replace(/,"/g, ', "').replace(/":/g, '": ')}`).join(',')}${ids.length ? '\n' : ''}}\n`
+}
+export const GAME_BUILDS: Readonly<Partial<Record<BenchKitId, GunBuild>>> = cleanBuildFile(savedBuilds)
+/** the build the GAME draws a family gun with: Alex's sent dials (gun-build.json), else the baked bench default */
+export const gameBuild = (id: BenchKitId, file: Partial<Record<BenchKitId, GunBuild>> = GAME_BUILDS): GunBuild =>
+  id in V2_GUNS && file[id] ? { ...file[id]! } : bakedBuild(id)
 
 // ── saved on this browser (a dev tool's numbers, a DEVICE key: keeper-local.test DEVICE_KEYS) ──
 export const GUN_BUILD_KEY = 'open:gun-build.v1'

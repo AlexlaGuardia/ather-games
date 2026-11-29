@@ -32,10 +32,11 @@ import { modelGeometry, KIT_MATS } from './gun-kit-geo'
 import { MARKS, TINTS, drawMark, markGlow, defaultLook, type SightLook } from './sight-marks'
 import { getSightLooks, lookFor } from './sight-looks'
 import { withRhythm, M265_RHYTHM, type RangeGun } from './gunplay'
-import { fittedModel, fittedSight } from './gun-fit'
+import { fittedModel, fittedSight, isKitGun } from './gun-fit'
 import { getLoadout } from './loadout'
 import { RIGHT_PARTS, twinMuzzles, placeTwins, twinsAt, twinsAimBlend, TWINS_PLACE_BAKED } from './twins-place'
 import { builtModel, bakedBuild } from './gun-build'
+import { isLiveFamily, liveModel, oldGuns, isFamilyModel } from './live-guns'   // M150 s6: the six family models live
 
 // ── the tune (metres / radians, the viewmodel's own frame: the camera's) ──
 // ★ TUNABLE LIKE THE HANDS (Alex 11-18: "a similar dev tool for the guns like we made for the hands so I can tweak it later"):
@@ -189,7 +190,11 @@ export function twinsModelAt(e: number): Model {
   if (!m) { const b = bakedBuild('twins'); m = placeTwins(builtModel('twins', null, b), twinsAt(TWINS_PLACE_BAKED, e), b.scale * b.width); twinsModels.set(e, m) }
   return m
 }
-export const todayModelOf = (g: Pick<RangeGun, 'id' | 'slot' | 'optic'>): Model => g.id === 'twins' ? twinsModelAt(twinsAimBlend(adsT)) : fittedModel(getLoadout(), g.id) ?? (() => {
+// M150 s6 LIVE (Alex 11-29 "All 6 now"): the six range guns draw their family model (live-guns.ts) with the keeper's fitted sight and
+// today's optic; `?guns=old` keeps the old models one cycle for the compare
+const familyOf = (g: Pick<RangeGun, 'id' | 'slot' | 'optic'>): Model | null => !oldGuns() && isLiveFamily(g.id)
+  ? liveModel(g.id, isKitGun(g.id) ? fittedSight(getLoadout(), g.id) : null, opticOf(g).id) : null
+export const todayModelOf = (g: Pick<RangeGun, 'id' | 'slot' | 'optic'>): Model => g.id === 'twins' ? twinsModelAt(twinsAimBlend(adsT)) : familyOf(g) ?? fittedModel(getLoadout(), g.id) ?? (() => {
   const [k, m] = bodyOf(g), o = opticOf(g)
   return isIrons(o.id) ? withIrons(k, m, o, g.id === 'charred-rifle' ? 'crude' : 'clean') : m   // a gun row naming a better optic keeps the old optic build
 })()
@@ -204,6 +209,7 @@ export const adsPos = (m: Model, o: Optic) => { const s = sightOf(m, o); return 
 
 // ── the ADS store the page reads (zoom, look slow-down, the cone) and the scope ring renders from ──
 let lastSight = { y: 0, z: 0 }   // the sight line in the gun's frame, as last aimed (the tuner check reads where it lands on screen)
+let lastModel: Model | null = null   // M150 s6: the model in hand (__fpGun.model)
 let lastPost: [number, number] | null = null   // M178: the front post's tip in the gun's frame, when the gun is on its irons
 /** M152 LIVE: the gun of each recent round the rig kicked for ('l' / 'r' a Twin, '-' a single gun), newest last (__fpGun.hands) */
 const firedHands: string[] = []
@@ -378,6 +384,7 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
       glow = markGlow(true, i.now, i.firedAt, i.charging ?? 0); (mats.dot as THREE.MeshBasicMaterial).opacity = glow
       optic = o; publish()
       lastSight = { y: sightOf(m, o).y, z: sightOf(m, o).z }; lastPost = m.post ?? null
+      lastModel = m
       // recoil: a fresh round kicks, then it springs home
       type Twin = { g: THREE.Group; flash: THREE.Mesh; pivot: [number, number, number] }
       const tw = rig.model?.userData.twins as { left: Twin; right: Twin } | undefined
@@ -422,7 +429,8 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
   }), [camera, rig, mats])
   useEffect(() => { loadGunTune() }, [])   // this browser's tune from /shimmer/dev/guns
   useEffect(() => {
-    ;(window as unknown as { __fpGun?: unknown }).__fpGun = { ads: () => adsT, optic: () => optic?.id ?? null, shown: () => rig.root.visible, key: () => rig.key, mark: () => (look ? `${look.mark}:${look.tint}` : null), glow: () => glow, kick: () => st.current.punch, hands: () => firedHands.join(''), twins: () => { const tw = rig.model?.userData.twins as Record<'left' | 'right', { flash: THREE.Mesh }> | undefined; if (!tw) return null; const scr = (o: THREE.Object3D) => { const v = new THREE.Vector3(); o.getWorldPosition(v); v.project(camera); return [Math.round(v.x * 1e3) / 1e3, Math.round(v.y * 1e3) / 1e3] }; const op = (o: THREE.Mesh) => Math.round((o.material as THREE.MeshBasicMaterial).opacity * 100) / 100; return { kick: { left: st.current.kickL, right: st.current.kickR }, at: { left: st.current.atL, right: st.current.atR }, flash: { left: op(tw.left.flash), right: op(tw.right.flash) }, muzzle: { left: scr(tw.left.flash), right: scr(tw.right.flash) }, rigKick: st.current.kick } },   /* M269 */ lens: () => lensCost.current, ...(process.env.NODE_ENV !== 'production' ? { preview: previewGunModel, info: () => ({ ...gl.info.render }) } : {}), pos: () => rig.held.position.toArray(), aim: () => { const v = new THREE.Vector3(0, lastSight.y, lastSight.z); rig.model?.localToWorld(v); v.project(camera); return [v.x, v.y] }, post: () => { if (!lastPost || !rig.model) return null; const v = new THREE.Vector3(0, lastPost[0], lastPost[1]); rig.model.localToWorld(v); v.project(camera); return [v.x, v.y] }, irons: () => isIrons(optic?.id), vm: () => ({ S: VM.S, HAND: VM.HAND, HIP_Z: VM.HIP_Z }) }   // M190: the hold in use (read only)
+    ;(window as unknown as { __fpGun?: unknown }).__fpGun = { ads: () => adsT, optic: () => optic?.id ?? null, shown: () => rig.root.visible, key: () => rig.key, mark: () => (look ? `${look.mark}:${look.tint}` : null), glow: () => glow, kick: () => st.current.punch, hands: () => firedHands.join(''), model: () => { let tris = 0, draws = 0; rig.model?.traverse(x => { if (x instanceof THREE.Mesh && x.visible) { draws++; tris += (x.geometry.index ? x.geometry.index.count : x.geometry.attributes.position.count) / 3 } })
+      return lastModel && rig.root.visible !== undefined ? { family: isFamilyModel(lastModel), old: oldGuns(), parts: lastModel.parts.length, tris: Math.round(tris), draws } : null }, twins: () => { const tw = rig.model?.userData.twins as Record<'left' | 'right', { flash: THREE.Mesh }> | undefined; if (!tw) return null; const scr = (o: THREE.Object3D) => { const v = new THREE.Vector3(); o.getWorldPosition(v); v.project(camera); return [Math.round(v.x * 1e3) / 1e3, Math.round(v.y * 1e3) / 1e3] }; const op = (o: THREE.Mesh) => Math.round((o.material as THREE.MeshBasicMaterial).opacity * 100) / 100; return { kick: { left: st.current.kickL, right: st.current.kickR }, at: { left: st.current.atL, right: st.current.atR }, flash: { left: op(tw.left.flash), right: op(tw.right.flash) }, muzzle: { left: scr(tw.left.flash), right: scr(tw.right.flash) }, rigKick: st.current.kick } },   /* M269 */ lens: () => lensCost.current, ...(process.env.NODE_ENV !== 'production' ? { preview: previewGunModel, info: () => ({ ...gl.info.render }) } : {}), pos: () => rig.held.position.toArray(), aim: () => { const v = new THREE.Vector3(0, lastSight.y, lastSight.z); rig.model?.localToWorld(v); v.project(camera); return [v.x, v.y] }, post: () => { if (!lastPost || !rig.model) return null; const v = new THREE.Vector3(0, lastPost[0], lastPost[1]); rig.model.localToWorld(v); v.project(camera); return [v.x, v.y] }, irons: () => isIrons(optic?.id), vm: () => ({ S: VM.S, HAND: VM.HAND, HIP_Z: VM.HIP_Z }) }   // M190: the hold in use (read only)
     return () => {
       adsT = 0; optic = null; publish()
       rig.root.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose() })

@@ -22,9 +22,10 @@ import { OPTICS, viewFov, opticOf } from '../../open/shared/optics'
 import { EYE_STAND } from '../../open/shared/locomotion'
 import { V2_SIGHTS, type V2SightId } from '../../open/shared/gun-kit-v2'
 import { SoundBench } from './sound-bench'
-import { BUILD_DIALS, bakedBuild, BENCH_KITS, builtModel, hasSocket, hasStock, isBenchKit, sightFor, loadBuilds, saveBuild, type GunBuild, type BuildKey, type BenchKitId } from '../../open/shared/gun-build'
+import { BUILD_DIALS, bakedBuild, gameBuild, BENCH_KITS, builtModel, hasSocket, hasStock, isBenchKit, sightFor, loadBuilds, saveBuild, type GunBuild, type BuildKey, type BenchKitId } from '../../open/shared/gun-build'
 import { BENCH_GUNS, BENCH_ONLY_GUNS, STAT_DIALS, benchGun, heldDps, loadStats, saveStats, type GunStats, type StatKey } from '../../open/shared/gun-bench'
 import { CompareStrip } from './compare'
+import { GameBuildSync } from './game-build'
 import { TWIN_DIALS, loadTwinsPlace, saveTwinsPlace, placeTwins, twinCentres, cleanTwinsPlace, twinsAt, twinsAimBlend, isPlaceZero, TWINS_PLACE_BAKED, type TwinsPlace } from '../../open/shared/twins-place'
 
 type Preview = 'hip' | 'aim' | 'run' | 'fire'
@@ -128,7 +129,7 @@ export default function GunTuner() {
   // M150 s4: the new model's BUILD dials (gun-build.ts), this browser's, loaded after mount (no localStorage on the server)
   const [builds, setBuilds] = useState<Partial<Record<BenchKitId, GunBuild>>>({})
   useEffect(() => { setBuilds(loadBuilds()) }, [])
-  const build = kit ? builds[kit.id] ?? bakedBuild(kit.id) : bakedBuild('twins')   // M265: a gun starts on its baked build (Alex's bench)
+  const build = kit ? builds[kit.id] ?? gameBuild(kit.id) : bakedBuild('twins')   // M265: a gun starts on its baked build (Alex's bench)
   const setBuild = (b: GunBuild | null) => { if (kit) setBuilds(saveBuild(kit.id, b)) }
   // M266 (Alex 11-28): the Twins' per-gun placement (twins-place.ts), this browser's, loaded after mount
   const [place, setPlaceState] = useState<TwinsPlace>(() => cleanTwinsPlace(null))
@@ -196,10 +197,11 @@ export default function GunTuner() {
                 <span style={{ color: '#b5afc2' }}>{d.label}</span>
                 <input type="range" data-build-knob={d.k} min={d.min} max={d.max} step={d.step} value={build[d.k]}
                   onChange={e => setBuild({ ...build, [d.k as BuildKey]: Number(e.target.value) })} />
-                <span data-build-val={d.k} style={{ fontVariantNumeric: 'tabular-nums', textAlign: 'right', color: kit && build[d.k] === bakedBuild(kit.id)[d.k] ? '#8b8598' : '#e8b04a' }}>{build[d.k].toFixed(3)}</span>
+                <span data-build-val={d.k} style={{ fontVariantNumeric: 'tabular-nums', textAlign: 'right', color: kit && build[d.k] === gameBuild(kit.id)[d.k] ? '#8b8598' : '#e8b04a' }}>{build[d.k].toFixed(3)}</span>
               </label>
             ))}
             <button data-build-reset style={{ ...chip, marginTop: 6 }} onClick={() => setBuild(null)}>Reset build</button>
+            <GameBuildSync local={builds} />
           </section>
         )}
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>

@@ -4,6 +4,7 @@ import { modelOf, previewGunModel, sightOf, adsPos } from './fp-gun'
 import { OPTICS, adsFov, lensFov, viewFov } from './optics'
 import { V2_GUNS, V2_SIGHTS, v2Model, type V2GunId } from './gun-kit-v2'
 import { trisOf, modelGeometry } from './gun-kit-geo'
+import { builtModel, gameBuild } from './gun-build'
 import { VM, GUN_DEFAULTS, defaultsFor, selectGunTune, GUN_TUNE_KEYS } from './fp-gun'
 import { createHash } from 'node:crypto'
 
@@ -15,7 +16,10 @@ const live = { backbone: modelOf({ id: 'backbone', slot: 'LONGBARREL' }), 'charr
 for (const id of Object.keys(KIT_GUNS) as KitGunId[]) {
   const g = KIT_GUNS[id]
   // Alex's 11-22 hand values are offsets from grip / fore: the new bodies must keep the shipped anchors or the gloves float
-  ok(same(g.grip, live[id].grip) && same(g.fore, live[id].fore), `${id}: grip/fore are the shipped longbarrel anchors (hand tune lands)`)
+  // M150 s6 LIVE: the game draws the FAMILY model now, so the gloves land on the family's anchors on the game's build (the ones Alex's
+  // GUN_BAKED holds were tuned against on the bench), not the old kit's
+  if (id !== 'lance') ok(same(builtModel(id, 'iron', gameBuild(id)).grip, live[id].grip) && same(builtModel(id, 'iron', gameBuild(id)).fore, live[id].fore), `${id}: grip/fore are the family's anchors on the game's build (hand tune lands)`)
+  else ok(same(g.grip, live[id].grip) && same(g.fore, live[id].fore), `${id}: grip/fore are the shipped reacher anchors (hand tune lands)`)
   ok(sightsFor(g)[0] === 'irons' && (sightsFor(g)[1] === g.own || g.own === 'irons') && sightsFor(g).length >= 3, `${id}: M178 irons first, then its own sight (the Lance has none), plus alternatives`)
   for (const s of sightsFor(g)) {
     const m = kitModel(id, s), sight = KIT_SIGHTS[s]

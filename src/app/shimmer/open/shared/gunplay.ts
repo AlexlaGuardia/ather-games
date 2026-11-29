@@ -55,7 +55,7 @@ export const M265_RHYTHM: Readonly<Record<string, { BURST_GAP?: number; BURST_DE
 export const M265_STATS: Readonly<Record<string, Partial<Pick<RangeGun, 'damage' | 'crit' | 'projSpeed' | 'clip' | 'reloadTime' | 'burst' | 'pellets'>>>> = {
   repeater: { projSpeed: 100 },
   spitter: { projSpeed: 98, reloadTime: 1.25 },
-  backbone: { burst: 4, projSpeed: 110, clip: 28 },
+  backbone: { damage: 22.1, burst: 4, projSpeed: 110, clip: 28 },   // M150 s6 (Alex 11-29 'ship his stats too'): damage 22.1 a round as fired (was the anchored BACKBONE_DAMAGE 24); head = x HEAD_MULT
   lance: { damage: 98.1, crit: 209.9, projSpeed: 199, clip: 6, reloadTime: 2.45 },
   'charred-rifle': { damage: 68.5, crit: 133.7, projSpeed: 107, clip: 21 },
   grinder: { damage: 30.5, projSpeed: 105 },   // bench only; head = body x HEAD_MULT (he did not move it)

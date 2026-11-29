@@ -5,6 +5,30 @@
 // Barrel points down the hand's -Z (a keeper's forward); origin at the grip.
 import * as THREE from 'three'
 import { RANGE_GUNS } from './gunplay'
+import { isLiveFamily, liveModel, oldGuns } from './live-guns'
+import { modelGeometry, KIT_MATS } from './gun-kit-geo'
+import type { PartColor } from './gun-kit'
+
+// M150 s6 LIVE (Alex 11-29 "All 6 now"): a family gun in a keeper's hand is its family model on the game's build, on its irons (a peer's
+// fitted sight is not sent), shrunk by PROP_K so the Backbone stands about as long as the old long-barrel prop (0.62 m vs 1.03 m) on the
+// figure. Lit Lambert, one mesh per colour; the crystal / etched bits are skipped (unreadable at a few metres, and draw calls on a phone).
+export const PROP_K = 0.6
+const SKIP = new Set<PartColor>(['glass', 'dot', 'etch', 'lens', 'view'])
+const lambert = new Map<string, THREE.MeshLambertMaterial>()
+const matOf = (c: PartColor) => {
+  let m = lambert.get(c)
+  if (!m) { const k = (KIT_MATS as Record<string, { color: string }>)[c]; m = new THREE.MeshLambertMaterial({ color: k?.color ?? '#3a3632' }); lambert.set(c, m) }
+  return m
+}
+function familyProp(id: Parameters<typeof liveModel>[0]): THREE.Group {
+  const m = liveModel(id, null, 'irons'), g = new THREE.Group(); g.name = `gun:${id}`; g.userData.family = true
+  const inner = new THREE.Group(); inner.scale.setScalar(PROP_K); g.add(inner)
+  for (const [c, geo] of modelGeometry(m)) {
+    if (SKIP.has(c)) { geo.dispose(); continue }
+    const x = new THREE.Mesh(geo, matOf(c)); x.position.set(-m.grip[0], -m.grip[1], -m.grip[2]); inner.add(x)
+  }
+  return g
+}
 
 const SHAPE: Record<string, { len: number; w: number; h: number }> = {
   SIDEARM: { len: 0.26, w: 0.05, h: 0.07 }, SHORTBARREL: { len: 0.36, w: 0.06, h: 0.08 }, LONGBARREL: { len: 0.62, w: 0.055, h: 0.08 },
@@ -15,6 +39,7 @@ const dark = new THREE.MeshLambertMaterial({ color: '#2a221c' })
 
 export function gunProp(id: string): THREE.Group {
   let base = cache.get(id)
+  if (!base && isLiveFamily(id) && !oldGuns()) { base = familyProp(id); cache.set(id, base) }
   if (!base) {
     const g = RANGE_GUNS.find(x => x.id === id)
     const s = SHAPE[g?.slot ?? 'SIDEARM'] ?? SHAPE.SIDEARM

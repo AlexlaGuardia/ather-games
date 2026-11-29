@@ -20,7 +20,8 @@ const gun = (id: string) => live(BENCH_GUNS.find(g => g.id === id)!)
 ok(SHAMBLER.hp === 150 && CRAWLER.hp === 120 && FLOATER.hp === 100, `Hollow hp ${SHAMBLER.hp}/${CRAWLER.hp}/${FLOATER.hp} = 150/120/100`)
 // M265 (meaning MOVED, Alex 11-28 bench): Lance 108 -> 98.1, Charred 77 -> 68.5, Grinder 29 -> 30.5 as fired (his damage dial); the
 // Repeater's M245 18 rides his 0.35 s fire interval, which keeps its damage a second (18 x 0.35 / 0.22 a round, as his bench showed it)
-const want: Record<string, [number, number]> = { lance: [98.1, 1], repeater: [18 * 0.35 / 0.22, 1], spitter: [16, 1], backbone: [24, 1], 'charred-rifle': [68.5, 1], roar: [12, 8], grinder: [30.5, 1] }
+// M150 s6 (Alex 11-29 "ship his stats too"): the Backbone 24 -> 22.1 a round as fired (his open:gun-stats.v1), re-pinned, never retuned
+const want: Record<string, [number, number]> = { lance: [98.1, 1], repeater: [18 * 0.35 / 0.22, 1], spitter: [16, 1], backbone: [22.1, 1], 'charred-rifle': [68.5, 1], roar: [12, 8], grinder: [30.5, 1] }
 for (const [id, [d, p]] of Object.entries(want)) ok(Math.abs(gun(id).damage - d) < 1e-9 && gun(id).pellets === p, `${id}: body ${gun(id).damage} x${gun(id).pellets} = ${d} x${p}`)
 ok(BACKBONE_DAMAGE === 24, 'BACKBONE_DAMAGE 24')
 // M266 bake (meaning MOVED, Alex 11-28 18:04 Twins bench): 99 a shell (8 x 12.375) -> his 2 x 48.8 = 97.6 a shell AS FIRED (0.54 s), head 91.3 a pellet

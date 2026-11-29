@@ -18,14 +18,17 @@ const near = (a: number, b: number, e = 1e-9) => Math.abs(a - b) < e
 for (const g of RANGE_GUNS) {
   const m = modelOf(g), o = opticOf(g), s = sightOf(m, o), p = adsPos(m, o)
   const x = p[0], y = p[1] + s.y * VM.S, z = p[2] + s.z * VM.S
-  ok(near(x, 0) && near(y, 0) && near(z, -VM.ADS_DIST), `${g.id}: aimed, the sight sits on the camera axis (${x.toFixed(4)}, ${y.toFixed(4)}, ${z.toFixed(4)})`)
+  // M150 s6: a family sight carries its own eye distance (adsK, as the bench aims it): the axis point is ADS_DIST x adsK ahead
+  ok(near(x, 0) && near(y, 0) && near(z, -VM.ADS_DIST * (m.adsK ?? 1)), `${g.id}: aimed, the sight sits on the camera axis (${x.toFixed(4)}, ${y.toFixed(4)}, ${z.toFixed(4)})`)
   ok(s.y > m.top, `${g.id}: the sight line rides above the receiver`)
   ok(p[1] < 0, `${g.id}: aimed, the gun sits BELOW the eye (you look over it, not through it)`)
 }
 // one silhouette per Slate, Kael's rifle its own; every gun has a model
 ok(RANGE_GUNS.every(g => modelOf(g).parts.length > 0), 'every gun on the racks has a model')
 ok(modelOf({ id: 'charred-rifle', slot: 'LONGBARREL' }) !== modelOf({ id: 'backbone', slot: 'LONGBARREL' }), "Kael's Charred Rifle is not just a Backbone")
-ok(modelOf({ id: 'charred-rifle', slot: 'LONGBARREL' }).parts.some(p => p.c === 'ember'), 'the Charred Rifle carries its lit charge seam')
+// M150 s6 LIVE: the Charred Rifle is the family's Prototype now (sealed + scorched, M150 s3: soot + stamped plates), no sigil core; the old lit
+// charge seam stays on the old model (?guns=old)
+ok(modelOf({ id: 'charred-rifle', slot: 'LONGBARREL' }).parts.some(p => p.c === 'soot') && !modelOf({ id: 'charred-rifle', slot: 'LONGBARREL' }).parts.some(p => p.c === 'core'), 'the Charred Rifle is the scorched Prototype, no core')
 
 // ── the etching (canon: lights faintly when mana runs through the gun; no free light) ──
 ok(markGlow(false, 1000, 990, 1) === 0, 'stowed: the mark is dark, whatever else is happening')

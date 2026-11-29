@@ -34,7 +34,7 @@ ok(SHAMBLER.hp === 150, `a fresh shambler is 150 hp (${SHAMBLER.hp})`)
 { const r = oneShot('lance', 'head'); ok(r.killed && r.after <= 0, `Lance HEADSHOT (M265: 209.9) drops a 150 shambler in one only because 209.9 > 150 (hp after ${r.after})`) }
 { const r = oneShot('lance', 'head', 240); ok(r.hit && !r.killed && Math.abs(r.after - (240 - 209.9)) < 1e-9, `a bigger body (a merged one, 240) takes the 209.9 and lives: hp after ${r.after} (the insta-kill rule is gone)`) }
 { const r = oneShot('lance', 'body'); ok(r.hit && !r.killed && Math.abs(r.after - (SHAMBLER.hp - 98.1)) < 1e-9, `Lance BODY shot = 98.1 (M265, was 108) (hp ${SHAMBLER.hp} -> ${r.after})`) }
-{ const r = oneShot('backbone', 'head'); ok(r.hit && !r.killed && Math.abs(r.after - (SHAMBLER.hp - BACKBONE_DAMAGE * 1.5)) < 1e-9, `M265: Backbone headshot as fired = 24 x 1.5 (row ${BACKBONE_ROW_DAMAGE}) (hp after ${r.after}; in hand, on the baked rhythm, 24 x 1.5 = 36: m245-damage.test)`) }
+{ const r = oneShot('backbone', 'head'); ok(r.hit && !r.killed && Math.abs(r.after - (SHAMBLER.hp - headOf('backbone', 22.1))) < 1e-6, `M150 s6 (Alex's stats 11-29, re-pinned): Backbone headshot as fired = 22.1 x 1.5 (row ${BACKBONE_ROW_DAMAGE}) (hp after ${r.after}; in hand, on the baked rhythm: m245-damage.test)`) }
 { const r = oneShot('charred-rifle', 'body'); ok(r.hit && Math.abs(r.after - (SHAMBLER.hp - 68.5)) < 1e-9, `Charred Rifle body shot = 68.5 (M265, was 77) (hp after ${r.after})`) }
 
 // ── (3) the M9 Grinder: bench only, full auto, slower than the Backbone, more a round, DPS inside the band ──

@@ -1,7 +1,7 @@
 // BETA M148: the Backbone's burst rhythm in the Ather (combat.ts stepTrigger) and on the range (gunplay stepGun).
 // Run: npx tsx src/app/shimmer/open/ather/burst.test.ts
 import { newCombat, stepCombat, stepTrigger, dropBurst, fire, reload, type Combat, type Terrain } from './combat'
-import { RANGE_GUNS, firedGun, HEAD_MULT, BACKBONE_DAMAGE, M195_BACKBONE_RHYTHM, RHYTHM_DIALS, burstCycle, withRhythm, holdGun, stepGun, type RangeGun, type Round } from '../shared/gunplay'
+import { RANGE_GUNS, firedGun, HEAD_MULT, headOf, BACKBONE_DAMAGE, M195_BACKBONE_RHYTHM, RHYTHM_DIALS, burstCycle, withRhythm, holdGun, stepGun, type RangeGun, type Round } from '../shared/gunplay'
 import { weaponDef } from '../../engine/weapons'
 import { dialedGun, setRhythm, setGunTune, selectGunTune, resetGunTune, defaultsFor, settleAt, SETTLE_S, GUN_DEFAULTS } from '../shared/fp-gun'
 let pass = 0; const fails: string[] = []
@@ -32,12 +32,13 @@ const rates = (g: RangeGun, d: number) => { const last = Math.ceil(g.clip / g.bu
 const BAKED = (N - 1) * M195_BACKBONE_RHYTHM.BURST_GAP + M195_BACKBONE_RHYTHM.BURST_DELAY
 for (const k of ['damage', 'crit'] as const) {
   const hand = withRhythm(bb, M195_BACKBONE_RHYTHM.BURST_GAP, M195_BACKBONE_RHYTHM.BURST_DELAY)   // the Backbone in hand (baked rhythm)
-  const b = rates(hand, hand[k]), row = rates(bb, bb[k]), r = rates(rep, rep[k]), body = 24 * (k === 'crit' ? 1.5 : 1)   // Alex's table (BETA M245): 24 body, head x 1.5
+  const b = rates(hand, hand[k]), row = rates(bb, bb[k]), r = rates(rep, rep[k]), body = k === 'crit' ? headOf('backbone', 22.1) : 22.1   // M150 s6 re-pin (Alex's stats 11-29): 22.1 body as fired (was 24), head x 1.5 to one decimal
   const hold = N * body / BAKED, sus = 28 * body / (6 * BAKED + (N - 1) * M195_BACKBONE_RHYTHM.BURST_GAP + 1.6)
   console.log(`${k}: Backbone ${b.hold.toFixed(1)} held / ${b.sus.toFixed(1)} with reloads (table ${hold.toFixed(1)} / ${sus.toFixed(1)}); old Repeater ${r.hold.toFixed(1)} / ${r.sus.toFixed(1)}`)
   ok(BACKBONE_DAMAGE === 24 && near(hand[k], body, 1e-6) && near(b.hold, hold, 1e-6) && near(row.hold, hold, 1e-6), `${k}: the Backbone held = its table, ${N} x ${body} a ${BAKED.toFixed(2)} s cycle (hand ${b.hold.toFixed(2)}, row ${row.hold.toFixed(2)} vs ${hold.toFixed(2)})`)
   ok(near(b.sus, sus, 1e-6), `${k}: the Backbone sustained (clip + reload) = its table (${b.sus.toFixed(2)} vs ${sus.toFixed(2)})`) }
-ok(near(bb.crit / bb.damage, HEAD_MULT.backbone, 1e-9), 'the head shot scales with it (M245: x HEAD_MULT, was 19/12)')
+{ const hand = withRhythm(bb, M195_BACKBONE_RHYTHM.BURST_GAP, M195_BACKBONE_RHYTHM.BURST_DELAY)   // M150 s6: headOf rounds to one decimal (22.1 x 1.5)
+  ok(Math.abs(hand.crit - hand.damage * HEAD_MULT.backbone) <= 0.05 + 1e-9, 'the head shot scales with it (M245: x HEAD_MULT, was 19/12)') }
 ok(bb.clip === 28 && bb.reloadTime === 1.6, 'M265: clip 28 (was 30), reload as it was')
 
 // hold 2.6 s = 4 whole bursts (the 5th starts at 2.88 s) = 16 rounds at every frame rate, steady (M265: was 3 s = 5 x 3)

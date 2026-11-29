@@ -16,6 +16,7 @@ data     src/app/shimmer/save-sculpt/route.ts           src/app/shimmer/open/sha
 data     src/app/shimmer/save-sculpt-baked/route.ts    src/app/shimmer/open/shared/sculpts-baked.json
 data     src/app/shimmer/save-moves/route.ts            src/app/shimmer/open/shared/move-fx.json
 data     src/app/shimmer/save-moglin-dials/route.ts     src/app/shimmer/open/shared/moglin-dials.json
+data     src/app/shimmer/save-gun-build/route.ts       src/app/shimmer/open/shared/gun-build.json
 data     src/app/shimmer/save-asset-status/route.ts     src/app/shimmer/open/shared/assets-ledger.json
 runtime  src/app/shimmer/save-anim/route.ts             public/   # M296: only READS the glb list (public/open/{spirits,manamals})
 data     src/app/shimmer/save-wilds-edit/route.ts      src/app/shimmer/world/wilds-edits.json
