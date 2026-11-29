@@ -25,7 +25,7 @@ export function goldScale(t: { tall: number; r: number }): { sx: number; sy: num
 }
 
 /** M272 shimmeroak: each modelled kind's reference size (the size its model is built at; crownOf's generic branch for both) */
-export const NODE_REF: Readonly<Record<string, { tall: number; r: number }>> = { goldwood: GOLD_REF, shimmeroak: { tall: 9, r: 2.6 }, starwillow: { tall: 7.1, r: 2.1 }, dawnwood: { tall: 11.6, r: 3.4 } }
+export const NODE_REF: Readonly<Record<string, { tall: number; r: number }>> = { goldwood: GOLD_REF, shimmeroak: { tall: 9, r: 2.6 }, starwillow: { tall: 7.1, r: 2.1 }, dawnwood: { tall: 11.6, r: 3.4 }, tensacia: { tall: 10.5, r: 3.08 } }   // tensacia: every placed node is glade-nodes nodeTree (7.5 x 1.4, 2.2 x 1.4)
 /** a tree's own scale for its kind's model (crownOf's numbers against the kind's reference; the starwillow's crown has its own law there) */
 export function nodeScale(kind: string, t: { tall: number; r: number }): { sx: number; sy: number } {
   const R = NODE_REF[kind] ?? GOLD_REF, k = (kind in NODE_REF ? kind : 'goldwood') as TreeKind
@@ -321,9 +321,92 @@ function dawnwood(): G {
   return join(parts)
 }
 
-const MAKE: Readonly<Record<string, () => G>> = { goldwood, shimmeroak, starwillow, dawnwood }
+// ── TENSACIA (locked art: /root/athernyx/assets/nodes/locked/tensacia.png; canon: emerald green bark, the Greenscale its fruit): a
+//    twisting S trunk of green bark (jade, paler on the lit side) on pale flared roots, forking into five limbs that rise and spread under
+//    an open, rounded crown of deep green leaf clumps with big single leaves standing out of its edge (the art reads leaf by leaf), and
+//    three Greenscales (green, of overlapping scales) hanging from the limbs. PRUNED: the outer clumps and the edge leaves cut back to
+//    small green buds on the limbs, a pale cut face at each limb end, a smaller green heart left on top; the Greenscales still hang.
+//    Still green, still alive. Placed by hand only (a World Builder node, no zone grows it: a cove of a few): ONE model out to the fog, <= 600.
+//    Not a Prismspine (the Sadlands decor tree: rainbow, cactus-like): one green, round leaf, a real trunk.
+const T_BARK = '#3f8a62', T_BARK_PALE = '#a3d2b0', T_BARK_DEEP = '#22553a', T_ROOT = '#b3ad84', T_CUT = '#e6efc4'
+const T_DARK = '#2a6414', T_MID = '#4fa82e', T_PALE = '#9edc5c', T_LEAF = '#8fd65a', T_SCALE = '#3c8f22', T_SCALE_PALE = '#86c84a'
+const T_FORK: V = [0.15, 5.0, 0.05]
+/** five limbs: fork -> mid -> tip (the cut point), rising and spreading (the art's open crown on bare limbs) */
+const T_LIMBS: { mid: V; tip: V }[] = [0, 1, 2, 3, 4].map(i => {
+  const a = i / 5 * Math.PI * 2 + 0.4 + (i % 2) * 0.2, c = Math.cos(a), s = Math.sin(a), R = 2.55 + (i % 3) * 0.2, h = 7.7 + ((i * 2) % 3) * 0.3
+  return { mid: [T_FORK[0] + c * R * 0.4, 5.0 + (h - 5.0) * 0.55, T_FORK[2] + s * R * 0.4] as V, tip: [T_FORK[0] + c * R, h, T_FORK[2] + s * R] as V }
+})
+/** a big single leaf: a diamond folded along its midrib, faced both ways (4 tris), base at `at`, pointing along `dir` */
+function leafCard(r: () => number, at: V, dir: THREE.Vector3, len: number, wid: number, hex: string): G {
+  const d = dir.clone().normalize(), side = new THREE.Vector3().crossVectors(d, UP); if (side.lengthSq() < 1e-4) side.set(1, 0, 0); side.normalize()
+  const up = new THREE.Vector3().crossVectors(side, d).normalize(), A = new THREE.Vector3(...at), tip = A.clone().addScaledVector(d, len)
+  const mid = A.clone().addScaledVector(d, len * 0.45).addScaledVector(up, -wid * 0.25), L = mid.clone().addScaledVector(side, wid / 2), R2 = mid.clone().addScaledVector(side, -wid / 2)
+  const p = [A, L, tip, A, tip, R2, A, tip, L, A, R2, tip].flatMap(v => [v.x, v.y, v.z])
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3))
+  return paint(g, (_c, n) => col(hex).multiplyScalar(0.8 + Math.max(0, n.dot(LIGHT)) * 0.35 + r() * 0.08))
+}
+function tensacia(): G {
+  const r = rng(19767 + 5)
+  // green bark with long twisting grooves (the art's spiralled trunk), paler on the lit side
+  const bark = (g: G) => paint(g, (c, n) => { const t = Math.max(0, Math.min(1, 0.4 + n.dot(LIGHT) * 0.6)), groove = 0.5 + 0.5 * Math.sin(Math.atan2(c.z, c.x) * 3 - c.y * 1.3)
+    return col(T_BARK_DEEP).lerp(col(T_BARK), 0.4 + groove * 0.6).lerp(col(T_BARK_PALE), t * groove * 0.6).multiplyScalar(0.93 + r() * 0.14) })
+  const parts: G[] = []
+  // the trunk: an S twist in three lengths up to the fork (its foot as wide as the walker's bump box, forestry TRUNK.tensacia)
+  const trunk: V[] = [[0, -0.3, 0], [0.22, 1.05, 0.08], [0.2, 2.25, 0.04], [-0.12, 3.6, -0.08], T_FORK]
+  const tr = [1.0, 0.7, 0.56, 0.46, 0.36]
+  for (let i = 0; i < 4; i++) parts.push(piece(bark(limb(trunk[i], trunk[i + 1], tr[i], tr[i + 1] * 1.04, 7))))
+  // roots: six pale flared cones splayed out from the foot (the art's root skirt, sandy under the green)
+  const root = (g: G) => paint(g, (_c, n) => col(T_ROOT).lerp(col(T_BARK_PALE), Math.max(0, n.dot(LIGHT)) * 0.3).multiplyScalar(0.9 + r() * 0.14))
+  for (let k = 0; k < 6; k++) {
+    const a = k / 6 * Math.PI * 2 + 0.25 + r() * 0.4, l = 2.5 + r() * 0.5
+    parts.push(piece(root(new THREE.ConeGeometry(0.5 + r() * 0.1, l, 5, 1, true).rotateZ(Math.PI / 2 + 0.22).translate(-l / 2 + 0.8, 0.42, 0).rotateY(a))))
+  }
+  const cap = new THREE.Vector3()
+  for (const L of T_LIMBS) {
+    parts.push(piece(bark(limb(T_FORK, L.mid, 0.27, 0.18, 4))), piece(bark(limb(L.mid, L.tip, 0.18, 0.11, 4))))
+    // the cut face: a pale five-sided disc square to the limb end (a point inside its clump when full)
+    const d = new THREE.Vector3(...L.tip).sub(new THREE.Vector3(...L.mid)).normalize()
+    cap.set(...L.tip).addScaledVector(d, 0.03)
+    const disc = paint(new THREE.CircleGeometry(0.14, 5).rotateX(-Math.PI / 2), () => col(T_CUT).multiplyScalar(0.95 + r() * 0.08))
+    disc.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, d)).translate(cap.x, cap.y, cap.z)
+    parts.push(piece(disc, about([cap.x, cap.y, cap.z], 0.001), I))
+  }
+  // three Greenscales hanging under the mid limbs on short stalks: green, of overlapping scales (rings of pale and deep); a prune leaves them
+  for (const i of [0, 2, 3]) {
+    const L = T_LIMBS[i], at: V = [L.mid[0] + (L.tip[0] - L.mid[0]) * 0.3, L.mid[1] + (L.tip[1] - L.mid[1]) * 0.3 - 0.75, L.mid[2] + (L.tip[2] - L.mid[2]) * 0.3]
+    parts.push(piece(bark(limb([at[0], at[1] + 0.75, at[2]], [at[0], at[1] + 0.25, at[2]], 0.03, 0.03, 3))))
+    parts.push(piece(paint(new THREE.OctahedronGeometry(0.3, 0).scale(1, 1.35, 1).translate(...at), c => col(T_SCALE).lerp(col(T_SCALE_PALE), 0.5 + 0.5 * Math.sin((c.y - at[1]) * 14)).multiplyScalar(0.94 + r() * 0.1))))
+  }
+  const leaf = shade(r, T_DARK, T_MID, T_PALE)
+  // the heart (over the fork): three clumps that shrink and settle when pruned
+  const heart: { at: V; r: number }[] = [{ at: [0.2, 10.6, 0.05], r: 1.7 }, { at: [-0.65, 8.95, -0.5], r: 1.35 }, { at: [0.8, 8.9, 0.55], r: 1.35 }]
+  for (const h of heart) parts.push(piece(paint(lump(r, h.r, 0.13, 0.82).translate(...h.at), leaf), I, about(h.at, 0.72, [-h.at[0] * 0.3, -1.3, -h.at[2] * 0.3])))
+  // the outer clumps at the limb tips: cut back to small buds on the limb, short of the cut face
+  for (const L of T_LIMBS) {
+    const at: V = [L.tip[0] * 1.12, L.tip[1] + 0.35, L.tip[2] * 1.12]
+    const bud: V = [T_FORK[0] + (L.tip[0] - T_FORK[0]) * 0.74, T_FORK[1] + (L.tip[1] - T_FORK[1]) * 0.8 + 0.22, T_FORK[2] + (L.tip[2] - T_FORK[2]) * 0.74]
+    parts.push(piece(paint(lump(r, 1.3 + r() * 0.15, 0.14, 0.82).translate(...at), leaf), I, about(at, 0.26, [bud[0] - at[0], bud[1] - at[1], bud[2] - at[2]])))
+  }
+  // the upper ring between the tips: folded into the heart
+  for (let i = 0; i < 4; i++) {
+    const a = i / 4 * Math.PI * 2 + 0.9, at: V = [Math.cos(a) * 1.85 + 0.15, 9.95 + (i % 2) * 0.3, Math.sin(a) * 1.85]
+    parts.push(piece(paint(lump(r, 1.2, 0.14, 0.82).translate(...at), leaf), I, about(at, 0.16, [-at[0] * 0.6, -1.5, -at[2] * 0.6])))
+  }
+  // big single leaves standing out of the crown's edge (the art's leaf-by-leaf read): drawn in to buds on the limbs when pruned
+  for (let i = 0; i < 22; i++) {
+    const a = i / 22 * Math.PI * 2 + r() * 0.2, el = -0.35 + ((i * 5) % 7) / 7 * 1.15, rr = 3.6 - Math.max(0, el) * 1.2
+    const at: V = [Math.cos(a) * rr * Math.cos(el) + 0.15, 9.0 + Math.sin(el) * 2.3, Math.sin(a) * rr * Math.cos(el)]
+    const dir = new THREE.Vector3(Math.cos(a), 0.35 + el * 0.6, Math.sin(a))
+    const L = T_LIMBS[Math.round((((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - 0.4) / (Math.PI * 2) * 5 + 5) % 5]
+    const bud: V = [T_FORK[0] + (L.tip[0] - T_FORK[0]) * 0.7, T_FORK[1] + (L.tip[1] - T_FORK[1]) * 0.75 + 0.3, T_FORK[2] + (L.tip[2] - T_FORK[2]) * 0.7]
+    parts.push(piece(leafCard(r, at, dir, 1.35 + r() * 0.35, 0.9, i % 3 ? T_LEAF : T_MID), I, about(at, 0.2, [bud[0] - at[0], bud[1] - at[1], bud[2] - at[2]])))
+  }
+  return join(parts)
+}
+
+const MAKE: Readonly<Record<string, () => G>> = { goldwood, shimmeroak, starwillow, dawnwood, tensacia }
 /** the limbs (one cut face each) per modelled kind (tests) */
-export const NODE_LIMBS: Readonly<Record<string, number>> = { goldwood: G_LIMBS.length, shimmeroak: S_LIMBS.length, starwillow: W_LIMBS.length, dawnwood: D_LIMBS.length }
+export const NODE_LIMBS: Readonly<Record<string, number>> = { goldwood: G_LIMBS.length, shimmeroak: S_LIMBS.length, starwillow: W_LIMBS.length, dawnwood: D_LIMBS.length, tensacia: T_LIMBS.length }
 /** the tree kinds drawn as a model (the others still draw wilds-scene's trunk + crown) */
 export const NODE_TREE_MODELS = Object.keys(MAKE)
 export const hasNodeModel = (kind: string) => kind in MAKE

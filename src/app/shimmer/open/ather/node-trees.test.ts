@@ -3,12 +3,12 @@ import { readFileSync } from 'fs'
 import * as THREE from 'three'
 import { NODE_TREE_MODELS, nodeTreeBuild, nodeTreeGeometry, nodeTreeMaterial, depOf, CUT_MS, REGROW_MS, goldScale, GOLD_REF, hasNodeModel, NODE_REF, NODE_LIMBS, nodeScale, nearROf, FAR_WIDEN, parseTreeNear } from './node-trees'
 import type { TreeKind } from './forestry'
-import { crownOf } from './forestry'
+import { crownOf, TREE_KINDS, TRUNK } from './forestry'
 import { TREE_DIAL } from './gather-dials'
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
 
-ok(NODE_TREE_MODELS.join() === 'goldwood,shimmeroak,starwillow,dawnwood' && hasNodeModel('goldwood') && hasNodeModel('shimmeroak') && hasNodeModel('starwillow') && hasNodeModel('dawnwood') && !hasNodeModel('tensacia'), `built: ${NODE_TREE_MODELS.join(', ')} (the rest still draw trunk + crown)`)
+ok(NODE_TREE_MODELS.join() === 'goldwood,shimmeroak,starwillow,dawnwood,tensacia' && TREE_KINDS.every(k => hasNodeModel(k)) && !hasNodeModel('aqual'), `built: ${NODE_TREE_MODELS.join(', ')} (the rest still draw trunk + crown)`)
 const box = (a: THREE.BufferAttribute) => new THREE.Box3().setFromBufferAttribute(a)
 const lum = (r: number, g: number, b: number) => 0.2126 * r + 0.7152 * g + 0.0722 * b
 for (const kind of NODE_TREE_MODELS) {
@@ -101,6 +101,33 @@ for (const kind of NODE_TREE_MODELS) { const a = nodeScale(kind, NODE_REF[kind])
     const ar = (A: THREE.BufferAttribute) => new THREE.Triangle(new THREE.Vector3().fromBufferAttribute(A, i), new THREE.Vector3().fromBufferAttribute(A, i + 1), new THREE.Vector3().fromBufferAttribute(A, i + 2)).getArea(); lf += ar(pos); lc += ar(cut) }
   ok(lc < lf * 0.3 && lc > lf * 0.08, `dawnwood: pruned keeps ${(100 * lc / lf).toFixed(0)}% of its leaf (8..30%: a smaller heart + buds, never bare)`)
   ok(colr.count === pos.count && dh < gh - 0.03, `dawnwood: leaf warmer than goldwood's (green/red ${dh.toFixed(3)} < ${gh.toFixed(3)})`) }
+// TENSACIA: placed by hand only (a World Builder node, no zone grows it), so ONE model out to the fog; canon emerald green bark (not the
+// goldwood's grey-brown); a foot as wide as the walker's bump box; three Greenscales hanging in both states; a GREEN crown (greener than the
+// yellow-green shimmeroak) of one hue (never a rainbow: the Prismspine is the Sadlands' rainbow decor tree, must not read alike)
+{ ok(nearROf('tensacia') === undefined, 'tensacia: one model out to the fog (placed by hand: a cove of a few)')
+  const g = nodeTreeBuild('tensacia'), pos = g.getAttribute('position') as THREE.BufferAttribute, cut = g.getAttribute('aCut') as THREE.BufferAttribute, colr = g.getAttribute('color') as THREE.BufferAttribute
+  // bark = the trunk band 1.2..4.4 m within 0.9 m of the axis (no leaf, no fruit there): green-dominant, a mid jade not black
+  let bN = 0, bG = 0, footR = 0; const sec = new Array(6).fill(0)
+  for (let i = 0; i < pos.count; i++) { const y = pos.getY(i), d = Math.hypot(pos.getX(i), pos.getZ(i))
+    if (y > 1.2 && y < 4.4 && d < 0.9) { bN++; const R = colr.getX(i), G2 = colr.getY(i), B = colr.getZ(i); if (G2 > R * 1.6 && G2 > B * 1.2 && G2 > 0.05) bG++ }
+    if (y < 0 && d < 1.6) { const k = Math.floor(((Math.atan2(pos.getZ(i), pos.getX(i)) / (2 * Math.PI)) + 1) * 6) % 6; sec[k] = Math.max(sec[k], d) } }
+  footR = Math.min(...sec)   // the trunk foot ring (below the root skirt, which starts over the ground), its narrowest side
+  ok(bN > 0 && bG / bN > 0.8, `tensacia: emerald green bark (${bG}/${bN} trunk vertices green-dominant)`)
+  ok(footR >= TRUNK.tensacia && footR < TRUNK.tensacia * 2, `tensacia: trunk foot ${footR.toFixed(2)} m out (>= the walker box ${TRUNK.tensacia}, so the bump lines up with the drawn trunk)`)
+  // Greenscales: the octahedron fruit, green, hanging under the limbs; a prune leaves them (they do not move)
+  let fruitF = 0, fruitStill = 0
+  for (let i = 0; i < pos.count; i += 3) { const y = pos.getY(i); if (y < 5.2 || y > 6.9) continue
+    const R = colr.getX(i), G2 = colr.getY(i), B = colr.getZ(i); if (!(G2 > R * 1.5 && G2 > B * 2.5)) continue
+    const d = Math.hypot(pos.getX(i), pos.getZ(i)); if (d < 0.6) continue
+    fruitF++; if (Math.abs(pos.getY(i) - cut.getY(i)) < 1e-6 && Math.abs(pos.getX(i) - cut.getX(i)) < 1e-6) fruitStill++ }
+  ok(fruitF >= 24 && fruitStill === fruitF, `tensacia: the Greenscales hang under the limbs (${fruitF} fruit faces, ${fruitStill} still when pruned)`)
+  // crown hue: green/red over the leaf (upper, leaf-coloured faces) greener than the shimmeroak's, and one green (spread of hue small)
+  const hues = (gg: THREE.BufferGeometry) => { const p = gg.getAttribute('position') as THREE.BufferAttribute, c = gg.getAttribute('color') as THREE.BufferAttribute, h: number[] = []
+    for (let i = 0; i < p.count; i++) { if (p.getY(i) < 6) continue; const R = c.getX(i), G2 = c.getY(i), B = c.getZ(i); if (R > B * 2 && G2 > B * 1.5) h.push(Math.atan2(G2 - R, G2 - B)) } return h }
+  const th = hues(g), sh = hues(nodeTreeBuild('shimmeroak')), mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length
+  ok(th.length > 200 && mean(th) > mean(sh) + 0.15, `tensacia: crown greener than the shimmeroak's (hue ${mean(th).toFixed(2)} vs ${mean(sh).toFixed(2)})`)
+  const spread = Math.max(...th) - Math.min(...th)
+  ok(spread < 0.9, `tensacia: one green crown, no rainbow (leaf hue spread ${spread.toFixed(2)} rad; the Prismspine is the rainbow one)`) }
 { const n = nearROf('shimmeroak'); ok(n !== undefined && n >= 60 && n <= 100 && nearROf('goldwood') === undefined && FAR_WIDEN > 1.2 && FAR_WIDEN < 1.7, `shimmeroak near radius ${n} m (60..100), goldwood all-model, far crown widened x${FAR_WIDEN}`) }
 
 // the two states over time
