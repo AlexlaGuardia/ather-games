@@ -67,28 +67,37 @@ def recolour_eyes(rim, iris):
     for a, b in (('(26, 70, 96)', rim), ('(70, 150, 190)', iris)): assert a in src, a; src = src.replace(a, str(tuple(b)))
     S._eyes_src = src; exec(compile(src, 'lep_eyes', 'exec'), S.__dict__)
 EXTRA_CLS, EXTRA_PAL = [], []
+# 11-29 FIX + Magii's re-lock (winged + horned crosses): the grown head + the wings for all four (head_grown.py)
+import head_grown as HG
+_tw, _twc = HG.apply(F, S, FORM); EXTRA_CLS.append(_tw); EXTRA_PAL.append(_twc)
+WINGS = HG.wings(FORM)
 
 if FORM == 'lepnithar':
     set_body((.165, .135, .240), (.152, .132, .125), (.076, .108, .096), .064, (.062, .048, .042), (.048, .042), (.046, .034, .050), gem=(.046, .030))
-    F.MANE = F.MANE + [((x * .045, .700, -.020), (x * .150, .560, -.120), .066, .022) for x in (1, -1)] + [((x * .050, .600, -.100), (x * .150, .440, -.170), .062, .020) for x in (1, -1)] \
-        + [((x * .040, .500, -.130), (x * .130, .360, -.150), .056, .018) for x in (1, -1)]
+    F.MANE = F.MANE + [((x * .040, .780, -.060), (x * .140, .640, -.120), .060, .020) for x in (1, -1)] + [((x * .045, .660, -.090), (x * .150, .520, -.150), .060, .018) for x in (1, -1)] \
+        + [((x * .040, .540, -.110), (x * .130, .400, -.150), .054, .016) for x in (1, -1)]
+    RUFF = S.C8('#eef4ee')                                                                   # art #121: the white ruff down her throat + chest
+    EXTRA_CLS.append(lambda V: np.where((V[:, 2] > -.02) & (V[:, 1] > .26) & (V[:, 1] < .62), np.clip(.105 - np.linalg.norm((np.c_[np.abs(V[:, 0]), V[:, 1:]] - V3(0, .44, .10)) * V3(1.1, .55, 1), axis=1), -.05, .05) * .3, -.05))
+    EXTRA_PAL.append(RUFF)
     F.TR = [.060, .080, .086, .072, .036]
     for k in range(7):                                                                       # a crown of drops over her head
-        a = np.pi * (.15 + .7 * k / 6); drop((np.cos(a) * .17, .86 + np.sin(a) * .09, .06 + .02 * np.sin(a)), .020, WATER if k % 2 else FOAM, 'head')
+        a = np.pi * (.15 + .7 * k / 6); drop((np.cos(a) * .22, 1.00 + np.sin(a) * .10, .02 + .02 * np.sin(a)), .020, WATER if k % 2 else FOAM, 'head')
     ring((0, .42, -.06), .20, .010, WATER, 'chest'); ring((0, .44, -.06), .175, .006, FOAM, 'chest')
 elif FORM == 'maraya':
     set_body((.118, .112, .228), (.118, .112, .108), (.058, .094, .084), .050, (.044, .034, .030), (.034, .030), (.035, .029, .039))
-    F.MANE = [((0, .715, -.020), (.070, .520, -.170), .062, .020), ((0, .650, -.090), (.075, .440, -.220), .060, .018), ((0, .570, -.125), (.070, .380, -.240), .056, .016),
-              ((0, .490, -.155), (.060, .340, -.250), .050, .014), ((.030, .700, .000), (.110, .520, -.060), .050, .016)]
+    F.MANE = [((0, .800, -.060), (.080, .600, -.190), .054, .018), ((0, .700, -.085), (.085, .500, -.230), .056, .016), ((0, .600, -.100), (.075, .420, -.250), .054, .014),
+              ((0, .500, -.120), (.060, .360, -.260), .048, .012)]
+    # art #122: a WHITE dancer with an ice-blue mane + wings (her coat, head, muzzle, mane; HEADC is also the lid colour the rig finds)
+    S.CREAM, S.HEADC, S.BELLY, S.BILLC = map(S.C8, ('#e6f2f8', '#eef6fb', '#f6fbff', '#f4f9fc')); S.PAL[0], S.PAL[1], S.PAL[3], S.PAL[4], S.PAL[5] = S.BELLY, S.HEADC, S.HEADC, S.BILLC, S.C8('#94cdec')
+    S.PAL[7] = S.C8('#7ea8c8')
     F.TP = [V3(0, .400, -.370), V3(0, .450, -.440), V3(0, .430, -.540), V3(0, .350, -.610), V3(0, .260, -.620)]; F.TR = [.052, .078, .090, .080, .040]
-    for k in range(5): drop((.14 * np.cos(k * 1.3), .86 + .05 * k % .12, .10 * np.sin(k * 1.3)), .018, FOAM if k % 2 else WATER, 'head')
+    for k in range(5): drop((.20 * np.cos(k * 1.3), 1.02 + .05 * k % .12, .12 * np.sin(k * 1.3)), .018, FOAM if k % 2 else WATER, 'head')
     t = np.linspace(0, 1, 60); Q = np.c_[np.cos(t * 3.4 * np.pi) * (.20 + .04 * t), .30 + .26 * t, -.17 + np.sin(t * 3.4 * np.pi) * (.26 + .04 * t)]   # a water ribbon spiralling up round her
     tube(Q, .006, .013, WATER, 'hips', 6)
 elif FORM == 'lepnivex':
     set_body((.120, .110, .238), (.120, .110, .108), (.058, .092, .082), .048, (.042, .032, .028), (.032, .028), (.034, .028, .038))
-    F.MANE = [((0, .715, -.020), (.050, .690, -.280), .062, .016), ((0, .650, -.090), (.060, .620, -.320), .060, .014), ((0, .570, -.125), (.055, .540, -.330), .056, .014),
-              ((0, .490, -.155), (.045, .470, -.320), .050, .012)]
-    F.HORN = ((0, .700, .150), (0, .880, .330))
+    F.MANE = [((0, .800, -.060), (.050, .760, -.300), .052, .014), ((0, .720, -.085), (.060, .680, -.330), .056, .014), ((0, .630, -.095), (.055, .590, -.340), .054, .012),
+              ((0, .540, -.110), (.045, .510, -.330), .048, .012)]
     F.TP = [V3(0, .400, -.370), V3(0, .440, -.450), V3(0, .450, -.540), V3(0, .430, -.630), V3(0, .400, -.690)]; F.TR = [.048, .062, .066, .052, .022]
     for x in (1, -1):                                                                        # speed streaks along her flanks, swept back
         for k in range(3):
@@ -96,12 +105,7 @@ elif FORM == 'lepnivex':
     for k in range(6): sphere((rng.normal(0, .05), .40 + rng.uniform(0, .08), -.72 - .05 * k), .020 - .002 * k, FOAM if k % 2 else WATER, 'tail')
 elif FORM == 'lepnixeth':
     set_body((.124, .118, .226), (.122, .114, .108), (.060, .096, .084), .050, (.044, .034, .030), (.034, .030), (.036, .030, .040), gem=(.040, .026))
-    def ears(M):                                                                             # taller, finer ears
-        d = ell(M, S.EC + S.ER @ V3(0, .025, 0), (.054, .145, .028), S.ER)
-        return ss(d, -ell(M, S.EC + S.ER @ V3(0, .035, .020), (.034, .112, .016), S.ER), .007)
-    S.ears = ears
-    F.HORN = ((0, .700, .140), (0, .935, .205))
-    F.MANE = F.MANE + [((x * .060, .640, .020), (x * .080, .330, .080), .050, .014) for x in (1, -1)] + [((x * .070, .600, -.040), (x * .100, .300, -.010), .048, .012) for x in (1, -1)]
+    F.MANE = F.MANE + [((x * .050, .740, -.030), (x * .075, .420, .060), .044, .012) for x in (1, -1)] + [((x * .060, .700, -.070), (x * .095, .380, -.010), .044, .010) for x in (1, -1)]
     STRIPE = S.C8('#4cb4bc')
     def stripes(V):
         M = np.c_[np.abs(V[:, 0]), V[:, 1:]]; X, Y, Z = M.T
@@ -110,10 +114,10 @@ elif FORM == 'lepnixeth':
     recolour_eyes((150, 220, 228), (214, 250, 250))
     for x, y, z in ((.30, .70, .05), (-.28, .78, -.05), (.26, .52, -.25), (-.30, .55, -.22), (.20, .88, -.10), (-.18, .95, .02)):
         drop((x, y, z), .022, WATER, 'chest')
-    ring((0, .80, -.02), .16, .006, FOAM, 'head', axis='z')
+    ring((0, .90, -.20), .17, .006, FOAM, 'head', axis='z')
 else: raise SystemExit('form? lepnithar | maraya | lepnivex | lepnixeth')
 
-S.BOUNDS = (V3(-.36, -.033, -.78), V3(.36, 1.0, .42))                               # her longer tails / horns fit
+S.BOUNDS = (V3(-.36, -.033, -.78), V3(.36, 1.22, .42))                               # her longer tails / horns fit
 if EXTRA_CLS:
     _cls = S.classes
     S.classes = lambda V: _cls(V) + [f(V) for f in EXTRA_CLS]; S.PAL = S.PAL + EXTRA_PAL
@@ -124,6 +128,7 @@ def glb_with_aura(path, parts):
         V.append(P); Fs.append(f + o); Cc.append(np.c_[np.broadcast_to(np.round(255 * (np.array(col, float) / 255.) ** 2.2), (len(P), 3)), np.full(len(P), 255)]); bones.append([len(P), bone]); o += len(P)
     V, Fs, Cc = np.vstack(V), np.vstack(Fs), np.vstack(Cc); print('aura tris', len(Fs), 'verts', len(V), 'lowest', V[:, 1].min().round(3))
     json.dump(bones, open(path.replace('.glb', '-aura.json'), 'w'))
-    return _glb(path, dict(parts, aura=(V, Fs, Cc, normals(V, Fs))))
+    wV, wF, wC = WINGS; print('wing tris', len(wF), 'verts', len(wV), 'lowest', wV[:, 1].min().round(3), 'span', np.ptp(wV[:, 0]).round(3))
+    return _glb(path, dict(parts, aura=(V, Fs, Cc, normals(V, Fs)), wings=(wV, wF, wC, normals(wV, wF))))
 S.glb = glb_with_aura
-if __name__ == '__main__': C.build(S, sys.argv[2], 10000)
+if __name__ == '__main__': C.build(S, sys.argv[2], 7200 if FORM == 'lepnixeth' else 8400)   # 8400 (was 10000): room under the 9.8k vertex budget for the wings (Lepnixeth's wave stripes split more verts: 7200)

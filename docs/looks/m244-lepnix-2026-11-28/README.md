@@ -30,6 +30,20 @@ In game: `spirit-models.ts` LEPNIX_AWAKENED (h = BASE_PREVIEW.rabbit.h x LEPNIX_
 2. No baked springs (mane / tail) yet: the 11-28 quality standard's head/blade springs are not on the foal rig.
 Player-facing text: none added (names from canon).
 
+## 11-29 FIX: the head + wings (Alex 11-28 "the head is too weird looking.. none even have wings"; Magii's winged re-lock, art #121-124 redrawn 11-29 02:16 UTC)
+What was weird (prod gallery, before): every form wore the BASE LEPARA RABBIT HEAD, a ball 0.41 glb across the brow on a 0.30 trunk, a flat
+manatee snout with pink pads + rabbit blush, eyes on the far sides of the ball, small ears set out sideways, a stub horn low on the brow,
+no neck. `tools/head_grown.py` (applied in sculpt_lepnixaw before each form's body edits) gives all four the re-locked art's head: a
+grown horse head on a tall neck (head 0.21 glb wide), a long muzzle to a soft nose (the base nose + mouth re-aimed at it), almond eyes on
+the sides, TALL rabbit ears with pink insides, a spiral horn off the brow (a twist band), the mane down the crest + a forelock. Lepnithar
+gets the art's white throat ruff, Maraya a white coat with an ice-blue mane. WINGS: a feathered pair per form (`HG.wings`: a wing arm +
+primaries fanning from back-and-out to the tip + a covert row), a 'wings' node folded into the BODY mesh at rig time on the CHEST bone (the
+game draws body / eyes / glow only), so they ride her rear / trot / lie. Lepnithar big dark-blue war wings, Maraya pale, Lepnivex swept
+back LOW, Lepnixeth widest + palest. Body tris 8400 (Lepnixeth 7200) keeps body + wings under 9.8k verts.
+Still TO DO from the re-lock: the BODIES (Lepnithar a rearing heavy war-steed, Maraya a one-hoof dancer, Lepnivex a low racer, Lepnixeth
+tall + long-legged) need the foal leg joints moved in rig_lep FOAL; wings are static (no flap bone: the rig stays 20 bones); Maraya's eyes
+are open (art: closed); Lepnixeth's wings are not glassy (a body colour, not energy).
+
 ## Rebuild
 ```
 cd tools; P=/tmp/vulnyx-spike/venv/bin/python
