@@ -89,11 +89,14 @@ try {
   const AT = await p.evaluate(() => (window as unknown as W).__sculpt.shoeAt)
   const vi = (r: number, k: number) => 1 + (r - 1) * 48 + k
   const loc = (a: number[], i: number): V3 => [a[i * 3], a[i * 3 + 1], a[i * 3 + 2]]
+  // aim INSIDE a triangle next to the vertex (ring r, seg k), never exactly at a vertex: a ray through a shared vertex can slip
+  // between its triangles (Moller-Trumbore edge precision) and report the far side
+  const aim = (a: number[], r: number, k: number): V3 => { const q = [loc(a, vi(r, k)), loc(a, vi(r + 1, k)), loc(a, vi(r + 1, k + 1))]; return [0, 1, 2].map(c => (q[0][c] + q[1][c] + q[2][c]) / 3) as V3 }
   const leftW = (v: V3): V3 => [v[0] + AT[0], v[1] + AT[1], v[2] + AT[2]], rightW = (v: V3): V3 => [-v[0] - AT[0], v[1] + AT[1], v[2] + AT[2]]
   await setRange('[data-sculpt-strength]', '1'); await setRange('[data-sculpt-radius]', '0.1'); await sleep(200)
   // LEFT shoe, upper front-outer side
   const jL = vi(10, 4), vL = loc(sh0, jL)
-  const [lx, ly] = await screenOf(leftW(vL))
+  const [lx, ly] = await screenOf(leftW(aim(sh0, 10, 4)))
   const hl = await hitAt(lx, ly)
   ok(!!hl && Math.hypot(hl.p[0] - vL[0], hl.p[1] - vL[1], hl.p[2] - vL[2]) < 0.03, `a click on the left shoe lands in the shoe's space at the vertex (${hl?.p.map(v => v.toFixed(3))})`)
   for (let k = 0; k < 3; k++) await click(lx, ly)
@@ -102,14 +105,14 @@ try {
   ok(r1 > r0 + 0.01, `brushing (pull) the left shoe pushes the one shape out (${r0.toFixed(3)} -> ${r1.toFixed(3)})`)
   ok(same(await posOf('torso'), t0) && same(await posOf('scarf'), sc0) && same(await posOf('belt'), b0), 'brushing the shoes leaves every torso + scarf + belt vertex bit-identical')
   // the right shoe draws the same vertices mirrored: a click on the right shoe at the stroke's mirror lands on the SCULPTED surface
-  const [mx, my] = await screenOf(rightW(loc(sh1, jL)))
+  const [mx, my] = await screenOf(rightW(aim(sh1, 10, 4)))
   const hm = await hitAt(mx, my)
   ok(!!hm && Math.hypot(hm.p[0] - sh1[jL * 3], hm.p[1] - sh1[jL * 3 + 1], hm.p[2] - sh1[jL * 3 + 2]) < 0.03 && hm.pw[0] < 0,
     `the RIGHT shoe shows the stroke mirrored: its surface at the mirror spot is the sculpted one (world x ${hm?.pw[0].toFixed(3)}, local ${hm?.p.map(v => v.toFixed(3))})`)
   await shot('b-left-shoe-brushed')
   // a stroke on the RIGHT shoe edits the same one shape (in its own space)
   const jR = vi(12, 44), vR = loc(sh1, jR)   // segment 44 = the -x side of the shape = the right shoe's outer side
-  const [rx, ry] = await screenOf(rightW(vR))
+  const [rx, ry] = await screenOf(rightW(aim(sh1, 12, 44)))
   const hr = await hitAt(rx, ry)
   ok(!!hr && hr.pw[0] < 0 && Math.hypot(hr.p[0] - vR[0], hr.p[1] - vR[1], hr.p[2] - vR[2]) < 0.03, `a click on the RIGHT shoe is taken into the shoe's space through the mirror (${hr?.p.map(v => v.toFixed(3))})`)
   for (let k = 0; k < 3; k++) await click(rx, ry)
@@ -142,7 +145,12 @@ try {
   const tv = loc(t0, 1 + 40 * 96 + 8)
   const [tx, ty] = await screenOf(tv); await click(tx, ty)
   await tap('[data-sculpt="save"]'); await sleep(1500)
-  for (const pc of ['scarf', 'belt']) { await tap(`[data-sculpt-piece="${pc}"]`); await tap('[data-sculpt="save"]'); await sleep(1500) }
+  await tap('[data-sculpt-piece="scarf"]'); await tap('[data-sculpt="save"]'); await sleep(1500)
+  // the belt conformed to a near-plain check torso IS its base (nothing to save): give it a stroke first, like a real sculpt
+  await tap('[data-sculpt-piece="belt"]')
+  const bp = await posOf('belt'), bv: V3 = [(bp[(88 * 16) * 3] + bp[(89 * 16 + 1) * 3]) / 2, (bp[(88 * 16) * 3 + 1] + bp[(89 * 16 + 1) * 3 + 1]) / 2, (bp[(88 * 16) * 3 + 2] + bp[(89 * 16 + 1) * 3 + 2]) / 2]
+  const [bx, by] = await screenOf(bv); await click(bx, by); await click(bx, by)
+  await tap('[data-sculpt="save"]'); await sleep(1500)
   const f1 = await getFile(p)
   ok(KEYS.every(k => (f1.sculpts?.[`zz-check-${k}`]?.offsets?.length ?? 0) > 0) && f1.sculpts?.['zz-check-shoes']?.base === f1.bases?.shoes,
     `GET: check torso / scarf / belt / shoes saved, the shoes on their own base (${KEYS.map(k => f1.sculpts?.[`zz-check-${k}`]?.offsets?.length).join(' / ')})`)
