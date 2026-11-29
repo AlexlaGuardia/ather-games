@@ -51,6 +51,7 @@ import { ACTIONS, oneShot } from '../shared/fp-actions'
 import { FpGun, ScopeRing, fpGunAds, ADS_TIGHT, type FpGunApi } from '../shared/fp-gun'
 import { RANGE_GUNS } from '../shared/gunplay'
 import { ThirdPersonBody, dollAction, pullBack, newDrive, THIRD } from '../shared/third-person'
+import { clipForLocal } from '../shared/keeper-clips'   // BETA M295: the doll's placeholder clips (the peers play the same)
 import { Vector3, type Camera, type Scene, type WebGLRenderer } from 'three'
 import { VoxelDayNight } from '../shared/day-night'
 import { terrainWorld } from '../terrain-world'
@@ -1111,6 +1112,9 @@ function AtherSliceGame() {
       }
       // the doll: where the keeper stands, facing where the camera looks (the doll faces +z, the lens looks down -z)
       const d = dollDrive.current, a = dollAction({ speed, airborne: lc.airborne, working, castAgoMs: now - handsCastAt.current, gun: stanceRef.current.kind === 'weapon' })
+      const ch = chudRef.current, c = clipForLocal({ speed, airborne: lc.airborne, vy: lc.vy, working, castAgoMs: now - handsCastAt.current, hurtAgoS: ch ? now / 1000 - ch.hurtAt : Infinity,
+        gun: stanceRef.current.kind === 'weapon', walkAt: 0.3, runAt: THIRD.RUN_AT, walkSpeed: THIRD.WALK, runSpeed: THIRD.RUN })
+      d.clip = c.id; d.clipRate = c.rate   // M295
       d.action = a.action; d.rate = a.rate; d.x = lc.px; d.y = lc.py; d.z = lc.pz; d.yaw = yaw + Math.PI; d.visible = third || isBuilding()
       if (third && camRef.current) pullBack(camRef.current, heightRef.current, lc.py)
       const tc = chanRef.current, hand = third ? d.handR : handsApi.current?.right(tetherHand.current)   // M136: the light runs from the right hand to the focus
@@ -1135,7 +1139,8 @@ function AtherSliceGame() {
       L.air = lc.airborne
       const pa = Math.max(lastSwingAt(), lastPunchAt()), fresh = pa > L.punch; L.punch = pa   // a punch since the last tick counts as now (a slow frame never drops it)
       mpBody.current = { y: lc.py, s: encodeState(pickState({ airborne: lc.airborne, vy: lc.vy, landAgoMs: now - L.at, climbing: lc.climbing, sliding: lc.sliding, crouching: lc.crouching,
-        punchAgoMs: fresh ? 0 : now - pa, aiming: sightRef.current.aiming, speed: Math.hypot(lc.hvx, lc.hvz), runAt: THIRD.RUN_AT })) } }
+        punchAgoMs: fresh ? 0 : now - pa, aiming: sightRef.current.aiming, speed: Math.hypot(lc.hvx, lc.hvz), runAt: THIRD.RUN_AT,
+        castAgoMs: now - handsCastAt.current, hurtAgoMs: chudRef.current ? now - chudRef.current.hurtAt * 1000 : undefined })) } }   // M295: + cast, hit
     setKeeperAt(lc.px, lc.pz, yaw, lc.py, !lc.airborne)   // M109: a following spirit trails this (M126: feet + standing, for their trail)
     let n: Near = null
     // BETA M60 (Alex 11-21): E acts only on what the CROSSHAIR is on, within 3 m of the keeper (shared/aim-pick.ts); each kind keeps

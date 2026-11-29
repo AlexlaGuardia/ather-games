@@ -12,8 +12,31 @@ import type { Look } from './keeper-look'
 import type { Proportions } from './keeper-proportions'
 import type { DollDrive } from './keeper-doll'
 import { applyPoseHint, type PoseHint } from './mp-state'   // BETA M248: a remote keeper's jump / punch / aim hint
+import { newPlayer, stepPlayer, restPose, CLIP_LIMBS, type ClipId, type ClipPose } from './keeper-clips'   // BETA M295: placeholder clips
 
-export function KeeperFigure({ look, drive, spin = 0, yaw = 0, gun = null, shape, walk, hint }: { look: Look; drive?: React.MutableRefObject<DollDrive>; spin?: number; yaw?: number
+/** BETA M295: what a figure is playing, for the checks (window.__keeperClips): 'me' = the local doll, else a peer id */
+export const CLIP_PROBE = new Map<string, { clip: ClipId; limbs: Record<string, [number, number, number]> }>()
+/** BETA M295: a clip forced onto a figure for a moment (the checks' play(), a way to see cast / hit / fall on demand): probe key -> until (ms) */
+export const CLIP_FORCE = new Map<string, { id: ClipId; until: number }>()
+if (typeof window !== 'undefined') (window as unknown as { __keeperClips?: unknown }).__keeperClips = {
+  /** every figure reporting: { me | peer id: { clip, limbs } } */
+  all: () => Object.fromEntries(CLIP_PROBE),
+  /** play a clip on the local doll for ms (cosmetic only: the doll's pose, nothing in the game) */
+  play: (id: ClipId, ms = 1500) => { CLIP_FORCE.set('me', { id, until: performance.now() + ms }) },
+}
+/** Seat every mover at rest + the clip's offset, and the whole figure at the root's (re-seated each frame: nothing accumulates). */
+export function applyClipPose(group: THREE.Group, pose: ClipPose) {
+  const r = pose.root
+  group.position.set(r.p[0], r.p[1], r.p[2]); group.rotation.set(r.r[0], r.r[1], r.r[2]); group.scale.set(1, r.s, 1)
+  for (const l of CLIP_LIMBS) {
+    if (l === 'root') continue
+    const o = group.getObjectByName(l); if (!o) continue
+    const rest = (o.userData.rest ??= o.position.clone()) as THREE.Vector3, q = pose[l].p
+    o.position.set(rest.x + q[0], rest.y + q[1], rest.z + q[2])
+  }
+}
+
+export function KeeperFigure({ look, drive, spin = 0, yaw = 0, gun = null, shape, walk, hint, clip, probe }: { look: Look; drive?: React.MutableRefObject<DollDrive>; spin?: number; yaw?: number
   /** BETA M103: proportions to build with instead of the shipped ones (the body bench's live sliders) */
   shape?: Proportions
   /** BETA M27 slice 4: a gun id held in the right hand (a remote keeper's), null = hands empty */
@@ -21,7 +44,11 @@ export function KeeperFigure({ look, drive, spin = 0, yaw = 0, gun = null, shape
   /** BETA M156: a remote keeper's walk amount, read each frame (0 stands, 0.6 walks, 1 runs) */
   walk?: React.RefObject<number>
   /** BETA M248: a remote keeper's pose hint (feet tuck, hands up, punch, aim), read each frame on top of the walk */
-  hint?: React.RefObject<PoseHint> }) {
+  hint?: React.RefObject<PoseHint>
+  /** BETA M295: a remote keeper's clip (keeper-clips clipForPeer), read each frame; set = clips instead of walk + hint */
+  clip?: React.RefObject<{ id: ClipId; rate: number }>
+  /** BETA M295: the CLIP_PROBE key this figure reports under */
+  probe?: string }) {
   // M154 follow-up: merged after sizing (keeper-merge.ts), so the dials still drive everything and a new look / shape re-merges
   const body = useMemo(() => mergeKeeper(shape ? buildKeeper(look, shape) : buildKeeper(look)), [look, shape])
   // the gun rides the BODY, following 'hand-r' each frame (the hand mesh is scaled to a mitten: a child would shrink with it)
@@ -34,6 +61,8 @@ export function KeeperFigure({ look, drive, spin = 0, yaw = 0, gun = null, shape
   }, [gun, body])
   const host = useRef<THREE.Group>(null)
   const t = useRef(0)
+  const player = useRef(newPlayer()), pose = useRef(restPose()), scratch = useRef(restPose())   // M295
+  useEffect(() => () => { if (probe) CLIP_PROBE.delete(probe) }, [probe])
   useEffect(() => () => { disposeMergedKeeper(body.group); body.group.clear() }, [body])   // merged geometry is the figure's own; materials are shared
   useFrame((_, dt) => {
     t.current += Math.min(dt, 0.1)
@@ -42,12 +71,23 @@ export function KeeperFigure({ look, drive, spin = 0, yaw = 0, gun = null, shape
     if (d) {
       h.visible = d.visible; if (!d.visible) return
       h.position.set(d.x, d.y, d.z); h.rotation.set(0, d.yaw, 0)
-      poseKeeper(body, t.current, d.action === 'run' ? 1 : d.action === 'walk' ? 0.6 : 0)
+      const f = probe ? CLIP_FORCE.get(probe) : undefined, want = f && performance.now() < f.until ? f.id : d.clip
+      if (want) applyClipPose(body.group, stepPlayer(player.current, want, f && want === f.id ? 1 : d.clipRate ?? d.rate, dt, pose.current, scratch.current))   // M295
+      else poseKeeper(body, t.current, d.action === 'run' ? 1 : d.action === 'walk' ? 0.6 : 0)
       d.handR = body.group.getObjectByName('hand-r')?.getWorldPosition(d.handR ?? new THREE.Vector3())   // M136: the gather tether starts here
     } else {
       if (spin) h.rotation.y += dt * spin
-      poseKeeper(body, t.current, walk?.current ?? 0)
-      if (hint?.current) applyPoseHint(body.group, hint.current)
+      const c = clip?.current
+      if (c) applyClipPose(body.group, stepPlayer(player.current, c.id, c.rate, dt, pose.current, scratch.current))   // M295: the peer plays the same clips
+      else {
+        poseKeeper(body, t.current, walk?.current ?? 0)
+        if (hint?.current) applyPoseHint(body.group, hint.current)
+      }
+    }
+    if (probe) {   // M295: limb positions for the checks (the subject's own transforms, not where the figure stands)
+      const limbs: Record<string, [number, number, number]> = {}
+      for (const l of CLIP_LIMBS) { const o = l === 'root' ? body.group : body.group.getObjectByName(l); if (o) limbs[l] = [o.position.x, o.position.y, o.position.z] }
+      CLIP_PROBE.set(probe, { clip: player.current.id, limbs })
     }
     const hand = prop.current && body.group.getObjectByName('hand-r')
     if (prop.current && hand) prop.current.position.set(hand.position.x, hand.position.y + 0.02, hand.position.z + 0.06)

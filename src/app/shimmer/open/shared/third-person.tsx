@@ -47,5 +47,5 @@ export function ThirdPersonBody({ drive, camRef }: { drive: React.MutableRefObje
   camRef.current = camera
   // BETA M29: the keeper's own body (the creator's look, floating limbs) instead of the old jointed doll
   const look = useLook()
-  return <KeeperFigure look={look} drive={drive} />
+  return <KeeperFigure look={look} drive={drive} probe="me" />
 }

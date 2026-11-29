@@ -12,7 +12,7 @@
 // ★ PURE (no React, no socket, no three). Node test: mp-state.test.ts.
 
 export const MP_STATE_MARK = 256
-export const MP_STATES = { ground: 1, jump: 2, fall: 3, land: 4, sprint: 5, slide: 6, crouch: 7, punch: 8, aim: 9, climb: 10 } as const
+export const MP_STATES = { ground: 1, jump: 2, fall: 3, land: 4, sprint: 5, slide: 6, crouch: 7, punch: 8, aim: 9, climb: 10, cast: 11, hit: 12 } as const   // M295: + cast, hit (an older client reads them as 'ground')
 export type MpState = keyof typeof MP_STATES
 const BY_CODE = new Map<number, MpState>(Object.entries(MP_STATES).map(([k, v]) => [v, k as MpState]))
 
@@ -22,6 +22,8 @@ export const LAND_MS = 220
 export const PUNCH_MS = 380
 /** Rising faster than this (m/s) is a jump; anything else in the air is a fall. */
 export const RISE_VY = 0.3
+/** M295: how long a cast / a hit taken shows on the remote figure (the clips' lengths, keeper-clips.ts) */
+export const CAST_MS = 640, HIT_MS = 420
 
 export interface BodyNow {
   airborne: boolean; vy: number
@@ -33,6 +35,8 @@ export interface BodyNow {
   aiming: boolean
   /** horizontal speed, m/s; `runAt` = the speed the gait calls a run */
   speed: number; runAt: number
+  /** M295: ms since the last cast went / since the keeper last took damage (absent = never) */
+  castAgoMs?: number; hurtAgoMs?: number
 }
 
 /** The one state worth showing right now. The air outranks everything; a fist outranks the feet. */
@@ -40,6 +44,8 @@ export function pickState(b: BodyNow): MpState {
   if (b.climbing) return 'climb'
   if (b.airborne) return b.vy > RISE_VY ? 'jump' : 'fall'
   if (b.landAgoMs >= 0 && b.landAgoMs < LAND_MS) return 'land'
+  if (b.hurtAgoMs !== undefined && b.hurtAgoMs >= 0 && b.hurtAgoMs < HIT_MS) return 'hit'
+  if (b.castAgoMs !== undefined && b.castAgoMs >= 0 && b.castAgoMs < CAST_MS) return 'cast'
   if (b.punchAgoMs >= 0 && b.punchAgoMs < PUNCH_MS) return 'punch'
   if (b.sliding) return 'slide'
   if (b.crouching) return 'crouch'
@@ -93,6 +99,8 @@ export const POSE_HINTS: Record<MpState, PoseHint> = {
   punch: { ...H0, punch: 1, lean: 0.12 },
   aim: { ...H0, aim: 1 },
   climb: { ...H0, armsUp: 1, tuck: 0.3 },
+  cast: { ...H0, punch: 0.6, armsUp: 0.4 },
+  hit: { ...H0, lean: -0.2, armsUp: 0.3 },
 }
 export const hintOf = (s: MpState | null): PoseHint => (s ? POSE_HINTS[s] : H0)
 

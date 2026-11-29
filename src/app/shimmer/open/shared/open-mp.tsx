@@ -26,6 +26,7 @@ import { FolkModel, folkLook, FOLK_HEIGHT } from './folk-model'
 import { HELD_KIND, heldDue, newHeldSend, decodeHeld } from './held-gun'   // BETA M27 slice 4
 import { gunProp } from './held-gun-prop'
 import { gaitOf, smoothSpeed, GAIT_WALK, type Gait } from './mate-gait'   // BETA M156: mates walk
+import { clipForPeer, type ClipId } from './keeper-clips'   // BETA M295: a peer plays the same placeholder clips as the local doll
 import { THIRD } from './third-person'
 import { decodeState, stepRemoteY, hintOf, type MpState, type PoseHint } from './mp-state'   // BETA M248: others jump
 
@@ -140,6 +141,7 @@ function Peer({ peer, rig, seed, ground }: { peer: RemotePlayer; rig: boolean; s
   const g = useRef<THREE.Group>(null), lean = useRef<THREE.Group>(null), hint = useRef<PoseHint>(hintOf(null))   // M248
   // M27 slice 4: the gun they say they hold (none while stale); rarely changes, so a state is fine
   const [gun, setGun] = useState<string | null>(null), gunNow = useRef<string | null>(null)
+  const clip = useRef<{ id: ClipId; rate: number }>({ id: 'idle', rate: 1 })   // M295
   const walk = useRef(0), speed = useRef(0), gaitNow = useRef<Gait>('idle'), [gait, setGait] = useState<Gait>('idle')   // M156 (state changes on a start / stop only: the folk rig reads it)
   useEffect(() => { if (gun) GUN_SHOWN.set(peer.id, gun); else GUN_SHOWN.delete(peer.id); return () => { GUN_SHOWN.delete(peer.id) } }, [gun, peer.id])
   const look = useMemo(() => folkLook(`keeper:${peer.id}`), [peer.id])
@@ -160,17 +162,20 @@ function Peer({ peer, rig, seed, ground }: { peer: RemotePlayer; rig: boolean; s
     const st = decodeState(peer.dir), gy = ground ? ground(peer.x, peer.z) : null
     peer.y = stepRemoteY(peer.y, peer.ty, st, gy, dt)
     hint.current = hintOf(st); SHOWN.set(peer.id, st)
-    const L = lean.current; if (L) { L.rotation.x = hint.current.lean; L.scale.y = hint.current.squash }
+    // M295: a figure on clips gets its lean / squash from the clip; the hint keeps only what no clip covers (land, slide, crouch)
+    const onClip = rig && !!theirs && !!st && st !== 'land' && st !== 'slide' && st !== 'crouch'
+    const L = lean.current; if (L) { L.rotation.x = onClip ? 0 : hint.current.lean; L.scale.y = onClip ? 1 : hint.current.squash }
     speed.current = smoothSpeed(speed.current, Math.hypot(peer.x - wasX, peer.z - wasZ), dt)
     const gt = gaitOf(gaitNow.current, speed.current, THIRD.RUN_AT)
     if (gt !== gaitNow.current) { gaitNow.current = gt; walk.current = GAIT_WALK[gt]; setGait(gt) }
+    clip.current = clipForPeer(st, gt, speed.current, THIRD.WALK, THIRD.RUN)   // M295
     let d = peer.tyaw - peer.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); peer.yaw += d * k
     o.position.set(peer.x, peer.y, peer.z)
     o.rotation.y = peer.yaw + Math.PI   // the sender's yaw 0 LOOKS down -Z; the body's front is +Z (play3d's flip)
   })
   return (
     <group ref={g}><group ref={lean}>
-      {rig && theirs ? <KeeperFigure look={theirs} gun={gun} walk={walk} hint={hint} />
+      {rig && theirs ? <KeeperFigure look={theirs} gun={gun} walk={walk} hint={hint} clip={clip} probe={peer.id} />
         : rig ? <FolkModel look={look} action={gait === 'idle' ? 'idle' : 'walk'} seed={seed} speed={gait === 'run' ? 1.6 : 1} />
         : <mesh position={[0, 0.85, 0]}><capsuleGeometry args={[0.3, 0.9, 4, 8]} /><meshLambertMaterial color={look.shirt} /></mesh>}
       {gun && !(rig && theirs) && <GunAt id={gun} />}
