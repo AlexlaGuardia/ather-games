@@ -1,5 +1,5 @@
 // BETA M244 sheet 29: Lepnix's four AWAKENED forms (owner preview), the first Lepara-line sheet. 11-29 FIX: the grown horse head + wings
-// (Magii's winged re-lock of #121-124; tools/head_grown.py).
+// (Magii's winged re-lock of #121-124; tools/head_grown.py). Slice 2: grown bodies on long legs + per-form idles + wings v2 (tools/body_grown.py, rig_grow.py).
 // Run: npx tsx src/app/shimmer/open/ather/spirit-lepnixaw.test.ts
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { AWAKENED_FORMS, LEPNIX_AWAKENED, LEPNIX_AW_DIAL, LEPNIX_AW_LEN, SECOND_FORMS, formGrow } from './spirit-models'
@@ -42,7 +42,8 @@ for (const n of looks) {
 const th = M.lepnithar, ma = M.maraya, lv = M.lepnivex, lx = M.lepnixeth
 // 11-29 (Magii's winged re-lock): the wings fold into the body mesh, so the rear + the tallest read her OWN body (rig_lepnixaw: trunk_mean_top,
 // idle_top_max, glb_tall_body, all without the wing verts); body_mean_top / glb_tall now include the wing tips
-ok(ma.idle_top_max - ma.trunk_mean_top > 0.06 && [th, lv, lx].every(x => x.idle_top_max - x.trunk_mean_top < 0.03), `maraya rears in her idle (top max - mean: ${[th, ma, lv, lx].map(x => (x.idle_top_max - x.trunk_mean_top).toFixed(3))})`)
+// slice 2 (the art's poses, #121 + #122): Lepnithar rears + sits back on her haunches too, so the 'only maraya rears' assert became 'the two rearers rear, the racer + the enigma stand'
+ok([ma, th].every(x => x.idle_top_max - x.trunk_mean_top > 0.06) && [lv, lx].every(x => x.idle_top_max - x.trunk_mean_top < 0.03), `maraya + lepnithar rear in their idle (top max - mean: ${[th, ma, lv, lx].map(x => (x.idle_top_max - x.trunk_mean_top).toFixed(3))})`)
 ok(lv.nose_to_tail > Math.max(th.nose_to_tail, ma.nose_to_tail, lx.nose_to_tail) + 0.05, `lepnivex the longest (${[th, ma, lv, lx].map(x => x.nose_to_tail)})`)
 ok(lx.glb_tall_body > Math.max(th.glb_tall_body, ma.glb_tall_body, lv.glb_tall_body) + 0.03, `lepnixeth the tallest at rest (${[th, ma, lv, lx].map(x => x.glb_tall_body)})`)
 // THE HEAD (Alex 11-28: "the head is too weird looking"): the first pass wore the base Lepara's rabbit ball (.41 wide across the brow, wider than
@@ -50,8 +51,15 @@ ok(lx.glb_tall_body > Math.max(th.glb_tall_body, ma.glb_tall_body, lv.glb_tall_b
 for (const [n, m] of Object.entries(M)) ok(m.head_span_glb < 0.75 * m.trunk_span_glb && m.head_span_glb < 0.3, `${n}: a horse head narrower than her trunk (head ${m.head_span_glb} vs trunk ${m.trunk_span_glb} glb)`)
 // THE WINGS (spirits-species.md Lepnix 'Looks', AMENDED 2026-11-28: winged + horned crosses): a wing pair in every body, clear of the ground;
 // Lepnithar's war wings + Maraya's + Lepnixeth's spread up past her back, Lepnivex's racer wings sweep back LOW (under her head)
-for (const [n, m] of Object.entries(M)) ok(m.wing_verts > 600 && m.wing_top_glb > 0.6 && m.body_verts - m.wing_verts > 6000, `${n}: a pair of wings in her body (${m.wing_verts} verts, top ${m.wing_top_glb} glb)`)
+// slice 2: Lepnixeth's GLASS wings (art #124) ride the aura (see-through energy) instead of the body
+for (const [n, m] of Object.entries(M)) ok(m.wing_verts > 600 && m.wing_top_glb > 0.6 && m.body_verts - (m.wing_in === 'aura' ? 0 : m.wing_verts) > 6000 && m.wing_in === (n === 'lepnixeth' ? 'aura' : 'body'), `${n}: a pair of wings in her body (${m.wing_verts} verts, top ${m.wing_top_glb} glb)`)
 ok([th, ma, lx].every(x => x.wing_top_glb > 1.0) && lv.wing_top_glb < lv.glb_tall_body - 0.1, `the racer's wings sweep low, the others spread high (${[th, ma, lv, lx].map(x => x.wing_top_glb)})`)
-ok(th.aura_tris > Math.max(ma.aura_tris, lv.aura_tris, lx.aura_tris), `lepnithar carries the biggest aura (crown + shoulder ring: ${[th, ma, lv, lx].map(x => x.aura_tris)})`)
+ok(th.aura_tris_motif > Math.max(ma.aura_tris_motif, lv.aura_tris_motif, lx.aura_tris_motif), `lepnithar carries the biggest aura motif (crown + shoulder ring, glass wings not counted: ${[th, ma, lv, lx].map(x => x.aura_tris_motif)})`)
+// slice 2 GROWN BODIES (hub 11-29: 'still the stubby foal, all four look alike'): long grown legs on every form (everything above the legs lifted,
+// tools/body_grown.py LIFT), Lepnixeth on the longest, Lepnithar the heavy one on the shortest; the foal stood 1.03 glb tall at most
+for (const [n, m] of Object.entries(M)) ok(m.lift >= 0.1 && m.glb_tall_body > 1.1 && m.glb_tall_body - m.lift > 1.0, `${n}: a grown body on long legs (lift ${m.lift}, tall ${m.glb_tall_body} glb)`)
+ok(lx.lift > Math.max(th.lift, ma.lift, lv.lift) && th.lift < Math.min(ma.lift, lv.lift, lx.lift), `lepnixeth the longest legs, lepnithar the shortest (${[th, ma, lv, lx].map(x => x.lift)})`)
+// wings v2: a broad spread PAIR (v1 blades faced sideways: one wing edge-on from the gallery): the pair spans well past her body
+for (const [n, m] of Object.entries(M)) ok(m.wing_span_glb > 2 * m.trunk_span_glb && m.wing_tris > 3000, `${n}: a wide wing pair (span ${m.wing_span_glb} vs trunk ${m.trunk_span_glb} glb, ${m.wing_tris} tris)`)
 ok(Object.keys(LEPNIX_AWAKENED).length === 4, 'four forms')
 console.log(`${pass} passed, ${fails.length} failed`); for (const f of fails) console.log('FAIL', f); if (fails.length) process.exit(1)

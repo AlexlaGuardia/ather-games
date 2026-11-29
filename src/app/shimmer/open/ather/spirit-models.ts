@@ -928,9 +928,11 @@ export const LUMEBEAR_AWAKENED: Readonly<Record<string, SpiritLook>> = {
 // swept back and a forward horn, Lepnixeth grown and still (tall ears + horn, long hanging mane, wave stripes, pale eyes). 'aura' = her
 // water as ENERGY: Lepnithar's crown of drops + shoulder ring, Maraya's looping ribbon + drops, Lepnivex's flank streaks + tail spray,
 // Lepnixeth's hanging teardrops + head ring. glbLen = metrics nose_to_tail (as the live Lepnix). 11-29 FIX: a grown horse head on a tall neck + a pair of feathered
-// wings folded into the body on the chest bone (Magii's winged + horned re-lock of #121-124; tools/head_grown.py); bodies still the foal's.
+// wings folded into the body on the chest bone (Magii's winged + horned re-lock of #121-124; tools/head_grown.py). Slice 2: GROWN bodies on
+// long legs (tools/body_grown.py), per-form idles (Lepnithar rears + sits back, Maraya rears on one hoof eyes shut, Lepnivex a low poised
+// racer, Lepnixeth stands tall), wings v2 (a spread feathered pair facing forward); Lepnixeth's glass wings ride the aura (energy).
 export const LEPNIX_AW_DIAL: Readonly<Record<string, number>> = { lepnithar: 3.0, maraya: 2.8, lepnivex: 2.8, lepnixeth: 3.1 }
-export const LEPNIX_AW_LEN: Readonly<Record<string, number>> = { lepnithar: 0.941, maraya: 0.995, lepnivex: 1.085, lepnixeth: 0.926 }
+export const LEPNIX_AW_LEN: Readonly<Record<string, number>> = { lepnithar: 0.995, maraya: 1.02, lepnivex: 1.234, lepnixeth: 0.926 }
 const lepnixAw = (name: string, aura: string): SpiritLook => {
   const b = SECOND_FORMS.rabbit!.water!, base = BASE_PREVIEW.rabbit!, h = base.h * LEPNIX_AW_DIAL[name]
   return { ...b, name, url: `/open/spirits/${name}-rigged.glb`, h, trot: grownTrot(base.trot, base.h, h), rig: { ...b.rig!, glbLen: LEPNIX_AW_LEN[name] },

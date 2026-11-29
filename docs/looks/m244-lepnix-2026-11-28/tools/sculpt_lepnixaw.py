@@ -60,17 +60,20 @@ def set_body(trunk, chest, thigh, hip_r, fore_r, hind_r, hoof, gem=(.034, .022))
     def body(M):
         d = ell(M, (0, .350, -.160), trunk); d = su(d, ell(M, (0, .345, -.020), chest), .06)
         d = su(d, cone(M, (0, .380, -.030), (0, .490, .020), .085, .075), .05); d = su(d, ell(M, (.085, .310, -.290), thigh), .04)
-        d = su(d, cone(M, F.HL[0], F.HL[1], hip_r, hind_r[0]), .03); return su(d, C.gem(M, *F.CHEST), .004)
-    S.body = body
+        return su(d, C.gem(M, *F.CHEST), .004)                                      # slice 2: the upper hind leg is drawn with the grown leg (body_grown)
+    S.body = body; BODY_ARGS.update(form=FORM, fore_r=fore_r, hind_r=hind_r, hip_r=hip_r, hoof=hoof)
 def recolour_eyes(rim, iris):
     src = S._eyes_src
     for a, b in (('(26, 70, 96)', rim), ('(70, 150, 190)', iris)): assert a in src, a; src = src.replace(a, str(tuple(b)))
     S._eyes_src = src; exec(compile(src, 'lep_eyes', 'exec'), S.__dict__)
 EXTRA_CLS, EXTRA_PAL = [], []
+BODY_ARGS = {}
 # 11-29 FIX + Magii's re-lock (winged + horned crosses): the grown head + the wings for all four (head_grown.py)
 import head_grown as HG
+WING_SRGB = None
 _tw, _twc = HG.apply(F, S, FORM); EXTRA_CLS.append(_tw); EXTRA_PAL.append(_twc)
-WINGS = HG.wings(FORM)
+import body_grown as BG                                                                     # slice 2: grown legs + wings v2
+WINGS = BG.wings(FORM); GLASSY = FORM == 'lepnixeth'                                       # art #124: her wings are glass (drawn in the energy part)
 
 if FORM == 'lepnithar':
     set_body((.165, .135, .240), (.152, .132, .125), (.076, .108, .096), .064, (.062, .048, .042), (.048, .042), (.046, .034, .050), gem=(.046, .030))
@@ -95,9 +98,10 @@ elif FORM == 'maraya':
     t = np.linspace(0, 1, 60); Q = np.c_[np.cos(t * 3.4 * np.pi) * (.20 + .04 * t), .30 + .26 * t, -.17 + np.sin(t * 3.4 * np.pi) * (.26 + .04 * t)]   # a water ribbon spiralling up round her
     tube(Q, .006, .013, WATER, 'hips', 6)
 elif FORM == 'lepnivex':
-    set_body((.120, .110, .238), (.120, .110, .108), (.058, .092, .082), .048, (.042, .032, .028), (.032, .028), (.034, .028, .038))
-    F.MANE = [((0, .800, -.060), (.050, .760, -.300), .052, .014), ((0, .720, -.085), (.060, .680, -.330), .056, .014), ((0, .630, -.095), (.055, .590, -.340), .054, .012),
-              ((0, .540, -.110), (.045, .510, -.330), .048, .012)]
+    set_body((.116, .108, .266), (.120, .110, .108), (.058, .092, .082), .048, (.042, .032, .028), (.032, .028), (.034, .028, .038))   # slice 2: a longer racer's trunk
+    # slice 2: the mane FLOWS back + down the crest in broad locks (it read as a crest of spikes): fat roots, soft ends falling onto the neck
+    F.MANE = [((0, .810, -.050), (.070, .700, -.250), .060, .026), ((0, .740, -.080), (.080, .620, -.290), .062, .026), ((0, .660, -.095), (.075, .540, -.310), .060, .024),
+              ((0, .580, -.110), (.060, .470, -.310), .054, .020), ((0, .500, -.125), (.045, .420, -.300), .048, .018)]
     F.TP = [V3(0, .400, -.370), V3(0, .440, -.450), V3(0, .450, -.540), V3(0, .430, -.630), V3(0, .400, -.690)]; F.TR = [.048, .062, .066, .052, .022]
     for x in (1, -1):                                                                        # speed streaks along her flanks, swept back
         for k in range(3):
@@ -121,14 +125,21 @@ S.BOUNDS = (V3(-.36, -.033, -.78), V3(.36, 1.22, .42))                          
 if EXTRA_CLS:
     _cls = S.classes
     S.classes = lambda V: _cls(V) + [f(V) for f in EXTRA_CLS]; S.PAL = S.PAL + EXTRA_PAL
+BG.install(F, S, **BODY_ARGS)                                                                # the upper parts lifted, the grown legs in the final space
+if GLASSY:                                                                                  # her glass wings ride the chest bone in the aura (see-through, additive)
+    AURA.append((WINGS[0], WINGS[1], None, 'chest')); WING_SRGB = WINGS[2]
 _glb = S.glb
 def glb_with_aura(path, parts):
     V, Fs, Cc, bones, o = [], [], [], [], 0
     for P, f, col, bone in AURA:
-        V.append(P); Fs.append(f + o); Cc.append(np.c_[np.broadcast_to(np.round(255 * (np.array(col, float) / 255.) ** 2.2), (len(P), 3)), np.full(len(P), 255)]); bones.append([len(P), bone]); o += len(P)
+        lin = (np.asarray(WING_SRGB[:, :3], float) if col is None else np.broadcast_to(np.array(col, float), (len(P), 3)))
+        V.append(P + [0, BG.LIFT[FORM], 0]); Fs.append(f + o); Cc.append(np.c_[np.round(255 * (lin / 255.) ** 2.2), np.full(len(P), 255)]); bones.append([len(P), bone]); o += len(P)
     V, Fs, Cc = np.vstack(V), np.vstack(Fs), np.vstack(Cc); print('aura tris', len(Fs), 'verts', len(V), 'lowest', V[:, 1].min().round(3))
     json.dump(bones, open(path.replace('.glb', '-aura.json'), 'w'))
-    wV, wF, wC = WINGS; print('wing tris', len(wF), 'verts', len(wV), 'lowest', wV[:, 1].min().round(3), 'span', np.ptp(wV[:, 0]).round(3))
-    return _glb(path, dict(parts, aura=(V, Fs, Cc, normals(V, Fs)), wings=(wV, wF, wC, normals(wV, wF))))
+    wV, wF, wC = WINGS; wV = wV + [0, BG.LIFT[FORM], 0]; print('wing tris', len(wF), 'verts', len(wV), 'lowest', wV[:, 1].min().round(3), 'span', np.ptp(wV[:, 0]).round(3), 'top', wV[:, 1].max().round(3))
+    json.dump(dict(glassy=GLASSY, verts=int(len(wV)), tris=int(len(wF)), top=float(wV[:, 1].max()), span=float(np.ptp(wV[:, 0]))), open(path.replace('.glb', '-wings.json'), 'w'))
+    out = dict(parts, aura=(V, Fs, Cc, normals(V, Fs)))
+    if not GLASSY: out['wings'] = (wV, wF, wC, normals(wV, wF))
+    return _glb(path, out)
 S.glb = glb_with_aura
-if __name__ == '__main__': C.build(S, sys.argv[2], 7200 if FORM == 'lepnixeth' else 8400)   # 8400 (was 10000): room under the 9.8k vertex budget for the wings (Lepnixeth's wave stripes split more verts: 7200)
+if __name__ == '__main__': C.build(S, sys.argv[2], 8400 if FORM == 'lepnixeth' else 8000)   # 8400 (was 10000): room under the 9.8k vertex budget for the wings (Lepnixeth's wave stripes split more verts: 7200)
