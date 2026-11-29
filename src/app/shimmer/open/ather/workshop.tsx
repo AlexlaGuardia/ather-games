@@ -22,6 +22,7 @@ import { GROUND_Y, squareAt, sqId, loadGarden, plotHeightAt, GREG } from './plot
 import { forestryLevel } from './forestry'
 import { connectedPieces, extractBlueprint, fitsPad } from './plot-blueprint'
 import { LOT_W, LOT_D, GLADE_LOTS } from './moonwell-glade'
+import { slabsGeometry } from './roof-slabs'   // BETA M299
 import { snapCorner, runKeys, canLay, planRun, wallBoxes, edgeRect, findRooms, roofMesh, pieceAt, roomAt, toggleDoor, toggleWindow, paintWall, paintConnected, connectedRooms, setFloor, floorOf, wallColour, paintable, isWood, isColour, WALL_MATS, WALL_MAT_ORDER, FLOOR_PATS, FLOOR_PAT_ORDER, SWATCHES, ROOF_STYLES, LOW_WALL, DOOR_H, SILL, WIN_TOP, WALL_T, RAIL_H, type Corner, type WallMat, type Walls, type RoofStyle, type PlotRoom, type Floors, type FloorPat } from './plot-walls'
 import { MoglinModel, furOf, type MoglinGarb } from '../shared/moglin-model'
 import {
@@ -570,7 +571,8 @@ function RoomRoof({ room, style, walls }: { room: PlotRoom; style: RoofStyle; wa
   const m = useMemo(() => roofMesh(room, style, y), [room, style, y])
   const geo = useMemo(() => { if (!m.roof.length) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(m.roof, 3)); g.computeVertexNormals(); return g }, [m])
   const ends = useMemo(() => { if (!m.ends.length) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(m.ends, 3)); g.computeVertexNormals(); return g }, [m])
-  useEffect(() => () => { geo?.dispose(); ends?.dispose() }, [geo, ends])
+  const slabs = useMemo(() => slabsGeometry(m.slabs, y), [m, y])   // BETA M299: the flat roof's per-cell slabs as ONE draw
+  useEffect(() => () => { geo?.dispose(); ends?.dispose(); slabs?.dispose() }, [geo, ends, slabs])
   // the end walls' wood: the commonest wood on the room's edge
   const endColor = useMemo(() => {
     const n: Record<string, number> = {}
@@ -582,7 +584,7 @@ function RoomRoof({ room, style, walls }: { room: PlotRoom; style: RoofStyle; wa
     <>
       {geo && <mesh geometry={geo} castShadow><meshLambertMaterial color={ROOF} side={THREE.DoubleSide} /></mesh>}
       {ends && <mesh geometry={ends}><meshLambertMaterial color={endColor} side={THREE.DoubleSide} /></mesh>}
-      {m.slabs.map((r, n) => <mesh key={n} position={[(r.x0 + r.x1) / 2, y + 0.11, (r.z0 + r.z1) / 2]} castShadow><boxGeometry args={[r.x1 - r.x0, 0.22, r.z1 - r.z0]} /><meshLambertMaterial color={ROOF} /></mesh>)}
+      {slabs && <mesh geometry={slabs} castShadow><meshLambertMaterial color={ROOF} /></mesh>}
     </>
   )
 }
