@@ -12,6 +12,7 @@ import { fairDoor, tentsOf, tentLabel, type Network } from '../src/app/shimmer/o
 import { CLASH_PRIZE } from '../src/app/shimmer/open/ather/fair-clash-rules'
 import { runFight, tentEntrant } from '../src/app/shimmer/open/ather/clash-fight'
 import { clashLineup } from '../src/app/shimmer/open/ather/fair-clash'
+import { wipeKeeperSaves } from './lib/keeper-save.mts'
 if (!process.env.ATHER_SESSION_SECRET) {
   const m = readFileSync('.env', 'utf8').match(/^ATHER_SESSION_SECRET=(.*)$/m)
   if (m) process.env.ATHER_SESSION_SECRET = m[1].trim()
@@ -31,7 +32,7 @@ if (!a0.username) { const c = claimUsername(a0.user_id, 'dummy_m233_a'); if (!c.
 const KA = { id: a0.user_id, name: 'dummy_m233_a' }
 // her CLOUD save too: a signed-in keeper loads her account save over the seeded localStorage (11-29: an earlier run's save with
 // grimoire pots {} came back, so the sign-up had no vx-m233 to pick); same fix as m238-bonded-check 5c7617b1
-const wipe = () => { const db = accountsDb(); db.prepare('DELETE FROM fair_clash WHERE user_id = ?').run(KA.id); db.prepare('DELETE FROM saves WHERE user_id = ?').run(KA.id) }
+const wipe = () => { accountsDb().prepare('DELETE FROM fair_clash WHERE user_id = ?').run(KA.id); wipeKeeperSaves(accountsDb(), KA.id) }
 wipe()
 
 const net = await (await fetch(`${url}/open/wilds/network-s1.json`, { cache: 'no-store' })).json() as Network

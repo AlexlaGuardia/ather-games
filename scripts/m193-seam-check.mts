@@ -8,14 +8,16 @@
 //   npx tsx scripts/m193-edges.mts [url=https://ather.games] [query=&ground=layers] [--cluster]
 import puppeteer from 'puppeteer-core'
 import { readFileSync } from 'node:fs'
+import { wipeKeeperSaves } from './lib/keeper-save.mts'
 if (!process.env.ATHER_SESSION_SECRET) { const m = readFileSync('.env', 'utf8').match(/^ATHER_SESSION_SECRET=(.*)$/m); if (m) process.env.ATHER_SESSION_SECRET = m[1].trim() }
 const { mintSession } = await import('../src/lib/accounts/session')
-const { upsertGoogleAccount, claimUsername, addFriend, acceptFriend } = await import('../src/lib/accounts/db')
+const { upsertGoogleAccount, claimUsername, addFriend, acceptFriend, accountsDb } = await import('../src/lib/accounts/db')
 const C = await import('../src/lib/accounts/clusters')
 const CLUSTER = process.argv.includes('--cluster')
 const NAMES = ['dummy_m193a', 'dummy_m193b', 'dummy_m193c', 'dummy_m193d']
 const K = NAMES.map(n => { const a = upsertGoogleAccount(`dummy-m193-${n}`, null, null); if (!a.username) { const c = claimUsername(a.user_id, n); if (!c.ok) throw new Error(`claim ${n}`) } return { id: a.user_id, name: n } })
 for (const a of K) for (const b of K) if (a.id < b.id) { const r = addFriend(a.id, b.name); if (r.ok || /already/i.test((r as { error?: string }).error ?? '')) acceptFriend(b.id, a.id) }
+wipeKeeperSaves(accountsDb(), ...K.map(k => k.id))
 const reset = () => { for (const k of K) { if (C.getCluster(k.id)) C.takeBackCorner(k.id) } for (const k of K) for (const o of C.offersFor(k.id)) C.answerOffer(k.id, o.cluster_id, o.quarter, false, 0, 0) }
 reset()
 if (CLUSTER) { const [KH, ...KM] = K, SEAT = ['nw', 'sw', 'se'] as const
@@ -103,6 +105,7 @@ ok(r.meshes.length === (CLUSTER ? 5 : 2), `ground meshes: own island + meadow${C
 ok(r.interiorUnshared === 0, `every ground edge with ground on both sides is shared bit-exactly (unshared ${r.interiorUnshared}, float near-misses ${r.nearMiss}; before M193: 18 on the mate seams)`)
 ok(r.overlap === 0, `no two ground triangles overlap (${r.overlap})`)
 ok(errs.length === 0, `0 page errors (${errs.slice(0, 2).join(' | ')})`)
+wipeKeeperSaves(accountsDb(), ...K.map(k => k.id))
 await br.close()
 reset()
 console.log(fails.length ? `FAIL ${fails.length}` : 'ALL PASS')

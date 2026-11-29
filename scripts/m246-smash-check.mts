@@ -13,6 +13,7 @@ import puppeteer, { type Page, type Browser } from 'puppeteer-core'
 import { mkdirSync, readFileSync } from 'fs'
 import { dismissStartCard } from './lib/start-card.mts'
 import { fairDoor, tentsOf, tentLabel, type Network } from '../src/app/shimmer/open/ather/network'
+import { wipeKeeperSaves } from './lib/keeper-save.mts'
 if (!process.env.ATHER_SESSION_SECRET) {
   const m = readFileSync('.env', 'utf8').match(/^ATHER_SESSION_SECRET=(.*)$/m)
   if (m) process.env.ATHER_SESSION_SECRET = m[1].trim()
@@ -39,7 +40,7 @@ const keeper = (n: string) => {
   return { id: a.user_id, name: a.username ?? n }
 }
 const KA = keeper('dummy_m233_a'), KB = keeper('dummy_m233_b')
-const wipe = () => { for (const t of ['fair_smash', 'fair_smash_tries', 'saves']) { try { accountsDb().prepare(`DELETE FROM ${t} WHERE user_id IN (?, ?)`).run(KA.id, KB.id) } catch (e) { console.log(`   (wipe ${t}: ${String(e).slice(0, 80)})`) } } }
+const wipe = () => { wipeKeeperSaves(accountsDb(), KA.id, KB.id); for (const t of ['fair_smash', 'fair_smash_tries']) { try { accountsDb().prepare(`DELETE FROM ${t} WHERE user_id IN (?, ?)`).run(KA.id, KB.id) } catch (e) { console.log(`   (wipe ${t}: ${String(e).slice(0, 80)})`) } } }
 const CHORD = `M246${Math.random().toString(36).slice(2, 7).toUpperCase()}`
 
 /** the bell show's recorder, in the page: every 40 ms it notes the beat log, the score, the crack, the judge line, the shout-out,

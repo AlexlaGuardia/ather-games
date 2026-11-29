@@ -12,6 +12,7 @@ import { mkdirSync, readFileSync } from 'fs'
 import { gunzipSync } from 'zlib'
 import { dismissStartCard } from './lib/start-card.mts'
 import { LINGSTON, COUNTER, toWorld } from '../src/app/shimmer/open/ather/lingston'
+import { wipeKeeperSaves } from './lib/keeper-save.mts'
 if (!process.env.ATHER_SESSION_SECRET) {   // the same secret prod signs with (else a minted cookie reads as signed out)
   const m = readFileSync('.env', 'utf8').match(/^ATHER_SESSION_SECRET=(.*)$/m)
   if (m) process.env.ATHER_SESSION_SECRET = m[1].trim()
@@ -33,7 +34,7 @@ const K = ['dummy_m228_a', 'dummy_m228_b'].map(n => {
   return { id: a.user_id, name: n }
 })
 const [KA, KB] = K
-const wipe = () => accountsDb().prepare(`DELETE FROM exchange_orders WHERE user_id IN (?, ?)`).run(KA.id, KB.id)
+const wipe = () => { accountsDb().prepare(`DELETE FROM exchange_orders WHERE user_id IN (?, ?)`).run(KA.id, KB.id); wipeKeeperSaves(accountsDb(), KA.id, KB.id) }
 wipe()
 // keeper B already has an offer on the book, so A has something to see on arrival
 const pB = X.placeOrder(KB.id, { side: 'sell', item: 'moonkoi', n: 4, price: 33 })

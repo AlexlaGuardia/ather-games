@@ -18,6 +18,7 @@ import { dismissStartCard } from './lib/start-card.mts'
 import { fairDoor, tentsOf, type Network } from '../src/app/shimmer/open/ather/network'
 import { tentEntrant, resolveBonded, bondSeed, defaultBonded } from '../src/app/shimmer/open/ather/clash-fight'
 import { knownOf, twistOf } from '../src/app/shimmer/open/ather/spirit-bond-move'
+import { wipeKeeperSaves } from './lib/keeper-save.mts'
 if (!process.env.ATHER_SESSION_SECRET) { const m = readFileSync('.env', 'utf8').match(/^ATHER_SESSION_SECRET=(.*)$/m); if (m) process.env.ATHER_SESSION_SECRET = m[1].trim() }
 const { upsertGoogleAccount, claimUsername, accountsDb } = await import('../src/lib/accounts/db')
 const { mintSession } = await import('../src/lib/accounts/session')
@@ -39,7 +40,7 @@ if (!a0.username) { const c = claimUsername(a0.user_id, 'dummy_m238_a'); if (!c.
 const KA = { id: a0.user_id, name: 'dummy_m238_a' }
 // her CLOUD save too: a signed-in keeper loads her account save over the seeded localStorage, so a save left by an earlier run
 // (its fav.day = THAT run's day - 14) came back and read twist 3 days later (11-29: saves.open fav.day 467643 vs today 467692)
-const wipe = () => { const db = accountsDb(); db.prepare('DELETE FROM fair_clash WHERE user_id = ?').run(KA.id); db.prepare('DELETE FROM saves WHERE user_id = ?').run(KA.id) }
+const wipe = () => { accountsDb().prepare('DELETE FROM fair_clash WHERE user_id = ?').run(KA.id); wipeKeeperSaves(accountsDb(), KA.id) }
 
 async function talkPhase(p: Page, desk: boolean, out: string, errs: string[]) {
   const shot = async (n: string) => { try { await p.screenshot({ path: `${out}/${n}.png` }) } catch { /* slow frame */ } }

@@ -12,6 +12,8 @@ import { mkdirSync, readFileSync } from 'fs'
 import { dismissStartCard } from './lib/start-card.mts'
 import { fairDoor, tentsOf, tentLabel, type Network } from '../src/app/shimmer/open/ather/network'
 import { COURSE } from '../src/app/shimmer/open/ather/fair-dash-race'
+import { wipeKeeperSaves } from './lib/keeper-save.mts'
+import { wipeKeeperSaves } from './lib/keeper-save.mts'
 const BLOCKS_END = (s => s.at + s.len)(COURSE.find(s => s.kind === 'blocks')!)
 if (!process.env.ATHER_SESSION_SECRET) {
   const m = readFileSync('.env', 'utf8').match(/^ATHER_SESSION_SECRET=(.*)$/m)
@@ -33,10 +35,10 @@ const [KA, KB, KC, KD] = ['dummy_m233_a', 'dummy_m233_b', 'dummy_m233_c', 'dummy
   return { id: a.user_id, name: n }
 })
 const ids = [KA, KB, KC, KD].map(k => k.id)
-const wipe = () => { for (const t of ['fair_dash', 'fair_dash_tries']) accountsDb().prepare(`DELETE FROM ${t} WHERE user_id IN (?, ?, ?, ?)`).run(...ids) }
+const wipe = () => { for (const t of ['fair_dash', 'fair_dash_tries']) accountsDb().prepare(`DELETE FROM ${t} WHERE user_id IN (?, ?, ?, ?)`).run(...ids); wipeKeeperSaves(accountsDb(), ...ids) }
 wipe()
 // the test keepers' CLOUD saves win over the seeded localStorage (an old run's party/pots came back empty): start each run from no save
-accountsDb().prepare('DELETE FROM saves WHERE user_id IN (?, ?, ?, ?)').run(...ids)
+wipeKeeperSaves(accountsDb(), ...ids)
 // the ghost pool: three test keepers' entries (base stats of their species)
 const { SPECIES_BASE } = await import('../src/app/shimmer/open/ather/spirit-growth')
 const ghost = (k: { id: string }, sp: 'owl' | 'turtle' | 'axolotl', name: string, ms: number) => { const b = SPECIES_BASE[sp]

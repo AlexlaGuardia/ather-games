@@ -10,6 +10,7 @@ import puppeteer from 'puppeteer-core'
 import { mkdirSync, readFileSync } from 'fs'
 import { dismissStartCard } from './lib/start-card.mts'
 import { fairDoor, tentsOf, tentLabel, type Network } from '../src/app/shimmer/open/ather/network'
+import { wipeKeeperSaves } from './lib/keeper-save.mts'
 if (!process.env.ATHER_SESSION_SECRET) {
   const m = readFileSync('.env', 'utf8').match(/^ATHER_SESSION_SECRET=(.*)$/m)
   if (m) process.env.ATHER_SESSION_SECRET = m[1].trim()
@@ -29,7 +30,7 @@ const [KA, KB] = ['dummy_m233_a', 'dummy_m233_b'].map(n => {
   if (!a.username) { const c = claimUsername(a.user_id, n); if (!c.ok) throw new Error(`claim ${n}: ${JSON.stringify(c)}`) }
   return { id: a.user_id, name: n }
 })
-const wipe = () => { for (const t of ['fair_smash', 'fair_smash_tries']) accountsDb().prepare(`DELETE FROM ${t} WHERE user_id IN (?, ?)`).run(KA.id, KB.id) }
+const wipe = () => { for (const t of ['fair_smash', 'fair_smash_tries']) accountsDb().prepare(`DELETE FROM ${t} WHERE user_id IN (?, ?)`).run(KA.id, KB.id); wipeKeeperSaves(accountsDb(), KA.id, KB.id) }
 wipe()
 
 const net = await (await fetch(`${url}/open/wilds/network-s1.json`, { cache: 'no-store' })).json() as Network

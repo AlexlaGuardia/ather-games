@@ -23,6 +23,7 @@ import { cleanCourse } from '../src/app/shimmer/open/ather/dash-course'
 import { raceTrack, trackY } from '../src/app/shimmer/open/ather/dash-track'
 import { cleanDashGround } from '../src/app/shimmer/world/dash-builder'
 import { cleanDashProps } from '../src/app/shimmer/open/ather/dash-scenery'
+import { wipeKeeperSaves } from './lib/keeper-save.mts'
 if (!process.env.ATHER_SESSION_SECRET) {
   const m = readFileSync('.env', 'utf8').match(/^ATHER_SESSION_SECRET=(.*)$/m)
   if (m) process.env.ATHER_SESSION_SECRET = m[1].trim()
@@ -44,7 +45,7 @@ const [KA, KB, KC, KD] = ['dummy_m247_a', 'dummy_m247_b', 'dummy_m247_c', 'dummy
   return { id: a.user_id, name: n }
 })
 const ids = [KA, KB, KC, KD].map(k => k.id)
-const wipe = () => { for (const t of ['fair_dash', 'fair_dash_tries']) accountsDb().prepare(`DELETE FROM ${t} WHERE user_id IN (?, ?, ?, ?)`).run(...ids) }
+const wipe = () => { for (const t of ['fair_dash', 'fair_dash_tries']) accountsDb().prepare(`DELETE FROM ${t} WHERE user_id IN (?, ?, ?, ?)`).run(...ids); wipeKeeperSaves(accountsDb(), ...ids) }
 wipe()
 // the ghost pool: three test keepers' entries (base stats of their species)
 const { SPECIES_BASE } = await import('../src/app/shimmer/open/ather/spirit-growth')

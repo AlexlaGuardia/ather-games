@@ -13,11 +13,12 @@
 import puppeteer, { type Page } from 'puppeteer-core'
 import { readFileSync } from 'fs'
 import { dismissStartCard } from './lib/start-card.mts'
+import { wipeKeeperSaves } from './lib/keeper-save.mts'
 if (!process.env.ATHER_SESSION_SECRET) {
   const m = readFileSync('.env', 'utf8').match(/^ATHER_SESSION_SECRET=(.*)$/m)
   if (m) process.env.ATHER_SESSION_SECRET = m[1].trim()
 }
-const { upsertGoogleAccount, claimUsername } = await import('../src/lib/accounts/db')
+const { upsertGoogleAccount, claimUsername, accountsDb } = await import('../src/lib/accounts/db')
 const { mintSession } = await import('../src/lib/accounts/session')
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp')
@@ -31,6 +32,7 @@ const [KA, KB] = ['dummy_m233_a', 'dummy_m233_b'].map(n => {
   if (!a.username) { const c = claimUsername(a.user_id, n); if (!c.ok) throw new Error(`claim ${n}: ${JSON.stringify(c)}`) }
   return { id: a.user_id, name: n }
 })
+wipeKeeperSaves(accountsDb(), KA.id, KB.id)
 const launch = () => puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const brs = [await launch(), await launch()]
 const poll = async (fn: () => Promise<boolean>, ms = 90000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await sleep(300) } return false }
@@ -138,5 +140,5 @@ try {
   }
   await ctx.close()
   ok(errs.length === 0, `C. page errors: ${errs.length} ${errs.join(' | ')}`)
-} finally { for (const br of brs) await br.close() }
+} finally { for (const br of brs) await br.close(); wipeKeeperSaves(accountsDb(), KA.id, KB.id) }
 console.log(fails ? `FAIL (${fails})` : 'ALL PASS'); process.exit(fails ? 1 : 0)

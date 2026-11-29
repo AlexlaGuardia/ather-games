@@ -23,12 +23,13 @@ if (!process.env.ATHER_SESSION_SECRET) {
   if (m) process.env.ATHER_SESSION_SECRET = m[1].trim()
 }
 const { mintSession } = await import('../src/lib/accounts/session')
-const { upsertGoogleAccount, claimUsername, addFriend, acceptFriend } = await import('../src/lib/accounts/db')
+const { upsertGoogleAccount, claimUsername, addFriend, acceptFriend, accountsDb } = await import('../src/lib/accounts/db')
 const C = await import('../src/lib/accounts/clusters')
 import { HOME_LANDING, GATE } from '../src/app/shimmer/open/ather/plot'
 import { relQuarter, clusterFrame, type Quarter } from '../src/app/shimmer/open/ather/cluster'
 import { quarterLanding } from '../src/app/shimmer/open/ather/green-landing'
 import { CHORD_FULL_LINE } from '../src/app/shimmer/open/shared/chord'
+import { wipeKeeperSaves } from './lib/keeper-save.mts'
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m208s2'), PHONE = process.argv.includes('--phone')
@@ -47,6 +48,7 @@ const K = NAMES.map(n => {
   return { id: a.user_id, name: n }
 })
 for (const a of K) for (const b of K) if (a.id < b.id) { const r = addFriend(a.id, b.name); if (r.ok || /already/i.test((r as { error?: string }).error ?? '')) acceptFriend(b.id, a.id) }
+wipeKeeperSaves(accountsDb(), ...K.map(k => k.id))
 const reset = () => {
   for (const k of K) { if (C.getCluster(k.id)) C.takeBackCorner(k.id) }
   for (const k of K) for (const o of C.offersFor(k.id)) C.answerOffer(k.id, o.cluster_id, o.quarter, false, 0, 0)
@@ -182,6 +184,7 @@ try {
   reset()
 }
 ok(errs.length === 0, `5. 0 page errors (${errs.length}${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''})`)
+wipeKeeperSaves(accountsDb(), ...K.map(k => k.id))
 await br.close()
 console.log(fails.length ? `FAIL (${fails.length})` : 'ALL PASS')
 process.exit(fails.length ? 1 : 0)

@@ -13,6 +13,7 @@ import { mkdirSync, readFileSync } from 'fs'
 import { dismissStartCard } from './lib/start-card.mts'
 import { COUNTER, toWorld } from '../src/app/shimmer/open/ather/lingston'
 import { CLERK_NAME, CLERK_ITEMS, CLAIM_MARKS } from '../src/app/shimmer/open/ather/exchange-market'
+import { wipeKeeperSaves } from './lib/keeper-save.mts'
 if (!process.env.ATHER_SESSION_SECRET) {
   const m = readFileSync('.env', 'utf8').match(/^ATHER_SESSION_SECRET=(.*)$/m)
   if (m) process.env.ATHER_SESSION_SECRET = m[1].trim()
@@ -39,6 +40,7 @@ const wipe = () => {
   d.prepare('DELETE FROM exchange_orders WHERE user_id IN (?, ?)').run(KA.id, KB.id)
   d.prepare('DELETE FROM exchange_claims WHERE user_id IN (?, ?)').run(KA.id, KB.id)
   d.prepare('DELETE FROM exchange_fills WHERE buyer IN (?, ?) OR seller IN (?, ?)').run(KA.id, KB.id, KA.id, KB.id)
+  wipeKeeperSaves(d, KA.id, KB.id)
 }
 wipe()
 type Row = { order_id: string; side: string; item: string; who: string; mine: boolean; n: number; price: number }

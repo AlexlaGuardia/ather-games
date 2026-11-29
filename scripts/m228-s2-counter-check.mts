@@ -7,11 +7,12 @@ import puppeteer from 'puppeteer-core'
 import { mkdirSync, readFileSync } from 'fs'
 import { dismissStartCard } from './lib/start-card.mts'
 import { COUNTER, toWorld } from '../src/app/shimmer/open/ather/lingston'
+import { wipeKeeperSaves } from './lib/keeper-save.mts'
 if (!process.env.ATHER_SESSION_SECRET) {
   const m = readFileSync('.env', 'utf8').match(/^ATHER_SESSION_SECRET=(.*)$/m)
   if (m) process.env.ATHER_SESSION_SECRET = m[1].trim()
 }
-const { upsertGoogleAccount } = await import('../src/lib/accounts/db')
+const { upsertGoogleAccount, accountsDb } = await import('../src/lib/accounts/db')
 const { mintSession } = await import('../src/lib/accounts/session')
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), PHONE = process.argv.includes('--phone'), out = flag('--out', '/tmp/m228s2') + (PHONE ? '-390' : '-desk')
@@ -20,6 +21,7 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const errs: string[] = [], fails: string[] = []
 const ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails.push(m) }
 const KA = upsertGoogleAccount('dummy-m228-dummy_m228_a', null, null)
+wipeKeeperSaves(accountsDb(), KA.user_id)
 
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 try {
@@ -62,6 +64,6 @@ try {
   const mid = sight?.find(s => s.i === 1)
   ok(mid?.head.onScreen && mid?.shoulder.onScreen, '5. the attendant the keeper faces has head + shoulders on screen')
   ok(errs.length === 0, `6. no page errors (${errs.slice(0, 2).join(' | ')})`)
-} finally { await br.close() }
+} finally { await br.close(); wipeKeeperSaves(accountsDb(), KA.user_id) }
 console.log(fails.length ? `FAIL ${fails.length}` : 'PASS', `· shots ${out}`)
 process.exit(fails.length ? 1 : 0)

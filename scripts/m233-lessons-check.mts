@@ -20,6 +20,7 @@ import { CLASH_SEASON } from '../src/app/shimmer/open/ather/fair-clash-rules'
 import { learnFrom, LESSONS } from '../src/app/shimmer/open/ather/clash-lessons'
 import { knownOf } from '../src/app/shimmer/open/ather/spirit-bond-move'
 import type { Element, Species } from '../src/app/shimmer/spirits/spirit'
+import { wipeKeeperSaves } from './lib/keeper-save.mts'
 if (!process.env.ATHER_SESSION_SECRET) { const m = readFileSync('.env', 'utf8').match(/^ATHER_SESSION_SECRET=(.*)$/m); if (m) process.env.ATHER_SESSION_SECRET = m[1].trim() }
 const { upsertGoogleAccount, claimUsername, accountsDb } = await import('../src/lib/accounts/db')
 const { mintSession } = await import('../src/lib/accounts/session')
@@ -38,7 +39,7 @@ const a0 = upsertGoogleAccount('dummy-m233-dummy_m233_v2c', null, null)
 if (!a0.username) { const c = claimUsername(a0.user_id, 'dummy_m233_v2c'); if (!c.ok) throw new Error(`claim: ${JSON.stringify(c)}`) }
 const KA = { id: a0.user_id, name: 'dummy_m233_v2c' }
 // play-clash-fix: her cloud save too (test keeper only): a kept save was pulled over the seeded pot (run 4: P0 found last run's lessons)
-const wipe = () => { accountsDb().prepare('DELETE FROM fair_clash WHERE user_id = ?').run(KA.id); accountsDb().prepare('DELETE FROM saves WHERE user_id = ?').run(KA.id) }
+const wipe = () => { accountsDb().prepare('DELETE FROM fair_clash WHERE user_id = ?').run(KA.id); wipeKeeperSaves(accountsDb(), KA.id) }
 
 // ── the prediction: the ring's run replayed headless (same entrants, bracket, seeds; she learns between her bouts)
 const POT0 = { seed: 'mana_seed_fox', at: 1, bloomed: true, bond: 40 }

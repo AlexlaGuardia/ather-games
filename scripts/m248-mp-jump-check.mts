@@ -14,11 +14,12 @@
 import puppeteer, { type Page } from 'puppeteer-core'
 import { readFileSync } from 'fs'
 import { dismissStartCard } from './lib/start-card.mts'
+import { wipeKeeperSaves } from './lib/keeper-save.mts'
 if (!process.env.ATHER_SESSION_SECRET) {
   const m = readFileSync('.env', 'utf8').match(/^ATHER_SESSION_SECRET=(.*)$/m)
   if (m) process.env.ATHER_SESSION_SECRET = m[1].trim()
 }
-const { upsertGoogleAccount, claimUsername } = await import('../src/lib/accounts/db')
+const { upsertGoogleAccount, claimUsername, accountsDb } = await import('../src/lib/accounts/db')
 const { mintSession } = await import('../src/lib/accounts/session')
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games')
@@ -32,6 +33,7 @@ const [KA, KB] = ['dummy_m233_a', 'dummy_m233_b'].map(n => {
   if (!a.username) { const c = claimUsername(a.user_id, n); if (!c.ok) throw new Error(`claim ${n}: ${JSON.stringify(c)}`) }
   return { id: a.user_id, name: n }
 })
+wipeKeeperSaves(accountsDb(), KA.id, KB.id)
 // ONE BROWSER PER KEEPER: two tabs in one browser = one of them is a background tab (rAF throttled: its walker never runs a
 // jump, and a hidden tab closes the socket), so each keeper gets its own browser and its own front tab
 const launch = () => puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
@@ -116,5 +118,5 @@ try {
   const S3 = await stopSampling(b)
   ok(S3.some(s => s.st === 'punch' && s.shown === 'punch'), `5. A punches: B sees 'punch' (${S3.filter(s => s.st === 'punch').length} samples)`)
   ok(errs.length === 0, `6. page errors: ${errs.length} ${errs.join(' | ')}`)
-} finally { for (const br of brs) await br.close() }
+} finally { for (const br of brs) await br.close(); wipeKeeperSaves(accountsDb(), KA.id, KB.id) }
 console.log(fails ? `FAIL (${fails})` : 'ALL PASS'); process.exit(fails ? 1 : 0)
