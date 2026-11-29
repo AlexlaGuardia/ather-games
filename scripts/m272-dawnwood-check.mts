@@ -2,7 +2,7 @@
 // READ ONLY: every non-GET request to the site is aborted in the browser (owner login aside), so nothing reaches a save.
 // In the trails (the foothills: the old giants) __nodeTrees.drawn() lists every modelled tree drawn as a model, with its pruned amount
 // (all full here: read only). Dawnwood has no near radius, so EVERY dawnwood in the draw ring is a model, near and far alike.
-// Spots from the tile parse (densest 67 m disc of dawnwoods, world coords): w-2_0 (315,375) 18 near / 35 in the ring, w-3_-1 (-685,-625).
+// Spots from the tile parse (densest 67 m disc, game coords = tile*1000 + local): w0_1 (130,1400) 14 near / 45 in the ring, w0_2 (390,2210) 19 / 48.
 //   OWNER_KEY=... npx tsx scripts/m272-dawnwood-check.mts [--url https://ather.games] [--gl d3d12] [--shot out.jpg]
 import puppeteer from 'puppeteer-core'
 import { dismissStartCard } from './lib/start-card.mts'
@@ -28,7 +28,7 @@ try {
   await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
   ok(await until(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds'), 240000), 'in the Wilds')
   await sleep(6000); await dismissStartCard(p, 30000).catch(() => false)
-  for (const [x, z] of [[315, 375], [-685, -625]]) {
+  for (const [x, z] of [[130, 1400], [390, 2210]]) {
     await p.evaluate((X, Z) => { const g = (window as any).__ather; g.pin?.(false); g.tp(X, Z, 0) }, x, z)
     await sleep(15000)
     await p.evaluate((X, Z) => { const g = (window as any).__ather; g.tp(X, Z, 0); g.pin?.(true) }, x, z)
@@ -37,7 +37,7 @@ try {
       return { dw: dw.length, full: dw.filter((t: any) => t.dep === 0).length, deps: dw.every((t: any) => t.dep >= 0 && t.dep <= 1), at: (window as any).__ather?.pos?.() ?? null } }, x, z)
     const calls = await p.evaluate(() => (window as any).__ather?.calls?.() ?? -1)
     console.log(`  at (${x},${z}): dawnwood models ${d.dw} (full ${d.full}), ${calls} draw calls`)
-    ok(d.dw >= 15, `(${x},${z}): the dawnwoods draw as the model (${d.dw}; ~18 stand within 67 m here)`)
+    ok(d.dw >= 15, `(${x},${z}): the dawnwoods draw as the model (${d.dw}; 14..19 stand within 67 m here)`)
     ok(d.full === d.dw, `(${x},${z}): read only, nothing pruned: every drawn dawnwood is full (${d.full}/${d.dw})`)
     ok(d.deps, `(${x},${z}): every drawn dawnwood carries a pruned amount 0..1`)
     const shot = flag('--shot', ''); if (shot) await p.screenshot({ path: shot.replace(/(\.\w+)$/, `-${x}_${z}$1`) as `${string}.jpg`, type: 'jpeg', quality: 80 })
