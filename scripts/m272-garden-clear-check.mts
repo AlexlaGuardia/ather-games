@@ -10,6 +10,7 @@ import puppeteer, { type Page } from 'puppeteer-core'
 import { createHash } from 'crypto'
 import { mkdirSync } from 'fs'
 import { dismissStartCard } from './lib/start-card.mts'
+import { MOONWELL } from '../src/app/shimmer/open/ather/moonwell'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m272-2026-11-29'), tag = flag('--tag', 'after')
 mkdirSync(out, { recursive: true })
@@ -47,6 +48,9 @@ try {
   ok(glade.nodes && glade.nodes.trees + glade.nodes.crystals > 0, `Glade: gathering nodes still there (${glade.nodes?.trees} trees, ${glade.nodes?.crystals} crystals)`)
   await g.evaluate(() => (window as W).__ather.look?.(0, -0.25)); await sleep(2500)
   await g.screenshot({ path: `${out}/${tag}-glade-390.png` as `${string}.png` })
+  // the valley toward the Moonwell, where the generated trees stood thickest by the water (M160)
+  await g.evaluate((x: number, z: number) => (window as W).__ather.gladeAt?.(x, z, 0), MOONWELL.x, MOONWELL.z + 28); await sleep(9000)
+  await g.screenshot({ path: `${out}/${tag}-glade-moonwell-390.png` as `${string}.png` })
   await g.close()
 } catch (e) { ok(false, `keeper crashed: ${String(e).slice(0, 300)}`) }
 
