@@ -13,6 +13,7 @@ import { GREG_WAYMARK, isLit, type Waymark } from './waymarks'
 import { Crystals } from './crystal-nodes'
 import { P } from './palette'
 import { pondSheet } from './pond-sheet'
+import { useWaterMaterial } from '../shared/water-material'   // BETA M289: stylised water (ripples, Fresnel, shore foam, sky colour)
 import { GROUND, useGroundMaterial } from './ground-look'
 import { DAY } from '../shared/sky-palette'
 import { VoidHaze, VOID_FLOOR, voidShare, RIM_DARK, RIM_UNTILED, CLIFF_BLACK } from './void-look'
@@ -316,9 +317,12 @@ function Ponds({ W }: { W: Wilds }) {
     return pondSheet(cells, { x0: -hx, z0: -hz, cell, drop: 0.05 })   // M293: welded strips (pond-sheet.ts), the same coverage as one quad per cell
   }, [W])
   useEffect(() => () => geo?.dispose(), [geo])
+  const mat = useWaterMaterial(() => W.ponds?.length ? wildsWaterOpts(W) : { color: P.water, opacity: 0.8 }, [W])   // M289: foam from the tile's own heightfield
   if (!geo) return null
-  return <mesh geometry={geo}><meshLambertMaterial color={P.water} transparent opacity={0.8} /></mesh>
+  return <mesh geometry={geo} material={mat} />
 }
+/** M289: a tile's water material: its heightfield (W.h, vertex grid at the sheet's own local coords) is the foam's ground */
+const wildsWaterOpts = (W: Wilds) => ({ color: P.water, opacity: 0.8, ground: { h: W.h, nx: W.meta.nx, nz: W.meta.nz, x0: -W.meta.sizeX / 2, z0: -W.meta.sizeZ / 2, cell: W.meta.cell }, ref: W.meta.waterY })
 
 /** M62 s3: WATERFALLS (wilds-edits fallSheets via the parse: pond edges over lower water + the owner's waterfall lines). Per tile:
  *  one mesh of falling sheets (lip at the top, slanting out to where the water lands; a scrolling streak shader), one mesh of foam
@@ -422,13 +426,11 @@ function WaterPlane({ W }: { W: Wilds }) {
     return t
   }, [W])
   useEffect(() => () => tex?.dispose(), [tex])
-  return (
-    <mesh rotation-x={-Math.PI / 2} position-y={W.meta.waterY - 0.15}>
-      <planeGeometry args={[W.meta.sizeX, W.meta.sizeZ]} />
-      {tex ? <meshLambertMaterial key="masked" color={P.water} transparent opacity={0.8} alphaMap={tex} alphaTest={0.5} />
-        : <meshLambertMaterial key="plain" color={P.water} transparent opacity={0.8} />}
-    </mesh>
-  )
+  // M289: the plane laid flat IN the geometry (same uv as rotation-x -90deg), so its local xz is the tile's and the foam can read W.h
+  const geo = useMemo(() => new THREE.PlaneGeometry(W.meta.sizeX, W.meta.sizeZ).rotateX(-Math.PI / 2).translate(0, W.meta.waterY - 0.15, 0), [W])
+  useEffect(() => () => geo.dispose(), [geo])
+  const mat = useWaterMaterial(() => ({ ...wildsWaterOpts(W), alphaMap: tex, alphaTest: 0.5 }), [W, tex])
+  return <mesh geometry={geo} material={mat} />
 }
 
 /** `off` = this tile's world offset (the group it sits in); `focus` = the keeper, in world coords. */
