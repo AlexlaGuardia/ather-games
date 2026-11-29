@@ -4,7 +4,7 @@
 //   --save    OWNER: save a TEST offset (b_tail1 turn x +0.4 rad, whole clip) on spirit:vulnyx-rigged/idle + manamal:drifthorn-rigged/idle
 //             through the route the editor's Save calls. REFUSES if either key is already saved (never overwrites Alex's clip); the
 //             route merges into whatever is in the file. Then commit anim-clips.json + build.
-//   (default) verify, 390x844, owner, 0 page errors:
+//   (default) verify, owner, 0 page errors (the /dev gallery at 1440x900: desktop-first; the companion preview at 390x844):
 //             spirit  /shimmer/dev?mode=spirits&spirit=1 (Vulnyx, the gallery's SpiritModel -> makeRigBody, the garden's body):
 //                     idle -> b_tail1 sits 0.40 rad off the glb pose; walk (no offset saved) -> 0
 //             manamal same page ?manamal=drifthorn: idle -> 0.40, walk -> 0; and the companions preview (the keeper's Follower path):
@@ -24,8 +24,8 @@ const TEST = { dur: 1, loop: true, base: 'idle', tracks: { [BONE]: [{ t: 0, r: [
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
 const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
-async function page() {
-  const ctx = await br.createBrowserContext(), p = await ctx.newPage(); await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true })
+async function page(desk = false) {   // the /dev gallery is desktop-first (m274's gallery case runs 1440 too): its stage only draws there
+  const ctx = await br.createBrowserContext(), p = await ctx.newPage(); await p.setViewport(desk ? { width: 1440, height: 900 } : { width: 390, height: 844, isMobile: true, hasTouch: true })
   const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.goto(`${url}/owner?key=${encodeURIComponent(KEY!)}`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {}); await sleep(1500)
@@ -63,24 +63,30 @@ try {
     ok(others.every(k => JSON.stringify(after.clips[k]) === JSON.stringify(cur.clips[k])), `every other clip untouched (${others.length})`)
     await ctx.close()
   } else {
-    const { ctx, p, errs } = await page()
-    await p.evaluateOnNewDocument(() => { const f = window.fetch.bind(window); window.fetch = (u, i) => ((i?.method ?? 'GET').toUpperCase() !== 'GET') ? Promise.resolve(new Response('{}', { status: 200 })) : f(u, i); navigator.sendBeacon = () => true })
-    await p.goto(`${url}/shimmer/dev?mode=spirits&spirit=1&manamal=drifthorn`, { waitUntil: 'load', timeout: 240000 })
-    await p.waitForSelector('[data-spirit-gallery]', { timeout: 120000 }).catch(() => {})
-    await p.waitForFunction(() => !!(window as any).__spiritModel?.rigs?.get('gallery') && ((window as any).__manamalModel?.mounted?.['gallery-drifthorn'] ?? 0) > 0, { timeout: 180000, polling: 1000 }).catch(() => {})
-    await sleep(1500)
-    const sp = await angle(p, SP), mm = await angle(p, MM)
-    if (MODE === 'gone') {
-      ok(!sp.layer && !mm.layer, `test keys gone from the build: no offset layer for ${SP} (${sp.layer}) or ${MM} (${mm.layer})`)
-    } else {
-      ok(sp.layer && Math.abs(sp.best - R) < 0.02, `spirit Vulnyx idle: ${BONE} ${sp.best.toFixed(3)} rad off the glb pose (saved ${R})`)
-      ok(mm.layer && Math.abs(mm.best - R) < 0.02, `Mana'mal Drifthorn idle: ${BONE} ${mm.best.toFixed(3)} rad off the glb pose (saved ${R})`)
-      await p.evaluate(() => { (document.querySelector('[data-gallery-clip="walk"]') as HTMLElement | null)?.click(); (document.querySelector('[data-manamal-clip="walk"]') as HTMLElement | null)?.click() })
-      await sleep(1500)   // past the cross-fade
-      const spw = await angle(p, SP, 4), mmw = await angle(p, MM, 4)
-      ok(spw.best < 0.01, `spirit walk (nothing saved for it): no offset (${spw.best.toFixed(3)})`)
-      ok(mmw.best < 0.01, `Mana'mal walk (nothing saved for it): no offset (${mmw.best.toFixed(3)})`)
-      ok(errs.length === 0, `gallery: 0 page errors${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''}`)
+    const STUB = () => { const f = window.fetch.bind(window); window.fetch = (u, i) => ((i?.method ?? 'GET').toUpperCase() !== 'GET') ? Promise.resolve(new Response('{}', { status: 200 })) : f(u, i); navigator.sendBeacon = () => true }
+    // the gallery stage shows ONE model at a time (M277): the spirit page, then the Mana'mal page
+    async function stage(q: string, ready: string, rig: string, clipSel: string, label: string) {
+      const { ctx, p, errs } = await page(true)
+      await p.evaluateOnNewDocument(STUB)
+      await p.goto(`${url}/shimmer/dev?mode=spirits&${q}`, { waitUntil: 'load', timeout: 240000 })
+      await p.waitForSelector('[data-spirit-gallery]', { timeout: 120000 }).catch(() => {})
+      await p.waitForFunction(ready, { timeout: 120000, polling: 1000 }).catch(() => {})
+      await sleep(1500)
+      const idle = await angle(p, rig)
+      if (MODE === 'gone') ok(!idle.layer, `${label}: test key gone from the build, no offset layer for ${rig} (layer ${idle.layer})`)
+      else {
+        ok(idle.layer && Math.abs(idle.best - R) < 0.02, `${label} idle (layer ${idle.layer}): ${BONE} ${idle.best.toFixed(3)} rad off the glb pose (saved ${R})`)
+        await p.evaluate((sel: string) => (document.querySelector(sel) as HTMLElement | null)?.click(), clipSel)
+        await sleep(1500)   // past the cross-fade
+        const walk = await angle(p, rig, 4)
+        ok(walk.best < 0.01, `${label} walk (nothing saved for it): no offset (${walk.best.toFixed(3)})`)
+      }
+      ok(errs.length === 0, `${label} gallery: 0 page errors${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''}`)
+      await ctx.close()
+    }
+    await stage('spirit=1', "!!window.__spiritModel?.rigs?.get('gallery')", SP, '[data-gallery-clip="walk"]', 'spirit Vulnyx')
+    await stage('manamal=drifthorn', "(window.__manamalModel?.mounted?.['gallery-drifthorn'] ?? 0) > 0", MM, '[data-manamal-clip="walk"]', "Mana'mal Drifthorn")
+    if (MODE === 'verify') {
       // the game's own Follower path: the companions preview (owner sees the model)
       const q = await page()
       await q.p.evaluateOnNewDocument(() => { const f = window.fetch.bind(window); window.fetch = (u, i) => ((i?.method ?? 'GET').toUpperCase() !== 'GET') ? Promise.resolve(new Response('{}', { status: 200 })) : f(u, i); navigator.sendBeacon = () => true
@@ -93,8 +99,6 @@ try {
       ok(q.errs.length === 0, `companions preview: 0 page errors${q.errs.length ? ': ' + q.errs.slice(0, 3).join(' | ') : ''}`)
       await q.ctx.close()
     }
-    if (MODE === 'gone') ok(errs.length === 0, `gallery: 0 page errors${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''}`)
-    await ctx.close()
   }
 } finally { await br.close() }
 console.log(fails ? `${fails} FAIL` : 'ALL PASS'); process.exit(fails ? 1 : 0)
