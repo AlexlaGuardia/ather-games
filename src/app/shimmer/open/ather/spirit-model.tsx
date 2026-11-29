@@ -12,6 +12,7 @@
 // vertex shader (weight = how far along the tail axis a vertex sits). No rig: the glb has no skin or vertex groups.
 import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import * as THREE from 'three'
+import { BlobAnchor } from '../shared/blob-shadows-view'   // BETA M286 s1
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls, useGLTF } from '@react-three/drei'
 import { makeTrot, type SpiritNav, type Trot } from './spirit-trot'
@@ -330,6 +331,7 @@ function SpiritModel({ sp, look, nav, id, avatar, dev, meals, gallery, clip, evo
     // the panel's copy turns round her middle (the tail is half of her), the garden's round her feet
     const pz = avatar || gallery ? rig.avatar.z : rig.pivot.z
     return <group ref={g} name={`spirit-model-${look.name}`} userData={{ spiritModel: look.name, rigged: true }}>
+      {!avatar && <BlobAnchor r={0.45 * H} kind="spirit" />}{/* M286 s1 */}
       {/* M224: the gallery drops her by avatar.y too, as the panel does: a hover rig's glb hangs her body ~4 units up (Hovari line,
           Luminara), so the gallery drew her above its camera's view and showed neither model nor art.
           M244 feet fix: the gallery's floor takes a hoverer's own idle low (rig.hover.low, each form's metrics), not avatar.y: the
@@ -341,6 +343,7 @@ function SpiritModel({ sp, look, nav, id, avatar, dev, meals, gallery, clip, evo
   if (!parts) return null
   return (
     <group ref={g} name={`spirit-model-${look.name}`} userData={{ spiritModel: look.name }}>
+      {!avatar && <BlobAnchor r={0.45 * H} kind="spirit" />}{/* M286 s1 */}
       <EvolveBody id={evo}><group scale={H} position={[-parts.cx * H, 0, -parts.cz * H]}>
         <mesh geometry={parts.body} material={parts.skin} />
         <mesh geometry={parts.body} material={parts.halo} scale={1.06} position={[-parts.cx * 0.06, -0.03, -parts.cz * 0.06]} />

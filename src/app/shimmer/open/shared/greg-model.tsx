@@ -5,6 +5,7 @@ import { useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useNpcFace } from './use-npc-face'   // M229 s1
 import type * as THREE from 'three'
+import { BlobAnchor } from './blob-shadows-view'   // BETA M286 s1
 import { poseFolk, folkInk, type FolkAction, type FolkPose } from './folk-model'
 import { figureMats } from './friend-model'
 import { gregFigure } from './greg-figure'
@@ -23,6 +24,7 @@ export function GregModel({ action = 'idle', seed = 0, speed = 1, pose = 'stand'
   useFrame((_, dt) => { poseFolk({ ...j.current, body: root.current, ...(sit ? { legL: null, legR: null } : {}) }, action, t.current += Math.min(0.05, dt) * speed, seed); face.head(j.current.head, true) })
   return (
     <group ref={face.turn}>
+    <BlobAnchor r={0.32} kind="folk" />{/* M286 s1 */}
     <group ref={root} userData={{ greg: pose }}>
       {(Object.keys(f.joints) as JointName[]).map(n => {
         const leg = n === 'legL' || n === 'legR', J = sit && leg ? f.sit[n] : f.joints[n], s = n === 'armL' ? -1 : n === 'armR' ? 1 : 0

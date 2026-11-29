@@ -5,6 +5,7 @@ import { useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useNpcFace } from './use-npc-face'   // M229 s1
 import type * as THREE from 'three'
+import { BlobAnchor } from './blob-shadows-view'   // BETA M286 s1
 import { MoglinModel, furOf, moglinPose, moglinBlink, type MoglinAction } from './moglin-model'
 import { figureMats } from './friend-model'
 import { folkInk } from './folk-model'
@@ -38,6 +39,7 @@ export function MoglinLookModel({ who, action = 'idle', seed = 0, speed = 1 }: {
   }
   return (
     <group ref={face.turn} userData={{ moglinLook: who }}>
+      <BlobAnchor r={0.28} kind="moglin" />{/* M286 s1 */}
       {part('body', <>
         {part('legL')}{part('legR')}{part('armL')}{part('armR')}
         {part('head', <>

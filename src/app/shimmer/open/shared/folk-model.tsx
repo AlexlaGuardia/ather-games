@@ -16,6 +16,7 @@ import { useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useNpcFace } from './use-npc-face'
 import * as THREE from 'three'
+import { BlobAnchor } from './blob-shadows-view'   // BETA M286 s1
 import { EAR } from './keeper-figure'
 
 export type FolkPose = 'stand' | 'sit'
@@ -134,6 +135,7 @@ export function FolkModel({ look, action = 'idle', seed = 0, speed = 1, pose = '
   const sit = pose === 'sit'   // seated on something ~0.48 m high: thighs forward, shins down (the bench is the scene's)
   return (
     <group ref={face.turn}>
+    <BlobAnchor r={0.3 * (look.build?.girth ?? 1)} kind="folk" />{/* M286 s1 */}
     <group scale={[look.build?.girth ?? 1, look.build?.height ?? 1, look.build?.girth ?? 1]}>
     <group ref={body}>
       {/* legs + boots, or a robe to the ankles */}

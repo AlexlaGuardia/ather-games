@@ -8,6 +8,7 @@
 // wears the bracelet; no metal anywhere; no skin shown (skin + species are hero art), so the face sits in a hood's shadow.
 import { useRef } from 'react'
 import * as THREE from 'three'
+import { BlobAnchor } from './blob-shadows-view'   // BETA M286 s1
 import { useFrame } from '@react-three/fiber'
 import { poseKeeper, stepTime, BODY, type KeeperAction, type KeeperPose, type Limb } from './keeper-pose'
 
@@ -107,6 +108,7 @@ export function KeeperDoll({ action, limbs = true, fps = 0, speed = 1, phase = 0
   )
   return (
     <group ref={root}>
+    <BlobAnchor r={0.3} kind="keeper" />{/* M286 s1 */}
     <group ref={g('hips')} position={[0, BODY.hipY, 0]}>
       {limbs && <mesh position={[0, 0.02, 0]} castShadow><boxGeometry args={[0.3, 0.14, 0.18]} /><primitive object={mat(C.trousers)} attach="material" /></mesh>}
       {leg(1)}{leg(-1)}

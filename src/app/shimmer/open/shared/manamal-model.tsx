@@ -12,6 +12,7 @@ import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import * as THREE from 'three'
+import { BlobAnchor } from './blob-shadows-view'   // BETA M286 s1
 import { useOwnerFlag } from '../ather/use-owner-flag'
 import { manamalClip, type ManamalClip, type ManamalModelSpec, type ManamalModelId } from './manamal-models'
 export { MANAMAL_MODELS, MANAMAL_PUBLIC, manamalModel } from './manamal-models'
@@ -70,7 +71,7 @@ export function ManamalModel({ spec, clip, tag, flip }: { spec: ManamalModelSpec
     if (a) a.timeScale = clip || name === asked ? 1 : name === 'walk' ? Math.max(0.6, (Number(u.speed) || 0) / spec.walkV) : name === 'run' ? Math.max(0.6, (Number(u.speed) || 0) / spec.runV) : 1
     off?.before(); mixer.update(Math.min(0.05, dt)); off?.after(actList)
   })
-  return <group ref={g} scale={spec.h} rotation-y={flip ? Math.PI : 0}><primitive object={obj} /></group>
+  return <group ref={g} scale={spec.h} rotation-y={flip ? Math.PI : 0}><BlobAnchor r={0.45} kind="manamal" /><primitive object={obj} /></group>   // M286 s1: the blob anchor (x spec.h)
 }
 
 /** the companion's body: the model where one exists (owner preview until MANAMAL_PUBLIC), else the glow it had */

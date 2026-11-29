@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useNpcFace } from './use-npc-face'   // M229 s1
 import * as THREE from 'three'
+import { BlobAnchor } from './blob-shadows-view'   // BETA M286 s1
 import { folkRamp, type FolkAction } from './folk-model'
 import type { FriendId } from './friend-figure'
 import { buildKeeper, poseKeeper } from './keeper-figure'
@@ -27,5 +28,5 @@ export function FriendModel({ who, action = 'idle', seed = 0, speed = 1 }: { who
   }, [who, body])
   const face = useNpcFace(`friend:${who}`)
   useFrame((_, dt) => { poseKeeper(body, t.current += Math.min(0.05, dt) * speed, action === 'walk' ? 0.6 : 0); face.head(body.group.getObjectByName('head')) })
-  return <group ref={face.turn} userData={{ friend: who }}><primitive object={body.group} /></group>
+  return <group ref={face.turn} userData={{ friend: who }}><BlobAnchor r={0.3} kind="folk" /><primitive object={body.group} /></group>   // M286 s1: the blob anchor
 }

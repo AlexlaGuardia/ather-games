@@ -29,6 +29,7 @@ import { Chordstone } from './chordstone-view'   // M188 s2
 import { GreenDressing } from './green-view'   // BETA M208: the Centre Green, dressed
 import { FavOnGreen } from './manamal-fav-view'   // BETA M273 s2: the keeper's fav Mana'mal idles on the Green
 import { SwimmerView, type SwimAt } from '../shared/swimmer-view'   // BETA M273 s4: the picked swimmer tows / carries the keeper in water
+import { BlobShadows } from '../shared/blob-shadows-view'   // BETA M286 s1: one soft disc under every body, one draw call
 import type { SwimmerDef } from '../shared/swimmer'
 import { WorkroomIdlers } from './workroom-idlers-view'   // BETA M273 s3: Sporeling/Sporehound by the alchemy table, Dustwhisker/Tuskroot in the Farm
 import { ChordstonePanel } from './chordstone-panel'
@@ -2243,6 +2244,7 @@ function AtherSliceGame() {
         <QuestGuide zone={zone.kind === 'plot' ? 'ather' : zone.kind} ground={ground} water={zone.kind === 'wilds' ? rinWaterAt : undefined} />   {/* M67 s1b-2: the Glade's quest steps (the Moonwell wait, Greg) point here too */}
         {spiritFight && terrain && zone.kind === 'wilds' && fade === 0 && !visitNow && <WildsSpirits T={terrain} keeper={poseRef} />}   {/* M127 s1 */}
         <GateRings gate={castGate} />
+        <BlobShadows ground={ground} />
         {world && (
           <Walker
             key={epoch} world={world} ground={ground} spawn={spawn} locked={locked} frozen={frozen} focus={talkFocus}

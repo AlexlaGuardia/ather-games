@@ -15,6 +15,7 @@ import { useLayoutEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useNpcFace } from './use-npc-face'   // M229 s1: turns to the keeper in a talk
 import * as THREE from 'three'
+import { BlobAnchor } from './blob-shadows-view'   // BETA M286 s1
 import { BUILD, moglinMerged, moglinMats, moglinSphere } from './moglin-parts'   // M293 s2: the body is 3 merged skinned meshes
 
 export type MoglinBuild = 'plush' | 'chibi'
@@ -121,6 +122,7 @@ export function MoglinModel({ build = MOGLIN_BUILD, action = 'idle', garb = 'non
   const H = B.headR
   return (
     <group ref={face.turn}>
+      <BlobAnchor r={0.28} kind="moglin" />{/* M286 s1 */}
       <group ref={root} />
       <group ref={body}>
         {/* legs: pivots at the hips (their paws are in the merged body) */}
