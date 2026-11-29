@@ -5,7 +5,7 @@
 //   keeper (FRESH, no owner key, desktop 1280x900): the SCRATCH world = the real live Wilds layer + N Tensacia nodes the check adds
 //     beside Greg's waymark, served to this one tab only (m85-scenery-check's trick). A Starwillow Pruner with a Venium edge in hand
 //     (stated): the prompt asks Tensacia's own 42 mana, each node is worked to the end, the yield lies on the ground, walked up =
-//     Tensacia logs every time and, SOMETIMES, a Greenscale (30% a node, so N nodes all without one is ~0.7^N). Then the edge is taken
+//     Tensacia logs every time and, SOMETIMES, a Greenscale (30% a node, so N nodes all without one is 0.7^N; N=20 = 0.08%). Then the edge is taken
 //     off (stated): the same tree asks 300 mana (one rung short = slow, never a wall). 0 page errors.
 //   OWNER_KEY=... npx tsx scripts/m135-tensacia-check.mts [--url https://ather.games] [--out dir] [--n 10] [--skip-owner]
 import puppeteer, { type Page } from 'puppeteer-core'
@@ -16,7 +16,7 @@ import { collect, lootOf } from './lib/loot.mts'
 import { dismissStartCard } from './lib/start-card.mts'
 import { EDGE } from '../src/app/shimmer/open/ather/edges'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m135-tensacia-check'), N = Number(flag('--n', '10'))
+const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m135-tensacia-check'), N = Number(flag('--n', '20'))
 mkdirSync(out, { recursive: true })
 const KEY = process.env.OWNER_KEY || (existsSync('.env') ? /OWNER_KEY=(.+)/.exec(readFileSync('.env', 'utf8'))?.[1]?.trim() : undefined)
 let fails = 0
@@ -67,7 +67,7 @@ try {
   const liveTxt = await (await fetch(`${url}/shimmer/open/wilds-edits`, { cache: 'no-store' } as any)).text()
   const live = JSON.parse(liveTxt)
   const nodes = Array.from({ length: N }, (_, i) => ({ id: `n${(9e6 + i).toString(36)}`, k: 'node:tensacia', x: B.x + 6 + (i % 5) * 9, z: B.z + 12 + Math.floor(i / 5) * 12, q: 0, s: 1 }))
-  const spare = { id: `n${(9e6 + 99).toString(36)}`, k: 'node:tensacia', x: B.x + 6, z: B.z + 40, q: 0, s: 1 }   // left unworked for step 5
+  const spare = { id: `n${(9e6 + 99).toString(36)}`, k: 'node:tensacia', x: B.x + 6, z: B.z + 12 + (Math.ceil(N / 5) + 1) * 12, q: 0, s: 1 }   // left unworked for step 5
   const scratch = JSON.stringify({ ...live, props: [...(live.props ?? []), ...nodes, spare] })
   const ctx = await br.createBrowserContext(), kp = await ctx.newPage(); await kp.setViewport({ width: 1280, height: 900 })
   kp.on('pageerror', e => errs.push('keeper: ' + String(e).slice(0, 200)))
@@ -100,7 +100,10 @@ try {
   let last: unknown = null
   const aimed = async (n: { x: number; z: number; id: string }) => {
     for (let i = 0; i < 6; i++) {
-      await A('tp', n.x, n.z + 6, 0); await sleep(1200); await frame()
+      // retry-aim: each outer try stands somewhere else (a neighbour's crown or a slow swiftshader frame can hold the pick on another
+      // tree from one spot; 9 m apart in x, 12 in z). Offsets cycle: straight south, then a step west/east, nearer/farther.
+      const [ox, oz] = [[0, 6], [-2, 6], [2, 6], [0, 5], [-1.5, 7], [1.5, 7]][i]
+      await A('tp', n.x + ox, n.z + oz, 0); await sleep(1200 + 400 * i); await frame()
       for (let j = 0; j < 4; j++) { await aimAt(kp, n.x, n.z, 1.2); await frame(); last = await A('aim'); if (last === idOf(n)) return true; await sleep(400) }
     }
     console.log(`   aim at ${n.id} read ${JSON.stringify(last)} (state ${JSON.stringify(await A('state'))?.slice(0, 120)})`)
@@ -124,6 +127,10 @@ try {
     if (worked === 1) await kp.screenshot({ path: `${out}/c-keeper-yield.png` }).catch(() => {})
   }
   ok(worked === N && logsTotal >= 2 * N && logsTotal <= 4 * N, `4. all ${N} worked to the end with the edged pruner: ${logsTotal} Tensacia logs (2-4 each)`)
+  // Greenscale is 30% a node (forestry.ts GREENSCALE_CHANCE; the roll itself is pinned by tree-ladder.test.ts over 4000 seeded prunes).
+  // P(a live run sees none) = 0.7^N: N=10 is 2.8% (a false red 1 run in 36, seen twice on 11-29), N=20 is 0.08% (<0.1%).
+  // P(every node drops one) = 0.3^N, ~3e-11 at 20. So N stays >= 20 and the assert keeps both sides.
+  ok(N >= 20, `4. N=${N} nodes keeps the false-red odds of "Greenscale SOMETIMES" under 0.1% (0.7^${N} = ${(0.7 ** N * 100).toFixed(3)}%)`)
   ok(withG >= 1 && withG < N, `4. Greenscale SOMETIMES: ${withG} of ${N} nodes dropped one (${greens} in all)`)
   const tf = (await bag()).map(s => `${s.id}x${s.n}`).join(' ')
   console.log(`   bag: ${tf}`)
