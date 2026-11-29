@@ -1,7 +1,8 @@
 // BETA M247 s2: the Dash race on a carved course (pure). Run: npx tsx src/app/shimmer/open/ather/dash-track.test.ts
 import { COURSE, COURSE_LEN, BLOCKS, CLIMB_H, GAP_DROP, FIXED_TRACK, trackOf, runHeadless, startState, step, seeded, sectionAt, type Racer, type Section } from './fair-dash-race'
 import { emptyCourse, courseSections, courseLine, cumul, project, ARENA, type DashCourse, type Pt } from './dash-course'
-import { raceTrack, fallbackLine, trackY, flyY, laneOffset, racerAt, MIN_RACE, FB_WIDTH } from './dash-track'
+import { raceTrack, fallbackLine, trackY, flyY, laneOffset, racerAt, MIN_RACE, FB_WIDTH, swimPools, SWIM_FLOOR } from './dash-track'
+import { dashDeltaAt, dashPondCells, DASH_N } from '../../world/dash-builder'
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
 const near = (a: number, b: number, e = 1e-6) => Math.abs(a - b) <= e
@@ -75,6 +76,30 @@ const carved = course([straight(-40, 0, 40, 0, 80)], { width: 5, marks: [{ x: -3
   const fb = raceTrack(null), p0 = racerAt(fb, 0, 0), p1 = racerAt(fb, COURSE_LEN, 0)
   ok(Math.hypot(p1.x - p0.x, p1.z - p0.z) > 5, '5. on the stadium, the finish is not on top of the start')
   const ln = courseLine(carved.strokes); ok(near(cumul(ln)[cumul(ln).length - 1], rt.cum[rt.cum.length - 1]), '5. the race line is the course line')
+}
+// ── M260 s4: a SWIM section makes its own pool on the editor floor (Alex 11-29: "the spirit swims through the ground") ──
+{
+  const c = course([straight(-30, 0, 30, 0, 60)], { width: 6, start: [-30, 0], finish: [30, 0], marks: [{ x: -28, z: 0, kind: 'run' }, { x: 0, z: 0, kind: 'swim' }, { x: 15, z: 0, kind: 'run' }] })
+  const hill: Record<string, number> = {}; for (let i = 0; i < DASH_N * DASH_N; i++) hill[String(i)] = 20 + (i % DASH_N)   // a slope: 2 m + 0.1 m per metre east
+  for (const [name, gr] of [['flat sand', null], ['a sculpted slope', hill]] as const) {
+    const rt = raceTrack(c, gr), sw = swimPools(c, gr, { '5': 12 }), sec = rt.track.sections.find(s => s.kind === 'swim')!
+    ok(!!sec && sw.wet > 20 && !!sw.pool && sw.water?.['5'] === 12, `M260 s4 ${name}: the swim stretch makes its own pool (${sw.wet} wet cells), the painted water kept`)
+    const cells = dashPondCells(sw.ground, sw.pool)
+    let under = 0, dry = 0, worst = Infinity, n = 0
+    for (let d = sec.at + 0.5; d < sec.at + sec.len - 0.5; d += 0.5) for (const o of [-2.4, 0, 2.4]) {
+      const p = racerAt(rt, d, o), lift = rt.lift(p.x, p.z), y = trackY(rt.track, d) + lift, floor = dashDeltaAt(sw.ground, p.x, p.z)   // the Play run's swimmer
+      const cell = cells.find(q => p.x >= q.x0 && p.x < q.x0 + 1 && p.z >= q.z0 && p.z < q.z0 + 1)
+      n++; if (y < floor + 0.2) under++; if (!cell || cell.y < y) dry++; worst = Math.min(worst, y - floor)
+    }
+    ok(n > 50 && under === 0, `M260 s4 ${name}: the swimmer is never in the ground (${under} of ${n} spots under the carved floor; closest ${worst.toFixed(2)} m over it)`)
+    ok(dry === 0, `M260 s4 ${name}: and always under water (${dry} of ${n} spots with no water over her)`)
+    const mid = racerAt(rt, sec.at + sec.len / 2, 0)
+    ok(near(dashDeltaAt(sw.ground, mid.x, mid.z), rt.lift(mid.x, mid.z) + SWIM_FLOOR, 0.15), `M260 s4 ${name}: the trough is the race's depth (${dashDeltaAt(sw.ground, mid.x, mid.z).toFixed(2)} m vs ${(rt.lift(mid.x, mid.z) + SWIM_FLOOR).toFixed(2)})`)
+    const off = racerAt(rt, sec.at + sec.len / 2, 8), runP = racerAt(rt, 5, 0)
+    ok(near(dashDeltaAt(sw.ground, off.x, off.z), rt.lift(off.x, off.z), 1e-6) && near(dashDeltaAt(sw.ground, runP.x, runP.z), rt.lift(runP.x, runP.z), 1e-6), `M260 s4 ${name}: the floor off the swim stretch is untouched`)
+  }
+  const dry2 = swimPools(course([straight(-30, 0, 30, 0, 60)], { width: 6, start: [-30, 0], finish: [30, 0], marks: [{ x: -28, z: 0, kind: 'run' }] }), null, null)
+  ok(dry2.pool === null && dry2.wet === 0 && dry2.ground === null, 'M260 s4: no swim stretch, no pool, no carve')
 }
 void ([] as Section[])
 console.log(fails ? `FAIL ${fails}` : 'ALL PASS')

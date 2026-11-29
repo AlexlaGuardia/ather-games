@@ -8,8 +8,9 @@
 //    up the far side; fliers glide over it instead (flyY).
 //  - LANES: racer i runs offset across the course's width (laneOffset), never off it.
 import { CLIMB_H, GAP_DROP, FIXED_TRACK, trackOf, sectionAt, type Track, type Section } from './fair-dash-race'
-import { courseLine, cumul, courseSections, raceSpan, pointAt, type DashCourse, type Pt } from './dash-course'
-import { dashDeltaAt } from '../../world/dash-builder'   // M260 s1: the floor Alex sculpts
+import { courseLine, cumul, courseSections, raceSpan, pointAt, project, type DashCourse, type Pt } from './dash-course'
+import { dashDeltaAt, DASH_N, DASH_CELL, DASH_SIZE, DASH_TILE_CENTER } from '../../world/dash-builder'
+import type { WaterMap } from './wilds-edits'   // M260 s1: the floor Alex sculpts
 
 /** the sand floor's height under the raised dirt track (m) */
 export const FLOOR = -2.6
@@ -68,4 +69,39 @@ export const laneOffset = (i: number, n: number, width: number) => (i - (n - 1) 
 export function racerAt(rt: RaceTrack, d: number, o: number): { x: number; z: number; heading: number } {
   const p = pointAt(rt.line, rt.cum, rt.s0 + d)
   return { x: p.x + Math.cos(p.heading) * o, z: p.z - Math.sin(p.heading) * o, heading: p.heading }
+}
+
+// ── M260 s4 (Alex 11-29: "i marked for swimming but its not making the pool on its own ... the spirit swims through the ground"): ──
+// a SWIM section makes its own pool on the editor's floor. The race tent always sank a trough (SWIM_FLOOR) with water on top
+// (SWIM_SURFACE) and swims her at trackY's -0.45, all over the track's top; the editor's floor (Fly, the Play test run) had no
+// trough, so the Play run put her 0.45 m under solid sand. swimPools carves the same trough into the editor's ground under every
+// swim stretch (full depth across the course's width, eased out over SWIM_EASE m past its edge) and fills it with Water-brush cells
+// at a flat surface: the floor at the course's line minus 0.3, the race's own numbers, so she swims at the surface everywhere.
+export const SWIM_FLOOR = -0.9, SWIM_SURFACE = -0.3, SWIM_EASE = 1
+/** the floor's sculpt (dm deltas) with each swim stretch's trough carved in, the Water brush's cells with its pool added (`pool` = the
+ *  swim pools' cells alone, `wet` = how many) */
+export function swimPools(c: DashCourse | null | undefined, ground: Record<string, number> | null | undefined, water: WaterMap | null | undefined): { ground: Record<string, number> | null; water: WaterMap | null; pool: WaterMap | null; wet: number } {
+  const g0 = ground ?? null, w0 = water ?? null
+  if (!c) return { ground: g0, water: w0, pool: null, wet: 0 }
+  const rt = raceTrack(c, g0)
+  if (!rt.published) return { ground: g0, water: w0, pool: null, wet: 0 }
+  const spans = rt.track.sections.filter(s => s.kind === 'swim').map(s => [rt.s0 + s.at, rt.s0 + s.at + s.len] as const)
+  if (!spans.length) return { ground: g0, water: w0, pool: null, wet: 0 }
+  const half = rt.width / 2, x0 = DASH_TILE_CENTER.x - DASH_SIZE / 2, z0 = DASH_TILE_CENTER.z - DASH_SIZE / 2
+  const inSwim = (s: number) => spans.some(([a, b]) => s >= a && s <= b)
+  const G: Record<string, number> = { ...(g0 ?? {}) }, W: WaterMap = { ...(w0 ?? {}) }, P: WaterMap = {}
+  for (let j = 0; j < DASH_N; j++) for (let i = 0; i < DASH_N; i++) {
+    const x = x0 + i * DASH_CELL, z = z0 + j * DASH_CELL, q = project(rt.line, rt.cum, x, z)
+    if (!inSwim(q.s) || q.d > half + SWIM_EASE) continue
+    const t = q.d <= half ? 1 : 1 - (q.d - half) / SWIM_EASE, k = String(j * DASH_N + i), cut = Math.round(-SWIM_FLOOR * 10 * t)
+    if (cut > 0) { const v = (G[k] ?? 0) - cut; if (v) G[k] = v; else delete G[k] }
+  }
+  let wet = 0
+  for (let j = 0; j < DASH_N - 1; j++) for (let i = 0; i < DASH_N - 1; i++) {
+    const x = x0 + (i + 0.5) * DASH_CELL, z = z0 + (j + 0.5) * DASH_CELL, q = project(rt.line, rt.cum, x, z)
+    if (!inSwim(q.s) || q.d > half + SWIM_EASE / 2) continue
+    const on = pointAt(rt.line, rt.cum, q.s), lv = Math.round((rt.lift(on.x, on.z) + SWIM_SURFACE) * 10)
+    W[String(j * (DASH_N - 1) + i)] = P[String(j * (DASH_N - 1) + i)] = lv === 0 ? -1 : lv; wet++   // 0 = no water in a water map
+  }
+  return { ground: Object.keys(G).length ? G : null, water: Object.keys(W).length ? W : null, pool: wet ? P : null, wet }
 }

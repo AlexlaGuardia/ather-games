@@ -36,6 +36,7 @@ import type { OvTile, OvSource } from './builder-overview'
 import { loadRegion, type Region } from '../../open/region'
 import { wildsOverlay, wildsPathRoads, gladeOverlay, nyxOverlay, poisIn, roadsIn, POI_COLOR, ROAD_COLOR, EMPTY_OVERLAY, type Overlay, type OvRoad } from './builder-pois'
 import { GLADE_TILE_CENTER, GLADE_SIZE } from '../../world/glade-builder'
+import { swimPools } from '../../open/ather/dash-track'   // M260 s4
 import { DASH_BRUSH_TILE, DASH_LAYER_TILE, DASH_WATER_Y, DASH_SIZE, DASH_TILE_CENTER, sampleDashBase, DASH_POOL_DEPTH, DASH_WALL, dashSandAt } from '../../world/dash-builder'   // M260 s1 (s3: the pool depth + the sand look)
 import { useDashCourse, useCourseShape, SprayPanel, CourseOverlay, hasCourse } from './dash-spray'   // M260 s1: the spray can
 import { NYX_TILE_M } from '../../world/nyx-builder'
@@ -207,6 +208,10 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
   // M260 s1: the Dash course (dash map): its own state + undo, one dirty name, saved in the same layer as the sculpt
   const dashCourse = useDashCourse(useCallback(() => { dirtyRef.current.add(COURSE_KEY); setDirty([...dirtyRef.current]) }, []))
   const dashShape = useCourseShape(dashCourse.course)
+  // M260 s4: each swim stretch makes its own pool in Fly (dash-track swimPools: the race's trough carved into the floor, filled); the
+  // draft's own sculpt is untouched (only what Fly draws), and swimN bumps Fly's mesh when the course moves a swim mark
+  const swimN = useRef(0)
+  const dashSwim = useMemo(() => { swimN.current++; return dash ? swimPools(dashCourse.course, (edits.current[DASH_LAYER_TILE] as Record<string, number> | undefined) ?? null, null) : null }, [dash, dashCourse.course, rev])   // eslint-disable-line react-hooks/exhaustive-deps
   const canvas = useRef<HTMLCanvasElement>(null)
   const paint = useRef<{ x: number; z: number; target?: number; timer: number } | null>(null)
   const opts = useRef({ brush, radius, strength, level, picking, fallW, voidMode, nzType, nzStep }); opts.current = { brush, radius, strength, level, picking, fallW, voidMode, nzType, nzStep }
@@ -830,10 +835,11 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
           )}
           {/* the 3x3 ring only: bases caches every tile opened this session (builder-fly-check saw 18 meshes after two tiles) */}
           <BuilderFly tiles={[...bases.current.entries()].filter(([, b]) => Math.abs(b.tx - B.tx) <= 1 && Math.abs(b.ty - B.ty) <= 1).map(([name, b]): FlyTile => ({ name, ox: b.ox, oz: b.oz, nx: b.meta.nx, nz: b.meta.nz, cell: b.meta.cell, sizeX: b.meta.sizeX, sizeZ: b.meta.sizeZ, h: b.h, waterY: b.meta.waterY, voidV: b.voidV, noSea: solo, full: solo, sand: dash }))}
-            deltas={n => edits.current[n]} rev={rev} heightAt={heightAt} radius={radius} focus={glade ? GLADE_FOCUS : { x: B.ox, z: B.oz }}
+            deltas={n => (dashSwim && n === DASH_LAYER_TILE ? dashSwim.ground ?? undefined : edits.current[n])} rev={rev + swimN.current * 100000} heightAt={heightAt} radius={radius} focus={glade ? GLADE_FOCUS : { x: B.ox, z: B.oz }}
             onBegin={beginAt} onMove={moveAt} onEnd={endStroke} lockLook={lockLook} onLock={setLocked} overlay={flyOv} parts={flyParts} pool={glade}
             place={canPlace ? place.api : undefined} placing={placing} fixed={glade}
-            dashWater={dash ? { ground: edits.current[DASH_LAYER_TILE] ?? null, water: (edits.current[wkey(DASH_LAYER_TILE)] as WaterMap | undefined) ?? null } : undefined} />
+            dashWater={dash ? { ground: edits.current[DASH_LAYER_TILE] ?? null, water: (edits.current[wkey(DASH_LAYER_TILE)] as WaterMap | undefined) ?? null } : undefined}
+            dashSwim={dashSwim ? { ground: dashSwim.ground, pool: dashSwim.pool } : undefined} />
           {placing && <PlaceHud place={place} locked={locked} count={pieceCount(propList)} status={status} />}
           {!full && !placing && <div className="absolute left-2 bottom-2 rounded bg-black/60 px-2 py-1 text-[11px] font-mono text-white/75 tabular-nums pointer-events-none" data-testid="fly-hud">
             {TOOL_KEY[brush]} · strength {strength.toFixed(2)} m/tick (- =) · radius {radius} m ([ ]){lockLook ? (locked ? ' · Esc frees the mouse' : ' · click to lock the mouse') : ''}

@@ -70,6 +70,8 @@ interface Props {
   fixed?: boolean
   /** M260 s3 (the Dash floor): the draft's sculpt + the Water brush's pools, drawn */
   dashWater?: { ground: Record<string, number> | null; water: WaterMap | null }
+  /** M260 s4: each swim stretch's own pool (dash-track swimPools): the carved floor + its water cells */
+  dashSwim?: { ground: Record<string, number> | null; pool: WaterMap | null }
 }
 // sRGB -> linear (three's own SRGBToLinear is not exported from the package root at runtime, though the types say it is)
 const lin = (c: number) => { c = Math.min(1, c); return c < 0.04045 ? c * 0.0773993808 : Math.pow(c * 0.9478672986 + 0.0521327014, 2.4) }
@@ -319,7 +321,7 @@ export default function BuilderFly(p: Props) {
           if (!(o as THREE.Mesh).isMesh) return
           if (skip.has(o)) return
           if (inParts.has(o)) { n.partMeshes++; return }
-          if (o.userData?.pool || o.userData?.gladeWater || o.userData?.dashWater !== undefined) return   // M157 (M260 s3: the Dash pools too): the Moonwell's water is not terrain
+          if (o.userData?.pool || o.userData?.gladeWater || o.userData?.dashWater !== undefined || o.userData?.dashSwim !== undefined) return   // M157 (M260 s3: the Dash pools too): the Moonwell's water is not terrain
           const t = (o as THREE.Mesh).geometry?.type
           if (t === 'BufferGeometry') n.tiles++; else if (t === 'PlaneGeometry') n.sea++; else if (t === 'RingGeometry') n.ring++; else n.other.push(t ?? o.type)
         })
@@ -337,6 +339,7 @@ export default function BuilderFly(p: Props) {
       draft: () => { let water = 0, trees = 0; sceneRef.current?.traverse(o => { if (o.userData?.gladeWater) water = ((o as THREE.Mesh).geometry.index?.count ?? 0) / 6; if (o.userData?.meadowGhosts) trees = (o as THREE.InstancedMesh).count }); return { water, trees } },
       /** M260 s3: the Dash floor's pools as drawn (wet cells) */
       dashWater: () => { let n = 0; sceneRef.current?.traverse(o => { if (typeof o.userData?.dashWater === 'number') n += o.userData.dashWater }); return n },
+      /** M260 s4 */ dashSwim: () => { let n = 0; sceneRef.current?.traverse(o => { if (typeof o.userData?.dashSwim === 'number') n += o.userData.dashSwim }); return n },
       pool: () => { let n = 0; sceneRef.current?.traverse(o => { if (o.userData?.pool) n++ }); return n },
       /** M105: the overlay drawn in the scene: road lines, POI pins, labels (each label's POI + the ground height it sits on) */
       overlay: () => {
@@ -375,6 +378,7 @@ export default function BuilderFly(p: Props) {
       {p.tiles.length > 0 && !p.tiles.some(t => t.noSea) && <mesh rotation={[-Math.PI / 2, 0, 0]} position={[p.focus.x, waterY, p.focus.z]}><planeGeometry args={[3200, 3200]} /><meshLambertMaterial color="#3d6f99" transparent opacity={0.75} /></mesh>}
       {p.pool && <PoolWater heightAt={p.heightAt} rev={p.rev} />}
       {p.dashWater && <DashWater ground={p.dashWater.ground} water={p.dashWater.water} rev={p.rev} />}
+      {p.dashSwim && <DashWater ground={p.dashSwim.ground} water={p.dashSwim.pool} rev={p.rev} tag="dashSwim" />}
       {!p.placing && !walking && <Cursor at={hover} radius={p.radius} heightAt={p.heightAt} />}
       {p.place && <PlaceLayer api={p.place} active={!!p.placing} heightAt={p.heightAt} rev={p.rev} label={labelTex} solids={solids} />}
       {p.fixed && <GladeDraft place={p.place} deltas={p.deltas} rev={p.rev} heightAt={p.heightAt} />}

@@ -8,7 +8,7 @@ import { dashPondCells } from '../../world/dash-builder'
 import type { WaterMap } from './wilds-edits'
 
 export const DASH_WATER_COL = '#4aa0d0'
-export function DashWater({ ground, water, base = 0, rev = 0 }: { ground: Record<string, number> | null | undefined; water: WaterMap | null | undefined; base?: number; rev?: number }) {
+export function DashWater({ ground, water, base = 0, rev = 0, tag = 'dashWater' }: { ground: Record<string, number> | null | undefined; water: WaterMap | null | undefined; base?: number; rev?: number; /** M260 s4: 'dashSwim' = a swim section's own pool (dash-track swimPools), counted apart from the brush's */ tag?: string }) {
   const geo = useMemo(() => {
     const cells = dashPondCells(ground, water); if (!cells.length) return null
     const pos = new Float32Array(cells.length * 12), idx = new Uint32Array(cells.length * 6)
@@ -23,5 +23,5 @@ export function DashWater({ ground, water, base = 0, rev = 0 }: { ground: Record
   }, [ground, water, base, rev])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => geo?.dispose(), [geo])
   if (!geo) return null
-  return <mesh geometry={geo} userData={{ dashWater: (geo.index?.count ?? 0) / 6 }}><meshLambertMaterial color={DASH_WATER_COL} transparent opacity={0.72} side={THREE.DoubleSide} /></mesh>
+  return <mesh geometry={geo} userData={{ [tag]: (geo.index?.count ?? 0) / 6 }}><meshLambertMaterial color={DASH_WATER_COL} transparent opacity={0.72} side={THREE.DoubleSide} /></mesh>
 }

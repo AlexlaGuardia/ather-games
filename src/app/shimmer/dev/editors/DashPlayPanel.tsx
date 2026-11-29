@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, Suspense } from 'rea
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { ARENA, WALL, COURSE_UI as U, pointAt, previewPlan, previewAt, type DashCourse, type Pt } from '../../open/ather/dash-course'
-import { raceTrack, trackY } from '../../open/ather/dash-track'
+import { raceTrack, trackY, swimPools } from '../../open/ather/dash-track'
 import type { SectionKind } from '../../open/ather/fair-dash-race'
 import { DASH_UI } from '../../open/ather/fair-dash-rules'
 import { SpiritFigure } from '../../open/ather/spirit-model'
@@ -22,7 +22,7 @@ import { dashScenery, dodgeLane, offAt, pieceGround } from '../../open/ather/das
 import type { Prop } from '../../world/builder-props'
 import type { PlacedProp } from '../../open/ather/scenery'
 import { DashWater } from '../../open/ather/dash-water-view'   // M260 s3
-import { dashPondCells } from '../../world/dash-builder'
+import { dashPondCells, dashDeltaAt } from '../../world/dash-builder'
 import type { WaterMap } from '../../open/ather/wilds-edits'
 
 const H = ARENA / 2
@@ -36,6 +36,10 @@ export default function DashPlayPanel({ course, shape, ground, rev, props, pools
   const plan = useMemo(() => previewPlan(course, line, cum), [course, line, cum])
   const rt = useMemo(() => raceTrack(course), [course])
   const g = useCallback((x: number, z: number) => { const h = ground(x, z); return Number.isFinite(h) ? h : 0 }, [ground])
+  // M260 s4: each swim stretch's own pool: its trough carved into the floor she runs on and filled (dash-track swimPools); `g` stays
+  // the uncarved floor the race's heights stand on, so her swim (trackY -0.45) is in the water over the trough, not in the sand
+  const swim = useMemo(() => swimPools(course, pools?.ground, null), [course, pools?.ground, rev])   // eslint-disable-line react-hooks/exhaustive-deps
+  const floorAt = useCallback((x: number, z: number) => g(x, z) + dashDeltaAt(swim.ground, x, z) - dashDeltaAt(pools?.ground, x, z), [g, swim, pools?.ground])
   // ── the clock (wall time) ──
   const clock = useRef({ on: false, base: 0, t0: 0 })
   const tNow = useCallback(() => { const k = clock.current; return Math.min(plan.T, k.on ? k.base + (performance.now() - k.t0) / 1000 : k.base) }, [plan.T])
@@ -60,7 +64,7 @@ export default function DashPlayPanel({ course, shape, ground, rev, props, pools
   // the check's probe (read only)
   useEffect(() => {
     const w = window as unknown as { __dashPlay?: unknown }
-    w.__dashPlay = { pose: () => (line.length >= 2 ? pose() : null), T: plan.T, playing: () => clock.current.on, shown, play, stop, groundAt: g,
+    w.__dashPlay = { pose: () => (line.length >= 2 ? pose() : null), T: plan.T, playing: () => clock.current.on, shown, play, stop, groundAt: g, /** M260 s4 */ floorAt, swimWater: dashPondCells(swim.ground, swim.pool).length,
       /** M260 s3 */ water: dashPondCells(pools?.ground, pools?.water).length,
       /** M260 s2 */ scenery: { drawn: scen.items.length, boxes: scen.boxes.map(b => [b.x0, b.x1, b.z0, b.z1]) } }
     return () => { delete (window as unknown as { __dashPlay?: unknown }).__dashPlay }
@@ -71,7 +75,7 @@ export default function DashPlayPanel({ course, shape, ground, rev, props, pools
     <div className="flex flex-col gap-1.5" data-testid="dash-play-panel">
       <div className="text-[10px] uppercase tracking-[0.18em] text-white/40">Test run · the race's dash cam</div>
       <div className="relative rounded border border-white/15 overflow-hidden bg-black/50" style={{ height: 320 }} data-testid="dash-preview">
-        {shown && can && <Scene line={line} cum={cum} width={course.width} runs={shape.runs} span={span} yAt={yAt} ground={g} rev={rev} pose={pose} playing={playing} items={scen.items} pools={pools} />}
+        {shown && can && <Scene line={line} cum={cum} width={course.width} runs={shape.runs} span={span} yAt={yAt} ground={floorAt} rev={rev} pose={pose} playing={playing} items={scen.items} pools={pools} swim={swim} />}
         {!shown && <div className="absolute inset-0 flex flex-col items-center justify-center gap-3">
           <button onClick={play} disabled={!can} data-testid="dash-play"
             className="w-24 h-24 rounded-full border-2 border-amber-300 bg-amber-500/25 text-amber-100 text-4xl leading-none flex items-center justify-center hover:bg-amber-500/40 disabled:opacity-30 disabled:cursor-not-allowed"
@@ -91,7 +95,7 @@ export default function DashPlayPanel({ course, shape, ground, rev, props, pools
 }
 
 /** the dash cam view: the draft floor (sculpt and all), the tent wall, the lane in its section colours, the test Vulnyx */
-function Scene({ line, cum, width, runs, span, yAt, ground, rev, pose, playing, items, pools }: { pools?: { ground: Record<string, number> | null; water: WaterMap | null }; line: Pt[]; cum: number[]; width: number; runs: CourseRun[]; span: { s0: number }; yAt: (d: number, x: number, z: number) => number; ground: (x: number, z: number) => number; rev: number; pose: () => Pose; playing: boolean; items: readonly PlacedProp[] }) {
+function Scene({ line, cum, width, runs, span, yAt, ground, rev, pose, playing, items, pools, swim }: { /** M260 s4 */ swim: { ground: Record<string, number> | null; pool: WaterMap | null }; pools?: { ground: Record<string, number> | null; water: WaterMap | null }; line: Pt[]; cum: number[]; width: number; runs: CourseRun[]; span: { s0: number }; yAt: (d: number, x: number, z: number) => number; ground: (x: number, z: number) => number; rev: number; pose: () => Pose; playing: boolean; items: readonly PlacedProp[] }) {
   const look = useMemo(() => spiritModelFor('fox'), [])
   const floor = useMemo(() => {
     const geo = new THREE.PlaneGeometry(ARENA, ARENA, ARENA, ARENA); geo.rotateX(-Math.PI / 2)
@@ -112,7 +116,8 @@ function Scene({ line, cum, width, runs, span, yAt, ground, rev, pose, playing, 
       ))}
       {runs.map((r, i) => <Ribbon key={`${i}:${rev}`} pts={r.pts} width={width} col={r.col} y={p => yAt(dOf(p), p[0], p[1]) + 0.04} />)}
       <SceneryView items={items} />
-      {pools && <DashWater ground={pools.ground} water={pools.water} rev={rev} />}{/* M260 s3: the Water brush's pools */}
+      {pools && <DashWater ground={pools.ground} water={pools.water} rev={rev} />}
+      <DashWater ground={swim.ground} water={swim.pool} rev={rev} tag="dashSwim" />{/* M260 s4: each swim stretch's own pool */}{/* M260 s3: the Water brush's pools */}
       <Runner pose={pose} playing={playing} look={look} />
       <DashCam pose={pose} />
     </Canvas>
