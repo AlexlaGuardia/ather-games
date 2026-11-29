@@ -523,6 +523,7 @@ function run() {
         `A fifth element, or a renamed one — either way it is accidental canon on the road to an evolved form. Rule it, or drop it.`)
     }
     if (!infDrift) add('CLEAN', 'infusions', `all ${canonCat.size} elemental infusions match canon's catalysts and herbs`)
+  }
 
 // ── GATE 11: RETIRED VOCABULARY ─────────────────────────────────────────────
 // ★★★ A RENAMED NOUN IS INVISIBLE TO A TYPE CHECKER, AND THAT IS THE HOLE THIS FILLS.
@@ -714,7 +715,6 @@ function canonRetiredVocabulary() {
     if (!bad) add('CLEAN', 'map-legend', `the map legend is canon's (${legend}); ${gone.length} retired legend word(s) absent from open/ather`)
   }
 }
-  }
 }
 
 // ── mist-roster helpers ────────────────────────────────
@@ -895,10 +895,25 @@ function canonInfusionCatalysts() {
   const out = new Map()
   const p = join(CANON, 'game', 'shimmer-skilling.md')
   if (!existsSync(p)) return out
-  const sec = read(p).split(/^\*\*Tier 2[^\n]*Element Crystals[^\n]*\*\*/m)[1]
-  if (!sec) return out
-  for (const line of sec.split(/^\*\*Tier 3/m)[0].split('\n')) {
-    // | **Violet Crystal** | Deep purple, inner glow | Mana infusion catalyst | ... |
+  const txt = read(p)
+  // ★ Since canon 11-26 (skilling file updated 11-29) the four element crystals are RETIRED: each grade IS an element's gem,
+  // and the catalyst is read off "The four gems" table (| Grade | **Aqual** | Water | ... |). The old reader looked for a
+  // "Tier 2 ... Element Crystals" heading and "X infusion catalyst" cells, both gone, and read 0 rows.
+  const sec = txt.split(/^\*\*The four gems\*\*/m)[1]
+  if (sec) {
+    for (const line of sec.split('\n').slice(1)) {
+      if (!line.startsWith('|') && out.size) break
+      const m = line.match(/^\|[^|]*\|\s*\*\*([A-Za-z ]+?)\*\*\s*\|\s*([A-Za-z]+)\s*\|/)
+      if (!m) continue
+      const el = norm(m[2]).toLowerCase()
+      if (ELEMENTS.includes(el)) out.set(el, norm(m[1]))
+    }
+    if (out.size) return out
+  }
+  // legacy shape (pre-11-26 canon), kept so an older canon checkout still reads
+  const sec2 = txt.split(/^\*\*Tier 2[^\n]*Element Crystals[^\n]*\*\*/m)[1]
+  if (!sec2) return out
+  for (const line of sec2.split(/^\*\*Tier 3/m)[0].split('\n')) {
     const m = line.match(/^\|\s*\*\*([A-Za-z ]+?)\*\*\s*\|[^|]*\|\s*([A-Za-z]+)\s+infusion catalyst/i)
     if (!m) continue
     const el = norm(m[2]).toLowerCase()
