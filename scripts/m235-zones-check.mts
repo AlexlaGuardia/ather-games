@@ -82,8 +82,10 @@ try {
     ok(((await store(MAP))?.seen && Object.keys((await store(MAP)).seen).length) ? false : true, 'A. fresh: nothing uncovered (all Unseen)')
     const gate = { x: -212, z: 212 }, sx = gate.x + 2.4, sz = gate.z - 0.4
     await A('gladeAt', sx, sz, Math.atan2(-(gate.x - sx), -(gate.z - sz)))
-    await poll(() => p.evaluate(() => /the gate \(fold map\)/.test(document.body.innerText)), 15000)
-    await p.keyboard.press('KeyE'); await pickWilds(p)
+    // M251 s2 (11-28): a fresh keeper is in the tutorial, so the Glade gate reads 'E · the gate' and leaves straight to the Wilds (no fold map); out of the tutorial it is still 'the gate (fold map)' + the Wilds stop
+    await poll(() => p.evaluate(() => /E · the gate/.test(document.body.innerText)), 15000)
+    await p.keyboard.press('KeyE')
+    if (!(await poll(async () => (await A('zone')) === 'wilds', 12000))) await pickWilds(p)
     ok(await poll(async () => (await A('zone')) === 'wilds', 120000), 'A. through the gate')
     await poll(async () => !!(await SM('seen'))?.length, 60000)
     const zs = await SM('zones'), secs = await SM('sections')
