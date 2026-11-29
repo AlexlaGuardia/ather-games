@@ -123,6 +123,7 @@ try {
   await tap('[data-sculpt="save"]'); await sleep(1500)
   ok(/saved the scarf/.test(await p.$eval('[data-sculpt-status]', e => e.textContent ?? '')), 'Save: the scarf saved')
   await tap('[data-sculpt-piece="belt"]')
+  await p.evaluate(() => { const w = document.querySelector('.sc-wrap'); if (w) w.scrollTop = 0 }); await sleep(300)   // s4: the Save tap scrolled the phone canvas away
   const BF = front(bP, -0.12, -0.3)
   const [bx, by] = await screenOf(BF)
   await click(bx, by); await click(bx, by)
@@ -131,7 +132,7 @@ try {
   await tap('[data-sculpt="save"]'); await sleep(1500)
   ok(/saved the belt/.test(await p.$eval('[data-sculpt-status]', e => e.textContent ?? '')), 'Save: the belt saved')
   const f1 = await getFile(p)
-  ok(f1.sculpts?.['zz-check-scarf']?.base === f1.bases?.scarf && f1.sculpts?.['zz-check-belt']?.base === f1.bases?.belt && f1.bases.scarf !== f1.bases.belt,
+  ok(f1.sculpts?.['zz-check-scarf']?.base === f1.bases?.scarf && f1.sculpts?.['zz-check-belt']?.base === f1.bases?.belt,   // s4: scarf + belt share the same blob base (each its own key)
     `GET: scarf + belt saved on their own bases (${f1.sculpts?.['zz-check-scarf']?.offsets?.length} / ${f1.sculpts?.['zz-check-belt']?.offsets?.length} offsets)`)
   ok(!f1.sculpts?.['zz-check-torso'], 'the unsaved torso stroke was not saved with them')
   await shot('c-belt-saved')

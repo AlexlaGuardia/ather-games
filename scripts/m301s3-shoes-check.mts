@@ -156,6 +156,7 @@ try {
   const frontOf = (a: number[], x: number, y: number): V3 => { let b = 0, bd = Infinity; for (let i = 0; i < a.length; i += 3) { if (a[i + 2] <= 0) continue; const d = Math.hypot(a[i] - x, a[i + 1] - y) - a[i + 2] * 0.01; if (d < bd) { bd = d; b = i } } return [a[b], a[b + 1], a[b + 2]] }
   for (const [pc, y] of [['scarf', 0.55], ['belt', -0.3]] as const) {
     await tap(`[data-sculpt-piece="${pc}"]`)
+    await p.evaluate(() => { const w = document.querySelector('.sc-wrap'); if (w) w.scrollTop = 0 }); await sleep(300)   // keep the canvas on screen
     const [bx, by] = await screenOf(frontOf(await placed(pc), 0.1, y)); await click(bx, by); await click(bx, by)
     await tap('[data-sculpt="save"]'); await sleep(1500)
   }

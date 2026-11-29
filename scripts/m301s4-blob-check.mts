@@ -127,9 +127,13 @@ try {
   await p.keyboard.press('KeyF'); await sleep(900)
   await setRange('[data-sculpt-xf="s2"]', '1.2')
   await tap('[data-sculpt-brush="pull"]'); await setRange('[data-sculpt-radius]', '0.1')
+  await p.evaluate(() => { const w = document.querySelector('.sc-wrap'); if (w) w.scrollTop = 0 }); await sleep(300)   // the phone panel scrolled the canvas away
   const shp = await placed('shoes'), sat = [0.3, -1.36, 0.04]
-  let top = 0; for (let i = 0; i < shp.length; i += 3) if (shp[i + 1] > shp[top + 1] && Math.abs(shp[i]) < 0.03) top = i
-  const [fx, fy] = await screenOf([shp[top] + sat[0] + 0.05, shp[top + 1] + sat[1] - 0.02, shp[top + 2] + sat[2]])
+  // the shoe's top surface near x 0.1: a vertex nudged 1 cm into the shoe (the ray from above still hits the surface over it)
+  let top = -1; for (let i = 0; i < shp.length; i += 3) if (Math.abs(shp[i] - 0.1) < 0.03 && Math.abs(shp[i + 2]) < 0.1 && (top < 0 || shp[i + 1] > shp[top + 1])) top = i
+  const [fx, fy] = await screenOf([shp[top] + sat[0], shp[top + 1] + sat[1] - 0.01, shp[top + 2] + sat[2]])
+  const fh = await p.evaluate((x: number, y: number) => (window as unknown as S).__sculptHit(x, y), fx, fy)
+  console.log(`shoe aim: vertex ${top / 3} -> hit ${JSON.stringify(fh?.p)}`)
   await click(fx, fy); await click(fx, fy)
   const sh1 = await posOf('shoes'), shx = await xfOf('shoes')
   await tap('[data-sculpt="save"]'); await sleep(1500)
