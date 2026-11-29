@@ -11,7 +11,8 @@ const P = (id: string, k: string, o: Partial<Prop> = {}): Prop => ({ id, k, x: 1
 
 // 1. the palette
 const W = paletteOf('wilds'), G = paletteOf('glade')
-ok(G.length === SCENERY.length, `the Glade keeps every kind (${G.length})`)
+ok(G.length === SCENERY.filter(s => !s.only || s.only === 'glade').length && G.some(s => s.k === 'decor:mirebough') && !G.some(s => s.k === 'decor:pearlwood'), `the Glade keeps every kind but another garden's decor tree (${G.length}; M272 s2)`)
+ok(!W.some(s => s.only), 'the Wilds take no garden decor tree (M272 s2)')
 ok(W.length > 40 && W.every(s => (s.group !== 'Nodes' || s.k === 'node:tensacia') && s.group !== 'Rooms' && !s.floats), `the Wilds take ${W.length} kinds: no nodes but Tensacia (M135 s1), no rooms, nothing floating`)
 ok(W.filter(s => s.group === 'Nodes').map(s => s.k).join() === 'node:tensacia', 'M135 s1: the one node the Wilds take is Tensacia (Alex places its coves)')
 for (const k of ['filler:rock-large', 'filler:rock-medium', 'filler:fence', 'filler:sign', 'filler:log-fallen', 'filler:stump']) ok(placeableOn('wilds', k), `the Wilds take ${k}`)

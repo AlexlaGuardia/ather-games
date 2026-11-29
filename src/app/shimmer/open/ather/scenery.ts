@@ -30,7 +30,9 @@ export interface SceneryKind {
   w: number; d: number; h: number; solid: boolean; floats?: true
   box?: { w: number; d: number; h: number }; panel?: boolean
   arms?: readonly { x: number; z: number; w: number; d: number; h: number; y?: number; ladder?: true }[]; ends?: readonly (readonly [number, number])[]
-  model: { glb: string; fit: number; look?: string; yaw?: number; glow?: number } | { crystal: string } | { piece: string } | { filler: string } | { node: string } | { room: GladeRoom }
+  model: { glb: string; fit: number; look?: string; yaw?: number; glow?: number } | { crystal: string } | { piece: string } | { filler: string } | { node: string } | { room: GladeRoom } | { decor: string }
+  /** M272 s2: the one garden map this kind is placed on (a decor tree); absent = the usual rules */
+  only?: GardenMap
 }
 const words = (id: string) => { const s = id.replace(/[_-]+/g, ' '); return s[0].toUpperCase() + s.slice(1) }
 
@@ -69,6 +71,15 @@ export const FILLER: Readonly<Record<string, Omit<SceneryKind, 'k' | 'model'>>> 
   sign: { group: 'Fences and signs', label: 'Blank sign', w: 1.13, d: 0.23, h: 1.55, solid: true, box: { w: 0.3, d: 0.3, h: 1.5 } },
 }
 
+// ── BETA M272 s2: THE GARDEN DECOR TREES (decor-trees.ts builds them; Alex-locked art, canon glossary names). Each is EXCLUSIVE to one
+//    garden map and offered only in that map's Scenery kit; Alex places them by hand (nothing auto-places a decor tree). Trunks block.
+//    'green' = the home Green: it has no Creative map yet (M272 s1b), so Pearlwood is offered nowhere until it does.
+export type GardenMap = 'green' | 'glade'
+export const DECOR_TREES: Readonly<Record<string, { label: string; map: GardenMap; w: number; d: number; h: number; box: { w: number; d: number; h: number } }>> = {
+  pearlwood: { label: 'Pearlwood', map: 'green', w: 3.87, d: 1.85, h: 4.45, box: { w: 0.55, d: 0.55, h: 1.6 } },
+  mirebough: { label: 'Mirebough', map: 'glade', w: 7.88, d: 7.83, h: 7.49, box: { w: 1.5, d: 1.5, h: 3.2 } },
+}
+
 /** s1c-3: what blocks in a room (the plot's floor and furniture, workshop.tsx RoomMesh): its bench, or Cooking's hearth under its spit */
 const ROOM_BENCH = { w: 2.4, d: 0.8, h: 1 }, ROOM_HEARTH = { w: 2, d: 1.1, h: 1.3 }
 export const ROOM_H = 1.5
@@ -81,6 +92,7 @@ export const SCENERY: readonly SceneryKind[] = [
   ...GLADE_ROOMS.map((r): SceneryKind => ({ k: `${ROOM_PREFIX}${r}`, group: 'Rooms', label: ROOMS[r].name, ...ROOM_SIZE[r], h: ROOM_H, solid: true, arms: [{ x: 0, z: ROOM_SIZE[r].d / 2 - BENCH_IN, ...(r === 'cooking' ? ROOM_HEARTH : ROOM_BENCH) }], model: { room: r } })),
   ...Object.entries(FLORA_LOOKS).map(([id, l]): SceneryKind => { const h = TREE_H * l.scale
     return { k: `tree:${id}`, group: 'Trees', label: `${words(id)} tree`, w: h * 0.5, d: h * 0.5, h, solid: true, box: { w: h * 0.12, d: h * 0.12, h: h * 0.45 }, model: { glb: '/models/flora/tree.glb', fit: h, look: id } } }),
+  ...Object.entries(DECOR_TREES).map(([id, t]): SceneryKind => ({ k: `decor:${id}`, group: 'Trees', label: t.label, w: t.w, d: t.d, h: t.h, solid: true, box: t.box, only: t.map, model: { decor: id } })),
   ...Object.entries(BUSHES).map(([id, b]): SceneryKind => ({ k: `bush:${id}`, group: 'Bushes', label: words(id), ...b, solid: false, model: { glb: `/models/flora/${id}.glb`, fit: b.h } })),
   ...Object.entries(FILLER).map(([id, f]): SceneryKind => ({ k: `filler:${id}`, ...f, model: { filler: id } })),
   // the egg hunt's hidden crystal is not a body of its own (it wears the others' light so it never gives itself away): not scenery
@@ -102,6 +114,7 @@ export const SCENERY_MAPS: readonly SceneryMap[] = ['glade', 'wilds']
 export const WILDS_NODES: readonly string[] = [`${NODE_PREFIX}tensacia`]
 export function placeableOn(map: SceneryMap, k: string): boolean {
   const K = SCENERY_BY.get(k); if (!K) return false
+  if (K.only) return K.only === map   // M272 s2: a decor tree, on its own garden map only
   return map === 'glade' || WILDS_NODES.includes(k) || (K.group !== 'Nodes' && K.group !== 'Rooms' && !K.floats)
 }
 export const paletteOf = (map: SceneryMap): readonly SceneryKind[] => SCENERY.filter(s => placeableOn(map, s.k))

@@ -20,6 +20,7 @@ import { crownOf } from './forestry'
 import { NODE_CRYSTAL_S, isTreeKind, nodeTree } from './glade-nodes'
 import { SCENERY_BY, type PlacedProp, type SceneryKind } from './scenery'
 import { fillerGeometry, fillerMaterial, tiltMatrix } from './scenery-filler'
+import { decorTreeGeometry } from './decor-trees'
 import type { CrystalKind } from './prospecting'
 
 interface Part { geometry: THREE.BufferGeometry; material: THREE.Material }
@@ -104,6 +105,7 @@ function useBaked(K: SceneryKind): { parts: Part[] | null; need: { item: string 
     if ('node' in K.model) { baked.set(K.k, bakeNode(K.model.node)); bump(n => n + 1); return }
     if ('filler' in K.model) { const g = fillerGeometry(K.model.filler); if (K.ends) { g.computeBoundingSphere(); g.boundingSphere!.radius *= 1.2 }   // M168: a shear reaches past three's scaled sphere (culling, the crosshair)
       baked.set(K.k, [{ geometry: g, material: fillerMaterial() }]); bump(n => n + 1); return }
+    if ('decor' in K.model) { baked.set(K.k, [{ geometry: decorTreeGeometry(K.model.decor), material: fillerMaterial() }]); bump(n => n + 1); return }   // M272 s2
     let w = waiting.get(K.k)
     if (!w) { w = bakeGlb(K).catch(e => { console.error('[scenery] model did not load, drawing a block:', K.k, e); return block(K) }); waiting.set(K.k, w) }
     w.then(p => { baked.set(K.k, p); if (live) bump(n => n + 1) })

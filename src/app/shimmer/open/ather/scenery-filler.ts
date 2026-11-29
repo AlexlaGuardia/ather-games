@@ -7,10 +7,10 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 
 type G = THREE.BufferGeometry
 /** a seeded 0..1 stream, so a piece never changes between loads */
-function rng(seed: number) { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } }
+export function rng(seed: number) { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } }
 const lin = (hex: string) => new THREE.Color(hex)
 /** flat colour per FACE: `pick(centre, normal, n)` */
-function paint(g0: G, pick: (c: THREE.Vector3, n: THREE.Vector3, k: number) => THREE.Color): G {
+export function paint(g0: G, pick: (c: THREE.Vector3, n: THREE.Vector3, k: number) => THREE.Color): G {
   const g = g0.index ? g0.toNonIndexed() : g0; g.deleteAttribute('uv'); g.computeVertexNormals()
   const p = g.getAttribute('position'), col = new Float32Array(p.count * 3), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3()
   for (let k = 0; k < p.count; k += 3) {
@@ -22,8 +22,8 @@ function paint(g0: G, pick: (c: THREE.Vector3, n: THREE.Vector3, k: number) => T
   g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return g
 }
 /** one colour, each face a touch lighter or darker */
-function tone(g: G, hex: string, r: () => number, spread = 0.12): G { const base = lin(hex); return paint(g, () => base.clone().multiplyScalar(1 - spread / 2 + r() * spread)) }
-const join = (gs: G[]): G => { const g = mergeGeometries(gs); gs.forEach(x => x.dispose()); if (!g) throw new Error('filler: merge'); g.computeVertexNormals(); g.computeBoundingBox(); g.computeBoundingSphere(); return g }
+export function tone(g: G, hex: string, r: () => number, spread = 0.12): G { const base = lin(hex); return paint(g, () => base.clone().multiplyScalar(1 - spread / 2 + r() * spread)) }
+export const join = (gs: G[]): G => { const g = mergeGeometries(gs); gs.forEach(x => x.dispose()); if (!g) throw new Error('filler: merge'); g.computeVertexNormals(); g.computeBoundingBox(); g.computeBoundingSphere(); return g }
 const box = (w: number, h: number, d: number, x: number, y: number, z: number, rz = 0, ry = 0): G => new THREE.BoxGeometry(w, h, d).rotateZ(rz).rotateY(ry).translate(x, y, z)
 
 // ── rocks: an icosphere with its points pushed in and out, squashed, cut flat by the ground; the big one is three stones. Top faces moss.

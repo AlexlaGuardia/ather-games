@@ -14,7 +14,7 @@ const P = (k: string, o: Partial<Prop> = {}): Prop => ({ id: 'p1', k, x: 10, z: 
 const flat = () => 3
 
 // the palette is the real lists
-ok(SCENERY.filter(s => s.group === 'Trees').length === Object.keys(FLORA_LOOKS).length && SCENERY.filter(s => s.group === 'Bushes').length === 3 && SCENERY.filter(s => s.group === 'Crystals').length === 7, 'trees, 3 bushes, crystal bodies')
+ok(SCENERY.filter(s => s.group === 'Trees' && !s.only).length === Object.keys(FLORA_LOOKS).length && SCENERY.filter(s => s.group === 'Bushes').length === 3 && SCENERY.filter(s => s.group === 'Crystals').length === 7, 'trees, 3 bushes, crystal bodies')
 ok(Object.keys(PROP_MODELS).every(id => SCENERY_BY.has(`prop:${id}`) && !!PROP_SIZE[id]) && FURNITURE_ORDER.every(id => SCENERY_BY.has(`piece:${id}`)), 'every prop model (sized) and every furniture piece')
 ok(SCENERY_BY.size === SCENERY.length && SCENERY.every(s => SCENERY_GROUPS.includes(s.group) && s.label && s.h > 0 && s.w > 0 && s.d > 0), 'one per kind, sized')
 ok(cleanProps({ props: SCENERY.map((s, i) => P(s.k, { id: `p${i}` })) }).length === SCENERY.length, 'the store accepts every palette kind')
