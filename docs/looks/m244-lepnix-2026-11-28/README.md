@@ -51,3 +51,18 @@ tools/coord.sh memgate 1200 900 'sculpt <f>' && $P sculpt_lepnixaw.py <f> ../<f>
 /opt/blender/blender -b -P render_lepnixaw.py -- ../<f>-rigged.glb <dir>/<f>-three.png idle:0,idle:0.5,run:0.3 three 1.7 0.45  (+ side idle:0.5 -> <f>-side.png)
 python3 sheet.py <dir>
 ```
+
+## 11-29 slice 2: GROWN bodies + per-form idles + wings v2 (hub: "still the stubby foal, all four look alike; wings read as planks")
+`tools/body_grown.py`: everything above the legs (trunk, neck, head, ears, tail, mane, eyes, aura, wings) is the sculpt as written, lifted by
+LIFT (Lepnithar .105 the heavy one, Maraya .15, Lepnivex .13, Lepnixeth .185 the tallest); the legs are drawn fresh in the final space
+(shoulder / hip = the lifted foal joint, knee + fetlock at horse heights, hoof where the foal's was; Lepnivex's set wider fore + aft under a
+longer trunk). Part SDFs go through two doors (upper parts shifted, legs not; a DEPTH guard stops nested calls shifting twice). `tools/rig_grow.py`
+splices into the base rig: upper joints + capsules lifted, the leg joints = the grown legs, the thigh bone takes the whole upper hind leg, and
+the per-form idle: **Lepnithar** rears + sits back on her haunches, forelegs pawing (art #121); **Maraya** rears onto ONE hind hoof, eyes shut
+(art #122); **Lepnivex** a low poised racer's stance, mane now flowing back in broad locks (art #123); **Lepnixeth** stands tall and still.
+WINGS v2: a forward-facing feathered PAIR (v1's blades lay in a plane facing sideways, so one wing was edge-on from the gallery): curved arm,
+10 primaries off the hand, 11 secondaries, greater + lesser coverts, a thick leading edge, each row layered a hair in front. Lepnithar +
+Lepnixeth large + raised, Maraya swept back a little, Lepnivex low + back. **Lepnixeth's wings are glass**: drawn in the aura (additive
+energy); pale colours went white-hot on prod, so they are dark teal glass. Prod sheet: `../m244-lepnix-bodies-2026-11-28/art-vs-prod.png`.
+Rough: Lepnithar is a lean grown horse, not the art's heavy hindquarters; the gallery's view can still hide one wing behind the head for a
+moment; feathers read as a fan of blades rather than soft plumage; no mane / tail springs.
