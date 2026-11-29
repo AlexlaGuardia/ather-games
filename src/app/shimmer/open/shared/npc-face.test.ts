@@ -70,8 +70,10 @@ ok(Math.abs(wantToward({ x: 0, z: 0 }, Math.PI / 2, { x: 3, z: 0 })) < 1e-9, 'al
 // 7. wiring: every NPC rig mounts the one hook, and the bubble publishes the talk (no per-NPC hacks)
 {
   const src = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8')
-  for (const f of ['./moglin-model.tsx', './moglin-look-model.tsx', './folk-model.tsx', './greg-model.tsx', './friend-model.tsx'])
+  for (const f of ['./moglin-model.tsx', './folk-model.tsx', './greg-model.tsx', './friend-model.tsx'])
     ok(/useNpcFace\(/.test(src(f)) && /ref=\{face\.turn\}/.test(src(f)) && /face\.head\(/.test(src(f)), `${f} mounts useNpcFace (turn + head)`)
+  // M299 s4 (meaning moved): the named Moglin IS MoglinModel in its look, so it mounts the hook there, under its own face key
+  ok(/<MoglinModel figure=\{moglinFigure\(who\)\} faceKey=\{`moglin:\$\{who\}`\}/.test(src('./moglin-look-model.tsx')) && /useNpcFace\(faceKey\)/.test(src('./moglin-model.tsx')), './moglin-look-model.tsx turns through MoglinModel (its own face key)')
   ok(/setTalkAt\(/.test(src('./npc-talk.tsx')) && /clearTalkAt\(/.test(src('./npc-talk.tsx')), 'TalkBubble sets and clears the talk point')
 }
 

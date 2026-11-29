@@ -1,6 +1,8 @@
 'use client'
 // THE MOGLIN, MODELLED (2026-11-18, play / Jin 30bbef32; Alex: "lets test some moglin models"). Code-drawn, rigid parts on
 // a joint hierarchy posed by a function of time (the Clay Bench's way: no armature, no skinned mesh, no GLB).
+// ★ Since BETA M299 s4 (11-29) the body is moglin-figure.ts's ONE Moglin (the Glade's locked body), bare in its coat, drawn as
+// three skinned meshes on these same joints; the primitive parts (moglin-parts.ts) are retired.
 //
 // Canon (design-briefs/moglins.md, 🔒 BASE LOCKED 06-24; ref assets/folk-refs/moglin-canon.png, jimbo-canon.png):
 // child-sized soft folk ABOUT 3 FEET TALL, teddy-bear-soft; fur, whiskers, paws, rounded ears, burrowers; BIG ROUND DARK
@@ -16,7 +18,16 @@ import { useFrame } from '@react-three/fiber'
 import { useNpcFace } from './use-npc-face'   // M229 s1: turns to the keeper in a talk
 import * as THREE from 'three'
 import { BlobAnchor } from './blob-shadows-view'   // BETA M286 s1
-import { BUILD, moglinMerged, moglinMats, moglinSphere } from './moglin-parts'   // M293 s2: the body is 3 merged skinned meshes
+import { figureMats } from './friend-model'
+import { folkInk } from './folk-model'
+import { MOGLIN_BONES, moglinSkinned, jointSkeleton, jointSkinned } from './figure-skin'   // M299 s3/s4: three skinned draws
+import { plainMoglinFigure, holdPose, type MoglinFigure, type MoglinJoint } from './moglin-figure'   // M299 s4: one Moglin body
+
+/** Proportions per build (metres; a Moglin is ~0.91 m, the keeper ~1.8): kept for MOGLIN_HEIGHT (the talk camera + bubble). */
+export const BUILD = {
+  plush: { hip: 0.17, torsoY: 0.33, torsoR: 0.2, headPivot: 0.52, headR: 0.2 },
+  chibi: { hip: 0.13, torsoY: 0.26, torsoR: 0.16, headPivot: 0.41, headR: 0.26 },
+} as const
 
 export type MoglinBuild = 'plush' | 'chibi'
 export type MoglinAction = 'idle' | 'waddle' | 'work' | 'wave' | 'shy'
@@ -78,90 +89,82 @@ export function moglinPose(action: MoglinAction, t: number) {
 /** a quick close every few seconds */
 export const moglinBlink = (t: number, seed: number) => ((t + seed) % 3.7) < 0.12 ? 0.12 : 1
 
-export function MoglinModel({ build = MOGLIN_BUILD, action = 'idle', garb = 'none', tone = FUR_TONES[0], speed = 1, seed = 0 }: {
+/** ★ BETA M299 s4 (Alex 11-29: decimate the Moglins, ONE Moglin look across the game). Every Moglin is the one body
+ *  (moglin-figure.ts): the plain ones bare in their coat (plainMoglinFigure), the Glade's named ones in their locked looks
+ *  (moglinFigure; moglin-look-model.tsx). Same nested joints, same three skinned draws (toon / ink / flat: figure-skin.ts
+ *  moglinSkinned; the M293 s2 trick), same poses. `build` is kept for the bench: both builds are this body now. Garb props
+ *  (cloth, leather, wood: never metal) ride the joints as ordinary meshes. */
+export function MoglinModel({ action = 'idle', garb = 'none', tone = FUR_TONES[0], speed = 1, seed = 0, figure, faceKey = 'moglin', look }: {
   build?: MoglinBuild; action?: MoglinAction; garb?: MoglinGarb; tone?: (typeof FUR_TONES)[number]; speed?: number; seed?: number
+  /** a named Moglin's figure (moglin-look-model.tsx); else the plain one in `tone` */
+  figure?: MoglinFigure; faceKey?: string; look?: string
 }) {
-  const B = BUILD[build]
-  const body = useRef<THREE.Group>(null), head = useRef<THREE.Group>(null)
-  const earL = useRef<THREE.Group>(null), earR = useRef<THREE.Group>(null)
-  const armL = useRef<THREE.Group>(null), armR = useRef<THREE.Group>(null)
-  const legL = useRef<THREE.Group>(null), legR = useRef<THREE.Group>(null)
-  const eyes = useRef<THREE.Group>(null)
+  const f = figure ?? plainMoglinFigure(tone), m = figureMats()
+  const j = useRef<Partial<Record<MoglinJoint | 'eyes', THREE.Object3D | null>>>({})
   const t0 = useRef(seed * 1.7)
-  const face = useNpcFace('moglin')
+  const face = useNpcFace(faceKey)
   useFrame((_, dt) => {
-    const t = (t0.current += Math.min(0.05, dt) * speed)
-    const { roll, bob, headPitch, headRoll, earDroop, aL, aR, lL, lR } = moglinPose(action, t)
-    if (body.current) { body.current.rotation.z = roll; body.current.position.y = bob }
-    if (head.current) { head.current.rotation.x = headPitch; head.current.rotation.z = headRoll; face.head(head.current) }
-    if (earL.current) earL.current.rotation.z = 0.78 + earDroop * 0.6
-    if (earR.current) earR.current.rotation.z = -0.78 - earDroop * 0.6
-    if (armL.current) armL.current.rotation.set(aL[0], 0, -aL[1])
-    if (armR.current) armR.current.rotation.set(aR[0], 0, -aR[1])
-    if (legL.current) legL.current.rotation.x = lL
-    if (legR.current) legR.current.rotation.x = lR
-    if (eyes.current) eyes.current.scale.y = moglinBlink(t, seed)
+    const t = (t0.current += Math.min(0.05, dt) * speed), p = holdPose(moglinPose(action, t), f.holds, action), o = j.current
+    if (o.body) { o.body.rotation.z = p.roll; o.body.position.y = p.bob }
+    if (o.head) { o.head.rotation.x = p.headPitch; o.head.rotation.z = p.headRoll; face.head(o.head) }
+    if (o.earL) o.earL.rotation.z = 0.78 + p.earDroop * 0.6
+    if (o.earR) o.earR.rotation.z = -0.78 - p.earDroop * 0.6
+    if (o.armL) o.armL.rotation.set(p.aL[0], 0, -p.aL[1])
+    if (o.armR) o.armR.rotation.set(p.aR[0], 0, -p.aR[1])
+    if (o.legL) o.legL.rotation.x = p.lL * f.stride
+    if (o.legR) o.legR.rotation.x = p.lR * f.stride
+    if (o.eyes) o.eyes.scale.y = moglinBlink(t, seed)
   })
-  // M293 s2: the body is drawn by 3 skinned meshes (lit / unlit / blush, moglin-parts.ts) whose skeleton IS this rig's joint
-  // groups: one draw call each instead of ~35 meshes. The skeleton is per Moglin (its bone texture); geometry + materials shared.
-  const root = useRef<THREE.Group>(null)
+  // three skinned draws whose bones ARE the joint groups + the eyes group (identity bind: the vertices are joint-local)
+  const bodyRef = useRef<THREE.Group>(null)
   useLayoutEffect(() => {
-    const r = root.current, bones = [body, legL, legR, armL, armR, head, earL, earR, eyes].map(b => b.current)
+    const r = bodyRef.current, bones = MOGLIN_BONES.map(n => j.current[n] ?? null)
     if (!r || bones.some(b => !b)) return
-    const skel = new THREE.Skeleton(bones as unknown as THREE.Bone[], bones.map(() => new THREE.Matrix4()))
-    const geo = moglinMerged(build, tone), mat = moglinMats(), sphere = moglinSphere(build)
-    const meshes = (['std', 'unlit', 'blush'] as const).map(k => {
-      const m = new THREE.SkinnedMesh(geo[k], mat[k])
-      m.bind(skel, new THREE.Matrix4()); m.boundingSphere = sphere; m.castShadow = k === 'std'
-      m.userData.moglinPart = k
-      return m
-    })
+    const skel = jointSkeleton(bones as THREE.Object3D[]), geo = moglinSkinned(f)
+    const meshes = [jointSkinned(geo.toon, m.toon, skel, geo.sphere), jointSkinned(geo.ink, folkInk(), skel, geo.sphere), jointSkinned(geo.flat, m.flat, skel, geo.sphere)]
+    meshes[0].castShadow = true
     r.add(...meshes)
     return () => { r.remove(...meshes); skel.dispose() }
-  }, [build, tone])
-  const H = B.headR
+  }, [f, m])
+  const part = (n: MoglinJoint, kids?: React.ReactNode) => <group key={n} ref={o => { j.current[n] = o }} position={f.joints[n].at}>{kids}</group>
+  const wood = <meshStandardMaterial color="#6b4a2e" roughness={0.9} />
   return (
-    <group ref={face.turn}>
+    <group ref={face.turn} userData={look ? { moglinLook: look } : undefined}>
       <BlobAnchor r={0.28} kind="moglin" />{/* M286 s1 */}
-      <group ref={root} />
-      <group ref={body}>
-        {/* legs: pivots at the hips (their paws are in the merged body) */}
-        {([-1, 1] as const).map(sd => <group key={sd} ref={sd < 0 ? legL : legR} position={[sd * B.torsoR * 0.5, B.hip, 0]} />)}
-        {/* arms: pivots at the shoulders; the staff + vial ride the right paw */}
-        {([-1, 1] as const).map(sd => (
-          <group key={sd} ref={sd < 0 ? armL : armR} position={[sd * B.torsoR * 0.82, B.torsoY + B.torsoR * 0.55, 0.02]}>
-            {garb === 'satchel' && sd > 0 && <mesh position={[0, -B.armL - 0.02, 0.02]} rotation={[0.25, 0, 0]}><cylinderGeometry args={[0.018, 0.022, 0.95, 6]} /><meshStandardMaterial color="#6b4a2e" roughness={0.9} /></mesh>}
-            {garb === 'scarf' && sd > 0 && <mesh position={[0, -B.armL - 0.06, 0.03]}><cylinderGeometry args={[0.022, 0.026, 0.07, 8]} /><meshStandardMaterial color="#8fd0ea" emissive="#3a8fb0" emissiveIntensity={0.6} roughness={0.3} /></mesh>}
-          </group>
-        ))}
-        {/* garb: cloth, leather, wood. No metal (canon: metal on a Moglin means a hold) */}
+      <group ref={bodyRef}>
+      {part('body', <>
+        {part('legL')}{part('legR')}{part('armL')}
+        {/* the staff + vial ride the right paw */}
+        {part('armR', <>
+          {garb === 'satchel' && <mesh position={[0, -0.18, 0.02]} rotation={[0.25, 0, 0]}><cylinderGeometry args={[0.018, 0.022, 0.95, 6]} />{wood}</mesh>}
+          {garb === 'scarf' && <mesh position={[0, -0.21, 0.03]}><cylinderGeometry args={[0.022, 0.026, 0.07, 8]} /><meshStandardMaterial color="#8fd0ea" emissive="#3a8fb0" emissiveIntensity={0.6} roughness={0.3} /></mesh>}
+        </>)}
+        {part('head', <>
+          {part('earL')}{part('earR')}
+          <group ref={o => { j.current.eyes = o }} position={f.eyesAt} />
+          {garb === 'scarf' && <mesh position={[0, 0.005, 0]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[0.13, 0.032, 8, 22]} /><meshStandardMaterial color="#6f8a4a" roughness={1} /></mesh>}
+        </>)}
+        {/* garb on the body: cloth, leather, wood. No metal (canon: metal on a Moglin means a hold) */}
         {garb === 'apron' && (
-          <group position={[0, B.torsoY - 0.02, B.torsoR * 0.86]}>
-            <mesh scale={[1, 1, 0.25]}><boxGeometry args={[B.torsoR * 1.25, B.torsoR * 1.5, 0.06]} /><meshStandardMaterial color="#e6dcc4" roughness={1} /></mesh>
-            <mesh position={[0, B.torsoR * 0.1, -B.torsoR * 0.85]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[B.torsoR * 0.98, 0.012, 6, 24]} /><meshStandardMaterial color="#c9b88f" /></mesh>
+          <group position={[0, 0.24, 0.155]}>
+            <mesh scale={[1, 1, 0.25]}><boxGeometry args={[0.2, 0.24, 0.06]} /><meshStandardMaterial color="#e6dcc4" roughness={1} /></mesh>
+            <mesh position={[0, 0.016, -0.155]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 0.92, 1]}><torusGeometry args={[0.172, 0.012, 6, 24]} /><meshStandardMaterial color="#c9b88f" /></mesh>
           </group>
         )}
         {garb === 'satchel' && (
           <>
-            <mesh position={[-B.torsoR * 1.0, B.torsoY - 0.02, 0.02]} rotation={[0, 0, 0.1]} castShadow><boxGeometry args={[0.08, 0.15, 0.17]} /><meshStandardMaterial color="#5e3f28" roughness={0.85} /></mesh>
-            <mesh position={[0, B.torsoY + 0.04, 0]} rotation={[0, 0, -0.75]} scale={[1, 1, 0.85]}><torusGeometry args={[B.torsoR * 1.03, 0.012, 6, 24]} /><meshStandardMaterial color="#5e3f28" /></mesh>
+            <mesh position={[-0.2, 0.24, 0.02]} rotation={[0, 0, 0.1]} castShadow><boxGeometry args={[0.08, 0.15, 0.17]} /><meshStandardMaterial color="#5e3f28" roughness={0.85} /></mesh>
+            <mesh position={[0, 0.3, 0]} rotation={[0, 0, -0.75]} scale={[1, 1, 0.85]}><torusGeometry args={[0.18, 0.012, 6, 24]} /><meshStandardMaterial color="#5e3f28" /></mesh>
           </>
         )}
         {garb === 'toolbelt' && (
           <>
-            <mesh position={[0, B.torsoY - B.torsoR * 0.55, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 0.92, 1]}><torusGeometry args={[B.torsoR * 0.97, 0.022, 6, 24]} /><meshStandardMaterial color="#6b4a2e" roughness={0.85} /></mesh>
-            <mesh position={[B.torsoR * 0.75, B.torsoY - B.torsoR * 0.7, B.torsoR * 0.55]} rotation={[0, -0.6, 0]}><boxGeometry args={[0.06, 0.07, 0.04]} /><meshStandardMaterial color="#7a5636" /></mesh>
-            <mesh position={[-B.torsoR * 0.8, B.torsoY - B.torsoR * 0.55, B.torsoR * 0.5]} rotation={[0.2, 0.5, 0.15]}><boxGeometry args={[0.022, 0.16, 0.03]} /><meshStandardMaterial color="#c8964a" /></mesh>
+            <mesh position={[0, 0.172, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 0.92, 1]}><torusGeometry args={[0.172, 0.022, 6, 24]} /><meshStandardMaterial color="#6b4a2e" roughness={0.85} /></mesh>
+            <mesh position={[0.13, 0.15, 0.11]} rotation={[0, -0.6, 0]}><boxGeometry args={[0.06, 0.07, 0.04]} /><meshStandardMaterial color="#7a5636" /></mesh>
+            <mesh position={[-0.13, 0.172, 0.11]} rotation={[0.2, 0.5, 0.15]}><boxGeometry args={[0.022, 0.16, 0.03]} /><meshStandardMaterial color="#c8964a" /></mesh>
           </>
         )}
-        {/* the head: a pivot at the neck; the face, eyes and ears are joints of their own */}
-        <group ref={head} position={[0, B.headPivot, 0]}>
-          <group position={[0, H * 0.92, 0]}>
-            <group ref={eyes} position={[0, H * 0.1, 0]} />
-            {([-1, 1] as const).map(sd => <group key={sd} ref={sd < 0 ? earL : earR} position={[sd * H * 0.62, H * 0.55, -H * 0.05]} rotation={[0, 0, -sd * 0.78]} />)}
-            {garb === 'scarf' && <mesh position={[0, -H * 0.88, 0]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[H * 0.62, H * 0.13, 8, 22]} /><meshStandardMaterial color="#6f8a4a" roughness={1} /></mesh>}
-          </group>
-        </group>
+      </>)}
       </group>
     </group>
   )

@@ -13,8 +13,8 @@ import { FRIEND_LOOKS, friendProportions } from './friend-looks'
 import { buildKeeper, poseKeeper } from './keeper-figure'
 import { mergeKeeper, meshCount, KEEPER_MOVERS } from './keeper-merge'
 import { MOGLIN_BONES, MOGLIN_DRAW_ORDER, MOGLIN_PARENT, moglinSkinned } from './figure-skin'
-import { MOGLIN_LOOKS, MOGLIN_LOOK_CALLS, moglinFigure, holdPose, type MoglinJoint } from './moglin-figure'
-import { moglinPose, type MoglinAction } from './moglin-model'
+import { MOGLIN_LOOKS, MOGLIN_LOOK_CALLS, moglinFigure, plainMoglinFigure, holdPose, type MoglinFigure, type MoglinJoint } from './moglin-figure'
+import { moglinPose, FUR_TONES, type MoglinAction } from './moglin-model'
 
 let pass = 0
 // greg-model.tsx is a client file (React): read its splay off the source
@@ -148,8 +148,8 @@ for (const who of FRIEND_IDS) {
 
 // ── M299 s3: the Glade's named Moglins: the OLD tree (moglin-look-model.tsx before s3: toon + ink per NESTED joint, face + eyes
 // on the head) vs the skinned one, posed as MoglinLookModel poses them (holdPose(moglinPose), the face turning the head)
-function moglinTree(who: (typeof MOGLIN_LOOKS)[number], skinned: boolean) {
-  const f = moglinFigure(who), top = new THREE.Group(), root = new THREE.Group(); top.add(root)
+function moglinTree(f: MoglinFigure, skinned: boolean) {
+  const top = new THREE.Group(), root = new THREE.Group(); top.add(root)
   top.position.set(-2, 0.3, 5); top.rotation.y = 2.1
   const j: Record<string, THREE.Object3D> = {}, meshes: Record<'toon' | 'ink' | 'flat', THREE.Mesh[]> = { toon: [], ink: [], flat: [] }
   for (const n of MOGLIN_DRAW_ORDER) {   // parents come first in this order
@@ -176,8 +176,10 @@ function poseMoglin(T: ReturnType<typeof moglinTree>, action: MoglinAction, t: n
   o.eyes.scale.y = blink
   T.top.updateMatrixWorld(true)
 }
-for (const who of MOGLIN_LOOKS) for (const [action, t, blink] of [['wave', 1.37, 1], ['walk', 0.81, 0.15], ['idle', 4.0, 1]] as [MoglinAction, number, number][]) {
-  const A = moglinTree(who, false), B = moglinTree(who, true)
+// M299 s4: the plain Moglins are this body too (two coats), so they ride the same check
+const MOGLIN_SET: [string, MoglinFigure][] = [...MOGLIN_LOOKS.map(w => [w, moglinFigure(w)] as [string, MoglinFigure]), ...[FUR_TONES[0], FUR_TONES[4]].map(t => [`plain ${t.id}`, plainMoglinFigure(t)] as [string, MoglinFigure])]
+for (const [who, fig] of MOGLIN_SET) for (const [action, t, blink] of [['wave', 1.37, 1], ['walk', 0.81, 0.15], ['idle', 4.0, 1]] as [MoglinAction, number, number][]) {
+  const A = moglinTree(fig, false), B = moglinTree(fig, true)
   poseMoglin(A, action, t, blink); poseMoglin(B, action, t, blink)
   const tag = `moglin ${who} ${action}`
   same(`${tag} toon`, A.meshes.toon.flatMap(plainTris), skinTris(B.sk[0]))
@@ -190,8 +192,10 @@ for (const who of MOGLIN_LOOKS) for (const [action, t, blink] of [['wave', 1.37,
   ok(out === 0, `${tag}: the sphere holds the posed figure (${out} corners out)`)
 }
 // the view mounts the skinned figure, not the per-joint meshes
-{ const src = readFileSync(new URL('./moglin-look-model.tsx', import.meta.url), 'utf8')
-  ok(src.includes('moglinSkinned(f)') && !/<mesh geometry=\{J\.toon\}/.test(src), 'MoglinLookModel draws moglinSkinned') }
+// (M299 s4: the rig moved into MoglinModel; MoglinLookModel hands it the look's figure)
+{ const src = readFileSync(new URL('./moglin-model.tsx', import.meta.url), 'utf8'), look = readFileSync(new URL('./moglin-look-model.tsx', import.meta.url), 'utf8')
+  ok(src.includes('moglinSkinned(f)') && src.includes('figure ?? plainMoglinFigure(tone)') && !/<mesh geometry=\{J\.toon\}/.test(src), 'MoglinModel draws moglinSkinned, plain or named')
+  ok(/<MoglinModel figure=\{moglinFigure\(who\)\}/.test(look), 'MoglinLookModel is MoglinModel in its look') }
 
 if (fails.length) { console.error(`figure-skin.test: ${pass} pass, ${fails.length} FAIL`); for (const m of [...new Set(fails)].slice(0, 20)) console.error('  ✗ ' + m); process.exit(1) }
 console.log(`figure-skin.test: ${pass} pass`)
