@@ -26,6 +26,8 @@ import { MoglinModel, furOf } from '../shared/moglin-model'
 import { groundMat, groundOrder } from '../shared/ground-layers'
 import { atherRibbonsOn } from '../shared/road-ribbon'
 import { tilePathRibbons } from './path-ribbons'
+import { mergeStatic, staticMaterial, type MergedStatic, type StaticPart } from '../shared/static-merge'   // M293 s3
+import { h01, settlementParts, stallParts, heapParts } from './settlement-props'
 
 // ── the paths ────────────────────────────────────────────────────────────────────────────────────────────────────
 const PATH_COLOUR = new THREE.Color('#c8b285'), PATH_EDGE = new THREE.Color('#a99467')
@@ -85,37 +87,16 @@ function TilePathStrips({ net, W, off }: { net: Network; W: Wilds; off: { x: num
 }
 
 // ── a settlement: a grassy knoll dug with round doors, a well, a signpost, lanterns ────────────────────────────────
-const h01 = (s: string, k: number) => { let h = 2166136261 ^ k; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return ((h >>> 0) % 10000) / 10000 }
+const MERGED = new Map<string, MergedStatic[]>()   // per settlement id / prop name, built once (a few KB each, never freed)
+const mergedOnce = (key: string, parts: () => StaticPart[]) => { let m = MERGED.get(key); if (!m) { m = mergeStatic(parts()); MERGED.set(key, m) } return m }
+function Merged({ m }: { m: MergedStatic[] }) {
+  return <>{m.map(x => <mesh key={x.key} geometry={x.geo} material={staticMaterial(x.kind)} />)}</>
+}
 function SettlementModel({ s, y }: { s: Settlement; y: number }) {
-  const doors = 3 + Math.floor(h01(s.id, 1) * 3), turn = h01(s.id, 2) * Math.PI * 2
+  const turn = h01(s.id, 2) * Math.PI * 2
   return (
     <group position={[s.x, y, s.z]} rotation-y={turn}>
-      {/* the knoll the folk dug into */}
-      <mesh position={[0, -1.2, -6]} scale={[11, 5.2, 8]}><sphereGeometry args={[1, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2]} /><meshLambertMaterial color="#7fae5a" flatShading /></mesh>
-      {Array.from({ length: doors }, (_, k) => {
-        const a = -0.9 + (k / Math.max(1, doors - 1)) * 1.8, dx = Math.sin(a) * 10.4, dz = -6 + Math.cos(a) * 7.2
-        return (
-          <group key={k} position={[dx, 0.05, dz]} rotation-y={a}>
-            <mesh position={[0, 1.05, 0.05]}><circleGeometry args={[1.05, 16]} /><meshLambertMaterial color="#5a3d26" /></mesh>
-            <mesh position={[0, 1.05, 0.02]}><ringGeometry args={[1.05, 1.32, 16]} /><meshLambertMaterial color="#a48a64" /></mesh>
-            <mesh position={[0.55, 1.0, 0.12]}><sphereGeometry args={[0.07, 6, 5]} /><meshBasicMaterial color="#f4d58a" /></mesh>
-            <mesh position={[1.7, 0.9, 0.6]}><cylinderGeometry args={[0.05, 0.05, 1.8, 5]} /><meshLambertMaterial color="#6b4a30" /></mesh>
-            <mesh position={[1.7, 1.9, 0.6]}><sphereGeometry args={[0.2, 8, 6]} /><meshLambertMaterial color="#ffe6a6" emissive="#ffcf6a" emissiveIntensity={0.9} /></mesh>
-          </group>
-        )
-      })}
-      {/* the well in the green before the doors */}
-      <group position={[0, 0, 5]}>
-        <mesh position-y={0.45}><cylinderGeometry args={[1.1, 1.2, 0.9, 12, 1, true]} /><meshLambertMaterial color="#9c9384" side={THREE.DoubleSide} flatShading /></mesh>
-        <mesh position-y={0.3}><circleGeometry args={[1.05, 12]} /><meshLambertMaterial color="#3d5a6e" /></mesh>
-        {[-1, 1].map(side => <mesh key={side} position={[side * 1.05, 1.3, 0]}><boxGeometry args={[0.14, 1.8, 0.14]} /><meshLambertMaterial color="#6b4a30" /></mesh>)}
-        <mesh position-y={2.25} rotation-z={Math.PI / 2}><cylinderGeometry args={[0.07, 0.07, 2.3, 6]} /><meshLambertMaterial color="#6b4a30" /></mesh>
-      </group>
-      {/* the signpost: the place's name is spoken on the message line as you walk in */}
-      <group position={[7, 0, 10]} rotation-y={-turn}>
-        <mesh position-y={1.1}><cylinderGeometry args={[0.08, 0.1, 2.2, 6]} /><meshLambertMaterial color="#6b4a30" /></mesh>
-        <mesh position={[0, 1.85, 0.1]}><boxGeometry args={[1.6, 0.45, 0.08]} /><meshLambertMaterial color="#b89a6a" /></mesh>
-      </group>
+      <Merged m={mergedOnce(`settlement:${s.id}`, () => settlementParts(s.id))} />
     </group>
   )
 }
@@ -195,15 +176,9 @@ function SettlementFolk({ net, loaded }: { net: Network; loaded: (x: number, z: 
 function BurrStall({ x, y, z, yaw, id }: { x: number; y: number; z: number; yaw: number; id: string }) {
   return (
     <group position={[x, y, z]} rotation-y={yaw}>
-      {[-0.75, 0.75].map(sx => <mesh key={sx} position={[sx, 0.3, 0.9]}><cylinderGeometry args={[0.22, 0.26, 0.6, 8]} /><meshLambertMaterial color="#7a5636" /></mesh>)}
-      <mesh position={[0, 0.65, 0.9]}><boxGeometry args={[2.1, 0.1, 0.6]} /><meshLambertMaterial color="#b89a6a" /></mesh>
-      {[[-0.5, '#c9a46a'], [0.05, '#8a5aa8'], [0.55, '#6f8f5a']].map(([bx, col]) => <mesh key={bx as number} position={[bx as number, 0.82, 0.9]}><boxGeometry args={[0.32, 0.24, 0.3]} /><meshLambertMaterial color={col as string} /></mesh>)}
+      <Merged m={mergedOnce('stall', stallParts)} />
       <group position={[0, 0, -0.1]}>
         <MoglinModel build="chibi" action="idle" tone={furOf(id)} seed={x * 0.01} />
-        {/* the pack: bundles tied to bundles, on its back */}
-        <mesh position={[0, 0.75, -0.5]}><sphereGeometry args={[0.55, 10, 8]} /><meshLambertMaterial color="#9b7a4e" flatShading /></mesh>
-        <mesh position={[0.25, 1.25, -0.55]}><sphereGeometry args={[0.32, 8, 6]} /><meshLambertMaterial color="#7d6a8f" flatShading /></mesh>
-        <mesh position={[-0.28, 1.15, -0.45]}><boxGeometry args={[0.36, 0.3, 0.3]} /><meshLambertMaterial color="#a6894f" /></mesh>
       </group>
     </group>
   )
@@ -220,8 +195,7 @@ function BurrCamp({ loaded }: { loaded: (x: number, z: number) => number | null 
   return <>
     <group position={[BURR_CAMP.x, y, BURR_CAMP.z]}>
       {/* the heap of packs in the middle: bundles tied to bundles */}
-      {[[0, 0.5, 0, 0.9, '#9b7a4e'], [0.8, 0.4, 0.5, 0.6, '#7d6a8f'], [-0.7, 0.35, 0.6, 0.55, '#a6894f'], [0.2, 1.2, 0.1, 0.5, '#6f8f5a']].map(([x, yy, z, r, c], k) =>
-        <mesh key={k} position={[x as number, yy as number, z as number]}><sphereGeometry args={[r as number, 10, 8]} /><meshLambertMaterial color={c as string} flatShading /></mesh>)}
+      <Merged m={mergedOnce('camp-heap', heapParts)} />
     </group>
     {campStalls().map(s => { const gy = loaded(s.x, s.z); return gy === null ? null : <BurrStall key={s.id} x={s.x} y={gy} z={s.z} yaw={s.yaw} id={s.id} /> })}
   </>
