@@ -6,8 +6,8 @@
 //   skill        @15 lesser     @100 true Mana'mal   perk
 //   Farming      Dustwhisker    Tuskroot             Tuberfind
 //   Forestry     Drifthorn      Rootback             Grovekin
-//   Prospecting  Glowmite       Gemdigger            Gemsense     (canon: "bonus ore + gem-drop chance")
-//   Rinning      Embermole      Prismstrike          Truesight
+//   Prospecting  Glowmite       Embermole            Gemsense     (canon: "bonus ore + gem-drop chance"; Gemdigger OFF the roster 11-29)
+//   Rinning      Wakepup        Deepsail             Truesight    (Prismstrike retired from the slot 11-29: stays wild)
 //   Alchemy      Sporeling      Sporehound           Sporebloom
 //
 // ★ BETA M273 s2 (Magii RULED 11-29 #19813, athernyx 3d0ede6 · shimmer-skilling.md › AMENDED 2026-11-29): every EARNED skill
@@ -29,8 +29,8 @@ import { gardenKey } from '@/lib/keeper-local'
 import { ownerSlot } from './owner-store'
 
 export type CompanionId =
-  | 'dustwhisker' | 'drifthorn' | 'glowmite' | 'embermole' | 'sporeling'
-  | 'tuskroot' | 'rootback' | 'gemdigger' | 'prismstrike' | 'sporehound'
+  | 'dustwhisker' | 'drifthorn' | 'glowmite' | 'wakepup' | 'sporeling'
+  | 'tuskroot' | 'rootback' | 'embermole' | 'deepsail' | 'sporehound'
 
 export interface CompanionDef {
   id: CompanionId
@@ -53,9 +53,9 @@ export const COMPANIONS: CompanionDef[] = [
   C('drifthorn', 'Drifthorn', 'a deer, antler tips glowing faintly', 'forestry', 'lesser', 'grovekin'),
   C('rootback', 'Rootback', 'a bear, moss on its back', 'forestry', 'true', 'grovekin'),
   C('glowmite', 'Glowmite', 'a firefly, its light patterned like language', 'prospecting', 'lesser', 'gemsense'),
-  C('gemdigger', 'Gemdigger', 'a prairie dog, belly pouch glinting with stones', 'prospecting', 'true', 'gemsense'),
-  C('embermole', 'Embermole', 'a mole whose fur radiates warmth', 'rinning', 'lesser', 'truesight'),
-  C('prismstrike', 'Prismstrike', 'plated Rinn-kin, the ancient watcher', 'rinning', 'true', 'truesight'),
+  C('embermole', 'Embermole', 'a mole whose fur radiates warmth', 'prospecting', 'true', 'gemsense'),
+  C('wakepup', 'Wakepup', 'a sleek slate-blue paddler, webbed forepaws, rudder tail; it tows a bobbing keeper', 'rinning', 'lesser', 'truesight'),
+  C('deepsail', 'Deepsail', 'broad and flat-backed, wide sail-like flippers; a keeper rides it through water', 'rinning', 'true', 'truesight'),
   C('sporeling', 'Sporeling', 'tiny and mushroom-bodied', 'alchemy', 'lesser', 'sporebloom'),
   C('sporehound', 'Sporehound', 'a hyena, a scavenger', 'alchemy', 'true', 'sporebloom'),
 ]
@@ -73,7 +73,7 @@ export const MANAMAL_PASSIVE: Readonly<Record<'farming' | 'forestry' | 'prospect
 }
 /** The perk's chance on its own skill (MANAMAL_PASSIVE). */
 export const perkChance = (c: CompanionDef) => (MANAMAL_PASSIVE as Partial<Record<SkillId, { lesser: number; true: number }>>)[c.skill]?.[c.tier] ?? 0
-/** Gemdigger's strong Gemsense also turns up a GEM now and then (canon: "bonus ore + gem-drop chance"). */
+/** Embermole's strong Gemsense also turns up a GEM now and then (canon: "bonus ore + gem-drop chance"). */
 export const GEM_DROP_CHANCE = 0.06
 export const GEM_ITEM = 'pure_mana_core'
 
@@ -81,13 +81,16 @@ export const GEM_ITEM = 'pure_mana_core'
 export function perkLine(c: CompanionDef): string {
   const pct = Math.round(perkChance(c) * 100)
   const skill = c.skill[0].toUpperCase() + c.skill.slice(1)
-  return `${perkLabel(c)} · ${pct}% chance of a bonus ${c.skill === 'alchemy' ? 'potion' : 'find'} when ${VERB[c.skill]}${c.id === 'gemdigger' ? `, and now and then a gem` : ''} (${skill})`
+  return `${perkLabel(c)} · ${pct}% chance of a bonus ${c.skill === 'alchemy' ? 'potion' : 'find'} when ${VERB[c.skill]}${c.id === 'embermole' ? `, and now and then a gem` : ''} (${skill})`
 }
 const VERB: Record<SkillId, string> = { farming: 'you harvest', forestry: 'you prune', prospecting: 'you prospect', rinning: 'you land a rinn', alchemy: 'you brew', mana: 'you channel' }
 
 // ── state: which one walks with you, and which ones you have met ───────────────────────────────────────────────
 const KEY = 'open.companion.v1'
-interface Saved { active: CompanionId | null; met: CompanionId[]; sentHome: boolean }
+interface Saved { active: CompanionId | null; met: CompanionId[]; sentHome: boolean; v?: number }
+/** v2 (11-29 roster): v1 saves held gemdigger / prismstrike (now off the roster) and an embermole that was the Rinning lesser. */
+const ROSTER_V = 2
+const REMAP_V1: Record<string, CompanionId | null> = { gemdigger: 'embermole', prismstrike: 'deepsail', embermole: null }
 let st: Saved = { active: null, met: [], sentHome: false }
 let rev = 0
 let joined: CompanionId[] = []   // met since the page last asked (for its toast)
@@ -96,16 +99,23 @@ const bump = () => { rev++; subs.forEach(f => f()) }
 // ★ LAZY + OWNER-AWARE (11-22, same defect as forestry.ts: an eager read at module evaluation read the anonymous garden).
 const fresh = (): Saved => ({ active: null, met: [], sentHome: false })
 const slot = ownerSlot(() => gardenKey(KEY), () => { st = fresh(); joined = []; bump() })
+/** Read a saved blob into the current roster: a removed id never crashes, it is mapped (v1 saves) or dropped. Pure (tested).
+ *  v1 (no v): gemdigger -> embermole, prismstrike -> deepsail (each was the @100 true tier of the same skill, so the earn still
+ *  holds), the old Rinning-lesser embermole dropped (checkJoins re-grants whatever the levels earn). v2: unknown ids dropped. */
+export function migrateSaved(s: { met: unknown[]; active?: unknown; sentHome?: boolean; v?: number }): Saved {
+  const ids = new Set<string>(COMPANIONS.map(c => c.id))
+  const mig = (x: unknown): CompanionId | null => { const k = String(x); if (s.v !== ROSTER_V && k in REMAP_V1) return REMAP_V1[k]; return ids.has(k) ? k as CompanionId : null }
+  return { met: [...new Set(s.met.map(mig).filter((x): x is CompanionId => !!x))], active: s.active ? mig(s.active) : null, sentHome: !!s.sentHome, v: ROSTER_V }
+}
 function load(): void {
   if (!slot.due()) return
   let s: Partial<Saved> | null = null
   try { s = JSON.parse(localStorage.getItem(gardenKey(KEY)) ?? 'null') } catch { /* fresh */ }
   if (s && typeof s === 'object' && Array.isArray(s.met)) {
-    const ids = new Set(COMPANIONS.map(c => c.id))
-    st = { met: s.met.filter((x: CompanionId) => ids.has(x)), active: s.active && ids.has(s.active) ? s.active : null, sentHome: !!s.sentHome }
+    st = migrateSaved(s as { met: unknown[] })
   } else st = fresh()
 }
-const save = () => { load(); if (slot.writable()) try { localStorage.setItem(gardenKey(KEY), JSON.stringify(st)) } catch { /* private window */ } }
+const save = () => { load(); if (slot.writable()) try { localStorage.setItem(gardenKey(KEY), JSON.stringify({ ...st, v: ROSTER_V })) } catch { /* private window */ } }
 export const subscribeCompanion = (f: () => void) => { subs.add(f); return () => { subs.delete(f) } }
 export const companionRev = () => rev
 

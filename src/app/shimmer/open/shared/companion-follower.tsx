@@ -22,7 +22,7 @@ import { activeCompanion, subscribeCompanion, companionRev, type CompanionId } f
 import { ManamalOrGlow } from './manamal-model'   // M274 s1
 import { FORM, joinFormation, leaveFormation, tickFormation, formationSlot, reportFormationPos, sharedBlocked, sharedY, slotStep, homeStep, BACK } from './follow-formation'   // M126 s1
 
-/** M126 s1: the Mana'mal's body in the formation (Gemdigger ~0.5 m nose to tail; the Glowmite / wisps a little less) */
+/** M126 s1: the Mana'mal's body in the formation (a ~0.5 m body; the Glowmite / wisps a little less) */
 export const MANAMAL_R = 0.3
 const FORM_ID = 'manamal'
 
@@ -31,7 +31,7 @@ export interface FollowPose { x: number; z: number; yaw: number }
 
 const WISP_TINT: Partial<Record<CompanionId, string>> = {
   dustwhisker: '#d9cbe8', tuskroot: '#e0a24a', drifthorn: '#bfe8d0', rootback: '#9bbd6a',
-  embermole: '#ff9a5c', prismstrike: '#a6e6ff', sporeling: '#d6b2ff', sporehound: '#c7a86e',
+  embermole: '#ff9a5c', wakepup: '#6f93b8', deepsail: '#5fb9dc', sporeling: '#d6b2ff', sporehound: '#c7a86e',
 }
 
 export function CompanionFollower({ pose, ground }: { pose: React.MutableRefObject<FollowPose>; ground: (x: number, z: number) => number }) {
@@ -102,7 +102,7 @@ export function Follower({ id, pose, ground }: { id: CompanionId; pose: React.Mu
  *  it, as the Follower's does */
 export function CompanionBody({ id }: { id: CompanionId }) {
   // M274 s1: a built Mana'mal draws as its rigged model (owner preview: shared/manamal-model.tsx), else the glow
-  return <ManamalOrGlow id={id} glow={id === 'glowmite' ? <Glowmite /> : id === 'gemdigger' ? <Gemdigger /> : <Wisp tint={WISP_TINT[id] ?? '#ffffff'} />} />
+  return <ManamalOrGlow id={id} glow={id === 'glowmite' ? <Glowmite /> : <Wisp tint={WISP_TINT[id] ?? '#ffffff'} />} />
 }
 
 // ── Glowmite: a firefly at shoulder height, its light speaking in runs ─────────────────────────────────────────
@@ -158,68 +158,6 @@ function Glowmite() {
       <mesh ref={wl} position={[-0.03, 0.035, 0]}><planeGeometry args={[0.1, 0.05]} /><meshBasicMaterial color="#dfe9ff" transparent opacity={0.35} side={THREE.DoubleSide} depthWrite={false} /></mesh>
       <mesh ref={wr} position={[0.03, 0.035, 0]}><planeGeometry args={[0.1, 0.05]} /><meshBasicMaterial color="#dfe9ff" transparent opacity={0.35} side={THREE.DoubleSide} depthWrite={false} /></mesh>
       <pointLight ref={light} color="#d6ff7a" distance={6} decay={2} intensity={1} />
-    </group>
-  )
-}
-
-// ── Gemdigger: a prairie dog. Hops after you; stands sentinel when you stop; the pouch glints ─────────────────
-const FUR = '#b98c58', BELLY = '#e4c999', DARK = '#3b2a1c'
-const GEMS: { p: [number, number, number]; c: string }[] = [
-  { p: [-0.035, 0.0, 0.0], c: '#8fe3ff' }, { p: [0.03, 0.012, 0.01], c: '#c49bff' }, { p: [0.0, -0.025, 0.015], c: '#9dffb8' },
-]
-function Gemdigger() {
-  const body = useRef<THREE.Group>(null), tail = useRef<THREE.Mesh>(null), head = useRef<THREE.Group>(null)
-  const gems = useRef<(THREE.MeshStandardMaterial | null)[]>([])
-  const sit = useRef(0)
-  useFrame((_, dt) => {
-    const b = body.current; if (!b?.parent) return
-    const ud = b.parent.userData, nap = (ud.nap as number) ?? 0, t = (ud.t as number) ?? 0, sp = (ud.speed as number) ?? 0, still = (ud.still as number) ?? 0
-    // sit up after a moment of stillness (the sentinel), drop to all fours to move
-    const wantSit = still > 0.8 || nap > 0.05 ? 1 : 0
-    sit.current += (wantSit - sit.current) * Math.min(1, Math.min(0.05, dt) * (wantSit ? 3 : 10))
-    const hop = sp > 0.3 ? Math.abs(Math.sin(t * (8 + sp * 1.6))) * Math.min(0.12, 0.03 + sp * 0.02) : 0
-    b.position.y = hop - nap * 0.04   // napping: slumps onto its haunches
-    b.rotation.x = sit.current * 1.15 - nap * 0.55 + (sp > 0.3 ? Math.sin(t * (8 + sp * 1.6) * 2) * 0.08 : 0)
-    if (head.current) { head.current.rotation.x = -sit.current * 1.0 + nap * 0.9; head.current.rotation.y = sit.current * Math.sin(t * 0.7) * 0.6 * (1 - nap) }
-    if (tail.current) tail.current.rotation.x = 0.6 + Math.sin(t * 9) * (sp > 0.3 ? 0.3 : 0.08)
-    gems.current.forEach((m, i) => { if (m) m.emissiveIntensity = 0.3 + Math.max(0, Math.sin(t * 2.3 + i * 2.1)) ** 8 * 3.5 })
-  })
-  return (
-    // pivot at the haunches so sitting up rotates about the hips
-    <group ref={body} scale={1.15}>
-      <group position={[0, 0.11, 0]}>
-        {/* torso, nose toward -z */}
-        <mesh position={[0, 0.02, -0.1]} rotation={[Math.PI / 2, 0, 0]}><capsuleGeometry args={[0.095, 0.17, 6, 12]} /><meshStandardMaterial color={FUR} roughness={0.85} /></mesh>
-        {/* belly + the pouch */}
-        <mesh position={[0, -0.025, -0.1]} rotation={[Math.PI / 2, 0, 0]} scale={[0.85, 1, 0.7]}><capsuleGeometry args={[0.09, 0.14, 6, 12]} /><meshStandardMaterial color={BELLY} roughness={0.9} /></mesh>
-        <group position={[0, -0.075, -0.12]}>
-          <mesh scale={[1.1, 0.7, 1]}><sphereGeometry args={[0.055, 12, 8]} /><meshStandardMaterial color="#cfae7a" roughness={0.9} /></mesh>
-          {GEMS.map((gm, i) => (
-            <mesh key={i} position={[gm.p[0], gm.p[1] - 0.02, gm.p[2] - 0.035]} rotation={[i, i * 0.7, 0]}>
-              <octahedronGeometry args={[0.017, 0]} />
-              <meshStandardMaterial ref={el => { gems.current[i] = el }} color={gm.c} emissive={gm.c} emissiveIntensity={0.5} roughness={0.2} metalness={0.1} toneMapped={false} />
-            </mesh>
-          ))}
-        </group>
-        {/* head */}
-        <group ref={head} position={[0, 0.06, -0.29]}>
-          <mesh scale={[1, 0.9, 1.1]}><sphereGeometry args={[0.075, 14, 10]} /><meshStandardMaterial color={FUR} roughness={0.85} /></mesh>
-          <mesh position={[0, -0.018, -0.07]} scale={[1, 0.75, 1]}><sphereGeometry args={[0.035, 10, 8]} /><meshStandardMaterial color={BELLY} roughness={0.9} /></mesh>
-          <mesh position={[0, -0.005, -0.1]}><sphereGeometry args={[0.012, 8, 6]} /><meshStandardMaterial color={DARK} /></mesh>
-          {[-1, 1].map(sx => (
-            <group key={sx}>
-              <mesh position={[sx * 0.04, 0.018, -0.055]}><sphereGeometry args={[0.012, 8, 6]} /><meshStandardMaterial color="#120c08" roughness={0.2} /></mesh>
-              <mesh position={[sx * 0.05, 0.06, -0.005]} scale={[1, 0.8, 0.5]}><sphereGeometry args={[0.018, 8, 6]} /><meshStandardMaterial color="#a27646" roughness={0.9} /></mesh>
-            </group>
-          ))}
-        </group>
-        {/* legs: four stubs */}
-        {[[-0.06, -0.2], [0.06, -0.2], [-0.065, 0.0], [0.065, 0.0]].map(([x, z], i) => (
-          <mesh key={i} position={[x, -0.085, z]}><capsuleGeometry args={[0.022, 0.05, 4, 8]} /><meshStandardMaterial color="#a27646" roughness={0.9} /></mesh>
-        ))}
-        {/* tail: short, dark-tipped */}
-        <mesh ref={tail} position={[0, 0.0, 0.07]}><capsuleGeometry args={[0.018, 0.07, 4, 8]} /><meshStandardMaterial color={DARK} roughness={0.9} /></mesh>
-      </group>
     </group>
   )
 }

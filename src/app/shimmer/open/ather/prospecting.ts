@@ -239,12 +239,12 @@ export function minePlan(kind: CrystalKind, rand: () => number = Math.random): {
   // a seep is a pool, not rock: shards only, no blankstone (M185 s2); a stone is blankstone only (M185 s3)
   const drops = sh ? [{ id: CRYSTAL_ITEM[found], n: sh[0] + Math.floor(rand() * (sh[1] - sh[0] + 1)) }]
     : [{ id: BLANKSTONE, n: 1 + (rand() < 0.5 ? 1 : 0) }, { id: CRYSTAL_ITEM[found], n: found === 'raw' ? 1 + Math.floor(rand() * 3) : isMetal(found) ? METAL_YIELD[0] + Math.floor(rand() * (METAL_YIELD[1] - METAL_YIELD[0] + 1)) : 1 }]
-  // Gemsense (Glowmite @15, Gemdigger @100): a bonus shard of what broke; Gemdigger's pouch now and then a gem too
+  // Gemsense (Glowmite @15, Embermole @100): a bonus shard of what broke; Embermole now and then a gem too
   let perk: string | undefined
   if (perkFires('prospecting', rand)) {
     const c = passiveOf('prospecting')!   // M273 s2: the owned one (a passive), not the one out
     drops[drops.length - 1].n += 1; perk = perkLabel(c)
-    if (c.id === 'gemdigger' && rand() < GEM_DROP_CHANCE) drops.push({ id: GEM_ITEM, n: 1 })
+    if (c.id === 'embermole' && rand() < GEM_DROP_CHANCE) drops.push({ id: GEM_ITEM, n: 1 })
   }
   if (found === 'seep_l') { const r = seepRareDrop(seepRoll ?? rand()); if (r) drops.push({ id: r, n: 1 }) }   // M281
   // now and then a crystal node gives up an old UNIQUE Keepstone with its crystal still set (canon 5a20b8f; furniture.ts)

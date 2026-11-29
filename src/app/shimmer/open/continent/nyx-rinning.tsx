@@ -40,7 +40,7 @@ export function useNyxRinning(R: Region | null, held: string | null, active: boo
   const roll = useCallback((x: number, z: number) => rollNyxRinn(openLevel('rinning'), R ? nyxWaterAt(R, x, z) : 'coast', Math.random), [R])
   const rarer = useCallback((x: number, z: number) => !!R && nyxWaterAt(R, x, z) === 'open', [R])
   const onCatch = useCallback((rn: Rinn) => {
-    const perk = perkBonus('rinning')   // Truesight (Embermole / Prismstrike): a second of the same rinn
+    const perk = perkBonus('rinning')   // Truesight (Wakepup / Deepsail): a second of the same rinn
     const g = give(getInv(), rn.id, perk ? 2 : 1); setInv(g.inv)
     const up = addOpenXp('rinning', rn.xp)
     hudSay(`${perk ? `${perk}! 2 × ` : ''}${rn.name}${g.left ? ' (bag full)' : ''} · +${rn.xp} Rinning${up ? `. Rinning ${up}!` : ''}`, 'item')

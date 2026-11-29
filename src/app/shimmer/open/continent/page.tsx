@@ -1392,7 +1392,7 @@ function ContinentRideGame() {
   useEffect(() => { if (new URLSearchParams(window.location.search).has('at')) setStarted(true) }, [])
   const [isTouch, setIsTouch] = useState(false)
   useEffect(() => setIsTouch(isTouchOnly()), [])
-  // a Mana'mal companion joins at a skill's 15 / 100 (shared/companion.ts): say so (rinning here can bring Embermole)
+  // a Mana'mal companion joins at a skill's 15 / 100 (shared/companion.ts): say so (rinning here can bring Wakepup)
   useEffect(() => {
     const say = () => { for (const c of takeJoined()) hudSay(`${c.name} has joined you (${perkLabel(c)}). Character tab to call it out.`, 'chat') }
     say(); return subscribeCompanion(say)

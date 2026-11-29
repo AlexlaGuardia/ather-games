@@ -1531,7 +1531,7 @@ function AtherSliceGame() {
     if (r.cast()) { setInv(spent); if (!countOf(spent, BAIT)) setToast(NO_BAIT_LINE) }   // the last bait: say where more comes from
   }, [zone.kind])
   const onCatch = useCallback((rn: Rinn) => {
-    const perk = perkBonus('rinning')   // Truesight (Embermole / Prismstrike): a second of the same rinn
+    const perk = perkBonus('rinning')   // Truesight (Wakepup / Deepsail): a second of the same rinn
     const g = give(getInv(), rn.id, perk ? 2 : 1); setInv(g.inv)
     const xp = xpOf(toolsRef.current.rinning, rn.xp), up = addOpenXp('rinning', xp)
     setToast(`${perk ? `${perk}! 2 × ` : ''}${rn.name}${g.left ? ' (bag full)' : ''} · +${xp} Rinning${up ? `. Rinning ${up}!` : ''}`)

@@ -1,6 +1,6 @@
 'use client'
 // Dev preview: the open world's Mana'mal companions (shared/companion-follower.tsx), each trailing a keeper marker.
-// /shimmer/open/preview/companions  (?still=1 = the keepers stand, so Gemdigger sits up; ?hour=22 for night; ?id=gemdigger)
+// /shimmer/open/preview/companions  (?still=1 = the keepers stand, so Embermole sits up; ?hour=22 for night; ?id=embermole)
 import { useEffect, useRef, useState } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
@@ -32,7 +32,7 @@ function Keeper({ id, x, still }: { id: CompanionId; x: number; still: boolean }
 function Preview() {
   const q = new URLSearchParams(window.location.search)
   const night = Number(q.get('hour') ?? 12) >= 20, still = q.get('still') === '1', one = q.get('id') as CompanionId | null
-  const ids: CompanionId[] = one ? [one] : ['glowmite', 'gemdigger', ...COMPANIONS.map(c => c.id).filter(i => i !== 'glowmite' && i !== 'gemdigger').slice(0, 1)]
+  const ids: CompanionId[] = one ? [one] : ['glowmite', 'embermole', ...COMPANIONS.map(c => c.id).filter(i => i !== 'glowmite' && i !== 'embermole').slice(0, 1)]
   const step = 6.5, x0 = -((ids.length - 1) * step) / 2
   const cam: [number, number, number] = one ? [1.8, 1.4, 2.6] : [0, 6, 12]
   return (

@@ -13,8 +13,8 @@ import { ownedDevLegendaries } from './shared/dev-legendaries'
 import { manamalModel } from './shared/manamal-models'
 
 const TINT: Record<string, string> = {
-  glowmite: '#b8e04a', gemdigger: '#b98c58', dustwhisker: '#b9a8cc', tuskroot: '#c9862c', drifthorn: '#7fbf9c',
-  rootback: '#6f8f45', embermole: '#e07a3c', prismstrike: '#5fb9dc', sporeling: '#a983dc', sporehound: '#a88b52',
+  glowmite: '#b8e04a', dustwhisker: '#b9a8cc', tuskroot: '#c9862c', drifthorn: '#7fbf9c',
+  rootback: '#6f8f45', embermole: '#e07a3c', wakepup: '#6f93b8', deepsail: '#5fb9dc', sporeling: '#a983dc', sporehound: '#a88b52',
 }
 /** code-drawn filler: a coloured paw, a firefly for Glowmite */
 function Mark({ c, size = 30, grey = false }: { c: CompanionDef; size?: number; grey?: boolean }) {
