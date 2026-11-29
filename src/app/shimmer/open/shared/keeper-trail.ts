@@ -68,22 +68,43 @@ export function makeTrail(): Trail {
 }
 
 /** a follower's way to her place: the place itself when the line there is clear, else the NEWEST crumb of the trail she can
- *  reach straight (which pulls the trail's corners tight), else a grid search round whatever is between. null = no way. */
-export function makeGuide(trail: Trail, blocked: Blocked) {
+ *  reach straight (which pulls the trail's corners tight), else a grid search round whatever is between. null = no way.
+ *  M126 s5d: the search is A* (goal-led): the old flood filled TRAIL.cells all round her and never reached a place 36 m off past a
+ *  house (prod: no way, so the trot walked her straight at it, in at the door to the room's far corner). `hop` (optional) = the
+ *  ground's height at (x, z) for feet at y, null = not hers: given it, each cell keeps its own height, so the search plans across
+ *  levels (down a house's door steps from its raised floor), not only on the one floor she stands on now; `feet` = her feet now. */
+export function makeGuide(trail: Trail, blocked: Blocked, hop?: (x: number, z: number, y: number) => number | null, feet?: () => number) {
   let way: Vec | null = null, direct = false, left = 0, wait = 0, path: Vec[] = [], found = true
   const search = (pos: Vec, goal: Vec): Vec[] => {
-    const c = TRAIL.cell, K = (i: number, j: number) => `${i},${j}`, from = new Map<string, string | null>(), q: [number, number][] = [[0, 0]]; from.set('0,0', null)
-    const P = (i: number, j: number) => ({ x: pos.x + i * c, z: pos.z + j * c }), ok = new Map<string, boolean>()
-    const fr = (i: number, j: number) => { const k = K(i, j); let v = ok.get(k); if (v === undefined) { const p = P(i, j); v = !blocked(p.x, p.z); ok.set(k, v) } return v }
-    const cs = trail.crumbs(), near = cs.slice(-40)
-    for (let h = 0; h < q.length && from.size < TRAIL.cells; h++) {
-      const [i, j] = q[h], p = P(i, j)
-      if (h && ((Math.hypot(p.x - goal.x, p.z - goal.z) < 0.7 && lineClear(p, goal, blocked)) || (from.size > 400 && near.some(o => Math.hypot(o.x - p.x, o.z - p.z) < 0.3)))) {
-        const out: Vec[] = []; for (let k: string | null = K(i, j); k; k = from.get(k) ?? null) { const [a, b] = k.split(',').map(Number); out.unshift(P(a, b)) }
+    const c = TRAIL.cell, K = (i: number, j: number) => `${i},${j}`, from = new Map<string, string | null>(); from.set('0,0', null)
+    const P = (i: number, j: number) => ({ x: pos.x + i * c, z: pos.z + j * c })
+    const hs = new Map<string, number>(), g = new Map<string, number>(); g.set('0,0', 0); if (hop && feet) hs.set('0,0', feet())
+    // a cell's ground from the cell it is entered from (hop: its own height; else the one-floor blocked test)
+    const at = (i: number, j: number, fk: string): number | null => { const p = P(i, j)
+      if (hop && feet) return hop(p.x, p.z, hs.get(fk)!)
+      return blocked(p.x, p.z) ? null : 0 }
+    const hz = (i: number, j: number) => Math.hypot(pos.x + i * c - goal.x, pos.z + j * c - goal.z) / c
+    // a small binary heap on f = g + h
+    const heap: [number, number, number][] = [[hz(0, 0), 0, 0]]
+    const push = (e: [number, number, number]) => { heap.push(e); let n = heap.length - 1; while (n) { const u = (n - 1) >> 1; if (heap[u][0] <= heap[n][0]) break; [heap[u], heap[n]] = [heap[n], heap[u]]; n = u } }
+    const pop = () => { const top = heap[0], last = heap.pop()!; if (heap.length) { heap[0] = last; let n = 0
+      for (;;) { const a = 2 * n + 1, b = a + 1; let m = n; if (a < heap.length && heap[a][0] < heap[m][0]) m = a; if (b < heap.length && heap[b][0] < heap[m][0]) m = b; if (m === n) break; [heap[m], heap[n]] = [heap[n], heap[m]]; n = m } }
+      return top }
+    const cs = trail.crumbs(), near = cs.slice(-40), done = new Set<string>()
+    let opened = 0
+    while (heap.length && from.size < TRAIL.cells) {
+      const [, i, j] = pop(), k0 = K(i, j); if (done.has(k0)) continue; done.add(k0); opened++
+      const p = P(i, j)
+      const atGoal = Math.hypot(p.x - goal.x, p.z - goal.z) < 0.7 && (hop && feet ? hop(goal.x, goal.z, hs.get(k0)!) !== null : lineClear(p, goal, blocked))
+      if (opened > 1 && (atGoal || (from.size > 400 && near.some(o => Math.hypot(o.x - p.x, o.z - p.z) < 0.3)))) {
+        const out: Vec[] = []; for (let k: string | null = k0; k; k = from.get(k) ?? null) { const [a, b] = k.split(',').map(Number); out.unshift(P(a, b)) }
         return out.slice(1) }
       for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-        const k = K(i + a, j + b); if (from.has(k) || !fr(i + a, j + b) || (a && b && !(fr(i + a, j) && fr(i, j + b)))) continue
-        from.set(k, K(i, j)); q.push([i + a, j + b]) }
+        const k = K(i + a, j + b); if (done.has(k)) continue
+        const ng = g.get(k0)! + (a && b ? Math.SQRT2 : 1); if (ng >= (g.get(k) ?? Infinity)) continue
+        const h = at(i + a, j + b, k0); if (h === null) continue
+        if (a && b && (at(i + a, j, k0) === null || at(i, j + b, k0) === null)) continue   // no corner cut
+        from.set(k, k0); g.set(k, ng); if (hop && feet) hs.set(k, h); push([ng + hz(i + a, j + b), i + a, j + b]) }
     }
     return []
   }

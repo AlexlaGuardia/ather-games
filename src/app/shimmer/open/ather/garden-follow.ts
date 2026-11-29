@@ -96,7 +96,9 @@ export function gardenFollow(r: number, y0: number, trail: Trail = keeperTrail):
   const atSteps = (x: number, z: number) => { levels = [y]; if (!cur) return
     for (const b of cur.steps) if (distTo(b, x, z) < r + STEP_NEAR) levels.push(b.y1, pieceFloor(cur.works, { item: '', x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2 })) }
   const blocked = (x: number, z: number) => levels.every(l => heightAt(x, z, l) === null)
-  const guide = makeGuide(trail, blocked)
+  // M126 s5d: the grid search keeps each cell's own height (heightAt from the cell before), so from a raised floor it plans down
+  // the door steps (prod: stranded in the room's far corner with no trail, the one-floor search found no way, set down 44 m)
+  const guide = makeGuide(trail, blocked, (x, z, h) => heightAt(x, z, h), () => y)
   return {
     blocked,
     slotBlocked: (x, z) => heightAt(x, z, trail.level() ?? y) === null,

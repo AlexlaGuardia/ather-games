@@ -118,4 +118,21 @@ for (const [ids, tag] of [[['fox', 'axolotl'], 'duo'], [['fox', 'fox', 'axolotl'
   const t = makeTrail(), fn = gardenFollow(r, GROUND_Y, t), goal = { x: -140, z: 94 }; fn.put(2.65); let p = { x: -140.2, z: 97.2 }
   for (let i = 0; i < 600; i++) { fn.stand(p.x, p.z); const w = fn.toward(p, goal, 1 / 60); if (!w) continue; const d = Math.hypot(w.x - p.x, w.z - p.z), s = Math.min(d, 3 / 60); if (d > 1e-6) p = { x: p.x + (w.x - p.x) / d * s, z: p.z + (w.z - p.z) / d * s }; fn.stand(p.x, p.z) }
   ok(Math.hypot(p.x - goal.x, p.z - goal.z) < 0.3 && Math.abs(fn.y() - GROUND_Y) < 1e-6, `s5c: left on a step (feet 2.65) with no trail, she walks down to her slot (${p.x.toFixed(2)},${p.z.toFixed(2)} y ${fn.y().toFixed(2)})`) }
+// ── M126 s5d: no trail and her place 36 m off past the house (the keeper travelled): her way goes ROUND it, never in through the door.
+// Prod (m126-doors box trace s5c-2): the old grid search flooded all round her, ran out of cells short of a place 36 m off, found no
+// way, and the trot walked her straight at it: in at the door to the room's far corner, stranded there until set down 44 m.
+// And stranded on the raised floor all the same (no trail), the search plans down the door steps: each cell keeps its own height.
+{ const fol = (r: number, y: number, at: { x: number; z: number }, goal: { x: number; z: number }, secs: number) => {
+    const t = makeTrail(), fn = gardenFollow(r, GROUND_Y, t); fn.put(y); let p = { ...at }, inRoom = 0, ways = 0
+    for (let i = 0; i < secs * 60; i++) { fn.stand(p.x, p.z); const w = fn.toward(p, goal, 1 / 60); if (!w) continue; ways++
+      const d = Math.hypot(w.x - p.x, w.z - p.z), s = Math.min(d, 4 / 60); if (d > 1e-6) p = { x: p.x + (w.x - p.x) / d * s, z: p.z + (w.z - p.z) / d * s }
+      if (inside(p) && Math.abs(fn.y() - GROUND_Y) < 0.05) inRoom++ }
+    return { p, y: fn.y(), inRoom, ways, gap: Math.hypot(p.x - goal.x, p.z - goal.z) } }
+  for (const found of [0, 1.2]) for (const r of [bodyRadius(GROWN.fox), 0.78]) { world(found)
+    const a = fol(r, GROUND_Y, { x: -141.3, z: 96 }, { x: -135.8, z: 132.2 }, 25)
+    ok(a.gap < 0.5 && !inside(a.p), `s5d: floor +${found} r ${r.toFixed(2)}: no trail, her place 36 m past the house: she walks round to it (${a.p.x.toFixed(1)},${a.p.z.toFixed(1)}, ${a.gap.toFixed(1)} m off, ${a.ways} frames with a way)`) }
+  world(1.2); const r = bodyRadius(GROWN.fox), b = fol(r, GROUND_Y + 1.2, { x: -137.3, z: 103.2 }, { x: -140, z: 93 }, 20)
+  ok(b.gap < 0.5 && Math.abs(b.y - GROUND_Y) < 1e-6, `s5d: stranded in the raised room's far corner with no trail: she walks out down the steps (${b.p.x.toFixed(1)},${b.p.z.toFixed(1)} y ${b.y.toFixed(2)}, ${b.gap.toFixed(1)} m off)`)
+  const c = fol(r, GROUND_Y + 1.2, { x: -137.3, z: 103.2 }, { x: -135.8, z: 132.2 }, 30)
+  ok(c.gap < 0.5 && Math.abs(c.y - GROUND_Y) < 1e-6, `s5d: ... and to a place 36 m off past the house (${c.p.x.toFixed(1)},${c.p.z.toFixed(1)} y ${c.y.toFixed(2)}, ${c.gap.toFixed(1)} m off)`) }
 fails.forEach(m => console.log('FAIL', m)); console.log(`garden-follow: ${pass} pass, ${fails.length} fail`); if (fails.length) process.exit(1)
