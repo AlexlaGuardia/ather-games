@@ -54,7 +54,7 @@ const bench = async (r: Room, focus: string) => {
   await aimAt(p, at.x, at.z, 0.6)
   await p.keyboard.press('e'); await sleep(1000)
   const panel = await p.evaluate(() => !!document.querySelector('[data-panel="bench"]'))
-  await click('[data-bench-tab="blades"],[data-bench-tab="spikes"]'); await sleep(300)   // bench tabs (11-20): tool focuses on their own tab
+  await click(`[data-bench-tab="${focus.endsWith('_spike') ? 'spikes' : 'blades'}"]`); await sleep(300)   // M185 s1: the carpenter has BOTH tabs, so name the one   // bench tabs (11-20): tool focuses on their own tab
   const made = await click(`[data-focus="${focus}"] button`); await sleep(800)
   const txt = await bodyText(), usesText = /uses left|catches left|\d+ uses|never wears/.test(txt)
   if (focus === 'goldwood_blade') {   // M133: the same tier again is refused, nothing spent
