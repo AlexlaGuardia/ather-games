@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs'
 import { HERB_OF, TREE_HERB, CRYSTAL_HERB, HERB_FIND_CHANCE, rollHerb, feedMeal, settleForm, mealsOf, mealCounts, mealLean, mealId,
   elementOfMeal, BAR_SLOTS, MEALS_FOR_FORM, ELEMENTS, INFUSION, infusionId, infusionsAt, infusionTake, elementOfInfusion, LEGACY_SPICE, MEAL_UI } from './infusions'
-import { itemDef as def2, renameSpices, renameRetiredCrops, newInv, give } from '../shared/inventory'
+import { itemDef as def2, renameSpices, renameRetiredCrops, newInv, give, loadInv, countOf, INV_KEY } from '../shared/inventory'
 import { renameRetired, parseGraded, CROPS } from './farming'   // M204 s3
 import { adoptBank } from './garden-bank'
 import { adoptFarm } from './farmroom'
@@ -188,6 +188,30 @@ ok(!/Infusion'|Pour /.test(src), 'no brewed-Infusion words left in the cooking f
   ok(!!m && MEAL_UI.bar === m[1] && MEAL_UI.steep(6) === m[2], `the bar's word is canon's, word for word (${m?.[1]} / ${m?.[2]} vs ${MEAL_UI.bar} / ${MEAL_UI.steep(6)})`)
   ok(/at \*\*10 meals the Steep is full and SET\*\*/.test(alc) && BAR_SLOTS === 10, 'canon: 10 meals and the Steep is set; the build: 10 slots')
   ok(MEAL_UI.steep(0) === 'Steep 0/10' && MEAL_UI.steep(10) === 'Steep 10/10' && MEAL_UI.fed('Earth', 4) === 'Earth · Steep 4/10', 'Steep n/10 in the panel and the fed line')
+}
+// ── M279 (canon athernyx fdefff4, alchemy.md › THE COOKING ROAD): each infusion takes its element's GEM, and an old save's crystals ARE
+//    the gems. The gem's bag id is the pre-11-26 `<kind>_crystal` key ON PURPOSE (prospecting.ts › GEM): a bag saved before the rename
+//    loads its crystals as Aqual / Dinloid / Fuli / Rhyloid, and every infusion takes them, so nothing is lost and nothing re-keys.
+{
+  const alc = readFileSync('/root/athernyx/CANON/game/alchemy.md', 'utf8')
+  const KIND = { water: 'water', earth: 'earth', storm: 'storm', mana: 'violet' } as const
+  for (const [el, gem, name] of [['water', 'Aqual', 'Aqual Sauce'], ['earth', 'Dinloid', 'Golden Glaze'], ['storm', 'Rhyloid', 'Storm Broth'], ['mana', 'Fuli', 'Fuli Powder']] as const) {
+    ok(new RegExp(`\\*\\*${name}\\*\\* \\(${el[0].toUpperCase() + el.slice(1)}\\):[^\\n]*\\*\\*${gem}\\*\\*`).test(alc), `canon: ${name} is the ${el} infusion and takes ${gem}`)
+    const id = CRYSTAL_ITEM[KIND[el]]
+    ok(GEM[KIND[el]] === gem && itemDef(id).name === gem, `the ${el} gem's bag id ${id} reads '${gem}' to the keeper (got '${itemDef(id).name}')`)
+    ok(INFUSION[el].name === name && INFUSION[el].in.some(x => x.id === id), `${name} takes ${gem} (${id})`)
+  }
+  const mem = new Map<string, string>()
+  ;(globalThis as unknown as { localStorage: Storage }).localStorage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => { mem.set(k, v) }, removeItem: (k: string) => { mem.delete(k) }, clear: () => mem.clear(), key: () => null, length: 0 } as Storage
+  let old = newInv(3); old.gifts = ['bait1']
+  for (const [id, n] of [['violet_crystal', 4], ['storm_crystal', 3], ['earth_crystal', 2], ['water_crystal', 5]] as const) old = give(old, id, n).inv
+  for (const k of [INV_KEY, `ather:keeper:x:${INV_KEY}`]) mem.set(k, JSON.stringify(old))
+  const back = loadInv()
+  const have = Object.fromEntries((['violet', 'storm', 'earth', 'water'] as const).map(k => [GEM[k], countOf(back, CRYSTAL_ITEM[k])]))
+  ok(have.Fuli === 4 && have.Rhyloid === 3 && have.Dinloid === 2 && have.Aqual === 5, `an old save's crystals load as the gems, counts kept (${JSON.stringify(have)})`)
+  const bag = Object.fromEntries(back.slots.filter(Boolean).map(x => [x!.id, x!.n]))
+  ok(infusionTake('mana', bag) !== null && infusionTake('water', { ...bag, shimmerscale_scales: 1 }) !== null, 'the loaded gems brew Fuli Powder and Aqual Sauce')
+  ok(!back.slots.some(x => x && /Violet|Crystal$/.test(itemDef(x.id).name) && x.id !== 'ather_crystal'), 'no stack in the loaded bag reads a retired crystal name')
 }
 if (fails.length) { console.error(`FAIL ${fails.length}:\n  ` + fails.join('\n  ')); process.exit(1) }
 console.log(`infusions.test ${pass} ok`)

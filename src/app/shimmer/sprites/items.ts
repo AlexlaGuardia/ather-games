@@ -290,10 +290,10 @@ export const ITEMS: ItemDef[] = [
   { id: 'shimmeroak_plank', name: 'Shimmeroak Plank', type: 'resource', rarity: 'uncommon', description: 'Dense wood with a rippled grain that catches light.', stackable: true, maxStack: 50, sellPrice: 7, tradeable: true },
   { id: 'amber_sap', name: 'Amber Sap', type: 'resource', rarity: 'uncommon', description: 'Thick golden resin. Smells like warm honey.', stackable: true, maxStack: 30, sellPrice: 8, tradeable: true },
   // Prospecting T2
-  { id: 'violet_crystal', name: 'Violet Crystal', type: 'resource', rarity: 'uncommon', description: 'Hums at a frequency you feel in your teeth.', stackable: true, maxStack: 30, sellPrice: 8, tradeable: true },
-  { id: 'storm_crystal', name: 'Storm Crystal', type: 'resource', rarity: 'uncommon', description: 'Static jumps between your fingers when you hold it.', stackable: true, maxStack: 30, sellPrice: 8, tradeable: true },
-  { id: 'earth_crystal', name: 'Earth Crystal', type: 'resource', rarity: 'uncommon', description: 'Feels like it weighs twice what it should. Warm.', stackable: true, maxStack: 30, sellPrice: 8, tradeable: true },
-  { id: 'water_crystal', name: 'Water Crystal', type: 'resource', rarity: 'uncommon', description: 'Surface is always slightly damp.', stackable: true, maxStack: 30, sellPrice: 8, tradeable: true },
+  { id: 'violet_crystal', name: 'Fuli', type: 'resource', rarity: 'uncommon', description: 'Hums at a frequency you feel in your teeth.', stackable: true, maxStack: 30, sellPrice: 8, tradeable: true },
+  { id: 'storm_crystal', name: 'Rhyloid', type: 'resource', rarity: 'uncommon', description: 'Static jumps between your fingers when you hold it.', stackable: true, maxStack: 30, sellPrice: 8, tradeable: true },
+  { id: 'earth_crystal', name: 'Dinloid', type: 'resource', rarity: 'uncommon', description: 'Feels like it weighs twice what it should. Warm.', stackable: true, maxStack: 30, sellPrice: 8, tradeable: true },
+  { id: 'water_crystal', name: 'Aqual', type: 'resource', rarity: 'uncommon', description: 'Surface is always slightly damp.', stackable: true, maxStack: 30, sellPrice: 8, tradeable: true },
   // Rinning T2
   { id: 'glowfin', name: 'Glowfin', type: 'resource', rarity: 'uncommon', description: 'Soft bioluminescent scales. Spirits love it raw.', stackable: true, maxStack: 30, sellPrice: 6, tradeable: true },
   { id: 'ribboneel', name: 'Ribboneel', type: 'resource', rarity: 'uncommon', description: 'Long, slippery, iridescent. Prized for potion-making.', stackable: true, maxStack: 30, sellPrice: 7, tradeable: true },

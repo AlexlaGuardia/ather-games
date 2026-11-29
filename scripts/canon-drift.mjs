@@ -483,6 +483,11 @@ function run() {
   const brews = gameInfusionBrews()
   const recipes = gamePotionRecipes()
   const herbItems = gameElementHerbItems()
+  const gemIds = gameGemBagIds()
+  if (canonCat.size && [...canonCat.values()].some(n => !gemIds.has(n))) {
+    add('BLIND', 'infusions', `could not resolve every canon gem to a bag id (read ${gemIds.size} off prospecting.ts › GEM + CRYSTAL_ITEM)`,
+      'The gem -> bag id table moved or was renamed. Point gameGemBagIds() at it; do not let the literal-name fallback pass silently.')
+  }
   if (!canonCat.size || !brews.size) {
     add('BLIND', 'infusions', `could not read one side (canon ${canonCat.size}, build ${brews.size}) — THE CHECK DID NOT RUN`,
       'A gate that cannot read its subject proves nothing. Usually one side MOVED: find the table and point this reader at it. Do not silence this by widening the reader until it matches something.')
@@ -503,7 +508,12 @@ function run() {
           `A dangling potion id is the quiet version of a missing brew — nothing throws, the element is simply unbrewable forever.`)
         continue
       }
-      const crystalId = crystalName.toLowerCase().replace(/\s+/g, '_')
+      // ★ M279: canon names the catalyst by its GEM (Aqual / Dinloid / Fuli / Rhyloid). The build stores each gem under its
+      // pre-11-26 bag id (`water_crystal` ...) on purpose (prospecting.ts › GEM + CRYSTAL_ITEM: every bag, bank, room store
+      // and ground-loot pile keys off it), so the id is resolved through the build's OWN name table: the recipe must ask for
+      // the item the keeper sees NAMED that gem. A swap (storm brew on `water_crystal`, which the build names Aqual) still
+      // fails. No table entry for the gem -> the literal id is required, exactly as before.
+      const crystalId = gemIds.get(crystalName) ?? crystalName.toLowerCase().replace(/\s+/g, '_')
       if (!recipe.includes(crystalId)) {
         infDrift++
         add('CONFLICT', 'infusions', `the ${element} infusion is not catalysed by canon's '${crystalName}'`,
@@ -918,6 +928,22 @@ function canonInfusionCatalysts() {
     if (!m) continue
     const el = norm(m[2]).toLowerCase()
     if (ELEMENTS.includes(el)) out.set(el, norm(m[1]))
+  }
+  return out
+}
+
+/** M279: gem display name -> bag id, off open/ather/prospecting.ts (`GEM = { water: 'Aqual', ... }` joined to
+ *  `CRYSTAL_ITEM = { ..., water: 'water_crystal', ... }` by kind). Both anchored at line start, as the readers above. */
+function gameGemBagIds() {
+  const out = new Map()
+  const p = join(GAME, 'open', 'ather', 'prospecting.ts')
+  if (!existsSync(p)) return out
+  const txt = read(p)
+  const gem = (txt.match(/^export const GEM = \{([^}]*)\}/m) ?? [])[1] ?? ''
+  const item = (txt.split(/^export const CRYSTAL_ITEM\b/m)[1] ?? '').split('\n}')[0]
+  for (const [, kind, name] of gem.matchAll(/(\w+):\s*'([^']+)'/g)) {
+    const id = (item.match(new RegExp(`\\b${kind}:\\s*'([^']+)'`)) ?? [])[1]
+    if (id) out.set(name, id)
   }
   return out
 }
