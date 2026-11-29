@@ -297,3 +297,4 @@
 - 11-29 09:0x: "lol lets get a size tool for the manamals gallery" -> M277
 - 11-29 09:2x: "the event where a zone is inffected for too long looks insane.. in a good way, but the black light that shines up should only be a temporary thing ... then fades out just leaving the empty void.. but if we could also reset me accounts wilds map that would be huge" -> M278 + M276 part 3
 - 11-29 09:4x: "i would like to make a unique manamal for myself thats not obtainable ingame ... just one legendary rinkin for now" -> M280
+- 11-29 09:5x: "the more we get into the manamals i think the selected one is just a fav that handgs out in the center green and they all just work like passives" -> M273 note (direction: selected Mana'mal = favourite idling in the Centre Green; all owned work as passives). Canon amend via Magii before the next M273 slice.
