@@ -42,7 +42,8 @@ IDLE_POSE = dict(   # wings() kwargs for the hover stance, beats per idle cycle,
     tidarok=dict(w=dict(base=-.02, amp=.22, back=-.30, sweep=.12, pitch=-.10, tip=.14), beats=12, pitch=-.16, head=.10),
     nimbelle=dict(w=dict(base=-.62, amp=.09, back=-.16, sweep=.05, pitch=-.06, tip=.06, lag=(.3, .6)), beats=6, pitch=-.42, head=-.10),
     tidarvex=dict(w=dict(base=-.10, amp=.55, back=.20, sweep=.30, dl=.38, dr=-.46), beats=22, pitch=.16, head=-.16),
-    tidareth=dict(w=dict(base=-1.30, amp=.03, back=1.50, sweep=.03, pitch=.10, tip=.04, bend=.16, lag=(.3, .6), petals=0), beats=4, pitch=-.06, head=.0))[FORM]
+    tidareth=dict(w=dict(base=-1.30, amp=.03, back=1.50, sweep=.03, pitch=.10, tip=.04, bend=.16, lag=(.3, .6), petals=0), beats=4, pitch=-.06, head=.0,
+                  feet=-.12))[FORM]   # RING 11-29: her feet hold still, curled round the ring's bar in every clip (the ring rides her pelvis)
 K.write = write
 src = open(os.path.join(LINE, 'rig_hov.py')).read()
 for a, b in (("H = .219; HOVER = .90;", "H = .219; HOVER = .90 * 3.75 / GROW;"), ("S = importlib.import_module('sculpt_' + FORM)", "S = SMOD"),
@@ -50,7 +51,8 @@ for a, b in (("H = .219; HOVER = .90;", "H = .219; HOVER = .90 * 3.75 / GROW;"),
              ("def hov(u, p=None, beats=20):", "def hov(u, p=None, beats=IP['beats']):"),
              ("p = p or Pose(SK); t = TAU * u; wings(p, TAU * beats * u);", "p = p or Pose(SK); t = TAU * u; wings(p, TAU * beats * u, **IP['w']);"),
              ("p.R['chest'] = rx(.015 * np.sin(2 * t)); tail(p, -.10", "p.R['pelvis'] = rx(IP['pitch']) @ p.R['pelvis']; p.rot('head', rx(IP['head'])); p.R['chest'] = rx(.015 * np.sin(2 * t)); tail(p, -.10"),
-             ("p = hov(u, beats=16);", "p = hov(u, beats=IP['beats'] * 4 // 5);")):
+             ("p = hov(u, beats=16);", "p = hov(u, beats=IP['beats'] * 4 // 5);"),
+             ("def feet(p, k): [p.rot('foot_' + s, rx(k)) for s in 'lr']", "def feet(p, k): [p.rot('foot_' + s, rx(IP.get('feet', k))) for s in 'lr']")):
     assert src.count(a) == 1, a; src = src.replace(a, b)
 ns = dict(IP=IDLE_POSE, __name__='rig', __file__=os.path.join(LINE, 'rig_hov.py'), GROW=GROW, SMOD=S, FORM_=FORM, GIN=GIN, GOUT=GOUT, MOUT=MOUT)
 exec(compile(src, 'rig_hov(' + FORM + ')', 'exec'), ns)

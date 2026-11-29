@@ -113,6 +113,15 @@ elif FORM == 'tidarvex':
         t = np.linspace(0, 1, 14); P = np.c_[s * (.16 + .05 * np.sin(t * 9)), .52 + .06 * np.cos(t * 9), -.18 - .70 * t]; tube(P, .012, .003, PALE, 'hover', 5)
 elif FORM == 'tidareth':
     for x, z, h in ((.05, .10, .07), (-.06, .06, .05), (.0, -.04, .06)): drop((x, .18 - h, z), .020, AQUA, 'chest', up=False)   # drips hanging under her
+    # RING 11-29 (Alex: 'a floating ring she sits in / holds onto, since she is not flapping her wings'): an upright hoop of water round her,
+    # its bottom bar under her gripping feet (feet at y ~.22, z ~.09 in the sculpt), so she sits in it like a perch; on her PELVIS bone, so it
+    # bobs, settles (sit / lie) and drifts with her and is never on the ground. A pale strand winds round the hoop so it reads as moving water.
+    RC, RR = np.array((0., .64, .09)), .44                                                                          # centre / radius: bottom bar y .20, top 1.08
+    ring(RC, (1, 0, 0), (0, 1, 0), RR, .026, AQUA, 'pelvis', 48)
+    t = np.linspace(0, 2 * np.pi, 193); a = 11 * t; e = np.c_[np.cos(t), np.sin(t), 0 * t]                             # the strand: 11 turns round the hoop
+    Q = RC + RR * e + .034 * (np.cos(a)[:, None] * e + np.sin(a)[:, None] * np.array((0, 0, 1.)))
+    tube(Q, .010, .010, PALE, 'pelvis', 5)
+    for k, x in enumerate((-.22, .05, .27)): drop((x, .20 - .02 - .014 * k, .09), .016, WHITE if k % 2 else AQUA, 'pelvis', up=False)   # drips off the bar
 else: raise SystemExit('form?')
 S.AURA = AURA
 _glb = B.glb

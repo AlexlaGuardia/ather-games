@@ -1061,7 +1061,7 @@ export const TIDARI_AWAKENED: Readonly<Record<string, SpiritLook>> = {
   tidarok: tidariAw('tidarok', '#c8f4ff', 0.7266, 2.95, 4.304, { c: [0.0, 3.4, 0.16], r: 1.64, min: [-0.97, 2.35, -0.81], max: [0.97, 4.45, 1.13] }),
   nimbelle: tidariAw('nimbelle', '#e0fbff', 1.307, 2.539, 4.54, { c: [-0.0, 3.4, -0.13], r: 2.06, min: [-1.06, 2.0, -1.36], max: [1.06, 4.8, 1.11] }),
   tidarvex: tidariAw('tidarvex', '#b8f0ff', 0.9071, 3.531, 4.761, { c: [0.05, 3.81, 0.05], r: 1.74, min: [-0.89, 2.75, -1.09], max: [0.99, 4.88, 1.19] }),
-  tidareth: tidariAw('tidareth', '#d4f6f8', 1.1771, 2.934, 4.545, { c: [-0.0, 3.48, -0.12], r: 1.83, min: [-0.89, 2.2, -1.22], max: [0.89, 4.76, 0.99] }),
+  tidareth: tidariAw('tidareth', '#d4f6f8', 1.1771, 2.934, 4.597, { c: [-0.0, 3.48, -0.12], r: 1.83, min: [-0.89, 2.2, -1.22], max: [0.89, 4.76, 0.99] }),
 }
 /** by look name (spirit.ts AWAKENED_NAMES, lower-cased) */
 export const AWAKENED_FORMS: Readonly<Record<string, SpiritLook>> = {

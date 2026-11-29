@@ -51,7 +51,15 @@ ok(TIDARI_AW_GROW.tidarok >= Math.max(...Object.values(TIDARI_AW_GROW)) && tk.au
 ok(nb.aura_tris > 0 && nb.aura_tris <= 5 * 80 && auraBones('nimbelle').length === 5, `nimbelle: only her five droplets in the air (${nb.aura_tris} tris, ${auraBones('nimbelle').length} pieces), no mist below her`)
 ok(nb.glb_long > Math.max(tk.glb_long, tv.glb_long, te.glb_long), `nimbelle: the longest nose to tail (${nb.glb_long} vs ${tk.glb_long} / ${tv.glb_long} / ${te.glb_long})`)
 ok(tv.glb_long < Math.min(nb.glb_long, te.glb_long) && tv.extent_lo[2] < tk.extent_lo[2] - 0.1, `tidarvex: compact (${tv.glb_long}), her wake streaming back past the Champion's tail (z ${tv.extent_lo[2]} vs ${tk.extent_lo[2]})`)
-ok(te.aura_tris > 0 && auraBones('tidareth').length === 3 && auraBones('tidareth').every(b => b === 'chest'), `tidareth: only her drips, hanging on her chest (${auraBones('tidareth').join(', ')}; ${te.aura_tris} tris); no falling drop or ripple rings under her`)
+// RING 11-29 (Alex: 'a floating ring she sits in / holds onto, since she is not flapping her wings'): her chest drips (3, on 'chest') + an upright
+// water hoop round her on her PELVIS (hoop, its winding strand, 3 drips off its bar), so it hovers, bobs and settles with her, never on the ground
+const teB = auraBones('tidareth'), teA = existsSync(`${DIR}/tidareth-aura.json`) ? JSON.parse(readFileSync(`${DIR}/tidareth-aura.json`, 'utf8')) as [number, string][] : []
+ok(teB.slice(0, 3).every(b => b === 'chest') && teB.filter(b => b === 'chest').length === 3, `tidareth: her three drips still hang on her chest (${teB.join(', ')})`)
+ok(teB.length === 8 && teB.slice(3).every(b => b === 'pelvis') && teA.slice(3).reduce((a, x) => a + x[0], 0) > 1000, `tidareth: her water ring rides her pelvis (hoop + strand + 3 bar drips: ${teB.slice(3).join(', ')}; ${teA.slice(3).reduce((a, x) => a + x[0], 0)} verts)`)
+ok(te.aura_tris > 960 && te.aura_tris <= 5000, `tidareth: the ring is a real piece, not a speck, and stays light (${te.aura_tris} aura tris, drips alone were 960)`)
+// the hoop stands round her: wider than her folded body, its top over her head, its bar under her feet but above her tail (her tail is still her
+// lowest point, so hover_low does not move: HELD above), so in idle she reads as sitting in it
+ok(te.hover_top > 4.56 && te.hover_top < 4.7 && te.hover_low === HELD.tidareth && te.extent_hi[0] < 0.95, `tidareth: the ring tops her head (idle top ${te.hover_top} vs 4.545 drips only), her low is unmoved (${te.hover_low}), it stays inside her cull (x ${te.extent_hi[0]})`)
 // REDO 11-29 (Alex 'too alike'): each holds her art's pose in idle (rig_tidaw.py IDLE_POSE): Tidareth's wings FOLDED (the narrowest by far),
 // Nimbelle's spread flat in a glide (the widest)
 const span = (m: any) => m.idle.span_m
