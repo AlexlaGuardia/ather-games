@@ -8,7 +8,7 @@ import { makeRigBody, rigCount, type RigBody, type RigGltf } from './spirit-rig-
 import { MANALOTL_RIG, SPIRIT_MODELS, SPIRIT_RIGS, rigLook } from './spirit-models'
 import { makeTrot, type SpiritNav, type TrotPose } from './spirit-trot'
 import { makeFormation } from '../shared/follow-formation'
-import { GROWN } from '../../sprites/creature-size'
+import { FORM_TUNED_ON, GROWN } from '../../sprites/creature-size'
 ;(globalThis as unknown as { self: unknown }).self = globalThis
 let pass = 0; const fails: string[] = []
 const ok = (c: boolean, m: string) => { if (c) pass++; else fails.push(m) }
@@ -40,7 +40,8 @@ ok(groundMoved(5, 0, 0, 0) === 0 && groundMoved(0, 0, 0, 0.1) > 0, 'a set-down i
 ok(rigLook('axolotl', SPIRIT_MODELS.axolotl!, false) === SPIRIT_MODELS.axolotl && rigLook('axolotl', SPIRIT_MODELS.axolotl!, true) === L, 'off = today\'s Manalotl, on = the rigged one')
 ok(rigLook('fox', SPIRIT_MODELS.fox!, false) === SPIRIT_MODELS.fox && rigLook('fox', SPIRIT_MODELS.fox!, true) === SPIRIT_RIGS.fox, 'off = today\'s Vulnyx, on = the rigged one')
 ok(SPIRIT_MODELS.fox!.rig === undefined && SPIRIT_MODELS.fox!.trot.planted === undefined && SPIRIT_MODELS.fox!.url === '/open/spirits/vulnyx.glb' && SPIRIT_MODELS.fox!.ears === true, 'today\'s Vulnyx carries none of it')
-ok(rigLook('rabbit', SPIRIT_MODELS.fox!, true) === SPIRIT_MODELS.fox, 'a species with no rig keeps the look it has')
+// M226 (d634c011) rigged the last four bases (rabbit too), so every species has a rig now: an absent entry still keeps the look
+ok(rigLook('__none' as never, SPIRIT_MODELS.fox!, true) === SPIRIT_MODELS.fox && rigLook('rabbit', SPIRIT_MODELS.fox!, true) === SPIRIT_RIGS.rabbit, 'a species with no rig keeps the look it has; Lepara has one (M226)')
 ok(SPIRIT_MODELS.axolotl!.rig === undefined && SPIRIT_MODELS.axolotl!.trot.planted === undefined && SPIRIT_MODELS.axolotl!.url === '/open/spirits/manalotl.glb', 'today\'s Manalotl carries none of it')
 ok(L.trot.hopH === 0 && L.trot.squash === 0 && L.trot.speed === 0.42 && L.trot.dash === 0.62, 'she ambles: no hop, no squash, her own speeds')
 
@@ -62,8 +63,10 @@ function main(gltf: RigGltf) {
   const avg = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length, gl = GROWN.axolotl.length!
   console.log(`   Manalotl rigged: ${avg(len).toFixed(3)} m nose to tail standing (${Math.min(...len).toFixed(3)}..${Math.max(...len).toFixed(3)}), ${avg(top).toFixed(3)} m tall (${Math.min(...top).toFixed(3)}..${Math.max(...top).toFixed(3)}), glb scale ${L.h.toFixed(4)}`)
   ok(Math.abs(avg(len) - gl) < 0.01 * gl, `she stands ${avg(len).toFixed(3)} m nose to tail, canon ${gl}`)
-  ok(avg(top) > 0.33 && avg(top) < 0.45, `height ${avg(top).toFixed(3)} near canon 0.35`)
-  ok(Math.max(...pl) < 0.012, `the probe's cheap box agrees with every vertex (${Math.max(...pl).toFixed(4)} m)`)
+  // bounds set at the 0.90 m she was tuned on (FORM_TUNED_ON), scaled by her ruled length (M249 s4 214f3e36: 1.38 m, canon height 0.54)
+  const ka = gl / FORM_TUNED_ON.axolotl
+  ok(avg(top) > 0.33 * ka && avg(top) < 0.45 * ka, `height ${avg(top).toFixed(3)} near canon ${GROWN.axolotl.height}`)
+  ok(Math.max(...pl) < 0.012 * ka, `the probe's cheap box agrees with every vertex (${Math.max(...pl).toFixed(4)} m)`)
 
   // planted feet: a straight amble and a straight run, at three frame rates. A sole vertex is planted while it is in the bottom 4 mm
   const sole = (f: string) => { const bi = b.bones.findIndex(x => x.name === `b_${f}_paw`), geo = b.meshes.body.geometry, si = geo.getAttribute('skinIndex'), sw = geo.getAttribute('skinWeight'), ps = geo.getAttribute('position'), all: number[] = []
@@ -128,6 +131,8 @@ ok(rigClip({ mode: 'follow', sit: 1, lie: true }, 0, 0, 'idle', RA, R.lie) === '
 ok(FX.trot.hopH === 0 && FX.trot.squash === 0 && FX.trot.stretch === 0 && FX.trot.lean === 0 && FX.trot.planted === 1, 'no hop fighting the gait')
 for (const k of ['speed', 'dash', 'playH', 'happyH', 'glance', 'lookS', 'toyLean'] as const) ok(JSON.stringify(FX.trot[k]) === JSON.stringify(SPIRIT_MODELS.fox!.trot[k]), `her manner is unchanged: ${k}`)
 
+// Vulnyx figures were set at the 0.70 m she was tuned on; M249 s4 (214f3e36) ruled her 0.81 m, so they scale with her
+const KF = GROWN.fox.height / FORM_TUNED_ON.fox
 function vulnyx(gltf: RigGltf) {
   const made0 = rigCount.made, b = makeRigBody(gltf, FR, mats()), g = new THREE.Group(), sc = new THREE.Group()
   sc.scale.setScalar(FX.h); sc.position.set(-FR.pivot.x * FX.h, 0, -FR.pivot.z * FX.h); sc.add(b.root); g.add(sc)
@@ -139,7 +144,7 @@ function vulnyx(gltf: RigGltf) {
   for (let k = 0; k < 64; k++) { b.step(1 / 8, 'idle', 0, FX.h, NO); const bb = box(); len.push(bb.max.z - bb.min.z); top.push(bb.max.y) }
   console.log(`   Vulnyx rigged: ${avg(top).toFixed(3)} m tall standing, ${avg(len).toFixed(3)} m nose to tail`)
   ok(Math.abs(avg(top) - GROWN.fox.height) < 0.01 * GROWN.fox.height, `Vulnyx stands ${avg(top).toFixed(3)} m, canon ${GROWN.fox.height}`)
-  ok(Math.abs(avg(len) / FX.h - FR.glbLen) < 0.01, `Vulnyx glbLen ${(avg(len) / FX.h).toFixed(3)}`); ok(Math.abs(avg(len) - 1.03) < 0.02, `Vulnyx ${avg(len).toFixed(3)} m nose to tail (1.03)`)
+  ok(Math.abs(avg(len) / FX.h - FR.glbLen) < 0.01, `Vulnyx glbLen ${(avg(len) / FX.h).toFixed(3)}`); ok(Math.abs(avg(len) - 1.03 * KF) < 0.02, `Vulnyx ${avg(len).toFixed(3)} m nose to tail (${(1.03 * KF).toFixed(3)})`)
   // planted feet: her walk, her trot speeds, her own run speed, a keeper's walk (4.2) and sprint (6.5)
   const sole = (f: string) => { const bi = b.bones.findIndex(x => x.name === `b_${f}_paw`), geo = b.meshes.body.geometry, si = geo.getAttribute('skinIndex'), sw = geo.getAttribute('skinWeight'), ps = geo.getAttribute('position'), all: number[] = []
     for (let i = 0; i < ps.count; i++) { let w = 0; for (let k = 0; k < 4; k++) if (si.getComponent(i, k) === bi) w += sw.getComponent(i, k); if (w > 0.99) all.push(i) }
@@ -169,7 +174,7 @@ function vulnyx(gltf: RigGltf) {
     for (const a of RIG_CLIPS) for (const c of RIG_CLIPS) if (a !== c) { for (let k = 0; k < 43; k++) b.step(1 / 30, a, mv[a] / 30, FX.h, NO); for (let k = 0; k < 20; k++) { b.step(1 / 30, c, mv[c] / 30, FX.h, NO); hi = Math.max(hi, b.state().lift * FX.h); const l = box().min.y - 12; if (l < lo) { lo = l; why = `${a}>${c}` } } }
     console.log(`   Vulnyx blends: lowest ${(lo * 1000).toFixed(1)} mm (${why}), lifted up to ${(hi * 1000).toFixed(0)} mm`)
     ok(lo > -0.01, `Vulnyx: a blend sinks her ${(lo * 1000).toFixed(1)} mm (${why}), spec 20`); ok(hi > 0.02 && hi < 0.09, `Vulnyx: the lift is the dip, not more (${(hi * 1000).toFixed(0)} mm)`) }
-  for (let k = 0; k < 60; k++) b.step(1 / 30, 'lie', 0, FX.h, NO); { const y = box().max.y - 12; ok(y < 0.6, `lying she is low (${y.toFixed(2)} m)`) }
+  for (let k = 0; k < 60; k++) b.step(1 / 30, 'lie', 0, FX.h, NO); { const y = box().max.y - 12; ok(y < 0.6 * KF, `lying she is low (${y.toFixed(2)} m)`) }
   // her trot: no hop, not sideways, every clip she has of her own
   const nav: SpiritNav = { home: { x: 0, z: 0 }, rMin: 0.9, rMax: 1.5, blocked: (x, z2) => Math.hypot(x, z2) > 8, roam: { maxLeg: 4, away: 2 }, perch: { y: 0.5 } }
   for (const seed of [1, 7, 42]) { const t = makeTrot(nav, seed, FX.trot); let side = 0, up = 0, moved = 0, prev = { ...t.pose() }, clip: RigClip = 'idle'; const seen = new Set<RigClip>(), dt = 1 / 60
