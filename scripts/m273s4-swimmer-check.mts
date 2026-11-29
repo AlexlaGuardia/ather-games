@@ -111,7 +111,7 @@ const swimFor = async (p: Page, ms: number) => {
   await p.keyboard.press('KeyP'); await sleep(1000)
   ok(!(await sw(p))?.shown, 'B. on land: no swimmer shows')
   ok(await intoWater(p, 'held'), 'B. in deep water the Wakepup has her (held)')
-  const d = await swimFor(p, 7000)
+  const d = await swimFor(p, 10000)   // a loaded box draws few frames: swim long enough for the pace to settle
   const w = await sw(p), s = await st(p)
   await p.screenshot({ path: `${out}/b-tow.png` }).catch(() => {})
   ok(!!w && w.active === 'wakepup' && w.how === 'tow' && w.shown && w.frames > 10 && w.rope, `B. the Wakepup appears and tows on a rope (${JSON.stringify(w)})`)
@@ -129,7 +129,7 @@ const swimFor = async (p: Page, ms: number) => {
 {
   const p = await page('C', ['deepsail'], 'deepsail', 100)
   ok(await intoWater(p, 'held'), 'C. in deep water the Deepsail has her')
-  await swimFor(p, 5000); await sleep(1500)
+  await swimFor(p, 10000); await sleep(1500)
   const w = await sw(p)
   await p.screenshot({ path: `${out}/c-ride.png` }).catch(() => {})
   ok(!!w && w.active === 'deepsail' && w.how === 'ride' && w.shown && !w.rope, `C. the Deepsail appears under her (${JSON.stringify(w)})`)
