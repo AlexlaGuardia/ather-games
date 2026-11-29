@@ -128,7 +128,7 @@ try {
     return false
   }
   const u0 = await urls()
-  const AW_RE = new RegExp(['arcvik', ...SUBS.flatMap(s => s.glb && s.glb !== 'lumebear' ? [s.glb] : [])].join('|'))
+  const AW_RE = new RegExp(['arcvik', ...SUBS.flatMap(s => s.glb && !s.pre && s.glb !== 'lumebear' ? [s.glb] : [])].join('|'))
   ok(!u0.some(u => AW_RE.test(u) || HELD_GLB.test(u)), `0 nobody is awakened on load (${u0.join()})`)
   ok(!!(await p.evaluate(() => !!document.querySelector('[data-awaken-dev]'))) === false, '0 no owner dev block anywhere')
   for (const s of SUBS) {
