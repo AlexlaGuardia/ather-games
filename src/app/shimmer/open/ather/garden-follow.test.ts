@@ -102,4 +102,18 @@ for (const [ids, tag] of [[['fox', 'axolotl'], 'duo'], [['fox', 'fox', 'axolotl'
   a = fn.lost(spot, k, next, 1 / 60); ok(!a, 'her spot moves on (behind the keeper): the first frame is no set-down')
   for (let i = 0; i < 180 && !a; i++) a = fn.lost(spot, k, next, 1 / 60); ok(!a, '... nor in the 3 s she sets off in')
   for (let i = 0; i < 240 && !a; i++) a = fn.lost(spot, k, next, 1 / 60); ok(!!a, 'truly stuck 4 s short of it: set down (the last resort still works)') }
+// ── M126 s5c: the door steps are ground (their tops), one step up or down is the way; a spirit left on a step with no trail walks off ──
+{ world(1.2); const r = bodyRadius(GROWN.fox), near = (a: number | null, b: number) => a !== null && Math.abs(a - b) < 1e-6
+  ok(near(openAt(-140, 97.175, r, 2.4), 2.4), `s5c: stood on the bottom step (${openAt(-140, 97.175, r, 2.4)})`)
+  ok(near(openAt(-140, 97.175, r, GROUND_Y), 2.4), `s5c: the bottom step from the ground: one step up (${openAt(-140, 97.175, r, GROUND_Y)})`)
+  ok(near(openAt(-140, 97.625, r, 2.4), 2.8), `s5c: the top step from the bottom one (${openAt(-140, 97.625, r, 2.4)})`)
+  ok(near(openAt(-140, 98.6, r, 2.8), GROUND_Y + 1.2), `s5c: the raised floor from the top step (${openAt(-140, 98.6, r, 2.8)})`)
+  ok(near(openAt(-140, 96.6, r, GROUND_Y), GROUND_Y), `s5c: the ground at the foot of the steps (${openAt(-140, 96.6, r, GROUND_Y)})`)
+  ok(near(openAt(-140, 96.3, r, 2.65), GROUND_Y), `s5c: the ground from stale feet on a step (y 2.65: ${openAt(-140, 96.3, r, 2.65)})`)
+  ok(openAt(-140, 97.625, r, GROUND_Y) === null, 's5c: the top step from the ground is two steps: no')
+  ok(near(openAt(-138.8, 97.3, 0.3, GROUND_Y), GROUND_Y), `s5c: a slim body on the ground beside the flight: the steps are no wall (${openAt(-138.8, 97.3, 0.3, GROUND_Y)})`)
+  ok(openAt(-143, 98.6, r, GROUND_Y) === null && openAt(-143, 97.5, r, GROUND_Y) === null, 's5c: away from the steps the raised floor and its rim are still no')
+  const t = makeTrail(), fn = gardenFollow(r, GROUND_Y, t), goal = { x: -140, z: 94 }; fn.put(2.65); let p = { x: -140.2, z: 97.2 }
+  for (let i = 0; i < 600; i++) { fn.stand(p.x, p.z); const w = fn.toward(p, goal, 1 / 60); if (!w) continue; const d = Math.hypot(w.x - p.x, w.z - p.z), s = Math.min(d, 3 / 60); if (d > 1e-6) p = { x: p.x + (w.x - p.x) / d * s, z: p.z + (w.z - p.z) / d * s }; fn.stand(p.x, p.z) }
+  ok(Math.hypot(p.x - goal.x, p.z - goal.z) < 0.3 && Math.abs(fn.y() - GROUND_Y) < 1e-6, `s5c: left on a step (feet 2.65) with no trail, she walks down to her slot (${p.x.toFixed(2)},${p.z.toFixed(2)} y ${fn.y().toFixed(2)})`) }
 fails.forEach(m => console.log('FAIL', m)); console.log(`garden-follow: ${pass} pass, ${fails.length} fail`); if (fails.length) process.exit(1)

@@ -76,13 +76,15 @@ export function lineClear(a: Vec, b: Vec, blocked: Blocked | undefined): boolean
 }
 
 /** the nearest free point to `p` that a straight line from `from` reaches (rings out to 1.6 m), or null */
-export function nearestFree(p: Vec, from: Vec, blocked: Blocked | undefined): Vec | null {
-  if (!blocked || (!blocked(p.x, p.z) && lineClear(from, p, blocked))) return { x: p.x, z: p.z }
+export function nearestFree(p: Vec, from: Vec, blocked: Blocked | undefined, taken?: Blocked): Vec | null {
+  // M126 s5c: `taken` refuses a point only as where she stands (another body is there), never as a way through
+  const no = (x: number, z: number) => (blocked?.(x, z) ?? false) || (taken?.(x, z) ?? false)
+  if ((!blocked && !taken) || (!no(p.x, p.z) && lineClear(from, p, blocked))) return { x: p.x, z: p.z }
   for (let r = 0.2; r <= 1.6 + 1e-9; r += 0.2) {
     let best: Vec | null = null, bd = Infinity
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2, c = { x: p.x + Math.cos(a) * r, z: p.z + Math.sin(a) * r }
-      if (blocked(c.x, c.z) || !lineClear(from, c, blocked)) continue
+      if (no(c.x, c.z) || !lineClear(from, c, blocked)) continue
       const dd = Math.hypot(c.x - from.x, c.z - from.z); if (dd < bd) { bd = dd; best = c }   // of a ring: the one nearer the keeper's line
     }
     if (best) return best
@@ -176,10 +178,14 @@ export function assignSlots(k: Keeper, yaw: number, members: readonly Member[], 
   }
   const walked = new Set<string>(), file = fileSlots(k, yaw, ms, o.trail ?? [], o.lead, walked)
   let prev: Vec = { x: k.x, z: k.z }
+  const placed: (Vec & { r: number })[] = []
   for (const m of fileOrder(ms, o.lead)) {
-    // M126: a point the keeper walked, free for her, is reached along the trail itself: round a corner no straight line gets there
-    const s = file[m.id], p = walked.has(m.id) && m.blocked && !m.blocked(s.x, s.z) ? s : nearestFree(s, prev, m.blocked) ?? prev
-    file[m.id] = { x: p.x, z: p.z, face: s.face }; prev = p
+    // M126: a point the keeper walked, free for her, is reached along the trail itself: round a corner no straight line gets there.
+    // M126 s5c: a moved slot keeps clear of the bodies already placed (each refused slot used to fall back onto the one ahead's
+    // point, so all three stacked at the foot of the door steps and milled there); none free near her slot: one beside the one ahead
+    const s = file[m.id], taken = (x: number, z: number) => placed.some(q => Math.hypot(q.x - x, q.z - z) < q.r + m.r)
+    const p = walked.has(m.id) && m.blocked && !m.blocked(s.x, s.z) ? s : nearestFree(s, prev, m.blocked, taken) ?? nearestFree(prev, prev, m.blocked, taken) ?? nearestFree(s, prev, m.blocked) ?? prev
+    file[m.id] = { x: p.x, z: p.z, face: s.face }; prev = p; placed.push({ x: p.x, z: p.z, r: m.r })
   }
   return { layout: 'file', slots: file }
 }

@@ -262,6 +262,13 @@ for (const [tag, L] of [['Vulnyx', SPIRIT_MODELS.fox!], ['rigged Vulnyx', SPIRIT
   const v = [alongTrail(pts, { x: 0.4, z: -1 }), alongTrail(pts, { x: 2, z: -2.5 }), alongTrail(pts, { x: 9, z: -2 })]
   ok(Math.abs(v[0] - 1) < 1e-9 && Math.abs(v[1] - 4) < 1e-9 && Math.abs(v[2] - 5) < 1e-9, `alongTrail: metres back along the trail (${v.map(x => x.toFixed(2)).join(', ')})`) }
 
+// ── M126 s5c: every file slot refused (the keeper just stepped down off the door steps): the moved slots never stack on one point ──
+{ const k: Keeper = { x: 0, z: 0, yaw: 0 }, open = (x: number, z: number) => Math.hypot(x, z - 0.9) < 1.6 && z > -0.2   // a little open ground round her; the trail behind runs into the house
+  const ms: Member[] = (['fox', 'fox', 'axolotl'] as const).map((sp, i) => ({ id: 'f' + i, kind: 'spirit', r: bodyRadius(GROWN[sp]), blocked: (x: number, z: number) => !open(x, z) }))
+  const a = assignSlots(k, 0, ms, { forceFile: true, trail: [{ x: 0, z: 1 }, { x: 0, z: 6 }] }), ps = ms.map(m => ({ ...a.slots[m.id], r: m.r }))
+  let worst = Infinity; for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) worst = Math.min(worst, Math.hypot(ps[i].x - ps[j].x, ps[i].z - ps[j].z) - ps[i].r - ps[j].r)
+  ok(a.layout === 'file' && worst >= -1e-6, `s5c: refused file slots are spread, not stacked (closest pair ${worst.toFixed(2)} m past their bodies: ${ps.map(p => `${p.x.toFixed(2)},${p.z.toFixed(2)}`).join(' ')})`)
+  ok(ps.every(p => open(p.x, p.z)), 's5c: ... and every one on open ground') }
 console.log(`follow-formation: ${pass} pass, ${fails.length} fail`)
 for (const m of fails) console.log('  FAIL ' + m)
 if (fails.length) process.exit(1)
