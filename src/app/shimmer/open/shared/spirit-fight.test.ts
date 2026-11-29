@@ -127,18 +127,25 @@ function fight(o: Opt = {}) {
   ok(/export function useSpiritFight\(\): boolean \{ return true \}/.test(w) && !/useIsOwner/.test(w), 'the switch is on for every keeper, no owner check')
   ok(/spirits = false/.test(l) && /if \(!spirits\) return/.test(l) && /spirits=\{spiritFight\}/.test(p) && /\{spiritFight && terrain/.test(p), 'brain and bodies both hang on it')
 }
-// (10) the newcomer sim: off = today's numbers; with a trio the 6% rule still holds and their part is small
+// (10) the newcomer sim. ALEX RULED 11-28 (playtested, after M245's Hollows 150/120/100 hp + champion x1.8): "it doesnt feel broken, just
+// difficult.. once a player has a strong trio and built up a strong load out it should feel easier.. testers with only the repeater as
+// newborns fought the champion and all passed it by a hair". So the champion fight is HARD ON PURPOSE: the old 6% death rule (and the
+// 2/1, 9 and <=12 pins) is RETIRED for the champion fight by that ruling. The gates now say three things, bounds read off 3 seed sets
+// (1001 / 5003 / 77001 bases, 200 fights each): shipped 89-94 died, +trio 43-60, tapped gun 107-125, tapped+trio 66-68.
+//  (a) a newborn with the Repeater CAN win: clearly above 0, "by a hair" is a coin-flip-ish win rate, not a wall;
+//  (b) a strong trio / a better loadout is clearly easier than the bare case; (c) a band both sides so a change either way goes red.
 {
   const seeds = Array.from({ length: 200 }, (_, i) => 1001 + i * 13)
   // M151 (Alex 11-25): the shipped newcomer (held Repeater at 0.22) dies 1 in 200, alone and with a trio: too few to weigh the trio by.
   // Alex 11-25 re-pinned after M163 / M177: M163's leg ball took it to 0 / 0, M177's faster rounds (Repeater 40 -> 72 m/s) to
   // 2 / 1 (600 seeds: 5 / 1, the same rate). Was 1 / 1.
   const now = summarise(seeds.map(s => championFight(s, 3))); SIM.trio = true; const nowT = summarise(seeds.map(s => championFight(s, 3))); SIM.trio = false
-  console.log(`  M151 as shipped: champion + brood died ${now.died}/200 ${now.secs}s, with a trio ${nowT.died}/200`); ok(now.died === 2 && nowT.died === 1, `M151: ${now.died} / ${nowT.died} (Alex 11-25 re-pinned after M163 / M177: 2 / 1)`)
+  console.log(`  M151 as shipped: champion + brood died ${now.died}/200 ${now.secs}s, with a trio ${nowT.died}/200`); ok(now.cleared >= 60 && now.died >= 70 && now.died <= 115, `M151 newborn+Repeater: won ${now.cleared}/200 (>= 60, by a hair not never), died ${now.died} in 70..115 (Alex 11-28: difficult, not broken; was 89 over 3 seed sets 89-94)`)
+  ok(nowT.died <= now.died - 15 && nowT.died >= 30, `M151 with a trio: died ${nowT.died} is 15+ under the newborn's ${now.died} and >= 30 (Alex 11-28: a strong trio feels easier; was 60, sets 43-60)`)
   for (const k of Object.keys(SIM.ran) as (keyof typeof SIM.ran)[]) SIM.ran[k] = k === 'chaseMin' ? Infinity : 0
   // the trio's weight is measured on the harder fight, the gun before M151 (tapped, 0.16 s)
   const rep = RANGE_GUNS.find(g => g.id === 'repeater')!, cd = rep.fireCd, hold = M151.hold; rep.fireCd = 0.16; M151.hold = []
-  const off = summarise(seeds.map(s => championFight(s, 3))); ok(off.died === 9, `trio off: champion + brood deaths ${off.died}/200 (was 9)`)
+  const off = summarise(seeds.map(s => championFight(s, 3))); ok(off.died >= 95 && off.died <= 140 && off.died > now.died, `trio off, tapped gun: died ${off.died} in 95..140 and worse than the Repeater's ${now.died} (Alex 11-28 ruling; was 107, sets 107-125)`)
   SIM.trio = true
   const on = summarise(seeds.map(s => championFight(s, 3))); const R = SIM.ran, champ = { ...R }
   for (const k of Object.keys(R) as (keyof typeof R)[]) R[k] = k === 'chaseMin' ? Infinity : 0
@@ -148,7 +155,7 @@ function fight(o: Opt = {}) {
   for (const [n, r] of [['champion+brood', champ], ['pack of 4', pack]] as const) console.log(`  ${n}: spirits' damage ${(100 * r.spirits / r.keeper).toFixed(1)}% of the keeper's (worst fight ${(100 * r.worst).toFixed(1)}%), a fight: hit ${(r.hit / r.fights).toFixed(1)} mend ${(r.mend / r.fights).toFixed(1)} slow ${(r.slow / r.fights).toFixed(1)} nothing ${(r.nothing / r.fights).toFixed(1)} chases ${(r.chases / r.fights).toFixed(2)} (${(r.chaseSecs / Math.max(1, r.chases)).toFixed(1)} s each, closest ${r.chaseMin.toFixed(2)} m)`)
   ok(champ.chases > 20 && Math.min(champ.chaseMin, pack.chaseMin) > 2, `sim chases ${champ.chases}, closest ${Math.min(champ.chaseMin, pack.chaseMin).toFixed(2)} m: nobody was reached`)
   ok(on.died > 0 && on.died < off.died, `s1b: the trio helps and the danger stays (${on.died} / ${off.died})`)
-  ok(on.died <= 12, `trio on: ${on.died}/200 within the 6% rule`); ok(champ.worst <= 0.15 && pack.worst <= 0.15, 'never past 15% of the keeper in any one fight')
+  ok(on.died >= 45 && on.died <= 90 && on.died <= off.died - 25, `trio on: died ${on.died} in 45..90 and 25+ under trio-off ${off.died} (Alex 11-28 ruling, 6% rule retired for the champion; was 66, sets 66-68)`); ok(champ.worst <= 0.15 && pack.worst <= 0.15, 'never past 15% of the keeper in any one fight')
 }
 // (11) s1b THE CHASE: a Hollow may chase a spirit and be drawn off by her; it never reaches her, then it is the keeper's again
 {
