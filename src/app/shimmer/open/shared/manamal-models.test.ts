@@ -51,6 +51,12 @@ ok(!!tk && Math.abs(tk.walkV - IDLE.walk.tuskroot.v) < 0.05, `Tuskroot's walk pl
 { const b = readFileSync(join(ROOT, 'public', tk!.url)), n = b.readUInt32LE(12), j = JSON.parse(b.subarray(20, 20 + n).toString()) as { accessors: { count: number }[]; meshes: { primitives: { indices: number }[] }[] }
   const tris = j.meshes.flatMap(m => m.primitives).reduce((t, p) => t + j.accessors[p.indices].count / 3, 0)
   ok(tris <= 10000, `Tuskroot stays light: ${tris} tris <= 10k`) }
+const em = manamalModel('embermole')   // M274 Embermole: the Prospecting @100 (Gemsense), a small ember-flecked mole
+ok(!!em && em.h >= 0.25 && em.h <= 0.45 && em.walkV < em.runV, `Embermole, a small mole: 0.25-0.45 m to the ears, walk under run (got ${em?.h})`)
+{ const b = readFileSync(join(ROOT, 'public', em!.url)), n = b.readUInt32LE(12), j = JSON.parse(b.subarray(20, 20 + n).toString()) as { accessors: { count: number }[]; meshes: { primitives: { indices: number }[] }[]; animations?: { name: string }[] }
+  const tris = j.meshes.flatMap(m => m.primitives).reduce((t, p) => t + j.accessors[p.indices].count / 3, 0)
+  ok(tris <= 10000, `Embermole stays light: ${tris} tris <= 10k`)
+  const names = (j.animations ?? []).map(a => a.name); ok(MANAMAL_CLIPS.every(c => names.some(x => x.split('_')[0] === c || x === c)), `Embermole carries every MANAMAL_CLIP (${names.join(',')})`) }
 for (const [id, s] of Object.entries(MANAMAL_MODELS)) {
   const glb = join(ROOT, 'public', s!.url), icon = join(ROOT, 'public', s!.icon)
   ok(existsSync(glb) && existsSync(icon), `${id}: glb + icon are in public/`)

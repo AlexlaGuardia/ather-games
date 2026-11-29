@@ -48,6 +48,10 @@ export const MANAMAL_MODELS: Partial<Record<ManamalModelId, ManamalModelSpec>> =
   // art: chunky upright boar, grey-brown, cream belly, pink snout, shaggy grass-green mane, big curved amber tusks): 0.72 m to the mane
   // top. walk = a heavy waddle 1:1 at 0.5 m/s (the Farm idler's), run = a leaning trot, 1.8 (tuskroot-metrics.json)
   tuskroot: { url: '/open/manamals/tuskroot-rigged.glb', icon: '/open/manamals/tuskroot-icon.png', h: 0.72, walkV: 0.5, runV: 1.8, emissive: '#ffcf80', emissiveI: 0.06 },
+  // the Prospecting @100 Mana'mal (Gemsense; now and then a gem) (canon: a small mole whose fur radiates warmth; locked art: round, hunched,
+  // spiky charcoal fur flecked with glowing ember spots, tan chin and chest, pointed pink nose, big black eyes, pink claws, long thin tail):
+  // 0.34 m to the ear tips. walk = a scurrying 4-beat waddle 1:1 at 0.4 m/s, run = a bounding scamper, 1.4 (embermole-metrics.json)
+  embermole: { url: '/open/manamals/embermole-rigged.glb', icon: '/open/manamals/embermole-icon.png', h: 0.34, walkV: 0.4, runV: 1.4, emissive: '#ff9a50', emissiveI: 0.05 },
   stillwyrm: { url: '/open/manamals/stillwyrm-rigged.glb', icon: '/open/manamals/stillwyrm-icon.png', h: 1.6, walkV: 1.0, runV: 2.2, emissive: '#bfe8e0', emissiveI: 0.08 },
 }
 export const manamalModel = (id: ManamalModelId): ManamalModelSpec | null => MANAMAL_MODELS[id] ?? null
