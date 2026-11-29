@@ -57,11 +57,11 @@ try {
     const t = JSON.parse(localStorage.getItem('open.tutorial.v1') ?? 'null')
     if (!t) throw new Error('no tutorial save on a newborn')
     // M251 s2 (17bccc5c): the dial glow is the director's beat 8; a newborn sits at beat 1, so beats 1-7 are seeded done (Greg's talk
-    // heard, the grimoire arrow not owed, Bonn's pruner lit) exactly as seedTutAt('dial') leaves them. The assert is unchanged.
+    // heard, no grimoire owed, Bonn heard so beat 7 reads done WITHOUT lighting his pruner: the spike must be the first tool held). The assert is unchanged.
     const d = dial as any
     Object.assign(t, d, { gifts: [...new Set([...(t.gifts ?? []), ...d.gifts, 'spike'])] }); localStorage.setItem('open.tutorial.v1', JSON.stringify(t))
     window.dispatchEvent(new Event('open:tools')); window.dispatchEvent(new Event('ather-tutorial'))
-  }, { ...seedTutAt('dial')!, gifts: seedTutAt('dial')!.gifts.filter(g => g !== 'grimoire') })
+  }, { ...seedTutAt('dial')!, gifts: [], heard: ['bonn'] })
   for (let t = 0; t < 8000; t += 400) { s = await state(p); if (s.hint && s.line) break; await sleep(400) }
   ok(s.hint === 'prospecting' && s.glow, `first tool held: the spike's dial glows (hint ${s.hint}, glow ${s.glow})`)
   const want = phone ? 'Tap the glowing dial to see what your tool is for.' : 'Click the glowing dial to see what your tool is for.'
