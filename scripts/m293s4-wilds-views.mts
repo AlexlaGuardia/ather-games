@@ -71,8 +71,8 @@ try {
     const b = await p.evaluate(() => (window as any).__ather?.breakdown?.(2))
     await p.screenshot({ path: `${out}/${v.name}-${VW}.png` })
     const st = await p.evaluate(() => (window as any).__ather.state())
-    rows.push({ ...v, ways, worst, at: { x: +st.x.toFixed(1), z: +st.z.toFixed(1) } })
-    console.log(`  VIEW ${v.name.padEnd(10)} ${VW}: ${ways.map(w => `${String(w.yaw).padStart(3)}deg ${w.calls}c/${Math.round(w.tris / 1000)}k`).join(' | ')}  WORST ${worst.calls} calls @${worst.yaw}  [${v.note}] keeper at ${st.x.toFixed(0)},${st.z.toFixed(0)}`)
+    rows.push({ ...v, ways, worst, at: { x: +st.px.toFixed(1), z: +st.pz.toFixed(1) } })
+    console.log(`  VIEW ${v.name.padEnd(10)} ${VW}: ${ways.map(w => `${String(w.yaw).padStart(3)}deg ${w.calls}c/${Math.round(w.tris / 1000)}k`).join(' | ')}  WORST ${worst.calls} calls @${worst.yaw}  [${v.note}] keeper at ${st.px.toFixed(0)},${st.pz.toFixed(0)}`)
     if (b) {
       const fmt = (x: any) => `${String(x.calls).padStart(4)} calls ${String(x.tris).padStart(8)} tris ${String(x.meshes).padStart(4)} meshes  ${x.key}`
       console.log(`    breakdown est ${b.calls} calls / ${b.tris} tris`)
