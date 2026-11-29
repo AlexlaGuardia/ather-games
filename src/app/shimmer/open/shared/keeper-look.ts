@@ -16,7 +16,7 @@ export const OPT = {
   // (modelId), so an old save's Broad (0) / Curved (1) lands on A male / A female. Shape only; sizes stay the model's dials.
   torso: ['A male', 'A female', 'B male', 'B female', 'C male', 'C female'],
   // M216 s2b: the sheet's six scarves (male = thick wrap, short side knot; female = long tails), every one offered to either
-  scarfStyle: ['A male', 'A female', 'B male', 'B female', 'C male', 'C female'],
+  scarfStyle: ['Right Flap', 'Long Tail', 'Left Flap', 'Round Knot', 'Half Tail', 'Twin Tails'],
   // M216 s2b: the sheet's five belts; every belt carries a seed pouch (her / his right hip) + a tool loop (left hip)
   belt: ['Level buckle', 'Ring buckle', 'Tied end', 'Sagging', 'Sagging two-strap'],
   skin: SKIN,

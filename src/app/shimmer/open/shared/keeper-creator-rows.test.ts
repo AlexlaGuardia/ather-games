@@ -52,6 +52,18 @@ for (const [n, src] of [['creator', creator], ['bench', bench]] as const) {
   ok(!/\bROWS\.(filter|map)\(/.test(src.replace(/CREATOR_ROWS/g, '')) && !/OPT\.(head|face|brows|ears|torso)\b/.test(src), `${n}: still renders a removed row (ROWS / head / face / brows / ears / torso)`)
 }
 
+// 10. scarf shape names = lark's M300 draft (unsigned, placeholder replacement), read from the canon file; labels only, index unchanged
+{
+  const canon = '/root/athernyx/CANON/game/shimmer-lines-character-creator-m300.md'
+  let txt = ''; try { txt = readFileSync(canon, 'utf8') } catch {}
+  if (txt) {
+    const names = [...txt.matchAll(/^\| scarf-(\d) \([^)]*\) \| ([^|]+?) \|/gm)].map(m => m[2])
+    ok(names.length === 6 && JSON.stringify(OPT.scarfStyle) === JSON.stringify(names), `scarf names: not the canon file's six (${OPT.scarfStyle} vs ${names})`)
+  }
+  ok(JSON.stringify(OPT.scarfStyle) === JSON.stringify(['Right Flap', 'Long Tail', 'Left Flap', 'Round Knot', 'Half Tail', 'Twin Tails']), 'scarf names: not Right Flap, Long Tail, Left Flap, Round Knot, Half Tail, Twin Tails')
+  ok(CREATOR_ROWS.find(r => r.id === 'scarf')!.opts === OPT.scarfStyle && !OPT.scarfStyle.some(n => /male/i.test(n)), 'scarf names: the creator row uses them, no A male placeholder left')
+}
+
 console.log(`${pass} passed, ${fails.length} failed`)
 for (const f of fails) console.log('  FAIL ' + f)
 if (fails.length) process.exit(1)
