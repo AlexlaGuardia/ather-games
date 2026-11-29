@@ -30,7 +30,7 @@ const diff = async (a: Buffer, b: Buffer, frac = 1) => {
   const n = Math.floor(A.info.height * frac) * A.info.width * 3
   let s = 0; for (let i = 0; i < n; i++) s += Math.abs(A.data[i] - B[i]); return s / n
 }
-const HORIZON = 0.1, UP = 1.5   // pitch: just over the horizon (the band) / straight up
+const HORIZON = 0.25, UP = 1.5   // pitch: just over the horizon (the band) / straight up
 type Shot = { horizon: Buffer; up: Buffer; calls: number }
 const visit = async (zone: string, hour: number, wisps: string): Promise<Shot | null> => {
   const ctx = await br.createBrowserContext()
@@ -43,7 +43,11 @@ const visit = async (zone: string, hour: number, wisps: string): Promise<Shot | 
   await p.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 120000 })
   const q = `hour=${hour}${zone === 'wilds' ? '&waymark=greg' : ''}${wisps ? '&wisps=' + wisps : ''}`
   await p.goto(`${url}/shimmer/open/ather?${q}`, { waitUntil: 'load', timeout: 240000 })
-  const there = await until(() => p.evaluate((z) => (window as any).__ather?.zone?.() === z, zone), 240000)
+  let there = await until(() => p.evaluate((z) => (window as any).__ather?.zone?.() === z, zone), 240000)
+  if (!there) {   // the EliteDesk sometimes stalls one Wilds load: one reload, then judge
+    await p.reload({ waitUntil: 'load', timeout: 240000 }).catch(() => null)
+    there = await until(() => p.evaluate((z) => (window as any).__ather?.zone?.() === z, zone), 240000)
+  }
   ok(there, `${zone} h${hour}${wisps ? ' wisps=' + wisps : ''}: loaded`)
   if (!there) { await ctx.close(); return null }
   await sleep(8000); await dismissStartCard(p, 30000).catch(() => false)
