@@ -42,6 +42,13 @@ export const ROAM = {
   settleS: 3,    // s: after the keeper stops facing her company, the least wait before a spirit wanders (M259 s4b)
 } as const
 
+/** M254 fix (play 11-29): E's reach on a FOLLOWING spirit (her capsule's nearest side from the keeper). She holds at least ROAM.inR
+ *  + her body off the keeper and steps aside (stepAside: just past her way, out of her space) from a keeper walking at her, so the
+ *  keeper who walks up and stops stands up to ~ROAM.yield short of abreast of her: measured on prod 3.6-3.7 m centre to centre for
+ *  a base Lepara (pick r 0.44), past the 3 m PICK_REACH, and E on the spirit you walked up to opened nothing. Her personal space +
+ *  the yield's slack covers it; a spirit out on a far wander spot (5-10 m) is still walked to. */
+export const FOLLOW_E_REACH = ROAM.inR + ROAM.yield
+
 /** `off` (M259 s4b) = her look-out turn off straight away from the keeper (+-ROAM.look): her face is read off where the keeper
  *  stands NOW, so a spot picked while the keeper was elsewhere never leaves her stood there half-facing her */
 export type Spot = { x: number; z: number; face: number; off?: number; vMax?: number; next: number; cool: number }

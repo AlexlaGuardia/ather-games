@@ -73,7 +73,22 @@ try {
     await sleep(2000)
     const t = await p.evaluate(() => { const r = (window as any).__spiritModel?.rigs?.get('p0'); return r ? { x: r.x, z: r.z, y: r.y, h: r.h } : null }) as { x: number; z: number; y: number; h: number } | null
     if (!t) continue
+    // M259 s2 (5a5cbe3c): a following spirit keeps her OWN spot 2.6 m + her body to 5-10 m round the keeper, and a tp nearer is a
+    // walk she steps aside from (or, past 8 m, a jump that re-picks every spot). So the keeper WALKS up to her as a player does
+    // (1 m steps at 4 m/s, re-reading where she stands), stops, then turns to face her (faced, she holds where she stands) and E.
+    for (let s = 0; s < 16; s++) {
+      const now = await p.evaluate(() => { const g = (window as any).__ather, k = g.state(), r = (window as any).__spiritModel?.rigs?.get('p0'); return r ? { kx: k.px ?? k.x, kz: k.pz ?? k.z, x: r.x, z: r.z } : null })
+      if (!now) break
+      const d = Math.hypot(now.x - now.kx, now.z - now.kz); if (d <= 3.0) break
+      const st = Math.min(1, d - 2.9), ux = (now.x - now.kx) / d, uz = (now.z - now.kz) / d
+      await p.evaluate((x: number, z: number, y: number) => (window as any).__ather.tp(x, z, y), now.kx + ux * st, now.kz + uz * st, Math.atan2(-ux, -uz)); await sleep(250)
+    }
+    await sleep(900)   // stood (no longer walking), so the turn below faces her company
+    const t2 = await p.evaluate(() => { const r = (window as any).__spiritModel?.rigs?.get('p0'), k = (window as any).__ather.state(); return r ? { x: r.x, z: r.z, y: r.y, h: r.h, d: Math.hypot(r.x - (k.px ?? k.x), r.z - (k.pz ?? k.z)) } : null })
+    if (t2) Object.assign(t, t2)
+    console.log(`   try ${k}: she stands ${t2?.d.toFixed(2)} m from the keeper`)
     await aimAt(p, t.x, t.z, t.y - (await p.evaluate((x, z) => (window as any).__ather.ground(x, z), t.x, t.z) as number) + t.h * 0.5, 4)
+    console.log(`   E would act on: ${await p.evaluate(() => JSON.stringify((window as any).__ather.near?.() ?? null)?.slice(0, 80))}`)
     await p.keyboard.press('e'); await sleep(900)
     // the recorder starts the instant before the click: phase + her world rig's h every 40 ms
     opened = await p.evaluate(() => {

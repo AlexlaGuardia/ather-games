@@ -163,6 +163,7 @@ import { useFolkTalk } from './use-folk-talk'
 import { useSpiritTalk, feedSpirit, type SpiritTalkState } from './spirit-talk'   // M109 s1: E at a garden spirit (owner + ?spirits=3d)
 import { setGardenGround } from './garden-follow'   // M126: what a following spirit may walk in the garden
 import { liveSpirits, spiritLive, setKeeperAt, followIds, spiritPickR } from './spirit-follow'
+import { FOLLOW_E_REACH } from '../shared/follow-roam'
 import { inParty } from './spirit-party'   // M118 s1: party spirits walking with the keeper grow from her fights
 import { fightExp } from './spirit-stats'
 import { GROWTH, grownLine } from './spirit-growth'
@@ -1149,7 +1150,7 @@ function AtherSliceGame() {
       if (fennelRef.current) cands.push(cap(fennelRef.current.x, fennelRef.current.z, 0.45, 1.1, { kind: 'fennel' }))   // M22
       if (!visitNow) for (const m of idleDrawn) cands.push(cap(m.x, m.z, 0.4, MOGLIN_HEIGHT.chibi + 0.1, { kind: 'idlemog', id: m.id, name: m.name }))   // P1: E on a recruit waiting for a room
       // M109 s1: a drawn 3D garden spirit (owner + ?spirits=3d only: nothing is live otherwise), a capsule round her as she stands
-      if (!visitNow) for (const s of liveSpirits()) cands.push({ x: s.x, z: s.z, y0: s.y - 0.1, y1: s.y + s.h + 0.15, r: spiritPickR(s.sp, s.h), soft: true, item: { kind: 'spirit', id: s.id, name: SPECIES_NAMES[s.sp] } })
+      if (!visitNow) for (const s of liveSpirits()) cands.push({ x: s.x, z: s.z, y0: s.y - 0.1, y1: s.y + s.h + 0.15, r: spiritPickR(s.sp, s.h), soft: true, ...(followIds().includes(s.id) ? { reach: FOLLOW_E_REACH } : {}), item: { kind: 'spirit', id: s.id, name: SPECIES_NAMES[s.sp] } })   // M254 fix: a follower keeps her personal space (M259), E reaches past it
       if (anemonyxHere(clock())) cands.push(anemonyxPick<Near>({ kind: 'anemonyx' }))   // M76 s2: her day at the Green's edge
       for (const w of workPickables(worksRef.current, g)) cands.push({ ...w, item: { kind: 'work', near: w.item } })
       n = aimPick(cands, eye, dir, from)

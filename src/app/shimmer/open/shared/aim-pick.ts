@@ -14,7 +14,11 @@ export const PICK_CONE = (6 * Math.PI) / 180
 
 export interface Pickable<T> { x: number; z: number; y0: number; y1: number; r: number; item: T
   /** M126 s4: `soft` (a follower, who wanders into things) yields to anything else the crosshair is ON (not just near) that stands nearer along the ray */
-  soft?: boolean }
+  soft?: boolean
+  /** M254 fix (play 11-29): this capsule's own reach (metres, its nearest side from the keeper), in place of PICK_REACH: a FOLLOWING
+   *  spirit keeps her personal space round the keeper (M259 s2, ROAM.inR + her body, and steps aside from a keeper walking at her),
+   *  so at 3 m E could never reach the spirit a player walked up to. See follow-roam.ts FOLLOW_E_REACH. */
+  reach?: number }
 type V3 = { readonly x: number; readonly y: number; readonly z: number }
 
 /** How far off the crosshair a capsule is, as an angle (0 = the ray touches it), and how far along the ray; null = behind. */
@@ -34,7 +38,7 @@ export function aimMiss(c: { x: number; z: number; y0: number; y1: number; r: nu
 export function aimPick<T>(cands: readonly Pickable<T>[], eye: V3, dir: V3, from: { x: number; z: number } = eye, reach = PICK_REACH, cone = PICK_CONE): T | null {
   let best: T | null = null, bestMiss = Infinity, softT = -1, front: T | null = null, frontT = Infinity, frontMiss = Infinity
   for (const c of cands) {
-    if (Math.hypot(c.x - from.x, c.z - from.z) - c.r > reach) continue
+    if (Math.hypot(c.x - from.x, c.z - from.z) - c.r > (c.reach ?? reach)) continue
     const a = aimMiss(c, eye, dir)
     if (!a || a.miss > cone) continue
     if (a.miss < bestMiss) { best = c.item; bestMiss = a.miss; softT = c.soft ? a.t : -1 }

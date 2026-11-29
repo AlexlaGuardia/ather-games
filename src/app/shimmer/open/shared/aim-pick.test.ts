@@ -1,4 +1,5 @@
 // aim-pick.ts (BETA M60). Run: npx tsx src/app/shimmer/open/shared/aim-pick.test.ts
+import { readFileSync } from 'fs'
 import { aimPick, lookDir, PICK_REACH, type Pickable } from './aim-pick'
 import { spiritPickR } from '../ather/spirit-follow'
 import { FOLLOW } from '../ather/spirit-trot'
@@ -6,6 +7,8 @@ import { bodyRadius } from '../ather/obstacles'
 import { GROWN } from '../../sprites/creature-size'
 import type { Species } from '../../spirits/spirit'
 import { FORM } from './follow-formation'
+import { FOLLOW_E_REACH, ROAM, wayClear } from './follow-roam'
+import { formRadius, spiritNavSize } from '../ather/obstacles'
 let pass = 0
 const fails: string[] = []
 const ok = (c: boolean, m: string) => { if (c) pass++; else fails.push(m) }
@@ -65,6 +68,23 @@ for (const sp of Object.keys(GROWN) as Species[]) {
   ok(aimPick([{ x: 0, z: -far, y0: -0.1, y1: GROWN[sp].height + 0.15, r: pr, item: 's' }], eye(), at(0, GROWN[sp].height * 0.5, -far)) === 's', `${sp}: aimed at, E reaches her`)
   ok(pr >= r, `${sp}: the pick covers her body (${pr.toFixed(2)} >= ${r.toFixed(2)})`)
 }
+// M254 fix (play 11-29): a capsule's own reach. M259 s2 put a following spirit on her own spot, ROAM.inR + her body off the keeper,
+// stepping aside from a keeper walking at her: the keeper stops up to ROAM.yield short of abreast of her. Prod 11-29: a base Lepara
+// held 3.6-3.7 m centre to centre (pick r 0.44), out of the 3 m PICK_REACH, so E on the spirit you walked up to opened nothing.
+{ const lep = (d: number, reach?: number): Pickable<string> => ({ x: 0, z: -d, y0: -0.1, y1: 0.88, r: 0.44, item: 'lep', soft: true, ...(reach ? { reach } : {}) })
+  ok(aimPick([lep(3.7)], eye(), at(0, 0.37, -3.7)) === null, 'prod 11-29: a Lepara held 3.7 m off is out of the plain 3 m reach (the red)')
+  ok(aimPick([lep(3.7, FOLLOW_E_REACH)], eye(), at(0, 0.37, -3.7)) === 'lep', 'a follower 3.7 m off: her own reach picks her')
+  ok(aimPick([mog(0, -3.7, 'npc')], eye(), at(0, 0.45, -3.7)) === null, 'a capsule without its own reach keeps PICK_REACH')
+  ok(aimPick([lep(FOLLOW_E_REACH + 0.44 + 0.3, FOLLOW_E_REACH)], eye(), at(0, 0.37, -(FOLLOW_E_REACH + 0.74))) === null, 'past her reach: nothing') }
+for (const sp of Object.keys(GROWN) as Species[]) for (const k of [1, 2.5]) {   // base, and an awakened form (drawn 2.5x)
+  const h = spiritNavSize(sp).height * k, r = formRadius(spiritNavSize(sp), h), pr = spiritPickR(sp, h)
+  const hold = Math.hypot(Math.max(wayClear(r) + 0.3, ROAM.inR + r), ROAM.yield)   // stepped aside, the keeper stopped ROAM.yield short
+  ok(hold - pr <= FOLLOW_E_REACH + 1e-9, `${sp} x${k}: held ${hold.toFixed(2)} m off (pick r ${pr.toFixed(2)}), in her E reach ${FOLLOW_E_REACH}`)
+}
+{ const src = readFileSync(new URL('../ather/page.tsx', import.meta.url), 'utf8'), line = src.split('\n').find(l => l.includes('for (const s of liveSpirits()) cands.push(')) ?? ''
+  ok(/followIds\(\)\.includes\(s\.id\) \? \{ reach: FOLLOW_E_REACH \}/.test(line), "page.tsx: the garden's E pick gives a FOLLOWING spirit her own reach") }
+ok(FOLLOW_E_REACH < ROAM.outLo, 'a follower out on a wander spot is still walked to (her reach stays inside the nearest wander ring)')
+
 // lookDir: yaw 0 / pitch 0 = -z
 { const d = lookDir(0, 0); ok(Math.abs(d.z + 1) < 1e-9 && Math.abs(d.x) < 1e-9, 'lookDir(0,0) = -z') }
 
