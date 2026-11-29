@@ -51,7 +51,7 @@ try {
   await poll(() => p.evaluate(() => /E · the gate/.test(document.body.innerText)), 15000)
   await p.keyboard.press('KeyE')
   ok(await poll(async () => (await A('zone')) === 'wilds', 120000), `through the gate: the Wilds (zone ${await A('zone')})`)
-  await p.evaluate((x: number, z: number) => { const g = (window as any).__ather; g.tp(x, z, Math.PI); }, SETTLEMENT.x, SETTLEMENT.z + 6); await sleep(4000)
+  await p.evaluate((x: number, z: number) => { const g = (window as any).__ather; g.tp(x, z, 0); g.look?.(0, -0.2) }, SETTLEMENT.x, SETTLEMENT.z + 6); await sleep(4000)
   ok(await poll(async () => (await heads()).filter(h => h.look === 'plain').length >= 2, 90000), 'the settlement\'s Moglins are drawn')
   const w = (await heads()).filter(h => h.look === 'plain')
   ok(w.length > 0 && w.every(h => Math.abs(h.sx - want.head) < 1e-6), `settlement: ${w.length} plain Moglins, heads at ${[...new Set(w.map(h => h.sx.toFixed(3)))]} (saved ${want.head})`)
