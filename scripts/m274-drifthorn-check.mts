@@ -39,12 +39,13 @@ try {
   {
     const { ctx, p, errs } = await page(true, DESK)
     await p.evaluateOnNewDocument(() => { const f = window.fetch.bind(window); window.fetch = (u, i) => ((i?.method ?? 'GET').toUpperCase() !== 'GET') ? Promise.resolve(new Response('{}', { status: 200 })) : f(u, i); navigator.sendBeacon = () => true })
-    await p.goto(`${url}/shimmer/dev?mode=spirits&spirit=1`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${url}/shimmer/dev?mode=spirits&spirit=1&manamal=${ID}`, { waitUntil: 'load', timeout: 240000 })   // ?manamal= puts it on the stage (M277); the tap below is the fallback
     const row = await p.waitForSelector(`[data-manamal-row="${ID}"]`, { timeout: 120000 }).catch(() => null)
     ok(!!row, `gallery: the Mana'mals row "${ID}" is there`)
     // M277: the Mana'mals are a DIAL under the spirit dial now (one on the stage at a time): tap its row to put it on the stage
     await p.evaluate((id: string) => document.querySelector(`[data-manamal-row="${id}"]`)?.scrollIntoView({ block: 'center' }), ID)
-    await p.click(`[data-manamal-row="${ID}"]`).catch(() => {})
+    await p.waitForFunction((g: string) => ((window as any).__manamalModel?.mounted?.[g] ?? 0) > 0, { timeout: 30000, polling: 1000 }, GID).catch(() => {})
+    if (!(((await probe(p)).mounted[GID] ?? 0) > 0)) await p.click(`[data-manamal-row="${ID}"]`).catch(() => {})
     await p.waitForFunction((g: string) => ((window as any).__manamalModel?.mounted?.[g] ?? 0) > 0, { timeout: 120000 }, GID).catch(() => {})
     ok(((await probe(p)).mounted[GID] ?? 0) > 0, 'gallery: the model is up on its stage')
     for (const c of ['idle', 'walk', 'run', 'sit', 'lie']) {
