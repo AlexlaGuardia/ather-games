@@ -22,9 +22,10 @@ try {
   const r = await P.$eval('[data-panel=fp]', e => { const b = e.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height } })
   await P.screenshot({ path: `${out}/a-editor-fp.png`, clip: { x: r.x, y: r.y, width: r.w, height: r.h } })
   // the game's lens at the same panel size
-  const H = await (await br.createBrowserContext()).newPage(); await H.setViewport({ width: Math.round(r.w), height: Math.round(r.h) + 400, deviceScaleFactor: 1 })
+  const H = await P.browserContext().newPage();   // same context: the owner cookie (dev pages are owner-gated)
+  await H.setViewport({ width: 1280, height: 860, deviceScaleFactor: 1 })
   H.on('pageerror', e => errs.push(String(e)))
-  await H.goto(`${url}/shimmer/dev/hands`, { waitUntil: 'domcontentloaded', timeout: 90000 }).catch(() => {}); await dismissStartCard(H).catch(() => {}); await sleep(5000)
+  await H.goto(`${url}/shimmer/dev/hands`, { waitUntil: 'domcontentloaded', timeout: 90000 }).catch(() => {}); await dismissStartCard(H).catch(() => {}); await H.waitForSelector('canvas', { timeout: 90000 }).catch(() => {}); await sleep(5000)
   const c = await H.$eval('canvas', e => { const b = e.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height } })
   await H.screenshot({ path: `${out}/b-game-fp.png`, clip: { x: c.x, y: c.y, width: c.w, height: c.h } })
   console.log(`editor fp panel ${r.w}x${r.h}  game lens canvas ${c.w}x${c.h}`)
