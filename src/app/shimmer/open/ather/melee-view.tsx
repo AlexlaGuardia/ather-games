@@ -67,7 +67,7 @@ function land(t: Target, now: number): 'hit' | 'broke' | 'full' | 'miss' {
   if (!b) { hudSay('Your bag is full.', 'info'); return 'full' }
   const carried = b.pots !== getPots(), sap = b.boxes !== getBoxes()
   setWorks(b.works); setInv(b.inv); setPots(b.pots); setBoxes(b.boxes); live.target = null; emit()
-  hudSay(carried ? `${name} · back in your bag. Its seed goes with it.` : sap ? `${name} · back in your bag. Its sapling goes with it.` : t.kind === 'chest' && noBankDoor(b.works) ? `${name} · back in your bag. ${BANK_DOOR_HINT}` : `${name} · back in your bag`, 'item', t.kind === 'chest' ? 6 : undefined)   // M231: the last door up says where the bank opens
+  hudSay(carried ? `${name} · back in your bag. Its seed goes with it.` : sap ? `${name} · back in your bag. What grows in it goes with it.` : t.kind === 'chest' && noBankDoor(b.works) ? `${name} · back in your bag. ${BANK_DOOR_HINT}` : `${name} · back in your bag`, 'item', t.kind === 'chest' ? 6 : undefined)   // M231: the last door up says where the bank opens
   return 'broke'
 }
 

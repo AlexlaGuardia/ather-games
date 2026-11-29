@@ -1,6 +1,8 @@
 // M282 s3: Greg's seed bag, the draw: six DISTINCT Mana Seeds from the pool, laid out on the table top, never overlapping.
 // Run: npx tsx src/app/shimmer/open/ather/seed-pick.test.ts
 import { drawSeedBag, drawSpecies, layOut, PICK_N, TOP_HALF_X, TOP_HALF_Z, MIN_GAP } from './seed-pick'
+import { readFileSync, existsSync } from 'node:fs'
+import { GLADE_LINES } from './glade-tutorial-lines'
 import { SPECIES, isSeed, speciesOf, SEED_NAME } from './seed-items'
 let pass = 0, fail = 0
 const ok = (c: unknown, m: string) => { if (c) pass++; else { fail++; console.log('FAIL', m) } }
@@ -30,6 +32,14 @@ ok(new Set(Array.from({ length: 20 }, (_, k) => drawSpecies(rng(k + 7)).join()))
 ok(drawSpecies(rng(3), ['fox', 'owl'], 6).length === 2, 'a pool smaller than six gives the whole pool, no repeats')
 ok(layOut(() => 0.5, 6).length === 6, 'a stuck random source still lays out six (the grid fallback)')
 ok(SEED_NAME === 'Mana Seed', "on screen every seed is 'Mana Seed' (Magii b5e6ad4: never 'Anemonyx')")
+// the confirm label is SIGNED canon (Alex 11-29, Magii #20195): strict against the canon file, wired from the line, no TODO left
+{
+  const CANON = '/root/athernyx/CANON/game/shimmer-quest-glade-tutorial-m282.md'
+  const view = readFileSync(new URL('./seed-pick-view.tsx', import.meta.url), 'utf8')
+  ok(GLADE_LINES['greg.seeds.ui.confirm'].text === 'Take this one', 'greg.seeds.ui.confirm is exactly "Take this one"')
+  ok(/SEED_PICK_CONFIRM = line\('greg\.seeds\.ui\.confirm'\)/.test(view) && !/TODO @lark/.test(view), 'the button reads the signed line; no TODO @lark in the view')
+  if (existsSync(CANON)) ok(/`greg\.seeds\.ui\.confirm` UI: Take this one\n/.test(readFileSync(CANON, 'utf8')), 'canon file carries the signed confirm label')
+}
 
 console.log(`seed-pick: ${pass} pass, ${fail} fail`)
 if (fail) process.exit(1)

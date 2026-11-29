@@ -14,8 +14,8 @@ import { SEED_NAME, seedIcon } from './seed-items'
 import type { SeedSpot } from './seed-pick'
 import type { Species } from '../../spirits/spirit'
 
-/** Plain functional UI label (@lark owed): the confirm button. */
-export const SEED_PICK_CONFIRM = 'Take this one'
+/** SIGNED (Alex 11-29, Magii #20195): the confirm button, greg.seeds.ui.confirm, read from the generated canon lines. */
+export const SEED_PICK_CONFIRM = line('greg.seeds.ui.confirm')
 /** A faint warmth per seed (all stay gold): hue shift in degrees off the base gold. Placeholder, for the model pass. */
 const WARMTH: Readonly<Record<Species, number>> = { fox: -6, axolotl: 8, 'water-bear': 4, turtle: -2, owl: 2, frog: 10, firefly: 0, rabbit: -4, hummingbird: 6, bat: -8 }
 const WOOD = '#8f6038', SHEET = '#5aa9ff'

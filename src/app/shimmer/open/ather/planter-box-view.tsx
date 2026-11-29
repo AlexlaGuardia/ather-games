@@ -36,17 +36,19 @@ function useNow(ms: number) { const [n, setN] = useState(() => Date.now()); useE
 
 // ── the body: a potted sapling sized by its stage ─────────────────────────────────────────────────────────────────────
 const LEAF: Record<string, string> = { goldwood_sapling: '#c9a64a', shimmeroak_sapling: '#6f9a5a', starwillow_sapling: '#8fb7c9', dawnwood_sapling: '#d98a6a' }
+/** the fruit on a ripe bush: [colour, glow] per fruit (blockout; look = Alex) */
+const FRUIT_LOOK: Record<string, readonly [string, string]> = { moonberry: ['#4f7fe0', '#1d3a8a'], sunfruit: ['#f0c244', '#8a6a12'], stonemelon: ['#8c9a86', '#3a463a'], greenscale: ['#6fbf5a', '#24501c'] }
 const BERRY_AT: readonly (readonly [number, number, number])[] = [[0.7, 0.4, 0.5], [-0.6, 0.5, 0.55], [0.2, 0.85, -0.6], [-0.3, 0.2, -0.9], [0.9, -0.1, -0.3], [-0.85, -0.05, 0.1]]
 export function PottedSapling({ id, top }: { id?: string; top: number }) {
   const b = useBoxes(), now = useNow(15000), plantd = id ? b[id] : undefined
   if (!plantd) return null
   const s = stageOf(plantd, now), k = (s + 1) / SAPLING_STAGES, stem = 0.12 + 0.55 * k, crown = 0.12 + 0.32 * k, leaf = LEAF[plantd.sapling] ?? '#7aa05a'
   if (isBush(plantd)) {   // M241: a low round moonberry bush; blue berries on it while it bears (blockout, look = Alex)
-    const r = 0.1 + 0.22 * k, on = ripe(plantd, now)
+    const r = 0.1 + 0.22 * k, on = ripe(plantd, now), fr = FRUIT_LOOK[plantd.sapling] ?? FRUIT_LOOK.moonberry
     return (
       <group position={[0, top, 0]} userData={{ sapling: plantd.sapling, stage: s, ripe: on }}>
         <mesh position={[0, r * 0.8, 0]}><sphereGeometry args={[r, 10, 8]} /><meshLambertMaterial color="#4f7d52" /></mesh>
-        {on && BERRY_AT.map(([x, y, z], i) => <mesh key={i} position={[x * r, r * 0.8 + y * r, z * r]}><sphereGeometry args={[0.035, 6, 5]} /><meshLambertMaterial color="#4f7fe0" emissive="#1d3a8a" /></mesh>)}
+        {on && BERRY_AT.map(([x, y, z], i) => <mesh key={i} position={[x * r, r * 0.8 + y * r, z * r]}><sphereGeometry args={[0.035, 6, 5]} /><meshLambertMaterial color={fr[0]} emissive={fr[1]} /></mesh>)}
       </group>
     )
   }
@@ -69,17 +71,17 @@ export function SaplingBoxSection({ pieceId, bank }: { pieceId: string; bank: Ba
       const on = ripe(plantd, now), next = ripeAt(plantd, now)
       const doPick = () => {
         const r = pickBox(getBoxes(), pieceId, Date.now()); if (!r) return
-        const g = give(getInv(), r.give.id, r.give.n); if (g.left >= r.give.n) { hudSay('Your bag is full.', 'info', 3); return }   // TODO @lark
+        const g = give(getInv(), r.give.id, r.give.n); if (g.left >= r.give.n) { hudSay('Your bag is full.', 'info', 3); return }   // SIGNED: batch 11-23b (bag-full wording)
         setInv(g.inv); setBoxes(r.boxes); hudSay(`+${r.give.n - g.left} ${itemDef(r.give.id).name}`, 'item', 3)
       }
-      // TODO @lark: plain functional labels
+      // plain functional labels (the bush readout + 'Pick berries'; listed for @lark in the M241 s2 report)
       return <div data-sapling-box="bush" data-sapling={plantd.sapling} data-stage={s} data-ripe={on ? 1 : 0} data-exp={expOf(plantd)} data-locked={plantd.sapling} style={{ display: 'grid', gap: 8, fontSize: 12.5, color: H.ink, fontWeight: 600 }}>
         <div data-box-tag>{boxTag(plantd, itemDef(plantd.sapling).name)}</div>
-        <div>Moonberry bush · {!grown ? `growing, stage ${s + 1} of ${SAPLING_STAGES}` : on ? 'berries ready' : `berries in ${Math.max(1, Math.ceil(((next ?? now) - now) / 60000))} min`}</div>
+        <div>{itemDef(plantd.sapling).name} bush · {!grown ? `growing, stage ${s + 1} of ${SAPLING_STAGES}` : on ? 'berries ready' : `berries in ${Math.max(1, Math.ceil(((next ?? now) - now) / 60000))} min`}</div>
         {on && <span data-act="pick-bush"><HearthButton small onClick={doPick}>Pick berries</HearthButton></span>}
       </div>
     }
-    // TODO @lark: plain functional labels
+    // SIGNED readouts: batch 11-23c A (growing / fully grown)
     return <div data-sapling-box="growing" data-sapling={plantd.sapling} data-stage={s} data-exp={expOf(plantd)} data-locked={plantd.sapling} style={{ display: 'grid', gap: 6, fontSize: 12.5, color: H.ink, fontWeight: 600 }}>
       <div data-box-tag>{boxTag(plantd, itemDef(plantd.sapling).name)}</div>
       <div>{itemDef(plantd.sapling).name} · {grown ? 'fully grown' : `growing, stage ${s + 1} of ${SAPLING_STAGES}`}</div>
@@ -90,9 +92,9 @@ export function SaplingBoxSection({ pieceId, bank }: { pieceId: string; bank: Ba
     const t = Date.now(), next = plantBox(getBoxes(), pieceId, id, t), took = takeSapling(getInv(), bank.get(), id)
     if (!next || !took) return
     if (took.from === 'bag') setInv(took.inv); else bank.set(took.bank)
-    setBoxes(next); hudSay('Planted.', 'item', 3)   // TODO @lark
+    setBoxes(next); hudSay('Planted.', 'item', 3)   // SIGNED: batch 11-23c A (planted toast)
   }
-  if (!list.length) return <div data-sapling-box="empty" style={{ fontSize: 12.5, color: H.inkSoft }}>A sapling or a Moonberry would grow here.</div>   // TODO @lark
+  if (!list.length) return <div data-sapling-box="empty" style={{ fontSize: 12.5, color: H.inkSoft }}>A sapling or fruit would grow here.</div>   // SIGNED: batch 11-23c Amendment 11-29 (empty slot)
   return (
     <div data-sapling-box="pick" style={{ display: 'grid', gap: 8 }}>
       <div style={lab}>Plant</div>

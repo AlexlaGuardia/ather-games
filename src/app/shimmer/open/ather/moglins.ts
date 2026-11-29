@@ -18,7 +18,7 @@
 // ★ PURE: no React, no DOM except the guarded load/save. Registered in GARDEN_KEY_SPECS (the village is the garden's).
 import { gardenKey } from '@/lib/keeper-local'
 import { putIn } from './garden-bank'
-import { ROOM_STORE_SLOTS, roomStore, type Room, type RoomKind, type Works } from './rooms'
+import { ROOM_STORE_SLOTS, roomStore, STAGE_ROOMS, plotStageOf, type Room, type RoomKind, type Works } from './rooms'
 import type { Job } from './furniture'
 import { stockJobs, RESERVE, OUT_CAP } from './station-queue'
 import { phaseOf, water as waterBed, isArmed, type Farm } from './farming'
@@ -76,11 +76,8 @@ export interface MoglinRecord {
 export const VILLAGE_CAP = [2, 4, 6] as const
 /** P1 11-23 (hub #16564): the plot STAGE, until a real one exists, = how many rooms stand (raised): stage s needs STAGE_ROOMS[s]
  *  (0-1 rooms = stage 0 = 2 Moglins, 2+ = stage 1 = 4, 4+ = stage 2 = 6). Every room kind counts. The one place the steps live. */
-export const STAGE_ROOMS = [0, 2, 4] as const
-export function plotStage(w: Pick<Works, 'rooms'>, now = Date.now()): 0 | 1 | 2 {
-  const n = w.rooms.filter(r => now >= r.doneAt).length
-  return n >= STAGE_ROOMS[2] ? 2 : n >= STAGE_ROOMS[1] ? 1 : 0
-}
+export { STAGE_ROOMS }   // M241 s2: the steps moved to rooms.ts (the Planter Box cap reads them too, and rooms.ts cannot import this file)
+export const plotStage = (w: Pick<Works, 'rooms'>, now = Date.now()): 0 | 1 | 2 => plotStageOf(w, now)
 /** How many Moglins the garden can hold right now. */
 export const villageCap = (w: Pick<Works, 'rooms'>, now = Date.now()) => VILLAGE_CAP[plotStage(w, now)]
 /** `parted`: ids of Moglins the keeper asked home (Magii 559213d): they went home to kin, OFF the map, so their old settlement

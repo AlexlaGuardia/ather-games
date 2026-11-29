@@ -17,7 +17,8 @@ import { squareAt, sqId, GATE, GREG_PLOT_ANCHOR as GREG, THRESHOLD, PATH_START, 
 import { gardenKey } from '@/lib/keeper-local'
 import { countOf, take, give, ITEM_GROUP, HOTBAR, SLOTS, baitYield, type Inv, type Stack } from '../shared/inventory'
 import { MAX_CHESTS, putIn, withdraw, adoptBank, bankCount, bankTake, type Bank } from './garden-bank'
-import { BED_UI } from './planter-lines'
+import { BED_UI, PLANTER_UI } from './planter-lines'
+import { isPlanterBox, planterCap } from './planter-box-ids'   // M241 s2
 import { FILET } from './cooking'   // M206: the Rinnshop's Filet tab
 import { FURNITURE, isPlanned, BEDS_MAX, PIECE_JOBS, MAX_PIECES, KEEPSTONES, keepstoneFor, ALC_LIVE, type Job } from './furniture'
 import { adoptWork, adoptOut, stockJobs, type Work, type Station } from './station-queue'
@@ -290,6 +291,16 @@ export function makeKeepstoneFrom(inv: Inv, bank: Bank | null | undefined): { in
 }
 export const allChests = (w: Works): Chest[] => w.starterOut ? [...w.chests] : [starterChest(w), ...w.chests]
 /** Chests standing, the starter included (unless it is in the bag, M231): what the bank's cap is counted from. */
+/** The plot STAGE = how many rooms stand (raised): stage s needs STAGE_ROOMS[s] (moglins.ts re-exports both; the Planter Box cap reads the stage too). */
+export const STAGE_ROOMS = [0, 2, 4] as const
+export function plotStageOf(w: Pick<Works, 'rooms'>, now = Date.now()): 0 | 1 | 2 {
+  const n = w.rooms.filter(r => now >= r.doneAt).length
+  return n >= STAGE_ROOMS[2] ? 2 : n >= STAGE_ROOMS[1] ? 1 : 0
+}
+/** M241 s2: regular Planter Boxes standing (every style; the spirit bed is its own piece and never counts). */
+export const planterBoxesStanding = (w: Pick<Works, 'pieces'>) => w.pieces.filter(p => isPlanterBox(p.item)).length
+/** Boxes this garden may hold now: PLANTER_CAP[stage]. */
+export const planterBoxCap = (w: Pick<Works, 'rooms'>, now = Date.now()) => planterCap(plotStageOf(w, now))
 export const chestsStanding = (w: Works) => (w.starterOut ? 0 : 1) + w.chests.length
 /** M231: no Keepstone stands on the plot, so the bank has no door until one is set down (its stacks stay, untouched) */
 export const noBankDoor = (w: Works) => chestsStanding(w) === 0
@@ -567,6 +578,8 @@ export function canPlacePiece(works: Works, owned: ReadonlySet<string>, item: st
   // M124 (RULED ce34508): at most BEDS_MAX spirit beds stand in a garden, set by hand or on a SITE (s2); a 9th NEW one is
   // refused (signed line). Only placing asks: an old save over the cap loads whole.
   if (!standing && f.spirit === 'planter' && works.pieces.filter(p => FURNITURE[p.item]?.spirit === 'planter').length >= BEDS_MAX) return { ok: false, why: BED_UI.capped }
+  // M241 s2 (Alex 11-29): about 10 Planter Boxes a garden stage, 30 by the third. A NEW box over the cap is refused; the spirit bed is not a Planter Box. Only placing asks (a standing box may move).
+  if (!standing && isPlanterBox(item) && planterBoxesStanding(works) >= planterBoxCap(works)) return { ok: false, why: PLANTER_UI.capped(planterBoxCap(works)) }
   const planned = works.planned ?? []
   if (works.pieces.length + planned.length >= MAX_PIECES) return { ok: false, why: `${MAX_PIECES} pieces already stand. Pick one up to make room.` }
   const k = pieceRect(item, x, z, q)

@@ -11,16 +11,10 @@ import { gardenKey } from '@/lib/keeper-local'
 import { GAME_DAY_MS } from './nodes'
 import { OPEN_ITEMS, countOf, take, type Inv } from '../shared/inventory'
 import { bankCount, bankTake, type Bank } from './garden-bank'
-import { MOONBERRY } from './cooking'
+import { FRUITS } from './cooking'
 
-/** The furniture id of the decor box (the PLAIN style; every box placed before M242 is this one). */
-export const PLANTER_BOX = 'planter_box'
-// ── M242 s1 (Alex 11-27, BETA M242): Planter Boxes come in STYLES. Each style is its own furniture piece (furniture.ts), so the
-//    STYLE PICK is the carpentry bench (one job per style) and a style survives the bag the way any piece does. Code-built looks
-//    (workshop.tsx PieceBody). Not in s1: grade ladder / S-grade odds, bonsai, Exchange listing (they wait on Alex's cut).
-/** Every Planter Box style, the plain one first. */
-export const PLANTER_STYLES: readonly string[] = [PLANTER_BOX, 'planter_box_banded', 'planter_box_carved', 'planter_tub_round']
-export const isPlanterBox = (item: string) => PLANTER_STYLES.includes(item)
+export { PLANTER_BOX, PLANTER_STYLES, isPlanterBox, PLANTER_CAP, planterCap } from './planter-box-ids'
+import { PLANTER_BOX, isPlanterBox } from './planter-box-ids'
 /** EXP a box earns per harvest (a pick of its bush). Dial; the grade ladder that spends it is M242 s2+. */
 export const BOX_EXP_PER_HARVEST = 1
 /** The box's own EXP (0 for a box saved before M242). */
@@ -36,10 +30,11 @@ export const isSapling = (id: string) => SAPLING_IDS.includes(id)
 // ── M241 (Alex 11-27, BETA M241 s3): a picked MOONBERRY can go in the box too and grows a moonberry BUSH that keeps giving
 //    berries (pick in the box's card, then it regrows). The box still lifts like any piece and the bush rides along (carryBox).
 //    Not the farm beds (crops), not the spirit planters (Mana Seeds).
-/** What the box takes: every sapling, plus a Moonberry (grows a bush). */
-export const POTTABLE_IDS: readonly string[] = [...SAPLING_IDS, MOONBERRY]
+/** M241 s2 (Alex 11-29 ruling): the box takes a sapling OR ANY FRUIT. Fruit = cooking.ts FRUITS (the four locked Wilds fruits, M261:
+ *  Sunfruit, Moonberry, Stonemelon, Greenscale), the same list `isFruit` and the raw-feed rule use; Moonberry was just the first. */
+export const POTTABLE_IDS: readonly string[] = [...SAPLING_IDS, ...FRUITS]
 export const isPottable = (id: string) => POTTABLE_IDS.includes(id)
-export const isBush = (b: Pick<BoxPlant, 'sapling'>) => b.sapling === MOONBERRY
+export const isBush = (b: Pick<BoxPlant, 'sapling'>) => FRUITS.includes(b.sapling)   // any planted fruit grows a bush that bears that fruit
 /** Berries a ripe bush gives per pick, and how long it takes to bear again after a pick (dials, Jin's; feel: Alex). */
 export const BUSH_BERRIES = 2
 export const BUSH_REGROW_MS = GAME_DAY_MS / 2
@@ -59,7 +54,7 @@ export function ripeAt(b: BoxPlant, now: number): number | null {
 export function pickBox(boxes: Boxes, pieceId: string, now: number): { boxes: Boxes; give: { id: string; n: number } } | null {
   const b = boxes[pieceId]
   if (!b || !ripe(b, now)) return null
-  return { boxes: { ...boxes, [pieceId]: { ...b, picked: now, exp: expOf(b) + BOX_EXP_PER_HARVEST } }, give: { id: MOONBERRY, n: BUSH_BERRIES } }   // M242: a harvest = box EXP
+  return { boxes: { ...boxes, [pieceId]: { ...b, picked: now, exp: expOf(b) + BOX_EXP_PER_HARVEST } }, give: { id: b.sapling, n: BUSH_BERRIES } }   // M242: a harvest = box EXP
 }
 
 /** Stages a potted sapling shows: 0 = just planted ... SAPLING_STAGES - 1 = fully grown. Dial. */

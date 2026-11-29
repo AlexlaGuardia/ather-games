@@ -63,7 +63,8 @@ import { isPlanterBox } from './planter-box'   // M242 s1: box styles
 import { BLOOM_MS, speciesOf, homeOf, growingIn, spiritsAt, shownAt, gameDay } from './spirit-seeds'
 import { partyIds, calledIds, subscribeParty } from './spirit-party'   // M124 s1: who is drawn at a bed
 import { followIds, subscribeFollow } from './spirit-follow'
-import { BLOOMED_SPIRIT_LINE, planterBoxHint } from './planter-lines'
+import { BLOOMED_SPIRIT_LINE, planterBoxHint, PLANTER_UI } from './planter-lines'
+import { planterBoxesStanding, planterBoxCap } from './rooms'   // M241 s2: the cap shows
 import { SpiritOnPlanter, useFormPreview, useSpiritsDev } from './spirit-model'
 import { formLook, spiritModelFor } from './spirit-models'
 import { basePreviewFor } from './spirit-base-preview'
@@ -936,6 +937,7 @@ export function holdFromHand(id: string | null) {
   if (cur && !('hand' in cur && cur.hand)) return   // a menu placing is up: it wins until it ends
   if (cur && cur.kind === want && cur.item === id) return
   setPlacing({ kind: want, item: id, q: cur && 'q' in cur ? cur.q : 0, hand: true })
+  if (isPlanterBox(id)) hudSay(PLANTER_UI.count(planterBoxesStanding(getW()), planterBoxCap(getW())), 'info', 3)   // M241 s2: 'Planter Boxes 7 / 10' when one is in hand
 }
 const fromHand = (p: Placing) => !!p && 'hand' in p && !!p.hand
 /** Where a ghost stands: under the pointer while flying (build-mode.tsx), else `ahead` metres in front of the keeper. */
@@ -2447,7 +2449,7 @@ function PiecePanel({ id, owned, onClose }: { id: string; owned: ReadonlySet<str
     if (!rr) { hudSay('No room in the bag for it and what it was working on.', 'info'); return }
     const carried = r.pots !== getPots(), sap = r.boxes !== getBoxes()
     setWorks(r.works); setInv(rr.inv); saveRuns(rr.runs); setPots(r.pots); setBoxes(r.boxes); onClose()
-    hudSay(carried ? `${f.name} · back in your bag. Its seed goes with it.` : sap ? `${f.name} · back in your bag. Its sapling goes with it.` : `${f.name} · back in your bag.`, 'item', 3)
+    hudSay(carried ? `${f.name} · back in your bag. Its seed goes with it.` : sap ? `${f.name} · back in your bag. What grows in it goes with it.` : `${f.name} · back in your bag.`, 'item', 3)
   }
   const spiritFooter = (
     <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
@@ -2481,6 +2483,7 @@ function PiecePanel({ id, owned, onClose }: { id: string; owned: ReadonlySet<str
         {/* M106 fix (Alex 11-23, phone): he built two Planter Boxes (decor) and E gave only Turn / Pick up, no way to plant.
             The box points at the piece a Mana Seed grows in, its recipe read from the data. Line SIGNED: batch 11-23c › B. */}
         {isPlanterBox(p.item) && <SaplingBoxSection pieceId={id} bank={PLANTER_BANK} />}{/* M113 s1: a sapling grows in the box (decor) */}
+        {isPlanterBox(p.item) && <div data-planter-count style={{ fontSize: 12.5, color: H.inkSoft, fontWeight: 600 }}>{PLANTER_UI.count(planterBoxesStanding(getW()), planterBoxCap(getW()))}</div>}{/* M241 s2: the cap shows */}
         {isPlanterBox(p.item) && <div data-planter-hint style={{ fontSize: 12.5, color: H.ink, fontWeight: 600 }}>
           {planterBoxHint(FURNITURE.spirit_planter.name, `${FURNITURE.spirit_planter.recipe.map(c => `${c.n} ${itemDef(c.id).name}`).join(' + ')}, made at your Carpentry.`)}
         </div>}

@@ -48,18 +48,22 @@ ok(BURR_LABEL.look === C.get('panel open / title')!.main, `title: "${BURR_LABEL.
 ok(BURR_LABEL.done(k0) === C.get('bag count tag')!.main.replace('X', nm(p.id)), `bag tag: "${BURR_LABEL.done(k0)}"`)
 ok(BURR_LABEL.full(k0) === C.get('bag full')!.main.replace('X', nm(p.id)), `bag full: "${BURR_LABEL.full(k0)}" vs canon "${C.get('bag full')!.main}"`)
 
-// M241 (811652fa) widened the box to take a Moonberry: the signed 'plant prompt' / 'empty slot' MAINs were reworded in the build on purpose.
-// The new wording is dev text pending @lark (TODO @lark in planter-box-view.tsx); the signed canon rows stay in the doc until lark re-signs.
-for (const [k, built] of Object.entries({ 'plant prompt': '>Plant</div>', 'empty slot': 'A sapling or a Moonberry would grow here.' })) {
-  ok(!!A.get(k)?.main, `A "${k}": signed canon row still present`)
-  ok(src.includes(built), `A "${k}": M241 widened form "${built}" in the build (pending @lark)`)
-}
-// ── A: all kept; each MAIN is in the build ──
-const aKept: Record<string, string> = { 'planted toast': 'Planted.',
-  'lift (pick up the box)': 'Its sapling goes with it.', 'set back down': 'its sapling is back in, still growing', 'done readout': 'fully grown',
+// ── A: STRICT. The 11-29 Amendment (Alex "sign them", Magii #20192) overrides three A rows; every cell is diffed, none is hand-copied ──
+const AM = table('## Amendment 11-29', '\u0000end')
+ok(/SIGNED 2026-11-29 by Alex[^\n]*MAIN ships/.test(doc), 'Amendment 11-29 is SIGNED (MAIN)')
+ok(AM.size === 3, `amendment rows ${AM.size}/3`)
+const A2 = new Map(A); for (const [k, r] of AM) A2.set(k, { main: r.main, alt: r.alt })
+ok(A2.get('plant prompt')!.main === 'Plant' && A2.get('empty slot')!.main === 'A sapling or fruit would grow here.' && A2.get('lift (pick up the box)')!.main === 'What grows in it goes with it.', 'amendment mains read from the canon file')
+ok(src.includes(`>${A2.get('plant prompt')!.main}</div>`), `A "plant prompt": "${A2.get('plant prompt')!.main}" in the build`)
+ok(src.includes(A2.get('empty slot')!.main), `A "empty slot": "${A2.get('empty slot')!.main}" in the build`)
+ok(src.includes(A2.get('lift (pick up the box)')!.main), 'A "lift": the amended line in the build')
+for (const old of ['A sapling or a Moonberry would grow here.', 'Its sapling goes with it.', 'Plant a sapling']) ok(!src.includes(old), `the superseded wording is gone: "${old}"`)
+ok(!/TODO @lark/.test(readFileSync(new URL('./planter-box-view.tsx', import.meta.url), 'utf8')), 'planter-box-view.tsx carries no TODO @lark (every line there is signed or a plain label)')
+// kept rows: each MAIN is in the build
+const aKept: Record<string, string> = { 'planted toast': 'Planted.', 'set back down': 'its sapling is back in, still growing', 'done readout': 'fully grown',
   'growing readout': 'growing, stage ${s + 1} of ${SAPLING_STAGES}' }
 for (const [k, built] of Object.entries(aKept)) {
-  const m = A.get(k)?.main ?? ''
+  const m = A2.get(k)?.main ?? ''
   ok(!!m && m.replace(/<Sapling> · /, '').replace('N of 4', 'N').toLowerCase() === built.replace('${s + 1} of ${SAPLING_STAGES}', 'N').toLowerCase(), `A "${k}": canon "${m}" matches the built form "${built}"`)
   ok(src.includes(built), `A "${k}": "${built}" in the build`)
 }
