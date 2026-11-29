@@ -61,7 +61,7 @@ try {
       for (let k = 0; k < 12; k++) {
         await new Promise(res => setTimeout(res, 250)); r.root.updateMatrixWorld(true)
         const bob = g?.parent ? g.position.y * g.parent.getWorldScale(sc).y : 0
-        for (const part of ['body', 'aura']) { const m = r.meshes[part]; if (!m) continue; const c = m.geometry.getAttribute('position').count; for (let i = 0; i < c; i += 2) { r.at(part, i, v); if (v.y - bob < low) low = v.y - bob } }
+        for (const part of ['body', 'aura']) { const m = r.meshes[part]; if (!m) continue; const c = m.geometry.getAttribute('position').count; for (let i = 0; i < c; i++) { r.at(part, i, v); if (v.y - bob < low) low = v.y - bob } }
       }
       // M244 sheet 11: a line that CARRIES ITS OWN WATER (spirit-water WATER_FORMS: Tidemere's) stands on her sheet, not on the floor: her
       // plastron rides SHEET_CLEAR glb over it by design (the glide block below asserts that ride), so what meets the floor is the sheet
@@ -85,7 +85,7 @@ try {
         await new Promise(res => setTimeout(res, gap)); r.root.updateMatrixWorld(true); const inv = r.root.matrixWorld.clone().invert(), bones: Record<string, number[]> = {}
         for (const b of r.bones) if (/^b_(leg_[lr]_paw|e0_head|head|lg_(fl|fr|hl|hr)_2)$/.test(b.name)) { const v = b.getWorldPosition(new (b.position.constructor)()).applyMatrix4(inv); bones[b.name] = [v.x, v.y, v.z] }
         let low = 9, blow = 9; const v = new (r.root.position.constructor)()
-        for (const part of ['body', 'aura']) { const m = r.meshes[part]; if (!m) continue; const c = m.geometry.getAttribute('position').count; for (let i = 0; i < c; i += 2) { r.at(part, i, v); v.applyMatrix4(inv); if (v.y < low) low = v.y; if (part === 'body' && v.y < blow) blow = v.y } }
+        for (const part of ['body', 'aura']) { const m = r.meshes[part]; if (!m) continue; const c = m.geometry.getAttribute('position').count; for (let i = 0; i < c; i++) { r.at(part, i, v); v.applyMatrix4(inv); if (v.y < low) low = v.y; if (part === 'body' && v.y < blow) blow = v.y } }
         out.push({ bones, low, blow })
       }
       void T; return { names, out }
