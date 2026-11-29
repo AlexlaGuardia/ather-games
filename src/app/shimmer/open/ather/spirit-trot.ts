@@ -158,7 +158,7 @@ function segDist(a: { x: number; z: number }, b: { x: number; z: number }, k: { 
 /** where the keeper is (world xz; yaw 0 looks down -z) */
 /** M126 s1: `slot` = her place in the formation (shared/follow-formation.ts): where she walks to and, stood there, which way
  *  she faces. No slot = the old ring round the keeper (a call home, the tests' bare keeper). */
-export type FollowTarget = () => { x: number; z: number; yaw: number; slot?: { x: number; z: number; face: number; /** M253: the keeper faces her company: look at the keeper */ look?: boolean; act?: 'sniff' | 'lie'; /** M141 s2: a fetch is never faster than the keeper walks */ vMax?: number } | null
+export type FollowTarget = () => { x: number; z: number; yaw: number; slot?: { x: number; z: number; face: number; /** M253: the keeper faces her company: look at the keeper */ look?: boolean; act?: 'sniff' | 'lie'; /** M271: sit on it at once (the keeper faced her company and stood) */ sit?: boolean; /** M141 s2: a fetch is never faster than the keeper walks */ vMax?: number } | null
   /** M259 s3: a step from `from` to (x, z) that ends inside another follower's body is refused (none = no one to mind) */ crowd?: (from: { x: number; z: number }, x: number, z: number) => boolean }
 
 const TAU = Math.PI * 2
@@ -524,6 +524,7 @@ export function makeTrot(nav: SpiritNav, seed = 1, dials?: Partial<TrotDials>): 
         if (k.slot?.act === 'sniff' && fIdle % 3 < 1.9) sniff = 1
         napping = k.slot?.act === 'lie'
         if (napping) wantSit = 1
+        if (k.slot?.sit) wantSit = 1   // M271: came up to sit in front of the keeper
         // M109 s3: called home and arrived: a moment sat by the keeper, then she is free again
         if (calling && fIdle > 0.8) { calling = false; followTo = callPrev; callPrev = null; if (!followTo) { syncPolar(); go('sit', rand(...D.sitS)) } }
       }

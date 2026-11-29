@@ -33,7 +33,8 @@ export type MemberKind = 'manamal' | 'spirit'
 export type Member = { id: string; kind: MemberKind; r: number; blocked?: Blocked; y?: (x: number, z: number, near?: number) => number | null
   /** M259 s2: her temperament 0 (stays close) .. 1 (roams far and often); none = 0.5 */ temper?: number }
 /** `look` (M253) = the keeper faces her company: stood there she looks AT the keeper (face = toward them, from where she stands) */
-export type Slot = { x: number; z: number; face: number; look?: true; /** M259 s2: her pace cap to it (a wander is a stroll) */ vMax?: number }
+export type Slot = { x: number; z: number; face: number; look?: true; /** M259 s2: her pace cap to it (a wander is a stroll) */ vMax?: number
+  /** M271: she sits on it (the keeper faced her company and stood: they came up and sat in front of her) */ sit?: true }
 export type Layout = 'arc' | 'file'
 /** `side` = which side of the keeper the Mana'mal's arc slot is on (1 right, -1 left) */
 export type Side = 1 | -1
@@ -216,11 +217,44 @@ export function lookAtKeeper(a: Assigned, k: Vec, members: readonly Member[]): A
   return { ...a, slots }
 }
 
+// ── M271 (Alex 11-29): "when the player turns around and faces the spirits 'if' they do this and stand there the spirits should
+// walk up to and sit 2m in front of them". Faced (M253) and stood SIT.after s, each spirit walks up to a spot SIT.r in front of
+// the keeper (her forward as it was when they set off, so a little look about with the camera does not shuffle them), spread on
+// a small arc by body size so no two overlap, never inside her personal space (keeperNeed, M259), and sits there facing her
+// (inside E reach, 4.2 m). They stay sat until she walks or turns away (the M253 facing ends), then the roam takes them back.
+export const SIT = {
+  after: 1.2,    // s faced and stood before they come up
+  r: 2.0,        // m from the keeper, centre to centre
+  gap: 0.25,     // m between two sitting bodies on top of their radii
+  pace: 3.5,     // m/s: the walk up (a trot: from the roam's 5-10 m out she is there in 2-3 s)
+  moved: 0.6,    // m the keeper moves off where they sat round her = she walked on: they get up
+  turn: 35 * Math.PI / 180,   // rad she turns while they sit before they shuffle round in front of her again (a glance about does not)
+} as const
+/** M271: the sit spots in front of anchor `k` for `spirits` (left to right as they stand now, so no two cross on the way up);
+ *  a spot her `blocked` refuses, or one a straight line from the keeper does not reach, is left out (she stays where she is). */
+export function sitSlots(k: Keeper, spirits: readonly Member[], where?: (id: string) => Vec | undefined): Record<string, Slot> {
+  const out: Record<string, Slot> = {}
+  if (!spirits.length) return out
+  const f = forwardOf(k.yaw), rt = rightOf(k.yaw)
+  const R = Math.max(SIT.r, ...spirits.map(m => keeperNeed(m.r) + 0.1))
+  const lat = (m: Member) => { const p = where?.(m.id); return p ? (p.x - k.x) * rt.x + (p.z - k.z) * rt.z : 0 }
+  const sp = [...spirits].sort((a, b) => lat(a) - lat(b))
+  const steps = sp.slice(1).map((m, i) => 2 * Math.asin(Math.min(1, (sp[i].r + m.r + SIT.gap) / (2 * R))))
+  let a = -steps.reduce((s, x) => s + x, 0) / 2   // negative = her left; one spirit sits straight ahead
+  sp.forEach((m, i) => {
+    if (i) a += steps[i - 1]
+    const p = { x: k.x + (f.x * Math.cos(a) + rt.x * Math.sin(a)) * R, z: k.z + (f.z * Math.cos(a) + rt.z * Math.sin(a)) * R }
+    if (m.blocked && (m.blocked(p.x, p.z) || !lineClear(k, p, m.blocked))) return
+    out[m.id] = { ...p, face: headingTo(p, k), look: true, sit: true, vMax: SIT.pace }
+  })
+  return out
+}
+
 // ── the live formation: the lagged facing, walking/stopped, the trail, single file's hold ────────────────────────────
 export type Formation = {
   /** `hold` = the keeper idles: the yaw is the idle camera looking about, so the facing stays as they left it */
   tick: (k: Keeper, dt: number, hold?: boolean) => Assigned
-  state: () => { layout: Layout; lagYaw: number; speed: number; stopped: boolean; trail: number; facing: boolean }
+  state: () => { layout: Layout; lagYaw: number; speed: number; stopped: boolean; trail: number; facing: boolean; /** M271 */ sitting: boolean }
   last: () => Assigned
 }
 /** `o.roam` (M259 s2) = spirits keep their own spots round the keeper (shared/follow-roam.ts) instead of the arc at her heel */
@@ -228,13 +262,14 @@ export function makeFormation(members: () => readonly Member[], where?: (id: str
   const roam: RoamState = new Map(); let clock = 0, dir: Vec | null = null, heldAt = -Infinity
   let lead: string[] = [], side: Side = 1   // the side it last had is kept until that one is refused (no flicker between two)
   let wantYaw = NaN, gone = 0, stood = 0   // s4: the facing they last WALKED with, metres of this walk, s since their last step
+  let facedFor = 0, sitAt: Keeper | null = null, sitting: Record<string, Slot> = {}   // M271: s faced and stood; where she stood when they came up
   let facing = false, lagYaw = NaN, prev: Vec | null = null, speed = 0, still = 0, trail: Vec[] = [], fileLeft = 0, last: Assigned = { layout: 'arc', slots: {} }
   return {
     tick(k, dt, hold = false) {
       dt = Math.max(0, Math.min(0.1, dt))
       const jump = !prev || Math.hypot(k.x - prev.x, k.z - prev.z) > FORM.teleport
       clock += dt
-      if (jump || !Number.isFinite(lagYaw)) { lagYaw = wantYaw = k.yaw; gone = 0; stood = 0; trail = []; speed = 0; still = 0; fileLeft = 0; roam.clear(); dir = null }
+      if (jump || !Number.isFinite(lagYaw)) { lagYaw = wantYaw = k.yaw; gone = 0; stood = 0; trail = []; speed = 0; still = 0; fileLeft = 0; roam.clear(); dir = null; sitAt = null; sitting = {}; facedFor = 0 }
       else {
         const v = dt > 1e-4 ? Math.hypot(k.x - prev!.x, k.z - prev!.z) / dt : speed
         speed += (v - speed) * (1 - Math.exp(-dt * 6))
@@ -280,12 +315,25 @@ export function makeFormation(members: () => readonly Member[], where?: (id: str
       if (facing) a = lookAtKeeper(a, k, spirits)
       // M259 s2: faced, a roaming spirit stops where she stands (her spot moves under her feet) and turns to look, not finishing a wander first
       // (M259 s4: only out of the keeper's personal space; nearer, she goes on to her spot, so she is never parked in her first step)
+      // M271: faced and stood SIT.after s (open ground, the roam's arc) = they come up and sit in front of her, until she walks / turns away
+      // The idle camera looking about (hold) is not her turning away: they stay sat (an idle skit, M126 s2, still takes them first).
+      // Up again, each one's roam spot is where she sat, so the roam's own yield steps her out of a walking keeper's way (M259).
+      if (!hold) facedFor = facing && speed < FORM.moveOn && o.roam && a.layout === 'arc' ? facedFor + dt : 0
+      if (sitAt && !hold && (!facedFor || Math.hypot(k.x - sitAt.x, k.z - sitAt.z) > SIT.moved)) {
+        for (const id in sitting) { const p = where?.(id), sp = roam.get(id), sl = a.slots[id]; if (p && sp) { sp.x = p.x; sp.z = p.z; if (sl) a.slots[id] = { ...sl, x: p.x, z: p.z } } }
+        sitAt = null; sitting = {}
+      }
+      // she turns a good way while they sit (still faced: FACE.leave is 70 deg) = they shuffle round to sit in front of her again
+      if (sitAt && !hold && Math.abs(wrap(k.yaw - sitAt.yaw)) > SIT.turn) { sitAt = { x: sitAt.x, z: sitAt.z, yaw: k.yaw }; sitting = sitSlots(sitAt, spirits.filter(m => sitting[m.id]), where) }
+      if (!sitAt && facedFor >= SIT.after) { sitAt = { x: k.x, z: k.z, yaw: k.yaw }; sitting = sitSlots(sitAt, spirits, where) }
+      if (sitAt && o.roam && a.layout === 'arc') for (const id in sitting) if (a.slots[id]) a.slots[id] = sitting[id]
       if (facing && o.roam && a.layout === 'arc') for (const m of spirits) { const p = where?.(m.id), sp = roam.get(m.id), sl = a.slots[m.id]
+        if (sitting[m.id]) continue   // M271: sat in front of her (her roam spot moves to where she sat when she gets up)
         if (p && sp && sl && Math.hypot(p.x - k.x, p.z - k.z) >= ROAM.inR + m.r && !m.blocked?.(p.x, p.z)) { sp.x = p.x; sp.z = p.z; a.slots[m.id] = { ...sl, x: p.x, z: p.z } } }
       last = a
       return a
     },
-    state: () => ({ layout: last.layout, lagYaw, speed, stopped: still > FORM.stopAfter, trail: trail.length, facing }),
+    state: () => ({ layout: last.layout, lagYaw, speed, stopped: still > FORM.stopAfter, trail: trail.length, facing, sitting: !!sitAt }),
     last: () => last,
   }
 }

@@ -161,7 +161,11 @@ for (let run = 0; run < 6; run++) for (const fps of [4, 5, 8, 30]) for (const ta
   }
   // they gather and stand on their spots (the check stands 6 s first): a keeper's very first 1 m jump onto a spirit still on her
   // way past her (nothing could have told her the keeper would set off) is not what this measures
-  for (let t = 0; t < 8 || (t < 30 && ms.some(m => { const sl = F.last().slots[m.id], q = pos.get(m.id)!; return !sl || dist(q, sl) > 0.15 })); t += dt) frame()
+  // M271: she stands with her BACK to them (the middle of where they stand), so they stand on their roam spots: faced and stood, they
+  // would come and sit 2 m in front of her by design (Alex 11-29), and walking off through the sitters is face-sit.test's case
+  const back = () => { const c = ms.map(m => pos.get(m.id)!).reduce((a, p) => ({ x: a.x + p.x / ms.length, z: a.z + p.z / ms.length }), { x: 0, z: 0 }); k.yaw = Math.atan2(c.x - k.x, c.z - k.z) }
+  for (let t = 0; t < 8 || (t < 30 && ms.some(m => { const sl = F.last().slots[m.id], q = pos.get(m.id)!; return !sl || dist(q, sl) > 0.15 })); t += dt) { back(); frame() }
+  ok(!F.state().sitting, `run ${run} fps ${fps}: stood with her back to them, nobody came to sit`)
   const p0 = pos.get(target)!, dx = p0.x - k.x, dz = p0.z - k.z, n = Math.hypot(dx, dz) || 1, ux = dx / n, uz = dz / n
   // from where she stands, the keeper turns and walks 25 m straight through the spot this spirit is sat on
   k.yaw = Math.atan2(-ux, -uz)
