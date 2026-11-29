@@ -29,6 +29,7 @@ import { startCrumble } from './champ-crumble'
 import { InfectMask, CrumbleWrap, CrumbleBits, infectionProbe } from './champ-crumble-view'   // M252
 import { WAKE_R, STRAY_R, type WildsNode } from './nodes'
 import { playShot, playEmpty, playReload } from '../shared/gun-sound'
+import { HF, HitFeelLayer, flashMesh } from '../shared/hit-feel-fx'   // BETA M291 hit feel
 import { play as sfx } from '../shared/sfx'   // M36 batch 2: Hollow sounds (proposed = silent until Alex's yay)
 import { setAmmoFeed } from '../shared/morel'
 import { openNet, openPeers } from '../shared/open-mp'
@@ -149,9 +150,10 @@ function SproutBody({ c, id, kind, world }: { c: React.MutableRefObject<Combat>;
     s.tell += (Math.max(0, Math.min(1, tellTo)) - s.tell) * (tellTo > s.tell ? 1 : e)   // the gather is read straight off the sim; the let-go eases
     s.fall += ((h.state === 'lunge' ? 1 : 0) - s.fall) * e
     s.walk += ((h.state === 'chase' ? 1 : h.state === 'wander' ? 0.45 : 0) - s.walk) * e
-    poseSprout(S, { t: clock.elapsedTime + id * 1.3, tell: s.tell, fall: s.fall, walk: s.walk, knock: Math.min(1, h.hitFlash * 8) }, mats)
+    poseSprout(S, { t: HF.poseTime(id, clock.elapsedTime) + id * 1.3, tell: s.tell, fall: s.fall, walk: s.walk, knock: Math.min(1, h.hitFlash * 8) }, mats)
     for (let i = 0; i < mats.length; i++) M.setMatrixAt(i, mats[i])
     M.instanceMatrix.needsUpdate = true
+    flashMesh(M, mat, id)   // M291
     if (puddle.current) { const tint = fxTint(h); puddle.current.color.set(tint ?? PUDDLE); puddle.current.opacity = tint ? 0.85 : 0.55 }
   })
   return (
@@ -192,7 +194,8 @@ function WalkerBody({ c, id, world }: { c: React.MutableRefObject<Combat>; id: n
     s.tell += (Math.max(0, Math.min(1, tellTo)) - s.tell) * (tellTo > s.tell ? 1 : e)   // the gather is read straight off the sim; the let-go eases
     s.fall += ((h.state === 'lunge' ? 1 : 0) - s.fall) * e
     s.walk += ((h.state === 'chase' ? 1 : h.state === 'wander' ? 0.45 : 0) - s.walk) * e
-    poseWalker(W.bones, { t: clock.elapsedTime + id * 1.3, tell: s.tell, fall: s.fall, walk: s.walk, knock: Math.min(1, h.hitFlash * 8) })
+    poseWalker(W.bones, { t: HF.poseTime(id, clock.elapsedTime) + id * 1.3, tell: s.tell, fall: s.fall, walk: s.walk, knock: Math.min(1, h.hitFlash * 8) })
+    flashMesh(W.mesh, mat, id)   // M291
     WALKER_SEEN.set(id, { mesh: W.mesh, tell: s.tell, fall: s.fall, drawn: ++s.drawn })
     if (puddle.current) { const tint = fxTint(h); puddle.current.color.set(tint ?? SPILL_TONE); puddle.current.opacity = 0.85 }
   })
@@ -235,6 +238,7 @@ function FlitBody({ c, id, world }: { c: React.MutableRefObject<Combat>; id: num
     poseFlit(P, mats)
     for (let i = 0; i < mats.length; i++) M.setMatrixAt(i, mats[i])
     M.instanceMatrix.needsUpdate = true
+    flashMesh(M, mat, id)   // M291
     FLIT_SEEN.set(id, { im: M, pose: P, state: h.state, drawn: ++s.drawn })
   })
   return (
@@ -610,6 +614,7 @@ export function CombatLayer({ T, locked, frozen, active, safe, onEvents, onHud, 
   const goopWorld = useRef<GoopWorld>({ groundAt: groundAt ?? (() => GRASS), nodes })
   goopWorld.current = { groundAt: groundAt ?? (() => GRASS), nodes }
   const lastAt = useRef(new Map<number, { x: number; y: number; z: number }>())
+  const lastHp = useRef(new Map<number, number>())   // M291: a hit's damage number = the hp it took (no sim number is read or changed)
   const lastState = useRef(new Map<number, string>())   // M36: the windup's EDGE (a tell sounds once, as the gather starts)
   const dispersals = useRef<Dispersal[]>([])
   const held = useRef(false)   // M33: the left button really down (trigger is cleared per shot on a semi-auto)
@@ -693,6 +698,7 @@ export function CombatLayer({ T, locked, frozen, active, safe, onEvents, onHud, 
 
   useFrame((_, rawDt) => {
     const C = c.current
+    HF.now = _.clock.elapsedTime   // M291: the hit-feel clock = the pose clock
     C.mana = mana
     // M176: the guns not in hand, in every zone (real time: the dial is seconds, not frames). Off the Wilds nothing else steps a
     // reload or tells the page about one.
@@ -864,6 +870,11 @@ export function CombatLayer({ T, locked, frozen, active, safe, onEvents, onHud, 
       for (const e of C.events) {
         if (e.kind === 'hurt' || e.kind === 'hit') noteCombat()   // M91: no idle camera / napping follower mid-fight
         if (e.kind === 'hurt') hud.current.hurtAt = now; if (e.kind === 'hit') hud.current.hitAt = now
+        if (e.kind === 'hurt') HF.take(e.amount)   // M291: the lighter side (no hit-stop on the keeper)
+        if (e.kind === 'hit') { const L = lastAt.current.get(e.id), h = C.hollows.find(k => k.id === e.id), hp = h ? Math.max(0, h.hp) : 0   // M291 hit feel
+          if (L) { HF.give(e.id, L.x, L.y + (h?.kind === 'floater' ? 0.3 : 0.9), L.z, Math.max(0, (lastHp.current.get(e.id) ?? hp) - hp), e.killed, e.head); lastHp.current.set(e.id, hp)
+            if (h && !C.remote && !e.killed && HF.on) h.hold = Math.max(h.hold ?? 0, HF.f.stopMs / 1000) }
+          if (e.killed) HF.forget(e.id) }
         if (e.kind === 'impact' && e.by === 'spit') fx.current.push({ kind: 'area', x: e.x, y: e.y - 0.08, z: e.z, r: 0.45, hit: 0, at: now, from: { x: e.x, y: e.y, z: e.z }, colour: '#9a9aa2' })   // M117 s3: a spit splashes on the wall (placeholder look)
         if (e.kind === 'splash') fx.current.push({ kind: 'area', x: e.x, y: e.y + 0.04, z: e.z, r: FLOATER.splashR, hit: 0, at: now, from: { x: e.x, y: e.y, z: e.z }, colour: '#9a9aa2' })   // M120: a floater's shot splashes where it lands (placeholder look, the wall ring's)
         if (e.kind === 'skin') sfx('mana-skin-tick')   // M59: a soft glassy tick per absorbed blow (proposed = silent until Alex's yay)
@@ -884,6 +895,7 @@ export function CombatLayer({ T, locked, frozen, active, safe, onEvents, onHud, 
     }
     // M34: where each Hollow last stood (the sim drops a dead one at once; its dispersal plays from here)
     lastAt.current.clear(); for (const h of C.hollows) lastAt.current.set(h.id, { x: h.x, y: h.y, z: h.z })
+    lastHp.current.clear(); for (const h of C.hollows) lastHp.current.set(h.id, h.hp)   // M291
     // M36: a Hollow's tell sounds once, on the edge into its windup (shambler) / charge (floater); guests read the host's states too
     { const was = lastState.current, now = new Map<number, string>()
       for (const h of C.hollows) { now.set(h.id, h.state); if ((h.state === 'windup' || h.state === 'charge') && was.get(h.id) !== h.state) sfx('hollow-windup', { at: { x: h.x, y: h.y + 0.8, z: h.z } }) }
@@ -939,6 +951,7 @@ export function CombatLayer({ T, locked, frozen, active, safe, onEvents, onHud, 
       <CrumbleBits c={c} />
       <ChampionBody c={c} />
       <CastFlash fx={fx} />
+      <HitFeelLayer />{/* M291 */}
       <FieldDiscs c={c} />
       <DecoyPillar c={c} />
       {channel && <ChannelBeam channel={channel} T={T} />}

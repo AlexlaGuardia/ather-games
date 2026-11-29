@@ -43,6 +43,8 @@ export interface Hollow {
   lx: number; lz: number                 // lunge direction
   hitFlash: number
   hitThisLunge: boolean
+  /** BETA M291 hit feel: seconds this Hollow's sim holds still (a landed hit's hit-stop; set by the layer, feel only) */
+  hold?: number
   /** cast statuses on this body, seconds left each (combat-casts.ts lays them; stepCombat honours and counts them down) */
   fx?: Partial<Record<HollowFx, number>>
   /** M117 s3: which way round a structure it committed to (obstacles.ts steer) */
@@ -722,6 +724,7 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
     h.hitFlash = Math.max(0, h.hitFlash - dt); h.t -= dt
     if (h.crumble !== undefined && !c.remote) continue   // M252: crumbling with its champion's ground (stepCrumbles)
     if (c.remote) { easeRemote(h, dt); h.y = T.heightAt(h.x, h.z) + (h.kind === 'floater' ? FLOATER.hover : 0); continue }   // M28: the host's word
+    if (h.hold) { h.hold = Math.max(0, h.hold - dt); continue }   // M291: hit-stop (a 30-60 ms hold; the keeper is never held)
     if (h.fx) {
       for (const key in h.fx) { const kk = key as HollowFx; h.fx[kk] = Math.max(0, (h.fx[kk] ?? 0) - dt) }
       if (fxOn(h, 'burning')) h.hp -= FX.burnDps * dt
