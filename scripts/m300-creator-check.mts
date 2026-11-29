@@ -71,6 +71,9 @@ for (const r of WANT) {
   const after = await shot(p)
   ok((await pressed(p, r)) === picks[r] && before !== after && !!after, `2. ${r}: the pick lands and the keeper changes (${before.slice(0, 6)} -> ${after.slice(0, 6)})`)
 }
+// M300 s2: scarves universal: with Gender Female picked, the Scarf row still offers the SAME six (one list)
+const scarfFem = await p.evaluate(() => [...document.querySelectorAll('[data-creator-row="scarf"] > div:not([data-creator-colour]) > [data-opt]')].map(e => (e.textContent ?? '').trim()))
+ok((await pressed(p, 'gender')) === 1 && JSON.stringify(scarfFem) === JSON.stringify(scarfNames), `2. scarves universal: Female sees the same six scarves (${scarfFem.join(' / ')})`)
 const cBefore = await shot(p)
 await p.evaluate(() => (document.querySelector('[data-creator-colour="skin"] [data-opt="4"]') as HTMLElement | null)?.click()); await sleep(900)
 ok(cBefore !== await shot(p), '2. a colour (skin) still changes the keeper')
