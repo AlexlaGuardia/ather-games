@@ -110,7 +110,9 @@ try {
   const st = await H<{ carried: number; trips: number }>('state()'), bag1 = await logs()
   const st0 = await p.evaluate(() => (window as any).__ather.state()), near = (await lootOf(p)).some(d => Math.hypot(d.x - st0.px, d.z - st0.pz) <= 2)
   ok(seenWorking && drawnOut, 'B: she came up and set to work (drawn)')
-  ok(maxHeld > 1 && maxHeld <= 5, `B: she carries up to 5 at a time (max ${maxHeld})`)
+  // her arms fill and empty between two slow polls: read her own half-second trace and the per-trip average too (the cap of 5 is the unit test's)
+  const trH = await H<{ held: number }[]>('trace()'), perTrip = st.trips ? st.carried / st.trips : 0, armful = Math.max(maxHeld, ...trH.map(r => r.held), perTrip)
+  ok(armful > 1 && armful <= 5 && Math.max(maxHeld, ...trH.map(r => r.held)) <= 5, `B: she carries up to 5 at a time (polled ${maxHeld}, trace ${Math.max(0, ...trH.map(r => r.held))}, ${perTrip.toFixed(1)} a trip)`)
   ok(st.carried >= Math.min(5, ground0) && bag1 > bag0, `B: logs in the bag ${bag0} -> ${bag1} (she carried ${st.carried} in ${st.trips} trips; ${ground0} lay)`)
   ok(!near, 'B: the keeper never walked up to a drop (none within her 2 m pull)')
   // the 6th prune with her near: the bonus
