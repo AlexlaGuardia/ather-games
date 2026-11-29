@@ -340,6 +340,12 @@ Steps (one worker each, in order; each keeps `beta-m7-saves` green):
 - **Never waits on Alex:** a 🔒 row goes to the queue and the next row is taken. A row that fails twice is ⛔ blocked.
 - **Rules:** only rows on this list. No new systems, no lore, nothing public. Canon gate + tests before every build.
 
+## Night shift queue 11-29 (hub 22:2x, Alex to bed; lanes take the top unstruck line; looks ship + a before/after sheet in Alex's queue, any veto reverts; 3 lanes max, box memory)
+1. assets-lepnix-bodies (in flight, ba0f7e12 built) -> prod check -> Lepnix art-vs-prod sheet to Alex's queue (stays owner until he passes it, with Tidari)
+2. PROP-STRIP PASS (Inbox 11-28 22:07): every awakened model loses baked ground props (splash rings, water crowns, cloud puffs, ledges, drips/puddles); keep body + attached aura. TWO model lanes (sprites + assets), split by line so files never overlap, one line per agent: per line = audit which forms carry a prop, strip, re-rig if needed, m244-awakened-check + m224-gallery-check on prod (owner + public), before/after sheet. Hover-vs-stand (Tidarok/Tidareth) NOT decided here: leave as is.
+3. play lane: prod check suite rotation (WORK chore 1); stale check -> fix the check, real regression -> blocked + Alex.
+4. WAITS FOR ALEX (do not build): course editor direction (Inbox 11-29 19:29), Vulnara notes, gun bench picks, Twins 6% rule, Tidari/Lepnix public.
+
 ## Night shift queue 11-28 -> 11-29 (Alex 22:5x: night shift; lanes take the top unstruck line; looks ship owner-preview + Alex's queue, nothing waits on him; drop to 3 lanes if the box sheds)
 1. Awakened lines, art locked, owner preview: ~~Hovari #141-144 Tidari~~ ✅ 91e9eb17 (sheet 24, #167-170) -> ~~Noctyx #153-156~~ ✅ bd9fd93f (sheet 25, gallery #159-162) -> ~~#157-160 Noctix~~ ✅ 9fb5825f+07f47fda (sheet 26) -> ~~Lumebear~~ ✅ 626a3738 (sheet 27, gallery #171-174) -> ~~Aurlotl~~ ✅ 9ab8acb7 (sheet 28, gallery #175-178) -> ~~Lepnix~~ ✅ 16b52117 (sheet 29, gallery #179-182; re-shape on the live foal rig, Maraya rears) -> ~~Leparc~~ ✅ ac871e01 (sheet 30, gallery #183-186; three stand up, Leparceth hovers) (Magii #19149)
 2. ~~M161 s2b settlement change travels~~ ✅ 41353be5 -> M161 gaps stay for Alex (+ shared infection shows only once M128 switch is on)
