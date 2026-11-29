@@ -16,7 +16,7 @@ import { collect, lootOf } from './lib/loot.mts'
 import { dismissStartCard } from './lib/start-card.mts'
 import { EDGE } from '../src/app/shimmer/open/ather/edges'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m135-tensacia-check'), N = Number(flag('--n', '20'))
+const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m135-tensacia-check'), N = Number(flag('--n', '20')), MIN_N = 10
 mkdirSync(out, { recursive: true })
 const KEY = process.env.OWNER_KEY || (existsSync('.env') ? /OWNER_KEY=(.+)/.exec(readFileSync('.env', 'utf8'))?.[1]?.trim() : undefined)
 let fails = 0
@@ -112,8 +112,10 @@ try {
   const prompt = (await (async () => { await aimed(nodes[0]); return saw(/prune the Tensacia \(\d+ mana\)/i) })())
   ok(/\(42 mana\)/.test(prompt), `3. a placed Tensacia is aimed, and with the edge it asks its own 42 mana ("${prompt}")`)
   await kp.screenshot({ path: `${out}/b-keeper-tensacia.png` }).catch(() => {})
-  let worked = 0, logsTotal = 0, greens = 0, withG = 0
+  let worked = 0, logsTotal = 0, greens = 0, withG = 0, tried = 0
   for (const n of nodes) {
+    if (tried >= MIN_N && withG >= 1) break   // enough nodes AND the fruit seen: stop (a run is ~1 min a node on a shared edesk)
+    tried++
     if (!(await aimed(n))) { console.log(`   ${n.id}: not under the crosshair`); continue }
     await A('setMana', 100); const l0 = await count('tensacia_log'), g0 = await count('greenscale')
     await A('prune')
@@ -126,12 +128,14 @@ try {
     console.log(`   ${n.id}: +${dl} Tensacia logs, +${dg} Greenscale (lying first: ${lying.map(d => `${d.item}x${d.n}`).join(' ')})`)
     if (worked === 1) await kp.screenshot({ path: `${out}/c-keeper-yield.png` }).catch(() => {})
   }
-  ok(worked === N && logsTotal >= 2 * N && logsTotal <= 4 * N, `4. all ${N} worked to the end with the edged pruner: ${logsTotal} Tensacia logs (2-4 each)`)
+  ok(tried >= MIN_N && worked === tried && logsTotal >= 2 * tried && logsTotal <= 4 * tried, `4. all ${tried} worked to the end with the edged pruner: ${logsTotal} Tensacia logs (2-4 each)`)
   // Greenscale is 30% a node (forestry.ts GREENSCALE_CHANCE; the roll itself is pinned by tree-ladder.test.ts over 4000 seeded prunes).
-  // P(a live run sees none) = 0.7^N: N=10 is 2.8% (a false red 1 run in 36, seen twice on 11-29), N=20 is 0.08% (<0.1%).
-  // P(every node drops one) = 0.3^N, ~3e-11 at 20. So N stays >= 20 and the assert keeps both sides.
-  ok(N >= 20, `4. N=${N} nodes keeps the false-red odds of "Greenscale SOMETIMES" under 0.1% (0.7^${N} = ${(0.7 ** N * 100).toFixed(3)}%)`)
-  ok(withG >= 1 && withG < N, `4. Greenscale SOMETIMES: ${withG} of ${N} nodes dropped one (${greens} in all)`)
+  // The run works nodes until >= MIN_N are done AND one dropped a Greenscale, with a pool of N. P(no Greenscale in the first 10) = 0.7^10
+  // = 2.8% (a false red 1 run in 36; seen twice on 11-29), so the run goes on to the pool's end: P(none in all N=20) = 0.7^20 = 0.08%
+  // (<0.1%). The usual run stops near node 10-12 (P(green by then) = 97%), so it costs the same as before. "Sometimes" keeps its other
+  // side: P(every worked node drops one) = 0.3^10 = 6e-6.
+  ok(N >= 20 && MIN_N >= 10, `4. pool N=${N}, floor ${MIN_N}: false-red odds of "Greenscale SOMETIMES" are 0.7^${N} = ${(0.7 ** N * 100).toFixed(3)}%`)
+  ok(withG >= 1 && withG < tried, `4. Greenscale SOMETIMES: ${withG} of ${tried} nodes dropped one (${greens} in all)`)
   const tf = (await bag()).map(s => `${s.id}x${s.n}`).join(' ')
   console.log(`   bag: ${tf}`)
   // 5. edge off (stated): one rung short = 300, slow, still workable
