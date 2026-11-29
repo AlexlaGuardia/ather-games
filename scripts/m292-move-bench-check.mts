@@ -127,9 +127,12 @@ try {
     await shot('b-scrubbed')
     // a generated slider, live
     const scrubLow = await scrubTo(0.05)
-    ok(await setInput('[data-knob="count"]', String(COUNT)), 'count slider found (generated from FX_PARAMS)')
+    // s2 fix: the saved entry may already hold COUNT (the s1 proof save), so drive it to a DIFFERENT count first, then back to COUNT
+    const ALT = COUNT === 80 ? 120 : 80
+    ok(await setInput('[data-knob="count"]', String(ALT)), 'count slider found (generated from FX_PARAMS)')
     await sleep(700); const after = await mb()
-    ok(after?.count === COUNT && (after?.live ?? 0) !== (scrubLow?.live ?? -1), `slider drives the effect live: count ${after?.count}, live ${scrubLow?.live} -> ${after?.live} at the same moment`)
+    ok(after?.count === ALT && (after?.live ?? 0) !== (scrubLow?.live ?? -1), `slider drives the effect live: count ${after?.count}, live ${scrubLow?.live} -> ${after?.live} at the same moment`)
+    await setInput('[data-knob="count"]', String(COUNT)); await sleep(400)
     const knobs = await P.evaluate(() => document.querySelectorAll('[data-sliders] input[type=range]').length)
     ok(knobs >= 20, `${knobs} generated sliders`)
     await shot('c-tuned')
