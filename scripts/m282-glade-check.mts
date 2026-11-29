@@ -41,7 +41,7 @@ const tapText = async (p: Page, re: RegExp) => {
 try {
   const p: Page = await (await br.createBrowserContext()).newPage()
   await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 })
-  p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
+  p.on('pageerror', e => { errs.push(String(e).slice(0, 200)); console.log('PAGEERROR', String((e as Error).stack ?? e).slice(0, 900)) })
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   const A = (fn: string, ...args: unknown[]) => p.evaluate((f: string, a: unknown[]) => (window as any).__ather?.[f]?.(...a), fn, args)
   const bubble = () => p.evaluate(() => { const b = document.querySelector('[data-talk-bubble]'); if (!b) return null; const sc = b.querySelector('[data-talk-scene]')?.textContent ?? ''; return (b.firstElementChild?.textContent ?? '').slice(sc.length) }) as Promise<string | null>

@@ -212,7 +212,8 @@ const ARROW_CSS = '@keyframes first-arrow-up{0%,100%{transform:translateY(0)}50%
   + '@media (prefers-reduced-motion: reduce){.first-arrow-up,.first-arrow-down{animation:none}}'
 function FirstArrow({ entries, sel, show, phone }: { entries: readonly (HotbarEntry | null)[]; sel: number; show: boolean; phone: boolean }) {
   const pin = usePinnedArrow()   // M282 s2: a talk line naming the slot shows it over the talk box
-  const id = pin ?? current(useArrows())
+  const arrows = useArrows()   // ★ called every render: `pin ?? current(useArrows())` skipped the hook when pinned (hook order crash)
+  const id = pin ?? current(arrows)
   const slot = id ? slotOf(ARROWS[id], entries) : null
   const [rect, setRect] = useState<{ x: number; top: number; bottom: number; vh: number } | null>(null)
   useEffect(() => {
