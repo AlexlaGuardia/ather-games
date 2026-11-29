@@ -13,13 +13,8 @@ export type ManamalModelSpec = { url: string; icon: string; /** world height, m 
 /** false = OWNER PREVIEW (only the owner's companion draws the model; everyone else keeps the glow) */
 export const MANAMAL_PUBLIC = false
 
-/** M274 (11-29): a canon-ruled Mana'mal BUILT before its roster row exists in companion.ts (the 11-29 roster ruling, Magii #19741/#19745,
- *  is wired by M273). The roster lane moves it into CompanionId and drops it here. Canon names. */
-export type PendingManamalId = 'wakepup'
-export const PENDING_MANAMAL_NAMES: Readonly<Record<PendingManamalId, string>> = { wakepup: 'Wakepup' }
-export const isPendingManamal = (id: string): id is PendingManamalId => id in PENDING_MANAMAL_NAMES
-/** a built Mana'mal: a companion, a dev Legendary (dev-legendaries.ts: owner-only, in no roster), or one pending its roster row */
-export type ManamalModelId = CompanionId | DevLegendaryId | PendingManamalId
+/** a built Mana'mal: a companion, or a dev Legendary (dev-legendaries.ts: owner-only, in no roster) */
+export type ManamalModelId = CompanionId | DevLegendaryId
 export const MANAMAL_MODELS: Partial<Record<ManamalModelId, ManamalModelSpec>> = {
   // a young fawn, small: 0.60 m to the antler tips (about a third of a keeper), 0.42 m nose to tail
   drifthorn: { url: '/open/manamals/drifthorn-rigged.glb', icon: '/open/manamals/drifthorn-icon.png', h: 0.6, walkV: 0.5, runV: 2.4, emissive: '#ffb45a', emissiveI: 0.1 },
