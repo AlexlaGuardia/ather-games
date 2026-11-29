@@ -14,6 +14,7 @@ import { useEffect, useState } from 'react'
 import * as THREE from 'three'
 import { CHECK_PREFIX, applyFit, applyOffsets, applyXf, buildPiece, fitOf, parseSculpts, shoeToFoot, xfOf, type SavedPiece, type SculptKey, type SculptPiece } from './sculpt'
 import { TORSO_R } from './keeper-bodies'
+import { fromStored, parseBaked, srcOf, type BakeMesh } from './sculpt-bake'
 
 export const WEAR_KEY = 'open:sculpt-wear.v1'
 const WEAR_EVENT = 'ather:sculpt-wear'
@@ -26,7 +27,9 @@ export function writeWear(on: boolean) {
 }
 
 /** the geometries a keeper wears: unit-torso space (the keeper's torso put() scales them by the dials) */
-export type SculptWear = Partial<Record<SculptPiece, THREE.BufferGeometry>> & { torso: THREE.BufferGeometry }
+export type SculptWear = Partial<Record<SculptPiece, THREE.BufferGeometry>> & { torso: THREE.BufferGeometry
+  /** M302: the FAR set (worn beyond sculpt-bake.ts FAR_M) and which pieces are baked (absent = all dense) */
+  far?: SculptWear; baked?: SculptPiece[] }
 
 /** saved offsets -> fitted geometries (null = no saved torso: nothing to wear). Pure apart from three: the unit test builds it.
  *  `prefix` = CHECK_PREFIX reads the checks' zz-check-<piece> saves instead (the ?sculptcheck=1 path). */
@@ -63,13 +66,50 @@ export function wearFrom(raw: unknown, prefix = ''): SculptWear | null {
   return out
 }
 
+/** BETA M302: the BAKED wear: each piece with a current bake (its src = the dense save's fingerprint) wears the baked NEAR mesh, and
+ *  the far set wears the baked FAR mesh; a piece without one (or re-sculpted since its bake) stays dense in both. null = the bake
+ *  toggle is off or nothing is baked (the dense wear stands). The baked meshes are in the piece's LOCAL space: the same transform +
+ *  torso fit as the dense piece apply, so they sit exactly where the dense ones do. */
+export function wearBaked(raw: unknown, bakedRaw: unknown, prefix = ''): SculptWear | null {
+  const bk = parseBaked(bakedRaw), dense = wearFrom(raw, prefix)
+  if (!bk.use || !dense) return null
+  const parsed = parseSculpts(raw)
+  const t = parsed[`${prefix}torso` as SculptKey]!
+  const fit = fitOf(applyOffsets(buildPiece('torso').pos, t.offsets), TORSO_R)
+  const near: SculptWear = { ...dense }, far: SculptWear = { ...dense }, baked: SculptPiece[] = []
+  const geo = (pc: SculptPiece, m: BakeMesh, s: SavedPiece, lod: string) => {
+    const g = new THREE.BufferGeometry()
+    const placed = pc === 'torso' ? m.pos : applyXf(m.pos, xfOf(pc, s))
+    g.setAttribute('position', new THREE.BufferAttribute(applyFit(placed, fit), 3))
+    g.setIndex(new THREE.BufferAttribute(m.index, 1))
+    g.computeVertexNormals(); g.computeBoundingSphere()
+    g.name = `baked-${lod}-${pc}`
+    return g
+  }
+  for (const pc of ['torso', 'scarf', 'belt'] as const) {
+    const key = `${prefix}${pc}`, s = parsed[key as SculptKey], b = bk.pieces[key]
+    if (!s || !b || b.src !== srcOf(s)) continue
+    near[pc] = geo(pc, fromStored(b.near), s, 'near'); far[pc] = geo(pc, fromStored(b.far), s, 'far'); baked.push(pc)
+  }
+  if (!baked.length) return null
+  far.baked = baked
+  return { ...near, far, baked }
+}
+
 const checkMode = () => { try { return new URLSearchParams(window.location.search).get('sculptcheck') === '1' } catch { return false } }
 let cache: Promise<SculptWear | null> | null = null
 function loadWear(): Promise<SculptWear | null> {
   cache ??= fetch('/api/owner', { cache: 'no-store' })
     .then(r => (r.ok ? r.json() : { owner: false }) as Promise<{ owner?: boolean }>)
-    .then(o => o.owner ? fetch('/shimmer/save-sculpt', { cache: 'no-store' }).then(r => r.ok ? r.json() : null) : null)
-    .then(j => (j ? wearFrom(j.sculpts, checkMode() ? CHECK_PREFIX : '') : null))
+    .then(o => o.owner ? Promise.all([
+      fetch('/shimmer/save-sculpt', { cache: 'no-store' }).then(r => r.ok ? r.json() : null),
+      fetch('/shimmer/save-sculpt-baked', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null),   // M302
+    ]) : [null, null])
+    .then(([j, bj]) => {
+      if (!j) return null
+      const pre = checkMode() ? CHECK_PREFIX : ''
+      return (bj && wearBaked(j.sculpts, bj.baked, pre)) || wearFrom(j.sculpts, pre)
+    })
     .catch(() => { cache = null; return null })
   return cache
 }

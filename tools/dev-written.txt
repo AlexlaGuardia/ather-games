@@ -13,6 +13,7 @@ data     src/app/shimmer/save-anim/route.ts             src/app/shimmer/open/sha
 data     src/app/shimmer/save-shimmers/route.ts         src/app/shimmer/open/shared/shimmers.json
 data     src/app/shimmer/save-manamal-sizes/route.ts    src/app/shimmer/open/shared/manamal-sizes.json
 data     src/app/shimmer/save-sculpt/route.ts           src/app/shimmer/open/shared/sculpts.json
+data     src/app/shimmer/save-sculpt-baked/route.ts    src/app/shimmer/open/shared/sculpts-baked.json
 data     src/app/shimmer/save-moves/route.ts            src/app/shimmer/open/shared/move-fx.json
 data     src/app/shimmer/save-moglin-dials/route.ts     src/app/shimmer/open/shared/moglin-dials.json
 runtime  src/app/shimmer/save-anim/route.ts             public/   # M296: only READS the glb list (public/open/{spirits,manamals})
