@@ -65,7 +65,7 @@ try {
     console.log(`  GAUGE cove 1280: ${ways.join(' | ')}  WORST ${worst.calls}c/${Math.round(worst.tris / 1000)}k @${worst.yaw}`)
   }
   const shot = flag('--shot', ''); if (shot) {
-    await A('tp', B.x + 24, B.z - 10, 0); await sleep(3000)
+    await A('tp', B.x + 24, B.z - 6, Math.PI); await sleep(4000)   // yaw pi faces +z: the cove
     await p.screenshot({ path: shot as `${string}.jpg`, type: 'jpeg', quality: 82 }) }
   ok(errs.length === 0, `0 page errors (${errs.length}) ${errs.slice(0, 3).join(' | ')}`)
   console.log(`  (read only: ${blocked} writes aborted in the browser)`)
