@@ -30,6 +30,7 @@ import { DIALS, DEFAULT_PROPORTIONS, MODELS, MODEL_LABEL, parseFile, type DialKe
 import { DollVsRayman } from './doll-vs-rayman'
 import { EYE_STAND } from '../../open/shared/locomotion'
 import { benchKeeper, type BenchLook } from './bench-looks'
+import { SculptBench } from './sculpt-bench'
 
 const chip: React.CSSProperties = { background: '#211f2b', border: '1px solid #38344a', color: '#ddd6ea', padding: '5px 10px', borderRadius: 4, fontSize: 11, cursor: 'pointer' }
 const BACKDROPS = [
@@ -125,6 +126,9 @@ function ProportionsBench() {
   const [picks, setPicks] = useState<Look>(() => ({ ...DEFAULT_LOOK, eyes: 2 }))
   const [bd, setBd] = useState(BACKDROPS[0])
   const [status, setStatus] = useState('loading the saved file...')
+  // M301: the sculpt bench (a full-screen view over this one; ?sculpt=1 opens it at load)
+  const [sculpt, setSculpt] = useState(false)
+  useEffect(() => setSculpt(new URLSearchParams(window.location.search).get('sculpt') === '1'), [])
 
   useEffect(() => {
     fetch('/shimmer/save-keeper-proportions', { cache: 'no-store' }).then(r => r.json())
@@ -247,6 +251,12 @@ function ProportionsBench() {
           {CREATOR_ROWS.map(optRow)}
           {CREATOR_COLOURS.map(c => swatches(c.key, c.label))}
         </div>
+        {/* M301 (Alex 11-29): sculpt a body piece from a pill on an enlarged view; s1 = the torso */}
+        <h2 className="gx-label" style={{ fontSize: 10, letterSpacing: '0.14em', color: '#7f7a8c', margin: '10px 0 2px' }}>SCULPT BENCH</h2>
+        <div style={{ display: 'flex', gap: 6, alignItems: 'center', padding: '3px 0' }}>
+          <button data-act="sculpt" onClick={() => setSculpt(true)} style={chip}>Sculpt the torso</button>
+          <span style={{ fontSize: 10, color: '#6f6a7c' }}>push, pull, smooth, flatten a pill</span>
+        </div>
         {/* M225 (Alex 11-27 "tune the eyes and hair so they fit nicely"): the head, face + hair dials together, then the body */}
         <h2 className="gx-label" style={{ fontSize: 10, letterSpacing: '0.14em', color: '#7f7a8c', margin: '10px 0 2px' }}>HEAD, FACE + HAIR</h2>
         {FACE_KEYS.map(k => row(DIALS.find(d => d.key === k)!))}
@@ -259,6 +269,7 @@ function ProportionsBench() {
           torso floats above them. A save is in the game at the next deploy.
         </p>
       </aside>
+      {sculpt && <SculptBench onClose={() => setSculpt(false)} />}
     </div>
   )
 }
