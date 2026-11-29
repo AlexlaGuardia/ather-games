@@ -384,6 +384,7 @@ Steps (one worker each, in order; each keeps `beta-m7-saves` green):
 - **HUB chores between reviews:** prod check suite rotation; morning checkpoint 09:00 with every sheet for Alex in one batch
 
 ## Inbox (Alex's brain dump: hub writes here at once, dated, his words; triaged into rows / queue / CANON_GAPS / killed)
+- 11-29 12:54 Magii #19780 (athernyx ab40dea): Alex PLACED them: Pure Mana Core = rare drop from a LARGE mana seep; Ather Crystal = very rare drop from a large seep. No nodes/models of their own; recipes stand. Jin: drop rates. -> row when a lane frees (check how code drops them today, ~25 refs)
 - 11-29 12:53 Magii #19777 (athernyx 47c4675): Prospecting current = mana seeps + Aqual/Dinloid/Fuli/Rhyloid; retired element-crystal names out of tables + recipes. Pure Mana Core + Ather Crystal NOT RE-RULED (~25 code refs): don't build on them until Alex places them.
 - 11-29 08:3x: "our game has a few areas of focus that require its own todo lists so much so that i feel like things get lost in the sauce no..? ... could serb help here?" Hub measured: BETA 531 KB, 280 rows (132 🟨 / 15 ⬜), Inbox 276, Alex queue 129. Alex PICKED: per-area boards + Serb tooling (rows as data, generated area boards + look list); hub sorts rows + clears dead 🟨 -> dbr serb
 - 11-29 08:1x: "maybe we go with your idea of players in a chord being able to see each other in the glade.. this would help when helping testers through the tutorial ..or if a player were introducing a friend to the game they could literally walk them through it" -> M275
