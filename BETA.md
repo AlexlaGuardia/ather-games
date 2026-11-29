@@ -346,7 +346,7 @@ Steps (one worker each, in order; each keeps `beta-m7-saves` green):
 3. M260 s2 race asserts 6/7 rerun on a QUIET box (load < 3)
 4. Gallery check uncapped rerun (M267 s2a rows 75/78)
 4a. M249 bake Alex's 18:3x gallery sizes (docs/looks/m249-2026-11-28/alex-gallery-sizes-1830.json) -> NEXT FREE LANE
-4b. M267 s2b Lumorvex walk lift fix (-> assets lane, small; when load < 6)
+4b. M267 s2b Lumorvex walk: NOT a lift issue. Prod probe: when the right paw lifts, the PLANTED left foot sole (vert #3818) sits ~29 mm above its bone -> check that foot's skin weights / sole height at runtime (offline player hides it); sculpt_dinob.py now fails "no closed decimation" for her. Findings in lanes/sprites.md PICK UP. Next try = Opus, parked behind the awakened lines.
 5. ~~Twins bake~~ ✅ e3f76337 + b0ad0e7e (all of Alex's values default; m266-twins-baked-check 390 ALL PASS, lrlr at 0.55 s). BANDS FOR ALEX: one-dump vs Repeater 4x->3.5x; shell 99->97.6; 6% RULE: newcomer sim 22/100 champion deaths vs cap 6 -> Twins blocked from the live game until Alex rules; m150 aim pitch -0.2->-0.1. Twins still bench-only.
 
 ## Night shift queue 11-27 -> 11-28 (hub-drafted 20:44 for Alex; lanes take the top unstruck line, hub strikes on ship; looks ship to 🟨 + Alex's queue, never wait on him; 3 lanes max, box memory)
