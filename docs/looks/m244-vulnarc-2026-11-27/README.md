@@ -9,7 +9,7 @@ lightning marks = infusion pattern, no rune / sigil, violet brow gem + eyes). Ga
 | Vulnarkor (Champion) | BIPED (rig_biped.py, AWAKEN=kor) | 1.8 | upright war-form, heavy arms + claws, crystal-shard mantle over neck + shoulders, big brush swept up; bolts crackling round her chest ('aura') |
 | Vulnarcelle (Virtuoso) | quadruped | 1.75 | a round crystal MANE of points round head + shoulders (face left open), head high, plume up behind; bolts through the mane (head-borne aura) |
 | Arcvex (Ace, pure) | quadruped | 1.8 | long low racer, jagged crystal crest crown -> spine, brush kinked like a bolt; two ice-white copies that run, drift back + shrink (echoes.py) |
-| Vulnarceth (Enigma) | quadruped | 1.75 | huge ears, full chest ruff, crest, brush curled up; stands in her STORM CLOUD + two six-sided storm-crystal DISCS (aura on its own 'cloud' bone that cancels the root, so the cloud stays on the ground in the lie) |
+| Vulnarceth (Enigma) | quadruped | 1.75 | huge ears, full chest ruff, crest, brush curled up; two six-sided storm-crystal DISCS (PROP-STRIP 11-29: the storm cloud on the ground is gone, docs/looks/propstrip-2026-11-29) (aura on its own 'cloud' bone that cancels the root, so the cloud stays on the ground in the lie) |
 Player-facing text: none (gallery rows show canon names only).
 ## Rebuild (tools live in ../m244-vulnara-2026-11-27/tools)
 ```

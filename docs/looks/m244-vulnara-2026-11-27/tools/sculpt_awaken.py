@@ -24,8 +24,8 @@ ice / steel blue, cream-white ruff, ice-crystal facets, cyan lightning marks (in
                       a plume up behind; bolts crackling in the mane ('aura', head-borne)
   arcvex  Arcvex      (Ace, the PURE branch) a long low racer, a jagged crystal crest down her spine, a brush kinked like a bolt;
                       two ice-white copies where she just ran (rig_awaken.py, as Vulnavex's)
-  ceth    Vulnarceth  (Enigma) huge ears, a full chest ruff, the brush curled up behind; she stands in her STORM CLOUD, two floating
-                      STORM-CRYSTAL DISCS either side of her ('aura': the cloud stays on the ground, rig_awaken.py's own bone)"""
+  ceth    Vulnarceth  (Enigma) huge ears, a full chest ruff, the brush curled up behind; two floating
+                      STORM-CRYSTAL DISCS either side of her ('aura' on rig_awaken.py's own 'cloud' bone; the ground cloud was stripped 11-29)"""
 import sys, os
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -601,12 +601,7 @@ def aura(Vb, Fb):
             r0, r1 = (.30, .52) if FORM == 'kor' else (.24, .42); pts = [c0 + d * (r0 + (r1 - r0) * t) + rng.normal(0, .025, 3) * (0 < i < 5) for i, t in enumerate(np.linspace(0, 1, 6))]
             pts = np.array(pts); pts[:, 1] = np.maximum(pts[:, 1], .05); parts.append(tube(pts, lambda u: .009 * (1 - u) + .003))
         col = '#9fe6ff'
-    elif FORM == 'ceth':           # her storm cloud (puffs round her paws, on the ground) + two floating storm-crystal discs
-        def puff(c, r):
-            import trimesh; s_ = trimesh.creation.icosphere(2, r); q = np.asarray(s_.vertices) * V3(1, .62, 1) + c; return q, np.asarray(s_.faces)
-        f, h = G['f'], G['h']
-        for x, z, r in ((0, .02, .15), (0, -.12, .14), (.17, .22, .10), (-.17, .22, .10), (.17, -.22, .11), (-.17, -.22, .11), (.25, 0, .10), (-.25, 0, .10), (0, .26, .10), (0, -.30, .10), (.12, .34, .08), (-.12, .34, .08)):
-            parts.append(puff(V3(x, max(.016 + r * .62, .06), z), r))
+    elif FORM == 'ceth':           # two floating storm-crystal discs (PROP-STRIP 11-29: the storm-cloud puffs round her paws, a ground prop, are gone)
         for sx in (1, -1):   # a six-sided crystal disc: a flat prism, tilted to face out + forward, edges bevelled to a point
             c = V3(sx * .44, .80, .14); n = V3(sx * .85, .15, .5); n /= np.linalg.norm(n); e1 = np.cross(n, V3(0, 1, 0)); e1 /= np.linalg.norm(e1); e2 = np.cross(n, e1)
             ring = [c + (e1 * np.cos(a) + e2 * np.sin(a)) * .12 for a in np.linspace(0, 2 * np.pi, 7)[:-1]]

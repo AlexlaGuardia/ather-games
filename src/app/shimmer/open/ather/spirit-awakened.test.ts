@@ -118,6 +118,9 @@ for (const n of ['vulnarcelle', 'vulnarceth', 'arcvex']) {
 {
   const j = glbJson('vulnarceth'), nodes: string[] = j.nodes.map((x: { name?: string }) => x.name), lie = j.animations.find((a: { name: string }) => a.name === 'lie')
   ok(nodes.includes('b_cloud') && lie.channels.some((c: { target: { node: number; path: string } }) => c.target.node === nodes.indexOf('b_cloud') && c.target.path === 'translation'), 'vulnarceth: her cloud + discs ride their own bone, held on the ground (a track in the lie)')
+  // PROP-STRIP 11-29 (Alex 11-28: nothing that is not part of her): the storm-cloud puffs round her paws are gone; only the two floating discs stay
+  const am = j.nodes.find((x: { name?: string }) => x.name === 'aura').mesh, aa = j.accessors[j.meshes[am].primitives[0].attributes.POSITION]
+  ok(aa.min[1] > 0.5 && aa.count < 200, `vulnarceth: no ground prop, the aura is just her two floating discs (aura lowest ${aa.min[1].toFixed(3)} glb, ${aa.count} verts)`)
 }
 for (const n of stormNames) {
   const m = JSON.parse(readFileSync(`docs/looks/m244-vulnarc-2026-11-27/${n}-metrics.json`, 'utf8'))
