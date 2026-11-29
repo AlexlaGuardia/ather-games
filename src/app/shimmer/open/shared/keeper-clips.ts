@@ -10,6 +10,8 @@
 // and play it through ClipPlayer + sampleClip, so what you do is what the others see.
 // ★ PURE (no React, no three). Node test: keeper-clips.test.ts.
 
+import SAVED_CLIPS from './anim-clips.json'   // BETA M296: the animation editor's saved clips (override below KEEPER_CLIPS)
+
 export const CLIP_LIMBS = ['root', 'head', 'hand-l', 'hand-r', 'foot-l', 'foot-r'] as const
 export type ClipLimb = typeof CLIP_LIMBS[number]
 export const CLIP_IDS = ['idle', 'walk', 'run', 'jump', 'fall', 'cast', 'hit', 'swing', 'aim'] as const
@@ -86,6 +88,15 @@ export const KEEPER_CLIPS: Record<ClipId, KeeperClip> = {
     'hand-l': cyc([[0, [-0.06, 0.13, 0.26]], [0.5, [-0.06, 0.14, 0.26]], [1, [-0.06, 0.13, 0.26]]]),
     root: [{ t: 0, s: 1 }, { t: 0.5, s: 1.012 }, { t: 1, s: 1 }],
   } },
+}
+
+// BETA M296: Alex's clips saved in the animation editor (/shimmer/dev?mode=anim -> anim-clips.json, key `keeper/<id>`) REPLACE the
+// placeholders above at load, so the game plays the saved one first and falls back to the code-made one. The save route cleans
+// every clip (anim-clips.ts cleanClip); this only checks the shape so a hand-broken file can never take a clip away.
+for (const [k, v] of Object.entries(SAVED_CLIPS as Record<string, unknown>)) {
+  const id = k.startsWith('keeper/') ? k.slice(7) as ClipId : null, c = v as KeeperClip
+  if (id && (CLIP_IDS as readonly string[]).includes(id) && c && typeof c.dur === 'number' && c.dur > 0 && typeof c.loop === 'boolean'
+    && c.tracks && typeof c.tracks === 'object' && Object.values(c.tracks).every(Array.isArray)) KEEPER_CLIPS[id] = { dur: c.dur, loop: c.loop, tracks: c.tracks }
 }
 
 /** A limb's sampled offset. Missing fields = rest (0 offset, scale 1). */

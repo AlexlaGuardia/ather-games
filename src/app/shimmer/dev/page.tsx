@@ -26,8 +26,9 @@ const ManaEditor = dynamic(() => import('./editors/ManaEditor'))            // e
 const TerrainEditor = dynamic(() => import('./editors/TerrainEditor'))   // BETA M62: sculpt the real Wilds
 const SpiritGallery = dynamic(() => import('./editors/SpiritGallery'), { ssr: false })   // BETA M213: every spirit model on a dial
 const FairDev = dynamic(() => import('./editors/FairDev'), { ssr: false })               // BETA M243: the three Fair events, no prize
+const AnimEditor = dynamic(() => import('./editors/anim/AnimEditor'), { ssr: false })   // BETA M296: the animation editor (keys, two synced panels)
 
-type EditorMode = 'index' | 'items' | 'farming' | 'alchemy' | 'evolution' | 'resources' | 'tools' | 'skills' | 'moves' | 'daycycle' | 'mana' | 'terrain' | 'spirits' | 'fair'
+type EditorMode = 'index' | 'items' | 'farming' | 'alchemy' | 'evolution' | 'resources' | 'tools' | 'skills' | 'moves' | 'daycycle' | 'mana' | 'terrain' | 'spirits' | 'fair' | 'anim'
 
 const EDITOR_MAP: Record<Exclude<EditorMode, 'index'>, { component: ComponentType<any>; deployable: boolean }> = {
   items:      { component: ItemEditor,          deployable: true },
@@ -43,6 +44,7 @@ const EDITOR_MAP: Record<Exclude<EditorMode, 'index'>, { component: ComponentTyp
   terrain:    { component: TerrainEditor,       deployable: false },
   spirits:    { component: SpiritGallery,       deployable: false },
   fair:       { component: FairDev,             deployable: false },
+  anim:       { component: AnimEditor,          deployable: false },
 }
 
 const TAB_GROUPS: { label: string; tabs: { id: EditorMode; label: string }[]; links?: { href: string; label: string }[] }[] = [
@@ -57,6 +59,7 @@ const TAB_GROUPS: { label: string; tabs: { id: EditorMode; label: string }[]; li
     tabs: [
       { id: 'spirits', label: 'Gallery' },   // M213: the models on a dial
       { id: 'fair', label: 'Fair events' },  // M243: Clash / Dash / Smash on a bench
+      { id: 'anim', label: 'Animate' },      // M296: the animation editor (Keeper + any spirit glb)
       { id: 'moves', label: 'Moves' },
       { id: 'evolution', label: 'Evolution' },
     ],

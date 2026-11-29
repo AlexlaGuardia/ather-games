@@ -1,0 +1,237 @@
+'use client'
+// BETA M296 s1: THE ANIMATION EDITOR (/shimmer/dev?mode=anim, owner). Pick a rig (the Keeper, or any spirit / Mana'mal glb), pick a
+// clip (the Keeper's M295 placeholders, or the glb's own clips), pose a track at the playhead with the sliders (a slider on a
+// frame with no key ADDS one), move / delete keys on the timeline, play / loop / 0.25x / scrub; both panels (first person +
+// third-person orbit, one Canvas) show the same frame. Save = the clip into src/app/shimmer/open/shared/anim-clips.json via the
+// owner route /shimmer/save-anim; a saved Keeper clip is what the game plays from the next deploy (keeper-clips.ts reads it first).
+// Spirit clips are OFFSET keys per bone layered on the glb clip (`base`); the game reader for those is savedClip() (later slice).
+//
+// The panels (twin-view.tsx) and the timeline (timeline.tsx) are SHARED: M292 Move Workbench mounts the same two.
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useFrame } from '@react-three/fiber'
+import { useGLTF } from '@react-three/drei'
+import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
+import * as THREE from 'three'
+import { TwinView, type FpEye, type Orbit } from './twin-view'
+import { Timeline, type AnimClock, type KeySel } from './timeline'
+import { clipKey, clipU, cleanClip, fromKeeperClip, keyAt, sampleTrack, setKey, deleteKey, type AnimClip } from '../../../open/shared/anim-clips'
+import { CLIP_IDS, CLIP_LIMBS, KEEPER_CLIPS, restPose } from '../../../open/shared/keeper-clips'
+import { buildKeeper } from '../../../open/shared/keeper-figure'
+import { mergeKeeper, disposeMergedKeeper } from '../../../open/shared/keeper-merge'
+import { applyClipPose } from '../../../open/shared/keeper-figure-view'
+import { DEFAULT_LOOK } from '../../../open/shared/keeper-look'
+
+type V3 = [number, number, number]
+type RigRow = { rig: string; url: string }
+type GlbInfo = { clips: { name: string; dur: number }[]; bones: string[] }
+const chip: React.CSSProperties = { background: '#211f2b', border: '1px solid #38344a', color: '#ddd6ea', padding: '4px 9px', borderRadius: 4, fontSize: 11, cursor: 'pointer' }
+const sel: React.CSSProperties = { width: '100%', background: '#211f2b', color: '#ddd6ea', border: '1px solid #38344a', fontSize: 11, padding: 3 }
+const h: React.CSSProperties = { fontSize: 10, letterSpacing: '0.14em', textTransform: 'uppercase', color: '#c8b98a', margin: '10px 0 4px' }
+
+/** what lives in the scene, read by the probe (the check reads limbs from the subject's own transforms) */
+const SCENE: { root: THREE.Object3D | null; ready: boolean } = { root: null, ready: false }
+
+// ── the clock: one driver advances it, everything samples it ─────────────────────────────────────────────────────────
+function ClockDriver({ clock, clip }: { clock: React.MutableRefObject<AnimClock>; clip: React.RefObject<AnimClip> }) {
+  useFrame((_, dt) => {
+    const c = clock.current; if (!c.playing) return
+    c.t += Math.min(dt, 0.1) * c.rate
+    const cl = clip.current; if (!cl.loop && c.t >= cl.dur) { c.t = cl.dur; c.playing = false }
+  })
+  return null
+}
+
+// ── the Keeper ──────────────────────────────────────────────────────────────────────────────────────────────────────────
+function KeeperRig({ clock, clip, fp }: { clock: React.RefObject<AnimClock>; clip: React.RefObject<AnimClip>; fp: React.MutableRefObject<FpEye> }) {
+  const body = useMemo(() => mergeKeeper(buildKeeper(DEFAULT_LOOK)), [])
+  useEffect(() => { SCENE.root = body.group; SCENE.ready = true; return () => { SCENE.root = null; SCENE.ready = false; disposeMergedKeeper(body.group); body.group.clear() } }, [body])
+  const pose = useRef(restPose())
+  const head = useMemo(() => new THREE.Vector3(), [])
+  useFrame(() => {
+    const c = clip.current, u = clipU(c, clock.current.t)
+    for (const l of CLIP_LIMBS) sampleTrack(c.tracks[l], u, pose.current[l])
+    applyClipPose(body.group, pose.current)
+    const hd = body.group.getObjectByName('head')
+    if (hd) { hd.getWorldPosition(head); fp.current.pos = [head.x, head.y + 0.02, head.z + 0.16] }
+  })
+  return <primitive object={body.group} />
+}
+
+// ── a spirit / Mana'mal glb ─────────────────────────────────────────────────────────────────────────────────────────────
+function GlbRig({ url, clock, clip, fp, onInfo }: { url: string; clock: React.RefObject<AnimClock>; clip: React.RefObject<AnimClip>; fp: React.MutableRefObject<FpEye>; onInfo: (i: GlbInfo) => void }) {
+  const gltf = useGLTF(url)
+  const { obj, mixer, actions, bones, scale } = useMemo(() => {
+    const obj = clone(gltf.scene)
+    const skin = new THREE.MeshToonMaterial({ vertexColors: true, emissive: new THREE.Color('#3a2a20'), emissiveIntensity: 0.4 })
+    const bones: THREE.Bone[] = []
+    obj.traverse(o => {
+      const m = o as THREE.Mesh
+      if (m.isMesh) { m.material = m.name.startsWith('eyes') ? new THREE.MeshBasicMaterial({ vertexColors: true }) : skin; m.frustumCulled = false }
+      if ((o as THREE.Bone).isBone) { bones.push(o as THREE.Bone); o.userData.restQ = o.quaternion.clone(); o.userData.restP = o.position.clone() }
+    })
+    const box = new THREE.Box3().setFromObject(obj), size = box.getSize(new THREE.Vector3())
+    const scale = size.y > 0 ? 1.1 / size.y : 1
+    const mixer = new THREE.AnimationMixer(obj), actions: Record<string, THREE.AnimationAction> = {}
+    for (const a of gltf.animations) { const act = mixer.clipAction(a); act.play(); act.enabled = false; actions[a.name] = act }
+    return { obj, mixer, actions, bones, scale }
+  }, [gltf])
+  useEffect(() => {
+    onInfo({ clips: gltf.animations.map(a => ({ name: a.name, dur: a.duration })), bones: bones.map(b => b.name) })
+    SCENE.root = obj; SCENE.ready = true
+    const box = new THREE.Box3().setFromObject(obj)
+    fp.current.pos = [0, box.max.y * scale * 0.85, box.max.z * scale + 0.05]
+    return () => { SCENE.root = null; SCENE.ready = false; mixer.stopAllAction() }
+  }, [gltf, obj, bones, mixer, scale, fp, onInfo])
+  const tp = useRef({ p: [0, 0, 0] as V3, r: [0, 0, 0] as V3, s: 1 })
+  useFrame(() => {
+    const c = clip.current, u = clipU(c, clock.current.t)
+    for (const b of bones) { b.quaternion.copy(b.userData.restQ); b.position.copy(b.userData.restP) }
+    for (const [n, a] of Object.entries(actions)) { a.enabled = n === c.base; if (a.enabled) { a.setEffectiveWeight(1); a.time = u * a.getClip().duration } }
+    mixer.update(0)
+    for (const [name, keys] of Object.entries(c.tracks)) {
+      const b = obj.getObjectByName(name); if (!b) continue
+      const p = sampleTrack(keys, u, tp.current)
+      b.rotation.set(b.rotation.x + p.r[0], b.rotation.y + p.r[1], b.rotation.z + p.r[2])
+      b.position.set(b.position.x + p.p[0], b.position.y + p.p[1], b.position.z + p.p[2])
+    }
+  })
+  return <group scale={scale}><primitive object={obj} /></group>
+}
+
+// ── the pose sliders ────────────────────────────────────────────────────────────────────────────────────────────────────
+type Chan = { id: string; label: string; f: 'p' | 'r' | 's'; j: number; min: number; max: number; step: number }
+const P = (lim: number): Chan[] => [0, 1, 2].map(j => ({ id: `p${j}`, label: `move ${'xyz'[j]}`, f: 'p', j, min: -lim, max: lim, step: 0.005 }))
+const R = (lim: number): Chan[] => [0, 1, 2].map(j => ({ id: `r${j}`, label: `turn ${'xyz'[j]}`, f: 'r', j, min: -lim, max: lim, step: 0.01 }))
+function channels(rig: string, track: string): Chan[] {
+  if (rig !== 'keeper') return [...R(Math.PI), ...P(0.5)]
+  if (track === 'root') return [...P(0.6), ...R(Math.PI / 2), { id: 's', label: 'squash', f: 's', j: 0, min: 0.5, max: 1.5, step: 0.005 }]
+  return P(0.6)   // the floating limbs move; only the root turns (keeper-clips: r is read on the root)
+}
+
+export default function AnimEditor() {
+  const [rigs, setRigs] = useState<RigRow[]>([])
+  const [saved, setSaved] = useState<Record<string, AnimClip>>({})
+  const [rig, setRig] = useState('keeper')
+  const [clipName, setClipName] = useState<string>('idle')
+  const [clip, setClipState] = useState<AnimClip>(() => fromKeeperClip(KEEPER_CLIPS.idle))
+  const [dirty, setDirty] = useState(false)
+  const [info, setInfo] = useState<GlbInfo | null>(null)
+  const [track, setTrack] = useState('hand-r')
+  const [ksel, setKsel] = useState<KeySel | null>(null)
+  const [status, setStatus] = useState('')
+  const [, bump] = useState(0)
+  const clock = useRef<AnimClock>({ t: 0, playing: true, rate: 1 })
+  const clipRef = useRef(clip); clipRef.current = clip
+  const fp = useRef<FpEye>({ pos: [0, 1.5, 0.2], pitch: 0.35 })
+  const orbit = useRef<Orbit>({ az: 0.6, el: 0.25, dist: 3.2, target: [0, 0.75, 0] })
+  const setClip = useCallback((c: AnimClip) => { clipRef.current = c; setClipState(c); setDirty(true) }, [])
+  const tick = useCallback(() => bump(n => n + 1), [])
+  const onInfo = useCallback((i: GlbInfo) => setInfo(i), [])
+
+  useEffect(() => {
+    fetch('/shimmer/save-anim', { cache: 'no-store' }).then(r => r.ok ? r.json() : Promise.reject(r.status))
+      .then(j => { setRigs(j.rigs ?? []); setSaved(j.clips ?? {}); const s = j.clips?.[clipKey('keeper', 'idle')]; if (s) { clipRef.current = s; setClipState(s) } })
+      .catch(e => setStatus(`could not read saved clips (${e})`))
+  }, [])
+
+  /** open a clip: the saved one, else the Keeper placeholder / an empty layer on the glb clip */
+  const open = useCallback((r: string, name: string, inf: GlbInfo | null) => {
+    const s = saved[clipKey(r, name)]
+    const c = s ?? (r === 'keeper' ? fromKeeperClip(KEEPER_CLIPS[name as keyof typeof KEEPER_CLIPS] ?? KEEPER_CLIPS.idle)
+      : cleanClip({ dur: inf?.clips.find(x => x.name === name)?.dur ?? 1, loop: true, base: name, tracks: {} }))
+    clipRef.current = c; setClipState(c); setDirty(false); setKsel(null); setClipName(name); clock.current.t = 0; clock.current.playing = true   // a clip opens playing
+  }, [saved])
+  // a glb arrives: open its first clip, pick its first bone
+  useEffect(() => { if (rig !== 'keeper' && info) { open(rig, info.clips[0]?.name ?? 'idle', info); setTrack(info.bones[0] ?? '') } }, [info])   // eslint-disable-line react-hooks/exhaustive-deps
+
+  const pickRig = (r: string) => {
+    setRig(r); setInfo(null); setKsel(null)
+    if (r === 'keeper') { open('keeper', 'idle', null); setTrack('hand-r'); orbit.current.target = [0, 0.75, 0]; orbit.current.dist = 3.2 }
+    else { orbit.current.target = [0, 0.55, 0]; orbit.current.dist = 2.6 }
+  }
+  const tracks = rig === 'keeper' ? [...CLIP_LIMBS] : Array.from(new Set([...(info?.bones ?? []), ...Object.keys(clip.tracks)]))
+  const rowTracks = rig === 'keeper' ? tracks : tracks.filter(t => clip.tracks[t] || t === track)
+  const u = clipU(clip, clock.current.t)
+  const ki = keyAt(clip, track, u)
+  const cur = sampleTrack(clip.tracks[track], u)
+  const keyHere = () => { const k = ki >= 0 ? clip.tracks[track][ki] : null; return { t: k ? k.t : Math.round(u * 120) / 120, p: [...cur.p] as V3, r: [...cur.r] as V3, s: cur.s } }
+  const setChan = (ch: Chan, v: number) => {
+    clock.current.playing = false
+    const k = keyHere()
+    if (ch.f === 's') k.s = v; else k[ch.f][ch.j] = v
+    if (rig === 'keeper' && track !== 'root') { const kk: { t: number; p: V3 } = { t: k.t, p: k.p }; setClip(setKey(clipRef.current, track, kk)) }
+    else setClip(setKey(clipRef.current, track, k))
+    clock.current.t = k.t * clipRef.current.dur
+  }
+  const save = async () => {
+    setStatus('saving...')
+    try {
+      const r = await fetch('/shimmer/save-anim', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: clipKey(rig, clipName), clip: clipRef.current }) })
+      const j = await r.json()
+      if (!r.ok) throw new Error(j.error ?? r.status)
+      setSaved(s => ({ ...s, [j.key]: j.clip })); setDirty(false); setStatus(`saved ${j.key} -> ${j.file}`)
+    } catch (e) { setStatus(`save failed: ${e instanceof Error ? e.message : e}`) }
+  }
+  const url = rigs.find(x => x.rig === rig)?.url
+
+  // the probe the check reads
+  useEffect(() => {
+    (window as unknown as { __anim?: unknown }).__anim = {
+      state: () => ({ rig, clip: clipName, key: clipKey(rig, clipName), u: clipU(clipRef.current, clock.current.t), playing: clock.current.playing, rate: clock.current.rate, loop: clipRef.current.loop, dirty, ready: SCENE.ready, data: clipRef.current, rigs: rigs.length, track }),
+      limb: (name: string) => { const o = name === 'root' ? SCENE.root : SCENE.root?.getObjectByName(name); if (!o) return null; const v = o.getWorldPosition(new THREE.Vector3()); return [v.x, v.y, v.z] },
+      seek: (uu: number) => { clock.current.playing = false; clock.current.t = uu * clipRef.current.dur; tick() },
+    }
+  })
+
+  return (
+    <div data-anim-editor style={{ display: 'flex', flexWrap: 'wrap', gap: 10, color: '#ddd6ea', minHeight: 'calc(100dvh - 150px)' }}>
+      <aside style={{ flex: '1 1 240px', maxWidth: 300, minWidth: 220, fontSize: 11 }}>
+        <div style={h}>Rig</div>
+        <select data-pick="rig" value={rig} style={sel} onChange={e => pickRig(e.target.value)}>
+          <option value="keeper">The Keeper</option>
+          {rigs.map(r => <option key={r.rig} value={r.rig}>{r.rig.replace(/-rigged$/, '')}</option>)}
+        </select>
+        <div style={h}>Clip</div>
+        <select data-pick="clip" value={clipName} style={sel} onChange={e => open(rig, e.target.value, info)}>
+          {(rig === 'keeper' ? CLIP_IDS.map(String) : info?.clips.map(c => c.name) ?? []).map(n => <option key={n} value={n}>{n}{saved[clipKey(rig, n)] ? ' (saved)' : ''}</option>)}
+        </select>
+        <div style={h}>Pose: <span data-cur-track style={{ color: '#e8b04a', textTransform: 'none', letterSpacing: 0 }}>{track || '(pick a track)'}</span></div>
+        {rig !== 'keeper' && <select data-pick="track" value={track} style={sel} onChange={e => { setTrack(e.target.value); setKsel(null) }}>{tracks.map(t => <option key={t} value={t}>{t}</option>)}</select>}
+        <p style={{ margin: '4px 0', color: '#8b8598', lineHeight: 1.4 }}>{ki >= 0 ? 'Editing the key at the playhead.' : 'No key here: moving a slider adds one.'}</p>
+        {track && channels(rig, track).map(ch => {
+          const v = ch.f === 's' ? cur.s : cur[ch.f][ch.j]
+          return <label key={ch.id} style={{ display: 'grid', gridTemplateColumns: '58px 1fr 44px', gap: 6, alignItems: 'center', marginTop: 3 }}>
+            <span style={{ color: '#b5afc2' }}>{ch.label}</span>
+            <input type="range" data-chan={ch.id} min={ch.min} max={ch.max} step={ch.step} value={v} onChange={e => setChan(ch, Number(e.target.value))} />
+            <span style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{v.toFixed(3)}</span>
+          </label>
+        })}
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+          <button data-act="add-key" style={chip} onClick={() => { clock.current.playing = false; const k = keyHere(); setClip(setKey(clipRef.current, track, k)); clock.current.t = k.t * clipRef.current.dur }}>Add key</button>
+          <button data-act="del-key" style={{ ...chip, opacity: ksel || ki >= 0 ? 1 : 0.4 }} onClick={() => { const s = ksel ?? (ki >= 0 ? { track, i: ki } : null); if (s) { setClip(deleteKey(clipRef.current, s.track, s.i)); setKsel(null) } }}>Delete key</button>
+        </div>
+        <div style={h}>Save</div>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <button data-act="save" style={{ ...chip, borderColor: dirty ? '#e8b04a' : '#38344a' }} onClick={save}>Save clip</button>
+          <button data-act="revert" style={chip} onClick={() => open(rig, clipName, info)}>Revert</button>
+        </div>
+        <p data-status style={{ margin: '6px 0', color: '#9a94a8', wordBreak: 'break-all' }}>{status || (dirty ? 'unsaved changes' : saved[clipKey(rig, clipName)] ? 'saved clip' : rig === 'keeper' ? 'placeholder clip (M295)' : 'the glb clip, no edits')}</p>
+        <p style={{ color: '#6f6a7c', lineHeight: 1.4 }}>Saved Keeper clips play in the game from the next deploy. Delete key: select a diamond, then the button or Del.</p>
+      </aside>
+      <div style={{ flex: '999 1 360px', display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
+        <div style={{ flex: '1 1 auto', height: 'min(62dvh, 640px)', minHeight: 340, borderRadius: 6, overflow: 'hidden', border: '1px solid #2c2a38' }}>
+          <TwinView fp={fp} orbit={orbit}>
+            <hemisphereLight args={['#cfe3ef', '#7d9455', 1]} />
+            <directionalLight position={[3, 6, 4]} intensity={1.2} />
+            <mesh rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[40, 40]} /><meshStandardMaterial color="#86a35a" roughness={1} /></mesh>
+            {[-1.5, 1.5].map(x => <mesh key={x} position={[x, 0.5, 4]}><boxGeometry args={[0.2, 1, 0.2]} /><meshStandardMaterial color="#8a6a3c" /></mesh>)}
+            <ClockDriver clock={clock} clip={clipRef} />
+            {rig === 'keeper' ? <KeeperRig clock={clock} clip={clipRef} fp={fp} />
+              : url ? <Suspense fallback={null}><GlbRig key={url} url={url} clock={clock} clip={clipRef} fp={fp} onInfo={onInfo} /></Suspense> : null}
+          </TwinView>
+        </div>
+        <Timeline clip={clip} tracks={rowTracks} track={track} sel={ksel} clock={clock} onClip={setClip} onTrack={t => setTrack(t)} onSel={setKsel} onTick={tick} />
+      </div>
+    </div>
+  )
+}
