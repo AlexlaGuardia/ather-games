@@ -175,7 +175,8 @@ export const setFav = setCompanion
 
 if (typeof window !== 'undefined') {
   // M273 s2 readout (checks): the table, what this keeper owns, the rolls, the fav
-  ;(window as unknown as { __manamal?: unknown }).__manamal = { table: MANAMAL_PASSIVE, passives, rolls: () => JSON.parse(JSON.stringify(rolls)), fav: () => activeCompanion()?.id ?? null, met: () => metCompanions().map(c => c.id) }
+  ;(window as unknown as { __manamal?: unknown }).__manamal = { table: MANAMAL_PASSIVE, passives, rolls: () => JSON.parse(JSON.stringify(rolls)), fav: () => activeCompanion()?.id ?? null, met: () => metCompanions().map(c => c.id),
+    /** n rolls of the one passive roll every call site uses (perkFires): the hit count (counted into rolls() too) */ roll: (skill: SkillId, n = 1) => { let h = 0; for (let i = 0; i < n; i++) if (perkFires(skill)) h++; return h } }
   // no read here (see load()): the first checkJoins comes from forestry's bump once the owner is known and skills load
   subscribeForestry(() => { checkJoins() })
 }
