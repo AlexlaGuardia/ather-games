@@ -15,7 +15,10 @@ export const OPT = {
   // torso shapes A-C x male / female (keeper-bodies.ts). EVEN = a male shape = the Broad models' dials, ODD = female = Curved
   // (modelId), so an old save's Broad (0) / Curved (1) lands on A male / A female. Shape only; sizes stay the model's dials.
   torso: ['A male', 'A female', 'B male', 'B female', 'C male', 'C female'],
-  // M216 s2b: the sheet's six scarves (male = thick wrap, short side knot; female = long tails), every one offered to either
+  // M300 s2 (Alex 11-29 'scarves universal', names SIGNED): ONE list of six shapes, every one offered to every keeper whatever
+  // the Gender (no male / female split anywhere: the creator row is static, a Gender pick never touches scarfStyle). A saved
+  // index is the shape worn, so nobody's scarf moves. Index 2 is a NEW shape since s2 (the neckerchief, keeper-bodies.ts);
+  // its label stays 'Left Flap' until lark names it.
   scarfStyle: ['Right Flap', 'Long Tail', 'Left Flap', 'Round Knot', 'Half Tail', 'Twin Tails'],
   // M216 s2b: the sheet's five belts; every belt carries a seed pouch (her / his right hip) + a tool loop (left hip)
   belt: ['Level buckle', 'Ring buckle', 'Tied end', 'Sagging', 'Sagging two-strap'],

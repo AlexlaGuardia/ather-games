@@ -1,7 +1,7 @@
 // THE KEEPER'S BODY VARIETY (BETA M216 s2b, Alex 11-26 "this is for custom character customization.. it's more about the
 // variety"; locked sheet athernyx 4772412 assets/concept-1672/keeper-body-cartoon/bodies-LOCKED.png + NOTES.md): the six
-// torso shapes (A-C x male / female), the six scarves (male = thick wrap with a short side knot, female = long tails; every
-// scarf offered to either) and the five belts (each with a seed pouch on the right hip + a tool loop on the left).
+// torso shapes (A-C x male / female), the six scarves (ONE list, every shape offered to every keeper whatever the Gender:
+// M300 s2, Alex 11-29 'scarves universal') and the five belts (each with a seed pouch on the right hip + a tool loop on the left).
 // Hands + feet unchanged (floating limbs stay). Heads = keeper-heads.ts.
 // ★ ONE SOURCE PER PROPORTION (Alex 11-26, M216 s1): a torso / scarf / belt brings SHAPE only.
 //   - a torso profile is a UNIT outline (its widest point is exactly 1, its height runs 0..1): TORSO_R sizes every torso
@@ -33,15 +33,20 @@ export const TORSO_STARTS: readonly Partial<Proportions>[] = [
 ]
 
 export type Side = -1 | 0 | 1
-/** a scarf: wrap kind, the knot's side (his / her left = +1, right = -1, 0 = front centre) and its tails. NO numbers but the side. */
-export interface ScarfStyle { tag: string; wrap: 'thick' | 'thin' | 'cowl'; knot: Side; tails: readonly { kind: 'stub' | 'tail' | 'long'; from: 'knot' | 'back' }[] }
+/** a scarf: wrap kind, the knot's side (his / her left = +1, right = -1, 0 = front centre, 'back' = behind the neck), its
+ *  tails and an optional front bib ('point' = a neckerchief's triangle down the chest). NO numbers but the side.
+ *  Index = Look.scarfStyle = OPT.scarfStyle (one list; the index a keeper saved is the shape it wears). */
+export interface ScarfStyle { tag: string; wrap: 'thick' | 'thin' | 'cowl'; knot: Side | 'back'; bib?: 'point'; tails: readonly { kind: 'stub' | 'tail' | 'long'; from: 'knot' | 'back' }[] }
 export const SCARF_STYLES: readonly ScarfStyle[] = [
-  { tag: 'A-M', wrap: 'thick', knot: 1, tails: [{ kind: 'stub', from: 'knot' }, { kind: 'stub', from: 'knot' }] },
-  { tag: 'A-F', wrap: 'thin', knot: 1, tails: [{ kind: 'tail', from: 'knot' }, { kind: 'long', from: 'back' }] },
-  { tag: 'B-M', wrap: 'thick', knot: -1, tails: [{ kind: 'stub', from: 'knot' }] },
-  { tag: 'B-F', wrap: 'cowl', knot: 0, tails: [{ kind: 'tail', from: 'back' }, { kind: 'long', from: 'back' }] },
-  { tag: 'C-M', wrap: 'cowl', knot: 1, tails: [{ kind: 'stub', from: 'knot' }] },
-  { tag: 'C-F', wrap: 'thin', knot: -1, tails: [{ kind: 'tail', from: 'knot' }, { kind: 'long', from: 'knot' }] },
+  { tag: 'right-flap', wrap: 'thick', knot: 1, tails: [{ kind: 'stub', from: 'knot' }, { kind: 'stub', from: 'knot' }] },
+  { tag: 'long-tail', wrap: 'thin', knot: 1, tails: [{ kind: 'tail', from: 'knot' }, { kind: 'long', from: 'back' }] },
+  // M300 s2 (Alex 11-29: the old scarf-2 was scarf-0 mirrored): a NECKERCHIEF, a thin band with a triangle point down the
+  // chest and the knot tied BEHIND the neck. The one shape whose front reads as a V and whose knot is not on a side, so it
+  // can't be confused with any side-knot wrap from the front or the back. Label stays 'Left Flap' (signed) until lark names it.
+  { tag: 'neckerchief', wrap: 'thin', knot: 'back', bib: 'point', tails: [{ kind: 'stub', from: 'knot' }, { kind: 'stub', from: 'knot' }] },
+  { tag: 'round-knot', wrap: 'cowl', knot: 0, tails: [{ kind: 'tail', from: 'back' }, { kind: 'long', from: 'back' }] },
+  { tag: 'half-tail', wrap: 'cowl', knot: 1, tails: [{ kind: 'stub', from: 'knot' }] },
+  { tag: 'twin-tails', wrap: 'thin', knot: -1, tails: [{ kind: 'tail', from: 'knot' }, { kind: 'long', from: 'knot' }] },
 ]
 /** a belt: buckle kind, strap kind and whether it sags (to HER RIGHT hip, BELT.sagSide, the sheet's side, on every belt). */
 export interface BeltStyle { tag: string; buckle: 'square' | 'ring' | 'tied' | 'oval' | 'round'; strap: 'one' | 'wide' | 'two'; sag: 0 | 1 }
@@ -55,7 +60,7 @@ export const BELT_STYLES: readonly BeltStyle[] = [
 
 /** ★ every scarf size and place, ONCE (m, before the Scarf dial; R = the ring's radius at Torso width 1). */
 export const SCARF = { ring: 0.17, drop: 0.03, rise: 0.16, thick: 0.45, thin: 0.3, cowl: 0.55, knot: 0.055, knotAt: 0.85,
-  stub: 0.13, tail: 0.36, long: 0.5, tailW: 0.08, tailT: 0.032, backZ: 1.05, backX: 0.05 } as const
+  stub: 0.13, tail: 0.36, long: 0.5, tailW: 0.08, tailT: 0.032, backZ: 1.05, backX: 0.05, bibL: 0.17, bibW: 0.1, bibT: 0.02, bibOut: 1.08 } as const
 /** ★ every belt size and place, ONCE (m, before the Belt dial; `at` = the hip line as a share of the torso's height). */
 export const BELT = { at: 0.24, over: 1.07, strap: 0.032, wide: 1.6, tube: 0.12, gap: 0.055, sag: 0.16, sagTwo: 1.7, sagSide: -1,
   buckle: 0.034, pouch: [0.06, 0.07, 0.035], pouchAt: 1.25, loop: 0.024, loopAt: 1.25, hang: 0.05 } as const
@@ -71,6 +76,8 @@ export function torsoRadius(i: number, y: number) {
   return pr[pr.length - 1][0]
 }
 const ring = (tube: number) => cached(`ring${tube}`, () => new THREE.TorusGeometry(1, tube, 10, 24))
+/** a downward triangle (3-sided cone, point at the bottom, one corner facing +z); flattened in z by its scale = the bib */
+const bibGeo = () => cached('bib', () => new THREE.CylinderGeometry(1, 0, 1, 3))
 
 type Put = (g: THREE.Object3D, geo: THREE.BufferGeometry, color: string, pos: [number, number, number], scale: [number, number, number], rot?: [number, number, number] | null) => unknown
 const SPH = new THREE.SphereGeometry(1, 14, 10), BOX = new THREE.BoxGeometry(1, 1, 1)
@@ -87,14 +94,19 @@ export function drawScarf(body: THREE.Object3D, put: Put, i: number, color: stri
   const st = SCARF_STYLES[i] ?? SCARF_STYLES[0], R = SCARF.ring * tw * sf, y = topY - SCARF.drop
   put(body, ring(st.wrap === 'thin' ? SCARF.thin : SCARF.thick), color, [0, y, 0], [R, R, SCARF.rise * sf], [Math.PI / 2, 0, 0])
   if (st.wrap === 'cowl') put(body, ring(SCARF.thin), color, [0, y + SCARF.rise * sf * 0.45, 0], [R * SCARF.knotAt, R * SCARF.knotAt, SCARF.rise * sf * 0.8], [Math.PI / 2, 0, 0])
-  const a = st.knot * 0.9, kx = Math.sin(a) * R * 1.2, kz = Math.cos(a) * R * 1.2, ky = y - SCARF.rise * sf * 0.3
+  if (st.bib === 'point') {   // the neckerchief's triangle: its top edge under the ring's front, its point down the chest
+    const bl = SCARF.bibL * sf, bw = SCARF.bibW * sf
+    put(body, bibGeo(), color, [0, y - bl * 0.5, R * SCARF.bibOut], [bw, bl, SCARF.bibT * sf], [-0.18, 0, 0])
+  }
+  const back = st.knot === 'back', side = back ? 0 : (st.knot as Side)
+  const a = back ? Math.PI : side * 0.9, kx = Math.sin(a) * R * 1.2, kz = Math.cos(a) * R * 1.2, ky = y - SCARF.rise * sf * (back ? 0 : 0.3)
   put(body, SPH, color, [kx, ky, kz], [SCARF.knot * sf, SCARF.knot * sf, SCARF.knot * sf * 0.8])
   let nb = 0, nk = 0
   for (const t of st.tails) {
     const len = SCARF[t.kind] * sf
-    if (t.from === 'knot') {   // hangs from the knot, fanned a little outward per tail
-      const fan = (nk++ - (st.tails.filter(u => u.from === 'knot').length - 1) / 2) * 0.35 + st.knot * 0.15
-      put(body, BOX, color, [kx + Math.sin(fan) * len * 0.5, ky - len * 0.5, kz + SCARF.tailT * sf], [SCARF.tailW * sf, len, SCARF.tailT * sf], [0.1, 0, fan])
+    if (t.from === 'knot') {   // hangs from the knot, fanned a little outward per tail (on the knot's outer face)
+      const fan = (nk++ - (st.tails.filter(u => u.from === 'knot').length - 1) / 2) * 0.35 + side * 0.15
+      put(body, BOX, color, [kx + Math.sin(fan) * len * 0.5, ky - len * 0.5, kz + (back ? -1 : 1) * SCARF.tailT * sf], [SCARF.tailW * sf, len, SCARF.tailT * sf], [back ? -0.1 : 0.1, 0, fan])
     } else {                   // trails down the back, side by side
       const x = (nb++ ? 1 : -1) * SCARF.backX * tw * sf
       put(body, BOX, color, [x, y - len * 0.5, -R * SCARF.backZ], [SCARF.tailW * sf, len, SCARF.tailT * sf], [-0.12, 0, x > 0 ? 0.06 : -0.06])
