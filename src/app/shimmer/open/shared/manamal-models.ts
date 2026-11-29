@@ -31,7 +31,11 @@ export const MANAMAL_MODELS: Partial<Record<ManamalModelId, ManamalModelSpec>> =
   // for a 1.74 m keeper astride, the fin behind as a backrest). walk = a flipper crawl 1:1 at 0.45 m/s, run = both fore flippers crutching,
   // 1.3. The glb carries a SIXTH clip `swim` (outside MANAMAL_CLIPS) for the M273 ride (deepsail-metrics.json)
   deepsail: { url: '/open/manamals/deepsail-rigged.glb', icon: '/open/manamals/deepsail-icon.png', h: 1.0, walkV: 0.45, runV: 1.3, emissive: '#cfeee0', emissiveI: 0.06 },
-  stillwyrm: { url: '/open/manamals/stillwyrm-rigged.glb', icon: '/open/manamals/stillwyrm-icon.png', h: 1.6, walkV: 1.0, runV: 2.2, emissive: '#bfe8e0', emissiveI: 0.08 },
+  // the Alchemy @15 Mana'mal that settles by the alchemy table (canon: tiny, mushroom-bodied): 0.30 m to the cap crown, a 0.28 m cap
+  // over a face block, a stalk body on two round feet. walk = a waddle 1:1 at 0.35 m/s, run = little hops, 1.1. The glb carries a
+  // SIXTH clip `dance` (outside MANAMAL_CLIPS, played by name) for the workroom idler on each potion craft (sporeling-metrics.json)
+  sporeling: { url: '/open/manamals/sporeling-rigged.glb', icon: '/open/manamals/sporeling-icon.png', h: 0.3, walkV: 0.35, runV: 1.1, emissive: '#ffd08a', emissiveI: 0.06 },
+  stillwyrm: { url:'/open/manamals/stillwyrm-rigged.glb', icon: '/open/manamals/stillwyrm-icon.png', h: 1.6, walkV: 1.0, runV: 2.2, emissive: '#bfe8e0', emissiveI: 0.08 },
 }
 export const manamalModel = (id: ManamalModelId): ManamalModelSpec | null => MANAMAL_MODELS[id] ?? null
 

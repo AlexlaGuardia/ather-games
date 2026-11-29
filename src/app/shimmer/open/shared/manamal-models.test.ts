@@ -26,6 +26,12 @@ ok(COMPANIONS.some(c => c.id === 'deepsail'), 'Deepsail is on the roster (M273)'
   ok((j.animations ?? []).some(a => a.name === 'swim'), 'Deepsail: the glb carries the extra swim clip for the ride') }
 { const m = JSON.parse(readFileSync(join(ROOT, 'docs/looks/m274-deepsail-2026-11-29/deepsail-metrics.json'), 'utf8'))
   ok(m.walk.length_m >= 1.74 && m.deck_m < 0.9 && m.walk.span_m > 2, `Deepsail carries a keeper: ${m.walk.length_m} m long (>= a 1.74 m keeper), deck ${m.deck_m} m, span ${m.walk.span_m} m`) }
+const sp = manamalModel('sporeling')   // M274 Sporeling: the tiny Alchemy @15 that dances by the table on each craft
+ok(!!sp && sp.h >= 0.2 && sp.h <= 0.45 && sp.walkV < sp.runV, `Sporeling, tiny: 0.2-0.45 m to the cap, walk under run (got ${sp?.h})`)
+{ const b = readFileSync(join(ROOT, 'public', sp!.url)), n = b.readUInt32LE(12), j = JSON.parse(b.subarray(20, 20 + n).toString()) as { animations?: { name: string }[]; accessors: { count: number }[]; meshes: { primitives: { indices: number }[] }[] }
+  ok((j.animations ?? []).some(a => a.name === 'dance'), 'Sporeling: the glb carries the extra dance clip for the workroom idler')
+  const tris = j.meshes.flatMap(m => m.primitives).reduce((t, p) => t + j.accessors[p.indices].count / 3, 0)
+  ok(tris <= 10000, `Sporeling stays light: ${tris} tris <= 10k`) }
 for (const [id, s] of Object.entries(MANAMAL_MODELS)) {
   const glb = join(ROOT, 'public', s!.url), icon = join(ROOT, 'public', s!.icon)
   ok(existsSync(glb) && existsSync(icon), `${id}: glb + icon are in public/`)
