@@ -57,8 +57,7 @@ export const SKIP_IDS = SKIP_BEATS.map(b => b.id)
 const BEATS: Beat[] = [
   { n: 1, id: 'wake', zone: 'glade', guide: { kind: 'bang', target: { at: 'greg' } }, camera: 'play', done: t => t.greg.welcome },
   { n: 2, id: 'greg-talk', zone: 'glade', guide: { kind: 'none' }, away: { kind: 'bang', target: { at: 'greg' } }, camera: 'talk', done: t => t.greg.moglins && t.greg.spirits },
-  // the grimoire arrow: only once Greg's talk is closed (the arrow hides under a talk box anyway); never armed = nothing owed
-  { n: 3, id: 'grimoire', zone: 'any', guide: { kind: 'arrow', target: { at: 'slot', item: 'grimoire_pedestal' } }, camera: 'play', done: (t, c) => c.arrowDone || !t.gifts.includes('grimoire') },
+  // (beat 3, the grimoire arrow, MOVED by M282 s2 to 23.1-23.2: the grimoire is handed once the garden is folded)
   { n: 4, id: 'wilds-ask', zone: 'glade', guide: { kind: 'none' }, away: { kind: 'bang', target: { at: 'greg' } }, camera: 'talk', done: (t, c) => t.greg.wilds || c.cutscene || c.mapSeen },
   { n: 5, id: 'map', zone: 'any', guide: { kind: 'none' }, camera: 'cutscene', cutscene: GREG_MAP_CUTSCENE, startsAt: { b: 'wilds', i: 1 }, done: (t, c) => t.greg.wilds || c.mapSeen },
   { n: 6, id: 'wilds-lines', zone: 'glade', guide: { kind: 'none' }, away: { kind: 'bang', target: { at: 'greg' } }, camera: 'talk', done: t => t.greg.wilds },
@@ -75,6 +74,10 @@ const BEATS: Beat[] = [
   ...SKIP_BEATS,                                                                                              // 21.1-21.2 (M72)
   { n: 22, id: 'home', zone: 'glade', guide: { kind: 'bang', target: { at: 'greg' } }, camera: 'play', done: t => t.fs === 'done' },
   { n: 23, id: 'fold', zone: 'glade', guide: { kind: 'none' }, away: { kind: 'bang', target: { at: 'greg' } }, camera: 'talk', done: t => t.folded },
+  // M282 s2: the grimoire beat, first in the chain the moment the garden is folded (greg.grimoire.1-4; handed on .2, where the
+  // talk pins the hotbar arrow on its slot), then the arrow's own free-play beat once the talk closes; never armed = nothing owed
+  { n: 23.1, id: 'grimoire-talk', zone: 'glade', guide: { kind: 'none' }, away: { kind: 'bang', target: { at: 'greg' } }, camera: 'talk', done: t => t.gifts.includes('grimoire') },
+  { n: 23.2, id: 'grimoire', zone: 'any', guide: { kind: 'arrow', target: { at: 'slot', item: 'grimoire_pedestal' } }, camera: 'play', done: (t, c) => c.arrowDone || !t.gifts.includes('grimoire') },
   { n: 24, id: 'garden', zone: 'glade', guide: { kind: 'bang', target: { at: 'garden' } }, camera: 'play', done: t => t.folded && t.garden !== 'owed' },
 ]
 /** The skip path (M72): a keeper who went out through the gate and took Chamomile's ask (or downed the big one unasked) is past
@@ -107,7 +110,7 @@ export function guideHere(b: Beat | null, c: Ctx, talking = false): { kind: Guid
 }
 
 /** DEBUG (?tut=debug) + the skip path's shape: the save as it stands when beat `id` has just begun, every beat before it done.
- *  The grimoire arrow (beat 3) and the big one's node are not in Tut: the page retires the arrow and picks the node. */
+ *  The grimoire arrow (beat 23.2) and the big one's node are not in Tut: the page retires the arrow and picks the node. */
 export function seedTutAt(id: string): Tut | null {
   const n = SCRIPT.find(b => b.id === id)?.n
   if (!n) return null
@@ -118,7 +121,7 @@ export function seedTutAt(id: string): Tut | null {
   let t: Tut = freshTut()
   const at = (k: number, f: (t: Tut) => Tut) => { if (n > k) t = f(t) }
   at(1, t => ({ ...t, greg: { ...t.greg, welcome: true } }))
-  at(2, t => ({ ...t, greg: { ...t.greg, moglins: true, spirits: true }, gifts: [...t.gifts, 'grimoire'] }))
+  at(2, t => ({ ...t, greg: { ...t.greg, moglins: true, spirits: true } }))
   at(6, t => ({ ...t, greg: { ...t.greg, wilds: true }, met: [] }))
   at(7, t => ({ ...t, gifts: [...t.gifts, 'pruner'] }))
   at(8, t => ({ ...t, dial: 'done' }))
@@ -135,6 +138,7 @@ export function seedTutAt(id: string): Tut | null {
   at(21, t => ({ ...t, m70: 'thanked', gifts: [...t.gifts, 'm70pack'] }))
   at(22, t => ({ ...t, fs: 'done' }))
   at(23, t => ({ ...t, folded: true, garden: 'owed' }))
+  at(23.1, t => ({ ...t, gifts: [...t.gifts, 'grimoire'] }))   // M282 s2
   t = { ...t, gifts: [...new Set(t.gifts)].filter(g => GIFTS.includes(g) || g === 'm70pack') }
   return t
 }

@@ -56,7 +56,7 @@ import type { Vitals } from '../../engine/vitals'
 import { hudSay, linesAt, subscribe, type Line } from './hud-say'
 import { play as sfx } from './sfx'   // M36 batch 2: Morel's chime (proposed = silent until Alex's yay)
 import { markDrawn, useTutGuide } from './tut-guide'   // BETA M251 s2: the tutorial director
-import { ARROWS, arrowShows, current, retireArrow, slotOf, useArrows } from './first-arrow'   // BETA M145: first-time arrows
+import { ARROWS, arrowShows, current, retireArrow, slotOf, useArrows, usePinnedArrow } from './first-arrow'   // BETA M145: first-time arrows
 /** how long the wheel's cursor stays lit without a roll */
 const BROWSE_MS = 2500
 
@@ -211,7 +211,8 @@ const ARROW_CSS = '@keyframes first-arrow-up{0%,100%{transform:translateY(0)}50%
   + '.first-arrow-up{animation:first-arrow-up .9s ease-in-out infinite}.first-arrow-down{animation:first-arrow-down .9s ease-in-out infinite}'
   + '@media (prefers-reduced-motion: reduce){.first-arrow-up,.first-arrow-down{animation:none}}'
 function FirstArrow({ entries, sel, show, phone }: { entries: readonly (HotbarEntry | null)[]; sel: number; show: boolean; phone: boolean }) {
-  const id = current(useArrows())
+  const pin = usePinnedArrow()   // M282 s2: a talk line naming the slot shows it over the talk box
+  const id = pin ?? current(useArrows())
   const slot = id ? slotOf(ARROWS[id], entries) : null
   const [rect, setRect] = useState<{ x: number; top: number; bottom: number; vh: number } | null>(null)
   useEffect(() => {
@@ -227,9 +228,9 @@ function FirstArrow({ entries, sel, show, phone }: { entries: readonly (HotbarEn
   const prevSel = useRef(sel)
   useEffect(() => { if (id && slot !== null && sel === slot && prevSel.current !== slot) retireArrow(id); prevSel.current = sel }, [sel, slot, id])
   const tg = useTutGuide()   // M251 s2: while the tutorial's script runs, the arrow shows on its own beat only
-  const on = !!id && slot !== null && !!rect && show && (!tg.on || tg.kind === 'arrow')
+  const on = !!id && slot !== null && !!rect && (pin === id || (show && (!tg.on || tg.kind === 'arrow')))
   // probe (scripts/m145-m212-check.mts) reads this; it never writes
-  useEffect(() => { (window as unknown as { __arrow?: unknown }).__arrow = { id, slot, shown: on, rect }; markDrawn('arrow', on) }, [id, slot, on, rect])
+  useEffect(() => { (window as unknown as { __arrow?: unknown }).__arrow = { id, slot, shown: on, rect, pinned: pin === id }; markDrawn('arrow', on) }, [id, slot, on, rect, pin])
   useEffect(() => () => markDrawn('arrow', false), [])
   if (!on || !rect) return null
   const sz = phone ? 54 : 72, down = rect.top > rect.vh / 2

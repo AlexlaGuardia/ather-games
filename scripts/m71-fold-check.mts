@@ -98,6 +98,8 @@ try {
     ok(t?.folded === true, 'A. the folded flag is saved')
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll<HTMLElement>('[data-talk-bubble], [data-talk-option]')].every(e => { const r = e.getBoundingClientRect(); return r.width === 0 || (r.right <= innerWidth + 0.5 && r.left >= -0.5 && e.scrollWidth <= e.clientWidth + 1) })), 'A. the done line fits 390')
     await p.screenshot({ path: `${out}/a-folded.png` })
+    // M282 s2 (meaning moved): a newborn's done line chains into Greg's grimoire beat (greg.grimoire.1-4); "To my garden" is its last answer
+    for (let k = 0; k < 6 && !(await opts()).includes(FOLD_TEXT.go); k++) { await pick(ANSWERS.more); await sleep(800) }
     await pick(FOLD_TEXT.go)
     ok(await zoneIs('plot', 30000), `A. 'To my garden': the garden's gate opens, the plot loads (zone ${await A('zone')})`)
     await sleep(3000)

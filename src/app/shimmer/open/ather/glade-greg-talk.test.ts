@@ -1,9 +1,12 @@
 // Run: npx tsx src/app/shimmer/open/ather/glade-greg-talk.test.ts
 // M68 s2: Greg's tutorial talk walked like a keeper would: welcome (4 lines) -> Moglins? / Spirits? -> The Wilds? only after
-// both -> goodbye; every bubble is a SIGNED line; the grimoire is handed on reaching Spirits .3 and only once (a replay, a
+// both -> goodbye; every bubble is a SIGNED line; M282 s2 (meaning moved): Spirits? hands nothing now (.1, .2, .6); the grimoire
+// beat (greg.grimoire.1-4) runs once the garden is folded and hands it on reaching .2, only once (a replay, a
 // reload, a keeper who already owns a pedestal = no second); a full bag refuses the step and records nothing; leaving
 // mid-branch replays it; a legacy keeper never sees the tutorial.
-import { tutStart, tutNode, advance, grimoireGift, BRANCH_LINES, GRIMOIRE_AT, type TutCursor } from './glade-greg-talk'
+import { readFileSync } from 'fs'
+import { tutStart, tutNode, advance, grimoireGift, grimoireOwed, afterGrimoire, BRANCH_LINES, BRANCH_IDS, GRIMOIRE_AT, GRIMOIRE_LINES, type TutCursor } from './glade-greg-talk'
+import { FOLD_TEXT } from './garden-fold'
 import { freshTut, legacyTut, gift, gregScreen, parseTut, type Tut } from './glade-tutorial'
 import { GLADE_LINES, line } from './glade-tutorial-lines'
 import { ANSWERS } from './greg-talk'
@@ -13,7 +16,7 @@ const ok = (c: unknown, m: string) => { if (c) pass++; else { fail++; console.lo
 const signed = new Set(Object.values(GLADE_LINES).map(l => l.text))
 
 /** A tiny keeper: holds the tutorial, the cursor, a bag count of pedestals; picks options by label. */
-function keeper(t0: Tut, opts: { owns?: boolean; bagFull?: boolean } = {}) {
+function keeper(t0: Tut, opts: { owns?: boolean; bagFull?: boolean; home?: () => void } = {}) {
   const k = { t: t0, c: tutStart(t0) as TutCursor | null, pedestals: opts.owns ? 1 : 0, bubbles: [] as string[], bagFull: !!opts.bagFull }
   const acts = {
     set: (t: Tut) => { k.t = t },
@@ -24,6 +27,7 @@ function keeper(t0: Tut, opts: { owns?: boolean; bagFull?: boolean } = {}) {
       if (g.give) { if (k.bagFull) return false; k.pedestals++ }
       k.t = gift(k.t, 'grimoire').t; return true
     },
+    home: opts.home,
   }
   const node = () => tutNode(k.t, k.c!, acts)
   const labels = () => node().options.map(o => o.label)
@@ -48,9 +52,11 @@ K.pick(ANSWERS.more)
 ok(K.k.c?.b === 'hub' && K.read().line === line('greg.b1.hub.back'), 'back at the hub: "Now then. Where were we?"')
 ok(K.labels().join() === [B, ANSWERS.bye].join(), `the hub now offers Spirits? and goodbye only (${K.labels().join(' / ')})`)
 K.pick(B)
-for (let i = 0; i < GRIMOIRE_AT; i++) { ok(K.k.pedestals === 0, `no grimoire before spirits .${i + 1} is passed`); K.read(); K.pick(ANSWERS.more) }
-ok(K.read().line === line('greg.b1.spirits.3') && K.k.pedestals === 1 && K.k.t.gifts.includes('grimoire'), 'spirits .3 ("This is a grimoire.") hands ONE pedestal')
-for (let i = GRIMOIRE_AT; i < BRANCH_LINES.spirits - 1; i++) { K.pick(ANSWERS.more); K.read() }
+const sp: string[] = []
+for (let i = 0; i < BRANCH_LINES.spirits - 1; i++) { sp.push(K.read().line); K.pick(ANSWERS.more) }
+sp.push(K.read().line)
+ok(sp.join('|') === ['greg.b1.spirits.1', 'greg.b1.spirits.2', 'greg.b1.spirits.6'].map(line).join('|'), 'M282: Spirits? = .1, .2, then the closer .6')
+ok(K.k.pedestals === 0 && !K.k.t.gifts.includes('grimoire'), 'M282: Spirits? hands no grimoire now')
 ok(K.k.t.greg.spirits, 'reaching spirits .6 marks it heard')
 K.pick(ANSWERS.more)
 ok(K.labels().join() === [C, ANSWERS.bye].join(), `both heard: the hub offers The Wilds? (${K.labels().join(' / ')})`)
@@ -60,28 +66,60 @@ K.read(); ok(K.k.t.greg.wilds, 'reaching wilds .5 marks the Wilds heard')
 ok(K.labels().join() === ANSWERS.bye, 'wilds .5 offers goodbye only')
 K.pick(ANSWERS.bye); ok(K.k.c === null, 'goodbye closes the tutorial talk')
 ok(K.k.bubbles.every(b => signed.has(b)), 'every bubble is a signed line')
-ok(K.k.bubbles.length === 4 + 3 + 1 + 6 + 4, `the walk shows each line once (${K.k.bubbles.length})`)
+ok(K.k.bubbles.length === 4 + 3 + 1 + 3 + 4, `the walk shows each line once (${K.k.bubbles.length})`)
 ok(tutStart(K.k.t) === null && gregScreen(K.k.t).kind === 'pending', 'after the Wilds Greg is back to his ordinary talk (pending bark)')
-ok(K.k.pedestals === 1, 'the whole walk handed exactly one pedestal')
+ok(K.k.pedestals === 0, 'Beat 1 handed no pedestal')
+
+// ── M282 s2: the grimoire beat, the moment the garden is folded ──
+const walked = K.k.t
+ok(!grimoireOwed(walked), 'not owed before the fold')
+const folded: Tut = { ...walked, m70: 'thanked', fs: 'done', folded: true, garden: 'owed' }
+ok(grimoireOwed(folded), 'owed once the garden is folded')
+let homes = 0
+K = keeper(folded, { home: () => { homes++ } })
+ok(K.k.c?.b === 'grimoire' && K.k.c.i === 0, 'the folded keeper\'s talk starts on greg.grimoire.1 (first in the chain)')
+ok(K.node().scene === line('greg.grimoire.scene'), '.1 carries the moved [SCENE] (the tablet out of his coat)')
+const gl: string[] = []
+for (let i = 0; i < GRIMOIRE_LINES - 1; i++) {
+  gl.push(K.read().line)
+  ok(K.k.pedestals === (i >= 1 ? 1 : 0), `pedestal count on grimoire .${i + 1} (handed as .2 shows, the signed 'right down here')`)
+  ok(K.labels().join() === ANSWERS.more, `grimoire .${i + 1} offers only "${ANSWERS.more}"`); K.pick(ANSWERS.more)
+}
+gl.push(K.read().line)
+ok(gl.join('|') === [1, 2, 3, 4].map(n => line(`greg.grimoire.${n}`)).join('|'), 'greg.grimoire.1-4 in order')
+ok(K.k.pedestals === 1 && K.k.t.gifts.includes('grimoire'), '.2 handed ONE pedestal')
+ok(afterGrimoire(K.k.t) === null && K.labels().join() === FOLD_TEXT.go, 'after .4 (nothing chained yet: the s3 hook) the answer is "To my garden"')
+K.pick(FOLD_TEXT.go); ok(K.k.c === null && homes === 1, '"To my garden" closes the talk and goes home')
+ok(!grimoireOwed(K.k.t) && tutStart(K.k.t)?.b !== 'grimoire', 'fires once: never again')
+ok(!K.k.bubbles.some(b => ['This is a grimoire.', 'getting in the way of my research', 'goes in there'].some(x => b.includes(x))), 'the retired b1 lines never appear')
+K = keeper(folded); for (let i = 0; i < GRIMOIRE_LINES - 1; i++) K.pick(ANSWERS.more)
+ok(K.labels().join() === ANSWERS.bye, 'no home act (Greg talked to later): goodbye')
+// a keeper handed the grimoire in the old Beat 1 (a pre-M282 save) and a legacy keeper never hear it
+ok(!grimoireOwed({ ...folded, gifts: ['grimoire'] }) && !grimoireOwed(legacyTut()), 'pre-M282 (handed in Beat 1) + legacy: not owed')
 
 // ── replay + reload never re-gift ──
-const saved = parseTut(JSON.parse(JSON.stringify({ ...K.k.t, greg: { ...K.k.t.greg, spirits: false, wilds: false } })))!   // pretend they left mid-Spirits after the gift
+const saved = parseTut(JSON.parse(JSON.stringify({ ...folded, gifts: ['grimoire'] })))!   // left on .3 after the gift, reloaded
 K = keeper(saved); K.k.pedestals = 1
-ok(K.k.c?.b === 'hub' && K.labels().includes(B), 'left mid-Spirits: the hub offers Spirits? again')
-K.pick(B); for (let i = 0; i < BRANCH_LINES.spirits - 1; i++) K.pick(ANSWERS.more)
-ok(K.k.pedestals === 1 && K.k.t.greg.spirits, 'replaying Spirits? after a reload hands nothing new, and still counts')
+ok(K.k.c?.b !== 'grimoire', 'left after the hand-over: the beat is not replayed')
 
 // ── a keeper who already crafted one from the old recipe keeps it, gets no second ──
-K = keeper(freshTut(), { owns: true }); K.k.t = { ...K.k.t, greg: { ...K.k.t.greg, welcome: true } }; K.k.c = { b: 'spirits', i: 0 }
+K = keeper(folded, { owns: true })
 for (let i = 0; i < GRIMOIRE_AT; i++) K.pick(ANSWERS.more)
 ok(K.k.pedestals === 1 && K.k.t.gifts.includes('grimoire'), 'an owned pedestal counts as THE pedestal: no second, gift recorded')
 
 // ── a full bag refuses the step and records nothing ──
-K = keeper(freshTut(), { bagFull: true }); K.k.t = { ...K.k.t, greg: { ...K.k.t.greg, welcome: true } }; K.k.c = { b: 'spirits', i: 0 }
+K = keeper(folded, { bagFull: true })
 for (let i = 0; i < GRIMOIRE_AT; i++) K.pick(ANSWERS.more)
-ok(K.k.c?.i === GRIMOIRE_AT - 1 && !K.k.t.gifts.includes('grimoire') && K.k.pedestals === 0, 'bag full: Greg holds on .2, nothing given, nothing recorded')
+ok(K.k.c?.i === GRIMOIRE_AT - 1 && !K.k.t.gifts.includes('grimoire') && K.k.pedestals === 0, 'bag full: Greg holds on .1, nothing given, nothing recorded')
+ok(tutStart(K.k.t)?.b === 'grimoire', 'bag full: still owed next time')
 K.k.bagFull = false; K.pick(ANSWERS.more)
 ok(K.k.c?.i === GRIMOIRE_AT && K.k.pedestals === 1, 'room made: the next "And then?" hands it')
+
+// ── the signed file, word for word (script 'Retires / moves' applied) ──
+const m282 = (() => { try { return readFileSync('/root/athernyx/CANON/game/shimmer-quest-glade-tutorial-m282.md', 'utf8') } catch { return null } })()
+if (m282 !== null) for (let n = 1; n <= 4; n++) ok(m282.includes(`\`greg.grimoire.${n}\` GREG: ${line(`greg.grimoire.${n}`)}`), `greg.grimoire.${n} is the signed line word for word`)
+else console.log('(m282 canon file not readable here: canon assert skipped)')
+for (const n of [3, 4, 5]) ok(!GLADE_LINES[`greg.b1.spirits.${n}`], `greg.b1.spirits.${n} retired`)
 
 // ── guard table + legacy + leaving at the welcome ──
 ok(JSON.stringify(grimoireGift(true, false)) === JSON.stringify({ record: false, give: false }), 'already given: nothing')
@@ -94,8 +132,8 @@ ok(!K.k.t.greg.welcome && tutStart(K.k.t)?.b === 'welcome', 'leaving during the 
 const before = JSON.stringify(K.k); advance(K.k.t, { b: 'hub', i: 0 }, K.acts); advance(K.k.t, { b: 'wilds', i: BRANCH_LINES.wilds - 1 }, K.acts)
 ok(JSON.stringify(K.k) === before, 'advance past a last line (or on the hub) is a no-op')
 // every id the talk reads exists
-for (const b of Object.keys(BRANCH_LINES) as (keyof typeof BRANCH_LINES)[]) for (let i = 1; i <= BRANCH_LINES[b]; i++) ok(GLADE_LINES[`greg.b1.${b}.${i}`], `line greg.b1.${b}.${i} exists`)
-ok(!GLADE_LINES[`greg.b1.spirits.${BRANCH_LINES.spirits + 1}`] && !GLADE_LINES[`greg.b1.welcome.${BRANCH_LINES.welcome + 1}`], 'no signed line past a branch end goes unread')
+for (const b of Object.keys(BRANCH_IDS) as (keyof typeof BRANCH_IDS)[]) { ok(BRANCH_IDS[b].length === BRANCH_LINES[b], `${b}: ids = count`); for (const i of BRANCH_IDS[b]) ok(GLADE_LINES[`greg.b1.${b}.${i}`], `line greg.b1.${b}.${i} exists`) }
+for (const b of Object.keys(BRANCH_IDS) as (keyof typeof BRANCH_IDS)[]) ok(Object.keys(GLADE_LINES).filter(k => new RegExp(`^greg\\.b1\\.${b}\\.[0-9]+$`).test(k)).every(k => BRANCH_IDS[b].includes(Number(k.split('.').pop()))), `no signed greg.b1.${b} line goes unread`)
 
 // ── the pedestal is a gift now: not on the carpentry bench, one source ──
 ok(FURNITURE.grimoire_pedestal.gift === true && FURNITURE.grimoire_pedestal.recipe.length === 0 && !FURNITURE.grimoire_pedestal.sold, 'the Grimoire Pedestal is given, never made or sold')

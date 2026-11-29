@@ -11,7 +11,7 @@ import { FOLK_HEIGHT } from '../shared/folk-model'
 import { FriendModel } from '../shared/friend-model'
 import { isFriend } from '../shared/friend-figure'
 import { NamedMoglin } from '../shared/moglin-look-model'
-import { gladeKeepers, gregInGlade } from './glade-cluster'
+import { gladeKeepers, gregInGlade, gladeOpenSquares } from './glade-cluster'
 import { GLADE, gladeFolk, lotAt } from './moonwell-glade'
 import { folkSpots, type Spot } from './folk-spots'
 import { gladeBlueprintVersion } from './glade-lots'
@@ -66,6 +66,8 @@ export function GladeCluster({ ground, blocked, marker = true }: { ground: (x: n
   const KEEPERS = useMemo(() => gladeKeepers(), [ppVer]), GREG = useMemo(() => gregInGlade(), [ppVer])   // eslint-disable-line react-hooks/exhaustive-deps
   const FOLK = useMemo(() => folkSpots(GLADE, gladeFolk().map(f => f.id)), [bpVer, ppVer])   // eslint-disable-line react-hooks/exhaustive-deps
   gladeFolkDrawn = FOLK
+  // M282 s1 read-only probe (scripts/m282-glade-check.mts): each garden's open squares (a garden's growth, Greg > Otto > Tess > Bonn)
+  useEffect(() => { const w = window as unknown as { __gladeGrowth?: unknown }; w.__gladeGrowth = gladeOpenSquares(); return () => { delete w.__gladeGrowth } }, [])
   // read-only probe (scripts/glade-cluster-check.mts): who the Glade draws and where
   useEffect(() => {
     const w = window as unknown as { __glade?: Record<string, unknown> }   // shared with glade-lots-view's blueprint hook: merge

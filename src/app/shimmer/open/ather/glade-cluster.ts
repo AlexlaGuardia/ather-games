@@ -16,7 +16,7 @@
 // Pure; glade-cluster.test.ts.
 import { clusterFrame, clusterGround, mateAt, inMiddle, onPath, onMeadow, type Frame, type Quarter } from './cluster'
 import { gladeGround, pondDepthIn, GLADE as POND } from './relief'
-import { STARTING_SQUARES, GATE, plotHeightAt, sqId, PLOT_CELL } from './plot'
+import { STARTING_SQUARES, GATE, plotHeightAt, sqId, PLOT_CELL, GRID, ringOf } from './plot'
 import { onTriangles } from '../../world/glade-builder'
 import { toWorld } from './meadow'
 import { GLADE_ID, gladeSpots, gregSpot, newbornSpot } from './moonwell-glade'
@@ -38,7 +38,17 @@ export const GLADE_GARDENS: readonly GladeGarden[] = [
 /** Greg's ground in the Glade: the start corner plus the block the Moonwell layout stands on (squares i 0..5, j 11..14 =
  *  x -150..-30, z 70..150; the layout spans x -146..-47, z 80..140 with its fade). The friends' gardens hold the corner only. */
 export const GLADE_GREG_BLOCK = { i0: 0, i1: 5, j0: 11, j1: 14 }
-export const GLADE_OWNED: ReadonlySet<string> = new Set([...STARTING_SQUARES, ...(() => {
+/** ★ M282 s1 (Alex 11-29 playtest; Magii b5e6ad4 RULED, the sizes ours): the four gardens show a garden's GROWTH, in the
+ *  grid's own rings (plot.ts ringOf: 0 = the start 3x3, 1 = 7x7, 2 = 11x11, 3 = the whole 15x15). Bonn = the starter (what a
+ *  keeper's fold opens), Tess = the next stage, Otto = the third, Greg = fully open. 9 < 49 < 121 < 225 squares. */
+export const GLADE_GROWTH: Readonly<Record<GladeGarden['id'], 0 | 1 | 2 | 3>> = { greg: 3, otto: 2, tess: 1, bonn: 0 }
+/** every square out to ring `r` (r 0 = STARTING_SQUARES) */
+export function ringSquares(r: number): string[] {
+  const out: string[] = []
+  for (let j = 0; j < GRID; j++) for (let i = 0; i < GRID; i++) if (ringOf(i, j) <= r) out.push(sqId(i, j))
+  return out
+}
+export const GLADE_OWNED: ReadonlySet<string> = new Set([...ringSquares(GLADE_GROWTH.greg), ...STARTING_SQUARES, ...(() => {
   const out: string[] = []; const b = GLADE_GREG_BLOCK
   for (let j = b.j0; j <= b.j1; j++) for (let i = b.i0; i <= b.i1; i++) out.push(sqId(i, j))
   return out
@@ -50,8 +60,13 @@ export const GLADE_OWNED: ReadonlySet<string> = new Set([...STARTING_SQUARES, ..
  *  out with it (mateWalls reads `owned`). The least that covers every solid of Alex's placements, whole squares. */
 export const GLADE_FRIEND_GROUND: Readonly<Record<'otto' | 'tess' | 'bonn', readonly string[]>> = { otto: ['0,11', '1,11'], tess: ['1,11', '2,11'], bonn: [] }
 /** The Glade as a cluster frame: Greg's island at the origin, the three friends' islands round the Green. */
-export const GLADE_FRAME: Frame = clusterFrame('ne', GLADE_GARDENS.filter(g => g.id !== 'greg').map(g => ({ quarter: g.quarter, name: g.keeper, owned: [...STARTING_SQUARES, ...GLADE_FRIEND_GROUND[g.id as 'otto' | 'tess' | 'bonn']] })))
+export const GLADE_FRAME: Frame = clusterFrame('ne', GLADE_GARDENS.filter(g => g.id !== 'greg').map(g => ({ quarter: g.quarter, name: g.keeper, owned: [...new Set([...ringSquares(GLADE_GROWTH[g.id]), ...GLADE_FRIEND_GROUND[g.id as 'otto' | 'tess' | 'bonn']])] })))
 
+/** M282 s1: each garden's open square count, as drawn (Greg = GLADE_OWNED, a friend = their mate's owned): the growth readout */
+export function gladeOpenSquares(): Record<GladeGarden['id'], number> {
+  const of = (id: GladeGarden['id']) => GLADE_FRAME.mates.find(m => m.quarter === GLADE_GARDENS.find(g => g.id === id)!.quarter)!.owned.length
+  return { greg: GLADE_OWNED.size, otto: of('otto'), tess: of('tess'), bonn: of('bonn') }
+}
 /** a garden's island in world coords (centre + rotation.y); Greg's is the origin, unturned */
 export function gardenAt(id: GladeGarden['id']): { x: number; z: number; rot: number } {
   if (id === 'greg') return { x: 0, z: 0, rot: 0 }

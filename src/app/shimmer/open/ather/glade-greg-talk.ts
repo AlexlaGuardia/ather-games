@@ -3,24 +3,36 @@
 // Wilds are heard he is back to his usual talk, with the pending bark as its hello until the tour is walked (M155; Beat 2 = s4).
 //
 // ★ PURE. Every commit happens in a PICK, never on render: reaching a branch's LAST line marks it heard (leave there and it
-//   still counts); Spirits? hands the grimoire on reaching `.3` (the caller gives it once, glade-tutorial.ts › gift).
+//   still counts). M282 s2: the grimoire is no longer Beat 1's: its beat (greg.grimoire.1-4) runs the moment Greg has folded the
+//   keeper's garden, and hands the grimoire on reaching `.2` (the caller gives it once, glade-tutorial.ts › gift).
 //   A keeper who leaves mid-branch replays it from the top next time; the gift guard means nothing is handed twice.
 // The keeper's "And then?" / goodbye are greg-talk.ts's ANSWERS (lark placeholders, already awaiting sign-off): no new lines here.
 import type { TalkNode } from '../shared/npc-talk'
 import { ANSWERS } from './greg-talk'
+import { FOLD_TEXT } from './garden-fold'   // M282 s2: "To my garden", the grimoire beat's last answer
 import { line } from './glade-tutorial-lines'
 import { stageOfLine, type GregMapStage } from './greg-map'   // M236
 import { answerGate, firstStepsOn, gregScreen, heardWelcome, heardMoglins, heardSpirits, heardWilds, type Tut } from './glade-tutorial'
 
 /** M146: Beat 2 (greg.b2): the gate favour, its two answers */
-export type TutBranch = 'welcome' | 'moglins' | 'spirits' | 'wilds' | 'hub' | 'ask' | 'go' | 'wait'
+export type TutBranch = 'welcome' | 'moglins' | 'spirits' | 'wilds' | 'hub' | 'ask' | 'go' | 'wait' | 'grimoire'
 type Beat1 = 'welcome' | 'moglins' | 'spirits' | 'wilds'
 export const ASK_LINES = 6
 export interface TutCursor { b: TutBranch; i: number }
-/** How many signed lines each branch has (greg.b1.<branch>.1..N). */
-export const BRANCH_LINES: Readonly<Record<Beat1, number>> = { welcome: 4, moglins: 3, spirits: 6, wilds: 4 }
-/** The Spirits? line that hands the grimoire over ("This is a grimoire."), 0-based. */
-export const GRIMOIRE_AT = 2
+/** The signed line NUMBERS each branch walks (greg.b1.<branch>.N). M282 s2 (script 'Retires / moves'): Spirits? retired .3-.5
+ *  (the grimoire left Beat 1), .6 stays as its closer. */
+export const BRANCH_IDS: Readonly<Record<Beat1, readonly number[]>> = { welcome: [1, 2, 3, 4], moglins: [1, 2, 3], spirits: [1, 2, 6], wilds: [1, 2, 3, 4] }
+export const BRANCH_LINES: Readonly<Record<Beat1, number>> = { welcome: 4, moglins: 3, spirits: 3, wilds: 4 }
+/** M282 s2: the grimoire beat (greg.grimoire.1-4), and the line that hands it over ("My grimoire ... right down here."), 0-based:
+ *  the hotbar arrow points at its slot while that line is up. */
+export const GRIMOIRE_LINES = 4
+export const GRIMOIRE_AT = 1
+/** M282 s2: the grimoire beat is owed: a live keeper whose garden Greg has folded and who has not been handed the grimoire. Fires
+ *  once (the hand-over records the gift); a keeper handed it in the old Beat 1 (before M282) never hears it, a legacy keeper never. */
+export const grimoireOwed = (t: Tut): boolean => t.live && t.folded && !t.gifts.includes('grimoire')
+/** ★ THE HOOK AFTER greg.grimoire.4 (M282 s3 = greg.seeds, s4 = greg.bed): where the talk goes once the grimoire's last line is
+ *  read. null = nothing chained yet: Greg's last answer is the way home (or goodbye). */
+export const afterGrimoire = (_t: Tut): TutCursor | null => null
 /** M155: the Wilds? line whose scene lights Bonn's marker, 0-based: reaching it sends the keeper (Greg's bark covers the last line) */
 export const SENT_AT = 2
 const CHOICE: Readonly<Record<'a' | 'b' | 'c', 'moglins' | 'spirits' | 'wilds'>> = { a: 'moglins', b: 'spirits', c: 'wilds' }
@@ -28,6 +40,7 @@ const CHOICE: Readonly<Record<'a' | 'b' | 'c', 'moglins' | 'spirits' | 'wilds'>>
 /** Where E at Greg starts, or null = his tutorial is done (or a legacy keeper): use his ordinary talk. */
 export function tutStart(t: Tut): TutCursor | null {
   if (!t.live) return null
+  if (grimoireOwed(t)) return { b: 'grimoire', i: 0 }   // M282 s2: first in the chain once the garden is folded
   const s = gregScreen(t)
   // M146: the gate favour, once the tour is walked (never to a keeper past First Steps, nor one already at the settlement's work)
   if (s.kind === 'ask') return firstStepsOn(t) && t.m70 === 'none' ? { b: 'ask', i: 0 } : null
@@ -46,11 +59,13 @@ export interface TutActs {
   set: (t: Tut) => void
   /** move the talk to `c`; null = the tutorial talk is over this time (close it) */
   go: (c: TutCursor | null) => void
-  /** Spirits? reached `.3`: hand the grimoire (once; the caller owns the guard). Returns false if it could not (bag full). */
+  /** the grimoire beat reached `.2`: hand the grimoire (once; the caller owns the guard). Returns false if it could not (bag full). */
   grimoire: () => boolean
+  /** M282 s2: through the garden's gate (the fold just opened it): the grimoire beat's last answer when nothing is chained after */
+  home?: () => void
 }
 
-const id = (b: Beat1, i: number) => `greg.b1.${b}.${i + 1}`
+const id = (b: Beat1, i: number) => `greg.b1.${b}.${BRANCH_IDS[b][i]}`
 
 /** The hub's choices as talk options (and goodbye, so a keeper is never trapped in it). */
 function hubOptions(t: Tut, act: TutActs) {
@@ -69,6 +84,14 @@ export function tutNode(t: Tut, c: TutCursor, act: TutActs): TalkNode & { mapSta
 }
 function tutNode0(t: Tut, c: TutCursor, act: TutActs): TalkNode {
   if (c.b === 'hub') return { line: line('greg.b1.hub.back'), options: hubOptions(t, act) }
+  if (c.b === 'grimoire') {
+    const k = Math.max(0, Math.min(c.i, GRIMOIRE_LINES - 1)), scene = k === 0 ? line('greg.grimoire.scene') : undefined
+    if (k < GRIMOIRE_LINES - 1) return { line: line(`greg.grimoire.${k + 1}`), scene, options: [{ label: ANSWERS.more, pick: () => advance(t, { b: 'grimoire', i: k }, act) }] }
+    const nx = afterGrimoire(t)
+    const opts = nx ? [{ label: ANSWERS.more, pick: () => act.go(nx) }]
+      : act.home ? [{ label: FOLD_TEXT.go, pick: () => { act.go(null); act.home!() } }] : [{ label: ANSWERS.bye, pick: () => act.go(null) }]
+    return { line: line(`greg.grimoire.${k + 1}`), options: opts }
+  }
   if (c.b === 'go' || c.b === 'wait') return { line: line(`greg.b2.${c.b}`), options: [{ label: ANSWERS.bye, pick: () => act.go(null) }] }
   if (c.b === 'ask') {
     const k = Math.max(0, Math.min(c.i, ASK_LINES - 1))
@@ -89,10 +112,15 @@ function tutNode0(t: Tut, c: TutCursor, act: TutActs): TalkNode {
 
 /** "And then?" on line `c.i`: commit whatever the NEXT line means, then move to it. */
 export function advance(t: Tut, c: TutCursor, act: TutActs): void {
+  if (c.b === 'grimoire') {
+    const next = c.i + 1
+    if (next >= GRIMOIRE_LINES) return
+    if (next === GRIMOIRE_AT && !act.grimoire()) return   // bag full: stay on the line before (the caller says why)
+    act.go({ b: 'grimoire', i: next }); return
+  }
   if (c.b === 'hub' || c.b === 'ask' || c.b === 'go' || c.b === 'wait') return
   const n = BRANCH_LINES[c.b], next = c.i + 1
   if (next >= n) return
-  if (c.b === 'spirits' && next === GRIMOIRE_AT && !act.grimoire()) return   // bag full: stay on the line before (the caller says why)
   if (next === (c.b === 'wilds' ? SENT_AT : n - 1)) {
     const done = c.b === 'welcome' ? heardWelcome(t) : c.b === 'moglins' ? heardMoglins(t) : c.b === 'spirits' ? heardSpirits(t) : heardWilds(t)
     if (done !== t) act.set(done)
@@ -107,11 +135,12 @@ export function grimoireGift(alreadyGiven: boolean, ownsPedestal: boolean): { re
   return { record: true, give: !ownsPedestal }
 }
 
-/** M123 s1: Greg hands the grimoire (its pedestal) to a keeper who has none, outside Beat 1. Canon (CANON_GAPS 2026-11-22 Q1,
+/** M123 s1: Greg hands the grimoire (its pedestal) to a keeper who has none, outside its own beat. Canon (CANON_GAPS 2026-11-22 Q1,
  *  RULED): the TABLET is the grimoire, Greg hands it over; the PEDESTAL is where it rests in the garden. A legacy keeper (no
  *  live tutorial: every gift already marked given) never heard Beat 1, so never got one: his ordinary talk offers it until
- *  the keeper owns one (bag, placed, or banked). A live keeper who has not reached Spirits? yet gets it in Beat 1 instead. */
+ *  the keeper owns one (bag, placed, or banked). M282 s2: a live keeper not yet handed it gets it in the grimoire beat (after the
+ *  fold) instead, so this never doubles it. */
 export function pedestalOwed(t: Tut | null, owns: boolean): boolean {
   if (owns) return false
-  return !(t && t.live && !t.greg.spirits)
+  return !(t && t.live && !t.gifts.includes('grimoire'))
 }

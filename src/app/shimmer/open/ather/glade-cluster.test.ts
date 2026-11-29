@@ -19,8 +19,14 @@ const standable = (p: { x: number; z: number }) => Number.isFinite(ground(p.x, p
 // four gardens, four quarters, the friends' three are the frame's mates
 ok(new Set(GLADE_GARDENS.map(g => g.quarter)).size === 4, 'four gardens in four quarters')
 ok(GLADE_FRAME.mates.length === 3 && GLADE_FRAME.open.length === 0, 'three friends round the Green, no open spot left')
-ok(GLADE_FRAME.mates.every(m => STARTING_SQUARES.every(q => m.owned.includes(q)) && m.owned.length <= STARTING_SQUARES.length + 2), 'each friend holds the start ground (+ at most the two squares M198 opened; m198-glade-friend-ground.test.ts)')
-ok(STARTING_SQUARES.every(q => GLADE_OWNED.has(q)) && GLADE_OWNED.size === new Set([...STARTING_SQUARES, ...Array.from({ length: (GLADE_GREG_BLOCK.i1 - GLADE_GREG_BLOCK.i0 + 1) * (GLADE_GREG_BLOCK.j1 - GLADE_GREG_BLOCK.j0 + 1) }, (_, k) => sqId(GLADE_GREG_BLOCK.i0 + (k % (GLADE_GREG_BLOCK.i1 - GLADE_GREG_BLOCK.i0 + 1)), GLADE_GREG_BLOCK.j0 + Math.floor(k / (GLADE_GREG_BLOCK.i1 - GLADE_GREG_BLOCK.i0 + 1))))]).size, "Greg holds the start corner + the Glade's block (s1b-2)")
+// M282 s1 (meaning moved): the gardens show a garden's growth: Bonn the starter, Tess the next ring, Otto the third, Greg all of it
+ok(GLADE_FRAME.mates.every(m => STARTING_SQUARES.every(q => m.owned.includes(q))), 'each friend holds the start ground')
+{
+  const size = (id: string) => id === 'greg' ? GLADE_OWNED.size : GLADE_FRAME.mates.find(m => m.quarter === GLADE_GARDENS.find(g => g.id === id)!.quarter)!.owned.length
+  const s4 = ['greg', 'otto', 'tess', 'bonn'].map(size)
+  ok(s4.join() === '225,121,49,9', `M282 s1: open squares Greg > Otto > Tess > Bonn = 225,121,49,9 (got ${s4})`)
+}
+ok(STARTING_SQUARES.every(q => GLADE_OWNED.has(q)) && GLADE_OWNED.size >= new Set([...STARTING_SQUARES, ...Array.from({ length: (GLADE_GREG_BLOCK.i1 - GLADE_GREG_BLOCK.i0 + 1) * (GLADE_GREG_BLOCK.j1 - GLADE_GREG_BLOCK.j0 + 1) }, (_, k) => sqId(GLADE_GREG_BLOCK.i0 + (k % (GLADE_GREG_BLOCK.i1 - GLADE_GREG_BLOCK.i0 + 1)), GLADE_GREG_BLOCK.j0 + Math.floor(k / (GLADE_GREG_BLOCK.i1 - GLADE_GREG_BLOCK.i0 + 1))))]).size, "Greg holds the start corner + the Glade's block (s1b-2), and with M282 the whole grid")
 
 // who stands where: on their own garden, on ground, out of the mist
 const keepers = gladeKeepers(), folk = folkSpots(GLADE, gladeFolk(0).map(f => f.id))   // s1b-2: the five where the talk finds them

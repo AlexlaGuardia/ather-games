@@ -2,12 +2,14 @@
 // The friends' gardens in the Glade own a little more than the start corner, so the Stonery pad Alex put past Otto's old
 // edge (world x -334) and Yarrow's house past Tess's (world z 334) stand on walkable ground. The mist walls move out with
 // the ground; a spot on ground nobody holds is still refused.
+// M282 s1 (meaning moved): the gardens now show a garden's GROWTH (GLADE_GROWTH: Tess ring 1, Otto ring 2, Bonn the corner), which
+// takes in M198's squares; the asserts on 'nothing else' and 'the new edge one square out' moved to the growth ring's own edge.
 import { readFileSync } from 'fs'
 import { join } from 'path'
-import { GLADE_FRAME, GLADE_OWNED, GLADE_FRIEND_GROUND, GLADE_GARDENS, gladePeople } from './glade-cluster'
-import { mistWalls, STARTING_SQUARES, squareAt, sqId, parseSq } from './plot'
+import { GLADE_FRAME, GLADE_OWNED, GLADE_FRIEND_GROUND, GLADE_GARDENS, GLADE_GROWTH, ringSquares, gladePeople } from './glade-cluster'
+import { mistWalls, STARTING_SQUARES, squareAt, sqId, parseSq, squareCentre } from './plot'
 import { mateWalls } from './cluster'
-import { toLocal } from './meadow'
+import { toLocal, toWorld } from './meadow'
 import { setGladePeople } from './glade-people'
 import { gladePlaces } from './glade-places'
 import { placeProblems } from './glade-people-check'
@@ -25,8 +27,9 @@ for (const l of GLADE_LOTS) setGladeBlueprint(l.id, parseHouse(JSON.parse(readFi
 const mate = (id: 'otto' | 'tess' | 'bonn') => GLADE_FRAME.mates.find(m => m.quarter === GLADE_GARDENS.find(g => g.id === id)!.quarter)!
 ok(GLADE_FRIEND_GROUND.otto.join() === '0,11,1,11' && GLADE_FRIEND_GROUND.tess.join() === '1,11,2,11' && GLADE_FRIEND_GROUND.bonn.length === 0, 'the opened squares: Otto 0,11 + 1,11, Tess 1,11 + 2,11, Bonn none')
 for (const id of ['otto', 'tess', 'bonn'] as const) {
-  const m = mate(id), want = [...STARTING_SQUARES, ...GLADE_FRIEND_GROUND[id]].sort().join(' ')
-  ok([...m.owned].sort().join(' ') === want, `${id} holds the corner + their opened squares, nothing else`)
+  const m = mate(id), want = [...new Set([...ringSquares(GLADE_GROWTH[id]), ...GLADE_FRIEND_GROUND[id]])].sort().join(' ')
+  ok([...m.owned].sort().join(' ') === want, `${id} holds their growth ring + their opened squares, nothing else`)
+  ok(GLADE_FRIEND_GROUND[id].every(q => m.owned.includes(q)), `${id} still holds M198's opened squares`)
   const held = new Set(STARTING_SQUARES as string[])
   for (const q of GLADE_FRIEND_GROUND[id]) { const { i, j } = parseSq(q); ok([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => held.has(sqId(i + a, j + b)) || GLADE_FRIEND_GROUND[id].includes(sqId(i + a, j + b))) && !held.has(q), `${id} ${q} joins the ground they hold`) }
 }
@@ -42,11 +45,17 @@ const crosses = (ax: number, az: number, bx: number, bz: number) => walls.some(w
 })
 for (const z of [112, 125, 140]) ok(!crosses(-325, z, -350, z), `walk west across Otto's old x -334 at z ${z}`)
 ok(!crosses(-345, 115, -345, 145), "walk Otto's opened two squares end to end (no wall at z 130)")
-for (const z of [115, 125, 140]) ok(crosses(-350, z, -360, z), `Otto's new edge at x -354 still walls (z ${z})`)
+// the edge now stands at the growth ring's rim: a step from the last held square into the first unheld one crosses a wall
+const rim = (id: 'otto' | 'tess', inSq: [number, number], outSq: [number, number]) => {
+  const m = mate(id), a = squareCentre(...inSq), b = squareCentre(...outSq), A = toWorld(m.x, m.z, m.rot, a.x, a.z), B = toWorld(m.x, m.z, m.rot, b.x, b.z)
+  return { A, B, held: m.owned.includes(sqId(...inSq)) && !m.owned.includes(sqId(...outSq)) }
+}
+const oR = rim('otto', [10, 14], [11, 14]), tR = rim('tess', [6, 14], [7, 14])
+ok(oR.held && crosses(oR.A.x, oR.A.z, oR.B.x, oR.B.z), "Otto's edge at his ring 2 rim walls")
+ok(tR.held && crosses(tR.A.x, tR.A.z, tR.B.x, tR.B.z), "Tess's edge at her ring 1 rim walls")
 for (const x of [-330, -318, -300]) ok(!crosses(x, 325, x, 350), `walk south across Tess's old z 334 at x ${x}`)
 ok(!crosses(-330, 345, -300, 345), "walk Tess's opened two squares end to end (no wall at x -314)")
-for (const x of [-330, -318, -300]) ok(crosses(x, 350, x, 360), `Tess's new edge at z 354 still walls (x ${x})`)
-ok(crosses(-300, 345, -285, 345), "Tess's ground past 1,11 (her 0,11, world x past -294) is still hers to open")
+ok(!crosses(-300, 345, -285, 345), "M282: Tess's 0,11 (world x past -294) is hers now (ring 1)")
 
 // ── the Glade publish check: Alex's placements pass, a spot on ground nobody holds is still refused
 const raw = JSON.parse(readFileSync(join(__dirname, '../../world/glade-edits.json'), 'utf8')), live = parseGladeLayer(raw)
@@ -63,8 +72,8 @@ const good = check([stone(-346, 125.5), ...yarrow(-318, 345.5), ...sax])
 ok(reach(good, /Stonery/).length === 0, `Stonery at Alex's spot is reached on foot: ${good}`)
 ok(reach(good, /Yarrow/).length === 0, `Yarrow's door at Alex's spot is reached on foot: ${good}`)
 ok(reach(good, /Sax/).length === 0, `Sax still passes: ${good}`)
-// Otto's 1,10 / Tess's 2,10: one square past the opened ground, held by nobody
-const far = check([stone(-366, 125.5), ...yarrow(-318, 365.5), ...sax])
+// one square past each growth ring, held by nobody
+const far = check([stone(oR.B.x, oR.B.z), ...yarrow(tR.B.x, tR.B.z), ...sax])
 ok(reach(far, /Stonery/).length === 1, `a Stonery past Otto's new edge is still refused: ${far}`)
 ok(reach(far, /Yarrow/).length === 1, `a Yarrow house past Tess's new edge is still refused: ${far}`)
 

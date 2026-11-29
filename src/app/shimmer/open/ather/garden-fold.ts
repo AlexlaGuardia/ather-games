@@ -72,6 +72,8 @@ export interface FoldActs {
   go: (s: FoldStep | null) => void
   /** through the garden's gate: home */
   home: () => void
+  /** M282 s2: the garden just opened and Greg has more to say (the grimoire beat): "And then?" on the done line goes there */
+  next?: () => void
 }
 /** Greg's fold talk at `step`. */
 export function foldNode(t: Tut, step: FoldStep, act: FoldActs): TalkNode {
@@ -80,7 +82,7 @@ export function foldNode(t: Tut, step: FoldStep, act: FoldActs): TalkNode {
     const again = { label: FOLD_TEXT.buyAsk, pick: () => buyPick(t, act) }
     return { line: step === 'buyDone' ? FOLD_TEXT.buyDone : FOLD_TEXT.buyShort(Math.max(0, Math.floor(act.grey()))), options: [again, { label: ANSWERS.bye, pick: () => act.go(null) }] }
   }
-  if (step === 'done') return { line: FOLD_TEXT.done, options: [{ label: FOLD_TEXT.go, pick: () => { act.go(null); act.home() } }] }
+  if (step === 'done') return { line: FOLD_TEXT.done, options: [act.next ? { label: ANSWERS.more, pick: act.next } : { label: FOLD_TEXT.go, pick: () => { act.go(null); act.home() } }] }
   const ask = {
     label: FOLD_TEXT.ask, pick: () => {
       const r = tryFold(t, act.grey())

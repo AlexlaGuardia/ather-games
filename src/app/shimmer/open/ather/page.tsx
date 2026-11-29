@@ -88,7 +88,7 @@ import { ExchangeHallPanel } from './exchange-hall-panel'
 import { HALL_TALK } from './exchange-hall-lines'
 import { FoldMap, GregPanel, LANDING, type Dest } from './panels'
 import { gregTalk } from './greg-talk'
-import { tutStart, tutNode, grimoireGift, pedestalOwed, type TutCursor } from './glade-greg-talk'   // M68 s2 (+ M123 s1 pedestalOwed)
+import { tutStart, tutNode, grimoireGift, pedestalOwed, grimoireOwed, GRIMOIRE_AT, type TutCursor } from './glade-greg-talk'   // M68 s2 (+ M123 s1 pedestalOwed)
 import { armArrow } from '../shared/first-arrow'   // BETA M145: the first-time arrow at the grimoire's slot
 import { useSpiritsDev } from './spirit-model'   // M123: Greg's grimoire hand-over for a legacy keeper (every keeper since s2)
 import { loadTut, saveTut, freshTut, TUT_EVENT, gift as tutGift, allHeard, tessPacket, type Tut, type Gift as TutGift } from './glade-tutorial'
@@ -135,7 +135,7 @@ import { gregMapCutscene, GREG_MAP_PANEL, GREG_MAP_CUTSCENE } from './greg-map-c
 import { useCutscene } from '../shared/cutscene-overlay'
 import { SCRIPT, cutsceneAt, currentBeat, guideHere, seedTutAt, type Ctx as TutCtx, type Target as TutTarget } from './tutorial-script'   // M251 s2: the tutorial director
 import { setTutGuide, useTutGuide, tutGuide, markDrawn, TUT_OFF } from '../shared/tut-guide'
-import { getArrows, retireArrow } from '../shared/first-arrow'
+import { getArrows, retireArrow, pinArrow } from '../shared/first-arrow'
 import { setBigOneNode } from './champion'
 /** the director's cutscenes by id (one start path: tutorial-script.ts beat.cutscene) */
 const CUTSCENE_OF: Readonly<Record<string, typeof gregMapCutscene>> = { [GREG_MAP_CUTSCENE]: gregMapCutscene }
@@ -1738,10 +1738,11 @@ function AtherSliceGame() {
         if (g.give) {
           const r = give(getInv(), 'grimoire_pedestal', 1)
           if (r.left) { hudSay('Your bag is full. Make room for the grimoire.', 'info'); return false }
-          setInv(r.inv); hudSay(`${FURNITURE.grimoire_pedestal.name} · in your bag`, 'item'); armArrow('grimoire')   // M145: Beat 1 only (a legacy keeper's hand-over never arms)
+          setInv(r.inv); hudSay(`${FURNITURE.grimoire_pedestal.name} · in your bag`, 'item'); armArrow('grimoire')   // M145: the grimoire beat only (a legacy keeper's hand-over never arms)
         }
         setTut(tutGift(tut, 'grimoire').t); return true
       },
+      home: () => goHome(),   // M282 s2: the grimoire beat's last answer, "To my garden"
     })
     if (tut && foldC) return foldNode(tut, foldC, {
       grey: () => gardenRef.current.grey,
@@ -1749,6 +1750,7 @@ function AtherSliceGame() {
       go: s => { setFoldC(s); if (!s) setPanel(null) },
       home: () => goHome(),
       buy: grey => buyWaymark(grey),
+      next: grimoireOwed(tut) ? () => { setFoldC(null); setTutC({ b: 'grimoire', i: 0 }) } : undefined,   // M282 s2: the garden is open: the grimoire beat
     })
     const open = !tut || gardenOpen(tut)   // M71 s1: no ground screen and no tour (it ends at your table) before the fold
     return gregTalk(gregErrand, talkStep, {
@@ -1759,13 +1761,16 @@ function AtherSliceGame() {
       grimoire: spiritsDev && pedestalOwed(tut, ownsPedestal()) ? { label: gladeLine('greg.b1.choice.b'), pick: () => {
         const r = give(getInv(), 'grimoire_pedestal', 1)
         if (r.left) { hudSay('Your bag is full. Make room for the grimoire.', 'info'); return }
-        setInv(r.inv); hudSay(`${FURNITURE.grimoire_pedestal.name} · in your bag`, 'item'); setGregSaid(gladeLine('greg.b1.spirits.3'))
+        setInv(r.inv); hudSay(`${FURNITURE.grimoire_pedestal.name} · in your bag`, 'item'); setGregSaid(gladeLine('greg.grimoire.2'))   // M282 s2: the hand-over line moved (b1.spirits.3 retired)
       } } : undefined,
       said: gregSaid ?? undefined,
       buy: tut && open ? { label: FOLD_TEXT.buyAsk, pick: () => buyPick(tut, { grey: () => gardenRef.current.grey, pay: () => {}, go: s => { setFoldC(s); if (!s) setPanel(null) }, home: () => goHome(), buy: grey => buyWaymark(grey) }) } : undefined,
     })
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [talkStep, errandStage, birth, given, tut, tutC, foldC, spiritsDev, gregSaid, ww])
+  // M282 s2: on greg.grimoire.2 ("right down here") the hotbar arrow points at the grimoire's slot over the talk box
+  useEffect(() => { pinArrow(talkStep >= 0 && tutC?.b === 'grimoire' && tutC.i === GRIMOIRE_AT ? 'grimoire' : null) }, [talkStep, tutC])
+  useEffect(() => () => pinArrow(null), [])
   // M68 s3a: Otto, Tess, Bonn (glade-friend-talk.ts). Greet + gift once Greg has sent you; their bark otherwise.
   // M155: and the tour's Moglins. A friend names the tutorial node beside them only where one stands (Place mode, the owner's).
   const openFriend = (f: Talker) => { const t = loadTut(), at = gladeTalkerAt(f); setTutState(t); setPanel({ kind: 'friend', c: friendStart(t, f, !!at && nodeBeside(f, at, gladeOwnNodes)) }) }
@@ -1954,7 +1959,7 @@ function AtherSliceGame() {
   const tutJump = (id: string) => {
     const s = seedTutAt(id); if (!s) return
     const n = SCRIPT.find(b => b.id === id)!.n
-    if (n > 3) retireArrow('grimoire')
+    if (n > 23.2) retireArrow('grimoire')   // M282 s2: the arrow's beat moved after the fold
     mapSeen.current = n > 5
     saveTut(n >= 20 && s.m70 === 'open' ? { ...s, m70node: pickTarget(nodesRef0.current)?.id ?? null } : s)
     setPanel(null)

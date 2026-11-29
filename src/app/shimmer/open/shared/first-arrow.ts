@@ -16,7 +16,7 @@ export const ARROWS_KEY = 'open.arrows.v1'
 export type ArrowTarget = { kind: 'slot'; item: string }
 /** Every first-time arrow the game can arm. Add a row here + one `armArrow(id)` at the give. */
 export const ARROWS = {
-  grimoire: { kind: 'slot', item: 'grimoire_pedestal' },   // Greg hands the grimoire in Beat 1 (its pedestal lands in the bag)
+  grimoire: { kind: 'slot', item: 'grimoire_pedestal' },   // Greg hands the grimoire on greg.grimoire.2 (M282: after the fold)
 } as const satisfies Record<string, ArrowTarget>
 export type ArrowId = keyof typeof ARROWS
 
@@ -71,5 +71,12 @@ export const retireArrow = (id: ArrowId) => put(retire(get(), id))
 export const getArrows = get
 const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f) } }
 export const useArrows = () => useSyncExternalStore(subscribe, get, () => NO_ARROWS)
+// ── M282 s2: a PINNED arrow (not saved): a talk line that names the slot ("right down here") shows the arrow WHILE the talk box
+//    is up, overriding arrowShows and the director's beat. The page pins it for that line only and unpins after.
+let pinned: ArrowId | null = null
+const pinSubs = new Set<() => void>()
+export function pinArrow(id: ArrowId | null) { if (id === pinned) return; pinned = id; pinSubs.forEach(f => f()) }
+export const pinnedArrow = () => pinned
+export const usePinnedArrow = () => useSyncExternalStore((f: () => void) => { pinSubs.add(f); return () => { pinSubs.delete(f) } }, pinnedArrow, () => null)
 /** a keeper swap re-reads the key */
 export function resetArrowsCache() { cur = null; subs.forEach(f => f()) }

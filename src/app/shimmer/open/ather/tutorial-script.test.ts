@@ -18,13 +18,14 @@ const C = (o: Partial<Ctx> = {}): Ctx => ({ zone: 'glade', cutscene: false, mapS
 const at = (t: Tut, c = C()) => currentBeat(t, c)?.id ?? null
 
 // ── the sheet: Part B's 24 beats numbered 1-24 in order (+ M72's two skip-path tool quests, 21.1 / 21.2), unique ids, ONE guide each ──
-const MAIN = SCRIPT.filter(b => Number.isInteger(b.n)), MAIN_IDS = MAIN.map(b => b.id)
-ok(MAIN.length === 24, `24 Part B beats (got ${MAIN.length})`)
-ok(MAIN.every((b, i) => b.n === i + 1), 'numbered 1-24 in order')
+// M282 s2 (meaning moved): beat 3 (the grimoire arrow) left its place; the grimoire beat is now 23.1 (the talk) + 23.2 (the arrow)
+const MAIN = SCRIPT.filter(b => Number.isInteger(b.n)), MAIN_IDS = MAIN.map(b => b.id), BY = (id: string) => SCRIPT.find(b => b.id === id)!
+ok(MAIN.length === 23, `23 whole-numbered beats, Part B's 24 less beat 3 (got ${MAIN.length})`)
+ok(MAIN.map(b => b.n).join() === [1, 2, ...Array.from({ length: 21 }, (_, k) => k + 4)].join(), 'numbered 1-24 in order, no 3')
 ok(SCRIPT.every((b, i) => i === 0 || b.n > SCRIPT[i - 1].n), 'the whole script in number order')
-ok(SKIP_IDS.join() === 'tool-bonn,tool-otto' && SCRIPT.filter(b => !Number.isInteger(b.n)).map(b => `${b.n}:${b.id}`).join() === '21.1:tool-bonn,21.2:tool-otto', 'M72: the two tool quests sit between the thanks and home')
+ok(SKIP_IDS.join() === 'tool-bonn,tool-otto' && SCRIPT.filter(b => !Number.isInteger(b.n)).map(b => `${b.n}:${b.id}`).join() === '21.1:tool-bonn,21.2:tool-otto,23.1:grimoire-talk,23.2:grimoire', 'M72: the two tool quests sit between the thanks and home; M282: the grimoire beat between the fold and the garden')
 ok(new Set(BEAT_IDS).size === SCRIPT.length, 'unique ids')
-const PART_B: Record<number, string> = { 21.1: 'bang:bonn', 21.2: 'bang:otto', 1: 'bang:greg', 2: 'none', 3: 'arrow', 4: 'none', 5: 'none', 6: 'none', 7: 'bang:bonn', 8: 'dial', 9: 'none',
+const PART_B: Record<number, string> = { 21.1: 'bang:bonn', 21.2: 'bang:otto', 23.1: 'none', 23.2: 'arrow', 1: 'bang:greg', 2: 'none', 4: 'none', 5: 'none', 6: 'none', 7: 'bang:bonn', 8: 'dial', 9: 'none',
   10: 'bang:hazel', 11: 'bang:otto', 12: 'bang:sax', 13: 'bang:tess', 14: 'bang:yarrow', 15: 'bang:mallow', 16: 'bang:fennel',
   17: 'bang:greg', 18: 'bang:gate', 19: 'bang:settlement', 20: 'trail:bigone', 21: 'trail:settlement', 22: 'bang:greg', 23: 'none', 24: 'bang:garden' }
 for (const b of SCRIPT) {
@@ -39,11 +40,11 @@ ok(cutsceneAt({ b: 'wilds', i: 1 })?.id === 'map' && cutsceneAt({ b: 'wilds', i:
 let t = freshTut()
 const seen: string[] = []
 const step = (c = C()) => { const id = at(t, c); if (id && seen[seen.length - 1] !== id) seen.push(id) }
-step(); t = heardWelcome(t); step(); t = heardMoglins(t); step(); t = heardSpirits(t); t = gift(t, 'grimoire').t; step()
-step(C({ arrowDone: true }))
-step(C({ arrowDone: true, cutscene: true })); step(C({ arrowDone: true, mapSeen: true }))
-t = heardWilds(t); step(C({ arrowDone: true }))
-const A = C({ arrowDone: true })
+step(); t = heardWelcome(t); step(); t = heardMoglins(t); step(); t = heardSpirits(t); step()
+ok(at(t) === 'wilds-ask', 'M282: no grimoire after Spirits?: straight on to the Wilds')
+step(C({ cutscene: true })); step(C({ mapSeen: true }))
+t = heardWilds(t); step(C())
+const A = C()
 t = gift(t, 'pruner').t; step(A); t = { ...t, dial: 'done' }; step(A); t = hearFriend(t, 'bonn'); step(A)
 ok(at({ ...t, heard: [] }, A) === 'bonn-rest', 'pruner given + dial opened, Bonn not done talking: bonn-rest')
 t = { ...t, met: ['hazel'] }; step(A); t = hearFriend(t, 'otto'); step(A); t = { ...t, met: ['hazel', 'sax'] }; step(A)
@@ -54,8 +55,13 @@ t = m70Down(t, 'n1'); step(C({ arrowDone: true, zone: 'wilds' })); t = { ...t, m
 t = endFirstSteps(t); step(A)
 const f = tryFold(t, 100); ok(f.ok, 'the fold takes the champion\'s 100'); if (f.ok) t = f.t
 step(A); ok(t.garden === 'owed', 'a live fold owes beat 24')
+ok(at(t, A) === 'grimoire-talk', 'M282: the garden folded: the grimoire talk is next, before the walk in')
+t = gift(t, 'grimoire').t; step(A); ok(at(t, A) === 'grimoire', 'handed: the arrow beat')
+step(C({ arrowDone: true }))
 t = { ...t, garden: 'done' }; step(C({ arrowDone: true, zone: 'plot' }))
-ok(seen.join() === MAIN_IDS.join(), `walked all 24 in order, no tool quest (they had the tour's gifts): ${seen.join()}`)
+const WALK = SCRIPT.filter(b => !SKIP_IDS.includes(b.id)).map(b => b.id)
+ok(seen.join() === WALK.join(), `walked every beat in order, no tool quest (they had the tour's gifts): ${seen.join()}`)
+ok(WALK.length === MAIN_IDS.length + 2, 'the walk = the whole-numbered beats + the grimoire two')
 ok(!directorOn(t) && currentBeat(t, A) === null, 'in the garden: the script is over, every guide back on its own rule')
 
 // ── one guide per beat, and across the gate it points the way (still ONE) ──
@@ -63,17 +69,17 @@ for (const b of SCRIPT) for (const zone of ['glade', 'wilds', 'plot'] as const) 
   const g = guideHere(b, C({ zone }))
   ok(['bang', 'trail', 'arrow', 'dial', 'none'].includes(g.kind), `beat ${b.id} in ${zone}: one guide kind`)
 }
-ok(guideHere(MAIN[18], C({ zone: 'glade' })).target?.at === 'gate', 'Chamomile from the Glade: the ! on the gate')
-ok(guideHere(MAIN[21], C({ zone: 'wilds' })).kind === 'trail' && guideHere(MAIN[21], C({ zone: 'wilds' })).target?.at === 'stone', 'home from the Wilds: the trail to the stone')
+ok(guideHere(BY('chamomile'), C({ zone: 'glade' })).target?.at === 'gate', 'Chamomile from the Glade: the ! on the gate')
+ok(guideHere(BY('home'), C({ zone: 'wilds' })).kind === 'trail' && guideHere(BY('home'), C({ zone: 'wilds' })).target?.at === 'stone', 'home from the Wilds: the trail to the stone')
 ok(guideHere(SCRIPT[0], C({ zone: 'plot' })).kind === 'none', 'a Glade beat seen from elsewhere: nothing')
 for (const b of SCRIPT) ok(guideHere(b, C(), true).kind === 'none', `beat ${b.id}: nothing while a talk / cutscene has the screen`)
-ok(guideHere(SCRIPT[3], C()).kind === 'bang' && guideHere(SCRIPT[3], C()).target?.at === 'greg', 'Wilds? owed, talk closed: the ! leads back to Greg (nobody is lost)')
-ok(guideHere(SCRIPT[8], C()).target?.at === 'stop', 'Bonn left half-way: the ! back on her')
+ok(guideHere(BY('wilds-ask'), C()).kind === 'bang' && guideHere(BY('wilds-ask'), C()).target?.at === 'greg', 'Wilds? owed, talk closed: the ! leads back to Greg (nobody is lost)')
+ok(guideHere(BY('bonn-rest'), C()).target?.at === 'stop', 'Bonn left half-way: the ! back on her')
 
 // ── resume after reload: the beat is read off the saved copy, every beat ──
 for (const id of BEAT_IDS) {
   const s = seedTutAt(id)!
-  const c = C({ arrowDone: SCRIPT.find(b => b.id === id)!.n > 3, mapSeen: id === 'wilds-lines', cutscene: id === 'map', zone: id === 'chamomile' || id === 'bigone' || id === 'thanks' ? 'wilds' : 'glade' })
+  const c = C({ arrowDone: SCRIPT.find(b => b.id === id)!.n > 23.2, mapSeen: id === 'wilds-lines', cutscene: id === 'map', zone: id === 'chamomile' || id === 'bigone' || id === 'thanks' ? 'wilds' : 'glade' })
   const back = parseTut(JSON.parse(JSON.stringify(s)))
   ok(at(s, c) === id, `seedTutAt(${id}) starts on ${id} (got ${at(s, c)})`)
   ok(at(back!, c) === id, `reload resumes on ${id} (got ${at(back!, c)})`)
@@ -82,9 +88,9 @@ for (const id of BEAT_IDS) {
 let sk = heardWelcome(freshTut())
 sk = m70Down({ ...sk }, 'n9', 'n9')
 ok(at(sk, C({ zone: 'wilds' })) === 'thanks', `skip path: big one down unasked -> thanks (got ${at(sk, C({ zone: 'wilds' }))})`)
-ok(SCRIPT.slice(16, 20).every(b => b.done(sk, C({ zone: 'wilds' }))), 'skip path marks the gate ask, the gate, Chamomile and the big one done')
+ok(['gate-ask', 'gate', 'chamomile', 'bigone'].map(BY).every(b => b.done(sk, C({ zone: 'wilds' }))), 'skip path marks the gate ask, the gate, Chamomile and the big one done')
 // walked the stops early: the marker passes over them (Hazel met before Bonn's dial -> the dial reads done)
-ok(SCRIPT[7].done({ ...seedTutAt('dial')!, met: ['hazel'] }, A), 'dial passed once Hazel is met')
+ok(BY('dial').done({ ...seedTutAt('dial')!, met: ['hazel'] }, A), 'dial passed once Hazel is met')
 
 // ── M72 (BETA M251 s2b): the skip path's two tool quests, gift-and-try (batch 11-28a § 3, SIGNED). A newborn walks straight to the
 // gate and downs the big one: the intro beats read done, then Bonn's pruner and Otto's spike, ONE guide each (the '!' on the giver) ──
