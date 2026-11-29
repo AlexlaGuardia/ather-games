@@ -25,7 +25,7 @@ import { ramp } from './terrain-ramp'
 import type { FlyTile } from './BuilderFly'
 import { STRENGTH_MIN, STRENGTH_MAX, stepStrength } from './fly-cam'
 const BuilderFly = dynamic(() => import('./BuilderFly'), { ssr: false })   // M83 s1b: three only loads when Fly is opened
-import { AUTOSAVE_MS, savedAgo, type Layer, type Index, type BuilderMap } from '../../world/builder'
+import { AUTOSAVE_MS, savedAgo, isBuilderMap, type Layer, type Index, type BuilderMap } from '../../world/builder'
 import { gladeWaterAt } from '../../open/ather/glade-layer'
 import { GLADE_BRUSH_TILE, GLADE_LAYER_TILE, GLADE_WATER_Y, sampleGladeBase, triLerp } from '../../world/glade-builder'
 import { gladeZoneGround } from '../../open/ather/glade-cluster'
@@ -124,7 +124,7 @@ export default function TerrainEditor() {
   // read ?map= after mount (reading window in the state initialiser made the server render the Wilds and the client the Glade:
   // a hydration error, caught by builder-glade-check)
   const [map, setMap] = useState<BuilderMap | null>(null)
-  useEffect(() => { try { const q = new URLSearchParams(window.location.search).get('map'); setMap(q === 'glade' || q === 'nyx' || q === 'dash' ? q : 'wilds') } catch { setMap('wilds') } }, [])
+  useEffect(() => { try { const q = new URLSearchParams(window.location.search).get('map'); setMap(isBuilderMap(q) ? q : 'wilds')   // M272 s1b: every builder map opens from its link (the Green's was falling back to the Wilds) } catch { setMap('wilds') } }, [])
   const pick = (m: BuilderMap) => {
     setMap(m)
     try { const u = new URL(window.location.href); u.searchParams.set('map', m); window.history.replaceState(null, '', u) } catch { /* */ }
