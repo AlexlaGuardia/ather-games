@@ -12,9 +12,11 @@ import { BlueprintStack } from './blueprint-stack'
 import { placeBlueprint } from './plot-blueprint'
 import { tradeBuilding, setSettlementBoxes } from './settlement-lots'
 import type { Box } from '../terrain-world'
+import { STONE, hallParts } from './lingston-parts'   // M293 s5
+import { mergeStatic, staticMaterial } from '../shared/static-merge'
 import { LINGSTON, SQUARE_HALF, HALL, COUNTER, ATTENDANT_X, ATTENDANT_Z, DAIS, CLOCKTOWER, EXCHANGE_NAME, toWorld, frontageLots } from './lingston'
 
-const STONE = '#b9ad97', STONE_DK = '#8f846f', ROOF = '#7b4a35', WOOD = '#6b4a30'
+const WOOD = '#6b4a30'   // M293 s5: STONE / STONE_DK / ROOF moved to lingston-parts.ts with the merged hall
 /** the attendants' ids (nameless; only their fur tone hashes off these) */
 export const ATTENDANT_IDS = ['lingston-attendant-0', 'lingston-attendant-1', 'lingston-attendant-2'] as const
 
@@ -71,6 +73,9 @@ export function LingstonHall({ ground }: { ground: (x: number, z: number) => num
   const cy = hy(0, COUNTER.z), ty = hy(CLOCKTOWER.x, CLOCKTOWER.z)
   // M228 s2: the attendants' step, one level top over the highest ground under it (the square is old, not levelled)
   const daisY = Math.max(cy, ...ATTENDANT_X.map(x => hy(x, ATTENDANT_Z)), hy(-COUNTER.half, DAIS.z1), hy(COUNTER.half, DAIS.z1)) + DAIS.h
+  // M293 s5: the hall + tower merged per material (lingston-parts.ts): 25 draws -> 2
+  const hallMerged = useMemo(() => mergeStatic(hallParts({ cols: cols.map(([x, z]) => ({ x, z, b: hy(x, z) })), roofY, daisY, ty })), [cols, roofY, daisY, ty])   // eslint-disable-line react-hooks/exhaustive-deps -- hy reads ground, y0 (roofY/daisY/ty move with it)
+  useEffect(() => () => hallMerged.forEach(m => m.geo.dispose()), [hallMerged])
   const { camera, scene } = useThree()
   useEffect(() => {   // M228 s2 check probe (READ only): can the camera see each attendant's head + shoulders, or what blocks it
     const g = window as unknown as { __ather?: Record<string, unknown> }
@@ -105,35 +110,17 @@ export function LingstonHall({ ground }: { ground: (x: number, z: number) => num
     <group userData={{ lingston: true }}>
       <group position={[LINGSTON.x, y0, LINGSTON.z]} rotation-y={LINGSTON.yaw}>
         <primitive object={flagMesh} />
-        {/* the open hall: columns, a beam round the top, a pitched roof */}
-        {cols.map(([x, z], k) => { const b = hy(x, z); return <mesh key={k} position={[x, (b + roofY) / 2, z]} castShadow><cylinderGeometry args={[0.32, 0.4, roofY - b + 0.3, 10]} /><meshLambertMaterial color={STONE} /></mesh> })}
-        <mesh position={[HALL.x, roofY + 0.25, HALL.z]}><boxGeometry args={[HALL.w + 0.8, 0.5, HALL.d + 0.8]} /><meshLambertMaterial color={STONE_DK} /></mesh>
-        {[-1, 1].map(s => (
-          <mesh key={s} position={[HALL.x, roofY + 1.55, HALL.z + s * (HALL.d / 4 + 0.2)]} rotation-x={s * 0.48} castShadow>
-            <boxGeometry args={[HALL.w + 1.6, 0.25, HALL.d / 2 + 1.4]} /><meshLambertMaterial color={ROOF} />
-          </mesh>
-        ))}
+        {/* the open hall (columns, beam, pitched roof), the dais and the clocktower: merged (M293 s5, lingston-parts.ts) */}
+        {hallMerged.map(m => <mesh key={m.key} geometry={m.geo} material={staticMaterial(m.kind)} />)}
         <mesh position={[HALL.x, roofY + 1.2, HALL.z + HALL.d / 2 + 0.45]}><planeGeometry args={[4.6, 1.15]} /><meshBasicMaterial map={sign} toneMapped={false} /></mesh>
         {/* the counter, and the three attendants behind it facing the keeper's side */}
         <mesh position={[0, cy + COUNTER.h / 2 - 0.3, COUNTER.z]} castShadow userData={{ lingstonCounter: true }}><boxGeometry args={[COUNTER.half * 2, COUNTER.h + 0.6, COUNTER.d]} /><meshLambertMaterial color={WOOD} /></mesh>
         <mesh position={[0, cy + COUNTER.h + 0.05, COUNTER.z]} userData={{ lingstonCounter: true }}><boxGeometry args={[COUNTER.half * 2 + 0.3, 0.1, COUNTER.d + 0.3]} /><meshLambertMaterial color="#8a6a46" /></mesh>
-        {/* M228 s2: the step the attendants stand on, so their heads + shoulders clear the low counter */}
-        <mesh position={[0, daisY - (DAIS.h + 0.6) / 2, (DAIS.z0 + DAIS.z1) / 2]} receiveShadow><boxGeometry args={[COUNTER.half * 2, DAIS.h + 0.6, DAIS.z0 - DAIS.z1]} /><meshLambertMaterial color={STONE_DK} /></mesh>
         {ATTENDANT_X.map((x, i) => (
           <group key={i} position={[x, daisY, ATTENDANT_Z]} userData={{ attendant: i }}>
             <MoglinModel action="idle" garb="apron" tone={furOf(ATTENDANT_IDS[i])} seed={i * 3 + 1} />
           </group>
         ))}
-        {/* the stopped clocktower (placeholder): a stone shaft, a face whose hands stay where they stopped, a pointed cap */}
-        <group position={[CLOCKTOWER.x, ty, CLOCKTOWER.z]}>
-          <mesh position-y={CLOCKTOWER.h / 2 - 0.5} castShadow><boxGeometry args={[CLOCKTOWER.w, CLOCKTOWER.h + 1, CLOCKTOWER.w]} /><meshLambertMaterial color={STONE_DK} /></mesh>
-          <mesh position-y={CLOCKTOWER.h + 1.6}><coneGeometry args={[CLOCKTOWER.w * 0.82, 3.4, 4]} /><meshLambertMaterial color={ROOF} /></mesh>
-          <group position={[0, CLOCKTOWER.h - 2, CLOCKTOWER.w / 2 + 0.03]}>
-            <mesh><circleGeometry args={[1.25, 28]} /><meshLambertMaterial color="#efe6cf" /></mesh>
-            <mesh position={[0, 0.3, 0.02]} rotation-z={0.35}><planeGeometry args={[0.1, 0.75]} /><meshBasicMaterial color="#2a2320" /></mesh>
-            <mesh position={[0.22, -0.3, 0.03]} rotation-z={2.6}><planeGeometry args={[0.08, 0.95]} /><meshBasicMaterial color="#2a2320" /></mesh>
-          </group>
-        </group>
       </group>
       {/* three trade houses from the settlement kit on the square's edges (world space: placeBlueprint lays them out) */}
       {houses.map(h => { const g = placeBlueprint(h.bp, { x: h.l.x, z: h.l.z, yaw: h.l.yaw, y: h.y }).group; return <BlueprintStack key={h.l.id} bp={h.bp} x={g.x} z={g.z} y={h.y} rotY={g.rotY} /> })}

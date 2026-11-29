@@ -88,6 +88,7 @@ import { OpenSocial } from '../shared/play-together'
 import { ClusterPanel, useCluster } from './cluster-panel'
 import { clusterGround, mateWalls, mateAt, inMiddle, onPath, onMeadow } from './cluster'
 import { WildsScene } from './wilds-scene'
+import { FogCull } from '../shared/fog-cull-group'   // M293 s5
 import { LingstonHall } from './lingston-hall'   // M228 s1: the Grand Exchange's trade hall (stand-in spot)
 import { LINGSTON, LINGSTON_NAME, EXCHANGE_NAME, attendantAt, attendantSpots, onLingston } from './lingston'
 import { ExchangeHallPanel } from './exchange-hall-panel'
@@ -2230,10 +2231,12 @@ function AtherSliceGame() {
         {zone.kind === 'wilds' && ww && <><CloudReefs layout={reefLayout} /><CloudDeck squares={deckLayout} size={TILE_M} y={WILDS_WATER_Y - 0.1} /><HorizonRing y={WILDS_WATER_Y} /></>}   {/* M24: the sea turns to cloud past the map */}
         {zone.kind === 'glade' && <><MoonwellPool ground={ground} stowed={() => stanceRef.current.kind === 'stowed'} /><GladeLots ground={gladeLand} /></>}   {/* M67 s1b-2: the Glade's backdrop in Greg's garden */}
         {zone.kind === 'glade' && <GladeGreg land={gladeLand} loaded={(x, z) => { const y = gladeZoneGround(x, z); return Number.isFinite(y) ? y : null }} tour={tour} hold={panel?.kind === 'talk' || panel?.kind === 'greg'} keeper={poseRef} onArrive={onTourArrive} live={gregLive} />}
-        {zone.kind === 'wilds' && ww && standing && <Settlements net={standing} loaded={(x, z) => ww.tileAtPoint(x, z) ? ww.heightAt(x, z) : null} />}
-        {zone.kind === 'wilds' && ww && <FirstSettlement loaded={(x, z) => ww.tileAtPoint(x, z) ? ww.heightAt(x, z) : null} />}   {/* M70 s1 */}
-        {zone.kind === 'wilds' && ww && net && tentsOf(net).map((t, i) => ww.tileAtPoint(t.x, t.z) && <BigTop key={i} fair={t} sign={tentLabel(t)} y={ww.heightAt(t.x, t.z)} />)}{/* M233: every tent */}
-        {zone.kind === 'wilds' && ww && ww.tileAtPoint(LINGSTON.x, LINGSTON.z) && <LingstonHall ground={hallGround} />}   {/* M228 s1 */}
+        {zone.kind === 'wilds' && ww && <FogCull>{/* M293 s5: each settlement / tent / house / figure past the fog is not drawn (shared/fog-cull.ts) */}
+        {standing && <Settlements net={standing} loaded={(x, z) => ww.tileAtPoint(x, z) ? ww.heightAt(x, z) : null} />}
+        <FirstSettlement loaded={(x, z) => ww.tileAtPoint(x, z) ? ww.heightAt(x, z) : null} />   {/* M70 s1 */}
+        {net && tentsOf(net).map((t, i) => ww.tileAtPoint(t.x, t.z) && <BigTop key={i} fair={t} sign={tentLabel(t)} y={ww.heightAt(t.x, t.z)} />)}{/* M233: every tent */}
+        {ww.tileAtPoint(LINGSTON.x, LINGSTON.z) && <LingstonHall ground={hallGround} />}   {/* M228 s1 */}
+        </FogCull>}
         {panel?.kind === 'hall' && ww && (() => { const a = attendantSpots()[panel.i]; return <TalkBubble at={[a.x, ww.heightAt(a.x, a.z) + 1.7, a.z]} name={HALL_TALK.name} line={HALL_TALK.hello} /> })()}
         {terrain && (
           <CombatLayer spirits={spiritFight} T={terrain} locked={locked} frozen={frozen} active={zone.kind === 'wilds' && fade === 0}

@@ -41,6 +41,7 @@ import { makeWalker, poseWalker, spillGeometry, walkerGeometry, WALKER_CORE } fr
 import { poseFlit, flitMats, flitGeometry, geoTris, wingLift, FLIT, FLIT_HIT_R, type FlitPose } from './flit-body'   // M120 s3: the floater's own body
 import { borrowedSky } from '../../voxel3d/sky-env'
 import { takePunch, noteBoop } from '../shared/boop'   // M232
+import { FogCull } from '../shared/fog-cull-group'   // M293 s5
 import { dayProgress, daylight } from '../../engine/day-cycle'
 
 export interface CombatHud {
@@ -934,7 +935,7 @@ export function CombatLayer({ T, locked, frozen, active, safe, onEvents, onHud, 
   if (!active) return null
   return (
     <>
-      {nodes.filter(n => !spent.current.has(n.id)).map(n => <NodeMound key={n.id} n={n} y={T.heightAt(n.x, n.z)} />)}
+      <FogCull>{nodes.filter(n => !spent.current.has(n.id)).map(n => <NodeMound key={n.id} n={n} y={T.heightAt(n.x, n.z)} />)}</FogCull>{/* M293 s5 */}
       {nodes.map(n => <InfectMask key={'m' + n.id} n={n} T={T} c={c} cleared={id => spent.current.has(id) || probeSpent.current.has(id)} />)}
       <CrumbleBits c={c} />
       <ChampionBody c={c} />
@@ -944,7 +945,7 @@ export function CombatLayer({ T, locked, frozen, active, safe, onEvents, onHud, 
       {channel && <ChannelBeam channel={channel} T={T} />}
       <PieceBlocks c={c} />
       <Tells c={c} heightAt={T.heightAt} />
-      {ids.map(h => <CrumbleWrap key={h.id} c={c} id={h.id}>{h.kind === 'floater' ? <FlitBody c={c} id={h.id} world={goopWorld} /> : h.kind === 'shambler' ? <WalkerBody c={c} id={h.id} world={goopWorld} /> : <SproutBody c={c} id={h.id} kind={h.kind as SproutKind} world={goopWorld} />}</CrumbleWrap>)}
+      <FogCull>{ids.map(h => <CrumbleWrap key={h.id} c={c} id={h.id}>{h.kind === 'floater' ? <FlitBody c={c} id={h.id} world={goopWorld} /> : h.kind === 'shambler' ? <WalkerBody c={c} id={h.id} world={goopWorld} /> : <SproutBody c={c} id={h.id} kind={h.kind as SproutKind} world={goopWorld} />}</CrumbleWrap>)}</FogCull>
       <Dispersals list={dispersals} />
       <instancedMesh ref={spitsMesh} args={[undefined, undefined, 32]} frustumCulled={false}>
         <icosahedronGeometry args={[0.3, 0]} /><meshPhongMaterial color="#3a3c40" emissive="#8a8d92" specular="#ffffff" shininess={90} flatShading />
