@@ -89,7 +89,9 @@ export function numberAt(t: number, life: number, rise: number): { y: number; a:
   return { y: rise * (1 - (1 - k) * (1 - k)), a: k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4 }
 }
 
-/** The shake the keeper feels now: the strongest live one wins (a burst of rounds re-starts it, never stacks it up). */
+/** The shake the keeper feels now: the strongest live one wins (a burst of rounds re-starts it, never stacks it up).
+ *  ★ Every time here is MILLISECONDS (kick's `now`, read's `now`); the r3f clock is seconds, so the caller multiplies (M291 s1's
+ *  first build kicked in seconds and read in ms: the shake never showed; the prod check caught it). */
 export class Shaker {
   at = -1e9; ms = 0; px = 0
   kick(now: number, ms: number, px: number) {

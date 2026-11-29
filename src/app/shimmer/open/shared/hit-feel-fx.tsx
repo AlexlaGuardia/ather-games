@@ -43,7 +43,7 @@ class HitFeelRuntime {
     const f = this.f, now = this.now, ms = stopFor(f, killed)
     this.stops.stop(id, now, ms / 1000)
     this.flashAtT.set(id, now)
-    this.shaker.kick(now, f.shakeMs, this.reduce ? 0 : f.shakePx)
+    this.shaker.kick(now * 1000, f.shakeMs, this.reduce ? 0 : f.shakePx)
     this.number(x, y, z, dmg, 'give', head)
     if (this.scene && f.puffDensity > 0) { fxPoolFor(this.scene).emit('puff', { x, y, z, scale: f.puffScale, density: f.puffDensity }); this.stats.puffs++ }
     this.stats.gives++; this.stats.lastGive = { id, dmg, stopMs: ms, at: now }
@@ -52,7 +52,7 @@ class HitFeelRuntime {
   take(dmg: number) {
     if (!this.on) return
     const f = this.f, now = this.now
-    this.shaker.kick(now, f.takeShakeMs, this.reduce ? 0 : f.takeShakePx)
+    this.shaker.kick(now * 1000, f.takeShakeMs, this.reduce ? 0 : f.takeShakePx)
     this.number(0, 0, 0, dmg, 'take', false)
     this.stats.takes++; this.stats.lastTake = { dmg, at: now }
   }
@@ -123,7 +123,7 @@ export function HitFeelLayer() {
     HF.now = clock.elapsedTime
     const cam = camera as THREE.PerspectiveCamera
     // shake: a screen-space shift of the projection only
-    HF.shaker.read(HF.now * 1000 - 0, HF.f.shakeHz, o)
+    HF.shaker.read(HF.now * 1000, HF.f.shakeHz, o)   // the Shaker runs in ms (HF.now is seconds)
     if (o.x !== 0 || o.y !== 0) cam.setViewOffset(size.width, size.height, o.x, o.y, size.width, size.height)
     else if (cam.view?.enabled) cam.clearViewOffset()
     // numbers

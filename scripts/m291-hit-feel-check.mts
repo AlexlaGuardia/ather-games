@@ -77,9 +77,7 @@ for (let i = 0; i < 5 && !give; i++) {
   await p.evaluate(() => { const c = (window as any).__ather.combat(); c.keeper.ammo = c.gun.clip; c.keeper.bloom = 0; c.keeper.sinceShot = 99; (window as any).__log.length = 0 })
   const g0 = await p.evaluate(() => (window as any).__hitFeel.stats().gives)
   await pull()
-  // frames for the gif while it plays out
-  for (let k = 0; k < 10; k++) { const buf = await p.screenshot({ type: 'jpeg', quality: 80 }); writeFileSync(`${out}/frames/give-${String(k).padStart(2, '0')}.jpg`, buf) }
-  await sleep(800)
+  await sleep(1200)   // no screenshot while it plays out: a shot stalls the page ~0.5 s and the 160 ms shake falls between frames
   const r = await p.evaluate((g0) => { const W = window as any; return { log: W.__log.slice(), gives: W.__hitFeel.stats().gives - g0, last: W.__hitFeel.stats().lastGive } }, g0)
   if (r.gives > 0) give = r
 }
@@ -107,7 +105,10 @@ if (give) {
   ok(dMax - d0 <= (poolUp && (before?.pool ?? 0) === 0 ? 1 : 0), `+0 draw objects beyond the pool (before ${d0}, max after ${dMax})`)
   const sfx1 = await p.evaluate(() => (window as any).__sfx?.asked()?.['hollow-hit'] ?? 0)
   ok(sfx1 > sfx0, `hit sound asked for (hollow-hit ${sfx0} -> ${sfx1})`)
-  const shot = await p.screenshot({ type: 'jpeg', quality: 85 }); writeFileSync(`${out}/give-390.jpg`, shot)
+  // the gif: one more round, frames shot as fast as the page allows (each shot stalls it, so the strip is slow motion)
+  await p.evaluate(() => { const c = (window as any).__ather.combat(); c.keeper.ammo = c.gun.clip; c.keeper.bloom = 0; c.keeper.sinceShot = 99 })
+  await pull()
+  for (let k = 0; k < 10; k++) { const buf = await p.screenshot({ type: 'jpeg', quality: 80 }); writeFileSync(`${out}/frames/give-${String(k).padStart(2, '0')}.jpg`, buf) }
   givePeak = Math.max(0, ...shaken.map(e => Math.hypot(e.view.x, e.view.y)))
 }
 
