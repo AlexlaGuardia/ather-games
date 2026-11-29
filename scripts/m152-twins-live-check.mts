@@ -104,7 +104,7 @@ async function leg(phone: boolean) {
   const tr = () => p.evaluate(() => { const c = (window as any).__ather.combat(); return { ammo: c.keeper.ammo, rel: Math.round(c.keeper.reloading * 100) / 100, clip: c.gun.clip, id: c.gun.id, since: Math.round(c.keeper.sinceShot * 100) / 100, down: c.keeper.wasDown, clock: Math.round(c.clock * 10) / 10, cd: c.gun.fireCd } })
   const trace: unknown[] = []
   await press()
-  const emptied = await poll(async () => { const t = await tr(); if (trace.length < 12) trace.push(t); return t.ammo === 0 || t.rel > 0 }, 90000)   // combat time can run far behind wall time in a headless browser (dt clamped)
+  const emptied = await poll(async () => { const t = await tr(); if (trace.length < 12) trace.push(t); return t.ammo === 0 || t.rel > 0 }, 240000)   // combat time can run far behind wall time in a headless browser (dt clamped)
   if (!emptied) console.log('  trace', JSON.stringify(trace))
   await sleep(120); await p.screenshot({ path: `${out}/${L}-5-fire.png` })
   await lift()
