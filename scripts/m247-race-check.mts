@@ -13,6 +13,8 @@
 // M260 s2: with placed scenery served (`props`), the race draws it (data-dash-scenery, window.__dash.scenery) and no racer stands inside
 //   a blocking box; racers swerve round a solid piece on the course (probe `dodge` > 0). Assert 4 (on the course) now counts only the
 //   samples where she is NOT swerving round a piece (a swerve may take her up to dash-scenery DODGE.reach past the edge).
+//   4c's swerve/inside counts include a page-side reader of every probe update from the race's mount (a piece early on the course is
+//   passed before the node sampling loop starts: the s3 publish's rock 15 m in read 0 swerves though every lane plans one).
 //   npx tsx scripts/m247-race-check.mts [--phone] [--url https://ather.games] [--out /tmp/m247r] [--served file]
 import puppeteer from 'puppeteer-core'
 import { mkdirSync, readFileSync } from 'fs'
@@ -116,6 +118,17 @@ try {
   await (await p.$('[data-signup-spirit="vx-m247"]'))!.click(); await sleep(300)
   await (await p.$('[data-signup-enter] button'))!.click()
   await p.waitForSelector('[data-dash-race]', { timeout: 10000 })
+  // 4c: the swerve can come seconds after go (a piece 15 m in is passed ~4 s in), before this loop's first 250 ms sample (the start shot
+  //   and model read come first, and a busy box stretches each sample). A page-side reader sees EVERY probe update (Racer3D writes a new
+  //   racer object each 0.25 s of race time) from the moment the race mounts, so no swerve or clip slips between node samples.
+  await p.evaluate(() => {
+    const W = window as any, seen = new WeakSet<object>(), acc = W.__m247acc = { samples: 0, dodged: 0, inside: 0, maxDodge: 0 }
+    const read = () => { const d = W.__dash; if (!d) return; const bx: number[][] = d.scenery?.boxes ?? []
+      for (const r of d.racers) { if (!r || seen.has(r)) continue; seen.add(r); acc.samples++; if (r.dodge > 0) { acc.dodged++; acc.maxDodge = Math.max(acc.maxDodge, r.dodge) }
+        if (bx.some(b => r.x > b[0] && r.x < b[1] && r.z > b[2] && r.z < b[3])) acc.inside++ } }
+    const frame = () => { read(); if (!document.querySelector('[data-dash-result]')) requestAnimationFrame(frame) }
+    requestAnimationFrame(frame); const iv = setInterval(() => { read(); if (document.querySelector('[data-dash-result]')) clearInterval(iv) }, 50)
+  })
   const scene = await p.evaluate(() => { const r = document.querySelector('[data-dash-race]') as HTMLElement; return { scene: r.dataset.dashScene, track: r.dataset.dashTrack, len: Number(r.dataset.dashLen), fans: Number(r.dataset.dashFans), models: Number(r.dataset.dashModels) } })
   ok(scene.scene === 'tent' && scene.fans >= 200, `1. the race runs in the TENT scene with bleachers of fans (${scene.scene}, ${scene.fans} fans)`)
   ok(scene.track === (want.published ? 'published' : 'fallback') && Math.abs(scene.len - want.track.len) < 0.15 && (want.published || Math.abs(scene.len - COURSE_LEN) < 0.15), `2. it runs the ${want.published ? 'PUBLISHED course' : 'fixed course (none published)'}: ${scene.track}, ${scene.len} m (served ${want.track.len.toFixed(1)} m)`)
@@ -146,7 +159,8 @@ try {
   if (props.length) {
     const dom = await p.evaluate(() => Number((document.querySelector('[data-dash-race]') as HTMLElement | null)?.dataset.dashScenery ?? -1)).catch(() => -1)
     ok(drawn >= props.length && boxes.length >= 1, `4c. M260 s2: the race draws the placed scenery (${drawn} of ${props.length} served pieces; ${boxes.length} blocking boxes; race root says ${dom})`)
-    ok(inside === 0 && dodged > 0, `4c. M260 s2: no racer passes through a solid piece (${inside} samples inside a box; ${dodged} samples swerving round one)`)
+    const acc = await p.evaluate(() => (window as any).__m247acc ?? null).catch(() => null) as { samples: number; dodged: number; inside: number; maxDodge: number } | null
+    ok(!!acc && acc.samples >= samples * 0.5 && inside + acc.inside === 0 && Math.max(dodged, acc.dodged) > 0, `4c. M260 s2: no racer passes through a solid piece (${inside} node / ${acc?.inside} page samples inside a box; ${dodged} node / ${acc?.dodged} page samples of ${acc?.samples} swerving round one, up to ${acc?.maxDodge} m)`)
   }
   if (water) ok(wetDrawn === water, `4d. M260 s3: the race draws the Water brush's pool (${wetDrawn} of ${water} served wet cells)`)
   if (ground) ok(maxLift > 1 && worstBelow <= 0.05, `4b. M260: they run ON the sculpted floor (the course's ground rises ${maxLift.toFixed(2)} m; worst racer ${worstBelow.toFixed(2)} m under it)`)
