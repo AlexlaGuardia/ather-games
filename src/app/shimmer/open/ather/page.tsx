@@ -258,7 +258,7 @@ import { prunePlan, pruneCommit, pruneCheck, regrowIn as treeRegrow, startShake,
 import { ForestryFX, type Aim, type ForestryFx } from './forestry-fx'
 import { ProspectingFX, crystalCentre, type CrystalAim, type ProspectFx } from './prospecting-fx'
 import { subscribeCompanion, takeJoined, perkLabel, perkBonus } from '../shared/companion'
-import { minePlan, mineCommit, mineCheck, regrowIn as crystalRegrow, CRYSTAL_NAME, CRYSTAL_ITEM, TIER as CRYSTAL_TIER, crystalDial as crystalDialOf, type CrystalKind } from './prospecting'
+import { _forceSeepRoll, minePlan, mineCommit, mineCheck, regrowIn as crystalRegrow, CRYSTAL_NAME, CRYSTAL_ITEM, TIER as CRYSTAL_TIER, crystalDial as crystalDialOf, type CrystalKind } from './prospecting'
 import { beginWork, stepWork, finishWork, saveWork, workOf, manaLeft, manaShown, type Work } from './channel'
 import { TREE_DIAL, HOLD_RANGE, PULSE_GAP_MS, manaNeed } from './gather-dials'
 import { GatherBar, type GatherView } from './gather-bar'
@@ -1262,6 +1262,7 @@ function AtherSliceGame() {
       // read-only probe (owner-race-check): the plot the page is DRAWING, from the live store
       works: () => { const w = currentWorks(); return { rooms: w.rooms.map(r => r.kind), pieces: w.pieces.map(p => p.item) } },
       zone: () => zone.kind,
+      seepRoll: (u: number | null) => _forceSeepRoll(u),   // CHECK-ONLY (m281-seep-drops-check): force the large-seep rare roll
       // CHECK-ONLY (glade-cluster-check): set the keeper down somewhere in the closed Glade (only while in it), to walk the last steps to the gate
       gladeAt: (x: number, z: number, yaw: number) => { if (zone.kind === 'glade') arrive({ kind: 'glade' }, { x, z, yaw }) },
       zoneDoors: () => zoneRef0.current === 'wilds' ? wildsDoorsRef.current : gladeDoorsRef.current, near: () => near.current, panel: () => panelRef.current?.kind ?? null,   // read-only probes (M114 s2 zone-tags-check): the tagged zones' E points, what E would act on
