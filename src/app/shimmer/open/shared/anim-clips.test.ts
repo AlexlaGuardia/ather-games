@@ -1,8 +1,8 @@
 // BETA M296 s1: the animation editor's clip shape, edits, sampler and readers. Run: npx tsx src/app/shimmer/open/shared/anim-clips.test.ts
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { cleanKey, isLoopEnd, sealLoop, cleanClip, cleanClips, isClipKey, clipKey, setKey, moveKey, deleteKey, keyAt, sampleTrack, clipU, fromKeeperClip, keeperClip, savedClip } from './anim-clips'
-import { KEEPER_CLIPS, CLIP_IDS, sampleClip } from './keeper-clips'
+import { cleanKey, isLoopEnd, sealLoop, cleanClip, cleanClips, isClipKey, clipKey, setKey, moveKey, deleteKey, keyAt, sampleTrack, clipU, fromKeeperClip, keeperClip, savedClip, savedOffsets, customNameError, customNames, newCustomClip, isCustom } from './anim-clips'
+import { KEEPER_CLIPS, CLIP_IDS, sampleClip, savedKeeperClips } from './keeper-clips'
 
 let pass = 0, fail = 0
 const ok = (c: boolean, m: string) => { if (c) pass++; else { fail++; console.log('FAIL', m) } }
@@ -104,7 +104,57 @@ const saved = cleanClips(JSON.parse(readFileSync(join(__dirname, 'anim-clips.jso
 for (const id of CLIP_IDS) ok(saved[`keeper/${id}`] ? keeperClip(id).dur === saved[`keeper/${id}`].dur : keeperClip(id) === KEEPER_CLIPS[id], `keeperClip(${id})`)
 ok(savedClip('spirit:none', 'idle') === null, 'unsaved -> null')
 const src = readFileSync(join(__dirname, 'keeper-clips.ts'), 'utf-8')
-ok(/import SAVED_CLIPS from '\.\/anim-clips\.json'/.test(src) && /KEEPER_CLIPS\[id\] = \{ dur: c\.dur/.test(src), 'keeper-clips plays the saved clip first')
+// M296 s4: the loader became savedKeeperClips() (pure, tested below); the assert now reads that it is applied over the placeholders
+ok(/import SAVED_CLIPS from '\.\/anim-clips\.json'/.test(src) && /Object\.assign\(KEEPER_CLIPS, savedKeeperClips\(SAVED_CLIPS/.test(src), 'keeper-clips plays the saved clip first')
+
+// ── M296 s4: custom clips ──
+// names
+const K = [...CLIP_IDS] as string[], none = {}
+ok(customNameError('keeper', 'happy-wave', K, none) === null, 'lowercase-dash name ok')
+ok(customNameError('keeper', 'wave2', K, none) === null, 'digits ok')
+for (const bad of ['', 'Wave', 'happy wave', 'happy_wave', '-wave', 'wave-', 'wa--ve', '2wave', 'a'.repeat(33), 'wave/x', 'wave.x'])
+  ok(customNameError('keeper', bad, K, none) !== null, `bad name refused: "${bad}"`)
+ok(customNameError('keeper', 'a'.repeat(32), K, none) === null, '32 chars ok')
+ok(customNameError('keeper', 'run', K, none) === 'A built-in clip has that name', 'cannot shadow a Keeper built-in')
+ok(customNameError('spirit:vulnyx-rigged', 'idle', ['walk', 'idle'], none) === 'A built-in clip has that name', 'cannot shadow a glb clip')
+ok(customNameError('spirit:vulnyx-rigged', 'run', ['walk', 'idle'], none) === null, 'Keeper names free on a spirit')
+const have = { 'keeper/wave': { dur: 1, loop: true, tracks: {}, custom: true } }
+ok(customNameError('keeper', 'wave', K, have) === 'That name is taken on this rig', 'unique per rig')
+ok(customNameError('spirit:x', 'wave', [], have) === null, 'same name on another rig ok')
+ok(customNameError('keeper', 'wave', K, have, 'wave') === null, 'renaming to itself ok')
+ok(customNames('keeper', { ...have, 'keeper/run': { dur: 1, loop: true, tracks: {} }, 'keeper/zz': { custom: true }, 'spirit:x/a': { custom: true } }).join() === 'wave,zz', 'customNames: this rig, custom only, sorted')
+// shape: custom survives cleaning (the route re-cleans the whole file on every save)
+ok(cleanClip({ dur: 1, tracks: {}, custom: true }).custom === true, 'custom kept by cleanClip')
+ok(!('custom' in cleanClip({ dur: 1, tracks: {}, custom: 'yes' })), 'only custom: true counts')
+ok(cleanClips({ 'keeper/wave': { custom: true, dur: 2 } })['keeper/wave'].custom === true, 'custom kept by cleanClips')
+// new clips: from the rest pose / a copy
+const rest = newCustomClip(null, { loop: false, dur: 2.5 })
+ok(rest.custom === true && rest.dur === 2.5 && rest.loop === false && !rest.base && Object.keys(rest.tracks).length === 0, 'rest pose clip: no tracks, no base')
+const runC = newCustomClip(fromKeeperClip(KEEPER_CLIPS.run), { loop: true, dur: 0.8 })
+ok(runC.custom === true && runC.dur === 0.8 && JSON.stringify(runC.tracks) === JSON.stringify(fromKeeperClip(KEEPER_CLIPS.run).tracks), 'copy of run keeps its tracks')
+runC.tracks['hand-r'][1].p![0] = 9
+ok(KEEPER_CLIPS.run.tracks['hand-r']![1].p![0] !== 9, 'copy is deep')
+const glbC = newCustomClip(cleanClip({ dur: 1.3, base: 'idle', tracks: { b_tail1: [{ t: 0.5, r: [0.4, 0, 0] }] } }), { loop: true, dur: 1.3 })
+ok(glbC.base === 'idle' && glbC.tracks.b_tail1.length === 3, 'spirit copy keeps its base (offsets on the glb clip)')
+// seam: a loop custom clip is sealed (end key = start key), a one-shot is not
+const loopC = newCustomClip(cleanClip({ loop: false, tracks: { root: [{ t: 0, s: 0.9 }, { t: 0.5, s: 1.2 }, { t: 1, s: 1.4 }] } }), { loop: true, dur: 1 })
+ok(loopC.tracks.root.length === 3 && loopC.tracks.root[2].s === 0.9 && near(sampleTrack(loopC.tracks.root, 0.99999).s, sampleTrack(loopC.tracks.root, 0).s, 1e-3), 'loop custom: seam sealed')
+const oneC = newCustomClip(cleanClip({ loop: false, tracks: { root: [{ t: 0, s: 0.9 }, { t: 1, s: 1.4 }] } }), { loop: false, dur: 1 })
+ok(oneC.tracks.root[1].s === 1.4, 'one-shot custom: end key kept')
+const edited = setKey(newCustomClip(null, { loop: true, dur: 1 }), 'root', { t: 0, s: 1.3 })
+ok(edited.custom === true && edited.tracks.root.at(-1)!.t === 1 && edited.tracks.root.at(-1)!.s === 1.3, 'editing a loop custom re-seals, keeps custom')
+// THE GAME IGNORES CUSTOM CLIPS
+const mix = { 'keeper/run': { dur: 3, loop: true, tracks: { root: [{ t: 0, s: 1 }] } }, 'keeper/idle': { dur: 4, loop: true, tracks: {}, custom: true }, 'keeper/wave': { dur: 1, loop: false, tracks: {}, custom: true } }
+const sk = savedKeeperClips(mix)
+ok(sk.run?.dur === 3, 'keeper loader plays a saved built-in')
+const sk2 = savedKeeperClips({ 'keeper/walk': { dur: 1, loop: true, tracks: { root: [{ t: 0, s: 0.98 }, { t: 0.5, s: 1.1 }] } } })
+ok(sk2.walk?.tracks.root?.at(-1)?.t === 1 && sk2.walk?.tracks.root?.at(-1)?.s === 0.98, 'keeper loader seals a loop on load')
+ok(!sk.idle && !('wave' in sk), 'keeper loader skips custom clips (even one named like a built-in)')
+const offs = cleanClips({ 'spirit:v/idle': { base: 'idle', tracks: { b: [{ t: 0, r: [1, 0, 0] }] }, custom: true }, 'spirit:v/walk': { base: 'walk', tracks: { b: [{ t: 0, r: [1, 0, 0] }] } } })
+const so = savedOffsets('spirit:v', ['idle', 'walk'], offs)
+ok(!!so && 'walk' in so && !('idle' in so), 'savedOffsets skips custom clips')
+ok(savedOffsets('spirit:v', ['idle'], offs) === null, 'only-custom rig -> no offset layer')
+ok(isCustom({ custom: true }) && !isCustom({}) && !isCustom(null), 'isCustom')
 
 console.log(`anim-clips: ${pass} pass, ${fail} fail`)
 if (fail) process.exit(1)

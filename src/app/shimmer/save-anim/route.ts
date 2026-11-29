@@ -9,7 +9,8 @@ import { readFile, readdir } from 'fs/promises'
 import { join } from 'path'
 import { safeWriteFile as writeFile } from '../lib/backup'
 import { sameOriginPost } from '@/lib/accounts/save-guards'
-import { cleanClip, cleanClips, isClipKey } from '../open/shared/anim-clips'
+import { cleanClip, cleanClips, isClipKey, isCustom, customNameError } from '../open/shared/anim-clips'
+import { CLIP_IDS } from '../open/shared/keeper-clips'
 
 const FILE = join(process.cwd(), 'src/app/shimmer/open/shared/anim-clips.json')
 const NOSTORE = { 'cache-control': 'no-store' }
@@ -34,12 +35,27 @@ async function rigs() {
   return out
 }
 
+/** BETA M296 s4: a rig's BUILT-IN clip names (a custom clip may not take one): the Keeper's CLIP_IDS, or the glb's own animation
+ *  names read from its JSON chunk (glb = 12-byte header, then chunk 0 = JSON). An unreadable glb = no names (the editor checks too). */
+async function builtins(rig: string): Promise<string[]> {
+  if (rig === 'keeper') return [...CLIP_IDS]
+  const m = /^(spirit|manamal):([a-z0-9_-]{1,48})$/.exec(rig); if (!m) return []
+  try {
+    const b = await readFile(join(process.cwd(), 'public', `open/${m[1]}s`, `${m[2]}.glb`))
+    const len = b.readUInt32LE(12), j = JSON.parse(b.subarray(20, 20 + len).toString('utf-8')) as { animations?: { name?: string }[] }
+    return (j.animations ?? []).map(a => a.name ?? '').filter(Boolean)
+  } catch { return [] }
+}
+const split = (key: string) => { const i = key.indexOf('/'); return [key.slice(0, i), key.slice(i + 1)] as const }
+
 export async function GET(req: NextRequest) {
   if (!isOwner(req)) return err('Owner only', 403)
   return NextResponse.json({ clips: await all(), rigs: await rigs() }, { headers: NOSTORE })
 }
 
-/** POST { key: '<rig>/<clip>', clip: {...} } saves one clip; { key, remove: true } deletes it */
+/** POST { key: '<rig>/<clip>', clip: {...} } saves one clip; { key, remove: true } deletes it; M296 s4: { key, renameTo: '<rig>/<new>' }
+ *  renames a CUSTOM clip. A custom clip (clip.custom) needs a free custom name; a saved custom clip is never overwritten by a built-in
+ *  save, nor a saved built-in by a custom one (409). Every write re-reads the file first (read-merge-write): other keys are untouched. */
 export async function POST(req: NextRequest) {
   if (!isOwner(req)) return err('Owner only', 403)
   if (!sameOriginPost(req)) return err('Cross-site request refused', 403)
@@ -47,9 +63,24 @@ export async function POST(req: NextRequest) {
   try { const b = await req.json(); if (!b || typeof b !== 'object' || Array.isArray(b)) throw 0; body = b } catch { return err('Body must be JSON', 400) }
   if (!isClipKey(body.key)) return err('Unknown clip key', 400)
   const cur = await all()
+  const [rig, name] = split(body.key)
+  let out = body.key
   if (body.remove === true) delete cur[body.key]
-  else cur[body.key] = cleanClip(body.clip)
+  else if (body.renameTo !== undefined) {
+    if (!isCustom(cur[body.key])) return err('Only a custom clip can be renamed', 409)
+    if (!isClipKey(body.renameTo) || split(body.renameTo)[0] !== rig) return err('Rename stays on the same rig', 400)
+    const why = customNameError(rig, split(body.renameTo)[1], await builtins(rig), cur, name)
+    if (why) return err(why, 409)
+    const c = cur[body.key]; delete cur[body.key]; cur[body.renameTo] = c; out = body.renameTo
+  } else {
+    const c = cleanClip(body.clip), had = cur[body.key]
+    if (c.custom) {
+      if (had && !isCustom(had)) return err('A built-in clip has that name', 409)
+      if (!had) { const why = customNameError(rig, name, await builtins(rig), cur); if (why) return err(why, 409) }
+    } else if (had && isCustom(had)) return err('That is a custom clip (save it as custom)', 409)
+    cur[body.key] = c
+  }
   const sorted = Object.fromEntries(Object.keys(cur).sort().map(k => [k, cur[k]]))
   try { await writeFile(FILE, JSON.stringify(sorted, null, 1) + '\n') } catch (e) { return err(e instanceof Error ? e.message : 'Write failed', 500) }
-  return NextResponse.json({ ok: true, key: body.key, clip: cur[body.key] ?? null, file: 'src/app/shimmer/open/shared/anim-clips.json', live: 'editor now; game at the next deploy' }, { headers: NOSTORE })
+  return NextResponse.json({ ok: true, key: out, from: body.key, clip: cur[out] ?? null, file: 'src/app/shimmer/open/shared/anim-clips.json', live: 'editor now; game at the next deploy' }, { headers: NOSTORE })
 }

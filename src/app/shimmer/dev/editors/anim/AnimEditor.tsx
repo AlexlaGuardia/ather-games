@@ -6,6 +6,11 @@
 // owner route /shimmer/save-anim; a saved Keeper clip is what the game plays from the next deploy (keeper-clips.ts reads it first).
 // Spirit clips are OFFSET keys per bone layered on the glb clip (`base`); the game reader for those is savedClip() (later slice).
 //
+// BETA M296 s4: NEW CLIPS per rig (Alex's emotes). "New clip": a lowercase-dash name (unique on the rig, never a built-in's name),
+// start from a copy of a clip on the rig or the rest pose, loop or one-shot, a duration; it is saved at once as a CUSTOM clip
+// (anim-clips.ts header: `custom: true`, the game skips it). The clip list groups Built-in / Custom; only a custom clip can be
+// renamed, duplicated or deleted. A spirit clip from the rest pose has no base: the glb clip stops and the keys pose bones from bind.
+//
 // The panels (twin-view.tsx) and the timeline (timeline.tsx) are SHARED: M292 Move Workbench mounts the same two.
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
@@ -16,7 +21,7 @@ import { TwinView, onLayer, ONLY_ORBIT, ONLY_FP, type FpEye, type Orbit } from '
 import { OpenHands, type OpenHandsApi } from '../../../open/shared/open-hands'
 import { EYE_STAND } from '../../../open/shared/locomotion'
 import { Timeline, type AnimClock, type KeySel } from './timeline'
-import { clipKey, clipU, cleanClip, fromKeeperClip, keyAt, sampleTrack, setKey, deleteKey, sealLoop, isLoopEnd, type AnimClip } from '../../../open/shared/anim-clips'
+import { clipKey, clipU, cleanClip, fromKeeperClip, keyAt, sampleTrack, setKey, deleteKey, sealLoop, isLoopEnd, customNameError, customNames, newCustomClip, type AnimClip } from '../../../open/shared/anim-clips'
 import { CLIP_IDS, CLIP_LIMBS, KEEPER_CLIPS, restPose } from '../../../open/shared/keeper-clips'
 import { buildKeeper } from '../../../open/shared/keeper-figure'
 import { mergeKeeper, disposeMergedKeeper } from '../../../open/shared/keeper-merge'
@@ -141,6 +146,8 @@ export default function AnimEditor() {
   const [track, setTrack] = useState('hand-r')
   const [ksel, setKsel] = useState<KeySel | null>(null)
   const [status, setStatus] = useState('')
+  const [form, setForm] = useState<{ mode: 'new' | 'rename' | 'dup'; name: string; from: string; loop: boolean; dur: number } | null>(null)
+  const [armDel, setArmDel] = useState(false)
   const [, bump] = useState(0)
   const clock = useRef<AnimClock>({ t: 0, playing: true, rate: 1 })
   const clipRef = useRef(clip); clipRef.current = clip
@@ -157,12 +164,12 @@ export default function AnimEditor() {
       .catch(e => setStatus(`could not read saved clips (${e})`))
   }, [])
 
-  /** open a clip: the saved one, else the Keeper placeholder / an empty layer on the glb clip */
-  const open = useCallback((r: string, name: string, inf: GlbInfo | null) => {
-    const s = saved[clipKey(r, name)]
+  /** open a clip: the saved one, else the Keeper placeholder / an empty layer on the glb clip (`over` = a saved map newer than state) */
+  const open = useCallback((r: string, name: string, inf: GlbInfo | null, over?: Record<string, AnimClip>) => {
+    const s = (over ?? saved)[clipKey(r, name)]
     const c = s ?? (r === 'keeper' ? fromKeeperClip(KEEPER_CLIPS[name as keyof typeof KEEPER_CLIPS] ?? KEEPER_CLIPS.idle)
       : cleanClip({ dur: inf?.clips.find(x => x.name === name)?.dur ?? 1, loop: true, base: name, tracks: {} }))
-    clipRef.current = c; setClipState(c); setDirty(false); setKsel(null); setClipName(name); clock.current.t = 0; clock.current.playing = true   // a clip opens playing
+    clipRef.current = c; setClipState(c); setDirty(false); setKsel(null); setClipName(name); setArmDel(false); clock.current.t = 0; clock.current.playing = true   // a clip opens playing
   }, [saved])
   // a glb arrives: open its first clip, pick its first bone
   useEffect(() => { if (rig !== 'keeper' && info) { open(rig, info.clips[0]?.name ?? 'idle', info); setTrack(info.bones[0] ?? '') } }, [info])   // eslint-disable-line react-hooks/exhaustive-deps
@@ -199,10 +206,48 @@ export default function AnimEditor() {
   }
   const url = rigs.find(x => x.rig === rig)?.url
 
+  // ── M296 s4: custom clips ──
+  const builtins: string[] = rig === 'keeper' ? CLIP_IDS.map(String) : info?.clips.map(c => c.name) ?? []
+  const customs = customNames(rig, saved)
+  const isCust = !!clip.custom
+  /** a clip on this rig to copy (the saved one, else the Keeper placeholder / the glb clip with no offsets); '' = the rest pose */
+  const source = (name: string): AnimClip | null => !name ? null : saved[clipKey(rig, name)]
+    ?? (rig === 'keeper' ? fromKeeperClip(KEEPER_CLIPS[name as keyof typeof KEEPER_CLIPS] ?? KEEPER_CLIPS.idle)
+      : cleanClip({ dur: info?.clips.find(x => x.name === name)?.dur ?? 1, loop: true, base: name, tracks: {} }))
+  const post = async (body: Record<string, unknown>) => {
+    const r = await fetch('/shimmer/save-anim', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    const j = await r.json(); if (!r.ok) throw new Error(j.error ?? r.status); return j
+  }
+  const formErr = form ? customNameError(rig, form.name, builtins, saved, form.mode === 'rename' ? clipName : undefined) : null
+  const submitForm = async () => {
+    if (!form || formErr) return
+    try {
+      const key = clipKey(rig, form.name)
+      if (form.mode === 'rename') {
+        const j = await post({ key: clipKey(rig, clipName), renameTo: key })
+        const next = { ...saved }; delete next[clipKey(rig, clipName)]; next[j.key] = j.clip
+        setSaved(next); setClipName(form.name); setStatus(`renamed to ${j.key}`)
+      } else {
+        const c = form.mode === 'new' ? newCustomClip(source(form.from), { loop: form.loop, dur: form.dur }) : cleanClip({ ...clipRef.current, custom: true })
+        const j = await post({ key, clip: c })
+        const next = { ...saved, [j.key]: j.clip }; setSaved(next); open(rig, form.name, info, next); setStatus(`saved ${j.key}`)
+      }
+      setForm(null)
+    } catch (e) { setStatus(`failed: ${e instanceof Error ? e.message : e}`) }
+  }
+  const delCustom = async () => {
+    if (!isCust) return
+    if (!armDel) { setArmDel(true); return }
+    try {
+      const j = await post({ key: clipKey(rig, clipName), remove: true })
+      const next = { ...saved }; delete next[j.from ?? clipKey(rig, clipName)]; setSaved(next); open(rig, builtins[0] ?? 'idle', info, next); setStatus(`deleted ${clipKey(rig, clipName)}`)
+    } catch (e) { setStatus(`delete failed: ${e instanceof Error ? e.message : e}`) }
+  }
+
   // the probe the check reads
   useEffect(() => {
     (window as unknown as { __anim?: unknown }).__anim = {
-      state: () => ({ rig, clip: clipName, key: clipKey(rig, clipName), u: clipU(clipRef.current, clock.current.t), playing: clock.current.playing, rate: clock.current.rate, loop: clipRef.current.loop, dirty, ready: SCENE.ready, data: clipRef.current, rigs: rigs.length, track }),
+      state: () => ({ custom: !!clipRef.current.custom, customs, rig, clip: clipName, key: clipKey(rig, clipName), u: clipU(clipRef.current, clock.current.t), playing: clock.current.playing, rate: clock.current.rate, loop: clipRef.current.loop, dirty, ready: SCENE.ready, data: clipRef.current, rigs: rigs.length, track }),
       limb: (name: string) => { const o = name === 'root' ? SCENE.root : SCENE.root?.getObjectByName(name); if (!o) return null; const v = o.getWorldPosition(new THREE.Vector3()); return [v.x, v.y, v.z] },
       quat: (name: string) => { const o = SCENE.root?.getObjectByName(name); return o ? [...o.quaternion.toArray(), ...o.position.toArray()] : null },
       seek: (uu: number) => { clock.current.playing = false; clock.current.t = uu * clipRef.current.dur; tick() },
@@ -221,9 +266,39 @@ export default function AnimEditor() {
           {rigs.map(r => <option key={r.rig} value={r.rig}>{r.rig.replace(/-rigged$/, '')}</option>)}
         </select>
         <div style={h}>Clip</div>
-        <select data-pick="clip" value={clipName} style={sel} onChange={e => open(rig, e.target.value, info)}>
-          {(rig === 'keeper' ? CLIP_IDS.map(String) : info?.clips.map(c => c.name) ?? []).map(n => <option key={n} value={n}>{n}{saved[clipKey(rig, n)] ? ' (saved)' : ''}</option>)}
+        <select data-pick="clip" value={clipName} style={sel} onChange={e => { setForm(null); open(rig, e.target.value, info) }}>
+          <optgroup label="Built-in">{builtins.map(n => <option key={n} value={n}>{n}{saved[clipKey(rig, n)] ? ' (saved)' : ''}</option>)}</optgroup>
+          {customs.length > 0 && <optgroup label="Custom" data-group="custom">{customs.map(n => <option key={n} value={n}>{n}</option>)}</optgroup>}
         </select>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
+          <button data-act="new-clip" style={chip} onClick={() => setForm({ mode: 'new', name: '', from: '', loop: true, dur: 1 })}>New clip</button>
+          {isCust && <>
+            <button data-act="rename-clip" style={chip} onClick={() => setForm({ mode: 'rename', name: clipName, from: '', loop: clip.loop, dur: clip.dur })}>Rename</button>
+            <button data-act="dup-clip" style={chip} onClick={() => setForm({ mode: 'dup', name: `${clipName}-copy`.slice(0, 32), from: '', loop: clip.loop, dur: clip.dur })}>Duplicate</button>
+            <button data-act="del-clip" style={{ ...chip, borderColor: armDel ? '#d0604a' : '#38344a' }} onClick={delCustom}>{armDel ? 'Really delete?' : 'Delete'}</button>
+          </>}
+        </div>
+        {form && <div data-clip-form={form.mode} style={{ marginTop: 6, padding: 6, border: '1px solid #38344a', borderRadius: 4, display: 'grid', gap: 4 }}>
+          <label style={{ display: 'grid', gridTemplateColumns: '64px 1fr', gap: 6, alignItems: 'center' }}><span>Name</span>
+            <input data-field="clip-name" value={form.name} autoFocus style={sel} onChange={e => setForm({ ...form, name: e.target.value })} onKeyDown={e => { if (e.key === 'Enter') submitForm() }} /></label>
+          {form.mode === 'new' && <>
+            <label style={{ display: 'grid', gridTemplateColumns: '64px 1fr', gap: 6, alignItems: 'center' }}><span>Start from</span>
+              <select data-field="clip-from" value={form.from} style={sel} onChange={e => { const n = e.target.value, c = source(n); setForm({ ...form, from: n, loop: c ? c.loop : form.loop, dur: c ? c.dur : form.dur }) }}>
+                <option value="">Rest pose</option>
+                {[...builtins, ...customs].map(n => <option key={n} value={n}>{n}</option>)}
+              </select></label>
+            <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" data-field="clip-loop" checked={form.loop} onChange={e => setForm({ ...form, loop: e.target.checked })} />Loop</label>
+            <label style={{ display: 'grid', gridTemplateColumns: '64px 1fr', gap: 6, alignItems: 'center' }}><span>Duration (s)</span>
+              <input type="number" data-field="clip-dur" min={0.05} max={60} step={0.05} value={form.dur} style={sel} onChange={e => setForm({ ...form, dur: Number(e.target.value) || 1 })} /></label>
+          </>}
+          <p data-form-err style={{ margin: 0, color: formErr ? '#e08a6a' : '#7fae6a' }}>{formErr ?? 'OK'}</p>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <button data-act="clip-form-ok" style={{ ...chip, opacity: formErr ? 0.4 : 1 }} disabled={!!formErr} onClick={submitForm}>{form.mode === 'new' ? 'Create' : form.mode === 'rename' ? 'Rename' : 'Duplicate'}</button>
+            <button data-act="clip-form-cancel" style={chip} onClick={() => setForm(null)}>Cancel</button>
+          </div>
+        </div>}
+        {isCust && <label style={{ display: 'grid', gridTemplateColumns: '64px 1fr', gap: 6, alignItems: 'center', marginTop: 6 }}><span>Duration (s)</span>
+          <input type="number" data-field="cur-dur" min={0.05} max={60} step={0.05} value={clip.dur} style={sel} onChange={e => { const d = Number(e.target.value); if (d > 0) setClip({ ...clipRef.current, dur: Math.min(60, d) }) }} /></label>}
         <div style={h}>Pose: <span data-cur-track style={{ color: '#e8b04a', textTransform: 'none', letterSpacing: 0 }}>{track || '(pick a track)'}</span></div>
         {rig !== 'keeper' && <select data-pick="track" value={track} style={sel} onChange={e => { setTrack(e.target.value); setKsel(null) }}>{tracks.map(t => <option key={t} value={t}>{t}</option>)}</select>}
         <p style={{ margin: '4px 0', color: '#8b8598', lineHeight: 1.4 }}>{ki >= 0 ? 'Editing the key at the playhead.' : 'No key here: moving a slider adds one.'}</p>

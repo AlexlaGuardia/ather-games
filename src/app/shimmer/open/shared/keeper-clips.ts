@@ -108,11 +108,18 @@ export function sealLoopTracks<T extends Record<string, LimbKey[] | undefined>>(
 }
 export const sealLoop = <C extends { loop: boolean; tracks: Record<string, LimbKey[] | undefined> }>(c: C): C => c.loop ? { ...c, tracks: sealLoopTracks(c.tracks) } : c
 
-for (const [k, v] of Object.entries(SAVED_CLIPS as Record<string, unknown>)) {
-  const id = k.startsWith('keeper/') ? k.slice(7) as ClipId : null, c = v as KeeperClip
-  if (id && (CLIP_IDS as readonly string[]).includes(id) && c && typeof c.dur === 'number' && c.dur > 0 && typeof c.loop === 'boolean'
-    && c.tracks && typeof c.tracks === 'object' && Object.values(c.tracks).every(Array.isArray)) KEEPER_CLIPS[id] = { dur: c.dur, loop: c.loop, tracks: c.loop ? sealLoopTracks(c.tracks) : c.tracks }
+// BETA M296 s4: a CUSTOM clip (`custom: true`, Alex's New clip) is never played here, whatever its name: the hub wires one by hand.
+/** the saved Keeper clips the game plays in place of the placeholders (pure: the json in, clips by id out) */
+export function savedKeeperClips(saved: Record<string, unknown>): Partial<Record<ClipId, KeeperClip>> {
+  const out: Partial<Record<ClipId, KeeperClip>> = {}
+  for (const [k, v] of Object.entries(saved)) {
+    const id = k.startsWith('keeper/') ? k.slice(7) as ClipId : null, c = v as KeeperClip
+    if (id && (CLIP_IDS as readonly string[]).includes(id) && c && (c as { custom?: unknown }).custom !== true && typeof c.dur === 'number' && c.dur > 0 && typeof c.loop === 'boolean'
+      && c.tracks && typeof c.tracks === 'object' && Object.values(c.tracks).every(Array.isArray)) out[id] = { dur: c.dur, loop: c.loop, tracks: c.loop ? sealLoopTracks(c.tracks) : c.tracks }
+  }
+  return out
 }
+Object.assign(KEEPER_CLIPS, savedKeeperClips(SAVED_CLIPS as Record<string, unknown>))
 
 /** A limb's sampled offset. Missing fields = rest (0 offset, scale 1). */
 export interface LimbPose { p: V3; r: V3; s: number }

@@ -7,6 +7,19 @@
 //   rig 'keeper'                     -> keeperClip(id) returns it in place of the code-made placeholder (KEEPER_CLIPS)
 //   rig 'spirit:<file>' / 'manamal:<file>' (the glb's basename) -> savedClip(rig, clip)
 // The BUNDLE imports the json, so a saved clip reaches the game at the next deploy; the editor reads the route live.
+//
+// BETA M296 s4: CUSTOM CLIPS (Alex's new clips / emotes, made with the editor's "New clip"). Saved under `<rig>/<name>` with
+// `custom: true`; the name is lowercase-dash (CUSTOM_NAME_RE), unique on its rig, and never a built-in clip's name (the Keeper's
+// CLIP_IDS, a glb's own clip names), so a custom clip can never stand in for a clip the game already plays.
+//   ★ THE GAME IGNORES EVERY CUSTOM CLIP until the hub wires one: savedClip / savedOffsets here and the keeper-clips.ts loader all
+//     skip `custom: true`. Only the editor (it reads the route) lists and plays them.
+//   Keeper custom clip: the same tracks as any Keeper clip (CLIP_LIMBS offsets from the rest pose).
+//   Spirit / Mana'mal custom clip, two shapes, told apart by `base`:
+//     base set   = copied from a clip on the rig: per-bone OFFSETS on that glb clip (exactly like a saved glb clip).
+//     base unset = started from the REST POSE: no glb clip runs under it; each key is the bone's FULL pose, stated against its
+//                  bind (rest) pose: rotation = bind rotation + r (euler rad), position = bind position + p (metres). A bone with
+//                  no track holds its bind pose. (A player for it: reset the clip's bones to bind each frame, then add the keys.)
+//   A loop custom clip is sealed like every loop (sealLoop: end key = start key) on every clean and every edit.
 // ★ PURE (no React, no three). Node test: anim-clips.test.ts.
 import SAVED from './anim-clips.json'
 import { KEEPER_CLIPS, sealLoop, type ClipId, type KeeperClip, type LimbKey } from './keeper-clips'
@@ -14,7 +27,7 @@ export { sealLoop }
 
 type V3 = [number, number, number]
 /** the editor's clip: a KeeperClip with any track names, plus the glb clip it layers on (spirits) */
-export interface AnimClip { dur: number; loop: boolean; base?: string; tracks: Record<string, LimbKey[]> }
+export interface AnimClip { dur: number; loop: boolean; base?: string; tracks: Record<string, LimbKey[]>; /** M296 s4: a clip Alex made (New clip); the game skips it */ custom?: true }
 
 export const RIG_RE = /^(keeper|(spirit|manamal):[a-z0-9_-]{1,48})$/
 export const CLIP_RE = /^[A-Za-z0-9_ .|-]{1,48}$/
@@ -54,6 +67,7 @@ export function cleanClip(v: unknown): AnimClip {
   }
   const c: AnimClip = { dur: r4(num(o.dur, 0.05, 60) ?? 1), loop: o.loop !== false, tracks }
   if (typeof o.base === 'string' && CLIP_RE.test(o.base)) c.base = o.base
+  if (o.custom === true) c.custom = true   // M296 s4: kept through every clean (the route re-cleans the whole file on each save)
   return sealLoop(c)   // M296 s3: a loop's end key = its start key (saved files are normalized on every load)
 }
 export function cleanClips(v: unknown): Record<string, AnimClip> {
@@ -114,7 +128,7 @@ export const clipU = (c: Pick<AnimClip, 'dur' | 'loop'>, time: number) => { cons
 // ── the game's readers ────────────────────────────────────────────────────────────────────────────────────────────────
 const BUNDLED = cleanClips(SAVED)
 /** a saved clip for a rig, or null */
-export const savedClip = (rig: string, clip: string): AnimClip | null => BUNDLED[clipKey(rig, clip)] ?? null
+export const savedClip = (rig: string, clip: string): AnimClip | null => { const c = BUNDLED[clipKey(rig, clip)]; return c && !c.custom ? c : null }   // M296 s4: never a custom clip
 /** BETA M296 s2: a glb's rig name, as the editor lists it ('spirit:vulnyx-rigged' for /open/spirits/vulnyx-rigged.glb) */
 export const glbRig = (kind: 'spirit' | 'manamal', url: string) => `${kind}:${(url.split('/').pop() ?? '').replace(/\.glb$/i, '')}`
 /** BETA M296 s2: the saved OFFSET clips that layer on a glb's own clips, by glb clip name: a clip saved under the glb clip's own name
@@ -122,7 +136,7 @@ export const glbRig = (kind: 'spirit' | 'manamal', url: string) => `${kind}:${(u
  *  clip. Only clips with at least one track come back; none at all = null (the model then does no offset work per frame). */
 export function savedOffsets(rig: string, glbClips: readonly string[], clips: Record<string, AnimClip> = BUNDLED): Record<string, AnimClip> | null {
   const out: Record<string, AnimClip> = {}
-  for (const n of glbClips) { const c = clips[clipKey(rig, n)]; if (c && (c.base ?? n) === n && Object.keys(c.tracks).length) out[n] = c }
+  for (const n of glbClips) { const c = clips[clipKey(rig, n)]; if (c && !c.custom && (c.base ?? n) === n && Object.keys(c.tracks).length) out[n] = c }
   return Object.keys(out).length ? out : null
 }
 /** THE KEEPER'S CLIP: Alex's saved one if he saved it, else the M295 placeholder (keeper-clips.ts applies the saved json over
@@ -130,3 +144,27 @@ export function savedOffsets(rig: string, glbClips: readonly string[], clips: Re
 export const keeperClip = (id: ClipId): KeeperClip => KEEPER_CLIPS[id]
 /** a KeeperClip as an editor clip (a deep copy: the editor never mutates the placeholder) */
 export const fromKeeperClip = (k: KeeperClip): AnimClip => cleanClip(JSON.parse(JSON.stringify(k)))
+
+// ── BETA M296 s4: custom clips (New clip / rename / duplicate / delete in the editor; the route checks the same rules) ─────
+export const isCustom = (c: unknown): boolean => !!c && typeof c === 'object' && (c as { custom?: unknown }).custom === true
+/** a custom clip's name: lowercase letters / digits in dash-joined words, starting with a letter, at most 32 characters */
+export const CUSTOM_NAME_RE = /^(?=.{1,32}$)[a-z][a-z0-9]*(-[a-z0-9]+)*$/
+/** why `name` can't be a new custom clip on `rig` (a plain UI label), or null when it can. `builtins` = the rig's built-in clip
+ *  names (Keeper: CLIP_IDS; a glb: its own clips); `clips` = the saved clips (any rig); `except` = the clip being renamed. */
+export function customNameError(rig: string, name: string, builtins: readonly string[], clips: Record<string, unknown>, except?: string): string | null {
+  if (!name) return 'Name it first'
+  if (!CUSTOM_NAME_RE.test(name)) return 'Use lowercase letters, numbers and dashes (like happy-wave)'
+  if (builtins.includes(name)) return 'A built-in clip has that name'
+  if (name !== except && clipKey(rig, name) in clips) return 'That name is taken on this rig'
+  return null
+}
+/** the custom clip names saved for a rig, sorted */
+export const customNames = (rig: string, clips: Record<string, unknown>): string[] =>
+  Object.keys(clips).filter(k => k.startsWith(rig + '/') && isCustom(clips[k])).map(k => k.slice(rig.length + 1)).sort()
+/** a NEW custom clip. from = a clip on the rig to copy (its tracks and base), or null = the rest pose (no tracks, no base). */
+export function newCustomClip(from: AnimClip | null, opts: { loop: boolean; dur: number }): AnimClip {
+  const src = from ? JSON.parse(JSON.stringify(from)) as AnimClip : { dur: 1, loop: true, tracks: {} } as AnimClip
+  const c: Record<string, unknown> = { dur: opts.dur, loop: opts.loop, tracks: src.tracks, custom: true }
+  if (from?.base) c.base = from.base
+  return cleanClip(c)
+}
