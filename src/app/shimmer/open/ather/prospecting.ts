@@ -168,17 +168,19 @@ export function crystalFor(zone: Zone, biome: number, roll: number): { p: number
 /** where each zone's raw band starts in crystalForRaw's roll (everything above it was raw) */
 const RAW_FROM: Record<Zone, number> = { meadows: 0.22, springs: 0.42, arid: 0.36, caverns: 0.4, trails: 0.42, thicket: 0 }
 function crystalForRaw(zone: Zone, biome: number, roll: number): { p: number; kind: CrystalKind } | null {
+  // M281 s2 (Magii RULED-AFK d87eb37): 'pure' and 'ather' have no nodes of their own, so their old bands (the low end of each
+  // roll) now place nothing; every other band keeps its cut. They drop only from a large seep (SEEP_RARE_DROPS).
   switch (zone) {
     case 'meadows':
       return biome === ROCK ? { p: 0.03, kind: roll < 0.22 ? 'violet' : 'raw' } : null
     case 'springs':   // the springs' shore stones carry them too (Alex 11-16): rock is only 6% of the zone
-      return biome === ROCK || biome === SHORE ? { p: biome === ROCK ? 0.04 : 0.02, kind: roll < 0.06 ? 'pure' : roll < 0.42 ? 'water' : 'raw' } : null
+      return (biome === ROCK || biome === SHORE) && roll >= 0.06 ? { p: biome === ROCK ? 0.04 : 0.02, kind: roll < 0.42 ? 'water' : 'raw' } : null
     case 'arid':
-      return biome === ROCK ? { p: 0.02, kind: roll < 0.05 ? 'pure' : roll < 0.36 ? 'storm' : 'raw' } : null
+      return biome === ROCK && roll >= 0.05 ? { p: 0.02, kind: roll < 0.36 ? 'storm' : 'raw' } : null
     case 'caverns':
-      return biome === ROCK ? { p: 0.02, kind: roll < 0.015 ? 'ather' : roll < 0.08 ? 'pure' : roll < 0.4 ? 'earth' : 'raw' } : null
+      return biome === ROCK && roll >= 0.08 ? { p: 0.02, kind: roll < 0.4 ? 'earth' : 'raw' } : null
     case 'trails':    // the egg hunt: sparse, and the elements hide
-      return biome === ROCK ? { p: 0.012, kind: roll < 0.02 ? 'ather' : roll < 0.09 ? 'pure' : roll < 0.42 ? 'egg' : 'raw' } : null
+      return biome === ROCK && roll >= 0.09 ? { p: 0.012, kind: roll < 0.42 ? 'egg' : 'raw' } : null
     default:          // the Thicket: no stone
       return null
   }

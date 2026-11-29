@@ -33,11 +33,12 @@ const parse = (t: T, nz?: NodeZones | null): Wilds => { const f = load(t); retur
 // The digest of every tile's trees + crystals (ids, spots, kinds, sizes) as HEAD built them before M86 (7736af58, 2026-11-27, 67 tiles,
 // 80413 trees, 10352 crystals). ⚠ It moves only if someone retunes forestry / prospecting / relief: then re-take it from that
 // commit WITHOUT any zone code involved, never from this file's own output.
-const GOLDEN = '576697f3de794b8dabeb2c297a490ddaec3faf9acbbbd944b4b3f2fa4f5e9df5'
+// M281 s2 RE-TAKEN (the pure/ather nodes retired: 10352 -> 9759 crystals; trees untouched, old digest 576697f3...). Still the no-zones == {} contract.
+const GOLDEN = '084c7f8d2da89d0422deaf17feb42772194403c0039ed2122b1ae7832b07e538'
 for (const nz of [undefined, {}] as (NodeZones | null | undefined)[]) {
   const h = createHash('sha256'); let nt = 0, nc = 0
   for (const t of tiles) { const W = parse(t, nz); h.update(JSON.stringify([W.trees, W.crystals])); nt += W.trees.length; nc += W.crystals.length }
-  ok(h.digest('hex') === GOLDEN && nt === 80413 && nc === 10352, `no zones (${JSON.stringify(nz)}): ${nt} trees ${nc} crystals, digest moved off HEAD's`)
+  ok(h.digest('hex') === GOLDEN && nt === 80413 && nc === 9759, `no zones (${JSON.stringify(nz)}): ${nt} trees ${nc} crystals, digest moved off HEAD's`)
 }
 
 // ── 2. the layer: clean / paint / fold ─────────────────────────────────────────────────────────────────────────

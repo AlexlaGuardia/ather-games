@@ -32,6 +32,8 @@ for (const [k, r] of Object.entries(WARES)) {
   ok(!!row && itemDef(r.product.id).name === out, `${k}: ${out} (canon) = ${itemDef(r.product.id).name}`)
 }
 
+ok(!Object.values(WARES).some(r => (r.product.id as string) === 'ather_crystal'), 'M281 s2: no stall sells Ather Crystal')
+
 // ── a stall in every settlement; names from the pool, unique among every living speaker, never reserved ──
 const net = JSON.parse(readFileSync('public/open/wilds/network-s1.json', 'utf8')) as { season: number; settlements: Settlement[] }
 const bs = net.settlements.map(s => burrfolkOf(s, net.season)!)

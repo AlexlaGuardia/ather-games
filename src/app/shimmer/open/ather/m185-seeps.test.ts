@@ -33,8 +33,8 @@ const main = async () => {
     ok(n.seep_s > n.seep_m && n.seep_m > n.seep_l, `${z}: bigger is not rarer ${JSON.stringify(n)}`)
   }
   ok(P.crystalFor('thicket', ROCK, 0.9) === null, 'the Thicket stays stoneless')
-  // the s1 gem / core / ather bands sit where they did (rolls below each zone's raw band)
-  const keep: [typeof zones[number], number, string][] = [['meadows', 0.1, 'violet'], ['springs', 0.03, 'pure'], ['springs', 0.3, 'water'], ['arid', 0.2, 'storm'], ['caverns', 0.01, 'ather'], ['caverns', 0.3, 'earth'], ['trails', 0.3, 'egg']]
+  // the s1 gem bands sit where they did (M281 s2: the pure / ather bands retired, the cuts above them did not move)
+  const keep: [typeof zones[number], number, string][] = [['meadows', 0.1, 'violet'], ['springs', 0.3, 'water'], ['arid', 0.2, 'storm'], ['caverns', 0.3, 'earth'], ['trails', 0.3, 'egg']]
   for (const [z, r, k] of keep) ok(P.crystalFor(z, ROCK, r)?.kind === k, `${z} @${r}: ${P.crystalFor(z, ROCK, r)?.kind}, want ${k}`)
   ok(P.crystalFor('springs', 1, 0.9)?.kind.startsWith('seep_') === true && P.crystalFor('springs', 1, 0.9)!.p === 0.02, 'the springs\' shore stones carry seeps at their old chance')
 

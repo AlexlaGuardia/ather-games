@@ -21,7 +21,7 @@ import { GLEANER_POST, gleanerOf } from './gleaner'
  *  dewls (Alex 11-25: 15 to 100, cheapest 15). Cook, Apothecary, Well-minder and Brewer sell graded goods: not stocked yet. */
 export const WARES = {
   carpenter: { trade: 'Carpenter', product: { id: 'goldwood_plank', n: 1 }, price: 15 },
-  stonery:   { trade: 'Stonery', product: { id: 'ather_crystal', n: 1 }, price: 100 },
+  // M281 s2 (Magii RULED-AFK d87eb37): the Stonery's 100-dewl Ather Crystal is pulled; Ather Crystal now drops only from a large seep.
   rinner:    { trade: 'Rinner', product: { id: 'glowfin', n: 1 }, price: 30 },
   saptapper: { trade: 'Sap-tapper', product: { id: 'amber_sap', n: 1 }, price: 40 },
   digger:    { trade: 'Digger', product: { id: 'raw_mana_shard', n: 1 }, price: 20 },
@@ -29,9 +29,9 @@ export const WARES = {
 export type WareKey = keyof typeof WARES
 export type WareRow = (typeof WARES)[WareKey]
 /** the settlement's own trade, by what lies around it (woods = timber, rock = stone, shore = the water, meadow = the orchards) */
-export const BIOME_STALL: Readonly<Record<SettlementBiome, WareKey>> = { woods: 'carpenter', rock: 'stonery', shore: 'rinner', meadow: 'saptapper' }
+export const BIOME_STALL: Readonly<Record<SettlementBiome, WareKey>> = { woods: 'carpenter', rock: 'digger', shore: 'rinner', meadow: 'saptapper' }
 /** ...then the trades its folk work, read off canon's table */
-export const PROFESSION_STALL: Partial<Record<Profession, WareKey>> = { carpenter: 'carpenter', stonemason: 'stonery', jeweler: 'stonery', rinnshop: 'rinner', digger: 'digger' }
+export const PROFESSION_STALL: Partial<Record<Profession, WareKey>> = { carpenter: 'carpenter', rinnshop: 'rinner', digger: 'digger' }
 export const STALL_ROWS = 2
 /** canon: reserved, never generated (the first settlement's four + Gleaner, the first settlement's Burrfolk) */
 export const BURR_RESERVED = RESERVED_NAMES
