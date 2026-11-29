@@ -9,7 +9,7 @@
 import puppeteer, { type Page } from 'puppeteer-core'
 import { readFileSync } from 'fs'
 import { GALLERY } from '../src/app/shimmer/dev/editors/spirit-gallery'
-import { SECOND_FORMS, AWAKENED_FORMS, SPIRIT_RIGS, formLook } from '../src/app/shimmer/open/ather/spirit-models'
+import { SECOND_FORMS, AWAKENED_FORMS, SPIRIT_MODELS, formLook } from '../src/app/shimmer/open/ather/spirit-models'
 import { GROWN } from '../src/app/shimmer/sprites/creature-size'
 import { tableValue } from '../src/app/shimmer/dev/editors/gallery-size'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
@@ -28,7 +28,7 @@ const PASS3: [string, 'form' | 'awakened' | 'base'][] = Object.keys(sizes3).filt
 // the four bases canon ruled 11-28 (5e7d803) whose game look reads GROWN (the Hovari's reads HOVARI_UNIT, not GROWN: reported, not checked)
 const BASE_ROW: Record<string, string> = { vulnyx: 'fox', manalotl: 'axolotl', shellmere: 'turtle', croakling: 'frog' }
 PASS3.push(...Object.keys(BASE_ROW).map(n => [n, 'base'] as [string, 'base']))
-const pass = flag('--pass', 'all'), SAMPLE: [string, 'form' | 'awakened' | 'base'][] = pass === '1' ? PASS1 : pass === '2' ? PASS2 : pass === '3' ? PASS3 : [...PASS1, ...PASS2, ...PASS3]
+const pass = flag('--pass', 'all'), SAMPLE: [string, 'form' | 'awakened' | 'base'][] = pass === 'base' ? PASS3.filter(e => e[1] === 'base') : pass === '1' ? PASS1 : pass === '2' ? PASS2 : pass === '3' ? PASS3 : [...PASS1, ...PASS2, ...PASS3]
 // pass 1/2 samples he re-tuned in pass 3 are judged by pass 3 (the table moved again)
 const GAME_FORM: Record<string, [string, string]> = { marlotl: ['axolotl', 'water'], noctarc: ['bat', 'storm'] }
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
@@ -48,7 +48,8 @@ try {
     const row = GALLERY.find(r => r.name.toLowerCase() === name)
     if (!row) { ok(false, `${name}: no gallery row`); continue }
     const sp = BASE_ROW[name], slot = kind === 'base' ? `base:${sp}` : `${kind}:${name}`
-    const want = kind === 'base' ? SPIRIT_RIGS[sp as never]?.h : kind === 'form' ? formH[name] : AWAKENED_FORMS[name]?.h, s = sizes[slot]
+    const want = kind === 'base' ? SPIRIT_MODELS[sp as never]?.h :   // the base look the gallery draws (lookOf)
+      kind === 'form' ? formH[name] : AWAKENED_FORMS[name]?.h, s = sizes[slot]
     await p.goto(`${url}/shimmer/dev?mode=spirits&spirit=${row.num}`, { waitUntil: 'load', timeout: 240000 })
     if (first) { await p.evaluate(() => { try { localStorage.removeItem('open:gallery-size.v1') } catch { /* */ } }); await p.reload({ waitUntil: 'load', timeout: 240000 }); first = false }
     await p.waitForSelector('[data-gallery-size]', { timeout: 120000 }).catch(() => {})
