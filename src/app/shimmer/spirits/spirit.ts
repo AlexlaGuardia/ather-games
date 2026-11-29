@@ -197,6 +197,8 @@ export const AWAKENED_NAMES: Readonly<Partial<Record<string, Readonly<Record<Awa
   noctix: { champion: 'Noctithar', virtuoso: 'Undelle', ace: 'Noctivex', enigma: 'Noctixeth' },
   // M244 sheet 27: Lumebear (Mana), canon spirits-species.md 'Named, the Dewbear line' (art LOCKED athernyx #113-116, Magii #19149): the cocoon's break-out
   lumebear: { champion: 'Lumebrak', virtuoso: 'Lumebaya', ace: 'Lumebis', enigma: 'Lumun' },
+  // M244 sheet 28: Aurlotl (Mana), canon spirits-species.md 'Aurlotl (Mana)' (art LOCKED athernyx #117-120, Magii #19149; Aureth picked by Alex 11-28)
+  aurlotl: { champion: 'Aurlok', virtuoso: 'Aurlysse', ace: 'Aurlis', enigma: 'Aureth' },
   // M244 sheet 29: Lepnix (Water), canon spirits-species.md 'Named, the Lepara line' (art LOCKED athernyx #121-124, Magii #19149; Lepnixeth picked by Alex 11-28)
   lepnix: { champion: 'Lepnithar', virtuoso: 'Maraya', ace: 'Lepnivex', enigma: 'Lepnixeth' },
 }

@@ -572,6 +572,23 @@ export const CRAGLOTL_AWAKENED: Readonly<Record<string, SpiritLook>> = {
   craglix: cragAw('craglix', '#ffe2aa', lotlRig(1.8815, -0.2)),
   craglomyr: cragAw('craglomyr', '#96f0dc', lotlRig(1.4846, -0.2)),
 }
+// M244 sheet 28 (world, 11-29): AURLOTL's four AWAKENED forms (Mana), OWNER PREVIEW (docs/looks/m244-aurlotl-2026-11-28): the live
+// Aurlotl's sculpt re-shaped by name (sculpt_auraw.py; her dome head, plumes and gold glyph panels kept), in the lotl number space (as
+// Arclotl's). Aurlok, Aurlysse and Aureth STAND UP on sheet 9's ground biped (rig_auraw.py = rig_arcaw.py); Aurlis stays on four legs
+// (rig_auraq.py = rig_cragq.py: the live rig_lotl.py + a 'halo' bone). 'aura' = her motif as ENERGY (BETA M250): Aurlok's glyph circle on
+// the ground (root), Aurlysse's mana wisps (chest), Aurlis's trailing streaks (halo), Aureth's belly glow + motes (chest + head).
+export const AURLOTL_AW_DIAL: Readonly<Record<string, number>> = { aurlok: 4.4, aurlysse: 3.7, aurlis: 3.6, aureth: 4.2 }
+const aurlAw = (name: string, aura: string, rig: RigLook): SpiritLook => {
+  const b = lotlForm('mana', 'aurlotl', '#b49cff', '#e8dcff', AURLOTL_RIG), h = LOTL_UNIT * AURLOTL_AW_DIAL[name] / formGrow('marlotl')
+  return { ...b, name, url: `/open/spirits/${name}-rigged.glb`, h, trot: grownTrot(b.trot, b.h, h), rig,
+    glow: { part: 'aura', emissive: aura, lo: 0.45, hi: 1.0, hz: 0.5, energy: true } }
+}
+export const AURLOTL_AWAKENED: Readonly<Record<string, SpiritLook>> = {
+  aurlok: aurlAw('aurlok', '#ffd678', croakUpRig(1.1347, 0.515, 1.1698)),
+  aurlysse: aurlAw('aurlysse', '#e2c8ff', croakUpRig(1.3637, 0.9004, 2.1138)),
+  aurlis: aurlAw('aurlis', '#dcc8ff', lotlRig(1.5, -0.2)),
+  aureth: aurlAw('aureth', '#fff0c4', croakUpRig(0.9369, 0.5885, 1.378)),
+}
 // M244 sheet 18 (sprites, 11-28): MARLOTL's four AWAKENED forms (Water), OWNER PREVIEW (docs/looks/m244-marlotl-2026-11-28): the live
 // Marlotl's sculpt (m202-marlotl-v2) re-shaped by name (sculpt_marlaw.py), in the lotl number space (h = LOTL_UNIT x her dial / Marlotl's,
 // so the line reads at true relative size). All four stay on four legs (rig_marlq.py = rig_cragq.py: the live rig_lotl.py + a 'halo' bone).
@@ -1038,6 +1055,7 @@ export const AWAKENED_FORMS: Readonly<Record<string, SpiritLook>> = {
   ...ARCLOTL_AWAKENED,   // M244 sheet 15: Arclotl's four (above)
   ...AURMERE_AWAKENED,   // M244 sheet 15b: Aurmere's four (above)
   ...CRAGLOTL_AWAKENED,   // M244 sheet 16: Craglotl's four (above)
+  ...AURLOTL_AWAKENED,   // M244 sheet 28: Aurlotl's four (above)
   ...MARLOTL_AWAKENED,   // M244 sheet 18: Marlotl's four (above)
   ...VOLTMERE_AWAKENED,   // M244 sheet 17: Voltmere's four (above)
   ...VOLTOWL_AWAKENED,   // M244 sheet 10: Voltowl's four (above)

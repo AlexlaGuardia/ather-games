@@ -33,6 +33,7 @@ export const AWAKENED: readonly (readonly [Species, GalleryElement, AwakenedBran
   .concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['bat', 'water', b]))   // M244 sheet 26: Noctix's four (bat, the fourth and last Noctyx-line sheet)
   .concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['hummingbird', 'water', b]))   // M244 sheet 24: Tidari's four (hummingbird, the fourth Hovari-line sheet)
   .concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['water-bear', 'mana', b]))   // M244 sheet 27: Lumebear's four (water-bear, the first Dewbear-line sheet)
+  .concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['axolotl', 'mana', b]))   // M244 sheet 28: Aurlotl's four (axolotl, the last Manalotl-line sheet)
   .concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['rabbit', 'water', b]))   // M244 sheet 29: Lepnix's four (rabbit, the first Lepara-line sheet)
 
 export type GalleryRow = {
