@@ -185,6 +185,14 @@ export const DEV_PAGES: DevPage[] = [
     keywords: ['sound', 'sfx', 'audio', 'footstep', 'vote', 'yay', 'nay'],
   },
   {
+    path: '/shimmer/dev/assets',
+    title: 'Asset ledger',
+    blurb: 'Every model, icon, animation and effect still owed, by area and status, with audio counts from the sounds list; tap to change a status.',
+    group: 'glass',
+    era: 'live',
+    keywords: ['assets', 'ledger', 'needed', 'placeholder', 'models', 'icons', 'todo', 'tracker', 'first 30'],
+  },
+  {
     path: '/shimmer/dev/guns',
     title: 'The Gun Tuner',
     blurb: 'Place the held gun and the gloves on it: hip, aim, run, fire.',
