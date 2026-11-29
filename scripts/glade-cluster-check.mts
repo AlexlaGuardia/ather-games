@@ -107,7 +107,7 @@ try {
   // 5 · the gate: set down 2.4 m short of it, facing it, then the real E / Use tap
   const gate = { x: -212, z: 212 }, sx = gate.x + 2.4, sz = gate.z - 0.4
   await A(p, 'gladeAt', sx, sz, Math.atan2(-(gate.x - sx), -(gate.z - sz)))
-  ok(await poll(() => p.evaluate(() => /the gate \(fold map\)/.test(document.body.innerText) || !!document.querySelector('[data-touch="use"][data-touch-near]')), 15000), "5. at the gate: 'E · the gate (fold map)'")
+  ok(await poll(() => p.evaluate(() => /E · the gate(?! \(fold map\))/.test(document.body.innerText) || !!document.querySelector('[data-touch="use"][data-touch-near]')), 15000), "5. at the gate: 'E · the gate' (M251 s2 17bccc5c: the tutorial gate has no fold map)")
   await shot(p, 'glade-gate')
   const press5 = async () => {
     if (!phone) { await p.keyboard.press('KeyE'); return }
@@ -115,14 +115,8 @@ try {
     const b = await p.$('[data-touch="use"][data-touch-near]'); if (b) await b.tap(); else ok(false, '5. the Use button is there to tap')
   }
   await press5()
-  // M172 (Alex 11-25): one press used to BE the way to the Wilds; the gate opens the fold map now, like every other Ather gate
-  ok(await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="fold-map"]')), 15000), '5. the press opens the fold map')
-  { const st = await stopsOf(p); ok(st.includes('Moonwell Glade') && st.includes("Gregory's waymark") && !st.includes('Your plot'), `5. an unfolded keeper's stops (${st.join(' | ')})`) }
-  await shot(p, 'glade-gate-map')
-  await p.keyboard.press('Escape'); await sleep(2500)
-  ok(!(await p.$('[data-panel="fold-map"]')) && (await A(p, 'zone')) === 'glade', '5. closed: still in the Glade')
-  await press5()
-  ok(await pickWilds(p, phone), "5. the Wilds' stop is picked")
+  // M251 s2 (17bccc5c, Alex 11-28): in the tutorial one press at the gate goes STRAIGHT to the Wilds again (the fold map is for a finished tutorial; step 8 + m172 unfolded/finished cover it)
+  ok(!(await p.$('[data-panel="fold-map"]')), '5. the tutorial gate opens no fold map')
   // the zone is polled every frame, and the reload below fires on the SAME frame it flips, while the veil is still up
   const through = await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'wilds', { polling: 'raf', timeout: 90000 }).then(() => true, () => false)
   ok(through, `5. through the gate: the Wilds (zone ${await A(p, 'zone')})`)

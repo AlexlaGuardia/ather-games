@@ -3,6 +3,7 @@
 //   the prompt; a real press (E, or a tap on Use) opens the fold map; its stops are this keeper's (Your plot only once folded);
 //   Esc = still in the Glade; pressed again, Gregory's waymark = the Wilds, beside Greg's stone, and a reload the moment the zone
 //   flips wakes in the Wilds. finished also: Your plot = the plot, reload = not the Glade; Moonwell Glade = beside Greg.
+//   newborn + mid (tutorial running): M251 s2 17bccc5c = 'E · the gate' goes STRAIGHT to the Wilds, no map (the map assertions below are unfolded + finished).
 //   Q the queued press: E under an arrival veil at the gate opens the map after it; under the veil AWAY from the gate, it does not.
 //   P two keepers of one party: one picks the Wilds, the other stays in the Glade, follows, and they see each other (prod only).
 //   npx tsx scripts/m172-glade-gate-check.mts [--url u] [--phone] [--only newborn,mid,unfolded,finished,Q,P] [--out dir]
@@ -66,6 +67,16 @@ try {
   for (const k of ['newborn', 'mid', 'unfolded', 'finished']) {
     if (!only.includes(k)) continue
     const tag = k, p = await open(tag, TUTS[k]), plot = k === 'finished'
+    if (k === 'newborn' || k === 'mid') {   // M251 s2 (17bccc5c, Alex 11-28): while the tutorial runs the gate goes STRAIGHT to the Wilds, no fold map
+      ok(await poll(() => p.evaluate(() => /E · the gate(?! \(fold map\))/.test(document.body.innerText) || (!!document.querySelector('[data-touch="use"][data-touch-near]') && (window as any).__ather.near()?.kind === 'gate')), 20000)
+        && !(await p.evaluate(() => /the gate \(fold map\)/.test(document.body.innerText))), `${tag}: the tutorial gate's prompt is 'E · the gate' (no fold map)`)
+      await press(p)
+      ok(await flipped(p, 'wilds') && !(await map(p)), `${tag}: the press goes straight to the Wilds, no fold map`)
+      await reloadZone(p, tag, 'wilds'); await sleep(3000)
+      const s = await A(p, 'state'), d = Math.hypot(s.px - GREG_WAYMARK.x, s.pz - GREG_WAYMARK.z)
+      ok(d > 0.8 && d < 5, `${tag}: beside Greg's stone (${d.toFixed(1)} m)`); await shot(p, `${k}-wilds`)
+      await p.browserContext().close(); continue
+    }
     if (await openMap(p, tag)) {
       const st = await stopsOf(p), want = [...(plot ? ['Your plot'] : []), 'Moonwell Glade', "Gregory's waymark"]
       ok(want.every(s => st.includes(s)) && st.includes('Your plot') === plot, `${tag}: its stops (${st.join(' | ')})`)
@@ -99,7 +110,7 @@ try {
     await p.browserContext().close()
   }
   if (only.includes('Q')) {
-    const p = await open('Q', freshTut()); ok(await atGate(p), 'Q: at the gate')
+    const p = await open('Q', TUTS.unfolded); ok(await atGate(p), 'Q: at the gate')
     // an arrival onto the same spot (the gate stays in reach), and E in the same turn: the veil is up when the press lands
     const E = `window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE', key: 'e', bubbles: true }))`
     await p.evaluate(`(() => { window.__ather.gladeAt(${sx}, ${sz}, ${yaw}); setTimeout(() => { ${E} }, 150) })()`)
@@ -112,7 +123,7 @@ try {
   }
   if (only.includes('P')) {
     const code = 'PG' + Math.random().toString(36).slice(2, 7).toUpperCase().replace(/[^A-Z2-9]/g, 'X')
-    const a = await open('P/A', freshTut(), code), b = await open('P/B', legacyTut(), code)
+    const a = await open('P/A', TUTS.unfolded, code), b = await open('P/B', legacyTut(), code)
     const id = (p: Page) => p.evaluate(() => localStorage.getItem('ather:mp:id')), ia = await id(a), ib = await id(b)
     const sees = (p: Page, x: string | null) => p.evaluate((x: string | null) => ((window as any).__mp?.peers?.() ?? []).some((q: any) => q.id === x), x)
     if (await openMap(a, 'P/A')) ok(await pickWilds(a, phone) && await flipped(a, 'wilds'), 'P: A picks the Wilds')
