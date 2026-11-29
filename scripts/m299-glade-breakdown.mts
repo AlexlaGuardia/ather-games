@@ -57,8 +57,9 @@ try {
   console.log(`  born at x ${X.toFixed(1)} z ${Z.toFixed(1)} yaw ${st0?.yaw?.toFixed(2)}`)
   // M299 s2: the tutorial's talk keeps the camera turned to Greg, so turning on the spot showed ONE direction 5 times. Instead
   // stand R m from Greg on each side, facing him: the camera looks across him at 4 different quarters of the Glade.
-  const G = await p.evaluate(() => (window as any).__glade?.greg as { x: number; z: number } | undefined)
-  ok(!!G, 'Greg\'s spot (window.__glade.greg)')
+  // the point the talk camera turns to (window.__talkLook.at: Greg's head, or the dewbears), else Greg's spot
+  const G = await p.evaluate(() => ((window as any).__talkLook?.at ?? (window as any).__glade?.greg) as { x: number; z: number } | undefined)
+  ok(!!G, `the talk camera's focus (${G?.x?.toFixed(1)}, ${G?.z?.toFixed(1)})`)
   const R = 9, gx = G?.x ?? X, gz = G?.z ?? Z
   // the walker's forward is (-sin yaw, -cos yaw): from (gx + dx, gz + dz) Greg is at yaw atan2(dx, dz)
   const views: [string, number, number, number][] = [['spawn', X, Z, st0?.yaw ?? 0], ...([['N', 0, -R], ['E', R, 0], ['S', 0, R], ['W', -R, 0]] as const).map(([n, dx, dz]) => [n, gx + dx, gz + dz, Math.atan2(dx, dz)] as [string, number, number, number])]
