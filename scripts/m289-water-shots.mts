@@ -146,6 +146,11 @@ window.__THREE_DEVTOOLS__.addEventListener('observe', (e) => {
     },
   };
 })();`
+// 11-29 (world-checks): the walker's IDLE CAM (shared/idle-mode.ts) starts drifting the view after IDLE_AFTER (25 s) with no input,
+// and on the next input it hands back the view it STORED when idling began, so a look() set while idle is lost. A synthetic window
+// 'touchmove' counts as input (installIdleInput) and nothing else in the game listens for it on window: nudge, let two frames run
+// (the restore lands), and only THEN set the look; every placement is well under 25 s from its nudge.
+const nudge = (p: Page) => p.evaluate(() => new Promise<void>(r => { window.dispatchEvent(new Event('touchmove')); requestAnimationFrame(() => requestAnimationFrame(() => r())) }))
 const coverOf = (p: Page) => p.evaluate(() => (window as any).__water?.cover?.() ?? { cover: 0, meshes: 0 }) as Promise<{ cover: number; meshes: number }>
 
 // try standoffs / headings round the water until it fills >= MIN_COVER of the screen; place(x, z, yaw, pitch) puts the keeper there
@@ -165,6 +170,8 @@ async function frame(p: Page, name: string, seed: { x: number; z: number }, plac
     if (await p.evaluate((x, z) => (window as any).__water?.under?.(x, z) ?? null, vx, vz) !== null) continue   // never stand IN the water
     await place(vx, vz, face(vx, vz, t.x, t.z), pitch, lift); await sleep(settle)
     const c = await coverOf(p)
+    const held = await p.evaluate(() => { const c = (window as any).__wcam; return c ? c.rotation.x : null }) as number | null
+    if (held !== null && Math.abs(held - pitch) > 0.02) console.log(`  (look did not hold: pitch ${held.toFixed(2)} vs set ${pitch})`)
     if (!best || c.cover > best.cover) best = { cover: c.cover, vx, vz, yaw: face(vx, vz, t.x, t.z), pitch, lift }
     if (c.cover >= MIN_COVER) return { ...best, cover: c.cover, tgt: t }
   }
@@ -210,7 +217,7 @@ try {
     await p.keyboard.press('Backquote'); await sleep(30000)   // the Glade keeps loading after arrival
     // first stand by the pond so its chunk is built, then find its water
     await A('pin', false); await A('gladeAt', pond.x, pond.z + 14, face(pond.x, pond.z + 14, pond.x, pond.z)); await sleep(5000); await p.keyboard.press('Shift'); await sleep(400)
-    const place = async (x: number, z: number, yaw: number, pitch: number) => { await A('pin', false); await A('gladeAt', x, z, yaw); await sleep(1500); await A('pin', true); await A('look', yaw, pitch) }
+    const place = async (x: number, z: number, yaw: number, pitch: number) => { await A('pin', false); await A('gladeAt', x, z, yaw); await sleep(1500); await A('pin', true); await nudge(p); await A('look', yaw, pitch) }
     await finish(`glade-pond-${tag}-${VW}`, await frame(p, `glade ${tag}`, pond, place, 1800), 'glade', hour, q)
     await A('pin', false)
   }
@@ -237,7 +244,7 @@ try {
       await until(async () => ((await p.evaluate((X, Z) => (window as any).__water?.near?.(X, Z), sx, sz) as any)?.d ?? 1e9) < 60, 90000)   // its tile streamed in
       const place = async (x: number, z: number, yaw: number, pitch: number, lift = 0) => {
         if ((await A('zone')) !== 'wilds') { homeTrips++; console.log(`  (keeper sent home, zone ${await A('zone')}, downed toasts so far ${await p.evaluate(() => (window as any).__downs)}: back to the Wilds, trip ${homeTrips})`); await toWilds(q, hour); await p.evaluate(() => { (window as any).__wNoSea = true }) }
-        await p.evaluate((X, Z, Y) => { const g = (window as any).__ather; g.pin?.(false); g.tp(X, Z, Y) }, x, z, yaw); await sleep(7000); await p.evaluate((X, Z, Y, L) => { const g = (window as any).__ather; g.tp(X, Z, Y, L ? g.ground(X, Z) + L : undefined); g.pin?.(true) }, x, z, yaw, lift); await A('look', yaw, pitch) }
+        await p.evaluate((X, Z, Y) => { const g = (window as any).__ather; g.pin?.(false); g.tp(X, Z, Y) }, x, z, yaw); await sleep(7000); await p.evaluate((X, Z, Y, L) => { const g = (window as any).__ather; g.tp(X, Z, Y, L ? g.ground(X, Z) + L : undefined); g.pin?.(true) }, x, z, yaw, lift); await nudge(p); await A('look', yaw, pitch) }
       await p.evaluate(() => { (window as any).__wNoSea = true })   // the pond itself must fill the view, not the tile's sea plane
       await finish(`wilds-pond-${pn}-${tag}-${VW}`, await frame(p, `wilds ${pn} ${tag}`, { x: sx, z: sz }, place, 1500, [8, 0]), 'wilds', hour, q)
     }
