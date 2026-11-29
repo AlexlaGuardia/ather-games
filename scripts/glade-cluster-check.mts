@@ -68,7 +68,9 @@ try {
   const fx = -Math.sin(s.yaw), fz = -Math.cos(s.yaw), off = Math.acos(Math.max(-1, Math.min(1, (fx * (g.x - s.px) + fz * (g.z - s.pz)) / Math.max(d, 1e-6)))) * 180 / Math.PI
   ok(d < 6, `2. within 6 m of Greg: ${d.toFixed(1)} m (keeper ${s.px.toFixed(1)},${s.pz.toFixed(1)}; Greg ${g.x.toFixed(1)},${g.z.toFixed(1)})`)
   ok(off < 30, `2. facing Greg: ${off.toFixed(0)} deg off`)
-  ok(G.marker, '2. the marker over Greg is up')
+  // M251 s2 (17bccc5c): while the tutorial runs the director's ONE guide leads (beat 1 'wake' = the '!' bang at Greg); the old gold diamond (G.marker) is held
+  const tb = await p.evaluate(() => (window as any).__tutBeat?.() ?? null) as { on: boolean; beat: string | null; kind: string } | null
+  ok(G.marker || (!!tb && tb.on && tb.beat === 'wake' && tb.kind === 'bang'), `2. the guide over Greg is up (diamond ${G.marker}, director ${tb ? `${tb.beat}/${tb.kind}` : 'none'})`)
   ok(await poll(() => p.evaluate(() => /Greg's garden/.test(document.body.innerText)), 8000), "2. the message line names Greg's garden")
   await shot(p, 'glade-spawn')
   // 3 · who is where
