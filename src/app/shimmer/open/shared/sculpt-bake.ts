@@ -275,7 +275,7 @@ export function silhouetteDiff(a: BakeMesh, b: BakeMesh, res = 128): { x: number
 }
 
 /** bake one piece (LOCAL space): near + far, symmetric when its sides match */
-export function bakePiece(pos: Float32Array, basePos: Float32Array, index: Uint32Array, mirror: Int32Array, q = BAKE_Q.def): { near: BakeMesh; far: BakeMesh; sym: boolean; asym: number; sil: number } {
+export function bakePiece(pos: Float32Array, basePos: Float32Array, index: Uint32Array, mirror: Int32Array, q: number = BAKE_Q.def): { near: BakeMesh; far: BakeMesh; sym: boolean; asym: number; sil: number } {
   const asym = asymmetry(pos, mirror), sym = asym <= SYM_TOL
   const run = (t: number) => (sym ? decimateMirrored(pos, basePos, index, mirror, t) : decimate(pos, index, t))
   const near = run(nearTarget(q)), far = run(farTarget(q))

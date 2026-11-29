@@ -12,6 +12,7 @@ import { gunProp } from './held-gun-prop'   // M27 slice 4: a peer's held gun on
 import type { Look } from './keeper-look'
 import { proportionsFor, type Proportions } from './keeper-proportions'
 import type { SculptWear } from './sculpt-wear'   // BETA M301 s2: the owner's dev skin
+import { FAR_M } from './sculpt-bake'   // BETA M302: the far bake's distance
 import type { DollDrive } from './keeper-doll'
 import { applyPoseHint, type PoseHint } from './mp-state'   // BETA M248: a remote keeper's jump / punch / aim hint
 import { newPlayer, stepPlayer, restPose, CLIP_LIMBS, type ClipId, type ClipPose } from './keeper-clips'   // BETA M295: placeholder clips
@@ -54,12 +55,24 @@ export function KeeperFigure({ look, drive, spin = 0, yaw = 0, gun = null, shape
   /** BETA M295: the CLIP_PROBE key this figure reports under */
   probe?: string }) {
   // M154 follow-up: merged after sizing (keeper-merge.ts), so the dials still drive everything and a new look / shape re-merges
-  const body = useMemo(() => mergeKeeper(sculpt ? buildKeeper(look, shape ?? proportionsFor(look), { sculpt }) : shape ? buildKeeper(look, shape) : buildKeeper(look)), [look, shape, sculpt])
+  const bodyNear = useMemo(() => mergeKeeper(sculpt ? buildKeeper(look, shape ?? proportionsFor(look), { sculpt }) : shape ? buildKeeper(look, shape) : buildKeeper(look)), [look, shape, sculpt])
+  const body = bodyNear
+  // M302: the owner's FAR body (his baked FAR pieces), shown instead of the near one beyond FAR_M from the camera (one figure, two LODs)
+  const farBody = useMemo(() => (sculpt?.far ? mergeKeeper(buildKeeper(look, shape ?? proportionsFor(look), { sculpt: sculpt.far })) : null), [look, shape, sculpt])
+  useEffect(() => () => { if (farBody) { disposeMergedKeeper(farBody.group); farBody.group.clear() } }, [farBody])
+  const lod = useRef<{ far: boolean; dist: number }>({ far: false, dist: 0 })
   useEffect(() => {   // M301 s2: which pieces the local keeper wears, for the checks (null = the shape's own torso)
     if (probe !== 'me') return
     const w = window as unknown as { __keeperSculpt?: unknown }
     w.__keeperSculpt = body.group.userData.sculpt ?? null
     // M301 s3: each foot: wearing a shoe?, its merged vertex counts, where it is in the world (the clips move the foot group)
+    // M302: which LOD shows + the triangles the visible body draws for each worn piece (the scene's own geometry)
+    ;(w as { __keeperLod?: unknown }).__keeperLod = () => {
+      const show = lod.current.far && farBody ? farBody : body, tris = (show.group.userData.sculpt as { tris?: Record<string, number> } | undefined)?.tris ?? null
+      let drawn = 0
+      show.group.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && m.visible) drawn += (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3 })
+      return { lod: lod.current.far && farBody ? 'far' : 'near', dist: lod.current.dist, hasFar: !!farBody, baked: (show.group.userData.sculpt as { baked?: string[] } | undefined)?.baked ?? [], tris, drawn, nearVisible: body.group.visible, farVisible: !!farBody?.group.visible }
+    }
     ;(w as { __keeperFeet?: unknown }).__keeperFeet = () => (['foot-l', 'foot-r'] as const).map(n => {
       const f = body.group.getObjectByName(n); if (!f) return null
       const v = new THREE.Vector3(); f.getWorldPosition(v)
@@ -67,7 +80,7 @@ export function KeeperFigure({ look, drive, spin = 0, yaw = 0, gun = null, shape
       f.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) verts.push(m.geometry.attributes.position.count) })
       return { name: n, shoe: !!f.userData.shoe, verts, world: [v.x, v.y, v.z], local: [f.position.x, f.position.y, f.position.z] }
     })
-  }, [body, probe])
+  }, [body, farBody, probe])
   // the gun rides the BODY, following 'hand-r' each frame (the hand mesh is scaled to a mitten: a child would shrink with it)
   const prop = useRef<THREE.Group | null>(null)
   useEffect(() => {
@@ -81,9 +94,19 @@ export function KeeperFigure({ look, drive, spin = 0, yaw = 0, gun = null, shape
   const player = useRef(newPlayer()), pose = useRef(restPose()), scratch = useRef(restPose())   // M295
   useEffect(() => () => { if (probe) CLIP_PROBE.delete(probe) }, [probe])
   useEffect(() => () => { disposeMergedKeeper(body.group); body.group.clear() }, [body])   // merged geometry is the figure's own; materials are shared
-  useFrame((_, dt) => {
+  const wp = useRef(new THREE.Vector3())
+  useFrame((st, dt) => {
     t.current += Math.min(dt, 0.1)
     const h = host.current; if (!h) return
+    // M302: near / far body by camera distance (window.__sculptLodM = a check's nearer switch distance)
+    let body = bodyNear
+    if (farBody) {
+      const dist = st.camera.position.distanceTo(h.getWorldPosition(wp.current)), at = (window as unknown as { __sculptLodM?: number }).__sculptLodM ?? FAR_M
+      const far = dist > at
+      lod.current = { far, dist }
+      bodyNear.group.visible = !far; farBody.group.visible = far
+      if (far) body = farBody
+    } else if (!bodyNear.group.visible) bodyNear.group.visible = true
     const d = drive?.current
     if (d) {
       h.visible = d.visible; if (!d.visible) return
@@ -109,5 +132,5 @@ export function KeeperFigure({ look, drive, spin = 0, yaw = 0, gun = null, shape
     const hand = prop.current && body.group.getObjectByName('hand-r')
     if (prop.current && hand) prop.current.position.set(hand.position.x, hand.position.y + 0.02, hand.position.z + 0.06)
   })
-  return <group ref={host} rotation-y={yaw}><BlobAnchor r={0.3} kind="keeper" /><primitive object={body.group} /></group>   // M286 s1: the blob anchor
+  return <group ref={host} rotation-y={yaw}><BlobAnchor r={0.3} kind="keeper" /><primitive object={body.group} />{farBody && <primitive object={farBody.group} />}</group>   // M286 s1: the blob anchor
 }

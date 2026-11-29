@@ -29,7 +29,7 @@ export interface KeeperDress {
   apron?: string
   /** BETA M301 s2: the OWNER's dev skin, his sculpted pieces in unit-torso space (sculpt-wear.ts): the torso replaces the shape's
    *  torso; a saved scarf / belt replaces the keeper's own. Sized by the same dials, in the same 'body' group. */
-  sculpt?: { torso: THREE.BufferGeometry; scarf?: THREE.BufferGeometry; belt?: THREE.BufferGeometry; shoes?: THREE.BufferGeometry }
+  sculpt?: { torso: THREE.BufferGeometry; scarf?: THREE.BufferGeometry; belt?: THREE.BufferGeometry; shoes?: THREE.BufferGeometry; baked?: string[] }
 }
 
 const grad = (() => {
@@ -87,7 +87,9 @@ export function buildKeeper(o: Look, p0: Proportions = proportionsFor(o), dress:
   const sk = dress.sculpt, td = wide * 0.8 * p.torsoD
   put(body, sk ? sk.torso : torsoGeo(o.torso), top, [0, base, 0], [tw, TB, td])
   // M301 s2: the owner's sculpt (unit-torso space, fitted by sculpt.ts fitOf) takes the same place + dials as the shape it replaces
-  if (sk) g.userData.sculpt = { torso: sk.torso.attributes.position.count, scarf: sk.scarf?.attributes.position.count ?? 0, belt: sk.belt?.attributes.position.count ?? 0, shoes: sk.shoes?.attributes.position.count ?? 0 }
+  if (sk) g.userData.sculpt = { torso: sk.torso.attributes.position.count, scarf: sk.scarf?.attributes.position.count ?? 0, belt: sk.belt?.attributes.position.count ?? 0, shoes: sk.shoes?.attributes.position.count ?? 0,
+    // M302: the baked pieces + each worn piece's triangle count (the checks assert the bake reached the scene)
+    baked: sk.baked ?? [], tris: Object.fromEntries((['torso', 'scarf', 'belt', 'shoes'] as const).map(k => { const gk = sk[k]; return [k, gk ? (gk.index ? gk.index.count : gk.attributes.position.count) / 3 : 0] })) }
   if (dress.apron) put(body, apronGeo(o.torso), dress.apron, [0, base, 0], [tw, TB, wide * 0.8 * p.torsoD], null, true, 'apron')
   for (const s of [-1, 1] as const) {
     put(g, SPH, handC, [s * (0.29 * tw + 0.09 + p.handX), base + TB * 0.32 + p.handY, 0.03 + p.handZ], [0.075 * p.hand, 0.1 * p.hand, 0.06 * p.hand], [0, 0, -s * 0.25], true, s < 0 ? 'hand-r' : 'hand-l')

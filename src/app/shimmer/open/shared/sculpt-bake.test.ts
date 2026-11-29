@@ -61,6 +61,20 @@ for (const [name, pos] of [['plain', pill.pos], ['lumpy', lumpy]] as const) {
   const whole = decimate(pos, pill.index, 1500), wm = manifold(whole)
   ok(Math.abs(tris(whole) - 1500) <= 150 && wm.closed && wm.vol > 0, `${name} whole -> 1500: ${tris(whole)} tris, closed ${wm.closed}`)
 }
+// no face folds over: every baked face of the lumpy pill faces outward (normal . radial > 0), even pushed to 120 tris
+for (const t of [1500, 400, 120]) {
+  const m = decimate(lumpy, pill.index, t)
+  let flipped = 0
+  for (let f = 0; f < m.index.length; f += 3) {
+    const [a, b, c] = [0, 1, 2].map(e => { const k = m.index[f + e] * 3; return [m.pos[k], m.pos[k + 1], m.pos[k + 2]] })
+    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]
+    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
+    const cy = (a[1] + b[1] + c[1]) / 3, core = Math.max(-0.35, Math.min(0.35, cy))   // the pill's axis segment
+    const r = [(a[0] + b[0] + c[0]) / 3, cy - core, (a[2] + b[2] + c[2]) / 3]
+    if (n[0] * r[0] + n[1] * r[1] + n[2] * r[2] <= 0) flipped++
+  }
+  ok(flipped === 0, `lumpy -> ${t}: no folded faces (${flipped})`)
+}
 // the volume stays close (big forms kept)
 {
   const d = manifold({ pos: lumpy, index: pill.index }).vol, b = manifold(decimateMirrored(lumpy, pill.pos, pill.index, pill.mirror, 1500)).vol
@@ -81,6 +95,10 @@ for (const [name, pos] of [['plain', pill.pos], ['lumpy', lumpy]] as const) {
   for (let v = 0; v < after.length; v++) if (after[v]) { nb++; if (!before.has(`${m.pos[v * 3]},${m.pos[v * 3 + 1]},${m.pos[v * 3 + 2]}`)) moved++ }
   ok(nb > 0 && moved === 0, `open patch: ${nb} boundary vertices, every one an original boundary point (${moved} moved)`)
   ok(tris(m) <= 330, `open patch -> 300: ${tris(m)} tris`)
+  // pushed hard (most of the boundary must merge too): still only original boundary points on the boundary
+  const hard = decimate(Float32Array.from(pos), Uint32Array.from(index), 24), hb = boundaryVerts(hard.index, hard.pos.length / 3)
+  let hm = 0; for (let v = 0; v < hb.length; v++) if (hb[v] && !before.has(`${hard.pos[v * 3]},${hard.pos[v * 3 + 1]},${hard.pos[v * 3 + 2]}`)) hm++
+  ok(hm === 0, `open patch -> 24 tris (${tris(hard)}): boundary still original points (${hm} moved)`)
   // the outline's area is the full unit square: the corners survive
   const has = (x: number, y: number) => { for (let v = 0; v < m.pos.length / 3; v++) if (Math.abs(m.pos[v * 3] - x) < 1e-6 && Math.abs(m.pos[v * 3 + 1] - y) < 1e-6) return true; return false }
   ok(has(0, 0) && has(1, 0) && has(0, 1) && has(1, 1), 'open patch: the 4 corners kept')

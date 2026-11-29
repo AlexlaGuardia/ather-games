@@ -104,8 +104,8 @@ function loadWear(): Promise<SculptWear | null> {
     .then(o => o.owner ? Promise.all([
       fetch('/shimmer/save-sculpt', { cache: 'no-store' }).then(r => r.ok ? r.json() : null),
       fetch('/shimmer/save-sculpt-baked', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null),   // M302
-    ]) : [null, null])
-    .then(([j, bj]) => {
+    ]) : ([null, null] as [unknown, unknown]))
+    .then(([j, bj]: [any, any]) => {   // eslint-disable-line @typescript-eslint/no-explicit-any
       if (!j) return null
       const pre = checkMode() ? CHECK_PREFIX : ''
       return (bj && wearBaked(j.sculpts, bj.baked, pre)) || wearFrom(j.sculpts, pre)

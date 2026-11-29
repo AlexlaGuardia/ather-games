@@ -41,6 +41,7 @@ import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { CHECK_PREFIX, DEFAULT_XF, SCULPT_PIECES, SHOE, SHOE_FOOT, XF_LIMITS, applyOffsets, applyXf, baseIdOf, buildPiece, dabActive, offsetsOf, parseSculpts, sameXf, torsoRadiusGrid, unapplyXfAt, xfMatrix, xfOf, xfRotation, type Pill, type SculptKey, type SculptPiece, type Xform } from '../../open/shared/sculpt'
 import { readWear, writeWear } from '../../open/shared/sculpt-wear'
+import { SculptBakePanel } from './sculpt-bake-panel'   // BETA M302
 import { BRUSHES, RADIUS_MAX, RADIUS_MIN, STRENGTH_MAX, STRENGTH_MIN, SculptHistory, applyDab, areaNormal, vertexNormals, type BrushKind, type V3 } from '../../open/shared/sculpt-brush'
 
 const chip: React.CSSProperties = { background: '#211f2b', border: '1px solid #38344a', color: '#ddd6ea', padding: '5px 10px', borderRadius: 4, fontSize: 11, cursor: 'pointer' }
@@ -469,6 +470,7 @@ export function SculptBench({ onClose }: { onClose: () => void }) {
           {' '}vertices, so it stays riggable, and saves on its own (open/shared/sculpts.json). Wear on my keeper: your keeper in the
           game wears the saved pieces (this machine). Keys: 1-5 brush · T S B F piece · V view · X mirror · ctrl+z undo · ctrl+shift+z redo · Home view.
         </p>
+        <SculptBakePanel />   {/* BETA M302: bake the saved pieces down to game versions */}
       </aside>
     </div>
   )
