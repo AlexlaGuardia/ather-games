@@ -8,6 +8,9 @@
 import { useSyncExternalStore } from 'react'
 import { H, hearthDisplay, Well } from '../ui/hearth'
 import { COMPANIONS, activeCompanion, metCompanions, setCompanion, perkLine, subscribeCompanion, companionRev, type CompanionDef } from './shared/companion'
+import { useOwnerFlag } from './ather/use-owner-flag'
+import { ownedDevLegendaries } from './shared/dev-legendaries'
+import { manamalModel } from './shared/manamal-models'
 
 const TINT: Record<string, string> = {
   glowmite: '#b8e04a', gemdigger: '#b98c58', dustwhisker: '#b9a8cc', tuskroot: '#c9862c', drifthorn: '#7fbf9c',
@@ -29,6 +32,7 @@ const SKILL = (s: string) => s[0].toUpperCase() + s.slice(1)
 export function CompanionSlot() {
   useSyncExternalStore(subscribeCompanion, companionRev, () => 0)
   const out = activeCompanion(), met = metCompanions()
+  const legends = ownedDevLegendaries({ owner: useOwnerFlag() })   // M280: the owner's dev Legendary (the Stillwyrm); nobody else's list has one
   const isMet = (c: CompanionDef) => met.some(m => m.id === c.id)
   const tap = (c: CompanionDef) => { if (isMet(c)) setCompanion(out?.id === c.id ? null : c.id) }
   return (
@@ -48,6 +52,19 @@ export function CompanionSlot() {
         <span className="text-[11px] font-bold uppercase tracking-[.14em]" style={{ color: H.inkFaint }}>Met</span>
         <span data-companion-count className="text-[12px] tabular-nums" style={{ color: H.inkSoft }}>{met.length} / {COMPANIONS.length}</span>
       </div>
+      {legends.length > 0 && <div data-dev-legendaries className="flex flex-col gap-1.5">
+        <span className="px-1 text-[11px] font-bold uppercase tracking-[.14em]" style={{ color: H.inkFaint }}>Legendary</span>
+        <div className="grid grid-cols-4 sm:grid-cols-5 gap-1.5">
+          {legends.map(d => { const icon = manamalModel(d.id)?.icon
+            return (
+              <div key={d.id} data-dev-legendary={d.id} className="flex flex-col items-center gap-0.5 rounded-[10px] py-1.5 min-w-0" style={{ background: 'rgba(255,250,235,.55)', boxShadow: `inset 0 0 0 1px ${H.rule}` }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {icon ? <img src={icon} alt="" width={34} height={34} style={{ objectFit: 'contain' }} /> : null}
+                <span className="text-[11px] leading-tight truncate max-w-full px-0.5 font-semibold" style={{ color: H.ink }}>{d.name}</span>
+              </div>
+            ) })}
+        </div>
+      </div>}
       <div data-companion-grid className="grid grid-cols-4 sm:grid-cols-5 gap-1.5 overflow-y-auto overscroll-contain" style={{ maxHeight: 260 }}>
         {COMPANIONS.map(c => {
           const unlocked = isMet(c), on = out?.id === c.id

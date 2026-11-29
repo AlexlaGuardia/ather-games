@@ -7,13 +7,14 @@
 // = the row's new `h:` for manamal-models.ts. Only built rows are listed (an unbuilt Mana'mal has no model or icon to show).
 import { Suspense } from 'react'
 import { ManamalModel } from '../../open/shared/manamal-model'
-import { MANAMAL_MODELS, type ManamalClip, type ManamalModelSpec } from '../../open/shared/manamal-models'
+import { MANAMAL_MODELS, type ManamalClip, type ManamalModelId, type ManamalModelSpec } from '../../open/shared/manamal-models'
 import { companionDef, type CompanionId } from '../../open/shared/companion'
+import { devLegendary, isDevLegendary } from '../../open/shared/dev-legendaries'   // M280: the Stillwyrm (this page is owner-only)
 
-export type ManamalRow = { id: CompanionId; name: string; spec: ManamalModelSpec }
+export type ManamalRow = { id: ManamalModelId; name: string; spec: ManamalModelSpec }
 /** the dial's rows: every built Mana'mal, in manamal-models.ts order */
-export const MANAMAL_ROWS: readonly ManamalRow[] = (Object.entries(MANAMAL_MODELS) as [CompanionId, ManamalModelSpec | undefined][])
-  .filter((e): e is [CompanionId, ManamalModelSpec] => !!e[1]).map(([id, spec]) => ({ id, name: companionDef(id).name, spec }))
+export const MANAMAL_ROWS: readonly ManamalRow[] = (Object.entries(MANAMAL_MODELS) as [ManamalModelId, ManamalModelSpec | undefined][])
+  .filter((e): e is [ManamalModelId, ManamalModelSpec] => !!e[1]).map(([id, spec]) => ({ id, name: isDevLegendary(id) ? devLegendary(id).name : companionDef(id as CompanionId).name, spec }))
 
 /** the scene object the stage's keeper measures + steps clear of */
 export const MANAMAL_TARGET = 'gallery-manamal'

@@ -1,0 +1,47 @@
+{
+ "bones": 23,
+ "body_tris": 12080,
+ "glb_bytes": 445308,
+ "weights_bad": 0,
+ "h_m": 1.6,
+ "rest_height_m": 1.609,
+ "rest_len_z_m": 2.287,
+ "spine_len_m": 3.507,
+ "idle": {
+  "dur_s": 4.8,
+  "lowest_m": 0.0,
+  "height_m": 1.607,
+  "edge_stretch_p99": 1.04,
+  "edge_stretch_max": 1.36
+ },
+ "walk": {
+  "dur_s": 1.8,
+  "lowest_m": 0.0,
+  "height_m": 1.606,
+  "edge_stretch_p99": 1.1,
+  "edge_stretch_max": 1.63,
+  "wave": "glide: wavelength ~1.8 m a 1.8 s cycle -> plays 1:1 at ~1.0 m/s"
+ },
+ "run": {
+  "dur_s": 0.92,
+  "lowest_m": 0.0,
+  "height_m": 1.147,
+  "edge_stretch_p99": 1.35,
+  "edge_stretch_max": 3.5,
+  "wave": "swim: wavelength ~2.0 m a 0.92 s cycle -> 1:1 at ~2.2 m/s"
+ },
+ "sit": {
+  "dur_s": 5.0,
+  "lowest_m": 0.0,
+  "height_m": 1.497,
+  "edge_stretch_p99": 1.28,
+  "edge_stretch_max": 2.31
+ },
+ "lie": {
+  "dur_s": 6.0,
+  "lowest_m": -0.0106,
+  "height_m": 0.612,
+  "edge_stretch_p99": 1.36,
+  "edge_stretch_max": 2.45
+ }
+}

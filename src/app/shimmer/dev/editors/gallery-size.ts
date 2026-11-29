@@ -10,7 +10,7 @@
 import { GROWN } from '../../sprites/creature-size'
 import { AWAKEN_GROW, formGrow, CROAK_AW_DIAL, CROAKARA_AW_DIAL, CROAKORE_AW_DIAL, CROAKRILL_AW_DIAL, MESAMERE_AW_DIAL, ARCLOTL_AW_DIAL, AURMERE_AW_DIAL, CRAGLOTL_AW_DIAL, TIDEOWL_AW_DIAL, MARLOTL_AW_DIAL, VOLTMERE_AW_DIAL, VOLTOWL_AW_DIAL, TIDE_AW_DIAL } from '../../open/ather/spirit-models'
 import type { Species } from '../../spirits/spirit'
-import { MANAMAL_MODELS } from '../../open/shared/manamal-models'
+import { MANAMAL_MODELS, type ManamalModelId } from '../../open/shared/manamal-models'
 import type { CompanionId } from '../../open/shared/companion'
 
 export const GALLERY_SIZE_KEY = 'open:gallery-size.v1'
@@ -18,7 +18,7 @@ export const SIZE_MIN = 0.5, SIZE_MAX = 2.5, SIZE_STEP = 0.01
 
 /** what the slider sizes: a base spirit (by species), a second form or an awakened form (by look name), or (M277) a Mana'mal
  *  model (by companion id: manamal-models.ts MANAMAL_MODELS.<id>.h, its world height in m) */
-export type SizeForm = { kind: 'base'; sp: Species } | { kind: 'form'; name: string } | { kind: 'awakened'; name: string } | { kind: 'manamal'; id: CompanionId }
+export type SizeForm = { kind: 'base'; sp: Species } | { kind: 'form'; name: string } | { kind: 'awakened'; name: string } | { kind: 'manamal'; id: ManamalModelId }
 
 /** the saved slot's name: one per form (a Mana'mal's is 'manamal:<id>', never a spirit's) */
 export const sizeSlot = (f: SizeForm): string => (f.kind === 'base' ? `base:${f.sp}` : f.kind === 'manamal' ? `manamal:${f.id}` : `${f.kind}:${f.name}`)
