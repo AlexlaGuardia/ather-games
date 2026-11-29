@@ -295,18 +295,18 @@ function dawnwood(): G {
   }
   const leaf = shade(r, D_DARK, D_MID, D_PALE)
   // the heart (over the fork): a broad flat lump on top and three round it; shrinks and settles when pruned
-  const heart: { at: V; r: number }[] = [{ at: [0.05, 10.1, 0.0], r: 2.3 }, ...[0, 1, 2].map(i => { const a = i / 3 * Math.PI * 2 + 0.6; return { at: [Math.cos(a) * 1.35, 8.55, Math.sin(a) * 1.35] as V, r: 2.0 } })]
-  for (const h of heart) parts.push(piece(paint(lump(r, h.r, 0.12, 0.72).translate(...h.at), leaf), I, about(h.at, 0.74, [-h.at[0] * 0.3, -1.25, -h.at[2] * 0.3])))
+  const heart: { at: V; r: number }[] = [{ at: [0.05, 9.7, 0.0], r: 2.3 }, ...[0, 1, 2].map(i => { const a = i / 3 * Math.PI * 2 + 0.6; return { at: [Math.cos(a) * 1.35, 8.55, Math.sin(a) * 1.35] as V, r: 2.0 } })]
+  for (const h of heart) parts.push(piece(paint(lump(r, h.r, 0.12, 0.86).translate(...h.at), leaf), I, about(h.at, 0.74, [-h.at[0] * 0.3, -1.25, -h.at[2] * 0.3])))
   // the outer clumps at the limb tips: cut back to small buds on the limb, short of the cut face
   for (const L of D_LIMBS) {
     const at: V = [L.tip[0] * 1.14, L.tip[1] + 0.3, L.tip[2] * 1.14]
     const bud: V = [D_FORK[0] + (L.tip[0] - D_FORK[0]) * 0.74, D_FORK[1] + (L.tip[1] - D_FORK[1]) * 0.8 + 0.3, D_FORK[2] + (L.tip[2] - D_FORK[2]) * 0.74]
-    parts.push(piece(paint(lump(r, 1.75 + r() * 0.2, 0.14, 0.72).translate(...at), leaf), I, about(at, 0.27, [bud[0] - at[0], bud[1] - at[1], bud[2] - at[2]])))
+    parts.push(piece(paint(lump(r, 1.75 + r() * 0.2, 0.12, 0.9).translate(...at), leaf), I, about(at, 0.27, [bud[0] - at[0], bud[1] - at[1], bud[2] - at[2]])))
   }
   // the upper dome between the tips: folded into the heart
   for (let i = 0; i < 7; i++) {
     const a = i / 7 * Math.PI * 2 + 0.45, rr = i % 2 ? 2.35 : 3.0, at: V = [Math.cos(a) * rr, 9.15 + (i % 3) * 0.3, Math.sin(a) * rr]
-    parts.push(piece(paint(lump(r, 1.55, 0.14, 0.72).translate(...at), leaf), I, about(at, 0.16, [-at[0] * 0.6, -1.6, -at[2] * 0.6])))
+    parts.push(piece(paint(lump(r, 1.55, 0.12, 0.9).translate(...at), leaf), I, about(at, 0.16, [-at[0] * 0.6, -1.6, -at[2] * 0.6])))
   }
   return join(parts)
 }
