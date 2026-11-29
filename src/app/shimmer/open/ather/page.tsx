@@ -79,6 +79,7 @@ import { callNearest, withLifts } from './lift'
 import { ClusterScene } from './cluster-scene'
 import { cycleLook, LookChip } from './ground-look'
 import { GroundCover, coverFromUrl, COVER_DEFAULT } from './ground-cover'
+import { WildsBladeGrass } from './blade-grass-view'   // BETA M285: the blade-grass test patch (owner preview)
 import { coverClear } from './cover-clear'
 import { useOpenMultiplayer, RemoteKeepers, openNet, type OpenRoom } from '../shared/open-mp'
 import { pickState, encodeState } from '../shared/mp-state'   // BETA M248: others see me jump
@@ -2207,6 +2208,7 @@ function AtherSliceGame() {
         {!!mpZone && <RemoteKeepers peers={mp.peers} me={() => poseRef.current} ground={ground} />}
         {!!mpZone && <RemoteSpirits peers={mp.peers} me={() => poseRef.current} ground={ground} />}   {/* M259 s1 */}
         {zone.kind === 'plot' && cover !== 'none' && <GroundCover cover={cover} ground={ground} skip={coverSkip} focus={poseRef} />}
+        {zone.kind === 'wilds' && ww && <WildsBladeGrass ww={ww} net={net} focus={poseRef} />}   {/* BETA M285 */}
         {zone.kind === 'wilds' && wildsTrees && <ForestryFX ww={wildsTrees} aim={aimRef} fx={fxRef} ground={ground} />}
         {zone.kind === 'wilds' && <><ChannelFocus focus={focusRef} /><GatherTether ref={tetherRef} /></>}
         {zone.kind === 'wilds' && ww && <ProspectingFX ww={ww} aim={cAimRef} fx={cFxRef} ground={ground} mineable={c => mineCheck(c.kind, c.id).ok} />}
