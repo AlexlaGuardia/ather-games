@@ -551,5 +551,3101 @@
   "source": "synth",
   "bus": "sfx",
   "vol": 0.6
+ },
+ {
+  "id": "step-sand",
+  "area": "movement",
+  "status": "needed",
+  "note": "",
+  "desc": "Footstep on sand: soft grainy crunch"
+ },
+ {
+  "id": "step-snow",
+  "area": "movement",
+  "status": "needed",
+  "note": "",
+  "desc": "Footstep on snow: dry squeak and pack"
+ },
+ {
+  "id": "step-water-shallow",
+  "area": "movement",
+  "status": "needed",
+  "note": "",
+  "desc": "Wading footstep in shallow water: low splash"
+ },
+ {
+  "id": "step-water-deep",
+  "area": "movement",
+  "status": "needed",
+  "note": "",
+  "desc": "Moving through deep water: swim stroke"
+ },
+ {
+  "id": "water-enter",
+  "area": "movement",
+  "status": "needed",
+  "note": "",
+  "desc": "Entering water: splash by body weight"
+ },
+ {
+  "id": "water-exit",
+  "area": "movement",
+  "status": "needed",
+  "note": "",
+  "desc": "Leaving water: drip and shake"
+ },
+ {
+  "id": "land-water",
+  "area": "movement",
+  "status": "needed",
+  "note": "",
+  "desc": "Landing in water: splash"
+ },
+ {
+  "id": "land-hard",
+  "area": "movement",
+  "status": "needed",
+  "note": "",
+  "desc": "Landing from a high fall: heavy thud"
+ },
+ {
+  "id": "jump-water",
+  "area": "movement",
+  "status": "needed",
+  "note": "",
+  "desc": "Jump out of water: push-off splash"
+ },
+ {
+  "id": "sprint-step",
+  "area": "movement",
+  "status": "needed",
+  "note": "",
+  "desc": "Footstep while sprinting: faster, harder than a walk step"
+ },
+ {
+  "id": "sprint-breath",
+  "area": "movement",
+  "status": "needed",
+  "note": "",
+  "desc": "Sprint breath: short breathy loop that ends when the sprint ends"
+ },
+ {
+  "id": "sprint-start",
+  "area": "movement",
+  "status": "needed",
+  "note": "",
+  "desc": "Start of a sprint: quick cloth and foot dig-in"
+ },
+ {
+  "id": "slide-stop",
+  "area": "movement",
+  "status": "needed",
+  "note": "",
+  "desc": "Slide ends: scuff to a halt"
+ },
+ {
+  "id": "stumble",
+  "area": "movement",
+  "status": "needed",
+  "note": "",
+  "desc": "Stumble or trip: scuff and grunt"
+ },
+ {
+  "id": "step-grass-sprint",
+  "area": "movement",
+  "status": "needed",
+  "note": "",
+  "desc": "Sprint footstep on grass: faster, harder variant"
+ },
+ {
+  "id": "step-stone-sprint",
+  "area": "movement",
+  "status": "needed",
+  "note": "",
+  "desc": "Sprint footstep on stone: faster, harder variant"
+ },
+ {
+  "id": "step-wood-sprint",
+  "area": "movement",
+  "status": "needed",
+  "note": "",
+  "desc": "Sprint footstep on wood: faster, harder variant"
+ },
+ {
+  "id": "gun-repeater-fire",
+  "area": "guns",
+  "status": "needed",
+  "note": "",
+  "desc": "Repeater: shot fired"
+ },
+ {
+  "id": "gun-repeater-reload",
+  "area": "guns",
+  "status": "needed",
+  "note": "",
+  "desc": "Repeater: reload (start to finish)"
+ },
+ {
+  "id": "gun-repeater-empty",
+  "area": "guns",
+  "status": "needed",
+  "note": "",
+  "desc": "Repeater: trigger on an empty clip"
+ },
+ {
+  "id": "gun-spitter-fire",
+  "area": "guns",
+  "status": "needed",
+  "note": "",
+  "desc": "Spitter: shot fired"
+ },
+ {
+  "id": "gun-spitter-reload",
+  "area": "guns",
+  "status": "needed",
+  "note": "",
+  "desc": "Spitter: reload (start to finish)"
+ },
+ {
+  "id": "gun-spitter-empty",
+  "area": "guns",
+  "status": "needed",
+  "note": "",
+  "desc": "Spitter: trigger on an empty clip"
+ },
+ {
+  "id": "gun-lance-fire",
+  "area": "guns",
+  "status": "needed",
+  "note": "",
+  "desc": "Lance: shot fired"
+ },
+ {
+  "id": "gun-lance-reload",
+  "area": "guns",
+  "status": "needed",
+  "note": "",
+  "desc": "Lance: reload (start to finish)"
+ },
+ {
+  "id": "gun-lance-empty",
+  "area": "guns",
+  "status": "needed",
+  "note": "",
+  "desc": "Lance: trigger on an empty clip"
+ },
+ {
+  "id": "gun-twins-fire",
+  "area": "guns",
+  "status": "needed",
+  "note": "",
+  "desc": "DB2 Twins: shot fired"
+ },
+ {
+  "id": "gun-twins-reload",
+  "area": "guns",
+  "status": "needed",
+  "note": "",
+  "desc": "DB2 Twins: reload (start to finish)"
+ },
+ {
+  "id": "gun-twins-empty",
+  "area": "guns",
+  "status": "needed",
+  "note": "",
+  "desc": "DB2 Twins: trigger on an empty clip"
+ },
+ {
+  "id": "gun-backbone-fire",
+  "area": "guns",
+  "status": "needed",
+  "note": "",
+  "desc": "Backbone: shot fired"
+ },
+ {
+  "id": "gun-backbone-reload",
+  "area": "guns",
+  "status": "needed",
+  "note": "",
+  "desc": "Backbone: reload (start to finish)"
+ },
+ {
+  "id": "gun-backbone-empty",
+  "area": "guns",
+  "status": "needed",
+  "note": "",
+  "desc": "Backbone: trigger on an empty clip"
+ },
+ {
+  "id": "gun-roar-fire",
+  "area": "guns",
+  "status": "needed",
+  "note": "",
+  "desc": "Roar: shot fired"
+ },
+ {
+  "id": "gun-roar-reload",
+  "area": "guns",
+  "status": "needed",
+  "note": "",
+  "desc": "Roar: reload (start to finish)"
+ },
+ {
+  "id": "gun-roar-empty",
+  "area": "guns",
+  "status": "needed",
+  "note": "",
+  "desc": "Roar: trigger on an empty clip"
+ },
+ {
+  "id": "gun-charred-rifle-fire",
+  "area": "guns",
+  "status": "needed",
+  "note": "",
+  "desc": "Charred Rifle: shot fired"
+ },
+ {
+  "id": "gun-charred-rifle-reload",
+  "area": "guns",
+  "status": "needed",
+  "note": "",
+  "desc": "Charred Rifle: reload (start to finish)"
+ },
+ {
+  "id": "gun-charred-rifle-empty",
+  "area": "guns",
+  "status": "needed",
+  "note": "",
+  "desc": "Charred Rifle: trigger on an empty clip"
+ },
+ {
+  "id": "gun-grinder-fire",
+  "area": "guns",
+  "status": "needed",
+  "note": "",
+  "desc": "Grinder: shot fired"
+ },
+ {
+  "id": "gun-grinder-reload",
+  "area": "guns",
+  "status": "needed",
+  "note": "",
+  "desc": "Grinder: reload (start to finish)"
+ },
+ {
+  "id": "gun-grinder-empty",
+  "area": "guns",
+  "status": "needed",
+  "note": "",
+  "desc": "Grinder: trigger on an empty clip"
+ },
+ {
+  "id": "gun-draw",
+  "area": "guns",
+  "status": "needed",
+  "note": "",
+  "desc": "Drawing or equipping a gun"
+ },
+ {
+  "id": "gun-holster",
+  "area": "guns",
+  "status": "needed",
+  "note": "",
+  "desc": "Putting a gun away"
+ },
+ {
+  "id": "gun-swap",
+  "area": "guns",
+  "status": "needed",
+  "note": "",
+  "desc": "Switching between guns on the hotbar"
+ },
+ {
+  "id": "gun-round-hit-ground",
+  "area": "guns",
+  "status": "needed",
+  "note": "",
+  "desc": "A round striking terrain or a prop: dull impact"
+ },
+ {
+  "id": "gun-round-whiz",
+  "area": "guns",
+  "status": "needed",
+  "note": "",
+  "desc": "A round passing close to the keeper"
+ },
+ {
+  "id": "move-barrier-worn",
+  "area": "moves-passive",
+  "status": "needed",
+  "note": "",
+  "desc": "Barrier: put on (and a quiet held loop while it drains, if it does)"
+ },
+ {
+  "id": "move-barrier-off",
+  "area": "moves-passive",
+  "status": "needed",
+  "note": "",
+  "desc": "Barrier: dropped or run dry"
+ },
+ {
+  "id": "move-bulwark-worn",
+  "area": "moves-passive",
+  "status": "needed",
+  "note": "",
+  "desc": "Bulwark: put on (and a quiet held loop while it drains, if it does)"
+ },
+ {
+  "id": "move-bulwark-off",
+  "area": "moves-passive",
+  "status": "needed",
+  "note": "",
+  "desc": "Bulwark: dropped or run dry"
+ },
+ {
+  "id": "move-flame-manipulation-worn",
+  "area": "moves-passive",
+  "status": "needed",
+  "note": "",
+  "desc": "Flame Manipulation: put on (and a quiet held loop while it drains, if it does)"
+ },
+ {
+  "id": "move-flame-manipulation-off",
+  "area": "moves-passive",
+  "status": "needed",
+  "note": "",
+  "desc": "Flame Manipulation: dropped or run dry"
+ },
+ {
+  "id": "move-moisture-gathering-worn",
+  "area": "moves-passive",
+  "status": "needed",
+  "note": "",
+  "desc": "Moisture Gathering: put on (and a quiet held loop while it drains, if it does)"
+ },
+ {
+  "id": "move-moisture-gathering-off",
+  "area": "moves-passive",
+  "status": "needed",
+  "note": "",
+  "desc": "Moisture Gathering: dropped or run dry"
+ },
+ {
+  "id": "move-iron-skin-worn",
+  "area": "moves-passive",
+  "status": "needed",
+  "note": "",
+  "desc": "Iron Skin: put on (and a quiet held loop while it drains, if it does)"
+ },
+ {
+  "id": "move-iron-skin-off",
+  "area": "moves-passive",
+  "status": "needed",
+  "note": "",
+  "desc": "Iron Skin: dropped or run dry"
+ },
+ {
+  "id": "move-bind-mastery-worn",
+  "area": "moves-passive",
+  "status": "needed",
+  "note": "",
+  "desc": "Bind Mastery: put on (and a quiet held loop while it drains, if it does)"
+ },
+ {
+  "id": "move-bind-mastery-off",
+  "area": "moves-passive",
+  "status": "needed",
+  "note": "",
+  "desc": "Bind Mastery: dropped or run dry"
+ },
+ {
+  "id": "move-flame-cloak-worn",
+  "area": "moves-passive",
+  "status": "needed",
+  "note": "",
+  "desc": "Flame Cloak: put on (and a quiet held loop while it drains, if it does)"
+ },
+ {
+  "id": "move-flame-cloak-off",
+  "area": "moves-passive",
+  "status": "needed",
+  "note": "",
+  "desc": "Flame Cloak: dropped or run dry"
+ },
+ {
+  "id": "move-molten-shell-worn",
+  "area": "moves-passive",
+  "status": "needed",
+  "note": "",
+  "desc": "Molten Shell: put on (and a quiet held loop while it drains, if it does)"
+ },
+ {
+  "id": "move-molten-shell-off",
+  "area": "moves-passive",
+  "status": "needed",
+  "note": "",
+  "desc": "Molten Shell: dropped or run dry"
+ },
+ {
+  "id": "move-storm-cloak-worn",
+  "area": "moves-passive",
+  "status": "needed",
+  "note": "",
+  "desc": "Storm Cloak: put on (and a quiet held loop while it drains, if it does)"
+ },
+ {
+  "id": "move-storm-cloak-off",
+  "area": "moves-passive",
+  "status": "needed",
+  "note": "",
+  "desc": "Storm Cloak: dropped or run dry"
+ },
+ {
+  "id": "move-ice-armor-worn",
+  "area": "moves-passive",
+  "status": "needed",
+  "note": "",
+  "desc": "Ice Armor: put on (and a quiet held loop while it drains, if it does)"
+ },
+ {
+  "id": "move-ice-armor-off",
+  "area": "moves-passive",
+  "status": "needed",
+  "note": "",
+  "desc": "Ice Armor: dropped or run dry"
+ },
+ {
+  "id": "move-tremor-sense-worn",
+  "area": "moves-passive",
+  "status": "needed",
+  "note": "",
+  "desc": "Tremor Sense: put on (and a quiet held loop while it drains, if it does)"
+ },
+ {
+  "id": "move-tremor-sense-off",
+  "area": "moves-passive",
+  "status": "needed",
+  "note": "",
+  "desc": "Tremor Sense: dropped or run dry"
+ },
+ {
+  "id": "move-static-burst-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Static Burst: cast"
+ },
+ {
+  "id": "move-static-burst-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Static Burst: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-static-burst-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Static Burst: impact or end"
+ },
+ {
+  "id": "move-firewall-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Firewall: cast"
+ },
+ {
+  "id": "move-firewall-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Firewall: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-firewall-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Firewall: impact or end"
+ },
+ {
+  "id": "move-flame-infusion-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Flame Infusion: cast"
+ },
+ {
+  "id": "move-flame-infusion-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Flame Infusion: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-flame-infusion-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Flame Infusion: impact or end"
+ },
+ {
+  "id": "move-mend-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Mend: cast"
+ },
+ {
+  "id": "move-mend-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Mend: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-mend-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Mend: impact or end"
+ },
+ {
+  "id": "move-ice-dart-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Ice Dart: cast"
+ },
+ {
+  "id": "move-ice-dart-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Ice Dart: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-ice-dart-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Ice Dart: impact or end"
+ },
+ {
+  "id": "move-enlighten-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Enlighten: cast"
+ },
+ {
+  "id": "move-enlighten-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Enlighten: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-enlighten-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Enlighten: impact or end"
+ },
+ {
+  "id": "move-stonewall-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Stonewall: cast"
+ },
+ {
+  "id": "move-stonewall-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Stonewall: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-stonewall-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Stonewall: impact or end"
+ },
+ {
+  "id": "move-shackle-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Shackle: cast"
+ },
+ {
+  "id": "move-shackle-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Shackle: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-shackle-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Shackle: impact or end"
+ },
+ {
+  "id": "move-living-architecture-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Living Architecture: cast"
+ },
+ {
+  "id": "move-living-architecture-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Living Architecture: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-living-architecture-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Living Architecture: impact or end"
+ },
+ {
+  "id": "move-tidal-arms-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Tidal Arms: cast"
+ },
+ {
+  "id": "move-tidal-arms-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Tidal Arms: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-tidal-arms-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Tidal Arms: impact or end"
+ },
+ {
+  "id": "move-flash-freeze-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Flash Freeze: cast"
+ },
+ {
+  "id": "move-flash-freeze-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Flash Freeze: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-flash-freeze-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Flash Freeze: impact or end"
+ },
+ {
+  "id": "move-pressure-lance-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Pressure Lance: cast"
+ },
+ {
+  "id": "move-pressure-lance-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Pressure Lance: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-pressure-lance-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Pressure Lance: impact or end"
+ },
+ {
+  "id": "move-fog-bank-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Fog Bank: cast"
+ },
+ {
+  "id": "move-fog-bank-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Fog Bank: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-fog-bank-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Fog Bank: impact or end"
+ },
+ {
+  "id": "move-drowning-grasp-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Drowning Grasp: cast"
+ },
+ {
+  "id": "move-drowning-grasp-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Drowning Grasp: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-drowning-grasp-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Drowning Grasp: impact or end"
+ },
+ {
+  "id": "move-glacial-path-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Glacial Path: cast"
+ },
+ {
+  "id": "move-glacial-path-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Glacial Path: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-glacial-path-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Glacial Path: impact or end"
+ },
+ {
+  "id": "move-lava-stride-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Lava Stride: cast"
+ },
+ {
+  "id": "move-lava-stride-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Lava Stride: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-lava-stride-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Lava Stride: impact or end"
+ },
+ {
+  "id": "move-flashpoint-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Flashpoint: cast"
+ },
+ {
+  "id": "move-flashpoint-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Flashpoint: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-flashpoint-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Flashpoint: impact or end"
+ },
+ {
+  "id": "move-forge-fist-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Forge Fist: cast"
+ },
+ {
+  "id": "move-forge-fist-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Forge Fist: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-forge-fist-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Forge Fist: impact or end"
+ },
+ {
+  "id": "move-heat-mirage-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Heat Mirage: cast"
+ },
+ {
+  "id": "move-heat-mirage-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Heat Mirage: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-heat-mirage-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Heat Mirage: impact or end"
+ },
+ {
+  "id": "move-volcano-spike-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Volcano Spike: cast"
+ },
+ {
+  "id": "move-volcano-spike-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Volcano Spike: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-volcano-spike-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Volcano Spike: impact or end"
+ },
+ {
+  "id": "move-ember-trail-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Ember Trail: cast"
+ },
+ {
+  "id": "move-ember-trail-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Ember Trail: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-ember-trail-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Ember Trail: impact or end"
+ },
+ {
+  "id": "move-crystal-barrage-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Crystal Barrage: cast"
+ },
+ {
+  "id": "move-crystal-barrage-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Crystal Barrage: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-crystal-barrage-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Crystal Barrage: impact or end"
+ },
+ {
+  "id": "move-grindstone-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Grindstone: cast"
+ },
+ {
+  "id": "move-grindstone-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Grindstone: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-grindstone-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Grindstone: impact or end"
+ },
+ {
+  "id": "move-dust-lung-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Dust Lung: cast"
+ },
+ {
+  "id": "move-dust-lung-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Dust Lung: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-dust-lung-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Dust Lung: impact or end"
+ },
+ {
+  "id": "move-quake-step-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Quake Step: cast"
+ },
+ {
+  "id": "move-quake-step-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Quake Step: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-quake-step-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Quake Step: impact or end"
+ },
+ {
+  "id": "move-shard-grenade-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Shard Grenade: cast"
+ },
+ {
+  "id": "move-shard-grenade-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Shard Grenade: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-shard-grenade-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Shard Grenade: impact or end"
+ },
+ {
+  "id": "move-sandstorm-veil-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Sandstorm Veil: cast"
+ },
+ {
+  "id": "move-sandstorm-veil-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Sandstorm Veil: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-sandstorm-veil-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Sandstorm Veil: impact or end"
+ },
+ {
+  "id": "move-overcharge-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Overcharge: cast"
+ },
+ {
+  "id": "move-overcharge-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Overcharge: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-overcharge-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Overcharge: impact or end"
+ },
+ {
+  "id": "move-gale-cutter-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Gale Cutter: cast"
+ },
+ {
+  "id": "move-gale-cutter-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Gale Cutter: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-gale-cutter-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Gale Cutter: impact or end"
+ },
+ {
+  "id": "move-updraft-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Updraft: cast"
+ },
+ {
+  "id": "move-updraft-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Updraft: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-updraft-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Updraft: impact or end"
+ },
+ {
+  "id": "move-thunder-step-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Thunder Step: cast"
+ },
+ {
+  "id": "move-thunder-step-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Thunder Step: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-thunder-step-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Thunder Step: impact or end"
+ },
+ {
+  "id": "move-bolt-snipe-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Bolt Snipe: cast"
+ },
+ {
+  "id": "move-bolt-snipe-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Bolt Snipe: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-bolt-snipe-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Bolt Snipe: impact or end"
+ },
+ {
+  "id": "move-static-field-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Static Field: cast"
+ },
+ {
+  "id": "move-static-field-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Static Field: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-static-field-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Static Field: impact or end"
+ },
+ {
+  "id": "move-pressure-drop-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Pressure Drop: cast"
+ },
+ {
+  "id": "move-pressure-drop-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Pressure Drop: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-pressure-drop-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Pressure Drop: impact or end"
+ },
+ {
+  "id": "move-quickform-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Quickform: cast"
+ },
+ {
+  "id": "move-quickform-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Quickform: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-quickform-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Quickform: impact or end"
+ },
+ {
+  "id": "move-waymark-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Waymark: cast"
+ },
+ {
+  "id": "move-waymark-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Waymark: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-waymark-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Waymark: impact or end"
+ },
+ {
+  "id": "move-forked-bolt-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Forked Bolt: cast"
+ },
+ {
+  "id": "move-forked-bolt-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Forked Bolt: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-forked-bolt-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Forked Bolt: impact or end"
+ },
+ {
+  "id": "move-squall-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Squall: cast"
+ },
+ {
+  "id": "move-squall-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Squall: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-squall-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Squall: impact or end"
+ },
+ {
+  "id": "move-keenshard-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Keenshard: cast"
+ },
+ {
+  "id": "move-keenshard-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Keenshard: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-keenshard-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Keenshard: impact or end"
+ },
+ {
+  "id": "move-meltbore-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Meltbore: cast"
+ },
+ {
+  "id": "move-meltbore-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Meltbore: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-meltbore-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Meltbore: impact or end"
+ },
+ {
+  "id": "move-hush-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Hush: cast"
+ },
+ {
+  "id": "move-hush-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Hush: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-hush-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Hush: impact or end"
+ },
+ {
+  "id": "move-threshold-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Threshold: cast"
+ },
+ {
+  "id": "move-threshold-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Threshold: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-threshold-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Threshold: impact or end"
+ },
+ {
+  "id": "move-chain-lightning-cast",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Chain Lightning: cast"
+ },
+ {
+  "id": "move-chain-lightning-travel",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Chain Lightning: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-chain-lightning-impact",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Chain Lightning: impact or end"
+ },
+ {
+  "id": "move-flame-barrage-cast",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Flame Barrage: cast"
+ },
+ {
+  "id": "move-flame-barrage-travel",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Flame Barrage: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-flame-barrage-impact",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Flame Barrage: impact or end"
+ },
+ {
+  "id": "move-gate-cast",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Gate: cast"
+ },
+ {
+  "id": "move-gate-travel",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Gate: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-gate-impact",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Gate: impact or end"
+ },
+ {
+  "id": "move-healing-grove-cast",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Healing Grove: cast"
+ },
+ {
+  "id": "move-healing-grove-travel",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Healing Grove: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-healing-grove-impact",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Healing Grove: impact or end"
+ },
+ {
+  "id": "move-cordon-cast",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Cordon: cast"
+ },
+ {
+  "id": "move-cordon-travel",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Cordon: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-cordon-impact",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Cordon: impact or end"
+ },
+ {
+  "id": "move-grey-arena-cast",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Grey Arena: cast"
+ },
+ {
+  "id": "move-grey-arena-travel",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Grey Arena: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-grey-arena-impact",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Grey Arena: impact or end"
+ },
+ {
+  "id": "move-healing-stream-cast",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Healing Stream: cast"
+ },
+ {
+  "id": "move-healing-stream-travel",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Healing Stream: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-healing-stream-impact",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Healing Stream: impact or end"
+ },
+ {
+  "id": "move-vein-puppet-cast",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Vein Puppet: cast"
+ },
+ {
+  "id": "move-vein-puppet-travel",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Vein Puppet: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-vein-puppet-impact",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Vein Puppet: impact or end"
+ },
+ {
+  "id": "move-firestorm-cast",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Firestorm: cast"
+ },
+ {
+  "id": "move-firestorm-travel",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Firestorm: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-firestorm-impact",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Firestorm: impact or end"
+ },
+ {
+  "id": "move-cyclone-cage-cast",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Cyclone Cage: cast"
+ },
+ {
+  "id": "move-cyclone-cage-travel",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Cyclone Cage: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-cyclone-cage-impact",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Cyclone Cage: impact or end"
+ },
+ {
+  "id": "move-pillar-tomb-cast",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Pillar Tomb: cast"
+ },
+ {
+  "id": "move-pillar-tomb-travel",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Pillar Tomb: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-pillar-tomb-impact",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Pillar Tomb: impact or end"
+ },
+ {
+  "id": "move-living-fortress-cast",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Living Fortress: cast"
+ },
+ {
+  "id": "move-living-fortress-travel",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Living Fortress: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-living-fortress-impact",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Living Fortress: impact or end"
+ },
+ {
+  "id": "move-overpressure-cast",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Overpressure: cast"
+ },
+ {
+  "id": "move-overpressure-travel",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Overpressure: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-overpressure-impact",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Overpressure: impact or end"
+ },
+ {
+  "id": "move-monsoon-veil-cast",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Monsoon Veil: cast"
+ },
+ {
+  "id": "move-monsoon-veil-travel",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Monsoon Veil: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-monsoon-veil-impact",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Monsoon Veil: impact or end"
+ },
+ {
+  "id": "move-emberglass-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Emberglass: cast"
+ },
+ {
+  "id": "move-emberglass-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Emberglass: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-emberglass-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Emberglass: impact or end"
+ },
+ {
+  "id": "move-mending-thread-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Mending Thread: cast"
+ },
+ {
+  "id": "move-mending-thread-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Mending Thread: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-mending-thread-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Mending Thread: impact or end"
+ },
+ {
+  "id": "move-wind-shear-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Wind Shear: cast"
+ },
+ {
+  "id": "move-wind-shear-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Wind Shear: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-wind-shear-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Wind Shear: impact or end"
+ },
+ {
+  "id": "move-riptide-cast",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Riptide: cast"
+ },
+ {
+  "id": "move-riptide-travel",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Riptide: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-riptide-impact",
+  "area": "moves-tactical",
+  "status": "needed",
+  "note": "",
+  "desc": "Riptide: impact or end"
+ },
+ {
+  "id": "move-monolith-cast",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Monolith: cast"
+ },
+ {
+  "id": "move-monolith-travel",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Monolith: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-monolith-impact",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Monolith: impact or end"
+ },
+ {
+  "id": "move-shatterfield-cast",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Shatterfield: cast"
+ },
+ {
+  "id": "move-shatterfield-travel",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Shatterfield: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-shatterfield-impact",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Shatterfield: impact or end"
+ },
+ {
+  "id": "move-stormbank-cast",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Stormbank: cast"
+ },
+ {
+  "id": "move-stormbank-travel",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Stormbank: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-stormbank-impact",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Stormbank: impact or end"
+ },
+ {
+  "id": "move-exhale-cast",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Exhale: cast"
+ },
+ {
+  "id": "move-exhale-travel",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Exhale: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-exhale-impact",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Exhale: impact or end"
+ },
+ {
+  "id": "move-pyroclast-cast",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Pyroclast: cast"
+ },
+ {
+  "id": "move-pyroclast-travel",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Pyroclast: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-pyroclast-impact",
+  "area": "moves-ultimate",
+  "status": "needed",
+  "note": "",
+  "desc": "Pyroclast: impact or end"
+ },
+ {
+  "id": "move-counterpoint-cast",
+  "area": "moves-combo",
+  "status": "needed",
+  "note": "",
+  "desc": "Counterpoint: cast"
+ },
+ {
+  "id": "move-counterpoint-travel",
+  "area": "moves-combo",
+  "status": "needed",
+  "note": "",
+  "desc": "Counterpoint: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-counterpoint-impact",
+  "area": "moves-combo",
+  "status": "needed",
+  "note": "",
+  "desc": "Counterpoint: impact or end"
+ },
+ {
+  "id": "move-vaporscreen-cast",
+  "area": "moves-combo",
+  "status": "needed",
+  "note": "",
+  "desc": "Vaporscreen: cast"
+ },
+ {
+  "id": "move-vaporscreen-travel",
+  "area": "moves-combo",
+  "status": "needed",
+  "note": "",
+  "desc": "Vaporscreen: travel or sustain (loop while it is out)"
+ },
+ {
+  "id": "move-vaporscreen-impact",
+  "area": "moves-combo",
+  "status": "needed",
+  "note": "",
+  "desc": "Vaporscreen: impact or end"
+ },
+ {
+  "id": "spirit-vulnyx-call",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Vulnyx: call or cry"
+ },
+ {
+  "id": "spirit-vulnyx-step",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Vulnyx: footstep"
+ },
+ {
+  "id": "spirit-vulnyx-attack",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Vulnyx: attack"
+ },
+ {
+  "id": "spirit-vulnyx-hurt",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Vulnyx: hurt"
+ },
+ {
+  "id": "spirit-vulnyx-evolve",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Vulnyx: evolve"
+ },
+ {
+  "id": "spirit-manalotl-call",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Manalotl: call or cry"
+ },
+ {
+  "id": "spirit-manalotl-step",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Manalotl: footstep"
+ },
+ {
+  "id": "spirit-manalotl-attack",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Manalotl: attack"
+ },
+ {
+  "id": "spirit-manalotl-hurt",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Manalotl: hurt"
+ },
+ {
+  "id": "spirit-manalotl-evolve",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Manalotl: evolve"
+ },
+ {
+  "id": "spirit-dewbear-call",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Dewbear: call or cry"
+ },
+ {
+  "id": "spirit-dewbear-step",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Dewbear: footstep"
+ },
+ {
+  "id": "spirit-dewbear-attack",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Dewbear: attack"
+ },
+ {
+  "id": "spirit-dewbear-hurt",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Dewbear: hurt"
+ },
+ {
+  "id": "spirit-dewbear-evolve",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Dewbear: evolve"
+ },
+ {
+  "id": "spirit-shellmere-call",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Shellmere: call or cry"
+ },
+ {
+  "id": "spirit-shellmere-step",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Shellmere: footstep"
+ },
+ {
+  "id": "spirit-shellmere-attack",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Shellmere: attack"
+ },
+ {
+  "id": "spirit-shellmere-hurt",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Shellmere: hurt"
+ },
+ {
+  "id": "spirit-shellmere-evolve",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Shellmere: evolve"
+ },
+ {
+  "id": "spirit-athowl-call",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Athowl: call or cry"
+ },
+ {
+  "id": "spirit-athowl-step",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Athowl: footstep"
+ },
+ {
+  "id": "spirit-athowl-attack",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Athowl: attack"
+ },
+ {
+  "id": "spirit-athowl-hurt",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Athowl: hurt"
+ },
+ {
+  "id": "spirit-athowl-evolve",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Athowl: evolve"
+ },
+ {
+  "id": "spirit-croakling-call",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Croakling: call or cry"
+ },
+ {
+  "id": "spirit-croakling-step",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Croakling: footstep"
+ },
+ {
+  "id": "spirit-croakling-attack",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Croakling: attack"
+ },
+ {
+  "id": "spirit-croakling-hurt",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Croakling: hurt"
+ },
+ {
+  "id": "spirit-croakling-evolve",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Croakling: evolve"
+ },
+ {
+  "id": "spirit-luminara-call",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Luminara: call or cry"
+ },
+ {
+  "id": "spirit-luminara-step",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Luminara: footstep"
+ },
+ {
+  "id": "spirit-luminara-attack",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Luminara: attack"
+ },
+ {
+  "id": "spirit-luminara-hurt",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Luminara: hurt"
+ },
+ {
+  "id": "spirit-luminara-evolve",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Luminara: evolve"
+ },
+ {
+  "id": "spirit-lepara-call",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Lepara: call or cry"
+ },
+ {
+  "id": "spirit-lepara-step",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Lepara: footstep"
+ },
+ {
+  "id": "spirit-lepara-attack",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Lepara: attack"
+ },
+ {
+  "id": "spirit-lepara-hurt",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Lepara: hurt"
+ },
+ {
+  "id": "spirit-lepara-evolve",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Lepara: evolve"
+ },
+ {
+  "id": "spirit-hovari-call",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Hovari: call or cry"
+ },
+ {
+  "id": "spirit-hovari-step",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Hovari: footstep"
+ },
+ {
+  "id": "spirit-hovari-attack",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Hovari: attack"
+ },
+ {
+  "id": "spirit-hovari-hurt",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Hovari: hurt"
+ },
+ {
+  "id": "spirit-hovari-evolve",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Hovari: evolve"
+ },
+ {
+  "id": "spirit-noctyx-call",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Noctyx: call or cry"
+ },
+ {
+  "id": "spirit-noctyx-step",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Noctyx: footstep"
+ },
+ {
+  "id": "spirit-noctyx-attack",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Noctyx: attack"
+ },
+ {
+  "id": "spirit-noctyx-hurt",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Noctyx: hurt"
+ },
+ {
+  "id": "spirit-noctyx-evolve",
+  "area": "spirits",
+  "status": "needed",
+  "note": "",
+  "desc": "Noctyx: evolve"
+ },
+ {
+  "id": "hit-hollow",
+  "area": "combat",
+  "status": "needed",
+  "note": "",
+  "desc": "Keeper hits a Hollow: the hit sound (M291 hit feel)"
+ },
+ {
+  "id": "hit-hollow-crit",
+  "area": "combat",
+  "status": "needed",
+  "note": "",
+  "desc": "Keeper lands a head or crit hit: sharper sting"
+ },
+ {
+  "id": "hit-champion",
+  "area": "combat",
+  "status": "needed",
+  "note": "",
+  "desc": "Keeper hits a champion"
+ },
+ {
+  "id": "hit-kill",
+  "area": "combat",
+  "status": "needed",
+  "note": "",
+  "desc": "Kill confirm sting"
+ },
+ {
+  "id": "hit-block",
+  "area": "combat",
+  "status": "needed",
+  "note": "",
+  "desc": "Hit absorbed by a shell or barrier"
+ },
+ {
+  "id": "hurt-keeper",
+  "area": "combat",
+  "status": "needed",
+  "note": "",
+  "desc": "Keeper takes a hit (lighter side of M291 hit feel)"
+ },
+ {
+  "id": "hurt-keeper-low",
+  "area": "combat",
+  "status": "needed",
+  "note": "",
+  "desc": "Keeper at low health: warning heartbeat loop"
+ },
+ {
+  "id": "death-keeper",
+  "area": "combat",
+  "status": "needed",
+  "note": "",
+  "desc": "Keeper goes down"
+ },
+ {
+  "id": "revive-keeper",
+  "area": "combat",
+  "status": "needed",
+  "note": "",
+  "desc": "Keeper gets back up"
+ },
+ {
+  "id": "death-hollow",
+  "area": "combat",
+  "status": "needed",
+  "note": "",
+  "desc": "Hollow dies (hollow-disperse exists; this is the kill beat)"
+ },
+ {
+  "id": "hollow-aggro",
+  "area": "combat",
+  "status": "needed",
+  "note": "",
+  "desc": "A Hollow notices the keeper"
+ },
+ {
+  "id": "hollow-hurt",
+  "area": "combat",
+  "status": "needed",
+  "note": "",
+  "desc": "A Hollow is hit"
+ },
+ {
+  "id": "punch-swing",
+  "area": "combat",
+  "status": "needed",
+  "note": "",
+  "desc": "Unarmed punch swing"
+ },
+ {
+  "id": "punch-hit",
+  "area": "combat",
+  "status": "needed",
+  "note": "",
+  "desc": "Unarmed punch lands"
+ },
+ {
+  "id": "mana-low",
+  "area": "combat",
+  "status": "needed",
+  "note": "",
+  "desc": "Mana nearly out: soft warning"
+ },
+ {
+  "id": "damage-number-tick",
+  "area": "combat",
+  "status": "needed",
+  "note": "",
+  "desc": "Optional tick under a pooled damage number"
+ },
+ {
+  "id": "bag-open",
+  "area": "ui",
+  "status": "needed",
+  "note": "",
+  "desc": "Bag opens"
+ },
+ {
+  "id": "bag-close",
+  "area": "ui",
+  "status": "needed",
+  "note": "",
+  "desc": "Bag closes"
+ },
+ {
+  "id": "bag-item-pick",
+  "area": "ui",
+  "status": "needed",
+  "note": "",
+  "desc": "Pick an item up in the bag"
+ },
+ {
+  "id": "bag-item-drop",
+  "area": "ui",
+  "status": "needed",
+  "note": "",
+  "desc": "Drop or put down an item"
+ },
+ {
+  "id": "bag-equip",
+  "area": "ui",
+  "status": "needed",
+  "note": "",
+  "desc": "Equip an item"
+ },
+ {
+  "id": "bag-full",
+  "area": "ui",
+  "status": "needed",
+  "note": "",
+  "desc": "Bag is full: refuse"
+ },
+ {
+  "id": "hotbar-select",
+  "area": "ui",
+  "status": "needed",
+  "note": "",
+  "desc": "Hotbar slot selected"
+ },
+ {
+  "id": "shop-open",
+  "area": "ui",
+  "status": "needed",
+  "note": "",
+  "desc": "Shop panel opens"
+ },
+ {
+  "id": "shop-buy",
+  "area": "ui",
+  "status": "needed",
+  "note": "",
+  "desc": "Buy: coin and item"
+ },
+ {
+  "id": "shop-sell",
+  "area": "ui",
+  "status": "needed",
+  "note": "",
+  "desc": "Sell: coin"
+ },
+ {
+  "id": "shop-deny",
+  "area": "ui",
+  "status": "needed",
+  "note": "",
+  "desc": "Cannot afford or refused"
+ },
+ {
+  "id": "map-open",
+  "area": "ui",
+  "status": "needed",
+  "note": "",
+  "desc": "Map opens"
+ },
+ {
+  "id": "map-close",
+  "area": "ui",
+  "status": "needed",
+  "note": "",
+  "desc": "Map closes"
+ },
+ {
+  "id": "map-pin",
+  "area": "ui",
+  "status": "needed",
+  "note": "",
+  "desc": "Place a map pin or waypoint"
+ },
+ {
+  "id": "map-zoom",
+  "area": "ui",
+  "status": "needed",
+  "note": "",
+  "desc": "Map zoom step"
+ },
+ {
+  "id": "chord-invite-in",
+  "area": "ui",
+  "status": "needed",
+  "note": "",
+  "desc": "Chord invite arrives"
+ },
+ {
+  "id": "chord-accept",
+  "area": "ui",
+  "status": "needed",
+  "note": "",
+  "desc": "Chord invite accepted"
+ },
+ {
+  "id": "chord-decline",
+  "area": "ui",
+  "status": "needed",
+  "note": "",
+  "desc": "Chord invite declined"
+ },
+ {
+  "id": "creator-pick",
+  "area": "ui",
+  "status": "needed",
+  "note": "",
+  "desc": "Creator: pick an option"
+ },
+ {
+  "id": "creator-confirm",
+  "area": "ui",
+  "status": "needed",
+  "note": "",
+  "desc": "Creator: confirm the keeper"
+ },
+ {
+  "id": "journal-page",
+  "area": "ui",
+  "status": "needed",
+  "note": "",
+  "desc": "Journal page turn"
+ },
+ {
+  "id": "quest-bang",
+  "area": "ui",
+  "status": "needed",
+  "note": "",
+  "desc": "New quest mark appears"
+ },
+ {
+  "id": "quest-done",
+  "area": "ui",
+  "status": "needed",
+  "note": "",
+  "desc": "Quest done"
+ },
+ {
+  "id": "toast",
+  "area": "ui",
+  "status": "needed",
+  "note": "",
+  "desc": "General notice toast"
+ },
+ {
+  "id": "error",
+  "area": "ui",
+  "status": "needed",
+  "note": "",
+  "desc": "Invalid action buzz"
+ },
+ {
+  "id": "menu-move",
+  "area": "ui",
+  "status": "needed",
+  "note": "",
+  "desc": "Menu cursor moves"
+ },
+ {
+  "id": "start-card-tap",
+  "area": "ui",
+  "status": "needed",
+  "note": "",
+  "desc": "Tap to start"
+ },
+ {
+  "id": "mp-friend-joined",
+  "area": "multiplayer",
+  "status": "needed",
+  "note": "",
+  "desc": "A friend joins the world"
+ },
+ {
+  "id": "mp-friend-left",
+  "area": "multiplayer",
+  "status": "needed",
+  "note": "",
+  "desc": "A friend leaves"
+ },
+ {
+  "id": "mp-friend-nearby",
+  "area": "multiplayer",
+  "status": "needed",
+  "note": "",
+  "desc": "A friend comes into range"
+ },
+ {
+  "id": "mp-invite-sent",
+  "area": "multiplayer",
+  "status": "needed",
+  "note": "",
+  "desc": "Invite sent"
+ },
+ {
+  "id": "mp-party-formed",
+  "area": "multiplayer",
+  "status": "needed",
+  "note": "",
+  "desc": "Party formed"
+ },
+ {
+  "id": "mp-ping",
+  "area": "multiplayer",
+  "status": "needed",
+  "note": "",
+  "desc": "Ping or call out to a friend"
+ },
+ {
+  "id": "mp-remote-step",
+  "area": "multiplayer",
+  "status": "needed",
+  "note": "",
+  "desc": "Remote player footstep (reuse step ids, attenuated and culled)"
+ },
+ {
+  "id": "mp-remote-fire",
+  "area": "multiplayer",
+  "status": "needed",
+  "note": "",
+  "desc": "Remote player gun shot (reuse gun ids, attenuated and culled)"
+ },
+ {
+  "id": "work-farm-loop",
+  "area": "stations",
+  "status": "needed",
+  "note": "",
+  "desc": "Farm: working phrase while a run is going"
+ },
+ {
+  "id": "work-done-farm",
+  "area": "stations",
+  "status": "needed",
+  "note": "",
+  "desc": "Farm: a run lands, finish sting"
+ },
+ {
+  "id": "work-cooking-loop",
+  "area": "stations",
+  "status": "needed",
+  "note": "",
+  "desc": "Cooking: working phrase while a run is going"
+ },
+ {
+  "id": "work-done-cooking",
+  "area": "stations",
+  "status": "needed",
+  "note": "",
+  "desc": "Cooking: a run lands, finish sting"
+ },
+ {
+  "id": "work-smith-loop",
+  "area": "stations",
+  "status": "needed",
+  "note": "",
+  "desc": "Smithy: working phrase while a run is going"
+ },
+ {
+  "id": "work-done-smith",
+  "area": "stations",
+  "status": "needed",
+  "note": "",
+  "desc": "Smithy: a run lands, finish sting"
+ },
+ {
+  "id": "work-crusher-loop",
+  "area": "stations",
+  "status": "needed",
+  "note": "",
+  "desc": "Crusher Table: working phrase while a run is going"
+ },
+ {
+  "id": "work-done-crusher",
+  "area": "stations",
+  "status": "needed",
+  "note": "",
+  "desc": "Crusher Table: a run lands, finish sting"
+ },
+ {
+  "id": "work-nook-loop",
+  "area": "stations",
+  "status": "needed",
+  "note": "",
+  "desc": "Cauldron Nook: working phrase while a run is going"
+ },
+ {
+  "id": "work-done-nook",
+  "area": "stations",
+  "status": "needed",
+  "note": "",
+  "desc": "Cauldron Nook: a run lands, finish sting"
+ },
+ {
+  "id": "work-still-loop",
+  "area": "stations",
+  "status": "needed",
+  "note": "",
+  "desc": "Still: working phrase while a run is going"
+ },
+ {
+  "id": "work-done-still",
+  "area": "stations",
+  "status": "needed",
+  "note": "",
+  "desc": "Still: a run lands, finish sting"
+ },
+ {
+  "id": "work-desk-loop",
+  "area": "stations",
+  "status": "needed",
+  "note": "",
+  "desc": "Alchemy Desk: working phrase while a run is going"
+ },
+ {
+  "id": "work-done-desk",
+  "area": "stations",
+  "status": "needed",
+  "note": "",
+  "desc": "Alchemy Desk: a run lands, finish sting"
+ },
+ {
+  "id": "work-start",
+  "area": "stations",
+  "status": "needed",
+  "note": "",
+  "desc": "Any station: a run starts"
+ },
+ {
+  "id": "work-blocked",
+  "area": "stations",
+  "status": "needed",
+  "note": "",
+  "desc": "Any station: run blocked (no inputs or caps full)"
+ },
+ {
+  "id": "rinnshop-door",
+  "area": "stations",
+  "status": "needed",
+  "note": "",
+  "desc": "Rinn shop: door or bell"
+ },
+ {
+  "id": "plant-seed",
+  "area": "world",
+  "status": "needed",
+  "note": "",
+  "desc": "Plant a seed"
+ },
+ {
+  "id": "water-plant",
+  "area": "world",
+  "status": "needed",
+  "note": "",
+  "desc": "Water a plant"
+ },
+ {
+  "id": "harvest-crop",
+  "area": "world",
+  "status": "needed",
+  "note": "",
+  "desc": "Harvest a crop"
+ },
+ {
+  "id": "dig",
+  "area": "world",
+  "status": "needed",
+  "note": "",
+  "desc": "Dig into ground"
+ },
+ {
+  "id": "place-build",
+  "area": "world",
+  "status": "needed",
+  "note": "",
+  "desc": "Place a build piece"
+ },
+ {
+  "id": "remove-build",
+  "area": "world",
+  "status": "needed",
+  "note": "",
+  "desc": "Remove a build piece"
+ },
+ {
+  "id": "door-open",
+  "area": "world",
+  "status": "needed",
+  "note": "",
+  "desc": "Door opens"
+ },
+ {
+  "id": "door-close",
+  "area": "world",
+  "status": "needed",
+  "note": "",
+  "desc": "Door closes"
+ },
+ {
+  "id": "gate-open",
+  "area": "world",
+  "status": "needed",
+  "note": "",
+  "desc": "Gate or ring opens"
+ },
+ {
+  "id": "pickup-coin",
+  "area": "world",
+  "status": "needed",
+  "note": "",
+  "desc": "Pick up coin"
+ },
+ {
+  "id": "craft-done",
+  "area": "world",
+  "status": "needed",
+  "note": "",
+  "desc": "Generic craft done"
+ },
+ {
+  "id": "tree-fall",
+  "area": "world",
+  "status": "needed",
+  "note": "",
+  "desc": "Tree falls"
+ },
+ {
+  "id": "crystal-break",
+  "area": "world",
+  "status": "needed",
+  "note": "",
+  "desc": "Crystal breaks"
+ },
+ {
+  "id": "amb-garden-bed",
+  "area": "ambience",
+  "status": "needed",
+  "note": "",
+  "desc": "Garden: ambience bed, always on",
+  "place": "garden"
+ },
+ {
+  "id": "music-garden-day",
+  "area": "music",
+  "status": "needed",
+  "note": "",
+  "desc": "Garden: music, day",
+  "place": "garden"
+ },
+ {
+  "id": "music-garden-night",
+  "area": "music",
+  "status": "needed",
+  "note": "",
+  "desc": "Garden: music, night",
+  "place": "garden"
+ },
+ {
+  "id": "music-garden-combat",
+  "area": "music",
+  "status": "needed",
+  "note": "",
+  "desc": "Garden: combat layer, fades in and out over the area music",
+  "place": "garden"
+ },
+ {
+  "id": "amb-wilds-water-bed",
+  "area": "ambience",
+  "status": "needed",
+  "note": "",
+  "desc": "Wilds water: ambience bed, always on",
+  "place": "wilds-water"
+ },
+ {
+  "id": "music-wilds-water-day",
+  "area": "music",
+  "status": "needed",
+  "note": "",
+  "desc": "Wilds water: music, day",
+  "place": "wilds-water"
+ },
+ {
+  "id": "music-wilds-water-night",
+  "area": "music",
+  "status": "needed",
+  "note": "",
+  "desc": "Wilds water: music, night",
+  "place": "wilds-water"
+ },
+ {
+  "id": "music-wilds-water-combat",
+  "area": "music",
+  "status": "needed",
+  "note": "",
+  "desc": "Wilds water: combat layer, fades in and out over the area music",
+  "place": "wilds-water"
+ },
+ {
+  "id": "amb-wilds-shore-bed",
+  "area": "ambience",
+  "status": "needed",
+  "note": "",
+  "desc": "Wilds shore: ambience bed, always on",
+  "place": "wilds-shore"
+ },
+ {
+  "id": "music-wilds-shore-day",
+  "area": "music",
+  "status": "needed",
+  "note": "",
+  "desc": "Wilds shore: music, day",
+  "place": "wilds-shore"
+ },
+ {
+  "id": "music-wilds-shore-night",
+  "area": "music",
+  "status": "needed",
+  "note": "",
+  "desc": "Wilds shore: music, night",
+  "place": "wilds-shore"
+ },
+ {
+  "id": "music-wilds-shore-combat",
+  "area": "music",
+  "status": "needed",
+  "note": "",
+  "desc": "Wilds shore: combat layer, fades in and out over the area music",
+  "place": "wilds-shore"
+ },
+ {
+  "id": "amb-wilds-meadow-bed",
+  "area": "ambience",
+  "status": "needed",
+  "note": "",
+  "desc": "Wilds meadow: ambience bed, always on",
+  "place": "wilds-meadow"
+ },
+ {
+  "id": "music-wilds-meadow-day",
+  "area": "music",
+  "status": "needed",
+  "note": "",
+  "desc": "Wilds meadow: music, day",
+  "place": "wilds-meadow"
+ },
+ {
+  "id": "music-wilds-meadow-night",
+  "area": "music",
+  "status": "needed",
+  "note": "",
+  "desc": "Wilds meadow: music, night",
+  "place": "wilds-meadow"
+ },
+ {
+  "id": "music-wilds-meadow-combat",
+  "area": "music",
+  "status": "needed",
+  "note": "",
+  "desc": "Wilds meadow: combat layer, fades in and out over the area music",
+  "place": "wilds-meadow"
+ },
+ {
+  "id": "amb-wilds-woods-bed",
+  "area": "ambience",
+  "status": "needed",
+  "note": "",
+  "desc": "Wilds woods: ambience bed, always on",
+  "place": "wilds-woods"
+ },
+ {
+  "id": "music-wilds-woods-day",
+  "area": "music",
+  "status": "needed",
+  "note": "",
+  "desc": "Wilds woods: music, day",
+  "place": "wilds-woods"
+ },
+ {
+  "id": "music-wilds-woods-night",
+  "area": "music",
+  "status": "needed",
+  "note": "",
+  "desc": "Wilds woods: music, night",
+  "place": "wilds-woods"
+ },
+ {
+  "id": "music-wilds-woods-combat",
+  "area": "music",
+  "status": "needed",
+  "note": "",
+  "desc": "Wilds woods: combat layer, fades in and out over the area music",
+  "place": "wilds-woods"
+ },
+ {
+  "id": "amb-wilds-rock-bed",
+  "area": "ambience",
+  "status": "needed",
+  "note": "",
+  "desc": "Wilds rock: ambience bed, always on",
+  "place": "wilds-rock"
+ },
+ {
+  "id": "music-wilds-rock-day",
+  "area": "music",
+  "status": "needed",
+  "note": "",
+  "desc": "Wilds rock: music, day",
+  "place": "wilds-rock"
+ },
+ {
+  "id": "music-wilds-rock-night",
+  "area": "music",
+  "status": "needed",
+  "note": "",
+  "desc": "Wilds rock: music, night",
+  "place": "wilds-rock"
+ },
+ {
+  "id": "music-wilds-rock-combat",
+  "area": "music",
+  "status": "needed",
+  "note": "",
+  "desc": "Wilds rock: combat layer, fades in and out over the area music",
+  "place": "wilds-rock"
+ },
+ {
+  "id": "amb-settlements-bed",
+  "area": "ambience",
+  "status": "needed",
+  "note": "",
+  "desc": "Settlements: ambience bed, always on",
+  "place": "settlements"
+ },
+ {
+  "id": "music-settlements-day",
+  "area": "music",
+  "status": "needed",
+  "note": "",
+  "desc": "Settlements: music, day",
+  "place": "settlements"
+ },
+ {
+  "id": "music-settlements-night",
+  "area": "music",
+  "status": "needed",
+  "note": "",
+  "desc": "Settlements: music, night",
+  "place": "settlements"
+ },
+ {
+  "id": "music-settlements-combat",
+  "area": "music",
+  "status": "needed",
+  "note": "",
+  "desc": "Settlements: combat layer, fades in and out over the area music",
+  "place": "settlements"
+ },
+ {
+  "id": "amb-nyx-bed",
+  "area": "ambience",
+  "status": "needed",
+  "note": "",
+  "desc": "Nyx and the continent: ambience bed, always on",
+  "place": "nyx"
+ },
+ {
+  "id": "music-nyx-day",
+  "area": "music",
+  "status": "needed",
+  "note": "",
+  "desc": "Nyx and the continent: music, day",
+  "place": "nyx"
+ },
+ {
+  "id": "music-nyx-night",
+  "area": "music",
+  "status": "needed",
+  "note": "",
+  "desc": "Nyx and the continent: music, night",
+  "place": "nyx"
+ },
+ {
+  "id": "music-nyx-combat",
+  "area": "music",
+  "status": "needed",
+  "note": "",
+  "desc": "Nyx and the continent: combat layer, fades in and out over the area music",
+  "place": "nyx"
+ },
+ {
+  "id": "amb-crucible-bed",
+  "area": "ambience",
+  "status": "needed",
+  "note": "",
+  "desc": "Crucible and the dark side: ambience bed, always on",
+  "place": "crucible"
+ },
+ {
+  "id": "music-crucible-day",
+  "area": "music",
+  "status": "needed",
+  "note": "",
+  "desc": "Crucible and the dark side: music, day",
+  "place": "crucible"
+ },
+ {
+  "id": "music-crucible-night",
+  "area": "music",
+  "status": "needed",
+  "note": "",
+  "desc": "Crucible and the dark side: music, night",
+  "place": "crucible"
+ },
+ {
+  "id": "music-crucible-combat",
+  "area": "music",
+  "status": "needed",
+  "note": "",
+  "desc": "Crucible and the dark side: combat layer, fades in and out over the area music",
+  "place": "crucible"
+ },
+ {
+  "id": "music-menus",
+  "area": "music",
+  "status": "needed",
+  "note": "",
+  "desc": "Menus: music (title, creator, pause)",
+  "place": "menus"
  }
 ]
