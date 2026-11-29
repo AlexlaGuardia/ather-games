@@ -5,7 +5,7 @@ import { PLACES, PROPS_MAX, addProp, cleanProp, cleanProps, isStanding, pieceCou
 import { EMPTY_LAYER, cleanLayer } from '../../world/builder'
 import { setGladePeople, gladePeopleVersion } from './glade-people'
 import { gladePlaces, placeDoor, placeSolids, placeY } from './glade-places'
-import { PAD_FALL, PLACE_SIZE, inRect, padGround, padLevel, plinthBoxes, rectsOverlap, toRect, fromRect } from './glade-pads'
+import { PAD_FALL, PLACE_SIZE, movedPads, roomPads, inRect, padGround, padLevel, plinthBoxes, rectsOverlap, toRect, fromRect } from './glade-pads'
 import { gladePeople, GLADE_GATE, GLADE_FRAME, GLADE_OWNED, gladeZoneGround } from './glade-cluster'
 import { GLADE_ID, GLADE_LOTS, LOT_D, LOT_W, gladeJetty, gladeSpots, lotAt, lotSpots, onLot } from './moonwell-glade'
 import { HOME_R, gladeHome, gladeHomeBoxes, gladeHomeY } from './glade-home'
@@ -55,7 +55,9 @@ ok(plinthBoxes(R, 2, 2).length === 0, 'level ground needs no plinth')
 // ── the code's spots: nothing moved, nothing changed
 ok(gladePlaces().length === PLACES.length && gladePlaces().every(p => !p.moved) && gladePlaces().every(p => p.place !== 'home' ? true : near(p.x, gladeHome().x)), 'seven, none moved')
 ok(J(gladeLotBoxes(RELIEF.y, gladeZoneGround)) === codeBoxes, 'asked with the land, an unmoved Glade is box for box the same')
-ok(padGround(v16.props, flat) === flat && gladeFrame(v16) !== undefined, 'no house moved = the land itself')
+// the published layer (v17+) carries moved houses + Moglin garden rooms (pads): 'no house moved' = the land itself once those pieces are set aside
+const noRooms = (v16.props ?? []).filter(p => movedPads([p]).length === 0 && roomPads([p]).length === 0)
+ok(padGround(noRooms, flat) === flat && padGround(undefined, flat) === flat && gladeFrame(v16) !== undefined, 'no house moved = the land itself')
 ok(gladePlaces().filter(p => p.place !== 'jars').every(p => Number.isFinite(placeY(p.place, gladeZoneGround))), 'heights')
 
 // ── the resolver: every reader, one answer (asked once before, so a kept list has to notice)

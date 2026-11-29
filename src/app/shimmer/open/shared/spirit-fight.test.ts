@@ -119,7 +119,7 @@ function fight(o: Opt = {}) {
   const walk = (near: boolean) => { const C = newCombat(6), F = newSpiritFight(1), h = spawnHollow(C, FLAT, 3, -14); h.state = 'chase'
     for (let t = 0; t < 4; t += DT) { stepSpirits(F, C, feet, eye, { x: 0, y: 1, z: 0 }, near ? [0, 1, 2].map(i => ({ id: 'p' + i, x: h.x + 0.2 * i, z: h.z })) : [], DT); stepCombat(C, FLAT, feet, DT) } return [h.x, h.z, C.keeper.hp] }
   ok(JSON.stringify(walk(true)) === JSON.stringify(walk(false)), 'a Hollow with three spirits in its face walks exactly as if alone')
-  ok(SHAMBLER.hp === 45, 'sized against the 45 hp shambler')
+  ok(SHAMBLER.hp === 150, 'sized against the 150 hp shambler (M245 11-27: Hollows 45 -> 150)')
 }
 // (9) the switch: one, ON FOR EVERY KEEPER (★ MOVED 11-24, Alex's flip: it was the owner check), and off = no brain
 {

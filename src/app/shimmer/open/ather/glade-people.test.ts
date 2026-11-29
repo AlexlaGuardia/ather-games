@@ -88,7 +88,8 @@ globalThis.fetch = (async () => ({ ok: true, json: async () => ({ ...raw, props:
 await fetchGladeLayer(); ok(fired === 1 && gregSpot().x === -80, 'the fetch sets them, then whoever waited goes on')
 globalThis.fetch = (async () => { throw new Error('x') }) as any
 await fetchGladeLayer(); ok(gregSpot().x === -80, 'a failed read keeps what is known')
-globalThis.fetch = (async () => ({ ok: true, json: async () => raw })) as any
+// the PUBLISHED layer carries moved people/homes/rooms since v17 (Alex, Place mode): the roll back is a layer WITHOUT those pieces
+globalThis.fetch = (async () => ({ ok: true, json: async () => ({ ...raw, props: [] }) })) as any
 await fetchGladeLayer(); ok(J(gladePeople()) === code, 'roll back = the code spots')
 gladePeopleAnswered()
 console.log(`${n - bad}/${n} glade-people`); if (bad) process.exit(1)

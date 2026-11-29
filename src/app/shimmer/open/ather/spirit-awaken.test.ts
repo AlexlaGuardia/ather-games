@@ -115,8 +115,9 @@ ok(autoAwaken(ready, 'fox', STRONG, new Set(['luminore'])) === null, "hook: anot
 
 // ── M244 PUBLIC (11-28): the 21 finished lines. Every public line has all four awakened looks wired AND each glb on disk;
 // Vulnara (held) + every unmodelled line stay closed; a public line's ready spirit awakens by herself with the DEFAULT flags.
-const EXPECT_PUBLIC = Object.keys(AWAKENED_NAMES).filter(l => l !== 'vulnara').sort()
-ok([...AWAKEN_PUBLIC_LINES].sort().join() === EXPECT_PUBLIC.join() && AWAKEN_PUBLIC_LINES.size === 21, `21 public lines = every named line but Vulnara (${[...AWAKEN_PUBLIC_LINES].sort()})`)
+const EXPECT_PUBLIC = 'arclotl,aurmere,craglotl,croakara,croakarc,croakore,croakrill,luminarc,luminel,luminix,luminore,marlotl,mesamere,mystowl,tidemere,tideowl,voltmere,voltowl,vulnarc,vulnix,vulnore'
+// the named set grows with every owner-preview sheet (M244 sheets 22+): a named line is public ONLY by being listed in AWAKEN_PUBLIC_LINES
+ok([...AWAKEN_PUBLIC_LINES].sort().join() === EXPECT_PUBLIC && AWAKEN_PUBLIC_LINES.size === 21 && [...AWAKEN_PUBLIC_LINES].every(l => l in AWAKENED_NAMES), `21 public lines, each a named line, never Vulnara nor an owner-preview sheet (${[...AWAKEN_PUBLIC_LINES].sort()})`)
 ok(AWAKEN_HELD_LINES.has('vulnara') && !AWAKEN_PUBLIC_LINES.has('vulnara'), 'Vulnara held, not public')
 for (const line of AWAKEN_PUBLIC_LINES) {
   const names = Object.values(AWAKENED_NAMES[line] ?? {})

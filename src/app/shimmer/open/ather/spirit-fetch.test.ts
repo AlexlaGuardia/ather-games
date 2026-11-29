@@ -144,7 +144,7 @@ async function main() {
 
   // ── wiring: the follow walk asks her fetch after a fight and before a skit; only a following spirit joins; the trot caps her speed
   const model = readFileSync(new URL('./spirit-model.tsx', import.meta.url), 'utf8'), trot = readFileSync(new URL('./spirit-trot.ts', import.meta.url), 'utf8')
-  ok(/fightSlot\(id\) \?\? fetchSlot\(id\) \?\? skitSlot\(id, keeperAt\) \?\? formationSlot\(id\)/.test(model), 'fetch slot not between the fight and the skit')
+  ok(/fightSlot\(id\) \?\? fetchSlot\(id\) \?\? skitSlot\(id, keeperAt\)[^\n]*own \?\? formationSlot\(id\)/.test(model), 'fetch slot not between the fight and the skit')
   ok(/if \(on\) joinFetch\(id, sp\); else leaveFetch\(id\)/.test(model) && /leaveFormation\(id\); leaveFetch\(id\) \}/.test(model), 'join / leave not tied to following')
   ok(/Math\.min\(sl\?\.vMax \?\? F\.vMax, clamp\(/.test(trot), 'the trot ignores the fetch\'s vMax')
   const view = readFileSync(new URL('./ground-loot-view.tsx', import.meta.url), 'utf8')
