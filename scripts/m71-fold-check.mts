@@ -58,7 +58,7 @@ const tapText = async (p: Page, re: RegExp) => {
 try {
   // ── A · a FRESH profile ──
   {
-    const { p, A, pick, store, greg, closeTalk, zoneIs } = await page()
+    const { p, A, pick, store, greg, closeTalk, zoneIs, opts } = await page()
     await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
     await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 })
     ok(await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="birth"]')), 90000), 'A. fresh profile: the birth gate')
