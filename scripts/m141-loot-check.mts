@@ -113,7 +113,9 @@ try {
   // 30 minutes: gone
   // the hold kept game time near the drops, so the Goldwood's cycle has not passed in game time: step past its reset
   await p.evaluate(() => { const w = window as any, g = JSON.parse(localStorage.getItem('open.gather.v1') ?? '{}') as Record<string, { until?: number }>
-    const u = Math.max(0, ...Object.values(g).map(r => r.until ?? 0)), over = u - Date.now() + 2000; if (over > 0) { w.__skip += over; sessionStorage.setItem('skip', String(w.__skip)) } })
+    const pr = Object.keys(localStorage).filter(k => k.includes('open.pruned.v1') || k.includes('open.mined.v1')).flatMap(k => Object.values(JSON.parse(localStorage.getItem(k) ?? '{}') as Record<string, number>)).filter(t => typeof t === 'number')
+    const u = Math.max(0, ...Object.values(g).map(r => r.until ?? 0), ...pr), over = u - Date.now() + 2000; if (over > 0) { w.__skip += over; sessionStorage.setItem('skip', String(w.__skip)) } })
+  await sleep(11000)   // forestry re-reads its regrow list every 10 s
   ok(await travel(gold.x + 6, gold.z), 'once more'); const rec = await finish(spots[0]); ok(!!rec && (await lootOf(p)).length > 0, 'the next cycle drops its own')
   await p.evaluate(() => { const w = window as any; w.__hold = false; sessionStorage.setItem('hold', '0'); w.__skip += 60000 }); await frame(); ok((await lootOf(p)).length > 0, '60 s: still there')
   await p.evaluate(() => { (window as any).__skip += 31000 }); await frame(); ok((await lootOf(p)).length === 0 && same(await bag(), want), '91 s: gone, the bag untouched (M287)')
