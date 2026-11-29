@@ -98,8 +98,10 @@ const tap = async (p: Page, sel: string) => { const b = await p.evaluate((s: str
   for (let i = 0; i < 3 && !opened; i++) {
     await p.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z, 0), DESK.x, DESK.z + 1.5); await sleep(1500)
     await aimAt(p, DESK.x, DESK.z, 0.6)
-    if (await isPhone(p)) { if (await poll(() => p.evaluate(() => !!document.querySelector('[data-touch="use"][data-touch-near]')), 6000)) await tap(p, '[data-touch="use"][data-touch-near]') }
-    else await p.keyboard.press('e')
+    // E straight after the aim (a 390 viewport turns the view off the aim within seconds: logged yaw 1.3-2.7 after aiming at 0);
+    // the touch 'use' chip as well when it shows
+    await p.keyboard.press('e')
+    if (await isPhone(p) && !(await p.$('[data-panel="alchemy"]')) && await p.$('[data-touch="use"][data-touch-near]')) await tap(p, '[data-touch="use"][data-touch-near]')
     opened = await poll(async () => !!(await p.$('[data-panel="alchemy"]')), 8000)
     if (!opened) console.log('   (try', i, JSON.stringify(await p.evaluate(() => { const g = (window as any).__ather, s = g.state(); return { px: s.px ?? s.x, pz: s.pz ?? s.z, yaw: s.yaw, near: g.near?.() ?? null, panel: g.panel?.() ?? null, chips: [...document.querySelectorAll('[data-touch]')].map(e => e.getAttribute('data-touch') + (e.hasAttribute('data-touch-near') ? '*' : '')) } })), ')')
   }
