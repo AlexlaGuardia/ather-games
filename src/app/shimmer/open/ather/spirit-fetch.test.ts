@@ -28,6 +28,12 @@ async function main() {
   /** one drop (a pile of one: dropLoot splits n over up to 3 piles) */
   const put = (node: string, at: Spot, _n = 1, item = 'goldwood_log', t = T0) => L.dropLoot('tree', node, 9, [{ id: item, n: 1 }], [at], t)[0]
   const pos = new Map<string, Spot>()
+  /** M287: many drops at (nearly) one spot to beat a chance roll. dropLoot would STACK them into one (same item within 1.5 m), so
+   *  they go straight into the save, as an old save or another tab would leave them */
+  const many = (pre: string, count: number, at: (i: number) => Spot, item = 'goldwood_log', t = T0) => {
+    L.flushLoot(); const k = [...store.keys()].find(x => x.endsWith('open.loot.v1')) ?? 'u:alex:open.loot.v1', old = JSON.parse(store.get(k) ?? '{"drops":[]}').drops
+    store.set(k, JSON.stringify({ v: 1, drops: [...old, ...Array.from({ length: count }, (_, i) => ({ id: `tree:${pre}${i}:9:0`, item, n: 1, ...at(i), at: t }))] })); reload()
+  }
   let hollow = false, fight = new Set<string>(), can = true, full = false, now = T0 + 5000, vSeen = 0
   const tick = (dt = 0.05) => S.tickFetch({ now, dt, keeper: K, loot: L.lootNow(now), at: id => pos.get(id) ?? null, hollow, fighting: id => fight.has(id), can,
     fits: () => !full, keeperTakes: d => L.inPull(d, K, now), pay: (id, who) => { L.payLoot(id, who, bag, now) } })
@@ -120,18 +126,18 @@ async function main() {
 
   // ── manners
   { fresh(); S.joinFetch('l', 'firefly'); pos.set('l', { x: 1.7, y: 0, z: 0 })
-    for (let i = 0; i < 60; i++) put(`lg${i}`, { x: 4, y: 0, z: i * 0.01 }); run(['l'], 1); ok(phase('l') === null, 'Luminara took a log')
-    fresh(); S.joinFetch('l', 'firefly'); pos.set('l', { x: 1.7, y: 0, z: 0 }); for (let i = 0; i < 60; i++) put(`sh${i}`, { x: 4, y: 0, z: i * 0.01 }, 1, 'mast'); run(['l'], 1); ok(phase('l') === null, 'Luminara took a mast')
-    fresh(); S.joinFetch('l', 'firefly'); pos.set('l', { x: 1.7, y: 0, z: 0 }); for (let i = 0; i < 60; i++) put(`sk${i}`, { x: 4, y: 0, z: i * 0.01 }, 1, 'blankstone_dust'); run(['l'], 1); ok(phase('l') !== null, 'Luminara never takes a tiny thing') }
+    many('lg', 60, i => ({ x: 4, y: 0, z: i * 0.01 })); run(['l'], 1); ok(phase('l') === null, 'Luminara took a log')
+    fresh(); S.joinFetch('l', 'firefly'); pos.set('l', { x: 1.7, y: 0, z: 0 }); many('sh', 60, i => ({ x: 4, y: 0, z: i * 0.01 }), 'mast'); run(['l'], 1); ok(phase('l') === null, 'Luminara took a mast')
+    fresh(); S.joinFetch('l', 'firefly'); pos.set('l', { x: 1.7, y: 0, z: 0 }); many('sk', 60, i => ({ x: 4, y: 0, z: i * 0.01 }), 'blankstone_dust'); run(['l'], 1); ok(phase('l') !== null, 'Luminara never takes a tiny thing') }
   { // mid-air: a drop 0.2 s old
     fresh(); S.joinFetch('h', 'hummingbird'); S.joinFetch('f', 'fox'); pos.set('h', { x: 50, y: 0, z: 0 }); pos.set('f', { x: -50, y: 0, z: 0 })
-    for (let i = 0; i < 40; i++) put(`air${i}`, { x: 4, y: 0, z: i * 0.01 }, 1, 'goldwood_log', now - 200); tick()
+    many('air', 40, i => ({ x: 4, y: 0, z: i * 0.01 }), 'goldwood_log', now - 200); tick()
     ok(phase('h') === 'go' && phase('f') === null, 'mid-air: Hovari did not pluck it, or Vulnyx took one still falling') }
   { // radius: a drop 12 m out is Noctyx's, not Vulnyx's
     fresh(); S.joinFetch('b', 'bat'); S.joinFetch('f', 'fox'); pos.set('b', { x: 1, y: 0, z: 0 }); pos.set('f', { x: -1, y: 0, z: 0 }); now += 5000
-    for (let i = 0; i < 40; i++) put(`far${i}`, { x: 12, y: 0, z: i * 0.01 }); tick(); ok(phase('b') === 'go' && phase('f') === null, 'echo: Noctyx did not find the far drop, or Vulnyx ran 12 m') }
+    many('far', 40, i => ({ x: 12, y: 0, z: i * 0.01 })); tick(); ok(phase('b') === 'go' && phase('f') === null, 'echo: Noctyx did not find the far drop, or Vulnyx ran 12 m') }
   { // Athowl waits, then swoops
-    fresh(); S.joinFetch('o', 'owl'); pos.set('o', { x: 1, y: 0, z: 0 }); for (let i = 0; i < 40; i++) put(`ow${i}`, { x: 4, y: 0, z: i * 0.01 }, 1, 'goldwood_log', now - 1000)
+    fresh(); S.joinFetch('o', 'owl'); pos.set('o', { x: 1, y: 0, z: 0 }); many('ow', 40, i => ({ x: 4, y: 0, z: i * 0.01 }), 'goldwood_log', now - 1000)
     tick(); ok(phase('o') === null, 'Athowl did not wait'); now += 2000; tick(); ok(phase('o') === 'go', 'Athowl never swoops') }
   // a full bag: she does not bother; bag full when her toss lands: it lies at the keeper's feet, not lost
   { fresh(); full = true; S.joinFetch('v', 'fox'); pos.set('v', { x: 1.7, y: 0, z: 0 }); put(liked('v', 'full'), { x: 4, y: 0, z: 0 }); run(['v'], 1); ok(phase('v') === null, 'full bag: she went')

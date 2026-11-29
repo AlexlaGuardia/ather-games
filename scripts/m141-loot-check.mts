@@ -1,7 +1,7 @@
 // ── M141 s1: GROUND LOOT, PLAYED at 390x844 (touch). A fresh keeper: a Goldwood and a raw crystal, finished from 6 m, drop their rolled
 // yield beside the node (bag empty, XP now); at 3 m nothing comes; a reload keeps it; travel away and back keeps it; the node's
 // reset passes and it lies there still; walked over, the bag holds exactly the roll and the ground is bare; a reload does not
-// bring it back. Full bag: it stays, says so once, and comes when there is room. 30 min: gone.
+// bring it back. Full bag: it stays, says so once, and comes when there is room. 90 s: gone (M287).
 //   npx tsx scripts/m141-loot-check.mts [--url https://ather.games] [--out dir]
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'fs'
@@ -75,9 +75,7 @@ try {
   const down = await lootOf(p)
   await load(); ok(same(sumOf(await ls('open.loot.v1').then(r => r.drops)), want), 'a reload keeps it all')
   ok(await travel(gold.x + 6, gold.z), 'back'); ok(JSON.stringify(await lootOf(p)) === JSON.stringify(down), 'the same drops, the same places')
-  // the resets pass (clock pushed on 12 min, kept over loads)
-  await p.evaluate(() => { sessionStorage.setItem('skip', String(12 * 60000)); (window as any).__skip = 12 * 60000 }); await frame(); await sleep(500)
-  ok(Object.values((await ls('open.pruned.v1')) ?? {}).every(t => (t as number) < Date.now() + 12 * 60000) && (await lootOf(p)).length === down.length, 'the Goldwood reset, 12 minutes on: the loot still lies')
+  // M287 (Alex 11-29): loot lives 90 s now, so "the node's reset passes and it lies there still" is retired (m287-drops-check owns the life)
   // travel mid pick-up: step in, one frame, gone home and back
   const first = (await lootOf(p)).find(d => d.id.startsWith('tree:'))!; await p.evaluate((x, z) => (window as any).__ather.tp(x, z), first.x, first.z); await p.evaluate(() => (window as any).__ather.travel({ kind: 'home' })); await sleep(5000); await frame()
   ok(await A('zone()') !== 'wilds', `left mid pick-up (${await A('zone()')})`)
@@ -103,8 +101,8 @@ try {
   await load(); ok((((await ls('open.loot.v1'))?.drops ?? []) as unknown[]).length === 0 && same(await bag(), want), 'a reload brings nothing back')
   // 30 minutes: gone
   ok(await travel(gold.x + 6, gold.z), 'once more'); const rec = await finish(spots[0]); ok(!!rec && (await lootOf(p)).length > 0, 'the next cycle drops its own')
-  await p.evaluate(() => { (window as any).__skip += 10 * 60000 + 1000 }); await frame(); ok((await lootOf(p)).length > 0, '10 minutes: still there')
-  await p.evaluate(() => { (window as any).__skip += 21 * 60000 }); await frame(); ok((await lootOf(p)).length === 0 && same(await bag(), want), '31 minutes: gone, the bag untouched')
+  await p.evaluate(() => { (window as any).__skip += 60000 }); await frame(); ok((await lootOf(p)).length > 0, '60 s: still there')
+  await p.evaluate(() => { (window as any).__skip += 31000 }); await frame(); ok((await lootOf(p)).length === 0 && same(await bag(), want), '91 s: gone, the bag untouched (M287)')
   ok(errs.length === 0, `0 page errors ${errs.join(' | ')}`)
 } catch (e) { ok(false, 'threw: ' + String(e).slice(0, 300)) } finally { await br.close() }
 console.log(fails ? `FAIL (${fails})` : 'PASS'); process.exit(fails ? 1 : 0)

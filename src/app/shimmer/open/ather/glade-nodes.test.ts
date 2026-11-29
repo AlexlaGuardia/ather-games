@@ -84,7 +84,7 @@ async function main() {
   ok(!!get('open.pruned.v1')?.['first-wilds:7'] && !!get('open.gather.v1')?.['crystal:first-wilds:c9'] && Object.keys(get('open.gladespent.v1')).every((k: string) => k.startsWith('glade:')), 'the Wilds\' are the garden\'s still')
 
   // ── loot: by place, by keeper ─────────────────────────────────────────────────────────────────────────────────
-  const spot = [{ x: 1, y: 2, z: 3 }]
+  const spot = [{ x: 1, y: 2, z: 3 }, { x: 4, y: 2, z: 3 }, { x: 7, y: 2, z: 3 }]   // M287: 3 m apart, or the piles stack into one
   L.dropLoot('tree', tree.id, fin.until, [{ id: 'goldwood_log', n: 3 }], spot, now); L.dropLoot('tree', 'first-wilds:7', now + 180_000, [{ id: 'goldwood_log', n: 2 }], spot, now)
   ok(L.lootNow(now, 'glade').length === 3 && L.lootNow(now).length === 2, 'the Glade\'s lies in the Glade, the Wilds\' in the Wilds')
   ok(L.dropLoot('tree', tree.id, fin.until, [{ id: 'goldwood_log', n: 3 }], spot, now).length === 0, 'one cycle put down twice is one set')
@@ -92,6 +92,7 @@ async function main() {
   ok(L.claimLoot(one.id, 'keeper') && L.payLoot(one.id, 'keeper', () => 0, now)?.got === 1 && L.lootNow(now, 'glade').length === 2 && L.lootNow(now).length === 2, 'picked up out of the right list')
 
   // ── ANOTHER KEEPER of the same account: a fresh copy; the first keeper's is there when they come back ───────────────
+  L.flushLoot()   // M287: saves are coalesced (250 ms); a keeper is added long after the pick-up's burst has been written
   R.ensureRoster(); const k1 = R.readRoster()!.active, k2 = R.addKeeper()!
   ok(!!k2 && (R.readRoster()!.active === k2 || R.swapKeeper(k2)), 'a second keeper'); reload()
   ok(R.readRoster()!.active === k2 && !F.isPruned(tree.id, now) && !C.workOf('tree', tree.id, now) && L.lootNow(now, 'glade').length === 0, 'their copy is fresh: whole, unworked, nothing lying')
