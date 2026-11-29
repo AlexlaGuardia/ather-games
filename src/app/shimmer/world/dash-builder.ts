@@ -84,3 +84,59 @@ export function dashSandAt(h: number, shade: number): [number, number, number] {
   const lift = t >= 0 ? 0.10 * t : 0.18 * t
   return [Math.min(1, (DASH_SAND[0] + lift) * shade), Math.min(1, (DASH_SAND[1] + lift) * shade), Math.min(1, (DASH_SAND[2] + lift * 0.8) * shade)]
 }
+
+// ── M260 s5 (Alex 11-29: "bits of water"): a Water click inside a carved hollow fills the WHOLE hollow, flat, to its rim ──
+// The brush paints a disc at ground + 1 m, so a carved pool came out as a blue dab or two. A click inside a closed hollow now floods
+// it: a priority flood over the floor's vertices (8-way, so water never leaks across a cell's diagonal) from the clicked cell's
+// lowest corner finds the SPILL level = the lowest height the water must climb to reach the floor's edge (the lowest point of the
+// rim). Every vertex the flood reaches below that level is under water; every cell touching one gets the spill level (one flat
+// sheet; ponds() then wets exactly the cells whose lowest corner is under it). The flood falls back to the brush (null) when the
+// click is not in a closed hollow (flat ground, or a hollow open to the edge: nothing lies below the spill level) or the pool would
+// be bigger than DASH_FILL_MAX cells (never floods the whole map). A spill level of exactly 0 m is stored at -0.1 m: the water map
+// cannot hold a 0 (0 = "removed"), and the brush's 0 -> +0.1 m rule would sit the sheet over the sand round a hole dug in flat floor.
+/** the biggest pool one Water click fills (cells; the floor is 90 x 90 = 8100) */
+export const DASH_FILL_MAX = 2500
+export function dashBasinFill(ground: Record<string, number> | null | undefined, x: number, z: number, max = DASH_FILL_MAX): { level: number; water: WaterMap; cells: number } | null {
+  const N = DASH_N, C = N - 1
+  const fx = (x - DASH_TILE_CENTER.x + DASH_SIZE / 2) / DASH_CELL, fz = (z - DASH_TILE_CENTER.z + DASH_SIZE / 2) / DASH_CELL
+  if (!(fx >= 0 && fz >= 0 && fx <= C && fz <= C)) return null
+  const H = new Int32Array(N * N)   // dm
+  if (ground) for (const [k, v] of Object.entries(ground)) { const i = Number(k); if (Number.isInteger(i) && i >= 0 && i < H.length && Number.isFinite(v)) H[i] = Math.round(v) }
+  const ci = Math.min(C - 1, Math.floor(fx)), cj = Math.min(C - 1, Math.floor(fz))
+  let start = cj * N + ci
+  for (const v of [cj * N + ci + 1, (cj + 1) * N + ci, (cj + 1) * N + ci + 1]) if (H[v] < H[start]) start = v
+  // min-heap of [key, vertex]; key = the highest ground on the lowest path from the start
+  const key = new Int32Array(N * N).fill(0x7fffffff), done = new Uint8Array(N * N), hk: number[] = [], hv: number[] = []
+  const push = (k: number, v: number) => { let n = hk.length; hk.push(k); hv.push(v); while (n > 0) { const p = (n - 1) >> 1; if (hk[p] <= hk[n]) break; [hk[p], hk[n]] = [hk[n], hk[p]]; [hv[p], hv[n]] = [hv[n], hv[p]]; n = p } }
+  const pop = (): [number, number] => {
+    const k = hk[0], v = hv[0], lk = hk.pop()!, lv = hv.pop()!
+    if (hk.length) { hk[0] = lk; hv[0] = lv; let n = 0; for (;;) { const a = 2 * n + 1, b = a + 1; let m = n; if (a < hk.length && hk[a] < hk[m]) m = a; if (b < hk.length && hk[b] < hk[m]) m = b; if (m === n) break; [hk[m], hk[n]] = [hk[n], hk[m]]; [hv[m], hv[n]] = [hv[n], hv[m]]; n = m } }
+    return [k, v]
+  }
+  key[start] = H[start]; push(H[start], start)
+  const under: number[] = []
+  let spill = NaN
+  while (hk.length) {
+    const [k, v] = pop(); if (done[v]) continue; done[v] = 1
+    const i = v % N, j = (v - i) / N
+    if (i === 0 || j === 0 || i === C || j === C) { spill = k; break }   // the water reached the floor's edge: this is the spill level
+    under.push(v)
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+      if (!di && !dj) continue
+      const w = (j + dj) * N + i + di, kk = Math.max(k, H[w])
+      if (!done[w] && kk < key[w]) { key[w] = kk; push(kk, w) }
+    }
+  }
+  if (!Number.isFinite(spill)) return null
+  const lvl = spill === 0 ? -1 : spill, water: WaterMap = {}
+  let cells = 0
+  for (const v of under) {
+    if (key[v] >= spill || H[v] >= lvl) continue   // popped at the spill level itself = rim / outside, not under the water
+    const i = v % N, j = (v - i) / N
+    for (const [a, b] of [[i - 1, j - 1], [i, j - 1], [i - 1, j], [i, j]]) {
+      if (a < 0 || b < 0 || a >= C || b >= C) continue
+      const k = String(b * C + a); if (water[k] === undefined) { water[k] = lvl; if (++cells > max) return null }
+    }
+  }
+  return cells ? { level: lvl / 10, water, cells } : null
+}

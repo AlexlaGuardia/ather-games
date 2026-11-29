@@ -1,5 +1,5 @@
 // BETA M260 s1: the Dash tent floor as a builder map (pure). Run: npx tsx src/app/shimmer/world/dash-builder.test.ts
-import { DASH_BRUSH_TILE, DASH_N, DASH_SIZE, DASH_LAYER_TILE, sampleDashBase, dashDeltaAt, cleanDashGround, cleanDashWater, dashPondCells, dashSandAt, DASH_SAND } from './dash-builder'
+import { DASH_BRUSH_TILE, DASH_N, DASH_SIZE, DASH_LAYER_TILE, sampleDashBase, dashDeltaAt, cleanDashGround, cleanDashWater, dashPondCells, dashSandAt, DASH_SAND, dashBasinFill } from './dash-builder'
 import { ARENA, emptyCourse, type DashCourse } from '../open/ather/dash-course'
 import { applyBrush, mergeEdits, cleanTile, type Edits } from '../open/ather/wilds-edits'
 import { cleanLayer, sameLayer } from './builder'
@@ -65,6 +65,41 @@ ok(trackY(lifted.track, 5) === trackY(flat.track, 5), 'the section heights are u
   ok(dashPondCells(null, null).length === 0, 's3 no water, no cells')
   const s0 = dashSandAt(0, 1), up = dashSandAt(4, 1), dn = dashSandAt(-4, 1)
   ok(Math.abs(s0[0] - DASH_SAND[0]) < 1e-9 && up[0] > s0[0] && dn[0] < s0[0] && s0[1] > s0[2], `s3 the floor is the old sand, lighter up a hill, darker in a dip (${s0.map(v => v.toFixed(2))})`)
+}
+
+// ── s5: a Water click inside a carved hollow fills it to its spill level (Alex 11-29 "bits of water") ──
+{
+  const C = DASH_N - 1, vid = (x: number, z: number) => Math.round(z + DASH_SIZE / 2) * DASH_N + Math.round(x + DASH_SIZE / 2)
+  // a bowl dug in the flat floor with the World Builder's own Lower brush
+  const G: Edits = {}, hA = (x: number, z: number) => dashDeltaAt(G[DASH_LAYER_TILE] ?? null, x, z)
+  for (let i = 0; i < 30; i++) mergeEdits(G, applyBrush(hA, [DASH_BRUSH_TILE], G, { kind: 'lower', x: 5, z: -8, r: 7, s: 0.2 }))
+  const bowl = G[DASH_LAYER_TILE]
+  const f = dashBasinFill(bowl, 5, -8)!
+  ok(!!f && hA(5, -8) < -1, `s5 a click in a bowl dug in flat floor floods it (${f?.cells} cells, bottom ${hA(5, -8).toFixed(2)} m)`)
+  const vals = f ? new Set(Object.values(f.water)) : new Set()
+  ok(!!f && vals.size === 1 && f.level === -0.1, `s5 one flat sheet at the rim (flat floor = 0 m, stored -0.1 m so it never sits over the sand): ${[...vals]}`)
+  const wet = dashPondCells(bowl, f?.water ?? null)
+  const far = Object.keys(f?.water ?? {}).every(k => { const i = +k % C, j = Math.floor(+k / C); return Math.hypot(i + 0.5 - 45 - 5, j + 0.5 - 45 + 8) < 8 })
+  ok(far && wet.length > 60 && wet.every(c => Math.hypot(c.x0 + 0.5 - 5, c.z0 + 0.5 + 8) < 7.5), `s5 every wet cell is inside the bowl's rim, none outside (${wet.length} wet)`)
+  // every cell of the bowl whose lowest corner is under the sheet is wet (the whole hollow, not a brush disc)
+  let missing = 0
+  for (let j = 0; j < C; j++) for (let i = 0; i < C; i++) {
+    const lo = Math.min(...[[i, j], [i + 1, j], [i, j + 1], [i + 1, j + 1]].map(([a, b]) => (bowl[String(b * DASH_N + a)] ?? 0) / 10))
+    if (lo < -0.1 && !(f?.water ?? {})[String(j * C + i)]) missing++
+  }
+  ok(missing === 0, `s5 no cell under the sheet is left dry (${missing} missed)`)
+  // a raised rim: the sheet sits at the LOWEST point of the rim
+  const R: Record<string, number> = {}
+  for (let z = -6; z <= 6; z++) for (let x = -6; x <= 6; x++) { const ring = Math.max(Math.abs(x), Math.abs(z)); R[String(vid(x, z))] = ring === 6 ? (x === 6 && z === 0 ? 15 : 30) : -10 }
+  const fr = dashBasinFill(R, 0, 0)!
+  ok(!!fr && fr.level === 1.5 && fr.cells === 12 * 12 && Object.values(fr.water).every(v => v === 15), `s5 a walled pit fills to its lowest rim point, 1.5 m (${fr?.level} m, ${fr?.cells} cells)`)
+  // fall back to the brush
+  ok(dashBasinFill(null, 0, 0) === null && dashBasinFill({}, 10, 10) === null, 's5 flat ground: no flood (the brush paints its disc)')
+  const T: Record<string, number> = {}
+  for (let x = -45; x <= 0; x++) for (let z = -2; z <= 2; z++) T[String(vid(x, z))] = -10   // a trench open to the floor's edge
+  ok(dashBasinFill(T, -10, 0) === null, 's5 a hollow open to the edge: no flood (never fills the whole map)')
+  ok(dashBasinFill(G[DASH_LAYER_TILE], 5, -8, 20) === null, 's5 a pool bigger than the cap: no flood')
+  ok(dashBasinFill(bowl, 200, 0) === null && dashBasinFill(bowl, -30, 30) === null, 's5 off the floor / on flat sand beside the bowl: no flood')
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed')

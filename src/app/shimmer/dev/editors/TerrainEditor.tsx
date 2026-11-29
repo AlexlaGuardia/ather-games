@@ -37,7 +37,7 @@ import { loadRegion, type Region } from '../../open/region'
 import { wildsOverlay, wildsPathRoads, gladeOverlay, nyxOverlay, poisIn, roadsIn, POI_COLOR, ROAD_COLOR, EMPTY_OVERLAY, type Overlay, type OvRoad } from './builder-pois'
 import { GLADE_TILE_CENTER, GLADE_SIZE } from '../../world/glade-builder'
 import { swimPools } from '../../open/ather/dash-track'   // M260 s4
-import { DASH_BRUSH_TILE, DASH_LAYER_TILE, DASH_WATER_Y, DASH_SIZE, DASH_TILE_CENTER, sampleDashBase, DASH_POOL_DEPTH, DASH_WALL, dashSandAt } from '../../world/dash-builder'   // M260 s1 (s3: the pool depth + the sand look)
+import { DASH_BRUSH_TILE, DASH_LAYER_TILE, DASH_WATER_Y, DASH_SIZE, DASH_TILE_CENTER, sampleDashBase, DASH_POOL_DEPTH, DASH_WALL, dashSandAt, dashBasinFill } from '../../world/dash-builder'   // M260 s1 (s3: the pool depth + the sand look; s5: the hollow fill)
 import { useDashCourse, useCourseShape, SprayPanel, CourseOverlay, hasCourse } from './dash-spray'   // M260 s1: the spray can
 import { NYX_TILE_M } from '../../world/nyx-builder'
 import { zoneParts } from '../../open/ather/zone-parts'   // M84 s3: Fly shows each zone's build
@@ -89,7 +89,7 @@ const isCheck = (n: string) => n.startsWith('check:')
  *  vertices that are NOT ground: heightAt answers NaN there, so the brush skips them, and Fly drops their triangles. */
 interface Base { meta: WildsMeta; tx: number; ty: number; ox: number; oz: number; h: Float32Array; voided?: Uint8Array; voidV?: Uint8Array }
 // M260 s3: the Water brush, said plainly on the dash map (Alex 11-29: "i cant work out the water terrain tool")
-const DASH_WATER_HINT = `Drag to paint a pool. The water stands ${DASH_POOL_DEPTH} m over the sand where you first click; lower ground fills deeper, higher ground stays dry (pale blue). New pool starts a new level. It shows in Fly, the test run and the race. Undo takes it back.`
+const DASH_WATER_HINT = `Click inside a dug hollow to fill it to the rim. On open sand, drag to paint a pool. The water stands ${DASH_POOL_DEPTH} m over the sand where you first click; lower ground fills deeper, higher ground stays dry (pale blue). New pool starts a new level. It shows in Fly, the test run and the race. Undo takes it back.`
 const waterTag = (lv: number, h: number) => lv > h ? `water ${lv.toFixed(1)} m · ${(lv - h).toFixed(1)} m deep` : `water ${lv.toFixed(1)} m · dry here`
 type Tool = Brush | 'water' | 'dry' | 'falls' | 'void' | 'zone' | 'place' | 'nodes' | 'settle' | 'spray'
 const TOOLS: Tool[] = [...BRUSHES, 'water', 'dry', 'falls', 'void', 'zone', 'nodes', 'settle', 'spray']   // M260 s1: 'spray' = the Dash course's can (dash map only)
@@ -525,6 +525,15 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
     if (opts.current.picking) { setLevel(Math.round(heightAt(p.x, p.z) * 10) / 10); setPicking(false); return }
     if (opts.current.brush === 'falls') { const b = bases.current.get(tileRef.current)!; line.current = [[p.x - b.ox, p.z - b.oz]]; return }
     if (opts.current.brush === 'zone') { zoneDrag.current = { ax: p.x, az: p.z, bx: p.x, bz: p.z }; setZoneBox(null); return }   // M84 s1: drag a rectangle
+    // M260 s5 (Alex 11-29 "bits of water"): a Water click inside a dug hollow fills the whole hollow, flat, to its rim (one undo step);
+    // flat ground / a hollow open to the edge / a typed level = the brush as before
+    if (dash && opts.current.brush === 'water' && opts.current.level === null) {
+      const f = dashBasinFill((edits.current[DASH_LAYER_TILE] as Record<string, number> | undefined) ?? null, p.x, p.z)
+      if (f) {
+        hist.current.begin(edits.current, allKeys()); markDirty(mergeEdits(edits.current, { [wkey(DASH_LAYER_TILE)]: f.water })); hist.current.commit()
+        setStatus(`filled the hollow: ${f.cells} cells at ${f.level.toFixed(1)} m`); setRev(r => r + 1); return
+      }
+    }
     hist.current.begin(edits.current, allKeys())
     let target = opts.current.brush === 'flatten' ? heightAt(p.x, p.z) : undefined
     if (opts.current.brush === 'water' && opts.current.level === null) { target = Math.round((heightAt(p.x, p.z) + (dash ? DASH_POOL_DEPTH : 1)) * 10) / 10; setLevel(target) }
@@ -678,6 +687,8 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
   const placing = canPlace && view === 'fly' && brush === 'place'
   const canPlaceRef = useRef(canPlace); canPlaceRef.current = canPlace
   // M168 s2: the draft's water as drawn (a lily's level); worked out only when asked
+  // M260 s5: under the cursor, the hollow a Water click would fill (the tag says so before the click)
+  const hoverFill = useMemo(() => dash && brush === 'water' && level === null && hover ? dashBasinFill((edits.current[DASH_LAYER_TILE] as Record<string, number> | undefined) ?? null, hover.x, hover.z) : null, [dash, brush, level, hover?.x, hover?.z, rev])   // eslint-disable-line react-hooks/exhaustive-deps
   const water = useMemo(() => gladeWaterAt({ edits: edits.current[GLADE_LAYER_TILE] ?? null, water: edits.current[WATER_PREFIX + GLADE_LAYER_TILE] ?? null }), [rev])   // eslint-disable-line react-hooks/exhaustive-deps
   const place = usePlace(placing, propList, setPropList, setStatus, water, glade ? 'glade' : 'wilds')
   useEffect(() => { if (view !== 'fly' && brush === 'place') setBrush('raise') }, [view, brush])
@@ -854,7 +865,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
           onPointerDown={onDown} onPointerMove={onMove} onPointerUp={endStroke} onPointerCancel={endStroke}
           onPointerLeave={() => { setCursor(null); setHover(null) }} data-testid="terrain-canvas" />
         {cursor && B && brush === 'water' && hover && Number.isFinite(hover.h) && <div className="absolute pointer-events-none rounded bg-black/70 px-1.5 py-0.5 text-[11px] font-mono text-sky-200" style={{ left: `${cursor.u * 100}%`, top: `${cursor.v * 100}%`, transform: 'translate(12px, 12px)' }} data-testid="water-level-tag">
-          {waterTag(level ?? Math.round((hover.h + (dash ? DASH_POOL_DEPTH : 1)) * 10) / 10, hover.h)}</div>}
+          {hoverFill ? `fills the hollow · water ${hoverFill.level.toFixed(1)} m` : waterTag(level ?? Math.round((hover.h + (dash ? DASH_POOL_DEPTH : 1)) * 10) / 10, hover.h)}</div>}
         {cursor && B && (
           <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 1 1" preserveAspectRatio="none">
             {brush === 'water' ? <circle cx={cursor.u} cy={cursor.v} r={radius / B.meta.sizeX} fill="#4aa0d0" fillOpacity={0.35} stroke="#7cc4ff" strokeOpacity={0.95} strokeWidth={0.003} data-testid="water-preview" />   /* M260 s3: where the water goes */
