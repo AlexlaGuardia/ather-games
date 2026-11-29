@@ -70,7 +70,10 @@ try {
       const on1 = await readG(6); await setOff(true); await sleep(1500); const off = await readG(6); await setOff(false); await sleep(1500); const on2 = await readG(6)
       const on = { calls: Math.round((on1.calls + on2.calls) / 2), tris: Math.round((on1.tris + on2.tris) / 2), fps: (on1.fps + on2.fps) / 2 }
       console.log(`  READING ${label} ${VW}: on calls ${on1.calls}/${on2.calls} tris ${on1.tris}/${on2.tris} fps ${on.fps.toFixed(1)} · off calls ${off.calls} tris ${off.tris} fps ${off.fps.toFixed(1)}  [${gl}]`)
-      ok(on.calls - off.calls === 1, `${label}: the blob pass costs ONE draw call (on ${on.calls} - off ${off.calls} = ${on.calls - off.calls})`)
+      // the view drifts (a follower walks into frame: 11-29 garden on 53 / off 52 / on 59, tris 112k -> 140k), so the cost is read
+      // against the ADJACENT on sample that saw the same scene (tris within 2 per disc + 200), never the average of both
+      const same = [on1, on2].filter(o => Math.abs(o.tris - off.tris) <= 200)
+      ok(same.length > 0 && same.every(o => o.calls - off.calls === 1), `${label}: the blob pass costs ONE draw call (same-scene on ${same.map(o => o.calls).join('/')} - off ${off.calls})`)
       await p.keyboard.press('Backquote'); await sleep(800)
     }
     await setOff(true); await sleep(1200); await p.screenshot({ path: `${out}/${label}-off.png` }); await setOff(false); await sleep(800)
