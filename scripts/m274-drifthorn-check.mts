@@ -1,8 +1,8 @@
 // BETA M274 s1 (assets, 2026-11-29): DRIFTHORN, THE FIRST MANA'MAL MODEL, OWNER PREVIEW. 390x844, three cases, 0 page errors each:
 //   gallery  OWNER /shimmer/dev?mode=spirits: the Mana'mals row "drifthorn" is there, and every clip (idle walk run sit lie) plays on
 //            its stage (the model's probe reports the clip; the stage draws)
-//   owner    OWNER keeper (fresh profile + owner cookie, seeded localStorage, every non-GET stubbed: nothing saved) with Drifthorn as
-//            her companion: the MODEL is mounted (window.__manamalModel.mounted.drifthorn), its glb fetched, and it walks when she does
+//   owner    OWNER profile (every non-GET stubbed: nothing saved), Drifthorn as the companion on the companions preview (the keeper
+//            page's own Follower; the live page hydrates the owner account's real companion): the MODEL is mounted (window.__manamalModel.mounted.drifthorn), its glb fetched, and it walks when she does
 //   player   NON-owner keeper, same seed: no model mounted, the glb never asked for (she keeps the glow)
 //   OWNER_KEY=... npx tsx scripts/m274-drifthorn-check.mts [--url https://ather.games] [--shots dir]
 import puppeteer, { type Page } from 'puppeteer-core'
@@ -61,14 +61,15 @@ try {
       localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('open.tutorial.v1', JSON.stringify(tut))
       localStorage.setItem('open.companion.v1', JSON.stringify({ active: 'drifthorn', met: ['drifthorn'], sentHome: false }))
     }, TUT)
-    await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 240000 })
-    await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(5000)
-    await dismissStartCard(p); await sleep(1500)
+    // the live keeper page hydrates the owner ACCOUNT's companion from the cloud save (Alex's real one), so the owner case runs on the
+    // companions preview (/shimmer/open/preview/companions?id=drifthorn: the very Follower -> CompanionBody -> owner gate the keeper page mounts)
+    await p.goto(`${url}/shimmer/open/preview/companions?id=drifthorn`, { waitUntil: 'load', timeout: 240000 }); await sleep(6000)
+    await dismissStartCard(p).catch(() => {}); await sleep(500)
     if (owner) await p.waitForFunction(() => ((window as any).__manamalModel?.mounted?.drifthorn ?? 0) > 0, { timeout: 60000 }).catch(() => {})
     const m0 = await probe(p)
     if (shots) await p.screenshot({ path: `${shots}/${tag}-still.png` })
     let walked = false
-    for (let t = 0; t < 16; t++) { await p.evaluate((x: number) => (window as any).__ather?.tp?.(x, 97, 0), -139 - t * 0.6); await sleep(250); const c = (await probe(p)).clips.drifthorn; if (c === 'walk' || c === 'run') walked = true }
+    for (let t = 0; t < 24; t++) { await sleep(500); const c = (await probe(p)).clips.drifthorn; if (c === 'walk' || c === 'run') walked = true }   // the preview's keeper walks a loop
     if (shots) await p.screenshot({ path: `${shots}/${tag}-walk.png` })
     if (owner) {
       ok((m0.mounted.drifthorn ?? 0) > 0, `owner: her Drifthorn draws as the MODEL (mounted ${m0.mounted.drifthorn ?? 0}, clip ${m0.clips.drifthorn})`)
