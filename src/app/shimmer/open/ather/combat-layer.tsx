@@ -42,6 +42,7 @@ import { poseFlit, flitMats, flitGeometry, geoTris, wingLift, FLIT, FLIT_HIT_R, 
 import { borrowedSky } from '../../voxel3d/sky-env'
 import { takePunch, noteBoop } from '../shared/boop'   // M232
 import { FogCull } from '../shared/fog-cull-group'   // M293 s5
+import { dripsGeometry } from './node-mound-parts'
 import { dayProgress, daylight } from '../../engine/day-cycle'
 
 export interface CombatHud {
@@ -298,9 +299,7 @@ function NodeMound({ n, y }: { n: WildsNode; y: number }) {
       <mesh rotation-x={-Math.PI / 2} position-y={0.06}><circleGeometry args={[7.5, 18]} /><meshBasicMaterial color="#4a4c50" transparent opacity={0.7} /></mesh>
       <mesh rotation-x={-Math.PI / 2} position-y={0.08}><ringGeometry args={[7.2, 8.6, 18]} /><meshBasicMaterial color="#6a6d72" transparent opacity={0.35} /></mesh>
       <mesh ref={mound} position-y={0.2} material={mat}><icosahedronGeometry args={[2.4, 1]} /></mesh>
-      {[[2.6, 0.4], [-2.2, 1.9], [0.6, -2.9], [-3.4, -1.2], [3.6, -2.4]].map(([x, z], k) => (
-        <mesh key={k} position={[x, 0.5 + (k % 3) * 0.2, z]} material={mat}><coneGeometry args={[0.32, 1.4 + (k % 2) * 0.8, 5]} /></mesh>
-      ))}
+      <mesh geometry={dripsGeometry()} material={mat} />{/* M293 s5: the five drips, one draw (node-mound-parts.ts) */}
       <mesh ref={plume} position-y={18}><cylinderGeometry args={[1.4, 3.2, 36, 9, 1, true]} /><meshBasicMaterial color="#8a8d92" transparent opacity={0.14} depthWrite={false} side={THREE.DoubleSide} /></mesh>
     </group>
   )
