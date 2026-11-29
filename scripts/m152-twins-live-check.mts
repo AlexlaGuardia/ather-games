@@ -83,7 +83,11 @@ async function leg(phone: boolean) {
   ok(lo2.primary === 'charred-rifle' && lo2.secondary === 'twins', `${L}: equipped: ${lo2.primary}/${lo2.secondary}`)
   await p.screenshot({ path: `${out}/${L}-3-character.png` })
   await p.keyboard.press('Escape'); await sleep(900)
-  if (!phone) await dismissStartCard(p).catch(async () => { await p.mouse.click(640, 300) })
+  // Escape let the pointer go (and the world pauses, the combat clock with it): a real player clicks back in (no gun drawn yet).
+  // Chrome refuses a re-lock for ~1 s after an exit, so wait, then click until the lock holds.
+  if (!phone) { await sleep(2000); for (let i = 0; i < 4 && !(await p.evaluate(() => !!document.pointerLockElement)); i++) { await p.mouse.click(640, 300); await sleep(1200) } }
+  const clock0 = await p.evaluate(() => (window as any).__ather.combat().clock)
+  ok(await poll(async () => await p.evaluate((c0) => (window as any).__ather.combat().clock > c0 + 0.2, clock0), 30000), `${L}: the world runs again (combat clock moving)`)
   // 3 · draw the secondary (R draws the primary, R again swaps)
   const gunId = () => p.evaluate(() => (window as any).__ather.combat()?.gun?.id ?? null)
   for (let i = 0; i < 3 && (await gunId()) !== 'twins'; i++) { await p.keyboard.down('KeyR'); await sleep(80); await p.keyboard.up('KeyR'); await sleep(1500) }
@@ -97,9 +101,11 @@ async function leg(phone: boolean) {
   ok(!!fireAt, `${L}: a fire control (${phone ? 'the fire button' : 'the mouse'})`)
   const cdp = await p.createCDPSession()
   const press = () => phone ? cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [fireAt!] }) : p.mouse.down(), lift = () => phone ? cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }) : p.mouse.up()
-  const tr = () => p.evaluate(() => { const c = (window as any).__ather.combat(); return { ammo: c.keeper.ammo, rel: c.keeper.reloading, clip: c.gun.clip, id: c.gun.id } })
+  const tr = () => p.evaluate(() => { const c = (window as any).__ather.combat(); return { ammo: c.keeper.ammo, rel: Math.round(c.keeper.reloading * 100) / 100, clip: c.gun.clip, id: c.gun.id, since: Math.round(c.keeper.sinceShot * 100) / 100, down: c.keeper.wasDown, clock: Math.round(c.clock * 10) / 10, cd: c.gun.fireCd } })
+  const trace: unknown[] = []
   await press()
-  const emptied = await poll(async () => { const t = await tr(); return t.ammo === 0 || t.rel > 0 }, 20000)
+  const emptied = await poll(async () => { const t = await tr(); if (trace.length < 12) trace.push(t); return t.ammo === 0 || t.rel > 0 }, 90000)   // combat time can run far behind wall time in a headless browser (dt clamped)
+  if (!emptied) console.log('  trace', JSON.stringify(trace))
   await sleep(120); await p.screenshot({ path: `${out}/${L}-5-fire.png` })
   await lift()
   const tw = await p.evaluate(() => (window as any).__fpGun.twins())
@@ -107,7 +113,7 @@ async function leg(phone: boolean) {
   ok(emptied, `${L}: held, the clip of 4 empties into the reload`)
   ok(hands.length >= 4 && hands.startsWith('lrlr') && !/ll|rr|-/.test(hands), `${L}: rounds alternate guns, left first (${hands})`)
   ok(!!tw && tw.at.left > 0 && tw.at.right > 0, `${L}: each gun kicked on its own round (at L ${Math.round(tw?.at?.left ?? 0)}, R ${Math.round(tw?.at?.right ?? 0)})`)
-  ok(await poll(async () => { const t = await tr(); return t.rel === 0 && t.ammo === t.clip }, 15000), `${L}: the reload brings both guns back full (${JSON.stringify(await tr())})`)
+  ok(await poll(async () => { const t = await tr(); return t.rel === 0 && t.ammo === t.clip }, 120000), `${L}: the reload brings both guns back full (${JSON.stringify(await tr())})`)
   await p.close()
 }
 try { for (const phone of legs) await leg(phone) } catch (e) { ok(false, String(e).slice(0, 300)) }
