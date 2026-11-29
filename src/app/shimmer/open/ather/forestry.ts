@@ -165,12 +165,11 @@ export function prune(kind: TreeKind, id: string, rand: () => number = Math.rand
   return { ok: true, drops, ...pruneCommit(kind, id, now) }
 }
 /** What a tree gives (rolled, nothing changes): rolled at the first touch, paid whole at the end (channel.ts). */
-/** `mult` (M273 s1): the chance drops' multiplier, x1.1 while the keeper's Forestry Mana'mal is within 15 m (manamal-helper.ts) */
-export function prunePlan(kind: TreeKind, rand: () => number = Math.random, mult = 1): { id: string; n: number }[] {
-  const drops = [{ id: logItem(kind), n: 2 + Math.floor(rand() * 3) }], ch = (p: number) => Math.min(1, p * mult)
-  if (SAPLING_CHANCE[kind] > 0 && rand() < ch(SAPLING_CHANCE[kind])) drops.push({ id: saplingItem(kind), n: 1 })
-  if (kind === 'tensacia' && rand() < ch(GREENSCALE_CHANCE)) drops.push({ id: GREENSCALE, n: 1 })   // M135 s1: the fruit
-  if (rand() < ch(MAST_CHANCE)) drops.push({ id: 'mast', n: 1 })   // bait's floor (inventory.ts › BAIT_FROM)
+export function prunePlan(kind: TreeKind, rand: () => number = Math.random): { id: string; n: number }[] {
+  const drops = [{ id: logItem(kind), n: 2 + Math.floor(rand() * 3) }]
+  if (SAPLING_CHANCE[kind] > 0 && rand() < SAPLING_CHANCE[kind]) drops.push({ id: saplingItem(kind), n: 1 })
+  if (kind === 'tensacia' && rand() < GREENSCALE_CHANCE) drops.push({ id: GREENSCALE, n: 1 })   // M135 s1: the fruit
+  if (rand() < MAST_CHANCE) drops.push({ id: 'mast', n: 1 })   // bait's floor (inventory.ts › BAIT_FROM)
   drops.push(...rollHerb(TREE_HERB[kind], rand, TREE_SPICE_HERB[kind]))   // M204: now and then an element herb at its foot (infusions.ts)
   return drops
 }

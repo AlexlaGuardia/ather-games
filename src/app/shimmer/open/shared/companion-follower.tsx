@@ -98,8 +98,8 @@ export function Follower({ id, pose, ground }: { id: CompanionId; pose: React.Mu
   )
 }
 
-/** M273 s1: just the body, for the Mana'mal who comes on cue (ather/manamal-helper-view.tsx): its group's userData (t, speed,
- *  still, nap) drives it, as the Follower's does */
+/** M273: just the body (the fav on the Green, ather/manamal-fav-view.tsx): its group's userData (t, speed, still, nap) drives
+ *  it, as the Follower's does */
 export function CompanionBody({ id }: { id: CompanionId }) {
   // M274 s1: a built Mana'mal draws as its rigged model (owner preview: shared/manamal-model.tsx), else the glow
   return <ManamalOrGlow id={id} glow={id === 'glowmite' ? <Glowmite /> : id === 'gemdigger' ? <Gemdigger /> : <Wisp tint={WISP_TINT[id] ?? '#ffffff'} />} />
