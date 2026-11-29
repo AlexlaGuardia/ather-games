@@ -112,7 +112,7 @@ try {
   console.log(`  before ${JSON.stringify(h0)}, ${base.length} props`)
   await openFly(o); await key(o, 'KeyP'); await key(o, 'KeyE')
   const inv = await o.$eval('[data-testid="place-inv"]', e => e.textContent ?? '') as string, NK = SCENERY.filter(s => s.group === 'Nodes')
-  ok(NK.length === 11 && (await Promise.all(NK.map(s => o.$(`[data-testid="place-item-${s.k}"]`)))).every(Boolean) && inv.includes('Nodes') && inv.includes('gathered'), `1. the palette has a Nodes group: ${NK.map(s => s.label).join(', ')}`)
+  ok(NK.length === 12 &&   /* 5 trees + 7 crystals (glade-nodes.test) */ (await Promise.all(NK.map(s => o.$(`[data-testid="place-item-${s.k}"]`)))).every(Boolean) && inv.includes('Nodes') && inv.includes('gathered'), `1. the palette has a Nodes group: ${NK.map(s => s.label).join(', ')}`)
   await shot(o, 'fly-palette'); await key(o, 'KeyE'); await sleep(1500); await lock(o)
   for (let i = 0; i < 5 && (await P(o)).snap !== 1; i++) await key(o, 'KeyG')
   const place = async (k: string, at: { x: number; z: number }) => { await choose(o, k); for (let i = 0; i < 3; i++) await o.evaluate(() => document.querySelector('[data-testid="fly-frame"] canvas')!.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, bubbles: true, cancelable: true }))); await o.evaluate((x: number, z: number) => (window as W).__terrain.place.put(x, z), at.x, at.z); await sleep(900); return (await props(o)).at(-1) }
