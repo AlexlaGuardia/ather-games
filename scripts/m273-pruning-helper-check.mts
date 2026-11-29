@@ -96,6 +96,17 @@ try {
   for (let i = 0; i < 6; i++) { await frame(); await sleep(200) }
   const tr0 = await H<{ phase: string; d: number }[]>('trace()'), first = tr0.find(r => r.phase === 'arriving')
   ok(!!first && first.d >= 15, `B: she walks in from ${first?.d.toFixed(1)} m (no pop-in)`)
+  // ★ the bonus prune first, as she reaches the keeper (s1b: at 390 the carry wait outlasted her 20 s stay, so a 6th prune after it
+  //   rolled while she walked off, which by the rule gives no bonus); then the keeper steps clear and she carries
+  // the 6th prune with her near: the bonus
+  const b0 = await H<number>('bonusRolls()')
+  { const s6 = stand(GROUP[5]); await tp(s6.x, s6.z)
+    for (let i = 0; i < 120; i++) { await frame(); const h = await H<{ x: number; z: number; phase: string }>('state()'); if (h.phase === 'working' && Math.hypot(h.x - s6.x, h.z - s6.z) < 12) break; await sleep(200) } }
+  const h6 = await H<{ x: number; z: number; phase: string }>('state()'), st6 = await A<{ px: number; pz: number }>('state()')
+  const ok6 = await prune(GROUP[5])
+  const tLast = await H<number>('clock()')
+  ok(ok6 && (await H<number>('bonusRolls()')) > b0, `B: a prune with her within 15 m rolls with the x1.1 (bonus rolls ${b0} -> ${await H('bonusRolls()')}; pruned ${ok6}; she was ${h6.phase} ${Math.hypot(h6.x - st6.px, h6.z - st6.pz).toFixed(1)} m off as it began)`)
+  await shot('b-2-near')
   // the keeper steps clear of every drop (> 2.5 m, inside 12 m) and stands still
   const drops = (await lootOf(p)).filter(d => d.id.startsWith('tree:'))
   const spot = [0, 1, 2, 3, 4, 5, 6, 7].map(k => ({ x: C.x + Math.cos(k * 0.785) * 9, z: C.z + Math.sin(k * 0.785) * 9 })).find(s => walkableIn(W, s.x, s.z, 0.5) && V.weight(s.x, s.z) === 0 && drops.every(d => Math.hypot(d.x - s.x, d.z - s.z) > 2.5)) ?? { x: C.x, z: C.z + 9 }
@@ -118,14 +129,6 @@ try {
   ok(armful > 1 && armful <= 5 && Math.max(maxHeld, ...trH.map(r => r.held)) <= 5, `B: she carries up to 5 at a time (polled ${maxHeld}, trace ${Math.max(0, ...trH.map(r => r.held))}, ${perTrip.toFixed(1)} a trip)`)
   ok(st.carried >= Math.min(5, ground0) && bag1 > bag0, `B: logs in the bag ${bag0} -> ${bag1} (she carried ${st.carried} in ${st.trips} trips; ${ground0} lay)`)
   ok(!near, 'B: the keeper never walked up to a drop (none within her 2 m pull)')
-  // the 6th prune with her near: the bonus
-  const b0 = await H<number>('bonusRolls()')
-  { const s6 = stand(GROUP[5]); await tp(s6.x, s6.z)
-    for (let i = 0; i < 60; i++) { await frame(); const h = await H<{ x: number; z: number; phase: string }>('state()'); if (h.phase === 'working' && Math.hypot(h.x - s6.x, h.z - s6.z) < 12) break; await sleep(200) } }
-  const ok6 = await prune(GROUP[5])
-  const tLast = await H<number>('clock()')
-  ok(ok6 && (await H<number>('bonusRolls()')) > b0, `B: a prune with her within 15 m rolls with the x1.1 (bonus rolls ${b0} -> ${await H('bonusRolls()')})`)
-  await shot('b-2-near')
   // she finishes, stays 20 s, wanders off, gone
   let goneAt = 0
   for (let i = 0; i < 400 && !goneAt; i++) { await frame(); await sleep(150); const w = await watch(); if (w.phase === 'away') goneAt = await H<number>('clock()') }
