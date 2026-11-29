@@ -87,7 +87,7 @@ const VERB: Record<SkillId, string> = { farming: 'you harvest', forestry: 'you p
 
 // ── state: which one walks with you, and which ones you have met ───────────────────────────────────────────────
 const KEY = 'open.companion.v1'
-interface Saved { active: CompanionId | null; met: CompanionId[]; sentHome: boolean; v?: number }
+interface Saved { active: CompanionId | null; met: CompanionId[]; sentHome: boolean; v?: number; /** M273 s4: the SWIMMER pick (shared/swimmer.ts ids; validated where read) */ swimmer?: string | null }
 /** v2 (11-29 roster): v1 saves held gemdigger / prismstrike (now off the roster) and an embermole that was the Rinning lesser. */
 const ROSTER_V = 2
 const REMAP_V1: Record<string, CompanionId | null> = { gemdigger: 'embermole', prismstrike: 'deepsail', embermole: null }
@@ -102,10 +102,10 @@ const slot = ownerSlot(() => gardenKey(KEY), () => { st = fresh(); joined = []; 
 /** Read a saved blob into the current roster: a removed id never crashes, it is mapped (v1 saves) or dropped. Pure (tested).
  *  v1 (no v): gemdigger -> embermole, prismstrike -> deepsail (each was the @100 true tier of the same skill, so the earn still
  *  holds), the old Rinning-lesser embermole dropped (checkJoins re-grants whatever the levels earn). v2: unknown ids dropped. */
-export function migrateSaved(s: { met: unknown[]; active?: unknown; sentHome?: boolean; v?: number }): Saved {
+export function migrateSaved(s: { met: unknown[]; active?: unknown; sentHome?: boolean; v?: number; swimmer?: unknown }): Saved {
   const ids = new Set<string>(COMPANIONS.map(c => c.id))
   const mig = (x: unknown): CompanionId | null => { const k = String(x); if (s.v !== ROSTER_V && k in REMAP_V1) return REMAP_V1[k]; return ids.has(k) ? k as CompanionId : null }
-  return { met: [...new Set(s.met.map(mig).filter((x): x is CompanionId => !!x))], active: s.active ? mig(s.active) : null, sentHome: !!s.sentHome, v: ROSTER_V }
+  return { met: [...new Set(s.met.map(mig).filter((x): x is CompanionId => !!x))], active: s.active ? mig(s.active) : null, sentHome: !!s.sentHome, v: ROSTER_V, swimmer: typeof s.swimmer === 'string' ? s.swimmer : null }
 }
 function load(): void {
   if (!slot.due()) return
@@ -183,9 +183,14 @@ export function perkBonus(skill: SkillId, rand: () => number = Math.random): str
 export const favCompanion = activeCompanion
 export const setFav = setCompanion
 
+// ── THE SWIMMER (M273 s4): its own pick under the fav (shared/swimmer.ts says which ones can be, and when it works) ──
+export const swimmerPick = (): string | null => { load(); return st.swimmer ?? null }
+/** pick the swimmer by id, or `null` for none (the caller offers only owned water-able ones: swimmer.ts › swimmerOptions) */
+export function setSwimmer(id: string | null) { load(); st.swimmer = id; save(); bump() }
+
 if (typeof window !== 'undefined') {
   // M273 s2 readout (checks): the table, what this keeper owns, the rolls, the fav
-  ;(window as unknown as { __manamal?: unknown }).__manamal = { table: MANAMAL_PASSIVE, passives, rolls: () => JSON.parse(JSON.stringify(rolls)), fav: () => activeCompanion()?.id ?? null, met: () => metCompanions().map(c => c.id),
+  ;(window as unknown as { __manamal?: unknown }).__manamal = { table: MANAMAL_PASSIVE, passives, rolls: () => JSON.parse(JSON.stringify(rolls)), fav: () => activeCompanion()?.id ?? null, swimmer: () => swimmerPick(), met: () => metCompanions().map(c => c.id),
     /** n rolls of the one passive roll every call site uses (perkFires): the hit count (counted into rolls() too) */ roll: (skill: SkillId, n = 1) => { let h = 0; for (let i = 0; i < n; i++) if (perkFires(skill)) h++; return h } }
   // no read here (see load()): the first checkJoins comes from forestry's bump once the owner is known and skills load
   subscribeForestry(() => { checkJoins() })

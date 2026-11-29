@@ -372,6 +372,12 @@ export interface LocoState {
   /** A drink's pace (2026-09-15): scales the walk/run target only, never a crouch, a backpedal or
    *  the drain cap. Set by the host each frame from the live buffs; 1 when nothing is drunk. */
   speedMult: number
+  /** BETA M273 s4 THE SWIMMER (shared/swimmer.ts), set by the host each frame. null/absent = no swimmer: she BOBS (the swim physics
+   *  below, unchanged). A number = a swimmer has her in deep water: her FEET are held this far from the water's top (tow ~-1, ride /
+   *  carry ~+0.1, up on its back) and the swim pace is `swimMult` x SWIM_SPEED. `swimHeld` / `swimHoldLock` are locomotion's own. */
+  swimHold?: number | null; swimMult?: number; swimHeld?: boolean; swimHoldLock?: number
+  /** while held: the water's top over her (the host draws the swimmer at it) */
+  swimTop?: number
   /** How far the EYE is still below the feet after a step-up, draining to 0. Render only —
    *  read it through `eyeY()`, never in collision. */
   stepSmooth: number
@@ -674,6 +680,38 @@ export function tickLocomotion(s: LocoState, input: LocoInput, world: CellProbe 
   // perpetual coyote ground, which is what makes "swim to the bank and hop out" a plain jump.
   const chestIn = w.waterAt(s.px, s.py + 1.0, s.pz)
   const feetIn = w.waterAt(s.px, s.py + 0.2, s.pz)
+  // ── ★ THE SWIMMER (BETA M273 s4): a picked water Mana'mal has her. Deep water takes her (chest + feet in); once held she stays
+  // held while there is water under her feet, at the swimmer's hold off the top, at its pace. Space lets go with a jump; pushing
+  // into a bank lets go too, so the walk takes her out as it always did. No swimmer = the bob below, untouched.
+  if (s.swimHoldLock) s.swimHoldLock = Math.max(0, s.swimHoldLock - dt)
+  if (s.swimHold != null && !s.swimHoldLock && ((chestIn && feetIn) || (s.swimHeld && (feetIn || w.waterAt(s.px, s.py - 0.3, s.pz))))) {
+    s.swimHeld = true; s.swimming = true
+    s.sliding = false; s.crouching = false; s.climbing = false; s.onWall = false
+    s.hanging = false; s.mantleT = 0; s.vaulting = false; s.slideT = 0; s.sprintT = 0
+    s.airborne = true; s.airJumps = 0; s.landGrace = 0; s.kickArmed = false
+    if (jumpKey && !s.jumpHeld) {   // let go: a jump off its back / out of the tow
+      s.swimHeld = false; s.swimHoldLock = 0.5; s.vy = JUMP_V0; s.jumpHeld = true; s.coyoteT = 0; return
+    }
+    let top = feetIn ? s.py + 0.2 : s.py - 0.3   // the water's top over her: climb the wet column
+    for (let i = 0; i < 40 && w.waterAt(s.px, top + 0.1, s.pz); i++) top += 0.1
+    s.swimTop = top
+    const v = SWIM_SPEED * (s.swimMult ?? 1), k = Math.min(1, dt * SWIM_ACCEL)
+    s.hvx += (mvX * v - s.hvx) * k
+    s.hvz += (mvZ * v - s.hvz) * k
+    s.vy = Math.max(-SWIM_SINK, Math.min(SWIM_UP, (top + s.swimHold - s.py) * 6))
+    let blocked = false
+    const nx = s.px + s.hvx * dt
+    if (w.bodyFree(nx, s.pz, s.py)) s.px = nx; else { s.hvx = 0; blocked = true }
+    const nz = s.pz + s.hvz * dt
+    if (w.bodyFree(s.px, nz, s.py)) s.pz = nz; else { s.hvz = 0; blocked = true }
+    const ny = s.py + s.vy * dt
+    if (w.bodyFree(s.px, s.pz, ny)) s.py = ny; else s.vy = 0
+    if (blocked && hasInput) { s.swimHeld = false; s.swimHoldLock = 0.4 }   // the bank: she lets go and walks out
+    s.jumpHeld = jumpKey; s.coyoteT = 0
+    s.eye += (EYE_STAND - s.eye) * 0.25
+    return
+  }
+  s.swimHeld = false
   s.swimming = chestIn && feetIn
   if (s.swimming) {
     s.sliding = false; s.crouching = false; s.climbing = false; s.onWall = false

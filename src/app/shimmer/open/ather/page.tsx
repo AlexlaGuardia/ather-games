@@ -28,6 +28,8 @@ import { AnemonyxIfHere, anemonyxPick, anemonyxHere, meetToday } from './anemony
 import { Chordstone } from './chordstone-view'   // M188 s2
 import { GreenDressing } from './green-view'   // BETA M208: the Centre Green, dressed
 import { FavOnGreen } from './manamal-fav-view'   // BETA M273 s2: the keeper's fav Mana'mal idles on the Green
+import { SwimmerView, type SwimAt } from '../shared/swimmer-view'   // BETA M273 s4: the picked swimmer tows / carries the keeper in water
+import type { SwimmerDef } from '../shared/swimmer'
 import { WorkroomIdlers } from './workroom-idlers-view'   // BETA M273 s3: Sporeling/Sporehound by the alchemy table, Dustwhisker/Tuskroot in the Farm
 import { ChordstonePanel } from './chordstone-panel'
 import { CHORDSTONE, CHORDSTONE_H, CHORDSTONE_R } from './chordstone'
@@ -1070,8 +1072,11 @@ function AtherSliceGame() {
   const thirdRef = useRef(false), dollDrive = useRef(newDrive()), camRef = useRef<Camera | null>(null), tetherHand = useRef(new Vector3()), tetherTo = useRef(new Vector3())
 
   const gateStepRef = useRef<(lc: Loco, yaw: number, dt: number, g: (x: number, z: number) => number) => void>(() => {})
+  const swimDef = useRef<SwimmerDef | null>(null), swimAt = useRef<SwimAt | null>(null)   // M273 s4: SwimmerView sets the def, the tick reports back
   const onTick = useCallback((lc: Loco, yaw: number, dt: number) => {
     pos.current = { x: lc.px, z: lc.pz, grounded: !lc.airborne, swimming: lc.swimming }
+    { const sd = swimDef.current; lc.swimHold = sd ? sd.hold : null; lc.swimMult = sd ? sd.mult : 1   // M273 s4: the swimmer (none = she bobs)
+      swimAt.current = { x: lc.px, y: lc.py, z: lc.pz, yaw, vx: lc.hvx, vz: lc.hvz, held: !!lc.swimHeld, swimming: lc.swimming, top: lc.swimTop ?? lc.py } }
     { const G = lostGroundRef.current   // M235 s2: a lost zone is a HARD edge: the keeper stops on its border, never falls in
       if (G.lost.size && zoneRef0.current === 'wilds' && !sinkRef.current) {
         if (lostDepthAt(G, lc.px, lc.pz) > 0) { const k = lostSafe.current; if (k) { lc.px = k.x; lc.pz = k.z; lc.hvx = 0; lc.hvz = 0; pos.current = { ...pos.current, x: k.x, z: k.z } } }
@@ -2154,6 +2159,7 @@ function AtherSliceGame() {
         {zone.kind === 'plot' && <Chordstone />}   {/* M188 s2 */}
         {zone.kind === 'plot' && <GreenDressing />}   {/* M208 */}
         {zone.kind === 'plot' && !visitNow && <FavOnGreen ground={ground} props={greenProps} />}   {/* M273 s2: home only (visiting, the host's Green) */}
+        <SwimmerView def={swimDef} at={swimAt} />   {/* M273 s4: in any water */}
         {zone.kind === 'plot' && !visitNow && <WorkroomIdlers ground={ground} works={works} />}   {/* M273 s3: home only */}
         {zone.kind === 'plot' && greenScenery.length > 0 && <SceneryView items={greenScenery} />}   {/* M272 s1b */}
         {zone.kind === 'plot' && <AnemonyxIfHere clock={clock} />}

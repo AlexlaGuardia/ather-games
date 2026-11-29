@@ -7,7 +7,8 @@
 
 import { useSyncExternalStore } from 'react'
 import { H, hearthDisplay, Well } from '../ui/hearth'
-import { COMPANIONS, activeCompanion, metCompanions, setCompanion, perkLine, subscribeCompanion, companionRev, type CompanionDef } from './shared/companion'
+import { COMPANIONS, activeCompanion, metCompanions, setCompanion, perkLine, subscribeCompanion, companionRev, swimmerPick, setSwimmer, type CompanionDef } from './shared/companion'
+import { swimmerOptions, isSwimmerId } from './shared/swimmer'
 import { useOwnerFlag } from './ather/use-owner-flag'
 import { ownedDevLegendaries } from './shared/dev-legendaries'
 import { manamalModel } from './shared/manamal-models'
@@ -32,7 +33,11 @@ const SKILL = (s: string) => s[0].toUpperCase() + s.slice(1)
 export function CompanionSlot() {
   useSyncExternalStore(subscribeCompanion, companionRev, () => 0)
   const out = activeCompanion(), met = metCompanions()
-  const legends = ownedDevLegendaries({ owner: useOwnerFlag() })   // M280: the owner's dev Legendary (the Stillwyrm); nobody else's list has one
+  const owner = useOwnerFlag()
+  const legends = ownedDevLegendaries({ owner })   // M280: the owner's dev Legendary (the Stillwyrm); nobody else's list has one
+  // M273 s4: THE SWIMMER, its own pick under the fav: only the water-able Mana'mals this keeper owns (tap the picked one to clear)
+  const swims = swimmerOptions(met.map(m => m.id), { owner }), pickRaw = swimmerPick(), swim = swims.find(s => s.id === pickRaw) ?? null
+  const swimName = (id: string) => (isSwimmerId(id) && id === 'stillwyrm' ? legends.find(d => d.id === id)?.name ?? 'Stillwyrm' : COMPANIONS.find(c => c.id === id)?.name ?? id)
   const isMet = (c: CompanionDef) => met.some(m => m.id === c.id)
   const tap = (c: CompanionDef) => { if (isMet(c)) setCompanion(out?.id === c.id ? null : c.id) }
   return (
@@ -48,6 +53,24 @@ export function CompanionSlot() {
           {out && <div className="text-[12px] font-semibold" style={{ color: H.ember }}>{perkLine(out)}</div>}
         </div>
       </div>
+      {swims.length > 0 && <div data-swimmer={swim?.id ?? ''} className="flex flex-col gap-1.5 rounded-[12px] px-3 py-2.5" style={{ background: 'rgba(255,250,235,.5)', boxShadow: `inset 0 0 0 1px ${H.rule}` }}>
+        <div className="flex items-baseline justify-between">
+          <span className="text-[11px] font-bold uppercase tracking-[.14em]" style={{ color: H.inkFaint }}>Swimmer</span>
+          <span className="text-[13px] font-semibold" style={{ color: swim ? H.ink : H.inkFaint }}>{swim ? swimName(swim.id) : 'No swimmer'}</span>
+        </div>
+        <div data-swimmer-list className="flex flex-wrap gap-1.5">
+          {swims.map(s => { const on = swim?.id === s.id, icon = owner ? manamalModel(s.id)?.icon : null   // the model icons are owner preview (MANAMAL_PUBLIC)
+            return (
+              <button key={s.id} type="button" data-swim-cell={s.id} onClick={() => setSwimmer(on ? null : s.id)} aria-label={`${swimName(s.id)}${on ? ', swimmer' : ''}`}
+                className="flex items-center gap-1.5 rounded-[10px] px-2 py-1 min-w-0"
+                style={{ background: on ? 'rgba(200,100,42,.14)' : 'rgba(255,250,235,.55)', boxShadow: on ? `inset 0 0 0 1.5px ${H.ember}` : `inset 0 0 0 1px ${H.rule}` }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {icon ? <img src={icon} alt="" width={26} height={26} style={{ objectFit: 'contain' }} /> : null}
+                <span className="text-[12px] font-semibold truncate" style={{ color: H.ink }}>{swimName(s.id)}</span>
+              </button>
+            ) })}
+        </div>
+      </div>}
       <div className="flex items-baseline justify-between px-1">
         <span className="text-[11px] font-bold uppercase tracking-[.14em]" style={{ color: H.inkFaint }}>Met</span>
         <span data-companion-count className="text-[12px] tabular-nums" style={{ color: H.inkSoft }}>{met.length} / {COMPANIONS.length}</span>

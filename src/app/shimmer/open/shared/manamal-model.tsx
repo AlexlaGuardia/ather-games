@@ -13,8 +13,7 @@ import { useGLTF } from '@react-three/drei'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import * as THREE from 'three'
 import { useOwnerFlag } from '../ather/use-owner-flag'
-import type { CompanionId } from './companion'
-import { manamalClip, type ManamalClip, type ManamalModelSpec } from './manamal-models'
+import { manamalClip, type ManamalClip, type ManamalModelSpec, type ManamalModelId } from './manamal-models'
 export { MANAMAL_MODELS, MANAMAL_PUBLIC, manamalModel } from './manamal-models'
 import { MANAMAL_PUBLIC, manamalModel } from './manamal-models'
 
@@ -70,7 +69,7 @@ export function ManamalModel({ spec, clip, tag, flip }: { spec: ManamalModelSpec
 }
 
 /** the companion's body: the model where one exists (owner preview until MANAMAL_PUBLIC), else the glow it had */
-export function ManamalOrGlow({ id, glow }: { id: CompanionId; glow: ReactNode }) {
+export function ManamalOrGlow({ id, glow }: { id: ManamalModelId; glow: ReactNode }) {   // M273 s4: + a dev Legendary (the Stillwyrm swimmer)
   const owner = useOwnerFlag(), spec = manamalModel(id)
   if (!spec || !(MANAMAL_PUBLIC || owner)) return <>{glow}</>
   return <Suspense fallback={glow}><ManamalModel spec={spec} tag={id} flip /></Suspense>
