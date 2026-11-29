@@ -7,10 +7,12 @@ import { FriendModel } from '../../open/shared/friend-model'
 import { MomoModel } from '../../open/shared/momo-model'
 import { FRIEND_IDS, isFriend } from '../../open/shared/friend-figure'
 import type { FolkAction } from '../../open/shared/folk-model'
+import { EYE_STAND } from '../../open/shared/locomotion'
 
 function Probe() {
   const { gl, scene, camera } = useThree()
-  useEffect(() => { camera.lookAt(0, 0.86, 0); (window as unknown as { __friendBench?: unknown }).__friendBench = { calls: () => gl.info.render.calls, scene } }, [gl, scene, camera])
+  useEffect(() => { if (new URLSearchParams(window.location.search).get('eye') === '1') camera.position.y = EYE_STAND   // ?eye=1: a keeper's stance (dev-eye.test)
+    camera.lookAt(0, new URLSearchParams(window.location.search).get('eye') === '1' ? EYE_STAND : 0.86, 0); (window as unknown as { __friendBench?: unknown }).__friendBench = { calls: () => gl.info.render.calls, scene } }, [gl, scene, camera])
   return null
 }
 export default function FriendsBench() {

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { makeWalker, poseWalker, spillGeometry } from '../../open/ather/walker-body'
 import { sharedGoop } from '../../open/ather/hollow-goop'
+import { EYE_STAND } from '../../open/shared/locomotion'
 
 const POSE = { rest: {}, tell: { tell: 1 }, fall: { fall: 1 }, walk: { walk: 1 }, knock: { knock: 1 } } as const
 function One({ act, ground, turn, x }: { act: keyof typeof POSE; ground: string; turn: number; x: number }) {
@@ -16,7 +17,9 @@ function One({ act, ground, turn, x }: { act: keyof typeof POSE; ground: string;
 }
 function Probe() {
   const { gl, camera } = useThree()
-  useEffect(() => { camera.lookAt(0, 0.9, 0); (window as unknown as { __walkerBench?: unknown }).__walkerBench = { calls: () => gl.info.render.calls } }, [gl, camera])
+  useEffect(() => { const eye = new URLSearchParams(window.location.search).get('eye') === '1'   // ?eye=1: a keeper's stance (dev-eye.test)
+    if (eye) camera.position.y = EYE_STAND
+    camera.lookAt(0, eye ? EYE_STAND : 0.9, 0); (window as unknown as { __walkerBench?: unknown }).__walkerBench = { calls: () => gl.info.render.calls } }, [gl, camera])
   return null
 }
 export default function WalkerBench() {

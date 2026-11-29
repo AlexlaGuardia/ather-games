@@ -6,10 +6,12 @@ import { Canvas, useThree } from '@react-three/fiber'
 import { MoglinLookModel } from '../../open/shared/moglin-look-model'
 import { MOGLIN_LOOKS } from '../../open/shared/moglin-figure'
 import type { MoglinAction } from '../../open/shared/moglin-model'
+import { EYE_STAND } from '../../open/shared/locomotion'
 
 function Probe({ far }: { far: number }) {
   const { gl, scene, camera, size } = useThree()
-  useEffect(() => { camera.position.set(0, 0.62, Math.max(4.2, 2.95 * size.height / size.width * 3.15) * far); camera.lookAt(0, 0.47, 0); (window as unknown as { __moglinBench?: unknown }).__moglinBench = { calls: () => gl.info.render.calls, scene } }, [gl, scene, camera, size, far])
+  useEffect(() => { const eye = new URLSearchParams(window.location.search).get('eye') === '1'   // ?eye=1: a keeper's stance (dev-eye.test)
+    camera.position.set(0, eye ? EYE_STAND : 0.62, Math.max(4.2, 2.95 * size.height / size.width * 3.15) * far); camera.lookAt(0, eye ? EYE_STAND : 0.47, 0); (window as unknown as { __moglinBench?: unknown }).__moglinBench = { calls: () => gl.info.render.calls, scene } }, [gl, scene, camera, size, far])
   return null
 }
 export default function MoglinLooksBench() {

@@ -26,6 +26,7 @@ import { poseKeeper } from '../../open/shared/keeper-figure'
 import { DEFAULT_LOOK, OPT, type Look } from '../../open/shared/keeper-look'
 import { DIALS, DEFAULT_PROPORTIONS, MODELS, MODEL_LABEL, parseFile, type DialKey, type Proportions } from '../../open/shared/keeper-proportions'
 import { DollVsRayman } from './doll-vs-rayman'
+import { EYE_STAND } from '../../open/shared/locomotion'
 import { BENCH_MOUTHS, HEAD_STARTS, benchKeeper, defaultBench, pickHead, pickTorso, parseBenchFile, sameBench, type BenchLook } from './bench-looks'
 import { TORSO_STARTS } from '../../open/shared/keeper-bodies'
 
@@ -111,6 +112,8 @@ function ProportionsBench() {
   const [model, setModel] = useState(MODELS[2])   // medium-broad: the default keeper
   const [savedAll, setSavedAll] = useState<Record<string, Proportions> | null>(null)
   const [edits, setEdits] = useState<Record<string, Proportions>>({})
+  const [eye, setEye] = useState(false)   // ?eye=1: camera + orbit target at a keeper's eye (dev-eye.test)
+  useEffect(() => setEye(new URLSearchParams(window.location.search).get('eye') === '1'), [])
   const [spin, setSpin] = useState(false)   // M225 (Alex 11-27): still by default; drag orbits, the wheel zooms
   const orbit = useRef<ElementRef<typeof OrbitControls>>(null)
   useEffect(() => { (window as unknown as { __benchOrbit?: () => number[] }).__benchOrbit = () => { const o = orbit.current; return o ? [o.getAzimuthalAngle(), o.getPolarAngle(), o.getDistance()] : [] } }, [])
@@ -207,7 +210,7 @@ function ProportionsBench() {
           ))}
         </div>
         <div className="kb-canvas" data-bench-canvas>
-          <Canvas camera={{ position: [0, 1.0, 3.2], fov: 40 }}>
+          <Canvas key={eye ? 'eye' : 'orbit'} camera={{ position: [0, eye ? EYE_STAND : 1.0, 3.2], fov: 40 }}>
             <color attach="background" args={[bd.sky]} />
             <hemisphereLight args={[bd.sky, bd.ground, 0.9]} />
             <directionalLight position={[3, 6, 4]} intensity={1.2} />
@@ -215,7 +218,7 @@ function ProportionsBench() {
             <mesh rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[40, 40]} /><meshStandardMaterial color={bd.ground} roughness={1} /></mesh>
             <group position={[compare ? 0.42 : 0, 0, 0]}><BenchFigure look={look} shape={cur} bench={bench} spin={spin ? 0.5 : 0} /></group>
             {compare && <group position={[-0.62, 0, 0]}><KeeperFigure look={look} shape={DEFAULT_PROPORTIONS} spin={spin ? 0.5 : 0} /></group>}
-            <OrbitControls ref={orbit} target={[0, 0.75, 0]} maxPolarAngle={Math.PI / 2 - 0.02} minDistance={0.8} maxDistance={8} enablePan={false} />
+            <OrbitControls ref={orbit} target={[0, eye ? EYE_STAND : 0.75, 0]} maxPolarAngle={Math.PI / 2 - 0.02} minDistance={0.8} maxDistance={8} enablePan={false} />
           </Canvas>
           {compare && <div style={{ position: 'absolute', left: 12, bottom: 8, fontSize: 10, color: '#2c2a38', background: '#ffffffaa', padding: '2px 6px', borderRadius: 3 }}>left: today · right: your edit</div>}
         </div>

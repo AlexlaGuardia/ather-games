@@ -8,10 +8,13 @@ import { GregModel } from '../../open/shared/greg-model'
 import { FolkModel, folkLook, type FolkAction, type FolkPose } from '../../open/shared/folk-model'
 import { Blue } from '../../open/ather/glade-blue'
 import { BLUE_AT } from '../../open/ather/blue-look'
+import { EYE_STAND } from '../../open/shared/locomotion'
 
 function Probe({ y }: { y: number }) {
   const { gl, scene, camera } = useThree()
-  useEffect(() => { camera.lookAt(0, y, 0); (window as unknown as { __gregBench?: unknown }).__gregBench = { calls: () => gl.info.render.calls, scene } }, [gl, scene, camera, y])
+  useEffect(() => { const eye = new URLSearchParams(window.location.search).get('eye') === '1'   // ?eye=1: a keeper's stance (dev-eye.test)
+    if (eye) camera.position.y = EYE_STAND
+    camera.lookAt(0, eye ? EYE_STAND : y, 0); (window as unknown as { __gregBench?: unknown }).__gregBench = { calls: () => gl.info.render.calls, scene } }, [gl, scene, camera, y])
   return null
 }
 export default function GregBlueBench() {
