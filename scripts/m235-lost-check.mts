@@ -18,6 +18,7 @@ import { GAME_DAY_MS as D } from '../src/app/shimmer/open/ather/nodes'
 import { STARTING_SQUARES } from '../src/app/shimmer/open/ather/plot'
 import { LAYOUT } from '../src/app/shimmer/open/ather/garden-snapshot'
 import { GREG_WAYMARK } from '../src/app/shimmer/open/ather/waymarks'
+import { beamAt } from '../src/app/shimmer/open/ather/black-light'   // M278
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m235-s2-2026-11-27'), DESK = process.argv.includes('--desk')
@@ -101,7 +102,7 @@ try {
   console.log(`  beam trace: ${tr.length} frames; on ${JSON.stringify(onAt)}; visible frames ${vis.map(x => `${x.bt.toFixed(1)}s:${x.fade.toFixed(2)}`).join(' ')}; off ${JSON.stringify(offAt)}; last ${JSON.stringify(last)}`)
   ok(!!onAt && onAt.bt >= 0 && onAt.bt < 3 && onAt.fade > 0.5, `C. M278 the beam erupts at the fall, at strength (first frame: beam ${onAt?.bt.toFixed(2)} s in, fade ${onAt?.fade.toFixed(2)})`)
   ok(!!offAt && offAt.t - onAt.t < 9 && !last.on && last.fade === 0 && !tr.some(x => x.on && x.t > offAt.t), `C. M278 ...then fades out in seconds and stays gone (page ${onAt?.t.toFixed(2)} -> ${offAt?.t.toFixed(2)} s, last fade ${last.fade})`)
-  ok(vis.some(x => x.fade > 0.2 && x.fade < 0.8), 'C. M278 ...through a visible fade, not a cut')
+  ok(vis.some(x => x.fade > 0 && x.fade < 1) && tr.every(x => x.bt < 0 || Math.abs((x.on ? x.fade : 0) - beamAt(x.bt).fade) < 0.02), `C. M278 ...through a fade, not a cut: a part-faded frame, and every frame's opacity is the BEAM curve at its own clock`)
   const stamp = await p.evaluate((suf: string) => { const k = Object.keys(localStorage).find(x => x.endsWith(suf)); return k ? JSON.parse(localStorage.getItem(k)!) : null }, MAP)
   ok(Number.isFinite(stamp?.lost?.[C]?.beam), `C. M278 the play is stamped in the save (beam ${stamp?.lost?.[C]?.beam})`)
   ok((await SM('lostDepth', q.x, q.z)) > 14, 'C. M278 the void is still there after the beam')
@@ -117,9 +118,12 @@ try {
   const ng2 = await p.evaluate((suf: string) => { const k = Object.keys(localStorage).find(x => x.endsWith(suf)); return k ? JSON.parse(localStorage.getItem(k)!) : null }, MAP)
   ok(!!ng2?.lost?.[C], 'C. a reload keeps it lost')
   ok(!!ng2?.lost?.[C]?.beam, 'C. M278 ...and keeps the beam stamp')
-  let seenOn = false; for (let k = 0; k < 30; k++) { if (await p.evaluate(() => !!(window as any).__blackLight?.on)) seenOn = true; await sleep(500) }
-  ok(!seenOn, 'C. M278 ...and after the reload the black light never comes back (15 s watched): only the void')
-  ok((await SM('state', C)) === 'lost', 'C. M278 the zone stands lost (void) after the reload')
+  // M278: reload, then REVISIT the Wilds: the void is there, the beam never comes back (watched from the reload on)
+  let seenOn = false; const watch = async (n: number) => { for (let k = 0; k < n; k++) { if (await p.evaluate(() => !!(window as any).__blackLight?.on)) seenOn = true; await sleep(500) } }
+  await watch(10); await toWilds(); await watch(20)
+  ok(!seenOn, 'C. M278 ...and after the reload + a revisit of the Wilds the black light never comes back (garden 5 s + Wilds 10 s watched)')
+  ok(await poll(async () => (await SM('lostDepth', q.x, q.z)) > 14, 30000), `C. M278 the void stands on the revisit (lost depth ${(await SM('lostDepth', q.x, q.z))?.toFixed?.(1)} m)`)
+  await p.screenshot({ path: `${out}/c-revisit-void.png` })
   await p.screenshot({ path: `${out}/c-reload.png` })
   await p.close()
 } catch (e) { ok(false, `threw: ${String(e).slice(0, 300)}`) }
