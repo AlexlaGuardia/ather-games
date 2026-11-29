@@ -1,0 +1,119 @@
+[
+ {
+  "name": "wilds-pond-off-390",
+  "zone": "wilds",
+  "hour": 13,
+  "q": "off",
+  "cover": 0.172,
+  "standoff": 16,
+  "pitch": -0.35,
+  "gauge": {
+   "fps": 47.5,
+   "calls": 97,
+   "tris": 272428
+  },
+  "breakdown": {
+   "calls": 96,
+   "tris": 272410,
+   "water": [
+    "6c 12t PlaneGeometry/4v MeshLambertMaterial#7cc2d6 Mesh",
+    "1c 48t BufferGeometry/50v MeshLambertMaterial#7cc2d6 Mesh"
+   ]
+  },
+  "at": {
+   "x": -190.2,
+   "z": 654.2
+  }
+ },
+ {
+  "name": "wilds-pond-h13-390",
+  "zone": "wilds",
+  "hour": 13,
+  "q": "high",
+  "cover": 0,
+  "standoff": 26,
+  "pitch": -0.35,
+  "gauge": {
+   "fps": 26.2,
+   "calls": 54,
+   "tris": 88390
+  },
+  "breakdown": {
+   "calls": 53,
+   "tris": 88342,
+   "water": [
+    "1c 2234t BufferGeometry/2242v MeshLambertMaterial#7cc2d6 Mesh"
+   ]
+  },
+  "at": {
+   "x": -190.2,
+   "z": 612.2
+  }
+ },
+ {
+  "name": "wilds-pond-h19-390",
+  "zone": "wilds",
+  "hour": 19,
+  "q": "high",
+  "cover": 0.172,
+  "standoff": 16,
+  "pitch": -0.35,
+  "gauge": {
+   "fps": 18.8,
+   "calls": 92,
+   "tris": 263566
+  },
+  "breakdown": {
+   "calls": 91,
+   "tris": 263558,
+   "water": [
+    "6c 12t PlaneGeometry/4v MeshLambertMaterial#7cc2d6 Mesh",
+    "1c 48t BufferGeometry/50v MeshLambertMaterial#7cc2d6 Mesh"
+   ]
+  },
+  "at": {
+   "x": -190.2,
+   "z": 654.2
+  }
+ },
+ {
+  "name": "wilds-pond-h23-390",
+  "zone": "wilds",
+  "hour": 23,
+  "q": "high",
+  "cover": 0.172,
+  "standoff": 16,
+  "pitch": -0.35,
+  "gauge": {
+   "fps": 16.9,
+   "calls": 92,
+   "tris": 263566
+  },
+  "breakdown": {
+   "calls": 91,
+   "tris": 263548,
+   "water": [
+    "6c 12t PlaneGeometry/4v MeshLambertMaterial#7cc2d6 Mesh",
+    "1c 48t BufferGeometry/50v MeshLambertMaterial#7cc2d6 Mesh"
+   ]
+  },
+  "at": {
+   "x": -190.2,
+   "z": 654.2
+  }
+ },
+ {
+  "name": "dash-pool-h13-390",
+  "zone": "dash",
+  "q": "h13",
+  "cover": 0.533,
+  "gauge": null
+ },
+ {
+  "name": "dash-pool-off-390",
+  "zone": "dash",
+  "q": "off",
+  "cover": 0.479,
+  "gauge": null
+ }
+]

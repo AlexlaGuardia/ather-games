@@ -5,6 +5,8 @@
 // the camera of the last render; every water mesh (material.userData.water, or the flat #7cc2d6 / #4aa0d0 under ?water=off) is
 // projected and a 24x24 grid of screen points is tested against its triangles = the fraction of the view WATER covers (occlusion
 // ignored). Each view tries standoffs / headings round the water until >= MIN_COVER of the screen is water, else the shot FAILS.
+// ⚠ KNOWN LIMIT (11-29): cover() ignores TERRAIN OCCLUSION, so a pass on the Wilds pond does NOT prove the water is visible: the
+// w0_1 shots 'pass' while the picture is plain meadow (water at y 2.0 may sit under the ground, or be tiny). Glade + Dash are real.
 //   OWNER_KEY=... npx tsx scripts/m289-water-shots.mts [--url https://ather.games] [--gl d3d12|swiftshader] [--vw 390] [--out dir] [--hours 13,19,23] [--only glade,wilds,dash]
 import puppeteer, { type Page, type HTTPRequest } from 'puppeteer-core'
 import { mkdirSync, writeFileSync, readFileSync } from 'fs'
