@@ -27,13 +27,14 @@ import { BLOOM_MS } from '../src/app/shimmer/open/ather/spirit-seeds'
 import { secondFormName } from '../src/app/shimmer/spirits/evolution'
 import { ELEMENT_COLORS } from '../src/app/shimmer/spirits/spirit'
 import { aimAt } from './lib/aim.mts'
+import { walkUpToSpirit } from './lib/walk-up.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m207-2026-11-26')
 mkdirSync(out, { recursive: true })
 const KEY = process.env.OWNER_KEY || (existsSync('.env') ? /OWNER_KEY=(.+)/.exec(readFileSync('.env', 'utf8'))?.[1]?.trim() : undefined)
 if (!KEY) { console.error('no OWNER_KEY (env or .env)'); process.exit(2) }
 const P = { x: -130, z: 102.5 }, KEEP = { x: P.x - 1.5, z: P.z + 2.5 }
-const STATIONS = [{ id: 'm207-crusher', item: 'alc_mortar', at: 'crusher', els: ['mana', 'water'] }, { id: 'm207-still', item: 'alc_still', at: 'still', els: ['earth'] }, { id: 'm207-nook', item: 'alc_mixer', at: 'nook', els: ['storm'] }]
+const STATIONS = [{ id: 'm207-crusher', item: 'alc_mortar', at: 'crusher', els: ['mana', 'water'], mix: ['fiery_fuli_powder'] }, { id: 'm207-still', item: 'alc_still', at: 'still', els: ['earth'], mix: [] as string[] }, { id: 'm207-nook', item: 'alc_mixer', at: 'nook', els: ['storm'], mix: [] as string[] }]
   .map((s, k) => ({ ...s, piece: { id: s.id, item: s.item, x: P.x + 4 * k, z: P.z, q: 0, placedAt: 1 } }))
 const PLANTER = { id: 'vx-check', item: 'spirit_planter', x: P.x, z: P.z, q: 0, placedAt: 1 }
 const ROOM: Room = { id: 'm204-cook', kind: 'cooking', x: -100, z: 100, q: 0, placedAt: 1, doneAt: 2, store: [] }
@@ -54,7 +55,7 @@ try {
     localStorage.setItem('ather:shimmer:birthRune', 'star')
     const slots: unknown[] = Array(32).fill(null)
     const put: [string, number][] = [['waymark', 12], ['shimmerscale', 5], ['shimmerscale_scales', 1], ['water_crystal', 1], ['violet_crystal', 1], ['earth_crystal', 1], ['storm_crystal', 1],
-      ['crop:goldleaf:B', 1], ['crop:stormgrass:C', 1], ['earth_spice', 1], ['earth_meal', 2], ['water_meal', 4], ['crop:rootvine:A', 2], ['seed:rootvine:D', 1]]   // M204 s3: an OLD save's Rootvine
+      ['crop:goldleaf:B', 1], ['crop:stormgrass:C', 1], ['earth_spice', 1], ['earth_meal', 2], ['water_meal', 5], ['crop:rootvine:A', 2], ['seed:rootvine:D', 1]]   // M204 s3: an OLD save's Rootvine
     put.forEach(([id, n], k) => { slots[k] = { id, n } })
     localStorage.setItem('open.inv.v1', JSON.stringify({ v: 1, slots, gifts: ['bait1'] }))
     localStorage.setItem('open.works.v1', JSON.stringify({ v: 1, rooms: [], chests: [], pieces: piece }))
@@ -78,7 +79,9 @@ try {
     await p.evaluate((x, z) => (window as any).__ather.tp(x, z, 0), st.piece.x, st.piece.z + 1.3); await sleep(2000)
     await aimAt(p, st.piece.x, st.piece.z, 0.5); await p.keyboard.press('e'); await sleep(1200)
     const listed = await p.evaluate(() => [...document.querySelectorAll('[data-panel="alchemy"] [data-infusion]')].map(e => `${e.getAttribute('data-infusion')}:${e.getAttribute('data-can')}`).join())
-    ok(listed === st.els.map(e => `${e}:1`).join(), `A the ${st.at} lists ${st.els.join(' + ')}, makeable (${listed})`)
+    // M234 s2 (55261206): the Crusher also lists the spice mix Fiery Fuli Powder (Fuli Powder + Firewort, infusions.ts SPICE_MIXES), listed after the
+    // infusions; this bag holds no Firewort, so it shows but is NOT makeable (:0). The bound stays exact: the infusions makeable, the mix present, unmakeable.
+    ok(listed === [...st.els.map(e => `${e}:1`), ...st.mix.map(m => `${m}:0`)].join(), `A the ${st.at} lists ${st.els.join(' + ')}, makeable${st.mix.length ? ` + ${st.mix.join()} listed, not makeable (no Firewort)` : ''} (${listed})`)
     await shot(`a-${st.at}`)
     for (const el of st.els) {
       const before = await bag()
@@ -101,21 +104,24 @@ try {
   await p.evaluate((x, z) => (window as any).__ather.tp(x, z, 0), b.x, b.z - 1.4); await sleep(2000)
   await aimAt(p, b.x, b.z, 0.6); await p.keyboard.press('e'); await sleep(1200)
   const outOf = async () => { const r: Record<string, number> = {}; for (const s of ((await read('open.works.v1'))?.rooms?.[0]?.out ?? []) as ({ id: string; n: number } | null)[]) if (s) r[s.id] = (r[s.id] ?? 0) + s.n; return r }
-  const MEALS: [string, number][] = [['mana', 1], ['storm', 1], ['earth', 2], ['water', 1]]
-  for (const [el, n] of MEALS) {
-    ok(await p.evaluate(j => !!document.querySelector(`[data-panel="bench"] [data-job="${j}"]`), `cook-${el}_meal`), `B the hearth lists Cook: ${el} meal`)
-    await click(`[data-job-pick="cook-${el}_meal"]`); await sleep(300)
+  // M234 s2 (55261206): the Water meal's hearth job is GONE; Aqual Sauce + a Shimmerscale now GRILL into Grilled Rinn with Aqual Sauce (cooking.ts
+  // GRILLED, job `grill-grilled_rinn`, out `grilled_rinn`; three Water steep slots in one dish). So Water's hearth row is the grill, and the bag
+  // keeps the 5 water_meal it was loaded with (an old meal still feeds: infusions.ts elementOfMeal), which C feeds.
+  const MEALS: [string, number, string, string][] = [['mana', 1, 'cook-mana_meal', 'mana_meal'], ['storm', 1, 'cook-storm_meal', 'storm_meal'], ['earth', 2, 'cook-earth_meal', 'earth_meal'], ['water', 1, 'grill-grilled_rinn', 'grilled_rinn']]
+  for (const [el, n, job, outId] of MEALS) {
+    ok(await p.evaluate(j => !!document.querySelector(`[data-panel="bench"] [data-job="${j}"]`), job), `B the hearth lists ${job} (${el})`)
+    await click(`[data-job-pick="${job}"]`); await sleep(300)
     await click(`[data-src-item="${NAME[el]}"] [data-move="all"]`); await sleep(400)
     if (el === 'mana') { await click('[data-src-item="shimmerscale"] [data-move="all"]'); await sleep(400) }
     await click('[data-qty="max"]'); await sleep(200)
     if (el === 'mana') await shot('b-hearth')
     await click('[data-act="focus"] button')
-    ok(await poll(async () => ((await outOf())[`${el}_meal`] ?? 0) === n, 120000), `B the hearth cooked ${n} ${el} meal(s) from ${NAME[el]}`)
+    ok(await poll(async () => ((await outOf())[outId] ?? 0) === n, 120000), `B the hearth made ${n} ${outId} from ${NAME[el]}`)
     await sleep(400)
   }
   await click('[data-act="collect-all"] button'); await sleep(800)
   const bb = await bag()
-  ok(bb.mana_meal === 1 && bb.storm_meal === 1 && bb.earth_meal === 4 && bb.water_meal === 5, `B collected: meals mana 1, storm 1, earth 4, water 5 (${JSON.stringify({ m: bb.mana_meal, s: bb.storm_meal, e: bb.earth_meal, w: bb.water_meal })})`)
+  ok(bb.mana_meal === 1 && bb.storm_meal === 1 && bb.earth_meal === 4 && bb.water_meal === 5 && bb.grilled_rinn === 1, `B collected: meals mana 1, storm 1, earth 4, water 5 (the loaded ones), Grilled Rinn 1 (${JSON.stringify({ m: bb.mana_meal, s: bb.storm_meal, e: bb.earth_meal, w: bb.water_meal, g: bb.grilled_rinn })})`)
   ok(!bb.fuli_powder && !bb.aqual_sauce && !bb.storm_broth && !bb.golden_tonic, 'B every infusion went into a meal')
   await p.keyboard.press('Escape'); await sleep(500)
 
@@ -136,6 +142,7 @@ try {
   async function openPanel(): Promise<Pan | null> {
     for (let k = 0; k < 10; k++) {
       await sleep(3000)
+      await walkUpToSpirit(p, 'fox')   // 11-29: M259 s2 5a5cbe3c roam keeps a following spirit 3.6 m off (E reach 3 m; e7de0a1c): walk up like a player (lib/walk-up.mts)
       const t = await p.evaluate(() => { const q = (window as any).__spiritModel?.trots?.fox; return q ? { x: q.x, z: q.z, y: q.y, h: q.h } : null }) as { x: number; z: number; y: number; h: number } | null
       if (!t) { await sleep(500); continue }
       await aimAt(p, t.x, t.z, t.y - (await p.evaluate((x, z) => (window as any).__ather.ground(x, z), t.x, t.z) as number) + t.h * 0.5, 4)
@@ -146,6 +153,7 @@ try {
         await sleep(2000)
         return readPanel()
       }
+      if (k === 9) console.log('openPanel gave up: trot', JSON.stringify(t), 'panel', await p.evaluate(() => document.querySelector('[data-panel]')?.getAttribute('data-panel')))
       await p.keyboard.press('Escape'); await sleep(400)
     }
     return null
@@ -191,7 +199,13 @@ try {
   ok(c4?.steep === 'Steep 10/10', `C ten meals: 'Steep 10/10' (${c4?.steep})`)
   ok(!!c4 && c4.slots[9].bg === hex(ELEMENT_COLORS.water), `C a water slot in the water colour (${c4?.slots[9].bg})`)
   ok(stays, 'C her element stays earth (never changes)')
-  ok(!!c4 && c4.locked === '1' && c4.feeds.length === 0, `C 10 meals: the bar is locked, no feed button (${c4?.locked}, ${c4?.feeds.join()})`)
+  // M234 s2 (55261206): a full Steep is a SNACK, not a refusal (spirit-talk.tsx feedSpirit: "A full Steep = a snack (bond only)"; spirit-dishes.ts feedDish),
+  // so the feed buttons STAY at 10 (they used to vanish). The lock's intent holds: the bar reads locked, and one more meal adds NO slot and changes none.
+  ok(!!c4 && c4.locked === '1', `C 10 meals: the bar reads locked (${c4?.locked})`)
+  ok(!!c4 && c4.feeds.includes('earth_meal'), `C 10 meals: an earth meal is still in the bag and offered as a snack (${c4?.feeds.join()})`)
+  await click('[data-feed-meal="earth_meal"]'); await sleep(900)
+  const c5 = await readPanel()
+  ok(!!c4 && !!c5 && c5.bar.length === 10 && c5.bar.join() === c4.bar.join() && c5.locked === '1' && c5.steep === 'Steep 10/10', `C a snack past 10: the bar still ${c5?.bar.length} slots, none changed (${c5?.bar.join()})`)
   ok(!!c4 && !c4.overflow && c4.w <= 390, `C the panel fits 390 wide (${c4?.w.toFixed(0)} px)`)
   await shot('c-3-locked')
   // every grimoire key on this profile (a garden key may be prefixed): the one holding her bar
