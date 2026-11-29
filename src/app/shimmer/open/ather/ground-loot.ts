@@ -224,6 +224,7 @@ let spawned = 0
 export function spawnLoot(place: LootPlace, at: Spot3, n: number, items: readonly string[], now = Date.now()): number {
   const h = place === 'glade' ? gladeLoot : wildsLoot
   fresh(h)
+  if (![at.x, at.y, at.z].every(num)) return h.loot.length   // a row that is not a place would be dropped as rubbish on the next read
   const pre = place === 'glade' ? `tree:${KEEPER_NODE}:dev` : 'dev'
   const add = Array.from({ length: n }, (_, k): Loot => { const a = k * 2.399963, r = 2.5 + (k % 40) * 0.45; return { id: `${pre}:${now}:${spawned++}`, item: items[k % items.length], n: 1, x: at.x + Math.cos(a) * r, y: at.y, z: at.z + Math.sin(a) * r, at: now } })
   h.loot = stackLoot(h.loot, add, now); save(h)

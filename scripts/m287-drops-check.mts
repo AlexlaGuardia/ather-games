@@ -32,7 +32,7 @@ await p.evaluateOnNewDocument(() => {
 })
 type Row = { id: string; item: string; n: number; x: number; y: number; z: number; at: number; blink: number }
 const loot = () => p.evaluate(() => (window as any).__ather.loot?.() ?? []) as Promise<Row[]>
-const me = () => p.evaluate(() => { const s = (window as any).__ather.state(); return { x: s.x as number, y: s.y as number, z: s.z as number } })
+const me = () => p.evaluate(() => { const s = (window as any).__ather.state(); return { x: s.px as number, y: s.py as number, z: s.pz as number } })
 const shot = async (n: string) => { try { await p.screenshot({ path: `${out}/${n}.png` }) } catch { /* slow */ } }
 const LKEY = 'open.loot.v1'
 /** put rows in the Wilds save and make the page read it again (the shelf re-reads on the keeper-swap event) */
@@ -47,10 +47,15 @@ try {
   await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__ather?.travel, { timeout: 240000, polling: 1000 }); await sleep(2000)
   await dismissStartCard(p)
-  if (OWNER) await p.evaluate(() => (window as any).__ather.travel({ kind: 'glade' }))
-  else { const g = loneTree('goldwood', 12); await p.evaluate((x, z) => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'check', tile: 'first-wilds', x, y: 0, z, biome: 2, made: 0 } }), g.x + 6, g.z) }
-  const zone = OWNER ? 'glade' : 'wilds'
-  await p.waitForFunction((z) => (window as any).__ather?.zone?.() === z && !!(window as any).__ather?.loot, { timeout: 180000, polling: 1000 }, zone); await sleep(4000)
+  const zone = OWNER ? 'glade' : 'wilds', g = loneTree('goldwood', 12)
+  // as m141: ask again until the zone answers (a travel asked while the page is still settling can be dropped); screenshots keep frames coming
+  let there = false
+  for (let k = 0; k < 12 && !there; k++) {
+    await p.evaluate((o, x, z) => (window as any).__ather.travel(o ? { kind: 'glade' } : { kind: 'waymark', w: { id: 'check', tile: 'first-wilds', x, y: 0, z, biome: 2, made: 0 } }), OWNER, g.x + 6, g.z)
+    for (let i = 0; i < 10 && !there; i++) { await sleep(1500); await shot('_f'); there = await p.evaluate((z) => (window as any).__ather?.zone?.() === z && !!(window as any).__ather?.loot, zone) }
+  }
+  if (!there) throw new Error(`never reached the ${zone} (zone ${await p.evaluate(() => (window as any).__ather?.zone?.())})`)
+  await sleep(4000)
   ok(true, `in the ${zone}`)
   let f = await me()
 
