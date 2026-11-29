@@ -5,6 +5,7 @@ import { AWAKENED_BRANCHES, AWAKENED_NAMES } from '../../spirits/spirit'
 import { PUBLIC_FORMS } from './spirit-public'
 import { alexSized } from '../../dev/editors/m249-sized'  // M249 s2: sizes Alex set in the gallery pass (pinned exactly by gallery-size-m249.test.ts)
 let pass = 0; const fails: string[] = []
+const glbNodes = (p: string): string[] => { const b = readFileSync(p), jl = b.readUInt32LE(12); return (JSON.parse(b.subarray(20, 20 + jl).toString('utf8')).nodes as { name?: string }[]).map(x => x.name ?? '') }
 const ok = (c: boolean, m: string) => { if (c) pass++; else fails.push(m) }
 const CANON = '/root/athernyx/CANON/world/spirits-species.md', DIR = 'docs/looks/m244-croakarc-2026-11-28'
 // names: word for word off the canon line 'Croakarc (Storm): Croakarkor . Croakarielle . **Arcvik** (Ace, pure) . Croakarcun', branch order
@@ -22,7 +23,11 @@ for (const n of looks) {
   ok(existsSync(`public/open/spirits/${n}-icon.png`), `${n}: her gallery icon (our render)`)
   ok(!PUBLIC_FORMS.has(n), `${n}: not in PUBLIC_FORMS (owner preview only)`)
   ok(alexSized('awakened:' + n, 'form:croakarc') || (CROAK_AW_DIAL[n] > formGrow('croakarc') && L.h > parent.h * 1.2), `${n}: grown past Croakarc (dial ${CROAK_AW_DIAL[n]} vs ${formGrow('croakarc')})`)
-  ok(L.glow?.part === 'aura', `${n}: her motif (aura part) glows`)
+  // PROP-STRIP 11-29 (Alex 11-28: nothing that is not part of her): Arcvik's lightning strike on the ground ahead of her + its starburst were her
+  // whole aura, stripped: her glb has no aura part; the other three keep theirs (on her, or floating free)
+  const nodes = glbNodes(`public${L.url}`)
+  if (n === 'arcvik') ok(!nodes.includes('aura') && nodes.includes('body') && nodes.includes('eyes'), `arcvik: no aura part (ground strike stripped 11-29; nodes ${nodes.filter(x => !x.startsWith('b_')).join('/')})`)
+  else ok(L.glow?.part === 'aura' && nodes.includes('aura'), `${n}: her motif (aura part) glows`)
   if (n === 'arcvik') {
     ok(L.rig!.clipV.walk === CROAKARC_RIG.clipV.walk && L.rig!.glbLen === m.glbLen && m.bones === 24, `arcvik: the live Croakarc skink rig (24 bones, her clips), glbLen = her metrics (${m.glbLen})`)
     ok(m.walk.lowest_m > -0.003 && m.run.lowest_m > -0.003, `arcvik: walk / run keep to the ground (${m.walk.lowest_m} / ${m.run.lowest_m} m)`)

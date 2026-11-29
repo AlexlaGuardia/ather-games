@@ -5,7 +5,7 @@ assets/stage3/037-040 (PRIVATE, read for shape + colour, never copied here). Eac
 tools/sculpt_croakore.py, imported, never edited: the toad, the heaviest of the line, warts, moss on crown + shoulders, ochre coat on a golden
 belly, slit-pupilled orange eyes, the amber teardrop lure) and re-shapes her by name:
   oregrak      CHAMPION (pure Earth): bigger and broader, ROCK SHOULDER ARMOUR (two stacked stone plates on each shoulder + a stone cuff on each
-               forearm, in her body), heavy closed fists; her motif = glowing CRACKS in the ground round her (aura, on the root)
+               forearm, in her body), heavy closed fists. (PROP-STRIP 11-29: her glowing cracks in the ground were a ground prop and are gone; no aura part.)
   croakorelle  VIRTUOSO: she SINGS: her throat-sac blown round into a great glowing AMBER CRYSTAL ball in front of her chest (aura, skinned to
                her throat, so it swells on the croak); small amber crystals rising from the ground round her (aura, root); a greener coat
   croakoris    ACE (a leaping burrower): lean, long legs and big feet, arms flung wide with the fingers spread; her motif = the burrow she
@@ -157,7 +157,9 @@ AURA_LURE = ()
 AURA_ROOT = {'oregrak': (CRACK,), 'croakorelle': (AMBER_HI, AMBER_D), 'croakoris': (EARTH, EARTH_HI), 'croakormyr': ()}[FORM]
 def aura_parts():
     out = []; rng = np.random.default_rng(37)
-    if FORM == 'oregrak':   # cracks in the ground: jagged lines branching out round her (front + sides), tapering
+    if FORM == 'oregrak':   # PROP-STRIP 11-29 (Alex 11-28: nothing that is not part of her): her cracks in the ground were her whole aura: gone
+        pass
+    elif False:             # (the cracks, kept for the record, never built)
         for ang in (-2.3, -1.65, -1.0, -.45, .15, .75, 1.35, 2.0, 2.6):
             r0, r1 = .50 + .06 * rng.random(), .86 + .14 * rng.random(); n = 9; rr = np.linspace(r0, r1, n); jit = np.cumsum(rng.normal(0, .07, n)); jit -= jit[0]
             Q = np.c_[np.sin(ang + jit * .25) * rr, np.cos(ang + jit * .25) * rr + .10]
@@ -205,7 +207,9 @@ def tube(Q, r0, r1, col, sides=6):
     return np.array(P), np.array(Fc), col
 _glb = S.glb
 def glb_with_aura(path, parts):
-    aV, aF, aC = S.join(aura_parts()); parts = dict(parts, aura=(aV, aF, aC, S.normals(aV, aF))); print('aura tris', len(aF), 'verts', len(aV)); return _glb(path, parts)
+    ap = aura_parts()
+    if not ap: print('no aura part'); return _glb(path, parts)   # PROP-STRIP 11-29: Oregrak has none
+    aV, aF, aC = S.join(ap); parts = dict(parts, aura=(aV, aF, aC, S.normals(aV, aF))); print('aura tris', len(aF), 'verts', len(aV)); return _glb(path, parts)
 S.glb = glb_with_aura
 _dec = S.decimate
 def decimate(V, Fc, n):

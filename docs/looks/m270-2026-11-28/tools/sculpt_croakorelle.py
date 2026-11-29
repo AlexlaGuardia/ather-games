@@ -1,7 +1,8 @@
 """M270 (world, 11-28): CROAKORELLE rebuilt to her NEW locked art (athernyx assets/stage3/038-croakorelle.png, Magii #19477, athernyx 83e51e4;
 PRIVATE, read for shape + colour, never copied here). The mud princess: a great sitting toad whose LURES ARE WORN LIKE HAIR, a crown of long
 dark strands springing from the top of her head, arching up and out and drooping down round her like hair, each ending in a hanging glowing
-bulb. No single central lure, no crystal ball (the pre-M270 art's). Amber crystal sprouts round her on the ground stay (the new art has them).
+bulb. No single central lure, no crystal ball (the pre-M270 art's). (PROP-STRIP 11-29: the amber crystal sprouts round her on the ground were
+a ground prop and are gone; the hair is her whole aura now.)
     python sculpt_croakorelle.py <out.glb> [tris]
 Body = sheet 12's Croakorelle (m244-croakore tools/sculpt_croakorew.py, imported with CROAKOREW_FORM=croakorelle, never edited) with the lure
 dropped, a greener coat, a bigger head. Hair = the AURA part (unlit, glows): STRANDS (dark stalks) + BULBS; rig_croakorelle.py skins each strand
@@ -38,10 +39,7 @@ def aura_parts():
         P, Fc, col = tube(Q, .013, .008, STALK, 6); out.append(facet(P, Fc, col))
         tip = Q[-1]; out.append(icosphere(tip + V3(0, -br * 1.05, 0), br, BULB, 1, (.86, 1.08, .86)))        # the hanging bulb, a teardrop
         out.append(icosphere(tip + V3(0, -br * .12, 0), br * .42, CAP, 1, (1, .7, 1)))                     # its dark cap where the strand meets it
-    for c, n_, s in ((V3(.66, 0, .30), 4, 1.3), (V3(-.68, 0, .16), 3, 1.1), (V3(.46, 0, .74), 2, .85), (V3(-.40, 0, .76), 3, 1.0), (V3(.70, 0, -.20), 2, .9)):
-        for i in range(n_):   # amber sprouts on the ground round her
-            tilt = V3(rng.normal(0, .35), 1, rng.normal(0, .35)); off = V3(rng.normal(0, .045), 0, rng.normal(0, .045)) if i else V3(0, 0, 0)
-            out.append(crystal(c + off, tilt, (.028 if i == 0 else .018) * s, (.20 if i == 0 else .11 + .05 * rng.random()) * s, AMBER_HI if i % 2 else AMBER_D, floor=.0015))
+    # PROP-STRIP 11-29 (Alex 11-28: nothing that is not part of her): her amber crystal sprouts on the ground are gone (they rode the ground bone)
     return out
 F.aura_parts = aura_parts
 if __name__ == '__main__': F.C.build(S, sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 6000)

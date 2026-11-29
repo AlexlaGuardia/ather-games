@@ -1,6 +1,6 @@
 """M244 sheet 9: ARCVIK's rig = the live CROAKARC skink rig (m202-croakling-pass2 tools/rig_croakarc.py, copied, the changes marked M244):
 the same 24 bones + clips; her body from sculpt_croakaw.py arcvik; + an AURA part (the strike + starburst on the root: it stands on the
-ground ahead of her) + the m244-quality baked tail springs.
+ground ahead of her; PROP-STRIP 11-29: gone, so no aura part, the hook stays for a glb that has one) + the m244-quality baked tail springs.
 The live header follows.
 M202 pass 2: CROAKARC's own skeleton (the Croakling's Storm form as a SKINK: long low trunk slung between splayed legs, head forward,
 a long tail curling up at its end, a pointed crest; sculpt_croakarc.py). Off rig_marlotl.py (the M132 quadruped plan, 24 bones, clips
@@ -56,7 +56,7 @@ W = K.four(W); parts['body'] = dict(m, W=W); eP = live['eyes']['POSITION'].astyp
 vein = np.abs(eC - np.array(SM.lin(SM.VEIN)[:3])).max(1) <= 1; e = np.zeros((len(eP), len(nb))); e[:, nb.index('head')] = 1
 from scipy.spatial import cKDTree
 _, nn = cKDTree(V0).query(eP[vein]); e[vein] = W[nn]; parts['eyes'] = dict(live['eyes'], W=K.four(e)); print('vein verts', vein.sum(), 'of', len(eP))
-ax = np.zeros((len(live['aura']['POSITION']), len(nb))); ax[:, nb.index('root')] = 1; parts['aura'] = dict(live['aura'], POSITION=(live['aura']['POSITION'] + np.array([0, .005, 0], np.float32)), W=ax)   # lifted 5 mm: the starburst's tubes sat 4 mm under   # M244: the strike on the ground (root)
+if 'aura' in live: ax = np.zeros((len(live['aura']['POSITION']), len(nb))); ax[:, nb.index('root')] = 1; parts['aura'] = dict(live['aura'], POSITION=(live['aura']['POSITION'] + np.array([0, .005, 0], np.float32)), W=ax)   # lifted 5 mm: the starburst's tubes sat 4 mm under   # M244: the strike on the ground (root)
 LEGS = ('fl', 'fr', 'hl', 'hr'); SOLE = {f: V0[(W[:, nb.index(f + '_paw')] > .5) & (V0[:, 1] < .10)] - np.array(SK[f + '_paw'][1]) for f in LEGS}
 LEN = {f: sum(np.linalg.norm(np.array(SK[f + a][1]) - np.array(SK[f + b][1])) for a, b in (('_up', '_lo'), ('_lo', '_paw'))) for f in LEGS}
 def clear(f, R):

@@ -21,7 +21,7 @@ const ONLY = flag('--only', '').split(',').filter(Boolean).map(Number)
 const AW = GALLERY.filter(r => r.aw && (!ONLY.length || ONLY.includes(r.num)))
 // PROP-STRIP 11-29 (Alex 11-28: nothing that is not part of her, so she moves normally): forms whose WHOLE aura was a ground prop now ship
 // with no aura part at all (as the base forms). For them the assert flips: no aura mesh mounted. Add a look here only when its sculpt drops the part.
-const NO_AURA = new Set(['cragkor', 'craglaya', 'craglix', 'marlothar', 'marnami', 'vulnitar', 'vulnixeth', 'noctithar', 'undelle', 'noctivex', 'aurlok'])
+const NO_AURA = new Set(['cragkor', 'craglaya', 'craglix', 'marlothar', 'marnami', 'vulnitar', 'vulnixeth', 'noctithar', 'undelle', 'noctivex', 'aurlok', 'arcvik', 'oregrak', 'tidarok'])
 /* +4 Noctix, sheet 26; +4 Tidari, sheet 24; +4 Lumebear, sheet 27; +4 Aurlotl, sheet 28; +4 Lepnix, sheet 29; +4 Leparc, sheet 30 */ ok(GALLERY.filter(r => r.aw).length === 136, `136 awakened rows in the roster (${GALLERY.filter(r => r.aw).map(r => `#${r.num} ${r.name}`).join(', ')})`)
 const br = await puppeteer.launch({ protocolTimeout: 900000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 try {

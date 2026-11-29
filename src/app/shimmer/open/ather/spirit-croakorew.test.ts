@@ -5,6 +5,7 @@ import { AWAKENED_BRANCHES, AWAKENED_NAMES } from '../../spirits/spirit'
 import { PUBLIC_FORMS } from './spirit-public'
 import { GALLERY } from '../../dev/editors/spirit-gallery'
 let pass = 0; const fails: string[] = []
+const glbNodes = (p: string): string[] => { const b = readFileSync(p), jl = b.readUInt32LE(12); return (JSON.parse(b.subarray(20, 20 + jl).toString('utf8')).nodes as { name?: string }[]).map(x => x.name ?? '') }
 const ok = (c: boolean, m: string) => { if (c) pass++; else fails.push(m) }
 const CANON = '/root/athernyx/CANON/world/spirits-species.md', DIR = 'docs/looks/m244-croakore-2026-11-28'
 // M270 (Alex 11-28, his own doodle, Magii #19480): Croakormyr rebuilt to her new locked art: a tangle on four curled lure legs, her own rig
@@ -30,12 +31,15 @@ for (const n of looks) {
   ok(existsSync(`public/open/spirits/${n}-icon.png`), `${n}: her gallery icon (our render)`)
   ok(!PUBLIC_FORMS.has(n), `${n}: not in PUBLIC_FORMS (owner preview only)`)
   ok(CROAKORE_AW_DIAL[n] > formGrow('croakore') && L.h > parent.h * 1.2, `${n}: grown past Croakore (dial ${CROAKORE_AW_DIAL[n]} vs ${formGrow('croakore')})`)
-  ok(L.glow?.part === 'aura' && m.tris.aura > 0, `${n}: her motif (aura part, ${m.tris.aura} tris) glows`)
+  // PROP-STRIP 11-29 (Alex 11-28: nothing that is not part of her): Oregrak's glowing cracks in the ground were her whole aura, stripped: no aura part
+  const nodes: string[] = glbNodes(`public${L.url}`)
+  if (n === 'oregrak') ok(m.tris.aura === 0 && m.aura_box === null && !nodes.includes('aura') && nodes.includes('body') && nodes.includes('eyes'), `${n}: no aura part (ground cracks stripped 11-29; glb nodes ${nodes.filter(x => !x.startsWith('b_')).join('/')})`)
+  else ok(L.glow?.part === 'aura' && m.tris.aura > 0 && nodes.includes('aura'), `${n}: her motif (aura part, ${m.tris.aura} tris) glows`)
   ok(Math.abs(L.rig!.glbLen - m.glbLen) < 1e-3, `${n}: glbLen = her metrics (${m.glbLen})`)
   if (n === 'croakoris') ok(m.biped && m.bones === 18 + 8 && m.whips?.bones === 8 && Math.abs(L.rig!.clipV.walk - m.walk.v_glb) < 1e-3 && Math.abs(L.rig!.clipV.run - m.run.v_glb) < 1e-3, `${n}: M270 stands up: the upright biped + a four-bone whip chain a side (${m.bones} bones), clips at v_glb ${m.walk?.v_glb} / ${m.run?.v_glb}`)
   else if (n === 'croakorelle') ok(m.bones === 20 + m.hair.bones && Math.abs(L.rig!.clipV.walk - 0.55 / m.height_m) < 2e-3 && Math.abs(L.rig!.clipV.run - 2.4 / m.height_m) < 1e-2, `${n}: the live Croakore frog rig + the ground bone + M270 hair (${m.hair.bones} bones), clips timed at her height_m ${m.height_m}`)
   else if (n !== MYR) ok(m.bones === 20 && Math.abs(L.rig!.clipV.walk - 0.55 / m.height_m) < 2e-3 && Math.abs(L.rig!.clipV.run - 2.4 / m.height_m) < 1e-2, `${n}: the live Croakore frog rig (19 bones + the ground bone), clips timed at her height_m ${m.height_m}`)
-  ok(m.aura_lowest_glb >= 0 && ['idle', 'walk', 'run', 'sit', 'lie'].every(c => (m[c].lowest_m ?? m[c].lowest_glb) > -0.003), `${n}: body / eyes / aura keep above the ground in every clip (aura lowest ${m.aura_lowest_glb})`)
+  ok((n === 'oregrak' ? m.aura_lowest_glb === null : m.aura_lowest_glb >= 0) && ['idle', 'walk', 'run', 'sit', 'lie'].every(c => (m[c].lowest_m ?? m[c].lowest_glb) > -0.003), `${n}: body / eyes / aura keep above the ground in every clip (aura lowest ${m.aura_lowest_glb})`)
   if (n === 'croakorelle') ok(m.hair.strands >= 10 && m.hair.sway_peak_rad.walk > 0.1 && m.hair.sway_peak_rad.idle > 0.03 && m.hair.farthest_vert < 0.03, `${n}: her hair (${m.hair.strands} lure strands, each its own two-bone chain) sways (walk ${m.hair.sway_peak_rad.walk} / idle ${m.hair.sway_peak_rad.idle} rad), every vert on its strand`)
   else if (n === 'croakoris') ok(m.whip_spring_peak_rad.walk > 0.05 && m.jiggle_peak_rad.walk > 0.05, `${n}: baked whip + tail springs (walk ${m.whip_spring_peak_rad.walk} / ${m.jiggle_peak_rad.walk} rad)`)
   else if (n !== MYR) ok(m.jiggle_peak_rad.walk > 0.05, `${n}: baked lure springs (walk peak ${m.jiggle_peak_rad.walk} rad)`)
@@ -46,7 +50,10 @@ for (const n of looks) {
 const [o, e, a, y] = looks.map(n => M[n])
 const wide = (m: { body_box: number[][] }) => m.body_box[1][0] - m.body_box[0][0]
 ok(wide(o) > Math.max(wide(e), wide(a), wide(y)) && o.body_box[1][1] > e.body_box[1][1] && CROAKORE_AW_DIAL.oregrak >= Math.max(...Object.values(CROAKORE_AW_DIAL)), `oregrak: the broadest + tallest body (${wide(o).toFixed(2)} glb wide), the biggest dial`)
-ok(o.aura_box[1][0] - o.aura_box[0][0] > 1.4 && o.aura_box[1][1] < 0.01, `oregrak: cracks flat on the ground, wider than her (${(o.aura_box[1][0] - o.aura_box[0][0]).toFixed(2)} glb)`)
+// PROP-STRIP 11-29: Oregrak's cracks (flat on the ground, wider than her) are gone (pinned above: no aura part); Croakorelle's amber sprouts on the
+// ground are gone too: what is left of her aura is her hair, at rest all of it well up off the ground (it used to reach 2 mm, the sprouts;
+// in her lie the hanging bulbs may still rest on the floor, which is her, so the clip minimum is not pinned here)
+ok(e.aura_box[0][1] > 0.1, `croakorelle: no ground crystals, her aura (hair) lowest ${e.aura_box[0][1]} glb at rest`)
 // M270 (new locked art): Croakorelle's lures are HAIR (strands out past her body on both sides and over her crown); Croakoris STANDS (over 1.4x a
 // sitting sister's height, her tail out behind) with her whips up over her head. Oregrak's 'tallest' now counts the sitting toads only.
 ok(e.aura_box[0][0] < e.body_box[0][0] - 0.1 && e.aura_box[1][0] > e.body_box[1][0] + 0.1 && e.aura_box[1][1] > e.body_box[1][1] + 0.15, `croakorelle: her hair out past both sides and over her crown (aura x ${e.aura_box[0][0]}..${e.aura_box[1][0]} vs body ${e.body_box[0][0]}..${e.body_box[1][0]}, top ${e.aura_box[1][1]} vs ${e.body_box[1][1]})`)

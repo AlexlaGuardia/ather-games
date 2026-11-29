@@ -6,7 +6,8 @@ sculpt_croakarc.py, imported, never edited: the skink head with the Croakling's 
 dorsal spines, the glowing branching lightning veins) and re-shapes her by name:
   kor    CHAMPION: stands UP, heavy, armoured pauldrons, a toothy grin, a bulb LURE on a stalk, lightning crackling round her
   ielle  VIRTUOSO: stands up, slim, one hand raised palm up, a RING of glowing orbs on a thread of current round her
-  arcvik ACE (pure Storm): stays a skink, leaner, a taller crest, a BOLT striking the ground ahead of her (starburst where it lands)
+  arcvik ACE (pure Storm): stays a skink, leaner, a taller crest. (PROP-STRIP 11-29: the bolt striking the ground ahead of her + its
+         starburst were a ground prop and are gone; she ships with no aura part.)
   cun    ENIGMA: sits up like a frog, eyes CLOSED, a flat hushed mouth; her lure floats FREE above her, a slow ball of lightning on one thread
 Palette from the locked art (paler, silvery ice-blue than the live form). Parts: body, eyes (unlit: eyes, gem, veins, teeth, stalk, lashes),
 AURA (unlit, the motif: per-colour bone in AURA_BONE, the rest on AURA_DEFAULT; rig_croakup.py / rig_arcvik.py)."""
@@ -246,14 +247,8 @@ def aura_parts():
             a = 2 * np.pi * k / 9 + .2; out += [sphere(ring(a), .048, ORB, 2), sphere(ring(a), .024, ORBH, 1)]
         h = P_['HND'] + V3(.03, .07, .03); out += [sphere(h, .040, ORB, 2), sphere(h, .020, ORBH, 1)]                # one resting over her raised palm
         b = surf(V3(0, .50, .6), V3(0, 0, -1)) + V3(0, 0, .045); out += [sphere(b, .036, ORB, 2), sphere(b, .018, ORBH, 1)]   # and the one glowing at her belly
-    elif FORM == 'arcvik':
-        g0 = V3(.06, .0, 1.05); top = V3(.30, 1.45, 1.30)
-        Q = jag(top, g0 + V3(0, .01, 0), 16, .07, rng); out.append(tube(Q, .022, .012, BOLT, 6)); out.append(tube(Q + V3(0, 0, .002), .010, .006, STAR, 5))
-        for i in (5, 9):
-            m = Q[i]; Q2 = jag(m, m + V3(rng.uniform(-.3, .3), -.32, rng.uniform(-.1, .2)), 6, .04, rng); out.append(tube(Q2, .010, .003, BOLT2, 5))
-        for k in range(10):                                                                                          # the starburst where it lands
-            a = 2 * np.pi * k / 10; L = .16 if k % 2 else .26; out.append(tube([g0 + V3(0, .012, 0), g0 + V3(np.cos(a) * L, .012 + .05 * (k % 2 == 0), np.sin(a) * L)], .016, .002, STAR, 4))
-        out.append(sphere(g0 + V3(0, .02, 0), .045, STAR, 2, (1, .5, 1)))
+    # PROP-STRIP 11-29 (Alex 11-28: nothing that is not part of her): Arcvik's lightning strike standing on the ground ahead of her + its
+    # starburst splash were a ground prop and are gone; that was her whole aura, so she ships with no aura part (finish() drops it).
     elif FORM == 'cun':
         c = V3(.02, 1.36, .18); out += [sphere(c, .13, BULB, 3), sphere(c, .075, BULBH, 2)]                         # her lure, floating free: a slow ball of lightning
         top = onto(IT(V3(0, .45, .38))[None])[0]; Q = jag(c - V3(0, .12, 0), top + V3(0, .02, 0), 12, .022, rng); out.append(tube(Q, .0065, .0045, THREAD, 5))   # tethered by one thread
@@ -271,8 +266,10 @@ def finish(V, Fa, path):
     base = np.array([1, 2, 3]); cols = np.array([pal[k] if k >= 0 else base for k in lab]); key, inv = np.unique(np.c_[Fa.ravel(), np.repeat(cols, 3, 0)], axis=0, return_inverse=True)
     VV, NN, CC = V[key[:, 0]], N[key[:, 0]], np.c_[key[:, 1:], np.full(len(key), 255)]; FF = inv.reshape(-1, 3)
     g = (key[:, 1:] == base).all(1); sh = np.clip(.5 + .5 * NN[:, 1], 0, 1)[:, None]; CC[g, :3] = C(SM.PAL['lo']) * (1 - sh[g]) + C(SM.PAL['hi']) * sh[g]
-    eV, eF, eC = join(eyes_parts()); aV, aF, aC = join(aura_parts())
-    S.glb(path, dict(body=(VV, FF, CC.astype(np.uint8), NN), eyes=(eV, eF, eC.astype(np.uint8), S.normals(eV, eF)), aura=(aV, aF, aC.astype(np.uint8), S.normals(aV, aF))))
+    eV, eF, eC = join(eyes_parts()); ap = aura_parts(); aV, aF, aC = join(ap) if ap else (None, [], None)
+    parts = dict(body=(VV, FF, CC.astype(np.uint8), NN), eyes=(eV, eF, eC.astype(np.uint8), S.normals(eV, eF)))
+    if ap: parts['aura'] = (aV, aF, aC.astype(np.uint8), S.normals(aV, aF))   # PROP-STRIP 11-29: Arcvik has none
+    S.glb(path, parts)
     print(FORM, 'body tris', len(FF), 'eyes tris', len(eF), 'aura tris', len(aF), 'bolts', len(BOLTS), 'bounds', VV.min(0).round(3).tolist(), VV.max(0).round(3).tolist())
 
 def build(out, tris=11000):
