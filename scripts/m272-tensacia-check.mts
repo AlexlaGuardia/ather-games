@@ -44,7 +44,8 @@ try {
   await p.waitForFunction(() => (window as any).__ather?.wildsLoaded?.().length > 0, { timeout: 240000, polling: 1000 }); await sleep(2000)
   const greg = { id: 'greg', tile: 'first-wilds', x: -300, y: 0, z: 300, biome: 0, made: 0 }
   for (let i = 0; i < 6 && (await A('zone')) !== 'wilds'; i++) { await A('travel', { kind: 'waymark', w: greg }); for (let k = 0; k < 30 && (await A('zone')) !== 'wilds'; k++) await sleep(1000) }
-  ok((await A('zone')) === 'wilds', 'a fresh keeper (no owner key) is in the Wilds, on the scratch layer')
+  ok((await A('zone')) === 'wilds', `a fresh keeper${KEY ? ' (owner: gauge on)' : ''} is in the Wilds, on the scratch layer`)
+  if (KEY) { await p.keyboard.press('Backquote'); await sleep(800) }   // the owner's perf gauge (M283)
   await A('tp', B.x + 24, B.z - 4, 0); await sleep(12000)
   await p.evaluate(() => (window as any).__ather?.pin?.(true)); await sleep(3000)
   const d = await p.evaluate(() => { const all = ((window as any).__nodeTrees?.drawn?.() ?? []) as { id: string; dep: number; kind: string }[]
