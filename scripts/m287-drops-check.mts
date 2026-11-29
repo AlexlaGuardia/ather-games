@@ -96,8 +96,9 @@ try {
     const near = [...live].sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z))[0], had = await bagOf(near.item)
     await p.evaluate((x, z) => (window as any).__ather.tp(x, z), near.x, near.z)
     let gone = false; for (let i = 0; i < 30 && !gone; i++) { await sleep(300); gone = !(await loot()).some(d => d.id === near.id) }
-    await sleep(800); const now = await bagOf(near.item)
-    ok(gone && now - had === near.n, `picked up: ${near.item} x${near.n} -> bag ${had} -> ${now}`)
+    await sleep(800); const now = await bagOf(near.item), lost = (sumOf(live)[near.item] ?? 0) - (sumOf(await loot())[near.item] ?? 0)
+    // every same-item stack within 2 m comes too: the bag gains exactly what left the ground (not just the one stood on)
+    ok(gone && now - had === lost && lost >= near.n, `picked up: ${near.item} (stood on x${near.n}, ground lost ${lost}) -> bag ${had} -> ${now}`)
   }
   ok(errs.length === 0, `0 page errors ${errs.join(' | ')}`)
 } catch (e) { ok(false, 'threw: ' + String(e).slice(0, 300)) } finally { await br.close() }
