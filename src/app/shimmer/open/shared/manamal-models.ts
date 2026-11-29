@@ -40,6 +40,10 @@ export const MANAMAL_MODELS: Partial<Record<ManamalModelId, ManamalModelSpec>> =
   // tips, ~0.5 m at the withers. walk 1:1 at 0.9 m/s (the workroom idler's stroll), run (a gallop) 3.0. The glb carries a SIXTH clip
   // `dance` (outside MANAMAL_CLIPS, played by name: a play-bow, a bounce, a hopping spin) for each potion craft (sporehound-metrics.json)
   sporehound: { url: '/open/manamals/sporehound-rigged.glb', icon: '/open/manamals/sporehound-icon.png', h: 0.72, walkV: 0.9, runV: 3.0, emissive: '#ffd08a', emissiveI: 0.06 },
+  // the Farming @15 Mana'mal that settles in the Farm room's back corner (canon: a small rabbit, ears twitch toward mana, faint
+  // iridescent fur; locked art: upright, fluffy cream, white front, long lop ears with a rainbow sheen, short tufted ears up top):
+  // 0.42 m to the ear tips. walk = little hops 1:1 at 0.6 m/s (the Farm idler's), run = long bounds, 2.2 (dustwhisker-metrics.json)
+  dustwhisker: { url: '/open/manamals/dustwhisker-rigged.glb', icon: '/open/manamals/dustwhisker-icon.png', h: 0.42, walkV: 0.6, runV: 2.2, emissive: '#ffe2b0', emissiveI: 0.06 },
   stillwyrm: { url: '/open/manamals/stillwyrm-rigged.glb', icon: '/open/manamals/stillwyrm-icon.png', h: 1.6, walkV: 1.0, runV: 2.2, emissive: '#bfe8e0', emissiveI: 0.08 },
 }
 export const manamalModel = (id: ManamalModelId): ManamalModelSpec | null => MANAMAL_MODELS[id] ?? null

@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'fs'
 import { join } from 'path'
 import { MANAMAL_MODELS, MANAMAL_PUBLIC, MANAMAL_CLIPS, manamalClip, manamalModel } from './manamal-models'
 import { COMPANIONS } from './companion'
+import { IDLE } from '../ather/workroom-idlers'
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
 const ROOT = join(__dirname, '../../../../..')
@@ -38,6 +39,12 @@ ok(!!sh && sh.h >= 0.55 && sh.h <= 0.9 && sh.walkV < sh.runV, `Sporehound, a lea
   ok((j.animations ?? []).some(a => a.name === 'dance'), 'Sporehound: the glb carries the extra dance clip for the workroom idler')
   const tris = j.meshes.flatMap(m => m.primitives).reduce((t, p) => t + j.accessors[p.indices].count / 3, 0)
   ok(tris <= 10000, `Sporehound stays light: ${tris} tris <= 10k`) }
+const dw = manamalModel('dustwhisker')   // M274 Dustwhisker: the Farming @15 that settles in the Farm room's back corner
+ok(!!dw && dw.h >= 0.3 && dw.h <= 0.55 && dw.walkV < dw.runV, `Dustwhisker, a small upright rabbit: 0.3-0.55 m to the ear tips, walk under run (got ${dw?.h})`)
+ok(!!dw && Math.abs(dw.walkV - IDLE.walk.dustwhisker.v) < 0.05, `Dustwhisker's walk plays 1:1 at the Farm idler's stroll (${dw?.walkV} vs ${IDLE.walk.dustwhisker.v})`)
+{ const b = readFileSync(join(ROOT, 'public', dw!.url)), n = b.readUInt32LE(12), j = JSON.parse(b.subarray(20, 20 + n).toString()) as { accessors: { count: number }[]; meshes: { primitives: { indices: number }[] }[] }
+  const tris = j.meshes.flatMap(m => m.primitives).reduce((t, p) => t + j.accessors[p.indices].count / 3, 0)
+  ok(tris <= 10000, `Dustwhisker stays light: ${tris} tris <= 10k`) }
 for (const [id, s] of Object.entries(MANAMAL_MODELS)) {
   const glb = join(ROOT, 'public', s!.url), icon = join(ROOT, 'public', s!.icon)
   ok(existsSync(glb) && existsSync(icon), `${id}: glb + icon are in public/`)
