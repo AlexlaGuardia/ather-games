@@ -6,6 +6,7 @@ import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { dashPondCells } from '../../world/dash-builder'
 import type { WaterMap } from './wilds-edits'
+import { useWaterMaterial } from '../shared/water-material'   // BETA M289: ripples, Fresnel, sky colour (no foam: no heightfield here)
 
 export const DASH_WATER_COL = '#4aa0d0'
 export function DashWater({ ground, water, base = 0, rev = 0, tag = 'dashWater' }: { ground: Record<string, number> | null | undefined; water: WaterMap | null | undefined; base?: number; rev?: number; /** M260 s4: 'dashSwim' = a swim section's own pool (dash-track swimPools), counted apart from the brush's */ tag?: string }) {
@@ -22,6 +23,7 @@ export function DashWater({ ground, water, base = 0, rev = 0, tag = 'dashWater' 
     return g
   }, [ground, water, base, rev])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => geo?.dispose(), [geo])
+  const mat = useWaterMaterial(() => ({ color: DASH_WATER_COL, opacity: 0.72, side: THREE.DoubleSide }), [])
   if (!geo) return null
-  return <mesh geometry={geo} userData={{ [tag]: (geo.index?.count ?? 0) / 6 }}><meshLambertMaterial color={DASH_WATER_COL} transparent opacity={0.72} side={THREE.DoubleSide} /></mesh>
+  return <mesh geometry={geo} material={mat} userData={{ [tag]: (geo.index?.count ?? 0) / 6 }} />
 }

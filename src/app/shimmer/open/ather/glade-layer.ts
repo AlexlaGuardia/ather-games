@@ -85,6 +85,15 @@ export function gladePonds(layer: GladeLayer, base: (x: number, z: number) => nu
   return cells
 }
 
+/** BETA M289: the heights the water sits over (the base + edits, gladePonds' own grid: h[j * GLADE_N + i] at tile-local
+ *  -GLADE_SIZE/2 + i * GLADE_CELL); a void vertex is -Infinity (no foam over the cloud). The water's shoreline foam reads it. */
+export function gladePondHeights(layer: GladeLayer): Float32Array {
+  const s = (baseSample ??= sampleGladeBase(gladeZoneGround)), { voidV } = s, h = Float32Array.from(s.h)
+  for (let n = 0; n < h.length; n++) if (voidV[n]) h[n] = -Infinity
+  if (layer.edits) for (const k in layer.edits) { const n = +k; if (n >= 0 && n < GLADE_N * GLADE_N && !voidV[n]) h[n] += layer.edits[k] / 10 }
+  return h
+}
+
 /** GladeWater draws a painted cell this far under its level */
 export const GLADE_WATER_DROP = 0.05
 const TRUNK = 0.32

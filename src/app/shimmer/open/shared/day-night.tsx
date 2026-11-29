@@ -37,6 +37,7 @@ import { SKY, DAY, NIGHT } from './sky-palette'
 import { irradianceUp, hourLight, sunPosition, SILVER_POSITIONS } from './hour-light'
 import { CORE_DIR, CORE_RADIUS, coreBank, BREATH, TURN_S } from './core-sky'
 import { WISP, wispDensity } from './sky-wisps'
+import { WATER_SHARED, skyForWater } from './water-material'   // BETA M289
 
 // ── The sky dome (2026-08-08; ★ REBUILT 2026-09-23 against canon's *The sky, looked at*) ──────
 // A camera-following inverted sphere with the whole sky in ONE fragment shader. Drawing the sky's
@@ -396,6 +397,7 @@ export function VoxelDayNight(
       const u = skyMat.uniforms
       ;(u.uZenith.value as THREE.Color).copy(lerpInto(P.zenith, sv))
       ;(u.uHorizon.value as THREE.Color).copy(lerpInto(P.horizon, sv))
+      skyForWater(WATER_SHARED.uSkyZen.value, u.uZenith.value as THREE.Color); skyForWater(WATER_SHARED.uSkyHor.value, u.uHorizon.value as THREE.Color)   // M289: the water reflects this sky
       // The Core does not move; only its bank does. blaze (1) → gold (⅔) → ember (⅓ and below).
       const bank = coreBank(p)
       const cc = u.uCoreCol.value as THREE.Color

@@ -23,6 +23,7 @@ import { SceneryView } from './scenery-view'   // M260 s2: the Glade's own insta
 import { dashScenery, dodgeLane, offAt, pieceGround } from './dash-scenery'
 import type { Prop } from '../../world/builder-props'
 import { DashWater } from './dash-water-view'   // M260 s3
+import { useWaterMaterial } from '../shared/water-material'   // BETA M289
 import { dashPondCells } from '../../world/dash-builder'
 import type { WaterMap } from './wilds-edits'
 
@@ -60,11 +61,12 @@ function TrackMesh({ rt }: { rt: RaceTrack }) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g
   }), [rt])
   useEffect(() => () => { geo.dispose(); water.forEach(w => w.dispose()) }, [geo, water])
+  const waterMat = useWaterMaterial(() => ({ color: '#4aa0d0', opacity: 0.6, side: THREE.DoubleSide }), [])   // M289: the swim stretches' water
   const fin = racerAt(rt, rt.track.len, 0), st = racerAt(rt, 0, 0), w = rt.width + 0.6
   return (
     <group>
       <mesh geometry={geo}><meshLambertMaterial vertexColors side={THREE.DoubleSide} /></mesh>
-      {water.map((g, i) => <mesh key={i} geometry={g}><meshLambertMaterial color="#4aa0d0" transparent opacity={0.6} side={THREE.DoubleSide} /></mesh>)}
+      {water.map((g, i) => <mesh key={i} geometry={g} material={waterMat} />)}
       <mesh position={[st.x, 0.02 + rt.lift(st.x, st.z), st.z]} rotation-y={st.heading}><boxGeometry args={[w, 0.04, 0.3]} /><meshBasicMaterial color="#fbf4e4" /></mesh>
       <group position={[fin.x, rt.lift(fin.x, fin.z), fin.z]} rotation-y={fin.heading} data-dash-finish>
         <mesh position={[-w / 2, 1.4, 0]}><boxGeometry args={[0.25, 2.8, 0.25]} /><meshLambertMaterial color="#8d4119" /></mesh>
