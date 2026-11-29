@@ -36,6 +36,7 @@ import { UNDER, fogUnder, domeVeil, stepUnder, newUnderState } from './underwate
 import { SKY, DAY, NIGHT } from './sky-palette'
 import { irradianceUp, hourLight, sunPosition, SILVER_POSITIONS } from './hour-light'
 import { CORE_DIR, CORE_RADIUS, coreBank, BREATH, TURN_S } from './core-sky'
+import { WISP, wispDensity } from './sky-wisps'
 
 // ── The sky dome (2026-08-08; ★ REBUILT 2026-09-23 against canon's *The sky, looked at*) ──────
 // A camera-following inverted sphere with the whole sky in ONE fragment shader. Drawing the sky's
@@ -54,9 +55,14 @@ import { CORE_DIR, CORE_RADIUS, coreBank, BREATH, TURN_S } from './core-sky'
 //   · THE HAND-OFF: as the Core dims, the cloud-walls at the rim kindle — a silver band low on the
 //     dome that rises exactly as the coal banks, so the light visibly moves from overhead out to
 //     the perimeter. At dawn it goes quiet as the Core takes the light back.
+//   · ONE form of cloud (M288, canon amended 2026-11-29, athernyx 33ea370, ather.md Boundary):
+//     "thin low cloud wisps near the horizon walls, never overhead; the open sky stays empty".
+//     `wisps()` below: a drifting streak noise MASKED to a low band just over the HorizonRing
+//     (cloud-edge.tsx); the mask is exactly 0 from WISP_TOP up (sky-wisps.ts), so overhead is
+//     empty by construction. Coloured from the horizon + kindle + the Core's hour, never a hue of
+//     its own. `uCloud` = density, 0 = off (the low-end knob, `?wisps=`).
 //   · Nothing else. No moon, no aurora (the mortal sky's), nothing that crosses. The emptiness is
 //     the point, so the next thing added here needs a ruling first.
-// Clouds are deliberately absent — held for their own pass.
 const SKY_VERT = /* glsl */ `
   varying vec3 vDir;
   void main() {
@@ -77,6 +83,8 @@ const SKY_FRAG = /* glsl */ `
   // THE DOME SETS fog:false, SO SCENE FOG CANNOT HIDE IT. Underwater it is the one thing that would
   // read as a renderer fault, so the veil is applied in the shader, last, over everything.
   uniform vec3 uWater; uniform float uVeil;
+  uniform float uCloud;    // M288 wisp density, 0 = off (no noise is evaluated at all)
+  uniform float uDrift;    // radians the wisp field has turned round the horizon: slow, even
 
   float hash3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
   float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -84,6 +92,27 @@ const SKY_FRAG = /* glsl */ `
     vec2 i = floor(p), f = fract(p), w = f * f * (3.0 - 2.0 * f);
     return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), w.x),
                mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), w.x), w.y);
+  }
+
+  float vnoise3(vec3 p) {
+    vec3 i = floor(p), f = fract(p), w = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(hash3(i), hash3(i + vec3(1,0,0)), w.x), mix(hash3(i + vec3(0,1,0)), hash3(i + vec3(1,1,0)), w.x), w.y),
+               mix(mix(hash3(i + vec3(0,0,1)), hash3(i + vec3(1,0,1)), w.x), mix(hash3(i + vec3(0,1,1)), hash3(i + vec3(1,1,1)), w.x), w.y), w.z);
+  }
+  // -- M288 the wisps: 0..1 coverage. A 3D noise on (horizon circle, elevation) so the ring has no
+  //    seam; stretched ~9x along the horizon so every lump is a thin streak, never a puff. --
+  float wisps(vec3 d, float up) {
+    float band = smoothstep(${WISP.bottom.toFixed(3)}, ${WISP.bottom.toFixed(3)} + ${WISP.rise.toFixed(3)}, up)
+               * (1.0 - smoothstep(${WISP.peak.toFixed(3)}, ${WISP.top.toFixed(3)}, up));
+    if (band <= 0.0) return 0.0;
+    vec2 h = normalize(d.xz + vec2(1e-5));
+    float cs = cos(uDrift), sn = sin(uDrift);
+    h = mat2(cs, -sn, sn, cs) * h;
+    vec3 p = vec3(h.x * 3.2, up * 30.0, h.y * 3.2);
+    float n = vnoise3(p) * 0.6 + vnoise3(p * vec3(2.1, 2.6, 2.1) + 5.3) * 0.3 + vnoise3(p * vec3(4.3, 5.0, 4.3) + 11.7) * 0.1;
+    // keep only the crests: most of the band stays open sky, the rest thin threads
+    float th = mix(0.78, 0.5, clamp(uCloud, 0.0, 2.0) * 0.5);
+    return smoothstep(th, th + 0.16, n) * band;
   }
 
   void main() {
@@ -103,6 +132,16 @@ const SKY_FRAG = /* glsl */ `
 
     // -- the hand-off: the rim kindles as the Core banks --
     sky += uKindle * pow(1.0 - up, 3.0) * night * 0.42;
+
+    // -- the wisps (M288): lit by the hour. Day: the horizon lifted toward the Core's light;
+    //    dusk: the gold/ember of the bank; night: they catch the kindled rim's silver --
+    if (uCloud > 0.0) {
+      float w = wisps(d, up);
+      vec3 dayW = mix(uHorizon, uCoreCol, 0.18 + 0.22 * (1.0 - uBank)) * 1.12;
+      vec3 nightW = uHorizon + uKindle * 0.50;
+      vec3 wc = mix(dayW, nightW, smoothstep(0.25, 0.85, night));
+      sky = mix(sky, wc, w * ${WISP.alpha.toFixed(3)} * min(uCloud, 1.0));
+    }
 
     // -- the Core --
     float c = max(dot(d, uCoreDir), 0.0);
@@ -283,6 +322,7 @@ export function VoxelDayNight(
       uBreath: { value: 1 }, uTurn: { value: 0 },
       uFleck: { value: domeColor(SKY.fleck) }, uKindle: { value: domeColor(SKY.kindle) },
       uWater: { value: domeColor(UNDER.water) }, uVeil: { value: 0 },
+      uCloud: { value: wispDensity() }, uDrift: { value: 0 },
     },
     side: THREE.BackSide, depthWrite: false, fog: false,
   }), [])
@@ -365,6 +405,7 @@ export function VoxelDayNight(
       const t = state.clock.elapsedTime
       u.uBreath.value = 1 + BREATH.depth * Math.sin((t / BREATH.periodS) * Math.PI * 2)
       u.uTurn.value = (t / TURN_S) * Math.PI * 2
+      u.uDrift.value = (t / WISP.driftS) * Math.PI * 2
       u.uVeil.value = domeVeil(ut)
     }
     const hemi = hemiRef.current
