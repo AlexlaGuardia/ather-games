@@ -147,23 +147,26 @@ window.__THREE_DEVTOOLS__.addEventListener('observe', (e) => {
 const coverOf = (p: Page) => p.evaluate(() => (window as any).__water?.cover?.() ?? { cover: 0, meshes: 0 }) as Promise<{ cover: number; meshes: number }>
 
 // try standoffs / headings round the water until it fills >= MIN_COVER of the screen; place(x, z, yaw, pitch) puts the keeper there
-async function frame(p: Page, name: string, seed: { x: number; z: number }, place: (x: number, z: number, yaw: number, pitch: number) => Promise<void>, settle: number) {
+async function frame(p: Page, name: string, seed: { x: number; z: number }, place: (x: number, z: number, yaw: number, pitch: number, lift?: number) => Promise<void>, settle: number, lifts: number[] = [0]) {
   const t = await p.evaluate((x, z) => (window as any).__water?.near?.(x, z), seed.x, seed.z) as any
   if (!t?.n || t.d > 150) { ok(false, `${name}: water found near ${seed.x.toFixed(0)},${seed.z.toFixed(0)} (${t?.meshes ?? 0} water meshes, nearest ${t?.d?.toFixed?.(0) ?? '-'} m; max 150)`); return null }   // 11-29: not some other zone's water km away
   console.log(`  ${name}: water centre ${t.x.toFixed(0)},${t.y.toFixed(1)},${t.z.toFixed(0)} (${t.n} verts, nearest ${t.d.toFixed(0)} m from the seed), ground there ${Number(t.ground).toFixed(2)}`)
   ok(!(t.ground > t.y), `${name}: the water at its centre stands above the ground (water ${t.y.toFixed(2)}, ground ${Number(t.ground).toFixed(2)})`)
-  let best: { cover: number; vx: number; vz: number; yaw: number; pitch: number } | null = null
+  let best: { cover: number; vx: number; vz: number; yaw: number; pitch: number; lift: number } | null = null
   const dirs = [0, 1, 2, 3, 4, 5, 6, 7].map(i => i * Math.PI / 4)
-  for (const strict of [true, false]) for (const stand of [16, 26, 38]) for (const pitch of [-0.35, -0.55]) for (const a of dirs) {
+  // lifts (Wilds only): 0 = the keeper's own eye; > 0 = the eye that many metres over the ground (pinned, a raised vantage). 11-29: the
+  // w0_1 pond lies in a bowl at about the shore's eye height, so from a standing eye it is a sliver; the raised pass is tried after.
+  for (const lift of lifts) for (const strict of lift ? [true] : [true, false]) for (const stand of lift ? [24, 34] : [16, 26, 38]) for (const pitch of lift ? [-0.6] : [-0.35, -0.55]) for (const a of dirs) {
     const vx = t.x + Math.cos(a) * stand, vz = t.z + Math.sin(a) * stand
     const gy = await p.evaluate((x, z) => (window as any).__ather?.ground?.(x, z), vx, vz) as number
     if (strict && Number.isFinite(gy) && gy < t.y + 0.2) continue   // first pass: dry ground only; second: anywhere
     if (await p.evaluate((x, z) => (window as any).__water?.under?.(x, z) ?? null, vx, vz) !== null) continue   // never stand IN the water
-    await place(vx, vz, face(vx, vz, t.x, t.z), pitch); await sleep(settle)
+    await place(vx, vz, face(vx, vz, t.x, t.z), pitch, lift); await sleep(settle)
     const c = await coverOf(p)
-    if (!best || c.cover > best.cover) best = { cover: c.cover, vx, vz, yaw: face(vx, vz, t.x, t.z), pitch }
+    if (!best || c.cover > best.cover) best = { cover: c.cover, vx, vz, yaw: face(vx, vz, t.x, t.z), pitch, lift }
     if (c.cover >= MIN_COVER) return { ...best, cover: c.cover, tgt: t }
   }
+  if (best) { await place(best.vx, best.vz, best.yaw, best.pitch, best.lift); await sleep(settle) }   // 11-29: shoot from the BEST try, not the last
   return best ? { ...best, tgt: t } : null
 }
 
@@ -193,7 +196,8 @@ try {
     const cv = await coverOf(p), zNow = await A('zone')
     ok(zNow === zone, `${name}: still in the ${zone} at the shot (zone ${zNow})`)   // 11-29 world-pond-cull: a downed keeper is sent home (the Glade) and its pond sheet passed for the Wilds pond
     ok(cv.cover >= MIN_COVER, `${name}: water SEEN in frame (${(cv.cover * 100).toFixed(0)}% of the screen, ${cv.hidden ?? 0} samples behind terrain, ${cv.meshes} water meshes; min ${(MIN_COVER * 100).toFixed(0)}%)`)
-    await shot(p, name, { zone, hour, q, cover: +cv.cover.toFixed(3), standoff: +Math.hypot(f.vx - f.tgt.x, f.vz - f.tgt.z).toFixed(0), pitch: f.pitch })
+    await shot(p, name, { zone, hour, q, cover: +cv.cover.toFixed(3), standoff: +Math.hypot(f.vx - f.tgt.x, f.vz - f.tgt.z).toFixed(0), pitch: f.pitch, lift: f.lift })
+    console.log(`  (${name}: standoff ${Math.hypot(f.vx - f.tgt.x, f.vz - f.tgt.z).toFixed(0)} m, eye lift ${f.lift} m)`)
   }
   if (ONLY.includes('glade') && pond) for (const [q, hour] of runs) {
     const tag = tagOf(q, hour)
@@ -229,11 +233,11 @@ try {
       await p.evaluate((X, Z) => (window as any).__ather.tp(X, Z + 42, 0), sx, sz); await p.keyboard.press('ShiftLeft'); await sleep(300)
       await p.evaluate(() => { (window as any).__wNoSea = true })
       await until(async () => ((await p.evaluate((X, Z) => (window as any).__water?.near?.(X, Z), sx, sz) as any)?.d ?? 1e9) < 60, 90000)   // its tile streamed in
-      const place = async (x: number, z: number, yaw: number, pitch: number) => {
+      const place = async (x: number, z: number, yaw: number, pitch: number, lift = 0) => {
         if ((await A('zone')) !== 'wilds') { homeTrips++; console.log(`  (keeper sent home, zone ${await A('zone')}: back to the Wilds, trip ${homeTrips})`); await toWilds(q, hour); await p.evaluate(() => { (window as any).__wNoSea = true }) }
-        await p.evaluate((X, Z, Y) => { const g = (window as any).__ather; g.pin?.(false); g.tp(X, Z, Y) }, x, z, yaw); await sleep(7000); await p.evaluate((X, Z, Y) => { const g = (window as any).__ather; g.tp(X, Z, Y); g.pin?.(true) }, x, z, yaw); await A('look', yaw, pitch) }
+        await p.evaluate((X, Z, Y) => { const g = (window as any).__ather; g.pin?.(false); g.tp(X, Z, Y) }, x, z, yaw); await sleep(7000); await p.evaluate((X, Z, Y, L) => { const g = (window as any).__ather; g.tp(X, Z, Y, L ? g.ground(X, Z) + L : undefined); g.pin?.(true) }, x, z, yaw, lift); await A('look', yaw, pitch) }
       await p.evaluate(() => { (window as any).__wNoSea = true })   // the pond itself must fill the view, not the tile's sea plane
-      await finish(`wilds-pond-${pn}-${tag}-${VW}`, await frame(p, `wilds ${pn} ${tag}`, { x: sx, z: sz }, place, 1500), 'wilds', hour, q)
+      await finish(`wilds-pond-${pn}-${tag}-${VW}`, await frame(p, `wilds ${pn} ${tag}`, { x: sx, z: sz }, place, 1500, [8, 0]), 'wilds', hour, q)
     }
     await A('pin', false)
   }
