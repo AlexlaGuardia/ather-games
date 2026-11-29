@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { Wilds } from './wilds'
-import { pathsIn, PATH_W, fairDoor, FAIR_NAME, SEASON, type Network, type Settlement, type Fair } from './network'
+import { pathsIn, PATH_W, FAIR_NAME, SEASON, type Network, type Settlement, type Fair } from './network'
 import { folkOf, stillHome } from './settlement-folk'
 import { loadVillage } from './moglins'
 import { type Spot } from './folk-spots'
@@ -27,6 +27,7 @@ import { groundMat, groundOrder } from '../shared/ground-layers'
 import { atherRibbonsOn } from '../shared/road-ribbon'
 import { tilePathRibbons } from './path-ribbons'
 import { mergeStatic, staticMaterial, type MergedStatic, type StaticPart } from '../shared/static-merge'   // M293 s3
+import { bigTopParts, SIGN_AT } from './bigtop-parts'   // M293 s4
 import { h01, settlementParts, stallParts, heapParts } from './settlement-props'
 
 // ── the paths ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -201,35 +202,9 @@ function BurrCamp({ loaded }: { loaded: (x: number, z: number) => number | null 
   </>
 }
 
-// ── the big top ──────────────────────────────────────────────────────────────────────────────────────────────────
-const THISTLE = new THREE.Color('#8a5aa8'), DOWN = new THREE.Color('#f3ecdf')
-/** striped by panel: a cone or a cylinder whose faces alternate thistle and down */
-function striped(geo: THREE.BufferGeometry, panels: number): THREE.BufferGeometry {
-  const g = geo.toNonIndexed(), p = g.attributes.position, col = new Float32Array(p.count * 3)
-  for (let i = 0; i < p.count; i += 3) {
-    const cx = (p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3, cz = (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3
-    const k = Math.floor(((Math.atan2(cz, cx) + Math.PI) / (Math.PI * 2)) * panels) % 2, c = k ? THISTLE : DOWN
-    for (let v = 0; v < 3; v++) col.set([c.r, c.g, c.b], (i + v) * 3)
-  }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals()
-  return g
-}
-function Tent({ r, wall, peak, panels = 24 }: { r: number; wall: number; peak: number; panels?: number }) {
-  const g = useMemo(() => ({
-    wall: striped(new THREE.CylinderGeometry(r, r, wall, panels * 2, 1, true), panels),
-    roof: striped(new THREE.ConeGeometry(r * 1.08, peak - wall, panels * 2, 1, true), panels),
-  }), [r, wall, peak, panels])
-  useEffect(() => () => { g.wall.dispose(); g.roof.dispose() }, [g])   // M9: prop geometry, R3F never disposes it
-  return (
-    <group>
-      <mesh geometry={g.wall} position-y={wall / 2}><meshLambertMaterial vertexColors side={THREE.DoubleSide} /></mesh>
-      <mesh geometry={g.roof} position-y={wall + (peak - wall) / 2}><meshLambertMaterial vertexColors side={THREE.DoubleSide} /></mesh>
-      <mesh position-y={peak + 1.4}><cylinderGeometry args={[0.12, 0.12, 2.8, 6]} /><meshLambertMaterial color="#6b4a30" /></mesh>
-      <mesh position={[0.8, peak + 2.3, 0]}><planeGeometry args={[1.6, 0.8]} /><meshLambertMaterial color="#c9a2e0" side={THREE.DoubleSide} /></mesh>
-    </group>
-  )
-}
-/** BETA M233 s1: the contest's word on a banner board beside each tent's door (a canvas texture: no font fetch) */
+// ── the big top (M293 s4: the primitives are DATA in bigtop-parts.ts, merged per material: ~125 draws a tent -> 4 + the sign) ──
+/** BETA M233 s1: the contest's word on a banner board beside each tent's door (a canvas texture: no font fetch). Its two posts
+ *  are merged with the big top (bigtop-parts.ts); the textured board draws on its own. */
 function TentSign({ word }: { word: string }) {
   const tex = useMemo(() => {
     if (typeof document === 'undefined') return null
@@ -242,46 +217,15 @@ function TentSign({ word }: { word: string }) {
   useEffect(() => () => tex?.dispose(), [tex])
   return (
     <group>
-      {[-1.5, 1.5].map(x => <mesh key={x} position={[x, 1.4, 0]}><cylinderGeometry args={[0.08, 0.1, 2.8, 5]} /><meshLambertMaterial color="#6b4a30" /></mesh>)}
       <mesh position={[0, 2.5, 0]}><planeGeometry args={[3.4, 1.28]} /><meshBasicMaterial map={tex ?? undefined} color={tex ? '#ffffff' : '#f3ecdf'} side={THREE.DoubleSide} toneMapped={false} /></mesh>
     </group>
   )
 }
 export function BigTop({ fair, y, sign }: { fair: Fair; y: number; sign?: string }) {
-  const bunting = useMemo(() => Array.from({ length: 16 }, (_, k) => k), [])
-  const d = fairDoor(fair)
   return (
-    <group>
-      <group position={[fair.x, y, fair.z]} rotation-y={fair.yaw}>
-        <Tent r={13} wall={5.5} peak={15} />
-        {/* the door: a dark mouth under a striped awning, facing the path */}
-        <mesh position={[0, 2.2, 13.05]}><planeGeometry args={[4.2, 4.4]} /><meshBasicMaterial color="#2a1f2e" /></mesh>
-        <mesh position={[0, 4.7, 14.2]} rotation-x={-0.5}><planeGeometry args={[5.4, 2.6]} /><meshLambertMaterial color="#8a5aa8" side={THREE.DoubleSide} /></mesh>
-        {/* two small tents: the trader's stall (canon: the 08-13 trader rides with the fair) and the troupe's */}
-        <group position={[-19, 0, 4]}><Tent r={4} wall={2.4} peak={6.5} panels={10} /></group>
-        <group position={[18, 0, -3]}><Tent r={4.5} wall={2.6} peak={7} panels={10} /></group>
-        {sign && <group position={[6.2, 0, 16.5]}><TentSign word={sign} /></group>}
-        {/* bunting from the peak out to six stakes */}
-        {[0, 1, 2, 3, 4, 5].map(i => {
-          const a = (i / 6) * Math.PI * 2 + 0.3, sx = Math.sin(a) * 24, sz = Math.cos(a) * 24
-          return (
-            <group key={i}>
-              <mesh position={[sx, 1.5, sz]}><cylinderGeometry args={[0.08, 0.1, 3, 5]} /><meshLambertMaterial color="#6b4a30" /></mesh>
-              {bunting.map(k => {
-                const t = (k + 0.5) / bunting.length, px = sx * t, pz = sz * t, py = 15 + (3 - 15) * t - Math.sin(t * Math.PI) * 2.2
-                return <mesh key={k} position={[px, py - 0.25, pz]} rotation-y={a}><coneGeometry args={[0.32, 0.55, 3]} /><meshLambertMaterial color={k % 3 === 0 ? '#e7c766' : k % 3 === 1 ? '#8a5aa8' : '#f3ecdf'} /></mesh>
-              })}
-            </group>
-          )
-        })}
-      </group>
-      {/* lanterns either side of the door's walk */}
-      {[-1, 1].map(side => (
-        <group key={side} position={[d.x + Math.cos(fair.yaw) * 3.2 * side, y, d.z - Math.sin(fair.yaw) * 3.2 * side]}>
-          <mesh position-y={1.2}><cylinderGeometry args={[0.06, 0.06, 2.4, 5]} /><meshLambertMaterial color="#6b4a30" /></mesh>
-          <mesh position-y={2.5}><sphereGeometry args={[0.24, 8, 6]} /><meshLambertMaterial color="#ffe6a6" emissive="#ffcf6a" emissiveIntensity={1} /></mesh>
-        </group>
-      ))}
+    <group position={[fair.x, y, fair.z]}>
+      <Merged m={mergedOnce(`bigtop:${fair.x},${fair.z},${fair.yaw}:${sign ? 1 : 0}`, () => bigTopParts(fair, !!sign))} />
+      {sign && <group rotation-y={fair.yaw}><group position={SIGN_AT}><TentSign word={sign} /></group></group>}
     </group>
   )
 }

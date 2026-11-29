@@ -18,6 +18,8 @@ export type StaticPart = {
   frames?: readonly { p?: V3; r?: V3 }[]
   c: string
   k?: StaticKind
+  /** M293 s4: keep the geometry's OWN colour attribute (a striped tent panel); c is then ignored */
+  vc?: boolean
 }
 export type MergedStatic = { key: string; kind: StaticKind; geo: THREE.BufferGeometry }
 
@@ -40,9 +42,11 @@ export function mergeStatic(parts: readonly StaticPart[]): MergedStatic[] {
   for (const pt of parts) {
     const g = pt.g()
     g.applyMatrix4(partMatrix(pt))
-    const col = new THREE.Color(pt.c), n = g.attributes.position.count, a = new Float32Array(n * 3)
-    for (let i = 0; i < n; i++) { a[i * 3] = col.r; a[i * 3 + 1] = col.g; a[i * 3 + 2] = col.b }
-    g.setAttribute('color', new THREE.BufferAttribute(a, 3))
+    if (!(pt.vc && g.attributes.color)) {
+      const col = new THREE.Color(pt.c), n = g.attributes.position.count, a = new Float32Array(n * 3)
+      for (let i = 0; i < n; i++) { a[i * 3] = col.r; a[i * 3 + 1] = col.g; a[i * 3 + 2] = col.b }
+      g.setAttribute('color', new THREE.BufferAttribute(a, 3))
+    }
     for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(name)) g.deleteAttribute(name)
     g.clearGroups()
     const key = kindKey(pt.k)
