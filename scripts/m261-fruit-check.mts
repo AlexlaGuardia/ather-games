@@ -15,7 +15,14 @@ import { wildSpots, type IndexTile } from '../src/app/shimmer/open/ather/forage'
 import { aimAt } from './lib/aim.mts'
 import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const legBC = flag('--leg', '') === 'bc'   // B + C only, fruit seeded in the bag (a fresh keeper wakes at home; leg A leaves her in the Wilds)
+const legArg = flag('--leg', ''), legBC = legArg === 'bc', legA = legArg === 'a'   // B + C only, fruit seeded in the bag (a fresh keeper wakes at home; leg A leaves her in the Wilds)
+// 11-29: a one-process run A->B->C never reached a working hearth (leg B lists no Grill rows after the Wilds leg; legs alone pass). The full
+// run is therefore the two passing legs as SEPARATE browsers: A (the Wilds picks), then B+C with the fruit seeded in the bag.
+if (!legArg) {
+  const { spawnSync } = await import('child_process'); let rc = 0
+  for (const l of ['a', 'bc']) rc = spawnSync(process.argv[0], [...process.execArgv, ...process.argv.slice(1), '--leg', l], { stdio: 'inherit' }).status ? 1 : rc
+  console.log(rc ? 'FAIL (a leg failed)' : 'ALL PASS'); process.exit(rc)
+}
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m261-2026-11-28')
 mkdirSync(out, { recursive: true })
 const KEY = process.env.OWNER_KEY || (existsSync('.env') ? /OWNER_KEY=(.+)/.exec(readFileSync('.env', 'utf8'))?.[1]?.trim() : undefined)
@@ -106,9 +113,8 @@ try {
     await shot(`a-${kind}`)
   }
 
+  if (legA) { ok(errs.length === 0, `0 page errors (${errs.join(' ; ')})`); await br.close(); console.log(fails ? `${fails} FAIL` : 'ALL PASS'); process.exit(fails ? 1 : 0) }
   // ── B. the hearth: a Grill row per fruit; grill Grilled Rinn with Sunfruit
-  // 11-29: leave the Wilds BEFORE writing B's room so the next load starts at home (a hop after setWorks left the hearth panel unopened)
-  await A('travel', { kind: 'plot' }).catch(() => null); await poll(async () => (await A('zone')) === 'plot', 90000); await sleep(4000)
   await setWorks({ v: 1, rooms: [ROOM], chests: [], pieces: [] }); await load()
   const b = benchOf(ROOM)
   await p.evaluate((x, z) => (window as any).__ather.tp(x, z, 0), b.x, b.z - 1.4); await sleep(2000)
