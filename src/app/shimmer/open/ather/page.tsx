@@ -1456,6 +1456,12 @@ function AtherSliceGame() {
     stopChannel(`${egg}${perk ? `${perk}! ` : ''}+${x.xp} ${skill}${x.levelUp ? `. ${skill} ${x.levelUp}!` : ''}${edgeSay}`)
   }, [stopChannel, ww, gladeShape])
   const lootKeeper = useCallback(() => dollDrive.current, []), lootCan = useCallback(() => fadeRef.current === 0 && !sinkRef.current && !(vitalsRef.current.hp <= 0), [])   // M141
+  // M273 s1b: what the Forestry Mana'mal's body may not stand in (she comes in from an open side, never through a wall), and a wall box at a point (checks)
+  const gladeSolids = useCallback((x0: number, z0: number, x1: number, z1: number) => gladeShape.solids(x0, -50, z0, x1, 90, z1), [gladeShape])
+  const helperGladeBlocked = useCallback((x: number, z: number) => { const y = gladeShape.ground(x, z); return !(y > 0.1) || bodyBlocked(gladeSolids, x, y, z, 0.35) }, [gladeShape, gladeSolids])
+  const helperGladeWall = useCallback((x: number, z: number) => { const y = gladeShape.ground(x, z); return Number.isFinite(y) && bodyBlocked(gladeSolids, x, y, z, 0.01) }, [gladeShape, gladeSolids])
+  const helperWildsBlocked = useCallback((x: number, z: number) => !ww || !ww.walkable(x, z, 0.35) || bodyBlocked(wildsStructures, x, ww.heightAt(x, z), z, 0.35), [ww])
+  const helperWildsWall = useCallback((x: number, z: number) => !!ww && bodyBlocked(wildsStructures, x, ww.heightAt(x, z), z, 0.01), [ww])
   /** what the bar shows: the node being worked, else the aimed node if it is part done (null = no bar) */
   const gatherView = (): GatherView | null => {
     if (zone.kind === 'plot') return null
@@ -2142,7 +2148,7 @@ function AtherSliceGame() {
         {zone.kind === 'plot' && <WorkshopScene pose={poseRef} owned={owned} stowed={stowedNow} />}
         {zone.kind === 'plot' && <ClusterScene frame={cl.frame} />}
         {zone.kind === 'glade' && <><PlotScene owned={GLADE_OWNED} pages={0} linked lift={gladeMeshLift} gate={false} /><ClusterScene frame={gladeFrame(gladeLayer)} lift={gladeMeshLift} /><GladeCluster ground={ground} blocked={momoBlocked} marker={gregMark} /><GladeWater layer={gladeLayer} /><ZonePartsView parts={gladeParts} /><SceneryView items={gladeDecor} /></>}   {/* M67 s1a */}
-        {zone.kind === 'glade' && <><GladeNodesView nodes={gladeOwnNodes} focus={poseRef} /><ForestryFX ww={gladeOwnNodes} aim={aimRef} fx={fxRef} ground={ground} /><ChannelFocus focus={focusRef} /><GatherTether ref={tetherRef} /><ProspectingFX ww={gladeOwnNodes} aim={cAimRef} fx={cFxRef} ground={ground} mineable={c => mineCheck(c.kind, c.id).ok} /><GroundLoot place="glade" keeper={lootKeeper} ground={ground} can={lootCan} /><ManamalHelper place="glade" keeper={lootKeeper} ground={ground} /></>}   {/* M153 s1b */}
+        {zone.kind === 'glade' && <><GladeNodesView nodes={gladeOwnNodes} focus={poseRef} /><ForestryFX ww={gladeOwnNodes} aim={aimRef} fx={fxRef} ground={ground} /><ChannelFocus focus={focusRef} /><GatherTether ref={tetherRef} /><ProspectingFX ww={gladeOwnNodes} aim={cAimRef} fx={cFxRef} ground={ground} mineable={c => mineCheck(c.kind, c.id).ok} /><GroundLoot place="glade" keeper={lootKeeper} ground={ground} can={lootCan} /><ManamalHelper place="glade" keeper={lootKeeper} ground={ground} blocked={helperGladeBlocked} wall={helperGladeWall} /></>}   {/* M153 s1b */}
         {(zone.kind === 'wilds' || plotMp) && <RemoteKeepers peers={mp.peers} me={() => poseRef.current} ground={ground} />}
         {(zone.kind === 'wilds' || plotMp) && <RemoteSpirits peers={mp.peers} me={() => poseRef.current} ground={ground} />}   {/* M259 s1 */}
         {zone.kind === 'plot' && cover !== 'none' && <GroundCover cover={cover} ground={ground} skip={coverSkip} focus={poseRef} />}
@@ -2154,7 +2160,7 @@ function AtherSliceGame() {
         {ww && <DeathPack active={zone.kind === 'wilds'} />}
         {zone.kind === 'wilds' && ww && held === 'waymark' && !panel && <WaymarkGhost pose={plantPose} height={ww.heightAt} verdict={(x, z) => plantVerdict({ x, z })} onWhy={setWmWhy} />}
         {zone.kind === 'wilds' && ww && <GroundLoot keeper={lootKeeper} ground={ground} can={lootCan} />}
-        {zone.kind === 'wilds' && ww && <><ManamalHelper place="wilds" keeper={lootKeeper} ground={ground} net={mp} /><RemoteHelpers ground={ground} /></>}   {/* M273 s1 */}
+        {zone.kind === 'wilds' && ww && <><ManamalHelper place="wilds" keeper={lootKeeper} ground={ground} net={mp} blocked={helperWildsBlocked} wall={helperWildsWall} /><RemoteHelpers ground={ground} /></>}   {/* M273 s1 */}
         {pillar && <BlackLight key={pillar.id} at={pillar} since={pillar.at} home={zone.kind === 'wilds' ? null : GREG_WAYMARK} keeper={zone.kind === 'wilds' ? pos : poseRef} now={clock} />}   {/* M235 s2: the lost zone's black light */}
         {zone.kind === 'wilds' && ww && <><CloudReefs layout={reefLayout} /><CloudDeck squares={deckLayout} size={TILE_M} y={WILDS_WATER_Y - 0.1} /><HorizonRing y={WILDS_WATER_Y} /></>}   {/* M24: the sea turns to cloud past the map */}
         {zone.kind === 'glade' && <><MoonwellPool ground={ground} stowed={() => stanceRef.current.kind === 'stowed'} /><GladeLots ground={gladeLand} /></>}   {/* M67 s1b-2: the Glade's backdrop in Greg's garden */}

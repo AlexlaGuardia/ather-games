@@ -1,6 +1,8 @@
 // node test: npx tsx src/app/shimmer/open/ather/manamal-helper.test.ts (BETA M273 s1)
 import { HELPER, advanceHelperClock, helperClock, helperNow, notePrune, _resetHelper, awayFrom, bonusOn, boosted, dropMult, forestryHelperOf, inWindow, newHelper, noteAction, tickHelper, type Drop, type Helper } from './manamal-helper'
 import { prunePlan, MAST_CHANCE } from './forestry'
+import { arriveSpot, openLine } from './manamal-helper'
+import { makeGuide, makeTrail } from '../shared/keeper-trail'
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
 const K = { x: 0, z: 0 }
@@ -106,6 +108,77 @@ ok(forestryHelperOf(['drifthorn', 'rootback']) === 'rootback' && forestryHelperO
   for (let i = 0; i < 5; i++) { for (let f = 0; f < 12; f++) advanceHelperClock(2); notePrune(K, 'drifthorn') }
   ok(helperNow().phase === 'arriving', '5 prunes 15 s of her clock apart (2 min of wall at 0.5 fps): she comes')
   _resetHelper()
+}
+
+// s1b. WALLS: the keeper inside a walled room with one open side (a 2.4 m gap in its north wall), the world ending 30 m out.
+// She sets off on open ground, comes in through the gap, never stands in a wall box, and walks back out the way she came.
+{
+  const T = 0.3, R = 4, GAP = 1.2
+  const walls: { x0: number; z0: number; x1: number; z1: number }[] = [
+    { x0: -R - T, z0: -R - T, x1: R + T, z1: -R }, { x0: -R - T, z0: -R, x1: -R, z1: R + T }, { x0: R, z0: -R, x1: R + T, z1: R + T },
+    { x0: -R - T, z0: R, x1: -GAP, z1: R + T }, { x0: GAP, z0: R, x1: R + T, z1: R + T }]
+  // a baffle 2 m out in front of the gap: no straight line reaches the keeper from anywhere, so only the way-finder brings her in
+  const baffle = { x0: -3, z0: R + 2, x1: 3, z1: R + 2 + T }
+  let withBaffle = false
+  const inBox = (x: number, z: number, r: number) => (withBaffle ? [...walls, baffle] : walls).some(b => x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r)
+  const blocked = (x: number, z: number) => Math.abs(x) > 30 || Math.abs(z) > 30 || inBox(x, z, 0.35)
+  const run = (seed: number, useNav: boolean) => {
+    let goal: { x: number; z: number } | null = null
+    const guide = makeGuide(makeTrail(), (x, z) => (goal && Math.hypot(x - goal.x, z - goal.z) < 1.2 ? false : blocked(x, z)))
+    const nav = { blocked, toward: (pos: { x: number; z: number }, g: { x: number; z: number }, dt: number) => { goal = g; return guide.toward(pos, g, dt) } }
+    let h = newHelper(); const r = () => seed
+    for (let i = 0; i < 5; i++) h = noteAction(h, i * 1000, K, 'drifthorn', r, useNav ? blocked : undefined)
+    const start = { x: h.x, z: h.z }
+    const no = { claim: () => true, pay: () => {}, release: () => {} }
+    let inWall = 0, entries = 0, viaGap = 0, worked = false, prev = { x: h.x, z: h.z }, last = h, t = 4000
+    for (let f = 0; f < 3000 && h.phase !== 'away'; f++) {
+      t += 100; last = h; h = tickHelper(h, t, 0.1, K, [], no, K, useNav ? nav : undefined)
+      if (h.phase === 'working') worked = true
+      if (h.phase !== 'away') { if (inBox(h.x, h.z, 0)) inWall++
+        const inside = (q: { x: number; z: number }) => Math.abs(q.x) < R && Math.abs(q.z) < R
+        if (!inside(prev) && inside(h)) { entries++; if (Math.abs(h.x) < GAP && h.z > R - 1) viaGap++ }
+        prev = { x: h.x, z: h.z } }
+    }
+    return { start, inWall, entries, viaGap, worked, gone: h.phase === 'away', endAt: { x: last.x, z: last.z } }
+  }
+  let all = true, msg = ''
+  for (const seed of [0, 0.13, 0.31, 0.5, 0.62, 0.77, 0.9]) {
+    const o = run(seed, true)
+    const good = !blocked(o.start.x, o.start.z) && o.inWall === 0 && o.worked && o.entries >= 1 && o.viaGap === o.entries && o.gone
+    if (!good) { all = false; msg += ` seed ${seed}: ${JSON.stringify(o)}` }
+  }
+  ok(all, `walled room, 7 bearings: she starts on open ground, enters only through the gap, 0 frames in a wall, works, leaves${msg}`)
+  withBaffle = true; all = true; msg = ''
+  for (const seed of [0, 0.13, 0.31, 0.5, 0.62, 0.77, 0.9]) {
+    const o = run(seed, true)
+    const good = !blocked(o.start.x, o.start.z) && o.inWall === 0 && o.worked && o.entries >= 1 && o.viaGap === o.entries && o.gone
+    if (!good) { all = false; msg += ` seed ${seed}: ${JSON.stringify(o)}` }
+  }
+  ok(all, `walled room + a baffle before its gap (no straight line in): the way-finder brings her round it, 0 frames in a wall${msg}`)
+  withBaffle = false
+  // a keeper shut in (a closed ring wall 5-5.5 m round them) and the south half walled off: no line in from anywhere; she still
+  // starts on open ground, never gets into a wall, and once the streak's stay runs out she turns back and is gone (not stuck)
+  { const shut = (x: number, z: number) => z < 0 || (Math.hypot(x, z) > 4.65 && Math.hypot(x, z) < 5.85)
+    let goal: { x: number; z: number } | null = null
+    const guide = makeGuide(makeTrail(), (x, z) => (goal && Math.hypot(x - goal.x, z - goal.z) < 1.2 ? false : shut(x, z)))
+    const nav = { blocked: shut, toward: (pos: { x: number; z: number }, g: { x: number; z: number }, dt: number) => { goal = g; return guide.toward(pos, g, dt) } }
+    let h = newHelper(); for (let i = 0; i < 5; i++) h = noteAction(h, i * 1000, K, 'drifthorn', () => 0.5, shut)
+    const st = { x: h.x, z: h.z }; let bad = 0, t = 4000, f = 0
+    for (; f < 900 && h.phase !== 'away'; f++) { t += 100; h = tickHelper(h, t, 0.1, K, [], { claim: () => true, pay: () => {}, release: () => {} }, K, nav); if (h.phase !== 'away' && Math.hypot(h.x, h.z) > 5 && Math.hypot(h.x, h.z) < 5.5) bad++ }
+    ok(!shut(st.x, st.z) && bad === 0 && h.phase === 'away' && t - 4000 <= HELPER.STAY_MS + 15_000, `keeper shut in: she starts on open ground (${st.x.toFixed(1)},${st.z.toFixed(1)}), 0 frames in the wall, gone after ${((t - 4000) / 1000).toFixed(0)} s`) }
+  // a far ring half walled off (all z < 0): wherever the roll points, she starts on open ground
+  const half = (x: number, z: number) => z < 0
+  ok([0.3, 0.45, 0.5, 0.6, 0.7].every(sd => { const q = arriveSpot(K, () => sd, half); return !half(q.x, q.z) }), 'a bearing into a walled-off half: she starts on the open half')
+  const bad = [0.13, 0.31, 0.5].map(sd => run(sd, false)).some(o => o.inWall > 0 || o.viaGap < o.entries)
+  ok(bad, 'without the nav (s1) she walked through the room\'s walls (the case is real)')
+  // a clear line in, when there is one: one long wall east of the keeper, every start sees the keeper
+  const wall1 = (x: number, z: number) => x > 3 && x < 3.4 && Math.abs(z) < 10
+  for (const sd of [0, 0.2, 0.4, 0.6, 0.8]) { const s0 = arriveSpot(K, () => sd, wall1)
+    ok(!wall1(s0.x, s0.z) && openLine(s0, K, wall1, HELPER.IDLE_M + 1), `one wall: start ${s0.x.toFixed(1)},${s0.z.toFixed(1)} has a clear line in`) }
+  // the Glade is small: past its edge 20 m out she starts on a nearer ring, inside
+  const small = (x: number, z: number) => Math.hypot(x, z) > 13
+  const s1 = arriveSpot(K, () => 0.4, small)
+  ok(Math.hypot(s1.x, s1.z) <= 13 && Math.hypot(s1.x, s1.z) >= 11.9, `a 13 m Glade: she starts ${Math.hypot(s1.x, s1.z).toFixed(1)} m out (the 12 m ring)`)
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nALL PASS')

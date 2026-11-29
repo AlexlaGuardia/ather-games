@@ -15,7 +15,8 @@ import { play as sfx } from '../shared/sfx'
 import { CompanionBody } from '../shared/companion-follower'
 import { COMPANIONS, metCompanions, subscribeCompanion, companionRev, type CompanionId } from '../shared/companion'
 import { claimLoot, holderOf, lootNow, moveLoot, payLoot, releaseLoot, type LootPlace, type Spot3 } from './ground-loot'
-import { HELPER, advanceHelperClock, bonusOn, bonusRollCount, forestryHelperOf, helperClock, helperNow, setHelperNow, newHelper, tickHelper, type Helper } from './manamal-helper'
+import { HELPER, advanceHelperClock, bonusOn, bonusRollCount, forestryHelperOf, helperClock, helperNow, setHelperNow, newHelper, tickHelper, notePrune, setHelperBlocked, type Helper, type HelperNav, type XZ } from './manamal-helper'
+import { keeperTrail, makeGuide } from '../shared/keeper-trail'
 
 export const HELPER_KIND = 'manamal.helper'
 const WHO = 'manamal', SEND_MS = 300, STALE_MS = 3000
@@ -24,8 +25,11 @@ type Heard = { w: CompanionId; x: number; z: number; y: number; at: number }
 const heard = new Map<string, Heard>()
 const IDS = new Set<string>(COMPANIONS.map(c => c.id))
 const sent = { count: 0, gone: 0 }
-const trace: { at: number; phase: string; d: number; held: number }[] = []
+const trace: { at: number; phase: string; d: number; held: number; x: number; z: number; wall: boolean }[] = []
 let drawnNow = false
+// s1b: the mounted place's own questions, for the checks (null = nothing mounted)
+let wallNow: ((x: number, z: number) => boolean) | null = null, callNow: (() => void) | null = null
+const frames = { out: 0, walled: 0 }   // every frame she is out, and those with her centre inside a wall box
 
 /** the Forestry Mana'mal this keeper has earned (null = none: nobody comes) */
 export const forestryHelper = () => forestryHelperOf(metCompanions().map(c => c.id))
@@ -33,14 +37,35 @@ export const forestryHelper = () => forestryHelperOf(metCompanions().map(c => c.
 if (typeof window !== 'undefined') (window as unknown as { __manamalHelper?: unknown }).__manamalHelper = {
   state: () => ({ ...helperNow(), held: [...helperNow().held] }), bonusRolls: bonusRollCount, who: forestryHelper,
   heard: () => Object.fromEntries(heard), sent: () => ({ ...sent }), trace: () => trace.slice(), drawn: () => drawnNow, clock: helperClock,
+  /** s1b: frames out / frames in a wall box (every frame, not the half-second trace) */ frames: () => ({ ...frames }),
+  /** s1b: does a wall box stand at (x, z) here (her centre inside it) */ wallAt: (x: number, z: number) => wallNow?.(x, z) ?? null,
+  /** s1b: a streak's worth of actions at the keeper's feet (what 5 prunes do; nobody comes without an earned Mana'mal) */ call: () => { callNow?.(); return helperNow().phase },
 }
 
-/** Mount in the Canvas where pruning drops lie (the Glade, the Wilds). `keeper` = the keeper's feet. */
-export function ManamalHelper({ keeper, ground, place, net }: { keeper: () => Spot3; ground: (x: number, z: number) => number; place: LootPlace; net?: Net | null }) {
+/** Mount in the Canvas where pruning drops lie (the Glade, the Wilds). `keeper` = the keeper's feet. s1b: `blocked` = what her
+ *  body may not stand in here (walls, off the walkable ground): she comes in from an open side and walks round, never through;
+ *  `wall` = a wall box at a point (her centre), for the checks. */
+export function ManamalHelper({ keeper, ground, place, net, blocked, wall: wallFn }: { keeper: () => Spot3; ground: (x: number, z: number) => number; place: LootPlace; net?: Net | null
+  blocked?: (x: number, z: number) => boolean; wall?: (x: number, z: number) => boolean }) {
   useSyncExternalStore(subscribeCompanion, companionRev, () => 0)
   const g = useRef<THREE.Group>(null), prev = useRef<Spot3 | null>(null), lastSend = useRef(0), wasOut = useRef(false), traceAt = useRef(0)
   const [who, setWho] = useState<CompanionId | null>(null)
   const netRef = useRef(net); netRef.current = net   // the socket object may be new each render: never a reason to send her off
+  const blockedRef = useRef(blocked); blockedRef.current = blocked
+  // s1b: her way round walls = the follower's way-finder (keeper-trail.ts makeGuide: the keeper's trail, else the A*); near her
+  // goal the line is open (the keeper may stand against a wall: she stops short of them anyway)
+  const nav = useRef<HelperNav | null>(null)
+  if (!nav.current) {
+    let goal: XZ | null = null
+    const b = (x: number, z: number) => !!blockedRef.current?.(x, z)
+    const guide = makeGuide(keeperTrail, (x, z) => (goal && Math.hypot(x - goal.x, z - goal.z) < 1.2 ? false : b(x, z)))
+    nav.current = { blocked: b, toward: (pos, g, dt) => { goal = g; return guide.toward(pos, g, dt) } }
+  }
+  useEffect(() => {
+    setHelperBlocked(blocked ? (x, z) => !!blockedRef.current?.(x, z) : undefined); wallNow = wallFn ?? null
+    callNow = () => { const f = keeper(), who = forestryHelper(); for (let i = 0; i < HELPER.STREAK_N; i++) notePrune(f, who) }
+    return () => { setHelperBlocked(undefined); wallNow = null; callNow = null }
+  }, [!!blocked, wallFn, keeper])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => {   // left the place: her drops lie where they lay, and she is gone
     const h = helperNow(); for (const id of h.held) releaseLoot(id, WHO); drawnNow = false
     setHelperNow({ ...newHelper(), trips: h.trips, carried: h.carried })
@@ -63,12 +88,13 @@ export function ManamalHelper({ keeper, ground, place, net }: { keeper: () => Sp
         if (got.size) { sfx('pickup-item'); hudSay([...got].map(([id, n]) => `${n > 1 ? n + ' × ' : ''}${itemDef(id).name}`).join(' · '), 'info') }   // the pick-up line's own form
       },
       release: ids => { for (const id of ids) releaseLoot(id, WHO) },
-    }, prev.current ?? undefined)
+    }, prev.current ?? undefined, blockedRef.current ? nav.current! : undefined)
     prev.current = { ...f }
     setHelperNow(h)
     const out = h.phase !== 'away'
+    if (out) { frames.out++; if (wallFn?.(h.x, h.z)) frames.walled++ }
     if ((h.who ?? null) !== who && h.who) setWho(h.who)
-    if (now - traceAt.current > 500 && (out || wasOut.current)) { traceAt.current = now; trace.push({ at: now, phase: h.phase, d: Math.hypot(h.x - f.x, h.z - f.z), held: h.held.length }); if (trace.length > 400) trace.shift() }
+    if (now - traceAt.current > 500 && (out || wasOut.current)) { traceAt.current = now; trace.push({ at: now, phase: h.phase, d: Math.hypot(h.x - f.x, h.z - f.z), held: h.held.length, x: h.x, z: h.z, wall: out && !!wallFn?.(h.x, h.z) }); if (trace.length > 400) trace.shift() }
     const net = netRef.current
     if (net) {
       if (out && h.who && now - lastSend.current > SEND_MS) { lastSend.current = now; net.relay(HELPER_KIND, { w: h.who, x: h.x, z: h.z, y: h.yaw }); sent.count++ }

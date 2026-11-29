@@ -3,6 +3,8 @@
 //  B. Drifthorn earned (open.companion.v1 met): 5 prunes fast = she walks in from ~20 m (first seen >= 15 m out), gathers the
 //     drops 5 at a time and carries them to the keeper (the bag rises while the keeper stands > 2 m from every drop), a 6th
 //     prune with her near rolls with the x1.1 (bonus flag), and she is gone 20-40 s after the last prune.
+//  C (s1b, walls): in the Glade (its mist walls, Greg's home, lots) a streak calls her: she sets off on open ground, comes up
+//     to the keeper and goes, with 0 frames of her centre inside a wall box (every frame, the page's own solids); B too.
 //  Throughout: no Mana'mal in the follow formation, none drawn while she is away. 0 page errors.
 //   npx tsx scripts/m273-pruning-helper-check.mts [--url https://ather.games] [--out dir] [--desk]
 import puppeteer from 'puppeteer-core'
@@ -86,6 +88,7 @@ try {
   for (let i = 0; i < 6; i++) { await frame(); const w = await watch(); if (w.drawn || w.phase !== 'away') drawnAway++ }
   ok(drawnAway === 0, 'B: before the streak no Mana\'mal is about (none walks beside her)')
   // her clock = the frame clock (manamal-helper.ts), so the 60 s window is measured on it, not the wall (swiftshader runs slow)
+  const fr0 = await H<{ out: number; walled: number }>('frames()')
   n = 0; const ends: number[] = []
   for (const t of GROUP.slice(0, 5)) { if (await prune(t)) n++; ends.push(await H<number>('clock()')) }
   const called = (await H<{ phase: string }>('state()')).phase !== 'away'
@@ -132,6 +135,23 @@ try {
   ok(!!lastLeave && lastLeave.d > 10, `B: she walked off (last seen leaving ${lastLeave?.d.toFixed(1)} m out)`)
   for (let i = 0; i < 6; i++) { await frame(); const w = await watch(); if (w.drawn) drawnAway++ }
   ok(drawnAway === 0, 'B: once gone she is not drawn')
+  { const fr = await H<{ out: number; walled: number }>('frames()'); ok(fr.out - fr0.out > 50 && fr.walled - fr0.walled === 0, `B: 0 of ${fr.out - fr0.out} frames out with her inside a wall box (${fr.walled - fr0.walled})`) }
+  // ── C (s1b): the Glade's walls. A streak's worth of actions at the keeper's feet (the page's own call: what 5 prunes do)
+  await p.evaluate(() => (window as any).__ather.travel({ kind: 'glade' }))
+  for (let i = 0; i < 60; i++) { await sleep(1000); await frame(); if (await A('zone()') === 'glade') break }
+  ok(await A('zone()') === 'glade', 'C: in the Glade')
+  await sleep(4000)
+  const cfr0 = await H<{ out: number; walled: number }>('frames()'), ctr0 = (await H<unknown[]>('trace()')).length
+  const cph = await H<string>('call()')
+  ok(cph === 'arriving', `C: in the Glade a streak calls her (${cph})`)
+  let cWorked = false, cGone = false
+  for (let i = 0; i < 500 && !cGone; i++) { await frame(); await sleep(150); const w = await watch(); if (w.phase === 'working') cWorked = true; if (cWorked && w.phase === 'away') cGone = true }
+  const ctr = (await H<{ phase: string; d: number; x: number; z: number; wall: boolean }[]>('trace()')).slice(ctr0), c1 = ctr.find(r => r.phase === 'arriving')
+  const cfr = await H<{ out: number; walled: number }>('frames()')
+  ok(!!c1 && c1.d >= 4.5 && (await H<boolean | null>(`wallAt(${c1.x}, ${c1.z})`)) === false, `C: she sets off on open ground ${c1?.d.toFixed(1)} m out (${c1?.x.toFixed(1)},${c1?.z.toFixed(1)})`)
+  ok(cWorked && cGone, `C: she came up to the keeper (working) and went (gone ${cGone})`)
+  ok(cfr.out - cfr0.out > 30 && cfr.walled - cfr0.walled === 0 && !ctr.some(r => r.wall), `C: 0 of ${cfr.out - cfr0.out} Glade frames with her inside a wall box (${cfr.walled - cfr0.walled}; trace ${ctr.filter(r => r.wall).length})`)
+  await shot('c-glade')
   ok(formationMana === 0, `never a Mana'mal in the follow formation (${formationMana} samples)`)
   ok(errs.length === 0, `0 page errors ${errs.join(' | ')}`)
 } catch (e) { ok(false, 'threw: ' + String(e).slice(0, 300)) } finally { await br.close() }

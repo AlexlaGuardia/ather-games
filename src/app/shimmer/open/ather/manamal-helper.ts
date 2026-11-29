@@ -38,6 +38,7 @@ export interface Helper {
   /** loot ids in her arms */ held: string[]
   /** the drop she walks to */ aim: string | null
   /** where she walks off to */ out: { x: number; z: number } | null
+  /** s1b: where she came in from (open ground with a way to the keeper): with a nav she walks back out that way */ from?: { x: number; z: number } | null
   /** drops she has put in the bag this visit / ever (checks) */ carried: number; trips: number
 }
 export const newHelper = (): Helper => ({ phase: 'away', who: null, x: 0, z: 0, yaw: 0, v: 0, acts: [], last: 0, held: [], aim: null, out: null, carried: 0, trips: 0 })
@@ -45,18 +46,53 @@ export const newHelper = (): Helper => ({ phase: 'away', who: null, x: 0, z: 0, 
 export type XZ = { x: number; z: number }
 const dist = (a: XZ, b: XZ) => Math.hypot(a.x - b.x, a.z - b.z)
 
+// ── s1b (11-29): SHE COMES IN FROM AN OPEN SIDE, NEVER THROUGH A WALL ───────────────────────────────────────────────────────
+// s1 set her down at a random bearing 20 m out and walked her straight in: through a house, the Glade's mist wall, a cliff.
+// Now the page says what she may not stand in (`blocked`: her body clear of walls / off the walkable ground) and, for her walk,
+// the follower's way-finder (shared/keeper-trail.ts makeGuide, the M126 s5d A*): she starts on open ground with a clear line
+// to the keeper (the nearest ring that has one), else on open ground the way-finder walks round from; a step never takes her
+// into a wall; she walks back out the way she came.
+export type HelperNav = { blocked: (x: number, z: number) => boolean; toward?: (pos: XZ, goal: XZ, dt: number) => XZ | null }
+/** m: the rings she may start on, far first (the Glade is small: 20 m out is often past its edge) */
+export const ARRIVE_RINGS = [HELPER.ARRIVE_M, 16, 12, 8, 5] as const
+const BEARINGS = 24
+/** the line a -> b is open up to `short` m before b (she stops short of the keeper, who may stand against a wall) */
+export function openLine(a: XZ, b: XZ, blocked: (x: number, z: number) => boolean, short = 0, step = 0.25): boolean {
+  const d = dist(a, b), L = d - short; if (L <= 0) return true
+  for (let s = step; s <= L; s += step) { const t = s / d; if (blocked(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t)) return false }
+  return true
+}
+/** where she sets off from: a random bearing on the far ring when it is open with a clear line in, else the next bearing / the
+ *  next ring in; no far ring (12 m+) with a line = its first open spot (the way-finder walks her round: the keeper in a room, she
+ *  comes to its door, never pops in inside it); the near rings only when nothing far is open (a small place); else by the keeper */
+export function arriveSpot(keeper: XZ, rand: () => number, blocked?: (x: number, z: number) => boolean): XZ {
+  const a0 = rand() * Math.PI * 2
+  const at = (R: number, k: number) => { const a = a0 + (k * Math.PI * 2) / BEARINGS; return { x: keeper.x + Math.sin(a) * R, z: keeper.z + Math.cos(a) * R } }
+  if (!blocked) return at(HELPER.ARRIVE_M, 0)
+  for (const far of [true, false]) {
+    let open: XZ | null = null
+    for (const R of ARRIVE_RINGS) if ((R >= 12) === far) for (let k = 0; k < BEARINGS; k++) {
+      const s = at(R, k); if (blocked(s.x, s.z)) continue
+      if (openLine(s, keeper, blocked, HELPER.IDLE_M + 1)) return s
+      open ??= s
+    }
+    if (open) return open
+  }
+  return { x: keeper.x, z: keeper.z }
+}
+
 /** the actions inside the window (oldest dropped) */
 export const inWindow = (acts: readonly number[], now: number) => acts.filter(t => now - t < HELPER.STREAK_MS && t <= now)
 
 /** One action of her skill (a finished prune). `who` = the Mana'mal this keeper earned for the skill (null = none: nobody comes).
  *  Out already: she stays on (the 20 s start over; walking off, she turns back). Away: a streak calls her from ARRIVE_M out. */
-export function noteAction(h: Helper, now: number, keeper: XZ, who: CompanionId | null, rand: () => number = Math.random): Helper {
+export function noteAction(h: Helper, now: number, keeper: XZ, who: CompanionId | null, rand: () => number = Math.random, blocked?: (x: number, z: number) => boolean): Helper {
   if (!who) return { ...h, acts: [] }
   if (h.phase !== 'away') return { ...h, last: now, phase: h.phase === 'leaving' ? 'arriving' : h.phase, out: null }
   const acts = [...inWindow(h.acts, now), now]
   if (acts.length < HELPER.STREAK_N) return { ...h, acts }
-  const a = rand() * Math.PI * 2, x = keeper.x + Math.sin(a) * HELPER.ARRIVE_M, z = keeper.z + Math.cos(a) * HELPER.ARRIVE_M
-  return { ...newHelper(), phase: 'arriving', who, x, z, yaw: Math.atan2(keeper.x - x, keeper.z - z), last: now, trips: h.trips, carried: h.carried }
+  const { x, z } = arriveSpot(keeper, rand, blocked)
+  return { ...newHelper(), phase: 'arriving', who, x, z, from: blocked ? { x, z } : null, yaw: Math.atan2(keeper.x - x, keeper.z - z), last: now, trips: h.trips, carried: h.carried }
 }
 
 /** Is the bonus on: she is out (not walking off) and within BONUS_R of the keeper. */
@@ -75,52 +111,76 @@ export interface Hands {
 }
 
 /** a step toward `to`: walk, trot when far; returns the new spot + facing + speed */
-function walk(h: Helper, to: XZ, dt: number, stop = 0): Pick<Helper, 'x' | 'z' | 'yaw' | 'v'> & { there: boolean } {
-  const dx = to.x - h.x, dz = to.z - h.z, d = Math.hypot(dx, dz)
+function walk(h: Helper, to: XZ, dt: number, stop = 0, nav?: HelperNav): Pick<Helper, 'x' | 'z' | 'yaw' | 'v'> & { there: boolean } {
+  const d = dist(h, to)
   if (d <= stop + 1e-6) return { x: h.x, z: h.z, yaw: h.yaw, v: 0, there: true }
-  const v = d > HELPER.TROT_PAST ? HELPER.TROT : HELPER.WALK, step = Math.min(d - stop, v * dt)
-  return { x: h.x + (dx / d) * step, z: h.z + (dz / d) * step, yaw: Math.atan2(dx, dz), v, there: d - step <= stop + 1e-6 }
+  const v = d > HELPER.TROT_PAST ? HELPER.TROT : HELPER.WALK
+  // s1b: with a nav she heads for the way-finder's next point (the goal itself when the line is clear); no way = she waits
+  const way = nav?.toward ? nav.toward(h, to, dt) : to
+  if (!way) return { x: h.x, z: h.z, yaw: h.yaw, v: 0, there: false }
+  const toGoal = way === to || dist(way, to) < 1e-6, dw = dist(h, way)
+  if (dw < 1e-6) return { x: h.x, z: h.z, yaw: h.yaw, v: 0, there: false }
+  const step = Math.min(toGoal ? d - stop : dw, v * dt), nx = h.x + ((way.x - h.x) / dw) * step, nz = h.z + ((way.z - h.z) / dw) * step
+  // never a step INTO a wall (from open ground): she slides along it (the way-finder's line is sampled coarser than a step), else
+  // holds where she is and the way-finder looks again
+  if (nav && nav.blocked(nx, nz) && !nav.blocked(h.x, h.z)) {
+    const yaw = Math.atan2(way.x - h.x, way.z - h.z)
+    if (!nav.blocked(nx, h.z)) return { x: nx, z: h.z, yaw, v, there: false }
+    if (!nav.blocked(h.x, nz)) return { x: h.x, z: nz, yaw, v, there: false }
+    return { x: h.x, z: h.z, yaw: h.yaw, v: 0, there: false }
+  }
+  return { x: nx, z: nz, yaw: Math.atan2(way.x - h.x, way.z - h.z), v, there: toGoal && d - step <= stop + 1e-6 }
 }
 
 /** One frame. `drops` = her skill's drops lying in this place (the view filters to tree loot). */
-export function tickHelper(h: Helper, now: number, dt: number, keeper: XZ, drops: readonly Drop[], hands: Hands, prevKeeper?: XZ): Helper {
+export function tickHelper(h: Helper, now: number, dt: number, keeper: XZ, drops: readonly Drop[], hands: Hands, prevKeeper?: XZ, nav?: HelperNav): Helper {
   if (h.phase === 'away') return h
   // travelled (a waymark, a zone hop): her drops lie where they lay and she is gone
   if (prevKeeper && dist(prevKeeper, keeper) > HELPER.JUMP_M) { if (h.held.length) hands.release(h.held); return { ...newHelper(), trips: h.trips, carried: h.carried, acts: [] } }
   const stayOver = now - h.last > HELPER.STAY_MS
   if (h.phase === 'leaving') {
-    const out = h.out ?? awayFrom(h, keeper)
-    const w = walk(h, out, dt)
-    if (dist(w, keeper) >= HELPER.GONE_M || w.there) return { ...newHelper(), trips: h.trips, carried: h.carried }
+    const out = h.out ?? leaveTo(h, keeper, nav)
+    const w = walk(h, out, dt, 0, nav)
+    // s1b: no way out from here (walled in since) = she slips off where she stands
+    if (dist(w, keeper) >= HELPER.GONE_M || w.there || (nav && w.v === 0)) return { ...newHelper(), trips: h.trips, carried: h.carried }
     return { ...h, ...w, out }
   }
   if (h.phase === 'arriving') {
-    const w = walk(h, keeper, dt, HELPER.IDLE_M + 1)
+    // s1b: the streak ended before she found her way in (walled round): she turns back
+    if (stayOver) return { ...h, held: [], aim: null, phase: 'leaving', out: leaveTo(h, keeper, nav), v: 0 }
+    const w = walk(h, keeper, dt, HELPER.IDLE_M + 1, nav)
     return { ...h, ...w, phase: w.there ? 'working' : 'arriving' }
   }
   // working: carry a full armful, or the last of it when nothing else lies about / her time is up
   const held = h.held.filter(id => drops.some(d => d.id === id))   // paid by the keeper's own pull meanwhile? then it is gone from her arms
   const free = stayOver ? [] : drops.filter(d => !held.includes(d.id) && now - d.at >= HELPER.REST_MS && dist(d, keeper) <= HELPER.GATHER_R)
   if (held.length && (held.length >= HELPER.CARRY_N || !free.length)) {
-    const w = walk(h, keeper, dt, HELPER.HAND_M)
+    const w = walk(h, keeper, dt, HELPER.HAND_M, nav)
     if (w.there) { hands.pay(held); return { ...h, ...w, held: [], aim: null, carried: h.carried + held.length, trips: h.trips + 1 } }
     return { ...h, ...w, held }
   }
   if (free.length) {
     const aimed = free.find(d => d.id === h.aim) ?? [...free].sort((a, b) => dist(a, h) - dist(b, h))[0]
-    const w = walk(h, aimed, dt, HELPER.REACH_M * 0.5)
+    const w = walk(h, aimed, dt, HELPER.REACH_M * 0.5, nav)
     if (dist(w, aimed) <= HELPER.REACH_M) {
       if (hands.claim(aimed.id)) return { ...h, ...w, held: [...held, aimed.id], aim: null }
       return { ...h, ...w, held, aim: null }   // someone else has it (the keeper's pull): the next one
     }
     return { ...h, ...w, held, aim: aimed.id }
   }
-  if (stayOver) return { ...h, held: [], aim: null, phase: 'leaving', out: awayFrom(h, keeper), v: 0 }
+  if (stayOver) return { ...h, held: [], aim: null, phase: 'leaving', out: leaveTo(h, keeper, nav), v: 0 }
   // nothing to do: wait near the keeper
-  const w = dist(h, keeper) > HELPER.IDLE_M + 1.5 ? walk(h, keeper, dt, HELPER.IDLE_M) : { x: h.x, z: h.z, yaw: Math.atan2(keeper.x - h.x, keeper.z - h.z), v: 0 }
+  const w = dist(h, keeper) > HELPER.IDLE_M + 1.5 ? walk(h, keeper, dt, HELPER.IDLE_M, nav) : { x: h.x, z: h.z, yaw: Math.atan2(keeper.x - h.x, keeper.z - h.z), v: 0 }
   return { ...h, x: w.x, z: w.z, yaw: w.yaw, v: w.v, held, aim: null }
 }
 
+/** s1b: with a nav, back out the way she came in (open, with a way), unless the keeper now stands by it: then straight on away
+ *  when that is open ground */
+function leaveTo(h: Helper, keeper: XZ, nav?: HelperNav): XZ {
+  const away = awayFrom(h, keeper)
+  if (!nav || !h.from) return away
+  return dist(h.from, keeper) >= 12 || nav.blocked(away.x, away.z) ? h.from : away
+}
 /** where she wanders off to: straight on away from the keeper, out past GONE_M */
 export function awayFrom(h: XZ, keeper: XZ): XZ {
   let dx = h.x - keeper.x, dz = h.z - keeper.z, d = Math.hypot(dx, dz)
@@ -146,7 +206,10 @@ let bonusRolls = 0
 export const helperNow = () => live
 export const setHelperNow = (h: Helper) => { live = h }
 /** the page, on a finished prune */
-export function notePrune(keeper: XZ, who: CompanionId | null, now = clock) { live = noteAction(live, now, keeper, who) }
+// s1b: what she may not stand in, here (the view sets it for its place: the Glade's walls and mist, the Wilds' buildings)
+let liveBlocked: ((x: number, z: number) => boolean) | undefined
+export const setHelperBlocked = (b: ((x: number, z: number) => boolean) | undefined) => { liveBlocked = b }
+export function notePrune(keeper: XZ, who: CompanionId | null, now = clock) { live = noteAction(live, now, keeper, who, Math.random, liveBlocked) }
 /** the page, as a prune's roll is made: the multiplier (and a count of rolls made with the bonus on, for the check) */
 export function pruneMult(keeper: XZ): number { const m = dropMult(live, keeper); if (m > 1) bonusRolls++; return m }
 export const bonusRollCount = () => bonusRolls
