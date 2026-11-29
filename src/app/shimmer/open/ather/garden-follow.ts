@@ -83,6 +83,9 @@ export function gardenFollow(r: number, y0: number, trail: Trail = keeperTrail):
     y: () => y, put: h => { y = h }, height: (x, z, near) => heightAt(x, z, near ?? trail.level() ?? y),
     lost(pos, k, slot, dt) {
       const d = Math.hypot(pos.x - k.x, pos.z - k.z)
+      // M126 s5: stood on her own slot she is not lost, however far out it is (an M259 roam spot is 5-10 m out, past TRAIL.far): the
+      // clock only runs while she is trying to get there, else her next spot was a set-down, not a walk (16.5 m in one frame on prod)
+      if (Math.hypot(pos.x - slot.x, pos.z - slot.z) < TRAIL.home) { from = { ...pos }; stuck = 0; return null }
       if (d < TRAIL.far || !from || Math.hypot(pos.x - from.x, pos.z - from.z) > 0.6) { from = { ...pos }; stuck = 0; if (d < 40) return null }
       stuck += dt; if (stuck < TRAIL.lost && d < 40) return null
       const unseen = (p: Vec) => (p.x - k.x) * -Math.sin(k.yaw) + (p.z - k.z) * -Math.cos(k.yaw) < 0   // behind the keeper's facing

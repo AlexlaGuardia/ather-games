@@ -1,8 +1,10 @@
 // BETA M126 (Alex 11-24: "the trio cant leave the plot", "issues in the garden with doors"): PLAYED AT 390x844, NON-OWNER, REAL WALKER (KeyW).
 // SETUP: 3 bloomed spirits FOLLOWING + the Gemdigger; a house 8 x 6 m raised 1.2 m with a 2 m door (and its steps) in its north wall.
 // Fresh profile, every non-GET stubbed. Sampled every frame: __formation (where each stands), __spiritModel.rigs (their feet).
-//  1 boot: all four beside the keeper (they follow since before they were drawn).  2 in through the door: all four inside, the spirits
-//  on the raised floor.  3 out again: all four beside the keeper, on the ground.  4 nobody in a wall on any frame's step.
+//  NEAR (rewritten 11-29 for the M259 roam, 5a5cbe3c + s5 76029131; was the M126 heel, under 5 m): the Mana'mal at its heel (under
+//  5 m); each spirit on her own spot round the keeper, within ROAM.drift (12 m: past it she re-picks) and never on her (1.5 m).
+//  1 boot: all four near (they follow since before they were drawn).  2 in through the door: all four inside, the spirits
+//  on the raised floor.  3 out again: all four near, on the ground.  4 nobody in a wall on any frame's step.
 //  5 out of the plot by the path to the Green's gate: all four there.  6 back on the plot: all four there.
 //  7 no jump: no 3 frames faster than 13 m/s (the walk's cap is 9) and no one frame (its real ms, 250 at least: what a game frame may cover).  8 0 page errors.
 //   npx tsx scripts/m126-doors-check.mts [--url https://ather.games] [--out dir]
@@ -11,6 +13,7 @@ import { mkdirSync } from 'fs'
 import { findRooms, type Walls } from '../src/app/shimmer/open/ather/plot-walls'
 import { clusterFrame } from '../src/app/shimmer/open/ather/cluster'
 import { GATE, GROUND_Y, PATH_START, THRESHOLD } from '../src/app/shimmer/open/ather/plot'
+import { ROAM } from '../src/app/shimmer/open/shared/follow-roam'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m126-doors'); mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
@@ -39,10 +42,11 @@ try {
   type V = { x: number; z: number; y?: number }
   const read = () => p.evaluate(() => { const W = window as any, f = W.__formation, r = W.__spiritModel.rigs; return { k: { x: f.keeper.x, z: f.keeper.z }, layout: f.layout, pos: Object.fromEntries(Object.entries(f.pos).map(([id, q]: any) => [id, { x: q.x, z: q.z, y: r.get(id)?.y }])) } }) as Promise<{ k: V; layout: string; pos: Record<string, V> }>
   const say = (r: { k: V; pos: Record<string, V> }) => Object.entries(r.pos).map(([id, q]) => `${id} ${Math.hypot(q.x - r.k.x, q.z - r.k.z).toFixed(1)} m${q.y === undefined ? '' : ` y ${q.y.toFixed(2)}`}`).join(', ')
-  const near = (r: { k: V; pos: Record<string, V> }, d = 5) => Object.keys(r.pos).length === 4 && Object.values(r.pos).every(q => Math.hypot(q.x - r.k.x, q.z - r.k.z) < d)
+  // the Mana'mal keeps its heel (under 5 m); a spirit roams on her own spot: within ROAM.drift, never on the keeper (M259 s2 + s5)
+  const near = (r: { k: V; pos: Record<string, V> }) => Object.keys(r.pos).length === 4 && Object.entries(r.pos).every(([id, q]) => { const d = Math.hypot(q.x - r.k.x, q.z - r.k.z); return id === 'manamal' ? d < 5 : d >= 1.5 && d <= ROAM.drift })
   // settle: up to `s` seconds for everyone to come (a slow phone), then the read
   const settle = async (good: (r: Awaited<ReturnType<typeof read>>) => boolean, s = 25) => { let r = await read(); for (let i = 0; i < s * 2 && !good(r); i++) { await sleep(500); r = await read() } return r }
-  { const r = await read(); ok(near(r), `1. boot: beside the keeper (${say(r)})`) }
+  { const r = await read(); ok(near(r), `1. boot: all four near the keeper (${say(r)})`) }
   await p.evaluate((walls: any) => { const w = window as any, D = w.__m126d = { wall: [] as string[], maxV: 0, maxM: 0, at: '', atM: '' }; let prev: any = null, t0 = performance.now()
     let hist: any[] = []   // speed over 3 frames on the page's own clock: the game's frame time and one frame's stamp differ by up to a frame on a software GPU
     const tick = () => { const now = performance.now(); t0 = now; const f = w.__formation; if (w.__m126skip) hist = []
@@ -64,7 +68,7 @@ try {
   { const r = await settle(r => near(r) && Object.values(r.pos).every(inside)); ok(inside(r.k) && Object.values(r.pos).every(inside), `2. all four in through the door (keeper ${r.k.x.toFixed(1)},${r.k.z.toFixed(1)}; ${say(r)})`)
     ok(['pa', 'pb', 'pc'].every(i => Math.abs((r.pos[i].y ?? 0) - GROUND_Y - RAISE) < 0.15), `2. the spirits on the raised floor (want ${GROUND_Y + RAISE})`); await p.screenshot({ path: `${out}/inside.png` }).catch(() => {}) }
   await go(-140, 100.5); await go(-140, 94); await go(-130, 92)
-  { const r = await settle(r => near(r) && !Object.values(r.pos).some(inside)); ok(near(r) && !Object.values(r.pos).some(inside), `3. out again, all four beside the keeper (${say(r)})`)
+  { const r = await settle(r => near(r) && !Object.values(r.pos).some(inside)); ok(near(r) && !Object.values(r.pos).some(inside), `3. out again, all four near the keeper (${say(r)})`)
     ok(['pa', 'pb', 'pc'].every(i => Math.abs((r.pos[i].y ?? 0) - GROUND_Y) < 0.15), '3. the spirits on the ground') }
   const D1 = await p.evaluate(() => (window as any).__m126d); ok(D1.wall.length === 0, `4. nobody in a wall (${D1.wall.slice(0, 3).join(' ')})`)
   // 5 / 6: the path

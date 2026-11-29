@@ -96,4 +96,10 @@ for (const [ids, tag] of [[['fox', 'axolotl'], 'duo'], [['fox', 'fox', 'axolotl'
   const fn = gardenFollow(0.42, GROUND_Y), k = { x: -140, z: 92, yaw: 0 }, slot = { x: -140, z: 94.3 }; let a: unknown = null
   for (let i = 0; i < 600 && !a; i++) a = fn.lost({ x: -140, z: 80 }, k, slot, 1 / 60); ok(!a, 'lost in front of the keeper: never set down')
   for (let i = 0; i < 600 && !a; i++) a = fn.lost({ x: -140, z: 104 }, k, slot, 1 / 60); ok(!!a, 'lost behind them: set down in her place') }
+// ── M126 s5: a roaming spirit stood on her own spot 8 m behind the keeper is not lost; her next spot is a walk, never a set-down ──
+{ const fn = gardenFollow(0.42, GROUND_Y), k = { x: -140, z: 92, yaw: 0 }, spot = { x: -140, z: 100 }, next = { x: -146, z: 108 }; let a: unknown = null
+  for (let i = 0; i < 600 && !a; i++) a = fn.lost(spot, k, spot, 1 / 60); ok(!a, 'stood on her roam spot 8 m out for 10 s: not lost')
+  a = fn.lost(spot, k, next, 1 / 60); ok(!a, 'her spot moves on (behind the keeper): the first frame is no set-down')
+  for (let i = 0; i < 180 && !a; i++) a = fn.lost(spot, k, next, 1 / 60); ok(!a, '... nor in the 3 s she sets off in')
+  for (let i = 0; i < 240 && !a; i++) a = fn.lost(spot, k, next, 1 / 60); ok(!!a, 'truly stuck 4 s short of it: set down (the last resort still works)') }
 fails.forEach(m => console.log('FAIL', m)); console.log(`garden-follow: ${pass} pass, ${fails.length} fail`); if (fails.length) process.exit(1)

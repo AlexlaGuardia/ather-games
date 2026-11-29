@@ -15,6 +15,7 @@ export const TRAIL = {
   search: 0.8,    // s between grid searches
   cell: 0.45, cells: 6000,   // the grid search: cell size, most cells it opens
   lost: 4, far: 6,           // s without getting anywhere + m from the keeper = lost (set down beside them, out of their sight)
+  home: 1,                   // m from her own slot = she is there, never lost (M126 s5: a roam spot stands past `far`)
 } as const
 
 export type Crumb = { x: number; y: number; z: number }
