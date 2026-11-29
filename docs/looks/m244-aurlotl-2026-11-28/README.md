@@ -8,7 +8,7 @@ Each is the LIVE Aurlotl's sculpt (m202-manalotl-line-2026-11-26 tools/sculpt_au
 `tools/sculpt_auraw.py`: her dome head, dark eyes, smile, blush, plume gills and the gold glyph panels (dbac3642's knot) stay.
 | form | dial | rig | silhouette | aura (energy, M250) |
 |---|---|---|---|---|
-| Aurlok (Champion) | 4.4 | ground biped (rig_auraw.py = rig_arcaw.py) | STANDS: stocky barrel, gold pauldrons + gauntlets, fists, big plumes | glyph circle on the ground (root) |
+| Aurlok (Champion) | 4.4 | ground biped (rig_auraw.py = rig_arcaw.py) | STANDS: stocky barrel, gold pauldrons + gauntlets, fists, big plumes | none (PROP-STRIP 11-29: glyph circle on the ground stripped) |
 | Aurlysse (Virtuoso) | 3.7 | ground biped | STANDS slender, arms flung out, one-foot dance idle, long frilled tail | three mana wisps looping round her (chest) |
 | Aurlis (Ace) | 3.6 | lotl quadruped + halo (rig_auraq.py = rig_cragq.py) | long and low, plumes swept back, plume tail | streaks trailing behind her (halo) |
 | Aureth (Enigma, pure) | 4.2 | ground biped | STANDS round and soft, crystal frills, amber eyes, no glyphs | belly glow + motes round the frills (chest + head) |

@@ -1,6 +1,6 @@
 {
  "bones": 32,
- "glb_bytes": 538072,
+ "glb_bytes": 496844,
  "tris": {
   "body": 8470,
   "eyes": 1430
@@ -140,15 +140,15 @@
   "top_m": 0.495
  },
  "dial": 3.0,
- "all_lowest_with_aura_glb": 0.001,
+ "all_lowest_with_aura_glb": 0.1107,
  "body_mean_top": 1.236,
  "glb_long": 0.4369,
  "span_rest_glb": 1.431,
  "body_verts": 6028,
- "aura_tris": 1632,
+ "aura_tris": 0,
  "extent_lo": [
   -0.917,
-  0.001,
+  0.111,
   -0.302
  ],
  "extent_hi": [
@@ -157,22 +157,19 @@
   0.45
  ],
  "noctaw": {
-  "aura": {
-   "root": 840
-  },
   "idle_wings": "open",
   "hang": true,
   "key_low": {
    "idle": -0.1784,
-   "walk": -0.2073,
+   "walk": -0.2072,
    "sit": -0.2452,
-   "lie": -0.2462
+   "lie": -0.2461
   },
   "lift": {
    "idle": 0.1794,
-   "walk": 0.2083,
+   "walk": 0.2082,
    "sit": 0.2462,
-   "lie": 0.2472
+   "lie": 0.2471
   }
  }
 }

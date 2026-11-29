@@ -12,7 +12,7 @@ Art: athernyx stage3 #137-#140 (LOCKED, Magii #19164), looked at, never traced, 
 | form | branch | grow | body | aura (energy) |
 |---|---|---|---|---|
 | geothar | Champion (pure) | 4.9 | heaviest egg, short broad wings, thick legs | obsidian armour plates on chest + shoulders, a green gem in each |
-| obsidaya | Virtuoso | 4.6 | round and settled, long narrow trailing tail | the art's moss bowl as a cradle of three energy rings under her; green crystals at her back |
+| obsidaya | Virtuoso | 4.6 | round and settled, long narrow trailing tail | green crystals at her back (PROP-STRIP 11-29: the cradle of energy rings under her was stripped) |
 | obsidis | Ace | 4.4 | thin dart, long wings, long straight needle beak | a prism wing (three light bands) behind each wing, on the wing bone; green gem flecks |
 | obsidmyr | Enigma | 4.5 | round puff, stubby wings, tiny tail, mottled moss-green coat | gems floating in a loose crown over her head |
 

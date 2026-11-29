@@ -1,6 +1,6 @@
 {
  "bones": 32,
- "glb_bytes": 518132,
+ "glb_bytes": 470852,
  "tris": {
   "body": 7738,
   "eyes": 1430
@@ -9,7 +9,7 @@
  "hang_perch_m": 0.495,
  "idle": {
   "dur_s": 7.2,
-  "lowest_m": 0.0008,
+  "lowest_m": 0.0004,
   "edge_stretch_p99": 1.32,
   "edge_stretch_max": 7.47,
   "worst_edge_at": [
@@ -25,7 +25,7 @@
  },
  "walk": {
   "dur_s": 0.424,
-  "lowest_m": 0.0126,
+  "lowest_m": -0.0008,
   "edge_stretch_p99": 2.32,
   "edge_stretch_max": 6.35,
   "worst_edge_at": [
@@ -49,7 +49,7 @@
   },
   "span_m": 0.455,
   "length_m": 0.27,
-  "top_m": 0.53
+  "top_m": 0.516
  },
  "run": {
   "dur_s": 0.46,
@@ -93,7 +93,7 @@
  },
  "sit": {
   "dur_s": 6.0,
-  "lowest_m": 0.0301,
+  "lowest_m": 0.0004,
   "edge_stretch_p99": 2.31,
   "edge_stretch_max": 6.11,
   "worst_edge_at": [
@@ -105,11 +105,11 @@
   "leg_reach_ratio_max": 0.44,
   "span_m": 0.406,
   "length_m": 0.235,
-  "top_m": 0.507
+  "top_m": 0.477
  },
  "lie": {
   "dur_s": 4.4,
-  "lowest_m": 0.0304,
+  "lowest_m": 0.0005,
   "edge_stretch_p99": 2.33,
   "edge_stretch_max": 6.21,
   "worst_edge_at": [
@@ -121,7 +121,7 @@
   "leg_reach_ratio_max": 0.45,
   "span_m": 0.464,
   "length_m": 0.23,
-  "top_m": 0.48
+  "top_m": 0.45
  },
  "hang": {
   "dur_s": 8.0,
@@ -140,15 +140,15 @@
   "top_m": 0.495
  },
  "dial": 2.6,
- "all_lowest_with_aura_glb": 0.001,
- "body_mean_top": 1.084,
+ "all_lowest_with_aura_glb": -0.0015,
+ "body_mean_top": 1.083,
  "glb_long": 0.5611,
  "span_rest_glb": 1.33,
  "body_verts": 5428,
- "aura_tris": 1920,
+ "aura_tris": 0,
  "extent_lo": [
   -0.851,
-  0.001,
+  -0.002,
   -0.423
  ],
  "extent_hi": [
@@ -157,21 +157,18 @@
   0.447
  ],
  "noctaw": {
-  "aura": {
-   "root": 960
-  },
   "idle_wings": "open",
   "key_low": {
-   "idle": -0.0008,
-   "walk": -0.0296,
-   "sit": -0.066,
-   "lie": -0.067
+   "idle": 0.0,
+   "walk": -0.0,
+   "sit": -0.0,
+   "lie": -0.0005
   },
   "lift": {
-   "idle": 0.0018,
-   "walk": 0.0306,
-   "sit": 0.067,
-   "lie": 0.068
+   "idle": 0.001,
+   "walk": 0.001,
+   "sit": 0.001,
+   "lie": 0.0015
   }
  }
 }

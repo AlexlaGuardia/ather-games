@@ -20,7 +20,7 @@ NAME = F.NAME
 DIAL = dict(lok=1.85, lysse=1.75, eth=1.8)[FORM]; UNIT = .90 * 1.4 / 1.92; TAU = 2 * np.pi; sm = K.smooth; P_ = F.P_   # UNIT: the lotl number space (Marlotl's dial 1.4 over the Manalotl's 0.90 m, per her 1.92 glb)
 GLB_IN, GLB_OUT, MET_OUT = sys.argv[1:4]
 live = K.Glb(GLB_IN).meshes(); m = live['body']; V = m['POSITION'].astype(float); A = np.c_[np.abs(V[:, 0]), V[:, 1:]]
-eP = live['eyes']['POSITION'].astype(float); aP = live['aura']['POSITION'].astype(float)
+eP = live['eyes']['POSITION'].astype(float); HAS_AURA = 'aura' in live; aP = live['aura']['POSITION'].astype(float) if HAS_AURA else np.zeros((0, 3))   # PROP-STRIP 11-29: Aurlok has no aura
 HC = F.HC; HIP, KNEE, ANK = P_['HIP'], P_['KNEE'], P_['ANK']; TC = F.TCU
 TJ = [tuple(TC[i, :3]) for i in (0, len(TC) // 4, len(TC) // 2, 3 * len(TC) // 4)]
 SK = {'root': (None, (0, 0, 0)), 'pelvis': ('root', (0, HIP[1], -.02)), 'spine': ('pelvis', tuple(V3 := np.array(P_['trunk'][0]))), 'chest': ('spine', tuple(P_['chest'][0])),
@@ -66,10 +66,11 @@ lin = lambda c: np.round(255 * (np.array(c) / 255.) ** 2.2)
 eC = live['eyes']['COLOR_0'][:, :3].astype(int); e = np.zeros((len(eP), len(nb))); e[:, ix('head')] = 1
 jj = cKDTree(V).query(eP)[1]; wj = W[jj]; skinned = wj[:, ix('head')] < .5; e[skinned] = wj[skinned];   # her body glyph panels ride the skin under them
 print('eyes verts', len(eP), 'skinned to the body', int(skinned.sum()))
-aC = live['aura']['COLOR_0'][:, :3].astype(int); aw = np.zeros((len(aP), len(nb))); aw[:, ix(F.AURA_DEFAULT)] = 1
+aC = live['aura']['COLOR_0'][:, :3].astype(int) if HAS_AURA else np.zeros((0, 3), int); aw = np.zeros((len(aP), len(nb))); aw[:, ix(F.AURA_DEFAULT)] = 1
 for col, bn in F.AURA_BONE.items():
     k = np.abs(aC - lin(col)).max(1) <= 1; aw[k] = 0; aw[k, ix(bn if bn == 'float' else 'm_' + bn)] = 1; print('aura', col, bn, int(k.sum()))
-parts = {'body': dict(m, W=W), 'eyes': dict(live['eyes'], W=K.four(e)), 'aura': dict(live['aura'], W=aw)}
+parts = {'body': dict(m, W=W), 'eyes': dict(live['eyes'], W=K.four(e))}
+if HAS_AURA: parts['aura'] = dict(live['aura'], W=aw)
 PV = {p: (parts[p]['POSITION'].astype(float), parts[p]['W']) for p in parts}
 GROUNDED = (aw[:, ix('root')] > .5) | ((aw[:, ix('float')] > .5) if 'float' in SK else False)
 # ── motion ──
@@ -78,7 +79,7 @@ def ground(p):
     for b in MB: p.S.setdefault('m_' + b, 1.00002)
     for _ in range(4):
         X = {q: K.skin(PV[q][0], PV[q][1], SK, p) for q in PV}
-        lo = min(X['body'][:, 1].min(), X['eyes'][:, 1].min(), X['aura'][~GROUNDED, 1].min() if (~GROUNDED).any() else 9.)
+        lo = min(X['body'][:, 1].min(), X['eyes'][:, 1].min(), X['aura'][~GROUNDED, 1].min() if HAS_AURA and (~GROUNDED).any() else 9.)
         if abs(lo) < 2e-4: break
         p.T['pelvis'] = p.T['pelvis'] + (0, -lo, 0)
     return p
@@ -169,10 +170,10 @@ for c, th in raw.items():
     clips[c] = [ground(p) for p in clips[c]]
 K.write(GLB_OUT, parts, SK, clips, fps)
 P = K.Player(GLB_OUT); F_ = P.m['body']['F']
-M = dict(form=NAME, ground=True, biped=True, bones=len(nb), glb_bytes=os.path.getsize(GLB_OUT), tris=dict(body=len(F_), eyes=len(P.m['eyes']['F']), aura=len(P.m['aura']['F'])), unit_m=round(UNIT, 4), jiggle_peak_rad=JIG)
+M = dict(form=NAME, ground=True, biped=True, bones=len(nb), glb_bytes=os.path.getsize(GLB_OUT), tris=dict(body=len(F_), eyes=len(P.m['eyes']['F']), aura=len(P.m['aura']['F']) if HAS_AURA else 0), unit_m=round(UNIT, 4), jiggle_peak_rad=JIG)
 E = K.edges(F_); pos = P.m['body']['POSITION']; l0 = np.linalg.norm(pos[E[:, 0]] - pos[E[:, 1]], axis=1); okE = l0 > .006
 for c in clips:
-    N = 100; gl = [P.globals(c, T[c] * k / N) for k in range(N)]; fr = [P.verts('body', g) for g in gl]; al = [np.vstack([x] + [P.verts(q, g) for q in ('eyes', 'aura')]) for x, g in zip(fr, gl)]
+    N = 100; gl = [P.globals(c, T[c] * k / N) for k in range(N)]; fr = [P.verts('body', g) for g in gl]; al = [np.vstack([x] + [P.verts(q, g) for q in ('eyes', 'aura') if q in P.m]) for x, g in zip(fr, gl)]
     d = dict(dur_s=round(T[c], 3), lowest_glb=round(min(x[:, 1].min() for x in al), 4), body_lowest_glb=round(min(x[:, 1].min() for x in fr), 4), body_max_lowest_glb=round(max(x[:, 1].min() for x in fr), 4), top_glb=round(max(x[:, 1].max() for x in al), 3))
     s = [np.linalg.norm(x[E[okE, 0]] - x[E[okE, 1]], axis=1) / l0[okE] for x in fr]; d['edge_stretch_p99'], d['edge_stretch_max'] = round(float(max(np.percentile(x, 99) for x in s)), 2), round(float(max(x.max() for x in s)), 2)
     if c in GAIT: d['v_glb'] = GAIT[c]['v_glb']; d['plays_1to1_at_mps'] = GAIT[c]['v']

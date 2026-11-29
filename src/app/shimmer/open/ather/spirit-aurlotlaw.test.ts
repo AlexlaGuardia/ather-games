@@ -33,7 +33,9 @@ for (const n of looks) {
   ok(AURLOTL_AW_DIAL[n] > formGrow('aurlotl') && Math.abs(L.h / parent.h - AURLOTL_AW_DIAL[n] / formGrow('aurlotl')) < 1e-9, `${n}: grown past Aurlotl in the same number space (dial ${AURLOTL_AW_DIAL[n]} vs ${formGrow('aurlotl')})`)
   if (!existsSync(`public${L.url}`)) continue
   const j = glbJson(n), nodes: string[] = j.nodes.map((x: { name?: string }) => x.name), bones = nodes.filter(x => x?.startsWith('b_')), body = ext(n, 'body')
-  ok(['body', 'eyes', 'aura'].every(x => nodes.includes(x)), `${n}: body / eyes / aura parts`)
+  // PROP-STRIP 11-29 (Alex 11-28: nothing that is not part of her): Aurlok's glyph circle on the ground was a ground prop, stripped; she
+  // carries NO aura part (as the base forms); the other three keep theirs (wisps / streaks / glow, all off the ground or on her)
+  ok(['body', 'eyes'].every(x => nodes.includes(x)) && nodes.includes('aura') === (n !== 'aurlok'), `${n}: body / eyes${n !== 'aurlok' ? ' / aura' : ', no aura (ground prop stripped)'} parts`)
   ok((j.animations as { name: string }[]).map(a => a.name).sort().join() === 'idle,lie,run,sit,walk', `${n}: five clips`)
   const cap = n === 'aureth' ? 12000 : 9000   // Aureth's faceted crystal frills keep their flat blades through the decimation
   ok(body.count < cap, `${n}: body under ${cap / 1000}k verts (${body.count})`)
@@ -52,7 +54,7 @@ for (const n of looks) {
 // what makes each HER, read off the files (rest-pose accessor extents)
 if (looks.every(n => existsSync(`public/open/spirits/${n}-rigged.glb`))) {
   const w = (n: string, k: number, mesh = 'body') => { const e = ext(n, mesh); return e.max[k] - e.min[k] }
-  const gc = ext('aurlok', 'aura'); ok(gc.min[1] > -0.003 && gc.max[1] < 0.02 && w('aurlok', 0, 'aura') > 1.0, `aurlok: a flat glyph circle on the ground under her (${w('aurlok', 0, 'aura').toFixed(2)} wide, y ${gc.min[1].toFixed(3)}..${gc.max[1].toFixed(3)})`)
+  ok(!glbJson('aurlok').nodes.some((x: { name?: string }) => x.name === 'aura'), `aurlok: no glyph circle on the ground under her (stripped 11-29)`)
   ok(w('aurlok', 0) > w('aureth', 0) && ext('aurlok', 'body').max[1] > ext('aureth', 'body').max[1], `aurlok: the big one, pauldrons wide (${w('aurlok', 0).toFixed(2)} wide vs Aureth ${w('aureth', 0).toFixed(2)})`)
   const ws = ext('aurlysse', 'aura'); ok(ws.min[1] > 0.2 && w('aurlysse', 0, 'aura') > 1.0, `aurlysse: mana wisps looping round her, off the ground (${w('aurlysse', 0, 'aura').toFixed(2)} wide, from y ${ws.min[1].toFixed(2)})`)
   ok(w('aurlysse', 0) > w('aurlok', 0) - 0.05, `aurlysse: arms flung out wide (${w('aurlysse', 0).toFixed(2)})`)

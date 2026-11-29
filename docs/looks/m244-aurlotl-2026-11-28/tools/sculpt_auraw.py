@@ -4,7 +4,7 @@ re-shaped (m202-manalotl-line tools/sculpt_aurlotl.py, imported, never edited: h
 plume gills on dark stalks, the gold infusion-marking glyph panels of dbac3642 (the same trefoil-knot interlace, no sigil), her palette) BY NAME:
   lok   AURLOK (Champion)   STANDS UP (the ground biped): a stocky barrel on short thick legs, fists balled, gold pauldrons + gold gauntlets
                             (the art's armour, part of the body), bigger plumes, glyph panels on brow, chest and belly flanks.
-                            Aura (root): a glowing glyph circle on the ground under her (her knot inside two rings).
+                            (PROP-STRIP 11-29: her glyph circle on the ground is gone; no aura.)
   lysse AURLYSSE (Virtuoso) STANDS UP, slender: arms flung out level (her idle dances on one foot, the other knee lifted, as the art's leap),
                             a long tail with a feathered frill, the glyph panels. Aura (chest): wisps of mana looping round her.
   lis   AURLIS (Ace)        stays on four legs: long and low, plumes swept back, a big feathered plume tail curling up, glyph marks on brow,
@@ -222,11 +222,9 @@ def blob(c, r, col, sc=(1, 1, 1), sub=2):
     b = trimesh.creation.icosphere(subdivisions=sub, radius=r); return np.asarray(b.vertices) * sc + c, np.asarray(b.faces), col
 def aura_parts():
     out = []
-    if FORM == 'lok':                       # the glyph circle on the ground: two rings + her knot, flat
-        for R in (.56, .48):
-            t = np.linspace(0, 2 * np.pi, 96, endpoint=False); out.append(tube(np.c_[R * np.cos(t), np.full(96, .006), R * np.sin(t)], .007, .007, CIRC, 5, closed=True))
-        k = A.knot(240) * .40; out.append(tube(np.c_[k[:, 0], np.full(len(k), .006), k[:, 1]], .006, .006, CIRC, 5, closed=True))
-    elif FORM == 'lysse':                   # wisps of mana: three loose open loops sweeping round her, thinning at the ends
+    # PROP-STRIP 11-29 (Alex 11-28: nothing that is not part of her, so she moves normally): Aurlok's glyph circle on the ground (two rings +
+    # her knot) was a ground prop and is gone; she carries NO aura part now (her gold armour + glyph panels are her body / eyes and stay).
+    if FORM == 'lysse':                   # wisps of mana: three loose open loops sweeping round her, thinning at the ends
         for k, (y0, tilt, R, ph, sp) in enumerate(((.40, .25, .64, 0., 1.5), (.78, -.20, .74, 2.1, 1.6), (1.30, .22, .50, 4.0, 1.3))):
             t = np.linspace(0, sp * np.pi, 64); Q = np.stack([R * np.cos(t + ph), y0 + R * tilt * np.sin(t + ph) + .06 * np.sin(3 * t), R * .85 * np.sin(t + ph)], 1)
             h = len(Q) // 2; out.append(tube(Q[:h + 1], .003, .012, WISP, 6)); out.append(tube(Q[h:], .012, .003, WISP, 6))
@@ -243,6 +241,7 @@ def aura_parts():
 _glb = S.glb
 def glb_with_aura(path, parts):
     aV, aF, aC = [], [], []; o = 0
+    if not aura_parts(): print('aura: none (ground prop stripped 11-29)'); return _glb(path, parts)
     for v, f, col in aura_parts(): aV.append(v); aF.append(f + o); o += len(v); aC.append(np.tile((*lin(col), 255), (len(v), 1)))
     aV, aF, aC = np.vstack(aV), np.vstack(aF), np.vstack(aC).astype(np.uint8)
     parts = dict(parts, aura=(aV, aF, aC, S.normals(aV, aF))); print('aura tris', len(aF), 'y', aV[:, 1].min().round(3), aV[:, 1].max().round(3)); return _glb(path, parts)

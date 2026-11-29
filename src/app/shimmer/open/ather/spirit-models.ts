@@ -575,8 +575,8 @@ export const CRAGLOTL_AWAKENED: Readonly<Record<string, SpiritLook>> = {
 // M244 sheet 28 (world, 11-29): AURLOTL's four AWAKENED forms (Mana), OWNER PREVIEW (docs/looks/m244-aurlotl-2026-11-28): the live
 // Aurlotl's sculpt re-shaped by name (sculpt_auraw.py; her dome head, plumes and gold glyph panels kept), in the lotl number space (as
 // Arclotl's). Aurlok, Aurlysse and Aureth STAND UP on sheet 9's ground biped (rig_auraw.py = rig_arcaw.py); Aurlis stays on four legs
-// (rig_auraq.py = rig_cragq.py: the live rig_lotl.py + a 'halo' bone). 'aura' = her motif as ENERGY (BETA M250): Aurlok's glyph circle on
-// the ground (root), Aurlysse's mana wisps (chest), Aurlis's trailing streaks (halo), Aureth's belly glow + motes (chest + head).
+// (rig_auraq.py = rig_cragq.py: the live rig_lotl.py + a 'halo' bone). 'aura' = her motif as ENERGY (BETA M250): Aurlok has none (PROP-STRIP
+// 11-29: her glyph circle on the ground was stripped), Aurlysse's mana wisps (chest), Aurlis's trailing streaks (halo), Aureth's belly glow + motes (chest + head).
 export const AURLOTL_AW_DIAL: Readonly<Record<string, number>> = { aurlok: 4.4, aurlysse: 3.7, aurlis: 3.6, aureth: 4.2 }
 const aurlAw = (name: string, aura: string, rig: RigLook): SpiritLook => {
   const b = lotlForm('mana', 'aurlotl', '#b49cff', '#e8dcff', AURLOTL_RIG), h = LOTL_UNIT * AURLOTL_AW_DIAL[name] / formGrow('marlotl')
@@ -885,10 +885,10 @@ export const NOCTORE_AWAKENED: Readonly<Record<string, SpiritLook>> = {
 }
 // M244 sheet 26 (sprites 11-28): NOCTIX's four (Water), owner preview, sheet 20's route off the live Noctix (docs/looks/m244-noctix-2026-11-28):
 // her m202 tools re-shaped by name (sculpt_noctxaw.py), each body + POSE her own (Alex 11-28: pose over prop): Noctithar a shaggy muscled
-// brute HOVERING low over the water, legs hanging, his downdraft's wake on the water under him; Undelle a slim pale dancer with a curled tail
-// on her toes in her ripple rings; Noctivex a lean runner on broad fin feet with spray kicked up behind; Noctixeth round as a pebble, fanged,
+// brute HOVERING low, legs hanging; Undelle a slim pale dancer with a curled tail; Noctivex a lean runner on broad fin feet; Noctixeth round as a pebble, fanged,
 // a glowing lure drop on a stalk off her brow. On the live 32-bone flier rig (rig_noct.py via rig_noctxaw.py), wings OPEN in the idle.
-// 'aura' = the water as ENERGY. glbLen = her idle nose to tail (metrics glb_long). Dials vs Noctix's 1.9.
+// 'aura' = the water as ENERGY: only Noctixeth's lure (PROP-STRIP 11-29: Noctithar's wake + spray, Undelle's ripple rings and Noctivex's
+// spray on the ground were stripped; those three ship no aura part). glbLen = her idle nose to tail (metrics glb_long). Dials vs Noctix's 1.9.
 export const NOCTIX_AW_DIAL: Readonly<Record<string, number>> = { noctithar: 3.0, undelle: 2.6, noctivex: 2.55, noctixeth: 2.85 }
 export const NOCTIX_AW_LEN: Readonly<Record<string, number>> = { noctithar: 0.4369, undelle: 0.5611, noctivex: 0.5078, noctixeth: 0.427 }
 const noctixAw = (name: string, aura: string): SpiritLook => {
@@ -1032,8 +1032,8 @@ export const VOLTARI_AWAKENED: Readonly<Record<string, SpiritLook>> = {
 }
 // M244 sheet 23 (play 11-28): OBSIDARI's four (Earth), owner preview, HOVERERS like her (docs/looks/m244-obsidari-2026-11-28): sheet 22's route on the
 // live Obsidari's sculpt re-shaped by name (sculpt_obsaw.py) on the Hovari 24-bone hover rig (rig_hov.py via rig_obsaw.py), hanging at the line's height
-// (HOVER x 3.75 / her grow). 'aura' = her motif as ENERGY (M250): Geothar's obsidian armour shards + green gems, Obsidaya's cradle of rings + back
-// crystals, Obsidis's prism wings (on the wing bones), Obsidmyr's floating gem crown. Geothar / Obsidaya / Obsidmyr's art stands or sits: they hover here.
+// (HOVER x 3.75 / her grow). 'aura' = her motif as ENERGY (M250): Geothar's obsidian armour shards + green gems, Obsidaya's back crystals (PROP-STRIP
+// 11-29: her cradle of rings under her was stripped), Obsidis's prism wings (on the wing bones), Obsidmyr's floating gem crown. Geothar / Obsidaya / Obsidmyr's art stands or sits: they hover here.
 export const OBSIDARI_AW_GROW: Readonly<Record<string, number>> = { geothar: 4.9, obsidaya: 4.6, obsidis: 4.4, obsidmyr: 4.5 }
 const obsidariAw = (name: string, aura: string, glbLen: number, low: number, top: number, cull: Cull): SpiritLook => {
   const b = SECOND_FORMS.hummingbird!.earth!, base = SPIRIT_RIGS.hummingbird!, h = base.h * formAnchor('hummingbird') * OBSIDARI_AW_GROW[name]

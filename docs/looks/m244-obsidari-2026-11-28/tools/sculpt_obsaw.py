@@ -9,8 +9,8 @@ tail TF / TD, beak BK, legs, eyes, coat). Every form's art has a long needle bea
 Her MOTIF is a separate 'aura' part (each piece on one bone, <out>-aura.json for the rig):
   GEOTHAR  (Champion)  the heaviest: a big egg, short broad wings, thick legs; obsidian ARMOUR shards on her chest + shoulders set with green
                        gems (the art's black plate armour as energy-lit stone, on her body, not a held prop).
-  OBSIDAYA (Virtuoso)  round and settled, a long narrow trailing tail; the art's moss bowl as a CRADLE of energy rings under her, green
-                       crystals sprouting at her back.
+  OBSIDAYA (Virtuoso)  round and settled, a long narrow trailing tail; green crystals sprouting at her back (PROP-STRIP 11-29: the
+                       cradle of energy rings under her, the art's moss bowl, is gone).
   OBSIDIS  (Ace)       a thin dart: slim egg, long narrow wings, a long straight needle beak; a PRISM wing (three bands of light) behind each
                        wing, on the wing's own bone so it beats with her; green gem flecks on her breast.
   OBSIDMYR (Enigma)    a round puff: big egg, stubby wings, a tiny tail, a mottled moss-green coat; gems FLOAT in a loose crown over her head."""
@@ -96,8 +96,8 @@ if FORM == 'geothar':
             sphere(surf(C0, (d[0] * s, d[1], d[2]), .050), .018, GEM, 'chest')                                     # a green gem set in each
     p = surf(C0, (0, -.15, 1), .012); shard(p, (.120, .150, .040), OBS, 'chest'); sphere(surf(C0, (0, -.15, 1), .05), .020, GEM, 'chest')
 elif FORM == 'obsidaya':
-    for y, r in ((.08, .22), (.15, .32), (.23, .40)):                                                           # the cradle: a bowl drawn in energy rings
-        ring((0, y, -.02), (1, 0, 0), (0, 0, 1), r, .011, MOSSG if y < .2 else PALEG, 'hover')
+    # PROP-STRIP 11-29 (Alex 11-28: nothing that is not part of her, so she moves normally): the CRADLE of three energy rings under her (the
+    # art's moss bowl) was a ground prop and is gone; the green crystals at her back ride her chest and stay.
     C0 = (0, .55, .0)
     for d, sc, tl in (((.55, .8, -.35), (.030, .075, .030), -.4), ((.25, .9, -.6), (.026, .062, .026), -.15), ((.75, .45, -.5), (.024, .055, .024), -.7), ((-.4, .85, -.5), (.024, .058, .024), .35)):
         p = surf(C0, d, .03); shard(p, sc, GEM, 'chest', tl)                                                       # green crystals sprouting at her back

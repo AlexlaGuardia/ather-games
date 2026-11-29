@@ -21,7 +21,7 @@ const ONLY = flag('--only', '').split(',').filter(Boolean).map(Number)
 const AW = GALLERY.filter(r => r.aw && (!ONLY.length || ONLY.includes(r.num)))
 // PROP-STRIP 11-29 (Alex 11-28: nothing that is not part of her, so she moves normally): forms whose WHOLE aura was a ground prop now ship
 // with no aura part at all (as the base forms). For them the assert flips: no aura mesh mounted. Add a look here only when its sculpt drops the part.
-const NO_AURA = new Set(['cragkor', 'craglaya', 'craglix', 'marlothar', 'marnami', 'vulnitar', 'vulnixeth'])
+const NO_AURA = new Set(['cragkor', 'craglaya', 'craglix', 'marlothar', 'marnami', 'vulnitar', 'vulnixeth', 'noctithar', 'undelle', 'noctivex', 'aurlok'])
 /* +4 Noctix, sheet 26; +4 Tidari, sheet 24; +4 Lumebear, sheet 27; +4 Aurlotl, sheet 28; +4 Lepnix, sheet 29; +4 Leparc, sheet 30 */ ok(GALLERY.filter(r => r.aw).length === 136, `136 awakened rows in the roster (${GALLERY.filter(r => r.aw).map(r => `#${r.num} ${r.name}`).join(', ')})`)
 const br = await puppeteer.launch({ protocolTimeout: 900000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 try {
@@ -77,7 +77,9 @@ try {
     // Keravis: art #151 draws her in flight, legs hanging, over a ground shadow; rig_noctcaw.py HOVER = .07 glb (her lowest point, the lightning), ~12 cm (prod 48f3a65a read 12.1 cm)
     // Noctoris: art #155 draws her in flight, legs hanging, over a ground shadow; rig_noctoaw.py HOVER = .07 glb (her lowest point, the trail), ~15 cm (prod bd9fd93f read 15.3 cm)
     // Leparceth: art #128 draws her meditating, hovering over a ground glow; rig_leparcaw.py HOVER = .07 glb (her lowest point in idle), x h (rabbit .733 x dial 2.7) = 13.9 cm
-    const OFF_FLOOR: Record<string, number> = { noctaralys: 0.09, keravis: 0.12, noctoris: 0.15, leparceth: 0.14 }, off = OFF_FLOOR[look] ?? 0
+    // Noctithar: art #157 draws him hovering over a splash; his wake (aura) used to sit on the floor under him, PROP-STRIP 11-29 took it away and
+    // rig_noctxaw.py holds him at the height it gave him (FLOOR), so his own lowest point (hanging feet) is in the air: .1107 glb x h 2.027 = 22 cm
+    const OFF_FLOOR: Record<string, number> = { noctaralys: 0.09, keravis: 0.12, noctoris: 0.15, leparceth: 0.14, noctithar: 0.22 }, off = OFF_FLOOR[look] ?? 0
     ok(floorLow !== null && Math.abs(floorLow - off) <= 0.03, `#${row.num} idle: her lowest point ${off ? `hovering ${(off * 100).toFixed(0)} cm (named: drawn airborne)` : 'on the gallery floor'} (${floorLow === null ? 'no rig' : `${(floorLow * 100).toFixed(1)} cm`}, within 3 cm)`)
     // M244 s1b: the biped (Vulnarok), the running copies (Vulnavex), the sit clearance (Vulnamyr), read off the live rig in the page
     const sample = (clip: string, n: number, gap: number) => p.click(`[data-gallery-clip="${clip}"]`).then(() => sleep(1800)).then(() => p.evaluate(async (n: number, gap: number) => {
@@ -281,7 +283,7 @@ try {
         ok(lo >= -0.003 && bhi < 0.04, `#${row.num} ${c}: nothing under the ground (lowest body / aura ${(lo * 1000).toFixed(1)} mm glb) and her body on it (body lowest at most ${(bhi * 1000).toFixed(1)} mm)`)
       }
     }
-    if (['voltmerkor', 'voltmeraya', 'voltvis', 'voltmeth', 'marlivex', 'marleth', 'aurlok', 'aurlysse', 'aurlis', 'aureth', 'leparkor', 'leparaya', 'brontis', 'leparceth'].includes(look)) {   // PROP-STRIP 11-29: Marlothar + Marnami left this list (no aura part left to be energy)   // + sheet 30: Leparc's storm is energy   // + sheet 28: Aurlotl's mana is energy   // + sheet 18: Marlotl's water is energy too   // BETA M250 on sheet 17: her lightning / storm is ENERGY (see-through, additive, no outline hull) and it crackles
+    if (['voltmerkor', 'voltmeraya', 'voltvis', 'voltmeth', 'marlivex', 'marleth', 'aurlysse', 'aurlis', 'aureth', 'leparkor', 'leparaya', 'brontis', 'leparceth'].includes(look)) {   // PROP-STRIP 11-29: Marlothar + Marnami + Aurlok left this list (no aura part left to be energy)   // + sheet 30: Leparc's storm is energy   // + sheet 28: Aurlotl's mana is energy   // + sheet 18: Marlotl's water is energy too   // BETA M250 on sheet 17: her lightning / storm is ENERGY (see-through, additive, no outline hull) and it crackles
       const ops: number[] = []; let mat: { tr: boolean; bl: number; dw: boolean; hull: boolean } | null = null
       for (let i = 0; i < 12; i++) {
         const e = await p.evaluate(() => { const b = (window as any).__spiritModel?.rigs?.get('gallery')?.body, m = b?.meshes?.aura?.material; return m ? { tr: !!m.transparent, bl: m.blending, dw: !!m.depthWrite, hull: !!b.meshes.auraHull, op: m.opacity as number } : null })

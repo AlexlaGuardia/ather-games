@@ -1,6 +1,6 @@
 {
  "bones": 32,
- "glb_bytes": 528320,
+ "glb_bytes": 499328,
  "tris": {
   "body": 8510,
   "eyes": 1430
@@ -93,7 +93,7 @@
  },
  "sit": {
   "dur_s": 6.0,
-  "lowest_m": 0.0062,
+  "lowest_m": 0.0004,
   "edge_stretch_p99": 2.24,
   "edge_stretch_max": 10.28,
   "worst_edge_at": [
@@ -105,11 +105,11 @@
   "leg_reach_ratio_max": 0.81,
   "span_m": 0.394,
   "length_m": 0.212,
-  "top_m": 0.488
+  "top_m": 0.483
  },
  "lie": {
   "dur_s": 4.4,
-  "lowest_m": 0.0064,
+  "lowest_m": 0.0005,
   "edge_stretch_p99": 2.19,
   "edge_stretch_max": 6.86,
   "worst_edge_at": [
@@ -121,7 +121,7 @@
   "leg_reach_ratio_max": 0.82,
   "span_m": 0.445,
   "length_m": 0.19,
-  "top_m": 0.464
+  "top_m": 0.458
  },
  "hang": {
   "dur_s": 8.0,
@@ -145,7 +145,7 @@
  "glb_long": 0.5078,
  "span_rest_glb": 1.492,
  "body_verts": 6091,
- "aura_tris": 1104,
+ "aura_tris": 0,
  "extent_lo": [
   -0.955,
   0.001,
@@ -157,21 +157,18 @@
   0.469
  ],
  "noctaw": {
-  "aura": {
-   "root": 588
-  },
   "idle_wings": "open",
   "key_low": {
    "idle": 0.0,
    "walk": -0.0407,
-   "sit": -0.0127,
-   "lie": -0.0137
+   "sit": -0.0,
+   "lie": -0.0005
   },
   "lift": {
    "idle": 0.001,
    "walk": 0.0417,
-   "sit": 0.0137,
-   "lie": 0.0147
+   "sit": 0.001,
+   "lie": 0.0015
   }
  }
 }

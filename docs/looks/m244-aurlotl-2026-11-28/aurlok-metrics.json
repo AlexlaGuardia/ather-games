@@ -3,11 +3,11 @@
  "ground": true,
  "biped": true,
  "bones": 18,
- "glb_bytes": 1376684,
+ "glb_bytes": 1271848,
  "tris": {
   "body": 10920,
   "eyes": 34720,
-  "aura": 4320
+  "aura": 0
  },
  "unit_m": 0.6562,
  "jiggle_peak_rad": {
@@ -19,7 +19,7 @@
  },
  "idle": {
   "dur_s": 2.8,
-  "lowest_glb": -0.0007,
+  "lowest_glb": -0.0,
   "body_lowest_glb": -0.0,
   "body_max_lowest_glb": 0.0,
   "top_glb": 1.553,
@@ -28,7 +28,7 @@
  },
  "walk": {
   "dur_s": 0.7,
-  "lowest_glb": -0.0007,
+  "lowest_glb": -0.0002,
   "body_lowest_glb": -0.0002,
   "body_max_lowest_glb": 0.0032,
   "top_glb": 1.618,
@@ -50,7 +50,7 @@
  },
  "sit": {
   "dur_s": 3.0,
-  "lowest_glb": -0.0007,
+  "lowest_glb": -0.0,
   "body_lowest_glb": -0.0,
   "body_max_lowest_glb": 0.0,
   "top_glb": 1.514,
@@ -59,7 +59,7 @@
  },
  "lie": {
   "dur_s": 4.4,
-  "lowest_glb": -0.0007,
+  "lowest_glb": -0.0,
   "body_lowest_glb": -0.0,
   "body_max_lowest_glb": 0.0,
   "top_glb": 1.389,

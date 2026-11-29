@@ -6,9 +6,8 @@ before a solid element prop. Art LOCKED athernyx assets/stage3/157-160 (PRIVATE,
 Built off the LIVE Noctix (m202-noctyx-line tools/noct.py, never edited), the route of sheets 20 + 21 (m244-noctara tools/sculpt_noctaw.py,
 imported for its generic parts: muscle, fangs, the tube / blob / add helpers, aura_mesh): each form is a new noct.FORMS entry starting from
 the live Noctix's (teal coat, water-drop gem, bubbles + swirls, open smile) plus the parts below. Her motif = AURA (the look's glow part,
-ENERGY), each one a thing she is DOING with the water: Noctithar's downdraft wake on the water under him (he hovers), Undelle's ripple rings
-round the toe she dances on, Noctivex's spray kicked up behind her fin feet as she runs, Noctixeth's glowing lure drop. Each aura colour
-rides one bone (AURA_BONE)."""
+ENERGY): Noctixeth's glowing lure drop. Each aura colour rides one bone (AURA_BONE). (PROP-STRIP 11-29: Noctithar's downdraft wake,
+Undelle's ripple rings and Noctivex's spray were ground props, stripped: those three ship with no aura part.)"""
 import sys, os, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(HERE, '../../m244-noctara-2026-11-28/tools'))
@@ -57,29 +56,10 @@ def ring(c, rx, rz, n=48, wob=0., k=5, ph=0.):
     return np.c_[c[0] + rx * r * np.cos(t), np.full(n, c[1]), c[2] + rz * r * np.sin(t)]
 def aura():
     AURA.clear(); AURA_BONE.clear(); f = FORM; rng = np.random.default_rng(157)
-    if f == 'noctithar':
-        # the downdraft: two wake rings pressed into the water under him + a V of spray kicked out to the sides (all under his feet)
-        y = -.17
-        add([tube(ring((0, y, .02), r, r * .8, 56, .05, 6), .006, (190, 242, 255), 5, True) for r in (.20, .30)], 'root')
-        parts = []
-        for sg in (1, -1):
-            s = np.linspace(0, 1, 18); Q = np.c_[sg * (.18 + .30 * s), y + .10 * np.sin(np.pi * s) * (1 - .4 * s), .14 - .30 * s]; parts.append(tube(Q, .009 * (1 - s) + .003, (206, 248, 255), 6))
-        add(parts, 'root')
-        add([blob((sg * rng.uniform(.25, .48), y + rng.uniform(.03, .14), rng.uniform(-.14, .10)), rng.uniform(.010, .016), (226, 252, 255)) for sg in (1, -1) for _ in range(5)], 'root')
-    elif f == 'undelle':
-        # ripple rings spreading on the water round her feet (she dances on its skin)
-        y = .004
-        add([tube(ring((0, y, .07), r, r, 64, .02, 7, i), .005 - .0008 * i, (200, 240, 255), 5, True) for i, r in enumerate((.14, .23, .33))], 'root')
-    elif f == 'noctivex':
-        # spray kicked up behind each fin as she runs + a short wake line behind her
-        parts = []
-        for sg in (1, -1):
-            for k in range(3):
-                s = np.linspace(0, 1, 14); a = .35 * (k - 1)
-                Q = np.c_[sg * (.11 + .10 * s * np.cos(a) + .03 * k), .012 + .16 * np.sin(np.pi * .8 * s) * (1 - .25 * k), -.02 - .20 * s - .03 * k]; parts.append(tube(Q, .008 * (1 - s) + .0025, (196, 244, 255), 6))
-        add(parts, 'root')
-        add([blob((sg * rng.uniform(.08, .26), rng.uniform(.06, .22), rng.uniform(-.30, -.10)), rng.uniform(.008, .014), (224, 250, 255)) for sg in (1, -1) for _ in range(6)], 'root')
-    elif f == 'noctixeth':
+    # PROP-STRIP 11-29 (Alex 11-28: nothing that is not part of her, so she moves normally): Noctithar's downdraft wake rings + spray on the
+    # water under him, Undelle's ripple rings round her toe and Noctivex's spray kicked up behind her fin feet were ground props and are gone;
+    # those three carry NO aura part at all now (as the base forms). Noctixeth's lure rides her head and stays.
+    if f == 'noctixeth':
         # the lure: a thin stalk off her brow arcing up, out and down in front of her, a glowing drop hanging at its tip
         s = np.linspace(0, 1, 28); Q = np.c_[.0 * s, .76 + .14 * np.sin(np.pi * s * .9) - .42 * s ** 2, .14 + .30 * s]
         add([tube(Q, .009 - .004 * s, (120, 210, 214), 6)], 'head')
@@ -95,7 +75,7 @@ def aura():
 
 if __name__ == '__main__':
     OUT = sys.argv[2]; N.apply(FORM); aura(); orig = N.glb
-    N.glb = lambda path, parts: orig(path, dict(parts, aura=aura_mesh()))
+    N.glb = lambda path, parts: orig(path, dict(parts, aura=aura_mesh()) if AURA else parts)   # no aura part when there is none (PROP-STRIP 11-29)
     sys.argv = [os.path.join(HERE, '../../m202-noctyx-line-2026-11-26/tools/noct.py'), FORM, OUT]
     src = open(sys.argv[0]).read().split("if __name__ == '__main__':")[1]
     exec(compile('if True:' + src, 'noct-main', 'exec'), dict(N.__dict__, __name__='__main__'))

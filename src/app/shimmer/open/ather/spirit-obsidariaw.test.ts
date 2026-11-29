@@ -37,11 +37,15 @@ for (const n of looks) {
   ok(m.body_verts <= 9800, `${n}: body under ~9k verts (${m.body_verts})`)
   ok(m.all_lowest_with_aura_glb > 1.0 && ['idle', 'walk', 'run', 'sit', 'lie', 'glance'].every(c => m[c].lowest_m > 0.2), `${n}: every clip up in the air (lowest with aura ${m.all_lowest_with_aura_glb} glb)`)
 }
-// the body changes, not the colour: the Champion the biggest and armoured, the Virtuoso the longest tail over her cradle, the Ace the slightest
+// the body changes, not the colour: the Champion the biggest and armoured, the Virtuoso the longest tail, the Ace the slightest
 // with prism wings wide of her, the Enigma a round puff under floating gems
 const gt = M.geothar, oy = M.obsidaya, os = M.obsidis, om = M.obsidmyr
 ok(OBSIDARI_AW_GROW.geothar >= Math.max(...Object.values(OBSIDARI_AW_GROW)) && gt.aura_tris > 200, `geothar: the biggest (grow ${OBSIDARI_AW_GROW.geothar}), her armour shards (${gt.aura_tris} tris)`)
-ok(oy.glb_long > Math.max(gt.glb_long, os.glb_long, om.glb_long) && oy.extent_lo[1] < Math.min(gt.extent_lo[1], os.extent_lo[1], om.extent_lo[1]) - 0.05, `obsidaya: the longest nose to tail (${oy.glb_long}), her cradle the lowest thing on the line (${oy.extent_lo[1]})`)
+ok(oy.glb_long > Math.max(gt.glb_long, os.glb_long, om.glb_long), `obsidaya: the longest nose to tail (${oy.glb_long})`)
+// PROP-STRIP 11-29 (Alex 11-28: nothing that is not part of her): her cradle of energy rings under her (the art's moss bowl, on the hover
+// bone) was a ground prop, stripped; what is left of her aura is the green crystals at her back, all on her chest bone
+const oyAura = JSON.parse(readFileSync(`${DIR}/obsidaya-aura.json`, 'utf8')) as [number, string][]
+ok(oyAura.length > 0 && oyAura.every(([, b]) => b === 'chest'), `obsidaya: no cradle under her, only her back crystals on her chest (${JSON.stringify(oyAura)})`)
 ok(os.extent_hi[0] - os.extent_lo[0] > om.extent_hi[0] - om.extent_lo[0] && OBSIDARI_AW_GROW.obsidis <= Math.min(...Object.values(OBSIDARI_AW_GROW)), `obsidis: the slightest, her prism wings the widest reach (x ${os.extent_lo[0]} / ${os.extent_hi[0]})`)
 ok(om.glb_long < gt.glb_long && om.glb_long < os.glb_long && om.extent_hi[1] > Math.max(gt.extent_hi[1], oy.extent_hi[1]), `obsidmyr: a round puff (${om.glb_long} nose to tail), gems floating highest (${om.extent_hi[1]})`)
 if (fails.length) { console.error(`FAIL ${fails.length}\n  ` + fails.join('\n  ')); process.exit(1) }

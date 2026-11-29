@@ -16,9 +16,9 @@ athernyx assets/stage3/sheets/m244-noctix-awakened-vs-locked.jpg.
 
 | form | branch | dial | body + pose | motif (aura) |
 |---|---|---|---|---|
-| noctithar | Champion | 3.0 | the brute: shaggy crown + cheek ruff, muscled chest, widest wings, HOVERING low, legs hanging | two wake rings on the water under him + a V of spray to the sides |
-| undelle | Virtuoso, pure | 2.6 | the dancer: slim, pale, tall ears, a curled tail, wings raised like arms, standing in her rings | three ripple rings spreading round her feet |
-| noctivex | Ace | 2.55 | the runner: lean, long wings swept back, open grin, broad flat FIN feet | spray kicked up behind each fin + droplets |
+| noctithar | Champion | 3.0 | the brute: shaggy crown + cheek ruff, muscled chest, widest wings, HOVERING low, legs hanging | none (PROP-STRIP 11-29: wake rings + spray stripped; rig FLOOR holds him at the height the wake gave him) |
+| undelle | Virtuoso, pure | 2.6 | the dancer: slim, pale, tall ears, a curled tail, wings raised like arms, standing in her rings | none (PROP-STRIP 11-29: ripple rings stripped) |
+| noctivex | Ace | 2.55 | the runner: lean, long wings swept back, open grin, broad flat FIN feet | none (PROP-STRIP 11-29: spray stripped) |
 | noctixeth | Enigma | 2.85 | the pebble: round, small wings, bubbles, the drop gem, fangs | a LURE: a thin stalk off her brow arcing out front, a glowing drop at its tip |
 
 ## Rough / for Alex
