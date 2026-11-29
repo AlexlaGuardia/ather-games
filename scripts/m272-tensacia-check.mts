@@ -22,7 +22,7 @@ try {
   const live = JSON.parse(await (await fetch(`${url}/shimmer/open/wilds-edits`, { cache: 'no-store' } as RequestInit)).text())
   const liveT = (live.props ?? []).filter((p: { k: string }) => p.k === 'node:tensacia').length
   console.log(`  live Wilds layer: ${(live.props ?? []).length} props, ${liveT} Tensacia placed`)
-  const nodes = Array.from({ length: N }, (_, i) => ({ id: `m272t${i}`, k: 'node:tensacia', x: B.x + 8 + (i % 4) * 11, z: B.z + 14 + Math.floor(i / 4) * 12, q: 0, s: 1 }))
+  const nodes = Array.from({ length: N }, (_, i) => ({ id: `n${(8e6 + i).toString(36)}`, k: 'node:tensacia', x: B.x + 8 + (i % 4) * 11, z: B.z + 14 + Math.floor(i / 4) * 12, q: 0, s: 1 }))
   const scratch = JSON.stringify({ ...live, props: [...(live.props ?? []), ...nodes] })
   const ctx = await br.createBrowserContext(), p = await ctx.newPage()
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
