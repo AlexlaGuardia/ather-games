@@ -107,6 +107,8 @@ try {
   }
 
   // ── B. the hearth: a Grill row per fruit; grill Grilled Rinn with Sunfruit
+  // 11-29: leave the Wilds BEFORE writing B's room so the next load starts at home (a hop after setWorks left the hearth panel unopened)
+  await A('travel', { kind: 'plot' }).catch(() => null); await poll(async () => (await A('zone')) === 'plot', 90000); await sleep(4000)
   await setWorks({ v: 1, rooms: [ROOM], chests: [], pieces: [] }); await load()
   const b = benchOf(ROOM)
   await p.evaluate((x, z) => (window as any).__ather.tp(x, z, 0), b.x, b.z - 1.4); await sleep(2000)
