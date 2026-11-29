@@ -8,7 +8,7 @@ import { TREE_DIAL } from './gather-dials'
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
 
-ok(NODE_TREE_MODELS.join() === 'goldwood,shimmeroak,starwillow' && hasNodeModel('goldwood') && hasNodeModel('shimmeroak') && hasNodeModel('starwillow') && !hasNodeModel('dawnwood'), `built: ${NODE_TREE_MODELS.join(', ')} (the rest still draw trunk + crown)`)
+ok(NODE_TREE_MODELS.join() === 'goldwood,shimmeroak,starwillow,dawnwood' && hasNodeModel('goldwood') && hasNodeModel('shimmeroak') && hasNodeModel('starwillow') && hasNodeModel('dawnwood') && !hasNodeModel('tensacia'), `built: ${NODE_TREE_MODELS.join(', ')} (the rest still draw trunk + crown)`)
 const box = (a: THREE.BufferAttribute) => new THREE.Box3().setFromBufferAttribute(a)
 const lum = (r: number, g: number, b: number) => 0.2126 * r + 0.7152 * g + 0.0722 * b
 for (const kind of NODE_TREE_MODELS) {
@@ -44,6 +44,14 @@ for (const kind of NODE_TREE_MODELS) {
     up++; sat += mx > 0 ? (mx - mn) / mx : 0; if (r > b * 2 && gg > b * 1.5 && lum(r, gg, b) > 0.15) gold++
   }
   ok(up > 0 && gold / up > 0.6 && sat / up > 0.5, `${kind}: pruned crown in colour (${(100 * gold / up).toFixed(0)}% gold faces, mean saturation ${(sat / up).toFixed(2)})`)
+  // the leaf really is cut back: the pruned crown shows well under the full leaf area (<= 0.6x) (not just moved in)
+  let leafF = 0, leafC = 0
+  for (let i = 0; i < pos.count; i += 3) {
+    const r = colr.getX(i), gg = colr.getY(i), b = colr.getZ(i); if (!(r > b * 2 && gg > b * 1.5)) continue
+    const tri = (A: THREE.BufferAttribute) => new THREE.Triangle(new THREE.Vector3().fromBufferAttribute(A, i), new THREE.Vector3().fromBufferAttribute(A, i + 1), new THREE.Vector3().fromBufferAttribute(A, i + 2)).getArea()
+    leafF += tri(pos); leafC += tri(cut)
+  }
+  ok(leafF > 0 && leafC < leafF * 0.6, `${kind}: pruned leaf area ${leafC.toFixed(1)} m2 < 0.6x the full ${leafF.toFixed(1)} m2 (cut back, not just drawn in)`)
   // the cut faces: hidden (a point) when full, a pale disc when pruned
   let caps = 0
   for (let i = 0; i < pos.count; i += 3) { const fa = new THREE.Triangle(new THREE.Vector3().fromBufferAttribute(pos, i), new THREE.Vector3().fromBufferAttribute(pos, i + 1), new THREE.Vector3().fromBufferAttribute(pos, i + 2)).getArea(), ca = new THREE.Triangle(new THREE.Vector3().fromBufferAttribute(cut, i), new THREE.Vector3().fromBufferAttribute(cut, i + 1), new THREE.Vector3().fromBufferAttribute(cut, i + 2)).getArea(); if (fa < 1e-6 && ca > 1e-3) caps++ }
@@ -72,6 +80,27 @@ for (const kind of NODE_TREE_MODELS) { const a = nodeScale(kind, NODE_REF[kind])
   ok(tipN > 0 && midN > 0 && tipL / tipN > (midL / midN) * 1.1, `starwillow: strand tips brighter than the leaf above (${(tipL / tipN).toFixed(2)} vs ${(midL / midN).toFixed(2)})`)
   let lowLeaf = 0; for (let i = 0; i < pos.count; i++) if (pos.getY(i) < 2 && yellow(i - (i % 3))) lowLeaf++
   ok(lowLeaf === 0, 'starwillow: no strand reaches below 2 m (walkers pass under the curtain\'s hem)') }
+// DAWNWOOD: few per tile (<= ~245, <= ~72 inside the 230 m ring), so ONE model out to the fog (no near/far), and it reads as the old
+// giant: a trunk far thicker than the goldwood's, a crown wider than it is tall-above-the-fork, warmer (more orange) leaf than the goldwood
+{ ok(nearROf('dawnwood') === undefined, 'dawnwood: one model out to the fog (few per tile, no near/far)')
+  const g = nodeTreeBuild('dawnwood'), pos = g.getAttribute('position') as THREE.BufferAttribute, colr = g.getAttribute('color') as THREE.BufferAttribute
+  // a trunk's ring radius in a height band holding only its first trunk joint (dawnwood's at 1.7 m, over its roots' rise; goldwood's at 1.35 m: no root, no strand)
+  const trunkR = (gg: THREE.BufferGeometry, lo: number, hi: number) => { const p = gg.getAttribute('position') as THREE.BufferAttribute, sec = new Array(3).fill(0)
+    for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y > lo && y < hi) { const k = Math.floor(((Math.atan2(p.getZ(i), p.getX(i)) / (2 * Math.PI)) + 1) * 3) % 3; sec[k] = Math.max(sec[k], Math.hypot(p.getX(i), p.getZ(i))) } }
+    return Math.min(...sec) }   // the narrowest side (the twist strand bulges one side only)
+  const dR = trunkR(g, 1.65, 1.8), gR = trunkR(nodeTreeBuild('goldwood'), 1.2, 1.5)
+  ok(dR > gR * 1.6, `dawnwood: trunk ${dR.toFixed(2)} m out at its first joint (> 1.6x goldwood's ${gR.toFixed(2)}: the ancient thick trunk)`)
+  const F = box(pos), w = F.max.x - F.min.x, above = F.max.y - 4.6
+  ok(w > above * 1.4, `dawnwood: crown ${w.toFixed(2)} m wide over ${above.toFixed(2)} m above the fork (broad and spreading, like the art)`)
+  const hue = (gg: THREE.BufferGeometry) => { const p = gg.getAttribute('position') as THREE.BufferAttribute, c = gg.getAttribute('color') as THREE.BufferAttribute; let s = 0, n = 0
+    for (let i = 0; i < p.count; i++) { if (p.getY(i) < 5.5) continue; const R = c.getX(i), G2 = c.getY(i), B = c.getZ(i); if (R > B * 2 && G2 > B * 1.5) { s += G2 / R; n++ } } return n ? s / n : 1 }
+  const dh = hue(g), gh = hue(nodeTreeBuild('goldwood'))
+  // pruned, a dawnwood keeps a fifth of its leaf: the outer clumps go to buds and the dome folds into the heart
+  const cut = g.getAttribute('aCut') as THREE.BufferAttribute; let lf = 0, lc = 0
+  for (let i = 0; i < pos.count; i += 3) { const R = colr.getX(i), G2 = colr.getY(i), B = colr.getZ(i); if (!(R > B * 2 && G2 > B * 1.5)) continue
+    const ar = (A: THREE.BufferAttribute) => new THREE.Triangle(new THREE.Vector3().fromBufferAttribute(A, i), new THREE.Vector3().fromBufferAttribute(A, i + 1), new THREE.Vector3().fromBufferAttribute(A, i + 2)).getArea(); lf += ar(pos); lc += ar(cut) }
+  ok(lc < lf * 0.3 && lc > lf * 0.08, `dawnwood: pruned keeps ${(100 * lc / lf).toFixed(0)}% of its leaf (8..30%: a smaller heart + buds, never bare)`)
+  ok(colr.count === pos.count && dh < gh - 0.03, `dawnwood: leaf warmer than goldwood's (green/red ${dh.toFixed(3)} < ${gh.toFixed(3)})`) }
 { const n = nearROf('shimmeroak'); ok(n !== undefined && n >= 40 && n <= 60 && nearROf('goldwood') === undefined && FAR_WIDEN > 1.2 && FAR_WIDEN < 1.7, `shimmeroak near radius ${n} m (40..60), goldwood all-model, far crown widened x${FAR_WIDEN}`) }
 
 // the two states over time

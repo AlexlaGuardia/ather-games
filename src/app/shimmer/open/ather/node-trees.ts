@@ -25,7 +25,7 @@ export function goldScale(t: { tall: number; r: number }): { sx: number; sy: num
 }
 
 /** M272 shimmeroak: each modelled kind's reference size (the size its model is built at; crownOf's generic branch for both) */
-export const NODE_REF: Readonly<Record<string, { tall: number; r: number }>> = { goldwood: GOLD_REF, shimmeroak: { tall: 9, r: 2.6 }, starwillow: { tall: 7.1, r: 2.1 } }
+export const NODE_REF: Readonly<Record<string, { tall: number; r: number }>> = { goldwood: GOLD_REF, shimmeroak: { tall: 9, r: 2.6 }, starwillow: { tall: 7.1, r: 2.1 }, dawnwood: { tall: 11.6, r: 3.4 } }
 /** a tree's own scale for its kind's model (crownOf's numbers against the kind's reference; the starwillow's crown has its own law there) */
 export function nodeScale(kind: string, t: { tall: number; r: number }): { sx: number; sy: number } {
   const R = NODE_REF[kind] ?? GOLD_REF, k = (kind in NODE_REF ? kind : 'goldwood') as TreeKind
@@ -253,9 +253,67 @@ function starwillow(): G {
   return join(parts)
 }
 
-const MAKE: Readonly<Record<string, () => G>> = { goldwood, shimmeroak, starwillow }
+// ── DAWNWOOD (locked art: /root/athernyx/assets/nodes/locked/dawnwood.png): an ancient giant. A huge gnarled grey-brown trunk, a second
+//    strand twisting round it, on wide flared roots; it splits high into six heavy limbs that reach OUT (the low ones near level, the high
+//    ones up) under a broad, flat-topped dome of amber-gold leaf, deep orange underneath and sunlit yellow on top (warmer and wider than
+//    the goldwood). PRUNED: the outer clumps cut back to small amber buds on the limbs, a pale cut face at each limb end, the dome folded
+//    into a smaller heart. Still amber, still alive. Few per tile (<= ~245, <= ~72 inside the 230 m ring): ONE model out to the fog, <= 600.
+const D_BARK = '#5a514b', D_BARK_PALE = '#a09485', D_BARK_DEEP = '#3c342f', D_CUT = '#f0d9a2'
+const D_DARK = '#c0620e', D_MID = '#eda52a', D_PALE = '#ffdc62'
+const D_FORK: V = [0.05, 4.6, 0.0]
+/** six limbs: fork -> mid -> tip (the cut point); even = low and long (near level), odd = high and shorter */
+const D_LIMBS: { mid: V; tip: V }[] = [0, 1, 2, 3, 4, 5].map(i => {
+  const a = i / 6 * Math.PI * 2 + 0.25 + (i % 3) * 0.12, c = Math.cos(a), s = Math.sin(a), low = i % 2 === 0
+  const R = low ? 3.75 : 2.7, h = low ? 6.35 : 7.85
+  return { mid: [c * R * 0.42, 4.6 + (h - 4.6) * 0.62, s * R * 0.42] as V, tip: [c * R, h, s * R] as V }
+})
+function dawnwood(): G {
+  const r = rng(19767 + 4)
+  // grey-brown bark with deep vertical furrows (the art's fluted, twisting trunk)
+  const bark = (g: G) => paint(g, (c, n) => { const t = Math.max(0, Math.min(1, 0.4 + n.dot(LIGHT) * 0.6)), furrow = 0.5 + 0.5 * Math.sin(Math.atan2(c.z, c.x) * 7 + c.y * 0.9)
+    return col(D_BARK_DEEP).lerp(col(D_BARK), 0.35 + furrow * 0.65).lerp(col(D_BARK_PALE), t * furrow * 0.7).multiplyScalar(0.93 + r() * 0.14) })
+  const parts: G[] = []
+  const trunk: V[] = [[0, -0.3, 0], [0.18, 1.7, -0.12], [-0.12, 3.3, 0.12], D_FORK]
+  const tr = [1.2, 0.78, 0.6, 0.52]
+  for (let i = 0; i < 3; i++) parts.push(piece(bark(limb(trunk[i], trunk[i + 1], tr[i], tr[i + 1], 7))))
+  // the second strand twisting up round the trunk (half buried in it: the bulge reads as the gnarl)
+  const tw: V[] = [[0.8, -0.1, 0.25], [-0.25, 1.9, 0.72], [-0.5, 3.9, -0.25]]
+  for (let i = 0; i < 2; i++) parts.push(piece(bark(limb(tw[i], tw[i + 1], i ? 0.36 : 0.46, i ? 0.26 : 0.36, 5))))
+  for (let k = 0; k < 7; k++) {   // roots: seven long open flared cones, splayed wide (the art's root skirt)
+    const a = k / 7 * Math.PI * 2 + 0.2 + r() * 0.4, l = 2.1 + r() * 0.6
+    parts.push(piece(bark(new THREE.ConeGeometry(0.66 + r() * 0.1, l, 5, 1, true).rotateZ(Math.PI / 2 - 0.3).translate(-l / 2 + 0.55, 0.58, 0).rotateY(a))))
+  }
+  const cap = new THREE.Vector3()
+  for (const L of D_LIMBS) {
+    parts.push(piece(bark(limb(D_FORK, L.mid, 0.4, 0.27, 5))), piece(bark(limb(L.mid, L.tip, 0.27, 0.17, 4))))
+    // the cut face: a pale five-sided disc square to the limb end (a point inside its clump when full)
+    const d = new THREE.Vector3(...L.tip).sub(new THREE.Vector3(...L.mid)).normalize()
+    cap.set(...L.tip).addScaledVector(d, 0.04)
+    const disc = paint(new THREE.CircleGeometry(0.21, 5).rotateX(-Math.PI / 2), () => col(D_CUT).multiplyScalar(0.95 + r() * 0.08))
+    disc.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, d)).translate(cap.x, cap.y, cap.z)
+    parts.push(piece(disc, about([cap.x, cap.y, cap.z], 0.001), I))
+  }
+  const leaf = shade(r, D_DARK, D_MID, D_PALE)
+  // the heart (over the fork): a broad flat lump on top and three round it; shrinks and settles when pruned
+  const heart: { at: V; r: number }[] = [{ at: [0.05, 10.1, 0.0], r: 2.3 }, ...[0, 1, 2].map(i => { const a = i / 3 * Math.PI * 2 + 0.6; return { at: [Math.cos(a) * 1.35, 8.55, Math.sin(a) * 1.35] as V, r: 2.0 } })]
+  for (const h of heart) parts.push(piece(paint(lump(r, h.r, 0.12, 0.72).translate(...h.at), leaf), I, about(h.at, 0.74, [-h.at[0] * 0.3, -1.25, -h.at[2] * 0.3])))
+  // the outer clumps at the limb tips: cut back to small buds on the limb, short of the cut face
+  for (const L of D_LIMBS) {
+    const at: V = [L.tip[0] * 1.14, L.tip[1] + 0.3, L.tip[2] * 1.14]
+    const bud: V = [D_FORK[0] + (L.tip[0] - D_FORK[0]) * 0.74, D_FORK[1] + (L.tip[1] - D_FORK[1]) * 0.8 + 0.3, D_FORK[2] + (L.tip[2] - D_FORK[2]) * 0.74]
+    parts.push(piece(paint(lump(r, 1.75 + r() * 0.2, 0.14, 0.72).translate(...at), leaf), I, about(at, 0.27, [bud[0] - at[0], bud[1] - at[1], bud[2] - at[2]])))
+  }
+  // the upper dome between the tips: folded into the heart
+  for (let i = 0; i < 7; i++) {
+    const a = i / 7 * Math.PI * 2 + 0.45, rr = i % 2 ? 2.35 : 3.0, at: V = [Math.cos(a) * rr, 9.15 + (i % 3) * 0.3, Math.sin(a) * rr]
+    parts.push(piece(paint(lump(r, 1.55, 0.14, 0.72).translate(...at), leaf), I, about(at, 0.16, [-at[0] * 0.6, -1.6, -at[2] * 0.6])))
+  }
+  return join(parts)
+}
+
+const MAKE: Readonly<Record<string, () => G>> = { goldwood, shimmeroak, starwillow, dawnwood }
 /** the limbs (one cut face each) per modelled kind (tests) */
-export const NODE_LIMBS: Readonly<Record<string, number>> = { goldwood: G_LIMBS.length, shimmeroak: S_LIMBS.length, starwillow: W_LIMBS.length }
+export const NODE_LIMBS: Readonly<Record<string, number>> = { goldwood: G_LIMBS.length, shimmeroak: S_LIMBS.length, starwillow: W_LIMBS.length, dawnwood: D_LIMBS.length }
 /** the tree kinds drawn as a model (the others still draw wilds-scene's trunk + crown) */
 export const NODE_TREE_MODELS = Object.keys(MAKE)
 export const hasNodeModel = (kind: string) => kind in MAKE
