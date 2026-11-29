@@ -1,5 +1,5 @@
 // BETA M280 (assets, 2026-11-29): THE STILLWYRM, Alex's dev Legendary (owner-only, in no roster). Phone 390x844.
-//  OWNER  A. the gallery (/shimmer/dev?mode=spirits&manamal=stillwyrm): the Mana'mal dial lists it, its model mounts, every clip plays,
+//  OWNER  A. (desktop 1440, the gallery is desktop-first) the gallery (/shimmer/dev?mode=spirits&manamal=stillwyrm): the Mana'mal dial lists it, its model mounts, every clip plays,
 //            the size slot is its own (manamal:stillwyrm); the glb is fetched.
 //         B. the keeper page's Character tab: the owner's Mana'mal list shows it (Legendary, [data-dev-legendary=stillwyrm]).
 //  NON-OWNER C. the same keeper page + Character tab: no [data-dev-legendary], and nothing named stillwyrm is ever fetched;
@@ -15,11 +15,15 @@ if (!KEY) { console.error('no OWNER_KEY'); process.exit(2) }
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
 const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
-async function page(owner: boolean) {
-  const p: Page = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true })
+async function page(owner: boolean, desk = false) {
+  const p: Page = await (await br.createBrowserContext()).newPage(); await p.setViewport(desk ? { width: 1440, height: 900 } : { width: 390, height: 844, isMobile: true, hasTouch: true })
   const errs: string[] = [], reqs: string[] = []
   p.on('pageerror', e => errs.push(String(e).slice(0, 300))); p.on('request', r => reqs.push(r.url()))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
+  // a keeper past the first-run steps (m273-fav-green-check's seed), so the start card is the only thing to tap
+  await p.evaluateOnNewDocument(() => { if (sessionStorage.getItem('m280')) return; sessionStorage.setItem('m280', '1')
+    localStorage.setItem('ather:shimmer:birthRune', 'star')
+    localStorage.setItem('open.tutorial.v1', JSON.stringify({ v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null })) })
   if (owner) { await p.goto(`${url}/owner?key=${encodeURIComponent(KEY!)}`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {}); await sleep(1500) }
   // never write to the live save: every non-GET is answered locally
   await p.evaluateOnNewDocument(() => { const f = window.fetch.bind(window); window.fetch = (u, i) => ((i?.method ?? 'GET').toUpperCase() !== 'GET') ? Promise.resolve(new Response('{}', { status: 200 })) : f(u, i); navigator.sendBeacon = () => true })
@@ -35,8 +39,8 @@ async function charTab(p: Page) {
   return p.evaluate(() => ({ slot: !!document.querySelector('[data-slot-id="companion"]'), legend: [...document.querySelectorAll('[data-dev-legendary]')].map(e => (e as HTMLElement).dataset.devLegendary), text: document.querySelector('[data-dev-legendaries]')?.textContent ?? '' }))
 }
 try {
-  // ── A: owner gallery
-  { const { p, errs, wyrm } = await page(true)
+  // ── A: owner gallery (desktop: the gallery is desktop-first, as m277's check)
+  { const { p, errs, wyrm } = await page(true, true)
     await p.goto(`${url}/shimmer/dev?mode=spirits&manamal=stillwyrm`, { waitUntil: 'load', timeout: 240000 })
     await p.waitForSelector('[data-manamal-dial] [data-manamal-row="stillwyrm"]', { timeout: 120000 }).catch(() => {})
     const rows = await p.evaluate(() => [...document.querySelectorAll('[data-manamal-dial] [data-manamal-row]')].map(r => (r as HTMLElement).dataset.manamalRow))
