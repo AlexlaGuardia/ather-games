@@ -3,6 +3,7 @@
 // Fresh profile, every non-GET stubbed. Sampled every frame: __formation (where each stands), __spiritModel.rigs (their feet).
 //  NEAR (rewritten 11-29 for the M259 roam, 5a5cbe3c + s5 76029131; was the M126 heel, under 5 m): the Mana'mal at its heel (under
 //  5 m); each spirit on her own spot round the keeper, within ROAM.drift (12 m: past it she re-picks) and never on her (1.5 m).
+//  (M273 s1, 11-29: 'four' = the three spirits now; the Mana'mal left the formation, she comes on cue only)
 //  1 boot: all four near (they follow since before they were drawn).  2 in through the door: all four inside, the spirits
 //  on the raised floor.  3 out again: all four near, on the ground.  4 nobody in a wall on any frame's step.
 //  5 out of the plot by the path to the Green's gate: all four there.  6 back on the plot: all four there.
@@ -38,12 +39,12 @@ try {
     L.setItem('ather.grimoire.v1', JSON.stringify({ v: 1, pages: [{ species: 'fox', stage: 'seen', at: 1 }], pots: s.pots, met: [] })); L.setItem('ather.spiritFollow.v1', JSON.stringify(['pa', 'pb', 'pc'])); L.setItem('open.companion.v1', JSON.stringify({ active: 'gemdigger', met: ['gemdigger'], sentHome: false }))
   }, S)
   await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 240000 }); await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(4000); await p.touchscreen.tap(195, 644)
-  ok(await p.waitForFunction(() => (window as any).__formation?.members.length === 4 && Object.keys((window as any).__formation.pos).length === 4, { timeout: 90000 }).then(() => true).catch(() => false), 'the formation holds four'); await sleep(2500)
+  ok(await p.waitForFunction(() => (window as any).__formation?.members.length === 3 && Object.keys((window as any).__formation.pos).length === 3 && !(window as any).__formation.members.some((m: any) => m.kind === 'manamal'), { timeout: 90000 }).then(() => true).catch(() => false), 'the formation holds the three spirits, no Mana\'mal (M273: she comes on cue only)'); await sleep(2500)
   type V = { x: number; z: number; y?: number }
   const read = () => p.evaluate(() => { const W = window as any, f = W.__formation, r = W.__spiritModel.rigs; return { k: { x: f.keeper.x, z: f.keeper.z }, layout: f.layout, pos: Object.fromEntries(Object.entries(f.pos).map(([id, q]: any) => [id, { x: q.x, z: q.z, y: r.get(id)?.y }])) } }) as Promise<{ k: V; layout: string; pos: Record<string, V> }>
   const say = (r: { k: V; pos: Record<string, V> }) => Object.entries(r.pos).map(([id, q]) => `${id} ${Math.hypot(q.x - r.k.x, q.z - r.k.z).toFixed(1)} m${q.y === undefined ? '' : ` y ${q.y.toFixed(2)}`}`).join(', ')
   // the Mana'mal keeps its heel (under 5 m); a spirit roams on her own spot: within ROAM.drift, never on the keeper (M259 s2 + s5)
-  const near = (r: { k: V; pos: Record<string, V> }) => Object.keys(r.pos).length === 4 && Object.entries(r.pos).every(([id, q]) => { const d = Math.hypot(q.x - r.k.x, q.z - r.k.z); return id === 'manamal' ? d < 5 : d >= 1.5 && d <= ROAM.drift })
+  const near = (r: { k: V; pos: Record<string, V> }) => Object.keys(r.pos).length === 3 && !('manamal' in r.pos) && Object.values(r.pos).every(q => { const d = Math.hypot(q.x - r.k.x, q.z - r.k.z); return d >= 1.5 && d <= ROAM.drift })   // M273 s1: three spirits, the Mana'mal no longer walks
   // settle: up to `s` seconds for everyone to come (a slow phone), then the read
   const settle = async (good: (r: Awaited<ReturnType<typeof read>>) => boolean, s = 25) => { let r = await read(); for (let i = 0; i < s * 2 && !good(r); i++) { await sleep(500); r = await read() } return r }
   { const r = await read(); ok(near(r), `1. boot: all four near the keeper (${say(r)})`) }
