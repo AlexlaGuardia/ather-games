@@ -345,7 +345,7 @@ Steps (one worker each, in order; each keeps `beta-m7-saves` green):
 2. ~~M161 s2b settlement change travels~~ ✅ 41353be5 -> M161 gaps stay for Alex (+ shared infection shows only once M128 switch is on)
 3. ~~M260 s2 race asserts 6/7 rerun on a QUIET box~~ ✅ 11-29 01:3x checks-quiet-box: m247-race-check --served PASS, all asserts incl. 6 + 7 (A place 2, 57539 ms), 0 page errors
 4. ~~Gallery check uncapped rerun~~ ✅ 11-29 checks-quiet-box: m224-gallery-check whole roster in one run, 188 PASS, 0 FAIL, console errors 0 (rows 75/78 fine)
-4a. M249 bake Alex's 18:3x gallery sizes (docs/looks/m249-2026-11-28/alex-gallery-sizes-1830.json) -> NEXT FREE LANE
+4a. ~~M249 bake Alex's 18:3x gallery sizes~~ ✅ already baked as M249 s4 (83c98ac0 15 form/awakened + 214f3e36 5 base; prod m249-sizes-prod-check ALL PASS)
 ~~4b. M267 s2b Lumorvex walk: NOT a lift issue. Prod probe: when the right paw lifts, the PLANTED left foot sole (vert #3818) sits ~29 mm above its bone -> check that foot's skin weights / sole height at runtime (offline player hides it); sculpt_dinob.py now fails "no closed decimation" for her. Findings in lanes/sprites.md PICK UP. Next try = Opus, parked behind the awakened lines.~~ DONE 0f7acf84: the check, not the rig (sampled every 2nd vertex).
 5. ~~Twins bake~~ ✅ e3f76337 + b0ad0e7e (all of Alex's values default; m266-twins-baked-check 390 ALL PASS, lrlr at 0.55 s). BANDS FOR ALEX: one-dump vs Repeater 4x->3.5x; shell 99->97.6; 6% RULE: newcomer sim 22/100 champion deaths vs cap 6 -> Twins blocked from the live game until Alex rules; m150 aim pitch -0.2->-0.1. Twins still bench-only.
 
