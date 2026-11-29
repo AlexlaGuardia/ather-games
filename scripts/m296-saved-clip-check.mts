@@ -10,13 +10,14 @@
 //             manamal same page ?manamal=drifthorn: idle -> 0.40, walk -> 0; and the companions preview (the keeper's Follower path):
 //                     the model's b_tail1 reaches 0.40 while she stands
 //   --gone    verify the test keys are OUT of the build: no offset layer for either rig
+//   --hop     OWNER: the hub's /shimmer/dev?mode=anim forwards to the full-screen editor /shimmer/dev/anim
 //   --remove  OWNER: remove both test keys (only those keys; the rest of the file is untouched)
 //   OWNER_KEY=... npx tsx scripts/m296-saved-clip-check.mts [--save|--remove|--gone] [--url https://ather.games]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), KEY = process.env.OWNER_KEY
-const MODE = process.argv.includes('--save') ? 'save' : process.argv.includes('--remove') ? 'remove' : process.argv.includes('--gone') ? 'gone' : 'verify'
+const MODE = process.argv.includes('--hop') ? 'hop' : process.argv.includes('--save') ? 'save' : process.argv.includes('--remove') ? 'remove' : process.argv.includes('--gone') ? 'gone' : 'verify'
 if (!KEY) { console.error('no OWNER_KEY'); process.exit(2) }
 const SP = 'spirit:vulnyx-rigged', MM = 'manamal:drifthorn-rigged', BONE = 'b_tail1', R = 0.4
 const KEYS = [`${SP}/idle`, `${MM}/idle`]
@@ -44,7 +45,15 @@ async function angle(p: Page, rig: string, n = 6) {
   return { best, layer }
 }
 try {
-  if (MODE === 'save' || MODE === 'remove') {
+  if (MODE === 'hop') {
+    const { ctx, p, errs } = await page()
+    await p.goto(`${url}/shimmer/dev?mode=anim`, { waitUntil: 'load', timeout: 120000 })
+    const ed = await p.waitForSelector('[data-anim-editor]', { timeout: 120000 }).catch(() => null)
+    const path = await p.evaluate(() => location.pathname)
+    ok(!!ed && path === '/shimmer/dev/anim', `?mode=anim lands on the editor (path ${path}, editor ${!!ed})`)
+    ok(errs.length === 0, `hop: 0 page errors${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''}`)
+    await ctx.close()
+  } else if (MODE === 'save' || MODE === 'remove') {
     const { ctx, p } = await page()
     const cur = await p.evaluate(() => fetch('/shimmer/save-anim', { cache: 'no-store' }).then(r => r.json())) as { clips: Record<string, unknown> }
     console.log(`file has ${Object.keys(cur.clips ?? {}).length} clips: ${Object.keys(cur.clips ?? {}).join(', ')}`)
