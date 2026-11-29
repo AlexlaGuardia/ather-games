@@ -453,7 +453,9 @@ const croakoreAw = (name: string, aura: string, glbLen: number, hRig: number): S
 }
 export const CROAKORE_AWAKENED: Readonly<Record<string, SpiritLook>> = {
   oregrak: croakoreAw('oregrak', '#ffa838', 0.841, 0.3916),
-  croakorelle: croakoreAw('croakorelle', '#ffc050', 0.855, 0.3994),
+  // M270 (Alex 11-28, new locked art 038): Croakorelle's lures are HAIR: 12 strands off her crown, each on its own two-bone chain (baked springs
+  // + a slow sway), bulbs hanging; the crystal ball is gone (docs/looks/m270-2026-11-28/tools sculpt_croakorelle.py + rig_croakorelle.py)
+  croakorelle: croakoreAw('croakorelle', '#ffc050', 0.855, 0.4952),
   // M270 (Alex 11-28, new locked art 039): Croakoris STANDS UP: a bipedal frog on sheet 11's ground biped (rig_croakalys.py's plan) + a whip
   // chain a side off her head (docs/looks/m270-2026-11-28/tools rig_croakoris.py); her lures are whips with burning bulbs; clipV = v_glb
   croakoris: { ...croakoreAw('croakoris', '#ffb040', 1.162, 0.3994), rig: croakUpRig(1.162, 1.0451, 2.4625) },

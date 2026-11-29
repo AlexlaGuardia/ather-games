@@ -30,18 +30,24 @@ for (const n of looks) {
   ok(CROAKORE_AW_DIAL[n] > formGrow('croakore') && L.h > parent.h * 1.2, `${n}: grown past Croakore (dial ${CROAKORE_AW_DIAL[n]} vs ${formGrow('croakore')})`)
   ok(L.glow?.part === 'aura' && m.tris.aura > 0, `${n}: her motif (aura part, ${m.tris.aura} tris) glows`)
   ok(Math.abs(L.rig!.glbLen - m.glbLen) < 1e-3, `${n}: glbLen = her metrics (${m.glbLen})`)
-  ok(m.bones === 20 && Math.abs(L.rig!.clipV.walk - 0.55 / m.height_m) < 2e-3 && Math.abs(L.rig!.clipV.run - 2.4 / m.height_m) < 1e-2, `${n}: the live Croakore frog rig (19 bones + the ground bone), clips timed at her height_m ${m.height_m}`)
-  ok(m.aura_lowest_glb >= 0 && ['idle', 'walk', 'run', 'sit', 'lie'].every(c => m[c].lowest_m > -0.003), `${n}: body / eyes / aura keep above the ground in every clip (aura lowest ${m.aura_lowest_glb})`)
-  ok(m.jiggle_peak_rad.walk > 0.05, `${n}: baked lure springs (walk peak ${m.jiggle_peak_rad.walk} rad)`)
+  if (n === 'croakoris') ok(m.biped && m.bones === 18 + 8 && m.whips?.bones === 8 && Math.abs(L.rig!.clipV.walk - m.walk.v_glb) < 1e-3 && Math.abs(L.rig!.clipV.run - m.run.v_glb) < 1e-3, `${n}: M270 stands up: the upright biped + a four-bone whip chain a side (${m.bones} bones), clips at v_glb ${m.walk?.v_glb} / ${m.run?.v_glb}`)
+  else if (n === 'croakorelle') ok(m.bones === 20 + m.hair.bones && Math.abs(L.rig!.clipV.walk - 0.55 / m.height_m) < 2e-3 && Math.abs(L.rig!.clipV.run - 2.4 / m.height_m) < 1e-2, `${n}: the live Croakore frog rig + the ground bone + M270 hair (${m.hair.bones} bones), clips timed at her height_m ${m.height_m}`)
+  else ok(m.bones === 20 && Math.abs(L.rig!.clipV.walk - 0.55 / m.height_m) < 2e-3 && Math.abs(L.rig!.clipV.run - 2.4 / m.height_m) < 1e-2, `${n}: the live Croakore frog rig (19 bones + the ground bone), clips timed at her height_m ${m.height_m}`)
+  ok(m.aura_lowest_glb >= 0 && ['idle', 'walk', 'run', 'sit', 'lie'].every(c => (m[c].lowest_m ?? m[c].lowest_glb) > -0.003), `${n}: body / eyes / aura keep above the ground in every clip (aura lowest ${m.aura_lowest_glb})`)
+  if (n === 'croakorelle') ok(m.hair.strands >= 10 && m.hair.sway_peak_rad.walk > 0.1 && m.hair.sway_peak_rad.idle > 0.03 && m.hair.farthest_vert < 0.03, `${n}: her hair (${m.hair.strands} lure strands, each its own two-bone chain) sways (walk ${m.hair.sway_peak_rad.walk} / idle ${m.hair.sway_peak_rad.idle} rad), every vert on its strand`)
+  else if (n === 'croakoris') ok(m.whip_spring_peak_rad.walk > 0.05 && m.jiggle_peak_rad.walk > 0.05, `${n}: baked whip + tail springs (walk ${m.whip_spring_peak_rad.walk} / ${m.jiggle_peak_rad.walk} rad)`)
+  else ok(m.jiggle_peak_rad.walk > 0.05, `${n}: baked lure springs (walk peak ${m.jiggle_peak_rad.walk} rad)`)
   ok(m.verts.body < 9000, `${n}: body under 9k verts (${m.verts.body})`)
 }
 // what makes each HER: Oregrak the heaviest (the Champion, pure Earth) with ground cracks reaching past her; Croakorelle's crystal ball out in
 // front of her chest; Croakoris's burrow behind her; Croakormyr's crust standing up off her back
 const [o, e, a, y] = looks.map(n => M[n])
 const wide = (m: { body_box: number[][] }) => m.body_box[1][0] - m.body_box[0][0]
-ok(wide(o) > Math.max(wide(e), wide(a), wide(y)) && o.body_box[1][1] > Math.max(e.body_box[1][1], a.body_box[1][1], y.body_box[1][1]) && CROAKORE_AW_DIAL.oregrak >= Math.max(...Object.values(CROAKORE_AW_DIAL)), `oregrak: the broadest + tallest body (${wide(o).toFixed(2)} glb wide), the biggest dial`)
+ok(wide(o) > Math.max(wide(e), wide(a), wide(y)) && o.body_box[1][1] > Math.max(e.body_box[1][1], y.body_box[1][1]) && CROAKORE_AW_DIAL.oregrak >= Math.max(...Object.values(CROAKORE_AW_DIAL)), `oregrak: the broadest + tallest body (${wide(o).toFixed(2)} glb wide), the biggest dial`)
 ok(o.aura_box[1][0] - o.aura_box[0][0] > 1.4 && o.aura_box[1][1] < 0.01, `oregrak: cracks flat on the ground, wider than her (${(o.aura_box[1][0] - o.aura_box[0][0]).toFixed(2)} glb)`)
-ok(e.aura_box[1][2] > e.body_box[1][2] + 0.1 && e.aura_box[1][1] > 0.4, `croakorelle: the crystal ball out in front of her chest (aura front z ${e.aura_box[1][2]} vs body ${e.body_box[1][2]})`)
-ok(a.aura_box[0][2] < a.body_box[0][2] - 0.1 && a.aura_box[1][1] > 0.4, `croakoris: the burrow + spray behind her (aura back z ${a.aura_box[0][2]} vs body ${a.body_box[0][2]})`)
+// M270 (new locked art): Croakorelle's lures are HAIR (strands out past her body on both sides and over her crown); Croakoris STANDS (over 1.4x a
+// sitting sister's height, her tail out behind) with her whips up over her head. Oregrak's 'tallest' now counts the sitting toads only.
+ok(e.aura_box[0][0] < e.body_box[0][0] - 0.1 && e.aura_box[1][0] > e.body_box[1][0] + 0.1 && e.aura_box[1][1] > e.body_box[1][1] + 0.15, `croakorelle: her hair out past both sides and over her crown (aura x ${e.aura_box[0][0]}..${e.aura_box[1][0]} vs body ${e.body_box[0][0]}..${e.body_box[1][0]}, top ${e.aura_box[1][1]} vs ${e.body_box[1][1]})`)
+ok(a.body_box[1][1] > 1.4 * Math.max(e.body_box[1][1], o.body_box[1][1]) && a.body_box[0][2] < -0.6 && a.aura_box[1][1] > a.body_box[1][1] + 0.2, `croakoris: stands up (top ${a.body_box[1][1]} vs sitting ${e.body_box[1][1]}), tail behind (z ${a.body_box[0][2]}), whips over her head (aura top ${a.aura_box[1][1]})`)
 ok(y.aura_box[0][2] < 0 && y.aura_box[1][1] > y.body_box[1][1] * 0.8 && y.aura_box[1][2] < y.body_box[1][2] * 0.5, `croakormyr: the crust on her back, high and behind (aura z ${y.aura_box[0][2]}-${y.aura_box[1][2]}, top ${y.aura_box[1][1]})`)
 console.log(`${pass} pass, ${fails.length} fail`); for (const f of fails) console.log('FAIL', f); process.exit(fails.length ? 1 : 0)
