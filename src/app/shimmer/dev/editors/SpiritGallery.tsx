@@ -6,6 +6,8 @@
 // discovery order). RIGHT: the selected spirit LIVE as the game mounts her (SpiritStage = spirit-model.tsx's own SpiritModel: glb,
 // rig, materials, form fx, glow accent), orbit + zoom, her clips; a form with no model yet shows her locked art, NOT BUILT.
 // Labels are plain functional UI words (for @lark). The grimoire look gets tuned here later; desktop first.
+// M277 (assets, 11-29): the dial is GalleryDial, drawn twice: the spirits, and right under it the Mana'mals (ManamalGallery.tsx's
+// rows); the last dial touched owns the stage (same stage, keeper, size slider + Copy values; a Mana'mal's slot is 'manamal:<id>').
 import { useCallback, useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
 import { GALLERY, dialStep, galleryNo, STEEP_ELS, STEEP_NONE, steepAdd, steepMeals, steepTotal, type GalleryRow, type SteepMix } from './spirit-gallery'
 import { accentOf } from '../../open/ather/spirit-accent'
@@ -16,9 +18,10 @@ import { RIG_CLIPS, type RigClip } from '../../open/ather/spirit-rig'
 import { ELEMENT_COLORS } from '../../spirits/spirit'
 import { loadSizes, saveSize, sizeLines, sizeSlot, SIZE_MAX, SIZE_MIN, SIZE_STEP, type SizeForm } from './gallery-size'
 import { StageKeeper } from './gallery-size-view'
-import { ManamalGallery } from './ManamalGallery'   // M274 s1
+import { MANAMAL_ROWS, MANAMAL_TARGET, ManamalStageBody } from './ManamalGallery'   // M274 s1, M277: the Mana'mal dial
+import { MANAMAL_CLIPS, type ManamalClip } from '../../open/shared/manamal-models'
 
-const ROW = 52, SHOWN = 11, half = Math.floor(SHOWN / 2)
+const ROW = 52, SHOWN = 11, M_SHOWN = 5
 const GAME = 'var(--font-game), system-ui, sans-serif'
 
 // M174: a base form built but not yet OK'd by Alex shows here (this page is owner-only) via basePreviewFor
@@ -34,19 +37,30 @@ const initialIndex = () => {
   const n = Number(new URLSearchParams(window.location.search).get('spirit'))
   return Number.isFinite(n) && n >= 1 && n <= GALLERY.length ? n - 1 : 0
 }
+// M277: ?manamal=<id> opens on that Mana'mal
+const initialManamal = () => {
+  if (typeof window === 'undefined') return -1
+  const id = new URLSearchParams(window.location.search).get('manamal')
+  return id ? MANAMAL_ROWS.findIndex(r => r.id === id) : -1
+}
 
 export default function SpiritGallery() {
   const [i, setI] = useState(initialIndex)
   const [clip, setClip] = useState<RigClip>('idle')
-  const row = GALLERY[i], look = lookOf(row)
+  // M277: the Mana'mal dial; mOn = a Mana'mal owns the stage (the last dial touched)
+  const [mi, setMi] = useState(() => Math.max(0, initialManamal())), [mOn, setMOn] = useState(() => initialManamal() >= 0)
+  const [mclip, setMclip] = useState<ManamalClip>('idle')
+  const mrow = mOn ? MANAMAL_ROWS[mi] ?? null : null
+  const row = GALLERY[i], look = mrow ? null : lookOf(row)
   // M213 s2: the glow is a STEEP MIX preview (her 10-slot bar, set by element), default none; it stays as you turn the dial
   const [mix, setMix] = useState<SteepMix>(STEEP_NONE)
   const go = useCallback((by: number) => setI(v => dialStep(v, by)), [])
+  const mgo = useCallback((by: number) => setMi(v => dialStep(v, by, MANAMAL_ROWS.length)), [])
   // M249: the size slider, per form, this browser's (loaded after mount: no localStorage on the server)
   const [sizes, setSizes] = useState<Record<string, number>>({})
   const [copied, setCopied] = useState('')
   useEffect(() => { setSizes(loadSizes()) }, [])
-  const sf = sizeFormOf(row, look), slot = sf ? sizeSlot(sf) : '', scale = (slot && sizes[slot]) || 1
+  const sf: SizeForm | null = mrow ? { kind: 'manamal', id: mrow.id } : sizeFormOf(row, look), slot = sf ? sizeSlot(sf) : '', scale = (slot && sizes[slot]) || 1
   const lines = sf ? sizeLines(sf, scale) : []
   const sizeEl = useRef<HTMLDivElement>(null)
   const setScale = (v: number | null) => { if (slot) setSizes(saveSize(slot, v)) }
@@ -56,39 +70,21 @@ export default function SpiritGallery() {
   // the clip goes back to idle on a new spirit
   useEffect(() => { setClip('idle')
     const u = new URL(window.location.href); u.searchParams.set('spirit', String(row.num)); window.history.replaceState({}, '', u.toString()) }, [row])
+  // M277: the same for a Mana'mal (?manamal=<id> while one owns the stage)
+  useEffect(() => { setMclip('idle')
+    const u = new URL(window.location.href); if (mrow) u.searchParams.set('manamal', mrow.id); else u.searchParams.delete('manamal')
+    window.history.replaceState({}, '', u.toString()) }, [mrow])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return
       const by = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : e.key === 'PageDown' ? 5 : e.key === 'PageUp' ? -5 : 0
-      if (by) { e.preventDefault(); go(by) }
+      if (by) { e.preventDefault(); (mOn ? mgo : go)(by) }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [go])
-
-  // the wheel: one row per notch (a mouse notch is ~100 px in one event = one row; a trackpad's small deltas add up to one)
-  const dial = useRef<HTMLDivElement>(null), wheelAcc = useRef(0)
-  useEffect(() => {
-    const el = dial.current; if (!el) return
-    const onWheel = (e: WheelEvent) => { e.preventDefault(); wheelAcc.current += e.deltaY
-      if (Math.abs(wheelAcc.current) >= 50) { go(Math.sign(wheelAcc.current)); wheelAcc.current = 0 } }
-    el.addEventListener('wheel', onWheel, { passive: false })
-    return () => el.removeEventListener('wheel', onWheel)
-  }, [go])
-  // the drag: one row per ROW px dragged, opposite the finger (drag up = further down the list)
-  const drag = useRef<{ y: number; moved: boolean } | null>(null)
-  const onDown = (e: RPointerEvent) => { drag.current = { y: e.clientY, moved: false }; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId) }
-  const onMove = (e: RPointerEvent) => { const d = drag.current; if (!d) return
-    const rows = Math.trunc((d.y - e.clientY) / ROW); if (rows) { go(rows); d.y -= rows * ROW; d.moved = true } }
-  // M213 fix: a tap (no drag) selects the row under the pointer. The row's own onClick never fired: the dial holds pointer capture
-  // from the press, so the click lands on the dial, not the row. Read the row off the pointer's height instead.
-  const onUp = (e: RPointerEvent) => { const d = drag.current; drag.current = null
-    if (!d || d.moved || !dial.current) return
-    const k = i + Math.floor((e.clientY - dial.current.getBoundingClientRect().top) / ROW) - half
-    if (k >= 0 && k < GALLERY.length) setI(k) }
-  const onCancel = () => { drag.current = null }
+  }, [go, mgo, mOn])
 
   const meals = steepMeals(mix), total = steepTotal(mix), accent = accentOf(meals)
 
@@ -97,46 +93,32 @@ export default function SpiritGallery() {
       {/* the dial */}
       <div style={{ width: 300, flex: 'none', display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div style={{ fontFamily: GAME, fontSize: 11, letterSpacing: '0.18em', textTransform: 'uppercase', opacity: 0.55 }}>Spirits · {GALLERY.length}</div>
-        <div ref={dial} data-gallery-dial tabIndex={0} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onCancel}
-          style={{ position: 'relative', height: ROW * SHOWN, overflow: 'hidden', borderRadius: 10, background: 'rgba(24,16,10,.82)', border: '1px solid rgba(245,197,66,.22)',
-            touchAction: 'none', userSelect: 'none', cursor: 'ns-resize', outline: 'none' }}>
-          <div style={{ position: 'absolute', left: 0, right: 0, top: half * ROW, height: ROW, background: 'rgba(245,197,66,.10)', borderTop: '1px solid rgba(245,197,66,.45)', borderBottom: '1px solid rgba(245,197,66,.45)', pointerEvents: 'none' }} />
-          <div style={{ position: 'absolute', left: 0, right: 0, top: 0, transform: `translateY(${(half - i) * ROW}px)`, transition: 'transform 140ms ease-out' }}>
-            {GALLERY.map((r, k) => {
-              const d = Math.abs(k - i), on = k === i
-              if (d > half + 1) return <div key={r.num} data-gallery-row={r.num} data-gallery-name={r.name} data-selected="0" style={{ height: ROW }} />
-              const c = r.el ? ELEMENT_COLORS[r.el] : ELEMENT_COLORS.base
-              return (
-                <div key={r.num} data-gallery-row={r.num} data-gallery-name={r.name} data-selected={on ? '1' : '0'}
-                  style={{ height: ROW, display: 'flex', alignItems: 'center', gap: 10, padding: '0 12px', cursor: 'pointer',
-                    opacity: on ? 1 : Math.max(0.22, 0.62 - d * 0.08), transform: `scale(${on ? 1 : Math.max(0.9, 1 - d * 0.02)})`, transformOrigin: 'left center' }}>
-                  <span style={{ fontFamily: GAME, fontVariantNumeric: 'tabular-nums', fontSize: 12, letterSpacing: '0.06em', width: 40, opacity: on ? 0.9 : 0.6 }}>{galleryNo(r.num)}</span>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={r.icon} alt="" draggable={false} style={{ width: 38, height: 38, objectFit: 'contain', borderRadius: 8, background: 'rgba(255,236,190,.08)', boxShadow: on ? `0 0 0 1px ${c}` : 'none' }} />
-                  <span style={{ fontFamily: GAME, fontWeight: 600, fontSize: 14, letterSpacing: '0.12em', textTransform: 'uppercase', color: on ? '#ffe9b0' : '#f3e6cc' }}>{r.name}</span>
-                  {!lookOf(r) && <span style={{ marginLeft: 'auto', fontFamily: GAME, fontSize: 9, letterSpacing: '0.16em', opacity: 0.45 }}>ART</span>}
-                </div>
-              )
-            })}
-          </div>
-        </div>
+        <GalleryDial i={i} setI={k => { setI(k); setMOn(false) }} go={by => { go(by); setMOn(false) }} shown={SHOWN} on={!mOn}
+          attrs={{ dial: 'data-gallery-dial', row: 'data-gallery-row', name: 'data-gallery-name' }}
+          rows={GALLERY.map(r => ({ key: String(r.num), no: galleryNo(r.num), icon: r.icon, name: r.name, color: r.el ? ELEMENT_COLORS[r.el] : ELEMENT_COLORS.base, tag: lookOf(r) ? '' : 'ART' }))} />
         <div style={{ fontSize: 11, opacity: 0.45 }}>Wheel, drag or ↑ ↓ to turn the dial.</div>
-        <ManamalGallery />{/* M274 s1 */}
+        {MANAMAL_ROWS.length > 0 && <>
+          <div style={{ fontFamily: GAME, fontSize: 11, letterSpacing: '0.18em', textTransform: 'uppercase', opacity: 0.55, marginTop: 8 }}>Mana&apos;mals · {MANAMAL_ROWS.length}</div>
+          <GalleryDial i={mi} setI={k => { setMi(k); setMOn(true) }} go={by => { mgo(by); setMOn(true) }} shown={M_SHOWN} on={mOn}
+            attrs={{ dial: 'data-manamal-dial', row: 'data-manamal-row', name: 'data-manamal-name' }}
+            rows={MANAMAL_ROWS.map(r => ({ key: r.id, no: '', icon: r.spec.icon, name: r.name, color: '#f5c542', tag: '' }))} />
+        </>}
       </div>
 
       {/* the stage */}
       <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 12 }}>
-          <span style={{ fontFamily: GAME, fontVariantNumeric: 'tabular-nums', fontSize: 13, opacity: 0.6 }}>{galleryNo(row.num)}</span>
-          <span data-gallery-title style={{ fontFamily: GAME, fontWeight: 700, fontSize: 22, letterSpacing: '0.14em', textTransform: 'uppercase' }}>{row.name}</span>
-          <span style={{ fontFamily: GAME, fontSize: 11, letterSpacing: '0.16em', textTransform: 'uppercase', opacity: 0.5 }}>{row.el ?? 'base'}{row.aw ? ` · ${row.aw.branch}` : ''}{look ? ` · ${look.name}` : ''}</span>
+          {!mrow && <span style={{ fontFamily: GAME, fontVariantNumeric: 'tabular-nums', fontSize: 13, opacity: 0.6 }}>{galleryNo(row.num)}</span>}
+          <span data-gallery-title style={{ fontFamily: GAME, fontWeight: 700, fontSize: 22, letterSpacing: '0.14em', textTransform: 'uppercase' }}>{mrow ? mrow.name : row.name}</span>
+          <span style={{ fontFamily: GAME, fontSize: 11, letterSpacing: '0.16em', textTransform: 'uppercase', opacity: 0.5 }}>{mrow ? 'Mana\u2019mal' : <>{row.el ?? 'base'}{row.aw ? ` · ${row.aw.branch}` : ''}{look ? ` · ${look.name}` : ''}</>}</span>
         </div>
-        <div data-gallery-state={look ? 'model' : 'art'} style={{ position: 'relative', height: 520, borderRadius: 12, overflow: 'hidden',
+        <div data-gallery-state={mrow ? 'manamal' : look ? 'model' : 'art'} data-manamal-stage={mrow?.id ?? ''} style={{ position: 'relative', height: 520, borderRadius: 12, overflow: 'hidden',
           background: 'radial-gradient(circle at 50% 40%, rgba(255,236,190,.30), rgba(36,24,14,.92) 75%)', border: '1px solid rgba(245,197,66,.18)' }}>
-          <SpiritStage sp={row.sp} look={look} clip={clip} meals={meals} scale={scale} frame={look ? Math.max(look.h * scale, KEEPER_FRAME) : undefined}>
+          <SpiritStage sp={row.sp} look={look} clip={clip} meals={meals} scale={scale} frame={look ? Math.max(look.h * scale, KEEPER_FRAME) : mrow ? Math.max(mrow.spec.h * scale, KEEPER_FRAME) : undefined}>
             {look && <StageKeeper out={sizeEl} ruler={Math.max(2, Math.ceil(look.h * scale * 1.1))} />}
+            {mrow && <><ManamalStageBody row={mrow} clip={mclip} scale={scale} /><StageKeeper out={sizeEl} target={MANAMAL_TARGET} ruler={2} /></>}
           </SpiritStage>
-          {!look && (
+          {!look && !mrow && (
             <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img data-gallery-art src={row.icon} alt={row.name} style={{ maxWidth: '62%', maxHeight: 400, objectFit: 'contain', filter: 'saturate(.85)' }} />
@@ -144,7 +126,7 @@ export default function SpiritGallery() {
             </div>
           )}
         </div>
-        {look && sf && <div ref={sizeEl} data-gallery-size={slot} data-gallery-scale={scale.toFixed(2)} data-gallery-design-h={(look.h * scale).toFixed(3)}
+        {(look || mrow) && sf && <div ref={sizeEl} data-gallery-size={slot} data-gallery-scale={scale.toFixed(2)} data-gallery-design-h={((mrow ? mrow.spec.h : look?.h ?? 0) * scale).toFixed(3)}
           style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
           <span style={{ fontFamily: GAME, fontSize: 10, letterSpacing: '0.18em', textTransform: 'uppercase', opacity: 0.5, width: 44 }}>Size</span>
           <input type="range" data-gallery-size-slider min={SIZE_MIN} max={SIZE_MAX} step={SIZE_STEP} value={scale} aria-label="Size"
@@ -157,6 +139,10 @@ export default function SpiritGallery() {
         {look && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
           <span style={{ fontFamily: GAME, fontSize: 10, letterSpacing: '0.18em', textTransform: 'uppercase', opacity: 0.5, width: 44 }}>Clip</span>
           {RIG_CLIPS.map(c => <Btn key={c} on={clip === c} attr={{ 'data-gallery-clip': c }} onClick={() => setClip(c)}>{c}</Btn>)}
+        </div>}
+        {mrow && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+          <span style={{ fontFamily: GAME, fontSize: 10, letterSpacing: '0.18em', textTransform: 'uppercase', opacity: 0.5, width: 44 }}>Clip</span>
+          {MANAMAL_CLIPS.map(c => <Btn key={c} on={mclip === c} attr={{ 'data-manamal-clip': c }} onClick={() => setMclip(c)}>{c}</Btn>)}
         </div>}
         {look && <div data-gallery-steep={meals.join()} data-gallery-accent={accent?.hex ?? ''} style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
           <span style={{ fontFamily: GAME, fontSize: 10, letterSpacing: '0.18em', textTransform: 'uppercase', opacity: 0.5, width: 44 }}>Steep</span>
@@ -176,7 +162,7 @@ export default function SpiritGallery() {
             {total}/10{accent && <><span style={{ width: 14, height: 14, borderRadius: 7, background: accent.hex, boxShadow: `0 0 8px ${accent.hex}` }} />{accent.hex}{accent.locked ? ' · locked' : ''}</>}
           </span>
         </div>}
-        <div style={{ fontSize: 11, opacity: 0.45 }}>{look ? 'Drag to turn, wheel to zoom. The game’s own model, rig and effects.' : 'No model yet: this is the locked art.'}</div>
+        <div style={{ fontSize: 11, opacity: 0.45 }}>{look || mrow ? 'Drag to turn, wheel to zoom. The game’s own model, rig and effects.' : 'No model yet: this is the locked art.'}</div>
       </div>
     </div>
   )
@@ -189,5 +175,60 @@ function Btn({ on, onClick, children, color, attr }: { on: boolean; onClick: () 
         color: on ? '#1c130b' : '#f3e6cc', background: on ? (color ?? '#f5c542') : 'rgba(24,16,10,.8)', border: `1px solid ${color ?? 'rgba(245,197,66,.4)'}`, opacity: on ? 1 : 0.6 }}>
       {children}
     </button>
+  )
+}
+
+// M277: THE DIAL, one component for the spirits and the Mana'mals (wheel, drag, tap; arrow keys are the page's, sent to the dial
+// that owns the stage). attrs = the data-* names its rows carry (the spirit dial keeps its M213 names, the checks read them).
+type DialRow = { key: string; no: string; icon: string; name: string; color: string; tag: string }
+function GalleryDial({ rows, i, setI, go, shown, on, attrs }: { rows: DialRow[]; i: number; setI: (k: number) => void; go: (by: number) => void
+  shown: number; on: boolean; attrs: { dial: string; row: string; name: string } }) {
+  const hf = Math.floor(shown / 2)
+  // the wheel: one row per notch (a mouse notch is ~100 px in one event = one row; a trackpad's small deltas add up to one)
+  const dial = useRef<HTMLDivElement>(null), wheelAcc = useRef(0), goRef = useRef(go)
+  goRef.current = go
+  useEffect(() => {
+    const el = dial.current; if (!el) return
+    const onWheel = (e: WheelEvent) => { e.preventDefault(); wheelAcc.current += e.deltaY
+      if (Math.abs(wheelAcc.current) >= 50) { goRef.current(Math.sign(wheelAcc.current)); wheelAcc.current = 0 } }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+  }, [])
+  // the drag: one row per ROW px dragged, opposite the finger (drag up = further down the list)
+  const drag = useRef<{ y: number; moved: boolean } | null>(null)
+  const onDown = (e: RPointerEvent) => { drag.current = { y: e.clientY, moved: false }; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId) }
+  const onMove = (e: RPointerEvent) => { const d = drag.current; if (!d) return
+    const n = Math.trunc((d.y - e.clientY) / ROW); if (n) { go(n); d.y -= n * ROW; d.moved = true } }
+  // M213 fix: a tap (no drag) selects the row under the pointer. The row's own onClick never fired: the dial holds pointer capture
+  // from the press, so the click lands on the dial, not the row. Read the row off the pointer's height instead.
+  const onUp = (e: RPointerEvent) => { const d = drag.current; drag.current = null
+    if (!d || d.moved || !dial.current) return
+    const k = i + Math.floor((e.clientY - dial.current.getBoundingClientRect().top) / ROW) - hf
+    setI(k >= 0 && k < rows.length ? k : i) }
+  const onCancel = () => { drag.current = null }
+  return (
+    <div ref={dial} {...{ [attrs.dial]: '' }} data-dial-on={on ? '1' : '0'} tabIndex={0} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onCancel}
+      style={{ position: 'relative', height: ROW * shown, overflow: 'hidden', borderRadius: 10, background: 'rgba(24,16,10,.82)', border: `1px solid rgba(245,197,66,${on ? 0.22 : 0.1})`,
+        touchAction: 'none', userSelect: 'none', cursor: 'ns-resize', outline: 'none' }}>
+      <div style={{ position: 'absolute', left: 0, right: 0, top: hf * ROW, height: ROW, background: `rgba(245,197,66,${on ? 0.1 : 0.04})`, borderTop: '1px solid rgba(245,197,66,.45)', borderBottom: '1px solid rgba(245,197,66,.45)', opacity: on ? 1 : 0.4, pointerEvents: 'none' }} />
+      <div style={{ position: 'absolute', left: 0, right: 0, top: 0, transform: `translateY(${(hf - i) * ROW}px)`, transition: 'transform 140ms ease-out' }}>
+        {rows.map((r, k) => {
+          const d = Math.abs(k - i), sel = k === i, lit = sel && on
+          const a = { [attrs.row]: r.key, [attrs.name]: r.name, 'data-selected': lit ? '1' : '0' }
+          if (d > hf + 1) return <div key={r.key} {...a} style={{ height: ROW }} />
+          return (
+            <div key={r.key} {...a}
+              style={{ height: ROW, display: 'flex', alignItems: 'center', gap: 10, padding: '0 12px', cursor: 'pointer',
+                opacity: lit ? 1 : sel ? 0.75 : Math.max(0.22, 0.62 - d * 0.08), transform: `scale(${sel ? 1 : Math.max(0.9, 1 - d * 0.02)})`, transformOrigin: 'left center' }}>
+              {r.no && <span style={{ fontFamily: GAME, fontVariantNumeric: 'tabular-nums', fontSize: 12, letterSpacing: '0.06em', width: 40, opacity: sel ? 0.9 : 0.6 }}>{r.no}</span>}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={r.icon} alt="" draggable={false} style={{ width: 38, height: 38, objectFit: 'contain', borderRadius: 8, background: 'rgba(255,236,190,.08)', boxShadow: lit ? `0 0 0 1px ${r.color}` : 'none' }} />
+              <span style={{ fontFamily: GAME, fontWeight: 600, fontSize: 14, letterSpacing: '0.12em', textTransform: 'uppercase', color: lit ? '#ffe9b0' : '#f3e6cc' }}>{r.name}</span>
+              {r.tag && <span style={{ marginLeft: 'auto', fontFamily: GAME, fontSize: 9, letterSpacing: '0.16em', opacity: 0.45 }}>{r.tag}</span>}
+            </div>
+          )
+        })}
+      </div>
+    </div>
   )
 }

@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { cleanScale, GALLERY_SIZE_KEY, loadSizes, saveSize, sizeLines, sizeSlot, tableValue, SIZE_MAX, SIZE_MIN } from './gallery-size'
 import { AWAKEN_GROW, FORM_GROW, formGrow } from '../../open/ather/spirit-models'
 import { GROWN } from '../../sprites/creature-size'
+import { MANAMAL_MODELS } from '../../open/shared/manamal-models'
 
 let pass = 0, fail = 0
 const ok = (c: boolean, m: string) => { if (c) pass++; else { fail++; console.log('FAIL', m) } }
@@ -43,6 +44,20 @@ saveSize('base:fox', 0.8); ok(Object.keys(loadSizes()).length === 2, 'two forms'
 saveSize('awakened:vulnarkor', null); ok(!('awakened:vulnarkor' in loadSizes()) && loadSizes()['base:fox'] === 0.8, 'reset clears one')
 saveSize('base:fox', 1); ok(!('base:fox' in loadSizes()), 'scale 1 = no slot')
 mem.set(GALLERY_SIZE_KEY, '{bad'); ok(Object.keys(loadSizes()).length === 0, 'bad json = empty')
+
+// M277: a Mana'mal's slot + Copy values (its row's h in manamal-models.ts); separate from every spirit slot
+{
+  const dh = MANAMAL_MODELS.drifthorn!.h, rb = MANAMAL_MODELS.rootback!.h
+  ok(sizeSlot({ kind: 'manamal', id: 'drifthorn' }) === 'manamal:drifthorn' && sizeSlot({ kind: 'manamal', id: 'rootback' }) === 'manamal:rootback', 'manamal slots')
+  ok(tableValue({ kind: 'manamal', id: 'drifthorn' }) === dh && tableValue({ kind: 'manamal', id: 'rootback' }) === rb, 'manamal table = row h')
+  const L = sizeLines({ kind: 'manamal', id: 'drifthorn' }, 1.5)
+  ok(L.length === 2 && L[0] === `// manamal-models.ts MANAMAL_MODELS.drifthorn (was h: ${dh})` && L[1] === `h: ${Math.round(dh * 1.5 * 100) / 100},`, 'manamal copy lines: ' + L.join(' | '))
+  ok(sizeLines({ kind: 'manamal', id: 'rootback' }, 1)[1] === `h: ${rb},`, 'x1 prints the row as is')
+  ok(sizeLines({ kind: 'manamal', id: 'tuskroot' }, 1.2).length === 0 && tableValue({ kind: 'manamal', id: 'tuskroot' }) === null, 'an unbuilt Mana\'mal prints nothing')
+  saveSize('base:fox', 0.9); saveSize('manamal:drifthorn', 1.4)
+  const all = loadSizes(), near = (a: number | undefined, b: number) => a != null && Math.abs(a - b) < 1e-9; ok(near(all['manamal:drifthorn'], 1.4) && near(all['base:fox'], 0.9), 'manamal + spirit slots side by side')
+  saveSize('manamal:drifthorn', null); ok(near(loadSizes()['base:fox'], 0.9) && !('manamal:drifthorn' in loadSizes()), 'resetting a Mana\'mal leaves the spirit alone')
+}
 
 console.log(`gallery-size: ${pass} pass, ${fail} fail`)
 if (fail) process.exit(1)

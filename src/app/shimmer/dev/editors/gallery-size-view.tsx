@@ -24,20 +24,21 @@ function drawnBox(root: THREE.Object3D, out: THREE.Box3) {
   return out
 }
 
-export function StageKeeper({ out, ruler }: { out: React.RefObject<HTMLElement | null>; ruler: number }) {
+/** target = the scene object to measure + step clear of (M277: the Mana'mal gallery passes its model's group; default the spirit) */
+export function StageKeeper({ out, ruler, target = 'gallery-spirit' }: { out: React.RefObject<HTMLElement | null>; ruler: number; target?: string }) {
   const keeper = useRef<THREE.Group>(null), rule = useRef<THREE.Group>(null)
   const scene = useThree(s => s.scene)
   const t = useRef(0), box = useRef(new THREE.Box3()), kbox = useRef(new THREE.Box3())
   useFrame((_, dt) => {
     t.current += dt; if (t.current < 0.5) return; t.current = 0
-    const sp = scene.getObjectByName('gallery-spirit'), k = keeper.current
+    const sp = scene.getObjectByName(target), k = keeper.current
     if (!k) return
     k.updateWorldMatrix(true, true); drawnBox(k, kbox.current)
     const kh = kbox.current.max.y - Math.max(0, kbox.current.min.y), kw = (kbox.current.max.x - kbox.current.min.x) / 2
     let sh = 0, minX = -0.25
     if (sp) { sp.updateWorldMatrix(true, true); drawnBox(sp, box.current); if (!box.current.isEmpty()) { sh = box.current.max.y - Math.max(0, box.current.min.y); minX = box.current.min.x } }
     // her height the way the game's checks measure it (the rig's own skinned body box x h, spirit-rig-body size()), x the stage's scale
-    const rig = (window as unknown as { __spiritModel?: { rigs?: Map<string, { h: number; body: { size: (h: number) => { height: number } } }> } }).__spiritModel?.rigs?.get('gallery')
+    const rig = target !== 'gallery-spirit' ? undefined : (window as unknown as { __spiritModel?: { rigs?: Map<string, { h: number; body: { size: (h: number) => { height: number } } }> } }).__spiritModel?.rigs?.get('gallery')
     if (sp && rig) { try { sh = rig.body.size(rig.h).height * sp.scale.y } catch { /* her body is between looks */ } }
     // the keeper steps clear of her left flank (centre at her edge - gap - his half width), the ruler a step behind him
     const x = Math.min(-0.45, minX - GAP - (Number.isFinite(kw) ? kw : 0.25))

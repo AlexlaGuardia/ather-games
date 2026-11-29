@@ -27,7 +27,7 @@ const sizes3: Record<string, number> = JSON.parse(readFileSync(join(d3, 'alex-ga
 const before3: Record<string, number> = JSON.parse(readFileSync(join(d3, 'tables-before-3.json'), 'utf8'))
 
 const PENDING_CANON = ['base:firefly', 'base:rabbit', 'base:hummingbird', 'base:bat']
-const formOf = (k: string): SizeForm => {
+const formOf = (k: string): Exclude<SizeForm, { kind: 'manamal' }> => {   // M277: these passes are spirit slots only
   const [kind, name] = k.split(':')
   return kind === 'base' ? { kind: 'base', sp: name as Species } : { kind: kind as 'form' | 'awakened', name }
 }
