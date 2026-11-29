@@ -162,3 +162,18 @@ GLBs loaded: `models/flora/moonberry-bush.glb`, `sunfruit-bush.glb` (see table b
 
 ## Verdict for the tester complaint
 The download and texture-VRAM story is clean for a newborn: ~9 MB, ~0.2 MB of images, 2 tiny GLBs, no oversized textures in play. If "heavy" is real on low-end devices it is far more likely CPU (skinned meshes, procedural world, instancing) and render cost than assets. The one asset class that can bite in play is the uncompressed, 20-53k-tri spirit GLBs once a keeper has several out; rows 1, 2 and 8 are the ones worth ordering. Rows 3-4 are repo/deploy hygiene, not player-facing.
+
+## With spirits out (11-29)
+
+Row 8 above, measured. Check: `scripts/asset-spirits-out-check.mts` (committed, df60aa2b), run on the EliteDesk against PROD at 390x844, a fresh NON-owner scratch keeper per case (seeded localStorage, every non-GET stubbed, nothing saved; Alex's save untouched), cache disabled, same ~20 s walk by the beds and 10 m out. Bytes = CDP `encodedDataLength` (what crosses the wire, gzip included). Caveat: the EliteDesk Chrome came up on **SwiftShader** (software GL), so GPU time/memory is not a real-GPU reading; bytes, glb count, tris and `renderer.info` counts do not depend on the GPU.
+
+| case | wire total | glb (n / MB) | JS | world data | glbs fetched | rig tris on screen | GL geometries / textures | JS heap |
+|---|---|---|---|---|---|---|---|---|
+| 0 newborn, nothing out | 4.26 MB | 0 / 0 | 1.58 | 1.82 | none | 0 | 40 / 2 | 95 MB |
+| A trio (fox, fox, axolotl bloomed) + Mana'mal Tuskroot | 4.58 MB | 2 / 0.32 | 1.58 | 1.82 | vulnyx 166 KB, manalotl 174 KB | 42.7k | 51 / 6 | 105 MB |
+| B heavy awakened trio: Aurlok + Aurlysse + Aurlis | 6.31 MB | 3 / 2.05 | 1.58 | 1.82 | 694 + 711 + 744 KB | 176.6k | 52 / 5 | 113 MB |
+| C awakened croak trio: Croakarkor + Croakarielle + Arcvik | 5.66 MB | 3 / 1.39 | 1.58 | 1.82 | 504 + 515 + 436 KB | 153.2k | 54 / 6 | 141 MB |
+
+0 page errors in all four. Notes: the glbs are already gzipped on the wire (Aurlis 1432 KB on disk, 744 KB sent). The Mana'mal added no glb (it is code-built). "Rig tris" = index count of each rig's body meshes (the model, not culled by view; the three of a trio are all in the formation). Not measured: real-GPU frame time / VRAM (SwiftShader), and a 20-spirit crowd (a keeper's 3 followers is the cap on screen, other keepers' spirits ride `remote-spirits`).
+
+**Verdict: meshopt is not worth doing for bytes. NO.** The worst real session (three heaviest awakened glbs out) adds 2.05 MB to a 4.3 MB base, once, cached afterwards; meshopt + quantize would turn that into roughly 0.6-0.8 MB, saving about 1.3-1.5 MB per session (6.3 -> ~5 MB), and a trio of base spirits costs only 0.3 MB. JS (1.6 MB) and world data (1.8 MB) outweigh it. What the numbers do show is **geometry, not bytes**: an awakened trio puts 150-180k skinned tris on screen (vs 43k for a base trio), 4x, which is a CPU/GPU skinning cost meshopt does not change (decoded geometry is the same). If a tester's low-end device is slow with spirits out, the lever is row 2 (decimate the aurl*/croak* awakened bodies toward 8-12k), which needs Alex's eye on 2-3 hero spirits.
