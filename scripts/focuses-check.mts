@@ -48,7 +48,7 @@ const click = (sel: string) => p.evaluate(s => { const e = document.querySelecto
 const bodyText = () => p.evaluate(() => document.body.innerText)
 await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
 await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500)
-// 1. the benches: Carpentry → Goldwood Blade, Stonery → Mana Spike (real E at each bench)
+// 1. the bench: Carpentry → Goldwood Blade, then Goldwood Spike (M185 s1: both at the carpenter; real E)
 const bench = async (r: Room, focus: string) => {
   const at = benchOf(r); await tp(at.x, at.z - 1.2, 0)
   await aimAt(p, at.x, at.z, 0.6)
@@ -66,7 +66,7 @@ const bench = async (r: Room, focus: string) => {
   return { panel, made, usesText }
 }
 res.carpentry = await bench(carp, 'goldwood_blade')
-res.stonery = await bench(mason, 'mana_spike')
+res.stonery = await bench(carp, 'goldwood_spike')   // M185 s1 df664041: the spike's shaft is wood, made at the CARPENTRY bench (BENCH.prospecting), id goldwood_spike (mana_spike is the legacy alias)
 const t1 = await tools(); res.toolsMade = { forestry: t1.forestry, prospecting: t1.prospecting }
 res.bagAfter = (((await read('open.inv.v1'))?.slots ?? []) as ({ id: string; n: number } | null)[]).filter(Boolean).map(s => `${s!.id}x${s!.n}`)
 // 2. the Wilds: the Shimmeroak's prompt with the blade, then with the Worn Blade (a re-load of the tools record)
@@ -108,7 +108,7 @@ const other = errs
 res.errs = other
 console.log(JSON.stringify(res, null, 1))
 const c = res.carpentry as { panel: boolean; made: boolean }, s = res.stonery as typeof c, u = res.usesAfter as { toolId: string; usesRemaining: number }
-const pass = c.panel && c.made && s.panel && s.made && t1.forestry?.toolId === 'goldwood_blade' && t1.prospecting?.toolId === 'mana_spike'
+const pass = c.panel && c.made && s.panel && s.made && t1.forestry?.toolId === 'goldwood_blade' && t1.prospecting?.toolId === 'goldwood_spike'
   && res.manaWorn === TREE_DIAL.shimmeroak.mana && res.manaBlade === TREE_DIAL.shimmeroak.mana && res.manaBetter === Math.round(TREE_DIAL.shimmeroak.mana * BETTER)
   && res.xpLine === `+${want} Forestry` && u?.toolId === 'goldwood_blade' && u.usesRemaining === t1.forestry.usesRemaining
   && res.oak2Pruned === true && (res.afterBreak as typeof u)?.toolId === 'goldwood_blade' && (res.afterBreak as typeof u).usesRemaining === t1.forestry.usesRemaining && res.woreLine === false
