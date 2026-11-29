@@ -28,8 +28,9 @@ async function read(p: any, label: string) {
   const s: any[] = []
   for (let t = 0; t < secs; t++) { await sleep(1000); const g = await gauge(p); if (g?.calls) s.push(g) }
   const pieces = await p.evaluate(() => (window as any).__cover?.total?.() ?? -1)
-  const r = { fps: med(s.map(x => x.fps)), calls: med(s.map(x => x.calls)), tris: med(s.map(x => x.tris)), pieces }
-  console.log(`  READING ${label} ${VW}: fps ${r.fps.toFixed(1)} · calls ${r.calls} · tris ${r.tris} · cover pieces ${pieces}  [${gl}]`)
+  const drawn = await p.evaluate(() => (window as any).__cover?.drawn?.() ?? -1), kinds = await p.evaluate(() => (window as any).__cover?.kinds?.() ?? null)
+  const r = { fps: med(s.map(x => x.fps)), calls: med(s.map(x => x.calls)), tris: med(s.map(x => x.tris)), pieces, drawn, kinds }
+  console.log(`  READING ${label} ${VW}: fps ${r.fps.toFixed(1)} · calls ${r.calls} · tris ${r.tris} · cover pieces ${pieces} (drawn ${drawn}) ${kinds ? JSON.stringify(kinds) : ''}  [${gl}]`)
   await p.keyboard.press('Backquote'); await sleep(800)
   await p.screenshot({ path: `${out}/${label}-${VW}.png` })
   return r
