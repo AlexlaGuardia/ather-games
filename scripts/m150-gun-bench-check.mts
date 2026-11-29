@@ -39,26 +39,30 @@ for (const g of GUNS) {
   const r = await read()
   say(r.opts.includes(g), `${g}: listed on the bench`)
   say(r.strip, `${g}: Today / New side strip drawn`)
-  const want = g === 'charred-rifle' ? 8 : 10
+  // M150 s6 REWROTE (meaning moved at s5: + 5 dimension dials; the Repeater has no stock dial, the Prototype no socket): 15 / 14 / 13
+  const want = g === 'charred-rifle' ? 13 : g === 'repeater' ? 14 : 15
   say(r.knobs.length === want && r.knobs.includes('scale') && r.knobs.includes('muzzleZ') && r.knobs.includes('railY') && r.knobs.includes('seatZ') && r.knobs.includes('socketZ') === (g !== 'charred-rifle'), `${g}: ${r.knobs.length} build dials (${g === 'charred-rifle' ? 'no socket: the Prototype' : 'socket included'})`)
   await (await p.$('[data-compare]'))!.screenshot({ path: `${out}/${g}-today-vs-new.png` })
   await p.screenshot({ path: `${out}/${g}-in-hand.png` })
   // a dial moves the model in hand and saves
   const before = r.key
-  say(await setKnob('scale', 1.25), `${g}: scale dial set`); await sleep(900)
+  // M150 s6: 1.25 was the Roar's own baked scale (M265), so it moved nothing there: 1.30 is no gun's bake
+  say(await setKnob('scale', 1.3), `${g}: scale dial set`); await sleep(900)
   const a = await read()
-  say(a.vals.scale === '1.250' && a.key !== before, `${g}: scale 1.250 redraws the gun in hand (${before.slice(0, 24)} -> ${a.key.slice(0, 24)})`)
-  say(!!a.saved && JSON.parse(a.saved)[g]?.scale === 1.25, `${g}: saved to this browser`)
+  say(a.vals.scale === '1.300' && a.key !== before, `${g}: scale 1.300 redraws the gun in hand (${before.slice(0, 24)} -> ${a.key.slice(0, 24)})`)
+  say(!!a.saved && JSON.parse(a.saved)[g]?.scale === 1.3, `${g}: saved to this browser`)
 }
 // saved dials survive a reload, the strip shows them, Reset forgets them
 await load('gun=roar&set=new&preview=hip')
 await setKnob('socketZ', 0.05); await sleep(500); await setKnob('muzzleZ', -0.03); await sleep(500)
 await load('gun=roar&set=new&preview=hip')
 let r = await read()
-say(r.vals.scale === '1.250' && r.vals.socketZ === '0.050' && r.vals.muzzleZ === '-0.030', `reload: the Roar's dials come back (${JSON.stringify(r.vals)})`)
+say(r.vals.scale === '1.300' && r.vals.socketZ === '0.050' && r.vals.muzzleZ === '-0.030', `reload: the Roar's dials come back (${JSON.stringify(r.vals)})`)
 await (await p.$('[data-compare]'))!.screenshot({ path: `${out}/roar-dialled.png` })
 await p.click('[data-build-reset]'); await sleep(600); r = await read()
-say(r.vals.scale === '1.000' && !JSON.parse(r.saved ?? '{}').roar, 'Reset build: the Roar back as modelled, forgotten')
+// M150 s6: Reset = back to the GAME's build (gun-build.json / the M265 bake: the Roar's scale 1.25), not as modelled
+say(r.vals.scale === '1.250' && !JSON.parse(r.saved ?? '{}').roar, 'Reset build: the Roar back on the game\'s build, forgotten')
+say(!!(await p.$('[data-game-build]')), 'M150 s6: the Send-to-game strip is on the bench (owner)')
 // Today stays today: picking Today draws the game's model, not the new one
 await load('gun=repeater&preview=hip'); const today = await read()
 await load('gun=repeater&set=new&preview=hip'); const fresh = await read()

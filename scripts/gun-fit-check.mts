@@ -1,5 +1,5 @@
 // M81 s2: the Character tab FITS a sight per gun. A keeper with the Backbone primary: drawn (R), it aims through its default
-// fitting (the 2x it always had: key backbone:scope2:sscope2). Pack (P) -> Armory -> the primary slot -> Fitted sight -> the
+// fitting (M178: its irons, key backbone:irons-long:sirons; was the 2x before M178). Pack (P) -> Armory -> the primary slot -> Fitted sight -> the
 // Issue hood: the Armory window names it, the save holds it; drawn again, the gun in hand is the hood model and aims through
 // the 1x (key backbone:reddot:shood). A RELOAD keeps it. Then the 390x844 phone shot of the fitting row. 0 page errors.
 //   npx tsx scripts/gun-fit-check.mts [--url https://ather.games] [--out dir]
@@ -38,13 +38,14 @@ const fitSaved = (p: Page) => p.evaluate(() => JSON.parse(localStorage.getItem('
 const p = await open()
 await p.mouse.click(640, 380); await sleep(800)
 await tapR(p)
-check('drawn: the Backbone aims through its default fitting (the 2x it always had)', await poll(async () => (await G(p))?.key === 'backbone:scope2:sscope2'), JSON.stringify(await G(p)))
-await p.screenshot({ path: `${out}/1-default-scope2.png` })
+// M150 s6 REWROTE (meaning moved at M178, 11-25: every gun's default fitting is its IRONS, not the 2x; this assert had been stale since)
+check('drawn: the Backbone aims through its default fitting (M178: the irons)', await poll(async () => (await G(p))?.key === 'backbone:irons-long:sirons'), JSON.stringify(await G(p)))
+await p.screenshot({ path: `${out}/1-default-irons.png` })
 await holdR(p)
 await p.keyboard.press('KeyP'); await sleep(1200)
 await p.click('[data-slot-id="primary"] button'); await sleep(600)
 const chips = await p.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-fit="backbone"] [data-fit-sight]')].map(e => ({ id: e.dataset.fitSight, on: e.getAttribute('aria-pressed') })))
-check('the fitting row offers the owned sights (M81 s3: own + the 2x; the lens is a shop buy), the 2x pressed', chips.length === 2 && chips.some(c => c.id === 'hood') && chips.find(c => c.id === 'scope2')?.on === 'true', JSON.stringify(chips))
+check('the fitting row offers the owned sights (M178: the irons + its own hood; the lens / 2x are shop buys), the irons pressed', chips.length === 2 && chips.some(c => c.id === 'hood') && chips.find(c => c.id === 'irons')?.on === 'true', JSON.stringify(chips))
 await p.click('[data-fit-sight="hood"]'); await sleep(600)
 check('fit the hood: the Armory window names it', await poll(async () => (await p.evaluate(() => document.querySelector('[data-gun-stats="backbone"] [data-stat-sight]')?.getAttribute('data-stat-sight'))) === 'hood', 4000))
 check('the save holds the fitting', (await fitSaved(p)) === 'hood', String(await fitSaved(p)))
