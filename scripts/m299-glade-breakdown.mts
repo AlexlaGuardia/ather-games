@@ -51,20 +51,20 @@ try {
   await sleep(4000)
   await p.keyboard.press('Backquote')
   ok(await until(async () => ((await gauge(p))?.calls ?? 0) > 0, 30000), 'gauge on')
-  await sleep(6000)
-  const st0 = await A('state') as { x: number; z: number; yaw: number } | null
-  console.log(`  born at x ${st0?.x?.toFixed(1)} z ${st0?.z?.toFixed(1)} yaw ${st0?.yaw?.toFixed(2)}`)
+  await sleep(45000)   // the Glade keeps loading for ~40 s after birth (geo 207 -> 450+): read it settled
+  const st0 = await A('state') as { px: number; pz: number; yaw: number } | null
+  const X = st0?.px ?? 0, Z = st0?.pz ?? 0
+  console.log(`  born at x ${X.toFixed(1)} z ${Z.toFixed(1)} yaw ${st0?.yaw?.toFixed(2)}`)
   const views: [string, number][] = [['spawn', st0?.yaw ?? 0], ['N', 0], ['E', -Math.PI / 2], ['S', Math.PI], ['W', Math.PI / 2]]
-  await A('pin', true)
   for (const [name, yaw] of views) {
-    await A('look', yaw, -0.08); await sleep(2500)
+    await A('pin', false); await A('gladeAt', X, Z, yaw); await sleep(5000); await A('pin', true); await A('look', yaw, -0.08); await sleep(1500)
     const samples: any[] = []
     for (let t = 0; t < secs; t++) { await sleep(1000); const s = await gauge(p); if (s?.calls) samples.push(s) }
     const r = { fps: med(samples.map(s => s.fps)), calls: med(samples.map(s => s.calls)), callsMax: Math.max(...samples.map(s => s.calls)), tris: med(samples.map(s => s.tris)), geo: med(samples.map(s => s.geo)) }
     console.log(`  READING glade ${VW} ${name}: fps ${r.fps.toFixed(1)} · calls ${r.calls} (max ${r.callsMax}) · tris ${r.tris} · geo ${r.geo}  [${gl}]`)
     summary[name] = r
     await p.screenshot({ path: `${out}/glade-${VW}-${name}.png` })
-    if (name === 'spawn' || name === 'S') {
+    {
       const b = await p.evaluate(() => (window as any).__ather?.breakdown?.(3))
       ok(!!b, `breakdown() answers (${name})`)
       if (b) {
