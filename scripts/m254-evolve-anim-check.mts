@@ -96,7 +96,7 @@ try {
       if (!b) return false
       const w = window as any; w.__m254rec = []
       const t0 = performance.now(), iv = setInterval(() => { const m = w.__evolveMoment, r = w.__spiritModel?.rigs?.get('p0'), av = document.querySelector('[data-panel="spirit"] [data-spirit-avatar]')
-        w.__m254rec.push({ t: performance.now() - t0, ph: m?.phase?.p0 ?? null, h: r?.h ?? null, av: av?.getAttribute('data-spirit-look') ?? null }); if (performance.now() - t0 > 6000) clearInterval(iv) }, 40)
+        w.__m254rec.push({ t: performance.now() - t0, ph: m?.phase?.p0 ?? null, h: r?.h ?? null, av: av?.getAttribute('data-spirit-look') ?? null, f: m?.frames?.p0 ?? 0, fresh: !!r && r !== w.__m254last }); w.__m254last = r; if (performance.now() - t0 > 6000) clearInterval(iv) }, 40)
       if ((window as any).__m254strip) w.__evolveNow = performance.now()   // the strip pins the clock at the moment's start
       b.click(); return true
     })
@@ -117,7 +117,9 @@ try {
     await p.evaluate(() => { const w = window as any; delete w.__evolveNow; w.__evolveMoment?.bump?.() })
   } else while (Date.now() - t0 < 3600) { if (shots) await p.screenshot({ path: `${shots}/${tag}-strip-${String(k).padStart(2, '0')}.png` }).catch(() => {}); else await sleep(200); k++ }
   await sleep(2500)
-  const rec = await p.evaluate(() => (window as any).__m254rec ?? []) as { t: number; ph: string | null; h: number | null; av: string | null }[]
+  const rec = await p.evaluate(() => (window as any).__m254rec ?? []) as { t: number; ph: string | null; h: number | null; av: string | null; f: number; fresh: boolean }[]
+  // the timeline (fresh = her rig drew a frame since the last sample: rigs.set writes a new entry per drawn frame; else the entry is stale)
+  console.log('   timeline: ' + rec.filter((r, i) => i === 0 || r.fresh || r.ph !== rec[i - 1].ph).map(r => `${r.t.toFixed(0)}ms ${r.ph} h${r.h?.toFixed(3)}${r.fresh ? '*' : ''} f${r.f}`).join(' | '))
   const m = await moment(), b = await rig()
   ok(m.plays === 1, `B ${tag}: the moment played exactly ONCE (plays ${m.plays})`)
   ok(m.frames > 0 && m.phase === 'done', `B ${tag}: it was drawn (${m.frames} frames) and ended (phase ${m.phase})`)
