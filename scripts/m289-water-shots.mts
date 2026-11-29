@@ -1,16 +1,20 @@
-// ── BETA M289: STYLISED WATER on prod: a Glade pond, a Wilds pond and the sea, at day / dusk / night, plus ?water=off (the old flat
-// water) at day for the before. Owner, fresh keeper (birth gate -> born in the Glade). The Glade pond = the centre of the biggest
-// painted pond (glade-edits, gladePonds), the Wilds pond = w0_1 (-174,658), the sea = the nearest ground under the sea level found
-// round Greg's waymark (in the page). Also a gauge reading + __ather.breakdown water rows per view, and 0 page errors.
-//   OWNER_KEY=... npx tsx scripts/m289-water-shots.mts [--url https://ather.games] [--gl d3d12|swiftshader] [--vw 390] [--out dir] [--hours 13,19,23]
-import puppeteer, { type Page } from 'puppeteer-core'
-import { mkdirSync, writeFileSync } from 'fs'
+// ── BETA M289: STYLISED WATER on prod: a Glade pond, a Wilds pond and a Dash pool, at day / dusk / night, plus ?water=off (the old
+// flat water) at day for the before. Owner, fresh keeper (birth gate -> born in the Glade). Glade pond = the biggest painted pond
+// (glade-edits, gladePonds), Wilds pond = the water nearest w0_1 (-174,658), Dash = the builder's Play run at its swim section
+// (scratch store, the real one untouched). FRAMING IS ASSERTED, not hoped for: three's devtools hook hands the page the live scene +
+// the camera of the last render; every water mesh (material.userData.water, or the flat #7cc2d6 / #4aa0d0 under ?water=off) is
+// projected and a 24x24 grid of screen points is tested against its triangles = the fraction of the view WATER covers (occlusion
+// ignored). Each view tries standoffs / headings round the water until >= MIN_COVER of the screen is water, else the shot FAILS.
+//   OWNER_KEY=... npx tsx scripts/m289-water-shots.mts [--url https://ather.games] [--gl d3d12|swiftshader] [--vw 390] [--out dir] [--hours 13,19,23] [--only glade,wilds,dash]
+import puppeteer, { type Page, type HTTPRequest } from 'puppeteer-core'
+import { mkdirSync, writeFileSync, readFileSync } from 'fs'
 import { dismissStartCard } from './lib/start-card.mts'
 import { parseGladeLayer, gladePonds } from '../src/app/shimmer/open/ather/glade-layer'
 import { GLADE_CELL, GLADE_SIZE, GLADE_TILE_CENTER } from '../src/app/shimmer/world/glade-builder'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), gl = flag('--gl', 'd3d12')
 const VW = Number(flag('--vw', '390')), out = flag('--out', '/tmp/m289-water'); mkdirSync(out, { recursive: true })
+const ONLY = flag('--only', 'glade,wilds,dash').split(','), MIN_COVER = Number(flag('--min-cover', '0.12'))
 const HOURS = flag('--hours', '13,19,23').split(',').map(Number)
 const KEY = process.env.OWNER_KEY ?? ''
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -73,15 +77,76 @@ async function shot(p: Page, name: string, extra: Record<string, unknown>) {
   console.log(`  SHOT ${name}: at ${st?.px?.toFixed(0)},${st?.pz?.toFixed(0)} gauge ${g?.calls}c/${Math.round((g?.tris ?? 0) / 1000)}k fps ${g?.fps} | water ${w?.water?.join(' ; ') ?? '-'}`)
 }
 
+// ── the framing probe, injected before the page's own scripts (three calls __THREE_DEVTOOLS__ 'observe' for every renderer made) ──
+const HOOK = `
+window.__name = (f) => f;
+window.__THREE_DEVTOOLS__ = new EventTarget();
+window.__THREE_DEVTOOLS__.addEventListener('observe', (e) => {
+  const o = e.detail;
+  if (o && o.isWebGLRenderer && !o.__wp) { o.__wp = 1; const r = o.render.bind(o); o.render = (s, c) => { if (!o.getRenderTarget()) { window.__wsc = s; window.__wcam = c; } return r(s, c); }; }
+});
+(() => {
+  const mul = (a, b) => { const o = new Array(16).fill(0); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let t = 0; for (let k = 0; k < 4; k++) t += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = t; } return o; };
+  const isW = (o) => { const m = Array.isArray(o.material) ? o.material[0] : o.material; if (!m) return false; if (m.userData && m.userData.water !== undefined) return true; const h = m.color && m.color.getHexString && m.color.getHexString(); return h === '7cc2d6' || h === '4aa0d0'; };
+  const meshes = () => { const out = [], sc = window.__wsc; if (!sc) return out; sc.updateMatrixWorld(); sc.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || !isW(o) || !o.geometry.attributes.position) return; for (let q = o; q; q = q.parent) if (!q.visible) return; out.push(o); }); return out; };
+  window.__water = {
+    // the water vertex nearest (x, z) in xz, and the centroid of the water within 30 m of it
+    near(x, z) {
+      let best = null; const ms = meshes();
+      for (const o of ms) { const p = o.geometry.attributes.position, e = o.matrixWorld.elements;
+        for (let i = 0; i < p.count; i++) { const X = p.getX(i), Y = p.getY(i), Z = p.getZ(i), wx = e[0] * X + e[4] * Y + e[8] * Z + e[12], wy = e[1] * X + e[5] * Y + e[9] * Z + e[13], wz = e[2] * X + e[6] * Y + e[10] * Z + e[14], d = Math.hypot(wx - x, wz - z); if (!best || d < best.d) best = { d, x: wx, y: wy, z: wz }; } }
+      if (!best) return { meshes: ms.length };
+      let sx = 0, sy = 0, sz = 0, n = 0;
+      for (const o of ms) { const p = o.geometry.attributes.position, e = o.matrixWorld.elements;
+        for (let i = 0; i < p.count; i++) { const X = p.getX(i), Y = p.getY(i), Z = p.getZ(i), wx = e[0] * X + e[4] * Y + e[8] * Z + e[12], wy = e[1] * X + e[5] * Y + e[9] * Z + e[13], wz = e[2] * X + e[6] * Y + e[10] * Z + e[14]; if (Math.hypot(wx - best.x, wz - best.z) < 30) { sx += wx; sy += wy; sz += wz; n++; } } }
+      return { meshes: ms.length, d: best.d, x: sx / n, y: sy / n, z: sz / n, n };
+    },
+    // fraction of a G x G screen grid that lies inside a projected water triangle (all three corners in front of the camera)
+    cover(G = 24) {
+      const cam = window.__wcam, ms = meshes(); if (!cam || !ms.length) return { cover: 0, meshes: ms.length };
+      cam.updateMatrixWorld(); const VP = mul(cam.projectionMatrix.elements, cam.matrixWorldInverse.elements), hit = new Uint8Array(G * G);
+      for (const o of ms) { const M = mul(VP, o.matrixWorld.elements), p = o.geometry.attributes.position, ix = o.geometry.index, n = ix ? ix.count : p.count, pr = [];
+        const P = (i) => { if (pr[i]) return pr[i]; const X = p.getX(i), Y = p.getY(i), Z = p.getZ(i), w = M[3] * X + M[7] * Y + M[11] * Z + M[15]; return (pr[i] = w <= 0.01 ? null : [(M[0] * X + M[4] * Y + M[8] * Z + M[12]) / w, (M[1] * X + M[5] * Y + M[9] * Z + M[13]) / w]); };
+        for (let t = 0; t + 2 < n; t += 3) { const a = P(ix ? ix.getX(t) : t), b = P(ix ? ix.getX(t + 1) : t + 1), c = P(ix ? ix.getX(t + 2) : t + 2); if (!a || !b || !c) continue;
+          const x0 = Math.min(a[0], b[0], c[0]), x1 = Math.max(a[0], b[0], c[0]), y0 = Math.min(a[1], b[1], c[1]), y1 = Math.max(a[1], b[1], c[1]); if (x1 < -1 || x0 > 1 || y1 < -1 || y0 > 1) continue;
+          const gi0 = Math.max(0, Math.floor((x0 + 1) / 2 * G)), gi1 = Math.min(G - 1, Math.floor((x1 + 1) / 2 * G)), gj0 = Math.max(0, Math.floor((y0 + 1) / 2 * G)), gj1 = Math.min(G - 1, Math.floor((y1 + 1) / 2 * G));
+          const den = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]); if (Math.abs(den) < 1e-12) continue;
+          for (let gj = gj0; gj <= gj1; gj++) for (let gi = gi0; gi <= gi1; gi++) { if (hit[gj * G + gi]) continue; const px = (gi + 0.5) / G * 2 - 1, py = (gj + 0.5) / G * 2 - 1,
+            l1 = ((b[1] - c[1]) * (px - c[0]) + (c[0] - b[0]) * (py - c[1])) / den, l2 = ((c[1] - a[1]) * (px - c[0]) + (a[0] - c[0]) * (py - c[1])) / den; if (l1 >= 0 && l2 >= 0 && l1 + l2 <= 1) hit[gj * G + gi] = 1; } } }
+      let k = 0; for (let i = 0; i < hit.length; i++) k += hit[i]; return { cover: k / hit.length, meshes: ms.length };
+    },
+  };
+})();`
+const coverOf = (p: Page) => p.evaluate(() => (window as any).__water?.cover?.() ?? { cover: 0, meshes: 0 }) as Promise<{ cover: number; meshes: number }>
+
+// try standoffs / headings round the water until it fills >= MIN_COVER of the screen; place(x, z, yaw, pitch) puts the keeper there
+async function frame(p: Page, name: string, seed: { x: number; z: number }, place: (x: number, z: number, yaw: number, pitch: number) => Promise<void>, settle: number) {
+  const t = await p.evaluate((x, z) => (window as any).__water?.near?.(x, z), seed.x, seed.z) as any
+  if (!t?.n) { ok(false, `${name}: water found near ${seed.x.toFixed(0)},${seed.z.toFixed(0)} (${t?.meshes ?? 0} water meshes)`); return null }
+  console.log(`  ${name}: water centre ${t.x.toFixed(0)},${t.y.toFixed(1)},${t.z.toFixed(0)} (${t.n} verts, nearest ${t.d.toFixed(0)} m from the seed)`)
+  let best: { cover: number; vx: number; vz: number; yaw: number; pitch: number } | null = null
+  const dirs = [0, 1, 2, 3, 4, 5, 6, 7].map(i => i * Math.PI / 4)
+  for (const stand of [16, 26, 38]) for (const pitch of [-0.35, -0.55]) for (const a of dirs) {
+    const vx = t.x + Math.cos(a) * stand, vz = t.z + Math.sin(a) * stand
+    const gy = await p.evaluate((x, z) => (window as any).__ather?.ground?.(x, z), vx, vz) as number
+    if (Number.isFinite(gy) && gy < t.y + 0.2) continue   // stand on dry ground, not in the pond
+    await place(vx, vz, face(vx, vz, t.x, t.z), pitch); await sleep(settle)
+    const c = await coverOf(p)
+    if (!best || c.cover > best.cover) best = { cover: c.cover, vx, vz, yaw: face(vx, vz, t.x, t.z), pitch }
+    if (c.cover >= MIN_COVER) return { ...best, cover: c.cover, tgt: t }
+  }
+  return best ? { ...best, tgt: t } : null
+}
+
 try {
   if (!KEY) throw new Error('needs OWNER_KEY')
-  const pond = await gladePond()
-  ok(!!pond, `the Glade has a painted pond (${pond?.cells} cells at ${pond?.x.toFixed(0)},${pond?.z.toFixed(0)})`)
+  const pond = ONLY.includes('glade') ? await gladePond() : null
+  if (ONLY.includes('glade')) ok(!!pond, `the Glade has a painted pond (${pond?.cells} cells at ${pond?.x.toFixed(0)},${pond?.z.toFixed(0)})`)
   const ctx = await br.createBrowserContext(), p = await ctx.newPage()
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   p.on('console', m => { const t = m.text(); if (m.type() === 'error' && /shader|WebGLProgram|GLSL|ERROR: 0:/i.test(t)) errs.push('SHADER ' + t.slice(0, 300)) })
   await p.setViewport(VW === 390 ? { width: 390, height: 844, isMobile: true, hasTouch: true } : { width: VW, height: Math.round(VW * 9 / 16) })
-  await p.evaluateOnNewDocument('window.__name = (f) => f')
+  await p.evaluateOnNewDocument(HOOK)
   const A = (fn: string, ...args: unknown[]) => p.evaluate((f: string, a: unknown[]) => (window as any).__ather?.[f]?.(...a), fn, args)
   await p.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 120000 })
   await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
@@ -91,62 +156,85 @@ try {
   await (await p.$('[data-creator-done]'))?.click()
   await sleep(1500); await dismissStartCard(p, 30000).catch(() => false)
   ok(await until(async () => (await A('zone')) === 'glade', 90000), 'born in the Glade')
-  let sea: { x: number; z: number; sx: number; sz: number } | null = null
   const runs: [string, number][] = [['off', 13], ...HOURS.map(h => ['high', h] as [string, number])]
   const qsOf = (q: string, hour: number) => `hour=${hour}${q === 'off' ? '&water=off' : ''}`, tagOf = (q: string, hour: number) => (q === 'off' ? 'off' : 'h' + String(hour).padStart(2, '0'))
-  for (const [q, hour] of runs) {
-    const qs = qsOf(q, hour), tag = tagOf(q, hour)
+  const finish = async (name: string, f: Awaited<ReturnType<typeof frame>>, zone: string, hour: number, q: string) => {
+    if (!f) { ok(false, `${name}: framed`); return }
+    await sleep(1500)
+    const cv = await coverOf(p)
+    ok(cv.cover >= MIN_COVER, `${name}: water in frame (${(cv.cover * 100).toFixed(0)}% of the screen, ${cv.meshes} water meshes; min ${(MIN_COVER * 100).toFixed(0)}%)`)
+    await shot(p, name, { zone, hour, q, cover: +cv.cover.toFixed(3), standoff: +Math.hypot(f.vx - f.tgt.x, f.vz - f.tgt.z).toFixed(0), pitch: f.pitch })
+  }
+  if (ONLY.includes('glade') && pond) for (const [q, hour] of runs) {
+    const tag = tagOf(q, hour)
     // the Glade (all hours first: a reload keeps the keeper's zone, so the Wilds come after)
-    await p.goto(`${url}/shimmer/open/ather?${qs}`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${url}/shimmer/open/ather?${qsOf(q, hour)}`, { waitUntil: 'load', timeout: 240000 })
     await sleep(3000); await dismissStartCard(p, 30000).catch(() => false)
     ok(await until(async () => (await A('zone')) === 'glade', 90000), `${tag}: in the Glade`)
     await p.keyboard.press('Backquote'); await sleep(30000)   // the Glade keeps loading after arrival
-    if (pond) {
-      const vx = pond.x, vz = pond.z + 14, yaw = face(vx, vz, pond.x, pond.z - 30)
-      await A('pin', false); await A('gladeAt', vx, vz, yaw); await sleep(4000); await p.keyboard.press('Shift'); await sleep(400)
-      await A('pin', true); await A('look', yaw, -0.42)
-      await shot(p, `glade-pond-${tag}-${VW}`, { zone: 'glade', hour, q })
-      await A('pin', false)
-    }
+    // first stand by the pond so its chunk is built, then find its water
+    await A('pin', false); await A('gladeAt', pond.x, pond.z + 14, face(pond.x, pond.z + 14, pond.x, pond.z)); await sleep(5000); await p.keyboard.press('Shift'); await sleep(400)
+    const place = async (x: number, z: number, yaw: number, pitch: number) => { await A('pin', false); await A('gladeAt', x, z, yaw); await sleep(1500); await A('pin', true); await A('look', yaw, pitch) }
+    await finish(`glade-pond-${tag}-${VW}`, await frame(p, `glade ${tag}`, pond, place, 1800), 'glade', hour, q)
+    await A('pin', false)
   }
-  for (const [q, hour] of runs) {
-    const qs = qsOf(q, hour), tag = tagOf(q, hour)
-    // the Wilds
-    await p.goto(`${url}/shimmer/open/ather?${qs}&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+  if (ONLY.includes('wilds')) for (const [q, hour] of runs) {
+    const tag = tagOf(q, hour)
+    await p.goto(`${url}/shimmer/open/ather?${qsOf(q, hour)}&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
     ok(await until(async () => (await A('zone')) === 'wilds', 240000), `${tag}: in the Wilds`)
     await sleep(6000); await dismissStartCard(p, 30000).catch(() => false)
     await p.keyboard.press('Backquote'); await sleep(6000)
-    if (!sea) {
-      sea = await p.evaluate(() => {
-        const g = (window as any).__ather, st = g.state(), X = st.px, Z = st.pz
-        let best: { x: number; z: number; d: number } | null = null
-        for (let x = X - 1500; x <= X + 1500; x += 25) for (let z = Z - 1500; z <= Z + 1500; z += 25) {
-          let wet = true
-          for (let a = -50; a <= 50 && wet; a += 25) for (let b = -50; b <= 50 && wet; b += 25) { const y = g.ground(x + a, z + b); if (!Number.isFinite(y) || y > -1.5 || y < -14) wet = false }
-          if (!wet) continue
-          const d = Math.hypot(x - X, z - Z); if (!best || d < best.d) best = { x, z, d }
-        }
-        if (!best) return null
-        // stand on the first dry ground walking back toward the waymark, 20 m inland of the water's edge
-        const L = best.d, ux = (X - best.x) / L, uz = (Z - best.z) / L
-        for (let t = 5; t < L; t += 2) { const y = g.ground(best.x + ux * t, best.z + uz * t); if (Number.isFinite(y) && y > 0.4) return { x: best.x, z: best.z, sx: best.x + ux * (t + 10), sz: best.z + uz * (t + 10) } }
-        return null
-      }) as typeof sea
-      ok(!!sea, `found the sea near the waymark (${sea ? `${sea.x},${sea.z} from ${sea.sx.toFixed(0)},${sea.sz.toFixed(0)}` : 'none'})`)
-    }
-    const views: [string, number, number, number, number][] = [['wilds-pond', -174, 700, -174, 640]]
-    if (sea) views.push(['sea', sea.sx, sea.sz, sea.x, sea.z])
-    for (const [name, vx, vz, tx, tz] of views) {
-      await p.evaluate((X, Z) => { const g = (window as any).__ather; g.pin?.(false); g.tp(X, Z, 0) }, vx, vz)
-      await sleep(16000)
-      await p.evaluate((X, Z) => { const g = (window as any).__ather; g.tp(X, Z, 0); g.pin?.(true) }, vx, vz)
-      await p.keyboard.press('ShiftLeft'); await sleep(200)
-      await A('look', face(vx, vz, tx, tz), -0.4)
-      await shot(p, `${name}-${tag}-${VW}`, { zone: 'wilds', hour, q })
-      await A('pin', false)
-    }
+    // w0_1's pond (-174,658): go there, let its tile build, then aim at the water the scene actually holds
+    await p.evaluate(() => { const g = (window as any).__ather; g.pin?.(false); g.tp(-174, 700, 0) }); await sleep(16000)
+    await p.evaluate(() => (window as any).__ather.tp(-174, 700, 0)); await p.keyboard.press('ShiftLeft'); await sleep(300)
+    const place = async (x: number, z: number, yaw: number, pitch: number) => { await p.evaluate((X, Z, Y) => { const g = (window as any).__ather; g.pin?.(false); g.tp(X, Z, Y) }, x, z, yaw); await sleep(7000); await p.evaluate((X, Z, Y) => { const g = (window as any).__ather; g.tp(X, Z, Y); g.pin?.(true) }, x, z, yaw); await A('look', yaw, pitch) }
+    await finish(`wilds-pond-${tag}-${VW}`, await frame(p, `wilds ${tag}`, { x: -174, z: 658 }, place, 1500), 'wilds', hour, q)
+    await A('pin', false)
   }
   writeFileSync(`${out}/m289-water-${VW}.json`, JSON.stringify(rows, null, 1))
+  await ctx.close()
+
+  // ── the Dash pool: the builder's Play run on a SCRATCH copy of the Dash draft (the real store is only read), shot while she swims ──
+  if (ONLY.includes('dash')) {
+    const seed = JSON.parse(readFileSync('data/builder/dash/draft.json', 'utf8'))
+    const layer = { v: 1, tiles: seed.tiles ?? {}, water: seed.water ?? {}, falls: seed.falls ?? {}, props: seed.props ?? [], course: seed.course }
+    const S = { draft: layer, draftAt: Date.now(), live: layer, index: { map: 'dash', live: 1, versions: [{ v: 1, at: new Date().toISOString(), note: 'scratch', size: {} }] } }
+    for (const [q, tag] of [['', 'h13'], ['&water=off', 'off']] as [string, string][]) {
+      const dctx = await br.createBrowserContext(), o = await dctx.newPage()
+      o.on('pageerror', e => errs.push(String(e).slice(0, 200)))
+      o.on('console', m => { const t = m.text(); if (m.type() === 'error' && /shader|WebGLProgram|GLSL|ERROR: 0:/i.test(t)) errs.push('SHADER ' + t.slice(0, 300)) })
+      await o.setViewport(VW === 390 ? { width: 390, height: 844, isMobile: true, hasTouch: true } : { width: VW, height: Math.round(VW * 9 / 16) })
+      await o.evaluateOnNewDocument(HOOK)
+      await o.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 120000 })
+      await o.goto(`${url}/shimmer/open/wilds-edits`, { waitUntil: 'domcontentloaded', timeout: 120000 })
+      await o.setRequestInterception(true)
+      o.on('request', (r: HTTPRequest) => {
+        if (r.url().includes('/shimmer/save-builder') && !r.headers()['x-m247-real']) { r.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ map: 'dash', draft: S.draft, draftAt: S.draftAt, live: S.live, index: S.index, state: 'matches live', ok: true }) }); return }
+        r.continue()
+      })
+      await o.goto(`${url}/shimmer/dev?mode=terrain&map=dash${q}`, { waitUntil: 'load', timeout: 240000 })
+      await o.waitForFunction('window.__terrain?.ready === true && window.__terrain.map === "dash"', { timeout: 120000, polling: 300 })
+      await sleep(1500)
+      await o.click('[data-testid="dash-play"]'); await sleep(500)
+      let best = 0, took = false
+      for (let k = 0; k < 90 && !took; k++) {
+        await sleep(700)
+        const st = await o.evaluate(() => { const P = (window as any).__dashPlay; return { on: P?.playing?.(), kind: P?.pose?.()?.kind } }) as any
+        if (!st.on && k > 3) break
+        if (st.kind !== 'swim') continue
+        const c = await coverOf(o); best = Math.max(best, c.cover)
+        if (c.cover >= MIN_COVER) {
+          await sleep(500); const c2 = await coverOf(o)
+          await o.screenshot({ path: `${out}/dash-pool-${tag}-${VW}.png` }); took = true
+          const g = await gauge(o); rows.push({ name: `dash-pool-${tag}-${VW}`, zone: 'dash', q: tag, cover: +c2.cover.toFixed(3), gauge: g })
+          console.log(`  SHOT dash-pool-${tag}-${VW}: water ${(c2.cover * 100).toFixed(0)}% of the screen`)
+        }
+      }
+      ok(took, `dash ${tag}: a swim moment with water >= ${(MIN_COVER * 100).toFixed(0)}% of the view (best seen ${(best * 100).toFixed(0)}%)`)
+      await dctx.close()
+    }
+    writeFileSync(`${out}/m289-water-${VW}.json`, JSON.stringify(rows, null, 1))
+  }
 } catch (e) { ok(false, `crashed: ${String(e).slice(0, 300)}`) }
 ok(errs.length === 0, `0 page errors (${errs.length}) ${errs.slice(0, 3).join(' | ')}`)
 await br.close()
