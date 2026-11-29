@@ -9,7 +9,7 @@
 // /shimmer/dev/sounds counts needed / proposed / yay / nay per area. music + ambience rows carry `place` (garden, wilds-<biome>,
 // settlements, nyx, crucible, menus); `mood` stays blank until Alex/Magii write the music direction (nothing invented).
 //
-// ── CHEAP-AUDIO RULES (M298 s1, the SPEC for slice 2; NOT all implemented yet. Sources: synth + CC0/CC-BY, commercial-safe only) ──
+// ── CHEAP-AUDIO RULES (M298 s1 spec; s2 IMPLEMENTED: audio-engine.ts decides, run() below + music.ts apply. Sources: synth + CC0/CC-BY) ──
 //  1. VOICE CAP 16-24 live voices at once. Over the cap, steal the quietest/oldest by priority (UI + own-gun > own-step > remote).
 //  2. REMOTE PLAYERS (footsteps, guns, casts) go through one PannerNode, attenuated by distance and CULLED (no node made) past
 //     ~28 m (station-sound HEAR_M is the same idea); never more than 2-3 remote voices per remote player per second.
@@ -24,6 +24,7 @@
 
 import registry from './sounds.json'
 import { audio, masterBus, noise } from './gun-sound'
+import { VoicePool, RemoteGate, BufferCache, distanceLevel, type VoiceKind } from './audio-engine'
 
 export type SoundStatus = 'needed' | 'proposed' | 'yay' | 'nay'
 export type BusName = 'sfx' | 'ui' | 'ambience' | 'music'
@@ -36,8 +37,8 @@ export const BUSES: BusName[] = ['sfx', 'ui', 'ambience', 'music']
 export const busOf = (r: SoundRow): BusName => r.bus ?? (r.area === 'ui' ? 'ui' : r.area === 'music' ? 'music' : r.area === 'ambience' ? 'ambience' : 'sfx')
 
 export interface V3 { x: number; y: number; z: number }
-export interface PlayOpts { vol?: number; pitch?: number; at?: V3 }
-type Bus = { c: AudioContext; out: AudioNode; t: number; vol: number; pitch: number }
+export interface PlayOpts { vol?: number; pitch?: number; at?: V3; /** M298 s2: another player's sound (culled past REMOTE_RANGE, lowest steal priority) */ remote?: boolean; /** the remote player's id (rate limit) */ from?: string }
+type Bus = { c: AudioContext; out: AudioNode; t: number; vol: number; pitch: number; /** latest stop time any node of this voice was given */ end: number }
 
 // ── variation: a random variant (never the same twice running) + a small pitch/volume wobble ──
 export const PITCH_WOBBLE = 0.04, VOL_WOBBLE = 0.1
@@ -80,6 +81,8 @@ function busNode(c: AudioContext, m: AudioNode, b: BusName): AudioNode {
 
 /** The ambience bus input, for ambience.ts (one mixer, one context). */
 export const ambienceBus = (c: AudioContext, m: AudioNode): AudioNode => busNode(c, m, 'ambience')
+/** The music bus input, for music.ts (M298 s2). */
+export const musicBus = (c: AudioContext, m: AudioNode): AudioNode => busNode(c, m, 'music')
 
 // ── space: a short generated reverb send per area (decaying noise, no files) ──
 const AREAS: Record<AreaName, { secs: number; send: number }> = { open: { secs: 0.2, send: 0.03 }, glade: { secs: 0.9, send: 0.16 }, town: { secs: 0.6, send: 0.18 }, indoor: { secs: 0.45, send: 0.28 } }
@@ -124,8 +127,8 @@ export function setListener(pos: V3, forward: V3) {
 export const lowpassFor = (d: number) => Math.max(900, 18000 / (1 + d / 12))
 
 /** Build the per-voice chain and return its input. 2D (no `at`) goes straight to the bus. */
-function voiceInput(c: AudioContext, m: AudioNode, bus: BusName, at?: V3): AudioNode {
-  const bn = busNode(c, m, bus), tail = c.createGain()
+function voiceInput(c: AudioContext, m: AudioNode, bus: BusName, at: V3 | undefined, tail: GainNode): AudioNode {
+  const bn = busNode(c, m, bus)
   tail.connect(bn)
   const rv = bus === 'sfx' || bus === 'ambience' ? reverb(c, m) : null
   if (rv) tail.connect(rv.send)
@@ -144,24 +147,21 @@ function voiceInput(c: AudioContext, m: AudioNode, bus: BusName, at?: V3): Audio
 }
 
 // ── recorded samples: fetched + decoded lazily, cached per url, a failure is silent ──
-const samples = new Map<string, AudioBuffer | 'loading' | 'fail'>()
-function load(c: AudioContext, url: string) {
-  if (samples.has(url)) return
-  samples.set(url, 'loading')
-  try {
-    void fetch(url).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer() }).then(b => c.decodeAudioData(b)).then(buf => { samples.set(url, buf) }).catch(() => { samples.set(url, 'fail') })
-  } catch { samples.set(url, 'fail') }
-}
+// M298 s2 rule 3: BufferCache = one fetch + decode per url, ever; every voice shares the AudioBuffer
+let cacheCtx: AudioContext | null = null
+const samples = new BufferCache<AudioBuffer>(url => fetch(url).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer() }).then(b => cacheCtx!.decodeAudioData(b)))
+function load(c: AudioContext, url: string) { cacheCtx = c; samples.warm(url) }
 /** Warm the cache for a row so its first play is not silent. Never throws, never blocks. */
 export function preload(id: string) {
   const r = SOUNDS.find(s => s.id === id), c = audio(); if (!r?.files || !c) return
   for (const f of [...r.files, ...(r.layer?.files ?? [])]) load(c, f)
 }
-export const sampleState = (url: string) => { const s = samples.get(url); return s === undefined ? 'none' : typeof s === 'string' ? s : 'ready' }
+export const sampleState = (url: string) => samples.state(url)
 function sample(b: Bus, url: string, vol: number) {
-  const s = samples.get(url)
-  if (s === undefined) { load(b.c, url); return }   // not loaded yet: silent this time, ready next
-  if (typeof s === 'string') return
+  cacheCtx = b.c
+  const s = samples.get(url)   // not loaded yet: starts the one load, silent this time, ready next
+  if (!s) return
+  b.end = Math.max(b.end, b.t + s.duration / Math.max(0.1, b.pitch))
   const src = b.c.createBufferSource(), g = b.c.createGain(); src.buffer = s; src.playbackRate.value = b.pitch; g.gain.value = b.vol * vol
   src.connect(g).connect(b.out); src.start(b.t)
 }
@@ -174,13 +174,13 @@ function puff(b: Bus, type: BiquadFilterType, freq: number, q: number, gain: num
   const t = b.t + at, s = b.c.createBufferSource(); s.buffer = noise(b.c)
   const f = b.c.createBiquadFilter(); f.type = type; f.frequency.value = freq * b.pitch; f.Q.value = q
   const g = b.c.createGain(); env(g, t, gain * b.vol, attack, decay)
-  s.connect(f).connect(g).connect(b.out); s.start(t, Math.random()); s.stop(t + attack + decay + 0.05)
+  s.connect(f).connect(g).connect(b.out); s.start(t, Math.random()); s.stop(t + attack + decay + 0.05); b.end = Math.max(b.end, t + attack + decay + 0.05)
 }
 /** a pitched tone, optionally gliding */
 function tone(b: Bus, type: OscillatorType, from: number, to: number, gain: number, attack: number, decay: number, at = 0) {
   const t = b.t + at, o = b.c.createOscillator(), g = b.c.createGain()
   o.type = type; o.frequency.setValueAtTime(from * b.pitch, t); o.frequency.exponentialRampToValueAtTime(Math.max(to * b.pitch, 10), t + attack + decay)
-  env(g, t, gain * b.vol, attack, decay); o.connect(g).connect(b.out); o.start(t); o.stop(t + attack + decay + 0.05)
+  env(g, t, gain * b.vol, attack, decay); o.connect(g).connect(b.out); o.start(t); o.stop(t + attack + decay + 0.05); b.end = Math.max(b.end, t + attack + decay + 0.05)
 }
 
 const RECIPES: Record<string, (b: Bus) => void> = {
@@ -231,20 +231,35 @@ function run(id: string, o: PlayOpts) {
   if (!files && !r) return
   const c = audio(), m = masterBus(); if (!c || !m) return
   try {
-    const w = wobble(), out = voiceInput(c, m, busOf(row), o.at)
-    const b: Bus = { c, out, t: c.currentTime + 0.003, vol: (o.vol ?? 1) * (row.vol ?? 1) * w.vol, pitch: (o.pitch ?? 1) * w.pitch }
-    if (r) { r(b); return }
-    const f = nextFile(id, files!); if (f) sample(b, f, 1)
-    const L = row.layer
-    if (L && Math.random() < L.chance) { const lf = nextFile(id + '#layer', L.files); if (lf) sample(b, lf, L.vol ?? 1) }
+    // M298 s2 rules 1-2: decide BEFORE any node exists. A culled remote sound or a refused voice costs nothing.
+    const now = c.currentTime
+    if (!gate.hear(lpos, o.at, !!o.remote, now, o.from)) return
+    const bus = busOf(row), kind: VoiceKind = bus === 'ui' ? 'ui' : o.remote ? 'remote' : 'own'
+    const w = wobble(), vol = (o.vol ?? 1) * (row.vol ?? 1) * w.vol
+    const level = vol * (o.at ? distanceLevel(Math.hypot(o.at.x - lpos.x, o.at.y - lpos.y, o.at.z - lpos.z)) : 1)
+    if (!pool.admit(kind, level, now)) return
+    const tail = c.createGain(), out = voiceInput(c, m, bus, o.at, tail)
+    const b: Bus = { c, out, t: now + 0.003, vol, pitch: (o.pitch ?? 1) * w.pitch, end: now }
+    if (r) r(b)
+    else {
+      const f = nextFile(id, files!); if (f) sample(b, f, 1)
+      const L = row.layer
+      if (L && Math.random() < L.chance) { const lf = nextFile(id + '#layer', L.files); if (lf) sample(b, lf, L.vol ?? 1) }
+    }
+    if (b.end <= now) { try { tail.disconnect() } catch { /* fine */ } return }   // nothing sounded (a sample still loading): no voice held
+    voicesMade++
+    pool.add({ kind, level, start: now, end: b.end, id, stop: () => { try { tail.gain.cancelScheduledValues(c.currentTime); tail.gain.setTargetAtTime(0, c.currentTime, 0.01); setTimeout(() => { try { tail.disconnect() } catch { /* fine */ } }, 80) } catch { /* fine */ } } })
   } catch { /* a sound never breaks the game */ }
 }
+const pool = new VoicePool(), gate = new RemoteGate()
+let voicesMade = 0
 /** Play a sound IN THE GAME. Only a `yay` sound makes noise; proposed and nay are silent. `at` = positional (3D); none = 2D. */
 /** probe for checks (sfx-check.mts): how many times each yay id was played this page */
 const played: Record<string, number> = {}
 /** every request the game made, yay or not (M59: a check can count a PROPOSED sound, which stays silent, by this) */
 const asked: Record<string, number> = {}
-if (typeof window !== 'undefined') (window as unknown as { __sfx?: object }).__sfx = { played: () => ({ ...played }), asked: () => ({ ...asked }) }
+if (typeof window !== 'undefined') (window as unknown as { __sfx?: object }).__sfx = { played: () => ({ ...played }), asked: () => ({ ...asked }),
+  /** M298 s2: the cheap-audio engine, for checks */ play: (id: string, o?: PlayOpts) => play(id, o), engine: () => { const c = audio(); return { live: pool.count(c?.currentTime ?? 0), cap: pool.cap, stolen: pool.stolen, refused: pool.refused, culled: gate.culled, made: voicesMade, decodes: samples.decodes, listener: { ...lpos } } } }
 export function play(id: string, opts: PlayOpts = {}) { asked[id] = (asked[id] ?? 0) + 1; if (statusOf(id) === 'yay') { played[id] = (played[id] ?? 0) + 1; run(id, opts) } }
 /** The review page's play button: sounds regardless of status. Never call from the game. */
 export function audition(id: string) { run(id, {}) }

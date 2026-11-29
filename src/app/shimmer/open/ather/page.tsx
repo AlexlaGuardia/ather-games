@@ -266,6 +266,7 @@ import { RinningFX, type RinningApi } from '../shared/rinning-fx'
 import type { Reel } from '../shared/reel'
 import { ReelBar } from '../shared/reel-bar'
 import { play as sfx } from '../shared/sfx'
+import { setMusicScene, stopMusic } from '../shared/music'   // M298 s2: streamed area music
 /** the Wilds' water surface (the rinning float rides it) */
 const WILDS_WATER_Y = 0.02
 import { prunePlan, pruneCommit, pruneCheck, regrowIn as treeRegrow, startShake, openSkills, openLevel, addOpenXp, setOpenXpMult, TREE_NAME, ZONE_NAME, type Zone as WildsZone } from './forestry'
@@ -1266,8 +1267,11 @@ function AtherSliceGame() {
           : f.linked && onMeadow(f, lc.px, lc.pz) ? 'the valley' : 'the edge'
       }
       setHud({ verb: verbOf(lc), where })
+      // M298 s2: the music bus follows where you are (garden / wilds-<biome> / settlements) and any Hollow on you. No sourced track = no-op.
+      setMusicScene({ place: zone.kind === 'wilds' && ww ? (placeRef.current ? 'settlements' : `wilds-${BIOME_NAME[ww.biomeAt(lc.px, lc.pz)]}`) : zone.kind === 'glade' ? 'settlements' : 'garden', combat: !!liveSolids.combat?.hollows.some(h => h.state !== 'wander') })
     }
   }, [zone, waymarks, ww, fog, tileOff, streamAt, voidFall])
+  useEffect(() => () => stopMusic(), [])   // M298 s2: leaving the page fades the music out
 
   const buy = useCallback((i: number, j: number) => {
     const v = canBuy(owned, i, j, pagesNow, garden.grey)
