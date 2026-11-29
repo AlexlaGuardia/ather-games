@@ -101,7 +101,7 @@ try {
       // every frame her world rig DRAWS writes rigs.set(p0): log it with the moment's phase as it stood (a phase is written by a drawn
       // frame or a render at its own clock, so it never runs AHEAD of the truth: a base write labelled settle/done is a real late swap)
       { const M = w.__spiritModel?.rigs; if (M && !M.__m254) { const set = M.set.bind(M); M.__m254 = 1; M.set = (k: string, v: any) => { if (k === 'p0' && performance.now() - t0 < 6000) w.__m254w.push({ t: performance.now() - t0, h: v?.h ?? null, ph: w.__evolveMoment?.phase?.p0 ?? null }); return set(k, v) } } }
-      if ((window as any).__m254strip) w.__evolveNow = performance.now()   // the strip pins the clock at the moment's start
+      if ((window as any).__m254strip) { w.__evolveNow = performance.now(); w.__fxNow = w.__evolveNow / 1000 }   // the strip pins the clock at the moment's start
       b.click(); return true
     })
     if (!opened) { await p.keyboard.press('Escape'); await sleep(400) }
@@ -114,11 +114,11 @@ try {
     await sleep(1500)   // her panel closes; the pinned clock holds the moment at t 0
     for (; k < STRIP_N; k++) {
       const t = STRIP_T * k / (STRIP_N - 1)
-      await p.evaluate((tt: number) => { const w = window as any; w.__m254base ??= w.__evolveNow; w.__evolveNow = w.__m254base + tt * 1000; w.__evolveMoment?.bump?.() }, t)
+      await p.evaluate((tt: number) => { const w = window as any; w.__m254base ??= w.__evolveNow; w.__evolveNow = w.__m254base + tt * 1000; w.__fxNow = w.__evolveNow / 1000; w.__evolveMoment?.bump?.() }, t)
       await p.evaluate(`new Promise(r => { let k = 4; (function tick() { if (--k <= 0) r(0); else requestAnimationFrame(tick) })() })`); await sleep(k === 0 ? 400 : 250)
       await p.screenshot({ path: `${shots}/${tag}-strip-${String(k).padStart(2, '0')}-t${t.toFixed(2)}.png` }).catch(() => {})
     }
-    await p.evaluate(() => { const w = window as any; delete w.__evolveNow; w.__evolveMoment?.bump?.() })
+    await p.evaluate(() => { const w = window as any; delete w.__evolveNow; delete w.__fxNow; w.__evolveMoment?.bump?.() })
   } else while (Date.now() - t0 < 3600) { if (shots) await p.screenshot({ path: `${shots}/${tag}-strip-${String(k).padStart(2, '0')}.png` }).catch(() => {}); else await sleep(200); k++ }
   await sleep(2500)
   const rec = await p.evaluate(() => (window as any).__m254rec ?? []) as { t: number; ph: string | null; h: number | null; av: string | null }[]

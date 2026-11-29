@@ -16,6 +16,7 @@ import { FrameProbe, type FrameStats } from '../../play3d/frame-probe'
 import { useOwnerFlag } from '../ather/use-owner-flag'
 import { gaugeRows, isGaugeToggle } from './perf-gauge-core'
 import { sceneBreakdown } from './scene-breakdown'
+import { fxStress } from './fx-pool'
 
 let on = false
 const subs = new Set<() => void>()
@@ -37,8 +38,10 @@ function BreakdownProbe() {
   const scene = useThree(s => s.scene), camera = useThree(s => s.camera)
   useEffect(() => {
     const g = window as unknown as { __ather?: Record<string, unknown> }
-    g.__ather = { ...(g.__ather ?? {}), breakdown: (depth?: number) => sceneBreakdown(scene, camera, depth) }
-    return () => { if (g.__ather) delete g.__ather.breakdown }
+    // M290: fxStress(perFrame, seconds) = the shared particle pool under load (owner only, gauge on): calls stay +1, heap flat
+    g.__ather = { ...(g.__ather ?? {}), breakdown: (depth?: number) => sceneBreakdown(scene, camera, depth),
+      fxStress: (perFrame?: number, seconds?: number) => fxStress(scene, camera, perFrame, seconds) }
+    return () => { if (g.__ather) { delete g.__ather.breakdown; delete g.__ather.fxStress } }
   }, [scene, camera])
   return null
 }
