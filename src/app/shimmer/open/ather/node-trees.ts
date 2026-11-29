@@ -34,8 +34,18 @@ export function nodeScale(kind: string, t: { tall: number; r: number }): { sx: n
 }
 /** NEAR / FAR (M272 shimmeroak: ~13k per Wilds tile, 26x goldwood): a kind listed here draws its model only inside this many metres of
  *  the keeper and the old trunk + crown (60 tris, the model's colours) beyond. A kind not listed draws the model out to the fog. */
-export const NODE_NEAR_R: Readonly<Record<string, number>> = { shimmeroak: 55, starwillow: 55 }   // starwillow: up to ~425 inside the draw ring
-export const nearROf = (kind: string): number | undefined => NODE_NEAR_R[kind]
+export const NODE_NEAR_R: Readonly<Record<string, number>> = { shimmeroak: 80, starwillow: 80 }   // starwillow: up to ~425 inside the draw ring
+/** `?treenear=<metres>` (clamped 20..200) overrides every kind's near radius, read from the page URL by nearROf (wilds-scene calls it per kind). */
+export const NEAR_OVERRIDE_MIN = 20, NEAR_OVERRIDE_MAX = 200
+export const parseTreeNear = (search: string): number | undefined => {
+  const m = /[?&]treenear=([^&]*)/.exec(search); if (!m) return undefined
+  const v = Number(m[1]); return Number.isFinite(v) && m[1] !== '' ? Math.min(NEAR_OVERRIDE_MAX, Math.max(NEAR_OVERRIDE_MIN, v)) : undefined
+}
+export const nearROf = (kind: string): number | undefined => {
+  const base = NODE_NEAR_R[kind]; if (base === undefined) return undefined
+  try { if (typeof window !== 'undefined') return parseTreeNear(window.location.search) ?? base } catch { /* no URL: the table */ }
+  return base
+}
 /** the FAR crown is crownOf's ellipsoid widened to the model's own spread (the model's crown is ~1.45x crownOf's r), so the swap at NEAR_R
  *  keeps the silhouette */
 export const FAR_WIDEN = 1.45

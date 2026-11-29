@@ -1,6 +1,6 @@
 // ── BETA M272 shimmeroak: NEAR / FAR on prod (EDESK: never render the Wilds in the box browser) ──
 // READ ONLY: every non-GET request to the site is aborted in the browser (owner login aside), so nothing reaches a save.
-// In a thicket (shimmeroak country) the model draws only near (wilds-scene lod 'near', NODE_NEAR_R 55 m + a 12 m relay): the probe
+// In a thicket (shimmeroak country) the model draws only near (wilds-scene lod 'near', NODE_NEAR_R 80 m + a 12 m relay): the probe
 // __nodeTrees.drawn() lists the modelled trees drawn as a model. Without the near/far split a thicket draws ~2000 shimmeroaks as models.
 //   OWNER_KEY=... npx tsx scripts/m272-shimmeroak-check.mts [--url https://ather.games] [--gl d3d12]
 import puppeteer from 'puppeteer-core'

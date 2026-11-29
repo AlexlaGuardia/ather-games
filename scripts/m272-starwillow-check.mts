@@ -1,7 +1,7 @@
 // ── BETA M272 starwillow: the model NEAR, trunk + weep cone FAR, on prod (EDESK: never render the Wilds in the box browser) ──
 // READ ONLY: every non-GET request to the site is aborted in the browser (owner login aside), so nothing reaches a save.
 // In the springs of the start tile (willow country: ~150 starwillows within 67 m, 300+ inside the 230 m draw ring) the model draws only near
-// (NODE_NEAR_R 55 m + a 12 m relay): __nodeTrees.drawn() lists the modelled trees drawn as a model, each with its pruned amount (all
+// (NODE_NEAR_R 80 m + a 12 m relay): __nodeTrees.drawn() lists the modelled trees drawn as a model, each with its pruned amount (all
 // full here: nothing is pruned, read only). Spots from the tile parse (first-wilds local, densest willow 67 m discs).
 //   OWNER_KEY=... npx tsx scripts/m272-starwillow-check.mts [--url https://ather.games] [--gl d3d12] [--shot out.jpg]
 import puppeteer from 'puppeteer-core'

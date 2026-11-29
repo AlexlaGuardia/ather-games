@@ -1,7 +1,7 @@
 // BETA M272: the pruning tree node models (goldwood first). Run: npx tsx src/app/shimmer/open/ather/node-trees.test.ts
 import { readFileSync } from 'fs'
 import * as THREE from 'three'
-import { NODE_TREE_MODELS, nodeTreeBuild, nodeTreeGeometry, nodeTreeMaterial, depOf, CUT_MS, REGROW_MS, goldScale, GOLD_REF, hasNodeModel, NODE_REF, NODE_LIMBS, nodeScale, nearROf, FAR_WIDEN } from './node-trees'
+import { NODE_TREE_MODELS, nodeTreeBuild, nodeTreeGeometry, nodeTreeMaterial, depOf, CUT_MS, REGROW_MS, goldScale, GOLD_REF, hasNodeModel, NODE_REF, NODE_LIMBS, nodeScale, nearROf, FAR_WIDEN, parseTreeNear } from './node-trees'
 import type { TreeKind } from './forestry'
 import { crownOf } from './forestry'
 import { TREE_DIAL } from './gather-dials'
@@ -62,7 +62,7 @@ for (const kind of NODE_TREE_MODELS) {
 for (const kind of NODE_TREE_MODELS) { const a = nodeScale(kind, NODE_REF[kind]); ok(a.sx === 1 && a.sy === 1, `nodeScale(${kind}): its own reference draws at 1 (per-kind sizes)`) }
 { const s = nodeScale('shimmeroak', GOLD_REF); ok(s.sx < 1 && s.sy < 1, 'nodeScale: a goldwood-sized shimmeroak draws smaller than the shimmeroak reference') }
 // NEAR / FAR: shimmeroak draws its model only close (13k per tile would blow the budget), goldwood out to the fog
-{ const n = nearROf('starwillow'); ok(n !== undefined && n >= 40 && n <= 60, `starwillow near radius ${n} m (40..60: hundreds per tile)`) }
+{ const n = nearROf('starwillow'); ok(n !== undefined && n >= 60 && n <= 100, `starwillow near radius ${n} m (60..100: hundreds per tile; raised 55 to 80 by Alex)`) }
 // STARWILLOW reads as a weeping willow: long strands hang from the limbs (full), cut back to short tufts and buds (pruned), tips brighter
 { const g = nodeTreeBuild('starwillow'), pos = g.getAttribute('position') as THREE.BufferAttribute, cut = g.getAttribute('aCut') as THREE.BufferAttribute, colr = g.getAttribute('color') as THREE.BufferAttribute
   // hanging leaf = leaf-coloured faces (yellow, not bark) whose lowest point is well under the fork: count them full vs pruned
@@ -101,7 +101,7 @@ for (const kind of NODE_TREE_MODELS) { const a = nodeScale(kind, NODE_REF[kind])
     const ar = (A: THREE.BufferAttribute) => new THREE.Triangle(new THREE.Vector3().fromBufferAttribute(A, i), new THREE.Vector3().fromBufferAttribute(A, i + 1), new THREE.Vector3().fromBufferAttribute(A, i + 2)).getArea(); lf += ar(pos); lc += ar(cut) }
   ok(lc < lf * 0.3 && lc > lf * 0.08, `dawnwood: pruned keeps ${(100 * lc / lf).toFixed(0)}% of its leaf (8..30%: a smaller heart + buds, never bare)`)
   ok(colr.count === pos.count && dh < gh - 0.03, `dawnwood: leaf warmer than goldwood's (green/red ${dh.toFixed(3)} < ${gh.toFixed(3)})`) }
-{ const n = nearROf('shimmeroak'); ok(n !== undefined && n >= 40 && n <= 60 && nearROf('goldwood') === undefined && FAR_WIDEN > 1.2 && FAR_WIDEN < 1.7, `shimmeroak near radius ${n} m (40..60), goldwood all-model, far crown widened x${FAR_WIDEN}`) }
+{ const n = nearROf('shimmeroak'); ok(n !== undefined && n >= 60 && n <= 100 && nearROf('goldwood') === undefined && FAR_WIDEN > 1.2 && FAR_WIDEN < 1.7, `shimmeroak near radius ${n} m (60..100), goldwood all-model, far crown widened x${FAR_WIDEN}`) }
 
 // the two states over time
 const T = TREE_DIAL.goldwood.respawnMs
@@ -123,4 +123,7 @@ ok(mono, 'the regrow only ever grows')
   ok(/lod="near"/.test(src) && /lod="far"/.test(src) && /\(lod === 'near' && d2 > N2\) \|\| \(lod === 'far' && d2 <= N2\)/.test(src) && /hasNodeModel\(kind\) && lod !== 'far'/.test(src), 'wilds-scene: a kind with a near radius draws the model near and the trunk + crown far, never both for one tree')
   ok(/cut && lod !== 'far' \? -0\.15 : 0/.test(src), 'wilds-scene: a far pruned shimmeroak stays in colour (smaller, never washed grey)') }
 
+{ ok(parseTreeNear('') === undefined && parseTreeNear('?a=1') === undefined && parseTreeNear('?treenear=') === undefined && parseTreeNear('?treenear=x') === undefined, '?treenear: absent / empty / junk = no override')
+  ok(parseTreeNear('?treenear=120') === 120 && parseTreeNear('?a=1&treenear=95') === 95, '?treenear=N sets the near radius')
+  ok(parseTreeNear('?treenear=5') === 20 && parseTreeNear('?treenear=900') === 200, '?treenear clamps to 20..200') }
 console.log(fails ? `\n${fails} FAILED` : '\nall passed'); process.exit(fails ? 1 : 0)
