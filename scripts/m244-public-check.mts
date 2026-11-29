@@ -13,7 +13,7 @@
 // M244 public flip (play, 11-29, Alex 11-28 21:1x 'Public now'): --set new1 / --set new2 swap the subjects for Alex's passed sheets.
 //  new1: Noctore (bat Earth, 8 Earth -> Petrakor), Lumebear (water-bear Mana, 8 Mana -> Lumun), Aurlotl (axolotl Mana, 8 Mana -> Aureth),
 //        Leparc (rabbit Storm, 8 Storm -> Brontis) each awaken by herself + the garden draws her glb; Tidari (hummingbird Water: redo,
-//        held) does NOT. new2: Noctix (bat Water, 8 Water -> Undelle) awakens; Lepnix (rabbit Water: redo, held) + Vulnara do NOT.
+//        held) does NOT (--set new3, alone). new2: Noctix (bat Water, 8 Water -> Undelle) awakens; Lepnix (rabbit Water: redo, held) + Vulnara do NOT.
 //  (Default set: leg C was Lumebear as the unmodelled control; she is public now, so C is Tidebear, still unmodelled.)
 //   --query evofx=0 = extra URL params (React #177 hunt: the pre-M264 instant swap; the M264 moment asserts then fail by design)
 import puppeteer from 'puppeteer-core'
@@ -50,8 +50,9 @@ const SETS: Record<string, Sub[]> = {
     { leg: 'N2', sp: 'water-bear', el: 'mana', meals: rep('mana', 8), id: 'pub-n2', x: -124, z: 102.5, want: 'enigma', glb: 'lumun' },
     { leg: 'N3', sp: 'axolotl', el: 'mana', meals: rep('mana', 8), id: 'pub-n3', x: -136, z: 102.5, want: 'enigma', glb: 'aureth' },
     { leg: 'N4', sp: 'rabbit', el: 'storm', meals: rep('storm', 8), id: 'pub-n4', x: -130, z: 96.5, want: 'ace', glb: 'brontis' },
-    { leg: 'H1', sp: 'hummingbird', el: 'water', meals: rep('water', 8), id: 'pub-h1', x: -124, z: 96.5 },
   ],
+  // Tidari alone: in new1 her neighbours answered her E every time (11-29 run: rabbit / bat, 5 retries)
+  new3: [{ leg: 'H1', sp: 'hummingbird', el: 'water', meals: rep('water', 8), id: 'pub-h1', x: -130, z: 102.5 }],
   new2: [
     { leg: 'N5', sp: 'bat', el: 'water', meals: rep('water', 8), id: 'pub-n5', x: -130, z: 102.5, want: 'virtuoso', glb: 'undelle' },
     { leg: 'H2', sp: 'rabbit', el: 'water', meals: rep('water', 8), id: 'pub-h2', x: -124, z: 102.5 },
@@ -152,7 +153,7 @@ try {
   let u1: string[] = []
   if (SET !== 'default') {
     const wants = SUBS.filter(s => s.glb).map(s => `${s.glb}-rigged.glb`)
-    for (let i = 0; i < 90; i++) { await sleep(1000); u1 = await urls(); if (wants.every(w => u1.some(u => u.includes(w)))) break }
+    for (let i = 0; i < 90; i++) { await sleep(1000); u1 = await urls(); if (wants.length && wants.every(w => u1.some(u => u.includes(w)))) break; if (!wants.length && i >= 15) break }
     for (const s of SUBS.filter(x => x.glb)) ok(u1.some(u => u.includes(`${s.glb}-rigged.glb`)), `${s.leg} the garden draws ${s.glb} for a player`)
     ok(!u1.some(u => HELD_GLB.test(u)), `H no held line's awakened model drawn (Vulnara / Tidari / Lepnix) (${u1.filter(u => HELD_GLB.test(u)).join() || 'none'})`)
     await shot(`garden-${SET}`)
