@@ -46,11 +46,13 @@ await tp(-110, 98, 0, -0.2); await shot('m97-1-shell-front')
 // 2. the older room's back wall stops you
 await tp(-128, 110.5, 0)
 const o0 = await pos(); await walk(106.5); const o1 = await pos()
-ok(o1.pz > 108, `the older room keeps its back wall: stopped at z ${o1.pz.toFixed(2)} (from ${o0.pz.toFixed(2)})`)
+// M276 (Alex 11-29, "the rooms that i built early still have walls"): MEANING CHANGED. Was "an older room keeps its walls"; now an older room
+// loads as a shell too (rooms.ts adoptRoom), so its back wall no longer stops you.
+ok(o1.pz < 108, `the older room loads as a shell (M276): walked from z ${o0.pz.toFixed(2)} to ${o1.pz.toFixed(2)} (in past 108)`)
 // 1. walk at the shell's back from outside (start z 110.5, facing -z): straight in
 await tp(-108, 110.5, 0)
 const s0 = await pos(); await walk(106.5); const s1 = await pos()
-ok(s1.pz < 108 && s1.pz < o1.pz - 0.5, `the shell has no back wall: walked from z ${s0.pz.toFixed(2)} to ${s1.pz.toFixed(2)} (in past 108)`)
+ok(s1.pz < 108, `the shell has no back wall: walked from z ${s0.pz.toFixed(2)} to ${s1.pz.toFixed(2)} (in past 108)`)
 // 3. E at the shell's bench
 await tp(-110, 104.6, Math.PI)   // inside, facing the bench (+z)
 await p.keyboard.press('e')

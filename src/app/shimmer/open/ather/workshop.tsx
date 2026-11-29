@@ -25,7 +25,7 @@ import { LOT_W, LOT_D, GLADE_LOTS } from './moonwell-glade'
 import { snapCorner, runKeys, canLay, planRun, wallBoxes, edgeRect, findRooms, roofMesh, pieceAt, roomAt, toggleDoor, toggleWindow, paintWall, paintConnected, connectedRooms, setFloor, floorOf, wallColour, paintable, isWood, isColour, WALL_MATS, WALL_MAT_ORDER, FLOOR_PATS, FLOOR_PAT_ORDER, SWATCHES, ROOF_STYLES, LOW_WALL, DOOR_H, SILL, WIN_TOP, WALL_T, RAIL_H, type Corner, type WallMat, type Walls, type RoofStyle, type PlotRoom, type Floors, type FloorPat } from './plot-walls'
 import { MoglinModel, furOf, type MoglinGarb } from '../shared/moglin-model'
 import {
-  ROOMS, ROOM_ORDER, TABLE, canPlace, place, raised, progress, wallsOf, benchOf, footprint, loadWorks, saveWorks,
+  ROOMS, ROOM_ORDER, TABLE, canPlace, place, raised, progress, ROOMS_PER_KIND, roomsOfKind, wallsOf, benchOf, footprint, loadWorks, saveWorks,
   WALL_H, benchBox, keepClear, tableAt, TABLE_ITEM, type Works, type Room, type RoomKind, type WorkNear,
   stationOf, setStation, stockItemFromBag, stockItemFromBank, craftAt, jobRuns, toWorld, pieceRect, pieceBoxes, pieceFloor, canPlacePiece, placePiece, planPiece, plannedAt, unplan, withPlanned, turnPiece, retireRooms, toggleOpen, type Piece,
   ROOM_STORE_SLOTS, ROOM_KEEPS, roomAccepts, roomStore, stockRoom, stockRoomFromBag, takeFromRoom, makeBaitAt, filetAt, benchCount, type StoreMove,
@@ -1550,10 +1550,12 @@ function pickState(k: TablePick, inv: Inv, bank: Bank, w: Works): { state: 'read
     if (countOf(inv, KEEPSTONE) > 0) return { state: 'ready', note: `${countOf(inv, KEEPSTONE)} in the bag, ready to set.` }
     return shortOf(KEEPSTONE_RECIPE, inv, bank) ? { state: 'short', note: 'Prospect blankstone and a mana shard in the Wilds.' } : { state: 'ready' }
   }
-  const def = ROOMS[k], built = w.rooms.find(r => r.kind === k)
-  if (built) return { state: 'built', note: raised(built) ? 'Built.' : 'Going up.' }
+  // M276 (Alex 11-29): up to ROOMS_PER_KIND of each room a plot; the card says how many stand until the plot is full
+  const def = ROOMS[k], have = roomsOfKind(w, k)
+  if (have >= ROOMS_PER_KIND) return { state: 'full', note: `${have} built. That is all a plot holds.` }
   if (!def.open) return { state: 'soon', note: 'Drawn up, not ready to build yet.' }
-  return shortOf(def.cost, inv, bank) ? { state: 'short', note: 'Prune goldwood in the Wilds for logs.' } : { state: 'ready' }
+  const more = have ? `${have} built, room for ${ROOMS_PER_KIND - have} more. ` : ''
+  return shortOf(def.cost, inv, bank) ? { state: 'short', note: `${more}Prune goldwood in the Wilds for logs.` } : { state: 'ready', ...(more ? { note: more.trim() } : {}) }
 }
 /** Build: lift into the flying planner with it on the pointer. A Keepstone is made first (bank-first) unless one is in the bag. */
 function buildPick(k: TablePick): boolean {

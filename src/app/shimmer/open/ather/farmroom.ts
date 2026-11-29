@@ -2,8 +2,9 @@
 // the glue between that model, the room's own store (rooms.ts) and the bag: planting from either, harvest landing in the
 // store with overflow into the composter, feeding the composter from the bag, the one-time starter packet, the save.
 //
-// ★ ONE FARM PER GARDEN: the Farm is one room (canPlace refuses a second), so the save is one Farm, 6 beds + the composter
-//   charge, plus a flag that the starter seeds were handed out (once per garden, never again).
+// ★ ONE FARM PER GARDEN: the save is one Farm, 6 beds + the composter charge, plus a flag that the starter seeds were handed
+//   out (once per garden, never again). ⚠ M276 (11-29): a plot may now hold up to ROOMS_PER_KIND Farm rooms; every one opens
+//   THIS one set of beds (nothing is lost or doubled). Beds per Farm room is a follow-up if Alex keeps the cap.
 // ★ WATERING (11-18): a bed takes one water from the tap's tanks (ather/water.ts, the panel draws it); the fold holds no
 //   natural water (mana-tech.md), so with no tap on the plot beds grow at base time and only the composter speeds them.
 // ★ NOTHING IS EVER LOST: a harvest that fits neither the store nor the composter is REFUSED (the bed stays ready), never

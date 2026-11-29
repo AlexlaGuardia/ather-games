@@ -1,5 +1,5 @@
 // The workshop rooms core (rooms.ts). Run: npx tsx src/app/shimmer/open/ather/rooms.test.ts
-import { craftAt, jobRuns, canPlacePiece, placePiece, pickUpPiece, turnPiece, pieceBoxes, pieceRect, ROOM_STORE_SLOTS, ROOM_ACCEPTS, roomAccepts, roomStore, stockRoom, stockRoomFromBag, takeFromRoom, makeBaitAt, benchCount, loadWorks, saveWorks, ROOMS, ROOM_ORDER, TABLE, KEEP_CLEAR, STARTER_CHEST, KEEPSTONE, KEEPSTONE_RECIPE, makeKeepstone, makeKeepstoneFrom, payCost, shortOf, haveFor, pickUpChest, canPlaceChest, placeChest, chestsStanding, chestBox, freshWorks, footprint, toWorld, benchOf, doorOf, canPlace, place, raised, progress, wallsOf, nearWork, retireRooms, type Works } from './rooms'
+import { craftAt, jobRuns, canPlacePiece, placePiece, pickUpPiece, turnPiece, pieceBoxes, pieceRect, ROOM_STORE_SLOTS, ROOM_ACCEPTS, roomAccepts, roomStore, stockRoom, stockRoomFromBag, takeFromRoom, makeBaitAt, benchCount, loadWorks, saveWorks, ROOMS, ROOM_ORDER, TABLE, KEEP_CLEAR, STARTER_CHEST, KEEPSTONE, KEEPSTONE_RECIPE, makeKeepstone, makeKeepstoneFrom, payCost, shortOf, haveFor, pickUpChest, canPlaceChest, placeChest, chestsStanding, chestBox, freshWorks, footprint, toWorld, benchOf, doorOf, canPlace, place, raised, progress, wallsOf, nearWork, retireRooms, ROOMS_PER_KIND, roomsOfKind, adoptRoom, type Works } from './rooms'
 import { STARTING_SQUARES, squareAt, sqId, GATE, GREG, GROUND_Y, GRID_HALF, THRESHOLD, PATH_START } from './plot'
 import { REFINE, STONE_REFINE, PIECE_JOBS, FURNITURE } from './furniture'
 import { stockJobs } from './station-queue'
@@ -45,7 +45,9 @@ ok(!canPlace(freshWorks(), owned, 'rinnshop', P.x, P.z, 0, newInv(12)).ok, 'plac
 const placed = place(freshWorks(), owned, rich, 'rinnshop', P.x, P.z, 1, 1000)!
 ok(!!placed && countOf(placed.inv, 'goldwood_log') === 40 - ROOMS.rinnshop.cost[0].n && countOf(rich, 'goldwood_log') === 40, 'place: wrong logs taken, or it mutated its input')
 const W: Works = placed.works
-ok(!canPlace(W, owned, 'rinnshop', -120, 100, 0, rich).ok, 'place: a second Rinnshop was allowed')
+// M276 (Alex 11-29): MEANING CHANGED. Was "a second Rinnshop is refused" (one of each); now up to ROOMS_PER_KIND (5) of each, the 6th
+// refused. The full check is the M276 block below; here: a second, clear of the first, is allowed.
+ok(canPlace(W, owned, 'rinnshop', -120, 100, 0, rich).ok, `place: a second Rinnshop was refused (${(canPlace(W, owned, 'rinnshop', -120, 100, 0, rich) as { why?: string }).why})`)
 ok(place(freshWorks(), owned, newInv(12), 'rinnshop', P.x, P.z, 0) === null, 'place: placed with no logs')
 
 // raising: scaffolding until doneAt, then a bench to use
@@ -284,6 +286,40 @@ ok(!canPlaceChest(pc.works, owned, C.x + 1, C.z, 0, ks).ok, 'keepstone: set onto
   ok(!!none && none.refunded.length === 0 && none.works.rooms.length === 1, 'retire: no alchemy room, nothing changes')
   let full = freshBank(); for (let k = 0; k < 48; k++) full = putIn(full, 48, k % 2 ? 'blankstone' : 'stone_brick', 999).bank
   ok(retireRooms(w0, full, 48, 'alchemy') === null, 'retire: a full bank refuses, the room stands (nothing lost)')
+}
+
+// ── M276 (Alex 11-29): up to ROOMS_PER_KIND of each room a plot; the 6th refused; pre-M97 walled rooms load as shells ──
+{
+  ok(ROOMS_PER_KIND === 5, `cap: ROOMS_PER_KIND is ${ROOMS_PER_KIND}, Alex asked for 5`)
+  const logs = give(newInv(12), 'goldwood_log', 999).inv
+  let w = freshWorks(), inv = logs, t = 1000
+  const spots: { x: number; z: number }[] = []
+  for (let x = -140; x <= -80 && w.rooms.length < ROOMS_PER_KIND; x += 2) for (let z = 80; z <= 150 && w.rooms.length < ROOMS_PER_KIND; z += 2) {
+    const p = place(w, owned, inv, 'rinnshop', x, z, 0, t++)
+    if (p) { w = p.works; inv = p.inv; spots.push({ x, z }) }
+  }
+  ok(roomsOfKind(w, 'rinnshop') === ROOMS_PER_KIND, `cap: only ${roomsOfKind(w, 'rinnshop')} Rinnshops placed on the start ground (want ${ROOMS_PER_KIND})`)
+  ok(new Set(w.rooms.map(r => r.id)).size === w.rooms.length, 'cap: two rooms share an id')
+  // a spot where another kind still fits: the 6th Rinnshop is refused there for the cap, not the ground
+  let sixth: { x: number; z: number } | null = null
+  for (let x = -140; x <= -80 && !sixth; x += 2) for (let z = 80; z <= 150 && !sixth; z += 2) if (canPlace(w, owned, 'farm', x, z, 0, inv).ok) sixth = { x, z }
+  ok(!!sixth, 'cap: no clear spot left to try a 6th')
+  if (sixth) {
+    const v = canPlace(w, owned, 'rinnshop', sixth.x, sixth.z, 0, inv) as { ok: boolean; why?: string }
+    ok(!v.ok && /holds 5 of each room/.test(v.why ?? ''), `cap: a 6th Rinnshop was not refused for the cap (${v.ok ? 'allowed' : v.why})`)
+    ok(place(w, owned, inv, 'rinnshop', sixth.x, sixth.z, 0, t) === null, 'cap: place() put down a 6th Rinnshop')
+    ok(canPlace(w, owned, 'farm', sixth.x, sixth.z, 0, inv).ok, 'cap: the cap is per kind, a Farm should still fit')
+  }
+  // pre-M97 rooms (no shell flag) load as shells: no walls, no door frame (Alex: "the rooms that i built early still have walls")
+  const mem: Record<string, string> = {}
+  ;(globalThis as any).localStorage = { getItem: (k: string) => mem[k] ?? null, setItem: (k: string, v: string) => { mem[k] = v }, removeItem: (k: string) => { delete mem[k] } }
+  const old = { ...w, rooms: w.rooms.map(r => { const { shell: _s, ...rest } = r; void _s; return rest }) }
+  ok(old.rooms.every(r => wallsOf(r as any).length > 0), 'shell: setup, an old room has no walls to drop')
+  saveWorks(old as Works)
+  const back = loadWorks()
+  ok(back.rooms.length === old.rooms.length && back.rooms.every(r => r.shell === true && wallsOf(r).length === 0), 'shell: an old walled room did not load as a shell')
+  ok(back.rooms.every((r, i) => r.id === old.rooms[i].id && r.x === old.rooms[i].x && r.z === old.rooms[i].z && r.q === old.rooms[i].q && r.kind === old.rooms[i].kind), 'shell: the migration moved or renamed a room')
+  ok(adoptRoom({ ...back.rooms[0], store: [{ id: 'goldwood_log', n: 3 }] }).store?.[0]?.n === 3, 'shell: adoptRoom dropped the store')
 }
 
 if (fails.length) { console.error(`rooms: ${pass} pass, ${fails.length} FAIL`); for (const f of fails) console.error('  ✗ ' + f); process.exit(1) }

@@ -1,7 +1,7 @@
 // M179 (Alex 11-25): any owned gun in either slot; one gun never worn twice (its clip is keyed by gun id); equipping the gun the
 // other slot wears swaps the two. Landing (Kael's chest, the starter, the gun shop) still goes to a gun's home slot.
 // Run: npx tsx src/app/shimmer/open/shared/loadout.test.ts
-import { newLoadout, setLoadout, equip, gunsFor, claimKaelsArms, slotOfGun, STARTER_GUN, KAEL_PRIMARY, type Loadout } from './loadout'
+import { newLoadout, setLoadout, getLoadout, equip, gunsFor, claimKaelsArms, slotOfGun, topUpLent, resetLoadoutCache, STARTER_GUN, KAEL_PRIMARY, type Loadout } from './loadout'
 import { RANGE_GUNS } from './gunplay'
 import { buyGun } from '../business/gun-shop'
 import { NEW_LEDGER } from '../trade'
@@ -68,6 +68,30 @@ ok(bought2.loadout.primary === STARTER_GUN && bought2.loadout.secondary === null
 
 // R draws the primary first: the stance reads the slots in order
 setLoadout(flip); ok(weapons().join() === 'repeater,lance', `stance order: ${weapons().join()}`)
+
+// M276 (Alex 11-29, "the guns are stale"): a loadout lent 'All guns' before a gun shipped (his: the six of 11-24, no Twins) is topped up
+{
+  const his: Loadout = { v: 1, guns: ['repeater', 'spitter', 'backbone', 'roar', 'lance', 'charred-rifle'], primary: 'spitter', secondary: 'charred-rifle', kael: true,
+    vessels: [], tactical: null, signature: null, lent: ['spitter', 'backbone', 'roar', 'lance'], fit: { backbone: { sight: 'irons', owned: ['scope2'] } } } as unknown as Loadout
+  const up = topUpLent(his)
+  ok(RANGE_GUNS.every(g => up.guns.includes(g.id)) && up.guns.includes('twins'), `top-up: still missing ${RANGE_GUNS.filter(g => !up.guns.includes(g.id)).map(g => g.id)}`)
+  ok(up.lent!.includes('twins') && ['spitter', 'backbone', 'roar', 'lance'].every(id => up.lent!.includes(id)) && !up.lent!.includes('repeater') && !up.lent!.includes('charred-rifle'), `top-up: lent wrong (${up.lent})`)
+  ok(up.primary === 'spitter' && up.secondary === 'charred-rifle' && JSON.stringify(up.fit) === JSON.stringify(his.fit) && up.guns.slice(0, 6).join() === his.guns.join(), 'top-up: equipped, fit or order changed')
+  ok(his.guns.length === 6 && !his.lent!.includes('twins'), 'top-up: mutated its input')
+  ok(topUpLent(up) === up, 'top-up: not idempotent')
+  const own: Loadout = { ...his, lent: undefined } as Loadout
+  ok(topUpLent(own) === own, 'top-up: a keeper who never pressed All guns was handed guns')
+  // through load(): the saved loadout comes back topped up
+  const mem: Record<string, string> = {}
+  ;(globalThis as any).window = {}
+  ;(globalThis as any).localStorage = { getItem: (k: string) => mem[k] ?? null, setItem: (k: string, v: string) => { mem[k] = v }, removeItem: (k: string) => { delete mem[k] } }
+  for (const k of Object.keys(mem)) delete mem[k]
+  setLoadout(his); const key = Object.keys(mem).find(k => k.includes('open.loadout.v1'))!
+  ok(!!key, 'top-up: setup, no loadout key written')
+  resetLoadoutCache()
+  ok(getLoadout().guns.includes('twins'), 'top-up: load() did not top up a saved lent loadout')
+  delete (globalThis as any).window
+}
 
 console.log(fails.length ? `FAIL ${fails.length}\n  ${fails.join('\n  ')}` : `loadout.test: ${pass} ok`)
 process.exit(fails.length ? 1 : 0)

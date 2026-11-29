@@ -102,6 +102,15 @@ export function addVessel(l: Loadout, v: Omit<OwnedVessel, 'id'>): { ok: boolean
 }
 
 // ── the store ──────────────────────────────────────────────────────────────────────────────────────────────────────
+/** M276 (Alex 11-29, his account: "the guns are stale"): a keeper who pressed the owner's 'All guns' (owner-grants lendAllGuns: `lent`
+ *  set) holds every range gun AS OF THAT PRESS, so a gun shipped since (the Twins, M152 LIVE 11-29) was missing. On load such a
+ *  loadout is topped up with every range gun it lacks, each added to `lent` too ('Take back' still removes exactly the lent).
+ *  Nothing is equipped or removed; a keeper who never pressed it (no `lent`) is untouched. Pure. */
+export function topUpLent(l: Loadout): Loadout {
+  if (!l.lent?.length) return l
+  const add = RANGE_GUNS.map(g => g.id).filter(id => !l.guns.includes(id))
+  return add.length ? { ...l, guns: [...l.guns, ...add], lent: [...new Set([...l.lent, ...add])] } : l
+}
 export const LOADOUT_KEY = 'open.loadout.v1'
 const subs = new Set<() => void>()
 let cur: Loadout | null = null
@@ -115,8 +124,8 @@ function load(): Loadout {
       // ★ 11-18: before Kael's chest existed every gun was owned as a TEST STAND-IN; that ownership is taken back once
       if (raw.kael === undefined) return { ...raw, guns: [STARTER_GUN], primary: null, secondary: STARTER_GUN, kael: false }
       // ★ 11-18 later: the Repeater is every keeper's starting gun; a keeper born between the two rulings is handed theirs
-      if (!raw.guns.includes(STARTER_GUN)) return { ...raw, guns: [...raw.guns, STARTER_GUN], secondary: raw.secondary ?? STARTER_GUN }
-      return raw
+      if (!raw.guns.includes(STARTER_GUN)) return topUpLent({ ...raw, guns: [...raw.guns, STARTER_GUN], secondary: raw.secondary ?? STARTER_GUN })
+      return topUpLent(raw)
     }
   } catch { /* private window */ }
   return newLoadout()
@@ -124,6 +133,8 @@ function load(): Loadout {
 // node (tests): whatever setLoadout last set, else the empty default; the browser loads its save on first read
 const get = () => { if (typeof window === 'undefined') return cur ?? SERVER; if (!cur) cur = load(); return cur }
 export const getLoadout = get
+/** tests: forget the cached loadout so the next read loads the save again (M276's load-path test) */
+export const resetLoadoutCache = () => { cur = null }
 export function setLoadout(next: Loadout) {
   cur = next
   try { localStorage.setItem(keeperKey(LOADOUT_KEY), JSON.stringify(next)) } catch { /* private window */ }

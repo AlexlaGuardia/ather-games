@@ -113,7 +113,8 @@ export interface Room {
   /** BETA M97 s1 (Alex 11-23: "make them just the base with the important bits and let the player build around it"): a SHELL
    *  room is its floor and the furniture inside (Alex 11-23 look call: "just the floor and the furniture inside, the walls and
    *  building around the rooms can go"): no walls, roof, door frame or scaffolding; the keeper builds round it with the
-   *  plot pieces. Every room placed since M97 is one; absent = an older room, kept as built (no migration). */
+   *  plot pieces. Every room placed since M97 is one. M276 (Alex 11-29: "the rooms that i built early still have walls"): a room
+   *  saved before M97 loads as a shell too (adoptRoom), so no save keeps the old walled room. */
   shell?: true
 }
 /** A KEEPSTONE standing on the plot (canon 5a20b8f, ather-rework WORKSHOP ROOMS (6): a Blankstone pedestal whose top opens
@@ -175,11 +176,16 @@ export function payCost(cost: Cost, inv: Inv, bank?: Bank | null): { inv: Inv; b
   return { inv: out!, bank: b }
 }
 
+/** M276 (Alex 11-29: "lets raise the total rooms of a single type you can place in one plot to at least 5 for now.. we can test and
+ *  adjust"): how many rooms OF EACH KIND one plot holds. Was 1 (canPlace refused a second). THE dial; canPlace and the table read it. */
+export const ROOMS_PER_KIND = 5
+/** M276: rooms of `kind` standing on the plot (raised or going up) */
+export const roomsOfKind = (works: Works, kind: RoomKind) => works.rooms.reduce((n, r) => n + (r.kind === kind ? 1 : 0), 0)
 export type PlaceVerdict = { ok: true } | { ok: false; why: string }
 export function canPlace(works: Works, owned: ReadonlySet<string>, kind: RoomKind, x: number, z: number, q: number, inv?: Inv, bank?: Bank | null): PlaceVerdict {
   const def = ROOMS[kind]
   if (!def.open) return { ok: false, why: `The ${def.name} is not ready to build yet.` }
-  if (works.rooms.some(r => r.kind === kind)) return { ok: false, why: `You already have a ${def.name}.` }
+  if (roomsOfKind(works, kind) >= ROOMS_PER_KIND) return { ok: false, why: `A plot holds ${ROOMS_PER_KIND} of each room, and ${ROOMS_PER_KIND} of this one stand already.` }
   const f = footprint(kind, x, z, q)
   for (let sx = f.x0; sx <= f.x1 + 1e-6; sx += Math.min(2, f.x1 - f.x0)) for (let sz = f.z0; sz <= f.z1 + 1e-6; sz += Math.min(2, f.z1 - f.z0)) {
     const s = squareAt(Math.min(sx, f.x1 - 1e-3), Math.min(sz, f.z1 - 1e-3))
@@ -651,13 +657,16 @@ export function adoptStarter(v: unknown): { x: number; z: number; q: number } | 
   if (!o || typeof o !== 'object' || typeof o.x !== 'number' || typeof o.z !== 'number' || !Number.isFinite(o.x) || !Number.isFinite(o.z)) return undefined
   return { x: o.x, z: o.z, q: typeof o.q === 'number' && Number.isFinite(o.q) ? o.q : 0 }
 }
+/** A saved room, cleaned: an older save has no queue or output (M43); M276: every room loads as a SHELL (M97), the pre-M97 walled
+ *  rooms included (Alex 11-29), so none keeps walls, roof or door frame. Pure. */
+export const adoptRoom = (r: Room): Room => { const { out: _o, work: _q, found: _f, ...rest } = r; void _o; void _q; void _f; return { ...rest, shell: true as const, ...(r.found === 0 || adoptFound(r.found) ? { found: adoptFound(r.found) } : {}), ...(r.store ? { store: adoptBank({ v: 1, stacks: r.store }).stacks } : {}), ...(adoptOut(r.out) ? { out: adoptOut(r.out) } : {}), ...(adoptWork(r.work) ? { work: adoptWork(r.work) } : {}) } as Room }
 export const WORKS_KEY = 'open.works.v1'
 export function loadWorks(): Works {
   try {
     const v = JSON.parse(localStorage.getItem(gardenKey(WORKS_KEY)) ?? 'null')
     if (v?.v === 1 && Array.isArray(v.rooms)) return {
       v: 1, rooms: v.rooms.filter((r: Room) => r && r.kind in ROOMS && Number.isFinite(r.x) && Number.isFinite(r.z))
-        .map((r: Room) => { const { out: _o, work: _q, found: _f, ...rest } = r; void _o; void _q; void _f; return { ...rest, ...(r.found === 0 || adoptFound(r.found) ? { found: adoptFound(r.found) } : {}), ...(r.store ? { store: adoptBank({ v: 1, stacks: r.store }).stacks } : {}), ...(adoptOut(r.out) ? { out: adoptOut(r.out) } : {}), ...(adoptWork(r.work) ? { work: adoptWork(r.work) } : {}) } as Room }),   // M43: an older save has no queue or output
+        .map((r: Room) => adoptRoom(r)),
       // chests arrived after rooms (11-17): an older save has none
       chests: Array.isArray(v.chests) ? v.chests.filter((c: Chest) => c && typeof c.id === 'string' && Number.isFinite(c.x) && Number.isFinite(c.z)) : [],
       // furniture arrived after Keepstones (11-17): an older save has none; a piece whose item is gone is dropped
