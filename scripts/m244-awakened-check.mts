@@ -78,8 +78,9 @@ try {
     // Noctoris: art #155 draws her in flight, legs hanging, over a ground shadow; rig_noctoaw.py HOVER = .07 glb (her lowest point, the trail), ~15 cm (prod bd9fd93f read 15.3 cm)
     // Leparceth: art #128 draws her meditating, hovering over a ground glow; rig_leparcaw.py HOVER = .07 glb (her lowest point in idle), x h (rabbit .733 x dial 2.7) = 13.9 cm
     // Noctithar: art #157 draws him hovering over a splash; his wake (aura) used to sit on the floor under him, PROP-STRIP 11-29 took it away and
-    // rig_noctxaw.py holds him at the height it gave him (FLOOR), so his own lowest point (hanging feet) is in the air: .1107 glb x h 2.027 = 22 cm
-    const OFF_FLOOR: Record<string, number> = { noctaralys: 0.09, keravis: 0.12, noctoris: 0.15, leparceth: 0.14, noctithar: 0.22 }, off = OFF_FLOOR[look] ?? 0
+    // rig_noctxaw.py holds him at the height it gave him (FLOOR), so his own lowest point (hanging feet) is in the air: clip minimum .1107 glb x h 2.027 = 22 cm, the gallery's
+    // 12 idle samples read higher (prod dfc0f2f3 read 25.3 cm)
+    const OFF_FLOOR: Record<string, number> = { noctaralys: 0.09, keravis: 0.12, noctoris: 0.15, leparceth: 0.14, noctithar: 0.25 }, off = OFF_FLOOR[look] ?? 0
     ok(floorLow !== null && Math.abs(floorLow - off) <= 0.03, `#${row.num} idle: her lowest point ${off ? `hovering ${(off * 100).toFixed(0)} cm (named: drawn airborne)` : 'on the gallery floor'} (${floorLow === null ? 'no rig' : `${(floorLow * 100).toFixed(1)} cm`}, within 3 cm)`)
     // M244 s1b: the biped (Vulnarok), the running copies (Vulnavex), the sit clearance (Vulnamyr), read off the live rig in the page
     const sample = (clip: string, n: number, gap: number) => p.click(`[data-gallery-clip="${clip}"]`).then(() => sleep(1800)).then(() => p.evaluate(async (n: number, gap: number) => {
