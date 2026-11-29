@@ -18,8 +18,8 @@ export const OPT = {
   // M300 s2 (Alex 11-29 'scarves universal', names SIGNED): ONE list of six shapes, every one offered to every keeper whatever
   // the Gender (no male / female split anywhere: the creator row is static, a Gender pick never touches scarfStyle). A saved
   // index is the shape worn, so nobody's scarf moves. Index 2 is a NEW shape since s2 (the neckerchief, keeper-bodies.ts);
-  // its label stays 'Left Flap' until lark names it.
-  scarfStyle: ['Right Flap', 'Long Tail', 'Left Flap', 'Round Knot', 'Half Tail', 'Twin Tails'],
+  // its label is 'Front Point' (SIGNED by Alex 11-29, replaces 'Left Flap': CANON/game/shimmer-lines-character-creator-m300.md).
+  scarfStyle: ['Right Flap', 'Long Tail', 'Front Point', 'Round Knot', 'Half Tail', 'Twin Tails'],
   // M216 s2b: the sheet's five belts; every belt carries a seed pouch (her / his right hip) + a tool loop (left hip)
   belt: ['Level buckle', 'Ring buckle', 'Tied end', 'Sagging', 'Sagging two-strap'],
   skin: SKIN,

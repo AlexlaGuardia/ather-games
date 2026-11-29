@@ -55,7 +55,7 @@ ok(JSON.stringify(CREATOR_ROWS.map(r => r.id)) === JSON.stringify(rows), '1. ...
 const labels = await p.evaluate(() => [...document.querySelectorAll('[data-creator-row]')].map(e => (e.firstElementChild as HTMLElement).innerText.trim()))
 ok(JSON.stringify(labels.map(l => l.toLowerCase())) === JSON.stringify(LABELS.map(l => l.toLowerCase())), `1. labels ${labels.join(', ')}`)
 const scarfNames = await p.evaluate(() => [...document.querySelectorAll('[data-creator-row="scarf"] > div:not([data-creator-colour]) > [data-opt]')].map(e => (e.textContent ?? '').trim()))
-ok(JSON.stringify(scarfNames) === JSON.stringify(['Right Flap', 'Long Tail', 'Left Flap', 'Round Knot', 'Half Tail', 'Twin Tails']), `1. scarf names (${scarfNames.join(' / ')})`)
+ok(JSON.stringify(scarfNames) === JSON.stringify(['Right Flap', 'Long Tail', 'Front Point', 'Round Knot', 'Half Tail', 'Twin Tails']), `1. scarf names (${scarfNames.join(' / ')})`)
 const colours = await p.evaluate(() => [...document.querySelectorAll('[data-creator-colour]')].map(e => e.getAttribute('data-creator-colour')))
 ok(JSON.stringify(colours) === JSON.stringify(['hair', 'scarf', 'skin', 'topColor', 'accent']), `1. colours stay: hair + scarf on their rows, then skin, body, hands and feet (${colours})`)
 const text = await p.evaluate(() => (document.querySelector('[data-panel="keeper-creator"]') as HTMLElement).innerText)

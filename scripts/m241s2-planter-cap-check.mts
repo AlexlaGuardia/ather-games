@@ -1,7 +1,7 @@
 // BETA M241 s2 (assets-M241s2, 11-29): the Planter Box takes a sapling OR ANY FRUIT, the cap is 10 / 20 / 30 by plot stage (the spirit
 // bed not counted), and the SIGNED lines are on screen. A FRESH keeper (seeded bag, no owner key); 390 x 844 by touch, or --desk.
 //   A. a seeded garden stands 9 Planter Boxes (stage 0 cap 10); the empty box says exactly 'A sapling or fruit would grow here.'
-//      and 'Planter Boxes 9 / 10'; it offers a Sunfruit (not a Moonberry), planting it grows a Sunfruit bush; aged -> Pick berries
+//      and 'Planter Boxes 9 / 10'; it offers a Sunfruit (not a Moonberry), planting it reads 'Sunfruit · growing'; aged -> 'Sunfruit · ready to pick' + 'Pick' (M241 s3 SIGNED fruit-neutral: no bush / berries)
 //      gives Sunfruit (+2); a sapling goes into a second box.
 //   B. the 10th box sets (10 / 10); the 11th is refused with the cap line; a Spirit Bed still sets beside the full cap.
 //   C. Pick up a planted box: 'What grows in it goes with it.'
@@ -108,13 +108,17 @@ ok(await p.evaluate(() => [...document.querySelectorAll('[data-sapling-box="pick
 await shot('a-1-offers')
 await tap('[data-act="plant-sapling"][data-sapling="sunfruit"] button'); await sleep(900)
 const c1 = await card()
-ok(c1.box === 'bush' && c1.sap === 'sunfruit' && c1.stage === 0 && /Sunfruit bush/.test(c1.text), `A Sunfruit planted: a young bush ("${c1.text}")`)
+ok(c1.box === 'bush' && c1.sap === 'sunfruit' && c1.stage === 0 && c1.text.includes('Sunfruit · growing') && !/bush|berr/i.test(c1.text), `A Sunfruit planted: reads "Sunfruit · growing", no bush / berries ("${c1.text}")`)
 await shot('a-2-planted'); await closeCard()
 await p.evaluate(() => (window as any).__boxes.age(4 * 64 * 60 * 1000)); await sleep(1500)
 await openBox(BOX.x, BOX.z)
+const c1r = await card()
+ok(c1r.ripe === '1' && c1r.text.includes('Sunfruit · ready to pick') && !/bush|berr/i.test(c1r.text), `A aged: reads "Sunfruit · ready to pick" ("${c1r.text}")`)
+ok(await p.evaluate(() => document.querySelector('[data-act="pick-bush"] button')?.textContent?.trim() === 'Pick'), 'A the button reads exactly "Pick"')
 const m0 = await bagN('sunfruit')
 await tap('[data-act="pick-bush"] button'); await sleep(900)
-ok((await bagN('sunfruit')) === m0 + 2, `A Pick berries gives Sunfruit: ${m0} -> ${await bagN('sunfruit')}`)
+ok((await bagN('sunfruit')) === m0 + 2, `A Pick gives Sunfruit: ${m0} -> ${await bagN('sunfruit')}`)
+{ const c1p = await card(); ok(c1p.text.includes('Sunfruit · growing') && !/bush|berr/i.test(c1p.text), `A after the pick it regrows: "Sunfruit · growing" ("${c1p.text}")`) }
 await shot('a-3-picked')
 
 // ── B: the cap ──

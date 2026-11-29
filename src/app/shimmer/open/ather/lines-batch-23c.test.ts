@@ -3,7 +3,7 @@
 // planter HUD (M106), C Gleaner's barter panel (M112). The alts must not ship.
 // Needs /root/athernyx; elsewhere it says SKIP.   npx tsx src/app/shimmer/open/ather/lines-batch-23c.test.ts
 import { existsSync, readFileSync } from 'node:fs'
-import { BLOOMED_SPIRIT_LINE, planterBoxHint } from './planter-lines'
+import { BLOOMED_SPIRIT_LINE, planterBoxHint, PLANTER_UI } from './planter-lines'
 import { WARES, BURR_LABEL, type WareKey } from './burrfolk'
 import { itemDef } from '../shared/inventory'
 
@@ -66,6 +66,35 @@ for (const [k, built] of Object.entries(aKept)) {
   const m = A2.get(k)?.main ?? ''
   ok(!!m && m.replace(/<Sapling> · /, '').replace('N of 4', 'N').toLowerCase() === built.replace('${s + 1} of ${SAPLING_STAGES}', 'N').toLowerCase(), `A "${k}": canon "${m}" matches the built form "${built}"`)
   ok(src.includes(built), `A "${k}": "${built}" in the build`)
+}
+
+// ── Amendment 11-29 (2): PLANTER_UI, STRICT vs canon (fruit-neutral; Alex signed, M241 s3) ──
+{
+  const a = doc.indexOf('## Amendment 11-29 (2)'), s = a < 0 ? '' : doc.slice(a)
+  ok(a >= 0 && /SIGNED 2026-11-29 by Alex/.test(s.split('\n|')[0]), 'Amendment 11-29 (2) is SIGNED')
+  const clean = (c: string) => c.replace(/\*\([^)]*\)\*/g, '').replace(/`/g, '').trim()
+  const U = new Map<string, string>()
+  for (const l of s.split('\n')) {
+    const c = l.split('|').slice(1, -1).map(x => x.trim())
+    if (c.length !== 3 || c[0] === 'key' || /^-+$/.test(c[0])) continue
+    U.set(c[0], /^\*\(kept\)\*$/.test(c[2]) ? clean(c[1]) : clean(c[2]))
+  }
+  ok(U.size === 5, `amendment (2) rows ${U.size}/5`)
+  ok(PLANTER_UI.count(7, 10) === U.get('count readout')!.replace(/\bn\b/, '7').replace(/\bcap\b/, '10'), `count: "${PLANTER_UI.count(7, 10)}" vs canon "${U.get('count readout')}"`)
+  ok(PLANTER_UI.capped(10) === U.get('cap reached')!.replace('<cap>', '10'), `capped: "${PLANTER_UI.capped(10)}" vs canon "${U.get('cap reached')}"`)
+  ok(PLANTER_UI.fruitGrowing('Sunfruit') === U.get('fruit growing')!.replace('<Fruit>', 'Sunfruit'), `fruit growing: "${PLANTER_UI.fruitGrowing('Sunfruit')}" vs canon "${U.get('fruit growing')}"`)
+  ok(PLANTER_UI.fruitReady('Sunfruit') === U.get('fruit ready')!.replace('<Fruit>', 'Sunfruit'), `fruit ready: "${PLANTER_UI.fruitReady('Sunfruit')}" vs canon "${U.get('fruit ready')}"`)
+  ok(PLANTER_UI.pick === U.get('pick prompt'), `pick: "${PLANTER_UI.pick}" vs canon "${U.get('pick prompt')}"`)
+  const lines = readFileSync(new URL('./planter-lines.ts', import.meta.url), 'utf8')
+  ok(!/PLANTER_UI[\s\S]*?TODO @lark[\s\S]*?\} as const/.test(lines.slice(lines.indexOf('export const PLANTER_UI'), lines.indexOf('export const BED_UI'))), 'PLANTER_UI carries no TODO @lark')
+  // no 'bush' / 'berries' in any player-facing planter text: every PLANTER_UI line, and the view's JSX text + string literals
+  const said = [PLANTER_UI.count(1, 2), PLANTER_UI.capped(2), PLANTER_UI.fruitGrowing('X'), PLANTER_UI.fruitReady('X'), PLANTER_UI.pick]
+  ok(said.every(t => !/bush|berr/i.test(t)), 'PLANTER_UI never says bush / berries')
+  const view = readFileSync(new URL('./planter-box-view.tsx', import.meta.url), 'utf8').replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, '')
+  const texts = [...view.matchAll(/[>}]([^<>{}]+)[<{]/g), ...view.matchAll(/'([^'\n]*)'|`([^`\n]*)`/g)].map(m => m[1] ?? m[2] ?? '').filter(t => /[a-z]/i.test(t))
+  const bad = texts.filter(t => /\b(bush|berries)\b/i.test(t) && !/^[a-z-]+$/.test(t))
+  ok(bad.length === 0, `planter-box-view: no bush / berries in player text (${bad.join(' | ')})`)
+  ok(/PLANTER_UI\.fruitGrowing\(/.test(view) && /PLANTER_UI\.fruitReady\(/.test(view) && />\{PLANTER_UI\.pick\}</.test(view), 'the view renders the signed fruit readouts + Pick')
 }
 
 // ── no alt ships ──

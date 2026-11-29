@@ -52,15 +52,20 @@ for (const [n, src] of [['creator', creator], ['bench', bench]] as const) {
   ok(!/\bROWS\.(filter|map)\(/.test(src.replace(/CREATOR_ROWS/g, '')) && !/OPT\.(head|face|brows|ears|torso)\b/.test(src), `${n}: still renders a removed row (ROWS / head / face / brows / ears / torso)`)
 }
 
-// 10. scarf shape names = lark's M300 draft (unsigned, placeholder replacement), read from the canon file; labels only, index unchanged
+// 10. scarf shape names = the SIGNED M300 table, read from the canon file, with its 11-29 rename applied (scarf-2 is the neckerchief:
+//     'Front Point' replaces 'Left Flap', Alex signed); labels only, index unchanged
 {
   const canon = '/root/athernyx/CANON/game/shimmer-lines-character-creator-m300.md'
   let txt = ''; try { txt = readFileSync(canon, 'utf8') } catch {}
   if (txt) {
     const names = [...txt.matchAll(/^\| scarf-(\d) \([^)]*\) \| ([^|]+?) \|/gm)].map(m => m[2])
-    ok(names.length === 6 && JSON.stringify(OPT.scarfStyle) === JSON.stringify(names), `scarf names: not the canon file's six (${OPT.scarfStyle} vs ${names})`)
+    const ren = txt.match(/SIGNED name by Alex: ([A-Z][A-Za-z ]+?)\*\* \(replaces ([A-Z][A-Za-z ]+?)\)/)
+    ok(!!ren && ren[1] === 'Front Point' && ren[2] === 'Left Flap', `scarf rename: the canon file's signed rename not found (${ren?.slice(1)})`)
+    const signed = names.map(x => ren && x === ren[2] ? ren[1] : x)
+    ok(names.length === 6 && JSON.stringify(OPT.scarfStyle) === JSON.stringify(signed), `scarf names: not the canon file's six (${OPT.scarfStyle} vs ${signed})`)
   }
-  ok(JSON.stringify(OPT.scarfStyle) === JSON.stringify(['Right Flap', 'Long Tail', 'Left Flap', 'Round Knot', 'Half Tail', 'Twin Tails']), 'scarf names: not Right Flap, Long Tail, Left Flap, Round Knot, Half Tail, Twin Tails')
+  ok(JSON.stringify(OPT.scarfStyle) === JSON.stringify(['Right Flap', 'Long Tail', 'Front Point', 'Round Knot', 'Half Tail', 'Twin Tails']), 'scarf names: not Right Flap, Long Tail, Front Point, Round Knot, Half Tail, Twin Tails')
+  ok(!(OPT.scarfStyle as readonly string[]).includes('Left Flap'), 'scarf names: the retired Left Flap is still offered')
   ok(CREATOR_ROWS.find(r => r.id === 'scarf')!.opts === OPT.scarfStyle && !OPT.scarfStyle.some(n => /male/i.test(n)), 'scarf names: the creator row uses them, no A male placeholder left')
 }
 

@@ -8,7 +8,8 @@ import { getInv, setInv, useInv } from '../shared/bag'
 import { itemDef } from '../shared/inventory'
 import { hudSay } from '../shared/hud-say'
 import type { BankStore } from './spirit-panels'
-import { loadBoxes, saveBoxes, plantBox, settleBox, saplingsOnPlot, takeSapling, stageOf, SAPLING_STAGES, isBush, ripe, ripeAt, pickBox, boxTag, expOf, PLANTER_BOX, type Boxes } from './planter-box'
+import { PLANTER_UI } from './planter-lines'
+import { loadBoxes, saveBoxes, plantBox, settleBox, saplingsOnPlot, takeSapling, stageOf, SAPLING_STAGES, isBush, ripe, pickBox, boxTag, expOf, PLANTER_BOX, type Boxes } from './planter-box'
 import { give } from '../shared/inventory'
 
 // ── the store (one per garden) ──────────────────────────────────────────────────────────────────────────────────────
@@ -68,17 +69,17 @@ export function SaplingBoxSection({ pieceId, bank }: { pieceId: string; bank: Ba
   if (plantd) {
     const s = stageOf(plantd, now), grown = s >= SAPLING_STAGES - 1
     if (isBush(plantd)) {   // M241: the moonberry bush: pick when it bears, then it regrows
-      const on = ripe(plantd, now), next = ripeAt(plantd, now)
+      const on = ripe(plantd, now)
       const doPick = () => {
         const r = pickBox(getBoxes(), pieceId, Date.now()); if (!r) return
         const g = give(getInv(), r.give.id, r.give.n); if (g.left >= r.give.n) { hudSay('Your bag is full.', 'info', 3); return }   // SIGNED: batch 11-23b (bag-full wording)
         setInv(g.inv); setBoxes(r.boxes); hudSay(`+${r.give.n - g.left} ${itemDef(r.give.id).name}`, 'item', 3)
       }
-      // plain functional labels (the bush readout + 'Pick berries'; listed for @lark in the M241 s2 report)
+      // SIGNED readouts: batch 11-23c Amendment 11-29 (2) (fruit-neutral; the regrow wait reads 'growing' too, no new words)
       return <div data-sapling-box="bush" data-sapling={plantd.sapling} data-stage={s} data-ripe={on ? 1 : 0} data-exp={expOf(plantd)} data-locked={plantd.sapling} style={{ display: 'grid', gap: 8, fontSize: 12.5, color: H.ink, fontWeight: 600 }}>
         <div data-box-tag>{boxTag(plantd, itemDef(plantd.sapling).name)}</div>
-        <div>{itemDef(plantd.sapling).name} bush · {!grown ? `growing, stage ${s + 1} of ${SAPLING_STAGES}` : on ? 'berries ready' : `berries in ${Math.max(1, Math.ceil(((next ?? now) - now) / 60000))} min`}</div>
-        {on && <span data-act="pick-bush"><HearthButton small onClick={doPick}>Pick berries</HearthButton></span>}
+        <div data-fruit-readout>{on ? PLANTER_UI.fruitReady(itemDef(plantd.sapling).name) : PLANTER_UI.fruitGrowing(itemDef(plantd.sapling).name)}</div>
+        {on && <span data-act="pick-bush"><HearthButton small onClick={doPick}>{PLANTER_UI.pick}</HearthButton></span>}
       </div>
     }
     // SIGNED readouts: batch 11-23c A (growing / fully grown)

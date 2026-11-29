@@ -70,7 +70,7 @@ try {
   const opts = async (k: string) => p.$$eval(`[data-pick^="${k}-"]`, es => es.map(e => (e.textContent ?? '').trim()))
   const genders = await opts('gender'), scarves = (await opts('scarf')).slice(0, 6), belts = await opts('belt')   // scarf-<i> also names the colour swatches after the 6 shape chips
   ok(genders.length === 2 && scarves.length === 6 && belts.length === 5, `pickers: Gender ${genders.length} / Scarf ${scarves.length} / Belt ${belts.length} (${genders.join(' / ')} | ${belts.join(' / ')})`)
-  ok(JSON.stringify(scarves) === JSON.stringify(['Right Flap', 'Long Tail', 'Left Flap', 'Round Knot', 'Half Tail', 'Twin Tails']), `pickers: scarf names (${scarves.join(' / ')})`)
+  ok(JSON.stringify(scarves) === JSON.stringify(['Right Flap', 'Long Tail', 'Front Point', 'Round Knot', 'Half Tail', 'Twin Tails']), `pickers: scarf names (${scarves.join(' / ')})`)
   for (const k of ['belt', 'beltY']) ok(await dialVal(k) !== null, `slider ${k} on the bench`)
   // the canvas runs taller than an 820 viewport: shots need the whole canvas on screen (a clip past the viewport comes out black)
   await p.setViewport({ width: 1280, height: 1400 }); await sleep(800)

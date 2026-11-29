@@ -42,7 +42,7 @@ export const SCARF_STYLES: readonly ScarfStyle[] = [
   { tag: 'long-tail', wrap: 'thin', knot: 1, tails: [{ kind: 'tail', from: 'knot' }, { kind: 'long', from: 'back' }] },
   // M300 s2 (Alex 11-29: the old scarf-2 was scarf-0 mirrored): a NECKERCHIEF, a thin band with a triangle point down the
   // chest and the knot tied BEHIND the neck. The one shape whose front reads as a V and whose knot is not on a side, so it
-  // can't be confused with any side-knot wrap from the front or the back. Label stays 'Left Flap' (signed) until lark names it.
+  // can't be confused with any side-knot wrap from the front or the back. Label 'Front Point' (SIGNED, Alex 11-29).
   { tag: 'neckerchief', wrap: 'thin', knot: 'back', bib: 'point', tails: [{ kind: 'stub', from: 'knot' }, { kind: 'stub', from: 'knot' }] },
   { tag: 'round-knot', wrap: 'cowl', knot: 0, tails: [{ kind: 'tail', from: 'back' }, { kind: 'long', from: 'back' }] },
   { tag: 'half-tail', wrap: 'cowl', knot: 1, tails: [{ kind: 'stub', from: 'knot' }] },
