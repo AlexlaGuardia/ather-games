@@ -61,6 +61,23 @@ try {
   console.log(`   Play: ${r.s.length} samples over ${T.toFixed(1)} s, ${sw.length} in the swim section`)
   ok(sw.length >= 5 && worst >= 0.2, `1. Play: she swims IN the swim section's pool, never in the ground (${sw.length} swim samples; lowest ${worst.toFixed(2)} m over the floor she runs on)`)
   ok((r.swimWater ?? 0) > 20, `1b. Play draws the swim section's own pool (${r.swimWater} wet cells; painted pools ${r.painted})`)
+  // 1c. the Water brush's level box takes what you type (Alex 11-29: "check the water level on the dash maps"): type a level, the
+  //     cursor tag says it, one click paints the cells AT it (the layer's water.dash dm), for a level over the sand and one under it
+  await o.click('[data-testid="brush-water"]'); await sleep(300)
+  const cv = (await (await o.$('[data-testid="terrain-canvas"]'))!.boundingBox())!
+  const lv: string[] = []
+  for (const want of ['2.5', '-1.5']) {
+    const inp = await o.$('[data-testid="water-level"] input')
+    await inp!.click({ clickCount: 3 }); await o.keyboard.press('Backspace'); await o.keyboard.type(want); await sleep(300)
+    const shown = await o.$eval('[data-testid="water-level"] input', (e: any) => e.value)
+    await o.mouse.move(cv.x + cv.width / 2, cv.y + cv.height / 2); await o.mouse.move(cv.x + cv.width / 2 + 2, cv.y + cv.height / 2 + 2); await sleep(300)
+    const tag = await o.$eval('[data-testid="water-level-tag"]', e => e.textContent ?? '').catch(() => '')
+    await o.mouse.down(); await sleep(150); await o.mouse.up(); await sleep(500)
+    const vals = Object.values(((await o.evaluate(() => (window as W).__terrain?.layer?.())) as any)?.water?.dash ?? {}) as number[]
+    const dm = Math.round(Number(want) * 10)
+    lv.push(`${want}: box '${shown}', tag '${tag}', cells at it ${vals.filter(v => v === dm).length}`)
+    ok(shown === want && tag.includes(`water ${Number(want).toFixed(1)} m`) && vals.some(v => v === dm), `1c. the Water level box takes ${want} m (box '${shown}'; tag '${tag}'; ${vals.filter(v => v === dm).length} painted cells at ${dm} dm)`)
+  }
   // 2. Fly
   await o.click('[data-testid="view-fly"]'); await sleep(4000)
   const fly = await o.evaluate(() => ({ swim: (window as W).__builderFly?.dashSwim?.() ?? 0, painted: (window as W).__builderFly?.dashWater?.() ?? 0 })) as any
