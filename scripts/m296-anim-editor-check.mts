@@ -46,11 +46,14 @@ const setInput = (sel: string, v: string) => P.evaluate((sel: string, v: string)
   const el = document.querySelector(sel) as HTMLInputElement | null; if (!el) return false
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); return true
 }, sel, v)
-const tap = (sel: string) => P.click(sel).catch(e => ok(false, `tap ${sel}: ${e}`))
+// ⚠ DOM clicks, never P.click / P.mouse: on the box's headless swiftshader a puppeteer click (it scrolls the page) stopped EVERY
+// requestAnimationFrame on the page for good (plain rAF counter froze, visibilityState stayed 'visible'): the automation layer
+// stops the subject. A real browser keeps drawing.
+const tap = (sel: string) => P.evaluate((sel: string) => { const e = document.querySelector(sel) as HTMLElement | null; e?.click(); return !!e }, sel).then(f => { if (!f) ok(false, `tap ${sel}: missing`) })
 const shot = (n: string) => shots ? P.screenshot({ path: `${shots}/${n}.png` }) : Promise.resolve()
 const waitFor = async (f: () => Promise<boolean>, ms = 60000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await f().catch(() => false)) return true; await sleep(500) } return false }
 const openEditor = async () => {
-  await P.goto(`${url}/shimmer/dev?mode=anim`, { waitUntil: 'domcontentloaded', timeout: 90000 }).catch(() => {})
+  await P.goto(`${url}/shimmer/dev/anim`, { waitUntil: 'domcontentloaded', timeout: 90000 }).catch(() => {})
   await dismissStartCard(P).catch(() => {})
   return waitFor(async () => !!(await st())?.ready && (await st())!.rigs > 0, 90000)
 }
@@ -66,16 +69,17 @@ ok(s0.rig === 'keeper' && s0.clip === 'idle' && s0.playing, `keeper / idle playi
 await shot('a-keeper-390')
 
 // ── B: transport ──
-await tap('[data-pick=clip]'); await P.select('[data-pick=clip]', 'walk'); await sleep(300)
+// rates on idle (3.2 s: a 1 s sample never wraps), the pose tests on walk
 let a = (await st())!.u; await sleep(1000); let b = (await st())!.u
 const adv1 = ((b - a) + 1) % 1
-ok((await st())!.clip === 'walk' && adv1 > 0.02, `walk plays at 1x (u ${a.toFixed(3)} -> ${b.toFixed(3)})`)
+ok(adv1 > 0.1 && adv1 < 0.6, `idle plays at 1x (u ${a.toFixed(3)} -> ${b.toFixed(3)})`)
 await tap('[data-rate="0.25"]'); await sleep(200)
 ok((await st())!.rate === 0.25, '0.25x set')
 a = (await st())!.u; await sleep(1000); b = (await st())!.u
 const adv25 = ((b - a) + 1) % 1
 ok(adv25 > 0.005 && adv25 < adv1 * 0.6, `0.25x plays slower (${adv25.toFixed(3)} vs ${adv1.toFixed(3)} per s)`)
-await tap('[data-rate="1"]'); await tap('[data-act=play]'); await sleep(200)
+await tap('[data-rate="1"]'); await P.select('[data-pick=clip]', 'walk'); await sleep(300)
+ok((await st())!.clip === 'walk', 'walk opened'); await tap('[data-act=play]'); await sleep(200)
 a = (await st())!.u; await sleep(800); b = (await st())!.u
 ok(!(await st())!.playing && a === b, `pause holds (${a.toFixed(3)})`)
 await setInput('[data-knob=scrub]', '0.6'); await sleep(300)
@@ -86,7 +90,6 @@ const loop0 = (await st())!.loop; await tap('[data-act=loop]'); await sleep(200)
 ok((await st())!.loop === !loop0, `loop toggles (${loop0} -> ${!loop0})`); await tap('[data-act=loop]'); await sleep(200)
 
 // ── C: keys on the Keeper (never saved) ──
-await P.evaluate(() => (document.querySelector('[data-track="hand-r"]') as HTMLElement)?.scrollIntoView())
 await seek(0.3); await sleep(300)
 const before = (await st())!.data.tracks['hand-r'].length, y0 = (await limb('hand-r'))![1]
 await setInput('[data-chan=p1]', '0.4'); await sleep(400)
@@ -98,11 +101,15 @@ ok(y1 - y0 > 0.1, `the key moves the hand (y ${y0.toFixed(3)} -> ${y1.toFixed(3)
 ok(s.dirty, 'marked unsaved')
 // drag that key to ~0.15 of the row
 const ki = s.data.tracks['hand-r'].findIndex(x => Math.abs(x.t - 0.3) < 0.005)
-const dia = await P.$(`[data-key="hand-r:${ki}"]`), row = await P.$('[data-track="hand-r"] > div')
-await P.evaluate(() => (document.querySelector('[data-track="hand-r"]') as HTMLElement)?.scrollIntoView({ block: 'center' })); await sleep(300)
-const db = await dia!.boundingBox(), rb = await row!.boundingBox()
-await P.mouse.move(db!.x + db!.width / 2, db!.y + db!.height / 2); await P.mouse.down()
-await P.mouse.move(rb!.x + rb!.width * 0.15, db!.y + db!.height / 2, { steps: 6 }); await P.mouse.up(); await sleep(400)
+await P.evaluate((ki: number) => {
+  const d = document.querySelector(`[data-key="hand-r:${ki}"]`) as HTMLElement, row = document.querySelector('[data-track="hand-r"] > div') as HTMLElement
+  const db = d.getBoundingClientRect(), rb = row.getBoundingClientRect(), y = db.top + db.height / 2
+  d.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: db.left + db.width / 2, clientY: y, pointerId: 1 }))
+  for (const f of [0.25, 0.2, 0.15]) window.dispatchEvent(new PointerEvent('pointermove', { clientX: rb.left + rb.width * f, clientY: y, pointerId: 1 }))
+  window.dispatchEvent(new PointerEvent('pointerup', { clientX: rb.left + rb.width * 0.15, clientY: y, pointerId: 1 }))
+  return [db.left, db.width, rb.left, rb.width, window.scrollY].map(v => Math.round(v))
+}, ki)
+await sleep(400)
 s = (await st())!
 const moved = s.data.tracks['hand-r'].find(x => x.p?.[1] === 0.4)
 ok(!!moved && Math.abs(moved.t - 0.15) < 0.03 && !s.data.tracks['hand-r'].some(x => Math.abs(x.t - 0.3) < 0.005 && x.p?.[1] === 0.4), `dragged key moved 0.30 -> ${moved?.t}`)
@@ -123,6 +130,7 @@ const pb = async () => { const ns = await P.evaluate(() => { const o: string[] =
 const bones = await pb()
 // some bone moves while the glb clip plays (sample several)
 const samp = async () => Promise.all(bones.slice(0, 40).map(n => limb(n)))
+{ const g0 = (await frames()).frames; await sleep(800); const g1 = (await frames()).frames; ok(g1 > g0 + 2, `still drawing (frames ${g0}->${g1})`) }
 const A0 = await samp(); await sleep(700); const A1 = await samp()
 const maxMove = Math.max(0, ...A0.map((v, i) => v && A1[i] ? Math.hypot(v[0] - A1[i]![0], v[1] - A1[i]![1], v[2] - A1[i]![2]) : 0))
 ok(maxMove > 0.002, `the spirit's own clip plays (a bone moved ${maxMove.toFixed(4)} m)`)
@@ -141,7 +149,7 @@ ok(await waitFor(async () => { const x = await st(); return !!x && x.rig === SPI
 
 // ── E: 1280 = side by side ──
 await P.setViewport({ width: 1280, height: 860 }); await sleep(1500)
-ok(!(await frames()).stacked, 'side by side at 1280 (editor area over STACK_BELOW)')
+ok(!(await frames()).stacked, 'side by side at 1280')
 await shot('e-1280')
 } catch (e) { ok(false, `threw: ${e}`) }
 finally {

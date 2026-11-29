@@ -26,7 +26,8 @@ const ManaEditor = dynamic(() => import('./editors/ManaEditor'))            // e
 const TerrainEditor = dynamic(() => import('./editors/TerrainEditor'))   // BETA M62: sculpt the real Wilds
 const SpiritGallery = dynamic(() => import('./editors/SpiritGallery'), { ssr: false })   // BETA M213: every spirit model on a dial
 const FairDev = dynamic(() => import('./editors/FairDev'), { ssr: false })               // BETA M243: the three Fair events, no prize
-const AnimEditor = dynamic(() => import('./editors/anim/AnimEditor'), { ssr: false })   // BETA M296: the animation editor (keys, two synced panels)
+// BETA M296: the animation editor is its own full-screen page (/shimmer/dev/anim); ?mode=anim and the Animate tab hop there
+const AnimEditor = () => { useEffect(() => { window.location.replace('/shimmer/dev/anim') }, []); return null }
 
 type EditorMode = 'index' | 'items' | 'farming' | 'alchemy' | 'evolution' | 'resources' | 'tools' | 'skills' | 'moves' | 'daycycle' | 'mana' | 'terrain' | 'spirits' | 'fair' | 'anim'
 

@@ -72,7 +72,7 @@ function GlbRig({ url, clock, clip, fp, onInfo }: { url: string; clock: React.Re
     const box = new THREE.Box3().setFromObject(obj), size = box.getSize(new THREE.Vector3())
     const scale = size.y > 0 ? 1.1 / size.y : 1
     const mixer = new THREE.AnimationMixer(obj), actions: Record<string, THREE.AnimationAction> = {}
-    for (const a of gltf.animations) { const act = mixer.clipAction(a); act.play(); act.enabled = false; actions[a.name] = act }
+    for (const a of gltf.animations) actions[a.name] = mixer.clipAction(a)
     return { obj, mixer, actions, bones, scale }
   }, [gltf])
   useEffect(() => {
@@ -83,11 +83,14 @@ function GlbRig({ url, clock, clip, fp, onInfo }: { url: string; clock: React.Re
     return () => { SCENE.root = null; SCENE.ready = false; mixer.stopAllAction() }
   }, [gltf, obj, bones, mixer, scale, fp, onInfo])
   const tp = useRef({ p: [0, 0, 0] as V3, r: [0, 0, 0] as V3, s: 1 })
+  const playing = useRef<string | undefined>(undefined)
   useFrame(() => {
     const c = clip.current, u = clipU(c, clock.current.t)
     for (const b of bones) { b.quaternion.copy(b.userData.restQ); b.position.copy(b.userData.restP) }
-    for (const [n, a] of Object.entries(actions)) { a.enabled = n === c.base; if (a.enabled) { a.setEffectiveWeight(1); a.time = u * a.getClip().duration } }
-    mixer.update(0)
+    // the glb clip at the playhead: setTime runs the mixer forward from 0 (an update(0) applies nothing: three skips a zero step)
+    if (playing.current !== c.base) { mixer.stopAllAction(); actions[c.base ?? '']?.play(); playing.current = c.base }
+    const base = actions[c.base ?? '']
+    if (base) mixer.setTime(Math.min(u, 0.9999) * base.getClip().duration)
     for (const [name, keys] of Object.entries(c.tracks)) {
       const b = obj.getObjectByName(name); if (!b) continue
       const p = sampleTrack(keys, u, tp.current)
@@ -179,6 +182,7 @@ export default function AnimEditor() {
     (window as unknown as { __anim?: unknown }).__anim = {
       state: () => ({ rig, clip: clipName, key: clipKey(rig, clipName), u: clipU(clipRef.current, clock.current.t), playing: clock.current.playing, rate: clock.current.rate, loop: clipRef.current.loop, dirty, ready: SCENE.ready, data: clipRef.current, rigs: rigs.length, track }),
       limb: (name: string) => { const o = name === 'root' ? SCENE.root : SCENE.root?.getObjectByName(name); if (!o) return null; const v = o.getWorldPosition(new THREE.Vector3()); return [v.x, v.y, v.z] },
+      quat: (name: string) => { const o = SCENE.root?.getObjectByName(name); return o ? [...o.quaternion.toArray(), ...o.position.toArray()] : null },
       seek: (uu: number) => { clock.current.playing = false; clock.current.t = uu * clipRef.current.dur; tick() },
     }
   })

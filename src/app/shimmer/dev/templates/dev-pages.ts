@@ -161,6 +161,14 @@ export const DEV_PAGES: DevPage[] = [
     keywords: ['hands', 'gloves', 'first person', 'viewmodel', 'tune', 'run', 'jump', 'cast', 'pose'],
   },
   {
+    path: '/shimmer/dev/anim',
+    title: 'The Animation Editor',
+    blurb: 'Keyframe the Keeper or any spirit: timeline, pose sliders, first-person + orbit panels, save clips the game plays.',
+    group: 'glass',
+    era: 'live',
+    keywords: ['animation', 'animate', 'clip', 'keyframe', 'timeline', 'pose', 'keeper', 'spirit', 'rig'],
+  },
+  {
     path: '/shimmer/dev/sounds',
     title: 'Game sounds',
     blurb: 'Audition every game sound and vote yay or nay: only a yay plays in the game.',
