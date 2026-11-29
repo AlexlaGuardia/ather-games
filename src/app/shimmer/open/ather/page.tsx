@@ -94,7 +94,7 @@ import { ExchangeHallPanel } from './exchange-hall-panel'
 import { HALL_TALK } from './exchange-hall-lines'
 import { FoldMap, GregPanel, LANDING, type Dest } from './panels'
 import { gregTalk } from './greg-talk'
-import { tutStart, tutNode, grimoireGift, pedestalOwed, grimoireOwed, GRIMOIRE_AT, handGrimoire, seedPicked, SEEDS_REACT, type TutCursor } from './glade-greg-talk'   // M68 s2 (+ M123 s1 pedestalOwed; M282 s3 the seed bag)
+import { tutStart, tutNode, grimoireGift, pedestalOwed, grimoireOwed, GRIMOIRE_AT, handGrimoire, seedPicked, SEEDS_REACT, bedGiven, type TutCursor } from './glade-greg-talk'   // M68 s2 (+ M123 s1 pedestalOwed; M282 s3 the seed bag, s4 the spirit bed)
 import { drawSeedBag, type SeedSpot } from './seed-pick'   // M282 s3: Greg's seed bag
 import { SeedPickPanel } from './seed-pick-view'
 import { SEED_NAME } from './seed-items'
@@ -140,7 +140,8 @@ import { biomeGround } from './hollow-goop'   // M34: what a Hollow's sheen borr
 import { tourStops, giveGloveWord, TABLE_STOP, TABLE_KEEPER, GLOVE_GIVE, TOUR_NEXT, TOUR_SKIP, TOUR_DONE } from './greg-tour'
 import { GregModel } from '../shared/greg-model'
 import { getLoadout, setLoadout } from '../shared/loadout'
-import { TalkBubble, TalkChoices, type TalkNode } from '../shared/npc-talk'
+import { setTalkAt, clearTalkAt } from '../shared/npc-face'   // M282 s4: Greg faces the keeper while his box is on the HUD
+import { TalkBubble, TalkBox, TalkChoices, type TalkNode } from '../shared/npc-talk'   // M282 s4: + TalkBox (Greg's box on the HUD during the Dewbear turn)
 import { GregWildsMap } from './greg-wilds-map'   // M236: Greg's Wilds map
 import { gregMapCutscene, GREG_MAP_PANEL, GREG_MAP_CUTSCENE } from './greg-map-cutscene'   // M251 s3a: ...as a cutscene
 import { useCutscene } from '../shared/cutscene-overlay'
@@ -1763,6 +1764,11 @@ function AtherSliceGame() {
       },
       home: () => goHome(),   // M282 s2: the grimoire beat's last answer, "To my garden"
       pickSeed: () => setPanel({ kind: 'seedpick', bag: drawSeedBag() }),   // M282 s3: greg.seeds.2 answered: six Mana Seeds on the table
+      bed: () => {   // M282 s4: Greg's spirit bed (the spirit_planter piece, M124's bed) into the bag, once; a full bag refuses
+        const r = give(getInv(), 'spirit_planter', 1)
+        if (r.left) { hudSay(`Your bag is full. Make room for the ${FURNITURE.spirit_planter.name}.`, 'info'); return false }
+        setInv(r.inv); hudSay(`${FURNITURE.spirit_planter.name} · in your bag`, 'item'); setTut(bedGiven(tut)); return true
+      },
     })
     if (tut && foldC) return foldNode(tut, foldC, {
       grey: () => gardenRef.current.grey,
@@ -1926,6 +1932,9 @@ function AtherSliceGame() {
     const d = dewbearLook(youngNow.at, poseRef.current) ?? gardenCentre(gregSpot()), dy = gladeZoneGround(d.x, d.z)
     return Number.isFinite(dy) ? { x: d.x * 0.8 + gregHead.x * 0.2, y: (dy + 0.3) * 0.8 + gregHead.y * 0.2, z: d.z * 0.8 + gregHead.z * 0.2 } : null
   }, [dewOn, tutC?.i])   // eslint-disable-line react-hooks/exhaustive-deps
+  // M282 s4: his box moves to the HUD for these two lines (the 3D bubble would sit half off-screen); he still faces the keeper
+  const dewTalk = dewOn && !!talkNode
+  useEffect(() => { if (!dewTalk) return; const tok = setTalkAt(gregHead.x, gregHead.z); return () => clearTalkAt(tok) }, [dewTalk, gregHead.x, gregHead.z])
   // while the camera is on them they let the keeper be and wander their garden; the aim follows their biggest bunch (1 s, eased)
   useEffect(() => {
     if (!dewOn) return
@@ -2234,7 +2243,7 @@ function AtherSliceGame() {
         {folkTalk.node && folkTalk.bubbleAt && zone.kind !== 'plot' && <TalkBubble at={folkTalk.bubbleAt} name={folkTalk.name} line={folkTalk.node.line} scene={(folkTalk.node as { scene?: string }).scene} />}
         {zone.kind === 'plot' && tableVisit && !visitNow && (() => {   /* M61: your Greg never stands at a mate's table */ const g = TABLE_STOP.at, p = poseRef.current; return (
           <group position={[g.x, plotHeightAt(g.x, g.z), g.z]} rotation-y={Math.atan2(p.x - g.x, p.z - g.z)}><GregModel action={tourNode || talkNode ? 'talk' : 'idle'} /></group>) })()}
-        {(talkNode ?? tourNode) && (zone.kind === 'glade' || (tableVisit && !visitNow)) && <TalkBubble at={[gregHead.x, gregHead.y + 0.95, gregHead.z]} name="Gregory" line={(talkNode ?? tourNode)!.line} scene={(talkNode ?? tourNode)!.scene} />}
+        {(talkNode ?? tourNode) && !(talkNode && dewOn) && (zone.kind === 'glade' || (tableVisit && !visitNow)) && <TalkBubble at={[gregHead.x, gregHead.y + 0.95, gregHead.z]} name="Gregory" line={(talkNode ?? tourNode)!.line} scene={(talkNode ?? tourNode)!.scene} />}
         {zone.kind === 'plot' && fennelAt && <Fennel spot={fennelAt} y={plotHeightAt(fennelAt.x, fennelAt.z)} talking={!!fennelNode} />}
         {zone.kind === 'plot' && !visitNow && <IdleMoglins w={works} />}   {/* P1 11-23: recruits with no room wait by the planning table */}
         {spiritTalk.node && spiritTalk.head && zone.kind === 'plot' && <TalkBubble at={[spiritTalk.head.x, spiritTalk.head.y + 0.5, spiritTalk.head.z]} name={spiritTalk.name} line={spiritTalk.node.line} />}   {/* M109 s1 */}
@@ -2313,6 +2322,11 @@ function AtherSliceGame() {
           goal={errandToHold || runeHoldPulse(chain, fsOn) ? LANDING.id : undefined} flipPulse={flipPulse(chain, fsOn)} digGoal={runeHoldPulse(chain, fsOn) && !errandToHold} onFlip={() => setPanel(p => p?.kind === 'map' ? { ...p, view: p.view === 'ather' ? 'athernyx' : 'ather' } : p)} />
       )}
       {folkTalk.node && <TalkChoices node={folkTalk.node} phone={hudSize === 'phone'} />}
+      {/* M282 s4: while the camera is on the Dewbears (Spirits? .1-.2) Greg's head is off to the side, so his box sits on the HUD
+          above the answers (the cutscene's place, same TalkBox), always whole on screen; back over his head on .6 */}
+      {talkNode && dewOn && <div data-talk-hud style={{ position: 'absolute', left: 0, right: 0, bottom: hudSize === 'phone' ? 230 : 160, display: 'flex', justifyContent: 'center', pointerEvents: 'none', zIndex: 30 }}>
+        <div style={{ transform: 'translateY(50%)' }}><TalkBox name="Gregory" line={talkNode.line} scene={talkNode.scene} /></div>
+      </div>}
       {(talkNode ?? fennelNode ?? friendTalkNode ?? settlerTalkNode ?? gFennel.node ?? idleTalk.node ?? tourNode) && <TalkChoices node={(talkNode ?? fennelNode ?? friendTalkNode ?? settlerTalkNode ?? gFennel.node ?? idleTalk.node ?? tourNode)!} phone={hudSize === 'phone'} />}
       {spiritTalk.node && <TalkChoices node={spiritTalk.node} phone={hudSize === 'phone'} />}
       {spiritTalk.panel}

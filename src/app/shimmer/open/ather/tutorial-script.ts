@@ -79,6 +79,8 @@ const BEATS: Beat[] = [
   { n: 23.1, id: 'grimoire-talk', zone: 'glade', guide: { kind: 'none' }, away: { kind: 'bang', target: { at: 'greg' } }, camera: 'talk', done: t => t.gifts.includes('grimoire') },
   // M282 s3: Greg's seed bag (greg.seeds), run on from grimoire.4; owed only while it is half-heard (a keeper who walked off)
   { n: 23.15, id: 'seeds-talk', zone: 'glade', guide: { kind: 'none' }, away: { kind: 'bang', target: { at: 'greg' } }, camera: 'talk', done: t => t.bag !== 'owed' },
+  // M282 s4: Greg's spirit bed (greg.bed), run on from greg.seeds.react; owed to a live keeper whose seed bag is done until handed
+  { n: 23.17, id: 'bed-talk', zone: 'glade', guide: { kind: 'none' }, away: { kind: 'bang', target: { at: 'greg' } }, camera: 'talk', done: t => !(t.live && t.bag === 'done' && t.bed !== 'done') },
   { n: 23.2, id: 'grimoire', zone: 'any', guide: { kind: 'arrow', target: { at: 'slot', item: 'grimoire_pedestal' } }, camera: 'play', done: (t, c) => c.arrowDone || !t.gifts.includes('grimoire') },
   { n: 24, id: 'garden', zone: 'glade', guide: { kind: 'bang', target: { at: 'garden' } }, camera: 'play', done: t => t.folded && t.garden !== 'owed' },
 ]
@@ -142,6 +144,7 @@ export function seedTutAt(id: string): Tut | null {
   at(23, t => ({ ...t, folded: true, garden: 'owed' }))
   at(23.1, t => ({ ...t, gifts: [...t.gifts, 'grimoire'], bag: 'owed' }))   // M282 s2 (+ s3: grimoire.4 runs on into the seed bag)
   at(23.15, t => ({ ...t, bag: 'done' }))   // M282 s3
+  at(23.17, t => ({ ...t, bed: 'done' }))   // M282 s4
   t = { ...t, gifts: [...new Set(t.gifts)].filter(g => GIFTS.includes(g) || g === 'm70pack') }
   return t
 }

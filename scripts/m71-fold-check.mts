@@ -100,7 +100,8 @@ try {
     await p.screenshot({ path: `${out}/a-folded.png` })
     // M282 s2 (meaning moved): a newborn's done line chains into Greg's grimoire beat (greg.grimoire.1-4); "To my garden" is its last answer
     // M282 s3 (meaning moved): and on into Greg's seed bag: greg.seeds.2's "And then?" opens the pick panel; take the first seed
-    for (let k = 0; k < 10 && !(await opts()).includes(FOLD_TEXT.go); k++) {
+    // M282 s4: and on into Greg's spirit bed (greg.bed.1-2) before "To my garden": two more answers (room for 14)
+    for (let k = 0; k < 14 && !(await opts()).includes(FOLD_TEXT.go); k++) {
       if (await p.$('[data-panel="seed-pick"]')) { await p.evaluate(() => (document.querySelector('button[data-seed]') as HTMLButtonElement)?.click()); await sleep(400); await p.evaluate(() => (document.querySelector('[data-seed-confirm] button') as HTMLButtonElement)?.click()); await sleep(900); continue }
       await pick(ANSWERS.more); await sleep(800)
     }

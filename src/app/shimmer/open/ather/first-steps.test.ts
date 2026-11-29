@@ -79,7 +79,11 @@ const L = legacyTut(), L70: Tut = { ...L, m70: 'thanked' }
 ok(!firstStepsOn(L) && endFirstSteps(L70) === L70 && m70Quest(L70)?.title === 'quest.m70.after' && firstStepsEntries(L, w).length === 0, 'legacy: untouched')
 for (const o of [L, L70, { ...freshTut(), folded: true, m70: 'thanked' as const }, { ...freshTut(), heard: ['otto' as const] }]) ok(JSON.stringify(parseTut(JSON.parse(JSON.stringify(o)))) === JSON.stringify(o), 'a save without fs round-trips byte for byte')
 const pre = adoptTut({ v: 1, live: true, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: [...FRIENDS], gifts: [], b2: 'none' }, true)
-ok(!firstStepsOn(pre) && tutStart(pre) === null && m70Quest({ ...pre, m70: 'open' })?.title === 'quest.m70.title', 'a pre-M71 live save (its garden) is past it: no favour, Lamps Out as before')
+// M282 s2 (meaning moved, s4 decided): this save heard Spirits? before the grimoire was a gift (gifts []), and pedestalOwed never
+// offered it to a LIVE keeper, so it never got one. Its garden counts as folded, so the grimoire beat (then the seed bag and the
+// spirit bed) is owed ONCE: the one way it gets a grimoire (a pedestal it crafted counts, grimoireGift). Never the gate favour.
+ok(!firstStepsOn(pre) && tutStart(pre)?.b === 'grimoire' && m70Quest({ ...pre, m70: 'open' })?.title === 'quest.m70.title', 'a pre-M71 live save (its garden) is past First Steps: no favour, Lamps Out as before; owed the grimoire beat it never had')
+ok(tutStart({ ...pre, gifts: ['grimoire'], bag: 'done', bed: 'done' }) === null, 'a pre-M71 live save once handed the grimoire, bag and bed: Greg\'s own talk, no favour')
 ok(firstStep(adoptTut({ ...freshTut(), greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto'] }, true)) === 'tour', 'a mid-tutorial save continues')
 const O = (heard: string[], more: object = {}) => parseTut({ ...freshTut(), greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard, ...more })!
 const where = (u: Tut) => xs(u, 'glade')
