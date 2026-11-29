@@ -112,13 +112,19 @@ window.__THREE_DEVTOOLS__.addEventListener('observe', (e) => {
     near(x, z) {
       let best = null; const ms = meshes();
       for (const o of ms) { const p = o.geometry.attributes.position, e = o.matrixWorld.elements;
-        for (let i = 0; i < p.count; i++) { const X = p.getX(i), Y = p.getY(i), Z = p.getZ(i), wx = e[0] * X + e[4] * Y + e[8] * Z + e[12], wy = e[1] * X + e[5] * Y + e[9] * Z + e[13], wz = e[2] * X + e[6] * Y + e[10] * Z + e[14], d = Math.hypot(wx - x, wz - z); if (!best || d < best.d) best = { d, x: wx, y: wy, z: wz }; } }
+        for (let i = 0; i < p.count; i++) { const X = p.getX(i), Y = p.getY(i), Z = p.getZ(i), wx = e[0] * X + e[4] * Y + e[8] * Z + e[12], wy = e[1] * X + e[5] * Y + e[9] * Z + e[13], wz = e[2] * X + e[6] * Y + e[10] * Z + e[14], d = Math.hypot(wx - x, wz - z); if (!best || d < best.d) best = { d, x: wx, y: wy, z: wz, o }; } }
       if (!best) return { meshes: ms.length };
+      // 11-29 (world-checks): the WHOLE mesh that holds the nearest vertex: its bbox centre + radius (a Wilds tile's pond sheet is one
+      // disc; aiming at the 30 m cluster round the seed's nearest vertex aimed at its RIM)
+      { const p = best.o.geometry.attributes.position, e = best.o.matrixWorld.elements; let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+        for (let i = 0; i < p.count; i++) { const X = p.getX(i), Y = p.getY(i), Z = p.getZ(i), wx = e[0] * X + e[4] * Y + e[8] * Z + e[12], wz = e[2] * X + e[6] * Y + e[10] * Z + e[14]; x0 = Math.min(x0, wx); x1 = Math.max(x1, wx); z0 = Math.min(z0, wz); z1 = Math.max(z1, wz); }
+        best.mx = (x0 + x1) / 2; best.mz = (z0 + z1) / 2; best.mr = Math.hypot(x1 - x0, z1 - z0) / 2; best.mw = Math.min(x1 - x0, z1 - z0) / 2; }
       let sx = 0, sy = 0, sz = 0, n = 0;
       for (const o of ms) { const p = o.geometry.attributes.position, e = o.matrixWorld.elements;
         for (let i = 0; i < p.count; i++) { const X = p.getX(i), Y = p.getY(i), Z = p.getZ(i), wx = e[0] * X + e[4] * Y + e[8] * Z + e[12], wy = e[1] * X + e[5] * Y + e[9] * Z + e[13], wz = e[2] * X + e[6] * Y + e[10] * Z + e[14]; if (Math.hypot(wx - best.x, wz - best.z) < 30) { sx += wx; sy += wy; sz += wz; n++; } } }
       const gr = window.__ather && window.__ather.ground, gc = gr ? gr(sx / n, sz / n) : NaN;
-      return { meshes: ms.length, d: best.d, x: sx / n, y: sy / n, z: sz / n, n, ground: gc };
+      const mg = gr ? gr(best.mx, best.mz) : NaN;
+      return { meshes: ms.length, d: best.d, x: sx / n, y: sy / n, z: sz / n, n, ground: gc, mx: best.mx, mz: best.mz, mr: best.mr, mw: best.mw, mground: mg, mverts: best.o.geometry.attributes.position.count };
     },
     // fraction of a G x G screen grid that lies inside a projected water triangle (all three corners in front of the camera)
     cover(G = 24) {
@@ -154,8 +160,10 @@ const nudge = (p: Page) => p.evaluate(() => new Promise<void>(r => { window.disp
 const coverOf = (p: Page) => p.evaluate(() => (window as any).__water?.cover?.() ?? { cover: 0, meshes: 0 }) as Promise<{ cover: number; meshes: number }>
 
 // try standoffs / headings round the water until it fills >= MIN_COVER of the screen; place(x, z, yaw, pitch) puts the keeper there
-async function frame(p: Page, name: string, seed: { x: number; z: number }, place: (x: number, z: number, yaw: number, pitch: number, lift?: number) => Promise<void>, settle: number, lifts: number[] = [0]) {
+async function frame(p: Page, name: string, seed: { x: number; z: number }, place: (x: number, z: number, yaw: number, pitch: number, lift?: number) => Promise<void>, settle: number, lifts: number[] = [0], whole = false) {
   const t = await p.evaluate((x, z) => (window as any).__water?.near?.(x, z), seed.x, seed.z) as any
+  // 11-29 (world-checks): whole = aim at the centre of the whole water mesh and stand just past its rim (the Wilds pond sheet)
+  if (whole && t?.n && Number.isFinite(t.mx)) { console.log(`  ${name}: whole pond mesh ${t.mverts} verts, centre ${t.mx.toFixed(0)},${t.mz.toFixed(0)}, half-size ${t.mw.toFixed(0)}..${t.mr.toFixed(0)} m, ground at centre ${Number(t.mground).toFixed(2)}`); t.x = t.mx; t.z = t.mz; t.ground = t.mground }
   if (!t?.n || t.d > 150) { ok(false, `${name}: water found near ${seed.x.toFixed(0)},${seed.z.toFixed(0)} (${t?.meshes ?? 0} water meshes, nearest ${t?.d?.toFixed?.(0) ?? '-'} m; max 150)`); return null }   // 11-29: not some other zone's water km away
   console.log(`  ${name}: water centre ${t.x.toFixed(0)},${t.y.toFixed(1)},${t.z.toFixed(0)} (${t.n} verts, nearest ${t.d.toFixed(0)} m from the seed), ground there ${Number(t.ground).toFixed(2)}`)
   ok(!(t.ground > t.y), `${name}: the water at its centre stands above the ground (water ${t.y.toFixed(2)}, ground ${Number(t.ground).toFixed(2)})`)
@@ -163,7 +171,7 @@ async function frame(p: Page, name: string, seed: { x: number; z: number }, plac
   const dirs = [0, 1, 2, 3, 4, 5, 6, 7].map(i => i * Math.PI / 4)
   // lifts (Wilds only): 0 = the keeper's own eye; > 0 = the eye that many metres over the ground (pinned, a raised vantage). 11-29: the
   // w0_1 pond lies in a bowl at about the shore's eye height, so from a standing eye it is a sliver; the raised pass is tried after.
-  for (const lift of lifts) for (const strict of lift ? [true] : [true, false]) for (const stand of lift ? [24, 34] : [16, 26, 38]) for (const pitch of lift ? [-0.6] : [-0.35, -0.55]) for (const a of dirs) {
+  for (const lift of lifts) for (const strict of lift ? [true] : [true, false]) for (const stand of whole ? (lift ? [6, 14].map(d => t.mw + d) : [4, 9, 16].map(d => t.mw + d)) : lift ? [24, 34] : [16, 26, 38]) for (const pitch of whole ? (lift ? [-0.45, -0.7] : [-0.15, -0.3]) : lift ? [-0.6] : [-0.35, -0.55]) for (const a of dirs) {
     const vx = t.x + Math.cos(a) * stand, vz = t.z + Math.sin(a) * stand
     const gy = await p.evaluate((x, z) => (window as any).__ather?.ground?.(x, z), vx, vz) as number
     if (strict && Number.isFinite(gy) && gy < t.y + 0.2) continue   // first pass: dry ground only; second: anywhere
@@ -173,10 +181,10 @@ async function frame(p: Page, name: string, seed: { x: number; z: number }, plac
     const held = await p.evaluate(() => { const c = (window as any).__wcam; return c ? c.rotation.x : null }) as number | null
     if (held !== null && Math.abs(held - pitch) > 0.02) console.log(`  (look did not hold: pitch ${held.toFixed(2)} vs set ${pitch})`)
     if (!best || c.cover > best.cover) best = { cover: c.cover, vx, vz, yaw: face(vx, vz, t.x, t.z), pitch, lift }
-    if (c.cover >= MIN_COVER) return { ...best, cover: c.cover, tgt: t }
+    if (c.cover >= MIN_COVER) { const b = best; return { ...b, cover: c.cover, tgt: t, redo: () => place(b.vx, b.vz, b.yaw, b.pitch, b.lift) } }
   }
   if (best) { await place(best.vx, best.vz, best.yaw, best.pitch, best.lift); await sleep(settle) }   // 11-29: shoot from the BEST try, not the last
-  return best ? { ...best, tgt: t } : null
+  return best ? { ...best, tgt: t, redo: () => place(best!.vx, best!.vz, best!.yaw, best!.pitch, best!.lift) } : null
 }
 
 try {
@@ -202,7 +210,9 @@ try {
   const finish = async (name: string, f: Awaited<ReturnType<typeof frame>>, zone: string, hour: number, q: string) => {
     if (!f) { ok(false, `${name}: framed`); return }
     await sleep(1500)
-    const cv = await coverOf(p), zNow = await A('zone')
+    let cv = await coverOf(p), zNow = await A('zone')
+    if (zNow !== zone) {   // 11-29 (world-checks): sent home between the framing and the shot: place() goes back, then the same view again
+      console.log(`  (${name}: zone ${zNow} at the shot, re-placing once)`); await f.redo(); await sleep(1500); cv = await coverOf(p); zNow = await A('zone') }
     ok(zNow === zone, `${name}: still in the ${zone} at the shot (zone ${zNow})`)   // 11-29 world-pond-cull: a downed keeper is sent home (the Glade) and its pond sheet passed for the Wilds pond
     ok(cv.cover >= MIN_COVER, `${name}: water SEEN in frame (${(cv.cover * 100).toFixed(0)}% of the screen, ${cv.hidden ?? 0} samples behind terrain, ${cv.meshes} water meshes; min ${(MIN_COVER * 100).toFixed(0)}%)`)
     await shot(p, name, { zone, hour, q, cover: +cv.cover.toFixed(3), standoff: +Math.hypot(f.vx - f.tgt.x, f.vz - f.tgt.z).toFixed(0), pitch: f.pitch, lift: f.lift })
@@ -246,7 +256,7 @@ try {
         if ((await A('zone')) !== 'wilds') { homeTrips++; console.log(`  (keeper sent home, zone ${await A('zone')}, downed toasts so far ${await p.evaluate(() => (window as any).__downs)}: back to the Wilds, trip ${homeTrips})`); await toWilds(q, hour); await p.evaluate(() => { (window as any).__wNoSea = true }) }
         await p.evaluate((X, Z, Y) => { const g = (window as any).__ather; g.pin?.(false); g.tp(X, Z, Y) }, x, z, yaw); await sleep(7000); await p.evaluate((X, Z, Y, L) => { const g = (window as any).__ather; g.tp(X, Z, Y, L ? g.ground(X, Z) + L : undefined); g.pin?.(true) }, x, z, yaw, lift); await nudge(p); await A('look', yaw, pitch) }
       await p.evaluate(() => { (window as any).__wNoSea = true })   // the pond itself must fill the view, not the tile's sea plane
-      await finish(`wilds-pond-${pn}-${tag}-${VW}`, await frame(p, `wilds ${pn} ${tag}`, { x: sx, z: sz }, place, 1500, [8, 0]), 'wilds', hour, q)
+      await finish(`wilds-pond-${pn}-${tag}-${VW}`, await frame(p, `wilds ${pn} ${tag}`, { x: sx, z: sz }, place, 1500, [0, 8], true), 'wilds', hour, q)
     }
     await A('pin', false)
   }
