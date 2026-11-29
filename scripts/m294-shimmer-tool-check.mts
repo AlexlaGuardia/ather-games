@@ -93,7 +93,9 @@ const glow = await stage('d-shimmer-glow')
 ok(dist(green, glow) > 0.3, `the glow picker moves it: ${dist(green, glow).toFixed(2)}%`)
 await tap('[data-shimmer-toggle="normal"]')
 const back = await stage('e-normal-again')
-ok(dist(back, normal) < dist(back, glow) / 1.5, `Normal = her own colours again (${dist(back, normal).toFixed(2)}% from normal = idle motion, ${dist(back, glow).toFixed(2)}% from the shimmer)`)
+// her idle moves her, so pixel-for-pixel says little here: count her own warm (gold) pixels instead
+const warm = (x: Buffer) => { let n = 0; for (let i = 0; i < x.length; i += 3) if (x[i] - x[i + 2] > 70 && x[i + 1] - x[i + 2] > 40) n++; return n }
+ok(Math.abs(warm(back) - warm(normal)) < 0.25 * warm(normal) && warm(glow) < 0.5 * warm(normal), `Normal = her own colours again: warm px normal ${warm(normal)}, shimmer ${warm(glow)}, back ${warm(back)}`)
 await tap('[data-shimmer-toggle="shimmer"]')
 
 // save
