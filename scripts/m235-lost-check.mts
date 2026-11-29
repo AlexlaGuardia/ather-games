@@ -4,8 +4,8 @@
 //     map pulses C ([data-threat]), Morel pings
 //   B answered: I cleared inside the window -> the threat is gone (calm)
 //   C not answered: seeded again, 2.2 game days skipped -> C is LOST: the map reads it lost ([data-area-state=lost]), the world's
-//     ground at C's centre dropped (carved void), the black-light pillar is up in the
-//     Wilds and still up from the garden; a reload keeps C lost
+//     ground at C's centre dropped (carved void), the black-light pillar erupts in the Wilds and (M278) fades out in seconds,
+//     stamped once: not from the garden, not after a reload; a reload keeps C lost (the void, no beam)
 //   0 page errors
 import puppeteer, { type Page } from 'puppeteer-core'
 import { pickWilds } from './lib/glade-gate.mts'   // M172: E at the Glade's gate opens the fold map; the Wilds is a stop on it
@@ -81,7 +81,10 @@ try {
   const sp = spots(C), h0s = await Promise.all(sp.map(q => SM('height', q.x, q.z)))
   ok(await SM('seedNeglect', C, I, 10), 'C. seeded again')
   ok((await SM('neglectTick'))?.id === C, 'C. threatened again')
+  // M278: a rAF reader inside the page records the beam every frame from just before the fall, for 20 s
+  await p.evaluate(() => { const s: any[] = ((window as any).__beamTrace = []), t0 = performance.now(); const f = () => { const b = (window as any).__blackLight; s.push({ t: (performance.now() - t0) / 1000, on: !!b?.on, fade: b?.fade ?? -1, rise: b?.rise ?? -1 }); if (performance.now() - t0 < 20000) requestAnimationFrame(f) }; requestAnimationFrame(f) })
   await A('skipDays', 2.2); await sleep(1500)
+  for (const k of [0, 1, 2, 3]) { await p.screenshot({ path: `${out}/c-beam-${k}.png` }); await sleep(1800) }   // M278: a strip across the beam's life
   const ng = await SM('neglect')
   ok(!!ng?.lost?.[C] && ng.lost[C].season === ng.season, `C. not answered: ${C} LOST for season ${ng?.season} (${JSON.stringify(ng?.lost)})`)
   ok((await SM('state', C)) === 'lost' && !(await SM('clean')).includes(C), 'C. the map reads it lost, out of the ledger')
@@ -89,19 +92,33 @@ try {
   const dp = await deepest(), q = sp[Math.max(0, dp.k)]
   ok(dp.d > 14, `C. C reads as void (lost depth ${dp.d.toFixed(1)} m in at ${q.id})`)
   ok(await poll(async () => { const h = await SM('height', q.x, q.z), h0 = h0s[Math.max(0, dp.k)]; return h0 !== null && h !== null && Number.isFinite(h) && h < h0 - 30 }, 60000), `C. the world's ground there is gone: carved (${h0s[Math.max(0, dp.k)]?.toFixed?.(1)} -> ${(await SM('height', q.x, q.z))?.toFixed?.(1)})`)
-  ok(await poll(() => p.evaluate(() => !!(window as any).__blackLight?.on), 10000), `C. the black light is up in the Wilds (${JSON.stringify(await p.evaluate(() => (window as any).__blackLight))})`)
-  await sleep(6500); await p.screenshot({ path: `${out}/c-wilds-pillar.png` })
+  // M278: the beam is a ONE-SHOT: sampled every frame from inside the page (rAF), it rises, holds, fades to nothing in seconds
+  await p.screenshot({ path: `${out}/c-wilds-pillar.png` })
+  await poll(() => p.evaluate(() => { const s = (window as any).__beamTrace; return s.length && s[s.length - 1].t >= 19.9 }), 30000)
+  const tr: { t: number; on: boolean; fade: number; rise: number }[] = await p.evaluate(() => (window as any).__beamTrace)
+  const vis = tr.filter(x => x.on), last = tr[tr.length - 1], onAt = vis[0], fullAt = vis.find(x => x.fade > 0.95 && x.rise > 0.95), offAt = tr.find(x => !x.on && x.t > (fullAt?.t ?? 1e9))
+  console.log(`  beam trace: ${tr.length} frames; on at ${onAt?.t.toFixed(2)} s; full at ${fullAt?.t.toFixed(2)} s; off at ${offAt?.t.toFixed(2)} s; last ${JSON.stringify(last)}`)
+  ok(tr.length > 30 && !!fullAt, `C. M278 the beam erupts at the fall and reaches full height + strength (${tr.length} frames)`)
+  ok(!!offAt && offAt.t - onAt.t < 9 && !last.on && last.fade === 0 && !tr.some(x => x.on && x.t > offAt.t), `C. M278 ...then fades out in seconds and stays gone (on ${onAt?.t.toFixed(2)} -> off ${offAt?.t.toFixed(2)} s, last fade ${last.fade})`)
+  ok(vis.some(x => x.fade > 0.2 && x.fade < 0.8), 'C. M278 ...through a visible fade, not a cut')
+  const stamp = await p.evaluate((suf: string) => { const k = Object.keys(localStorage).find(x => x.endsWith(suf)); return k ? JSON.parse(localStorage.getItem(k)!) : null }, MAP)
+  ok(Number.isFinite(stamp?.lost?.[C]?.beam), `C. M278 the play is stamped in the save (beam ${stamp?.lost?.[C]?.beam})`)
+  ok((await SM('lostDepth', q.x, q.z)) > 14, 'C. M278 the void is still there after the beam')
+  await p.screenshot({ path: `${out}/c-wilds-after-beam.png` })
   await A('open', 'gate'); await sleep(2500)
   ok(await poll(() => p.evaluate(() => !!document.querySelector('[data-panel] [data-area-state="lost"]')), 8000), 'C. the fold map draws C as void')
   await p.screenshot({ path: `${out}/c-lost-map.png` }); await p.keyboard.press('Escape'); await sleep(800)
   await A('travel', { kind: 'home' }); await poll(async () => (await A('zone')) === 'plot', 60000); await sleep(4000)
   const bl = await p.evaluate(() => (window as any).__blackLight)
-  ok(!!bl?.on && bl.home === true, `C. from the garden the black light stands on the horizon (${JSON.stringify(bl)})`)
+  ok(!bl?.on, `C. M278 from the garden: no black light (it played once, at the fall) (${JSON.stringify(bl)})`)
   await p.screenshot({ path: `${out}/c-garden-pillar.png` })
   await load(); await sleep(3000)
   const ng2 = await p.evaluate((suf: string) => { const k = Object.keys(localStorage).find(x => x.endsWith(suf)); return k ? JSON.parse(localStorage.getItem(k)!) : null }, MAP)
   ok(!!ng2?.lost?.[C], 'C. a reload keeps it lost')
-  ok(await poll(() => p.evaluate(() => !!(window as any).__blackLight?.on), 15000), 'C. ...and the black light still stands after the reload')
+  ok(!!ng2?.lost?.[C]?.beam, 'C. M278 ...and keeps the beam stamp')
+  let seenOn = false; for (let k = 0; k < 30; k++) { if (await p.evaluate(() => !!(window as any).__blackLight?.on)) seenOn = true; await sleep(500) }
+  ok(!seenOn, 'C. M278 ...and after the reload the black light never comes back (15 s watched): only the void')
+  ok((await SM('lostDepth', q.x, q.z)) > 14, 'C. M278 the void stands after the reload')
   await p.screenshot({ path: `${out}/c-reload.png` })
   await p.close()
 } catch (e) { ok(false, `threw: ${String(e).slice(0, 300)}`) }

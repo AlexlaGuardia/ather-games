@@ -202,7 +202,7 @@ import { useClusterLedger } from './use-cluster-ledger'   // BETA M161: a cluste
 import { fuseZones, mergeRegions } from './zones'
 import { neglect, zoneNeighbours, NEGLECT_LINES, type NeglectEvent } from './neglect'   // M235 s2
 import { withLost, lostDepthAt, type LostGround } from './lost-void'   // M235 s2
-import { BlackLight, PILLAR_MS } from './black-light'   // M235 s2
+import { BlackLight, pickPillar } from './black-light'   // M235 s2
 import { loadMap, saveMap, freshMap, startRule, toZones, ZONE_RULE, rollSections, areaState, uncover, tend, firstLook, changes, growLine, clearLine, firstLine, type SpreadMap, type AreaState } from './spread-map'   // M70 s2
 import { TouchControls, type TouchAction } from '../shared/touch-controls'
 import { isTouchOnly, pressKey, touch } from '../shared/touch'
@@ -768,8 +768,10 @@ function AtherSliceGame() {
     let drop = false; for (const name of touched) if (w.loaded.delete(name)) drop = true
     if (drop) { const p = zoneRef0.current === 'wilds' ? pos.current : GREG_WAYMARK; stream(w, p.x, p.z).then(() => setWrev(w.rev)) }
   }, [ww, lostKey, lostGround]) // eslint-disable-line react-hooks/exhaustive-deps
-  /** the black light over the zone lost last (one game day); BlackLight puts it on the horizon when far or from the garden */
-  const pillar = useMemo(() => { let b: { id: string; x: number; z: number; at: number } | null = null; for (const [id, l] of Object.entries(smap.lost ?? {})) { const n = allNodes.find(x => x.id === id); if (n && clock() - l.at < PILLAR_MS && (!b || l.at > b.at)) b = { id, x: n.x, z: n.z, at: l.at } } return b }, [lostKey, allNodes]) // eslint-disable-line react-hooks/exhaustive-deps
+  /** the black light over the zone lost last: M278 a ONE-SHOT beam (black-light pickPillar: unplayed, within a game day of the fall);
+   *  BlackLight puts it on the horizon when far or from the garden, and stamps the play (playBeam) so it never draws again */
+  const pillar = useMemo(() => pickPillar(smap.lost ?? {}, id => allNodes.find(x => x.id === id) ?? null, clock()), [lostKey, allNodes]) // eslint-disable-line react-hooks/exhaustive-deps
+  const playBeam = useCallback((id: string, t: number) => { const m = smapRef.current, l = m.lost?.[id]; if (l && l.beam === undefined) setSmap({ ...m, lost: { ...m.lost, [id]: { ...l, beam: t } } }) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const nodes = useMemo(() => { if (!guest.ledger) return ownNodes; const c = new Set(guest.ledger.clean); return allNodes.filter(n => !c.has(n.id)) }, [allNodes, ownNodes, guest.ledger])
   // ownership is per tile (a node owns the nearest ground in ITS tile), the same rule the tile's borders are drawn with
   const nodeOwner = useMemo(() => ww && allNodes.length ? (x: number, z: number) => {
@@ -2154,7 +2156,7 @@ function AtherSliceGame() {
         {ww && <DeathPack active={zone.kind === 'wilds'} />}
         {zone.kind === 'wilds' && ww && held === 'waymark' && !panel && <WaymarkGhost pose={plantPose} height={ww.heightAt} verdict={(x, z) => plantVerdict({ x, z })} onWhy={setWmWhy} />}
         {zone.kind === 'wilds' && ww && <GroundLoot keeper={lootKeeper} ground={ground} can={lootCan} />}
-        {pillar && <BlackLight key={pillar.id} at={pillar} since={pillar.at} home={zone.kind === 'wilds' ? null : GREG_WAYMARK} keeper={zone.kind === 'wilds' ? pos : poseRef} now={clock} />}   {/* M235 s2: the lost zone's black light */}
+        {pillar && <BlackLight key={pillar.id} at={pillar} start={pillar.beam} onPlay={t => playBeam(pillar.id, t)} home={zone.kind === 'wilds' ? null : GREG_WAYMARK} keeper={zone.kind === 'wilds' ? pos : poseRef} now={clock} />}   {/* M235 s2: the lost zone's black light */}
         {zone.kind === 'wilds' && ww && <><CloudReefs layout={reefLayout} /><CloudDeck squares={deckLayout} size={TILE_M} y={WILDS_WATER_Y - 0.1} /><HorizonRing y={WILDS_WATER_Y} /></>}   {/* M24: the sea turns to cloud past the map */}
         {zone.kind === 'glade' && <><MoonwellPool ground={ground} stowed={() => stanceRef.current.kind === 'stowed'} /><GladeLots ground={gladeLand} /></>}   {/* M67 s1b-2: the Glade's backdrop in Greg's garden */}
         {zone.kind === 'glade' && <GladeGreg land={gladeLand} loaded={(x, z) => { const y = gladeZoneGround(x, z); return Number.isFinite(y) ? y : null }} tour={tour} hold={panel?.kind === 'talk' || panel?.kind === 'greg'} keeper={poseRef} onArrive={onTourArrive} live={gregLive} />}

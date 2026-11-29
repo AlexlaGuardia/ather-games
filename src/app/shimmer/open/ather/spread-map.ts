@@ -45,7 +45,7 @@ export interface SpreadMap { v: 1; seen: Record<string, number>; first: boolean;
   /** M235 s2 (neglect.ts): the one zone under threat now, the zones lost this season, and the last answer (no new threat before calm + press) */
   threat?: Threat; lost?: Record<string, Lost>; calm?: number }
 export interface Threat { id: string; by: string; at: number; until: number }
-export interface Lost { at: number; season: number }
+export interface Lost { at: number; season: number; /** M278: when its black-light beam played (black-light.tsx: once per lost zone) */ beam?: number }
 export const freshMap = (): SpreadMap => ({ v: 1, seen: {}, first: false, grey: {}, zones: 1 })
 export const dayOf = (t: number) => Math.floor(t / GAME_DAY_MS)
 
@@ -137,7 +137,7 @@ export function parseMap(v: unknown): SpreadMap {
   const r = o.rule, rule = r && [r.seed, r.day, r.since].every(Number.isFinite) ? { seed: r.seed, day: r.day, since: r.since } : undefined
   const th = o.threat, threat = th && typeof th.id === 'string' && typeof th.by === 'string' && Number.isFinite(th.at) && Number.isFinite(th.until) ? { id: th.id, by: th.by, at: th.at, until: th.until } : undefined
   const lost: Record<string, Lost> = {}
-  if (o.lost && typeof o.lost === 'object') for (const [k, l] of Object.entries(o.lost)) if (l && Number.isFinite(l.at) && Number.isFinite(l.season)) lost[k] = { at: l.at, season: l.season }
+  if (o.lost && typeof o.lost === 'object') for (const [k, l] of Object.entries(o.lost)) if (l && Number.isFinite(l.at) && Number.isFinite(l.season)) lost[k] = { at: l.at, season: l.season, ...(Number.isFinite(l.beam) ? { beam: l.beam } : {}) }
   return { v: 1, seen, first: o.first === true, grey, ...(rule ? { rule } : {}), ...(o.zones === 1 ? { zones: 1 as const } : {}),
     ...(threat ? { threat } : {}), ...(Object.keys(lost).length ? { lost } : {}), ...(Number.isFinite(o.calm) ? { calm: o.calm } : {}) }
 }
