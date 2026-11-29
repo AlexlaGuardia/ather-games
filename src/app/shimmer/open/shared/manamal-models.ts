@@ -52,6 +52,12 @@ export const MANAMAL_MODELS: Partial<Record<ManamalModelId, ManamalModelSpec>> =
   // spiky charcoal fur flecked with glowing ember spots, tan chin and chest, pointed pink nose, big black eyes, pink claws, long thin tail):
   // 0.34 m to the ear tips. walk = a scurrying 4-beat waddle 1:1 at 0.4 m/s, run = a bounding scamper, 1.4 (embermole-metrics.json)
   embermole: { url: '/open/manamals/embermole-rigged.glb', icon: '/open/manamals/embermole-icon.png', h: 0.34, walkV: 0.4, runV: 1.4, emissive: '#ff9a50', emissiveI: 0.05 },
+  // the Prospecting @15 Mana'mal, a SWARM (canon: a firefly, tiny, swarm, bioluminescent, its light patterned like language; locked art: round
+  // teal beetle-mites, big black eyes, pale wings, gold-flecked abdomens): SEVEN mites in one glb, each a rigid mite on its own bone (+2
+  // wing bones), so the swarm is still 2 draw calls and plays MANAMAL_CLIPS: idle = a loose hovering cloud, walk = drawn in tighter,
+  // run = streamed into a ribbon, sit = settled in a ring on the ground wings folded, lie = a tight resting clump. 0.54 m to the cloud's
+  // top; walk / run only pace the wing beat (glowmite-metrics.json). The gold specks ride the unlit eyes part: they glow
+  glowmite: { url: '/open/manamals/glowmite-rigged.glb', icon: '/open/manamals/glowmite-icon.png', h: 0.54, walkV: 0.8, runV: 2.4, emissive: '#7fe8d8', emissiveI: 0.08 },
   stillwyrm: { url: '/open/manamals/stillwyrm-rigged.glb', icon: '/open/manamals/stillwyrm-icon.png', h: 1.6, walkV: 1.0, runV: 2.2, emissive: '#bfe8e0', emissiveI: 0.08 },
 }
 export const manamalModel = (id: ManamalModelId): ManamalModelSpec | null => MANAMAL_MODELS[id] ?? null

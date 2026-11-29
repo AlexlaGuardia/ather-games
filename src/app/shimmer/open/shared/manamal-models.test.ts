@@ -11,7 +11,9 @@ const ROOT = join(__dirname, '../../../../..')
 ok(MANAMAL_PUBLIC === false, 'owner preview: the model is not public yet')
 const d = manamalModel('drifthorn')
 ok(!!d, 'Drifthorn has a model row')
-ok(manamalModel('glowmite') === null, 'Glowmite (not built) has none: it keeps the glow')   // was Rootback until M274 s2, Tuskroot until M274 tuskroot
+// M274 glowmite: all 10 roster Mana'mals are built, so 'an unbuilt one keeps the glow' is now 'every companion has a model' (+ an id with no row still gets none)
+ok(COMPANIONS.every(c => !!manamalModel(c.id)), `every companion on the roster has a model (missing: ${COMPANIONS.filter(c => !manamalModel(c.id)).map(c => c.id).join(',')})`)
+ok(manamalModel('unbuilt' as never) === null, 'an id with no row has no model: it keeps the glow')
 ok(!!d && d.h >= 0.45 && d.h <= 0.75, `a young fawn, small: 0.45-0.75 m (got ${d?.h})`)
 const r = manamalModel('rootback')   // M274 s2
 ok(!!r && r.h >= 0.5 && r.h <= 0.8 && r.walkV < r.runV, `Rootback, a young cub: 0.5-0.8 m to the mushroom, walk under run (got ${r?.h})`)
@@ -57,6 +59,16 @@ ok(!!em && em.h >= 0.25 && em.h <= 0.45 && em.walkV < em.runV, `Embermole, a sma
   const tris = j.meshes.flatMap(m => m.primitives).reduce((t, p) => t + j.accessors[p.indices].count / 3, 0)
   ok(tris <= 10000, `Embermole stays light: ${tris} tris <= 10k`)
   const names = (j.animations ?? []).map(a => a.name); ok(MANAMAL_CLIPS.every(c => names.some(x => x.split('_')[0] === c || x === c)), `Embermole carries every MANAMAL_CLIP (${names.join(',')})`) }
+const gm = manamalModel('glowmite')   // M274 Glowmite: the Prospecting @15, a SWARM of seven mites in one glb (a rigid mite per bone)
+ok(!!gm && gm.h >= 0.35 && gm.h <= 0.75 && gm.walkV < gm.runV, `Glowmite, a hovering swarm: 0.35-0.75 m to the cloud's top, walk under run (got ${gm?.h})`)
+{ const b = readFileSync(join(ROOT, 'public', gm!.url)), n = b.readUInt32LE(12), j = JSON.parse(b.subarray(20, 20 + n).toString()) as { accessors: { count: number }[]; meshes: { primitives: { indices: number }[] }[]; nodes: { name?: string }[] }
+  const tris = j.meshes.flatMap(m => m.primitives).reduce((t, p) => t + j.accessors[p.indices].count / 3, 0)
+  ok(tris <= 10000, `Glowmite stays light: ${tris} tris <= 10k for the whole swarm`)
+  ok(j.meshes.flatMap(m => m.primitives).length <= 2, `Glowmite is 1-2 draw calls (${j.meshes.flatMap(m => m.primitives).length} primitives)`)
+  const mites = j.nodes.filter(x => /^b_m\d+$/.test(x.name ?? '')).length; ok(mites >= 5, `Glowmite is a swarm: ${mites} mite bones >= 5`) }
+{ const m = JSON.parse(readFileSync(join(ROOT, 'docs/looks/m274-glowmite-2026-11-29/glowmite-metrics.json'), 'utf8'))
+  ok(m.idle.lowest_m > 0.08 && m.sit.top_m < 0.15 && m.lie.top_m < 0.15, `Glowmite hovers in idle (lowest ${m.idle.lowest_m} m) and settles on the ground for sit / lie (top ${m.sit.top_m} / ${m.lie.top_m} m)`)
+  ok(m.run.length_m > m.idle.length_m * 1.4 && m.walk.spread_m < m.idle.spread_m, `Glowmite run streams out (${m.run.length_m} vs idle ${m.idle.length_m} m long), walk draws in (${m.walk.spread_m} vs ${m.idle.spread_m} m wide)`) }
 for (const [id, s] of Object.entries(MANAMAL_MODELS)) {
   const glb = join(ROOT, 'public', s!.url), icon = join(ROOT, 'public', s!.icon)
   ok(existsSync(glb) && existsSync(icon), `${id}: glb + icon are in public/`)
