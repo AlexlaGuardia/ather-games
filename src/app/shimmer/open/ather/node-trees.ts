@@ -7,6 +7,7 @@
 // node-trees.test.ts holds the budget (nodes are many: ~250 goldwoods inside the 230 m draw ring) and the two states' sizes.
 import * as THREE from 'three'
 import { join, paint, rng } from './scenery-filler'
+import { crownOf, type TreeKind } from './forestry'
 
 type G = THREE.BufferGeometry
 type V = [number, number, number]
@@ -24,15 +25,16 @@ export function goldScale(t: { tall: number; r: number }): { sx: number; sy: num
 }
 
 /** M272 shimmeroak: each modelled kind's reference size (the size its model is built at; crownOf's generic branch for both) */
-export const NODE_REF: Readonly<Record<string, { tall: number; r: number }>> = { goldwood: GOLD_REF, shimmeroak: { tall: 9, r: 2.6 } }
-/** a tree's own scale for its kind's model (crownOf's numbers against the kind's reference) */
+export const NODE_REF: Readonly<Record<string, { tall: number; r: number }>> = { goldwood: GOLD_REF, shimmeroak: { tall: 9, r: 2.6 }, starwillow: { tall: 7.1, r: 2.1 } }
+/** a tree's own scale for its kind's model (crownOf's numbers against the kind's reference; the starwillow's crown has its own law there) */
 export function nodeScale(kind: string, t: { tall: number; r: number }): { sx: number; sy: number } {
-  const R = NODE_REF[kind] ?? GOLD_REF, top = (tall: number) => 2.4 + 2 * tall * 0.3
+  const R = NODE_REF[kind] ?? GOLD_REF, k = (kind in NODE_REF ? kind : 'goldwood') as TreeKind
+  const top = (tall: number) => { const c = crownOf({ y: 0, tall, r: 1, kind: k }); return c.cy + c.hh }
   return { sx: t.r / R.r, sy: top(t.tall) / top(R.tall) }
 }
 /** NEAR / FAR (M272 shimmeroak: ~13k per Wilds tile, 26x goldwood): a kind listed here draws its model only inside this many metres of
  *  the keeper and the old trunk + crown (60 tris, the model's colours) beyond. A kind not listed draws the model out to the fog. */
-export const NODE_NEAR_R: Readonly<Record<string, number>> = { shimmeroak: 55 }
+export const NODE_NEAR_R: Readonly<Record<string, number>> = { shimmeroak: 55, starwillow: 55 }   // starwillow: up to ~425 inside the draw ring
 export const nearROf = (kind: string): number | undefined => NODE_NEAR_R[kind]
 /** the FAR crown is crownOf's ellipsoid widened to the model's own spread (the model's crown is ~1.45x crownOf's r), so the swap at NEAR_R
  *  keeps the silhouette */
@@ -170,9 +172,90 @@ function shimmeroak(): G {
   return join(parts)
 }
 
-const MAKE: Readonly<Record<string, () => G>> = { goldwood, shimmeroak }
+// ── STARWILLOW (locked art: /root/athernyx/assets/nodes/locked/starwillow.png): a slim golden-brown trunk that twists up in an S and forks
+//    into five arching limbs, each whipping out and over at its end; long strands of yellow leaf hang from the limbs and the whips, their
+//    tips paler and brighter (the willow's faint glow at the tips, canon item text; vertex colour only, no emissive). PRUNED: the whips
+//    are cut off at the limb ends (a pale cut face each), their strands drawn in to small yellow buds there, the other strands cut back
+//    to short tufts, the little top crown smaller. Still yellow, still alive. ~400 to 950 per Wilds tile, so <= 400 tris and near only.
+const W_BARK = '#7a5a30', W_BARK_PALE = '#b88f52', W_CUT = '#efdcaa'
+const W_DARK = '#8f8a12', W_MID = '#cfc52a', W_PALE = '#f2ec66', W_TIP = '#fff7a6'
+const W_FORK: V = [0.1, 4.2, 0.0]
+/** five limbs: fork -> mid -> tip (the cut point), then a whip out and over to `end` (the part a prune takes) */
+const W_LIMBS: { mid: V; tip: V; end: V }[] = [0, 1, 2, 3, 4].map(i => {
+  const a = i / 5 * Math.PI * 2 + 0.5 + (i % 2) * 0.22, c = Math.cos(a), s = Math.sin(a), hi = 5.55 + ((i * 3) % 4) * 0.12
+  return { mid: [c * 0.85 + 0.1, 5.15 + (i % 2) * 0.15, s * 0.85] as V, tip: [c * 1.9 + 0.1, hi, s * 1.9] as V, end: [c * 3.25 + 0.1, hi - 0.4, s * 3.25] as V }
+})
+/** a hanging strand: two stacked three-sided cones from `top` straight down `len` m, the lower (the tip) paler and brighter */
+function strand(r: () => number, top: V, len: number, w: number, sway: number): G {
+  const [x, y, z] = top, a0 = r() * Math.PI * 2, mid: V = [x + Math.cos(a0) * sway, y - len * 0.72, z + Math.sin(a0) * sway]
+  const cone = (at: V, rad: number, to: V) => { const p: number[] = []
+    for (let k = 0; k < 3; k++) { const u = (k / 3) * Math.PI * 2 + a0, v = ((k + 1) / 3) * Math.PI * 2 + a0
+      p.push(at[0] + Math.cos(u) * rad, at[1], at[2] + Math.sin(u) * rad, to[0], to[1], to[2], at[0] + Math.cos(v) * rad, at[1], at[2] + Math.sin(v) * rad) }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); return g }
+  const upper = paint(cone(top, w, mid), (_c, n) => { const t = n.dot(LIGHT); return col(W_MID).lerp(t < 0 ? col(W_DARK) : col(W_PALE), Math.min(1, Math.abs(t))).multiplyScalar(0.94 + r() * 0.12) })
+  const tipTop: V = [mid[0], mid[1] + len * 0.08, mid[2]], end: V = [mid[0] + Math.cos(a0) * sway * 0.4, y - len, mid[2] + Math.sin(a0) * sway * 0.4]
+  const lower = paint(cone(tipTop, w * 0.8, end), () => col(W_TIP).multiplyScalar(1.02 + r() * 0.08))
+  return join([upper, lower])
+}
+function starwillow(): G {
+  const r = rng(19767 + 3)
+  const bark = (g: G) => paint(g, (c, n) => { const t = Math.max(0, Math.min(1, 0.42 + n.dot(LIGHT) * 0.6)), stripe = 0.5 + 0.5 * Math.sin(Math.atan2(c.z, c.x) * 3 + c.y * 3.1)
+    return col(W_BARK).lerp(col(W_BARK_PALE), t * (0.55 + stripe * 0.45)).multiplyScalar(0.93 + r() * 0.14) })
+  const parts: G[] = []
+  // the trunk: an S twist in three lengths up to the fork
+  const trunk: V[] = [[0, -0.25, 0], [0.32, 1.45, 0.12], [-0.12, 2.95, -0.08], W_FORK]
+  const tr = [0.42, 0.3, 0.25, 0.2]
+  for (let i = 0; i < 3; i++) parts.push(piece(bark(limb(trunk[i], trunk[i + 1], tr[i], tr[i + 1], 5))))
+  for (let k = 0; k < 4; k++) {   // roots: four open three-sided cones lying out from the foot
+    const a = k / 4 * Math.PI * 2 + 0.4 + r() * 0.5, l = 1.0 + r() * 0.45
+    parts.push(piece(bark(new THREE.ConeGeometry(0.24, l, 3, 1, true).rotateZ(Math.PI / 2 - 0.25).translate(-l / 2 + 0.12, 0.04, 0).rotateY(a))))
+  }
+  const cap = new THREE.Vector3(), gone = (at: V) => about(at, 0.001)
+  for (const L of W_LIMBS) {
+    parts.push(piece(bark(limb(W_FORK, L.mid, 0.17, 0.12, 4))), piece(bark(limb(L.mid, L.tip, 0.12, 0.085, 4))))
+    // the whip out and over: cut away by a prune (shrinks onto the tip)
+    parts.push(piece(bark(limb(L.tip, L.end, 0.085, 0.04, 3)), I, gone(L.tip)))
+    // the cut face at the limb end (a point inside the whip's foot when full)
+    const d = new THREE.Vector3(...L.tip).sub(new THREE.Vector3(...L.mid)).normalize()
+    cap.set(...L.tip).addScaledVector(d, 0.03)
+    const disc = paint(new THREE.CircleGeometry(0.12, 5).rotateX(-Math.PI / 2), () => col(W_CUT).multiplyScalar(0.95 + r() * 0.08))
+    disc.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, d)).translate(cap.x, cap.y, cap.z)
+    parts.push(piece(disc, about([cap.x, cap.y, cap.z], 0.001), I))
+    // strands on the whip (the long outer curtain): drawn in to small buds on the cut limb end
+    for (const f of [0.45, 0.9]) {
+      const top: V = [L.tip[0] + (L.end[0] - L.tip[0]) * f, L.tip[1] + (L.end[1] - L.tip[1]) * f - 0.05, L.tip[2] + (L.end[2] - L.tip[2]) * f]
+      const len = top[1] - 2.25 - r() * 0.5, bud: V = [L.tip[0] - d.x * 0.25, L.tip[1] + 0.1, L.tip[2] - d.z * 0.25]
+      parts.push(piece(strand(r, top, len, 0.1, 0.12), I, about(top, 0.1, [bud[0] - top[0], bud[1] - top[1], bud[2] - top[2]])))
+    }
+    // strands on the limb itself: cut back to short tufts where they hang
+    for (const f of [0.35, 0.8]) {
+      const top: V = [L.mid[0] + (L.tip[0] - L.mid[0]) * f, L.mid[1] + (L.tip[1] - L.mid[1]) * f - 0.06, L.mid[2] + (L.tip[2] - L.mid[2]) * f]
+      const len = top[1] - 2.6 - r() * 0.6
+      parts.push(piece(strand(r, top, len, 0.1, 0.1), I, about(top, 1, [0, 0, 0], 0.22)))
+    }
+  }
+  // the little top crown over the fork: two leaf lumps that shrink and settle when pruned, with a ring of strands under them
+  const leaf = shade(r, W_DARK, W_MID, W_PALE)
+  // a slim leader up from the fork carries a small leafy tuft at the top (the art's crown is branch tips, not a ball)
+  // the leader and two short top twigs, each ending in a leaf tip; a prune takes the top off (they settle down into the fork)
+  const LEAD: V = [0.05, 7.35, 0.1], lowered = about(W_FORK, 1, [0, 0, 0], 0.55)
+  parts.push(piece(bark(limb(W_FORK, LEAD, 0.15, 0.05, 4)), I, lowered))
+  for (const [k, tw] of ([[0, [0.75, 7.0, 0.45]], [1, [-0.65, 6.85, -0.4]]] as [number, V][])) {
+    const from: V = [0.05, 6.1 + k * 0.15, 0.1]
+    parts.push(piece(bark(limb(from, tw, 0.06, 0.035, 3)), I, lowered))
+    parts.push(piece(strand(r, tw, 1.2, 0.08, 0.05), I, about(tw, 0.5, [-tw[0] * 0.5, -1.6, -tw[2] * 0.5])))
+  }
+  parts.push(piece(paint(lump(r, 0.28, 0.2, 1.6).translate(LEAD[0], LEAD[1] + 0.2, LEAD[2]), leaf), I, about(LEAD, 0.8, [0, -1.4, 0])))
+  for (let i = 0; i < 8; i++) {
+    const a = i / 8 * Math.PI * 2 + 0.2, rr = i % 2 ? 0.55 : 0.95, top: V = [Math.cos(a) * rr + 0.05, 6.1 + (i % 2) * 0.5, Math.sin(a) * rr + 0.1]
+    parts.push(piece(strand(r, top, top[1] - 2.4 - r() * 0.6, 0.09, 0.1), I, about(top, 0.9, [-top[0] * 0.2, -1.0, -top[2] * 0.2], 0.2)))
+  }
+  return join(parts)
+}
+
+const MAKE: Readonly<Record<string, () => G>> = { goldwood, shimmeroak, starwillow }
 /** the limbs (one cut face each) per modelled kind (tests) */
-export const NODE_LIMBS: Readonly<Record<string, number>> = { goldwood: G_LIMBS.length, shimmeroak: S_LIMBS.length }
+export const NODE_LIMBS: Readonly<Record<string, number>> = { goldwood: G_LIMBS.length, shimmeroak: S_LIMBS.length, starwillow: W_LIMBS.length }
 /** the tree kinds drawn as a model (the others still draw wilds-scene's trunk + crown) */
 export const NODE_TREE_MODELS = Object.keys(MAKE)
 export const hasNodeModel = (kind: string) => kind in MAKE

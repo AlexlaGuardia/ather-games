@@ -8,7 +8,7 @@ import { TREE_DIAL } from './gather-dials'
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
 
-ok(NODE_TREE_MODELS.join() === 'goldwood,shimmeroak' && hasNodeModel('goldwood') && hasNodeModel('shimmeroak') && !hasNodeModel('starwillow'), `built: ${NODE_TREE_MODELS.join(', ')} (the rest still draw trunk + crown)`)
+ok(NODE_TREE_MODELS.join() === 'goldwood,shimmeroak,starwillow' && hasNodeModel('goldwood') && hasNodeModel('shimmeroak') && hasNodeModel('starwillow') && !hasNodeModel('dawnwood'), `built: ${NODE_TREE_MODELS.join(', ')} (the rest still draw trunk + crown)`)
 const box = (a: THREE.BufferAttribute) => new THREE.Box3().setFromBufferAttribute(a)
 const lum = (r: number, g: number, b: number) => 0.2126 * r + 0.7152 * g + 0.0722 * b
 for (const kind of NODE_TREE_MODELS) {
@@ -17,7 +17,8 @@ for (const kind of NODE_TREE_MODELS) {
   const tris = pos.count / 3
   // nodes are many (~250 goldwoods inside the 230 m ring): far under the brief's 1.5k so the Wilds stays inside 400k tris @1280
   // shimmeroak is ~13k per Wilds tile (26x goldwood): it stays <= 400 and only draws near (nearROf)
-  const cap = kind === 'shimmeroak' ? 400 : 600
+  // starwillow: up to ~425 inside the draw ring on a springs tile, so near/far like shimmeroak: a near-only kind stays <= 400
+  const cap = nearROf(kind) !== undefined ? 400 : 600
   ok(tris <= cap, `${kind}: ${tris} triangles (<= ${cap}, both states in the one mesh)`)
   ok(!!cut && cut.count === pos.count && !!colr && Array.from(pos.array).every(Number.isFinite) && Array.from(cut.array).every(Number.isFinite), `${kind}: one mesh, two states (every vertex has a full place and a pruned place), coloured`)
   ok(Array.from(again.getAttribute('position').array).join() === Array.from(pos.array).join() && Array.from(again.getAttribute('aCut').array).join() === Array.from(cut.array).join(), `${kind}: the same shape every build`)
@@ -53,6 +54,24 @@ for (const kind of NODE_TREE_MODELS) {
 for (const kind of NODE_TREE_MODELS) { const a = nodeScale(kind, NODE_REF[kind]); ok(a.sx === 1 && a.sy === 1, `nodeScale(${kind}): its own reference draws at 1 (per-kind sizes)`) }
 { const s = nodeScale('shimmeroak', GOLD_REF); ok(s.sx < 1 && s.sy < 1, 'nodeScale: a goldwood-sized shimmeroak draws smaller than the shimmeroak reference') }
 // NEAR / FAR: shimmeroak draws its model only close (13k per tile would blow the budget), goldwood out to the fog
+{ const n = nearROf('starwillow'); ok(n !== undefined && n >= 40 && n <= 60, `starwillow near radius ${n} m (40..60: hundreds per tile)`) }
+// STARWILLOW reads as a weeping willow: long strands hang from the limbs (full), cut back to short tufts and buds (pruned), tips brighter
+{ const g = nodeTreeBuild('starwillow'), pos = g.getAttribute('position') as THREE.BufferAttribute, cut = g.getAttribute('aCut') as THREE.BufferAttribute, colr = g.getAttribute('color') as THREE.BufferAttribute
+  // hanging leaf = leaf-coloured faces (yellow, not bark) whose lowest point is well under the fork: count them full vs pruned
+  const yellow = (i: number) => { const r = colr.getX(i), gg = colr.getY(i), b = colr.getZ(i); return r > 0.45 && gg > 0.4 && b < r * 0.55 && Math.abs(r - gg) < 0.35 }
+  let hangF = 0, hangC = 0, tipL = 0, tipN = 0, midL = 0, midN = 0
+  for (let i = 0; i < pos.count; i += 3) {
+    if (!yellow(i)) continue
+    const lowF = Math.min(pos.getY(i), pos.getY(i + 1), pos.getY(i + 2)), lowC = Math.min(cut.getY(i), cut.getY(i + 1), cut.getY(i + 2))
+    if (lowF < 3.2) hangF++
+    if (lowC < 3.2) hangC++
+    const L = lum(colr.getX(i), colr.getY(i), colr.getZ(i)); if (lowF < 3.6) { tipL += L; tipN++ } else { midL += L; midN++ }
+  }
+  ok(hangF >= 60, `starwillow: ${hangF} leaf faces hang below 3.2 m when full (the weeping curtain)`)
+  ok(hangC <= hangF * 0.1, `starwillow: pruned, the curtain is cut back (${hangC} leaf faces still hang low)`)
+  ok(tipN > 0 && midN > 0 && tipL / tipN > (midL / midN) * 1.1, `starwillow: strand tips brighter than the leaf above (${(tipL / tipN).toFixed(2)} vs ${(midL / midN).toFixed(2)})`)
+  let lowLeaf = 0; for (let i = 0; i < pos.count; i++) if (pos.getY(i) < 2 && yellow(i - (i % 3))) lowLeaf++
+  ok(lowLeaf === 0, 'starwillow: no strand reaches below 2 m (walkers pass under the curtain\'s hem)') }
 { const n = nearROf('shimmeroak'); ok(n !== undefined && n >= 40 && n <= 60 && nearROf('goldwood') === undefined && FAR_WIDEN > 1.2 && FAR_WIDEN < 1.7, `shimmeroak near radius ${n} m (40..60), goldwood all-model, far crown widened x${FAR_WIDEN}`) }
 
 // the two states over time

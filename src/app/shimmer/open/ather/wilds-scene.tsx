@@ -166,7 +166,7 @@ function Ground({ W, focus, off }: { W: Wilds; focus: Focus; off: { x: number; z
 export const LOOK: Record<TreeKind, { trunk: string; crown: string; emissive?: string; trunkW: number; shape: 'round' | 'dome' | 'weep' | 'giant' | 'spire' }> = {
   goldwood:   { trunk: '#8a6a45', crown: '#c9c25e', trunkW: 1, shape: 'round' },     // warm golden bark, round canopy
   shimmeroak: { trunk: '#6a4630', crown: '#98bd34', trunkW: 1.9, shape: 'dome' },   // larger, harder bark, rich grain. M272: the model's colours (this is its FAR draw)
-  starwillow: { trunk: '#9a8160', crown: '#e7d78e', emissive: '#f2e3a0', trunkW: 0.8, shape: 'weep' },   // weeping, glowing tips
+  starwillow: { trunk: '#8a6838', crown: '#cfc52a', emissive: '#f2e3a0', trunkW: 0.8, shape: 'weep' },   // weeping, glowing tips. M272: the model's colours (this is its FAR draw)
   dawnwood:   { trunk: '#6e4a2c', crown: '#d79b45', trunkW: 2, shape: 'giant' },    // ancient thick trunk, amber-gold
   tensacia:   { trunk: '#1f8a5a', crown: '#2f7f4c', trunkW: 1.8, shape: 'spire' },  // M135 s1 (canon 4d65536): emerald bark; a heavy trunk under a broad, tall spire
 }
