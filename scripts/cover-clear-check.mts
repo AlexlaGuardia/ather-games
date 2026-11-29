@@ -5,6 +5,7 @@
 //   1 · a keeper with a standing Farm room loads: cover grows round the room, ZERO tufts inside its floor.
 //   2 · reload with a Goldwood Table set on that tuft: zero tufts under the table (the room still clear).
 //   3 · E at the table → Pick up (the real panel button): the tuft grows back on the same spot, with no reload.
+// M284: the cover is OFF by default since M272 s1 (Alex places his own), so the check loads the ?cover=meadow preview.
 // Reads __cover (ground-cover.tsx) and the works save; moves with __ather.tp. 0 page errors.
 //   npx tsx scripts/cover-clear-check.mts [--url https://ather.games] [--out dir]
 import puppeteer, { type Page } from 'puppeteer-core'
@@ -27,9 +28,9 @@ const shot = async (n: string) => { try { await p.screenshot({ path: `${out}/${n
 const cover = (fn: string, ...a: unknown[]) => p.evaluate((f: string, args: unknown[]) => (window as any).__cover?.[f]?.(...args), fn, a)
 const poll = async (fn: () => Promise<boolean>, ms = 60000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await shot('_f'); await sleep(500) } return false }
 const load = async (works: unknown) => {
-  await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'domcontentloaded', timeout: 180000 })
+  await p.goto(`${url}/shimmer/open/ather?hour=14&cover=meadow`, { waitUntil: 'domcontentloaded', timeout: 180000 })
   await p.evaluate((w: unknown) => { localStorage.setItem('open.works.v1', JSON.stringify(w)); localStorage.removeItem('open.pruned.v1') }, works)
-  await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
+  await p.goto(`${url}/shimmer/open/ather?hour=14&cover=meadow`, { waitUntil: 'load', timeout: 180000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__cover, { timeout: 180000, polling: 1000 })
 }
 const stand = async (x: number, z: number) => { await p.evaluate((a, b) => (window as any).__ather.tp(a, b, 0), x, z); await poll(async () => ((await cover('total')) as number) > 0, 30000) }
