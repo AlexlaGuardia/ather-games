@@ -10,7 +10,7 @@ import { readFile } from 'fs/promises'
 import { join } from 'path'
 import { safeWriteFile as writeFile } from '../lib/backup'
 import { sameOriginPost } from '@/lib/accounts/save-guards'
-import { PILL_ID, SCULPT_PIECES, baseIdOf, cleanOffsets, countOf, isPiece, parseSculpts, pieceOf, type SculptFile } from '../open/shared/sculpt'
+import { DEFAULT_XF, PILL_ID, SCULPT_PIECES, baseIdOf, cleanOffsets, cleanXf, countOf, isPiece, pieceOf, sameXf, splitSculpts, type SavedPiece, type SculptFile } from '../open/shared/sculpt'
 
 const FILE = join(process.cwd(), 'src/app/shimmer/open/shared/sculpts.json')
 const NOSTORE = { 'cache-control': 'no-store' }
@@ -19,8 +19,15 @@ const isOwner = (req: NextRequest) => {
   const c = req.cookies.get('ather_owner')?.value
   return !!c && !!process.env.OWNER_KEY && c === process.env.OWNER_KEY
 }
+// M301 s4: the file split into what today's bases read (known) and everything else, KEPT verbatim on every write (an old-base save,
+// e.g. an s2 band scarf, moves to `<key>.old-<base>`: sculpt.ts splitSculpts). A save never drops his work.
+async function read(): Promise<{ known: SculptFile; keep: Record<string, unknown> }> {
+  let raw: string
+  try { raw = await readFile(FILE, 'utf-8') } catch { return { known: {}, keep: {} } }
+  return splitSculpts(JSON.parse(raw))   // a corrupt file throws: the POST refuses rather than overwrite it
+}
 async function all(): Promise<SculptFile> {
-  try { return parseSculpts(JSON.parse(await readFile(FILE, 'utf-8'))) } catch { return {} }
+  try { return (await read()).known } catch { return {} }
 }
 
 export async function GET(req: NextRequest) {
@@ -35,20 +42,23 @@ export async function POST(req: NextRequest) {
   let body: Record<string, unknown>
   try { const b = await req.json(); if (!b || typeof b !== 'object' || Array.isArray(b)) throw 0; body = b } catch { return err('Body must be JSON', 400) }
   if (!isPiece(body.piece)) return err('Unknown piece', 400)
-  const cur = await all()
+  let cur: SculptFile, keep: Record<string, unknown>
+  try { ({ known: cur, keep } = await read()) } catch { return err('sculpts.json is not valid JSON: refusing to overwrite it', 500) }
   if (body.remove === true) delete cur[body.piece]
   else {
     const piece = pieceOf(body.piece)!
     if (body.base !== baseIdOf(piece)) return err(`Base must be ${baseIdOf(piece)}`, 400)
     const offsets = cleanOffsets(body.offsets, countOf(piece))
-    if (offsets.length) cur[body.piece] = { base: baseIdOf(piece), offsets }
+    const xf = piece === 'torso' ? null : cleanXf(body.xf, piece)
+    if (offsets.length || (xf && !sameXf(xf, DEFAULT_XF[piece]))) cur[body.piece] = { base: baseIdOf(piece), offsets, ...(xf ? { xf } : {}) }
     else delete cur[body.piece]
   }
   // one offset per line: a sculpt diffs as the vertices that moved
   const lines = Object.keys(cur).sort().map(k => {
-    const p = cur[k as keyof SculptFile]!
-    return ` ${JSON.stringify(k)}: {\n  "base": ${JSON.stringify(p.base)},\n  "offsets": [${p.offsets.map(o => `\n   ${JSON.stringify(o)}`).join(',')}${p.offsets.length ? '\n  ' : ''}]\n }`
+    const p = cur[k as keyof SculptFile] as SavedPiece
+    return ` ${JSON.stringify(k)}: {\n  "base": ${JSON.stringify(p.base)},${p.xf ? `\n  "xf": ${JSON.stringify(p.xf)},` : ''}\n  "offsets": [${p.offsets.map(o => `\n   ${JSON.stringify(o)}`).join(',')}${p.offsets.length ? '\n  ' : ''}]\n }`
   })
+  for (const k of Object.keys(keep).sort()) if (!(k in cur)) lines.push(` ${JSON.stringify(k)}: ${JSON.stringify(keep[k])}`)
   const text = lines.length ? `{\n${lines.join(',\n')}\n}\n` : '{}\n'
   try { await writeFile(FILE, text) } catch (e) { return err(e instanceof Error ? e.message : 'Write failed', 500) }
   const saved = cur[body.piece]

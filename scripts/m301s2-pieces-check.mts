@@ -1,3 +1,5 @@
+// M301 s4: scarf / belt are BLOBS now (4514 verts, placed by a transform): the click spots are read from the PLACED blob
+// (__sculpt.placedOf); the meanings are unchanged (lock, pass-through, per-piece undo / save / reload, the owner wears the torso).
 // BETA M301 s2 (2026-11-29): the SCULPT BENCH's SCARF + BELT pieces and the OWNER's dev skin (his keeper wears the sculpt).
 // OWNER, phone 390x844, box browser (garden + bench only, never the Wilds). Every save goes to the zz-check-* keys (?sculptcheck=1);
 // Alex's own torso / scarf / belt are snapshotted first and asserted byte-identical at the end. Every other non-GET is stubbed.
@@ -73,14 +75,19 @@ try {
   ok(s0.check && s0.piece === 'torso', `the bench opens in check mode on the torso (${s0.piece}, check ${s0.check})`)
   ok(!!(await p.$('[data-sculpt-piece="scarf"]')) && !!(await p.$('[data-sculpt-piece="belt"]')) && !!(await p.$('[data-sculpt-piece="torso"]')), 'PIECE: Torso / Scarf / Belt buttons')
   const t0 = await posOf('torso'), sc0 = await posOf('scarf'), b0 = await posOf('belt')
-  ok(sc0.length === 96 * 16 * 3 && b0.length === 96 * 16 * 3, `scarf + belt are bands of 1536 vertices (${sc0.length / 3}, ${b0.length / 3})`)
+  ok(sc0.length === 4514 * 3 && b0.length === 4514 * 3, `scarf + belt are blobs of 4514 vertices (s4; ${sc0.length / 3}, ${b0.length / 3})`)
+  const placed = (pc: string) => p.evaluate((pc: string) => (window as unknown as { __sculpt: { placedOf: (p: string) => number[] } }).__sculpt.placedOf(pc), pc)
+  // the blob's front surface point nearest (x, y) (z > 0, the outermost there)
+  const front = (a: number[], x: number, y: number): V3 => { let b = 0, bd = Infinity; for (let i = 0; i < a.length; i += 3) { if (a[i + 2] <= 0) continue; const d = Math.hypot(a[i] - x, a[i + 1] - y) - a[i + 2] * 0.01; if (d < bd) { bd = d; b = i } } return [a[b], a[b + 1], a[b + 2]] }
+  const scP = await placed('scarf'), bP = await placed('belt')
   await shot('a-three-pieces')
 
   // the scarf's front-centre outermost vertex (k = 0, j = 0) and the belt's
   const vtx = (a: number[], i: number): V3 => [a[i * 3], a[i * 3 + 1], a[i * 3 + 2]]
   await tap('[data-sculpt-piece="scarf"]')
   ok((await st()).piece === 'scarf', 'Scarf is the active piece')
-  const SF = vtx(sc0, 6 * 16)   // segment 6 (off the midline so the mirror twin is a different place)
+  const SF = front(scP, 0.15, 0.55)   // off the midline so the mirror twin is a different place (s4: the placed blob)
+  void vtx
   const [sx, sy] = await screenOf(SF)
   const hs = await hitAt(sx, sy)
   ok(!!hs && Math.hypot(hs.p[0] - SF[0], hs.p[1] - SF[1], hs.p[2] - SF[2]) < 0.03, `the click lands on the scarf (${hs?.p.map(v => v.toFixed(3))})`)
@@ -98,7 +105,7 @@ try {
   await tap('[data-sculpt-piece="torso"]')
   const [tx, ty] = await screenOf(SF)   // re-read: a tap can scroll the phone layout
   const ht = await hitAt(tx, ty)
-  const rScarfIn = Math.hypot(SF[0], SF[2]) - 0.035 * 2
+  const rScarfIn = Math.hypot(SF[0], SF[2]) - 0.05
   ok(!!ht && Math.hypot(ht.p[0], ht.p[2]) < rScarfIn, `torso active: the click passes through the locked scarf onto the torso (r ${ht ? Math.hypot(ht.p[0], ht.p[2]).toFixed(3) : '-'} < scarf inner ${rScarfIn.toFixed(3)})`)
   await click(tx, ty)
   const t2 = await posOf('torso'), sc2 = await posOf('scarf')
@@ -116,7 +123,7 @@ try {
   await tap('[data-sculpt="save"]'); await sleep(1500)
   ok(/saved the scarf/.test(await p.$eval('[data-sculpt-status]', e => e.textContent ?? '')), 'Save: the scarf saved')
   await tap('[data-sculpt-piece="belt"]')
-  const BF = vtx(b0, 90 * 16)
+  const BF = front(bP, -0.12, -0.3)
   const [bx, by] = await screenOf(BF)
   await click(bx, by); await click(bx, by)
   const b2 = await posOf('belt')

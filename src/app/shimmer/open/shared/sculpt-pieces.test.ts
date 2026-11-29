@@ -20,7 +20,7 @@ const ok = (c: boolean, m: string) => { if (c) pass++; else fails.push(m) }
 // ── the bands: fixed topology, closed, outward, mirror-paired, just outside the plain pill ──
 for (const pc of ['scarf', 'belt'] as const) {
   const b = buildBand(pc), N = BAND_SEGS * BAND_CROSS
-  ok(b.count === N && countOf(pc) === N, `${pc}: ${N} vertices (got ${b.count})`)
+  ok(b.count === N, `${pc} (legacy s2 band): ${N} vertices (got ${b.count})`)
   ok(buildBand(pc).pos.every((v, i) => v === b.pos[i]), `${pc}: the same vertices every build`)
   ok(b.index.length === N * 6, `${pc}: 2 triangles per quad, closed both ways`)
   // signed volume > 0 = every triangle wound outward (a closed torus)
@@ -41,7 +41,7 @@ for (const pc of ['scarf', 'belt'] as const) {
   ok(b.nbrStart[N] > 0 && b.nbr.length === b.nbrStart[N], `${pc}: ring neighbours built`)
 }
 ok(BANDS.scarf.y > 0.35 && BANDS.belt.y < 0, 'the scarf sits at the top, the belt at the waist')
-ok(baseIdOf('torso') === PILL_ID && baseIdOf('scarf') !== baseIdOf('belt') && baseIdOf('scarf').startsWith('band-scarf'), 'each piece has its own base id')
+ok(baseIdOf('torso') === PILL_ID && baseIdOf('scarf').startsWith('blob-x') && baseIdOf('shoes').startsWith('blob-z'), 'M301 s4: torso = the pill, scarf / belt / shoes = blobs')
 
 // ── the conform: a radial ray finds the sculpted torso; the conformed band clears it ──
 const pill = buildPill()
@@ -129,7 +129,7 @@ const pill = buildPill()
 
 // the keeper wears it: the torso + saved bands go in the body; without it the figure is the shape's own
 {
-  const tPos = applyOffsets(pill.pos, [[100, 0, 0, 0.05]]), sc = buildBand('scarf')
+  const tPos = applyOffsets(pill.pos, [[100, 0, 0, 0.05]]), sc = buildPiece('scarf')
   const w = wearFrom({ torso: { base: PILL_ID, offsets: [[100, 0, 0, 0.05]] }, scarf: { base: baseIdOf('scarf'), offsets: [[0, 0, 0.01, 0]] } })!
   ok(!!w && !!w.scarf && !w.belt && tPos.length === pill.pos.length && sc.count > 0, 'wear: torso + the saved scarf, no belt')
   const k = buildKeeper(DEFAULT_LOOK, undefined, { sculpt: w })

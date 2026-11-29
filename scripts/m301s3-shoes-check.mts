@@ -1,3 +1,6 @@
+// M301 s4: the shoe is a BLOB now (2498 verts, Z-axis capsule, placed by a transform): click spots come from the PLACED shoe
+// (__sculpt.placedOf); 'Fit to feet' is gone (the size / position sliders replace it: asserted as Size X moves the placed box,
+// the local shape unchanged, Reset transform restores); scarf / belt are 4514-vert blobs. Other meanings unchanged.
 // BETA M301 s3 (2026-11-29): the SCULPT BENCH's SHOES (a mirrored pair of ONE shape) + the owner's keeper wearing saved scarf,
 // belt AND shoes, proven with REAL saves on the check keys (?sculptcheck=1 on the game page = the wear code reads zz-check-*).
 // OWNER, phone 390x844, box browser (garden + bench only, never the Wilds). Alex's own torso / scarf / belt / shoes are snapshotted
@@ -30,7 +33,7 @@ const maxDiff = (a: number[], b: number[]) => { let m = 0; for (let i = 0; i < a
 const same = (a: number[], b: number[]) => a.length === b.length && a.every((v, i) => Object.is(v, b[i]))
 const bounds = (a: number[]) => { const b = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]; for (let i = 0; i < a.length; i += 3) for (let c = 0; c < 3; c++) { b[c] = Math.min(b[c], a[i + c]); b[c + 3] = Math.max(b[c + 3], a[i + c]) } return b }
 const TUT = { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null, m70: 'none', m70node: null, m70side: 'none', folded: true }
-const SHOE_N = 31 * 48 + 2, SHOE_TRI_VERTS = 2 * 48 * 31 * 3, HX = 0.22, HY = 0.105, HZ = 0.3
+const SHOE_N = 39 * 64 + 2, SHOE_TRI_VERTS = 2 * 64 * 39 * 3, BLOB_N = 4514
 
 const br: Browser = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 async function page(tag: string, owner: boolean): Promise<Page> {
@@ -87,34 +90,37 @@ try {
   await shot('a-shoes-feet-view')
 
   const AT = await p.evaluate(() => (window as unknown as W).__sculpt.shoeAt)
-  const vi = (r: number, k: number) => 1 + (r - 1) * 48 + k
+  const vi = (r: number, k: number) => 1 + (r - 1) * 64 + k
+  const placed = (pc: string) => p.evaluate((pc: string) => (window as unknown as { __sculpt: { placedOf: (p: string) => number[] } }).__sculpt.placedOf(pc), pc)
+  const shP0 = await placed('shoes')
   const loc = (a: number[], i: number): V3 => [a[i * 3], a[i * 3 + 1], a[i * 3 + 2]]
   // aim INSIDE a triangle next to the vertex (ring r, seg k), never exactly at a vertex: a ray through a shared vertex can slip
   // between its triangles (Moller-Trumbore edge precision) and report the far side
   const aim = (a: number[], r: number, k: number): V3 => { const q = [loc(a, vi(r, k)), loc(a, vi(r + 1, k)), loc(a, vi(r + 1, k + 1))]; return [0, 1, 2].map(c => (q[0][c] + q[1][c] + q[2][c]) / 3) as V3 }
   const leftW = (v: V3): V3 => [v[0] + AT[0], v[1] + AT[1], v[2] + AT[2]], rightW = (v: V3): V3 => [-v[0] - AT[0], v[1] + AT[1], v[2] + AT[2]]
   await setRange('[data-sculpt-strength]', '1'); await setRange('[data-sculpt-radius]', '0.1'); await sleep(200)
-  // LEFT shoe, upper front-outer side
-  const jL = vi(10, 4), vL = loc(sh0, jL)
-  const [lx, ly] = await screenOf(leftW(aim(sh0, 10, 4)))
+  // LEFT shoe, upper outer side (s4 blob: segment 24 = +x, upper)
+  const jL = vi(12, 24), vL = loc(sh0, jL), vLp = loc(shP0, jL)
+  const [lx, ly] = await screenOf(leftW(aim(shP0, 12, 24)))
   const hl = await hitAt(lx, ly)
-  ok(!!hl && Math.hypot(hl.p[0] - vL[0], hl.p[1] - vL[1], hl.p[2] - vL[2]) < 0.03, `a click on the left shoe lands in the shoe's space at the vertex (${hl?.p.map(v => v.toFixed(3))})`)
+  ok(!!hl && Math.hypot(hl.p[0] - vLp[0], hl.p[1] - vLp[1], hl.p[2] - vLp[2]) < 0.03, `a click on the left shoe lands in the shoe's space at the vertex (${hl?.p.map(v => v.toFixed(3))})`)
   for (let k = 0; k < 3; k++) await click(lx, ly)
   const sh1 = await posOf('shoes')
   const r0 = Math.hypot(...vL), r1 = Math.hypot(...loc(sh1, jL))
   ok(r1 > r0 + 0.01, `brushing (pull) the left shoe pushes the one shape out (${r0.toFixed(3)} -> ${r1.toFixed(3)})`)
   ok(same(await posOf('torso'), t0) && same(await posOf('scarf'), sc0) && same(await posOf('belt'), b0), 'brushing the shoes leaves every torso + scarf + belt vertex bit-identical')
   // the right shoe draws the same vertices mirrored: a click on the right shoe at the stroke's mirror lands on the SCULPTED surface
-  const [mx, my] = await screenOf(rightW(aim(sh1, 10, 4)))
+  const shP1 = await placed('shoes')
+  const [mx, my] = await screenOf(rightW(aim(shP1, 12, 24)))
   const hm = await hitAt(mx, my)
-  ok(!!hm && Math.hypot(hm.p[0] - sh1[jL * 3], hm.p[1] - sh1[jL * 3 + 1], hm.p[2] - sh1[jL * 3 + 2]) < 0.03 && hm.pw[0] < 0,
+  ok(!!hm && Math.hypot(hm.p[0] - shP1[jL * 3], hm.p[1] - shP1[jL * 3 + 1], hm.p[2] - shP1[jL * 3 + 2]) < 0.03 && hm.pw[0] < 0,
     `the RIGHT shoe shows the stroke mirrored: its surface at the mirror spot is the sculpted one (world x ${hm?.pw[0].toFixed(3)}, local ${hm?.p.map(v => v.toFixed(3))})`)
   await shot('b-left-shoe-brushed')
   // a stroke on the RIGHT shoe edits the same one shape (in its own space)
-  const jR = vi(12, 44), vR = loc(sh1, jR)   // segment 44 = the -x side of the shape = the right shoe's outer side
-  const [rx, ry] = await screenOf(rightW(aim(sh1, 12, 44)))
+  const jR = vi(14, 40), vR = loc(sh1, jR), vRp = loc(shP1, jR)   // segment 40 = the -x side of the shape = the right shoe's outer side
+  const [rx, ry] = await screenOf(rightW(aim(shP1, 14, 40)))
   const hr = await hitAt(rx, ry)
-  ok(!!hr && hr.pw[0] < 0 && Math.hypot(hr.p[0] - vR[0], hr.p[1] - vR[1], hr.p[2] - vR[2]) < 0.03, `a click on the RIGHT shoe is taken into the shoe's space through the mirror (${hr?.p.map(v => v.toFixed(3))})`)
+  ok(!!hr && hr.pw[0] < 0 && Math.hypot(hr.p[0] - vRp[0], hr.p[1] - vRp[1], hr.p[2] - vRp[2]) < 0.03, `a click on the RIGHT shoe is taken into the shoe's space through the mirror (${hr?.p.map(v => v.toFixed(3))})`)
   for (let k = 0; k < 3; k++) await click(rx, ry)
   const sh2 = await posOf('shoes')
   ok(Math.hypot(...loc(sh2, jR)) > Math.hypot(...vR) + 0.01, 'brushing the right shoe moves the one shape (both shoes follow)')
@@ -125,13 +131,14 @@ try {
   ok(maxDiff(await posOf('shoes'), sh2) > 0 && same(await posOf('torso'), t0), 'Undo with the shoes active steps the shoes back')
   await tap('[data-sculpt="redo"]')
   ok(maxDiff(await posOf('shoes'), sh2) === 0, 'Redo brings it back')
-  // Fit to feet: the sculpted box back to the base box, then undo
-  await tap('[data-sculpt="fit"]')
-  const fb = bounds(await posOf('shoes')), want = [-HX, -HY, -HZ, HX, HY, HZ]
-  ok(fb.every((v, i) => Math.abs(v - want[i]) < 2e-4) && /fitted to the feet/.test(await status()), `Fit to feet: the shoe's box = the base box (${fb.map(v => v.toFixed(3)).join(',')})`)
-  await shot('c-fit-to-feet')
-  await tap('[data-sculpt="undo"]')
-  ok(maxDiff(await posOf('shoes'), sh2) === 0, 'Undo after Fit to feet: the sculpted size back')
+  // s4 (replaces Fit to feet): Size X widens the placed shoe, the local (carved) shape is untouched; Reset transform restores
+  const pb0 = bounds(await placed('shoes'))
+  await setRange('[data-sculpt-xf="s0"]', '2'); await sleep(400)
+  const pb1 = bounds(await placed('shoes'))
+  ok(pb1[3] - pb1[0] > (pb0[3] - pb0[0]) * 1.3 && maxDiff(await posOf('shoes'), sh2) === 0, `Size X: the placed shoe widens (${(pb0[3] - pb0[0]).toFixed(3)} -> ${(pb1[3] - pb1[0]).toFixed(3)}), its carve untouched`)
+  await shot('c-shoe-size-x')
+  await tap('[data-sculpt="reset-xf"]')
+  ok(maxDiff(bounds(await placed('shoes')), pb0) < 1e-6 && maxDiff(await posOf('shoes'), sh2) === 0, 'Reset transform: the default size back, the carve kept')
   await tap('[data-sculpt="save"]'); await sleep(1500)
   ok(/saved the shoes/.test(await status()), `Save: the shoes saved (${await status()})`)
   // the views
@@ -145,12 +152,13 @@ try {
   const tv = loc(t0, 1 + 40 * 96 + 8)
   const [tx, ty] = await screenOf(tv); await click(tx, ty)
   await tap('[data-sculpt="save"]'); await sleep(1500)
-  await tap('[data-sculpt-piece="scarf"]'); await tap('[data-sculpt="save"]'); await sleep(1500)
-  // the belt conformed to a near-plain check torso IS its base (nothing to save): give it a stroke first, like a real sculpt
-  await tap('[data-sculpt-piece="belt"]')
-  const bp = await posOf('belt'), bv: V3 = [(bp[(88 * 16) * 3] + bp[(89 * 16 + 1) * 3]) / 2, (bp[(88 * 16) * 3 + 1] + bp[(89 * 16 + 1) * 3 + 1]) / 2, (bp[(88 * 16) * 3 + 2] + bp[(89 * 16 + 1) * 3 + 2]) / 2]
-  const [bx, by] = await screenOf(bv); await click(bx, by); await click(bx, by)
-  await tap('[data-sculpt="save"]'); await sleep(1500)
+  // s4: an untouched blob at its default transform IS its base (nothing to save): give scarf + belt a stroke, like a real sculpt
+  const frontOf = (a: number[], x: number, y: number): V3 => { let b = 0, bd = Infinity; for (let i = 0; i < a.length; i += 3) { if (a[i + 2] <= 0) continue; const d = Math.hypot(a[i] - x, a[i + 1] - y) - a[i + 2] * 0.01; if (d < bd) { bd = d; b = i } } return [a[b], a[b + 1], a[b + 2]] }
+  for (const [pc, y] of [['scarf', 0.55], ['belt', -0.3]] as const) {
+    await tap(`[data-sculpt-piece="${pc}"]`)
+    const [bx, by] = await screenOf(frontOf(await placed(pc), 0.1, y)); await click(bx, by); await click(bx, by)
+    await tap('[data-sculpt="save"]'); await sleep(1500)
+  }
   const f1 = await getFile(p)
   ok(KEYS.every(k => (f1.sculpts?.[`zz-check-${k}`]?.offsets?.length ?? 0) > 0) && f1.sculpts?.['zz-check-shoes']?.base === f1.bases?.shoes,
     `GET: check torso / scarf / belt / shoes saved, the shoes on their own base (${KEYS.map(k => f1.sculpts?.[`zz-check-${k}`]?.offsets?.length).join(' / ')})`)
@@ -172,7 +180,7 @@ try {
   const ks = (q: Page) => q.evaluate(() => (window as unknown as W).__keeperSculpt)
   const feet = (q: Page) => q.evaluate(() => (window as unknown as W).__keeperFeet?.() ?? null)
   await garden(p, 'owner')
-  ok(await until(async () => { const s = await ks(p); return !!s && s.torso === 6626 && s.scarf === 1536 && s.belt === 1536 && s.shoes === SHOE_N }, 30000),
+  ok(await until(async () => { const s = await ks(p); return !!s && s.torso === 6626 && s.scarf === BLOB_N && s.belt === BLOB_N && s.shoes === SHOE_N }, 30000),
     `owner (?sculptcheck=1): his keeper wears the saved torso + scarf + belt + shoes (${JSON.stringify(await ks(p))})`)
   const ft = await feet(p)
   ok(!!ft && ft.length === 2 && ft.every(f => f && f.shoe && f.verts.includes(SHOE_TRI_VERTS)), `both feet wear the shoe in place of the foot (${JSON.stringify(ft?.map(f => [f.name, f.shoe, f.verts]))})`)

@@ -7,13 +7,18 @@
 // mirror-paired vertices (sculpt.ts mirror).
 import type { Pill } from './sculpt'
 
-export type BrushKind = 'pull' | 'push' | 'smooth' | 'flatten'
+export type BrushKind = 'pull' | 'push' | 'smooth' | 'flatten' | 'hug'
 export const BRUSHES: readonly { id: BrushKind; label: string; key: string }[] = [
   { id: 'pull', label: 'Pull', key: '1' },
   { id: 'push', label: 'Push', key: '2' },
   { id: 'smooth', label: 'Smooth', key: '3' },
   { id: 'flatten', label: 'Flatten', key: '4' },
+  // M301 s4: shrink-wrap a blob onto the torso (scarf / belt only): each vertex slides along its own horizontal ray toward the
+  // torso's surface + HUG_GAP, so a big blob carves down to a fitted band in a few strokes
+  { id: 'hug', label: 'Hug torso', key: '5' },
 ]
+/** the clearance "Hug torso" leaves off the torso surface (m) */
+export const HUG_GAP = 0.015
 export type V3 = [number, number, number]
 export type Dab = {
   kind: BrushKind
@@ -28,6 +33,8 @@ export type Dab = {
   mirror: boolean
   /** flatten's plane (the surface at the stroke's first dab); defaults to p / n */
   plane?: { p: V3; n: V3 }
+  /** hug's target surface: the torso radius on the ray from (0, y, 0) at angle a = atan2(x, z) (null = no torso there) */
+  surface?: (a: number, y: number) => number | null
 }
 
 export const RADIUS_MIN = 0.03, RADIUS_MAX = 0.6
@@ -89,6 +96,18 @@ export function applyDab(pos: Float32Array, pill: Pick<Pill, 'count' | 'nbrStart
       const m = 1 / (b - a), f = k * w
       pos[i * 3] += (x * m - src[i * 3]) * f; pos[i * 3 + 1] += (y * m - src[i * 3 + 1]) * f; pos[i * 3 + 2] += (z * m - src[i * 3 + 2]) * f
     }
+  } else if (d.kind === 'hug') {
+    if (!d.surface) return 0
+    let moved = 0
+    for (const { i, w } of hits) {
+      const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2], rr = Math.hypot(x, z)
+      if (rr < 1e-6) continue
+      const R = d.surface(Math.atan2(x, z), y)
+      if (R === null || R <= 0) continue
+      const nr = rr + (R + HUG_GAP - rr) * k * w, f = nr / rr
+      pos[i * 3] = x * f; pos[i * 3 + 2] = z * f; moved++
+    }
+    return moved
   } else {
     // flatten: slide each vertex along the plane normal toward the plane (both sides: bumps come down, dents come up)
     for (const { i, w, side } of hits) {

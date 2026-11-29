@@ -7,10 +7,12 @@
 // The fit onto the keeper's unit torso (TORSO_R wide, 0..1 tall, same transform for torso / scarf / belt) is sculpt.ts fitOf.
 // M301 s3: saved SHOES = one shape in the foot's unit space (sculpt.ts shoeToFoot), worn on BOTH feet (the right through an X
 // mirror) in place of the keeper's own feet, riding each foot group like the part it replaces (so the walk / run clips move them).
+// M301 s4: scarf / belt / shoes are BLOBS placed by their saved TRANSFORM (sculpt.ts applyXf: local offsets -> placed), then the same
+// fit (scarf / belt: the torso fit; shoes: shoeToFoot), so he wears exactly what the bench shows.
 // ?sculptcheck=1 on the page = the checks' path: the keeper wears the zz-check-<piece> saves instead of his (never his keys).
 import { useEffect, useState } from 'react'
 import * as THREE from 'three'
-import { CHECK_PREFIX, applyFit, applyOffsets, buildPiece, fitOf, parseSculpts, shoeToFoot, type SculptKey, type SculptPiece } from './sculpt'
+import { CHECK_PREFIX, applyFit, applyOffsets, applyXf, buildPiece, fitOf, parseSculpts, shoeToFoot, xfOf, type SavedPiece, type SculptKey, type SculptPiece } from './sculpt'
 import { TORSO_R } from './keeper-bodies'
 
 export const WEAR_KEY = 'open:sculpt-wear.v1'
@@ -30,7 +32,7 @@ export type SculptWear = Partial<Record<SculptPiece, THREE.BufferGeometry>> & { 
  *  `prefix` = CHECK_PREFIX reads the checks' zz-check-<piece> saves instead (the ?sculptcheck=1 path). */
 export function wearFrom(raw: unknown, prefix = ''): SculptWear | null {
   const parsed = parseSculpts(raw)
-  const all: Partial<Record<SculptPiece, { offsets: readonly [number, number, number, number][] }>> = {}
+  const all: Partial<Record<SculptPiece, SavedPiece>> = {}
   for (const pc of ['torso', 'scarf', 'belt', 'shoes'] as const) { const s = parsed[`${prefix}${pc}` as SculptKey]; if (s) all[pc] = s }
   const t = all.torso
   if (!t || !t.offsets.length) return null
@@ -45,14 +47,14 @@ export function wearFrom(raw: unknown, prefix = ''): SculptWear | null {
   }
   const out: SculptWear = { torso: geo('torso', torsoPos, base.index) }
   for (const pc of ['scarf', 'belt'] as const) {
-    const s = all[pc]; if (!s || !s.offsets.length) continue
+    const s = all[pc]; if (!s) continue   // saved = worn (a carve, a transform, or both)
     const b = buildPiece(pc)
-    out[pc] = geo(pc, applyOffsets(b.pos, s.offsets), b.index)
+    out[pc] = geo(pc, applyXf(applyOffsets(b.pos, s.offsets), xfOf(pc, s)), b.index)
   }
   const sh = all.shoes
-  if (sh && sh.offsets.length) {   // the shoe's own fixed map onto the foot (not the torso fit)
+  if (sh) {   // the shoe's own fixed map onto the foot (not the torso fit)
     const b = buildPiece('shoes'), g = new THREE.BufferGeometry()
-    g.setAttribute('position', new THREE.BufferAttribute(shoeToFoot(applyOffsets(b.pos, sh.offsets)), 3))
+    g.setAttribute('position', new THREE.BufferAttribute(shoeToFoot(applyXf(applyOffsets(b.pos, sh.offsets), xfOf('shoes', sh))), 3))
     g.setIndex(new THREE.BufferAttribute(b.index, 1))
     g.computeVertexNormals(); g.computeBoundingSphere()
     g.name = 'sculpt-shoes'

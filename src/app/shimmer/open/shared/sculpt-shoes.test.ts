@@ -19,9 +19,9 @@ const same = (a: ArrayLike<number>, b: ArrayLike<number>) => a.length === b.leng
 // ── the shoe: fixed topology, closed + outward, mirror-paired, its box exactly the base box ──
 const shoe = buildShoe(), N = shoeCount()
 ok(SCULPT_PIECES.includes('shoes') && isPiece('shoes') && isPiece(`${CHECK_PREFIX}shoes`), 'shoes is a piece (+ its check key)')
-ok(shoe.count === N && countOf('shoes') === N && N === 31 * 48 + 2, `shoe: ${N} vertices`)
-ok(same(buildShoe().pos, shoe.pos) && same(buildPiece('shoes').index, shoe.index), 'shoe: the same vertices + triangles every build')
-ok(baseIdOf('shoes') === SHOE_ID && SHOE_ID !== PILL_ID && SHOE_ID.startsWith('shoe-'), 'shoe: its own base id')
+ok(shoe.count === N && N === 31 * 48 + 2, `shoe (legacy s3 base): ${N} vertices`)
+ok(same(buildShoe().pos, shoe.pos) && same(buildShoe().index, shoe.index), 'shoe: the same vertices + triangles every build')
+ok(baseIdOf('shoes') !== SHOE_ID && SHOE_ID !== PILL_ID && SHOE_ID.startsWith('shoe-'), 'shoe: the legacy s3 id is no longer the shoes base (s4 = a blob)')
 ok(shoe.index.length === 2 * 48 * 31 * 3, 'shoe: closed (2 triangles per quad, a fan at each pole)')
 {
   let vol = 0
@@ -112,23 +112,25 @@ ok(shoe.index.length === 2 * 48 * 31 * 3, 'shoe: closed (2 triangles per quad, a
   const pos = new Float32Array(shoe.pos); pos[100 * 3 + 2] += 0.02
   const off = offsetsOf(pos, shoe.pos)
   ok(off.length === 1 && Math.abs(applyOffsets(shoe.pos, off)[302] - pos[302]) < 6e-5, 'save: the shoe round-trips as offsets')
-  const f = parseSculpts({ shoes: { base: SHOE_ID, offsets: off }, [`${CHECK_PREFIX}shoes`]: { base: PILL_ID, offsets: off } })
-  ok(!!f.shoes && !f[`${CHECK_PREFIX}shoes`], 'parse: shoes on the shoe base only (the wrong base dropped)')
-  ok(cleanOffsets([[N, 0.1, 0, 0], [N - 1, 0.1, 0, 0]], countOf('shoes')).length === 1, 'save: an offset past the shoe count is dropped')
+  const f = parseSculpts({ shoes: { base: baseIdOf('shoes'), offsets: off }, [`${CHECK_PREFIX}shoes`]: { base: SHOE_ID, offsets: off } })
+  ok(!!f.shoes && !f[`${CHECK_PREFIX}shoes`], 'parse: shoes on the blob base only (the old shoe base not read as today\'s)')
+  const NB = countOf('shoes')
+  ok(cleanOffsets([[NB, 0.1, 0, 0], [NB - 1, 0.1, 0, 0]], NB).length === 1, 'save: an offset past the shoe count is dropped')
 }
 
 // ── the keeper wears them: both feet, in place of its own, riding each foot group; the right foot = the mirror ──
 {
-  const torso = { base: PILL_ID, offsets: [[100, 0, 0, 0.05]] }, shoes = { base: SHOE_ID, offsets: [[1 + 15 * 48 + 12, 0.04, 0, 0]] }
+  const blob = buildPiece('shoes'), NB = blob.count
+  const torso = { base: PILL_ID, offsets: [[100, 0, 0, 0.05]] }, shoes = { base: baseIdOf('shoes'), offsets: [[1 + 15 * 64 + 12, 0.04, 0, 0]] }
   const w = wearFrom({ torso, shoes })!
-  ok(!!w?.shoes && w.shoes.attributes.position.count === N, `wear: saved shoes worn (${w?.shoes?.attributes.position.count})`)
+  ok(!!w?.shoes && w.shoes.attributes.position.count === NB, `wear: saved shoes worn (${w?.shoes?.attributes.position.count})`)
   ok(!wearFrom({ torso })?.shoes, 'wear: no shoes saved = the keeper\'s own feet')
   ok(!wearFrom({ torso, [`${CHECK_PREFIX}shoes`]: shoes })?.shoes, 'wear: a check key is never worn on the plain path')
   const wc = wearFrom({ [`${CHECK_PREFIX}torso`]: torso, [`${CHECK_PREFIX}shoes`]: shoes, torso: { base: PILL_ID, offsets: [[5, 0, 0.1, 0]] } }, CHECK_PREFIX)
   ok(!!wc?.shoes && !!wc.torso && wc.torso.attributes.position.array[5 * 3 + 1] !== wearFrom({ torso: { base: PILL_ID, offsets: [[5, 0, 0.1, 0]] } })!.torso.attributes.position.array[5 * 3 + 1],
     'wear: the check path (?sculptcheck=1) wears the zz-check saves, not his')
   const k = buildKeeper(DEFAULT_LOOK, undefined, { sculpt: w }), plain = buildKeeper(DEFAULT_LOOK)
-  ok(k.group.userData.sculpt?.shoes === N, `keeper: says it wears the shoes (${JSON.stringify(k.group.userData.sculpt)})`)
+  ok(k.group.userData.sculpt?.shoes === NB, `keeper: says it wears the shoes (${JSON.stringify(k.group.userData.sculpt)})`)
   const L = k.group.getObjectByName('foot-l')!, R = k.group.getObjectByName('foot-r')!
   ok(L.userData.shoe === true && R.userData.shoe === true, 'keeper: both feet wear a shoe')
   const geosIn = (o: THREE.Object3D) => { const g: string[] = []; o.traverse(c => { const m = c as THREE.Mesh; if (m.isMesh) g.push(m.geometry.name) }); return g }
@@ -140,7 +142,7 @@ ok(shoe.index.length === 2 * 48 * 31 * 3, 'shoe: closed (2 triangles per quad, a
   const m = mergeKeeper(k)
   const toonOf = (n: string) => { let g: THREE.BufferGeometry | null = null; m.group.getObjectByName(n)!.traverse(c => { const x = c as THREE.Mesh; if (x.isMesh && !(x.material as THREE.Material).side) g ??= x.geometry }); return g! as THREE.BufferGeometry }
   const gl = toonOf('foot-l'), gr = toonOf('foot-r')
-  ok(gl.attributes.position.count === shoe.index.length && gr.attributes.position.count === shoe.index.length, `merge: each foot's merged shoe = the shoe's ${shoe.index.length / 3} triangles (${gl.attributes.position.count / 3}, ${gr.attributes.position.count / 3})`)
+  ok(gl.attributes.position.count === blob.index.length && gr.attributes.position.count === blob.index.length, `merge: each foot's merged shoe = the shoe's ${blob.index.length / 3} triangles (${gl.attributes.position.count / 3}, ${gr.attributes.position.count / 3})`)
   const bl = new THREE.Box3().setFromBufferAttribute(gl.attributes.position as THREE.BufferAttribute), brr = new THREE.Box3().setFromBufferAttribute(gr.attributes.position as THREE.BufferAttribute)
   ok(Math.abs(bl.min.x + brr.max.x) < 1e-5 && Math.abs(bl.max.x + brr.min.x) < 1e-5 && Math.abs(bl.max.z - brr.max.z) < 1e-5 && Math.abs(bl.min.y - brr.min.y) < 1e-6, 'merge: the right shoe is the left one mirrored')
   ok(Math.abs(bl.min.y + 0.045 * 1) < 0.02, `merge: the sole sits on the ground (${(bl.min.y + L.position.y).toFixed(4)} m)`)
