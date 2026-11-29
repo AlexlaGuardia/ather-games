@@ -47,7 +47,7 @@ for (const [el, list] of [['mana', names], ['storm', stormNames], ['earth', eart
   if (existsSync(f)) {
     const b = readFileSync(f), jl = b.readUInt32LE(12), j = JSON.parse(b.subarray(20, 20 + jl).toString('utf8'))
     const nodes = (j.nodes as { name?: string }[]).map(x => x.name), clips = (j.animations as { name: string }[]).map(a => a.name)
-    const bare = ['vulnitar', 'vulnixeth'].includes(n)   // PROP-STRIP 11-29: their whole aura was a ground prop (splash ring / still pool), stripped: no aura node, pinned below
+    const bare = ['vulnitar', 'vulnixeth', 'vulnavex', 'arcvex', 'vulnoris', 'vulnisk'].includes(n)   // PROP-STRIP 11-29: their whole aura was a ground prop (splash ring / still pool) or (echo-strip) the echo copies, stripped: no aura node, pinned below
     ok(['body', 'eyes', ...(bare ? [] : ['aura']), 'b_head', 'b_root'].every(x => nodes.includes(x)), `${n}: glb nodes body / eyes / ${bare ? '(no aura) ' : 'aura '}/ bones`)
     ok(['idle', 'walk', 'run', 'sit', 'lie'].every(c => clips.includes(c)), `${n}: clips ${clips}`)
     ok(f !== `public${vulnara.url}` && readFileSync(f).length !== readFileSync(`public${vulnara.url}`).length, `${n}: not Vulnara's file`)
@@ -67,9 +67,8 @@ const glbBin = (n: string) => { const b = readFileSync(`public/open/spirits/${n}
 }
 {
   const j = glbJson('vulnavex'), nodes: string[] = j.nodes.map((x: { name?: string }) => x.name), run = j.animations.find((a: { name: string }) => a.name === 'run')
-  const sc = run.channels.find((c: { target: { node: number; path: string } }) => c.target.node === nodes.indexOf('b_e0_root') && c.target.path === 'scale')
-  ok(!!sc && run.channels.some((c: { target: { node: number; path: string } }) => c.target.node === nodes.indexOf('b_e0_root') && c.target.path === 'translation'), 'vulnavex: copy 0 drifts + fades in the run (translation + scale tracks)')
-  ok(run.channels.some((c: { target: { node: number } }) => c.target.node === nodes.indexOf('b_e1_fl_up')), 'vulnavex: copy 1 runs (its foreleg has a track)')
+  // echo-strip 11-29 (Alex: the copies are a MOVE, not her body; kept in docs/looks/prop-library-2026-11-29): no copy skeleton, no aura mesh
+  ok(!!run && !nodes.some(x => /^b_e\d_/.test(x)) && !nodes.includes('aura') && nodes.includes('body') && nodes.includes('eyes'), 'vulnavex: no echo copies (no b_e* bones, no aura mesh)')
 }
 // M244 s1c: Vulnamyr's eight tails (each its own chain, each moving), Vulnalys the dire-wolf build (still four-legged, bigger than Vulnara)
 const body = (n: string) => {   // the 'body' mesh's rest positions + skin, read off the glb (accessor min/max are not enough: the brush counts)
@@ -110,7 +109,7 @@ const body = (n: string) => {   // the 'body' mesh's rest positions + skin, read
 }
 {
   const j = glbJson('arcvex'), nodes: string[] = j.nodes.map((x: { name?: string }) => x.name), run = j.animations.find((a: { name: string }) => a.name === 'run')
-  ok(run.channels.some((c: { target: { node: number; path: string } }) => c.target.node === nodes.indexOf('b_e0_root') && c.target.path === 'scale') && run.channels.some((c: { target: { node: number } }) => c.target.node === nodes.indexOf('b_e1_fl_up')), 'arcvex: two copies that run, drift + fade (as the pure Ace)')
+  ok(!!run && !nodes.some(x => /^b_e\d_/.test(x)) && !nodes.includes('aura') && nodes.includes('body') && nodes.includes('eyes'), 'arcvex: no echo copies (echo-strip 11-29: a move, kept in prop-library-2026-11-29)')
 }
 for (const n of ['vulnarcelle', 'vulnarceth', 'arcvex']) {
   const nodes: string[] = glbJson(n).nodes.map((x: { name?: string }) => x.name)
@@ -139,7 +138,7 @@ for (const n of stormNames) {
   for (const s of ['l', 'r']) ok(['up', 'lo', 'mt', 'paw'].every(b => nodes.includes(`b_leg_${s}_${b}`)) && ['arm_' + s + '_up', 'arm_' + s + '_lo', 'hand_' + s].every(b => nodes.includes('b_' + b)), `orethar: ${s} leg chain + ${s} arm (upright hulk, the biped rig)`)
   ok(!nodes.some(x => /^b_(fl|fr|hl|hr)_/.test(x)) && !nodes.some(x => /^b_e\d_/.test(x)), 'orethar: no quadruped legs, no echoes')
   const run = glbJson('vulnoris').animations.find((a: { name: string }) => a.name === 'run'), vn: string[] = glbJson('vulnoris').nodes.map((x: { name?: string }) => x.name)
-  ok(run.channels.some((c: { target: { node: number; path: string } }) => c.target.node === vn.indexOf('b_e0_root') && c.target.path === 'scale') && run.channels.some((c: { target: { node: number } }) => c.target.node === vn.indexOf('b_e1_fl_up')), 'vulnoris: two whole copies that run, drift + fade (as Vulnavex / Arcvex)')
+  ok(!!run && !vn.some(x => /^b_e\d_/.test(x)) && !vn.includes('aura') && vn.includes('body'), 'vulnoris: no echo copies (echo-strip 11-29: a move, kept in prop-library-2026-11-29)')
 }
 for (const n of ['vulnoraya', 'vulnoris', 'vulnorun']) {
   const nodes: string[] = glbJson(n).nodes.map((x: { name?: string }) => x.name)
@@ -190,7 +189,7 @@ for (const n of waterNames) {
   ok(m.quality.spring.peak_rad['walk:ear_l'] >= 1.5 * o.quality.spring.peak_rad['walk:ear_l'], `marelle: her ears swing wider in the walk (${m.quality.spring.peak_rad['walk:ear_l']} vs Vulnitar ${o.quality.spring.peak_rad['walk:ear_l']} rad)`)
   // PROP-STRIP 11-29 (Alex 11-28: nothing that is not part of her): the splash ring + still pool were ground props, gone: no aura mesh at all (b_cloud stays, empty)
   for (const n of ['vulnitar', 'vulnixeth']) { const nn: string[] = glbJson(n).nodes.map((x: { name?: string }) => x.name); ok(nn.includes('body') && nn.includes('eyes') && !nn.includes('aura'), `${n}: no ground prop, no aura mesh (${nn.filter(x => !x?.startsWith('b_')).join(', ')})`) }
-  const rv: string[] = glbJson('vulnisk').nodes.map((x: { name?: string }) => x.name); ok([0, 1].every(k => rv.includes(`b_e${k}_head`)), 'vulnisk: two water copies on their own skeletons')
+  const rv: string[] = glbJson('vulnisk').nodes.map((x: { name?: string }) => x.name); ok(!rv.some(x => /^b_e\d_/.test(x)) && !rv.includes('aura') && rv.includes('body'), 'vulnisk: no water copies (echo-strip 11-29: a move, kept in prop-library-2026-11-29)')
 }
 // M244 sheet 5: Luminel's four hover like her (the hover rig: b_hover unkeyed, every clip in the air), each her own silhouette + motif on the aura
 {
@@ -242,9 +241,12 @@ for (const n of waterNames) {
   const span = (n: string, mesh: string, k: number) => { const e = ext(n, mesh); return e.max[k] - e.min[k] }
   ok(span('luminthar', 'eyes', 0) > 1.3 * span('luminarc', 'eyes', 0), `luminthar: big wings (eyes-part span ${span('luminthar', 'eyes', 0).toFixed(2)} vs Luminarc ${span('luminarc', 'eyes', 0).toFixed(2)})`)
   ok(span('lumicelle', 'aura', 0) > 1.4 && span('lumicelle', 'aura', 1) > 1.4, `lumicelle: her ring of orbs round her (aura ${span('lumicelle', 'aura', 0).toFixed(2)} x ${span('lumicelle', 'aura', 1).toFixed(2)} glb)`)
-  ok(ext('arcet', 'aura').min[2] < -2.0 && span('arcet', 'aura', 2) > 2.4 * span('arcet', 'body', 2), `arcet: two copies streaming behind (aura from z ${ext('arcet', 'aura').min[2].toFixed(2)}, ${(span('arcet', 'aura', 2) / span('arcet', 'body', 2)).toFixed(1)}x her length)`)
+  // echo-strip 11-29 (Alex: the copies + the lightning below a hoverer are MOVES, not her body; kept in docs/looks/prop-library-2026-11-29):
+  // Arcet's two copies and Luminthar's forks are gone, each aura is her lamp alone (same vertex count as her lamp part, inside her body's depth)
+  const cnt = (n: string, mesh: string) => { const j = glbJson(n), mi = j.nodes.find((x: { name?: string }) => x.name === mesh).mesh; return j.accessors[j.meshes[mi].primitives[0].attributes.POSITION].count as number }
+  for (const n of ['arcet', 'luminthar']) ok(cnt(n, 'aura') === cnt(n, 'lamp') && ext(n, 'aura').min[2] >= ext(n, 'body').min[2] && ext(n, 'aura').min[1] >= ext(n, 'body').min[1], `${n}: aura = her lamp alone (aura ${cnt(n, 'aura')} verts, lamp ${cnt(n, 'lamp')}; aura from z ${ext(n, 'aura').min[2].toFixed(2)}, y ${ext(n, 'aura').min[1].toFixed(2)})`)
   ok(span('lumiceth', 'body', 1) > 1.1 * span('luminarc', 'body', 1) && ext('lumiceth', 'body').min[1] < ext('luminarc', 'body').min[1] - 0.15, `lumiceth: a cloak past her feet (body ${span('lumiceth', 'body', 1).toFixed(2)} tall vs Luminarc ${span('luminarc', 'body', 1).toFixed(2)})`)
-  ok(met('arcet').cull.min[2] < -2 && met('luminthar').cull.max[0] > 1 && met('lumiceth').body_mean_top > met('luminthar').body_mean_top, 'culling holds the motifs (Arcet copies, Luminthar span); Lumiceth stands tallest in her cloak')
+  ok(met('arcet').cull.min[2] > -1 && met('luminthar').cull.max[0] > 1 && met('lumiceth').body_mean_top > met('luminthar').body_mean_top, 'culling holds her (Arcet alone now, Luminthar span); Lumiceth stands tallest in her cloak')
 }
 // M244 sheet 7: Luminore's four BROKE OUT of the egg: grounded like her (no hover), but up on legs with arms, taller, the shell at her feet
 {

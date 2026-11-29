@@ -98,7 +98,7 @@ def lathe(c, prof, col, k=18):
     return P, np.array(Fc), col
 COPPER, COPPER_HI, BRASS, GLASS, POT_IN, PINK, BLUE, CORK, CHAIN, SWIRL, GHOST = (184, 104, 52), (226, 150, 86), (214, 170, 80), (236, 236, 250), (92, 50, 24), (244, 120, 176), (126, 116, 236), (176, 128, 72), (168, 150, 120), (255, 214, 96), (214, 200, 246)
 AURA_LURE = (COPPER, COPPER_HI, BRASS, GLASS, POT_IN, PINK, BLUE, CORK, CHAIN) if FORM == 'araeth' else ()
-AURA_ROOT = (GHOST,) if FORM == 'avis' else ()          # the ghost sits behind her on the ground (root); the rest is skinned to the nearest body vertex
+AURA_ROOT = (GHOST,) if FORM == 'avis' else ()          # (PROP-STRIP 11-29: the ghost is stripped, nothing rides here now) the ghost sat behind her on the ground (root); the rest is skinned to the nearest body vertex
 def aura_parts():
     out = []
     if FORM == 'gulp':   # the glowing gold swirl over her belly: rising flame lines and one spiral, laid on the skin
@@ -109,7 +109,9 @@ def aura_parts():
             P, Fc, col = S.strip(Q, SWIRL, .0075, .0045); out.append((P, Fc, col))
         t = np.linspace(0, 3.4 * np.pi, 40); rr = .012 * t; Q = np.array([onb(-.13 + rr[i] * np.cos(t[i]), .30 + rr[i] * np.sin(t[i]) * 1.1) for i in range(len(t))])
         out.append(S.strip(Q, SWIRL, .007, .0045))
-    elif FORM == 'avis':   # the ghost copy: her own surface again, coarse, pale, behind her and up to her right
+    elif FORM == 'avis':   # PROP-STRIP 11-29 (Alex 11-29: the copy is a MOVE, not her body; kept in docs/looks/prop-library-2026-11-29): no aura part
+        pass
+    elif False:            # (the ghost copy, kept for the record, never built: her own surface again, coarse, pale, behind her and up to her right)
         import trimesh
         from marching import surface
         lo, hi = S.BOUNDS; V, Fc = surface(S.field, lo, hi, .022); m = trimesh.Trimesh(V, Fc, process=False); k = max(m.split(only_watertight=False), key=lambda q: len(q.faces))
@@ -131,7 +133,9 @@ def aura_parts():
     return out
 _glb = S.glb
 def glb_with_aura(path, parts):
-    aV, aF, aC = S.join(aura_parts()); parts = dict(parts, aura=(aV, aF, aC, S.normals(aV, aF))); print('aura tris', len(aF), 'verts', len(aV)); return _glb(path, parts)
+    ap = aura_parts()
+    if not ap: print('no aura part'); return _glb(path, parts)   # PROP-STRIP 11-29: Croakavis has none
+    aV, aF, aC = S.join(ap); parts = dict(parts, aura=(aV, aF, aC, S.normals(aV, aF))); print('aura tris', len(aF), 'verts', len(aV)); return _glb(path, parts)
 S.glb = glb_with_aura
 if FORM == 'araeth':   # her globe: plain round, no bud points (the eyes() source draws two calyx points: drop them)
     src = S._eyes_src; a = "    for a in (0, np.pi):"; assert a in src; src = src.replace(a, "    for a in ():"); S._eyes_src = src; exec(compile(src, 'croak_eyes', 'exec'), S.__dict__)

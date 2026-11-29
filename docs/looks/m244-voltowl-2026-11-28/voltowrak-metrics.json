@@ -1,6 +1,6 @@
 {
  "bones": 25,
- "glb_bytes": 507936,
+ "glb_bytes": 483216,
  "tris": {
   "body": 10080,
   "eyes": 1174
@@ -127,15 +127,14 @@
  "body_mean_top": 1.023,
  "glb_long": 0.5677,
  "span_rest_glb": 2.043,
- "aura_tris": 1530,
+ "aura_tris": 530,
  "quality": {
   "standard": "m244-quality-2026-11-28 (springs: tufts, wing tips, tail)",
   "wing_off_head": 71,
   "head_off_wing": 34,
   "aura": {
    "head": 235,
-   "near": 60,
-   "root": 520
+   "near": 60
   },
   "springs": {
    "gain": {

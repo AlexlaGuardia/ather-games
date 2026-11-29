@@ -102,6 +102,7 @@ if FORM == 'luminthar':
             m = Q[3]; Q2 = bolt3(m, m + nz(np.asarray(b) - a + V3(np.sign(a[0] + 1e-3) * .4, .1, 0)) * .22, 4, .03, 30 + i); out.append(C.tube(Q2, .008, .002, FORK, 5))
         return out
     S.aura_parts = aura_parts; S.AURA_DEFAULT = 'hips'
+    S.aura_parts = lambda: []   # PROP-STRIP 11-29 (Alex 11-29: the lightning below a hoverer is a MOVE, not her body; kept in docs/looks/prop-library-2026-11-29): her forks are gone, the aura is her lamp alone
 
 elif FORM == 'lumicelle':
     # VIRTUOSO: the performer. Slender, upright, standing on long dancer's legs, a little curled tail, wings at her back, and the motif: a
@@ -162,6 +163,7 @@ elif FORM == 'arcet':
                 out.append((X, F, np.c_[np.round(255 * (np.minimum(255, np.outer(sh, col)) / 255.) ** 2.2), np.full(len(X), 255)]))   # linear, like join's
         return out
     S.ghosts = ghosts; S.AURA_DEFAULT = 'hover'
+    S.ghosts = None   # PROP-STRIP 11-29 (Alex 11-29: the copies are a MOVE, not her body; kept in docs/looks/prop-library-2026-11-29): the aura is her lamp alone
 
 elif FORM == 'lumiceth':
     # ENIGMA: the stern one. Squat and still, her wings drawn round her as a CLOAK of ice-blue that falls past her feet in a jagged hem (the

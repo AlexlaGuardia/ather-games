@@ -1,6 +1,6 @@
 {
  "bones": 24,
- "glb_bytes": 804036,
+ "glb_bytes": 409260,
  "weights_bad": 0,
  "walk": {
   "dur_s": 0.57,
@@ -75,6 +75,6 @@
   "leg_reach_ratio_max": 0.7,
   "length_m": 1.016,
   "height_m": 0.485,
-  "lowest_bone": "fl_paw"
+  "lowest_bone": "hl_paw"
  }
 }

@@ -648,7 +648,9 @@ def aura(Vb, Fb):
             s_ = trimesh.creation.icosphere(1, r); q = np.asarray(s_.vertices) * V3(1.1, .75, 1.2) + tip + o; parts.append((q, np.asarray(s_.faces)))
         col = '#c8f2f2'
     # PROP-STRIP 11-29: Vulnixeth's still pool (disc + ripple rings on the ground) is gone too: no aura; the drips on her belly + legs stay (body)
-    elif FORM in ('rok', 'vex', 'arcvex', 'noris', 'nisk'):
+    # PROP-STRIP 11-29 (Alex 11-29: the echo copies are MOVES, not her body; kept in docs/looks/prop-library-2026-11-29 for a later idle):
+    # Vulnavex / Arcvex / Vulnoris / Vulnisk lose their whole copies (and rig_awaken.py no longer builds the running echoes): no aura
+    elif FORM == 'rok':
         import fast_simplification as fs
         v, f = fs.simplify(np.asarray(Vb, np.float32), np.asarray(Fb, np.int32), target_count=1600)
         at = [((-.48, 0, -.42), .80), ((.48, 0, -.42), .80), ((-.86, 0, -.74), .70), ((.86, 0, -.74), .70)] if FORM == 'rok' else [((-.38, .05, -1.02), .84), ((-.74, .10, -1.90), .70)]

@@ -21,7 +21,7 @@ const ONLY = flag('--only', '').split(',').filter(Boolean).map(Number)
 const AW = GALLERY.filter(r => r.aw && (!ONLY.length || ONLY.includes(r.num)))
 // PROP-STRIP 11-29 (Alex 11-28: nothing that is not part of her, so she moves normally): forms whose WHOLE aura was a ground prop now ship
 // with no aura part at all (as the base forms). For them the assert flips: no aura mesh mounted. Add a look here only when its sculpt drops the part.
-const NO_AURA = new Set(['cragkor', 'craglaya', 'craglix', 'marlothar', 'marnami', 'vulnitar', 'vulnixeth', 'noctithar', 'undelle', 'noctivex', 'aurlok', 'arcvik', 'oregrak', 'tidarok'])
+const NO_AURA = new Set(['cragkor', 'craglaya', 'craglix', 'marlothar', 'marnami', 'vulnitar', 'vulnixeth', 'noctithar', 'undelle', 'noctivex', 'aurlok', 'arcvik', 'oregrak', 'tidarok', 'vulnavex', 'arcvex', 'vulnoris', 'vulnisk', 'croakavis'])   // + echo-strip 11-29: the echo copies are moves, not her body (prop-library-2026-11-29)
 /* +4 Noctix, sheet 26; +4 Tidari, sheet 24; +4 Lumebear, sheet 27; +4 Aurlotl, sheet 28; +4 Lepnix, sheet 29; +4 Leparc, sheet 30 */ ok(GALLERY.filter(r => r.aw).length === 136, `136 awakened rows in the roster (${GALLERY.filter(r => r.aw).map(r => `#${r.num} ${r.name}`).join(', ')})`)
 const br = await puppeteer.launch({ protocolTimeout: 900000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 try {
@@ -119,9 +119,9 @@ try {
       ok(legs.length === 8 && !(s1?.names ?? []).some(x => /^b_(fl|fr|hl|hr)_/.test(x)), `#${row.num} upright on the biped rig (${legs.length} leg bones), no quadruped legs`)
       ok(d.length > 0 && Math.max(...d) > 0.05 && Math.min(...d) < -0.05, `#${row.num} walks with feet alternating (${Math.min(...d).toFixed(3)} .. ${Math.max(...d).toFixed(3)} glb)`)
     }
-    if (look === 'arcvex' || look === 'vulnoris' || look === 'vulnisk') {
-      const s1 = await sample('run', 12, 60), e = (s1?.out ?? []).map(o => o.bones.b_e0_head ?? [0, 0, 0]), ex = e.length ? Math.max(...e.map(q => Math.hypot(q[0] - e[0][0], q[1] - e[0][1], q[2] - e[0][2]))) : 0
-      ok(ex > 0.2, `#${row.num} her copies move during the run (copy 0 head travels ${ex.toFixed(3)} glb)`)
+    if (look === 'arcvex' || look === 'vulnoris' || look === 'vulnisk') {   // echo-strip 11-29 (Alex: the copies are a move, kept in prop-library-2026-11-29): no copy skeleton runs with her now
+      const s1 = await sample('run', 4, 60), eb = (s1?.names ?? []).filter(x => /^b_e\d_/.test(x))
+      ok(!!s1 && (s1.names ?? []).length > 0 && eb.length === 0, `#${row.num} no echo copies (copy bones ${eb.length})`)
     }
     if (look === 'marelle') {   // sheet 4: her hanging jester ears hang (tip below the ear root) and SWING in the walk (the baked springs)
       await p.click('[data-gallery-clip="walk"]').catch(() => {}); await sleep(800)
@@ -302,9 +302,9 @@ try {
         ok(lo >= -0.003 && bhi < 0.04, `#${row.num} ${c}: nothing under the ground (lowest body / aura ${(lo * 1000).toFixed(1)} mm glb) and his body on it (body lowest at most ${(bhi * 1000).toFixed(1)} mm)`)
       }
     }
-    if (look === 'vulnavex') {
-      const s1 = await sample('run', 12, 60), e = (s1?.out ?? []).map(o => o.bones.b_e0_head ?? [0, 0, 0]), ex = e.length ? Math.max(...e.map(q => Math.hypot(q[0] - e[0][0], q[1] - e[0][1], q[2] - e[0][2]))) : 0
-      ok(ex > 0.2, `#${row.num} her copies move during the run (copy 0 head travels ${ex.toFixed(3)} glb)`)
+    if (look === 'vulnavex') {   // echo-strip 11-29 (Alex: the copies are a move, kept in prop-library-2026-11-29): no copy skeleton runs with her now
+      const s1 = await sample('run', 4, 60), eb = (s1?.names ?? []).filter(x => /^b_e\d_/.test(x))
+      ok(!!s1 && (s1.names ?? []).length > 0 && eb.length === 0, `#${row.num} no echo copies (copy bones ${eb.length})`)
     }
     if (look === 'vulnamyr') {   // M244 s1c: EIGHT tails, each its own chain; every clip clears the ground; in the sit the tips stay below her head
       for (const c of ['idle', 'walk', 'run', 'sit', 'lie']) {

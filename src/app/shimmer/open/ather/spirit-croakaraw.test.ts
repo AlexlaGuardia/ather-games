@@ -27,7 +27,9 @@ for (const n of looks) {
   ok(existsSync(`public/open/spirits/${n}-icon.png`), `${n}: her gallery icon (our render)`)
   ok(!PUBLIC_FORMS.has(n), `${n}: not in PUBLIC_FORMS (owner preview only)`)
   ok(CROAKARA_AW_DIAL[n] > formGrow('croakara') && L.h > parent.h * 1.2, `${n}: grown past Croakara (dial ${CROAKARA_AW_DIAL[n]} vs ${formGrow('croakara')})`)
-  ok(L.glow?.part === 'aura' && m.tris.aura > 0, `${n}: her motif (aura part, ${m.tris.aura} tris) glows`)
+  if (n === 'croakavis') { const b = readFileSync(`public${L.url}`), jl = b.readUInt32LE(12), nodes: string[] = JSON.parse(b.subarray(20, 20 + jl).toString('utf8')).nodes.map((x: { name?: string }) => x.name)
+    ok(m.tris.aura === 0 && m.aura_lowest_glb === null && !nodes.includes('aura') && nodes.includes('body') && nodes.includes('eyes'), `croakavis: no aura part (echo-strip 11-29: her ghost copy is a move, kept in docs/looks/prop-library-2026-11-29; nodes ${nodes.filter(x => !x?.startsWith('b_')).join(', ')})`) }
+  else ok(L.glow?.part === 'aura' && m.tris.aura > 0, `${n}: her motif (aura part, ${m.tris.aura} tris) glows`)
   ok(Math.abs(L.rig!.glbLen - m.glbLen) < 1e-3, `${n}: glbLen = her metrics (${m.glbLen})`)
   if (n === 'croakalys') {
     ok(m.biped && m.ground && Math.abs(L.rig!.clipV.walk - m.walk.v_glb) < 1e-4 && Math.abs(L.rig!.clipV.run - m.run.v_glb) < 1e-4, `croakalys: the ground biped, clip speeds = her metrics (${m.walk.v_glb} / ${m.run.v_glb})`)
@@ -35,7 +37,7 @@ for (const n of looks) {
     for (const c of ['idle', 'walk', 'run', 'sit', 'lie']) ok(m[c].lowest_glb >= -0.0015 && m[c].body_max_lowest_glb < 0.01, `croakalys ${c}: nothing under the ground (${m[c].lowest_glb}) and on it (${m[c].body_max_lowest_glb})`)
   } else {
     ok(m.bones === 19 && Math.abs(L.rig!.clipV.walk - 0.55 / m.height_m) < 2e-3 && Math.abs(L.rig!.clipV.run - 2.4 / m.height_m) < 1e-2, `${n}: the live Croakara frog rig (19 bones), clips timed at her height_m ${m.height_m}`)
-    ok(m.aura_lowest_glb >= 0 && ['idle', 'walk', 'run', 'sit', 'lie'].every(c => m[c].lowest_m > -0.003), `${n}: body / eyes / aura keep above the ground (aura lowest ${m.aura_lowest_glb})`)
+    ok((n === 'croakavis' ? m.aura_lowest_glb === null : m.aura_lowest_glb >= 0) && ['idle', 'walk', 'run', 'sit', 'lie'].every(c => m[c].lowest_m > -0.003), `${n}: body / eyes / aura keep above the ground (aura lowest ${m.aura_lowest_glb})`)
     ok(m.jiggle_peak_rad.walk > 0.05, `${n}: baked lure springs (walk peak ${m.jiggle_peak_rad.walk} rad)`)
   }
 }

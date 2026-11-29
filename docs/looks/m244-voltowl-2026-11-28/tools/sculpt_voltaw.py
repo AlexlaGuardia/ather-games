@@ -116,7 +116,8 @@ if FORM == 'voltowrak':
         below = []
         for a in np.radians((20, 95, 160, 220, 300)):                                               # lightning forking from under her down to the ground
             r = RNG.uniform(.42, .62); below += bolt((.03 * np.cos(a), .16, .03 * np.sin(a)), (r * np.cos(a), FLOOR, r * np.sin(a) * .8), 6, .05, .013, .003, BOLT, 1)
-        add_aura(below, 'root')
+        # PROP-STRIP 11-29 (Alex 11-29: the lightning forking down to the ground is a MOVE, not her body; kept in docs/looks/prop-library-2026-11-29):
+        # still built (so RNG draws stay the same for everything after), never added: her aura is the crest + the wing-root shards
     L.aura = aura
 
 elif FORM == 'voltowaya':

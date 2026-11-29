@@ -34,6 +34,7 @@ for (const n of looks) {
   ok(VOLTOWL_AW_DIAL[n] > formGrow('voltowl') && L.h > parent.h * 1.2 && (alexSized(`awakened:${n}`) || Math.abs(m.dial * 1.88 / 1.4 - VOLTOWL_AW_DIAL[n]) < 0.006), `${n}: grown past Voltowl (dial ${VOLTOWL_AW_DIAL[n]} vs ${formGrow('voltowl')}; = rig dial ${m.dial} x 1.88 / 1.4, M249 grew Voltowl)`)
   ok(!L.rig?.hover && !!L.rig?.fly && Math.abs(m.glb_long - VOLTOWL_AW_LEN[n]) < 1e-3 && L.rig!.glbLen === VOLTOWL_AW_LEN[n], `${n}: an owl on the ground that flies, glbLen = her metrics (${m.glb_long})`)
   for (const c of ['idle', 'walk', 'sit', 'lie']) ok(m[c].lowest_m > -0.0005 && m[c].lowest_m < 0.01, `${n} ${c}: on the ground, nothing under it (lowest ${m[c].lowest_m} m)`)
+  if (n === 'voltowrak') ok(!m.quality.aura.root && m.quality.aura.head > 0 && m.quality.aura.near > 0, `voltowrak: no lightning forking down to the ground (echo-strip 11-29: a move, kept in docs/looks/prop-library-2026-11-29); crest + wing-root shards stay (aura bones ${JSON.stringify(m.quality.aura)})`)
   ok(m.run.lowest_m > 0.05 && m.all_lowest_with_aura_glb > -0.0015, `${n}: the run is FLIGHT (lowest ${m.run.lowest_m} m); her aura never under the ground (${m.all_lowest_with_aura_glb} glb)`)
   ok(m.quality.springs.peak['walk:earl'] > 0.05 && m.quality.springs.peak['run:wingl'] > 0.05, `${n}: baked springs on the tufts + wing tips`)
   if (!existsSync(`public${L.url}`)) continue

@@ -204,7 +204,7 @@ if FORM == 'myr':   # M244 s1c: the eight tails' own motion over every clip, the
 if FORM in ('ceth', 'nitar', 'nixeth'):   # sheet 2: the cloud bone undoes the root's motion every frame (the root drops her into the lie)
     for c in clips:
         for p in clips[c]: p.T['cloud'] = -np.asarray(p.T['root'], float)
-if FORM in ('vex', 'arcvex', 'noris', 'nisk'):   # M244 s1b (Alex 11-27): her two gold copies RUN: each plays her run a beat behind, left where she just ran (drifting back
+if FORM in () and FORM in ('vex', 'arcvex', 'noris', 'nisk'):   # PROP-STRIP 11-29: the running copies are stripped (a move, not her body; prop-library-2026-11-29). M244 s1b (Alex 11-27): her two gold copies RUN: each plays her run a beat behind, left where she just ran (drifting back
     import echoes as E   # at her own run speed, 4 glb/s), and shrinks away (the fade; the glow material is opaque); hidden when she is not running
     def trail(k):
         def mv(c, u):

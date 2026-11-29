@@ -30,6 +30,7 @@ for a, b in (("os.path.join(HERE, '../croakling.glb')", "GLB_IN"), ("os.path.joi
     assert a in src, a; src = src.replace(a, b)
 lin = lambda c: np.round(255 * (np.array(c) / 255.) ** 2.2)
 def hook_aura(parts, live, W, V0, nb):
+    if 'aura' not in live: return V0[:1], ns['K'].four(W[:1].copy())   # PROP-STRIP 11-29: Croakavis has no aura part: low() sees one body vertex for it
     aP = live['aura']['POSITION'].astype(float); aC = live['aura']['COLOR_0'][:, :3].astype(int); ix = nb.index
     isc = lambda cs: np.zeros(len(aP), bool) if not cs else np.min([np.abs(aC - lin(c)).max(1) for c in cs], 0) <= 1
     aw = W[cKDTree(V0).query(aP)[1]].copy(); lu, ro = isc(F.AURA_LURE), isc(F.AURA_ROOT)
@@ -65,6 +66,6 @@ sys.modules['sculpt_croakling'] = S
 exec(compile(src, 'rig_croakling(' + FORM + ')', 'exec'), ns)
 P, T = ns['P'], ns['T']; tops = [P.verts('body', P.globals('idle', T['idle'] * k / 110)) for k in range(110)]
 M = json.load(open(MET_OUT)); M['body_mean_top'] = round(float(np.mean([x[:, 1].max() - x[:, 1].min() for x in tops])), 3); M['jiggle_peak_rad'] = JIG
-gl = [(c, P.globals(c, T[c] * k / 60)) for c in T for k in range(60)]; M['aura_lowest_glb'] = round(float(min(P.verts('aura', g)[:, 1].min() for c, g in gl)), 4)
-M['glbLen'] = round(float(np.ptp(P.m['body']['POSITION'][:, 2])), 3); M['tris']['aura'] = len(P.m['aura']['F'])
+gl = [(c, P.globals(c, T[c] * k / 60)) for c in T for k in range(60)]; HA = 'aura' in P.m; M['aura_lowest_glb'] = round(float(min(P.verts('aura', g)[:, 1].min() for c, g in gl)), 4) if HA else None
+M['glbLen'] = round(float(np.ptp(P.m['body']['POSITION'][:, 2])), 3); M['tris']['aura'] = len(P.m['aura']['F']) if HA else 0
 json.dump(M, open(MET_OUT, 'w'), indent=1); print('body_mean_top', M['body_mean_top'], 'aura lowest', M['aura_lowest_glb'], 'glbLen', M['glbLen'])

@@ -1,10 +1,10 @@
 {
  "bones": 19,
- "glb_bytes": 620468,
+ "glb_bytes": 585720,
  "tris": {
   "body": 15120,
   "eyes": 2408,
-  "aura": 1400
+  "aura": 0
  },
  "height_m": 0.38643000235512664,
  "idle": {
@@ -124,6 +124,6 @@
   "sit": 0.012,
   "lie": 0.0
  },
- "aura_lowest_glb": 0.0268,
+ "aura_lowest_glb": null,
  "glbLen": 0.868
 }

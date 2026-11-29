@@ -1,10 +1,10 @@
 {
  "bones": 24,
- "glb_bytes": 786856,
+ "glb_bytes": 400904,
  "weights_bad": 0,
  "walk": {
   "dur_s": 0.57,
-  "lowest_m": -0.0012,
+  "lowest_m": -0.0005,
   "rest_lowest_m": 0.0,
   "edge_stretch_p99": 1.31,
   "edge_stretch_max": 2.65,
@@ -20,12 +20,12 @@
   },
   "planted_foot_drift_max_m": 0.0001,
   "length_m": 1.297,
-  "height_m": 0.697,
+  "height_m": 0.698,
   "lowest_bone": "fr_paw"
  },
  "run": {
   "dur_s": 0.432,
-  "lowest_m": -0.0004,
+  "lowest_m": 0.0003,
   "rest_lowest_m": 0.0,
   "edge_stretch_p99": 1.85,
   "edge_stretch_max": 5.41,
@@ -42,7 +42,7 @@
   },
   "planted_foot_drift_max_m": 0.0005,
   "length_m": 1.274,
-  "height_m": 0.663,
+  "height_m": 0.664,
   "lowest_bone": "fr_paw"
  },
  "idle": {
@@ -88,7 +88,9 @@
    },
    "walk": {
     "start": 0.2315
-   }
+   },
+   "walk_lift": 0.001,
+   "run_lift": 0.001
   },
   "spring": {
    "gain": {
@@ -129,6 +131,6 @@
   "top_over_eyes": 1.769,
   "eyes_y": 0.575,
   "low_y": 0.0,
-  "aura_r": 1.326
+  "aura_r": 0
  }
 }
