@@ -279,6 +279,7 @@ export function makeFormation(members: () => readonly Member[], where?: (id: str
   let facing = false, lagYaw = NaN, prev: Vec | null = null, speed = 0, still = 0, trail: Vec[] = [], fileLeft = 0, last: Assigned = { layout: 'arc', slots: {} }
   return {
     tick(k, dt, hold = false) {
+      const wall = Math.max(0, Math.min(0.5, dt))   // M271: her stand is timed in real seconds (a 3 fps phone still calls them in ~1.2 s)
       dt = Math.max(0, Math.min(0.1, dt))
       const jump = !prev || Math.hypot(k.x - prev.x, k.z - prev.z) > FORM.teleport
       clock += dt
@@ -331,7 +332,7 @@ export function makeFormation(members: () => readonly Member[], where?: (id: str
       // M271: faced and stood SIT.after s (open ground, the roam's arc) = they come up and sit in front of her, until she walks / turns away
       // The idle camera looking about (hold) is not her turning away: they stay sat (an idle skit, M126 s2, still takes them first).
       // Up again, each one's roam spot is where she sat, so the roam's own yield steps her out of a walking keeper's way (M259).
-      if (!hold) facedFor = facing && speed < FORM.moveOn && o.roam && a.layout === 'arc' ? facedFor + dt : 0
+      if (!hold) facedFor = facing && speed < FORM.moveOn && o.roam && a.layout === 'arc' ? facedFor + wall : 0
       if (sitAt && !hold && (!facedFor || Math.hypot(k.x - sitAt.x, k.z - sitAt.z) > SIT.moved)) {
         for (const id in sitting) { const p = where?.(id), sp = roam.get(id), sl = a.slots[id]; if (p && sp) { sp.x = p.x; sp.z = p.z; if (sl) a.slots[id] = { ...sl, x: p.x, z: p.z } } }
         sitAt = null; sitting = {}

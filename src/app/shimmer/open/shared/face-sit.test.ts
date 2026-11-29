@@ -43,6 +43,12 @@ const front = (k: Keeper, p: Vec) => { const f = forwardOf(k.yaw), d = dist(k, p
   ok(!wall, 'a spot behind a wall from her is left out (she stays where she is)')
 }
 
+// ── 1b. the stand is timed in real seconds: a 3 fps phone (dt 0.33, the formation's own clock capped at 0.1 a tick) calls them in ~1.2 s
+{ const team: Member[] = ['a', 'b'].map((id, i) => ({ id, kind: 'spirit' as const, r: 0.4 })), at = new Map<string, Vec>([['a', { x: -1, z: 5 }], ['b', { x: 1, z: 5 }]])
+  const f = makeFormation(() => team, id => at.get(id), { roam: true }), k: Keeper = { x: 0, z: 0, yaw: Math.PI }
+  let n = 0; for (; n < 30 && !f.state().sitting; n++) f.tick(k, 1 / 3)
+  ok(f.state().sitting && n * (1 / 3) <= SIT.after + 0.7, `3 fps: sat after ${(n / 3).toFixed(2)} s of real time (SIT.after ${SIT.after})`) }
+
 // ── 2. the live roaming formation, the real trot, every spirit look
 const looks = [...Object.entries(SPIRIT_MODELS), ...Object.entries(SPIRIT_RIGS).map(([s, L]) => [`${s} (rig)`, L] as const)].filter(([, L]) => !!L)
 for (const [tag, L] of looks) {

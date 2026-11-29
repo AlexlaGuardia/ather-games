@@ -6,7 +6,7 @@
 // stands, members + radii, facing, sitting), __spiritModel.rigs (each spirit's drawn rig: its body's clip weights).
 //  1. Boot: the formation holds the 3 spirits.
 //  2. Walk 4 m, stop with her BACK to them 2.5 s: nobody comes to sit.
-//  3. She turns to face them and stands: within 10 s every spirit is 1.8-2.4 m from her, in front of her (within 60 deg of her
+//  3. She turns to face them and stands: within 15 s (25 s --desktop: swiftshader draws a 1280 frame ~1/s and the trot caps a frame at 0.25 s) every spirit is 1.8-2.4 m from her, in front of her (within 60 deg of her
 //     forward), sat (her sit clip's weight > 0.5), facing her (within 25 deg), and no two bodies overlap.
 //  4. E at one of them opens her (the talk options offer Open).
 //  5. She turns away and walks 4 m: within 1.5 s of setting off nobody is sat any more; 3 s after she stops, all three keep with
@@ -94,7 +94,7 @@ try {
   K = { ...K, yaw: yawTo(f2, true) }
   const t3 = Date.now(); let f3: F | null = null, s3: Record<string, number> = {}, good = false
   const sat = (f: F, s: Record<string, number>) => !!f.sitting && spirits(f).every(id => f.pos[id] && dK(f, id) >= 1.8 && dK(f, id) <= 2.4 && front(f, id) > 0.5 && (s[id] ?? 0) > 0.5)
-  while (Date.now() - t3 < 10000) { f3 = await tpF(K.x, K.z, K.yaw); s3 = await sits(); if (f3 && sat(f3, s3)) { await sleep(1200); f3 = await tpF(K.x, K.z, K.yaw); s3 = await sits(); good = true; break } await sleep(150) }
+  while (Date.now() - t3 < (desk ? 25000 : 15000)) { f3 = await tpF(K.x, K.z, K.yaw); s3 = await sits(); if (f3 && sat(f3, s3)) { await sleep(1200); f3 = await tpF(K.x, K.z, K.yaw); s3 = await sits(); good = true; break } await sleep(150) }
   f3 = f3!
   const ids = spirits(f3), r = Object.fromEntries(f3.members.map(m => [m.id, m.r]))
   const eye = ids.map(id => { const q = f3!.pos[id], y = f3!.yaw?.[id]; return y === undefined ? NaN : Math.abs(wrap(y - Math.atan2(f3!.keeper.x - q.x, f3!.keeper.z - q.z))) * 180 / Math.PI })

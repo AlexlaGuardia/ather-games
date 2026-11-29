@@ -8,7 +8,7 @@
 //  2. Walk 4 m, stop, turn her BACK to the spirits (M259: they roam round her on their own spots, so "behind" is read off where
 //     they stand, not assumed): NOT looking at her (out-facing, > 60 deg off her).
 //  3. She turns in place to face them (towards the spirits' middle): facing; 0.5 s later each spirit's forward points at her within 15 deg.
-//  4. Held: 2 s later still within 15 deg.
+//  4. Held: once they have come up and sat in front of her (M271), still within 15 deg.
 //  5. She turns away: facing off, they look out again (> 60 deg off); she walks 4 m and all three keep with her (M259 s2: within the
 //     30 m roam max and never on her, > 1.2 m; was within 4 m, the M126 heel).
 //  6. 0 page errors.
@@ -103,8 +103,11 @@ try {
   await shot('b-faced')
 
   // 4. held
-  const f4 = (await hold(2000))!, e4 = offEye(f4)
-  ok(!!f4.facing && e4.every(a => a < 15), `4. held while she keeps facing them (${fmt(e4)})`)
+  // M271 (11-29): faced and stood ~1.2 s they now walk up and sit 2 m in front of her, so "held" is read once they have sat (a walk up
+  // faces where she walks); scripts/m271-face-sit-check.mts checks the sit itself
+  let f4 = (await hold(2000))!, e4 = offEye(f4)
+  for (let t = 0; t < 40 && !(f4.facing && (f4 as any).sitting && e4.every(a => a < 15)); t++) { f4 = (await hold(500))!; e4 = offEye(f4) }
+  ok(!!f4.facing && e4.every(a => a < 15), `4. held while she keeps facing them, sat in front of her (M271) (${fmt(e4)}; sitting ${!!(f4 as any).sitting})`)
 
   // 5. she turns away, then walks on
   K = { ...K, yaw: yawTo(f4, false) }; const f5 = (await hold(2500))!, e5 = offEye(f5)
