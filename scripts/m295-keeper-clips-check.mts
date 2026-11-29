@@ -48,6 +48,17 @@ const sample = (p: Page, key: string, ms: number) => p.evaluate((k: string, ms: 
   const out: Probe[] = [], t = setInterval(() => { const q = (window as any).__keeperClips?.all?.()?.[k]; if (q) out.push(JSON.parse(JSON.stringify(q))) }, 40)
   setTimeout(() => { clearInterval(t); r(out) }, ms)
 }), key, ms)
+/** sample until the figure has been airborne and is back on its feet (jump/fall seen, then anything else), or ms */
+const sampleJump = (p: Page, key: string, ms: number) => p.evaluate((k: string, ms: number) => new Promise<Probe[]>(r => {
+  const out: Probe[] = []; let air = false
+  const t = setInterval(() => {
+    const q = (window as any).__keeperClips?.all?.()?.[k]; if (!q) return
+    out.push(JSON.parse(JSON.stringify(q)))
+    if (q.clip === 'jump' || q.clip === 'fall') air = true
+    else if (air) { clearInterval(t); clearTimeout(cap); r(out) }
+  }, 40)
+  const cap = setTimeout(() => { clearInterval(t); r(out) }, ms)
+}), key, ms)
 const range = (S: Probe[], limb: string, ax: number) => { const v = S.map(s => s.limbs[limb]?.[ax]).filter(x => Number.isFinite(x)) as number[]; return v.length ? Math.max(...v) - Math.min(...v) : 0 }
 const clips = (S: Probe[]) => [...new Set(S.map(s => s.clip))].join(',')
 try {
@@ -71,10 +82,15 @@ try {
   ok(range(w1, 'foot-l', 2) > 0.1 && range(w1, 'foot-r', 2) > 0.1, `3. its feet swing (foot z range L ${range(w1, 'foot-l', 2).toFixed(3)} R ${range(w1, 'foot-r', 2).toFixed(3)} m)`)
   ok(w2.some(s => s.clip === 'walk' || s.clip === 'run'), `3. B's view of A plays ${clips(w2)} (${w2.length} samples)`)
   ok(range(w2, 'foot-l', 2) > 0.1 && range(w2, 'foot-r', 2) > 0.1, `3. A's LEGS move in B's window (foot z range L ${range(w2, 'foot-l', 2).toFixed(3)} R ${range(w2, 'foot-r', 2).toFixed(3)} m)`)
-  // 4 · jump
-  const jA = sample(a, 'me', 3500), jB = sample(b, aid!, 3500)
+  // 4 · jump. M299 s3: the walker clamps its step to 1/20 s, so at a low frame rate (a loaded EliteDesk, swiftshader, two
+  // browsers) a jump lasts longer in WALL time than the old fixed 3.5 s window: it saw 'jump' but the 'fall' came after. Wait
+  // for A to stand first, then sample until A has jumped, fallen and landed again (cap 15 s). The assert is unchanged.
+  await poll(async () => ((await a.evaluate(() => (window as any).__keeperClips?.all?.()?.me?.clip)) === 'idle'), 15000)
+  const fps = await a.evaluate(() => new Promise<number>(r => { let n = 0; const t0 = performance.now(); const f = () => { n++; if (performance.now() - t0 < 1000) requestAnimationFrame(f); else r(n) }; requestAnimationFrame(f) }))
+  const jA = sampleJump(a, 'me', 15000), jB = sampleJump(b, aid!, 15000)
   await sleep(200); await a.keyboard.down('Space'); await sleep(250); await a.keyboard.up('Space')
   const [j1, j2] = await Promise.all([jA, jB])
+  console.log(`  (A at ~${fps} fps; jump window ${j1.length} samples)`)
   ok(j1.some(s => s.clip === 'jump') && j1.some(s => s.clip === 'fall'), `4. A jumps: its doll plays ${clips(j1)}`)
   ok(j2.some(s => s.clip === 'jump' || s.clip === 'fall'), `4. B sees A ${clips(j2)}`)
   // 5 · cast / hit / fall on demand
