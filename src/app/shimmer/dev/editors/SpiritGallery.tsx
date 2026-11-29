@@ -16,7 +16,7 @@ import { AWAKENED_FORMS, formLook, spiritModelFor, type SpiritLook } from '../..
 import { basePreviewFor } from '../../open/ather/spirit-base-preview'
 import { RIG_CLIPS, type RigClip } from '../../open/ather/spirit-rig'
 import { ELEMENT_COLORS } from '../../spirits/spirit'
-import { loadSizes, saveSize, sizeLines, sizeSlot, SIZE_MAX, SIZE_MIN, SIZE_STEP, type SizeForm } from './gallery-size'
+import { cleanScale, loadSizes, saveSize, sizeLines, sizeSlot, SIZE_MAX, SIZE_MIN, SIZE_STEP, type SizeForm } from './gallery-size'
 import { StageKeeper } from './gallery-size-view'
 import { MANAMAL_ROWS, MANAMAL_TARGET, ManamalStageBody } from './ManamalGallery'   // M274 s1, M277: the Mana'mal dial
 import { MANAMAL_CLIPS, type ManamalClip } from '../../open/shared/manamal-models'
@@ -61,13 +61,43 @@ export default function SpiritGallery() {
   // M249: the size slider, per form, this browser's (loaded after mount: no localStorage on the server)
   const [sizes, setSizes] = useState<Record<string, number>>({})
   const [copied, setCopied] = useState('')
-  useEffect(() => { setSizes(loadSizes()) }, [])
+  // M277 s2: a Mana'mal's size SAVES on the server (open/shared/manamal-sizes.json, owner route), not only in this browser. On load the
+  // server's height wins; a different value already in this browser is OFFERED (stray), never silently dropped; one the server has no entry for stays as the unsaved working value.
+  const [msaved, setMsaved] = useState<Record<string, number>>({}), [stray, setStray] = useState<Record<string, number>>({}), [mstate, setMstate] = useState('')
+  useEffect(() => {
+    const local = loadSizes()
+    setSizes(local)
+    fetch('/shimmer/save-manamal-sizes', { cache: 'no-store' }).then(r => r.ok ? r.json() : Promise.reject(new Error(`load ${r.status}`)))
+      .then((j: { sizes: Record<string, number> }) => {
+        const srv = j.sizes ?? {}, next = { ...local }, st: Record<string, number> = {}
+        for (const r of MANAMAL_ROWS) {
+          const slot = sizeSlot({ kind: 'manamal', id: r.id }), sc = srv[r.id] != null ? cleanScale(srv[r.id] / r.spec.h) : null
+          if (sc == null) continue
+          if (local[slot] != null && Math.abs(local[slot] - sc) > 0.004) st[slot] = local[slot]
+          next[slot] = sc; saveSize(slot, sc)
+        }
+        setMsaved(srv); setSizes(next); setStray(st)
+      }).catch(e => setMstate(`Sizes not loaded: ${e instanceof Error ? e.message : e}`))
+  }, [])
   const sf: SizeForm | null = mrow ? { kind: 'manamal', id: mrow.id } : sizeFormOf(row, look), slot = sf ? sizeSlot(sf) : '', scale = (slot && sizes[slot]) || 1
   const lines = sf ? sizeLines(sf, scale) : []
   const sizeEl = useRef<HTMLDivElement>(null)
   const setScale = (v: number | null) => { if (slot) setSizes(saveSize(slot, v)) }
+  const saveMsize = async () => {
+    if (!mrow) return
+    setMstate('Saving…')
+    const h = Math.round(mrow.spec.h * scale * 1000) / 1000, remove = Math.abs(scale - 1) < 0.004
+    try {
+      const r = await fetch('/shimmer/save-manamal-sizes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(remove ? { id: mrow.id, remove: true } : { id: mrow.id, h }) })
+      const j = await r.json()
+      if (!r.ok) throw new Error(j.error ?? `save ${r.status}`)
+      setMsaved(j.sizes); setStray(({ [slot]: _x, ...o }) => o); setMstate(remove ? `Cleared ${mrow.id} (the table's h stands)` : `Saved ${mrow.id}: ${h} m`)
+    } catch (e) { setMstate(`Not saved: ${e instanceof Error ? e.message : e}`) }
+  }
+  const msavedH = mrow ? msaved[mrow.id] ?? null : null
+  const mIsSaved = mrow ? (msavedH == null ? Math.abs(scale - 1) < 0.004 : Math.abs(msavedH - mrow.spec.h * scale) < 0.0015) : false
   const copy = () => { const txt = lines.join('\n'); setCopied(txt); navigator.clipboard?.writeText(txt).catch(() => {}) }
-  useEffect(() => { setCopied('') }, [slot])
+  useEffect(() => { setCopied(''); setMstate('') }, [slot])
   // M294 s1: the shimmer of the form on the stage (working copy > saved > default); Done ticks save at once; N / M over every built form
   const sh = useShimmers(slot), cur: Shimmer = sh.work[slot] ?? sh.saved[slot] ?? SHIMMER_DEFAULT
   const allSlots = useMemo(() => [...GALLERY.flatMap(r => { const f = sizeFormOf(r, lookOf(r)); return f ? [sizeSlot(f)] : [] }),
@@ -142,6 +172,9 @@ export default function SpiritGallery() {
           <span data-gallery-size-n style={{ fontFamily: GAME, fontSize: 11, fontVariantNumeric: 'tabular-nums', minWidth: 230 }}>x{scale.toFixed(2)} · <span data-gallery-size-h /></span>
           <Btn on={false} attr={{ 'data-gallery-size-copy': '' }} onClick={copy}>Copy values</Btn>
           <Btn on={false} attr={{ 'data-gallery-size-reset': '' }} onClick={() => setScale(null)}>Reset</Btn>
+          {mrow && <Btn on={false} attr={{ 'data-gallery-size-save': '', 'data-gallery-size-saved': String(mIsSaved) }} onClick={() => void saveMsize()}>{mIsSaved ? 'Saved' : 'Save'}</Btn>}
+          {mrow && stray[slot] != null && <Btn on={false} attr={{ 'data-gallery-size-stray': '' }} onClick={() => { setScale(stray[slot]); setStray(({ [slot]: _x, ...o }) => o) }}>{`Use this browser's x${stray[slot].toFixed(2)}`}</Btn>}
+          {mrow && mstate && <span data-gallery-size-state style={{ flexBasis: '100%', fontSize: 11, opacity: 0.7 }}>{mstate}</span>}
           {copied && <pre data-gallery-size-line style={{ flexBasis: '100%', margin: 0, fontSize: 11, padding: '6px 8px', borderRadius: 6, background: 'rgba(0,0,0,.4)', whiteSpace: 'pre-wrap' }}>{copied}</pre>}
         </div>}
         {(look || mrow) && slot && <ShimmerPanel slot={slot} s={cur} on={sh.on} setOn={sh.setOn} set={setSh} save={() => void sh.save(slot, cur)}

@@ -4,6 +4,7 @@
 // ★ PURE. Run: npx tsx src/app/shimmer/open/shared/manamal-models.test.ts
 import type { CompanionId } from './companion'
 import type { DevLegendaryId } from './dev-legendaries'
+import { savedManamalH } from './manamal-sizes'
 
 export type ManamalClip = 'idle' | 'walk' | 'run' | 'sit' | 'lie'
 export const MANAMAL_CLIPS: readonly ManamalClip[] = ['idle', 'walk', 'run', 'sit', 'lie']
@@ -60,7 +61,8 @@ export const MANAMAL_MODELS: Partial<Record<ManamalModelId, ManamalModelSpec>> =
   glowmite: { url: '/open/manamals/glowmite-rigged.glb', icon: '/open/manamals/glowmite-icon.png', h: 0.54, walkV: 0.8, runV: 2.4, emissive: '#7fe8d8', emissiveI: 0.08 },
   stillwyrm: { url: '/open/manamals/stillwyrm-rigged.glb', icon: '/open/manamals/stillwyrm-icon.png', h: 1.6, walkV: 1.0, runV: 2.2, emissive: '#bfe8e0', emissiveI: 0.08 },
 }
-export const manamalModel = (id: ManamalModelId): ManamalModelSpec | null => MANAMAL_MODELS[id] ?? null
+/** M277 s2: the spec the GAME draws: the table's, at Alex's saved height when he saved one (manamal-sizes.json); the gallery reads the raw table */
+export const manamalModel = (id: ManamalModelId): ManamalModelSpec | null => { const m = MANAMAL_MODELS[id]; if (!m) return null; const h = savedManamalH(id); return h == null ? m : { ...m, h } }
 
 /** what the companion plays: lying down when the skit naps it, still = idle, a walk under 1.4 m/s, else the run */
 export function manamalClip(speed: number, nap: number): ManamalClip {

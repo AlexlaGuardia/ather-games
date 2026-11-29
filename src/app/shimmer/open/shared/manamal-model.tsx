@@ -21,7 +21,7 @@ import { glbRig } from './anim-clips'
 import { makeClipOffsets } from './anim-offsets'   // M296 s2: the animation editor's saved clips layer on the glb's
 
 /** read-only probe for the checks: the Mana'mal models mounted now, by id, and the clip each plays */
-type MmProbe = { mounted: Record<string, number>; clips: Record<string, string> }
+type MmProbe = { mounted: Record<string, number>; clips: Record<string, string>; /** M277 s2: the height (m) each tag draws at */ h?: Record<string, number> }
 const probe = (): MmProbe => { const w = window as unknown as { __manamalModel?: MmProbe }; return (w.__manamalModel ??= { mounted: {}, clips: {} }) }
 
 const lin = (geo: THREE.BufferGeometry) => {
@@ -52,7 +52,7 @@ export function ManamalModel({ spec, clip, tag, flip }: { spec: ManamalModelSpec
     return { obj, mixer, actions, off, actList }
   }, [gltf, spec])
   const cur = useRef<string>('')
-  useEffect(() => { const p = probe(); p.mounted[tag] = (p.mounted[tag] ?? 0) + 1; return () => { p.mounted[tag] = Math.max(0, (p.mounted[tag] ?? 1) - 1); delete p.clips[tag]; mixer.stopAllAction() } }, [tag, mixer])
+  useEffect(() => { const p = probe(); p.mounted[tag] = (p.mounted[tag] ?? 0) + 1; (p.h ??= {})[tag] = spec.h; return () => { p.mounted[tag] = Math.max(0, (p.mounted[tag] ?? 1) - 1); delete p.clips[tag]; mixer.stopAllAction() } }, [tag, mixer, spec.h])
   useEffect(() => { off?.revive(); return () => off?.dispose() }, [off])
   useFrame((_, dt) => {
     const u = g.current?.parent?.userData ?? {}

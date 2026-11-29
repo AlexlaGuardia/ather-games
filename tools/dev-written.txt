@@ -11,6 +11,7 @@ data     src/app/shimmer/save-sound-vote/route.ts      src/app/shimmer/open/shar
 data     src/app/shimmer/save-keeper-proportions/route.ts src/app/shimmer/open/shared/keeper-proportions.json
 data     src/app/shimmer/save-anim/route.ts             src/app/shimmer/open/shared/anim-clips.json
 data     src/app/shimmer/save-shimmers/route.ts         src/app/shimmer/open/shared/shimmers.json
+data     src/app/shimmer/save-manamal-sizes/route.ts    src/app/shimmer/open/shared/manamal-sizes.json
 runtime  src/app/shimmer/save-anim/route.ts             public/   # M296: only READS the glb list (public/open/{spirits,manamals})
 data     src/app/shimmer/save-wilds-edit/route.ts      src/app/shimmer/world/wilds-edits.json
 data     src/app/shimmer/save-builder/route.ts     src/app/shimmer/world/wilds-edits.json
