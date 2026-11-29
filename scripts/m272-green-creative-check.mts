@@ -122,23 +122,28 @@ try {
   // so the walk is held in 1 s steps until it stalls or crosses, up to 30 s)
   const faceOf = (p: { x: number; z: number }) => Math.hypot(p.x - GATE.x, p.z - GATE.z) * Math.sign((p.x - GATE.x) * (TREE.x - GATE.x) + (p.z - GATE.z) * (TREE.z - GATE.z))
   const pos = () => g.evaluate(() => { const s = (window as W).__ather.state(); return { x: s.px as number, z: s.pz as number } })
+  // hold W, sampling every 150 ms: the closest the keeper's middle came to the trunk's middle, and how far it was pushed off its line
   const walkFrom = async (side: number) => {
     const st = onGreen(side, 13), tgt = onGreen(side, 0), yaw = Math.atan2(-(tgt.x - st.x), -(tgt.z - st.z))
+    const ux = (tgt.x - st.x) / 13, uz = (tgt.z - st.z) / 13
     await g.evaluate((x: number, z: number, y: number) => (window as W).__ather.tp(x, z, y), st.x, st.z, yaw); await sleep(2500)
-    const s0 = await pos(); let last = s0, still = 0
-    for (let t = 0; t < 30 && still < 3; t++) {
-      await g.keyboard.down('KeyW'); await sleep(1000); await g.keyboard.up('KeyW'); await sleep(200)
-      const p = await pos(); if (Math.hypot(p.x - last.x, p.z - last.z) < 0.05) still++; else still = 0; last = p
-      if (Math.abs(faceOf(p)) < 7) break
+    let minD = Infinity, maxOff = 0, last = await pos()
+    await g.keyboard.down('KeyW')
+    for (let t = 0; t < 200; t++) {
+      await sleep(150); const p = await pos(); last = p
+      minD = Math.min(minD, Math.hypot(p.x - TREE.x, p.z - TREE.z))
+      const rx = p.x - st.x, rz = p.z - st.z; maxOff = Math.max(maxOff, Math.abs(rx * uz - rz * ux))
+      if (Math.abs(faceOf(p)) < 6) break
     }
-    return { moved: Math.hypot(last.x - s0.x, last.z - s0.z), face: faceOf(last) }
+    await g.keyboard.up('KeyW'); await sleep(300)
+    return { face: faceOf(last), minD, maxOff }
   }
   const ctl = await walkFrom(-4)
-  console.log(`  control (side -4, nothing solid): walked ${ctl.moved.toFixed(2)} m, stands at face ${ctl.face.toFixed(2)}`)
-  ok(ctl.face < 9, `keeper (390): control walk on an open line passes face 9 (${ctl.face.toFixed(2)})`)
+  console.log(`  control (side -4, nothing solid): face ${ctl.face.toFixed(2)}, pushed ${ctl.maxOff.toFixed(2)} m off its line`)
+  ok(ctl.face < 9 && ctl.maxOff < 0.15, `keeper (390): control walk on an open line goes straight past face 9 (off line ${ctl.maxOff.toFixed(2)} m)`)
   const hit = await walkFrom(0)
-  console.log(`  at the tree (side 0): walked ${hit.moved.toFixed(2)} m, stands at face ${hit.face.toFixed(2)}`)
-  ok(hit.moved > 2.5 && hit.face > 9.2, `keeper (390): walking at the Pearlwood stops at its trunk (${hit.moved.toFixed(1)} m walked, stands at face ${hit.face.toFixed(2)}, the trunk at 9)`)
+  console.log(`  at the tree (side 0): face ${hit.face.toFixed(2)}, closest ${hit.minD.toFixed(2)} m to the trunk's middle, pushed ${hit.maxOff.toFixed(2)} m off its line`)
+  ok(hit.minD > 0.4 && hit.maxOff > 0.3, `keeper (390): the Pearlwood's trunk blocks: the keeper never comes within ${hit.minD.toFixed(2)} m of its middle (box half 0.28) and is pushed ${hit.maxOff.toFixed(2)} m round it`)
   await g.screenshot({ path: `${out}/e-keeper-at-trunk-390.png` as `${string}.png` })
   await g.close()
 } catch (e) { ok(false, `keeper crashed: ${String(e).slice(0, 300)}`) }
