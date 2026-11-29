@@ -55,8 +55,7 @@ try {
   const st0 = await A('state') as { px: number; pz: number; yaw: number } | null
   const X = st0?.px ?? 0, Z = st0?.pz ?? 0
   console.log(`  born at x ${X.toFixed(1)} z ${Z.toFixed(1)} yaw ${st0?.yaw?.toFixed(2)}`)
-  // M299 s2: the tutorial's talk keeps the camera turned to Greg, so turning on the spot showed ONE direction 5 times. Instead
-  // stand R m from Greg on each side, facing him: the camera looks across him at 4 different quarters of the Glade.
+  // M299 s2: views = R m from Greg on each side, facing him: the camera looks across him at 4 different quarters of the Glade.
   // the point the talk camera turns to (window.__talkLook.at: Greg's head, or the dewbears), else Greg's spot
   const G = await p.evaluate(() => ((window as any).__talkLook?.at ?? (window as any).__glade?.greg) as { x: number; z: number } | undefined)
   ok(!!G, `the talk camera's focus (${G?.x?.toFixed(1)}, ${G?.z?.toFixed(1)})`)
@@ -65,7 +64,10 @@ try {
   const views: [string, number, number, number][] = [['spawn', X, Z, st0?.yaw ?? 0], ...([['N', 0, -R], ['E', R, 0], ['S', 0, R], ['W', -R, 0]] as const).map(([n, dx, dz]) => [n, gx + dx, gz + dz, Math.atan2(dx, dz)] as [string, number, number, number])]
   const camYaws: number[] = []
   for (const [name, vx, vz, yaw] of views) {
-    await A('pin', false); await A('gladeAt', vx, vz, yaw); await sleep(5000); await A('pin', true); await A('look', yaw, -0.08); await sleep(1500)
+    // a key first: 45 s of quiet put the camera in idle drift (idle-mode.ts IDLE_AFTER 25 s), which overrode look() and was
+    // the real reason the s1 views all faced one way; input hands the view back, THEN we set it (and read inside 25 s)
+    await A('pin', false); await A('gladeAt', vx, vz, yaw); await sleep(4000); await p.keyboard.press('Shift'); await sleep(400)
+    await A('pin', true); await A('look', yaw, -0.08); await sleep(1500)
     const cam = await p.evaluate(() => { const st = (window as any).__ather?.state?.(); return st ? { x: st.px as number, z: st.pz as number, yaw: st.yaw as number } : null })
     if (cam) camYaws.push(cam.yaw)
     console.log(`  VIEW ${name}: asked x ${vx.toFixed(1)} z ${vz.toFixed(1)} yaw ${yaw.toFixed(2)} -> at x ${cam?.x?.toFixed(1)} z ${cam?.z?.toFixed(1)} yaw ${cam?.yaw?.toFixed(2)}`)
