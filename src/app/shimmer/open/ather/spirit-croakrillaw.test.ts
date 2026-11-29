@@ -35,6 +35,10 @@ for (const n of looks) {
     ok(m.biped && m.ground && Math.abs(L.rig!.clipV.walk - m.walk.v_glb) < 1e-4 && Math.abs(L.rig!.clipV.run - m.run.v_glb) < 1e-4, `rillesse: the ground biped, clip speeds = her metrics (${m.walk.v_glb} / ${m.run.v_glb})`)
     ok(m.body_mean_top > 1.1, `rillesse: she stands UP (body top ${m.body_mean_top} glb vs Croakrill's 0.854)`)
     for (const c of ['idle', 'walk', 'run', 'sit', 'lie']) ok(m[c].lowest_glb >= -0.0015 && m[c].body_max_lowest_glb < 0.01, `rillesse ${c}: nothing under the ground (${m[c].lowest_glb}) and on it (${m[c].body_max_lowest_glb})`)
+    // PROP-STRIP 11-29 (Alex 11-28: nothing that is not part of her): the lily pad + its two lilies on the ground are gone; the drops off both hands stay
+    const j = JSON.parse((b => b.subarray(20, 20 + b.readUInt32LE(12)).toString())(readFileSync(`public${L.url}`))), an = j.nodes.find((x: { name?: string }) => x.name === 'aura')
+    const aa = an ? j.accessors[j.meshes[an.mesh].primitives[0].attributes.POSITION] : null
+    ok(!!aa && aa.min[1] > 0.5 && aa.max[0] - aa.min[0] > 1.0, `rillesse: no lily pad / lilies on the ground, only the drops off both hands (aura from y ${aa?.min[1]?.toFixed(3)}, ${aa ? (aa.max[0] - aa.min[0]).toFixed(2) : '-'} wide)`)
   } else {
     ok(m.bones === 19 && Math.abs(L.rig!.clipV.walk - 0.55 / m.height_m) < 2e-3 && Math.abs(L.rig!.clipV.run - 2.4 / m.height_m) < 1e-2, `${n}: the live Croakrill frog rig (19 bones), clips timed at her height_m ${m.height_m}`)
     ok(m.aura_lowest_glb >= 0 && ['idle', 'walk', 'run', 'sit', 'lie'].every(c => m[c].lowest_m > -0.003), `${n}: body / eyes / aura keep above the ground (aura lowest ${m.aura_lowest_glb})`)

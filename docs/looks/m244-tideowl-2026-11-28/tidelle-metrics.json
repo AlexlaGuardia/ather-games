@@ -1,6 +1,6 @@
 {
  "bones": 25,
- "glb_bytes": 559876,
+ "glb_bytes": 484316,
  "tris": {
   "body": 9526,
   "eyes": 1128
@@ -92,7 +92,7 @@
  },
  "sit": {
   "dur_s": 6.0,
-  "lowest_m": 0.0038,
+  "lowest_m": 0.0005,
   "edge_stretch_p99": 1.74,
   "edge_stretch_max": 13.91,
   "worst_edge_at": [
@@ -104,11 +104,11 @@
   "leg_reach_ratio_max": 0.51,
   "span_m": 0.874,
   "length_m": 0.478,
-  "top_m": 0.565
+  "top_m": 0.562
  },
  "lie": {
   "dur_s": 4.2,
-  "lowest_m": 0.0038,
+  "lowest_m": 0.0005,
   "edge_stretch_p99": 1.26,
   "edge_stretch_max": 6.59,
   "worst_edge_at": [
@@ -120,20 +120,19 @@
   "leg_reach_ratio_max": 0.52,
   "span_m": 0.868,
   "length_m": 0.474,
-  "top_m": 0.571
+  "top_m": 0.568
  },
  "dial": 1.75,
  "all_lowest_with_aura_glb": 0.001,
  "body_mean_top": 1.2,
  "glb_long": 0.9193,
  "span_rest_glb": 1.747,
- "aura_tris": 4712,
+ "aura_tris": 1792,
  "quality": {
   "standard": "m244-quality-2026-11-28 (springs: tufts, wing tips, tail)",
   "wing_off_head": 4,
   "head_off_wing": 0,
   "aura": {
-   "root": 1612,
    "near": 760,
    "head": 180
   },
@@ -179,12 +178,12 @@
   "key_low": {
    "idle": 0.0028,
    "walk": 0.0028,
-   "sit": -0.0061,
-   "lie": -0.007
+   "sit": 0.0004,
+   "lie": -0.0005
   },
   "lift": {
-   "sit": 0.0071,
-   "lie": 0.008
+   "sit": 0.0006,
+   "lie": 0.0015
   }
  }
 }

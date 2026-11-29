@@ -51,8 +51,11 @@ if (looks.every(n => existsSync(`public/open/spirits/${n}-rigged.glb`))) {
   ok(ext('tidelle', 'body').max[1] > 1.2 * ext('tideowl', 'body').max[1], `tidelle: wings raised high (top ${ext('tidelle', 'body').max[1].toFixed(2)} vs ${ext('tideowl', 'body').max[1].toFixed(2)})`)
   ok(ext('tidowsk', 'body').min[2] < -0.6, `tidowsk: wings swept back, the dive (back z ${ext('tidowsk', 'body').min[2].toFixed(2)})`)
   ok(ext('tidowrok', 'aura').max[1] > 1.0 && span('tidowrok', 'aura', 0) > 1.6, `tidowrok: waves cresting up off both wing tips (aura top ${ext('tidowrok', 'aura').max[1].toFixed(2)}, ${span('tidowrok', 'aura', 0).toFixed(2)} wide)`)
-  ok(ext('tidelle', 'aura').min[1] < 0.09 && span('tidelle', 'aura', 2) > 1.1, `tidelle: stands in a pool (aura from y ${ext('tidelle', 'aura').min[1].toFixed(3)}, ${span('tidelle', 'aura', 2).toFixed(2)} across)`)
+  // PROP-STRIP 11-29 (Alex 11-28: nothing that is not part of her): this was 'tidelle: stands in a pool' (aura from y < .09, 1.1 across):
+  // the pool, its ripples + splash are gone, her aura = the drops under her wings + her crown gem
+  ok(ext('tidelle', 'aura').min[1] > 0.25 && span('tidelle', 'aura', 0) > 1.5, `tidelle: no pool on the ground, only the drops under both wings + the gem (aura from y ${ext('tidelle', 'aura').min[1].toFixed(3)}, ${span('tidelle', 'aura', 0).toFixed(2)} wide)`)
   ok(ext('tidowsk', 'aura').max[1] > 1.6, `tidowsk: the spear of water rises over her head (top ${ext('tidowsk', 'aura').max[1].toFixed(2)})`)
+  ok(span('tidowsk', 'aura', 0) > 0.8 && span('tidowsk', 'aura', 0) < 1.05, `tidowsk: the column winds round her, no splash crown / ripples out past it on the ground (aura ${span('tidowsk', 'aura', 0).toFixed(2)} wide, was 1.18)`)
   ok(ext('tidowmyr', 'aura').min[2] < -0.65 && ext('tidowmyr', 'aura').min[1] < 0.25, `tidowmyr: mist veils off her lower half + trailing off her tail (back z ${ext('tidowmyr', 'aura').min[2].toFixed(2)})`)
 }
 console.log(`spirit-tidowaw: ${pass} pass, ${fails.length} fail`)

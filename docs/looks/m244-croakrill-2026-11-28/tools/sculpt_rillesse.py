@@ -117,13 +117,17 @@ def lily(c, s=1.):
     for i in range(6): out.append(petal(c + V3(0, .024, 0), i * np.pi / 3 + .3, .95, .048 * s, .022 * s, PETAL_HI))
     out.append(ball(c + V3(0, .040 * s, 0), (.024 * s, .016 * s, .024 * s), LILYC, 5, 8))
     return out
+STRIP_GROUND = True   # PROP-STRIP 11-29 (Alex 11-28: nothing that is not part of her): the lily pad + its veins + the two lilies on the ground go;
+                      # her drops stay. They rode the root and the rig's pelvis solve never counted them, so her feet keep the same floor.
 def aura_parts():
-    rng = np.random.default_rng(42); out = [lily_pad()]
-    for i in range(7):   # pale veins across the pad
-        a = (i + .5) / 7 * (2 * np.pi - .5) + .25 - np.pi / 2 + np.pi; q = np.c_[np.linspace(.04, .48, 6) * np.cos(a), np.full(6, .0074), np.linspace(.04, .48, 6) * np.sin(a)]
-        P = np.vstack([q + V3(-np.sin(a), 0, np.cos(a)) * .005, q - V3(-np.sin(a), 0, np.cos(a)) * .005]); Fc = np.array([f for j in range(5) for f in ((j, j + 1, 6 + j + 1), (j, 6 + j + 1, 6 + j))])
-        out.append((P, Fc, PADV))
-    out += lily(V3(-.40, .0, .26), 1.75) + lily(V3(.40, .0, -.10), 1.6)
+    rng = np.random.default_rng(42); out = []
+    if not STRIP_GROUND:
+        out.append(lily_pad())
+        for i in range(7):   # pale veins across the pad
+            a = (i + .5) / 7 * (2 * np.pi - .5) + .25 - np.pi / 2 + np.pi; q = np.c_[np.linspace(.04, .48, 6) * np.cos(a), np.full(6, .0074), np.linspace(.04, .48, 6) * np.sin(a)]
+            P = np.vstack([q + V3(-np.sin(a), 0, np.cos(a)) * .005, q - V3(-np.sin(a), 0, np.cos(a)) * .005]); Fc = np.array([f for j in range(5) for f in ((j, j + 1, 6 + j + 1), (j, 6 + j + 1, 6 + j))])
+            out.append((P, Fc, PADV))
+        out += lily(V3(-.40, .0, .26), 1.75) + lily(V3(.40, .0, -.10), 1.6)
     for s in (1, -1):    # drops flung off her raised hands + arms
         for k in range(7):
             h = P_['HND'] * V3(s, 1, 1); p = h + V3(s * rng.uniform(.04, .22), rng.uniform(-.25, .12), rng.uniform(-.08, .14)); r = rng.uniform(.010, .017)

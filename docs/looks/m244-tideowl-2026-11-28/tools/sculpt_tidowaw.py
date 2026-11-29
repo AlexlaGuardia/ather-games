@@ -21,6 +21,7 @@ L.FORM = FORM; L.AURA = []; L.AURA_BONE = {}
 base_head, base_classes, base_decals = L.head, L.classes, L.decals
 RNG = np.random.default_rng(73)
 FLOOR = .085     # no aura under this (glb): the perch / sleep drop the root ~.06 and the hop dips it .03, and nothing may go under the ground
+STRIP_GROUND = True   # PROP-STRIP 11-29 (Alex 11-28: nothing that is not part of her): Tidelle's pool + ripples + splash, Tidowsk's splash crown + ripples
 FOAM, FOAM_HI, WAVE = (226, 250, 252), (246, 255, 255), (120, 214, 232)
 
 # ── aura builders ──
@@ -138,10 +139,11 @@ elif FORM == 'tidelle':
            ((.21, .49, -.03), .072), ((.14, .49, -.02), (.255, .505, -.03), .058, .042), 1.20, 1.50, ((-.88, -.03, -.72), (.88, 1.34, .42)))   # (the shoulder set out + lower than Voltowaya's: her raised blade ran up beside the head, the head cut severed it)
     L.head = tufted(base_head, r=(.050, .005))
     def aura():
-        pool = disc((0, FLOOR, .02), .22, .62, (150, 222, 238)) + [torus_flat((0, FLOOR + .004, .02), R, .007, (214, 248, 252)) for R in (.30, .43, .56)]
-        for a in np.radians(np.arange(0, 360, 30) + 12):                                              # the splash where she stands
-            b = V3(.20 * np.cos(a), FLOOR, .02 + .20 * np.sin(a)); pool.append(tube(np.array([b, b + V3(.05 * np.cos(a), .07, .05 * np.sin(a)), b + V3(.09 * np.cos(a), .10, .09 * np.sin(a))]), .010, .003, (236, 252, 255), 5))
-        add_aura(pool, 'root')
+        if not STRIP_GROUND:                                                                         # PROP-STRIP 11-29: the pool, its ripples + splash go
+            pool = disc((0, FLOOR, .02), .22, .62, (150, 222, 238)) + [torus_flat((0, FLOOR + .004, .02), R, .007, (214, 248, 252)) for R in (.30, .43, .56)]
+            for a in np.radians(np.arange(0, 360, 30) + 12):                                              # the splash where she stands
+                b = V3(.20 * np.cos(a), FLOOR, .02 + .20 * np.sin(a)); pool.append(tube(np.array([b, b + V3(.05 * np.cos(a), .07, .05 * np.sin(a)), b + V3(.09 * np.cos(a), .10, .09 * np.sin(a))]), .010, .003, (236, 252, 255), 5))
+            add_aura(pool, 'root')
         dr = []
         for sg in (1, -1):
             WG = L.WING
@@ -174,9 +176,10 @@ elif FORM == 'tidowsk':
             Q = np.c_[r * np.cos(th), FLOOR + t * (tip[1] - FLOOR), -.16 + r * np.sin(th) * .9]
             sp += ribbon(Q, .060 * (1 - t) + .008, (186, 240, 252) if k % 2 else (212, 248, 255), up=(0, 1, 0))
         sp.append(tube(np.array([V3(0, 1.30, -.16), tip]), .016, .002, (232, 252, 255), 6))
-        for a in np.radians(np.arange(0, 360, 24) + 7):                                               # the splash crown at her feet
-            b = V3(.40 * np.cos(a), FLOOR, -.16 + .36 * np.sin(a)); sp.append(tube(np.array([b, b + V3(.07 * np.cos(a), .10, .07 * np.sin(a)), b + V3(.12 * np.cos(a), .14, .12 * np.sin(a))]), .013, .003, (236, 252, 254), 5))
-        sp += [torus_flat((0, FLOOR, -.16), R, .008, (210, 246, 252)) for R in (.44, .58)]
+        if not STRIP_GROUND:                                                                         # PROP-STRIP 11-29: the splash crown + ripples go; the column stays
+            for a in np.radians(np.arange(0, 360, 24) + 7):                                               # the splash crown at her feet
+                b = V3(.40 * np.cos(a), FLOOR, -.16 + .36 * np.sin(a)); sp.append(tube(np.array([b, b + V3(.07 * np.cos(a), .10, .07 * np.sin(a)), b + V3(.12 * np.cos(a), .14, .12 * np.sin(a))]), .013, .003, (236, 252, 254), 5))
+            sp += [torus_flat((0, FLOOR, -.16), R, .008, (210, 246, 252)) for R in (.44, .58)]
         add_aura(sp, 'root')
     L.aura = aura
 
