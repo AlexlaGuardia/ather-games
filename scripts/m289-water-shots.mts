@@ -95,7 +95,17 @@ window.__THREE_DEVTOOLS__.addEventListener('observe', (e) => {
   const isW = (o) => { const m = Array.isArray(o.material) ? o.material[0] : o.material; if (!m) return false; if (m.userData && m.userData.water !== undefined) return true; const h = m.color && m.color.getHexString && m.color.getHexString(); return h === '7cc2d6' || h === '4aa0d0'; };
   const isSea = (o) => window.__wNoSea && o.geometry.type === 'PlaneGeometry' && o.geometry.attributes.position.count === 4;
   const meshes = () => { const out = [], sc = window.__wsc; if (!sc) return out; sc.updateMatrixWorld(); sc.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || !isW(o) || !o.geometry.attributes.position || isSea(o)) return; for (let q = o; q; q = q.parent) if (!q.visible) return; out.push(o); }); return out; };
+  // the highest water surface over (x, z) (xz point-in-triangle over the water meshes), or null on dry land
+  const under = (x, z) => { let top = null;
+    for (const o of meshes()) { const p = o.geometry.attributes.position, ix = o.geometry.index, n = ix ? ix.count : p.count, e = o.matrixWorld.elements;
+      const W = (i) => { const X = p.getX(i), Y = p.getY(i), Z = p.getZ(i); return [e[0] * X + e[4] * Y + e[8] * Z + e[12], e[1] * X + e[5] * Y + e[9] * Z + e[13], e[2] * X + e[6] * Y + e[10] * Z + e[14]]; };
+      for (let t = 0; t + 2 < n; t += 3) { const a = W(ix ? ix.getX(t) : t), b = W(ix ? ix.getX(t + 1) : t + 1), c = W(ix ? ix.getX(t + 2) : t + 2);
+        const den = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]); if (Math.abs(den) < 1e-9) continue;
+        const l1 = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / den, l2 = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / den;
+        if (l1 >= 0 && l2 >= 0 && l1 + l2 <= 1) { const y = l1 * a[1] + l2 * b[1] + (1 - l1 - l2) * c[1]; if (top === null || y > top) top = y; } } }
+    return top; };
   window.__water = {
+    under,
     // the water vertex nearest (x, z) in xz, and the centroid of the water within 30 m of it
     near(x, z) {
       let best = null; const ms = meshes();
@@ -114,6 +124,9 @@ window.__THREE_DEVTOOLS__.addEventListener('observe', (e) => {
       cam.updateMatrixWorld(); const VP = mul(cam.projectionMatrix.elements, cam.matrixWorldInverse.elements), hit = new Uint8Array(G * G);
       const ce = cam.matrixWorld.elements, cx = ce[12], cy = ce[13], cz = ce[14], gr = window.__ather && window.__ather.ground;
       let hidden = 0;
+      // a camera UNDER the surface sees the sheet's back face, which is culled: nothing of the water shows (11-29: the w0_1 shots
+      // stood the keeper inside the pond and the picture was the grassy bowl floor)
+      const wt = under(cx, cz); if (wt !== null && cy < wt + 0.05) return { cover: 0, meshes: ms.length, hidden: 0, below: true };
       // the water point is SEEN when the segment from the camera to it never dips under the terrain (sampled every ~0.5 m)
       const seen = (x, y, z) => { if (!gr) return true; const L = Math.hypot(x - cx, y - cy, z - cz), N = Math.max(8, Math.min(200, Math.ceil(L / 0.5)));
         for (let s = 1; s < N; s++) { const t = s / N; if (t * L > L - 0.3) break; const g = gr(cx + (x - cx) * t, cz + (z - cz) * t); if (Number.isFinite(g) && g > cy + (y - cy) * t + 0.02) return false; } return true; };
@@ -145,6 +158,7 @@ async function frame(p: Page, name: string, seed: { x: number; z: number }, plac
     const vx = t.x + Math.cos(a) * stand, vz = t.z + Math.sin(a) * stand
     const gy = await p.evaluate((x, z) => (window as any).__ather?.ground?.(x, z), vx, vz) as number
     if (strict && Number.isFinite(gy) && gy < t.y + 0.2) continue   // first pass: dry ground only; second: anywhere
+    if (await p.evaluate((x, z) => (window as any).__water?.under?.(x, z) ?? null, vx, vz) !== null) continue   // never stand IN the water
     await place(vx, vz, face(vx, vz, t.x, t.z), pitch); await sleep(settle)
     const c = await coverOf(p)
     if (!best || c.cover > best.cover) best = { cover: c.cover, vx, vz, yaw: face(vx, vz, t.x, t.z), pitch }
@@ -203,6 +217,8 @@ try {
     for (const [pn, sx, sz] of WILDS_PONDS) {
       await p.evaluate((X, Z) => { const g = (window as any).__ather; g.pin?.(false); g.tp(X, Z + 42, 0) }, sx, sz); await sleep(16000)
       await p.evaluate((X, Z) => (window as any).__ather.tp(X, Z + 42, 0), sx, sz); await p.keyboard.press('ShiftLeft'); await sleep(300)
+      await p.evaluate(() => { (window as any).__wNoSea = true })
+      await until(async () => ((await p.evaluate((X, Z) => (window as any).__water?.near?.(X, Z), sx, sz) as any)?.d ?? 1e9) < 60, 90000)   // its tile streamed in
       const place = async (x: number, z: number, yaw: number, pitch: number) => { await p.evaluate((X, Z, Y) => { const g = (window as any).__ather; g.pin?.(false); g.tp(X, Z, Y) }, x, z, yaw); await sleep(7000); await p.evaluate((X, Z, Y) => { const g = (window as any).__ather; g.tp(X, Z, Y); g.pin?.(true) }, x, z, yaw); await A('look', yaw, pitch) }
       await p.evaluate(() => { (window as any).__wNoSea = true })   // the pond itself must fill the view, not the tile's sea plane
       await finish(`wilds-pond-${pn}-${tag}-${VW}`, await frame(p, `wilds ${pn} ${tag}`, { x: sx, z: sz }, place, 1500), 'wilds', hour, q)
