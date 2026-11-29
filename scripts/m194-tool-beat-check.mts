@@ -7,6 +7,7 @@
 //   npx tsx scripts/m194-tool-beat-check.mts [--url https://ather.games] [--phone]
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'fs'
+import { seedTutAt } from '../src/app/shimmer/open/ather/tutorial-script'   // M251 s2 17bccc5c: the dial glow draws only on director beat 8
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), phone = process.argv.includes('--phone')
 const dir = 'docs/looks/m194-2026-11-27'; mkdirSync(dir, { recursive: true })
@@ -52,12 +53,15 @@ try {
   ok(s.hint === null && s.line === null, `newborn, empty sockets: no beat yet (hint ${s.hint}, line ${s.line})`)
   await p.screenshot({ path: `${dir}/${tag}-a-newborn-empty.png` })
   // Otto lights the spike: the gift lands in the tutorial save, the page re-reads its tools
-  await p.evaluate(() => {
+  await p.evaluate((dial: unknown) => {
     const t = JSON.parse(localStorage.getItem('open.tutorial.v1') ?? 'null')
     if (!t) throw new Error('no tutorial save on a newborn')
-    t.gifts = [...new Set([...(t.gifts ?? []), 'spike'])]; localStorage.setItem('open.tutorial.v1', JSON.stringify(t))
+    // M251 s2 (17bccc5c): the dial glow is the director's beat 8; a newborn sits at beat 1, so beats 1-7 are seeded done (Greg's talk
+    // heard, the grimoire arrow not owed, Bonn's pruner lit) exactly as seedTutAt('dial') leaves them. The assert is unchanged.
+    const d = dial as any
+    Object.assign(t, d, { gifts: [...new Set([...(t.gifts ?? []), ...d.gifts, 'spike'])] }); localStorage.setItem('open.tutorial.v1', JSON.stringify(t))
     window.dispatchEvent(new Event('open:tools')); window.dispatchEvent(new Event('ather-tutorial'))
-  })
+  }, { ...seedTutAt('dial')!, gifts: seedTutAt('dial')!.gifts.filter(g => g !== 'grimoire') })
   for (let t = 0; t < 8000; t += 400) { s = await state(p); if (s.hint && s.line) break; await sleep(400) }
   ok(s.hint === 'prospecting' && s.glow, `first tool held: the spike's dial glows (hint ${s.hint}, glow ${s.glow})`)
   const want = phone ? 'Tap the glowing dial to see what your tool is for.' : 'Click the glowing dial to see what your tool is for.'
