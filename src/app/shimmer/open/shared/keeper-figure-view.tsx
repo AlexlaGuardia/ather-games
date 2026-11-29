@@ -59,6 +59,14 @@ export function KeeperFigure({ look, drive, spin = 0, yaw = 0, gun = null, shape
     if (probe !== 'me') return
     const w = window as unknown as { __keeperSculpt?: unknown }
     w.__keeperSculpt = body.group.userData.sculpt ?? null
+    // M301 s3: each foot: wearing a shoe?, its merged vertex counts, where it is in the world (the clips move the foot group)
+    ;(w as { __keeperFeet?: unknown }).__keeperFeet = () => (['foot-l', 'foot-r'] as const).map(n => {
+      const f = body.group.getObjectByName(n); if (!f) return null
+      const v = new THREE.Vector3(); f.getWorldPosition(v)
+      const verts: number[] = []
+      f.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) verts.push(m.geometry.attributes.position.count) })
+      return { name: n, shoe: !!f.userData.shoe, verts, world: [v.x, v.y, v.z], local: [f.position.x, f.position.y, f.position.z] }
+    })
   }, [body, probe])
   // the gun rides the BODY, following 'hand-r' each frame (the hand mesh is scaled to a mitten: a child would shrink with it)
   const prop = useRef<THREE.Group | null>(null)

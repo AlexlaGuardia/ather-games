@@ -4,10 +4,13 @@
 // (and scarf / belt, when he saved those). Everyone else is unchanged: the saved sculpts come from the owner-gated GET of
 // /shimmer/save-sculpt, asked only after /api/owner says owner, so a player never even sees the 403.
 // The bench's "Wear on my keeper" toggle (default on) is a device setting on his machine: WEAR_KEY.
-// The fit onto the keeper's unit torso (TORSO_R wide, 0..1 tall, same transform for all three pieces) is sculpt.ts fitOf.
+// The fit onto the keeper's unit torso (TORSO_R wide, 0..1 tall, same transform for torso / scarf / belt) is sculpt.ts fitOf.
+// M301 s3: saved SHOES = one shape in the foot's unit space (sculpt.ts shoeToFoot), worn on BOTH feet (the right through an X
+// mirror) in place of the keeper's own feet, riding each foot group like the part it replaces (so the walk / run clips move them).
+// ?sculptcheck=1 on the page = the checks' path: the keeper wears the zz-check-<piece> saves instead of his (never his keys).
 import { useEffect, useState } from 'react'
 import * as THREE from 'three'
-import { applyFit, applyOffsets, buildPiece, fitOf, parseSculpts, type SculptPiece } from './sculpt'
+import { CHECK_PREFIX, applyFit, applyOffsets, buildPiece, fitOf, parseSculpts, shoeToFoot, type SculptKey, type SculptPiece } from './sculpt'
 import { TORSO_R } from './keeper-bodies'
 
 export const WEAR_KEY = 'open:sculpt-wear.v1'
@@ -23,9 +26,12 @@ export function writeWear(on: boolean) {
 /** the geometries a keeper wears: unit-torso space (the keeper's torso put() scales them by the dials) */
 export type SculptWear = Partial<Record<SculptPiece, THREE.BufferGeometry>> & { torso: THREE.BufferGeometry }
 
-/** saved offsets -> fitted geometries (null = no saved torso: nothing to wear). Pure apart from three: the unit test builds it. */
-export function wearFrom(raw: unknown): SculptWear | null {
-  const all = parseSculpts(raw)
+/** saved offsets -> fitted geometries (null = no saved torso: nothing to wear). Pure apart from three: the unit test builds it.
+ *  `prefix` = CHECK_PREFIX reads the checks' zz-check-<piece> saves instead (the ?sculptcheck=1 path). */
+export function wearFrom(raw: unknown, prefix = ''): SculptWear | null {
+  const parsed = parseSculpts(raw)
+  const all: Partial<Record<SculptPiece, { offsets: readonly [number, number, number, number][] }>> = {}
+  for (const pc of ['torso', 'scarf', 'belt', 'shoes'] as const) { const s = parsed[`${prefix}${pc}` as SculptKey]; if (s) all[pc] = s }
   const t = all.torso
   if (!t || !t.offsets.length) return null
   const base = buildPiece('torso'), torsoPos = applyOffsets(base.pos, t.offsets), fit = fitOf(torsoPos, TORSO_R)
@@ -43,15 +49,25 @@ export function wearFrom(raw: unknown): SculptWear | null {
     const b = buildPiece(pc)
     out[pc] = geo(pc, applyOffsets(b.pos, s.offsets), b.index)
   }
+  const sh = all.shoes
+  if (sh && sh.offsets.length) {   // the shoe's own fixed map onto the foot (not the torso fit)
+    const b = buildPiece('shoes'), g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.BufferAttribute(shoeToFoot(applyOffsets(b.pos, sh.offsets)), 3))
+    g.setIndex(new THREE.BufferAttribute(b.index, 1))
+    g.computeVertexNormals(); g.computeBoundingSphere()
+    g.name = 'sculpt-shoes'
+    out.shoes = g
+  }
   return out
 }
 
+const checkMode = () => { try { return new URLSearchParams(window.location.search).get('sculptcheck') === '1' } catch { return false } }
 let cache: Promise<SculptWear | null> | null = null
 function loadWear(): Promise<SculptWear | null> {
   cache ??= fetch('/api/owner', { cache: 'no-store' })
     .then(r => (r.ok ? r.json() : { owner: false }) as Promise<{ owner?: boolean }>)
     .then(o => o.owner ? fetch('/shimmer/save-sculpt', { cache: 'no-store' }).then(r => r.ok ? r.json() : null) : null)
-    .then(j => (j ? wearFrom(j.sculpts) : null))
+    .then(j => (j ? wearFrom(j.sculpts, checkMode() ? CHECK_PREFIX : '') : null))
     .catch(() => { cache = null; return null })
   return cache
 }

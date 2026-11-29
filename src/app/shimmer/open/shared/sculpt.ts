@@ -19,7 +19,9 @@ export const PILL = { radius: 0.5, half: 0.35, rows: 70, segs: 96 } as const
 export const PILL_ID = 'pill-70x96-r0.5-h0.35'
 /** M301 s2: three pieces. The torso = the pill; the SCARF (top) and the BELT (bottom) = closed bands round it (BANDS below), each
  *  its own fixed topology, saved under its own key. */
-export const SCULPT_PIECES = ['torso', 'scarf', 'belt'] as const
+export const SCULPT_PIECES = ['torso', 'scarf', 'belt', 'shoes'] as const
+/** M301 s3: the bands (scarf + belt) vs the shoe pair */
+export type BandPiece = 'scarf' | 'belt'
 export type SculptPiece = typeof SCULPT_PIECES[number]
 /** a check's scratch key for a piece (zz-check-torso ...): the checks save ONLY these, never Alex's own keys; the game reads only
  *  the plain piece keys */
@@ -172,8 +174,8 @@ export const BANDS: Record<'scarf' | 'belt', BandSpec> = {
   belt: { y: -0.26, h: 0.065, t: 0.028, gap: 0.01 },
 }
 const bandId = (k: 'scarf' | 'belt') => { const b = BANDS[k]; return `band-${k}-${BAND_SEGS}x${BAND_CROSS}-y${b.y}-h${b.h}-t${b.t}-g${b.gap}` }
-export const baseIdOf = (piece: SculptPiece) => piece === 'torso' ? PILL_ID : bandId(piece)
-export const countOf = (piece: SculptPiece) => piece === 'torso' ? buildPillCount() : BAND_SEGS * BAND_CROSS
+export const baseIdOf = (piece: SculptPiece) => piece === 'torso' ? PILL_ID : piece === 'shoes' ? SHOE_ID : bandId(piece)
+export const countOf = (piece: SculptPiece) => piece === 'torso' ? buildPillCount() : piece === 'shoes' ? shoeCount() : BAND_SEGS * BAND_CROSS
 
 /** the plain pill's radius at height y (0 past the poles) */
 export function pillRadiusAt(y: number, p = PILL): number {
@@ -210,7 +212,7 @@ export function buildBand(piece: 'scarf' | 'belt'): Pill {
 }
 
 /** a piece's base mesh (fixed topology: the vertex order a saved piece's offsets index) */
-export const buildPiece = (piece: SculptPiece): Pill => piece === 'torso' ? buildPill() : buildBand(piece)
+export const buildPiece = (piece: SculptPiece): Pill => piece === 'torso' ? buildPill() : piece === 'shoes' ? buildShoe() : buildBand(piece)
 
 /** the farthest hit of the ray from (0, y, 0) along (sin a, 0, cos a) on a triangle mesh (null = it misses) */
 export function radialHit(pos: ArrayLike<number>, index: ArrayLike<number>, a: number, y: number, yr?: Float32Array): number | null {
@@ -239,7 +241,7 @@ export function radialHit(pos: ArrayLike<number>, index: ArrayLike<number>, a: n
 
 /** the band's vertices sat just outside a SCULPTED torso (pos + index of the torso piece): each vertex on its own ray; a ray that
  *  misses the torso (past its top) keeps the plain pill's radius */
-export function conformBand(piece: 'scarf' | 'belt', torsoPos: ArrayLike<number>, torsoIndex: ArrayLike<number>): Float32Array {
+export function conformBand(piece: BandPiece, torsoPos: ArrayLike<number>, torsoIndex: ArrayLike<number>): Float32Array {
   const nf = torsoIndex.length / 3, yr = new Float32Array(nf * 2)
   for (let f = 0; f < nf; f++) {
     const a = torsoPos[torsoIndex[f * 3] * 3 + 1], b = torsoPos[torsoIndex[f * 3 + 1] * 3 + 1], c = torsoPos[torsoIndex[f * 3 + 2] * 3 + 1]
@@ -273,5 +275,88 @@ export function fitOf(torsoPos: ArrayLike<number>, torsoR: number): Fit {
 export function applyFit(pos: ArrayLike<number>, f: Fit): Float32Array {
   const out = new Float32Array(pos.length)
   for (let i = 0; i < pos.length; i += 3) { out[i] = pos[i] * f.sx; out[i + 1] = pos[i + 1] * f.sy + f.ty; out[i + 2] = pos[i + 2] * f.sx }
+  return out
+}
+
+// ── M301 s3: THE SHOES (a mirrored PAIR of one shape) ───────────────────────────────────────────────────────────────────
+// ONE shoe = a welded rounded block, the pill's lat-long topology (vertex 0 the top pole, ring by ring, segment k at angle 2πk/segs
+// from +Z (the toe) toward +X, last the sole's pole), so segment k pairs with -k across its own X like the pill. It is the LEFT
+// shoe (the keeper's 'foot-l' sits at +X). The RIGHT shoe is NOT a second mesh to sculpt: it is the same vertices drawn through an
+// X mirror (scale -1), so a stroke on either shoe moves the one shape and both feet follow; it saves ONCE ('shoes').
+// Shape: a superellipsoid (boxy, rounded), a flatter sole, the top dropping toward the toe. Its box is exactly ±hx, ±hy, ±hz.
+export const SHOE = { hx: 0.22, hy: 0.105, hz: 0.3, rows: 32, segs: 48 } as const
+export const SHOE_ID = `shoe-${SHOE.rows}x${SHOE.segs}-${SHOE.hx}-${SHOE.hy}-${SHOE.hz}`
+export const shoeCount = () => (SHOE.rows - 1) * SHOE.segs + 2
+/** the shoe's base box in the FOOT's units (the keeper's foot is the unit sphere scaled per axis: keeper-figure.ts): the sole on the
+ *  foot's sole (-1), the top above the foot, 20% wider + longer than the foot so it covers it. With the foot's dials (0.11, 0.045,
+ *  0.15) x these, one bench unit is 0.6 m on every axis: what he sculpts is the shape he wears. */
+export const SHOE_FOOT = { x: 1.2, z: 1.2, top: 1.8 } as const
+const spow = (c: number, e: number) => Math.sign(c) * Math.abs(c) ** e
+
+export function buildShoe(): Pill {
+  const { hx, hy, hz, rows, segs: S } = SHOE, rings = rows - 1, count = shoeCount()
+  const pos = new Float32Array(count * 3)
+  const vi = (r: number, k: number) => 1 + (r - 1) * S + (((k % S) + S) % S)
+  const put = (i: number, x0: number, y0: number, z0: number) => {
+    const z = hz * spow(z0, 0.6)
+    let y = y0 >= 0 ? hy * spow(y0, 0.6) : hy * spow(y0, 0.3)   // a flatter sole
+    if (y > 0 && z > 0) y *= 1 - 0.45 * (z / hz) ** 1.5   // the top drops toward the toe
+    pos[i * 3] = hx * spow(x0, 0.6); pos[i * 3 + 1] = y; pos[i * 3 + 2] = z
+  }
+  put(0, 0, 1, 0)
+  for (let r = 1; r <= rings; r++) {
+    const ph = (Math.PI * r) / rows, sp = Math.sin(ph), cp = Math.cos(ph)
+    for (let k = 0; k < S; k++) { const a = (2 * Math.PI * k) / S; put(vi(r, k), sp * Math.sin(a), Math.abs(cp) < 1e-12 ? 0 : cp, sp * Math.cos(a)) }
+  }
+  const bot = count - 1
+  put(bot, 0, -1, 0)
+  const tris: number[] = []   // the pill's winding (same parametrisation): outward
+  for (let k = 0; k < S; k++) tris.push(0, vi(1, k), vi(1, k + 1))
+  for (let r = 1; r < rings; r++) for (let k = 0; k < S; k++) {
+    const a = vi(r, k), b = vi(r, k + 1), c = vi(r + 1, k), d = vi(r + 1, k + 1)
+    tris.push(a, c, d, a, d, b)
+  }
+  for (let k = 0; k < S; k++) tris.push(bot, vi(rings, k + 1), vi(rings, k))
+  const mirror = new Int32Array(count)
+  mirror[0] = 0; mirror[bot] = bot
+  for (let r = 1; r <= rings; r++) for (let k = 0; k < S; k++) mirror[vi(r, k)] = vi(r, -k)
+  return withTopology(pos, new Uint32Array(tris), mirror)
+}
+
+/** the box of a position array: [minX, minY, minZ, maxX, maxY, maxZ] */
+export function boundsOf(pos: ArrayLike<number>): [number, number, number, number, number, number] {
+  const b: [number, number, number, number, number, number] = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]
+  for (let i = 0; i < pos.length; i += 3) for (let c = 0; c < 3; c++) { const v = pos[i + c]; if (v < b[c]) b[c] = v; if (v > b[c + 3]) b[c + 3] = v }
+  return b
+}
+
+/** "Fit to feet": the sculpted shoe's box mapped back onto the base shoe's box, axis by axis (his detail kept, the size + seat on
+ *  the foot restored). The base box IS the foot's cover (SHOE_FOOT), so a fitted shoe always covers the foot. */
+export function fitShoeToFeet(pos: ArrayLike<number>): Float32Array {
+  const b = boundsOf(pos), base = [-SHOE.hx, -SHOE.hy, -SHOE.hz, SHOE.hx, SHOE.hy, SHOE.hz]
+  const out = new Float32Array(pos.length)
+  for (let i = 0; i < pos.length; i += 3) for (let c = 0; c < 3; c++) {
+    const span = b[c + 3] - b[c]
+    out[i + c] = span < 1e-9 ? (base[c] + base[c + 3]) / 2 : base[c] + ((pos[i + c] - b[c]) / span) * (base[c + 3] - base[c])
+  }
+  return out
+}
+
+/** the shoe in the FOOT's unit space (a FIXED map from the bench shoe's base box, never the sculpted box: sculpt it bigger and it
+ *  is bigger on the foot). keeper-figure.ts scales it by the foot's own dials, the right foot through an X mirror. */
+export function shoeToFoot(pos: ArrayLike<number>): Float32Array {
+  const out = new Float32Array(pos.length)
+  for (let i = 0; i < pos.length; i += 3) {
+    out[i] = (pos[i] / SHOE.hx) * SHOE_FOOT.x
+    out[i + 1] = ((pos[i + 1] + SHOE.hy) / (2 * SHOE.hy)) * (SHOE_FOOT.top + 1) - 1
+    out[i + 2] = (pos[i + 2] / SHOE.hz) * SHOE_FOOT.z
+  }
+  return out
+}
+
+/** the pair rule (M301 s3): the right shoe is the left one's X mirror, vertex for vertex (what the bench draws, what the keeper wears) */
+export function rightShoe(left: ArrayLike<number>): Float32Array {
+  const out = new Float32Array(left.length)
+  for (let i = 0; i < left.length; i += 3) { out[i] = -left[i]; out[i + 1] = left[i + 1]; out[i + 2] = left[i + 2] }
   return out
 }

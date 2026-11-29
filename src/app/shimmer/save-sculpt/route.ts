@@ -4,7 +4,7 @@
 //   checks the cookie itself too, so it holds without the proxy.
 // The bench reads this route's GET, so a save shows at once on reload. M301 s2: the OWNER's own keeper reads this GET too (his dev
 // skin: sculpt-wear.ts), so a save shows on his keeper on the next load; nobody else can read it (403), so no player sees it.
-// Pieces: torso / scarf / belt, each on its own base; zz-check-<piece> = a check's scratch key (the checks never touch his).
+// Pieces: torso / scarf / belt / shoes (M301 s3: the pair saves once), each on its own base; zz-check-<piece> = a check's scratch key (the checks never touch his).
 import { NextRequest, NextResponse } from 'next/server'
 import { readFile } from 'fs/promises'
 import { join } from 'path'
@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ base: PILL_ID, bases: Object.fromEntries(SCULPT_PIECES.map(p => [p, baseIdOf(p)])), sculpts: await all() }, { headers: NOSTORE })
 }
 
-/** POST { piece: 'torso' | 'scarf' | 'belt' | 'zz-check-<piece>', base: that piece's base id, offsets: [[i, dx, dy, dz], ...] } saves a piece; { piece, remove: true } = back to the pill */
+/** POST { piece: 'torso' | 'scarf' | 'belt' | 'shoes' | 'zz-check-<piece>', base: that piece's base id, offsets: [[i, dx, dy, dz], ...] } saves a piece; { piece, remove: true } = back to the pill */
 export async function POST(req: NextRequest) {
   if (!isOwner(req)) return err('Owner only', 403)
   if (!sameOriginPost(req)) return err('Cross-site request refused', 403)
