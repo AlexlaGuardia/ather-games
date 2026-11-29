@@ -5,6 +5,7 @@
 // pose code is untouched and nothing moves. Pure (no React): the tests build it.
 import * as THREE from 'three'
 import type { FriendFigure, FriendJoint, JointName } from './friend-figure'
+import type { MoglinFigure, MoglinJoint } from './moglin-figure'
 
 export interface SkinPart {
   geo: THREE.BufferGeometry; bone: number
@@ -84,6 +85,37 @@ export function figureSkinned(f: FriendFigure, legs?: { legL: FriendJoint; legR:
 }
 /** a sphere round the whole figure in its root's frame, roomy enough for a raised (waving) arm */
 export const figureSphere = (crown: number) => new THREE.Sphere(new THREE.Vector3(0, crown * 0.5, 0), crown * 0.5 + 0.7)
+
+// ── BETA M299 s3: the Glade's named Moglins (moglin-figure.ts; MoglinLookModel): toon + ink on eight NESTED joints + face + eyes
+// (18 draws) -> the same three skinned draws. The joints nest (legs/arms/head on the body, ears on the head); a bone's world
+// matrix carries its parents, so the rigid identity-bind trick holds unchanged.
+/** bone order for a named Moglin: its eight joint groups, then the eyes group (the blink squashes it) */
+export const MOGLIN_BONES = ['body', 'head', 'earL', 'earR', 'armL', 'armR', 'legL', 'legR', 'eyes'] as const
+/** the joints in the order MoglinLookModel drew them (body, its legs + arms, head, its ears): the merged triangle order */
+export const MOGLIN_DRAW_ORDER: readonly MoglinJoint[] = ['body', 'legL', 'legR', 'armL', 'armR', 'head', 'earL', 'earR']
+/** who hangs on whom (the rest offsets nest) */
+export const MOGLIN_PARENT: Readonly<Record<MoglinJoint, MoglinJoint | null>> = { body: null, legL: 'body', legR: 'body', armL: 'body', armR: 'body', head: 'body', earL: 'head', earR: 'head' }
+const MOGLIN_SKINNED = new WeakMap<MoglinFigure, FigureSkinned & { sphere: THREE.Sphere }>()
+/** a named Moglin's three skinned geometries + a rest sphere in its root frame (built once per look, shared, never disposed) */
+export function moglinSkinned(f: MoglinFigure): FigureSkinned & { sphere: THREE.Sphere } {
+  let s = MOGLIN_SKINNED.get(f)
+  if (!s) {
+    const bi = (n: (typeof MOGLIN_BONES)[number]) => MOGLIN_BONES.indexOf(n)
+    // rest offsets: a joint's at, plus its parents'
+    const off = (n: MoglinJoint): THREE.Vector3 => { const a = new THREE.Vector3(...f.joints[n].at), p = MOGLIN_PARENT[n]; return p ? a.add(off(p)) : a }
+    const box = new THREE.Box3(), b = new THREE.Box3()
+    for (const n of MOGLIN_DRAW_ORDER) { const g = f.joints[n].ink; g.computeBoundingBox(); box.union(b.copy(g.boundingBox!).translate(off(n))) }
+    const sphere = box.getBoundingSphere(new THREE.Sphere()); sphere.radius += 0.3   // a raised (waving) paw, a swung leg
+    s = {
+      toon: skinMerge(MOGLIN_DRAW_ORDER.map(n => ({ geo: f.joints[n].toon, bone: bi(n) }))),
+      ink: skinMerge(MOGLIN_DRAW_ORDER.map(n => ({ geo: f.joints[n].ink, bone: bi(n) }))),
+      flat: skinMerge([{ geo: f.face, bone: bi('head') }, { geo: f.eyes, bone: bi('eyes') }]),
+      sphere,
+    }
+    MOGLIN_SKINNED.set(f, s)
+  }
+  return s
+}
 
 // ── a merged keeper (keeper-merge.ts mergeKeeper): its 'merged' meshes on the root + movers -> one skinned mesh per material ──
 /** Skin a MERGED keeper in place: every `userData.merged` mesh hanging on the root or one of `movers` (the parts poseKeeper moves)

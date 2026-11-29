@@ -2,10 +2,10 @@
 // BETA M83 s2b: the Glade's published builder layer in the game (glade-layer.ts). useGladeLayer fetches it each time the keeper
 // enters the Glade (a publish shows on the next Glade load, no build); GladeWater draws the painted water, the Wilds' pond look.
 import { useEffect, useMemo, useState } from 'react'
-import * as THREE from 'three'
 import { fetchGladeLayer, gladePonds, GLADE_WATER_DROP, NO_GLADE_LAYER, type GladeLayer } from './glade-layer'
 import { GLADE_CELL, GLADE_SIZE, GLADE_TILE_CENTER } from '../../world/glade-builder'
 import { P } from './palette'
+import { pondSheet } from './pond-sheet'   // BETA M299 s3
 
 export function useGladeLayer(inGlade: boolean): GladeLayer {
   const [layer, setLayer] = useState<GladeLayer>(NO_GLADE_LAYER)
@@ -20,18 +20,8 @@ export function useGladeLayer(inGlade: boolean): GladeLayer {
 }
 
 export function GladeWater({ layer }: { layer: GladeLayer }) {
-  const geo = useMemo(() => {
-    const cells = gladePonds(layer); if (!cells.length) return null
-    const h = GLADE_SIZE / 2, pos = new Float32Array(cells.length * 12), idx = new Uint32Array(cells.length * 6)
-    cells.forEach((c, n) => {
-      const x0 = -h + c.i * GLADE_CELL, z0 = -h + c.j * GLADE_CELL, x1 = x0 + GLADE_CELL, z1 = z0 + GLADE_CELL, y = c.y - GLADE_WATER_DROP
-      pos.set([x0, y, z0, x1, y, z0, x1, y, z1, x0, y, z1], n * 12)
-      idx.set([n * 4, n * 4 + 2, n * 4 + 1, n * 4, n * 4 + 3, n * 4 + 2], n * 6)
-    })
-    const g = new THREE.BufferGeometry()
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals()
-    return g
-  }, [layer])
+  // M299 s3: the same sheet as few triangles as it takes, no T-junctions (pond-sheet.ts): 39k -> ~2k triangles on the Glade
+  const geo = useMemo(() => { const h = GLADE_SIZE / 2; return pondSheet(gladePonds(layer), { x0: -h, z0: -h, cell: GLADE_CELL, drop: GLADE_WATER_DROP }) }, [layer])
   useEffect(() => () => geo?.dispose(), [geo])
   if (!geo) return null
   return <mesh geometry={geo} position={[GLADE_TILE_CENTER.x, 0, GLADE_TILE_CENTER.z]} userData={{ gladeWater: true }}><meshLambertMaterial color={P.water} transparent opacity={0.8} /></mesh>

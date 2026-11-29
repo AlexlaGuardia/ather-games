@@ -12,6 +12,9 @@ import { FRIEND_IDS } from './friend-figure'
 import { FRIEND_LOOKS, friendProportions } from './friend-looks'
 import { buildKeeper, poseKeeper } from './keeper-figure'
 import { mergeKeeper, meshCount, KEEPER_MOVERS } from './keeper-merge'
+import { MOGLIN_BONES, MOGLIN_DRAW_ORDER, MOGLIN_PARENT, moglinSkinned } from './figure-skin'
+import { MOGLIN_LOOKS, MOGLIN_LOOK_CALLS, moglinFigure, holdPose, type MoglinJoint } from './moglin-figure'
+import { moglinPose, type MoglinAction } from './moglin-model'
 
 let pass = 0
 // greg-model.tsx is a client file (React): read its splay off the source
@@ -142,6 +145,53 @@ for (const who of FRIEND_IDS) {
   }
   ok(!!B.k.group.getObjectByName('head') && !!B.k.group.getObjectByName('hand-r'), `${who}: the named movers are still there`)
 }
+
+// ── M299 s3: the Glade's named Moglins: the OLD tree (moglin-look-model.tsx before s3: toon + ink per NESTED joint, face + eyes
+// on the head) vs the skinned one, posed as MoglinLookModel poses them (holdPose(moglinPose), the face turning the head)
+function moglinTree(who: (typeof MOGLIN_LOOKS)[number], skinned: boolean) {
+  const f = moglinFigure(who), top = new THREE.Group(), root = new THREE.Group(); top.add(root)
+  top.position.set(-2, 0.3, 5); top.rotation.y = 2.1
+  const j: Record<string, THREE.Object3D> = {}, meshes: Record<'toon' | 'ink' | 'flat', THREE.Mesh[]> = { toon: [], ink: [], flat: [] }
+  for (const n of MOGLIN_DRAW_ORDER) {   // parents come first in this order
+    const g = new THREE.Group(); g.position.set(...f.joints[n].at); (MOGLIN_PARENT[n] ? j[MOGLIN_PARENT[n]!] : root).add(g); j[n] = g
+    if (!skinned) { const a = new THREE.Mesh(f.joints[n].toon, toonM), b = new THREE.Mesh(f.joints[n].ink, inkM); g.add(a, b); meshes.toon.push(a); meshes.ink.push(b) }
+  }
+  if (!skinned) { const fc = new THREE.Mesh(f.face, flatM), ey = new THREE.Mesh(f.eyes, flatM); ey.position.set(...f.eyesAt); j.head.add(fc, ey); meshes.flat.push(fc, ey); j.eyes = ey }
+  else { const ey = new THREE.Group(); ey.position.set(...f.eyesAt); j.head.add(ey); j.eyes = ey }
+  let sk: THREE.SkinnedMesh[] = []
+  if (skinned) {
+    const skel = jointSkeleton(MOGLIN_BONES.map(n => j[n])), geo = moglinSkinned(f)
+    sk = [jointSkinned(geo.toon, toonM, skel, geo.sphere), jointSkinned(geo.ink, inkM, skel, geo.sphere), jointSkinned(geo.flat, flatM, skel, geo.sphere)]
+    root.add(...sk)
+  }
+  return { f, top, root, j, meshes, sk }
+}
+function poseMoglin(T: ReturnType<typeof moglinTree>, action: MoglinAction, t: number, blink: number) {
+  const p = holdPose(moglinPose(action, t), T.f.holds, action), o = T.j
+  o.body.rotation.z = p.roll; o.body.position.y = p.bob
+  o.head.rotation.x = p.headPitch; o.head.rotation.z = p.headRoll; o.head.rotation.y = 0.45   // + the face turning
+  o.earL.rotation.z = 0.78 + p.earDroop * 0.6; o.earR.rotation.z = -0.78 - p.earDroop * 0.6
+  o.armL.rotation.set(p.aL[0], 0, -p.aL[1]); o.armR.rotation.set(p.aR[0], 0, -p.aR[1])
+  o.legL.rotation.x = p.lL * T.f.stride; o.legR.rotation.x = p.lR * T.f.stride
+  o.eyes.scale.y = blink
+  T.top.updateMatrixWorld(true)
+}
+for (const who of MOGLIN_LOOKS) for (const [action, t, blink] of [['wave', 1.37, 1], ['walk', 0.81, 0.15], ['idle', 4.0, 1]] as [MoglinAction, number, number][]) {
+  const A = moglinTree(who, false), B = moglinTree(who, true)
+  poseMoglin(A, action, t, blink); poseMoglin(B, action, t, blink)
+  const tag = `moglin ${who} ${action}`
+  same(`${tag} toon`, A.meshes.toon.flatMap(plainTris), skinTris(B.sk[0]))
+  same(`${tag} ink`, A.meshes.ink.flatMap(plainTris), skinTris(B.sk[1]))
+  same(`${tag} face+eyes`, A.meshes.flat.flatMap(plainTris), skinTris(B.sk[2]), false)
+  ok(meshCount(A.top) === MOGLIN_LOOK_CALLS && meshCount(B.top) === FIGURE_SKINNED_CALLS, `${tag}: ${meshCount(A.top)} draws -> ${meshCount(B.top)}`)
+  // the rest sphere holds every posed corner (culling never drops a visible Moglin)
+  const sph = B.sk[0].boundingSphere!.clone().applyMatrix4(B.root.matrixWorld)
+  let out = 0; for (const m of B.sk) for (const tr of skinTris(m)) for (let e = 0; e < 3; e++) if (sph.distanceToPoint(new THREE.Vector3(tr.p[e * 3], tr.p[e * 3 + 1], tr.p[e * 3 + 2])) > 0) out++
+  ok(out === 0, `${tag}: the sphere holds the posed figure (${out} corners out)`)
+}
+// the view mounts the skinned figure, not the per-joint meshes
+{ const src = readFileSync(new URL('./moglin-look-model.tsx', import.meta.url), 'utf8')
+  ok(src.includes('moglinSkinned(f)') && !/<mesh geometry=\{J\.toon\}/.test(src), 'MoglinLookModel draws moglinSkinned') }
 
 if (fails.length) { console.error(`figure-skin.test: ${pass} pass, ${fails.length} FAIL`); for (const m of [...new Set(fails)].slice(0, 20)) console.error('  ✗ ' + m); process.exit(1) }
 console.log(`figure-skin.test: ${pass} pass`)
