@@ -109,6 +109,7 @@ import { zoneParts, zonePartBoxes, withZoneParts, publishedZones } from './zone-
 import { ZonePartsView } from './zone-parts-view'
 import { sceneryPlaced, sceneryBoxes, wildsPublishedProps } from './scenery'   // M153 s1a: the Glade's published scenery (drawn + solid); M85 s1 the Wilds'
 import { SceneryView } from './scenery-view'
+import { useGreenProps } from './green-layer-view'   // M272 s1b: the home Green's published scenery (Creative map 'green')
 import { isNode } from '../../world/builder-props'
 import { gladeNodes, WILDS_NODE } from './glade-nodes'   // M153 s1b: the Glade's tutorial nodes
 import { wildSpots, shoreSpots, placedSpots, FORAGE_REGROW_MS, type ForageSpot } from './forage'   // M241: wild Moonberry + Firewort; M261: + Sunfruit, Stonemelon, shore Moonberry
@@ -498,9 +499,12 @@ function AtherSliceGame() {
   const works = useWorks()   // the workshop rooms (workshop.tsx): their walls are solid
   const worksRef = useRef(works); worksRef.current = works
   usePlacingKeys(owned)
+  // M272 s1b: the Green's placed pieces (Alex's decor): drawn on the ground the keeper walks there; a solid one (a tree's trunk) blocks
+  const greenProps = useGreenProps(zone.kind === 'plot')
+  const greenScenery = useMemo(() => sceneryPlaced(greenProps, (x, z) => Math.max(plotHeightAt(x, z), clusterGround(cl.frame, x, z))), [greenProps, cl.frame])
   const plotWorld = useMemo(() => terrainWorld(withLifts(cl.frame.linked
-    ? plotShape(owned, [...mistWalls(owned), ...mateWalls(cl.frame), ...workWalls(works)], (x, z) => clusterGround(cl.frame, x, z))
-    : plotShape(owned, [...mistWalls(owned), ...workWalls(works)]))), [owned, cl.frame, works])
+    ? plotShape(owned, [...mistWalls(owned), ...mateWalls(cl.frame), ...workWalls(works), ...sceneryBoxes(greenScenery)], (x, z) => clusterGround(cl.frame, x, z))
+    : plotShape(owned, [...mistWalls(owned), ...workWalls(works), ...sceneryBoxes(greenScenery)]))), [owned, cl.frame, works, greenScenery])
   useEffect(() => { setGardenGround(zone.kind === 'plot' ? { owned, works, walls: workWalls(works), frame: cl.frame } : null); return () => setGardenGround(null) }, [zone.kind, owned, works, cl.frame])   // M126
   const gladeLayer = useGladeLayer(zone.kind === 'glade')   // M83 s2b: refetched on each Glade entry, so a publish shows next visit
   const gladeLand = useMemo(() => gladeLayerGround(gladeLayer.edits), [gladeLayer]), gladeZoneGround = useMemo(() => padGround(gladeLayer.props, gladeLand), [gladeLayer, gladeLand])   // M153 s1c-2: the land; what stands also stands on a moved house's pad
@@ -2133,6 +2137,7 @@ function AtherSliceGame() {
         {zone.kind === 'plot' && <PlotScene owned={owned} pages={pagesNow} linked={cl.frame.linked} />}
         {zone.kind === 'plot' && <Chordstone />}   {/* M188 s2 */}
         {zone.kind === 'plot' && <GreenDressing />}   {/* M208 */}
+        {zone.kind === 'plot' && greenScenery.length > 0 && <SceneryView items={greenScenery} />}   {/* M272 s1b */}
         {zone.kind === 'plot' && <AnemonyxIfHere clock={clock} />}
         {zone.kind === 'plot' && <WorkshopScene pose={poseRef} owned={owned} stowed={stowedNow} />}
         {zone.kind === 'plot' && <ClusterScene frame={cl.frame} />}

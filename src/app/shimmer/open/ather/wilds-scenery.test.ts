@@ -60,12 +60,14 @@ ok(sceneryBoxes(sceneryPlaced([{ ...read[0], solid: false }], ground)).length ==
 
 // 6. the page wires it: the walker's world and the Hollows' obstacles both take the scenery boxes, and the scene draws them
 const page = readFileSync(new URL('./page.tsx', import.meta.url), 'utf8')
-ok(/sceneryPlaced\(wildsPublishedProps\(propsJsonLive\(\)\), ww\.heightAt\)/.test(page), 'page: the Wilds read the published props over the live ground')
+// re-pointed 11-29 (M272 s1b): M241 added the placed moonberry bushes to the same list (bushProps), the meaning is unchanged
+ok(/sceneryPlaced\(\[\.\.\.wildsPublishedProps\(propsJsonLive\(\)\), \.\.\.bushProps\(wildsForage\)\], ww\.heightAt\)/.test(page), 'page: the Wilds read the published props over the live ground')
 ok(/withZoneParts\(withPieces\(ww\.shape\), \[\.\.\.zonePartBoxes\(wildsParts\), \.\.\.wildsSceneryBoxes\]\)/.test(page), 'page: the walker collides with the scenery boxes')
 ok(/setWildsPartBoxes\(\[\.\.\.zonePartBoxes\(wildsParts\), \.\.\.wildsSceneryBoxes\]\)/.test(page), 'page: Hollows steer round them, shots stop on them')
 ok(/zone\.kind === 'wilds' && wildsDecor\.length > 0 && <SceneryView items=\{wildsDecor\} \/>/.test(page) && /wildsDecor = useMemo\(\(\) => wildsScenery\.filter\(p => !isNode\(p\)\)/.test(page), 'page: the Wilds scene draws them (M135: all but the nodes)')
 ok(/zone\.kind === 'wilds' && wildsOwnNodes\.trees\.length > 0 && <GladeNodesView nodes=\{wildsOwnNodes\}/.test(page) && /<ForestryFX ww=\{wildsTrees\}/.test(page), 'page: M135 a placed Wilds node is drawn as a tree and aimed by ForestryFX')
 ok(/gladeNodes\(wildsScenery, [^\n]*WILDS_NODE\)/.test(page), 'page: M135 a placed Wilds node takes the Wilds prefix (worked in the Wilds, its yield on Wilds ground, its timer the Wilds\' save)')
 const ed = readFileSync(new URL('../../dev/editors/TerrainEditor.tsx', import.meta.url), 'utf8')
-ok(/const canPlace = glade \|\| map === 'wilds'/.test(ed) && /usePlace\(placing, propList, setPropList, setStatus, water, glade \? 'glade' : 'wilds'\)/.test(ed), 'editor: Scenery mode opens on the Wilds with the Wilds palette')
+// re-pointed 11-29 (M272 s1b): M260 s1 folded the Glade into `solo` (the one-tile maps), M272 s1b added the Green's palette before the Wilds'
+ok(/const canPlace = solo \|\| map === 'wilds'/.test(ed) && /usePlace\(placing, propList, setPropList, setStatus, water, glade \? 'glade' : green \? 'green' : 'wilds'/.test(ed), 'editor: Scenery mode opens on the Wilds with the Wilds palette')
 console.log(fails ? `\n${fails} FAILED` : '\nall pass'); process.exit(fails ? 1 : 0)

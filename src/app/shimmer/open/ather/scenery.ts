@@ -73,7 +73,7 @@ export const FILLER: Readonly<Record<string, Omit<SceneryKind, 'k' | 'model'>>> 
 
 // ── BETA M272 s2: THE GARDEN DECOR TREES (decor-trees.ts builds them; Alex-locked art, canon glossary names). Each is EXCLUSIVE to one
 //    garden map and offered only in that map's Scenery kit; Alex places them by hand (nothing auto-places a decor tree). Trunks block.
-//    'green' = the home Green: it has no Creative map yet (M272 s1b), so Pearlwood is offered nowhere until it does.
+//    'green' = the home Green: its own Creative map since M272 s1b (world/green-builder.ts), so Pearlwood is offered there.
 export type GardenMap = 'green' | 'glade'
 export const DECOR_TREES: Readonly<Record<string, { label: string; map: GardenMap; w: number; d: number; h: number; box: { w: number; d: number; h: number } }>> = {
   pearlwood: { label: 'Pearlwood', map: 'green', w: 3.87, d: 1.85, h: 4.45, box: { w: 0.55, d: 0.55, h: 1.6 } },
@@ -107,15 +107,16 @@ export const SCENERY_BY: ReadonlyMap<string, SceneryKind> = new Map(SCENERY.map(
 // ── BETA M85 s1: SCENERY MODE ON THE WILDS. The Wilds take the plain scenery only: no tutorial nodes, no garden rooms (both are the
 //    Glade's own, read by the Glade's tutorial), and nothing that floats (lilies read the Glade's water). Every other kind, the same
 //    palette, the same sizes, the same blocking. The Glade keeps every kind.
-export type SceneryMap = 'glade' | 'wilds'
-export const SCENERY_MAPS: readonly SceneryMap[] = ['glade', 'wilds']
+// M272 s1b: the home GREEN takes the Wilds' plain scenery (no nodes, no rooms, nothing that floats: it has no water) plus its own decor.
+export type SceneryMap = 'glade' | 'wilds' | 'green'
+export const SCENERY_MAPS: readonly SceneryMap[] = ['glade', 'wilds', 'green']
 /** M135 s1: the node kinds the Wilds DO take, so Alex can place them himself (Tensacia's coves, the Sadlands' oases, M137). Each is a
  *  real gatherable node there (page.tsx: gladeNodes over the Wilds' published pieces), with the piece's own wait. */
 export const WILDS_NODES: readonly string[] = [`${NODE_PREFIX}tensacia`]
 export function placeableOn(map: SceneryMap, k: string): boolean {
   const K = SCENERY_BY.get(k); if (!K) return false
   if (K.only) return K.only === map   // M272 s2: a decor tree, on its own garden map only
-  return map === 'glade' || WILDS_NODES.includes(k) || (K.group !== 'Nodes' && K.group !== 'Rooms' && !K.floats)
+  return map === 'glade' || (map === 'wilds' && WILDS_NODES.includes(k)) || (K.group !== 'Nodes' && K.group !== 'Rooms' && !K.floats)
 }
 export const paletteOf = (map: SceneryMap): readonly SceneryKind[] => SCENERY.filter(s => placeableOn(map, s.k))
 /** the PUBLISHED Wilds layer's raw `props` (the live wilds-edits.json, passed through untouched by its route): cleaned the builder's

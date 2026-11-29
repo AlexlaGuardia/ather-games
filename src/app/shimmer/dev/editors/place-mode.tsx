@@ -76,7 +76,8 @@ const personPiece = (id: string, props: readonly Prop[] = []): Prop | null => {
 }
 /** the mode's own state (the list itself lives in the editor's store: `props` in, `setProps` out) */
 /** M85 s1: `map` = which map's palette (the Wilds take the plain scenery only: scenery.ts placeableOn) */
-export function usePlace(on: boolean, props: readonly Prop[], setProps: (ps: Prop[]) => void, say: (s: string) => void, water: Water, map: SceneryMap = 'glade') {
+/** M272 s1b: `refuse` = the map's own no-go (the Green: its gate, Chordstone, lamps, landing spots): a line why, or null = fine */
+export function usePlace(on: boolean, props: readonly Prop[], setProps: (ps: Prop[]) => void, say: (s: string) => void, water: Water, map: SceneryMap = 'glade', refuse?: (p: Pick<Prop, 'k' | 's' | 'x' | 'z'>) => string | null) {
   const [slots, setSlotsS] = useState<(string | null)[]>(FIRST)
   useEffect(() => { setSlotsS(loadSlots()) }, [])
   const setSlots = useCallback((f: (s: (string | null)[]) => (string | null)[]) => setSlotsS(s => { const n = f(s); try { localStorage.setItem(SLOTS_KEY, JSON.stringify(n)) } catch { /* */ } return n }), [])
@@ -95,11 +96,12 @@ export function usePlace(on: boolean, props: readonly Prop[], setProps: (ps: Pro
   const sk = slots[slot], k = scat || sHand ? null : mp ? mp.k : sk && placeableOn(map, sk) ? sk : null   // M85: a Glade-only kind in a slot is an empty slot on the Wilds
   const hand = useMemo<Hand | null>(() => (k ? { k, ...held, ...(isNode({ k }) || isRoom({ k }) || isStanding({ k }) ? { s: 1, solid: undefined } : {}) } : null), [k, held])
   const S = useRef({ props, slots, slot, snap, turn, moving, target, held, hand, inv, scat, sRadius, sDensity, sKinds, sel, clip, sHand }); S.current = { props, slots, slot, snap, turn, moving, target, held, hand, inv, scat, sRadius, sDensity, sKinds, sel, clip, sHand }
-  const go = useRef({ setProps, say, water }); go.current = { setProps, say, water }
+  const go = useRef({ setProps, say, water, refuse }); go.current = { setProps, say, water, refuse }
   const put = useCallback((x: number, z: number, ok?: (x: number, z: number) => boolean) => {
     const c = S.current
     if (c.sHand) {   // M85 s3: stamp it (it stays in hand: stamp again elsewhere)
-      const r = placeStamp(c.props, c.sHand.pieces, snapXZ(x, c.snap), snapXZ(z, c.snap), c.sHand.q, ok)
+      const rf = go.current.refuse, okR = rf ? (px: number, pz: number) => (!ok || ok(px, pz)) && !rf({ k: 'x', s: 1, x: px, z: pz }) : ok   // M272 s1b: a stamped piece's middle off the keep-outs
+      const r = placeStamp(c.props, c.sHand.pieces, snapXZ(x, c.snap), snapXZ(z, c.snap), c.sHand.q, okR)
       if (!r) { go.current.say(`no room: the map holds ${PROPS_MAX} pieces (and ${SCATTER_MAX} scattered) at most`); return }
       if (r.added.length) { S.current = { ...c, props: r.props }; go.current.setProps(r.props) }
       go.current.say(`${c.sHand.name}: ${r.added.length} piece${r.added.length === 1 ? '' : 's'} placed${r.added.length < c.sHand.pieces.length ? ` (${c.sHand.pieces.length - r.added.length} off the land left out)` : ''}`); return
@@ -111,6 +113,7 @@ export function usePlace(on: boolean, props: readonly Prop[], setProps: (ps: Pro
     if (pl) { go.current.setProps(putPlace(c.props, pl, { ...spotFor(c.props, c.hand, c.moving, c.snap, x, z), q: c.hand.q })); setMoving(null); setHeld({ q: 0, s: 1 }); return }
     const at = { ...spotFor(c.props, c.hand, c.moving, c.snap, x, z), q: c.hand.q, s: c.hand.s, ...(c.hand.solid === undefined ? {} : { solid: c.hand.solid }), ...(isNode(c.hand) ? { w: c.hand.w } : {}) }
     if (floats(c.hand) && floatSpot({ k: c.hand.k, ...at }, go.current.water) === null) { go.current.say(`${SCENERY_BY.get(c.hand.k)!.label}: only on water`); return }
+    const no = go.current.refuse?.({ k: c.hand.k, ...at }); if (no) { go.current.say(no); return }   // M272 s1b
     if (c.moving) { go.current.setProps(changeProp(c.props, c.moving, at)); setMoving(null); setHeld({ q: 0, s: 1 }); return }
     const n = addProp(c.props, { k: c.hand.k, ...at, ...(c.hand.id ? { id: c.hand.id } : {}) })
     if (n) { go.current.setProps(n); if (c.hand.id) setHeld(({ id: _id, ...h }) => h) } else go.current.say(`the map holds ${PROPS_MAX} pieces at most`)

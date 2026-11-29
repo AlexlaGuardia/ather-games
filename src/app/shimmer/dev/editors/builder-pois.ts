@@ -16,6 +16,7 @@ import type { Crossing } from '../../open/ather/wilds-voids'
 import { MOONWELL } from '../../open/ather/moonwell'
 import { GLADE_GARDENS, GLADE_FRAME, GLADE_GATE, gardenAt, gladeClusterFolk, gladeNewbornSpot, gregInGlade } from '../../open/ather/glade-cluster'
 import { GLADE_LOTS, lotAt } from '../../open/ather/moonwell-glade'
+import { GREEN_KEEP_OUTS } from '../../world/green-builder'
 import type { RegionMeta } from '../../open/region'
 import { isPitstop } from '../../open/continent/pitstops'
 
@@ -49,6 +50,14 @@ export function wildsOverlay(net: Network | null, crossings: readonly Crossing[]
 export const wildsPathRoads = (net: Pick<Network, 'paths'> | null): OvRoad[] => (net?.paths ?? []).map(p => ({ kind: 'path', id: `${p.a}>${p.b}`, pts: p.pts.map(q => [q[0], q[1]] as [number, number]) }))
 
 /** Moonwell Glade (the closed cluster): every placed thing the Glade's own modules export */
+/** M272 s1b: the home Green: what stands there (M188 / M208), the keep-outs a placed piece may not enter (green-builder.ts) */
+export function greenOverlay(): Overlay {
+  const kind = (name: string): PoiKind => name === 'the gate' ? 'gate' : name === 'a landing spot' ? 'arrival' : 'place'
+  const seen = new Set<string>(), pois: Poi[] = []
+  for (const o of GREEN_KEEP_OUTS) { const key = `${o.name}:${Math.round(o.x)}:${Math.round(o.z)}`; if (o.name === 'the gate' && seen.has('the gate')) continue; seen.add(o.name === 'the gate' ? 'the gate' : key)
+    pois.push({ kind: kind(o.name), name: o.name === 'a lamp' ? 'lamp' : o.name === 'a landing spot' ? 'landing' : o.name.replace(/^the /, ''), x: o.x, z: o.z }) }
+  return { pois, roads: [] }
+}
 export function gladeOverlay(): Overlay {
   const pois: Poi[] = [
     { kind: 'moonwell', name: 'Moonwell', x: MOONWELL.x, z: MOONWELL.z },

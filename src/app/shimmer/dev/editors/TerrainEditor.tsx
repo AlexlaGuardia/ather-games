@@ -34,12 +34,13 @@ import { NYX_REGION, NYX_WATER_Y, nyxBrushTile, nyxTiles, sampleNyxTile, nyxN, n
 import BuilderOverview from './BuilderOverview'
 import type { OvTile, OvSource } from './builder-overview'
 import { loadRegion, type Region } from '../../open/region'
-import { wildsOverlay, wildsPathRoads, gladeOverlay, nyxOverlay, poisIn, roadsIn, POI_COLOR, ROAD_COLOR, EMPTY_OVERLAY, type Overlay, type OvRoad } from './builder-pois'
+import { wildsOverlay, wildsPathRoads, gladeOverlay, greenOverlay, nyxOverlay, poisIn, roadsIn, POI_COLOR, ROAD_COLOR, EMPTY_OVERLAY, type Overlay, type OvRoad } from './builder-pois'
 import { GLADE_TILE_CENTER, GLADE_SIZE } from '../../world/glade-builder'
 import { swimPools } from '../../open/ather/dash-track'   // M260 s4
 import { DASH_BRUSH_TILE, DASH_LAYER_TILE, DASH_WATER_Y, DASH_SIZE, DASH_TILE_CENTER, sampleDashBase, DASH_POOL_DEPTH, DASH_WALL, dashSandAt, dashBasinFill } from '../../world/dash-builder'   // M260 s1 (s3: the pool depth + the sand look; s5: the hollow fill)
 import { useDashCourse, useCourseShape, SprayPanel, CourseOverlay, hasCourse } from './dash-spray'   // M260 s1: the spray can
 import { NYX_TILE_M } from '../../world/nyx-builder'
+import { GREEN_BRUSH_TILE, GREEN_LAYER_TILE, GREEN_WATER_Y, GREEN_SIZE, GREEN_TILE_CENTER, sampleGreenBase, greenRefusal } from '../../world/green-builder'   // M272 s1b: the home Green
 import { zoneParts } from '../../open/ather/zone-parts'   // M84 s3: Fly shows each zone's build
 import { flattenZone, normRect, bigEnough, overlapping, zoneAt, newZoneId, zoneOverlay, zoneLabel, ZONE_KINDS, KIND_LABEL, ZONE_FRONTS, FRONT_LABEL, ZONE_BLEND_M, type Zone, type ZoneKind, type ZoneTag, type ZoneFront } from '../../world/builder-zones'
 import { choicesFor, type Choice } from './zone-choices'
@@ -63,8 +64,8 @@ interface BSnap { draft: Layer; draftAt: number | null; index: Index; state: 'un
 // M83 s2a: which map. The Wilds = its exported tiles (pick one, the 3x3 ring parses); the Glade = ONE virtual tile sampled from
 // its ground function (world/glade-builder.ts), so everything below works on it unchanged.
 // M83 s3: the Nyx continent = virtual 1 km tiles cut from its one exported region (world/nyx-builder.ts), on the Wilds' tile grid.
-const MAP_NAME: Record<BuilderMap, string> = { wilds: 'the Wilds', glade: 'Moonwell Glade', nyx: 'Nyx continent', dash: 'Dash course' }
-const LOAD_NAME: Record<BuilderMap, string> = { wilds: 'Wilds', glade: 'Glade', nyx: 'continent', dash: 'Dash course' }
+const MAP_NAME: Record<BuilderMap, string> = { wilds: 'the Wilds', glade: 'Moonwell Glade', nyx: 'Nyx continent', dash: 'Dash course', green: 'Home Green' }
+const LOAD_NAME: Record<BuilderMap, string> = { wilds: 'Wilds', glade: 'Glade', nyx: 'continent', dash: 'Dash course', green: 'trip home' }
 // M260 s1: the Dash tent floor is a builder map like the Glade (world/dash-builder.ts: one virtual tile), every tool here works on
 // it; it adds the SPRAY CAN (dash-spray.tsx: M247's course layer) and the PLAY panel (DashPlayPanel: a test run from the race's cam)
 const DashPlayPanel = dynamic(() => import('./DashPlayPanel'), { ssr: false })
@@ -132,9 +133,9 @@ export default function TerrainEditor() {
 }
 
 function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => void }) {
-  const glade = map === 'glade', nyx = map === 'nyx', dash = map === 'dash'
-  const solo = glade || dash, SOLO = dash ? DASH_LAYER_TILE : GLADE_LAYER_TILE   // M260 s1: the one-virtual-tile maps (the Glade, the Dash floor)
-  const [status, setStatus] = useState(glade ? 'sampling the Glade…' : dash ? 'laying the Dash floor…' : nyx ? 'loading the continent…' : 'loading the Wilds index…')
+  const glade = map === 'glade', nyx = map === 'nyx', dash = map === 'dash', green = map === 'green'
+  const solo = glade || dash || green, SOLO = dash ? DASH_LAYER_TILE : green ? GREEN_LAYER_TILE : GLADE_LAYER_TILE   // M260 s1: the one-virtual-tile maps (the Glade, the Dash floor; M272 s1b the home Green)
+  const [status, setStatus] = useState(glade ? 'sampling the Glade…' : dash ? 'laying the Dash floor…' : green ? 'sampling the Green…' : nyx ? 'loading the continent…' : 'loading the Wilds index…')
   const [tiles, setTiles] = useState<{ name: string; tx: number; ty: number; land: number }[]>([])
   const [tile, setTile] = useState(solo ? SOLO : 'first-wilds')
   const [brush, setBrush] = useState<Tool>('raise')
@@ -165,7 +166,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
   const [lockLook, setLockLook] = useState(true)               // M83 (Alex 11-23): Fly click locks the pointer: mouse-look + centre crosshair brush
   const [locked, setLocked] = useState(false)
   // M105 (Alex 11-23): the POI + roads overlay, read-only, from the data the game reads (builder-pois.ts). O toggles it.
-  const [showOv, setShowOv] = useState(false)
+  const [showOv, setShowOv] = useState(green)   // M272 s1b: on the Green the gate, Chordstone, lamps + landing spots show from the start
   const [ovData, setOvData] = useState<Overlay>(EMPTY_OVERLAY)
   const [ovDoors, setOvDoors] = useState(false)   // nyx: the shop doors are worked out (town plans) the first time the overlay opens
   // M84 s1 + M114: building zones (world/builder-zones.ts). The flatten is baked into the edits; `zones` is the list + their tags.
@@ -236,10 +237,11 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
       builderCall(map).then(b => {
         if (dead) return
         if (!b) { setStatus('could not read the builder draft (owner only)'); return }
-        const G = dash ? sampleDashBase() : sampleGladeBase(gladeZoneGround), T = dash ? DASH_BRUSH_TILE : GLADE_BRUSH_TILE
-        const meta: WildsMeta = { name: T.name, cell: T.cell, nx: T.nx, nz: T.nz, sizeX: T.sizeX, sizeZ: T.sizeZ, waterY: dash ? DASH_WATER_Y : GLADE_WATER_Y, source: { x0: 0, y0: 0, x1: 0, y1: 0, mPerPx: T.cell } }
+        const G = dash ? sampleDashBase() : green ? sampleGreenBase() : sampleGladeBase(gladeZoneGround), T = dash ? DASH_BRUSH_TILE : green ? GREEN_BRUSH_TILE : GLADE_BRUSH_TILE
+        const meta: WildsMeta = { name: T.name, cell: T.cell, nx: T.nx, nz: T.nz, sizeX: T.sizeX, sizeZ: T.sizeZ, waterY: dash ? DASH_WATER_Y : green ? GREEN_WATER_Y : GLADE_WATER_Y, source: { x0: 0, y0: 0, x1: 0, y1: 0, mPerPx: T.cell } }
         bases.current.set(T.name, { meta, tx: 0, ty: 0, ox: T.ox, oz: T.oz, h: G.h, voided: G.voided, voidV: G.voidV })
         if (glade) setOvData(gladeOverlay())
+        if (green) setOvData(greenOverlay())   // M272 s1b: the keep-outs as markers
         if (dash) dashCourse.load(b.draft.course)
         setSnapB(b); setSavedAt(b.draftAt)
         const store: Edits = { ...b.draft.tiles }; for (const [t, m] of Object.entries(b.draft.water)) store[wkey(t)] = { ...m }; for (const [t, m] of Object.entries(b.draft.falls)) store[fkey(t)] = { ...m }
@@ -519,6 +521,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
   const beginAt = (px: number, pz: number) => {
     const p = { x: px, z: pz }
     if (!ready) return
+    if (green && opts.current.brush !== 'place') return   // M272 s1b: the Green is scenery only (the game reads its pieces, never a sculpt)
     if (opts.current.brush === 'settle') return   // M237: the settlement markers take their own clicks (settlements-tool.tsx)
     if (opts.current.brush === 'place') return   // M153: Place mode's clicks are its own (place-mode.tsx)
     if (opts.current.brush === 'spray') { if (dash) dashCourse.begin(p.x, p.z); return }   // M260 s1: the spray can (dash-spray.tsx)
@@ -690,7 +693,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
   // M260 s5: under the cursor, the hollow a Water click would fill (the tag says so before the click)
   const hoverFill = useMemo(() => dash && brush === 'water' && level === null && hover ? dashBasinFill((edits.current[DASH_LAYER_TILE] as Record<string, number> | undefined) ?? null, hover.x, hover.z) : null, [dash, brush, level, hover?.x, hover?.z, rev])   // eslint-disable-line react-hooks/exhaustive-deps
   const water = useMemo(() => gladeWaterAt({ edits: edits.current[GLADE_LAYER_TILE] ?? null, water: edits.current[WATER_PREFIX + GLADE_LAYER_TILE] ?? null }), [rev])   // eslint-disable-line react-hooks/exhaustive-deps
-  const place = usePlace(placing, propList, setPropList, setStatus, water, glade ? 'glade' : 'wilds')
+  const place = usePlace(placing, propList, setPropList, setStatus, water, glade ? 'glade' : green ? 'green' : 'wilds', green ? greenRefusal : undefined)   // M272 s1b: the Green refuses a piece on its gate / Chordstone / lamps / a landing spot
   useEffect(() => { if (view !== 'fly' && brush === 'place') setBrush('raise') }, [view, brush])
   useEffect(() => { if (view !== 'fly') setFull(false) }, [view])
   // keys: 1-8 brush, V void erase/paint, [ ] radius, F fullscreen fly, Esc leave it, ctrl+z / ctrl+shift+z / ctrl+y, ctrl+s
@@ -820,7 +823,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
     <div className="flex flex-col lg:flex-row gap-4 text-white/85">
       <div className="flex flex-col gap-2 w-full max-w-[760px]">
       <div className="flex flex-wrap gap-1 items-center">{/* M83 s2b: wraps (the map buttons crowded the row) */}
-        {(['wilds', 'glade', 'nyx', 'dash'] as const).map(m => <button key={m} className={`${btn} ${map === m ? on : off}`} onClick={() => map !== m && onMap(m)} data-testid={`map-${m}`}>{MAP_NAME[m]}</button>)}
+        {(['wilds', 'glade', 'nyx', 'dash', 'green'] as const).map(m => <button key={m} className={`${btn} ${map === m ? on : off}`} onClick={() => map !== m && onMap(m)} data-testid={`map-${m}`}>{MAP_NAME[m]}</button>)}
         <span className="w-3" />
         {(['2d', 'fly'] as const).map(v => <button key={v} className={`${btn} ${view === v ? on : off}`} onClick={() => setView(v)} data-testid={`view-${v}`}>{v === '2d' ? 'Map (top-down)' : 'Fly (3D)'}</button>)}
         <button className={`${btn} ${showOv ? on : off}`} onClick={() => setShowOv(v => !v)} data-testid="overlay-toggle" title="POIs + roads, where the game puts them (read-only)">POIs + roads (O)</button>
@@ -834,7 +837,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
           {full && (
             <div className="absolute top-3 left-3 z-10 flex flex-col gap-1.5 pointer-events-none [&>*]:pointer-events-auto">
               <div className="flex gap-1 items-center rounded bg-black/70 border border-white/10 px-2 py-1.5">
-                {TOOLS.filter(t => t !== 'spray' || dash).map((t, i) => <button key={t} className={`${btn} ${brush === t ? on : off}`} disabled={(t === 'void' || t === 'nodes' || t === 'settle') && (solo || nyx)} onClick={() => setBrush(t)}>{i + 1} {t[0].toUpperCase() + t.slice(1)}</button>)}
+                {TOOLS.filter(t => t !== 'spray' || dash).map((t, i) => <button key={t} className={`${btn} ${brush === t ? on : off}`} disabled={green || ((t === 'void' || t === 'nodes' || t === 'settle') && (solo || nyx))} onClick={() => setBrush(t)}>{i + 1} {t[0].toUpperCase() + t.slice(1)}</button>)}
                 {brush === 'void' && <button className={`${btn} ${on}`} onClick={() => setVoidMode(m => (m === -1 ? 1 : -1))}>{voidMode === -1 ? 'Erase' : 'Paint'} (V)</button>}
                 {canPlace && <button className={`${btn} ${placing ? on : off}`} onClick={() => setBrush(b => (b === 'place' ? 'raise' : 'place'))}>{glade ? 'Place (P)' : 'Scenery (P)'}</button>}
                 <span className="text-[11px] font-mono text-white/70 tabular-nums pl-2">radius {radius} m [ ] · strength {strength.toFixed(2)} - =</span>
@@ -895,19 +898,20 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
         )}
         {dash && B && <CourseOverlay box={{ x0: B.ox - B.meta.sizeX / 2, z0: B.oz - B.meta.sizeZ / 2, sx: B.meta.sizeX, sz: B.meta.sizeZ }} course={dashCourse.course} shape={dashShape} />}
         {(!ready || status) && <div className="absolute left-2 top-2 text-xs font-mono bg-black/70 px-2 py-1 rounded">{status || 'loading…'}</div>}
-        <div className="absolute right-2 bottom-2 text-[10px] font-mono text-white/50 bg-black/50 px-1.5 rounded">{MAP_NAME[map]} · +x → · +z ↓ · {dash ? `${DASH_SIZE} m` : '1 km'}</div>
+        <div className="absolute right-2 bottom-2 text-[10px] font-mono text-white/50 bg-black/50 px-1.5 rounded">{MAP_NAME[map]} · +x → · +z ↓ · {dash ? `${DASH_SIZE} m` : green ? `${GREEN_SIZE} m` : '1 km'}</div>
       </div>
       {/* M83: the whole map, the open tile lit, click to open (Alex 11-23) */}
       {(solo ? ready : tiles.length > 0) && <BuilderOverview tiles={ovTiles} tile={tile} onPick={n => n !== tile && setTile(n)} source={ovSource}
-        edits={n => edits.current[n]} waterY={glade ? GLADE_WATER_Y : dash ? DASH_WATER_Y : nyx ? NYX_WATER_Y : 0} rev={rev + rawN} tint={showEdits} sand={dash}
-        overlay={showOv ? { data: ovAll, c0: glade ? GLADE_TILE_CENTER : dash ? DASH_TILE_CENTER : { x: 0, z: 0 }, tileM: glade ? GLADE_SIZE : dash ? DASH_SIZE : nyx ? NYX_TILE_M : TILE_M } : undefined}
+        edits={n => edits.current[n]} waterY={glade ? GLADE_WATER_Y : dash ? DASH_WATER_Y : green ? GREEN_WATER_Y : nyx ? NYX_WATER_Y : 0} rev={rev + rawN} tint={showEdits} sand={dash}
+        overlay={showOv ? { data: ovAll, c0: glade ? GLADE_TILE_CENTER : dash ? DASH_TILE_CENTER : green ? GREEN_TILE_CENTER : { x: 0, z: 0 }, tileM: glade ? GLADE_SIZE : dash ? DASH_SIZE : green ? GREEN_SIZE : nyx ? NYX_TILE_M : TILE_M } : undefined}
         px={solo ? 128 : 32} maxW={solo ? 300 : 560} note={!solo && !nyx && rawN < tiles.length ? `loading tiles ${rawN}/${tiles.length}…` : undefined} />}
       {dash && ready && <DashPlayPanel course={dashCourse.course} shape={dashShape} ground={heightAt} rev={rev} props={propList}
         pools={{ ground: edits.current[DASH_LAYER_TILE] ?? null, water: (edits.current[wkey(DASH_LAYER_TILE)] as WaterMap | undefined) ?? null }} />}
       </div>
 
       <div className="flex flex-col gap-3 min-w-[240px] text-sm">
-        {dash ? <div className="text-xs text-white/55" data-testid="dash-map-note"><div className="text-[10px] uppercase tracking-[0.18em] text-white/40 mb-1">Map</div>Dash course: the tent floor, {DASH_SIZE} m square. Sculpt it with any brush, mark the course with the Spray can, test it with Play, Publish = the race.</div>
+        {green ? <div className="text-xs text-white/55" data-testid="green-map-note"><div className="text-[10px] uppercase tracking-[0.18em] text-white/40 mb-1">Map</div>Home Green: the square round the gate every keeper lands on, {GREEN_SIZE} m. Scenery only (Fly, then P): Publish = every keeper's Green. Nothing can stand on the gate, the Chordstone, a lamp or a landing spot.</div>
+        : dash ? <div className="text-xs text-white/55" data-testid="dash-map-note"><div className="text-[10px] uppercase tracking-[0.18em] text-white/40 mb-1">Map</div>Dash course: the tent floor, {DASH_SIZE} m square. Sculpt it with any brush, mark the course with the Spray can, test it with Play, Publish = the race.</div>
         : glade ? <div className="text-xs text-white/55"><div className="text-[10px] uppercase tracking-[0.18em] text-white/40 mb-1">Map</div>Moonwell Glade: Greg's garden, the three friends' gardens, the Green and the paths. Off the islands is void (you sculpt the land the Glade has).</div> : <div>
           <div className="text-[10px] uppercase tracking-[0.18em] text-white/40 mb-1">Tile</div>
           <div className="flex gap-1 items-center">
@@ -925,7 +929,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
         <div>
           <div className="text-[10px] uppercase tracking-[0.18em] text-white/40 mb-1">Brush</div>
           <div className="flex flex-wrap gap-1">
-            {TOOLS.filter(b => b !== 'spray' || dash).map((b, i) => <button key={b} className={`${btn} ${brush === b ? on : off} disabled:opacity-35`} disabled={(b === 'void' || b === 'nodes' || b === 'settle') && (solo || nyx)} onClick={() => setBrush(b)} data-testid={`brush-${b}`}>{i + 1} {TOOL_KEY[b]}</button>)}
+            {TOOLS.filter(b => b !== 'spray' || dash).map((b, i) => <button key={b} className={`${btn} ${brush === b ? on : off} disabled:opacity-35`} disabled={green || ((b === 'void' || b === 'nodes' || b === 'settle') && (solo || nyx))} onClick={() => setBrush(b)} data-testid={`brush-${b}`}>{i + 1} {TOOL_KEY[b]}</button>)}
           </div>
           {(solo || nyx) && <div className="text-[11px] text-white/40 mt-1" data-testid="void-note">Void brush: {glade ? 'the Glade' : dash ? 'the Dash floor' : 'the Nyx continent'} has no cloud voids; it works on the Wilds.</div>}
           {brush === 'spray' && dash && <SprayPanel api={dashCourse} shape={dashShape} btn={btn} on={on} off={off} />}
