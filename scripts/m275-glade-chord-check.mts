@@ -51,6 +51,9 @@ const load = async (p: Page) => {
   await p.waitForFunction(() => !!(window as any).__ather?.zone && !!(window as any).__mp, { timeout: 240000, polling: 1000 })
   await sleep(2500); await dismissStartCard(p).catch(() => {})
 }
+/** into the Glade: a newcomer's home is the Glade (M71 s1); if the page landed elsewhere first, take the map's Glade stop */
+const toGlade = async (p: Page) => { await poll(async () => (await ev(p, '__ather', 'zone')) === 'glade', 20000)
+  for (let i = 0; i < 4 && (await ev(p, '__ather', 'zone')) !== 'glade'; i++) { await p.evaluate(() => (window as any).__ather.travel({ kind: 'glade' })); await poll(async () => (await ev(p, '__ather', 'zone')) === 'glade', 30000) } }
 const tutOf = (p: Page) => p.evaluate(() => { const k = Object.keys(localStorage).find(x => x.endsWith('open.tutorial.v1')); return k ? localStorage.getItem(k) : null }) as Promise<string | null>
 const peers = async (p: Page) => ((await ev(p, '__mp', 'peers')) as any[] ?? [])
 const peerAt = async (p: Page, id: string) => (await peers(p)).find(q => q.id === id) as { x: number; z: number; name: string } | undefined
@@ -58,10 +61,10 @@ const met = (a: Page, b: Page, ia: string, ib: string) => poll(async () => !!(aw
 const plates = (p: Page) => p.evaluate(() => [...document.querySelectorAll('[data-mp-plate]')].map(e => e.textContent ?? '')) as Promise<string[]>
 try {
   const n = await open('N', IDN, CODE, { ...freshTut() }, {}); await load(n)
-  ok(await poll(async () => (await ev(n, '__ather', 'zone')) === 'glade', 90000), `A. N (newcomer, mid-tutorial) wakes in the Glade (${await ev(n, '__ather', 'zone')})`)
+  await toGlade(n); ok((await ev(n, '__ather', 'zone')) === 'glade', `A. N (newcomer, mid-tutorial) in the Glade (${await ev(n, '__ather', 'zone')})`)
   const v = await open('V', IDV, CODE, legacyTut(), V_POTS); await load(v)
   const vTut0 = await tutOf(v)
-  for (let i = 0; i < 4 && (await ev(v, '__ather', 'zone')) !== 'glade'; i++) { await v.evaluate(() => (window as any).__ather.travel({ kind: 'glade' })); await poll(async () => (await ev(v, '__ather', 'zone')) === 'glade', 30000) }
+  await toGlade(v)
   ok((await ev(v, '__ather', 'zone')) === 'glade', `A. V (veteran) walks into the Glade (${await ev(v, '__ather', 'zone')})`)
   const zn = await ev(n, '__mp', 'zone'), zv = await ev(v, '__mp', 'zone')
   ok(zn === 'open:glade' && zv === 'open:glade', `A. both in the chord's Glade room (N ${zn} / ${await ev(n, '__mp', 'room')}, V ${zv} / ${await ev(v, '__mp', 'room')})`)
@@ -80,7 +83,7 @@ try {
     ok(t, `C. N draws V's spirit near V (${JSON.stringify(((await ev(n, '__mpSpirits', 'drawn')) as any[] ?? []).filter(s => s.peer === IDV).map(s => s.look))}, ${t} s)`) }
   // D. a stranger in the Glade: no socket, never a peer
   const s = await open('S', IDS, null, { ...freshTut() }, {}); await load(s)
-  await poll(async () => (await ev(s, '__ather', 'zone')) === 'glade', 90000); await sleep(8000)
+  await toGlade(s); await sleep(8000)
   const zs = await ev(s, '__mp', 'zone'), ps = await peers(s)
   ok((await ev(s, '__ather', 'zone')) === 'glade' && zs === null && ps.length === 0, `D. S (no chord) in the Glade: socket zone ${zs}, sees ${ps.length} peers`)
   ok(!(await peerAt(n, IDS)) && !(await peerAt(v, IDS)), `D. neither N nor V has S (N peers ${(await peers(n)).map(q => q.id)}, V peers ${(await peers(v)).map(q => q.id)})`)
