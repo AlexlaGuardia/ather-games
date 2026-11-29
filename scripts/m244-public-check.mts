@@ -36,7 +36,7 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
 let notePE = (_: string) => {}
 const ok = (c: boolean, m: string) => { notePE(`after: ${m.slice(0, 80)}`); console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
-type Sub = { leg: string; sp: Species; el: FormElement; meals: FormElement[]; id: string; x: number; z: number; want?: string; glb?: string }
+type Sub = { leg: string; sp: Species; el: FormElement; meals: FormElement[]; id: string; x: number; z: number; want?: string; glb?: string; pre?: string }
 const rep = (e: FormElement, n: number) => Array(n).fill(e) as FormElement[]
 const SET = flag('--set', 'default')
 const SETS: Record<string, Sub[]> = {
@@ -52,7 +52,12 @@ const SETS: Record<string, Sub[]> = {
     { leg: 'N4', sp: 'rabbit', el: 'storm', meals: rep('storm', 8), id: 'pub-n4', x: -130, z: 96.5, want: 'ace', glb: 'brontis' },
   ],
   // Tidari alone: in new1 her neighbours answered her E every time (11-29 run: rabbit / bat, 5 retries)
-  new3: [{ leg: 'H1', sp: 'hummingbird', el: 'water', meals: rep('water', 8), id: 'pub-h1', x: -130, z: 102.5 }],
+  // ...and alone she still would not take E (a hoverer; same as Luminarc), so new3 seeds both held lines ALREADY AWAKENED (Ace) and
+  // asserts the gate itself: the garden draws her second form, never Tidarvex / Lepnivex.
+  new3: [
+    { leg: 'H1', sp: 'hummingbird', el: 'water', meals: rep('water', 8), id: 'pub-h1', x: -130, z: 102.5, pre: 'ace' },
+    { leg: 'H2', sp: 'rabbit', el: 'water', meals: rep('water', 8), id: 'pub-h2', x: -124, z: 102.5, pre: 'ace' },
+  ],
   new2: [
     { leg: 'N5', sp: 'bat', el: 'water', meals: rep('water', 8), id: 'pub-n5', x: -130, z: 102.5, want: 'virtuoso', glb: 'undelle' },
     { leg: 'H2', sp: 'rabbit', el: 'water', meals: rep('water', 8), id: 'pub-h2', x: -124, z: 102.5 },
@@ -68,7 +73,7 @@ const statRec = (s: Sub): StatRec => {
 }
 const stats = Object.fromEntries(SUBS.map(s => [s.id, statRec(s)]))
 const at = Date.now() - BLOOM_MS - 60000
-const pots = Object.fromEntries(SUBS.map(s => [s.id, { seed: seedOf(s.sp), at, bloomed: true, element: s.el, meals: s.meals, bond: 255 }]))
+const pots = Object.fromEntries(SUBS.map(s => [s.id, { seed: seedOf(s.sp), at, bloomed: true, element: s.el, meals: s.meals, bond: 255, ...(s.pre ? { awakened: s.pre } : {}) }]))
 const pieces = SUBS.map(s => ({ id: s.id, item: 'spirit_planter', x: s.x, z: s.z, q: 0, placedAt: 1 }))
 const pages = SUBS.map(s => ({ species: s.sp, stage: 'seen', at: 1 }))
 const KEEP = { x: -130, z: 106 }
@@ -122,6 +127,7 @@ try {
   ok(!u0.some(u => AW_RE.test(u) || HELD_GLB.test(u)), `0 nobody is awakened on load (${u0.join()})`)
   ok(!!(await p.evaluate(() => !!document.querySelector('[data-awaken-dev]'))) === false, '0 no owner dev block anywhere')
   for (const s of SUBS) {
+    if (s.pre) continue   // seeded awakened: the gate is asserted on what the garden draws (below)
     // M264: record her moment from before her panel opens: phase, her panel avatar's look, the caption lines (every 40 ms, 60 s cap)
     if (s.leg === 'A') await p.evaluate((id: string) => { const w = window as any; w.__m264rec = []; const t0 = performance.now()
       const iv = setInterval(() => { const m = w.__evolveMoment, av = document.querySelector('[data-panel="spirit"] [data-spirit-avatar]')
@@ -155,6 +161,7 @@ try {
     const wants = SUBS.filter(s => s.glb).map(s => `${s.glb}-rigged.glb`)
     for (let i = 0; i < 90; i++) { await sleep(1000); u1 = await urls(); if (wants.length && wants.every(w => u1.some(u => u.includes(w)))) break; if (!wants.length && i >= 15) break }
     for (const s of SUBS.filter(x => x.glb)) ok(u1.some(u => u.includes(`${s.glb}-rigged.glb`)), `${s.leg} the garden draws ${s.glb} for a player`)
+    for (const s of SUBS.filter(x => x.pre)) ok(u1.some(u => u.includes(`/${s.sp === 'hummingbird' ? 'tidari' : 'lepnix'}-rigged.glb`)), `${s.leg} a player's seeded-awakened ${s.sp} ${s.el} draws her second form (${u1.join()})`)
     ok(!u1.some(u => HELD_GLB.test(u)), `H no held line's awakened model drawn (Vulnara / Tidari / Lepnix) (${u1.filter(u => HELD_GLB.test(u)).join() || 'none'})`)
     await shot(`garden-${SET}`)
     ok(errs.length === 0, `0 page errors ${errs.join(' | ')}`)
