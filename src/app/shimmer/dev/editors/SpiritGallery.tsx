@@ -8,7 +8,7 @@
 // Labels are plain functional UI words (for @lark). The grimoire look gets tuned here later; desktop first.
 // M277 (assets, 11-29): the dial is GalleryDial, drawn twice: the spirits, and right under it the Mana'mals (ManamalGallery.tsx's
 // rows); the last dial touched owns the stage (same stage, keeper, size slider + Copy values; a Mana'mal's slot is 'manamal:<id>').
-import { useCallback, useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
 import { GALLERY, dialStep, galleryNo, STEEP_ELS, STEEP_NONE, steepAdd, steepMeals, steepTotal, type GalleryRow, type SteepMix } from './spirit-gallery'
 import { accentOf } from '../../open/ather/spirit-accent'
 import { SpiritStage } from '../../open/ather/spirit-model'
@@ -20,6 +20,8 @@ import { loadSizes, saveSize, sizeLines, sizeSlot, SIZE_MAX, SIZE_MIN, SIZE_STEP
 import { StageKeeper } from './gallery-size-view'
 import { MANAMAL_ROWS, MANAMAL_TARGET, ManamalStageBody } from './ManamalGallery'   // M274 s1, M277: the Mana'mal dial
 import { MANAMAL_CLIPS, type ManamalClip } from '../../open/shared/manamal-models'
+import { doneCount, SHIMMER_DEFAULT, type Shimmer } from '../../open/shared/shimmer'   // M294 s1: the shimmer tool
+import { ShimmerPanel, ShimmerTint, useShimmers } from './shimmer-tint-view'
 
 const ROW = 52, SHOWN = 11, M_SHOWN = 5
 const GAME = 'var(--font-game), system-ui, sans-serif'
@@ -66,6 +68,11 @@ export default function SpiritGallery() {
   const setScale = (v: number | null) => { if (slot) setSizes(saveSize(slot, v)) }
   const copy = () => { const txt = lines.join('\n'); setCopied(txt); navigator.clipboard?.writeText(txt).catch(() => {}) }
   useEffect(() => { setCopied('') }, [slot])
+  // M294 s1: the shimmer of the form on the stage (working copy > saved > default); Done ticks save at once; N / M over every built form
+  const sh = useShimmers(slot), cur: Shimmer = sh.work[slot] ?? sh.saved[slot] ?? SHIMMER_DEFAULT
+  const allSlots = useMemo(() => [...GALLERY.flatMap(r => { const f = sizeFormOf(r, lookOf(r)); return f ? [sizeSlot(f)] : [] }),
+    ...MANAMAL_ROWS.map(r => sizeSlot({ kind: 'manamal', id: r.id }))], [])
+  const setSh = (p: Partial<Shimmer>) => { if (!slot) return; const n = { ...cur, ...p }; sh.setWork(w => ({ ...w, [slot]: n })); if ('done' in p) void sh.save(slot, n) }
 
   // the clip goes back to idle on a new spirit
   useEffect(() => { setClip('idle')
@@ -117,6 +124,7 @@ export default function SpiritGallery() {
           <SpiritStage sp={row.sp} look={look} clip={clip} meals={meals} scale={scale} frame={look ? Math.max(look.h * scale, KEEPER_FRAME) : mrow ? Math.max(mrow.spec.h * scale, KEEPER_FRAME) : undefined}>
             {look && <StageKeeper out={sizeEl} ruler={Math.max(2, Math.ceil(look.h * scale * 1.1))} />}
             {mrow && <><ManamalStageBody row={mrow} clip={mclip} scale={scale} /><StageKeeper out={sizeEl} target={MANAMAL_TARGET} ruler={2} /></>}
+            <ShimmerTint s={sh.on && (look || mrow) ? cur : null} />
           </SpiritStage>
           {!look && !mrow && (
             <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
@@ -136,6 +144,8 @@ export default function SpiritGallery() {
           <Btn on={false} attr={{ 'data-gallery-size-reset': '' }} onClick={() => setScale(null)}>Reset</Btn>
           {copied && <pre data-gallery-size-line style={{ flexBasis: '100%', margin: 0, fontSize: 11, padding: '6px 8px', borderRadius: 6, background: 'rgba(0,0,0,.4)', whiteSpace: 'pre-wrap' }}>{copied}</pre>}
         </div>}
+        {(look || mrow) && slot && <ShimmerPanel slot={slot} s={cur} on={sh.on} setOn={sh.setOn} set={setSh} save={() => void sh.save(slot, cur)}
+          saved={!sh.work[slot] && !!sh.saved[slot]} state={sh.state} doneN={doneCount(sh.saved, allSlots)} total={allSlots.length} />}
         {look && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
           <span style={{ fontFamily: GAME, fontSize: 10, letterSpacing: '0.18em', textTransform: 'uppercase', opacity: 0.5, width: 44 }}>Clip</span>
           {RIG_CLIPS.map(c => <Btn key={c} on={clip === c} attr={{ 'data-gallery-clip': c }} onClick={() => setClip(c)}>{c}</Btn>)}
