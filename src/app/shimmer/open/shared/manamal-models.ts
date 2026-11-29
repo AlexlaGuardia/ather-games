@@ -13,8 +13,13 @@ export type ManamalModelSpec = { url: string; icon: string; /** world height, m 
 /** false = OWNER PREVIEW (only the owner's companion draws the model; everyone else keeps the glow) */
 export const MANAMAL_PUBLIC = false
 
-/** a built Mana'mal: a companion, or a dev Legendary (dev-legendaries.ts: owner-only, in no roster) */
-export type ManamalModelId = CompanionId | DevLegendaryId
+/** M274 (11-29): a canon-ruled Mana'mal BUILT before its roster row exists in companion.ts (the 11-29 roster ruling, Magii #19741/#19745,
+ *  is wired by M273). The roster lane moves it into CompanionId and drops it here. Canon names. */
+export type PendingManamalId = 'wakepup'
+export const PENDING_MANAMAL_NAMES: Readonly<Record<PendingManamalId, string>> = { wakepup: 'Wakepup' }
+export const isPendingManamal = (id: string): id is PendingManamalId => id in PENDING_MANAMAL_NAMES
+/** a built Mana'mal: a companion, a dev Legendary (dev-legendaries.ts: owner-only, in no roster), or one pending its roster row */
+export type ManamalModelId = CompanionId | DevLegendaryId | PendingManamalId
 export const MANAMAL_MODELS: Partial<Record<ManamalModelId, ManamalModelSpec>> = {
   // a young fawn, small: 0.60 m to the antler tips (about a third of a keeper), 0.42 m nose to tail
   drifthorn: { url: '/open/manamals/drifthorn-rigged.glb', icon: '/open/manamals/drifthorn-icon.png', h: 0.6, walkV: 0.5, runV: 2.4, emissive: '#ffb45a', emissiveI: 0.1 },
@@ -22,6 +27,10 @@ export const MANAMAL_MODELS: Partial<Record<ManamalModelId, ManamalModelSpec>> =
   rootback: { url: '/open/manamals/rootback-rigged.glb', icon: '/open/manamals/rootback-icon.png', h: 0.62, walkV: 0.42, runV: 1.9, emissive: '#ffb45a', emissiveI: 0.1 },
   // M280: the STILLWYRM, Alex's dev Legendary (owner-only: dev-legendaries.ts; in no roster). Big enough to carry its keeper: 1.6 m to the
   // crest with the neck raised, a 3.5 m spine; walk = its glide (1:1 at ~1.0 m/s), run = its swim (~2.2) (stillwyrm-metrics.json)
+  // the Rinning @15 swimmer that TOWS a keeper (canon: sleek slate-blue, webbed forepaws, rudder tail, teal flank spots): otter-shaped,
+  // 0.40 m to the ear tops, 1.16 m nose to tail tip (a keeper is 1.74 m: a long, low, strong swimmer, its own size slot). walk 1:1 at
+  // 0.5 m/s, run (a bound) 2.0. The glb carries a SIXTH clip `swim` (outside MANAMAL_CLIPS) for the M273 tow (wakepup-metrics.json)
+  wakepup: { url: '/open/manamals/wakepup-rigged.glb', icon: '/open/manamals/wakepup-icon.png', h: 0.4, walkV: 0.5, runV: 2.0, emissive: '#b4f2da', emissiveI: 0.06 },
   stillwyrm: { url: '/open/manamals/stillwyrm-rigged.glb', icon: '/open/manamals/stillwyrm-icon.png', h: 1.6, walkV: 1.0, runV: 2.2, emissive: '#bfe8e0', emissiveI: 0.08 },
 }
 export const manamalModel = (id: ManamalModelId): ManamalModelSpec | null => MANAMAL_MODELS[id] ?? null
