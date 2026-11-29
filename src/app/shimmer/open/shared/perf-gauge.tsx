@@ -54,7 +54,7 @@ function GaugeBox() {
   return (
     <div data-perf-gauge data-fps={s ? s.fps.toFixed(1) : ''} data-calls={s?.calls ?? ''} data-tris={s?.triangles ?? ''}
       data-geo={s?.geometries ?? ''} data-tex={s?.textures ?? ''} data-heap={s ? s.heapMB.toFixed(0) : ''}
-      style={{ position: 'fixed', top: 96, left: 8,   // under the desktop hotbar (top-left), above Health zIndex: 60, pointerEvents: 'none', padding: '6px 8px', borderRadius: 6,
+      style={{ position: 'fixed', top: 96, left: 8, /* under the desktop hotbar, above Health */ zIndex: 60, pointerEvents: 'none', padding: '6px 8px', borderRadius: 6,
         background: 'rgba(8,10,14,0.78)', color: '#d8e6d0', font: '11px/1.35 ui-monospace, Menlo, monospace', minWidth: 112 }}>
       {gaugeRows(s).map(([k, v]) => (
         <div key={k} style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
