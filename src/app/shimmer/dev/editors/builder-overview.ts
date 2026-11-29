@@ -3,6 +3,7 @@
 // Every tile of the selected map at OV px a side, shaded from the same heights the tile view sculpts (+ the draft's edits),
 // laid on the tile grid (tx right, ty down, like the tile view's +x / +z). Click a pixel -> the tile under it.
 // Run the test: npx tsx src/app/shimmer/dev/editors/builder-overview.test.ts
+import { dashSandAt } from '../../world/dash-builder'   // M260 s3
 import { ramp } from './terrain-ramp'
 
 export interface OvTile { name: string; tx: number; ty: number }
@@ -66,7 +67,7 @@ export function overviewHeights(L: OvLayout, tiles: OvTile[], src: (t: OvTile) =
 
 const SEA: [number, number, number] = [0.13, 0.25, 0.40], NONE: [number, number, number] = [0.06, 0.07, 0.10]
 /** shaded relief into RGBA (the tile view's look: ramp above the water line, deep blue below, voids dark), edits tinted warm */
-export function overviewRGBA(L: OvLayout, H: Float32Array, edited: Uint8Array, waterY: number, tint = true): Uint8ClampedArray {
+export function overviewRGBA(L: OvLayout, H: Float32Array, edited: Uint8Array, waterY: number, tint = true, /** M260 s3: the Dash floor's sand */ sand = false): Uint8ClampedArray {
   const px = new Uint8ClampedArray(L.w * L.h * 4), cell = 1000 / L.px, Lt = [-0.55, -0.55, 0.63]
   const at = (x: number, y: number, d: number) => { const v = H[Math.min(L.h - 1, Math.max(0, y)) * L.w + Math.min(L.w - 1, Math.max(0, x))]; return Number.isFinite(v) && v > NO_TILE ? v : d }
   for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) {
@@ -78,7 +79,8 @@ export function overviewRGBA(L: OvLayout, H: Float32Array, edited: Uint8Array, w
     else {
       const gx = (at(x + 1, y, h) - at(x - 1, y, h)) / (2 * cell), gz = (at(x, y + 1, h) - at(x, y - 1, h)) / (2 * cell), n = 1 / Math.hypot(gx, gz, 1)
       const shade = Math.max(0.3, Math.min(1.3, 0.55 + 0.9 * ((-gx * Lt[0] - gz * Lt[1] + Lt[2]) * n - 0.4)))
-      ;[r, g, b] = ramp(h - waterY); r *= shade; g *= shade; b *= shade
+      if (sand) [r, g, b] = dashSandAt(h, shade)
+      else { [r, g, b] = ramp(h - waterY); r *= shade; g *= shade; b *= shade }
     }
     if (tint && edited[o]) { r += (1 - r) * 0.35; g += (0.55 - g) * 0.2; b *= 0.75 }
     px[o * 4] = r * 255; px[o * 4 + 1] = g * 255; px[o * 4 + 2] = b * 255; px[o * 4 + 3] = 255

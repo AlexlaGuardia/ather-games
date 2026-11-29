@@ -82,6 +82,7 @@ try {
   // 1. sculpt a hill with the Raise brush (hold the mouse at (25, 0): the loop's start)
   const hBare = await T('heightAt', 25, 0) as number
   await o.click('[data-testid="brush-raise"]'); await sleep(200)
+  for (let k = 0; k < 3; k++) { await o.keyboard.press(']'); await sleep(80) }   // M260 s3: the dash brush starts at 5 m now; the hill this check runs over is the old 16 m one (5 + 3 x 4 = 17)
   { const a = px(25, 0); await o.mouse.move(a.x, a.y); await o.mouse.down(); await sleep(1500); await o.mouse.up(); await sleep(400) }
   const hill = await T('heightAt', 25, 0) as number, far = await T('heightAt', -30, -30) as number
   ok(hBare === 0 && hill > 1.5 && far === 0, `1. the Raise brush sculpts a hill on the tent floor (${hBare} -> ${hill.toFixed(2)} m at its top; far corner ${far})`)
@@ -111,6 +112,7 @@ try {
   //   hint + a blue preview ring with the level tag, drag once in the loop's middle; the 2D map turns blue there, Undo takes it back,
   //   paint again; Fly and the Play panel draw the pool (wet cells), the publish carries water.dash (the race draws it: m247-race-check).
   await o.click('[data-testid="brush-water"]'); await sleep(250)
+  for (let k = 0; k < 3; k++) { await o.keyboard.press('['); await sleep(80) }   // back to the dash map's 5 m brush
   { const a = px(0, 0); await o.mouse.move(a.x, a.y); await o.mouse.move(a.x + 2, a.y + 2); await sleep(300) }
   const wHint = await o.$eval('[data-testid="water-hint"]', e => e.textContent ?? '').catch(() => '')
   const wPrev = !!(await o.$('[data-testid="water-preview"]')), wTag = await o.$eval('[data-testid="water-level-tag"]', e => e.textContent ?? '').catch(() => '')

@@ -18,13 +18,15 @@ export interface OverviewProps {
   rev: number
   px?: number
   tint?: boolean
+  /** M260 s3: the Dash floor, coloured as sand */
+  sand?: boolean
   maxW?: number
   note?: string
   /** M105: the POI + roads overlay in world coords. `c0` = the world centre of tile (0, 0), `tileM` = a tile's side (m) */
   overlay?: { data: Overlay; c0: { x: number; z: number }; tileM: number }
 }
 
-export default function BuilderOverview({ tiles, tile, onPick, source, edits, waterY, rev, px = 32, tint = true, maxW = 520, note, overlay }: OverviewProps) {
+export default function BuilderOverview({ tiles, tile, onPick, source, edits, waterY, rev, px = 32, tint = true, maxW = 520, note, overlay, sand = false }: OverviewProps) {
   const cv = useRef<HTMLCanvasElement>(null)
   const L = useMemo(() => overviewLayout(tiles, px), [tiles, px])
   const [hover, setHover] = useState<OvTile | null>(null)
@@ -37,9 +39,9 @@ export default function BuilderOverview({ tiles, tile, onPick, source, edits, wa
     if (c.width !== L.w || c.height !== L.h) { c.width = L.w; c.height = L.h }
     const { H, edited, drawn: n } = overviewHeights(L, tiles, t => src.current(t), name => ed.current(name))
     drawn.current = n
-    const img = new ImageData(L.w, L.h); img.data.set(overviewRGBA(L, H, edited, waterY, tint))
+    const img = new ImageData(L.w, L.h); img.data.set(overviewRGBA(L, H, edited, waterY, tint, sand))
     c.getContext('2d')!.putImageData(img, 0, 0)
-  }, [L, tiles, waterY, rev, tint])
+  }, [L, tiles, waterY, rev, tint, sand])
 
   const at = (e: { clientX: number; clientY: number }) => {
     const c = cv.current; if (!c) return undefined

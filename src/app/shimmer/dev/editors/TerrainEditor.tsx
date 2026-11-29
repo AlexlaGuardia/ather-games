@@ -879,7 +879,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
       </div>
       {/* M83: the whole map, the open tile lit, click to open (Alex 11-23) */}
       {(solo ? ready : tiles.length > 0) && <BuilderOverview tiles={ovTiles} tile={tile} onPick={n => n !== tile && setTile(n)} source={ovSource}
-        edits={n => edits.current[n]} waterY={glade ? GLADE_WATER_Y : dash ? DASH_WATER_Y : nyx ? NYX_WATER_Y : 0} rev={rev + rawN} tint={showEdits}
+        edits={n => edits.current[n]} waterY={glade ? GLADE_WATER_Y : dash ? DASH_WATER_Y : nyx ? NYX_WATER_Y : 0} rev={rev + rawN} tint={showEdits} sand={dash}
         overlay={showOv ? { data: ovAll, c0: glade ? GLADE_TILE_CENTER : dash ? DASH_TILE_CENTER : { x: 0, z: 0 }, tileM: glade ? GLADE_SIZE : dash ? DASH_SIZE : nyx ? NYX_TILE_M : TILE_M } : undefined}
         px={solo ? 128 : 32} maxW={solo ? 300 : 560} note={!solo && !nyx && rawN < tiles.length ? `loading tiles ${rawN}/${tiles.length}…` : undefined} />}
       {dash && ready && <DashPlayPanel course={dashCourse.course} shape={dashShape} ground={heightAt} rev={rev} props={propList}
