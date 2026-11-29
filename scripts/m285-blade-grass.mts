@@ -21,6 +21,7 @@ const glArgs = gl === 'd3d12' ? ['--use-gl=angle', '--use-angle=gl-egl', '--igno
 const glEnv = gl === 'd3d12' ? { ...process.env, GALLIUM_DRIVER: 'd3d12', LD_LIBRARY_PATH: ['/usr/lib/wsl/lib', process.env.LD_LIBRARY_PATH].filter(Boolean).join(':') } : process.env
 const br = await puppeteer.launch({ env: glEnv as Record<string, string>, protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', ...glArgs] })
 const med = (v: number[]) => { const s = [...v].sort((a, b) => a - b); return s[Math.floor(s.length / 2)] ?? 0 }
+const control = /grass=off/.test(extra)   // the same-spot control: no blades, so the patch reading minus this = the blades' cost
 const tag = `${VW}${extra ? '-' + extra.replace(/[^a-z0-9.]/gi, '') : ''}`
 try {
   if (!KEY) throw new Error('needs OWNER_KEY')
@@ -31,7 +32,7 @@ try {
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
   await p.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 120000 })
-  await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg${extra ? '&' + extra : ''}`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg&tune=1${extra ? '&' + extra : ''}`, { waitUntil: 'load', timeout: 240000 })
   ok(await until(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds'), 240000), 'in the Wilds')
   await sleep(6000); await dismissStartCard(p, 30000).catch(() => false)
   await p.keyboard.press('Backquote')
@@ -49,7 +50,7 @@ try {
   }
   await sleep(8000)   // stream-in
   const away = await read('elsewhere(greg waymark)')
-  ok(away.blades === 0 || away.blades === -1, `no blades stand 50 m from the patch (${away.blades})`)
+  ok(away.blades <= 0, `no blades stand 50 m from the patch (${away.blades})`)
   // to the patch centre (twice: once the ground has streamed)
   const go = async (x: number, z: number, yaw: number, pitch: number) => {
     await p.evaluate((X, Z, Y, P) => { const g = (window as any).__ather; g.pin?.(false); g.tp(X, Z, Y); g.look(Y, P) }, x, z, yaw, pitch)
@@ -58,22 +59,31 @@ try {
   }
   await go(PATCH.x, PATCH.z, Math.PI, -0.22)
   const here = await read('patch')
-  ok(here.blades > 2000, `blades stand in the patch (${here.blades})`)
-  ok(here.calls - away.calls < 15, `the patch costs few calls over elsewhere (${away.calls} -> ${here.calls}; blade row ${here.row?.calls ?? '?'} call)`)
+  if (control) ok(here.blades <= 0, `?grass=off: no blades (${here.blades})`)
+  else {
+    ok(here.blades > 2000, `blades stand in the patch (${here.blades})`)
+    ok(!!here.row && here.row.calls <= 2, `the blades cost ${here.row?.calls ?? '?'} draw call(s) (${here.row?.tris ?? '?'} tris; scene ${away.calls} calls at Greg's waymark -> ${here.calls} at the patch, a different view)`)
+  }
   ok(here.tris < 400000, `Wilds tris under 400k in the patch (${here.tris})`)
+  // the idle camera drifts after ~25 s still (shared/idle-mode.ts) and a key hands back the view it stored: wake it, THEN look
+  const view = async (yaw: number, pitch: number) => { await p.keyboard.press('ShiftLeft'); await sleep(150); await p.evaluate((Y, P) => (window as any).__ather.look(Y, P), yaw, pitch); await sleep(400) }
   await p.mouse.move(5, 5)
-  // sway: standing still, 8 frames
+  // sway, first person: standing still, 8 frames
+  await view(Math.PI, -0.3)
+  for (let i = 0; i < 8; i++) { await p.screenshot({ path: `${out}/sway-fp-${tag}-${i}.png` }); await sleep(250) }
+  // third person (?tune=1, V = the test view): sway round the keeper, then walk (bend away + the trail), then look back at it
+  await p.keyboard.press('KeyV'); await sleep(2500)
+  await view(Math.PI, -0.35)
   for (let i = 0; i < 8; i++) { await p.screenshot({ path: `${out}/sway-${tag}-${i}.png` }); await sleep(250) }
-  // walk: bend away + the trail (hold W, shoot as we go)
   await p.evaluate(() => (window as any).__ather.pin?.(false))
   await p.keyboard.down('KeyW')
-  for (let i = 0; i < 8; i++) { await sleep(280); await p.screenshot({ path: `${out}/walk-${tag}-${i}.png` }) }
+  for (let i = 0; i < 5; i++) { await sleep(280); await p.screenshot({ path: `${out}/walk-${tag}-${i}.png` }) }
   await p.keyboard.up('KeyW')
   await sleep(300)
   const st = await p.evaluate(() => { const s = (window as any).__ather.state(); return { x: s.px as number, z: s.pz as number } })
   ok(Math.hypot(st.x - PATCH.x, st.z - PATCH.z) > 1.5, `the keeper walked (${st.x.toFixed(1)}, ${st.z.toFixed(1)})`)
   // look back at the trail
-  await p.evaluate(() => { const g = (window as any).__ather; g.look(0, -0.5) })
+  await view(0, -0.45)
   await sleep(500); await p.screenshot({ path: `${out}/trail-${tag}.png` })
   await sleep(3500); await p.screenshot({ path: `${out}/trail-recovered-${tag}.png` })
 } catch (e) { ok(false, `crashed: ${String(e).slice(0, 300)}`) }
