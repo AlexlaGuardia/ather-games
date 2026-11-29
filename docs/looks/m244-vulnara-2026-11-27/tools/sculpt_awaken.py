@@ -116,14 +116,14 @@ FORMS['norun'] = dict(FORMS['myr'], ear=((.128, .655, .222), (.236, 1.04, .150))
 # ── M244 sheet 4 (2026-11-28): VULNIX's four (Water), art LOCKED-AFK athernyx 3501ec6 (assets/stage3/013-016, private: read for shape +
 # colour, never copied here). Vulnix's teal water coat off that art, cream chest, cyan crystal, the CYAN TEARDROP BROW GEM (sculpt_forms
 # 'water' eyes) on all four. All four quadruped (the art is four-legged).
-#   nitar    Vulnitar  (Champion) heavy dire-wolf build, dark teal, cyan crystal plates on shoulders + hip; a SPLASH RING of water round
-#                      her feet ('aura' on the 'cloud' bone: stays on the ground)
+#   nitar    Vulnitar  (Champion) heavy dire-wolf build, dark teal, cyan crystal plates on shoulders + hip (her splash ring round the
+#                      feet, a ground prop, was stripped 11-29: no aura)
 #   marelle  Marelle   (Virtuoso, PURE water) slender, LONG SWINGING JESTER EARS hanging past her jaw (baked springs swing them), a big
 #                      plume of a tail trailing into MIST ('aura' puffs on the tail tip bone)
 #   nisk     Vulnisk   (Ace) the wave-rider: long low racer, big ears, streaming brush; two WHOLE water copies running behind her
 #                      (rig_awaken.py, as Vulnavex / Arcvex / Vulnoris)
-#   nixeth   Vulnixeth (Enigma) fluffy and still, ONE curled tail, water always pouring off her (drips off belly + legs); she stands in a
-#                      STILL POOL ('aura' on the 'cloud' bone)
+#   nixeth   Vulnixeth (Enigma) fluffy and still, ONE curled tail, water always pouring off her (drips off belly + legs); her still
+#                      pool on the ground was stripped 11-29 (no aura)
 FORMS['nitar'] = dict(FORMS['lys'], ear=((.128, .655, .222), (.252, 1.06, .150)), fr=(.084, .055, .047), paw=1.3)
 FORMS['marelle'] = dict(FORMS['celle'], ear=((.150, .665, .205), (.310, .235, .190)),
                         tailr=[.06, .10, .155, .205, .235, .23, .19, .11, .004])
@@ -638,27 +638,7 @@ def aura(Vb, Fb):
         for d, r in ((V3(0, .10, 0), .15), (V3(.15, .10, .02), .11), (V3(-.14, .12, -.03), .11), (V3(.02, .13, -.13), .10), (V3(.06, .19, .06), .10), (V3(-.05, .21, -.02), .09)):
             d, r = d * MQ('tree') ** .8, r * MQ('tree') ** .8; s_ = trimesh.creation.icosphere(1, r); q = np.asarray(s_.vertices) * V3(1, .72, 1) + top + d; parts.append((q, np.asarray(s_.faces)))
         col = '#7fcf5a'
-    elif FORM == 'nitar':          # sheet 4 (v2, hub: 'a crown of splash, not reeds'): a SPLASH CROWN round her feet: one thin flaring wall of
-        import trimesh                 # water whose rim breaks into points, a drop thrown off each point, a low wave ring at its foot
-        sq = MQ('splash'); R0, NT, NV, wt = .50, 120, 9, .012; KP = 11
-        th = np.linspace(0, 2 * np.pi, NT, endpoint=False); spike = np.maximum(0, np.cos(KP * th + .4)) ** 2.5
-        Hc = (.11 + .16 * spike + .03 * np.sin(3 * th + 1)) * sq             # wall height round the ring: low between the points, tall at them
-        def ring(v, off):   # one row of the wall at height fraction v (off = inner shell inset)
-            r = R0 + (.10 * sq) * v ** 1.7 - off; return np.c_[r * np.sin(th), .012 + Hc * v, r * .82 * np.cos(th) - .02]
-        rows = [ring(v, 0) for v in np.linspace(0, 1, NV)] + [ring(v, wt * (1 - .6 * v)) for v in np.linspace(1, 0, NV)]
-        Vw = np.vstack(rows); Fw = []; R = len(rows)
-        for i in range(R):   # rows run outer bottom -> outer top -> inner top -> inner bottom, then back to the start: a closed band
-            j = (i + 1) % R
-            for k in range(NT):
-                a, b, c, d = i * NT + k, i * NT + (k + 1) % NT, j * NT + (k + 1) % NT, j * NT + k; Fw += [(a, b, c), (a, c, d)]
-        parts.append((Vw, np.array(Fw)))
-        parts.append(tube(np.c_[(R0 + .05) * np.sin(th), .022 + .010 * np.sin(5 * th), (R0 + .05) * .82 * np.cos(th) - .02], .020))
-        for k in range(KP):   # the drop each point throws up + out
-            a = (2 * np.pi * k - .4) / KP; tip = V3((R0 + .10 * sq) * np.sin(a), .012 + (.30 + .03 * np.sin(3 * a + 1)) * sq, (R0 + .10 * sq) * .82 * np.cos(a) - .02)
-            out_ = V3(np.sin(a), 0, np.cos(a) * .82); out_ /= np.linalg.norm(out_)
-            for u, r in ((.07, .026), (.15, .016)):
-                s_ = trimesh.creation.icosphere(1, r * sq ** .5); q = np.asarray(s_.vertices) * V3(1, 1.3, 1) + tip + out_ * u * .5 + V3(0, u * sq, 0); parts.append((q, np.asarray(s_.faces)))
-        col = '#9fe8ec'
+    # PROP-STRIP 11-29 (Alex 11-28: nothing that is not part of her): Vulnitar's splash crown round her feet, a ground prop, is gone: no aura
     elif FORM == 'marelle':        # sheet 4: her tail trailing into MIST: soft puffs over + past the brush's tip
         import trimesh
         tip = TC[-1, :3]; d = TC[-1, :3] - TC[-6, :3]; d /= np.linalg.norm(d)
@@ -667,13 +647,7 @@ def aura(Vb, Fb):
             u = k / (6 * mq - 1); r = (.085 - .055 * u) * (.9 + .2 * rng.random()); o = d * (.10 * u) + V3(.06 * np.sin(k * 2.1), .04 + .08 * mq * u, -.30 * mq * u ** .9)   # trails BACK off the tip (a straight-up stack read as bubbles)
             s_ = trimesh.creation.icosphere(1, r); q = np.asarray(s_.vertices) * V3(1.1, .75, 1.2) + tip + o; parts.append((q, np.asarray(s_.faces)))
         col = '#c8f2f2'
-    elif FORM == 'nixeth':         # sheet 4: the STILL POOL she stands in (a flat disc + two ripple rings), on the ground
-        th = np.linspace(0, 2 * np.pi, 49); n = len(th) - 1; c = V3(0, .006, -.02)
-        pq = MQ('pool')   # v2: the pool wider round her (and a third ripple)
-        rim = np.c_[.52 * pq * np.sin(th[:-1]), np.full(n, .006), .66 * pq * np.cos(th[:-1]) - .02]; V = np.vstack([rim, c[None], c[None] - V3(0, .004, 0)])
-        parts.append((V, np.array([(j, (j + 1) % n, n) for j in range(n)] + [((j + 1) % n, j, n + 1) for j in range(n)])))
-        for R1 in [.52 * pq * f_ for f_ in ((.62, .88, 1.12) if pq > 1 else (.69, 1.115))]: parts.append(tube(np.c_[R1 * np.sin(th), np.full(len(th), .010), R1 * 1.25 * np.cos(th) - .02], .006))
-        col = '#bff0f4'
+    # PROP-STRIP 11-29: Vulnixeth's still pool (disc + ripple rings on the ground) is gone too: no aura; the drips on her belly + legs stay (body)
     elif FORM in ('rok', 'vex', 'arcvex', 'noris', 'nisk'):
         import fast_simplification as fs
         v, f = fs.simplify(np.asarray(Vb, np.float32), np.asarray(Fb, np.int32), target_count=1600)

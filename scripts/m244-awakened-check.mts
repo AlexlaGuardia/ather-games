@@ -21,7 +21,7 @@ const ONLY = flag('--only', '').split(',').filter(Boolean).map(Number)
 const AW = GALLERY.filter(r => r.aw && (!ONLY.length || ONLY.includes(r.num)))
 // PROP-STRIP 11-29 (Alex 11-28: nothing that is not part of her, so she moves normally): forms whose WHOLE aura was a ground prop now ship
 // with no aura part at all (as the base forms). For them the assert flips: no aura mesh mounted. Add a look here only when its sculpt drops the part.
-const NO_AURA = new Set(['cragkor', 'craglaya', 'craglix', 'marlothar', 'marnami'])
+const NO_AURA = new Set(['cragkor', 'craglaya', 'craglix', 'marlothar', 'marnami', 'vulnitar', 'vulnixeth'])
 /* +4 Noctix, sheet 26; +4 Tidari, sheet 24; +4 Lumebear, sheet 27; +4 Aurlotl, sheet 28; +4 Lepnix, sheet 29; +4 Leparc, sheet 30 */ ok(GALLERY.filter(r => r.aw).length === 136, `136 awakened rows in the roster (${GALLERY.filter(r => r.aw).map(r => `#${r.num} ${r.name}`).join(', ')})`)
 const br = await puppeteer.launch({ protocolTimeout: 900000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 try {
@@ -135,10 +135,10 @@ try {
         const q0 = E.quaternion.clone(); let mx = 0; for (let k = 0; k < 16; k++) { await new Promise(z => setTimeout(z, 60)); mx = Math.max(mx, 2 * Math.acos(Math.min(1, Math.abs(q0.dot(E.quaternion))))) } return mx })
       ok(quat > 0.15, `#${row.num} Marelle's ears swing in the walk (b_ear_l turns ${quat.toFixed(3)} rad over 1 s; spread ${spread.toFixed(3)})`)
     }
-    if (look === 'vulnitar' || look === 'vulnixeth') {   // sheet 4: the splash ring / still pool rides the cloud bone and stays on the ground in the lie
-      const s1 = await sample('lie', 6, 250), lo = Math.min(...(s1?.out ?? [{ low: -9 }]).map(o => o.low))
-      const cl = await p.evaluate(() => { const r = (window as any).__spiritModel?.rigs?.get('gallery')?.body; return !!r?.bones?.some((b: any) => b.name === 'b_cloud') && !!r?.meshes?.aura })
-      ok(cl && lo >= -0.0015 && lo < 0.02, `#${row.num} her ${look === 'vulnitar' ? 'splash ring' : 'still pool'} on its cloud bone stays at the ground in the lie (lowest ${(lo * 1000).toFixed(1)} mm glb)`)
+    if (look === 'vulnitar' || look === 'vulnixeth') {   // PROP-STRIP 11-29 (was sheet 4: 'the splash ring / still pool rides the cloud bone and stays on the ground in the lie'):
+      const s1 = await sample('lie', 6, 250), lo = Math.min(...(s1?.out ?? [{ low: -9 }]).map(o => o.low))   // the ring / pool was a ground prop, now gone: no aura mesh, she lies on the ground
+      const cl = await p.evaluate(() => { const r = (window as any).__spiritModel?.rigs?.get('gallery')?.body; return !!r && !r.meshes?.aura })
+      ok(cl && lo >= -0.0015 && lo < 0.02, `#${row.num} no ${look === 'vulnitar' ? 'splash ring' : 'still pool'} on the ground any more (no aura mesh) and she lies on the ground (lowest ${(lo * 1000).toFixed(1)} mm glb)`)
     }
     if (['luminok', 'lumilys', 'lumivex', 'elhae', 'luminthar', 'lumicelle', 'arcet', 'lumiceth'].includes(look)) {   // sheets 5 + 6: Luminel's + Luminarc's four HOVER like them: the hover rig, every clip (body + aura) up in the air
       const s1 = await sample('idle', 2, 100), names = s1?.names ?? []

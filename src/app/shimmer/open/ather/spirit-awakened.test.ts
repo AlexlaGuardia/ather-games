@@ -47,7 +47,8 @@ for (const [el, list] of [['mana', names], ['storm', stormNames], ['earth', eart
   if (existsSync(f)) {
     const b = readFileSync(f), jl = b.readUInt32LE(12), j = JSON.parse(b.subarray(20, 20 + jl).toString('utf8'))
     const nodes = (j.nodes as { name?: string }[]).map(x => x.name), clips = (j.animations as { name: string }[]).map(a => a.name)
-    ok(['body', 'eyes', 'aura', 'b_head', 'b_root'].every(x => nodes.includes(x)), `${n}: glb nodes body / eyes / aura / bones`)
+    const bare = ['vulnitar', 'vulnixeth'].includes(n)   // PROP-STRIP 11-29: their whole aura was a ground prop (splash ring / still pool), stripped: no aura node, pinned below
+    ok(['body', 'eyes', ...(bare ? [] : ['aura']), 'b_head', 'b_root'].every(x => nodes.includes(x)), `${n}: glb nodes body / eyes / ${bare ? '(no aura) ' : 'aura '}/ bones`)
     ok(['idle', 'walk', 'run', 'sit', 'lie'].every(c => clips.includes(c)), `${n}: clips ${clips}`)
     ok(f !== `public${vulnara.url}` && readFileSync(f).length !== readFileSync(`public${vulnara.url}`).length, `${n}: not Vulnara's file`)
   }
@@ -121,6 +122,9 @@ for (const n of ['vulnarcelle', 'vulnarceth', 'arcvex']) {
   // PROP-STRIP 11-29 (Alex 11-28: nothing that is not part of her): the storm-cloud puffs round her paws are gone; only the two floating discs stay
   const am = j.nodes.find((x: { name?: string }) => x.name === 'aura').mesh, aa = j.accessors[j.meshes[am].primitives[0].attributes.POSITION]
   ok(aa.min[1] > 0.5 && aa.count < 200, `vulnarceth: no ground prop, the aura is just her two floating discs (aura lowest ${aa.min[1].toFixed(3)} glb, ${aa.count} verts)`)
+  // PROP-STRIP s2 11-29: prod (every vertex) read her walk 1.6 mm under; rig_awaken.py lifts it off the mesh: 80 samples of the walk never under the ground
+  const wm = JSON.parse(readFileSync('docs/looks/m244-vulnarc-2026-11-27/vulnarceth-metrics.json', 'utf8')).walk
+  ok(wm.lowest_m >= 0 && wm.lowest_m < 0.003, `vulnarceth: her walk on the ground, never under it (lowest ${wm.lowest_m} m over 80 samples)`)
 }
 for (const n of stormNames) {
   const m = JSON.parse(readFileSync(`docs/looks/m244-vulnarc-2026-11-27/${n}-metrics.json`, 'utf8'))
@@ -176,15 +180,16 @@ for (const n of waterNames) {
 {
   const sil = (n: string) => JSON.parse(readFileSync(`docs/looks/m244-vulnix-2026-11-28/${n}-metrics.json`, 'utf8')).silhouette
   for (const n of waterNames) ok(!!sil(n) && Object.keys(sil(n).prop).length > 0 && Object.keys(sil(n).motif).length > 0, `${n}: built with a v2 PROP + MOTIF spec`)
-  ok(sil('vulnitar')?.prop?.chest > 1.15 && sil('vulnitar')?.prop?.fore > 1.2 && sil('vulnitar')?.motif?.splash > 1 && sil('vulnitar')?.aura_r >= 0.7, `vulnitar: heavier build + a splash crown out to ${sil('vulnitar')?.aura_r} glb (v1 ring 0.663)`)
+  ok(sil('vulnitar')?.prop?.chest > 1.15 && sil('vulnitar')?.prop?.fore > 1.2 && sil('vulnitar')?.motif?.splash > 1 && sil('vulnitar')?.aura_r === 0, `vulnitar: heavier build, no ground splash crown (PROP-STRIP 11-29: aura_r ${sil('vulnitar')?.aura_r}, was 0.745)`)
   ok(sil('marelle')?.motif?.ear >= 1.3, `marelle: her jester ears lengthened x${sil('marelle')?.motif?.ear}`)
   ok(sil('vulnisk')?.prop?.lean < 0.9, `vulnisk: the lean wave-rider (trunk x${sil('vulnisk')?.prop?.lean})`)
-  ok(sil('vulnixeth')?.prop?.tall > 1.2 && sil('vulnixeth')?.eyes_y >= 0.74 && sil('vulnixeth')?.aura_r >= 1.0, `vulnixeth: taller (eyes at ${sil('vulnixeth')?.eyes_y} glb, v1 0.655) + a wider pool (${sil('vulnixeth')?.aura_r} glb, v1 0.751)`)
+  ok(sil('vulnixeth')?.prop?.tall > 1.2 && sil('vulnixeth')?.eyes_y >= 0.74 && sil('vulnixeth')?.aura_r === 0, `vulnixeth: taller (eyes at ${sil('vulnixeth')?.eyes_y} glb, v1 0.655), no still pool on the ground (PROP-STRIP 11-29: aura_r ${sil('vulnixeth')?.aura_r}, was 1.118)`)
 }
 { // Marelle's hanging jester ears are the springs' showcase: a bigger swing than the upright-eared forms, and they hang (tip below the root)
   const m = JSON.parse(readFileSync('docs/looks/m244-vulnix-2026-11-28/marelle-metrics.json', 'utf8')), o = JSON.parse(readFileSync('docs/looks/m244-vulnix-2026-11-28/vulnitar-metrics.json', 'utf8'))
   ok(m.quality.spring.peak_rad['walk:ear_l'] >= 1.5 * o.quality.spring.peak_rad['walk:ear_l'], `marelle: her ears swing wider in the walk (${m.quality.spring.peak_rad['walk:ear_l']} vs Vulnitar ${o.quality.spring.peak_rad['walk:ear_l']} rad)`)
-  const vul = glbJson('vulnitar'); ok(vul.nodes.some((x: { name?: string }) => x.name === 'b_cloud') && glbJson('vulnixeth').nodes.some((x: { name?: string }) => x.name === 'b_cloud'), 'vulnitar + vulnixeth: ring / pool on their own cloud bone')
+  // PROP-STRIP 11-29 (Alex 11-28: nothing that is not part of her): the splash ring + still pool were ground props, gone: no aura mesh at all (b_cloud stays, empty)
+  for (const n of ['vulnitar', 'vulnixeth']) { const nn: string[] = glbJson(n).nodes.map((x: { name?: string }) => x.name); ok(nn.includes('body') && nn.includes('eyes') && !nn.includes('aura'), `${n}: no ground prop, no aura mesh (${nn.filter(x => !x?.startsWith('b_')).join(', ')})`) }
   const rv: string[] = glbJson('vulnisk').nodes.map((x: { name?: string }) => x.name); ok([0, 1].every(k => rv.includes(`b_e${k}_head`)), 'vulnisk: two water copies on their own skeletons')
 }
 // M244 sheet 5: Luminel's four hover like her (the hover rig: b_hover unkeyed, every clip in the air), each her own silhouette + motif on the aura

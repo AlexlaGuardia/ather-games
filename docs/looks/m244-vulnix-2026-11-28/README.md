@@ -44,3 +44,8 @@ ears are flat triangles + a lobe, not feathered. Player-facing text: none (galle
 Sheet: `v2-before-after.jpg` (tools/v2_sheet.py; private side-by-side athernyx assets/stage3/sheets/m244-vulnix-v2-vs-locked.jpg). rig_q.py writes
 `silhouette` into each metrics json and lifts walk + run to 1 mm over the ground at the keys (prod samples between keys: Marelle keyed 0 and read -1.7 mm; Vulnitar + Vulnixeth were built at the earlier 0.8 mm rule). Still not modelled: Vulnitar's snarl
 (open mouth); Marelle's ear root is still the parent's flat ear plate on top of the head.
+
+## PROP-STRIP (2026-11-29, Alex 11-28: nothing that is not part of her)
+Vulnitar's splash crown and Vulnixeth's still pool were ground props: stripped in `sculpt_awaken.py` (both forms now have no aura part;
+the empty `b_cloud` bone stays so the skeleton is unchanged). Body + eyes byte-identical to the v2 sculpts; Vulnixeth's drips stay (body).
+Re-rigged with HEAD `rig_q.py` (walk + run now 1 mm over the ground at the keys, the v2 rule). Sheet: `../propstrip-2026-11-29/vulnix-before-after.png`.

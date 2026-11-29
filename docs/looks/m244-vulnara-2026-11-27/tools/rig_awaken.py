@@ -217,6 +217,12 @@ if FORM in ('vex', 'arcvex', 'noris', 'nisk'):   # M244 s1b (Alex 11-27): her tw
     for k in ('body', 'eyes'): parts[k] = dict(parts[k], W=E.pad(parts[k]['W'], nb, SK2))
     parts['aura'] = aura; clips = E.clips(SK, SK2, clips, SPECS); SK = SK2
 path = OUT; K.write(path, parts, SK, clips, {c: (len(v) - 1) / T[c] for c, v in clips.items()})
+if FORM == 'ceth':   # PROP-STRIP s2 11-29: prod (every vertex, BETWEEN keys) read her walk 1.6 mm under the ground while every key sat on it: lift the
+    for _ in range(3):   # walk until the PLAYED clip (160 samples off the written glb, as prod reads it) sits 1 mm over the ground; the cloud bone follows
+        Pw = K.Player(path); lo = min(Pw.verts('body', Pw.globals('walk', T['walk'] * k / 160))[:, 1].min() for k in range(160)); print('walk played lowest', round(float(lo), 4))
+        if lo >= .001: break
+        for p in clips['walk']: p.T['root'] = np.asarray(p.T['root'], float) + (0, .0012 - lo, 0); p.T['cloud'] = -np.asarray(p.T['root'], float)
+        K.write(path, parts, SK, clips, {c: (len(v) - 1) / T[c] for c, v in clips.items()})
 P = K.Player(path); pos = P.m['body']['POSITION']; F = P.m['body']['F']; ww, JJ = P.m['body']['WEIGHTS_0'] / 255., P.m['body']['JOINTS_0']; bw = lambda b: (ww * (JJ == P.names.index(b))).sum(1); M = dict(bones=len(nb), glb_bytes=os.path.getsize(path), weights_bad=int((~np.isfinite(ww)).sum()))
 E = K.edges(F); l0 = np.linalg.norm(pos[E[:, 0]] - pos[E[:, 1]], axis=1); ok = l0 > .006
 for c in clips:
