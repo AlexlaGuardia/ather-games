@@ -17,13 +17,23 @@
  *  3.2 cm along the surface both ways on a 1 m wide pill (the bench shows it enlarged). */
 export const PILL = { radius: 0.5, half: 0.35, rows: 70, segs: 96 } as const
 export const PILL_ID = 'pill-70x96-r0.5-h0.35'
-export const SCULPT_PIECES = ['torso'] as const
+/** M301 s2: three pieces. The torso = the pill; the SCARF (top) and the BELT (bottom) = closed bands round it (BANDS below), each
+ *  its own fixed topology, saved under its own key. */
+export const SCULPT_PIECES = ['torso', 'scarf', 'belt'] as const
 export type SculptPiece = typeof SCULPT_PIECES[number]
-export const isPiece = (v: unknown): v is SculptPiece => typeof v === 'string' && (SCULPT_PIECES as readonly string[]).includes(v)
+/** a check's scratch key for a piece (zz-check-torso ...): the checks save ONLY these, never Alex's own keys; the game reads only
+ *  the plain piece keys */
+export const CHECK_PREFIX = 'zz-check-'
+export type SculptKey = SculptPiece | `${typeof CHECK_PREFIX}${SculptPiece}`
+export const pieceOf = (k: string): SculptPiece | null => {
+  const p = k.startsWith(CHECK_PREFIX) ? k.slice(CHECK_PREFIX.length) : k
+  return (SCULPT_PIECES as readonly string[]).includes(p) ? p as SculptPiece : null
+}
+export const isPiece = (v: unknown): v is SculptKey => typeof v === 'string' && pieceOf(v) !== null
 /** one saved offset: [vertex index, dx, dy, dz] (piece space, metres) */
 export type Offset = [number, number, number, number]
 export type SavedPiece = { base: string; offsets: Offset[] }
-export type SculptFile = Partial<Record<SculptPiece, SavedPiece>>
+export type SculptFile = Partial<Record<SculptKey, SavedPiece>>
 /** the largest offset a vertex may carry (the save route clamps; a pill is 1 m wide) */
 export const MAX_OFFSET = 1.5
 
@@ -77,6 +87,12 @@ export function buildPill(p = PILL): Pill {
   mirror[0] = 0; mirror[bot] = bot
   // x = sin(a), z = cos(a): (-x, z) is angle -a, i.e. k -> -k
   for (let r = 1; r <= rings; r++) for (let k = 0; k < S; k++) mirror[vi(r, k)] = vi(r, -k)
+  return withTopology(pos, index, mirror)
+}
+
+/** the ring-neighbour lists (smooth reads them) for a mesh with a fixed vertex order */
+function withTopology(pos: Float32Array, index: Uint32Array, mirror: Int32Array): Pill {
+  const count = pos.length / 3
   const sets: Set<number>[] = Array.from({ length: count }, () => new Set<number>())
   for (let t = 0; t < index.length; t += 3) {
     const [a, b, c] = [index[t], index[t + 1], index[t + 2]]
@@ -132,10 +148,130 @@ export function parseSculpts(raw: unknown): SculptFile {
   const out: SculptFile = {}
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out
   for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
-    if (!isPiece(k) || !v || typeof v !== 'object') continue
+    const piece = pieceOf(k)
+    if (!piece || !v || typeof v !== 'object') continue
     const s = v as Record<string, unknown>
-    if (s.base !== PILL_ID) continue
-    out[k] = { base: PILL_ID, offsets: cleanOffsets(s.offsets) }
+    if (s.base !== baseIdOf(piece)) continue
+    out[k as SculptKey] = { base: baseIdOf(piece), offsets: cleanOffsets(s.offsets, countOf(piece)) }
   }
+  return out
+}
+
+// ── M301 s2: THE SCARF + BELT BANDS ─────────────────────────────────────────────────────────────────────────────────────
+// A band = a closed ring (a torus with an oval cross-section) round the pill's axis: SEGS around (the pill's 96, so segment k
+// pairs with -k across the X mirror like the pill) x CROSS round its section. Vertex k * CROSS + j: angle a = 2πk/SEGS from +Z
+// toward +X, section angle b = 2πj/CROSS (b = 0 outermost, b = π/2 the top edge). Its BASE sits a gap outside the PLAIN pill
+// (analytic, so the base and its id never change); the bench starts an unsaved band CONFORMED to the sculpted torso
+// (conformBand: the same band, each vertex pushed out to just past the torso along its own ray), and that conform is part of
+// what Save keeps as offsets.
+export const BAND_SEGS = PILL.segs, BAND_CROSS = 16
+export type BandSpec = { y: number; h: number; t: number; gap: number }
+/** y = the band's centre height on the pill, h = half its height, t = half its thickness, gap = clearance off the torso */
+export const BANDS: Record<'scarf' | 'belt', BandSpec> = {
+  scarf: { y: 0.52, h: 0.1, t: 0.035, gap: 0.012 },
+  belt: { y: -0.26, h: 0.065, t: 0.028, gap: 0.01 },
+}
+const bandId = (k: 'scarf' | 'belt') => { const b = BANDS[k]; return `band-${k}-${BAND_SEGS}x${BAND_CROSS}-y${b.y}-h${b.h}-t${b.t}-g${b.gap}` }
+export const baseIdOf = (piece: SculptPiece) => piece === 'torso' ? PILL_ID : bandId(piece)
+export const countOf = (piece: SculptPiece) => piece === 'torso' ? buildPillCount() : BAND_SEGS * BAND_CROSS
+
+/** the plain pill's radius at height y (0 past the poles) */
+export function pillRadiusAt(y: number, p = PILL): number {
+  const a = Math.abs(y)
+  if (a <= p.half) return p.radius
+  const d = a - p.half
+  return d >= p.radius ? 0 : Math.sqrt(p.radius * p.radius - d * d)
+}
+
+/** a band's vertices: radiusAt(a, y) = the surface it sits on (the plain pill for the base, the sculpted torso to conform) */
+export function bandPositions(spec: BandSpec, radiusAt: (a: number, y: number) => number): Float32Array {
+  const pos = new Float32Array(BAND_SEGS * BAND_CROSS * 3)
+  for (let k = 0; k < BAND_SEGS; k++) {
+    const a = (2 * Math.PI * k) / BAND_SEGS, sa = Math.sin(a), ca = Math.cos(a)
+    for (let j = 0; j < BAND_CROSS; j++) {
+      const b = (2 * Math.PI * j) / BAND_CROSS, y = spec.y + spec.h * Math.sin(b)
+      const rad = radiusAt(a, y) + spec.gap + spec.t + spec.t * Math.cos(b), i = (k * BAND_CROSS + j) * 3
+      pos[i] = rad * sa; pos[i + 1] = y; pos[i + 2] = rad * ca
+    }
+  }
+  return pos
+}
+
+export function buildBand(piece: 'scarf' | 'belt'): Pill {
+  const S = BAND_SEGS, C = BAND_CROSS
+  const pos = bandPositions(BANDS[piece], (_a, y) => pillRadiusAt(y))
+  const vi = (k: number, j: number) => (((k % S) + S) % S) * C + (((j % C) + C) % C)
+  const tris: number[] = []
+  // d/da runs round +Y (front -> +X), d/db runs up the outer face: (da x db) points out, so (k,j) (k+1,j) (k+1,j+1) faces out
+  for (let k = 0; k < S; k++) for (let j = 0; j < C; j++) tris.push(vi(k, j), vi(k + 1, j), vi(k + 1, j + 1), vi(k, j), vi(k + 1, j + 1), vi(k, j + 1))
+  const mirror = new Int32Array(S * C)
+  for (let k = 0; k < S; k++) for (let j = 0; j < C; j++) mirror[vi(k, j)] = vi(-k, j)
+  return withTopology(pos, new Uint32Array(tris), mirror)
+}
+
+/** a piece's base mesh (fixed topology: the vertex order a saved piece's offsets index) */
+export const buildPiece = (piece: SculptPiece): Pill => piece === 'torso' ? buildPill() : buildBand(piece)
+
+/** the farthest hit of the ray from (0, y, 0) along (sin a, 0, cos a) on a triangle mesh (null = it misses) */
+export function radialHit(pos: ArrayLike<number>, index: ArrayLike<number>, a: number, y: number, yr?: Float32Array): number | null {
+  const dx = Math.sin(a), dz = Math.cos(a)
+  let best: number | null = null
+  for (let t = 0, f = 0; t < index.length; t += 3, f++) {
+    if (yr && (y < yr[f * 2] || y > yr[f * 2 + 1])) continue
+    const i0 = index[t] * 3, i1 = index[t + 1] * 3, i2 = index[t + 2] * 3
+    // Moller-Trumbore with the ray origin (0, y, 0), direction (dx, 0, dz)
+    const e1x = pos[i1] - pos[i0], e1y = pos[i1 + 1] - pos[i0 + 1], e1z = pos[i1 + 2] - pos[i0 + 2]
+    const e2x = pos[i2] - pos[i0], e2y = pos[i2 + 1] - pos[i0 + 1], e2z = pos[i2 + 2] - pos[i0 + 2]
+    const px = -e2y * dz, py = dz * e2x - dx * e2z, pz = dx * e2y
+    const det = e1x * px + e1y * py + e1z * pz
+    if (Math.abs(det) < 1e-12) continue
+    const inv = 1 / det, sx = -pos[i0], sy = y - pos[i0 + 1], sz = -pos[i0 + 2]
+    const u = (sx * px + sy * py + sz * pz) * inv
+    if (u < -1e-6 || u > 1 + 1e-6) continue   // a hair of slack: the band's rays run exactly down the pill's seams
+    const qx = sy * e1z - sz * e1y, qy = sz * e1x - sx * e1z, qz = sx * e1y - sy * e1x
+    const v = (dx * qx + dz * qz) * inv
+    if (v < -1e-6 || u + v > 1 + 1e-6) continue
+    const d = (e2x * qx + e2y * qy + e2z * qz) * inv
+    if (d > 0 && (best === null || d > best)) best = d
+  }
+  return best
+}
+
+/** the band's vertices sat just outside a SCULPTED torso (pos + index of the torso piece): each vertex on its own ray; a ray that
+ *  misses the torso (past its top) keeps the plain pill's radius */
+export function conformBand(piece: 'scarf' | 'belt', torsoPos: ArrayLike<number>, torsoIndex: ArrayLike<number>): Float32Array {
+  const nf = torsoIndex.length / 3, yr = new Float32Array(nf * 2)
+  for (let f = 0; f < nf; f++) {
+    const a = torsoPos[torsoIndex[f * 3] * 3 + 1], b = torsoPos[torsoIndex[f * 3 + 1] * 3 + 1], c = torsoPos[torsoIndex[f * 3 + 2] * 3 + 1]
+    yr[f * 2] = Math.min(a, b, c); yr[f * 2 + 1] = Math.max(a, b, c)
+  }
+  return bandPositions(BANDS[piece], (a, y) => radialHit(torsoPos, torsoIndex, a, y, yr) ?? pillRadiusAt(y))
+}
+
+/** the lock rule (M301 s2): a dab lands on the ACTIVE piece only. `apply` is the brush (sculpt-brush applyDab); every other
+ *  piece is never handed to it. Returns the vertices moved. */
+export function dabActive<T>(pieces: Partial<Record<SculptPiece, T>>, active: SculptPiece, apply: (target: T) => number): number {
+  const target = pieces[active]
+  return target === undefined ? 0 : apply(target)
+}
+
+// ── M301 s2: FITTING THE SCULPT ONTO THE KEEPER ─────────────────────────────────────────────────────────────────────────
+// The keeper's torso (keeper-figure.ts) is a UNIT outline: widest radius TORSO_R, height 0..1, scaled by the dials into the
+// 'body' group. The sculpt is fitted into the same unit box from the SCULPTED TORSO's bounds: its height maps onto 0..1 (the
+// bottom on 0), its widest |x| onto TORSO_R, z by the same factor as x (his front-to-back proportion kept; the pill's axis stays
+// the keeper's axis). The scarf + belt ride the SAME transform, so they sit on the fitted torso exactly as on the bench.
+export type Fit = { sx: number; sy: number; ty: number }
+export function fitOf(torsoPos: ArrayLike<number>, torsoR: number): Fit {
+  let y0 = Infinity, y1 = -Infinity, w = 0
+  for (let i = 0; i < torsoPos.length; i += 3) {
+    const y = torsoPos[i + 1]; if (y < y0) y0 = y; if (y > y1) y1 = y
+    const x = Math.abs(torsoPos[i]); if (x > w) w = x
+  }
+  const sy = 1 / Math.max(1e-6, y1 - y0)
+  return { sx: torsoR / Math.max(1e-6, w), sy, ty: -y0 * sy }
+}
+export function applyFit(pos: ArrayLike<number>, f: Fit): Float32Array {
+  const out = new Float32Array(pos.length)
+  for (let i = 0; i < pos.length; i += 3) { out[i] = pos[i] * f.sx; out[i + 1] = pos[i + 1] * f.sy + f.ty; out[i + 2] = pos[i + 2] * f.sx }
   return out
 }

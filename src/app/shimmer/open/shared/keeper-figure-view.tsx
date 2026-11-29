@@ -10,7 +10,8 @@ import { buildKeeper, poseKeeper } from './keeper-figure'
 import { mergeKeeper, disposeMergedKeeper } from './keeper-merge'
 import { gunProp } from './held-gun-prop'   // M27 slice 4: a peer's held gun on the right hand
 import type { Look } from './keeper-look'
-import type { Proportions } from './keeper-proportions'
+import { proportionsFor, type Proportions } from './keeper-proportions'
+import type { SculptWear } from './sculpt-wear'   // BETA M301 s2: the owner's dev skin
 import type { DollDrive } from './keeper-doll'
 import { applyPoseHint, type PoseHint } from './mp-state'   // BETA M248: a remote keeper's jump / punch / aim hint
 import { newPlayer, stepPlayer, restPose, CLIP_LIMBS, type ClipId, type ClipPose } from './keeper-clips'   // BETA M295: placeholder clips
@@ -37,7 +38,9 @@ export function applyClipPose(group: THREE.Group, pose: ClipPose) {
   }
 }
 
-export function KeeperFigure({ look, drive, spin = 0, yaw = 0, gun = null, shape, walk, hint, clip, probe }: { look: Look; drive?: React.MutableRefObject<DollDrive>; spin?: number; yaw?: number
+export function KeeperFigure({ look, drive, spin = 0, yaw = 0, gun = null, shape, walk, hint, clip, probe, sculpt = null }: { look: Look; drive?: React.MutableRefObject<DollDrive>; spin?: number; yaw?: number
+  /** BETA M301 s2: the owner's sculpted pieces to wear (sculpt-wear.ts useSculptWear: null for everyone else) */
+  sculpt?: SculptWear | null
   /** BETA M103: proportions to build with instead of the shipped ones (the body bench's live sliders) */
   shape?: Proportions
   /** BETA M27 slice 4: a gun id held in the right hand (a remote keeper's), null = hands empty */
@@ -51,7 +54,12 @@ export function KeeperFigure({ look, drive, spin = 0, yaw = 0, gun = null, shape
   /** BETA M295: the CLIP_PROBE key this figure reports under */
   probe?: string }) {
   // M154 follow-up: merged after sizing (keeper-merge.ts), so the dials still drive everything and a new look / shape re-merges
-  const body = useMemo(() => mergeKeeper(shape ? buildKeeper(look, shape) : buildKeeper(look)), [look, shape])
+  const body = useMemo(() => mergeKeeper(sculpt ? buildKeeper(look, shape ?? proportionsFor(look), { sculpt }) : shape ? buildKeeper(look, shape) : buildKeeper(look)), [look, shape, sculpt])
+  useEffect(() => {   // M301 s2: which pieces the local keeper wears, for the checks (null = the shape's own torso)
+    if (probe !== 'me') return
+    const w = window as unknown as { __keeperSculpt?: unknown }
+    w.__keeperSculpt = body.group.userData.sculpt ?? null
+  }, [body, probe])
   // the gun rides the BODY, following 'hand-r' each frame (the hand mesh is scaled to a mitten: a child would shrink with it)
   const prop = useRef<THREE.Group | null>(null)
   useEffect(() => {

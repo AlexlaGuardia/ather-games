@@ -12,6 +12,13 @@
  *
  * The piece keeps the pill's vertices (open/shared/sculpt.ts: fixed topology), so Save writes per-vertex OFFSETS to
  * open/shared/sculpts.json through the owner-gated /shimmer/save-sculpt, and the same offsets can later be a morph target.
+ *
+ * M301 s2 (Alex 11-29): THREE PIECES. Torso (the pill), SCARF (a band at the top) and BELT (a band at the waist), each its own
+ * fixed topology. The ACTIVE PIECE takes the brushes; the others are LOCKED: drawn, never raycast (a click passes through a
+ * locked piece to the active one), never handed to a dab (sculpt.ts dabActive). Undo, mirror, save + reload are per piece; a
+ * band never saved starts CONFORMED to the sculpted torso (sculpt.ts conformBand; "Fit to torso" redoes it). "Wear on my
+ * keeper" = the owner's keeper in the game wears the saved pieces (open/shared/sculpt-wear.ts; this machine only).
+ * ?sculptcheck=1 = the checks' mode: every piece reads + saves its zz-check-<piece> key, never his.
  * Math: open/shared/sculpt-brush.ts (unit test sculpt.test.ts). Prod check: scripts/m301-sculpt-check.mts.
  */
 
@@ -19,29 +26,34 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ElementRef } fr
 import { Canvas, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
-import { PILL_ID, applyOffsets, buildPill, offsetsOf, parseSculpts, type SculptPiece } from '../../open/shared/sculpt'
+import { CHECK_PREFIX, SCULPT_PIECES, applyOffsets, baseIdOf, buildPiece, conformBand, dabActive, offsetsOf, parseSculpts, type Pill, type SculptKey, type SculptPiece } from '../../open/shared/sculpt'
+import { readWear, writeWear } from '../../open/shared/sculpt-wear'
 import { BRUSHES, RADIUS_MAX, RADIUS_MIN, STRENGTH_MAX, STRENGTH_MIN, SculptHistory, applyDab, areaNormal, type BrushKind, type V3 } from '../../open/shared/sculpt-brush'
 
 const chip: React.CSSProperties = { background: '#211f2b', border: '1px solid #38344a', color: '#ddd6ea', padding: '5px 10px', borderRadius: 4, fontSize: 11, cursor: 'pointer' }
 const label: React.CSSProperties = { fontSize: 10, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#9a94a8' }
 const HOME = { cam: [0, 0.35, 3.3] as V3, target: [0, 0, 0] as V3 }
-const PIECE: SculptPiece = 'torso'
+/** each piece's tint, so they read apart */
+const TINT: Record<SculptPiece, string> = { torso: '#c9a283', scarf: '#b4574c', belt: '#6e5a3c' }
+const LABEL: Record<SculptPiece, string> = { torso: 'Torso', scarf: 'Scarf', belt: 'Belt' }
+type Geos = Record<SculptPiece, THREE.BufferGeometry>
 
 type Opts = { brush: BrushKind; radius: number; strength: number; mirror: boolean }
 type Hit = { p: V3; n: V3; face: V3 }
 
 /** the scene: the piece, the brush rings, the camera controls; strokes are read from the wrapper div in the capture phase */
-function Sculptor({ geo, wrap, opts, onStroke, orbit, onDab }: {
-  geo: THREE.BufferGeometry; wrap: React.RefObject<HTMLDivElement | null>; opts: React.RefObject<Opts>
+function Sculptor({ geos, active, wrap, opts, onStroke, orbit, onDab }: {
+  geos: Geos; active: SculptPiece; wrap: React.RefObject<HTMLDivElement | null>; opts: React.RefObject<Opts>
   onStroke: () => void; orbit: React.RefObject<ElementRef<typeof OrbitControls> | null>; onDab: (h: Hit, kind: BrushKind, plane: { p: V3; n: V3 } | null) => void
 }) {
   const { camera, gl } = useThree()
-  const mesh = useRef<THREE.Mesh>(null)
+  const meshes = useRef<Partial<Record<SculptPiece, THREE.Mesh | null>>>({})
+  const geo = geos[active]
   const ring = useRef<THREE.Mesh>(null), ghost = useRef<THREE.Mesh>(null)
   const ray = useMemo(() => new THREE.Raycaster(), [])
 
   const hitAt = useCallback((cx: number, cy: number): Hit | null => {
-    const m = mesh.current; if (!m) return null
+    const m = meshes.current[active]; if (!m) return null   // ONLY the active piece is raycast: a locked piece is passed through
     const r = gl.domElement.getBoundingClientRect()
     ray.setFromCamera(new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), camera)
     const h = ray.intersectObject(m, false)[0]
@@ -49,7 +61,7 @@ function Sculptor({ geo, wrap, opts, onStroke, orbit, onDab }: {
     const p: V3 = [h.point.x, h.point.y, h.point.z], face: V3 = [h.face.normal.x, h.face.normal.y, h.face.normal.z]
     const pos = geo.attributes.position.array as Float32Array, nrm = geo.attributes.normal.array as Float32Array
     return { p, face, n: areaNormal(pos, nrm, geo.attributes.position.count, p, opts.current.radius, face) }
-  }, [camera, gl, geo, ray, opts])
+  }, [camera, gl, geo, ray, opts, active])
 
   const showRing = useCallback((h: Hit | null) => {
     const o = opts.current
@@ -115,9 +127,11 @@ function Sculptor({ geo, wrap, opts, onStroke, orbit, onDab }: {
 
   return (
     <>
-      <mesh ref={mesh} geometry={geo}>
-        <meshStandardMaterial color="#c9a283" roughness={0.75} metalness={0} />
-      </mesh>
+      {SCULPT_PIECES.map(pc => (
+        <mesh key={pc} ref={m => { meshes.current[pc] = m }} geometry={geos[pc]} userData={{ piece: pc, locked: pc !== active }}>
+          <meshStandardMaterial color={TINT[pc]} roughness={0.75} metalness={0} transparent={pc !== active} opacity={pc === active ? 1 : 0.8} />
+        </mesh>
+      ))}
       <mesh ref={ring} visible={false} renderOrder={2}><ringGeometry args={[0.94, 1, 48]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.9} depthTest={false} side={THREE.DoubleSide} /></mesh>
       <mesh ref={ghost} visible={false} renderOrder={2}><ringGeometry args={[0.94, 1, 48]} /><meshBasicMaterial color="#9fd0ff" transparent opacity={0.6} depthTest={false} side={THREE.DoubleSide} /></mesh>
       <OrbitControls ref={orbit} makeDefault target={HOME.target} enablePan enableDamping={false} minDistance={0.5} maxDistance={9} zoomSpeed={0.8}
@@ -127,23 +141,33 @@ function Sculptor({ geo, wrap, opts, onStroke, orbit, onDab }: {
 }
 
 export function SculptBench({ onClose }: { onClose: () => void }) {
-  const pill = useMemo(() => buildPill(), [])
-  const geo = useMemo(() => {
-    const g = new THREE.BufferGeometry()
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pill.pos), 3))
-    g.setIndex(new THREE.BufferAttribute(pill.index, 1))
+  const pills = useMemo(() => Object.fromEntries(SCULPT_PIECES.map(pc => [pc, buildPiece(pc)])) as Record<SculptPiece, Pill>, [])
+  const geos = useMemo(() => Object.fromEntries(SCULPT_PIECES.map(pc => {
+    const g = new THREE.BufferGeometry(), pl = pills[pc]
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pl.pos), 3))
+    g.setIndex(new THREE.BufferAttribute(pl.index, 1))
     g.computeVertexNormals(); g.computeBoundingSphere()
-    return g
-  }, [pill])
-  useEffect(() => () => geo.dispose(), [geo])
-  const posArr = () => geo.attributes.position.array as Float32Array
-  const hist = useRef(new SculptHistory(30))
-  const savedPos = useRef<Float32Array>(new Float32Array(pill.pos))
+    return [pc, g]
+  })) as Geos, [pills])
+  useEffect(() => () => { for (const g of Object.values(geos)) g.dispose() }, [geos])
+  const [active, setActive] = useState<SculptPiece>('torso')
+  const activeRef = useRef(active); activeRef.current = active
+  const pill = pills[active]
+  const posOf = (pc: SculptPiece) => geos[pc].attributes.position.array as Float32Array
+  const posArr = () => posOf(activeRef.current)
+  const hists = useRef(Object.fromEntries(SCULPT_PIECES.map(pc => [pc, new SculptHistory(30)])) as Record<SculptPiece, SculptHistory>)
+  const hist = { current: hists.current[active] }
+  const savedPos = useRef(Object.fromEntries(SCULPT_PIECES.map(pc => [pc, new Float32Array(pills[pc].pos)])) as Record<SculptPiece, Float32Array>)
+  // the checks' mode: every piece on its zz-check- key (Alex's own keys are never read for editing nor written)
+  const check = useMemo(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('sculptcheck') === '1', [])
+  const keyOf = useCallback((pc: SculptPiece) => (check ? `${CHECK_PREFIX}${pc}` : pc) as SculptKey, [check])
 
   const [brush, setBrush] = useState<BrushKind>('pull')
   const [radius, setRadius] = useState(0.15)
   const [strength, setStrength] = useState(0.5)
   const [mirror, setMirror] = useState(true)
+  const [wear, setWear] = useState(true)
+  useEffect(() => setWear(readWear()), [])
   const opts = useRef<Opts>({ brush, radius, strength, mirror }); opts.current = { brush, radius, strength, mirror }
   const [rev, setRev] = useState(0)   // re-render after a stroke / undo (undo buttons, dirty)
   const [loaded, setLoaded] = useState(false)
@@ -151,52 +175,64 @@ export function SculptBench({ onClose }: { onClose: () => void }) {
   const wrap = useRef<HTMLDivElement>(null)
   const orbit = useRef<ElementRef<typeof OrbitControls>>(null)
 
-  const refresh = useCallback(() => {
-    geo.attributes.position.needsUpdate = true
-    geo.computeVertexNormals(); geo.computeBoundingSphere(); geo.computeBoundingBox()
-  }, [geo])
-  const setPos = useCallback((p: Float32Array) => { posArr().set(p); refresh(); setRev(r => r + 1) }, [refresh])   // eslint-disable-line react-hooks/exhaustive-deps
+  const refreshOf = useCallback((pc: SculptPiece) => {
+    const g = geos[pc]
+    g.attributes.position.needsUpdate = true
+    g.computeVertexNormals(); g.computeBoundingSphere(); g.computeBoundingBox()
+  }, [geos])
+  const setPosOf = useCallback((pc: SculptPiece, p: Float32Array) => { posOf(pc).set(p); refreshOf(pc); setRev(r => r + 1) }, [refreshOf])   // eslint-disable-line react-hooks/exhaustive-deps
+  const conformOf = (pc: 'scarf' | 'belt') => conformBand(pc, posOf('torso'), pills.torso.index)
 
   useEffect(() => {
     fetch('/shimmer/save-sculpt', { cache: 'no-store' }).then(r => r.json()).then(j => {
-      const s = parseSculpts(j.sculpts)[PIECE]
-      const p = s ? applyOffsets(pill.pos, s.offsets) : new Float32Array(pill.pos)
-      savedPos.current = new Float32Array(p); setPos(p); hist.current.clear()
-      setStatus(s ? `loaded the saved torso (${s.offsets.length} vertices moved)` : 'a fresh pill: nothing saved yet')
+      const all = parseSculpts(j.sculpts), said: string[] = []
+      for (const pc of SCULPT_PIECES) {   // torso first: an unsaved band conforms to the loaded torso
+        const s = all[keyOf(pc)]
+        const p = s ? applyOffsets(pills[pc].pos, s.offsets) : pc === 'torso' ? new Float32Array(pills[pc].pos) : conformOf(pc)
+        savedPos.current[pc] = s ? new Float32Array(p) : new Float32Array(pills[pc].pos)
+        setPosOf(pc, p); hists.current[pc].clear()
+        said.push(s ? `${LABEL[pc].toLowerCase()} ${s.offsets.length}` : `${LABEL[pc].toLowerCase()} new`)
+      }
+      setStatus(`loaded: ${said.join(' · ')}${check ? ' (check keys)' : ''}`)
       setLoaded(true)
-    }).catch(e => { setStatus(`could not read the saved sculpt (${e}): a fresh pill`); setLoaded(true) })
-  }, [pill, setPos])
+    }).catch(e => { setStatus(`could not read the saved sculpt (${e}): fresh pieces`); setLoaded(true) })
+  }, [pills, setPosOf, keyOf, check])   // eslint-disable-line react-hooks/exhaustive-deps
 
-  const onStroke = useCallback(() => { hist.current.push(posArr()); setRev(r => r + 1) }, [])   // eslint-disable-line react-hooks/exhaustive-deps
+  const onStroke = useCallback(() => { hists.current[activeRef.current].push(posArr()); setRev(r => r + 1) }, [])   // eslint-disable-line react-hooks/exhaustive-deps
   const onDab = useCallback((h: Hit, kind: BrushKind, plane: { p: V3; n: V3 } | null) => {
-    const o = opts.current
-    applyDab(posArr(), pill, { kind, p: h.p, n: h.n, r: o.radius, s: o.strength, mirror: o.mirror, plane: plane ?? undefined })
-    refresh(); setRev(r => r + 1)
-  }, [pill, refresh])   // eslint-disable-line react-hooks/exhaustive-deps
+    const o = opts.current, pc = activeRef.current
+    // ★ the lock rule: the dab is handed the ACTIVE piece's vertices only
+    dabActive<Float32Array>({ [pc]: posOf(pc) } as Partial<Record<SculptPiece, Float32Array>>, pc, pos => applyDab(pos, pills[pc], { kind, p: h.p, n: h.n, r: o.radius, s: o.strength, mirror: o.mirror, plane: plane ?? undefined }))
+    refreshOf(pc); setRev(r => r + 1)
+  }, [pills, refreshOf])   // eslint-disable-line react-hooks/exhaustive-deps
 
-  const undo = useCallback(() => { const p = hist.current.undo(posArr()); if (p) setPos(p) }, [setPos])   // eslint-disable-line react-hooks/exhaustive-deps
-  const redo = useCallback(() => { const p = hist.current.redo(posArr()); if (p) setPos(p) }, [setPos])   // eslint-disable-line react-hooks/exhaustive-deps
-  const resetPill = () => { hist.current.push(posArr()); setPos(new Float32Array(pill.pos)); setStatus('back to the pill (undo brings it back; save to keep it)') }
+  const undo = useCallback(() => { const pc = activeRef.current, p = hists.current[pc].undo(posOf(pc)); if (p) setPosOf(pc, p) }, [setPosOf])   // eslint-disable-line react-hooks/exhaustive-deps
+  const redo = useCallback(() => { const pc = activeRef.current, p = hists.current[pc].redo(posOf(pc)); if (p) setPosOf(pc, p) }, [setPosOf])   // eslint-disable-line react-hooks/exhaustive-deps
+  const resetPill = () => { hist.current.push(posArr()); setPosOf(active, new Float32Array(pill.pos)); setStatus(`${LABEL[active].toLowerCase()} back to its base shape (undo brings it back; save to keep it)`) }
+  const fitBand = () => { if (active === 'torso') return; hist.current.push(posArr()); setPosOf(active, conformOf(active)); setStatus(`${LABEL[active].toLowerCase()} fitted to the torso (undo brings the old one back)`) }
   const resetView = useCallback(() => {
     const o = orbit.current; if (!o) return
     o.object.position.set(...HOME.cam); o.target.set(...HOME.target); o.update()
   }, [])
-  const dirty = useMemo(() => { const p = posArr(); for (let i = 0; i < p.length; i++) if (p[i] !== savedPos.current[i]) return true; return false }, [rev])   // eslint-disable-line react-hooks/exhaustive-deps
+  const dirtyOf = (pc: SculptPiece) => { const p = posOf(pc), q = savedPos.current[pc]; for (let i = 0; i < p.length; i++) if (p[i] !== q[i]) return true; return false }
+  const dirty = useMemo(() => dirtyOf(active), [rev, active])   // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = async () => {
-    setStatus('saving...')
+    const pc = active, name = LABEL[pc].toLowerCase()
+    setStatus(`saving the ${name}...`)
     try {
-      const offsets = offsetsOf(posArr(), pill.pos)
-      const body = offsets.length ? { piece: PIECE, base: PILL_ID, offsets } : { piece: PIECE, remove: true }
+      const offsets = offsetsOf(posOf(pc), pills[pc].pos)
+      const body = offsets.length ? { piece: keyOf(pc), base: baseIdOf(pc), offsets } : { piece: keyOf(pc), remove: true }
       const r = await fetch('/shimmer/save-sculpt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       const j = await r.json()
       if (!r.ok || !j.ok) throw new Error(j.error ?? `HTTP ${r.status}`)
-      savedPos.current = new Float32Array(posArr()); setRev(x => x + 1)
-      setStatus(offsets.length ? `saved the torso: ${j.moved} vertices moved` : 'saved: the torso is the plain pill')
+      savedPos.current[pc] = new Float32Array(posOf(pc)); setRev(x => x + 1)
+      setStatus(offsets.length ? `saved the ${name}: ${j.moved} vertices moved` : `saved: the ${name} is its plain base`)
     } catch (e) { setStatus(`save failed: ${e instanceof Error ? e.message : e}`) }
   }
+  const toggleWear = () => { const v = !wear; setWear(v); writeWear(v) }
 
-  // keys: 1-4 brush, [ ] radius, - = strength, X mirror, ctrl+z undo, ctrl+shift+z / ctrl+y redo, Home reset view, Esc close
+  // keys: 1-4 brush, [ ] radius, - = strength, X mirror, T/S/B piece, ctrl+z undo, ctrl+shift+z / ctrl+y redo, Home reset view, Esc close
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.tagName === 'INPUT' && (e.target as HTMLInputElement).type !== 'range') return
@@ -210,6 +246,9 @@ export function SculptBench({ onClose }: { onClose: () => void }) {
       else if (e.key === '-') setStrength(s => Math.max(STRENGTH_MIN, +(s - 0.05).toFixed(2)))
       else if (e.key === '=' || e.key === '+') setStrength(s => Math.min(STRENGTH_MAX, +(s + 0.05).toFixed(2)))
       else if (e.key.toLowerCase() === 'x') setMirror(m => !m)
+      else if (e.key.toLowerCase() === 't') setActive('torso')
+      else if (e.key.toLowerCase() === 's') setActive('scarf')
+      else if (e.key.toLowerCase() === 'b') setActive('belt')
       else if (e.key === 'Home') resetView()
       else if (e.key === 'Escape') onClose()
     }
@@ -217,16 +256,19 @@ export function SculptBench({ onClose }: { onClose: () => void }) {
     return () => window.removeEventListener('keydown', k)
   }, [undo, redo, resetView, onClose])
 
-  // read-only probe for scripts/m301-sculpt-check.mts
+  // read-only probe for scripts/m301-sculpt-check.mts + m301s2-pieces-check.mts (count / pos / base = the ACTIVE piece)
   useEffect(() => {
     const w = window as unknown as { __sculpt?: object }
     w.__sculpt = {
       count: pill.count,
+      piece: () => activeRef.current,
       pos: () => Array.from(posArr()),
-      base: () => Array.from(pill.pos),
-      mirrorOf: (i: number) => pill.mirror[i],
-      nbrs: (i: number) => Array.from(pill.nbr.slice(pill.nbrStart[i], pill.nbrStart[i + 1])),
-      state: () => ({ ...opts.current, depth: hist.current.depth, loaded, dirty }),
+      posOf: (pc: SculptPiece) => Array.from(posOf(pc)),
+      base: () => Array.from(pills[activeRef.current].pos),
+      baseOf: (pc: SculptPiece) => Array.from(pills[pc].pos),
+      mirrorOf: (i: number) => pills[activeRef.current].mirror[i],
+      nbrs: (i: number) => { const pl = pills[activeRef.current]; return Array.from(pl.nbr.slice(pl.nbrStart[i], pl.nbrStart[i + 1])) },
+      state: () => ({ ...opts.current, piece: activeRef.current, depth: hists.current[activeRef.current].depth, depths: Object.fromEntries(SCULPT_PIECES.map(pc => [pc, hists.current[pc].depth])), loaded, dirty, wear, check }),
       cam: () => { const o = orbit.current; return o ? [...o.object.position.toArray(), ...o.target.toArray()] : [] },
     }
   })
@@ -244,7 +286,7 @@ export function SculptBench({ onClose }: { onClose: () => void }) {
           <hemisphereLight args={['#e8e4f0', '#4a4552', 0.85]} />
           <directionalLight position={[2.5, 4, 3.5]} intensity={1.35} />
           <directionalLight position={[-3, 1, -2]} intensity={0.45} />
-          <Sculptor geo={geo} wrap={wrap} opts={opts} onStroke={onStroke} orbit={orbit} onDab={onDab} />
+          <Sculptor geos={geos} active={active} wrap={wrap} opts={opts} onStroke={onStroke} orbit={orbit} onDab={onDab} />
         </Canvas>
         <div style={{ position: 'absolute', left: 10, bottom: 8, fontSize: 10, color: '#a9a3b8', pointerEvents: 'none' }}>
           drag on the piece = sculpt · drag off it = orbit · right-drag = pan · wheel = zoom · shift = smooth
@@ -252,11 +294,16 @@ export function SculptBench({ onClose }: { onClose: () => void }) {
       </div>
       <aside className="sc-side">
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6 }}>
-          <span className="gx-title" style={{ fontSize: 12, letterSpacing: '0.12em', textTransform: 'uppercase', color: '#c8b98a' }}>Sculpt: torso</span>
+          <span className="gx-title" style={{ fontSize: 12, letterSpacing: '0.12em', textTransform: 'uppercase', color: '#c8b98a' }}>Sculpt: {LABEL[active].toLowerCase()}</span>
           <span style={{ flex: 1 }} />
           {btn('close', true, 'Back to the bench', onClose)}
         </div>
         <div data-sculpt-status style={{ fontSize: 11, color: status.startsWith('save failed') || status.startsWith('could not') ? '#e88' : '#9ac49a', minHeight: 16 }}>{status}{dirty ? ' · unsaved changes' : ''}</div>
+        <h2 className="gx-label" style={{ ...label, letterSpacing: '0.14em', color: '#7f7a8c', margin: '10px 0 4px' }}>PIECE</h2>
+        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+          {SCULPT_PIECES.map(pc => <button key={pc} data-sculpt-piece={pc} data-on={active === pc ? '1' : '0'} onClick={() => setActive(pc)}
+            style={{ ...chip, opacity: active === pc ? 1 : 0.5, borderColor: active === pc ? TINT[pc] : '#38344a' }}><span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 4, background: TINT[pc], marginRight: 5 }} />{LABEL[pc]}{dirtyOf(pc) ? ' *' : ''}</button>)}
+        </div>
         <h2 className="gx-label" style={{ ...label, letterSpacing: '0.14em', color: '#7f7a8c', margin: '10px 0 4px' }}>BRUSH</h2>
         <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
           {BRUSHES.map(b => <button key={b.id} data-sculpt-brush={b.id} data-on={brush === b.id ? '1' : '0'} onClick={() => setBrush(b.id)} style={{ ...chip, opacity: brush === b.id ? 1 : 0.5 }}>{b.label} <span style={{ opacity: 0.5 }}>{b.key}</span></button>)}
@@ -276,12 +323,17 @@ export function SculptBench({ onClose }: { onClose: () => void }) {
           {btn('reset-view', true, 'Reset view', resetView)}
         </div>
         <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 10 }}>
-          {btn('reset-pill', true, 'Reset to pill', resetPill)}
-          {btn('save', dirty, 'Save', save, { background: dirty ? '#3c5a3a' : '#211f2b' }, !loaded || !dirty)}
+          {btn('reset-pill', true, active === 'torso' ? 'Reset to pill' : 'Reset to band', resetPill)}
+          {active !== 'torso' && btn('fit', true, 'Fit to torso', fitBand)}
+          {btn('save', dirty, `Save ${LABEL[active].toLowerCase()}`, save, { background: dirty ? '#3c5a3a' : '#211f2b' }, !loaded || !dirty)}
+        </div>
+        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 10 }}>
+          {btn('wear', wear, wear ? 'Wear on my keeper: on' : 'Wear on my keeper: off', toggleWear)}
         </div>
         <p style={{ fontSize: 10, color: '#6f6a7c', lineHeight: 1.5, marginTop: 12 }}>
-          The pill keeps its {pill.count} vertices: brushes only move them, so the torso stays riggable. Save keeps the moved
-          vertices as offsets (open/shared/sculpts.json). Keys: 1-4 brush · X mirror · ctrl+z undo · ctrl+shift+z redo · Home view.
+          Brushes move only the active piece; the others are locked (a click passes through them). Each piece keeps its {pill.count}
+          {' '}vertices, so it stays riggable, and saves on its own (open/shared/sculpts.json). Wear on my keeper: your keeper in the
+          game wears the saved pieces (this machine). Keys: 1-4 brush · T S B piece · X mirror · ctrl+z undo · ctrl+shift+z redo · Home view.
         </p>
       </aside>
     </div>

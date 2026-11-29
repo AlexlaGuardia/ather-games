@@ -13,6 +13,7 @@ import * as THREE from 'three'
 import type { DollDrive } from './keeper-doll'
 import { KeeperFigure } from './keeper-figure-view'
 import { useLook } from './look-store'
+import { useSculptWear } from './sculpt-wear'   // BETA M301 s2: the owner's keeper wears his sculpt
 import type { KeeperAction } from './keeper-pose'
 
 export const THIRD = { BACK: 3.4, UP: 0.55, CLEAR: 0.35, WALK: 4.2, RUN: 6.5, RUN_AT: 5.2, CAST_MS: 640 } as const
@@ -47,5 +48,6 @@ export function ThirdPersonBody({ drive, camRef }: { drive: React.MutableRefObje
   camRef.current = camera
   // BETA M29: the keeper's own body (the creator's look, floating limbs) instead of the old jointed doll
   const look = useLook()
-  return <KeeperFigure look={look} drive={drive} probe="me" />
+  const sculpt = useSculptWear()
+  return <KeeperFigure look={look} drive={drive} probe="me" sculpt={sculpt} />
 }

@@ -4,6 +4,8 @@
 // clicked plane; UNDO restores exactly; one drag = one undo step; drag off the piece orbits (mesh untouched) + Reset view; SAVE ->
 // GET + the file on disk (this box = prod's cwd) -> reload restores the shape; Reset to pill + save; non-owner GET/POST 403; 0 errors.
 // It restores the torso that was saved before it ran (Alex's sculpt is never lost). Every other non-GET request is stubbed.
+// M301 s2: the bench runs in ?sculptcheck=1, so every save goes to the zz-check-torso key and his own 'torso' is NEVER written;
+// the check snapshots his torso before and asserts it byte-identical after.
 //   OWNER_KEY=... npx tsx scripts/m301-sculpt-check.mts [--url https://ather.games] [--file src/app/shimmer/open/shared/sculpts.json] [--shots dir]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync, readFileSync } from 'fs'
@@ -19,9 +21,9 @@ const API = `${url}/shimmer/save-sculpt`
 type V3 = [number, number, number]
 
 {
-  const g = await fetch(API, { redirect: 'manual' }), p = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ piece: 'torso', remove: true }), redirect: 'manual' })
+  const g = await fetch(API, { redirect: 'manual' }), p = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ piece: 'zz-check-torso', remove: true }), redirect: 'manual' })
   ok(g.status === 403 && p.status === 403, `non-owner refused: GET ${g.status}, POST ${p.status}`)
-  const bad = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json', cookie: 'ather_owner=wrong' }, body: '{"piece":"torso","remove":true}', redirect: 'manual' })
+  const bad = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json', cookie: 'ather_owner=wrong' }, body: '{"piece":"zz-check-torso","remove":true}', redirect: 'manual' })
   ok(bad.status === 403, `a wrong owner cookie refused: ${bad.status}`)
 }
 
@@ -54,7 +56,7 @@ const tap = async (sel: string) => { await P.click(sel).catch(e => ok(false, `ta
 const click = async (x: number, y: number) => { await P.mouse.move(x, y); await P.mouse.down(); await sleep(60); await P.mouse.up(); await sleep(250) }
 const shot = async (n: string) => { if (shots) { await sleep(500); await P.screenshot({ path: `${shots}/${n}.png` }) } }
 async function openSculpt() {
-  await P.goto(`${url}/shimmer/dev/keeper-body`, { waitUntil: 'domcontentloaded', timeout: 90000 })
+  await P.goto(`${url}/shimmer/dev/keeper-body?sculptcheck=1`, { waitUntil: 'domcontentloaded', timeout: 90000 })
   await P.waitForSelector('[data-act="sculpt"]', { timeout: 60000 })
   await dismissStartCard(P).catch(() => {})
   await tap('[data-act="sculpt"]')
@@ -70,7 +72,8 @@ const meanD = (a: number[], b: number[], ids: number[]): V3 => { const s: V3 = [
 const maxDiff = (a: number[], b: number[]) => { let m = 0; for (let i = 0; i < a.length; i++) m = Math.max(m, Math.abs(a[i] - b[i])); return m }
 
 await openSculpt()
-original = (await getFile()).sculpts?.torso ?? null
+const alexTorso = JSON.stringify((await getFile()).sculpts?.torso ?? null)
+original = (await getFile()).sculpts?.['zz-check-torso'] ?? null
 console.log(`saved torso before the run: ${original ? (original as { offsets: unknown[] }).offsets.length + ' offsets' : 'none'}`)
 ok(!!(await P.$('[data-sculpt-bench]')), 'the bench opens the sculpt view')
 const s0 = await st()
@@ -192,11 +195,11 @@ await tap('[data-sculpt="save"]'); await sleep(1500)
 const status = await P.$eval('[data-sculpt-status]', e => e.textContent ?? '')
 ok(/saved the torso/.test(status), `Save: "${status}"`)
 const got = await getFile()
-const nOff = got.sculpts?.torso?.offsets?.length ?? 0
-ok(nOff > 100 && got.sculpts.torso.base === got.base, `GET: the torso saved as ${nOff} offsets on ${got.base}`)
+const nOff = got.sculpts?.['zz-check-torso']?.offsets?.length ?? 0
+ok(nOff > 100 && got.sculpts['zz-check-torso'].base === got.base, `GET: the torso saved as ${nOff} offsets on ${got.base}`)
 if (FILE) {
   const disk = JSON.parse(readFileSync(FILE, 'utf-8'))
-  ok(disk.torso?.offsets?.length === nOff, `the repo file holds the same ${disk.torso?.offsets?.length} offsets (${FILE})`)
+  ok(disk['zz-check-torso']?.offsets?.length === nOff, `the repo file holds the same ${disk['zz-check-torso']?.offsets?.length} offsets (${FILE})`)
 }
 await openSculpt()
 const reloaded = await pos()
@@ -207,12 +210,13 @@ await shot('g-reloaded')
 await tap('[data-sculpt="reset-pill"]')
 ok(maxDiff(await pos(), base) === 0, 'Reset to pill: the plain pill')
 await tap('[data-sculpt="save"]'); await sleep(1200)
-ok(!(await getFile()).sculpts?.torso, 'Save after reset: no torso in the file')
+ok(!(await getFile()).sculpts?.['zz-check-torso'], 'Save after reset: no check torso in the file')
+ok(JSON.stringify((await getFile()).sculpts?.torso ?? null) === alexTorso, `Alex's own torso untouched through the run (${alexTorso.length} chars)`)
 } finally {
   // put back what was there
   try {
     if (p && original) {
-      const r = await p.evaluate(async (o: unknown) => (await fetch('/shimmer/save-sculpt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ piece: 'torso', ...(o as object) }) })).status, original)
+      const r = await p.evaluate(async (o: unknown) => (await fetch('/shimmer/save-sculpt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ piece: 'zz-check-torso', ...(o as object) }) })).status, original)
       console.log(`restored the saved torso: HTTP ${r}`)
     }
   } catch (e) { console.log(`RESTORE FAILED ${e}`); fails++ }

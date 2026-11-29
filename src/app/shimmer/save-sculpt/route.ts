@@ -2,14 +2,15 @@
 //
 // ★ NAMED `save-sculpt` TO INHERIT THE OWNER GATE: `proxy.ts` hard-403s `/shimmer/save-*` without the owner cookie. The route
 //   checks the cookie itself too, so it holds without the proxy.
-// The bench reads this route's GET, so a save shows at once on reload. Nothing in the game reads sculpts.json yet (the in-game
-// torso is a later slice), so a save changes nothing a player sees.
+// The bench reads this route's GET, so a save shows at once on reload. M301 s2: the OWNER's own keeper reads this GET too (his dev
+// skin: sculpt-wear.ts), so a save shows on his keeper on the next load; nobody else can read it (403), so no player sees it.
+// Pieces: torso / scarf / belt, each on its own base; zz-check-<piece> = a check's scratch key (the checks never touch his).
 import { NextRequest, NextResponse } from 'next/server'
 import { readFile } from 'fs/promises'
 import { join } from 'path'
 import { safeWriteFile as writeFile } from '../lib/backup'
 import { sameOriginPost } from '@/lib/accounts/save-guards'
-import { PILL_ID, cleanOffsets, isPiece, parseSculpts, type SculptFile } from '../open/shared/sculpt'
+import { PILL_ID, SCULPT_PIECES, baseIdOf, cleanOffsets, countOf, isPiece, parseSculpts, pieceOf, type SculptFile } from '../open/shared/sculpt'
 
 const FILE = join(process.cwd(), 'src/app/shimmer/open/shared/sculpts.json')
 const NOSTORE = { 'cache-control': 'no-store' }
@@ -24,10 +25,10 @@ async function all(): Promise<SculptFile> {
 
 export async function GET(req: NextRequest) {
   if (!isOwner(req)) return err('Owner only', 403)
-  return NextResponse.json({ base: PILL_ID, sculpts: await all() }, { headers: NOSTORE })
+  return NextResponse.json({ base: PILL_ID, bases: Object.fromEntries(SCULPT_PIECES.map(p => [p, baseIdOf(p)])), sculpts: await all() }, { headers: NOSTORE })
 }
 
-/** POST { piece: 'torso', base: PILL_ID, offsets: [[i, dx, dy, dz], ...] } saves a piece; { piece, remove: true } = back to the pill */
+/** POST { piece: 'torso' | 'scarf' | 'belt' | 'zz-check-<piece>', base: that piece's base id, offsets: [[i, dx, dy, dz], ...] } saves a piece; { piece, remove: true } = back to the pill */
 export async function POST(req: NextRequest) {
   if (!isOwner(req)) return err('Owner only', 403)
   if (!sameOriginPost(req)) return err('Cross-site request refused', 403)
@@ -37,9 +38,10 @@ export async function POST(req: NextRequest) {
   const cur = await all()
   if (body.remove === true) delete cur[body.piece]
   else {
-    if (body.base !== PILL_ID) return err(`Base must be ${PILL_ID}`, 400)
-    const offsets = cleanOffsets(body.offsets)
-    if (offsets.length) cur[body.piece] = { base: PILL_ID, offsets }
+    const piece = pieceOf(body.piece)!
+    if (body.base !== baseIdOf(piece)) return err(`Base must be ${baseIdOf(piece)}`, 400)
+    const offsets = cleanOffsets(body.offsets, countOf(piece))
+    if (offsets.length) cur[body.piece] = { base: baseIdOf(piece), offsets }
     else delete cur[body.piece]
   }
   // one offset per line: a sculpt diffs as the vertices that moved

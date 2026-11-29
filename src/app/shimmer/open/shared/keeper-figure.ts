@@ -27,6 +27,9 @@ export interface KeeperDress {
   goggles?: boolean
   /** a work apron over the torso's front, this colour (Otto) */
   apron?: string
+  /** BETA M301 s2: the OWNER's dev skin, his sculpted pieces in unit-torso space (sculpt-wear.ts): the torso replaces the shape's
+   *  torso; a saved scarf / belt replaces the keeper's own. Sized by the same dials, in the same 'body' group. */
+  sculpt?: { torso: THREE.BufferGeometry; scarf?: THREE.BufferGeometry; belt?: THREE.BufferGeometry }
 }
 
 const grad = (() => {
@@ -81,15 +84,20 @@ export function buildKeeper(o: Look, p0: Proportions = proportionsFor(o), dress:
   const tw = wide * p.torsoW, base = L * 0.62 * p.legs, TB = B * 1.08 * p.torsoL, topY = base + TB, Hf = H * 1.15, sf = p.scarf
   const body = new THREE.Group(); body.name = 'body'; g.add(body)
   // M216 s2b: the torso is one of the six locked shapes (keeper-bodies.ts), a unit outline sized here by the dials only
-  put(body, torsoGeo(o.torso), top, [0, base, 0], [tw, TB, wide * 0.8 * p.torsoD])
+  const sk = dress.sculpt, td = wide * 0.8 * p.torsoD
+  put(body, sk ? sk.torso : torsoGeo(o.torso), top, [0, base, 0], [tw, TB, td])
+  // M301 s2: the owner's sculpt (unit-torso space, fitted by sculpt.ts fitOf) takes the same place + dials as the shape it replaces
+  if (sk) g.userData.sculpt = { torso: sk.torso.attributes.position.count, scarf: sk.scarf?.attributes.position.count ?? 0, belt: sk.belt?.attributes.position.count ?? 0 }
   if (dress.apron) put(body, apronGeo(o.torso), dress.apron, [0, base, 0], [tw, TB, wide * 0.8 * p.torsoD], null, true, 'apron')
   for (const s of [-1, 1] as const) {
     put(g, SPH, handC, [s * (0.29 * tw + 0.09 + p.handX), base + TB * 0.32 + p.handY, 0.03 + p.handZ], [0.075 * p.hand, 0.1 * p.hand, 0.06 * p.hand], [0, 0, -s * 0.25], true, s < 0 ? 'hand-r' : 'hand-l')
     put(g, SPH, footC, [s * (0.17 * wide + p.footX), 0.045 * p.foot, 0.06], [0.11 * p.foot, 0.045 * p.foot, 0.15 * p.foot], [0, s * 0.25, 0], true, s < 0 ? 'foot-r' : 'foot-l')
   }
   // M216 s2b: the scarf shape (Scarf shape row) + the belt (Belt row), each sized and placed by the dials (keeper-bodies.ts)
-  if (sc) drawScarf(body, put, o.scarfStyle, sc, topY, tw, sf)
-  drawBelt(body, put, o.torso, o.belt, dress.belt ?? acc, base, TB, tw, wide * 0.8 * p.torsoD, p)
+  if (sk?.scarf) put(body, sk.scarf, sc ?? acc, [0, base, 0], [tw, TB, td])
+  else if (sc) drawScarf(body, put, o.scarfStyle, sc, topY, tw, sf)
+  if (sk?.belt) put(body, sk.belt, dress.belt ?? acc, [0, base, 0], [tw, TB, td])
+  else drawBelt(body, put, o.torso, o.belt, dress.belt ?? acc, base, TB, tw, td, p)
   // a longer chin (the Chin length dial) is absorbed by lifting the head, so the neck gap stays the model's
   const hy = topY + Hf * 0.5 * p.headH + 0.07 + p.neck + Hf * 0.55 * p.chin * p.headH * 0.6
   const head = new THREE.Group(); head.name = 'head'; head.position.set(0, hy, 0); g.add(head)
