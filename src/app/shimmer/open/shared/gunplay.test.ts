@@ -11,7 +11,8 @@ const DT = 1 / 60
 
 // one rack per Slate, every Slate stocked, names are canon's anchors
 ok(['SIDEARM', 'SHORTBARREL', 'LONGBARREL', 'BREACHER', 'REACHER'].every(s => !!gunForSlate(s)), 'a Slate has no gun on its rack')
-ok(RANGE_GUNS.map(g => g.name).join() === 'REPEATER,SPITTER,BACKBONE,ROAR,LANCE,CHARRED RIFLE', `rack names drifted: ${RANGE_GUNS.map(g => g.name)}`)
+ok(RANGE_GUNS.map(g => g.name).join() === 'REPEATER,SPITTER,BACKBONE,ROAR,LANCE,CHARRED RIFLE,DB2 TWINS',   // M152 LIVE (Alex 11-29): the Twins joined the rack
+   `rack names drifted: ${RANGE_GUNS.map(g => g.name)}`)
 // ★ the Charred Rifle (canon 11-15): a primary, single fire after a short charge, heavier than any round on the racks, never takes a sigil
 const cr = RANGE_GUNS.find(g => g.id === 'charred-rifle')!
 ok(!!cr && cr.slot !== 'SIDEARM' && !cr.auto && (cr.charge ?? 0) > 0 && cr.noSigil === true && firedGun(cr).damage === 68.5 && firedGun(cr).damage > Math.max(...RANGE_GUNS.filter(g => g !== cr && g.id !== 'lance' && g.pellets === 1).map(g => firedGun(g).damage)), 'the Charred Rifle: a charged single-fire primary that packs a punch (M245, Alex 11-27: 77, second only to the Lance) and takes no sigil')

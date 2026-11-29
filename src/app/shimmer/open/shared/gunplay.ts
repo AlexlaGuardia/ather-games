@@ -123,6 +123,29 @@ const quicken = (g: RangeGun): RangeGun => {
   const v = M177_SPEED[g.id]
   return v ? { ...g, projSpeed: v, projLife: (g.projSpeed * g.projLife) / v } : g
 }
+/** M152 (moved here from twins-sim.ts by M152 LIVE, Alex 11-29 "Turn them on"): metres the Twins' pellets fly before they are spent */
+export const TWINS_REACH = 8.5
+/** M245: the Twins' damage a shell (all 8 pellets on) */
+export const TWINS_SHELL = 99
+/** M245 s2: the SLOW reload of both guns, seconds (Jin's pick in Alex's "slow reload", 2.6-3.0 asked; was 3.2) */
+export const TWINS_RELOAD = 2.8
+/** THE DB2 TWINS (canon game/weapons.md, RULED CANON_GAPS > The DB2 Twins: a sidearm, akimbo sawn-offs, point-blank, long reload).
+ *  M152 LIVE (Alex 11-29: "Turn them on"; the 6% rule retired for the champion 11-28, 725f8624): on the range, sold in the city gun
+ *  shops (business/gun-shop.ts). M266 bake: gunplay M265_STATS / M265_RHYTHM .twins over this row (48.8 a pellet x 2 AS FIRED on 0.54 s,
+ *  round speed 94, reach kept). The row below is pre-bake (m265Bake runs on it with the rest of RANGE_GUNS). */
+const TWINS_ROW: RangeGun = {
+  id: 'twins', name: 'DB2 TWINS', slot: 'SIDEARM', auto: false,
+  // four rounds (L, R, L, R), then the long reload. Early reload allowed (the engine's reload on a part clip).
+  // M245 s2 (Alex 11-27: "each hand has a double barrel so each hand alternates firing four shots at close with a slow reload"):
+  // 2 barrels x 2 hands = 4, hands alternate (pair: true, the 'fired' event names the hand), reload 2.8 s for both guns (was 3.2)
+  fireCd: 0.2, clip: 4, reloadTime: TWINS_RELOAD, reloadMana: 14, pair: true,
+  projSpeed: 68, projLife: TWINS_REACH / 68,
+  // a sawn-off cone: wide, so the pellets on a body fall away fast with range; ADS tightens it a little (no zoom)
+  // M245 (Alex 11-27: "Twins 99 per slug"): 99 a shell = 8 pellets x 12.375; head = body x HEAD_MULT (1.25x a pellet)
+  damage: TWINS_SHELL / 8, crit: headOf('twins', TWINS_SHELL / 8), hipSpread: 11, adsSpread: 8.8, bloomPerShot: 0, bloomMax: 0, bloomDecay: 6, adsBloomScale: 0,
+  kickPitch: 0.05, kickYaw: 0.014, converge: 6, headR: 0.05, trailR: 0.04, hipMove: 0.88, adsMove: 0.72,
+  burst: 1, burstGap: 0, pellets: 8, shove: 0.55, color: '#a27e3c',
+} as RangeGun
 export const RANGE_GUNS: RangeGun[] = ([
   { ...base('repeater'), fireCd: REPEATER_CD, burst: 1, burstGap: 0, pellets: 1, shove: 0.05, color: '#e0a640' },
   { ...base('spitter'), burst: 1, burstGap: 0, pellets: 1, shove: 0.03, color: '#3fb8a8' },
@@ -157,6 +180,7 @@ export const RANGE_GUNS: RangeGun[] = ([
     bloomDecay: 6, adsBloomScale: 0, kickPitch: 0.03, kickYaw: 0.006,
     converge: 60, headR: 0.09, trailR: 0.07, hipMove: 0.85, adsMove: 0.55,
     burst: 1, burstGap: 0, pellets: 1, shove: 0.2, color: '#6b4a2f', charge: 0.35, noSigil: true },
+  TWINS_ROW,   // M152 LIVE (Alex 11-29)
 ] as RangeGun[]).map(quicken).map(reDamage).map(m265Bake)
 /** M245 / M265: what the Backbone's ROW carries a round so the baked rhythm fires BACKBONE_DAMAGE (M265: 4 a burst, row cycle 0.72 s, baked 0.81 s) */
 export const BACKBONE_ROW_DAMAGE = RANGE_GUNS.find(g => g.id === 'backbone')!.damage

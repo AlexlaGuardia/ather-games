@@ -26,7 +26,7 @@ import { buyBundle } from './smokehouse'
 import { bottlesIn, sellBottles } from './corkhouse'
 import { SMOKEHOUSE_STOCK } from '../ather/cooking'
 import { useLoadout, setLoadout, getLoadout, claimKaelsArms } from '../shared/loadout'   // M179: the rack names the gun's class (either slot takes any gun)
-import { buyGun, buySigil, GUN_PRICES, SIGIL_PRICE, SIGIL_ITEM, buySight, stockOf as gunStockOf, shopGunsOf, SIGHT_PRICES } from './gun-shop'   // furniture has its own stockOf
+import { buyGun, buySigil, shopName, GUN_PRICES, SIGIL_PRICE, SIGIL_ITEM, buySight, stockOf as gunStockOf, shopGunsOf, SIGHT_PRICES } from './gun-shop'   // furniture has its own stockOf
 import { ownedSights, sightName, fittedSight, fitSight, unfitSight } from '../shared/gun-fit'   // M81 s3a; M178 s2: fit / take off at the counter
 import { RANGE_GUNS } from '../shared/gunplay'
 import { yardRows, buyPart, slotName, YARD_SLOTS } from './courser-yard'
@@ -316,12 +316,12 @@ function GunShopPanel({ town, ledger, setLedger, onClose }: { town: string; ledg
               <div key={g.id} data-gun={g.id} className="flex items-center gap-3 rounded-[12px] px-3 py-2" style={{ background: 'rgba(255,250,235,.45)', boxShadow: `inset 0 0 0 1px ${H.rule}` }}>
                 <img src={`/open/icons/gun-${g.id}.svg`} alt="" width={36} height={36} />
                 <div className="min-w-0 flex-1">
-                  <div className="text-[15px] font-semibold" style={{ ...hearthDisplay, color: H.ink }}>{g.name[0] + g.name.slice(1).toLowerCase()}</div>
+                  <div className="text-[15px] font-semibold" style={{ ...hearthDisplay, color: H.ink }}>{shopName(g.name)}</div>
                   <div className="text-[12.5px]" style={{ color: H.inkSoft }}>{g.slot[0] + g.slot.slice(1).toLowerCase()} · {price.toLocaleString()} Marks</div>
                 </div>
                 <span data-buy={g.id} style={{ display: 'contents' }}><HearthButton small primary disabled={owned || short} onClick={() => {
                   const r = buyGun(getLoadout(), ledger, g.id)
-                  if (r.ok) { setLedger(r.ledger); setLoadout(r.loadout); const t = `${g.name[0] + g.name.slice(1).toLowerCase()} bought · it is in your Character tab`; setMsg(t); hudSay(t, 'item') } else setMsg(r.why ?? null)
+                  if (r.ok) { setLedger(r.ledger); setLoadout(r.loadout); const t = `${shopName(g.name)} bought · it is in your Character tab`; setMsg(t); hudSay(t, 'item') } else setMsg(r.why ?? null)
                 }}>{owned ? 'Yours' : short ? 'Not enough Marks' : 'Buy'}</HearthButton></span>
               </div>
             )

@@ -516,7 +516,12 @@ function CastFlash({ fx }: { fx: React.MutableRefObject<LiveFx[]> }) {
 /** The sights, shared with the page's held gun (shared/fp-gun.tsx). IN: `aiming` (right mouse here, the phone's aim button from the
  *  page) and `ads` (the gun's eased adsT past ADS_TIGHT: the tighter cone). OUT: when a round last left (ms, recoil + the mark's
  *  flare) and how far a charge has built (0..1, the Charred Rifle). */
-export interface SightLink { aiming: boolean; ads: boolean; firedAt: number; charge: number }
+/** M152 LIVE (the Twins in the open world): the hand of the last 'fired' event since n0 (a pair alternates L R L R; unset = a single gun) */
+const lastHand = (C: { events: { kind: string; hand?: 'left' | 'right' }[] }, n0: number): 'left' | 'right' | undefined => {
+  for (let i = C.events.length - 1; i >= n0; i--) { const e = C.events[i]; if (e.kind === 'fired') return e.hand }
+  return undefined
+}
+export interface SightLink { aiming: boolean; ads: boolean; firedAt: number; charge: number; hand?: 'left' | 'right' }   // M152 LIVE: hand = which Twin fired last (fp-gun kicks that one)
 
 export function CombatLayer({ T, locked, frozen, active, safe, onEvents, onHud, reviveKey, nodes = [], ownerOf, armed = true, gunId, reloadTick = 0, casts, onCast, eats, sight, channel, groundAt, mana, skin, spirits = false }: {
   /** M127 s1: the keeper's following spirits may help in a fight (the one switch: useSpiritFight, every keeper since 11-24) */
@@ -777,7 +782,7 @@ export function CombatLayer({ T, locked, frozen, active, safe, onEvents, onHud, 
     // ★ every shot SPEAKS (Alex 11-19: a breath / sizzle / discharge per gun, shared/gun-sound.ts); an empty pull sputters
     const shoot = () => {
       const wasReloading = C.keeper.reloading > 0, n0 = C.events.length
-      if (fire(C, camera.position, aim, !!sight?.current.ads)) { playShot(C.gun.id); if (sight) sight.current.firedAt = performance.now() }
+      if (fire(C, camera.position, aim, !!sight?.current.ads)) { playShot(C.gun.id); if (sight) { sight.current.firedAt = performance.now(); sight.current.hand = lastHand(C, n0) } }
       else if (C.keeper.ammo <= 0) playEmpty()
       if (!wasReloading && C.keeper.reloading > 0) playReload()   // the shot that emptied the clip (or the empty pull) started a reload
       sayDry(C, n0)
@@ -792,7 +797,7 @@ export function CombatLayer({ T, locked, frozen, active, safe, onEvents, onHud, 
         camera.getWorldDirection(aim)
         const n = stepTrigger(C, camera.position, aim, !!sight?.current.ads, down, dt)
         for (let i = 0; i < n; i++) playShot(C.gun.id, i * ((C.gun as { burstGap?: number }).burstGap ?? 0))   // a slow frame's rounds still sound apart
-        if (n && sight) { sight.current.firedAt = performance.now(); if (((C.gun as { burst?: number }).burst ?? 1) > 1) noteCycle(C.gun.fireCd) }
+        if (n && sight) { sight.current.firedAt = performance.now(); sight.current.hand = lastHand(C, n0); if (((C.gun as { burst?: number }).burst ?? 1) > 1) noteCycle(C.gun.fireCd) }
         if (dryPull) playEmpty()
         if (!wasReloading && C.keeper.reloading > 0) playReload()
         sayDry(C, n0)

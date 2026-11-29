@@ -25,7 +25,8 @@ for (const [id, [d, p]] of Object.entries(want)) ok(Math.abs(gun(id).damage - d)
 ok(BACKBONE_DAMAGE === 24, 'BACKBONE_DAMAGE 24')
 // M266 bake (meaning MOVED, Alex 11-28 18:04 Twins bench): 99 a shell (8 x 12.375) -> his 2 x 48.8 = 97.6 a shell AS FIRED (0.54 s), head 91.3 a pellet
 { const tf = firedGun(TWINS_GUN); ok(Math.abs(tf.damage - 48.8) < 1e-9 && Math.abs(tf.crit - 91.3) < 1e-9 && tf.pellets === 2 && Math.abs(tf.damage * tf.pellets - 97.6) < 1e-9, `Twins: 97.6 a shell as fired (${tf.pellets} x ${tf.damage}, head ${tf.crit})`) }
-ok(!RANGE_GUNS.some(g => g.id === 'grinder' || g.id === 'twins'), 'Grinder + Twins stay bench only')
+// M152 LIVE (meaning MOVED, 725f8624 + Alex 11-29 "Turn them on"): the Twins are on the range; the Grinder stays bench only
+ok(!RANGE_GUNS.some(g => g.id === 'grinder') && RANGE_GUNS.some(g => g.id === 'twins' && g === TWINS_GUN), 'Grinder stays bench only; the Twins are on the range')
 // (2) head = body x the one table: 1.5 most, 1.25 shotguns (a pellet), 2 precision rifles
 const mult: Record<string, number> = { repeater: 1.5, spitter: 1.5, backbone: 1.5, grinder: 1.5, roar: 1.25, twins: 1.25, lance: 2, 'charred-rifle': 2 }
 // M265: a head Alex set on the bench (Lance 209.9, Charred 133.7) is his word over the table; every other gun still follows it

@@ -10,7 +10,7 @@ const ok = (c: boolean, l: string) => { if (c) pass++; else fails.push(l) }
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-9
 
 // every gun on the range has a new-family model now
-for (const g of RANGE_GUNS) ok(g.id in V2_GUNS, `${g.id}: has a new-family model on the bench`)
+for (const g of RANGE_GUNS) ok(g.id in V2_GUNS || (g.id === 'twins' && g.id in BENCH_KITS), `${g.id}: has a new-family model on the bench (M152 LIVE: the Twins their pair kit)`)
 const IDS = Object.keys(V2_GUNS) as V2GunId[]
 for (const id of IDS) {
   const g = V2_GUNS[id]
@@ -49,7 +49,7 @@ for (const id of IDS) {
     p.shape === 'poly' && p.axis !== 'z' ? p.pts!.map(q => q[0]) : [p.o[2] - (p.shape !== 'plate' && p.shape !== 'disc' ? p.s[2] / 2 : 0), p.o[2] + (p.shape !== 'plate' && p.shape !== 'disc' ? p.s[2] / 2 : 0)])
   const ext = (m: Parameters<typeof zs>[0]) => { const z = zs(m); return [Math.min(...z), Math.max(...z)] }
   const ALL = Object.keys(BENCH_KITS) as BenchKitId[]
-  ok(ALL.length === 8 && BENCH_ONLY.includes('twins') && BENCH_ONLY.includes('grinder'), 'the bench holds 8 guns: the family, the Twins, the Grinder')
+  ok(ALL.length === 8 && !BENCH_ONLY.includes('twins') && BENCH_ONLY.includes('grinder'), 'the bench holds 8 guns: the family, the Twins, the Grinder (M152 LIVE: only the Grinder bench only)')
   for (const id of ALL) {
     const s = sightFor(id, null), base = builtModel(id, s), [f0, b0] = ext(base)
     const L = builtModel(id, s, { length: 1.2 }), [f1, b1] = ext(L)

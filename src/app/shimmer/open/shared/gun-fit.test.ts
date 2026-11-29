@@ -77,7 +77,8 @@ if (lensL.ok) {
 
 
 // ── M178: every gun's default sight is irons; the field persists; an old save keeps the sight it FITTED ──
-for (const g of RANGE_GUNS) {
+// M152 LIVE: not the Twins: the pair has no irons, it aims down its own barrels (M268's aim placement, fp-gun twinsModelAt)
+for (const g of RANGE_GUNS.filter(g => g.id !== 'twins')) {
   const m = modelOf(g)
   ok((m.optic === 'irons' || m.optic === 'irons-long') && !!m.post, `${g.id}: by default its model aims through irons with a front post`)
   ok(!!m.post && m.post[0] === m.eye && m.post[1] < m.sightZ - 0.15, `${g.id}: the post tip is ON the sight line, well ahead of the rear notch (a pistol's sight radius at least)`)

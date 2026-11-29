@@ -8,7 +8,12 @@ import type { Ledger } from '../trade'
 import { addOwnedSight, ownedSights, isKitGun, sightFits } from '../shared/gun-fit'
 import type { KitGunId, KitSightId } from '../shared/gun-kit'
 
-export const GUN_PRICES: Record<string, number> = { repeater: 400, spitter: 900, backbone: 1800, roar: 3200, lance: 4500 }
+// M152 LIVE (Alex 11-29: "City shops, above Lance"): the DB2 Twins, a sidearm, 5500 Marks, sold only in the city gun shops (CITY_GUNS)
+export const GUN_PRICES: Record<string, number> = { repeater: 400, spitter: 900, backbone: 1800, roar: 3200, lance: 4500, twins: 5500 }
+/** the guns only a CITY gun shop racks (the citadel, Rune Hold) */
+export const CITY_GUNS = ['twins']
+/** a gun's name as the shop shows it: first word capitalised, the rest lower case, a word with a digit kept as written (DB2 Twins) */
+export const shopName = (name: string) => name.split(' ').map((w, i) => /\d/.test(w) ? w : i === 0 ? w[0] + w.slice(1).toLowerCase() : w.toLowerCase()).join(' ').replace(/^(\S*\d\S*) (\S)/, (_, a, b) => `${a} ${b.toUpperCase()}`)
 /** the guns on the racks, in price order */
 export const SHOP_GUNS: RangeGun[] = RANGE_GUNS.filter(g => g.id in GUN_PRICES).sort((a, b) => GUN_PRICES[a.id] - GUN_PRICES[b.id])
 
@@ -46,11 +51,11 @@ export function buySigil(ledger: Ledger, inv: Inv): SigilBuy {
 export const SIGHT_PRICES: Record<string, number> = { lens: 300, hood: 450, ring: 450, scope2: 600, holo: 700, prism: 1200 }
 export interface SightStock { gun: KitGunId; sight: KitSightId }
 export interface ShopStock { guns: string[]; sights: SightStock[] }
-const ALL = Object.keys(GUN_PRICES)
+const ALL = Object.keys(GUN_PRICES).filter(id => !CITY_GUNS.includes(id)), CITY = [...ALL, ...CITY_GUNS]
 export const GUNSHOP_STOCK: Record<string, ShopStock> = {
-  'rune-hold':  { guns: ALL, sights: [{ gun: 'backbone', sight: 'lens' }, { gun: 'backbone', sight: 'holo' }] },
+  'rune-hold':  { guns: CITY, sights: [{ gun: 'backbone', sight: 'lens' }, { gun: 'backbone', sight: 'holo' }] },
   ashfeld:      { guns: ['repeater', 'spitter', 'backbone', 'roar'], sights: [{ gun: 'charred-rifle', sight: 'lens' }, { gun: 'backbone', sight: 'holo' }, { gun: 'backbone', sight: 'scope2' }] },
-  citadel:      { guns: ALL, sights: [{ gun: 'backbone', sight: 'ring' }, { gun: 'charred-rifle', sight: 'hood' }, { gun: 'backbone', sight: 'prism' }] },
+  citadel:      { guns: CITY, sights: [{ gun: 'backbone', sight: 'ring' }, { gun: 'charred-rifle', sight: 'hood' }, { gun: 'backbone', sight: 'prism' }] },
   veradyn:      { guns: ['repeater', 'spitter', 'backbone', 'lance'], sights: [{ gun: 'backbone', sight: 'lens' }, { gun: 'charred-rifle', sight: 'lens' }, { gun: 'charred-rifle', sight: 'scope2' }] },
   'gale-haven': { guns: ['repeater', 'backbone', 'roar', 'lance'], sights: [{ gun: 'backbone', sight: 'ring' }, { gun: 'lance', sight: 'prism' }, { gun: 'lance', sight: 'holo' }] },
 }

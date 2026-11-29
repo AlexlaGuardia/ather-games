@@ -3,7 +3,7 @@
 // and turn (yaw about y, pitch about x, roll about z, radians), about its own grip. All zero = the pair as drawn before (the right gun
 // at the grip, the left TWINS.gap to its left), so nothing moves until a slider does. Saved to this browser (TWINS_PLACE_KEY, a device
 // key: keeper-local.test DEVICE_KEYS) and copied with "Copy values"; Jin bakes the numbers on Alex's word (TWINS_PLACE_BAKED). PURE.
-// ⚠ The Twins are BENCH ONLY (gun-bench BENCH_ONLY_GUNS): nothing in the open world draws them yet. Whatever draws the pair (the bench
+// M152 LIVE (Alex 11-29): the Twins are on the range; fp-gun twinsModelAt draws them with TWINS_PLACE_BAKED. Whatever draws the pair (the bench
 //   today, the two-gun rig when the Twins go live) composes it through placeTwins, so it reads the same numbers.
 import type { Part } from './gun-kit'
 import type { BuiltModel } from './gun-build'

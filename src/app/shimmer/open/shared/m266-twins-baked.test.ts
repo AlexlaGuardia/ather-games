@@ -29,8 +29,8 @@ ok(BUILD_DIALS.every(d => bakedBuild('twins')[d.k] === A.BUILD[d.k]) && Object.k
 // (4) placement: hip + aim, both twins (dial grey = equal to baked)
 ok((['left', 'right'] as const).every(s => TWIN_DIALS.every(d => TWINS_PLACE_BAKED[s][d.k] === A.TWINS_PLACE[s][d.k] && TWINS_PLACE_BAKED.aim[s][d.k] === A.TWINS_PLACE.aim[s][d.k])), 'TWINS_PLACE: left, right, aim.left, aim.right = Alex\'s')
 ok(JSON.stringify(cleanTwinsPlace(null)) === JSON.stringify(TWINS_PLACE_BAKED), 'nothing saved = baked')
-// (5) still bench only
-ok(BENCH_ONLY_GUNS.has('twins') && !RANGE_GUNS.some(g => g.id === 'twins'), 'the Twins stay bench only')
+// (5) M152 LIVE (meaning MOVED, 725f8624 + Alex 11-29 "Turn them on"): no longer bench only; the range row IS the baked row
+ok(!BENCH_ONLY_GUNS.has('twins') && RANGE_GUNS.find(g => g.id === 'twins') === TWINS_GUN && Math.abs(firedGun(RANGE_GUNS.find(g => g.id === 'twins')!).damage - 48.8) < 1e-9, 'the Twins are live: the range row = the baked row (48.8 a pellet as fired)')
 
 console.log(`m266-twins-baked: ${pass} pass, ${fails.length} fail`)
 if (fails.length) { for (const f of fails) console.log('  FAIL', f); process.exit(1) }

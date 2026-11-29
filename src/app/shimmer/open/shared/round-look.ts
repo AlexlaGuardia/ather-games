@@ -16,6 +16,7 @@ export const ROUND_LOOK: Record<string, RoundLook> = {
   roar: { w: 0.02, len: 0.45 },
   lance: { w: 0.011, len: 2.0 },
   'charred-rifle': { w: 0.03, len: 2.2 },
+  twins: { w: 0.02, len: 0.5 },   // M152 LIVE (Alex 11-29): sawn-off pellets, the Roar's needle a touch longer (Jin's look call)
 }
 export const roundLook = (gun: string | undefined): RoundLook => (gun && ROUND_LOOK[gun]) || ROUND_LOOK.repeater
 /** the streak does not start until the round is this far past where it left (the muzzle, not the eye's cheek) */

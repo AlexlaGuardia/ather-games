@@ -472,7 +472,7 @@ function packSlot(c: Combat, h: Hollow): { x: number; z: number; far: number } |
 
 /** BETA M151 (Alex 11-25): `hold` = the single-round guns that keep firing while held (their own
  *  fireCd, as the Backbone does since M148), `shell` = a breacher's pellets + shove. Build-time; only tests and the sim turn it on. */
-export const M151: { hold: readonly string[]; shell: boolean } = { hold: ['repeater', 'roar', 'lance', 'charred-rifle'], shell: true }
+export const M151: { hold: readonly string[]; shell: boolean } = { hold: ['repeater', 'roar', 'lance', 'charred-rifle', 'twins'], shell: true }   // M152 LIVE (Alex 11-29): the Twins fire held, L R L R
 /** guns driven by stepTrigger every frame (hold = keeps firing); the rest fire once a pull (auto guns: every frame held) */
 export const heldGun = (g: { id: string; burst?: number; charge?: number }) => (g.burst ?? 1) > 1 || (!g.charge && M151.hold.includes(g.id))
 /** M151: a pellet's hit shoves a body along its flight, never into anything solid, over the border, or in a committed lunge; a pooled crawler gives less. */

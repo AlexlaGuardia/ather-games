@@ -3,7 +3,7 @@ import { RANGE_GUNS, type RangeGun } from '../shared/gunplay'
 import { newLoadout, slotOfGun } from '../shared/loadout'
 import { NEW_LEDGER, type Ledger } from '../trade'
 import { give, countOf, newInv, SLOTS } from '../shared/inventory'
-import { buyGun, buySigil, GUN_PRICES, SIGIL_PRICE, buySight, stockOf, shopGunsOf, SIGHT_PRICES, GUNSHOP_STOCK, DEFAULT_STOCK } from './gun-shop'
+import { buyGun, buySigil, shopName, GUN_PRICES, SIGIL_PRICE, buySight, stockOf, shopGunsOf, SIGHT_PRICES, GUNSHOP_STOCK, DEFAULT_STOCK } from './gun-shop'
 import { ownedSights } from '../shared/gun-fit'
 
 let pass = 0, fail = 0
@@ -91,6 +91,19 @@ ok(bs2.ok && bs2.loadout.secondary === 'repeater', 'an empty secondary gets the 
   ok(!buySight(withBB, L, 'rune-hold', 'backbone', 'hood').ok, "a free sight is never sold (the Backbone's hood)")
   const cit = buySight(withBB, L, 'citadel', 'backbone', 'ring')
   ok(cit.ok && ownedSights(cit.loadout, 'backbone').includes('ring'), "the Citadel sells the Charred Rifle's ring for the Backbone")
+}
+
+// M152 LIVE (Alex 11-29: "City shops, above Lance"): the DB2 Twins at 5500 Marks, racked only in the citadel + Rune Hold, a sidearm
+{
+  ok(GUN_PRICES.twins === 5500 && GUN_PRICES.twins > GUN_PRICES.lance, 'Twins: 5500 Marks, above the Lance')
+  ok(['citadel', 'rune-hold'].every(t => shopGunsOf(t).some(g => g.id === 'twins')), 'the citadel + Rune Hold rack the Twins')
+  ok(['ashfeld', 'veradyn', 'gale-haven', 'nowhere'].every(t => !shopGunsOf(t).some(g => g.id === 'twins')) && !DEFAULT_STOCK.guns.includes('twins'), 'no other gun shop racks them')
+  ok(shopGunsOf('citadel').at(-1)?.id === 'twins', 'the dearest gun on the citadel rack (price order)')
+  const t = buyGun(base, rich(6000), 'twins')
+  ok(t.ok && t.ledger.marks === 500 && t.loadout.guns.includes('twins') && slotOf('twins') === 'secondary', 'bought: Marks down 5500, owned, a secondary-slot sidearm')
+  ok(t.loadout.secondary === 'repeater', 'the starter Repeater keeps the secondary until the keeper equips the Twins')
+  ok(!buyGun(base, rich(5499), 'twins').ok, 'short Marks: refused')
+  ok(shopName('DB2 TWINS') === 'DB2 Twins' && shopName('CHARRED RIFLE') === 'Charred rifle' && shopName('LANCE') === 'Lance', 'shop names: DB2 Twins, Charred rifle, Lance')
 }
 
 console.log(`gun-shop: ${pass} pass, ${fail} fail`)

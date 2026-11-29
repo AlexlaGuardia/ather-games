@@ -1,6 +1,9 @@
 // shared/fp-gun.tsx + sight-marks.ts: aiming puts EVERY gun's sight line dead on the camera axis (so the etched mark sits at screen
 // centre with no HUD crosshair), and the etching lights only while mana runs through a drawn gun (canon: never a free light).
 //   npx tsx src/app/shimmer/open/shared/fp-gun.test.ts
+import { twinsModelAt } from './fp-gun'
+import { RIGHT_PARTS, placeTwins, twinsAt, TWINS_PLACE_BAKED } from './twins-place'
+import { builtModel, bakedBuild } from './gun-build'
 import { modelOf, sightOf, adsPos, VM, defaultsFor, selectGunTune, GUN_DEFAULTS, GUN_TUNE_KEYS } from './fp-gun'
 import { readFileSync } from 'node:fs'
 import { opticOf } from './optics'
@@ -56,5 +59,14 @@ ok(Object.values(TINTS).every(t => /^#[0-9a-f]{6}$/i.test(t.hex)), 'every tint i
   selectGunTune('twins'); ok(GUN_TUNE_KEYS.every(k => VM[k] === tw[k]), 'the Twins: in hand, the live numbers are his')
   ok(GUN_TUNE_KEYS.every(k => defaultsFor('breacher')[k] === GUN_DEFAULTS[k]), 'an untuned gun stays on the base') }
 
+// M152 LIVE (Alex 11-29): the open world draws the Twins as the bench does: the pair kit (two guns: buildModel splits at RIGHT_PARTS),
+// placed by TWINS_PLACE_BAKED, the aim offsets one cached model per 1/20 ADS step
+{
+  const tw = RANGE_GUNS.find(g => g.id === 'twins')!, m0 = twinsModelAt(0), m1 = twinsModelAt(1)
+  ok(!!tw && modelOf(tw) === m0, 'the Twins in hand (hip) = the baked pair model')
+  ok(!!m0.merge && m0.parts.length > RIGHT_PARTS && !!tw.pair, 'the pair model splits into two guns (merge, parts past RIGHT_PARTS, a pair row)')
+  ok(m1 !== m0 && twinsModelAt(1) === m1 && JSON.stringify(m1.parts) !== JSON.stringify(m0.parts), 'aimed: the M268 aim placement moves the guns (cached a step)')
+  ok(JSON.stringify(m0.parts) === JSON.stringify(placeTwins(builtModel('twins', null, bakedBuild('twins')), twinsAt(TWINS_PLACE_BAKED, 0), bakedBuild('twins').scale * bakedBuild('twins').width).parts), 'hip = the bench composition (placeTwins on the baked build)')
+}
 console.log(`fp-gun: ${pass} pass, ${fail} fail`)
 if (fail) process.exit(1)

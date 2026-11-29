@@ -124,7 +124,7 @@ export default function GunTuner() {
   }, [])
   // M150 s5: every bench gun has a kit (the family, the bench-only M9 Grinder, the Twins pair); a bench-only gun always shows its new model
   const kit = isBenchKit(gunId) ? BENCH_KITS[gunId] : null, kitSight = kit ? sightFor(kit.id, pick) : null
-  const v2 = fresh || BENCH_ONLY_GUNS.has(gunId) ? kit : null, sight = v2 ? kitSight : null
+  const v2 = fresh || BENCH_ONLY_GUNS.has(gunId) || gunId === 'twins' ? kit : null, sight = v2 ? kitSight : null   // M152 LIVE: the Twins keep their placement preview
   // M150 s4: the new model's BUILD dials (gun-build.ts), this browser's, loaded after mount (no localStorage on the server)
   const [builds, setBuilds] = useState<Partial<Record<BenchKitId, GunBuild>>>({})
   useEffect(() => { setBuilds(loadBuilds()) }, [])

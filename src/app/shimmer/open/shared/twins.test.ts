@@ -90,11 +90,13 @@ ok(ttk('twins', 2, 100, 20) < ttk('roar', 2, 100, 20), 'point blank the Twins ki
 { const a = ttk('twins', 8, SHAMBLER.hp, 20), b = ttk('repeater', 8, SHAMBLER.hp, 20); ok(a > 3 * b, `at 8 m they are far slower than the starter on a shambler (${a.toFixed(2)} vs ${b.toFixed(2)} s)`) }
 // (5) the 6% rule as carried (Repeater + Twins), and the sim puts the rack back
 const pair = newcomerPair(100)
-// M266 bake (band MOVED for Alex): on his values the pair breaks the 6% rule in the sim (champion deaths below). The Twins are BENCH ONLY, so the
-// rule now GATES wiring them: they may not join the live rack (RANGE_GUNS / M151.hold) while the pair breaks it. The pack bar stands.
-console.log(`twins: 6% rule as carried (Repeater + Twins): ${pair.champ.died}/100 champion deaths, pack ${pair.pack.died}`)
-ok((pair.champ.died <= 6 || (!RANGE_GUNS.some(g => g.id === 'twins') && !M151.hold.includes('twins'))) && pair.pack.died === 0, `6% rule: ${pair.champ.died}/100 champion deaths with the Twins as the sidearm, and they are wired`)
-ok(!RANGE_GUNS.some(g => g.id === 'twins') && !M151.hold.includes('twins'), 'the game rack is untouched after the sim (the Twins are not wired)')
+// M266 bake: on his values the pair breaks the 6% rule in the sim (champion deaths below). M152 LIVE (meaning MOVED, Alex 11-29 "Turn them
+// on"): the 6% rule is RETIRED for the champion (725f8624, Alex 11-28: difficult on purpose), so it no longer gates wiring them; the champion
+// deaths are printed, not gated. The PACK bar stands (a newcomer with the pair never dies to a pack).
+console.log(`twins: 6% rule as carried (Repeater + Twins): ${pair.champ.died}/100 champion deaths (not gated since 725f8624), pack ${pair.pack.died}`)
+ok(pair.pack.died === 0, `pack: ${pair.pack.died}/60 deaths with the Twins as the sidearm`)
+// M152 LIVE: the Twins ARE on the live rack (their pre-rhythm row, once) and fire held; the sim's as-fired swap is put back
+ok(RANGE_GUNS.filter(g => g.id === 'twins').length === 1 && RANGE_GUNS.find(g => g.id === 'twins') === TWINS_GUN && M151.hold.filter(x => x === 'twins').length === 1, 'the Twins are wired (RANGE_GUNS row + M151.hold) and the sim puts the rack back')
 ok(withTwins(() => RANGE_GUNS.some(g => g.id === 'twins')), 'withTwins racks them for the sim only')
 
 console.log(`twins: ${pass}/${fails.length}`); for (const f of fails) console.log('  FAIL', f)

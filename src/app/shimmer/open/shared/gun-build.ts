@@ -74,8 +74,8 @@ export const BENCH_KITS: Record<BenchKitId, BenchKit> = {
   grinder: fam(GRINDER_KIT, -0.161, 0.15), twins: twinsKit(),
 }
 export const isBenchKit = (id: string): id is BenchKitId => id in BENCH_KITS
-/** the guns that live ONLY on the bench (no player holds them) */
-export const BENCH_ONLY: BenchKitId[] = ['grinder', 'twins']
+/** the guns that live ONLY on the bench (no player holds them). M152 LIVE (Alex 11-29): the Twins left it (sold in the city gun shops) */
+export const BENCH_ONLY: BenchKitId[] = ['grinder']
 
 /** does this gun take a sigil core at all (the Prototype does not) */
 export const hasSocket = (id: BenchKitId) => BENCH_KITS[id].core.size > 0

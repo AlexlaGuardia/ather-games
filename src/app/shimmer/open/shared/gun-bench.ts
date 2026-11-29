@@ -4,7 +4,6 @@
 // speed, charge, clip, reload), saved per gun to this browser and copied with "Copy values". ⚠ BENCH ONLY: the game never reads these
 // stats (the tuner's Fire preview and its read-out do); a number goes live when Jin bakes it into gunplay.ts on Alex's word.
 import { RANGE_GUNS, BACKBONE_DAMAGE, M177_SPEED, headOf, m265Bake, type RangeGun } from './gunplay'
-import { TWINS_GUN } from './twins-sim'
 
 /** M9 GRINDER (canon game/weapons.md › Models, Magii 842ef49, Alex 11-27: "a third full auto long gun with a slower fire rate but higher
  *  damage per bullet"): a full-auto longbarrel. BENCH ONLY (no player holds it until Alex says). Numbers = build (Jin), Alex tunes:
@@ -22,9 +21,9 @@ export const GRINDER_GUN: RangeGun = m265Bake({
   converge: 40, headR: 0.08, trailR: 0.065, hipMove: 0.76, adsMove: 0.46,
   burst: 1, burstGap: 0, pellets: 1, shove: 0.08, color: '#8a7650',
 })
-/** every gun on the bench: the range's, then the bench-only Twins (M152) and Grinder */
-export const BENCH_GUNS: RangeGun[] = [...RANGE_GUNS, TWINS_GUN, GRINDER_GUN]
-export const BENCH_ONLY_GUNS = new Set(['twins', 'grinder'])
+/** every gun on the bench: the range's (the Twins among them since M152 LIVE, Alex 11-29), then the bench-only Grinder */
+export const BENCH_GUNS: RangeGun[] = [...RANGE_GUNS, GRINDER_GUN]
+export const BENCH_ONLY_GUNS = new Set(['grinder'])
 /** the Backbone's damage, for the read-out's "x the Backbone" */
 export const benchVsBackbone = (g: RangeGun) => g.damage / BACKBONE_DAMAGE
 
