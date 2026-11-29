@@ -35,7 +35,7 @@ export const MANAMAL_MODELS: Partial<Record<ManamalModelId, ManamalModelSpec>> =
   // over a face block, a stalk body on two round feet. walk = a waddle 1:1 at 0.35 m/s, run = little hops, 1.1. The glb carries a
   // SIXTH clip `dance` (outside MANAMAL_CLIPS, played by name) for the workroom idler on each potion craft (sporeling-metrics.json)
   sporeling: { url: '/open/manamals/sporeling-rigged.glb', icon: '/open/manamals/sporeling-icon.png', h: 0.3, walkV: 0.35, runV: 1.1, emissive: '#ffd08a', emissiveI: 0.06 },
-  stillwyrm: { url:'/open/manamals/stillwyrm-rigged.glb', icon: '/open/manamals/stillwyrm-icon.png', h: 1.6, walkV: 1.0, runV: 2.2, emissive: '#bfe8e0', emissiveI: 0.08 },
+  stillwyrm: { url: '/open/manamals/stillwyrm-rigged.glb', icon: '/open/manamals/stillwyrm-icon.png', h: 1.6, walkV: 1.0, runV: 2.2, emissive: '#bfe8e0', emissiveI: 0.08 },
 }
 export const manamalModel = (id: ManamalModelId): ManamalModelSpec | null => MANAMAL_MODELS[id] ?? null
 
