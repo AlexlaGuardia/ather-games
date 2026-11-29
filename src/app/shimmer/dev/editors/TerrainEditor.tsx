@@ -124,7 +124,7 @@ export default function TerrainEditor() {
   // read ?map= after mount (reading window in the state initialiser made the server render the Wilds and the client the Glade:
   // a hydration error, caught by builder-glade-check)
   const [map, setMap] = useState<BuilderMap | null>(null)
-  useEffect(() => { try { const q = new URLSearchParams(window.location.search).get('map'); setMap(isBuilderMap(q) ? q : 'wilds')   // M272 s1b: every builder map opens from its link (the Green's was falling back to the Wilds) } catch { setMap('wilds') } }, [])
+  useEffect(() => { try { const q = new URLSearchParams(window.location.search).get('map'); setMap(isBuilderMap(q) ? q : 'wilds') } catch { setMap('wilds') } }, [])   // M272 s1b: every builder map opens from its link (the Green's was falling back to the Wilds)
   const pick = (m: BuilderMap) => {
     setMap(m)
     try { const u = new URL(window.location.href); u.searchParams.set('map', m); window.history.replaceState(null, '', u) } catch { /* */ }
