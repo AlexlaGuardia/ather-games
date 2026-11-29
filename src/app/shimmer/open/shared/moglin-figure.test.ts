@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from 'fs'
 import { createHash } from 'crypto'
 import { MOGLIN_LOOKS, MOGLIN_LOOK_CALLS, LOOK_COLOR, moglinFigure, moglinLook, holdPose } from './moglin-figure'
 import { MOGLIN_ACTIONS, MOGLIN_HEIGHT, FUR_TONES, MOGLIN_BUILD, furOf, moglinPose, moglinBlink } from './moglin-model'
+import { moglinParts, moglinMerged, MOGLIN_JOINTS, MOGLIN_MERGED_CALLS } from './moglin-parts'
 import { gladeFolk, GLADE_ID } from '../ather/moonwell-glade'
 import { SETTLERS } from '../ather/first-settlement'
 let n = 0
@@ -19,7 +20,23 @@ ok(createHash('sha1').update(JSON.stringify(poses, (_, v) => (typeof v === 'numb
 ok(moglinBlink(0.1, 0) === 0.12 && moglinBlink(0.13, 0) === 1 && moglinBlink(3.75, 0) === 0.12, 'the blink')
 ok(MOGLIN_BUILD === 'chibi' && Math.abs(MOGLIN_HEIGHT.chibi - 0.9092) < 1e-9, 'its height (the talk camera + bubble)')
 ok(['gloview:a', 'm70:b', 'moonwell:fennel', 'moonwell:mallow', 'x1'].map(i => furOf(i).id).join() === 'clay,honey,clay,clay,fawn' && FUR_TONES.length === 5, 'its coat')
-{ const src = readFileSync('src/app/shimmer/open/shared/moglin-model.tsx', 'utf8'), i = src.indexOf('  const fur = <meshStandardMaterial'); ok(i > 0 && createHash('sha1').update(src.slice(i)).digest('hex') === 'd063cab986e8a44331b98fa345e14919cdb5d3ac', 'the plain Moglin is drawn as before (re-pin only when its look is MEANT to change)') }
+// M293 s2 (meaning moved): the plain Moglin's ~35 meshes became DATA (moglin-parts.ts) merged into 3 skinned meshes. The pin is
+// now on the merged geometry itself (re-pin only when its look is MEANT to change); the JSX keeps only the rig + garb.
+{
+  const tone = FUR_TONES[0], parts = moglinParts('chibi', tone), g = moglinMerged('chibi', tone)
+  ok(parts.length === 35, `the plain Moglin's 35 parts (${parts.length})`)
+  ok(g === moglinMerged('chibi', tone), 'merged once per build + coat')
+  const r = (v: number) => Math.round(v * 1e5) / 1e5, dump = (k: keyof typeof g) => Object.entries(g[k].attributes).map(([n, a]) => n + [...a.array].map(r).join()).join('|') + [...g[k].index!.array].join()
+  const pin = createHash('sha1').update(dump('std') + dump('unlit') + dump('blush')).digest('hex')
+  ok(pin === '82d6ccc0974de2436720cb7bbb4caa0bd68fd33e', `the plain Moglin is drawn as before (merged geometry pin ${pin})`)
+  const cols = new Set<string>(); for (const k of ['std', 'unlit', 'blush'] as const) { const a = g[k].attributes.color; for (let q = 0; q < a.count; q++) cols.add(new THREE.Color(a.getX(q), a.getY(q), a.getZ(q)).getHexString()) }
+  for (const hex of [tone.fur, tone.light, '#1d1410', '#e98282', '#ee9a92', '#f0a3a0', '#3a2a20', '#7a2e2a', '#ffffff']) ok(cols.has(hex.slice(1)), `colour ${hex} kept`)
+  const si = g.std.attributes.skinIndex, seen = new Set<number>(); for (const k of ['std', 'unlit', 'blush'] as const) { const a = g[k].attributes.skinIndex; for (let q = 0; q < a.count; q++) seen.add(a.getX(q)) }
+  ok(si.count === g.std.attributes.position.count && [...seen].every(x => x < MOGLIN_JOINTS.length) && seen.size === MOGLIN_JOINTS.length, 'every vertex rides one of the 9 joints, every joint carries some')
+  const ro = new Set([...g.std.attributes.rough.array].map(r)); ok(ro.has(0.95) && ro.has(0.2) && ro.has(0.5) && ro.has(0.9) && ro.size === 4, 'lit parts keep their own roughness')
+  const src = readFileSync('src/app/shimmer/open/shared/moglin-model.tsx', 'utf8')
+  ok((src.match(/<mesh /g) ?? []).length === 10 && MOGLIN_MERGED_CALLS === 3, 'the model draws the merged body + only its garb as meshes (3 calls a plain Moglin)')
+}
 { const A = 'src/app/shimmer/open/ather', users = readdirSync(A).filter(f => f.endsWith('.tsx') && /NamedMoglin|MoglinLookModel/.test(readFileSync(`${A}/${f}`, 'utf8'))); ok(users.sort().join() === 'fennel.tsx,glade-cluster-view.tsx,moglin-card-view.tsx', `looks are asked for in the Glade, the card and Fennel at the Rinnshop only (${users})`) }
 // ── the figures ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 ok(MOGLIN_LOOK_CALLS < 35, 'fewer draw calls than the plain chibi')

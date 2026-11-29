@@ -11,10 +11,11 @@
 //
 // ⚠ PLACEHOLDER CRAFT, FOR A LOOK DECISION (Alex's): two builds on one rig (plush = the ref's proportions; chibi = a
 // bigger head that reads at Wilds distance). The fur tones are the brief's own list. Nothing here is wired to the game.
-import { useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useNpcFace } from './use-npc-face'   // M229 s1: turns to the keeper in a talk
 import * as THREE from 'three'
+import { BUILD, moglinMerged, moglinMats, moglinSphere } from './moglin-parts'   // M293 s2: the body is 3 merged skinned meshes
 
 export type MoglinBuild = 'plush' | 'chibi'
 export type MoglinAction = 'idle' | 'waddle' | 'work' | 'wave' | 'shy'
@@ -42,13 +43,6 @@ export const FUR_TONES: readonly { id: string; label: string; fur: string; light
 export const MOGLIN_BUILD: MoglinBuild = 'chibi'
 export const furOf = (id: string) => FUR_TONES[[...id].reduce((a, c) => (Math.imul(a, 31) + c.charCodeAt(0)) >>> 0, 2166136261) % FUR_TONES.length]
 
-/** Proportions per build (metres; a Moglin is ~0.91 m, the keeper ~1.8). */
-const BUILD = {
-  plush: { hip: 0.17, torsoY: 0.33, torsoR: 0.2, headPivot: 0.52, headR: 0.2, earS: 1, legL: 0.12, armL: 0.13, s: 1 },
-  chibi: { hip: 0.13, torsoY: 0.26, torsoR: 0.16, headPivot: 0.41, headR: 0.26, earS: 1.15, legL: 0.08, armL: 0.1, s: 1 },
-} as const
-
-const PINK = '#f0a3a0', EAR_IN = '#ee9a92', EYE = '#1d1410', NOSE = '#e98282', WHISKER = '#3a2a20'
 const TAU = Math.PI * 2
 
 /** The rig's pose at time t (pure): shared with the named Moglins (moglin-look-model.tsx). */
@@ -107,27 +101,33 @@ export function MoglinModel({ build = MOGLIN_BUILD, action = 'idle', garb = 'non
     if (legR.current) legR.current.rotation.x = lR
     if (eyes.current) eyes.current.scale.y = moglinBlink(t, seed)
   })
-  const fur = <meshStandardMaterial color={tone.fur} roughness={0.95} />
-  const light = <meshStandardMaterial color={tone.light} roughness={0.95} />
+  // M293 s2: the body is drawn by 3 skinned meshes (lit / unlit / blush, moglin-parts.ts) whose skeleton IS this rig's joint
+  // groups: one draw call each instead of ~35 meshes. The skeleton is per Moglin (its bone texture); geometry + materials shared.
+  const root = useRef<THREE.Group>(null)
+  useLayoutEffect(() => {
+    const r = root.current, bones = [body, legL, legR, armL, armR, head, earL, earR, eyes].map(b => b.current)
+    if (!r || bones.some(b => !b)) return
+    const skel = new THREE.Skeleton(bones as unknown as THREE.Bone[], bones.map(() => new THREE.Matrix4()))
+    const geo = moglinMerged(build, tone), mat = moglinMats(), sphere = moglinSphere(build)
+    const meshes = (['std', 'unlit', 'blush'] as const).map(k => {
+      const m = new THREE.SkinnedMesh(geo[k], mat[k])
+      m.bind(skel, new THREE.Matrix4()); m.boundingSphere = sphere; m.castShadow = k === 'std'
+      m.userData.moglinPart = k
+      return m
+    })
+    r.add(...meshes)
+    return () => { r.remove(...meshes); skel.dispose() }
+  }, [build, tone])
   const H = B.headR
   return (
     <group ref={face.turn}>
+      <group ref={root} />
       <group ref={body}>
-        {/* legs: pivots at the hips, stubby, with paw-feet */}
-        {([-1, 1] as const).map(sd => (
-          <group key={sd} ref={sd < 0 ? legL : legR} position={[sd * B.torsoR * 0.5, B.hip, 0]}>
-            <mesh position={[0, -B.legL / 2, 0]} castShadow><capsuleGeometry args={[B.torsoR * 0.36, B.legL, 4, 10]} />{fur}</mesh>
-            <mesh position={[0, -B.hip + 0.025, 0.03]} scale={[1, 0.5, 1.3]} castShadow><sphereGeometry args={[B.torsoR * 0.38, 12, 8]} />{light}</mesh>
-          </group>
-        ))}
-        {/* the body: a soft pear, a cream belly */}
-        <mesh position={[0, B.torsoY, 0]} scale={[1, 1.12, 0.92]} castShadow><sphereGeometry args={[B.torsoR, 18, 14]} />{fur}</mesh>
-        <mesh position={[0, B.torsoY - 0.02, B.torsoR * 0.42]} scale={[0.78, 0.92, 0.6]}><sphereGeometry args={[B.torsoR, 16, 12]} />{light}</mesh>
-        {/* arms: pivots at the shoulders, short, paws at the ends */}
+        {/* legs: pivots at the hips (their paws are in the merged body) */}
+        {([-1, 1] as const).map(sd => <group key={sd} ref={sd < 0 ? legL : legR} position={[sd * B.torsoR * 0.5, B.hip, 0]} />)}
+        {/* arms: pivots at the shoulders; the staff + vial ride the right paw */}
         {([-1, 1] as const).map(sd => (
           <group key={sd} ref={sd < 0 ? armL : armR} position={[sd * B.torsoR * 0.82, B.torsoY + B.torsoR * 0.55, 0.02]}>
-            <mesh position={[0, -B.armL / 2, 0]} castShadow><capsuleGeometry args={[B.torsoR * 0.27, B.armL, 4, 10]} />{fur}</mesh>
-            <mesh position={[0, -B.armL - 0.02, 0]}><sphereGeometry args={[B.torsoR * 0.3, 10, 8]} />{fur}</mesh>
             {garb === 'satchel' && sd > 0 && <mesh position={[0, -B.armL - 0.02, 0.02]} rotation={[0.25, 0, 0]}><cylinderGeometry args={[0.018, 0.022, 0.95, 6]} /><meshStandardMaterial color="#6b4a2e" roughness={0.9} /></mesh>}
             {garb === 'scarf' && sd > 0 && <mesh position={[0, -B.armL - 0.06, 0.03]}><cylinderGeometry args={[0.022, 0.026, 0.07, 8]} /><meshStandardMaterial color="#8fd0ea" emissive="#3a8fb0" emissiveIntensity={0.6} roughness={0.3} /></mesh>}
           </group>
@@ -152,43 +152,11 @@ export function MoglinModel({ build = MOGLIN_BUILD, action = 'idle', garb = 'non
             <mesh position={[-B.torsoR * 0.8, B.torsoY - B.torsoR * 0.55, B.torsoR * 0.5]} rotation={[0.2, 0.5, 0.15]}><boxGeometry args={[0.022, 0.16, 0.03]} /><meshStandardMaterial color="#c8964a" /></mesh>
           </>
         )}
-        {/* the head: a pivot at the neck */}
+        {/* the head: a pivot at the neck; the face, eyes and ears are joints of their own */}
         <group ref={head} position={[0, B.headPivot, 0]}>
           <group position={[0, H * 0.92, 0]}>
-            <mesh castShadow scale={[1.08, 1, 0.95]}><sphereGeometry args={[H, 22, 18]} />{fur}</mesh>
-            {/* the cream face mask + muzzle */}
-            <mesh position={[0, -H * 0.22, H * 0.5]} scale={[1.05, 0.72, 0.62]}><sphereGeometry args={[H * 0.78, 18, 14]} />{light}</mesh>
-            <mesh position={[-H * 0.36, H * 0.12, H * 0.66]} scale={[1, 0.85, 0.5]}><sphereGeometry args={[H * 0.27, 12, 10]} />{light}</mesh>
-            <mesh position={[H * 0.36, H * 0.12, H * 0.66]} scale={[1, 0.85, 0.5]}><sphereGeometry args={[H * 0.27, 12, 10]} />{light}</mesh>
-            {/* eyes: big, round, dark, a glint (blink scales the group) */}
-            <group ref={eyes} position={[0, H * 0.1, 0]}>
-              {([-1, 1] as const).map(sd => (
-                <group key={sd} position={[sd * H * 0.37, 0, H * 0.83]}>
-                  <mesh scale={[1, 1.05, 0.6]}><sphereGeometry args={[H * 0.2, 14, 12]} /><meshStandardMaterial color={EYE} roughness={0.2} /></mesh>
-                  <mesh position={[H * 0.06, H * 0.08, H * 0.1]}><sphereGeometry args={[H * 0.055, 8, 6]} /><meshBasicMaterial color="#ffffff" /></mesh>
-                </group>
-              ))}
-            </group>
-            {/* nose, smile, blush */}
-            <mesh position={[0, -H * 0.12, H * 0.98]} scale={[1.35, 0.95, 0.9]}><sphereGeometry args={[H * 0.1, 10, 8]} /><meshStandardMaterial color={NOSE} roughness={0.5} /></mesh>
-            <mesh position={[0, -H * 0.3, H * 0.9]} rotation={[0.25, 0, Math.PI]}><torusGeometry args={[H * 0.13, H * 0.018, 6, 12, Math.PI]} /><meshBasicMaterial color="#7a2e2a" /></mesh>
-            {([-1, 1] as const).map(sd => <mesh key={sd} position={[sd * H * 0.6, -H * 0.15, H * 0.72]} rotation={[0, sd * 0.7, 0]} scale={[1, 0.75, 0.25]}><sphereGeometry args={[H * 0.16, 10, 8]} /><meshBasicMaterial color={PINK} transparent opacity={0.55} /></mesh>)}
-            {/* whiskers: three a side, fine */}
-            {([-1, 1] as const).flatMap(sd => [0, 1, 2].map(k => (
-              <mesh key={`${sd}${k}`} position={[sd * H * 0.62, -H * (0.18 + k * 0.07), H * 0.82]} rotation={[0, sd * 0.35, sd * (Math.PI / 2 - 0.12 + k * 0.12)]}>
-                <cylinderGeometry args={[0.0018, 0.0018, H * 0.75, 3]} /><meshBasicMaterial color={WHISKER} />
-              </mesh>
-            )))}
-            {/* ears: large, rounded-pointed, out and up, pink inside; they droop when shy */}
-            {([-1, 1] as const).map(sd => (
-              <group key={sd} ref={sd < 0 ? earL : earR} position={[sd * H * 0.62, H * 0.55, -H * 0.05]} rotation={[0, 0, -sd * 0.78]}>
-                {/* canon: ROUNDED ears; the ref's are broad leaves with soft tips, so an ellipsoid, wide at the base, not a cone */}
-                <mesh position={[0, H * 0.52 * B.earS, 0]} scale={[0.62, 1.05, 0.26]} castShadow><sphereGeometry args={[H * 0.62 * B.earS, 18, 14]} />{fur}</mesh>
-                <mesh position={[0, H * 0.52 * B.earS, H * 0.1]} scale={[0.46, 0.86, 0.18]}><sphereGeometry args={[H * 0.62 * B.earS, 16, 12]} /><meshStandardMaterial color={EAR_IN} roughness={0.9} /></mesh>
-              </group>
-            ))}
-            {/* the crown tuft */}
-            {[-1, 0, 1].map(k => <mesh key={k} position={[k * H * 0.12, H * 0.98, H * 0.05]} rotation={[0, 0, -k * 0.35]}><coneGeometry args={[H * 0.06, H * 0.28, 6]} />{fur}</mesh>)}
+            <group ref={eyes} position={[0, H * 0.1, 0]} />
+            {([-1, 1] as const).map(sd => <group key={sd} ref={sd < 0 ? earL : earR} position={[sd * H * 0.62, H * 0.55, -H * 0.05]} rotation={[0, 0, -sd * 0.78]} />)}
             {garb === 'scarf' && <mesh position={[0, -H * 0.88, 0]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[H * 0.62, H * 0.13, 8, 22]} /><meshStandardMaterial color="#6f8a4a" roughness={1} /></mesh>}
           </group>
         </group>
