@@ -262,6 +262,60 @@ for (const bay of [false, true]) {
   ok(seen === 120 && bad === 0, `faced then turned away: every spirit looks out again, > 60 deg off her (${bad} of ${seen} not; worst ${worst.toFixed(1)} deg)`)
 }
 
+// 9. M259 s5: round a house corner (the m259 check's plot loop, prod 1.54 / 1.20 m at its SE corner, keeperNeed 1.6). A spirit out of
+// single file (she trailed on the keeper's path) got a NEW roam spot ahead of the walking keeper, walked up past her shoulder and
+// stood in the corner the keeper turned next. Now a trailing spirit's new spot stays behind her.
+{
+  // (a) the pick itself: the keeper walks +z, a spirit 1.9 m behind her on her path gets her first spot: never ahead / abreast
+  let ahead = 0, n = 0
+  for (let i = 0; i < 60; i++) {
+    const st: RoamState = new Map(), m: Member = { id: `c9a${i}`, kind: 'spirit', r: 0.71, temper: 0.12 }, k: Keeper = { x: 0, z: 0, yaw: Math.PI }
+    const s = roamSlots(st, [m], { k, clock: 1, walking: true, speed: 4, dir: { x: 0, z: 1 }, at: () => ({ x: 0, z: -1.9 }) }, () => 0.12)[m.id]
+    if (!s) continue; n++; if (s.z > -keeperNeed(m.r) + 1e-9) ahead++
+  }
+  ok(n >= 50 && ahead === 0, `corner: a trailing spirit's new spot is behind the walking keeper, never ahead or abreast (${ahead} of ${n} not)`)
+  // (b) the loop: a closed house, the keeper walks round it 1 m every 0.25 s (the check's walker), each spirit sets off past 0.45 m
+  // from her slot and stops at 0.12 (the trot's slotOff / settle), every step never into a body nor the keeper's space. Read as the
+  // probe reads it: this frame's keeper against where each stood last frame, while she is within 2.5 m of a corner she turns.
+  const house = { x0: -144, x1: -136, z0: 98, z1: 104 }, path = [{ x: -147, z: 107 }, { x: -147, z: 95 }, { x: -133, z: 95 }, { x: -133, z: 107 }, { x: -147, z: 107 }]
+  const turns = path.slice(1, -1)   // the three corners she turns (not the start, where no way is known before her first step)
+  const blockedFor = (r: number): Blocked => (x, z) => x > house.x0 - r && x < house.x1 + r && z > house.z0 - r && z < house.z1 + r
+  let worst = 99, worstAt = '', under = 0, under5 = 0, runs = 0
+  for (const fps of [3, 4, 5, 8, 12, 30]) for (let seed = 0; seed < 25; seed++) {
+    const ms: Member[] = [{ id: `c9pa${seed}`, kind: 'spirit', r: 0.85, temper: 0.9 }, { id: `c9pb${seed}`, kind: 'spirit', r: 0.88, temper: 0.5 }, { id: `c9pc${seed}`, kind: 'spirit', r: 0.71, temper: 0.12 }].map(m => ({ ...m, kind: 'spirit' as const, blocked: blockedFor(m.r) }))
+    const ang = seed * 0.7, pos = new Map<string, Vec>(ms.map((m, i) => [m.id, { x: -147 + Math.cos(ang + i * 2) * 4, z: 107 + Math.sin(ang + i * 2) * 4 }]))
+    const go = new Map<string, boolean>(), F = makeFormation(() => ms, id => pos.get(id), { roam: true }), k: Keeper = { x: -147, z: 107, yaw: 0 }, dt = 1 / fps
+    let walking = false, near = 99, at = ''
+    const frame = () => {
+      const a = F.tick(k, dt)
+      if (walking && turns.some(c => dist(c, k) <= 2.5)) for (const m of ms) { const q = pos.get(m.id)!, d = dist(q, k); if (d < near) { near = d; at = `${m.id} ${q.x.toFixed(1)},${q.z.toFixed(1)} k ${k.x.toFixed(1)},${k.z.toFixed(1)} fps ${fps}` } }
+      for (const m of ms) {
+        const p = pos.get(m.id)!, s = a.slots[m.id]; if (!s) continue
+        const d = dist(p, s); if (!go.get(m.id) && d > 0.45) go.set(m.id, true); if (go.get(m.id) && d < 0.12) go.set(m.id, false)
+        if (!go.get(m.id)) continue
+        const v = Math.min(d, Math.min(s.vMax ?? 9, 9) * Math.min(dt, 0.25))
+        for (const turn of [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6]) {
+          const h = Math.atan2(s.x - p.x, s.z - p.z) + turn, nx = p.x + Math.sin(h) * v, nz = p.z + Math.cos(h) * v
+          const bodies = [...ms.filter(o => o.id !== m.id).map(o => ({ ...pos.get(o.id)!, r: o.r })), { x: k.x, z: k.z, r: keeperNeed(m.r) - m.r }]
+          if (!m.blocked!(nx, nz) && !stepCrowded(p, nx, nz, m.r, bodies)) { pos.set(m.id, { x: nx, z: nz }); break }
+        }
+      }
+    }
+    for (let t = 0; t < 6; t += dt) frame()
+    walking = true
+    for (let i = 1; i < path.length; i++) {
+      const A = path[i - 1], B = path[i], L = dist(A, B), n = Math.ceil(L); k.yaw = Math.atan2(-(B.x - A.x), -(B.z - A.z))
+      let acc = 0, s = 0; while (s < n) { acc += dt; while (acc >= 0.25 && s < n) { acc -= 0.25; s++; k.x = A.x + (B.x - A.x) * s / n; k.z = A.z + (B.z - A.z) * s / n } frame() }
+    }
+    runs++; if (near < keeperNeed(0.71)) { under++; if (fps >= 5) under5++ }
+    if (near < worst) { worst = near; worstAt = at }
+  }
+  ok(under5 === 0, `corner: at 5+ fps no spirit passes inside keeperNeed (1.6 m) round a corner (${under5} of ${runs * 4 / 6} runs; worst ${worst.toFixed(2)} ${worstAt})`)
+  // 3-4 fps (a 1 m keeper step a frame, the formation's dt clamp reads her at 10 m/s): a rare dip where the house's north corridor
+  // (2.1 m for a body) squeezes a file member against its corner; before s5 13% of runs, down to 0.9 m
+  ok(under <= runs * 0.03 && worst >= 1.3, `corner: any fps, a rare 3-4 fps squeeze only, never under 1.3 m (${under} of ${runs} runs under 1.6, worst ${worst.toFixed(2)} ${worstAt})`)
+}
+
 ok(FORM.moveOn > 0, 'formation dials present')
 
 console.log(`follow-roam: ${pass} pass, ${fail} fail`)

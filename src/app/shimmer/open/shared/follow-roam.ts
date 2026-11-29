@@ -112,7 +112,7 @@ export function spotOk(k: Vec, c: Vec, r: number, blocked: Blocked | undefined, 
  *  that side of her way, and `o.from` (where the spirit stands) = the straight walk there never comes within keeperNeed of her
  *  (nor nearer than she is now) and never crosses her way ahead (o.way): she never cuts in front of her. */
 export function pickSpot(k: Vec, m: Pick<Member, 'r' | 'blocked'>, taken: readonly Taken[], rand: () => number, out: number, dir?: Vec | null,
-  o: { way?: Way; side?: 1 | -1; from?: Vec } = {}): Vec | null {
+  o: { way?: Way; side?: 1 | -1; from?: Vec; behind?: Vec } = {}): Vec | null {
   const lo = ROAM.inR + m.r, hi = Math.max(lo + 0.5, out + m.r)
   const base = dir ? Math.atan2(dir.x, dir.z) : 0, w = o.way, wc = wayClear(m.r)
   // a yield: centred square off her way on the spirit's side (from a little ahead to a little behind), never across her
@@ -122,6 +122,7 @@ export function pickSpot(k: Vec, m: Pick<Member, 'r' | 'blocked'>, taken: readon
     const rr = lo + (hi - lo) * Math.sqrt(rand())   // even over the ring's area
     const c = { x: k.x + Math.sin(a) * rr, z: k.z + Math.cos(a) * rr }
     if (w && pathDist(c, k, w.dir, w.len) < wc) continue
+    if (o.behind && (c.x - k.x) * o.behind.x + (c.z - k.z) * o.behind.z > -keeperNeed(m.r)) continue   // M259 s5: no overtaking her (not even abreast)
     if (o.from && (segDist(o.from, c, k, k) < Math.min(keeperNeed(m.r), Math.hypot(o.from.x - k.x, o.from.z - k.z))
       || (w && segCross(o.from, c, k, { x: k.x + w.dir.x * w.len, z: k.z + w.dir.z * w.len })))) continue
     if (spotOk(k, c, m.r, m.blocked, taken)) return c
@@ -181,14 +182,19 @@ export function roamSlots(st: RoamState, members: readonly Member[], I: RoamIn, 
       const rand = rng(m.id), t = temper(m)
       const way = wayOf(I, ROAM.lane, ROAM.laneMin) ?? undefined, p = I.at?.(m.id) ?? (s ? { x: s.x, z: s.z } : undefined)
       const yside = why === 'yield' && way && p ? sideOf(p, I.k, way.dir) : undefined
-      const lean = why === 'drift' || why === 'yield' || (why === 'new' && I.walking) ? I.dir : null
-      const from = why === 'yield' || why === 'wander' ? p : undefined   // a wander never strolls across in front of her either
+      // M259 s5: a walking keeper's NEW spot for a spirit BEHIND her (out of single file: she trailed on the keeper's path) is never
+      // ahead of her: the walk up past her shoulder stood her in the corner the keeper turned next (prod 1.54 / 1.20 m at the
+      // house's SE corner; keeperNeed 1.6). She stays behind / abreast, leaning back; her wander takes her out again once she stands.
+      const trails = why === 'new' && I.walking && I.dir && p ? (p.x - I.k.x) * I.dir.x + (p.z - I.k.z) * I.dir.z < 0 : false
+      const lean = trails && I.dir ? { x: -I.dir.x, z: -I.dir.z } : why === 'drift' || why === 'yield' || (why === 'new' && I.walking) ? I.dir : null
+      // a wander never strolls across in front of her either; nor (M259 s5) a walking keeper's new / drift spot
+      const from = why === 'yield' || why === 'wander' || (I.walking && (why === 'new' || why === 'drift')) ? p : undefined
       // a yield: first straight out of her way (the shortest way out, so a slow frame or a slow turner still clears in time)
       // and while SHE stands in the way it is only ever straight out (a spot she may use, else just ground): a pick across the
       // ring would walk her along the way, or round past the keeper, while the keeper walks into her
       const inWay = !!(yside && way && p && pathDist(p, I.k, way.dir, way.len) < wayClear(m.r))
       const aside = yside && way && p ? stepAside(I.k, p, m, way, yside, taken) ?? (inWay ? stepAside(I.k, p, m, way, yside) : null) : null
-      const c = aside ?? pickSpot(I.k, m, taken, rand, roamOut(t), lean, { way, side: yside, from })
+      const c = aside ?? pickSpot(I.k, m, taken, rand, roamOut(t), lean, { way, side: yside, from, behind: trails ? I.dir! : undefined })
         ?? (yside ? pickSpot(I.k, m, taken, rand, roamOut(t), lean, { way, side: (-yside) as 1 | -1, from }) : null)
         ?? (yside && way && p ? stepAside(I.k, p, m, way, yside) : null)
       if (c) {
