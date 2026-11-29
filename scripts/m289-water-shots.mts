@@ -84,6 +84,8 @@ async function shot(p: Page, name: string, extra: Record<string, unknown>) {
 
 // ── the framing probe, injected before the page's own scripts (three calls __THREE_DEVTOOLS__ 'observe' for every renderer made) ──
 const HOOK = `
+window.__downs = 0;   // 11-29 world-pond-cull: count 'downed -> sent home' toasts (page.tsx 'down')
+document.addEventListener('DOMContentLoaded', () => { let last = 0; new MutationObserver(() => { const t = Date.now(); if (t - last > 3000 && /dragged you under/i.test(document.body.innerText)) { last = t; window.__downs++; } }).observe(document.body, { subtree: true, childList: true, characterData: true }); });
 window.__name = (f) => f;
 window.__THREE_DEVTOOLS__ = new EventTarget();
 window.__THREE_DEVTOOLS__.addEventListener('observe', (e) => {
@@ -234,7 +236,7 @@ try {
       await p.evaluate(() => { (window as any).__wNoSea = true })
       await until(async () => ((await p.evaluate((X, Z) => (window as any).__water?.near?.(X, Z), sx, sz) as any)?.d ?? 1e9) < 60, 90000)   // its tile streamed in
       const place = async (x: number, z: number, yaw: number, pitch: number, lift = 0) => {
-        if ((await A('zone')) !== 'wilds') { homeTrips++; console.log(`  (keeper sent home, zone ${await A('zone')}: back to the Wilds, trip ${homeTrips})`); await toWilds(q, hour); await p.evaluate(() => { (window as any).__wNoSea = true }) }
+        if ((await A('zone')) !== 'wilds') { homeTrips++; console.log(`  (keeper sent home, zone ${await A('zone')}, downed toasts so far ${await p.evaluate(() => (window as any).__downs)}: back to the Wilds, trip ${homeTrips})`); await toWilds(q, hour); await p.evaluate(() => { (window as any).__wNoSea = true }) }
         await p.evaluate((X, Z, Y) => { const g = (window as any).__ather; g.pin?.(false); g.tp(X, Z, Y) }, x, z, yaw); await sleep(7000); await p.evaluate((X, Z, Y, L) => { const g = (window as any).__ather; g.tp(X, Z, Y, L ? g.ground(X, Z) + L : undefined); g.pin?.(true) }, x, z, yaw, lift); await A('look', yaw, pitch) }
       await p.evaluate(() => { (window as any).__wNoSea = true })   // the pond itself must fill the view, not the tile's sea plane
       await finish(`wilds-pond-${pn}-${tag}-${VW}`, await frame(p, `wilds ${pn} ${tag}`, { x: sx, z: sz }, place, 1500, [8, 0]), 'wilds', hour, q)
