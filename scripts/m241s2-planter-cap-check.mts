@@ -25,15 +25,15 @@ const p = await (await br.createBrowserContext()).newPage()
 await p.setViewport(desk ? { width: W, height: H } : { width: W, height: H, isMobile: true, hasTouch: true })
 const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
 await p.evaluateOnNewDocument('window.__name = (f) => f')
-await p.evaluateOnNewDocument((box: unknown, row: unknown[]) => {
+await p.evaluateOnNewDocument((box: unknown, row: unknown[], empty: boolean) => {
   if (sessionStorage.getItem('m241s2')) return; sessionStorage.setItem('m241s2', '1')
   localStorage.setItem('ather:shimmer:birthRune', 'star')
-  const slots: unknown[] = Array(32).fill(null); slots[0] = { id: 'planter_box', n: 4 }; slots[1] = { id: 'spirit_planter', n: 1 }; slots[2] = { id: 'goldwood_sapling', n: 1 }; slots[3] = { id: 'sunfruit', n: 1 }; slots[4] = { id: 'moonberry', n: 1 }
+  const slots: unknown[] = Array(32).fill(null); slots[0] = { id: 'planter_box', n: 4 }; slots[1] = { id: 'spirit_planter', n: 1 }; if (!empty) { slots[2] = { id: 'goldwood_sapling', n: 1 }; slots[3] = { id: 'sunfruit', n: 1 }; slots[4] = { id: 'moonberry', n: 1 } }
   localStorage.setItem('open.inv.v1', JSON.stringify({ v: 1, slots, gifts: ['bait1'] }))
   localStorage.setItem('open.works.v1', JSON.stringify({ v: 1, rooms: [], chests: [], pieces: [box, ...row] }))
   localStorage.setItem('ather.grimoire.v1', JSON.stringify({ v: 1, pages: [], pots: {}, met: [] }))
   localStorage.removeItem('ather.planterBox.v1'); localStorage.removeItem('ather.forage.v1')
-}, BOX, ROW)
+}, BOX, ROW, process.argv.includes('--empty'))
 const read = (k: string) => p.evaluate(key => JSON.parse(localStorage.getItem(key) ?? 'null'), k)
 const bagN = async (id: string) => (((await read('open.inv.v1'))?.slots ?? []) as ({ id: string; n: number } | null)[]).reduce((a, s) => a + (s?.id === id ? s.n : 0), 0)
 const hideCard = () => p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => /Click to play|Tap to play|Tap to start|Click to start/.test(d.textContent ?? '')); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.display = 'none' }).catch(() => {})
@@ -97,6 +97,11 @@ let opened = false
 for (let t = 0; t < 4 && !opened; t++) { await tp(-130, 104.2); await sleep(1500); opened = await openBox(BOX.x, BOX.z); if (!opened) { await closeCard(); await sleep(2000) } }
 ok(opened, `A the Planter Box card opens (zone ${await A('zone')})`)
 const c0 = await card()
+if (process.argv.includes('--empty')) {   // a bag with no sapling and no fruit: the signed empty-slot line, exactly
+  const t = await p.evaluate(() => document.querySelector('[data-sapling-box="empty"]')?.textContent ?? null)
+  ok(t === 'A sapling or fruit would grow here.', `A empty slot reads exactly "${t}"`); await shot('a-0-empty')
+  ok(errs.length === 0, 'D 0 page errors'); await br.close(); console.log(fails ? `FAIL (${fails})` : 'PASS: M241 s2 empty'); process.exit(fails ? 1 : 0)
+}
 ok(c0.count === 'Planter Boxes 9 / 10', `A the cap shows on the box card: "${c0.count}"`)
 ok(!!(await centre('[data-act="plant-sapling"][data-sapling="sunfruit"]')) && !!(await centre('[data-act="plant-sapling"][data-sapling="moonberry"]')) && !!(await centre('[data-act="plant-sapling"][data-sapling="goldwood_sapling"]')), 'A the card offers a Sunfruit, a Moonberry and a sapling')
 ok(await p.evaluate(() => [...document.querySelectorAll('[data-sapling-box="pick"] div')].some(d => d.textContent === 'Plant')), 'A the prompt reads exactly "Plant"')
