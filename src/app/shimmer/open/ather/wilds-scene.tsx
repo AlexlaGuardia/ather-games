@@ -12,6 +12,7 @@ import { useFrame } from '@react-three/fiber'
 import { GREG_WAYMARK, isLit, type Waymark } from './waymarks'
 import { Crystals } from './crystal-nodes'
 import { P } from './palette'
+import { pondSheet } from './pond-sheet'
 import { GROUND, useGroundMaterial } from './ground-look'
 import { DAY } from '../shared/sky-palette'
 import { VoidHaze, VOID_FLOOR, voidShare, RIM_DARK, RIM_UNTILED, CLIFF_BLACK } from './void-look'
@@ -303,21 +304,13 @@ export function WaymarkStone({ w, greg, dark }: { w: Waymark; greg?: boolean; da
   )
 }
 
-/** M62 s2: the owner's painted water (wilds-edits, parse › ponds): one flat quad per wet cell at that cell's own level, merged
- *  into a single mesh per tile, the sea's look. Rebuilt only when the tile re-parses (a new Wilds object). */
+/** M62 s2: the owner's painted water (wilds-edits, parse › ponds): one flat sheet over the wet cells at each cell's own level (welded strips), a
+ *  single mesh per tile, the sea's look. Rebuilt only when the tile re-parses (a new Wilds object). */
 function Ponds({ W }: { W: Wilds }) {
   const geo = useMemo(() => {
     const cells = W.ponds; if (!cells?.length) return null
     const { cell, sizeX, sizeZ } = W.meta, hx = sizeX / 2, hz = sizeZ / 2
-    const pos = new Float32Array(cells.length * 12), idx = new Uint32Array(cells.length * 6)
-    cells.forEach((c, n) => {
-      const x0 = -hx + c.i * cell, z0 = -hz + c.j * cell, x1 = x0 + cell, z1 = z0 + cell, y = c.y - 0.05, o = n * 12
-      pos.set([x0, y, z0, x1, y, z0, x1, y, z1, x0, y, z1], o)
-      idx.set([n * 4, n * 4 + 2, n * 4 + 1, n * 4, n * 4 + 3, n * 4 + 2], n * 6)
-    })
-    const g = new THREE.BufferGeometry()
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals()
-    return g
+    return pondSheet(cells, { x0: -hx, z0: -hz, cell, drop: 0.05 })   // M293: welded strips (pond-sheet.ts), the same coverage as one quad per cell
   }, [W])
   useEffect(() => () => geo?.dispose(), [geo])
   if (!geo) return null

@@ -125,6 +125,10 @@ check('an L', [{ i: 0, j: 0, y: 0 }, { i: 1, j: 0, y: 0 }, { i: 2, j: 0, y: 0 },
 { const c: PondCell[] = []; for (let i = 0; i < 6; i++) for (let j = 0; j < 5; j++) if ((i * 7 + j * 3) % 5) c.push({ i, j, y: 0 })
   const a = pondSheetArrays(c, G), b = pondSheetArrays([...c].reverse(), G)
   ok(a.idx.length === b.idx.length && a.pos.length === b.pos.length, 'input order does not change the sheet') }
+// a Wilds tile pond: cell 8, centred origin (-sizeX/2), drop 0.05 (wilds-scene Ponds)
+{ const WG: SheetGrid = { x0: -512, z0: -384, cell: 8, drop: 0.05 }, c: PondCell[] = []
+  for (let i = 10; i < 40; i++) for (let j = 8; j < 30; j++) { const r = Math.hypot(i - 25, (j - 19) * 1.2) + rnd() * 3; if (r < 11) c.push({ i, j, y: r < 5 ? 3.1 : 3.4 }) }
+  const n = check('a Wilds pond', c, WG, rnd); ok(n < c.length * 2, `a Wilds pond: fewer triangles than the quads (${n} < ${c.length * 2})`) }
 ok(pondSheet([], G) === null, 'nothing painted = no geometry')
 // the real Glade (optional)
 if (process.argv[2]) {
