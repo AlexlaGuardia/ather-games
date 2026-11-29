@@ -29,7 +29,7 @@ try {
   const rows = disk(), n = (st: string) => rows.filter(r => r.status === st).length
   ok(await count('pending') === n('proposed') && await count('nay') === n('nay') && await count('approved') === n('yay'), `section counts match the file (pending ${n('proposed')} · nay ${n('nay')} · approved ${n('yay')})`)
   const order = await p.evaluate(() => [...document.querySelectorAll('[data-section]')].map(e => e.getAttribute('data-section')).join())
-  ok(order === 'pending,nay,approved', `pending on top, approved at the bottom (${order})`)
+  ok(order === 'counts,needed,pending,nay,approved', `M298: counts + needed first, then pending, approved at the bottom (${order})`)   // M298 moved the meaning: two sections now precede pending
   ok(await p.evaluate(() => !(document.querySelector('[data-section="approved"]') as HTMLDetailsElement).open), 'approved starts collapsed')
   const nays = rows.filter(r => r.status === 'nay').map(r => r.id), yays = rows.filter(r => r.status === 'yay').map(r => r.id)
   // TRY AGAIN: nay -> pending, survives a reload; then NAY it back
