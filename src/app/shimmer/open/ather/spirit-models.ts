@@ -899,6 +899,26 @@ export const LUMEBEAR_AWAKENED: Readonly<Record<string, SpiritLook>> = {
   lumebis: lumebearAw('lumebis', '#ffd460'),
   lumun: lumebearAw('lumun', '#ffe08a'),
 }
+// M244 sheet 29 (assets 11-29): LEPNIX's four (Water), owner preview, the first Lepara-line sheet (docs/looks/m244-lepnix-2026-11-28): a
+// RE-SHAPE (canon names no break-out for Lepnix): the live Lepnix's unicorn foal re-shaped by name to each locked art (sculpt_lepnixaw.py),
+// on her own four-legged rig + clips (m202 rig_lep.py FOAL + trot_lepnix.py via rig_lepnixaw.py, 20 bones). Lepnithar the heavy one (thick
+// legs, broad chest, a bushy mane), Maraya slender and REARS in her idle (art #122: the pose, not a prop), Lepnivex lean with mane + tail
+// swept back and a forward horn, Lepnixeth grown and still (tall ears + horn, long hanging mane, wave stripes, pale eyes). 'aura' = her
+// water as ENERGY: Lepnithar's crown of drops + shoulder ring, Maraya's looping ribbon + drops, Lepnivex's flank streaks + tail spray,
+// Lepnixeth's hanging teardrops + head ring. glbLen = metrics nose_to_tail (as the live Lepnix).
+export const LEPNIX_AW_DIAL: Readonly<Record<string, number>> = { lepnithar: 3.0, maraya: 2.8, lepnivex: 2.8, lepnixeth: 3.1 }
+export const LEPNIX_AW_LEN: Readonly<Record<string, number>> = { lepnithar: 0.961, maraya: 0.971, lepnivex: 1.058, lepnixeth: 0.949 }
+const lepnixAw = (name: string, aura: string): SpiritLook => {
+  const b = SECOND_FORMS.rabbit!.water!, base = BASE_PREVIEW.rabbit!, h = base.h * LEPNIX_AW_DIAL[name]
+  return { ...b, name, url: `/open/spirits/${name}-rigged.glb`, h, trot: grownTrot(base.trot, base.h, h), rig: { ...b.rig!, glbLen: LEPNIX_AW_LEN[name] },
+    glow: { part: 'aura', emissive: aura, lo: 0.45, hi: 0.9, hz: 0.4, energy: true } }
+}
+export const LEPNIX_AWAKENED: Readonly<Record<string, SpiritLook>> = {
+  lepnithar: lepnixAw('lepnithar', '#78ecff'),
+  maraya: lepnixAw('maraya', '#a0f4ff'),
+  lepnivex: lepnixAw('lepnivex', '#8cf0ff'),
+  lepnixeth: lepnixAw('lepnixeth', '#c4faff'),
+}
 // M244 sheet 10 (landed by world 11-28): VOLTOWL's four (Storm), owl preview, the sheet-8 route off the live Voltowl (docs/looks/m244-voltowl-2026-11-28):
 // her sculpt re-shaped by name (sculpt_voltaw.py) on the live owl rig (rig_owl.py via rig_voltaw.py). Her 'aura' = her motif: Voltowrak's crest of
 // bolts + shoulder shards + lightning under her, Voltowaya's figure-eight ribbon + bright wing edges, Voltwis's spear of lightning, Voltoweth's
@@ -1021,6 +1041,7 @@ export const AWAKENED_FORMS: Readonly<Record<string, SpiritLook>> = {
   ...NOCTORE_AWAKENED,   // M244 sheet 25: Noctore's four (above)
   ...NOCTIX_AWAKENED,   // M244 sheet 26: Noctix's four (above)
   ...LUMEBEAR_AWAKENED,   // M244 sheet 27: Lumebear's four (above)
+  ...LEPNIX_AWAKENED,   // M244 sheet 29: Lepnix's four (above)
   ...TIDE_AWAKENED,   // M244 sheet 11: Tidemere's four (above, on her glide rig)
   vulnarok: awakened('vulnarok', AWAKEN_LEN.vulnarok, '#ffcf5a', 2.4),
   vulnalys: awakened('vulnalys', AWAKEN_LEN.vulnalys, '#b48cff', 1.7),

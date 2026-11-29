@@ -68,7 +68,7 @@ import { formLook, spiritModelFor } from './spirit-models'
 import { basePreviewFor } from './spirit-base-preview'
 import { keeperFormLook } from './spirit-public'   // M226: the OK'd forms for every keeper
 import { keeperAwakenedLook } from './spirit-awaken'   // M244 RULE s1: her awakened model (players: the public lines; owner: all)
-import { plotFootprints, footDist, footBlocked, bodyRadius, playSize, type Foot, type PieceFoot } from './obstacles'   // M117 s1
+import { plotFootprints, footDist, footBlocked, bodyRadius, playSize, type Foot, type PieceFoot, spiritNavSize } from './obstacles'   // M117 s1
 import { GROWN } from '../../sprites/creature-size'
 import type { Species } from '../../spirits/spirit'
 import type { SpiritNav } from './spirit-trot'
@@ -1359,7 +1359,7 @@ function CutBody({ item, open, boxes }: { item: string; open: boolean; boxes: re
 // has left her planter behind: her own planter is in her way too, and there is no perch on it any more. Her home ring
 // starts a body clear of it.
 const navBoxes = new Map<number, { w: Works; b: Foot[]; feet: PieceFoot[] }>()
-export const spiritBodyR = (sp: Species) => bodyRadius(GROWN[sp] ?? { height: 0.5 })
+export const spiritBodyR = (sp: Species) => bodyRadius(spiritNavSize(sp))
 function planterNav(id: string, dev = false, r = 0.3, lean?: Readonly<Record<string, number>>): SpiritNav | null {
   const pc = getW().pieces.find(x => x.id === homeOf(id)); if (!pc) return null   // M122: `id` = the spirit's pots key; her planter = homeOf(id)
   const home = { x: pc.x, z: pc.z }, owned = new Set(loadGarden().owned), floor0 = pieceFloor(getW(), pc)

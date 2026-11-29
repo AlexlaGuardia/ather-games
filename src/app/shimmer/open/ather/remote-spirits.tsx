@@ -8,9 +8,8 @@ import { useFrame } from '@react-three/fiber'
 import type * as THREE from 'three'
 import type { RemotePlayer } from '../../play3d/multiplayer'
 import { useRoster } from '../../play3d/RemotePlayers'
-import { GROWN } from '../../sprites/creature-size'
 import { heldDue, newHeldSend } from '../shared/held-gun'
-import { bodyRadius } from './obstacles'
+import { bodyRadius, spiritNavSize } from './obstacles'
 import { followIds, setFollowing, subscribeFollow } from './spirit-follow'
 import { speciesOf } from './spirit-seeds'
 import { useBook } from './spirit-panels'
@@ -78,7 +77,7 @@ export function RemoteSpirits({ peers, me, ground }: { peers: React.RefObject<Ma
 
 function RemoteSpirit({ peer, e, i, ground }: { peer: RemotePlayer; e: TrioEntry; i: number; ground?: (x: number, z: number) => number }) {
   const look = useMemo(() => remoteLook(e), [e]), rigOn = useSpiritRig(), L = look ? rigLook(e.sp, look, rigOn) : null
-  const g = useRef<THREE.Group>(null), st = useRef(newTrail()), r = bodyRadius(GROWN[e.sp] ?? { height: 0.5 })
+  const g = useRef<THREE.Group>(null), st = useRef(newTrail()), r = bodyRadius(spiritNavSize(e.sp))
   const [clip, setClip] = useState<'idle' | 'walk' | 'run'>('idle'), clipNow = useRef(clip)
   const tag = `${peer.id}:${i}`
   useEffect(() => () => { DRAWN.delete(tag) }, [tag])

@@ -25,7 +25,7 @@ import { dismissStartCard } from './lib/start-card.mts'
 import { capturePageErrors } from './lib/page-errors.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), desk = process.argv.includes('--desktop'), WATCH = Number(flag('--watch', '420'))
-const VW = desk ? { width: 1280, height: 800 } : { width: 390, height: 844 }, tag = desk ? 'desk' : '390'
+const VW = desk ? { width: 1280, height: 800 } : { width: 390, height: 844 }, tag = (desk ? 'desk' : '390') + (process.argv.includes('--only') ? '-' + flag('--only', '') : '')
 const KEY = process.env.OWNER_KEY || (existsSync('.env') ? /OWNER_KEY=(.+)/.exec(readFileSync('.env', 'utf8'))?.[1]?.trim() : undefined)
 if (!KEY) { console.error('no OWNER_KEY (env or .env)'); process.exit(2) }
 const SHOTS = 'docs/looks/m239-2026-11-27'; mkdirSync(SHOTS, { recursive: true })
@@ -39,7 +39,10 @@ const PIECES = [
   { id: 'rr-check', item: 'running_ring', x: P.x + 1.5, z: P.z + 5.2 },
 ].map(x => ({ ...x, q: 0, placedAt: 1 }))
 const TOYS = PIECES.filter(x => FURNITURE[x.item].train).map(x => ({ id: x.id, x: x.x, z: x.z, stat: FURNITURE[x.item].train!, kind: FURNITURE[x.item].play ?? 'leap' }))
-const ALL = ['vx-check', 'mx-check'], ASSIGN = Object.fromEntries(TOYS.map(t => [t.id, t.id === 'gp-check' ? ALL : ['mx-check']]))
+// M249 s4 (--only gp-check | hd-check): BOTH spirits allowed on that one piece only, so both play it this run (the 0.81 m Vulnyx and the
+// 1.38 m Manalotl, body r 0.49 / 0.6: Guard Posts widened 1.4 -> 1.75 m, the hurdle 1.2 -> 1.45 m for them; play-fit.test)
+const ONLY = flag('--only', '')
+const ALL = ['vx-check', 'mx-check'], ASSIGN = Object.fromEntries(TOYS.map(t => [t.id, ONLY ? (t.id === ONLY ? ALL : []) : t.id === 'gp-check' ? ALL : ['mx-check']]))
 const ALLOWED = (id: string) => TOYS.filter(t => ASSIGN[t.id].includes(id)).map(t => t.id)
 const SPOF: Record<string, 'fox' | 'axolotl'> = { 'vx-check': 'fox', 'mx-check': 'axolotl' }
 const POTS = (at: number) => ({ 'vx-check': { seed: 'mana_seed_fox', at, bloomed: true }, 'mx-check': { seed: 'mana_seed_axolotl', at: at + 1, bloomed: true } })

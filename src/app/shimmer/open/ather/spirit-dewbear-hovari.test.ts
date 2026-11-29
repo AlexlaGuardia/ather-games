@@ -26,7 +26,8 @@ ok(D.url === DEWBEAR_URL, 'the Dewbear wears the very glb Blue wears (one downlo
 ok(!DR.fly && !DR.hover && !DR.cull && DR.lie === true && D.trot.planted === 1 && D.trot.hopH === 0, 'the Dewbear walks: no flight, no hover, no hop')
 ok(!HR.fly && !!HR.hover && !!HR.cull && H.trot.planted === 1, 'the Hovari hovers (no take-off / landing flight: she is never down)')
 ok(Math.abs(D.h - GROWN['water-bear'].height) < 1e-9 && SPIRIT_MODELS['water-bear']!.h === GROWN['water-bear'].height, 'Dewbear grown 0.50 m')
-ok(Math.abs(HOVARI_UNIT / 0.3 * GROWN.hummingbird.length! - 0.219) < 1e-9, 'Hovari: 0.30 m beak to tail = canon length')
+// M249 s4: canon RE-RULED her grown length ~0.53 m (athernyx fa70790); the glb's 0.300 m beak-to-tail at 0.219 m a unit is scaled to it
+ok(GROWN.hummingbird.length === 0.53 && Math.abs(HOVARI_UNIT * (0.300 / 0.219) - GROWN.hummingbird.length!) < 1e-9, `Hovari: beak to tail = canon length (${GROWN.hummingbird.length} m)`)
 // manner: the Dewbear slow and sturdy (slower than the Manalotl's legs? no: slower than the Vulnyx, calmer turns); the Hovari quick and precise
 { const d = D.trot, h = H.trot, v = SPIRIT_RIGS.fox!.trot, o = SPIRIT_RIGS.owl!.trot
   ok(d.speed! < (v.speed ?? 1.15) * 0.7 && d.dash! < (v.dash ?? 1.7) * 0.7 && d.turnK! < 6 && d.sitS![0] > 5, `Dewbear slow and sturdy (${d.speed} / ${d.dash} m/s, turn ${d.turnK})`)
@@ -98,7 +99,9 @@ function hovari(gltf: RigGltf) {
   for (let k = 0; k < 64; k++) { b.step(1 / 8, 'idle', 0, H.h, NO); const bb = box(); lo.push(bb.min.y); top.push(bb.max.y) }
   console.log(`   Hovari idle: lowest ${Math.min(...lo).toFixed(3)} m, top ${Math.max(...top).toFixed(3)} m`)
   ok(Math.abs(Math.min(...lo) - V.low * H.h) < 0.03 && Math.abs(Math.max(...top) - V.top * H.h) < 0.03, `the pick band = her hover (${Math.min(...lo).toFixed(3)}..${Math.max(...top).toFixed(3)} vs ${(V.low * H.h).toFixed(3)}..${(V.top * H.h).toFixed(3)})`)
-  ok(Math.abs(avg(lo) - 0.9) < 0.06, `she hovers about 0.9 m up (Alex 11-24): ${avg(lo).toFixed(3)}`)
+  // M249 s4: the clips hang her ~4 body units up, so the 0.53 m Hovari hangs 0.53 / 0.30 as high as Alex's 11-24 0.9 m (the hover scales with her)
+  const hovUp = 0.9 * HOVARI_UNIT / 0.219
+  ok(Math.abs(avg(lo) - hovUp) < 0.06 * HOVARI_UNIT / 0.219, `she hovers about ${hovUp.toFixed(2)} m up (Alex 11-24's 0.9 m x her re-ruled size): ${avg(lo).toFixed(3)}`)
   const ball = b.meshes.body.boundingSphere!, bx = b.meshes.body.boundingBox!   // what three culls her by
   ok(ball.radius === HR.cull!.r && bx.min.y === HR.cull!.min[1] && Object.values(b.meshes).every(m => m.boundingSphere === ball), 'every part culls by her own sphere and box')
   const mv: Record<RigClip, number> = { idle: 0, walk: 0.8, run: 4, sit: 0, lie: 0 }; let low = 9, out = 0, why = ''

@@ -46,7 +46,7 @@ for (const [k, s] of Object.entries(sizes)) {
 ok(unmapped.length === 0, `keys with no table slot: ${unmapped.join(', ')}`)
 ok(written === 96, `96 form/awakened values written (got ${written})`)
 ok(pending.sort().join() === [...PENDING_CANON].sort().join(), `canon-ruled set is exactly the four bases (got ${pending.join(', ')})`)
-ok(GROWN.rabbit.height === 0.72 && GROWN.bat.height === 0.675 && GROWN.firefly.length === 0.6 && GROWN.hummingbird.length === 1.33 && GROWN.firefly.height === 0.1 && GROWN.hummingbird.height === 0.12, `GROWN = the 11-28 canon ruling (rabbit ${GROWN.rabbit.height}, bat ${GROWN.bat.height}, firefly long ${GROWN.firefly.length}, hummingbird long ${GROWN.hummingbird.length})`)
+ok(GROWN.rabbit.height === 0.72 && GROWN.bat.height === 0.675 && GROWN.firefly.length === 0.6 && GROWN.hummingbird.length === 0.53 && GROWN.firefly.height === 0.1 && GROWN.hummingbird.height === 0.12, `GROWN = the 11-28 canon ruling (rabbit ${GROWN.rabbit.height}, bat ${GROWN.bat.height}, firefly long ${GROWN.firefly.length}, hummingbird long ${GROWN.hummingbird.length})`)
 // hub call 2 (11-28): the awakened lines Alex did NOT size keep their look against their 2nd form: each dial x that form's factor
 // (Arclotl x1.61, Aurmere x1.39, Craglotl x2.0). tables-before.json 'follow:<TABLE>:<name>' = the dial before.
 const FOLLOW_FORM: Record<string, string> = { ARCLOTL_AW_DIAL: 'arclotl', AURMERE_AW_DIAL: 'aurmere', CRAGLOTL_AW_DIAL: 'craglotl' }
@@ -83,13 +83,13 @@ ok(awakenedSlot('voltmeraya')?.table === 'VOLTMERE_AW_DIAL' && awakenedSlot('vol
 // then (tables-before-3.json). The 15 form / awakened slots: table = Copy values (was x slider, 2 dp). The 5 BASE slots are GROWN, canon-gated
 // (npm run canon grown-sizes): until Magii rules them (CANON_GAPS 'Spirit SIZES re-set, pass 3') GROWN must still read its pre-pass value;
 // when the ruling lands, flip BASE3_RULED and each must equal was x slider (the fliers: the LENGTH, as pass 1).
-const BASE3_RULED = true   // RULED 11-28 (athernyx 5e7d803): fox 0.81, axolotl 0.54 / 1.38 long, turtle 0.55, frog 0.49, hummingbird 1.33 long
+const BASE3_RULED = true   // RULED 11-28 (athernyx 5e7d803): fox 0.81, axolotl 0.54 / 1.38 long, turtle 0.55, frog 0.49, hummingbird 1.33 long; Hovari RE-RULED 0.53 long (athernyx fa70790, x1.77 of the 0.30 m look the game drew)
 ok(Object.keys(sizes3).length === 20, `pass 3: 20 entries (got ${Object.keys(sizes3).length})`)
 let written3 = 0, base3 = 0
 for (const [k, s] of Object.entries(sizes3)) {
   const f = formOf(k), now = tableValue(f), was = before3[k]
   if (now == null || was == null) { ok(false, `pass 3: ${k} has no table slot / no before value`); continue }
-  if (f.kind === 'base' && k === 'base:hummingbird') { base3++; ok(now === was && GROWN.hummingbird.length === (BASE3_RULED ? 1.33 : 0.75), `pass 3: ${k}: the flier's height stays ${now}, length ${GROWN.hummingbird.length} (canon rules the length)`); continue }
+  if (f.kind === 'base' && k === 'base:hummingbird') { base3++; ok(now === was && GROWN.hummingbird.length === (BASE3_RULED ? 0.53 : 0.75), `pass 3: ${k}: the flier's height stays ${now}, length ${GROWN.hummingbird.length} (canon rules the length)`); continue }
   if (f.kind === 'base') { base3++; ok(Math.abs(now - (BASE3_RULED ? r2(was * s) : was)) < 1e-9, `pass 3: ${k}: GROWN height ${now} (${BASE3_RULED ? `ruled ${was} x ${s}` : `pending canon: still ${was}`})`); continue }
   ok(now === r2(was * s), `pass 3: ${k}: table ${now}, Copy values printed ${r2(was * s)} (${was} x ${s})`)
   ok(sizeLines(f, 1)[1] === `${f.name}: ${now},`, `pass 3: ${k}: Copy values sees her slot (${sizeLines(f, 1).join(' ')})`)

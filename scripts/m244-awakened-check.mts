@@ -19,7 +19,7 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
 const ONLY = flag('--only', '').split(',').filter(Boolean).map(Number)
 const AW = GALLERY.filter(r => r.aw && (!ONLY.length || ONLY.includes(r.num)))
-/* +4 Noctix, sheet 26; +4 Tidari, sheet 24; +4 Lumebear, sheet 27 */ ok(GALLERY.filter(r => r.aw).length === 124, `124 awakened rows in the roster (${GALLERY.filter(r => r.aw).map(r => `#${r.num} ${r.name}`).join(', ')})`)
+/* +4 Noctix, sheet 26; +4 Tidari, sheet 24; +4 Lumebear, sheet 27; +4 Lepnix, sheet 29 */ ok(GALLERY.filter(r => r.aw).length === 128, `128 awakened rows in the roster (${GALLERY.filter(r => r.aw).map(r => `#${r.num} ${r.name}`).join(', ')})`)
 const br = await puppeteer.launch({ protocolTimeout: 900000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 try {
   const errs: string[] = []
@@ -219,6 +219,18 @@ try {
       for (const c of ['idle', 'walk', 'run', 'sit', 'lie']) {
         const s2 = await sample(c, 6, 250), o = s2?.out ?? [{ low: -9, blow: 9 }], lo = Math.min(...o.map(x => x.low)), bhi = Math.max(...o.map(x => x.blow))
         ok(lo >= -0.003 && (['walk', 'run'].includes(c) || bhi < 0.04), `#${row.num} ${c}: nothing under the ground (lowest body / aura ${(lo * 1000).toFixed(1)} mm glb)${['walk', 'run'].includes(c) ? '' : ` and her body on it (${(bhi * 1000).toFixed(1)} mm)`}`)
+      }
+    }
+    if (['lepnithar', 'maraya', 'lepnivex', 'lepnixeth'].includes(look)) {   // M244 sheet 29: Lepnix's four on the live Lepnix's own foal rig (20 bones, four legs: arm_/paw_ forelegs, thigh_/foot_ hind legs), on the ground in every clip
+      const s1 = await sample('idle', 2, 100), names = s1?.names ?? []
+      ok(['b_hips', 'b_chest', 'b_head', 'b_nose', 'b_tail', 'b_arm_l', 'b_paw_r', 'b_thigh_l', 'b_foot_r'].every(x => names.includes(x)) && names.length === 20 && !names.includes('b_hover'), `#${row.num} on the Lepnix foal rig (${names.length} bones)`)
+      for (const c of ['idle', 'walk', 'run', 'sit', 'lie']) {
+        const s2 = await sample(c, 6, 250), o = s2?.out ?? [{ low: -9, blow: 9 }], lo = Math.min(...o.map(x => x.low)), bhi = Math.max(...o.map(x => x.blow))
+        ok(lo >= -0.003 && bhi < 0.04, `#${row.num} ${c}: nothing under the ground (lowest body / aura ${(lo * 1000).toFixed(1)} mm glb) and her body on it (body lowest at most ${(bhi * 1000).toFixed(1)} mm)`)
+      }
+      if (look === 'maraya') {   // art #122: she REARS in her idle (rig_lepnixaw.py REAR): the head rises well over its standing height mid-cycle
+        const s3 = await sample('idle', 16, 400), hy = (s3?.out ?? []).map(o => o.bones.b_head?.[1] ?? 0)
+        ok(hy.length > 0 && Math.max(...hy) - Math.min(...hy) > 0.06, `#${row.num} rears in her idle (head ${Math.min(...hy).toFixed(3)} .. ${Math.max(...hy).toFixed(3)} glb)`)
       }
     }
     if (look === 'croakormyr') {   // M270 (Alex 11-28, his own doodle, Magii #19480): she left the frog rig: a tangle hanging between FOUR curled lure legs (plans/lurewalker.py): four 5-bone leg chains + the body hang bone, no frog limbs; the legs walk her (diagonal pairs), nothing under the ground, her feet on it

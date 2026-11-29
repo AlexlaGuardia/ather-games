@@ -9,6 +9,7 @@ import { LEP_GLB_TALL } from './spirit-models'   // M202 the Lepara line
 import { LUM_GLB_TALL } from './spirit-models'   // M202 the Luminara line
 import { PUBLIC_FORMS } from './spirit-public'
 import { type SpiritElement, CROAK_GLB_TALL, AURLOTL_RIG, ARCLOTL_RIG, CRAGLOTL_RIG, LOTL_GLB_TALL, BEAR_GLB_TALL, LUMEBEAR_RIG, VOLTBEAR_RIG, TIDEBEAR_RIG, NOCT_GLB_TALL, NOCTARC_RIG, NOCTARA_RIG, NOCTORE_RIG, NOCTIX_RIG, NOCTYX_RIG, OWL_GLB_TALL, MYSTOWL_RIG, VOLTOWL_RIG, CRAGOWL_RIG, TIDEOWL_RIG, ATHOWL_RIG, HOV_GLB_TALL, VOLTARI_RIG, LUMARI_RIG, OBSIDARI_RIG, TIDARI_RIG, HOVARI_RIG, CRAGBEAR_GLB_TALL, CRAGBEAR_RIG, MARLOTL_RIG, CROAKARC_RIG, SECOND_FORMS, formGrow, SPIRIT_ELEMENTS, SPIRIT_MODELS, SPIRIT_RIGS, formLook, rigLook, spiritModelFor } from './spirit-models'
+import { formAnchor, GROWN } from '../../sprites/creature-size'   // M249 s4: forms of a re-grown base keep the size they were tuned on
 import { alexSized } from '../../dev/editors/m249-sized'  // M249 s2: sizes Alex set in the gallery pass (pinned exactly by gallery-size-m249.test.ts)
 
 let pass = 0
@@ -37,7 +38,8 @@ for (const el of SPIRIT_ELEMENTS) {
   ok(L.name === NAMES[el] && L.url === `/open/spirits/${NAMES[el]}-rigged.glb`, `fox ${el}: ${L.name} ${L.url}`)
   ok(L.form === el, `fox ${el}: look.form`)
   ok(!!L.rig && L.rig === base.rig, `fox ${el}: rigged on the Vulnyx plan`)
-  ok(L.h > base.h * 1.1 && Math.abs(L.h - base.h * formGrow(L.name!)) < 1e-9, `fox ${el}: grown past her base by her own dial (${L.h.toFixed(3)} vs ${base.h.toFixed(3)})`)
+  // M249 s4: height = base x dial x formAnchor (the base grew alone in Alex's pass 3; her dial stays on the size it was tuned on)
+  ok(L.h > base.h * 1.1 && Math.abs(L.h - base.h * formGrow(L.name!) * formAnchor('fox')) < 1e-9, `fox ${el}: grown past her base by her own dial x formAnchor (${L.h.toFixed(3)} vs ${base.h.toFixed(3)})`)
   // M202 v2: all four of the Vulnyx line (Vulnore, Vulnara, Vulnarc, Vulnix) are their own creatures at dial 1.4 (Alex 11-26, ~1.0 m)
   ok(alexSized('form:' + L.name!) || (formGrow(L.name!) === 1.4), `fox ${el}: size dial ${formGrow(L.name!)}`)
   ok((L.trot.stride ?? 0) > (base.trot.stride ?? 0), `fox ${el}: her stride grows with her`)
@@ -59,7 +61,7 @@ for (const el of SPIRIT_ELEMENTS) {
   const gM = formGrow('marlotl')
   ok(alexSized('form:marlotl') || gM === 1.4, `axolotl water: size dial ${gM}`)
   const len = L.h * MARLOTL_RIG.glbLen, baseLen = b.h * b.rig!.glbLen
-  ok(Math.abs(len - 0.9 * gM) < 1e-9 && Math.abs(len / baseLen - gM) < 0.01, `axolotl water: ${gM} x her base's length (${len.toFixed(3)} vs ${baseLen.toFixed(3)} m)`)
+  ok(Math.abs(len - 0.9 * gM) < 1e-9 && Math.abs(len / baseLen - gM * formAnchor('axolotl')) < 0.01 && len > baseLen, `axolotl water: ${gM} x formAnchor x her base's length (${len.toFixed(3)} vs ${baseLen.toFixed(3)} m)`)
   ok((L.trot.stride ?? 0) > (b.trot.stride ?? 0), 'axolotl water: her stride grows with her')
   ok(fs.existsSync('public' + L.url), `axolotl water: ${L.url} shipped`)
   const { j, col, n } = glb(L.url), names = (j.nodes as { name: string }[]).map(x => x.name), clips = (j.animations as { name: string }[]).map(a => a.name)
@@ -299,7 +301,7 @@ ok(new Set(SPIRIT_ELEMENTS.map(e => formLook('firefly', e)!.url)).size === 4, 't
     const L = formLook('frog', el)!
     ok(!!L && L.name === name && L.url === `/open/spirits/${name}-rigged.glb` && L.form === el, `frog ${el}: ${name} ${L?.url}`)
     ok(!!L.rig && L.rig !== b.rig && L.rig.neck === b.rig!.neck && L.rig.lie === b.rig!.lie && L.rig.glbLen > 0.6, `frog ${el}: her own RigLook on the base's plan (glbLen ${L.rig?.glbLen})`)
-    ok(Math.abs(L.h / b.h - formGrow(name)) < 1e-9 && formGrow(name) >= 1.4, `frog ${el}: grows past the base (dial ${formGrow(name)})`)
+    ok(Math.abs(L.h / b.h - formGrow(name) * formAnchor('frog')) < 1e-9 && formGrow(name) >= 1.4 && L.h > b.h, `frog ${el}: grows past the base (dial ${formGrow(name)} x formAnchor)`)
     ok(L.skin.emissive !== b.skin.emissive && L.hull.color !== b.hull.color, `frog ${el}: her element's tints`)
     ok(fs.existsSync('public' + L.url), `frog ${el}: ${L.url} shipped`)
     const { j, col, n } = glb(L.url), names = (j.nodes as { name: string }[]).map(x => x.name), clips = (j.animations as { name: string }[]).map(a => a.name)
@@ -327,7 +329,7 @@ ok(new Set(SPIRIT_ELEMENTS.map(e => formLook('firefly', e)!.url)).size === 4, 't
     const L = formLook('turtle', el)!
     ok(!!L && L.name === name && L.url === shellGlb(name) && L.url.endsWith('-rigged.glb') && L.url.includes(name) && L.form === el, `turtle ${el}: ${name} ${L?.url}`)
     ok(!!L.rig && L.rig !== b.rig && L.rig.neck === b.rig!.neck && L.rig.lie === b.rig!.lie && L.rig.glbLen > 1.2, `turtle ${el}: her own RigLook on the base's plan (glbLen ${L.rig?.glbLen})`)
-    ok(Math.abs(L.h / b.h - formGrow(name)) < 1e-9 && formGrow(name) >= 1.4, `turtle ${el}: grows past the base (dial ${formGrow(name)})`)
+    ok(Math.abs(L.h / b.h - formGrow(name) * formAnchor('turtle')) < 1e-9 && formGrow(name) >= 1.4 && L.h > b.h, `turtle ${el}: grows past the base (dial ${formGrow(name)} x formAnchor)`)
     ok(L.skin.emissive !== b.skin.emissive && L.hull.color !== b.hull.color, `turtle ${el}: her element's tints`)
     ok(fs.existsSync('public' + L.url), `turtle ${el}: ${L.url} shipped`)
     const { j, col, n } = glb(L.url), names = (j.nodes as { name: string }[]).map(x => x.name), clips = (j.animations as { name: string }[]).map(a => a.name)
@@ -418,6 +420,16 @@ ok(rigLook('fox', v, true) === v, 'rigLook keeps the form (rigs on)')
 ok(rigLook('fox', v, false) === SPIRIT_MODELS.fox, 'rigLook ?rig=0 = the old model')
 ok(rigLook('fox', spiritModelFor('fox')!, true) === SPIRIT_RIGS.fox, 'rigLook base unchanged')
 
+// M249 s4: Alex re-grew five BASES alone (pass 3, and the Hovari re-rule), so their forms must draw at the size their dials were TUNED
+// on, by data, not by formAnchor (the asserts above use it, so they cannot see it broken): form h = base h x dial x tuned / grown
+{ const TUNED: [string, number, number, { h: number }][] = [['fox', 0.70, GROWN.fox.height, SPIRIT_RIGS.fox!], ['frog', 0.40, GROWN.frog.height, BASE_PREVIEW.frog!],
+    ['turtle', 0.45, GROWN.turtle.height, BASE_PREVIEW.turtle!], ['hummingbird', 0.300, GROWN.hummingbird.length!, SPIRIT_RIGS.hummingbird!]]
+  for (const [sp, tuned, grown, b] of TUNED) for (const el of SPIRIT_ELEMENTS) {
+    const L = formLook(sp as 'fox', el); if (!L?.name) continue
+    ok(Math.abs(L.h - b.h * formGrow(L.name) * tuned / grown) < 1e-9, `${sp} ${el}: ${L.name} draws at her tuned size (${L.h.toFixed(3)} = base ${b.h.toFixed(3)} x ${formGrow(L.name)} x ${tuned} / ${grown})`)
+  }
+  ok(Math.abs(SPIRIT_RIGS.hummingbird!.h * 0.300 / 0.219 - GROWN.hummingbird.length!) < 1e-9 && GROWN.hummingbird.length === 0.53, `the base Hovari draws ${GROWN.hummingbird.length} m beak to tail (canon re-ruled)`)
+}
 console.log(`spirit-forms: ${pass} pass, ${fails.length} fail`)
 for (const f of fails) console.log('FAIL', f)
 process.exit(fails.length ? 1 : 0)

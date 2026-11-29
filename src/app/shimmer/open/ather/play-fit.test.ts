@@ -5,13 +5,15 @@
 // asserts she plays it and that her whole body stays clear of that piece's own parts (plotFootprints) while she plays.
 import { makeTrot, type Toy } from './spirit-trot'
 import { FURNITURE } from './furniture'
-import { footBlocked, footDist, plotFootprints, bodyRadius, playSize } from './obstacles'
+import { footBlocked, footDist, plotFootprints, bodyRadius, playSize, spiritNavSize, LONG_BODY_R, GUARD_STEP } from './obstacles'
 import { GROWN } from '../../sprites/creature-size'
 let pass = 0, fail = 0
 const ok = (c: boolean, m: string) => { if (c) pass++; else { fail++; console.log('  x', m) } }
 
-const radii: [string, number][] = [...Object.entries(GROWN).map(([k, v]) => [k, bodyRadius(v as { height: number; length?: number })] as [string, number]),
-  ['r0.15', 0.15], ['r0.3', 0.3], ['r0.45', 0.45]]
+// M249 s4: every species' NAV body (spiritNavSize: the Hovari's is what the game draws), plus the long-body cap r0.6 (LONG_BODY_R)
+const radii: [string, number][] = [...Object.keys(GROWN).map(k => [k, bodyRadius(spiritNavSize(k))] as [string, number]),
+  ['r0.15', 0.15], ['r0.3', 0.3], ['r0.45', 0.45], ['r0.6', 0.6]]
+ok(LONG_BODY_R === 0.6 && radii.every(([, r]) => r <= LONG_BODY_R), 'no body is wider than the long-body cap the pieces are sized for')
 const items = Object.keys(FURNITURE).filter(k => FURNITURE[k].train)
 ok(items.length === 4, `four training pieces (${items.join(',')})`)
 ok(radii.some(([k, r]) => k === 'fox' && r > 0.4), 'the Vulnyx (fox) body is the big one the guard broke on')
@@ -38,8 +40,9 @@ for (const item of items) for (const q of [0, 1, 2, 3]) for (const [sp, r] of ra
 }
 // the measure grows smaller for a bigger body (the posts do not move), and never past the old one for small bodies
 ok((playSize('guard_posts', 0.42) as number) < (playSize('guard_posts', 0.3) as number), 'a bigger body takes a shorter sidestep')
-ok(radii.every(([, r]) => (playSize('guard_posts', r) as number) <= FURNITURE.guard_posts.w / 2 - 0.3), 'never a longer sidestep than the old one')
-ok(playSize('guard_posts', 0.6) === null, 'a body wider than the gap does not fit the posts')
+ok(radii.every(([, r]) => (playSize('guard_posts', r) as number) <= GUARD_STEP) && GUARD_STEP === 0.4, 'never a longer sidestep than the old one (0.4, from the 1.4 m posts)')
+// M249 s4: the posts were widened so the cap (0.6) fits; the meaning stays: a body wider than the gap does not fit
+ok(playSize('guard_posts', 0.7) === null && playSize('goldwood_hurdle', 0.7) === null, 'a body wider than the gap does not fit the posts / hurdle')
 
 console.log(`play-fit: ${pass} pass, ${fail} fail`)
 if (fail) process.exit(1)

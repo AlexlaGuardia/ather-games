@@ -13,6 +13,8 @@ import { gladeHomeBoxes } from './glade-home'
 import { gladePeopleVersion } from './glade-people'
 import { gladeLotBoxes, jettyBoxes, gladeBlueprintVersion } from './glade-lots'
 import { GLADE, WATER_DROP } from './relief'
+import { GROWN, type GrownSize } from '../../sprites/creature-size'
+import { HOVARI_UNIT } from './spirit-models'
 
 /** The boxes that may touch the ground rectangle [x0,x1] x [z0,z1] (extra boxes are fine; missing ones are a hole). */
 export type Structures = (x0: number, z0: number, x1: number, z1: number) => readonly Box[]
@@ -110,6 +112,14 @@ export const LONG_BODY_R = 0.6
 export function formRadius(size: { height: number; length?: number }, h: number): number {
   return bodyRadius(size) * Math.max(1, h / Math.max(0.05, size.height))
 }
+/** M249 s4: the size a species' NAV body is built from (bodyRadius / formRadius). GROWN, except the Hovari's HEIGHT: her look's
+ *  `h` is a glb unit (HOVARI_UNIT, sized so beak to tail = her GROWN length, canon ~0.53 m), not her height, so formRadius
+ *  scales her body from that unit (x1 for the base; a form by her own size), not from GROWN's 0.12 m flier height (which would
+ *  blow her radius up x3). Her length, and so her radius (half of it, capped at LONG_BODY_R), is GROWN's. */
+export const HOVARI_NAV: GrownSize = { height: HOVARI_UNIT, length: GROWN.hummingbird.length }
+export function spiritNavSize(sp: string, fallback: GrownSize = { height: 0.5 }): GrownSize {
+  return sp === 'hummingbird' ? HOVARI_NAV : (GROWN[sp] ?? fallback)
+}
 /** pieces that are ground, not things: she walks on them */
 const isGround = (item: string) => item.includes('_slab') || item === 'lift'
 /** a w x d rect at local (lx, lz) of a piece at (x, z) turned q quarter-turns, as its xz bounds */
@@ -141,10 +151,12 @@ export function plotFootprints(pieces: readonly PlotPiece[]): PieceFoot[] {
  *  ring she runs inside the stakes, shove = half the stone's depth plus what her body needs to touch it, not sink in. A sidestep
  *  sized for old 0.3 m bodies put the 0.42 m Vulnyx's sides on the posts (11-24 resize). undefined = leap (PLAY.side) or not a
  *  training piece; null = her body does not fit the piece at all (it is not hers to play). */
+/** the guard's sidestep for a small body (M239b's, from the 1.4 m posts): M249 s4 widened the posts for 0.6 m bodies, not the step */
+export const GUARD_STEP = 0.4
 export function playSize(item: string, r: number): number | null | undefined {
   const f = FURNITURE[item]; if (!f?.train) return undefined
   const kind = f.play ?? 'leap', gap = 0.01
-  if (kind === 'guard') { const s = Math.min(f.w / 2 - 0.3, f.w / 2 - 0.1 - 0.11 - r - gap); return s >= 0.02 ? s : null }   // posts' inner edge: w/2 - 0.1 - 0.22/2
+  if (kind === 'guard') { const s = Math.min(GUARD_STEP, f.w / 2 - 0.1 - 0.11 - r - gap); return s >= 0.02 ? s : null }   // posts' inner edge: w/2 - 0.1 - 0.22/2
   if (kind === 'laps') { const s = Math.min(f.w / 2 - 0.15, f.w / 2 - 0.05 - 0.035 - r - 2 * gap); return s >= 0.3 ? s : null }   // stakes' inner edge: w/2 - 0.05 - 0.07/2
   if (kind === 'shove') return f.d / 2 + Math.max(0, r + gap - 0.12)   // the trot puts her lunge end at size + 0.12 from the centre
   return f.w / 2 - 0.1 >= r + gap ? undefined : null   // leap: she bounds across between the posts

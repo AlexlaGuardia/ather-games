@@ -7,7 +7,7 @@ import { useFrame } from '@react-three/fiber'
 import type * as THREE from 'three'
 import { GROWN } from '../../sprites/creature-size'
 import type { Species } from '../../spirits/spirit'
-import { bodyBlocked, formRadius } from './obstacles'
+import { bodyBlocked, formRadius, spiritNavSize } from './obstacles'
 import type { Terrain } from './combat'
 import { followIds, spiritLive, subscribeFollow } from './spirit-follow'
 import { speciesOf } from './spirit-seeds'
@@ -39,7 +39,7 @@ function Walker({ id, sp, look, T, keeper }: { id: string; sp: Species; look: Sp
   const g = useRef<THREE.Group>(null), [born, setBorn] = useState(0)
   const ground = useRef(T); ground.current = T
   const nav = useMemo<SpiritNav>(() => {
-    const k = keeper.current, s = formationSlot(id), r = formRadius(GROWN[sp] ?? { height: 0.5 }, look.h), tall = Math.max(GROWN[sp]?.height ?? 0.5, look.h)   // M259 s3: an awakened form's real size
+    const k = keeper.current, s = formationSlot(id), r = formRadius(spiritNavSize(sp), look.h), tall = Math.max(GROWN[sp]?.height ?? 0.5, look.h)   // M259 s3: an awakened form's real size
     // a set-down: behind the keeper, on ground she may stand on, else where they stand
     const back = s && Math.hypot(s.x - k.x, s.z - k.z) < 6 ? { x: s.x, z: s.z } : { x: k.x + Math.sin(k.yaw) * 2.3, z: k.z + Math.cos(k.yaw) * 2.3 }
     // M259 s3: her whole body is kept out of every structure. (Was: structFree(keeper, r), which waved EVERY wall through whenever

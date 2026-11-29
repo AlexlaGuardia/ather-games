@@ -133,9 +133,10 @@ ok(!lineOfSight(Q, 0, 1, -10, 0, 1, 0) && lineOfSight(Q, -8, 1, -10, -8, 1, 0), 
   ok(!footBlocked(F, 0.45 + 0.4, 0, 0.3), 'a smaller body may stand nearer')
   ok(!footBlocked(F, 0.45 + rA * 0.75, 0.45 + rA * 0.75, rA) && footBlocked(F, 0.45 + rA * 0.75, 0, rA), 'a planter corner is rounded by her radius')
   // the piece she plays at keeps only its parts: the guard gap and the ring's inside are hers, a post never
-  ok(footBlocked(F, 0.4, 4, rA) && !footBlocked(F, 0.4, 4, rA, 'gp') && footBlocked(F, 0.6, 4, rA, 'gp'), 'guard posts: the gap is open while she plays them, a post is not')
+  const POST_X = FURNITURE.guard_posts.w / 2 - 0.1   // M249 s4: a post's centre (the posts moved out with the 1.75 m piece; was the literal 0.6)
+  ok(footBlocked(F, 0.4, 4, rA) && !footBlocked(F, 0.4, 4, rA, 'gp') && footBlocked(F, POST_X, 4, rA, 'gp'), 'guard posts: the gap is open while she plays them, a post is not')
   ok(!footBlocked(F, -4 + 1.15, 0, rF, 'rr') && footBlocked(F, -4 + 1.15, 0, rF), 'the ring: its lap line is open only while she plays it')
-  ok(centreIn(F, 0.1, 0.1) === 'pl' && centreIn(F, 0.4, 4) === null && centreIn(F, 0.6, 4) === 'gp', 'centreIn: a planter counts whole, a training piece its parts')
+  ok(centreIn(F, 0.1, 0.1) === 'pl' && centreIn(F, 0.4, 4) === null && centreIn(F, POST_X, 4) === 'gp', 'centreIn: a planter counts whole, a training piece its parts')
 }
 { // steer never ends inside a footprint: a body walks to 40 random goals through a garden of pieces, every step checked
   const r = bodyRadius(GROWN.axolotl), R0 = (() => { let s = 7; return () => ((s = (s * 16807) % 2147483647) / 2147483647) })()
