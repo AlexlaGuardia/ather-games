@@ -65,7 +65,11 @@ async function live(gunId: string) {
     localStorage.setItem('open.tutorial.v1', JSON.stringify(s.tut)); localStorage.setItem('open.loadout.v1', JSON.stringify(s.lo)) }, { tut: TUT, lo: { ...LO, guns: [gunId], primary: gunId, secondary: null } })
   await p.goto(`${url}/shimmer/open/ather?hour=14&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'wilds' && !!(window as any).__ather?.combat, { timeout: 240000 }); await sleep(3000)
-  await dismissStartCard(p); await sleep(1000)
+  // the EliteDesk's swiftshader main thread can be busy for tens of seconds after the scene boots (11-29: the card outlived the 15 s wait):
+  // wait for the real ready signal (the combat handle + the player on the ground), give the tap 60 s, and retry once before failing
+  await poll(async () => p.evaluate(() => !!(window as any).__ather?.combat?.()), 60000); await sleep(1500)
+  try { await dismissStartCard(p, 60000) } catch { await sleep(2000); await dismissStartCard(p, 60000) }
+  await sleep(1000)
   const g = () => p.evaluate(() => { const W = window as any, c = W.__ather.combat(); return { id: c.gun.id, dmg: c.gun.damage, crit: c.gun.crit, clip: c.gun.clip, reload: c.gun.reloadTime, speed: c.gun.projSpeed, cd: c.gun.fireCd, stance: W.__ather.stance().kind, vm: W.__fpGun?.vm?.() ?? null } })
   const tapR = async () => { await p.keyboard.down('KeyR'); await sleep(80); await p.keyboard.up('KeyR'); await sleep(1500) }
   await tapR(); if (!(await poll(async () => { const x = await g(); return x.id === gunId && x.stance === 'weapon' }, 8000))) await tapR()
