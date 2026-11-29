@@ -7,14 +7,14 @@ import { NextResponse } from 'next/server'
 import { readFile } from 'fs/promises'
 import { join } from 'path'
 import { cleanCourse } from '../ather/dash-course'
-import { cleanDashGround } from '../../world/dash-builder'   // M260 s1: the floor sculpt rides with the course
+import { cleanDashGround, cleanDashWater } from '../../world/dash-builder'   // M260 s1: the floor sculpt rides with the course (s3: and the Water brush's pools)
 import { cleanProps } from '../../world/builder-props'   // M260 s2: the scenery placed on the floor (the race draws + blocks it)
 
 export const dynamic = 'force-dynamic'
 const FILE = join(process.cwd(), 'src/app/shimmer/world/dash-edits.json')
 
 export async function GET() {
-  let course = null, ground = null, props: ReturnType<typeof cleanProps> = []
-  try { const j = JSON.parse(await readFile(FILE, 'utf-8')); course = cleanCourse(j); ground = cleanDashGround(j); props = cleanProps(j) } catch { /* nothing published yet */ }
-  return NextResponse.json({ v: 1, ...(course ? { course } : {}), ...(ground ? { ground } : {}), ...(props.length ? { props } : {}) }, { headers: { 'Cache-Control': 'no-store, max-age=0' } })
+  let course = null, ground = null, water: ReturnType<typeof cleanDashWater> = null, props: ReturnType<typeof cleanProps> = []
+  try { const j = JSON.parse(await readFile(FILE, 'utf-8')); course = cleanCourse(j); ground = cleanDashGround(j); water = cleanDashWater(j); props = cleanProps(j) } catch { /* nothing published yet */ }
+  return NextResponse.json({ v: 1, ...(course ? { course } : {}), ...(ground ? { ground } : {}), ...(water ? { water } : {}), ...(props.length ? { props } : {}) }, { headers: { 'Cache-Control': 'no-store, max-age=0' } })
 }

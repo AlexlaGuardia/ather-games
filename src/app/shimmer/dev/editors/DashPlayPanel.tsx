@@ -21,6 +21,9 @@ import { SceneryView } from '../../open/ather/scenery-view'   // M260 s2: the pl
 import { dashScenery, dodgeLane, offAt, pieceGround } from '../../open/ather/dash-scenery'
 import type { Prop } from '../../world/builder-props'
 import type { PlacedProp } from '../../open/ather/scenery'
+import { DashWater } from '../../open/ather/dash-water-view'   // M260 s3
+import { dashPondCells } from '../../world/dash-builder'
+import type { WaterMap } from '../../open/ather/wilds-edits'
 
 const H = ARENA / 2
 /** the race's dash cam (dash-view Follow, desktop) */
@@ -28,7 +31,7 @@ export const CAM = { back: 6.5, up: 3.8, ahead: 4 } as const
 type Shape = ReturnType<typeof useCourseShape>
 type Pose = { t: number; d: number; s: number; kind: SectionKind | null; x: number; y: number; z: number; heading: number; cam: [number, number, number]; look: [number, number, number] }
 
-export default function DashPlayPanel({ course, shape, ground, rev, props }: { course: DashCourse; shape: Shape; /** the draft floor's height (m) at a world point */ ground: (x: number, z: number) => number; rev: number; /** M260 s2: the draft's placed scenery */ props: readonly Prop[] }) {
+export default function DashPlayPanel({ course, shape, ground, rev, props, pools }: { /** M260 s3: the draft's sculpt + Water brush pools */ pools?: { ground: Record<string, number> | null; water: WaterMap | null }; course: DashCourse; shape: Shape; /** the draft floor's height (m) at a world point */ ground: (x: number, z: number) => number; rev: number; /** M260 s2: the draft's placed scenery */ props: readonly Prop[] }) {
   const { line, cum, span } = shape
   const plan = useMemo(() => previewPlan(course, line, cum), [course, line, cum])
   const rt = useMemo(() => raceTrack(course), [course])
@@ -58,6 +61,7 @@ export default function DashPlayPanel({ course, shape, ground, rev, props }: { c
   useEffect(() => {
     const w = window as unknown as { __dashPlay?: unknown }
     w.__dashPlay = { pose: () => (line.length >= 2 ? pose() : null), T: plan.T, playing: () => clock.current.on, shown, play, stop, groundAt: g,
+      /** M260 s3 */ water: dashPondCells(pools?.ground, pools?.water).length,
       /** M260 s2 */ scenery: { drawn: scen.items.length, boxes: scen.boxes.map(b => [b.x0, b.x1, b.z0, b.z1]) } }
     return () => { delete (window as unknown as { __dashPlay?: unknown }).__dashPlay }
   })
@@ -67,7 +71,7 @@ export default function DashPlayPanel({ course, shape, ground, rev, props }: { c
     <div className="flex flex-col gap-1.5" data-testid="dash-play-panel">
       <div className="text-[10px] uppercase tracking-[0.18em] text-white/40">Test run · the race's dash cam</div>
       <div className="relative rounded border border-white/15 overflow-hidden bg-black/50" style={{ height: 320 }} data-testid="dash-preview">
-        {shown && can && <Scene line={line} cum={cum} width={course.width} runs={shape.runs} span={span} yAt={yAt} ground={g} rev={rev} pose={pose} playing={playing} items={scen.items} />}
+        {shown && can && <Scene line={line} cum={cum} width={course.width} runs={shape.runs} span={span} yAt={yAt} ground={g} rev={rev} pose={pose} playing={playing} items={scen.items} pools={pools} />}
         {!shown && <div className="absolute inset-0 flex flex-col items-center justify-center gap-3">
           <button onClick={play} disabled={!can} data-testid="dash-play"
             className="w-24 h-24 rounded-full border-2 border-amber-300 bg-amber-500/25 text-amber-100 text-4xl leading-none flex items-center justify-center hover:bg-amber-500/40 disabled:opacity-30 disabled:cursor-not-allowed"
@@ -87,7 +91,7 @@ export default function DashPlayPanel({ course, shape, ground, rev, props }: { c
 }
 
 /** the dash cam view: the draft floor (sculpt and all), the tent wall, the lane in its section colours, the test Vulnyx */
-function Scene({ line, cum, width, runs, span, yAt, ground, rev, pose, playing, items }: { line: Pt[]; cum: number[]; width: number; runs: CourseRun[]; span: { s0: number }; yAt: (d: number, x: number, z: number) => number; ground: (x: number, z: number) => number; rev: number; pose: () => Pose; playing: boolean; items: readonly PlacedProp[] }) {
+function Scene({ line, cum, width, runs, span, yAt, ground, rev, pose, playing, items, pools }: { pools?: { ground: Record<string, number> | null; water: WaterMap | null }; line: Pt[]; cum: number[]; width: number; runs: CourseRun[]; span: { s0: number }; yAt: (d: number, x: number, z: number) => number; ground: (x: number, z: number) => number; rev: number; pose: () => Pose; playing: boolean; items: readonly PlacedProp[] }) {
   const look = useMemo(() => spiritModelFor('fox'), [])
   const floor = useMemo(() => {
     const geo = new THREE.PlaneGeometry(ARENA, ARENA, ARENA, ARENA); geo.rotateX(-Math.PI / 2)
@@ -108,6 +112,7 @@ function Scene({ line, cum, width, runs, span, yAt, ground, rev, pose, playing, 
       ))}
       {runs.map((r, i) => <Ribbon key={`${i}:${rev}`} pts={r.pts} width={width} col={r.col} y={p => yAt(dOf(p), p[0], p[1]) + 0.04} />)}
       <SceneryView items={items} />
+      {pools && <DashWater ground={pools.ground} water={pools.water} rev={rev} />}{/* M260 s3: the Water brush's pools */}
       <Runner pose={pose} playing={playing} look={look} />
       <DashCam pose={pose} />
     </Canvas>

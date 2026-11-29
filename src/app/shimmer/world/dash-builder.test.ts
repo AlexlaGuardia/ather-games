@@ -1,5 +1,5 @@
 // BETA M260 s1: the Dash tent floor as a builder map (pure). Run: npx tsx src/app/shimmer/world/dash-builder.test.ts
-import { DASH_BRUSH_TILE, DASH_N, DASH_SIZE, DASH_LAYER_TILE, sampleDashBase, dashDeltaAt, cleanDashGround } from './dash-builder'
+import { DASH_BRUSH_TILE, DASH_N, DASH_SIZE, DASH_LAYER_TILE, sampleDashBase, dashDeltaAt, cleanDashGround, cleanDashWater, dashPondCells, dashSandAt, DASH_SAND } from './dash-builder'
 import { ARENA, emptyCourse, type DashCourse } from '../open/ather/dash-course'
 import { applyBrush, mergeEdits, cleanTile, type Edits } from '../open/ather/wilds-edits'
 import { cleanLayer, sameLayer } from './builder'
@@ -45,6 +45,27 @@ let maxLift = 0
 for (let d = 0; d < lifted.track.len; d += 1) { const p = racerAt(lifted, d, 0); maxLift = Math.max(maxLift, lifted.lift(p.x, p.z)) }
 ok(maxLift > 3, `the course runs over the hill (max lift along it ${maxLift.toFixed(2)} m)`)
 ok(trackY(lifted.track, 5) === trackY(flat.track, 5), 'the section heights are unchanged (the lift adds on top)')
+
+
+// ── M260 s3: the Water brush's pools (cleanDashWater, dashPondCells) + the sand look ──
+{
+  const N = DASH_N
+  const cx = N - 1, k = (i: number, j: number) => String(j * cx + i)
+  ok(cleanDashWater(null) === null && cleanDashWater({ water: {} }) === null && cleanDashWater({ water: { dash: { x: 1, [-1]: 3 } } }) === null, 's3 junk water reads as none')
+  const lay = cleanDashWater({ water: { dash: { [k(45, 45)]: 10, [k(46, 45)]: 10, [k(10, 10)]: 0, [String(cx * cx)]: 10 } } })
+  ok(!!lay && Object.keys(lay).length === 2, `s3 a layer's water.dash keeps the two real cells (${JSON.stringify(lay)})`)
+  const route = cleanDashWater({ water: lay })
+  ok(JSON.stringify(route) === JSON.stringify(lay), 's3 the route shape ({ water: { k: dm } }) reads the same')
+  const flat = dashPondCells(null, lay)
+  ok(flat.length === 2 && flat.every(c => c.y === 1) && flat[0].x0 === 0 && flat[0].z0 === 0, `s3 on the flat floor both cells are wet at 1 m, at their world spot (${JSON.stringify(flat)})`)
+  // a hill under one cell: its corners stand at 2 m, over the 1 m level -> dry
+  const hill: Record<string, number> = {}; for (const [i, j] of [[46, 45], [47, 45], [46, 46], [47, 46]]) hill[String(j * N + i)] = 20
+  const onHill = dashPondCells(hill, lay)
+  ok(onHill.length === 1 && onHill[0].x0 === 0, `s3 a cell whose ground stands above the level stays dry (${onHill.length} wet)`)
+  ok(dashPondCells(null, null).length === 0, 's3 no water, no cells')
+  const s0 = dashSandAt(0, 1), up = dashSandAt(4, 1), dn = dashSandAt(-4, 1)
+  ok(Math.abs(s0[0] - DASH_SAND[0]) < 1e-9 && up[0] > s0[0] && dn[0] < s0[0] && s0[1] > s0[2], `s3 the floor is the old sand, lighter up a hill, darker in a dip (${s0.map(v => v.toFixed(2))})`)
+}
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed')
 process.exit(fails ? 1 : 0)

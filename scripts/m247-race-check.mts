@@ -9,6 +9,7 @@
 //   tries are deleted at the start and at the end.
 // M260 s1: --served <file> = race on THAT dash-edits answer (the page's GET is answered in the page with it: m247-course-editor-check
 //   writes the scratch publish there), and assert every racer stands on the sculpted floor (racer y vs the served ground's lift).
+// M260 s3: with Water brush pools served (`water`), the race draws every wet cell (window.__dash.water).
 // M260 s2: with placed scenery served (`props`), the race draws it (data-dash-scenery, window.__dash.scenery) and no racer stands inside
 //   a blocking box; racers swerve round a solid piece on the course (probe `dodge` > 0). Assert 4 (on the course) now counts only the
 //   samples where she is NOT swerving round a piece (a swerve may take her up to dash-scenery DODGE.reach past the edge).
@@ -21,7 +22,7 @@ import { fairDoor, tentsOf, tentLabel, type Network } from '../src/app/shimmer/o
 import { COURSE_LEN } from '../src/app/shimmer/open/ather/fair-dash-race'
 import { cleanCourse } from '../src/app/shimmer/open/ather/dash-course'
 import { raceTrack, trackY } from '../src/app/shimmer/open/ather/dash-track'
-import { cleanDashGround } from '../src/app/shimmer/world/dash-builder'
+import { cleanDashGround, cleanDashWater, dashPondCells } from '../src/app/shimmer/world/dash-builder'
 import { cleanDashProps } from '../src/app/shimmer/open/ather/dash-scenery'
 import { wipeKeeperSaves } from './lib/keeper-save.mts'
 if (!process.env.ATHER_SESSION_SECRET) {
@@ -56,6 +57,7 @@ ghost(KB, 'owl', 'Athowl', 300000); ghost(KC, 'turtle', 'Turtle', 300001); ghost
 // the served course: what the race must run
 const SERVED = process.argv.includes('--served') ? process.argv[process.argv.indexOf('--served') + 1] : ''
 const served = SERVED ? { ok: true, type: 'application/json', j: JSON.parse(readFileSync(SERVED, 'utf8')) } : await fetch(`${url}/shimmer/open/dash-edits`, { cache: 'no-store' }).then(async r => ({ ok: r.ok, type: r.headers.get('content-type') ?? '', j: await r.json().catch(() => null) })).catch(() => ({ ok: false, type: '', j: null }))
+const water = dashPondCells(cleanDashGround(served.j), cleanDashWater(served.j)).length   // M260 s3: the Water brush's wet cells served
 const ground = cleanDashGround(served.j), want = raceTrack(cleanCourse(served.j), ground), props = cleanDashProps(served.j)
 ok(served.ok && /json/.test(served.type) && served.j?.v === 1, `0a. GET /shimmer/open/dash-edits answers the published course as JSON (${served.j?.course ? 'a course is published' : 'none published'})`)
 console.log(`   expect: ${want.published ? 'published' : 'fallback'} track, ${want.track.len.toFixed(1)} m, width ${want.width}, ${want.track.sections.map(s => s.kind).join('>')}`)
@@ -124,11 +126,11 @@ try {
   ok(scene.models === 5 && !!models && models.mounted >= 5 && ['fox', 'owl', 'turtle', 'axolotl'].every(s => (models.species[s] ?? 0) >= 1), `3. the five racers are REAL spirit models (${scene.models} with a model; probe mounted ${models?.mounted}, ${JSON.stringify(models?.species)})`)
   // sample the race: every racer on the course, clips by section
   const clips: Record<string, Set<string>> = {}, shot = new Set<string>()
-  let worstOff = 0, samples = 0, racersSeen = 0, dMax = 0, maxLift = 0, worstBelow = -Infinity, inside = 0, dodged = 0, boxes: number[][] = [], drawn = 0
+  let worstOff = 0, samples = 0, racersSeen = 0, dMax = 0, maxLift = 0, worstBelow = -Infinity, inside = 0, dodged = 0, boxes: number[][] = [], drawn = 0, wetDrawn = -1
   for (let i = 0; i < 1200 && !(await p.$('[data-dash-result]')); i++) {
-    const pr = await p.evaluate(() => { const d = (window as any).__dash; return d ? { width: d.width, racers: d.racers.filter(Boolean), sc: d.scenery } : null }).catch(() => null)
+    const pr = await p.evaluate(() => { const d = (window as any).__dash; return d ? { width: d.width, racers: d.racers.filter(Boolean), sc: d.scenery, water: d.water } : null }).catch(() => null)
     if (pr) {
-      racersSeen = Math.max(racersSeen, pr.racers.length); boxes = pr.sc?.boxes ?? []; drawn = pr.sc?.drawn ?? 0
+      racersSeen = Math.max(racersSeen, pr.racers.length); wetDrawn = pr.water ?? -1; boxes = pr.sc?.boxes ?? []; drawn = pr.sc?.drawn ?? 0
       for (const r of pr.racers) { const lf = want.lift(r.x, r.z); maxLift = Math.max(maxLift, lf); worstBelow = Math.max(worstBelow, trackY(want.track, r.d) + lf - 0.2 - r.y); samples++; if (!(r.dodge > 0)) worstOff = Math.max(worstOff, r.off - pr.width / 2); else dodged++; dMax = Math.max(dMax, r.d); (clips[r.sp] ??= new Set()).add(r.clip)
         if (boxes.some(b => r.x > b[0] && r.x < b[1] && r.z > b[2] && r.z < b[3])) inside++ }
     }
@@ -146,6 +148,7 @@ try {
     ok(drawn >= props.length && boxes.length >= 1, `4c. M260 s2: the race draws the placed scenery (${drawn} of ${props.length} served pieces; ${boxes.length} blocking boxes; race root says ${dom})`)
     ok(inside === 0 && dodged > 0, `4c. M260 s2: no racer passes through a solid piece (${inside} samples inside a box; ${dodged} samples swerving round one)`)
   }
+  if (water) ok(wetDrawn === water, `4d. M260 s3: the race draws the Water brush's pool (${wetDrawn} of ${water} served wet cells)`)
   if (ground) ok(maxLift > 1 && worstBelow <= 0.05, `4b. M260: they run ON the sculpted floor (the course's ground rises ${maxLift.toFixed(2)} m; worst racer ${worstBelow.toFixed(2)} m under it)`)
   ok(dMax > want.track.len * 0.9, `5. they run it to the finish (furthest ${dMax.toFixed(1)} of ${want.track.len.toFixed(1)} m)`)
   ok(Object.values(clips).some(c => c.has('run')) && Object.values(clips).some(c => c.has('walk') || c.has('idle') || c.has('lie')) && Object.values(clips).some(c => c.has('sit')), `6. the clip follows the section (run, a slower walk/idle in water/climb/blocks, sit when home)`)

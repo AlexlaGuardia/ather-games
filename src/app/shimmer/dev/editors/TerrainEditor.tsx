@@ -36,7 +36,7 @@ import type { OvTile, OvSource } from './builder-overview'
 import { loadRegion, type Region } from '../../open/region'
 import { wildsOverlay, wildsPathRoads, gladeOverlay, nyxOverlay, poisIn, roadsIn, POI_COLOR, ROAD_COLOR, EMPTY_OVERLAY, type Overlay, type OvRoad } from './builder-pois'
 import { GLADE_TILE_CENTER, GLADE_SIZE } from '../../world/glade-builder'
-import { DASH_BRUSH_TILE, DASH_LAYER_TILE, DASH_WATER_Y, DASH_SIZE, DASH_TILE_CENTER, sampleDashBase } from '../../world/dash-builder'   // M260 s1
+import { DASH_BRUSH_TILE, DASH_LAYER_TILE, DASH_WATER_Y, DASH_SIZE, DASH_TILE_CENTER, sampleDashBase, DASH_POOL_DEPTH, DASH_WALL, dashSandAt } from '../../world/dash-builder'   // M260 s1 (s3: the pool depth + the sand look)
 import { useDashCourse, useCourseShape, SprayPanel, CourseOverlay, hasCourse } from './dash-spray'   // M260 s1: the spray can
 import { NYX_TILE_M } from '../../world/nyx-builder'
 import { zoneParts } from '../../open/ather/zone-parts'   // M84 s3: Fly shows each zone's build
@@ -87,6 +87,9 @@ const isCheck = (n: string) => n.startsWith('check:')
 /** ox, oz = the tile's centre in world coords (a Wilds tile: tx/ty * TILE_M; the Glade's tile: its own centre). `voidV` (Glade):
  *  vertices that are NOT ground: heightAt answers NaN there, so the brush skips them, and Fly drops their triangles. */
 interface Base { meta: WildsMeta; tx: number; ty: number; ox: number; oz: number; h: Float32Array; voided?: Uint8Array; voidV?: Uint8Array }
+// M260 s3: the Water brush, said plainly on the dash map (Alex 11-29: "i cant work out the water terrain tool")
+const DASH_WATER_HINT = `Drag to paint a pool. The water stands ${DASH_POOL_DEPTH} m over the sand where you first click; lower ground fills deeper, higher ground stays dry (pale blue). New pool starts a new level. It shows in Fly, the test run and the race. Undo takes it back.`
+const waterTag = (lv: number, h: number) => lv > h ? `water ${lv.toFixed(1)} m · ${(lv - h).toFixed(1)} m deep` : `water ${lv.toFixed(1)} m · dry here`
 type Tool = Brush | 'water' | 'dry' | 'falls' | 'void' | 'zone' | 'place' | 'nodes' | 'settle' | 'spray'
 const TOOLS: Tool[] = [...BRUSHES, 'water', 'dry', 'falls', 'void', 'zone', 'nodes', 'settle', 'spray']   // M260 s1: 'spray' = the Dash course's can (dash map only)
 const TOOL_KEY: Record<Tool, string> = { raise: 'Raise', lower: 'Lower', flatten: 'Flatten', smooth: 'Smooth', water: 'Water', dry: 'Dry', falls: 'Falls', void: 'Void', zone: 'Zone', place: 'Place', nodes: 'Nodes', settle: 'Settlements', spray: 'Spray can' }
@@ -140,7 +143,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
   const [nzType, setNzType] = useState<NodeZoneType | 'erase'>('none'), [nzStep, setNzStep] = useState(2)   // M86: the node-zone brush
   const [voidMode, setVoidMode] = useState<-1 | 1>(-1)   // M104: the void brush erases (-1, the crust holds) or paints (1)
   const line = useRef<[number, number][] | null>(null)   // the waterfall line being drawn (tile-local)
-  const [radius, setRadius] = useState(16)
+  const [radius, setRadius] = useState(dash ? 5 : 16)   // M260 s3: a 16 m brush paints a third of the 90 m Dash floor in one dab
   const [strength, setStrength] = useState(0.2)
   const [showEdits, setShowEdits] = useState(true)
   const [hover, setHover] = useState<{ x: number; z: number; h: number; d: number } | null>(null)
@@ -403,13 +406,18 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
       else if (glade && poolOver(B.ox - B.meta.sizeX / 2 + i * cell, B.oz - B.meta.sizeZ / 2 + j * cell, h)) { const d = Math.min(1, (POOL_Y - h) / 2); r = 0.66 - 0.3 * d; g = 0.84 - 0.22 * d; b = 0.95 - 0.08 * d }   // M157: the Moonwell's own water
       else if (B.voided?.[vi]) { r = 0.10; g = 0.11; b = 0.15 }
       else if (h < waterY) { const d = Math.min(1, (waterY - h) / 12); r = 0.30 - 0.18 * d; g = 0.52 - 0.22 * d; b = 0.72 - 0.20 * d }
+      else if (dash) {   // M260 s3: the old course page's tent floor (sand, lighter up a hill, darker in a dip), a soft 1 m contour; the wall round it
+        ;[r, g, b] = dashSandAt(h, shade)
+        if (Math.floor(h) !== Math.floor(hr) || Math.floor(h) !== Math.floor(hd)) { r *= 0.9; g *= 0.9; b *= 0.9 }
+        if (i === 0 || j === 0 || i === nx - 1 || j === nz - 1) [r, g, b] = DASH_WALL
+      }
       else {
         ;[r, g, b] = ramp(h - waterY); r *= shade; g *= shade; b *= shade
         const band = (y: number, s: number) => Math.floor((y - waterY) / s)
         if (band(h, 25) !== band(hr, 25) || band(h, 25) !== band(hd, 25)) { r *= 0.55; g *= 0.55; b *= 0.55 }
         else if (band(h, 5) !== band(hr, 5) || band(h, 5) !== band(hd, 5)) { r *= 0.8; g *= 0.8; b *= 0.8 }
       }
-      if (showEdits && wl !== null && !(wl > lo)) { b += (1 - b) * 0.35; g += (0.9 - g) * 0.15 }   // painted, but the ground stands above the level: dry
+      if ((showEdits || dash) && wl !== null && !(wl > lo)) { b += (1 - b) * 0.35; g += (0.9 - g) * 0.15 }   // painted, but the ground stands above the level: dry
       if (showEdits && E?.[k]) { const t = Math.min(0.5, Math.abs(E[k]) / 80); if (E[k] > 0) { r += (1 - r) * t; b += (0.6 - b) * t } else { b += (1 - b) * t; r *= 1 - t } }
       const o = k * 4; px[o] = Math.min(255, r * 255); px[o + 1] = Math.min(255, g * 255); px[o + 2] = Math.min(255, b * 255); px[o + 3] = 255
     }
@@ -511,7 +519,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
     if (opts.current.brush === 'zone') { zoneDrag.current = { ax: p.x, az: p.z, bx: p.x, bz: p.z }; setZoneBox(null); return }   // M84 s1: drag a rectangle
     hist.current.begin(edits.current, allKeys())
     let target = opts.current.brush === 'flatten' ? heightAt(p.x, p.z) : undefined
-    if (opts.current.brush === 'water' && opts.current.level === null) { target = Math.round((heightAt(p.x, p.z) + 1) * 10) / 10; setLevel(target) }
+    if (opts.current.brush === 'water' && opts.current.level === null) { target = Math.round((heightAt(p.x, p.z) + (dash ? DASH_POOL_DEPTH : 1)) * 10) / 10; setLevel(target) }
     else if (opts.current.brush === 'water') target = opts.current.level ?? undefined
     applyAt(p.x, p.z, target)
     const timer = window.setInterval(() => { const q = paint.current; if (q) applyAt(q.x, q.z, q.target) }, TICK_MS)
@@ -821,10 +829,11 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
             </div>
           )}
           {/* the 3x3 ring only: bases caches every tile opened this session (builder-fly-check saw 18 meshes after two tiles) */}
-          <BuilderFly tiles={[...bases.current.entries()].filter(([, b]) => Math.abs(b.tx - B.tx) <= 1 && Math.abs(b.ty - B.ty) <= 1).map(([name, b]): FlyTile => ({ name, ox: b.ox, oz: b.oz, nx: b.meta.nx, nz: b.meta.nz, cell: b.meta.cell, sizeX: b.meta.sizeX, sizeZ: b.meta.sizeZ, h: b.h, waterY: b.meta.waterY, voidV: b.voidV, noSea: solo, full: solo }))}
+          <BuilderFly tiles={[...bases.current.entries()].filter(([, b]) => Math.abs(b.tx - B.tx) <= 1 && Math.abs(b.ty - B.ty) <= 1).map(([name, b]): FlyTile => ({ name, ox: b.ox, oz: b.oz, nx: b.meta.nx, nz: b.meta.nz, cell: b.meta.cell, sizeX: b.meta.sizeX, sizeZ: b.meta.sizeZ, h: b.h, waterY: b.meta.waterY, voidV: b.voidV, noSea: solo, full: solo, sand: dash }))}
             deltas={n => edits.current[n]} rev={rev} heightAt={heightAt} radius={radius} focus={glade ? GLADE_FOCUS : { x: B.ox, z: B.oz }}
             onBegin={beginAt} onMove={moveAt} onEnd={endStroke} lockLook={lockLook} onLock={setLocked} overlay={flyOv} parts={flyParts} pool={glade}
-            place={canPlace ? place.api : undefined} placing={placing} fixed={glade} />
+            place={canPlace ? place.api : undefined} placing={placing} fixed={glade}
+            dashWater={dash ? { ground: edits.current[DASH_LAYER_TILE] ?? null, water: (edits.current[wkey(DASH_LAYER_TILE)] as WaterMap | undefined) ?? null } : undefined} />
           {placing && <PlaceHud place={place} locked={locked} count={pieceCount(propList)} status={status} />}
           {!full && !placing && <div className="absolute left-2 bottom-2 rounded bg-black/60 px-2 py-1 text-[11px] font-mono text-white/75 tabular-nums pointer-events-none" data-testid="fly-hud">
             {TOOL_KEY[brush]} · strength {strength.toFixed(2)} m/tick (- =) · radius {radius} m ([ ]){lockLook ? (locked ? ' · Esc frees the mouse' : ' · click to lock the mouse') : ''}
@@ -835,9 +844,12 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
         <canvas ref={canvas} className="w-full h-full block" style={{ cursor: 'none' }}
           onPointerDown={onDown} onPointerMove={onMove} onPointerUp={endStroke} onPointerCancel={endStroke}
           onPointerLeave={() => { setCursor(null); setHover(null) }} data-testid="terrain-canvas" />
+        {cursor && B && brush === 'water' && hover && Number.isFinite(hover.h) && <div className="absolute pointer-events-none rounded bg-black/70 px-1.5 py-0.5 text-[11px] font-mono text-sky-200" style={{ left: `${cursor.u * 100}%`, top: `${cursor.v * 100}%`, transform: 'translate(12px, 12px)' }} data-testid="water-level-tag">
+          {waterTag(level ?? Math.round((hover.h + (dash ? DASH_POOL_DEPTH : 1)) * 10) / 10, hover.h)}</div>}
         {cursor && B && (
           <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 1 1" preserveAspectRatio="none">
-            <circle cx={cursor.u} cy={cursor.v} r={radius / B.meta.sizeX} fill="none" stroke="white" strokeOpacity={0.9} strokeWidth={0.002} />
+            {brush === 'water' ? <circle cx={cursor.u} cy={cursor.v} r={radius / B.meta.sizeX} fill="#4aa0d0" fillOpacity={0.35} stroke="#7cc4ff" strokeOpacity={0.95} strokeWidth={0.003} data-testid="water-preview" />   /* M260 s3: where the water goes */
+              : <circle cx={cursor.u} cy={cursor.v} r={radius / B.meta.sizeX} fill="none" stroke="white" strokeOpacity={0.9} strokeWidth={0.002} />}
             <circle cx={cursor.u} cy={cursor.v} r={0.0025} fill="white" />
           </svg>
         )}
@@ -870,7 +882,8 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
         edits={n => edits.current[n]} waterY={glade ? GLADE_WATER_Y : dash ? DASH_WATER_Y : nyx ? NYX_WATER_Y : 0} rev={rev + rawN} tint={showEdits}
         overlay={showOv ? { data: ovAll, c0: glade ? GLADE_TILE_CENTER : dash ? DASH_TILE_CENTER : { x: 0, z: 0 }, tileM: glade ? GLADE_SIZE : dash ? DASH_SIZE : nyx ? NYX_TILE_M : TILE_M } : undefined}
         px={solo ? 128 : 32} maxW={solo ? 300 : 560} note={!solo && !nyx && rawN < tiles.length ? `loading tiles ${rawN}/${tiles.length}…` : undefined} />}
-      {dash && ready && <DashPlayPanel course={dashCourse.course} shape={dashShape} ground={heightAt} rev={rev} props={propList} />}
+      {dash && ready && <DashPlayPanel course={dashCourse.course} shape={dashShape} ground={heightAt} rev={rev} props={propList}
+        pools={{ ground: edits.current[DASH_LAYER_TILE] ?? null, water: (edits.current[wkey(DASH_LAYER_TILE)] as WaterMap | undefined) ?? null }} />}
       </div>
 
       <div className="flex flex-col gap-3 min-w-[240px] text-sm">
@@ -925,20 +938,22 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
             onRestore={id => setSettles(patchEdit(settlesRef.current, id, { removed: undefined }))} />}
           {brush === 'flatten' && <div className="text-[11px] text-white/45 mt-1">levels to the height under your first click</div>}
           {brush === 'zone' && <div className="text-[11px] text-white/45 mt-1" data-testid="zone-hint">drag a building zone: the ground inside levels to the height under your first click, the edge blends over {ZONE_BLEND_M} m. Click a zone to tag or delete it. Delete puts the ground back (undo does not reach past a zone). {zones.length} zone{zones.length === 1 ? '' : 's'} on this map.</div>}
-          {(brush === 'water' || brush === 'dry') && <div className="text-[11px] text-white/45 mt-1">{brush === 'water' ? 'paints water at the level below; it fills wherever the level stands above the ground (carve a bowl, paint = a lake). A pond edge over lower water falls by itself.' : 'removes painted water and waterfall lines under the brush'}</div>}
+          {dash && brush === 'water' && <div className="text-[11px] text-sky-200/80 mt-1" data-testid="water-hint">{DASH_WATER_HINT}</div>}
+          {(brush === 'water' || brush === 'dry') && !(dash && brush === 'water') && <div className="text-[11px] text-white/45 mt-1">{brush === 'water' ? 'paints water at the level below; it fills wherever the level stands above the ground (carve a bowl, paint = a lake). A pond edge over lower water falls by itself.' : 'removes painted water and waterfall lines under the brush'}</div>}
           {brush === 'falls' && <div className="text-[11px] text-white/45 mt-1">drag along a cliff edge: water springs out of it and falls to the lower side, onto painted water if there is some</div>}
           {brush === 'falls' && <label className="flex flex-col gap-1 mt-2"><span className="text-[10px] uppercase tracking-[0.18em] text-white/40">Fall width <span className="tabular-nums text-white/80 normal-case tracking-normal">{fallW.toFixed(1)}</span></span><input type="range" min={0.4} max={6} step={0.1} value={fallW} onChange={e => setFallW(+e.target.value)} /></label>}
         </div>
 
-        <div>
+        {(brush === 'water' || picking) && <div data-testid="water-level">
           <div className="text-[10px] uppercase tracking-[0.18em] text-white/40 mb-1">Water level</div>
           <div className="flex gap-1 items-center">
             <input type="number" step={0.1} value={level ?? ''} placeholder="first click + 1 m" onChange={e => setLevel(e.target.value === '' ? null : +e.target.value)}
               className="bg-black/40 border border-white/15 rounded px-2 py-1 font-mono text-xs w-32 tabular-nums" />
             <span className="text-xs text-white/40">m</span>
             <button className={`${btn} ${picking ? on : off}`} onClick={() => setPicking(v => !v)}>{picking ? 'click the map…' : 'Pick'}</button>
+            {level !== null && <button className={`${btn} ${off}`} onClick={() => setLevel(null)} data-testid="water-level-reset">New pool</button>}
           </div>
-        </div>
+        </div>}
 
         <label className="flex flex-col gap-1">
           <span className="text-[10px] uppercase tracking-[0.18em] text-white/40">Radius <span className="tabular-nums text-white/80 normal-case tracking-normal">{radius} m</span> <span className="normal-case tracking-normal text-white/30">[ ]</span></span>

@@ -107,6 +107,33 @@ try {
   ok(ck0.tight.length === 0, `2. the loop has no tight turn (${ck0.tight.length}); cam spots ${ck0.cam.length}`)
   ok(hill === await T('heightAt', 25, 0), '2. spraying never touched the sculpt')
   await o.screenshot({ path: `${out}/b-course-sprayed.png` })
+  // 2c. M260 s3 (Alex 11-29: "i cant work out the water terrain tool"): the Water brush, as a newcomer would: pick it, see the plain
+  //   hint + a blue preview ring with the level tag, drag once in the loop's middle; the 2D map turns blue there, Undo takes it back,
+  //   paint again; Fly and the Play panel draw the pool (wet cells), the publish carries water.dash (the race draws it: m247-race-check).
+  await o.click('[data-testid="brush-water"]'); await sleep(250)
+  { const a = px(0, 0); await o.mouse.move(a.x, a.y); await o.mouse.move(a.x + 2, a.y + 2); await sleep(300) }
+  const wHint = await o.$eval('[data-testid="water-hint"]', e => e.textContent ?? '').catch(() => '')
+  const wPrev = !!(await o.$('[data-testid="water-preview"]')), wTag = await o.$eval('[data-testid="water-level-tag"]', e => e.textContent ?? '').catch(() => '')
+  ok(/pool/i.test(wHint) && /race/i.test(wHint) && wPrev && /deep/.test(wTag), `2c. M260 s3: the Water brush says what it does, previews where it goes, tags the level ('${wTag}'; hint '${wHint.slice(0, 60)}...')`)
+  const blueAt = (x: number, z: number) => o.evaluate((i: number, j: number) => { const c = document.querySelector('[data-testid="terrain-canvas"]') as HTMLCanvasElement; const d = c.getContext('2d')!.getImageData(i, j, 1, 1).data; return d[2] > d[0] + 40 }, Math.round(x + 45), Math.round(z + 45)) as Promise<boolean>
+  const dry0 = !(await blueAt(0, 0))
+  await drag([[-5, -1], [0, 0], [5, 1]]); await sleep(400)
+  const wet1 = await blueAt(0, 0), cells1 = Object.keys((await T('layer') as any)?.water?.dash ?? {}).length
+  await o.keyboard.down('Control'); await o.keyboard.press('KeyZ'); await o.keyboard.up('Control'); await sleep(400)
+  const undone = !(await blueAt(0, 0))
+  await drag([[-5, -1], [0, 0], [5, 1]]); await sleep(400)
+  const wet2 = await blueAt(0, 0)
+  ok(dry0 && wet1 && undone && wet2, `2c. one drag paints a pool you can see on the 2D map (before dry ${dry0}, after blue ${wet1}; ctrl+z dry again ${undone}; painted again ${wet2})`)
+  ok(hill === await T('heightAt', 25, 0) && (await T('dash.line') as any[]).length === L, '2c. the water never touched the sculpt or the course')
+  await o.screenshot({ path: `${out}/b3-water-painted.png` })
+  await o.click('[data-testid="view-fly"]'); await sleep(3500)
+  const flyWet = await o.evaluate(() => (window as W).__builderFly?.dashWater?.() ?? 0) as number
+  ok(flyWet > 20, `2c. Fly draws the pool (${flyWet} wet cells)`)
+  await o.screenshot({ path: `${out}/b4-water-fly.png` })
+  await o.click('[data-testid="view-2d"]'); await sleep(600)
+  const playWet = await o.evaluate(() => (window as W).__dashPlay?.water ?? 0) as number
+  ok(playWet > 20, `2c. the Play panel's test run draws the pool (${playWet} wet cells)`)
+  await o.click('[data-testid="brush-spray"]'); await sleep(200)
   // 2b. M260 s2: place scenery in Fly (Place mode, the Glade's own): a Large rock ON the path, a tree + a rock beside it
   const onPath = line[18], beside = (i: number, m: number) => { const a = line[i - 1], b = line[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; return [line[i][0] - dz / l * m, line[i][1] + dx / l * m] as [number, number] }
   const PIECES: [string, [number, number]][] = [['filler:rock-large', onPath], ['tree:grove', beside(30, 6)], ['filler:rock-medium', beside(10, -5)]]
@@ -174,7 +201,8 @@ try {
   await sleep(800)
   ok(!!pubOk && posts.includes('dash:publish') && S.index.live === 2 && !!S.live.tiles?.dash && JSON.stringify(S.live.course?.marks) === JSON.stringify(c1.marks), `6. Publish lands terrain + course on the SCRATCH store (live v${S.index.live}, ${Object.keys(S.live.tiles?.dash ?? {}).length} sculpted vertices + the course)`)
   ok(PIECES.every(([k]) => (S.live.props ?? []).some((p: any) => p.k === k)), `6. M260 s2: the publish carries the placed scenery (${(S.live.props ?? []).length} pieces)`)
-  writeFileSync(`${out}/scratch-dash-edits.json`, JSON.stringify({ v: 1, course: S.live.course, ground: S.live.tiles.dash, props: S.live.props }))
+  ok(Object.keys(S.live.water?.dash ?? {}).length > 20, `6. M260 s3: the publish carries the pool (${Object.keys(S.live.water?.dash ?? {}).length} water cells)`)
+  writeFileSync(`${out}/scratch-dash-edits.json`, JSON.stringify({ v: 1, course: S.live.course, ground: S.live.tiles.dash, props: S.live.props, water: S.live.water?.dash }))
   console.log(`  wrote ${out}/scratch-dash-edits.json (what GET /shimmer/open/dash-edits would serve): m247-race-check --served it`)
   const real1 = await store(); const h1 = hashes(real1.j)
   ok(JSON.stringify(h0) === JSON.stringify(h1), `7. the REAL store is untouched (${JSON.stringify(h1)}; ${posts.length} POSTs answered by the scratch store)`)

@@ -22,6 +22,9 @@ import type { RigClip } from './spirit-rig'
 import { SceneryView } from './scenery-view'   // M260 s2: the Glade's own instanced scenery draw
 import { dashScenery, dodgeLane, offAt, pieceGround } from './dash-scenery'
 import type { Prop } from '../../world/builder-props'
+import { DashWater } from './dash-water-view'   // M260 s3
+import { dashPondCells } from '../../world/dash-builder'
+import type { WaterMap } from './wilds-edits'
 
 export interface Entry extends Racer { who: string; name: string; you?: boolean }
 export interface RaceResult { ms: number; place: number; order: { who: string; name: string; ms: number | null; you: boolean }[] }
@@ -175,7 +178,7 @@ export function clipFor(doing: Doing, go: boolean, flier: boolean): RigClip {
 }
 
 export const RACER_SCALE = 1.6
-type Probe = { track: 'published' | 'fallback'; len: number; width: number; /** M260 s1: sculpted vertices under the race */ ground: number; /** M260 s2: placed pieces drawn, and the blocking boxes (x0,x1,z0,z1) */ scenery: { drawn: number; boxes: number[][] }; racers: { sp: string; you: boolean; x: number; y: number; z: number; d: number; off: number; clip: string; /** M260 s2: how far she swerved round a piece (m) */ dodge: number }[] }
+type Probe = { track: 'published' | 'fallback'; len: number; width: number; /** M260 s1: sculpted vertices under the race */ ground: number; /** M260 s3: wet cells drawn */ water: number; /** M260 s2: placed pieces drawn, and the blocking boxes (x0,x1,z0,z1) */ scenery: { drawn: number; boxes: number[][] }; racers: { sp: string; you: boolean; x: number; y: number; z: number; d: number; off: number; clip: string; /** M260 s2: how far she swerved round a piece (m) */ dodge: number }[] }
 function Racer3D({ e, rt, lane, n, at, clip, probe, path }: { e: Entry; rt: RaceTrack; lane: number; n: number; at: () => RunState; clip: RigClip; probe: Probe; /** M260 s2: her lane round the solid pieces (dash-scenery dodgeLane) */ path: Float32Array }) {
   const g = useRef<THREE.Group>(null), flier = FLIERS.includes(e.species), swimmer = SWIMMERS.includes(e.species), o0 = laneOffset(lane, n, rt.width)
   const look = useMemo(() => spiritModelFor(e.species as Species), [e.species]), acc = useRef(1)
@@ -244,16 +247,17 @@ function Stepper({ racers, states, rolls, onTick, speed, rt }: { racers: Entry[]
 }
 
 const COUNT_S = 3, WAIT_S = 15
-export function DashRace({ racers, seed, phone, onDone, speed, course, ground, props }: { racers: Entry[]; seed: number; phone: boolean; onDone: (r: RaceResult) => void; /** M243 dev: fixed steps at this speed */ speed?: number
+export function DashRace({ racers, seed, phone, onDone, speed, course, ground, props, water }: { racers: Entry[]; seed: number; phone: boolean; onDone: (r: RaceResult) => void; /** M243 dev: fixed steps at this speed */ speed?: number
   /** M247 s2: the published course (GET /shimmer/open/dash-edits); none = the fixed course on the stadium loop */ course?: DashCourse | null
   /** M260 s1: the published floor sculpt (dash-builder dm deltas); none = flat */ ground?: Record<string, number> | null
-  /** M260 s2: the published scenery (dash-scenery cleanDashProps) */ props?: readonly Prop[] }) {
+  /** M260 s2: the published scenery (dash-scenery cleanDashProps) */ props?: readonly Prop[]
+  /** M260 s3: the published Water brush pools (dash-builder cleanDashWater) */ water?: WaterMap | null }) {
   const rt = useMemo(() => raceTrack(course, ground), [course, ground])
   // M260 s2: the pieces stand on the track (inside its width) or the sand; the solid ones block and each racer's lane goes round them
   const scen = useMemo(() => dashScenery(props ?? [], pieceGround({ line: rt.line, cum: rt.cum, s0: rt.s0, len: rt.track.len, width: rt.width }, (d, x, z) => trackY(rt.track, d) + rt.lift(x, z), (x, z) => FLOOR + rt.lift(x, z))), [props, rt])
   const paths = useMemo(() => racers.map((_, i) => dodgeLane({ line: rt.line, cum: rt.cum, s0: rt.s0, len: rt.track.len, width: rt.width }, scen.boxes, laneOffset(i, racers.length, rt.width))), [racers, rt, scen])
-  const probe = useMemo<Probe>(() => ({ track: rt.published ? 'published' : 'fallback', len: rt.track.len, width: rt.width, ground: Object.keys(ground ?? {}).length,
-    scenery: { drawn: scen.items.length, boxes: scen.boxes.map(b => [b.x0, b.x1, b.z0, b.z1].map(v => +v.toFixed(3))) }, racers: [] }), [rt, ground, scen])
+  const probe = useMemo<Probe>(() => ({ track: rt.published ? 'published' : 'fallback', len: rt.track.len, width: rt.width, ground: Object.keys(ground ?? {}).length, water: dashPondCells(ground, water).length,
+    scenery: { drawn: scen.items.length, boxes: scen.boxes.map(b => [b.x0, b.x1, b.z0, b.z1].map(v => +v.toFixed(3))) }, racers: [] }), [rt, ground, scen, water])
   useEffect(() => { const w = window as unknown as { __dash?: Probe }; w.__dash = probe; return () => { if (w.__dash === probe) delete w.__dash } }, [probe])
   const states = useRef<RunState[]>(racers.map(() => startState(rt.track)))
   const rolls = useMemo(() => racers.map((_, i) => seeded(seed + i * 7919)), [racers, seed])
@@ -289,6 +293,7 @@ export function DashRace({ racers, seed, phone, onDone, speed, course, ground, p
         <ambientLight intensity={0.35} />
         <directionalLight position={[10, 40, 8]} intensity={1.0} />
         <TentHall lift={rt.lift} />
+        <DashWater ground={ground} water={water} base={FLOOR} />{/* M260 s3: the Water brush's pools */}
         <Bleachers cheer={cheerLevel} />
         <TrackMesh rt={rt} />
         <SceneryView items={scen.items} />

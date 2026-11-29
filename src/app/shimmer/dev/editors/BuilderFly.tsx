@@ -23,7 +23,9 @@ import { poolSheet } from '../../open/ather/moonwell-water'
 import { gladeFrame } from '../../open/ather/glade-layer'
 import { GladeWater } from '../../open/ather/glade-layer-view'
 import { GLADE_LAYER_TILE } from '../../world/glade-builder'
-import { WATER_PREFIX } from '../../open/ather/wilds-edits'
+import { WATER_PREFIX, type WaterMap } from '../../open/ather/wilds-edits'
+import { DashWater } from '../../open/ather/dash-water-view'   // M260 s3
+import { dashSandAt } from '../../world/dash-builder'
 import { isPlace } from '../../world/builder-props'
 import { PlaceLayer, GladeFixed, useCentre, aimed, type PlaceApi } from './place-mode'   // M153 s1a
 import { zonePartBoxes, type ZonePart } from '../../open/ather/zone-parts'
@@ -36,6 +38,8 @@ export interface FlyTile { name: string; ox: number; oz: number; nx: number; nz:
   voidV?: Uint8Array
   /** the Glade: no sea plane (the Nyx continent's edge tiles have void past the region but keep their sea) */
   noSea?: boolean
+  /** M260 s3 (the Dash floor): coloured as the old course page's sand, not the altitude ramp */
+  sand?: boolean
   /** M157 (the Glade, one tile): every 4 m vertex on the game's own triangles, so Fly draws exactly the ground the keeper walks */
   full?: boolean }
 interface Props {
@@ -64,6 +68,8 @@ interface Props {
   placing?: boolean
   /** M153 s1a: today's houses, stations, gate and people, see-through */
   fixed?: boolean
+  /** M260 s3 (the Dash floor): the draft's sculpt + the Water brush's pools, drawn */
+  dashWater?: { ground: Record<string, number> | null; water: WaterMap | null }
 }
 // sRGB -> linear (three's own SRGBToLinear is not exported from the package root at runtime, though the types say it is)
 const lin = (c: number) => { c = Math.min(1, c); return c < 0.04045 ? c * 0.0773993808 : Math.pow(c * 0.9478672986 + 0.0521327014, 2.4) }
@@ -101,7 +107,7 @@ function TileMesh({ t, deltas, rev, onDown, onMoveP }: { t: FlyTile; deltas: Pro
       const v = j * cols + i, k = Math.min(t.nz - 1, j * stride) * t.nx + Math.min(t.nx - 1, i * stride)
       const y = t.h[k] + (E?.[k] ?? 0) / 10
       P[v * 3 + 1] = y
-      const [r, g, b] = y < t.waterY ? [0.30, 0.48, 0.66] : ramp(y - t.waterY)
+      const [r, g, b] = t.sand ? dashSandAt(y, 1) : y < t.waterY ? [0.30, 0.48, 0.66] : ramp(y - t.waterY)   // M260 s3: the Dash floor is sand
       const tint = E?.[k] ? 1.12 : 1   // edited ground reads a touch brighter, like the 2D view's tint
       // M83 s1c: the ramp is sRGB (the 2D canvas paints it raw); three treats vertex colours as LINEAR and re-encodes on output,
       // so raw values came out washed (pale hills, near-white peaks). Decode once here.
@@ -313,7 +319,7 @@ export default function BuilderFly(p: Props) {
           if (!(o as THREE.Mesh).isMesh) return
           if (skip.has(o)) return
           if (inParts.has(o)) { n.partMeshes++; return }
-          if (o.userData?.pool || o.userData?.gladeWater) return   // M157: the Moonwell's water is not terrain
+          if (o.userData?.pool || o.userData?.gladeWater || o.userData?.dashWater !== undefined) return   // M157 (M260 s3: the Dash pools too): the Moonwell's water is not terrain
           const t = (o as THREE.Mesh).geometry?.type
           if (t === 'BufferGeometry') n.tiles++; else if (t === 'PlaneGeometry') n.sea++; else if (t === 'RingGeometry') n.ring++; else n.other.push(t ?? o.type)
         })
@@ -329,6 +335,8 @@ export default function BuilderFly(p: Props) {
       fixed: () => { let meshes = 0; const folk: string[] = []; sceneRef.current?.getObjectByName('glade-fixed')?.traverse(o => { if ((o as THREE.Mesh).isMesh) meshes++ }); sceneRef.current?.getObjectByName('glade-people')?.traverse(o => { if (o.userData?.fixedFolk) folk.push(o.userData.fixedFolk as string) }); const mo = sceneRef.current?.getObjectByName('fly-momo'), v = mo && new THREE.Vector3(); let mm = 0; mo?.traverse(o => { if ((o as THREE.Mesh).isMesh) mm++ }); return { folk, meshes, momo: mo && v ? { x: mo.getWorldPosition(v).x, y: v.y, z: v.z, yaw: mo.rotation.y, meshes: mm } : null } },
       /** M160: the draft's painted water cells and the valley's trees as drawn */
       draft: () => { let water = 0, trees = 0; sceneRef.current?.traverse(o => { if (o.userData?.gladeWater) water = ((o as THREE.Mesh).geometry.index?.count ?? 0) / 6; if (o.userData?.meadowGhosts) trees = (o as THREE.InstancedMesh).count }); return { water, trees } },
+      /** M260 s3: the Dash floor's pools as drawn (wet cells) */
+      dashWater: () => { let n = 0; sceneRef.current?.traverse(o => { if (typeof o.userData?.dashWater === 'number') n += o.userData.dashWater }); return n },
       pool: () => { let n = 0; sceneRef.current?.traverse(o => { if (o.userData?.pool) n++ }); return n },
       /** M105: the overlay drawn in the scene: road lines, POI pins, labels (each label's POI + the ground height it sits on) */
       overlay: () => {
@@ -366,6 +374,7 @@ export default function BuilderFly(p: Props) {
       {/* the Glade (tiles with void) has no sea: its islands float in the cloud */}
       {p.tiles.length > 0 && !p.tiles.some(t => t.noSea) && <mesh rotation={[-Math.PI / 2, 0, 0]} position={[p.focus.x, waterY, p.focus.z]}><planeGeometry args={[3200, 3200]} /><meshLambertMaterial color="#3d6f99" transparent opacity={0.75} /></mesh>}
       {p.pool && <PoolWater heightAt={p.heightAt} rev={p.rev} />}
+      {p.dashWater && <DashWater ground={p.dashWater.ground} water={p.dashWater.water} rev={p.rev} />}
       {!p.placing && !walking && <Cursor at={hover} radius={p.radius} heightAt={p.heightAt} />}
       {p.place && <PlaceLayer api={p.place} active={!!p.placing} heightAt={p.heightAt} rev={p.rev} label={labelTex} solids={solids} />}
       {p.fixed && <GladeDraft place={p.place} deltas={p.deltas} rev={p.rev} heightAt={p.heightAt} />}
