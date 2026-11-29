@@ -28,6 +28,8 @@ const VIEWS: { name: string; x: number; z: number; note: string }[] = [
   { name: 'springs', x: -400, z: -300, note: 'first-wilds springs cells (-390,-170)/(-430,-450): seeps + crystals' },
   { name: 'edge', x: -85, z: 205, note: 'meadow (-180,200) | thicket (10,210) biome edge' },
   { name: 'vantage', x: NaN, z: NaN, note: 'highest walkable ground within 450 m of the waymark (found in page)' },
+  // M293 s4 shot view (only with --only bigtop): 45 m in front of the tent nearest the start (network-s1.json tents[4]), facing it
+  { name: 'bigtop', x: 172 + Math.sin(0.4968) * 45, z: 1154 + Math.cos(0.4968) * 45, note: 'facing the big top at (172,1154)', face: Math.atan2(Math.sin(0.4968), Math.cos(0.4968)) } as any,
 ]
 const YAWS = [0, Math.PI / 2, Math.PI, Math.PI * 1.5]
 const rows: any[] = []
@@ -46,7 +48,7 @@ try {
   ok(await until(async () => ((await gauge(p))?.calls ?? 0) > 0, 30000), 'gauge on')
   await sleep(6000)
   for (const v of VIEWS) {
-    if (only.length && !only.includes(v.name)) continue
+    if (only.length ? !only.includes(v.name) : v.name === 'bigtop') continue
     if (v.name === 'vantage') {
       const best = await p.evaluate(() => { const g = (window as any).__ather; let b = { x: -300, z: 300, y: -1e9 }
         for (let x = -750; x <= 150; x += 15) for (let z = -150; z <= 750; z += 15) { const y = g.ground(x, z); if (Number.isFinite(y) && y > b.y) b = { x, z, y } }
@@ -57,9 +59,9 @@ try {
     await sleep(14000)   // stream the tiles round the new spot
     await p.evaluate((X, Z) => { const g = (window as any).__ather; g.tp(X, Z, 0); g.pin?.(true) }, v.x, v.z)
     const ways: any[] = []
-    for (const yaw of YAWS) {
+    for (const yaw of ((v as any).face !== undefined ? [(v as any).face] : YAWS)) {
       await p.keyboard.press('ShiftLeft'); await sleep(150)
-      await p.evaluate((Y) => (window as any).__ather.look(Y, -0.12), yaw)
+      await p.evaluate((Y, P) => (window as any).__ather.look(Y, P), yaw, (v as any).face !== undefined ? 0.02 : -0.12)
       await sleep(2500)
       const s: any[] = []
       for (let t = 0; t < secs; t++) { await sleep(1000); const r = await gauge(p); if (r?.calls) s.push(r) }
@@ -67,7 +69,7 @@ try {
     }
     const worst = ways.reduce((a, b) => (b.calls > a.calls ? b : a))
     await p.keyboard.press('ShiftLeft'); await sleep(150)
-    await p.evaluate((Y) => (window as any).__ather.look(Y * Math.PI / 180, -0.12), worst.yaw); await sleep(2500)
+    await p.evaluate((Y, P) => (window as any).__ather.look(Y, P), (v as any).face ?? worst.yaw * Math.PI / 180, (v as any).face !== undefined ? 0.02 : -0.12); await sleep(2500)
     const b = await p.evaluate(() => (window as any).__ather?.breakdown?.(2))
     await p.screenshot({ path: `${out}/${v.name}-${VW}.png` })
     const st = await p.evaluate(() => (window as any).__ather.state())
