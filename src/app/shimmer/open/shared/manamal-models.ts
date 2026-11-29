@@ -15,6 +15,8 @@ export const MANAMAL_PUBLIC = false
 export const MANAMAL_MODELS: Partial<Record<CompanionId, ManamalModelSpec>> = {
   // a young fawn, small: 0.60 m to the antler tips (about a third of a keeper), 0.42 m nose to tail
   drifthorn: { url: '/open/manamals/drifthorn-rigged.glb', icon: '/open/manamals/drifthorn-icon.png', h: 0.6, walkV: 0.5, runV: 2.4, emissive: '#ffb45a', emissiveI: 0.1 },
+  // a young cub, chunky: 0.62 m to the tall mushroom (head top ~0.50 m), 0.51 m nose to tail; walk 1:1 at 0.42 m/s, run 1.9 (rootback-metrics.json)
+  rootback: { url: '/open/manamals/rootback-rigged.glb', icon: '/open/manamals/rootback-icon.png', h: 0.62, walkV: 0.42, runV: 1.9, emissive: '#ffb45a', emissiveI: 0.1 },
 }
 export const manamalModel = (id: CompanionId): ManamalModelSpec | null => MANAMAL_MODELS[id] ?? null
 

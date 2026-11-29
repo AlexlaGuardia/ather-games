@@ -4,12 +4,15 @@
 //   owner    OWNER profile (every non-GET stubbed: nothing saved), Drifthorn as the companion on the companions preview (the keeper
 //            page's own Follower; the live page hydrates the owner account's real companion): the MODEL is mounted (window.__manamalModel.mounted.drifthorn), its glb fetched, and it walks when she does
 //   player   NON-owner keeper, same seed: no model mounted, the glb never asked for (she keeps the glow)
-//   OWNER_KEY=... npx tsx scripts/m274-drifthorn-check.mts [--url https://ather.games] [--shots dir]
+//   OWNER_KEY=... npx tsx scripts/m274-drifthorn-check.mts [--id drifthorn] [--url https://ather.games] [--shots dir]
+// M274 s2: --id runs the same three cases for any built Mana'mal (rootback, ...); the default stays drifthorn.
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'fs'
 import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), shots = flag('--shots', ''), KEY = process.env.OWNER_KEY
+const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), shots = flag('--shots', ''), KEY = process.env.OWNER_KEY, ID = flag('--id', 'drifthorn')
+if (!/^[a-z]+$/.test(ID)) { console.error('bad --id'); process.exit(2) }
+const NAME = ID[0].toUpperCase() + ID.slice(1), GID = `gallery-${ID}`
 if (!KEY) { console.error('no OWNER_KEY'); process.exit(2) }
 if (shots) mkdirSync(shots, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
@@ -36,17 +39,17 @@ try {
     const { ctx, p, errs } = await page(true)
     await p.evaluateOnNewDocument(() => { const f = window.fetch.bind(window); window.fetch = (u, i) => ((i?.method ?? 'GET').toUpperCase() !== 'GET') ? Promise.resolve(new Response('{}', { status: 200 })) : f(u, i); navigator.sendBeacon = () => true })
     await p.goto(`${url}/shimmer/dev?mode=spirits&spirit=1`, { waitUntil: 'load', timeout: 240000 })
-    const row = await p.waitForSelector('[data-manamal-row="drifthorn"]', { timeout: 120000 }).catch(() => null)
-    ok(!!row, 'gallery: the Mana\'mals row "drifthorn" is there')
-    await p.evaluate(() => document.querySelector('[data-manamal-row="drifthorn"]')?.scrollIntoView({ block: 'center' }))
-    await p.waitForFunction(() => ((window as any).__manamalModel?.mounted?.['gallery-drifthorn'] ?? 0) > 0, { timeout: 120000 }).catch(() => {})
-    ok(((await probe(p)).mounted['gallery-drifthorn'] ?? 0) > 0, 'gallery: the model is up on its stage')
+    const row = await p.waitForSelector(`[data-manamal-row="${ID}"]`, { timeout: 120000 }).catch(() => null)
+    ok(!!row, `gallery: the Mana'mals row "${ID}" is there`)
+    await p.evaluate((id: string) => document.querySelector(`[data-manamal-row="${id}"]`)?.scrollIntoView({ block: 'center' }), ID)
+    await p.waitForFunction((g: string) => ((window as any).__manamalModel?.mounted?.[g] ?? 0) > 0, { timeout: 120000 }, GID).catch(() => {})
+    ok(((await probe(p)).mounted[GID] ?? 0) > 0, 'gallery: the model is up on its stage')
     for (const c of ['idle', 'walk', 'run', 'sit', 'lie']) {
-      await p.evaluate((c: string) => (document.querySelector(`[data-manamal-clip="${c}"]`) as HTMLButtonElement | null)?.click(), c)
+      await p.evaluate((c: string, id: string) => ((document.querySelector(`[data-manamal-row="${id}"] [data-manamal-clip="${c}"]`) ?? document.querySelector(`[data-manamal-clip="${c}"]`)) as HTMLButtonElement | null)?.click(), c, ID)
       await sleep(1200)
-      const got = (await probe(p)).clips['gallery-drifthorn']
+      const got = (await probe(p)).clips[GID]
       ok(got === c, `gallery: clip ${c} plays (got ${got})`)
-      if (shots) { const el = await p.$('[data-manamal-stage="drifthorn"]'); await el?.screenshot({ path: `${shots}/gallery-${c}.png` }) }
+      if (shots) { const el = await p.$(`[data-manamal-stage="${ID}"]`); await el?.screenshot({ path: `${shots}/${ID}-gallery-${c}.png` }) }
     }
     ok(errs.length === 0, `gallery: 0 page errors${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''}`)
     await ctx.close()
@@ -55,28 +58,28 @@ try {
   for (const owner of [true, false]) {
     const tag = owner ? 'owner' : 'player'
     const { ctx, p, errs, glb } = await page(owner)
-    await p.evaluateOnNewDocument((tut: object) => {
+    await p.evaluateOnNewDocument((tut: object, id: string) => {
       const f = window.fetch.bind(window); window.fetch = (u, i) => ((i?.method ?? 'GET').toUpperCase() !== 'GET') ? Promise.resolve(new Response('{}', { status: 200 })) : f(u, i); navigator.sendBeacon = () => true
       if (sessionStorage.getItem('m274')) return; sessionStorage.setItem('m274', '1')
       localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('open.tutorial.v1', JSON.stringify(tut))
-      localStorage.setItem('open.companion.v1', JSON.stringify({ active: 'drifthorn', met: ['drifthorn'], sentHome: false }))
-    }, TUT)
+      localStorage.setItem('open.companion.v1', JSON.stringify({ active: id, met: [id], sentHome: false }))
+    }, TUT, ID)
     // the live keeper page hydrates the owner ACCOUNT's companion from the cloud save (Alex's real one), so the owner case runs on the
     // companions preview (/shimmer/open/preview/companions?id=drifthorn: the very Follower -> CompanionBody -> owner gate the keeper page mounts)
-    await p.goto(`${url}/shimmer/open/preview/companions?id=drifthorn`, { waitUntil: 'load', timeout: 240000 }); await sleep(6000)
+    await p.goto(`${url}/shimmer/open/preview/companions?id=${ID}`, { waitUntil: 'load', timeout: 240000 }); await sleep(6000)
     await dismissStartCard(p).catch(() => {}); await sleep(500)
-    if (owner) await p.waitForFunction(() => ((window as any).__manamalModel?.mounted?.drifthorn ?? 0) > 0, { timeout: 60000 }).catch(() => {})
+    if (owner) await p.waitForFunction((id: string) => ((window as any).__manamalModel?.mounted?.[id] ?? 0) > 0, { timeout: 60000 }, ID).catch(() => {})
     const m0 = await probe(p)
-    if (shots) await p.screenshot({ path: `${shots}/${tag}-still.png` })
+    if (shots) await p.screenshot({ path: `${shots}/${ID}-${tag}-still.png` })
     let walked = false
-    for (let t = 0; t < 24; t++) { await sleep(500); const c = (await probe(p)).clips.drifthorn; if (c === 'walk' || c === 'run') walked = true }   // the preview's keeper walks a loop
-    if (shots) await p.screenshot({ path: `${shots}/${tag}-walk.png` })
+    for (let t = 0; t < 24; t++) { await sleep(500); const c = (await probe(p)).clips[ID]; if (c === 'walk' || c === 'run') walked = true }   // the preview's keeper walks a loop
+    if (shots) await p.screenshot({ path: `${shots}/${ID}-${tag}-walk.png` })
     if (owner) {
-      ok((m0.mounted.drifthorn ?? 0) > 0, `owner: her Drifthorn draws as the MODEL (mounted ${m0.mounted.drifthorn ?? 0}, clip ${m0.clips.drifthorn})`)
-      ok(glb.some(u => /drifthorn-rigged\.glb/.test(u)), 'owner: the rigged glb was fetched')
+      ok((m0.mounted[ID] ?? 0) > 0, `owner: her ${NAME} draws as the MODEL (mounted ${m0.mounted[ID] ?? 0}, clip ${m0.clips[ID]})`)
+      ok(glb.some(u => u.includes(`/${ID}-rigged.glb`)), `owner: the rigged glb (${ID}) was fetched`)
       ok(walked, 'owner: she walks / runs when the keeper moves')
     } else {
-      ok(!(m0.mounted.drifthorn > 0) && !((await probe(p)).mounted.drifthorn > 0), 'player: no model mounted (the glow, unchanged)')
+      ok(!(m0.mounted[ID] > 0) && !((await probe(p)).mounted[ID] > 0), 'player: no model mounted (the glow, unchanged)')
       ok(glb.length === 0, `player: the Mana'mal glb never asked for (${glb.length})`)
     }
     ok(errs.length === 0, `${tag}: 0 page errors${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''}`)

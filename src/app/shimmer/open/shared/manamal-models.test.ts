@@ -9,8 +9,10 @@ const ROOT = join(__dirname, '../../../../..')
 ok(MANAMAL_PUBLIC === false, 'owner preview: the model is not public yet')
 const d = manamalModel('drifthorn')
 ok(!!d, 'Drifthorn has a model row')
-ok(manamalModel('rootback') === null, 'Rootback (not built) has none: it keeps the glow')
+ok(manamalModel('tuskroot') === null, 'Tuskroot (not built) has none: it keeps the glow')   // was Rootback until M274 s2 built it
 ok(!!d && d.h >= 0.45 && d.h <= 0.75, `a young fawn, small: 0.45-0.75 m (got ${d?.h})`)
+const r = manamalModel('rootback')   // M274 s2
+ok(!!r && r.h >= 0.5 && r.h <= 0.8 && r.walkV < r.runV, `Rootback, a young cub: 0.5-0.8 m to the mushroom, walk under run (got ${r?.h})`)
 for (const [id, s] of Object.entries(MANAMAL_MODELS)) {
   const glb = join(ROOT, 'public', s!.url), icon = join(ROOT, 'public', s!.icon)
   ok(existsSync(glb) && existsSync(icon), `${id}: glb + icon are in public/`)
