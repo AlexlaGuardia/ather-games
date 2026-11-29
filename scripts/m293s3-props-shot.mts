@@ -31,28 +31,14 @@ try {
   await sleep(6000); await dismissStartCard(p, 30000).catch(() => false)
   const shoot = async (name: string, x: number, z: number, yaw: number, pitch: number) => {
     await p.evaluate((X, Z, Y, P) => { const g = (window as any).__ather; g.pin?.(false); g.tp(X, Z, Y); g.look(Y, P) }, x, z, yaw, pitch)
+    await sleep(4000); await p.evaluate((X, Z, Y, P) => { const g = (window as any).__ather; g.tp(X, Z, Y); g.look(Y, P) }, x, z, yaw, pitch)   // again, on the streamed ground
     await sleep(2500); await p.evaluate(() => (window as any).__ather.pin?.(true)); await sleep(3500)
     const calls = await p.evaluate(() => (window as any).__ather?.calls?.() ?? -1)
     await p.mouse.move(5, 5); await p.screenshot({ path: `${out}/${tag}-${name}-${VW}.png` })
     console.log(`  SHOT ${name} at ${x.toFixed(1)},${z.toFixed(1)} calls/frame ${calls}`)
     return calls
   }
-  // ── the nearest generated settlement: door 0's lamp, from 3.2 m out in front of its door
   const me = await p.evaluate(() => { const st = (window as any).__ather.state(); return { x: st.px as number, z: st.pz as number } })
-  const sets = await p.evaluate(() => (window as any).__atherNet?.().settlements ?? []) as { id: string; x: number; z: number }[]
-  const s = sets.filter(t => t.id !== 'moonwell').sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0]
-  ok(!!s, `a settlement near the waymark (${s?.id} at ${s?.x},${s?.z}; keeper ${me.x.toFixed(0)},${me.z.toFixed(0)})`)
-  if (s) {
-    const turn = h01(s.id, 2) * Math.PI * 2, doors = 3 + Math.floor(h01(s.id, 1) * 3), a = -0.9
-    const local = new THREE.Vector3(1.7, 1.9, 0.6).applyEuler(new THREE.Euler(0, a, 0)).add(new THREE.Vector3(Math.sin(a) * 10.4, 0.05, -6 + Math.cos(a) * 7.2))
-    const lamp = local.applyEuler(new THREE.Euler(0, turn, 0)).add(new THREE.Vector3(s.x, 0, s.z))
-    const fx = Math.sin(a + turn), fz = Math.cos(a + turn)
-    await shoot('door-lamp', lamp.x + fx * 3.2 - fz * 0.8, lamp.z + fz * 3.2 + fx * 0.8, Math.atan2(fx, fz) - 0.25, -0.05)
-    const well = new THREE.Vector3(0, 0, 5).applyEuler(new THREE.Euler(0, turn, 0)).add(new THREE.Vector3(s.x, 0, s.z))
-    const wx = Math.sin(turn), wz = Math.cos(turn)
-    await shoot('well-knoll', well.x + wx * 9, well.z + wz * 9, Math.atan2(wx, wz), -0.12)
-    console.log(`  settlement ${s.id}: ${doors} doors, turn ${turn.toFixed(3)}`)
-  }
   // ── the Burrfolk camp: travel there, then stand 2.6 m in front of the first stall's plank
   const tx = Math.floor((BURR_CAMP.x + 500) / 1000), tz = Math.floor((BURR_CAMP.z + 500) / 1000), tile = tiles.find(t => t.tx === tx && t.ty === tz)
   if (tile && Math.hypot(me.x - BURR_CAMP.x, me.z - BURR_CAMP.z) > 150) {
@@ -63,6 +49,26 @@ try {
   const st = campStalls()[0], sx = Math.sin(st.yaw), sz = Math.cos(st.yaw)
   await shoot('stall', st.x + sx * 2.6 + sz * 0.6, st.z + sz * 2.6 - sx * 0.6, Math.atan2(sx, sz) + 0.2, -0.3)
   await shoot('camp', BURR_CAMP.x + 9, BURR_CAMP.z + 9, Math.atan2(1, 1), -0.15)
+  // ── the nearest generated settlement: door 0's lamp, from 3.2 m out in front of its door
+  const sets = await p.evaluate(() => (window as any).__atherNet?.().settlements ?? []) as { id: string; x: number; z: number }[]
+  const s = sets.filter(t => t.id !== 'moonwell').sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0]
+  ok(!!s, `a settlement near the waymark (${s?.id} at ${s?.x},${s?.z}; keeper ${me.x.toFixed(0)},${me.z.toFixed(0)})`)
+  if (s) {
+    const stx = Math.floor((s.x + 500) / 1000), stz = Math.floor((s.z + 500) / 1000), stile = tiles.find(t => t.tx === stx && t.ty === stz)
+    if (stile && Math.hypot(me.x - s.x, me.z - s.z) > 150) {   // far: arrive by a waymark on its tile so the ground streams in
+      await p.evaluate((T, x, z) => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'm293s3-set', tile: T, x, y: 0, z, biome: 2, made: 0 } }), stile.name, s.x + 12 - stx * 1000, s.z + 12 - stz * 1000)
+      await sleep(12000)
+    }
+    const turn = h01(s.id, 2) * Math.PI * 2, doors = 3 + Math.floor(h01(s.id, 1) * 3), a = -0.9
+    const local = new THREE.Vector3(1.7, 1.9, 0.6).applyEuler(new THREE.Euler(0, a, 0)).add(new THREE.Vector3(Math.sin(a) * 10.4, 0.05, -6 + Math.cos(a) * 7.2))
+    const lamp = local.applyEuler(new THREE.Euler(0, turn, 0)).add(new THREE.Vector3(s.x, 0, s.z))
+    const fx = Math.sin(a + turn), fz = Math.cos(a + turn)
+    await shoot('door-lamp', lamp.x + fx * 3.2 - fz * 0.8, lamp.z + fz * 3.2 + fx * 0.8, Math.atan2(fx, fz) - 0.25, -0.05)
+    const well = new THREE.Vector3(0, 0, 5).applyEuler(new THREE.Euler(0, turn, 0)).add(new THREE.Vector3(s.x, 0, s.z))
+    const wx = Math.sin(turn), wz = Math.cos(turn)
+    await shoot('well-knoll', well.x + wx * 9, well.z + wz * 9, Math.atan2(wx, wz), -0.12)
+    console.log(`  settlement ${s.id}: ${doors} doors, turn ${turn.toFixed(3)}`)
+  }
 } catch (e) { ok(false, `crashed: ${String(e).slice(0, 300)}`) }
 ok(errs.length === 0, `0 page errors (${errs.length}) ${errs.slice(0, 3).join(' | ')}`)
 await br.close()
