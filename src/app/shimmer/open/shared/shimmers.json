@@ -240,8 +240,7 @@
   "shift": 0.21,
   "glow": "#fdcf52",
   "glowI": 3.05,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "form:luminel": {
   "mode": "shift",
@@ -250,8 +249,7 @@
   "shift": 0.21,
   "glow": "#fdcf52",
   "glowI": 3.05,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "form:vulnarc": {
   "mode": "shift",
@@ -260,8 +258,7 @@
   "shift": 0.21,
   "glow": "#fdcf52",
   "glowI": 3.05,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "form:vulnore": {
   "mode": "shift",
@@ -270,8 +267,7 @@
   "shift": 0.21,
   "glow": "#fdcf52",
   "glowI": 3.05,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "form:vulnix": {
   "mode": "shift",
@@ -280,8 +276,7 @@
   "shift": 0.21,
   "glow": "#fdcf52",
   "glowI": 3.05,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "form:aurlotl": {
   "mode": "shift",
@@ -290,8 +285,7 @@
   "shift": 0.21,
   "glow": "#fdcf52",
   "glowI": 3.05,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "form:arclotl": {
   "mode": "shift",
@@ -300,8 +294,7 @@
   "shift": 0.21,
   "glow": "#fdcf52",
   "glowI": 3.05,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "form:craglotl": {
   "mode": "shift",
@@ -310,8 +303,7 @@
   "shift": 0.21,
   "glow": "#fdcf52",
   "glowI": 3.05,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "form:lumebear": {
   "mode": "shift",
@@ -320,8 +312,7 @@
   "shift": 0.21,
   "glow": "#fdcf52",
   "glowI": 3.05,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "form:voltbear": {
   "mode": "shift",
@@ -330,8 +321,7 @@
   "shift": 0.21,
   "glow": "#fdcf52",
   "glowI": 3.05,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "form:tidebear": {
   "mode": "shift",
@@ -340,8 +330,7 @@
   "shift": 0.21,
   "glow": "#fdcf52",
   "glowI": 3.05,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "form:aurmere": {
   "mode": "shift",
@@ -350,8 +339,7 @@
   "shift": 0.21,
   "glow": "#fdcf52",
   "glowI": 3.05,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "form:voltmere": {
   "mode": "shift",
@@ -360,8 +348,7 @@
   "shift": 0.21,
   "glow": "#fdcf52",
   "glowI": 3.05,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "form:tidemere": {
   "mode": "shift",
@@ -370,8 +357,7 @@
   "shift": 0.21,
   "glow": "#fdcf52",
   "glowI": 3.05,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "form:voltowl": {
   "mode": "shift",
@@ -380,8 +366,7 @@
   "shift": 0.21,
   "glow": "#fdcf52",
   "glowI": 3.05,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "form:cragowl": {
   "mode": "shift",
@@ -390,8 +375,7 @@
   "shift": 0.21,
   "glow": "#fdcf52",
   "glowI": 3.05,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "form:tideowl": {
   "mode": "shift",
@@ -400,8 +384,7 @@
   "shift": 0.21,
   "glow": "#fdcf52",
   "glowI": 3.05,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "form:croakara": {
   "mode": "shift",
@@ -410,8 +393,7 @@
   "shift": 0.21,
   "glow": "#fdcf52",
   "glowI": 3.05,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "form:croakore": {
   "mode": "shift",
@@ -420,8 +402,7 @@
   "shift": 0.21,
   "glow": "#fdcf52",
   "glowI": 3.05,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "form:croakarc": {
   "mode": "shift",
@@ -430,8 +411,7 @@
   "shift": 0.21,
   "glow": "#fdcf52",
   "glowI": 3.05,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "form:luminarc": {
   "mode": "shift",
@@ -440,8 +420,7 @@
   "shift": 0.21,
   "glow": "#fdcf52",
   "glowI": 3.05,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "form:luminore": {
   "mode": "shift",
@@ -450,8 +429,7 @@
   "shift": 0.21,
   "glow": "#fdcf52",
   "glowI": 3.05,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "form:luminix": {
   "mode": "shift",
@@ -460,8 +438,7 @@
   "shift": 0.21,
   "glow": "#fdcf52",
   "glowI": 3.05,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "form:leparc": {
   "mode": "shift",
@@ -470,8 +447,7 @@
   "shift": 0.21,
   "glow": "#fdcf52",
   "glowI": 3.05,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "form:lepnix": {
   "mode": "shift",
@@ -480,8 +456,7 @@
   "shift": 0.21,
   "glow": "#fdcf52",
   "glowI": 3.05,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "form:lepaura": {
   "mode": "shift",
@@ -490,8 +465,7 @@
   "shift": 0.21,
   "glow": "#fdcf52",
   "glowI": 3.05,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "form:lumari": {
   "mode": "shift",
@@ -500,8 +474,7 @@
   "shift": 0.21,
   "glow": "#fdcf52",
   "glowI": 3.05,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "form:obsidari": {
   "mode": "shift",
@@ -510,8 +483,7 @@
   "shift": 0.21,
   "glow": "#fdcf52",
   "glowI": 3.05,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "form:tidari": {
   "mode": "shift",
@@ -520,8 +492,7 @@
   "shift": 0.21,
   "glow": "#fdcf52",
   "glowI": 3.05,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "form:noctara": {
   "mode": "shift",
@@ -530,8 +501,7 @@
   "shift": 0.21,
   "glow": "#fdcf52",
   "glowI": 3.05,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "form:noctore": {
   "mode": "shift",
@@ -540,8 +510,7 @@
   "shift": 0.21,
   "glow": "#fdcf52",
   "glowI": 3.05,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "form:noctix": {
   "mode": "shift",
@@ -550,8 +519,7 @@
   "shift": 0.21,
   "glow": "#fdcf52",
   "glowI": 3.05,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:orethar": {
   "mode": "replace",
@@ -560,8 +528,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:vulnoraya": {
   "mode": "replace",
@@ -570,8 +537,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:vulnoris": {
   "mode": "replace",
@@ -580,8 +546,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:vulnorun": {
   "mode": "replace",
@@ -590,8 +555,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:vulnitar": {
   "mode": "replace",
@@ -600,8 +564,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:marelle": {
   "mode": "replace",
@@ -610,8 +573,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:vulnisk": {
   "mode": "replace",
@@ -620,8 +582,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:vulnixeth": {
   "mode": "replace",
@@ -630,8 +591,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:luminok": {
   "mode": "replace",
@@ -640,8 +600,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:lumilys": {
   "mode": "replace",
@@ -650,8 +609,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:lumivex": {
   "mode": "replace",
@@ -660,8 +618,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:elhae": {
   "mode": "replace",
@@ -670,8 +627,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:luminthar": {
   "mode": "replace",
@@ -680,8 +636,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:lumicelle": {
   "mode": "replace",
@@ -690,8 +645,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:arcet": {
   "mode": "replace",
@@ -700,8 +654,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:lumiceth": {
   "mode": "replace",
@@ -710,8 +663,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:orebrak": {
   "mode": "replace",
@@ -720,8 +672,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:lumoraya": {
   "mode": "replace",
@@ -730,8 +681,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:lumorvex": {
   "mode": "replace",
@@ -740,8 +690,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:lumorun": {
   "mode": "replace",
@@ -750,8 +699,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:lumixok": {
   "mode": "replace",
@@ -760,8 +708,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:marisse": {
   "mode": "replace",
@@ -770,8 +717,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:lumixis": {
   "mode": "replace",
@@ -780,8 +726,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:lumixeth": {
   "mode": "replace",
@@ -790,8 +735,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:mystowk": {
   "mode": "replace",
@@ -800,8 +744,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:mystowelle": {
   "mode": "replace",
@@ -810,8 +753,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:mystowis": {
   "mode": "replace",
@@ -820,8 +762,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:mysteth": {
   "mode": "replace",
@@ -830,8 +771,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:croakarkor": {
   "mode": "replace",
@@ -840,8 +780,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:croakarielle": {
   "mode": "replace",
@@ -850,8 +789,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:arcvik": {
   "mode": "replace",
@@ -860,8 +798,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:croakarcun": {
   "mode": "replace",
@@ -870,8 +807,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:croakgulp": {
   "mode": "replace",
@@ -880,8 +816,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:croakalys": {
   "mode": "replace",
@@ -890,8 +825,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:croakavis": {
   "mode": "replace",
@@ -900,8 +834,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:araeth": {
   "mode": "replace",
@@ -910,8 +843,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:oregrak": {
   "mode": "replace",
@@ -920,8 +852,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:croakorelle": {
   "mode": "replace",
@@ -930,8 +861,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:croakoris": {
   "mode": "replace",
@@ -940,8 +870,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:croakormyr": {
   "mode": "replace",
@@ -950,8 +879,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:croakrillok": {
   "mode": "replace",
@@ -960,8 +888,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:rillesse": {
   "mode": "replace",
@@ -970,8 +897,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:croakrillvex": {
   "mode": "replace",
@@ -980,8 +906,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:croakrilleth": {
   "mode": "replace",
@@ -990,8 +915,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:tidowrok": {
   "mode": "replace",
@@ -1000,8 +924,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:tidelle": {
   "mode": "replace",
@@ -1010,8 +933,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:tidowsk": {
   "mode": "replace",
@@ -1020,8 +942,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:tidowmyr": {
   "mode": "replace",
@@ -1030,8 +951,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:mesathar": {
   "mode": "replace",
@@ -1040,8 +960,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:mesamelle": {
   "mode": "replace",
@@ -1050,8 +969,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:mesamis": {
   "mode": "replace",
@@ -1060,8 +978,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:mesamun": {
   "mode": "replace",
@@ -1070,8 +987,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:arclotar": {
   "mode": "replace",
@@ -1080,8 +996,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:arclelle": {
   "mode": "replace",
@@ -1090,8 +1005,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:arcis": {
   "mode": "replace",
@@ -1100,8 +1014,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:arclun": {
   "mode": "replace",
@@ -1110,8 +1023,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:aurmerok": {
   "mode": "replace",
@@ -1120,8 +1032,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:aurmelys": {
   "mode": "replace",
@@ -1130,8 +1041,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:aurmevex": {
   "mode": "replace",
@@ -1140,8 +1050,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:aurhael": {
   "mode": "replace",
@@ -1150,8 +1059,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:cragkor": {
   "mode": "replace",
@@ -1160,8 +1068,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:craglaya": {
   "mode": "replace",
@@ -1170,8 +1077,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:craglix": {
   "mode": "replace",
@@ -1180,8 +1086,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:craglomyr": {
   "mode": "replace",
@@ -1190,8 +1095,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:voltmerkor": {
   "mode": "replace",
@@ -1200,8 +1104,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:voltmeraya": {
   "mode": "replace",
@@ -1210,8 +1113,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:voltvis": {
   "mode": "replace",
@@ -1220,8 +1122,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:voltmeth": {
   "mode": "replace",
@@ -1230,8 +1131,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:voltowrak": {
   "mode": "replace",
@@ -1240,8 +1140,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:voltowaya": {
   "mode": "replace",
@@ -1250,8 +1149,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:voltwis": {
   "mode": "replace",
@@ -1260,8 +1158,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:voltoweth": {
   "mode": "replace",
@@ -1270,8 +1167,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:tidemok": {
   "mode": "replace",
@@ -1280,8 +1176,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:tidessa": {
   "mode": "replace",
@@ -1290,8 +1185,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:tidemerk": {
   "mode": "replace",
@@ -1300,8 +1194,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:tidemyr": {
   "mode": "replace",
@@ -1310,8 +1203,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:marlothar": {
   "mode": "replace",
@@ -1320,8 +1212,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:marnami": {
   "mode": "replace",
@@ -1330,8 +1221,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:marlivex": {
   "mode": "replace",
@@ -1340,8 +1230,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:marleth": {
   "mode": "replace",
@@ -1350,8 +1239,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:noctarok": {
   "mode": "replace",
@@ -1360,8 +1248,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:noctaralys": {
   "mode": "replace",
@@ -1370,8 +1257,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:noctavex": {
   "mode": "replace",
@@ -1380,8 +1266,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:aethun": {
   "mode": "replace",
@@ -1390,8 +1275,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:lumarkor": {
   "mode": "replace",
@@ -1400,8 +1284,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:lumarelle": {
   "mode": "replace",
@@ -1410,8 +1293,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:lumaris": {
   "mode": "replace",
@@ -1420,8 +1302,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:sylun": {
   "mode": "replace",
@@ -1430,8 +1311,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:noctarkor": {
   "mode": "replace",
@@ -1440,8 +1320,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:noctarcelle": {
   "mode": "replace",
@@ -1450,8 +1329,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:keravis": {
   "mode": "replace",
@@ -1460,8 +1338,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:noctarceth": {
   "mode": "replace",
@@ -1470,8 +1347,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:voltarok": {
   "mode": "replace",
@@ -1480,8 +1356,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:voltarelle": {
   "mode": "replace",
@@ -1490,8 +1365,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:fulvex": {
   "mode": "replace",
@@ -1500,8 +1374,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:voltareth": {
   "mode": "replace",
@@ -1510,8 +1383,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:geothar": {
   "mode": "replace",
@@ -1520,8 +1392,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:obsidaya": {
   "mode": "replace",
@@ -1530,8 +1401,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:obsidis": {
   "mode": "replace",
@@ -1540,8 +1410,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:obsidmyr": {
   "mode": "replace",
@@ -1550,8 +1419,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:petrakor": {
   "mode": "replace",
@@ -1560,8 +1428,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:noctorelle": {
   "mode": "replace",
@@ -1570,8 +1437,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:noctoris": {
   "mode": "replace",
@@ -1580,8 +1446,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:noctormyr": {
   "mode": "replace",
@@ -1590,8 +1455,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:noctithar": {
   "mode": "replace",
@@ -1600,8 +1464,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:undelle": {
   "mode": "replace",
@@ -1610,8 +1473,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:noctivex": {
   "mode": "replace",
@@ -1620,8 +1482,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:noctixeth": {
   "mode": "replace",
@@ -1630,8 +1491,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:tidarok": {
   "mode": "replace",
@@ -1640,8 +1500,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:nimbelle": {
   "mode": "replace",
@@ -1650,8 +1509,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:tidarvex": {
   "mode": "replace",
@@ -1660,8 +1518,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:tidareth": {
   "mode": "replace",
@@ -1670,8 +1527,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:lumebrak": {
   "mode": "replace",
@@ -1680,8 +1536,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:lumebaya": {
   "mode": "replace",
@@ -1690,8 +1545,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:lumebis": {
   "mode": "replace",
@@ -1700,8 +1554,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:lumun": {
   "mode": "replace",
@@ -1710,8 +1563,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:aurlok": {
   "mode": "replace",
@@ -1720,8 +1572,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:aurlysse": {
   "mode": "replace",
@@ -1730,8 +1581,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:aurlis": {
   "mode": "replace",
@@ -1740,8 +1590,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:aureth": {
   "mode": "replace",
@@ -1750,8 +1599,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:lepnithar": {
   "mode": "replace",
@@ -1760,8 +1608,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:maraya": {
   "mode": "replace",
@@ -1770,8 +1617,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:lepnivex": {
   "mode": "replace",
@@ -1780,8 +1626,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:lepnixeth": {
   "mode": "replace",
@@ -1790,8 +1635,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:leparkor": {
   "mode": "replace",
@@ -1800,8 +1644,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:leparaya": {
   "mode": "replace",
@@ -1810,8 +1653,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:brontis": {
   "mode": "replace",
@@ -1820,8 +1662,7 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  },
  "awakened:leparceth": {
   "mode": "replace",
@@ -1830,7 +1671,6 @@
   "shift": 0.5,
   "glow": "#fcce4d",
   "glowI": 1.5,
-  "done": false,
-  "auto": true
+  "done": false
  }
 }

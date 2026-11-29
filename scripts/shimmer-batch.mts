@@ -1,4 +1,4 @@
-// M294: batch-fill shimmers.json from Alex's hand-set pattern (11-29). Idempotent: only ADDS missing keys (done:false, auto:true); never touches existing ones
+// M294: batch-fill shimmers.json from Alex's hand-set pattern (11-29). Idempotent: only ADDS missing keys; never touches existing ones
 // (except the one arcvex ACE-black fix, applied once while that entry still has the old body). manamal:* left alone.
 // Run: npx tsx scripts/shimmer-batch.mts
 import { readFileSync, writeFileSync, renameSync } from 'node:fs'
@@ -43,7 +43,7 @@ for (const r of rows) {
   if (r.kind === 'base') e = BASE
   else if (r.kind === 'form') e = FORM
   else { const i = lookInfo[r.look!]; if (!i) continue; e = { ...AW, body: SHADE[i.branch][lineRank[i.sp].indexOf(i.line) === 0 ? 0 : 1] } }
-  cur[r.slot] = { mode: e.mode, body: e.body, amt: e.amt, shift: e.shift, glow: e.glow, glowI: e.glowI, done: false, auto: true }
+  cur[r.slot] = { mode: e.mode, body: e.body, amt: e.amt, shift: e.shift, glow: e.glow, glowI: e.glowI, done: false }
   added[r.kind]++
 }
 let arcvex = false
