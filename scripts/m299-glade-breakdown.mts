@@ -55,9 +55,19 @@ try {
   const st0 = await A('state') as { px: number; pz: number; yaw: number } | null
   const X = st0?.px ?? 0, Z = st0?.pz ?? 0
   console.log(`  born at x ${X.toFixed(1)} z ${Z.toFixed(1)} yaw ${st0?.yaw?.toFixed(2)}`)
-  const views: [string, number][] = [['spawn', st0?.yaw ?? 0], ['N', 0], ['E', -Math.PI / 2], ['S', Math.PI], ['W', Math.PI / 2]]
-  for (const [name, yaw] of views) {
-    await A('pin', false); await A('gladeAt', X, Z, yaw); await sleep(5000); await A('pin', true); await A('look', yaw, -0.08); await sleep(1500)
+  // M299 s2: the tutorial's talk keeps the camera turned to Greg, so turning on the spot showed ONE direction 5 times. Instead
+  // stand R m from Greg on each side, facing him: the camera looks across him at 4 different quarters of the Glade.
+  const G = await p.evaluate(() => (window as any).__glade?.greg as { x: number; z: number } | undefined)
+  ok(!!G, 'Greg\'s spot (window.__glade.greg)')
+  const R = 9, gx = G?.x ?? X, gz = G?.z ?? Z
+  // the walker's forward is (-sin yaw, -cos yaw): from (gx + dx, gz + dz) Greg is at yaw atan2(dx, dz)
+  const views: [string, number, number, number][] = [['spawn', X, Z, st0?.yaw ?? 0], ...([['N', 0, -R], ['E', R, 0], ['S', 0, R], ['W', -R, 0]] as const).map(([n, dx, dz]) => [n, gx + dx, gz + dz, Math.atan2(dx, dz)] as [string, number, number, number])]
+  const camYaws: number[] = []
+  for (const [name, vx, vz, yaw] of views) {
+    await A('pin', false); await A('gladeAt', vx, vz, yaw); await sleep(5000); await A('pin', true); await A('look', yaw, -0.08); await sleep(1500)
+    const cam = await p.evaluate(() => { const st = (window as any).__ather?.state?.(); return st ? { x: st.px as number, z: st.pz as number, yaw: st.yaw as number } : null })
+    if (cam) camYaws.push(cam.yaw)
+    console.log(`  VIEW ${name}: asked x ${vx.toFixed(1)} z ${vz.toFixed(1)} yaw ${yaw.toFixed(2)} -> at x ${cam?.x?.toFixed(1)} z ${cam?.z?.toFixed(1)} yaw ${cam?.yaw?.toFixed(2)}`)
     const samples: any[] = []
     for (let t = 0; t < secs; t++) { await sleep(1000); const s = await gauge(p); if (s?.calls) samples.push(s) }
     const r = { fps: med(samples.map(s => s.fps)), calls: med(samples.map(s => s.calls)), callsMax: Math.max(...samples.map(s => s.calls)), tris: med(samples.map(s => s.tris)), geo: med(samples.map(s => s.geo)) }
@@ -69,6 +79,7 @@ try {
       ok(!!b, `breakdown() answers (${name})`)
       if (b) {
         console.log(`  BREAKDOWN ${name} est: calls ${b.calls} · tris ${b.tris} · culled calls ${b.culledCalls}`)
+        Object.assign(r, { bCalls: b.calls, bTris: b.tris })   // the gauge lags a view (s1): the breakdown is read NOW
         const fmt = (x: any) => `${String(x.calls).padStart(4)} calls ${String(x.tris).padStart(8)} tris ${String(x.meshes).padStart(4)} meshes ${String(x.culled).padStart(4)} culled  ${x.key}`
         console.log('  -- by subtree --'); b.bySubtree.slice(0, TOP).forEach((x: any) => console.log('   ', fmt(x)))
         console.log('  -- by tris (subtree) --'); [...b.bySubtree].sort((a: any, c: any) => c.tris - a.tris).slice(0, 12).forEach((x: any) => console.log('   ', fmt(x)))
@@ -79,8 +90,10 @@ try {
     }
   }
   await A('pin', false)
-  const worst = Object.values(summary).reduce((m: any, r: any) => ({ calls: Math.max(m.calls, r.calls), tris: Math.max(m.tris, r.tris) }), { calls: 0, tris: 0 }) as { calls: number; tris: number }
-  console.log(`  WORST glade ${VW}: calls ${worst.calls} · tris ${worst.tris}  (budget 100 / 150000 @1280)`)
+  const worst = Object.values(summary).reduce((m: any, r: any) => ({ calls: Math.max(m.calls, r.calls), tris: Math.max(m.tris, r.tris), bCalls: Math.max(m.bCalls, r.bCalls ?? 0), bTris: Math.max(m.bTris, r.bTris ?? 0) }), { calls: 0, tris: 0, bCalls: 0, bTris: 0 }) as { calls: number; tris: number; bCalls: number; bTris: number }
+  console.log(`  WORST glade ${VW}: breakdown calls ${worst.bCalls} · tris ${worst.bTris} | gauge calls ${worst.calls} · tris ${worst.tris}  (budget 100 / 150000 @1280)`)
+  const spread = camYaws.slice(1).map(a => camYaws.slice(1).map(b => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))))).flat()
+  ok(camYaws.length === 5 && Math.max(...spread) > 2.5, `the 4 views really face 4 ways (camera yaws ${camYaws.map(y => y.toFixed(2)).join(' ')})`)
   writeFileSync(`${out}/summary-${VW}.json`, JSON.stringify({ worst, summary }, null, 1))
 } catch (e) { ok(false, `crashed: ${String(e).slice(0, 300)}`) }
 ok(errs.length === 0, `0 page errors (${errs.length}) ${errs.slice(0, 3).join(' | ')}`)
