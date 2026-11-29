@@ -28,7 +28,7 @@ async function page(owner: boolean, desk = false) {
   // never write to the live save: every non-GET is answered locally
   await p.evaluateOnNewDocument(() => { const f = window.fetch.bind(window); window.fetch = (u, i) => ((i?.method ?? 'GET').toUpperCase() !== 'GET') ? Promise.resolve(new Response('{}', { status: 200 })) : f(u, i); navigator.sendBeacon = () => true })
   errs.length = 0; reqs.length = 0
-  return { p, errs, reqs, wyrm: () => reqs.filter(u => /stillwyrm/i.test(u)) }
+  return { p, errs, reqs, wyrm: () => reqs.filter(u => /\/open\/manamals\/stillwyrm/i.test(u)) }   // its glb / icon (the page's own ?manamal=stillwyrm address is not a fetch of it)
 }
 const probe = (p: Page) => p.evaluate(() => (window as unknown as { __manamalModel?: { mounted: Record<string, number>; clips: Record<string, string> } }).__manamalModel ?? { mounted: {}, clips: {} })
 async function charTab(p: Page) {
@@ -68,7 +68,8 @@ try {
   // ── D: non-owner gallery
     await p.goto(`${url}/shimmer/dev?mode=spirits&manamal=stillwyrm`, { waitUntil: 'load', timeout: 120000 }).catch(() => {}); await sleep(6000)
     const dial = await p.evaluate(() => !!document.querySelector('[data-manamal-row="stillwyrm"]'))
-    ok(!dial && wyrm().length === 0, `D. non-owner: no gallery dial row, no stillwyrm fetch (${p.url()})`)
+    const st = await p.evaluate(() => document.title + ' ' + (document.body?.innerText ?? '').slice(0, 60))
+    ok(!dial && wyrm().length === 0, `D. non-owner: no gallery dial row, no stillwyrm glb/icon fetch (${p.url()} :: ${st})`)
     await p.close() }
 } finally { await br.close() }
 if (fails) { console.log(`${fails} FAIL`); process.exit(1) } else console.log('ALL PASS')
