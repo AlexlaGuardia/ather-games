@@ -32,6 +32,12 @@ ok(!!sp && sp.h >= 0.2 && sp.h <= 0.45 && sp.walkV < sp.runV, `Sporeling, tiny: 
   ok((j.animations ?? []).some(a => a.name === 'dance'), 'Sporeling: the glb carries the extra dance clip for the workroom idler')
   const tris = j.meshes.flatMap(m => m.primitives).reduce((t, p) => t + j.accessors[p.indices].count / 3, 0)
   ok(tris <= 10000, `Sporeling stays light: ${tris} tris <= 10k`) }
+const sh = manamalModel('sporehound')   // M274 Sporehound: the Alchemy @100 that roams round the table and dances on each craft
+ok(!!sh && sh.h >= 0.55 && sh.h <= 0.9 && sh.walkV < sh.runV, `Sporehound, a lean hound: 0.55-0.9 m to the ears, walk under run (got ${sh?.h})`)
+{ const b = readFileSync(join(ROOT, 'public', sh!.url)), n = b.readUInt32LE(12), j = JSON.parse(b.subarray(20, 20 + n).toString()) as { animations?: { name: string }[]; accessors: { count: number }[]; meshes: { primitives: { indices: number }[] }[] }
+  ok((j.animations ?? []).some(a => a.name === 'dance'), 'Sporehound: the glb carries the extra dance clip for the workroom idler')
+  const tris = j.meshes.flatMap(m => m.primitives).reduce((t, p) => t + j.accessors[p.indices].count / 3, 0)
+  ok(tris <= 10000, `Sporehound stays light: ${tris} tris <= 10k`) }
 for (const [id, s] of Object.entries(MANAMAL_MODELS)) {
   const glb = join(ROOT, 'public', s!.url), icon = join(ROOT, 'public', s!.icon)
   ok(existsSync(glb) && existsSync(icon), `${id}: glb + icon are in public/`)

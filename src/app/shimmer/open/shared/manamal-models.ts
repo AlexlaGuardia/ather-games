@@ -35,6 +35,11 @@ export const MANAMAL_MODELS: Partial<Record<ManamalModelId, ManamalModelSpec>> =
   // over a face block, a stalk body on two round feet. walk = a waddle 1:1 at 0.35 m/s, run = little hops, 1.1. The glb carries a
   // SIXTH clip `dance` (outside MANAMAL_CLIPS, played by name) for the workroom idler on each potion craft (sporeling-metrics.json)
   sporeling: { url: '/open/manamals/sporeling-rigged.glb', icon: '/open/manamals/sporeling-icon.png', h: 0.3, walkV: 0.35, runV: 1.1, emissive: '#ffd08a', emissiveI: 0.06 },
+  // the Alchemy @100 Mana'mal that ROAMS round the alchemy table (canon: a scavenger hound; locked art: lean, long-legged, cream with tan
+  // patches, tall pink-lined ears, a thin tail hanging low, a crust of puffballs and blue-grey caps down its back): 0.72 m to the ear
+  // tips, ~0.5 m at the withers. walk 1:1 at 0.9 m/s (the workroom idler's stroll), run (a gallop) 3.0. The glb carries a SIXTH clip
+  // `dance` (outside MANAMAL_CLIPS, played by name: a play-bow, a bounce, a hopping spin) for each potion craft (sporehound-metrics.json)
+  sporehound: { url: '/open/manamals/sporehound-rigged.glb', icon: '/open/manamals/sporehound-icon.png', h: 0.72, walkV: 0.9, runV: 3.0, emissive: '#ffd08a', emissiveI: 0.06 },
   stillwyrm: { url: '/open/manamals/stillwyrm-rigged.glb', icon: '/open/manamals/stillwyrm-icon.png', h: 1.6, walkV: 1.0, runV: 2.2, emissive: '#bfe8e0', emissiveI: 0.08 },
 }
 export const manamalModel = (id: ManamalModelId): ManamalModelSpec | null => MANAMAL_MODELS[id] ?? null
