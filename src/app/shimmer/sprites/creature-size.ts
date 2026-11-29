@@ -176,18 +176,29 @@ export interface GrownSize {
 
 export const GROWN: Readonly<Record<string, GrownSize>> = Object.freeze(
   Object.assign(Object.create(null) as Record<string, GrownSize>, {
-    fox: { height: 0.70 },
-    axolotl: { height: 0.35, length: 0.90 },
+    fox: { height: 0.81 },   // M249 s4: canon AMENDED 11-28 pass 3 (Alex x1.16)
+    axolotl: { height: 0.54, length: 1.38 },   // M249 s4: pass 3 (Alex x1.53)
     'water-bear': { height: 0.50 },
     owl: { height: 0.50 },
     rabbit: { height: 0.72 },   // M249: canon AMENDED 11-28 (Alex x1.5)
-    turtle: { height: 0.45 },
+    turtle: { height: 0.55 },   // M249 s4: pass 3 (Alex x1.23)
     bat: { height: 0.675 },   // M249: canon AMENDED 11-28 (Alex x1.5)
-    frog: { height: 0.40 },
-    hummingbird: { height: 0.12, length: 0.75 },   // M249: canon AMENDED 11-28 (Alex x2.5 long; the flier's height stays the build's)
+    frog: { height: 0.49 },   // M249 s4: pass 3 (Alex x1.23)
+    hummingbird: { height: 0.12, length: 1.33 },   // M249: canon AMENDED 11-28 (x2.5, then pass 3 x1.77 long; the flier's height stays the build's). ⚠ the game's Hovari is HOVARI_UNIT, which reads none of this
     firefly: { height: 0.10, length: 0.60 },   // M249: canon AMENDED 11-28 (Alex x2.0 long; the flier's height stays the build's)
   }),
 )
+
+// ★ M249 s4 (Alex's 3rd gallery pass, 11-28): he grew five BASES alone (the gallery's base slider sizes the base, nothing else), so every
+// second / awakened form of those lines keeps the size he tuned it at: its dial multiplies the grown size it was TUNED ON, not today's.
+// FORM_TUNED_ON = that size (height; the Manalotl's LENGTH, she is sized by length). A species not listed: her forms follow GROWN as-is.
+export const FORM_TUNED_ON: Readonly<Record<string, number>> = Object.freeze({ fox: 0.70, axolotl: 0.90, turtle: 0.45, frog: 0.40 })
+/** x this on a base look's size = the size her forms' dials were tuned on (1 = no re-grow since) */
+export function formAnchor(species: string): number {
+  const t = FORM_TUNED_ON[species], g = GROWN[species]
+  if (t == null || !g) return 1
+  return t / (species === 'axolotl' ? g.length! : g.height)
+}
 
 /** The full-grown base size of a species, or null when it has none (saved data naming a retired species). */
 export function grownSize(species: string | null | undefined): GrownSize | null {

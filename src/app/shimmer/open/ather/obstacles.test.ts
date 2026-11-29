@@ -114,7 +114,8 @@ ok(!lineOfSight(Q, 0, 1, -10, 0, 1, 0) && lineOfSight(Q, -8, 1, -10, -8, 1, 0), 
 // ── M117 s1: the plot's footprints, by body size; spirits steer round planters + pieces ────────────────────────────────────
 {
   const rA = bodyRadius(GROWN.axolotl), rF = bodyRadius(GROWN.fox)
-  ok(Math.abs(rA - 0.45) < 1e-9, `the grown Manalotl (0.90 m long) has a 0.45 m body radius (${rA})`)
+  // M249 s4: Alex's 1.38 m Manalotl: a long body's radius is half her length, capped at LONG_BODY_R (0.6; she is long and narrow)
+  ok(Math.abs(rA - Math.min(0.6, GROWN.axolotl.length! / 2)) < 1e-9 && rA <= 0.6, `the grown Manalotl (${GROWN.axolotl.length} m long) has a ${rA} m body radius (half her length, capped 0.6)`)
   ok(rF > 0.3 && rF < rA, `the Vulnyx (no canon length, 0.70 tall) is a smaller body (${rF})`)
   ok(bodyRadius({ height: 0.1 }) === 0.15, 'a tiny body keeps a 0.15 m floor')
   const F = plotFootprints([
@@ -128,9 +129,9 @@ ok(!lineOfSight(Q, 0, 1, -10, 0, 1, 0) && lineOfSight(Q, -8, 1, -10, -8, 1, 0), 
   ok(Math.abs((fp('bx').rect.x1 - fp('bx').rect.x0) - FURNITURE.planter_box.d) < 1e-9, 'a quarter-turned planter box swaps its width and depth')
   ok(fp('hu').parts.length === 2 && fp('rr').parts.length === 16 && fp('gp').parts.length === 2, 'training pieces: hurdle 2 end posts, ring 16 posts, guard 2 posts')
   // by body size: the Manalotl clears the planter's face by her radius; the corner is round (distance, not a padded square)
-  ok(footBlocked(F, 0.45 + 0.4, 0, rA) && !footBlocked(F, 0.45 + 0.5, 0, rA), 'the Manalotl stands clear of a planter face by 0.45 m, not 0.22')
+  ok(footBlocked(F, 0.45 + rA - 0.05, 0, rA) && !footBlocked(F, 0.45 + rA + 0.05, 0, rA), `the Manalotl stands clear of a planter face by her ${rA} m, not half of it`)
   ok(!footBlocked(F, 0.45 + 0.4, 0, 0.3), 'a smaller body may stand nearer')
-  ok(!footBlocked(F, 0.45 + 0.33, 0.45 + 0.33, rA), 'a planter corner is rounded by her radius')
+  ok(!footBlocked(F, 0.45 + rA * 0.75, 0.45 + rA * 0.75, rA) && footBlocked(F, 0.45 + rA * 0.75, 0, rA), 'a planter corner is rounded by her radius')
   // the piece she plays at keeps only its parts: the guard gap and the ring's inside are hers, a post never
   ok(footBlocked(F, 0.4, 4, rA) && !footBlocked(F, 0.4, 4, rA, 'gp') && footBlocked(F, 0.6, 4, rA, 'gp'), 'guard posts: the gap is open while she plays them, a post is not')
   ok(!footBlocked(F, -4 + 1.15, 0, rF, 'rr') && footBlocked(F, -4 + 1.15, 0, rF), 'the ring: its lap line is open only while she plays it')

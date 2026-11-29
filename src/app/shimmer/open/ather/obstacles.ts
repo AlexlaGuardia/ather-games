@@ -100,8 +100,11 @@ type PlotPiece = { id: string; item: string; x: number; z: number; q?: number; o
 
 /** a body's footprint radius from its size (metres): half its nose-to-tail length, or (no length) half its height x 1.2 */
 export function bodyRadius(size: { height: number; length?: number }): number {
-  return Math.max(0.15, size.length !== undefined ? size.length / 2 : size.height * 0.6)
+  // M249 s4: a LONG body (canon gives a length: the Manalotl, the fliers) is long and narrow, so half her length is no circle she
+  // fills; capped at LONG_BODY_R, or the 1.38 m Manalotl (Alex's 11-28 size) no longer fits a 2 m house door (garden-follow.test)
+  return Math.max(0.15, size.length !== undefined ? Math.min(LONG_BODY_R, size.length / 2) : size.height * 0.6)
 }
+export const LONG_BODY_R = 0.6
 /** M259 s3: a spirit's footprint radius at the height she is DRAWN (`h`, an awakened form is two or three times her species'
  *  grown size): the grown radius scaled up with her, never down */
 export function formRadius(size: { height: number; length?: number }, h: number): number {

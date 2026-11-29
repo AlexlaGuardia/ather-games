@@ -8,7 +8,9 @@
 import { readFileSync } from 'fs'
 import { join } from 'path'
 import { tableValue, awakenedSlot, sizeLines, type SizeForm } from './gallery-size'
-import { GROWN } from '../../sprites/creature-size'
+import { GROWN, formAnchor } from '../../sprites/creature-size'
+import { formLook, formGrow, MARLOTL_RIG, AWAKENED_FORMS } from '../../open/ather/spirit-models'
+import { BASE_PREVIEW } from '../../open/ather/spirit-base-preview'
 import type { Species } from '../../spirits/spirit'
 
 let fails = 0
@@ -36,7 +38,7 @@ let written = 0
 for (const [k, s] of Object.entries(sizes)) {
   const f = formOf(k), now = tableValue(f), was = before[k]
   if (now == null || was == null) { unmapped.push(k); continue }
-  if (f.kind === 'base') { pending.push(k); const flier = k === 'base:firefly' || k === 'base:hummingbird'; ok(Math.abs(now - (flier ? was : was * s)) < 1e-9, `${k}: GROWN height ${now} = ${flier ? 'the build\'s (flier: canon rules the LENGTH)' : `${was} x ${s}`}`); continue }
+  if (f.kind === 'base') { pending.push(k); const flier = k === 'base:firefly' || k === 'base:hummingbird'; ok(Math.abs(now - (flier ? was : was * s)) < 1e-9 || (k in sizes3), `${k}: GROWN height ${now} = ${flier ? 'the build\'s (flier: canon rules the LENGTH)' : `${was} x ${s}`}`); continue }
   if (k in sizes3) ok(before3[k] === r2(was * s), `${k}: pass 3 tuned on pass 1's ${before3[k]} = ${r2(was * s)} (${was} x ${s})`)
   else ok(now === r2(was * s), `${k}: table ${now}, Copy values printed ${r2(was * s)} (${was} x ${s})`)
   written++
@@ -44,7 +46,7 @@ for (const [k, s] of Object.entries(sizes)) {
 ok(unmapped.length === 0, `keys with no table slot: ${unmapped.join(', ')}`)
 ok(written === 96, `96 form/awakened values written (got ${written})`)
 ok(pending.sort().join() === [...PENDING_CANON].sort().join(), `canon-ruled set is exactly the four bases (got ${pending.join(', ')})`)
-ok(GROWN.rabbit.height === 0.72 && GROWN.bat.height === 0.675 && GROWN.firefly.length === 0.6 && GROWN.hummingbird.length === 0.75 && GROWN.firefly.height === 0.1 && GROWN.hummingbird.height === 0.12, `GROWN = the 11-28 canon ruling (rabbit ${GROWN.rabbit.height}, bat ${GROWN.bat.height}, firefly long ${GROWN.firefly.length}, hummingbird long ${GROWN.hummingbird.length})`)
+ok(GROWN.rabbit.height === 0.72 && GROWN.bat.height === 0.675 && GROWN.firefly.length === 0.6 && GROWN.hummingbird.length === 1.33 && GROWN.firefly.height === 0.1 && GROWN.hummingbird.height === 0.12, `GROWN = the 11-28 canon ruling (rabbit ${GROWN.rabbit.height}, bat ${GROWN.bat.height}, firefly long ${GROWN.firefly.length}, hummingbird long ${GROWN.hummingbird.length})`)
 // hub call 2 (11-28): the awakened lines Alex did NOT size keep their look against their 2nd form: each dial x that form's factor
 // (Arclotl x1.61, Aurmere x1.39, Craglotl x2.0). tables-before.json 'follow:<TABLE>:<name>' = the dial before.
 const FOLLOW_FORM: Record<string, string> = { ARCLOTL_AW_DIAL: 'arclotl', AURMERE_AW_DIAL: 'aurmere', CRAGLOTL_AW_DIAL: 'craglotl' }
@@ -81,18 +83,26 @@ ok(awakenedSlot('voltmeraya')?.table === 'VOLTMERE_AW_DIAL' && awakenedSlot('vol
 // then (tables-before-3.json). The 15 form / awakened slots: table = Copy values (was x slider, 2 dp). The 5 BASE slots are GROWN, canon-gated
 // (npm run canon grown-sizes): until Magii rules them (CANON_GAPS 'Spirit SIZES re-set, pass 3') GROWN must still read its pre-pass value;
 // when the ruling lands, flip BASE3_RULED and each must equal was x slider (the fliers: the LENGTH, as pass 1).
-const BASE3_RULED = false
+const BASE3_RULED = true   // RULED 11-28 (athernyx 5e7d803): fox 0.81, axolotl 0.54 / 1.38 long, turtle 0.55, frog 0.49, hummingbird 1.33 long
 ok(Object.keys(sizes3).length === 20, `pass 3: 20 entries (got ${Object.keys(sizes3).length})`)
 let written3 = 0, base3 = 0
 for (const [k, s] of Object.entries(sizes3)) {
   const f = formOf(k), now = tableValue(f), was = before3[k]
   if (now == null || was == null) { ok(false, `pass 3: ${k} has no table slot / no before value`); continue }
+  if (f.kind === 'base' && k === 'base:hummingbird') { base3++; ok(now === was && GROWN.hummingbird.length === (BASE3_RULED ? 1.33 : 0.75), `pass 3: ${k}: the flier's height stays ${now}, length ${GROWN.hummingbird.length} (canon rules the length)`); continue }
   if (f.kind === 'base') { base3++; ok(Math.abs(now - (BASE3_RULED ? r2(was * s) : was)) < 1e-9, `pass 3: ${k}: GROWN height ${now} (${BASE3_RULED ? `ruled ${was} x ${s}` : `pending canon: still ${was}`})`); continue }
   ok(now === r2(was * s), `pass 3: ${k}: table ${now}, Copy values printed ${r2(was * s)} (${was} x ${s})`)
   ok(sizeLines(f, 1)[1] === `${f.name}: ${now},`, `pass 3: ${k}: Copy values sees her slot (${sizeLines(f, 1).join(' ')})`)
   written3++
 }
+// the five bases grew ALONE (his base slider sized the base only): each line's forms keep the size he tuned them at (creature-size formAnchor)
+ok(formAnchor('fox') === 0.7 / 0.81 && formAnchor('axolotl') === 0.9 / 1.38 && formAnchor('turtle') === 0.45 / 0.55 && formAnchor('frog') === 0.4 / 0.49 && formAnchor('bat') === 1, 'pass 3: form anchors = tuned-on / grown')
+{ const M = formLook('axolotl', 'water')!, len = M.h * MARLOTL_RIG.glbLen
+  ok(Math.abs(len - 0.9 * formGrow('marlotl')) < 1e-9, `pass 3: Marlotl ${len.toFixed(3)} m long = 0.90 (the Manalotl he tuned her on) x ${formGrow('marlotl')}`)
+  const C = AWAKENED_FORMS.croakalys!, fr = BASE_PREVIEW.frog!.h
+  ok(Math.abs(C.h - fr * (0.4 / 0.49) * 3.11) < 1e-9, `pass 3: Croakalys h ${C.h.toFixed(3)} = the 0.40 m Croakling's rig x 3.11`)
+  ok(Math.abs(BASE_PREVIEW.frog!.h / formLook('frog', 'storm')!.h - 0.49 / 0.4 / formGrow(formLook('frog', 'storm')!.name!)) < 1e-9, 'pass 3: a Croakling form did not grow with her base') }
 ok(written3 === 15 && base3 === 5, `pass 3: 15 form/awakened written + 5 base pending (got ${written3} + ${base3})`)
 
 if (fails) { console.error(`${fails} failed`); process.exit(1) }
-console.log(`gallery-size-m249: PASS (96 + ${written2} + ${written3} sizes written, 4 base sizes canon-ruled: ${PENDING_CANON.join(', ')}; pass 3's ${base3} bases pending canon)`)
+console.log(`gallery-size-m249: PASS (96 + ${written2} + ${written3} sizes written, 4 base sizes canon-ruled: ${PENDING_CANON.join(', ')}; pass 3's ${base3} bases ruled 11-28, their forms anchored)`)
