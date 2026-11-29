@@ -9,7 +9,8 @@
 // The BUNDLE imports the json, so a saved clip reaches the game at the next deploy; the editor reads the route live.
 // ★ PURE (no React, no three). Node test: anim-clips.test.ts.
 import SAVED from './anim-clips.json'
-import { KEEPER_CLIPS, type ClipId, type KeeperClip, type LimbKey } from './keeper-clips'
+import { KEEPER_CLIPS, sealLoop, type ClipId, type KeeperClip, type LimbKey } from './keeper-clips'
+export { sealLoop }
 
 type V3 = [number, number, number]
 /** the editor's clip: a KeeperClip with any track names, plus the glb clip it layers on (spirits) */
@@ -53,7 +54,7 @@ export function cleanClip(v: unknown): AnimClip {
   }
   const c: AnimClip = { dur: r4(num(o.dur, 0.05, 60) ?? 1), loop: o.loop !== false, tracks }
   if (typeof o.base === 'string' && CLIP_RE.test(o.base)) c.base = o.base
-  return c
+  return sealLoop(c)   // M296 s3: a loop's end key = its start key (saved files are normalized on every load)
 }
 export function cleanClips(v: unknown): Record<string, AnimClip> {
   const out: Record<string, AnimClip> = {}
@@ -69,14 +70,20 @@ function sortKeys(ks: LimbKey[]): LimbKey[] {
 // ── editing (pure: each returns a NEW clip) ───────────────────────────────────────────────────────────────────────────
 const withTrack = (c: AnimClip, track: string, keys: LimbKey[]): AnimClip => {
   const tracks = { ...c.tracks }; if (keys.length) tracks[track] = keys; else delete tracks[track]
-  return { ...c, tracks }
+  return sealLoop({ ...c, tracks })   // M296 s3: every edit re-mirrors a loop's end keys from its start keys
 }
-/** set (add or replace) the key at t on a track */
-export const setKey = (c: AnimClip, track: string, key: LimbKey): AnimClip =>
-  withTrack(c, track, sortKeys([...(c.tracks[track] ?? []).filter(k => Math.abs(k.t - key.t) >= 1e-4), { ...key, t: r4(Math.min(1, Math.max(0, key.t))) }]))
+/** M296 s3: in a loop the end (t=1) IS the start (t=0): true for a key the editor shows as linked (not draggable, edits go to t=0) */
+export const isLoopEnd = (c: Pick<AnimClip, 'loop'>, t: number) => c.loop && t >= 1 - 1e-4
+const edgeT = (t: number) => t <= 1e-4 || t >= 1 - 1e-4
+/** set (add or replace) the key at t on a track (a loop's end key: sets the start key, which the end mirrors) */
+export function setKey(c: AnimClip, track: string, key: LimbKey): AnimClip {
+  const t = isLoopEnd(c, key.t) ? 0 : r4(Math.min(1, Math.max(0, key.t)))
+  return withTrack(c, track, sortKeys([...(c.tracks[track] ?? []).filter(k => Math.abs(k.t - t) >= 1e-4), { ...key, t }]))
+}
 /** move the key at index i to time t (lands on another key = replaces it) */
 export function moveKey(c: AnimClip, track: string, i: number, t: number): AnimClip {
   const ks = c.tracks[track]; if (!ks?.[i]) return c
+  if (c.loop && (edgeT(ks[i].t) || edgeT(t))) return c   // M296 s3: a loop's seam keys stay put, and nothing lands on the seam
   const k = { ...ks[i], t: r4(Math.min(1, Math.max(0, t))) }
   return withTrack(c, track, sortKeys([...ks.filter((_, j) => j !== i && Math.abs(_.t - k.t) >= 1e-4), k]))
 }

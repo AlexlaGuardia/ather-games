@@ -17,7 +17,7 @@ const CL = cleanClips({
   'spirit:fox/walk': { dur: 1, loop: true, base: 'run', tracks: { b_tail: [{ t: 0, r: [1, 0, 0] }] } },   // base is another clip: not walk's
   'spirit:fox/happy': { dur: 1, loop: true, base: 'idle', tracks: { b_tail: [{ t: 0, r: [1, 0, 0] }] } },  // a NEW name: plays nowhere
   'spirit:fox/sit': { dur: 1, loop: true, base: 'sit', tracks: {} },
-  'spirit:fox/lie': { dur: 1, loop: true, base: 'lie', tracks: { b_tail: [{ t: 0, p: [0, 0.1, 0] }, { t: 1, p: [0, 0.3, 0] }] } },
+  'spirit:fox/lie': { dur: 1, loop: false, base: 'lie', tracks: { b_tail: [{ t: 0, p: [0, 0.1, 0] }, { t: 1, p: [0, 0.3, 0] }] } },
 })
 const so = savedOffsets('spirit:fox', ['idle', 'walk', 'sit', 'lie', 'run'], CL)!
 ok(!!so && Object.keys(so).sort().join() === 'idle,lie', `savedOffsets keeps only same-name, same-base clips with tracks (${Object.keys(so ?? {})})`)

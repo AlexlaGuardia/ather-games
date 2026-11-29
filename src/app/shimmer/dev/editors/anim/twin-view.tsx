@@ -5,7 +5,7 @@
 // useFrame renders the same scene twice through scissored viewports, so whatever drives the scene (one timeline) shows in both.
 // Drag in the right panel orbits, the wheel zooms. Children = the scene.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Canvas, useFrame } from '@react-three/fiber'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 
 export interface Orbit { az: number; el: number; dist: number; target: [number, number, number] }
@@ -28,13 +28,28 @@ export const orbitPos = (o: Orbit, out = new THREE.Vector3()) =>
 
 /** the eye of the first-person panel: where it sits and how far it looks down (rad) */
 export interface FpEye { pos: [number, number, number]; pitch: number }
+/** M296 s3: THE GAME'S FIRST-PERSON LENS (open world walker / dev/hands): fov 75, near 0.05 */
+export const FP_FOV = 75, FP_NEAR = 0.05
+/** M296 s3 layers: 0 = both panels; ONLY_ORBIT = hidden from the first-person camera (the game hides the keeper's own doll in first
+ *  person); ONLY_FP = drawn only in first person (the game's first-person gloves) */
+export const ONLY_ORBIT = 1, ONLY_FP = 2
+/** put a whole subtree on one layer (three layers are per object, not inherited) */
+export const onLayer = (o: THREE.Object3D, layer: number) => o.traverse(c => c.layers.set(layer))
 
-function Scissor({ fp, orbit }: { fp: React.RefObject<FpEye>; orbit: React.RefObject<Orbit> }) {
-  const cams = useMemo(() => ({ fp: new THREE.PerspectiveCamera(75, 1, 0.05, 200), orbit: new THREE.PerspectiveCamera(40, 1, 0.05, 200) }), [])
+function Scissor({ fp, orbit, onFp }: { fp: React.RefObject<FpEye>; orbit: React.RefObject<Orbit>; onFp?: React.RefObject<((cam: THREE.PerspectiveCamera, dt: number) => void) | null> }) {
+  // M296 s3: the first-person camera IS the canvas's default camera (so anything that follows "the camera", like the game's gloves
+  // in open-hands.tsx, follows this one), with the game's lens; it sees layers 0 + ONLY_FP, the orbit sees 0 + ONLY_ORBIT
+  const def = useThree(s => s.camera) as THREE.PerspectiveCamera
+  const cams = useMemo(() => {
+    def.fov = FP_FOV; def.near = FP_NEAR; def.far = 500; def.layers.set(0); def.layers.enable(ONLY_FP)
+    const orbit = new THREE.PerspectiveCamera(40, 1, 0.05, 200); orbit.layers.set(0); orbit.layers.enable(ONLY_ORBIT)
+    return { fp: def, orbit }
+  }, [def])
   const look = useMemo(() => new THREE.Vector3(), [])
-  useFrame(({ gl, scene, size }) => {
+  useFrame(({ gl, scene, size }, dt) => {
     const L = twinLayout(size.width, size.height), e = fp.current, o = orbit.current
     cams.fp.position.set(...e.pos); cams.fp.rotation.set(0, Math.PI, 0); cams.fp.rotateX(-e.pitch)   // looks down +Z (the figure's forward)
+    cams.fp.updateMatrixWorld(); onFp?.current?.(cams.fp, dt)   // posed against THIS frame's camera (open-hands' rule)
     orbitPos(o, cams.orbit.position); cams.orbit.lookAt(look.set(...o.target))
     gl.setScissorTest(true)
     for (const [r, cam] of [[L.fp, cams.fp], [L.orbit, cams.orbit]] as const) {
@@ -53,7 +68,7 @@ function Scissor({ fp, orbit }: { fp: React.RefObject<FpEye>; orbit: React.RefOb
 const chip: React.CSSProperties = { background: 'rgba(20,19,26,0.78)', border: '1px solid #38344a', color: '#ddd6ea', padding: '3px 8px', borderRadius: 4, fontSize: 10, cursor: 'pointer' }
 const tag: React.CSSProperties = { position: 'absolute', left: 8, top: 6, fontSize: 10, letterSpacing: '0.14em', textTransform: 'uppercase', color: '#e8e3d8', textShadow: '0 1px 2px #000', pointerEvents: 'none' }
 
-export function TwinView({ fp, orbit, children, background = '#cfe3ef' }: { fp: React.RefObject<FpEye>; orbit: React.MutableRefObject<Orbit>; children: ReactNode; background?: string }) {
+export function TwinView({ fp, orbit, children, background = '#cfe3ef', onFp }: { fp: React.RefObject<FpEye>; orbit: React.MutableRefObject<Orbit>; children: ReactNode; background?: string; onFp?: React.RefObject<((cam: THREE.PerspectiveCamera, dt: number) => void) | null> }) {
   const box = useRef<HTMLDivElement>(null)
   const [dim, setDim] = useState({ w: 1000, h: 600 })
   useEffect(() => {
@@ -70,7 +85,7 @@ export function TwinView({ fp, orbit, children, background = '#cfe3ef' }: { fp: 
       <Canvas style={{ position: 'absolute', inset: 0 }} dpr={[1, 1.5]}>
         <color attach="background" args={[background]} />
         {children}
-        <Scissor fp={fp} orbit={orbit} />
+        <Scissor fp={fp} orbit={orbit} onFp={onFp} />
       </Canvas>
       <div data-panel="fp" style={{ ...at(L.fp), pointerEvents: 'none', borderRight: L.stacked ? 'none' : '1px solid #2c2a38', borderBottom: L.stacked ? '1px solid #2c2a38' : 'none' }}>
         <span style={tag}>First person</span>

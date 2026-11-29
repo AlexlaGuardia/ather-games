@@ -120,6 +120,42 @@ await tap('[data-act=del-key]'); await sleep(300)
 s = (await st())!
 ok(s.data.tracks['hand-r'].length === before && !s.data.tracks['hand-r'].some(x => x.p?.[1] === 0.4), `Delete key removes it (${s.data.tracks['hand-r'].length})`)
 
+// ── C2 (M296 s3): a LOOP's end key is its start key; the first-person panel is the game's lens ──
+{
+  type A3 = { scl: (n: string) => number[] | null; fp: () => { pos: number[]; pitch: number } }
+  const scl = (n: string) => P.evaluate((n: string) => (window as unknown as { __anim: A3 }).__anim.scl(n), n)
+  const fpEye = await P.evaluate(() => (window as unknown as { __anim: A3 }).__anim.fp())
+  ok(Math.abs(fpEye.pos[0]) < 1e-6 && Math.abs(fpEye.pos[1] - 1.62) < 1e-6 && Math.abs(fpEye.pos[2]) < 1e-6 && fpEye.pitch === 0, `first person = the game's eye: EYE_STAND, level (${fpEye.pos.map(n => n.toFixed(2))} pitch ${fpEye.pitch})`)
+  ok(await P.evaluate(() => !!(window as unknown as { __openHands?: { visible: () => boolean } }).__openHands?.visible()), 'the game\'s first-person gloves are drawn')
+  await P.select('[data-pick=clip]', 'run'); await sleep(500)
+  s = (await st())!
+  ok(s.clip === 'run' && s.loop, `keeper/run opens, loop (${s.clip} ${s.loop})`)
+  const root = s.data.tracks.root ?? [], last = root[root.length - 1]
+  ok(!!last && last.t === 1 && JSON.stringify({ ...last, t: 0 }) === JSON.stringify(root[0]), `run: the end key = the start key on load (s ${root[0]?.s} / ${last?.s})`)
+  // the seam: the pose just before the wrap = the pose at 0 (root position + scale, every limb)
+  const read = async () => ({ s: await scl('root'), p: await Promise.all(['root', 'head', 'hand-l', 'hand-r', 'foot-l', 'foot-r'].map(limb)) })
+  await seek(0); await sleep(250); const A = await read()
+  await seek(0.99999); await sleep(250); const B = await read()
+  let gap = Math.abs((A.s?.[1] ?? 0) - (B.s?.[1] ?? 9))
+  A.p.forEach((v, i) => v!.forEach((x, j) => { gap = Math.max(gap, Math.abs(x - (B.p[i]?.[j] ?? 99))) }))
+  ok(gap < 2e-3, `no pop at the loop seam (max gap ${gap.toFixed(5)}, root scale ${A.s?.[1]?.toFixed(3)} -> ${B.s?.[1]?.toFixed(3)})`)
+  // select the END key: the playhead stays at the end (no wrap to the first key)
+  await P.evaluate(() => { const d = document.querySelector('[data-track="root"] [data-linked="1"]') as HTMLElement; d.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 0, clientY: 0 })) })
+  await sleep(300); s = (await st())!
+  ok(s.u > 0.99, `clicking the end key keeps the playhead at the end (u ${s.u.toFixed(4)})`)
+  await shot('c2-end-key-390')
+  // edit there (squash): key 0 AND the end follow
+  ok(await setInput('[data-chan=s]', '1.1'), 'squash slider'); await sleep(300); s = (await st())!
+  const r2 = s.data.tracks.root
+  ok(r2[0].s === 1.1 && r2[r2.length - 1].s === 1.1 && r2.length === root.length, `edit at the end -> key 0 + end both 1.1 (${r2[0].s} / ${r2[r2.length - 1].s}, ${r2.length} keys)`)
+  ok(s.u > 0.99, `still at the end after the edit (u ${s.u.toFixed(4)})`)
+  await seek(0); await sleep(250); const s0 = (await scl('root'))?.[1]; await seek(0.99999); await sleep(250); const s1 = (await scl('root'))?.[1]
+  ok(Math.abs((s0 ?? 0) - 1.1) < 2e-3 && Math.abs((s1 ?? 0) - 1.1) < 2e-3, `root scale at 0 and at the seam both 1.1 (${s0?.toFixed(3)} / ${s1?.toFixed(3)})`)
+  await tap('[data-act=revert]'); await sleep(300)
+  ok(!(await st())!.dirty, 'reverted (no Keeper clip saved)')
+  await P.select('[data-pick=clip]', 'idle'); await sleep(300)
+}
+
 // ── D: a spirit glb: its own clips play; a bone key; Save; reload keeps it ──
 await P.select('[data-pick=rig]', SPIRIT)
 ok(await waitFor(async () => { const x = await st(); return !!x && x.rig === SPIRIT && x.ready && !!x.data.base }, 90000), `${SPIRIT} opens with its glb clip (${(await st())?.data.base})`)

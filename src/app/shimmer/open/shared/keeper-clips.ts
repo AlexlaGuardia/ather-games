@@ -93,10 +93,25 @@ export const KEEPER_CLIPS: Record<ClipId, KeeperClip> = {
 // BETA M296: Alex's clips saved in the animation editor (/shimmer/dev?mode=anim -> anim-clips.json, key `keeper/<id>`) REPLACE the
 // placeholders above at load, so the game plays the saved one first and falls back to the code-made one. The save route cleans
 // every clip (anim-clips.ts cleanClip); this only checks the shape so a hand-broken file can never take a clip away.
+// BETA M296 s3: A LOOP'S END KEY IS ITS START KEY. Per track: the key at t=0 (the first key, copied to t=0 if none sits there) is
+// mirrored to t=1, replacing whatever end key was saved, so the frame before the wrap equals the frame after it (no seam pop). The
+// interior keys are untouched. A one-shot clip (loop false) comes back as it went in. Pure; returns new arrays.
+export function sealLoopTracks<T extends Record<string, LimbKey[] | undefined>>(tracks: T): T {
+  const out: Record<string, LimbKey[]> = {}
+  for (const [name, ks] of Object.entries(tracks)) {
+    if (!ks?.length) { if (ks) out[name] = ks; continue }
+    const sorted = [...ks].sort((a, b) => a.t - b.t)
+    const first = { ...sorted[0], t: 0 }
+    out[name] = [first, ...sorted.filter(k => k.t > 1e-4 && k.t < 1 - 1e-4).map(k => ({ ...k })), { ...first, t: 1 }]
+  }
+  return out as T
+}
+export const sealLoop = <C extends { loop: boolean; tracks: Record<string, LimbKey[] | undefined> }>(c: C): C => c.loop ? { ...c, tracks: sealLoopTracks(c.tracks) } : c
+
 for (const [k, v] of Object.entries(SAVED_CLIPS as Record<string, unknown>)) {
   const id = k.startsWith('keeper/') ? k.slice(7) as ClipId : null, c = v as KeeperClip
   if (id && (CLIP_IDS as readonly string[]).includes(id) && c && typeof c.dur === 'number' && c.dur > 0 && typeof c.loop === 'boolean'
-    && c.tracks && typeof c.tracks === 'object' && Object.values(c.tracks).every(Array.isArray)) KEEPER_CLIPS[id] = { dur: c.dur, loop: c.loop, tracks: c.tracks }
+    && c.tracks && typeof c.tracks === 'object' && Object.values(c.tracks).every(Array.isArray)) KEEPER_CLIPS[id] = { dur: c.dur, loop: c.loop, tracks: c.loop ? sealLoopTracks(c.tracks) : c.tracks }
 }
 
 /** A limb's sampled offset. Missing fields = rest (0 offset, scale 1). */

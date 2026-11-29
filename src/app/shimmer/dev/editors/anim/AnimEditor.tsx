@@ -12,9 +12,11 @@ import { useFrame } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import * as THREE from 'three'
-import { TwinView, type FpEye, type Orbit } from './twin-view'
+import { TwinView, onLayer, ONLY_ORBIT, ONLY_FP, type FpEye, type Orbit } from './twin-view'
+import { OpenHands, type OpenHandsApi } from '../../../open/shared/open-hands'
+import { EYE_STAND } from '../../../open/shared/locomotion'
 import { Timeline, type AnimClock, type KeySel } from './timeline'
-import { clipKey, clipU, cleanClip, fromKeeperClip, keyAt, sampleTrack, setKey, deleteKey, type AnimClip } from '../../../open/shared/anim-clips'
+import { clipKey, clipU, cleanClip, fromKeeperClip, keyAt, sampleTrack, setKey, deleteKey, sealLoop, isLoopEnd, type AnimClip } from '../../../open/shared/anim-clips'
 import { CLIP_IDS, CLIP_LIMBS, KEEPER_CLIPS, restPose } from '../../../open/shared/keeper-clips'
 import { buildKeeper } from '../../../open/shared/keeper-figure'
 import { mergeKeeper, disposeMergedKeeper } from '../../../open/shared/keeper-merge'
@@ -44,15 +46,19 @@ function ClockDriver({ clock, clip }: { clock: React.MutableRefObject<AnimClock>
 // ── the Keeper ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 function KeeperRig({ clock, clip, fp }: { clock: React.RefObject<AnimClock>; clip: React.RefObject<AnimClip>; fp: React.MutableRefObject<FpEye> }) {
   const body = useMemo(() => mergeKeeper(buildKeeper(DEFAULT_LOOK)), [])
-  useEffect(() => { SCENE.root = body.group; SCENE.ready = true; return () => { SCENE.root = null; SCENE.ready = false; disposeMergedKeeper(body.group); body.group.clear() } }, [body])
+  // M296 s3: the FIRST-PERSON panel is the game's: the eye at EYE_STAND over the feet, level, along the keeper's facing (+Z here), and
+  // the keeper's own doll hidden from it (the game draws the doll only in third person; first person shows the gloves, below).
+  // (s1 put the eye on the ANIMATED head + 16 cm forward, pitched 0.35 rad down: it bobbed with every head key and looked at the chest.)
+  useEffect(() => {
+    onLayer(body.group, ONLY_ORBIT); fp.current.pos = [0, EYE_STAND, 0]; fp.current.pitch = 0
+    SCENE.root = body.group; SCENE.ready = true
+    return () => { SCENE.root = null; SCENE.ready = false; disposeMergedKeeper(body.group); body.group.clear() }
+  }, [body, fp])
   const pose = useRef(restPose())
-  const head = useMemo(() => new THREE.Vector3(), [])
   useFrame(() => {
     const c = clip.current, u = clipU(c, clock.current.t)
     for (const l of CLIP_LIMBS) sampleTrack(c.tracks[l], u, pose.current[l])
     applyClipPose(body.group, pose.current)
-    const hd = body.group.getObjectByName('head')
-    if (hd) { hd.getWorldPosition(head); fp.current.pos = [head.x, head.y + 0.02, head.z + 0.16] }
   })
   return <primitive object={body.group} />
 }
@@ -79,7 +85,7 @@ function GlbRig({ url, clock, clip, fp, onInfo }: { url: string; clock: React.Re
     onInfo({ clips: gltf.animations.map(a => ({ name: a.name, dur: a.duration })), bones: bones.map(b => b.name) })
     SCENE.root = obj; SCENE.ready = true
     const box = new THREE.Box3().setFromObject(obj)
-    fp.current.pos = [0, box.max.y * scale * 0.85, box.max.z * scale + 0.05]
+    fp.current.pos = [0, box.max.y * scale * 0.85, box.max.z * scale + 0.05]; fp.current.pitch = 0.35
     return () => { SCENE.root = null; SCENE.ready = false; mixer.stopAllAction() }
   }, [gltf, obj, bones, mixer, scale, fp, onInfo])
   const tp = useRef({ p: [0, 0, 0] as V3, r: [0, 0, 0] as V3, s: 1 })
@@ -99,6 +105,19 @@ function GlbRig({ url, clock, clip, fp, onInfo }: { url: string; clock: React.Re
     }
   })
   return <group scale={scale}><primitive object={obj} /></group>
+}
+
+// ── M296 s3: THE GAME'S FIRST-PERSON GLOVES (open-hands.tsx), standing idle, drawn only in the first-person panel ────────────
+function FpGloves({ onFp }: { onFp: React.MutableRefObject<((cam: THREE.PerspectiveCamera, dt: number) => void) | null> }) {
+  const api = useRef<OpenHandsApi>(null), wrap = useRef<THREE.Group>(null)
+  useEffect(() => {
+    onFp.current = (_cam, dt) => {
+      if (wrap.current) onLayer(wrap.current, ONLY_FP)
+      api.current?.step({ now: performance.now(), speed: 0, airborne: false, hidden: false, castAt: -Infinity, working: false, holding: false }, dt)
+    }
+    return () => { onFp.current = null }
+  }, [onFp])
+  return <group ref={wrap}><OpenHands ref={api} /></group>
 }
 
 // ── the pose sliders ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -127,7 +146,8 @@ export default function AnimEditor() {
   const clipRef = useRef(clip); clipRef.current = clip
   const fp = useRef<FpEye>({ pos: [0, 1.5, 0.2], pitch: 0.35 })
   const orbit = useRef<Orbit>({ az: 0.6, el: 0.25, dist: 3.2, target: [0, 0.75, 0] })
-  const setClip = useCallback((c: AnimClip) => { clipRef.current = c; setClipState(c); setDirty(true) }, [])
+  const onFp = useRef<((cam: THREE.PerspectiveCamera, dt: number) => void) | null>(null)
+  const setClip = useCallback((c0: AnimClip) => { const c = sealLoop(c0); clipRef.current = c; setClipState(c); setDirty(true) }, [])   // M296 s3: a loop's end keys follow its start keys (incl. Loop toggled on)
   const tick = useCallback(() => bump(n => n + 1), [])
   const onInfo = useCallback((i: GlbInfo) => setInfo(i), [])
 
@@ -164,8 +184,10 @@ export default function AnimEditor() {
     if (ch.f === 's') k.s = v; else k[ch.f][ch.j] = v
     if (rig === 'keeper' && track !== 'root') { const kk: { t: number; p: V3 } = { t: k.t, p: k.p }; setClip(setKey(clipRef.current, track, kk)) }
     else setClip(setKey(clipRef.current, track, k))
-    clock.current.t = k.t * clipRef.current.dur
+    placeClock(k.t)
   }
+  /** M296 s3: put the playhead on a key's time; a loop's end key (= the start key) keeps the playhead at the END, never wraps it to 0 */
+  function placeClock(t: number) { const c = clipRef.current; clock.current.t = (isLoopEnd(c, t) ? 0.9999 : t) * c.dur }
   const save = async () => {
     setStatus('saving...')
     try {
@@ -184,6 +206,9 @@ export default function AnimEditor() {
       limb: (name: string) => { const o = name === 'root' ? SCENE.root : SCENE.root?.getObjectByName(name); if (!o) return null; const v = o.getWorldPosition(new THREE.Vector3()); return [v.x, v.y, v.z] },
       quat: (name: string) => { const o = SCENE.root?.getObjectByName(name); return o ? [...o.quaternion.toArray(), ...o.position.toArray()] : null },
       seek: (uu: number) => { clock.current.playing = false; clock.current.t = uu * clipRef.current.dur; tick() },
+      /** M296 s3: a named part's local scale (root = the figure) and the first-person eye */
+      scl: (name: string) => { const o = name === 'root' ? SCENE.root : SCENE.root?.getObjectByName(name); return o ? o.scale.toArray() : null },
+      fp: () => ({ ...fp.current }),
     }
   })
 
@@ -211,7 +236,7 @@ export default function AnimEditor() {
           </label>
         })}
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
-          <button data-act="add-key" style={chip} onClick={() => { clock.current.playing = false; const k = keyHere(); setClip(setKey(clipRef.current, track, k)); clock.current.t = k.t * clipRef.current.dur }}>Add key</button>
+          <button data-act="add-key" style={chip} onClick={() => { clock.current.playing = false; const k = keyHere(); setClip(setKey(clipRef.current, track, k)); placeClock(k.t) }}>Add key</button>
           <button data-act="del-key" style={{ ...chip, opacity: ksel || ki >= 0 ? 1 : 0.4 }} onClick={() => { const s = ksel ?? (ki >= 0 ? { track, i: ki } : null); if (s) { setClip(deleteKey(clipRef.current, s.track, s.i)); setKsel(null) } }}>Delete key</button>
         </div>
         <div style={h}>Save</div>
@@ -224,12 +249,13 @@ export default function AnimEditor() {
       </aside>
       <div style={{ flex: '999 1 360px', display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
         <div style={{ flex: '1 1 auto', height: 'min(62dvh, 640px)', minHeight: 340, borderRadius: 6, overflow: 'hidden', border: '1px solid #2c2a38' }}>
-          <TwinView fp={fp} orbit={orbit}>
+          <TwinView fp={fp} orbit={orbit} onFp={onFp}>
             <hemisphereLight args={['#cfe3ef', '#7d9455', 1]} />
             <directionalLight position={[3, 6, 4]} intensity={1.2} />
             <mesh rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[40, 40]} /><meshStandardMaterial color="#86a35a" roughness={1} /></mesh>
             {[-1.5, 1.5].map(x => <mesh key={x} position={[x, 0.5, 4]}><boxGeometry args={[0.2, 1, 0.2]} /><meshStandardMaterial color="#8a6a3c" /></mesh>)}
             <ClockDriver clock={clock} clip={clipRef} />
+            {rig === 'keeper' && <FpGloves onFp={onFp} />}
             {rig === 'keeper' ? <KeeperRig clock={clock} clip={clipRef} fp={fp} />
               : url ? <Suspense fallback={null}><GlbRig key={url} url={url} clock={clock} clip={clipRef} fp={fp} onInfo={onInfo} /></Suspense> : null}
           </TwinView>

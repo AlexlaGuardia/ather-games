@@ -4,7 +4,7 @@
 // it; Delete / Backspace = delete the selected key. Transport: play / pause, loop, rate (1x / 0.5x / 0.25x), a scrub bar.
 // The CLOCK is a ref (it ticks every frame); the playhead + readout are written straight to the DOM by a rAF.
 import { useEffect, useRef } from 'react'
-import { moveKey, deleteKey, clipU, type AnimClip } from '../../../open/shared/anim-clips'
+import { moveKey, deleteKey, clipU, isLoopEnd, type AnimClip } from '../../../open/shared/anim-clips'
 
 export interface AnimClock { t: number; playing: boolean; rate: number }
 export const RATES = [1, 0.5, 0.25] as const
@@ -81,6 +81,11 @@ export function Timeline({ clip, tracks, track, sel, clock, onClip, onTrack, onS
             <div style={{ position: 'relative', flex: 1, height: '100%' }}>
               {(clip.tracks[name] ?? []).map((k, i) => {
                 const on = sel?.track === name && sel.i === i
+                // M296 s3: a loop's END key is its start key: drawn hollow (linked), never dragged or selected; a click scrubs to the
+                // end of the loop (the pose there IS key 0, which the sliders then edit) without wrapping the playhead to 0
+                if (isLoopEnd(clip, k.t)) return <div key={i} data-key={`${name}:${i}`} data-linked="1" title="loop end = the first key (edit the first key)"
+                  onPointerDown={e => { e.stopPropagation(); onTrack(name); onSel(null); clock.current.playing = false; seek(1) }}
+                  style={{ position: 'absolute', left: `${k.t * 100}%`, top: 4, width: 11, height: 11, marginLeft: -5.5, transform: 'rotate(45deg)', background: 'transparent', border: '1px dashed #a99fd0', cursor: 'pointer', touchAction: 'none' }} />
                 return <div key={i} data-key={`${name}:${i}`} onPointerDown={e => dragKey(name, i, e)}
                   style={{ position: 'absolute', left: `${k.t * 100}%`, top: 4, width: 11, height: 11, marginLeft: -5.5, transform: 'rotate(45deg)', background: on ? '#e8b04a' : '#a99fd0', border: '1px solid #14131a', cursor: 'ew-resize', touchAction: 'none' }} />
               })}
