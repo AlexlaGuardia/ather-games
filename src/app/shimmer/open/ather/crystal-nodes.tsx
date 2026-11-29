@@ -115,7 +115,7 @@ function KindMesh({ nodes, draw, kind, cluster, chips }: { nodes: Crystal[]; dra
       <instancedMesh frustumCulled={false} ref={live} args={[cluster, undefined, nodes.length]}>
         <meshLambertMaterial ref={mat} color={L.color} emissive={L.glow} emissiveIntensity={L.k} flatShading transparent={!!L.clear} opacity={L.clear ? 0.88 : 1} />
       </instancedMesh>
-      <points geometry={glowGeo} frustumCulled={false}>
+      <points geometry={glowGeo} frustumCulled={false} visible={glowGeo.getAttribute('position').count > 0}>   {/* M293: no live node near = no (empty) draw call */}
         <pointsMaterial ref={glow} map={soft()} color={L.glow} size={1.2 + 0.45 * TIER[kind]} sizeAttenuation transparent opacity={0.3} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
       </points>
       <instancedMesh frustumCulled={false} ref={dead} args={[chips, undefined, nodes.length]}>
@@ -231,7 +231,7 @@ function SeepMesh({ nodes, draw, kind, crack, heightAt }: { nodes: Crystal[]; dr
       <instancedMesh frustumCulled={false} ref={cracks} args={[crack, undefined, nodes.length]}>
         <meshBasicMaterial color="#ffffff" toneMapped={false} />
       </instancedMesh>
-      <points geometry={glowGeo} frustumCulled={false}>
+      <points geometry={glowGeo} frustumCulled={false} visible={glowGeo.getAttribute('position').count > 0}>   {/* M293: no live node near = no (empty) draw call */}
         <pointsMaterial ref={glow} map={soft()} color={SEEP_LOOK.leak} size={0.8 + 1.2 * Z.foot} sizeAttenuation transparent opacity={0.3} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
       </points>
     </>
