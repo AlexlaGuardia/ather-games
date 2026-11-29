@@ -27,6 +27,7 @@ const VIEWS: { name: string; x: number; z: number; note: string }[] = [
   { name: 'bryonydell', x: -90, z: 1270, note: 'generated settlement s1-10 centre (lots + trade houses)' },
   { name: 'springs', x: -400, z: -300, note: 'first-wilds springs cells (-390,-170)/(-430,-450): seeps + crystals' },
   { name: 'edge', x: -85, z: 205, note: 'meadow (-180,200) | thicket (10,210) biome edge' },
+  { name: 'dawnwood', x: 315, z: 375, note: 'M272: trails, densest dawnwood disc (tile w-2_0, ~35 inside the draw ring)' },
   { name: 'vantage', x: NaN, z: NaN, note: 'highest walkable ground within 450 m of the waymark (found in page)' },
   // M293 s4 shot view (only with --only bigtop): 45 m in front of the tent nearest the start (network-s1.json tents[4]), facing it
   // M293 s5 shot view (only with --only hall): 35 m from Lingston's hall (LINGSTON_STANDIN -223,236) toward the waymark, facing it
