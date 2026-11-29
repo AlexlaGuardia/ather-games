@@ -7,7 +7,7 @@ import { AWAKEN_PUBLIC_LINES } from './spirit-awaken'
 import { GALLERY } from '../../dev/editors/spirit-gallery'
 let pass = 0; const fails: string[] = []
 const ok = (c: boolean, m: string) => { if (c) pass++; else fails.push(m) }
-const CANON = '/root/athernyx/CANON/world/spirits-species.md', DIR = 'docs/looks/m244-tidari-2026-11-28'
+const CANON = '/root/athernyx/CANON/world/spirits-species.md', DIR = 'docs/looks/m244-tidari-redo-2026-11-28'
 // names: word for word off the canon line 'Tidari (Water): Tidarok . Nimbelle (Virtuoso, pure) . Tidarvex . Tidareth'
 const line = existsSync(CANON) ? readFileSync(CANON, 'utf8').split('\n').find(x => x.includes('**Tidari (Water):**')) ?? '' : ''
 const canon = line.replace(/.*\*\*Tidari \(Water\):\*\*/, '').replace(/\*|\([^)]*\)/g, '').split('·').map(x => x.trim())
@@ -43,5 +43,10 @@ ok(TIDARI_AW_GROW.tidarok >= Math.max(...Object.values(TIDARI_AW_GROW)) && tk.au
 ok(nb.glb_long > Math.max(tk.glb_long, tv.glb_long, te.glb_long), `nimbelle: the longest nose to tail (${nb.glb_long} vs ${tk.glb_long} / ${tv.glb_long} / ${te.glb_long})`)
 ok(tv.glb_long < Math.min(nb.glb_long, te.glb_long) && tv.extent_lo[2] < tk.extent_lo[2] - 0.1, `tidarvex: compact (${tv.glb_long}), her wake streaming back past the Champion's tail (z ${tv.extent_lo[2]} vs ${tk.extent_lo[2]})`)
 ok(te.aura_tris > Math.max(tk.aura_tris, nb.aura_tris, tv.aura_tris) && te.hover_low - te.extent_lo[1] > 0.5, `tidareth: her ripple rings (${te.aura_tris} tris, the most aura) spread ${(te.hover_low - te.extent_lo[1]).toFixed(2)} below her hover`)
+// REDO 11-29 (Alex 'too alike'): each holds her art's pose in idle (rig_tidaw.py IDLE_POSE): Tidareth's wings FOLDED (the narrowest by far),
+// Nimbelle's spread flat in a glide (the widest)
+const span = (m: any) => m.idle.span_m
+ok(span(te) < 0.5 * Math.min(span(tk), span(nb), span(tv)), `tidareth: wings folded in idle (span ${span(te)} m vs ${span(tk)} / ${span(nb)} / ${span(tv)})`)
+ok(span(nb) > Math.max(span(tk), span(tv), span(te)), `nimbelle: wings spread widest in her glide (span ${span(nb)} m)`)
 if (fails.length) { console.error(`FAIL ${fails.length}\n  ` + fails.join('\n  ')); process.exit(1) }
 console.log(`spirit-tidariaw: ${pass} passed`)

@@ -1044,7 +1044,7 @@ export const OBSIDARI_AWAKENED: Readonly<Record<string, SpiritLook>> = {
   obsidis: obsidariAw('obsidis', '#f2e6ff', 0.9104, 3.394, 4.715, { c: [0.03, 3.76, 0.17], r: 1.77, min: [-0.98, 2.68, -0.96], max: [1.05, 4.83, 1.29] }),
   obsidmyr: obsidariAw('obsidmyr', '#d8ffb0', 0.7417, 3.409, 4.954, { c: [0.03, 3.93, 0.17], r: 1.61, min: [-0.8, 2.79, -0.78], max: [0.85, 5.07, 1.12] }),
 }
-// M244 sheet 24 (world 11-28): TIDARI's four (Water), owner preview, HOVERERS like her (docs/looks/m244-tidari-2026-11-28): sheet 22's route on the
+// M244 sheet 24 (world 11-28): TIDARI's four (Water), owner preview, HOVERERS like her (docs/looks/m244-tidari-2026-11-28; REDO 11-29 docs/looks/m244-tidari-redo-2026-11-28: each holds her art's pose in idle): sheet 22's route on the
 // live Tidari's sculpt re-shaped by name (sculpt_tidaw.py) on the Hovari 24-bone hover rig (rig_hov.py via rig_tidaw.py), hanging at the line's height
 // (HOVER x 3.75 / her grow). 'aura' = her motif as ENERGY (M250): Tidarok's splash crown + ring under her, Nimbelle's mist she rides, Tidarvex's wake of
 // droplets + swirl trails, Tidareth's drips + ripple rings. Tidarok / Tidareth's art stands: they hover here.
@@ -1055,10 +1055,10 @@ const tidariAw = (name: string, aura: string, glbLen: number, low: number, top: 
     glow: { part: 'aura', emissive: aura, lo: 0.45, hi: 0.9, hz: 0.4, energy: true } }
 }
 export const TIDARI_AWAKENED: Readonly<Record<string, SpiritLook>> = {
-  tidarok: tidariAw('tidarok', '#c8f4ff', 0.843, 2.795, 4.269, { c: [0.03, 3.26, 0.12], r: 1.66, min: [-0.85, 2.13, -0.89], max: [0.91, 4.39, 1.13] }),
-  nimbelle: tidariAw('nimbelle', '#e0fbff', 1.3169, 2.784, 4.575, { c: [-0.0, 3.39, -0.14], r: 2.06, min: [-1.0, 1.97, -1.38], max: [1.0, 4.81, 1.11] }),
-  tidarvex: tidariAw('tidarvex', '#b8f0ff', 0.9081, 3.321, 4.68, { c: [0.03, 3.7, 0.05], r: 1.74, min: [-0.89, 2.6, -1.09], max: [0.95, 4.8, 1.19] }),
-  tidareth: tidariAw('tidareth', '#d4f6f8', 0.9845, 2.798, 4.604, { c: [0.0, 3.42, -0.09], r: 1.83, min: [-0.89, 2.11, -1.17], max: [0.89, 4.72, 0.99] }),
+  tidarok: tidariAw('tidarok', '#c8f4ff', 0.7266, 2.95, 4.304, { c: [0.0, 3.4, 0.16], r: 1.64, min: [-0.97, 2.35, -0.81], max: [0.97, 4.45, 1.13] }),
+  nimbelle: tidariAw('nimbelle', '#e0fbff', 1.307, 2.539, 4.54, { c: [-0.0, 3.4, -0.13], r: 2.06, min: [-1.06, 2.0, -1.36], max: [1.06, 4.8, 1.11] }),
+  tidarvex: tidariAw('tidarvex', '#b8f0ff', 0.9071, 3.54, 4.754, { c: [0.07, 3.81, 0.05], r: 1.75, min: [-0.89, 2.75, -1.09], max: [1.03, 4.87, 1.19] }),
+  tidareth: tidariAw('tidareth', '#d4f6f8', 1.1771, 2.934, 4.545, { c: [-0.0, 3.48, -0.12], r: 1.83, min: [-0.89, 2.2, -1.22], max: [0.89, 4.76, 0.99] }),
 }
 /** by look name (spirit.ts AWAKENED_NAMES, lower-cased) */
 export const AWAKENED_FORMS: Readonly<Record<string, SpiritLook>> = {
