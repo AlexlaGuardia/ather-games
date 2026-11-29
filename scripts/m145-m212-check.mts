@@ -46,7 +46,10 @@ async function open(seed?: Record<string, unknown>, born = false) {
   const opts = () => p.evaluate(() => [...document.querySelectorAll('[data-talk-option]')].map(e => (e.textContent ?? '').replace(/^›/, '').replace(/short$/i, '').trim())) as Promise<string[]>
   const pick = async (l?: string) => { await p.evaluate((l: string | null) => { const b = [...document.querySelectorAll<HTMLButtonElement>('[data-talk-option]')].find(e => !l || (e.textContent ?? '').includes(l)); b?.click() }, l ?? null); await sleep(700) }
   /** read the talk: the answer named in `want` if it is there, else the first; returns the lines */
-  const read = async (want: string[] = [], max = 16) => { const ls: string[] = [], all: string[] = []; for (let k = 0; k < max && (await opts()).length; k++) { await poll(async () => !!(await line()), 4000); ls.push(await line()); const o = await opts(); all.push(...o); await pick(want.find(w => o.includes(w))) } return { ls, all } }
+  // M251 s3a (6ca50ff5): Greg's Wilds line plays the map CUTSCENE (timed overlay, Greg's talk closed under it); Skip hands the talk back at wilds.2.
+  // The talk reader skips it so Beat 1 still runs to its end (greg.wilds) - this check is about the arrow + the '!', not the cutscene (m251-cutscene-check owns that).
+  const skipCut = async () => { if (!(await poll(() => p.evaluate(() => !!document.querySelector('[data-cutscene]')), 2500))) return; await p.evaluate(() => document.querySelector<HTMLButtonElement>('[data-cutscene-skip]')?.click()); await poll(() => p.evaluate(() => !document.querySelector('[data-cutscene]')), 8000); await poll(async () => (await opts()).length > 0, 5000) }
+  const read = async (want: string[] = [], max = 16) => { const ls: string[] = [], all: string[] = []; for (let k = 0; k < max && (await opts()).length; k++) { await poll(async () => !!(await line()), 4000); ls.push(await line()); const o = await opts(); all.push(...o); await pick(want.find(w => o.includes(w))); await skipCut() } return { ls, all } }
   const greg = async (want: string[] = []) => { await A('open', 'greg'); await poll(async () => (await opts()).length > 0, 10000); const r = await read(want); await p.keyboard.press('Escape'); await sleep(400); return r }
   const journal = () => p.evaluate(() => { const j = (window as any).__journal?.(); return j ? { ids: j.entries.filter((e: any) => !e.struck).map((e: any) => e.id), fs: j.entries.find((e: any) => e.id === 'first-steps') ?? null, active: j.prefs.active } : null }) as Promise<any>
   const invHas = async (id: string) => ((JSON.parse(await store('open.inv.v1') ?? 'null')?.slots ?? []) as any[]).some(s => s?.id === id)
@@ -150,10 +153,6 @@ try {
     ok(!(await arrow(k)).el, `${T}: never over a talk box`)
     await p.keyboard.press('Escape'); await sleep(800)
     ok(await poll(async () => !!(await arrow(k)).el, 6000), `${T}: back once the talk box closes`)
-    // the '!' has moved to the tour's first stop
-    const j2 = await k.journal(); b = await bang(k)
-    ok(b?.on && d2(b, j2.fs.where) < 0.5 && d2(b, g) > 1, `${T}: step done -> the '!' moved to the tour's first stop (${TOUR[0]}: ${b?.x?.toFixed(1)},${b?.z?.toFixed(1)})`)
-    const f0 = await k.at(TOUR[0]); if (f0) { await face(k, f0); await p.screenshot({ path: `${out}/${T}-c-bang-${TOUR[0]}.png` }) }
     // reload before use: still armed, still shown
     await k.load(); if ((await k.A('zone')) !== 'glade') { await k.A('travel', { kind: 'glade' }); await k.zone('glade') }
     ok(await poll(async () => (await arrow(k)).a?.shown === true, 15000), `${T}: unused, a reload keeps it`)
@@ -163,6 +162,11 @@ try {
     ok(await poll(async () => !(await arrow(k)).el, 6000), `${T}: picked -> the arrow is gone`)
     ok((await arrowsSave(k))?.done?.includes('grimoire') && !(await arrowsSave(k))?.armed?.includes('grimoire'), `${T}: retired in the save`)
     await p.screenshot({ path: `${out}/${T}-d-used.png` })
+    // the '!' has moved to the tour's first stop. M251 s2 (17bccc5c): the director draws ONE guide per beat, so the '!' waits for beat 7 (Bonn)
+    // until the grimoire arrow (beat 3) is retired; the assert is unchanged, it just reads once the slot is picked.
+    const j2 = await k.journal(); b = await bang(k)
+    ok(b?.on && d2(b, j2.fs.where) < 0.5 && d2(b, g) > 1, `${T}: step done -> the '!' moved to the tour's first stop (${TOUR[0]}: ${b?.x?.toFixed(1)},${b?.z?.toFixed(1)})`)
+    const f0 = await k.at(TOUR[0]); if (f0) { await face(k, f0); await p.screenshot({ path: `${out}/${T}-c-bang-${TOUR[0]}.png` }) }
     await p.keyboard.press('Escape'); await sleep(500)
     await k.load(); if ((await k.A('zone')) !== 'glade') { await k.A('travel', { kind: 'glade' }); await k.zone('glade') }
     await sleep(3000); ok(!(await arrow(k)).el && (await arrow(k)).a?.shown !== true, `${T}: a reload never brings it back`)
