@@ -28,6 +28,7 @@ import { AnemonyxIfHere, anemonyxPick, anemonyxHere, meetToday } from './anemony
 import { Chordstone } from './chordstone-view'   // M188 s2
 import { GreenDressing } from './green-view'   // BETA M208: the Centre Green, dressed
 import { FavOnGreen } from './manamal-fav-view'   // BETA M273 s2: the keeper's fav Mana'mal idles on the Green
+import { WorkroomIdlers } from './workroom-idlers-view'   // BETA M273 s3: Sporeling/Sporehound by the alchemy table, Dustwhisker/Tuskroot in the Farm
 import { ChordstonePanel } from './chordstone-panel'
 import { CHORDSTONE, CHORDSTONE_H, CHORDSTONE_R } from './chordstone'
 import { useBook, getPots } from './spirit-panels'
@@ -2147,6 +2148,7 @@ function AtherSliceGame() {
         {zone.kind === 'plot' && <Chordstone />}   {/* M188 s2 */}
         {zone.kind === 'plot' && <GreenDressing />}   {/* M208 */}
         {zone.kind === 'plot' && !visitNow && <FavOnGreen ground={ground} props={greenProps} />}   {/* M273 s2: home only (visiting, the host's Green) */}
+        {zone.kind === 'plot' && !visitNow && <WorkroomIdlers ground={ground} works={works} />}   {/* M273 s3: home only */}
         {zone.kind === 'plot' && greenScenery.length > 0 && <SceneryView items={greenScenery} />}   {/* M272 s1b */}
         {zone.kind === 'plot' && <AnemonyxIfHere clock={clock} />}
         {zone.kind === 'plot' && <WorkshopScene pose={poseRef} owned={owned} stowed={stowedNow} />}

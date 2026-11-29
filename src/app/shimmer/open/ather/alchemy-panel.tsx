@@ -13,6 +13,7 @@ import { ALC_STATIONS, ALC_POTIONS, ALC_POTION_ORDER, INTERMEDIATES, stepsAt, ch
 import { loadRuns, saveRuns, startRun, collectRun, runFrac, runLeft, type Runs } from './alchemy-runs'
 import { extraBottles } from './alchemist-boon'
 import { perkBonus } from '../shared/companion'   // M273 s2: Sporebloom, the Alchemy Mana'mal's passive
+import { alcCrafted } from './workroom-idlers'   // M273 s3
 import { INFUSION, MEAL_UI, infusionsAt, recipeTake, slotHave, spiceMixesAt, type InfusionRecipe } from './infusions'   // M207: the stations make the four infusions; M234 s2: + the spice mixes
 
 export const haveOf = (inv: Inv): Have => {
@@ -60,6 +61,7 @@ export function AlchemyPanel({ pid, station, onClose, footer, boon }: { pid: str
     const g = give(getInv(), got.id, got.n)
     if (g.left) { hudSay('Your bag is full. Make room and come back for it.', 'info', 4); return }
     setInv(g.inv); setRuns(c.runs); saveRuns(c.runs)
+    alcCrafted()   // M273 s3: the workroom idlers by the table dance on it
     hudSay(`${spore ? `${spore}! ` : ''}${itemDef(got.id).name}${got.n > 1 ? ` × ${got.n}` : ''}.${extra ? ` One extra, thanks to ${b!.name}.` : ''} ${nextLine(run.potion, run.k)}`, 'item', 4)
   }, [run, now, runs, pid, boon])
 
