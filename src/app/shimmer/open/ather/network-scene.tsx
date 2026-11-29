@@ -166,7 +166,7 @@ function SettlementFolk({ net, loaded }: { net: Network; loaded: (x: number, z: 
     const y = loaded(p.x, p.z)   // the ground's height HERE, asked at draw (M18 reshapes ground near paths)
     return y === null ? null : (
       <group key={p.id} position={[p.x, y, p.z]} rotation-y={p.yaw}>
-        <MoglinModel build="chibi" action="idle" tone={furOf(p.id)} seed={k * 1.7 + d.s.x * 0.01} />
+        <MoglinModel action="idle" tone={furOf(p.id)} seed={k * 1.7 + d.s.x * 0.01} />
       </group>
     )
   }))}</>
@@ -179,7 +179,7 @@ function BurrStall({ x, y, z, yaw, id }: { x: number; y: number; z: number; yaw:
     <group position={[x, y, z]} rotation-y={yaw}>
       <Merged m={mergedOnce('stall', stallParts)} />
       <group position={[0, 0, -0.1]}>
-        <MoglinModel build="chibi" action="idle" tone={furOf(id)} seed={x * 0.01} />
+        <MoglinModel action="idle" tone={furOf(id)} seed={x * 0.01} />
       </group>
     </group>
   )
@@ -249,7 +249,7 @@ export function FirstSettlement({ loaded }: { loaded: (x: number, z: number) => 
   return <>
     {SETTLERS.map((p, k) => { const y = loaded(p.x, p.z); return y === null ? null : (
       <group key={p.id} position={[p.x, y, p.z]} rotation-y={p.yaw}>
-        <MoglinModel build="chibi" action="idle" tone={furOf(`m70:${p.id}`)} seed={k * 2.3} />
+        <MoglinModel action="idle" tone={furOf(`m70:${p.id}`)} seed={k * 2.3} />
       </group>) })}
     {(() => { const y = loaded(ANGELICA_DESK.x, ANGELICA_DESK.z); return y === null ? null : (   // M70 s3: Angelica's Desk (the game's Alchemy Desk)
       <group position={[ANGELICA_DESK.x, y, ANGELICA_DESK.z]} rotation-y={ANGELICA_DESK.yaw}><PieceBody item="alc_desk" /></group>) })()}

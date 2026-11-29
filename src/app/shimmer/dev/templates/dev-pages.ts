@@ -123,10 +123,10 @@ export const DEV_PAGES: DevPage[] = [
   {
     path: '/shimmer/dev/moglins',
     title: 'The Moglin Bench',
-    blurb: 'Plush or chibi? The Moglin in tones and trade garb, beside a keeper for height.',
+    blurb: 'The ONE Moglin body: every look and coat, its poses, and the dials that tune it for every Moglin in the game (owner saves).',
     group: 'glass',
     era: 'live',
-    keywords: ['moglin', 'model', 'folk', 'villager', 'plush', 'chibi', 'garb', 'rig', 'character'],
+    keywords: ['moglin', 'model', 'folk', 'villager', 'dials', 'proportions', 'garb', 'rig', 'character'],
   },
   {
     path: '/shimmer/dev/moglin-looks',

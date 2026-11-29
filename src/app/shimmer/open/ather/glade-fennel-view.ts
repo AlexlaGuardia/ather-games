@@ -33,7 +33,7 @@ export function useGladeFennel(c: FennelCursor | null, setC: (c: FennelCursor | 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [c])
   const at = c ? gladeFolkDrawn.find(f => f.id === FENNEL_FOLK_ID) ?? null : null
-  const head = at ? { x: at.x, y: ground(at.x, at.z) + MOGLIN_HEIGHT.chibi, z: at.z } : null
+  const head = at ? { x: at.x, y: ground(at.x, at.z) + MOGLIN_HEIGHT, z: at.z } : null
   /** E on Fennel in the Glade: her own talk, or (before Greg sends a live keeper) her ordinary Moglin talk */
   const open = () => {
     const n = fennelStart(loadTut(), hasStick(currentQuest()), today())

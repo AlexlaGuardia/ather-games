@@ -1,10 +1,11 @@
 // THE GLADE'S NAMED MOGLINS (BETA M162; looks LOCKED by Alex 11-25, CANON characters/moonwell-folk.md › Look in the game). Pure
-// geometry on the chibi Moglin's joints (moglin-model.tsx), the friends' way (friend-figure.ts): each joint MERGED to one vertex-
+// geometry on the Moglin's joints (moglin-model.tsx), the friends' way (friend-figure.ts): each joint MERGED to one vertex-
 // coloured toon mesh + one ink hull. The card beats the pictures: no metal (cord + wooden toggles), no tail, never grey.
 // A look = colours + `dress` (its clothes, on the body) + what it carries. Faces +Z, feet at y 0, the wearer's left is +x.
 import * as THREE from 'three'
 import { Mould, buf, turn, tube, band, radAt, type Prof, type V3, type FriendJoint } from './friend-figure'
 import type { MoglinAction } from './moglin-model'
+import { moglinDials, moglinDialGen, type MoglinDials } from './moglin-dials'   // BETA M303 s1: the bench's shape dials
 
 export type MoglinLook = 'hazel' | 'sax' | 'yarrow' | 'fennel' | 'mallow'
 export const MOGLIN_LOOKS: readonly MoglinLook[] = ['hazel', 'sax', 'yarrow', 'fennel', 'mallow']
@@ -38,7 +39,9 @@ export const LOOK_COLOR = {
   mallow: { fur: '#d2a15c', light: '#fff4dc', eye: '#6a4222', cloth: '#c79bb8', clothDark: '#9a7190', leather: '#7a5233', leatherDark: '#573823', toggle: '#c9a36a', board: '#c2a36b', mark: '#5a4630' },
 } as const
 const INK = '#1c1712', NOSE = '#dd7a68', EAR_IN = '#de8474', EAR_DARK = '#4a2a1e', BLUSH = '#ec8a5e'
-const T = 0.0075   // the ink line
+/** the ink line (M303 s1: times the Outline dial). `dz` = the dials of the figure being built (build() sets it) */
+let dz: MoglinDials = moglinDials()
+const inkT = () => 0.0075 * dz.ink
 /** fur comes in many locks, so a cheap one */
 const LOCK = turn([[0, 0], [0.5, 0.12], [0.4, 0.5], [0, 1]], 0, Math.PI * 2, 4)
 // ★ BETA M299 s4 (Alex 11-29: decimate the Moglins ~50%, one Moglin look everywhere): the Moglin's own lighter stock shapes, so
@@ -59,7 +62,7 @@ const RX = 0.285, RY = 0.222, RZ = 0.225, HC = 0.228
 function S(a: number, b: number, lift = 0): V3 {
   const c = Math.pow(Math.max(0, Math.cos(b)), 0.78), s = Math.sin(b)
   const jowl = 1.0 + 0.1 * Math.exp(-(((b + 0.4) / 0.42) ** 2)) - 0.13 * Math.max(0, s)
-  const snout = 0.06 * Math.exp(-((a / 0.4) ** 2) - ((b + 0.3) / 0.3) ** 2)
+  const snout = 0.06 * dz.muzzle * Math.exp(-((a / 0.4) ** 2) - ((b + 0.3) / 0.3) ** 2)
   const n = new THREE.Vector3(c * Math.sin(a) / RX, s / RY, c * Math.cos(a) / RZ).normalize().multiplyScalar(lift)
   return [RX * jowl * c * Math.sin(a) + n.x, HC + RY * s + n.y, RZ * c * Math.cos(a) + snout + n.z]
 }
@@ -91,14 +94,14 @@ function lock(m: Mould, color: string, at: V3, dir: V3, len: number, w: number, 
   m.add(LOCK, color, at, [w, len, w * 0.6], [e.x, e.y, e.z], ink)
 }
 function headParts(C: { fur: string; light: string; eye: string }) {
-  const head = new Mould(T), on = new Mould(), eyes = new Mould(), EB = 0.03
+  const head = new Mould(inkT()), on = new Mould(), eyes = new Mould(), EB = 0.03 + dz.eyeLift, EA = 0.47 + dz.eyeGap, K = dz.eye   // M303 s1: eye dials
   head.add(headGeo(), C.fur).add(maskGeo(), C.light, undefined, undefined, undefined, false)
   for (const s of [-1, 1]) {
-    head.add(patch(s * 0.47, EB + 0.1, 0.3, 0.4, 0.003, th => 1 - 0.06 * Math.cos(th * 2)), C.light, undefined, undefined, undefined, false)
+    head.add(patch(s * EA, EB + 0.1 * K, 0.3 * K, 0.4 * K, 0.003, th => 1 - 0.06 * Math.cos(th * 2)), C.light, undefined, undefined, undefined, false)
     on.add(patch(s * 0.7, -0.25, 0.21, 0.115, 0.009), BLUSH, undefined, undefined, undefined, false)
-    const e = (c: string, da: number, db: number, lift: number, a = 0, b = 0) => eyes.add(patch(s * 0.47 + a, EB + b, da, db, lift, undefined, 12), c, undefined, undefined, undefined, false)
+    const e = (c: string, da: number, db: number, lift: number, a = 0, b = 0) => eyes.add(patch(s * EA + a * K, EB + b * K, da * K, db * K, lift, undefined, 12), c, undefined, undefined, undefined, false)
     e(INK, 0.222, 0.262, 0.006); e('#fff8ea', 0.2, 0.238, 0.0075); e(C.eye, 0.178, 0.226, 0.009, -s * 0.012); e(INK, 0.142, 0.182, 0.0105, -s * 0.012, 0.02); e('#ffffff', 0.05, 0.064, 0.012, 0.045, 0.1)
-    eyes.add(line([[s * 0.6, EB + 0.19], [s * 0.7, EB + 0.16], [s * 0.78, EB + 0.2]], 0.005), INK, undefined, undefined, undefined, false)   // a lash
+    eyes.add(line([[s * (EA + 0.13 * K), EB + 0.19 * K], [s * (EA + 0.23 * K), EB + 0.16 * K], [s * (EA + 0.31 * K), EB + 0.2 * K]], 0.005), INK, undefined, undefined, undefined, false)   // a lash
     on.add(line([[s * 0.36, 0.62], [s * 0.44, 0.66], [s * 0.52, 0.62]], 0.0035), INK, undefined, undefined, undefined, false)
     // the smile's halves, the whiskers
     on.add(line([[0, -0.36], [s * 0.1, -0.43], [s * 0.24, -0.42], [s * 0.34, -0.33]], 0.0055), INK, undefined, undefined, undefined, false)
@@ -116,11 +119,11 @@ function headParts(C: { fur: string; light: string; eye: string }) {
   ball(on, '#f6c0b2', [0, N[1] + 0.011, N[2] + 0.015], [0.016, 0.006, 0.005], undefined, false)
   // the crown tuft
   for (let k = -3; k <= 3; k++) lock(head, C.fur, [k * 0.028, HC + RY - 0.022 - k * k * 0.003, 0.02 - (k % 2) * 0.02], [k * 0.3, 1, 0.12], 0.085 - Math.abs(k) * 0.009, 0.05)
-  return { head, on, eyes, ey: S(0.47, EB)[1] }
+  return { head, on, eyes, ey: S(EA, EB)[1] }
 }
 /** an ear: a broad leaf, its tip up +y (the joint turns it out); pink inside, dark in its inner fold, fur on its top edge */
 function ear(C: { fur: string }, s: number) {
-  const m = new Mould(T), L = 0.37
+  const m = new Mould(inkT()), L = 0.37
   const W: Prof = [[0, -0.02], [0.085, 0.0], [0.118, 0.09], [0.112, 0.16], [0.085, 0.235], [0.045, 0.31], [0.012, 0.36], [0, L]]
   m.add(turn(W, 0, Math.PI * 2, 12), C.fur, [0, 0, -0.01], [1, 1, 0.3], [0, 0, 0])
   const inn = (c: string, dx: number, k: number, z: number, h: number) => m.add(turn(W.map(([r, y]) => [r * k, y * h + 0.035] as const), 0, Math.PI * 2, 10), c, [s * dx, 0, z], [1, 1, 0.22], [0, 0, 0], false)
@@ -276,16 +279,17 @@ const DRESS: Record<MoglinLook, Look> = {
   } },
 }
 function build(C: { fur: string; light: string; eye: string }, L: Look): MoglinFigure {
-  const P = grow(TORSO, L.wide), body = new Mould(T), HIP = 0.13, SX = 0.128 * L.wide, SY = 0.35
+  dz = moglinDials()   // M303 s1: the shape dials this figure is baked with
+  const wide = L.wide * dz.girth, P = grow(TORSO, wide), body = new Mould(inkT()), HIP = 0.13, SX = 0.128 * wide, SY = 0.35
   body.add(tube(P, 16), C.fur, [0, 0, 0], [1, 1, ZS])
   L.dress(body, P)
-  for (const s of [-1, 1]) for (let k = 0; k < 3; k++) lock(body, C.fur, [s * 0.14 * L.wide, 0.15 - k * 0.02, -0.02 + k * 0.03], [s, -0.6, 0], 0.045, 0.04)   // the hips' fur
-  const leg = (s: number) => { const m = new Mould(T)
+  for (const s of [-1, 1]) for (let k = 0; k < 3; k++) lock(body, C.fur, [s * 0.14 * wide, 0.15 - k * 0.02, -0.02 + k * 0.03], [s, -0.6, 0], 0.045, 0.04)   // the hips' fur
+  const leg = (s: number) => { const m = new Mould(inkT())
     m.add(tube([[0.05, -0.115], [0.056, -0.06], [0.066, 0], [0.05, 0.05]], 8), C.fur)
     m.add(BOOTFOOT, C.fur, [0, -HIP + 0.03, 0.03], [0.064, 0.05, 0.082])
     for (const k of [-1, 1]) m.add(NUB, INK, [k * 0.02, -HIP + 0.04, 0.094], [0.0028, 0.014, 0.012], [-0.5, k * 0.2, 0], false)
     lock(m, C.fur, [s * 0.05, -0.04, 0], [s, -0.8, -0.1], 0.04, 0.035); return m }
-  const arm = (s: number) => { const m = new Mould(T), w = 0.9 + (L.wide - 0.9) * 0.8
+  const arm = (s: number) => { const m = new Mould(inkT()), w = 0.9 + (wide - 0.9) * 0.8
     m.add(tube([[0.034 * w, -0.145], [0.046 * w, -0.11], [0.05 * w, -0.05], [0.046 * w, -0.005], [0.03 * w, 0.03]], 8), C.fur)
     ball(m, C.fur, [0, -0.158, 0.004], [0.041, 0.042, 0.043])
     for (const k of [-1, 1]) m.add(NUB, INK, [k * 0.0135, -0.185, 0.026], [0.0024, 0.013, 0.012], [0.6, 0, 0], false)
@@ -296,15 +300,24 @@ function build(C: { fur: string; light: string; eye: string }, L: Look): MoglinF
     joints: {
       body: body.joint([0, 0, 0]), head: h.head.joint([0, 0.41, 0]),
       earL: open(ear(C, -1).joint([-0.195, HC + 0.065, -0.02]), -1), earR: open(ear(C, 1).joint([0.195, HC + 0.065, -0.02]), 1),
-      armL: arm(-1).joint([-SX, SY, 0.02]), armR: arm(1).joint([SX, SY, 0.02]), legL: leg(-1).joint([-0.078 * L.wide, HIP, 0]), legR: leg(1).joint([0.078 * L.wide, HIP, 0]),
+      armL: arm(-1).joint([-SX, SY, 0.02]), armR: arm(1).joint([SX, SY, 0.02]), legL: leg(-1).joint([-0.078 * wide, HIP, 0]), legR: leg(1).joint([0.078 * wide, HIP, 0]),
     },
     // the eyes' own origin is their height, so a blink squashes them where they are
     face: h.on.toon(), eyes: h.eyes.toon().translate(0, -h.ey, 0), eyesAt: [0, h.ey, 0], holds: L.holds, stride: L.stride,
   }
 }
 const made = new Map<MoglinLook, MoglinFigure>()
-/** The figure, built once a page. */
-export function moglinFigure(id: MoglinLook): MoglinFigure { let f = made.get(id); if (!f) { f = build(LOOK_COLOR[id], DRESS[id]); made.set(id, f) } return f }
+/** M303 s1: the shape dials the cached figures were built with; a bench tweak (setMoglinDials) drops them all */
+let madeGen = moglinDialGen()
+function fresh() {
+  if (madeGen === moglinDialGen()) return
+  madeGen = moglinDialGen()
+  const old = [...made.values(), ...plainMade.values()]; made.clear(); plainMade.clear()
+  // the bench only: free the dropped bodies once the re-render has swapped them out (a module import, so no cycle at load)
+  if (old.length && typeof window !== 'undefined') setTimeout(() => { void import('./figure-skin').then(m => old.forEach(m.disposeMoglinSkinned)) }, 2000)
+}
+/** The figure, built once a page (once per shape-dial set on the bench). */
+export function moglinFigure(id: MoglinLook): MoglinFigure { fresh(); let f = made.get(id); if (!f) { f = build(LOOK_COLOR[id], DRESS[id]); made.set(id, f) } return f }
 
 // ── ★ BETA M299 s4: THE PLAIN MOGLIN IS THIS BODY TOO (Alex 11-29: "one unified Moglin look across the game") ─────────────────
 // Every Moglin without a look of its own (the Wilds' settlers, plot and workshop Moglins, Lingston's attendants) is the named
@@ -313,11 +326,12 @@ export function moglinFigure(id: MoglinLook): MoglinFigure { let f = made.get(id
 /** the plain Moglin's eyes: the brief's "big round dark eyes" */
 export const PLAIN_EYE = '#4a2e1c'
 const bare = (light: string): Look => ({ wide: 1, stride: 1, holds: null, dress: (m, P) => {
-  m.add(turn(slice(P, 0.125, 0.4, 0.003), -0.85, 0.85, 8), light, [0, 0, 0], [1, 1, ZS], [0, 0, 0], false)   // the cream belly
+  m.add(turn(slice(P, 0.125, 0.4, 0.003), -0.85 * dz.belly, 0.85 * dz.belly, 8), light, [0, 0, 0], [1, 1, ZS], [0, 0, 0], false)   // the cream belly
 } })
 const plainMade = new Map<string, MoglinFigure>()
 /** The plain Moglin in a coat (fur + light), built once per coat a page. */
 export function plainMoglinFigure(tone: { fur: string; light: string }): MoglinFigure {
+  fresh()
   const key = `${tone.fur}|${tone.light}`
   let f = plainMade.get(key)
   if (!f) { f = build({ fur: tone.fur, light: tone.light, eye: PLAIN_EYE }, bare(tone.light)); plainMade.set(key, f) }

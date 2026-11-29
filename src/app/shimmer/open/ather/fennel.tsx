@@ -16,7 +16,7 @@ export function fennelSpot(w: Works, now = Date.now()): { x: number; z: number; 
   const d = ROOMS.rinnshop.d, at = toWorld(r, 1.8, -d / 2 - 1.4), mid = toWorld(r, 0, 0)
   return { x: at.x, z: at.z, yaw: Math.atan2(at.x - mid.x, at.z - mid.z) }
 }
-export const FENNEL_HEAD = MOGLIN_HEIGHT.chibi
+export const FENNEL_HEAD = MOGLIN_HEIGHT
 
 export function Fennel({ spot, y, talking }: { spot: { x: number; z: number; yaw: number }; y: number; talking: boolean }) {
   return (

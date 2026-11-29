@@ -1,12 +1,12 @@
 'use client'
 // <NamedMoglin id />: a Moglin by its id. The named ones (moglin-figure.ts: the Glade's five, BETA M162) draw in
-// their locked looks; every other id is the plain chibi in its id's own coat, as before. Same poses (moglinPose), one rig.
+// their locked looks; every other id is the plain Moglin (the same body, bare) in its id's own coat, as before. Same poses (moglinPose), one rig.
 import { MoglinModel, furOf, type MoglinAction } from './moglin-model'
 import { moglinFigure, moglinLook, type MoglinLook } from './moglin-figure'
 
 export function NamedMoglin({ id, seed = 0 }: { id: string; seed?: number }) {
   const look = moglinLook(id)
-  return look ? <MoglinLookModel who={look} seed={seed} /> : <MoglinModel build="chibi" action="idle" tone={furOf(id)} seed={seed} />
+  return look ? <MoglinLookModel who={look} seed={seed} /> : <MoglinModel action="idle" tone={furOf(id)} seed={seed} />
 }
 
 // M299 s3 made it three skinned draws; M299 s4 (one Moglin look): the named Moglin IS MoglinModel, in its look's figure (the plain

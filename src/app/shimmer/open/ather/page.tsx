@@ -1171,7 +1171,7 @@ function AtherSliceGame() {
       if (!tourRef.current) cands.push(cap(gl.x, gl.z, 0.45, 1.8, { kind: 'greg' }))
       for (const k of gladeFriendsAt()) cands.push(cap(k.x, k.z, 0.45, 1.8, { kind: 'friend', f: k.id }))   // M68 s3a
       if (tourRef.current && !tourRef.current.talk && Math.hypot(gl.x - lc.px, gl.z - lc.pz) > 30) setTour(null)   // M32: walked off = the tour is skipped
-      for (const f of gladeFolkDrawn) cands.push(cap(f.x, f.z, 0.4, MOGLIN_HEIGHT.chibi + 0.1, f.id === FENNEL_FOLK_ID ? { kind: 'gfennel' } : { kind: 'folk', s: GLADE, id: f.id }))   // M68 s3b
+      for (const f of gladeFolkDrawn) cands.push(cap(f.x, f.z, 0.4, MOGLIN_HEIGHT + 0.1, f.id === FENNEL_FOLK_ID ? { kind: 'gfennel' } : { kind: 'folk', s: GLADE, id: f.id }))   // M68 s3b
       for (const s of forageRef.current) if (Math.abs(s.x - lc.px) < 6 && Math.abs(s.z - lc.pz) < 6 && !foragePicked(getPicks(), s.id, Date.now())) cands.push(cap(s.x, s.z, 0.55, 1.1, { kind: 'forage', s }))   // M241
       for (const d of gladeDoorsRef.current) { const y = g(d.x, d.z); if (Number.isFinite(y)) cands.push(cap(d.x, d.z, 0.6, 2.4, { kind: 'zone', u: d.u })) }   // M114 s2
       n = aimPick(cands, eye, dir, from)
@@ -1179,7 +1179,7 @@ function AtherSliceGame() {
     else if (zone.kind === 'plot') {
       const cands: Pickable<Near>[] = [cap(GATE.x, GATE.z, 1.4, 3.2, { kind: 'gate' }), cap(CHORDSTONE.x, CHORDSTONE.z, CHORDSTONE_R, CHORDSTONE_H + 0.3, { kind: 'chordstone' })]   // M188 s2
       if (fennelRef.current) cands.push(cap(fennelRef.current.x, fennelRef.current.z, 0.45, 1.1, { kind: 'fennel' }))   // M22
-      if (!visitNow) for (const m of idleDrawn) cands.push(cap(m.x, m.z, 0.4, MOGLIN_HEIGHT.chibi + 0.1, { kind: 'idlemog', id: m.id, name: m.name }))   // P1: E on a recruit waiting for a room
+      if (!visitNow) for (const m of idleDrawn) cands.push(cap(m.x, m.z, 0.4, MOGLIN_HEIGHT + 0.1, { kind: 'idlemog', id: m.id, name: m.name }))   // P1: E on a recruit waiting for a room
       // M109 s1: a drawn 3D garden spirit (owner + ?spirits=3d only: nothing is live otherwise), a capsule round her as she stands
       if (!visitNow) for (const s of liveSpirits()) cands.push({ x: s.x, z: s.z, y0: s.y - 0.1, y1: s.y + s.h + 0.15, r: spiritPickR(s.sp, s.h), soft: true, ...(followIds().includes(s.id) ? { reach: FOLLOW_E_REACH } : {}), item: { kind: 'spirit', id: s.id, name: SPECIES_NAMES[s.sp] } })   // M254 fix: a follower keeps her personal space (M259), E reaches past it
       if (anemonyxHere(clock())) cands.push(anemonyxPick<Near>({ kind: 'anemonyx' }))   // M76 s2: her day at the Green's edge
@@ -1193,11 +1193,11 @@ function AtherSliceGame() {
       // ...but a node under the crosshair with hands stowed keeps E for the work (Alex 11-19: at Moonwell Glade the folk ate E, no mining)
       const workAim = (aimRef.current.tree || cAimRef.current.crystal) && stanceRef.current.kind === 'stowed'
       if (!workAim && standingRef.current) { const st = settlementAt(standingRef.current, lc.px, lc.pz); if (st) { const figs = folkDrawn.get(st.id)
-        if (figs?.length) for (const f of figs) cands.push(cap(f.x, f.z, 0.4, MOGLIN_HEIGHT.chibi + 0.1, { kind: 'folk', s: st }))
+        if (figs?.length) for (const f of figs) cands.push(cap(f.x, f.z, 0.4, MOGLIN_HEIGHT + 0.1, { kind: 'folk', s: st }))
         else cands.push(cap(st.x, st.z, 0.8, 2, { kind: 'folk', s: st }))
-        const stall = stallDrawn.get(st.id); if (stall) cands.push(cap(stall.x, stall.z, 0.6, MOGLIN_HEIGHT.chibi + 0.4, { kind: 'folk', s: st })) } }   // M112: the Burrfolk's stall (the talk opens on the nearest)
-      if (!workAim && gleanerPost.on && Math.hypot(lc.px - GLEANER_POST.x, lc.pz - GLEANER_POST.z) < GLEANER_POST_R) { const g = stallDrawn.get(GLEANER_POST.id); if (g) cands.push(cap(g.x, g.z, 0.6, MOGLIN_HEIGHT.chibi + 0.4, { kind: 'folk', s: GLEANER_POST })) }   // M112 s2: Gleaner (owner-only post)
-      if (!workAim && inSettlement(lc.px, lc.pz)) for (const st of SETTLERS) if (st.talks || (st.id === 'angelica' && m70sideNow.angelica)) cands.push(cap(st.x, st.z, 0.45, MOGLIN_HEIGHT.chibi + 0.1, { kind: 'settler', id: st.id, name: st.name }))   // M70 s1 (+ s3 Angelica)
+        const stall = stallDrawn.get(st.id); if (stall) cands.push(cap(stall.x, stall.z, 0.6, MOGLIN_HEIGHT + 0.4, { kind: 'folk', s: st })) } }   // M112: the Burrfolk's stall (the talk opens on the nearest)
+      if (!workAim && gleanerPost.on && Math.hypot(lc.px - GLEANER_POST.x, lc.pz - GLEANER_POST.z) < GLEANER_POST_R) { const g = stallDrawn.get(GLEANER_POST.id); if (g) cands.push(cap(g.x, g.z, 0.6, MOGLIN_HEIGHT + 0.4, { kind: 'folk', s: GLEANER_POST })) }   // M112 s2: Gleaner (owner-only post)
+      if (!workAim && inSettlement(lc.px, lc.pz)) for (const st of SETTLERS) if (st.talks || (st.id === 'angelica' && m70sideNow.angelica)) cands.push(cap(st.x, st.z, 0.45, MOGLIN_HEIGHT + 0.1, { kind: 'settler', id: st.id, name: st.name }))   // M70 s1 (+ s3 Angelica)
       if (!workAim && m70sideNow.desk && Math.hypot(lc.px - ANGELICA_DESK.x, lc.pz - ANGELICA_DESK.z) < 12) cands.push(cap(ANGELICA_DESK.x, ANGELICA_DESK.z, 0.7, 1.2, { kind: 'adesk' }))   // M70 s3: Angelica's Desk
       for (const s of forageRef.current) if (Math.abs(s.x - lc.px) < 6 && Math.abs(s.z - lc.pz) < 6 && !foragePicked(getPicks(), s.id, Date.now())) cands.push(cap(s.x, s.z, 0.55, 1.1, { kind: 'forage', s }))   // M241
       for (const d of wildsDoorsRef.current) { const y = g(d.x, d.z); if (Number.isFinite(y)) cands.push(cap(d.x, d.z, 0.6, 2.4, { kind: 'zone', u: d.u })) }   // M84 s3b: a tagged zone's E point (only where its tile is loaded)
@@ -1861,7 +1861,7 @@ function AtherSliceGame() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [settlerC, tut])
   const settlerSpeaker = settlerC ? (settlerC.mode === 'bark' ? speakerOf(settlerC.script[0]) : settlerAt(settlerC.who)) : null
-  const settlerHead = settlerSpeaker && zone.kind === 'wilds' && ww ? { x: settlerSpeaker.x, y: ww.heightAt(settlerSpeaker.x, settlerSpeaker.z) + MOGLIN_HEIGHT.chibi, z: settlerSpeaker.z } : null
+  const settlerHead = settlerSpeaker && zone.kind === 'wilds' && ww ? { x: settlerSpeaker.x, y: ww.heightAt(settlerSpeaker.x, settlerSpeaker.z) + MOGLIN_HEIGHT, z: settlerSpeaker.z } : null
   const hallGround = useCallback((x: number, z: number) => (ww ? ww.heightAt(x, z) : 0), [ww])   // M228 s1: stable, the hall lays its paving once
   const hallNode = useMemo<TalkNode>(() => ({ line: HALL_TALK.hello, options: [   // M228 s1: an attendant's answers (one node: TalkChoices keeps its pick)
     { label: HALL_TALK.offers, pick: () => setPanel({ kind: 'exchange', tab: 'offers' }) }, { label: HALL_TALK.search, pick: () => setPanel({ kind: 'exchange', tab: 'search' }) },
@@ -1871,7 +1871,7 @@ function AtherSliceGame() {
   const spiritTalk = useSpiritTalk(panel?.kind === 'spirit' ? panel.c : null, useCallback((c: SpiritTalkState | null) => setPanel(c ? { kind: 'spirit', c } : null), []), hudSize === 'phone')   // M109 s1
   const idleTalk = useIdleTalk(panel?.kind === 'idlemog' ? panel.c : null, c => setPanel(c ? { kind: 'idlemog', c } : null))   // P1
   const friendAt = friendC ? gladeTalkerAt(friendC.f) : null
-  const friendHead = friendAt && zone.kind === 'glade' ? { x: friendAt.x, y: gladeZoneGround(friendAt.x, friendAt.z) + (friendC && isGuideId(friendC.f) ? MOGLIN_HEIGHT.chibi : 1.75), z: friendAt.z } : null
+  const friendHead = friendAt && zone.kind === 'glade' ? { x: friendAt.x, y: gladeZoneGround(friendAt.x, friendAt.z) + (friendC && isGuideId(friendC.f) ? MOGLIN_HEIGHT : 1.75), z: friendAt.z } : null
   const talkFocus = useRef<{ x: number; y: number; z: number } | null>(null)
   // M251 s3a: cutscenes (shared/cutscene.ts). hold = the same freeze a panel gives (walker, camera, pad, hotbar); a camera step
   // borrows the talk focus and hands back whatever it held before

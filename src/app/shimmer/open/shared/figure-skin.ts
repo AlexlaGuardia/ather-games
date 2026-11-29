@@ -116,6 +116,11 @@ export function moglinSkinned(f: MoglinFigure): FigureSkinned & { sphere: THREE.
   }
   return s
 }
+/** M303 s1: free a dropped figure's skinned geometries (the Moglin Bench rebuilds the body on a shape-dial change; the game never does) */
+export function disposeMoglinSkinned(f: MoglinFigure) {
+  const s = MOGLIN_SKINNED.get(f); if (!s) return
+  s.toon.dispose(); s.ink.dispose(); s.flat.dispose(); MOGLIN_SKINNED.delete(f)
+}
 
 // ── a merged keeper (keeper-merge.ts mergeKeeper): its 'merged' meshes on the root + movers -> one skinned mesh per material ──
 /** Skin a MERGED keeper in place: every `userData.merged` mesh hanging on the root or one of `movers` (the parts poseKeeper moves)

@@ -11,8 +11,9 @@
 // pink insides, a cream face mask and belly, a pink button nose, blush, stubby legs, paws together at the chest.
 // Sub-types differ by bearing / garb / scale, never species: so garb is a prop toggle here, the body is one creature.
 //
-// ⚠ PLACEHOLDER CRAFT, FOR A LOOK DECISION (Alex's): two builds on one rig (plush = the ref's proportions; chibi = a
-// bigger head that reads at Wilds distance). The fur tones are the brief's own list. Nothing here is wired to the game.
+// ★ BETA M303 s1 (Alex 11-29: "settle on one style that all npcs follow"): ONE Moglin. The old plush / chibi builds are gone
+// (both were this body since M299 s4); the body's proportions are the Moglin Bench's dials (moglin-dials.ts: shape dials baked
+// into the figure, joint dials applied to the rig here), saved by the owner and read by every Moglin in the game.
 import { useLayoutEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useNpcFace } from './use-npc-face'   // M229 s1: turns to the keeper in a talk
@@ -22,14 +23,8 @@ import { figureMats } from './friend-model'
 import { folkInk } from './folk-model'
 import { MOGLIN_BONES, moglinSkinned, jointSkeleton, jointSkinned } from './figure-skin'   // M299 s3/s4: three skinned draws
 import { plainMoglinFigure, holdPose, type MoglinFigure, type MoglinJoint } from './moglin-figure'   // M299 s4: one Moglin body
+import { moglinDials, moglinHeight, legLift, earTurn } from './moglin-dials'   // M303 s1: the bench's dials
 
-/** Proportions per build (metres; a Moglin is ~0.91 m, the keeper ~1.8): kept for MOGLIN_HEIGHT (the talk camera + bubble). */
-export const BUILD = {
-  plush: { hip: 0.17, torsoY: 0.33, torsoR: 0.2, headPivot: 0.52, headR: 0.2 },
-  chibi: { hip: 0.13, torsoY: 0.26, torsoR: 0.16, headPivot: 0.41, headR: 0.26 },
-} as const
-
-export type MoglinBuild = 'plush' | 'chibi'
 export type MoglinAction = 'idle' | 'waddle' | 'work' | 'wave' | 'shy'
 export const MOGLIN_ACTIONS: readonly MoglinAction[] = ['idle', 'waddle', 'work', 'wave', 'shy']
 export type MoglinGarb = 'none' | 'apron' | 'satchel' | 'toolbelt' | 'scarf'
@@ -49,13 +44,10 @@ export const FUR_TONES: readonly { id: string; label: string; fur: string; light
   { id: 'moss', label: 'Moss-brown', fur: '#7d6a45', light: '#ddd1b0' },
 ]
 
-/** ★ ALEX 11-18: THE CHIBI is the Moglin, and a Moglin's fur tone is RANDOM like its grades and trade, then fixed for
+/** ★ ALEX 11-18: a Moglin's fur tone is RANDOM like its grades and trade, then fixed for
  *  life. Drawn from its id (a stable hash): random across folk, the same Moglin always the same coat, no new save field,
  *  and the settlement scene and the plot agree because both ask this one function. */
-export const MOGLIN_BUILD: MoglinBuild = 'chibi'
 export const furOf = (id: string) => FUR_TONES[[...id].reduce((a, c) => (Math.imul(a, 31) + c.charCodeAt(0)) >>> 0, 2166136261) % FUR_TONES.length]
-
-const TAU = Math.PI * 2
 
 /** The rig's pose at time t (pure): shared with the named Moglins (moglin-look-model.tsx). */
 export function moglinPose(action: MoglinAction, t: number) {
@@ -92,10 +84,11 @@ export const moglinBlink = (t: number, seed: number) => ((t + seed) % 3.7) < 0.1
 /** ★ BETA M299 s4 (Alex 11-29: decimate the Moglins, ONE Moglin look across the game). Every Moglin is the one body
  *  (moglin-figure.ts): the plain ones bare in their coat (plainMoglinFigure), the Glade's named ones in their locked looks
  *  (moglinFigure; moglin-look-model.tsx). Same nested joints, same three skinned draws (toon / ink / flat: figure-skin.ts
- *  moglinSkinned; the M293 s2 trick), same poses. `build` is kept for the bench: both builds are this body now. Garb props
- *  (cloth, leather, wood: never metal) ride the joints as ordinary meshes. */
+ *  moglinSkinned; the M293 s2 trick), same poses. Garb props (cloth, leather, wood: never metal) ride the joints as ordinary
+ *  meshes. M303 s1: the joint dials (head / ear / limb size, ear spread, neck, leg length) scale and turn the joint groups each
+ *  frame; the skinned meshes follow their bones, so the triangle count never moves. */
 export function MoglinModel({ action = 'idle', garb = 'none', tone = FUR_TONES[0], speed = 1, seed = 0, figure, faceKey = 'moglin', look }: {
-  build?: MoglinBuild; action?: MoglinAction; garb?: MoglinGarb; tone?: (typeof FUR_TONES)[number]; speed?: number; seed?: number
+  action?: MoglinAction; garb?: MoglinGarb; tone?: (typeof FUR_TONES)[number]; speed?: number; seed?: number
   /** a named Moglin's figure (moglin-look-model.tsx); else the plain one in `tone` */
   figure?: MoglinFigure; faceKey?: string; look?: string
 }) {
@@ -103,16 +96,17 @@ export function MoglinModel({ action = 'idle', garb = 'none', tone = FUR_TONES[0
   const j = useRef<Partial<Record<MoglinJoint | 'eyes', THREE.Object3D | null>>>({})
   const t0 = useRef(seed * 1.7)
   const face = useNpcFace(faceKey)
+  const d = moglinDials(), dial = useRef(d); dial.current = d   // M303 s1: read each render (the bench swaps them live)
   useFrame((_, dt) => {
-    const t = (t0.current += Math.min(0.05, dt) * speed), p = holdPose(moglinPose(action, t), f.holds, action), o = j.current
-    if (o.body) { o.body.rotation.z = p.roll; o.body.position.y = p.bob }
-    if (o.head) { o.head.rotation.x = p.headPitch; o.head.rotation.z = p.headRoll; face.head(o.head) }
-    if (o.earL) o.earL.rotation.z = 0.78 + p.earDroop * 0.6
-    if (o.earR) o.earR.rotation.z = -0.78 - p.earDroop * 0.6
-    if (o.armL) o.armL.rotation.set(p.aL[0], 0, -p.aL[1])
-    if (o.armR) o.armR.rotation.set(p.aR[0], 0, -p.aR[1])
-    if (o.legL) o.legL.rotation.x = p.lL * f.stride
-    if (o.legR) o.legR.rotation.x = p.lR * f.stride
+    const t = (t0.current += Math.min(0.05, dt) * speed), p = holdPose(moglinPose(action, t), f.holds, action), o = j.current, D = dial.current
+    if (o.body) { o.body.rotation.z = p.roll; o.body.position.y = p.bob + legLift(D) }
+    if (o.head) { o.head.rotation.x = p.headPitch; o.head.rotation.z = p.headRoll; o.head.position.y = f.joints.head.at[1] + D.headLift; o.head.scale.setScalar(D.head); face.head(o.head) }
+    if (o.earL) { o.earL.rotation.z = earTurn(D, -1, p.earDroop); o.earL.scale.setScalar(D.ear) }
+    if (o.earR) { o.earR.rotation.z = earTurn(D, 1, p.earDroop); o.earR.scale.setScalar(D.ear) }
+    if (o.armL) { o.armL.rotation.set(p.aL[0], 0, -p.aL[1]); o.armL.scale.set(D.armW, D.armLen, D.armW) }
+    if (o.armR) { o.armR.rotation.set(p.aR[0], 0, -p.aR[1]); o.armR.scale.set(D.armW, D.armLen, D.armW) }
+    if (o.legL) { o.legL.rotation.x = p.lL * f.stride; o.legL.scale.set(D.legW, D.legLen, D.legW) }
+    if (o.legR) { o.legR.rotation.x = p.lR * f.stride; o.legR.scale.set(D.legW, D.legLen, D.legW) }
     if (o.eyes) o.eyes.scale.y = moglinBlink(t, seed)
   })
   // three skinned draws whose bones ARE the joint groups + the eyes group (identity bind: the vertices are joint-local)
@@ -169,5 +163,5 @@ export function MoglinModel({ action = 'idle', garb = 'none', tone = FUR_TONES[0
     </group>
   )
 }
-export const MOGLIN_HEIGHT = { plush: BUILD.plush.headPivot + BUILD.plush.headR * 1.92, chibi: BUILD.chibi.headPivot + BUILD.chibi.headR * 1.92 }
-export const _TAU = TAU
+/** a Moglin's height (m) with the saved dials: the talk camera + bubble (0.9092 at today's body) */
+export const MOGLIN_HEIGHT = moglinHeight(moglinDials())

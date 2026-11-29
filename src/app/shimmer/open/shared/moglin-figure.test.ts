@@ -3,10 +3,14 @@ import * as THREE from 'three'
 import { readFileSync, readdirSync, existsSync } from 'fs'
 import { createHash } from 'crypto'
 import { MOGLIN_LOOKS, MOGLIN_LOOK_CALLS, LOOK_COLOR, PLAIN_EYE, moglinFigure, plainMoglinFigure, moglinLook, holdPose, type MoglinFigure } from './moglin-figure'
-import { MOGLIN_ACTIONS, MOGLIN_HEIGHT, FUR_TONES, MOGLIN_BUILD, furOf, moglinPose, moglinBlink } from './moglin-model'
+import { MOGLIN_ACTIONS, MOGLIN_HEIGHT, FUR_TONES, furOf, moglinPose, moglinBlink } from './moglin-model'
+import { setMoglinDials, DEFAULT_MOGLIN_DIALS, cleanMoglinDials, moglinHeight } from './moglin-dials'
+import savedDials from './moglin-dials.json'
 import { moglinSkinned, FIGURE_SKINNED_CALLS, MOGLIN_BONES } from './figure-skin'
 import { gladeFolk, GLADE_ID } from '../ather/moonwell-glade'
 import { SETTLERS } from '../ather/first-settlement'
+// M303 s1: the pins are on TODAY'S BODY; Alex's saved dials (moglin-dials.json) must not move them, so build at the defaults
+setMoglinDials(DEFAULT_MOGLIN_DIALS)
 let n = 0
 const ok = (c: boolean, m: string) => { n++; if (!c) { console.error('✗ ' + m); process.exitCode = 1 } }
 // ── who has a look of their own: these, in the Glade, and nobody else ───────────────────────────────────────────────────────
@@ -18,7 +22,8 @@ for (const id of ['hazel', 'sax', 'yarrow', 'gloview:hazel', 'moonwell:hazel2', 
 const poses = MOGLIN_ACTIONS.map(a => [0, 0.4, 1.3, 2.9, 5, 5.6].map(t => moglinPose(a, t)))
 ok(createHash('sha1').update(JSON.stringify(poses, (_, v) => (typeof v === 'number' ? Math.round(v * 1e9) / 1e9 : v))).digest('hex') === 'cfbe5dad07a4b63c55ac5eb88c5a2a2375ea73d4', 'every action poses as before')
 ok(moglinBlink(0.1, 0) === 0.12 && moglinBlink(0.13, 0) === 1 && moglinBlink(3.75, 0) === 0.12, 'the blink')
-ok(MOGLIN_BUILD === 'chibi' && Math.abs(MOGLIN_HEIGHT.chibi - 0.9092) < 1e-9, 'its height (the talk camera + bubble)')
+// M303 s1 (MEANING MOVED): one Moglin, no plush / chibi builds; its height is the saved dials' (0.9092 at today's body)
+ok(Math.abs(moglinHeight(DEFAULT_MOGLIN_DIALS) - 0.9092) < 1e-9 && Math.abs(MOGLIN_HEIGHT - moglinHeight(cleanMoglinDials(savedDials))) < 1e-9, 'its height (the talk camera + bubble), from the saved dials')
 ok(['gloview:a', 'm70:b', 'moonwell:fennel', 'moonwell:mallow', 'x1'].map(i => furOf(i).id).join() === 'clay,honey,clay,clay,fawn' && FUR_TONES.length === 5, 'its coat')
 // ★ M299 s4 (MEANING MOVED; Alex 11-29 "decimate the Moglins, one unified Moglin look"): the plain Moglin is no longer its own
 // 35 primitives (moglin-parts.ts, retired) but the named Moglins' body, bare, in its coat: the same joints and the same three
@@ -78,7 +83,7 @@ for (const id of MOGLIN_LOOKS) {
   }
   ok(tris < 16000, `${id}: ${tris} triangles`)
   ok(Math.abs(lo) < 0.02, `${id}: feet on the ground (${lo.toFixed(3)})`)
-  ok(hi > 0.84 && hi < MOGLIN_HEIGHT.chibi + 0.06, `${id}: the chibi's height (${hi.toFixed(3)})`)
+  ok(hi > 0.84 && hi < moglinHeight(DEFAULT_MOGLIN_DIALS) + 0.06, `${id}: the Moglin's height (${hi.toFixed(3)})`)
   for (const [k, hex] of Object.entries(LOOK_COLOR[id])) ok([...Object.values(f.joints).map(J => J.toon), f.face, f.eyes].some(g => has(g, hex)), `${id}: ${k}`)
   const c = new THREE.Color(LOOK_COLOR[id].fur).getHSL({ h: 0, s: 0, l: 0 }); ok(c.s > 0.4 && c.h > 0.05 && c.h < 0.13, `${id}: earth fur, never grey`)
 }

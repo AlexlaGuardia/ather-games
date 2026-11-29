@@ -55,7 +55,7 @@ function Radar({ card, phone }: { card: CardView; phone: boolean }) {
 }
 
 function Portrait({ id, size }: { id: string; size: number }) {
-  const h = MOGLIN_HEIGHT.chibi
+  const h = MOGLIN_HEIGHT
   return (
     <div style={{ width: size, height: size, borderRadius: 10, overflow: 'hidden', flex: 'none',
       background: 'radial-gradient(circle at 50% 38%, rgba(243,227,195,.22), rgba(20,22,26,.2) 70%)' }}>

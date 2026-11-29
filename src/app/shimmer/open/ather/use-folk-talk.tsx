@@ -106,7 +106,7 @@ export function useFolkTalk(s: Settlement | null, ground: (x: number, z: number)
   const spot = ref ? ref : atBurr && s && burr ? { id: burr.id, ...stallSpot(s) } : s && f ? builtFolkSpots(s, folk, SEASON).find(p => p.id === f.id) : undefined
   const home = !!ref || atBurr || stillHome(folk, village).some(x => x.id === f?.id)
   const at = s ? (spot && home ? { x: spot.x, z: spot.z, y: ground(spot.x, spot.z) } : { x: s.x, z: s.z, y: ground(s.x, s.z) }) : null
-  const head = spot && home ? MOGLIN_HEIGHT.chibi : 1.3
+  const head = spot && home ? MOGLIN_HEIGHT : 1.3
   const onId = node && spot && home ? spot.id : null
   useEffect(() => {   // checks read who the talk is on and where the camera aims (folk-check)
     (window as unknown as { __folkTalk?: unknown }).__folkTalk = { on: onId, at: at && node ? { x: at.x, z: at.z } : null }

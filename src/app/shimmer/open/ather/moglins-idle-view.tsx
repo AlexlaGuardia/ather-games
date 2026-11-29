@@ -52,5 +52,5 @@ export function useIdleTalk(c: { id: string; screen: IdleScreen } | null, set: (
     })
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [c?.id, c?.screen])
-  return { node, name: at?.name ?? '', head: at ? { x: at.x, y: at.y + MOGLIN_HEIGHT.chibi, z: at.z } : null }
+  return { node, name: at?.name ?? '', head: at ? { x: at.x, y: at.y + MOGLIN_HEIGHT, z: at.z } : null }
 }

@@ -79,7 +79,7 @@ export function LingstonHall({ ground }: { ground: (x: number, z: number) => num
   const { camera, scene } = useThree()
   useEffect(() => {   // M228 s2 check probe (READ only): can the camera see each attendant's head + shoulders, or what blocks it
     const g = window as unknown as { __ather?: Record<string, unknown> }
-    const HEAD = 0.65, SHOULDER = 0.42   // a chibi Moglin's head centre / shoulders above its feet (moglin-model BUILD.chibi)
+    const HEAD = 0.65, SHOULDER = 0.42   // a chibi Moglin's head centre / shoulders above its feet (the one Moglin body, moglin-figure.ts)
     const sight = () => {
       const groups: THREE.Object3D[] = []; scene.traverse(o => { if (typeof o.userData?.attendant === 'number') groups.push(o) })
       const rc = new THREE.Raycaster(); rc.camera = camera
