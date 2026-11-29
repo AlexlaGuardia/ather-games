@@ -44,6 +44,8 @@ const v3 = (v: unknown, lim: number): V3 | undefined => {
   if (!Array.isArray(v) || v.length !== 3) return undefined
   const o = v.map(x => num(x, -lim, lim)); return o.every(x => x !== null) ? (o as number[]).map(r4) as V3 : undefined
 }
+/** M296: pose limits (m / rad) a typed value clamps to; the sliders stop short of these */
+export const MAX_P = 3, MAX_R = 2 * Math.PI
 export const MAX_KEYS = 64, MAX_TRACKS = 96
 
 /** any input -> one clean key, or null (t is required) */
@@ -51,7 +53,7 @@ export function cleanKey(v: unknown): LimbKey | null {
   if (!v || typeof v !== 'object') return null
   const o = v as Record<string, unknown>, t = num(o.t, 0, 1); if (t === null) return null
   const k: LimbKey = { t: r4(t) }
-  const p = v3(o.p, 5), r = v3(o.r, 7), s = num(o.s, 0.2, 3)
+  const p = v3(o.p, MAX_P), r = v3(o.r, MAX_R), s = num(o.s, 0.2, 3)
   if (p) k.p = p; if (r) k.r = r; if (s !== null) k.s = r4(s)
   return k
 }

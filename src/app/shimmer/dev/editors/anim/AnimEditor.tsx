@@ -21,7 +21,7 @@ import { TwinView, onLayer, ONLY_ORBIT, ONLY_FP, type FpEye, type Orbit } from '
 import { OpenHands, type OpenHandsApi } from '../../../open/shared/open-hands'
 import { EYE_STAND } from '../../../open/shared/locomotion'
 import { Timeline, type AnimClock, type KeySel } from './timeline'
-import { clipKey, clipU, cleanClip, fromKeeperClip, keyAt, sampleTrack, setKey, deleteKey, sealLoop, isLoopEnd, customNameError, customNames, newCustomClip, type AnimClip } from '../../../open/shared/anim-clips'
+import { clipKey, clipU, cleanClip, MAX_P, MAX_R, fromKeeperClip, keyAt, sampleTrack, setKey, deleteKey, sealLoop, isLoopEnd, customNameError, customNames, newCustomClip, type AnimClip } from '../../../open/shared/anim-clips'
 import { CLIP_IDS, CLIP_LIMBS, KEEPER_CLIPS, restPose } from '../../../open/shared/keeper-clips'
 import { buildKeeper } from '../../../open/shared/keeper-figure'
 import { mergeKeeper, disposeMergedKeeper } from '../../../open/shared/keeper-merge'
@@ -130,9 +130,9 @@ type Chan = { id: string; label: string; f: 'p' | 'r' | 's'; j: number; min: num
 const P = (lim: number): Chan[] => [0, 1, 2].map(j => ({ id: `p${j}`, label: `move ${'xyz'[j]}`, f: 'p', j, min: -lim, max: lim, step: 0.005 }))
 const R = (lim: number): Chan[] => [0, 1, 2].map(j => ({ id: `r${j}`, label: `turn ${'xyz'[j]}`, f: 'r', j, min: -lim, max: lim, step: 0.01 }))
 function channels(rig: string, track: string): Chan[] {
-  if (rig !== 'keeper') return [...R(Math.PI), ...P(0.5)]
-  if (track === 'root') return [...P(0.6), ...R(Math.PI / 2), { id: 's', label: 'squash', f: 's', j: 0, min: 0.5, max: 1.5, step: 0.005 }]
-  return P(0.6)   // the floating limbs move; only the root turns (keeper-clips: r is read on the root)
+  if (rig !== 'keeper') return [...R(Math.PI), ...P(1.5)]
+  if (track === 'root') return [...P(1.5), ...R(Math.PI), { id: 's', label: 'squash', f: 's', j: 0, min: 0.5, max: 1.5, step: 0.005 }]
+  return P(1.5)   // the floating limbs move; only the root turns (keeper-clips: r is read on the root)
 }
 
 export default function AnimEditor() {
@@ -304,10 +304,11 @@ export default function AnimEditor() {
         <p style={{ margin: '4px 0', color: '#8b8598', lineHeight: 1.4 }}>{ki >= 0 ? 'Editing the key at the playhead.' : 'No key here: moving a slider adds one.'}</p>
         {track && channels(rig, track).map(ch => {
           const v = ch.f === 's' ? cur.s : cur[ch.f][ch.j]
-          return <label key={ch.id} style={{ display: 'grid', gridTemplateColumns: '58px 1fr 44px', gap: 6, alignItems: 'center', marginTop: 3 }}>
+          return <label key={ch.id} style={{ display: 'grid', gridTemplateColumns: '58px 1fr 60px', gap: 6, alignItems: 'center', marginTop: 3 }}>
             <span style={{ color: '#b5afc2' }}>{ch.label}</span>
             <input type="range" data-chan={ch.id} min={ch.min} max={ch.max} step={ch.step} value={v} onChange={e => setChan(ch, Number(e.target.value))} />
-            <span style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{v.toFixed(3)}</span>
+            <input type="number" data-num={ch.id} step={ch.step} value={Number(v.toFixed(3))} style={{ width: 60, background: '#1b1826', color: '#d8d3e4', border: '1px solid #38344a', fontSize: 11 }}
+              onChange={e => { const n = Number(e.target.value); if (e.target.value !== '' && Number.isFinite(n)) setChan(ch, ch.f === 's' ? Math.min(3, Math.max(0.2, n)) : ch.f === 'p' ? Math.min(MAX_P, Math.max(-MAX_P, n)) : Math.min(MAX_R, Math.max(-MAX_R, n))) }} />
           </label>
         })}
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>

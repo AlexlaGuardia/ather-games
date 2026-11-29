@@ -156,5 +156,9 @@ ok(!!so && 'walk' in so && !('idle' in so), 'savedOffsets skips custom clips')
 ok(savedOffsets('spirit:v', ['idle'], offs) === null, 'only-custom rig -> no offset layer')
 ok(isCustom({ custom: true }) && !isCustom({}) && !isCustom(null), 'isCustom')
 
+ok(cleanKey({ t: 0, p: [1.4, -1.4, 0] })?.p?.[0] === 1.4, 'M296: 1.4 m kept')
+ok(cleanKey({ t: 0, p: [4, -4, 0] })?.p?.[0] === 3 && cleanKey({ t: 0, p: [4, -4, 0] })?.p?.[1] === -3, 'M296: 4 m clamps to 3')
+ok(cleanKey({ t: 0, r: [3.1, 9, 0] })?.r?.[0] === 3.1 && cleanKey({ t: 0, r: [3.1, 9, 0] })?.r?.[1] === 6.2832, 'M296: turn 3.1 kept, 9 clamps to 2pi')
+
 console.log(`anim-clips: ${pass} pass, ${fail} fail`)
 if (fail) process.exit(1)
