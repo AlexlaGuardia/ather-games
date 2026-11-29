@@ -254,7 +254,8 @@ const WILDS_WATER_Y = 0.02
 import { prunePlan, pruneCommit, pruneCheck, regrowIn as treeRegrow, startShake, openSkills, openLevel, addOpenXp, setOpenXpMult, TREE_NAME, ZONE_NAME, type Zone as WildsZone } from './forestry'
 import { ForestryFX, type Aim, type ForestryFx } from './forestry-fx'
 import { ProspectingFX, crystalCentre, type CrystalAim, type ProspectFx } from './prospecting-fx'
-import { CompanionFollower } from '../shared/companion-follower'
+import { ManamalHelper, RemoteHelpers, useHearHelpers, forestryHelper } from './manamal-helper-view'   // M273 s1: the Mana'mal comes on cue, never tags along
+import { notePrune, pruneMult } from './manamal-helper'
 import { subscribeCompanion, takeJoined, perkLabel, perkBonus } from '../shared/companion'
 import { minePlan, mineCommit, mineCheck, regrowIn as crystalRegrow, CRYSTAL_NAME, CRYSTAL_ITEM, TIER as CRYSTAL_TIER, crystalDial as crystalDialOf, type CrystalKind } from './prospecting'
 import { beginWork, stepWork, finishWork, saveWork, workOf, manaLeft, manaShown, type Work } from './channel'
@@ -1045,6 +1046,7 @@ function AtherSliceGame() {
   const mp = useOpenMultiplayer(zone.kind === 'wilds' ? OPEN_WILDS : plotMp, () => { const p0 = poseRef.current, b = mpBody.current, y = b && Number.isFinite(b.y) ? b.y : ground(p0.x, p0.z), q = myQRef.current, p = clusterRoomRef.current && q ? toCluster(p0, q) : p0; return { x: p.x, y: Number.isFinite(y) ? y : 0, z: p.z, yaw: p.yaw, ...(b ? { s: b.s } : {}) } },   // M262 s2: a cluster room hears the cluster's frame
     () => (stanceRef.current.kind === 'weapon' ? heldRef.current : null), clusterRoom)   // M27 slice 4: the party sees my gun
   useShareTrio(mp, zone.kind === 'wilds' || !!plotMp)   // M259 s1: say what walks with me, hear theirs
+  useHearHelpers(mp, zone.kind === 'wilds')   // M273 s1: the others' Mana'mals on cue
   const heightRef = useRef(ground); heightRef.current = ground
   const visitRev = useMemo(() => ({ works, owned: garden.owned }), [works, garden.owned])   // stable until the plot changes
   const plotNet = usePlotVisitNet({ relay: mp.relay, onRelay: mp.onRelay, hosting: hostingPlot, visit: visitNow,
@@ -1374,7 +1376,7 @@ function AtherSliceGame() {
     morelAtNode(nt)
     if (manaRef.current.cur < Math.min(1, manaLeft(treeDial(t), rung('tree'), workOf('tree', t.id)))) { setToast('Out of mana.'); return }
     stopChannel()
-    const w = beginWork('tree', t.id, () => { const d = prunePlan(t.kind); const perk = perkBonus('forestry'); if (perk) d[0].n += 1; return { drops: d, extra: perk } }, t.waitMs ?? treeDial(t).respawnMs)
+    const w = beginWork('tree', t.id, () => { const d = prunePlan(t.kind, Math.random, pruneMult(dollDrive.current)); const perk = perkBonus('forestry'); if (perk) d[0].n += 1; return { drops: d, extra: perk } }, t.waitMs ?? treeDial(t).respawnMs)
     chanRef.current = { w, node: 'tree', t, at: performance.now(), nextAt: 0, savedAt: performance.now() }
   }, [zone.kind, stopChannel])
   const mineAimed = useCallback(() => {
@@ -1432,6 +1434,7 @@ function AtherSliceGame() {
     dropLoot(ch.node, ch.w.id, fin.until, yieldNow, lootSpots(at, feet, pilesOf(yieldNow).length, free, hAt))
     knock(ch, true)
     const x = ch.node === 'tree' ? pruneCommit(ch.t.kind, ch.t.id, Date.now(), fin.until) : mineCommit(ch.c.kind, ch.c.id, Date.now(), fin.until)
+    if (ch.node === 'tree') notePrune(Date.now(), feet, forestryHelper())   // M273 s1: 5 in 60 s calls her Forestry Mana'mal
     const skill = ch.node === 'tree' ? 'Forestry' : 'Prospecting', sk = ch.node === 'tree' ? 'forestry' : 'prospecting'
     // M17: the focus's xpBonus on top of the node's XP (M133: tools are permanent, nothing wears)
     const extraXp = bonusXp(toolsRef.current[sk], x.xp); if (extraXp > 0) { const up2 = addOpenXp(sk, extraXp); if (up2 && !x.levelUp) x.levelUp = up2 }
@@ -2134,7 +2137,7 @@ function AtherSliceGame() {
         {zone.kind === 'plot' && <WorkshopScene pose={poseRef} owned={owned} stowed={stowedNow} />}
         {zone.kind === 'plot' && <ClusterScene frame={cl.frame} />}
         {zone.kind === 'glade' && <><PlotScene owned={GLADE_OWNED} pages={0} linked lift={gladeMeshLift} gate={false} /><ClusterScene frame={gladeFrame(gladeLayer)} lift={gladeMeshLift} /><GladeCluster ground={ground} blocked={momoBlocked} marker={gregMark} /><GladeWater layer={gladeLayer} /><ZonePartsView parts={gladeParts} /><SceneryView items={gladeDecor} /></>}   {/* M67 s1a */}
-        {zone.kind === 'glade' && <><GladeNodesView nodes={gladeOwnNodes} focus={poseRef} /><ForestryFX ww={gladeOwnNodes} aim={aimRef} fx={fxRef} ground={ground} /><ChannelFocus focus={focusRef} /><GatherTether ref={tetherRef} /><ProspectingFX ww={gladeOwnNodes} aim={cAimRef} fx={cFxRef} ground={ground} mineable={c => mineCheck(c.kind, c.id).ok} /><GroundLoot place="glade" keeper={lootKeeper} ground={ground} can={lootCan} /></>}   {/* M153 s1b */}
+        {zone.kind === 'glade' && <><GladeNodesView nodes={gladeOwnNodes} focus={poseRef} /><ForestryFX ww={gladeOwnNodes} aim={aimRef} fx={fxRef} ground={ground} /><ChannelFocus focus={focusRef} /><GatherTether ref={tetherRef} /><ProspectingFX ww={gladeOwnNodes} aim={cAimRef} fx={cFxRef} ground={ground} mineable={c => mineCheck(c.kind, c.id).ok} /><GroundLoot place="glade" keeper={lootKeeper} ground={ground} can={lootCan} /><ManamalHelper place="glade" keeper={lootKeeper} ground={ground} /></>}   {/* M153 s1b */}
         {(zone.kind === 'wilds' || plotMp) && <RemoteKeepers peers={mp.peers} me={() => poseRef.current} ground={ground} />}
         {(zone.kind === 'wilds' || plotMp) && <RemoteSpirits peers={mp.peers} me={() => poseRef.current} ground={ground} />}   {/* M259 s1 */}
         {zone.kind === 'plot' && cover !== 'none' && <GroundCover cover={cover} ground={ground} skip={coverSkip} focus={poseRef} />}
@@ -2146,6 +2149,7 @@ function AtherSliceGame() {
         {ww && <DeathPack active={zone.kind === 'wilds'} />}
         {zone.kind === 'wilds' && ww && held === 'waymark' && !panel && <WaymarkGhost pose={plantPose} height={ww.heightAt} verdict={(x, z) => plantVerdict({ x, z })} onWhy={setWmWhy} />}
         {zone.kind === 'wilds' && ww && <GroundLoot keeper={lootKeeper} ground={ground} can={lootCan} />}
+        {zone.kind === 'wilds' && ww && <><ManamalHelper place="wilds" keeper={lootKeeper} ground={ground} net={mp} /><RemoteHelpers ground={ground} /></>}   {/* M273 s1 */}
         {pillar && <BlackLight key={pillar.id} at={pillar} since={pillar.at} home={zone.kind === 'wilds' ? null : GREG_WAYMARK} keeper={zone.kind === 'wilds' ? pos : poseRef} now={clock} />}   {/* M235 s2: the lost zone's black light */}
         {zone.kind === 'wilds' && ww && <><CloudReefs layout={reefLayout} /><CloudDeck squares={deckLayout} size={TILE_M} y={WILDS_WATER_Y - 0.1} /><HorizonRing y={WILDS_WATER_Y} /></>}   {/* M24: the sea turns to cloud past the map */}
         {zone.kind === 'glade' && <><MoonwellPool ground={ground} stowed={() => stanceRef.current.kind === 'stowed'} /><GladeLots ground={gladeLand} /></>}   {/* M67 s1b-2: the Glade's backdrop in Greg's garden */}
@@ -2174,7 +2178,6 @@ function AtherSliceGame() {
         {fennelNode && fennelHead && zone.kind === 'plot' && <TalkBubble at={[fennelHead.x, fennelHead.y + 0.5, fennelHead.z]} name={FENNEL_NAME} line={fennelNode.line} />}
         <QuestGuide zone={zone.kind === 'plot' ? 'ather' : zone.kind} ground={ground} water={zone.kind === 'wilds' ? rinWaterAt : undefined} />   {/* M67 s1b-2: the Glade's quest steps (the Moonwell wait, Greg) point here too */}
         {spiritFight && terrain && zone.kind === 'wilds' && fade === 0 && !visitNow && <WildsSpirits T={terrain} keeper={poseRef} />}   {/* M127 s1 */}
-        {world && fade === 0 && <CompanionFollower pose={poseRef} ground={ground} />}
         <GateRings gate={castGate} />
         {world && (
           <Walker

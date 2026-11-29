@@ -97,6 +97,12 @@ export function Follower({ id, pose, ground }: { id: CompanionId; pose: React.Mu
   )
 }
 
+/** M273 s1: just the body, for the Mana'mal who comes on cue (ather/manamal-helper-view.tsx): its group's userData (t, speed,
+ *  still, nap) drives it, as the Follower's does */
+export function CompanionBody({ id }: { id: CompanionId }) {
+  return id === 'glowmite' ? <Glowmite /> : id === 'gemdigger' ? <Gemdigger /> : <Wisp tint={WISP_TINT[id] ?? '#ffffff'} />
+}
+
 // ── Glowmite: a firefly at shoulder height, its light speaking in runs ─────────────────────────────────────────
 // the pulse pattern: on/off durations (s), short and long like a sentence; it loops with a pause
 const SPEECH = [0.18, 0.12, 0.18, 0.12, 0.55, 0.25, 0.18, 0.5, 0.55, 0.12, 0.18, 1.4]

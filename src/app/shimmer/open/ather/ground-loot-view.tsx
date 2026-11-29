@@ -12,7 +12,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { DEWL, DEWL_FIRST, markFirstDewl } from './dewl'
 import { CRYSTAL_ITEM, type CrystalKind } from './prospecting'
 import { CRYSTAL_LOOK } from './crystal-nodes'
-import { claimLoot, inPull, lootNow, payLoot, releaseLoot, type Loot, type LootPlace, type Spot3 } from './ground-loot'
+import { claimLoot, holderOf, inPull, lootNow, payLoot, releaseLoot, type Loot, type LootPlace, type Spot3 } from './ground-loot'
+import { helperNow } from './manamal-helper'   // M273 s1: what the Mana'mal carries rides on her back
 import { endFetch, fetchCarried, fetchState, fetchTrace, tickFetch } from './spirit-fetch'   // M141 s2 (s3: the trace)
 import { spiritLive } from './spirit-follow'
 import { hollowAbout } from '../shared/idle-skits'
@@ -95,6 +96,9 @@ export function GroundLoot({ keeper, ground, can, place = 'wilds' }: {
         tm.p.set(c.at.x, c.at.y + top, c.at.z)
         if (c.phase === 'toss' && c.from) { const u = c.u; tm.p.set(c.from.x + (f.x - c.from.x) * u, c.from.y + top + (f.y + 0.9 - c.from.y - top) * u + Math.sin(u * Math.PI) * 1.1, c.from.z + (f.z - c.from.z) * u) }
         s = 0.8
+      } else if (holderOf(d.id) === 'manamal') {   // M273 s1: in her arms, stacked on her back
+        const hm = helperNow(), k2 = Math.max(0, hm.held.indexOf(d.id)), hy = ground(hm.x, hm.z)
+        tm.p.set(hm.x, (Number.isFinite(hy) ? hy : f.y) + 0.75 + k2 * 0.14, hm.z); s = 0.7
       } else if (w) { const u = Math.min(1, w.t / FLY_S), e = u * u; tm.p.lerp(tm.s.set(f.x, f.y + 0.9, f.z), e); tm.p.y += Math.sin(u * Math.PI) * 0.4; s = 1 - 0.5 * e }
       mesh.setMatrixAt(count[L.m], tm.m.compose(tm.p, tm.q.setFromEuler(tm.e.set(L.m === 0 ? 1.25 : 0.2, t * 0.8 + k, 0)), tm.s.set(s, s * (L.m === 1 ? 1.6 : 1), s)))
       if (L.m === 3) inner.current?.setMatrixAt(count[3], tm.m)

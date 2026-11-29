@@ -26,7 +26,6 @@ import { itemDef, giveHousing, take, countOf } from '../shared/inventory'
 import { PackMenu, PACK_KEYS, type PackTab } from '../pack'
 import { QuestGuide } from '../quest-guide'
 import { roadGraph } from '../shared/gps-route'
-import { CompanionFollower } from '../shared/companion-follower'
 import { subscribeCompanion, takeJoined, perkLabel } from '../shared/companion'
 import { VesselShop, VesselCounter } from '../vessel-shop'
 import { BirthGate, getBirth, useBirth } from '../birth-gate'
@@ -1642,7 +1641,6 @@ function ContinentRideGame() {
           {R && <QuestGuide zone="continent" ground={(x, z) => (cave && cave.inside(x, z) ? cave.y : R.groundAt(x, z))} water={(x, z) => R.heightAt(x, z) < -0.15 && !R.deckAt(x, z)} roads={questRoads} />}
           {/* the Mana'mal companion walks with you on foot; in a vessel it rides along and steps out beside you after.
               The ground hint is the keeper's own height, so on a deck or a bridge it walks the deck, not the river */}
-          {R && hud.foot && <CompanionFollower pose={track} ground={(x, z) => (cave && cave.inside(x, z) ? cave.y : R.groundAt(x, z, focus.current.y))} />}
           <Guardrails R={R} />
           <Water R={R} />
           {rin.fx}
