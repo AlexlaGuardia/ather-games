@@ -15,7 +15,7 @@ import { play as sfx } from '../shared/sfx'
 import { CompanionBody } from '../shared/companion-follower'
 import { COMPANIONS, metCompanions, subscribeCompanion, companionRev, type CompanionId } from '../shared/companion'
 import { claimLoot, holderOf, lootNow, moveLoot, payLoot, releaseLoot, type LootPlace, type Spot3 } from './ground-loot'
-import { HELPER, bonusOn, bonusRollCount, forestryHelperOf, helperNow, setHelperNow, newHelper, tickHelper, type Helper } from './manamal-helper'
+import { HELPER, advanceHelperClock, bonusOn, bonusRollCount, forestryHelperOf, helperClock, helperNow, setHelperNow, newHelper, tickHelper, type Helper } from './manamal-helper'
 
 export const HELPER_KIND = 'manamal.helper'
 const WHO = 'manamal', SEND_MS = 300, STALE_MS = 3000
@@ -32,7 +32,7 @@ export const forestryHelper = () => forestryHelperOf(metCompanions().map(c => c.
 
 if (typeof window !== 'undefined') (window as unknown as { __manamalHelper?: unknown }).__manamalHelper = {
   state: () => ({ ...helperNow(), held: [...helperNow().held] }), bonusRolls: bonusRollCount, who: forestryHelper,
-  heard: () => Object.fromEntries(heard), sent: () => ({ ...sent }), trace: () => trace.slice(), drawn: () => drawnNow,
+  heard: () => Object.fromEntries(heard), sent: () => ({ ...sent }), trace: () => trace.slice(), drawn: () => drawnNow, clock: helperClock,
 }
 
 /** Mount in the Canvas where pruning drops lie (the Glade, the Wilds). `keeper` = the keeper's feet. */
@@ -47,8 +47,9 @@ export function ManamalHelper({ keeper, ground, place, net }: { keeper: () => Sp
     if (wasOut.current && netRef.current) { netRef.current.relay(HELPER_KIND, { w: null }); sent.gone++ }
   }, [place])
   useFrame((_, dtRaw) => {
-    const dt = Math.min(0.25, dtRaw), now = Date.now(), f = keeper(), grp = g.current
-    const drops = lootNow(now, place).filter(d => d.id.startsWith('tree:') && (holderOf(d.id) ?? WHO) === WHO)
+    const dt = Math.min(0.25, dtRaw), wall = Date.now(), f = keeper(), grp = g.current
+    advanceHelperClock(dtRaw); const now = helperClock()   // her clock (manamal-helper.ts): the frame clock
+    const drops = lootNow(wall, place).filter(d => d.id.startsWith('tree:') && (holderOf(d.id) ?? WHO) === WHO).map(d => ({ id: d.id, x: d.x, z: d.z, at: now - (wall - d.at) }))   // how long it has lain, on her clock
     const h0 = helperNow()
     const h = tickHelper(h0, now, dt, f, drops, {
       claim: id => claimLoot(id, WHO),
@@ -56,7 +57,7 @@ export function ManamalHelper({ keeper, ground, place, net }: { keeper: () => Sp
         const got = new Map<string, number>()
         for (const id of ids) {
           moveLoot(id, WHO, { x: f.x, y: f.y, z: f.z })   // at the keeper's feet: what does not fit stays there
-          const r = payLoot(id, WHO, (item, n) => { const gv = give(getInv(), item, n); if (gv.left < n) setInv(gv.inv); return gv.left }, now)
+          const r = payLoot(id, WHO, (item, n) => { const gv = give(getInv(), item, n); if (gv.left < n) setInv(gv.inv); return gv.left }, wall)
           if (r && r.got > 0) got.set(r.item, (got.get(r.item) ?? 0) + r.got)
         }
         if (got.size) { sfx('pickup-item'); hudSay([...got].map(([id, n]) => `${n > 1 ? n + ' × ' : ''}${itemDef(id).name}`).join(' · '), 'info') }   // the pick-up line's own form

@@ -1434,7 +1434,7 @@ function AtherSliceGame() {
     dropLoot(ch.node, ch.w.id, fin.until, yieldNow, lootSpots(at, feet, pilesOf(yieldNow).length, free, hAt))
     knock(ch, true)
     const x = ch.node === 'tree' ? pruneCommit(ch.t.kind, ch.t.id, Date.now(), fin.until) : mineCommit(ch.c.kind, ch.c.id, Date.now(), fin.until)
-    if (ch.node === 'tree') notePrune(Date.now(), feet, forestryHelper())   // M273 s1: 5 in 60 s calls her Forestry Mana'mal
+    if (ch.node === 'tree') notePrune(feet, forestryHelper())   // M273 s1: 5 in 60 s calls her Forestry Mana'mal
     const skill = ch.node === 'tree' ? 'Forestry' : 'Prospecting', sk = ch.node === 'tree' ? 'forestry' : 'prospecting'
     // M17: the focus's xpBonus on top of the node's XP (M133: tools are permanent, nothing wears)
     const extraXp = bonusXp(toolsRef.current[sk], x.xp); if (extraXp > 0) { const up2 = addOpenXp(sk, extraXp); if (up2 && !x.levelUp) x.levelUp = up2 }

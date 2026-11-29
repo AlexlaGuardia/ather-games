@@ -135,12 +135,18 @@ export function forestryHelperOf(met: readonly CompanionId[]): CompanionId | nul
 }
 
 // ── the one live helper on this page (the view ticks it; the page notes actions and asks for the bonus) ──
+// ★ HER CLOCK IS THE FRAME CLOCK (the view adds each frame's capped dt), not Date.now: the 60 s streak, the 20 s stay and her
+//   walk all run on the one clock the prune's channel runs on, so a slow frame rate (a phone at 5 fps, a hidden tab) cannot
+//   send her off before she has walked her round (the first prod check, swiftshader: wall time ran ~3x ahead of her steps).
 let live: Helper = newHelper()
+let clock = 0
+export const helperClock = () => clock
+export const advanceHelperClock = (dtS: number) => { clock += Math.max(0, Math.min(0.25, dtS)) * 1000 }
 let bonusRolls = 0
 export const helperNow = () => live
 export const setHelperNow = (h: Helper) => { live = h }
 /** the page, on a finished prune */
-export function notePrune(now: number, keeper: XZ, who: CompanionId | null) { live = noteAction(live, now, keeper, who) }
+export function notePrune(keeper: XZ, who: CompanionId | null, now = clock) { live = noteAction(live, now, keeper, who) }
 /** the page, as a prune's roll is made: the multiplier (and a count of rolls made with the bonus on, for the check) */
 export function pruneMult(keeper: XZ): number { const m = dropMult(live, keeper); if (m > 1) bonusRolls++; return m }
 export const bonusRollCount = () => bonusRolls

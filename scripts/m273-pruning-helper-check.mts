@@ -85,10 +85,12 @@ try {
   ok(await H('who()') === 'drifthorn', `B: her Forestry Mana'mal is Drifthorn (${await H('who()')})`)
   for (let i = 0; i < 6; i++) { await frame(); const w = await watch(); if (w.drawn || w.phase !== 'away') drawnAway++ }
   ok(drawnAway === 0, 'B: before the streak no Mana\'mal is about (none walks beside her)')
-  n = 0; t0 = await now()
-  for (const t of GROUP.slice(0, 5)) if (await prune(t)) n++
-  const tStreak = await now()
-  ok(n === 5 && tStreak - t0 < 60000, `B: 5 prunes in ${((tStreak - t0) / 1000).toFixed(0)} s`)
+  // her clock = the frame clock (manamal-helper.ts), so the 60 s window is measured on it, not the wall (swiftshader runs slow)
+  n = 0; const ends: number[] = []
+  for (const t of GROUP.slice(0, 5)) { if (await prune(t)) n++; ends.push(await H<number>('clock()')) }
+  const called = (await H<{ phase: string }>('state()')).phase !== 'away'
+  ok(n === 5 && called && ends[4] - ends[0] < 60000, `B: the 5th prune calls her (5 prunes over ${((ends[4] - ends[0]) / 1000).toFixed(0)} s of her clock)`)
+  for (let i = 0; i < 6; i++) { await frame(); await sleep(200) }
   const tr0 = await H<{ phase: string; d: number }[]>('trace()'), first = tr0.find(r => r.phase === 'arriving')
   ok(!!first && first.d >= 15, `B: she walks in from ${first?.d.toFixed(1)} m (no pop-in)`)
   // the keeper steps clear of every drop (> 2.5 m, inside 12 m) and stands still
@@ -97,13 +99,13 @@ try {
   await tp(spot.x, spot.z)
   const bag0 = await logs(), ground0 = drops.length
   let seenWorking = false, maxHeld = 0, drawnOut = false
-  for (let i = 0; i < 60; i++) {
-    await frame(); await sleep(250)
+  for (let i = 0; i < 200; i++) {
+    await frame(); await sleep(150)
     const w = await watch(), h = await H<{ phase: string; held: string[]; carried: number }>('state()')
     if (w.phase === 'working') seenWorking = true; if (w.drawn) drawnOut = true
     maxHeld = Math.max(maxHeld, h.held.length)
     if (i === 12) await shot('b-1-carrying')
-    if (h.carried >= 5 && (await logs()) > bag0) break
+    if (h.carried >= Math.min(5, ground0) && (await logs()) > bag0) break
   }
   const st = await H<{ carried: number; trips: number }>('state()'), bag1 = await logs()
   const st0 = await p.evaluate(() => (window as any).__ather.state()), near = (await lootOf(p)).some(d => Math.hypot(d.x - st0.px, d.z - st0.pz) <= 2)
@@ -113,15 +115,17 @@ try {
   ok(!near, 'B: the keeper never walked up to a drop (none within her 2 m pull)')
   // the 6th prune with her near: the bonus
   const b0 = await H<number>('bonusRolls()')
+  { const s6 = stand(GROUP[5]); await tp(s6.x, s6.z)
+    for (let i = 0; i < 60; i++) { await frame(); const h = await H<{ x: number; z: number; phase: string }>('state()'); if (h.phase === 'working' && Math.hypot(h.x - s6.x, h.z - s6.z) < 12) break; await sleep(200) } }
   const ok6 = await prune(GROUP[5])
-  const tLast = await now()
+  const tLast = await H<number>('clock()')
   ok(ok6 && (await H<number>('bonusRolls()')) > b0, `B: a prune with her within 15 m rolls with the x1.1 (bonus rolls ${b0} -> ${await H('bonusRolls()')})`)
   await shot('b-2-near')
   // she finishes, stays 20 s, wanders off, gone
   let goneAt = 0
-  for (let i = 0; i < 200 && !goneAt; i++) { await frame(); await sleep(250); const w = await watch(); if (w.phase === 'away') goneAt = await now() }
+  for (let i = 0; i < 400 && !goneAt; i++) { await frame(); await sleep(150); const w = await watch(); if (w.phase === 'away') goneAt = await H<number>('clock()') }
   const stay = (goneAt - tLast) / 1000
-  ok(goneAt > 0 && stay >= 20 && stay <= 40, `B: gone ${stay.toFixed(1)} s after the last prune`)
+  ok(goneAt > 0 && stay >= 20 && stay <= 40, `B: gone ${stay.toFixed(1)} s (her clock) after the last prune`)
   const tr = await H<{ phase: string; d: number }[]>('trace()'), lastLeave = [...tr].reverse().find(r => r.phase === 'leaving')
   ok(!!lastLeave && lastLeave.d > 10, `B: she walked off (last seen leaving ${lastLeave?.d.toFixed(1)} m out)`)
   for (let i = 0; i < 6; i++) { await frame(); const w = await watch(); if (w.drawn) drawnAway++ }

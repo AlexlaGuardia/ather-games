@@ -1,5 +1,5 @@
 // node test: npx tsx src/app/shimmer/open/ather/manamal-helper.test.ts (BETA M273 s1)
-import { HELPER, awayFrom, bonusOn, boosted, dropMult, forestryHelperOf, inWindow, newHelper, noteAction, tickHelper, type Drop, type Helper } from './manamal-helper'
+import { HELPER, advanceHelperClock, helperClock, helperNow, notePrune, _resetHelper, awayFrom, bonusOn, boosted, dropMult, forestryHelperOf, inWindow, newHelper, noteAction, tickHelper, type Drop, type Helper } from './manamal-helper'
 import { prunePlan, MAST_CHANCE } from './forestry'
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
@@ -97,6 +97,15 @@ ok(forestryHelperOf(['drifthorn', 'rootback']) === 'rootback' && forestryHelperO
   const d: Drop = { id: 'tree:b:0:0', x: 1.2, z: 0, at: 0 }
   h = tickHelper(h, 2000, 1 / 60, K, [d], { claim: () => false, pay: () => {}, release: () => {} })
   ok(h.held.length === 0, 'a refused claim: nothing in her arms')
+}
+
+// 8. her clock is the frame clock: a 2 s frame counts 0.25 s, so 5 prunes 12 slow frames apart still fall inside her 60 s
+{
+  _resetHelper(); const c0 = helperClock()
+  advanceHelperClock(2); ok(helperClock() - c0 === 250, 'a long frame adds at most 0.25 s to her clock')
+  for (let i = 0; i < 5; i++) { for (let f = 0; f < 12; f++) advanceHelperClock(2); notePrune(K, 'drifthorn') }
+  ok(helperNow().phase === 'arriving', '5 prunes 15 s of her clock apart (2 min of wall at 0.5 fps): she comes')
+  _resetHelper()
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nALL PASS')
