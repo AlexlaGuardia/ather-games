@@ -19,6 +19,7 @@ import { FOLLOW } from './idle-mode'
 import { skitSlot, reportLying } from './idle-skits'   // M126 s2
 import { keeperTrail, makeGuide } from './keeper-trail'
 import { activeCompanion, subscribeCompanion, companionRev, type CompanionId } from './companion'
+import { ManamalOrGlow } from './manamal-model'   // M274 s1
 import { FORM, joinFormation, leaveFormation, tickFormation, formationSlot, reportFormationPos, sharedBlocked, sharedY, slotStep, homeStep, BACK } from './follow-formation'   // M126 s1
 
 /** M126 s1: the Mana'mal's body in the formation (Gemdigger ~0.5 m nose to tail; the Glowmite / wisps a little less) */
@@ -92,7 +93,7 @@ export function Follower({ id, pose, ground }: { id: CompanionId; pose: React.Mu
   })
   return (
     <group ref={g}>
-      {id === 'glowmite' ? <Glowmite /> : id === 'gemdigger' ? <Gemdigger /> : <Wisp tint={WISP_TINT[id] ?? '#ffffff'} />}
+      <CompanionBody id={id} />
     </group>
   )
 }
@@ -100,7 +101,8 @@ export function Follower({ id, pose, ground }: { id: CompanionId; pose: React.Mu
 /** M273 s1: just the body, for the Mana'mal who comes on cue (ather/manamal-helper-view.tsx): its group's userData (t, speed,
  *  still, nap) drives it, as the Follower's does */
 export function CompanionBody({ id }: { id: CompanionId }) {
-  return id === 'glowmite' ? <Glowmite /> : id === 'gemdigger' ? <Gemdigger /> : <Wisp tint={WISP_TINT[id] ?? '#ffffff'} />
+  // M274 s1: a built Mana'mal draws as its rigged model (owner preview: shared/manamal-model.tsx), else the glow
+  return <ManamalOrGlow id={id} glow={id === 'glowmite' ? <Glowmite /> : id === 'gemdigger' ? <Gemdigger /> : <Wisp tint={WISP_TINT[id] ?? '#ffffff'} />} />
 }
 
 // ── Glowmite: a firefly at shoulder height, its light speaking in runs ─────────────────────────────────────────

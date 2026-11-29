@@ -1,0 +1,81 @@
+{
+ "bones": 22,
+ "glb_bytes": 386492,
+ "weights_bad": 0,
+ "walk": {
+  "dur_s": 0.422,
+  "lowest_m": -0.0002,
+  "rest_lowest_m": 0.0,
+  "edge_stretch_p99": 1.52,
+  "edge_stretch_max": 4.45,
+  "leg_reach_ratio_max": 1.0,
+  "stride_m": 0.211,
+  "plays_1to1_at_mps": 0.5,
+  "cadence_at_mps": {
+   "0.55": 2.6,
+   "1.15": 5.45,
+   "1.92": 9.09,
+   "0.5": 2.37,
+   "4.2": 19.89,
+   "6.5": 30.78
+  },
+  "planted_foot_drift_max_m": 0.0,
+  "length_m": 0.425,
+  "height_m": 0.591,
+  "lowest_bone": "fr_paw"
+ },
+ "run": {
+  "dur_s": 0.375,
+  "lowest_m": -0.0008,
+  "rest_lowest_m": 0.0,
+  "edge_stretch_p99": 2.24,
+  "edge_stretch_max": 6.49,
+  "leg_reach_ratio_max": 0.95,
+  "stride_m": 0.9,
+  "plays_1to1_at_mps": 2.4,
+  "cadence_at_mps": {
+   "0.55": 0.61,
+   "1.15": 1.28,
+   "1.92": 2.13,
+   "2.4": 2.67,
+   "4.2": 4.67,
+   "6.5": 7.22
+  },
+  "planted_foot_drift_max_m": 0.0002,
+  "length_m": 0.439,
+  "height_m": 0.558,
+  "lowest_bone": "hr_paw"
+ },
+ "idle": {
+  "dur_s": 4.8,
+  "lowest_m": -0.0,
+  "rest_lowest_m": 0.0,
+  "edge_stretch_p99": 1.19,
+  "edge_stretch_max": 1.7,
+  "length_m": 0.418,
+  "height_m": 0.604,
+  "lowest_bone": "hl_paw"
+ },
+ "sit": {
+  "dur_s": 5.0,
+  "lowest_m": -0.0,
+  "rest_lowest_m": 0.0,
+  "edge_stretch_p99": 1.91,
+  "edge_stretch_max": 3.35,
+  "leg_reach_ratio_max": 0.9,
+  "length_m": 0.33,
+  "height_m": 0.583,
+  "lowest_bone": "fl_paw"
+ },
+ "lie": {
+  "dur_s": 5.6,
+  "lowest_m": -0.0,
+  "rest_lowest_m": 0.0,
+  "edge_stretch_p99": 2.72,
+  "edge_stretch_max": 7.4,
+  "leg_reach_ratio_max": 0.59,
+  "length_m": 0.448,
+  "height_m": 0.412,
+  "lowest_bone": "fr_paw"
+ }
+}

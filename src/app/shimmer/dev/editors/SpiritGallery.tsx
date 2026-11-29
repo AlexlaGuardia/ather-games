@@ -16,6 +16,7 @@ import { RIG_CLIPS, type RigClip } from '../../open/ather/spirit-rig'
 import { ELEMENT_COLORS } from '../../spirits/spirit'
 import { loadSizes, saveSize, sizeLines, sizeSlot, SIZE_MAX, SIZE_MIN, SIZE_STEP, type SizeForm } from './gallery-size'
 import { StageKeeper } from './gallery-size-view'
+import { ManamalGallery } from './ManamalGallery'   // M274 s1
 
 const ROW = 52, SHOWN = 11, half = Math.floor(SHOWN / 2)
 const GAME = 'var(--font-game), system-ui, sans-serif'
@@ -120,6 +121,7 @@ export default function SpiritGallery() {
           </div>
         </div>
         <div style={{ fontSize: 11, opacity: 0.45 }}>Wheel, drag or ↑ ↓ to turn the dial.</div>
+        <ManamalGallery />{/* M274 s1 */}
       </div>
 
       {/* the stage */}
