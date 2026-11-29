@@ -35,6 +35,7 @@ const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: pro
 const KEEP = { x: -130, z: 108 }
 try {
   const p: Page = await (await br.createBrowserContext()).newPage()
+  const cpu = Number(flag('--cpu', '0')); if (cpu > 1) await (await p.createCDPSession()).send('Emulation.setCPUThrottlingRate', { rate: cpu })   // --cpu N: a slow box on purpose
   await p.setViewport(desk ? { width: 900, height: 600 } : { width: 390, height: 844, isMobile: true, hasTouch: true })
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   const pots = { p0: { seed: `mana_seed_${SP}`, at: Date.now() - 20 * 86400000, v: 2, tends: [], bloomed: true, meals: [EL, EL, EL] } }
@@ -123,9 +124,13 @@ try {
   const m = await moment(), b = await rig()
   ok(m.plays === 1, `B ${tag}: the moment played exactly ONCE (plays ${m.plays})`)
   ok(m.frames > 0 && m.phase === 'done', `B ${tag}: it was drawn (${m.frames} frames) and ended (phase ${m.phase})`)
-  const build = rec.filter(r => r.ph === 'build' && r.h != null), after = rec.filter(r => (r.ph === 'settle' || r.ph === 'done') && r.h != null)
+  const build = rec.filter(r => r.ph === 'build' && r.h != null), after = rec.filter(r => (r.ph === 'settle' || r.ph === 'done') && r.h != null && r.fresh)
+  // after the peak: every sample taken right after her rig DREW a frame (fresh). A stale entry is the last frame she drew, re-read while
+  // her new glb loads (the phase moved on without a rig frame): 11-29 edesk reds were 2-frame runs under load; a drawn base frame
+  // past the burst still lands here fresh and fails
   if (!strip) ok(build.length > 0 && build.every(r => Math.abs(r.h! - BASE.h) < 1e-6), `B ${tag}: while the shell builds she is still ${BASE.name} (${build.length} samples, h ${[...new Set(build.map(r => r.h!.toFixed(3)))].join('/')})`)
   if (!strip) ok(after.length > 0 && after.every(r => Math.abs(r.h! - FORM.h) < 1e-6), `B ${tag}: after the peak she is ${FN} (${after.length} samples, h ${[...new Set(after.map(r => r.h!.toFixed(3)))].join('/')})`)
+  { const st = rec.filter(r => (r.ph === 'settle' || r.ph === 'done') && r.h != null && !r.fresh && Math.abs(r.h - FORM.h) > 1e-6); if (st.length) console.log(`   stale base re-reads past the burst (no rig frame drawn): ${st.length}, ${st[0].t.toFixed(0)}..${st.at(-1)!.t.toFixed(0)} ms`) }
   const phases = [...new Set(rec.map(r => r.ph).filter(Boolean))]
   console.log(`   phases seen: ${phases.join(' > ')}; recorder ${rec.length} samples over ${(rec.at(-1)?.t ?? 0).toFixed(0)} ms; strip ${k} shots`)
   ok(isForm(b), `B ${tag}: it ends on her form (rig h ${b?.h.toFixed(3)}, ${FN} ${FORM.h.toFixed(3)})`)
