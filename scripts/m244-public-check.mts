@@ -10,6 +10,11 @@
 //  shows Croakarc while the shell builds and Arcvik after, then the caption AWAKEN_WORDS.awakened('Arcvik') shows. RELOAD: she is
 //  still Arcvik (save + garden + panel) and the moment does NOT replay (plays 0). FAIL before = no moment (plays 0), no caption.
 //   npx tsx scripts/m244-public-check.mts [--phone] [--url https://ather.games] [--out docs/looks/m244-public-2026-11-28]
+// M244 public flip (play, 11-29, Alex 11-28 21:1x 'Public now'): --set new1 / --set new2 swap the subjects for Alex's passed sheets.
+//  new1: Noctore (bat Earth, 8 Earth -> Petrakor), Lumebear (water-bear Mana, 8 Mana -> Lumun), Aurlotl (axolotl Mana, 8 Mana -> Aureth),
+//        Leparc (rabbit Storm, 8 Storm -> Brontis) each awaken by herself + the garden draws her glb; Tidari (hummingbird Water: redo,
+//        held) does NOT. new2: Noctix (bat Water, 8 Water -> Undelle) awakens; Lepnix (rabbit Water: redo, held) + Vulnara do NOT.
+//  (Default set: leg C was Lumebear as the unmodelled control; she is public now, so C is Tidebear, still unmodelled.)
 //   --query evofx=0 = extra URL params (React #177 hunt: the pre-M264 instant swap; the M264 moment asserts then fail by design)
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'fs'
@@ -25,19 +30,36 @@ import { capturePageErrors } from './lib/page-errors.mts'
 import { AWAKEN_WORDS } from '../src/app/shimmer/open/ather/spirit-awaken'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const phone = process.argv.includes('--phone')
-const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m244-public-2026-11-28') + (phone ? '/390' : '/desk')
+const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m244-public-2026-11-28') + (phone ? '/390' : '/desk') + (process.argv.includes('--set') ? `-${flag('--set', '')}` : '')
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
 let notePE = (_: string) => {}
 const ok = (c: boolean, m: string) => { notePE(`after: ${m.slice(0, 80)}`); console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
-type Sub = { leg: string; sp: Species; el: FormElement; meals: FormElement[]; id: string; x: number; z: number }
+type Sub = { leg: string; sp: Species; el: FormElement; meals: FormElement[]; id: string; x: number; z: number; want?: string; glb?: string }
 const rep = (e: FormElement, n: number) => Array(n).fill(e) as FormElement[]
-const SUBS: Sub[] = [
-  { leg: 'A', sp: 'frog', el: 'storm', meals: rep('storm', 8), id: 'pub-a', x: -130, z: 102.5 },
-  { leg: 'B', sp: 'fox', el: 'mana', meals: [...rep('mana', 4), ...rep('earth', 3)], id: 'pub-b', x: -124, z: 102.5 },
-  { leg: 'C', sp: 'water-bear', el: 'mana', meals: rep('mana', 8), id: 'pub-c', x: -136, z: 102.5 },
-]
+const SET = flag('--set', 'default')
+const SETS: Record<string, Sub[]> = {
+  default: [
+    { leg: 'A', sp: 'frog', el: 'storm', meals: rep('storm', 8), id: 'pub-a', x: -130, z: 102.5 },
+    { leg: 'B', sp: 'fox', el: 'mana', meals: [...rep('mana', 4), ...rep('earth', 3)], id: 'pub-b', x: -124, z: 102.5 },
+    { leg: 'C', sp: 'water-bear', el: 'water', meals: rep('water', 8), id: 'pub-c', x: -136, z: 102.5 },
+  ],
+  new1: [
+    { leg: 'N1', sp: 'bat', el: 'earth', meals: rep('earth', 8), id: 'pub-n1', x: -130, z: 102.5, want: 'champion', glb: 'petrakor' },
+    { leg: 'N2', sp: 'water-bear', el: 'mana', meals: rep('mana', 8), id: 'pub-n2', x: -124, z: 102.5, want: 'enigma', glb: 'lumun' },
+    { leg: 'N3', sp: 'axolotl', el: 'mana', meals: rep('mana', 8), id: 'pub-n3', x: -136, z: 102.5, want: 'enigma', glb: 'aureth' },
+    { leg: 'N4', sp: 'rabbit', el: 'storm', meals: rep('storm', 8), id: 'pub-n4', x: -130, z: 96.5, want: 'ace', glb: 'brontis' },
+    { leg: 'H1', sp: 'hummingbird', el: 'water', meals: rep('water', 8), id: 'pub-h1', x: -124, z: 96.5 },
+  ],
+  new2: [
+    { leg: 'N5', sp: 'bat', el: 'water', meals: rep('water', 8), id: 'pub-n5', x: -130, z: 102.5, want: 'virtuoso', glb: 'undelle' },
+    { leg: 'H2', sp: 'rabbit', el: 'water', meals: rep('water', 8), id: 'pub-h2', x: -124, z: 102.5 },
+    { leg: 'B', sp: 'fox', el: 'mana', meals: [...rep('mana', 4), ...rep('earth', 3)], id: 'pub-b', x: -136, z: 102.5 },
+  ],
+}
+const SUBS: Sub[] = SETS[SET] ?? (() => { throw new Error(`no --set ${SET}`) })()
+const HELD_GLB = /vulnarok|vulnamyr|vulnalys|vulnavex|tidarok|nimbelle|tidarvex|tidareth|lepnithar|maraya|lepnivex|lepnixeth/
 /** the smallest growth count whose stat clears her own-element bar (the same gate as her first evolution) */
 const statRec = (s: Sub): StatRec => {
   for (let grown = 0; grown < 400; grown++) { const rec: StatRec = { form: 'second', g: {}, plays: 0, grown }; if (formBar(s.sp, s.el, recStatOf(s.sp, rec)).met) return rec }
@@ -71,7 +93,7 @@ try {
   const owner = await p.evaluate(() => fetch('/api/owner', { cache: 'no-store' }).then(r => r.json()).then(d => !!d.owner).catch(() => false))
   ok(!owner, '0 NOT the owner (a player)')
   await p.evaluate((x, z) => (window as any).__ather.tp(x, z, 0), KEEP.x, KEEP.z)
-  for (let i = 0; i < 90; i++) { await sleep(500); if (await p.evaluate(() => !!(window as any).__spiritModel?.trots?.frog)) break }
+  for (let i = 0; i < 90; i++) { await sleep(500); if (await p.evaluate((s: string) => !!(window as any).__spiritModel?.trots?.[s], SUBS[0].sp)) break }
   const urls = () => p.evaluate(() => Object.keys((window as any).__spiritModel?.urls ?? {})) as Promise<string[]>
   const saved = () => p.evaluate(() => JSON.parse(localStorage.getItem('ather.grimoire.v1') ?? 'null')?.pots ?? {}) as Promise<Record<string, { awakened?: string }>>
   const opts = () => p.evaluate(() => [...document.querySelectorAll('[data-talk-option]')].length)
@@ -95,7 +117,8 @@ try {
     return false
   }
   const u0 = await urls()
-  ok(!u0.some(u => /arcvik|vulnarok/.test(u)), `0 nobody is awakened on load (${u0.join()})`)
+  const AW_RE = new RegExp(['arcvik', ...SUBS.flatMap(s => s.glb ? [s.glb] : [])].join('|'))
+  ok(!u0.some(u => AW_RE.test(u) || HELD_GLB.test(u)), `0 nobody is awakened on load (${u0.join()})`)
   ok(!!(await p.evaluate(() => !!document.querySelector('[data-awaken-dev]'))) === false, '0 no owner dev block anywhere')
   for (const s of SUBS) {
     // M264: record her moment from before her panel opens: phase, her panel avatar's look, the caption lines (every 40 ms, 60 s cap)
@@ -121,11 +144,22 @@ try {
       const want = AWAKEN_WORDS.awakened('Arcvik'), capAt = rec.find(r => r.cap.includes(want)), doneAt = rec.find(r => r.ph === 'done')
       ok(!!capAt && (!doneAt || capAt.t >= doneAt.t - 200), `A M264: then the caption "${want}" (at ${capAt?.t.toFixed(0)} ms; moment done at ${doneAt?.t.toFixed(0)} ms)`)
     }
+    else if (s.want) ok(opened && aw === s.want, `${s.leg} ${s.sp} ${s.el}, keys met: she awakens by herself into ${s.want} (save ${aw ?? 'none'})`)
     else ok(opened && !aw, `${s.leg} ${s.sp}: keys met but she does NOT awaken (save ${aw ?? 'none'})`)
     ok(!(await p.evaluate(() => !!document.querySelector('[data-awaken-dev]'))), `${s.leg} no owner dev block in a player's panel`)
     await p.keyboard.press('Escape'); await sleep(800)
   }
   let u1: string[] = []
+  if (SET !== 'default') {
+    const wants = SUBS.filter(s => s.glb).map(s => `${s.glb}-rigged.glb`)
+    for (let i = 0; i < 90; i++) { await sleep(1000); u1 = await urls(); if (wants.every(w => u1.some(u => u.includes(w)))) break }
+    for (const s of SUBS.filter(x => x.glb)) ok(u1.some(u => u.includes(`${s.glb}-rigged.glb`)), `${s.leg} the garden draws ${s.glb} for a player`)
+    ok(!u1.some(u => HELD_GLB.test(u)), `H no held line's awakened model drawn (Vulnara / Tidari / Lepnix) (${u1.filter(u => HELD_GLB.test(u)).join() || 'none'})`)
+    await shot(`garden-${SET}`)
+    ok(errs.length === 0, `0 page errors ${errs.join(' | ')}`)
+    pe.dump(`${out}/page-errors.json`)
+    await br.close(); console.log(fails ? `${fails} FAIL` : 'ALL PASS'); process.exit(fails ? 1 : 0)
+  }
   for (let i = 0; i < 60; i++) { await sleep(1000); u1 = await urls(); if (u1.some(u => u.includes('arcvik'))) break }
   ok(u1.some(u => u.includes('arcvik-rigged.glb')), `A the garden draws Arcvik for a player (${u1.join()})`)
   ok(!u1.some(u => /vulnarok|vulnamyr|vulnalys|vulnavex/.test(u)), 'B no Vulnara awakened model drawn')
