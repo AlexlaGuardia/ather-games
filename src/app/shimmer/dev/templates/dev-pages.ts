@@ -169,6 +169,14 @@ export const DEV_PAGES: DevPage[] = [
     keywords: ['animation', 'animate', 'clip', 'keyframe', 'timeline', 'pose', 'keeper', 'spirit', 'rig'],
   },
   {
+    path: '/shimmer/dev/move-bench',
+    title: 'The Move Workbench',
+    blurb: 'Tacticals, signatures and spirit movelists: play a move in first-person + orbit panels, tune its FX from generated sliders, save the look the game plays.',
+    group: 'glass',
+    era: 'live',
+    keywords: ['moves', 'move', 'cast', 'tactical', 'signature', 'fx', 'particles', 'vfx', 'workbench', 'spirit'],
+  },
+  {
     path: '/shimmer/dev/sounds',
     title: 'Game sounds',
     blurb: 'Audition every game sound and vote yay or nay: only a yay plays in the game.',

@@ -23,6 +23,7 @@ import * as THREE from 'three'
 import { useThree, createPortal } from '@react-three/fiber'
 import { newFpState, stepFpHands, loadFpTune, FP, fpLive, type FpInput, type HandPose } from './fp-hands-pose'
 import { loadActions } from './fp-actions'
+import { useMoveFx } from './move-fx-view'   // M292: a cast's saved Move Workbench look, from the glove
 
 export const ORDER = 1000
 const C = { glove: '#6e4a2c', cuff: '#b9a582', cord: '#7a5a35', seat: '#7fb6d9', bracelet: '#8a6a3c' }
@@ -56,7 +57,7 @@ export function tintMittens(hand: THREE.Object3D, color: string) {
 
 /** `held` (M45): what the keeper holds, floated over the RIGHT mitten (ather/held-item.tsx); it rides and hides with the hand. */
 export const OpenHands = forwardRef<OpenHandsApi, { held?: ReactNode }>(function OpenHands({ held }, ref) {
-  const { camera } = useThree()
+  const { camera, scene } = useThree()
   const seatMat = useMemo(() => new THREE.MeshStandardMaterial({ color: C.seat, emissive: new THREE.Color(C.seat), emissiveIntensity: 0.4, roughness: 0.3, transparent: true, opacity: 1 }), [])
   const rig = useMemo(() => {
     const root = new THREE.Group()
@@ -97,5 +98,7 @@ export const OpenHands = forwardRef<OpenHandsApi, { held?: ReactNode }>(function
     ;(window as unknown as { __openHands?: unknown }).__openHands = { R: () => ({ ...st.current.R }), L: () => ({ ...st.current.L }), air: () => st.current.air, visible: () => rig.root.visible }
     return () => { rig.root.traverse(o => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose() } }) }
   }, [rig])
+  const handAt = useMemo(() => (out: THREE.Vector3) => { rig.R.updateWorldMatrix(true, false); return rig.R.getWorldPosition(out) }, [rig])
+  useMoveFx(scene, camera, handAt)
   return <><primitive object={rig.root} />{held ? createPortal(held, rig.R) : null}</>
 })
