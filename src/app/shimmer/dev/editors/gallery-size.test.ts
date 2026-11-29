@@ -53,7 +53,7 @@ mem.set(GALLERY_SIZE_KEY, '{bad'); ok(Object.keys(loadSizes()).length === 0, 'ba
   const L = sizeLines({ kind: 'manamal', id: 'drifthorn' }, 1.5)
   ok(L.length === 2 && L[0] === `// manamal-models.ts MANAMAL_MODELS.drifthorn (was h: ${dh})` && L[1] === `h: ${Math.round(dh * 1.5 * 100) / 100},`, 'manamal copy lines: ' + L.join(' | '))
   ok(sizeLines({ kind: 'manamal', id: 'rootback' }, 1)[1] === `h: ${rb},`, 'x1 prints the row as is')
-  ok(sizeLines({ kind: 'manamal', id: 'tuskroot' }, 1.2).length === 0 && tableValue({ kind: 'manamal', id: 'tuskroot' }) === null, 'an unbuilt Mana\'mal prints nothing')
+  ok(sizeLines({ kind: 'manamal', id: 'glowmite' }, 1.2).length === 0 && tableValue({ kind: 'manamal', id: 'glowmite' }) === null, 'an unbuilt Mana\'mal prints nothing')
   saveSize('base:fox', 0.9); saveSize('manamal:drifthorn', 1.4)
   const all = loadSizes(), near = (a: number | undefined, b: number) => a != null && Math.abs(a - b) < 1e-9; ok(near(all['manamal:drifthorn'], 1.4) && near(all['base:fox'], 0.9), 'manamal + spirit slots side by side')
   saveSize('manamal:drifthorn', null); ok(near(loadSizes()['base:fox'], 0.9) && !('manamal:drifthorn' in loadSizes()), 'resetting a Mana\'mal leaves the spirit alone')

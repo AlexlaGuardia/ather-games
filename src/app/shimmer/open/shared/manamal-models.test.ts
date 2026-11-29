@@ -11,7 +11,7 @@ const ROOT = join(__dirname, '../../../../..')
 ok(MANAMAL_PUBLIC === false, 'owner preview: the model is not public yet')
 const d = manamalModel('drifthorn')
 ok(!!d, 'Drifthorn has a model row')
-ok(manamalModel('tuskroot') === null, 'Tuskroot (not built) has none: it keeps the glow')   // was Rootback until M274 s2 built it
+ok(manamalModel('glowmite') === null, 'Glowmite (not built) has none: it keeps the glow')   // was Rootback until M274 s2, Tuskroot until M274 tuskroot
 ok(!!d && d.h >= 0.45 && d.h <= 0.75, `a young fawn, small: 0.45-0.75 m (got ${d?.h})`)
 const r = manamalModel('rootback')   // M274 s2
 ok(!!r && r.h >= 0.5 && r.h <= 0.8 && r.walkV < r.runV, `Rootback, a young cub: 0.5-0.8 m to the mushroom, walk under run (got ${r?.h})`)
@@ -45,6 +45,12 @@ ok(!!dw && Math.abs(dw.walkV - IDLE.walk.dustwhisker.v) < 0.05, `Dustwhisker's w
 { const b = readFileSync(join(ROOT, 'public', dw!.url)), n = b.readUInt32LE(12), j = JSON.parse(b.subarray(20, 20 + n).toString()) as { accessors: { count: number }[]; meshes: { primitives: { indices: number }[] }[] }
   const tris = j.meshes.flatMap(m => m.primitives).reduce((t, p) => t + j.accessors[p.indices].count / 3, 0)
   ok(tris <= 10000, `Dustwhisker stays light: ${tris} tris <= 10k`) }
+const tk = manamalModel('tuskroot')   // M274 Tuskroot: the Farming @100 that settles in the Farm room's back-right corner
+ok(!!tk && tk.h >= 0.55 && tk.h <= 0.9 && tk.walkV < tk.runV, `Tuskroot, a chunky upright boar: 0.55-0.9 m to the mane, walk under run (got ${tk?.h})`)
+ok(!!tk && Math.abs(tk.walkV - IDLE.walk.tuskroot.v) < 0.05, `Tuskroot's walk plays 1:1 at the Farm idler's stroll (${tk?.walkV} vs ${IDLE.walk.tuskroot.v})`)
+{ const b = readFileSync(join(ROOT, 'public', tk!.url)), n = b.readUInt32LE(12), j = JSON.parse(b.subarray(20, 20 + n).toString()) as { accessors: { count: number }[]; meshes: { primitives: { indices: number }[] }[] }
+  const tris = j.meshes.flatMap(m => m.primitives).reduce((t, p) => t + j.accessors[p.indices].count / 3, 0)
+  ok(tris <= 10000, `Tuskroot stays light: ${tris} tris <= 10k`) }
 for (const [id, s] of Object.entries(MANAMAL_MODELS)) {
   const glb = join(ROOT, 'public', s!.url), icon = join(ROOT, 'public', s!.icon)
   ok(existsSync(glb) && existsSync(icon), `${id}: glb + icon are in public/`)

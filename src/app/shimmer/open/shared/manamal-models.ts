@@ -44,6 +44,10 @@ export const MANAMAL_MODELS: Partial<Record<ManamalModelId, ManamalModelSpec>> =
   // iridescent fur; locked art: upright, fluffy cream, white front, long lop ears with a rainbow sheen, short tufted ears up top):
   // 0.42 m to the ear tips. walk = little hops 1:1 at 0.6 m/s (the Farm idler's), run = long bounds, 2.2 (dustwhisker-metrics.json)
   dustwhisker: { url: '/open/manamals/dustwhisker-rigged.glb', icon: '/open/manamals/dustwhisker-icon.png', h: 0.42, walkV: 0.6, runV: 2.2, emissive: '#ffe2b0', emissiveI: 0.06 },
+  // the Farming @100 Mana'mal that settles in the Farm room's back-right corner (canon: a boar, tusks aglow with earthy amber; locked
+  // art: chunky upright boar, grey-brown, cream belly, pink snout, shaggy grass-green mane, big curved amber tusks): 0.72 m to the mane
+  // top. walk = a heavy waddle 1:1 at 0.5 m/s (the Farm idler's), run = a leaning trot, 1.8 (tuskroot-metrics.json)
+  tuskroot: { url: '/open/manamals/tuskroot-rigged.glb', icon: '/open/manamals/tuskroot-icon.png', h: 0.72, walkV: 0.5, runV: 1.8, emissive: '#ffcf80', emissiveI: 0.06 },
   stillwyrm: { url: '/open/manamals/stillwyrm-rigged.glb', icon: '/open/manamals/stillwyrm-icon.png', h: 1.6, walkV: 1.0, runV: 2.2, emissive: '#bfe8e0', emissiveI: 0.08 },
 }
 export const manamalModel = (id: ManamalModelId): ManamalModelSpec | null => MANAMAL_MODELS[id] ?? null
