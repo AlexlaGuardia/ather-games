@@ -364,6 +364,8 @@ Steps (one worker each, in order; each keeps `beta-m7-saves` green):
 - **HUB chores between reviews:** prod check suite rotation; morning checkpoint 09:00 with every sheet for Alex in one batch
 
 ## Inbox (Alex's brain dump: hub writes here at once, dated, his words; triaged into rows / queue / CANON_GAPS / killed)
+- 11-28 21:0x Alex judged sheets 24-30 + M267 s2b + M270: "the only ones that just didnt sit right with me were sheets 24 and 29.. the lepnix line needs to be reimagined.. they have crosses of pegasises and unicorns to work with" -> sheets 25/26/27/28/30, M267 s2b, M270 YAY; Lepnix awakened (#179-182) = art reimagine via Magii (pegasus x unicorn crosses), model lane waits on the new lock; Tidari (#167-170) = what's off asked
+- 11-28 20:5x Alex (ask #18): champion fight "doesnt feel broken, just difficult"; newborns with the Repeater pass by a hair, loadout makes it easy -> spirit-fight gates re-pinned 725f8624, 6% rule retired for the champion fight
 - 11-29 20:19 Alex: Hovari hover ~1.57 m "is fine for now"; placed training pieces (now wider) "ill check them out"; cleared open:gallery-size.v1 "done"
 - 11-29 19:29 Alex: "messing with the course editor and for the life of me i cant work out the water terrain tool i think the way the courses looked earlier was better than this" -> untriaged: M260 s1 (475697a0) moved the Dash course editor onto the World Builder tools + Spray can and retired the old course page; earlier look = pre-M260 course format
 - 11-28 18:52 Alex: "here are the camera values for the clash fair event { height: 7.5, distance: 7, angle: -35, fov: 37, fit: 9.4, follow: 0.75 }" -> ✅ LIVE d3c94dd0 (served chunk carries the values; clash-ceremony.test 25/25)
