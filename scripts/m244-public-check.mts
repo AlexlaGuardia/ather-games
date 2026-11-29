@@ -61,7 +61,7 @@ const SETS: Record<string, Sub[]> = {
   // asserts the gate itself: the garden draws her second form, never Tidarvex / Lepnivex.
   new3: [
     { leg: 'H1', sp: 'hummingbird', el: 'water', meals: rep('water', 8), id: 'pub-h1', x: -130, z: 102.5, pre: 'ace' },
-    { leg: 'H2', sp: 'rabbit', el: 'water', meals: rep('water', 8), id: 'pub-h2', x: -124, z: 102.5, pre: 'ace' },
+    { leg: 'N6', sp: 'rabbit', el: 'water', meals: rep('water', 8), id: 'pub-n6', x: -124, z: 102.5, pre: 'virtuoso', glb: 'maraya' },   // Lepnix PUBLIC (11-29): her awakened Maraya is drawn
   ],
   new2: [
     { leg: 'N5', sp: 'bat', el: 'water', meals: rep('water', 8), id: 'pub-n5', x: -130, z: 102.5, want: 'virtuoso', glb: 'undelle' },
@@ -70,7 +70,7 @@ const SETS: Record<string, Sub[]> = {
   ],
 }
 const SUBS: Sub[] = SETS[SET] ?? (() => { throw new Error(`no --set ${SET}`) })()
-const HELD_GLB = /vulnarok|vulnamyr|vulnalys|vulnavex|tidarok|nimbelle|tidarvex|tidareth|lepnithar|maraya|lepnivex|lepnixeth/
+const HELD_GLB = /vulnarok|vulnamyr|vulnalys|vulnavex|tidarok|nimbelle|tidarvex|tidareth/
 /** the smallest growth count whose stat clears her own-element bar (the same gate as her first evolution) */
 const statRec = (s: Sub): StatRec => {
   for (let grown = 0; grown < 400; grown++) { const rec: StatRec = { form: 'second', g: {}, plays: 0, grown }; if (formBar(s.sp, s.el, recStatOf(s.sp, rec)).met) return rec }
@@ -166,8 +166,8 @@ try {
     const wants = SUBS.filter(s => s.glb).map(s => `${s.glb}-rigged.glb`)
     for (let i = 0; i < 90; i++) { await sleep(1000); u1 = await urls(); if (wants.length && wants.every(w => u1.some(u => u.includes(w)))) break; if (!wants.length && i >= 15) break }
     for (const s of SUBS.filter(x => x.glb)) ok(u1.some(u => u.includes(`${s.glb}-rigged.glb`)), `${s.leg} the garden draws ${s.glb} for a player`)
-    for (const s of SUBS.filter(x => x.pre)) ok(u1.some(u => u.includes(`/${s.sp === 'hummingbird' ? 'tidari' : 'lepnix'}-rigged.glb`)), `${s.leg} a player's seeded-awakened ${s.sp} ${s.el} draws her second form (${u1.join()})`)
-    ok(!u1.some(u => HELD_GLB.test(u)), `H no held line's awakened model drawn (Vulnara / Tidari / Lepnix) (${u1.filter(u => HELD_GLB.test(u)).join() || 'none'})`)
+    for (const s of SUBS.filter(x => x.pre && !x.glb)) ok(u1.some(u => u.includes(`/${s.sp === 'hummingbird' ? 'tidari' : 'lepnix'}-rigged.glb`)), `${s.leg} a player's seeded-awakened ${s.sp} ${s.el} draws her second form (${u1.join()})`)
+    ok(!u1.some(u => HELD_GLB.test(u)), `H no held line's awakened model drawn (Vulnara / Tidari) (${u1.filter(u => HELD_GLB.test(u)).join() || 'none'})`)
     await shot(`garden-${SET}`)
     ok(errs.length === 0, `0 page errors ${errs.join(' | ')}`)
     pe.dump(`${out}/page-errors.json`)

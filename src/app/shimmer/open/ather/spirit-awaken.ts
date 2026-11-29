@@ -40,7 +40,7 @@ export type Feat = { kind: 'mealsEaten'; need: number }
 export const AWAKEN_FEATS: Readonly<Record<string, Feat>> = { 'croakara:champion': { kind: 'mealsEaten', need: 99 } }
 
 /** the LINES held back from players although modelled: Vulnara (Alex's NAY on v3 stands; delete her here to turn her on) */
-export const AWAKEN_HELD_LINES: ReadonlySet<string> = new Set<string>(['vulnara', 'tidari', 'lepnix'])   // + Tidari, Lepnix: Alex 11-28 'redo'
+export const AWAKEN_HELD_LINES: ReadonlySet<string> = new Set<string>(['vulnara', 'tidari'])   // + Tidari: Alex 11-28 'redo' (Lepnix public 11-29, sheet 29 OK)
 /** the LINES (second form lowercase, AWAKENED_NAMES keys) whose awakenings every keeper may take + see (M244 public, 11-28).
  *  Explicit on purpose: a new sheet does not go public by landing. spirit-awaken.test.ts proves each has its four models + glbs. */
 export const AWAKEN_PUBLIC_LINES: ReadonlySet<string> = new Set<string>([
@@ -50,7 +50,7 @@ export const AWAKEN_PUBLIC_LINES: ReadonlySet<string> = new Set<string>([
   'croakarc', 'croakara', 'croakore', 'croakrill',
   'mesamere', 'aurmere', 'voltmere', 'tidemere',
   'arclotl', 'craglotl', 'marlotl',
-  'noctore', 'noctix', 'lumebear', 'aurlotl', 'leparc',   // M244 sheets 25 26 27 28 30 (Alex 11-28 'Public now')
+  'noctore', 'noctix', 'lumebear', 'aurlotl', 'leparc', 'lepnix',   // M244 sheets 25 26 27 28 30 (Alex 11-28 'Public now')
 ].filter(l => !AWAKEN_HELD_LINES.has(l)))
 
 /** her second form's name, lowercase ('vulnara'), or null = she has not taken it */
