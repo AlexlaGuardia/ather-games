@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { BlobAnchor } from './blob-shadows-view'   // BETA M286 s1
 import { buildKeeper, poseKeeper } from './keeper-figure'
 import { mergeKeeper, disposeMergedKeeper } from './keeper-merge'
 import { gunProp } from './held-gun-prop'   // M27 slice 4: a peer's held gun on the right hand
@@ -92,5 +93,5 @@ export function KeeperFigure({ look, drive, spin = 0, yaw = 0, gun = null, shape
     const hand = prop.current && body.group.getObjectByName('hand-r')
     if (prop.current && hand) prop.current.position.set(hand.position.x, hand.position.y + 0.02, hand.position.z + 0.06)
   })
-  return <group ref={host} rotation-y={yaw}><primitive object={body.group} /></group>
+  return <group ref={host} rotation-y={yaw}><BlobAnchor r={0.3} kind="keeper" /><primitive object={body.group} /></group>   // M286 s1: the blob anchor
 }

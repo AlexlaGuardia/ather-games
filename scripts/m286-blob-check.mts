@@ -3,7 +3,7 @@
 // a Mana'mal out (Gemdigger), two Moglin recruits idle by the planning table. Third person (?tune=1 + V, the test view).
 //   1. garden: discs drawn under the keeper, the spirits, the Mana'mal and a Moglin (window.__blob.kinds, written by the mesh)
 //   2. --owner: the Backquote gauge with the discs on and off (window.__blob.off, the same scene): the pass costs ONE draw call
-//   3. --wilds 1 (EliteDesk only; the box browser never loads the Wilds): the same at Greg's waymark (keeper + trio + Mana'mal)
+//   3. --wilds 1 (EliteDesk only; the box browser never loads the Wilds): the same at Greg's waymark (keeper + trio)
 //   4. --glade 1: the same in the Glade (keeper + Greg / folk)
 //   5. 0 page errors. Shots: <zone>-on / <zone>-off per zone (the look call: darkness / size).
 //   npx tsx scripts/m286-blob-check.mts [--url https://ather.games] [--owner] [--wilds 0|1] [--glade 0|1] [--gl swiftshader|d3d12] [--vw 390] [--out dir]
@@ -91,7 +91,7 @@ try {
     await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg&tune=1`, { waitUntil: 'load', timeout: 240000 })
     ok(await until(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds'), 240000), 'in the Wilds')
     await sleep(8000)
-    await zone('wilds', ['keeper', 'spirit', 'manamal'])
+    await zone('wilds', ['keeper', 'spirit'])   // no Mana'mal follows in the Ather page (CompanionFollower is not mounted; the garden's is the fav on the Green)
   }
 } catch (e) { ok(false, `crashed: ${String(e).slice(0, 300)}`) }
 ok(errs.length === 0, `0 page errors (${errs.length}) ${errs.slice(0, 3).join(' | ')}`)
