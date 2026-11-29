@@ -126,10 +126,10 @@ async function frame(p: Page, name: string, seed: { x: number; z: number }, plac
   console.log(`  ${name}: water centre ${t.x.toFixed(0)},${t.y.toFixed(1)},${t.z.toFixed(0)} (${t.n} verts, nearest ${t.d.toFixed(0)} m from the seed)`)
   let best: { cover: number; vx: number; vz: number; yaw: number; pitch: number } | null = null
   const dirs = [0, 1, 2, 3, 4, 5, 6, 7].map(i => i * Math.PI / 4)
-  for (const stand of [16, 26, 38]) for (const pitch of [-0.35, -0.55]) for (const a of dirs) {
+  for (const strict of [true, false]) for (const stand of [16, 26, 38]) for (const pitch of [-0.35, -0.55]) for (const a of dirs) {
     const vx = t.x + Math.cos(a) * stand, vz = t.z + Math.sin(a) * stand
     const gy = await p.evaluate((x, z) => (window as any).__ather?.ground?.(x, z), vx, vz) as number
-    if (Number.isFinite(gy) && gy < t.y + 0.2) continue   // stand on dry ground, not in the pond
+    if (strict && Number.isFinite(gy) && gy < t.y + 0.2) continue   // first pass: dry ground only; second: anywhere
     await place(vx, vz, face(vx, vz, t.x, t.z), pitch); await sleep(settle)
     const c = await coverOf(p)
     if (!best || c.cover > best.cover) best = { cover: c.cover, vx, vz, yaw: face(vx, vz, t.x, t.z), pitch }
@@ -196,7 +196,12 @@ try {
 
   // ── the Dash pool: the builder's Play run on a SCRATCH copy of the Dash draft (the real store is only read), shot while she swims ──
   if (ONLY.includes('dash')) {
-    const seed = JSON.parse(readFileSync('data/builder/dash/draft.json', 'utf8'))
+    // the real Dash draft, READ from the store (the page's own fetch; nothing is written back)
+    const rp = await br.createBrowserContext(), rpg = await rp.newPage()
+    await rpg.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 120000 })
+    const seed = await rpg.evaluate(async () => { const r = await fetch('/shimmer/save-builder?map=dash', { cache: 'no-store', headers: { 'x-m247-real': '1' } }); const j = await r.json(); return j.draft ?? j.live }) as any
+    await rp.close()
+    ok(!!seed?.course, `read the Dash draft (${Object.keys(seed?.tiles ?? {}).length} tiles, ${seed?.course?.marks?.length ?? 0} marks)`)
     const layer = { v: 1, tiles: seed.tiles ?? {}, water: seed.water ?? {}, falls: seed.falls ?? {}, props: seed.props ?? [], course: seed.course }
     const S = { draft: layer, draftAt: Date.now(), live: layer, index: { map: 'dash', live: 1, versions: [{ v: 1, at: new Date().toISOString(), note: 'scratch', size: {} }] } }
     for (const [q, tag] of [['', 'h13'], ['&water=off', 'off']] as [string, string][]) {
