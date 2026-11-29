@@ -91,6 +91,19 @@ export function nearestFree(p: Vec, from: Vec, blocked: Blocked | undefined): Ve
 }
 
 const order = (ms: readonly Member[]) => [...ms.filter(m => m.kind === 'manamal'), ...ms.filter(m => m.kind === 'spirit')]
+/** M126 s5b: how far back along the keeper's trail (`pts`: the keeper first, then the crumbs) the trail point nearest `p` lies */
+export function alongTrail(pts: readonly Vec[], p: Vec): number {
+  let best = Infinity, at = 0, run = 0
+  if (pts.length === 1) return 0
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], dx = b.x - a.x, dz = b.z - a.z, L2 = dx * dx + dz * dz, L = Math.sqrt(L2)
+    const t = L2 > 1e-12 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / L2)) : 0
+    const d = Math.hypot(a.x + dx * t - p.x, a.z + dz * t - p.z); if (d < best) { best = d; at = run + L * t }
+    run += L
+  }
+  return at
+}
+
 /** single file's order: `lead` (ids, first = nearest the keeper when the file formed) so nobody overtakes in a doorway;
  *  members not in it follow in the usual order (Mana'mal first) */
 const fileOrder = (ms: readonly Member[], lead?: readonly string[]) => {
@@ -232,8 +245,14 @@ export function makeFormation(members: () => readonly Member[], where?: (id: str
       const formLead = () => { if (fileLeft > 0 && lead.length) return; const d = (m: Member) => { const p = where?.(m.id); return p ? Math.hypot(p.x - k.x, p.z - k.z) : Infinity }
         lead = [...ms].sort((a, b) => d(a) - d(b)).filter(m => Number.isFinite(d(m))).map(m => m.id) }
       let a = assignSlots(k, lagYaw, ms, { stopped, trail, side })
-      if (a.layout === 'file') { formLead(); a = assignSlots(k, lagYaw, ms, { stopped, trail, forceFile: true, lead }); fileLeft = FORM.fileHold }
-      else if (fileLeft > 0) { fileLeft -= dt; a = assignSlots(k, lagYaw, ms, { stopped, trail, forceFile: true, lead }) }
+      // M126 s5b: the order follows who is really AHEAD on the trail once two have passed each other (by more than their two bodies): else
+      // the one behind holds a slot past the one in front, who parks in the doorway, and she can never step through her (prod: pb in the
+      // door, pc stuck at the foot of the steps). A swap only follows a pass that already happened, so nobody is sent to overtake.
+      const reLead = () => { if (!where || lead.length < 2) return; const pts = [{ x: k.x, z: k.z }, ...trail], r = (id: string) => ms.find(m => m.id === id)?.r ?? 0
+        for (let i = 0; i + 1 < lead.length; i++) { const p = where(lead[i]), q = where(lead[i + 1])
+          if (p && q && alongTrail(pts, p) > alongTrail(pts, q) + r(lead[i]) + r(lead[i + 1])) [lead[i], lead[i + 1]] = [lead[i + 1], lead[i]] } }
+      if (a.layout === 'file') { formLead(); reLead(); a = assignSlots(k, lagYaw, ms, { stopped, trail, forceFile: true, lead }); fileLeft = FORM.fileHold }
+      else if (fileLeft > 0) { fileLeft -= dt; reLead(); a = assignSlots(k, lagYaw, ms, { stopped, trail, forceFile: true, lead }) }
       else lead = []
       if (a.side) side = a.side
       // M259 s2: in open ground each spirit keeps her own spot round the keeper (no spot she may use = her arc slot)

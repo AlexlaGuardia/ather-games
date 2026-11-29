@@ -2,7 +2,7 @@
 // Pure geometry (no page): the arc's spacing by body size, behind the keeper's facing, its lag, the stopped fan + outward
 // faces, single file through a doorway in a wall, the fallback that never reaches through a wall; then the real spirit trot
 // (ather/spirit-trot.ts) walking three spirits to their slots through that doorway, checked against the wall every step.
-import { arcSlots, assignSlots, fileSlots, forwardOf, makeFormation, nearestFree, lineClear, slotStep, homeStep, BACK, FORM, type SlotWalker, type Member, type Keeper, type Vec } from './follow-formation'
+import { alongTrail, arcSlots, assignSlots, fileSlots, forwardOf, makeFormation, nearestFree, lineClear, slotStep, homeStep, BACK, FORM, type SlotWalker, type Member, type Keeper, type Vec } from './follow-formation'
 import { makeTrot, type SpiritNav } from '../ather/spirit-trot'
 import { SPIRIT_MODELS, SPIRIT_RIGS } from '../ather/spirit-models'
 import { bodyRadius } from '../ather/obstacles'
@@ -240,6 +240,27 @@ for (const [tag, L] of [['Vulnyx', SPIRIT_MODELS.fox!], ['rigged Vulnyx', SPIRIT
   console.log(`   ${tag}: max ${worst.toFixed(2)} m behind a keeper walking the loop at 60 fps`)
   ok(worst < 3 && worst > 0.5, `${tag}: within 3 m of a keeper walking the loop (${worst.toFixed(2)} m)`)
 }
+
+// 7. M126 s5b (prod 11-29: pb parked in the doorway, pc stuck at the foot of the steps): the file's order was fixed when it formed (s2
+//    nearer then), but s1 got ahead on the way; s2 kept a slot PAST s1, who stood in the door on hers: s2 could never get through.
+//    The order follows who is really ahead on the trail once they have passed each other (by more than two bodies).
+{ const ms: Member[] = [{ id: 's1', kind: 'spirit', r: rFox, blocked: wallFor(rFox) }, { id: 's2', kind: 'spirit', r: rAxo, blocked: wallFor(rAxo) }]
+  const at: Record<string, Vec> = { s1: { x: 0.2, z: -3.4 }, s2: { x: 0, z: -2.2 } }
+  const f = makeFormation(() => ms, id => at[id]), k: Keeper = { x: 0, z: -6, yaw: Math.PI }
+  let formed = ''
+  for (let n = 0; n < 200 && k.z < 1.6; n++) {   // walk north through the door at 2 m/s, 30 fps
+    k.z += 2 / 30; const a = f.tick(k, 1 / 30)
+    if (a.layout === 'file' && !formed) formed = a.slots.s2.z > a.slots.s1.z ? 's2 first' : 's1 first'
+    if (k.z > 0.95) { at.s1 = { x: 0, z: -0.1 }; at.s2 = { x: 0, z: -2.4 } }   // s1 in the doorway, s2 behind her at the foot
+  }
+  ok(formed === 's2 first', `door pass: the file formed with s2 first (she stood nearer: ${formed})`)
+  const b = f.last(); ok(b.layout === 'file' && b.slots.s1.z > b.slots.s2.z + rFox + rAxo, `door pass: s1 (ahead, in the door) now goes first, s2 (behind) last: never a slot past the one in the door (${b.layout}; z s1 ${b.slots.s1.z.toFixed(2)}, s2 ${b.slots.s2.z.toFixed(2)})`)
+  // no flip-flop: two abreast (not yet passed) keep the order they had
+  at.s1 = { x: 0.3, z: -0.6 }; at.s2 = { x: -0.3, z: -0.4 }; for (let n = 0; n < 5; n++) f.tick(k, 1 / 30)
+  ok(f.last().slots.s1.z > f.last().slots.s2.z, 'door pass: abreast (no pass) keeps the order') }
+{ const pts = [{ x: 0, z: 0 }, { x: 0, z: -2 }, { x: 3, z: -2 }]
+  const v = [alongTrail(pts, { x: 0.4, z: -1 }), alongTrail(pts, { x: 2, z: -2.5 }), alongTrail(pts, { x: 9, z: -2 })]
+  ok(Math.abs(v[0] - 1) < 1e-9 && Math.abs(v[1] - 4) < 1e-9 && Math.abs(v[2] - 5) < 1e-9, `alongTrail: metres back along the trail (${v.map(x => x.toFixed(2)).join(', ')})`) }
 
 console.log(`follow-formation: ${pass} pass, ${fails.length} fail`)
 for (const m of fails) console.log('  FAIL ' + m)
