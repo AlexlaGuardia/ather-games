@@ -64,3 +64,30 @@ export function benchElements(moves: readonly BenchMove[]): string[] {
 export function soundOptions(): { id: string; status: string }[] {
   return (SOUNDS as { id: string; status?: string }[]).filter(s => typeof s.id === 'string' && /^[A-Za-z0-9_./-]{1,80}$/.test(s.id)).map(s => ({ id: s.id, status: s.status ?? '' }))
 }
+
+/** s2 (Alex 11-29): what the selected move IS in play, read-only from the move data (never written here): the description
+ *  (keeper-moves `effect` = canon moves.md text; engine/moves `description`) + facts already in the data. null desc = none yet. */
+export interface MoveInfo { desc: string | null; facts: [string, string][] }
+export function moveInfo(key: string): MoveInfo | null {
+  const [side, id] = key.replace(/~[0-9]+$/, '').split(':')
+  if (side === 'keeper') {
+    const m = KEEPER_MOVES.find(k => k.id === id); if (!m) return null
+    const c = castForMove(m.id), facts: [string, string][] = [['caster', 'keeper'], ['slot', m.tier === 'tactical' ? 'tactical (Q)' : 'signature (X)'], ['runes', m.runes.join(', ') || '-']]
+    if (c.archetype !== 'unbuilt') {
+      facts.push(['cast', c.archetype], ['mana', String(c.manaCost)], ['cooldown', `${(c.cooldownMs / 1000).toFixed(1)} s`])
+      if (c.damage > 0) facts.push(['damage', String(c.damage)])
+      if (c.projSpeed > 0 && c.projLife > 0) facts.push(['range', `${Math.round(c.projSpeed * c.projLife)} m`])
+      if (c.heal > 0) facts.push(['heal', String(c.heal)])
+    } else facts.push(['cast', 'no sim shape yet'])
+    if (m.birthExclusive) facts.push(['birth rune only', m.birthExclusive])
+    return { desc: m.effect?.trim() || null, facts }
+  }
+  const mv = ALL_MOVES[id]; if (!mv) return null
+  const who = Object.entries(SPECIES_SIGNATURES).filter(([, s]) => Object.values(s).some(x => x.id === id)).map(([sp]) => sp)
+  const facts: [string, string][] = [['caster', who.length ? `spirit signature: ${who.join(', ')}` : 'spirit (learned)'], ['element', mv.element], ['shape', mv.state],
+    ['power', mv.power > 0 ? String(mv.power) : 'status'], ['accuracy', String(mv.accuracy)], ['uses', String(mv.pp)]]
+  if (mv.priority) facts.push(['priority', mv.priority > 0 ? `+${mv.priority}` : String(mv.priority)])
+  if (mv.effect) facts.push(['inflicts', `${mv.effect}${mv.effectChance ? ` (${mv.effectChance}%)` : ''}`])
+  if (mv.selfEffect) facts.push(['on self', `${mv.selfEffect}${mv.selfEffectChance ? ` (${mv.selfEffectChance}%)` : ''}`])
+  return { desc: mv.description?.trim() || null, facts }
+}

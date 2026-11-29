@@ -153,6 +153,10 @@ try {
     await shot('d-reloaded')
 
     // ── s2 ──
+    // the move's description (read-only, from the move data) under the panels
+    await tap(`[data-move="${MOVE}"]`); await sleep(500)
+    const info = await P.evaluate(() => ({ kind: document.querySelector('[data-move-info]')?.getAttribute('data-move-info'), desc: document.querySelector('[data-move-desc]')?.textContent ?? '' }))
+    ok(info.kind === 'desc' && info.desc.length > 10 && info.desc !== 'No description yet', `description under the panels: "${info.desc.slice(0, 60)}"`)
     // element chips
     const chipNames = await P.evaluate(() => [...document.querySelectorAll('[data-chip]')].map(c => c.getAttribute('data-chip')!))
     const elx = chipNames.find(c => c !== 'all' && c !== 'keeper') ?? ''

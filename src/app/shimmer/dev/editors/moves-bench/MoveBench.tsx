@@ -18,7 +18,7 @@ import { FX_PARAMS, FX_PRESETS, FX_CAP, parsePreset, type FxPreset } from '../..
 import { baseKeyOf, cleanEntry, copySettings, defaultEntry, MOVE_SHARED, MOVE_STATUS, variantKeyFor, type MoveFxEntry, type MoveStatus } from '../../../open/shared/move-fx'
 import { flashAt, HIT_FEEL, MOVE_HIT_PARAMS, shakeAt, StopClocks, type HitFeel } from '../../../open/shared/hit-feel'
 import { levelOf } from '../cost-meter'
-import { benchMoves, benchElements, GROUP_LABEL, soundOptions, type BenchGroup, type BenchMove } from './move-list'
+import { benchMoves, benchElements, GROUP_LABEL, moveInfo, soundOptions, type BenchGroup, type BenchMove } from './move-list'
 
 const EPOCH = 1000
 /** where the burst plays: the caster's right hand (caster at the origin facing +Z) or on the target dummy */
@@ -315,6 +315,10 @@ export default function MoveBench() {
         <Timeline clip={{ dur: draft.dur, loop: loopOn, tracks: {} }} tracks={[]} track="" sel={null} clock={clock}
           onClip={c => { loop.current = c.loop; setLoopOn(c.loop); if (c.dur !== draft.dur) setDraft({ ...draft, dur: Math.min(4, Math.max(0.3, c.dur)) }) }}
           onTrack={() => {}} onSel={() => {}} onTick={() => { if (clock.current.playing && clock.current.t >= draft.dur) clock.current.t = 0; bump(n => n + 1) }} />
+        {(i => <div data-move-info={i?.desc ? 'desc' : 'none'} style={{ background: '#1a1922', border: '1px solid #2c2a38', borderRadius: 6, padding: '6px 8px', fontSize: 11, lineHeight: 1.45 }}>
+          <div data-move-desc style={{ color: i?.desc ? '#ddd6ea' : '#8d86a0', fontStyle: i?.desc ? 'normal' : 'italic' }}>{i?.desc ?? 'No description yet'}</div>
+          {i && <div style={{ display: 'flex', flexWrap: 'wrap', gap: '2px 10px', marginTop: 4, color: '#9a94a8' }}>{i.facts.map(([k, v]) => <span key={k}><span style={{ color: '#7d778c' }}>{k}</span> {v}</span>)}</div>}
+        </div>)(moveInfo(sel))}
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', fontSize: 11 }}>
           <div ref={meter} data-cost style={{ fontVariantNumeric: 'tabular-nums' }} />
           <label style={{ display: 'flex', gap: 4, alignItems: 'center', marginLeft: 'auto' }}>
