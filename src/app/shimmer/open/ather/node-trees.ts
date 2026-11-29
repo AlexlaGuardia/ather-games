@@ -23,6 +23,21 @@ export function goldScale(t: { tall: number; r: number }): { sx: number; sy: num
   return { sx: t.r / GOLD_REF.r, sy: top(t.tall) / top(GOLD_REF.tall) }
 }
 
+/** M272 shimmeroak: each modelled kind's reference size (the size its model is built at; crownOf's generic branch for both) */
+export const NODE_REF: Readonly<Record<string, { tall: number; r: number }>> = { goldwood: GOLD_REF, shimmeroak: { tall: 9, r: 2.6 } }
+/** a tree's own scale for its kind's model (crownOf's numbers against the kind's reference) */
+export function nodeScale(kind: string, t: { tall: number; r: number }): { sx: number; sy: number } {
+  const R = NODE_REF[kind] ?? GOLD_REF, top = (tall: number) => 2.4 + 2 * tall * 0.3
+  return { sx: t.r / R.r, sy: top(t.tall) / top(R.tall) }
+}
+/** NEAR / FAR (M272 shimmeroak: ~13k per Wilds tile, 26x goldwood): a kind listed here draws its model only inside this many metres of
+ *  the keeper and the old trunk + crown (60 tris, the model's colours) beyond. A kind not listed draws the model out to the fog. */
+export const NODE_NEAR_R: Readonly<Record<string, number>> = { shimmeroak: 55 }
+export const nearROf = (kind: string): number | undefined => NODE_NEAR_R[kind]
+/** the FAR crown is crownOf's ellipsoid widened to the model's own spread (the model's crown is ~1.45x crownOf's r), so the swap at NEAR_R
+ *  keeps the silhouette */
+export const FAR_WIDEN = 1.45
+
 /** a piece: painted once at its base shape, then placed FULL by `full` and PRUNED by `cut` (same vertices, so one topology) */
 function piece(g: G, full: THREE.Matrix4 = I, cut: THREE.Matrix4 = full): G {
   const pos = g.getAttribute('position') as THREE.BufferAttribute
@@ -106,7 +121,58 @@ function goldwood(): G {
   return join(parts)
 }
 
-const MAKE: Readonly<Record<string, () => G>> = { goldwood }
+// ── SHIMMEROAK (locked art: /root/athernyx/assets/nodes/locked/shimmeroak.png): a thick red-brown trunk on spread roots, forking low into
+//    five spreading limbs under a broad dome of puffy yellow-green leaf clumps, deep green underneath and sunny lime on top. PRUNED (the
+//    ref-shimmeroak-pruned sheet): the dome opens up, the outer clumps cut back to small green buds on the limbs, a pale cut face at each
+//    limb end, a smaller green heart left on top. Still green, still alive. Budget: ~13k per Wilds tile, so <= 400 tris (near only).
+const S_BARK = '#5c3b26', S_BARK_PALE = '#a07452', S_CUT = '#ead6ab'
+const S_DARK = '#44731e', S_MID = '#9cc232', S_PALE = '#eef06a'
+const S_FORK: V = [0.05, 3.0, 0.0]
+const S_LIMBS: { tip: V }[] = [0, 1, 2, 3, 4].map(i => { const a = i / 5 * Math.PI * 2 + 0.35 + (i % 2) * 0.18, h = 2.45 + (i % 3) * 0.12
+  return { tip: [Math.cos(a) * h, 4.55 + ((i * 7) % 3) * 0.18, Math.sin(a) * h] as V } })
+function shimmeroak(): G {
+  const r = rng(19767 + 2)
+  const bark = (g: G) => paint(g, (c, n) => { const t = Math.max(0, Math.min(1, 0.4 + n.dot(LIGHT) * 0.6)), stripe = 0.5 + 0.5 * Math.sin(Math.atan2(c.z, c.x) * 5 + c.y * 2.3)
+    return col(S_BARK).lerp(col(S_BARK_PALE), t * (0.55 + stripe * 0.45)).multiplyScalar(0.92 + r() * 0.16) })
+  const parts: G[] = []
+  const trunk: V[] = [[0, -0.25, 0], [0.1, 1.6, -0.06], S_FORK]
+  for (let i = 0; i < 2; i++) parts.push(piece(bark(limb(trunk[i], trunk[i + 1], i ? 0.56 : 0.78, i ? 0.42 : 0.56, 6))))
+  for (let k = 0; k < 5; k++) {   // roots: five open flared cones
+    const a = k / 5 * Math.PI * 2 + r() * 0.5, l = 1.4 + r() * 0.5
+    parts.push(piece(bark(new THREE.ConeGeometry(0.34 + r() * 0.08, l, 4, 1, true).rotateZ(Math.PI / 2 - 0.22).translate(-l / 2 + 0.2, 0.05, 0).rotateY(a))))
+  }
+  const cap = new THREE.Vector3()
+  for (const { tip } of S_LIMBS) {
+    const mid: V = [S_FORK[0] + (tip[0] - S_FORK[0]) * 0.45, S_FORK[1] + (tip[1] - S_FORK[1]) * 0.7, S_FORK[2] + (tip[2] - S_FORK[2]) * 0.45]
+    parts.push(piece(bark(limb(S_FORK, mid, 0.3, 0.2, 4))), piece(bark(limb(mid, tip, 0.2, 0.14, 4))))
+    // the cut face: a pale five-sided disc square to the limb end (a point inside the clump when full)
+    const d = new THREE.Vector3(...tip).sub(new THREE.Vector3(...mid)).normalize()
+    cap.set(...tip).addScaledVector(d, 0.04)
+    const disc = paint(new THREE.CircleGeometry(0.17, 5).rotateX(-Math.PI / 2), () => col(S_CUT).multiplyScalar(0.95 + r() * 0.08))
+    disc.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, d)).translate(cap.x, cap.y, cap.z)
+    parts.push(piece(disc, about([cap.x, cap.y, cap.z], 0.001), I))
+  }
+  const leaf = shade(r, S_DARK, S_MID, S_PALE)
+  // the heart (over the fork): shrinks and settles when pruned
+  const heart: { at: V; r: number }[] = [{ at: [0.1, 6.7, 0.05], r: 1.65 }, { at: [-0.75, 5.75, -0.5], r: 1.45 }, { at: [0.7, 5.7, 0.55], r: 1.45 }]
+  for (const h of heart) parts.push(piece(paint(lump(r, h.r, 0.13, 0.82).translate(...h.at), leaf), I, about(h.at, 0.72, [0, -0.85, 0])))
+  // the outer clumps at the limb tips: cut back to small buds a little short of the cut face
+  for (const { tip } of S_LIMBS) {
+    const at: V = [tip[0] * 1.08, tip[1] + 0.45, tip[2] * 1.08]
+    const bud: V = [S_FORK[0] + (tip[0] - S_FORK[0]) * 0.74, S_FORK[1] + (tip[1] - S_FORK[1]) * 0.8 + 0.22, S_FORK[2] + (tip[2] - S_FORK[2]) * 0.74]
+    parts.push(piece(paint(lump(r, 1.3 + r() * 0.2, 0.14, 0.8).translate(...at), leaf), I, about(at, 0.26, [bud[0] - at[0], bud[1] - at[1], bud[2] - at[2]])))
+  }
+  // the upper ring between the tips: folded into the heart
+  for (let i = 0; i < 4; i++) {
+    const a = i / 4 * Math.PI * 2 + 0.8, at: V = [Math.cos(a) * 1.75, 6.4 + (i % 2) * 0.25, Math.sin(a) * 1.75]
+    parts.push(piece(paint(lump(r, 1.2, 0.14, 0.8).translate(...at), leaf), I, about(at, 0.16, [-at[0] * 0.6, -1.4, -at[2] * 0.6])))
+  }
+  return join(parts)
+}
+
+const MAKE: Readonly<Record<string, () => G>> = { goldwood, shimmeroak }
+/** the limbs (one cut face each) per modelled kind (tests) */
+export const NODE_LIMBS: Readonly<Record<string, number>> = { goldwood: G_LIMBS.length, shimmeroak: S_LIMBS.length }
 /** the tree kinds drawn as a model (the others still draw wilds-scene's trunk + crown) */
 export const NODE_TREE_MODELS = Object.keys(MAKE)
 export const hasNodeModel = (kind: string) => kind in MAKE

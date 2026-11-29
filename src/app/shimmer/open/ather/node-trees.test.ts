@@ -1,13 +1,14 @@
 // BETA M272: the pruning tree node models (goldwood first). Run: npx tsx src/app/shimmer/open/ather/node-trees.test.ts
 import { readFileSync } from 'fs'
 import * as THREE from 'three'
-import { NODE_TREE_MODELS, nodeTreeBuild, nodeTreeGeometry, nodeTreeMaterial, depOf, CUT_MS, REGROW_MS, goldScale, GOLD_REF, hasNodeModel } from './node-trees'
+import { NODE_TREE_MODELS, nodeTreeBuild, nodeTreeGeometry, nodeTreeMaterial, depOf, CUT_MS, REGROW_MS, goldScale, GOLD_REF, hasNodeModel, NODE_REF, NODE_LIMBS, nodeScale, nearROf, FAR_WIDEN } from './node-trees'
+import type { TreeKind } from './forestry'
 import { crownOf } from './forestry'
 import { TREE_DIAL } from './gather-dials'
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
 
-ok(NODE_TREE_MODELS.join() === 'goldwood' && hasNodeModel('goldwood') && !hasNodeModel('shimmeroak'), `built: ${NODE_TREE_MODELS.join(', ')} (the rest still draw trunk + crown)`)
+ok(NODE_TREE_MODELS.join() === 'goldwood,shimmeroak' && hasNodeModel('goldwood') && hasNodeModel('shimmeroak') && !hasNodeModel('starwillow'), `built: ${NODE_TREE_MODELS.join(', ')} (the rest still draw trunk + crown)`)
 const box = (a: THREE.BufferAttribute) => new THREE.Box3().setFromBufferAttribute(a)
 const lum = (r: number, g: number, b: number) => 0.2126 * r + 0.7152 * g + 0.0722 * b
 for (const kind of NODE_TREE_MODELS) {
@@ -15,12 +16,14 @@ for (const kind of NODE_TREE_MODELS) {
   const pos = g.getAttribute('position') as THREE.BufferAttribute, cut = g.getAttribute('aCut') as THREE.BufferAttribute, colr = g.getAttribute('color') as THREE.BufferAttribute
   const tris = pos.count / 3
   // nodes are many (~250 goldwoods inside the 230 m ring): far under the brief's 1.5k so the Wilds stays inside 400k tris @1280
-  ok(tris <= 600, `${kind}: ${tris} triangles (<= 600 each, both states in the one mesh)`)
+  // shimmeroak is ~13k per Wilds tile (26x goldwood): it stays <= 400 and only draws near (nearROf)
+  const cap = kind === 'shimmeroak' ? 400 : 600
+  ok(tris <= cap, `${kind}: ${tris} triangles (<= ${cap}, both states in the one mesh)`)
   ok(!!cut && cut.count === pos.count && !!colr && Array.from(pos.array).every(Number.isFinite) && Array.from(cut.array).every(Number.isFinite), `${kind}: one mesh, two states (every vertex has a full place and a pruned place), coloured`)
   ok(Array.from(again.getAttribute('position').array).join() === Array.from(pos.array).join() && Array.from(again.getAttribute('aCut').array).join() === Array.from(cut.array).join(), `${kind}: the same shape every build`)
   ok(nodeTreeGeometry(kind) === nodeTreeGeometry(kind), `${kind}: one shared geometry`)
   // FULL fits crownOf at the reference size (so the aim ellipsoid, the stream and the prompt still meet the drawn crown)
-  const F = box(pos), C = box(cut), cr = crownOf({ ...GOLD_REF, y: 0, kind: 'goldwood' })
+  const F = box(pos), C = box(cut), cr = crownOf({ ...NODE_REF[kind], y: 0, kind: kind as TreeKind })
   ok(Math.abs(F.max.y - (cr.cy + cr.hh)) < 0.3 && F.min.y < 0 && F.min.y > -0.6, `${kind}: full stands 0 .. ${F.max.y.toFixed(2)} m (crownOf top ${(cr.cy + cr.hh).toFixed(2)})`)
   const fw = F.max.x - F.min.x, cw = C.max.x - C.min.x
   ok(fw > 2 * cr.r * 1.2 && fw < 2 * cr.r * 1.8, `${kind}: full crown ${fw.toFixed(2)} m wide (round and broad, like the art)`)
@@ -43,10 +46,14 @@ for (const kind of NODE_TREE_MODELS) {
   // the cut faces: hidden (a point) when full, a pale disc when pruned
   let caps = 0
   for (let i = 0; i < pos.count; i += 3) { const fa = new THREE.Triangle(new THREE.Vector3().fromBufferAttribute(pos, i), new THREE.Vector3().fromBufferAttribute(pos, i + 1), new THREE.Vector3().fromBufferAttribute(pos, i + 2)).getArea(), ca = new THREE.Triangle(new THREE.Vector3().fromBufferAttribute(cut, i), new THREE.Vector3().fromBufferAttribute(cut, i + 1), new THREE.Vector3().fromBufferAttribute(cut, i + 2)).getArea(); if (fa < 1e-6 && ca > 1e-3) caps++ }
-  ok(caps >= 4 * 6, `${kind}: ${caps} cut-face triangles show only when pruned (4 limbs)`)
+  ok(caps >= NODE_LIMBS[kind] * 5, `${kind}: ${caps} cut-face triangles show only when pruned (${NODE_LIMBS[kind]} limbs)`)
 }
 // sizes: a tree's own scale from crownOf's numbers
 { const a = goldScale(GOLD_REF), b = goldScale({ tall: 6.5, r: 2.6 }); ok(a.sx === 1 && a.sy === 1 && b.sx > 1 && b.sy < 1, 'goldScale: the reference is 1, a short wide tree draws short and wide') }
+for (const kind of NODE_TREE_MODELS) { const a = nodeScale(kind, NODE_REF[kind]); ok(a.sx === 1 && a.sy === 1, `nodeScale(${kind}): its own reference draws at 1 (per-kind sizes)`) }
+{ const s = nodeScale('shimmeroak', GOLD_REF); ok(s.sx < 1 && s.sy < 1, 'nodeScale: a goldwood-sized shimmeroak draws smaller than the shimmeroak reference') }
+// NEAR / FAR: shimmeroak draws its model only close (13k per tile would blow the budget), goldwood out to the fog
+{ const n = nearROf('shimmeroak'); ok(n !== undefined && n >= 40 && n <= 60 && nearROf('goldwood') === undefined && FAR_WIDEN > 1.2 && FAR_WIDEN < 1.7, `shimmeroak near radius ${n} m (40..60), goldwood all-model, far crown widened x${FAR_WIDEN}`) }
 
 // the two states over time
 const T = TREE_DIAL.goldwood.respawnMs
@@ -64,6 +71,8 @@ ok(mono, 'the regrow only ever grows')
   ok(sh.vertexShader.includes('attribute float aDep') && sh.vertexShader.includes('mix(vec3(position), aCut, aDep)') && m.vertexColors && !m.map && m.emissive.getHex() === 0, 'material: mixes position -> aCut by aDep; vertex colour, no map, no glow') }
 // the Wilds draws it: one instanced mesh for the kind (was trunk + crown = 2), the pruned amount per tree
 { const src = readFileSync(new URL('./wilds-scene.tsx', import.meta.url), 'utf8')
-  ok(/hasNodeModel\(kind\)/.test(src) && /setAttribute\('aDep'/.test(src) && /depOf\(left, TREE_DIAL\[kind\]\.respawnMs\)/.test(src), 'wilds-scene: a modelled kind draws ONE instanced mesh with a per-tree aDep from the forestry timer') }
+  ok(/hasNodeModel\(kind\)/.test(src) && /setAttribute\('aDep'/.test(src) && /depOf\(left, TREE_DIAL\[kind\]\.respawnMs\)/.test(src), 'wilds-scene: a modelled kind draws ONE instanced mesh with a per-tree aDep from the forestry timer')
+  ok(/lod="near"/.test(src) && /lod="far"/.test(src) && /\(lod === 'near' && d2 > N2\) \|\| \(lod === 'far' && d2 <= N2\)/.test(src) && /hasNodeModel\(kind\) && lod !== 'far'/.test(src), 'wilds-scene: a kind with a near radius draws the model near and the trunk + crown far, never both for one tree')
+  ok(/cut && lod !== 'far' \? -0\.15 : 0/.test(src), 'wilds-scene: a far pruned shimmeroak stays in colour (smaller, never washed grey)') }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed'); process.exit(fails ? 1 : 0)

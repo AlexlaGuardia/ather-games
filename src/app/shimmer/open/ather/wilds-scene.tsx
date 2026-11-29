@@ -7,7 +7,7 @@ import * as THREE from 'three'
 import { BIOME, type Wilds, type BiomeId, type Tree } from './wilds'
 import { TREE_KINDS, isPruned, regrowIn, subscribeForestry, forestryRev, crownOf, shakeOf, type TreeKind } from './forestry'
 import { TREE_DIAL } from './gather-dials'
-import { hasNodeModel, nodeTreeGeometry, nodeTreeMaterial, goldScale, depOf } from './node-trees'   // M272: a kind with a built model
+import { hasNodeModel, nodeTreeGeometry, nodeTreeMaterial, nodeScale, depOf, nearROf, FAR_WIDEN } from './node-trees'   // M272: a kind with a built model
 import { useFrame } from '@react-three/fiber'
 import { GREG_WAYMARK, isLit, type Waymark } from './waymarks'
 import { Crystals } from './crystal-nodes'
@@ -164,7 +164,7 @@ function Ground({ W, focus, off }: { W: Wilds; focus: Focus; off: { x: number; z
 // thinned (a smaller, duller crown) until it regrows: forestry.ts keeps the timers, this only draws them.
 export const LOOK: Record<TreeKind, { trunk: string; crown: string; emissive?: string; trunkW: number; shape: 'round' | 'dome' | 'weep' | 'giant' | 'spire' }> = {
   goldwood:   { trunk: '#8a6a45', crown: '#c9c25e', trunkW: 1, shape: 'round' },     // warm golden bark, round canopy
-  shimmeroak: { trunk: '#5f4430', crown: '#6f9b4f', trunkW: 1.35, shape: 'dome' },   // larger, harder bark, rich grain
+  shimmeroak: { trunk: '#6a4630', crown: '#98bd34', trunkW: 1.9, shape: 'dome' },   // larger, harder bark, rich grain. M272: the model's colours (this is its FAR draw)
   starwillow: { trunk: '#9a8160', crown: '#e7d78e', emissive: '#f2e3a0', trunkW: 0.8, shape: 'weep' },   // weeping, glowing tips
   dawnwood:   { trunk: '#6e4a2c', crown: '#d79b45', trunkW: 2, shape: 'giant' },    // ancient thick trunk, amber-gold
   tensacia:   { trunk: '#1f8a5a', crown: '#2f7f4c', trunkW: 1.8, shape: 'spire' },  // M135 s1 (canon 4d65536): emerald bark; a heavy trunk under a broad, tall spire
@@ -183,13 +183,14 @@ if (typeof window !== 'undefined') (window as unknown as { __nodeTrees: unknown 
 const RELAY_M = 12   // re-lay the near set once the keeper has walked this far
 type Focus = React.MutableRefObject<{ x: number; z: number }>
 
-function TreeKindMesh({ trees, kind, focus, off }: { trees: Tree[]; kind: TreeKind; focus: Focus; off: { x: number; z: number } }) {
+// M272 shimmeroak: lod 'near' = the model inside nearROf(kind) only, 'far' = the old trunk + crown beyond it (a kind with no near radius: one mesh)
+function TreeKindMesh({ trees, kind, focus, off, lod }: { trees: Tree[]; kind: TreeKind; focus: Focus; off: { x: number; z: number }; lod?: 'near' | 'far' }) {
   const trunk = useRef<THREE.InstancedMesh>(null), crown = useRef<THREE.InstancedMesh>(null)
   const frev = useSyncExternalStore(subscribeForestry, forestryRev, () => 0)
   const L = LOOK[kind]
   // each DRAWN crown's resting placement, so the one the light is cutting can sway about its base and settle back
   const base = useRef<{ x: number; y: number; z: number; sx: number; sy: number; id: string; bottom: number; yaw?: number }[]>([])
-  const model = hasNodeModel(kind)
+  const model = hasNodeModel(kind) && lod !== 'far', nearR = nearROf(kind) ?? 0, N2 = nearR * nearR
   // M272: the model's geometry is the shared build plus this mesh's own per-tree pruned amount (0 full .. 1 pruned), and the drawn
   // trees still on a timer (their amount slides each frame: the cut-back right after a prune, the regrow over the timer's end)
   const live = useRef<number[]>([])
@@ -213,23 +214,24 @@ function TreeKindMesh({ trees, kind, focus, off }: { trees: Tree[]; kind: TreeKi
     base.current = []; live.current = []
     const dep = model ? cm.geometry.getAttribute('aDep') as THREE.InstancedBufferAttribute | undefined : undefined
     trees.forEach((t, k) => {
-      const dx = t.x - lx, dz = t.z - lz; if (dx * dx + dz * dz > R2) return
+      const dx = t.x - lx, dz = t.z - lz, d2 = dx * dx + dz * dz; if (d2 > R2) return
+      if ((lod === 'near' && d2 > N2) || (lod === 'far' && d2 <= N2)) return
       if (model) {   // M272: the built model, ONE mesh: its own size from crownOf's numbers, a turn and a shade by k, the pruned slide in aDep
-        const gs = goldScale(t), left = regrowIn(t.id, now)
+        const gs = nodeScale(kind, t), left = regrowIn(t.id, now)
         q.setFromAxisAngle(Y_AXIS, k * 2.39996); p.set(t.x, t.y, t.z); s.set(gs.sx, gs.sy, gs.sx); cm.setMatrixAt(j, m.compose(p, q, s))
         base.current[j] = { x: t.x, y: t.y, z: t.z, sx: gs.sx, sy: gs.sy, id: t.id, bottom: t.y, yaw: k * 2.39996 }
         cm.setColorAt(j, c.setScalar(0.94 + ((k * 0.11) % 0.08) * 1.2))
         if (dep) { dep.setX(j, depOf(left, TREE_DIAL[kind].respawnMs)); if (left > 0) live.current.push(j) }
         j++; return
       }
-      const cut = isPruned(t.id, now), w = L.trunkW, cr = crownOf(t, cut ? 0.55 : 1), h = cr.trunkH
+      const cut = isPruned(t.id, now), w = L.trunkW, cr = crownOf(t, cut ? 0.55 : 1), h = cr.trunkH, wide = lod === 'far' ? FAR_WIDEN : 1
       p.set(t.x, t.y + h / 2, t.z); s.set(w, h, w); tm.setMatrixAt(j, m.compose(p, q, s))
       // a crown's BOTTOM sits above the keeper's eye (crownOf; the willow's skirt hangs low on purpose)
       const sy = L.shape === 'weep' || L.shape === 'spire' ? cr.hh * 2 : cr.hh
-      p.set(t.x, cr.cy, t.z); s.set(cr.r, sy, cr.r)
-      base.current[j] = { x: t.x, y: cr.cy, z: t.z, sx: cr.r, sy, id: t.id, bottom: cr.cy - cr.hh }
+      p.set(t.x, cr.cy, t.z); s.set(cr.r * wide, sy, cr.r * wide)
+      base.current[j] = { x: t.x, y: cr.cy, z: t.z, sx: cr.r * wide, sy, id: t.id, bottom: cr.cy - cr.hh }
       cm.setMatrixAt(j, m.compose(p, q, s))
-      c.set(L.crown).offsetHSL(((k * 0.07) % 0.04) - 0.02, cut ? -0.15 : 0, (((k * 0.11) % 0.08) - 0.04) - (cut ? 0.06 : 0))   // by k: a tree keeps its shade
+      c.set(L.crown).offsetHSL(((k * 0.07) % 0.04) - 0.02, cut && lod !== 'far' ? -0.15 : 0, (((k * 0.11) % 0.08) - 0.04) - (cut ? 0.06 : 0))   // by k: a tree keeps its shade
       cm.setColorAt(j, c)
       j++
     })
@@ -279,7 +281,7 @@ function TreeKindMesh({ trees, kind, focus, off }: { trees: Tree[]; kind: TreeKi
       <instancedMesh frustumCulled={false} ref={trunk} args={[undefined, undefined, trees.length]}>
         <cylinderGeometry args={[0.24, 0.32, 1, 6]} /><meshLambertMaterial color={L.trunk} flatShading />
       </instancedMesh>
-      <instancedMesh frustumCulled={false} ref={crown} args={[undefined, undefined, trees.length]}>
+      <instancedMesh name={lod === 'far' ? `node-tree-far-${kind}` : undefined} frustumCulled={false} ref={crown} args={[undefined, undefined, trees.length]}>
         {L.shape === 'weep' ? <coneGeometry args={[1, 1, 9, 1, true]} /> : L.shape === 'spire' ? <coneGeometry args={[1, 1, 7, 3]} /> : L.shape === 'dome' ? <dodecahedronGeometry args={[1, 0]} /> : <icosahedronGeometry args={[1, 0]} />}
         <meshLambertMaterial flatShading side={L.shape === 'weep' ? THREE.DoubleSide : THREE.FrontSide} emissive={L.emissive ?? '#000000'} emissiveIntensity={L.emissive ? 0.22 : 0} />
       </instancedMesh>
@@ -288,7 +290,8 @@ function TreeKindMesh({ trees, kind, focus, off }: { trees: Tree[]; kind: TreeKi
 }
 export function Trees({ W, focus, off }: { W: Pick<Wilds, 'trees'>; focus: Focus; off: { x: number; z: number } }) {
   const byKind = useMemo(() => TREE_KINDS.map(k => [k, W.trees.filter(t => t.kind === k)] as const), [W])
-  return <>{byKind.map(([k, ts]) => <TreeKindMesh key={k} kind={k} trees={ts} focus={focus} off={off} />)}</>
+  // M272 shimmeroak: a modelled kind with a near radius draws twice: the model near, the old trunk + crown far
+  return <>{byKind.map(([k, ts]) => hasNodeModel(k) && nearROf(k) ? [<TreeKindMesh key={k} kind={k} trees={ts} focus={focus} off={off} lod="near" />, <TreeKindMesh key={`${k}-far`} kind={k} trees={ts} focus={focus} off={off} lod="far" />] : <TreeKindMesh key={k} kind={k} trees={ts} focus={focus} off={off} />)}</>
 }
 
 /** A waymark in the world: a standing stone with Enchant's binding ring hovering over it. */
