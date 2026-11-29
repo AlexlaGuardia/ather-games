@@ -1,10 +1,10 @@
 ---
 id: M6c
-area: unsorted
+area: combat-guns
 title: A fight in the Wilds.
 status: done
 waiting_on: none
-area_guess: combat-guns
+touched: '2026-11-29'
 ---
 **A fight in the Wilds.** · done, full row in BETA_ARCHIVE.md
 

@@ -1,9 +1,10 @@
 ---
 id: M6a
-area: unsorted
+area: world-map
 title: Rinning, found and played.
 status: done
 waiting_on: none
+touched: '2026-11-29'
 ---
 **Rinning, found and played.** · done, full row in BETA_ARCHIVE.md
 

@@ -1,9 +1,10 @@
 ---
 id: M6e
-area: unsorted
+area: world-map
 title: Bait refills.
 status: done
 waiting_on: none
+touched: '2026-11-29'
 ---
 **Bait refills.** · done, full row in BETA_ARCHIVE.md
 
