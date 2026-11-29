@@ -79,17 +79,17 @@ const carved = course([straight(-40, 0, 40, 0, 80)], { width: 5, marks: [{ x: -3
 }
 // ── M260 s4: a SWIM section makes its own pool on the editor floor (Alex 11-29: "the spirit swims through the ground") ──
 {
-  const c = course([straight(-30, 0, 30, 0, 60)], { width: 6, start: [-30, 0], finish: [30, 0], marks: [{ x: -28, z: 0, kind: 'run' }, { x: 0, z: 0, kind: 'swim' }, { x: 15, z: 0, kind: 'run' }] })
+  const c = course([straight(-30, 0, 30, 0, 60)], { width: 6, start: [-30, 0], finish: [30, 0], marks: [{ x: -28, z: 0, kind: 'run' }, { x: 0.5, z: 0, kind: 'swim' }, { x: 15.5, z: 0, kind: 'run' }] })
   const hill: Record<string, number> = {}; for (let i = 0; i < DASH_N * DASH_N; i++) hill[String(i)] = 20 + (i % DASH_N)   // a slope: 2 m + 0.1 m per metre east
   for (const [name, gr] of [['flat sand', null], ['a sculpted slope', hill]] as const) {
     const rt = raceTrack(c, gr), sw = swimPools(c, gr, { '5': 12 }), sec = rt.track.sections.find(s => s.kind === 'swim')!
     ok(!!sec && sw.wet > 20 && !!sw.pool && sw.water?.['5'] === 12, `M260 s4 ${name}: the swim stretch makes its own pool (${sw.wet} wet cells), the painted water kept`)
     const cells = dashPondCells(sw.ground, sw.pool)
     let under = 0, dry = 0, worst = Infinity, n = 0
-    for (let d = sec.at + 0.5; d < sec.at + sec.len - 0.5; d += 0.5) for (const o of [-2.4, 0, 2.4]) {
+    for (const d of [sec.at + 0.01, ...Array.from({ length: Math.floor(sec.len * 2) }, (_, k) => sec.at + 0.25 + k * 0.5), sec.at + sec.len - 0.01]) for (const o of [-2.4, 0, 2.4]) {
       const p = racerAt(rt, d, o), lift = rt.lift(p.x, p.z), y = trackY(rt.track, d) + lift, floor = dashDeltaAt(sw.ground, p.x, p.z)   // the Play run's swimmer
       const cell = cells.find(q => p.x >= q.x0 && p.x < q.x0 + 1 && p.z >= q.z0 && p.z < q.z0 + 1)
-      n++; if (y < floor + 0.2) under++; if (!cell || cell.y < y) dry++; worst = Math.min(worst, y - floor)
+      n++; if (y < floor + 0.4) under++; if (!cell || cell.y < y) dry++; worst = Math.min(worst, y - floor)
     }
     ok(n > 50 && under === 0, `M260 s4 ${name}: the swimmer is never in the ground (${under} of ${n} spots under the carved floor; closest ${worst.toFixed(2)} m over it)`)
     ok(dry === 0, `M260 s4 ${name}: and always under water (${dry} of ${n} spots with no water over her)`)

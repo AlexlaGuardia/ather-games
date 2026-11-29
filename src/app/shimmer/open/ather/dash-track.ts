@@ -88,11 +88,11 @@ export function swimPools(c: DashCourse | null | undefined, ground: Record<strin
   const spans = rt.track.sections.filter(s => s.kind === 'swim').map(s => [rt.s0 + s.at, rt.s0 + s.at + s.len] as const)
   if (!spans.length) return { ground: g0, water: w0, pool: null, wet: 0 }
   const half = rt.width / 2, x0 = DASH_TILE_CENTER.x - DASH_SIZE / 2, z0 = DASH_TILE_CENTER.z - DASH_SIZE / 2
-  const inSwim = (s: number) => spans.some(([a, b]) => s >= a && s <= b)
+  const inSwim = (s: number, pad = 0) => spans.some(([a, b]) => s >= a - pad && s <= b + pad)
   const G: Record<string, number> = { ...(g0 ?? {}) }, W: WaterMap = { ...(w0 ?? {}) }, P: WaterMap = {}
   for (let j = 0; j < DASH_N; j++) for (let i = 0; i < DASH_N; i++) {
     const x = x0 + i * DASH_CELL, z = z0 + j * DASH_CELL, q = project(rt.line, rt.cum, x, z)
-    if (!inSwim(q.s) || q.d > half + SWIM_EASE) continue
+    if (!inSwim(q.s, 1.5 * DASH_CELL) || q.d > half + SWIM_EASE) continue   // a cell past each end: the floor between two vertices is full depth to the span's edge
     const t = q.d <= half ? 1 : 1 - (q.d - half) / SWIM_EASE, k = String(j * DASH_N + i), cut = Math.round(-SWIM_FLOOR * 10 * t)
     if (cut > 0) { const v = (G[k] ?? 0) - cut; if (v) G[k] = v; else delete G[k] }
   }

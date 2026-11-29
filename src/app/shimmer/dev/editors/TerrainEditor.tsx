@@ -139,6 +139,9 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
   const [tile, setTile] = useState(solo ? SOLO : 'first-wilds')
   const [brush, setBrush] = useState<Tool>('raise')
   const [level, setLevel] = useState<number | null>(null)   // water level (m, absolute); null = the first Water click picks ground + 1 m
+  // M260 s4 (Alex 11-29: "check the water level on the dash maps"): what is typed in the box, kept while it is not a number yet. Bound to
+  // `level` alone, typing '-' (the start of a level under the sand) read '' -> null and wiped the box, so no negative level could be typed
+  const [levelTxt, setLevelTxt] = useState<string | null>(null)
   const [picking, setPicking] = useState(false)
   const [fallW, setFallW] = useState(1.5)
   const [nzType, setNzType] = useState<NodeZoneType | 'erase'>('none'), [nzStep, setNzStep] = useState(2)   // M86: the node-zone brush
@@ -953,11 +956,12 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
         {(brush === 'water' || picking) && <div data-testid="water-level">
           <div className="text-[10px] uppercase tracking-[0.18em] text-white/40 mb-1">Water level</div>
           <div className="flex gap-1 items-center">
-            <input type="number" step={0.1} value={level ?? ''} placeholder="first click + 1 m" onChange={e => setLevel(e.target.value === '' ? null : +e.target.value)}
+            <input type="text" inputMode="decimal" value={levelTxt ?? (level === null ? '' : String(level))} placeholder="first click + 1 m" onBlur={() => setLevelTxt(null)}
+              onChange={e => { const v = e.target.value.replace(',', '.').trim(); setLevelTxt(e.target.value); if (v === '') setLevel(null); else if (/^-?\d*\.?\d+$|^-?\d+\.$/.test(v)) setLevel(+v) }}
               className="bg-black/40 border border-white/15 rounded px-2 py-1 font-mono text-xs w-32 tabular-nums" />
             <span className="text-xs text-white/40">m</span>
             <button className={`${btn} ${picking ? on : off}`} onClick={() => setPicking(v => !v)}>{picking ? 'click the map…' : 'Pick'}</button>
-            {level !== null && <button className={`${btn} ${off}`} onClick={() => setLevel(null)} data-testid="water-level-reset">New pool</button>}
+            {level !== null && <button className={`${btn} ${off}`} onClick={() => { setLevel(null); setLevelTxt(null) }} data-testid="water-level-reset">New pool</button>}
           </div>
         </div>}
 
