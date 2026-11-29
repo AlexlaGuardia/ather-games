@@ -39,10 +39,11 @@ const load = async (p: puppeteer.Page) => {
 const M = <T,>(p: puppeteer.Page, fn: string) => p.evaluate(`window.__manamal.${fn}`) as Promise<T>
 const fav = (p: puppeteer.Page) => p.evaluate(() => { const f = (window as any).__manamalFav; return f ? { id: f.id, x: f.x, z: f.z, frames: f.frames, bad: f.bad } : null })
 const inFormation = (p: puppeteer.Page) => p.evaluate(() => ((window as any).__formation?.members ?? []).filter((m: any) => m.kind === 'manamal').length) as Promise<number>
-/** sample the fav for `ms` of wall time: distinct ground covered, and every sample clear by the node-side rule */
-const stroll = async (p: puppeteer.Page, ms: number) => {
-  const pts: { x: number; z: number }[] = [], t0 = Date.now(); let clear = true
-  while (Date.now() - t0 < ms) { const f = await fav(p); if (f && Number.isFinite(f.x)) { pts.push({ x: f.x, z: f.z }); if (!favClear(f.x, f.z)) clear = false } await sleep(1000) }
+/** sample the fav until `frames` more of ITS frames have run (its clock = the frame clock, dt <= 0.05 s: swiftshader runs ~5 fps,
+ *  so wall time says nothing; 1200 frames = 60 s of its life), capped at `ms` wall: distinct ground covered, every sample clear */
+const stroll = async (p: puppeteer.Page, frames: number, ms: number) => {
+  const pts: { x: number; z: number }[] = [], t0 = Date.now(), f0 = (await fav(p))?.frames ?? 0; let clear = true
+  while (Date.now() - t0 < ms && ((await fav(p))?.frames ?? 0) - f0 < frames) { const f = await fav(p); if (f && Number.isFinite(f.x)) { pts.push({ x: f.x, z: f.z }); if (!favClear(f.x, f.z)) clear = false } await sleep(1000) }
   let span = 0; for (const a of pts) for (const b of pts) span = Math.max(span, Math.hypot(a.x - b.x, a.z - b.z))
   return { n: pts.length, span, clear, f: await fav(p) }
 }
@@ -69,14 +70,14 @@ const stroll = async (p: puppeteer.Page, ms: number) => {
   const pick = await p.evaluate(() => ({ avatar: document.querySelector('[data-companion-avatar]')?.getAttribute('data-companion-avatar'), saved: JSON.parse(localStorage.getItem('open.companion.v1') ?? 'null')?.active }))
   ok(pick.avatar === 'drifthorn' && pick.saved === 'drifthorn', `B. picked as fav: ${JSON.stringify(pick)}`)
   await p.keyboard.press('Escape'); await sleep(1500)
-  const s1 = await stroll(p, desk ? 40000 : 60000)
+  const s1 = await stroll(p, 1200, 420000)
   ok(s1.f?.id === 'drifthorn' && s1.n >= 10 && s1.span >= 3, `B. Drifthorn strolls the Green: ${s1.n} samples, ${s1.span.toFixed(1)} m covered, at (${s1.f?.x.toFixed(1)}, ${s1.f?.z.toFixed(1)})`)
   ok(s1.clear && s1.f?.bad === 0 && (s1.f?.frames ?? 0) > 50, `B. clear of every keep-out (node samples ${s1.clear}; page frames ${s1.f?.frames}, bad ${s1.f?.bad})`)
   ok(await inFormation(p) === 0, 'B. no Mana\'mal in the follow formation')
   await p.screenshot({ path: `${out}/b-green.png` }).catch(() => {})
   // C: reload
   await load(p)
-  const s2 = await stroll(p, desk ? 25000 : 40000)
+  const s2 = await stroll(p, 600, 240000)
   ok(s2.f?.id === 'drifthorn' && s2.n >= 5 && s2.span >= 1 && s2.clear && s2.f?.bad === 0, `C. after reload: still the fav, strolling ${s2.span.toFixed(1)} m, clear ${s2.clear}, bad ${s2.f?.bad}`)
   await p.screenshot({ path: `${out}/c-reloaded.png` }).catch(() => {})
   await p.close()
