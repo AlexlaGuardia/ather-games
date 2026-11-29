@@ -8,10 +8,10 @@
  */
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { audition, SOUNDS, type SoundRow, type SoundStatus } from '../../open/shared/sfx'
-import { sections } from './sections'
+import { sections, areaCounts, filterRows, STATUS_ORDER } from './sections'
 
 const ROUTE = '/shimmer/save-sound-vote'
-const COLOR: Record<SoundStatus, string> = { proposed: '#8b8598', yay: '#5fbf7a', nay: '#d46a6a' }
+const COLOR: Record<SoundStatus, string> = { needed: '#d9a441', proposed: '#8b8598', yay: '#5fbf7a', nay: '#d46a6a' }
 const btn: CSSProperties = { minHeight: 44, padding: '0 14px', borderRadius: 8, border: '1px solid #3a3550', background: '#1b1826', color: '#e6e1f0', fontSize: 14, fontWeight: 700 }
 const h2: CSSProperties = { fontSize: 12, letterSpacing: '.1em', textTransform: 'uppercase', color: '#8b8598', margin: '18px 0 8px' }
 
@@ -19,6 +19,8 @@ export default function SoundsPage() {
   const [rows, setRows] = useState<SoundRow[]>(SOUNDS)
   const [notes, setNotes] = useState<Record<string, string>>({})
   const [said, setSaid] = useState('')
+  const [fStatus, setFStatus] = useState('')   // M298: '' = all
+  const [fArea, setFArea] = useState('')
   useEffect(() => {
     fetch(ROUTE).then(r => r.json()).then((d: { sounds?: SoundRow[] }) => {
       if (d.sounds) { setRows(d.sounds); setNotes(Object.fromEntries(d.sounds.map(s => [s.id, s.note ?? '']))) }
@@ -46,7 +48,12 @@ export default function SoundsPage() {
     setSaid(`${id} removed: the game stays silent there. Live ${d.live ?? 'at the next deploy'}.`)
   }
 
-  const { pending, nay, approved } = sections(rows)
+  const counts = areaCounts(rows)
+  const shown = filterRows(rows, fStatus, fArea)
+  const { needed, pending, nay, approved } = sections(shown)
+  const NEEDED_CAP = 120   // the inventory is hundreds of rows: render a window, the filter narrows it
+  const [more, setMore] = useState(false)
+  const th: CSSProperties = { textAlign: 'right', padding: '3px 6px', fontWeight: 600 }
   const card = (r: SoundRow, actions: ReactNode, withNote = true) => (
     <div key={r.id} data-sound={r.id} style={{ border: '1px solid #3a3550', borderRadius: 10, padding: 10, marginBottom: 8 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
@@ -67,6 +74,31 @@ export default function SoundsPage() {
       <h1 style={{ fontSize: 18, margin: '0 0 4px' }}>Game sounds</h1>
       <p style={{ fontSize: 12, color: '#8b8598', margin: '0 0 12px' }}>Play to hear it. Only a YAY sound plays in the game; a vote is live at the next deploy.</p>
       <div data-said style={{ position: 'sticky', top: 0, background: '#13111c', padding: '6px 0', fontSize: 12, minHeight: 18, zIndex: 1 }}>{said}</div>
+
+      <section data-section="counts">
+        <h2 style={h2}>Inventory by area</h2>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+          {['', ...STATUS_ORDER].map(s => <button key={s || 'all'} data-filter-status={s || 'all'} style={{ ...btn, minHeight: 36, padding: '0 10px', fontSize: 12, borderColor: fStatus === s ? '#e6e1f0' : '#3a3550' }} onClick={() => setFStatus(s)}>{s || 'all'}</button>)}
+          <select data-filter-area value={fArea} onChange={e => setFArea(e.target.value)} style={{ ...btn, minHeight: 36, fontSize: 12 }}>
+            <option value="">all areas</option>{counts.slice(0, -1).map(c => <option key={c.area} value={c.area}>{c.area}</option>)}
+          </select>
+        </div>
+        <table data-counts style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+          <thead><tr style={{ color: '#8b8598' }}><th style={{ ...th, textAlign: 'left' }}>area</th>{STATUS_ORDER.map(s => <th key={s} style={{ ...th, color: COLOR[s] }}>{s}</th>)}<th style={th}>all</th></tr></thead>
+          <tbody>{counts.map(c => <tr key={c.area} data-area-row={c.area} style={{ borderTop: '1px solid #2a2640', fontWeight: c.area === 'TOTAL' ? 700 : 400 }}>
+            <td style={{ padding: '3px 6px' }}>{c.area}</td>{STATUS_ORDER.map(s => <td key={s} data-c={s} style={{ ...th, fontWeight: 400, color: c[s] === 0 && s === 'needed' ? '#5fbf7a' : undefined }}>{c[s]}</td>)}<td data-c="total" style={{ ...th, fontWeight: 400 }}>{c.total}</td></tr>)}</tbody>
+        </table>
+      </section>
+
+      <details data-section="needed" open={fStatus === 'needed'} style={{ marginTop: 18 }}>
+        <summary style={{ ...h2, cursor: 'pointer', minHeight: 44, display: 'flex', alignItems: 'center' }}>Needed · <span data-count style={{ marginLeft: 4 }}>{needed.length}</span></summary>
+        {needed.slice(0, more ? needed.length : NEEDED_CAP).map(r => (
+          <div key={r.id} data-sound={r.id} style={{ border: '1px solid #3a3550', borderRadius: 10, padding: 8, marginBottom: 6 }}>
+            <div style={{ display: 'flex', gap: 8 }}><b>{r.id}</b><span style={{ fontSize: 11, color: '#8b8598', marginLeft: 'auto' }}>{r.area}{r.place ? ` · ${r.place}` : ''}</span></div>
+            <div style={{ fontSize: 12, color: '#8b8598' }}>{r.desc}{r.mood ? ` (${r.mood})` : ''}</div>
+          </div>))}
+        {!more && needed.length > NEEDED_CAP && <button data-more style={btn} onClick={() => setMore(true)}>Show all {needed.length}</button>}
+      </details>
 
       <section data-section="pending">
         <h2 style={h2}>Pending · <span data-count>{pending.length}</span></h2>

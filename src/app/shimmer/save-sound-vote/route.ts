@@ -10,7 +10,7 @@ import { safeWriteFile as writeFile } from '../lib/backup'
 import { removeNay } from '../dev/sounds/sections'
 
 const FILE = join(process.cwd(), 'src/app/shimmer/open/shared/sounds.json')
-const STATUSES = ['proposed', 'yay', 'nay']
+const STATUSES = ['needed', 'proposed', 'yay', 'nay']
 type Row = { id: string; status: string; note: string; [k: string]: unknown }
 
 async function rows(): Promise<Row[]> { return JSON.parse(await readFile(FILE, 'utf-8')) as Row[] }
@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json() as { id?: unknown; status?: unknown; note?: unknown }
     if (typeof body.id !== 'string' || typeof body.status !== 'string' || !STATUSES.includes(body.status))
-      return NextResponse.json({ error: 'need id and status (proposed | yay | nay)' }, { status: 400 })
+      return NextResponse.json({ error: 'need id and status (needed | proposed | yay | nay)' }, { status: 400 })
     const all = await rows(), row = all.find(r => r.id === body.id)
     if (!row) return NextResponse.json({ error: `unknown sound id: ${body.id.slice(0, 60)}` }, { status: 400 })
     row.status = body.status

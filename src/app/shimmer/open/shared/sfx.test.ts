@@ -23,7 +23,7 @@ const run = async () => {
   const row = (id: string) => sfx.SOUNDS.find(s => s.id === id)!
   const ids = ['step-grass', 'step-stone', 'step-wood', 'jump', 'land', 'hit-axe-tree', 'hit-prune-tree', 'hit-pick-crystal', 'hit-prospect-crystal', 'pickup-grey-matter', 'pickup-item', 'ui-tap', 'ui-panel-open', 'ui-panel-close']
   ok(ids.every(i => row(i)), 'every batch-1 id is in the registry')
-  ok(sfx.SOUNDS.every(s => ['proposed', 'yay', 'nay'].includes(s.status) && ['synth', 'cc0'].includes(s.source)), 'registry rows are well-formed')
+  ok(sfx.SOUNDS.every(s => ['needed', 'proposed', 'yay', 'nay'].includes(s.status) && (s.status === 'needed' ? !s.source : ['synth', 'cc0'].includes(s.source!))), 'registry rows are well-formed')
   const was = row('land').status
   for (const st of ['proposed', 'nay'] as const) { row('land').status = st; voices = 0; sfx.play('land'); ok(voices === 0 && made === 0, `${st} is silent (and makes no context)`) }
   row('land').status = 'yay'; voices = 0; sfx.play('land'); ok(voices > 0, 'yay plays')
@@ -62,7 +62,7 @@ const run = async () => {
   const fs = await import('fs'), recs = sfx.SOUNDS.filter(s => s.id.startsWith('rec-'))
   ok(recs.length >= 1 && recs.every(r => r.status !== 'yay' && r.source === 'cc0' && r.licence && r.files && r.files.length >= 4), 'rec-* candidate rows: never yay (a winner merges into the game id), cc0, licence, files')
   ok(recs.every(r => [...r.files!, ...(r.layer?.files ?? [])].every(f => f.startsWith('/sfx/') && fs.existsSync('public' + f))), 'every rec file exists under public/sfx')
-  ok(sfx.SOUNDS.every(s => sfx.busOf(s) === (s.area === 'ui' ? 'ui' : s.area === 'ambience' ? 'ambience' : 'sfx')), 'bus defaults: ui rows ui, ambience rows ambience, rest sfx')
+  ok(sfx.SOUNDS.every(s => sfx.busOf(s) === (s.area === 'ui' ? 'ui' : s.area === 'ambience' ? 'ambience' : s.area === 'music' ? 'music' : 'sfx')), 'bus defaults: ui rows ui, ambience rows ambience, rest sfx')
   // file rows: gate unchanged; first play kicks a load (silent), then plays the sample; variant never repeats
   const rec = row('rec-land'); const files = rec.files!
   for (const st of ['proposed', 'nay'] as const) { rec.status = st; voices = 0; fetched.length = 0; sfx.play('rec-land'); ok(voices === 0 && fetched.length === 0, `file row ${st} is silent and fetches nothing`) }
@@ -93,7 +93,7 @@ const run = async () => {
   ok(made === 1, `still ONE AudioContext after buses/reverb/panner (made ${made})`)
   row('land').status = was
   // per-sound level (11-19, Alex: movement too loud): every footstep/movement row carries vol 0.5
-  ok(sfx.SOUNDS.filter(s => s.area === 'footsteps' || s.area === 'movement').every(s => s.vol === 0.5), 'movement sounds at half level')
+  ok(sfx.SOUNDS.filter(s => (s.area === 'footsteps' || s.area === 'movement') && s.status !== 'needed').every(s => s.vol === 0.5), 'movement sounds at half level')
   // ── M36 batch 3: ambience ──
   { const amb = await import('./ambience'); const ids = amb.AMBIENCE_BEDS
     const ambRows = sfx.SOUNDS.filter(s => s.id.startsWith('amb-'))

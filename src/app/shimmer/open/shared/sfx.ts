@@ -3,19 +3,37 @@
 // silent in play; Alex votes on /shimmer/dev/sounds (which POSTs /shimmer/save-sound-vote), and the vote is live at the next deploy.
 // The synth recipes live here, in code, modelled on gun-sound.ts and played through ITS context and master bus (one AudioContext).
 // Sounds are build/feel, not canon.
+//
+// ── STATUS (M298 audio inventory, 11-29) ── needed (an event that should sound; id + area + desc, NO source yet) -> proposed (a
+// candidate exists, unvoted) -> yay | nay. play() sounds ONLY yay, so a `needed` row is silent and costs nothing. The owner page
+// /shimmer/dev/sounds counts needed / proposed / yay / nay per area. music + ambience rows carry `place` (garden, wilds-<biome>,
+// settlements, nyx, crucible, menus); `mood` stays blank until Alex/Magii write the music direction (nothing invented).
+//
+// ── CHEAP-AUDIO RULES (M298 s1, the SPEC for slice 2; NOT all implemented yet. Sources: synth + CC0/CC-BY, commercial-safe only) ──
+//  1. VOICE CAP 16-24 live voices at once. Over the cap, steal the quietest/oldest by priority (UI + own-gun > own-step > remote).
+//  2. REMOTE PLAYERS (footsteps, guns, casts) go through one PannerNode, attenuated by distance and CULLED (no node made) past
+//     ~28 m (station-sound HEAR_M is the same idea); never more than 2-3 remote voices per remote player per second.
+//  3. BUFFERS DECODED ONCE: decodeAudioData per url once (samples map), shared by every voice; short SFX only. Lazy: a sound's
+//     files load on its first request (or when its area loads), never the whole registry at boot.
+//  4. MUSIC IS STREAMED, NEVER DECODED: an <audio> media element -> createMediaElementSource on the `music` bus; opus/ogg ~96 kbps;
+//     one track at a time (a whole decoded track is ~30 MB of RAM). Lazy per area: fetch only the area you are in (+ the next).
+//  5. CROSSFADE 3-5 s at area borders and day/night flips (day/night from the existing day-cycle clock); the combat layer fades
+//     in/out over the area music; music RESTS 1-3 min between plays while the ambience bed keeps going.
+//  6. AMBIENCE beds are always on per area (code-made or one looped stream); one bed + the water layer at a time, crossfaded.
+//  7. No new AudioContext: everything goes through gun-sound's context + masterBus, buses sfx / ui / ambience / music (above).
 
 import registry from './sounds.json'
 import { audio, masterBus, noise } from './gun-sound'
 
-export type SoundStatus = 'proposed' | 'yay' | 'nay'
+export type SoundStatus = 'needed' | 'proposed' | 'yay' | 'nay'
 export type BusName = 'sfx' | 'ui' | 'ambience' | 'music'
 export type AreaName = 'open' | 'glade' | 'town' | 'indoor'
 export interface SoundLayer { files: string[]; chance: number; vol?: number }
-export interface SoundRow { id: string; area: string; status: SoundStatus; note: string; desc?: string; source: 'synth' | 'cc0'; licence?: string; bus?: BusName; files?: string[]; layer?: SoundLayer; /** this sound's own level, 0..1 (default 1): Alex 11-19 'the player sounds come off too loud' -> movement 0.5 */ vol?: number }
+export interface SoundRow { id: string; area: string; status: SoundStatus; note: string; desc?: string; /** absent on a `needed` row (nothing sourced yet) */ source?: 'synth' | 'cc0'; /** music + ambience slots: where it plays (garden, wilds-woods, settlements, nyx, crucible, menus...) */ place?: string; /** optional one-line mood, ONLY when canon states one (M298: none invented) */ mood?: string; licence?: string; bus?: BusName; files?: string[]; layer?: SoundLayer; /** this sound's own level, 0..1 (default 1): Alex 11-19 'the player sounds come off too loud' -> movement 0.5 */ vol?: number }
 export const SOUNDS = registry as unknown as SoundRow[]
 export const statusOf = (id: string): SoundStatus | null => SOUNDS.find(s => s.id === id)?.status ?? null
 export const BUSES: BusName[] = ['sfx', 'ui', 'ambience', 'music']
-export const busOf = (r: SoundRow): BusName => r.bus ?? (r.area === 'ui' ? 'ui' : 'sfx')
+export const busOf = (r: SoundRow): BusName => r.bus ?? (r.area === 'ui' ? 'ui' : r.area === 'music' ? 'music' : r.area === 'ambience' ? 'ambience' : 'sfx')
 
 export interface V3 { x: number; y: number; z: number }
 export interface PlayOpts { vol?: number; pitch?: number; at?: V3 }

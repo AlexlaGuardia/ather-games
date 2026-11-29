@@ -1,0 +1,40 @@
+// Run: npx tsx src/app/shimmer/open/shared/sounds-inventory.test.ts
+// BETA M298: sounds.json is a valid registry with the 'needed' (audio inventory) status: schema, no duplicate ids, every needed row has
+// area + description + NO source, music/ambience slots carry a place and no invented mood, and the spec block sits next to sfx.ts.
+import { readFileSync } from 'fs'
+import { join } from 'path'
+const dir = join(process.cwd(), 'src/app/shimmer/open/shared')
+const rows = JSON.parse(readFileSync(join(dir, 'sounds.json'), 'utf-8')) as Record<string, unknown>[]
+let pass = 0; const fails: string[] = []
+const ok = (c: boolean, m: string) => { if (c) pass++; else fails.push(m) }
+const STATUSES = ['needed', 'proposed', 'yay', 'nay']
+ok(Array.isArray(rows) && rows.length > 0, 'sounds.json is a non-empty array')
+const ids = rows.map(r => r.id as string)
+ok(ids.every(i => typeof i === 'string' && /^[a-z0-9][a-z0-9-]*$/.test(i)), 'every id is a lowercase-dash string')
+const dup = ids.filter((i, k) => ids.indexOf(i) !== k); ok(dup.length === 0, 'no duplicate ids: ' + dup.slice(0, 5))
+ok(rows.every(r => STATUSES.includes(r.status as string) && typeof r.area === 'string' && r.area && typeof r.note === 'string'), 'every row: known status, area, note')
+const needed = rows.filter(r => r.status === 'needed')
+ok(needed.length >= 300, `the inventory is walked: ${needed.length} needed rows`)
+ok(needed.every(r => typeof r.desc === 'string' && (r.desc as string).trim().length > 3), 'every needed row has a description')
+ok(needed.every(r => !r.source && !r.files && !r.licence), 'a needed row has no source, files or licence')
+ok(rows.filter(r => r.status !== 'needed').every(r => ['synth', 'cc0'].includes(r.source as string)), 'every other row keeps its source')
+// the areas Alex asked for are all covered
+const areas = new Set(needed.map(r => r.area as string))
+for (const a of ['movement', 'guns', 'moves-tactical', 'moves-ultimate', 'spirits', 'combat', 'ui', 'multiplayer', 'stations', 'music', 'ambience']) ok(areas.has(a), 'needed covers area ' + a)
+// music + ambience slots: a place each; the mood stays blank (canon states none; Alex/Magii write the direction)
+const slots = needed.filter(r => r.area === 'music' || r.area === 'ambience')
+ok(slots.length > 0 && slots.every(r => typeof r.place === 'string' && r.place), 'music + ambience slots carry a place')
+ok(slots.every(r => !r.mood), 'no invented mood on a music/ambience slot')
+for (const p of ['garden', 'wilds-water', 'wilds-shore', 'wilds-meadow', 'wilds-woods', 'wilds-rock', 'settlements', 'nyx', 'crucible']) {
+  for (const k of ['day', 'night', 'combat']) ok(ids.includes(`music-${p}-${k}`), `music-${p}-${k}`)
+  ok(ids.includes(`ambience-${p}-bed`), `amb-${p}-bed`)
+}
+ok(ids.includes('music-menus'), 'music-menus')
+// every species and every gun
+for (const sp of ['vulnyx', 'manalotl', 'dewbear', 'shellmere', 'athowl', 'croakling', 'luminara', 'lepara', 'hovari', 'noctyx']) for (const e of ['call', 'step', 'attack', 'hurt', 'evolve']) ok(ids.includes(`spirit-${sp}-${e}`), `spirit-${sp}-${e}`)
+for (const g of ['repeater', 'spitter', 'lance', 'twins', 'backbone', 'roar', 'charred-rifle', 'grinder']) for (const e of ['fire', 'reload', 'empty']) ok(ids.includes(`gun-${g}-${e}`), `gun-${g}-${e}`)
+// the cheap-audio rules sit next to sfx.ts as the spec for slice 2
+const sfx = readFileSync(join(dir, 'sfx.ts'), 'utf-8')
+for (const w of ['CHEAP-AUDIO RULES', 'VOICE CAP 16-24', 'REMOTE PLAYERS', 'BUFFERS DECODED ONCE', 'MUSIC IS STREAMED', 'CROSSFADE 3-5 s']) ok(sfx.includes(w), 'sfx.ts spec has: ' + w)
+console.log(`sounds inventory: ${pass} pass, ${fails.length} fail`); for (const f of fails) console.log('  FAIL ' + f)
+process.exit(fails.length ? 1 : 0)
