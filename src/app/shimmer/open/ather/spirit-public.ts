@@ -15,6 +15,7 @@ export const PUBLIC_FORMS: ReadonlySet<string> = new Set([
   'lepaura', 'leparc', 'lepore', 'lepnix',         // M202 the Lepara line (Alex YAY 11-28, build 93368085)
   'luminel', 'luminarc', 'luminore', 'luminix',   // M202 the Luminara line (hub YAY 11-28 AFK, Alex delegated)
   'noctara', 'noctarc', 'noctore', 'noctix',     // M255 follow-up: the Noctyx line (Alex 11-28 "Make them public")
+  'lumebear',                                     // M244 follow-up: Lumebear's second form alone (Alex 11-28 "Yes, public"; other bears stay owner preview)
 ])
 
 /** her second form's look for this keeper: every keeper sees a PUBLIC form, only the owner sees the rest; null = draw her base */

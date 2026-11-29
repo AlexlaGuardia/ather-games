@@ -45,6 +45,11 @@ const SETS: Record<string, Sub[]> = {
     { leg: 'B', sp: 'fox', el: 'mana', meals: [...rep('mana', 4), ...rep('earth', 3)], id: 'pub-b', x: -124, z: 102.5 },
     { leg: 'C', sp: 'water-bear', el: 'water', meals: rep('water', 8), id: 'pub-c', x: -136, z: 102.5 },
   ],
+  // lumebear2 (M244 follow-up, Alex 11-28 'Yes, public'): a player's Lumebear at her SECOND stage (bloomed Mana, 2 meals: keys NOT met,
+  //  she stays Lumebear) draws lumebear-rigged.glb, not the base dewbear. FAIL before = lumebear not in PUBLIC_FORMS (only dewbear drawn).
+  lumebear2: [
+    { leg: 'L', sp: 'water-bear', el: 'mana', meals: rep('mana', 2), id: 'pub-l', x: -130, z: 102.5, glb: 'lumebear' },
+  ],
   new1: [
     { leg: 'N1', sp: 'bat', el: 'earth', meals: rep('earth', 8), id: 'pub-n1', x: -130, z: 102.5, want: 'champion', glb: 'petrakor' },
     { leg: 'N2', sp: 'water-bear', el: 'mana', meals: rep('mana', 8), id: 'pub-n2', x: -124, z: 102.5, want: 'enigma', glb: 'lumun' },
@@ -123,7 +128,7 @@ try {
     return false
   }
   const u0 = await urls()
-  const AW_RE = new RegExp(['arcvik', ...SUBS.flatMap(s => s.glb ? [s.glb] : [])].join('|'))
+  const AW_RE = new RegExp(['arcvik', ...SUBS.flatMap(s => s.glb && s.glb !== 'lumebear' ? [s.glb] : [])].join('|'))
   ok(!u0.some(u => AW_RE.test(u) || HELD_GLB.test(u)), `0 nobody is awakened on load (${u0.join()})`)
   ok(!!(await p.evaluate(() => !!document.querySelector('[data-awaken-dev]'))) === false, '0 no owner dev block anywhere')
   for (const s of SUBS) {
