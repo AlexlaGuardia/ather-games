@@ -2,6 +2,8 @@
 // yield beside the node (bag empty, XP now); at 3 m nothing comes; a reload keeps it; travel away and back keeps it; the node's
 // reset passes and it lies there still; walked over, the bag holds exactly the roll and the ground is bare; a reload does not
 // bring it back. Full bag: it stays, says so once, and comes when there is room. 90 s: gone (M287).
+// M286 s1 chore: m287-drops-check does NOT cover these asserts (node drop placement, 2 m reach, XP at the finish, reload / travel keep,
+// full-bag word, exact pick-up), so this check stays, with the loot's age HELD under 20 s by the page (see the clock below).
 //   npx tsx scripts/m141-loot-check.mts [--url https://ather.games] [--out dir]
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'fs'
@@ -20,6 +22,15 @@ const p = await br.newPage(); await p.setViewport({ width: 390, height: 844, isM
 const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
 await p.evaluateOnNewDocument(() => {
   const real = Date.now.bind(Date), skip = Number(sessionStorage.getItem('skip') ?? 0); (window as any).__skip = skip; Date.now = () => real() + (window as any).__skip
+  // M287 (drops live 90 s): this flow spends minutes between a drop and its pick-up (travels, reloads), so the page HOLDS the loot's age
+  // under 20 s: once a second, game time is wound back to the newest drop + 20 s (never before any drop: no negative age) and the skip
+  // persists across reloads. The 90 s life itself is m287-drops-check's; the last two steps here turn the hold off (__hold = false).
+  ;(window as any).__hold = sessionStorage.getItem('hold') !== '0'
+  setInterval(() => {
+    const w = window as any; if (!w.__hold) return
+    const ds = (JSON.parse(localStorage.getItem('open.loot.v1') ?? 'null')?.drops ?? []) as { at: number }[]; if (!ds.length) return
+    const over = Date.now() - (Math.max(...ds.map(d => d.at)) + 20000); if (over > 0) { w.__skip -= over; sessionStorage.setItem('skip', String(w.__skip)) }
+  }, 1000)
   if (!sessionStorage.getItem('m141')) {
     sessionStorage.setItem('m141', '1')
     localStorage.setItem('ather:shimmer:birthRune', 'star')
@@ -100,8 +111,11 @@ try {
   ok((await lootOf(p)).length === 0 && same(await bag(), want), `walked over: the bag holds exactly the rolls ${JSON.stringify(await bag())} want ${JSON.stringify(want)}`); await shot('3-taken')
   await load(); ok((((await ls('open.loot.v1'))?.drops ?? []) as unknown[]).length === 0 && same(await bag(), want), 'a reload brings nothing back')
   // 30 minutes: gone
+  // the hold kept game time near the drops, so the Goldwood's cycle has not passed in game time: step past its reset
+  await p.evaluate(() => { const w = window as any, g = JSON.parse(localStorage.getItem('open.gather.v1') ?? '{}') as Record<string, { until?: number }>
+    const u = Math.max(0, ...Object.values(g).map(r => r.until ?? 0)), over = u - Date.now() + 2000; if (over > 0) { w.__skip += over; sessionStorage.setItem('skip', String(w.__skip)) } })
   ok(await travel(gold.x + 6, gold.z), 'once more'); const rec = await finish(spots[0]); ok(!!rec && (await lootOf(p)).length > 0, 'the next cycle drops its own')
-  await p.evaluate(() => { (window as any).__skip += 60000 }); await frame(); ok((await lootOf(p)).length > 0, '60 s: still there')
+  await p.evaluate(() => { const w = window as any; w.__hold = false; sessionStorage.setItem('hold', '0'); w.__skip += 60000 }); await frame(); ok((await lootOf(p)).length > 0, '60 s: still there')
   await p.evaluate(() => { (window as any).__skip += 31000 }); await frame(); ok((await lootOf(p)).length === 0 && same(await bag(), want), '91 s: gone, the bag untouched (M287)')
   ok(errs.length === 0, `0 page errors ${errs.join(' | ')}`)
 } catch (e) { ok(false, 'threw: ' + String(e).slice(0, 300)) } finally { await br.close() }
