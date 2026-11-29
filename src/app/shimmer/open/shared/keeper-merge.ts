@@ -84,6 +84,7 @@ export function mergeKeeper(k: KeeperBody): KeeperBody {
 /** free the merged geometries (each figure owns its own; the materials are shared caches) */
 export function disposeMergedKeeper(group: THREE.Object3D) {
   group.traverse(o => { if (o.userData.merged) (o as THREE.Mesh).geometry.dispose() })
+  ;(group.userData.skeleton as THREE.Skeleton | undefined)?.dispose()   // M299 s2: a skinned one (figure-skin skinMergedKeeper)
 }
 
 /** meshes (draw calls) in a figure */

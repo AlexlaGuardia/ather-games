@@ -11,14 +11,16 @@ import { folkRamp, type FolkAction } from './folk-model'
 import type { FriendId } from './friend-figure'
 import { buildKeeper, poseKeeper } from './keeper-figure'
 import { FRIEND_LOOKS, friendProportions, friendRecord } from './friend-looks'
-import { mergeKeeper, disposeMergedKeeper } from './keeper-merge'
+import { mergeKeeper, disposeMergedKeeper, KEEPER_MOVERS } from './keeper-merge'
+import { skinMergedKeeper } from './figure-skin'   // BETA M299 s2
 
 let mats: { toon: THREE.MeshToonMaterial; flat: THREE.MeshBasicMaterial } | null = null
 export const figureMats = () => (mats ??= { toon: new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: folkRamp() }), flat: new THREE.MeshBasicMaterial({ vertexColors: true }) })
 
 export function FriendModel({ who, action = 'idle', seed = 0, speed = 1 }: { who: FriendId; action?: FolkAction; seed?: number; speed?: number }) {
-  // M154 follow-up: merged after sizing (keeper-merge.ts): ~14 draws a friend instead of 75-150
-  const body = useMemo(() => mergeKeeper(buildKeeper(FRIEND_LOOKS[who].look, friendProportions(who), FRIEND_LOOKS[who].dress)), [who])
+  // M154 follow-up: merged after sizing (keeper-merge.ts): ~14 draws a friend instead of 75-150; M299 s2: then skinned onto the
+  // root + movers (figure-skin.ts), one draw per material (~3), poseKeeper untouched
+  const body = useMemo(() => { const k = mergeKeeper(buildKeeper(FRIEND_LOOKS[who].look, friendProportions(who), FRIEND_LOOKS[who].dress)); skinMergedKeeper(k.group, KEEPER_MOVERS); return k }, [who])
   const t = useRef(seed * 1.3)
   useEffect(() => {
     // read-only probe (scripts/m154-friend-keeper-check.mts): the look record each friend on screen was built from
