@@ -343,6 +343,7 @@ Steps (one worker each, in order; each keeps `beta-m7-saves` green):
 ## Night shift queue 11-29 (hub 22:2x, Alex to bed; lanes take the top unstruck line; looks ship + a before/after sheet in Alex's queue, any veto reverts; 3 lanes max, box memory)
 1. assets-lepnix-bodies (in flight, ba0f7e12 built) -> prod check -> Lepnix art-vs-prod sheet to Alex's queue (stays owner until he passes it, with Tidari)
 2. PROP-STRIP PASS (Inbox 11-28 22:07): every awakened model loses baked ground props (splash rings, water crowns, cloud puffs, ledges, drips/puddles); keep body + attached aura. TWO model lanes (sprites + assets), split by line so files never overlap, one line per agent: per line = audit which forms carry a prop, strip, re-rig if needed, m244-awakened-check + m224-gallery-check on prod (owner + public), before/after sheet. Hover-vs-stand (Tidarok/Tidareth) NOT decided here: leave as is.
+2b. world lane: M257 MP client memory, measure GPU/texture counts over a fight with shared drops, fix a create-without-dispose if found (world-M257)
 3. play lane: prod check suite rotation (WORK chore 1); stale check -> fix the check, real regression -> blocked + Alex.
 4. WAITS FOR ALEX (do not build): course editor direction (Inbox 11-29 19:29), Vulnara notes, gun bench picks, Twins 6% rule, Tidari/Lepnix public.
 
