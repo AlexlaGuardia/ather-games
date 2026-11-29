@@ -37,7 +37,9 @@ const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: pro
 const a0 = upsertGoogleAccount('dummy-m238-dummy_m238_a', null, null)
 if (!a0.username) { const c = claimUsername(a0.user_id, 'dummy_m238_a'); if (!c.ok) throw new Error(`claim: ${JSON.stringify(c)}`) }
 const KA = { id: a0.user_id, name: 'dummy_m238_a' }
-const wipe = () => { accountsDb().prepare('DELETE FROM fair_clash WHERE user_id = ?').run(KA.id) }
+// her CLOUD save too: a signed-in keeper loads her account save over the seeded localStorage, so a save left by an earlier run
+// (its fav.day = THAT run's day - 14) came back and read twist 3 days later (11-29: saves.open fav.day 467643 vs today 467692)
+const wipe = () => { const db = accountsDb(); db.prepare('DELETE FROM fair_clash WHERE user_id = ?').run(KA.id); db.prepare('DELETE FROM saves WHERE user_id = ?').run(KA.id) }
 
 async function talkPhase(p: Page, desk: boolean, out: string, errs: string[]) {
   const shot = async (n: string) => { try { await p.screenshot({ path: `${out}/${n}.png` }) } catch { /* slow frame */ } }
@@ -175,8 +177,12 @@ async function clashPhase(p: Page, out: string, errs: string[]) {
   try { await dismissStartCard(p) } catch { for (let i = 0; i < 3; i++) { await p.keyboard.press('Escape'); await sleep(600) }; await dismissStartCard(p).catch(() => {}) }
   const A = (fn: string, ...a: unknown[]) => p.evaluate((f: string, x: unknown[]) => (window as any).__ather?.[f]?.(...x), fn, a)
   const d = fairDoor(t), yaw = Math.atan2(-(t.x - d.x), -(t.z - d.z)), back = { x: t.x + Math.sin(t.yaw) * 40, z: t.z + Math.cos(t.yaw) * 40 }
+  const optionsUp = () => p.evaluate(() => /Your world saves itself as you play/.test(document.body.innerText))
   const openTent = async () => {
     await p.keyboard.press('Escape'); await sleep(500)
+    // Esc with nothing open and the mouse free (always on a phone) OPENS Options (open/options.tsx useOptionsKeys): shut it,
+    // or the sign-up clicks below land on the Options card (11-29 390: x-vx-a-no-ring.png = Options over the Fair)
+    for (let i = 0; i < 3 && (await optionsUp()); i++) { await p.keyboard.press('Escape'); await sleep(500) }
     if ((await A('zone')) !== 'wilds') {
       for (let i = 0; i < 6 && !(await A('wmGoto', back.x, back.z)); i++) await sleep(2000)
       for (let k = 0; k < 40 && (await A('zone')) !== 'wilds'; k++) await sleep(1000)
@@ -192,6 +198,7 @@ async function clashPhase(p: Page, out: string, errs: string[]) {
   }
   const run = async (sid: string) => {
     await openTent()
+    if (await optionsUp()) throw new Error('Options still open over the sign-up')
     const s = await p.$(`[data-signup-spirit="${sid}"]`); if (!s) return null
     await s.click(); await sleep(300); await (await p.$('[data-signup-enter] button'))!.click()
     try { await p.waitForSelector('[data-clash-ring="ring"]', { timeout: 60000 }) }
