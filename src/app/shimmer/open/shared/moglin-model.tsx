@@ -120,7 +120,8 @@ export function MoglinModel({ action = 'idle', garb = 'none', tone = FUR_TONES[0
     r.add(...meshes)
     return () => { r.remove(...meshes); skel.dispose() }
   }, [f, m])
-  const part = (n: MoglinJoint, kids?: React.ReactNode) => <group key={n} ref={o => { j.current[n] = o }} position={f.joints[n].at}>{kids}</group>
+  // named `moglin-<joint>` so a check can read the joint dials off the live scene (M303 s1)
+  const part = (n: MoglinJoint, kids?: React.ReactNode) => <group key={n} name={`moglin-${n}`} ref={o => { j.current[n] = o }} position={f.joints[n].at}>{kids}</group>
   const wood = <meshStandardMaterial color="#6b4a2e" roughness={0.9} />
   return (
     <group ref={face.turn} userData={look ? { moglinLook: look } : undefined}>

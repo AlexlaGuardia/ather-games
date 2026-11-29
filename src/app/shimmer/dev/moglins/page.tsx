@@ -7,7 +7,7 @@
  * coat, a pose, a view (close-up / play distance / orbit). The DIALS (open/shared/moglin-dials.ts) tune that one body for every
  * Moglin at once; they apply live here, and Save (owner) writes moglin-dials.json through /shimmer/save-moglin-dials, which the
  * game reads at the next deploy. The old plush / chibi pair is gone: both had been this same body since M299 s4.
- * window.__moglinBench: { dials(), set(partial), calls(), saved() } for the checks.
+ * window.__moglinBench: { dials(), set(partial), calls(), saved(), joint(name), tris() } for the checks.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Canvas, useThree } from '@react-three/fiber'
@@ -35,8 +35,11 @@ function ViewCam({ view }: { view: View }) {
   return null
 }
 function Probe({ api }: { api: { dials: () => MoglinDials; set: (p: Partial<MoglinDials>) => void; saved: () => MoglinDials | null } }) {
-  const gl = useThree(s => s.gl)
-  useEffect(() => { (window as unknown as { __moglinBench?: unknown }).__moglinBench = { ...api, calls: () => gl.info.render.calls } }, [gl, api])
+  const gl = useThree(s => s.gl), scene = useThree(s => s.scene)
+  useEffect(() => { (window as unknown as { __moglinBench?: unknown }).__moglinBench = { ...api, calls: () => gl.info.render.calls,
+    /** a live joint: [scale x, scale y, turn z, lift y] (MoglinModel names them moglin-<joint>) */
+    joint: (n: string) => { const o = scene.getObjectByName(`moglin-${n}`); return o ? [o.scale.x, o.scale.y, o.rotation.z, o.position.y] : null },
+    tris: () => gl.info.render.triangles } }, [gl, scene, api])
   return null
 }
 
