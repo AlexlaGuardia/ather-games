@@ -34,6 +34,7 @@ import type { AlcStation } from './alchemy-set'
 import { useParty, storedParty } from '@/lib/party'
 import { selfPlayerId } from '../../play3d/multiplayer'
 import { clusterFrame, relQuarter, type Quarter } from './cluster'
+import { openZoneFor } from './glade-room'   // BETA M275 s1: chord mates see each other in the Glade
 import { clusterParty, CLUSTER_ZONE, toCluster, fromCluster, mergeLanding } from './cluster-room'   // BETA M262 s2: one room per cluster
 import { guestLanding, freeLanding, quarterLanding, type Seat, type Spot } from './green-landing'   // M208 s2: four landing spots on the Green
 import { setLobbyZone, setVisitHandler, hostHome } from '../shared/play-together'
@@ -72,7 +73,7 @@ import { ClusterScene } from './cluster-scene'
 import { cycleLook, LookChip } from './ground-look'
 import { GroundCover, coverFromUrl, COVER_DEFAULT } from './ground-cover'
 import { coverClear } from './cover-clear'
-import { useOpenMultiplayer, RemoteKeepers, OPEN_WILDS, openNet, type OpenRoom } from '../shared/open-mp'
+import { useOpenMultiplayer, RemoteKeepers, openNet, type OpenRoom } from '../shared/open-mp'
 import { pickState, encodeState } from '../shared/mp-state'   // BETA M248: others see me jump
 import { lastPunchAt } from '../shared/boop'
 import { OpenSocial } from '../shared/play-together'
@@ -1047,9 +1048,10 @@ function AtherSliceGame() {
   const hostingPlot = !!plotMp && !visitNow && !clusterRoom
   // M248: the REAL feet height + a state code (mpBody, set in onTick); before the first tick, the ground as before
   const mpBody = useRef<{ y: number; s: number } | null>(null), mpLand = useRef({ air: false, at: -1e9, punch: -1e9 })
-  const mp = useOpenMultiplayer(zone.kind === 'wilds' ? OPEN_WILDS : plotMp, () => { const p0 = poseRef.current, b = mpBody.current, y = b && Number.isFinite(b.y) ? b.y : ground(p0.x, p0.z), q = myQRef.current, p = clusterRoomRef.current && q ? toCluster(p0, q) : p0; return { x: p.x, y: Number.isFinite(y) ? y : 0, z: p.z, yaw: p.yaw, ...(b ? { s: b.s } : {}) } },   // M262 s2: a cluster room hears the cluster's frame
+  const mpZone = openZoneFor(zone.kind, party, plotMp)   // BETA M275 s1: + the chord's Glade room (glade-room.ts)
+  const mp = useOpenMultiplayer(mpZone, () => { const p0 = poseRef.current, b = mpBody.current, y = b && Number.isFinite(b.y) ? b.y : ground(p0.x, p0.z), q = myQRef.current, p = clusterRoomRef.current && q ? toCluster(p0, q) : p0; return { x: p.x, y: Number.isFinite(y) ? y : 0, z: p.z, yaw: p.yaw, ...(b ? { s: b.s } : {}) } },   // M262 s2: a cluster room hears the cluster's frame
     () => (stanceRef.current.kind === 'weapon' ? heldRef.current : null), clusterRoom)   // M27 slice 4: the party sees my gun
-  useShareTrio(mp, zone.kind === 'wilds' || !!plotMp)   // M259 s1: say what walks with me, hear theirs
+  useShareTrio(mp, !!mpZone)   // M259 s1: say what walks with me, hear theirs (M275 s1: in the chord's Glade too)
   useHearHelpers(mp, zone.kind === 'wilds')   // M273 s1: the others' Mana'mals on cue
   const heightRef = useRef(ground); heightRef.current = ground
   const visitRev = useMemo(() => ({ works, owned: garden.owned }), [works, garden.owned])   // stable until the plot changes
@@ -2149,8 +2151,8 @@ function AtherSliceGame() {
         {zone.kind === 'plot' && <ClusterScene frame={cl.frame} />}
         {zone.kind === 'glade' && <><PlotScene owned={GLADE_OWNED} pages={0} linked lift={gladeMeshLift} gate={false} /><ClusterScene frame={gladeFrame(gladeLayer)} lift={gladeMeshLift} /><GladeCluster ground={ground} blocked={momoBlocked} marker={gregMark} /><GladeWater layer={gladeLayer} /><ZonePartsView parts={gladeParts} /><SceneryView items={gladeDecor} /></>}   {/* M67 s1a */}
         {zone.kind === 'glade' && <><GladeNodesView nodes={gladeOwnNodes} focus={poseRef} /><ForestryFX ww={gladeOwnNodes} aim={aimRef} fx={fxRef} ground={ground} /><ChannelFocus focus={focusRef} /><GatherTether ref={tetherRef} /><ProspectingFX ww={gladeOwnNodes} aim={cAimRef} fx={cFxRef} ground={ground} mineable={c => mineCheck(c.kind, c.id).ok} /><GroundLoot place="glade" keeper={lootKeeper} ground={ground} can={lootCan} /><ManamalHelper place="glade" keeper={lootKeeper} ground={ground} blocked={helperGladeBlocked} wall={helperGladeWall} /></>}   {/* M153 s1b */}
-        {(zone.kind === 'wilds' || plotMp) && <RemoteKeepers peers={mp.peers} me={() => poseRef.current} ground={ground} />}
-        {(zone.kind === 'wilds' || plotMp) && <RemoteSpirits peers={mp.peers} me={() => poseRef.current} ground={ground} />}   {/* M259 s1 */}
+        {!!mpZone && <RemoteKeepers peers={mp.peers} me={() => poseRef.current} ground={ground} />}
+        {!!mpZone && <RemoteSpirits peers={mp.peers} me={() => poseRef.current} ground={ground} />}   {/* M259 s1 */}
         {zone.kind === 'plot' && cover !== 'none' && <GroundCover cover={cover} ground={ground} skip={coverSkip} focus={poseRef} />}
         {zone.kind === 'wilds' && wildsTrees && <ForestryFX ww={wildsTrees} aim={aimRef} fx={fxRef} ground={ground} />}
         {zone.kind === 'wilds' && <><ChannelFocus focus={focusRef} /><GatherTether ref={tetherRef} /></>}
