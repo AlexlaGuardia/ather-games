@@ -150,7 +150,11 @@ try {
   await tap('[data-sculpt-piece="torso"]')
   ok((await st()).view === 'torso', 'leaving Shoes frames the torso again')
   const tv = loc(t0, 1 + 40 * 96 + 8)
-  const [tx, ty] = await screenOf(tv); await click(tx, ty)
+  // 11-29 (world-checks): since the M302 Bake panel the bench is taller; keep the canvas on screen for the torso stroke too
+  await p.evaluate(() => { const w = document.querySelector('.sc-wrap'); if (w) w.scrollTop = 0 }); await sleep(300)
+  const [tx, ty] = await screenOf(tv)
+  ok(!!(await hitAt(tx, ty)), `the torso stroke spot is on the canvas and hits the torso (${tx.toFixed(0)},${ty.toFixed(0)})`)
+  await click(tx, ty)
   await tap('[data-sculpt="save"]'); await sleep(1500)
   // s4: an untouched blob at its default transform IS its base (nothing to save): give scarf + belt a stroke, like a real sculpt
   const frontOf = (a: number[], x: number, y: number): V3 => { let b = 0, bd = Infinity; for (let i = 0; i < a.length; i += 3) { if (a[i + 2] <= 0) continue; const d = Math.hypot(a[i] - x, a[i + 1] - y) - a[i + 2] * 0.01; if (d < bd) { bd = d; b = i } } return [a[b], a[b + 1], a[b + 2]] }
@@ -187,11 +191,21 @@ try {
   ok(!!ft && ft.length === 2 && ft.every(f => f && f.shoe && f.verts.includes(SHOE_TRI_VERTS)), `both feet wear the shoe in place of the foot (${JSON.stringify(ft?.map(f => [f.name, f.shoe, f.verts]))})`)
   await shot('e-owner-wears-all-four')
   for (const clip of ['walk', 'run'] as const) {
-    await p.evaluate((c: string) => (window as unknown as W).__keeperClips!.play(c, 4000), clip)
+    // deterministic (11-29 world-checks): force the clip long enough to outlast the window, WAIT until the doll reports it is
+    // playing it (CLIP_PROBE 'me'), then sample one reading per rendered frame over a capped window (swiftshader frames are slow
+    // and uneven: a fixed 8 x 180 ms sleep could land on the blend-in or on a stalled frame and read 0 motion)
+    await p.evaluate((c: string) => (window as unknown as W).__keeperClips!.play(c, 30000), clip)
+    const playing = await until(() => p.evaluate((c: string) => ((window as unknown as { __keeperClips: { all: () => Record<string, { clip: string }> } }).__keeperClips.all().me?.clip) === c, clip), 15000)
+    ok(playing, `${clip}: the local doll reports it is playing the forced clip`)
     const samples: Feet[] = []
-    for (let i = 0; i < 8; i++) { await sleep(180); const f = await feet(p); if (f) samples.push(f) }
-    const span = (n: number) => { const zs = samples.map(s => s[n].local[2]), ys = samples.map(s => s[n].local[1]); return Math.max(Math.max(...zs) - Math.min(...zs), Math.max(...ys) - Math.min(...ys)) }
-    ok(samples.length >= 6 && span(0) > 0.01 && span(1) > 0.01 && samples.every(s => s[0].shoe && s[1].shoe), `${clip}: both shoes move with the clip (foot-l ${span(0).toFixed(3)}, foot-r ${span(1).toFixed(3)} m)`)
+    const span = (n: number) => { if (!samples.length) return 0; const zs = samples.map(s => s[n].local[2]), ys = samples.map(s => s[n].local[1]); return Math.max(Math.max(...zs) - Math.min(...zs), Math.max(...ys) - Math.min(...ys)) }
+    for (const t1 = Date.now() + 15000; Date.now() < t1;) {
+      const f = await p.evaluate(() => new Promise<Feet | null>(r => requestAnimationFrame(() => r((window as unknown as W).__keeperFeet?.() ?? null))))
+      if (f) samples.push(f)
+      if (samples.length >= 6 && span(0) > 0.01 && span(1) > 0.01) break
+      await sleep(60)
+    }
+    ok(samples.length >= 6 && span(0) > 0.01 && span(1) > 0.01 && samples.every(s => s[0].shoe && s[1].shoe), `${clip}: both shoes move with the clip (foot-l ${span(0).toFixed(3)}, foot-r ${span(1).toFixed(3)} m, ${samples.length} frames)`)
     if (clip === 'walk') await shot('f-owner-walk-shoes')
   }
   await p.close()
