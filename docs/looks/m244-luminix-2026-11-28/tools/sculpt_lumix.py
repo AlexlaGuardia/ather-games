@@ -156,7 +156,7 @@ if FORM == 'lumixok':
         return parts
     S.deco = deco
     WAVE1, WAVE2, WAVE3, FOAM, SPRAY = (44, 140, 168), (78, 178, 198), (128, 210, 220), (236, 252, 252), (210, 246, 250)
-    def aura_parts():
+    def wave_parts():   # PROP-STRIP 11-29 (Alex 11-28: nothing that is not part of her): the wave + foam on the ground are no longer built
         out = []; ph = np.linspace(np.pi - 1.9, np.pi + 1.9, 48); H = .22 + .56 * np.cos((ph - np.pi) / 1.9 * np.pi / 2) ** 2   # the WAVE behind her
         ks = np.array([0, .25, .5, .7, .85, 1.]); kr = np.array([.34, .20, .08, 0, -.10, -.18]); ky = np.array([0, .35, .75, 1., .98, .72])   # its profile: up the back, over the crest, the lip curling at her
         sg = np.linspace(0, 1, 31); pr = np.interp(sg, ks, kr); py = np.interp(sg, ks, ky)
@@ -169,9 +169,10 @@ if FORM == 'lumixok':
         out.append(C.tube(G_[:, -1], .026, .026, FOAM, 6))                                                 # foam along the curling lip
         rng = np.random.default_rng(5)
         for k in range(16): q = G_[rng.integers(4, 44), 0]; out.append(C.blob(S, q * V3(.97, 1, .97) + V3(0, .03, 0), rng.uniform(.035, .06), FOAM, 5, 8, k))   # foam where it breaks on the ground
-        rng = np.random.default_rng(4); cs = [(rng.uniform(-.7, .7), rng.uniform(.10, .95), rng.uniform(-.6, .3)) for _ in range(14)]
+        return on_ground(out)
+    def aura_parts():   # what stays: the spray flying round her (chest)
+        out = []; rng = np.random.default_rng(4); cs = [(rng.uniform(-.7, .7), rng.uniform(.10, .95), rng.uniform(-.6, .3)) for _ in range(14)]
         cs = [c for c in cs if abs(c[0]) > .38 or c[2] < -.42]
-        out = on_ground(out)
         out += drops(cs, rng.uniform(.018, .034, len(cs)), SPRAY)                                          # spray flying round her
         return out
     S.aura_parts = aura_parts
@@ -190,8 +191,7 @@ elif FORM == 'marisse':
     S.deco = deco
     BUBA, BUBA2 = (200, 246, 255), (236, 254, 255)
     def aura_parts():
-        out = []
-        for i, (a, b) in enumerate(((-.52, .20), (-.30, .40))): out += shell_half(V3(a, .002, b), .15, V3(.30, 1, .25 - .3 * i), .5 + i, 41 + i, .95)
+        out = []   # PROP-STRIP 11-29: the two shell halves at her feet are no longer built; her bubbles stay
         rng = np.random.default_rng(6); cs = [(sx * rng.uniform(.40, .62), rng.uniform(.55, 1.10), rng.uniform(-.25, .25)) for sx in (1, -1) for _ in range(5)]
         out += drops(cs, rng.uniform(.016, .036, len(cs)), BUBA)
         out += drops([(c[0] - .008, c[1] + .010, c[2] + .012) for c in cs], [.006] * len(cs), BUBA2)            # each bubble's glint
@@ -222,14 +222,14 @@ elif FORM == 'lumixis':
         parts.append(S.strip(np.array(Q), LINE, .0045, .0035)); return parts
     S.deco = deco
     SPLASH, SPLASH2 = (150, 226, 236), (226, 252, 252)
-    def aura_parts():
+    def splash_parts():   # PROP-STRIP 11-29: the splash kicked up behind her heels (+ its drops) is no longer built: her aura is her lamp only
         out = []; rng = np.random.default_rng(8)
         for k in range(9):                                                                                 # a splash kicked up behind her heels
             a = -1.1 + 2.2 * k / 8; base = V3(.12 * np.sin(a), 0, -.28 + .05 * np.cos(a)); d = nz(V3(.55 * np.sin(a), 1, -.55))
             out.append(C.crystal(base, d, .022, .22 + .10 * (k % 3), SPLASH if k % 2 else SPLASH2, 4, .02, tw=k))
         out = on_ground(out); out += drops([(rng.uniform(-.25, .25), rng.uniform(.25, .45), rng.uniform(-.65, -.40)) for _ in range(6)], rng.uniform(.012, .022, 6), SPLASH2)
         return out
-    S.aura_parts = aura_parts
+    S.aura_parts = lambda: []
     S.AURA_BONE = {SPLASH: 'root', SPLASH2: 'root'}
 
 elif FORM == 'lumixeth':
@@ -265,7 +265,7 @@ def finish(S_, V, F, path, eye):
     gl = np.exp(-np.linalg.norm(VV - S.LAMP_AT, axis=1) ** 2 / .03); CC[:, :3] = np.minimum(255, CC[:, :3] * (1 + .22 * gl[:, None]) + 30 * gl[:, None])
     eV, eF, eC = S.join(eye); lCa = np.c_[lC, np.full(len(lC), 255)]
     S.GROUND_Y = float(VV[:, 1].min())   # her feet's level: the shell lies there (the rig puts it at y = 0)
-    mV, mF, mC = S.join(S.aura_parts())
+    mp = S.aura_parts(); mV, mF, mC = S.join(mp) if mp else (np.zeros((0, 3)), np.zeros((0, 3), int), np.zeros((0, 4)))   # no motif: the aura is her lamp copy only
     aV = np.vstack([lP, mV]); aF = np.vstack([lF, mF + len(lP)]).astype(int); aC = np.vstack([lCa, mC])
     glb(path, dict(body=(VV, FF, np.round(CC), NN), eyes=(eV, eF, eC, normals(eV, eF)), lamp=(lP, lF, lCa, normals(lP, lF)), aura=(aV, aF, np.round(aC), normals(aV, aF))))
     print('body tris', len(FF), 'verts', len(VV), 'eyes tris', len(eF), 'lamp tris', len(lF), 'aura tris', len(aF), 'verts', len(aV))

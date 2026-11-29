@@ -35,3 +35,10 @@ python3 sheet.py <dir>      (line sheet + the 160 px icons + the private vs-lock
 The wave / spray / splash / tendrils are rigid on their bones (no flow, no sway); the shell / wave pops away while she moves (scaled into the
 ground bone); Lumixis's splash reads a little like spiky grass at gallery size; Marisse's "clear lights" are small bright dots (unlit, not
 emissive) on top of the egg's bubbles. Player-facing text: none (gallery rows show canon names only).
+
+## PROP-STRIP 2026-11-29 (Alex 11-28: nothing that is not part of her)
+Lumixok's wave + foam, Marisse's two shell halves and Lumixis's heel splash (+ its drops) were ground props: `sculpt_lumix.py` no longer
+builds them (`wave_parts` / `shell_half` / `splash_parts` kept, unused). Each keeps an aura part = her lamp copy + what is on her: Lumixok's
+spray (chest), Marisse's bubbles (head); Lumixis's aura is her lamp copy only. Lumixeth unchanged. Body / eyes / lamp byte-identical to the
+pre-strip sculpts and rigs; the skeleton is unchanged (the ground bone still folds in walk / run, carrying nothing). Before/after:
+../propstrip-2026-11-29/luminix-before-after.png. Luminore's four needed nothing: M267 s2a/s2b rebuilt them with no shell halves.
