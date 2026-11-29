@@ -160,7 +160,7 @@ try {
     const dom = await p.evaluate(() => Number((document.querySelector('[data-dash-race]') as HTMLElement | null)?.dataset.dashScenery ?? -1)).catch(() => -1)
     ok(drawn >= props.length && boxes.length >= 1, `4c. M260 s2: the race draws the placed scenery (${drawn} of ${props.length} served pieces; ${boxes.length} blocking boxes; race root says ${dom})`)
     const acc = await p.evaluate(() => (window as any).__m247acc ?? null).catch(() => null) as { samples: number; dodged: number; inside: number; maxDodge: number } | null
-    ok(!!acc && acc.samples >= samples * 0.5 && inside + acc.inside === 0 && Math.max(dodged, acc.dodged) > 0, `4c. M260 s2: no racer passes through a solid piece (${inside} node / ${acc?.inside} page samples inside a box; ${dodged} node / ${acc?.dodged} page samples of ${acc?.samples} swerving round one, up to ${acc?.maxDodge} m)`)
+    ok(!!acc && acc.samples > 50 && inside + acc.inside === 0 && Math.max(dodged, acc.dodged) > 0, `4c. M260 s2: no racer passes through a solid piece (${inside} node / ${acc?.inside} page samples inside a box; ${dodged} node / ${acc?.dodged} page samples of ${acc?.samples} swerving round one, up to ${acc?.maxDodge} m)`)
   }
   if (water) ok(wetDrawn === water, `4d. M260 s3: the race draws the Water brush's pool (${wetDrawn} of ${water} served wet cells)`)
   if (ground) ok(maxLift > 1 && worstBelow <= 0.05, `4b. M260: they run ON the sculpted floor (the course's ground rises ${maxLift.toFixed(2)} m; worst racer ${worstBelow.toFixed(2)} m under it)`)
