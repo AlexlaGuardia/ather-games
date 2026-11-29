@@ -118,7 +118,11 @@ function hillAt(mx: number, mz: number, x: number, z: number): number {
 export const SPOT_R = PLOT_R - 8
 /** `spots` (BETA M52, Alex 11-20: "keep the whole green as is with just open spots"): quarters no mate holds yet. Each is
  *  level, mown ground where a garden will land (kind 3), inside the outline, so the Green is whole even alone. */
-export function buildMeadow(gardens: Placed[], mx: number, mz: number, half: number, paths: Path[], spots: Placed[] = []): Meadow {
+/** ★ BETA M272 s1 (Alex 11-29: "i could just place them myself in creative if we can simply clean off the placeholder trees"): the
+ *  generated cone trees between the gardens are OFF, on the home cluster and the Glade alike; Alex hand-places decor in Creative
+ *  (scenery.ts), so nothing generated stands over his pieces. The scatter below is kept for a flip back (true), not drawn. */
+export const MEADOW_TREES = false
+export function buildMeadow(gardens: Placed[], mx: number, mz: number, half: number, paths: Path[], spots: Placed[] = [], withTrees = MEADOW_TREES): Meadow {
   const C = MEADOW_CELL   // HX a whole number of cells, so x0 shares the islands' lattice (multiples of C)
   const HX = Math.ceil((Math.max(...[...gardens, ...spots].map(g => Math.max(Math.abs(g.x - mx), Math.abs(g.z - mz))), half) + MEADOW_R + 10) / C) * C
   const x0 = mx - HX, z0 = mz - HX, n = (2 * HX) / C + 1
@@ -161,7 +165,7 @@ export function buildMeadow(gardens: Placed[], mx: number, mz: number, half: num
   }
   // trees: a scatter on the open meadow, thicker along the ridges; never on a path, the square, or near either
   const trees: Tree[] = []
-  for (let b = 2; b < cn - 2; b += 2) for (let a = 2; a < cn - 2; a += 2) {
+  if (withTrees) for (let b = 2; b < cn - 2; b += 2) for (let a = 2; a < cn - 2; a += 2) {
     const ja = a + Math.floor(hash(a, b) * 2), jb = b + Math.floor(hash(b, a) * 2)
     const k = jb * cn + ja, vk = jb * n + ja
     if (!land[k] || kind[k] !== 0 || dist[vk] < 12) continue

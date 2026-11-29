@@ -16,7 +16,7 @@ import { clearAt, freshSpread, infectedIds } from './spread'
 import { readGarden, gardenText } from './garden-snapshot'
 import { treeFor, prune, forestryLevel, _resetForestry, SAPLING_CHANCE, MAST_CHANCE, PRUNE_RANGE, type Zone } from './forestry'
 import { clusterFrame, clusterGround, mateWalls, mateAt, inMiddle, onPath, onMeadow, D, MIDDLE_HALF, type Quarter } from './cluster'
-import { pathDist, PATH_W, meadowHeightAt } from './meadow'
+import { pathDist, PATH_W, meadowHeightAt, MEADOW_TREES } from './meadow'
 import { makeWorld, stream, tileOf, TILE_M, SEA_FLOOR, type TileIndex } from './wilds-world'
 import { atherPlatePixels, ATHER_HUE, plotPlatePixels, PLOT_MPP } from './plate'
 import { reveal, newFog, isRevealed, REVEAL_R } from './explored'
@@ -534,8 +534,13 @@ for (const [n, p] of [['greg', GREG], ['threshold', THRESHOLD]] as const) {
       n++; if (Math.hypot(h1 - h0, h2 - h0) > 0.6) steep++
     }
     ok(steep / n < 0.03, `meadow: ${(100 * steep / n).toFixed(1)}% of the meadow is steeper than the walker climbs`)
-    ok(m.trees.length > 40 && m.trees.every(t => ff.paths.every(p => pathDist(p, t.x, t.z) > PATH_W)), `meadow: ${m.trees.length} trees, or one stands on a path`)
-    ok(m.trees.every(t => !inMiddle(ff, t.x, t.z)), 'meadow: a tree stands in the square')
+    // M272 s1 (Alex 11-29): no generated trees between the gardens, Alex places decor in Creative. The scatter's own asserts run
+    // only if MEADOW_TREES is flipped back on.
+    ok(MEADOW_TREES || m.trees.length === 0, `M272: the meadow carries ${m.trees.length} generated trees (want 0)`)
+    if (MEADOW_TREES) {
+      ok(m.trees.length > 40 && m.trees.every(t => ff.paths.every(p => pathDist(p, t.x, t.z) > PATH_W)), `meadow: ${m.trees.length} trees, or one stands on a path`)
+      ok(m.trees.every(t => !inMiddle(ff, t.x, t.z)), 'meadow: a tree stands in the square')
+    }
   }
   // the paths: every one leaves its own garden's corner and they all meet in the middle of the square
   {

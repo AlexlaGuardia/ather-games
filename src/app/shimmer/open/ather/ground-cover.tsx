@@ -22,10 +22,13 @@ export type Cover = 'none' | 'tufts' | 'meadow' | 'lush'
 export const COVERS: Cover[] = ['none', 'tufts', 'meadow', 'lush']
 /** ★ Alex 11-15, shown the four: "that looks pretty good" (on the meadow recommendation) → meadow ships by default;
  *  ?cover= stays as a dev override (none / tufts / meadow / lush). */
+/** ★ BETA M272 s1 (Alex 11-29: clean the gardens so he places decor himself in Creative): the generated tufts and flower heads are
+ *  OFF by default; his placed grass and flowers (scenery.ts Plants) are the gardens' cover now. ?cover= still previews the old. */
+export const COVER_DEFAULT: Cover = 'none'
 export function coverFromUrl(): Cover {
-  if (typeof window === 'undefined') return 'meadow'
+  if (typeof window === 'undefined') return COVER_DEFAULT
   const q = new URLSearchParams(location.search).get('cover') as Cover | null
-  return q && COVERS.includes(q) ? q : 'meadow'
+  return q && COVERS.includes(q) ? q : COVER_DEFAULT
 }
 export const COVER_R = 46
 const CELL = 3, MAX = 4200, RELAY = 5

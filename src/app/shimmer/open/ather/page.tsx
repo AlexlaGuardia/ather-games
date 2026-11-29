@@ -70,7 +70,7 @@ import { workPickables, type WorkNear } from './rooms'
 import { callNearest, withLifts } from './lift'
 import { ClusterScene } from './cluster-scene'
 import { cycleLook, LookChip } from './ground-look'
-import { GroundCover, coverFromUrl } from './ground-cover'
+import { GroundCover, coverFromUrl, COVER_DEFAULT } from './ground-cover'
 import { coverClear } from './cover-clear'
 import { useOpenMultiplayer, RemoteKeepers, OPEN_WILDS, openNet, type OpenRoom } from '../shared/open-mp'
 import { pickState, encodeState } from '../shared/mp-state'   // BETA M248: others see me jump
@@ -1022,7 +1022,7 @@ function AtherSliceGame() {
   const wildsDoorsRef = useRef(wildsDoors); wildsDoorsRef.current = wildsDoors
   const world = useMemo(() => zone.kind === 'plot' ? plotWorld : zone.kind === 'glade' ? gladeWorld : ww ? terrainWorld(withZoneParts(withPieces(ww.shape), [...zonePartBoxes(wildsParts), ...wildsSceneryBoxes])) : null, [zone, ww, plotWorld, gladeWorld, wildsParts, wildsSceneryBoxes])   // ww.shape reads the live tiles
   // ground cover preview (ground-cover.tsx, ?cover=): nothing on a path, the gate's pad or at Greg's feet
-  const [cover, setCover] = useState<'none' | 'tufts' | 'meadow' | 'lush'>('meadow')
+  const [cover, setCover] = useState<'none' | 'tufts' | 'meadow' | 'lush'>(COVER_DEFAULT)   // M272 s1: none
   useEffect(() => setCover(coverFromUrl()), [])
   const placedClear = useMemo(() => coverClear(works), [works])   // M23: every placed room / piece / chest / the table clears its floor
   const coverSkip = useCallback((x: number, z: number) => placedClear(x, z) || (cl.frame.linked && onPath(cl.frame, x, z)) || Math.hypot(x - GATE.x, z - GATE.z) < 5 || Math.hypot(x - GREG.x, z - GREG.z) < 2.5 || Math.hypot(x - THRESHOLD.x, z - THRESHOLD.z) < 2, [cl.frame, placedClear])

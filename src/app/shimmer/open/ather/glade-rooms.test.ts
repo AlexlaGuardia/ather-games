@@ -13,6 +13,7 @@ import { gladeHome } from './glade-home'
 import { setGladeBlueprint, yarrowCrate } from './glade-lots'
 import { parseHouse } from './plot-blueprint'
 import { gladeFrame, gladeLayerGround, parseGladeLayer, type GladeLayer } from './glade-layer'
+import { MEADOW_TREES } from './meadow'
 import { FLOOR_UNDER, gladeShapeOf, peopleProblems, placeProblems, walkReach } from './glade-people-check'
 import { FURNITURE } from './furniture'
 import { terrainWorld } from '../terrain-world'
@@ -60,7 +61,7 @@ ok(near(sceneryPlaced([R('carpentry', 0, 0)], pg, slope)[0].low!, 1.6), 'the pli
 ok(sceneryPlaced([R('carpentry', 0, 0)], () => NaN).length === 0, 'off the land it is not drawn')
 
 // ── the valley's trees make way
-{ const f0 = gladeFrame(L([])).meadow!.trees, t = f0[0], f = gladeFrame(L([R('rinnshop', t.x, t.z)])).meadow!.trees; ok(f0.includes(t) && !f.includes(t) && f.length < f0.length && f.length > f0.length - 30, `a generated tree under a room goes (${f0.length} -> ${f.length})`) }
+if (MEADOW_TREES) { const f0 = gladeFrame(L([])).meadow!.trees, t = f0[0], f = gladeFrame(L([R('rinnshop', t.x, t.z)])).meadow!.trees; ok(f0.includes(t) && !f.includes(t) && f.length < f0.length && f.length > f0.length - 30, `a generated tree under a room goes (${f0.length} -> ${f.length})`) }
 
 // ── publish
 ok(problems([]).length === 0, `nothing placed: nothing to refuse (${problems([])})`)

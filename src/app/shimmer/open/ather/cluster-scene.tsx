@@ -8,6 +8,7 @@
 
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { useThree } from '@react-three/fiber'
 import { PlotIsland, PlotGround } from './plot-scene'
 import { MIDDLE_Y, type Frame } from './cluster'
 import { MEADOW_CELL, type Meadow } from './meadow'
@@ -104,6 +105,14 @@ export function ClusterScene({ frame, lift }: { frame: Frame; lift?: Lift | null
   const ground = useGroundMaterial()
   useEffect(() => () => geo?.dispose(), [geo])
   const places = useMemo(() => frame.mates.map(mt => ({ x: mt.x, z: mt.z, rot: mt.rot })), [frame])   // stable, or each render re-bakes
+  // M272 s1 probe (m272-garden-clear-check): the meadow's generated trees in the frame, and the crowns as drawn
+  const scene = useThree(s => s.scene)
+  useEffect(() => {
+    const g = window as unknown as { __garden?: unknown }
+    const p = { meadowTrees: m?.trees.length ?? 0, linked: !!frame.linked, crowns: () => { let n = 0; scene.traverse(o => { if (o.userData?.meadowCrowns) n += (o as THREE.InstancedMesh).count }); return n } }
+    g.__garden = p
+    return () => { if (g.__garden === p) delete g.__garden }
+  }, [m, frame.linked, scene])
   if (!frame.linked || !frame.middle || !m || !geo) return null
   const mid = frame.middle, span = (m.n - 1) * MEADOW_CELL
   return (

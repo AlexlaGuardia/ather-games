@@ -7,6 +7,7 @@ import { setGladePeople, gladePeopleVersion } from './glade-people'
 import { gladePlaces, placeDoor, placeSolids, placeY } from './glade-places'
 import { PAD_FALL, PLACE_SIZE, movedPads, roomPads, inRect, padGround, padLevel, plinthBoxes, rectsOverlap, toRect, fromRect } from './glade-pads'
 import { gladePeople, GLADE_GATE, GLADE_FRAME, GLADE_OWNED, gladeZoneGround } from './glade-cluster'
+import { MEADOW_TREES } from './meadow'
 import { GLADE_ID, GLADE_LOTS, LOT_D, LOT_W, gladeJetty, gladeSpots, lotAt, lotSpots, onLot } from './moonwell-glade'
 import { HOME_R, gladeHome, gladeHomeBoxes, gladeHomeY } from './glade-home'
 import { doorSpot, gladeBlueprint, gladeLotBoxes, lotPad, setGladeBlueprint, yarrowCrate, stationBoxes, STATIONS } from './glade-lots'
@@ -90,7 +91,7 @@ const hs = withPieces({ ...plotShape(GLADE_OWNED, []), ground: hill }, () => nul
 setGladePeople([]); setGladePeople(move('home', -60, 60)); ok(near(gladeHomeY(hill), 2 + 0.19), 'the home too'); setGladePeople([])
 ok(J(gladePlaces()) === code && J(gladeLotBoxes(RELIEF.y)) === codeBoxes && J(gladeHomeBoxes(flat, -999, -999, 999, 999)) === codeHome, 'put back = the code exactly')
 // the valley's trees
-{ const l0: GladeLayer = { edits: null, water: null }, trees = GLADE_FRAME.meadow!.trees, t = trees[100], l1 = { ...l0, props: move('sax', t.x + 2, t.z) }, a = gladeFrame(l0).meadow!.trees, c = gladeFrame(l1).meadow!.trees
+if (MEADOW_TREES) { const l0: GladeLayer = { edits: null, water: null }, trees = GLADE_FRAME.meadow!.trees, t = trees[100], l1 = { ...l0, props: move('sax', t.x + 2, t.z) }, a = gladeFrame(l0).meadow!.trees, c = gladeFrame(l1).meadow!.trees
   ok(a.includes(t) && !c.includes(t) && c.length < a.length && gladeFrame({ ...l0 }).meadow!.trees.length === a.length, `no tree through a moved house, the rest stay (${a.length} -> ${c.length})`) }
 
 // ── refusals, the live layer as ground

@@ -2,6 +2,7 @@
 import * as THREE from 'three'
 import { parseGladeLayer, gladeLayerGround, gladeLift, liftGeometry, gladePonds, gladeFrame, gladeWet, NO_GLADE_LAYER, type GladeLayer } from './glade-layer'
 import { gladeZoneGround, GLADE_FRAME } from './glade-cluster'
+import { MEADOW_TREES } from './meadow'
 import { PLOT_CELL, PLOT_HALF, plotVertexHeight } from './plot'
 import { MOONWELL, shoreRadius } from './moonwell'
 import { POOL_Y, poolEdge, poolSheet } from './moonwell-water'
@@ -100,8 +101,10 @@ ok(gladePonds(NO_GLADE_LAYER).length === 0, 'no layer = no water')
   ok(near(up(1, 1), 2, 1e-3) && near(up(-1, 1), 3, 1e-3), `M157: a quarter-turned island is walked on its own triangles (${up(1, 1).toFixed(2)}, ${up(-1, 1).toFixed(2)})`)
 }
 
-// M160: no generated tree stands in the layer's water
-{
+// M272 s1: the generated meadow trees are off (Alex places decor in Creative): the Glade frame has none, whatever the layer
+ok(!MEADOW_TREES && GLADE_FRAME.meadow!.trees.length === 0 && gladeFrame(NO_GLADE_LAYER).meadow!.trees.length === 0, `M272: the Glade has no generated trees (${GLADE_FRAME.meadow!.trees.length})`)
+// M160: no generated tree stands in the layer's water (only while MEADOW_TREES is on)
+if (MEADOW_TREES) {
   const all = GLADE_FRAME.meadow!.trees, list = (l: GladeLayer) => gladeFrame(l).meadow!.trees
   ok(gladeFrame(NO_GLADE_LAYER) === GLADE_FRAME && gladeFrame({ edits: { [K0]: 50 }, water: null }) === GLADE_FRAME, 'M160: no painted water = the very same frame, the same trees')
   const k = all.findIndex(t => t.x > -120 && t.x < -90 && t.z > 190 && t.z < 215), T = all[k], g = gladeZoneGround(T.x, T.z)
@@ -119,6 +122,8 @@ ok(gladePonds(NO_GLADE_LAYER).length === 0, 'no layer = no water')
   const x0 = Math.floor((T.x - GLADE_TILE_CENTER.x + GLADE_SIZE / 2) / GLADE_CELL) * GLADE_CELL + GLADE_TILE_CENTER.x - GLADE_SIZE / 2, z0 = Math.floor((T.z - GLADE_TILE_CENTER.z + GLADE_SIZE / 2) / GLADE_CELL) * GLADE_CELL + GLADE_TILE_CENTER.z - GLADE_SIZE / 2
   const bank: GladeLayer = { ...wet, edits: { [vk(x0 + 4, z0)]: 30, [vk(x0, z0 + 4)]: 30, [vk(x0 + 4, z0 + 4)]: 30 } }   // the cell keeps one low, wet corner
   ok(gladePonds(bank).some(c => c.j * (GLADE_N - 1) + c.i === cell(T.x, T.z)) && list(bank).includes(T), 'M160: a wet cell whose ground at the tree is over the water keeps the tree')
+}
+{
   // the pool's plane: the sheet's inside and outside, and ground over it
   const w0 = gladeWet(NO_GLADE_LAYER), r = shoreRadius(MOONWELL.x + 1, MOONWELL.z)
   ok(w0(MOONWELL.x, MOONWELL.z) && !w0(MOONWELL.x + r + 6, MOONWELL.z), 'M160: wet in the Moonwell, dry past its shore')
