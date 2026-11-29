@@ -240,7 +240,9 @@ try {
       for (const c of ['idle', 'walk', 'run', 'sit', 'lie']) {
         const s2 = await sample(c, 6, 250), o = s2?.out ?? [{ low: -9, blow: 9 }], lo = Math.min(...o.map(x => x.low)), bhi = Math.max(...o.map(x => x.blow))
         if (look === 'leparceth' && c === 'idle') ok(lo > 0.05 && Math.min(...o.map(x => x.blow)) > 0.05, `#${row.num} idle: HOVERS (art #128: lowest body / aura ${(lo * 1000).toFixed(1)} mm glb off the ground)`)
-        else ok(lo >= -0.003 && bhi < 0.04, `#${row.num} ${c}: nothing under the ground (lowest body / aura ${(lo * 1000).toFixed(1)} mm glb) and her body on it (body lowest at most ${(bhi * 1000).toFixed(1)} mm)`)
+        else if (c === 'walk' || c === 'run') {   // the live Leparc's hops + bounds: airborne between landings, so the body lands at least once in the samples (not on the ground in every one)
+          const bmin = Math.min(...o.map(x => x.blow)); ok(lo >= -0.003 && bmin < 0.04, `#${row.num} ${c}: nothing under the ground (lowest body / aura ${(lo * 1000).toFixed(1)} mm glb) and she lands between hops (body lowest ${(bmin * 1000).toFixed(1)} .. ${(bhi * 1000).toFixed(1)} mm)`)
+        } else ok(lo >= -0.003 && bhi < 0.04, `#${row.num} ${c}: nothing under the ground (lowest body / aura ${(lo * 1000).toFixed(1)} mm glb) and her body on it (body lowest at most ${(bhi * 1000).toFixed(1)} mm)`)
       }
       const s3 = await sample('idle', 8, 400), hy = (s3?.out ?? []).map(o => o.bones.b_head?.[1] ?? 0)   // up in her idle: the head joint well over the live rest head (.48 glb)
       ok(hy.length > 0 && Math.min(...hy) > 0.52, `#${row.num} stands / sits up in her idle (head ${Math.min(...hy).toFixed(3)} .. ${Math.max(...hy).toFixed(3)} glb)`)
