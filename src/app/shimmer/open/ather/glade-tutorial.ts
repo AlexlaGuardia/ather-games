@@ -62,6 +62,10 @@ export interface Tut {
   garden?: 'owed' | 'done'
   /** M72 (BETA M251 s2b): the skip path's tool quests tried (gift-and-try, batch 11-28a § 3). Absent = none tried yet. */
   skip?: Partial<Record<SkipGiver, 'done'>>
+  /** M282 s3 (glade-greg-talk.ts greg.seeds): Greg's seed bag. 'owed' = the grimoire beat ran on into it and no Mana Seed is picked
+   *  yet (a keeper who leaves mid-way hears it again); 'done' = picked, never again. Absent = never offered (every save from before
+   *  s3, every legacy keeper). */
+  bag?: 'owed' | 'done'
 }
 export const freshTut = (): Tut => ({ v: 1, live: true, greg: { welcome: false, moglins: false, spirits: false, wilds: false }, heard: [], gifts: [], b2: 'none', baitDay: null, m70: 'none', m70node: null, m70side: 'none', folded: false })
 /** What an older save becomes: the whole tutorial done, every gift counted as given (they already hold their tools). */
@@ -208,6 +212,7 @@ export function parseTut(v: unknown): Tut | null {
     ...(o.fs === 'done' ? { fs: 'done' as const } : {}),
     ...(o.dial === 'done' ? { dial: 'done' as const } : {}),
     ...(o.garden === 'owed' || o.garden === 'done' ? { garden: o.garden } : {}),
+    ...(o.bag === 'owed' || o.bag === 'done' ? { bag: o.bag } : {}),
     ...(o.skip && typeof o.skip === 'object' && SKIP_GIVERS.some(g => o.skip![g] === 'done') ? { skip: Object.fromEntries(SKIP_GIVERS.filter(g => o.skip![g] === 'done').map(g => [g, 'done' as const])) } : {}),
     folded: o.folded !== false,   // M71: only an explicit false (a post-M71 newborn) is unfolded; a save without the field had its garden
     ...(Array.isArray(o.met) ? { met: [...new Set(o.met.filter((g): g is Guide => GUIDES.includes(g)))] } : {}),

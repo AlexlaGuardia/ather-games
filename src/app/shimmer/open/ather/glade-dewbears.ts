@@ -129,3 +129,19 @@ export function youngTone(r: number, g: number, b: number): [number, number, num
   const t = Math.min(1, Math.max(0, ((r + g + b) / 3 - LO) / (HI - LO))), v = 0.8 + 0.2 * t
   return [v, v, v]
 }
+
+// ── M282 s3 (Alex 11-29): the Spirits? branch turns the talk camera toward the young ones ──────────────────────────────────
+/** The young ones as last stepped (glade-dewbears-view.tsx holds the live array; empty = not drawn here). `shy` = they let the
+ *  keeper be (no crowding) and wander their garden, so the talk camera has something to turn to (they crowd a keeper standing at
+ *  Greg's bench, 0.5 m round the feet = out of a first-person view). */
+export const youngNow: { at: readonly { x: number; z: number }[]; shy: boolean } = { at: [], shy: false }
+/** Where to look to see the young ones from `keeper`: the middle of the biggest bunch (bears within BUNCH_R of one another)
+ *  among those at least NEAR_R away (a bear at the keeper's feet is out of a first-person view). null = none far enough. */
+export const NEAR_R = 1.6, BUNCH_R = 2.2
+export function dewbearLook(young: readonly { x: number; z: number }[], keeper: { x: number; z: number }): { x: number; z: number } | null {
+  const far = young.filter(b => Math.hypot(b.x - keeper.x, b.z - keeper.z) >= NEAR_R)
+  if (!far.length) return null
+  let best: { x: number; z: number }[] = []
+  for (const b of far) { const near = far.filter(o => Math.hypot(o.x - b.x, o.z - b.z) <= BUNCH_R); if (near.length > best.length) best = near }
+  return { x: best.reduce((s, b) => s + b.x, 0) / best.length, z: best.reduce((s, b) => s + b.z, 0) / best.length }
+}

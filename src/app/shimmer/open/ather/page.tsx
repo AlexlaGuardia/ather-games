@@ -29,6 +29,7 @@ import { Chordstone } from './chordstone-view'   // M188 s2
 import { GreenDressing } from './green-view'   // BETA M208: the Centre Green, dressed
 import { FavOnGreen } from './manamal-fav-view'   // BETA M273 s2: the keeper's fav Mana'mal idles on the Green
 import { SwimmerView, type SwimAt } from '../shared/swimmer-view'   // BETA M273 s4: the picked swimmer tows / carries the keeper in water
+import { BlobShadows } from '../shared/blob-shadows-view'   // BETA M286 s1: one soft disc under every body, one draw call
 import type { SwimmerDef } from '../shared/swimmer'
 import { WorkroomIdlers } from './workroom-idlers-view'   // BETA M273 s3: Sporeling/Sporehound by the alchemy table, Dustwhisker/Tuskroot in the Farm
 import { ChordstonePanel } from './chordstone-panel'
@@ -92,7 +93,11 @@ import { ExchangeHallPanel } from './exchange-hall-panel'
 import { HALL_TALK } from './exchange-hall-lines'
 import { FoldMap, GregPanel, LANDING, type Dest } from './panels'
 import { gregTalk } from './greg-talk'
-import { tutStart, tutNode, grimoireGift, pedestalOwed, grimoireOwed, GRIMOIRE_AT, type TutCursor } from './glade-greg-talk'   // M68 s2 (+ M123 s1 pedestalOwed)
+import { tutStart, tutNode, grimoireGift, pedestalOwed, grimoireOwed, GRIMOIRE_AT, handGrimoire, seedPicked, SEEDS_REACT, type TutCursor } from './glade-greg-talk'   // M68 s2 (+ M123 s1 pedestalOwed; M282 s3 the seed bag)
+import { drawSeedBag, type SeedSpot } from './seed-pick'   // M282 s3: Greg's seed bag
+import { SeedPickPanel } from './seed-pick-view'
+import { SEED_NAME } from './seed-items'
+import { gardenCentre, dewbearLook, youngNow } from './glade-dewbears'   // M282 s3: the Spirits? branch looks at the Dewbears
 import { armArrow } from '../shared/first-arrow'   // BETA M145: the first-time arrow at the grimoire's slot
 import { useSpiritsDev } from './spirit-model'   // M123: Greg's grimoire hand-over for a legacy keeper (every keeper since s2)
 import { loadTut, saveTut, freshTut, TUT_EVENT, gift as tutGift, allHeard, tessPacket, type Tut, type Gift as TutGift } from './glade-tutorial'
@@ -286,6 +291,7 @@ type Spawn = { x: number; z: number; yaw: number }
 const WILDS_SAFE = { x: GREG_WAYMARK.x, z: GREG_WAYMARK.z - 30.75, r: 50 }
 const gregAt = gregSpot()   // at load only (gregLive's first frame); M153 s1c-1: anything later asks gregSpot(). BETA M30 part 2: where Gregory sits (Moonwell Glade); the plot keeps only its old anchor numbers (plot.ts GREG)
 type Panel = null | { kind: 'smash' } | { kind: 'dash' } | { kind: 'clash'; tier: ClashLevel; tent: number } | { kind: 'map'; view: 'ather' | 'athernyx'; travel: boolean } | { kind: 'greg' } | { kind: 'talk'; step: number } | { kind: 'pack'; tab: PackTab } | { kind: 'cluster' } | { kind: 'work'; near: WorkNear } | { kind: 'folk'; s: Settlement } | { kind: 'fennel'; page: number } | { kind: 'brew'; station: AlcStation } | { kind: 'friend'; c: FriendCursor } | { kind: 'gfennel'; c: FennelCursor } | { kind: 'idlemog'; c: { id: string; screen: IdleScreen } } | { kind: 'spirit'; c: SpiritTalkState } | { kind: 'shop'; id: string } | { kind: 'settler'; c: SettlerCursor | AngelicaCursor } | { kind: 'adesk' } | { kind: 'chordstone' } | { kind: 'hall'; i: number } | { kind: 'exchange'; tab: 'offers' | 'search' | 'mine' }
+  | { kind: 'seedpick'; bag: SeedSpot[] }   // M282 s3: Greg's seed bag, the pick panel
 type Near = null | { kind: 'gate' } | { kind: 'greg' } | { kind: 'friend'; f: GardenFriend } | { kind: 'fennel' } | { kind: 'gfennel' } | { kind: 'idlemog'; id: string; name: string } | { kind: 'anemonyx' } | { kind: 'work'; near: WorkNear } | { kind: 'waymark'; w: Waymark; own: boolean } | { kind: 'folk'; s: Settlement; id?: string } | { kind: 'spirit'; id: string; name: string } | { kind: 'zone'; u: ZoneUse } | { kind: 'forage'; s: ForageSpot } | { kind: 'settler'; id: SettlerId; name: string } | { kind: 'adesk' } | { kind: 'chordstone' }
 
 // ★ held until the save owner is known (shared/owner-ready.tsx: the 11-18 'rooms vanished on refresh' fix)
@@ -1752,9 +1758,10 @@ function AtherSliceGame() {
           if (r.left) { hudSay('Your bag is full. Make room for the grimoire.', 'info'); return false }
           setInv(r.inv); hudSay(`${FURNITURE.grimoire_pedestal.name} · in your bag`, 'item'); armArrow('grimoire')   // M145: the grimoire beat only (a legacy keeper's hand-over never arms)
         }
-        setTut(tutGift(tut, 'grimoire').t); return true
+        setTut(handGrimoire(tut)); return true   // M282 s3: + Greg's seed bag owed from the hand-over
       },
       home: () => goHome(),   // M282 s2: the grimoire beat's last answer, "To my garden"
+      pickSeed: () => setPanel({ kind: 'seedpick', bag: drawSeedBag() }),   // M282 s3: greg.seeds.2 answered: six Mana Seeds on the table
     })
     if (tut && foldC) return foldNode(tut, foldC, {
       grey: () => gardenRef.current.grey,
@@ -1780,6 +1787,14 @@ function AtherSliceGame() {
     })
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [talkStep, errandStage, birth, given, tut, tutC, foldC, spiritsDev, gregSaid, ww])
+  /** M282 s3: a Mana Seed picked from Greg's bag: into the bag (a full bag refuses, the panel stays), the bag done, then
+   *  greg.seeds.react. Closing the panel instead leaves the bag owed: his next E starts on greg.seeds.1. */
+  const pickGregSeed = (sp: SeedSpot) => {
+    const r = give(getInv(), sp.seed, 1)
+    if (r.left) { hudSay(`Your bag is full. Make room for the ${SEED_NAME}.`, 'info'); return }
+    setInv(r.inv); hudSay(`${SEED_NAME} · in your bag`, 'item')
+    setTut(seedPicked(loadTut())); setTutC({ b: 'seeds', i: SEEDS_REACT }); setPanel({ kind: 'talk', step: 0 })
+  }
   // M282 s2: on greg.grimoire.2 ("right down here") the hotbar arrow points at the grimoire's slot over the talk box
   useEffect(() => { pinArrow(talkStep >= 0 && tutC?.b === 'grimoire' && tutC.i === GRIMOIRE_AT ? 'grimoire' : null) }, [talkStep, tutC])
   useEffect(() => () => pinArrow(null), [])
@@ -1902,9 +1917,31 @@ function AtherSliceGame() {
   const fennelHead = useMemo(() => (fennelAt ? { x: fennelAt.x, y: plotHeightAt(fennelAt.x, fennelAt.z) + FENNEL_HEAD, z: fennelAt.z } : null), [fennelAt])
   const fennelNode = panel?.kind === 'fennel' ? fennelTalk(rinQuest, panel.page, inv, { goto: page => setPanel({ kind: 'fennel', page }), close: () => setPanel(null) }) : null
   useEffect(() => { const m = tour && tourNode ? stops[tour.i]?.meets : undefined; if (m) markMet(m) }, [tour, tourNode, stops])   // BETA M33: Greg's introduction = met
-  useEffect(() => { talkFocus.current = talkNode ? gregHead : tourNode && tour ? (() => { const L = stops[tour.i].look, ly = (stops[tour.i].zone === 'plot' ? plotHeightAt(L.x, L.z) : gladeZoneGround(L.x, L.z)) + 1.0
+  // M282 s3 (Alex 11-29): through the Spirits? branch's spirit talk (.1, .2) the camera turns to the young Dewbears in Greg's garden
+  // (the biggest bunch of them out past the keeper's feet, read as the line opens; Greg's side a little, so his bubble stays near);
+  // the closer (.6) turns it back to him
+  const dewOn = zone.kind === 'glade' && tutC?.b === 'spirits' && tutC.i < 2
+  const dewLook = useMemo(() => { if (!dewOn) return null
+    const d = dewbearLook(youngNow.at, poseRef.current) ?? gardenCentre(gregSpot()), dy = gladeZoneGround(d.x, d.z)
+    return Number.isFinite(dy) ? { x: d.x * 0.8 + gregHead.x * 0.2, y: (dy + 0.3) * 0.8 + gregHead.y * 0.2, z: d.z * 0.8 + gregHead.z * 0.2 } : null
+  }, [dewOn, tutC?.i])   // eslint-disable-line react-hooks/exhaustive-deps
+  // while the camera is on them they let the keeper be and wander their garden; the aim follows their biggest bunch (1 s, eased)
+  useEffect(() => {
+    if (!dewOn) return
+    youngNow.shy = true
+    const id = setInterval(() => {
+      const d = dewbearLook(youngNow.at, poseRef.current), f = talkFocus.current; if (!d || !f) return
+      const dy = gladeZoneGround(d.x, d.z); if (!Number.isFinite(dy)) return
+      const to = { x: d.x * 0.8 + gregHead.x * 0.2, y: (dy + 0.3) * 0.8 + gregHead.y * 0.2, z: d.z * 0.8 + gregHead.z * 0.2 }
+      talkFocus.current = { x: f.x + (to.x - f.x) * 0.6, y: f.y + (to.y - f.y) * 0.6, z: f.z + (to.z - f.z) * 0.6 }
+    }, 1000)
+    return () => { clearInterval(id); youngNow.shy = false }
+  }, [dewOn])   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { talkFocus.current = talkNode ? dewLook ?? gregHead : tourNode && tour ? (() => { const L = stops[tour.i].look, ly = (stops[tour.i].zone === 'plot' ? plotHeightAt(L.x, L.z) : gladeZoneGround(L.x, L.z)) + 1.0
     // M32: between what he shows and his head (his side heavier: his bubble must stay on screen), so a phone frames both (aimed at the station alone, his bubble left the screen)
-    return { x: L.x * 0.4 + gregHead.x * 0.6, y: ly * 0.4 + (gregHead.y + 0.6) * 0.6, z: L.z * 0.4 + gregHead.z * 0.6 } })() : fennelNode && fennelHead ? fennelHead : friendTalkNode && friendHead ? friendHead : settlerTalkNode && settlerHead ? settlerHead : gFennel.node && gFennel.head ? gFennel.head : idleTalk.node && idleTalk.head ? idleTalk.head : spiritTalk.node && spiritTalk.head ? spiritTalk.head : folkTalk.focus }, [spiritTalk.node, spiritTalk.head?.x, talkNode, gregHead, tourNode, tour, stops, ww, fennelNode, fennelHead, folkTalk.focus, friendTalkNode, friendHead?.x, friendHead?.z, settlerTalkNode, settlerHead?.x, gFennel.node, gFennel.head?.x, gFennel.head?.z, idleTalk.node, idleTalk.head?.x])   // eslint-disable-line react-hooks/exhaustive-deps
+    return { x: L.x * 0.4 + gregHead.x * 0.6, y: ly * 0.4 + (gregHead.y + 0.6) * 0.6, z: L.z * 0.4 + gregHead.z * 0.6 } })() : fennelNode && fennelHead ? fennelHead : friendTalkNode && friendHead ? friendHead : settlerTalkNode && settlerHead ? settlerHead : gFennel.node && gFennel.head ? gFennel.head : idleTalk.node && idleTalk.head ? idleTalk.head : spiritTalk.node && spiritTalk.head ? spiritTalk.head : folkTalk.focus }, [spiritTalk.node, spiritTalk.head?.x, talkNode, gregHead, dewLook?.x, dewLook?.z, tourNode, tour, stops, ww, fennelNode, fennelHead, folkTalk.focus, friendTalkNode, friendHead?.x, friendHead?.z, settlerTalkNode, settlerHead?.x, gFennel.node, gFennel.head?.x, gFennel.head?.z, idleTalk.node, idleTalk.head?.x])   // eslint-disable-line react-hooks/exhaustive-deps
+  // M282 s3: where the talk camera looks, for the prod check (the Dewbears' garden + Greg's head beside it)
+  useEffect(() => { (window as unknown as { __talkLook?: unknown }).__talkLook = { at: talkFocus.current, dew: zone.kind === 'glade' ? dewbearLook(youngNow.at, poseRef.current) ?? gardenCentre(gregSpot()) : null, young: youngNow.at.map(b => ({ x: b.x, z: b.z })), keeper: { x: poseRef.current.x, z: poseRef.current.z }, greg: gregHead, branch: tutC?.b ?? null, i: tutC?.i ?? null } })
   // the journal: the nearest infected node is the keeper's open line on this side (re-aimed as you move; unchanged posts are free)
   useEffect(() => {
     const post = () => {
@@ -2207,6 +2244,7 @@ function AtherSliceGame() {
         <QuestGuide zone={zone.kind === 'plot' ? 'ather' : zone.kind} ground={ground} water={zone.kind === 'wilds' ? rinWaterAt : undefined} />   {/* M67 s1b-2: the Glade's quest steps (the Moonwell wait, Greg) point here too */}
         {spiritFight && terrain && zone.kind === 'wilds' && fade === 0 && !visitNow && <WildsSpirits T={terrain} keeper={poseRef} />}   {/* M127 s1 */}
         <GateRings gate={castGate} />
+        <BlobShadows ground={ground} />
         {world && (
           <Walker
             key={epoch} world={world} ground={ground} spawn={spawn} locked={locked} frozen={frozen} focus={talkFocus}
@@ -2282,6 +2320,7 @@ function AtherSliceGame() {
       {panel?.kind === 'smash' && <SmashPanel onClose={() => setPanel(null)} />}{/* M233 s1 */}
       {panel?.kind === 'dash' && <DashPanel onClose={() => setPanel(null)} />}{/* M233 s2 */}
       {panel?.kind === 'clash' && <ClashPanel tier={panel.tier} tent={panel.tent} ledger={ledger} setLedger={setLedger} onClose={() => setPanel(null)} />}{/* M233 s3 */}
+      {panel?.kind === 'seedpick' && <SeedPickPanel bag={panel.bag} onClose={() => setPanel(null)} onPick={pickGregSeed} />}   {/* M282 s3 */}
       {panel?.kind === 'exchange' && <ExchangeHallPanel ledger={ledger} setLedger={setLedger} startTab={panel.tab} onClose={() => setPanel(null)} />}
       {panel?.kind === 'shop' && <ShopPanel id={panel.id} ledger={ledger} setLedger={setLedger} onClose={() => setPanel(null)} isTouch={isTouch} />}   {/* M114 s2: a Shop zone */}
       {panel?.kind === 'brew' && <BrewingPanel station={panel.station} onClose={() => setPanel(null)} />}

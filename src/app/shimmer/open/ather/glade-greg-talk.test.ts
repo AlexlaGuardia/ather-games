@@ -5,7 +5,7 @@
 // reload, a keeper who already owns a pedestal = no second); a full bag refuses the step and records nothing; leaving
 // mid-branch replays it; a legacy keeper never sees the tutorial.
 import { readFileSync } from 'fs'
-import { tutStart, tutNode, advance, grimoireGift, grimoireOwed, afterGrimoire, BRANCH_LINES, BRANCH_IDS, GRIMOIRE_AT, GRIMOIRE_LINES, type TutCursor } from './glade-greg-talk'
+import { tutStart, tutNode, advance, grimoireGift, grimoireOwed, afterGrimoire, afterSeeds, seedsOwed, seedPicked, handGrimoire, SEEDS_PICK, SEEDS_REACT, BRANCH_LINES, BRANCH_IDS, GRIMOIRE_AT, GRIMOIRE_LINES, type TutCursor } from './glade-greg-talk'
 import { FOLD_TEXT } from './garden-fold'
 import { freshTut, legacyTut, gift, gregScreen, parseTut, type Tut } from './glade-tutorial'
 import { GLADE_LINES, line } from './glade-tutorial-lines'
@@ -17,7 +17,7 @@ const signed = new Set(Object.values(GLADE_LINES).map(l => l.text))
 
 /** A tiny keeper: holds the tutorial, the cursor, a bag count of pedestals; picks options by label. */
 function keeper(t0: Tut, opts: { owns?: boolean; bagFull?: boolean; home?: () => void } = {}) {
-  const k = { t: t0, c: tutStart(t0) as TutCursor | null, pedestals: opts.owns ? 1 : 0, bubbles: [] as string[], bagFull: !!opts.bagFull }
+  const k = { t: t0, c: tutStart(t0) as TutCursor | null, pedestals: opts.owns ? 1 : 0, bubbles: [] as string[], bagFull: !!opts.bagFull, panels: 0 }
   const acts = {
     set: (t: Tut) => { k.t = t },
     go: (c: TutCursor | null) => { k.c = c },
@@ -25,9 +25,10 @@ function keeper(t0: Tut, opts: { owns?: boolean; bagFull?: boolean; home?: () =>
       const g = grimoireGift(k.t.gifts.includes('grimoire'), k.pedestals > 0)
       if (!g.record) return true
       if (g.give) { if (k.bagFull) return false; k.pedestals++ }
-      k.t = gift(k.t, 'grimoire').t; return true
+      k.t = handGrimoire(k.t); return true
     },
     home: opts.home,
+    pickSeed: () => { k.panels++ },   // M282 s3: the pick panel opened (the page draws it; a pick = seedPicked + the react cursor)
   }
   const node = () => tutNode(k.t, k.c!, acts)
   const labels = () => node().options.map(o => o.label)
@@ -88,12 +89,28 @@ for (let i = 0; i < GRIMOIRE_LINES - 1; i++) {
 gl.push(K.read().line)
 ok(gl.join('|') === [1, 2, 3, 4].map(n => line(`greg.grimoire.${n}`)).join('|'), 'greg.grimoire.1-4 in order')
 ok(K.k.pedestals === 1 && K.k.t.gifts.includes('grimoire'), '.2 handed ONE pedestal')
-ok(afterGrimoire(K.k.t) === null && K.labels().join() === FOLD_TEXT.go, 'after .4 (nothing chained yet: the s3 hook) the answer is "To my garden"')
+// M282 s3 (meaning moved: s2's "To my garden" after .4 now waits on the seed bag): .4 runs on into greg.seeds
+ok(afterGrimoire(K.k.t)?.b === 'seeds' && K.labels().join() === ANSWERS.more, 'after .4 the answer is "And then?" into the seed bag (the s3 hook)')
+ok(seedsOwed(K.k.t), 'the bag is owed from the hand-over (.2): walked off before .4 = the bag next time')
+K.pick(ANSWERS.more); ok(K.k.c?.b === 'seeds' && K.k.c.i === 0, '.4 answered: greg.seeds.1')
+ok(!grimoireOwed(K.k.t) && tutStart(K.k.t)?.b === 'seeds', 'the grimoire fires once; walked off here, Greg starts on the seed bag')
+ok(K.read().line === line('greg.seeds.1') && K.node().scene === line('greg.seeds.scene'), 'greg.seeds.1 with its [SCENE] (the cloth bag, Blue sniffs)')
+K.pick(ANSWERS.more); ok(K.k.c?.i === SEEDS_PICK && K.read().line === line('greg.seeds.2'), 'then greg.seeds.2')
+ok(K.k.panels === 0, 'no panel before .2 is answered'); K.pick(ANSWERS.more)
+ok(K.k.panels === 1 && K.k.c?.i === SEEDS_PICK && seedsOwed(K.k.t), '.2 answered: the pick panel opens, nothing recorded until a pick')
+K.k.t = seedPicked(K.k.t); K.k.c = { b: 'seeds', i: SEEDS_REACT }   // the page: seed into the bag, then the reaction
+ok(K.read().line === line('greg.seeds.react') && !seedsOwed(K.k.t) && K.k.t.bag === 'done', 'picked: greg.seeds.react, the bag is done')
+ok(afterSeeds(K.k.t) === null && K.labels().join() === FOLD_TEXT.go, 'after the reaction (nothing chained yet: the s4 hook, greg.bed) the answer is "To my garden"')
 K.pick(FOLD_TEXT.go); ok(K.k.c === null && homes === 1, '"To my garden" closes the talk and goes home')
-ok(!grimoireOwed(K.k.t) && tutStart(K.k.t)?.b !== 'grimoire', 'fires once: never again')
+ok(!grimoireOwed(K.k.t) && !seedsOwed(K.k.t) && !['grimoire', 'seeds'].includes(tutStart(K.k.t)?.b ?? ''), 'fires once: neither the grimoire nor the bag again')
+ok(afterGrimoire(K.k.t) === null, 'a picked bag never chains again')
+ok(parseTut(JSON.parse(JSON.stringify(K.k.t)))?.bag === 'done' && parseTut(JSON.parse(JSON.stringify({ ...K.k.t, bag: 'x' })))?.bag === undefined, 'the bag survives a save; a junk value reads as never offered')
+ok(!seedsOwed({ ...legacyTut(), bag: 'owed' }) && afterGrimoire(legacyTut()) === null, 'a legacy keeper never hears the bag')
+ok(!K.k.bubbles.some(b => !signed.has(b)), 'every seed-bag bubble is a signed line')
 ok(!K.k.bubbles.some(b => ['This is a grimoire.', 'getting in the way of my research', 'goes in there'].some(x => b.includes(x))), 'the retired b1 lines never appear')
-K = keeper(folded); for (let i = 0; i < GRIMOIRE_LINES - 1; i++) K.pick(ANSWERS.more)
-ok(K.labels().join() === ANSWERS.bye, 'no home act (Greg talked to later): goodbye')
+K = keeper(folded); for (let i = 0; i < GRIMOIRE_LINES - 1 + 1; i++) K.pick(ANSWERS.more)
+K.k.t = seedPicked(K.k.t); K.k.c = { b: 'seeds', i: SEEDS_REACT }
+ok(K.labels().join() === ANSWERS.bye, 'no home act (Greg talked to later): goodbye after the reaction')
 // a keeper handed the grimoire in the old Beat 1 (a pre-M282 save) and a legacy keeper never hear it
 ok(!grimoireOwed({ ...folded, gifts: ['grimoire'] }) && !grimoireOwed(legacyTut()), 'pre-M282 (handed in Beat 1) + legacy: not owed')
 
@@ -117,6 +134,8 @@ ok(K.k.c?.i === GRIMOIRE_AT && K.k.pedestals === 1, 'room made: the next "And th
 
 // ── the signed file, word for word (script 'Retires / moves' applied) ──
 const m282 = (() => { try { return readFileSync('/root/athernyx/CANON/game/shimmer-quest-glade-tutorial-m282.md', 'utf8') } catch { return null } })()
+if (m282 !== null) for (const [id, who] of [['greg.seeds.1', 'GREG'], ['greg.seeds.2', 'GREG'], ['greg.seeds.react', 'GREG'], ['greg.seeds.ui.title', 'UI'], ['greg.seeds.ui.prompt', 'UI']]) ok(m282.includes(`\`${id}\` ${who}: ${line(id)}`), `${id} is the signed line word for word`)
+if (m282 !== null) ok(m282.includes(`[SCENE: ${line('greg.seeds.scene')}]`), 'greg.seeds [SCENE] word for word')
 if (m282 !== null) for (let n = 1; n <= 4; n++) ok(m282.includes(`\`greg.grimoire.${n}\` GREG: ${line(`greg.grimoire.${n}`)}`), `greg.grimoire.${n} is the signed line word for word`)
 else console.log('(m282 canon file not readable here: canon assert skipped)')
 for (const n of [3, 4, 5]) ok(!GLADE_LINES[`greg.b1.spirits.${n}`], `greg.b1.spirits.${n} retired`)

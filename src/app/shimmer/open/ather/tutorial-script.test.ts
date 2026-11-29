@@ -9,6 +9,7 @@ import { friendStart, friendNode, advanceFriend, giftAt, SKIP_SCRIPT } from './g
 import { GLADE_LINES, line } from './glade-tutorial-lines'
 import { acceptM70, m70Down } from './first-settlement'
 import { tryFold } from './garden-fold'
+import { handGrimoire } from './glade-greg-talk'
 import { champChunk, setBigOneNode, CHAMP, FIRST_CHUNK } from './champion'
 import { atherNodesTitle, atherNodesNote } from './ather-nodes-line'
 import { holdJournal, postEntries, getJournal, guides } from '../shared/journal'
@@ -23,9 +24,9 @@ const MAIN = SCRIPT.filter(b => Number.isInteger(b.n)), MAIN_IDS = MAIN.map(b =>
 ok(MAIN.length === 23, `23 whole-numbered beats, Part B's 24 less beat 3 (got ${MAIN.length})`)
 ok(MAIN.map(b => b.n).join() === [1, 2, ...Array.from({ length: 21 }, (_, k) => k + 4)].join(), 'numbered 1-24 in order, no 3')
 ok(SCRIPT.every((b, i) => i === 0 || b.n > SCRIPT[i - 1].n), 'the whole script in number order')
-ok(SKIP_IDS.join() === 'tool-bonn,tool-otto' && SCRIPT.filter(b => !Number.isInteger(b.n)).map(b => `${b.n}:${b.id}`).join() === '21.1:tool-bonn,21.2:tool-otto,23.1:grimoire-talk,23.2:grimoire', 'M72: the two tool quests sit between the thanks and home; M282: the grimoire beat between the fold and the garden')
+ok(SKIP_IDS.join() === 'tool-bonn,tool-otto' && SCRIPT.filter(b => !Number.isInteger(b.n)).map(b => `${b.n}:${b.id}`).join() === '21.1:tool-bonn,21.2:tool-otto,23.1:grimoire-talk,23.15:seeds-talk,23.2:grimoire', 'M72: the two tool quests sit between the thanks and home; M282: the grimoire beat (+ s3 the seed bag) between the fold and the garden')
 ok(new Set(BEAT_IDS).size === SCRIPT.length, 'unique ids')
-const PART_B: Record<number, string> = { 21.1: 'bang:bonn', 21.2: 'bang:otto', 23.1: 'none', 23.2: 'arrow', 1: 'bang:greg', 2: 'none', 4: 'none', 5: 'none', 6: 'none', 7: 'bang:bonn', 8: 'dial', 9: 'none',
+const PART_B: Record<number, string> = { 21.1: 'bang:bonn', 21.2: 'bang:otto', 23.1: 'none', 23.15: 'none', 23.2: 'arrow', 1: 'bang:greg', 2: 'none', 4: 'none', 5: 'none', 6: 'none', 7: 'bang:bonn', 8: 'dial', 9: 'none',
   10: 'bang:hazel', 11: 'bang:otto', 12: 'bang:sax', 13: 'bang:tess', 14: 'bang:yarrow', 15: 'bang:mallow', 16: 'bang:fennel',
   17: 'bang:greg', 18: 'bang:gate', 19: 'bang:settlement', 20: 'trail:bigone', 21: 'trail:settlement', 22: 'bang:greg', 23: 'none', 24: 'bang:garden' }
 for (const b of SCRIPT) {
@@ -56,12 +57,13 @@ t = endFirstSteps(t); step(A)
 const f = tryFold(t, 100); ok(f.ok, 'the fold takes the champion\'s 100'); if (f.ok) t = f.t
 step(A); ok(t.garden === 'owed', 'a live fold owes beat 24')
 ok(at(t, A) === 'grimoire-talk', 'M282: the garden folded: the grimoire talk is next, before the walk in')
-t = gift(t, 'grimoire').t; step(A); ok(at(t, A) === 'grimoire', 'handed: the arrow beat')
+t = handGrimoire(t); step(A); ok(at(t, A) === 'seeds-talk', 'M282 s3: handed (the seed bag owed with it): seeds-talk until a seed is picked')
+t = { ...t, bag: 'done' }; step(A); ok(at(t, A) === 'grimoire', 'picked: the arrow beat')
 step(C({ arrowDone: true }))
 t = { ...t, garden: 'done' }; step(C({ arrowDone: true, zone: 'plot' }))
 const WALK = SCRIPT.filter(b => !SKIP_IDS.includes(b.id)).map(b => b.id)
 ok(seen.join() === WALK.join(), `walked every beat in order, no tool quest (they had the tour's gifts): ${seen.join()}`)
-ok(WALK.length === MAIN_IDS.length + 2, 'the walk = the whole-numbered beats + the grimoire two')
+ok(WALK.length === MAIN_IDS.length + 3, 'the walk = the whole-numbered beats + the grimoire two + the seed bag (M282 s3)')
 ok(!directorOn(t) && currentBeat(t, A) === null, 'in the garden: the script is over, every guide back on its own rule')
 
 // ── one guide per beat, and across the gate it points the way (still ONE) ──

@@ -4,7 +4,8 @@
 //   s2 THE GRIMOIRE BEAT: Beat 1's Spirits? is .1, .2, .6 (no grimoire, no retired line). The save is walked to the fold beat
 //     (m71-fold-check's way), grey granted, Greg folds the garden; "And then?" on his done line runs greg.grimoire.1-4 in order
 //     (signed, word for word); on .2 the first-time arrow is SHOWN over the talk, pinned, pointing at the hotbar slot that holds
-//     the Grimoire Pedestal; the last answer is "To my garden" (the s3 hook is empty). The retired b1 lines never appear.
+//     the Grimoire Pedestal; after .4 "And then?" runs on into the seed bag (M282 s3; it was "To my garden" before s3). The
+//     retired b1 lines never appear.
 //   0 page errors.
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
@@ -114,12 +115,11 @@ try {
   const g4 = await hear()
   ok(g4 === L('greg.grimoire.4'), `grimoire.4: "${g4}"`)
   const o4 = await opts()
-  ok(o4.join() === FOLD_TEXT.go, `after .4 the answer is "To my garden" (the s3 hook is empty): ${o4.join(' / ')}`)
+  // M282 s3 (meaning moved): the s3 hook is filled: .4 runs on into Greg's seed bag (scripts/m282-seeds-check.mts walks it)
+  ok(o4.join() === ANSWERS.more, `after .4 the answer is "And then?" into the seed bag (s3): ${o4.join(' / ')}`)
   const t = await store('open.tutorial.v1')
   ok((t?.gifts ?? []).includes('grimoire'), 'the grimoire gift is recorded')
-  await pick(FOLD_TEXT.go)
-  ok(await poll(async () => (await A('zone')) === 'plot', 30000), `"To my garden": home (zone ${await A('zone')})`)
-  await sleep(2500)
+  await closeTalk(); await sleep(800)
   g = await greg(); said.push(g.line); await closeTalk()
   ok(g.line !== L('greg.grimoire.1'), `fires once: Greg does not start it again ("${g.line.slice(0, 40)}")`)
   ok(!said.some(s => RETIRED.includes(s)), 'the retired b1 lines never appear')

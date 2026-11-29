@@ -3,7 +3,7 @@
 // and let go when the keeper leaves; the frame-cost tiers. Canon: athernyx bcdceeb (characters/gregory.md › Party).
 import { readFileSync } from 'fs'
 import { BLUE_COLOR, hexRgb } from './blue-look'
-import { YOUNG_N, YOUNG_SCALE, YOUNG_TINTS, GARDEN, CROWD_R, CROWD_FROM, APART, ANIM_FAR, DRAW_FAR, HULL_FAR, ANIM_HALF, gardenCentre, youngStart, stepYoung, pickMode, clipOf, lod, seeded, toWorld, youngTone, crowdSlot, type Frame, type Young } from './glade-dewbears'
+import { YOUNG_N, YOUNG_SCALE, YOUNG_TINTS, GARDEN, CROWD_R, CROWD_FROM, APART, ANIM_FAR, DRAW_FAR, HULL_FAR, ANIM_HALF, gardenCentre, youngStart, stepYoung, pickMode, clipOf, lod, seeded, toWorld, youngTone, crowdSlot, dewbearLook, NEAR_R, type Frame, type Young } from './glade-dewbears'
 let pass = 0, fail = 0
 const ok = (c: boolean, m: string) => { if (c) pass++; else { fail++; console.log('  FAIL', m) } }
 
@@ -79,6 +79,15 @@ ok(lod(ANIM_HALF + 1, true).anim === 2, 'past ANIM_HALF: half rate')
 ok(lod(ANIM_FAR + 1, true).anim === 0, `past ${ANIM_FAR} m: no animation`)
 ok(!lod(HULL_FAR + 1, true).hull, 'past HULL_FAR: no hull')
 ok(!lod(DRAW_FAR + 1, true).draw, 'past DRAW_FAR: not drawn')
+
+// ── M282 s3: where the Spirits? branch's camera looks (the biggest bunch out past the keeper's feet) ──
+{
+  const K = { x: 0, z: 0 }
+  ok(dewbearLook([{ x: 0.5, z: 0 }, { x: 0, z: 0.5 }], K) === null, 'all crowding the keeper (inside NEAR_R): nothing to turn to')
+  const l = dewbearLook([{ x: 3, z: 0 }, { x: 3.5, z: 0.4 }, { x: 3.2, z: -0.4 }, { x: -3, z: 0 }, { x: 0.3, z: 0 }], K)
+  ok(!!l && l.x > 2.9 && Math.abs(l.z) < 0.3, `the bunch of three east, not the lone one west nor the one at the feet (${JSON.stringify(l)})`)
+  ok(NEAR_R > 0.6, 'NEAR_R is past the crowding ring (CROWD_R 0.55 + a bear)')
+}
 
 console.log(`glade-dewbears: ${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

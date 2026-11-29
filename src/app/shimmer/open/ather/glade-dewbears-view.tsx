@@ -17,7 +17,7 @@ import { DEWBEAR_URL, SPIRIT_RAMP, BLUE_AT, BLUE_COLOR } from './blue-look'
 import { BLUE_H } from './glade-blue'
 import { fromShore } from './moonwell'
 import { gladeHome, HOME_R } from './glade-home'
-import { YOUNG_N, YOUNG_SCALE, YOUNG_TINTS, clipOf, lod, seeded, stepYoung, toWorld, youngStart, youngTone, type Frame, type Young } from './glade-dewbears'
+import { YOUNG_N, YOUNG_SCALE, YOUNG_TINTS, clipOf, lod, seeded, stepYoung, toWorld, youngStart, youngTone, youngNow, type Frame, type Young } from './glade-dewbears'
 
 export const YOUNG_H = BLUE_H * YOUNG_SCALE
 const RIG: RigLook = { glbLen: 1.58, pivot: { x: 0, z: 0 }, clipV: { walk: 1 / 0.5, run: 2.8 / 0.5 }, runAt: [1, 0.85], hull: 0.024, neck: 'b_neck', head: 'b_head', lie: true, avatar: { z: 0, far: 3 } }
@@ -56,7 +56,7 @@ function Bears({ bench, loaded, keeper }: Props) {
   }, [bench.x, bench.z, bench.yaw])
   const bears = useRef<Young[]>([])
   const rnd = useRef(seeded(1823))
-  useEffect(() => { bears.current = youngStart(bench, ok) }, [bench.x, bench.z, bench.yaw, ok])   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { bears.current = youngStart(bench, ok); youngNow.at = bears.current; return () => { youngNow.at = [] } }, [bench.x, bench.z, bench.yaw, ok])   // eslint-disable-line react-hooks/exhaustive-deps   (M282 s3: youngNow = the same live array)
 
   useEffect(() => {
     const halo = new THREE.MeshBasicMaterial({ color: '#f6fff8', transparent: true, opacity: 0.3, side: THREE.BackSide, depthWrite: false, toneMapped: false })
@@ -82,7 +82,7 @@ function Bears({ bench, loaded, keeper }: Props) {
     // their walking keeps real time on a slow frame (up to 0.5 s, in 0.05 s steps); the clips stay capped at 0.05
     const logic = Math.min(0.5, dtRaw), n = Math.max(1, Math.ceil(logic / 0.05))
     const moved = new Array<number>(bears.current.length).fill(0)
-    for (let j = 0; j < n; j++) bears.current.forEach((b, i) => { stepYoung(b, logic / n, { keeper: k, rnd: rnd.current, ok, bench, others: bears.current }); moved[i] += b.moved })
+    for (let j = 0; j < n; j++) bears.current.forEach((b, i) => { stepYoung(b, logic / n, { keeper: youngNow.shy ? null : k, rnd: rnd.current, ok, bench, others: bears.current }); moved[i] += b.moved })
     s.tick++
     pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(pm)
     let drawn = 0, animated = 0, hull = 0

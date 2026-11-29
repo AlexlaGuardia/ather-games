@@ -12,10 +12,10 @@ import { ANSWERS } from './greg-talk'
 import { FOLD_TEXT } from './garden-fold'   // M282 s2: "To my garden", the grimoire beat's last answer
 import { line } from './glade-tutorial-lines'
 import { stageOfLine, type GregMapStage } from './greg-map'   // M236
-import { answerGate, firstStepsOn, gregScreen, heardWelcome, heardMoglins, heardSpirits, heardWilds, type Tut } from './glade-tutorial'
+import { answerGate, firstStepsOn, gift, gregScreen, heardWelcome, heardMoglins, heardSpirits, heardWilds, type Tut } from './glade-tutorial'
 
 /** M146: Beat 2 (greg.b2): the gate favour, its two answers */
-export type TutBranch = 'welcome' | 'moglins' | 'spirits' | 'wilds' | 'hub' | 'ask' | 'go' | 'wait' | 'grimoire'
+export type TutBranch = 'welcome' | 'moglins' | 'spirits' | 'wilds' | 'hub' | 'ask' | 'go' | 'wait' | 'grimoire' | 'seeds'
 type Beat1 = 'welcome' | 'moglins' | 'spirits' | 'wilds'
 export const ASK_LINES = 6
 export interface TutCursor { b: TutBranch; i: number }
@@ -30,9 +30,17 @@ export const GRIMOIRE_AT = 1
 /** M282 s2: the grimoire beat is owed: a live keeper whose garden Greg has folded and who has not been handed the grimoire. Fires
  *  once (the hand-over records the gift); a keeper handed it in the old Beat 1 (before M282) never hears it, a legacy keeper never. */
 export const grimoireOwed = (t: Tut): boolean => t.live && t.folded && !t.gifts.includes('grimoire')
-/** ★ THE HOOK AFTER greg.grimoire.4 (M282 s3 = greg.seeds, s4 = greg.bed): where the talk goes once the grimoire's last line is
- *  read. null = nothing chained yet: Greg's last answer is the way home (or goodbye). */
-export const afterGrimoire = (_t: Tut): TutCursor | null => null
+/** ★ THE HOOK AFTER greg.grimoire.4: where the talk goes once the grimoire's last line is read. M282 s3: Greg's seed bag
+ *  (greg.seeds), once: a live keeper who has not picked a Mana Seed yet. null = nothing chained: his last answer is the way home. */
+export const afterGrimoire = (t: Tut): TutCursor | null => (t.live && t.bag !== 'done' ? { b: 'seeds', i: 0 } : null)
+/** M282 s3: greg.seeds, 0-based: .1, .2 (its "And then?" opens the pick panel), then the reaction once a seed is picked. */
+export const SEEDS_PICK = 1, SEEDS_REACT = 2
+/** M282 s3: the seed bag is owed: the grimoire was handed (bag 'owed') and no seed is picked yet. A keeper who left mid-way
+ *  (after the hand-over, or closed the panel) hears it from greg.seeds.1 at his next E; once picked, never. */
+export const seedsOwed = (t: Tut): boolean => t.live && t.bag === 'owed'   // set with the grimoire's hand-over (handGrimoire)
+/** ★ THE HOOK AFTER greg.seeds.react (M282 s4 = greg.bed, the spirit bed gift): null = nothing chained yet, his last answer
+ *  is the way home (or goodbye). */
+export const afterSeeds = (_t: Tut): TutCursor | null => null
 /** M155: the Wilds? line whose scene lights Bonn's marker, 0-based: reaching it sends the keeper (Greg's bark covers the last line) */
 export const SENT_AT = 2
 const CHOICE: Readonly<Record<'a' | 'b' | 'c', 'moglins' | 'spirits' | 'wilds'>> = { a: 'moglins', b: 'spirits', c: 'wilds' }
@@ -41,6 +49,7 @@ const CHOICE: Readonly<Record<'a' | 'b' | 'c', 'moglins' | 'spirits' | 'wilds'>>
 export function tutStart(t: Tut): TutCursor | null {
   if (!t.live) return null
   if (grimoireOwed(t)) return { b: 'grimoire', i: 0 }   // M282 s2: first in the chain once the garden is folded
+  if (seedsOwed(t)) return { b: 'seeds', i: 0 }   // M282 s3: the seed bag, left half-way: from the top
   const s = gregScreen(t)
   // M146: the gate favour, once the tour is walked (never to a keeper past First Steps, nor one already at the settlement's work)
   if (s.kind === 'ask') return firstStepsOn(t) && t.m70 === 'none' ? { b: 'ask', i: 0 } : null
@@ -63,9 +72,19 @@ export interface TutActs {
   grimoire: () => boolean
   /** M282 s2: through the garden's gate (the fold just opened it): the grimoire beat's last answer when nothing is chained after */
   home?: () => void
+  /** M282 s3: greg.seeds.2's "And then?": open the pick panel (greg.seeds.ui.*). The caller records the pick and moves the talk to
+   *  { b: 'seeds', i: SEEDS_REACT } (seedPicked). Absent = no panel here (the line stays put). */
+  pickSeed?: () => void
 }
 
 const id = (b: Beat1, i: number) => `greg.b1.${b}.${BRANCH_IDS[b][i]}`
+/** The chain's last answer: through the garden's gate when the caller offers it (M282 s2), else goodbye. */
+const endOpts = (act: TutActs) => act.home ? [{ label: FOLD_TEXT.go, pick: () => { act.go(null); act.home!() } }] : [{ label: ANSWERS.bye, pick: () => act.go(null) }]
+/** M282 s2+s3: the grimoire handed (greg.grimoire.2): the gift recorded, and Greg's seed bag owed from here on (a live keeper who
+ *  has not picked yet), so a keeper who walks off before .4 hears the bag next time, never the grimoire again. */
+export const handGrimoire = (t: Tut): Tut => { const g = gift(t, 'grimoire').t; return g.live && g.bag !== 'done' ? { ...g, bag: 'owed' } : g }
+/** M282 s3: a Mana Seed picked from Greg's bag (the caller has put it in the bag): the bag is done, never again. */
+export const seedPicked = (t: Tut): Tut => ({ ...t, bag: 'done' })
 
 /** The hub's choices as talk options (and goodbye, so a keeper is never trapped in it). */
 function hubOptions(t: Tut, act: TutActs) {
@@ -88,9 +107,13 @@ function tutNode0(t: Tut, c: TutCursor, act: TutActs): TalkNode {
     const k = Math.max(0, Math.min(c.i, GRIMOIRE_LINES - 1)), scene = k === 0 ? line('greg.grimoire.scene') : undefined
     if (k < GRIMOIRE_LINES - 1) return { line: line(`greg.grimoire.${k + 1}`), scene, options: [{ label: ANSWERS.more, pick: () => advance(t, { b: 'grimoire', i: k }, act) }] }
     const nx = afterGrimoire(t)
-    const opts = nx ? [{ label: ANSWERS.more, pick: () => act.go(nx) }]
-      : act.home ? [{ label: FOLD_TEXT.go, pick: () => { act.go(null); act.home!() } }] : [{ label: ANSWERS.bye, pick: () => act.go(null) }]
+    const opts = nx ? [{ label: ANSWERS.more, pick: () => act.go(nx) }] : endOpts(act)
     return { line: line(`greg.grimoire.${k + 1}`), options: opts }
+  }
+  if (c.b === 'seeds') {   // M282 s3: greg.seeds.1-2, the pick panel, greg.seeds.react
+    if (c.i >= SEEDS_REACT) { const nx = afterSeeds(t); return { line: line('greg.seeds.react'), options: nx ? [{ label: ANSWERS.more, pick: () => act.go(nx) }] : endOpts(act) } }
+    if (c.i < SEEDS_PICK) return { line: line('greg.seeds.1'), scene: line('greg.seeds.scene'), options: [{ label: ANSWERS.more, pick: () => act.go({ b: 'seeds', i: SEEDS_PICK }) }] }
+    return { line: line('greg.seeds.2'), options: [{ label: ANSWERS.more, pick: () => act.pickSeed?.() }] }
   }
   if (c.b === 'go' || c.b === 'wait') return { line: line(`greg.b2.${c.b}`), options: [{ label: ANSWERS.bye, pick: () => act.go(null) }] }
   if (c.b === 'ask') {
@@ -118,7 +141,7 @@ export function advance(t: Tut, c: TutCursor, act: TutActs): void {
     if (next === GRIMOIRE_AT && !act.grimoire()) return   // bag full: stay on the line before (the caller says why)
     act.go({ b: 'grimoire', i: next }); return
   }
-  if (c.b === 'hub' || c.b === 'ask' || c.b === 'go' || c.b === 'wait') return
+  if (c.b === 'hub' || c.b === 'ask' || c.b === 'go' || c.b === 'wait' || c.b === 'seeds') return
   const n = BRANCH_LINES[c.b], next = c.i + 1
   if (next >= n) return
   if (next === (c.b === 'wilds' ? SENT_AT : n - 1)) {

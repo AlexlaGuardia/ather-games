@@ -77,6 +77,8 @@ const BEATS: Beat[] = [
   // M282 s2: the grimoire beat, first in the chain the moment the garden is folded (greg.grimoire.1-4; handed on .2, where the
   // talk pins the hotbar arrow on its slot), then the arrow's own free-play beat once the talk closes; never armed = nothing owed
   { n: 23.1, id: 'grimoire-talk', zone: 'glade', guide: { kind: 'none' }, away: { kind: 'bang', target: { at: 'greg' } }, camera: 'talk', done: t => t.gifts.includes('grimoire') },
+  // M282 s3: Greg's seed bag (greg.seeds), run on from grimoire.4; owed only while it is half-heard (a keeper who walked off)
+  { n: 23.15, id: 'seeds-talk', zone: 'glade', guide: { kind: 'none' }, away: { kind: 'bang', target: { at: 'greg' } }, camera: 'talk', done: t => t.bag !== 'owed' },
   { n: 23.2, id: 'grimoire', zone: 'any', guide: { kind: 'arrow', target: { at: 'slot', item: 'grimoire_pedestal' } }, camera: 'play', done: (t, c) => c.arrowDone || !t.gifts.includes('grimoire') },
   { n: 24, id: 'garden', zone: 'glade', guide: { kind: 'bang', target: { at: 'garden' } }, camera: 'play', done: t => t.folded && t.garden !== 'owed' },
 ]
@@ -138,7 +140,8 @@ export function seedTutAt(id: string): Tut | null {
   at(21, t => ({ ...t, m70: 'thanked', gifts: [...t.gifts, 'm70pack'] }))
   at(22, t => ({ ...t, fs: 'done' }))
   at(23, t => ({ ...t, folded: true, garden: 'owed' }))
-  at(23.1, t => ({ ...t, gifts: [...t.gifts, 'grimoire'] }))   // M282 s2
+  at(23.1, t => ({ ...t, gifts: [...t.gifts, 'grimoire'], bag: 'owed' }))   // M282 s2 (+ s3: grimoire.4 runs on into the seed bag)
+  at(23.15, t => ({ ...t, bag: 'done' }))   // M282 s3
   t = { ...t, gifts: [...new Set(t.gifts)].filter(g => GIFTS.includes(g) || g === 'm70pack') }
   return t
 }
