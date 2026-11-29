@@ -1,1 +1,52 @@
-{}
+{
+ "keeper:static-burst": {
+  "status": "tuned",
+  "note": "M292 check: proof save (retune or remove)",
+  "base": "puff",
+  "fx": {
+   "id": "puff",
+   "count": 40,
+   "life": [
+    0.5,
+    0.8
+   ],
+   "spread": [
+    0,
+    0.15
+   ],
+   "floor": 0,
+   "converge": 0,
+   "speed": [
+    0.3,
+    0.8
+   ],
+   "rise": [
+    0,
+    0.2
+   ],
+   "lift": 0.8,
+   "gravity": 0,
+   "swirl": 0,
+   "size": [
+    1,
+    2
+   ],
+   "color": [
+    "#ffffff",
+    "#ffffff"
+   ],
+   "whiten": 0.6,
+   "alpha": [
+    0.5,
+    0
+   ],
+   "emissive": 0.9,
+   "hardness": 0,
+   "dist": "random"
+  },
+  "scale": 0.6,
+  "at": "hand",
+  "dur": 1.5,
+  "sound": ""
+ }
+}
