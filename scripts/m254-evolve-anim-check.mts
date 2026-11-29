@@ -95,9 +95,12 @@ try {
     opened = await p.evaluate(() => {
       const b = [...document.querySelectorAll('[data-talk-option]')].find(x => (x.textContent ?? '').replace('›', '').trim().startsWith('Open')) as HTMLButtonElement | undefined
       if (!b) return false
-      const w = window as any; w.__m254rec = []
+      const w = window as any; w.__m254rec = []; w.__m254w = []
       const t0 = performance.now(), iv = setInterval(() => { const m = w.__evolveMoment, r = w.__spiritModel?.rigs?.get('p0'), av = document.querySelector('[data-panel="spirit"] [data-spirit-avatar]')
-        w.__m254rec.push({ t: performance.now() - t0, ph: m?.phase?.p0 ?? null, h: r?.h ?? null, av: av?.getAttribute('data-spirit-look') ?? null, f: m?.frames?.p0 ?? 0, fresh: !!r && r !== w.__m254last }); w.__m254last = r; if (performance.now() - t0 > 6000) clearInterval(iv) }, 40)
+        w.__m254rec.push({ t: performance.now() - t0, ph: m?.phase?.p0 ?? null, h: r?.h ?? null, av: av?.getAttribute('data-spirit-look') ?? null }); if (performance.now() - t0 > 6000) clearInterval(iv) }, 40)
+      // every frame her world rig DRAWS writes rigs.set(p0): log it with the moment's phase as it stood (a phase is written by a drawn
+      // frame or a render at its own clock, so it never runs AHEAD of the truth: a base write labelled settle/done is a real late swap)
+      { const M = w.__spiritModel?.rigs; if (M && !M.__m254) { const set = M.set.bind(M); M.__m254 = 1; M.set = (k: string, v: any) => { if (k === 'p0' && performance.now() - t0 < 6000) w.__m254w.push({ t: performance.now() - t0, h: v?.h ?? null, ph: w.__evolveMoment?.phase?.p0 ?? null }); return set(k, v) } } }
       if ((window as any).__m254strip) w.__evolveNow = performance.now()   // the strip pins the clock at the moment's start
       b.click(); return true
     })
@@ -118,19 +121,20 @@ try {
     await p.evaluate(() => { const w = window as any; delete w.__evolveNow; w.__evolveMoment?.bump?.() })
   } else while (Date.now() - t0 < 3600) { if (shots) await p.screenshot({ path: `${shots}/${tag}-strip-${String(k).padStart(2, '0')}.png` }).catch(() => {}); else await sleep(200); k++ }
   await sleep(2500)
-  const rec = await p.evaluate(() => (window as any).__m254rec ?? []) as { t: number; ph: string | null; h: number | null; av: string | null; f: number; fresh: boolean }[]
-  // the timeline (fresh = her rig drew a frame since the last sample: rigs.set writes a new entry per drawn frame; else the entry is stale)
-  console.log('   timeline: ' + rec.filter((r, i) => i === 0 || r.fresh || r.ph !== rec[i - 1].ph).map(r => `${r.t.toFixed(0)}ms ${r.ph} h${r.h?.toFixed(3)}${r.fresh ? '*' : ''} f${r.f}`).join(' | '))
+  const rec = await p.evaluate(() => (window as any).__m254rec ?? []) as { t: number; ph: string | null; h: number | null; av: string | null }[]
   const m = await moment(), b = await rig()
   ok(m.plays === 1, `B ${tag}: the moment played exactly ONCE (plays ${m.plays})`)
   ok(m.frames > 0 && m.phase === 'done', `B ${tag}: it was drawn (${m.frames} frames) and ended (phase ${m.phase})`)
-  const build = rec.filter(r => r.ph === 'build' && r.h != null), after = rec.filter(r => (r.ph === 'settle' || r.ph === 'done') && r.h != null && r.fresh)
-  // after the peak: every sample taken right after her rig DREW a frame (fresh). A stale entry is the last frame she drew, re-read while
-  // her new glb loads (the phase moved on without a rig frame): 11-29 edesk reds were 2-frame runs under load; a drawn base frame
-  // past the burst still lands here fresh and fails
+  const writes = await p.evaluate(() => (window as any).__m254w ?? []) as { t: number; h: number | null; ph: string | null }[]
+  const build = rec.filter(r => r.ph === 'build' && r.h != null), after = writes.filter(r => (r.ph === 'settle' || r.ph === 'done') && r.h != null)
+  // after the peak = every FRAME her rig drew once the moment was in settle/done (rigs.set hook), not the 40 ms re-reads of the probe:
+  // after the swap her old SpiritModel unmounts (keyed by url) and the new one suspends until her glb loads, so the probe's last
+  // entry (the base) is re-read with no frame drawn (11-29 edesk reds: 1-2 drawn frames, phase reached done by the clock). A base
+  // frame drawn past the burst still fails here.
   if (!strip) ok(build.length > 0 && build.every(r => Math.abs(r.h! - BASE.h) < 1e-6), `B ${tag}: while the shell builds she is still ${BASE.name} (${build.length} samples, h ${[...new Set(build.map(r => r.h!.toFixed(3)))].join('/')})`)
-  if (!strip) ok(after.length > 0 && after.every(r => Math.abs(r.h! - FORM.h) < 1e-6), `B ${tag}: after the peak she is ${FN} (${after.length} samples, h ${[...new Set(after.map(r => r.h!.toFixed(3)))].join('/')})`)
-  { const st = rec.filter(r => (r.ph === 'settle' || r.ph === 'done') && r.h != null && !r.fresh && Math.abs(r.h - FORM.h) > 1e-6); if (st.length) console.log(`   stale base re-reads past the burst (no rig frame drawn): ${st.length}, ${st[0].t.toFixed(0)}..${st.at(-1)!.t.toFixed(0)} ms`) }
+  if (!strip) ok(after.length > 0 && after.every(r => Math.abs(r.h! - FORM.h) < 1e-6), `B ${tag}: after the peak she is ${FN} (${after.length} drawn frames, h ${[...new Set(after.map(r => r.h!.toFixed(3)))].join('/')})`)
+  { const st = rec.filter(r => (r.ph === 'settle' || r.ph === 'done') && r.h != null && Math.abs(r.h - FORM.h) > 1e-6); const fr = writes.filter(r => r.ph === 'build' || r.ph === 'burst')
+    console.log(`   rig frames: ${writes.length} (${fr.length} build/burst, last base at ${(writes.filter(r => Math.abs((r.h ?? 0) - BASE.h) < 1e-6).at(-1)?.t ?? -1).toFixed(0)} ms, first form at ${(writes.find(r => Math.abs((r.h ?? 0) - FORM.h) < 1e-6)?.t ?? -1).toFixed(0)} ms); probe re-reads of the base past the burst: ${st.length}`) }
   const phases = [...new Set(rec.map(r => r.ph).filter(Boolean))]
   console.log(`   phases seen: ${phases.join(' > ')}; recorder ${rec.length} samples over ${(rec.at(-1)?.t ?? 0).toFixed(0)} ms; strip ${k} shots`)
   ok(isForm(b), `B ${tag}: it ends on her form (rig h ${b?.h.toFixed(3)}, ${FN} ${FORM.h.toFixed(3)})`)
