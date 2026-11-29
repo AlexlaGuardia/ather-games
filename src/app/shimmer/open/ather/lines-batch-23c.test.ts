@@ -48,8 +48,14 @@ ok(BURR_LABEL.look === C.get('panel open / title')!.main, `title: "${BURR_LABEL.
 ok(BURR_LABEL.done(k0) === C.get('bag count tag')!.main.replace('X', nm(p.id)), `bag tag: "${BURR_LABEL.done(k0)}"`)
 ok(BURR_LABEL.full(k0) === C.get('bag full')!.main.replace('X', nm(p.id)), `bag full: "${BURR_LABEL.full(k0)}" vs canon "${C.get('bag full')!.main}"`)
 
+// M241 (811652fa) widened the box to take a Moonberry: the signed 'plant prompt' / 'empty slot' MAINs were reworded in the build on purpose.
+// The new wording is dev text pending @lark (TODO @lark in planter-box-view.tsx); the signed canon rows stay in the doc until lark re-signs.
+for (const [k, built] of Object.entries({ 'plant prompt': '>Plant</div>', 'empty slot': 'A sapling or a Moonberry would grow here.' })) {
+  ok(!!A.get(k)?.main, `A "${k}": signed canon row still present`)
+  ok(src.includes(built), `A "${k}": M241 widened form "${built}" in the build (pending @lark)`)
+}
 // ── A: all kept; each MAIN is in the build ──
-const aKept: Record<string, string> = { 'plant prompt': 'Plant a sapling', 'empty slot': 'A sapling would grow here.', 'planted toast': 'Planted.',
+const aKept: Record<string, string> = { 'planted toast': 'Planted.',
   'lift (pick up the box)': 'Its sapling goes with it.', 'set back down': 'its sapling is back in, still growing', 'done readout': 'fully grown',
   'growing readout': 'growing, stage ${s + 1} of ${SAPLING_STAGES}' }
 for (const [k, built] of Object.entries(aKept)) {
