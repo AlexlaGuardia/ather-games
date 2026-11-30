@@ -83,6 +83,8 @@ function busNode(c: AudioContext, m: AudioNode, b: BusName): AudioNode {
 export const ambienceBus = (c: AudioContext, m: AudioNode): AudioNode => busNode(c, m, 'ambience')
 /** The music bus input, for music.ts (M298 s2). */
 export const musicBus = (c: AudioContext, m: AudioNode): AudioNode => busNode(c, m, 'music')
+/** The sfx bus input, for the courser's continuous voice (M321: open/courser-audio.ts). Same mixer slider as every other sfx. */
+export const sfxBus = (c: AudioContext, m: AudioNode): AudioNode => busNode(c, m, 'sfx')
 
 // ── space: a short generated reverb send per area (decaying noise, no files) ──
 const AREAS: Record<AreaName, { secs: number; send: number }> = { open: { secs: 0.2, send: 0.03 }, glade: { secs: 0.9, send: 0.16 }, town: { secs: 0.6, send: 0.18 }, indoor: { secs: 0.45, send: 0.28 } }
@@ -222,6 +224,12 @@ const RECIPES: Record<string, (b: Bus) => void> = {
   'work-mason-chisel': b => { for (const at of [0, 0.34, 0.68, 1.15]) { tone(b, 'triangle', 2500, 2100, 0.07, 0.001, 0.05, at); puff(b, 'highpass', 4500, 1, 0.05, 0.001, 0.025, at); tone(b, 'sine', 160, 90, 0.06, 0.002, 0.05, at) } puff(b, 'bandpass', 3200, 0.7, 0.03, 0.05, 0.35, 1.45); puff(b, 'bandpass', 5200, 0.9, 0.015, 0.04, 0.25, 1.55) },   // chisel on stone x4, then a little grit falling
   'work-mason-rasp': b => { for (const at of [0, 0.75]) { puff(b, 'bandpass', 1500, 1.4, 0.06, 0.15, 0.4, at); puff(b, 'bandpass', 3800, 1.2, 0.025, 0.12, 0.35, at) } for (const at of [1.6, 1.85]) { tone(b, 'triangle', 1500, 1300, 0.06, 0.001, 0.05, at); tone(b, 'sine', 130, 80, 0.08, 0.002, 0.07, at) } },   // a stone rubbed smooth (two rasps), two set-down knocks
   'work-done-wood': b => { tone(b, 'sine', 210, 120, 0.12, 0.002, 0.08); tone(b, 'sine', 240, 140, 0.1, 0.002, 0.08, 0.12); tone(b, 'triangle', 660, 680, 0.07, 0.004, 0.18, 0.22); tone(b, 'triangle', 990, 1000, 0.06, 0.004, 0.25, 0.32) },   // tok-tok, a small bright two-note
+  // M321 COURSER (11-30, proposed): the driving voice is CONTINUOUS (open/courser-audio.ts drives it from the car each frame);
+  // these are the review page's short auditions of each layer. In play it is gated: yay here, or ?carsound=1 to try it.
+  'courser-engine': b => { for (const [f0, f1, at] of [[32, 200, 0], [120, 205, 0.55], [150, 210, 1.05]]) { tone(b, 'sawtooth', f0, f1, 0.07, 0.05, 0.45, at); tone(b, 'square', f0 / 2, f1 / 2, 0.035, 0.05, 0.45, at) } },   // 1st-2nd-3rd: climb, shift, climb
+  'courser-tyre-squeal': b => { puff(b, 'bandpass', 2600, 7, 0.2, 0.06, 0.7); puff(b, 'bandpass', 3400, 9, 0.08, 0.08, 0.6, 0.05) },
+  'courser-wind': b => { puff(b, 'bandpass', 900, 0.6, 0.14, 0.4, 0.9); puff(b, 'bandpass', 1900, 0.7, 0.06, 0.4, 0.8, 0.1) },
+  'courser-impact': b => { tone(b, 'sine', 95, 38, 0.4, 0.002, 0.22); puff(b, 'lowpass', 500, 0.8, 0.32, 0.002, 0.16); puff(b, 'bandpass', 1500, 1.2, 0.08, 0.002, 0.08, 0.01) },
   'work-done-stone': b => { tone(b, 'triangle', 1600, 1400, 0.08, 0.001, 0.06); tone(b, 'sine', 140, 80, 0.1, 0.002, 0.08); tone(b, 'sine', 784, 784, 0.06, 0.004, 0.25, 0.18); tone(b, 'sine', 1175, 1175, 0.05, 0.004, 0.32, 0.28) },   // a stone set down, a small glassy two-note
 }
 

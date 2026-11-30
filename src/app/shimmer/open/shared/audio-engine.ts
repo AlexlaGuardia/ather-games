@@ -134,3 +134,72 @@ export class MusicPlan {
 
 /** gain automation for one fade: [time, value] start and end points (linear), the adapter applies it to a GainNode */
 export const fadeRamp = (now: number, fade: number, from: number, to: number) => ({ t0: now, v0: from, t1: now + fade, v1: to })
+
+// ── COURSER DRIVING AUDIO (BETA M321) ─ the pure half: what the car should sound like this frame. open/courser-audio.ts
+// turns it into one small WebAudio graph (engine, tyres, wind, the tunnel's echo, wall thumps). Synthesized, no files.
+// Toward a Need for Speed feel: the engine pitch follows the speed through a FAKE gearbox (rpm climbs to the shift point,
+// drops a gear, climbs again), the tyres squeal from the slip angle, the wind rises with the square of the speed.
+export const CAR_IDLE_RPM = 950, CAR_SHIFT_RPM = 6600, CAR_CYL = 4
+/** upshift points as a fraction of the courser's top speed (5 gears; top gear ends at top speed) */
+export const CAR_GEARS = [0.17, 0.33, 0.5, 0.7, 1]
+export const CAR_DOWNSHIFT_HYST = 0.03   // a downshift waits until 3 % of top below the shift point (no flutter at a boundary)
+export const SHIFT_DIP_S = 0.12          // the throttle lift at an upshift: engine level dips for this long
+export const SQUEAL_SLIP = 0.12          // rad of slip before the tyres sing
+export const IMPACT_ACCEL = 80           // m/s² of horizontal velocity change in one frame that only a wall gives (brakes ~12, drift ~21)
+export const IMPACT_MIN_DV = 2.5         // m/s: smaller kinks are scrapes, not thumps
+export const IMPACT_MAX_DV = 45          // m/s: bigger = a teleport (a reset onto the road), not a hit
+export interface CarFrame { driving: boolean; speed: number; top: number; throttle: number; slip: number; vx: number; vz: number; airborne: boolean; inTunnel: boolean; dt: number }
+export interface CarSound { on: number; gear: number; rpm: number; engineHz: number; engineGain: number; engineCut: number; squeal: number; squealHz: number; wind: number; windHz: number; echo: number; impact: number }
+const c01 = (v: number) => Math.max(0, Math.min(1, v))
+
+/** the gear a speed fraction sits in, with downshift hysteresis from the gear you were in (1-based) */
+export function gearFor(f: number, prev: number): number {
+  let g = 1
+  while (g < CAR_GEARS.length && f > CAR_GEARS[g - 1]) g++
+  if (prev > g && f > CAR_GEARS[g - 1] - CAR_DOWNSHIFT_HYST && prev - g === 1) return prev   // stay up until clearly below
+  return g
+}
+/** rpm in a gear: proportional to speed (a real gearbox), the shift point at the gear's top, never under idle */
+export function rpmFor(f: number, gear: number, throttle: number): number {
+  const top = CAR_GEARS[Math.max(0, Math.min(CAR_GEARS.length - 1, gear - 1))]
+  const r = CAR_SHIFT_RPM * Math.min(f, top + 0.02) / top
+  const rev = CAR_IDLE_RPM + Math.max(0, throttle) * 1400 * c01(1 - f / 0.06)   // throttle blipped at a standstill revs it a little
+  return Math.max(CAR_IDLE_RPM, r, rev)
+}
+/** the firing frequency of a 4-cylinder four-stroke: 2 pulses a revolution */
+export const engineHzFor = (rpm: number) => rpm / 60 * (CAR_CYL / 2)
+
+/** One car's voice state across frames (gear, shift dip, impact cooldown, last velocity). */
+export class CarVoiceModel {
+  gear = 1; private dipT = 0; private pvx = 0; private pvz = 0; private had = false; private coolT = 0
+  shifts = 0; impacts = 0
+  update(f: CarFrame): CarSound {
+    const dt = Math.max(0, Math.min(0.1, f.dt))
+    if (!f.driving) { this.had = false; this.gear = 1; this.dipT = 0
+      return { on: 0, gear: 1, rpm: 0, engineHz: engineHzFor(CAR_IDLE_RPM), engineGain: 0, engineCut: 400, squeal: 0, squealHz: 2400, wind: 0, windHz: 400, echo: f.inTunnel ? 1 : 0, impact: 0 } }
+    const fr = c01(Math.abs(f.speed) / Math.max(1, f.top))
+    const g = gearFor(fr, this.gear)
+    if (g > this.gear) { this.dipT = SHIFT_DIP_S; this.shifts++ }
+    this.gear = g; this.dipT = Math.max(0, this.dipT - dt)
+    const thr = c01(Math.abs(f.throttle))
+    const rpm = rpmFor(fr, g, thr), rf = (rpm - CAR_IDLE_RPM) / (CAR_SHIFT_RPM - CAR_IDLE_RPM)
+    const dip = this.dipT > 0 ? 0.45 : 1
+    const engineGain = (0.05 + 0.07 * fr + 0.05 * thr) * dip
+    const engineCut = 260 + (600 + 2600 * rf) * (0.35 + 0.65 * thr) * dip
+    // tyres: slip past SQUEAL_SLIP, and only with speed (a slow skid is silent); in the air nothing grips, nothing sings
+    const squeal = f.airborne ? 0 : c01((f.slip - SQUEAL_SLIP) / 0.4) * c01((Math.abs(f.speed) - 5) / 12) * 0.16
+    const squealHz = 2100 + 900 * c01((f.slip - SQUEAL_SLIP) / 0.5)
+    const wind = 0.16 * fr * fr, windHz = 350 + 1700 * fr
+    // impact: a one-frame velocity change no brake or drift can make
+    let impact = 0
+    this.coolT = Math.max(0, this.coolT - dt)
+    if (this.had && dt > 0) {
+      const dv = Math.hypot(f.vx - this.pvx, f.vz - this.pvz)
+      if (dv / dt > IMPACT_ACCEL && dv > IMPACT_MIN_DV && dv < IMPACT_MAX_DV && this.coolT === 0) { impact = c01((dv - IMPACT_MIN_DV) / 16); this.coolT = 0.25; this.impacts++ }
+    }
+    this.pvx = f.vx; this.pvz = f.vz; this.had = true
+    return { on: 1, gear: g, rpm, engineHz: engineHzFor(rpm), engineGain, engineCut, squeal, squealHz, wind, windHz, echo: f.inTunnel ? 1 : 0, impact }
+  }
+}
+/** `?carsound=1` turns the courser's voice on before Alex's yay (the M36 gate: proposed sounds are silent in play) */
+export const carSoundFlag = (search: string) => new URLSearchParams(search).get('carsound') === '1'

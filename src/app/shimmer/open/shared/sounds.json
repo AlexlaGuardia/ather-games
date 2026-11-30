@@ -3932,5 +3932,41 @@
   "note": "",
   "desc": "Crucible and the dark side: combat layer, fades in and out over the area music",
   "place": "crucible"
+ },
+ {
+  "id": "courser-engine",
+  "area": "courser",
+  "status": "proposed",
+  "note": "M321: the courser's voice; proposed. In play it sounds only when this row is yay, or with ?carsound=1 on the continent URL",
+  "desc": "Courser engine: pitch follows speed through a fake 5-gear box (climb, shift dip, climb), level rises with throttle and speed",
+  "source": "synth",
+  "bus": "sfx"
+ },
+ {
+  "id": "courser-tyre-squeal",
+  "area": "courser",
+  "status": "proposed",
+  "note": "M321: the courser's voice; proposed. In play it sounds only when this row is yay, or with ?carsound=1 on the continent URL",
+  "desc": "Courser tyres squealing in a drift or a hard slide (from the slip angle, silent when slow or airborne)",
+  "source": "synth",
+  "bus": "sfx"
+ },
+ {
+  "id": "courser-wind",
+  "area": "courser",
+  "status": "proposed",
+  "note": "M321: the courser's voice; proposed. In play it sounds only when this row is yay, or with ?carsound=1 on the continent URL",
+  "desc": "Wind rushing past the courser, rising with the square of the speed",
+  "source": "synth",
+  "bus": "sfx"
+ },
+ {
+  "id": "courser-impact",
+  "area": "courser",
+  "status": "proposed",
+  "note": "M321: the courser's voice; proposed. In play it sounds only when this row is yay, or with ?carsound=1 on the continent URL",
+  "desc": "Courser hitting a wall or rail: a low thump, harder the more speed it took",
+  "source": "synth",
+  "bus": "sfx"
  }
 ]

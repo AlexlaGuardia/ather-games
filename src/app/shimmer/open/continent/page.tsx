@@ -86,6 +86,7 @@ import { GaragePanel, useCourserBuild } from '../garage'
 import { BoardPanel, TradeHud, useLedger } from '../trade-ui'
 import { postBoard, accept, arrive, abandon, buy, GOODS, type Contract, type Supply } from '../trade'
 import { tuneFromSpec } from '../courser'
+import { tickCourserAudio } from '../courser-audio'   // M321: the courser's voice (engine, tyres, wind, tunnel echo, wall thumps)
 import { modelById, pickCourser } from '../business/courser-lot'
 import { useFleet, getFleet, setFleet } from '../shared/fleet'
 import { buildSpec, type Slot, type Tier } from '../courser-build'
@@ -1045,6 +1046,9 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
 
     const g = model.current
     const { fwd, lat } = bodySpeeds(c)
+    // M321: the courser's voice, eased toward the car each frame (silent on foot; gated: sounds.json yay or ?carsound=1)
+    { const tA = R.tunnelAt(c.x, c.z)
+      tickCourserAudio({ driving: !onFoot, speed: fwd, top: tuneRef.current.top, throttle, slip: slipAngle(c), vx: c.vx, vz: c.vz, airborne: c.airborne, inTunnel: !!tA && c.y < tA.y + TUNNEL_H, dt: frameDt }) }
     if (g) {
       const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), rx = Math.cos(c.yaw), rz = -Math.sin(c.yaw)
       let pitch = 0, roll = 0
