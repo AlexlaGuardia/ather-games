@@ -555,16 +555,30 @@
  {
   "id": "step-sand",
   "area": "movement",
-  "status": "needed",
-  "note": "",
-  "desc": "Footstep on sand: soft grainy crunch"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds)",
+  "desc": "Footstep on sand: soft grainy crunch",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/step-sand-k-1.ogg",
+   "/sfx/kenney/step-sand-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "step-snow",
   "area": "movement",
-  "status": "needed",
-  "note": "",
-  "desc": "Footstep on snow: dry squeak and pack"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds)",
+  "desc": "Footstep on snow: dry squeak and pack",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/step-snow-k-1.ogg",
+   "/sfx/kenney/step-snow-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "step-water-shallow",
@@ -604,9 +618,16 @@
  {
   "id": "land-hard",
   "area": "movement",
-  "status": "needed",
-  "note": "",
-  "desc": "Landing from a high fall: heavy thud"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds)",
+  "desc": "Landing from a high fall: heavy thud",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/land-hard-k-1.ogg",
+   "/sfx/kenney/land-hard-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "jump-water",
@@ -618,9 +639,16 @@
  {
   "id": "sprint-step",
   "area": "movement",
-  "status": "needed",
-  "note": "",
-  "desc": "Footstep while sprinting: faster, harder than a walk step"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (RPG Audio)",
+  "desc": "Footstep while sprinting: faster, harder than a walk step",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/sprint-step-k-1.ogg",
+   "/sfx/kenney/sprint-step-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: RPG Audio)"
  },
  {
   "id": "sprint-breath",
@@ -632,44 +660,86 @@
  {
   "id": "sprint-start",
   "area": "movement",
-  "status": "needed",
-  "note": "",
-  "desc": "Start of a sprint: quick cloth and foot dig-in"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (RPG Audio)",
+  "desc": "Start of a sprint: quick cloth and foot dig-in",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/sprint-start-k-1.ogg",
+   "/sfx/kenney/sprint-start-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: RPG Audio)"
  },
  {
   "id": "slide-stop",
   "area": "movement",
-  "status": "needed",
-  "note": "",
-  "desc": "Slide ends: scuff to a halt"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds, RPG Audio)",
+  "desc": "Slide ends: scuff to a halt",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/slide-stop-k-1.ogg",
+   "/sfx/kenney/slide-stop-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds, RPG Audio)"
  },
  {
   "id": "stumble",
   "area": "movement",
-  "status": "needed",
-  "note": "",
-  "desc": "Stumble or trip: scuff and grunt"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds, RPG Audio)",
+  "desc": "Stumble or trip: scuff and grunt",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/stumble-k-1.ogg",
+   "/sfx/kenney/stumble-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds, RPG Audio)"
  },
  {
   "id": "step-grass-sprint",
   "area": "movement",
-  "status": "needed",
-  "note": "",
-  "desc": "Sprint footstep on grass: faster, harder variant"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds)",
+  "desc": "Sprint footstep on grass: faster, harder variant",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/step-grass-sprint-k-1.ogg",
+   "/sfx/kenney/step-grass-sprint-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "step-stone-sprint",
   "area": "movement",
-  "status": "needed",
-  "note": "",
-  "desc": "Sprint footstep on stone: faster, harder variant"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds)",
+  "desc": "Sprint footstep on stone: faster, harder variant",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/step-stone-sprint-k-1.ogg",
+   "/sfx/kenney/step-stone-sprint-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "step-wood-sprint",
   "area": "movement",
-  "status": "needed",
-  "note": "",
-  "desc": "Sprint footstep on wood: faster, harder variant"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds)",
+  "desc": "Sprint footstep on wood: faster, harder variant",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/step-wood-sprint-k-1.ogg",
+   "/sfx/kenney/step-wood-sprint-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "gun-repeater-fire",
@@ -739,9 +809,16 @@
  {
   "id": "gun-spitter-empty",
   "area": "guns",
-  "status": "needed",
-  "note": "",
-  "desc": "Spitter: trigger on an empty clip"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Interface Sounds, RPG Audio)",
+  "desc": "Spitter: trigger on an empty clip",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/gun-spitter-empty-k-1.ogg",
+   "/sfx/kenney/gun-spitter-empty-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Interface Sounds, RPG Audio)"
  },
  {
   "id": "gun-lance-fire",
@@ -772,9 +849,16 @@
  {
   "id": "gun-lance-empty",
   "area": "guns",
-  "status": "needed",
-  "note": "",
-  "desc": "Lance: trigger on an empty clip"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (RPG Audio, UI Audio)",
+  "desc": "Lance: trigger on an empty clip",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/gun-lance-empty-k-1.ogg",
+   "/sfx/kenney/gun-lance-empty-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: RPG Audio, UI Audio)"
  },
  {
   "id": "gun-twins-fire",
@@ -793,9 +877,16 @@
  {
   "id": "gun-twins-empty",
   "area": "guns",
-  "status": "needed",
-  "note": "",
-  "desc": "DB2 Twins: trigger on an empty clip"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Interface Sounds, RPG Audio)",
+  "desc": "DB2 Twins: trigger on an empty clip",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/gun-twins-empty-k-1.ogg",
+   "/sfx/kenney/gun-twins-empty-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Interface Sounds, RPG Audio)"
  },
  {
   "id": "gun-backbone-fire",
@@ -814,9 +905,16 @@
  {
   "id": "gun-backbone-empty",
   "area": "guns",
-  "status": "needed",
-  "note": "",
-  "desc": "Backbone: trigger on an empty clip"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Interface Sounds, UI Audio)",
+  "desc": "Backbone: trigger on an empty clip",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/gun-backbone-empty-k-1.ogg",
+   "/sfx/kenney/gun-backbone-empty-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Interface Sounds, UI Audio)"
  },
  {
   "id": "gun-roar-fire",
@@ -835,9 +933,16 @@
  {
   "id": "gun-roar-empty",
   "area": "guns",
-  "status": "needed",
-  "note": "",
-  "desc": "Roar: trigger on an empty clip"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (RPG Audio, UI Audio)",
+  "desc": "Roar: trigger on an empty clip",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/gun-roar-empty-k-1.ogg",
+   "/sfx/kenney/gun-roar-empty-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: RPG Audio, UI Audio)"
  },
  {
   "id": "gun-charred-rifle-fire",
@@ -856,9 +961,16 @@
  {
   "id": "gun-charred-rifle-empty",
   "area": "guns",
-  "status": "needed",
-  "note": "",
-  "desc": "Charred Rifle: trigger on an empty clip"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Interface Sounds, RPG Audio)",
+  "desc": "Charred Rifle: trigger on an empty clip",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/gun-charred-rifle-empty-k-1.ogg",
+   "/sfx/kenney/gun-charred-rifle-empty-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Interface Sounds, RPG Audio)"
  },
  {
   "id": "gun-grinder-fire",
@@ -877,37 +989,72 @@
  {
   "id": "gun-grinder-empty",
   "area": "guns",
-  "status": "needed",
-  "note": "",
-  "desc": "Grinder: trigger on an empty clip"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Interface Sounds, UI Audio)",
+  "desc": "Grinder: trigger on an empty clip",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/gun-grinder-empty-k-1.ogg",
+   "/sfx/kenney/gun-grinder-empty-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Interface Sounds, UI Audio)"
  },
  {
   "id": "gun-draw",
   "area": "guns",
-  "status": "needed",
-  "note": "",
-  "desc": "Drawing or equipping a gun"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (RPG Audio)",
+  "desc": "Drawing or equipping a gun",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/gun-draw-k-1.ogg",
+   "/sfx/kenney/gun-draw-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: RPG Audio)"
  },
  {
   "id": "gun-holster",
   "area": "guns",
-  "status": "needed",
-  "note": "",
-  "desc": "Putting a gun away"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (RPG Audio)",
+  "desc": "Putting a gun away",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/gun-holster-k-1.ogg",
+   "/sfx/kenney/gun-holster-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: RPG Audio)"
  },
  {
   "id": "gun-swap",
   "area": "guns",
-  "status": "needed",
-  "note": "",
-  "desc": "Switching between guns on the hotbar"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (RPG Audio)",
+  "desc": "Switching between guns on the hotbar",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/gun-swap-k-1.ogg",
+   "/sfx/kenney/gun-swap-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: RPG Audio)"
  },
  {
   "id": "gun-round-hit-ground",
   "area": "guns",
-  "status": "needed",
-  "note": "",
-  "desc": "A round striking terrain or a prop: dull impact"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds)",
+  "desc": "A round striking terrain or a prop: dull impact",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/gun-round-hit-ground-k-1.ogg",
+   "/sfx/kenney/gun-round-hit-ground-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "gun-round-whiz",
@@ -919,30 +1066,58 @@
  {
   "id": "move-barrier-worn",
   "area": "moves-passive",
-  "status": "needed",
-  "note": "",
-  "desc": "Barrier: put on (and a quiet held loop while it drains, if it does)"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit",
+  "desc": "Barrier: put on (and a quiet held loop while it drains, if it does)",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-barrier-worn-k-1.ogg",
+   "/sfx/kenney/move-barrier-worn-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Sci-fi Sounds)"
  },
  {
   "id": "move-barrier-off",
   "area": "moves-passive",
-  "status": "needed",
-  "note": "",
-  "desc": "Barrier: dropped or run dry"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit",
+  "desc": "Barrier: dropped or run dry",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-barrier-off-k-1.ogg",
+   "/sfx/kenney/move-barrier-off-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Sci-fi Sounds)"
  },
  {
   "id": "move-bulwark-worn",
   "area": "moves-passive",
-  "status": "needed",
-  "note": "",
-  "desc": "Bulwark: put on (and a quiet held loop while it drains, if it does)"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit",
+  "desc": "Bulwark: put on (and a quiet held loop while it drains, if it does)",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-bulwark-worn-k-1.ogg",
+   "/sfx/kenney/move-bulwark-worn-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Sci-fi Sounds)"
  },
  {
   "id": "move-bulwark-off",
   "area": "moves-passive",
-  "status": "needed",
-  "note": "",
-  "desc": "Bulwark: dropped or run dry"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit",
+  "desc": "Bulwark: dropped or run dry",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-bulwark-off-k-1.ogg",
+   "/sfx/kenney/move-bulwark-off-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Sci-fi Sounds)"
  },
  {
   "id": "move-flame-manipulation-worn",
@@ -975,16 +1150,30 @@
  {
   "id": "move-iron-skin-worn",
   "area": "moves-passive",
-  "status": "needed",
-  "note": "",
-  "desc": "Iron Skin: put on (and a quiet held loop while it drains, if it does)"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit",
+  "desc": "Iron Skin: put on (and a quiet held loop while it drains, if it does)",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-iron-skin-worn-k-1.ogg",
+   "/sfx/kenney/move-iron-skin-worn-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Sci-fi Sounds)"
  },
  {
   "id": "move-iron-skin-off",
   "area": "moves-passive",
-  "status": "needed",
-  "note": "",
-  "desc": "Iron Skin: dropped or run dry"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit",
+  "desc": "Iron Skin: dropped or run dry",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-iron-skin-off-k-1.ogg",
+   "/sfx/kenney/move-iron-skin-off-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Sci-fi Sounds)"
  },
  {
   "id": "move-bind-mastery-worn",
@@ -1017,16 +1206,30 @@
  {
   "id": "move-molten-shell-worn",
   "area": "moves-passive",
-  "status": "needed",
-  "note": "",
-  "desc": "Molten Shell: put on (and a quiet held loop while it drains, if it does)"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit",
+  "desc": "Molten Shell: put on (and a quiet held loop while it drains, if it does)",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-molten-shell-worn-k-1.ogg",
+   "/sfx/kenney/move-molten-shell-worn-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Sci-fi Sounds)"
  },
  {
   "id": "move-molten-shell-off",
   "area": "moves-passive",
-  "status": "needed",
-  "note": "",
-  "desc": "Molten Shell: dropped or run dry"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit",
+  "desc": "Molten Shell: dropped or run dry",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-molten-shell-off-k-1.ogg",
+   "/sfx/kenney/move-molten-shell-off-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Sci-fi Sounds)"
  },
  {
   "id": "move-storm-cloak-worn",
@@ -1045,16 +1248,30 @@
  {
   "id": "move-ice-armor-worn",
   "area": "moves-passive",
-  "status": "needed",
-  "note": "",
-  "desc": "Ice Armor: put on (and a quiet held loop while it drains, if it does)"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit",
+  "desc": "Ice Armor: put on (and a quiet held loop while it drains, if it does)",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-ice-armor-worn-k-1.ogg",
+   "/sfx/kenney/move-ice-armor-worn-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Sci-fi Sounds)"
  },
  {
   "id": "move-ice-armor-off",
   "area": "moves-passive",
-  "status": "needed",
-  "note": "",
-  "desc": "Ice Armor: dropped or run dry"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit",
+  "desc": "Ice Armor: dropped or run dry",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-ice-armor-off-k-1.ogg",
+   "/sfx/kenney/move-ice-armor-off-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Sci-fi Sounds)"
  },
  {
   "id": "move-tremor-sense-worn",
@@ -1087,9 +1304,16 @@
  {
   "id": "move-static-burst-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Static Burst: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Static Burst: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-static-burst-impact-k-1.ogg",
+   "/sfx/kenney/move-static-burst-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-firewall-cast",
@@ -1108,9 +1332,16 @@
  {
   "id": "move-firewall-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Firewall: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit",
+  "desc": "Firewall: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-firewall-impact-k-1.ogg",
+   "/sfx/kenney/move-firewall-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Sci-fi Sounds)"
  },
  {
   "id": "move-flame-infusion-cast",
@@ -1129,9 +1360,16 @@
  {
   "id": "move-flame-infusion-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Flame Infusion: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit",
+  "desc": "Flame Infusion: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-flame-infusion-impact-k-1.ogg",
+   "/sfx/kenney/move-flame-infusion-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Sci-fi Sounds)"
  },
  {
   "id": "move-mend-cast",
@@ -1150,9 +1388,16 @@
  {
   "id": "move-mend-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Mend: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Mend: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-mend-impact-k-1.ogg",
+   "/sfx/kenney/move-mend-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-ice-dart-cast",
@@ -1171,9 +1416,16 @@
  {
   "id": "move-ice-dart-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Ice Dart: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Ice Dart: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-ice-dart-impact-k-1.ogg",
+   "/sfx/kenney/move-ice-dart-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-enlighten-cast",
@@ -1192,9 +1444,16 @@
  {
   "id": "move-enlighten-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Enlighten: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Enlighten: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-enlighten-impact-k-1.ogg",
+   "/sfx/kenney/move-enlighten-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-stonewall-cast",
@@ -1213,9 +1472,16 @@
  {
   "id": "move-stonewall-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Stonewall: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Stonewall: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-stonewall-impact-k-1.ogg",
+   "/sfx/kenney/move-stonewall-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-shackle-cast",
@@ -1234,9 +1500,16 @@
  {
   "id": "move-shackle-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Shackle: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Shackle: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-shackle-impact-k-1.ogg",
+   "/sfx/kenney/move-shackle-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-living-architecture-cast",
@@ -1255,9 +1528,16 @@
  {
   "id": "move-living-architecture-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Living Architecture: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Living Architecture: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-living-architecture-impact-k-1.ogg",
+   "/sfx/kenney/move-living-architecture-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-tidal-arms-cast",
@@ -1276,9 +1556,16 @@
  {
   "id": "move-tidal-arms-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Tidal Arms: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Tidal Arms: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-tidal-arms-impact-k-1.ogg",
+   "/sfx/kenney/move-tidal-arms-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-flash-freeze-cast",
@@ -1297,9 +1584,16 @@
  {
   "id": "move-flash-freeze-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Flash Freeze: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Flash Freeze: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-flash-freeze-impact-k-1.ogg",
+   "/sfx/kenney/move-flash-freeze-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-pressure-lance-cast",
@@ -1318,9 +1612,16 @@
  {
   "id": "move-pressure-lance-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Pressure Lance: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Pressure Lance: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-pressure-lance-impact-k-1.ogg",
+   "/sfx/kenney/move-pressure-lance-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-fog-bank-cast",
@@ -1339,9 +1640,16 @@
  {
   "id": "move-fog-bank-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Fog Bank: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Fog Bank: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-fog-bank-impact-k-1.ogg",
+   "/sfx/kenney/move-fog-bank-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-drowning-grasp-cast",
@@ -1360,9 +1668,16 @@
  {
   "id": "move-drowning-grasp-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Drowning Grasp: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds, Sci-fi Sounds), generic material fit",
+  "desc": "Drowning Grasp: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-drowning-grasp-impact-k-1.ogg",
+   "/sfx/kenney/move-drowning-grasp-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds, Sci-fi Sounds)"
  },
  {
   "id": "move-glacial-path-cast",
@@ -1381,9 +1696,16 @@
  {
   "id": "move-glacial-path-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Glacial Path: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Glacial Path: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-glacial-path-impact-k-1.ogg",
+   "/sfx/kenney/move-glacial-path-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-lava-stride-cast",
@@ -1402,9 +1724,16 @@
  {
   "id": "move-lava-stride-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Lava Stride: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Lava Stride: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-lava-stride-impact-k-1.ogg",
+   "/sfx/kenney/move-lava-stride-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-flashpoint-cast",
@@ -1423,9 +1752,16 @@
  {
   "id": "move-flashpoint-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Flashpoint: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit",
+  "desc": "Flashpoint: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-flashpoint-impact-k-1.ogg",
+   "/sfx/kenney/move-flashpoint-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Sci-fi Sounds)"
  },
  {
   "id": "move-forge-fist-cast",
@@ -1444,9 +1780,16 @@
  {
   "id": "move-forge-fist-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Forge Fist: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Forge Fist: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-forge-fist-impact-k-1.ogg",
+   "/sfx/kenney/move-forge-fist-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-heat-mirage-cast",
@@ -1465,9 +1808,16 @@
  {
   "id": "move-heat-mirage-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Heat Mirage: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Heat Mirage: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-heat-mirage-impact-k-1.ogg",
+   "/sfx/kenney/move-heat-mirage-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-volcano-spike-cast",
@@ -1486,9 +1836,16 @@
  {
   "id": "move-volcano-spike-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Volcano Spike: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Volcano Spike: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-volcano-spike-impact-k-1.ogg",
+   "/sfx/kenney/move-volcano-spike-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-ember-trail-cast",
@@ -1507,9 +1864,16 @@
  {
   "id": "move-ember-trail-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Ember Trail: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit",
+  "desc": "Ember Trail: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-ember-trail-impact-k-1.ogg",
+   "/sfx/kenney/move-ember-trail-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Sci-fi Sounds)"
  },
  {
   "id": "move-crystal-barrage-cast",
@@ -1528,9 +1892,16 @@
  {
   "id": "move-crystal-barrage-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Crystal Barrage: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Crystal Barrage: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-crystal-barrage-impact-k-1.ogg",
+   "/sfx/kenney/move-crystal-barrage-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-grindstone-cast",
@@ -1549,9 +1920,16 @@
  {
   "id": "move-grindstone-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Grindstone: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Grindstone: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-grindstone-impact-k-1.ogg",
+   "/sfx/kenney/move-grindstone-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-dust-lung-cast",
@@ -1570,9 +1948,16 @@
  {
   "id": "move-dust-lung-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Dust Lung: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Dust Lung: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-dust-lung-impact-k-1.ogg",
+   "/sfx/kenney/move-dust-lung-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-quake-step-cast",
@@ -1591,9 +1976,16 @@
  {
   "id": "move-quake-step-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Quake Step: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Quake Step: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-quake-step-impact-k-1.ogg",
+   "/sfx/kenney/move-quake-step-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-shard-grenade-cast",
@@ -1612,9 +2004,16 @@
  {
   "id": "move-shard-grenade-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Shard Grenade: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Shard Grenade: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-shard-grenade-impact-k-1.ogg",
+   "/sfx/kenney/move-shard-grenade-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-sandstorm-veil-cast",
@@ -1633,9 +2032,16 @@
  {
   "id": "move-sandstorm-veil-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Sandstorm Veil: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Sandstorm Veil: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-sandstorm-veil-impact-k-1.ogg",
+   "/sfx/kenney/move-sandstorm-veil-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-overcharge-cast",
@@ -1654,9 +2060,16 @@
  {
   "id": "move-overcharge-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Overcharge: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit",
+  "desc": "Overcharge: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-overcharge-impact-k-1.ogg",
+   "/sfx/kenney/move-overcharge-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Sci-fi Sounds)"
  },
  {
   "id": "move-gale-cutter-cast",
@@ -1675,9 +2088,16 @@
  {
   "id": "move-gale-cutter-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Gale Cutter: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Gale Cutter: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-gale-cutter-impact-k-1.ogg",
+   "/sfx/kenney/move-gale-cutter-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-updraft-cast",
@@ -1696,9 +2116,16 @@
  {
   "id": "move-updraft-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Updraft: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Updraft: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-updraft-impact-k-1.ogg",
+   "/sfx/kenney/move-updraft-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-thunder-step-cast",
@@ -1717,9 +2144,16 @@
  {
   "id": "move-thunder-step-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Thunder Step: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit",
+  "desc": "Thunder Step: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-thunder-step-impact-k-1.ogg",
+   "/sfx/kenney/move-thunder-step-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Sci-fi Sounds)"
  },
  {
   "id": "move-bolt-snipe-cast",
@@ -1738,9 +2172,16 @@
  {
   "id": "move-bolt-snipe-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Bolt Snipe: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Bolt Snipe: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-bolt-snipe-impact-k-1.ogg",
+   "/sfx/kenney/move-bolt-snipe-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-static-field-cast",
@@ -1759,9 +2200,16 @@
  {
   "id": "move-static-field-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Static Field: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Static Field: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-static-field-impact-k-1.ogg",
+   "/sfx/kenney/move-static-field-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-pressure-drop-cast",
@@ -1780,9 +2228,16 @@
  {
   "id": "move-pressure-drop-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Pressure Drop: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Pressure Drop: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-pressure-drop-impact-k-1.ogg",
+   "/sfx/kenney/move-pressure-drop-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-quickform-cast",
@@ -1801,9 +2256,16 @@
  {
   "id": "move-quickform-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Quickform: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Quickform: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-quickform-impact-k-1.ogg",
+   "/sfx/kenney/move-quickform-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-waymark-cast",
@@ -1822,9 +2284,16 @@
  {
   "id": "move-waymark-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Waymark: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Waymark: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-waymark-impact-k-1.ogg",
+   "/sfx/kenney/move-waymark-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-forked-bolt-cast",
@@ -1843,9 +2312,16 @@
  {
   "id": "move-forked-bolt-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Forked Bolt: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit",
+  "desc": "Forked Bolt: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-forked-bolt-impact-k-1.ogg",
+   "/sfx/kenney/move-forked-bolt-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Sci-fi Sounds)"
  },
  {
   "id": "move-squall-cast",
@@ -1864,9 +2340,16 @@
  {
   "id": "move-squall-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Squall: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds, Sci-fi Sounds), generic material fit",
+  "desc": "Squall: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-squall-impact-k-1.ogg",
+   "/sfx/kenney/move-squall-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds, Sci-fi Sounds)"
  },
  {
   "id": "move-keenshard-cast",
@@ -1885,9 +2368,16 @@
  {
   "id": "move-keenshard-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Keenshard: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Keenshard: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-keenshard-impact-k-1.ogg",
+   "/sfx/kenney/move-keenshard-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-meltbore-cast",
@@ -1906,9 +2396,16 @@
  {
   "id": "move-meltbore-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Meltbore: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Meltbore: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-meltbore-impact-k-1.ogg",
+   "/sfx/kenney/move-meltbore-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-hush-cast",
@@ -1927,9 +2424,16 @@
  {
   "id": "move-hush-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Hush: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Hush: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-hush-impact-k-1.ogg",
+   "/sfx/kenney/move-hush-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-threshold-cast",
@@ -1948,9 +2452,16 @@
  {
   "id": "move-threshold-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Threshold: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Threshold: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-threshold-impact-k-1.ogg",
+   "/sfx/kenney/move-threshold-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-chain-lightning-cast",
@@ -1969,9 +2480,16 @@
  {
   "id": "move-chain-lightning-impact",
   "area": "moves-ultimate",
-  "status": "needed",
-  "note": "",
-  "desc": "Chain Lightning: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Chain Lightning: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-chain-lightning-impact-k-1.ogg",
+   "/sfx/kenney/move-chain-lightning-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-flame-barrage-cast",
@@ -1990,9 +2508,16 @@
  {
   "id": "move-flame-barrage-impact",
   "area": "moves-ultimate",
-  "status": "needed",
-  "note": "",
-  "desc": "Flame Barrage: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit",
+  "desc": "Flame Barrage: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-flame-barrage-impact-k-1.ogg",
+   "/sfx/kenney/move-flame-barrage-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Sci-fi Sounds)"
  },
  {
   "id": "move-gate-cast",
@@ -2011,9 +2536,16 @@
  {
   "id": "move-gate-impact",
   "area": "moves-ultimate",
-  "status": "needed",
-  "note": "",
-  "desc": "Gate: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Gate: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-gate-impact-k-1.ogg",
+   "/sfx/kenney/move-gate-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-healing-grove-cast",
@@ -2032,9 +2564,16 @@
  {
   "id": "move-healing-grove-impact",
   "area": "moves-ultimate",
-  "status": "needed",
-  "note": "",
-  "desc": "Healing Grove: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Healing Grove: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-healing-grove-impact-k-1.ogg",
+   "/sfx/kenney/move-healing-grove-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-cordon-cast",
@@ -2053,9 +2592,16 @@
  {
   "id": "move-cordon-impact",
   "area": "moves-ultimate",
-  "status": "needed",
-  "note": "",
-  "desc": "Cordon: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Cordon: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-cordon-impact-k-1.ogg",
+   "/sfx/kenney/move-cordon-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-grey-arena-cast",
@@ -2074,9 +2620,16 @@
  {
   "id": "move-grey-arena-impact",
   "area": "moves-ultimate",
-  "status": "needed",
-  "note": "",
-  "desc": "Grey Arena: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Grey Arena: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-grey-arena-impact-k-1.ogg",
+   "/sfx/kenney/move-grey-arena-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-healing-stream-cast",
@@ -2095,9 +2648,16 @@
  {
   "id": "move-healing-stream-impact",
   "area": "moves-ultimate",
-  "status": "needed",
-  "note": "",
-  "desc": "Healing Stream: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Healing Stream: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-healing-stream-impact-k-1.ogg",
+   "/sfx/kenney/move-healing-stream-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-vein-puppet-cast",
@@ -2116,9 +2676,16 @@
  {
   "id": "move-vein-puppet-impact",
   "area": "moves-ultimate",
-  "status": "needed",
-  "note": "",
-  "desc": "Vein Puppet: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Vein Puppet: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-vein-puppet-impact-k-1.ogg",
+   "/sfx/kenney/move-vein-puppet-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-firestorm-cast",
@@ -2137,9 +2704,16 @@
  {
   "id": "move-firestorm-impact",
   "area": "moves-ultimate",
-  "status": "needed",
-  "note": "",
-  "desc": "Firestorm: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit",
+  "desc": "Firestorm: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-firestorm-impact-k-1.ogg",
+   "/sfx/kenney/move-firestorm-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Sci-fi Sounds)"
  },
  {
   "id": "move-cyclone-cage-cast",
@@ -2158,9 +2732,16 @@
  {
   "id": "move-cyclone-cage-impact",
   "area": "moves-ultimate",
-  "status": "needed",
-  "note": "",
-  "desc": "Cyclone Cage: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Cyclone Cage: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-cyclone-cage-impact-k-1.ogg",
+   "/sfx/kenney/move-cyclone-cage-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-pillar-tomb-cast",
@@ -2179,9 +2760,16 @@
  {
   "id": "move-pillar-tomb-impact",
   "area": "moves-ultimate",
-  "status": "needed",
-  "note": "",
-  "desc": "Pillar Tomb: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Pillar Tomb: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-pillar-tomb-impact-k-1.ogg",
+   "/sfx/kenney/move-pillar-tomb-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-living-fortress-cast",
@@ -2200,9 +2788,16 @@
  {
   "id": "move-living-fortress-impact",
   "area": "moves-ultimate",
-  "status": "needed",
-  "note": "",
-  "desc": "Living Fortress: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Living Fortress: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-living-fortress-impact-k-1.ogg",
+   "/sfx/kenney/move-living-fortress-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-overpressure-cast",
@@ -2221,9 +2816,16 @@
  {
   "id": "move-overpressure-impact",
   "area": "moves-ultimate",
-  "status": "needed",
-  "note": "",
-  "desc": "Overpressure: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Overpressure: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-overpressure-impact-k-1.ogg",
+   "/sfx/kenney/move-overpressure-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-monsoon-veil-cast",
@@ -2242,9 +2844,16 @@
  {
   "id": "move-monsoon-veil-impact",
   "area": "moves-ultimate",
-  "status": "needed",
-  "note": "",
-  "desc": "Monsoon Veil: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds, Sci-fi Sounds), generic material fit",
+  "desc": "Monsoon Veil: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-monsoon-veil-impact-k-1.ogg",
+   "/sfx/kenney/move-monsoon-veil-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds, Sci-fi Sounds)"
  },
  {
   "id": "move-emberglass-cast",
@@ -2263,9 +2872,16 @@
  {
   "id": "move-emberglass-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Emberglass: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Emberglass: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-emberglass-impact-k-1.ogg",
+   "/sfx/kenney/move-emberglass-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-mending-thread-cast",
@@ -2284,9 +2900,16 @@
  {
   "id": "move-mending-thread-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Mending Thread: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Mending Thread: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-mending-thread-impact-k-1.ogg",
+   "/sfx/kenney/move-mending-thread-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-wind-shear-cast",
@@ -2305,9 +2928,16 @@
  {
   "id": "move-wind-shear-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Wind Shear: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Wind Shear: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-wind-shear-impact-k-1.ogg",
+   "/sfx/kenney/move-wind-shear-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-riptide-cast",
@@ -2326,9 +2956,16 @@
  {
   "id": "move-riptide-impact",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Riptide: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds, Sci-fi Sounds), generic material fit",
+  "desc": "Riptide: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-riptide-impact-k-1.ogg",
+   "/sfx/kenney/move-riptide-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds, Sci-fi Sounds)"
  },
  {
   "id": "move-monolith-cast",
@@ -2347,9 +2984,16 @@
  {
   "id": "move-monolith-impact",
   "area": "moves-ultimate",
-  "status": "needed",
-  "note": "",
-  "desc": "Monolith: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Monolith: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-monolith-impact-k-1.ogg",
+   "/sfx/kenney/move-monolith-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-shatterfield-cast",
@@ -2368,9 +3012,16 @@
  {
   "id": "move-shatterfield-impact",
   "area": "moves-ultimate",
-  "status": "needed",
-  "note": "",
-  "desc": "Shatterfield: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Shatterfield: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-shatterfield-impact-k-1.ogg",
+   "/sfx/kenney/move-shatterfield-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-stormbank-cast",
@@ -2389,9 +3040,16 @@
  {
   "id": "move-stormbank-impact",
   "area": "moves-ultimate",
-  "status": "needed",
-  "note": "",
-  "desc": "Stormbank: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit",
+  "desc": "Stormbank: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-stormbank-impact-k-1.ogg",
+   "/sfx/kenney/move-stormbank-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Sci-fi Sounds)"
  },
  {
   "id": "move-exhale-cast",
@@ -2410,9 +3068,16 @@
  {
   "id": "move-exhale-impact",
   "area": "moves-ultimate",
-  "status": "needed",
-  "note": "",
-  "desc": "Exhale: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Exhale: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-exhale-impact-k-1.ogg",
+   "/sfx/kenney/move-exhale-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-pyroclast-cast",
@@ -2431,9 +3096,16 @@
  {
   "id": "move-pyroclast-impact",
   "area": "moves-ultimate",
-  "status": "needed",
-  "note": "",
-  "desc": "Pyroclast: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit",
+  "desc": "Pyroclast: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-pyroclast-impact-k-1.ogg",
+   "/sfx/kenney/move-pyroclast-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Sci-fi Sounds)"
  },
  {
   "id": "move-counterpoint-cast",
@@ -2452,9 +3124,16 @@
  {
   "id": "move-counterpoint-impact",
   "area": "moves-combo",
-  "status": "needed",
-  "note": "",
-  "desc": "Counterpoint: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Counterpoint: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-counterpoint-impact-k-1.ogg",
+   "/sfx/kenney/move-counterpoint-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "move-vaporscreen-cast",
@@ -2473,9 +3152,16 @@
  {
   "id": "move-vaporscreen-impact",
   "area": "moves-combo",
-  "status": "needed",
-  "note": "",
-  "desc": "Vaporscreen: impact or end"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "desc": "Vaporscreen: impact or end",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/move-vaporscreen-impact-k-1.ogg",
+   "/sfx/kenney/move-vaporscreen-impact-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "spirit-vulnyx-call",
@@ -2830,44 +3516,86 @@
  {
   "id": "hit-hollow",
   "area": "combat",
-  "status": "needed",
-  "note": "",
-  "desc": "Keeper hits a Hollow: the hit sound (M291 hit feel)"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds)",
+  "desc": "Keeper hits a Hollow: the hit sound (M291 hit feel)",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/hit-hollow-k-1.ogg",
+   "/sfx/kenney/hit-hollow-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "hit-hollow-crit",
   "area": "combat",
-  "status": "needed",
-  "note": "",
-  "desc": "Keeper lands a head or crit hit: sharper sting"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds)",
+  "desc": "Keeper lands a head or crit hit: sharper sting",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/hit-hollow-crit-k-1.ogg",
+   "/sfx/kenney/hit-hollow-crit-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "hit-champion",
   "area": "combat",
-  "status": "needed",
-  "note": "",
-  "desc": "Keeper hits a champion"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds)",
+  "desc": "Keeper hits a champion",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/hit-champion-k-1.ogg",
+   "/sfx/kenney/hit-champion-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "hit-kill",
   "area": "combat",
-  "status": "needed",
-  "note": "",
-  "desc": "Kill confirm sting"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds, Interface Sounds)",
+  "desc": "Kill confirm sting",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/hit-kill-k-1.ogg",
+   "/sfx/kenney/hit-kill-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds, Interface Sounds)"
  },
  {
   "id": "hit-block",
   "area": "combat",
-  "status": "needed",
-  "note": "",
-  "desc": "Hit absorbed by a shell or barrier"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds)",
+  "desc": "Hit absorbed by a shell or barrier",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/hit-block-k-1.ogg",
+   "/sfx/kenney/hit-block-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "hurt-keeper",
   "area": "combat",
-  "status": "needed",
-  "note": "",
-  "desc": "Keeper takes a hit (lighter side of M291 hit feel)"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds)",
+  "desc": "Keeper takes a hit (lighter side of M291 hit feel)",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/hurt-keeper-k-1.ogg",
+   "/sfx/kenney/hurt-keeper-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "hurt-keeper-low",
@@ -2879,23 +3607,43 @@
  {
   "id": "death-keeper",
   "area": "combat",
-  "status": "needed",
-  "note": "",
-  "desc": "Keeper goes down"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds)",
+  "desc": "Keeper goes down",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/death-keeper-k-1.ogg",
+   "/sfx/kenney/death-keeper-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "revive-keeper",
   "area": "combat",
-  "status": "needed",
-  "note": "",
-  "desc": "Keeper gets back up"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Interface Sounds)",
+  "desc": "Keeper gets back up",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/revive-keeper-k-1.ogg"
+  ],
+  "licence": "CC0 (Kenney: Interface Sounds)"
  },
  {
   "id": "death-hollow",
   "area": "combat",
-  "status": "needed",
-  "note": "",
-  "desc": "Hollow dies (hollow-disperse exists; this is the kill beat)"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds)",
+  "desc": "Hollow dies (hollow-disperse exists; this is the kill beat)",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/death-hollow-k-1.ogg",
+   "/sfx/kenney/death-hollow-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "hollow-aggro",
@@ -2907,268 +3655,534 @@
  {
   "id": "hollow-hurt",
   "area": "combat",
-  "status": "needed",
-  "note": "",
-  "desc": "A Hollow is hit"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds)",
+  "desc": "A Hollow is hit",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/hollow-hurt-k-1.ogg",
+   "/sfx/kenney/hollow-hurt-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "punch-swing",
   "area": "combat",
-  "status": "needed",
-  "note": "",
-  "desc": "Unarmed punch swing"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (RPG Audio)",
+  "desc": "Unarmed punch swing",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/punch-swing-k-1.ogg",
+   "/sfx/kenney/punch-swing-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: RPG Audio)"
  },
  {
   "id": "punch-hit",
   "area": "combat",
-  "status": "needed",
-  "note": "",
-  "desc": "Unarmed punch lands"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds)",
+  "desc": "Unarmed punch lands",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/punch-hit-k-1.ogg",
+   "/sfx/kenney/punch-hit-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "mana-low",
   "area": "combat",
-  "status": "needed",
-  "note": "",
-  "desc": "Mana nearly out: soft warning"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Interface Sounds)",
+  "desc": "Mana nearly out: soft warning",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/mana-low-k-1.ogg",
+   "/sfx/kenney/mana-low-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Interface Sounds)"
  },
  {
   "id": "damage-number-tick",
   "area": "combat",
-  "status": "needed",
-  "note": "",
-  "desc": "Optional tick under a pooled damage number"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Interface Sounds)",
+  "desc": "Optional tick under a pooled damage number",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/damage-number-tick-k-1.ogg",
+   "/sfx/kenney/damage-number-tick-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Interface Sounds)"
  },
  {
   "id": "bag-open",
   "area": "ui",
-  "status": "needed",
-  "note": "",
-  "desc": "Bag opens"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (RPG Audio)",
+  "desc": "Bag opens",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/bag-open-k-1.ogg",
+   "/sfx/kenney/bag-open-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: RPG Audio)"
  },
  {
   "id": "bag-close",
   "area": "ui",
-  "status": "needed",
-  "note": "",
-  "desc": "Bag closes"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (RPG Audio)",
+  "desc": "Bag closes",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/bag-close-k-1.ogg",
+   "/sfx/kenney/bag-close-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: RPG Audio)"
  },
  {
   "id": "bag-item-pick",
   "area": "ui",
-  "status": "needed",
-  "note": "",
-  "desc": "Pick an item up in the bag"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Interface Sounds, RPG Audio)",
+  "desc": "Pick an item up in the bag",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/bag-item-pick-k-1.ogg",
+   "/sfx/kenney/bag-item-pick-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Interface Sounds, RPG Audio)"
  },
  {
   "id": "bag-item-drop",
   "area": "ui",
-  "status": "needed",
-  "note": "",
-  "desc": "Drop or put down an item"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Interface Sounds, RPG Audio)",
+  "desc": "Drop or put down an item",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/bag-item-drop-k-1.ogg",
+   "/sfx/kenney/bag-item-drop-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Interface Sounds, RPG Audio)"
  },
  {
   "id": "bag-equip",
   "area": "ui",
-  "status": "needed",
-  "note": "",
-  "desc": "Equip an item"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (RPG Audio)",
+  "desc": "Equip an item",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/bag-equip-k-1.ogg",
+   "/sfx/kenney/bag-equip-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: RPG Audio)"
  },
  {
   "id": "bag-full",
   "area": "ui",
-  "status": "needed",
-  "note": "",
-  "desc": "Bag is full: refuse"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Interface Sounds)",
+  "desc": "Bag is full: refuse",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/bag-full-k-1.ogg",
+   "/sfx/kenney/bag-full-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Interface Sounds)"
  },
  {
   "id": "hotbar-select",
   "area": "ui",
-  "status": "needed",
-  "note": "",
-  "desc": "Hotbar slot selected"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Interface Sounds, UI Audio)",
+  "desc": "Hotbar slot selected",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/hotbar-select-k-1.ogg",
+   "/sfx/kenney/hotbar-select-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Interface Sounds, UI Audio)"
  },
  {
   "id": "shop-open",
   "area": "ui",
-  "status": "needed",
-  "note": "",
-  "desc": "Shop panel opens"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Interface Sounds, RPG Audio)",
+  "desc": "Shop panel opens",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/shop-open-k-1.ogg",
+   "/sfx/kenney/shop-open-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Interface Sounds, RPG Audio)"
  },
  {
   "id": "shop-buy",
   "area": "ui",
-  "status": "needed",
-  "note": "",
-  "desc": "Buy: coin and item"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Interface Sounds, RPG Audio)",
+  "desc": "Buy: coin and item",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/shop-buy-k-1.ogg",
+   "/sfx/kenney/shop-buy-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Interface Sounds, RPG Audio)"
  },
  {
   "id": "shop-sell",
   "area": "ui",
-  "status": "needed",
-  "note": "",
-  "desc": "Sell: coin"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Interface Sounds, RPG Audio)",
+  "desc": "Sell: coin",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/shop-sell-k-1.ogg",
+   "/sfx/kenney/shop-sell-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Interface Sounds, RPG Audio)"
  },
  {
   "id": "shop-deny",
   "area": "ui",
-  "status": "needed",
-  "note": "",
-  "desc": "Cannot afford or refused"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Interface Sounds)",
+  "desc": "Cannot afford or refused",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/shop-deny-k-1.ogg",
+   "/sfx/kenney/shop-deny-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Interface Sounds)"
  },
  {
   "id": "map-open",
   "area": "ui",
-  "status": "needed",
-  "note": "",
-  "desc": "Map opens"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Interface Sounds, RPG Audio)",
+  "desc": "Map opens",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/map-open-k-1.ogg",
+   "/sfx/kenney/map-open-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Interface Sounds, RPG Audio)"
  },
  {
   "id": "map-close",
   "area": "ui",
-  "status": "needed",
-  "note": "",
-  "desc": "Map closes"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Interface Sounds, RPG Audio)",
+  "desc": "Map closes",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/map-close-k-1.ogg",
+   "/sfx/kenney/map-close-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Interface Sounds, RPG Audio)"
  },
  {
   "id": "map-pin",
   "area": "ui",
-  "status": "needed",
-  "note": "",
-  "desc": "Place a map pin or waypoint"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Interface Sounds)",
+  "desc": "Place a map pin or waypoint",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/map-pin-k-1.ogg",
+   "/sfx/kenney/map-pin-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Interface Sounds)"
  },
  {
   "id": "map-zoom",
   "area": "ui",
-  "status": "needed",
-  "note": "",
-  "desc": "Map zoom step"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Interface Sounds)",
+  "desc": "Map zoom step",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/map-zoom-k-1.ogg",
+   "/sfx/kenney/map-zoom-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Interface Sounds)"
  },
  {
   "id": "chord-invite-in",
   "area": "ui",
-  "status": "needed",
-  "note": "",
-  "desc": "Chord invite arrives"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Interface Sounds)",
+  "desc": "Chord invite arrives",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/chord-invite-in-k-1.ogg",
+   "/sfx/kenney/chord-invite-in-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Interface Sounds)"
  },
  {
   "id": "chord-accept",
   "area": "ui",
-  "status": "needed",
-  "note": "",
-  "desc": "Chord invite accepted"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Interface Sounds)",
+  "desc": "Chord invite accepted",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/chord-accept-k-1.ogg",
+   "/sfx/kenney/chord-accept-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Interface Sounds)"
  },
  {
   "id": "chord-decline",
   "area": "ui",
-  "status": "needed",
-  "note": "",
-  "desc": "Chord invite declined"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Interface Sounds)",
+  "desc": "Chord invite declined",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/chord-decline-k-1.ogg",
+   "/sfx/kenney/chord-decline-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Interface Sounds)"
  },
  {
   "id": "creator-pick",
   "area": "ui",
-  "status": "needed",
-  "note": "",
-  "desc": "Creator: pick an option"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Interface Sounds)",
+  "desc": "Creator: pick an option",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/creator-pick-k-1.ogg",
+   "/sfx/kenney/creator-pick-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Interface Sounds)"
  },
  {
   "id": "creator-confirm",
   "area": "ui",
-  "status": "needed",
-  "note": "",
-  "desc": "Creator: confirm the keeper"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Interface Sounds)",
+  "desc": "Creator: confirm the keeper",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/creator-confirm-k-1.ogg",
+   "/sfx/kenney/creator-confirm-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Interface Sounds)"
  },
  {
   "id": "journal-page",
   "area": "ui",
-  "status": "needed",
-  "note": "",
-  "desc": "Journal page turn"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (RPG Audio)",
+  "desc": "Journal page turn",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/journal-page-k-1.ogg",
+   "/sfx/kenney/journal-page-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: RPG Audio)"
  },
  {
   "id": "quest-bang",
   "area": "ui",
-  "status": "needed",
-  "note": "",
-  "desc": "New quest mark appears"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Interface Sounds)",
+  "desc": "New quest mark appears",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/quest-bang-k-1.ogg",
+   "/sfx/kenney/quest-bang-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Interface Sounds)"
  },
  {
   "id": "quest-done",
   "area": "ui",
-  "status": "needed",
-  "note": "",
-  "desc": "Quest done"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds, Interface Sounds)",
+  "desc": "Quest done",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/quest-done-k-1.ogg",
+   "/sfx/kenney/quest-done-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds, Interface Sounds)"
  },
  {
   "id": "toast",
   "area": "ui",
-  "status": "needed",
-  "note": "",
-  "desc": "General notice toast"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Interface Sounds)",
+  "desc": "General notice toast",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/toast-k-1.ogg",
+   "/sfx/kenney/toast-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Interface Sounds)"
  },
  {
   "id": "error",
   "area": "ui",
-  "status": "needed",
-  "note": "",
-  "desc": "Invalid action buzz"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Interface Sounds)",
+  "desc": "Invalid action buzz",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/error-k-1.ogg",
+   "/sfx/kenney/error-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Interface Sounds)"
  },
  {
   "id": "menu-move",
   "area": "ui",
-  "status": "needed",
-  "note": "",
-  "desc": "Menu cursor moves"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Interface Sounds, UI Audio)",
+  "desc": "Menu cursor moves",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/menu-move-k-1.ogg",
+   "/sfx/kenney/menu-move-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Interface Sounds, UI Audio)"
  },
  {
   "id": "start-card-tap",
   "area": "ui",
-  "status": "needed",
-  "note": "",
-  "desc": "Tap to start"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Interface Sounds, UI Audio)",
+  "desc": "Tap to start",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/start-card-tap-k-1.ogg",
+   "/sfx/kenney/start-card-tap-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Interface Sounds, UI Audio)"
  },
  {
   "id": "mp-friend-joined",
   "area": "multiplayer",
-  "status": "needed",
-  "note": "",
-  "desc": "A friend joins the world"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Interface Sounds)",
+  "desc": "A friend joins the world",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/mp-friend-joined-k-1.ogg",
+   "/sfx/kenney/mp-friend-joined-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Interface Sounds)"
  },
  {
   "id": "mp-friend-left",
   "area": "multiplayer",
-  "status": "needed",
-  "note": "",
-  "desc": "A friend leaves"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Interface Sounds)",
+  "desc": "A friend leaves",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/mp-friend-left-k-1.ogg",
+   "/sfx/kenney/mp-friend-left-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Interface Sounds)"
  },
  {
   "id": "mp-friend-nearby",
   "area": "multiplayer",
-  "status": "needed",
-  "note": "",
-  "desc": "A friend comes into range"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Interface Sounds)",
+  "desc": "A friend comes into range",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/mp-friend-nearby-k-1.ogg",
+   "/sfx/kenney/mp-friend-nearby-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Interface Sounds)"
  },
  {
   "id": "mp-invite-sent",
   "area": "multiplayer",
-  "status": "needed",
-  "note": "",
-  "desc": "Invite sent"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Interface Sounds)",
+  "desc": "Invite sent",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/mp-invite-sent-k-1.ogg",
+   "/sfx/kenney/mp-invite-sent-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Interface Sounds)"
  },
  {
   "id": "mp-party-formed",
   "area": "multiplayer",
-  "status": "needed",
-  "note": "",
-  "desc": "Party formed"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Interface Sounds)",
+  "desc": "Party formed",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/mp-party-formed-k-1.ogg",
+   "/sfx/kenney/mp-party-formed-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Interface Sounds)"
  },
  {
   "id": "mp-ping",
   "area": "multiplayer",
-  "status": "needed",
-  "note": "",
-  "desc": "Ping or call out to a friend"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Interface Sounds)",
+  "desc": "Ping or call out to a friend",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/mp-ping-k-1.ogg",
+   "/sfx/kenney/mp-ping-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Interface Sounds)"
  },
  {
   "id": "mp-remote-step",
@@ -3194,9 +4208,16 @@
  {
   "id": "work-done-farm",
   "area": "stations",
-  "status": "needed",
-  "note": "",
-  "desc": "Farm: a run lands, finish sting"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Interface Sounds, RPG Audio)",
+  "desc": "Farm: a run lands, finish sting",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/work-done-farm-k-1.ogg",
+   "/sfx/kenney/work-done-farm-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Interface Sounds, RPG Audio)"
  },
  {
   "id": "work-cooking-loop",
@@ -3208,9 +4229,16 @@
  {
   "id": "work-done-cooking",
   "area": "stations",
-  "status": "needed",
-  "note": "",
-  "desc": "Cooking: a run lands, finish sting"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (RPG Audio)",
+  "desc": "Cooking: a run lands, finish sting",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/work-done-cooking-k-1.ogg",
+   "/sfx/kenney/work-done-cooking-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: RPG Audio)"
  },
  {
   "id": "work-smith-loop",
@@ -3222,9 +4250,16 @@
  {
   "id": "work-done-smith",
   "area": "stations",
-  "status": "needed",
-  "note": "",
-  "desc": "Smithy: a run lands, finish sting"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds)",
+  "desc": "Smithy: a run lands, finish sting",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/work-done-smith-k-1.ogg",
+   "/sfx/kenney/work-done-smith-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "work-crusher-loop",
@@ -3236,9 +4271,16 @@
  {
   "id": "work-done-crusher",
   "area": "stations",
-  "status": "needed",
-  "note": "",
-  "desc": "Crusher Table: a run lands, finish sting"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds)",
+  "desc": "Crusher Table: a run lands, finish sting",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/work-done-crusher-k-1.ogg",
+   "/sfx/kenney/work-done-crusher-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "work-nook-loop",
@@ -3250,9 +4292,16 @@
  {
   "id": "work-done-nook",
   "area": "stations",
-  "status": "needed",
-  "note": "",
-  "desc": "Cauldron Nook: a run lands, finish sting"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Interface Sounds, RPG Audio)",
+  "desc": "Cauldron Nook: a run lands, finish sting",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/work-done-nook-k-1.ogg",
+   "/sfx/kenney/work-done-nook-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Interface Sounds, RPG Audio)"
  },
  {
   "id": "work-still-loop",
@@ -3264,9 +4313,16 @@
  {
   "id": "work-done-still",
   "area": "stations",
-  "status": "needed",
-  "note": "",
-  "desc": "Still: a run lands, finish sting"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Interface Sounds)",
+  "desc": "Still: a run lands, finish sting",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/work-done-still-k-1.ogg",
+   "/sfx/kenney/work-done-still-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Interface Sounds)"
  },
  {
   "id": "work-desk-loop",
@@ -3278,37 +4334,72 @@
  {
   "id": "work-done-desk",
   "area": "stations",
-  "status": "needed",
-  "note": "",
-  "desc": "Alchemy Desk: a run lands, finish sting"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Interface Sounds, RPG Audio)",
+  "desc": "Alchemy Desk: a run lands, finish sting",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/work-done-desk-k-1.ogg",
+   "/sfx/kenney/work-done-desk-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Interface Sounds, RPG Audio)"
  },
  {
   "id": "work-start",
   "area": "stations",
-  "status": "needed",
-  "note": "",
-  "desc": "Any station: a run starts"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Interface Sounds, UI Audio)",
+  "desc": "Any station: a run starts",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/work-start-k-1.ogg",
+   "/sfx/kenney/work-start-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Interface Sounds, UI Audio)"
  },
  {
   "id": "work-blocked",
   "area": "stations",
-  "status": "needed",
-  "note": "",
-  "desc": "Any station: run blocked (no inputs or caps full)"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Interface Sounds)",
+  "desc": "Any station: run blocked (no inputs or caps full)",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/work-blocked-k-1.ogg",
+   "/sfx/kenney/work-blocked-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Interface Sounds)"
  },
  {
   "id": "rinnshop-door",
   "area": "stations",
-  "status": "needed",
-  "note": "",
-  "desc": "Rinn shop: door or bell"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds, RPG Audio)",
+  "desc": "Rinn shop: door or bell",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/rinnshop-door-k-1.ogg",
+   "/sfx/kenney/rinnshop-door-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds, RPG Audio)"
  },
  {
   "id": "plant-seed",
   "area": "world",
-  "status": "needed",
-  "note": "",
-  "desc": "Plant a seed"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds, RPG Audio)",
+  "desc": "Plant a seed",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/plant-seed-k-1.ogg",
+   "/sfx/kenney/plant-seed-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds, RPG Audio)"
  },
  {
   "id": "water-plant",
@@ -3320,79 +4411,156 @@
  {
   "id": "harvest-crop",
   "area": "world",
-  "status": "needed",
-  "note": "",
-  "desc": "Harvest a crop"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds, RPG Audio)",
+  "desc": "Harvest a crop",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/harvest-crop-k-1.ogg",
+   "/sfx/kenney/harvest-crop-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds, RPG Audio)"
  },
  {
   "id": "dig",
   "area": "world",
-  "status": "needed",
-  "note": "",
-  "desc": "Dig into ground"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds)",
+  "desc": "Dig into ground",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/dig-k-1.ogg",
+   "/sfx/kenney/dig-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "place-build",
   "area": "world",
-  "status": "needed",
-  "note": "",
-  "desc": "Place a build piece"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds)",
+  "desc": "Place a build piece",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/place-build-k-1.ogg",
+   "/sfx/kenney/place-build-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "remove-build",
   "area": "world",
-  "status": "needed",
-  "note": "",
-  "desc": "Remove a build piece"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds)",
+  "desc": "Remove a build piece",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/remove-build-k-1.ogg",
+   "/sfx/kenney/remove-build-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "door-open",
   "area": "world",
-  "status": "needed",
-  "note": "",
-  "desc": "Door opens"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (RPG Audio)",
+  "desc": "Door opens",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/door-open-k-1.ogg",
+   "/sfx/kenney/door-open-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: RPG Audio)"
  },
  {
   "id": "door-close",
   "area": "world",
-  "status": "needed",
-  "note": "",
-  "desc": "Door closes"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (RPG Audio)",
+  "desc": "Door closes",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/door-close-k-1.ogg",
+   "/sfx/kenney/door-close-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: RPG Audio)"
  },
  {
   "id": "gate-open",
   "area": "world",
-  "status": "needed",
-  "note": "",
-  "desc": "Gate or ring opens"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (RPG Audio, Sci-fi Sounds)",
+  "desc": "Gate or ring opens",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/gate-open-k-1.ogg",
+   "/sfx/kenney/gate-open-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: RPG Audio, Sci-fi Sounds)"
  },
  {
   "id": "pickup-coin",
   "area": "world",
-  "status": "needed",
-  "note": "",
-  "desc": "Pick up coin"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (RPG Audio)",
+  "desc": "Pick up coin",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/pickup-coin-k-1.ogg",
+   "/sfx/kenney/pickup-coin-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: RPG Audio)"
  },
  {
   "id": "craft-done",
   "area": "world",
-  "status": "needed",
-  "note": "",
-  "desc": "Generic craft done"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Interface Sounds)",
+  "desc": "Generic craft done",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/craft-done-k-1.ogg",
+   "/sfx/kenney/craft-done-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Interface Sounds)"
  },
  {
   "id": "tree-fall",
   "area": "world",
-  "status": "needed",
-  "note": "",
-  "desc": "Tree falls"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds, RPG Audio)",
+  "desc": "Tree falls",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/tree-fall-k-1.ogg",
+   "/sfx/kenney/tree-fall-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds, RPG Audio)"
  },
  {
   "id": "crystal-break",
   "area": "world",
-  "status": "needed",
-  "note": "",
-  "desc": "Crystal breaks"
+  "status": "proposed",
+  "note": "M337: Kenney CC0 takes (Impact Sounds)",
+  "desc": "Crystal breaks",
+  "source": "cc0",
+  "bus": "sfx",
+  "files": [
+   "/sfx/kenney/crystal-break-k-1.ogg",
+   "/sfx/kenney/crystal-break-k-2.ogg"
+  ],
+  "licence": "CC0 (Kenney: Impact Sounds)"
  },
  {
   "id": "ambience-garden-bed",
