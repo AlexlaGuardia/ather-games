@@ -101,7 +101,9 @@ async function talkAt(p: Page, d: Door, label: string) {
   try { await p.screenshot({ path: `${out}/on-door-${d.key.replace(/[:]/g, '-')}.png` }) } catch { /* slow frame */ }
   // end the talk (its last answer is the goodbye), so the next door is reachable
   await p.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-talk-option]')].at(-1)?.click()); await sleep(800)
-  await p.keyboard.press('Escape'); await sleep(800)
+  // Esc only while the talk is still up: with nothing open, Esc opens Options, whose menu disables every door (triage 11-30:
+  // the next door's reach was false with Options open; the same door passed on a fresh page)
+  if (!(await poll(async () => !(await p.$('[data-talk-bubble]')), 4000))) { await p.keyboard.press('Escape'); await sleep(800) }
   await poll(async () => !(await p.$('[data-talk-bubble]')), 8000)
 }
 
@@ -134,6 +136,7 @@ try {
   await B.close()
   // the Enchant Temple on a fresh page: after the Co.'s talk (its answers open the contract board) the next Citadel door stays
   // held in the same page (r2-r4 11-30: any talk door after the Co.'s missed reach in the same page; each passed when it was not after the Co.)
+  // (triage 11-30: the cause was the check's own Esc after the goodbye opening Options; talkAt now presses Esc only while a talk is up)
   const C = await guest('on2', '&nyxclear=1')
   await talkAt(C, kept.temple, 'the Enchant Temple')
   await talkAt(C, kept.barrier, 'the Barrier runesmith (Veradyn)')
