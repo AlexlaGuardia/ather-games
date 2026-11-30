@@ -5,6 +5,7 @@
 //   1. a tap plans stairs climbing away from the view  2. Build stands them for 12 planks  3. the keeper walks up to floor 2
 //   4. a reload keeps them; 0 page errors.   npx tsx scripts/stairs-check.mts [--url ...] [--out dir]
 import puppeteer from 'puppeteer-core'
+import { pickCard } from './lib/plan-menu.mts'
 import { mkdirSync } from 'fs'
 import * as THREE from 'three'
 import { TABLE, KEEP_CLEAR } from '../src/app/shimmer/open/ather/rooms'
@@ -79,8 +80,6 @@ try {
   const settled = () => poll(async () => { const a = await view(); await sleep(500); const b = await view(); return Math.hypot(a.x - b.x, a.z - b.z) < 0.02 && Math.abs(a.yaw) < 0.01 && Math.abs(a.h - b.h) < 0.05 }, 60000)
   const stairs = () => p.evaluate(() => (JSON.parse(localStorage.getItem('open.works.v1') ?? '{}').stairs ?? {}) as Record<string, { mat: string; dir: number; draft?: boolean }>)
   const press = async (x: number, y: number) => { await p.evaluate((px: number, py: number) => { for (const e of document.elementsFromPoint(px, py)) { if (e.tagName === 'CANVAS') break; (e as HTMLElement).style.pointerEvents = 'none'; (e as HTMLElement).dataset.pe = '1' } }, x, y); await p.mouse.move(x, y); await p.mouse.down(); await sleep(120); await p.mouse.move(x + 1, y + 1); await p.mouse.up(); await p.evaluate(() => document.querySelectorAll<HTMLElement>('[data-pe]').forEach(e => { e.style.pointerEvents = ''; delete e.dataset.pe })) }
-  // M315: the bar is Catalog / Erase / House; a tool is picked from a Catalog card and shows as one 'on' chip (data-tool)
-  const pickCard = async (key: string) => { if (!(await p.evaluate(() => !!document.querySelector('[data-catalog]')))) { await tap('[data-act="wall-catalog"]'); await poll(() => p.evaluate(() => !!document.querySelector('[data-catalog]'))) } const r = await tap(`[data-cat="${key}"]`); await sleep(500); return r }
   const SI = X0 + 1, SJ = Z1 - 1   // the foot of the stairs: the SW-ish inside cell, climbing north (view yaw 0)
 
   await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
@@ -90,7 +89,7 @@ try {
   await p.keyboard.press('e'); await sleep(1000); await tap('[data-act="plan"]')
   ok(await poll(() => p.evaluate(() => (window as any).__build?.on() === true)), 'E at the table, Plan: flying')
   await p.evaluate((x: number, z: number) => (window as any).__build.to(x, z, 0), spot.x, spot.z)
-  ok(await pickCard('stairs') && await poll(() => p.evaluate(() => (window as any).__build.tool() === 'stairs')), '1. the Catalog has a Stairs card; it picks the Stairs tool'); await sleep(400)
+  ok(await pickCard(p, 'stairs') && await poll(() => p.evaluate(() => (window as any).__build.tool() === 'stairs')), '1. the Catalog has a Stairs card; it picks the Stairs tool'); await sleep(400)
   let placed = false
   for (let t = 0; t < 3 && !placed; t++) { await settled(); const v = await view(), s = screenOf(v, SI + 0.5, SJ + 0.5); await press(s.x, s.y); await sleep(900); placed = !!(await stairs())[`${SI},${SJ}`] }
   const s1 = await stairs()

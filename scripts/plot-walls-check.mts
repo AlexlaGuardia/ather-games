@@ -11,6 +11,7 @@
 // __build.to (move the VIEW over clear held ground). Every E / button / drag / key is real.
 //   npx tsx scripts/plot-walls-check.mts [--url https://ather.games] [--out dir] [--phone [--w 360 --h 780]]
 import puppeteer from 'puppeteer-core'
+import { pickCard } from './lib/plan-menu.mts'
 import { mkdirSync } from 'fs'
 import * as THREE from 'three'
 import { TABLE, KEEP_CLEAR } from '../src/app/shimmer/open/ather/rooms'
@@ -98,8 +99,6 @@ try {
     } else { await p.mouse.move(x0, y); await p.mouse.down(); await p.mouse.move(x1, y, { steps: 12 }); await p.mouse.up() }
     await sleep(800)
   }
-  // M315: the bar is Catalog / Erase / House; a tool is picked from a Catalog card and shows as one 'on' chip (data-tool)
-  const pickCard = async (key: string) => { if (!(await p.evaluate(() => !!document.querySelector('[data-catalog]')))) { await tap('[data-act="wall-catalog"]'); await poll(() => p.evaluate(() => !!document.querySelector('[data-catalog]'))) } const r = await tap(`[data-cat="${key}"]`); await sleep(500); return r }
   const goPlan = async () => {
     await p.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z, Math.PI / 4), TABLE.x + 1.6, TABLE.z + 1.6); await sleep(1500)
     if (phone) { if (!await tap('[data-touch-action="KeyE"], [data-code="KeyE"]')) await p.keyboard.press('e') } else await p.keyboard.press('e')
@@ -123,7 +122,7 @@ try {
   ok(await tap('[data-cat="walls:goldwood"]') && await poll(() => p.evaluate(() => (window as any).__build.tool() === 'walls' && !document.querySelector('[data-catalog]'))), '   a card picks its tool and closes the catalog')
   ok(await p.evaluate(() => !!document.querySelector('[data-tool="walls"][data-act="tool-on"]')), 'the picked Walls tool shows as one "on" button on the bar (M315)')
   await tap('[data-tool="walls"]'); await sleep(300)   // the chip puts it down (back to look); the Catalog card picks it up again
-  ok(await pickCard('walls:goldwood') && await poll(() => p.evaluate(() => (window as any).__build.tool() === 'walls')), 'the Walls tool comes back from the Catalog card'); await sleep(400)
+  ok(await pickCard(p, 'walls:goldwood') && await poll(() => p.evaluate(() => (window as any).__build.tool() === 'walls')), 'the Walls tool comes back from the Catalog card'); await sleep(400)
   await shot('walls-1-tool')
   await drag(); await shot('walls-2-drawn')
   const s1 = await read()
@@ -141,7 +140,7 @@ try {
   console.log('  probe after:', JSON.stringify(await p.evaluate(() => ({ tool: (window as any).__build.tool?.(), view: (window as any).__build.view() }))))
   const s2 = await read()
   ok(s2.walls.length === 0 && s2.planks === 40, `2. erase takes it down, every plank back (${s2.walls.length} walls, ${s2.planks} planks)`)
-  await pickCard('walls:goldwood'); await sleep(400); await drag(s1b.walls)
+  await pickCard(p, 'walls:goldwood'); await sleep(400); await drag(s1b.walls)
   const s3a = await read(); ok(s3a.walls.length >= 3 && s3a.draft === s3a.walls.length, `   drawn again as a draft (${s3a.walls.length})`)
   ok(await tap('[data-act="build-plan"] button') && await poll(async () => (await read()).draft === 0), '   built again')
   const s3 = await read()
