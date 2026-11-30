@@ -4,6 +4,7 @@
 //   2. --owner: the Backquote gauge with the pass on and off (__sunShadow.off, the same scene): calls / tris / fps both ways
 //   3. --wilds 1 (EliteDesk only): the same at Greg's waymark;  --glade 1: the same in the Glade
 //   4. standing still the map re-renders at the idle rate, not every frame; 0 page errors.
+//   5. s4b (--owner): GL draws per frame: garden shadow-frame max <= 100; Wilds shadow frame <= OFF max + 15.
 //   Shots: <zone>-on / <zone>-off (the look call: shadows under keeper + trio + a tree, acne / peter-panning).
 //   npx tsx scripts/m286s4-shadow-check.mts [--url https://ather.games] [--owner] [--wilds 0|1] [--glade 0|1] [--gl swiftshader|d3d12] [--vw 390] [--out dir]
 import puppeteer from 'puppeteer-core'
@@ -71,7 +72,7 @@ try {
     if (v) { await p.keyboard.press('KeyV'); await sleep(1500) }   // the third-person test view (?tune=1)
     const live = await until(async () => { const s = await sun(); return !!s && s.on && s.lit && s.renders > 0 && s.bodies > 0 && (!copies || s.copies > 0) }, 60000)
     const s0 = await sun()
-    ok(live, `${label}: sun shadow live (renders ${s0?.renders}, body meshes ${s0?.bodies}, props ${(s0 as any)?.props}, receivers ${s0?.receivers}, tagged ${s0?.sources}, near-copies ${s0?.copies}, dead flags dropped ${s0?.dropped})`)
+    ok(live, `${label}: sun shadow live (renders ${s0?.renders}, body meshes ${s0?.bodies}, props ${(s0 as any)?.props}, receivers ${s0?.receivers}, tagged ${s0?.sources}, near-copies ${s0?.copies} in ${(s0 as any)?.kinds} kinds, dead flags dropped ${s0?.dropped})`)
     // standing: the idle rate (1 in 4 frames), not every frame. rAF in a headless page can run slow: read renders per second vs fps
     const raf = () => p.evaluate(() => new Promise<number>(res => { let n = 0; const t0 = performance.now(); const f = () => { n++; if (performance.now() - t0 < 2000) requestAnimationFrame(f); else res(n / 2) }; requestAnimationFrame(f) }))
     const r1 = (await sun())?.renders ?? 0; const g1 = Date.now(); const fps = await raf(); await sleep(1000); const r2 = (await sun())?.renders ?? 0
@@ -90,6 +91,9 @@ try {
       const dOn = await draws(); await setOff(true); await sleep(2500); const dOff = await draws(); await setOff(false); await sleep(2500)
       const dline = `DRAWS ${label} ${VW} [${gl}]: per frame ON med ${dOn.med} max ${dOn.max} (${dOn.n} frames) · OFF med ${dOff.med} max ${dOff.max} (${dOff.n} frames)`
       console.log('  ' + dline); READ.push(dline)
+      // s4b budgets (row M286 s4b): the garden's shadow frame <= 100 draws; the Wilds' shadow frame adds <= 15 over the pass off
+      if (label === 'garden') ok(dOn.max <= 100, `garden: shadow-frame max ${dOn.max} draws <= 100 (off ${dOff.max})`)
+      if (label === 'wilds') ok(dOn.max - dOff.max <= 15, `wilds: shadow frame adds ${dOn.max - dOff.max} draws <= 15 (on max ${dOn.max}, off max ${dOff.max})`)
       const on1 = await readG(6); await setOff(true); await sleep(2500); const off = await readG(6); await setOff(false); await sleep(2500); const on2 = await readG(6)
       const line = `READING ${label} ${VW} [${gl}]: ON calls ${on1.calls}/${on2.calls} tris ${on1.tris}/${on2.tris} fps ${on1.fps.toFixed(1)}/${on2.fps.toFixed(1)} · OFF calls ${off.calls} tris ${off.tris} fps ${off.fps.toFixed(1)}`
       console.log('  ' + line); READ.push(line)

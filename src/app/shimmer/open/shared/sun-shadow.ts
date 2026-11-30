@@ -2,9 +2,10 @@
 // The day-night Core (day-night.tsx) casts ONE directional shadow map, 1024², over a small box that follows the keeper.
 //   · the box's centre snaps to the map's texel grid IN LIGHT SPACE, so walking slides the box a whole texel at a time and a
 //     shadow edge never crawls (the shimmer a free-floating box gives)
-//   · the map re-renders on move; standing, at a low rate (bodies still breathe / walk round you), never at night
+//   · the map re-renders on move (every 2nd frame, s4b); standing, at a low rate (bodies still breathe / walk round you), never at night
 //   · casters: every body with a blob anchor (keeper, spirits, Mana'mals, Moglins, folk), plus near-copies of tagged instanced
-//     props (trees, scenery: only the instances inside the box); receivers: the ground + props, never the bodies themselves
+//     props (trees, scenery) and prop-sized meshes, BATCHED BY KIND (s4b: one kind = one instanced copy = one draw), the kinds
+//     nearest the box first within a draw budget; receivers: the ground + props, never the bodies themselves
 //   · a blob disc (s1) inside the box fades to a soft contact shade (the real shadow carries the shape); outside it stays full
 // Off: gfx shadows 'off' (play3d/gfx.ts, the existing quality pick), or ?sunshadow=0 for a before / after of the same scene.
 import * as THREE from 'three'
@@ -20,6 +21,8 @@ export const SUN_SHADOW = {
   radius: 2,
   /** standing still, the map re-renders every Nth frame (15 Hz at 60) */
   idleEvery: 4,
+  /** moving, every Nth frame (s4b: 30 Hz at 60; the box snaps a texel at a time, so a skipped frame never shows) */
+  moveEvery: 2,
   /** the focus moved more than this (m) since the last render = a move */
   moveEps: 0.02,
   /** below this share of the day's sun the map is not rendered at all (night: the Core does not light the ground) */
@@ -28,8 +31,14 @@ export const SUN_SHADOW = {
   propReach: 6,
   /** a plain prop mesh casts when its bound radius (world) is under this, m: a tree, a crate, a wall; never a whole plot */
   propMaxR: 12,
-  /** near-copy instances per tagged mesh at most */
+  /** near-copy instances per kind at most */
   propCap: 160,
+  /** s4b: a plain prop smaller than this (bound radius, m) never casts: pots, flowers, pebbles read as nothing in a 3 cm texel map */
+  propMinR: 0.35,
+  /** s4b: the shadow pass's prop + tree draws at most (bodies are extra). Casters are batched by KIND (one geometry shape + depth
+   *  state = one instanced near-copy = one draw however many sit in the box), and kinds are taken nearest first (big things count
+   *  as nearer: score = distance - 2 x radius) until the draws run out. 11-30 s4 drew ~79 prop meshes one by one (+83 draws). */
+  kindDraws: 8,   // + ~6 body meshes (keeper, trio, a Moglin) = the Wilds' +15 budget
   /** the near-copies refill when the centre moved this far (m): props do not move, the box does */
   refillStep: 1.5,
   /** a blob disc well inside the box keeps this much of its darkness (a contact shade under the real shadow) */
@@ -67,9 +76,29 @@ export function lightXY(p: THREE.Vector3, dir: THREE.Vector3): { x: number; y: n
 export function shouldRender(s: { moved: number; frame: number; sun: number; forced?: boolean }): boolean {
   if (s.sun < SUN_SHADOW.minSun) return false
   if (s.forced) return true
-  if (s.moved > SUN_SHADOW.moveEps) return true
+  if (s.moved > SUN_SHADOW.moveEps) return s.frame % SUN_SHADOW.moveEvery === 0
   return s.frame % SUN_SHADOW.idleEvery === 0
 }
+
+/** s4b: the kind of a caster for the shadow pass: the same shape + the same depth state draw as one instanced copy.
+ *  r3f makes a fresh geometry per tile for the same tree kind, so a parametric geometry keys by its parameters, not its uuid.
+ *  Colour does not matter to a depth map; side / alpha-test / a map under an alpha test do. */
+export function casterKind(geo: THREE.BufferGeometry, mat: THREE.Material | THREE.Material[]): string {
+  const p = (geo as THREE.BufferGeometry & { parameters?: unknown }).parameters
+  const g = p ? `${geo.type}${JSON.stringify(p)}` : geo.uuid
+  const mk = (m: THREE.Material) => `${m.side}${m.alphaTest > 0 ? `a${m.uuid}` : ''}`
+  return `${g}|${Array.isArray(mat) ? `[${mat.map(mk).join(',')}]${geo.groups.length}` : mk(mat)}`
+}
+
+/** s4b: which kinds cast. `kinds` = each kind's best (lowest) score and its draw cost; taken lowest score first while the draws
+ *  last (a kind too dear for what is left is skipped, a cheaper farther one can still fit). */
+export function pickKinds(kinds: Iterable<{ key: string; score: number; draws: number }>, budget = SUN_SHADOW.kindDraws as number): Set<string> {
+  const out = new Set<string>(); let left = budget
+  for (const k of [...kinds].sort((a, b) => a.score - b.score)) { if (k.draws <= left) { out.add(k.key); left -= k.draws } if (left <= 0) break }
+  return out
+}
+/** s4b: the pick score of a caster: distance from the box centre (xz) less twice its bound radius (a tree 15 m off beats a pot at 3) */
+export const casterScore = (dx: number, dz: number, r: number) => Math.sqrt(dx * dx + dz * dz) - 2 * r
 
 /** a blob disc at (x, z): how much of its darkness it keeps with the shadow box live round (cx, cz).
  *  Full outside the box, `blobInside` well inside, a smooth ramp over the box's outer quarter. */

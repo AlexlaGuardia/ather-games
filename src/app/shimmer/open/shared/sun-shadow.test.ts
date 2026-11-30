@@ -1,7 +1,7 @@
 // BETA M286 s4: the sun shadow's rules (sun-shadow.ts). npx tsx src/app/shimmer/open/shared/sun-shadow.test.ts
 import * as THREE from 'three'
 import { CORE_POSITION } from './core-sky'
-import { SUN_SHADOW, snapFocus, lightXY, texelOf, shouldRender, blobKeep } from './sun-shadow'
+import { SUN_SHADOW, snapFocus, lightXY, texelOf, shouldRender, blobKeep, casterKind, pickKinds, casterScore } from './sun-shadow'
 
 let pass = 0, fail = 0
 const ok = (c: boolean, m: string) => { if (c) pass++; else { fail++; console.log('FAIL', m) } }
@@ -27,7 +27,9 @@ ok(changes >= 3 && changes <= 6, `walking 5 texels along x moves the centre a ha
 const f3 = new THREE.Vector3(3.3, 2.2, -1.1), s3 = snapFocus(new THREE.Vector3(), f3, dir)
 ok(near(s3.clone().sub(f3).dot(dir), 0, 1e-4), 'snap moves across the light, never along it')
 // 4. render cadence: on move every frame, standing every Nth, never at night
-ok(shouldRender({ moved: 0.5, frame: 1, sun: 1 }), 'moving: renders')
+// s4b: moving renders every 2nd frame (was every frame; the assert moved with the cadence)
+ok(SUN_SHADOW.moveEvery === 2, 'moving: every 2nd frame')
+{ let r = 0; for (let f = 1; f <= 60; f++) if (shouldRender({ moved: 0.5, frame: f, sun: 1 })) r++; ok(r === 30, `moving 60 frames: 30 renders (${r})`) }
 ok(!shouldRender({ moved: 0, frame: 1, sun: 1 }) && shouldRender({ moved: 0, frame: SUN_SHADOW.idleEvery, sun: 1 }), 'standing: every Nth frame')
 ok(!shouldRender({ moved: 5, frame: 0, sun: 0.01, forced: true }), 'night: never')
 ok(shouldRender({ moved: 0, frame: 1, sun: 1, forced: true }), 'forced (first frame / a teleport): renders')
@@ -38,5 +40,25 @@ ok(near(blobKeep(0, 0, live), SUN_SHADOW.blobInside), 'centre: contact shade')
 ok(blobKeep(16, 0, live) === 1 && blobKeep(40, -30, live) === 1, 'outside: full blob')
 let last = 0, mono = true; for (let x = 0; x <= 16; x += 0.5) { const v = blobKeep(x, 0, live); if (v < last - 1e-9) mono = false; last = v }
 ok(mono, 'ramps up toward the edge, never down')
+// 6. s4b: casters batch by kind; kinds are picked nearest first within the draw budget
+{
+  const ico = (r: number) => new THREE.IcosahedronGeometry(r, 0), lam = () => new THREE.MeshLambertMaterial({ color: Math.random() * 0xffffff })
+  ok(casterKind(ico(1), lam()) === casterKind(ico(1), lam()), 'two tiles\' crowns (fresh geometry, other colour) = one kind')
+  ok(casterKind(ico(1), lam()) !== casterKind(ico(2), lam()), 'another shape = another kind')
+  const ds = lam(); ds.side = THREE.DoubleSide
+  ok(casterKind(ico(1), lam()) !== casterKind(ico(1), ds), 'another side (depth state) = another kind')
+  const bg = new THREE.BufferGeometry()
+  ok(casterKind(bg, lam()) === casterKind(bg, lam()) && casterKind(bg, lam()) !== casterKind(new THREE.BufferGeometry(), lam()), 'a built geometry keys by itself')
+  const at = lam(); at.alphaTest = 0.5
+  ok(casterKind(ico(1), at) !== casterKind(ico(1), lam()), 'an alpha-tested material = its own kind')
+  const ks = Array.from({ length: 30 }, (_, i) => ({ key: `k${i}`, score: 30 - i, draws: 1 }))
+  const p = pickKinds(ks, 10)
+  ok(p.size === 10 && p.has('k29') && p.has('k20') && !p.has('k19'), `30 kinds, budget 10: the 10 nearest (${[...p].join(',')})`)
+  const p2 = pickKinds([{ key: 'a', score: 0, draws: 3 }, { key: 'b', score: 1, draws: 3 }, { key: 'c', score: 2, draws: 1 }], 4)
+  ok(p2.has('a') && !p2.has('b') && p2.has('c'), 'a kind too dear for what is left is skipped, a cheaper farther one fits')
+  ok(pickKinds(ks).size <= SUN_SHADOW.kindDraws, `default budget holds (${SUN_SHADOW.kindDraws})`)
+  ok(casterScore(15, 0, 3) < casterScore(3, 0, 0.4) + 7 && casterScore(15, 0, 3) === 9, 'a tree crown 15 m off scores 9 (big counts as near)')
+  ok(SUN_SHADOW.propMinR > 0.2 && SUN_SHADOW.propMinR < 1, 'tiny props never cast, a bush still can')
+}
 console.log(`sun-shadow.test: ${pass} pass, ${fail} fail`)
 process.exit(fail ? 1 : 0)

@@ -4,21 +4,23 @@
 // light + target with the snapped box centre (the direction is kept, so the lighting does not change), renders the map only
 // when it should, and once a second sorts the scene:
 //   · bodies (every blob anchor's model): cast, never receive (a small toon body under its own head reads as dirt)
-//   · props: a lit opaque mesh that frustum-culls and is prop-sized (bound radius < propMaxR) casts; the shadow camera's own
-//     frustum culls it, so only the ones inside the box draw into the map. Anything else (never culled, the ground, a whole
-//     merged plot) does not cast, whatever flag it carried: the dead castShadow flags are dropped
+//   · props: a lit opaque mesh that frustum-culls and is prop-sized (propMinR <= bound radius < propMaxR) is a candidate; it never
+//     casts itself (its castShadow is dropped): its KIND's near-copy does (s4b, see refill). Anything else (never culled, the
+//     ground, a whole merged plot) does not cast, whatever flag it carried: the dead castShadow flags are dropped
 //   · lit opaque meshes receive (the ground, props, trees)
-//   · an InstancedMesh tagged userData.sunCaster (trees, scenery) gets a near-copy on the shadow-only layer holding just the
-//     instances inside the box, so a tile of 300 trees casts with the 10 round you
+//   · an InstancedMesh tagged userData.sunCaster (trees, scenery) is a candidate too: its kind's near-copy on the shadow-only
+//     layer holds just the instances round the box (from every tile), so a tile of 300 trees casts with the 10 round you
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { loadGfx } from '../../play3d/gfx'
 import { blobAnchors } from './blob-shadows-view'
-import { SUN_SHADOW, snapFocus, shouldRender, sunShadowLive } from './sun-shadow'
+import { SUN_SHADOW, snapFocus, shouldRender, sunShadowLive, casterKind, pickKinds, casterScore } from './sun-shadow'
 
 export type SunFocus = () => { x: number; y: number; z: number } | null
-type Probe = { off?: boolean; on: boolean; lit: boolean; renders: number; bodies: number; props: number; receivers: number; dropped: number; sources: number; copies: number; cx: number; cz: number }
+type Probe = { off?: boolean; on: boolean; lit: boolean; renders: number; bodies: number; props: number; receivers: number; dropped: number; sources: number; copies: number; kinds?: number; cx: number; cz: number }
+type Cand = { mesh: THREE.Mesh; key: string; r: number; draws: number }
+type Hit = { cd: Cand; mw: THREE.Matrix4; score: number }
 
 const LIT = (m: THREE.Material) => !m.transparent && ((m as THREE.MeshLambertMaterial).isMeshLambertMaterial || (m as THREE.MeshStandardMaterial).isMeshStandardMaterial
   || (m as THREE.MeshToonMaterial).isMeshToonMaterial || (m as THREE.MeshPhongMaterial).isMeshPhongMaterial)
@@ -43,7 +45,7 @@ export function useSunShadow(sunRef: React.RefObject<THREE.DirectionalLight | nu
   const st = useMemo(() => ({
     dir: new THREE.Vector3(), c: new THREE.Vector3(), last: new THREE.Vector3(1e9, 0, 1e9), fill: new THREE.Vector3(1e9, 0, 1e9),
     m: new THREE.Matrix4(), frame: 0, renders: 0, scanAt: 0, offWas: false,
-    copies: new Map<THREE.InstancedMesh, THREE.InstancedMesh>(),
+    copies: new Map<string, THREE.InstancedMesh>(), srcs: [] as Cand[], props: [] as Cand[], v: new THREE.Vector3(),
   }), [])
   const probe = (): Probe => { const w = window as unknown as { __sunShadow?: Probe }; return (w.__sunShadow ??= { on: false, lit: false, renders: 0, bodies: 0, props: 0, receivers: 0, dropped: 0, sources: 0, copies: 0, cx: 0, cz: 0 }) }
 
@@ -69,12 +71,15 @@ export function useSunShadow(sunRef: React.RefObject<THREE.DirectionalLight | nu
   }, [on, gl, sunRef, st])
   useEffect(() => { st.last.set(1e9, 0, 1e9) }, [scene, st])
 
+  // s4b: the casters other than bodies are BATCHED BY KIND (sun-shadow.ts casterKind): every tagged instanced prop (trees, scenery,
+  // any tile) and every prop-sized plain mesh is a candidate; refill() scores the ones round the box, picks kinds nearest first
+  // within SUN_SHADOW.kindDraws, and packs each picked kind into ONE near-copy on the shadow-only layer. No plain prop casts itself.
   function scan() {
     const p = probe()
     const bodies = new Set<THREE.Object3D>()
     for (const a of blobAnchors) { const root = a.parent; if (!root || root === scene || !shown(a, scene)) continue; root.traverse(o => { bodies.add(o) }) }
     let nb = 0, nr = 0, nd = 0, np = 0
-    const sources = new Set<THREE.InstancedMesh>()
+    const srcs: Cand[] = [], props: Cand[] = []
     scene.traverse(o => {
       const m = o as THREE.Mesh
       if (!m.isMesh || m.userData.sunCopy) return
@@ -82,44 +87,75 @@ export function useSunShadow(sunRef: React.RefObject<THREE.DirectionalLight | nu
       const mats = Array.isArray(m.material) ? m.material : [m.material]
       const lit = mats.length > 0 && mats.every(LIT)
       if (lit) { m.receiveShadow = true; nr++ }
-      let cast = false
-      if (lit && m.frustumCulled && !(m as THREE.InstancedMesh).isInstancedMesh && !mats.some(x => x.userData.ground)) {
-        const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere()
-        const e = m.matrixWorld.elements, sc = Math.sqrt(Math.max(e[0] * e[0] + e[1] * e[1] + e[2] * e[2], e[4] * e[4] + e[5] * e[5] + e[6] * e[6], e[8] * e[8] + e[9] * e[9] + e[10] * e[10]))
-        cast = (g.boundingSphere?.radius ?? 1e9) * sc < SUN_SHADOW.propMaxR
-      }
-      if (m.castShadow !== cast) { if (m.castShadow) nd++; m.castShadow = cast }
-      if (cast) np++
-      if ((m as THREE.InstancedMesh).isInstancedMesh && m.userData.sunCaster && shown(o, scene)) sources.add(m as THREE.InstancedMesh)
+      if (m.castShadow) { m.castShadow = false; nd++ }   // a plain mesh never casts itself: its kind's near-copy does
+      const im = m as THREE.InstancedMesh
+      if (im.isInstancedMesh) { if (im.userData.sunCaster && lit && shown(o, scene)) srcs.push(cand(m)); return }
+      if (!lit || !m.frustumCulled || (m as THREE.SkinnedMesh).isSkinnedMesh || mats.some(x => x.userData.ground) || !shown(o, scene)) return
+      const c = cand(m), e = m.matrixWorld.elements
+      const r = c.r * Math.sqrt(Math.max(e[0] * e[0] + e[1] * e[1] + e[2] * e[2], e[4] * e[4] + e[5] * e[5] + e[6] * e[6], e[8] * e[8] + e[9] * e[9] + e[10] * e[10]))
+      if (r < SUN_SHADOW.propMinR || r >= SUN_SHADOW.propMaxR) return
+      props.push(c); np++
     })
-    for (const [src, cp] of st.copies) if (!sources.has(src)) { cp.removeFromParent(); cp.dispose(); st.copies.delete(src) }
-    let fresh = false
-    for (const src of sources) if (!st.copies.has(src)) {
-      const cp = new THREE.InstancedMesh(src.geometry, src.material, SUN_SHADOW.propCap)
-      cp.layers.set(SUN_SHADOW.layer); cp.castShadow = true; cp.receiveShadow = false; cp.frustumCulled = false; cp.count = 0
-      cp.matrixAutoUpdate = false; cp.raycast = () => {}; cp.userData.sunCopy = true; cp.name = `sun-copy-${src.name || 'props'}`
-      scene.add(cp); st.copies.set(src, cp); fresh = true
-    }
-    if (fresh) st.fill.set(1e9, 0, 1e9)
-    p.bodies = nb; p.props = np; p.receivers = nr; p.dropped += nd; p.sources = sources.size
+    st.srcs = srcs; st.props = props
+    const keys = new Set([...srcs, ...props].map(c => c.key))
+    for (const [k, cp] of st.copies) if (!keys.has(k)) { cp.removeFromParent(); cp.dispose(); st.copies.delete(k) }
+    st.fill.set(1e9, 0, 1e9)   // re-pick now (a prop may have moved, a tile streamed in)
+    p.bodies = nb; p.props = np; p.receivers = nr; p.dropped += nd; p.sources = srcs.length
+  }
+  function cand(m: THREE.Mesh): Cand {
+    const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere()
+    return { mesh: m, key: casterKind(g, m.material), r: g.boundingSphere?.radius ?? 1, draws: Array.isArray(m.material) ? Math.max(1, g.groups.length) : 1 }
   }
 
   function refill() {
-    const { c, m } = st, reach = SUN_SHADOW.half + SUN_SHADOW.propReach
-    let total = 0
-    for (const [src, cp] of st.copies) {
-      src.updateWorldMatrix(true, false)
-      let n = 0
-      for (let i = 0; i < src.count && n < SUN_SHADOW.propCap; i++) {
-        src.getMatrixAt(i, m)
-        if (m.elements[0] === 0 && m.elements[5] === 0 && m.elements[10] === 0) continue   // a hidden instance (scale 0)
-        m.premultiply(src.matrixWorld)
-        if (Math.abs(m.elements[12] - c.x) > reach || Math.abs(m.elements[14] - c.z) > reach) continue
-        cp.setMatrixAt(n++, m)
-      }
-      cp.count = n; cp.instanceMatrix.needsUpdate = true; total += n
+    const { c, m, v } = st, reach = SUN_SHADOW.half + SUN_SHADOW.propReach
+    // 1. every candidate instance / mesh round the box, scored
+    const hits: Hit[] = [], best = new Map<string, { key: string; score: number; draws: number }>()
+    const add = (cd: Cand, mw: THREE.Matrix4, r: number) => {
+      const e = mw.elements, dx = e[12] - c.x, dz = e[14] - c.z
+      if (Math.abs(dx) > reach + r || Math.abs(dz) > reach + r) return false
+      const score = casterScore(dx, dz, r)
+      hits.push({ cd, mw: mw.clone(), score })
+      const b = best.get(cd.key); if (!b || score < b.score) best.set(cd.key, { key: cd.key, score, draws: cd.draws })
+      return true
     }
-    st.fill.copy(c); probe().copies = total
+    for (const cd of st.srcs) {
+      const src = cd.mesh as THREE.InstancedMesh
+      src.updateWorldMatrix(true, false)
+      for (let i = 0; i < src.count; i++) {
+        src.getMatrixAt(i, m)
+        const e = m.elements
+        if (e[0] === 0 && e[5] === 0 && e[10] === 0) continue   // a hidden instance (scale 0)
+        v.set(e[12], e[13], e[14]).applyMatrix4(src.matrixWorld)   // reject far ones before the full product
+        if (Math.abs(v.x - c.x) > reach + 8 || Math.abs(v.z - c.z) > reach + 8) continue
+        m.premultiply(src.matrixWorld)
+        const sc = Math.sqrt(Math.max(e[0] * e[0] + e[1] * e[1] + e[2] * e[2], e[4] * e[4] + e[5] * e[5] + e[6] * e[6]))
+        add(cd, m, cd.r * sc)
+      }
+    }
+    for (const cd of st.props) { cd.mesh.updateWorldMatrix(true, false); const e = cd.mesh.matrixWorld.elements; add(cd, cd.mesh.matrixWorld, cd.r * Math.sqrt(e[0] * e[0] + e[1] * e[1] + e[2] * e[2])) }
+    // 2. kinds nearest first within the draw budget; 3. each picked kind = one near-copy, its nearest instances first
+    const picked = pickKinds(best.values())
+    hits.sort((a, b) => a.score - b.score)
+    const n = new Map<string, number>()
+    let total = 0
+    for (const h of hits) {
+      if (!picked.has(h.cd.key)) continue
+      let cp = st.copies.get(h.cd.key)
+      if (!cp) {
+        cp = new THREE.InstancedMesh(h.cd.mesh.geometry, h.cd.mesh.material, SUN_SHADOW.propCap)
+        cp.layers.set(SUN_SHADOW.layer); cp.castShadow = true; cp.receiveShadow = false; cp.frustumCulled = false; cp.count = 0
+        cp.matrixAutoUpdate = false; cp.raycast = () => {}; cp.userData.sunCopy = true; cp.name = `sun-copy-${h.cd.mesh.name || 'props'}`
+        scene.add(cp); st.copies.set(h.cd.key, cp)
+      }
+      const k = n.get(h.cd.key) ?? 0
+      if (k === 0) { cp.geometry = h.cd.mesh.geometry; cp.material = h.cd.mesh.material }   // the live geometry (a tile's own)
+      if (k >= SUN_SHADOW.propCap) continue
+      cp.setMatrixAt(k, h.mw); n.set(h.cd.key, k + 1); total++
+    }
+    let kinds = 0
+    for (const [k, cp] of st.copies) { const c2 = n.get(k) ?? 0; cp.count = c2; cp.visible = c2 > 0; if (c2) { cp.instanceMatrix.needsUpdate = true; kinds++ } }
+    st.fill.copy(c); const p = probe(); p.copies = total; p.kinds = kinds
   }
 
   useFrame(() => {
@@ -138,7 +174,7 @@ export function useSunShadow(sunRef: React.RefObject<THREE.DirectionalLight | nu
     const dx = f.x - st.last.x, dz = f.z - st.last.z, moved = Math.sqrt(dx * dx + dz * dz)
     const forced = moved > 4
     if (forced || st.frame - st.scanAt >= 60) { scan(); st.scanAt = st.frame }
-    if (st.copies.size && (forced || Math.abs(st.c.x - st.fill.x) > SUN_SHADOW.refillStep || Math.abs(st.c.z - st.fill.z) > SUN_SHADOW.refillStep)) refill()
+    if ((st.srcs.length || st.props.length) && (forced || Math.abs(st.c.x - st.fill.x) > SUN_SHADOW.refillStep || Math.abs(st.c.z - st.fill.z) > SUN_SHADOW.refillStep)) refill()
     if (shouldRender({ moved, frame: st.frame, sun: s, forced })) { gl.shadowMap.needsUpdate = true; st.last.set(f.x, f.y, f.z); st.renders++ }
     sunShadowLive.on = s >= SUN_SHADOW.minSun; sunShadowLive.cx = st.c.x; sunShadowLive.cz = st.c.z
     p.lit = sunShadowLive.on; p.renders = st.renders; p.cx = st.c.x; p.cz = st.c.z
