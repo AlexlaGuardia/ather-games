@@ -25,12 +25,13 @@
 import registry from './sounds.json'
 import { audio, masterBus, noise } from './gun-sound'
 import { VoicePool, RemoteGate, BufferCache, distanceLevel, type VoiceKind } from './audio-engine'
+import { resolveTake, SYNTH } from './takes'
 
 export type SoundStatus = 'needed' | 'proposed' | 'yay' | 'nay'
 export type BusName = 'sfx' | 'ui' | 'ambience' | 'music'
 export type AreaName = 'open' | 'glade' | 'town' | 'indoor'
 export interface SoundLayer { files: string[]; chance: number; vol?: number }
-export interface SoundRow { id: string; area: string; status: SoundStatus; note: string; desc?: string; /** absent on a `needed` row (nothing sourced yet) */ source?: 'synth' | 'cc0' | 'suno' | 'sonniss' | 'elevenlabs'; /** M298 s3: a music TRACK row's slot (music-garden-day...); the slot's playlist = its playing tracks */ slot?: string; /** music + ambience slots: where it plays (garden, wilds-woods, settlements, nyx, crucible, menus...) */ place?: string; /** optional one-line mood, ONLY when canon states one (M298: none invented) */ mood?: string; licence?: string; bus?: BusName; files?: string[]; layer?: SoundLayer; /** this sound's own level, 0..1 (default 1): Alex 11-19 'the player sounds come off too loud' -> movement 0.5 */ vol?: number }
+export interface SoundRow { id: string; area: string; status: SoundStatus; note: string; desc?: string; /** absent on a `needed` row (nothing sourced yet) */ source?: 'synth' | 'cc0' | 'suno' | 'sonniss' | 'elevenlabs'; /** M338: the takes Alex picked / turned down (files, or 'synth' = the code voice); see ./takes.ts */ picks?: string[]; nays?: string[]; /** M298 s3: a music TRACK row's slot (music-garden-day...); the slot's playlist = its playing tracks */ slot?: string; /** music + ambience slots: where it plays (garden, wilds-woods, settlements, nyx, crucible, menus...) */ place?: string; /** optional one-line mood, ONLY when canon states one (M298: none invented) */ mood?: string; licence?: string; bus?: BusName; files?: string[]; layer?: SoundLayer; /** this sound's own level, 0..1 (default 1): Alex 11-19 'the player sounds come off too loud' -> movement 0.5 */ vol?: number }
 export const SOUNDS = registry as unknown as SoundRow[]
 export const statusOf = (id: string): SoundStatus | null => SOUNDS.find(s => s.id === id)?.status ?? null
 export const BUSES: BusName[] = ['sfx', 'ui', 'ambience', 'music']
@@ -155,8 +156,8 @@ const samples = new BufferCache<AudioBuffer>(url => fetch(url).then(r => { if (!
 function load(c: AudioContext, url: string) { cacheCtx = c; samples.warm(url) }
 /** Warm the cache for a row so its first play is not silent. Never throws, never blocks. */
 export function preload(id: string) {
-  const r = SOUNDS.find(s => s.id === id), c = audio(); if (!r?.files || !c) return
-  for (const f of [...r.files, ...(r.layer?.files ?? [])]) load(c, f)
+  const r = SOUNDS.find(s => s.id === id), c = audio(); if (!r || !c) return
+  for (const f of [...(resolveTake(r, !!RECIPES[id])?.files ?? []), ...(r.layer?.files ?? [])]) load(c, f)
 }
 export const sampleState = (url: string) => samples.state(url)
 function sample(b: Bus, url: string, vol: number) {
@@ -235,7 +236,8 @@ const RECIPES: Record<string, (b: Bus) => void> = {
 
 function run(id: string, o: PlayOpts, given?: SoundRow) {
   const row = given ?? SOUNDS.find(s => s.id === id); if (!row) return
-  const files = row.files?.length ? row.files : null, r = files ? null : RECIPES[id]
+  const t = resolveTake(row, !!RECIPES[id]); if (!t) return   // M338: the PICKED take (or the pre-M338 default when none is picked)
+  const files = t.files ?? null, r = t.synth ? RECIPES[id] : null
   if (!files && !r) return
   const c = audio(), m = masterBus(); if (!c || !m) return
   try {
@@ -268,6 +270,9 @@ const played: Record<string, number> = {}
 const asked: Record<string, number> = {}
 if (typeof window !== 'undefined') (window as unknown as { __sfx?: object }).__sfx = { played: () => ({ ...played }), asked: () => ({ ...asked }),
   /** M298 s2: the cheap-audio engine, for checks */ play: (id: string, o?: PlayOpts) => play(id, o), engine: () => { const c = audio(); return { live: pool.count(c?.currentTime ?? 0), cap: pool.cap, stolen: pool.stolen, refused: pool.refused, culled: gate.culled, made: voicesMade, decodes: samples.decodes, listener: { ...lpos } } } }
+/** M338: which take the game plays for a row (read-only; the page and checks use it): 'synth' or the file list a variant is drawn from */
+export function resolveRow(row: SoundRow): string[] { const t = resolveTake(row, !!RECIPES[row.id]); return !t ? [] : t.synth ? [SYNTH] : t.files }
+export const hasVoice = (id: string) => !!RECIPES[id]
 export function play(id: string, opts: PlayOpts = {}) { asked[id] = (asked[id] ?? 0) + 1; if (statusOf(id) === 'yay') { played[id] = (played[id] ?? 0) + 1; run(id, opts) } }
 /** The review page's play button: sounds regardless of status. Never call from the game.
  *  BUG 11-30 (Alex: "the play button doesnt seem to be working"): a recorded row's FIRST press only started the load (run()'s
@@ -276,20 +281,23 @@ export function play(id: string, opts: PlayOpts = {}) { asked[id] = (asked[id] ?
 export async function audition(id: string, given?: SoundRow): Promise<void> {
   const r = given ?? SOUNDS.find(x => x.id === id)
   // M298 s3: a music track is STREAMED here too (a media element, never decoded); a second press of the same track stops it
-  if (r?.area === 'music' && r.files?.length && typeof Audio !== 'undefined') {
+  const t = r ? resolveTake(r, !!RECIPES[id]) : null
+  if (r?.area === 'music' && t?.files?.length && typeof Audio !== 'undefined') {
     const was = auditionEl; auditionEl?.pause(); auditionEl = null
     if (was && was.dataset.id === id) return
-    const el = new Audio(r.files[0]); el.dataset.id = id; el.volume = getBusVolume('music'); void el.play().catch(() => {}); auditionEl = el
+    const el = new Audio(t.files[0]); el.dataset.id = id; el.volume = getBusVolume('music'); void el.play().catch(() => {}); auditionEl = el
     return
   }
-  if (r?.files?.length) {
+  if (r && t?.files?.length) {
     const c = audio(); if (!c) return   // made + resumed inside the click (the gesture), before the await
     cacheCtx = c
-    await Promise.all([...r.files, ...(r.layer?.files ?? [])].map(f => samples.ready(f)))
+    await Promise.all([...t.files, ...(r.layer?.files ?? [])].map(f => samples.ready(f)))
   }
   run(id, {}, r)
 }
 let auditionEl: HTMLAudioElement | null = null
+/** M338: the review page's per-take Play: sounds ONE take of the row (a file, or SYNTH = the code voice), whatever is picked */
+export const auditionTake = (id: string, row: SoundRow, key: string) => audition(id, { ...row, picks: [key], nays: undefined })
 
 // ── the walker's feet: footsteps on the step cadence, jump and land on the air edge ──
 /** The surface underfoot. ⚠ The walker's world (LocoWorld) knows floor height and water, not what the floor is made of, so

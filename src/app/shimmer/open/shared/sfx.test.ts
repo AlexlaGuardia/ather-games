@@ -16,6 +16,7 @@ class FakeAC { state = 'running'; get currentTime() { return clock }; sampleRate
 const store: Record<string, string> = {}
 ;(globalThis as any).localStorage = { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => { store[k] = v } }
 
+const eq2 = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const run = async () => {
   const sfx = await import('./sfx'); const gun = await import('./gun-sound')
   let pass = 0; const fails: string[] = []
@@ -29,7 +30,8 @@ const run = async () => {
   row('land').status = 'yay'; voices = 0; sfx.play('land'); ok(voices > 0, 'yay plays')
   sfx.play('no-such-sound'); row('land').status = 'proposed'
   voices = 0; sfx.audition('land'); ok(voices > 0, 'audition plays regardless of status')
-  for (const i of ids) { const r = row(i); if (r.files) { ok(r.files.length > 0 && (r.source === 'cc0' || r.source === 'sonniss') && !!r.licence, `${i} plays recorded files (licensed)`); continue } voices = 0; sfx.audition(i); ok(voices > 0, `recipe ${i} makes sound`) }   // 11-19: Alex picked recorded stone/wood/axe/pick
+  // M338: a row may hold recorded takes AND a code voice; what the GAME plays is the resolved take (a synth row keeps its voice until a take is picked)
+  for (const i of ids) { const r = row(i), t = sfx.resolveRow(r); if (t[0] !== 'synth') { ok(t.length > 0 && t.every(f => r.files!.includes(f)) && ['cc0', 'sonniss', 'elevenlabs'].includes(r.source!) && !!r.licence, `${i} plays recorded files (licensed)`); continue } voices = 0; sfx.audition(i); ok(voices > 0, `recipe ${i} makes sound`) }   // 11-19: Alex picked recorded stone/wood/axe/pick
   gun.playShot('repeater'); ok(made === 1, `one AudioContext across sfx + gun-sound (made ${made})`)
   // cadence: 0.5s of walking at 4.2 m/s = 2.1 m = one step at most; stepping is gated by yay too
   row('step-grass').status = 'yay'; voices = 0
@@ -144,6 +146,15 @@ const run = async () => {
     ok(b2.every(i => row(i)), 'every batch-2 id is in the registry')
     for (const i of b2) { voices = 0; sfx.audition(i); ok(voices > 0, `recipe ${i} makes sound`) }
     for (const i of b2) { const r = row(i), st = r.status; r.status = 'proposed'; voices = 0; sfx.play(i, { at: { x: 3, y: 1, z: 0 } }); ok(voices === 0, `${i} proposed is silent in play`); r.status = 'yay'; voices = 0; sfx.play(i, { at: { x: 3, y: 1, z: 0 } }); ok(voices > 0, `${i} yay plays (positional)`); r.status = st } }
+  { // M338: the game plays the PICKED take. step-stone (yay, Kenney picks) gained an ElevenLabs take; pick it alone and only it loads
+    const r = row('step-stone'), p0 = r.picks, el = r.files!.find(f => f.startsWith('/sfx/el/'))!
+    ok(!!el && sfx.resolveRow(r).every(f => f.startsWith('/sfx/kenney/')), 'M338: step-stone still plays its approved Kenney takes, not the folded EL take')
+    r.picks = [el]; const n0 = fetched.length; sfx.preload('step-stone'); await new Promise(z => setTimeout(z, 20))
+    ok(eq2(fetched.slice(n0), [el]) && eq2(sfx.resolveRow(r), [el]), 'M338: ONE picked take = the game loads and plays only that file')
+    const g = row('step-grass'); g.picks = [g.files![0]]; ok(eq2(sfx.resolveRow(g), [g.files![0]]), 'M338: a picked recorded take replaces step-grass\'s code voice')
+    g.picks = undefined; ok(eq2(sfx.resolveRow(g), ['synth']), 'M338: unpicked, step-grass keeps its code voice')
+    r.picks = p0
+  }
   console.log(`${pass} passed, ${fails.length} failed`); if (fails.length) { console.log(fails.join('\n')); process.exit(1) }
 }
 void run()

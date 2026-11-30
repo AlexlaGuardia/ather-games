@@ -5,9 +5,12 @@
  * open/shared/sounds.json through /shimmer/save-sound-vote (owner-gated by the save-* prefix) and is LIVE AT THE NEXT DEPLOY.
  * BETA M92 (Alex 11-22, declutter): PENDING on top (the working list), NAY rows carry REMOVE (drops the row) / TRY AGAIN (back to
  * pending), APPROVED folds into a collapsed list at the bottom (still playable, can be un-approved). Sorting = ./sections.ts.
+ * BETA M338 (Alex 11-30): every TAKE of a row is listed (source, licence, Play, Pick, Nay). Pick = the game plays THAT take for the
+ * row (several picked = random among them, a variant set; 'synth' = the code voice). Rules + the resolver = open/shared/takes.ts.
  */
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
-import { audition, SOUNDS, type SoundRow, type SoundStatus } from '../../open/shared/sfx'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { audition, auditionTake, hasVoice, resolveRow, SOUNDS, type SoundRow, type SoundStatus } from '../../open/shared/sfx'
+import { takesOf, togglePick, toggleNay } from '../../open/shared/takes'
 import { sections, areaCounts, filterRows, STATUS_ORDER } from './sections'
 
 const ROUTE = '/shimmer/save-sound-vote'
@@ -21,6 +24,10 @@ export default function SoundsPage() {
   const [said, setSaid] = useState('')
   const [fStatus, setFStatus] = useState('')   // M298: '' = all
   const [fArea, setFArea] = useState('')
+  const rowsRef = useRef(rows); rowsRef.current = rows
+  useEffect(() => {   // M338 read-only probe for checks: what the game would play for a row, from the page's (saved) rows
+    (window as unknown as { __sounds?: object }).__sounds = { resolve: (id: string) => { const r = rowsRef.current.find(x => x.id === id); return r ? resolveRow(r) : null } }
+  }, [])
   useEffect(() => {
     fetch(ROUTE).then(r => r.json()).then((d: { sounds?: SoundRow[] }) => {
       if (d.sounds) { setRows(d.sounds); setNotes(Object.fromEntries(d.sounds.map(s => [s.id, s.note ?? '']))) }
@@ -40,6 +47,14 @@ export default function SoundsPage() {
     if (!d) return
     setRows(rs => rs.map(r => (r.id === id ? { ...r, status, note: notes[id] ?? r.note } : r)))
     setSaid(`${id} = ${status}. Live ${d.live ?? 'at the next deploy'}.`)
+  }
+  async function setTake(r: SoundRow, key: string, act: 'pick' | 'nay') {
+    const next = act === 'pick' ? togglePick(r, key) : toggleNay(r, key)
+    const status: SoundStatus = act === 'pick' && next.picks.includes(key) ? 'yay' : r.status   // a pick is an approval: the game plays only yay rows
+    const d = await send('POST', { id: r.id, status, ...next })
+    if (!d) return
+    setRows(rs => rs.map(x => (x.id === r.id ? { ...x, status, picks: next.picks.length ? next.picks : undefined, nays: next.nays.length ? next.nays : undefined } : x)))
+    setSaid(`${r.id}: ${act === 'pick' ? (next.picks.includes(key) ? 'picked' : 'unpicked') : (next.nays.includes(key) ? 'nay on' : 'nay off')} ${key.split('/').pop()}. Live ${d.live ?? 'at the next deploy'}.`)
   }
   async function remove(id: string) {
     const d = await send('DELETE', { id })
@@ -64,15 +79,37 @@ export default function SoundsPage() {
         <button data-play style={btn} onClick={() => { void audition(r.id, r) }}>Play</button>
         {actions}
       </div>
+      {takeList(r)}
       {withNote && <input data-note value={notes[r.id] ?? r.note ?? ''} onChange={e => setNotes(n => ({ ...n, [r.id]: e.target.value }))} placeholder="note (what to change)"
         style={{ width: '100%', boxSizing: 'border-box', marginTop: 8, minHeight: 40, background: '#1b1826', color: '#e6e1f0', border: '1px solid #3a3550', borderRadius: 8, padding: '0 10px', fontSize: 16 }} />}
     </div>
   )
 
+  function takeList(r: SoundRow) {
+    const takes = takesOf(r, hasVoice(r.id)); if (takes.length < 2 && !r.picks?.length) return null
+    const plays = new Set(resolveRow(r))
+    return (
+      <div data-takes style={{ marginTop: 8, display: 'grid', gap: 4 }}>
+        {takes.map((t, i) => {
+          const picked = !!r.picks?.includes(t.key), nayed = !!r.nays?.includes(t.key)
+          return (
+            <div key={t.key} data-take={t.key} data-picked={picked ? '1' : '0'} data-plays={plays.has(t.key) ? '1' : '0'} style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 12, padding: '2px 6px', borderRadius: 6, background: picked ? '#1f3326' : undefined, opacity: nayed ? 0.5 : 1 }}>
+              <span style={{ width: 18, color: '#8b8598' }}>{i + 1}</span>
+              <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={`${t.key} · ${t.licence}`}>
+                <b>{t.source}</b> {t.key === 'synth' ? '' : t.key.split('/').pop()} <span style={{ color: '#8b8598' }}>· {t.licence}</span>{plays.has(t.key) && <span style={{ color: COLOR.yay }}> · plays</span>}
+              </span>
+              <button data-take-play style={{ ...btn, minHeight: 32, fontSize: 12 }} onClick={() => { void auditionTake(r.id, r, t.key) }}>Play</button>
+              <button data-pick style={{ ...btn, minHeight: 32, fontSize: 12, borderColor: picked ? COLOR.yay : '#3a3550', color: picked ? COLOR.yay : undefined }} onClick={() => setTake(r, t.key, 'pick')}>{picked ? 'Picked' : 'Pick'}</button>
+              <button data-take-nay style={{ ...btn, minHeight: 32, fontSize: 12, borderColor: nayed ? COLOR.nay : '#3a3550', color: nayed ? COLOR.nay : undefined }} onClick={() => setTake(r, t.key, 'nay')}>Nay</button>
+            </div>)
+        })}
+      </div>)
+  }
+
   return (
     <main style={{ background: '#13111c', color: '#e6e1f0', minHeight: '100vh', padding: '16px', font: '14px system-ui, sans-serif' }}>
       <h1 style={{ fontSize: 18, margin: '0 0 4px' }}>Game sounds</h1>
-      <p style={{ fontSize: 12, color: '#8b8598', margin: '0 0 12px' }}>Play to hear it. Only a YAY sound plays in the game; a vote is live at the next deploy.</p>
+      <p style={{ fontSize: 12, color: '#8b8598', margin: '0 0 12px' }}>Play to hear it. Only a YAY sound plays in the game; a vote is live at the next deploy. Several takes: Pick the one the game plays (pick several = random among them).</p>
       <div data-said style={{ position: 'sticky', top: 0, background: '#13111c', padding: '6px 0', fontSize: 12, minHeight: 18, zIndex: 1 }}>{said}</div>
 
       <section data-section="counts">

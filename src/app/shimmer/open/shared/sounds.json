@@ -3,19 +3,9 @@
   "id": "step-grass",
   "area": "footsteps",
   "status": "yay",
-  "note": "Alex r2: yay (code, softer); recorded grass nay",
+  "note": "Alex r2: yay (code, softer); recorded grass nay | M338: ElevenLabs take folded in from step-grass-el",
   "desc": "Footstep on grass: soft brushy rustle",
   "source": "synth",
-  "bus": "sfx",
-  "vol": 0.5
- },
- {
-  "id": "step-grass-el",
-  "area": "footsteps",
-  "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (0.6s); alternative to step-grass, which stays",
-  "desc": "Footstep on grass: soft brushy rustle",
-  "source": "elevenlabs",
   "bus": "sfx",
   "vol": 0.5,
   "files": [
@@ -27,7 +17,7 @@
   "id": "step-stone",
   "area": "footsteps",
   "status": "yay",
-  "note": "Alex r3: recorded (Kenney concrete steps) yay; code click-clack nay",
+  "note": "Alex r3: recorded (Kenney concrete steps) yay; code click-clack nay | M338: ElevenLabs take folded in from step-stone-el",
   "desc": "Footstep on stone: dry tick with a short knock",
   "source": "cc0",
   "bus": "sfx",
@@ -36,30 +26,24 @@
    "/sfx/kenney/footstep_concrete_001.ogg",
    "/sfx/kenney/footstep_concrete_002.ogg",
    "/sfx/kenney/footstep_concrete_003.ogg",
-   "/sfx/kenney/footstep_concrete_004.ogg"
-  ],
-  "licence": "CC0 (Kenney audio packs)",
-  "vol": 0.5
- },
- {
-  "id": "step-stone-el",
-  "area": "footsteps",
-  "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (0.6s); alternative to step-stone, which stays",
-  "desc": "Footstep on stone: dry tick with a short knock",
-  "source": "elevenlabs",
-  "bus": "sfx",
-  "vol": 0.5,
-  "files": [
+   "/sfx/kenney/footstep_concrete_004.ogg",
    "/sfx/el/step-stone-el-1.mp3"
   ],
-  "licence": "ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney audio packs); ElevenLabs Creator plan (commercial)",
+  "vol": 0.5,
+  "picks": [
+   "/sfx/kenney/footstep_concrete_000.ogg",
+   "/sfx/kenney/footstep_concrete_001.ogg",
+   "/sfx/kenney/footstep_concrete_002.ogg",
+   "/sfx/kenney/footstep_concrete_003.ogg",
+   "/sfx/kenney/footstep_concrete_004.ogg"
+  ]
  },
  {
   "id": "step-wood",
   "area": "footsteps",
   "status": "yay",
-  "note": "Alex r3: recorded (Kenney wood steps) yay; code + creak versions nay",
+  "note": "Alex r3: recorded (Kenney wood steps) yay; code + creak versions nay | M338: ElevenLabs take folded in from step-wood-el",
   "desc": "Footstep on wood: hollow thock",
   "source": "cc0",
   "bus": "sfx",
@@ -68,30 +52,24 @@
    "/sfx/kenney/footstep_wood_001.ogg",
    "/sfx/kenney/footstep_wood_002.ogg",
    "/sfx/kenney/footstep_wood_003.ogg",
-   "/sfx/kenney/footstep_wood_004.ogg"
-  ],
-  "licence": "CC0 (Kenney audio packs)",
-  "vol": 0.5
- },
- {
-  "id": "step-wood-el",
-  "area": "footsteps",
-  "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (0.6s); alternative to step-wood, which stays",
-  "desc": "Footstep on wood: hollow thock",
-  "source": "elevenlabs",
-  "bus": "sfx",
-  "vol": 0.5,
-  "files": [
+   "/sfx/kenney/footstep_wood_004.ogg",
    "/sfx/el/step-wood-el-1.mp3"
   ],
-  "licence": "ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney audio packs); ElevenLabs Creator plan (commercial)",
+  "vol": 0.5,
+  "picks": [
+   "/sfx/kenney/footstep_wood_000.ogg",
+   "/sfx/kenney/footstep_wood_001.ogg",
+   "/sfx/kenney/footstep_wood_002.ogg",
+   "/sfx/kenney/footstep_wood_003.ogg",
+   "/sfx/kenney/footstep_wood_004.ogg"
+  ]
  },
  {
   "id": "jump",
   "area": "movement",
   "status": "nay",
-  "note": "Alex r4: recorded yay (Kenney) -> used in game; code recipe kept as fallback",
+  "note": "Alex r4: recorded yay (Kenney) -> used in game; code recipe kept as fallback | M338: ElevenLabs take folded in from jump-el",
   "desc": "Jump: quick rising puff",
   "source": "cc0",
   "bus": "sfx",
@@ -100,9 +78,10 @@
    "/sfx/kenney/footstep_grass_001.ogg",
    "/sfx/kenney/footstep_grass_002.ogg",
    "/sfx/kenney/footstep_grass_003.ogg",
-   "/sfx/kenney/footstep_grass_004.ogg"
+   "/sfx/kenney/footstep_grass_004.ogg",
+   "/sfx/el/jump-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney audio packs)",
+  "licence": "CC0 (Kenney audio packs); ElevenLabs Creator plan (commercial)",
   "layer": {
    "files": [
     "/sfx/kenney/cloth1.ogg",
@@ -116,36 +95,12 @@
   "vol": 0.5
  },
  {
-  "id": "jump-el",
-  "area": "movement",
-  "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (0.6s); alternative to jump, which stays",
-  "desc": "Jump: quick rising puff",
-  "source": "elevenlabs",
-  "bus": "sfx",
-  "vol": 0.5,
-  "files": [
-   "/sfx/el/jump-el-1.mp3"
-  ],
-  "licence": "ElevenLabs Creator plan (commercial)"
- },
- {
   "id": "land",
   "area": "movement",
   "status": "yay",
-  "note": "Alex r2: yay (code, dirt push); recorded land nay",
+  "note": "Alex r2: yay (code, dirt push); recorded land nay | M338: ElevenLabs take folded in from land-el",
   "desc": "Land: soft thud with a breath of dust",
   "source": "synth",
-  "bus": "sfx",
-  "vol": 0.5
- },
- {
-  "id": "land-el",
-  "area": "movement",
-  "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.2s); alternative to land, which stays",
-  "desc": "Land: soft thud with a breath of dust",
-  "source": "elevenlabs",
   "bus": "sfx",
   "vol": 0.5,
   "files": [
@@ -157,7 +112,7 @@
   "id": "hit-axe-tree",
   "area": "tool hits",
   "status": "yay",
-  "note": "Alex: both code and recorded yay -> recorded used in game (code recipe kept as fallback)",
+  "note": "Alex: both code and recorded yay -> recorded used in game (code recipe kept as fallback) | M338: ElevenLabs take folded in from hit-axe-tree-el",
   "desc": "Axe on a tree: chop, woody knock",
   "source": "cc0",
   "bus": "sfx",
@@ -166,46 +121,32 @@
    "/sfx/kenney/impactWood_heavy_001.ogg",
    "/sfx/kenney/impactWood_heavy_002.ogg",
    "/sfx/kenney/impactWood_heavy_003.ogg",
-   "/sfx/kenney/impactWood_heavy_004.ogg"
+   "/sfx/kenney/impactWood_heavy_004.ogg",
+   "/sfx/el/hit-axe-tree-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney audio packs)",
+  "licence": "CC0 (Kenney audio packs); ElevenLabs Creator plan (commercial)",
   "layer": {
    "files": [
     "/sfx/kenney/chop.ogg"
    ],
    "chance": 1,
    "vol": 0.8
-  }
- },
- {
-  "id": "hit-axe-tree-el",
-  "area": "tool hits",
-  "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.2s); alternative to hit-axe-tree, which stays",
-  "desc": "Axe on a tree: chop, woody knock",
-  "source": "elevenlabs",
-  "bus": "sfx",
-  "files": [
-   "/sfx/el/hit-axe-tree-el-1.mp3"
-  ],
-  "licence": "ElevenLabs Creator plan (commercial)"
+  },
+  "picks": [
+   "/sfx/kenney/impactWood_heavy_000.ogg",
+   "/sfx/kenney/impactWood_heavy_001.ogg",
+   "/sfx/kenney/impactWood_heavy_002.ogg",
+   "/sfx/kenney/impactWood_heavy_003.ogg",
+   "/sfx/kenney/impactWood_heavy_004.ogg"
+  ]
  },
  {
   "id": "hit-prune-tree",
   "area": "tool hits",
   "status": "yay",
-  "note": "",
+  "note": "M338: ElevenLabs take folded in from hit-prune-tree-el",
   "desc": "Prune on a tree: lighter snip and leaf rustle",
   "source": "synth",
-  "bus": "sfx"
- },
- {
-  "id": "hit-prune-tree-el",
-  "area": "tool hits",
-  "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.2s); alternative to hit-prune-tree, which stays",
-  "desc": "Prune on a tree: lighter snip and leaf rustle",
-  "source": "elevenlabs",
   "bus": "sfx",
   "files": [
    "/sfx/el/hit-prune-tree-el-1.mp3"
@@ -216,7 +157,7 @@
   "id": "hit-pick-crystal",
   "area": "tool hits",
   "status": "yay",
-  "note": "Alex: both code and recorded yay -> recorded used in game (code recipe kept as fallback)",
+  "note": "Alex: both code and recorded yay -> recorded used in game (code recipe kept as fallback) | M338: ElevenLabs take folded in from hit-pick-crystal-el",
   "desc": "Pick on a crystal node: bright chink",
   "source": "cc0",
   "bus": "sfx",
@@ -225,39 +166,25 @@
    "/sfx/kenney/impactMining_001.ogg",
    "/sfx/kenney/impactMining_002.ogg",
    "/sfx/kenney/impactMining_003.ogg",
-   "/sfx/kenney/impactMining_004.ogg"
-  ],
-  "licence": "CC0 (Kenney audio packs)"
- },
- {
-  "id": "hit-pick-crystal-el",
-  "area": "tool hits",
-  "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.2s); alternative to hit-pick-crystal, which stays",
-  "desc": "Pick on a crystal node: bright chink",
-  "source": "elevenlabs",
-  "bus": "sfx",
-  "files": [
+   "/sfx/kenney/impactMining_004.ogg",
    "/sfx/el/hit-pick-crystal-el-1.mp3"
   ],
-  "licence": "ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney audio packs); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/kenney/impactMining_000.ogg",
+   "/sfx/kenney/impactMining_001.ogg",
+   "/sfx/kenney/impactMining_002.ogg",
+   "/sfx/kenney/impactMining_003.ogg",
+   "/sfx/kenney/impactMining_004.ogg"
+  ]
  },
  {
   "id": "hit-prospect-crystal",
   "area": "tool hits",
   "status": "yay",
-  "note": "",
+  "note": "M338: ElevenLabs take folded in from hit-prospect-crystal-el",
   "desc": "Prospect on a crystal node: glassy tap with a ring",
   "source": "synth",
-  "bus": "sfx"
- },
- {
-  "id": "hit-prospect-crystal-el",
-  "area": "tool hits",
-  "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.2s); alternative to hit-prospect-crystal, which stays",
-  "desc": "Prospect on a crystal node: glassy tap with a ring",
-  "source": "elevenlabs",
   "bus": "sfx",
   "files": [
    "/sfx/el/hit-prospect-crystal-el-1.mp3"
@@ -268,18 +195,9 @@
   "id": "pickup-grey-matter",
   "area": "pickups",
   "status": "yay",
-  "note": "",
+  "note": "M338: ElevenLabs take folded in from pickup-grey-matter-el",
   "desc": "Grey matter pickup: low soft blip",
   "source": "synth",
-  "bus": "sfx"
- },
- {
-  "id": "pickup-grey-matter-el",
-  "area": "pickups",
-  "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.2s); alternative to pickup-grey-matter, which stays",
-  "desc": "Grey matter pickup: low soft blip",
-  "source": "elevenlabs",
   "bus": "sfx",
   "files": [
    "/sfx/el/pickup-grey-matter-el-1.mp3"
@@ -290,18 +208,9 @@
   "id": "pickup-item",
   "area": "pickups",
   "status": "yay",
-  "note": "",
+  "note": "M338: ElevenLabs take folded in from pickup-item-el",
   "desc": "Item pickup: two-note pop",
   "source": "synth",
-  "bus": "sfx"
- },
- {
-  "id": "pickup-item-el",
-  "area": "pickups",
-  "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.2s); alternative to pickup-item, which stays",
-  "desc": "Item pickup: two-note pop",
-  "source": "elevenlabs",
   "bus": "sfx",
   "files": [
    "/sfx/el/pickup-item-el-1.mp3"
@@ -312,18 +221,9 @@
   "id": "ui-tap",
   "area": "ui",
   "status": "yay",
-  "note": "",
+  "note": "M338: ElevenLabs take folded in from ui-tap-el",
   "desc": "UI tap: tiny tick",
   "source": "synth",
-  "bus": "ui"
- },
- {
-  "id": "ui-tap-el",
-  "area": "ui",
-  "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (0.5s); alternative to ui-tap, which stays",
-  "desc": "UI tap: tiny tick",
-  "source": "elevenlabs",
   "bus": "ui",
   "files": [
    "/sfx/el/ui-tap-el-1.mp3"
@@ -334,18 +234,9 @@
   "id": "ui-panel-open",
   "area": "ui",
   "status": "yay",
-  "note": "",
+  "note": "M338: ElevenLabs take folded in from ui-panel-open-el",
   "desc": "Panel open: short rising swish",
   "source": "synth",
-  "bus": "ui"
- },
- {
-  "id": "ui-panel-open-el",
-  "area": "ui",
-  "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (0.5s); alternative to ui-panel-open, which stays",
-  "desc": "Panel open: short rising swish",
-  "source": "elevenlabs",
   "bus": "ui",
   "files": [
    "/sfx/el/ui-panel-open-el-1.mp3"
@@ -356,18 +247,9 @@
   "id": "ui-panel-close",
   "area": "ui",
   "status": "yay",
-  "note": "",
+  "note": "M338: ElevenLabs take folded in from ui-panel-close-el",
   "desc": "Panel close: short falling swish",
   "source": "synth",
-  "bus": "ui"
- },
- {
-  "id": "ui-panel-close-el",
-  "area": "ui",
-  "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (0.5s); alternative to ui-panel-close, which stays",
-  "desc": "Panel close: short falling swish",
-  "source": "elevenlabs",
   "bus": "ui",
   "files": [
    "/sfx/el/ui-panel-close-el-1.mp3"
@@ -441,7 +323,7 @@
   "id": "slide",
   "area": "movement",
   "status": "yay",
-  "note": "Alex r4: recorded yay (Kenney) -> used in game; code recipe kept as fallback",
+  "note": "Alex r4: recorded yay (Kenney) -> used in game; code recipe kept as fallback | M338: ElevenLabs take folded in from slide-el",
   "desc": "Slide: a fast grassy swoosh that fades as the slide bleeds off",
   "source": "cc0",
   "bus": "sfx",
@@ -449,30 +331,23 @@
    "/sfx/kenney/cloth1.ogg",
    "/sfx/kenney/cloth2.ogg",
    "/sfx/kenney/cloth3.ogg",
-   "/sfx/kenney/cloth4.ogg"
-  ],
-  "licence": "CC0 (Kenney audio packs)",
-  "vol": 0.5
- },
- {
-  "id": "slide-el",
-  "area": "movement",
-  "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.2s); alternative to slide, which stays",
-  "desc": "Slide: a fast grassy swoosh that fades as the slide bleeds off",
-  "source": "elevenlabs",
-  "bus": "sfx",
-  "vol": 0.5,
-  "files": [
+   "/sfx/kenney/cloth4.ogg",
    "/sfx/el/slide-el-1.mp3"
   ],
-  "licence": "ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney audio packs); ElevenLabs Creator plan (commercial)",
+  "vol": 0.5,
+  "picks": [
+   "/sfx/kenney/cloth1.ogg",
+   "/sfx/kenney/cloth2.ogg",
+   "/sfx/kenney/cloth3.ogg",
+   "/sfx/kenney/cloth4.ogg"
+  ]
  },
  {
   "id": "air-jump",
   "area": "movement",
   "status": "nay",
-  "note": "Alex r4: recorded yay (Kenney) -> used in game; code recipe kept as fallback",
+  "note": "Alex r4: recorded yay (Kenney) -> used in game; code recipe kept as fallback | M338: ElevenLabs take folded in from air-jump-el",
   "desc": "Double jump: an airy whoosh up + a soft kick",
   "source": "cc0",
   "bus": "sfx",
@@ -480,24 +355,11 @@
    "/sfx/kenney/cloth1.ogg",
    "/sfx/kenney/cloth2.ogg",
    "/sfx/kenney/cloth3.ogg",
-   "/sfx/kenney/cloth4.ogg"
-  ],
-  "licence": "CC0 (Kenney audio packs)",
-  "vol": 0.5
- },
- {
-  "id": "air-jump-el",
-  "area": "movement",
-  "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (0.6s); alternative to air-jump, which stays",
-  "desc": "Double jump: an airy whoosh up + a soft kick",
-  "source": "elevenlabs",
-  "bus": "sfx",
-  "vol": 0.5,
-  "files": [
+   "/sfx/kenney/cloth4.ogg",
    "/sfx/el/air-jump-el-1.mp3"
   ],
-  "licence": "ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney audio packs); ElevenLabs Creator plan (commercial)",
+  "vol": 0.5
  },
  {
   "id": "cand-jump-hop",
@@ -586,19 +448,9 @@
   "id": "amb-glade-day",
   "area": "ambience",
   "status": "nay",
-  "note": "Alex r1 nay: \"sounds like an ocean ... a mana rich spring\" -> r2 spring trickle + mana chimes + birds",
+  "note": "Alex r1 nay: \"sounds like an ocean ... a mana rich spring\" -> r2 spring trickle + mana chimes + birds | M338: ElevenLabs take folded in from amb-glade-day-el",
   "desc": "Glade, day: a mana-rich spring: soft trickle, sparse chimes, a few birds",
   "source": "synth",
-  "bus": "ambience",
-  "vol": 0.35
- },
- {
-  "id": "amb-glade-day-el",
-  "area": "ambience",
-  "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.2s); alternative to amb-glade-day, which stays",
-  "desc": "Glade, day: a mana-rich spring: soft trickle, sparse chimes, a few birds",
-  "source": "elevenlabs",
   "bus": "ambience",
   "vol": 0.35,
   "files": [
@@ -610,19 +462,9 @@
   "id": "amb-glade-night",
   "area": "ambience",
   "status": "nay",
-  "note": "Alex r1 nay: \"the ringing is too much\" -> r2 rare cricket chirps, low mana notes",
+  "note": "Alex r1 nay: \"the ringing is too much\" -> r2 rare cricket chirps, low mana notes | M338: ElevenLabs take folded in from amb-glade-night-el",
   "desc": "Glade, night: hushed spring, rare soft cricket chirps, slow low chimes, a rare hoot",
   "source": "synth",
-  "bus": "ambience",
-  "vol": 0.35
- },
- {
-  "id": "amb-glade-night-el",
-  "area": "ambience",
-  "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.2s); alternative to amb-glade-night, which stays",
-  "desc": "Glade, night: hushed spring, rare soft cricket chirps, slow low chimes, a rare hoot",
-  "source": "elevenlabs",
   "bus": "ambience",
   "vol": 0.35,
   "files": [
@@ -634,19 +476,9 @@
   "id": "amb-water",
   "area": "ambience",
   "status": "yay",
-  "note": "Alex r1: yay, \"just softer\" (r2 softened)",
+  "note": "Alex r1: yay, \"just softer\" (r2 softened) | M338: ElevenLabs take folded in from amb-water-el",
   "desc": "Pool water: gentle lapping and a soft trickle (layers under the glade bed near water)",
   "source": "synth",
-  "bus": "ambience",
-  "vol": 0.35
- },
- {
-  "id": "amb-water-el",
-  "area": "ambience",
-  "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.2s); alternative to amb-water, which stays",
-  "desc": "Pool water: gentle lapping and a soft trickle (layers under the glade bed near water)",
-  "source": "elevenlabs",
   "bus": "ambience",
   "vol": 0.35,
   "files": [
@@ -658,19 +490,9 @@
   "id": "amb-wilds-wind",
   "area": "ambience",
   "status": "nay",
-  "note": "Alex r1: \"too windy\" -> r2 half level, gentler gusts",
+  "note": "Alex r1: \"too windy\" -> r2 half level, gentler gusts | M338: ElevenLabs take folded in from amb-wilds-wind-el",
   "desc": "Open wilds: airy wind with slow gusts",
   "source": "synth",
-  "bus": "ambience",
-  "vol": 0.35
- },
- {
-  "id": "amb-wilds-wind-el",
-  "area": "ambience",
-  "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.2s); alternative to amb-wilds-wind, which stays",
-  "desc": "Open wilds: airy wind with slow gusts",
-  "source": "elevenlabs",
   "bus": "ambience",
   "vol": 0.35,
   "files": [
@@ -682,19 +504,9 @@
   "id": "amb-town",
   "area": "ambience",
   "status": "nay",
-  "note": "M36 batch 3: ambience bed, code-made; awaiting Alex's vote",
+  "note": "M36 batch 3: ambience bed, code-made; awaiting Alex's vote | M338: ElevenLabs take folded in from amb-town-el",
   "desc": "Town: a very soft distant murmur that swells and fades slowly",
   "source": "synth",
-  "bus": "ambience",
-  "vol": 0.35
- },
- {
-  "id": "amb-town-el",
-  "area": "ambience",
-  "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.2s); alternative to amb-town, which stays",
-  "desc": "Town: a very soft distant murmur that swells and fades slowly",
-  "source": "elevenlabs",
   "bus": "ambience",
   "vol": 0.35,
   "files": [
@@ -706,18 +518,9 @@
   "id": "hollow-windup",
   "area": "hollows",
   "status": "yay",
-  "note": "",
+  "note": "M338: ElevenLabs take folded in from hollow-windup-el",
   "desc": "A Hollow gathers to strike (the tell): a breathy suck-in rising under a low swell, positional",
   "source": "synth",
-  "bus": "sfx"
- },
- {
-  "id": "hollow-windup-el",
-  "area": "hollows",
-  "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.2s); alternative to hollow-windup, which stays",
-  "desc": "A Hollow gathers to strike (the tell): a breathy suck-in rising under a low swell, positional",
-  "source": "elevenlabs",
   "bus": "sfx",
   "files": [
    "/sfx/el/hollow-windup-el-1.mp3"
@@ -728,18 +531,9 @@
   "id": "hollow-hit",
   "area": "hollows",
   "status": "yay",
-  "note": "",
+  "note": "M338: ElevenLabs take folded in from hollow-hit-el",
   "desc": "Your round lands in a Hollow: a soft wet thud, positional",
   "source": "synth",
-  "bus": "sfx"
- },
- {
-  "id": "hollow-hit-el",
-  "area": "hollows",
-  "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.2s); alternative to hollow-hit, which stays",
-  "desc": "Your round lands in a Hollow: a soft wet thud, positional",
-  "source": "elevenlabs",
   "bus": "sfx",
   "files": [
    "/sfx/el/hollow-hit-el-1.mp3"
@@ -750,18 +544,9 @@
   "id": "hollow-disperse",
   "area": "hollows",
   "status": "yay",
-  "note": "",
+  "note": "M338: ElevenLabs take folded in from hollow-disperse-el",
   "desc": "A Hollow lets go and disperses: a falling hiss with a few bubbly pops, positional",
   "source": "synth",
-  "bus": "sfx"
- },
- {
-  "id": "hollow-disperse-el",
-  "area": "hollows",
-  "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.2s); alternative to hollow-disperse, which stays",
-  "desc": "A Hollow lets go and disperses: a falling hiss with a few bubbly pops, positional",
-  "source": "elevenlabs",
   "bus": "sfx",
   "files": [
    "/sfx/el/hollow-disperse-el-1.mp3"
@@ -772,18 +557,9 @@
   "id": "morel-chime",
   "area": "morel",
   "status": "yay",
-  "note": "",
+  "note": "M338: ElevenLabs take folded in from morel-chime-el",
   "desc": "Morel speaks (any Morel line): two small glassy notes from the gem",
   "source": "synth",
-  "bus": "sfx"
- },
- {
-  "id": "morel-chime-el",
-  "area": "morel",
-  "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.2s); alternative to morel-chime, which stays",
-  "desc": "Morel speaks (any Morel line): two small glassy notes from the gem",
-  "source": "elevenlabs",
   "bus": "sfx",
   "files": [
    "/sfx/el/morel-chime-el-1.mp3"
@@ -794,19 +570,9 @@
   "id": "gem-pulse",
   "area": "morel",
   "status": "yay",
-  "note": "",
+  "note": "M338: ElevenLabs take folded in from gem-pulse-el",
   "desc": "The gem pulses on a round change (every shot + reload): a very quiet glassy tick under the gun",
   "source": "synth",
-  "bus": "sfx",
-  "vol": 0.5
- },
- {
-  "id": "gem-pulse-el",
-  "area": "morel",
-  "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (0.5s); alternative to gem-pulse, which stays",
-  "desc": "The gem pulses on a round change (every shot + reload): a very quiet glassy tick under the gun",
-  "source": "elevenlabs",
   "bus": "sfx",
   "vol": 0.5,
   "files": [
@@ -818,18 +584,9 @@
   "id": "mana-skin-pop",
   "area": "combat",
   "status": "yay",
-  "note": "",
+  "note": "M338: ElevenLabs take folded in from mana-skin-pop-el",
   "desc": "M59: your Mana Skin breaks: a whip-crack with glass falling off it (2D, the bar shatters with it)",
   "source": "synth",
-  "bus": "sfx"
- },
- {
-  "id": "mana-skin-pop-el",
-  "area": "combat",
-  "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.2s); alternative to mana-skin-pop, which stays",
-  "desc": "M59: your Mana Skin breaks: a whip-crack with glass falling off it (2D, the bar shatters with it)",
-  "source": "elevenlabs",
   "bus": "sfx",
   "files": [
    "/sfx/el/mana-skin-pop-el-1.mp3"
@@ -840,19 +597,9 @@
   "id": "mana-skin-tick",
   "area": "combat",
   "status": "yay",
-  "note": "",
+  "note": "M338: ElevenLabs take folded in from mana-skin-tick-el",
   "desc": "M59: a blow lands on your Mana Skin instead of you: one soft glassy tick",
   "source": "synth",
-  "bus": "sfx",
-  "vol": 0.7
- },
- {
-  "id": "mana-skin-tick-el",
-  "area": "combat",
-  "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.2s); alternative to mana-skin-tick, which stays",
-  "desc": "M59: a blow lands on your Mana Skin instead of you: one soft glassy tick",
-  "source": "elevenlabs",
   "bus": "sfx",
   "vol": 0.7,
   "files": [
@@ -864,19 +611,9 @@
   "id": "rin-splash",
   "area": "rinning",
   "status": "yay",
-  "note": "",
+  "note": "M338: ElevenLabs take folded in from rin-splash-el",
   "desc": "M90: the rinn splashes instead of slipping the line (a splash left of three): a short wet slap with spray",
   "source": "synth",
-  "bus": "sfx",
-  "vol": 0.7
- },
- {
-  "id": "rin-splash-el",
-  "area": "rinning",
-  "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.2s); alternative to rin-splash, which stays",
-  "desc": "M90: the rinn splashes instead of slipping the line (a splash left of three): a short wet slap with spray",
-  "source": "elevenlabs",
   "bus": "sfx",
   "vol": 0.7,
   "files": [
@@ -888,19 +625,9 @@
   "id": "work-carp-saw",
   "area": "stations",
   "status": "yay",
-  "note": "M99: station working sounds; awaiting Alex's vote (yay ONE loop per bench)",
+  "note": "M99: station working sounds; awaiting Alex's vote (yay ONE loop per bench) | M338: ElevenLabs take folded in from work-carp-saw-el",
   "desc": "Carpentry bench working (loop phrase, A): four saw strokes push / pull, two mallet taps. Repeats while it crafts, fades with distance",
   "source": "synth",
-  "bus": "sfx",
-  "vol": 0.6
- },
- {
-  "id": "work-carp-saw-el",
-  "area": "stations",
-  "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.2s, loop); alternative to work-carp-saw, which stays",
-  "desc": "Carpentry bench working (loop phrase, A): four saw strokes push / pull, two mallet taps. Repeats while it crafts, fades with distance",
-  "source": "elevenlabs",
   "bus": "sfx",
   "vol": 0.6,
   "files": [
@@ -912,19 +639,9 @@
   "id": "work-carp-plane",
   "area": "stations",
   "status": "yay",
-  "note": "M99: station working sounds; awaiting Alex's vote (yay ONE loop per bench)",
+  "note": "M99: station working sounds; awaiting Alex's vote (yay ONE loop per bench) | M338: ElevenLabs take folded in from work-carp-plane-el",
   "desc": "Carpentry bench working (loop phrase, B): plane shavings, a soft creak, three light taps. Repeats while it crafts",
   "source": "synth",
-  "bus": "sfx",
-  "vol": 0.6
- },
- {
-  "id": "work-carp-plane-el",
-  "area": "stations",
-  "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.2s, loop); alternative to work-carp-plane, which stays",
-  "desc": "Carpentry bench working (loop phrase, B): plane shavings, a soft creak, three light taps. Repeats while it crafts",
-  "source": "elevenlabs",
   "bus": "sfx",
   "vol": 0.6,
   "files": [
@@ -936,19 +653,9 @@
   "id": "work-mason-chisel",
   "area": "stations",
   "status": "yay",
-  "note": "M99: station working sounds; awaiting Alex's vote (yay ONE loop per bench)",
+  "note": "M99: station working sounds; awaiting Alex's vote (yay ONE loop per bench) | M338: ElevenLabs take folded in from work-mason-chisel-el",
   "desc": "Masonry bench working (loop phrase, A): chisel on stone four times, then a little grit falling. Repeats while it crafts",
   "source": "synth",
-  "bus": "sfx",
-  "vol": 0.6
- },
- {
-  "id": "work-mason-chisel-el",
-  "area": "stations",
-  "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.2s, loop); alternative to work-mason-chisel, which stays",
-  "desc": "Masonry bench working (loop phrase, A): chisel on stone four times, then a little grit falling. Repeats while it crafts",
-  "source": "elevenlabs",
   "bus": "sfx",
   "vol": 0.6,
   "files": [
@@ -960,19 +667,9 @@
   "id": "work-mason-rasp",
   "area": "stations",
   "status": "yay",
-  "note": "M99: station working sounds; awaiting Alex's vote (yay ONE loop per bench)",
+  "note": "M99: station working sounds; awaiting Alex's vote (yay ONE loop per bench) | M338: ElevenLabs take folded in from work-mason-rasp-el",
   "desc": "Masonry bench working (loop phrase, B): a stone rubbed smooth (two rasps), two set-down knocks. Repeats while it crafts",
   "source": "synth",
-  "bus": "sfx",
-  "vol": 0.6
- },
- {
-  "id": "work-mason-rasp-el",
-  "area": "stations",
-  "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.2s, loop); alternative to work-mason-rasp, which stays",
-  "desc": "Masonry bench working (loop phrase, B): a stone rubbed smooth (two rasps), two set-down knocks. Repeats while it crafts",
-  "source": "elevenlabs",
   "bus": "sfx",
   "vol": 0.6,
   "files": [
@@ -984,19 +681,9 @@
   "id": "work-done-wood",
   "area": "stations",
   "status": "yay",
-  "note": "M99: station working sounds; awaiting Alex's vote (yay ONE loop per bench)",
+  "note": "M99: station working sounds; awaiting Alex's vote (yay ONE loop per bench) | M338: ElevenLabs take folded in from work-done-wood-el",
   "desc": "Carpentry run finished: a tok-tok and a small bright two-note",
   "source": "synth",
-  "bus": "sfx",
-  "vol": 0.6
- },
- {
-  "id": "work-done-wood-el",
-  "area": "stations",
-  "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.2s); alternative to work-done-wood, which stays",
-  "desc": "Carpentry run finished: a tok-tok and a small bright two-note",
-  "source": "elevenlabs",
   "bus": "sfx",
   "vol": 0.6,
   "files": [
@@ -1008,19 +695,9 @@
   "id": "work-done-stone",
   "area": "stations",
   "status": "yay",
-  "note": "M99: station working sounds; awaiting Alex's vote (yay ONE loop per bench)",
+  "note": "M99: station working sounds; awaiting Alex's vote (yay ONE loop per bench) | M338: ElevenLabs take folded in from work-done-stone-el",
   "desc": "Masonry run finished: a stone set down and a small glassy two-note",
   "source": "synth",
-  "bus": "sfx",
-  "vol": 0.6
- },
- {
-  "id": "work-done-stone-el",
-  "area": "stations",
-  "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.2s); alternative to work-done-stone, which stays",
-  "desc": "Masonry run finished: a stone set down and a small glassy two-note",
-  "source": "elevenlabs",
   "bus": "sfx",
   "vol": 0.6,
   "files": [
@@ -7633,18 +7310,9 @@
   "id": "courser-engine",
   "area": "courser",
   "status": "proposed",
-  "note": "M321: the courser's voice; proposed. In play it sounds only when this row is yay, or with ?carsound=1 on the continent URL",
+  "note": "M321: the courser's voice; proposed. In play it sounds only when this row is yay, or with ?carsound=1 on the continent URL | M338: ElevenLabs take folded in from courser-engine-el",
   "desc": "Courser engine: pitch follows speed through a fake 5-gear box (climb, shift dip, climb), level rises with throttle and speed",
   "source": "synth",
-  "bus": "sfx"
- },
- {
-  "id": "courser-engine-el",
-  "area": "courser",
-  "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (3s); alternative to the courser-engine synth, which stays | M337: ElevenLabs take 1 (3s, regenerated on Creator plan, loop)",
-  "desc": "Courser engine: pitch follows speed through a fake 5-gear box (climb, shift dip, climb), level rises with throttle and speed",
-  "source": "elevenlabs",
   "bus": "sfx",
   "files": [
    "/sfx/el/courser-engine-el-1.mp3"
@@ -7655,18 +7323,9 @@
   "id": "courser-tyre-squeal",
   "area": "courser",
   "status": "proposed",
-  "note": "M321: the courser's voice; proposed. In play it sounds only when this row is yay, or with ?carsound=1 on the continent URL",
+  "note": "M321: the courser's voice; proposed. In play it sounds only when this row is yay, or with ?carsound=1 on the continent URL | M338: ElevenLabs take folded in from courser-tyre-squeal-el",
   "desc": "Courser tyres squealing in a drift or a hard slide (from the slip angle, silent when slow or airborne)",
   "source": "synth",
-  "bus": "sfx"
- },
- {
-  "id": "courser-tyre-squeal-el",
-  "area": "courser",
-  "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.5s); alternative to the courser-tyre-squeal synth, which stays | M337: ElevenLabs take 1 (1.5s, regenerated on Creator plan)",
-  "desc": "Courser tyres squealing in a drift or a hard slide (from the slip angle, silent when slow or airborne)",
-  "source": "elevenlabs",
   "bus": "sfx",
   "files": [
    "/sfx/el/courser-tyre-squeal-el-1.mp3"
@@ -7677,18 +7336,9 @@
   "id": "courser-wind",
   "area": "courser",
   "status": "proposed",
-  "note": "M321: the courser's voice; proposed. In play it sounds only when this row is yay, or with ?carsound=1 on the continent URL",
+  "note": "M321: the courser's voice; proposed. In play it sounds only when this row is yay, or with ?carsound=1 on the continent URL | M338: ElevenLabs take folded in from courser-wind-el",
   "desc": "Wind rushing past the courser, rising with the square of the speed",
   "source": "synth",
-  "bus": "sfx"
- },
- {
-  "id": "courser-wind-el",
-  "area": "courser",
-  "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.2s); alternative to courser-wind, which stays",
-  "desc": "Wind rushing past the courser, rising with the square of the speed",
-  "source": "elevenlabs",
   "bus": "sfx",
   "files": [
    "/sfx/el/courser-wind-el-1.mp3"
@@ -7699,18 +7349,9 @@
   "id": "courser-impact",
   "area": "courser",
   "status": "proposed",
-  "note": "M321: the courser's voice; proposed. In play it sounds only when this row is yay, or with ?carsound=1 on the continent URL",
+  "note": "M321: the courser's voice; proposed. In play it sounds only when this row is yay, or with ?carsound=1 on the continent URL | M338: ElevenLabs take folded in from courser-impact-el",
   "desc": "Courser hitting a wall or rail: a low thump, harder the more speed it took",
   "source": "synth",
-  "bus": "sfx"
- },
- {
-  "id": "courser-impact-el",
-  "area": "courser",
-  "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s); alternative to the courser-impact synth, which stays | M337: ElevenLabs take 1 (1s, regenerated on Creator plan)",
-  "desc": "Courser hitting a wall or rail: a low thump, harder the more speed it took",
-  "source": "elevenlabs",
   "bus": "sfx",
   "files": [
    "/sfx/el/courser-impact-el-1.mp3"
@@ -7745,18 +7386,9 @@
   "id": "radio-static",
   "area": "courser",
   "status": "proposed",
-  "note": "M332: the courser radio; proposed. Plays with the radio (?radio=1)",
+  "note": "M332: the courser radio; proposed. Plays with the radio (?radio=1) | M338: ElevenLabs take folded in from radio-static-el",
   "desc": "Radio static: band-passed noise between stations and on the frontier roads (trail, pass), where reception fades",
-  "source": "synth"
- },
- {
-  "id": "radio-static-el",
-  "area": "courser",
-  "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (4s, loop); alternative to radio-static, which stays",
-  "desc": "Radio static: band-passed noise between stations and on the frontier roads (trail, pass), where reception fades",
-  "source": "elevenlabs",
-  "bus": "sfx",
+  "source": "synth",
   "files": [
    "/sfx/el/radio-static-el-1.mp3"
   ],

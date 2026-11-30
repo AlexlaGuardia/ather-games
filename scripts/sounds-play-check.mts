@@ -41,12 +41,14 @@ try {
   ok(rows.length > 0, `the route lists ${rows.length} rows`)
   const has = (r: Row, k: string) => !!r.files?.some(f => f.includes(k))
   const playable = (r: Row) => r.status !== 'needed'
+  // M338: a row's Play sounds the take the GAME plays (a synth row holding a recorded take still plays its code voice), so each
+  // recorded leg picks a row whose own source is that kind
   const pick: [string, Row | undefined, 'synth' | 'decoded' | 'media'][] = [
     ['old yay synth (step-grass)', rows.find(r => r.id === 'step-grass'), 'synth'],
     ['new synth (courser)', rows.find(r => playable(r) && r.source === 'synth' && r.id.startsWith('courser-')), 'synth'],
-    ['Kenney ogg', rows.find(r => playable(r) && has(r, '/sfx/kenney/')), 'decoded'],
-    ['Sonniss ogg', rows.find(r => playable(r) && has(r, '/sfx/sonniss/')), 'decoded'],
-    ['ElevenLabs mp3', rows.find(r => playable(r) && has(r, '/sfx/el/') && r.area !== 'music'), 'decoded'],
+    ['Kenney ogg', rows.find(r => playable(r) && r.source === 'cc0' && has(r, '/sfx/kenney/')), 'decoded'],
+    ['Sonniss ogg', rows.find(r => playable(r) && r.source === 'sonniss' && has(r, '/sfx/sonniss/')), 'decoded'],
+    ['ElevenLabs mp3', rows.find(r => playable(r) && r.source === 'elevenlabs' && has(r, '/sfx/el/') && r.area !== 'music'), 'decoded'],
     ['music stream', rows.find(r => playable(r) && r.area === 'music' && !!r.files?.length), 'media'],
   ]
   await p.evaluate(() => { const d = document.querySelector('[data-section="approved"]') as HTMLDetailsElement | null; if (d) d.open = true })
