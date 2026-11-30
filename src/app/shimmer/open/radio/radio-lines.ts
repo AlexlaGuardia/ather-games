@@ -30,13 +30,22 @@ export interface Studio {
   voice: { name: string; rate: string; pitch: string }
   /** the concerts.ts act ids this studio plays */
   acts: readonly string[]
+  /** acts on this studio's roster with no record or stage set yet (Magii c064acb; names may change: data only). They join the
+   *  playlist when an album of theirs lands in shared/sorbz.ts ALBUMS (with its act id added to `acts`). */
+  roster: readonly string[]
   lines: LineSet
 }
 
+// Magii c064acb: HIGHSUN = a 4th studio (synth city-pop; act Cherry Overpass, name open), NO host yet: on the roster here, not on air
+// until lark writes its host (a station with no host and no record yet would play nothing). Foxglove Works is the game SCORE: never
+// on a station.
+export const PENDING_STUDIOS: readonly { station: string; genre: string; roster: readonly string[] }[] = [
+  { station: 'Highsun', genre: 'synth city-pop', roster: ['Cherry Overpass'] },
+]
 export const STUDIOS: readonly Studio[] = [
   { id: 'lastdark', station: 'Lastdark', blurb: 'Soft folk for whoever is still up before first light.',
     sign: 'Lastdark Studio', plaque: 'Knock soft. We are on.',
-    host: 'Marta Lowe', voice: { name: 'en-IE-EmilyNeural', rate: '-12%', pitch: '-3Hz' }, acts: ['lantern-hour'],
+    host: 'Marta Lowe', voice: { name: 'en-IE-EmilyNeural', rate: '-12%', pitch: '-3Hz' }, acts: ['lantern-hour'], roster: ['Clover & Cinder'],
     lines: {
       b1: 'This is Lastdark. Stay up with us a while.',
       b2: 'Here is ${title}, by ${act}. Let it take its time.',
@@ -54,7 +63,7 @@ export const STUDIOS: readonly Studio[] = [
     } },
   { id: 'duskfall', station: 'Duskfall', blurb: 'Bar-room piano, and a rhyme on every bar.',
     sign: 'Duskfall Studio', plaque: 'Live. Wipe your boots.',
-    host: 'Dez Harlow', voice: { name: 'en-US-BrianNeural', rate: '+6%', pitch: '-2Hz' }, acts: ['ivory-ash'],
+    host: 'Dez Harlow', voice: { name: 'en-US-BrianNeural', rate: '+6%', pitch: '-2Hz' }, acts: ['ivory-ash'], roster: ['Dottie Dynamite'],
     lines: {
       b1: 'You found Duskfall. Grab a stool.',
       b2: 'This is ${title}, by ${act}. Hold on to your drink.',
@@ -72,7 +81,7 @@ export const STUDIOS: readonly Studio[] = [
     } },
   { id: 'deep-night', station: 'Deep Night', blurb: 'A music box winds down — then the floor shakes.',
     sign: 'Deep Night Studio', plaque: 'Live. Keep your voice down.',
-    host: 'Ambrose Vantry', voice: { name: 'en-GB-ThomasNeural', rate: '-15%', pitch: '-6Hz' }, acts: ['juniper-wells'],
+    host: 'Ambrose Vantry', voice: { name: 'en-GB-ThomasNeural', rate: '-15%', pitch: '-6Hz' }, acts: ['juniper-wells'], roster: ['Hollow Nave'],
     lines: {
       b1: 'Deep Night. Keep your voice down. Now turn it up.',
       b2: '${title}, by ${act}. Lean in.',

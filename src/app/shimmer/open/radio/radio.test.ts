@@ -1,7 +1,7 @@
 // BETA M332: the courser radio (radio.ts, radio-lines.ts). npx tsx src/app/shimmer/open/radio/radio.test.ts
 import { readFileSync } from 'node:fs'
 import { STUDIOS, TALK_S, PLACEHOLDER_S, playlist, spotAt, hostLine, receptionAt, nextTune, voiceKey, hash, SIGN_OFF_H, type Stage, type AlbumLike } from './radio'
-import { TUNING, RADIO_OFF, HINT_TUNE, ONLY_STATIC, nowPlaying, WHEN_WORDS, fill } from './radio-lines'
+import { PENDING_STUDIOS, TUNING, RADIO_OFF, HINT_TUNE, ONLY_STATIC, nowPlaying, WHEN_WORDS, fill } from './radio-lines'
 import { setAt, SET_STARTS, ARTISTS } from '../continent/concerts'
 
 let pass = 0, fail = 0
@@ -28,6 +28,10 @@ ok(D.includes(`\`${HINT_TUNE}\``) && D.includes('`` `${track} · ${act}` ``') &&
 // every act belongs to exactly one studio (a new act joins its genre's studio)
 ok(ARTISTS.every(a => STUDIOS.filter(s => s.acts.includes(a.id)).length === 1), 'every act in one studio')
 
+// Magii c064acb: the roster grows as data; Highsun waits for a host; Foxglove Works (the score) is never on a station
+ok(STUDIOS.map(s => s.roster.join('|')).join() === 'Clover & Cinder,Dottie Dynamite,Hollow Nave', 'roster: Clover & Cinder / Dottie Dynamite / Hollow Nave')
+ok(PENDING_STUDIOS.length === 1 && PENDING_STUDIOS[0].station === 'Highsun' && !STUDIOS.some(s => s.station === 'Highsun'), 'Highsun on the roster, not on air (no host yet)')
+ok(!JSON.stringify([STUDIOS, PENDING_STUDIOS]).includes('Foxglove'), 'Foxglove Works never on a station')
 // ── the programme: a pure function of wall time ──
 const ALB: AlbumLike[] = [
   { title: 'A1', act: 'lantern-hour', actName: 'Lantern Hour', tracks: [{ title: 'One' }, { title: 'Two' }, { title: 'Three' }] },
