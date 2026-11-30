@@ -55,7 +55,7 @@ try {
   const opts = () => p.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-talk-option]')].map(e => (e.textContent ?? '').replace(/^›/, '').replace(/short$/i, '').trim())) as Promise<string[]>
   const pick = (label: string) => p.evaluate(l => { const b = [...document.querySelectorAll<HTMLButtonElement>('[data-talk-option]')].find(e => (e.textContent ?? '').replace(/^›/, '').replace(/short$/i, '').trim() === l); b?.click(); return !!b }, label)
   // M316: the stall's wares are the one shop grid inside the talk: a tile opens its card, Buy ×1 is one buyWare
-  const tiles = () => p.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-camp-stall-grid] [data-shop-tile]')].map(e => e.dataset.shopTile ?? '')) as Promise<string[]>
+  const wareTiles = () => p.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-camp-stall-grid] [data-shop-tile]')].map(e => e.dataset.shopTile ?? '')) as Promise<string[]>
   const buyTile = async (k: string) => { if (!(await p.evaluate(id => { const t = document.querySelector<HTMLElement>(`[data-camp-stall-grid] [data-shop-tile="${id}"]`); t?.click(); return !!t }, k))) return false
     await sleep(400); return p.evaluate(() => { const b = document.querySelector<HTMLButtonElement>('[data-camp-stall-grid] [data-shop-card] [data-shop-buy="1"] button'); if (!b || b.disabled) return false; b.click(); return true }) }
   const camp = () => p.evaluate(() => (window as any).__folk?.camp?.() ?? null) as Promise<{ drawn: number | null } | null>
@@ -100,7 +100,7 @@ try {
   const g = await bubble()
   ok(g?.name === 'Burrfolk' && g.line === SIGNED.greet, `T2. a Burrfolk, signed greet (${JSON.stringify(g)})`)
   ok(await pick(BURR_LABEL.look), 'T3a. "Have a look"'); await sleep(900)
-  const s0 = await bubble(), o0 = await tiles()
+  const s0 = await bubble(), o0 = await wareTiles()
   ok(s0?.line === SIGNED.stall && CAMP_STOCK[0].every(k => o0.includes(k)), `T3. signed stall bark + a grid tile per ware (${JSON.stringify(o0)})`)
   await p.screenshot({ path: `${out}/camp-stall-1280.png` })
   const d0 = await countIn('dewl'), q0 = await countIn(P0.product.id)
@@ -129,7 +129,7 @@ try {
   await standAt(S2)
   ok(await talk(S2), 'T5. E at the third stall')
   await pick(BURR_LABEL.look); await sleep(900)
-  const o2 = await tiles()
+  const o2 = await wareTiles()
   ok(CAMP_STOCK[2].every(k => o2.includes(k)), `T6. stall 2 lists every ware (${JSON.stringify(o2)})`)
   const d2 = await countIn('dewl'), m2 = await countIn(P2.product.id)
   ok(await buyTile(K2), `B6a. picked "${BURR_LABEL.swap(K2)}"`)

@@ -131,7 +131,7 @@ const attrsOf = (a?: Record<string, string>) => Object.fromEntries(Object.entrie
 
 function ItemWell({ x, size, dim }: { x: ShopItem; size: number; dim?: boolean }) {
   const src = x.icon || (x.itemId ? itemDef(x.itemId).icon : '')
-  if (src) return <Well size={size} dim={dim}><img src={src} alt="" width={Math.round(size * 0.72)} height={Math.round(size * 0.72)} draggable={false} /></Well>
+  if (src) return <Well size={size} dim={dim}><img src={src} alt="" width={Math.round(size * 0.72)} height={Math.round(size * 0.72)} draggable={false} onError={e => { e.currentTarget.style.visibility = 'hidden' }} /></Well>
   return <Well itemId={x.itemId ?? x.id} size={size} dim={dim} />
 }
 
