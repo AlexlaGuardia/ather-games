@@ -1,6 +1,6 @@
 {
  "bones": 21,
- "glb_bytes": 525068,
+ "glb_bytes": 535576,
  "tris": {
   "body": 13528,
   "eyes": 914
@@ -9,19 +9,19 @@
  "idle": {
   "dur_s": 8.0,
   "lowest_m": -0.0,
-  "edge_stretch_p99": 1.83,
-  "edge_stretch_max": 4.57,
+  "edge_stretch_p99": 3.65,
+  "edge_stretch_max": 14.01,
   "worst_edge_at": [
-   "hips",
-   -0.30000001192092896,
-   0.46000000834465027,
-   0.03999999910593033
+   "foot_r",
+   -0.05000000074505806,
+   0.019999999552965164,
+   0.20000000298023224
   ],
-  "leg_reach_ratio_max": 1.0,
-  "mean_top": 0.974,
+  "leg_reach_ratio_max": 1.11,
+  "mean_top": 1.082,
   "span_m": 0.338,
-  "length_m": 0.368,
-  "top_m": 0.47
+  "length_m": 0.339,
+  "top_m": 0.523
  },
  "walk": {
   "dur_s": 0.288,
@@ -115,8 +115,8 @@
   "length_m": 0.379,
   "top_m": 0.343
  },
- "body_mean_top": 0.974,
- "nose_to_tail": 0.761,
+ "body_mean_top": 1.082,
+ "nose_to_tail": 0.706,
  "form": "lepormyr",
  "aura_tris": 1296,
  "aura_bones": {
@@ -126,13 +126,13 @@
  "glb_long": 0.7604,
  "glb_tall": 0.974,
  "span_glb": 0.7037,
- "idle_top_max": 0.9792,
- "idle_top_mean": 0.9738,
- "idle_head_y_min": 0.4777,
+ "idle_top_max": 1.0886,
+ "idle_top_mean": 1.0823,
+ "idle_head_y_min": 0.5883,
  "idle_lowest": -0.0,
  "all_lowest_with_aura_glb": -0.0009,
- "stand": 0.0,
+ "stand": -0.5,
  "hover": 0.0,
  "glow_scale": 0.7,
- "glow_lift": 0.0
+ "glow_lift": 0.0191
 }

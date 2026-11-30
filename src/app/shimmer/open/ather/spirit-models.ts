@@ -1048,7 +1048,7 @@ export const LEPAURA_AWAKENED: Readonly<Record<string, SpiritLook>> = {
 // mid-LEAP (airborne idle), raised moss patches, a big cotton tail, soil clods thrown behind; Lepormyr the elder sat with her eyes shut under a
 // leaf-stone mantle, a big brow diamond, growth sprigs rising round her. Rig = sheet 35's (rig_loreaw.py). glbLen = nose_to_tail.
 export const LEPORE_AW_DIAL: Readonly<Record<string, number>> = { terrok: 3.2, leporelle: 2.85, leporis: 2.8, lepormyr: 2.9 }
-export const LEPORE_AW_LEN: Readonly<Record<string, number>> = { terrok: 0.766, leporelle: 0.849, leporis: 1.005, lepormyr: 0.761 }
+export const LEPORE_AW_LEN: Readonly<Record<string, number>> = { terrok: 0.766, leporelle: 0.849, leporis: 1.005, lepormyr: 0.706 }
 const leporeAw = (name: string, aura: string): SpiritLook => {
   const b = SECOND_FORMS.rabbit!.earth!, base = BASE_PREVIEW.rabbit!, h = base.h * LEPORE_AW_DIAL[name]
   return { ...b, name, url: `/open/spirits/${name}-rigged.glb`, h, trot: grownTrot(base.trot, base.h, h), rig: { ...b.rig!, glbLen: LEPORE_AW_LEN[name] },

@@ -30,7 +30,7 @@ def disp(h):
     return np.round(255 * np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)).astype(int)
 if os.environ.get('LOREAW_NO_DISP'): disp = lambda h: np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)])   # the colour-assert mutation: raw hex, no conversion
 
-STAND = {'terrok': -.78, 'leporelle': -.82, 'leporis': .50, 'lepormyr': 0.}[FORM]
+STAND = {'terrok': -.78, 'leporelle': -.82, 'leporis': .50, 'lepormyr': -.50}[FORM]   # lepormyr sits UP straight (art #112; the awakened check wants her head up)
 PIVOT = V3(0, .03, -.16) if FORM != 'leporis' else V3(0, .22, -.02)
 HOVER = {'leporis': .15}.get(FORM, 0.)
 GLOWJ = V3(0, .17, -.03)
