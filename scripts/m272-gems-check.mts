@@ -1,15 +1,20 @@
 // ── BETA M272 gems: the four GEM mining nodes drawn as their built models (node-gems.ts), on prod. EDESK only (never the box browser).
-// PART A (anonymous, a fresh browser context, every non-GET to the site aborted so nothing leaves the browser): the context's own
-//   mined store (localStorage 'open.mined.v1', what prospecting.ts mineCommit writes after a mine) is seeded before load:
-//   one node of each kind worked (its timer far off) and one Dinloid on a timer that runs out during the run. At each kind's spot
-//   window.__nodeGems.drawn() must list that kind drawn as the model (full ones at dep 0), the worked node at dep 1 (stubs);
-//   the timed Dinloid reads dep 1 while cut, then 0 once its timer ends (regrown). 0 page errors.
-// PART B (--gauge, owner, read only): the M283 gauge at the densest gem spot (w-5_-2, 43 gems inside the 230 m ring) @1280:
-//   median calls / tris and the gem rows of __ather.breakdown(). `--gauge-only` runs only this (the before reading).
+// Every hop uses scripts/lib/wilds-tp.mts wildsAt(): the game's own travel streams the target tile in BEFORE the keeper lands and asserts
+//   zone=wilds at the point (a bare far __ather.tp fell through an unstreamed tile and goHome put the fresh keeper in the Glade).
+// PART A (anonymous, fresh browser contexts, every non-GET to the site aborted so nothing leaves the browser):
+//   A1 DISCOVER (context 1, nothing seeded): at candidate spots per kind (the committed parse proposes, the LIVE page decides),
+//      read window.__nodeGems.drawn() and pick, per kind, a spot where >= 2 of that kind are drawn: one id to work, one to time.
+//      (11-30: the committed parse's Dinloid ids were not the ones the live layer draws, so ids come from the live page only.)
+//   A2 SEEDED (context 2): the context's own mined store (localStorage 'open.mined.v1', what prospecting.ts mineCommit writes) is
+//      seeded before load with those live ids: per kind one worked (timer far off) + one timed (its timer ends REGROW_S after the
+//      seed). Pass 1 at each kind's spot: drawn as the model, worked dep 1 (stubs), timed dep 1 (still cut), the rest full (dep 0).
+//      Pass 2 once every timer ended: the timed one of EVERY kind stands full again (dep 0, regrown), the worked one still dep 1.
+// PART B (--gauge, owner, read only): the M283 gauge @1280 at the gem-densest spot the live page shows (candidates visited, the most
+//   gems drawn wins): median calls / tris + the gem rows of __ather.breakdown() (= what the gem models cost there). `--gauge-only`.
 //   [OWNER_KEY=...] npx tsx scripts/m272-gems-check.mts [--url https://ather.games] [--gl d3d12] [--gauge] [--gauge-only] [--shot out.jpg]
-// Spots + ids from the tile parse (game coords = tile * 1000 + local), outcrop nodes first (a grid node can sit in a cloud void).
 import puppeteer, { type Page } from 'puppeteer-core'
 import { dismissStartCard } from './lib/start-card.mts'
+import { wildsAt } from './lib/wilds-tp.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), gl = flag('--gl', 'd3d12'), KEY = process.env.OWNER_KEY ?? ''
 const gaugeOnly = process.argv.includes('--gauge-only'), doGauge = gaugeOnly || process.argv.includes('--gauge'), shot = flag('--shot', '')
@@ -21,16 +26,16 @@ const glArgs = gl === 'd3d12' ? ['--use-gl=angle', '--use-angle=gl-egl', '--igno
 const glEnv = gl === 'd3d12' ? { ...process.env, GALLIUM_DRIVER: 'd3d12', LD_LIBRARY_PATH: ['/usr/lib/wsl/lib', process.env.LD_LIBRARY_PATH].filter(Boolean).join(':') } : process.env
 const med = (v: number[]) => { const s = [...v].sort((a, b) => a - b); return s[Math.floor(s.length / 2)] ?? 0 }
 
-// each kind: where to stand, the nodes seeded as worked (any one drawn is enough)
-const SPOTS: { kind: string; name: string; at: [number, number]; worked: string[] }[] = [
-  { kind: 'water', name: 'Aqual', at: [150, -545], worked: ['w0_-1:o-1_-10', 'w0_-1:c4'] },
-  { kind: 'violet', name: 'Fuli', at: [-585, 220], worked: ['w-1_0:o-10_3'] },
-  { kind: 'storm', name: 'Rhyloid', at: [-1010, -2400], worked: ['w-1_-2:o-17_-42', 'w-1_-2:c1'] },
-  { kind: 'earth', name: 'Dinloid', at: [-330, 1520], worked: ['w0_2:o-6_25'] },
+// each kind: candidate spots (the parse's clusters; the live page decides). The first is the spot the 11-29 run used.
+const KINDS: { kind: string; name: string; cand: [number, number][] }[] = [
+  { kind: 'water', name: 'Aqual', cand: [[150, -545], [-570, -1490], [-1399, 927], [-1875, -894]] },
+  { kind: 'violet', name: 'Fuli', cand: [[-585, 220], [-1395, 1683], [-2078, 425], [-841, 2422]] },
+  { kind: 'storm', name: 'Rhyloid', cand: [[-1010, -2400], [-2418, -3246], [-2403, -3978], [-1607, -3264]] },
+  { kind: 'earth', name: 'Dinloid', cand: [[-330, 1520], [-2665, 1363], [-2166, 397], [-4471, -2245], [-2379, -4189]] },
 ]
-const REGROW_ID = 'w0_2:c0', REGROW_S = 330   // the timed Dinloid (by the earth spot): its timer ends this long after the seed
-const LONG = 9 * 60_000                        // a worked node's timer left (under every gem's reset, so it reads as cut)
-
+const DENSE: [number, number][] = [[-2400, -4130], [-2418, -3246], [-4471, -2245], [-2665, 1363], [-4920, -2320]]   // gauge candidates
+const REGROW_S = 420                           // every timed gem's timer ends this long after the seed
+const LONG = 40 * 60_000                       // a worked gem's timer (longer than the kind's dial: depOf reads it as already cut)
 async function launch() { return puppeteer.launch({ env: glEnv as Record<string, string>, protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', ...glArgs] }) }
 async function page(br: Awaited<ReturnType<typeof launch>>, vw: number, vh: number) {
   const ctx = await br.createBrowserContext(), p = await ctx.newPage()
@@ -42,52 +47,70 @@ async function page(br: Awaited<ReturnType<typeof launch>>, vw: number, vh: numb
   await p.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
   return p
 }
-const goTo = async (p: Page, x: number, z: number, settle = 15000) => {
-  await p.evaluate((X, Z) => { const g = (window as any).__ather; g.pin?.(false); g.tp(X, Z, 0) }, x, z)
-  await sleep(settle)
-  await p.evaluate((X, Z) => { const g = (window as any).__ather; g.tp(X, Z, 0); g.pin?.(true) }, x, z)
-  await sleep(3000)
+type G = { id: string; dep: number; kind: string }
+const drawn = async (p: Page) => ((await p.evaluate(() => (window as any).__nodeGems?.drawn?.() ?? null)) ?? []) as G[]
+// after a hop the tiles' gem meshes mount: wait (cap) until this kind (or n gems) is drawn
+const waitKind = async (p: Page, kind: string | null, n = 1, ms = 60000) => { await until(async () => (await drawn(p)).filter(t => !kind || t.kind === kind).length >= n, ms); await sleep(3000); return drawn(p) }
+const enterWilds = async (p: Page, tag: string) => {
+  await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+  ok(await until(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds'), 240000), `${tag}: in the Wilds`)
+  await sleep(6000); await dismissStartCard(p, 30000).catch(() => false)
 }
-const drawn = (p: Page) => p.evaluate(() => (window as any).__nodeGems?.drawn?.() ?? null) as Promise<{ id: string; dep: number; kind: string }[] | null>
 
 const br = await launch()
 try {
   if (!gaugeOnly) {
-    console.log('PART A: the four gems, modelled; worked = stubs; regrow (anonymous, read only)')
-    const p = await page(br, 1280, 720)   // desktop only (Alex 11-30, M305): 1280 is the matrix
-    // seed the context's own mined store ONCE (evaluateOnNewDocument runs on every document; the stamp keeps the first seed)
-    const seedAt = Date.now()
-    await p.evaluateOnNewDocument((ids: string[], regrow: string, at: number, long: number, rs: number) => {
-      if (localStorage.getItem('m272:gems:seeded')) return
-      const m: Record<string, number> = {}; for (const id of ids) m[id] = at + long; m[regrow] = at + rs * 1000
-      localStorage.setItem('open.mined.v1', JSON.stringify(m)); localStorage.setItem('m272:gems:seeded', '1')
-    }, SPOTS.flatMap(s => s.worked), REGROW_ID, seedAt, LONG, REGROW_S)
-    await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
-    ok(await until(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds'), 240000), 'in the Wilds')
-    await sleep(6000); await dismissStartCard(p, 30000).catch(() => false)
-    ok(await p.evaluate(() => !!(window as any).__nodeGems), 'the gem probe is live (node-gems build on prod)')
-    for (const S of SPOTS) {
-      await goTo(p, ...S.at)
-      // a far hop streams new tiles in: wait (up to 90 s) until this kind is drawn before reading
-      await until(async () => ((await drawn(p)) ?? []).some(t => t.kind === S.kind), 90000)
-      const d = (await drawn(p)) ?? [], mine = d.filter(t => t.kind === S.kind), w = mine.filter(t => S.worked.includes(t.id))
-      const full = mine.filter(t => !S.worked.includes(t.id) && t.id !== REGROW_ID)
-      console.log(`  ${S.name} at (${S.at}): ${mine.length} drawn as the model (${full.filter(t => t.dep === 0).length} full), worked ${w.map(t => `${t.id}=${t.dep.toFixed(2)}`).join(' ') || 'none drawn'}`)
-      ok(mine.length >= 1, `${S.name}: found near and drawn as the model (${mine.length})`)
-      ok(w.length >= 1 && w.every(t => t.dep > 0.99), `${S.name}: the worked node reads DEPLETED (stubs, dep 1): ${w.map(t => t.dep.toFixed(2)).join(',')}`)
-      ok(full.every(t => t.dep === 0), `${S.name}: every unworked one stands full (${full.length})`)
-      ok(d.every(t => t.dep >= 0 && t.dep <= 1), `${S.name}: every drawn gem carries a depleted amount 0..1`)
-      if (shot) await p.screenshot({ path: shot.replace(/(\.\w+)$/, `-${S.kind}$1`) as `${string}.jpg`, type: 'jpeg', quality: 80 })
+    console.log('PART A1: discover the live ids per kind (anonymous, nothing seeded)')
+    const d1 = await page(br, 1280, 720)   // desktop only (Alex 11-30, M305): 1280 is the matrix
+    await enterWilds(d1, 'A1')
+    ok(await d1.evaluate(() => !!(window as any).__nodeGems), 'the gem probe is live (node-gems build on prod)')
+    const pick: Record<string, { at: [number, number]; worked: string; timed: string }> = {}
+    for (const K of KINDS) {
+      for (const at of K.cand) {
+        const w = await wildsAt(d1, ...at).catch(e => { console.log('  ', String(e)); return null }); if (!w) continue
+        const mine = (await waitKind(d1, K.kind, 2, 45000)).filter(t => t.kind === K.kind).map(t => t.id).sort()
+        console.log(`  ${K.name} at (${at}): ${mine.length} drawn live${mine.length ? ` (${mine.slice(0, 4).join(' ')}${mine.length > 4 ? ' ...' : ''})` : ''}`)
+        if (mine.length >= 2) { pick[K.kind] = { at, worked: mine[0], timed: mine[1] }; break }
+      }
+      ok(!!pick[K.kind], `${K.name}: a live spot with >= 2 drawn as the model ${pick[K.kind] ? `(${pick[K.kind].at}: work ${pick[K.kind].worked}, time ${pick[K.kind].timed})` : ''}`)
     }
-    // the timed Dinloid: cut while its timer runs, regrown (dep 0) once it ends
-    const before = (await drawn(p))?.find(t => t.id === REGROW_ID)
-    const leftS = (seedAt + REGROW_S * 1000 - Date.now()) / 1000
-    console.log(`  timed Dinloid ${REGROW_ID}: dep ${before?.dep ?? 'not drawn'} with ${leftS.toFixed(0)} s left`)
-    ok(!!before && (leftS < 30 || before.dep > 0.99), `regrow: the timed Dinloid is drawn and still cut (${before?.dep}, ${leftS.toFixed(0)} s left)`)
-    if (leftS > 0) await sleep(leftS * 1000 + 4000)
-    const after = (await drawn(p))?.find(t => t.id === REGROW_ID)
-    ok(!!after && after.dep === 0, `regrow: once its timer ends it stands full again (dep ${after?.dep})`)
-    if (shot) await p.screenshot({ path: shot.replace(/(\.\w+)$/, `-regrown$1`) as `${string}.jpg`, type: 'jpeg', quality: 80 })
+    await d1.browserContext().close()
+
+    console.log('PART A2: seeded with the live ids; worked = stubs, timed = cut then regrown, the rest full')
+    const p = await page(br, 1280, 720), seedAt = Date.now()
+    const worked = Object.values(pick).map(k => k.worked), timed = Object.values(pick).map(k => k.timed)
+    await p.evaluateOnNewDocument((ws: string[], ts: string[], at: number, long: number, rs: number) => {
+      if (localStorage.getItem('m272:gems:seeded')) return   // the first document's seed stands (a later document must not reset it)
+      const m: Record<string, number> = {}; for (const id of ws) m[id] = at + long; for (const id of ts) m[id] = at + rs * 1000
+      localStorage.setItem('open.mined.v1', JSON.stringify(m)); localStorage.setItem('m272:gems:seeded', '1')
+    }, worked, timed, seedAt, LONG, REGROW_S)
+    await enterWilds(p, 'A2')
+    for (const K of KINDS) {
+      const P = pick[K.kind]; if (!P) continue
+      await wildsAt(p, ...P.at)
+      const mine = (await waitKind(p, K.kind, 2)).filter(t => t.kind === K.kind)
+      const w = mine.find(t => t.id === P.worked), tm = mine.find(t => t.id === P.timed), full = mine.filter(t => t !== w && t !== tm)
+      const leftS = (seedAt + REGROW_S * 1000 - Date.now()) / 1000
+      console.log(`  ${K.name} at (${P.at}): ${mine.length} drawn (${full.filter(t => t.dep === 0).length}/${full.length} full), worked ${P.worked}=${w?.dep.toFixed(2)}, timed ${P.timed}=${tm?.dep.toFixed(2)} (${leftS.toFixed(0)} s left)`)
+      ok(mine.length >= 2, `${K.name}: drawn as the model (${mine.length})`)
+      ok(!!w && w.dep > 0.99, `${K.name}: the worked gem reads DEPLETED (stubs, dep 1): ${w?.dep}`)
+      ok(!!tm && (leftS < 30 || tm.dep > 0.99), `${K.name}: the timed gem is still cut while its timer runs (${tm?.dep}, ${leftS.toFixed(0)} s left)`)
+      ok(full.every(t => t.dep === 0), `${K.name}: every unworked one stands full (${full.length})`)
+      ok(mine.every(t => t.dep >= 0 && t.dep <= 1), `${K.name}: every drawn gem carries a depleted amount 0..1`)
+      if (shot) await p.screenshot({ path: shot.replace(/(\.\w+)$/, `-${K.kind}$1`) as `${string}.jpg`, type: 'jpeg', quality: 80 })
+    }
+    const wait = seedAt + REGROW_S * 1000 + 5000 - Date.now()
+    if (wait > 0) { console.log(`  waiting ${(wait / 1000).toFixed(0)} s for every timed gem's timer to end`); await sleep(wait) }
+    for (const K of KINDS) {
+      const P = pick[K.kind]; if (!P) continue
+      await wildsAt(p, ...P.at)
+      const mine = (await waitKind(p, K.kind, 2)).filter(t => t.kind === K.kind)
+      const w = mine.find(t => t.id === P.worked), tm = mine.find(t => t.id === P.timed)
+      console.log(`  ${K.name} after the timer: timed ${P.timed}=${tm?.dep}, worked ${P.worked}=${w?.dep}`)
+      ok(!!tm && tm.dep === 0, `${K.name}: REGROWN, the timed gem stands full again once its timer ended (dep ${tm?.dep})`)
+      ok(!!w && w.dep > 0.99, `${K.name}: the worked gem (timer still running) is still stubs (dep ${w?.dep})`)
+      if (shot) await p.screenshot({ path: shot.replace(/(\.\w+)$/, `-${K.kind}-regrown$1`) as `${string}.jpg`, type: 'jpeg', quality: 80 })
+    }
     await p.browserContext().close()
   }
   if (doGauge) {
@@ -95,19 +118,23 @@ try {
     if (!KEY) throw new Error('--gauge needs OWNER_KEY')
     const p = await page(br, 1280, 720)
     await p.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 120000 })
-    await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
-    ok(await until(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds'), 240000), 'gauge: in the Wilds')
-    await sleep(6000); await dismissStartCard(p, 30000).catch(() => false)
-    await goTo(p, -4920, -2320, 25000)
-    await until(async () => ((await drawn(p)) ?? []).length >= 20, 120000)   // the far hop streams the tiles in
+    await enterWilds(p, 'gauge')
+    let best: [number, number] = DENSE[0], bestN = -1
+    for (const at of DENSE) {
+      if (!(await wildsAt(p, ...at).catch(e => { console.log('  ', String(e)); return null }))) continue
+      const n = (await waitKind(p, null, 20, 45000)).length; console.log(`  gems drawn at (${at}): ${n}`)
+      if (n > bestN) { bestN = n; best = at }
+    }
+    ok(bestN >= 10, `gauge: a gem-dense spot on the live page (${best}: ${bestN} drawn)`)
+    await wildsAt(p, ...best, { pin: true }); await waitKind(p, null, bestN, 30000)
     const gauge = () => p.evaluate(() => { const g = document.querySelector('[data-perf-gauge]') as HTMLElement | null; if (!g) return null; const d = g.dataset; return { fps: +(d.fps || 0), calls: +(d.calls || 0), tris: +(d.tris || 0) } })
     await p.keyboard.press('Backquote')
     ok(await until(async () => ((await gauge())?.calls ?? 0) > 0, 30000), 'gauge on')
     await sleep(5000)
     const s: { fps: number; calls: number; tris: number }[] = []
     for (let t = 0; t < 12; t++) { await sleep(1000); const g = await gauge(); if (g?.calls) s.push(g) }
-    const gems = ((await drawn(p)) ?? []).length
-    console.log(`  READING gems (-4920,-2320) 1280 [${gl}]: calls ${med(s.map(x => x.calls))} · tris ${med(s.map(x => x.tris))} · fps ${med(s.map(x => x.fps)).toFixed(1)} · gems drawn as models ${gems}`)
+    const gems = (await drawn(p)).length
+    console.log(`  READING gems (${best}) 1280 [${gl}]: calls ${med(s.map(x => x.calls))} · tris ${med(s.map(x => x.tris))} · fps ${med(s.map(x => x.fps)).toFixed(1)} · gems drawn as models ${gems}`)
     const b = await p.evaluate(() => (window as any).__ather?.breakdown?.(2))
     if (b) [...b.byGeometry].sort((a: any, c: any) => c.tris - a.tris).slice(0, 10).forEach((x: any) => console.log(`    ${String(x.calls).padStart(4)} calls ${String(x.tris).padStart(8)} tris  ${x.key}`))
     if (shot) await p.screenshot({ path: shot.replace(/(\.\w+)$/, `-gauge$1`) as `${string}.jpg`, type: 'jpeg', quality: 80 })
