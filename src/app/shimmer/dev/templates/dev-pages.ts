@@ -185,6 +185,14 @@ export const DEV_PAGES: DevPage[] = [
     keywords: ['sound', 'sfx', 'audio', 'footstep', 'vote', 'yay', 'nay'],
   },
   {
+    path: '/shimmer/dev/looks',
+    title: 'Look review',
+    blurb: 'Every board row waiting on your look, with its image and a Try-it link: Keep, Fix, Later or Kill saves for the hub.',
+    group: 'glass',
+    era: 'live',
+    keywords: ['look', 'review', 'board', 'alex-look', 'verdict', 'keep', 'kill', 'queue'],
+  },
+  {
     path: '/shimmer/dev/assets',
     title: 'Asset ledger',
     blurb: 'Every model, icon, animation and effect still owed, by area and status, with audio counts from the sounds list; tap to change a status.',
