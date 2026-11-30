@@ -957,19 +957,19 @@
   "id": "gem-icons",
   "area": "items-icons",
   "name": "Gem icons (4)",
-  "status": "needed",
+  "status": "done",
   "first30": false,
   "row": null,
-  "note": ""
+  "note": "Code-drawn to the node gems (tools/art/crystal_icons.py): Aqual pearl, Dinloid emerald, Fuli ruby, Rhyloid diamond; ids stay *_crystal. Sheet docs/looks/icons-2026-11-30/. Test: condiment-icons.test.ts."
  },
  {
   "id": "sauce-infusion-icons",
   "area": "items-icons",
   "name": "Sauce + infusion icons",
-  "status": "needed",
+  "status": "done",
   "first30": false,
   "row": null,
-  "note": ""
+  "note": "Code-drawn (tools/art/condiment_icons.py): Fuli Powder, Aqual Sauce, Golden Glaze, Storm Broth, Fiery Fuli Powder, Shard Salt; legacy voxel vessels recoloured + Shelfsmoke Glaze. Check: scripts/m304-icons-check.mts."
  },
  {
   "id": "pruner-spike-icons",
