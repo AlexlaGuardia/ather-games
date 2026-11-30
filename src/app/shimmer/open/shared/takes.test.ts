@@ -1,7 +1,7 @@
 // M338 per-take picks. Run: npx tsx src/app/shimmer/open/shared/takes.test.ts
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { resolveTake, takesOf, togglePick, toggleNay, validKeys, setTakes, foldSiblings, licenceOfFile, SYNTH, type TakeRow } from './takes'
+import { resolveTake, ownSource, takesOf, togglePick, toggleNay, validKeys, setTakes, foldSiblings, licenceOfFile, SYNTH, type TakeRow } from './takes'
 
 let pass = 0; const fails: string[] = []
 const ok = (c: boolean, l: string) => { if (c) pass++; else fails.push(l) }
@@ -10,13 +10,21 @@ const eq = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const K = ['/sfx/kenney/a_000.ogg', '/sfx/kenney/a_001.ogg'], S = '/sfx/sonniss/x-s-1.ogg', E = '/sfx/el/x-el-1.mp3'
 const rec: TakeRow = { id: 'x', source: 'cc0', files: [...K, S, E], licence: 'CC0 (Kenney audio packs); Sonniss GDC (royalty-free); ElevenLabs Creator plan (commercial)' }
 // no picks = the pre-M338 behaviour
-ok(eq(resolveTake(rec, false), { files: [...K, S, E] }), 'no picks: a recorded row plays every file (old meaning)')
-ok(eq(resolveTake({ ...rec, nays: [S] }, false), { files: [...K, E] }), 'no picks: a nay\'d take is left out')
+// M338b (Alex 11-30 "i can hear our old code sounds mixed in there"): this assert USED to read 'a recorded row plays every file';
+// its meaning changed with the fix: no picks = the row's OWN source only, never a random draw across sources
+ok(eq(resolveTake(rec, false), { files: K }), 'no picks: a mixed-source row plays ONLY its own-source files (cc0 = Kenney)')
+ok(eq(resolveTake({ ...rec, nays: [K[0]] }, false), { files: [K[1]] }), 'no picks: a nay\'d take is left out')
+const elRow: TakeRow = { id: 'gun-x-fire', source: 'elevenlabs', files: [E, '/sfx/sonniss/g-1.ogg', '/sfx/sonniss/g-2.ogg'] }
+ok(eq(resolveTake(elRow, false), { files: [E] }), 'no picks: an ElevenLabs row with appended Sonniss takes plays only its EL take')
+ok(eq(resolveTake({ ...rec, nays: K }, true), { synth: true }) && eq(resolveTake({ ...rec, nays: K }, false), null), 'no picks, own takes all nay\'d: the pre-M338 fallback, never the other sources')
+ok(eq(resolveTake({ id: 'q', files: [E, ...K] }, false), { files: [E] }), 'no source on the row: the first file\'s source, alone')
+ok(ownSource({ id: 'z', source: 'cc0' }) === 'Kenney' && ownSource({ id: 'z', source: 'elevenlabs' }) === 'ElevenLabs' && ownSource({ id: 'z' }) === null, 'ownSource maps the row source to its file source')
+for (let i = 0; i < 2; i++) ok(new Set((resolveTake(rec, false)?.files ?? []).map(f => f.split('/')[2])).size === 1, 'no picks: one source per row')
 ok(eq(resolveTake({ ...rec, nays: [...K, S, E] }, false), null), 'every take nay\'d and no voice: nothing plays')
 // one pick = that take; several = the variant set
 ok(eq(resolveTake({ ...rec, picks: [S] }, false), { files: [S] }), 'ONE pick: the game plays THAT take')
 ok(eq(resolveTake({ ...rec, picks: [K[1], E] }, false), { files: [K[1], E] }), 'several picks: random among the picked')
-ok(eq(resolveTake({ ...rec, picks: ['/sfx/gone.ogg'] }, false), { files: [...K, S, E] }), 'a pick of a file no longer on the row is ignored')
+ok(eq(resolveTake({ ...rec, picks: ['/sfx/gone.ogg'] }, false), { files: K }), 'a pick of a file no longer on the row is ignored')
 // synth rows keep the code voice until a recorded take is picked
 const syn: TakeRow = { id: 'step-grass', source: 'synth', files: [E] }
 ok(eq(resolveTake(syn, true), { synth: true }), 'a synth row with a new recorded take still plays its code voice')
@@ -55,6 +63,11 @@ const rows = JSON.parse(readFileSync(join(process.cwd(), 'src/app/shimmer/open/s
 const ids = new Set(rows.map(r => r.id))
 ok(!rows.some(r => r.id.endsWith('-el') && ids.has(r.id.slice(0, -3))), 'sounds.json: no -el sibling beside its parent')
 ok(rows.find(r => r.id === 'step-grass')?.files?.includes('/sfx/el/step-grass-el-1.mp3') === true, 'sounds.json: step-grass holds the former step-grass-el take')
+// the shipped data: no unpicked row draws across sources (the 32 yay rows Alex heard mixing: step-sand, gun-*-fire...)
+const srcOf = (f: string) => f.split('/').slice(0, 3).join('/')
+ok(rows.every(r => r.picks?.length || new Set((resolveTake(r, r.source === 'synth')?.files ?? []).map(srcOf)).size <= 1), 'sounds.json: every unpicked row resolves to ONE source')
+const sand = rows.find(r => r.id === 'step-sand')!
+ok(!sand.picks?.length && (resolveTake(sand, false)?.files ?? []).length > 0 && (resolveTake(sand, false)?.files ?? []).every(f => f.startsWith('/sfx/kenney/')), 'sounds.json: unpicked step-sand plays only its Kenney takes')
 ok(rows.every(r => (!r.picks || validKeys(r, r.picks)) && (!r.nays || validKeys(r, r.nays))), 'sounds.json: every pick / nay names a take of its row')
 
 console.log(`takes: ${pass} pass, ${fails.length} fail`); for (const x of fails) console.log('  ✗', x)

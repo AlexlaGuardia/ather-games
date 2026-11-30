@@ -7,8 +7,9 @@
 //                    footsteps). SYNTH is exclusive: picking it clears the file picks and picking a file clears it.
 //   nays:  string[]  takes Alex turned down. Never played while the row has no picks.
 // Old meaning kept: the row's status (yay / nay / proposed) still decides IF the game plays the row; picks decide WHICH take.
-// A row with no picks plays what it played before M338: a code voice row (source synth, or no files) its code voice, else every
-// file not nay'd (random variant per play). So a recorded take added to a synth row never replaces the code voice until picked.
+// A row with no picks plays what it played before M338: a code voice row (source synth, or no files) its code voice, else the
+// files of its OWN source not nay'd (random variant per play; M338b: never a mix of sources). So a recorded take added to a row
+// never joins or replaces what it played until picked.
 export const SYNTH = 'synth'
 
 export type TakeRow = { id: string; source?: string; files?: string[]; licence?: string; picks?: string[]; nays?: string[] }
@@ -45,9 +46,26 @@ export function resolveTake(row: TakeRow, hasVoice: boolean): Resolved | null {
   if (picks.includes(SYNTH)) return { synth: true }
   if (picks.length) return { files: picks }
   if (hasVoice && (row.source === 'synth' || !files.length)) return { synth: true }
+  // M338b (Alex 11-30: "i can hear our old code sounds mixed in there"): with no picks the row plays ONE source only, its own
+  // (row.source: cc0 = the Kenney files, elevenlabs = the EL takes...), never a random draw across Kenney + Sonniss + EL.
+  // Takes of another source (folded -el siblings, appended Sonniss takes) sound only once Alex picks them.
   const nays = new Set(row.nays ?? []), left = files.filter(f => !nays.has(f))
-  if (left.length) return { files: left }
+  const own = ownSource(row), mine = left.filter(f => sourceOfFile(f) === own)
+  if (mine.length) return { files: mine }
+  if (own !== null && files.some(f => sourceOfFile(f) === own)) return hasVoice ? { synth: true } : null   // its own takes all nay'd: as pre-M338
+  if (left.length) { const first = sourceOfFile(left[0]); return { files: left.filter(f => sourceOfFile(f) === first) } }   // no take of its own source: the first source left, alone
   return hasVoice ? { synth: true } : null
+}
+
+/** the file source (as sourceOfFile names it) a row's source field means; null = unknown, so the first file's source leads */
+export function ownSource(row: TakeRow): string | null {
+  switch ((row.source ?? '').toLowerCase()) {
+    case 'cc0': case 'kenney': return 'Kenney'
+    case 'sonniss': return 'Sonniss'
+    case 'elevenlabs': return 'ElevenLabs'
+    case 'suno': return 'Suno'
+    default: return null
+  }
 }
 
 const without = (a: string[] | undefined, k: string) => (a ?? []).filter(x => x !== k)

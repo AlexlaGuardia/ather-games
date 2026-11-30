@@ -155,6 +155,10 @@ const run = async () => {
     g.picks = undefined; ok(eq2(sfx.resolveRow(g), ['synth']), 'M338: unpicked, step-grass keeps its code voice')
     r.picks = p0
   }
+  { // M338b: unpicked rows never mix sources; a Kenney layer never sounds over another source's take
+    const sand = row('step-sand'); ok(!sand.picks?.length && sfx.resolveRow(sand).length > 0 && sfx.resolveRow(sand).every(f => f.startsWith('/sfx/kenney/')), 'M338b: unpicked step-sand plays only its own (Kenney) takes')
+    ok(sfx.layerFits('/sfx/kenney/a.ogg', ['/sfx/kenney/chop.ogg']) && !sfx.layerFits('/sfx/el/a.mp3', ['/sfx/kenney/chop.ogg']), 'M338b: a layer joins only a take of its own source')
+  }
   console.log(`${pass} passed, ${fails.length} failed`); if (fails.length) { console.log(fails.join('\n')); process.exit(1) }
 }
 void run()

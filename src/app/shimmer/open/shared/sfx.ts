@@ -25,7 +25,7 @@
 import registry from './sounds.json'
 import { audio, masterBus, noise } from './gun-sound'
 import { VoicePool, RemoteGate, BufferCache, distanceLevel, type VoiceKind } from './audio-engine'
-import { resolveTake, SYNTH } from './takes'
+import { resolveTake, sourceOfFile, SYNTH } from './takes'
 
 export type SoundStatus = 'needed' | 'proposed' | 'yay' | 'nay'
 export type BusName = 'sfx' | 'ui' | 'ambience' | 'music'
@@ -254,7 +254,8 @@ function run(id: string, o: PlayOpts, given?: SoundRow) {
     else {
       const f = nextFile(id, files!); if (f) sample(b, f, 1)
       const L = row.layer
-      if (L && Math.random() < L.chance) { const lf = nextFile(id + '#layer', L.files); if (lf) sample(b, lf, L.vol ?? 1) }
+      // M338b: the layer (a Kenney chop / cloth over the take) sounds only under a take of its own source, never over another source's take
+      if (L && f && layerFits(f, L.files) && Math.random() < L.chance) { const lf = nextFile(id + '#layer', L.files); if (lf) sample(b, lf, L.vol ?? 1) }
     }
     if (b.end <= now) { try { tail.disconnect() } catch { /* fine */ } return }   // nothing sounded (a sample still loading): no voice held
     voicesMade++
@@ -270,6 +271,8 @@ const played: Record<string, number> = {}
 const asked: Record<string, number> = {}
 if (typeof window !== 'undefined') (window as unknown as { __sfx?: object }).__sfx = { played: () => ({ ...played }), asked: () => ({ ...asked }),
   /** M298 s2: the cheap-audio engine, for checks */ play: (id: string, o?: PlayOpts) => play(id, o), engine: () => { const c = audio(); return { live: pool.count(c?.currentTime ?? 0), cap: pool.cap, stolen: pool.stolen, refused: pool.refused, culled: gate.culled, made: voicesMade, decodes: samples.decodes, listener: { ...lpos } } } }
+/** M338b: a layer joins a take only when they share a source (no mixed sources unless Alex picked them) */
+export const layerFits = (take: string, layer: string[]) => layer.every(l => sourceOfFile(l) === sourceOfFile(take))
 /** M338: which take the game plays for a row (read-only; the page and checks use it): 'synth' or the file list a variant is drawn from */
 export function resolveRow(row: SoundRow): string[] { const t = resolveTake(row, !!RECIPES[row.id]); return !t ? [] : t.synth ? [SYNTH] : t.files }
 export const hasVoice = (id: string) => !!RECIPES[id]
