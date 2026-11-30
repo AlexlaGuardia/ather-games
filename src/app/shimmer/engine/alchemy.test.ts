@@ -263,7 +263,7 @@ console.log('\npotent infusions')
   check('M309 (Magii #20465) the potent earth brew reads Shelfsmoke Glaze, as the canon gap approved', /\*\*Shelfsmoke Glaze\*\*[^\n]*APPROVED/.test(readFileSync('/root/athernyx/CANON/CANON_GAPS.md', 'utf8')) && POTION_DEFS.potent_earth_infusion?.name === 'Shelfsmoke Glaze')
   for (const [id, name] of Object.entries(NEW)) {
     check(`M309 ${id} stays the save id and reads "${name}" at the station`, POTION_DEFS[id]?.name === name, String(POTION_DEFS[id]?.name))
-    if (id !== 'potent_earth_infusion') check(`M309 ${id} reads "${name}" in the bag`, ITEMS.find(i => i.id === id)?.name === name)
+    check(`M309 ${id} reads "${name}" in the bag`, ITEMS.find(i => i.id === id)?.name === name)   // Shelfsmoke has its bag item since batch 11-30a, 3
   }
   const inv = createInventory(); addItems(inv, 'mana_infusion', 2)
   check('M309 an old save\'s mana_infusion stack is kept, count and all', countItem(inv, 'mana_infusion') === 2)

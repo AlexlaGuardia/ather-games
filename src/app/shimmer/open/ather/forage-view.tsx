@@ -8,6 +8,7 @@ import { loadPicks, savePicks, pickSpot, isPicked, prunePicks, SUNFRUIT_BUSH_K, 
 import { getInv, setInv } from '../shared/bag'
 import { give, itemDef } from '../shared/inventory'
 import { hudSay } from '../shared/hud-say'
+import { forageBagFull } from './lines-30a'   // SIGNED batch 11-30a T5
 import type { Prop } from '../../world/builder-props'
 
 // ── the store (one per keeper) ────────────────────────────────────────────────────────────────────────────────────────
@@ -25,12 +26,12 @@ export function pickForage(s: ForageSpot, now = Date.now()): { id: string; n: nu
   if (!r) return null
   let inv = getInv(); const got: { id: string; n: number }[] = []
   for (const g of r.give) { const x = give(inv, g.id, g.n); inv = x.inv; if (g.n - x.left > 0) got.push({ id: g.id, n: g.n - x.left }) }
-  if (!got.length) { hudSay('Your bag is full.', 'info', 3); return null }   // TODO @lark
+  if (!got.length) { hudSay(forageBagFull(FORAGE_NAME[s.kind]), 'info', 3); return null }   // the spot stays unpicked
   setInv(inv); setPicks(r.picks)
   hudSay(got.map(g => `+${g.n} ${itemDef(g.id).name}`).join(' · '), 'item', 3)
   return got
 }
-/** the prompt over an unpicked spot (TODO @lark: plain functional label) */
+/** the prompt over an unpicked spot (SIGNED batch 11-30a T6: kept as built) */
 const FORAGE_NAME: Readonly<Record<ForageSpot['kind'], string>> = { moonberry: 'Moonberry', firewort: 'Firewort', sunfruit: 'Sunfruit', stonemelon: 'Stonemelon' }
 export const foragePrompt = (s: ForageSpot) => `E · pick ${FORAGE_NAME[s.kind]}`
 /** the woodland bushes as scenery pieces (the model draws them; never solid) */

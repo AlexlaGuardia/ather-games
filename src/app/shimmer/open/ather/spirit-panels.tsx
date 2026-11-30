@@ -18,6 +18,7 @@ import { ELEMENT_LABEL } from './second-form-view'
 import { GRIMOIRE_SIZE } from './plot'
 import { SpiritRoster } from './spirit-roster'
 import { BED_UI } from './planter-lines'
+import { TEND_REFUSED, bloomedToast, TENDED, tendAgainIn } from './lines-30a'   // SIGNED batch 11-30a T2-T4
 
 // ── the book store (one per keeper; ripens every pot whose time has come on every read) ───────────────────────────
 let book: Book | null = null
@@ -95,7 +96,7 @@ function useOwner() {
 export function PlanterPanel({ pieceId, onClose, footer, bank }: { pieceId: string; onClose: () => void; footer: React.ReactNode; bank: BankStore }) {
   const b = useBook(), inv = useInv(), bk = bank.use(), m = useManifest(), owner = useOwner()
   const [now, setNow] = useState(() => Date.now())
-  useEffect(() => { const t = setInterval(() => { setNow(Date.now()); const s = ripenBook(); if (s.length) hudSay(`A ${nameOf(s[0])} bloomed.`, 'item', 4) }, 1000); ripenBook(); return () => clearInterval(t) }, [])
+  useEffect(() => { const t = setInterval(() => { setNow(Date.now()); const s = ripenBook(); if (s.length) hudSay(bloomedToast(nameOf(s[0])), 'item', 4) }, 1000); ripenBook(); return () => clearInterval(t) }, [])
   // M122 (RULED 756fdbb): a bloomed planter is free for the next seed. `growing` = the seed in it now; `home` = the spirits
   // who bloomed here (they stay theirs: party, follow and the garden roam are untouched)
   const growing = growingIn(b.pots, pieceId), home = spiritsAt(b.pots, pieceId)
@@ -111,10 +112,10 @@ export function PlanterPanel({ pieceId, onClose, footer, bank }: { pieceId: stri
   }
   const doTend = () => {
     const t = Date.now(), next = tend(current().pots, pieceId, t)
-    if (!next) { hudSay('Tended today already.', 'info'); return }   // TODO @lark
+    if (!next) { hudSay(TEND_REFUSED, 'info'); return }
     setBook({ ...current(), pots: next }); setNow(t)
     const s = ripenBook(t)
-    hudSay(s.length ? `A ${nameOf(s[0])} bloomed.` : 'Tended.', 'item', 3)   // TODO @lark
+    hudSay(s.length ? bloomedToast(nameOf(s[0])) : TENDED, 'item', 3)
   }
   const doHasten = (ms: number | 'now') => {
     if (!owner) return
@@ -122,7 +123,7 @@ export function PlanterPanel({ pieceId, onClose, footer, bank }: { pieceId: stri
     if (!next) return
     setBook({ ...current(), pots: next }); setNow(t)
     const s = ripenBook(t)
-    if (s.length) hudSay(`A ${nameOf(s[0])} bloomed.`, 'item', 3)
+    if (s.length) hudSay(bloomedToast(nameOf(s[0])), 'item', 3)
   }
   const due = growing ? bloomAt(growing) : 0
   // the bloom as a day of its growing (1-based from planting) and the real wait; the next tend opens with the next game day
@@ -145,7 +146,7 @@ export function PlanterPanel({ pieceId, onClose, footer, bank }: { pieceId: stri
           : <div data-planter="empty" style={{ fontSize: 13, color: H.inkSoft }}>Empty. A Mana Seed would grow here, if you had one.</div>)}
         {growing && (
           <div data-planter="growing" data-growth={growth(growing, now).toFixed(2)} data-day={growDay(growing, now)} data-bloom-at={due} data-tends={growing.tends?.length ?? 0}>
-            {/* TODO @lark: the growing lines below are placeholders */}
+            {/* SIGNED batch 11-30a T4: the first three lines kept as built, the last one signed */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
               <span style={lab}>Growing</span>
               <span style={{ fontSize: 12, color: H.inkSoft, fontVariantNumeric: 'tabular-nums' }}>Day {Math.min(growDay(growing, now), BLOOM_DAYS)} of {BLOOM_DAYS}</span>
@@ -154,7 +155,7 @@ export function PlanterPanel({ pieceId, onClose, footer, bank }: { pieceId: stri
             <div data-bloom-line style={{ fontSize: 12, color: H.inkSoft, marginTop: 6, fontVariantNumeric: 'tabular-nums' }}>
               Blooms {growing.v === 2 ? `${when}, ` : ''}in about {realIn(due - now)}
             </div>
-            {growing.v === 2 && tendedToday(growing, now) && <div style={{ fontSize: 12, color: H.inkSoft }}>Next tend in about {realIn(nextTend)}</div>}
+            {growing.v === 2 && tendedToday(growing, now) && <div data-tend-again style={{ fontSize: 12, color: H.inkSoft }}>{tendAgainIn(realIn(nextTend))}</div>}
           </div>
         )}
         {home.length > 0 && <div data-bed-record={home.length} style={{ ...lab, display: 'flex', justifyContent: 'space-between' }}><span>{BED_UI.record}</span><span style={{ fontVariantNumeric: 'tabular-nums' }}>{home.length} / {BED_RECORD_MAX}</span></div>}

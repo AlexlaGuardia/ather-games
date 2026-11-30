@@ -16,6 +16,7 @@ import { FURNITURE, KEEPSTONES } from '../ather/furniture'
 import { SEED_IDS, SEED_NAME, SEED_BLURB, seedIcon } from '../ather/seed-items'
 import { MEATS, DISHES, FILLETS, SCALES, SCALES_DEF, STAPLES, GRILLED, MOONBERRY, SUNFRUIT, STONEMELON, DEWDROP, SPIRIT_MEAL, NIGHTBEAD_BLURB } from '../ather/cooking'
 import { ELEMENTS, INFUSION, LEGACY_SPICE, mealId, MEAL_UI, SPICE_MIXES, SHARD_SALT } from '../ather/infusions'   // M204 + M207; M234 s2 spice mixes
+import { FULI_POWDER_BLURB, SHARD_SALT_BLURB, SIGIL_BLANK_BLURB } from '../ather/lines-30a'   // SIGNED batch 11-30a 1, 2, T1
 import { renameRetired } from '../ather/farming'   // M204 s3: retired crops
 import { POTIONS } from '../ather/alchemy'
 import { DEWL, DEWL_FIRST } from '../ather/dewl'
@@ -34,8 +35,7 @@ export interface ItemDef {
 }
 export const OPEN_ITEMS: Record<string, ItemDef> = {
   repeater: { name: 'Repeater', blurb: 'A sidearm. Twelve to a clip, E reloads. Only the Wilds give it work.', icon: '/open/icons/repeater.svg', stack: 1, kind: 'gun' },
-  // TODO @lark: flavour line (M93 s2; the blurb is a plain functional placeholder)
-  sigil_blank: { name: 'Unattuned sigil', blurb: 'A blank sigil. Runes are cut into it at the Enchant Temple.', icon: '/open/icons/keepstone.svg', stack: 99, kind: 'material' },
+  sigil_blank: { name: 'Unattuned sigil', blurb: SIGIL_BLANK_BLURB, icon: '/open/icons/keepstone.svg', stack: 99, kind: 'material' },
   waymark: { name: 'Waymark Stone', blurb: 'Plant it on open ground in the Wilds and the fold map can take you back. Lift it to carry it again.', icon: '/open/icons/waymark.svg', stack: 12, kind: 'placeable' },
 }
 /** Which skill an item comes from: the garden bank's tabs (ather/garden-bank.ts). Filled beside each table below, so a
@@ -177,12 +177,13 @@ for (const el of ELEMENTS) {
 // M234 s2 (THE RECIPES SIT-DOWN): THE FIRST DISH + its variants (ather/cooking.ts GRILLED; mochi icon = the Water meal's until
 //    drawn), the spice mix (Fiery Fuli Powder, placeholder name; its own icon since M304), Moonberry (canon fruit; code-drawn placeholder
 //    icon). Aqual Sauce now grills into Grilled Rinn (the Water meal's hearth job is gone). Blurbs = placeholders for @lark.
+OPEN_ITEMS[INFUSION.mana.id].blurb = FULI_POWDER_BLURB   // SIGNED batch 11-30a, 1 (replaces the functional 'Made at' line)
 OPEN_ITEMS[INFUSION.water.id].blurb = `Made at the ${ALC_STATIONS[INFUSION.water.at].name}. Grill it with a Shimmerscale at the hearth: Grilled Rinn with Aqual Sauce.`
 for (const [id, d] of Object.entries(GRILLED)) { OPEN_ITEMS[id] = { name: d.name, blurb: d.blurb, icon: '/open/icons/meal-water.svg', stack: 20, kind: 'material' }; ITEM_GROUP[id] = 'cooking' }
 for (const m of SPICE_MIXES) { OPEN_ITEMS[m.id] = { name: m.name, blurb: `Made at the ${ALC_STATIONS[m.at].name}. Grill it into a Grilled Rinn with Aqual Sauce at the hearth for the spicy kick.`, icon: `/open/icons/${m.id.replace(/_/g, '-')}.svg`, stack: 99, kind: 'material' }; ITEM_GROUP[m.id] = 'cooking' }   // M304 icon
 // M312 SHARD SALT (canon glossary, Alex 11-30): ground Raw Mana Shards, no element, in every kitchen recipe. Icon: shard-salt.svg
-//    (condiment_icons.py, M304); the blurb is a neutral PLACEHOLDER, owed to @lark.
-OPEN_ITEMS[SHARD_SALT] = { name: 'Shard Salt', blurb: 'Ground from a Raw Mana Shard at the Crusher Table. Every recipe takes some.', icon: '/open/icons/shard-salt.svg', stack: 99, kind: 'material' }; ITEM_GROUP[SHARD_SALT] = 'cooking'
+//    (condiment_icons.py, M304); the blurb SIGNED (batch 11-30a, 2).
+OPEN_ITEMS[SHARD_SALT] = { name: 'Shard Salt', blurb: SHARD_SALT_BLURB, icon: '/open/icons/shard-salt.svg', stack: 99, kind: 'material' }; ITEM_GROUP[SHARD_SALT] = 'cooking'
 OPEN_ITEMS[MOONBERRY] = { name: 'Moonberry', blurb: 'A cool blue berry. Grilled into a dish, it gives a spirit a little more bond.', icon: '/open/icons/moonberry.svg', stack: 99, kind: 'material' }; ITEM_GROUP[MOONBERRY] = 'cooking'
 // M112 s4 (Magii #20482 RULED-AFK): the berry (cuisine.md:41: gel sacs, deep blue to near black, sweet-tart; a dish ingredient,
 //    no element), RENAMED NIGHTBEAD by Alex 11-30 (Magii #20522; save id stays `dewdrop`), and the Simple Spirit Meal (cooking.ts

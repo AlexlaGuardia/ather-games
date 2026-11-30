@@ -1082,11 +1082,11 @@
  {
   "id": "lark-todos",
   "area": "text",
-  "name": "Literal TODO @lark lines (13)",
-  "status": "needed",
+  "name": "Literal TODO @lark lines (0)",
+  "status": "done",
   "first30": true,
   "row": null,
-  "note": "Grep: TODO @lark (16 -> 13 by 11-30; the phone card one is signed)."
+  "note": "Grep: TODO @lark (16 -> 13 -> 0 by 11-30: the 8 live markers wired from SIGNED batch 11-30a; the 5 grep hits left are tests asserting a marker is absent)."
  },
  {
   "id": "lark-placeholders",

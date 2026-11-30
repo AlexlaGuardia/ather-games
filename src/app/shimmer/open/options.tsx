@@ -15,6 +15,7 @@ import { hearthDisplay } from '../ui/hearth'
 import { getBusVolume, setBusVolume } from './shared/sfx'
 import { useSettings, setSettings, resetSettings, FOV_RANGE, RENDER_RANGE, SENS_RANGE } from './shared/settings'
 import { QUALITY_PICKS, useQualityTier, type QualityPick } from './shared/quality'
+import { qualitySubLine } from './ather/lines-30a'   // SIGNED batch 11-30a, 5
 import { keeperKey } from '@/lib/keeper-local'
 import { saveOwner } from '@/lib/save-slot'
 import { BIRTH_KEY } from '../play3d/rune-inventory'
@@ -50,7 +51,7 @@ function QualityPicker() {
   return (
     <div data-setting="quality" data-quality-tier={tier} className="rounded-[10px] px-3 py-2" style={{ background: 'rgba(255,250,238,.6)', boxShadow: '0 1px 3px rgba(58,39,22,.18)' }}>
       <div className="flex items-center justify-between gap-3 text-[13px] font-bold hk-ink">
-        <span>Quality<span className="block text-[11.5px] font-medium hk-faint">Auto picks for your machine{s.quality === 'auto' ? ` (now ${QUALITY_LABEL[tier]})` : ''}. High draws more trees up close and grass.</span></span>
+        <span>Quality<span className="block text-[11.5px] font-medium hk-faint">{qualitySubLine(s.quality === 'auto' ? QUALITY_LABEL[tier] : null)}</span></span>
         <span className="flex shrink-0 gap-1">
           {QUALITY_PICKS.map(q => (
             <button key={q} type="button" data-quality={q} aria-pressed={s.quality === q} onClick={() => setSettings({ quality: q })}

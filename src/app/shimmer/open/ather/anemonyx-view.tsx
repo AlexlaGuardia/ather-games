@@ -11,6 +11,7 @@ import { useFrame } from '@react-three/fiber'
 import { getInv, setInv } from '../shared/bag'
 import { give } from '../shared/inventory'
 import { hudSay } from '../shared/hud-say'
+import { ANEMONYX_GIFT, ANEMONYX_BAG_FULL } from './lines-30a'   // SIGNED batch 11-30a T7 + her bag-full fix
 import { GATE } from './plot'
 import { MIDDLE_HALF, MIDDLE_Y } from './cluster'
 import { GAME_DAY_MS } from './nodes'
@@ -40,9 +41,9 @@ export function meetToday(now: number): SeedId | null {
   const b = getBook(), m = meetAnemonyx(salt(), anemonyxDay(now), b.met, seenSet(b))
   if (!m) return null
   const g = give(getInv(), m.seed, 1)
-  if (g.left) { hudSay('Your bag is full. Make room, she will wait the day.', 'info', 4); return null }
+  if (g.left) { hudSay(ANEMONYX_BAG_FULL, 'info', 4); return null }
   setInv(g.inv); setBook({ ...getBook(), met: [...b.met, m.k] })
-  hudSay('The Anemonyx bows, and a Mana Seed drifts down into your hands.', 'item', 5)   // TODO @lark: her moment's line
+  hudSay(ANEMONYX_GIFT, 'item', 5)
   return m.seed
 }
 
