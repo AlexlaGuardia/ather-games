@@ -146,5 +146,5 @@ async function run(PHONE: boolean) {
   ok(errs.length === 0, `8. ${N}: 0 page errors${errs.length ? ': ' + errs.slice(0, 2).join(' | ') : ''}`)
   await p.close()
 }
-try { const only = flag('--only', ''); await run(false)   // M305 desktop only: the phone leg (and its key-guides assert) is retired } catch (e) { ok(false, String(e).slice(0, 300)) }
+try { await run(false) /* M305 desktop only: the phone leg (and its key-guides assert) is retired */ } catch (e) { ok(false, String(e).slice(0, 300)) }
 await br.close(); console.log(fails ? `${fails} FAIL` : 'ALL PASS'); process.exit(fails ? 1 : 0)
