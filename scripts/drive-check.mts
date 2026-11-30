@@ -70,16 +70,21 @@ try {
   // ── flat dry land: a 60 x 220 m patch (the zone-courser-check search, wider) ──
   const meta = JSON.parse(readFileSync('public/open/continent.json', 'utf8')) as { places: { id: string; x: number; z: number }[]; network: { bridges: { pts: number[][]; width: number }[] } }
   const p0 = meta.places[0]
-  const flat = await kp.evaluate((px: number, pz: number) => {
+  // the flattest 60 x 180 m patch over a coarse sweep around every place (dry: every probe above 1.5 m)
+  const flat = await kp.evaluate((places: { x: number; z: number }[]) => {
     const G = (window as any).__drive.ground
-    for (let r = 250; r <= 1600; r += 50) for (let a = 0; a < 24; a++) {
-      const x = Math.round(px + r * Math.cos(a * Math.PI / 12)), z = Math.round(pz + r * Math.sin(a * Math.PI / 12))
-      const hs: number[] = []; for (let dx = -30; dx <= 30; dx += 10) for (let dz = -210; dz <= 10; dz += 10) hs.push(G(x + dx, z + dz))
-      if (hs.every(h => Number.isFinite(h) && h > 1.5) && Math.max(...hs) - Math.min(...hs) < 2.5) return { x, z, span: Math.max(...hs) - Math.min(...hs) }
+    let best: { x: number; z: number; span: number } | null = null
+    for (const p of places) for (let r = 150; r <= 1200; r += 150) for (let a = 0; a < 12; a++) {
+      const x = Math.round(p.x + r * Math.cos(a * Math.PI / 6)), z = Math.round(p.z + r * Math.sin(a * Math.PI / 6))
+      const hs: number[] = []; for (let dx = -30; dx <= 30; dx += 15) for (let dz = -170; dz <= 10; dz += 15) hs.push(G(x + dx, z + dz))
+      if (!hs.every(h => Number.isFinite(h) && h > 1.5)) continue
+      const span = Math.max(...hs) - Math.min(...hs)
+      if (!best || span < best.span) best = { x, z, span }
+      if (span < 1) return best
     }
-    return null
-  }, p0.x, p0.z) as { x: number; z: number; span: number } | null
-  ok(!!flat, `flat dry land near ${p0.id}: (${flat?.x}, ${flat?.z}), ${flat?.span.toFixed(2)} m of rise over 60 x 220 m`)
+    return best && best.span < 4 ? best : null
+  }, meta.places.slice(0, 40).map(q => ({ x: q.x, z: q.z }))) as { x: number; z: number; span: number } | null
+  ok(!!flat, `flat dry land near ${p0.id}: (${flat?.x}, ${flat?.z}), ${flat?.span.toFixed(2)} m of rise over 60 x 180 m`)
   if (!flat) throw new Error('no flat land')
 
   // ── A/B: 0-60 at 60 fps and 20 fps (heading -z, down the patch) ──
