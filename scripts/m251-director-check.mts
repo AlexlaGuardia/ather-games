@@ -212,7 +212,7 @@ try {
     }
     // 1: Part B's order. Moglins?, Spirits?, then "Back soon" -> beat 3 the grimoire arrow
     const l2 = await talk(k, [cA, cB, ANSWERS.more, ANSWERS.bye], () => null)
-    ok(l2.includes(L('greg.b1.spirits.3')) && !(await k.opts()).length, `beat 2: Moglins? + Spirits? heard, talk closed (${l2.length} lines)`)
+    ok(l2.includes(L('greg.b1.spirits.6'))   /* 11-30 sweep: M282 s1+s2 (d43aa1eb) retired b1.spirits.3-5; .6 is the branch's last line */ && !(await k.opts()).length, `beat 2: Moglins? + Spirits? heard, talk closed (${l2.length} lines)`)
     await guide(k, '03-grimoire-arrow', 'grimoire', 800); reached = 'grimoire'
     await guide(k, '04-wilds-ask (talk away: ! on Greg)', 'wilds-ask', 1200)   // the arrow retires after 8 s
     await k.A('open', 'greg'); await poll(async () => (await k.opts()).length > 0, 10000)
