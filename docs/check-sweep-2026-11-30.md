@@ -130,3 +130,21 @@ Also open: m251-director (M282 changed Part B's order: grimoire beat + Esc after
 | m285s2-grass-wilds (owner, d3d12 1280) | 19 pass / 3 FAIL = budget reading | readings on M285's row (cbf64184). The 3 FAILs are the 400k Wilds tris budget with grass at Greg 428k / Springs 461k / dawnwood 411k: a real perf reading, not a check bug. Mask audits (pond, water, road, Scald) 0 wrong blades; Scald 0 blades |
 | other wildsAt switches | NOT RUN | time box: m293s4, m293-ponds, m293s3, m289, ather-paths, m272 x3, treenear, m285-blade-grass need an edesk run each |
 
+
+## (4) wildsAt runs + the stopped ones (11-30 ~04:05-05:10 UTC, world agent world-wilds-checks-run; check code only, no game code, no build)
+All on the EliteDesk at 1280 against https://ather.games (owner checks via its owner.env), one at a time, load 2-11 (waited for the two orphaned runs below to finish first). REAL: none.
+| check | result | what changed / reading |
+|---|---|---|
+| m151-hold-check | PASS (lance leg re-run quiet) | the orphaned 03:53 run (load ~20) finished: every gun PASS but desktop lance 5 of 6 rounds in the 90 s hold, cadence exact (1.500, off 0.000) = the game clock starved. `--only desktop --gun lance` at load 8: ALL PASS (6 rounds, 1.509, off 0.043) |
+| gem-check | STALE fixed x2, PASS 28/28 | 90b3f326: step 9 pointer lock was refused ("Click to play" card stayed up) because the page sat behind the earlier context: `bringToFront()`. c885fb90: step 7 keeper had no tutorial save, so since M146 / M251 s2 she is IN First Steps where `errandStage` is 'none' by design (diag: stage none, errand null): seed the tutorial over (live:false). Re-run: hint in 8 s (greg:0:stall), on the line, not repeated; step 9 bubble overlaps no HUD |
+| m150-bench-sliders-check --only bench | PASS (ALL PASS, 114 ok) | bench + twins legs, load 9; the 240 s timeout was load |
+| m293s4-wilds-views (owner) | PASS 3/0 | worst 1280 view: vantage 203 calls / 511k tris @270 (springs @180 151c/512k) |
+| m293-ponds-views (owner) | PASS 3/0 | worst pondS 132 calls / 340k |
+| m293s3-props-shot | PASS 4/0 | stall 163 calls/frame, door-lamp 109 |
+| m289-water-shots --only wilds --vw 1280 (owner) | PASS 32/0 | w1_-3 pond water above ground at every hour |
+| ather-paths-shot --size 1280x800 | PASS | 4 shots, legacy roads, 0 errors |
+| m272-shimmeroak-check (owner) | ALL PASS (6) | only near shimmeroaks are models (488 < 848) |
+| m272-dawnwood-check (owner) | ALL PASS (8) | |
+| m272-starwillow-check (owner) | ALL PASS (8) | |
+| m272-treenear-reading (owner) | ALL PASS (3) | (10,210): default 529 models / 94 calls / 628k tris; treenear=55 241 / 99 / 539k (over the 400k Wilds budget: a perf reading, on M285/M272 owners) |
+| m285-blade-grass (owner) | STALE, RETIRED behind --s1 (ce306253) | run: 6 pass / 2 FAIL, blades 0 at the patch at fps 3.1 swiftshader. M285 s2 (b85d3eba) made blades Wilds-wide with an auto step-down (< 30 fps halves then off) so 'blades in the patch' and 'none 50 m away' no longer hold by design; m285s2-grass-wilds owns grass (19/3 PASS, the 3 = tris budget). Default run now prints the retirement and exits 0 |
