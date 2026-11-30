@@ -46,7 +46,7 @@ import { ShipyardPlots, parkedCourserSpot, type DeedYardState, type CarLink } fr
 import { inShipyardPlot } from '../business/shipyards'
 import { useIsOwner } from '@/app/_components/useIsOwner'
 import { extraGround, extraCarGround, carPush, aabbToOBox, allCarBoxes } from '../foot-extras'
-import { DRIVE_DIALS, driveDialsFrom, wallSlide, railScrubFor, lerpPose, camClipT, nfsChaseShape, nfsLeanTarget, chaseAngle, speedFx } from '../drive-feel'
+import { DRIVE_DIALS, driveDialsFrom, wallSlide, railScrubFor, lerpPose, camClipT, nfsChaseShape, nfsLeanTarget, chaseAngle, speedFx, newRush, tickRush, rushPunch, rushDrive } from '../drive-feel'
 import { useTycoon } from '../business/use-tycoon'
 import { ShopPanel } from '../business/shop-panel'
 import { DestinationMapPanel } from './destination-map-panel'
@@ -789,7 +789,9 @@ function FogRig() {
 
 export interface RideHud { x: number; z: number; yaw: number; mph: number; frac: number; drift: boolean; air: number; gearR: boolean; place: string | null; road: string | null; sign: string | null
   /** On foot (the courser parked); prompt = the F verb on offer right now, if any. */
-  foot?: boolean; prompt?: string | null }
+  foot?: boolean; prompt?: string | null
+  /** M326 RUSH (?rush=1): the meter 0..1, the burst's punch 0..1, and no road under the car */
+  rush?: number; rushOn?: number; off?: boolean }
 // on foot: the walker's own feel numbers (open/hillside/page.tsx), and the get-in/get-out glide
 /** Where the Hallway lets you out when the asked-for door is not yours yet: the 08-12 public landing (gates.md). */
 const LANDING = 'rune-hold'
@@ -822,6 +824,7 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
   const shown = useRef({ x: 0, y: 0, z: 0, yaw: 0 })
   const camOff = useRef<{ car: Courser | null; v: THREE.Vector3 }>({ car: null, v: new THREE.Vector3() })
   const nfsCam = useRef<{ car: Courser | null; head: number; roll: number }>({ car: null, head: 0, roll: 0 })   // M320 ?drive=nfs
+  const rush = useRef(newRush())   // M326 ?rush=1: the Mana Core's charge (drift + air fill it, Shift burns it)
   const camMode = useRef<'chase' | 'hood'>('chase')
   const camPos = useMemo(() => new THREE.Vector3(spawn.x, R.heightAt(spawn.x, spawn.z) + 4, spawn.z + 8), [R, spawn])
   const signs = useMemo(() => roadside(R), [R])
@@ -902,6 +905,7 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
       ground: (x: number, z: number) => R.heightAt(x, z),   // M83 s3: the terrain (with the builder's published layer), for builder-nyx-check
       tune: () => tuneRef.current,   // the live drive feel (M14 lots: a bought model changes it)
       dials: () => dials, shown: () => ({ ...shown.current }),   // drive-feel.ts: this load's dials; the car as DRAWN this frame
+      rush: () => ({ ...rush.current }), rushFill: (m: number) => { rush.current.meter = Math.max(0, Math.min(1, m)) },   // M326 (drive-check)
       camAt: () => ({ x: camera.position.x, y: camera.position.y, z: camera.position.z }),
       state: () => ({ ...car.current, ...bodySpeeds(car.current), slip: slipAngle(car.current), road: nearestRoad(R, car.current.x, car.current.z).d }),
       tp: (x: number, z: number, yaw = 0, speed = 0) => place(x, z, yaw, speed),
@@ -977,12 +981,17 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
     // the surface, read off the map: paved Citadel stone grips best, the frontier's packed dirt less, grass least
     const under = nearestRoad(R, c.x, c.z, c.y)
     const surface = under.road && under.d < under.road.width / 2 + 1 ? SURFACE[under.road.kind] : SURFACE.off
+    // M326 RUSH (?rush=1, drive-feel dials): Shift releases the charge; off road drags the top speed down
+    const offRoad = !(under.road && under.d < under.road.width / 2 + 1)
+    const rushKey = !onFoot && !!(sc?.rush ?? (k.has('ShiftLeft') || k.has('ShiftRight')))
     while (acc.current >= STEP) {
       acc.current -= STEP
       // the ground the car is ON: told its own height, so under a hill it drives the bore's floor, not the summit
       const cc = c
       prevPose.current = { car: c, x: c.x, y: c.y, z: c.z, yaw: c.yaw }
-      tickCourser(c, { throttle, steer, handbrake, dt: STEP, surface }, (x, z) => cg(x, z, cc.y), tuneRef.current)
+      const slip = slipAngle(c)
+      tickRush(rush.current, { key: rushKey, dt: STEP, drift: c.drift || (slip > 0.26 && !c.airborne), slip, speed: Math.hypot(c.vx, c.vz), airborne: c.airborne, airT: c.airT }, dials)
+      tickCourser(c, { throttle, steer, handbrake, dt: STEP, surface, ...rushDrive(rush.current, offRoad, dials) }, (x, z) => cg(x, z, cc.y), tuneRef.current)
       const wx0 = c.x, wz0 = c.z
       tunnelWall(R, c, railScrub) || bridgeRail(R, c, railScrub) || roadRail(R, c, railScrub)
       carPush(c)   // M49 s5: a shipyard's fence, retaining walls and garage walls
@@ -1116,7 +1125,12 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
         } else camPos.lerp(want, 1 - Math.exp(-frameDt * dials.camFollow))
         camPos.y = Math.max(camPos.y, R.groundAt(camPos.x, camPos.z, c.y) + 1.0)
       }
-      const [rx2, ry2] = speedRumble(Math.abs(fwd) / tuneRef.current.top, performance.now() / 1000)
+      const tNow = performance.now() / 1000
+      let [rx2, ry2] = speedRumble(Math.abs(fwd) / tuneRef.current.top, tNow)
+      if (dials.rush && offRoad && !c.airborne) {   // M326: off road the ground shakes the camera (smooth, faster than the speed rumble)
+        const a = dials.offRumble * Math.min(1, Math.hypot(c.vx, c.vz) / 15)
+        rx2 += a * (Math.sin(tNow * 71) + 0.6 * Math.sin(tNow * 113 + 0.4)); ry2 += a * (Math.sin(tNow * 89 + 1.1) + 0.6 * Math.sin(tNow * 131))
+      }
       cam.position.set(camPos.x + (Math.random() - 0.5) * sk + rx2, camPos.y + (Math.random() - 0.5) * sk + ry2, camPos.z)
       if (dials.camClip && !bored) {
         // a wall (a zone part, a yard wall) between the car and the camera: draw the camera just in front of it
@@ -1149,7 +1163,8 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
     const footSpeed = onFoot && loco.current ? Math.hypot(loco.current.hvx, loco.current.hvz) : 0
     const stv = getSettings()   // Options › Video: the walk FOV and the speed kick
     const fov = onFoot ? stv.fov + (stv.speedFov ? FOOT_FOV_KICK : 0) * Math.min(1, Math.max(0, (footSpeed - WALK_SPEED) / (SPEED_CAP - WALK_SPEED)))
-      : dials.chase === 'nfs' ? nfsChaseShape(Math.abs(fwd) / tuneRef.current.top, dials).fov : chaseShape(Math.abs(fwd) / tuneRef.current.top).fov
+      : (dials.chase === 'nfs' ? nfsChaseShape(Math.abs(fwd) / tuneRef.current.top, dials).fov : chaseShape(Math.abs(fwd) / tuneRef.current.top).fov)
+        + rushPunch(rush.current, dials) * dials.rushFov   // M326: the burst's FOV punch (0 without ?rush=1)
     // aiming down sights (gun-range.tsx) owns the zoom while it is in: its own ease, applied directly (the 5/s lag
     // below would turn a 0.15 s ADS into half a second of mush)
     const ads = onFoot ? rangeFov(stv.fov) : null
@@ -1180,6 +1195,7 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
       const taken = !!ctl.current.eTaken?.()
       const prompt = taken ? null : onFoot ? (reach ? 'E · Get in' : null) : Math.hypot(c.vx, c.vz) < 1.5 && !c.airborne ? 'E · Get out' : null
       onHud({ foot: onFoot, prompt, x: c.x, z: c.z, yaw: c.yaw, mph: Math.hypot(fwd, lat) * 2.23694, frac: Math.abs(fwd) / tuneRef.current.top, drift: c.drift || (slipAngle(c) > 0.26 && !c.airborne), air: c.airborne ? c.airT : 0, gearR: fwd < -0.5,
+        rush: rush.current.meter, rushOn: rushPunch(rush.current, dials), off: offRoad,
         sign, place: near, road: nr.junction && JUNCTION_LABEL[nr.junction.kind] ? `j:${nr.junction.kind}` : nr.d < (nr.road?.width ?? 7) / 2 + 1 ? nr.road!.kind : null })
     }
   })
@@ -1189,6 +1205,22 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
       <DarterModel car={model} steer={steerVis} look={driven.look} />
       <DriftFx car={car} ground={(x, z) => R.groundAt(x, z, car.current.y)} slip={() => slipAngle(car.current)} />
     </>
+  )
+}
+
+/** M326 the Rush meter under MPH (?rush=1): a thin bar, bright when full, glowing while it burns. HUD word 'Rush'
+ *  (Magii #20678; never 'Surge', that is the dial). Also carries the off-road HUD shake keyframes. */
+function RushMeter({ meter, on, shakePx }: { meter: number; on: number; shakePx: number }) {
+  const full = meter >= 0.999, pct = Math.round(meter * 100)
+  return (
+    <div data-rush-meter={meter.toFixed(3)} data-rush-on={on.toFixed(2)} style={{ margin: '5px auto 0', width: 120 }}>
+      <style>{`@keyframes atherOffRumble { 0% { transform: translate(0, 0) } 50% { transform: translate(${shakePx}px, -${shakePx / 2}px) } 100% { transform: translate(-${shakePx / 2}px, ${shakePx / 2}px) } }`}</style>
+      <div style={{ height: 6, borderRadius: 3, background: 'rgba(0,0,0,0.35)', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.25)', overflow: 'hidden' }}>
+        <div style={{ height: '100%', width: `${pct}%`, borderRadius: 3, background: on > 0 ? '#ffd27a' : full ? '#9fe8ff' : '#6fc3e0',
+          boxShadow: on > 0 || full ? `0 0 ${6 + 8 * on}px rgba(160,232,255,0.9)` : 'none', transition: 'width 0.12s linear' }} />
+      </div>
+      <div style={{ font: '600 10px var(--font-game), system-ui', letterSpacing: '0.25em', opacity: full || on > 0 ? 0.95 : 0.65, marginTop: 3 }}>RUSH</div>
+    </div>
   )
 }
 
@@ -1737,7 +1769,7 @@ function ContinentRideGame() {
       <LookChip />
       {rin.bar}
       <SpeedBlur px={speedFx(hud.frac, rideDials).blur} />
-      <SpeedStreaks frac={hud.frac} level={speedFx(hud.frac, rideDials).streak} />
+      <SpeedStreaks frac={hud.frac} level={Math.max(speedFx(hud.frac, rideDials).streak, (hud.rushOn ?? 0) * rideDials.rushStreak)} />
       {isTouch && started && !showMap && !garage && !board && !ferrying && (
         <TouchControls showFire={!!hud.foot && (gunHud.holding || rin.baitHeld)} actions={touchActions}
           holds={hud.foot ? (gunHud.holding ? [{ code: AIM_CODE, label: 'aim' }, { code: 'ShiftLeft', label: 'slide' }, { code: 'Space', label: 'jump' }, { code: 'KeyF', label: 'shield' }] : SKIN_HOLDS) : [{ code: 'Space', label: 'drift' }]}
@@ -1798,8 +1830,10 @@ function ContinentRideGame() {
         <div style={{ position: 'absolute', left: '50%', top: '42%', transform: 'translateX(-50%)', padding: '7px 16px', borderRadius: 999, background: 'rgba(12,16,20,0.66)', color: '#f4efe2', font: '600 12px system-ui', letterSpacing: '0.16em', textTransform: 'uppercase', pointerEvents: 'none' }}>Click to resume</div>
       )}
       <div hidden={!!hud.foot} style={{ position: 'absolute', ...(isTouch ? { left: 14, top: 64, textAlign: 'left' as const } : { left: '50%', transform: 'translateX(-50%)', bottom: 16, /* bottom-centre is free in the template */ textAlign: 'center' as const }), color: '#f4efe2', pointerEvents: 'none', textShadow: '0 2px 8px rgba(0,0,0,0.55)' }}>
-        <div style={{ font: '700 54px var(--font-game), system-ui', fontVariantNumeric: 'tabular-nums', lineHeight: 1 }}>{Math.round(hud.mph)}</div>
+        <div style={{ font: '700 54px var(--font-game), system-ui', fontVariantNumeric: 'tabular-nums', lineHeight: 1,
+          ...(rideDials.rush && hud.off && hud.mph > 10 ? { animation: 'atherOffRumble 0.09s steps(2) infinite' } : {}) }}>{Math.round(hud.mph)}</div>
         <div style={{ font: '600 11px var(--font-game), system-ui', letterSpacing: '0.25em', opacity: 0.75 }}>MPH {hud.gearR ? '· R' : ''}</div>
+        {rideDials.rush ? <RushMeter meter={hud.rush ?? 0} on={hud.rushOn ?? 0} shakePx={rideDials.offHudPx} /> : null}
         <div style={{ font: '600 10px var(--font-game), system-ui', letterSpacing: '0.25em', opacity: 0.65, marginTop: 4 }}>{hud.road ? ROAD_LABEL[hud.road].toUpperCase() : 'OFF ROAD'}</div>
       </div>
       {ferryAt && !ferrying && (

@@ -54,14 +54,15 @@ try {
       D.input(f(D.state()))   // the plan's input is in BEFORE its first frame, so every frame rate starts at t0 (else a run starts one frame late: 50 ms at 20 fps)
       const tick = () => {
         const s = D.state(), sh = D.shown ? D.shown() : { x: s.x, y: s.y, z: s.z, yaw: s.yaw }, ca = D.camAt ? D.camAt() : null
-        samples.push({ t: (vt.now - t0) / 1000, x: s.x, z: s.z, y: s.y, yaw: s.yaw, fwd: s.fwd, vx: s.vx, vz: s.vz, sx: sh.x, sz: sh.z, ca })
+        const ru = D.rush ? D.rush() : null
+        samples.push({ t: (vt.now - t0) / 1000, x: s.x, z: s.z, y: s.y, yaw: s.yaw, fwd: s.fwd, vx: s.vx, vz: s.vz, sx: sh.x, sz: sh.z, ca, rb: ru?.burning ?? null, rm: ru?.meter ?? null, drift: s.drift, road: s.road })
         D.input(f(s))
         if ((vt.now - t0) / 1000 < secs) requestAnimationFrame(tick); else { D.input(null); res(samples) }
       }
       requestAnimationFrame(tick)
     })
   })
-  type S = { t: number; x: number; z: number; y: number; yaw: number; fwd: number; vx: number; vz: number; sx: number; sz: number; ca: { x: number; y: number; z: number } | null }
+  type S = { t: number; x: number; z: number; y: number; yaw: number; fwd: number; vx: number; vz: number; sx: number; sz: number; ca: { x: number; y: number; z: number } | null; rb: boolean | null; rm: number | null; drift: boolean; road: number }
   const run = async (secs: number, ctl: string, frameMs: number | number[] = 1000 / 30) => {   // 30 fps unless the leg is ABOUT frame rate (swiftshader frames are slow) {
     await kp.evaluate((m: number | number[]) => { const v = (window as any).__vt; if (Array.isArray(m)) { v.pat = m; v.i = 0 } else { v.pat = null; v.ms = m } }, frameMs)
     return kp.evaluate((s: number, c: string) => (window as any).__dc(s, c), secs, ctl) as Promise<S[]>
@@ -69,7 +70,7 @@ try {
   const tp = async (x: number, z: number, yaw: number, speed: number) => { await kp.evaluate((a: number[]) => (window as any).__drive.tp(...a), [x, z, yaw, speed]); await run(0.2, `({ throttle: ${speed > 0 ? 0.25 : 0}, steer: 0, handbrake: false })`) }
 
   const meta = JSON.parse(readFileSync('public/open/continent.json', 'utf8')) as { places: { id: string; x: number; z: number }[]; network: { bridges: { pts: number[][]; width: number }[] } }
-  if (leg !== 'parapet') {
+  if (leg !== 'parapet' && leg !== 'rush') {
   // ── flat dry land: a 60 x 220 m patch (the zone-courser-check search, wider) ──
   const p0 = meta.places[0]
   // the flattest 60 x 180 m patch over a coarse sweep around every place (dry: every probe above 1.5 m)
@@ -190,8 +191,90 @@ try {
   }
 
   }
-  // ── a parapet: the 127 m bridge, a 25 deg glance at 20 m/s ──
+  // ── M326 RUSH (?rush=1; --leg rush runs only this). Without the flag: no meter, dials.rush 0, nothing else changes. ──
   {
+    const dl = await kp.evaluate(() => (window as any).__drive.dials?.() ?? {}) as Record<string, number>
+    const meterEl = async () => kp.evaluate(() => { const e = document.querySelector('[data-rush-meter]'); return e ? { m: Number(e.getAttribute('data-rush-meter')), on: Number(e.getAttribute('data-rush-on')) } : null })
+    if (!dl.rush) {
+      ok(!(await meterEl()), `rush off (no ?rush=1): no Rush meter on the HUD, dials.rush ${dl.rush ?? 'absent'}`)
+    } else {
+      const top = await kp.evaluate(() => (window as any).__drive.tune().top as number)
+      const mph = (v: number) => (v * 2.23694).toFixed(1)
+      nums.rushDials = JSON.stringify({ rushTime: dl.rushTime, rushTopMul: dl.rushTopMul, rushThrust: dl.rushThrust, rushDriftFill: dl.rushDriftFill, rushAirFill: dl.rushAirFill, rushFov: dl.rushFov, offTopFrac: dl.offTopFrac })
+      await kp.keyboard.press('Enter'); await sleep(300)   // off the start card (Shift is the Rush key now)
+      // the longest straight paved / road stretch (the M320 shot road), and flat dry land well off any road
+      const road = (() => { let best: { L: number; ax: number; az: number; yaw: number } | null = null
+        for (const r of (meta as any).roads as { kind: string; pts: number[][] }[]) { if (r.kind !== 'paved' && r.kind !== 'road') continue
+          const p = r.pts; for (let i = 0; i < p.length; i++) for (let j = i + 12; j < p.length; j++) {
+            const ax = p[i][0], az = p[i][1], bx = p[j][0], bz = p[j][1], L = Math.hypot(bx - ax, bz - az); if (L < 150) continue
+            const dev = Math.max(...p.slice(i, j + 1).map(q => Math.abs(((q[0] - ax) * (bz - az) - (q[1] - az) * (bx - ax)) / L)))
+            if (dev < 1.5 && (!best || L > best.L)) best = { L, ax, az, yaw: Math.atan2(-(bx - ax) / L, -(bz - az) / L) }
+            break } }
+        return best })()
+      ok(!!road, `a straight road for the burst: ${road?.L.toFixed(0)} m`)
+      const off = await kp.evaluate((places: { x: number; z: number }[]) => {
+        const D = (window as any).__drive, G = D.ground
+        let best: { x: number; z: number; span: number } | null = null
+        for (const p of places) for (let r = 150; r <= 1200; r += 150) for (let a = 0; a < 12; a++) {
+          const x = Math.round(p.x + r * Math.cos(a * Math.PI / 6)), z = Math.round(p.z + r * Math.sin(a * Math.PI / 6))
+          const hs: number[] = []; for (let dx = -30; dx <= 30; dx += 15) for (let dz = -170; dz <= 10; dz += 15) hs.push(G(x + dx, z + dz))
+          if (!hs.every(h => Number.isFinite(h) && h > 1.5)) continue
+          D.tp(x, z, 0, 0); const rd = D.state().road as number; D.tp(x, z - 90, 0, 0); const rd2 = D.state().road as number
+          if (rd < 15 || rd2 < 15) continue
+          const span = Math.max(...hs) - Math.min(...hs)
+          if (!best || span < best.span) best = { x, z, span }
+          if (span < 1) return best
+        }
+        return best && best.span < 4 ? best : null
+      }, meta.places.slice(0, 40).map(q => ({ x: q.x, z: q.z }))) as { x: number; z: number; span: number } | null
+      ok(!!off, `flat dry land off road: (${off?.x}, ${off?.z}), ${off?.span.toFixed(2)} m rise`)
+      // R1 drifting fills the meter: an empty meter, 25 m/s on the flat, a handbrake TAP while steering, then hold the drift
+      if (off) {
+        await tp(off.x, off.z, 0, 25)
+        await kp.evaluate(() => { (window as any).__drive.rushFill(0); (window as any).__k = 0 })
+        const s = await run(3, '((globalThis.__k = (globalThis.__k || 0) + 1), { throttle: 1, steer: -0.8, handbrake: globalThis.__k > 2 && globalThis.__k < 5 })')
+        const dT = s.filter(q => q.drift).length * (s[1].t - s[0].t), m = s[s.length - 1].rm ?? 0
+        nums.rushDriftT = +dT.toFixed(2); nums.rushDriftMeter = +m.toFixed(3)
+        ok(dT > 1 && m > 0.25, `drifting fills Rush: ${dT.toFixed(2)} s of drift -> meter ${m.toFixed(2)} (from 0)`)
+      }
+      // R2 the release: a full meter at stock top on the straight; Shift (scripted) burns it for rushTime, the speed goes
+      // above stock vmax, then comes back down
+      if (road) {
+        await tp(road.ax, road.az, road.yaw, top)
+        await run(0.3, '({ throttle: 1, steer: 0, handbrake: false })')
+        await kp.evaluate(() => (window as any).__drive.rushFill(1))
+        const full = await meterEl(); ok(!!full && full.m > 0.99, `HUD meter reads full (${full?.m})`)
+        await kp.screenshot({ path: `${out}/rush-full.png` })
+        const s1 = await run(1.2, '({ throttle: 1, steer: 0, handbrake: false, rush: true })')
+        const mid = await meterEl()
+        await kp.screenshot({ path: `${out}/rush-burn.png` })
+        const s2 = await run(6, '({ throttle: 1, steer: 0, handbrake: false, rush: false })')
+        const s = [...s1, ...s2.map(q => ({ ...q, t: q.t + s1[s1.length - 1].t }))]
+        const dtF = s[1].t - s[0].t, burnT = s.filter(q => q.rb).length * dtF
+        const iPk = s.reduce((b, q, i) => (q.fwd > s[b].fwd ? i : b), 0), peak = s[iPk].fwd
+        const lastBurn = s.map(q => q.rb).lastIndexOf(true), endT = lastBurn >= 0 ? s[lastBurn].t : 0
+        const after = s.find(q => q.t >= endT + 3) ?? s[s.length - 1]
+        nums.rushStart = +s[0].fwd.toFixed(2); nums.rushPeakMph = +mph(peak); nums.rushBurnT = +burnT.toFixed(2); nums.rushAfter3sMph = +mph(after.fwd)
+        console.log(`  rush: start ${mph(s[0].fwd)} mph, peak ${mph(peak)} mph at ${s[iPk].t.toFixed(2)} s, burned ${burnT.toFixed(2)} s, 3 s after ${mph(after.fwd)} mph; HUD punch mid-burn ${mid?.on}`)
+        ok(peak > top * 1.06, `Rush lifts speed above stock vmax: peak ${mph(peak)} mph > ${mph(top)} x 1.06`)
+        ok(Math.abs(burnT - dl.rushTime) < 0.2, `the burst lasts the set time: ${burnT.toFixed(2)} s (rushTime ${dl.rushTime})`)
+        ok(after.fwd < peak - 2, `then returns: ${mph(after.fwd)} mph 3 s after < peak ${mph(peak)}`)
+        ok(!!mid && mid.on > 0.5, `HUD punch while burning (${mid?.on}; drives FOV + streaks)`)
+        ok((s[s.length - 1].rm ?? 1) === 0, 'the burst empties the meter')
+      }
+      // R3 off road costs top speed: 4 s full throttle from stock top on the straight vs on the flat off road
+      if (road && off) {
+        await kp.evaluate(() => (window as any).__drive.rushFill(0))
+        await tp(road.ax, road.az, road.yaw, top); const on = (await run(3, '({ throttle: 1, steer: 0, handbrake: false })')).at(-1)!
+        await tp(off.x, off.z, 0, top); const of = (await run(3, '({ throttle: 1, steer: 0, handbrake: false })')).at(-1)!
+        await kp.screenshot({ path: `${out}/rush-offroad.png` })
+        nums.onRoad3sMph = +mph(on.fwd); nums.offRoad3sMph = +mph(of.fwd)
+        ok(of.road > 10 && of.fwd < on.fwd - 3, `off road top < on road: ${mph(of.fwd)} mph off (${of.road.toFixed(0)} m from a road) vs ${mph(on.fwd)} mph on, 3 s from ${mph(top)}`)
+      }
+    }
+  }
+  // ── a parapet: the 127 m bridge, a 25 deg glance at 20 m/s ──
+  if (leg !== 'rush') {
     // a span over open water (bridgeRail only holds where the land beside the deck has fallen away: region.ts), 12 m of
     // deck ahead of the start, glancing 25 deg toward the side the land is lowest
     const spans = await kp.evaluate((bs: { pts: number[][]; width: number }[]) => {
