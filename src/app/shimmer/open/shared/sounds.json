@@ -68,7 +68,7 @@
  {
   "id": "jump",
   "area": "movement",
-  "status": "nay",
+  "status": "yay",
   "note": "Alex r4: recorded yay (Kenney) -> used in game; code recipe kept as fallback | M338: ElevenLabs take folded in from jump-el",
   "desc": "Jump: quick rising puff",
   "source": "cc0",
@@ -92,7 +92,10 @@
    "chance": 1,
    "vol": 0.7
   },
-  "vol": 0.5
+  "vol": 0.5,
+  "picks": [
+   "/sfx/kenney/footstep_grass_002.ogg"
+  ]
  },
  {
   "id": "land",
@@ -106,7 +109,10 @@
   "files": [
    "/sfx/el/land-el-1.mp3"
   ],
-  "licence": "ElevenLabs Creator plan (commercial)"
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "synth"
+  ]
  },
  {
   "id": "hit-axe-tree",
@@ -151,7 +157,10 @@
   "files": [
    "/sfx/el/hit-prune-tree-el-1.mp3"
   ],
-  "licence": "ElevenLabs Creator plan (commercial)"
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/hit-prune-tree-el-1.mp3"
+  ]
  },
  {
   "id": "hit-pick-crystal",
@@ -189,7 +198,10 @@
   "files": [
    "/sfx/el/hit-prospect-crystal-el-1.mp3"
   ],
-  "licence": "ElevenLabs Creator plan (commercial)"
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/hit-prospect-crystal-el-1.mp3"
+  ]
  },
  {
   "id": "pickup-grey-matter",
@@ -202,7 +214,10 @@
   "files": [
    "/sfx/el/pickup-grey-matter-el-1.mp3"
   ],
-  "licence": "ElevenLabs Creator plan (commercial)"
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "synth"
+  ]
  },
  {
   "id": "pickup-item",
@@ -215,7 +230,10 @@
   "files": [
    "/sfx/el/pickup-item-el-1.mp3"
   ],
-  "licence": "ElevenLabs Creator plan (commercial)"
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/pickup-item-el-1.mp3"
+  ]
  },
  {
   "id": "ui-tap",
@@ -346,7 +364,7 @@
  {
   "id": "air-jump",
   "area": "movement",
-  "status": "nay",
+  "status": "yay",
   "note": "Alex r4: recorded yay (Kenney) -> used in game; code recipe kept as fallback | M338: ElevenLabs take folded in from air-jump-el",
   "desc": "Double jump: an airy whoosh up + a soft kick",
   "source": "cc0",
@@ -359,7 +377,10 @@
    "/sfx/el/air-jump-el-1.mp3"
   ],
   "licence": "CC0 (Kenney audio packs); ElevenLabs Creator plan (commercial)",
-  "vol": 0.5
+  "vol": 0.5,
+  "picks": [
+   "/sfx/el/air-jump-el-1.mp3"
+  ]
  },
  {
   "id": "cand-jump-hop",
@@ -525,7 +546,10 @@
   "files": [
    "/sfx/el/hollow-windup-el-1.mp3"
   ],
-  "licence": "ElevenLabs Creator plan (commercial)"
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/hollow-windup-el-1.mp3"
+  ]
  },
  {
   "id": "hollow-hit",
@@ -538,7 +562,10 @@
   "files": [
    "/sfx/el/hollow-hit-el-1.mp3"
   ],
-  "licence": "ElevenLabs Creator plan (commercial)"
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/hollow-hit-el-1.mp3"
+  ]
  },
  {
   "id": "hollow-disperse",
@@ -551,7 +578,10 @@
   "files": [
    "/sfx/el/hollow-disperse-el-1.mp3"
   ],
-  "licence": "ElevenLabs Creator plan (commercial)"
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "synth"
+  ]
  },
  {
   "id": "morel-chime",
@@ -581,7 +611,10 @@
   "files": [
    "/sfx/el/gem-pulse-el-1.mp3"
   ],
-  "licence": "ElevenLabs Creator plan (commercial)"
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "synth"
+  ]
  },
  {
   "id": "mana-skin-pop",
@@ -5915,7 +5948,7 @@
  {
   "id": "bag-open",
   "area": "ui",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (RPG Audio) | M337: ElevenLabs take 1 (0.5s)",
   "desc": "Bag opens",
   "source": "cc0",
@@ -5924,12 +5957,15 @@
    "/sfx/kenney/bag-open-k-2.ogg",
    "/sfx/el/bag-open-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: RPG Audio); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: RPG Audio); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/kenney/bag-open-k-2.ogg"
+  ]
  },
  {
   "id": "bag-close",
   "area": "ui",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (RPG Audio) | M337: ElevenLabs take 1 (0.5s)",
   "desc": "Bag closes",
   "source": "cc0",
@@ -5938,12 +5974,15 @@
    "/sfx/kenney/bag-close-k-2.ogg",
    "/sfx/el/bag-close-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: RPG Audio); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: RPG Audio); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/kenney/bag-close-k-2.ogg"
+  ]
  },
  {
   "id": "bag-item-pick",
   "area": "ui",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Interface Sounds, RPG Audio) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Pick an item up in the bag",
   "source": "cc0",
@@ -5952,12 +5991,15 @@
    "/sfx/kenney/bag-item-pick-k-2.ogg",
    "/sfx/el/bag-item-pick-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Interface Sounds, RPG Audio); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Interface Sounds, RPG Audio); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/kenney/bag-item-pick-k-2.ogg"
+  ]
  },
  {
   "id": "bag-item-drop",
   "area": "ui",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Interface Sounds, RPG Audio) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Drop or put down an item",
   "source": "cc0",
@@ -5966,12 +6008,15 @@
    "/sfx/kenney/bag-item-drop-k-2.ogg",
    "/sfx/el/bag-item-drop-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Interface Sounds, RPG Audio); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Interface Sounds, RPG Audio); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/kenney/bag-item-drop-k-2.ogg"
+  ]
  },
  {
   "id": "bag-equip",
   "area": "ui",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (RPG Audio) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Equip an item",
   "source": "cc0",
@@ -5980,12 +6025,15 @@
    "/sfx/kenney/bag-equip-k-2.ogg",
    "/sfx/el/bag-equip-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: RPG Audio); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: RPG Audio); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/kenney/bag-equip-k-1.ogg"
+  ]
  },
  {
   "id": "bag-full",
   "area": "ui",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Interface Sounds) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Bag is full: refuse",
   "source": "cc0",
@@ -5994,12 +6042,15 @@
    "/sfx/kenney/bag-full-k-2.ogg",
    "/sfx/el/bag-full-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Interface Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Interface Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/bag-full-el-1.mp3"
+  ]
  },
  {
   "id": "hotbar-select",
   "area": "ui",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Interface Sounds, UI Audio) | M337: ElevenLabs take 1 (0.5s)",
   "desc": "Hotbar slot selected",
   "source": "cc0",
@@ -6008,12 +6059,15 @@
    "/sfx/kenney/hotbar-select-k-2.ogg",
    "/sfx/el/hotbar-select-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Interface Sounds, UI Audio); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Interface Sounds, UI Audio); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/kenney/hotbar-select-k-1.ogg"
+  ]
  },
  {
   "id": "shop-open",
   "area": "ui",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Interface Sounds, RPG Audio) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Shop panel opens",
   "source": "cc0",
@@ -6022,12 +6076,15 @@
    "/sfx/kenney/shop-open-k-2.ogg",
    "/sfx/el/shop-open-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Interface Sounds, RPG Audio); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Interface Sounds, RPG Audio); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/kenney/shop-open-k-2.ogg"
+  ]
  },
  {
   "id": "shop-buy",
   "area": "ui",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Interface Sounds, RPG Audio) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Buy: coin and item",
   "source": "cc0",
@@ -6036,12 +6093,15 @@
    "/sfx/kenney/shop-buy-k-2.ogg",
    "/sfx/el/shop-buy-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Interface Sounds, RPG Audio); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Interface Sounds, RPG Audio); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/kenney/shop-buy-k-1.ogg"
+  ]
  },
  {
   "id": "shop-sell",
   "area": "ui",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Interface Sounds, RPG Audio) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Sell: coin",
   "source": "cc0",
@@ -6050,12 +6110,15 @@
    "/sfx/kenney/shop-sell-k-2.ogg",
    "/sfx/el/shop-sell-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Interface Sounds, RPG Audio); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Interface Sounds, RPG Audio); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/shop-sell-el-1.mp3"
+  ]
  },
  {
   "id": "shop-deny",
   "area": "ui",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Interface Sounds) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Cannot afford or refused",
   "source": "cc0",
@@ -6064,12 +6127,15 @@
    "/sfx/kenney/shop-deny-k-2.ogg",
    "/sfx/el/shop-deny-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Interface Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Interface Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/kenney/shop-deny-k-1.ogg"
+  ]
  },
  {
   "id": "map-open",
   "area": "ui",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Interface Sounds, RPG Audio) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Map opens",
   "source": "cc0",
@@ -6078,12 +6144,15 @@
    "/sfx/kenney/map-open-k-2.ogg",
    "/sfx/el/map-open-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Interface Sounds, RPG Audio); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Interface Sounds, RPG Audio); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/kenney/map-open-k-1.ogg"
+  ]
  },
  {
   "id": "map-close",
   "area": "ui",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Interface Sounds, RPG Audio) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Map closes",
   "source": "cc0",
@@ -6092,12 +6161,15 @@
    "/sfx/kenney/map-close-k-2.ogg",
    "/sfx/el/map-close-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Interface Sounds, RPG Audio); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Interface Sounds, RPG Audio); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/kenney/map-close-k-1.ogg"
+  ]
  },
  {
   "id": "map-pin",
   "area": "ui",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Interface Sounds) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Place a map pin or waypoint",
   "source": "cc0",
@@ -6106,12 +6178,15 @@
    "/sfx/kenney/map-pin-k-2.ogg",
    "/sfx/el/map-pin-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Interface Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Interface Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/kenney/map-pin-k-2.ogg"
+  ]
  },
  {
   "id": "map-zoom",
   "area": "ui",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Interface Sounds) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Map zoom step",
   "source": "cc0",
@@ -6120,12 +6195,15 @@
    "/sfx/kenney/map-zoom-k-2.ogg",
    "/sfx/el/map-zoom-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Interface Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Interface Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/kenney/map-zoom-k-1.ogg"
+  ]
  },
  {
   "id": "chord-invite-in",
   "area": "ui",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Interface Sounds) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Chord invite arrives",
   "source": "cc0",
@@ -6134,12 +6212,15 @@
    "/sfx/kenney/chord-invite-in-k-2.ogg",
    "/sfx/el/chord-invite-in-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Interface Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Interface Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/chord-invite-in-el-1.mp3"
+  ]
  },
  {
   "id": "chord-accept",
   "area": "ui",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Interface Sounds) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Chord invite accepted",
   "source": "cc0",
@@ -6148,12 +6229,15 @@
    "/sfx/kenney/chord-accept-k-2.ogg",
    "/sfx/el/chord-accept-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Interface Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Interface Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/kenney/chord-accept-k-2.ogg"
+  ]
  },
  {
   "id": "chord-decline",
   "area": "ui",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Interface Sounds) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Chord invite declined",
   "source": "cc0",
@@ -6162,12 +6246,15 @@
    "/sfx/kenney/chord-decline-k-2.ogg",
    "/sfx/el/chord-decline-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Interface Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Interface Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/kenney/chord-decline-k-1.ogg"
+  ]
  },
  {
   "id": "creator-pick",
   "area": "ui",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Interface Sounds) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Creator: pick an option",
   "source": "cc0",
@@ -6176,12 +6263,15 @@
    "/sfx/kenney/creator-pick-k-2.ogg",
    "/sfx/el/creator-pick-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Interface Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Interface Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/kenney/creator-pick-k-2.ogg"
+  ]
  },
  {
   "id": "creator-confirm",
   "area": "ui",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Interface Sounds) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Creator: confirm the keeper",
   "source": "cc0",
@@ -6190,12 +6280,15 @@
    "/sfx/kenney/creator-confirm-k-2.ogg",
    "/sfx/el/creator-confirm-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Interface Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Interface Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/kenney/creator-confirm-k-1.ogg"
+  ]
  },
  {
   "id": "journal-page",
   "area": "ui",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (RPG Audio) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Journal page turn",
   "source": "cc0",
@@ -6204,12 +6297,15 @@
    "/sfx/kenney/journal-page-k-2.ogg",
    "/sfx/el/journal-page-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: RPG Audio); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: RPG Audio); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/kenney/journal-page-k-2.ogg"
+  ]
  },
  {
   "id": "quest-bang",
   "area": "ui",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Interface Sounds) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "New quest mark appears",
   "source": "cc0",
@@ -6218,12 +6314,15 @@
    "/sfx/kenney/quest-bang-k-2.ogg",
    "/sfx/el/quest-bang-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Interface Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Interface Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/quest-bang-el-1.mp3"
+  ]
  },
  {
   "id": "quest-done",
   "area": "ui",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Impact Sounds, Interface Sounds) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Quest done",
   "source": "cc0",
@@ -6232,12 +6331,15 @@
    "/sfx/kenney/quest-done-k-2.ogg",
    "/sfx/el/quest-done-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Impact Sounds, Interface Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Impact Sounds, Interface Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/kenney/quest-done-k-2.ogg"
+  ]
  },
  {
   "id": "toast",
   "area": "ui",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Interface Sounds) | M337: ElevenLabs take 1 (0.5s)",
   "desc": "General notice toast",
   "source": "cc0",
@@ -6246,12 +6348,15 @@
    "/sfx/kenney/toast-k-2.ogg",
    "/sfx/el/toast-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Interface Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Interface Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/toast-el-1.mp3"
+  ]
  },
  {
   "id": "error",
   "area": "ui",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Interface Sounds) | M337: ElevenLabs take 1 (0.5s)",
   "desc": "Invalid action buzz",
   "source": "cc0",
@@ -6260,12 +6365,15 @@
    "/sfx/kenney/error-k-2.ogg",
    "/sfx/el/error-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Interface Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Interface Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/kenney/error-k-2.ogg"
+  ]
  },
  {
   "id": "menu-move",
   "area": "ui",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Interface Sounds, UI Audio) | M337: ElevenLabs take 1 (0.5s)",
   "desc": "Menu cursor moves",
   "source": "cc0",
@@ -6274,12 +6382,15 @@
    "/sfx/kenney/menu-move-k-2.ogg",
    "/sfx/el/menu-move-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Interface Sounds, UI Audio); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Interface Sounds, UI Audio); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/kenney/menu-move-k-2.ogg"
+  ]
  },
  {
   "id": "start-card-tap",
   "area": "ui",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Interface Sounds, UI Audio) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Tap to start",
   "source": "cc0",
@@ -6288,7 +6399,10 @@
    "/sfx/kenney/start-card-tap-k-2.ogg",
    "/sfx/el/start-card-tap-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Interface Sounds, UI Audio); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Interface Sounds, UI Audio); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/kenney/start-card-tap-k-2.ogg"
+  ]
  },
  {
   "id": "mp-friend-joined",
