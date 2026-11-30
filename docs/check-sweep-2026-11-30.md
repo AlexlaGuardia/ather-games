@@ -114,3 +114,19 @@ peer active = another lane is editing that subject right now.
 4. **m296-saved-clip-check**: a saved anim-editor clip does not play in game (Vulnyx, Drifthorn, companion: b_tail1 0.000 rad, saved 0.4). One run.
 5. **m258-guest-down-check**: with DPR fixed, part 1 passes. Part 2: a host blow never takes N to 0 (lowest hp 3), so no down / fold. One run after the fix.
 Also open: m251-director (M282 changed Part B's order: grimoire beat + Esc after the map), m166 (`__ather.calls` probe gone), m229 (Fennel rest), m281 (negative bag deltas).
+
+## (3) Leftovers (11-30 ~03:3x-04:4x UTC, world agent world-check-leftovers; check code only, no game code)
+| check | result | what changed |
+|---|---|---|
+| m148-backbone-check | STALE fixed; re-run pending at the wrap | fd8e08db phone leg opt-in (touch FIRE); dac385e7 the rhythm asserts read the LIVE Backbone row (m265Bake + withRhythm: 4-round burst, 0.07 / 0.6, cycle 0.81 s); they hard-wired M148's 3-round 0.09 / 0.45. First desktop run: 8 FAIL, every one the old numbers |
+| m151-hold-check | STALE fixed; re-run pending at the wrap | fd8e08db desktop only by default; 5f050152 every gun as the game fires it (M265 bake: repeater 0.35, lance 1.5, twins 0.54, Roar 8 pellets). First run's 8 FAIL measured exactly the baked numbers |
+| m245-damage-check | ported (fd8e08db `--view desk` default) | see run log (run1) |
+| m150-bench-sliders-check | ported (fd8e08db live leg fires with the mouse under pointer lock) | see run log (run1) |
+| gem-check | ported (fd8e08db step 9 = desktop 1280x800: held left button shows the bubble, overlaps no [data-hud]) | see run log (run1) |
+| m166-greg-blue-check | FIXED, PASS (edesk) | f948d19e: out dir defaults when argv[2] is a flag; the draw-call log reads the M283 gauge, else __ather.calls?, else n/a (never an assert). Glade calls 95 / 188 / 138 front / side / back |
+| prospect-check | STALE fixed, PASS (edesk) | dac385e7 + 76c20f23: no raw nodes left (M185 gems are the nodes, M281 s2 retired pure/ather); prospects a LOW gem (Dinloid/Aqual, worn spike one rung low = slow), tries up to 6 candidates through wildsAt until the page's crosshair finds one (the check's parse lacks the page's clearings/edits). PASS: w-7_-3:c0 water -> blankstone 1 + water_crystal 1 + dewl 2, node mined |
+| m251-director-check --part 1 | STALE fixed, PASS (edesk, 166 s) | 04f56876: Part 1 no longer waits for the grimoire arrow (M282 s2 moved it to script beat 23.2, after the fold). The late-Esc assert now measures the gap overlay-gone -> press: a close inside 700 ms = FAIL, later = load no-verdict + reopen (the guard is 1 s from the runner's end, cutscene.ts; unit-tested). This run the talk stayed open |
+| Wilds tp (11 scripts) | SWITCHED to wildsAt | f948d19e: m285s2-grass-wilds, m293s4-wilds-views, m293-ponds-views, m293s3-props-shot, m289-water-shots, ather-paths-shot (Wilds shots only), m272-shimmeroak/dawnwood/starwillow, m272-treenear-reading, m285-blade-grass. m286s4-shadow-check had no far tp (loads at waymark=greg), unchanged. 76c20f23: the helper named the anchor tile w0_0; the index calls it first-wilds (travel refused at Greg's waymark / Springs) |
+| m285s2-grass-wilds (owner, d3d12 1280) | 19 pass / 3 FAIL = budget reading | readings on M285's row (cbf64184). The 3 FAILs are the 400k Wilds tris budget with grass at Greg 428k / Springs 461k / dawnwood 411k: a real perf reading, not a check bug. Mask audits (pond, water, road, Scald) 0 wrong blades; Scald 0 blades |
+| other wildsAt switches | NOT RUN | time box: m293s4, m293-ponds, m293s3, m289, ather-paths, m272 x3, treenear, m285-blade-grass need an edesk run each |
+
