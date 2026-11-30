@@ -169,7 +169,40 @@ function prismspine(): G {
   return join(parts)
 }
 
-const MAKE: Readonly<Record<string, () => G>> = { pearlwood, mirebough, prismspine }
+// ── TIDEPALM (the Sunshore garden): a palm. A pale trunk ringed with brown bands that leans out and swings back in an S on flared
+//    orange-brown roots, then splits into two crowns of long drooping fan leaves, green at the heart, yellow along them, orange at the tips.
+const TP_PATH: V[] = [[0, -0.15, 0], [0.22, 0.55, 0.02], [0.5, 1.3, 0.04], [0.58, 1.95, 0.04], [0.4, 2.55, 0.02], [0.2, 3.05, 0], [0.38, 3.7, -0.02], [0.9, 4.2, -0.04]]
+const TP_CROWNS: { at: V; n: number; len: number }[] = [{ at: [0.95, 4.26, -0.04], n: 12, len: 1.85 }, { at: [-0.72, 3.5, 0.08], n: 11, len: 1.65 }]
+function tidepalm(): G {
+  const r = rng(19762), parts: G[] = []
+  // the trunk: the path resampled into bands, each a long pale stretch under a short brown collar that stands a touch proud
+  const along = (s: number): V => { const f = s * (TP_PATH.length - 1), i = Math.min(TP_PATH.length - 2, Math.floor(f)), u = f - i, a = TP_PATH[i], b = TP_PATH[i + 1]
+    return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u] }
+  const BANDS = 8, pts: V[] = [], rad: number[] = [], brown: boolean[] = [], R = (s: number) => 0.33 - 0.15 * s
+  for (let k = 0; k <= BANDS; k++) { const s = k / BANDS; pts.push(along(s)); rad.push(R(s)); if (k < BANDS) { const c = s + 0.8 / BANDS; pts.push(along(c)); rad.push(R(c) * 1.1); brown.push(false, true) } }
+  const SIDES = 7, BAND = col('#8a5a36'), PALE = col('#efe7d6'), SHADE = col('#c9bca4')
+  parts.push(paint(tube(pts, rad, SIDES), (_c, n, k) => brown[Math.floor(k / 2 / SIDES)] ? BAND.clone().multiplyScalar(0.85 + Math.max(0, n.dot(LIGHT)) * 0.3)
+    : SHADE.clone().lerp(PALE, Math.max(0, Math.min(1, 0.45 + n.dot(LIGHT) * 0.6))).multiplyScalar(0.96 + r() * 0.08)))
+  // the second crown's arm, off the trunk's last bend
+  const arm = TP_CROWNS[1].at
+  parts.push(tone(tube([along(0.66), [-0.2, 3.35, 0.06], arm], [0.17, 0.14, 0.12], 6), '#d9cdb6', r, 0.12))
+  parts.push(...roots(r, 6, 1.0, 0.18, 0.03, 0.2).map(g => paint(g, (_c, n) => col('#8a5532').lerp(col('#c9834e'), Math.max(0, Math.min(1, 0.5 + n.dot(LIGHT) * 0.5))).multiplyScalar(0.94 + r() * 0.12))))
+  // the leaves: long blades, flat across, rising a little from the crown then drooping to the tip; upper ones droop least
+  const HUE = ['#3c7a2c', '#6fa733', '#c3d342', '#eec04a', '#e98f34']
+  for (const C of TP_CROWNS) for (let k = 0; k < C.n + 2; k++) {
+    const up = k >= C.n, a = up ? k * 2.1 + 0.5 : k / C.n * Math.PI * 2 + r() * 0.35, L = C.len * (up ? 0.5 : 0.82 + r() * 0.3), droop = up ? -0.1 : 0.22 + r() * 0.4
+    const dx = Math.cos(a), dz = -Math.sin(a), o = (out: number, y: number): V => [C.at[0] + dx * out, C.at[1] + y, C.at[2] + dz * out]
+    const blade = up ? [o(0, 0), o(L * 0.35, L * 0.45), o(L * 0.65, L * 0.6)] : [o(0, 0), o(L * 0.45, L * 0.24), o(L * 0.92, L * (0.08 - droop))]
+    const tip = blade.pop()!, green = r() < 0.35
+    parts.push(paint(tube(blade, [0.07, 0.27], 4, tip, 1, 0.12), c => {
+      const d = Math.hypot(c.x - C.at[0], c.y - C.at[1], c.z - C.at[2]) / L
+      return ramp(green ? HUE.slice(0, 3) : HUE, d * 1.2).multiplyScalar(0.92 + r() * 0.14)
+    }))
+  }
+  return join(parts)
+}
+
+const MAKE: Readonly<Record<string, () => G>> = { pearlwood, mirebough, prismspine, tidepalm }
 export const DECOR_TREE_IDS = Object.keys(MAKE)
 const made = new Map<string, G>()
 /** one geometry per tree, built once and shared (never dispose it from a view) */

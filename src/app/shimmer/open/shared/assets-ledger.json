@@ -813,10 +813,10 @@
   "id": "tidepalm",
   "area": "world",
   "name": "Tidepalm",
-  "status": "needed",
+  "status": "review",
   "first30": false,
-  "row": null,
-  "note": "Model missing."
+  "row": "M272",
+  "note": "Model built (code, 632 tris, decor tree); placement waits on the Sunshore garden map."
  },
  {
   "id": "rootwalkers",
