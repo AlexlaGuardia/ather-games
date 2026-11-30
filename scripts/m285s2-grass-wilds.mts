@@ -82,11 +82,6 @@ try {
     const row = d.tiles.filter((t: any) => t.ty === ty && t.nodes.length); if (!row.length) return null
     const t = row.reduce((a: any, b: any) => (b.tx < a.tx ? b : a)), n = t.nodes.reduce((a: any, b: any) => (b.x < a.x ? b : a)); return { x: t.tx * 1000 + n.x, z: t.ty * 1000 + n.z } }, greg.z)
   console.log('  spots', JSON.stringify(sp))
-  const views: [string, Pt, number][] = [['greg', greg, Math.PI], ['springs', sp.springs, Math.PI], ['dawnwood', { x: 130, z: 1400 }, Math.PI], ['edge', sp.edge, -Math.PI / 2]]
-  const onR: Record<string, { calls: number; tris: number; fps: number; blades: number }> = {}
-  for (const [v, pt, yaw] of views) { if (!pt) { console.log(`  (no ${v} spot)`); continue } try { await go(on, pt.x, pt.z, yaw); onR[v] = await read(on, v, 'on') } catch (e) { ok(false, `${v}: ${String(e).slice(0, 160)}`) } }
-  ok(Object.values(onR).some(r => r.blades > 2000), `the ${who} sees blades in the Wilds (${Object.entries(onR).map(([k, r]) => `${k} ${r.blades}`).join(', ')})`)
-  if (hasGauge) for (const [v, r] of Object.entries(onR)) ok(r.tris < 400000, `${v}: tris under the 400k Wilds budget with grass (${r.tris})`)
   // mask asserts: stand at each spot, the blades laid round the keeper read against the world
   const audits: Record<string, any> = {}
   for (const k of ['pond', 'water', 'road', 'scald'] as const) {
@@ -102,6 +97,11 @@ try {
     await on.screenshot({ path: `${out}/mask-${k}-${VW}.jpg`, type: 'jpeg', quality: 80 })
   }
   ok(!!(sp.pond || sp.water) && !!sp.road && !!sp.scald, `found a pond/water + a road + a Scald square to test (${Object.keys(audits).join(',')})`)
+  const views: [string, Pt, number][] = [['greg', greg, Math.PI], ['springs', sp.springs, Math.PI], ['dawnwood', { x: 130, z: 1400 }, Math.PI], ['edge', sp.edge, -Math.PI / 2]]
+  const onR: Record<string, { calls: number; tris: number; fps: number; blades: number }> = {}
+  for (const [v, pt, yaw] of views) { if (!pt) { console.log(`  (no ${v} spot)`); continue } try { await go(on, pt.x, pt.z, yaw); onR[v] = await read(on, v, 'on') } catch (e) { ok(false, `${v}: ${String(e).slice(0, 160)}`) } }
+  ok(Object.values(onR).some(r => r.blades > 2000), `the ${who} sees blades in the Wilds (${Object.entries(onR).map(([k, r]) => `${k} ${r.blades}`).join(', ')})`)
+  if (hasGauge) for (const [v, r] of Object.entries(onR)) ok(r.tris < 400000, `${v}: tris under the 400k Wilds budget with grass (${r.tris})`)
   await on.close()
   // ── leg 2: ?grass=off, same views ──
   const off = await open('&grass=off')
