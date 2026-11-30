@@ -833,7 +833,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
   return (
     <div className="flex gap-1 p-1 h-screen min-h-[560px] text-white/85" data-testid="builder-layout">{/* M324: tool rail | the view | properties */}
       <div className="w-16 shrink-0 flex flex-col gap-1 overflow-y-auto" data-testid="tool-rail">
-        {toolList.map((b, i) => <button key={b} className={`${btn} ${brush === b ? on : off} disabled:opacity-35 !px-0.5 !py-1.5 flex flex-col items-center leading-tight`} disabled={!toolUsable(b, mk)} title={toolTitle(b, i, mk)} onClick={() => setBrush(b)} data-testid={`brush-${b}`}><span className="text-[10px] text-white/45">{i + 1}</span> <span className="text-[9px] break-all">{TOOL_KEY[b]}</span></button>)}
+        {toolList.map((b, i) => <button key={b} className={`${btn} ${brush === b ? on : off} disabled:opacity-35 !px-0.5 !py-1.5 flex flex-col items-center leading-tight`} disabled={!toolUsable(b, mk)} title={toolTitle(b, i, mk)} onClick={() => setBrush(b)} data-testid={`brush-${b}`}><span className="text-[10px] text-white/45">{i + 1}</span> <span className="text-[9px]">{b === 'settle' ? 'Settle' : TOOL_KEY[b]}</span></button>)}
       </div>
       <div className="relative flex-1 min-w-0 min-h-0" data-testid="builder-view">
       {view === 'fly' && !B && <div className="absolute inset-0 grid place-items-center rounded bg-black/40 text-xs font-mono text-white/40">loading…</div>}
