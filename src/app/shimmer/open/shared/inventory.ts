@@ -116,15 +116,16 @@ Object.assign(OPEN_ITEMS, PROSPECTING)
 OPEN_ITEMS[DEWL] = { name: 'Dewl', blurb: DEWL_FIRST, icon: '/open/icons/dewl.svg', stack: 99, kind: 'material' }
 // BUILDING PARTS (M37 slice 4, Alex 11-20: "planks and bricks that can be processed at a room"): refined at the Stonery from
 //    blankstone and a raw mana shard (ather/furniture.ts STONE_REFINE), spent by a house plan (ather/plot-bom.ts). Plain words.
-OPEN_ITEMS.stone_brick = { name: 'Stone Brick', blurb: 'A blankstone, cut square. Houses are laid from them.', icon: '', stack: 99, kind: 'material' }
+OPEN_ITEMS.stone_brick = { name: 'Stone Brick', blurb: 'A blankstone, cut square. Houses are laid from them.', icon: '/open/icons/stone-brick.svg', stack: 99, kind: 'material' }
 // BETA M134 s1: the Smithy's two metals. ★ M223 (RULED athernyx e3c310e, 11-27): MANA-GROWN Ather metals (glossary.md: "A
 // mana-grown metal, purple / gold"), mined from the seams the owner paints (ather/prospecting.ts METAL_KINDS); Spine/Valkara
 // retired, the Co. no longer sells them. Fitted as an edge / tip at the Smithy (ather/edges.ts). No group. Blurbs = PLACEHOLDERS for @lark.
 OPEN_ITEMS.venium = { name: 'Venium', blurb: 'A mana-grown metal, purple. The Smithy fits it as an edge.', icon: '/open/icons/venium.svg', stack: 99, kind: 'material' }
 OPEN_ITEMS.eurleen = { name: 'Eurleen', blurb: 'A mana-grown metal, gold. The Smithy fits it as an edge.', icon: '/open/icons/eurleen.svg', stack: 99, kind: 'material' }
-OPEN_ITEMS.crystal_pane = { name: 'Crystal Pane', blurb: 'A shard of crystal cut flat and clear, for a window.', icon: '', stack: 99, kind: 'material' }
-OPEN_ITEMS.stucco = { name: 'Stucco', blurb: 'Blankstone ground and mixed to a plaster. Walls are rendered with it, and it takes any colour.', icon: '', stack: 99, kind: 'material' }
+OPEN_ITEMS.crystal_pane = { name: 'Crystal Pane', blurb: 'A shard of crystal cut flat and clear, for a window.', icon: '/open/icons/crystal-pane.svg', stack: 99, kind: 'material' }
+OPEN_ITEMS.stucco = { name: 'Stucco', blurb: 'Blankstone ground and mixed to a plaster. Walls are rendered with it, and it takes any colour.', icon: '/open/icons/stucco.svg', stack: 99, kind: 'material' }
 ITEM_GROUP.stone_brick = 'prospecting'; ITEM_GROUP.crystal_pane = 'prospecting'; ITEM_GROUP.stucco = 'prospecting'
+// M185 s4: the three Stonery parts' bag icons, drawn by tools/art/stone_part_icons.py (were '': the refine tab showed a 'Sto' chip)
 // ── Rinning on the waking continent (continent/rinning-nyx.ts): canon's mortal rinn (world/rinn.md), bag rows made from
 //    the catch table so a name or a line lives in one place. Clickclaw is already a row (the Ather's): one row, two shores.
 //    Icons: tools/art/nyx_rinn_icons.py.

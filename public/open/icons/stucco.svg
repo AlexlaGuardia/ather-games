@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Stucco: blankstone ground and mixed to a plaster, a pale matte heap in a plain wooden tub. Code-drawn filler (tools/art/stone_part_icons.py). -->
+  <ellipse cx="16" cy="27.5" rx="10.5" ry="2.2" fill="#000" opacity=".25"/>
+  <path d="M6.4 16.4 L25.6 16.4 L23.8 25.4 Q16 27.4 8.2 25.4 Z" fill="#8a7a62" stroke="#3e342a" stroke-width=".8" stroke-linejoin="round"/><path d="M7.4 19.6 Q16 21 24.8 19.6 M8 22.6 Q16 24 24.2 22.6" stroke="#6e604c" stroke-width=".6" fill="none"/><ellipse cx="16" cy="16.4" rx="9.6" ry="2.6" fill="#6e604c" stroke="#3e342a" stroke-width=".8"/><path d="M7.4 16.6 Q9 11.4 13 11 Q15.6 8.6 18.6 10.4 Q22.6 10.6 24.6 16.4 Q16 18.4 7.4 16.6 Z" fill="#ece6d8" stroke="#8c8474" stroke-width=".7" stroke-linejoin="round"/><path d="M11 14.2 Q14 12.4 17 13.6 Q19.6 12.6 22 14.4" stroke="#cfc7b6" stroke-width=".7" fill="none" stroke-linecap="round"/><path d="M14.6 11.4 Q16.4 10.6 18 11.6" stroke="#ffffff" stroke-width=".6" fill="none" opacity=".8" stroke-linecap="round"/>
+</svg>
