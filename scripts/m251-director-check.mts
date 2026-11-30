@@ -206,26 +206,34 @@ try {
       const ls = await talk(k, [ANSWERS.more, ANSWERS.bye], () => null)
       ok(ls.join('|') === ['greg.b1.wilds.2', 'greg.b1.wilds.3', 'greg.b1.wilds.4'].map(L).join('|'), `1b: wilds.2-4 read in order (${ls.length})`)
       ok((await k.tut())?.greg?.wilds === true, '1b: greg.wilds set (sent to Bonn)')
-      await guide(k, '1b-03-grimoire-arrow', 'grimoire', 800)
+      // M282 s2 (d43aa1eb): the grimoire arrow beat moved to the garden opening (script beat 23.2, after Greg's fold): Bonn is next now
       await guide(k, '1b-07-bonn', 'bonn', 1500); reached = 'bonn'
       await p.close(); break p1
     }
-    // 1: Part B's order. Moglins?, Spirits?, then "Back soon" -> beat 3 the grimoire arrow
+    // 1: Part B's order. Moglins?, Spirits?, then "Back soon" -> beat 4 the Wilds ask (M282 s2 moved beat 3, the grimoire arrow, to the
+    //    garden opening: tutorial-script.ts n 23.1 / 23.2, after Greg's fold; part 1 ends at the tour, before it)
     const l2 = await talk(k, [cA, cB, ANSWERS.more, ANSWERS.bye], () => null)
     ok(l2.includes(L('greg.b1.spirits.6'))   /* 11-30 sweep: M282 s1+s2 (d43aa1eb) retired b1.spirits.3-5; .6 is the branch's last line */ && !(await k.opts()).length, `beat 2: Moglins? + Spirits? heard, talk closed (${l2.length} lines)`)
-    await guide(k, '03-grimoire-arrow', 'grimoire', 800); reached = 'grimoire'
-    await guide(k, '04-wilds-ask (talk away: ! on Greg)', 'wilds-ask', 1200)   // the arrow retires after 8 s
+    await guide(k, '04-wilds-ask (talk away: ! on Greg)', 'wilds-ask', 1200); reached = 'wilds-ask'
     await k.A('open', 'greg'); await poll(async () => (await k.opts()).length > 0, 10000)
     await talk(k, [cC, ANSWERS.more], () => null, 2)   // the hub -> The Wilds? -> wilds.1 -> "And then?"
     ok(await poll(() => p.evaluate(() => !!document.querySelector('[data-cutscene]')), 8000), 'beat 5: the map cutscene starts after wilds.1')
     await p.evaluate(() => { const w = window as any; w.__stages = []; setInterval(() => { const v = document.querySelector('[data-greg-map]')?.getAttribute('data-greg-map'); if (v && w.__stages[w.__stages.length - 1] !== v) w.__stages.push(v) }, 100) })   // the stages, as the page shows them (screenshots are too slow to sample a 15 s cutscene)
     await guide(k, '05-map-cutscene', 'map', 1200); reached = 'map'
     // M251 tidy: the keeper presses Esc ONCE right as the map runs out (a beat late to skip it): it must not close Greg's talk
+    await p.evaluate(() => { const w = window as any; w.__cutGoneAt = null; const mo = new MutationObserver(() => { if (!document.querySelector('[data-cutscene]') && w.__cutGoneAt === null) { w.__cutGoneAt = performance.now(); mo.disconnect() } }); mo.observe(document.body, { childList: true, subtree: true }) })
     const ranOut = await p.waitForFunction(() => !document.querySelector('[data-cutscene]'), { polling: 'raf', timeout: 25000 }).then(() => true, () => false)
     ok(ranOut, 'beat 5: the cutscene runs to its end by itself')
     // 350 ms on: past the overlay's own Esc listener (it lingers a frame after the overlay leaves the DOM and eats a raf-quick press)
-    if (ranOut) { await sleep(350); await p.keyboard.press('Escape'); await sleep(1200)
-      ok((await k.opts()).length > 0 && (await k.line()) === L('greg.b1.wilds.2'), `beat 5: Esc right as the map ends leaves Greg's talk open on wilds.2 ("${(await k.line()).slice(0, 40)}")`) }
+    // The guard is time-based (cutscene.ts CUTSCENE_RESUME_GUARD_MS = 1000 ms from the runner's end, unit-tested in cutscene.test.ts #6). On a
+    // frame-starved box the overlay leaves the DOM a frame or more after the runner ended, so '350 ms after the DOM' can land past the window
+    // and the Esc then rightly closes the talk (sweep 11-30). So: the press goes in at once (100 ms), the gap DOM-gone -> press is measured;
+    // closed with the press inside 700 ms = FAIL (the guard is broken), closed later = load (no verdict), and the talk is reopened to go on.
+    if (ranOut) { await sleep(100); const gap = await p.evaluate(() => performance.now() - ((window as any).__cutGoneAt ?? performance.now())); await p.keyboard.press('Escape'); await sleep(1200)
+      const open5 = (await k.opts()).length > 0 && (await k.line()) === L('greg.b1.wilds.2')
+      if (open5 || gap < 700) ok(open5, `beat 5: Esc right as the map ends (${gap.toFixed(0)} ms after the overlay left) leaves Greg's talk open on wilds.2 ("${(await k.line()).slice(0, 40)}")`)
+      else { console.log(`  load: the Esc went in ${gap.toFixed(0)} ms after the overlay left (past the 1 s guard on this box) and closed the talk: no verdict; reopening Greg`)
+        await k.A('open', 'greg'); await poll(async () => (await k.opts()).length > 0, 10000) } }
     { const st = await p.evaluate(() => (window as any).__stages) as string[]; ok(st.join(',') === 'clear,ripple,dark', `beat 5: the map's stages ran on the timer: ${st.join(' -> ')}`) }
     ok(await poll(async () => (await k.line()) === L('greg.b1.wilds.2'), 6000), `beat 5 -> 6: back in Greg's talk on wilds.2 ("${(await k.line()).slice(0, 40)}")`)
     await guide(k, '06-wilds-lines', 'wilds-lines', 600)
