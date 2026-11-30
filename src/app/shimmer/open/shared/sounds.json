@@ -708,7 +708,7 @@
  {
   "id": "step-sand",
   "area": "movement",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Impact Sounds) | M337: ElevenLabs take 1 (0.5s)",
   "desc": "Footstep on sand: soft grainy crunch",
   "source": "cc0",
@@ -724,7 +724,7 @@
  {
   "id": "step-snow",
   "area": "movement",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Impact Sounds) | M337: ElevenLabs take 1 (0.5s)",
   "desc": "Footstep on snow: dry squeak and pack",
   "source": "cc0",
@@ -740,7 +740,7 @@
  {
   "id": "step-water-shallow",
   "area": "movement",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (0.6s) | Sonniss GDC takes",
   "desc": "Wading footstep in shallow water: low splash",
   "source": "elevenlabs",
@@ -756,8 +756,8 @@
  {
   "id": "step-water-deep",
   "area": "movement",
-  "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
+  "status": "nay",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes.. sounds like a toilet lol",
   "desc": "Moving through deep water: swim stroke",
   "source": "elevenlabs",
   "bus": "sfx",
@@ -772,7 +772,7 @@
  {
   "id": "water-enter",
   "area": "movement",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1.3s) | Sonniss GDC takes",
   "desc": "Entering water: splash by body weight",
   "source": "elevenlabs",
@@ -788,7 +788,7 @@
  {
   "id": "water-exit",
   "area": "movement",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1.3s) | Sonniss GDC takes",
   "desc": "Leaving water: drip and shake",
   "source": "elevenlabs",
@@ -804,7 +804,7 @@
  {
   "id": "land-water",
   "area": "movement",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Landing in water: splash",
   "source": "elevenlabs",
@@ -820,7 +820,7 @@
  {
   "id": "land-hard",
   "area": "movement",
-  "status": "proposed",
+  "status": "nay",
   "note": "M337: Kenney CC0 takes (Impact Sounds) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Landing from a high fall: heavy thud",
   "source": "cc0",
@@ -852,7 +852,7 @@
  {
   "id": "sprint-step",
   "area": "movement",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (RPG Audio) | M337: ElevenLabs take 1 (0.6s)",
   "desc": "Footstep while sprinting: faster, harder than a walk step",
   "source": "cc0",
@@ -868,8 +868,8 @@
  {
   "id": "sprint-breath",
   "area": "movement",
-  "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
+  "status": "nay",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes.. too heavy if anything a short exhale would do",
   "desc": "Sprint breath: short breathy loop that ends when the sprint ends",
   "source": "elevenlabs",
   "bus": "sfx",
@@ -883,7 +883,7 @@
  {
   "id": "sprint-start",
   "area": "movement",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (RPG Audio) | M337: ElevenLabs take 1 (0.6s)",
   "desc": "Start of a sprint: quick cloth and foot dig-in",
   "source": "cc0",
@@ -899,8 +899,8 @@
  {
   "id": "slide-stop",
   "area": "movement",
-  "status": "proposed",
-  "note": "M337: Kenney CC0 takes (Impact Sounds, RPG Audio) | M337: ElevenLabs take 1 (0.6s)",
+  "status": "nay",
+  "note": "M337: Kenney CC0 takes (Impact Sounds, RPG Audio) | M337: ElevenLabs take 1 (0.6s).. theres a bad one mixed in here a xylopone or something",
   "desc": "Slide ends: scuff to a halt",
   "source": "cc0",
   "bus": "sfx",
@@ -915,7 +915,7 @@
  {
   "id": "stumble",
   "area": "movement",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Impact Sounds, RPG Audio) | M337: ElevenLabs take 1 (0.6s)",
   "desc": "Stumble or trip: scuff and grunt",
   "source": "cc0",
@@ -931,7 +931,7 @@
  {
   "id": "step-grass-sprint",
   "area": "movement",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Impact Sounds) | M337: ElevenLabs take 1 (0.6s)",
   "desc": "Sprint footstep on grass: faster, harder variant",
   "source": "cc0",
@@ -947,7 +947,7 @@
  {
   "id": "step-stone-sprint",
   "area": "movement",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Impact Sounds) | M337: ElevenLabs take 1 (0.6s)",
   "desc": "Sprint footstep on stone: faster, harder variant",
   "source": "cc0",
