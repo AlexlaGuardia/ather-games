@@ -33,6 +33,8 @@ try {
     p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
     await p.setViewport({ width: VW, height: Math.round(VW * 9 / 16) })
     await p.evaluateOnNewDocument('window.__name = (f) => f')
+    // three announces every Scene / renderer to window.__THREE_DEVTOOLS__ ('observe'): keep the scenes so --probe can walk the live one
+    await p.evaluateOnNewDocument(() => { const t = new EventTarget(); (window as any).__m308Scenes = []; t.addEventListener('observe', (e: any) => { if (e.detail?.isScene) (window as any).__m308Scenes.push(e.detail) }); (window as any).__THREE_DEVTOOLS__ = t })
     await p.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
     await p.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 120000 })
     await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg&grass=off${q}`, { waitUntil: 'load', timeout: 240000 })
@@ -61,6 +63,16 @@ try {
         console.log('    -- by tris (subtree) --'); [...b.bySubtree].sort((a: any, c: any) => c.tris - a.tris).slice(0, TOP).forEach((x: any) => console.log('     ', fmt(x)))
         console.log('    -- by tris (geometry) --'); [...b.byGeometry].sort((a: any, c: any) => c.tris - a.tris).slice(0, TOP).forEach((x: any) => console.log('     ', fmt(x)))
         writeFileSync(`${out}/breakdown-${name}-${(q || 'base').replace(/[^a-z0-9=]/gi, '_')}-${VW}.json`, JSON.stringify({ q, r, sh, b }, null, 1))
+      }
+      if (process.argv.includes('--probe')) {   // name the big meshes: who they are (parent chain, material, shader head, attributes)
+        const big = await p.evaluate(() => { const out: string[] = []; const sc = ((window as any).__m308Scenes ?? []).reduce((x: any, y: any) => (!x || y.children.length > x.children.length ? y : x), null)
+          const seen = new Set<any>(); const walk = (o: any, path: string[]) => { if (seen.has(o)) return; seen.add(o)
+            const g = o.geometry; if (o.isMesh && g && o.visible) { const n = g.index ? g.index.count : g.attributes.position.count; const t = Math.floor(n / 3) * (o.isInstancedMesh ? o.count : 1)
+              if (t > 5000) { const m = Array.isArray(o.material) ? o.material[0] : o.material
+                out.push(`${t} tris ${o.type} name=${o.name || '-'} mat=${m?.type}${m?.name ? ':' + m.name : ''} attrs=${Object.keys(g.attributes).join(',')} pos=(${o.getWorldPosition(new o.position.constructor()).toArray().map((v: number) => v.toFixed(0)).join(',')}) path=${path.slice(-4).join('>')} vs=${(m?.vertexShader ?? '').replace(/\s+/g, ' ').slice(0, 90)}`) } }
+            o.children?.forEach((c: any, i: number) => walk(c, [...path, `${i}${c.name ? ':' + c.name : ''}${c.type === 'Group' ? '' : ':' + c.type}`])) }
+          if (sc) walk(sc, []); return sc ? out : ['(no __r3fScene)'] })
+        big.forEach((l: string) => console.log('    BIG', l))
       }
       rows.push({ q, view: name, ...r })
       if (budget) ok(r.tris < budget, `[${q || 'base'}] ${name}: median tris under ${budget} (${r.tris})`)
