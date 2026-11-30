@@ -68,7 +68,11 @@ try {
   }
   async function talk(s: Settlement) {
     await p.mouse.click(200, 420); await sleep(600)
-    const probe = () => p.evaluate(() => { const g = (window as any).__ather; const n = g?.near?.(); return JSON.stringify({ near: n ? { kind: n.kind, s: n.s?.id } : null, panel: g?.panel?.() ?? null }) })
+    const probe = () => p.evaluate(() => { const w = window as any, g = w.__ather; const n = g?.near?.(), st = g?.state?.(); return JSON.stringify({ near: n ? { kind: n.kind, s: n.s?.id } : null, panel: g?.panel?.() ?? null,
+      aim: g?.aim?.() ?? null, at: st ? [+st.px.toFixed(2), +st.pz.toFixed(2), +st.yaw.toFixed(2)] : null, lock: !!document.pointerLockElement, look: w.__talkLook?.at ?? null, ft: w.__folkTalk ?? null, act: document.activeElement?.tagName }) })
+    if (process.argv.includes('--diag')) { for (let i = 0; i < 4; i++) { console.log(`  diag t${i * 2}: ${await probe()}`); await sleep(2000) }
+      await p.mouse.move(6, 6); await sleep(2500); console.log(`  diag after mouse.move: ${await probe()}`)
+      await p.keyboard.press('F2'); await sleep(2500); console.log(`  diag after F2: ${await probe()}`) }
     await poll(async () => (await p.evaluate(() => (window as any).__ather?.near?.()?.s?.id ?? null)) === s.id, 15000)   // the aim settles (swiftshader frames are slow)
     console.log(`  before E: ${await probe()}`)
     await p.keyboard.press('KeyE'); await p.mouse.move(5, 5)
