@@ -61,12 +61,12 @@ try {
   }
   /** stand 2.2 m in front of the stall's plank facing it (the walk-in from the camp's middle is what calls the idle bark) */
   async function standAt(s: Settlement) {
+    await p.mouse.click(200, 420); await sleep(600)   // pointer lock first (see below), before the walk-in that calls the idle bark
     await p.evaluate((x, z) => (window as any).__ather.tp(x, z), BURR_CAMP.x, BURR_CAMP.z + 30); await sleep(2500)   // well away: every stall re-arms
     await p.evaluate((x, z) => (window as any).__ather.tp(x, z), BURR_CAMP.x, BURR_CAMP.z); await sleep(2500)
     // the click takes pointer lock BEFORE the view is set: once locked (after T1), the mouse travelling to the click point is a
     // real mouse-look (11-30 world-epress: (5,5) -> (200,420) turned the view 0.43 rad off the stall, so E found no aim; the old
     // workaround's mouse.move(5,5) after E turned it back, which is why a SECOND E 'worked'). Nothing moves the mouse after this.
-    await p.mouse.click(200, 420); await sleep(600)
     const sp = stallSpot(s), fx = Math.sin(sp.yaw), fz = Math.cos(sp.yaw)
     await p.evaluate((x, z, y) => { const g = (window as any).__ather; g.tp(x, z, y); g.look(y, -Math.atan2(1.1, 2.2)) }, sp.x + fx * 2.2, sp.z + fz * 2.2, Math.atan2(fx, fz)); await sleep(1500)
   }
