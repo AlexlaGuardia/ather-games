@@ -86,6 +86,7 @@ if (placed) {
 
 // 2. overlap, half over the first room: refused with the overlap line, works unchanged
 built = (await openCard('rinnshop')) && (await click('[data-build-card="rinnshop"] [data-act="build"] button')); await sleep(1200)
+await p.evaluate((x, z) => (window as any).__build.to(x, z), OVER.x, OVER.z); await sleep(2500)   // centre on it: the first run's view stopped short (aim 0.98 m off)
 a = await aim(OVER); await shot('m97s2-2-aim-overlap')
 await p.mouse.click(a.x, a.y); await sleep(700)
 const said = await hudHas('That overlaps your Rinnshop')
