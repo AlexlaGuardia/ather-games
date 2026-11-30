@@ -20,7 +20,7 @@ import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), shots = flag('--shots', ''), FILE = flag('--file', ''), KEY = process.env.OWNER_KEY
 const CLASH = process.argv.includes('--clash'), SPIRIT = flag('--spirit', 'spirit:mana_shard')
-const MOVE = flag('--move', 'keeper:static-burst'), COUNT = Number(flag('--count', '40')), GAME = process.argv.includes('--game'), VW = Number(flag('--vw', '390')), LOOK = process.argv.includes('--look')
+const MOVE = flag('--move', 'keeper:static-burst'), COUNT = Number(flag('--count', '40')), GAME = process.argv.includes('--game'), VW = Number(flag('--vw', '1280'))   /* M305: desktop only (was 390) */, LOOK = process.argv.includes('--look')
 if (shots) mkdirSync(shots, { recursive: true })
 if (!KEY) { console.error('no OWNER_KEY'); process.exit(2) }
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
@@ -120,7 +120,12 @@ try {
     ok(b?.rate === 0.25 && adv > 0 && adv < wall * 0.5, `0.25x: the clock moved ${adv.toFixed(2)} s in ${wall.toFixed(2)} s of wall time`)
     // scrub: pins the FX clock, the same moment gives the same particles
     const scrubTo = async (u: number) => { await setInput('[data-knob="scrub"]', String(u)); await sleep(500); return mb() }
-    const s1 = await scrubTo(0.2), s2 = await scrubTo(0.9), s3 = await scrubTo(0.2)
+    // 11-30: the scrub moment comes from the move's OWN tuning (Alex retuned static-burst 11-30: life 0.15-0.3 s of a 1.5 s clip, so the
+    // old fixed u 0.2 = t 0.3 s found every particle dead, 0 / 0 / 0). Mid-life of its particles = a moment some are alive and some gone.
+    const tune = await P.evaluate(async (m: string) => (await (await fetch('/shimmer/save-moves', { cache: 'no-store' })).json()).moves?.[m] ?? null, MOVE) as { dur?: number; fx?: { life?: number[] } } | null
+    const life = tune?.fx?.life, dur = tune?.dur ?? 1.5, uMid = life?.length === 2 ? Math.min(0.5, Math.max(0.01, (life[0] + life[1]) / 2 / dur)) : 0.2
+    console.log(`   scrub moment u ${uMid.toFixed(3)} (life ${JSON.stringify(life)} of ${dur} s)`)
+    const s1 = await scrubTo(uMid), s2 = await scrubTo(0.9), s3 = await scrubTo(uMid)
     console.log('   scrub', JSON.stringify({ s1: [s1?.t, s1?.live], s2: [s2?.t, s2?.live], s3: [s3?.t, s3?.live] }))
     ok(!!s1 && Math.abs(s1.fxNow - (1000 + s1.t)) < 1e-6 && s1.rate === 0.25, `scrub pins the FX clock: __fxNow ${s1?.fxNow?.toFixed(3)} = 1000 + t ${s1?.t?.toFixed(3)}`)
     ok(!!s1 && !!s3 && Math.abs(s1.t - s3.t) < 1e-6 && s1.live === s3.live && s1.live !== s2?.live, `the same scrubbed moment = the same particles (${s1?.live} / ${s2?.live} / ${s3?.live})`)
