@@ -14,7 +14,8 @@ import { prunePlan } from './forestry'
 import { minePlan } from './prospecting'
 import { parseBook } from './grimoire-book'
 import { itemDef } from '../shared/inventory'
-import { SPICED, HEARTH_JOBS, ROAST, isDish } from './cooking'
+import { SPICED, HEARTH_JOBS, ROAST, GRILL, isDish } from './cooking'
+import { SHARD_SALT, SALT_PER_SHARD, SALT_PER_RECIPE, SHARD_SALT_RECIPE, SPICE_MIXES, seasoningsAt, recipeTake } from './infusions'   // M312
 import { ALL_JOBS } from './station-queue'
 import { SECOND_FORM_BAR, GATE_STAT } from '../../spirits/second-form-gate'
 import type { FormElement } from '../../spirits/second-form-gate'
@@ -55,8 +56,8 @@ ok(!minePlan('storm', lo).drops.some(d => d.id.startsWith('crop:')), 'other crys
 ok(prunePlan('dawnwood', () => 0.99).every(d => !d.id.startsWith('seed:')), 'a high roll: no herb (the odds are real)')
 
 // ── 3. M207: the four INFUSIONS, each at its station from its gem (Alex 11-26) ───────────────────────────────────────
-const want = { water: ['aqual_sauce', 'Aqual Sauce', 'crusher', ['shimmerscale_scales', 'water_crystal']]   /* M206: the Filet tab's scales */, earth: ['golden_tonic', 'Golden Glaze', 'still', ['crop:goldleaf', 'earth_crystal']],
-  storm: ['storm_broth', 'Storm Broth', 'nook', ['crop:stormgrass', 'storm_crystal']], mana: ['fuli_powder', 'Fuli Powder', 'crusher', ['violet_crystal']] } as const
+const want = { water: ['aqual_sauce', 'Aqual Sauce', 'crusher', ['shimmerscale_scales', 'water_crystal', 'shard_salt']]   /* M206: the Filet tab's scales */, earth: ['golden_tonic', 'Golden Glaze', 'still', ['crop:goldleaf', 'earth_crystal', 'shard_salt']],
+  storm: ['storm_broth', 'Storm Broth', 'nook', ['crop:stormgrass', 'storm_crystal', 'shard_salt']], mana: ['fuli_powder', 'Fuli Powder', 'crusher', ['violet_crystal', 'shard_salt']] } as const   // M312: every recipe ends in its Shard Salt
 for (const el of ELEMENTS) {
   const [id, name, at, ins] = want[el], r = INFUSION[el]
   ok(r.id === id && r.name === name && r.at === at, `${el}: ${name} at the ${at}`)
@@ -74,11 +75,11 @@ for (const [el, kind] of [['water', 'water'], ['earth', 'earth'], ['storm', 'sto
   ok(INFUSION[el].name.includes(GEM[kind]) || el === 'earth' || el === 'storm', `${el}: named after ${GEM[kind]} where Alex did`)
 }
 // what a make spends: exact ids, crops worst grade first, nothing when short
-ok(infusionTake('mana', { violet_crystal: 2 })?.map(s => `${s.id}x${s.n}`).join() === 'violet_crystalx1', 'Fuli Powder spends one Fuli')
+ok(infusionTake('mana', { violet_crystal: 2, shard_salt: 3 })?.map(s => `${s.id}x${s.n}`).join() === 'violet_crystalx1,shard_saltx1', 'Fuli Powder spends one Fuli + one Shard Salt')
 ok(infusionTake('mana', {}) === null, 'no Fuli: no powder')
 ok(infusionTake('water', { shimmerscale_scales: 1 }) === null && infusionTake('water', { water_crystal: 1 }) === null, 'Aqual Sauce needs both the scales and the Aqual')
-ok(infusionTake('earth', { 'crop:goldleaf:B': 1, 'crop:goldleaf:D': 1, earth_crystal: 1 })?.map(s => s.id).join() === 'crop:goldleaf:D,earth_crystal', 'Golden Glaze: the worst Goldleaf goes first')
-ok(infusionTake('storm', { 'crop:stormgrass:A': 1, storm_crystal: 1 })?.map(s => s.id).join() === 'crop:stormgrass:A,storm_crystal', 'Storm Broth: any grade of Stormgrass')
+ok(infusionTake('earth', { 'crop:goldleaf:B': 1, 'crop:goldleaf:D': 1, earth_crystal: 1, shard_salt: 1 })?.map(s => s.id).join() === 'crop:goldleaf:D,earth_crystal,shard_salt', 'Golden Glaze: the worst Goldleaf goes first')
+ok(infusionTake('storm', { 'crop:stormgrass:A': 1, storm_crystal: 1, shard_salt: 1 })?.map(s => s.id).join() === 'crop:stormgrass:A,storm_crystal,shard_salt', 'Storm Broth: any grade of Stormgrass')
 ok(infusionTake('storm', { 'crop:stormgrass:A': 1 }) === null, 'Storm Broth with no Rhyloid: nothing')
 
 // ── 3b. the hearth cooks infusion + Shimmerscale -> that element's meal; a meal is not the keeper's dish ─────────────
@@ -89,7 +90,7 @@ for (const el of ELEMENTS) {
   ok(elementOfMeal(mealId(el)) === el, `${el}: a meal knows its element`)
   if (el === 'water') { ok(!SPICED.some(x => x.out.id === mealId(el)), 'water: no meal job (the grill took it)'); continue }
   const j = SPICED.find(x => x.out.id === mealId(el))
-  ok(!!j && j.in.some(c => c.id === INFUSION[el].id) && j.in.some(c => c.id === 'shimmerscale') && j.in.length === 2, `${el}: the hearth cooks ${INFUSION[el].name} + Shimmerscale -> meal`)
+  ok(!!j && j.in.some(c => c.id === INFUSION[el].id) && j.in.some(c => c.id === 'shimmerscale') && j.in.some(c => c.id === SHARD_SALT) && j.in.length === 3, `${el}: the hearth cooks ${INFUSION[el].name} + Shimmerscale + Shard Salt -> meal`)
   ok(HEARTH_JOBS.includes(j!) && ALL_JOBS.some(x => x.id === j!.id), `${el}: the meal job is on the hearth and in the station queue`)
   ok(!isDish(mealId(el)), `${el}: a meal is fed, never eaten by the keeper`)
   ok(elementOfMeal(mealId(el)) === el, `${el}: a meal knows its element`)
@@ -210,8 +211,34 @@ ok(!/Infusion'|Pour /.test(src), 'no brewed-Infusion words left in the cooking f
   const have = Object.fromEntries((['violet', 'storm', 'earth', 'water'] as const).map(k => [GEM[k], countOf(back, CRYSTAL_ITEM[k])]))
   ok(have.Fuli === 4 && have.Rhyloid === 3 && have.Dinloid === 2 && have.Aqual === 5, `an old save's crystals load as the gems, counts kept (${JSON.stringify(have)})`)
   const bag = Object.fromEntries(back.slots.filter(Boolean).map(x => [x!.id, x!.n]))
-  ok(infusionTake('mana', bag) !== null && infusionTake('water', { ...bag, shimmerscale_scales: 1 }) !== null, 'the loaded gems brew Fuli Powder and Aqual Sauce')
+  ok(infusionTake('mana', { ...bag, shard_salt: 1 }) !== null && infusionTake('water', { ...bag, shimmerscale_scales: 1, shard_salt: 1 }) !== null, 'the loaded gems brew Fuli Powder and Aqual Sauce (with their salt)')
   ok(!back.slots.some(x => x && /Violet|Crystal$/.test(itemDef(x.id).name) && x.id !== 'ather_crystal'), 'no stack in the loaded bag reads a retired crystal name')
+}
+
+// ── M312 SHARD SALT (canon glossary + CANON_GAPS 'Condiment families', Alex 11-30): ground Raw Mana Shards, no element, and
+//    EVERY recipe takes it. Ground at the Crusher Table (Jin's placement: canon names no station).
+{
+  const gloss = readFileSync('/root/athernyx/CANON/glossary.md', 'utf8')
+  ok(/\*\*Shard Salt\*\*.*Raw Mana Shards.*no element.*every recipe/i.test(gloss), 'canon: the glossary names Shard Salt (ground Raw Mana Shards, no element, every recipe)')
+  ok(SHARD_SALT === 'shard_salt' && SHARD_SALT_RECIPE.id === SHARD_SALT && SHARD_SALT_RECIPE.name === 'Shard Salt', 'salt: save id shard_salt, canon name Shard Salt')
+  ok(SHARD_SALT_RECIPE.at === 'crusher' && seasoningsAt('crusher').includes(SHARD_SALT_RECIPE) && !seasoningsAt('still').length && !seasoningsAt('nook').length, 'salt: ground at the Crusher Table only')
+  ok(SHARD_SALT_RECIPE.in.length === 1 && SHARD_SALT_RECIPE.in[0].id === 'raw_mana_shard' && (SHARD_SALT_RECIPE.makes ?? 1) === SALT_PER_SHARD && SALT_PER_SHARD >= 1, 'salt: one Raw Mana Shard grinds into SALT_PER_SHARD salt')
+  ok(recipeTake(SHARD_SALT_RECIPE, { raw_mana_shard: 1 })?.map(s => `${s.id}x${s.n}`).join() === 'raw_mana_shardx1' && recipeTake(SHARD_SALT_RECIPE, {}) === null, 'salt: the grind spends one shard, refused with none')
+  ok(def2(SHARD_SALT).name === 'Shard Salt' && def2(SHARD_SALT).blurb.length > 0, 'salt: a bag item with a (placeholder) line')
+  // EVERY kitchen recipe lists it: the four infusions, the spice mixes, every hearth job (roast, grill, element meal)
+  const every: { id: string; in: readonly { id: string; n: number }[] }[] = [...ELEMENTS.map(el => INFUSION[el]), ...SPICE_MIXES, ...HEARTH_JOBS]
+  ok(every.length === 4 + SPICE_MIXES.length + ROAST.length + GRILL.length + SPICED.length && every.length >= 20, `salt: ${every.length} kitchen recipes counted`)
+  for (const r of every) ok(r.in.filter(c => c.id === SHARD_SALT).length === 1 && r.in.find(c => c.id === SHARD_SALT)!.n === SALT_PER_RECIPE, `salt: ${r.id} lists ${SALT_PER_RECIPE} Shard Salt`)
+  for (const r of every) ok(r.in[0].id !== SHARD_SALT, `salt: ${r.id} keeps its main ingredient first (the stockpile reads in[0])`)
+  // a recipe WITHOUT salt is refused: every infusion + spice mix, each with all else in hand
+  for (const r of [...ELEMENTS.map(el => INFUSION[el]), ...SPICE_MIXES]) {
+    const all: Record<string, number> = {}
+    for (const c of r.in) all[c.id.startsWith('crop:') ? `${c.id}:D` : c.id] = c.n
+    const noSalt = { ...all }; delete noSalt[SHARD_SALT]
+    ok(recipeTake(r, all) !== null && recipeTake(r, noSalt) === null, `salt: ${r.name} makes with salt, refused without`)
+  }
+  // the grind itself is the one recipe that takes no salt (it makes it), so a newcomer can always start
+  ok(!SHARD_SALT_RECIPE.in.some(c => c.id === SHARD_SALT), 'salt: the grind needs no salt')
 }
 if (fails.length) { console.error(`FAIL ${fails.length}:\n  ` + fails.join('\n  ')); process.exit(1) }
 console.log(`infusions.test ${pass} ok`)

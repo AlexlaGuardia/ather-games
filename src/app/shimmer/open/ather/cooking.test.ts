@@ -3,6 +3,7 @@
 // Shimmerscale is the one rinn that roasts (Glowfin / Moonkoi are spirit food, never a roast row), the Smokehouse sells
 // only the three farmed kinds, by the bundle, and nothing roasts a follower species.
 import { DISHES, MEATS, ROAST, SMOKEHOUSE_STOCK, isDish } from './cooking'
+import { advance, type Station } from './station-queue'   // M312
 import { ROOMS, roomAccepts, freshWorks, craftAt, type Works, type Room } from './rooms'
 import { buyBundle } from '../business/smokehouse'
 import { FRONT_SHOPS } from '../business/doors'
@@ -21,7 +22,8 @@ ok(SMOKEHOUSE_STOCK.every(b => b.id in MEATS && b.n > 1), 'stock: a Smokehouse l
 ok(FRONT_SHOPS.smokehouse?.name === 'The Smokehouse', 'doors: no Smokehouse storefront')
 // every roast job is 1 in → 1 dish out, every dish is made by a job. M234 s2 (meaning changed): a roast no longer HEALS the
 // keeper, it gives a spirit BOND (spirit-dishes.test.ts holds the feeding); the ladder is kept on bond.
-ok(ROAST.every(j => j.in.length === 1 && j.in[0].n === 1 && j.out.n === 1 && isDish(j.out.id)), 'roast: a job is not 1 → 1 dish')
+// M312 (meaning changed): every recipe takes a Shard Salt too, so a roast is 1 food + 1 salt → 1 dish
+ok(ROAST.every(j => j.in.length === 2 && j.in[0].n === 1 && j.in[1].id === 'shard_salt' && j.in[1].n === 1 && j.out.n === 1 && isDish(j.out.id)), 'roast: a job is not 1 food + 1 Shard Salt → 1 dish')
 ok(Object.keys(DISHES).every(id => ROAST.some(j => j.out.id === id)), 'roast: a dish nothing makes')
 ok(Object.keys(DISHES).every(id => DISHES[id].bond > 0 && DISHES[id].bond < 10 && !('heal' in DISHES[id])), 'bond: a roast gives no bond, too much, or still heals')
 const bondOfRoast = (id: string) => DISHES[id].bond
@@ -35,8 +37,17 @@ ok(roomAccepts('cooking', 'shimmerscale') && roomAccepts('cooking', 'tuskroot_cu
 const room: Room = { id: 'cooking-1', kind: 'cooking', x: 0, z: 0, q: 0, placedAt: 0, doneAt: 0, store: [{ id: 'drifthorn_cut', n: 2 }] }
 const W: Works = { ...freshWorks(), rooms: [room] }
 const j = ROAST.find(x => x.out.id === 'roast_drifthorn')!
-const m = craftAt(W, room.id, give(newInv(12), 'drifthorn_cut', 1).inv, j)!
-ok(!!m && countOf(m.inv, 'roast_drifthorn') === 1 && countOf(m.inv, 'drifthorn_cut') === 1 && m.works.rooms[0].store![0].n === 1, 'hearth: did not roast from the store first')
+const m = craftAt(W, room.id, give(give(newInv(12), 'drifthorn_cut', 1).inv, 'shard_salt', 1).inv, j)!
+ok(!!m && countOf(m.inv, 'roast_drifthorn') === 1 && countOf(m.inv, 'drifthorn_cut') === 1 && countOf(m.inv, 'shard_salt') === 0 && m.works.rooms[0].store![0].n === 1, 'hearth: did not roast from the store first (the salt from the bag)')
+// M312: no Shard Salt anywhere = the hearth refuses (an old bag with the food but no salt)
+ok(!craftAt(W, room.id, give(newInv(12), 'drifthorn_cut', 1).inv, j), 'hearth: roasted with no Shard Salt')
+ok(roomAccepts('cooking', 'shard_salt'), 'room: the cooking store does not keep Shard Salt')
+// M312: an old save's run already in progress (its inputs were taken before salt existed) still finishes and pays its dish
+{
+  const st: Station = { store: [], out: [], work: { cur: 0, last: 0, run: { job: j.id, t: 0, f: true }, focus: { job: j.id, left: 1, of: 1 } } }
+  const r = advance(st, 60_000, 1, ROAST)
+  ok(r.made.some(x => x.id === 'roast_drifthorn' && x.n >= 1) && !r.station.work?.run, 'old save: a roast mid-run (no salt taken) finishes')
+}
 ok(craftAt({ ...W, rooms: [{ ...room, store: [] }] }, room.id, newInv(12), j) === null, 'hearth: roasted from nothing')
 // the Smokehouse
 const rich = { ...NEW_LEDGER, marks: 10_000 }, b = SMOKEHOUSE_STOCK.find(x => x.id === 'tuskroot_cut')!

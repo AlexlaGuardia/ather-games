@@ -41,7 +41,7 @@ ok(SPIRIT_DISH_IDS.every(isSpiritDish) && new Set(SPIRIT_DISH_IDS).size === SPIR
 
 // ── 3. the first dish: Grilled Rinn + Aqual Sauce (Water), its spicy variant (Firewort), the Moonberry one ─────────────
 const gr = GRILLED.grilled_rinn
-ok(gr.in.some(c => c.id === 'shimmerscale') && gr.in.some(c => c.id === INFUSION.water.id) && gr.in.length === 2, 'Grilled Rinn = a Shimmerscale + Aqual Sauce')
+ok(gr.in.some(c => c.id === 'shimmerscale') && gr.in.some(c => c.id === INFUSION.water.id) && gr.in.some(c => c.id === 'shard_salt') && gr.in.length === 3, 'Grilled Rinn = a Shimmerscale + Aqual Sauce (+ M312 its Shard Salt)')
 ok(gr.steep.length === MEALS_FOR_FORM && gr.steep.every(e => e === 'water'), 'one Grilled Rinn fills her Water (MEALS_FOR_FORM Water slots)')
 const spicy = GRILLED.grilled_rinn_spicy
 ok(spicy.in.some(c => c.id === FIERY_SPICE) && spicy.steep.filter(e => e === 'water').length === gr.steep.length && spicy.steep.filter(e => e === 'mana').length === 1, 'spicy: same Water + a touch of Mana')
@@ -62,7 +62,7 @@ ok(!prunePlan('goldwood', () => 0.99).some(d => d.id.includes('firewort')), 'not
 const fiery = SPICE_MIXES.find(m => m.id === FIERY_SPICE)!
 ok(!!fiery && fiery.at === 'crusher' && spiceMixesAt('crusher').includes(fiery), 'the spice mix is made at the Crusher Table')
 ok(fiery.in.some(c => c.id === INFUSION.mana.id) && fiery.in.some(c => c.id === 'crop:firewort'), 'Fuli Powder + Firewort')
-ok(recipeTake(fiery, { fuli_powder: 1, 'crop:firewort:B': 1 })?.map(s => s.id).join() === 'fuli_powder,crop:firewort:B', 'any grade of Firewort')
+ok(recipeTake(fiery, { fuli_powder: 1, 'crop:firewort:B': 1, shard_salt: 1 })?.map(s => s.id).join() === 'fuli_powder,crop:firewort:B,shard_salt', 'any grade of Firewort (+ M312 Shard Salt)')
 ok(recipeTake(fiery, { fuli_powder: 1 }) === null && recipeTake(fiery, { 'crop:firewort:D': 1 }) === null, 'needs both')
 
 // ── 5. feeding: steep + bond, the daily cap, the bar still sets at 10 ──────────────────────────────────────────────

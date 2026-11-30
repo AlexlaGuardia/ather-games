@@ -24,7 +24,8 @@ const t = tick(V, W, T0 + 2 * H)
 ok(!Object.keys(t.made).length && count(t.works, 'k', 'shimmerscale') === 60, 'village tick still eats a cooking store (double ticker)')
 ok(stockJobs('cooking') === HEARTH_JOBS && stockJobs('alchemy') === BREW, 'cooking / alchemy are not stockpile rooms')
 // the stockpile with a fair cook, 1 h: 60 stocked keeps the 30 reserve; 30 surplus roasts into the OUTPUT at 8 s a roast / speed 1
-const st0 = { store: sc(60), out: undefined as undefined, work: { cur: 0, last: T0 } }
+// M312: every roast takes a Shard Salt, so the store holds 60 of it beside the scales
+const st0 = { store: [...sc(60), { id: 'shard_salt', n: 60 }], out: undefined as undefined, work: { cur: 0, last: T0 } }
 const a = advance(st0, T0 + H, moglinSpeed(0), stockJobs('cooking'))
 const outN = (a.station.out ?? []).reduce((n, x) => n + (x.id === 'roast_rinn' ? x.n : 0), 0)
 ok(outN === OUT_CAP && count({ ...W, rooms: [room('k', 'cooking', a.station.store)] }, 'k', 'shimmerscale') === RESERVE, 'cook stockpile: reserve kept / 30 roasted')

@@ -43,7 +43,7 @@ try {
     const slots: unknown[] = Array(32).fill(null)
     // slot 0 = the old roast (held); the rest in the bag
     const put: [number, string, number][] = [[0, 'roast_rinn', 2], [1, 'waymark', 12], [8, 'roast_tuskroot', 1], [9, 'shimmerscale', 3], [10, 'aqual_sauce', 3],
-      [11, 'fuli_powder', 1], [12, 'crop:firewort:D', 1], [13, 'moonberry', 1], [14, 'seed:firewort:D', 1]]
+      [11, 'fuli_powder', 1], [12, 'crop:firewort:D', 1], [13, 'moonberry', 1], [14, 'seed:firewort:D', 1], [20, 'shard_salt', 10]]
     for (const [k, id, n] of put) slots[k] = { id, n }
     localStorage.setItem('open.inv.v1', JSON.stringify({ v: 1, slots, gifts: ['bait1'] }))
     localStorage.setItem('open.works.v1', JSON.stringify({ v: 1, rooms: [], chests: [], pieces: [crusher] }))   // the seed runs on the first game load: B's crusher rides it

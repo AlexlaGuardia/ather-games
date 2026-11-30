@@ -27,7 +27,7 @@ try {
   await p.evaluateOnNewDocument((room: unknown) => {
     if (sessionStorage.getItem('m261d')) return; sessionStorage.setItem('m261d', '1')
     localStorage.setItem('ather:shimmer:birthRune', 'star')
-    const slots: unknown[] = Array(32).fill(null); slots[9] = { id: 'shimmerscale', n: 2 }; slots[10] = { id: 'aqual_sauce', n: 2 }
+    const slots: unknown[] = Array(32).fill(null); slots[9] = { id: 'shimmerscale', n: 2 }; slots[10] = { id: 'aqual_sauce', n: 2 }; slots[20] = { id: 'shard_salt', n: 10 }   // M312: every recipe takes a Shard Salt
     localStorage.setItem('open.inv.v1', JSON.stringify({ v: 1, slots, gifts: ['bait1'] }))
     localStorage.setItem('open.works.v1', JSON.stringify({ v: 1, rooms: [room], chests: [], pieces: [] }))
   }, ROOM)

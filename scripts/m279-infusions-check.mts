@@ -7,6 +7,9 @@
 //  1. each station's infusion rows read the GEM names (Aqual / Fuli / Dinloid / Rhyloid) for the old ids, never 'Crystal';
 //  2. every infusion is makeable and Make gives +1 of it (Fuli Powder, Aqual Sauce, Golden Glaze, Storm Broth);
 //  3. all four *_crystal stacks spent; 4. 0 page errors.
+// M312 SHARD SALT (canon glossary, Alex 11-30): the bag also holds 2 Raw Mana Shards and NO salt. Before grinding, every infusion
+//  row is refused (data-can 0: no Shard Salt); the Crusher grinds each shard into Shard Salt (+2 a grind); then every infusion
+//  above spends one salt (6. salt rows, 7. salt spent 4 of 4).
 //   OWNER_KEY=... npx tsx scripts/m279-infusions-check.mts [--url https://ather.games] [--out dir]
 import puppeteer from 'puppeteer-core'
 import { existsSync, mkdirSync, readFileSync } from 'fs'
@@ -36,7 +39,7 @@ try {
     if (sessionStorage.getItem('m279')) return; sessionStorage.setItem('m279', '1')
     localStorage.setItem('ather:shimmer:birthRune', 'star')
     const slots: unknown[] = Array(32).fill(null)
-    const put: [string, number][] = [['waymark', 12], ['shimmerscale_scales', 1], ['water_crystal', 1], ['violet_crystal', 1], ['earth_crystal', 1], ['storm_crystal', 1], ['crop:goldleaf:B', 1], ['crop:stormgrass:C', 1]]
+    const put: [string, number][] = [['waymark', 12], ['shimmerscale_scales', 1], ['water_crystal', 1], ['violet_crystal', 1], ['earth_crystal', 1], ['storm_crystal', 1], ['crop:goldleaf:B', 1], ['crop:stormgrass:C', 1], ['raw_mana_shard', 2]]
     put.forEach(([id, n], k) => { slots[k] = { id, n } })
     localStorage.setItem('open.inv.v1', JSON.stringify({ v: 1, slots, gifts: ['bait1'] }))
     localStorage.setItem('open.works.v1', JSON.stringify({ v: 1, rooms: [], chests: [], pieces: piece }))
@@ -53,18 +56,33 @@ try {
     await aimAt(p, st.piece.x, st.piece.z, 0.5); await p.keyboard.press('e'); await sleep(1200)
     const rows = await p.evaluate(() => [...document.querySelectorAll('[data-panel="alchemy"] [data-infusion]')].map(e => ({ k: e.getAttribute('data-infusion'), can: e.getAttribute('data-can'), t: (e as HTMLElement).innerText.replace(/\s+/g, ' ') })))
     await shot(`a-${st.at}`)
+    if (st.at === 'crusher') {
+      // M312: no salt yet = every infusion row refused; grind both shards into Shard Salt at the Crusher
+      ok(st.els.every(el => rows.find(x => x.k === el)?.can === '0'), `6 the crusher: with no Shard Salt every infusion is refused (${rows.map(r => `${r.k}:${r.can}`).join(' ')})`)
+      const salt = rows.find(x => x.k === 'shard_salt')
+      ok(!!salt && salt.can === '1' && /Raw Mana Shard/.test(salt.t), `6 the crusher grinds Shard Salt from a Raw Mana Shard (${salt?.t})`)
+      for (let g = 0; g < 2; g++) {
+        const before = await bag()
+        await click('[data-infusion="shard_salt"] [data-act="infusion-make"] button'); await sleep(800)
+        const after = await bag()
+        ok((after.shard_salt ?? 0) === (before.shard_salt ?? 0) + 2 && (after.raw_mana_shard ?? 0) === (before.raw_mana_shard ?? 0) - 1, `6 grind ${g + 1}: 1 shard -> +2 Shard Salt (${before.shard_salt ?? 0} -> ${after.shard_salt ?? 0}, shards ${after.raw_mana_shard ?? 0})`)
+      }
+      await shot('a-crusher-salted')
+      rows.splice(0, rows.length, ...await p.evaluate(() => [...document.querySelectorAll('[data-panel="alchemy"] [data-infusion]')].map(e => ({ k: e.getAttribute('data-infusion'), can: e.getAttribute('data-can'), t: (e as HTMLElement).innerText.replace(/\s+/g, ' ') }))))
+    }
     for (const el of st.els) {
       const r = rows.find(x => x.k === el)
       ok(!!r && r.t.includes(GEM[el]) && !/crystal/i.test(r.t), `1 the ${st.at}: ${NAME[el]} row reads the gem ${GEM[el]} (${r?.t})`)
-      ok(r?.can === '1', `2 the ${st.at}: ${NAME[el]} makeable from the old-id gem`)
+      ok(r?.can === '1' && /Shard Salt/.test(r?.t ?? ''), `2 the ${st.at}: ${NAME[el]} makeable from the old-id gem, and lists its Shard Salt`)
       const before = await bag()
       await click(`[data-infusion="${el}"] [data-act="infusion-make"] button`); await sleep(800)
       const after = await bag()
-      ok((after[NAME[el]] ?? 0) === (before[NAME[el]] ?? 0) + 1, `2 the ${st.at}: Make ${NAME[el]} -> +1 (${before[NAME[el]] ?? 0} -> ${after[NAME[el]] ?? 0})`)
+      ok((after[NAME[el]] ?? 0) === (before[NAME[el]] ?? 0) + 1 && (after.shard_salt ?? 0) === (before.shard_salt ?? 0) - 1, `2 the ${st.at}: Make ${NAME[el]} -> +1, -1 Shard Salt (${before[NAME[el]] ?? 0} -> ${after[NAME[el]] ?? 0}, salt ${before.shard_salt ?? 0} -> ${after.shard_salt ?? 0})`)
     }
     await p.keyboard.press('Escape'); await sleep(500)
   }
   const a = await bag()
+  ok(!a.shard_salt && !a.raw_mana_shard, `7 the 4 salt from 2 shards all spent by the 4 infusions (salt ${a.shard_salt ?? 0}, shards ${a.raw_mana_shard ?? 0})`)
   ok(!a.water_crystal && !a.violet_crystal && !a.earth_crystal && !a.storm_crystal, `3 all four gems spent (${JSON.stringify({ w: a.water_crystal, v: a.violet_crystal, e: a.earth_crystal, s: a.storm_crystal })})`)
   // M309 (Magii #20441): the four infusion names read in the BAG, not only at the stations (Fuli Powder, Storm Broth, Golden Glaze, Aqual Sauce)
   await p.keyboard.press('i'); await sleep(1200)

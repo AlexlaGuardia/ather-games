@@ -33,7 +33,7 @@ await p.evaluateOnNewDocument((room: Room) => {
   localStorage.setItem('ather:shimmer:birthRune', 'star')
   localStorage.setItem('ather:trade:trial-ledger', JSON.stringify({ marks: 20_000, scale: 2, deeds: 0, active: null, owned: { core: 0, trim: 0, rune: 0 } }))
   const slots: unknown[] = Array(32).fill(null)
-  slots[0] = { id: 'repeater', n: 1 }; slots[1] = { id: 'waymark', n: 12 }; slots[2] = { id: 'bait', n: 10 }; slots[8] = { id: 'shimmerscale', n: 2 }
+  slots[0] = { id: 'repeater', n: 1 }; slots[1] = { id: 'waymark', n: 12 }; slots[2] = { id: 'bait', n: 10 }; slots[8] = { id: 'shimmerscale', n: 2 }; slots[20] = { id: 'shard_salt', n: 10 }   // M312: every recipe takes a Shard Salt
   localStorage.setItem('open.inv.v1', JSON.stringify({ v: 1, slots, gifts: ['bait1'] }))
   localStorage.setItem('open.works.v1', JSON.stringify({ v: 1, rooms: [room], chests: [], pieces: [] }))
 }, ROOM)

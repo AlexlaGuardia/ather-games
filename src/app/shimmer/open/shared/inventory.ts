@@ -15,7 +15,7 @@ import { keeperKey } from '@/lib/keeper-local'
 import { FURNITURE, KEEPSTONES } from '../ather/furniture'
 import { SEED_IDS, SEED_NAME, SEED_BLURB, seedIcon } from '../ather/seed-items'
 import { MEATS, DISHES, FILLETS, SCALES, SCALES_DEF, STAPLES, GRILLED, MOONBERRY, SUNFRUIT, STONEMELON } from '../ather/cooking'
-import { ELEMENTS, INFUSION, LEGACY_SPICE, mealId, MEAL_UI, SPICE_MIXES } from '../ather/infusions'   // M204 + M207; M234 s2 spice mixes
+import { ELEMENTS, INFUSION, LEGACY_SPICE, mealId, MEAL_UI, SPICE_MIXES, SHARD_SALT, gemOf } from '../ather/infusions'   // M204 + M207; M234 s2 spice mixes
 import { renameRetired } from '../ather/farming'   // M204 s3: retired crops
 import { POTIONS } from '../ather/alchemy'
 import { DEWL, DEWL_FIRST } from '../ather/dewl'
@@ -170,7 +170,7 @@ for (const id of ['roast_shimmerscale_fillet', 'roast_ribboneel_fillet', 'roast_
 const EL_WORD = { mana: 'Mana', storm: 'Storm', earth: 'Earth', water: 'Water' } as const
 for (const el of ELEMENTS) {
   // M207: the infusion (a meal ingredient made at an alchemy station); its icon borrows its gem's until its own is drawn
-  const inf = INFUSION[el], gem = inf.in[inf.in.length - 1].id, at = ALC_STATIONS[inf.at].name
+  const inf = INFUSION[el], gem = gemOf(el), at = ALC_STATIONS[inf.at].name
   OPEN_ITEMS[inf.id] = { name: inf.name, blurb: MEAL_UI.infusionBlurb(EL_WORD[el], at), icon: `/open/icons/${gem.replace(/_/g, '-')}.svg`, stack: 99, kind: 'material' }; ITEM_GROUP[inf.id] = 'cooking'
   OPEN_ITEMS[mealId(el)] = { name: MEAL_UI.mealName(EL_WORD[el]), blurb: MEAL_UI.mealBlurb(EL_WORD[el]), icon: `/open/icons/meal-${el}.svg`, stack: 20, kind: 'material' }; ITEM_GROUP[mealId(el)] = 'cooking'
 }
@@ -180,6 +180,9 @@ for (const el of ELEMENTS) {
 OPEN_ITEMS[INFUSION.water.id].blurb = `Made at the ${ALC_STATIONS[INFUSION.water.at].name}. Grill it with a Shimmerscale at the hearth: Grilled Rinn with Aqual Sauce.`
 for (const [id, d] of Object.entries(GRILLED)) { OPEN_ITEMS[id] = { name: d.name, blurb: d.blurb, icon: '/open/icons/meal-water.svg', stack: 20, kind: 'material' }; ITEM_GROUP[id] = 'cooking' }
 for (const m of SPICE_MIXES) { OPEN_ITEMS[m.id] = { name: m.name, blurb: `Made at the ${ALC_STATIONS[m.at].name}. Grill it into a Grilled Rinn with Aqual Sauce at the hearth for the spicy kick.`, icon: '/open/icons/violet-crystal.svg', stack: 99, kind: 'material' }; ITEM_GROUP[m.id] = 'cooking' }
+// M312 SHARD SALT (canon glossary, Alex 11-30): ground Raw Mana Shards, no element, in every kitchen recipe. Icon borrows the
+//    shard's until drawn; the blurb is a neutral PLACEHOLDER, owed to @lark.
+OPEN_ITEMS[SHARD_SALT] = { name: 'Shard Salt', blurb: 'Ground from a Raw Mana Shard at the Crusher Table. Every recipe takes some.', icon: '/open/icons/raw-mana-shard.svg', stack: 99, kind: 'material' }; ITEM_GROUP[SHARD_SALT] = 'cooking'
 OPEN_ITEMS[MOONBERRY] = { name: 'Moonberry', blurb: 'A cool blue berry. Grilled into a dish, it gives a spirit a little more bond.', icon: '/open/icons/moonberry.svg', stack: 99, kind: 'material' }; ITEM_GROUP[MOONBERRY] = 'cooking'
 // M261 (cuisine.md › THE WILDS FRUIT ROSTER): the other two Wilds fruits (canon names + looks: Sunfruit "a warm golden fruit that
 //    glows faintly", Stonemelon "a dense melon with a tough rind"). Code-drawn placeholder icons; blurbs = placeholders for @lark.

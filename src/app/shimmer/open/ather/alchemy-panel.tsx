@@ -14,7 +14,7 @@ import { loadRuns, saveRuns, startRun, collectRun, runFrac, runLeft, type Runs }
 import { extraBottles } from './alchemist-boon'
 import { perkBonus } from '../shared/companion'   // M273 s2: Sporebloom, the Alchemy Mana'mal's passive
 import { alcCrafted } from './workroom-idlers'   // M273 s3
-import { INFUSION, MEAL_UI, infusionsAt, recipeTake, slotHave, spiceMixesAt, type InfusionRecipe } from './infusions'   // M207: the stations make the four infusions; M234 s2: + the spice mixes
+import { INFUSION, MEAL_UI, infusionsAt, recipeTake, seasoningsAt, slotHave, spiceMixesAt, type InfusionRecipe } from './infusions'   // M207: the stations make the four infusions; M234 s2: + the spice mixes
 
 export const haveOf = (inv: Inv): Have => {
   const h: Record<string, number> = {}
@@ -124,7 +124,7 @@ export function AlchemyPanel({ pid, station, onClose, footer, boon }: { pid: str
             )
           })}
         </div>
-        {(infusionsAt(station).length > 0 || spiceMixesAt(station).length > 0) && <InfusionList station={station} have={have} />}
+        {(infusionsAt(station).length > 0 || spiceMixesAt(station).length > 0 || seasoningsAt(station).length > 0) && <InfusionList station={station} have={have} />}
     </>
   const tail = <>
         <div style={{ fontSize: 11.5, color: H.inkSoft }}>Higher-grade crops make a stronger potion. The best you carry goes in first.</div>
@@ -147,13 +147,14 @@ export function AlchemyPanel({ pid, station, onClose, footer, boon }: { pid: str
  *  first (an infusion carries no grade). The infusion cooks into its element's meal at the hearth. */
 function InfusionList({ station, have }: { station: AlcStation; have: Have }) {
   // M234 s2: the station's recipes = its infusions + its spice mixes (Fiery Fuli Powder at the Crusher Table)
-  const recipes: { key: string; rec: InfusionRecipe }[] = [...infusionsAt(station).map(el => ({ key: el as string, rec: INFUSION[el] })), ...spiceMixesAt(station).map(m => ({ key: m.id, rec: m }))]
+  // M312: Shard Salt (ground from a Raw Mana Shard at the Crusher Table) lists first: every recipe after it takes one
+  const recipes: { key: string; rec: InfusionRecipe }[] = [...seasoningsAt(station).map(r => ({ key: r.id, rec: r })), ...infusionsAt(station).map(el => ({ key: el as string, rec: INFUSION[el] })), ...spiceMixesAt(station).map(m => ({ key: m.id, rec: m }))]
   const make = (rec: InfusionRecipe) => {
     let bag: Inv | null = getInv()
     const spend = bag && recipeTake(rec, haveOf(bag))
     if (!bag || !spend) return
     for (const s of spend) { bag = take(bag, s.id, s.n); if (!bag) return }
-    const g = give(bag, rec.id, 1)
+    const g = give(bag, rec.id, rec.makes ?? 1)
     if (g.left) { hudSay('Your bag is full. Make room and come back for it.', 'info', 4); return }
     setInv(g.inv); hudSay(`${itemDef(rec.id).name}. Next: the hearth.`, 'item', 4)
   }

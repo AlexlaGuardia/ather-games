@@ -87,7 +87,7 @@ export const POTION_DEFS: Record<string, PotionDef> = {
   // it is the same element poured harder. The other three get their potent form when their
   // additive exists; the map below is Partial so nothing pretends they do.
   potent_earth_infusion: {
-    id: 'potent_earth_infusion', name: 'Potent Golden Glaze', tier: 3,
+    id: 'potent_earth_infusion', name: 'Shelfsmoke Glaze', tier: 3,
     minAlchemyLevel: 14, manaCost: 30, xpGrant: 80, resultCount: 1,
     recipe: [{ itemId: 'earth_crystal', count: 1 }, { itemId: 'goldleaf', count: 2 }, { itemId: 'amber_sap', count: 1 }, { itemId: 'shelf_slices', count: 2 }],
   },

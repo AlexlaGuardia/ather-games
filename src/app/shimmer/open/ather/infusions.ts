@@ -61,13 +61,28 @@ export function rollHerb(el: FormElement | undefined, rand: () => number, herb?:
 /** the alchemy-set station that makes it (alchemy-set.ts AlcStation; 'nook' = the Cauldron Nook, the set's cauldron) */
 export type InfusionStation = 'crusher' | 'still' | 'nook'
 /** one infusion: its bag id, name, station and what it takes (`crop:<crop>` = that crop at any grade, worst first) */
-export interface InfusionRecipe { id: string; name: string; at: InfusionStation; in: readonly { id: string; n: number }[] }
+export interface InfusionRecipe { id: string; name: string; at: InfusionStation; in: readonly { id: string; n: number }[]; /** how many one Make gives (default 1) */ makes?: number }
+// ★ BETA M312 SHARD SALT (canon glossary + CANON_GAPS 'Condiment families', Alex 11-30, Magii #20454): ground Raw Mana Shards,
+//   the kitchen's salt, NO element, and EVERY recipe takes it as an ingredient (amounts = Jin's). Ground at the CRUSHER TABLE:
+//   canon names no station for it; the Crusher is the set's grinder ("items -> fine powders", alchemy-set.ts), Jin's placement.
+//   Jin's amounts: 1 shard grinds into SALT_PER_SHARD salt; every kitchen recipe (the infusions, the spice mix, every hearth job
+//   in cooking.ts) takes SALT_PER_RECIPE. A recipe without it is refused like any short ingredient (recipeTake). The alchemy
+//   potions are not kitchen recipes and stay unsalted. Old saves: nothing to migrate (a new id; old bags simply hold none).
+export const SHARD_SALT = 'shard_salt'
+export const SALT_PER_SHARD = 2
+export const SALT_PER_RECIPE = 1
+const SALT = { id: SHARD_SALT, n: SALT_PER_RECIPE } as const
+/** the grind itself (the one kitchen recipe that does not take salt: it makes it). Its item line is owed to @lark. */
+export const SHARD_SALT_RECIPE: InfusionRecipe = { id: SHARD_SALT, name: 'Shard Salt', at: 'crusher', in: [{ id: 'raw_mana_shard', n: 1 }], makes: SALT_PER_SHARD }
+export const seasoningsAt = (at: string): InfusionRecipe[] => (SHARD_SALT_RECIPE.at === at ? [SHARD_SALT_RECIPE] : [])
 export const INFUSION: Readonly<Record<FormElement, InfusionRecipe>> = {
-  water: { id: 'aqual_sauce', name: 'Aqual Sauce', at: 'crusher', in: [{ id: 'shimmerscale_scales', n: 1 }, { id: 'water_crystal', n: 1 }] },   // M206: the scales off the Filet tab (cooking.ts SCALES)
-  earth: { id: 'golden_tonic', name: 'Golden Glaze', at: 'still', in: [{ id: 'crop:goldleaf', n: 1 }, { id: 'earth_crystal', n: 1 }] },
-  storm: { id: 'storm_broth', name: 'Storm Broth', at: 'nook', in: [{ id: 'crop:stormgrass', n: 1 }, { id: 'storm_crystal', n: 1 }] },
-  mana: { id: 'fuli_powder', name: 'Fuli Powder', at: 'crusher', in: [{ id: 'violet_crystal', n: 1 }] },
+  water: { id: 'aqual_sauce', name: 'Aqual Sauce', at: 'crusher', in: [{ id: 'shimmerscale_scales', n: 1 }, { id: 'water_crystal', n: 1 }, SALT] },   // M206: the scales off the Filet tab (cooking.ts SCALES)
+  earth: { id: 'golden_tonic', name: 'Golden Glaze', at: 'still', in: [{ id: 'crop:goldleaf', n: 1 }, { id: 'earth_crystal', n: 1 }, SALT] },
+  storm: { id: 'storm_broth', name: 'Storm Broth', at: 'nook', in: [{ id: 'crop:stormgrass', n: 1 }, { id: 'storm_crystal', n: 1 }, SALT] },
+  mana: { id: 'fuli_powder', name: 'Fuli Powder', at: 'crusher', in: [{ id: 'violet_crystal', n: 1 }, SALT] },
 }
+/** an infusion's GEM (its element crystal: the icon borrows it) */
+export const gemOf = (el: FormElement) => INFUSION[el].in.find(s => s.id.endsWith('_crystal'))!.id
 export const infusionId = (el: FormElement) => INFUSION[el].id
 export const elementOfInfusion = (id: string): FormElement | null => ELEMENTS.find(el => INFUSION[el].id === id) ?? null
 /** the infusions a station makes, in ELEMENTS order */
@@ -75,7 +90,7 @@ export const infusionsAt = (at: string): FormElement[] => ELEMENTS.filter(el => 
 /** M234 s2: the SPICE MIXES, made at a station like an infusion but carrying no element of their own: canon's spicy variant,
  *  "Fuli Powder crushed with Firewort at the Crusher Table for the fiery kick". The product's name is a PLACEHOLDER (@lark). */
 export const SPICE_MIXES: readonly InfusionRecipe[] = [
-  { id: 'fiery_fuli_powder', name: 'Fiery Fuli Powder', at: 'crusher', in: [{ id: 'fuli_powder', n: 1 }, { id: 'crop:firewort', n: 1 }] },
+  { id: 'fiery_fuli_powder', name: 'Fiery Fuli Powder', at: 'crusher', in: [{ id: 'fuli_powder', n: 1 }, { id: 'crop:firewort', n: 1 }, SALT] },
 ]
 export const spiceMixesAt = (at: string): InfusionRecipe[] => SPICE_MIXES.filter(m => m.at === at)
 /** The exact bag ids an infusion would spend from `have` (crops worst grade first), or null if something is short. */

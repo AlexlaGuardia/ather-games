@@ -9,6 +9,7 @@
 //
 // The infusions are canon's ONLY road to an evolved form, so a broken join here costs ten of the
 // forty ruled second forms per element, with nothing on screen to say so.
+import { readFileSync } from 'node:fs'   // M309 Shelfsmoke canon read
 import { POTION_DEFS, INFUSION_BREWS, POTENT_INFUSION_BREWS, POTENT_POINTS, elementForInfusion, infusionPointsOf, canBrew, brewPotion, applyInfusion } from './alchemy'
 import { ELEMENT_HERBS } from './farming'
 import { ITEMS } from '../sprites/items'
@@ -258,7 +259,8 @@ console.log('\npotent infusions')
 // ── M309 (Magii #20441): SAME ITEMS, RENAMED. The save ids never moved, so an OLD save holding the
 // legacy ids shows the canon names, in the bag (ITEMS) and at the station (POTION_DEFS) alike.
 {
-  const NEW: Record<string, string> = { mana_infusion: 'Fuli Powder', storm_infusion: 'Storm Broth', earth_infusion: 'Golden Glaze', water_infusion: 'Aqual Sauce', potent_earth_infusion: 'Potent Golden Glaze' }
+  const NEW: Record<string, string> = { mana_infusion: 'Fuli Powder', storm_infusion: 'Storm Broth', earth_infusion: 'Golden Glaze', water_infusion: 'Aqual Sauce', potent_earth_infusion: 'Shelfsmoke Glaze' }
+  check('M309 (Magii #20465) the potent earth brew reads Shelfsmoke Glaze, as the canon gap approved', /\*\*Shelfsmoke Glaze\*\*[^\n]*APPROVED/.test(readFileSync('/root/athernyx/CANON/CANON_GAPS.md', 'utf8')) && POTION_DEFS.potent_earth_infusion?.name === 'Shelfsmoke Glaze')
   for (const [id, name] of Object.entries(NEW)) {
     check(`M309 ${id} stays the save id and reads "${name}" at the station`, POTION_DEFS[id]?.name === name, String(POTION_DEFS[id]?.name))
     if (id !== 'potent_earth_infusion') check(`M309 ${id} reads "${name}" in the bag`, ITEMS.find(i => i.id === id)?.name === name)

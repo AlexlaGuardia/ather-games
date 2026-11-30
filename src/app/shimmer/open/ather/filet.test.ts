@@ -24,7 +24,7 @@ ok(outs.every(id => roomAccepts('cooking', id)), 'the cooking room store takes e
 
 // 2. each fillet roasts at the hearth into a dish (M234 s2: a spirit dish that gives bond, no longer a keeper heal)
 for (const f of Object.keys(FILLETS)) {
-  const j = ROAST.find(x => x.in.length === 1 && x.in[0].id === f)
+  const j = ROAST.find(x => x.in.length === 2 && x.in[0].id === f && x.in[1].id === 'shard_salt')   // M312: + its Shard Salt
   ok(!!j && isDish(j.out.id) && DISHES[j.out.id].bond > 0 && HEARTH_JOBS.includes(j), `${f}: roasts at the hearth into a dish (${j?.out.id})`)
   ok(!!j && !!itemDef(j.out.id).icon, `${f}: its roast has an icon`)
 }
@@ -52,7 +52,7 @@ ok(countOf(full, 'shimmerscale') === 1, 'full bag: the catch is still there')
 
 // 5. the scales are what the Crusher grinds: Aqual Sauce = scales + an Aqual; a whole Shimmerscale no longer does it
 ok(INFUSION.water.at === 'crusher' && INFUSION.water.in.some(s => s.id === SCALES) && INFUSION.water.in.some(s => s.id === 'water_crystal'), 'Aqual Sauce = Shimmerscale scales + Aqual at the Crusher')
-ok(!!infusionTake('water', { [SCALES]: 1, water_crystal: 1 }) && infusionTake('water', { shimmerscale: 1, water_crystal: 1 }) === null, 'the scales, not the whole rinn, go into the sauce')
+ok(!!infusionTake('water', { [SCALES]: 1, water_crystal: 1, shard_salt: 1 }) && infusionTake('water', { shimmerscale: 1, water_crystal: 1, shard_salt: 1 }) === null, 'the scales, not the whole rinn, go into the sauce')
 
 console.log(`filet: ${pass} pass, ${fail} fail`)
 if (fail) process.exit(1)

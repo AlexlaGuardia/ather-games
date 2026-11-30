@@ -45,7 +45,7 @@ try {
     if (sessionStorage.getItem('m261')) return; sessionStorage.setItem('m261', '1')
     localStorage.setItem('ather:shimmer:birthRune', 'star')
     const slots: unknown[] = Array(32).fill(null)
-    const put: [number, string, number][] = [[1, 'waymark', 12], [9, 'shimmerscale', 2], [10, 'aqual_sauce', 2], [11, 'roast_tuskroot', 1]]
+    const put: [number, string, number][] = [[1, 'waymark', 12], [9, 'shimmerscale', 2], [10, 'aqual_sauce', 2], [11, 'roast_tuskroot', 1], [20, 'shard_salt', 10]]
     if (bc) put.push([12, 'sunfruit', 2], [13, 'moonberry', 2], [14, 'stonemelon', 1])
     for (const [k, id, n] of put) slots[k] = { id, n }
     localStorage.setItem('open.inv.v1', JSON.stringify({ v: 1, slots, gifts: ['bait1'] }))

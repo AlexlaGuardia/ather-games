@@ -125,7 +125,7 @@ finally {
 if (cookPage) {
   const { kp } = cookPage
   try {
-    const COOK: Room = { id: 'm205-cook', kind: 'cooking', x: -100, z: 112, q: 0, placedAt: 1, doneAt: 2, store: [] }
+    const COOK: Room = { id: 'm205-cook', kind: 'cooking', x: -100, z: 112, q: 0, placedAt: 1, doneAt: 2, store: [{ id: 'shard_salt', n: 5 }] }   // M312: every roast takes a Shard Salt
     await kp.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {})
     await kp.goto(`${url}/api/owner`, { waitUntil: 'load', timeout: 60000 })
     await kp.evaluate((room: unknown) => localStorage.setItem('open.works.v1', JSON.stringify({ v: 1, rooms: [room], chests: [], pieces: [] })), COOK)

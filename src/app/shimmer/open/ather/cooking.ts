@@ -64,13 +64,17 @@ export const FRUITS: readonly string[] = [SUNFRUIT, MOONBERRY, STONEMELON, GREEN
 export const isFruit = (id: string | null | undefined): id is string => !!id && FRUITS.includes(id)
 /** a fruit's bond in a dish, on top of the dish's own (one dial for all four, = Moonberry's) */
 export const FRUIT_DISH_BOND = MOONBERRY_BOND
+/** ★ M312 SHARD SALT (canon glossary, Alex 11-30): every recipe takes it. Spelled out so this data file stays import-free
+ *  (infusions.ts SHARD_SALT + SALT_PER_RECIPE; infusions.test checks they agree). It goes LAST in a job's inputs: the stockpile
+ *  panel reads in[0] as the job's main ingredient. */
+const SALT = { id: 'shard_salt', n: 1 } as const
 const GRILL_BASE = [{ id: 'shimmerscale', n: 1 }, { id: 'aqual_sauce', n: 1 }]
 /** M261: Grilled Rinn with a fruit (placeholder names composed of canon names, for @lark, like the Moonberry one) */
-const fruitGrill = (id: string, name: string): GrillDef => ({ name: `Grilled Rinn with ${name}`, blurb: `Grilled Rinn with Aqual Sauce and ${name}. Water, and a little more bond. ${FEED}`, in: [...GRILL_BASE, { id, n: 1 }], steep: ['water', 'water', 'water'], bond: 4 + FRUIT_DISH_BOND })
+const fruitGrill = (id: string, name: string): GrillDef => ({ name: `Grilled Rinn with ${name}`, blurb: `Grilled Rinn with Aqual Sauce and ${name}. Water, and a little more bond. ${FEED}`, in: [...GRILL_BASE, { id, n: 1 }, SALT], steep: ['water', 'water', 'water'], bond: 4 + FRUIT_DISH_BOND })
 export const GRILLED: Readonly<Record<string, GrillDef>> = {
-  grilled_rinn: { name: 'Grilled Rinn with Aqual Sauce', blurb: `A Shimmerscale grilled with Aqual Sauce. Water for a spirit. ${FEED}`, in: GRILL_BASE, steep: ['water', 'water', 'water'], bond: 4 },
-  grilled_rinn_spicy: { name: 'Spicy Grilled Rinn', blurb: `Grilled Rinn with Aqual Sauce and a Firewort kick: Water, and a touch of Mana. ${FEED}`, in: [...GRILL_BASE, { id: FIERY_SPICE, n: 1 }], steep: ['water', 'water', 'water', 'mana'], bond: 4 },
-  grilled_rinn_moonberry: { name: 'Grilled Rinn with Moonberry', blurb: `Grilled Rinn with Aqual Sauce and Moonberry. Water, and a little more bond. ${FEED}`, in: [...GRILL_BASE, { id: MOONBERRY, n: 1 }], steep: ['water', 'water', 'water'], bond: 4 + MOONBERRY_BOND },
+  grilled_rinn: { name: 'Grilled Rinn with Aqual Sauce', blurb: `A Shimmerscale grilled with Aqual Sauce. Water for a spirit. ${FEED}`, in: [...GRILL_BASE, SALT], steep: ['water', 'water', 'water'], bond: 4 },
+  grilled_rinn_spicy: { name: 'Spicy Grilled Rinn', blurb: `Grilled Rinn with Aqual Sauce and a Firewort kick: Water, and a touch of Mana. ${FEED}`, in: [...GRILL_BASE, { id: FIERY_SPICE, n: 1 }, SALT], steep: ['water', 'water', 'water', 'mana'], bond: 4 },
+  grilled_rinn_moonberry: { name: 'Grilled Rinn with Moonberry', blurb: `Grilled Rinn with Aqual Sauce and Moonberry. Water, and a little more bond. ${FEED}`, in: [...GRILL_BASE, { id: MOONBERRY, n: 1 }, SALT], steep: ['water', 'water', 'water'], bond: 4 + MOONBERRY_BOND },
   grilled_rinn_sunfruit: fruitGrill(SUNFRUIT, 'Sunfruit'),
   grilled_rinn_stonemelon: fruitGrill(STONEMELON, 'Stonemelon'),
   grilled_rinn_greenscale: fruitGrill(GREENSCALE_FRUIT, 'Greenscale'),
@@ -101,7 +105,7 @@ export const isDish = (id: string | null | undefined): id is string => !!id && i
 
 /** The hearth's jobs: one in, one out, roasted. Shimmerscale is the only WHOLE rinn that roasts (canon: the tier-1 food rinn);
  *  M206: the Filet tab's fillets roast too. */
-const roast = (id: string, from: string): Job => ({ id: `roast-${id}`, label: 'Roast', in: [{ id: from, n: 1 }], out: { id, n: 1 } })
+const roast = (id: string, from: string): Job => ({ id: `roast-${id}`, label: 'Roast', in: [{ id: from, n: 1 }, SALT], out: { id, n: 1 } })
 export const ROAST: readonly Job[] = [
   roast('roast_rinn', 'shimmerscale'),
   roast('roast_eggs', 'hearthwing_eggs'),
@@ -118,7 +122,7 @@ export const ROAST: readonly Job[] = [
  *  infusion's element to her bar for good. Not eaten by the keeper (not a DISH). Ids spelled out here so this data file stays
  *  import-free (infusions.ts INFUSION / mealId make the same strings; infusions.test checks they agree). */
 const INFUSED: Readonly<Record<string, string>> = { mana: 'fuli_powder', storm: 'storm_broth', earth: 'golden_tonic', water: 'aqual_sauce' }
-const spiced = (el: string): Job => ({ id: `cook-${el}_meal`, label: 'Cook', in: [{ id: INFUSED[el], n: 1 }, { id: 'shimmerscale', n: 1 }], out: { id: `${el}_meal`, n: 1 } })
+const spiced = (el: string): Job => ({ id: `cook-${el}_meal`, label: 'Cook', in: [{ id: INFUSED[el], n: 1 }, { id: 'shimmerscale', n: 1 }, SALT], out: { id: `${el}_meal`, n: 1 } })
 // M234 s2: the Water meal's hearth job is gone: its inputs (Aqual Sauce + a Shimmerscale) now grill into Grilled Rinn, the first
 // dish (three Water, not one). A water_meal already in a bag still feeds (infusions.ts elementOfMeal).
 export const SPICED: readonly Job[] = ['mana', 'storm', 'earth'].map(spiced)
