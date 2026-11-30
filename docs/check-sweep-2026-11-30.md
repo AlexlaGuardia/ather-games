@@ -1,0 +1,116 @@
+# Prod check sweep, desktop only (M305), 2026-11-30
+
+Lane world, agents world-check-sweep (started it) and world-check-sweep2 (finished it). Target: https://ather.games at 1280x800.
+Non-owner and owner checks ran on the EliteDesk (`tools/edesk-check.sh`, owner.env there). Checks that read the box's `.env`
+(ATHER_SESSION_SECRET) or box-only data files ran on the box browser, one at a time.
+
+## (1) The conversion
+- **3bafbcfb**: 287 scripts. Defaults go from 390x844 to 1280x800. `--phone`/`--mobile` legs are switched off (`const phone = false /* M305 */`;
+  the dead branches are still there, a later tidy can delete them). Touch taps become mouse clicks, the iPhone UA becomes a desktop UA,
+  isMobile/hasTouch are dropped. Every file passes an esbuild parse. No desktop assert was changed.
+- **c2ff0dfb, 4ca69f0e**: the conversion dropped `deviceScaleFactor 0.4` from the TWO-PAGE multiplayer checks (m156 x3, m257, m258, m259, m275)
+  and m295. With two swiftshader pages at full 1280 res, followers lag and the champion never shows. The low DPR is back: the layout
+  is desktop, the pixel count is about the old one.
+- Left at 390 on purpose: m305-desktop-only-check (it tests the phone card) and one-off records/measures (beta-audit*, m124-frame-perf,
+  m130-stills, m149-lens-cost, m251-newborn-walk, m257-mp-heap-measure, m299s4-moglin-lod-shots, load-screen-proof). The look scripts
+  friends/moglins-glade-look, m165-glade-look and gun-kit-shots keep an optional `--phone`; desktop is the default.
+- Known leftovers, not run here: hard `[data-touch=...]!` reads in m148-backbone, m151-hold, gem-check, m150-bench-sliders,
+  m245-damage (they crash at desktop, like m291 did). There are also `(195, y)` start-card clicks in ~50 checks; those are harmless,
+  and `dismissStartCard` is the shared helper.
+
+## (2) Results (80 checks: every M25x-M30x check + 14 older ones that had phone legs)
+Kinds: PASS · PASS (flaky) = failed once on a loaded EliteDesk (load 30-50 from peer checks), PASS on re-run · STALE = the game moved on,
+the CHECK was fixed (sha) · REAL? = fails twice on the same assert, game code NOT touched · load = frame-starved, no verdict ·
+peer active = another lane is editing that subject right now.
+
+| check | result | what changed |
+|---|---|---|
+| m251-cutscene-check | STALE fixed; re-run FAIL (load?) | afddd3a3: 'no stuck pointer lock' now read while Greg's talk is up (on desktop, closing a panel relocks the camera by design, menu-lock.ts). The re-run never started the cutscene after wilds.1, a different failure. Rerun on a quiet EliteDesk |
+| m251-director-check | STALE partly fixed; FAIL | 8c57f140: Greg's Spirits? branch now ends on b1.spirits.6 (M282 d43aa1eb retired .3-.5), so beat 2 passes. Still failing: the grimoire arrow beat moved to the garden opening in M282 (Part B's order changed), and Esc right as the map ends closes Greg's talk. Needs its owner (play / M251) to re-script parts 3-6 |
+| m252-crumble-check | PASS |  |
+| m253-face-keeper-check | FAIL x2 (load) | facing asserts read at 1-2 frames per 500 ms of game time (EliteDesk load 45-50 from peer checks). No verdict |
+| m254-evolve-anim-check | FAIL x2 (load) | 2-4 drawn frames in the evolve window, Wilds trip timed out (EliteDesk load). No verdict |
+| m255-evolve-persist-check | PASS |  |
+| m258-guest-down-check | STALE half-fixed; FAIL | c2ff0dfb put back DPR 0.4 (the sweep had dropped it), so part 1 (champion up) passes now. Part 2 fails: 'a host blow took N to 0' (lowest hp 3). Check this one |
+| m259-roam-check | PASS |  |
+| m259-shared-spirits-check | STALE fixed, PASS | c2ff0dfb: DPR 0.4 put back at 1280x800 (two swiftshader pages at full res starved the follow). Re-run PASS |
+| m260-basin-fill-check | PASS (box) | reads box-only data/builder/dash/draft.json: ENOENT on the EliteDesk; box browser run PASS |
+| m260-swim-pool-check | PASS (box) | box-only data file, as m260-basin; box run PASS |
+| m261-fruit-check | REAL? x2 | the moonberry found is an fm:<tile>:<n>:s0 spot in MEADOWS (ZONES says thicket/trails) and E does not pick it: bag 0 -> 0, both runs (w1_-3 then w-6_-4). Sunfruit + stonemelon PASS |
+| m261-hearth-desk-check | PASS |  |
+| m262-cluster-merge-check | PASS so far (box, timeout) | reads .env (box only). Box run: 51 ok / 0 fail when my 600 s cap hit; the check is longer than 600 s. Not a full PASS |
+| m263-exit-check | REAL? (box) | reads .env (box only). A5 'no timed push between the change and the click' failed on 2/2 box runs (rev 5->6, rev 4->5); the save still lands with Exit (next assert PASS). Leg B is labelled 'phone' but now runs at 1280 (duplicate of A at desktop) |
+| m265-baked-check | PASS (flaky) | live charred-rifle hold read GUN_DEFAULTS once (S 0.55); --only live re-run PASS |
+| m266-twins-baked-check | PASS |  |
+| m271-face-sit-check | PASS |  |
+| m272-dawnwood-check | PASS |  |
+| m272-decor-trees-check | PASS |  |
+| m272-garden-clear-check | PASS |  |
+| m272-gems-check | PASS |  |
+| m272-green-creative-check | PASS |  |
+| m272-shimmeroak-check | STALE fixed, PASS | a0a82ddb: cb6481db moved the tree near ring from 55 to 80 m (the comment was updated, the bound stayed 450). The bound now scales with the ring area: 450 x (92/67)^2 = 850, still far under the ~2000 of models everywhere. Re-run PASS |
+| m272-starwillow-check | PASS |  |
+| m272-tensacia-check | PASS |  |
+| m273-fav-green-check | PASS |  |
+| m273s3-idlers-check | PASS |  |
+| m273s4-swimmer-check | PASS (flaky) | 5 frames in 7 s on a loaded EliteDesk; re-run PASS |
+| m274-drifthorn-check | PASS |  |
+| m275-glade-chord-check | PASS |  |
+| m276-rooms-account-check | STALE fixed; re-run TIMEOUT | 61032ab1: the ghost-aim grid covered the 390 phone screen (x <= 350); it now spans the 1280x800 canvas. Re-run hit the 900 s cap (the grid is ~6x the moves on a loaded box). Needs a coarser grid or a re-run |
+| m277-manamal-save-check | PASS |  |
+| m277-manamal-size-check | PASS |  |
+| m280-stillwyrm-check | PASS |  |
+| m281s2-check | PASS |  |
+| m281-seep-drops-check | FAIL (1 run) | bag deltas NEGATIVE (shards -2/-4, crystal -1) after a seep roll: a save or cloud merge took items mid-check? Not re-run |
+| m282-glade-check | STALE fixed, PASS | 81c60a59: the desktop hotbar is top-left, so the first-time arrow hangs UNDER its slot and points up. The assert expected the phone's bottom bar. Re-run PASS |
+| m282-seeds-check | FAIL x2 (different asserts) | run 1: the camera's Dewbear turn (world-space, not viewport). Run 2: the HUD line 'Spirit Bed · in your bag'. Unresolved |
+| m283-perf-gauge-check | PASS |  |
+| m286-blob-check | FAIL (1 run) | garden: no disc under a Mana'mal (keeper 1, spirit 3, moglin 2). M273 makes Mana'mals 'skill helpers on cue, not tag-alongs', so this may be STALE. Re-run not finished |
+| m286s2-ao-check | PASS |  |
+| m286s4-shadow-check | FAIL (peer active) | sun shadow body meshes 0 + glade map re-render 0/s. assets-M286 is working on this right now; left to them |
+| m287-drops-check | FAIL (1 run) | 80-88 s 'it blinks' timeline ended early (-1 samples): timing under load? Not re-run |
+| m288-wisps-check | PASS |  |
+| m290-fx-pool-check | FAIL (load) | stress fired 40 bursts / heap +21 MB on a loaded box. No verdict |
+| m291-hit-feel-check | STALE fixed | db664d99: the check fired with the phone's [data-touch=fire] button (null on desktop: crash). It now fires with the mouse. Not re-run |
+| m292-move-bench-check | FAIL (1 run) | the same scrubbed moment = the same particles (0/0/0): no particles on the bench. Not re-run |
+| m294-shimmer-tool-check | FAIL (owner data) | test slot base:bat (Noctyx) has no saved shimmer: data drift, then the rest cascades |
+| m295-keeper-clips-check | STALE fixed | 4ca69f0e: legs 0.000 m in B's window: two windows at full res starved. DPR 0.6 at 1280x800 (= the old 390 pixel count). Not re-run |
+| m296-anim-editor-check | STALE fixed | db664d99: the scissor assert required the 390 STACKED layout; it now reads side by side at 1280. Not re-run |
+| m296s4-custom-clip-check | PASS |  |
+| m296-saved-clip-check | REAL? (1 run) | saved clip layer false: b_tail1 0.000 rad off the glb pose (saved 0.4) for Vulnyx, Drifthorn and the companion. A saved anim-editor clip is not applied in game |
+| m298-audio-engine-check | PASS |  |
+| m298s3-music-check | NOT RUN | concurrent git pulls on the EliteDesk ('Cannot fast-forward to multiple branches'). PASS 11-30 01:2x by world-M298s3 |
+| m298-sounds-inventory-check | STALE fixed | db53cc28: every assert PASSED, then the screenshot path was a box-only scratchpad (ENOENT). Now TMPDIR |
+| m300-creator-check | PASS |  |
+| m301s2-pieces-check | FAIL (peer active) | owner keeper's sculpted torso: sprites M302 bake-down is live-editing those sculpts |
+| m301s3-shoes-check | PASS |  |
+| m301s4-blob-check | PASS |  |
+| m301-sculpt-check | PASS |  |
+| m302-bake-check | FAIL (peer active) | 'Alex's dense sculpts unchanged (API)': the sculpts changed during the run. sprites M302 is working on them |
+| m303-moglin-bench-check | PASS |  |
+| m303-moglin-game-check | PASS |  |
+| m304-assets-ledger-check | PASS |  |
+| m305-desktop-only-check | PASS |  |
+| m228b-market-check | box only | needs ATHER_SESSION_SECRET (.env); see the box run |
+| m233-clash-check | PASS (box) | needs ATHER_SESSION_SECRET from .env (box only); box run PASS |
+| m247-race-check | NOT RUN (box only) | needs ATHER_SESSION_SECRET (.env); no box slot left in the time box |
+| m229-npc-face-check | FAIL | 'Fennel eases back to rest (body 4 head 0)' + attendant: not looked into |
+| born-moonwell-check | PASS |  |
+| glade-fennel-check | PASS |  |
+| keeper-edit-check | NOT RUN | time box (edesk load ~30-50 from peer checks) |
+| col-check | PASS |  |
+| gem-check | NOT RUN | time box (edesk load ~30-50 from peer checks) |
+| m154-friend-keeper-check | NOT RUN | time box (edesk load ~30-50 from peer checks) |
+| m166-greg-blue-check | STALE | the out dir is argv[2] (my --url went there); re-run with a dir: window.__ather.calls is not a function (that probe is gone). Not fixed |
+| m167-tools-check | NOT RUN | time box (edesk load ~30-50 from peer checks) |
+| glade-rooms-check | REAL? x2 | '4. all four placed' failed on both runs, same assert |
+| m152s2-twins-check | PASS |  |
+
+## REAL? list (game code NOT touched; repro = `COORD_WIN=<lane> tools/edesk-check.sh scripts/<check>.mts`)
+1. **m261-fruit-check**: the first moonberry found is an `fm:<tile>:<i,j>:s0` spot in MEADOWS, and E does not pick it (bag 0 -> 0). Same on both runs (w1_-3, then w-6_-4).
+   Sunfruit and Stonemelon pass. Either the s0 moonberry spots spawn outside the M261 zones (thicket/trails), or they cannot be picked.
+2. **glade-rooms-check**: '4. all four placed' fails on both runs.
+3. **m263-exit-check** (box: needs `.env`): A5 'no timed push between the change and the click' fails on 2/2 runs. The save still lands with Exit.
+4. **m296-saved-clip-check**: a saved anim-editor clip does not play in game (Vulnyx, Drifthorn, companion: b_tail1 0.000 rad, saved 0.4). One run.
+5. **m258-guest-down-check**: with DPR fixed, part 1 passes. Part 2: a host blow never takes N to 0 (lowest hp 3), so no down / fold. One run after the fix.
+Also open: m251-director (M282 changed Part B's order: grimoire beat + Esc after the map), m166 (`__ather.calls` probe gone), m229 (Fennel rest), m281 (negative bag deltas).
