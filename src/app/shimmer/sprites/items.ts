@@ -3422,10 +3422,13 @@ const WATER_INFUSION = px(S, S, `
 `)
 
 export const ITEM_PALETTES: Record<string, string[]> = {
-  mana_infusion: ['#d544c8', '#5a3a10', '#e6c8ff', '#1a1a2e', '#c8a020', '#50a040', '#8a3fd0', '#8060b0'],
-  storm_infusion: ['#d544c8', '#5a3a10', '#eaf6ff', '#1a1a2e', '#c8a020', '#50a040', '#6fb8e8', '#8060b0'],
-  earth_infusion: ['#d544c8', '#5a3a10', '#f0d8a0', '#1a1a2e', '#c8a020', '#50a040', '#a8752e', '#8060b0'],
-  water_infusion: ['#d544c8', '#5a3a10', '#d8f6f0', '#1a1a2e', '#c8a020', '#50a040', '#2ea8a0', '#8060b0'],
+  // M304 (11-30): the liquids follow the GEMS now (world/ather.md › THE FOUR GRADES; node-gems.ts LOOK): Fuli Powder ruby, Storm Broth
+  //   diamond blue, Golden Glaze gold, Aqual Sauce pearl; Shelfsmoke Glaze (potent earth) = a darker, smoked gold in the earth bottle.
+  mana_infusion: ['#d544c8', '#5a3a10', '#ffb090', '#1a1a2e', '#c8a020', '#50a040', '#c41a30', '#8060b0'],
+  storm_infusion: ['#d544c8', '#5a3a10', '#eaf6ff', '#1a1a2e', '#c8a020', '#50a040', '#94c0f2', '#8060b0'],
+  earth_infusion: ['#d544c8', '#5a3a10', '#fff0a0', '#1a1a2e', '#c8a020', '#50a040', '#e0a830', '#8060b0'],
+  potent_earth_infusion: ['#d544c8', '#5a3a10', '#d8b878', '#1a1a2e', '#c8a020', '#50a040', '#8a6420', '#8060b0'],
+  water_infusion: ['#d544c8', '#5a3a10', '#ffffff', '#1a1a2e', '#c8a020', '#50a040', '#e4dcec', '#8060b0'],
 
   // Element herbs — canon names its colours ("deep purple", "blue-tipped", "dense brown", "teal"),
   // so the palette is the half of the icon that is canon's. The shape is placeholder; these are not.
@@ -3621,6 +3624,7 @@ export const ITEM_FRAME_MAP: Record<string, string[]> = {
   mana_infusion:       ['MANA_INFUSION'],
   storm_infusion:      ['STORM_INFUSION'],
   earth_infusion:      ['EARTH_INFUSION'],
+  potent_earth_infusion: ['EARTH_INFUSION'],   // M304: Shelfsmoke Glaze, the earth bottle in smoked gold
   water_infusion:      ['WATER_INFUSION'],
   stormgrass_blade:    ['STORMGRASS_BLADE'],
   rootvine_coil:       ['ROOTVINE_COIL'],
