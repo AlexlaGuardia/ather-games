@@ -13,6 +13,10 @@ import { KEEP_CLEAR, footprint } from '../src/app/shimmer/open/ather/rooms'
 import { STARTING_SQUARES, squareAt, sqId } from '../src/app/shimmer/open/ather/plot'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const desk = true /* M305 desktop only (was process.argv.includes('--desk')) */
+// --owner (assets-owed-proofs 11-30, s3 follow-up 35efd295): log in as the owner first (the Sporeling glb is owner-only), and assert the
+//  dance plays the glb's 'dance' CLIP by name (row.clip === 'dance' while she dances), not the glow's code hop
+const OWNER = process.argv.includes('--owner') ? (process.env.OWNER_KEY || '') : ''
+if (process.argv.includes('--owner') && !OWNER) { console.log('--owner needs OWNER_KEY'); process.exit(2) }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', `/tmp/m273s3${desk ? '-desk' : ''}`); mkdirSync(out, { recursive: true })
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(c ? '  ok  ' : '  FAIL', m); if (!c) fails++ }
@@ -45,6 +49,7 @@ const page = async (tag: string, met: string[], works: string) => {
   const ctx = await br.createBrowserContext(), p = await ctx.newPage()
   await p.setViewport(desk ? { width: 1280, height: 800 } : { width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(`${tag}: ${String(e).slice(0, 200)}`))
+  if (OWNER) { await p.goto(`${new URL(url).origin}/owner?key=${encodeURIComponent(OWNER)}`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {}); await p.goto(`${new URL(url).origin}/api/owner`, { waitUntil: 'load', timeout: 60000 }); if (!await p.evaluate(() => fetch('/api/owner', { cache: 'no-store' }).then(r => r.json()).then(d => !!d.owner))) { ok(false, `${tag}. owner cookie took`); process.exit(1) } }
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument((co: string, w: string, runs: string) => {
     if (sessionStorage.getItem('m273s3')) return
@@ -59,7 +64,7 @@ const page = async (tag: string, met: string[], works: string) => {
   await p.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__manamal, { timeout: 180000, polling: 1000 }); await sleep(4000)
   return p
 }
-type Row = { id: string; at: string; ax: number; az: number; x: number; z: number; frames: number; bad: number; dances: number; dancing: boolean }
+type Row = { id: string; at: string; ax: number; az: number; x: number; z: number; frames: number; bad: number; dances: number; dancing: boolean; clip?: string | null }
 const rows = (p: Page) => p.evaluate(() => JSON.parse(JSON.stringify((window as any).__workroomIdlers?.list ?? []))) as Promise<Row[]>
 const row = async (p: Page, id: string) => (await rows(p)).find(r => r.id === id)
 const isPhone = (p: Page) => p.evaluate(() => window.innerWidth < 500)
@@ -109,8 +114,11 @@ const tap = async (p: Page, sel: string) => { const b = await p.evaluate((s: str
   const bottles = async () => p.evaluate(() => { let n = 0; for (const s of JSON.parse(localStorage.getItem('open.inv.v1') ?? 'null')?.slots ?? []) if (s?.id?.startsWith('potion:health:')) n += s.n; return n })
   ok(await poll(async () => (await bottles()) >= 2, 20000), `A. the waiting Health Salve landed (${await bottles()} in the bag)`)
   const danced = await poll(async () => ((await row(p, 'sporeling'))?.dances ?? 0) > d0, 20000)
+  let clip: string | null | undefined
+  if (OWNER) { const t = Date.now(); while (Date.now() - t < 2400 && clip !== 'dance') { clip = (await row(p, 'sporeling'))?.clip as string | null | undefined; if (clip !== 'dance') await sleep(100) } }
   await sleep(300); await p.screenshot({ path: `${out}/a-dance.png` }).catch(() => {})
   ok(danced, `A. Sporeling danced on the craft (dances ${d0} -> ${(await row(p, 'sporeling'))?.dances})`)
+  if (OWNER) ok(clip === 'dance', `A. (owner) the dance plays the Sporeling glb's 'dance' clip by name (row.clip ${clip})`)
   ok(((await row(p, 'dustwhisker'))?.dances ?? 0) === 0, 'A. Dustwhisker does not dance (Farm)')
   await p.close()
 }
