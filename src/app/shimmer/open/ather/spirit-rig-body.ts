@@ -10,16 +10,21 @@ export type RigMats = { skin: THREE.Material; glow: THREE.Material | null; halo:
 /** BETA M250 (Alex 11-28): an element motif reads as ENERGY, not a solid prop. A glow look with `energy` draws its part see-through and
  *  additive (no depth write, no outline hull) and CRACKLES: a strike every few twelfths of a second over a low flicker, opacity with it.
  *  Without `energy` the part keeps the slow sine pulse every glow had. */
-export type GlowSpec = { lo: number; hi: number; hz: number; energy?: boolean }
+export type GlowSpec = { lo: number; hi: number; hz: number; energy?: boolean; /** M314: a ghost of her (see-through, normal blending, no pulse) */ ghost?: number }
 const hash = (x: number) => { const v = Math.sin(x * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v) }
 export function glowAt(G: GlowSpec, t: number): { i: number; o: number } {
   const s = 0.5 + 0.5 * Math.sin(t * Math.PI * 2 * G.hz)
+  if (G.ghost !== undefined) return { i: G.lo, o: G.ghost }   // M314: a ghost holds still: her own light, her see-through
   if (!G.energy) return { i: G.lo + (G.hi - G.lo) * s, o: 1 }
   const k = Math.floor(t * 12), f = hash(k) > 0.78 ? 1 : 0.3 + 0.4 * hash(k + 0.5)
   return { i: G.lo + (G.hi - G.lo) * Math.max(0.6 * s, f), o: 0.4 + 0.45 * f }
 }
 export const ENERGY_OPACITY = 0.6
 export function energize(m: THREE.Material) { m.transparent = true; m.opacity = ENERGY_OPACITY; m.depthWrite = false; m.blending = THREE.AdditiveBlending; return m }
+/** M314 (Alex 11-30 'her own colours, see-through'): her idle copies are a GHOST of her: her own colours at `op`, normal blending (additive washed
+ *  them to taupe over the floor), no outline. It WRITES depth: without it the gallery's see-through floor, drawn after her, darkened the copies
+ *  (11-30b pixel check), and each copy reads as one see-through body (its far side hidden) */
+export function ghostify(m: THREE.Material, op: number) { m.transparent = true; m.opacity = op; m.depthWrite = true; m.blending = THREE.NormalBlending; return m }
 export type RigGltf = { scene: THREE.Object3D; animations: THREE.AnimationClip[] }
 /** everything the game must be able to count to 0 again */
 export const rigCount = { live: 0, made: 0, disposed: 0 }

@@ -56,7 +56,9 @@ export type SpiritLook = {
   skin: { emissive: string; emissiveI: number }
   hull: { color: string; opacity: number }
   /** a glb node drawn with its own toon + a pulsing emissive (the Manalotl's frills: the element's expression point) */
-  glow?: { part: string; emissive: string; lo: number; hi: number; hz: number; /** BETA M250: the part is ENERGY (lightning, storm): drawn see-through + additive, no outline, and it crackles (spirit-rig-body glowAt / energize; rigged looks) */ energy?: boolean }
+  glow?: { part: string; emissive: string; lo: number; hi: number; hz: number; /** BETA M250: the part is ENERGY (lightning, storm): drawn see-through + additive, no outline, and it crackles (spirit-rig-body glowAt / energize; rigged looks) */ energy?: boolean
+    /** BETA M314 (Alex 11-30 'her own colours, see-through'): the part is a GHOST of her (her idle copies): her own vertex colours + her body's emissive,
+     *  drawn see-through at this opacity, normal blending (not additive), no outline, no pulse (spirit-rig-body ghostify; rigged looks) */ ghost?: number }
   sway: SpiritSway
   /** the Vulnyx's ear-tip flick (top of the head, off the tail side) */
   ears?: boolean
@@ -753,6 +755,9 @@ const awakened = (name: string, glbLen: number, aura: string, far: number, el: '
   return { ...b, name, url: `/open/spirits/${name}-rigged.glb`, h, trot: grownTrot(b.trot, b.h, h), rig: { ...b.rig!, glbLen, avatar: { z: b.rig!.avatar.z, far } },
     glow: { part: 'aura', emissive: aura, lo: 0.35, hi: 0.7, hz: 0.35, ...(energy ? { energy } : {}) } }
 }
+/** M314 (Alex 11-30 'her own colours, see-through'): her aura = her idle copies, drawn as a GHOST of her: her body's emissive colour (lit a little brighter), no pulse */
+export const COPY_GHOST = 0.7, COPY_GHOST_LIGHT = 0.45   // 0.5 / her own 0.14 read dark mauve over the gallery floor (11-30b pixel check)
+const ghosted = (l: SpiritLook): SpiritLook => ({ ...l, glow: { part: 'aura', emissive: l.skin.emissive, lo: COPY_GHOST_LIGHT, hi: COPY_GHOST_LIGHT, hz: 0.35, ghost: COPY_GHOST } })
 // M244 sheet 5 (sprites, 11-28): LUMINEL's four (Mana), owner preview, HOVERERS like her parent (docs/looks/m244-luminel-2026-11-28): each the
 // live Luminel's sculpt re-shaped by name to a new silhouette (sculpt_lumaw.py) on the base Luminara's hover rig (rig_lumaw.py: 19 bones, the
 // base unit, b_hover unkeyed). Her rig hangs at 1.35 m / her dial, so grown she still hangs at Luminel's height; low / top + culling from her
@@ -1219,11 +1224,11 @@ export const AWAKENED_FORMS: Readonly<Record<string, SpiritLook>> = {
   ...TIDE_AWAKENED,   // M244 sheet 11: Tidemere's four (above, on her glide rig)
   vulnarok: awakened('vulnarok', AWAKEN_LEN.vulnarok, '#ffcf5a', 2.4),
   vulnalys: awakened('vulnalys', AWAKEN_LEN.vulnalys, '#b48cff', 1.7),
-  vulnavex: (l => ({ ...l, glow: { ...l.glow!, lo: 1.0, hi: 1.5 } }))(awakened('vulnavex', AWAKEN_LEN.vulnavex, '#ffcf5a', 2.6, 'mana', true)),   // glow lo/hi up: two body-sized ADDITIVE copies at the usual 0.35-0.7 read muddy olive on prod 11-30;   // M314 (Alex 11-30 'copies run beside, fade'): her two copies come back in idle_copies only (merged into a new aura), see-through as energy (M250)
+  vulnavex: ghosted(awakened('vulnavex', AWAKEN_LEN.vulnavex, '#ffcf5a', 2.6, 'mana')),   // M314 11-30b: her copies = her own colours, see-through (Alex; the gold additive tries read taupe);   // M314 (Alex 11-30 'copies run beside, fade'): her two copies come back in idle_copies only (merged into a new aura), see-through as energy (M250)
   vulnamyr: awakened('vulnamyr', AWAKEN_LEN.vulnamyr, '#ffcf5a', 1.9),
   vulnarkor: awakened('vulnarkor', AWAKEN_LEN.vulnarkor, '#9fe6ff', 2.0, 'storm'),
   vulnarcelle: awakened('vulnarcelle', AWAKEN_LEN.vulnarcelle, '#9fe6ff', 1.8, 'storm'),
-  arcvex: awakened('arcvex', AWAKEN_LEN.arcvex, '#cdeeff', 2.6, 'storm'),
+  arcvex: ghosted(awakened('arcvex', AWAKEN_LEN.arcvex, '#cdeeff', 2.6, 'storm')),   // M314 (Alex 11-30 'one per agent'): her two running copies in idle_copies, a ghost of her
   vulnarceth: awakened('vulnarceth', AWAKEN_LEN.vulnarceth, '#a8e4ff', 1.9, 'storm'),
   // M244 sheet 3 (assets, 11-28): VULNORE's four (Earth), owner preview, same tools + the 11-28 quality standard (art palette, Orethar's
   // projected gold blaze, baked ear / tail springs; docs/looks/m244-vulnore-2026-11-28). Orethar on the biped rig with her gold heart-gem

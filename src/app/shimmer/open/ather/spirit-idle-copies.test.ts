@@ -3,6 +3,8 @@
 // on the shipped glb: the plain idle keeps her two copies away, every 3rd loop plays idle_copies, the copies grow out of her, RUN (legs moving)
 // round her clear of her body on the ground, then slide back into her and shrink away; she glances / follows them with her head, her paws
 // never move off the idle's, her body = the plain idle outside the pose window, and the swaps do not pop.
+// 11-30b (Alex: "her own colours, see-through"): the copies carry HER vertex colours, drawn as a GHOST (ghost glow: her body's emissive,
+// see-through, normal blending, not energy). The same run for ARCVEX (#57, Alex 11-30 'one per agent'), built by the same tool.
 import * as fs from 'fs'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -10,16 +12,33 @@ import { makeRigBody, type RigGltf } from './spirit-rig-body'
 import { AWAKENED_FORMS } from './spirit-models'
 ;(globalThis as unknown as { self: unknown }).self = globalThis
 let pass = 0; const fails: string[] = []
-const ok = (c: boolean, m: string) => { if (c) pass++; else fails.push(m) }
-const look = AWAKENED_FORMS.vulnavex, buf = fs.readFileSync(`${__dirname}/../../../../../public${look.url}`)
-const meta = JSON.parse(fs.readFileSync(`${__dirname}/../../../../../docs/looks/idle-props-2026-11-30/vulnavex-idle-copies.json`, 'utf8'))
+const ok0 = (c: boolean, m: string) => { if (c) pass++; else fails.push(m) }
+const SPIRITS = ['vulnavex', 'arcvex'] as const
+let si = 0
+const next = () => si < SPIRITS.length ? run(SPIRITS[si++]) : done()
+function run(name: (typeof SPIRITS)[number]) {
+const ok = (c: boolean, m: string) => ok0(c, `${name}: ${m}`)
+const look = AWAKENED_FORMS[name], buf = fs.readFileSync(`${__dirname}/../../../../../public${look.url}`)
+const meta = JSON.parse(fs.readFileSync(`${__dirname}/../../../../../docs/looks/idle-props-2026-11-30/${name}-idle-copies.json`, 'utf8'))
 const WIN = meta.pose_window_s as number[], S = meta.size as number, NV = meta.copy_verts as number
 new GLTFLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer, '', g0 => {
   const g = g0 as unknown as RigGltf, m = new THREE.MeshBasicMaterial()
   const idle = g.animations.find(a => a.name === 'idle')!, vc = g.animations.find(a => a.name === 'idle_copies')
-  ok(!!vc && look.glow?.part === 'aura' && look.glow.energy === true, 'her glb has idle_copies; her aura (the two copies) glows as energy (see-through)')
-  ok((look.glow?.lo ?? 0) >= 1, `her copies glow bright enough to read as gold, not muddy (glow lo ${look.glow?.lo}; the usual 0.35 read olive on prod 11-30)`)
-  if (!vc) return done()
+  const G = look.glow
+  ok(!!vc && G?.part === 'aura' && !G.energy && G.ghost !== undefined && G.ghost >= 0.3 && G.ghost <= 0.8, `her glb has idle_copies; her aura (the two copies) is a GHOST of her: see-through, not energy (ghost ${G?.ghost}, energy ${G?.energy})`)
+  ok(!!G && G.emissive === look.skin.emissive && G.lo >= look.skin.emissiveI && G.lo <= 0.6 && G.hi === G.lo, `the ghost lights in her body's own colour (emissive ${G?.emissive} ${G?.lo}/${G?.hi} vs body ${look.skin.emissive} ${look.skin.emissiveI}), no pulse`)
+  if (!vc) return next()
+  { // her own colours: every copy vertex colour is one of her body's (the nearest body vertex), and the copy's mean colour = her body's
+    const mesh = (n: string) => { let r: THREE.Mesh | null = null; g.scene.traverse(o => { if (o.name === n && (o as THREE.Mesh).isMesh) r = o as THREE.Mesh }); return r as unknown as THREE.Mesh }
+    const bc = mesh('body').geometry.getAttribute('color'), ac = mesh('aura').geometry.getAttribute('color')
+    const keyOf = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, i: number) => [a.getX(i), a.getY(i), a.getZ(i)].map(x => Math.round(x * 255)).join()
+    const body = new Set<string>(); for (let i = 0; i < bc.count; i++) body.add(keyOf(bc, i))
+    let foreign = 0; for (let i = 0; i < ac.count; i++) if (!body.has(keyOf(ac, i))) foreign++
+    ok(foreign === 0, `the copies wear HER colours: every copy vertex colour is one of her body's (${foreign} of ${ac.count} not)`)
+    const mean = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute) => [0, 1, 2].map(c => { let t = 0; for (let i = 0; i < a.count; i++) t += a.getComponent(i, c); return t / a.count })
+    const mb = mean(bc), ma = mean(ac), d = Math.max(...mb.map((x, i) => Math.abs(x - ma[i])))
+    ok(d < 0.06, `the copies' mean colour = her body's (rgb ${ma.map(x => x.toFixed(2))} vs ${mb.map(x => x.toFixed(2))}, max diff ${d.toFixed(3)})`)
+  }
   const T = idle.duration
   ok(Math.abs(vc.duration - T) < 1e-3, `idle_copies = one idle loop (${vc.duration.toFixed(3)} s vs idle ${T.toFixed(3)} s)`)
   for (const c of ['walk', 'run', 'idle', 'sit', 'lie']) ok(!g.animations.find(a => a.name === c)!.tracks.some(t => /^b_e\d_/.test(t.name)), `${c}: no copy track (the copies are an idle move only)`)
@@ -76,6 +95,8 @@ new GLTFLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byt
   ok(Math.max(...seam) < Math.max(4 * med, 0.004), `the swaps at the seams do not pop (max per-frame body move there ${Math.max(...seam).toFixed(4)} glb, median ${med.toFixed(4)})`)
   ok(WIN.length === 2, 'pose window read from the build metrics')
   b.step(dt, 'walk', 0.02, 1, o); b.root.updateMatrixWorld(true); ok(Math.max(...roots.map(r => r.getWorldScale(s).x)) < 0.01, 'walk after a variant: copies away')
-  b.dispose(); done()
+  b.dispose(); next()
 }, e => { console.error(e); process.exit(1) })
+}
+next()
 function done() { console.log(`spirit-idle-copies: ${pass} pass, ${fails.length} fail`); if (fails.length) { for (const f of fails) console.log('  FAIL', f); process.exit(1) } console.log('ALL PASS') }

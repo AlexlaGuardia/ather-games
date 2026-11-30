@@ -24,7 +24,7 @@ import { isTrainStat, trainPlay } from './spirit-stats'   // M110 s1: a finished
 import { SPIRIT_ELEMENTS, SPIRIT_MODELS, groundLift, lowPoints, rigLook, type SpiritElement, type SpiritLook } from './spirit-models'
 import { groundMoved, rigClip, type RigClip } from './spirit-rig'   // M132 s2
 import { GROUNDED, flyClip, flyStep, travels, type FlyState } from './spirit-fly'   // M173
-import { energize, glowAt, hullPush, makeRigBody, rigCount, type RigBody } from './spirit-rig-body'
+import { energize, ghostify, glowAt, hullPush, makeRigBody, rigCount, type RigBody } from './spirit-rig-body'
 import { glbRig } from '../shared/anim-clips'   // M296 s2: her rig name for the editor's saved clips   // M250: energize / glowAt
 import type { Species } from '../../spirits/spirit'
 import { slotOf } from './spirit-seeds'   // M122: a spirit's slot in her planter
@@ -183,7 +183,8 @@ function SpiritModel({ sp, look, nav, id, avatar, dev, meals, gallery, clip, evo
     const eye = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })
     rim(skin); if (glow) rim(glow); hullPush(halo, rig.hull)
     if (glow && look.glow?.energy) energize(glow)   // M250: her element is energy: see-through, additive, no outline
-    const b = makeRigBody(gltf, rig, { skin, glow, halo, eye, glowHalo: look.glow?.energy ? null : halo }, look.glow?.part, glbRig('spirit', look.url))
+    if (glow && look.glow?.ghost !== undefined) ghostify(glow, look.glow.ghost)   // M314: her copies = a ghost of her (own colours, see-through)
+    const b = makeRigBody(gltf, rig, { skin, glow, halo, eye, glowHalo: look.glow?.energy || look.glow?.ghost !== undefined ? null : halo }, look.glow?.part, glbRig('spirit', look.url))
     bodyRef.current = b; glowRef.current = glow; haloRef.current = halo; setBody(b)
     return () => { bodyRef.current = null; glowRef.current = null; haloRef.current = null; b.dispose(); for (const m of [skin, glow, halo, eye]) m?.dispose()
       // M213 fix: the gallery's one canvas outlives each spirit shown in it: free her GPU buffers as she goes (the geometry stays

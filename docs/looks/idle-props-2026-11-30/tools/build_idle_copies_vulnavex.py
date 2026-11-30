@@ -1,11 +1,14 @@
 """IDLE-PROPS M314 roll-out #3 (the first COPY prop): Vulnavex's idle_copies, written to the live glb.
     tools/coord.sh memgate 1200 900 'sculpt vulnavex copies' && \
-    uv run --offline --with fast_simplification --with scipy --with numpy python build_idle_copies_vulnavex.py [<rigged.glb in>] [<out.glb>]
+    [SPIRIT=arcvex] uv run --offline --with fast_simplification --with scipy --with numpy python build_idle_copies_vulnavex.py [<rigged.glb in>] [<out.glb>]
+M314 11-30b (Alex on the gold / taupe tries: "her own colours, see-through"): the copies carry HER OWN vertex colours (the nearest body vertex's),
+drawn by the look's `ghost` glow (spirit-rig-body ghostify: her body's emissive, see-through, normal blending), not energy. SPIRIT = any
+fox-rig awakened form whose copies were echo-stripped at 878eaa04 (vulnavex = #53; arcvex = #57, Alex 11-30 'one per agent').
 Alex 11-30 picked the move: "Copies run beside, fade": two translucent copies of her peel off, run a lap round her, then fade back into her.
-- COPIES: her body mesh decimated (fast_simplification, TRIS each), skin weights from the nearest body vertex, tinted her gold (her own shading
-  as luma). Each copy rides its OWN copy of her skeleton (b_e<k>_<bone>, the 24 bones again, under b_e<k>_root, a child of b_root), REST scale
+- COPIES: her body mesh decimated (fast_simplification, TRIS each), skin weights + colours from the nearest body vertex (11-30b: her own
+  colours; the first two tries were gold). Each copy rides its OWN copy of her skeleton (b_e<k>_<bone>, the 24 bones again, under b_e<k>_root, a child of b_root), REST scale
   1e-3 on b_e<k>_root, so every clip with no copy track (idle, walk, run, sit, lie) keeps them away. Both copies are merged INTO a new 'aura'
-  mesh (the game draws body / eyes / the glow part only); the look gets energy:true (M250: see-through, additive) = the translucency.
+  mesh (the game draws body / eyes / the glow part only); the look's ghost glow (11-30b; was energy:true, additive) = the translucency.
 - FADE: the material cannot fade per copy, so a copy fades by SCALE + SLIDE: it grows out of her (scale 1e-3 -> S) as it slides out of her
   body, and at the end it slides back into her and shrinks to 1e-3. No new shader, no vertex-colour animation.
 - PATH: copy k runs an ellipse round her (a x b, centred on her body); copy 1 = copy 0 turned half way round her centre (copy 0 peels
@@ -17,10 +20,10 @@ Alex 11-30 picked the move: "Copies run beside, fade": two translucent copies of
 src = her live echo-stripped glb at 878eaa04 (git show), old BIN = byte prefix (asserted), body / eyes unchanged."""
 import sys, os, json, struct, subprocess, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); D = os.path.join(HERE, '..'); R = os.path.abspath(os.path.join(HERE, '../../../..'))
-OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(R, 'public/open/spirits/vulnavex-rigged.glb')
-SRC_BYTES = open(sys.argv[1], 'rb').read() if len(sys.argv) > 1 and sys.argv[1] else subprocess.run(['git', '-C', R, 'show', '878eaa04:public/open/spirits/vulnavex-rigged.glb'], capture_output=True, check=True).stdout
+SPIRIT = os.environ.get('SPIRIT', 'vulnavex'); assert SPIRIT in ('vulnavex', 'arcvex'), SPIRIT
+OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(R, f'public/open/spirits/{SPIRIT}-rigged.glb')
+SRC_BYTES = open(sys.argv[1], 'rb').read() if len(sys.argv) > 1 and sys.argv[1] else subprocess.run(['git', '-C', R, 'show', f'878eaa04:public/open/spirits/{SPIRIT}-rigged.glb'], capture_output=True, check=True).stdout
 FPS, REST, NC, TRIS = 30, 1e-3, 2, 3500
-GOLD = np.array([255, 232, 150], float)         # a pale gold over her look's aura colour '#ffcf5a': drawn ADDITIVE (energy), a deeper gold read as muddy olive on prod 11-30
 CLIPV_RUN = 2.8 / 0.7                           # VULNYX_RIG clipV.run (glb/s), the fox rig every awakened Vulnara form uses
 S = 0.86                                        # copy size vs her
 A_, B_, ZC = 1.0, 1.65, -0.35                  # the ellipse (x half, z half, centre z: her body's middle, nose 0.58 .. tail -1.28)
@@ -64,9 +67,7 @@ BP = acc(J, BIN, bp['attributes']['POSITION']).astype(float); BF = acc(J, BIN, b
 BC = acc(J, BIN, bp['attributes']['COLOR_0']); BJ = acc(J, BIN, bp['attributes']['JOINTS_0']); BW = acc(J, BIN, bp['attributes']['WEIGHTS_0'])
 v, f = fs.simplify(BP.astype(np.float32), BF.astype(np.int32), target_count=TRIS); v = np.asarray(v, float); f = np.asarray(f, np.int64)
 near = cKDTree(BP).query(v)[1]
-luma = (BC[near, :3].astype(float) @ [0.3, 0.59, 0.11]) / 255.0; luma = (luma - luma.min()) / max(1e-6, np.ptp(luma))
-col = np.clip(GOLD[None] * (0.78 + 0.22 * luma[:, None]), 0, 255)
-COL = np.concatenate([col, np.full((len(v), 1), 255.0)], 1).astype(np.uint8)
+COL = BC[near].astype(np.uint8)   # her OWN colours (11-30b): the nearest body vertex's, alpha as hers
 N = np.zeros_like(v); fn = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
 for i in range(3): np.add.at(N, f[:, i], fn)
 N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
@@ -220,10 +221,10 @@ js = json.dumps(J, separators=(',', ':')).encode(); js += b' ' * ((4 - len(js) %
 blob = struct.pack('<III', 0x46546C67, 2, 12 + 8 + len(js) + 8 + len(BIN)) + struct.pack('<II', len(js), 0x4E4F534A) + js + struct.pack('<II', len(BIN), 0x004E4942) + bytes(BIN)
 assert bytes(BIN[:len(B0)]) == B0, 'old BIN changed'
 open(OUT, 'wb').write(blob)
-meta = dict(src='git 878eaa04:public/open/spirits/vulnavex-rigged.glb', out=os.path.relpath(OUT, R), clip='idle_copies', dur_s=T, copies=NC, copy_tris=int(len(f)),
+meta = dict(spirit=SPIRIT, colour='her own (nearest body vertex COLOR_0), drawn as the ghost glow', src=f'git 878eaa04:public/open/spirits/{SPIRIT}-rigged.glb', out=os.path.relpath(OUT, R), clip='idle_copies', dur_s=T, copies=NC, copy_tris=int(len(f)),
             copy_verts=int(len(v)), body_tris=int(len(BF)), tris_before=int(len(BF)) + int(J['accessors'][J['meshes'][1]['primitives'][0]['indices']]['count'] // 3),
             aura_tris=int(NC * len(f)), bones_before=nj0, bones_after=len(sk['joints']), glb_bytes=len(blob), src_bytes=len(SRC_BYTES), size=S,
             ellipse=dict(a=A_, b=B_, zc=ZC), starts_s=T0, dur_each_s=DUR, min_gap_glb=round(gap, 3), pose_window_s=list(WIN), fade='scale + slide into her (no shader)',
             out_frac=round(float(np.mean(np.max([P_[:, 3] for P_ in PATHS], 0) > 0.5 * S)), 3), max_glance_rad=round(float(np.max(np.abs(ys))), 3))
 meta['tris_after'] = meta['tris_before'] + meta['aura_tris']
-json.dump(meta, open(os.path.join(D, 'vulnavex-idle-copies.json'), 'w'), indent=1); print(json.dumps(meta))
+json.dump(meta, open(os.path.join(D, f'{SPIRIT}-idle-copies.json'), 'w'), indent=1); print(json.dumps(meta))

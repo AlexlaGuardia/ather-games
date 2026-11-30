@@ -1,4 +1,6 @@
 {
+ "spirit": "vulnavex",
+ "colour": "her own (nearest body vertex COLOR_0), drawn as the ghost glow",
  "src": "git 878eaa04:public/open/spirits/vulnavex-rigged.glb",
  "out": "public/open/spirits/vulnavex-rigged.glb",
  "clip": "idle_copies",
