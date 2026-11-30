@@ -13,6 +13,7 @@
 // the 230 m ring of any spot -> ONE model out to the fog, no near/far.
 import * as THREE from 'three'
 import { join, paint, rng } from './scenery-filler'
+import { bakeAO } from '../shared/bake-ao'
 
 type G = THREE.BufferGeometry
 /** the four gem kinds (prospecting.ts CrystalKind ids) and their canon names */
@@ -152,9 +153,12 @@ function lift(g: G, dy: number): G {
 const MAKE: Readonly<Record<GemKind, () => G>> = { water: aqual, earth: dinloid, violet: fuli, storm: rhyloid }
 const made = new Map<GemKind, G>()
 /** one geometry per gem kind, built once and shared (a view that adds an instanced attribute CLONES it; never dispose this one) */
-export function nodeGemGeometry(kind: GemKind): G { let g = made.get(kind); if (!g) { g = MAKE[kind](); made.set(kind, g) } return g }
+/** M286 s2: the baked contact shade on the ROCK base only (the crystal, aGlow 1, keeps its colour: never grey, never dimmed) */
+export const NODE_GEM_AO = { radius: 0.22, under: 0.25 } as const
+const built = (kind: GemKind): G => { const g = MAKE[kind](), gl = g.getAttribute('aGlow'); return bakeAO(g, { ...NODE_GEM_AO, skip: i => gl.getX(i) > 0.5 }) }
+export function nodeGemGeometry(kind: GemKind): G { let g = made.get(kind); if (!g) { g = built(kind); made.set(kind, g) } return g }
 /** a fresh build (tests: the same shape every time) */
-export const nodeGemBuild = (kind: GemKind): G => MAKE[kind]()
+export const nodeGemBuild = (kind: GemKind): G => built(kind)
 
 /** the material for a gem kind: flat vertex colour, lit live; slides each vertex from `position` to `aCut` by the instance's `aDep`;
  *  the kind's emissive lights only the crystal (aGlow) and dims to DIM_GLOW of itself when fully worked (never out). */

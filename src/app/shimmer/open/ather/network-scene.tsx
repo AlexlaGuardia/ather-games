@@ -89,7 +89,7 @@ function TilePathStrips({ net, W, off }: { net: Network; W: Wilds; off: { x: num
 
 // ── a settlement: a grassy knoll dug with round doors, a well, a signpost, lanterns ────────────────────────────────
 const MERGED = new Map<string, MergedStatic[]>()   // per settlement id / prop name, built once (a few KB each, never freed)
-const mergedOnce = (key: string, parts: () => StaticPart[]) => { let m = MERGED.get(key); if (!m) { m = mergeStatic(parts()); MERGED.set(key, m) } return m }
+const mergedOnce = (key: string, parts: () => StaticPart[]) => { let m = MERGED.get(key); if (!m) { m = mergeStatic(parts(), { ao: { radius: 0.45 } }); MERGED.set(key, m) } return m }   // M286 s2: baked contact shade at wall / stall / well feet
 function Merged({ m }: { m: MergedStatic[] }) {
   return <>{m.map(x => <mesh key={x.key} geometry={x.geo} material={staticMaterial(x.kind)} />)}</>
 }

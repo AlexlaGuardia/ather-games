@@ -5,6 +5,8 @@
 // Same shape every load (seeded). decor-trees.test.ts holds each to its listed size and its triangle budget.
 import * as THREE from 'three'
 import { join, paint, rng, tone } from './scenery-filler'
+import { bakeAO } from '../shared/bake-ao'
+import { NODE_TREE_AO } from './node-trees'
 
 type G = THREE.BufferGeometry
 type V = [number, number, number]
@@ -112,6 +114,8 @@ const MAKE: Readonly<Record<string, () => G>> = { pearlwood, mirebough }
 export const DECOR_TREE_IDS = Object.keys(MAKE)
 const made = new Map<string, G>()
 /** one geometry per tree, built once and shared (never dispose it from a view) */
-export function decorTreeGeometry(id: string): G { const f = MAKE[id]; if (!f) throw new Error(`no decor tree ${id}`); let g = made.get(id); if (!g) { g = f(); made.set(id, g) } return g }
+/** M286 s2: the same baked contact shade as the node trees (trunk foot + roots, crown undersides) */
+const built = (f: () => G): G => bakeAO(f(), NODE_TREE_AO)
+export function decorTreeGeometry(id: string): G { const f = MAKE[id]; if (!f) throw new Error(`no decor tree ${id}`); let g = made.get(id); if (!g) { g = built(f); made.set(id, g) } return g }
 /** a fresh build (tests: the same shape every time) */
-export const decorTreeBuild = (id: string): G => { const f = MAKE[id]; if (!f) throw new Error(`no decor tree ${id}`); return f() }
+export const decorTreeBuild = (id: string): G => { const f = MAKE[id]; if (!f) throw new Error(`no decor tree ${id}`); return built(f) }

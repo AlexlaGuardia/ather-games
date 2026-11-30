@@ -8,6 +8,7 @@
 import * as THREE from 'three'
 import { join, paint, rng } from './scenery-filler'
 import { crownOf, type TreeKind } from './forestry'
+import { bakeAO } from '../shared/bake-ao'
 
 type G = THREE.BufferGeometry
 type V = [number, number, number]
@@ -412,9 +413,12 @@ export const NODE_TREE_MODELS = Object.keys(MAKE)
 export const hasNodeModel = (kind: string) => kind in MAKE
 const made = new Map<string, G>()
 /** one geometry per kind, built once and shared (a view that adds an instanced attribute CLONES it; never dispose this one) */
-export function nodeTreeGeometry(kind: string): G { const f = MAKE[kind]; if (!f) throw new Error(`no node tree ${kind}`); let g = made.get(kind); if (!g) { g = f(); made.set(kind, g) } return g }
+/** M286 s2: the baked contact shade at the trunk foot + roots (metres up the reference tree) and the crown's undersides */
+export const NODE_TREE_AO = { radius: 1.1, under: 0.35 } as const
+const built = (f: () => G): G => bakeAO(f(), NODE_TREE_AO)
+export function nodeTreeGeometry(kind: string): G { const f = MAKE[kind]; if (!f) throw new Error(`no node tree ${kind}`); let g = made.get(kind); if (!g) { g = built(f); made.set(kind, g) } return g }
 /** a fresh build (tests: the same shape every time) */
-export const nodeTreeBuild = (kind: string): G => { const f = MAKE[kind]; if (!f) throw new Error(`no node tree ${kind}`); return f() }
+export const nodeTreeBuild = (kind: string): G => { const f = MAKE[kind]; if (!f) throw new Error(`no node tree ${kind}`); return built(f) }
 
 // ── the two states over time (pure: forestry.ts keeps the timers, the scene reads this) ─────────────────────────────────────────────
 /** the cut-back takes this long right after a prune (the crown visibly thins) */

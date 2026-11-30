@@ -6,6 +6,7 @@
 // it was material colour; both are linear-space THREE.Color values). One draw per material kind. Pure: no React, so tests build it.
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { bakeAO, type AOOpts } from './bake-ao'
 
 type V3 = readonly [number, number, number]
 /** the material setup a part needs; parts with the same setup share one merged mesh */
@@ -36,8 +37,9 @@ export function partMatrix(pt: StaticPart): THREE.Matrix4 {
   return m
 }
 
-/** Bake + merge: one geometry (position, normal, uv, color) per material kind, in first-seen order. */
-export function mergeStatic(parts: readonly StaticPart[]): MergedStatic[] {
+/** Bake + merge: one geometry (position, normal, uv, color) per material kind, in first-seen order.
+ *  M286 s2: `ao` bakes the contact shade into the lit kinds (the prop's frame has the ground at y 0); basic + emissive (lamps, glow) stay. */
+export function mergeStatic(parts: readonly StaticPart[], opts: { ao?: AOOpts } = {}): MergedStatic[] {
   const byKind = new Map<string, { kind: StaticKind; gs: THREE.BufferGeometry[] }>()
   for (const pt of parts) {
     const g = pt.g()
@@ -60,6 +62,7 @@ export function mergeStatic(parts: readonly StaticPart[]): MergedStatic[] {
     if (!geo) throw new Error(`static-merge: could not merge ${key}`)
     e.gs.forEach(g => g.dispose())
     geo.computeBoundingBox(); geo.computeBoundingSphere()
+    if (opts.ao && !e.kind.basic && !e.kind.emissive) bakeAO(geo, opts.ao)
     out.push({ key, kind: e.kind, geo })
   }
   return out

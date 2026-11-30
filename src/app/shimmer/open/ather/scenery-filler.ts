@@ -4,6 +4,7 @@
 // scenery-filler.test.ts holds each to its size and its triangle budget.
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { bakeAO } from '../shared/bake-ao'
 
 type G = THREE.BufferGeometry
 /** a seeded 0..1 stream, so a piece never changes between loads */
@@ -150,7 +151,9 @@ const MAKE: Readonly<Record<string, () => G>> = {
   'flowers-white': () => flowers('#f4f1e6', '#e8b93c', 31), 'flowers-yellow': () => flowers('#f2c63d', '#9a5f22', 37), 'flowers-violet': () => flowers('#9a78d6', '#f0d27a', 41),
 }
 export const FILLER_IDS = Object.keys(MAKE)
-export function fillerGeometry(id: string): G { const f = MAKE[id]; if (!f) throw new Error(`no filler piece ${id}`); return f() }
+/** M286 s2: baked contact shade per piece (metres above the ground it reaches); plants and water lilies keep their colour untouched */
+export const FILLER_AO: Readonly<Record<string, number>> = { 'rock-small': 0.18, 'rock-medium': 0.35, 'rock-large': 0.6, 'log-fallen': 0.3, stump: 0.25, fence: 0.3, 'fence-corner': 0.3, sign: 0.3 }
+export function fillerGeometry(id: string): G { const f = MAKE[id]; if (!f) throw new Error(`no filler piece ${id}`); const g = f(), r = FILLER_AO[id]; return r ? bakeAO(g, { radius: r }) : g }
 let mat: THREE.MeshLambertMaterial | null = null
 export const fillerMaterial = () => (mat ??= new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }))
 /** M168: a tilted fence's own shear: y climbs along its x and z */
