@@ -196,11 +196,14 @@ if (built && !skipGame) {
       const w1 = await walk('z', 1, s.z + 5.5)
       await kp.screenshot({ path: `${out}/nyx-walk-wall.png` })
       ok(w1.v1 - w1.v0 >= 1 && w1.v1 < s.z + 4, `on foot: the walk moved (${(w1.v0 - s.z).toFixed(2)} -> ${(w1.v1 - s.z).toFixed(2)} local) and STOPPED at the wall (line z 4)`)
-      // the open west end, between the walls (local z 6), facing +x (yaw -pi/2): in under the roof
-      await at(s.x + 1, s.z + 6, -Math.PI / 2)
-      const w2 = await walk('x', 1, s.x + 5.5)
+      // UNDER the roof: between the walls (local z 6) just inside the west end, facing +x (yaw -pi/2), walk the shed's length
+      // (from inside: the Nyx scenery is not cleared by a zone, and a tree west of the shed stopped a walk from outside, 11-30)
+      await at(s.x + 3.5, s.z + 6, -Math.PI / 2)
+      const w2 = await walk('x', 1, s.x + 6.5)
       await kp.screenshot({ path: `${out}/nyx-under-roof.png` })
-      ok(w2.v1 - s.x >= 5, `on foot: the walk in at the open end passes UNDER the roof (x ${(w2.v0 - s.x).toFixed(2)} -> ${(w2.v1 - s.x).toFixed(2)} local; roof from 3)`)
+      const py = (await Dv('foot') as { py?: number }).py
+      ok(Number.isFinite(py) && Math.abs((py as number) - walls[0].y) < 1.5, `on foot: the keeper is on the ground in the shed, not up on the roof (feet y ${py?.toFixed(2)}, walls stand at ${walls[0].y.toFixed(2)})`)
+      ok(w2.v0 - s.x < 4 && w2.v1 - s.x >= 6, `on foot: the walk under the roof runs the shed's length (x ${(w2.v0 - s.x).toFixed(2)} -> ${(w2.v1 - s.x).toFixed(2)} local; roof over 3..7)`)
       await ctx.close()
     } catch (e) { ok(false, `nyx threw: ${String(e).slice(0, 300)}`) }
     finally {
