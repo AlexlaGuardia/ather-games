@@ -95,7 +95,7 @@ async function run(phone: boolean, g: (typeof RANGE_GUNS)[number]) {
 }
 try {
   const only = flag('--only', ''), id = flag('--gun', '')
-  for (const phone of [true, false]) if (!only || (only === 'phone') === phone) for (const g of RANGE_GUNS) if (!id || id === g.id) await run(phone, g).catch(e => ok(false, `${phone ? 'phone' : 'desktop'} ${g.id}: ${String(e).slice(0, 200)}`))
+  for (const phone of only === 'phone' ? [true] : [false]) if (!only || (only === 'phone') === phone) for (const g of RANGE_GUNS) if (!id || id === g.id) await run(phone, g).catch(e => ok(false, `${phone ? 'phone' : 'desktop'} ${g.id}: ${String(e).slice(0, 200)}`))
   ok(errs.length === 0, `7. 0 page errors${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''}`)
 } catch (e) { ok(false, String(e).slice(0, 300)) }
 await br.close(); console.log(fails ? `${fails} FAIL` : 'ALL PASS'); process.exit(fails ? 1 : 0)

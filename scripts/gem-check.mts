@@ -9,13 +9,14 @@
 //      gets ONE Morel hint ('greg' line on the message line), and not a second within the cooldown (15 s fast)
 //   8. (S3) FOLK PING: a born keeper whose first Rinnshop stands: Morel reports Fennel's call ('Fennel says' on the message
 //      line) ONCE, and the quest's meeting marker lights (journal marker on for 'rinquest'); a reload does not ping again
-//   9. PHONE 390 x 844: the touch FIRE button (held) shows the bubble, and the bubble overlaps NO HUD piece or touch control
+//   9. DESKTOP 1280 x 800 (M305; was PHONE 390 touch FIRE): a held left button shows the bubble, and it overlaps NO HUD piece
 //   6. 0 page errors. Screenshot to --out (bubble white + red) for the LOOK.
 // Hooks READ only (__morel.bubble/said, __ather.zone, __fpGun). Seeds a born keeper + Kael's loadout (fp-gun-check's seed).
 //   npx tsx scripts/gem-check.mts [--url https://ather.games] [--out dir]
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
 import { RINQUEST_KEY } from '../src/app/shimmer/open/ather/rinquest'
+import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/gem-check')
 mkdirSync(out, { recursive: true })
@@ -113,7 +114,8 @@ try {
   await sleep(5000); ok((await P()).length === 1, '8. once, not on every tick')
   await r.reload({ waitUntil: 'load', timeout: 240000 }); await poll(() => r.evaluate(() => !!(window as any).__rinquest), 120000); await sleep(8000)
   ok((await P()).length === 0, '8. a reload (quest already active) does not ping again')
-  // 9 · phone: touch fire shows the bubble; it sits clear of the HUD and the thumbs
+  // 9 · desktop 1280x800 (M305: the game is desktop only; was the phone's touch FIRE): a held left button shows the bubble, and it
+  //     sits clear of every HUD piece. (The touch controls are gone on desktop; the overlap set is the [data-hud] pieces.)
   const ph = await (await br.createBrowserContext()).newPage()
   await ph.setViewport({ width: 1280, height: 800 })
   ph.on('pageerror', e => errs.push(String(e).slice(0, 200)))
@@ -124,28 +126,24 @@ try {
       vessels: [{ id: 'starter-bracelet', kind: 'bracelet', label: 'Bracelet', word: null }, { id: 'starter-glove', kind: 'glove', label: 'Glove', word: null }], tactical: 'starter-bracelet', signature: 'starter-glove' }))
   })
   await ph.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
-  ok(await poll(() => ph.evaluate(() => (window as any).__ather?.zone?.() === 'wilds' && !!document.querySelector('[data-touch="fire"]')), 240000), '9. phone: in the Wilds, touch controls up')
-  await sleep(3000)
-  const tapAt = async (sel: string) => { const b = await ph.evaluate((q: string) => { const e = document.querySelector(q); const r = e?.getBoundingClientRect(); return r && r.width ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null }, sel); if (b) await ph.mouse.click(b.x, b.y); return !!b }
-  // the phone's 'Tap to start' (the game is paused under it), then the DRAW pill a thumb would tap
-  const start = await ph.evaluate(() => { for (const e of document.querySelectorAll<HTMLElement>('button, div, span')) if ((e.innerText ?? '').trim() === 'Tap to start') { const r = e.getBoundingClientRect(); if (r.width) return { x: r.x + r.width / 2, y: r.y + r.height / 2 } } return null })
-  if (start) { await ph.mouse.click(start.x, start.y); await sleep(1500) }
-  ok(await tapAt('[data-touch="draw"]'), '9. phone: tapped DRAW')
-  await poll(async () => (await ph.evaluate(() => (window as any).__fpGun?.shown?.())) === true, 15000)
-  const fb = await ph.evaluate(() => { const r = document.querySelector('[data-touch="fire"]')!.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })
-  await ph.touchscreen.touchStart(fb.x, fb.y)
+  ok(await poll(() => ph.evaluate(() => (window as any).__ather?.zone?.() === 'wilds' && !!(window as any).__morel), 240000), '9. desktop 1280x800: in the Wilds, Morel mounted')
+  await sleep(3000); await dismissStartCard(ph); await sleep(800)
+  await ph.mouse.click(640, 400); await sleep(800)   // pointer lock
+  await ph.keyboard.down('KeyR'); await sleep(80); await ph.keyboard.up('KeyR')
+  ok(await poll(async () => (await ph.evaluate(() => (window as any).__fpGun?.shown?.())) === true, 15000), '9. desktop: R drew the gun')
+  await ph.mouse.down()
   const shownPh = await poll(() => ph.evaluate(() => !!document.querySelector('[data-morel-bubble]')), 20000)
-  ok(shownPh, '9. phone: holding FIRE shows the bubble')
-  { const g = await geo(ph); ok(!!g && g.cx > g.w / 2 && g.h >= 50, `M51 phone: bubble on the RIGHT half by the glove, ~2x tall (${JSON.stringify(g)})`) }
+  ok(shownPh, '9. desktop: holding the left button shows the bubble')
+  { const g = await geo(ph); ok(!!g && g.cx > g.w / 2 && g.h >= 50, `M51 desktop 1280x800: bubble on the RIGHT half by the glove, ~2x tall (${JSON.stringify(g)})`) }
   const hits = await ph.evaluate(() => {
     const b = document.querySelector('[data-morel-bubble]')?.getBoundingClientRect(); if (!b) return ['no bubble']
     const pad = 2, over = (r: DOMRect) => r.width > 0 && r.height > 0 && b.left < r.right - pad && b.right > r.left + pad && b.top < r.bottom - pad && b.bottom > r.top + pad
     const els = [...document.querySelectorAll<HTMLElement>('[data-touch], [data-hud]:not([data-hud="messages"])')]
     return els.filter(e => !e.contains(document.querySelector('[data-morel-bubble]')) && over(e.getBoundingClientRect())).map(e => e.getAttribute('data-touch') ?? e.getAttribute('data-hud') ?? '?')
   })
-  ok(shownPh && hits.length === 0, `9. phone: the bubble overlaps nothing (${hits.join(',') || 'clear'})`)
-  await ph.screenshot({ path: `${out}/5-phone.png` })
-  await ph.touchscreen.touchEnd()
+  ok(shownPh && hits.length === 0, `9. desktop: the bubble overlaps no HUD piece (${hits.join(',') || 'clear'})`)
+  await ph.screenshot({ path: `${out}/5-desktop-1280.png` })
+  await ph.mouse.up()
   ok(errs.length === 0, `6. page errors: ${errs.length} ${errs.join(' | ')}`)
 } finally { await br.close() }
 console.log(fails ? `FAIL (${fails})` : 'PASS'); process.exit(fails ? 1 : 0)

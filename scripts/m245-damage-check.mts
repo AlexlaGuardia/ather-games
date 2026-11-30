@@ -13,7 +13,7 @@ import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
 import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m245-2026-11-27'), view = flag('--view', '390')
+const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m245-2026-11-27'), view = flag('--view', 'desk')   /* M305: desktop only (the '390' view read the phone's touch FIRE button) */
 const GUNS = flag('--guns', 'repeater,spitter,backbone,roar,lance,charred-rifle').split(',')
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))

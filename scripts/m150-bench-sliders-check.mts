@@ -232,8 +232,8 @@ async function live(gunId: string) {
       for (let i = c.hollows.length - 1; i >= 0; i--) { const h = c.hollows[i]; if (h.id !== W.__keep) c.hollows.splice(i, 1); else { h.state = 'recover'; h.t = 9; h.x = W.__at.x; h.z = W.__at.z } }
       for (const e of c.events) if (e.kind === 'hit') W.__hits.push(e)
       requestAnimationFrame(f) }; W.__at = { x: 0, z: 0 }; requestAnimationFrame(f) })
-  const fireAt = await p.evaluate(() => { const r = document.querySelector('[data-touch="fire"]')!.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })
-  const cdp = await p.createCDPSession()
+  // M305: desktop only. Fire with the left button under pointer lock (was the phone's touch FIRE button, absent at desktop)
+  await p.mouse.click(640, 400); await sleep(1200)
   const shoot = async (zone: 'head' | 'body') => {
     const id = await p.evaluate(() => { const W = window as any, A = W.__ather, a = A.camAim(); A.spawn(0, -3.5); const h = A.combat().hollows.at(-1)
       W.__keep = h.id; W.__at = { x: h.x, z: h.z }; h.hp = h.maxHp; W.__hits = []; return h.id })
@@ -243,7 +243,7 @@ async function live(gunId: string) {
     const dx = b.x - b.cx, dz = b.z - b.cz, dist = Math.hypot(dx, dz), aimY = b.y + (zone === 'head' ? 1.55 : 0.85) + 0.08 * 0   // HEAD_Y / BODY_Y
     await p.evaluate((y, q) => (window as any).__ather.look(y, q), Math.atan2(-dx, -dz), Math.atan2(aimY - b.cy, dist)); await sleep(600)
     await p.evaluate(() => { const c = (window as any).__ather.combat(); c.keeper.ammo = c.gun.clip; c.keeper.bloom = 0; c.keeper.sinceShot = 99 })
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [fireAt] }); await sleep(120); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await p.mouse.down(); await sleep(120); await p.mouse.up()
     await sleep(900)
     return p.evaluate((id, hp0) => { const W = window as any, h = W.__ather.combat().hollows.find((x: any) => x.id === id), hits = W.__hits.filter((e: any) => e.id === id)
       return { hp0, hp: h ? h.hp : 0, gone: !h, head: hits.some((e: any) => e.head), body: hits.some((e: any) => !e.head), killed: hits.some((e: any) => e.killed) } }, id, b.hp)

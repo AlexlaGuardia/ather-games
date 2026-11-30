@@ -77,7 +77,7 @@ async function run(phone: boolean) {
 }
 try {
   const only = flag('--only', '')
-  if (!only || only === 'phone') await run(true)
+  if (only === 'phone') await run(true)   // M305: desktop only; the phone leg reads the touch FIRE button, gone at desktop (opt-in, will not find it)
   if (!only || only === 'desktop') await run(false)
   if ((!only || only === 'tuner') && KEY) {
     const p = await page(false); await p.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {})
