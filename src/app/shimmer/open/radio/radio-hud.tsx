@@ -25,7 +25,7 @@ export function RadioHud() {
       )}
       {!off && !s.tuning && s.track && (
         <div data-radio-now="" className="mt-1 text-xs text-amber-200/90">
-          {nowPlaying(s.track.title, s.track.actName)}{!s.track.file && <span data-radio-placeholder="" className="ml-1 text-white/45">{NO_TAKE}</span>}
+          <span data-radio-np="">{nowPlaying(s.track.title, s.track.actName)}</span>{!s.track.file && <span data-radio-placeholder="" className="ml-1 text-white/45">{NO_TAKE}</span>}
         </div>
       )}
     </div>

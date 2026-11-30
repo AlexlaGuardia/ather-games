@@ -27,6 +27,8 @@ const open = async (q: string) => {
   await kp.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
   await kp.goto(`${url}/shimmer/open/continent?hour=13${q}`, { waitUntil: 'load', timeout: 240000 })
   await kp.waitForFunction(() => !!(window as any).__drive?.ground, { timeout: 240000 }); await sleep(3000)
+  await kp.keyboard.press('ControlLeft')   // the first key starts the game (the HUD draws once started)
+  await sleep(1000)
   return { ctx, kp }
 }
 type S = { driving: boolean; tune: number; station: string | null; host: string | null; track: { title: string; actName: string; file?: string } | null; block: number; line: { kind: string; text: string } | null; static: boolean; reception: number; talk: boolean; now: number }
@@ -37,12 +39,13 @@ try {
   const st = (p = A.kp) => p.evaluate(() => (window as any).__radio?.state() ?? null) as Promise<S | null>
   const hud = (p = A.kp) => p.evaluate(() => {
     const q = (s: string) => document.querySelector(s)?.textContent ?? null
-    return { box: !!document.querySelector('[data-radio]'), name: q('[data-radio-name]'), line: q('[data-radio-line]'), now: q('[data-radio-now]'), lost: q('[data-radio-lost]'), host: document.querySelector('[data-radio]')?.firstElementChild?.firstElementChild?.textContent ?? null }
+    return { box: !!document.querySelector('[data-radio]'), name: q('[data-radio-name]'), line: q('[data-radio-line]'), now: q('[data-radio-np]'), lost: q('[data-radio-lost]'), host: document.querySelector('[data-radio]')?.firstElementChild?.firstElementChild?.textContent ?? null }
   })
   const tp = (p: { x: number; z: number; nx: number; nz: number }, page = A.kp) => page.evaluate((a: number[]) => (window as any).__drive.tp(a[0], a[1], Math.atan2(a[2] - a[0], a[3] - a[1]), 0), [p.x, p.z, p.nx, p.nz])
   await A.kp.evaluate(() => (window as any).__drive.input({ throttle: 0, steer: 0, handbrake: true }))
   const paved = mid('paved'), trail = mid('trail')
-  await tp(paved); await sleep(2500)
+  await tp(paved)
+  await A.kp.waitForFunction(() => !!document.querySelector('[data-radio-line]'), { timeout: 20000 }).catch(() => {})
   const s0 = await st(), h0 = await hud()
   nums.start = { s0, h0 }
   ok(!!s0 && s0.driving, 'window.__radio present, driving (the M332 build is live)')
@@ -54,11 +57,13 @@ try {
   const seen: string[] = []
   const want = [['Duskfall', 'Dez Harlow', 'Ivory Ash'], ['Deep Night', 'Ambrose Vantry', 'Juniper Wells'], ['Radio off', '', ''], ['Lastdark', 'Marta Lowe', 'Lantern Hour']]
   for (const [name, host, act] of want) {
-    await A.kp.keyboard.press('KeyT'); await sleep(150)
-    const mid1 = await hud(); await sleep(900)
+    await A.kp.keyboard.press('KeyT'); await sleep(100)
+    const mid1 = await hud()
+    // the frame loop is slow under swiftshader: wait (capped) for the station to settle with its line
+    await A.kp.waitForFunction((n: string) => { const t = document.querySelector('[data-radio-name]')?.textContent; return t === n && (n === 'Radio off' || !!document.querySelector('[data-radio-line]')) }, { timeout: 15000 }, name).catch(() => {})
     const h = await hud(), s = await st()
     seen.push(`${h.name}`)
-    ok(mid1.name === 'Tuning…' || mid1.name === name, `T: "${mid1.name}" while stepping`)
+    ok(mid1.name === 'Tuning…' || mid1.name === name, `T: "${mid1.name}" at once (E3 Tuning… or the station)`)
     if (name === 'Radio off') ok(h.name === 'Radio off' && !h.now && !h.line && s?.tune === -1, `T -> Radio off (E4), nothing playing`)
     else ok(h.name === name && h.host === host && !!h.now?.endsWith(`· ${act}`) && !!h.line, `T -> ${h.name} · ${h.host} · ${h.now} · "${h.line}"`)
   }
@@ -76,8 +81,9 @@ try {
   }
   nums.sync = pair
   ok(same, `two pages, same wall time: same station, block, song ${JSON.stringify(pair)}`)
-  const ha = await hud(A.kp), hb = await hud(B.kp)
-  ok(ha.now === hb.now && ha.line === hb.line, `both HUDs draw the same now-playing + line ("${ha.now}")`)
+  let ha = await hud(A.kp), hb = await hud(B.kp)
+  for (let i = 0; i < 4 && !(ha.now === hb.now && ha.line === hb.line && !!ha.now); i++) { await sleep(1500); [ha, hb] = await Promise.all([hud(A.kp), hud(B.kp)]) }
+  ok(ha.now === hb.now && ha.line === hb.line && !!ha.now, `both HUDs draw the same now-playing + line ("${ha.now}" / "${ha.line}")`)
   await B.ctx.close()
   // the frontier: static on a trail, clear again on a paved road
   await tp(trail); await sleep(4000)

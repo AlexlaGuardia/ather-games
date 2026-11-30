@@ -47,7 +47,8 @@ function tune() {
   const t = nextTune(st.tune)
   tunedAt = performance.now()
   if (t >= 0 && !blurbSeen.has(t)) { blurbSeen.add(t); blurbUntil = tunedAt + 4000 }
-  publish({ ...st, tune: t, line: null, voiced: false })
+  // drawn at once (the frame loop may be slow): the new station's name + host, 'Tuning…' until the next frames settle it
+  publish({ ...st, tune: t, tuning: true, station: t >= 0 ? STUDIOS[t].station : null, host: t >= 0 ? STUDIOS[t].host : null, track: null, line: null, voiced: false })
   stopVoice(); lineK = -1
 }
 let keyed = false
