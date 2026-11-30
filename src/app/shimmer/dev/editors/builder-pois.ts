@@ -23,7 +23,9 @@ import { isPitstop } from '../../open/continent/pitstops'
 export type PoiKind = 'settlement' | 'fair' | 'arrival' | 'neck' | 'crossing' | 'moonwell' | 'gate' | 'garden' | 'folk' | 'lot' | 'stop' | 'place' | 'shop' | 'zone'   // zone: M84 s1 building zones (world/builder-zones.ts), drawn on this overlay
 export interface Poi { kind: PoiKind; name: string; x: number; z: number }
 export interface OvRoad { kind: string; pts: [number, number][]; /** M237 s4: a Wilds path's ends `a>b` (checks read it) */ id?: string }
-export interface Overlay { pois: Poi[]; roads: OvRoad[] }
+/** M328: a building's footprint (closed: the last corner joins the first), tagged with its place id */
+export interface OvOutline { kind: 'building' | 'station'; place: string; pts: [number, number][] }
+export interface Overlay { pois: Poi[]; roads: OvRoad[]; /** M328: Nyx's standing buildings (builder-town-outlines.ts) */ outlines?: OvOutline[] }
 export const EMPTY_OVERLAY: Overlay = { pois: [], roads: [] }
 
 /** marker colour per kind (one legend for the three views) */
@@ -34,6 +36,9 @@ export const POI_COLOR: Record<PoiKind, string> = {
 /** kinds that get a label in the overview (the rest are dots there: the overview is ~32 px a tile) */
 export const OVERVIEW_LABEL: ReadonlySet<PoiKind> = new Set(['settlement', 'fair', 'arrival', 'moonwell', 'gate', 'garden', 'stop', 'place', 'zone'])
 export const ROAD_COLOR = '#fef3c7'
+/** M328: a line's colour by its kind (a bridge, a zone's edge and a building outline read apart from a road) */
+export const LINE_COLOR: Record<string, string> = { bridge: '#38bdf8', zone: '#e879f9', building: '#f97316', station: '#fb7185' }
+export const lineColor = (kind: string) => LINE_COLOR[kind] ?? ROAD_COLOR
 
 /** the Wilds: the network (null = no network baked: no settlements, fair or paths) + the void field's crossings */
 export function wildsOverlay(net: Network | null, crossings: readonly Crossing[] | null): Overlay {
@@ -74,15 +79,19 @@ export function gladeOverlay(): Overlay {
 
 /** the Nyx continent: the region's places (a stop when pitstops.ts says so), the shop doors (`doors(townId)`, business/doors.ts),
  *  the drivable network (else the raw routes, region.ts drivable) and the ferry crossings */
-export function nyxOverlay(meta: Pick<RegionMeta, 'places' | 'roads' | 'network'>, doors?: (townId: string) => readonly { name: string; at: { x: number; z: number } }[]): Overlay {
+export function nyxOverlay(meta: Pick<RegionMeta, 'places' | 'roads' | 'network'>, doors?: (townId: string) => readonly { name: string; at: { x: number; z: number } }[], outlines?: OvOutline[]): Overlay {
   const pois: Poi[] = []
   for (const p of meta.places) pois.push({ kind: isPitstop(p) ? 'stop' : 'place', name: p.name ?? p.kind, x: p.x, z: p.z })
   if (doors) for (const p of meta.places) for (const d of doors(p.id)) pois.push({ kind: 'shop', name: d.name, x: d.at.x, z: d.at.z })
   const edges = meta.network?.edges ?? meta.roads
   const roads: OvRoad[] = edges.map(e => ({ kind: e.kind, pts: e.pts.map(q => [q[0], q[1]] as [number, number]) }))
   for (const f of meta.network?.ferries ?? []) roads.push({ kind: 'ferry', pts: [[f.a[0], f.a[1]], [f.b[0], f.b[1]]] })
-  return { pois, roads }
+  for (const br of meta.network?.bridges ?? []) roads.push({ kind: 'bridge', id: br.id, pts: br.pts.map(q => [q[0], q[1]] as [number, number]) })   // M328
+  return outlines ? { pois, roads, outlines } : { pois, roads }
 }
+/** M328: the outlines with a corner inside a box */
+export const outlinesIn = (o: Overlay, x0: number, z0: number, x1: number, z1: number): OvOutline[] =>
+  (o.outlines ?? []).filter(b => b.pts.some(([x, z]) => x >= x0 && x <= x1 && z >= z0 && z <= z1))
 
 /** the POIs inside a box (world coords) */
 export const poisIn = (o: Overlay, x0: number, z0: number, x1: number, z1: number) => o.pois.filter(p => p.x >= x0 && p.x <= x1 && p.z >= z0 && p.z <= z1)

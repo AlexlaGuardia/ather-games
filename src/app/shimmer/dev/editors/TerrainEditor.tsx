@@ -34,7 +34,7 @@ import { NYX_REGION, NYX_WATER_Y, nyxBrushTile, nyxTiles, sampleNyxTile, nyxN, n
 import BuilderOverview from './BuilderOverview'
 import type { OvTile, OvSource } from './builder-overview'
 import { loadRegion, type Region } from '../../open/region'
-import { wildsOverlay, wildsPathRoads, gladeOverlay, greenOverlay, nyxOverlay, poisIn, roadsIn, POI_COLOR, ROAD_COLOR, EMPTY_OVERLAY, type Overlay, type OvRoad } from './builder-pois'
+import { wildsOverlay, wildsPathRoads, gladeOverlay, greenOverlay, nyxOverlay, poisIn, roadsIn, outlinesIn, lineColor, POI_COLOR, EMPTY_OVERLAY, type Overlay, type OvRoad } from './builder-pois'
 import { GLADE_TILE_CENTER, GLADE_SIZE } from '../../world/glade-builder'
 import { swimPools } from '../../open/ather/dash-track'   // M260 s4
 import { DASH_BRUSH_TILE, DASH_LAYER_TILE, DASH_WATER_Y, DASH_SIZE, DASH_TILE_CENTER, sampleDashBase, DASH_POOL_DEPTH, DASH_WALL, dashSandAt, dashBasinFill } from '../../world/dash-builder'   // M260 s1 (s3: the pool depth + the sand look; s5: the hollow fill)
@@ -170,7 +170,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
   const [lockLook, setLockLook] = useState(true)               // M83 (Alex 11-23): Fly click locks the pointer: mouse-look + centre crosshair brush
   const [locked, setLocked] = useState(false)
   // M105 (Alex 11-23): the POI + roads overlay, read-only, from the data the game reads (builder-pois.ts). O toggles it.
-  const [showOv, setShowOv] = useState(green)   // M272 s1b: on the Green the gate, Chordstone, lamps + landing spots show from the start
+  const [showOv, setShowOv] = useState(green || nyx)   // M272 s1b: on the Green the gate, Chordstone, lamps + landing spots show from the start. M328: on Nyx the game's roads, buildings, doors, bridges + zones do too (Alex rebuilds the towns over them)
   const [ovData, setOvData] = useState<Overlay>(EMPTY_OVERLAY)
   const [ovDoors, setOvDoors] = useState(false)   // nyx: the shop doors are worked out (town plans) the first time the overlay opens
   // M84 s1 + M114: building zones (world/builder-zones.ts). The flatten is baked into the edits; `zones` is the list + their tags.
@@ -203,7 +203,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
   // M84 s1: the zones (a marker named by the tag + the rectangle) ride on the M105 overlay, in all three views
   const ovAll = useMemo((): Overlay => {
     const ov = routedRoads ? { pois: ovData.pois, roads: [...ovData.roads.filter(r => r.kind !== 'path'), ...routedRoads] } : ovData   // M237 s4
-    if (!zones.length) return ov; const z = zoneOverlay(zones); return { pois: [...ov.pois, ...z.pois], roads: [...ov.roads, ...z.roads] }
+    if (!zones.length) return ov; const z = zoneOverlay(zones); return { ...ov, pois: [...ov.pois, ...z.pois], roads: [...ov.roads, ...z.roads] }   // M328: ...ov keeps the outlines
   }, [ovData, zones, routedRoads])
 
   const worldRef = useRef<WildsWorld | null>(null)
@@ -305,10 +305,11 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
     const R = regionRef.current
     if (!nyx || !showOv || ovDoors || !R) return
     let dead = false
-    import('../../open/business/doors').then(m => {
+    Promise.all([import('../../open/business/doors'), import('./builder-town-outlines')]).then(([m, t]) => {   // M328: + the towns' standing buildings
       if (dead) return
       const safe = (id: string) => { try { return m.doorsCached(R, id) } catch { return [] } }
-      setOvData(nyxOverlay(R.meta, safe)); setOvDoors(true)
+      let outlines: ReturnType<typeof t.townOutlines> = []; try { outlines = t.townOutlines(R) } catch { /* doors + roads still drawn */ }
+      setOvData(nyxOverlay(R.meta, safe, outlines)); setOvDoors(true)
     }).catch(() => { /* places + roads still drawn */ })
     return () => { dead = true }
   }, [nyx, showOv, ovDoors, rev])
@@ -808,13 +809,13 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
   const tileOv = useMemo((): Overlay | null => {
     if (!showOv || !Bt) return null
     const x0 = Bt.ox - Bt.meta.sizeX / 2, z0 = Bt.oz - Bt.meta.sizeZ / 2, x1 = x0 + Bt.meta.sizeX, z1 = z0 + Bt.meta.sizeZ
-    return { pois: poisIn(ovAll, x0, z0, x1, z1), roads: roadsIn(ovAll, x0, z0, x1, z1) }
+    return { pois: poisIn(ovAll, x0, z0, x1, z1), roads: roadsIn(ovAll, x0, z0, x1, z1), outlines: outlinesIn(ovAll, x0, z0, x1, z1) }
   }, [showOv, Bt, ovAll])
   const flyOv = useMemo((): Overlay | undefined => {
     if (dash && dashShape.line.length >= 2) return { pois: [], roads: [{ kind: 'course', pts: dashShape.line }] }   // M260 s1: the sprayed line, draped in Fly
     if (!showOv || !Bt) return undefined
     const S = Bt.meta.sizeX, x0 = Bt.ox - S * 1.5, z0 = Bt.oz - Bt.meta.sizeZ * 1.5, x1 = Bt.ox + S * 1.5, z1 = Bt.oz + Bt.meta.sizeZ * 1.5
-    return { pois: poisIn(ovAll, x0, z0, x1, z1), roads: roadsIn(ovAll, x0, z0, x1, z1) }
+    return { pois: poisIn(ovAll, x0, z0, x1, z1), roads: roadsIn(ovAll, x0, z0, x1, z1), outlines: outlinesIn(ovAll, x0, z0, x1, z1) }
   }, [showOv, Bt, ovAll, dash, dashShape.line])
   const cur = tiles.find(t => t.name === tile)
   const step = (dx: number, dy: number) => { const w = gridRef.current; if (!w || !cur) return; const t = w.at(cur.tx + dx, cur.ty + dy); if (t) setTile(t.name) }
@@ -884,7 +885,8 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
         )}
         {showOv && tileOv && B && (
           <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox={`${B.ox - B.meta.sizeX / 2} ${B.oz - B.meta.sizeZ / 2} ${B.meta.sizeX} ${B.meta.sizeZ}`} preserveAspectRatio="none" data-testid="ov-tile" data-routed={routedRoads ? routedRoads.length : 0}>
-            {tileOv.roads.map((r, k) => <polyline key={k} points={r.pts.map(q => `${q[0]},${q[1]}`).join(' ')} fill="none" stroke={ROAD_COLOR} strokeOpacity={0.9} strokeWidth={2} vectorEffect="non-scaling-stroke" strokeDasharray={r.kind === 'ferry' ? '6 4' : undefined} data-road={r.kind} data-path={r.id} />)}
+            {(tileOv.outlines ?? []).map((o, k) => <polygon key={`b${k}`} points={o.pts.map(q => `${q[0]},${q[1]}`).join(' ')} fill={lineColor(o.kind)} fillOpacity={0.12} stroke={lineColor(o.kind)} strokeOpacity={0.95} strokeWidth={1.5} vectorEffect="non-scaling-stroke" data-outline={o.place} data-kind={o.kind} />)}
+            {tileOv.roads.map((r, k) => <polyline key={k} points={r.pts.map(q => `${q[0]},${q[1]}`).join(' ')} fill="none" stroke={lineColor(r.kind)} strokeOpacity={0.9} strokeWidth={r.kind === 'bridge' ? 4 : 2} vectorEffect="non-scaling-stroke" strokeDasharray={r.kind === 'ferry' ? '6 4' : undefined} data-road={r.kind} data-path={r.id} />)}
             {tileOv.pois.map((p, k) => { const m = B.meta.sizeX / 760; return (
               <g key={k} data-poi={p.kind} data-name={p.name} data-x={p.x} data-z={p.z}>
                 <circle cx={p.x} cy={p.z} r={5 * m} fill={POI_COLOR[p.kind]} stroke="black" strokeWidth={1.2} vectorEffect="non-scaling-stroke" />

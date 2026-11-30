@@ -18,7 +18,7 @@ import * as THREE from 'three'
 import { stepCam, lookCam, zoomCam, toggleTop, camOver, NO_KEYS, type Cam, type Keys } from './fly-cam'
 import { ramp } from './terrain-ramp'
 import { slopeShade, groundLines } from './fly-ground'   // M319: hillshade + the G grid / contours
-import { resample, POI_COLOR, ROAD_COLOR, type Overlay } from './builder-pois'
+import { resample, POI_COLOR, lineColor, type Overlay } from './builder-pois'
 import { ZonePartsView } from '../../open/ather/zone-parts-view'   // M84 s3: each zone's build, the game's own PieceBody
 import { poolSheet } from '../../open/ather/moonwell-water'
 import { gladeFrame } from '../../open/ather/glade-layer'
@@ -309,15 +309,29 @@ function OverlayLayer({ overlay, heightAt, rev }: { overlay: Overlay; heightAt: 
   const group = useMemo(() => new THREE.Group(), [])
   useEffect(() => {
     const made: { dispose(): void }[] = []
-    const roadMat = new THREE.LineBasicMaterial({ color: ROAD_COLOR, depthTest: false, transparent: true, opacity: 0.95 }); made.push(roadMat)
+    const mats = new Map<string, THREE.LineBasicMaterial>()
+    const matOf = (kind: string) => { const c = lineColor(kind); let m = mats.get(c); if (!m) { mats.set(c, m = new THREE.LineBasicMaterial({ color: c, depthTest: false, transparent: true, opacity: 0.95 })); made.push(m) } return m }
     for (const r of overlay.roads) {
       let run: number[] = []
       const flush = () => {
-        if (run.length >= 6) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(run, 3)); made.push(g); const l = new THREE.Line(g, roadMat); l.renderOrder = 3; l.userData.overlay = 'road'; group.add(l) }
+        if (run.length >= 6) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(run, 3)); made.push(g); const l = new THREE.Line(g, matOf(r.kind)); l.renderOrder = 3; l.userData.overlay = 'road'; l.userData.kind = r.kind; group.add(l) }
         run = []
       }
       for (const [x, z] of resample(r.pts, 8)) { const h = heightAt(x, z); if (Number.isFinite(h)) run.push(x, h + ROAD_UP, z); else flush() }
       flush()
+    }
+    // M328: the towns' standing buildings, every outline in ONE LineSegments per kind (one draw call; not a mesh, so scene() is unchanged)
+    for (const kind of ['building', 'station'] as const) {
+      const seg: number[] = [], places: Record<string, number> = {}
+      for (const o of overlay.outlines ?? []) {
+        if (o.kind !== kind) continue
+        const ys = o.pts.map(([x, z]) => heightAt(x, z)); if (!ys.every(Number.isFinite)) continue
+        for (let k = 0; k < o.pts.length; k++) { const j = (k + 1) % o.pts.length; seg.push(o.pts[k][0], ys[k] + ROAD_UP, o.pts[k][1], o.pts[j][0], ys[j] + ROAD_UP, o.pts[j][1]) }
+        places[o.place] = (places[o.place] ?? 0) + 1
+      }
+      if (!seg.length) continue
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(seg, 3)); made.push(g)
+      const l = new THREE.LineSegments(g, matOf(kind)); l.renderOrder = 3; l.frustumCulled = false; l.userData.overlay = 'outlines'; l.userData.kind = kind; l.userData.places = places; group.add(l)
     }
     for (const p of overlay.pois) {
       const h = heightAt(p.x, p.z); if (!Number.isFinite(h)) continue
@@ -395,8 +409,11 @@ export default function BuilderFly(p: Props) {
       pool: () => { let n = 0; sceneRef.current?.traverse(o => { if (o.userData?.pool) n++ }); return n },
       /** M105: the overlay drawn in the scene: road lines, POI pins, labels (each label's POI + the ground height it sits on) */
       overlay: () => {
-        const n = { roads: 0, pins: 0, labels: [] as { kind: string; name: string; x: number; z: number; y: number }[] }
-        sceneRef.current?.traverse(o => { const k = o.userData?.overlay; if (k === 'road') n.roads++; else if (k === 'pin') n.pins++; else if (k === 'label') n.labels.push(o.userData.poi) })
+        const n = { roads: 0, pins: 0, labels: [] as { kind: string; name: string; x: number; z: number; y: number }[], /** M328 */ bridges: 0, zones: 0, outlines: 0, outlineObjs: 0, byPlace: {} as Record<string, number> }
+        sceneRef.current?.traverse(o => { const k = o.userData?.overlay
+          if (k === 'road') { n.roads++; if (o.userData.kind === 'bridge') n.bridges++; else if (o.userData.kind === 'zone') n.zones++ }
+          else if (k === 'pin') n.pins++; else if (k === 'label') n.labels.push(o.userData.poi)
+          else if (k === 'outlines') { n.outlineObjs++; for (const [id, c] of Object.entries(o.userData.places as Record<string, number>)) { n.byPlace[id] = (n.byPlace[id] ?? 0) + c; n.outlines += c } } })
         return n
       },
       /** M319: the ground-reading state: grid on, line segments drawn (grid / contour / major), the brush ring's depth test + lift, the dot, fog */

@@ -3,7 +3,7 @@
 // READ-ONLY: no stroke, no Save, no Publish (the drafts and live layers are compared before / after and must not move).
 //   For each map (Wilds, Glade, Nyx continent), owner opens /shimmer/dev?view=2d&mode=builder&map=<m>, opens the tile holding a spot-check
 //   POI, then:
-//     1. overlay OFF at start: no overlay in the tile view or the overview
+//     1. overlay OFF at start: no overlay in the tile view or the overview (M328: Nyx = ON at start; step 2 then skips its O)
 //     2. the O key turns it on: the tile view draws markers + road lines; the spot-check POI's marker sits on screen where the
 //        SOURCE DATA puts it (read here independently: network-s1.json, moonwell.ts, continent.json), within 3 px
 //     3. the overview draws every POI + road of the map; the spot-check POI is there at the source's coords
@@ -83,10 +83,12 @@ try {
       await sleep(600)
       // 1. off at start
       const c0 = await drawnCounts(p)
-      if (si === 0) ok(r?.status() === 200 && !c0.tile && !c0.ov, `${m}: overlay off at start: nothing drawn (tile ${!!c0.tile}, overview ${!!c0.ov})`)
-      // 2. O turns it on (the hotkey; focus off any input)
+      // M328: on Nyx the layer is ON from the start (Alex rebuilds the towns over it); the Wilds + Glade still open clear
+      if (si === 0 && m !== 'nyx') ok(r?.status() === 200 && !c0.tile && !c0.ov, `${m}: overlay off at start: nothing drawn (tile ${!!c0.tile}, overview ${!!c0.ov})`)
+      if (si === 0 && m === 'nyx') ok(r?.status() === 200 && !!c0.tile && !!c0.ov, `${m}: overlay ON at start (M328): tile ${!!c0.tile}, overview ${!!c0.ov}`)
+      // 2. O turns it on (the hotkey; focus off any input). Nyx: already on
       await p.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
-      await p.keyboard.press('KeyO')
+      if (m !== 'nyx') await p.keyboard.press('KeyO')
       await p.waitForFunction('!!document.querySelector(\'[data-testid="ov-tile"]\')', { timeout: 30000, polling: 200 }).catch(() => {})
       if (m === 'nyx') await p.waitForFunction('window.__terrain?.overlay?.doors === true', { timeout: 120000, polling: 500 }).catch(() => {})
       await sleep(500)

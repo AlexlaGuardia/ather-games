@@ -55,7 +55,7 @@ const ver = meta.places.find(p => p.id === 'veradyn')!
 ok(near(N.pois.find(p => p.name === 'Veradyn'), ver.x, ver.z) && N.pois.find(p => p.name === 'Veradyn')!.kind === 'stop', 'Veradyn (a city) is a stop at its place')
 ok(N.pois.some(p => p.name === 'Rune Hold' && p.kind === 'stop') || !meta.places.some(p => p.id === 'rune-hold'), 'Rune Hold is a stop')
 const edges = meta.network?.edges ?? meta.roads
-ok(N.roads.filter(r => r.kind !== 'ferry').length === edges.length, 'a line per drivable edge')
+ok(N.roads.filter(r => r.kind !== 'ferry' && r.kind !== 'bridge').length === edges.length, 'a line per drivable edge')   // M328: bridges ride as their own lines (builder-town-outlines.test.ts)
 const e0 = edges[0]; ok(N.roads[0].pts[0][0] === e0.pts[0][0] && N.roads[0].pts[0][1] === e0.pts[0][1], 'a road point is [x, z] of the export\'s [x, z, y]')
 ok(N.roads.filter(r => r.kind === 'ferry').length === (meta.network?.ferries?.length ?? 0), 'a line per ferry')
 // the region's height grid holds the roads: every road point inside the region
