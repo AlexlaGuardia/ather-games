@@ -1064,13 +1064,15 @@
   "id": "step-water-shallow",
   "area": "movement",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (0.6s)",
+  "note": "M337: ElevenLabs take 1 (0.6s) | Sonniss GDC takes",
   "desc": "Wading footstep in shallow water: low splash",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/step-water-shallow-el-1.mp3"
+   "/sfx/el/step-water-shallow-el-1.mp3",
+   "/sfx/sonniss/step-water-shallow-s-1.ogg",
+   "/sfx/sonniss/step-water-shallow-s-2.ogg"
   ],
   "vol": 0.5
  },
@@ -1078,13 +1080,15 @@
   "id": "step-water-deep",
   "area": "movement",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Moving through deep water: swim stroke",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/step-water-deep-el-1.mp3"
+   "/sfx/el/step-water-deep-el-1.mp3",
+   "/sfx/sonniss/step-water-deep-s-1.ogg",
+   "/sfx/sonniss/step-water-deep-s-2.ogg"
   ],
   "vol": 0.5
  },
@@ -1092,13 +1096,15 @@
   "id": "water-enter",
   "area": "movement",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.3s)",
+  "note": "M337: ElevenLabs take 1 (1.3s) | Sonniss GDC takes",
   "desc": "Entering water: splash by body weight",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/water-enter-el-1.mp3"
+   "/sfx/el/water-enter-el-1.mp3",
+   "/sfx/sonniss/water-enter-s-1.ogg",
+   "/sfx/sonniss/water-enter-s-2.ogg"
   ],
   "vol": 0.5
  },
@@ -1106,13 +1112,15 @@
   "id": "water-exit",
   "area": "movement",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.3s)",
+  "note": "M337: ElevenLabs take 1 (1.3s) | Sonniss GDC takes",
   "desc": "Leaving water: drip and shake",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/water-exit-el-1.mp3"
+   "/sfx/el/water-exit-el-1.mp3",
+   "/sfx/sonniss/water-exit-s-1.ogg",
+   "/sfx/sonniss/water-exit-s-2.ogg"
   ],
   "vol": 0.5
  },
@@ -1120,13 +1128,15 @@
   "id": "land-water",
   "area": "movement",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Landing in water: splash",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/land-water-el-1.mp3"
+   "/sfx/el/land-water-el-1.mp3",
+   "/sfx/sonniss/land-water-s-1.ogg",
+   "/sfx/sonniss/land-water-s-2.ogg"
   ],
   "vol": 0.5
  },
@@ -1150,13 +1160,15 @@
   "id": "jump-water",
   "area": "movement",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (0.9s)",
+  "note": "M337: ElevenLabs take 1 (0.9s) | Sonniss GDC takes",
   "desc": "Jump out of water: push-off splash",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/jump-water-el-1.mp3"
+   "/sfx/el/jump-water-el-1.mp3",
+   "/sfx/sonniss/jump-water-s-1.ogg",
+   "/sfx/sonniss/jump-water-s-2.ogg"
   ],
   "vol": 0.5
  },
@@ -1180,13 +1192,14 @@
   "id": "sprint-breath",
   "area": "movement",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Sprint breath: short breathy loop that ends when the sprint ends",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/sprint-breath-el-1.mp3"
+   "/sfx/el/sprint-breath-el-1.mp3",
+   "/sfx/sonniss/sprint-breath-s-1.ogg"
   ],
   "vol": 0.5
  },
@@ -1411,26 +1424,30 @@
   "id": "gun-twins-fire",
   "area": "guns",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (0.8s)",
+  "note": "M337: ElevenLabs take 1 (0.8s) | Sonniss GDC takes",
   "desc": "DB2 Twins: shot fired",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/gun-twins-fire-el-1.mp3"
+   "/sfx/el/gun-twins-fire-el-1.mp3",
+   "/sfx/sonniss/gun-twins-fire-s-1.ogg",
+   "/sfx/sonniss/gun-twins-fire-s-2.ogg"
   ]
  },
  {
   "id": "gun-twins-reload",
   "area": "guns",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.8s)",
+  "note": "M337: ElevenLabs take 1 (1.8s) | Sonniss GDC takes",
   "desc": "DB2 Twins: reload (start to finish)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/gun-twins-reload-el-1.mp3"
+   "/sfx/el/gun-twins-reload-el-1.mp3",
+   "/sfx/sonniss/gun-twins-reload-s-1.ogg",
+   "/sfx/sonniss/gun-twins-reload-s-2.ogg"
   ]
  },
  {
@@ -1452,26 +1469,30 @@
   "id": "gun-backbone-fire",
   "area": "guns",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (0.8s)",
+  "note": "M337: ElevenLabs take 1 (0.8s) | Sonniss GDC takes",
   "desc": "Backbone: shot fired",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/gun-backbone-fire-el-1.mp3"
+   "/sfx/el/gun-backbone-fire-el-1.mp3",
+   "/sfx/sonniss/gun-backbone-fire-s-1.ogg",
+   "/sfx/sonniss/gun-backbone-fire-s-2.ogg"
   ]
  },
  {
   "id": "gun-backbone-reload",
   "area": "guns",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.8s)",
+  "note": "M337: ElevenLabs take 1 (1.8s) | Sonniss GDC takes",
   "desc": "Backbone: reload (start to finish)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/gun-backbone-reload-el-1.mp3"
+   "/sfx/el/gun-backbone-reload-el-1.mp3",
+   "/sfx/sonniss/gun-backbone-reload-s-1.ogg",
+   "/sfx/sonniss/gun-backbone-reload-s-2.ogg"
   ]
  },
  {
@@ -1493,26 +1514,30 @@
   "id": "gun-roar-fire",
   "area": "guns",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (0.8s)",
+  "note": "M337: ElevenLabs take 1 (0.8s) | Sonniss GDC takes",
   "desc": "Roar: shot fired",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/gun-roar-fire-el-1.mp3"
+   "/sfx/el/gun-roar-fire-el-1.mp3",
+   "/sfx/sonniss/gun-roar-fire-s-1.ogg",
+   "/sfx/sonniss/gun-roar-fire-s-2.ogg"
   ]
  },
  {
   "id": "gun-roar-reload",
   "area": "guns",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.8s)",
+  "note": "M337: ElevenLabs take 1 (1.8s) | Sonniss GDC takes",
   "desc": "Roar: reload (start to finish)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/gun-roar-reload-el-1.mp3"
+   "/sfx/el/gun-roar-reload-el-1.mp3",
+   "/sfx/sonniss/gun-roar-reload-s-1.ogg",
+   "/sfx/sonniss/gun-roar-reload-s-2.ogg"
   ]
  },
  {
@@ -1534,26 +1559,30 @@
   "id": "gun-charred-rifle-fire",
   "area": "guns",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (0.8s)",
+  "note": "M337: ElevenLabs take 1 (0.8s) | Sonniss GDC takes",
   "desc": "Charred Rifle: shot fired",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/gun-charred-rifle-fire-el-1.mp3"
+   "/sfx/el/gun-charred-rifle-fire-el-1.mp3",
+   "/sfx/sonniss/gun-charred-rifle-fire-s-1.ogg",
+   "/sfx/sonniss/gun-charred-rifle-fire-s-2.ogg"
   ]
  },
  {
   "id": "gun-charred-rifle-reload",
   "area": "guns",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.8s)",
+  "note": "M337: ElevenLabs take 1 (1.8s) | Sonniss GDC takes",
   "desc": "Charred Rifle: reload (start to finish)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/gun-charred-rifle-reload-el-1.mp3"
+   "/sfx/el/gun-charred-rifle-reload-el-1.mp3",
+   "/sfx/sonniss/gun-charred-rifle-reload-s-1.ogg",
+   "/sfx/sonniss/gun-charred-rifle-reload-s-2.ogg"
   ]
  },
  {
@@ -1575,26 +1604,30 @@
   "id": "gun-grinder-fire",
   "area": "guns",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (0.8s)",
+  "note": "M337: ElevenLabs take 1 (0.8s) | Sonniss GDC takes",
   "desc": "Grinder: shot fired",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/gun-grinder-fire-el-1.mp3"
+   "/sfx/el/gun-grinder-fire-el-1.mp3",
+   "/sfx/sonniss/gun-grinder-fire-s-1.ogg",
+   "/sfx/sonniss/gun-grinder-fire-s-2.ogg"
   ]
  },
  {
   "id": "gun-grinder-reload",
   "area": "guns",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.8s)",
+  "note": "M337: ElevenLabs take 1 (1.8s) | Sonniss GDC takes",
   "desc": "Grinder: reload (start to finish)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/gun-grinder-reload-el-1.mp3"
+   "/sfx/el/gun-grinder-reload-el-1.mp3",
+   "/sfx/sonniss/gun-grinder-reload-s-1.ogg",
+   "/sfx/sonniss/gun-grinder-reload-s-2.ogg"
   ]
  },
  {
@@ -1676,13 +1709,15 @@
   "id": "gun-round-whiz",
   "area": "guns",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (0.6s)",
+  "note": "M337: ElevenLabs take 1 (0.6s) | Sonniss GDC takes",
   "desc": "A round passing close to the keeper",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/gun-round-whiz-el-1.mp3"
+   "/sfx/el/gun-round-whiz-el-1.mp3",
+   "/sfx/sonniss/gun-round-whiz-s-1.ogg",
+   "/sfx/sonniss/gun-round-whiz-s-2.ogg"
   ]
  },
  {
@@ -1749,52 +1784,60 @@
   "id": "move-flame-manipulation-worn",
   "area": "moves-passive",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.2s)",
+  "note": "M337: ElevenLabs take 1 (1.2s) | Sonniss GDC takes",
   "desc": "Flame Manipulation: put on (and a quiet held loop while it drains, if it does)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-flame-manipulation-worn-el-1.mp3"
+   "/sfx/el/move-flame-manipulation-worn-el-1.mp3",
+   "/sfx/sonniss/move-flame-manipulation-worn-s-1.ogg",
+   "/sfx/sonniss/move-flame-manipulation-worn-s-2.ogg"
   ]
  },
  {
   "id": "move-flame-manipulation-off",
   "area": "moves-passive",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Flame Manipulation: dropped or run dry",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-flame-manipulation-off-el-1.mp3"
+   "/sfx/el/move-flame-manipulation-off-el-1.mp3",
+   "/sfx/sonniss/move-flame-manipulation-off-s-1.ogg",
+   "/sfx/sonniss/move-flame-manipulation-off-s-2.ogg"
   ]
  },
  {
   "id": "move-moisture-gathering-worn",
   "area": "moves-passive",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.2s)",
+  "note": "M337: ElevenLabs take 1 (1.2s) | Sonniss GDC takes",
   "desc": "Moisture Gathering: put on (and a quiet held loop while it drains, if it does)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-moisture-gathering-worn-el-1.mp3"
+   "/sfx/el/move-moisture-gathering-worn-el-1.mp3",
+   "/sfx/sonniss/move-moisture-gathering-worn-s-1.ogg",
+   "/sfx/sonniss/move-moisture-gathering-worn-s-2.ogg"
   ]
  },
  {
   "id": "move-moisture-gathering-off",
   "area": "moves-passive",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Moisture Gathering: dropped or run dry",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-moisture-gathering-off-el-1.mp3"
+   "/sfx/el/move-moisture-gathering-off-el-1.mp3",
+   "/sfx/sonniss/move-moisture-gathering-off-s-1.ogg",
+   "/sfx/sonniss/move-moisture-gathering-off-s-2.ogg"
   ]
  },
  {
@@ -1831,52 +1874,60 @@
   "id": "move-bind-mastery-worn",
   "area": "moves-passive",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.2s)",
+  "note": "M337: ElevenLabs take 1 (1.2s) | Sonniss GDC takes",
   "desc": "Bind Mastery: put on (and a quiet held loop while it drains, if it does)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-bind-mastery-worn-el-1.mp3"
+   "/sfx/el/move-bind-mastery-worn-el-1.mp3",
+   "/sfx/sonniss/move-bind-mastery-worn-s-1.ogg",
+   "/sfx/sonniss/move-bind-mastery-worn-s-2.ogg"
   ]
  },
  {
   "id": "move-bind-mastery-off",
   "area": "moves-passive",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Bind Mastery: dropped or run dry",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-bind-mastery-off-el-1.mp3"
+   "/sfx/el/move-bind-mastery-off-el-1.mp3",
+   "/sfx/sonniss/move-bind-mastery-off-s-1.ogg",
+   "/sfx/sonniss/move-bind-mastery-off-s-2.ogg"
   ]
  },
  {
   "id": "move-flame-cloak-worn",
   "area": "moves-passive",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.2s)",
+  "note": "M337: ElevenLabs take 1 (1.2s) | Sonniss GDC takes",
   "desc": "Flame Cloak: put on (and a quiet held loop while it drains, if it does)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-flame-cloak-worn-el-1.mp3"
+   "/sfx/el/move-flame-cloak-worn-el-1.mp3",
+   "/sfx/sonniss/move-flame-cloak-worn-s-1.ogg",
+   "/sfx/sonniss/move-flame-cloak-worn-s-2.ogg"
   ]
  },
  {
   "id": "move-flame-cloak-off",
   "area": "moves-passive",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Flame Cloak: dropped or run dry",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-flame-cloak-off-el-1.mp3"
+   "/sfx/el/move-flame-cloak-off-el-1.mp3",
+   "/sfx/sonniss/move-flame-cloak-off-s-1.ogg",
+   "/sfx/sonniss/move-flame-cloak-off-s-2.ogg"
   ]
  },
  {
@@ -1913,26 +1964,30 @@
   "id": "move-storm-cloak-worn",
   "area": "moves-passive",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.2s)",
+  "note": "M337: ElevenLabs take 1 (1.2s) | Sonniss GDC takes",
   "desc": "Storm Cloak: put on (and a quiet held loop while it drains, if it does)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-storm-cloak-worn-el-1.mp3"
+   "/sfx/el/move-storm-cloak-worn-el-1.mp3",
+   "/sfx/sonniss/move-storm-cloak-worn-s-1.ogg",
+   "/sfx/sonniss/move-storm-cloak-worn-s-2.ogg"
   ]
  },
  {
   "id": "move-storm-cloak-off",
   "area": "moves-passive",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Storm Cloak: dropped or run dry",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-storm-cloak-off-el-1.mp3"
+   "/sfx/el/move-storm-cloak-off-el-1.mp3",
+   "/sfx/sonniss/move-storm-cloak-off-s-1.ogg",
+   "/sfx/sonniss/move-storm-cloak-off-s-2.ogg"
   ]
  },
  {
@@ -1969,52 +2024,60 @@
   "id": "move-tremor-sense-worn",
   "area": "moves-passive",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.2s)",
+  "note": "M337: ElevenLabs take 1 (1.2s) | Sonniss GDC takes",
   "desc": "Tremor Sense: put on (and a quiet held loop while it drains, if it does)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-tremor-sense-worn-el-1.mp3"
+   "/sfx/el/move-tremor-sense-worn-el-1.mp3",
+   "/sfx/sonniss/move-tremor-sense-worn-s-1.ogg",
+   "/sfx/sonniss/move-tremor-sense-worn-s-2.ogg"
   ]
  },
  {
   "id": "move-tremor-sense-off",
   "area": "moves-passive",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Tremor Sense: dropped or run dry",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-tremor-sense-off-el-1.mp3"
+   "/sfx/el/move-tremor-sense-off-el-1.mp3",
+   "/sfx/sonniss/move-tremor-sense-off-s-1.ogg",
+   "/sfx/sonniss/move-tremor-sense-off-s-2.ogg"
   ]
  },
  {
   "id": "move-static-burst-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Static Burst: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-static-burst-cast-el-1.mp3"
+   "/sfx/el/move-static-burst-cast-el-1.mp3",
+   "/sfx/sonniss/move-static-burst-cast-s-1.ogg",
+   "/sfx/sonniss/move-static-burst-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-static-burst-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Static Burst: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-static-burst-travel-el-1.mp3"
+   "/sfx/el/move-static-burst-travel-el-1.mp3",
+   "/sfx/sonniss/move-static-burst-travel-s-1.ogg",
+   "/sfx/sonniss/move-static-burst-travel-s-2.ogg"
   ]
  },
  {
@@ -2036,26 +2099,30 @@
   "id": "move-firewall-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Firewall: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-firewall-cast-el-1.mp3"
+   "/sfx/el/move-firewall-cast-el-1.mp3",
+   "/sfx/sonniss/move-firewall-cast-s-1.ogg",
+   "/sfx/sonniss/move-firewall-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-firewall-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Firewall: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-firewall-travel-el-1.mp3"
+   "/sfx/el/move-firewall-travel-el-1.mp3",
+   "/sfx/sonniss/move-firewall-travel-s-1.ogg",
+   "/sfx/sonniss/move-firewall-travel-s-2.ogg"
   ]
  },
  {
@@ -2077,26 +2144,30 @@
   "id": "move-flame-infusion-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Flame Infusion: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-flame-infusion-cast-el-1.mp3"
+   "/sfx/el/move-flame-infusion-cast-el-1.mp3",
+   "/sfx/sonniss/move-flame-infusion-cast-s-1.ogg",
+   "/sfx/sonniss/move-flame-infusion-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-flame-infusion-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Flame Infusion: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-flame-infusion-travel-el-1.mp3"
+   "/sfx/el/move-flame-infusion-travel-el-1.mp3",
+   "/sfx/sonniss/move-flame-infusion-travel-s-1.ogg",
+   "/sfx/sonniss/move-flame-infusion-travel-s-2.ogg"
   ]
  },
  {
@@ -2118,26 +2189,30 @@
   "id": "move-mend-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Mend: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-mend-cast-el-1.mp3"
+   "/sfx/el/move-mend-cast-el-1.mp3",
+   "/sfx/sonniss/move-mend-cast-s-1.ogg",
+   "/sfx/sonniss/move-mend-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-mend-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Mend: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-mend-travel-el-1.mp3"
+   "/sfx/el/move-mend-travel-el-1.mp3",
+   "/sfx/sonniss/move-mend-travel-s-1.ogg",
+   "/sfx/sonniss/move-mend-travel-s-2.ogg"
   ]
  },
  {
@@ -2159,26 +2234,30 @@
   "id": "move-ice-dart-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Ice Dart: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-ice-dart-cast-el-1.mp3"
+   "/sfx/el/move-ice-dart-cast-el-1.mp3",
+   "/sfx/sonniss/move-ice-dart-cast-s-1.ogg",
+   "/sfx/sonniss/move-ice-dart-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-ice-dart-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Ice Dart: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-ice-dart-travel-el-1.mp3"
+   "/sfx/el/move-ice-dart-travel-el-1.mp3",
+   "/sfx/sonniss/move-ice-dart-travel-s-1.ogg",
+   "/sfx/sonniss/move-ice-dart-travel-s-2.ogg"
   ]
  },
  {
@@ -2200,26 +2279,30 @@
   "id": "move-enlighten-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Enlighten: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-enlighten-cast-el-1.mp3"
+   "/sfx/el/move-enlighten-cast-el-1.mp3",
+   "/sfx/sonniss/move-enlighten-cast-s-1.ogg",
+   "/sfx/sonniss/move-enlighten-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-enlighten-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Enlighten: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-enlighten-travel-el-1.mp3"
+   "/sfx/el/move-enlighten-travel-el-1.mp3",
+   "/sfx/sonniss/move-enlighten-travel-s-1.ogg",
+   "/sfx/sonniss/move-enlighten-travel-s-2.ogg"
   ]
  },
  {
@@ -2241,26 +2324,30 @@
   "id": "move-stonewall-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Stonewall: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-stonewall-cast-el-1.mp3"
+   "/sfx/el/move-stonewall-cast-el-1.mp3",
+   "/sfx/sonniss/move-stonewall-cast-s-1.ogg",
+   "/sfx/sonniss/move-stonewall-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-stonewall-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Stonewall: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-stonewall-travel-el-1.mp3"
+   "/sfx/el/move-stonewall-travel-el-1.mp3",
+   "/sfx/sonniss/move-stonewall-travel-s-1.ogg",
+   "/sfx/sonniss/move-stonewall-travel-s-2.ogg"
   ]
  },
  {
@@ -2282,26 +2369,30 @@
   "id": "move-shackle-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Shackle: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-shackle-cast-el-1.mp3"
+   "/sfx/el/move-shackle-cast-el-1.mp3",
+   "/sfx/sonniss/move-shackle-cast-s-1.ogg",
+   "/sfx/sonniss/move-shackle-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-shackle-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Shackle: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-shackle-travel-el-1.mp3"
+   "/sfx/el/move-shackle-travel-el-1.mp3",
+   "/sfx/sonniss/move-shackle-travel-s-1.ogg",
+   "/sfx/sonniss/move-shackle-travel-s-2.ogg"
   ]
  },
  {
@@ -2323,26 +2414,30 @@
   "id": "move-living-architecture-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Living Architecture: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-living-architecture-cast-el-1.mp3"
+   "/sfx/el/move-living-architecture-cast-el-1.mp3",
+   "/sfx/sonniss/move-living-architecture-cast-s-1.ogg",
+   "/sfx/sonniss/move-living-architecture-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-living-architecture-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Living Architecture: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-living-architecture-travel-el-1.mp3"
+   "/sfx/el/move-living-architecture-travel-el-1.mp3",
+   "/sfx/sonniss/move-living-architecture-travel-s-1.ogg",
+   "/sfx/sonniss/move-living-architecture-travel-s-2.ogg"
   ]
  },
  {
@@ -2364,26 +2459,30 @@
   "id": "move-tidal-arms-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Tidal Arms: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-tidal-arms-cast-el-1.mp3"
+   "/sfx/el/move-tidal-arms-cast-el-1.mp3",
+   "/sfx/sonniss/move-tidal-arms-cast-s-1.ogg",
+   "/sfx/sonniss/move-tidal-arms-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-tidal-arms-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Tidal Arms: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-tidal-arms-travel-el-1.mp3"
+   "/sfx/el/move-tidal-arms-travel-el-1.mp3",
+   "/sfx/sonniss/move-tidal-arms-travel-s-1.ogg",
+   "/sfx/sonniss/move-tidal-arms-travel-s-2.ogg"
   ]
  },
  {
@@ -2405,26 +2504,30 @@
   "id": "move-flash-freeze-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Flash Freeze: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-flash-freeze-cast-el-1.mp3"
+   "/sfx/el/move-flash-freeze-cast-el-1.mp3",
+   "/sfx/sonniss/move-flash-freeze-cast-s-1.ogg",
+   "/sfx/sonniss/move-flash-freeze-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-flash-freeze-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Flash Freeze: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-flash-freeze-travel-el-1.mp3"
+   "/sfx/el/move-flash-freeze-travel-el-1.mp3",
+   "/sfx/sonniss/move-flash-freeze-travel-s-1.ogg",
+   "/sfx/sonniss/move-flash-freeze-travel-s-2.ogg"
   ]
  },
  {
@@ -2446,26 +2549,30 @@
   "id": "move-pressure-lance-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Pressure Lance: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-pressure-lance-cast-el-1.mp3"
+   "/sfx/el/move-pressure-lance-cast-el-1.mp3",
+   "/sfx/sonniss/move-pressure-lance-cast-s-1.ogg",
+   "/sfx/sonniss/move-pressure-lance-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-pressure-lance-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Pressure Lance: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-pressure-lance-travel-el-1.mp3"
+   "/sfx/el/move-pressure-lance-travel-el-1.mp3",
+   "/sfx/sonniss/move-pressure-lance-travel-s-1.ogg",
+   "/sfx/sonniss/move-pressure-lance-travel-s-2.ogg"
   ]
  },
  {
@@ -2487,26 +2594,30 @@
   "id": "move-fog-bank-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Fog Bank: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-fog-bank-cast-el-1.mp3"
+   "/sfx/el/move-fog-bank-cast-el-1.mp3",
+   "/sfx/sonniss/move-fog-bank-cast-s-1.ogg",
+   "/sfx/sonniss/move-fog-bank-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-fog-bank-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Fog Bank: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-fog-bank-travel-el-1.mp3"
+   "/sfx/el/move-fog-bank-travel-el-1.mp3",
+   "/sfx/sonniss/move-fog-bank-travel-s-1.ogg",
+   "/sfx/sonniss/move-fog-bank-travel-s-2.ogg"
   ]
  },
  {
@@ -2528,26 +2639,30 @@
   "id": "move-drowning-grasp-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Drowning Grasp: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-drowning-grasp-cast-el-1.mp3"
+   "/sfx/el/move-drowning-grasp-cast-el-1.mp3",
+   "/sfx/sonniss/move-drowning-grasp-cast-s-1.ogg",
+   "/sfx/sonniss/move-drowning-grasp-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-drowning-grasp-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Drowning Grasp: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-drowning-grasp-travel-el-1.mp3"
+   "/sfx/el/move-drowning-grasp-travel-el-1.mp3",
+   "/sfx/sonniss/move-drowning-grasp-travel-s-1.ogg",
+   "/sfx/sonniss/move-drowning-grasp-travel-s-2.ogg"
   ]
  },
  {
@@ -2569,26 +2684,30 @@
   "id": "move-glacial-path-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Glacial Path: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-glacial-path-cast-el-1.mp3"
+   "/sfx/el/move-glacial-path-cast-el-1.mp3",
+   "/sfx/sonniss/move-glacial-path-cast-s-1.ogg",
+   "/sfx/sonniss/move-glacial-path-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-glacial-path-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Glacial Path: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-glacial-path-travel-el-1.mp3"
+   "/sfx/el/move-glacial-path-travel-el-1.mp3",
+   "/sfx/sonniss/move-glacial-path-travel-s-1.ogg",
+   "/sfx/sonniss/move-glacial-path-travel-s-2.ogg"
   ]
  },
  {
@@ -2610,26 +2729,30 @@
   "id": "move-lava-stride-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Lava Stride: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-lava-stride-cast-el-1.mp3"
+   "/sfx/el/move-lava-stride-cast-el-1.mp3",
+   "/sfx/sonniss/move-lava-stride-cast-s-1.ogg",
+   "/sfx/sonniss/move-lava-stride-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-lava-stride-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Lava Stride: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-lava-stride-travel-el-1.mp3"
+   "/sfx/el/move-lava-stride-travel-el-1.mp3",
+   "/sfx/sonniss/move-lava-stride-travel-s-1.ogg",
+   "/sfx/sonniss/move-lava-stride-travel-s-2.ogg"
   ]
  },
  {
@@ -2651,26 +2774,30 @@
   "id": "move-flashpoint-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Flashpoint: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-flashpoint-cast-el-1.mp3"
+   "/sfx/el/move-flashpoint-cast-el-1.mp3",
+   "/sfx/sonniss/move-flashpoint-cast-s-1.ogg",
+   "/sfx/sonniss/move-flashpoint-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-flashpoint-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Flashpoint: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-flashpoint-travel-el-1.mp3"
+   "/sfx/el/move-flashpoint-travel-el-1.mp3",
+   "/sfx/sonniss/move-flashpoint-travel-s-1.ogg",
+   "/sfx/sonniss/move-flashpoint-travel-s-2.ogg"
   ]
  },
  {
@@ -2692,26 +2819,30 @@
   "id": "move-forge-fist-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Forge Fist: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-forge-fist-cast-el-1.mp3"
+   "/sfx/el/move-forge-fist-cast-el-1.mp3",
+   "/sfx/sonniss/move-forge-fist-cast-s-1.ogg",
+   "/sfx/sonniss/move-forge-fist-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-forge-fist-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Forge Fist: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-forge-fist-travel-el-1.mp3"
+   "/sfx/el/move-forge-fist-travel-el-1.mp3",
+   "/sfx/sonniss/move-forge-fist-travel-s-1.ogg",
+   "/sfx/sonniss/move-forge-fist-travel-s-2.ogg"
   ]
  },
  {
@@ -2733,26 +2864,30 @@
   "id": "move-heat-mirage-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Heat Mirage: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-heat-mirage-cast-el-1.mp3"
+   "/sfx/el/move-heat-mirage-cast-el-1.mp3",
+   "/sfx/sonniss/move-heat-mirage-cast-s-1.ogg",
+   "/sfx/sonniss/move-heat-mirage-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-heat-mirage-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Heat Mirage: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-heat-mirage-travel-el-1.mp3"
+   "/sfx/el/move-heat-mirage-travel-el-1.mp3",
+   "/sfx/sonniss/move-heat-mirage-travel-s-1.ogg",
+   "/sfx/sonniss/move-heat-mirage-travel-s-2.ogg"
   ]
  },
  {
@@ -2774,26 +2909,30 @@
   "id": "move-volcano-spike-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Volcano Spike: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-volcano-spike-cast-el-1.mp3"
+   "/sfx/el/move-volcano-spike-cast-el-1.mp3",
+   "/sfx/sonniss/move-volcano-spike-cast-s-1.ogg",
+   "/sfx/sonniss/move-volcano-spike-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-volcano-spike-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Volcano Spike: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-volcano-spike-travel-el-1.mp3"
+   "/sfx/el/move-volcano-spike-travel-el-1.mp3",
+   "/sfx/sonniss/move-volcano-spike-travel-s-1.ogg",
+   "/sfx/sonniss/move-volcano-spike-travel-s-2.ogg"
   ]
  },
  {
@@ -2815,26 +2954,30 @@
   "id": "move-ember-trail-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Ember Trail: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-ember-trail-cast-el-1.mp3"
+   "/sfx/el/move-ember-trail-cast-el-1.mp3",
+   "/sfx/sonniss/move-ember-trail-cast-s-1.ogg",
+   "/sfx/sonniss/move-ember-trail-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-ember-trail-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Ember Trail: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-ember-trail-travel-el-1.mp3"
+   "/sfx/el/move-ember-trail-travel-el-1.mp3",
+   "/sfx/sonniss/move-ember-trail-travel-s-1.ogg",
+   "/sfx/sonniss/move-ember-trail-travel-s-2.ogg"
   ]
  },
  {
@@ -2856,26 +2999,30 @@
   "id": "move-crystal-barrage-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Crystal Barrage: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-crystal-barrage-cast-el-1.mp3"
+   "/sfx/el/move-crystal-barrage-cast-el-1.mp3",
+   "/sfx/sonniss/move-crystal-barrage-cast-s-1.ogg",
+   "/sfx/sonniss/move-crystal-barrage-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-crystal-barrage-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Crystal Barrage: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-crystal-barrage-travel-el-1.mp3"
+   "/sfx/el/move-crystal-barrage-travel-el-1.mp3",
+   "/sfx/sonniss/move-crystal-barrage-travel-s-1.ogg",
+   "/sfx/sonniss/move-crystal-barrage-travel-s-2.ogg"
   ]
  },
  {
@@ -2897,26 +3044,30 @@
   "id": "move-grindstone-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Grindstone: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-grindstone-cast-el-1.mp3"
+   "/sfx/el/move-grindstone-cast-el-1.mp3",
+   "/sfx/sonniss/move-grindstone-cast-s-1.ogg",
+   "/sfx/sonniss/move-grindstone-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-grindstone-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Grindstone: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-grindstone-travel-el-1.mp3"
+   "/sfx/el/move-grindstone-travel-el-1.mp3",
+   "/sfx/sonniss/move-grindstone-travel-s-1.ogg",
+   "/sfx/sonniss/move-grindstone-travel-s-2.ogg"
   ]
  },
  {
@@ -2938,26 +3089,30 @@
   "id": "move-dust-lung-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Dust Lung: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-dust-lung-cast-el-1.mp3"
+   "/sfx/el/move-dust-lung-cast-el-1.mp3",
+   "/sfx/sonniss/move-dust-lung-cast-s-1.ogg",
+   "/sfx/sonniss/move-dust-lung-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-dust-lung-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Dust Lung: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-dust-lung-travel-el-1.mp3"
+   "/sfx/el/move-dust-lung-travel-el-1.mp3",
+   "/sfx/sonniss/move-dust-lung-travel-s-1.ogg",
+   "/sfx/sonniss/move-dust-lung-travel-s-2.ogg"
   ]
  },
  {
@@ -2979,26 +3134,30 @@
   "id": "move-quake-step-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Quake Step: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-quake-step-cast-el-1.mp3"
+   "/sfx/el/move-quake-step-cast-el-1.mp3",
+   "/sfx/sonniss/move-quake-step-cast-s-1.ogg",
+   "/sfx/sonniss/move-quake-step-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-quake-step-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Quake Step: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-quake-step-travel-el-1.mp3"
+   "/sfx/el/move-quake-step-travel-el-1.mp3",
+   "/sfx/sonniss/move-quake-step-travel-s-1.ogg",
+   "/sfx/sonniss/move-quake-step-travel-s-2.ogg"
   ]
  },
  {
@@ -3020,26 +3179,30 @@
   "id": "move-shard-grenade-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Shard Grenade: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-shard-grenade-cast-el-1.mp3"
+   "/sfx/el/move-shard-grenade-cast-el-1.mp3",
+   "/sfx/sonniss/move-shard-grenade-cast-s-1.ogg",
+   "/sfx/sonniss/move-shard-grenade-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-shard-grenade-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Shard Grenade: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-shard-grenade-travel-el-1.mp3"
+   "/sfx/el/move-shard-grenade-travel-el-1.mp3",
+   "/sfx/sonniss/move-shard-grenade-travel-s-1.ogg",
+   "/sfx/sonniss/move-shard-grenade-travel-s-2.ogg"
   ]
  },
  {
@@ -3061,26 +3224,30 @@
   "id": "move-sandstorm-veil-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Sandstorm Veil: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-sandstorm-veil-cast-el-1.mp3"
+   "/sfx/el/move-sandstorm-veil-cast-el-1.mp3",
+   "/sfx/sonniss/move-sandstorm-veil-cast-s-1.ogg",
+   "/sfx/sonniss/move-sandstorm-veil-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-sandstorm-veil-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Sandstorm Veil: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-sandstorm-veil-travel-el-1.mp3"
+   "/sfx/el/move-sandstorm-veil-travel-el-1.mp3",
+   "/sfx/sonniss/move-sandstorm-veil-travel-s-1.ogg",
+   "/sfx/sonniss/move-sandstorm-veil-travel-s-2.ogg"
   ]
  },
  {
@@ -3102,26 +3269,30 @@
   "id": "move-overcharge-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Overcharge: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-overcharge-cast-el-1.mp3"
+   "/sfx/el/move-overcharge-cast-el-1.mp3",
+   "/sfx/sonniss/move-overcharge-cast-s-1.ogg",
+   "/sfx/sonniss/move-overcharge-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-overcharge-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Overcharge: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-overcharge-travel-el-1.mp3"
+   "/sfx/el/move-overcharge-travel-el-1.mp3",
+   "/sfx/sonniss/move-overcharge-travel-s-1.ogg",
+   "/sfx/sonniss/move-overcharge-travel-s-2.ogg"
   ]
  },
  {
@@ -3143,26 +3314,30 @@
   "id": "move-gale-cutter-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Gale Cutter: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-gale-cutter-cast-el-1.mp3"
+   "/sfx/el/move-gale-cutter-cast-el-1.mp3",
+   "/sfx/sonniss/move-gale-cutter-cast-s-1.ogg",
+   "/sfx/sonniss/move-gale-cutter-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-gale-cutter-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Gale Cutter: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-gale-cutter-travel-el-1.mp3"
+   "/sfx/el/move-gale-cutter-travel-el-1.mp3",
+   "/sfx/sonniss/move-gale-cutter-travel-s-1.ogg",
+   "/sfx/sonniss/move-gale-cutter-travel-s-2.ogg"
   ]
  },
  {
@@ -3184,26 +3359,30 @@
   "id": "move-updraft-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Updraft: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-updraft-cast-el-1.mp3"
+   "/sfx/el/move-updraft-cast-el-1.mp3",
+   "/sfx/sonniss/move-updraft-cast-s-1.ogg",
+   "/sfx/sonniss/move-updraft-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-updraft-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Updraft: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-updraft-travel-el-1.mp3"
+   "/sfx/el/move-updraft-travel-el-1.mp3",
+   "/sfx/sonniss/move-updraft-travel-s-1.ogg",
+   "/sfx/sonniss/move-updraft-travel-s-2.ogg"
   ]
  },
  {
@@ -3225,26 +3404,30 @@
   "id": "move-thunder-step-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Thunder Step: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-thunder-step-cast-el-1.mp3"
+   "/sfx/el/move-thunder-step-cast-el-1.mp3",
+   "/sfx/sonniss/move-thunder-step-cast-s-1.ogg",
+   "/sfx/sonniss/move-thunder-step-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-thunder-step-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Thunder Step: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-thunder-step-travel-el-1.mp3"
+   "/sfx/el/move-thunder-step-travel-el-1.mp3",
+   "/sfx/sonniss/move-thunder-step-travel-s-1.ogg",
+   "/sfx/sonniss/move-thunder-step-travel-s-2.ogg"
   ]
  },
  {
@@ -3266,26 +3449,30 @@
   "id": "move-bolt-snipe-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Bolt Snipe: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-bolt-snipe-cast-el-1.mp3"
+   "/sfx/el/move-bolt-snipe-cast-el-1.mp3",
+   "/sfx/sonniss/move-bolt-snipe-cast-s-1.ogg",
+   "/sfx/sonniss/move-bolt-snipe-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-bolt-snipe-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Bolt Snipe: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-bolt-snipe-travel-el-1.mp3"
+   "/sfx/el/move-bolt-snipe-travel-el-1.mp3",
+   "/sfx/sonniss/move-bolt-snipe-travel-s-1.ogg",
+   "/sfx/sonniss/move-bolt-snipe-travel-s-2.ogg"
   ]
  },
  {
@@ -3307,26 +3494,30 @@
   "id": "move-static-field-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Static Field: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-static-field-cast-el-1.mp3"
+   "/sfx/el/move-static-field-cast-el-1.mp3",
+   "/sfx/sonniss/move-static-field-cast-s-1.ogg",
+   "/sfx/sonniss/move-static-field-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-static-field-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Static Field: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-static-field-travel-el-1.mp3"
+   "/sfx/el/move-static-field-travel-el-1.mp3",
+   "/sfx/sonniss/move-static-field-travel-s-1.ogg",
+   "/sfx/sonniss/move-static-field-travel-s-2.ogg"
   ]
  },
  {
@@ -3348,26 +3539,30 @@
   "id": "move-pressure-drop-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Pressure Drop: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-pressure-drop-cast-el-1.mp3"
+   "/sfx/el/move-pressure-drop-cast-el-1.mp3",
+   "/sfx/sonniss/move-pressure-drop-cast-s-1.ogg",
+   "/sfx/sonniss/move-pressure-drop-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-pressure-drop-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Pressure Drop: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-pressure-drop-travel-el-1.mp3"
+   "/sfx/el/move-pressure-drop-travel-el-1.mp3",
+   "/sfx/sonniss/move-pressure-drop-travel-s-1.ogg",
+   "/sfx/sonniss/move-pressure-drop-travel-s-2.ogg"
   ]
  },
  {
@@ -3389,26 +3584,30 @@
   "id": "move-quickform-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Quickform: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-quickform-cast-el-1.mp3"
+   "/sfx/el/move-quickform-cast-el-1.mp3",
+   "/sfx/sonniss/move-quickform-cast-s-1.ogg",
+   "/sfx/sonniss/move-quickform-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-quickform-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Quickform: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-quickform-travel-el-1.mp3"
+   "/sfx/el/move-quickform-travel-el-1.mp3",
+   "/sfx/sonniss/move-quickform-travel-s-1.ogg",
+   "/sfx/sonniss/move-quickform-travel-s-2.ogg"
   ]
  },
  {
@@ -3430,26 +3629,30 @@
   "id": "move-waymark-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Waymark: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-waymark-cast-el-1.mp3"
+   "/sfx/el/move-waymark-cast-el-1.mp3",
+   "/sfx/sonniss/move-waymark-cast-s-1.ogg",
+   "/sfx/sonniss/move-waymark-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-waymark-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Waymark: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-waymark-travel-el-1.mp3"
+   "/sfx/el/move-waymark-travel-el-1.mp3",
+   "/sfx/sonniss/move-waymark-travel-s-1.ogg",
+   "/sfx/sonniss/move-waymark-travel-s-2.ogg"
   ]
  },
  {
@@ -3471,26 +3674,30 @@
   "id": "move-forked-bolt-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Forked Bolt: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-forked-bolt-cast-el-1.mp3"
+   "/sfx/el/move-forked-bolt-cast-el-1.mp3",
+   "/sfx/sonniss/move-forked-bolt-cast-s-1.ogg",
+   "/sfx/sonniss/move-forked-bolt-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-forked-bolt-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Forked Bolt: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-forked-bolt-travel-el-1.mp3"
+   "/sfx/el/move-forked-bolt-travel-el-1.mp3",
+   "/sfx/sonniss/move-forked-bolt-travel-s-1.ogg",
+   "/sfx/sonniss/move-forked-bolt-travel-s-2.ogg"
   ]
  },
  {
@@ -3512,26 +3719,30 @@
   "id": "move-squall-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Squall: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-squall-cast-el-1.mp3"
+   "/sfx/el/move-squall-cast-el-1.mp3",
+   "/sfx/sonniss/move-squall-cast-s-1.ogg",
+   "/sfx/sonniss/move-squall-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-squall-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Squall: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-squall-travel-el-1.mp3"
+   "/sfx/el/move-squall-travel-el-1.mp3",
+   "/sfx/sonniss/move-squall-travel-s-1.ogg",
+   "/sfx/sonniss/move-squall-travel-s-2.ogg"
   ]
  },
  {
@@ -3553,26 +3764,30 @@
   "id": "move-keenshard-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Keenshard: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-keenshard-cast-el-1.mp3"
+   "/sfx/el/move-keenshard-cast-el-1.mp3",
+   "/sfx/sonniss/move-keenshard-cast-s-1.ogg",
+   "/sfx/sonniss/move-keenshard-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-keenshard-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Keenshard: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-keenshard-travel-el-1.mp3"
+   "/sfx/el/move-keenshard-travel-el-1.mp3",
+   "/sfx/sonniss/move-keenshard-travel-s-1.ogg",
+   "/sfx/sonniss/move-keenshard-travel-s-2.ogg"
   ]
  },
  {
@@ -3594,26 +3809,30 @@
   "id": "move-meltbore-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Meltbore: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-meltbore-cast-el-1.mp3"
+   "/sfx/el/move-meltbore-cast-el-1.mp3",
+   "/sfx/sonniss/move-meltbore-cast-s-1.ogg",
+   "/sfx/sonniss/move-meltbore-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-meltbore-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Meltbore: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-meltbore-travel-el-1.mp3"
+   "/sfx/el/move-meltbore-travel-el-1.mp3",
+   "/sfx/sonniss/move-meltbore-travel-s-1.ogg",
+   "/sfx/sonniss/move-meltbore-travel-s-2.ogg"
   ]
  },
  {
@@ -3635,26 +3854,30 @@
   "id": "move-hush-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Hush: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-hush-cast-el-1.mp3"
+   "/sfx/el/move-hush-cast-el-1.mp3",
+   "/sfx/sonniss/move-hush-cast-s-1.ogg",
+   "/sfx/sonniss/move-hush-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-hush-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Hush: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-hush-travel-el-1.mp3"
+   "/sfx/el/move-hush-travel-el-1.mp3",
+   "/sfx/sonniss/move-hush-travel-s-1.ogg",
+   "/sfx/sonniss/move-hush-travel-s-2.ogg"
   ]
  },
  {
@@ -3676,26 +3899,30 @@
   "id": "move-threshold-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Threshold: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-threshold-cast-el-1.mp3"
+   "/sfx/el/move-threshold-cast-el-1.mp3",
+   "/sfx/sonniss/move-threshold-cast-s-1.ogg",
+   "/sfx/sonniss/move-threshold-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-threshold-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Threshold: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-threshold-travel-el-1.mp3"
+   "/sfx/el/move-threshold-travel-el-1.mp3",
+   "/sfx/sonniss/move-threshold-travel-s-1.ogg",
+   "/sfx/sonniss/move-threshold-travel-s-2.ogg"
   ]
  },
  {
@@ -3717,26 +3944,30 @@
   "id": "move-chain-lightning-cast",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.5s)",
+  "note": "M337: ElevenLabs take 1 (1.5s) | Sonniss GDC takes",
   "desc": "Chain Lightning: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-chain-lightning-cast-el-1.mp3"
+   "/sfx/el/move-chain-lightning-cast-el-1.mp3",
+   "/sfx/sonniss/move-chain-lightning-cast-s-1.ogg",
+   "/sfx/sonniss/move-chain-lightning-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-chain-lightning-travel",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Chain Lightning: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-chain-lightning-travel-el-1.mp3"
+   "/sfx/el/move-chain-lightning-travel-el-1.mp3",
+   "/sfx/sonniss/move-chain-lightning-travel-s-1.ogg",
+   "/sfx/sonniss/move-chain-lightning-travel-s-2.ogg"
   ]
  },
  {
@@ -3758,26 +3989,30 @@
   "id": "move-flame-barrage-cast",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.5s)",
+  "note": "M337: ElevenLabs take 1 (1.5s) | Sonniss GDC takes",
   "desc": "Flame Barrage: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-flame-barrage-cast-el-1.mp3"
+   "/sfx/el/move-flame-barrage-cast-el-1.mp3",
+   "/sfx/sonniss/move-flame-barrage-cast-s-1.ogg",
+   "/sfx/sonniss/move-flame-barrage-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-flame-barrage-travel",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Flame Barrage: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-flame-barrage-travel-el-1.mp3"
+   "/sfx/el/move-flame-barrage-travel-el-1.mp3",
+   "/sfx/sonniss/move-flame-barrage-travel-s-1.ogg",
+   "/sfx/sonniss/move-flame-barrage-travel-s-2.ogg"
   ]
  },
  {
@@ -3799,26 +4034,30 @@
   "id": "move-gate-cast",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.5s)",
+  "note": "M337: ElevenLabs take 1 (1.5s) | Sonniss GDC takes",
   "desc": "Gate: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-gate-cast-el-1.mp3"
+   "/sfx/el/move-gate-cast-el-1.mp3",
+   "/sfx/sonniss/move-gate-cast-s-1.ogg",
+   "/sfx/sonniss/move-gate-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-gate-travel",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Gate: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-gate-travel-el-1.mp3"
+   "/sfx/el/move-gate-travel-el-1.mp3",
+   "/sfx/sonniss/move-gate-travel-s-1.ogg",
+   "/sfx/sonniss/move-gate-travel-s-2.ogg"
   ]
  },
  {
@@ -3840,26 +4079,30 @@
   "id": "move-healing-grove-cast",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.5s)",
+  "note": "M337: ElevenLabs take 1 (1.5s) | Sonniss GDC takes",
   "desc": "Healing Grove: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-healing-grove-cast-el-1.mp3"
+   "/sfx/el/move-healing-grove-cast-el-1.mp3",
+   "/sfx/sonniss/move-healing-grove-cast-s-1.ogg",
+   "/sfx/sonniss/move-healing-grove-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-healing-grove-travel",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Healing Grove: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-healing-grove-travel-el-1.mp3"
+   "/sfx/el/move-healing-grove-travel-el-1.mp3",
+   "/sfx/sonniss/move-healing-grove-travel-s-1.ogg",
+   "/sfx/sonniss/move-healing-grove-travel-s-2.ogg"
   ]
  },
  {
@@ -3881,26 +4124,30 @@
   "id": "move-cordon-cast",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.5s)",
+  "note": "M337: ElevenLabs take 1 (1.5s) | Sonniss GDC takes",
   "desc": "Cordon: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-cordon-cast-el-1.mp3"
+   "/sfx/el/move-cordon-cast-el-1.mp3",
+   "/sfx/sonniss/move-cordon-cast-s-1.ogg",
+   "/sfx/sonniss/move-cordon-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-cordon-travel",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Cordon: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-cordon-travel-el-1.mp3"
+   "/sfx/el/move-cordon-travel-el-1.mp3",
+   "/sfx/sonniss/move-cordon-travel-s-1.ogg",
+   "/sfx/sonniss/move-cordon-travel-s-2.ogg"
   ]
  },
  {
@@ -3922,26 +4169,30 @@
   "id": "move-grey-arena-cast",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.5s)",
+  "note": "M337: ElevenLabs take 1 (1.5s) | Sonniss GDC takes",
   "desc": "Grey Arena: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-grey-arena-cast-el-1.mp3"
+   "/sfx/el/move-grey-arena-cast-el-1.mp3",
+   "/sfx/sonniss/move-grey-arena-cast-s-1.ogg",
+   "/sfx/sonniss/move-grey-arena-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-grey-arena-travel",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Grey Arena: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-grey-arena-travel-el-1.mp3"
+   "/sfx/el/move-grey-arena-travel-el-1.mp3",
+   "/sfx/sonniss/move-grey-arena-travel-s-1.ogg",
+   "/sfx/sonniss/move-grey-arena-travel-s-2.ogg"
   ]
  },
  {
@@ -3963,26 +4214,30 @@
   "id": "move-healing-stream-cast",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.5s)",
+  "note": "M337: ElevenLabs take 1 (1.5s) | Sonniss GDC takes",
   "desc": "Healing Stream: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-healing-stream-cast-el-1.mp3"
+   "/sfx/el/move-healing-stream-cast-el-1.mp3",
+   "/sfx/sonniss/move-healing-stream-cast-s-1.ogg",
+   "/sfx/sonniss/move-healing-stream-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-healing-stream-travel",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Healing Stream: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-healing-stream-travel-el-1.mp3"
+   "/sfx/el/move-healing-stream-travel-el-1.mp3",
+   "/sfx/sonniss/move-healing-stream-travel-s-1.ogg",
+   "/sfx/sonniss/move-healing-stream-travel-s-2.ogg"
   ]
  },
  {
@@ -4004,26 +4259,30 @@
   "id": "move-vein-puppet-cast",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.5s)",
+  "note": "M337: ElevenLabs take 1 (1.5s) | Sonniss GDC takes",
   "desc": "Vein Puppet: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-vein-puppet-cast-el-1.mp3"
+   "/sfx/el/move-vein-puppet-cast-el-1.mp3",
+   "/sfx/sonniss/move-vein-puppet-cast-s-1.ogg",
+   "/sfx/sonniss/move-vein-puppet-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-vein-puppet-travel",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Vein Puppet: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-vein-puppet-travel-el-1.mp3"
+   "/sfx/el/move-vein-puppet-travel-el-1.mp3",
+   "/sfx/sonniss/move-vein-puppet-travel-s-1.ogg",
+   "/sfx/sonniss/move-vein-puppet-travel-s-2.ogg"
   ]
  },
  {
@@ -4045,26 +4304,30 @@
   "id": "move-firestorm-cast",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.5s)",
+  "note": "M337: ElevenLabs take 1 (1.5s) | Sonniss GDC takes",
   "desc": "Firestorm: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-firestorm-cast-el-1.mp3"
+   "/sfx/el/move-firestorm-cast-el-1.mp3",
+   "/sfx/sonniss/move-firestorm-cast-s-1.ogg",
+   "/sfx/sonniss/move-firestorm-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-firestorm-travel",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Firestorm: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-firestorm-travel-el-1.mp3"
+   "/sfx/el/move-firestorm-travel-el-1.mp3",
+   "/sfx/sonniss/move-firestorm-travel-s-1.ogg",
+   "/sfx/sonniss/move-firestorm-travel-s-2.ogg"
   ]
  },
  {
@@ -4086,26 +4349,30 @@
   "id": "move-cyclone-cage-cast",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.5s)",
+  "note": "M337: ElevenLabs take 1 (1.5s) | Sonniss GDC takes",
   "desc": "Cyclone Cage: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-cyclone-cage-cast-el-1.mp3"
+   "/sfx/el/move-cyclone-cage-cast-el-1.mp3",
+   "/sfx/sonniss/move-cyclone-cage-cast-s-1.ogg",
+   "/sfx/sonniss/move-cyclone-cage-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-cyclone-cage-travel",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Cyclone Cage: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-cyclone-cage-travel-el-1.mp3"
+   "/sfx/el/move-cyclone-cage-travel-el-1.mp3",
+   "/sfx/sonniss/move-cyclone-cage-travel-s-1.ogg",
+   "/sfx/sonniss/move-cyclone-cage-travel-s-2.ogg"
   ]
  },
  {
@@ -4127,26 +4394,30 @@
   "id": "move-pillar-tomb-cast",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.5s)",
+  "note": "M337: ElevenLabs take 1 (1.5s) | Sonniss GDC takes",
   "desc": "Pillar Tomb: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-pillar-tomb-cast-el-1.mp3"
+   "/sfx/el/move-pillar-tomb-cast-el-1.mp3",
+   "/sfx/sonniss/move-pillar-tomb-cast-s-1.ogg",
+   "/sfx/sonniss/move-pillar-tomb-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-pillar-tomb-travel",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Pillar Tomb: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-pillar-tomb-travel-el-1.mp3"
+   "/sfx/el/move-pillar-tomb-travel-el-1.mp3",
+   "/sfx/sonniss/move-pillar-tomb-travel-s-1.ogg",
+   "/sfx/sonniss/move-pillar-tomb-travel-s-2.ogg"
   ]
  },
  {
@@ -4168,26 +4439,30 @@
   "id": "move-living-fortress-cast",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.5s)",
+  "note": "M337: ElevenLabs take 1 (1.5s) | Sonniss GDC takes",
   "desc": "Living Fortress: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-living-fortress-cast-el-1.mp3"
+   "/sfx/el/move-living-fortress-cast-el-1.mp3",
+   "/sfx/sonniss/move-living-fortress-cast-s-1.ogg",
+   "/sfx/sonniss/move-living-fortress-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-living-fortress-travel",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Living Fortress: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-living-fortress-travel-el-1.mp3"
+   "/sfx/el/move-living-fortress-travel-el-1.mp3",
+   "/sfx/sonniss/move-living-fortress-travel-s-1.ogg",
+   "/sfx/sonniss/move-living-fortress-travel-s-2.ogg"
   ]
  },
  {
@@ -4209,26 +4484,30 @@
   "id": "move-overpressure-cast",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.5s)",
+  "note": "M337: ElevenLabs take 1 (1.5s) | Sonniss GDC takes",
   "desc": "Overpressure: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-overpressure-cast-el-1.mp3"
+   "/sfx/el/move-overpressure-cast-el-1.mp3",
+   "/sfx/sonniss/move-overpressure-cast-s-1.ogg",
+   "/sfx/sonniss/move-overpressure-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-overpressure-travel",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Overpressure: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-overpressure-travel-el-1.mp3"
+   "/sfx/el/move-overpressure-travel-el-1.mp3",
+   "/sfx/sonniss/move-overpressure-travel-s-1.ogg",
+   "/sfx/sonniss/move-overpressure-travel-s-2.ogg"
   ]
  },
  {
@@ -4250,26 +4529,30 @@
   "id": "move-monsoon-veil-cast",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.5s)",
+  "note": "M337: ElevenLabs take 1 (1.5s) | Sonniss GDC takes",
   "desc": "Monsoon Veil: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-monsoon-veil-cast-el-1.mp3"
+   "/sfx/el/move-monsoon-veil-cast-el-1.mp3",
+   "/sfx/sonniss/move-monsoon-veil-cast-s-1.ogg",
+   "/sfx/sonniss/move-monsoon-veil-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-monsoon-veil-travel",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Monsoon Veil: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-monsoon-veil-travel-el-1.mp3"
+   "/sfx/el/move-monsoon-veil-travel-el-1.mp3",
+   "/sfx/sonniss/move-monsoon-veil-travel-s-1.ogg",
+   "/sfx/sonniss/move-monsoon-veil-travel-s-2.ogg"
   ]
  },
  {
@@ -4291,26 +4574,30 @@
   "id": "move-emberglass-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Emberglass: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-emberglass-cast-el-1.mp3"
+   "/sfx/el/move-emberglass-cast-el-1.mp3",
+   "/sfx/sonniss/move-emberglass-cast-s-1.ogg",
+   "/sfx/sonniss/move-emberglass-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-emberglass-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Emberglass: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-emberglass-travel-el-1.mp3"
+   "/sfx/el/move-emberglass-travel-el-1.mp3",
+   "/sfx/sonniss/move-emberglass-travel-s-1.ogg",
+   "/sfx/sonniss/move-emberglass-travel-s-2.ogg"
   ]
  },
  {
@@ -4332,26 +4619,30 @@
   "id": "move-mending-thread-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Mending Thread: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-mending-thread-cast-el-1.mp3"
+   "/sfx/el/move-mending-thread-cast-el-1.mp3",
+   "/sfx/sonniss/move-mending-thread-cast-s-1.ogg",
+   "/sfx/sonniss/move-mending-thread-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-mending-thread-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Mending Thread: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-mending-thread-travel-el-1.mp3"
+   "/sfx/el/move-mending-thread-travel-el-1.mp3",
+   "/sfx/sonniss/move-mending-thread-travel-s-1.ogg",
+   "/sfx/sonniss/move-mending-thread-travel-s-2.ogg"
   ]
  },
  {
@@ -4373,26 +4664,30 @@
   "id": "move-wind-shear-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Wind Shear: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-wind-shear-cast-el-1.mp3"
+   "/sfx/el/move-wind-shear-cast-el-1.mp3",
+   "/sfx/sonniss/move-wind-shear-cast-s-1.ogg",
+   "/sfx/sonniss/move-wind-shear-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-wind-shear-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Wind Shear: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-wind-shear-travel-el-1.mp3"
+   "/sfx/el/move-wind-shear-travel-el-1.mp3",
+   "/sfx/sonniss/move-wind-shear-travel-s-1.ogg",
+   "/sfx/sonniss/move-wind-shear-travel-s-2.ogg"
   ]
  },
  {
@@ -4414,26 +4709,30 @@
   "id": "move-riptide-cast",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Riptide: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-riptide-cast-el-1.mp3"
+   "/sfx/el/move-riptide-cast-el-1.mp3",
+   "/sfx/sonniss/move-riptide-cast-s-1.ogg",
+   "/sfx/sonniss/move-riptide-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-riptide-travel",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Riptide: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-riptide-travel-el-1.mp3"
+   "/sfx/el/move-riptide-travel-el-1.mp3",
+   "/sfx/sonniss/move-riptide-travel-s-1.ogg",
+   "/sfx/sonniss/move-riptide-travel-s-2.ogg"
   ]
  },
  {
@@ -4455,26 +4754,30 @@
   "id": "move-monolith-cast",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.5s)",
+  "note": "M337: ElevenLabs take 1 (1.5s) | Sonniss GDC takes",
   "desc": "Monolith: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-monolith-cast-el-1.mp3"
+   "/sfx/el/move-monolith-cast-el-1.mp3",
+   "/sfx/sonniss/move-monolith-cast-s-1.ogg",
+   "/sfx/sonniss/move-monolith-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-monolith-travel",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Monolith: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-monolith-travel-el-1.mp3"
+   "/sfx/el/move-monolith-travel-el-1.mp3",
+   "/sfx/sonniss/move-monolith-travel-s-1.ogg",
+   "/sfx/sonniss/move-monolith-travel-s-2.ogg"
   ]
  },
  {
@@ -4496,26 +4799,30 @@
   "id": "move-shatterfield-cast",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.5s)",
+  "note": "M337: ElevenLabs take 1 (1.5s) | Sonniss GDC takes",
   "desc": "Shatterfield: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-shatterfield-cast-el-1.mp3"
+   "/sfx/el/move-shatterfield-cast-el-1.mp3",
+   "/sfx/sonniss/move-shatterfield-cast-s-1.ogg",
+   "/sfx/sonniss/move-shatterfield-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-shatterfield-travel",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Shatterfield: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-shatterfield-travel-el-1.mp3"
+   "/sfx/el/move-shatterfield-travel-el-1.mp3",
+   "/sfx/sonniss/move-shatterfield-travel-s-1.ogg",
+   "/sfx/sonniss/move-shatterfield-travel-s-2.ogg"
   ]
  },
  {
@@ -4537,26 +4844,30 @@
   "id": "move-stormbank-cast",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.5s)",
+  "note": "M337: ElevenLabs take 1 (1.5s) | Sonniss GDC takes",
   "desc": "Stormbank: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-stormbank-cast-el-1.mp3"
+   "/sfx/el/move-stormbank-cast-el-1.mp3",
+   "/sfx/sonniss/move-stormbank-cast-s-1.ogg",
+   "/sfx/sonniss/move-stormbank-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-stormbank-travel",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Stormbank: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-stormbank-travel-el-1.mp3"
+   "/sfx/el/move-stormbank-travel-el-1.mp3",
+   "/sfx/sonniss/move-stormbank-travel-s-1.ogg",
+   "/sfx/sonniss/move-stormbank-travel-s-2.ogg"
   ]
  },
  {
@@ -4578,26 +4889,30 @@
   "id": "move-exhale-cast",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.5s)",
+  "note": "M337: ElevenLabs take 1 (1.5s) | Sonniss GDC takes",
   "desc": "Exhale: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-exhale-cast-el-1.mp3"
+   "/sfx/el/move-exhale-cast-el-1.mp3",
+   "/sfx/sonniss/move-exhale-cast-s-1.ogg",
+   "/sfx/sonniss/move-exhale-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-exhale-travel",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Exhale: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-exhale-travel-el-1.mp3"
+   "/sfx/el/move-exhale-travel-el-1.mp3",
+   "/sfx/sonniss/move-exhale-travel-s-1.ogg",
+   "/sfx/sonniss/move-exhale-travel-s-2.ogg"
   ]
  },
  {
@@ -4619,26 +4934,30 @@
   "id": "move-pyroclast-cast",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.5s)",
+  "note": "M337: ElevenLabs take 1 (1.5s) | Sonniss GDC takes",
   "desc": "Pyroclast: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-pyroclast-cast-el-1.mp3"
+   "/sfx/el/move-pyroclast-cast-el-1.mp3",
+   "/sfx/sonniss/move-pyroclast-cast-s-1.ogg",
+   "/sfx/sonniss/move-pyroclast-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-pyroclast-travel",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Pyroclast: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-pyroclast-travel-el-1.mp3"
+   "/sfx/el/move-pyroclast-travel-el-1.mp3",
+   "/sfx/sonniss/move-pyroclast-travel-s-1.ogg",
+   "/sfx/sonniss/move-pyroclast-travel-s-2.ogg"
   ]
  },
  {
@@ -4660,26 +4979,30 @@
   "id": "move-counterpoint-cast",
   "area": "moves-combo",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Counterpoint: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-counterpoint-cast-el-1.mp3"
+   "/sfx/el/move-counterpoint-cast-el-1.mp3",
+   "/sfx/sonniss/move-counterpoint-cast-s-1.ogg",
+   "/sfx/sonniss/move-counterpoint-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-counterpoint-travel",
   "area": "moves-combo",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Counterpoint: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-counterpoint-travel-el-1.mp3"
+   "/sfx/el/move-counterpoint-travel-el-1.mp3",
+   "/sfx/sonniss/move-counterpoint-travel-s-1.ogg",
+   "/sfx/sonniss/move-counterpoint-travel-s-2.ogg"
   ]
  },
  {
@@ -4701,26 +5024,30 @@
   "id": "move-vaporscreen-cast",
   "area": "moves-combo",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Vaporscreen: cast",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-vaporscreen-cast-el-1.mp3"
+   "/sfx/el/move-vaporscreen-cast-el-1.mp3",
+   "/sfx/sonniss/move-vaporscreen-cast-s-1.ogg",
+   "/sfx/sonniss/move-vaporscreen-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-vaporscreen-travel",
   "area": "moves-combo",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Vaporscreen: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/move-vaporscreen-travel-el-1.mp3"
+   "/sfx/el/move-vaporscreen-travel-el-1.mp3",
+   "/sfx/sonniss/move-vaporscreen-travel-s-1.ogg",
+   "/sfx/sonniss/move-vaporscreen-travel-s-2.ogg"
   ]
  },
  {
@@ -4742,650 +5069,750 @@
   "id": "spirit-vulnyx-call",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.6s)",
+  "note": "M337: ElevenLabs take 1 (1.6s) | Sonniss GDC takes",
   "desc": "Vulnyx: call or cry",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-vulnyx-call-el-1.mp3"
+   "/sfx/el/spirit-vulnyx-call-el-1.mp3",
+   "/sfx/sonniss/spirit-vulnyx-call-s-1.ogg",
+   "/sfx/sonniss/spirit-vulnyx-call-s-2.ogg"
   ]
  },
  {
   "id": "spirit-vulnyx-step",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (0.6s)",
+  "note": "M337: ElevenLabs take 1 (0.6s) | Sonniss GDC takes",
   "desc": "Vulnyx: footstep",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-vulnyx-step-el-1.mp3"
+   "/sfx/el/spirit-vulnyx-step-el-1.mp3",
+   "/sfx/sonniss/spirit-vulnyx-step-s-1.ogg",
+   "/sfx/sonniss/spirit-vulnyx-step-s-2.ogg"
   ]
  },
  {
   "id": "spirit-vulnyx-attack",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Vulnyx: attack",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-vulnyx-attack-el-1.mp3"
+   "/sfx/el/spirit-vulnyx-attack-el-1.mp3",
+   "/sfx/sonniss/spirit-vulnyx-attack-s-1.ogg",
+   "/sfx/sonniss/spirit-vulnyx-attack-s-2.ogg"
   ]
  },
  {
   "id": "spirit-vulnyx-hurt",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (0.8s)",
+  "note": "M337: ElevenLabs take 1 (0.8s) | Sonniss GDC takes",
   "desc": "Vulnyx: hurt",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-vulnyx-hurt-el-1.mp3"
+   "/sfx/el/spirit-vulnyx-hurt-el-1.mp3",
+   "/sfx/sonniss/spirit-vulnyx-hurt-s-1.ogg",
+   "/sfx/sonniss/spirit-vulnyx-hurt-s-2.ogg"
   ]
  },
  {
   "id": "spirit-vulnyx-evolve",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (3s)",
+  "note": "M337: ElevenLabs take 1 (3s) | Sonniss GDC takes",
   "desc": "Vulnyx: evolve",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-vulnyx-evolve-el-1.mp3"
+   "/sfx/el/spirit-vulnyx-evolve-el-1.mp3",
+   "/sfx/sonniss/spirit-vulnyx-evolve-s-1.ogg",
+   "/sfx/sonniss/spirit-vulnyx-evolve-s-2.ogg"
   ]
  },
  {
   "id": "spirit-manalotl-call",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.6s)",
+  "note": "M337: ElevenLabs take 1 (1.6s) | Sonniss GDC takes",
   "desc": "Manalotl: call or cry",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-manalotl-call-el-1.mp3"
+   "/sfx/el/spirit-manalotl-call-el-1.mp3",
+   "/sfx/sonniss/spirit-manalotl-call-s-1.ogg",
+   "/sfx/sonniss/spirit-manalotl-call-s-2.ogg"
   ]
  },
  {
   "id": "spirit-manalotl-step",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (0.6s)",
+  "note": "M337: ElevenLabs take 1 (0.6s) | Sonniss GDC takes",
   "desc": "Manalotl: footstep",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-manalotl-step-el-1.mp3"
+   "/sfx/el/spirit-manalotl-step-el-1.mp3",
+   "/sfx/sonniss/spirit-manalotl-step-s-1.ogg",
+   "/sfx/sonniss/spirit-manalotl-step-s-2.ogg"
   ]
  },
  {
   "id": "spirit-manalotl-attack",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Manalotl: attack",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-manalotl-attack-el-1.mp3"
+   "/sfx/el/spirit-manalotl-attack-el-1.mp3",
+   "/sfx/sonniss/spirit-manalotl-attack-s-1.ogg",
+   "/sfx/sonniss/spirit-manalotl-attack-s-2.ogg"
   ]
  },
  {
   "id": "spirit-manalotl-hurt",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (0.8s)",
+  "note": "M337: ElevenLabs take 1 (0.8s) | Sonniss GDC takes",
   "desc": "Manalotl: hurt",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-manalotl-hurt-el-1.mp3"
+   "/sfx/el/spirit-manalotl-hurt-el-1.mp3",
+   "/sfx/sonniss/spirit-manalotl-hurt-s-1.ogg",
+   "/sfx/sonniss/spirit-manalotl-hurt-s-2.ogg"
   ]
  },
  {
   "id": "spirit-manalotl-evolve",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (3s)",
+  "note": "M337: ElevenLabs take 1 (3s) | Sonniss GDC takes",
   "desc": "Manalotl: evolve",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-manalotl-evolve-el-1.mp3"
+   "/sfx/el/spirit-manalotl-evolve-el-1.mp3",
+   "/sfx/sonniss/spirit-manalotl-evolve-s-1.ogg",
+   "/sfx/sonniss/spirit-manalotl-evolve-s-2.ogg"
   ]
  },
  {
   "id": "spirit-dewbear-call",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.6s)",
+  "note": "M337: ElevenLabs take 1 (1.6s) | Sonniss GDC takes",
   "desc": "Dewbear: call or cry",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-dewbear-call-el-1.mp3"
+   "/sfx/el/spirit-dewbear-call-el-1.mp3",
+   "/sfx/sonniss/spirit-dewbear-call-s-1.ogg",
+   "/sfx/sonniss/spirit-dewbear-call-s-2.ogg"
   ]
  },
  {
   "id": "spirit-dewbear-step",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (0.6s)",
+  "note": "M337: ElevenLabs take 1 (0.6s) | Sonniss GDC takes",
   "desc": "Dewbear: footstep",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-dewbear-step-el-1.mp3"
+   "/sfx/el/spirit-dewbear-step-el-1.mp3",
+   "/sfx/sonniss/spirit-dewbear-step-s-1.ogg",
+   "/sfx/sonniss/spirit-dewbear-step-s-2.ogg"
   ]
  },
  {
   "id": "spirit-dewbear-attack",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Dewbear: attack",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-dewbear-attack-el-1.mp3"
+   "/sfx/el/spirit-dewbear-attack-el-1.mp3",
+   "/sfx/sonniss/spirit-dewbear-attack-s-1.ogg",
+   "/sfx/sonniss/spirit-dewbear-attack-s-2.ogg"
   ]
  },
  {
   "id": "spirit-dewbear-hurt",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (0.8s)",
+  "note": "M337: ElevenLabs take 1 (0.8s) | Sonniss GDC takes",
   "desc": "Dewbear: hurt",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-dewbear-hurt-el-1.mp3"
+   "/sfx/el/spirit-dewbear-hurt-el-1.mp3",
+   "/sfx/sonniss/spirit-dewbear-hurt-s-1.ogg",
+   "/sfx/sonniss/spirit-dewbear-hurt-s-2.ogg"
   ]
  },
  {
   "id": "spirit-dewbear-evolve",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (3s)",
+  "note": "M337: ElevenLabs take 1 (3s) | Sonniss GDC takes",
   "desc": "Dewbear: evolve",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-dewbear-evolve-el-1.mp3"
+   "/sfx/el/spirit-dewbear-evolve-el-1.mp3",
+   "/sfx/sonniss/spirit-dewbear-evolve-s-1.ogg",
+   "/sfx/sonniss/spirit-dewbear-evolve-s-2.ogg"
   ]
  },
  {
   "id": "spirit-shellmere-call",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.6s)",
+  "note": "M337: ElevenLabs take 1 (1.6s) | Sonniss GDC takes",
   "desc": "Shellmere: call or cry",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-shellmere-call-el-1.mp3"
+   "/sfx/el/spirit-shellmere-call-el-1.mp3",
+   "/sfx/sonniss/spirit-shellmere-call-s-1.ogg",
+   "/sfx/sonniss/spirit-shellmere-call-s-2.ogg"
   ]
  },
  {
   "id": "spirit-shellmere-step",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (0.6s)",
+  "note": "M337: ElevenLabs take 1 (0.6s) | Sonniss GDC takes",
   "desc": "Shellmere: footstep",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-shellmere-step-el-1.mp3"
+   "/sfx/el/spirit-shellmere-step-el-1.mp3",
+   "/sfx/sonniss/spirit-shellmere-step-s-1.ogg",
+   "/sfx/sonniss/spirit-shellmere-step-s-2.ogg"
   ]
  },
  {
   "id": "spirit-shellmere-attack",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Shellmere: attack",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-shellmere-attack-el-1.mp3"
+   "/sfx/el/spirit-shellmere-attack-el-1.mp3",
+   "/sfx/sonniss/spirit-shellmere-attack-s-1.ogg",
+   "/sfx/sonniss/spirit-shellmere-attack-s-2.ogg"
   ]
  },
  {
   "id": "spirit-shellmere-hurt",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (0.8s)",
+  "note": "M337: ElevenLabs take 1 (0.8s) | Sonniss GDC takes",
   "desc": "Shellmere: hurt",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-shellmere-hurt-el-1.mp3"
+   "/sfx/el/spirit-shellmere-hurt-el-1.mp3",
+   "/sfx/sonniss/spirit-shellmere-hurt-s-1.ogg",
+   "/sfx/sonniss/spirit-shellmere-hurt-s-2.ogg"
   ]
  },
  {
   "id": "spirit-shellmere-evolve",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (3s)",
+  "note": "M337: ElevenLabs take 1 (3s) | Sonniss GDC takes",
   "desc": "Shellmere: evolve",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-shellmere-evolve-el-1.mp3"
+   "/sfx/el/spirit-shellmere-evolve-el-1.mp3",
+   "/sfx/sonniss/spirit-shellmere-evolve-s-1.ogg",
+   "/sfx/sonniss/spirit-shellmere-evolve-s-2.ogg"
   ]
  },
  {
   "id": "spirit-athowl-call",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.6s)",
+  "note": "M337: ElevenLabs take 1 (1.6s) | Sonniss GDC takes",
   "desc": "Athowl: call or cry",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-athowl-call-el-1.mp3"
+   "/sfx/el/spirit-athowl-call-el-1.mp3",
+   "/sfx/sonniss/spirit-athowl-call-s-1.ogg",
+   "/sfx/sonniss/spirit-athowl-call-s-2.ogg"
   ]
  },
  {
   "id": "spirit-athowl-step",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (0.6s)",
+  "note": "M337: ElevenLabs take 1 (0.6s) | Sonniss GDC takes",
   "desc": "Athowl: footstep",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-athowl-step-el-1.mp3"
+   "/sfx/el/spirit-athowl-step-el-1.mp3",
+   "/sfx/sonniss/spirit-athowl-step-s-1.ogg",
+   "/sfx/sonniss/spirit-athowl-step-s-2.ogg"
   ]
  },
  {
   "id": "spirit-athowl-attack",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Athowl: attack",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-athowl-attack-el-1.mp3"
+   "/sfx/el/spirit-athowl-attack-el-1.mp3",
+   "/sfx/sonniss/spirit-athowl-attack-s-1.ogg",
+   "/sfx/sonniss/spirit-athowl-attack-s-2.ogg"
   ]
  },
  {
   "id": "spirit-athowl-hurt",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (0.8s)",
+  "note": "M337: ElevenLabs take 1 (0.8s) | Sonniss GDC takes",
   "desc": "Athowl: hurt",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-athowl-hurt-el-1.mp3"
+   "/sfx/el/spirit-athowl-hurt-el-1.mp3",
+   "/sfx/sonniss/spirit-athowl-hurt-s-1.ogg",
+   "/sfx/sonniss/spirit-athowl-hurt-s-2.ogg"
   ]
  },
  {
   "id": "spirit-athowl-evolve",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (3s)",
+  "note": "M337: ElevenLabs take 1 (3s) | Sonniss GDC takes",
   "desc": "Athowl: evolve",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-athowl-evolve-el-1.mp3"
+   "/sfx/el/spirit-athowl-evolve-el-1.mp3",
+   "/sfx/sonniss/spirit-athowl-evolve-s-1.ogg",
+   "/sfx/sonniss/spirit-athowl-evolve-s-2.ogg"
   ]
  },
  {
   "id": "spirit-croakling-call",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.6s)",
+  "note": "M337: ElevenLabs take 1 (1.6s) | Sonniss GDC takes",
   "desc": "Croakling: call or cry",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-croakling-call-el-1.mp3"
+   "/sfx/el/spirit-croakling-call-el-1.mp3",
+   "/sfx/sonniss/spirit-croakling-call-s-1.ogg",
+   "/sfx/sonniss/spirit-croakling-call-s-2.ogg"
   ]
  },
  {
   "id": "spirit-croakling-step",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (0.6s)",
+  "note": "M337: ElevenLabs take 1 (0.6s) | Sonniss GDC takes",
   "desc": "Croakling: footstep",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-croakling-step-el-1.mp3"
+   "/sfx/el/spirit-croakling-step-el-1.mp3",
+   "/sfx/sonniss/spirit-croakling-step-s-1.ogg",
+   "/sfx/sonniss/spirit-croakling-step-s-2.ogg"
   ]
  },
  {
   "id": "spirit-croakling-attack",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Croakling: attack",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-croakling-attack-el-1.mp3"
+   "/sfx/el/spirit-croakling-attack-el-1.mp3",
+   "/sfx/sonniss/spirit-croakling-attack-s-1.ogg",
+   "/sfx/sonniss/spirit-croakling-attack-s-2.ogg"
   ]
  },
  {
   "id": "spirit-croakling-hurt",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (0.8s)",
+  "note": "M337: ElevenLabs take 1 (0.8s) | Sonniss GDC takes",
   "desc": "Croakling: hurt",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-croakling-hurt-el-1.mp3"
+   "/sfx/el/spirit-croakling-hurt-el-1.mp3",
+   "/sfx/sonniss/spirit-croakling-hurt-s-1.ogg",
+   "/sfx/sonniss/spirit-croakling-hurt-s-2.ogg"
   ]
  },
  {
   "id": "spirit-croakling-evolve",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (3s)",
+  "note": "M337: ElevenLabs take 1 (3s) | Sonniss GDC takes",
   "desc": "Croakling: evolve",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-croakling-evolve-el-1.mp3"
+   "/sfx/el/spirit-croakling-evolve-el-1.mp3",
+   "/sfx/sonniss/spirit-croakling-evolve-s-1.ogg",
+   "/sfx/sonniss/spirit-croakling-evolve-s-2.ogg"
   ]
  },
  {
   "id": "spirit-luminara-call",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.6s)",
+  "note": "M337: ElevenLabs take 1 (1.6s) | Sonniss GDC takes",
   "desc": "Luminara: call or cry",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-luminara-call-el-1.mp3"
+   "/sfx/el/spirit-luminara-call-el-1.mp3",
+   "/sfx/sonniss/spirit-luminara-call-s-1.ogg",
+   "/sfx/sonniss/spirit-luminara-call-s-2.ogg"
   ]
  },
  {
   "id": "spirit-luminara-step",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (0.6s)",
+  "note": "M337: ElevenLabs take 1 (0.6s) | Sonniss GDC takes",
   "desc": "Luminara: footstep",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-luminara-step-el-1.mp3"
+   "/sfx/el/spirit-luminara-step-el-1.mp3",
+   "/sfx/sonniss/spirit-luminara-step-s-1.ogg",
+   "/sfx/sonniss/spirit-luminara-step-s-2.ogg"
   ]
  },
  {
   "id": "spirit-luminara-attack",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Luminara: attack",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-luminara-attack-el-1.mp3"
+   "/sfx/el/spirit-luminara-attack-el-1.mp3",
+   "/sfx/sonniss/spirit-luminara-attack-s-1.ogg",
+   "/sfx/sonniss/spirit-luminara-attack-s-2.ogg"
   ]
  },
  {
   "id": "spirit-luminara-hurt",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (0.8s)",
+  "note": "M337: ElevenLabs take 1 (0.8s) | Sonniss GDC takes",
   "desc": "Luminara: hurt",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-luminara-hurt-el-1.mp3"
+   "/sfx/el/spirit-luminara-hurt-el-1.mp3",
+   "/sfx/sonniss/spirit-luminara-hurt-s-1.ogg",
+   "/sfx/sonniss/spirit-luminara-hurt-s-2.ogg"
   ]
  },
  {
   "id": "spirit-luminara-evolve",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (3s)",
+  "note": "M337: ElevenLabs take 1 (3s) | Sonniss GDC takes",
   "desc": "Luminara: evolve",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-luminara-evolve-el-1.mp3"
+   "/sfx/el/spirit-luminara-evolve-el-1.mp3",
+   "/sfx/sonniss/spirit-luminara-evolve-s-1.ogg",
+   "/sfx/sonniss/spirit-luminara-evolve-s-2.ogg"
   ]
  },
  {
   "id": "spirit-lepara-call",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.6s)",
+  "note": "M337: ElevenLabs take 1 (1.6s) | Sonniss GDC takes",
   "desc": "Lepara: call or cry",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-lepara-call-el-1.mp3"
+   "/sfx/el/spirit-lepara-call-el-1.mp3",
+   "/sfx/sonniss/spirit-lepara-call-s-1.ogg",
+   "/sfx/sonniss/spirit-lepara-call-s-2.ogg"
   ]
  },
  {
   "id": "spirit-lepara-step",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (0.6s)",
+  "note": "M337: ElevenLabs take 1 (0.6s) | Sonniss GDC takes",
   "desc": "Lepara: footstep",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-lepara-step-el-1.mp3"
+   "/sfx/el/spirit-lepara-step-el-1.mp3",
+   "/sfx/sonniss/spirit-lepara-step-s-1.ogg",
+   "/sfx/sonniss/spirit-lepara-step-s-2.ogg"
   ]
  },
  {
   "id": "spirit-lepara-attack",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Lepara: attack",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-lepara-attack-el-1.mp3"
+   "/sfx/el/spirit-lepara-attack-el-1.mp3",
+   "/sfx/sonniss/spirit-lepara-attack-s-1.ogg",
+   "/sfx/sonniss/spirit-lepara-attack-s-2.ogg"
   ]
  },
  {
   "id": "spirit-lepara-hurt",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (0.8s)",
+  "note": "M337: ElevenLabs take 1 (0.8s) | Sonniss GDC takes",
   "desc": "Lepara: hurt",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-lepara-hurt-el-1.mp3"
+   "/sfx/el/spirit-lepara-hurt-el-1.mp3",
+   "/sfx/sonniss/spirit-lepara-hurt-s-1.ogg",
+   "/sfx/sonniss/spirit-lepara-hurt-s-2.ogg"
   ]
  },
  {
   "id": "spirit-lepara-evolve",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (3s)",
+  "note": "M337: ElevenLabs take 1 (3s) | Sonniss GDC takes",
   "desc": "Lepara: evolve",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-lepara-evolve-el-1.mp3"
+   "/sfx/el/spirit-lepara-evolve-el-1.mp3",
+   "/sfx/sonniss/spirit-lepara-evolve-s-1.ogg",
+   "/sfx/sonniss/spirit-lepara-evolve-s-2.ogg"
   ]
  },
  {
   "id": "spirit-hovari-call",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.6s)",
+  "note": "M337: ElevenLabs take 1 (1.6s) | Sonniss GDC takes",
   "desc": "Hovari: call or cry",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-hovari-call-el-1.mp3"
+   "/sfx/el/spirit-hovari-call-el-1.mp3",
+   "/sfx/sonniss/spirit-hovari-call-s-1.ogg",
+   "/sfx/sonniss/spirit-hovari-call-s-2.ogg"
   ]
  },
  {
   "id": "spirit-hovari-step",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (0.6s)",
+  "note": "M337: ElevenLabs take 1 (0.6s) | Sonniss GDC takes",
   "desc": "Hovari: footstep",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-hovari-step-el-1.mp3"
+   "/sfx/el/spirit-hovari-step-el-1.mp3",
+   "/sfx/sonniss/spirit-hovari-step-s-1.ogg",
+   "/sfx/sonniss/spirit-hovari-step-s-2.ogg"
   ]
  },
  {
   "id": "spirit-hovari-attack",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Hovari: attack",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-hovari-attack-el-1.mp3"
+   "/sfx/el/spirit-hovari-attack-el-1.mp3",
+   "/sfx/sonniss/spirit-hovari-attack-s-1.ogg",
+   "/sfx/sonniss/spirit-hovari-attack-s-2.ogg"
   ]
  },
  {
   "id": "spirit-hovari-hurt",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (0.8s)",
+  "note": "M337: ElevenLabs take 1 (0.8s) | Sonniss GDC takes",
   "desc": "Hovari: hurt",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-hovari-hurt-el-1.mp3"
+   "/sfx/el/spirit-hovari-hurt-el-1.mp3",
+   "/sfx/sonniss/spirit-hovari-hurt-s-1.ogg",
+   "/sfx/sonniss/spirit-hovari-hurt-s-2.ogg"
   ]
  },
  {
   "id": "spirit-hovari-evolve",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (3s)",
+  "note": "M337: ElevenLabs take 1 (3s) | Sonniss GDC takes",
   "desc": "Hovari: evolve",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-hovari-evolve-el-1.mp3"
+   "/sfx/el/spirit-hovari-evolve-el-1.mp3",
+   "/sfx/sonniss/spirit-hovari-evolve-s-1.ogg",
+   "/sfx/sonniss/spirit-hovari-evolve-s-2.ogg"
   ]
  },
  {
   "id": "spirit-noctyx-call",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.6s)",
+  "note": "M337: ElevenLabs take 1 (1.6s) | Sonniss GDC takes",
   "desc": "Noctyx: call or cry",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-noctyx-call-el-1.mp3"
+   "/sfx/el/spirit-noctyx-call-el-1.mp3",
+   "/sfx/sonniss/spirit-noctyx-call-s-1.ogg",
+   "/sfx/sonniss/spirit-noctyx-call-s-2.ogg"
   ]
  },
  {
   "id": "spirit-noctyx-step",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (0.6s)",
+  "note": "M337: ElevenLabs take 1 (0.6s) | Sonniss GDC takes",
   "desc": "Noctyx: footstep",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-noctyx-step-el-1.mp3"
+   "/sfx/el/spirit-noctyx-step-el-1.mp3",
+   "/sfx/sonniss/spirit-noctyx-step-s-1.ogg",
+   "/sfx/sonniss/spirit-noctyx-step-s-2.ogg"
   ]
  },
  {
   "id": "spirit-noctyx-attack",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s)",
+  "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Noctyx: attack",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-noctyx-attack-el-1.mp3"
+   "/sfx/el/spirit-noctyx-attack-el-1.mp3",
+   "/sfx/sonniss/spirit-noctyx-attack-s-1.ogg",
+   "/sfx/sonniss/spirit-noctyx-attack-s-2.ogg"
   ]
  },
  {
   "id": "spirit-noctyx-hurt",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (0.8s)",
+  "note": "M337: ElevenLabs take 1 (0.8s) | Sonniss GDC takes",
   "desc": "Noctyx: hurt",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-noctyx-hurt-el-1.mp3"
+   "/sfx/el/spirit-noctyx-hurt-el-1.mp3",
+   "/sfx/sonniss/spirit-noctyx-hurt-s-1.ogg",
+   "/sfx/sonniss/spirit-noctyx-hurt-s-2.ogg"
   ]
  },
  {
   "id": "spirit-noctyx-evolve",
   "area": "spirits",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (3s)",
+  "note": "M337: ElevenLabs take 1 (3s) | Sonniss GDC takes",
   "desc": "Noctyx: evolve",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/spirit-noctyx-evolve-el-1.mp3"
+   "/sfx/el/spirit-noctyx-evolve-el-1.mp3",
+   "/sfx/sonniss/spirit-noctyx-evolve-s-1.ogg",
+   "/sfx/sonniss/spirit-noctyx-evolve-s-2.ogg"
   ]
  },
  {
@@ -5539,13 +5966,15 @@
   "id": "hollow-aggro",
   "area": "combat",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.2s)",
+  "note": "M337: ElevenLabs take 1 (1.2s) | Sonniss GDC takes",
   "desc": "A Hollow notices the keeper",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/hollow-aggro-el-1.mp3"
+   "/sfx/el/hollow-aggro-el-1.mp3",
+   "/sfx/sonniss/hollow-aggro-s-1.ogg",
+   "/sfx/sonniss/hollow-aggro-s-2.ogg"
   ]
  },
  {
@@ -6121,13 +6550,14 @@
   "id": "work-farm-loop",
   "area": "stations",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (4s, loop)",
+  "note": "M337: ElevenLabs take 1 (4s, loop) | Sonniss GDC takes",
   "desc": "Farm: working phrase while a run is going",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/work-farm-loop-el-1.mp3"
+   "/sfx/el/work-farm-loop-el-1.mp3",
+   "/sfx/sonniss/work-farm-loop-s-1.ogg"
   ]
  },
  {
@@ -6149,13 +6579,14 @@
   "id": "work-cooking-loop",
   "area": "stations",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (4s, loop)",
+  "note": "M337: ElevenLabs take 1 (4s, loop) | Sonniss GDC takes",
   "desc": "Cooking: working phrase while a run is going",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/work-cooking-loop-el-1.mp3"
+   "/sfx/el/work-cooking-loop-el-1.mp3",
+   "/sfx/sonniss/work-cooking-loop-s-1.ogg"
   ]
  },
  {
@@ -6177,13 +6608,14 @@
   "id": "work-smith-loop",
   "area": "stations",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (4s, loop)",
+  "note": "M337: ElevenLabs take 1 (4s, loop) | Sonniss GDC takes",
   "desc": "Smithy: working phrase while a run is going",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/work-smith-loop-el-1.mp3"
+   "/sfx/el/work-smith-loop-el-1.mp3",
+   "/sfx/sonniss/work-smith-loop-s-1.ogg"
   ]
  },
  {
@@ -6205,13 +6637,14 @@
   "id": "work-crusher-loop",
   "area": "stations",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (4s, loop)",
+  "note": "M337: ElevenLabs take 1 (4s, loop) | Sonniss GDC takes",
   "desc": "Crusher Table: working phrase while a run is going",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/work-crusher-loop-el-1.mp3"
+   "/sfx/el/work-crusher-loop-el-1.mp3",
+   "/sfx/sonniss/work-crusher-loop-s-1.ogg"
   ]
  },
  {
@@ -6233,13 +6666,14 @@
   "id": "work-nook-loop",
   "area": "stations",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (4s, loop)",
+  "note": "M337: ElevenLabs take 1 (4s, loop) | Sonniss GDC takes",
   "desc": "Cauldron Nook: working phrase while a run is going",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/work-nook-loop-el-1.mp3"
+   "/sfx/el/work-nook-loop-el-1.mp3",
+   "/sfx/sonniss/work-nook-loop-s-1.ogg"
   ]
  },
  {
@@ -6261,13 +6695,14 @@
   "id": "work-still-loop",
   "area": "stations",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (4s, loop)",
+  "note": "M337: ElevenLabs take 1 (4s, loop) | Sonniss GDC takes",
   "desc": "Still: working phrase while a run is going",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/work-still-loop-el-1.mp3"
+   "/sfx/el/work-still-loop-el-1.mp3",
+   "/sfx/sonniss/work-still-loop-s-1.ogg"
   ]
  },
  {
@@ -6289,13 +6724,14 @@
   "id": "work-desk-loop",
   "area": "stations",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (4s, loop)",
+  "note": "M337: ElevenLabs take 1 (4s, loop) | Sonniss GDC takes",
   "desc": "Alchemy Desk: working phrase while a run is going",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/work-desk-loop-el-1.mp3"
+   "/sfx/el/work-desk-loop-el-1.mp3",
+   "/sfx/sonniss/work-desk-loop-s-1.ogg"
   ]
  },
  {
@@ -6377,13 +6813,15 @@
   "id": "water-plant",
   "area": "world",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.2s)",
+  "note": "M337: ElevenLabs take 1 (1.2s) | Sonniss GDC takes",
   "desc": "Water a plant",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/water-plant-el-1.mp3"
+   "/sfx/el/water-plant-el-1.mp3",
+   "/sfx/sonniss/water-plant-s-1.ogg",
+   "/sfx/sonniss/water-plant-s-2.ogg"
   ]
  },
  {
@@ -6555,13 +6993,14 @@
   "id": "ambience-garden-bed",
   "area": "ambience",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (20s, loop)",
+  "note": "M337: ElevenLabs take 1 (20s, loop) | Sonniss GDC takes",
   "desc": "Garden: ambience bed, always on",
   "place": "garden",
   "source": "elevenlabs",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/ambience-garden-bed-el-1.mp3"
+   "/sfx/el/ambience-garden-bed-el-1.mp3",
+   "/sfx/sonniss/ambience-garden-bed-s-1.ogg"
   ]
  },
  {
@@ -6973,26 +7412,28 @@
   "id": "ambience-wilds-water-bed",
   "area": "ambience",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (24s, loop)",
+  "note": "M337: ElevenLabs take 1 (24s, loop) | Sonniss GDC takes",
   "desc": "Wilds water: ambience bed, always on",
   "place": "wilds-water",
   "source": "elevenlabs",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/ambience-wilds-water-bed-el-1.mp3"
+   "/sfx/el/ambience-wilds-water-bed-el-1.mp3",
+   "/sfx/sonniss/ambience-wilds-water-bed-s-1.ogg"
   ]
  },
  {
   "id": "ambience-wilds-shore-bed",
   "area": "ambience",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (22s, loop)",
+  "note": "M337: ElevenLabs take 1 (22s, loop) | Sonniss GDC takes",
   "desc": "Wilds shore: ambience bed, always on",
   "place": "wilds-shore",
   "source": "elevenlabs",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/ambience-wilds-shore-bed-el-1.mp3"
+   "/sfx/el/ambience-wilds-shore-bed-el-1.mp3",
+   "/sfx/sonniss/ambience-wilds-shore-bed-s-1.ogg"
   ]
  },
  {
@@ -7007,41 +7448,44 @@
   "id": "ambience-wilds-meadow-bed",
   "area": "ambience",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (20s, loop)",
+  "note": "M337: ElevenLabs take 1 (20s, loop) | Sonniss GDC takes",
   "desc": "Wilds meadow: ambience bed, always on",
   "place": "wilds-meadow",
   "source": "elevenlabs",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/ambience-wilds-meadow-bed-el-1.mp3"
+   "/sfx/el/ambience-wilds-meadow-bed-el-1.mp3",
+   "/sfx/sonniss/ambience-wilds-meadow-bed-s-1.ogg"
   ]
  },
  {
   "id": "ambience-wilds-woods-bed",
   "area": "ambience",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (22s, loop)",
+  "note": "M337: ElevenLabs take 1 (22s, loop) | Sonniss GDC takes",
   "desc": "Wilds woods: ambience bed, always on",
   "place": "wilds-woods",
   "source": "elevenlabs",
   "bus": "ambience",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/ambience-wilds-woods-bed-el-1.mp3"
+   "/sfx/el/ambience-wilds-woods-bed-el-1.mp3",
+   "/sfx/sonniss/ambience-wilds-woods-bed-s-1.ogg"
   ]
  },
  {
   "id": "ambience-wilds-rock-bed",
   "area": "ambience",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (20s, loop)",
+  "note": "M337: ElevenLabs take 1 (20s, loop) | Sonniss GDC takes",
   "desc": "Wilds rock: ambience bed, always on",
   "place": "wilds-rock",
   "source": "elevenlabs",
   "bus": "ambience",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/ambience-wilds-rock-bed-el-1.mp3"
+   "/sfx/el/ambience-wilds-rock-bed-el-1.mp3",
+   "/sfx/sonniss/ambience-wilds-rock-bed-s-1.ogg"
   ]
  },
  {
@@ -7072,14 +7516,15 @@
   "id": "ambience-settlements-bed",
   "area": "ambience",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (22s, loop)",
+  "note": "M337: ElevenLabs take 1 (22s, loop) | Sonniss GDC takes",
   "desc": "Settlements: ambience bed, always on",
   "place": "settlements",
   "source": "elevenlabs",
   "bus": "ambience",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/ambience-settlements-bed-el-1.mp3"
+   "/sfx/el/ambience-settlements-bed-el-1.mp3",
+   "/sfx/sonniss/ambience-settlements-bed-s-1.ogg"
   ]
  },
  {
@@ -7110,14 +7555,15 @@
   "id": "ambience-nyx-bed",
   "area": "ambience",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (20s, loop)",
+  "note": "M337: ElevenLabs take 1 (20s, loop) | Sonniss GDC takes",
   "desc": "Nyx and the continent: ambience bed, always on",
   "place": "nyx",
   "source": "elevenlabs",
   "bus": "ambience",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/ambience-nyx-bed-el-1.mp3"
+   "/sfx/el/ambience-nyx-bed-el-1.mp3",
+   "/sfx/sonniss/ambience-nyx-bed-s-1.ogg"
   ]
  },
  {
@@ -7148,14 +7594,15 @@
   "id": "ambience-crucible-bed",
   "area": "ambience",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (20s, loop)",
+  "note": "M337: ElevenLabs take 1 (20s, loop) | Sonniss GDC takes",
   "desc": "Crucible and the dark side: ambience bed, always on",
   "place": "crucible",
   "source": "elevenlabs",
   "bus": "ambience",
-  "licence": "ElevenLabs Creator plan (commercial)",
+  "licence": "ElevenLabs Creator plan (commercial); Sonniss GDC 2017-2019 (royalty-free, commercial OK)",
   "files": [
-   "/sfx/el/ambience-crucible-bed-el-1.mp3"
+   "/sfx/el/ambience-crucible-bed-el-1.mp3",
+   "/sfx/sonniss/ambience-crucible-bed-s-1.ogg"
   ]
  },
  {
