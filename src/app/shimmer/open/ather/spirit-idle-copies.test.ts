@@ -94,6 +94,20 @@ new GLTFLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byt
   const med = [...rows.map(r => r.jump)].sort((a, c) => a - c)[rows.length >> 1], seam = rows.filter(r => [2, 3].some(l => Math.abs(r.t - l * T) < 2.5 * dt)).map(r => r.jump)
   ok(Math.max(...seam) < Math.max(4 * med, 0.004), `the swaps at the seams do not pop (max per-frame body move there ${Math.max(...seam).toFixed(4)} glb, median ${med.toFixed(4)})`)
   ok(WIN.length === 2, 'pose window read from the build metrics')
+  { // M314 copydip (11-30): the 30 fps rows above sit ON the clip's keys and only count full-size copies; the dense probe found the copies
+    // dipping 12-17 mm under the floor BETWEEN keys and while a copy grows. Step on, 240 samples per loop (dt T/240, off the 1/30 grid most of
+    // the time), through her next idle_copies loop, and test EVERY copy vertex whatever its size.
+    const dd = T / 240; let seen = 0, lo = 9, lt = 0, under = 0
+    for (let k = 0; k * dd < 4 * T && !(seen && (b.state() as { idle?: string }).idle !== 'idle_copies'); k++) {
+      b.step(dd, 'idle', 0, 1, o); if ((b.state() as { idle?: string }).idle !== 'idle_copies') continue
+      seen++; b.root.updateMatrixWorld(true); inv.copy(b.root.matrixWorld).invert(); let fl = 9
+      for (let i = 0; i < nA; i++) fl = Math.min(fl, b.at('aura', i, v).applyMatrix4(inv).y)
+      if (fl < -0.0015) under++
+      if (fl < lo) { lo = fl; lt = seen * dd }
+    }
+    ok(seen > 200, `dense pass: saw her next idle_copies loop (${seen} samples)`)
+    ok(lo >= -0.0015, `between keys and while they grow the copies stay ON the ground (lowest copy vertex ${(lo * 1000).toFixed(2)} mm glb at ${lt.toFixed(2)} s, ${under}/${seen} samples under -1.5 mm)`)
+  }
   b.step(dt, 'walk', 0.02, 1, o); b.root.updateMatrixWorld(true); ok(Math.max(...roots.map(r => r.getWorldScale(s).x)) < 0.01, 'walk after a variant: copies away')
   { // hub 11-30: Vulnoris's walk dipped her body 1.66 mm under the floor (878eaa04, m244 bound -1.5 mm): the tool's WALK_LIFT; every one of the four checked, densely (1/8 pace)
     const mv = look.rig!.clipV.walk * dt / 8; let wl = 9

@@ -26,6 +26,8 @@ SPIRIT = os.environ.get('SPIRIT', 'vulnavex'); assert SPIRIT in ('vulnavex', 'ar
 OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(R, f'public/open/spirits/{SPIRIT}-rigged.glb')
 SRC_BYTES = open(sys.argv[1], 'rb').read() if len(sys.argv) > 1 and sys.argv[1] else subprocess.run(['git', '-C', R, 'show', f'878eaa04:public/open/spirits/{SPIRIT}-rigged.glb'], capture_output=True, check=True).stdout
 FPS, REST, NC, TRIS = 30, 1e-3, 2, 3500
+COPY_FPS = int(os.environ.get('COPY_FPS', '90'))   # M314 copydip 11-30: the copy channels keyed at 90 fps (her own posed bones stay on the 30 fps grid). A copy's legs play her run at ~2.3 run keys per 30 fps frame, so at 30 fps a paw dipped 12-17 mm under the floor BETWEEN keys (dense probe); 60 fps still -3.1 mm, 90 fps -0.5 mm (997 samples / loop)
+assert COPY_FPS % FPS == 0
 CLIPV_RUN = 2.8 / 0.7                           # VULNYX_RIG clipV.run (glb/s), the fox rig every awakened Vulnara form uses
 S = 0.86                                        # copy size vs her
 A_, B_, ZC = 1.0, 1.65, -0.35                  # the ellipse (x half, z half, centre z: her body's middle, nose 0.58 .. tail -1.28)
@@ -138,13 +140,15 @@ def local(trk, node, path, t):
     if (node, path) in trk: k = trk[(node, path)]; return sample(k[0], k[1], t, path == 'rotation')
     n = J['nodes'][node]; return np.array(n.get('rotation', [0, 0, 0, 1]) if path == 'rotation' else n.get('translation', [0, 0, 0]), float)
 tg = np.round(np.arange(0, T * FPS + 1) / FPS, 6); tg[-1] = T
+CS = COPY_FPS // FPS; tgc = np.append(np.concatenate([tg[i] + (tg[i + 1] - tg[i]) * np.arange(CS) / CS for i in range(len(tg) - 1)]), tg[-1])   # the copies' own key grid: CS keys per key of hers, tgc[::CS] == tg
+assert len(tgc[::CS]) == len(tg) and np.allclose(tgc[::CS], tg)
 
 def ell(th, sx): return np.array([sx * A_ * np.cos(th), ZC + sx * B_ * np.sin(th)])   # copy 1 = copy 0 turned half way round her: they chase, never meet
 def copy_path(k):
     """per frame: (x, z, yaw, scale, run phase 0..1, lam)"""
     sx = 1 if k == 0 else -1; t0 = T0[k]; t1 = t0 + DUR; per = 2 * np.pi * np.sqrt((A_ ** 2 + B_ ** 2) / 2)
     rows, ph, prev, yaw = [], 0.0, None, 0.0
-    for t in tg:
+    for t in tgc:
         u = t - t0
         if u <= 0 or t >= t1: rows.append((0, 0, 0, REST, 0, 0)); prev = None; continue
         lam = float(smooth(u / LAM_IN) * (1 - smooth((u - (DUR - LAM_OUT)) / LAM_OUT)))
@@ -158,9 +162,10 @@ def copy_path(k):
         prev = p; sc = max(REST, S * float(smooth((lam - 0.15) / 0.8)))   # full size only once she is clear of her (the peel overlaps her, small)
         rows.append((p[0], p[1], yaw, sc, ph, lam))
     return np.array(rows)
-PATHS = [copy_path(k) for k in range(NC)]
-for P_ in PATHS:   # the yaw is continuous (no 2 pi jumps), so the slerp between keys never spins the long way
+PATHC = [copy_path(k) for k in range(NC)]   # on the copies' grid (tgc)
+for P_ in PATHC:   # the yaw is continuous (no 2 pi jumps), so the slerp between keys never spins the long way
     P_[:, 2] = np.unwrap(P_[:, 2])
+PATHS = [P_[::CS] for P_ in PATHC]   # on her 30 fps grid (tg): her glance + the metrics
 
 # her glance: neck + head yaw toward the copy nearest her front (low-passed), a flinch up on the peel, tail up + swish while they run
 neck, head, t1_, t2_ = NI['b_neck'], NI['b_head'], NI['b_tail1'], NI['b_tail2']
@@ -192,6 +197,7 @@ def pose(i, node, path, t):
 POSED = [(neck, 'rotation'), (head, 'rotation'), (t1_, 'rotation'), (t2_, 'rotation')]
 an = {'name': 'idle_copies', 'channels': [], 'samplers': []}
 tgi = add_acc(tg.astype(np.float32), 5126, 'SCALAR', mm=True)
+tgci = tgi if CS == 1 else add_acc(tgc.astype(np.float32), 5126, 'SCALAR', mm=True)
 def chan(node, path, arr, inp=None, outp=None):
     if outp is None:
         arr = np.array(arr, np.float32)
@@ -207,15 +213,15 @@ for c in idle['channels']:   # her idle: the same accessors (identical to the fl
     s = idle['samplers'][c['sampler']]; chan(key[0], key[1], None, s['input'], s['output'])
 for (nd, path) in POSED:
     chan(nd, path, [pose(i, nd, path, t) if WIN[0] < t < WIN[1] else local(TI, nd, path, t) for i, t in enumerate(tg)])
-for k, P_ in enumerate(PATHS):
+for k, P_ in enumerate(PATHC):
     m = cmap[k]
     bounce = np.array([local(TR, broot, 'translation', ph * RT) for ph in P_[:, 4]])
-    chan(m[broot], 'translation', [[x + sc * bo[0], sc * bo[1] + FOOT, z + sc * bo[2]] if sc > 2 * REST else [0, LIFT, 0] for (x, z, _, sc, _, _), bo in zip(P_, bounce)])
-    chan(m[broot], 'rotation', [qax(Y, yw) for yw in P_[:, 2]])
-    chan(m[broot], 'scale', [[sc] * 3 for sc in P_[:, 3]])
+    chan(m[broot], 'translation', [[x + sc * bo[0], sc * bo[1] + FOOT, z + sc * bo[2]] if sc > 2 * REST else [0, LIFT, 0] for (x, z, _, sc, _, _), bo in zip(P_, bounce)], tgci)
+    chan(m[broot], 'rotation', [qax(Y, yw) for yw in P_[:, 2]], tgci)
+    chan(m[broot], 'scale', [[sc] * 3 for sc in P_[:, 3]], tgci)
     for jn in joints:
         if jn == broot or (jn, 'rotation') not in TR: continue
-        chan(m[jn], 'rotation', [local(TR, jn, 'rotation', ph * RT) for ph in P_[:, 4]])
+        chan(m[jn], 'rotation', [local(TR, jn, 'rotation', ph * RT) for ph in P_[:, 4]], tgci)
 J['animations'].append(an)
 
 WALK_LIFT = {'vulnoris': 0.002, 'arcvex': 0.002}.get(SPIRIT, 0.0)   # glb; her walk's lowest body vertex -1.66 -> ~+0.3 mm (offline, 240 samples / loop)
@@ -243,4 +249,5 @@ meta = dict(spirit=SPIRIT, colour='her own (nearest body vertex COLOR_0), drawn 
             out_frac=round(float(np.mean(np.max([P_[:, 3] for P_ in PATHS], 0) > 0.5 * S)), 3), max_glance_rad=round(float(np.max(np.abs(ys))), 3))
 meta['tris_after'] = meta['tris_before'] + meta['aura_tris']
 if WALK_LIFT: meta['walk_lift_glb'] = WALK_LIFT
+meta['copy_fps'] = COPY_FPS
 json.dump(meta, open(os.path.join(D, f'{SPIRIT}-idle-copies.json'), 'w'), indent=1); print(json.dumps(meta))

@@ -13,7 +13,7 @@
  "aura_tris": 7000,
  "bones_before": 24,
  "bones_after": 72,
- "glb_bytes": 787480,
+ "glb_bytes": 1026020,
  "src_bytes": 444316,
  "size": 0.86,
  "ellipse": {
@@ -35,5 +35,6 @@
  "out_frac": 0.486,
  "max_glance_rad": 0.858,
  "tris_after": 18944,
- "walk_lift_glb": 0.002
+ "walk_lift_glb": 0.002,
+ "copy_fps": 90
 }
