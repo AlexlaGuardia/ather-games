@@ -41,8 +41,8 @@ def lin(gid, a, b):
     return f'<linearGradient id="{gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{a}"/><stop offset="1" stop-color="{b}"/></linearGradient>'
 
 
-def rock_foot(cx=16, y=25):
-    return f'<path d="M{cx-9} {y} Q{cx-8} {y-3} {cx-4} {y-3.2} Q{cx} {y-4.2} {cx+4} {y-3.2} Q{cx+8.6} {y-3} {cx+9} {y} Z" fill="#7a7068" stroke="#3e3832" stroke-width=".8"/>'
+def rock_foot(cx=16, y=25, fill='#7a7068', dark='#3e3832'):
+    return f'<path d="M{cx-9} {y} Q{cx-8} {y-3} {cx-4} {y-3.2} Q{cx} {y-4.2} {cx+4} {y-3.2} Q{cx+8.6} {y-3} {cx+9} {y} Z" fill="{fill}" stroke="{dark}" stroke-width=".8"/>'
 
 
 ICONS = {}
@@ -61,36 +61,51 @@ ICONS['raw-mana-shard'] = ('Raw Mana Shard: three cloudy white shards, chipped, 
     + shard(15.6, 25, 3, 12, 0.4, '#f6f6fa', '#d0d4de', '#8a90a4', '#6a7084')
     + '<path d="M14 10 l1.4 1 M13.6 15 l1.6 .4 M19.6 17 l1.2 .8" stroke="#a8aec0" stroke-width=".6"/>', '')
 
-ICONS['violet-crystal'] = ('Violet Crystal: deep purple, an inner glow.',
-    halo(16, 15, 11, '#b06aff', '.25') + halo(16, 15, 6, '#e0c0ff', '.3') + rock_foot()
-    + shard(16, 22.6, 4, 12, 0.6, 'url(#vg)', '#4a1a7a', '#2a0a4a', '#2a0a4a')
-    + shard(10.6, 23, 2.2, 6, -1.4, '#8a4ad0', '#5a2a90', '#2a0a4a', '#2a0a4a')
-    + '<circle cx="15" cy="13" r="1.6" fill="#f0e0ff" opacity=".85"/>',
-    lin('vg', '#c890ff', '#6a2aa8'))
+# ★ M304 gem-icons (11-30): the four element crystals ARE the gems (canon world/ather.md › THE FOUR GRADES, ruled 11-26):
+#   Rhyloid = diamond (clear, hard, fire inside) · Fuli = ruby (deep red) · Dinloid = emerald (green) · Aqual = pearl (soft white
+#   lustre). Colours + shapes follow the shipped node models (open/ather/node-gems.ts LOOK, Alex-locked art) so the bag gem reads
+#   as the node it came off: Aqual a fan of milky points blushed pink/blue on pale sandstone; Dinloid tall narrow green points out of
+#   brown rubble; Fuli one big ruby point with small ones at its foot, on grey stone; Rhyloid packed pale-blue points, amber fire
+#   inside, on dark rock. The save ids stay the old *_crystal ones (prospecting.ts CRYSTAL_ITEM), so the files keep their names.
 
-ICONS['storm-crystal'] = ('Storm Crystal: pale blue, sparks crackling off it.',
-    halo(16, 15, 11, '#9ad8ff', '.22') + rock_foot()
-    + shard(15.6, 22.6, 3.8, 11.6, -0.6, 'url(#sg)', '#5a9ad0', '#2a5a8a', '#2a4a6a')
-    + shard(21.6, 23.2, 2.2, 6.4, 1.4, '#b8e4ff', '#7ab4e0', '#2a5a8a', '#2a4a6a')
-    + '<g stroke="#f4fbff" stroke-width=".8" fill="none" stroke-linecap="round">'
-      '<path d="M8.6 9 l2 1.4 l-1 1.2 l2.2 1"/><path d="M24 7.6 l-1.6 1.8 l1.2 .8 l-1.8 1.6"/><path d="M26 15 l-1.8 .4 l.8 1.2"/></g>'
-    + '<circle cx="15" cy="12.4" r="1.3" fill="#ffffff" opacity=".9"/>',
-    lin('sg', '#e4f6ff', '#7ab8e8'))
+ICONS['violet-crystal'] = ('Fuli (the Mana gem): ruby red, one big point with small ones at its foot, orange-hot facets.',
+    halo(16, 15, 11, '#ff3a3a', '.2') + halo(16, 14, 6, '#ff8a60', '.25') + rock_foot(dark='#4e4a46', fill='#8a8580')
+    + shard(16, 22.6, 4.2, 12.4, 0.4, 'url(#vg)', '#9a1426', '#5a0612', '#4a0610')
+    + shard(10.4, 23.4, 2, 5, -1.6, '#e0303a', '#8e1020', '#5a0612', '#4a0610')
+    + shard(21.8, 23.4, 1.9, 4.4, 1.6, '#d82834', '#86101e', '#5a0612', '#4a0610')
+    + '<path d="M13.2 12 L14.6 9.6 L14.8 16" fill="none" stroke="#ffb090" stroke-width=".6" opacity=".8"/>'
+    + '<circle cx="14.6" cy="12.6" r="1.4" fill="#ffd0b0" opacity=".85"/>',
+    lin('vg', '#ff6a48', '#c41a30'))
 
-ICONS['earth-crystal'] = ('Earth Crystal: brown-amber, dense, a heavy squat stone, warm inside.',
-    halo(16, 17, 10, '#e0a050', '.2') + rock_foot()
-    + '<path d="M8 22.6 L9.6 13 L16 9.4 L22.6 12.6 L24.4 22.4 L16 24.6 Z" fill="url(#eg)" stroke="#4a2a10" stroke-width=".9" stroke-linejoin="round"/>'
-    + '<path d="M16 9.4 L16 24.6 M9.6 13 L16 16 L22.6 12.6" fill="none" stroke="#5a3418" stroke-width=".7"/>'
-    + '<path d="M16 16 L22.6 12.6 L24.4 22.4 L16 24.6 Z" fill="#7a4a1e" opacity=".55"/>'
-    + '<circle cx="12.6" cy="15" r="1.4" fill="#ffd89a" opacity=".75"/>',
-    lin('eg', '#d89a4e', '#8a5420'))
+ICONS['storm-crystal'] = ('Rhyloid (the Storm gem): diamond, clear pale-blue points packed tight, amber fire inside.',
+    halo(16, 15, 11, '#a8d4ff', '.24') + rock_foot(dark='#1e1c1a', fill='#3e3a36')
+    + shard(12, 23, 2.6, 8.6, -1.2, '#d6ebff', '#7ea8e0', '#4a78c4', '#3a5a90')
+    + shard(20.4, 23, 2.6, 8, 1.2, '#cfe6ff', '#7aa4dc', '#4a78c4', '#3a5a90')
+    + shard(16, 23.4, 3.4, 12, 0.2, 'url(#sg)', '#94c0f2', '#4a78c4', '#3a5a90')
+    + '<path d="M15.2 20 Q14.4 17 16 14.6 Q17.4 13 16.6 10.6" fill="none" stroke="#ffb43c" stroke-width="1.2" opacity=".85" stroke-linecap="round"/>'
+    + '<path d="M11.4 20 L12.2 17.2 M20.8 19.6 L20.2 17" stroke="#ff7a2a" stroke-width=".9" opacity=".75" stroke-linecap="round"/>'
+    + '<circle cx="16.6" cy="12" r="1.2" fill="#ffe070"/><circle cx="14.6" cy="9.6" r="1" fill="#ffffff" opacity=".95"/>',
+    lin('sg', '#f2f9ff', '#a8ccf4'))
 
-ICONS['water-crystal'] = ('Water Crystal: teal, a fluid shimmer moving inside, beaded damp.',
-    halo(16, 15, 11, '#4ad8c8', '.22') + rock_foot()
-    + shard(16, 22.6, 4, 12, 0.4, 'url(#wg)', '#1a7a7a', '#0a4a4a', '#0a4a4a')
-    + '<path d="M13.6 19 Q15.4 16 14 13 Q13.2 11 14.6 9.6 M16.6 20 Q18 17 17 14" fill="none" stroke="#c8fff4" stroke-width=".8" opacity=".8"/>'
-    + '<g fill="#e6fffa"><ellipse cx="11.4" cy="17" rx=".7" ry="1"/><ellipse cx="20.4" cy="12" rx=".6" ry=".9"/><ellipse cx="18.6" cy="21" rx=".5" ry=".8"/></g>',
-    lin('wg', '#9af4e4', '#2aa8a0'))
+ICONS['earth-crystal'] = ('Dinloid (the Earth gem): emerald, tall narrow green points standing close, out of brown rubble.',
+    halo(16, 15, 10.6, '#2ad07a', '.2') + rock_foot(dark='#2a1c10', fill='#5a4028')
+    + shard(11.6, 23, 1.9, 9, -1.4, '#3cc070', '#12703a', '#0a4a2a', '#08381e')
+    + shard(20.4, 23, 1.9, 8.4, 1.4, '#36b868', '#106a36', '#0a4a2a', '#08381e')
+    + shard(16, 23.4, 2.6, 13.6, 0.2, 'url(#eg)', '#18934f', '#0a4a2a', '#08381e')
+    + '<path d="M9 24 q1.4 -2 3 -1 M20 22.6 q2 -1.6 3.4 .6" fill="#4a3220" stroke="#2a1c10" stroke-width=".6"/>'
+    + '<circle cx="15" cy="11" r="1.1" fill="#c8ffd8" opacity=".9"/>',
+    lin('eg', '#78eba0', '#18934f'))
+
+ICONS['water-crystal'] = ('Aqual (the Water gem): pearl, a fan of milky white points blushed pink and sky blue, on pale sandstone.',
+    halo(16, 15, 11, '#fff1f6', '.3') + rock_foot(dark='#8a7a5e', fill='#d2c2a4')
+    + shard(9.6, 23.2, 2, 6.4, -2.4, '#f7d4e6', '#cfc4da', '#b9b2c4', '#8e88a0')
+    + shard(22.4, 23.2, 2, 6.8, 2.4, '#d6e8ff', '#c4cada', '#b9b2c4', '#8e88a0')
+    + shard(13, 23.4, 2.4, 10, -1, '#ffffff', '#e2dcea', '#b9b2c4', '#8e88a0')
+    + shard(18.8, 23.4, 2.4, 9.4, 1, '#fbe6f0', '#dcd8e6', '#b9b2c4', '#8e88a0')
+    + shard(16, 23.8, 2.8, 12.6, 0.2, 'url(#wg)', '#ece8ee', '#b9b2c4', '#8e88a0')
+    + '<path d="M14.6 18 L15.4 10.6" stroke="#f7bfd8" stroke-width="1" opacity=".7"/><path d="M17.2 18.6 L17.6 12" stroke="#bfdcff" stroke-width="1" opacity=".7"/>'
+    + '<circle cx="15.4" cy="10" r="1.1" fill="#ffffff"/>',
+    lin('wg', '#ffffff', '#e4dcec'))
 
 ICONS['pure-mana-core'] = ('Pure Mana Core: clear, bright, perfectly formed; it rings like a bell.',
     halo(16, 15, 11, '#ffffff', '.22')
