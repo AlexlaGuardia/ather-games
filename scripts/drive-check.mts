@@ -319,6 +319,9 @@ try {
             if (Math.abs((await G(S.x, S.z)) - (await G(B.x, B.z))) > 1.2) continue
             const before = await props(), yaw = Math.atan2(-ux, -uz)
             await kp.evaluate((a: number[]) => (window as any).__drive.tp(a[0], a[1], a[2], 22), [S.x, S.z, yaw])
+            // a road in a bore: its posts stand on the hill above it (drawn on the summit), out of the car's reach. Skip.
+            const cy = await kp.evaluate(() => (window as any).__drive.state().y as number)
+            if (Math.abs(cy - (B.y + 0.3)) > 1.5) continue
             const s = await run(1.6, '({ throttle: 1, steer: 0, handbrake: false })')
             const along = (q: S) => (q.x - B.x) * ux + (q.z - B.z) * uz
             const ci = s.findIndex(q => along(q) > -(1.2 + 1.0 + 0.1))   // the nose disc reaches the post
