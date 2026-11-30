@@ -16,23 +16,31 @@ import type { Zone, ZonePiece } from '../../world/builder-zones'
 import type { FolkLook } from '../shared/folk-model'
 import type { TalkNode } from '../shared/npc-talk'
 
+/** one NPC of an act on stage: the frontperson (talks, wears the nameplate) or a band member. An Alkin folk body
+ *  (shared/folk-model.tsx, M303 warm earth tones); colours are Jin's. */
+export interface Member { id: string; role: 'front' | 'band'; look: FolkLook }
+/** an ACT (Alex 11-30: "different artists, some could be bands"): solo or a band (1..n members, members[0] = the frontperson), with
+ *  its own genre and track list. The roster is open: add an act here and it joins the rotation. */
 export interface Artist {
   id: string; name: string
   /** Alex's notes (/root/music/<id>/README.md), for the hub only: never on screen */
   style: string
   /** urls of Alex's picked takes, in play order. EMPTY until Alex picks (M317: built silent). */
   tracks: readonly string[]
-  /** an Alkin folk body (shared/folk-model.tsx, M303 warm earth tones); colours are Jin's */
-  look: FolkLook
+  members: readonly Member[]
 }
+export type Act = Artist
+const solo = (id: string, look: FolkLook): Member[] => [{ id: `${id}-front`, role: 'front', look }]
 export const ARTISTS: readonly Artist[] = [
+  // may become a band once Magii rules (hub 11-30): add members after the frontperson
   { id: 'lantern-hour', name: 'Lantern Hour', style: 'dreamy indie folk, warm male vocals', tracks: [],
-    look: { skin: '#e8b98f', hair: '#7a4a26', shirt: '#8a6a3f', apron: null, trouser: '#4a3b2c', boot: '#3a2a1c', hat: 'wide', hatColor: '#5b3f2e', beard: true } },
+    members: solo('lantern-hour', { skin: '#e8b98f', hair: '#7a4a26', shirt: '#8a6a3f', apron: null, trouser: '#4a3b2c', boot: '#3a2a1c', hat: 'wide', hatColor: '#5b3f2e', beard: true }) },
   { id: 'ivory-ash', name: 'Ivory Ash', style: 'piano blues rap', tracks: [],
-    look: { skin: '#7d5236', hair: '#2b1d14', shirt: '#d8d0bc', vest: '#3e3428', apron: null, trouser: '#3e3428', boot: '#1f1a16', hat: 'cap', hatColor: '#2e1f17' } },
+    members: solo('ivory-ash', { skin: '#7d5236', hair: '#2b1d14', shirt: '#d8d0bc', vest: '#3e3428', apron: null, trouser: '#3e3428', boot: '#1f1a16', hat: 'cap', hatColor: '#2e1f17' }) },
   { id: 'juniper-wells', name: 'Juniper Wells', style: 'gothic metal, music box / gramophone, female vocals', tracks: [],
-    look: { skin: '#f4dcc8', hair: '#2e1f17', shirt: '#4a2a3a', apron: null, trouser: '#2a221b', boot: '#1f1a16', robe: true, hat: 'none', build: { girth: 0.92 } } },
+    members: solo('juniper-wells', { skin: '#f4dcc8', hair: '#2e1f17', shirt: '#4a2a3a', apron: null, trouser: '#2a221b', boot: '#1f1a16', robe: true, hat: 'none', build: { girth: 0.92 } }) },
 ]
+export const ACTS = ARTISTS
 export const artistById = (id: string) => ARTISTS.find(a => a.id === id) ?? null
 
 // ── the schedule ──
@@ -87,27 +95,43 @@ export const STAGE_SPOT = { x: VENUE_X0 + 11, z: VENUE_Z0 + 4, yaw: 0 }
 export const WING_SPOTS = [{ x: VENUE_X0 + 4.6, z: VENUE_Z0 + 4.5, yaw: 0.5 }, { x: VENUE_X0 + 17.4, z: VENUE_Z0 + 4.5, yaw: -0.5 }]
 /** the four lamp heads (on the columns' tops), world x, z */
 export const LAMPS = [[7.3, 2.3], [14.7, 2.3], [7.3, 5.7], [14.7, 5.7]].map(([x, z]) => ({ x: VENUE_X0 + x, z: VENUE_Z0 + z }))
-/** where each performer stands now: the live artist on stage, the others in the wings (in ARTISTS order) */
-export function standings(hour: number): { id: string; x: number; z: number; yaw: number; onStage: boolean }[] {
+/** band members stand behind the frontperson on stage (offsets from STAGE_SPOT, m), and beside them in the wings */
+const BAND_ON = [[-2.4, -1.1], [2.4, -1.1], [-1.2, -1.5], [1.2, -1.5]], BAND_WING = [[0, -1.3], [1.1, 0.4], [-1.1, 0.4], [0, 1.4]]
+export interface Standing { id: string; act: string; role: 'front' | 'band'; x: number; z: number; yaw: number; onStage: boolean }
+/** where every member stands now: the live act on stage (frontperson centre, the band behind), the other acts in the wings */
+export function standings(hour: number): Standing[] {
   const s = setAt(hour)
   let w = 0
-  return ARTISTS.map(a => {
-    if (s.live && a.id === s.artist.id) return { id: a.id, ...STAGE_SPOT, onStage: true }
-    return { id: a.id, ...WING_SPOTS[Math.min(w++, WING_SPOTS.length - 1)], onStage: false }
+  return ARTISTS.flatMap(a => {
+    const on = s.live && a.id === s.artist.id
+    const base = on ? STAGE_SPOT : WING_SPOTS[w++ % WING_SPOTS.length]
+    return a.members.map((m, i) => {
+      const o = i === 0 ? [0, 0] : (on ? BAND_ON : BAND_WING)[(i - 1) % 4]
+      return { id: m.id, act: a.id, role: m.role, x: base.x + o[0], z: base.z + o[1], yaw: base.yaw, onStage: on }
+    })
   })
 }
 
-// ── words (placeholders owed to @lark: plain functional lines, no lore) ──
-/** PLACEHOLDER, owed to @lark: what a performer says when the keeper talks to them */
-export const GREET_PLACEHOLDER: Readonly<Record<string, string>> = {
-  'lantern-hour': 'Glad you came by.',
-  'ivory-ash': 'Glad you came by.',
-  'juniper-wells': 'Glad you came by.',
+// ── words: SIGNED, word for word (athernyx CANON/game/shimmer-lines-batch-2026-11-30c.md item 3, MAIN; Alex 11-30 via the hub).
+// concerts.test.ts diffs every one against the canon file.
+/** the act's greet (E at the frontperson, once per visit) */
+export const GREET: Readonly<Record<string, string>> = {
+  'lantern-hour': 'Pull up a crate. This set is for everybody still up building something.',
+  'ivory-ash': 'Eighty-eight keys — and I owe somebody for every one. Sit down, the next song is on my tab.',
+  'juniper-wells': 'Hear the little box winding down? When it stops, I start.',
 }
-/** PLACEHOLDER, owed to @lark: over the stage during a set with no tracks yet */
-export const TUNING_UP = '(tuning up)'
-/** PLACEHOLDER (functional label) */
+/** the silent set (any act on the stage, no track playing yet): E again after the greet */
+export const SILENT_SET = 'Not yet — still tuning. Come back for the set.'
+/** PLACEHOLDER (functional label, owed to @lark) */
 export const BYE = 'Goodbye.'
 
-/** the talk (the page's talk system, shared/npc-talk.tsx): the performer's greeting, then goodbye */
-export const concertTalk = (id: string, bye: () => void): TalkNode => ({ line: GREET_PLACEHOLDER[id] ?? GREET_PLACEHOLDER['lantern-hour'], options: [{ label: BYE, pick: bye }] })
+/** what the act says on this E: the greet once per visit; after it, the act on a silent stage says the silent-set line (an act in
+ *  the wings greets again). `greeted` = this page visit's acts already greeted (the view keeps it; it is updated here). */
+export function concertLine(act: string, hour: number, greeted: Set<string>): string {
+  const s = setAt(hour), silent = s.live && s.artist.id === act && s.artist.tracks.length === 0
+  const line = greeted.has(act) && silent ? SILENT_SET : GREET[act] ?? SILENT_SET
+  greeted.add(act)
+  return line
+}
+/** the talk node (the page's talk system, shared/npc-talk.tsx): the line, then goodbye */
+export const concertTalk = (line: string, bye: () => void): TalkNode => ({ line, options: [{ label: BYE, pick: bye }] })

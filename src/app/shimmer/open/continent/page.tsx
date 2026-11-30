@@ -1428,7 +1428,8 @@ function ContinentRideGame() {
   type Talk = { key: string; name: string; at: { x: number; y: number; z: number }; face?: { x: number; y: number; z: number }; beat?: { steps: Beat[]; at: number; vesselId: string; wordId: string }; greet?: number | null; visit?: number; asked?: 'idris'
     /** M73 s3: Veyra at the Travelers Station (opening-chain.ts › VeyraTalk) */ veyra?: VeyraTalk
     /** M108 s1: Hollis at the manatech shop. phase: first (Unit 3 shop:first, line i) · quote (shop:quote, line i) · counter (pay or leave) · short (refused) · idle (ambient) */
-    hollis?: { phase: 'first' | 'quote' | 'counter' | 'short' | 'idle'; i: number } }
+    hollis?: { phase: 'first' | 'quote' | 'counter' | 'short' | 'idle'; i: number }
+    /** M317: a concert act's line for this talk (concerts.ts concertLine) */ concert?: string }
   const [talk, setTalk] = useState<Talk | null>(null)
   const talkFocus = useRef<{ x: number; y: number; z: number } | null>(null)
   const openDoor = useCallback((key: string) => {
@@ -1501,7 +1502,7 @@ function ContinentRideGame() {
       board: () => { const s = loadCoSeen(); if (!s.greeted) saveCoSeen({ ...s, greeted: true }); setTalk(t => (t ? { ...t, greet: null } : t)); setDeed('front:trade-co') },
       bye: () => { hudSay(byeLine(!!ledger.active), 'info'); setTalk(null) },
     })
-    if (talk.key.startsWith('concert:')) return concertTalk(talk.key.slice('concert:'.length), () => setTalk(null))   // M317: a performer
+    if (talk.key.startsWith('concert:')) return concertTalk(talk.concert ?? '', () => setTalk(null))   // M317: a performer
     return talk.key === 'front:enchant-temple' ? templeTalk(bracelet, acts, talk.asked ?? null) : smithTalk(talk.key, acts)
   }, [talk, deed, bracelet, ledger, setLedger, repair])
   useEffect(() => { talkFocus.current = talkNode && talk ? talk.face ?? talk.at : null }, [talkNode, talk])
@@ -1669,7 +1670,7 @@ function ContinentRideGame() {
           {rin.fx}
           <Towns R={R} focus={focus} />
           <DoorFolk R={R} focus={focus} talking={talk?.key ?? null} />
-          {R.meta.name === NYX_REGION && <ConcertVenue ground={(x, z) => R.groundAt(x, z)} focus={focus} talking={talk?.key ?? null} onTalk={c => setTalk({ key: `concert:${c.id}`, name: c.name, at: c.at, face: c.face })}
+          {R.meta.name === NYX_REGION && <ConcertVenue ground={(x, z) => R.groundAt(x, z)} focus={focus} talking={talk?.key ?? null} onTalk={c => setTalk({ key: `concert:${c.id}`, name: c.name, at: c.at, face: c.face, concert: c.line })}
             enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} />}
           <RemoteKeepers peers={mp.peers} me={() => focus.current} />
           <NyxZones zones={nyxZones} parts={nyxParts} ground={(x, z) => R.groundAt(x, z)} open={deed} onShop={openZoneShop} onSupplier={openZoneSupplier} onReach={u => setZoneReach(u?.kind === 'supplier' && u.sells ? 'buy' : u?.kind ?? null)} onWalkOff={() => setDeed(null)}

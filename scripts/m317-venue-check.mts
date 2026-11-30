@@ -1,11 +1,11 @@
 // BETA M317 s1 (Alex 11-30): NYX CONCERTS, THE VENUE, BUILT SILENT. On the continent at Fernhollow (continent/concerts.ts): walk to the
 // venue at 09:00 (?hour=9 = Ivory Ash's set), see the stage + the three performers (their nameplates), the live one ON the stage with the
-// lights on and the '(tuning up)' caption (no tracks yet), real E to talk to them (the bubble, the placeholder greet), then a reload:
+// lights on, real E to talk to the live act (the bubble: the signed greet, then E again = the signed silent-set line: no tracks yet), then a reload:
 // the venue and the set are the same, and the talk was kept (open.met.v1 has them). 0 page errors. Desktop 1280x800.
 //   npx tsx scripts/m317-venue-check.mts [--url https://ather.games] [--out dir]      (non-owner: tools/edesk-check.sh scripts/m317-venue-check.mts)
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
-import { STAGE_SPOT, setAt, GREET_PLACEHOLDER, TUNING_UP } from '../src/app/shimmer/open/continent/concerts'
+import { STAGE_SPOT, setAt, GREET, SILENT_SET, ARTISTS } from '../src/app/shimmer/open/continent/concerts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m317-venue')
 mkdirSync(out, { recursive: true })
@@ -32,26 +32,28 @@ try {
   res.near = await load()
   const set = await C('set'), st = (await C('standings')) as { id: string; onStage: boolean; y: number }[] | null
   res.set = set; res.onStage = st?.filter(s => s.onStage).map(s => s.id)
-  res.three = st?.length === 3
-  res.liveOnStage = set?.live === true && set?.artist === want.id && (res.onStage as string[])?.join() === want.id
+  res.three = st?.length === ARTISTS.reduce((n, a) => n + a.members.length, 0) && new Set(st?.map((s: any) => s.act)).size === 3
+  res.liveOnStage = set?.live === true && set?.artist === want.id && st!.filter(s => s.onStage).every((s: any) => s.act === want.id) && st!.some((s: any) => s.onStage && s.role === 'front')
   res.lights = await C('lights')
   await sleep(2500)
   res.plates = await p.evaluate(() => [...document.querySelectorAll('[data-concert-plate]')].map(e => e.textContent))
-  res.tuning = await p.evaluate(() => document.querySelector('[data-concert-tuning]')?.textContent ?? null)
   try { await p.screenshot({ path: `${out}/m317-1-venue.png` }) } catch { /* slow frame */ }
   // up to the stage's edge, aim at the performer, real E
   await p.evaluate((x, z) => (window as any).__drive.footTp(x, z, 0, 0.12), STAGE_SPOT.x, STAGE_SPOT.z + 3.4); await sleep(2000)
   res.reach = await poll(async () => (await C('reach')) === want.id, 20000)
   await p.keyboard.press('KeyE')
-  res.bubble = await poll(async () => ((await p.evaluate(() => document.querySelector('[data-talk-bubble]')?.textContent ?? '')) as string).includes(GREET_PLACEHOLDER[want.id]), 15000)
+  res.bubble = await poll(async () => ((await p.evaluate(() => document.querySelector('[data-talk-bubble]')?.textContent ?? '')) as string).includes(GREET[want.id]), 15000)
   await sleep(1500); try { await p.screenshot({ path: `${out}/m317-2-talk.png` }) } catch { /* slow frame */ }
+  await p.keyboard.press('Escape'); await sleep(1200)
+  await p.keyboard.press('KeyE')
+  res.silentLine = await poll(async () => ((await p.evaluate(() => document.querySelector('[data-talk-bubble]')?.textContent ?? '')) as string).includes(SILENT_SET), 15000)
   await p.keyboard.press('Escape'); await sleep(800)
   // a reload: the same venue and set, and the talk kept
   res.near2 = await load()
   const set2 = await C('set')
   res.same = set2?.artist === want.id && set2?.live === true && (await C('standings'))?.find((s: any) => s.onStage)?.id === want.id
   res.met = await p.evaluate((n: string) => Object.keys(localStorage).filter(k => k.includes('open.met.v1')).some(k => (localStorage.getItem(k) ?? '').includes(n)), want.name.toLowerCase())
-  pass = res.near === true && res.three === true && res.liveOnStage === true && res.lights === true && (res.plates as string[]).length === 3 && res.tuning === TUNING_UP
+  pass = res.near === true && res.three === true && res.liveOnStage === true && res.lights === true && (res.plates as string[]).length === 3 && res.silentLine === true
     && res.reach === true && res.bubble === true && res.near2 === true && res.same === true && res.met === true && errs.length === 0
 } catch (e) { res.error = String(e).slice(0, 300) }
 res.pageErrors = errs

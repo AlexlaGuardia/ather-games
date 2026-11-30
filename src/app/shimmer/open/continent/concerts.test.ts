@@ -1,7 +1,7 @@
 // M317 s1: the venue, schedule and audio hook. Run: npx tsx src/app/shimmer/open/continent/concerts.test.ts
-import { readFileSync } from 'fs'
+import { readFileSync, existsSync } from 'fs'
 import { gunzipSync } from 'zlib'
-import { ARTISTS, setAt, SET_H, CHANGE_H, standings, musicPlaceAt, EAR_R, concertPlace, VENUE_ZONE, withVenue, STAGE_SPOT, concertTalk, GREET_PLACEHOLDER, VENUE_TOWN } from './concerts'
+import { ARTISTS, setAt, SET_H, CHANGE_H, standings, musicPlaceAt, EAR_R, concertPlace, VENUE_ZONE, withVenue, STAGE_SPOT, concertTalk, concertLine, GREET, SILENT_SET, VENUE_TOWN } from './concerts'
 import { FURNITURE } from '../ather/furniture'
 import { zoneParts, zonePartBoxes, zoneKeepOut, zoneClearRects } from '../ather/zone-parts'
 import { makeRegion } from '../region'
@@ -12,6 +12,8 @@ const ok = (c: boolean, m: string) => { if (c) pass++; else fails.push(m) }
 // the three performers, each with an empty track list (built silent until Alex picks takes)
 ok(ARTISTS.map(a => a.name).join('|') === 'Lantern Hour|Ivory Ash|Juniper Wells', 'the three artists, by name')
 ok(ARTISTS.every(a => a.tracks.length === 0), 'built SILENT: every track list is empty')
+ok(ARTISTS.every(a => a.members.length >= 1 && a.members[0].role === 'front' && a.members.slice(1).every(m => m.role === 'band')), 'every act: a frontperson first, then any band')
+ok(new Set(ARTISTS.flatMap(a => a.members.map(m => m.id))).size === ARTISTS.reduce((n, a) => n + a.members.length, 0), 'member ids are unique')
 
 // the schedule: a rotation by the day clock, each artist a slot in turn, a changeover at the end of each slot
 const seen = new Set<string>()
@@ -23,7 +25,8 @@ for (const s of [setAt(1), setAt(9)]) ok(s.slot === Math.floor((s.start + 0.1) /
 
 // standings: the live artist on stage, the other two in the wings; nobody on stage in a changeover
 const st = standings(9)
-ok(st.filter(s => s.onStage).length === 1 && st.find(s => s.onStage)!.id === 'ivory-ash', 'the live artist is the one on stage')
+ok(st.length === ARTISTS.reduce((n, a) => n + a.members.length, 0), 'every member stands somewhere')
+ok(st.filter(s => s.onStage).every(s => s.act === 'ivory-ash') && st.some(s => s.onStage && s.role === 'front'), 'the live act is the one on stage')
 ok(st.find(s => s.onStage)!.x === STAGE_SPOT.x && st.find(s => s.onStage)!.z === STAGE_SPOT.z, 'on stage = centre stage')
 ok(standings(SET_H - 0.1).every(s => !s.onStage), 'the changeover: an empty stage')
 const wings = st.filter(s => !s.onStage)
@@ -34,10 +37,22 @@ ok(musicPlaceAt(9, 10) === concertPlace('ivory-ash') && concertPlace('ivory-ash'
 ok(musicPlaceAt(9, EAR_R + 1) === 'nyx', 'walked off: the area again')
 ok(musicPlaceAt(SET_H - 0.1, 5) === 'nyx', 'the changeover: the area again')
 
-// the talk: a placeholder greeting, then goodbye
+// the talk: the greet once per visit, then the silent-set line from the act on a silent stage (an act in the wings greets again)
+const g = new Set<string>()
+ok(concertLine('ivory-ash', 9, g) === GREET['ivory-ash'], 'first E: the greet')
+ok(concertLine('ivory-ash', 9, g) === SILENT_SET, 'E again while the set is silent: the silent-set line')
+ok(concertLine('lantern-hour', 9, g) === GREET['lantern-hour'] && concertLine('lantern-hour', 9, g) === GREET['lantern-hour'], 'an act in the wings greets each time')
 let bye = 0
-const t = concertTalk('juniper-wells', () => bye++)
-ok(t.line === GREET_PLACEHOLDER['juniper-wells'] && t.options.length === 1, 'the talk: a greeting and one answer'); t.options[0].pick(); ok(bye === 1, 'goodbye ends it')
+const t = concertTalk('x', () => bye++)
+ok(t.line === 'x' && t.options.length === 1, 'the talk: the line and one answer'); t.options[0].pick(); ok(bye === 1, 'goodbye ends it')
+// SIGNED, word for word: the canon file's item 3 (MAIN code block + the silent-set line)
+const BATCH = '/root/athernyx/CANON/game/shimmer-lines-batch-2026-11-30c.md'
+if (existsSync(BATCH)) {
+  const doc = readFileSync(BATCH, 'utf8'), sec = doc.slice(doc.indexOf('## 3. The concert venue'), doc.indexOf('## 4.'))
+  const block = /```\n([\s\S]*?)```/.exec(sec)?.[1] ?? ''
+  for (const a of ARTISTS) ok(block.split('\n').includes(`${a.name.toUpperCase()}: ${GREET[a.id]}`), `${a.name}'s greet = the canon MAIN line`)
+  ok(sec.includes(`[any act]: ${SILENT_SET}`), 'the silent-set line = canon')
+} else console.log('SKIP canon diff: athernyx not on this machine')
 
 // the venue: real World Builder parts, through the zone readers (drawn, collided, tree keep-out)
 ok((VENUE_ZONE.build ?? []).every(p => FURNITURE[p.item]), 'every venue part is a furniture.ts part')
