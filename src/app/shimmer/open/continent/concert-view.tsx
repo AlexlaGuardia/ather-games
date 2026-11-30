@@ -1,6 +1,7 @@
 'use client'
 // ── NYX CONCERTS, DRAWN (BETA M317 s1; the venue, schedule and audio hook are concerts.ts, pure) ─────────────────────────────────────
-// The venue's parts come through the page's zone pipeline (concerts.ts withVenue: drawn by NyxZones, walked into, no trees). This draws
+// The venue's parts are a PUBLISHED World Builder zone (M317 s2; drawn by NyxZones, walked into, no trees); this finds the stage in the
+// published zones (concerts.ts venueOf: by zone id, the stage = its foundations) and draws
 // what moves with the clock: the three performers (shared/folk-model.tsx, each with a nameplate), the live one on stage in its
 // 'perform' idle, the stage lights (four lamp heads + two warm lights, on only during a set), and the E to talk (the act's frontperson; a silent set
 // answers with the signed silent-set line) (the page's talk system: onTalk). It also tells the music bus where the keeper is (concerts.ts musicPlaceAt).
@@ -14,7 +15,8 @@ import { dayProgress } from '../../engine/day-cycle'
 import { setMusicScene, registerPlaylist } from '../shared/music'
 import { aimPick } from '../shared/aim-pick'
 import { hudSay } from '../shared/game-hud'
-import { ARTISTS, artistById, setAt, standings, musicPlaceAt, concertPlace, STAGE, STAGE_SPOT, LAMPS, VENUE_ZONE, concertLine } from './concerts'
+import { ARTISTS, artistById, setAt, standings, musicPlaceAt, concertPlace, STAGE, venueOf, concertLine, type Venue } from './concerts'
+import type { Zone } from '../../world/builder-zones'
 
 /** past this (m) from the stage nothing here is mounted */
 export const DRAW_R = 140
@@ -24,7 +26,13 @@ for (const a of ARTISTS) { registerPlaylist(`music-${concertPlace(a.id)}-day`, a
 
 export interface ConcertTalkAt { id: string; name: string; /** the act's line for this E (concerts.ts concertLine) */ line: string; at: { x: number; y: number; z: number }; face: { x: number; y: number; z: number } }
 
-export function ConcertVenue({ ground, focus, enabled, talking, onTalk }: {
+export function ConcertVenue({ zones, ...rest }: Omit<Parameters<typeof Show>[0], 'v'> & { /** the published Nyx zones */ zones: readonly Zone[] }) {
+  const v = useMemo(() => venueOf(zones), [zones])
+  return v ? <Show v={v} {...rest} /> : null
+}
+
+function Show({ v, ground, focus, enabled, talking, onTalk }: {
+  v: Venue
   ground: (x: number, z: number) => number
   focus: React.MutableRefObject<{ x: number; y?: number; z: number }>
   /** on foot and nothing open over the world */
@@ -40,17 +48,17 @@ export function ConcertVenue({ ground, focus, enabled, talking, onTalk }: {
   // the stage top: the highest of its foundations' ground (the parts sit each on its own ground) + their height
   const stageY = useMemo(() => {
     let g = -Infinity
-    for (const p of VENUE_ZONE.build ?? []) if (p.item === 'foundation_low') g = Math.max(g, ground(VENUE_ZONE.x0 + p.x, VENUE_ZONE.z0 + p.z))
-    return (Number.isFinite(g) ? g : ground(STAGE_SPOT.x, STAGE_SPOT.z)) + STAGE.h
-  }, [ground])
+    for (const p of v.foundations) g = Math.max(g, ground(p.x, p.z))
+    return (Number.isFinite(g) ? g : ground(v.stage.x, v.stage.z)) + STAGE.h
+  }, [ground, v])
   const set = setAt(hour)
-  const stand = useMemo(() => standings(hour).map(s => ({ ...s, y: s.onStage ? stageY : ground(s.x, s.z) })), [hour, stageY, ground])
+  const stand = useMemo(() => standings(hour, v).map(s => ({ ...s, y: s.onStage ? stageY : ground(s.x, s.z) })), [hour, stageY, ground, v])
   const silent = set.live && set.artist.tracks.length === 0
   const greeted = useRef(new Set<string>())   // this visit's acts already greeted (concerts.ts concertLine)
   useFrame((_, dt) => {
     if ((acc.current += dt) < 0.5) return
     acc.current = 0
-    const f = focus.current, d = Math.hypot(f.x - STAGE_SPOT.x, f.z - STAGE_SPOT.z), h = dayProgress() * 24
+    const f = focus.current, d = Math.hypot(f.x - v.stage.x, f.z - v.stage.z), h = dayProgress() * 24
     if (Math.abs(h - hour) > 0.02) setHour(h)
     if ((d < DRAW_R) !== near) setNear(d < DRAW_R)
     setMusicScene({ place: musicPlaceAt(h, d) })
@@ -82,10 +90,10 @@ export function ConcertVenue({ ground, focus, enabled, talking, onTalk }: {
   // checks' probe (scripts/m317-venue-check.mts)
   useEffect(() => {
     const w = window as unknown as { __concert?: unknown }
-    w.__concert = { set: () => ({ artist: set.artist.id, live: set.live, slot: set.slot, hour }), near: () => near, stage: () => ({ ...STAGE_SPOT, y: stageY }), lights: () => set.live && near,
+    w.__concert = { set: () => ({ artist: set.artist.id, live: set.live, slot: set.slot, hour }), near: () => near, stage: () => ({ ...v.stage, y: stageY }), zone: () => v.zone, lights: () => set.live && near,
       standings: () => stand.map(s => ({ id: s.id, act: s.act, role: s.role, x: s.x, y: s.y, z: s.z, onStage: s.onStage })), silent: () => silent, reach: () => reach.current }
     return () => { delete w.__concert }
-  }, [set.artist.id, set.live, set.slot, hour, near, stageY, stand, silent])
+  }, [set.artist.id, set.live, set.slot, hour, near, stageY, stand, silent, v])
   if (!near) return null
   return (
     <group>
@@ -100,15 +108,15 @@ export function ConcertVenue({ ground, focus, enabled, talking, onTalk }: {
           </group>
         )
       })}
-      {LAMPS.map((l, i) => (
+      {v.lamps.map((l, i) => (
         <mesh key={i} position={[l.x, ground(l.x, l.z) + STAGE.h + LAMP_Y + 0.15, l.z]}>
           <sphereGeometry args={[0.28, 10, 8]} />
           <meshBasicMaterial color={set.live ? '#ffd58a' : '#5a4a3a'} toneMapped={false} />
         </mesh>
       ))}
       {set.live && <>
-        <pointLight position={[STAGE_SPOT.x - 2.5, stageY + 4, STAGE_SPOT.z + 1.5]} color="#ffcf8a" intensity={18} distance={14} decay={1.6} />
-        <pointLight position={[STAGE_SPOT.x + 2.5, stageY + 4, STAGE_SPOT.z + 1.5]} color="#ffb070" intensity={18} distance={14} decay={1.6} />
+        <pointLight position={[v.stage.x - 2.5 * Math.cos(v.stage.yaw) + 1.5 * Math.sin(v.stage.yaw), stageY + 4, v.stage.z + 2.5 * Math.sin(v.stage.yaw) + 1.5 * Math.cos(v.stage.yaw)]} color="#ffcf8a" intensity={18} distance={14} decay={1.6} />
+        <pointLight position={[v.stage.x + 2.5 * Math.cos(v.stage.yaw) + 1.5 * Math.sin(v.stage.yaw), stageY + 4, v.stage.z - 2.5 * Math.sin(v.stage.yaw) + 1.5 * Math.cos(v.stage.yaw)]} color="#ffb070" intensity={18} distance={14} decay={1.6} />
       </>}
     </group>
   )

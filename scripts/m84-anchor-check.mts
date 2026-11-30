@@ -170,7 +170,7 @@ if (built && !skipGame) {
       const Dv = (fn: string, ...a: unknown[]) => kp.evaluate((f: string, x: unknown[]) => (window as any).__drive?.[f]?.(...x), fn, a)
       await kp.waitForFunction(() => !!(window as any).__drive?.ground, { timeout: 240000 }); await sleep(3000)
       let parts: { key: string; item: string; x: number; z: number; y: number }[] | null = null
-      for (let i = 0; i < 30; i++) { parts = await kp.evaluate(() => ((window as any).__zoneParts?.() ?? null)); if (parts?.length) break; await sleep(1000) }
+      for (let i = 0; i < 30; i++) { parts = await kp.evaluate(() => ((window as any).__zoneParts?.() ?? null)?.filter((q: { key: string }) => q.key.startsWith('zc-')) ?? null); if (parts?.length) break; await sleep(1000) }
       const walls = (parts ?? []).filter(q => q.item === 'goldwood_panel_wide'), rf = (parts ?? []).filter(q => q.item === 'roof_gable_tile')
       ok(walls.length === 4 && rf.length === 2 && rf.every(q => Number.isFinite(q.y) && Math.abs(q.y - walls[0].y) < 0.6),
         `nyx: the game stands the 4 walls + the 2 roof sections (${(parts ?? []).map(q => `${q.item}@${q.x - s.x},${q.z - s.z} y${q.y.toFixed(1)}`).join(' ')})`)
@@ -238,7 +238,7 @@ if (built && !skipGame) {
           await kp.waitForFunction(() => !!(window as any).__drive?.ground, { timeout: 240000 }); await sleep(2000)
           await kp.evaluate((x: number, z: number) => (window as any).__drive.tp(x, z, 0, 0), treesSpot.x + 5, treesSpot.z + 22); await sleep(1500)
           const back = await treesAt(kp, treesSpot)
-          ok(back.full && back.trees.length > 0 && (await kp.evaluate(() => ((window as any).__zoneParts?.() ?? []).length)) === 0, `rolled back: no zone part stands and the trees are back on its ground + 3 m (${back.trees.length})`)
+          ok(back.full && back.trees.length > 0 && (await kp.evaluate(() => ((window as any).__zoneParts?.() ?? []).filter((q: { key: string }) => q.key.startsWith('zc-')).length)) === 0, `rolled back: no zone part stands and the trees are back on its ground + 3 m (${back.trees.length})`)
           await ctx.close()
         }
       } catch (e) { ok(false, `RESTORE FAILED: ${String(e)} - roll back from the editor's history by hand`) }

@@ -5,8 +5,8 @@
 //   · THE VENUE: an open-air stage at Fernhollow (flat ground ~40 m north-west of the village middle, clear of its lots and lanes, swept
 //     by scout 11-30), built from the World Builder's own parts (furniture.ts: low foundations, a stone step, columns, a beam, benches)
 //     as a Zone, so the continent draws it, the walker and the courser collide with it and no generated tree stands on it through the
-//     SAME readers a published zone build uses (zone-parts.ts). It lives in code, not in nyx-edits.json: checks publish and roll back
-//     that file several times a day, and a code zone can never be rolled away. Moving it into the builder = one Publish later.
+//     SAME readers a published zone build uses (zone-parts.ts). M317 s2 (11-30): PUBLISHED through the World Builder (Nyx layer, zone
+//     id VENUE_ID, see venueOf below), so Alex edits it there; the checks that publish + roll back Nyx restore their start version.
 //   · THE SCHEDULE: the day clock (engine/day-cycle.ts, 64 real minutes a day, ?hour= pins it) cut into SET_H slots; each slot one
 //     artist, in rotation, playing until CHANGE_H before the slot ends (the changeover: an empty stage, the lights down).
 //   · THE AUDIO HOOK: a set plays its artist's tracks through the music bus (shared/music.ts) as the place `concert-<id>` while the
@@ -87,27 +87,52 @@ export const VENUE_BUILD: readonly ZonePiece[] = [
   ...[10, 12.5, 15].flatMap((z, r) => [7.5, 14.5].flatMap((x, c) => [P(`b${r}${c}a`, 'goldwood_bench', x - 0.9, z), P(`b${r}${c}b`, 'goldwood_bench', x + 0.9, z)])),
 ]
 export const VENUE_ZONE: Zone = { id: VENUE_ID, x0: VENUE_X0, z0: VENUE_Z0, x1: VENUE_X0 + VENUE_W, z1: VENUE_Z0 + VENUE_D, h: 0, tag: null, prev: {}, build: [...VENUE_BUILD] }
-/** the published zones plus the venue (on the Nyx continent only; the page calls it where it stores the published zones) */
-export const withVenue = (zones: readonly Zone[]): Zone[] => [...zones.filter(z => z.id !== VENUE_ID), VENUE_ZONE]
 
-/** world spots (x, z; yaw 0 = facing +z): centre stage, and the two wings beside the stage where the others wait */
-export const STAGE_SPOT = { x: VENUE_X0 + 11, z: VENUE_Z0 + 4, yaw: 0 }
-export const WING_SPOTS = [{ x: VENUE_X0 + 4.6, z: VENUE_Z0 + 4.5, yaw: 0.5 }, { x: VENUE_X0 + 17.4, z: VENUE_Z0 + 4.5, yaw: -0.5 }]
-/** the four lamp heads (on the columns' tops), world x, z */
-export const LAMPS = [[7.3, 2.3], [14.7, 2.3], [7.3, 5.7], [14.7, 5.7]].map(([x, z]) => ({ x: VENUE_X0 + x, z: VENUE_Z0 + z }))
-/** band members stand behind the frontperson on stage (offsets from STAGE_SPOT, m), and beside them in the wings */
+// ── the venue as PUBLISHED (M317 s2, 11-30): VENUE_ZONE above is only the SEED that was published once through the World Builder (Nyx
+// layer, zone id VENUE_ID); the game reads the venue from the published zones, so an edit in the builder (parts moved, the stage
+// rebuilt, the front turned) moves the show with it. The stage = the zone's low foundations; the lamps = its columns; the front =
+// the zone's tag front (M114 s3; absent = 's', +z). No foundation in the zone (or no zone) = no show.
+export interface Pt { x: number; z: number }
+export interface Venue { zone: string; stage: Pt & { yaw: number }; wings: (Pt & { yaw: number })[]; lamps: Pt[]; foundations: Pt[] }
+const FRONT_YAW: Record<string, number> = { s: 0, e: Math.PI / 2, n: Math.PI, w: -Math.PI / 2 }
+/** the venue in these zones (by id), or null */
+export function venueOf(zones: readonly Zone[]): Venue | null {
+  const z = zones.find(q => q.id === VENUE_ID); if (!z) return null
+  const at = (p: ZonePiece) => ({ x: z.x0 + p.x, z: z.z0 + p.z })
+  const found = (z.build ?? []).filter(p => p.item === 'foundation_low').map(at)
+  if (!found.length) return null
+  const front = z.tag?.front ?? 's', yaw = FRONT_YAW[front] ?? 0
+  const xs = found.map(p => p.x), zs = found.map(p => p.z)
+  const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2
+  // the stage's width across its front (centres + a foundation's half width, 1 m); the wings stand 2.4 m past each end, 0.5 m forward
+  const across = front === 's' || front === 'n' ? xs : zs
+  const half = (Math.max(...across) - Math.min(...across)) / 2 + 1 + 2.4
+  const fx = Math.sin(yaw), fz = Math.cos(yaw), lx = Math.cos(yaw), lz = -Math.sin(yaw)   // forward (the audience side), lateral
+  const wing = (k: number) => ({ x: cx + lx * half * k + fx * 0.5, z: cz + lz * half * k + fz * 0.5, yaw: yaw - 0.5 * k })
+  return { zone: z.id, stage: { x: cx, z: cz, yaw }, wings: [wing(-1), wing(1)], lamps: (z.build ?? []).filter(p => p.item === 'column').map(at), foundations: found }
+}
+/** the seed's venue (what VENUE_ZONE makes): the check's walk-to spot, and the tests' reference */
+export const SEED_VENUE = venueOf([VENUE_ZONE])!
+
+/** world spots of the SEED (x, z; yaw 0 = facing +z): centre stage, and the two wings beside the stage where the others wait */
+export const STAGE_SPOT = SEED_VENUE.stage
+export const WING_SPOTS = SEED_VENUE.wings
+/** the seed's four lamp heads (on the columns' tops), world x, z */
+export const LAMPS = SEED_VENUE.lamps
+/** band members stand behind the frontperson on stage (offsets from the stage spot, m, in the stage's frame: +z = forward), and beside them in the wings */
 const BAND_ON = [[-2.4, -1.1], [2.4, -1.1], [-1.2, -1.5], [1.2, -1.5]], BAND_WING = [[0, -1.3], [1.1, 0.4], [-1.1, 0.4], [0, 1.4]]
 export interface Standing { id: string; act: string; role: 'front' | 'band'; x: number; z: number; yaw: number; onStage: boolean }
-/** where every member stands now: the live act on stage (frontperson centre, the band behind), the other acts in the wings */
-export function standings(hour: number): Standing[] {
+/** where every member stands now at venue `v`: the live act on stage (frontperson centre, the band behind), the other acts in the wings */
+export function standings(hour: number, v: Venue = SEED_VENUE): Standing[] {
   const s = setAt(hour)
   let w = 0
   return ARTISTS.flatMap(a => {
     const on = s.live && a.id === s.artist.id
-    const base = on ? STAGE_SPOT : WING_SPOTS[w++ % WING_SPOTS.length]
+    const base = on ? v.stage : v.wings[w++ % v.wings.length]
+    const c = Math.cos(base.yaw), sn = Math.sin(base.yaw)
     return a.members.map((m, i) => {
       const o = i === 0 ? [0, 0] : (on ? BAND_ON : BAND_WING)[(i - 1) % 4]
-      return { id: m.id, act: a.id, role: m.role, x: base.x + o[0], z: base.z + o[1], yaw: base.yaw, onStage: on }
+      return { id: m.id, act: a.id, role: m.role, x: base.x + o[0] * c + o[1] * sn, z: base.z - o[0] * sn + o[1] * c, yaw: base.yaw, onStage: on }
     })
   })
 }

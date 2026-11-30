@@ -1,8 +1,9 @@
 // M317 s1: the venue, schedule and audio hook. Run: npx tsx src/app/shimmer/open/continent/concerts.test.ts
 import { readFileSync, existsSync } from 'fs'
 import { gunzipSync } from 'zlib'
-import { ARTISTS, setAt, SET_H, CHANGE_H, standings, musicPlaceAt, EAR_R, concertPlace, VENUE_ZONE, withVenue, STAGE_SPOT, concertTalk, concertLine, GREET, SILENT_SET, VENUE_TOWN } from './concerts'
+import { ARTISTS, setAt, SET_H, CHANGE_H, standings, musicPlaceAt, EAR_R, concertPlace, VENUE_ZONE, VENUE_ID, venueOf, STAGE_SPOT, WING_SPOTS, LAMPS, concertTalk, concertLine, GREET, SILENT_SET, VENUE_TOWN } from './concerts'
 import { FURNITURE } from '../ather/furniture'
+import { cleanZones } from '../../world/builder-zones'
 import { zoneParts, zonePartBoxes, zoneKeepOut, zoneClearRects } from '../ather/zone-parts'
 import { makeRegion } from '../region'
 import { planTowns, footprint } from '../towns/plan'
@@ -63,7 +64,21 @@ ok(Math.abs(col.y - 5.6) < 0.05, `a column stands ON the stage, not in it (y ${c
 const boxes = zonePartBoxes(parts)
 ok(boxes.some(b => b.x0 <= STAGE_SPOT.x && b.x1 >= STAGE_SPOT.x && b.z0 <= STAGE_SPOT.z && b.z1 >= STAGE_SPOT.z), 'the stage blocks the walker / the courser (a box under centre stage)')
 ok(!!zoneKeepOut(zoneClearRects([VENUE_ZONE]))?.(STAGE_SPOT.x, STAGE_SPOT.z), 'no generated tree on the stage')
-ok(withVenue([VENUE_ZONE, { ...VENUE_ZONE, id: 'z1' }]).filter(z => z.id === VENUE_ZONE.id).length === 1 && withVenue([]).length === 1, 'withVenue adds it once')
+
+// M317 s2: the venue is a PUBLISHED zone; the show finds it by zone id, the stage = its foundations, the front = the tag front
+ok(Math.abs(STAGE_SPOT.x - (VENUE_ZONE.x0 + 11)) < 1e-9 && Math.abs(STAGE_SPOT.z - (VENUE_ZONE.z0 + 4)) < 1e-9 && STAGE_SPOT.yaw === 0, 'the seed stage = the s1 centre stage')
+ok(WING_SPOTS.length === 2 && Math.abs(WING_SPOTS[0].x - (VENUE_ZONE.x0 + 4.6)) < 1e-9 && Math.abs(WING_SPOTS[1].x - (VENUE_ZONE.x0 + 17.4)) < 1e-9 && Math.abs(WING_SPOTS[0].z - (VENUE_ZONE.z0 + 4.5)) < 1e-9 && WING_SPOTS[0].yaw === 0.5, 'the seed wings = the s1 wings')
+ok(LAMPS.length === 4 && LAMPS.some(l => Math.abs(l.x - (VENUE_ZONE.x0 + 7.3)) < 1e-9 && Math.abs(l.z - (VENUE_ZONE.z0 + 2.3)) < 1e-9), 'the seed lamps = the columns')
+ok(venueOf([]) === null && venueOf([{ ...VENUE_ZONE, id: 'z1' }]) === null, 'no venue zone (by id) = no show')
+ok(venueOf([{ ...VENUE_ZONE, build: VENUE_ZONE.build!.filter(p => p.item !== 'foundation_low') }]) === null, 'no stage foundation = no show')
+const pub = cleanZones({ zones: [JSON.parse(JSON.stringify(VENUE_ZONE))] })
+ok(pub.length === 1 && pub[0].id === VENUE_ID && JSON.stringify(pub[0].build) === JSON.stringify(VENUE_ZONE.build), 'the seed survives the publish reader (cleanZones) whole')
+const moved = venueOf([{ ...VENUE_ZONE, x0: VENUE_ZONE.x0 + 30, x1: VENUE_ZONE.x1 + 30 }])!
+ok(Math.abs(moved.stage.x - STAGE_SPOT.x - 30) < 1e-9 && standings(9, moved).find(s => s.onStage)!.x === moved.stage.x, 'a moved zone moves the show')
+const shifted = venueOf([{ ...VENUE_ZONE, build: VENUE_ZONE.build!.map(p => p.item === 'foundation_low' ? { ...p, z: p.z + 2 } : p) }])!
+ok(Math.abs(shifted.stage.z - STAGE_SPOT.z - 2) < 1e-9, 'stage parts moved in the builder move centre stage')
+const east = venueOf([{ ...VENUE_ZONE, tag: { kind: 'other', front: 'e' } }])!
+ok(Math.abs(east.stage.yaw - Math.PI / 2) < 1e-9 && Math.abs(east.wings[0].x - east.wings[1].x) < 1 && Math.abs(east.wings[0].z - east.wings[1].z) > 5, 'a front turned east faces the show east, the wings along z')
 
 // the site, on the real continent: flat enough, off the town's lots and lanes, on land
 const meta = JSON.parse(readFileSync('public/open/continent.json', 'utf8'))

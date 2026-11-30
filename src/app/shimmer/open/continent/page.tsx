@@ -99,7 +99,7 @@ import { DarterModel, DriftFx, RoadPosts, SpeedStreaks, chaseShape, speedRumble 
 import { applyPublishedNyxLayer } from './nyx-layer'   // M83 s3: the World Builder's published continent edits
 import { NyxZones } from './nyx-zones'   // M84 s3b + M114 s3: published zone builds + tags on the continent
 import { ConcertVenue } from './concert-view'   // M317 s1: the Nyx concert venue (Fernhollow), built silent
-import { withVenue, concertTalk } from './concerts'
+import { concertTalk } from './concerts'
 import { NYX_REGION } from '../../world/nyx-builder'
 import { SupplierPanel } from '../business/supplier-panel'   // M205 s1: a supplier zone's buy panel
 import { zoneParts, zonePartBoxes, zoneClearRects, zoneKeepOut, type ZonePart } from '../ather/zone-parts'
@@ -1668,7 +1668,7 @@ function ContinentRideGame() {
       // M83 s3: the World Builder's published edits go into the height grid before anything reads it (continent/nyx-layer.ts)
       const { moved, zones } = await applyPublishedNyxLayer(r)
       ;(window as unknown as { __nyxLayer?: number }).__nyxLayer = moved
-      setNyxZones(r.meta.name === NYX_REGION ? withVenue(zones) : zones)   // M84 s3b; M317: + the concert venue (a code zone, concerts.ts)
+      setNyxZones(zones)   // M84 s3b (M317 s2: the concert venue is one of them, published through the World Builder)
       // the rinning boat to Veradyn's isles joins the network's ferries (towns/veradyn.ts); the exported map stays as is
       const vf = veradynFerry(r)
       if (vf && r.meta.network && !(r.meta.network.ferries ?? []).some(f => f.id === vf.id)) r.meta.network.ferries = [...(r.meta.network.ferries ?? []), vf]
@@ -1700,7 +1700,7 @@ function ContinentRideGame() {
           {rin.fx}
           <Towns R={R} focus={focus} />
           <DoorFolk R={R} focus={focus} talking={talk?.key ?? null} />
-          {R.meta.name === NYX_REGION && <ConcertVenue ground={(x, z) => R.groundAt(x, z)} focus={focus} talking={talk?.key ?? null} onTalk={c => setTalk({ key: `concert:${c.id}`, name: c.name, at: c.at, face: c.face, concert: c.line })}
+          {R.meta.name === NYX_REGION && <ConcertVenue zones={nyxZones} ground={(x, z) => R.groundAt(x, z)} focus={focus} talking={talk?.key ?? null} onTalk={c => setTalk({ key: `concert:${c.id}`, name: c.name, at: c.at, face: c.face, concert: c.line })}
             enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} />}
           <RemoteKeepers peers={mp.peers} me={() => focus.current} />
           <NyxZones zones={nyxZones} parts={nyxParts} ground={(x, z) => R.groundAt(x, z)} open={deed} onShop={openZoneShop} onSupplier={openZoneSupplier} onReach={u => setZoneReach(u?.kind === 'supplier' && u.sells ? 'buy' : u?.kind ?? null)} onWalkOff={() => setDeed(null)}
