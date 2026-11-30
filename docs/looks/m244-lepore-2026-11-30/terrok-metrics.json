@@ -1,0 +1,138 @@
+{
+ "bones": 21,
+ "glb_bytes": 650736,
+ "tris": {
+  "body": 17108,
+  "eyes": 914
+ },
+ "height_m": 0.48,
+ "idle": {
+  "dur_s": 8.0,
+  "lowest_m": 0.0,
+  "edge_stretch_p99": 5.36,
+  "edge_stretch_max": 19.13,
+  "worst_edge_at": [
+   "hips",
+   -0.029999999329447746,
+   0.019999999552965164,
+   0.20000000298023224
+  ],
+  "leg_reach_ratio_max": 1.37,
+  "mean_top": 1.131,
+  "span_m": 0.413,
+  "length_m": 0.37,
+  "top_m": 0.547
+ },
+ "walk": {
+  "dur_s": 0.288,
+  "lowest_m": -0.0001,
+  "edge_stretch_p99": 2.32,
+  "edge_stretch_max": 6.88,
+  "worst_edge_at": [
+   "hips",
+   -0.029999999329447746,
+   0.019999999552965164,
+   0.20000000298023224
+  ],
+  "leg_reach_ratio_max": 1.5,
+  "mean_top": 1.014,
+  "planted_foot_drift_max_m": 0.0,
+  "stride_m": 0.173,
+  "plays_1to1_at_mps": 0.6,
+  "cadence_at_mps": {
+   "0.6": 3.47,
+   "1.15": 6.66,
+   "1.92": 11.11,
+   "2.8": 16.2,
+   "4.2": 24.31,
+   "6.5": 37.62,
+   "9": 52.08
+  },
+  "span_m": 0.413,
+  "length_m": 0.412,
+  "top_m": 0.509
+ },
+ "run": {
+  "dur_s": 0.198,
+  "lowest_m": -0.0004,
+  "edge_stretch_p99": 3.38,
+  "edge_stretch_max": 11.15,
+  "worst_edge_at": [
+   "hips",
+   -0.029999999329447746,
+   0.019999999552965164,
+   0.20000000298023224
+  ],
+  "leg_reach_ratio_max": 1.81,
+  "mean_top": 1.038,
+  "planted_foot_drift_max_m": 0.0031,
+  "stride_m": 0.554,
+  "plays_1to1_at_mps": 2.8,
+  "cadence_at_mps": {
+   "0.6": 1.08,
+   "1.15": 2.08,
+   "1.92": 3.47,
+   "2.8": 5.06,
+   "4.2": 7.58,
+   "6.5": 11.74,
+   "9": 16.25
+  },
+  "span_m": 0.413,
+  "length_m": 0.436,
+  "top_m": 0.523
+ },
+ "sit": {
+  "dur_s": 6.0,
+  "lowest_m": -0.0,
+  "edge_stretch_p99": 3.71,
+  "edge_stretch_max": 12.67,
+  "worst_edge_at": [
+   "hips",
+   -0.1899999976158142,
+   0.14000000059604645,
+   0.25999999046325684
+  ],
+  "leg_reach_ratio_max": 0.96,
+  "mean_top": 0.974,
+  "span_m": 0.413,
+  "length_m": 0.385,
+  "top_m": 0.479
+ },
+ "lie": {
+  "dur_s": 4.4,
+  "lowest_m": -0.0,
+  "edge_stretch_p99": 2.44,
+  "edge_stretch_max": 7.7,
+  "worst_edge_at": [
+   "hips",
+   -0.11999999731779099,
+   0.25999999046325684,
+   0.30000001192092896
+  ],
+  "leg_reach_ratio_max": 0.96,
+  "mean_top": 0.711,
+  "span_m": 0.413,
+  "length_m": 0.373,
+  "top_m": 0.344
+ },
+ "body_mean_top": 1.126,
+ "nose_to_tail": 0.766,
+ "form": "terrok",
+ "aura_tris": 672,
+ "aura_bones": {
+  "glow": 364
+ },
+ "body_verts": 11550,
+ "glb_long": 0.7731,
+ "glb_tall": 0.9738,
+ "span_glb": 0.8613,
+ "idle_top_max": 1.14,
+ "idle_top_mean": 1.1308,
+ "idle_head_y_min": 0.6338,
+ "idle_lowest": 0.0,
+ "all_lowest_with_aura_glb": -0.0008,
+ "stand": -0.78,
+ "hover": 0.0,
+ "glow_scale": 0.7,
+ "glow_lift": 0.1095
+}

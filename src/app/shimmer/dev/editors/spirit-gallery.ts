@@ -40,6 +40,7 @@ export const AWAKENED: readonly (readonly [Species, GalleryElement, AwakenedBran
   .concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['owl', 'earth', b]))   // M244 sheet 32: Cragowl's four (owl, Earth)
   .concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['water-bear', 'earth', b]))   // M244 sheet 34: Cragbear's four (water-bear, Earth)
   .concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['rabbit', 'mana', b]))   // M244 sheet 35: Lepaura's four (rabbit, Mana)
+  .concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['rabbit', 'earth', b]))   // M244 sheet 36: Lepore's four (rabbit, Earth)
 
 export type GalleryRow = {
   /** grimoire # (1-50) */ num: number

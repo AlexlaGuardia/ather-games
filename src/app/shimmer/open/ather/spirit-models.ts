@@ -1040,6 +1040,25 @@ export const LEPAURA_AWAKENED: Readonly<Record<string, SpiritLook>> = {
   lepauris: lepauraAw('lepauris', '#ffd65c'),
   aurun: lepauraAw('aurun', '#c8a8ff'),
 }
+// M244 sheet 36 (play 11-30): LEPORE's four (Earth), public (art LOCKED athernyx #109-112, Alex 'yes x 24' ad52199), the fourth Lepara-line
+// sheet (docs/looks/m244-lepore-2026-11-30): a RE-SHAPE of the live Lepore by name (sculpt_loreaw.py), each its own body: TERROK the pure
+// Champion, a stood-up bruiser in grey stone armour with moss (shoulders, forearms, thighs, shins), a gold chest, amber cut prisms floating
+// round her feet; Leporelle a slender dancer in a solid leaf skirt + leaf collar, gold ribbons + floating cut stones; Leporis a racer caught
+// mid-LEAP (airborne idle), raised moss patches, a big cotton tail, soil clods thrown behind; Lepormyr the elder sat with her eyes shut under a
+// leaf-stone mantle, a big brow diamond, growth sprigs rising round her. Rig = sheet 35's (rig_loreaw.py). glbLen = nose_to_tail.
+export const LEPORE_AW_DIAL: Readonly<Record<string, number>> = { terrok: 3.2, leporelle: 2.85, leporis: 2.8, lepormyr: 2.9 }
+export const LEPORE_AW_LEN: Readonly<Record<string, number>> = { terrok: 0.766, leporelle: 0.849, leporis: 1.005, lepormyr: 0.761 }
+const leporeAw = (name: string, aura: string): SpiritLook => {
+  const b = SECOND_FORMS.rabbit!.earth!, base = BASE_PREVIEW.rabbit!, h = base.h * LEPORE_AW_DIAL[name]
+  return { ...b, name, url: `/open/spirits/${name}-rigged.glb`, h, trot: grownTrot(base.trot, base.h, h), rig: { ...b.rig!, glbLen: LEPORE_AW_LEN[name] },
+    glow: { part: 'aura', emissive: aura, lo: 0.45, hi: 0.9, hz: 0.4, energy: true } }
+}
+export const LEPORE_AWAKENED: Readonly<Record<string, SpiritLook>> = {
+  terrok: leporeAw('terrok', '#ffb040'),
+  leporelle: leporeAw('leporelle', '#ffd65c'),
+  leporis: leporeAw('leporis', '#e8cfa0'),
+  lepormyr: leporeAw('lepormyr', '#a8e070'),
+}
 // M244 sheet 10 (landed by world 11-28): VOLTOWL's four (Storm), owl preview, the sheet-8 route off the live Voltowl (docs/looks/m244-voltowl-2026-11-28):
 // her sculpt re-shaped by name (sculpt_voltaw.py) on the live owl rig (rig_owl.py via rig_voltaw.py). Her 'aura' = her motif: Voltowrak's crest of
 // bolts + shoulder shards + lightning under her, Voltowaya's figure-eight ribbon + bright wing edges, Voltwis's spear of lightning, Voltoweth's
@@ -1170,6 +1189,7 @@ export const AWAKENED_FORMS: Readonly<Record<string, SpiritLook>> = {
   ...LEPNIX_AWAKENED,   // M244 sheet 29: Lepnix's four (above)
   ...LEPARC_AWAKENED,   // M244 sheet 30: Leparc's four (above)
   ...LEPAURA_AWAKENED,   // M244 sheet 35: Lepaura's four (above)
+  ...LEPORE_AWAKENED,   // M244 sheet 36: Lepore's four (above)
   ...TIDE_AWAKENED,   // M244 sheet 11: Tidemere's four (above, on her glide rig)
   vulnarok: awakened('vulnarok', AWAKEN_LEN.vulnarok, '#ffcf5a', 2.4),
   vulnalys: awakened('vulnalys', AWAKEN_LEN.vulnalys, '#b48cff', 1.7),

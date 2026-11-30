@@ -211,6 +211,8 @@ export const AWAKENED_NAMES: Readonly<Partial<Record<string, Readonly<Record<Awa
   leparc: { champion: 'Leparkor', virtuoso: 'Leparaya', ace: 'Brontis', enigma: 'Leparceth' },
   // M244 sheet 35: Lepaura (Mana), canon spirits-species.md 'Named, the Lepara line' (art LOCKED athernyx #097-100, Alex 'yes x 24' ad52199); Aurun = the pure Enigma
   lepaura: { champion: 'Lepaurok', virtuoso: 'Lepaurelle', ace: 'Lepauris', enigma: 'Aurun' },
+  // M244 sheet 36: Lepore (Earth), canon 'Named, the Lepara line' (art LOCKED athernyx #109-112, Alex 'yes x 24' ad52199); Terrok = the pure Champion
+  lepore: { champion: 'Terrok', virtuoso: 'Leporelle', ace: 'Leporis', enigma: 'Lepormyr' },
 }
 
 /** Get second form name, or null if base element */
