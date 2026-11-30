@@ -31,6 +31,7 @@
 import { useRef, useLayoutEffect, useMemo, useEffect } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useSunShadow, type SunFocus } from './sun-shadow-view'   // BETA M286 s4: one sun shadow near the keeper
+import { useToonWorld } from './toon-world-view'   // BETA M286 s3: ?toon=1 (owner) swaps lit materials to toon, a look call
 import * as THREE from 'three'
 import { dayProgress, daylight } from '../../engine/day-cycle'
 import { UNDER, fogUnder, domeVeil, stepUnder, newUnderState } from './underwater'
@@ -463,6 +464,7 @@ export function VoxelDayNight(
 
   // after the frame step above (subscription order): it moves the light with the keeper, keeping the Core's direction
   useSunShadow(sunRef, shadowFocus, () => dayRef.current)
+  useToonWorld()   // M286 s3: no-op unless ?toon=1 and owner
 
   return (
     <>
