@@ -104,9 +104,8 @@ for (const N of NODES) {
   ok(vis === 'visible', `the tab is visible before the ${N.name} (${vis}): rAF runs`)
   const before = Object.fromEntries(await Promise.all(N.pays.map(async ([it]) => [it, await count(p, it)] as const)))
   const mana0 = await p.evaluate(() => (window as any).__ather.mana()), t0 = Date.now()
-  await p.evaluate(() => (window as any).__ather.mine())
+  const opened = await p.evaluate(() => { const A = (window as any).__ather; A.mine(); return !!A.chan?.() })   // read in the same tick: a fast page finishes inside 6 frames
   for (let i = 0; i < 6; i++) await frame()
-  const opened = await p.evaluate(() => !!(window as any).__ather.chan?.())
   for (let i = 0; i < 150 && await p.evaluate(() => !!(window as any).__ather.chan?.()); i++) await frame()
   await sleep(1500)
   const mana1 = await p.evaluate(() => (window as any).__ather.mana())
