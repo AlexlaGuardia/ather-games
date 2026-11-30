@@ -62,7 +62,7 @@ try {
     })
   })
   type S = { t: number; x: number; z: number; y: number; yaw: number; fwd: number; vx: number; vz: number; sx: number; sz: number; ca: { x: number; y: number; z: number } | null }
-  const run = async (secs: number, ctl: string, frameMs: number | number[] = 1000 / 60) => {
+  const run = async (secs: number, ctl: string, frameMs: number | number[] = 1000 / 30) => {   // 30 fps unless the leg is ABOUT frame rate (swiftshader frames are slow) {
     await kp.evaluate((m: number | number[]) => { const v = (window as any).__vt; if (Array.isArray(m)) { v.pat = m; v.i = 0 } else { v.pat = null; v.ms = m } }, frameMs)
     return kp.evaluate((s: number, c: string) => (window as any).__dc(s, c), secs, ctl) as Promise<S[]>
   }
@@ -91,7 +91,7 @@ try {
   // ── A/B: 0-60 at 60 fps and 20 fps (heading -z, down the patch) ──
   const accel = async (ms: number) => {
     await tp(flat.x, flat.z, 0, 0)
-    const s = await run(6.2, '({ throttle: 1, steer: 0, handbrake: false })', ms)
+    const s = await run(6.05, '({ throttle: 1, steer: 0, handbrake: false })', ms)
     // interpolated between frames, so a 50 ms frame does not round the answer up by half a frame
     const i60 = s.findIndex(q => q.fwd >= 26.82)
     const t60 = i60 > 0 ? s[i60 - 1].t + (s[i60].t - s[i60 - 1].t) * (26.82 - s[i60 - 1].fwd) / (s[i60].fwd - s[i60 - 1].fwd) : NaN
@@ -107,7 +107,7 @@ try {
 
   // ── brake 60-0 ──
   await tp(flat.x, flat.z, 0, 26.82)
-  const bs = await run(4, '({ throttle: s.fwd > 0.05 ? -1 : 0, steer: 0, handbrake: false })')
+  const bs = await run(3, '({ throttle: s.fwd > 0.05 ? -1 : 0, steer: 0, handbrake: false })')
   const stopI = bs.findIndex(q => q.fwd <= 0.05)
   const v0 = bs[0].fwd, bd = stopI >= 0 ? Math.hypot(bs[stopI].x - bs[0].x, bs[stopI].z - bs[0].z) : NaN
   nums.brake_m = +bd.toFixed(1); nums.brake_s = stopI >= 0 ? +bs[stopI].t.toFixed(2) : 'never'
@@ -116,7 +116,7 @@ try {
   // ── turn radius: full lock, speed held ──
   const radius = async (v: number) => {
     await tp(flat.x - 20, flat.z - 100, 0, v)
-    const s = await run(7, `({ throttle: s.fwd < ${v} ? 1 : 0, steer: 1, handbrake: false })`)
+    const s = await run(6, `({ throttle: s.fwd < ${v} ? 1 : 0, steer: 1, handbrake: false })`)
     const tail = s.filter(q => q.t > 2.5)
     const cx = (Math.max(...tail.map(q => q.x)) + Math.min(...tail.map(q => q.x))) / 2, cz = (Math.max(...tail.map(q => q.z)) + Math.min(...tail.map(q => q.z))) / 2
     return tail.reduce((a, q) => a + Math.hypot(q.x - cx, q.z - cz), 0) / tail.length
@@ -129,7 +129,7 @@ try {
   // ── the DRAWN car's smoothness: steady 20 m/s, per-frame drawn speed spread ──
   const smooth = async (frames: number | number[], label: string) => {
     await tp(flat.x + 20, flat.z, 0, 20)
-    const s = await run(1.5, '({ throttle: s.fwd < 20 ? 0.6 : 0.35, steer: 0, handbrake: false })', frames)
+    const s = await run(0.8, '({ throttle: s.fwd < 20 ? 0.6 : 0.35, steer: 0, handbrake: false })', frames)
     const sp: number[] = []
     for (let i = 2; i < s.length; i++) { const dt = s[i].t - s[i - 1].t; if (dt > 0) sp.push(Math.hypot(s[i].sx - s[i - 1].sx, s[i].sz - s[i - 1].sz) / dt) }
     const m = sp.reduce((a, b) => a + b, 0) / sp.length, sd = Math.sqrt(sp.reduce((a, b) => a + (b - m) ** 2, 0) / sp.length)
