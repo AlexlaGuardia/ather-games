@@ -13,9 +13,9 @@ import { areaCounts } from '../sounds/sections'
 
 const ROUTE = '/shimmer/save-asset-status'
 const SOUND_ROUTE = '/shimmer/save-sound-vote'
-const AUDIO_COLS = ['needed', 'proposed', 'yay'] as const
+const AUDIO_COLS = ['needed', 'proposed', 'yay', 'nay'] as const   // M304 s2: + nay, so each audio row sums to its total (music = Suno takes, 'proposed')
 const COLOR: Record<AssetStatus, string> = { needed: '#d46a6a', placeholder: '#d9a441', 'art-locked': '#7aa7e0', review: '#b58be0', done: '#5fbf7a' }
-const AUDIO_COLOR: Record<(typeof AUDIO_COLS)[number], string> = { needed: '#d9a441', proposed: '#8b8598', yay: '#5fbf7a' }
+const AUDIO_COLOR: Record<(typeof AUDIO_COLS)[number], string> = { needed: '#d9a441', proposed: '#8b8598', yay: '#5fbf7a', nay: '#d46a6a' }
 const btn: CSSProperties = { minHeight: 44, padding: '0 14px', borderRadius: 8, border: '1px solid #3a3550', background: '#1b1826', color: '#e6e1f0', fontSize: 14, fontWeight: 700 }
 const h2: CSSProperties = { fontSize: 12, letterSpacing: '.1em', textTransform: 'uppercase', color: '#8b8598', margin: '18px 0 8px' }
 const th: CSSProperties = { textAlign: 'right', padding: '3px 5px', fontWeight: 600 }

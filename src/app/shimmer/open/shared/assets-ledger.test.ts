@@ -9,6 +9,7 @@ import { GALLERY } from '../../dev/editors/spirit-gallery'
 import { TREE_KINDS } from '../ather/forestry'
 import { NODE_REF } from '../ather/node-trees'
 import { MANAMAL_MODELS } from './manamal-models'
+import { GEM_KINDS, GEM_NAME, nodeGemBuild } from '../ather/node-gems'
 
 let pass = 0
 const fails: string[] = []
@@ -67,6 +68,8 @@ for (const f of forms) {
   const e = byId.get(`spirit-awakened-${f.name.toLowerCase()}`)
   ok(!!e && e.area === 'spirits', `awakened line ${f.name} has an entry`)
   if (e && !built) ok(e.status !== 'done', `awakened line ${f.name} is unmodelled but reads done`)
+  // M304 s2: the other direction, so the ledger cannot lag the glbs again (11-29 seed -> 11-30: five lines shipped, all still 'needed')
+  if (e && built) ok(e.status !== 'needed', `awakened line ${f.name} is modelled on disk but reads needed`)
 }
 
 // ── DERIVED: Mana'mals, canon vs disk ──────────────────────────────────────────────────────────
@@ -91,6 +94,16 @@ for (const k of TREE_KINDS) {
   const e = byId.get(`tree-${k}`)
   ok(!!e && e.area === 'world', `tree ${k} has an entry`)
   if (e && !(k in NODE_REF)) ok(e.status !== 'done', `tree ${k} has no node model but reads done`)
+  if (e && k in NODE_REF) ok(e.status !== 'needed' && e.status !== 'placeholder', `tree ${k} has a node model but reads ${e.status}`)
+}
+
+// ── DERIVED: gem node models (M304 s2: node-gems.ts builds one mesh per gem kind) ───────────────────
+ok(GEM_KINDS.length === 4, `BLIND: ${GEM_KINDS.length} gem kinds`)
+for (const g of GEM_KINDS) {
+  const e = byId.get(`gem-node-${GEM_NAME[g].toLowerCase()}`), built = nodeGemBuild(g).getAttribute('position').count > 0
+  ok(!!e && e.area === 'world', `gem node ${GEM_NAME[g]} has an entry`)
+  if (e && built) ok(e.status !== 'needed' && e.status !== 'placeholder', `gem node ${GEM_NAME[g]} is modelled but reads ${e.status}`)
+  if (e && !built) ok(e.status !== 'done', `gem node ${GEM_NAME[g]} has no model but reads done`)
 }
 ok(byId.get('tree-starwillow')?.status !== 'needed' && byId.get('tree-dawnwood')?.status !== 'needed', 'Starwillow + Dawnwood models are live, not gaps')
 

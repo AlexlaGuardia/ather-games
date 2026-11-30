@@ -48,10 +48,10 @@
   "id": "spirit-awakened-lepore",
   "area": "spirits",
   "name": "Lepore awakened line (4 forms)",
-  "status": "needed",
+  "status": "review",
   "first30": false,
-  "row": null,
-  "note": "Not modelled yet (no awakened forms in the gallery)."
+  "row": "M244",
+  "note": "Modelled, public (8aaeeb28). Flip to done when signed off."
  },
  {
   "id": "spirit-awakened-mesamere",
@@ -75,10 +75,10 @@
   "id": "spirit-awakened-cragbear",
   "area": "spirits",
   "name": "Cragbear awakened line (4 forms)",
-  "status": "needed",
+  "status": "review",
   "first30": false,
-  "row": null,
-  "note": "Not modelled yet (no awakened forms in the gallery)."
+  "row": "M244",
+  "note": "Modelled, public (70ffaec2). Flip to done when signed off."
  },
  {
   "id": "spirit-awakened-luminel",
@@ -123,7 +123,7 @@
   "status": "review",
   "first30": false,
   "row": "M244",
-  "note": "Modelled, owner preview. Flip to done when signed off."
+  "note": "Modelled, owner preview. Bodies decimated 11-30 (050d5478, about half the tris). Flip to done when signed off."
  },
  {
   "id": "spirit-awakened-arclotl",
@@ -156,19 +156,19 @@
   "id": "spirit-awakened-voltbear",
   "area": "spirits",
   "name": "Voltbear awakened line (4 forms)",
-  "status": "needed",
+  "status": "review",
   "first30": false,
-  "row": null,
-  "note": "Not modelled yet (no awakened forms in the gallery)."
+  "row": "M244",
+  "note": "Built, parked uncommitted (glbs staged in docs/looks/m244-voltbear-2026-11-30): awaiting Alex commit."
  },
  {
   "id": "spirit-awakened-tidebear",
   "area": "spirits",
   "name": "Tidebear awakened line (4 forms)",
-  "status": "needed",
+  "status": "review",
   "first30": false,
-  "row": null,
-  "note": "Not modelled yet (no awakened forms in the gallery)."
+  "row": "M244",
+  "note": "Modelled, public (fc4ba6db + polish 25f081e8). Flip to done when signed off."
  },
  {
   "id": "spirit-awakened-aurmere",
@@ -210,10 +210,10 @@
   "id": "spirit-awakened-cragowl",
   "area": "spirits",
   "name": "Cragowl awakened line (4 forms)",
-  "status": "needed",
+  "status": "review",
   "first30": false,
-  "row": null,
-  "note": "Not modelled yet (no awakened forms in the gallery)."
+  "row": "M244",
+  "note": "Modelled, public (864a49ed + polish 2150b63e). Flip to done when signed off."
  },
  {
   "id": "spirit-awakened-tideowl",
@@ -231,7 +231,7 @@
   "status": "review",
   "first30": false,
   "row": "M244",
-  "note": "Modelled, owner preview. Flip to done when signed off."
+  "note": "Modelled, owner preview. Bodies decimated 11-30 (050d5478, about half the tris). Flip to done when signed off."
  },
  {
   "id": "spirit-awakened-croakore",
@@ -249,7 +249,7 @@
   "status": "review",
   "first30": false,
   "row": "M244",
-  "note": "Modelled, owner preview. Flip to done when signed off."
+  "note": "Modelled, owner preview. Bodies decimated 11-30 (050d5478, about half the tris). Flip to done when signed off."
  },
  {
   "id": "spirit-awakened-luminarc",
@@ -300,10 +300,10 @@
   "id": "spirit-awakened-lepaura",
   "area": "spirits",
   "name": "Lepaura awakened line (4 forms)",
-  "status": "needed",
+  "status": "review",
   "first30": false,
-  "row": null,
-  "note": "Not modelled yet (no awakened forms in the gallery)."
+  "row": "M244",
+  "note": "Modelled, public (b1f2a15e + standing legs 61b0503d). Flip to done when signed off."
  },
  {
   "id": "spirit-awakened-lumari",
@@ -385,6 +385,24 @@
   "first30": false,
   "row": null,
   "note": "Both need a biped rig."
+ },
+ {
+  "id": "spirit-biped-bear-rig",
+  "area": "spirits",
+  "name": "Biped bear rig: upright awakened bears",
+  "status": "needed",
+  "first30": false,
+  "row": "M244",
+  "note": "Tidebear + Cragbear awakened ride the 24-bone quadruped Dewbear rig; the upright forms need a biped bear rig."
+ },
+ {
+  "id": "spirit-second-form-bloat",
+  "area": "spirits",
+  "name": "Second-form bloat: Aurlotl 52k / Croakrill 31.5k / Croakarc 27.3k tris",
+  "status": "needed",
+  "first30": false,
+  "row": null,
+  "note": "Decimate toward a base-trio body, like the awakened pass (050d5478). Counts read from the rigged glbs 11-30."
  },
  {
   "id": "manamal-drifthorn",
@@ -678,10 +696,10 @@
   "id": "npc-restyle",
   "area": "npcs",
   "name": "Folk / friends / Greg / settlers restyle",
-  "status": "needed",
+  "status": "review",
   "first30": true,
   "row": "M303",
-  "note": "M303 s2 NPC style rules."
+  "note": "M303 s2 (4d005246): folk + Greg + Moglins on one NPC style (ink outline, warm palette). Friends + settlers still to check."
  },
  {
   "id": "npc-burrfolk-traders",
@@ -741,46 +759,46 @@
   "id": "tree-tensacia",
   "area": "world",
   "name": "Tensacia tree model",
-  "status": "placeholder",
+  "status": "review",
   "first30": false,
-  "row": null,
-  "note": "Drawn as the old trunk + crown; no model yet."
+  "row": "M272",
+  "note": "Node model live (57d063ed, 561 tris, one mesh two states); placed by hand only."
  },
  {
   "id": "gem-node-aqual",
   "area": "world",
   "name": "Aqual gem node",
-  "status": "needed",
+  "status": "review",
   "first30": false,
-  "row": null,
-  "note": "Node model missing."
+  "row": "M272",
+  "note": "Node model live (pearl, 2cedc031, one mesh two states); proven on prod 40/40."
  },
  {
   "id": "gem-node-dinloid",
   "area": "world",
   "name": "Dinloid gem node",
-  "status": "needed",
+  "status": "review",
   "first30": false,
-  "row": null,
-  "note": "Node model missing."
+  "row": "M272",
+  "note": "Node model live (emerald, 2cedc031, one mesh two states); proven on prod 40/40."
  },
  {
   "id": "gem-node-fuli",
   "area": "world",
   "name": "Fuli gem node",
-  "status": "needed",
+  "status": "review",
   "first30": false,
-  "row": null,
-  "note": "Node model missing."
+  "row": "M272",
+  "note": "Node model live (ruby, 2cedc031, one mesh two states); proven on prod 40/40."
  },
  {
   "id": "gem-node-rhyloid",
   "area": "world",
   "name": "Rhyloid gem node",
-  "status": "needed",
+  "status": "review",
   "first30": false,
-  "row": null,
-  "note": "Node model missing."
+  "row": "M272",
+  "note": "Node model live (diamond, 2cedc031, one mesh two states); proven on prod 40/40."
  },
  {
   "id": "prismspine",
@@ -835,6 +853,33 @@
   "first30": false,
   "row": null,
   "note": "Blockout."
+ },
+ {
+  "id": "blade-grass",
+  "area": "world",
+  "name": "Blade grass, Wilds-wide",
+  "status": "review",
+  "first30": false,
+  "row": "M285",
+  "note": "Live, public by default with auto step-down (b85d3eba)."
+ },
+ {
+  "id": "baked-ao",
+  "area": "world",
+  "name": "Baked AO in code-built geometry",
+  "status": "review",
+  "first30": false,
+  "row": "M286",
+  "note": "Live (2ad9fae1): contact shade at the ground line + crown undersides."
+ },
+ {
+  "id": "sun-shadow",
+  "area": "world",
+  "name": "Sun shadow near the keeper",
+  "status": "review",
+  "first30": false,
+  "row": "M286",
+  "note": "Live (5db939c6 + body casters cf558de0)."
  },
  {
   "id": "smithy-bench",
@@ -945,6 +990,24 @@
   "note": ""
  },
  {
+  "id": "gun-family-models",
+  "area": "guns-tools",
+  "name": "Six family gun models",
+  "status": "review",
+  "first30": false,
+  "row": "M150",
+  "note": "Live, first person + peers (9dca78a6)."
+ },
+ {
+  "id": "twins-sidearm",
+  "area": "guns-tools",
+  "name": "The Twins sidearm",
+  "status": "review",
+  "first30": false,
+  "row": "M152",
+  "note": "Live (d4a2e28b, sidearm slice ab61eaee)."
+ },
+ {
   "id": "gun-sights",
   "area": "guns-tools",
   "name": "Gun sights",
@@ -1019,11 +1082,11 @@
  {
   "id": "lark-todos",
   "area": "text",
-  "name": "Literal TODO @lark lines (16)",
+  "name": "Literal TODO @lark lines (13)",
   "status": "needed",
   "first30": true,
   "row": null,
-  "note": "Grep: TODO @lark."
+  "note": "Grep: TODO @lark (16 -> 13 by 11-30; the phone card one is signed)."
  },
  {
   "id": "lark-placeholders",
@@ -1033,5 +1096,23 @@
   "first30": true,
   "row": null,
   "note": "Many may be signed already: sweep before writing."
+ },
+ {
+  "id": "text-phone-card",
+  "area": "text",
+  "name": "Phone card (not compatible with phones)",
+  "status": "done",
+  "first30": false,
+  "row": "M305",
+  "note": "Signed canon (3e922d83); test pins the signed lines."
+ },
+ {
+  "id": "text-sound-line",
+  "area": "text",
+  "name": "Options > Sound line",
+  "status": "done",
+  "first30": false,
+  "row": "M298",
+  "note": "Signed canon (280f88a4); options-exit.test pins it."
  }
 ]

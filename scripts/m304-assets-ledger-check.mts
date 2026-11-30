@@ -1,4 +1,4 @@
-// BETA M304 s1 (assets, 2026-11-29): THE ASSET LEDGER page /shimmer/dev/assets. OWNER, 390x844, box browser (no 3D on the page).
+// BETA M304 s1 (assets, 2026-11-29): THE ASSET LEDGER page /shimmer/dev/assets. OWNER, 1280x800 (desktop only since M305), box browser (no 3D on the page).
 // Page loads, counts render for every ledger area + TOTAL, audio counts render from sounds.json (matching the sounds route), the
 // first-30 filter narrows, a status flip through the page saves and survives a reload, then it is flipped back (the file ends
 // byte-identical), the route 403s without the owner cookie, 0 page errors.
@@ -9,7 +9,7 @@ import { ASSET_AREAS } from '../src/app/shimmer/open/shared/assets-ledger'
 import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), KEY = process.env.OWNER_KEY
-const out = flag('--out', 'docs/looks/m304-2026-11-29'); mkdirSync(out, { recursive: true })
+const out = flag('--out', 'docs/looks/m304-2026-11-30'); mkdirSync(out, { recursive: true })
 if (!KEY) { console.error('no OWNER_KEY'); process.exit(2) }
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
@@ -54,15 +54,23 @@ try {
   const audioNeeded = await p.evaluate(() => Number(document.querySelector('[data-audio-row="TOTAL"] [data-c="needed"]')?.textContent))
   const audioRows = await p.evaluate(() => document.querySelectorAll('[data-audio-row]').length)
   ok(audioRows >= 2 && audioNeeded === snd.filter(s => s.status === 'needed').length, `audio counts from sounds.json (${audioRows} rows, needed ${audioNeeded} = ${snd.filter(s => s.status === 'needed').length})`)
-  await p.screenshot({ path: `${out}/a-counts-390.png` })
-  await p.screenshot({ path: `${out}/b-list-390.png`, fullPage: true })
+  // M304 s2: music (the Suno takes, read live from sounds.json) shows in its own row, and every audio row sums to its total
+  const music = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-audio-row="music"] [data-c]')].map(e => [(e as HTMLElement).dataset.c, Number(e.textContent)])) as Record<string, number>)
+  const mWant = (s: string) => snd.filter(x => (x as unknown as { area: string }).area === 'music' && x.status === s).length
+  ok(music.total > 0 && music.proposed === mWant('proposed') && music.needed === mWant('needed') && music.total === snd.filter(x => (x as unknown as { area: string }).area === 'music').length,
+    `music row from sounds.json (proposed ${music.proposed} = ${mWant('proposed')}, needed ${music.needed} = ${mWant('needed')}, all ${music.total})`)
+  const sums = await p.evaluate(() => [...document.querySelectorAll('[data-audio-row]')].every(r => { const n = (c: string) => Number(r.querySelector(`[data-c="${c}"]`)?.textContent);
+    return n('needed') + n('proposed') + n('yay') + n('nay') === n('total') }))
+  ok(sums, 'every audio row sums to its total (needed + proposed + yay + nay)')
+  await p.screenshot({ path: `${out}/a-counts-1280.png` })
+  await p.screenshot({ path: `${out}/b-list-1280.png`, fullPage: true })
 
   const allCards = await p.evaluate(() => document.querySelectorAll('[data-asset]').length)
   await p.click('[data-first30]'); await sleep(300)
   const f30 = await p.evaluate(() => document.querySelectorAll('[data-asset]').length)
   const f30want = g0.assets.filter(x => (x as unknown as { first30: boolean }).first30).length
   ok(f30 > 0 && f30 < allCards && f30 === f30want, `first-30 filter narrows (${allCards} -> ${f30}, ledger says ${f30want})`)
-  await p.screenshot({ path: `${out}/c-first30-390.png` })
+  await p.screenshot({ path: `${out}/c-first30-1280.png` })
   await p.click('[data-first30]'); await sleep(300)
 
   const target = was === 'review' ? 'art-locked' : 'review'
@@ -70,7 +78,7 @@ try {
   await p.waitForFunction(() => /Saved\.|Not saved/.test(document.querySelector('[data-said]')?.textContent ?? ''), { timeout: 15000 }).catch(() => {})
   const said = await p.evaluate(() => document.querySelector('[data-said]')?.textContent ?? '')
   ok(said.includes(`${ID} = ${target}. Saved.`), `the page flip saves (${said})`)
-  await p.screenshot({ path: `${out}/d-flipped-390.png` })
+  await p.screenshot({ path: `${out}/d-flipped-1280.png` })
   await open()
   const after = await p.evaluate((id: string) => document.querySelector(`[data-asset="${id}"] [data-status]`)?.textContent, ID)
   ok(after === target, `the flip survives a reload (${ID} = ${after})`)
