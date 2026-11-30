@@ -91,7 +91,7 @@ peer active = another lane is editing that subject right now.
 | m303-moglin-game-check | PASS |  |
 | m304-assets-ledger-check | PASS |  |
 | m305-desktop-only-check | PASS |  |
-| m228b-market-check | box only | needs ATHER_SESSION_SECRET (.env); see the box run |
+| m228b-market-check | PASS (box) | needs ATHER_SESSION_SECRET (.env, box only); box run PASS |
 | m233-clash-check | PASS (box) | needs ATHER_SESSION_SECRET from .env (box only); box run PASS |
 | m247-race-check | NOT RUN (box only) | needs ATHER_SESSION_SECRET (.env); no box slot left in the time box |
 | m229-npc-face-check | FAIL | 'Fennel eases back to rest (body 4 head 0)' + attendant: not looked into |
