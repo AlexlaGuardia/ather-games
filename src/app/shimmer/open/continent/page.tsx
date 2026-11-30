@@ -97,6 +97,9 @@ import { eyeY, WALK_SPEED, SPEED_CAP, type LocoState } from '../shared/locomotio
 import { DarterModel, DriftFx, RoadPosts, SpeedStreaks, chaseShape, speedRumble } from '../darter-view'
 import { applyPublishedNyxLayer } from './nyx-layer'   // M83 s3: the World Builder's published continent edits
 import { NyxZones } from './nyx-zones'   // M84 s3b + M114 s3: published zone builds + tags on the continent
+import { ConcertVenue } from './concert-view'   // M317 s1: the Nyx concert venue (Fernhollow), built silent
+import { withVenue, concertTalk } from './concerts'
+import { NYX_REGION } from '../../world/nyx-builder'
 import { SupplierPanel } from '../business/supplier-panel'   // M205 s1: a supplier zone's buy panel
 import { zoneParts, zonePartBoxes, zoneClearRects, zoneKeepOut, type ZonePart } from '../ather/zone-parts'
 import type { Zone } from '../../world/builder-zones'
@@ -1498,6 +1501,7 @@ function ContinentRideGame() {
       board: () => { const s = loadCoSeen(); if (!s.greeted) saveCoSeen({ ...s, greeted: true }); setTalk(t => (t ? { ...t, greet: null } : t)); setDeed('front:trade-co') },
       bye: () => { hudSay(byeLine(!!ledger.active), 'info'); setTalk(null) },
     })
+    if (talk.key.startsWith('concert:')) return concertTalk(talk.key.slice('concert:'.length), () => setTalk(null))   // M317: a performer
     return talk.key === 'front:enchant-temple' ? templeTalk(bracelet, acts, talk.asked ?? null) : smithTalk(talk.key, acts)
   }, [talk, deed, bracelet, ledger, setLedger, repair])
   useEffect(() => { talkFocus.current = talkNode && talk ? talk.face ?? talk.at : null }, [talkNode, talk])
@@ -1633,7 +1637,7 @@ function ContinentRideGame() {
       // M83 s3: the World Builder's published edits go into the height grid before anything reads it (continent/nyx-layer.ts)
       const { moved, zones } = await applyPublishedNyxLayer(r)
       ;(window as unknown as { __nyxLayer?: number }).__nyxLayer = moved
-      setNyxZones(zones)   // M84 s3b
+      setNyxZones(r.meta.name === NYX_REGION ? withVenue(zones) : zones)   // M84 s3b; M317: + the concert venue (a code zone, concerts.ts)
       // the rinning boat to Veradyn's isles joins the network's ferries (towns/veradyn.ts); the exported map stays as is
       const vf = veradynFerry(r)
       if (vf && r.meta.network && !(r.meta.network.ferries ?? []).some(f => f.id === vf.id)) r.meta.network.ferries = [...(r.meta.network.ferries ?? []), vf]
@@ -1665,6 +1669,8 @@ function ContinentRideGame() {
           {rin.fx}
           <Towns R={R} focus={focus} />
           <DoorFolk R={R} focus={focus} talking={talk?.key ?? null} />
+          {R.meta.name === NYX_REGION && <ConcertVenue ground={(x, z) => R.groundAt(x, z)} focus={focus} talking={talk?.key ?? null} onTalk={c => setTalk({ key: `concert:${c.id}`, name: c.name, at: c.at, face: c.face })}
+            enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} />}
           <RemoteKeepers peers={mp.peers} me={() => focus.current} />
           <NyxZones zones={nyxZones} parts={nyxParts} ground={(x, z) => R.groundAt(x, z)} open={deed} onShop={openZoneShop} onSupplier={openZoneSupplier} onReach={u => setZoneReach(u?.kind === 'supplier' && u.sells ? 'buy' : u?.kind ?? null)} onWalkOff={() => setDeed(null)}
             enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} />   {/* M84 s3b + M114 s3 */}

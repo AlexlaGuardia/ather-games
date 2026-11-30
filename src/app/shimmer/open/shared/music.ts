@@ -29,6 +29,9 @@ export function musicSource(slot: string): string | null {
   if (!turn.has(slot)) turn.set(slot, Math.floor(Math.random() * l.length))
   return l[turn.get(slot)! % l.length]
 }
+/** M317: a slot fed from code instead of sounds.json (continent/concerts.ts: an artist's picked takes). An empty list is ignored, so
+ *  the slot stays what sounds.json says (nothing = silent, no element made). */
+export function registerPlaylist(slot: string, urls: readonly string[]) { if (urls.length) lists.set(slot, [...urls]) }
 /** after a take has played: the slot's next take comes up */
 export const nextTake = (slot: string) => { if (turn.has(slot)) turn.set(slot, turn.get(slot)! + 1) }
 

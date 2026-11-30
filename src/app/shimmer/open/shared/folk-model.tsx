@@ -22,7 +22,7 @@ import { folkFigure } from './folk-figure'
 import type { JointName } from './friend-figure'
 
 export type FolkPose = 'stand' | 'sit'
-export type FolkAction = 'idle' | 'talk' | 'wave' | 'walk'   // walk: BETA M32 (Greg's tour), legs swing from the hip
+export type FolkAction = 'idle' | 'talk' | 'wave' | 'walk' | 'perform'   // walk: BETA M32 (Greg's tour), legs swing from the hip; perform: M317 (a stage set, no instrument)
 export interface FolkLook {
   skin: string; hair: string; shirt: string; apron: string | null; trouser: string; boot: string
   /** a robe to the ankles instead of shirt + trousers (Greg) */
@@ -96,6 +96,10 @@ export function poseFolk(j: FolkJoints, action: FolkAction, t: number, seed: num
     aR = -0.9 + Math.sin(ph) * 0.25; sR = 0.2 + Math.sin(ph * 0.5) * 0.15; yaw = Math.sin(ph * 0.5) * 0.12; pitch = Math.sin(ph) * 0.05
   } else if (action === 'wave') {
     sR = 2.5 + Math.sin(t * 6) * 0.3; roll = 0.08; yaw = 0
+  } else if (action === 'perform') {   // M317: on stage, no instrument: both arms up and out to the crowd, the head nodding to a beat, a sway
+    const ph = t * 4.4
+    aL = -1.1 + Math.sin(ph * 0.5) * 0.25; aR = -1.1 - Math.sin(ph * 0.5) * 0.25; sL = 0.55 + Math.sin(ph * 0.25) * 0.2; sR = 0.55 - Math.sin(ph * 0.25) * 0.2
+    yaw = Math.sin(t * 0.9 + seed) * 0.22; pitch = Math.max(0, Math.sin(ph)) * 0.12; roll = Math.sin(t * 2.2) * 0.06
   } else if (action === 'walk') {   // M32: a stride at ~1.9 steps/s (speed scales it); arms counter-swing, a step's bob
     const ph = t * 6
     aL = Math.sin(ph) * 0.45; aR = -aL; yaw = 0
@@ -105,7 +109,7 @@ export function poseFolk(j: FolkJoints, action: FolkAction, t: number, seed: num
   const stride = action === 'walk' ? Math.sin(t * 6) * 0.5 : 0
   if (j.legL) j.legL.rotation.x = -stride
   if (j.legR) j.legR.rotation.x = stride
-  if (j.body) j.body.position.y = action === 'walk' ? Math.abs(Math.cos(t * 6)) * 0.03 : Math.sin(t * 1.8) * 0.006
+  if (j.body) j.body.position.y = action === 'walk' ? Math.abs(Math.cos(t * 6)) * 0.03 : action === 'perform' ? Math.abs(Math.sin(t * 2.2)) * 0.04 : Math.sin(t * 1.8) * 0.006
   if (j.head) j.head.rotation.set(pitch, yaw, roll)
   if (j.armL) j.armL.rotation.set(aL, 0, -sL)
   if (j.armR) j.armR.rotation.set(aR, 0, sR)
