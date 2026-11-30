@@ -79,7 +79,8 @@ try {
     const rps = (r2 - r1) / ((Date.now() - g1) / 1000)
     ok(rps > 0 && rps <= Math.max(1, fps * 0.5), `${label}: standing, the map re-renders ${rps.toFixed(1)}/s at ${fps} fps (idle rate, not every frame)`)
     // frame the ground round the keeper: the Core stands south (+z), so a body's shadow falls north (-z), in front of a camera facing -z
-    const aim = () => p.evaluate(() => { const a = (window as any).__ather; a.look?.(0, -0.5); a.pin?.(true) })
+    // ⚠ 11-30: look(0, -0.5) put the third-person camera UNDER the plot (black frames, on and off alike): keep the test view as is
+    const aim = () => p.evaluate(() => { (window as any).__ather.pin?.(true) })
     await aim(); await sleep(1500); await aim(); await p.screenshot({ path: `${out}/${label}-on.png` })
     if (OWNER) {
       await p.keyboard.press('Backquote')
