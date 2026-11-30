@@ -81,7 +81,7 @@ try {
   const settled = () => poll(async () => { const a = await view(); await sleep(500); const b = await view(); return Math.hypot(a.x - b.x, a.z - b.z) < 0.02 && Math.abs(a.yaw) < 0.01 && Math.abs(a.h - b.h) < 0.05 }, 60000)
   const pickerOn = (h: string) => poll(() => p.evaluate((h: string) => !(document.querySelector(`[data-found="${h}"]`) as HTMLButtonElement | null)?.disabled, h), 15000)
   // the phone bar keeps the Foundation picker behind its 'house' button (a tool tap closes it again)
-  const houseOpen = async () => { if (PHONE && await p.evaluate(() => document.querySelector('[data-act="house-settings"]')?.getAttribute('aria-pressed') !== 'true')) { await tap('[data-act="house-settings"]'); await sleep(400) } }
+  const houseOpen = async () => { await openHouse(p) }   // M315: Foundation lives behind House on every bar
   const pressed = (h: string) => p.evaluate((h: string) => document.querySelector(`[data-found="${h}"]`)?.getAttribute('aria-pressed') === 'true', h)
   const press = async (x: number, y: number) => { await p.evaluate((px: number, py: number) => { for (const e of document.elementsFromPoint(px, py)) { if (e.tagName === 'CANVAS') break; (e as HTMLElement).style.pointerEvents = 'none'; (e as HTMLElement).dataset.pe = '1' } }, x, y); await p.mouse.move(x, y); await p.mouse.down(); await sleep(120); await p.mouse.move(x + 1, y + 1); await p.mouse.up(); await p.evaluate(() => document.querySelectorAll<HTMLElement>('[data-pe]').forEach(e => { e.style.pointerEvents = ''; delete e.dataset.pe })) }
   const st = () => p.evaluate(() => { const a = (window as any).__ather.state(); return { x: a.px as number, y: a.py as number, z: a.pz as number } })
