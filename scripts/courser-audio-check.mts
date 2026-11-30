@@ -51,6 +51,7 @@ try {
   await input({ throttle: 0, steer: 0, handbrake: false }); await sleep(1500)
   const idle = await read()
   ok(!!idle?.built && idle.state === 'running', `graph built while driving, context ${idle?.state}`)
+  ok((idle?.live?.out ?? 0) > 0.5, `the car's voice is UP while driving: out ${idle?.live?.out.toFixed(3)}`)
   ok(!!idle?.gate.engine && !!idle?.gate.squeal && !!idle?.gate.wind && !!idle?.gate.impact, '?carsound=1 opens all four layers')
   // full throttle down the patch
   await input({ throttle: 1, steer: 0, handbrake: false })
@@ -59,11 +60,12 @@ try {
   fast = await read()
   await input({ throttle: 0, steer: 0, handbrake: false })
   nums.idle = idle?.live; nums.fast = fast?.live; nums.fastTarget = fast?.target; nums.speed = sp
-  console.log(`  speed ${sp.toFixed(1)} m/s · idle ${JSON.stringify(idle?.live)} · fast ${JSON.stringify(fast?.live)} · gear ${fast?.target?.gear} shifts ${fast?.shifts}`)
+  console.log(`  speed ${sp.toFixed(1)} m/s · idle ${JSON.stringify(idle?.live)} · fast ${JSON.stringify(fast?.live)} · gear ${fast?.target?.gear} shifts ${fast?.shifts} · ms since last tick ${(fast as any)?.sinceTick?.toFixed(0)}`)
   ok(sp > 10, `the courser got going: ${sp.toFixed(1)} m/s`)
   const li = idle?.live, lf = fast?.live
   ok(!!li && !!lf && lf.engineHz > li.engineHz * 1.8, `engine PITCH rises with speed: ${li?.engineHz.toFixed(0)} -> ${lf?.engineHz.toFixed(0)} Hz`)
   ok(!!li && !!lf && lf.engineGain > li.engineGain * 1.3, `engine LEVEL rises with speed: ${li?.engineGain.toFixed(3)} -> ${lf?.engineGain.toFixed(3)}`)
+  ok((lf?.out ?? 0) > 0.5, `still up at speed: out ${lf?.out.toFixed(3)}`)
   ok((fast?.shifts ?? 0) >= 1, `the fake gearbox shifted (${fast?.shifts} upshifts, gear ${fast?.target?.gear})`)
   ok(!!li && !!lf && lf.wind > li.wind + 0.005, `wind rises with speed: ${li?.wind.toFixed(4)} -> ${lf?.wind.toFixed(4)}`)
   ok(!!lf && lf.echo < 0.05, `no tunnel echo in the open (${lf?.echo.toFixed(3)})`)

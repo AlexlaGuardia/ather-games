@@ -17,6 +17,7 @@ import { CarVoiceModel, carSoundFlag, type CarFrame, type CarSound } from './sha
 type Layer = 'engine' | 'squeal' | 'wind' | 'impact'
 const ROW: Record<Layer, string> = { engine: 'courser-engine', squeal: 'courser-tyre-squeal', wind: 'courser-wind', impact: 'courser-impact' }
 const ECHO_SEND = 0.42, ECHO_FB = 0.38, ECHO_DELAY = 0.09
+const STALE_MS = 1500   // no frame for this long (page left; a slow software-GL frame is ~0.5 s, so not tighter) = fade out
 const EASE = 0.04   // s: setTargetAtTime constant (smooth, but a shift still reads as a step)
 
 interface Graph {
@@ -101,7 +102,7 @@ function armWatch() {
   if (watch || typeof window === 'undefined') return
   watch = setInterval(() => {
     if (!g) return
-    const stale = performance.now() - lastTick > 300 || document.visibilityState === 'hidden'
+    const stale = performance.now() - lastTick > STALE_MS || document.visibilityState === 'hidden'
     if (stale) { try { ease(g.out.gain, 0, g.c.currentTime); g.echoSend.gain.setTargetAtTime(0, g.c.currentTime, 0.05) } catch { /* fine */ } }
   }, 200)
 }
@@ -109,7 +110,7 @@ function armWatch() {
 // probe for checks (scripts/courser-audio-check.mts): the graph's live param values + what the model asked for
 if (typeof window !== 'undefined') (window as unknown as { __courserAudio?: object }).__courserAudio = {
   read: () => ({
-    gate: { ...gates() }, built: !!g, state: g?.c.state ?? null, nodes: g?.nodes ?? 0, thumps, shifts: model.shifts, impacts: model.impacts,
+    gate: { ...gates() }, built: !!g, sinceTick: typeof performance !== 'undefined' ? performance.now() - lastTick : 0, state: g?.c.state ?? null, nodes: g?.nodes ?? 0, thumps, shifts: model.shifts, impacts: model.impacts,
     target: last ? { ...last } : null,
     live: g ? { out: g.out.gain.value, engineHz: g.o1.frequency.value, engineGain: g.eng.gain.value, squeal: g.sq.gain.value, wind: g.wind.gain.value, echo: g.echoSend.gain.value } : null,
   }),
