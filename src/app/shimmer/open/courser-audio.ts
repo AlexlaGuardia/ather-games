@@ -17,7 +17,7 @@ import { CarVoiceModel, carSoundFlag, type CarFrame, type CarSound } from './sha
 type Layer = 'engine' | 'squeal' | 'wind' | 'impact'
 const ROW: Record<Layer, string> = { engine: 'courser-engine', squeal: 'courser-tyre-squeal', wind: 'courser-wind', impact: 'courser-impact' }
 const ECHO_SEND = 0.42, ECHO_FB = 0.38, ECHO_DELAY = 0.09
-const STALE_MS = 1500   // no frame for this long (page left; a slow software-GL frame is ~0.5 s, so not tighter) = fade out
+const STALE_FRAMES = 10   // frames with no Driver tick before the voice fades (the Driver unmounted)
 const EASE = 0.04   // s: setTargetAtTime constant (smooth, but a shift still reads as a step)
 
 interface Graph {
@@ -30,7 +30,7 @@ interface Graph {
 }
 let g: Graph | null = null, gate: Record<Layer, boolean> | null = null
 const model = new CarVoiceModel()
-let last: CarSound | null = null, lastTick = 0, watch: ReturnType<typeof setInterval> | null = null, thumps = 0
+let last: CarSound | null = null, lastTick = 0, missed = 0, watch: ReturnType<typeof setInterval> | null = null, thumps = 0
 
 function gates(): Record<Layer, boolean> {
   if (!gate) {
@@ -85,6 +85,7 @@ export function tickCourserAudio(f: CarFrame) {
   try {
     if (!anyOn()) return
     lastTick = typeof performance !== 'undefined' ? performance.now() : 0
+    missed = 0
     const s = model.update(f); last = s
     if (!g) { if (!s.on) return; g = build(); if (!g) return; armWatch() }
     const q = gates(), t = g.c.currentTime
@@ -98,19 +99,20 @@ export function tickCourserAudio(f: CarFrame) {
   } catch { /* a sound never breaks the game */ }
 }
 
+function hush() { if (!g) return; try { ease(g.out.gain, 0, g.c.currentTime); g.echoSend.gain.setTargetAtTime(0, g.c.currentTime, 0.05) } catch { /* fine */ } }
 function armWatch() {
   if (watch || typeof window === 'undefined') return
-  watch = setInterval(() => {
-    if (!g) return
-    const stale = performance.now() - lastTick > STALE_MS || document.visibilityState === 'hidden'
-    if (stale) { try { ease(g.out.gain, 0, g.c.currentTime); g.echoSend.gain.setTargetAtTime(0, g.c.currentTime, 0.05) } catch { /* fine */ } }
-  }, 200)
+  // counted in FRAMES, not ms: the Driver ticks inside the same rAF, so a slow frame (software GL: ~1 s) never reads as stale;
+  // STALE_FRAMES frames without a tick = the Driver is gone (page left). A hidden tab runs no rAF: the interval catches that.
+  const loop = () => { if (++missed > STALE_FRAMES) hush(); requestAnimationFrame(loop) }
+  requestAnimationFrame(loop)
+  watch = setInterval(() => { if (document.visibilityState === 'hidden') hush() }, 250)
 }
 
 // probe for checks (scripts/courser-audio-check.mts): the graph's live param values + what the model asked for
 if (typeof window !== 'undefined') (window as unknown as { __courserAudio?: object }).__courserAudio = {
   read: () => ({
-    gate: { ...gates() }, built: !!g, sinceTick: typeof performance !== 'undefined' ? performance.now() - lastTick : 0, state: g?.c.state ?? null, nodes: g?.nodes ?? 0, thumps, shifts: model.shifts, impacts: model.impacts,
+    gate: { ...gates() }, built: !!g, sinceTick: typeof performance !== 'undefined' ? performance.now() - lastTick : 0, missed, state: g?.c.state ?? null, nodes: g?.nodes ?? 0, thumps, shifts: model.shifts, impacts: model.impacts,
     target: last ? { ...last } : null,
     live: g ? { out: g.out.gain.value, engineHz: g.o1.frequency.value, engineGain: g.eng.gain.value, squeal: g.sq.gain.value, wind: g.wind.gain.value, echo: g.echoSend.gain.value } : null,
   }),
