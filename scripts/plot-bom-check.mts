@@ -3,7 +3,7 @@
 //      nothing spent, room not built (no floor / roof)
 //   2. SETUP (stated): the test guest's own localStorage bag is topped up to the list, then reload: the draft survives, Build lights
 //   3. Build: bag spent exactly, walls built (no draft), room built, list gone; reload keeps it
-//   4. Erase one built piece: its plank comes back; erase the whole top wall: the room's floor planks + roof bricks come back too
+//   4. Erase one built piece: it goes to the Catalog STORE (M144, not the bag); erase the whole top wall: the pieces are stored, and the room's floor planks + roof bricks come back to the bag
 //   5. grandfather: an old-format save (built walls, no draft, no paid) reloads built, no list; 0 page errors.
 // The bag is the test guest's own (fresh browser context, localStorage); Alex's real items are never touched.
 //   npx tsx scripts/plot-bom-check.mts [--url https://ather.games] [--out dir]
@@ -14,7 +14,6 @@ import * as THREE from 'three'
 import { AMOUNTS } from '../src/app/shimmer/open/ather/plot-bom'
 // M50 made a wall piece cost AMOUNTS.wallPerM (1.5) planks, not 1: every plank number below derives from it (the check said 38 / 2 / 3 until pass 6)
 const WPM = AMOUNTS.wallPerM, WALLS = Math.ceil(18 * WPM), NEED = WALLS + 20, BAG = NEED + 2
-const R1 = Math.floor(2 * WPM), R2 = Math.floor(3 * WPM + (2 * WPM - R1))   // raze pays whole planks, the fraction carries to the next take-down
 import { TABLE, KEEP_CLEAR } from '../src/app/shimmer/open/ather/rooms'
 import { STARTING_SQUARES, squareAt, sqId, GROUND_Y } from '../src/app/shimmer/open/ather/plot'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
@@ -120,13 +119,17 @@ try {
   // 4. erase: one piece, then the whole top wall (the room stops closing)
   await enterPlan(); await tap('[data-tool="erase"]'); await sleep(400)
   const e0 = await planks()
+  // M144: a taken-down wall piece goes into the Catalog's STORE (Works.stored), not the bag. The room's floor + roof are not pieces: they still come back to the bag.
+  const stored = () => p.evaluate(() => { const st = (JSON.parse(localStorage.getItem('open.works.v1') ?? '{}').stored ?? {}) as Record<string, { n: number }>; return Object.entries(st).filter(([k]) => /^wall:/.test(k)).reduce((t, [, e]) => t + (e.n || 0), 0) })
+  const s0 = await stored()
   await dragW(X0 + 1, Z0, X0 + 3, Z0)
-  // opening the top wall also stops the room closing, so its floor planks and roof bricks come back with the 2 pieces
-  ok(await poll(async () => (await planks()) - e0 === R1 + 20), `4. erasing 2 built metres refunds ${R1} planks, and the opened room its 20 floor planks (${(await planks()) - e0})`)
+  // opening the top wall also stops the room closing, so its floor planks and roof bricks come back to the bag, and the 2 pieces go to the store
+  ok(await poll(async () => (await planks()) - e0 === 20 && (await stored()) - s0 === 2), `4. erasing 2 built metres: the 2 pieces go to the store (${(await stored()) - s0}), the opened room's 20 floor planks to the bag (${(await planks()) - e0})`)
   const e1 = await planks()
   ok((await count('stone_brick')) === 20, `   and its roof: 20 bricks (${await count('stone_brick')})`)
-  await dragW(X0, Z0, X1, Z0)   // the rest of the top wall: 3 more pieces, nothing more to refund but their planks
-  ok(await poll(async () => (await planks()) - e1 === R2), `   the other 3 pieces: ${R2} planks (the half carried), no second floor refund (${(await planks()) - e1})`)
+  await dragW(X0, Z0, X1, Z0)   // the rest of the top wall: 3 more pieces, stored; nothing to the bag
+  ok(await poll(async () => (await stored()) - s0 === 5), `   the other 3 pieces are stored too: 5 in all, no second floor refund (${(await stored()) - s0} stored, ${(await planks()) - e1} planks to the bag)`)
+  ok((await planks()) === e1, '   no planks came to the bag for the walls themselves')
   ok((await draftCount()).paid === 0, '   the room is no longer recorded as built')
   await shot('bom-4-erased')
   // 5. grandfather: strip draft + paid from what is saved, as a pre-slice-4 save would be; re-draw nothing
