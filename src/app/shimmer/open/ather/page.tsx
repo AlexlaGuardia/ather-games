@@ -88,6 +88,7 @@ import { pickState, encodeState } from '../shared/mp-state'   // BETA M248: othe
 import { lastPunchAt } from '../shared/boop'
 import { OpenSocial } from '../shared/play-together'
 import { ClusterPanel, useCluster } from './cluster-panel'
+import { clusterGained } from './cluster-poll'   // P1 11-30: a failed cluster poll is not a merge
 import { clusterGround, mateWalls, mateAt, inMiddle, onPath, onMeadow } from './cluster'
 import { WildsScene } from './wilds-scene'
 import { FogCull } from '../shared/fog-cull-group'   // M293 s5
@@ -579,8 +580,7 @@ function AtherSliceGame() {
     if (mergeKey === null) return
     const prev = lastMerge.current
     lastMerge.current = mergeKey
-    const was = prev ? prev.split('|').length : 0, now = mergeKey ? mergeKey.split('|').length : 0
-    if (prev === null || now < 2 || now <= was) return
+    if (!clusterGained(prev, mergeKey)) return   // P1 11-30: the rule lives in cluster-poll.ts (a failed poll no longer reads as a gain)
     setMerging(true)
     // ★ M262 s2 (Alex 11-28): both land TOGETHER on the ASKER's Green (the first keeper in: the Chordstone's asker sits ne): the asker
     // on her spot 5 m before the gate, everyone else a step beside it, all in the cluster's one room (plotMp above)
@@ -902,6 +902,8 @@ function AtherSliceGame() {
     if (got) { const g = { ...gardenRef.current, grey: gardenRef.current.grey + got }; setGarden(g); saveGarden(g) }
   }, [arrive, allNodes, goHome])
 
+  /** P1 11-30: stream round (x, z) until `tile` is in (a failed fetch is swallowed by stream and retried only on the next tile change) */
+  const streamIn = async (w: WildsWorld, x: number, z: number, tile: string) => { for (let k = 0; k < 4; k++) { await stream(w, x, z); if (w.loaded.has(tile)) return true; await new Promise(r => setTimeout(r, 1500)) } return false }
   const travel = useCallback((d: Dest) => {
     if (d.kind === 'home') { goHome(); return }
     if (d.kind === 'glade') { arriveGlade(); return }   // M67 s1b: a visit lands where a newborn wakes, facing Greg
@@ -912,7 +914,9 @@ function AtherSliceGame() {
       // a waymark is saved in its tile's own coords; the world is one space, so place it, load round it, then arrive
       const o = ww.offsetOf(d.w.tile), x = d.w.x + o.x, z = d.w.z + o.z
       // M147: beside the stone on clear ground, facing it, never in it
-      stream(ww, x, z).then(() => { setWrev(ww.rev); setHereTile(d.w.tile); arrive({ kind: 'wilds', tile: d.w.tile }, besideStone({ x, z }, openAtRef.current, ww.heightAt)) })
+      // P1 11-30: a tile fetch that failed (a deploy's restart window) left the stone's tile unloaded and the keeper under the map:
+      // retry the stream, and never arrive on ground that is not in (the walker also holds a spawn until its ground answers)
+      streamIn(ww, x, z, d.w.tile).then(ok => { setWrev(ww.rev); if (!ok) { setToast('The Wilds are still loading.'); return } setHereTile(d.w.tile); arrive({ kind: 'wilds', tile: d.w.tile }, besideStone({ x, z }, openAtRef.current, ww.heightAt)) })
       return
     }
     // Athernyx: out through a city's door off the hall (hub's ?at= sets you down at that pitstop).

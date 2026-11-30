@@ -50,6 +50,9 @@ export function Walker({ world, ground, spawn, locked, fallY, onFall, onTick, fr
   const { camera, gl } = useThree()
   const born = () => createLoco(spawn.x, Math.max(ground(spawn.x, spawn.z), -1e3), spawn.z)
   const loco = useRef(born())
+  // ★ P1 11-30 safe-spawn: an arrival whose ground is not streamed in yet (a tile fetch that failed mid-deploy) must not fall from
+  // y -1000 or stand under the map: hold the body still until the ground under the spawn answers, then set it ON the ground
+  const awaitGround = useRef(!Number.isFinite(ground(spawn.x, spawn.z)))
   const keys = useRef(new Set<string>())
   const look = useRef({ yaw: spawn.yaw, pitch: -0.05 })
   const pinned = useRef(false)   // __ather.pin (check-only)
@@ -120,6 +123,11 @@ export function Walker({ world, ground, spawn, locked, fallY, onFall, onTick, fr
     wish.set(0, 0, 0).addScaledVector(fwd, f).addScaledVector(right, r)
     if (wish.lengthSq() > 1) wish.normalize()
     if (pinned.current) { camera.position.set(lc.px, eyeY(lc), lc.pz); camera.rotation.set(pitch, yaw, 0, 'YXZ'); return }
+    if (awaitGround.current) {
+      const gy = ground(lc.px, lc.pz)
+      if (!Number.isFinite(gy)) { camera.rotation.set(pitch, yaw, 0, 'YXZ'); return }
+      awaitGround.current = false; loco.current = createLoco(lc.px, gy, lc.pz); return
+    }
     const sk = sink?.current
     if (sk) { sk(lc, dt); camera.position.set(lc.px, eyeY(lc), lc.pz); camera.rotation.set(pitch, yaw, 0, 'YXZ'); onTick(lc, yaw, dt); return }
     // M232: a boop reached this keeper (shared/boop.ts): caught standing still = a small hop away, on the move = a tap

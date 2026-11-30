@@ -15,6 +15,7 @@ import type { ClusterView, Quarter as Q } from '@/lib/accounts/clusters'
 import { clusterFrame, type Frame, type Mate, type Quarter } from './cluster'
 import { STARTING_SQUARES } from './plot'
 import { readGarden, gardenText } from './garden-snapshot'
+import { pollUsable } from './cluster-poll'
 
 export interface Ask { cluster_id: string; quarter: Q; invitee: string | null }
 interface Remote { view: ClusterView | null; quarter: Q | null; invites: Invite[]; asked: Ask[]; friends: Friend[]; gardens: Partial<Record<Q, { name: string | null; data: string }>>; signedIn: boolean; me: string | null }
@@ -35,6 +36,10 @@ export function useCluster(owned: readonly string[]) {
       getJson<{ friends: Friend[] }>('/api/friends'),
       getJson<{ session: { user_id: string } | null }>('/api/auth/session'),
     ])
+    // ★ P1 11-30: a failed read (a deploy's restart 502, a dropped connection) is not "no cluster": keep the last view, or the
+    // next good read looks like my cluster GAINING keepers and page.tsx's merge walks me home from the Wilds (cluster-poll.ts)
+    // (`loaded` waits for a good read too: a first read that failed must not seed the page's merge baseline with "nobody")
+    if (!pollUsable(c, who)) return
     const next: Remote = { view: c?.cluster ?? null, quarter: c?.quarter ?? null, invites: c?.invites ?? [], asked: c?.asked ?? [], friends: f?.friends ?? [], gardens: g?.gardens ?? {}, signedIn: !!who?.session, me: who?.session?.user_id ?? null }
     // ★ M44 part 3: an unchanged poll keeps the SAME object. A fresh one re-ran the frame memo below, i.e. clusterFrame ->
     // buildMeadow, every 30 s in every zone (a 0.5 s main-thread task in the Wilds walk profile, mid-stride).
