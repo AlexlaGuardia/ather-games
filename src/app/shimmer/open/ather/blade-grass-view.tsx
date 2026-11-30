@@ -232,10 +232,11 @@ export function WildsBladeGrass({ ww, net, focus }: { ww: WildsWorld; net: Netwo
         const sx = t.tx * 1000 - 400 + nd.i * 200, sz = t.ty * 1000 - 400 + nd.j * 200, d = Math.hypot(sx - x, sz - z)
         if (d < pd2) { pd2 = d; springs = { x: sx, z: sz } }
       }
-      // the map edge: the keeper's tile row, the westmost land tile, 60 m in from its outer rim
-      const ty = tileOf(x, z).ty, row = ww.index.tiles.filter(t => t.ty === ty)
-      const west = row.length ? Math.min(...row.map(t => t.tx)) : 0
-      const edge = row.length ? { x: west * 1000 - 500 + 60, z } : null
+      // the map edge: the keeper's tile row, the westmost land tile's westmost node (index node x/z are tile-local, on land)
+      const ty = tileOf(x, z).ty, row = ww.index.tiles.filter(t => t.ty === ty && t.nodes.length)
+      const wt = row.length ? row.reduce((a, b) => (b.tx < a.tx ? b : a)) : null
+      const wn = wt ? wt.nodes.reduce((a, b) => (b.x < a.x ? b : a)) : null
+      const edge = wt && wn ? { x: wt.tx * 1000 + wn.x, z: wt.ty * 1000 + wn.z } : null
       return { pond, road, water, scald, springs, edge }
     },
     // the check's second instrument: the laid blades read against the WORLD (not the mask): any on water / under a pond, on a

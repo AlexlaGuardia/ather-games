@@ -46,6 +46,8 @@ async function go(p: any, x: number, z: number, yaw: number, pitch = -0.18) {
   await p.evaluate((X: number, Z: number, Y: number, P: number) => { const g = (window as any).__ather; g.tp(X, Z, Y); g.look(Y, P) }, x, z, yaw, pitch)
   await until(() => p.evaluate(() => ((window as any).__groundPending?.() ?? 0) === 0), 40000)
   await sleep(2500)
+  const st = await p.evaluate(() => { const g = (window as any).__ather; const s = g.state(); return { zone: g.zone?.(), x: s.px as number, z: s.pz as number } })
+  if (st.zone !== 'wilds' || Math.hypot(st.x - x, st.z - z) > 30) throw new Error(`tp to (${x.toFixed(0)},${z.toFixed(0)}) landed in ${st.zone} at (${st.x.toFixed(0)},${st.z.toFixed(0)})`)
 }
 async function read(p: any, view: string, mode: string) {
   const s: { fps: number; calls: number; tris: number }[] = []
@@ -63,17 +65,22 @@ try {
   if (owner && !KEY) throw new Error('--owner needs OWNER_KEY')
   // ── leg 1: grass ON, pinned density ──
   const on = await open('&grassd=1')
-  ok(await until(async () => ((await gaugeOf(on))?.calls ?? 0) > 0, 30000), 'gauge on')
+  const hasGauge = await until(async () => ((await gaugeOf(on))?.calls ?? 0) > 0, 30000)
+  if (owner) ok(hasGauge, 'gauge on (owner)'); else console.log(`  (guest: the M283 gauge is owner-only, ${hasGauge ? 'yet it answered' : 'no readings'}; this leg proves visibility + the mask)`)
   ok(await on.evaluate(() => !!(window as any).__grass), `blade grass mounted for the ${who} with no ?grass= flag`)
   await sleep(6000)
   const greg = await on.evaluate(() => { const s = (window as any).__ather.state(); return { x: s.px as number, z: s.pz as number } })
   const sp = await on.evaluate((x: number, z: number) => (window as any).__grass.spots(x, z), greg.x, greg.z) as Record<string, Pt>
+  // the map edge from the index itself (the probe's edge rides a later build): westmost land tile of Greg's row, its westmost node
+  sp.edge = await on.evaluate(async (z: number) => { const d = await (await fetch('/open/wilds/tiles.json')).json(); const ty = Math.floor((z + 500) / 1000)
+    const row = d.tiles.filter((t: any) => t.ty === ty && t.nodes.length); if (!row.length) return null
+    const t = row.reduce((a: any, b: any) => (b.tx < a.tx ? b : a)), n = t.nodes.reduce((a: any, b: any) => (b.x < a.x ? b : a)); return { x: t.tx * 1000 + n.x, z: t.ty * 1000 + n.z } }, greg.z)
   console.log('  spots', JSON.stringify(sp))
   const views: [string, Pt, number][] = [['greg', greg, Math.PI], ['springs', sp.springs, Math.PI], ['edge', sp.edge, -Math.PI / 2], ['dawnwood', { x: 130, z: 1400 }, Math.PI]]
   const onR: Record<string, { calls: number; tris: number; fps: number; blades: number }> = {}
   for (const [v, pt, yaw] of views) { if (!pt) { console.log(`  (no ${v} spot)`); continue } await go(on, pt.x, pt.z, yaw); onR[v] = await read(on, v, 'on') }
   ok(Object.values(onR).some(r => r.blades > 2000), `the ${who} sees blades in the Wilds (${Object.entries(onR).map(([k, r]) => `${k} ${r.blades}`).join(', ')})`)
-  for (const [v, r] of Object.entries(onR)) ok(r.tris < 400000, `${v}: tris under the 400k Wilds budget with grass (${r.tris})`)
+  if (hasGauge) for (const [v, r] of Object.entries(onR)) ok(r.tris < 400000, `${v}: tris under the 400k Wilds budget with grass (${r.tris})`)
   // mask asserts: stand at each spot, the blades laid round the keeper read against the world
   const audits: Record<string, any> = {}
   for (const k of ['pond', 'water', 'road', 'scald'] as const) {
