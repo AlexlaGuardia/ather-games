@@ -120,6 +120,9 @@ const panel = async (l: string, mode: string) => {
   ok(closed, `M3[${mode}] ${l} panel closes by click${x ? '' : ' (no [aria-label=close] found)'}`)
   if (!closed) { await press('Escape'); await sleep(500) }
 }
+// ── M331: a fresh keeper starts ON the road out of Ashfeld (the card says so); half a 12 m road = 6 m ──
+const st = await p.evaluate(() => { const s = (window as any).__drive.state(); return { x: +s.x.toFixed(1), z: +s.z.toFixed(1), road: +s.road.toFixed(1) } })
+ok(st.road < 6, `M331 the fresh start is on the road (${JSON.stringify(st)})`)
 if (phase !== 'foot') {
 await layout('drive')
 // ── M3: holding W drives the courser ──
@@ -131,9 +134,8 @@ for (const l of ['map', 'options', 'pack']) await panel(l, 'drive')
 if (phase !== 'drive') {
 // ── on foot: brake to a stop, E gets out, E gets back in, E out again; same layout checks; W walks the keeper ──
 for (let i = 0; i < 20; i++) { const c = await car(); if (c && c.v < 1) break; await hold('KeyS', 500) }
-// R at the wheel = back to the road (the last safe spot; at load, the start). The drive leg can leave the courser where no
-// exit spot fits a body (edesk 11-30: 2 of 3 runs, E refused at v 0.5); the foot legs test E and W, not that spot.
-await press('KeyR'); await sleep(2500)
+// M331: no R before the foot legs any more. The old start (71 m off the road) aimed W into Ashfeld's houses and the car
+// stopped inside one, where no exit spot fits a body; the start is now on the road, facing down it.
 console.log('    foot legs from:', JSON.stringify(await p.evaluate(() => { const s = (window as any).__drive.state(); return { x: +s.x.toFixed(1), z: +s.z.toFixed(1), road: +s.road.toFixed(1) } })))
 // E, then wait for the mode to flip (at 1-2 fps a frame is 0.5-1 s: a fixed sleep raced the third E)
 const seatTo = async (want: string) => { await press('KeyE'); const t0 = Date.now(); while (Date.now() - t0 < 20000) { if ((await foot())?.mode === want) return true; await sleep(500) }

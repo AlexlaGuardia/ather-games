@@ -39,6 +39,7 @@ import type { SkinVitals } from '../../ui/hearth-hud'
 import type { Vitals } from '../../engine/vitals'
 import { ContinentMap, ContinentMiniMap, makeMapState, reveal, persist, type Track } from './map'
 import { pitstopsUnlocked, visitNear } from './pitstops'
+import { startOnRoad, startOnRoute } from './start-spot'
 import { tickIdleCam, installIdleInput } from '../shared/idle-mode'
 import { Towns } from '../towns/Towns'
 import { MarketView, DeedCard } from '../business/market-view'
@@ -812,11 +813,8 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
   const { camera, gl } = useThree()
   // M49 s5: the courser's ground = the region's, raised where a shipyard plot stands (its floor + ramps: foot-extras.ts)
   const cg = (x: number, z: number, y?: number) => Math.max(R.groundAt(x, z, y), extraCarGround(x, z))
-  const spawn = useMemo(() => {
-    const road = R.meta.roads.find(r => r.from === 'ashfeld' && r.to === 'millbrook') ?? R.meta.roads[0]
-    const [ax, az] = road.pts[1], [bx, bz] = road.pts[3]
-    return { x: ax, z: az, yaw: Math.atan2(-(bx - ax), -(bz - az)) }
-  }, [R])
+  // M331: on the NETWORK road just out of Ashfeld's square, facing Millbrook (start-spot.ts; the old route-dot spot was 71 m off it)
+  const spawn = useMemo(() => startOnRoad(R) ?? startOnRoute(R), [R])
   const car = useRef<Courser>(createCourser(spawn.x, spawn.z, spawn.yaw, R.groundAt))
   const driven = modelById(useFleet().active)   // the courser's blockout (M14 lots); its feel arrives through tuneRef
   const model = useRef<THREE.Group | null>(null)
