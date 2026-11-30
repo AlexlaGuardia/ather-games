@@ -36,6 +36,16 @@ const car = () => p.evaluate(() => { const s = (window as any).__drive?.state?.(
 const foot = () => p.evaluate(() => { const s = (window as any).__drive?.foot?.(); return s ? { mode: s.mode as string, x: s.px as number | undefined, z: s.pz as number | undefined } : null }).catch(() => null)
 const shot = (n: string) => p.screenshot({ path: `${out}/${W}x${H}-${n}.png` }).catch(() => {})
 const hold = async (code: any, ms: number) => { await p.keyboard.down(code); await sleep(ms); await p.keyboard.up(code) }
+// hold a key until the subject has moved `need` metres (or `cap` ms): swiftshader at 1280 draws a few fps and the game clamps
+// its frame step, so a fixed real-time hold measures the renderer, not the input. The distance bar is unchanged.
+const holdUntil = async (code: any, need: number, cap: number, at: () => Promise<{ x?: number; z?: number } | null>) => {
+  const a = await at(), t0 = Date.now(); let d = 0
+  await p.keyboard.down(code)
+  while (Date.now() - t0 < cap) { await sleep(400); const c = await at(); d = a?.x != null && c?.x != null ? Math.hypot(c.x - a.x, c.z! - a.z!) : 0; if (d > need) break }
+  await p.keyboard.up(code)
+  const fps = await p.evaluate(() => new Promise<number>(r => { let n = 0; const t = performance.now(); const f = () => { n++; if (performance.now() - t < 1000) requestAnimationFrame(f); else r(n) }; requestAnimationFrame(f) }))
+  return { d, ms: Date.now() - t0, fps }
+}
 const press = async (code: any) => { await p.keyboard.down(code); await sleep(120); await p.keyboard.up(code) }
 console.log(`continent audit ${url} at ${W}x${H} (desktop)`)
 await p.goto(`${url}/shimmer/open/continent`, { waitUntil: 'load', timeout: 180000 })
@@ -113,11 +123,8 @@ const panel = async (l: string, mode: string) => {
 if (phase !== 'foot') {
 await layout('drive')
 // ── M3: holding W drives the courser ──
-const c0 = await car()
-await hold('KeyW', 3500); await sleep(600)
-const c1 = await car()
-const moved = c0 && c1 ? Math.hypot(c1.x - c0.x, c1.z - c0.z) : 0
-ok(moved > 3, `M3 W drives the car (${moved.toFixed(1)} m)`)
+const dv = await holdUntil('KeyW', 3, 15000, car)
+ok(dv.d > 3, `M3 W drives the car (${dv.d.toFixed(1)} m in ${(dv.ms / 1000).toFixed(1)} s held, ${dv.fps} fps)`)
 await shot('after-drive')
 for (const l of ['map', 'options', 'pack']) await panel(l, 'drive')
 }
@@ -130,11 +137,8 @@ await press('KeyE'); await sleep(2500)
 ok((await foot())?.mode === 'drive', 'M3 E gets back in (driving)')
 await press('KeyE'); await sleep(3000); await shot('foot')
 await layout('foot')
-const f0 = await foot()
-await hold('KeyW', 3000); await sleep(600)
-const f1 = await foot()
-const fm = f0?.mode === 'foot' && f1?.mode === 'foot' && f0.x != null && f1.x != null ? Math.hypot(f1.x - f0.x, f1.z! - f0.z!) : 0
-ok(fm > 1, `M3 W walks the keeper (${fm.toFixed(1)} m)`)
+const fw = await holdUntil('KeyW', 1, 15000, async () => { const f = await foot(); return f?.mode === 'foot' ? f : null })
+ok(fw.d > 1, `M3 W walks the keeper (${fw.d.toFixed(1)} m in ${(fw.ms / 1000).toFixed(1)} s held, ${fw.fps} fps)`)
 for (const l of ['map', 'options', 'pack']) await panel(l, 'foot')
 }
 const real = errs.filter(e => !/favicon|Failed to load resource/.test(e))
