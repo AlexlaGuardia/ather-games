@@ -61,7 +61,7 @@ try {
   })
   const T = (f: string, ...a: unknown[]) => o.evaluate((fn: string, x: unknown[]) => { const t = (window as W).__terrain; const v = fn.split('.').reduce((q: any, k) => q?.[k], t); return typeof v === 'function' ? v(...x) : v }, f, a)
   const open = async () => {
-    await o.goto(`${url}/shimmer/dev?mode=terrain&map=dash`, { waitUntil: 'load', timeout: 240000 })
+    await o.goto(`${url}/shimmer/dev?view=2d&mode=terrain&map=dash`, { waitUntil: 'load', timeout: 240000 })
     await o.waitForFunction('window.__terrain?.ready === true && window.__terrain.map === "dash"', { timeout: 120000, polling: 300 })
     await sleep(800)
   }

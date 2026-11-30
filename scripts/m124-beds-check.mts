@@ -157,7 +157,7 @@ try {
     const snap = () => o.evaluate(async () => { const r = await fetch('/shimmer/save-builder?map=glade', { cache: 'no-store' }); return r.ok ? r.text() : '' })
     const before = await snap(); ok(!!before, '8. owner: the Glade builder answers')
     await o.evaluateOnNewDocument((body: string) => { const f = window.fetch.bind(window); window.fetch = (u, i) => (String(u).includes('save-builder') && (i?.method ?? 'GET').toUpperCase() === 'POST') ? Promise.resolve(new Response(body, { status: 200, headers: { 'Content-Type': 'application/json' } })) : f(u, i) }, before)
-    await o.goto(`${url}/shimmer/dev?mode=creative&map=glade`, { waitUntil: 'load', timeout: 240000 })
+    await o.goto(`${url}/shimmer/dev?view=2d&mode=creative&map=glade`, { waitUntil: 'load', timeout: 240000 })
     await o.waitForFunction('window.__terrain?.ready === true && window.__terrain?.map === "glade"', { timeout: 240000, polling: 500 })
     const zones = () => o.evaluate('window.__terrain.zones()') as Promise<{ id: string; x0: number; x1: number; build: { id: string; item: string; q: number }[] }[]>
     const had = new Set((await zones()).map(z => z.id))

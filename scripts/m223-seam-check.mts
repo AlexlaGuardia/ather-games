@@ -82,7 +82,7 @@ try {
   console.log(`  real store before ${JSON.stringify(h0)}, live nodes ${Object.keys(real.live.nodes ?? {}).length}`)
   await o.setRequestInterception(true); intercept(o)
   const openEd = async () => {
-    await o.goto(`${url}/shimmer/dev?mode=terrain&map=wilds`, { waitUntil: 'load', timeout: 240000 })
+    await o.goto(`${url}/shimmer/dev?view=2d&mode=terrain&map=wilds`, { waitUntil: 'load', timeout: 240000 })
     await o.waitForFunction('window.__terrain?.ready === true && window.__terrain?.map === "wilds" && window.__terrain?.tile === "first-wilds" && !!window.__terrain?.origin()', { timeout: 240000, polling: 500 })
     await sleep(1500)
   }

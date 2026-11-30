@@ -53,6 +53,7 @@ import { peopleProblems, placeProblems } from '../../open/ather/glade-people-che
 import { gladePlaces } from '../../open/ather/glade-places'
 import { loadGladeBlueprints } from '../../open/ather/glade-lots-view'
 import { ZoneBuilder } from './ZoneBuilder'   // M84 s2: build on a zone
+import { toolUsable, toolTitle, historyRows, HISTORY_SHORT } from './builder-layout'   // M324: the layout's rules
 import { FURNITURE } from '../../open/ather/furniture'
 import { quad } from '../../open/ather/build-prefs'
 import { applySettlementEdits, addSettlementEdit, moveSettlementEdit, removeSettlementEdit, patchEdit, removedIds, type SettlementEdits, type EditedSettlement } from '../../open/ather/settlement-edits'   // M237
@@ -162,7 +163,10 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
   const [busy, setBusy] = useState(false)
   const [, setNow] = useState(0)                             // re-render the 'saved Ns ago' label
   const [full, setFull] = useState(false)                      // M83 s1c: Fly fills the window (F toggles, Esc leaves): build for hours, not in a 400px box
-  const [view, setView] = useState<'2d' | 'fly'>('2d')         // M83 s1b: the top-down map or the 3D free-fly view (same draft, same brush)
+  const [view, setView] = useState<'2d' | 'fly'>('fly')        // M83 s1b: the top-down map or the 3D free-fly view (same draft, same brush). M324: Fly is the default big canvas (?view=2d opens the map)
+  useEffect(() => { try { if (new URL(window.location.href).searchParams.get('view') === '2d') setView('2d') } catch { /* */ } }, [])
+  const [histAll, setHistAll] = useState(false)               // M324: history shows the last 5 unless 'show all'
+  const [confirmV, setConfirmV] = useState<number | null>(null)   // M324: Roll back asks first (this version's confirm row is open)
   const [lockLook, setLockLook] = useState(true)               // M83 (Alex 11-23): Fly click locks the pointer: mouse-look + centre crosshair brush
   const [locked, setLocked] = useState(false)
   // M105 (Alex 11-23): the POI + roads overlay, read-only, from the data the game reads (builder-pois.ts). O toggles it.
@@ -819,31 +823,32 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
 
   const btn = 'px-2.5 py-1 rounded text-xs font-mono border transition-colors'
   const on = 'bg-amber-500/20 border-amber-400 text-amber-200', off = 'bg-white/5 border-white/15 text-white/60 hover:text-white'
+  const mk = { green, solo, nyx, dash }   // M324: which tools this map can use (builder-layout.ts)
+  const toolList = TOOLS.filter(t => t !== 'spray' || dash)
+  const keyHint = placing ? 'Place: click the view, right places, left picks up · E inventory · 1-9 hotbar · wheel size · R turn · T turn step · G snap · M move · X delete · B blocks or not · Ctrl+Z undo · K scatter brush · P back to the brushes · WASD move'
+    : `${lockLook ? 'click the view: mouse looks, crosshair = brush, left = sculpt, Esc frees' : 'right-drag look · left-drag sculpt'} · WASD move · Space/C up/down · Shift fast · wheel zoom · T top-down · - = strength · [ ] radius · F fullscreen · O POIs · 1-9 tools · ctrl+z undo · ctrl+s save`
+  const published = [...(snapB?.index.versions ?? [])].reverse().filter(v => !isCheck(v.note))
+  const histView = historyRows(published, histAll)
+  const label = 'text-[10px] uppercase tracking-[0.18em] text-white/40 mb-1'
   return (
-    <div className="flex flex-col lg:flex-row gap-4 text-white/85">
-      <div className="flex flex-col gap-2 w-full max-w-[760px]">
-      <div className="flex flex-wrap gap-1 items-center">{/* M83 s2b: wraps (the map buttons crowded the row) */}
-        {(['wilds', 'glade', 'nyx', 'dash', 'green'] as const).map(m => <button key={m} className={`${btn} ${map === m ? on : off}`} onClick={() => map !== m && onMap(m)} data-testid={`map-${m}`}>{MAP_NAME[m]}</button>)}
-        <span className="w-3" />
-        {(['2d', 'fly'] as const).map(v => <button key={v} className={`${btn} ${view === v ? on : off}`} onClick={() => setView(v)} data-testid={`view-${v}`}>{v === '2d' ? 'Map (top-down)' : 'Fly (3D)'}</button>)}
-        <button className={`${btn} ${showOv ? on : off}`} onClick={() => setShowOv(v => !v)} data-testid="overlay-toggle" title="POIs + roads, where the game puts them (read-only)">POIs + roads (O)</button>
-        {view === 'fly' && canPlace && <button className={`${btn} ${placing ? on : off}`} onClick={() => setBrush(b => (b === 'place' ? 'raise' : 'place'))} data-testid="place-toggle">{glade ? 'Place (P)' : 'Scenery (P)'}</button>}
-        {view === 'fly' && <button className={`${btn} ${off}`} onClick={() => setFull(true)} data-testid="fly-full">Fullscreen (F)</button>}
-        {view === 'fly' && <button className={`${btn} ${lockLook ? on : off}`} onClick={() => setLockLook(v => !v)} data-testid="fly-lock" title="on: click the view to lock the mouse (look + crosshair brush, Esc frees it). off: left-drag sculpts at the pointer, right-drag looks">Mouse-look {lockLook ? 'on' : 'off'}</button>}
-        {view === 'fly' && <span className="basis-full text-[11px] font-mono text-white/40">{placing ? 'Place: click the view, right places, left picks up · E inventory · 1-9 hotbar · wheel size · R turn · T turn step · G snap · M move · X delete · B blocks or not · Ctrl+Z undo · K scatter brush · P back to the brushes · WASD move' : <>{lockLook ? 'click the view: mouse looks, crosshair = brush, left = sculpt, Esc frees' : 'right-drag look · left-drag sculpt'} · WASD move · Space/C up/down · Shift fast · wheel zoom · T top-down · - = strength · [ ] radius</>}</span>}
+    <div className="flex gap-1 p-1 h-screen min-h-[560px] text-white/85" data-testid="builder-layout">{/* M324: tool rail | the view | properties */}
+      <div className="w-16 shrink-0 flex flex-col gap-1 overflow-y-auto" data-testid="tool-rail">
+        {toolList.map((b, i) => <button key={b} className={`${btn} ${brush === b ? on : off} disabled:opacity-35 !px-0.5 !py-1.5 flex flex-col items-center leading-tight`} disabled={!toolUsable(b, mk)} title={toolTitle(b, i, mk)} onClick={() => setBrush(b)} data-testid={`brush-${b}`}><span className="text-[10px] text-white/45">{i + 1}</span> <span className="text-[9px] break-all">{TOOL_KEY[b]}</span></button>)}
       </div>
+      <div className="relative flex-1 min-w-0 min-h-0" data-testid="builder-view">
+      {view === 'fly' && !B && <div className="absolute inset-0 grid place-items-center rounded bg-black/40 text-xs font-mono text-white/40">loading…</div>}
       {view === 'fly' && B && (
-        <div className={full ? 'fixed inset-0 z-[60] bg-black select-none touch-none' : 'relative w-full aspect-[4/3] bg-black/40 rounded overflow-hidden select-none touch-none'} data-testid="fly-frame" data-full={full ? '1' : '0'}>
+        <div className={full ? 'fixed inset-0 z-[60] bg-black select-none touch-none' : 'absolute inset-0 bg-black/40 rounded overflow-hidden select-none touch-none'} data-testid="fly-frame" data-full={full ? '1' : '0'}>
           {full && (
-            <div className="absolute top-3 left-3 z-10 flex flex-col gap-1.5 pointer-events-none [&>*]:pointer-events-auto">
-              <div className="flex gap-1 items-center rounded bg-black/70 border border-white/10 px-2 py-1.5">
-                {TOOLS.filter(t => t !== 'spray' || dash).map((t, i) => <button key={t} className={`${btn} ${brush === t ? on : off}`} disabled={green || ((t === 'void' || t === 'nodes' || t === 'settle') && (solo || nyx))} onClick={() => setBrush(t)}>{i + 1} {t[0].toUpperCase() + t.slice(1)}</button>)}
-                {brush === 'void' && <button className={`${btn} ${on}`} onClick={() => setVoidMode(m => (m === -1 ? 1 : -1))}>{voidMode === -1 ? 'Erase' : 'Paint'} (V)</button>}
-                {canPlace && <button className={`${btn} ${placing ? on : off}`} onClick={() => setBrush(b => (b === 'place' ? 'raise' : 'place'))}>{glade ? 'Place (P)' : 'Scenery (P)'}</button>}
+            <div className="absolute top-3 left-3 right-44 z-10 flex flex-col items-start gap-1.5 pointer-events-none [&>*]:pointer-events-auto" data-testid="fly-bar">{/* M324: right-44 keeps it clear of the cost meter (top-right, 9.5rem) */}
+              <div className="flex flex-wrap gap-1 items-center rounded bg-black/70 border border-white/10 px-2 py-1.5">
+                {toolList.map((t, i) => toolUsable(t, mk) && <button key={t} className={`${btn} ${brush === t ? on : off}`} title={toolTitle(t, i, mk)} onClick={() => setBrush(t)} data-testid={`fly-tool-${t}`}>{i + 1} {t[0].toUpperCase() + t.slice(1)}</button>)}
+                {brush === 'void' && <button className={`${btn} ${on}`} onClick={() => setVoidMode(m => (m === -1 ? 1 : -1))} title="Void: erase or paint (key V)">{voidMode === -1 ? 'Erase' : 'Paint'} (V)</button>}
+                {canPlace && <button className={`${btn} ${placing ? on : off}`} onClick={() => setBrush(b => (b === 'place' ? 'raise' : 'place'))} title="Scenery: place props on the ground (key P)">{glade ? 'Place (P)' : 'Scenery (P)'}</button>}
                 <span className="text-[11px] font-mono text-white/70 tabular-nums pl-2">radius {radius} m [ ] · strength {strength.toFixed(2)} - =</span>
-                <button className={`${btn} ${off}`} onClick={undo}>Undo</button>
-                <button className={`${btn} ${showOv ? on : off}`} onClick={() => setShowOv(v => !v)}>POIs (O)</button>
-                <button className={`${btn} ${off}`} onClick={() => setFull(false)} data-testid="fly-exit">Exit (Esc)</button>
+                <button className={`${btn} ${off}`} onClick={undo} title="Undo (ctrl+z)">Undo</button>
+                <button className={`${btn} ${showOv ? on : off}`} onClick={() => setShowOv(v => !v)} title="POIs + roads, where the game puts them (key O)">POIs (O)</button>
+                <button className={`${btn} ${off}`} onClick={() => setFull(false)} data-testid="fly-exit" title="Leave fullscreen (Esc)">Exit (Esc)</button>
               </div>
               <div className="w-fit rounded bg-black/70 border border-white/10 px-2 py-1 text-[11px] font-mono text-white/60 tabular-nums">
                 {dirty.length ? 'unsaved, autosave soon' : savedAgo(savedAt, Date.now())} · WASD · Space/C · Shift fast · wheel · T top-down · {lockLook ? (locked ? 'left sculpt at the crosshair · Esc frees the mouse' : 'click to lock the mouse') : 'right-drag look · left-drag sculpt'}
@@ -863,7 +868,8 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
           </div>}
         </div>
       )}
-      <div className={`relative w-full aspect-square bg-black/40 rounded overflow-hidden select-none touch-none ${view === 'fly' ? 'hidden' : ''}`}>
+      <div className={`absolute inset-0 flex items-start justify-center ${view === 'fly' ? 'hidden' : ''}`}>
+      <div className="relative h-full max-w-full aspect-square bg-black/40 rounded overflow-hidden select-none touch-none">
         <canvas ref={canvas} className="w-full h-full block" style={{ cursor: 'none' }}
           onPointerDown={onDown} onPointerMove={onMove} onPointerUp={endStroke} onPointerCancel={endStroke}
           onPointerLeave={() => { setCursor(null); setHover(null) }} data-testid="terrain-canvas" />
@@ -900,16 +906,32 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
         {(!ready || status) && <div className="absolute left-2 top-2 text-xs font-mono bg-black/70 px-2 py-1 rounded">{status || 'loading…'}</div>}
         <div className="absolute right-2 bottom-2 text-[10px] font-mono text-white/50 bg-black/50 px-1.5 rounded">{MAP_NAME[map]} · +x → · +z ↓ · {dash ? `${DASH_SIZE} m` : green ? `${GREEN_SIZE} m` : '1 km'}</div>
       </div>
-      {/* M83: the whole map, the open tile lit, click to open (Alex 11-23) */}
-      {(solo ? ready : tiles.length > 0) && <BuilderOverview tiles={ovTiles} tile={tile} onPick={n => n !== tile && setTile(n)} source={ovSource}
-        edits={n => edits.current[n]} waterY={glade ? GLADE_WATER_Y : dash ? DASH_WATER_Y : green ? GREEN_WATER_Y : nyx ? NYX_WATER_Y : 0} rev={rev + rawN} tint={showEdits} sand={dash}
-        overlay={showOv ? { data: ovAll, c0: glade ? GLADE_TILE_CENTER : dash ? DASH_TILE_CENTER : green ? GREEN_TILE_CENTER : { x: 0, z: 0 }, tileM: glade ? GLADE_SIZE : dash ? DASH_SIZE : green ? GREEN_SIZE : nyx ? NYX_TILE_M : TILE_M } : undefined}
-        px={solo ? 128 : 32} maxW={solo ? 300 : 560} note={!solo && !nyx && rawN < tiles.length ? `loading tiles ${rawN}/${tiles.length}…` : undefined} />}
-      {dash && ready && <DashPlayPanel course={dashCourse.course} shape={dashShape} ground={heightAt} rev={rev} props={propList}
-        pools={{ ground: edits.current[DASH_LAYER_TILE] ?? null, water: (edits.current[wkey(DASH_LAYER_TILE)] as WaterMap | undefined) ?? null }} />}
+      </div>
       </div>
 
-      <div className="flex flex-col gap-3 min-w-[240px] text-sm">
+      <div className="w-64 shrink-0 flex flex-col gap-3 overflow-y-auto pr-1 text-sm" data-testid="builder-props">
+        <div className="flex items-center gap-2 text-[11px]">
+          <a href="/shimmer/dev" className="font-display text-sm text-gold hover:text-gold/70" title="All editors and dev pages (ctrl+k searches)">Shimmer Dev</a>
+          <span className="text-white/20">/</span><span className="text-white/55">Creative mode</span>
+          <a href="/shimmer" className="ml-auto text-violet-400 hover:text-violet-300">Play Game</a>
+        </div>
+        <div>
+          <div className={label}>Map</div>
+          <div className="flex flex-wrap gap-1">
+            {(['wilds', 'glade', 'nyx', 'dash', 'green'] as const).map(m => <button key={m} className={`${btn} ${map === m ? on : off}`} onClick={() => map !== m && onMap(m)} data-testid={`map-${m}`}>{MAP_NAME[m]}</button>)}
+          </div>
+        </div>
+        <div>
+          <div className={label}>View</div>
+          <div className="flex flex-wrap gap-1">
+            {(['2d', 'fly'] as const).map(v => <button key={v} className={`${btn} ${view === v ? on : off}`} onClick={() => setView(v)} data-testid={`view-${v}`} title={v === '2d' ? 'the whole tile from above' : 'fly over the ground in 3D'}>{v === '2d' ? 'Map (top-down)' : 'Fly (3D)'}</button>)}
+            <button className={`${btn} ${showOv ? on : off}`} onClick={() => setShowOv(v => !v)} data-testid="overlay-toggle" title="POIs + roads, where the game puts them (read-only) (key O)">POIs + roads (O)</button>
+            {view === 'fly' && canPlace && <button className={`${btn} ${placing ? on : off}`} onClick={() => setBrush(b => (b === 'place' ? 'raise' : 'place'))} data-testid="place-toggle" title="place props on the ground (key P)">{glade ? 'Place (P)' : 'Scenery (P)'}</button>}
+            {view === 'fly' && <button className={`${btn} ${off}`} onClick={() => setFull(true)} data-testid="fly-full" title="the 3D view fills the window (key F, Esc leaves)">Fullscreen (F)</button>}
+            {view === 'fly' && <button className={`${btn} ${lockLook ? on : off}`} onClick={() => setLockLook(v => !v)} data-testid="fly-lock" title="on: click the view to lock the mouse (look + crosshair brush, Esc frees it). off: left-drag sculpts at the pointer, right-drag looks">Mouse-look {lockLook ? 'on' : 'off'}</button>}
+          </div>
+          <details className="mt-1" data-testid="key-hints"><summary className="text-[11px] text-white/45 cursor-pointer select-none">Keys</summary><div className="text-[11px] font-mono text-white/45 mt-1">{keyHint}</div></details>
+        </div>
         {green ? <div className="text-xs text-white/55" data-testid="green-map-note"><div className="text-[10px] uppercase tracking-[0.18em] text-white/40 mb-1">Map</div>Home Green: the square round the gate every keeper lands on, {GREEN_SIZE} m. Scenery only (Fly, then P): Publish = every keeper's Green. Nothing can stand on the gate, the Chordstone, a lamp or a landing spot.</div>
         : dash ? <div className="text-xs text-white/55" data-testid="dash-map-note"><div className="text-[10px] uppercase tracking-[0.18em] text-white/40 mb-1">Map</div>Dash course: the tent floor, {DASH_SIZE} m square. Sculpt it with any brush, mark the course with the Spray can, test it with Play, Publish = the race.</div>
         : glade ? <div className="text-xs text-white/55"><div className="text-[10px] uppercase tracking-[0.18em] text-white/40 mb-1">Map</div>Moonwell Glade: Greg's garden, the three friends' gardens, the Green and the paths. Off the islands is void (you sculpt the land the Glade has).</div> : <div>
@@ -927,10 +949,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
         </div>}
 
         <div>
-          <div className="text-[10px] uppercase tracking-[0.18em] text-white/40 mb-1">Brush</div>
-          <div className="flex flex-wrap gap-1">
-            {TOOLS.filter(b => b !== 'spray' || dash).map((b, i) => <button key={b} className={`${btn} ${brush === b ? on : off} disabled:opacity-35`} disabled={green || ((b === 'void' || b === 'nodes' || b === 'settle') && (solo || nyx))} onClick={() => setBrush(b)} data-testid={`brush-${b}`}>{i + 1} {TOOL_KEY[b]}</button>)}
-          </div>
+          <div className={label}>Brush: {TOOL_KEY[brush]}</div>
           {(solo || nyx) && <div className="text-[11px] text-white/40 mt-1" data-testid="void-note">Void brush: {glade ? 'the Glade' : dash ? 'the Dash floor' : 'the Nyx continent'} has no cloud voids; it works on the Wilds.</div>}
           {brush === 'spray' && dash && <SprayPanel api={dashCourse} shape={dashShape} btn={btn} on={on} off={off} />}
           {brush === 'void' && !solo && !nyx && <div className="flex flex-col gap-1 mt-2" data-testid="void-panel">
@@ -1012,17 +1031,25 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
             Publish to players
           </button>
           <div className="text-[10px] uppercase tracking-[0.18em] text-white/40 pt-1">History</div>
-          <div className="max-h-56 overflow-y-auto space-y-1" data-testid="history">
+          <div className="max-h-72 overflow-y-auto space-y-1.5" data-testid="history">
             {!snapB?.index.versions.length && <div className="text-xs text-white/35">nothing published yet</div>}
-            {[...(snapB?.index.versions ?? [])].reverse().filter(v => !isCheck(v.note)).map(v => (
-              <div key={v.v} className="flex items-center gap-2 text-xs font-mono">
-                <span className={`tabular-nums ${v.v === snapB?.index.live ? 'text-emerald-300' : 'text-white/60'}`}>v{v.v}</span>
-                <span className="flex-1 truncate text-white/70" title={`${v.note} · ${v.size.verts} vertices, ${v.size.water} water cells`}>{v.note}</span>
-                <span className="text-white/35 tabular-nums">{new Date(v.at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
-                {v.v === snapB?.index.live ? <span className="text-emerald-300/80 text-[10px] uppercase">live</span>
-                  : <button className={`${btn} ${off} !px-1.5 !py-0.5`} disabled={busy} onClick={() => rollback(v.v)}>Roll back</button>}
+            {histView.rows.map(v => (
+              <div key={v.v} className="text-xs font-mono" data-testid={`history-v${v.v}`}>
+                <div className="flex items-center gap-2">
+                  <span className={`tabular-nums ${v.v === snapB?.index.live ? 'text-emerald-300' : 'text-white/60'}`}>v{v.v}</span>
+                  <span className="flex-1 text-white/35 tabular-nums text-[10px]">{new Date(v.at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
+                  {v.v === snapB?.index.live ? <span className="text-emerald-300/80 text-[10px] uppercase">live</span>
+                    : confirmV !== v.v && <button className={`${btn} ${off} !px-1.5 !py-0.5`} disabled={busy} onClick={() => setConfirmV(v.v)} data-testid={`rollback-v${v.v}`}>Roll back</button>}
+                </div>
+                <div className="truncate text-white/70" title={`${v.note} · ${v.size.verts} vertices, ${v.size.water} water cells`}>{v.note}</div>
+                {confirmV === v.v && <div className="flex items-center gap-1 mt-1 rounded border border-amber-400/40 bg-amber-500/10 px-1.5 py-1" data-testid="rollback-ask">
+                  <span className="flex-1 text-[11px] text-amber-100">Put v{v.v} live again?</span>
+                  <button className={`${btn} ${on} !px-1.5 !py-0.5`} disabled={busy} onClick={() => { setConfirmV(null); rollback(v.v) }} data-testid="rollback-confirm">Roll back</button>
+                  <button className={`${btn} ${off} !px-1.5 !py-0.5`} onClick={() => setConfirmV(null)} data-testid="rollback-cancel">Cancel</button>
+                </div>}
               </div>
             ))}
+            {(histView.hidden > 0 || histAll) && <button className={`${btn} ${off} w-full`} onClick={() => setHistAll(a => !a)} data-testid="history-all">{histAll ? `Show the last ${HISTORY_SHORT}` : `Show all (${published.length})`}</button>}
             {!!snapB?.index.versions.filter(v => isCheck(v.note)).length && <div className="text-[10px] text-white/30">+ {snapB.index.versions.filter(v => isCheck(v.note)).length} check runs hidden</div>}
           </div>
         </div>
@@ -1032,6 +1059,13 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
           {hover && Number.isFinite(hover.h) && <div>({hover.x}, {hover.z}) · ground {hover.h.toFixed(1)} m{B && hover.h < B.meta.waterY ? ' · under the sea' : ''}</div>}
           <div className="text-white/35 pt-1">Hold to paint. Brushes cross onto the neighbouring tiles so seams meet. You are editing the DRAFT: players see nothing until Publish (live on the next {LOAD_NAME[map]} load, no build).</div>
         </div>
+        {/* M83: the whole map, the open tile lit, click to open (Alex 11-23) */}
+        {(solo ? ready : tiles.length > 0) && <BuilderOverview tiles={ovTiles} tile={tile} onPick={n => n !== tile && setTile(n)} source={ovSource}
+          edits={n => edits.current[n]} waterY={glade ? GLADE_WATER_Y : dash ? DASH_WATER_Y : green ? GREEN_WATER_Y : nyx ? NYX_WATER_Y : 0} rev={rev + rawN} tint={showEdits} sand={dash}
+          overlay={showOv ? { data: ovAll, c0: glade ? GLADE_TILE_CENTER : dash ? DASH_TILE_CENTER : green ? GREEN_TILE_CENTER : { x: 0, z: 0 }, tileM: glade ? GLADE_SIZE : dash ? DASH_SIZE : green ? GREEN_SIZE : nyx ? NYX_TILE_M : TILE_M } : undefined}
+          px={solo ? 128 : 32} maxW={248} note={!solo && !nyx && rawN < tiles.length ? `loading tiles ${rawN}/${tiles.length}…` : undefined} />}
+        {dash && ready && <DashPlayPanel course={dashCourse.course} shape={dashShape} ground={heightAt} rev={rev} props={propList}
+          pools={{ ground: edits.current[DASH_LAYER_TILE] ?? null, water: (edits.current[wkey(DASH_LAYER_TILE)] as WaterMap | undefined) ?? null }} />}
       </div>
       {selZone && zones.some(z => z.id === selZone) && <ZonePopup zone={zones.find(z => z.id === selZone)!} map={map} net={zoneNet} onNeedNet={() => { if (!zoneNet) loadNetwork().then(n => setZoneNet(n)).catch(() => { /* the Glade's folk still listed */ }) }}
         onTag={t => tagZone(selZone, t)} onDelete={() => deleteZone(selZone)} onClose={() => setSelZone(null)} onBuild={() => { setBuildZone(selZone); setSelZone(null) }} />}

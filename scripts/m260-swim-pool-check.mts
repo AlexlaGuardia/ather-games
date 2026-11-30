@@ -41,7 +41,7 @@ try {
     if (r.url().includes('/shimmer/save-builder') && !r.headers()['x-m247-real']) { r.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...snapOf(), ok: true }) }); return }
     r.continue()
   })
-  await o.goto(`${url}/shimmer/dev?mode=terrain&map=dash`, { waitUntil: 'load', timeout: 240000 })
+  await o.goto(`${url}/shimmer/dev?view=2d&mode=terrain&map=dash`, { waitUntil: 'load', timeout: 240000 })
   await o.waitForFunction('window.__terrain?.ready === true && window.__terrain.map === "dash"', { timeout: 120000, polling: 300 })
   await sleep(1500)
   ok(!!(await o.$('[data-testid="dash-play"]')), `0. the builder opens map 'dash' on the scratch copy of ${FIX} (swim marks: ${layer.course.marks.filter((m: any) => m.kind === 'swim').length})`)

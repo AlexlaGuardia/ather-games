@@ -36,7 +36,7 @@ async function openEditor(): Promise<Page> {
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   p.on('dialog', d => d.accept())
   await p.evaluateOnNewDocument('window.__name = (f) => f')
-  const r = await p.goto(`${url}/shimmer/dev?mode=creative&map=glade`, { waitUntil: 'load', timeout: 240000 })
+  const r = await p.goto(`${url}/shimmer/dev?view=2d&mode=creative&map=glade`, { waitUntil: 'load', timeout: 240000 })
   ok(r?.status() === 200, `?mode=creative answers ${r?.status()}`)
   await p.waitForFunction('window.__terrain?.ready === true && window.__terrain?.map === "glade"', { timeout: 240000, polling: 500 })
   return p

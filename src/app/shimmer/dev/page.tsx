@@ -197,6 +197,9 @@ function EditorHub() {
   // Render active editor via component map
   const isIndex = mode === 'index'
   const entry = isIndex ? null : EDITOR_MAP[mode as Exclude<EditorMode, 'index'>]
+  // M324 (audit C3): Creative mode is a full-window workspace: no page header / tabs, and no Inspector while it is empty
+  // (the World Builder never fills it: it was 290 px of 'No details available' beside a 395 px view)
+  const wide = mode === 'terrain'
   const isPersistentActive = !isIndex && PERSISTENT_MODES.includes(mode as Exclude<EditorMode, 'index'>)
 
   /** The editor roster the index lists — derived from TAB_GROUPS, never a second copy of it. */
@@ -205,11 +208,11 @@ function EditorHub() {
   return (
     <InspectorContext.Provider value={inspectorContextValue}>
       <div className="min-h-screen bg-[#0a0a1a] text-white flex">
-        <div className="flex-1 min-w-0 p-6">
-          <div className={'max-w-[1100px] mx-auto'}>
+        <div className={`flex-1 min-w-0 ${wide ? '' : 'p-6'}`}>
+          <div className={wide ? '' : 'max-w-[1100px] mx-auto'}>
 
-            {/* Header bar */}
-            <div className="flex items-center gap-4 mb-5">
+            {/* Header bar (M324: not in Creative mode, its own panel carries the way back) */}
+            {!wide && <div className="flex items-center gap-4 mb-5">
               <button
                 onClick={() => switchMode('index')}
                 className="font-display text-lg text-gold tracking-wide hover:text-gold/70 transition-colors"
@@ -233,10 +236,10 @@ function EditorHub() {
                   Ctrl K
                 </kbd>
               </button>
-            </div>
+            </div>}
 
             {/* Two-level nav — group selectors. Hidden on the index, which is not an editor. */}
-            {!isIndex && <div className="flex items-center gap-1 mb-2">
+            {!isIndex && !wide && <div className="flex items-center gap-1 mb-2">
               {TAB_GROUPS.map((group, gi) => (
                 <button
                   key={group.label}
@@ -254,7 +257,7 @@ function EditorHub() {
             </div>}
 
             {/* Two-level nav — sub-tabs for active group */}
-            {!isIndex && <div className="flex items-center gap-1 mb-6 border-b border-white/10 pb-3">
+            {!isIndex && !wide && <div className="flex items-center gap-1 mb-6 border-b border-white/10 pb-3">
               {activeGroup.tabs.map(tab => (
                 <button
                   key={tab.id}
@@ -316,7 +319,7 @@ function EditorHub() {
             the front door it was a third of the viewport rendering the words "No details
             available". A panel that is structurally empty is not a small cost on the one page
             whose job is showing you everything. */}
-        {!isIndex && (
+        {!isIndex && !(wide && !inspectorContent) && (
           <InspectorSidebar title={inspectorTitle}>
             {inspectorContent}
           </InspectorSidebar>

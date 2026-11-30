@@ -1,7 +1,7 @@
 // ── WORLD BUILDER: THE POI + ROADS OVERLAY (BETA M105, world lane, 11-23; Alex: "a toggle to see an overlay of where all the POIs
 // and roads will be so i can toggle it on and see if it matches up and then untoggle to clear the clutter") ─────────────────────
 // READ-ONLY: no stroke, no Save, no Publish (the drafts and live layers are compared before / after and must not move).
-//   For each map (Wilds, Glade, Nyx continent), owner opens /shimmer/dev?mode=builder&map=<m>, opens the tile holding a spot-check
+//   For each map (Wilds, Glade, Nyx continent), owner opens /shimmer/dev?view=2d&mode=builder&map=<m>, opens the tile holding a spot-check
 //   POI, then:
 //     1. overlay OFF at start: no overlay in the tile view or the overview
 //     2. the O key turns it on: the tile view draws markers + road lines; the spot-check POI's marker sits on screen where the
@@ -73,7 +73,7 @@ try {
       const p = await owner.newPage(); await p.setViewport({ width: 1400, height: 1100 })
       p.on('pageerror', e => errs.push(`${m}: ` + String(e).slice(0, 200)))
       await p.evaluateOnNewDocument('window.__name = (f) => f')
-      const r = await p.goto(`${url}/shimmer/dev?mode=builder&map=${m}`, { waitUntil: 'load', timeout: 240000 })
+      const r = await p.goto(`${url}/shimmer/dev?view=2d&mode=builder&map=${m}`, { waitUntil: 'load', timeout: 240000 })
       await p.waitForFunction(`window.__terrain?.ready === true && window.__terrain?.map === "${m}" && !!window.__overview`, { timeout: 240000, polling: 500 })
       const tile = sp.tile([])
       if (m !== 'glade') {
