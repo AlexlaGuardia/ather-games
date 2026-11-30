@@ -86,10 +86,13 @@ export const FILLER: Readonly<Record<string, Omit<SceneryKind, 'k' | 'model'>>> 
 // ── BETA M272 s2: THE GARDEN DECOR TREES (decor-trees.ts builds them; Alex-locked art, canon glossary names). Each is EXCLUSIVE to one
 //    garden map and offered only in that map's Scenery kit; Alex places them by hand (nothing auto-places a decor tree). Trunks block.
 //    'green' = the home Green: its own Creative map since M272 s1b (world/green-builder.ts), so Pearlwood is offered there.
-export type GardenMap = 'green' | 'glade'
+//    'sadlands' / 'sunshore' = garden maps that do not exist yet (canon glossary: Prismspine, the Sunshore, Tidepalm): their trees are
+//    modelled now and offered in no kit (no SceneryMap is either) until the map is built and added to SCENERY_MAPS.
+export type GardenMap = 'green' | 'glade' | 'sadlands' | 'sunshore'
 export const DECOR_TREES: Readonly<Record<string, { label: string; map: GardenMap; w: number; d: number; h: number; box: { w: number; d: number; h: number } }>> = {
   pearlwood: { label: 'Pearlwood', map: 'green', w: 3.87, d: 1.85, h: 4.45, box: { w: 0.55, d: 0.55, h: 1.6 } },
   mirebough: { label: 'Mirebough', map: 'glade', w: 7.88, d: 7.83, h: 7.49, box: { w: 1.5, d: 1.5, h: 3.2 } },
+  prismspine: { label: 'Prismspine', map: 'sadlands', w: 2.62, d: 1.44, h: 4.55, box: { w: 0.7, d: 0.7, h: 3.2 } },
 }
 
 /** s1c-3: what blocks in a room (the plot's floor and furniture, workshop.tsx RoomMesh): its bench, or Cooking's hearth under its spit */

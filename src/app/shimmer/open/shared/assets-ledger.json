@@ -804,10 +804,10 @@
   "id": "prismspine",
   "area": "world",
   "name": "Prismspine",
-  "status": "needed",
+  "status": "review",
   "first30": false,
-  "row": null,
-  "note": "Model missing."
+  "row": "M272",
+  "note": "Model built (code, 721 tris, decor tree); placement waits on the Sadlands garden map."
  },
  {
   "id": "tidepalm",

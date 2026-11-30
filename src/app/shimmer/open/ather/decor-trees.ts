@@ -110,7 +110,66 @@ function mirebough(): G {
   return join([...trunk, ...arms, ...feet, ...crown, ...strands])
 }
 
-const MAKE: Readonly<Record<string, () => G>> = { pearlwood, mirebough }
+/** a tube through the points, one ring per point (radius rad[i], cross-section squashed by w x t), rings carried along the path with no
+ *  twist; closed by a fan to `tip` when given. Faces come out side by side (2 per side per segment, then the fan), so a painter can read
+ *  which side and which segment a face is from its index. Open at the foot: the ground or a trunk covers it. */
+function tube(pts: V[], rad: number[], sides: number, tip?: V, w = 1, t = 1, pinch = 1): G {
+  const P = pts.map(p => new THREE.Vector3(...p)), T = P.map((p, i) => P[Math.min(i + 1, P.length - 1)].clone().sub(P[Math.max(i - 1, 0)]).normalize())
+  let N = new THREE.Vector3().crossVectors(UP, T[0]); if (N.lengthSq() < 1e-6) N.set(1, 0, 0); N.normalize()
+  const pos: number[] = [], idx: number[] = []
+  P.forEach((p, i) => {
+    N = N.clone().sub(T[i].clone().multiplyScalar(N.dot(T[i]))).normalize(); const B = new THREE.Vector3().crossVectors(N, T[i])
+    for (let k = 0; k < sides; k++) { const a = k / sides * Math.PI * 2, m = rad[i] * (k % 2 ? pinch : 1)
+      pos.push(...p.clone().addScaledVector(N, Math.cos(a) * m * w).addScaledVector(B, Math.sin(a) * m * t).toArray()) }
+  })
+  for (let i = 0; i < P.length - 1; i++) for (let k = 0; k < sides; k++) { const a = i * sides + k, b = i * sides + (k + 1) % sides
+    idx.push(a, a + sides, b, b, a + sides, b + sides) }
+  if (tip) { const c = pos.length / 3, l = (P.length - 1) * sides; pos.push(...tip); for (let k = 0; k < sides; k++) idx.push(l + k, c, l + (k + 1) % sides) }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); return g
+}
+/** a colour ramp: t 0..1 through the stops, evenly spaced */
+function ramp(stops: string[], t: number): THREE.Color {
+  const s = Math.max(0, Math.min(1, t)) * (stops.length - 1), i = Math.min(stops.length - 2, Math.floor(s)); return col(stops[i]).lerp(col(stops[i + 1]), s - i)
+}
+
+// ── PRISMSPINE (the Sadlands garden): a cactus-like tree, a tall ribbed column with six arms that leave it, bend and stand up beside it.
+//    Rainbow: every column and arm runs its own band of colours from foot to crown (teal, green, gold, orange, pink, violet, blue), ribs
+//    shown light and dark, a tuft of orange spines on every crown. Many hues in one tree (a Tensacia is one jade-green).
+//    Colour stops run crown -> foot, as the art reads them.
+const PS_ARMS: { x: number; z: number; join: number; top: number; r: number; hues: string[] }[] = [
+  { x: -0.6, z: -0.12, join: 2.15, top: 3.55, r: 0.26, hues: ['#9a62d6', '#5f8fe0', '#4cc4bd', '#e8d64a'] },
+  { x: -1.02, z: 0.08, join: 1.6, top: 2.85, r: 0.29, hues: ['#3d8fe6', '#4cc4bd', '#f0d24a', '#f08a3a'] },
+  { x: -0.36, z: 0.5, join: 1.05, top: 1.9, r: 0.25, hues: ['#f39a3c', '#f07a5a', '#e2559a'] },
+  { x: 0.32, z: 0.46, join: 1.0, top: 2.05, r: 0.25, hues: ['#3d8fe6', '#56c6b6', '#d6e05a'] },
+  { x: 0.68, z: -0.06, join: 2.25, top: 3.7, r: 0.27, hues: ['#e85aa8', '#f2a04a', '#f0d24a', '#4cc4a0'] },
+  { x: 1.02, z: 0.05, join: 1.45, top: 2.35, r: 0.27, hues: ['#3d8fe6', '#56c6b6', '#f0d24a', '#f39a3c'] },
+]
+const PS_TRUNK = { r: 0.33, top: 4.4, hues: ['#e85aa8', '#f2a04a', '#9fd6a0', '#4cc4b4', '#3fa0c8', '#3a7fc4'] }
+function prismspine(): G {
+  const r = rng(19752), parts: G[] = []
+  // a column painted by height along its own span, ribs (alternate sides) light/dark, lit from the scene's side
+  const paintCol = (g: G, y0: number, y1: number, hues: string[], sides: number) => paint(g, (c, n, k) => {
+    const rib = Math.floor(k / 2) % sides % 2 ? 0.9 : 1.06, lit = 0.92 + Math.max(0, n.dot(LIGHT)) * 0.2
+    return ramp(hues, (y1 - c.y) / (y1 - y0)).multiplyScalar(rib * lit * (0.96 + r() * 0.08))
+  })
+  const spines = (at: V, rr: number) => { for (let k = 0; k < 3; k++) { const a = k / 3 * Math.PI * 2 + r() * 0.8
+    parts.push(tone(new THREE.ConeGeometry(0.035, 0.22, 3, 1, true).rotateZ(-0.55).rotateY(a).translate(at[0] + Math.cos(a) * rr * 0.3, at[1] + 0.06, at[2] - Math.sin(a) * rr * 0.3), '#f08a2a', r, 0.2)) } }
+  // the column: wide at the foot, a rounded crown
+  const tr = PS_TRUNK.r, ty = PS_TRUNK.top
+  parts.push(paintCol(tube([[0, -0.15, 0], [0, 0.75, 0], [0, 1.6, 0], [0, 2.45, 0], [0, 3.25, 0], [0, ty - tr * 0.75, 0], [0, ty - tr * 0.18, 0]], [tr * 1.12, tr * 1.02, tr, tr * 0.98, tr * 0.97, tr * 0.95, tr * 0.62], 10, [0, ty, 0], 1, 1, 0.88), -0.15, ty, PS_TRUNK.hues, 10))
+  spines([0, ty, 0], tr)
+  // the arms: out from the column a little below where they bend up, then straight up to a rounded crown
+  for (const A of PS_ARMS) {
+    const ar = A.r, d = Math.hypot(A.x, A.z), ux = A.x / d, uz = A.z / d, o = (s: number, y: number): V => [ux * s, y, uz * s]
+    const up = (f: number): V => [A.x, A.join + ar * 0.9 + (A.top - ar * 1.7 - A.join) * f, A.z]
+    const pts: V[] = [o(tr * 0.35, A.join - 0.05), o(d - ar * 0.9, A.join - 0.08), up(0), up(0.5), up(1), [A.x, A.top - ar * 0.2, A.z]]
+    parts.push(paintCol(tube(pts, [ar * 0.9, ar, ar, ar, ar * 0.98, ar * 0.62], 8, [A.x, A.top, A.z], 1, 1, 0.9), A.join - ar, A.top, A.hues, 8))
+    spines([A.x, A.top, A.z], ar)
+  }
+  return join(parts)
+}
+
+const MAKE: Readonly<Record<string, () => G>> = { pearlwood, mirebough, prismspine }
 export const DECOR_TREE_IDS = Object.keys(MAKE)
 const made = new Map<string, G>()
 /** one geometry per tree, built once and shared (never dispose it from a view) */
