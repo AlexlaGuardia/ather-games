@@ -54,7 +54,7 @@ const swState = (p: Page) => p.evaluate(async () => {
   const sizes: Record<string, number> = {}
   for (const k of keys) sizes[k] = (await (await caches.open(k)).keys()).length
   const build = await (await fetch('/api/build-id', { cache: 'no-store' })).text()
-  return { active: reg?.active?.state ?? null, controlled: !!navigator.serviceWorker.controller, keys, sizes, build: build.trim() }
+  return { active: reg?.active?.state ?? null, installing: reg?.installing?.state ?? null, waiting: reg?.waiting?.state ?? null, scriptURL: reg?.active?.scriptURL ?? null, controlled: !!navigator.serviceWorker.controller, keys, sizes, build: build.trim() }
 })
 
 try {
@@ -99,6 +99,7 @@ try {
   }
   const first = await wilds('1')
   const mid = await swState(p)
+  console.log(`  SW after load 1: active ${mid.active} installing ${mid.installing} waiting ${mid.waiting} ${mid.scriptURL}`)
   console.log(`  AFTER LOAD 1: controlled ${mid.controlled} · caches ${JSON.stringify(mid.sizes)}`)
   ok(mid.controlled, 'the worker controls the page')
   ok(mid.keys.length === 1 && mid.keys[0] === `ather-assets-${mid.build}`, `exactly one asset cache, named for the server build ${mid.build} (${mid.keys.join(', ')})`)
