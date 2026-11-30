@@ -2,15 +2,15 @@
 // Twins with a 2-rune sigil cut on them (the shop + buy is m152-twins-live-check / gunshop-check). The Character tab puts them in the
 // SECONDARY slot; R draws them: TWO guns in first person (both muzzles on screen), the cut word read as rune 1 in the LEFT gun and rune 2
 // in the RIGHT; aiming (right mouse / the aim toggle) is a NEW POSE (the pair's aim step eases in, both guns move from the hip pose,
-// the cone tightens); held, rounds go LEFT first, alternate, 4 then the reload, back full. 0 page errors. Desktop 1280x760 + phone 390x844.
-//   npx tsx scripts/m152s2-twins-check.mts [--url https://ather.games] [--out docs/looks/m152s2-2026-11-29] [--phone|--desk]
+// the cone tightens); held, rounds go LEFT first, alternate, 4 then the reload, back full. 0 page errors. Desktop 1280x760 only (Alex 11-30, M305: desktop only).
+//   npx tsx scripts/m152s2-twins-check.mts [--url https://ather.games] [--out docs/looks/m152s2-2026-11-29]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
 import { RUNES } from '../src/app/shimmer/open/shared/sigil'
 import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m152s2-2026-11-29')
-const legs = process.argv.includes('--phone') ? [true] : process.argv.includes('--desk') ? [false] : [false, true]
+const legs = [false]   // Alex 11-30 (M305): the game is DESKTOP ONLY; 1280 is the matrix (the phone leg retired)
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
