@@ -17,7 +17,7 @@ import puppeteer, { type Page } from 'puppeteer-core'
 import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), KEY = process.env.OWNER_KEY
-const MODE = process.argv.includes('--hop') ? 'hop' : process.argv.includes('--save') ? 'save' : process.argv.includes('--remove') ? 'remove' : process.argv.includes('--gone') ? 'gone' : 'verify'
+let MODE = process.argv.includes('--hop') ? 'hop' : process.argv.includes('--save') ? 'save' : process.argv.includes('--remove') ? 'remove' : process.argv.includes('--gone') ? 'gone' : 'verify'
 if (!KEY) { console.error('no OWNER_KEY'); process.exit(2) }
 const SP = 'spirit:vulnyx-rigged', MM = 'manamal:drifthorn-rigged', BONE = 'b_tail1', R = 0.4
 const KEYS = [`${SP}/idle`, `${MM}/idle`]
@@ -72,6 +72,17 @@ try {
     ok(others.every(k => JSON.stringify(after.clips[k]) === JSON.stringify(cur.clips[k])), `every other clip untouched (${others.length})`)
     await ctx.close()
   } else {
+    // the verify leg needs the TEMP test keys IN THE BUILD (--save + build; c37d76fa removed them after the 11-29 prod PASS). The served
+    // file (the save route's GET) says whether they are there: without them the verify asserts cannot apply, so the right check is --gone
+    // (11-30 sweep: a bare run read 0.000 rad and was filed as "a saved clip does not play"; it was this missing precondition).
+    if (MODE === 'verify') {
+      const { ctx, p } = await page()
+      const cur = await p.evaluate(() => fetch('/shimmer/save-anim', { cache: 'no-store' }).then(r => r.json())) as { clips: Record<string, unknown> }
+      await ctx.close()
+      const have = KEYS.filter(k => cur.clips?.[k])
+      if (have.length === 0) { console.log(`NOTE the test keys are not saved (${KEYS.join(', ')}): verify cannot apply; running --gone. To prove the play path: --save, build, verify, --remove, build`); MODE = 'gone' }
+      else if (have.length < KEYS.length) { ok(false, `only ${have.join(', ')} saved: run --save for the rest first`); throw new Error('partial test keys') }
+    }
     const STUB = () => { const f = window.fetch.bind(window); window.fetch = (u, i) => ((i?.method ?? 'GET').toUpperCase() !== 'GET') ? Promise.resolve(new Response('{}', { status: 200 })) : f(u, i); navigator.sendBeacon = () => true }
     // the gallery stage shows ONE model at a time (M277): the spirit page, then the Mana'mal page
     async function stage(q: string, ready: string, rig: string, clipSel: string, label: string) {

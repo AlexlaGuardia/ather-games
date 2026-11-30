@@ -74,7 +74,7 @@ try {
   ok(await poll(async () => (await champ(h))?.node === K.id && !(await champ(h))!.remote, 90000), `1. H's champion is up (${JSON.stringify(await champ(h))})`)
   ok(await poll(async () => { const c = await champ(n); return c?.node === K.id && c.remote }, 30000), `1. N is shown H's, runs none (${JSON.stringify(await champ(n))})`)
   // hold N low (regen climbs) until a blow lands; keep N beside it (the champion leashes, N stands)
-  let zeroAt = 0, min = 99
+  let zeroAt = 0, min = 99, it = 0
   const t0 = Date.now()
   while (Date.now() - t0 < 150000) {
     const z = await ev(n, '__ather', 'zone')
@@ -83,6 +83,8 @@ try {
     if (k.hp <= 0) { if (!zeroAt) zeroAt = Date.now(); if (Date.now() - zeroAt > 20000) break }
     else { await n.evaluate(() => { const k = (window as any).__ather.combat().keeper; if (k.hp > 3) k.hp = 3 })
       const c = await champ(h); if (c) await n.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z), c.x - 2.5, c.z + 1) }
+    if (++it % 12 === 1) console.log('   diag', JSON.stringify(await h.evaluate((idn: string) => { const c = (window as any).__ather.combat(), ch = c?.champ, o = (c?.others ?? []).find((q: any) => q.id === idn)
+      return { st: ch?.state, ch: ch && [ch.x, ch.y, ch.z].map((v: number) => +v.toFixed(1)), others: c?.others?.length ?? -1, nAt: o && [o.x, o.y, o.z].map((v: number) => +v.toFixed(1)) } }, IDN)), 'N', JSON.stringify(await n.evaluate(() => { const s = (window as any).__ather.state?.(); return s && [s.px, s.pz].map((v: number) => +v.toFixed(1)) })))
     await sleep(700)
   }
   const zn = await ev(n, '__ather', 'zone')
