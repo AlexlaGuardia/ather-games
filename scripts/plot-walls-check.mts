@@ -139,7 +139,9 @@ try {
   await drag(s1b.walls); await shot('walls-2b-erased')
   console.log('  probe after:', JSON.stringify(await p.evaluate(() => ({ tool: (window as any).__build.tool?.(), view: (window as any).__build.view() }))))
   const s2 = await read()
-  ok(s2.walls.length === 0 && s2.planks === 40, `2. erase takes it down, every plank back (${s2.walls.length} walls, ${s2.planks} planks)`)
+  // M144 (stale here until now): a demolished wall goes into the Catalog's STORE (plan uses it first; Break down = the old refund), not the bag
+  const stN = await p.evaluate(() => { const st = (JSON.parse(localStorage.getItem('open.works.v1') ?? '{}').stored ?? {}) as Record<string, { n: number }>; return Object.entries(st).filter(([k]) => /wall/i.test(k)).reduce((t, [, e]) => t + (e.n || 0), 0) })
+  ok(s2.walls.length === 0 && stN === s1b.walls.length, `2. erase takes it down, every piece into the Catalog's store (${s2.walls.length} walls, ${stN} stored of ${s1b.walls.length})`)
   await pickCard(p, 'walls:goldwood'); await sleep(400); await drag(s1b.walls)
   const s3a = await read(); ok(s3a.walls.length >= 3 && s3a.draft === s3a.walls.length, `   drawn again as a draft (${s3a.walls.length})`)
   ok(await tap('[data-act="build-plan"] button') && await poll(async () => (await read()).draft === 0), '   built again')
