@@ -78,14 +78,14 @@ try {
   console.log('  spots', JSON.stringify(sp))
   const views: [string, Pt, number][] = [['greg', greg, Math.PI], ['springs', sp.springs, Math.PI], ['edge', sp.edge, -Math.PI / 2], ['dawnwood', { x: 130, z: 1400 }, Math.PI]]
   const onR: Record<string, { calls: number; tris: number; fps: number; blades: number }> = {}
-  for (const [v, pt, yaw] of views) { if (!pt) { console.log(`  (no ${v} spot)`); continue } await go(on, pt.x, pt.z, yaw); onR[v] = await read(on, v, 'on') }
+  for (const [v, pt, yaw] of views) { if (!pt) { console.log(`  (no ${v} spot)`); continue } try { await go(on, pt.x, pt.z, yaw); onR[v] = await read(on, v, 'on') } catch (e) { ok(false, `${v}: ${String(e).slice(0, 160)}`) } }
   ok(Object.values(onR).some(r => r.blades > 2000), `the ${who} sees blades in the Wilds (${Object.entries(onR).map(([k, r]) => `${k} ${r.blades}`).join(', ')})`)
   if (hasGauge) for (const [v, r] of Object.entries(onR)) ok(r.tris < 400000, `${v}: tris under the 400k Wilds budget with grass (${r.tris})`)
   // mask asserts: stand at each spot, the blades laid round the keeper read against the world
   const audits: Record<string, any> = {}
   for (const k of ['pond', 'water', 'road', 'scald'] as const) {
     const pt = sp[k]; if (!pt) { console.log(`  (no ${k} spot near: skipped)`); continue }
-    await go(on, pt.x, pt.z, 0, -0.5)
+    try { await go(on, pt.x, pt.z, 0, -0.5) } catch (e) { ok(false, `${k}: ${String(e).slice(0, 160)}`); continue }
     const a = await on.evaluate(() => (window as any).__grass.audit())
     const nearSpot = await on.evaluate((x: number, z: number) => (window as any).__grass.near(x, z, 1.2), pt.x, pt.z)
     audits[k] = { ...a, nearSpot, at: pt }
@@ -101,7 +101,7 @@ try {
   const off = await open('&grass=off')
   await sleep(6000)
   ok(await off.evaluate(() => !(window as any).__grass), '?grass=off: no blade grass mounted')
-  for (const [v, pt, yaw] of views) { if (!pt) continue; await go(off, pt.x, pt.z, yaw); const r = await read(off, v, 'off'); if (onR[v]) console.log(`  DELTA ${v} ${VW}: +${onR[v].calls - r.calls} calls · +${onR[v].tris - r.tris} tris · fps ${r.fps.toFixed(1)} -> ${onR[v].fps.toFixed(1)}`) }
+  for (const [v, pt, yaw] of views) { if (!pt) continue; try { await go(off, pt.x, pt.z, yaw) } catch (e) { ok(false, `off ${v}: ${String(e).slice(0, 160)}`); continue } const r = await read(off, v, 'off'); if (onR[v]) console.log(`  DELTA ${v} ${VW}: +${onR[v].calls - r.calls} calls · +${onR[v].tris - r.tris} tris · fps ${r.fps.toFixed(1)} -> ${onR[v].fps.toFixed(1)}`) }
   await off.close()
   // ── leg 3: unpinned (the default every player gets): what the step-down did after 20 s at Greg's waymark ──
   const dflt = await open('')
