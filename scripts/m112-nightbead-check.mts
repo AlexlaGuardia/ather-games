@@ -89,7 +89,16 @@ try {
         if (d > 2.2 || d < 1.2) { const ux = (sx - f.x) / (d || 1), uz = (sz - f.z) / (d || 1); await A('tp', f.x + ux * 1.7, f.z + uz * 1.7, 0); await sleep(1500) }
         await aimAt(p, f.x, f.z, 0.1, 2)
         if (await poll(async () => (await A('near') as any)?.kind === 'forage', 6000)) {
-          const pr = await p.evaluate(() => [...document.querySelectorAll('[data-prompt-line]')].map(e => e.textContent ?? '').join(' | '))
+          // the HUD prompt is set on a 0.12 s game tick + a React commit, so on a slow Wilds frame it lags `near` by a beat:
+          // read it like J5's aimHer does (a few 200 ms reads while she is still on the vine), not one read at the instant near flips
+          let pr = ''
+          for (let j = 0; j < 15; j++) {
+            const r = await p.evaluate(() => ({ on: (window as any).__ather.near()?.kind === 'forage', pr: [...document.querySelectorAll('[data-prompt-line]')].map(e => e.textContent ?? '').join(' | ') }))
+            pr = r.pr
+            if (/E · pick Nightbead/.test(pr) || !r.on) break
+            await sleep(200)
+          }
+          if (!/E · pick Nightbead/.test(pr)) console.log('   W3 diag:', JSON.stringify(await p.evaluate(() => ({ near: (window as any).__ather.near(), hud: !!document.querySelector('[data-hud="prompt"]'), panel: !!document.querySelector('[role="dialog"]') }))).slice(0, 400))
           ok(/E · pick Nightbead/.test(pr), `W3 the prompt over the vine (${pr})`)
           await shot('w-0-vine'); await p.keyboard.press('e'); await sleep(1200); pressed = true
         }
