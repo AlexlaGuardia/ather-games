@@ -45,10 +45,12 @@ function pickNodeOf(kind: string, outcrop: boolean, skip = 0): Pick | null {
   return null
 }
 
-const count = (p: Page, id: string) => p.evaluate((id) => { try {
+// M287 (11-29): a ground drop LIVES 90 s, so an earlier case's pile (left on another tile by the travel) runs out mid-case and read as a
+// NEGATIVE delta (11-30: seep_s shards -3, crystal -1). Count only THIS seep's piles (drop id = <node>:<node id>:<cycle>:<k>, stacked ids kept).
+const count = (p: Page, id: string, node: string) => p.evaluate((id, node) => { try {
   const bag = (JSON.parse(localStorage.getItem('open.inv.v1') ?? 'null')?.slots ?? []).filter((s: any) => s?.id === id).reduce((a: number, s: any) => a + s.n, 0)
-  const ground = Object.keys(localStorage).filter(k => k.startsWith('open.loot.v1')).flatMap(k => { const v = JSON.parse(localStorage.getItem(k) ?? 'null'); return Array.isArray(v) ? v : v?.drops ?? [] }).filter((l: any) => l?.item === id).reduce((a: number, l: any) => a + l.n, 0)
-  return bag + ground } catch { return -1 } }, id)
+  const ground = Object.keys(localStorage).filter(k => k.startsWith('open.loot.v1')).flatMap(k => { const v = JSON.parse(localStorage.getItem(k) ?? 'null'); return Array.isArray(v) ? v : v?.drops ?? [] }).filter((l: any) => l?.item === id && [l.id, ...(l.ids ?? [])].some((d: string) => typeof d === 'string' && d.includes(`:${node}:`))).reduce((a: number, l: any) => a + l.n, 0)
+  return bag + ground } catch { return -1 } }, id, node)
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: '/usr/bin/chromium-browser', args: ARGS })
 const p = await (await br.createBrowserContext()).newPage()
 await p.setViewport({ width: 1280, height: 800 })
@@ -93,12 +95,12 @@ for (const [kind, nth, roll, wantA, wantP] of CASES) {
   const aimed = await goAim(P)
   ok(aimed?.id === P.id && aimed.kind === kind, `aimed at ${kind} #${nth} (${JSON.stringify(aimed)})`)
   await p.evaluate((u) => (window as any).__ather.seepRoll(u), roll)
-  const a0 = await count(p, 'ather_crystal'), p0 = await count(p, 'pure_mana_core'), s0 = await count(p, 'raw_mana_shard')
+  const a0 = await count(p, 'ather_crystal', P.id), p0 = await count(p, 'pure_mana_core', P.id), s0 = await count(p, 'raw_mana_shard', P.id)
   await p.evaluate(() => (window as any).__ather.mine())
   for (let i = 0; i < 6; i++) await frame()
   for (let i = 0; i < 150 && await p.evaluate(() => !!(window as any).__ather.chan?.()); i++) await frame()
   await sleep(1500)
-  const dA = (await count(p, 'ather_crystal')) - a0, dP = (await count(p, 'pure_mana_core')) - p0, dS = (await count(p, 'raw_mana_shard')) - s0
+  const dA = (await count(p, 'ather_crystal', P.id)) - a0, dP = (await count(p, 'pure_mana_core', P.id)) - p0, dS = (await count(p, 'raw_mana_shard', P.id)) - s0
   ok(dS >= 1, `${kind} #${nth} roll ${roll}: shards +${dS}`)
   ok(dA === wantA && dP === wantP, `${kind} #${nth} roll ${roll}: Ather Crystal +${dA} (want ${wantA}), Pure Mana Core +${dP} (want ${wantP})`)
 }
