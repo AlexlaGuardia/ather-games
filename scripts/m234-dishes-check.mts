@@ -84,7 +84,7 @@ try {
   await aimAt(p, b.x, b.z, 0.6); await p.keyboard.press('e'); await sleep(1200)
   const outOf = async () => { const r: Record<string, number> = {}; for (const s of ((await read('open.works.v1'))?.rooms?.[0]?.out ?? []) as ({ id: string; n: number } | null)[]) if (s) r[s.id] = (r[s.id] ?? 0) + s.n; return r }
   ok(!await p.evaluate(() => !!document.querySelector('[data-panel="bench"] [data-job="cook-water_meal"]')), 'C the Water meal job is gone (the grill took it)')
-  const JOBS: [string, string[]][] = [['grilled_rinn_spicy', ['shimmerscale', 'aqual_sauce', 'fiery_fuli_powder']], ['grilled_rinn_moonberry', ['moonberry']], ['grilled_rinn', []]]
+  const JOBS: [string, string[]][] = [['grilled_rinn_spicy', ['shimmerscale', 'aqual_sauce', 'fiery_fuli_powder', 'shard_salt']]   /* M312: every grill takes a Shard Salt */, ['grilled_rinn_moonberry', ['moonberry']], ['grilled_rinn', []]]
   for (const [d, ins] of JOBS) {
     ok(await p.evaluate(j => !!document.querySelector(`[data-panel="bench"] [data-job="${j}"]`), `grill-${d}`), `C the hearth lists Grill: ${d}`)
     await click(`[data-job-pick="grill-${d}"]`); await sleep(300)
