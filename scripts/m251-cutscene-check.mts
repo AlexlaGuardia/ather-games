@@ -109,10 +109,11 @@ try {
   ok(!(await cut()), 'Skip: the cutscene is gone')
   ok(await poll(async () => (await bubble()) === L('greg.b1.wilds.2'), 8000), `Skip: Greg's talk is back on his wilds.2 ("${await bubble()}")`)
   ok(await p.evaluate(() => !document.querySelector('[data-greg-map]')), 'Skip: no map left in his talk')
+  ok(await p.evaluate(() => !document.pointerLockElement), 'Skip: no stuck pointer lock (his talk is up, the mouse is free)')
   for (let k = 0; k < 6; k++) { const o = await opts(); if (o.includes(ANSWERS.bye)) { await pick(ANSWERS.bye); break } if (o.includes(ANSWERS.more)) await pick(ANSWERS.more); else break }
   await sleep(600)
   ok(!(await opts()).length && (await A('panel')) === null, 'his four Wilds lines + goodbye: the talk closes')
-  ok(await p.evaluate(() => !document.pointerLockElement), 'Skip: no stuck pointer lock')
+  // M305 desktop: closing a panel relocks the camera by design (menu-lock.ts, Alex 11-15), so a lock here is the game's rule, not a stuck one
   ok(Math.abs((await A('yaw') as number) - yaw0) < 0.02, 'Skip: camera as it was (yaw)')
   const t = JSON.parse(await store('open.tutorial.v1') ?? 'null')
   ok(t?.greg?.wilds === true, 'the Wilds are heard (the tutorial moves on as before)')
