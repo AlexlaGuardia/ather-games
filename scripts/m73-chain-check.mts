@@ -1,7 +1,7 @@
 // ── THE OPENING CHAIN, PLAYED (BETA M73 s1, play-M73, 11-23) ─────────────────────────────────────────────────────────────
 // In the real page, two fresh born keepers (separate browser contexts, phone 390x844):
 //   A. the note is in the bag; fall once (hook __ather.fall = the fight's 'down') -> while the pack lies, Morel says nothing;
-//      walk back onto the pack -> Morel's ping on the HUD WORD FOR WORD, once; RELOAD -> no second ping (state says pinged)
+//      walk back onto the pack (the re-entry now lands ON it) -> Morel's ping drawn on the HUD WORD FOR WORD, once; RELOAD -> no second ping (state says pinged)
 //   B. open the bag, read the note -> its text WORD FOR WORD, The Dig on, no ping owed; open the gate -> Morel's gate hint
 //      word for word, the Flip map button pulses; flip -> it stops, Rune Hold's door pulses; a fall + pack back -> no ping
 //   C. (s3) read the note, flip, Rune Hold's door -> the continent at Rune Hold; walk into Kael's yard above it -> the chain's
@@ -37,6 +37,10 @@ async function keeper(tag: string) {
   await p.setViewport({ width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(`${tag}: ${String(e).slice(0, 200)}`))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
+  // READ-ONLY HUD recorder from the page's first frame: every message line the HUD draws ([data-say]), in order. Since the
+  // re-entry lands the keeper on the pack (triage 11-30: arrival at the fall spot = the pack taken + Morel's ping DURING the
+  // load, both drawn word for word), the 4 s line can expire before the check's first read on a slow GL box; read what was drawn.
+  await p.evaluateOnNewDocument(() => { const g = window as any; g.__hudSeen = []; const go = () => new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) { const el = n as HTMLElement; for (const d of [el, ...(el.querySelectorAll?.('[data-say]') ?? [])]) if ((d as HTMLElement).dataset?.say) g.__hudSeen.push((d as HTMLElement).innerText ?? d.textContent ?? '') } }).observe(document.documentElement, { childList: true, subtree: true }); if (document.documentElement) go(); else document.addEventListener('DOMContentLoaded', go) })
   await p.evaluateOnNewDocument(() => { try { if (!localStorage.getItem('ather:shimmer:birthRune')) { localStorage.setItem('ather:shimmer:birthRune', 'star'); if (!localStorage.getItem('open.tutorial.v1')) localStorage.setItem('open.tutorial.v1', JSON.stringify({ v: 1, live: true, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null, m70: 'thanked', m70node: null, folded: true })) } } catch { /* */ } })
   return p
 }
@@ -49,6 +53,7 @@ const W = (p: Page) => ({
   at: () => p.evaluate(() => { const s = (window as any).__ather.state(); return { x: s.px as number, z: s.pz as number } }),
   inv: () => p.evaluate(k => JSON.parse(localStorage.getItem(k) ?? 'null'), INV_KEY) as Promise<{ slots: ({ id: string; n: number } | null)[] } | null>,
   text: () => p.evaluate(() => document.body.innerText) as Promise<string>,
+  seen: () => p.evaluate(() => (window as any).__hudSeen ?? []) as Promise<string[]>,
 })
 async function intoWilds(p: Page) {
   await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
@@ -86,15 +91,16 @@ if (only.includes('A')) {
   await walkTo(p, pk.x, pk.z)
   ok(await poll(async () => (await w.pack()) === null, 20000), 'A: walking onto the pack takes it back')
   ok(await poll(async () => (await w.said())?.includes('ping') ?? false, 6000), 'A: Morel pings once the pack is back')
-  const shown = await w.text()
-  ok(shown.includes(MOREL_PING.unreadNote), 'A: the ping on the HUD, word for word')
+  const pingLine = `Morel: ${MOREL_PING.unreadNote}`
+  ok(await poll(async () => (await w.text()).includes(MOREL_PING.unreadNote) || (await w.seen()).some(t => t.includes(pingLine)), 6000), 'A: the ping on the HUD, word for word')
+  ok((await w.seen()).filter(t => t.includes(pingLine)).length === 1, 'A: the ping drawn on the HUD once')
   await p.screenshot({ path: `${out}/m73-a-ping.png` })
   await sleep(3000)
   ok((await w.said())?.filter(s => s === 'ping').length === 1, 'A: the ping said exactly once')
   const c1 = await w.chain()
   ok(c1.pinged && c1.step === 'dig', 'A: pinged, The Dig on')
   await intoWilds(p); await sleep(5000)
-  ok((await w.said())?.length === 0 && (await w.chain()).pinged && !(await w.text()).includes(MOREL_PING.unreadNote), 'A: after a reload no second ping')
+  ok((await w.said())?.length === 0 && (await w.chain()).pinged && !(await w.text()).includes(MOREL_PING.unreadNote) && !(await w.seen()).some(t => t.includes(MOREL_PING.unreadNote)), 'A: after a reload no second ping')
 }
 
 // ── B: read the note first ──
