@@ -1,5 +1,5 @@
 // ── M298 s2 CHEAP-AUDIO ENGINE, ON THE LIVE PAGE (2026-11-29, sprites) ─────────────────────────────────────────────────────
-// A fresh guest at 390x844 in the garden (Alex's save never touched). An independent instrument counts every AudioNode the page
+// A fresh guest at 1280x720 (was 390x844 before M305) in the garden (Alex's save never touched). An independent instrument counts every AudioNode the page
 // creates (AudioContext.prototype.create* wrapped before load), so "no node" is measured by the browser, not by the engine's word.
 //   1. a burst of 40 yay sounds in one frame: live voices never exceed the cap; stealing happened
 //   2. a remote player's sound past the range creates ZERO nodes (and is counted culled); one inside the range does make nodes
@@ -17,7 +17,7 @@ let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] })
 try {
-  const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true })
+  const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 720 })   // M305: desktop only (a 390 touch viewport now lands on /desktop-only)
   const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument(() => {
