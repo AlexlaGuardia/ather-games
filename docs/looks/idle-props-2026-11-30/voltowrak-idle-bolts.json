@@ -1,0 +1,31 @@
+{
+ "src": "docs/looks/m244-voltowl-2026-11-28/voltowrak-rigged.glb",
+ "out": "docs/looks/idle-props-2026-11-30/voltowrak-idle-bolts.glb",
+ "clip": "idle_bolts",
+ "dur_s": 7.5,
+ "fps_prop": 30,
+ "prop_tris": 1000,
+ "prop_verts": 520,
+ "bolts": 5,
+ "bones_before": 25,
+ "bones_after": 30,
+ "glb_bytes": 548528,
+ "src_bytes": 483216,
+ "strike_s": [
+  2.3,
+  2.7
+ ],
+ "restrike_s": 3.55,
+ "put_away_s": [
+  4.7,
+  5.16
+ ],
+ "y_stretch": [
+  1.814,
+  1.846,
+  1.761,
+  1.845,
+  1.847
+ ],
+ "visible_frac": 0.372
+}
