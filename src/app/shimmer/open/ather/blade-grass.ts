@@ -1,13 +1,12 @@
-// ── BETA M285: STYLISED BLADE GRASS, a test patch in one Wilds corner (Alex yes 11-29, serb #19868) ─────────────────────────
+// ── BETA M285: STYLISED BLADE GRASS (Alex yes 11-29, serb #19868) · ★ s2 WILDS-WIDE + PUBLIC (Alex 11-29 / 11-30) ─────────────
 // The look M284's numbers asked for: instanced SOLID blades (3 opaque triangles each, no alpha cards = no overdraw on the UHD 630),
 // laid only round the keeper and fading to the ground beyond, swaying in the wind and bending away from the keeper in the vertex
-// shader (blade-grass-view.tsx). Independent of ground-cover.tsx. This file is PURE: where the patch is, the URL knobs, the blade's
-// shape and the deterministic lay (walking back finds the same blade).
+// shader (blade-grass-view.tsx). Independent of ground-cover.tsx (plot-only, off by default: the two never meet). This file is PURE:
+// the URL knobs, the auto step-down, the blade's shape and the deterministic lay (walking back finds the same blade). s1 laid it in
+// one fixed patch; s2 lays it round the keeper ANYWHERE in the Wilds, on grassy ground only (the view's soil mask, cached a metre).
 //
 // One draw call whatever stands. Default density ~13k blades in the laid disc = ~40k tris (Wilds budget 400k, ~238k before).
 
-/** the patch: open meadow 50 m north of Greg's waymark (the first settlement sits ON the waymark, r 24, so the patch starts past it) */
-export const PATCH = { x: -300, z: 250, r: 28, edge: 6 } as const
 /** blades stand to full height within FADE0 of the keeper and sink into the ground by FADE1 (shader, live keeper position) */
 export const FADE0 = 7.5, FADE1 = 12
 /** re-lay once the keeper has walked this far; the laid disc is FADE1 + RELAY so a blade is always fully sunk before it is dropped */
@@ -18,26 +17,47 @@ export const BASE_DENSITY = 22
 export const MAX_BLADES = 30000
 export const DENSITIES = [0.25, 0.5, 1, 1.5, 2] as const
 
-export type GrassMode = 'off' | 'blades'
-/** owner sees the patch by default (owner preview); anyone with ?grass=blades; ?grass=off hides it */
-export function grassMode(search: string, owner: boolean): GrassMode {
-  const q = new URLSearchParams(search).get('grass')
-  if (q === 'off') return 'off'
-  if (q === 'blades') return 'blades'
-  return owner ? 'blades' : 'off'
-}
-/** the low-end knob: ?grassd=0.25|0.5|1|1.5|2 (anything else = 1) */
-export function grassDensity(search: string): number {
-  const v = Number(new URLSearchParams(search).get('grassd'))
-  return (DENSITIES as readonly number[]).includes(v) ? v : 1
+/** ★ s2: what the ground under a blade is. 0 = no grass roots here (water, pond, rock, shore/sand, path, settlement, the Scald,
+ *  the caverns, the void); otherwise the ground's colour family, which the blade fades to and takes its tint from. */
+export const SOIL = { none: 0, meadow: 1, woods: 2 } as const
+export type Soil = (typeof SOIL)[keyof typeof SOIL]
+
+/** the mask's verdict from what the world says at a point: grass only on meadow / woods ground, outside the Scald and the caverns,
+ *  above the water (sea, lake, painted pond) and off every path, settlement, fair and building (`cleared`) */
+export function soilFor(biome: number, zone: string, wet: boolean, cleared: boolean): Soil {
+  if (wet || cleared || zone === 'arid' || zone === 'caverns') return SOIL.none
+  return biome === 2 ? SOIL.meadow : biome === 3 ? SOIL.woods : SOIL.none   // = wilds.ts BIOME.meadow / BIOME.woods (asserted in the test)
 }
 
-/** 0 outside the patch, 1 inside its soft edge */
-export function patchWeight(x: number, z: number): number {
-  const d = Math.hypot(x - PATCH.x, z - PATCH.z)
-  if (d >= PATCH.r) return 0
-  if (d <= PATCH.r - PATCH.edge) return 1
-  return (PATCH.r - d) / PATCH.edge
+export type GrassMode = 'off' | 'blades'
+/** ★ s2 (Alex 11-30, "lets make it public"): ON for everyone; ?grass=off hides it (?grass=blades kept as a no-op alias) */
+export function grassMode(search: string): GrassMode {
+  return new URLSearchParams(search).get('grass') === 'off' ? 'off' : 'blades'
+}
+/** the low-end knob: ?grassd=0.25|0.5|1|1.5|2 PINS the density (no auto step-down; the gauge runs use it); anything else = null */
+export function grassDensity(search: string): number | null {
+  const v = Number(new URLSearchParams(search).get('grassd'))
+  return (DENSITIES as readonly number[]).includes(v) ? v : null
+}
+
+// ── ★ s2: the AUTO STEP-DOWN, so a UHD 630 or a phone never pays for grass blindly ──────────────────────────────────────────────
+/** a low quality pick (gfx shadows 'off' or 'low') starts at half density */
+export function startDensity(shadows: 'off' | 'low' | 'high'): number { return shadows === 'high' ? 1 : 0.5 }
+/** sustained low fps: averaged over GOV_WINDOW s, below GOV_FPS = step down (halve, then off). Nothing is judged in the first
+ *  GOV_WARM s (the Wilds streams in with hitches) or for GOV_WARM s after a step (let the cut show), and a hidden tab or a
+ *  frame over GOV_MAX_DT (a stall, a tab switch) is not counted. It never steps back up in a session (no flicker). */
+export const GOV_FPS = 30, GOV_WINDOW = 5, GOV_WARM = 8, GOV_MAX_DT = 0.5
+export interface Gov { d: number; since: number; acc: number; frames: number; steps: number }
+export const newGov = (d: number, now: number): Gov => ({ d, since: now, acc: 0, frames: 0, steps: 0 })
+/** feed one frame (dt s, now s); returns the density to use (0 = off) */
+export function govern(g: Gov, dt: number, now: number): number {
+  if (g.d <= 0 || now - g.since < GOV_WARM || dt <= 0 || dt > GOV_MAX_DT) return g.d
+  g.acc += dt; g.frames++
+  if (g.acc < GOV_WINDOW) return g.d
+  const fps = g.frames / g.acc
+  g.acc = 0; g.frames = 0
+  if (fps < GOV_FPS) { g.d = g.d > 0.25 ? g.d / 2 : 0; if (g.steps >= 1) g.d = 0; g.steps++; g.since = now }
+  return g.d
 }
 
 /** one blade: a base quad and a tip triangle in local space (x across the blade, y = 0..1 up its length). 5 verts, 3 tris. */
@@ -54,13 +74,13 @@ export function hash01(i: number, j: number, s: number): number {
 }
 
 /**
- * Lay the blades round (cx, cz): a jittered grid of cells (one blade a cell) inside LAY_R and the patch.
- * Writes 8 floats a blade into `out`: x, y, z, yaw, height, width, hue, patch weight. Returns the blade count.
- * `ground` answers the height (non-finite = no ground); `grows` says whether grass may root at a point (biome, path, settlement).
+ * Lay the blades round (cx, cz): a jittered grid of cells (one blade a cell) inside LAY_R, wherever `soil` says grass roots.
+ * Writes 8 floats a blade into `out`: x, y, z, yaw, height, width, hue, soil. Returns the blade count.
+ * `ground` answers the height (non-finite = no ground); `soil` answers SOIL (0 = bare: water, path, settlement, Scald ...).
  */
 export function layBlades(cx: number, cz: number, density: number, ground: (x: number, z: number) => number,
-  grows: (x: number, z: number) => boolean, out: Float32Array, max = Math.floor(out.length / 8)): number {
-  if (Math.hypot(cx - PATCH.x, cz - PATCH.z) > PATCH.r + LAY_R) return 0
+  soil: (x: number, z: number) => number, out: Float32Array, max = Math.floor(out.length / 8)): number {
+  if (!(density > 0)) return 0
   const cell = 1 / Math.sqrt(BASE_DENSITY * density)
   const i0 = Math.floor((cx - LAY_R) / cell), i1 = Math.ceil((cx + LAY_R) / cell)
   const j0 = Math.floor((cz - LAY_R) / cell), j1 = Math.ceil((cz + LAY_R) / cell)
@@ -70,8 +90,8 @@ export function layBlades(cx: number, cz: number, density: number, ground: (x: n
     const x = (i + hash01(i, j, 1)) * cell, z = (j + hash01(i, j, 2)) * cell
     const dx = x - cx, dz = z - cz
     if (dx * dx + dz * dz > r2) continue
-    const w = patchWeight(x, z)
-    if (w <= 0 || !grows(x, z)) continue
+    const k = soil(x, z)
+    if (!k) continue
     const y = ground(x, z)
     if (!Number.isFinite(y)) continue
     const o = n * 8
@@ -80,7 +100,7 @@ export function layBlades(cx: number, cz: number, density: number, ground: (x: n
     out[o + 4] = 0.32 + 0.3 * hash01(i, j, 4)
     out[o + 5] = 0.06 + 0.035 * hash01(i, j, 5)
     out[o + 6] = hash01(i, j, 6)
-    out[o + 7] = w
+    out[o + 7] = k
     n++
   }
   return n
