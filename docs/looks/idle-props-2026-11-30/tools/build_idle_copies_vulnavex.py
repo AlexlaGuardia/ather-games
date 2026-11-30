@@ -20,7 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); D = os.path.join(HERE, '..');
 OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(R, 'public/open/spirits/vulnavex-rigged.glb')
 SRC_BYTES = open(sys.argv[1], 'rb').read() if len(sys.argv) > 1 and sys.argv[1] else subprocess.run(['git', '-C', R, 'show', '878eaa04:public/open/spirits/vulnavex-rigged.glb'], capture_output=True, check=True).stdout
 FPS, REST, NC, TRIS = 30, 1e-3, 2, 3500
-GOLD = np.array([255, 207, 90], float)          # her look's aura colour '#ffcf5a'
+GOLD = np.array([255, 232, 150], float)         # a pale gold over her look's aura colour '#ffcf5a': drawn ADDITIVE (energy), a deeper gold read as muddy olive on prod 11-30
 CLIPV_RUN = 2.8 / 0.7                           # VULNYX_RIG clipV.run (glb/s), the fox rig every awakened Vulnara form uses
 S = 0.86                                        # copy size vs her
 A_, B_, ZC = 1.0, 1.65, -0.35                  # the ellipse (x half, z half, centre z: her body's middle, nose 0.58 .. tail -1.28)
@@ -65,7 +65,7 @@ BC = acc(J, BIN, bp['attributes']['COLOR_0']); BJ = acc(J, BIN, bp['attributes']
 v, f = fs.simplify(BP.astype(np.float32), BF.astype(np.int32), target_count=TRIS); v = np.asarray(v, float); f = np.asarray(f, np.int64)
 near = cKDTree(BP).query(v)[1]
 luma = (BC[near, :3].astype(float) @ [0.3, 0.59, 0.11]) / 255.0; luma = (luma - luma.min()) / max(1e-6, np.ptp(luma))
-col = np.clip(GOLD[None] * (0.55 + 0.45 * luma[:, None]), 0, 255)
+col = np.clip(GOLD[None] * (0.78 + 0.22 * luma[:, None]), 0, 255)
 COL = np.concatenate([col, np.full((len(v), 1), 255.0)], 1).astype(np.uint8)
 N = np.zeros_like(v); fn = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
 for i in range(3): np.add.at(N, f[:, i], fn)

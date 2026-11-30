@@ -76,7 +76,7 @@ byte prefix, asserted; body / eyes / lamp unchanged). Metrics: luminthar-idle-fo
 same md5 twice) writes the LIVE public/open/spirits/vulnavex-rigged.glb from her echo-stripped glb at 878eaa04 (old BIN = byte prefix, asserted;
 body / eyes unchanged). Metrics: vulnavex-idle-copies.json.
 - **Copies:** her body (9408 tris) decimated to 3500 tris each (fast_simplification), skin weights from the nearest body vertex, tinted her gold
-  (#ffcf5a x her own shading as luma). Each rides its OWN copy of her 24-bone skeleton (b_e0_* / b_e1_*, under b_e<k>_root, a child of b_root),
+  (pale gold 255,232,150 x 0.78-1.0 of her own shading: drawn additive, the first deeper gold read muddy olive on prod). Each rides its OWN copy of her 24-bone skeleton (b_e0_* / b_e1_*, under b_e<k>_root, a child of b_root),
   REST scale 1e-3, so no other clip shows them. Both are merged into a NEW `aura` mesh (the game draws body / eyes / glow part only).
 - **Translucent:** her look gets `energy: true` (M250: see-through additive + crackle). She had no aura before, so it touches only the copies.
 - **Fade:** the material cannot fade per copy, so a copy fades by SCALE + SLIDE: it grows out of her body as it slides out (full size only once
