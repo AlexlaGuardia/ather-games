@@ -564,7 +564,10 @@
   "files": [
    "/sfx/el/morel-chime-el-1.mp3"
   ],
-  "licence": "ElevenLabs Creator plan (commercial)"
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "synth"
+  ]
  },
  {
   "id": "gem-pulse",
@@ -633,7 +636,10 @@
   "files": [
    "/sfx/el/work-carp-saw-el-1.mp3"
   ],
-  "licence": "ElevenLabs Creator plan (commercial)"
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/work-carp-saw-el-1.mp3"
+  ]
  },
  {
   "id": "work-carp-plane",
@@ -647,7 +653,10 @@
   "files": [
    "/sfx/el/work-carp-plane-el-1.mp3"
   ],
-  "licence": "ElevenLabs Creator plan (commercial)"
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/work-carp-plane-el-1.mp3"
+  ]
  },
  {
   "id": "work-mason-chisel",
@@ -661,7 +670,10 @@
   "files": [
    "/sfx/el/work-mason-chisel-el-1.mp3"
   ],
-  "licence": "ElevenLabs Creator plan (commercial)"
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/work-mason-chisel-el-1.mp3"
+  ]
  },
  {
   "id": "work-mason-rasp",
@@ -675,7 +687,10 @@
   "files": [
    "/sfx/el/work-mason-rasp-el-1.mp3"
   ],
-  "licence": "ElevenLabs Creator plan (commercial)"
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/work-mason-rasp-el-1.mp3"
+  ]
  },
  {
   "id": "work-done-wood",
@@ -689,7 +704,10 @@
   "files": [
    "/sfx/el/work-done-wood-el-1.mp3"
   ],
-  "licence": "ElevenLabs Creator plan (commercial)"
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/work-done-wood-el-1.mp3"
+  ]
  },
  {
   "id": "work-done-stone",
@@ -703,7 +721,10 @@
   "files": [
    "/sfx/el/work-done-stone-el-1.mp3"
   ],
-  "licence": "ElevenLabs Creator plan (commercial)"
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/work-done-stone-el-1.mp3"
+  ]
  },
  {
   "id": "step-sand",
@@ -836,7 +857,7 @@
  {
   "id": "jump-water",
   "area": "movement",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (0.9s) | Sonniss GDC takes",
   "desc": "Jump out of water: push-off splash",
   "source": "elevenlabs",
@@ -1385,7 +1406,7 @@
  {
   "id": "gun-round-whiz",
   "area": "guns",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (0.6s) | Sonniss GDC takes",
   "desc": "A round passing close to the keeper",
   "source": "elevenlabs",
@@ -1395,12 +1416,15 @@
    "/sfx/el/gun-round-whiz-el-1.mp3",
    "/sfx/sonniss/gun-round-whiz-s-1.ogg",
    "/sfx/sonniss/gun-round-whiz-s-2.ogg"
+  ],
+  "picks": [
+   "/sfx/el/gun-round-whiz-el-1.mp3"
   ]
  },
  {
   "id": "move-barrier-worn",
   "area": "moves-passive",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Barrier: put on (and a quiet held loop while it drains, if it does)",
   "source": "cc0",
@@ -1415,7 +1439,7 @@
  {
   "id": "move-barrier-off",
   "area": "moves-passive",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit | M337: ElevenLabs take 1 (1s)",
   "desc": "Barrier: dropped or run dry",
   "source": "cc0",
@@ -1425,12 +1449,15 @@
    "/sfx/kenney/move-barrier-off-k-2.ogg",
    "/sfx/el/move-barrier-off-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Sci-fi Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Sci-fi Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/move-barrier-off-el-1.mp3"
+  ]
  },
  {
   "id": "move-bulwark-worn",
   "area": "moves-passive",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Bulwark: put on (and a quiet held loop while it drains, if it does)",
   "source": "cc0",
@@ -1440,12 +1467,15 @@
    "/sfx/kenney/move-bulwark-worn-k-2.ogg",
    "/sfx/el/move-bulwark-worn-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Sci-fi Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Sci-fi Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/kenney/move-bulwark-worn-k-2.ogg"
+  ]
  },
  {
   "id": "move-bulwark-off",
   "area": "moves-passive",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit | M337: ElevenLabs take 1 (1s)",
   "desc": "Bulwark: dropped or run dry",
   "source": "cc0",
@@ -1455,12 +1485,15 @@
    "/sfx/kenney/move-bulwark-off-k-2.ogg",
    "/sfx/el/move-bulwark-off-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Sci-fi Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Sci-fi Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/move-bulwark-off-el-1.mp3"
+  ]
  },
  {
   "id": "move-flame-manipulation-worn",
   "area": "moves-passive",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1.2s) | Sonniss GDC takes",
   "desc": "Flame Manipulation: put on (and a quiet held loop while it drains, if it does)",
   "source": "elevenlabs",
@@ -1470,12 +1503,15 @@
    "/sfx/el/move-flame-manipulation-worn-el-1.mp3",
    "/sfx/sonniss/move-flame-manipulation-worn-s-1.ogg",
    "/sfx/sonniss/move-flame-manipulation-worn-s-2.ogg"
+  ],
+  "picks": [
+   "/sfx/el/move-flame-manipulation-worn-el-1.mp3"
   ]
  },
  {
   "id": "move-flame-manipulation-off",
   "area": "moves-passive",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Flame Manipulation: dropped or run dry",
   "source": "elevenlabs",
@@ -1485,12 +1521,15 @@
    "/sfx/el/move-flame-manipulation-off-el-1.mp3",
    "/sfx/sonniss/move-flame-manipulation-off-s-1.ogg",
    "/sfx/sonniss/move-flame-manipulation-off-s-2.ogg"
+  ],
+  "picks": [
+   "/sfx/el/move-flame-manipulation-off-el-1.mp3"
   ]
  },
  {
   "id": "move-moisture-gathering-worn",
   "area": "moves-passive",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1.2s) | Sonniss GDC takes",
   "desc": "Moisture Gathering: put on (and a quiet held loop while it drains, if it does)",
   "source": "elevenlabs",
@@ -1500,12 +1539,15 @@
    "/sfx/el/move-moisture-gathering-worn-el-1.mp3",
    "/sfx/sonniss/move-moisture-gathering-worn-s-1.ogg",
    "/sfx/sonniss/move-moisture-gathering-worn-s-2.ogg"
+  ],
+  "picks": [
+   "/sfx/sonniss/move-moisture-gathering-worn-s-2.ogg"
   ]
  },
  {
   "id": "move-moisture-gathering-off",
   "area": "moves-passive",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Moisture Gathering: dropped or run dry",
   "source": "elevenlabs",
@@ -1515,12 +1557,15 @@
    "/sfx/el/move-moisture-gathering-off-el-1.mp3",
    "/sfx/sonniss/move-moisture-gathering-off-s-1.ogg",
    "/sfx/sonniss/move-moisture-gathering-off-s-2.ogg"
+  ],
+  "picks": [
+   "/sfx/el/move-moisture-gathering-off-el-1.mp3"
   ]
  },
  {
   "id": "move-iron-skin-worn",
   "area": "moves-passive",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Iron Skin: put on (and a quiet held loop while it drains, if it does)",
   "source": "cc0",
@@ -1530,12 +1575,15 @@
    "/sfx/kenney/move-iron-skin-worn-k-2.ogg",
    "/sfx/el/move-iron-skin-worn-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Sci-fi Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Sci-fi Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/move-iron-skin-worn-el-1.mp3"
+  ]
  },
  {
   "id": "move-iron-skin-off",
   "area": "moves-passive",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit | M337: ElevenLabs take 1 (1s)",
   "desc": "Iron Skin: dropped or run dry",
   "source": "cc0",
@@ -1545,12 +1593,15 @@
    "/sfx/kenney/move-iron-skin-off-k-2.ogg",
    "/sfx/el/move-iron-skin-off-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Sci-fi Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Sci-fi Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/move-iron-skin-off-el-1.mp3"
+  ]
  },
  {
   "id": "move-bind-mastery-worn",
   "area": "moves-passive",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1.2s) | Sonniss GDC takes",
   "desc": "Bind Mastery: put on (and a quiet held loop while it drains, if it does)",
   "source": "elevenlabs",
@@ -1560,12 +1611,15 @@
    "/sfx/el/move-bind-mastery-worn-el-1.mp3",
    "/sfx/sonniss/move-bind-mastery-worn-s-1.ogg",
    "/sfx/sonniss/move-bind-mastery-worn-s-2.ogg"
+  ],
+  "picks": [
+   "/sfx/sonniss/move-bind-mastery-worn-s-2.ogg"
   ]
  },
  {
   "id": "move-bind-mastery-off",
   "area": "moves-passive",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Bind Mastery: dropped or run dry",
   "source": "elevenlabs",
@@ -1575,12 +1629,15 @@
    "/sfx/el/move-bind-mastery-off-el-1.mp3",
    "/sfx/sonniss/move-bind-mastery-off-s-1.ogg",
    "/sfx/sonniss/move-bind-mastery-off-s-2.ogg"
+  ],
+  "picks": [
+   "/sfx/sonniss/move-bind-mastery-off-s-1.ogg"
   ]
  },
  {
   "id": "move-flame-cloak-worn",
   "area": "moves-passive",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1.2s) | Sonniss GDC takes",
   "desc": "Flame Cloak: put on (and a quiet held loop while it drains, if it does)",
   "source": "elevenlabs",
@@ -1590,12 +1647,15 @@
    "/sfx/el/move-flame-cloak-worn-el-1.mp3",
    "/sfx/sonniss/move-flame-cloak-worn-s-1.ogg",
    "/sfx/sonniss/move-flame-cloak-worn-s-2.ogg"
+  ],
+  "picks": [
+   "/sfx/sonniss/move-flame-cloak-worn-s-2.ogg"
   ]
  },
  {
   "id": "move-flame-cloak-off",
   "area": "moves-passive",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Flame Cloak: dropped or run dry",
   "source": "elevenlabs",
@@ -1605,12 +1665,15 @@
    "/sfx/el/move-flame-cloak-off-el-1.mp3",
    "/sfx/sonniss/move-flame-cloak-off-s-1.ogg",
    "/sfx/sonniss/move-flame-cloak-off-s-2.ogg"
+  ],
+  "picks": [
+   "/sfx/el/move-flame-cloak-off-el-1.mp3"
   ]
  },
  {
   "id": "move-molten-shell-worn",
   "area": "moves-passive",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Molten Shell: put on (and a quiet held loop while it drains, if it does)",
   "source": "cc0",
@@ -1620,12 +1683,15 @@
    "/sfx/kenney/move-molten-shell-worn-k-2.ogg",
    "/sfx/el/move-molten-shell-worn-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Sci-fi Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Sci-fi Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/move-molten-shell-worn-el-1.mp3"
+  ]
  },
  {
   "id": "move-molten-shell-off",
   "area": "moves-passive",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit | M337: ElevenLabs take 1 (1s)",
   "desc": "Molten Shell: dropped or run dry",
   "source": "cc0",
@@ -1635,12 +1701,15 @@
    "/sfx/kenney/move-molten-shell-off-k-2.ogg",
    "/sfx/el/move-molten-shell-off-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Sci-fi Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Sci-fi Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/move-molten-shell-off-el-1.mp3"
+  ]
  },
  {
   "id": "move-storm-cloak-worn",
   "area": "moves-passive",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1.2s) | Sonniss GDC takes",
   "desc": "Storm Cloak: put on (and a quiet held loop while it drains, if it does)",
   "source": "elevenlabs",
@@ -1650,12 +1719,15 @@
    "/sfx/el/move-storm-cloak-worn-el-1.mp3",
    "/sfx/sonniss/move-storm-cloak-worn-s-1.ogg",
    "/sfx/sonniss/move-storm-cloak-worn-s-2.ogg"
+  ],
+  "picks": [
+   "/sfx/sonniss/move-storm-cloak-worn-s-1.ogg"
   ]
  },
  {
   "id": "move-storm-cloak-off",
   "area": "moves-passive",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Storm Cloak: dropped or run dry",
   "source": "elevenlabs",
@@ -1665,12 +1737,15 @@
    "/sfx/el/move-storm-cloak-off-el-1.mp3",
    "/sfx/sonniss/move-storm-cloak-off-s-1.ogg",
    "/sfx/sonniss/move-storm-cloak-off-s-2.ogg"
+  ],
+  "picks": [
+   "/sfx/sonniss/move-storm-cloak-off-s-2.ogg"
   ]
  },
  {
   "id": "move-ice-armor-worn",
   "area": "moves-passive",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Ice Armor: put on (and a quiet held loop while it drains, if it does)",
   "source": "cc0",
@@ -1680,12 +1755,15 @@
    "/sfx/kenney/move-ice-armor-worn-k-2.ogg",
    "/sfx/el/move-ice-armor-worn-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Sci-fi Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Sci-fi Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/move-ice-armor-worn-el-1.mp3"
+  ]
  },
  {
   "id": "move-ice-armor-off",
   "area": "moves-passive",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit | M337: ElevenLabs take 1 (1s)",
   "desc": "Ice Armor: dropped or run dry",
   "source": "cc0",
@@ -1695,12 +1773,15 @@
    "/sfx/kenney/move-ice-armor-off-k-2.ogg",
    "/sfx/el/move-ice-armor-off-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Sci-fi Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Sci-fi Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/move-ice-armor-off-el-1.mp3"
+  ]
  },
  {
   "id": "move-tremor-sense-worn",
   "area": "moves-passive",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1.2s) | Sonniss GDC takes",
   "desc": "Tremor Sense: put on (and a quiet held loop while it drains, if it does)",
   "source": "elevenlabs",
@@ -1710,12 +1791,15 @@
    "/sfx/el/move-tremor-sense-worn-el-1.mp3",
    "/sfx/sonniss/move-tremor-sense-worn-s-1.ogg",
    "/sfx/sonniss/move-tremor-sense-worn-s-2.ogg"
+  ],
+  "picks": [
+   "/sfx/sonniss/move-tremor-sense-worn-s-1.ogg"
   ]
  },
  {
   "id": "move-tremor-sense-off",
   "area": "moves-passive",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Tremor Sense: dropped or run dry",
   "source": "elevenlabs",
@@ -1725,12 +1809,15 @@
    "/sfx/el/move-tremor-sense-off-el-1.mp3",
    "/sfx/sonniss/move-tremor-sense-off-s-1.ogg",
    "/sfx/sonniss/move-tremor-sense-off-s-2.ogg"
+  ],
+  "picks": [
+   "/sfx/sonniss/move-tremor-sense-off-s-1.ogg"
   ]
  },
  {
   "id": "move-static-burst-cast",
   "area": "moves-tactical",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Static Burst: cast",
   "source": "elevenlabs",
@@ -1740,12 +1827,15 @@
    "/sfx/el/move-static-burst-cast-el-1.mp3",
    "/sfx/sonniss/move-static-burst-cast-s-1.ogg",
    "/sfx/sonniss/move-static-burst-cast-s-2.ogg"
+  ],
+  "picks": [
+   "/sfx/el/move-static-burst-cast-el-1.mp3"
   ]
  },
  {
   "id": "move-static-burst-travel",
   "area": "moves-tactical",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Static Burst: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
@@ -1755,12 +1845,15 @@
    "/sfx/el/move-static-burst-travel-el-1.mp3",
    "/sfx/sonniss/move-static-burst-travel-s-1.ogg",
    "/sfx/sonniss/move-static-burst-travel-s-2.ogg"
+  ],
+  "picks": [
+   "/sfx/sonniss/move-static-burst-travel-s-2.ogg"
   ]
  },
  {
   "id": "move-static-burst-impact",
   "area": "moves-tactical",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit | M337: ElevenLabs take 1 (1.1s)",
   "desc": "Static Burst: impact or end",
   "source": "cc0",
@@ -1770,12 +1863,15 @@
    "/sfx/kenney/move-static-burst-impact-k-2.ogg",
    "/sfx/el/move-static-burst-impact-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/move-static-burst-impact-el-1.mp3"
+  ]
  },
  {
   "id": "move-firewall-cast",
   "area": "moves-tactical",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Firewall: cast",
   "source": "elevenlabs",
@@ -1785,12 +1881,15 @@
    "/sfx/el/move-firewall-cast-el-1.mp3",
    "/sfx/sonniss/move-firewall-cast-s-1.ogg",
    "/sfx/sonniss/move-firewall-cast-s-2.ogg"
+  ],
+  "picks": [
+   "/sfx/el/move-firewall-cast-el-1.mp3"
   ]
  },
  {
   "id": "move-firewall-travel",
   "area": "moves-tactical",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Firewall: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
@@ -1800,12 +1899,15 @@
    "/sfx/el/move-firewall-travel-el-1.mp3",
    "/sfx/sonniss/move-firewall-travel-s-1.ogg",
    "/sfx/sonniss/move-firewall-travel-s-2.ogg"
+  ],
+  "picks": [
+   "/sfx/el/move-firewall-travel-el-1.mp3"
   ]
  },
  {
   "id": "move-firewall-impact",
   "area": "moves-tactical",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit | M337: ElevenLabs take 1 (1.1s)",
   "desc": "Firewall: impact or end",
   "source": "cc0",
@@ -1815,12 +1917,15 @@
    "/sfx/kenney/move-firewall-impact-k-2.ogg",
    "/sfx/el/move-firewall-impact-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Sci-fi Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Sci-fi Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/move-firewall-impact-el-1.mp3"
+  ]
  },
  {
   "id": "move-flame-infusion-cast",
   "area": "moves-tactical",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Flame Infusion: cast",
   "source": "elevenlabs",
@@ -1830,12 +1935,15 @@
    "/sfx/el/move-flame-infusion-cast-el-1.mp3",
    "/sfx/sonniss/move-flame-infusion-cast-s-1.ogg",
    "/sfx/sonniss/move-flame-infusion-cast-s-2.ogg"
+  ],
+  "picks": [
+   "/sfx/sonniss/move-flame-infusion-cast-s-2.ogg"
   ]
  },
  {
   "id": "move-flame-infusion-travel",
   "area": "moves-tactical",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Flame Infusion: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
@@ -1845,12 +1953,15 @@
    "/sfx/el/move-flame-infusion-travel-el-1.mp3",
    "/sfx/sonniss/move-flame-infusion-travel-s-1.ogg",
    "/sfx/sonniss/move-flame-infusion-travel-s-2.ogg"
+  ],
+  "picks": [
+   "/sfx/sonniss/move-flame-infusion-travel-s-2.ogg"
   ]
  },
  {
   "id": "move-flame-infusion-impact",
   "area": "moves-tactical",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit | M337: ElevenLabs take 1 (1.1s)",
   "desc": "Flame Infusion: impact or end",
   "source": "cc0",
@@ -1860,12 +1971,15 @@
    "/sfx/kenney/move-flame-infusion-impact-k-2.ogg",
    "/sfx/el/move-flame-infusion-impact-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Sci-fi Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Sci-fi Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/move-flame-infusion-impact-el-1.mp3"
+  ]
  },
  {
   "id": "move-mend-cast",
   "area": "moves-tactical",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Mend: cast",
   "source": "elevenlabs",
@@ -1875,12 +1989,15 @@
    "/sfx/el/move-mend-cast-el-1.mp3",
    "/sfx/sonniss/move-mend-cast-s-1.ogg",
    "/sfx/sonniss/move-mend-cast-s-2.ogg"
+  ],
+  "picks": [
+   "/sfx/el/move-mend-cast-el-1.mp3"
   ]
  },
  {
   "id": "move-mend-travel",
   "area": "moves-tactical",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Mend: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
@@ -1890,12 +2007,15 @@
    "/sfx/el/move-mend-travel-el-1.mp3",
    "/sfx/sonniss/move-mend-travel-s-1.ogg",
    "/sfx/sonniss/move-mend-travel-s-2.ogg"
+  ],
+  "picks": [
+   "/sfx/sonniss/move-mend-travel-s-1.ogg"
   ]
  },
  {
   "id": "move-mend-impact",
   "area": "moves-tactical",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit | M337: ElevenLabs take 1 (1.1s)",
   "desc": "Mend: impact or end",
   "source": "cc0",
@@ -1905,12 +2025,15 @@
    "/sfx/kenney/move-mend-impact-k-2.ogg",
    "/sfx/el/move-mend-impact-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/move-mend-impact-el-1.mp3"
+  ]
  },
  {
   "id": "move-ice-dart-cast",
   "area": "moves-tactical",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Ice Dart: cast",
   "source": "elevenlabs",
@@ -1920,12 +2043,15 @@
    "/sfx/el/move-ice-dart-cast-el-1.mp3",
    "/sfx/sonniss/move-ice-dart-cast-s-1.ogg",
    "/sfx/sonniss/move-ice-dart-cast-s-2.ogg"
+  ],
+  "picks": [
+   "/sfx/el/move-ice-dart-cast-el-1.mp3"
   ]
  },
  {
   "id": "move-ice-dart-travel",
   "area": "moves-tactical",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (2.5s, loop) | Sonniss GDC takes",
   "desc": "Ice Dart: travel or sustain (loop while it is out)",
   "source": "elevenlabs",
@@ -1935,12 +2061,15 @@
    "/sfx/el/move-ice-dart-travel-el-1.mp3",
    "/sfx/sonniss/move-ice-dart-travel-s-1.ogg",
    "/sfx/sonniss/move-ice-dart-travel-s-2.ogg"
+  ],
+  "picks": [
+   "/sfx/sonniss/move-ice-dart-travel-s-1.ogg"
   ]
  },
  {
   "id": "move-ice-dart-impact",
   "area": "moves-tactical",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit | M337: ElevenLabs take 1 (1.1s)",
   "desc": "Ice Dart: impact or end",
   "source": "cc0",
@@ -1950,7 +2079,10 @@
    "/sfx/kenney/move-ice-dart-impact-k-2.ogg",
    "/sfx/el/move-ice-dart-impact-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/move-ice-dart-impact-el-1.mp3"
+  ]
  },
  {
   "id": "move-enlighten-cast",
@@ -4745,7 +4877,7 @@
  {
   "id": "spirit-vulnyx-call",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1.6s) | Sonniss GDC takes",
   "desc": "Vulnyx: call or cry",
   "source": "elevenlabs",
@@ -4755,12 +4887,15 @@
    "/sfx/el/spirit-vulnyx-call-el-1.mp3",
    "/sfx/sonniss/spirit-vulnyx-call-s-1.ogg",
    "/sfx/sonniss/spirit-vulnyx-call-s-2.ogg"
+  ],
+  "picks": [
+   "/sfx/el/spirit-vulnyx-call-el-1.mp3"
   ]
  },
  {
   "id": "spirit-vulnyx-step",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (0.6s) | Sonniss GDC takes",
   "desc": "Vulnyx: footstep",
   "source": "elevenlabs",
@@ -4775,7 +4910,7 @@
  {
   "id": "spirit-vulnyx-attack",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Vulnyx: attack",
   "source": "elevenlabs",
@@ -4790,7 +4925,7 @@
  {
   "id": "spirit-vulnyx-hurt",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (0.8s) | Sonniss GDC takes",
   "desc": "Vulnyx: hurt",
   "source": "elevenlabs",
@@ -4805,7 +4940,7 @@
  {
   "id": "spirit-vulnyx-evolve",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (3s) | Sonniss GDC takes",
   "desc": "Vulnyx: evolve",
   "source": "elevenlabs",
@@ -4820,7 +4955,7 @@
  {
   "id": "spirit-manalotl-call",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1.6s) | Sonniss GDC takes",
   "desc": "Manalotl: call or cry",
   "source": "elevenlabs",
@@ -4830,12 +4965,15 @@
    "/sfx/el/spirit-manalotl-call-el-1.mp3",
    "/sfx/sonniss/spirit-manalotl-call-s-1.ogg",
    "/sfx/sonniss/spirit-manalotl-call-s-2.ogg"
+  ],
+  "picks": [
+   "/sfx/el/spirit-manalotl-call-el-1.mp3"
   ]
  },
  {
   "id": "spirit-manalotl-step",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (0.6s) | Sonniss GDC takes",
   "desc": "Manalotl: footstep",
   "source": "elevenlabs",
@@ -4850,7 +4988,7 @@
  {
   "id": "spirit-manalotl-attack",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Manalotl: attack",
   "source": "elevenlabs",
@@ -4865,7 +5003,7 @@
  {
   "id": "spirit-manalotl-hurt",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (0.8s) | Sonniss GDC takes",
   "desc": "Manalotl: hurt",
   "source": "elevenlabs",
@@ -4880,7 +5018,7 @@
  {
   "id": "spirit-manalotl-evolve",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (3s) | Sonniss GDC takes",
   "desc": "Manalotl: evolve",
   "source": "elevenlabs",
@@ -4895,7 +5033,7 @@
  {
   "id": "spirit-dewbear-call",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1.6s) | Sonniss GDC takes",
   "desc": "Dewbear: call or cry",
   "source": "elevenlabs",
@@ -4910,7 +5048,7 @@
  {
   "id": "spirit-dewbear-step",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (0.6s) | Sonniss GDC takes",
   "desc": "Dewbear: footstep",
   "source": "elevenlabs",
@@ -4925,7 +5063,7 @@
  {
   "id": "spirit-dewbear-attack",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Dewbear: attack",
   "source": "elevenlabs",
@@ -4940,7 +5078,7 @@
  {
   "id": "spirit-dewbear-hurt",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (0.8s) | Sonniss GDC takes",
   "desc": "Dewbear: hurt",
   "source": "elevenlabs",
@@ -4955,7 +5093,7 @@
  {
   "id": "spirit-dewbear-evolve",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (3s) | Sonniss GDC takes",
   "desc": "Dewbear: evolve",
   "source": "elevenlabs",
@@ -4970,7 +5108,7 @@
  {
   "id": "spirit-shellmere-call",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1.6s) | Sonniss GDC takes",
   "desc": "Shellmere: call or cry",
   "source": "elevenlabs",
@@ -4985,7 +5123,7 @@
  {
   "id": "spirit-shellmere-step",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (0.6s) | Sonniss GDC takes",
   "desc": "Shellmere: footstep",
   "source": "elevenlabs",
@@ -5000,7 +5138,7 @@
  {
   "id": "spirit-shellmere-attack",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Shellmere: attack",
   "source": "elevenlabs",
@@ -5015,7 +5153,7 @@
  {
   "id": "spirit-shellmere-hurt",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (0.8s) | Sonniss GDC takes",
   "desc": "Shellmere: hurt",
   "source": "elevenlabs",
@@ -5030,7 +5168,7 @@
  {
   "id": "spirit-shellmere-evolve",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (3s) | Sonniss GDC takes",
   "desc": "Shellmere: evolve",
   "source": "elevenlabs",
@@ -5045,7 +5183,7 @@
  {
   "id": "spirit-athowl-call",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1.6s) | Sonniss GDC takes",
   "desc": "Athowl: call or cry",
   "source": "elevenlabs",
@@ -5060,7 +5198,7 @@
  {
   "id": "spirit-athowl-step",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (0.6s) | Sonniss GDC takes",
   "desc": "Athowl: footstep",
   "source": "elevenlabs",
@@ -5075,7 +5213,7 @@
  {
   "id": "spirit-athowl-attack",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Athowl: attack",
   "source": "elevenlabs",
@@ -5090,7 +5228,7 @@
  {
   "id": "spirit-athowl-hurt",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (0.8s) | Sonniss GDC takes",
   "desc": "Athowl: hurt",
   "source": "elevenlabs",
@@ -5105,7 +5243,7 @@
  {
   "id": "spirit-athowl-evolve",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (3s) | Sonniss GDC takes",
   "desc": "Athowl: evolve",
   "source": "elevenlabs",
@@ -5120,7 +5258,7 @@
  {
   "id": "spirit-croakling-call",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1.6s) | Sonniss GDC takes",
   "desc": "Croakling: call or cry",
   "source": "elevenlabs",
@@ -5135,7 +5273,7 @@
  {
   "id": "spirit-croakling-step",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (0.6s) | Sonniss GDC takes",
   "desc": "Croakling: footstep",
   "source": "elevenlabs",
@@ -5150,7 +5288,7 @@
  {
   "id": "spirit-croakling-attack",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Croakling: attack",
   "source": "elevenlabs",
@@ -5165,7 +5303,7 @@
  {
   "id": "spirit-croakling-hurt",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (0.8s) | Sonniss GDC takes",
   "desc": "Croakling: hurt",
   "source": "elevenlabs",
@@ -5180,7 +5318,7 @@
  {
   "id": "spirit-croakling-evolve",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (3s) | Sonniss GDC takes",
   "desc": "Croakling: evolve",
   "source": "elevenlabs",
@@ -5195,7 +5333,7 @@
  {
   "id": "spirit-luminara-call",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1.6s) | Sonniss GDC takes",
   "desc": "Luminara: call or cry",
   "source": "elevenlabs",
@@ -5210,7 +5348,7 @@
  {
   "id": "spirit-luminara-step",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (0.6s) | Sonniss GDC takes",
   "desc": "Luminara: footstep",
   "source": "elevenlabs",
@@ -5225,7 +5363,7 @@
  {
   "id": "spirit-luminara-attack",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Luminara: attack",
   "source": "elevenlabs",
@@ -5240,7 +5378,7 @@
  {
   "id": "spirit-luminara-hurt",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (0.8s) | Sonniss GDC takes",
   "desc": "Luminara: hurt",
   "source": "elevenlabs",
@@ -5255,7 +5393,7 @@
  {
   "id": "spirit-luminara-evolve",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (3s) | Sonniss GDC takes",
   "desc": "Luminara: evolve",
   "source": "elevenlabs",
@@ -5270,7 +5408,7 @@
  {
   "id": "spirit-lepara-call",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1.6s) | Sonniss GDC takes",
   "desc": "Lepara: call or cry",
   "source": "elevenlabs",
@@ -5285,7 +5423,7 @@
  {
   "id": "spirit-lepara-step",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (0.6s) | Sonniss GDC takes",
   "desc": "Lepara: footstep",
   "source": "elevenlabs",
@@ -5300,7 +5438,7 @@
  {
   "id": "spirit-lepara-attack",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Lepara: attack",
   "source": "elevenlabs",
@@ -5315,7 +5453,7 @@
  {
   "id": "spirit-lepara-hurt",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (0.8s) | Sonniss GDC takes",
   "desc": "Lepara: hurt",
   "source": "elevenlabs",
@@ -5330,7 +5468,7 @@
  {
   "id": "spirit-lepara-evolve",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (3s) | Sonniss GDC takes",
   "desc": "Lepara: evolve",
   "source": "elevenlabs",
@@ -5345,7 +5483,7 @@
  {
   "id": "spirit-hovari-call",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1.6s) | Sonniss GDC takes",
   "desc": "Hovari: call or cry",
   "source": "elevenlabs",
@@ -5360,7 +5498,7 @@
  {
   "id": "spirit-hovari-step",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (0.6s) | Sonniss GDC takes",
   "desc": "Hovari: footstep",
   "source": "elevenlabs",
@@ -5375,7 +5513,7 @@
  {
   "id": "spirit-hovari-attack",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Hovari: attack",
   "source": "elevenlabs",
@@ -5390,7 +5528,7 @@
  {
   "id": "spirit-hovari-hurt",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (0.8s) | Sonniss GDC takes",
   "desc": "Hovari: hurt",
   "source": "elevenlabs",
@@ -5405,7 +5543,7 @@
  {
   "id": "spirit-hovari-evolve",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (3s) | Sonniss GDC takes",
   "desc": "Hovari: evolve",
   "source": "elevenlabs",
@@ -5420,7 +5558,7 @@
  {
   "id": "spirit-noctyx-call",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1.6s) | Sonniss GDC takes",
   "desc": "Noctyx: call or cry",
   "source": "elevenlabs",
@@ -5435,7 +5573,7 @@
  {
   "id": "spirit-noctyx-step",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (0.6s) | Sonniss GDC takes",
   "desc": "Noctyx: footstep",
   "source": "elevenlabs",
@@ -5450,7 +5588,7 @@
  {
   "id": "spirit-noctyx-attack",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1s) | Sonniss GDC takes",
   "desc": "Noctyx: attack",
   "source": "elevenlabs",
@@ -5465,7 +5603,7 @@
  {
   "id": "spirit-noctyx-hurt",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (0.8s) | Sonniss GDC takes",
   "desc": "Noctyx: hurt",
   "source": "elevenlabs",
@@ -5480,7 +5618,7 @@
  {
   "id": "spirit-noctyx-evolve",
   "area": "spirits",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (3s) | Sonniss GDC takes",
   "desc": "Noctyx: evolve",
   "source": "elevenlabs",
@@ -5495,7 +5633,7 @@
  {
   "id": "hit-hollow",
   "area": "combat",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Impact Sounds) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Keeper hits a Hollow: the hit sound (M291 hit feel)",
   "source": "cc0",
@@ -5505,12 +5643,15 @@
    "/sfx/kenney/hit-hollow-k-2.ogg",
    "/sfx/el/hit-hollow-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/kenney/hit-hollow-k-1.ogg"
+  ]
  },
  {
   "id": "hit-hollow-crit",
   "area": "combat",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Impact Sounds) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Keeper lands a head or crit hit: sharper sting",
   "source": "cc0",
@@ -5520,12 +5661,15 @@
    "/sfx/kenney/hit-hollow-crit-k-2.ogg",
    "/sfx/el/hit-hollow-crit-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/kenney/hit-hollow-crit-k-2.ogg"
+  ]
  },
  {
   "id": "hit-champion",
   "area": "combat",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Impact Sounds) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Keeper hits a champion",
   "source": "cc0",
@@ -5535,12 +5679,15 @@
    "/sfx/kenney/hit-champion-k-2.ogg",
    "/sfx/el/hit-champion-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/kenney/hit-champion-k-2.ogg"
+  ]
  },
  {
   "id": "hit-kill",
   "area": "combat",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Impact Sounds, Interface Sounds) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Kill confirm sting",
   "source": "cc0",
@@ -5550,12 +5697,15 @@
    "/sfx/kenney/hit-kill-k-2.ogg",
    "/sfx/el/hit-kill-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Impact Sounds, Interface Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Impact Sounds, Interface Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/kenney/hit-kill-k-1.ogg"
+  ]
  },
  {
   "id": "hit-block",
   "area": "combat",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Impact Sounds) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Hit absorbed by a shell or barrier",
   "source": "cc0",
@@ -5565,12 +5715,15 @@
    "/sfx/kenney/hit-block-k-2.ogg",
    "/sfx/el/hit-block-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/kenney/hit-block-k-2.ogg"
+  ]
  },
  {
   "id": "hurt-keeper",
   "area": "combat",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Impact Sounds) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Keeper takes a hit (lighter side of M291 hit feel)",
   "source": "cc0",
@@ -5580,12 +5733,15 @@
    "/sfx/kenney/hurt-keeper-k-2.ogg",
    "/sfx/el/hurt-keeper-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/kenney/hurt-keeper-k-2.ogg"
+  ]
  },
  {
   "id": "hurt-keeper-low",
   "area": "combat",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (4s, loop)",
   "desc": "Keeper at low health: warning heartbeat loop",
   "source": "elevenlabs",
@@ -5598,7 +5754,7 @@
  {
   "id": "death-keeper",
   "area": "combat",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Impact Sounds) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Keeper goes down",
   "source": "cc0",
@@ -5608,12 +5764,15 @@
    "/sfx/kenney/death-keeper-k-2.ogg",
    "/sfx/el/death-keeper-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/death-keeper-el-1.mp3"
+  ]
  },
  {
   "id": "revive-keeper",
   "area": "combat",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Interface Sounds) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Keeper gets back up",
   "source": "cc0",
@@ -5622,12 +5781,15 @@
    "/sfx/kenney/revive-keeper-k-1.ogg",
    "/sfx/el/revive-keeper-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Interface Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Interface Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/kenney/revive-keeper-k-1.ogg"
+  ]
  },
  {
   "id": "death-hollow",
   "area": "combat",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Impact Sounds) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Hollow dies (hollow-disperse exists; this is the kill beat)",
   "source": "cc0",
@@ -5637,12 +5799,15 @@
    "/sfx/kenney/death-hollow-k-2.ogg",
    "/sfx/el/death-hollow-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/death-hollow-el-1.mp3"
+  ]
  },
  {
   "id": "hollow-aggro",
   "area": "combat",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1.2s) | Sonniss GDC takes",
   "desc": "A Hollow notices the keeper",
   "source": "elevenlabs",
@@ -5652,12 +5817,15 @@
    "/sfx/el/hollow-aggro-el-1.mp3",
    "/sfx/sonniss/hollow-aggro-s-1.ogg",
    "/sfx/sonniss/hollow-aggro-s-2.ogg"
+  ],
+  "picks": [
+   "/sfx/sonniss/hollow-aggro-s-2.ogg"
   ]
  },
  {
   "id": "hollow-hurt",
   "area": "combat",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Impact Sounds) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "A Hollow is hit",
   "source": "cc0",
@@ -5667,12 +5835,15 @@
    "/sfx/kenney/hollow-hurt-k-2.ogg",
    "/sfx/el/hollow-hurt-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/kenney/hollow-hurt-k-1.ogg"
+  ]
  },
  {
   "id": "punch-swing",
   "area": "combat",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (RPG Audio) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Unarmed punch swing",
   "source": "cc0",
@@ -5682,12 +5853,15 @@
    "/sfx/kenney/punch-swing-k-2.ogg",
    "/sfx/el/punch-swing-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: RPG Audio); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: RPG Audio); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/punch-swing-el-1.mp3"
+  ]
  },
  {
   "id": "punch-hit",
   "area": "combat",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Impact Sounds) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Unarmed punch lands",
   "source": "cc0",
@@ -5697,12 +5871,15 @@
    "/sfx/kenney/punch-hit-k-2.ogg",
    "/sfx/el/punch-hit-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/punch-hit-el-1.mp3"
+  ]
  },
  {
   "id": "mana-low",
   "area": "combat",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Interface Sounds) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Mana nearly out: soft warning",
   "source": "cc0",
@@ -5712,12 +5889,15 @@
    "/sfx/kenney/mana-low-k-2.ogg",
    "/sfx/el/mana-low-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Interface Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Interface Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/kenney/mana-low-k-2.ogg"
+  ]
  },
  {
   "id": "damage-number-tick",
   "area": "combat",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Interface Sounds) | M337: ElevenLabs take 1 (0.5s)",
   "desc": "Optional tick under a pooled damage number",
   "source": "cc0",
@@ -5727,7 +5907,10 @@
    "/sfx/kenney/damage-number-tick-k-2.ogg",
    "/sfx/el/damage-number-tick-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Interface Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Interface Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/kenney/damage-number-tick-k-1.ogg"
+  ]
  },
  {
   "id": "bag-open",
@@ -6110,7 +6293,7 @@
  {
   "id": "mp-friend-joined",
   "area": "multiplayer",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Interface Sounds) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "A friend joins the world",
   "source": "cc0",
@@ -6120,12 +6303,15 @@
    "/sfx/kenney/mp-friend-joined-k-2.ogg",
    "/sfx/el/mp-friend-joined-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Interface Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Interface Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/kenney/mp-friend-joined-k-1.ogg"
+  ]
  },
  {
   "id": "mp-friend-left",
   "area": "multiplayer",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Interface Sounds) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "A friend leaves",
   "source": "cc0",
@@ -6135,12 +6321,15 @@
    "/sfx/kenney/mp-friend-left-k-2.ogg",
    "/sfx/el/mp-friend-left-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Interface Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Interface Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/kenney/mp-friend-left-k-2.ogg"
+  ]
  },
  {
   "id": "mp-friend-nearby",
   "area": "multiplayer",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Interface Sounds) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "A friend comes into range",
   "source": "cc0",
@@ -6155,7 +6344,7 @@
  {
   "id": "mp-invite-sent",
   "area": "multiplayer",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Interface Sounds) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Invite sent",
   "source": "cc0",
@@ -6165,12 +6354,15 @@
    "/sfx/kenney/mp-invite-sent-k-2.ogg",
    "/sfx/el/mp-invite-sent-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Interface Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Interface Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/mp-invite-sent-el-1.mp3"
+  ]
  },
  {
   "id": "mp-party-formed",
   "area": "multiplayer",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Interface Sounds) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Party formed",
   "source": "cc0",
@@ -6180,12 +6372,15 @@
    "/sfx/kenney/mp-party-formed-k-2.ogg",
    "/sfx/el/mp-party-formed-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Interface Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Interface Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/kenney/mp-party-formed-k-1.ogg"
+  ]
  },
  {
   "id": "mp-ping",
   "area": "multiplayer",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Interface Sounds) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Ping or call out to a friend",
   "source": "cc0",
@@ -6195,12 +6390,15 @@
    "/sfx/kenney/mp-ping-k-2.ogg",
    "/sfx/el/mp-ping-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Interface Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Interface Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/mp-ping-el-1.mp3"
+  ]
  },
  {
   "id": "mp-remote-step",
   "area": "multiplayer",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1.2s)",
   "desc": "Remote player footstep (reuse step ids, attenuated and culled)",
   "source": "elevenlabs",
@@ -6213,7 +6411,7 @@
  {
   "id": "mp-remote-fire",
   "area": "multiplayer",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1.2s)",
   "desc": "Remote player gun shot (reuse gun ids, attenuated and culled)",
   "source": "elevenlabs",
@@ -6226,7 +6424,7 @@
  {
   "id": "work-farm-loop",
   "area": "stations",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (4s, loop) | Sonniss GDC takes",
   "desc": "Farm: working phrase while a run is going",
   "source": "elevenlabs",
@@ -6235,12 +6433,15 @@
   "files": [
    "/sfx/el/work-farm-loop-el-1.mp3",
    "/sfx/sonniss/work-farm-loop-s-1.ogg"
+  ],
+  "picks": [
+   "/sfx/sonniss/work-farm-loop-s-1.ogg"
   ]
  },
  {
   "id": "work-done-farm",
   "area": "stations",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Interface Sounds, RPG Audio) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Farm: a run lands, finish sting",
   "source": "cc0",
@@ -6250,12 +6451,15 @@
    "/sfx/kenney/work-done-farm-k-2.ogg",
    "/sfx/el/work-done-farm-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Interface Sounds, RPG Audio); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Interface Sounds, RPG Audio); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/kenney/work-done-farm-k-1.ogg"
+  ]
  },
  {
   "id": "work-cooking-loop",
   "area": "stations",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (4s, loop) | Sonniss GDC takes",
   "desc": "Cooking: working phrase while a run is going",
   "source": "elevenlabs",
@@ -6264,12 +6468,15 @@
   "files": [
    "/sfx/el/work-cooking-loop-el-1.mp3",
    "/sfx/sonniss/work-cooking-loop-s-1.ogg"
+  ],
+  "picks": [
+   "/sfx/sonniss/work-cooking-loop-s-1.ogg"
   ]
  },
  {
   "id": "work-done-cooking",
   "area": "stations",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (RPG Audio) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Cooking: a run lands, finish sting",
   "source": "cc0",
@@ -6284,7 +6491,7 @@
  {
   "id": "work-smith-loop",
   "area": "stations",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (4s, loop) | Sonniss GDC takes",
   "desc": "Smithy: working phrase while a run is going",
   "source": "elevenlabs",
@@ -6298,7 +6505,7 @@
  {
   "id": "work-done-smith",
   "area": "stations",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Impact Sounds) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Smithy: a run lands, finish sting",
   "source": "cc0",
@@ -6313,7 +6520,7 @@
  {
   "id": "work-crusher-loop",
   "area": "stations",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (4s, loop) | Sonniss GDC takes",
   "desc": "Crusher Table: working phrase while a run is going",
   "source": "elevenlabs",
@@ -6327,7 +6534,7 @@
  {
   "id": "work-done-crusher",
   "area": "stations",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Impact Sounds) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Crusher Table: a run lands, finish sting",
   "source": "cc0",
@@ -6337,12 +6544,15 @@
    "/sfx/kenney/work-done-crusher-k-2.ogg",
    "/sfx/el/work-done-crusher-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/work-done-crusher-el-1.mp3"
+  ]
  },
  {
   "id": "work-nook-loop",
   "area": "stations",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (4s, loop) | Sonniss GDC takes",
   "desc": "Cauldron Nook: working phrase while a run is going",
   "source": "elevenlabs",
@@ -6356,7 +6566,7 @@
  {
   "id": "work-done-nook",
   "area": "stations",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Interface Sounds, RPG Audio) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Cauldron Nook: a run lands, finish sting",
   "source": "cc0",
@@ -6371,7 +6581,7 @@
  {
   "id": "work-still-loop",
   "area": "stations",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (4s, loop) | Sonniss GDC takes",
   "desc": "Still: working phrase while a run is going",
   "source": "elevenlabs",
@@ -6385,7 +6595,7 @@
  {
   "id": "work-done-still",
   "area": "stations",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Interface Sounds) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Still: a run lands, finish sting",
   "source": "cc0",
@@ -6400,7 +6610,7 @@
  {
   "id": "work-desk-loop",
   "area": "stations",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (4s, loop) | Sonniss GDC takes",
   "desc": "Alchemy Desk: working phrase while a run is going",
   "source": "elevenlabs",
@@ -6409,12 +6619,15 @@
   "files": [
    "/sfx/el/work-desk-loop-el-1.mp3",
    "/sfx/sonniss/work-desk-loop-s-1.ogg"
+  ],
+  "picks": [
+   "/sfx/sonniss/work-desk-loop-s-1.ogg"
   ]
  },
  {
   "id": "work-done-desk",
   "area": "stations",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Interface Sounds, RPG Audio) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Alchemy Desk: a run lands, finish sting",
   "source": "cc0",
@@ -6429,7 +6642,7 @@
  {
   "id": "work-start",
   "area": "stations",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Interface Sounds, UI Audio) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Any station: a run starts",
   "source": "cc0",
@@ -6444,7 +6657,7 @@
  {
   "id": "work-blocked",
   "area": "stations",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Interface Sounds) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Any station: run blocked (no inputs or caps full)",
   "source": "cc0",
@@ -6459,7 +6672,7 @@
  {
   "id": "rinnshop-door",
   "area": "stations",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Impact Sounds, RPG Audio) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Rinn shop: door or bell",
   "source": "cc0",
@@ -6469,12 +6682,15 @@
    "/sfx/kenney/rinnshop-door-k-2.ogg",
    "/sfx/el/rinnshop-door-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Impact Sounds, RPG Audio); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Impact Sounds, RPG Audio); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/kenney/rinnshop-door-k-1.ogg"
+  ]
  },
  {
   "id": "plant-seed",
   "area": "world",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Impact Sounds, RPG Audio) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Plant a seed",
   "source": "cc0",
@@ -6484,12 +6700,15 @@
    "/sfx/kenney/plant-seed-k-2.ogg",
    "/sfx/el/plant-seed-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Impact Sounds, RPG Audio); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Impact Sounds, RPG Audio); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/plant-seed-el-1.mp3"
+  ]
  },
  {
   "id": "water-plant",
   "area": "world",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1.2s) | Sonniss GDC takes",
   "desc": "Water a plant",
   "source": "elevenlabs",
@@ -6499,12 +6718,15 @@
    "/sfx/el/water-plant-el-1.mp3",
    "/sfx/sonniss/water-plant-s-1.ogg",
    "/sfx/sonniss/water-plant-s-2.ogg"
+  ],
+  "picks": [
+   "/sfx/el/water-plant-el-1.mp3"
   ]
  },
  {
   "id": "harvest-crop",
   "area": "world",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Impact Sounds, RPG Audio) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Harvest a crop",
   "source": "cc0",
@@ -6514,12 +6736,15 @@
    "/sfx/kenney/harvest-crop-k-2.ogg",
    "/sfx/el/harvest-crop-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Impact Sounds, RPG Audio); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Impact Sounds, RPG Audio); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/harvest-crop-el-1.mp3"
+  ]
  },
  {
   "id": "dig",
   "area": "world",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Impact Sounds) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Dig into ground",
   "source": "cc0",
@@ -6529,12 +6754,15 @@
    "/sfx/kenney/dig-k-2.ogg",
    "/sfx/el/dig-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/dig-el-1.mp3"
+  ]
  },
  {
   "id": "place-build",
   "area": "world",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Impact Sounds) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Place a build piece",
   "source": "cc0",
@@ -6544,12 +6772,15 @@
    "/sfx/kenney/place-build-k-2.ogg",
    "/sfx/el/place-build-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/kenney/place-build-k-2.ogg"
+  ]
  },
  {
   "id": "remove-build",
   "area": "world",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Impact Sounds) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Remove a build piece",
   "source": "cc0",
@@ -6559,12 +6790,15 @@
    "/sfx/kenney/remove-build-k-2.ogg",
    "/sfx/el/remove-build-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/remove-build-el-1.mp3"
+  ]
  },
  {
   "id": "door-open",
   "area": "world",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (RPG Audio) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Door opens",
   "source": "cc0",
@@ -6574,12 +6808,15 @@
    "/sfx/kenney/door-open-k-2.ogg",
    "/sfx/el/door-open-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: RPG Audio); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: RPG Audio); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/kenney/door-open-k-1.ogg"
+  ]
  },
  {
   "id": "door-close",
   "area": "world",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (RPG Audio) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Door closes",
   "source": "cc0",
@@ -6589,12 +6826,15 @@
    "/sfx/kenney/door-close-k-2.ogg",
    "/sfx/el/door-close-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: RPG Audio); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: RPG Audio); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/kenney/door-close-k-1.ogg"
+  ]
  },
  {
   "id": "gate-open",
   "area": "world",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (RPG Audio, Sci-fi Sounds) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Gate or ring opens",
   "source": "cc0",
@@ -6604,12 +6844,15 @@
    "/sfx/kenney/gate-open-k-2.ogg",
    "/sfx/el/gate-open-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: RPG Audio, Sci-fi Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: RPG Audio, Sci-fi Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/gate-open-el-1.mp3"
+  ]
  },
  {
   "id": "pickup-coin",
   "area": "world",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (RPG Audio) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Pick up coin",
   "source": "cc0",
@@ -6619,12 +6862,15 @@
    "/sfx/kenney/pickup-coin-k-2.ogg",
    "/sfx/el/pickup-coin-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: RPG Audio); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: RPG Audio); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/kenney/pickup-coin-k-1.ogg"
+  ]
  },
  {
   "id": "craft-done",
   "area": "world",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Interface Sounds) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Generic craft done",
   "source": "cc0",
@@ -6634,12 +6880,15 @@
    "/sfx/kenney/craft-done-k-2.ogg",
    "/sfx/el/craft-done-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Interface Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Interface Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/craft-done-el-1.mp3"
+  ]
  },
  {
   "id": "tree-fall",
   "area": "world",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Impact Sounds, RPG Audio) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Tree falls",
   "source": "cc0",
@@ -6649,12 +6898,15 @@
    "/sfx/kenney/tree-fall-k-2.ogg",
    "/sfx/el/tree-fall-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Impact Sounds, RPG Audio); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Impact Sounds, RPG Audio); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/tree-fall-el-1.mp3"
+  ]
  },
  {
   "id": "crystal-break",
   "area": "world",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Impact Sounds) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Crystal breaks",
   "source": "cc0",
@@ -6664,7 +6916,10 @@
    "/sfx/kenney/crystal-break-k-2.ogg",
    "/sfx/el/crystal-break-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)"
+  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/crystal-break-el-1.mp3"
+  ]
  },
  {
   "id": "ambience-garden-bed",
@@ -6683,7 +6938,7 @@
  {
   "id": "music-garden-combat-1",
   "area": "music",
-  "status": "proposed",
+  "status": "yay",
   "note": "",
   "desc": "\"Hold the Garden\" (garden, combat layer). Suno, Alex 11-29.",
   "source": "suno",
@@ -6698,7 +6953,7 @@
  {
   "id": "music-garden-day-1",
   "area": "music",
-  "status": "proposed",
+  "status": "yay",
   "note": "",
   "desc": "\"Home Ground\" (garden, day). Suno, Alex 11-29.",
   "source": "suno",
@@ -6713,7 +6968,7 @@
  {
   "id": "music-garden-day-2",
   "area": "music",
-  "status": "proposed",
+  "status": "yay",
   "note": "",
   "desc": "\"Tending\" (garden, day). Suno, Alex 11-29.",
   "source": "suno",
@@ -6728,7 +6983,7 @@
  {
   "id": "music-garden-night-1",
   "area": "music",
-  "status": "proposed",
+  "status": "yay",
   "note": "",
   "desc": "\"Lanterns Low\" (garden, night). Suno, Alex 11-29.",
   "source": "suno",
@@ -6743,7 +6998,7 @@
  {
   "id": "music-garden-night-2",
   "area": "music",
-  "status": "proposed",
+  "status": "yay",
   "note": "",
   "desc": "\"Banked Coal\" (garden, night). Suno, Alex 11-29.",
   "source": "suno",
@@ -6758,7 +7013,7 @@
  {
   "id": "music-menu-title-1",
   "area": "music",
-  "status": "proposed",
+  "status": "yay",
   "note": "",
   "desc": "\"The World Has a Note\" (menus, title). Suno, Alex 11-29.",
   "source": "suno",
@@ -6773,7 +7028,7 @@
  {
   "id": "music-menu-title-2",
   "area": "music",
-  "status": "proposed",
+  "status": "yay",
   "note": "",
   "desc": "\"One Note, Two Places\" (menus, title). Suno, Alex 11-29.",
   "source": "suno",
@@ -6788,7 +7043,7 @@
  {
   "id": "music-wilds-meadow-combat-1",
   "area": "music",
-  "status": "proposed",
+  "status": "yay",
   "note": "",
   "desc": "\"Hollows in the Clover\" (wilds-meadow, combat layer). Suno, Alex 11-29.",
   "source": "suno",
@@ -6803,7 +7058,7 @@
  {
   "id": "music-wilds-meadow-day-1",
   "area": "music",
-  "status": "proposed",
+  "status": "yay",
   "note": "",
   "desc": "\"Open Country\" (wilds-meadow, day). Suno, Alex 11-29.",
   "source": "suno",
@@ -6818,7 +7073,7 @@
  {
   "id": "music-wilds-meadow-day-2",
   "area": "music",
-  "status": "proposed",
+  "status": "yay",
   "note": "",
   "desc": "\"Long Grass\" (wilds-meadow, day). Suno, Alex 11-29.",
   "source": "suno",
@@ -6833,7 +7088,7 @@
  {
   "id": "music-wilds-meadow-night-1",
   "area": "music",
-  "status": "proposed",
+  "status": "yay",
   "note": "",
   "desc": "\"Quiet Field\" (wilds-meadow, night). Suno, Alex 11-29.",
   "source": "suno",
@@ -6848,7 +7103,7 @@
  {
   "id": "music-wilds-meadow-night-2",
   "area": "music",
-  "status": "proposed",
+  "status": "yay",
   "note": "",
   "desc": "\"Dew Settling\" (wilds-meadow, night). Suno, Alex 11-29.",
   "source": "suno",
@@ -6863,7 +7118,7 @@
  {
   "id": "music-wilds-shore-day-1",
   "area": "music",
-  "status": "proposed",
+  "status": "yay",
   "note": "",
   "desc": "\"Salt and Sun\" (wilds-shore, day). Suno, Alex 11-29.",
   "source": "suno",
@@ -6878,7 +7133,7 @@
  {
   "id": "music-wilds-shore-day-2",
   "area": "music",
-  "status": "proposed",
+  "status": "yay",
   "note": "",
   "desc": "\"Driftwood\" (wilds-shore, day). Suno, Alex 11-29.",
   "source": "suno",
@@ -6893,7 +7148,7 @@
  {
   "id": "music-wilds-shore-night-1",
   "area": "music",
-  "status": "proposed",
+  "status": "yay",
   "note": "",
   "desc": "\"Low Tide\" (wilds-shore, night). Suno, Alex 11-29.",
   "source": "suno",
@@ -6908,7 +7163,7 @@
  {
   "id": "music-wilds-water-combat-1",
   "area": "music",
-  "status": "proposed",
+  "status": "yay",
   "note": "",
   "desc": "\"Rapids\" (wilds-water, combat layer). Suno, Alex 11-29.",
   "source": "suno",
@@ -6923,7 +7178,7 @@
  {
   "id": "music-wilds-water-combat-2",
   "area": "music",
-  "status": "proposed",
+  "status": "yay",
   "note": "",
   "desc": "\"Undertow\" (wilds-water, combat layer). Suno, Alex 11-29.",
   "source": "suno",
@@ -6938,7 +7193,7 @@
  {
   "id": "music-wilds-water-day-1",
   "area": "music",
-  "status": "proposed",
+  "status": "yay",
   "note": "",
   "desc": "\"Running Clear\" (wilds-water, day). Suno, Alex 11-29.",
   "source": "suno",
@@ -6953,7 +7208,7 @@
  {
   "id": "music-wilds-water-day-2",
   "area": "music",
-  "status": "proposed",
+  "status": "yay",
   "note": "",
   "desc": "\"Spring Light\" (wilds-water, day). Suno, Alex 11-29.",
   "source": "suno",
@@ -6968,7 +7223,7 @@
  {
   "id": "music-wilds-water-night-1",
   "area": "music",
-  "status": "proposed",
+  "status": "yay",
   "note": "",
   "desc": "\"Still Pool\" (wilds-water, night). Suno, Alex 11-29.",
   "source": "suno",
@@ -6983,7 +7238,7 @@
  {
   "id": "music-wilds-water-night-2",
   "area": "music",
-  "status": "proposed",
+  "status": "yay",
   "note": "",
   "desc": "\"Reed Shadow\" (wilds-water, night). Suno, Alex 11-29.",
   "source": "suno",
@@ -6998,7 +7253,7 @@
  {
   "id": "music-wilds-woods-combat-1",
   "area": "music",
-  "status": "proposed",
+  "status": "yay",
   "note": "",
   "desc": "\"Grey Between the Trees\" (wilds-woods, combat layer). Suno, Alex 11-29.",
   "source": "suno",
@@ -7013,7 +7268,7 @@
  {
   "id": "music-wilds-woods-combat-2",
   "area": "music",
-  "status": "proposed",
+  "status": "yay",
   "note": "",
   "desc": "\"Snapped Branch\" (wilds-woods, combat layer). Suno, Alex 11-29.",
   "source": "suno",
@@ -7028,7 +7283,7 @@
  {
   "id": "music-wilds-woods-day-1",
   "area": "music",
-  "status": "proposed",
+  "status": "yay",
   "note": "",
   "desc": "\"Dappled\" (wilds-woods, day). Suno, Alex 11-29.",
   "source": "suno",
@@ -7043,7 +7298,7 @@
  {
   "id": "music-wilds-woods-day-2",
   "area": "music",
-  "status": "proposed",
+  "status": "yay",
   "note": "",
   "desc": "\"Old Boughs\" (wilds-woods, day). Suno, Alex 11-29.",
   "source": "suno",
@@ -7058,7 +7313,7 @@
  {
   "id": "music-wilds-woods-night-1",
   "area": "music",
-  "status": "proposed",
+  "status": "yay",
   "note": "",
   "desc": "\"Moss Hush\" (wilds-woods, night). Suno, Alex 11-29.",
   "source": "suno",
@@ -7073,7 +7328,7 @@
  {
   "id": "music-wilds-woods-night-2",
   "area": "music",
-  "status": "proposed",
+  "status": "yay",
   "note": "",
   "desc": "\"Fern Dark\" (wilds-woods, night). Suno, Alex 11-29.",
   "source": "suno",
@@ -7309,7 +7564,7 @@
  {
   "id": "courser-engine",
   "area": "courser",
-  "status": "proposed",
+  "status": "yay",
   "note": "M321: the courser's voice; proposed. In play it sounds only when this row is yay, or with ?carsound=1 on the continent URL | M338: ElevenLabs take folded in from courser-engine-el",
   "desc": "Courser engine: pitch follows speed through a fake 5-gear box (climb, shift dip, climb), level rises with throttle and speed",
   "source": "synth",
@@ -7317,12 +7572,15 @@
   "files": [
    "/sfx/el/courser-engine-el-1.mp3"
   ],
-  "licence": "ElevenLabs Creator plan (commercial)"
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/courser-engine-el-1.mp3"
+  ]
  },
  {
   "id": "courser-tyre-squeal",
   "area": "courser",
-  "status": "proposed",
+  "status": "yay",
   "note": "M321: the courser's voice; proposed. In play it sounds only when this row is yay, or with ?carsound=1 on the continent URL | M338: ElevenLabs take folded in from courser-tyre-squeal-el",
   "desc": "Courser tyres squealing in a drift or a hard slide (from the slip angle, silent when slow or airborne)",
   "source": "synth",
@@ -7330,12 +7588,15 @@
   "files": [
    "/sfx/el/courser-tyre-squeal-el-1.mp3"
   ],
-  "licence": "ElevenLabs Creator plan (commercial)"
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/courser-tyre-squeal-el-1.mp3"
+  ]
  },
  {
   "id": "courser-wind",
   "area": "courser",
-  "status": "proposed",
+  "status": "yay",
   "note": "M321: the courser's voice; proposed. In play it sounds only when this row is yay, or with ?carsound=1 on the continent URL | M338: ElevenLabs take folded in from courser-wind-el",
   "desc": "Wind rushing past the courser, rising with the square of the speed",
   "source": "synth",
@@ -7343,12 +7604,15 @@
   "files": [
    "/sfx/el/courser-wind-el-1.mp3"
   ],
-  "licence": "ElevenLabs Creator plan (commercial)"
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/courser-wind-el-1.mp3"
+  ]
  },
  {
   "id": "courser-impact",
   "area": "courser",
-  "status": "proposed",
+  "status": "yay",
   "note": "M321: the courser's voice; proposed. In play it sounds only when this row is yay, or with ?carsound=1 on the continent URL | M338: ElevenLabs take folded in from courser-impact-el",
   "desc": "Courser hitting a wall or rail: a low thump, harder the more speed it took",
   "source": "synth",
@@ -7356,7 +7620,10 @@
   "files": [
    "/sfx/el/courser-impact-el-1.mp3"
   ],
-  "licence": "ElevenLabs Creator plan (commercial)"
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/courser-impact-el-1.mp3"
+  ]
  },
  {
   "id": "radio-host-lastdark",
@@ -7385,13 +7652,16 @@
  {
   "id": "radio-static",
   "area": "courser",
-  "status": "proposed",
+  "status": "yay",
   "note": "M332: the courser radio; proposed. Plays with the radio (?radio=1) | M338: ElevenLabs take folded in from radio-static-el",
   "desc": "Radio static: band-passed noise between stations and on the frontier roads (trail, pass), where reception fades",
   "source": "synth",
   "files": [
    "/sfx/el/radio-static-el-1.mp3"
   ],
-  "licence": "ElevenLabs Creator plan (commercial)"
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "picks": [
+   "/sfx/el/radio-static-el-1.mp3"
+  ]
  }
 ]
