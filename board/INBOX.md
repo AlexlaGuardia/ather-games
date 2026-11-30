@@ -304,3 +304,5 @@
 - 11-29 18:01 Alex: "establish a list of assets that we still need ingame... so many little things... hard to keep track of" -> hub running an asset-gap sweep
 - 11-29 19:10 Alex: "our game is not meant to be played on the phone.. its a desktop game lets save ourselves the heartach and give phones an 'sorry not compatible with phones' screen and lay it to rest" -> M305
 - 11-29 20:23 Alex: "the areas in the map that were infected and turned into void.. then we reset the wilds but the ruined zones are still void.. check that out whenever" -> M306
+- 11-30 05:44 Alex: "theres still a massive empty void in one of the zones that died off during testing ..we reset the wilds but the void remains.. i can even see the buildings down there" -> M306 reopened (5f28779f fix did not clear it on his save)
+- 11-30 05:44 Alex: "the grass.. it doesnt look good as is since its only simulating the grass that would be around the player lets go ahead and roll the grass back and pin it if its something that shouldnt be in a web socket game" -> M285 roll back + park
