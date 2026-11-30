@@ -25,3 +25,19 @@ drive). Every lit Lambert / Standard / Phong material is swapped at runtime for 
 colour, map, vertex colours (baked AO), instance colours, emissive (living glow), transparency, side, flat shading, userData and
 the shader patch. Never swapped: Toon (spirits / folk: unchanged), Basic, Shader, water (userData.water), userData.toonKeep.
 Source animation (glow pulse, fade) is mirrored onto the twin each frame. Probe: `window.__toonWorld`.
+
+## Sheet + M283 gauge (prod build vBStHy3vGLALWuBtmL50S, EliteDesk d3d12 1280x800, owner, scripts/m286s3-toon-sheet.mts)
+`sheet.jpg`: garden / Glade / Wilds meadow (-330,1520) / settlement s1-0 (Tansybrake), hours 9 / 13 / 19, each pair as shipped | ?toon=1.
+Twins made: garden 80, Glade 142, meadow ~369 (336 Lambert, 23 Standard, 10 Phong), settlement ~382. Hour 13, median of 8 s:
+
+| Place | calls off / on | tris off / on | fps off / on (same session) |
+|---|---|---|---|
+| garden | 59 / 59 | 91,353 / 91,353 | 33.7 / 32.6 |
+| Glade | 127 / 127 | 190,251 / 190,251 | 31.9 / 29.7 |
+| Wilds meadow | 82 / 83 | 299,767 / 302,382 | 30.1 / 33.9 |
+| settlement | 125 / 121 | 344,889 / 332,601 | 28.3 / 31.2 |
+
+Toon adds no draws (it is a material swap: the same programs per material, one twin per source). The settlement's -4 calls /
+-3.6% tris (the check's 3% bound FAILED) is scene drift between two page loads (the keeper lands within 6 m, folk walk), not the
+material. Settlement and meadow frames are close but not pixel-identical pairs (wildsAt landing tolerance). 0 page errors,
+0 shader errors both ways; a non-owner with ?toon=1 gets nothing.
