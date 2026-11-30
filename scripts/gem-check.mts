@@ -81,10 +81,12 @@ try {
   await q.evaluateOnNewDocument('window.__name = (f) => f')
   await q.evaluateOnNewDocument(() => { localStorage.setItem('ather:shimmer:birthRune', 'star') })   // born, gems not given: stage 'greg'
   await q.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg&morel=fast`, { waitUntil: 'load', timeout: 240000 })
+  await q.bringToFront()   // M305 11-30: the hints count only ACTIVE play (document visible); a page in a 2nd context behind the first stays hidden
   ok(await poll(() => q.evaluate(() => (window as any).__ather?.zone?.() === 'wilds' && !!(window as any).__morelHints), 240000), '7. in the Wilds on the errand, hints mounted')
   const H = () => q.evaluate(() => (window as any).__morelHints.said()) as Promise<string[]>
   const t1 = Date.now()
   ok(await poll(async () => (await H()).length >= 1, 120000), `7. standing idle: Morel gives a hint (${((Date.now() - t1) / 1000).toFixed(0)} s; fast stall = 12 s)`)
+  if (!(await H()).length) console.log('  diag 7:', JSON.stringify(await q.evaluate(() => ({ vis: document.visibilityState, watch: (window as any).__morelHints?.watch?.(), errand: JSON.parse(localStorage.getItem('open.journal.v1') ?? 'null')?.entries?.find?.((e: any) => e.id === 'errand') ?? null, talk: !!document.querySelector('[data-talk]') }))))
   const h1 = await H()
   ok(h1[0]?.startsWith('greg:0'), `7. it is the errand stage's first hint (${h1.join(',')})`)
   ok(await q.evaluate(() => [...document.querySelectorAll('[data-say="morel"]')].some(e => /Gregory/.test(e.textContent ?? ''))), '7. the hint is on the message line')
@@ -126,6 +128,7 @@ try {
       vessels: [{ id: 'starter-bracelet', kind: 'bracelet', label: 'Bracelet', word: null }, { id: 'starter-glove', kind: 'glove', label: 'Glove', word: null }], tactical: 'starter-bracelet', signature: 'starter-glove' }))
   })
   await ph.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+  await ph.bringToFront()   // M305 11-30: pointer lock (the 'Click to play' card) is refused to a page that is not the front tab
   ok(await poll(() => ph.evaluate(() => (window as any).__ather?.zone?.() === 'wilds' && !!(window as any).__morel), 240000), '9. desktop 1280x800: in the Wilds, Morel mounted')
   await sleep(3000); await dismissStartCard(ph); await sleep(800)
   await ph.mouse.click(640, 400); await sleep(800)   // pointer lock
