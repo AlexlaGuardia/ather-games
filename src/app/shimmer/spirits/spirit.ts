@@ -199,6 +199,8 @@ export const AWAKENED_NAMES: Readonly<Partial<Record<string, Readonly<Record<Awa
   lumebear: { champion: 'Lumebrak', virtuoso: 'Lumebaya', ace: 'Lumebis', enigma: 'Lumun' },
   // M244 sheet 31: Tidebear (Water), same canon line (art LOCKED athernyx #093-096, Alex 'yes x 24' ad52199); Hibernyx = the pure Virtuoso (ruled 2026-07-05)
   tidebear: { champion: 'Tidebrok', virtuoso: 'Hibernyx', ace: 'Tidebvex', enigma: 'Tidebmyr' },
+  // M244 sheet 34: Cragbear (Earth), same canon line (art LOCKED athernyx #105-108, Alex 'yes x 24' ad52199); Cragmok = the pure Champion
+  cragbear: { champion: 'Cragmok', virtuoso: 'Cragbelle', ace: 'Cragbris', enigma: 'Cragbeth' },
   // M244 sheet 32: Cragowl (Earth), canon spirits-species.md 'Named, the Athowl line' (art LOCKED athernyx #069-072, Alex 'yes x 24' ad52199); Cragrend = the pure Champion
   cragowl: { champion: 'Cragrend', virtuoso: 'Cragowenne', ace: 'Cragowvex', enigma: 'Cragowun' },
   // M244 sheet 28: Aurlotl (Mana), canon spirits-species.md 'Aurlotl (Mana)' (art LOCKED athernyx #117-120, Magii #19149; Aureth picked by Alex 11-28)
