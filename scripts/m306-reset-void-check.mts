@@ -23,10 +23,32 @@ const DB = '/root/ather-games/data/accounts.db'
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(c ? '  ok  ' : '  FAIL', m); if (!c) fails++ }
-const ZONE = 'z1,3', ZONE2 = 'z0,1', OLD = Date.now() - 2 * 864e5
+// OLD = a second before this run starts: before THIS run's reset, after any earlier run's (whose `reset` stamp cuts an older seed: M306b)
+const ZONE = 'z1,3', ZONE2 = 'z0,1', OLD = Date.now() - 1000
 
 const ro = existsSync(DB) ? new DatabaseSync(DB, { readOnly: true }) : null
 const acctOf = (u: string) => ro?.prepare('SELECT user_id, username FROM accounts WHERE username = ?').get(u) as { user_id: string; username: string } | undefined
+// ── --audit <name> (M306b, Alex 11-30 05:44 "the void remains"): READ-ONLY, any keeper (it never writes, so it may name a real one).
+//    Says where her lost zones live (her save's spread map, her cluster's record) and whether that record was reset since 5f28779f
+//    (the `reset` stamp). Lost zones + no stamp = the Reset Wilds she ran was the pre-fix one: run it again. exit 1 = still void.
+const AUDIT = process.argv.includes('--audit') ? flag('--audit', '') : null
+if (AUDIT !== null) {
+  const k = ro && AUDIT ? acctOf(AUDIT) : undefined
+  if (!k) { console.log(`FAIL --audit: no keeper '${AUDIT}' (or no ${DB} on this box)`); process.exit(1) }
+  const sv = ro!.prepare("SELECT data, rev FROM saves WHERE user_id = ? AND game = 'open'").get(k.user_id) as { data: string; rev: number } | undefined
+  let mine: string[] = []
+  try { const m = JSON.parse(JSON.parse(sv?.data ?? '{}').garden?.keys?.['ather.spreadmap.v1'] ?? '{}'); mine = Object.keys(m.lost ?? {}).sort() } catch { /* no map */ }
+  const cm = ro!.prepare('SELECT cluster_id FROM cluster_members WHERE user_id = ?').get(k.user_id) as { cluster_id: string } | undefined
+  const lr = cm ? ro!.prepare('SELECT data FROM cluster_ledgers WHERE cluster_id = ?').get(cm.cluster_id) as { data: string } | undefined : undefined
+  const rec = lr ? JSON.parse(lr.data) as { lost?: Record<string, unknown>; reset?: number } : null
+  const theirs = Object.keys(rec?.lost ?? {}).sort()
+  console.log(`audit ${k.username} (${k.user_id}) save rev ${sv?.rev ?? '-'}`)
+  console.log(`  save spread map lost: ${mine.join(' ') || '(none)'}`)
+  console.log(`  cluster ${cm?.cluster_id ?? '(none)'} record lost: ${theirs.join(' ') || '(none)'} · reset stamp: ${rec?.reset ? new Date(rec.reset).toISOString() : '(never: no Reset Wilds since the M306 fix)'}`)
+  const vo = mine.length > 0 || theirs.length > 0
+  console.log(vo ? `  STILL VOID: ${[...new Set([...mine, ...theirs])].length} lost zones${rec && !rec.reset ? ' (the cluster record was never reset: run Reset Wilds on this keeper again)' : ''}` : '  CLEAR: no lost zone in her save or her cluster record')
+  process.exit(vo ? 1 : 0)
+}
 const a = acctOf(USER), b = acctOf(MATE)
 if (!a || !b) { console.log(`FAIL no account ${!a ? USER : MATE}`); process.exit(1) }
 const cl = (uid: string) => (ro!.prepare('SELECT cluster_id FROM cluster_members WHERE user_id = ?').get(uid) as { cluster_id: string } | undefined)?.cluster_id
