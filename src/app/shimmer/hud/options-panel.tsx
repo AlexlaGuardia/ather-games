@@ -46,7 +46,7 @@ export function OptionSlider({ label, value, min = 0, max = 1, step = 0.05, onCh
 export const OptionHead = ({ children, tone = 'hk-soft' }: { children: React.ReactNode; tone?: string }) =>
   <div className={`hk-label pt-2 text-[14px] ${tone}`}>{children}</div>
 
-export function OptionsPanel({ onClose, isOwner, game, chord, video, sound, controls, dev, initial = 'game', leave, exit }: {
+export function OptionsPanel({ onClose, isOwner, game, chord, video, sound, controls, dev, initial = 'game', leave, exit, centered = false }: {
   onClose: () => void
   /**
    * The keeper of the realm (`/api/owner`). Gates the Dev TAB. ⚠ This flag hides the DOOR; the dev
@@ -68,6 +68,12 @@ export function OptionsPanel({ onClose, isOwner, game, chord, video, sound, cont
   leave?: React.ReactNode
   /** BETA M263: the row DIRECTLY under Resume (the open world's 'Exit game' to the landing page) */
   exit?: React.ReactNode
+  /**
+   * Alex 11-30: the open world's Options sits in the MIDDLE of the screen and is bigger, so more rows show and every tab
+   * (Dev included) fits the one-row tab strip. ⚠ That strip scrolls sideways with its scrollbar HIDDEN: at the old 360px
+   * sheet the 6th tab (Dev, after Chord joined) sat past the edge, in the DOM but invisible. Same look, layout only.
+   */
+  centered?: boolean
 }) {
   const [tab, setTab] = useState<OptionsTab>(initial)
   const tabs: [OptionsTab, string][] = [['game', 'Game'], ['video', 'Video'], ['sound', 'Sound'], ['controls', 'Controls']]
@@ -77,8 +83,9 @@ export function OptionsPanel({ onClose, isOwner, game, chord, video, sound, cont
     // ★ Carved Hearth (Phase 7): a side SHEET, not a modal — it hangs in the corner over the world
     // the way the dark sheet did, so the world stays visible while you tune its look. Capped to the
     // viewport and scrolling past it: with the Dev rows the panel outgrew a 760px window.
-    <div className="absolute top-5 right-5 z-[40] pointer-events-auto">
-      <HearthFrame title="Options" maxWidth={360} backdrop={false} onClose={onClose}
+    <div className={centered ? 'absolute inset-0 z-[40] flex items-center justify-center pointer-events-none' : 'absolute top-5 right-5 z-[40] pointer-events-auto'}>
+      <div className={centered ? 'pointer-events-auto' : 'contents'}>
+      <HearthFrame title="Options" maxWidth={centered ? 600 : 360} backdrop={false} onClose={onClose}
                    bodyClass="p-3.5 pt-2 space-y-2.5"
                    head={<HearthTabs tabs={tabs.map(([id, label]) => ({ id, label }))} active={tab} onPick={id => setTab(id as OptionsTab)} />}>
       {tab === 'game' && (<>
@@ -101,6 +108,7 @@ export function OptionsPanel({ onClose, isOwner, game, chord, video, sound, cont
       {tab === 'controls' && controls}
       {isOwner && tab === 'dev' && dev}
       </HearthFrame>
+      </div>
     </div>
   )
 }

@@ -196,7 +196,7 @@ export function OpenOptions({ onClose, keys = WALK_KEYS, extraGame, inGarden = f
   useEffect(() => { fetch('/api/owner', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => setOwner(!!j?.owner)).catch(() => {}) }, [])
   return (
     <div data-panel="options" className="fixed inset-0 z-[40] pointer-events-none">
-      <OptionsPanel onClose={onClose} isOwner={isOwner}
+      <OptionsPanel onClose={onClose} isOwner={isOwner} centered
         leave={<KeepersSection canSwitch={inGarden} title="Keepers list" />}
         // BETA M263 (Alex 11-28): 'Exit game' under Resume, to the landing page. A plain <a href>, so it is a FULL document
         // navigation: the browser fires pagehide/beforeunload and every save-on-leave the game already has runs (cloud-sync's
