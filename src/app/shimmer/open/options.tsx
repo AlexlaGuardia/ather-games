@@ -219,7 +219,7 @@ export function OpenOptions({ onClose, keys = WALK_KEYS, extraGame, inGarden = f
         sound={<>
           <OptionSlider label="volume" value={s.volume} onChange={v => setSettings({ volume: v })} format={v => `${Math.round(v * 100)}%`} />
           <MusicSlider />
-          <p className="text-[12px] italic leading-snug hk-faint" style={hearthDisplay}>The open world is quiet for now. This is kept for when its sound arrives.</p>
+          <p className="text-[12px] italic leading-snug hk-faint" style={hearthDisplay}>The music changes with the place, the hour and a fight.</p>
         </>}
         controls={<>
           <OptionHead>Look</OptionHead>
