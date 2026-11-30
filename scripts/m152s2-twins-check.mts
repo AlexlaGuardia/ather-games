@@ -59,6 +59,8 @@ async function leg(phone: boolean) {
   ok(await poll(async () => { const k = await p.evaluate(() => (window as any).__fpGun?.key?.() ?? ''); return k.startsWith('twins') }, 10000) && !!(await p.evaluate(() => (window as any).__fpGun?.twins?.())), `${L}: the two-gun rig is drawn (key ${await p.evaluate(() => (window as any).__fpGun?.key?.())})`)
   await p.screenshot({ path: `${out}/${L}-4-drawn.png` })
   // 3b · two guns in first person + the rune halves
+  const pill = await p.evaluate(() => /DB2 Twins\s*\d+ \/ \d+|DB2 Twins\s*reloading/.test(document.body.innerText))
+  ok(pill, `${L}: the gun pill names them 'DB2 Twins' (ruled b9d6897)`)
   const tw0 = await p.evaluate(() => (window as any).__fpGun.twins())
   const onScr = (v: number[] | undefined) => !!v && Math.abs(v[0]) <= 1 && Math.abs(v[1]) <= 1
   ok(!!tw0 && onScr(tw0.muzzle.left) && onScr(tw0.muzzle.right) && tw0.muzzle.left[0] < tw0.muzzle.right[0], `${L}: two guns in view, left of right (muzzles L ${JSON.stringify(tw0?.muzzle?.left)} R ${JSON.stringify(tw0?.muzzle?.right)})`)

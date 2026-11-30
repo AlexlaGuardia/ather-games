@@ -14,6 +14,7 @@
 // CANON_GAPS for Magii; UI copy stays plain until it is authored. Desktop: pointer lock + keys. Phone (11-15): shared/
 // touch-controls (stick, drag-look, jump/slide/fire, context taps that press the same keys this page handles).
 
+import { shopName } from '../business/gun-shop'   // M152 s2: the gun pill reads the shop's name casing
 import { OwnerReady } from '../shared/owner-ready'
 import { PerfGauge, PerfGaugeProbe } from '../shared/perf-gauge'   // M283: the owner's perf gauge (Backquote)
 import { LoadScreen } from '../shared/load-screen'
@@ -2289,7 +2290,7 @@ function AtherSliceGame() {
           owned={owned} onExpand={() => setPanel({ kind: 'map', view: 'ather', travel: false })} quest={fsOn} />}
         status={[
           { label: hud.where },
-          ...(zone.kind === 'wilds' && chud ? [{ label: chud.gun.charAt(0) + chud.gun.slice(1).toLowerCase(), value: chud.reloading ? 'reloading' : `${chud.ammo} / ${chud.clip}` }] : []),
+          ...(zone.kind === 'wilds' && chud ? [{ label: shopName(chud.gun),   /* M152 s2: the shop's casing (a word with a digit kept: 'DB2 Twins', ruled b9d6897) */ value: chud.reloading ? 'reloading' : `${chud.ammo} / ${chud.clip}` }] : []),
           ...(potionCool > 0 ? [{ label: 'Potion', value: `${potionCool} s` }] : []),   // M78: the shared cooldown
           { label: 'Grey matter', value: garden.grey, accent: true },
           { label: 'Grimoire', value: pagesNow },
