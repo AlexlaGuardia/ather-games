@@ -28,13 +28,13 @@ async function open(br: Browser, phone: boolean): Promise<Leg> {
     await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
     const cdp = await p.createCDPSession()
     await cdp.send('Emulation.setEmitTouchEventsForMouse', { enabled: true, configuration: 'mobile' })
-    await p.emulateMediaFeatures([{ name: 'pointer', value: 'coarse' }, { name: 'any-pointer', value: 'coarse' }, { name: 'hover', value: 'none' }, { name: 'any-hover', value: 'none' }])
+    await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'pointer', value: 'coarse' }, { name: 'any-pointer', value: 'coarse' }, { name: 'hover', value: 'none' }, { name: 'any-hover', value: 'none' }] })
   } else {
     await p.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 })
   }
   return { p, js }
 }
-const go = async (l: Leg, path: string) => { l.js.clear(); await l.p.goto(`${url}${path}`, { waitUntil: 'networkidle2', timeout: 120000 }).catch(e => console.log('goto', path, String(e).slice(0, 120))); await sleep(2500) }
+const go = async (l: Leg, path: string) => { l.js.clear(); await l.p.goto(`${url}${path}`, { waitUntil: 'networkidle2', timeout: 45000 }).catch(e => console.log('goto (busy network, continuing)', path, String(e).slice(0, 80))); await sleep(2500) }
 const card = (p: Page) => p.evaluate(() => !!document.querySelector('[data-testid="desktop-only-card"]'))
 const canvases = (p: Page) => p.evaluate(() => document.querySelectorAll('canvas').length)
 const fine = (p: Page) => p.evaluate(() => matchMedia('(pointer: fine)').matches || matchMedia('(any-pointer: fine)').matches)
@@ -84,8 +84,13 @@ try {
     await go(pa, path)
     ok(!(await card(pa.p)), `phone ${path}: no card`)
     if (path === '/manana') {
-      await pa.p.waitForFunction(() => document.querySelectorAll('canvas').length > 0, { timeout: 60000, polling: 500 }).catch(() => {})
-      ok((await canvases(pa.p)) > 0, `phone /manana: game canvas mounts (${await canvases(pa.p)})`)
+      // Mana'nana opens on its Home (Story / Endless / Daily). A real tap on Endless must start the DOM board (MOVES counter).
+      await pa.p.waitForFunction(() => /endless/i.test(document.body.innerText), { timeout: 60000, polling: 500 }).catch(() => {})
+      const btn = await pa.p.evaluate(() => { const b = [...document.querySelectorAll('button')].find(x => /^endless/i.test((x.textContent ?? '').trim())); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })
+      ok(!!btn, 'phone /manana: the game home renders (Endless button)')
+      if (btn) { await pa.p.touchscreen.tap(btn.x, btn.y); await sleep(300) }
+      await pa.p.waitForFunction(() => /moves/i.test(document.body.innerText), { timeout: 20000, polling: 300 }).catch(() => {})
+      ok(await pa.p.evaluate(() => /moves/i.test(document.body.innerText)), 'phone /manana: tapping Endless starts the board (MOVES counter up)')
     } else {
       ok((await pa.p.evaluate(() => document.querySelectorAll('a[href]').length)) > 3, 'phone /arcade: the arcade renders')
     }
