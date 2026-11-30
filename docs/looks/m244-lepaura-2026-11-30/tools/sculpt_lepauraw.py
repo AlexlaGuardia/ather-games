@@ -31,7 +31,8 @@ def disp(h):
     return np.round(255 * np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)).astype(int)
 
 # the pose (rig_lepauraw.py reads these): root turned STAND rad about x round PIVOT; HOVER = lift off the ground in glb
-STAND = {'lepaurok': -.75, 'lepaurelle': -.80, 'lepauris': .55, 'aurun': 0.}[FORM]   # lepauris: tipped FORWARD into a leap
+BIPED = FORM in ('lepaurok', 'lepaurelle')                                                  # v2 (11-30 hub look): long two-bone hind legs, built standing
+STAND = {'lepaurok': 0., 'lepaurelle': 0., 'lepauris': .55, 'aurun': 0.}[FORM]   # lepauris: tipped FORWARD into a leap
 PIVOT = V3(0, .03, -.16) if FORM != 'lepauris' else V3(0, .22, -.02)
 HOVER = {'lepauris': .16, 'aurun': .07}.get(FORM, 0.)
 GLOWJ = V3(0, .17, -.03)
@@ -79,43 +80,96 @@ def eyes_to(iris, rim=None):
     if rim: src = src.replace('(40, 52, 96)', str(tuple(rim)))
     S._eyes_src = src; exec(compile(src, 'lep_eyes', 'exec'), S.__dict__)
 
+def onto(fld, a, d, sink=.004):
+    """the point where a ray from a (inside) along d leaves the surface fld, pulled back `sink`"""
+    a, d = V3(*a), V3(*d); d = d / np.linalg.norm(d); lo, hi = 0., .6
+    for _ in range(40): m = (lo + hi) / 2; lo, hi = (m, hi) if fld(mirror((a + d * m)[None]))[0] < 0 else (lo, m)
+    return a + d * (lo - sink)
+def leg_field(B):
+    """v2 STANDING LEGS (x >= 0, mirrored): thigh (hip -> knee, knee forward), shin (knee -> ankle), a long flat hare foot with three toes"""
+    def legs(M):
+        d = su(cone(M, B['HIP'], B['KNEE'], *B['RT']), cone(M, B['KNEE'], B['ANKLE'], *B['RS']), .03)
+        if 'MUS' in B: d = su(d, ell(M, *B['MUS']), .05)                                       # the thigh muscle
+        c, r = B['FOOT']; d = su(d, ell(M, c, r), .035)
+        for dx in (-.30, 0, .30): d = su(d, ell(M, c + V3(dx * r[0] * 1.6, -.15 * r[1], .80 * r[2]), (.30 * r[0], .70 * r[1], .30 * r[2])), .012)
+        return d
+    return legs
+def flat_band(Q, w, nrm, col, bone='glow'):
+    """a FLAT ribbon (both faces) along Q: width w (per point) across the unit vectors nrm x tangent"""
+    Q = np.asarray(Q, float); n = len(Q); T = np.gradient(Q, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True)
+    A = np.cross(nrm, T); A /= np.linalg.norm(A, axis=1, keepdims=True); N = np.cross(T, A); w = np.broadcast_to(np.asarray(w, float), (n,))[:, None]
+    for sgn in (1, -1):
+        P = np.vstack([Q + A * w / 2 + sgn * .002 * N, Q - A * w / 2 + sgn * .002 * N]); Fc = []
+        for i in range(n - 1): Fc += [(i, n + i, n + i + 1), (i, n + i + 1, i + 1)] if sgn > 0 else [(i, n + i + 1, n + i), (i, i + 1, n + i + 1)]
+        AURA.append((P, np.array(Fc), col, bone))
+def disc(c, r, z, col, n=56, rings=4):
+    """a FILLED disc facing +z (both faces), centre c"""
+    a = np.arange(n) / n * 2 * np.pi; P = [V3(*c)]
+    for k in range(1, rings + 1): P += [V3(*c) + V3(r * k / rings * np.cos(t), r * k / rings * np.sin(t), 0) for t in a]
+    P = np.array(P); Fc = [(0, 1 + i, 1 + (i + 1) % n) for i in range(n)]
+    for k in range(rings - 1):
+        p, q = 1 + k * n, 1 + (k + 1) * n; Fc += [f for i in range(n) for f in ((p + i, q + i, q + (i + 1) % n), (p + i, q + (i + 1) % n, p + (i + 1) % n))]
+    Fc = np.array(Fc); m = len(P); P2 = P - V3(0, 0, z)
+    AURA.append((np.vstack([P, P2]), np.vstack([Fc, Fc[:, ::-1] + m]), col, 'glow'))
+
 if FORM == 'lepaurok':
     COAT, HEAD, FRONT = '#8e81b8', '#9285bc', '#ada2cc'
-    body0 = scaled(RAW_BODY, (0, .20, -.01), (1.24, 1.08, 1.16))
-    # raised gold diamond plates (octahedra, flat faces) over her chest, belly, shoulders and haunches (x >= 0, mirrored)
-    GEMS = [((.075, .335, .205), (0, 1, -.1), (.30, 0, 1), .036, .024), ((.065, .200, .232), (0, 1, 0), (.25, 0, 1), .034, .023),
-            ((.205, .375, .115), (.15, 1, 0), (1, 0, .6), .032, .022), ((.255, .250, .085), (0, 1, .1), (1, 0, .45), .030, .021),
-            ((.312, .150, -.020), (0, 1, 0), (1, 0, .15), .036, .024), ((.290, .100, -.140), (0, 1, .3), (1, 0, -.2), .028, .019),
-            ((0, .265, .228), (0, 1, 0), (0, 0, 1), .030, .022), ((.150, .110, .170), (0, 1, 0), (.6, 0, 1), .028, .020), ((.215, .060, .060), (0, 1, 0), (1, 0, .5), .026, .018)]
-    GEMS = [(c, u, f, a * 1.75, b * 1.75) for c, u, f, a, b in GEMS]
+    # v2: a STANDING brawler on long legs: a broad chest over a narrow waist, a strong pelvis, thick two-bone hind legs, big feet
+    BIP = dict(FL=-.40, HIP=V3(.115, .02, -.02), KNEE=V3(.135, -.19, .06), ANKLE=V3(.135, -.343, -.03), RT=(.100, .072), RS=(.066, .050),
+               MUS=(V3(.130, -.065, .005), (.095, .130, .105)), FOOT=(V3(.135, -.362, .065), V3(.074, .036, .125)),
+               SH=V3(.225, .365, .020), HAND=V3(.268, .195, .075), hips=(0, .10, -.02), chest=(0, .26, .01), neck=(0, .40, .03), tail=(0, .06, -.19),
+               cap_hips=((0, -.03, -.02), (0, .20, -.02), .26))
+    def body0(M):
+        d = ell(M, (0, .320, .020), (.235, .140, .170)); d = su(d, ell(M, (0, .180, 0), (.135, .090, .125)), .07)
+        return su(d, ell(M, (0, .060, -.020), (.175, .100, .140)), .07)
+    S.feet = leg_field(BIP)
+    S.arms = lambda M: su(cone(M, BIP['SH'], BIP['HAND'], .062, .052), ell(M, BIP['HAND'] + V3(.006, -.022, .012), (.060, .056, .060)), .03)   # heavy arms + fists
+    # raised gold diamond plates, each set ON her surface (a ray from inside out): pecs, shoulders, belly centre, lower belly, thighs (x >= 0, mirrored)
+    tor = lambda M: np.minimum(body0(M), S.arms(M))
+    GEMS = []
+    for fld, a, d, up, ga, gb in ((tor, (.07, .345, 0), (.28, 0, 1), (0, 1, -.1), .052, .036), (tor, (.18, .390, 0), (1, .1, .45), (.15, 1, 0), .048, .034),
+                                  (body0, (0, .225, 0), (0, 0, 1), (0, 1, 0), .052, .038), (body0, (.06, .110, 0), (.35, 0, 1), (0, 1, 0), .042, .030),
+                                  (S.feet, (.125, -.080, 0), (.55, 0, 1), (0, 1, .1), .050, .034)):
+        c = onto(fld, a, d); GEMS.append((tuple(c), up, tuple(V3(*d) / np.linalg.norm(d)), ga * 1.35, gb * 1.35))
     gemf = lambda M: np.min([C.gem(mirror(M), *g) for g in GEMS], axis=0)
-    S.tail = scaled(_tail, (0, .10, -.24), (.60, .55, .60))
+    S.tail = lambda M: scaled(_tail, (0, .10, -.24), (.60, .55, .60))(M - V3(0, -.03, .045))
     S.body = lambda M: su(body0(M), gemf(M), .004)
-    S.feet = lambda M: su(_feet(M), ell(mirror(M), (.140, .040, .200), (.090, .048, .115)), .02)
-    S.arms = lambda M: su(_arms(M), ell(mirror(M), (.150, .245, .180), (.056, .056, .056)), .03)   # heavy fists
     OFF = [0, 1, 3]
     EXTRA_CLS.append(lambda V: np.clip(-gemf(V) + .002, -.05, .05)); EXTRA_PAL.append(GOLD)
     eyes_to((96, 84, 110), (40, 34, 52))
     for x, s in ((1, 'l'), (-1, 'r')):                                                       # a gold orb in each fist, on the paw bone (rest space)
-        c = V3(x * .165, .225, .265); ball(c, .080, GOLDA, 'paw_' + s, 2, rest=True); ball(c, .050, PALEG, 'paw_' + s, 1, rest=True)
+        c = BIP['HAND'] * V3(x, 1, 1) + V3(x * .030, -.010, .110); ball(c, .080, GOLDA, 'paw_' + s, 2, rest=True); ball(c, .050, PALEG, 'paw_' + s, 1, rest=True)
         t = np.linspace(0, 2 * np.pi * 1.25, 30); Q = c + np.c_[x * .105 * np.cos(t), .105 * np.sin(t), .02 * np.sin(3 * t)]
         tube(Q, .006, ROSE, 'paw_' + s, 5)
 elif FORM == 'lepaurelle':
     COAT, HEAD, FRONT = '#8d6ea8', '#9274ad', '#c4acd8'
-    S.body = scaled(F.S.body, (0, .20, -.01), (.84, 1.06, .90))                              # keeps the pendant
-    S.feet = lambda M: su(_feet(M), ell(mirror(M), (.120, .030, .170), (.050, .030, .085)), .02)
-    S.tail = scaled(_tail, (0, .10, -.24), (1.45, 1.40, 1.40))                               # the big plume tail, swept out
-    OFF = [0]
+    # v2: a SLENDER dancer standing tall: a slim chest set low under a long neck, a narrow waist, long two-bone legs, light feet
+    BIP = dict(FL=-.44, HIP=V3(.075, -.07, -.02), KNEE=V3(.085, -.245, .055), ANKLE=V3(.085, -.39, -.03), RT=(.068, .046), RS=(.044, .030),
+               MUS=(V3(.085, -.130, .000), (.062, .085, .068)), FOOT=(V3(.085, -.410, .050), V3(.048, .028, .100)),
+               SH=V3(.125, .290, .030), HAND=V3(.180, .075, .075), hips=(0, -.02, -.02), chest=(0, .17, .01), neck=(0, .31, .03), tail=(0, -.04, -.15),
+               cap_hips=((0, -.12, -.02), (0, .10, -.01), .20), cap_chest=((0, .14, .01), (0, .29, .03), .16), cap_neck=((0, .30, .03), (0, .43, .05), .10))
+    PEND = ((0, .262, .118), (0, 1, -.2), (0, .1, 1), .034, .023); F.PEND = PEND
+    def body0(M):
+        d = ell(M, (0, .200, .020), (.135, .105, .115)); d = su(d, cone(M, (0, .250, .025), (0, .440, .050), .068, .060), .05)   # the long neck
+        d = su(d, ell(M, (0, .080, 0), (.095, .080, .085)), .06)
+        return su(d, ell(M, (0, -.040, -.020), (.125, .085, .105)), .06)
+    S.body = lambda M: su(body0(M), C.gem(M, *PEND), .004)
+    S.feet = leg_field(BIP)
+    S.arms = lambda M: su(cone(M, BIP['SH'], BIP['HAND'], .040, .028), ell(M, BIP['HAND'] + V3(.004, -.020, .010), (.032, .038, .030)), .02)   # long slender arms
+    S.tail = lambda M: scaled(_tail, (0, .10, -.24), (1.15, .90, 1.50))(M - V3(0, -.135, .075))   # the big plume tail, from her rump
+    OFF = [0, 1]
+    def necklace(V):                                                                         # a gold band round the BASE of the long neck, dipping to the pendant
+        M = mirror(V); X, Y, Z = M.T; yy = .335 - .065 * np.clip(Z / .12, 0, 1) ** 2
+        return np.where((Y > .22) & (Y < .40) & (Z > -.08) & (S.head(M) > .01), np.clip(.009 - np.abs(Y - yy), -.05, .05), -.05)
+    EXTRA_CLS.append(necklace); EXTRA_PAL.append(GOLD)
     eyes_to((92, 150, 220))
-    # her sun: a gold disc ring behind her head + rays, and gold ribbons swirling round her (stood-up world)
-    ring((0, .78, -.24), .30, .016, GOLDA); ring((0, .78, -.245), .24, .008, PALEG); ring((0, .78, -.25), .17, .006, GOLDA)
-    for k in range(16):
-        a = 2 * np.pi * k / 16; d = V3(np.cos(a), np.sin(a), 0); Q = V3(0, .78, -.25) + np.outer(np.linspace(.32, .40 + .04 * (k % 2), 4), d)
-        tube(to_rest(Q), [.010, .008, .005, .002], PALEG if k % 2 else GOLDA, k=4)
-    t = np.linspace(0, 1, 40)
-    for x, ph, h0 in ((1, 0, .05), (-1, 1.7, .10), (1, 3.1, .35), (-1, 4.4, .40)):
-        Q = np.c_[x * (.30 + .08 * np.sin(t * 7 + ph)), h0 + .80 * t, .06 * np.cos(t * 9 + ph) - .02]
-        tube(to_rest(Q), .020 * (1 - .6 * t), GOLDA if ph < 3 else PALEG, k=5)
+    # her sun: a FILLED gold disc behind her head (a paler core) + two FLAT gold ribbons swirling up either side of her
+    disc((0, .72, -.30), .31, .010, GOLDA); disc((0, .72, -.288), .25, .006, PALEG)
+    t = np.linspace(0, 1, 48)
+    for x, ph, y0, y1, w0 in ((1, 0., -.30, 1.05, .055), (-1, 1.9, -.26, 1.10, .055), (1, 3.4, .10, .95, .036), (-1, 4.6, .14, .98, .036)):
+        Q = np.c_[x * (.37 + .07 * np.sin(t * 7 + ph) + .03 * (w0 < .05)), y0 + (y1 - y0) * t, .09 * np.cos(t * 6 + ph) - .06 - .10 * (w0 < .05)]
+        tw = t * 2.6 * np.pi + ph; nrm = np.c_[np.cos(tw), np.zeros_like(tw), np.sin(tw)]
+        flat_band(Q, w0 * np.sin(np.pi * np.clip(t * 1.1, 0, 1)) ** .5 + .004, nrm, GOLDA if w0 > .05 else PALEG)
 elif FORM == 'lepauris':
     COAT, HEAD, FRONT = '#5e5984', '#625c8a', '#8a82a8'
     S.body = scaled(RAW_BODY, (0, .20, -.01), (.86, 1.0, .96))
@@ -159,6 +213,12 @@ else: raise SystemExit('form? lepaurok | lepaurelle | lepauris | aurun')
 S.CREAM, S.HEADC = D8(COAT), D8(HEAD)
 S.BELLY, S.EARIN, S.BILLC, S.BLUSH = D8(FRONT), D8('#f0a0a8'), D8('#f2ecf6'), D8('#d8a0c8')
 S.BOUNDS = (V3(-.48, -.033, -.70), V3(.48, 1.30, .48))
+if BIPED:                                                                                    # her legs reach below the old floor: y >= FL (the rig grounds her)
+    import inspect
+    S.BOUNDS = (V3(-.48, BIP['FL'] - .033, -.70), V3(.48, 1.30, .48)); S.FLOOR = BIP['FL']
+    _src = inspect.getsource(F._fin); _a = 'V[:, 1] = np.maximum(V[:, 1], 0)'; assert _src.count(_a) == 1
+    _keep = S.finish; exec(compile(_src.replace(_a, 'V[:, 1] = np.maximum(V[:, 1], FLOOR)'), 'lep_fin_biped', 'exec'), S.__dict__); F._fin = S.finish; S.finish = _keep
+else: BIP = None
 _cls = F.classes
 def classes(V):
     out = _cls(V)

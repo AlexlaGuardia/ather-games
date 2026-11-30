@@ -30,10 +30,19 @@ for (const n of looks) {
   ok(!PUBLIC_FORMS.has(n), `${n}: not in PUBLIC_FORMS (awakenings go public by line)`)
   ok(L.name === n && L.form === 'mana' && L.glow?.part === 'aura' && L.glow.energy === true && m.aura_tris > 0, `${n}: a mana form off Lepaura, the motif (aura, ${m.aura_tris} tris) glows as energy`)
   ok(L.h > parent.h * 1.2 && Math.abs(m.nose_to_tail - LEPAURA_AW_LEN[n]) < 1e-3 && L.rig!.glbLen === LEPAURA_AW_LEN[n], `${n}: grown past Lepaura, glbLen = her metrics (${m.nose_to_tail})`)
-  ok(m.bones === 21 && m.all_lowest_with_aura_glb > -0.0015, `${n}: the Lepara rig + glow bone (${m.bones}); nothing under the ground (${m.all_lowest_with_aura_glb} glb)`)
+  const biped = n === 'lepaurok' || n === 'lepaurelle'   // v2 (11-30 hub look): the two STANDING forms, + shin_l / shin_r (two-bone hind legs)
+  ok(m.bones === (biped ? 23 : 21) && !!m.biped === biped && m.all_lowest_with_aura_glb > -0.0015, `${n}: the Lepara rig + glow bone${biped ? ' + two shins' : ''} (${m.bones}); nothing under the ground (${m.all_lowest_with_aura_glb} glb)`)
   for (const c of ['sit', 'lie']) ok(m[c].lowest_m > -0.0005 && m[c].lowest_m < 0.01, `${n} ${c}: on the ground (lowest ${m[c].lowest_m} m)`)
 }
 ok(M.lepauris.idle.lowest_m > 0.05 && M.aurun.idle.lowest_m > 0.02 && M.lepaurok.idle.lowest_m < 0.005 && M.lepaurelle.idle.lowest_m < 0.005, `lepauris LEAPS + aurun floats in her moon (idle body lowest ${looks.map(n => M[n].idle.lowest_m)} m); the other two stand on the ground`)
+// v2 STANDING HEIGHT (11-30 hub look: Lepaurok + Lepaurelle read as a round hare SAT UP on stub legs; the art draws long-legged standing
+// figures). idle_hip_frac = her hip joint's height over her idle top (rig_lepauraw.py, mean over the idle): the sat-up hare reads 0.18
+// (Aurun's rig, the same metric), the standing pair stand on long two-bone legs: hip above 0.22 of her height, every walk / run / sit key grounded.
+for (const n of ['lepaurok', 'lepaurelle']) {
+  ok(M[n].idle_hip_frac > 0.22, `${n}: stands on long legs (hip at ${M[n].idle_hip_frac} of her idle height, > 0.22; a sat-up hare reads 0.18)`)
+  for (const c of ['idle', 'walk', 'run']) ok(Math.abs(M[n][c].lowest_m) < 0.002, `${n} ${c}: feet on the floor (lowest ${M[n][c].lowest_m} m)`)
+  ok(M[n].walk.planted_foot_drift_max_m < 0.01 && M[n].walk.leg_reach_ratio_max <= 1, `${n} walk: planted feet hold (${M[n].walk.planted_foot_drift_max_m} m), no leg stretch (${M[n].walk.leg_reach_ratio_max})`)
+}
 // the 19k budget: body + aura tris per glb, eyes excluded, read off the glb's own index accessors
 const glbJson = (p: string) => { const b = readFileSync(p), n = b.readUInt32LE(12); return { b, n, j: JSON.parse(b.subarray(20, 20 + n).toString()) } }
 const trisOf = (p: string) => { const { j } = glbJson(p), o: Record<string, number> = {}

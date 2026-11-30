@@ -15,7 +15,7 @@ cols = [col(n) for n in NAMES]; w, h = cols[0].size
 s = Image.new('RGB', (w * len(cols), h + 24), (238, 234, 226)); d = ImageDraw.Draw(s)
 for i, (n, c) in enumerate(zip(NAMES, cols)): s.paste(c, (i * w, 24)); d.text((i * w + 8, 6), n + (' (live 2nd form)' if i == 0 else ''), fill=(40, 30, 20))
 s.save(os.path.join(HERE, '../line-sheet.jpg'), quality=88)
-for n in NAMES[1:]:
+for n in (os.environ['ICONS'].split(',') if os.environ.get('ICONS') else NAMES[1:]):   # v2: ICONS=lepaurok,lepaurelle re-cuts only those
     a = Image.open(f'{D}/{n}-three-0.png').convert('RGB'); bg = Image.new('RGB', a.size, a.getpixel((2, 2))); x0, y0, x1, y1 = ImageChops.difference(a, bg).point(lambda v: 255 if v > 12 else 0).getbbox()
     cx, cy, r = (x0 + x1) // 2, (y0 + y1) // 2, max(x1 - x0, y1 - y0) // 2 + 8; a.crop((cx - r, cy - r, cx + r, cy + r)).resize((160, 160), Image.LANCZOS).save(f'{PUB}/{n}-icon.png')
 ART = dict(lepaurok='097-lepaurok', lepaurelle='098-lepaurelle', lepauris='099-lepauris', aurun='100-aurun'); rows = []

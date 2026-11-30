@@ -1027,8 +1027,9 @@ export const LEPARC_AWAKENED: Readonly<Record<string, SpiritLook>> = {
 // heavy brawler with raised gold diamond plates + a gold orb in each fist, Lepaurelle a slender dancer with a big plume tail under a gold sun
 // + ribbons, Lepauris a dark indigo racer with a gold yoke caught mid-LEAP (airborne in her idle), Aurun (pure) round + grey-lavender, sat in
 // a floating violet crystal crescent moon. Rig = sheet 30's (rig_lepauraw.py: the base Lepara's 20 bones + the glow bone). glbLen = nose_to_tail.
+// v2 (11-30): Lepaurok + Lepaurelle STAND on long two-bone hind legs (+ shin bones, their own walk / run / sit / lie: gait_lepauraw.py).
 export const LEPAURA_AW_DIAL: Readonly<Record<string, number>> = { lepaurok: 2.9, lepaurelle: 2.7, lepauris: 2.6, aurun: 2.6 }
-export const LEPAURA_AW_LEN: Readonly<Record<string, number>> = { lepaurok: 0.737, lepaurelle: 1.086, lepauris: 0.84, aurun: 0.75 }
+export const LEPAURA_AW_LEN: Readonly<Record<string, number>> = { lepaurok: 0.679, lepaurelle: 0.872, lepauris: 0.84, aurun: 0.75 }
 const lepauraAw = (name: string, aura: string): SpiritLook => {
   const b = SECOND_FORMS.rabbit!.mana!, base = BASE_PREVIEW.rabbit!, h = base.h * LEPAURA_AW_DIAL[name]
   return { ...b, name, url: `/open/spirits/${name}-rigged.glb`, h, trot: grownTrot(base.trot, base.h, h), rig: { ...b.rig!, glbLen: LEPAURA_AW_LEN[name] },

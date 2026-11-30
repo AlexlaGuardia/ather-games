@@ -11,10 +11,20 @@ COLOUR: body PAL written in DISPLAY hex sampled off the art, stored through disp
 (display): Lepaurok 254/.28/.71, Lepaurelle 272/.31/.67, Lepauris 249/.31/.53, Aurun 253/.25/.69 (art 257/.30/.68, 273/.34/.66, 251/.31/.51, 255/.30/.70).
 Tris body/aura (eyes 914 excl.): 13380/1400, 12772/3840, 13250/1520, 12046/1520.
 
+## v2 (11-30, hub look: Lepauris + Aurun PASS; Lepaurok + Lepaurelle read as a hare sat up on stub legs)
+Lepaurok + Lepaurelle are now built STANDING (STAND 0): long TWO-BONE hind legs (thigh + shin + a long flat hare foot, sculpt `leg_field`,
+soles at y = BIP FL below the old floor), Lepaurok a broad chest over a narrow waist with heavy arms (gold plates re-set onto the new
+surface by ray, 1.35x bigger), Lepaurelle slim with a long neck, long arms, a FILLED gold sun disc (+ paler core) and FLAT gold ribbons.
+Rig: per-form variant inside rig_lepauraw.py (`BIPFIX`, these two only; the shared m174/m202 rigs untouched): hips / chest / neck / tail /
+arms re-jointed, + shin_l / shin_r (23 bones with glow), legs skinned on the leg field; their own walk (feet alternating) / run / sit
+(rump down, knees up) / lie (asleep sat, slumped) + a two-bone `foot` for the idle, no stretch (gait_lepauraw.py). Metric idle_hip_frac
+(hip joint over idle top): Lepaurok .287, Lepaurelle .249 (Aurun, sat: .181). Tris body/aura: Lepaurok 12452/1400, Lepaurelle 12378/2320.
+Rebuild for these two: same commands below (sheet: `ICONS=lepaurok,lepaurelle python3 sheet.py <dir>`, frames at ortho 2.0, centre .68).
+
 ## Rough / for Alex
-1. Lepaurok + Lepaurelle are the round hare stood up on stub legs (same limit as Leparc): they read as sitting up, not the art's long-legged standing biped.
+1. (v1) Lepaurok + Lepaurelle were the round hare stood up on stub legs: v2 above. Lepaurelle's raised dancing arm barely shows from the front.
 2. Aurun's moon is a carried aura (floats with her; its foot reaches the floor); the prop-strip rule took ground props, this one is her signature (ledger #100).
-3. Lepaurelle's sun is rings + rays, not a filled disc; ribbons are round tubes, not flat.
+3. (v1) Lepaurelle's sun was rings + rays and the ribbons round tubes: v2 = a filled disc + flat bands.
 
 ## Rebuild
 ```
