@@ -101,7 +101,13 @@ ok(!canPlaceChest(pc.works, owned, C.x + 1, C.z, 0, ks).ok, 'keepstone: set onto
 {
   const up = pickUpChest(pc.works, pc.chest.id, pc.inv)
   ok(!!up && up.works.chests.length === 0 && countOf(up.inv, KEEPSTONE) === 10, 'keepstone: pick up did not return it to the bag')
-  ok(pickUpChest(pc.works, 'starter', pc.inv) === null, 'keepstone: the starter one was picked up')
+  // M231: the starter pops into the bag when punched (the bank's stacks stay), a plain Keepstone set down stands it again
+  const su = pickUpChest(pc.works, 'starter', pc.inv)
+  ok(!!su && su.works.starterOut === true && countOf(su.inv, KEEPSTONE) === countOf(pc.inv, KEEPSTONE) + 1 && su.works.chests.length === pc.works.chests.length, 'keepstone: the starter one did not pop into the bag (M231)')
+  ok(!!su && pickUpChest(su.works, 'starter', su.inv) === null, 'keepstone: the starter was picked up twice')
+  const sd = su && placeChest(su.works, owned, su.inv, C.x + 3, C.z, 0, 7)
+  ok(!!sd && !sd.works.starterOut && sd.works.chests.length === su!.works.chests.length && countOf(sd.inv, KEEPSTONE) === countOf(pc.inv, KEEPSTONE), 'keepstone: setting one down did not stand the starter again (M231)')
+  ok(pickUpChest(pc.works, 'starter', { v: 1 as const, slots: Array(32).fill(null).map(() => ({ id: 'blankstone', n: 99 })) }) === null, 'keepstone: the starter went into a full bag (it would vanish)')
   const packed = { v: 1 as const, slots: Array(32).fill(null).map(() => ({ id: 'blankstone', n: 99 })) }
   ok(pickUpChest(pc.works, pc.chest.id, packed) === null, 'keepstone: picked up into a full bag (it would vanish)')
 }
