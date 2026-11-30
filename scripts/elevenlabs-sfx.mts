@@ -24,12 +24,14 @@ const PROMPT: Record<string, string> = {
   'courser-impact': 'car hitting a wall or guard rail, a low heavy thump with a short metal crunch',
 }
 
+const LOOP = new Set(['courser-engine']) // sent with loop:true (seamless loop)
 const args = process.argv.slice(2)
-let budget = 2000, dry = false
+let budget = 2000, dry = false, replace = false
 const ids: { id: string; secs?: number }[] = []
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--budget') budget = Number(args[++i])
   else if (args[i] === '--dry') dry = true
+  else if (args[i] === '--replace') replace = true // overwrite take 1 in place instead of adding a new take
   else { const [id, s] = args[i].split(':'); ids.push({ id, secs: s ? Number(s) : undefined }) }
 }
 const envTxt = fs.readFileSync('/root/guardia-core/.env', 'utf8')
@@ -50,7 +52,7 @@ for (const { id, secs } of ids) {
   if (dry) { console.log(id, duration, prompt); continue }
   const res = await fetch('https://api.elevenlabs.io/v1/sound-generation?output_format=mp3_44100_128', {
     method: 'POST', headers: { 'xi-api-key': key, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text: prompt, duration_seconds: duration, prompt_influence: 0.4 }),
+    body: JSON.stringify({ text: prompt, duration_seconds: duration, prompt_influence: 0.4, ...(LOOP.has(id) ? { loop: true } : {}) }),
   })
   const cost = Number(res.headers.get('character-cost') ?? res.headers.get('x-character-count') ?? 0)
   if ([401, 402, 429].includes(res.status)) { console.error(`HTTP ${res.status} on ${id}; stopping`, (await res.text()).slice(0, 200)); break }
@@ -59,10 +61,10 @@ for (const { id, secs } of ids) {
   rows = JSON.parse(fs.readFileSync(JSON_PATH, 'utf8')) // re-read: other agents may edit
   let row = rows.find(r => r.id === rowId)
   const prev = row?.files?.filter((f: string) => f.includes('-el-')) ?? []
-  const n = prev.length + 1
+  const n = replace && prev.length ? 1 : prev.length + 1
   const rel = `/sfx/el/${id}-el-${n}.mp3`
   fs.writeFileSync(path.join(ROOT, 'public', rel), Buffer.from(await res.arrayBuffer()))
-  const note = `M337: ElevenLabs take ${n} (${duration}s)`
+  const note = `M337: ElevenLabs take ${n} (${duration}s${replace ? ', regenerated on Creator plan' : ''}${LOOP.has(id) ? ', loop' : ''})`
   if (!row) {
     const at = rows.findIndex(r => r.id === id)
     row = { id: rowId, area: base.area, status: 'proposed', note: `${note}; alternative to the ${id} synth, which stays`, desc: base.desc, source: 'elevenlabs', bus: 'sfx', files: [] }
@@ -71,8 +73,8 @@ for (const { id, secs } of ids) {
     row.note = [row.note, note].filter(Boolean).join(' | ')
   }
   if (row.status === 'needed') row.status = 'proposed'
-  row.source = 'elevenlabs'; row.bus = row.bus ?? 'sfx'; row.licence = 'ElevenLabs generated (free plan: non-commercial until upgraded)'
-  row.files = [...(row.files ?? []), rel]
+  row.source = 'elevenlabs'; row.bus = row.bus ?? 'sfx'; row.licence = 'ElevenLabs Creator plan (commercial)'
+  row.files = [...new Set([...(row.files ?? []), rel])]
   fs.writeFileSync(JSON_PATH, JSON.stringify(rows, null, 1) + '\n')
   console.log(`${id} -> ${rel} cost=${cost} total=${spent}/${budget}`)
 }

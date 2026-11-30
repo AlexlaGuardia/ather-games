@@ -745,11 +745,11 @@
   "id": "gun-repeater-fire",
   "area": "guns",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (0.8s)",
+  "note": "M337: ElevenLabs take 1 (0.8s) | M337: ElevenLabs take 1 (0.8s, regenerated on Creator plan)",
   "desc": "Repeater: shot fired",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs generated (free plan: non-commercial until upgraded)",
+  "licence": "ElevenLabs Creator plan (commercial)",
   "files": [
    "/sfx/el/gun-repeater-fire-el-1.mp3"
   ]
@@ -758,11 +758,11 @@
   "id": "gun-repeater-reload",
   "area": "guns",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.8s)",
+  "note": "M337: ElevenLabs take 1 (1.8s) | M337: ElevenLabs take 1 (1.8s, regenerated on Creator plan)",
   "desc": "Repeater: reload (start to finish)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs generated (free plan: non-commercial until upgraded)",
+  "licence": "ElevenLabs Creator plan (commercial)",
   "files": [
    "/sfx/el/gun-repeater-reload-el-1.mp3"
   ]
@@ -771,11 +771,11 @@
   "id": "gun-repeater-empty",
   "area": "guns",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (0.5s)",
+  "note": "M337: ElevenLabs take 1 (0.5s) | M337: ElevenLabs take 1 (0.5s, regenerated on Creator plan)",
   "desc": "Repeater: trigger on an empty clip",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs generated (free plan: non-commercial until upgraded)",
+  "licence": "ElevenLabs Creator plan (commercial)",
   "files": [
    "/sfx/el/gun-repeater-empty-el-1.mp3"
   ]
@@ -784,11 +784,11 @@
   "id": "gun-spitter-fire",
   "area": "guns",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (0.8s)",
+  "note": "M337: ElevenLabs take 1 (0.8s) | M337: ElevenLabs take 1 (0.8s, regenerated on Creator plan)",
   "desc": "Spitter: shot fired",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs generated (free plan: non-commercial until upgraded)",
+  "licence": "ElevenLabs Creator plan (commercial)",
   "files": [
    "/sfx/el/gun-spitter-fire-el-1.mp3"
   ]
@@ -797,11 +797,11 @@
   "id": "gun-spitter-reload",
   "area": "guns",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.8s)",
+  "note": "M337: ElevenLabs take 1 (1.8s) | M337: ElevenLabs take 1 (1.8s, regenerated on Creator plan)",
   "desc": "Spitter: reload (start to finish)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs generated (free plan: non-commercial until upgraded)",
+  "licence": "ElevenLabs Creator plan (commercial)",
   "files": [
    "/sfx/el/gun-spitter-reload-el-1.mp3"
   ]
@@ -824,11 +824,11 @@
   "id": "gun-lance-fire",
   "area": "guns",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.2s)",
+  "note": "M337: ElevenLabs take 1 (1.2s) | M337: ElevenLabs take 1 (1.2s, regenerated on Creator plan)",
   "desc": "Lance: shot fired",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs generated (free plan: non-commercial until upgraded)",
+  "licence": "ElevenLabs Creator plan (commercial)",
   "files": [
    "/sfx/el/gun-lance-fire-el-1.mp3"
   ]
@@ -837,11 +837,11 @@
   "id": "gun-lance-reload",
   "area": "guns",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (2s)",
+  "note": "M337: ElevenLabs take 1 (2s) | M337: ElevenLabs take 1 (2s, regenerated on Creator plan)",
   "desc": "Lance: reload (start to finish)",
   "source": "elevenlabs",
   "bus": "sfx",
-  "licence": "ElevenLabs generated (free plan: non-commercial until upgraded)",
+  "licence": "ElevenLabs Creator plan (commercial)",
   "files": [
    "/sfx/el/gun-lance-reload-el-1.mp3"
   ]
@@ -5156,14 +5156,14 @@
   "id": "courser-engine-el",
   "area": "courser",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (3s); alternative to the courser-engine synth, which stays",
+  "note": "M337: ElevenLabs take 1 (3s); alternative to the courser-engine synth, which stays | M337: ElevenLabs take 1 (3s, regenerated on Creator plan, loop)",
   "desc": "Courser engine: pitch follows speed through a fake 5-gear box (climb, shift dip, climb), level rises with throttle and speed",
   "source": "elevenlabs",
   "bus": "sfx",
   "files": [
    "/sfx/el/courser-engine-el-1.mp3"
   ],
-  "licence": "ElevenLabs generated (free plan: non-commercial until upgraded)"
+  "licence": "ElevenLabs Creator plan (commercial)"
  },
  {
   "id": "courser-tyre-squeal",
@@ -5178,14 +5178,14 @@
   "id": "courser-tyre-squeal-el",
   "area": "courser",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1.5s); alternative to the courser-tyre-squeal synth, which stays",
+  "note": "M337: ElevenLabs take 1 (1.5s); alternative to the courser-tyre-squeal synth, which stays | M337: ElevenLabs take 1 (1.5s, regenerated on Creator plan)",
   "desc": "Courser tyres squealing in a drift or a hard slide (from the slip angle, silent when slow or airborne)",
   "source": "elevenlabs",
   "bus": "sfx",
   "files": [
    "/sfx/el/courser-tyre-squeal-el-1.mp3"
   ],
-  "licence": "ElevenLabs generated (free plan: non-commercial until upgraded)"
+  "licence": "ElevenLabs Creator plan (commercial)"
  },
  {
   "id": "courser-wind",
@@ -5209,14 +5209,14 @@
   "id": "courser-impact-el",
   "area": "courser",
   "status": "proposed",
-  "note": "M337: ElevenLabs take 1 (1s); alternative to the courser-impact synth, which stays",
+  "note": "M337: ElevenLabs take 1 (1s); alternative to the courser-impact synth, which stays | M337: ElevenLabs take 1 (1s, regenerated on Creator plan)",
   "desc": "Courser hitting a wall or rail: a low thump, harder the more speed it took",
   "source": "elevenlabs",
   "bus": "sfx",
   "files": [
    "/sfx/el/courser-impact-el-1.mp3"
   ],
-  "licence": "ElevenLabs generated (free plan: non-commercial until upgraded)"
+  "licence": "ElevenLabs Creator plan (commercial)"
  },
  {
   "id": "radio-host-lastdark",
