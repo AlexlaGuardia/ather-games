@@ -108,8 +108,9 @@ export const SCENERY_BY: ReadonlyMap<string, SceneryKind> = new Map(SCENERY.map(
 //    Glade's own, read by the Glade's tutorial), and nothing that floats (lilies read the Glade's water). Every other kind, the same
 //    palette, the same sizes, the same blocking. The Glade keeps every kind.
 // M272 s1b: the home GREEN takes the Wilds' plain scenery (no nodes, no rooms, nothing that floats: it has no water) plus its own decor.
-export type SceneryMap = 'glade' | 'wilds' | 'green'
-export const SCENERY_MAPS: readonly SceneryMap[] = ['glade', 'wilds', 'green']
+// M330: the NYX continent takes the Wilds' plain scenery too, and no node at all (nothing on the continent gathers a placed node).
+export type SceneryMap = 'glade' | 'wilds' | 'green' | 'nyx'
+export const SCENERY_MAPS: readonly SceneryMap[] = ['glade', 'wilds', 'green', 'nyx']
 /** M135 s1: the node kinds the Wilds DO take, so Alex can place them himself (Tensacia's coves, the Sadlands' oases, M137). Each is a
  *  real gatherable node there (page.tsx: gladeNodes over the Wilds' published pieces), with the piece's own wait. */
 export const WILDS_NODES: readonly string[] = [`${NODE_PREFIX}tensacia`]
@@ -118,6 +119,8 @@ export function placeableOn(map: SceneryMap, k: string): boolean {
   if (K.only) return K.only === map   // M272 s2: a decor tree, on its own garden map only
   return map === 'glade' || (map === 'wilds' && WILDS_NODES.includes(k)) || (K.group !== 'Nodes' && K.group !== 'Rooms' && !K.floats)
 }
+/** M330: the PUBLISHED Nyx layer's raw `props` (nyx-edits.json, served untouched): cleaned the builder's way, only what Nyx takes */
+export function nyxPublishedProps(raw: unknown): Prop[] { return cleanProps({ props: raw }).filter(p => placeableOn('nyx', p.k)) }
 export const paletteOf = (map: SceneryMap): readonly SceneryKind[] => SCENERY.filter(s => placeableOn(map, s.k))
 /** the PUBLISHED Wilds layer's raw `props` (the live wilds-edits.json, passed through untouched by its route): cleaned the builder's
  *  way, and only what the Wilds take (a Glade-only kind in a hand-edited file is simply not drawn) */

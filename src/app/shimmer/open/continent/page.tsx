@@ -99,6 +99,9 @@ import { eyeY, WALK_SPEED, SPEED_CAP, type LocoState } from '../shared/locomotio
 import { DarterModel, DriftFx, RoadPosts, SpeedStreaks, SpeedBlur, chaseShape, speedRumble } from '../darter-view'
 import { applyPublishedNyxLayer } from './nyx-layer'   // M83 s3: the World Builder's published continent edits
 import { NyxZones } from './nyx-zones'   // M84 s3b + M114 s3: published zone builds + tags on the continent
+import { sceneryPlaced, sceneryBoxes } from '../ather/scenery'   // M330: scenery placed on Nyx in the World Builder (drawn + solid)
+import { SceneryView } from '../ather/scenery-view'
+import type { Prop } from '../../world/builder-props'
 import { ConcertVenue } from './concert-view'   // M317 s1: the Nyx concert venue (Fernhollow), built silent
 import { concertTalk } from './concerts'
 import { NYX_REGION } from '../../world/nyx-builder'
@@ -121,6 +124,8 @@ const STEP = 1 / 120
 const FOV = 64
 const CHUNK = 40                         // cells per chunk side (200 m)
 const FOG_NEAR = 380, FOG_FAR = 1300
+/** M330: placed scenery on Nyx is packed into its instances only this near the camera (past the fog is fog colour) */
+const NYX_SCENERY_R = FOG_FAR + 100
 
 const hash = (a: number, b: number) => {
   let h = (a * 374761393 + b * 668265263) ^ 0x5bd1e995
@@ -1276,7 +1281,10 @@ function ContinentRideGame() {
   const [nyxZones, setNyxZones] = useState<Zone[]>([])
   const [zoneReach, setZoneReach] = useState<string | null>(null)
   const nyxParts = useMemo<ZonePart[]>(() => R && nyxZones.length ? zoneParts(nyxZones, (x, z) => R.groundAt(x, z)) : [], [R, nyxZones])
-  const nyxBoxes = useMemo(() => zonePartBoxes(nyxParts), [nyxParts])
+  // M330: the pieces placed on Nyx (World Builder Place mode): on the region's ground, drawn, and the solid ones block the walker
+  const [nyxProps, setNyxProps] = useState<Prop[]>([])
+  const nyxScenery = useMemo(() => R && nyxProps.length ? sceneryPlaced(nyxProps, (x, z) => R.groundAt(x, z)) : [], [R, nyxProps])
+  const nyxBoxes = useMemo(() => [...zonePartBoxes(nyxParts), ...sceneryBoxes(nyxScenery)], [nyxParts, nyxScenery])
   const nyxKeepOut = useMemo(() => zoneKeepOut(zoneClearRects(nyxZones)), [nyxZones])   // M84 11-30: no tree on a published zone's ground
   const openZoneShop = useCallback((id: string) => setDeed(`zone:${id}`), [])
   // M205 s1: a supplier zone with a kind opens its buy panel, titled with the zone's own tag name
@@ -1719,9 +1727,9 @@ function ContinentRideGame() {
     const name = new URLSearchParams(window.location.search).get('region') ?? 'continent'
     loadRegion(name).then(async r => {
       // M83 s3: the World Builder's published edits go into the height grid before anything reads it (continent/nyx-layer.ts)
-      const { moved, zones } = await applyPublishedNyxLayer(r)
+      const { moved, zones, props } = await applyPublishedNyxLayer(r)
       ;(window as unknown as { __nyxLayer?: number }).__nyxLayer = moved
-      setNyxZones(zones)   // M84 s3b (M317 s2: the concert venue is one of them, published through the World Builder)
+      setNyxZones(zones); setNyxProps(props)   // M330   // M84 s3b (M317 s2: the concert venue is one of them, published through the World Builder)
       // the rinning boat to Veradyn's isles joins the network's ferries (towns/veradyn.ts); the exported map stays as is
       const vf = veradynFerry(r)
       if (vf && r.meta.network && !(r.meta.network.ferries ?? []).some(f => f.id === vf.id)) r.meta.network.ferries = [...(r.meta.network.ferries ?? []), vf]
@@ -1758,6 +1766,7 @@ function ContinentRideGame() {
           <RemoteKeepers peers={mp.peers} me={() => focus.current} />
           <NyxZones zones={nyxZones} parts={nyxParts} ground={(x, z) => R.groundAt(x, z)} open={deed} onShop={openZoneShop} onSupplier={openZoneSupplier} onReach={u => setZoneReach(u?.kind === 'supplier' && u.sells ? 'buy' : u?.kind ?? null)} onWalkOff={() => setDeed(null)}
             enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} />   {/* M84 s3b + M114 s3 */}
+          {nyxScenery.length > 0 && <SceneryView items={nyxScenery} drawR={NYX_SCENERY_R} />}   {/* M330: past the fog not drawn */}
           <MarketView R={R} focus={focus} owned={tycoon.t?.owned ?? []} enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} onOpen={openDoor} onReach={setDeedReach} open={deed} onWalkOff={() => setDeed(null)} hide={hideDoor} />
           <ShipyardPlots R={R} focus={focus} track={track} held={hud.foot ? heldOf(stance, inv) : null} onState={setYardState} owned={ledger.shipyards} ownAll={isOwner && ownAllFlag} car={carLink} shipGate={shipOn} onShip={onShip}
             enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} />

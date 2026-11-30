@@ -691,14 +691,14 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
     hist.current.begin(edits.current, [PROPS_KEY]); edits.current[PROPS_KEY] = propsToStore(ps); hist.current.commit()
     markDirty([PROPS_KEY]); setRev(r => r + 1)
   }, [])   // eslint-disable-line react-hooks/exhaustive-deps
-  const canPlace = solo || map === 'wilds'   // M85 s1: Scenery mode on the Wilds too (Nyx: later); M260 s1 the Dash floor (its pieces draw in the race later)
+  const canPlace = solo || map === 'wilds' || nyx   // M85 s1: Scenery mode on the Wilds too; M260 s1 the Dash floor (its pieces draw in the race later); M330 Nyx (the continent draws them)
   const placing = canPlace && view === 'fly' && brush === 'place'
   const canPlaceRef = useRef(canPlace); canPlaceRef.current = canPlace
   // M168 s2: the draft's water as drawn (a lily's level); worked out only when asked
   // M260 s5: under the cursor, the hollow a Water click would fill (the tag says so before the click)
   const hoverFill = useMemo(() => dash && brush === 'water' && level === null && hover ? dashBasinFill((edits.current[DASH_LAYER_TILE] as Record<string, number> | undefined) ?? null, hover.x, hover.z) : null, [dash, brush, level, hover?.x, hover?.z, rev])   // eslint-disable-line react-hooks/exhaustive-deps
   const water = useMemo(() => gladeWaterAt({ edits: edits.current[GLADE_LAYER_TILE] ?? null, water: edits.current[WATER_PREFIX + GLADE_LAYER_TILE] ?? null }), [rev])   // eslint-disable-line react-hooks/exhaustive-deps
-  const place = usePlace(placing, propList, setPropList, setStatus, water, glade ? 'glade' : green ? 'green' : 'wilds', green ? greenRefusal : undefined)   // M272 s1b: the Green refuses a piece on its gate / Chordstone / lamps / a landing spot
+  const place = usePlace(placing, propList, setPropList, setStatus, water, glade ? 'glade' : green ? 'green' : nyx ? 'nyx' : 'wilds', green ? greenRefusal : undefined)   // M272 s1b: the Green refuses a piece on its gate / Chordstone / lamps / a landing spot
   useEffect(() => { if (view !== 'fly' && brush === 'place') setBrush('raise') }, [view, brush])
   useEffect(() => { if (view !== 'fly') setFull(false) }, [view])
   // keys: 1-8 brush, V void erase/paint, [ ] radius, F fullscreen fly, Esc leave it, ctrl+z / ctrl+shift+z / ctrl+y, ctrl+s

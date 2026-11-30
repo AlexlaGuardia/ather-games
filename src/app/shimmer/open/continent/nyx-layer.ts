@@ -9,16 +9,34 @@ import { applyNyxLayer, NYX_REGION } from '../../world/nyx-builder'
 import type { Region } from '../region'
 import { publishedZones } from '../ather/zone-parts'
 import type { Zone } from '../../world/builder-zones'
+import { nyxPublishedProps } from '../ather/scenery'
+import type { Prop } from '../../world/builder-props'
+
+/** M330: the published layer's placed scenery (the World Builder's Place mode on Nyx), cleaned; [] when none. Pure. */
+export const nyxLayerProps = (j: unknown): Prop[] => nyxPublishedProps((j as { props?: unknown } | null)?.props)
 
 /** Apply the published layer to a just-loaded region (only the Nyx continent export; any other ?region= is left alone).
  *  `moved` = how many vertices moved (0 = nothing published, or not the continent). M84 s3b: `zones` = the published building
- *  zones with a build or a tag (zone-parts.ts publishedZones; continent/nyx-zones.tsx reads them), [] when none. */
-export async function applyPublishedNyxLayer(R: Region): Promise<{ moved: number; zones: Zone[] }> {
-  if (R.meta.name !== NYX_REGION) return { moved: 0, zones: [] }
+ *  zones with a build or a tag (zone-parts.ts publishedZones; continent/nyx-zones.tsx reads them), [] when none.
+ *  M330: `props` = the placed scenery (nyxLayerProps); the page stands them on the ground, draws them and blocks the walker. */
+export async function applyPublishedNyxLayer(R: Region): Promise<{ moved: number; zones: Zone[]; props: Prop[] }> {
+  if (R.meta.name !== NYX_REGION) return { moved: 0, zones: [], props: [] }
   try {
     const r = await fetch('/shimmer/open/nyx-edits', { cache: 'no-store' })
-    if (!r.ok) return { moved: 0, zones: [] }
+    if (!r.ok) return { moved: 0, zones: [], props: [] }
     const j = await r.json()
-    return { moved: applyNyxLayer(R.meta, R.h, cleanEdits(j)), zones: publishedZones(j) }
-  } catch { return { moved: 0, zones: [] } }
+    return { moved: applyNyxLayer(R.meta, R.h, cleanEdits(j)), zones: publishedZones(j), props: [...nyxLayerProps(j), ...nyxTestProps(R)] }
+  } catch { return { moved: 0, zones: [], props: nyxTestProps(R) } }
+}
+
+/** M330 test hook, DEV SERVER ONLY (never in a production build): ?nyxtestprops=x,z stands a fixed set of pieces round (x, z), so a
+ *  local check proves the continent draws + blocks placed scenery without a publish. Ids `p…` (a real layer's own shape). */
+export const NYX_TEST_KINDS = ['filler:rock-large', 'prop:chest', 'filler:fence', 'tree:grove'] as const
+export function nyxTestPropsAt(x: number, z: number): Prop[] {
+  return NYX_TEST_KINDS.map((k, i) => ({ id: `pt${i}`, k, x: x + (i % 2) * 6 - 3, z: z + Math.floor(i / 2) * 6 - 3, q: 0, s: 1 }))
+}
+function nyxTestProps(R: Region): Prop[] {
+  if (process.env.NODE_ENV === 'production' || typeof window === 'undefined' || R.meta.name !== NYX_REGION) return []
+  const v = new URLSearchParams(window.location.search).get('nyxtestprops'); if (!v) return []
+  const [x, z] = v.split(',').map(Number); return Number.isFinite(x) && Number.isFinite(z) ? nyxTestPropsAt(x, z) : []
 }
