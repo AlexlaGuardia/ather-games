@@ -87,7 +87,9 @@ for (const [i, s] of spots.entries()) {
   const mid = await p.evaluate(() => { const r = document.querySelector('canvas')!.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })
   // the ghost follows the pointer's ray to the ground: find the screen point whose ground point is the spot (a coarse grid, then the best)
   let best = { x: mid.x, y: mid.y, d: Infinity }
-  for (let gy = 260; gy <= 700; gy += 40) for (let gx = 40; gx <= 350; gx += 40) {
+  // 11-30 sweep (M305 desktop only): the grid spans the whole 1280x800 canvas (it was the 390-wide phone screen: x <= 350 missed the spot)
+  const vw = await p.evaluate(() => [innerWidth, innerHeight]) as number[]
+  for (let gy = 200; gy <= vw[1] - 60; gy += 50) for (let gx = 40; gx <= vw[0] - 40; gx += 60) {
     await p.mouse.move(gx, gy); await sleep(120)
     const q = await p.evaluate(() => (window as any).__build.point()) as { x: number; z: number } | null
     if (q) { const d = Math.hypot(q.x - s.x, q.z - s.z); if (d < best.d) best = { x: gx, y: gy, d } }
