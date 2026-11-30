@@ -68,8 +68,12 @@ try {
   }
   async function talk() {
     await p.mouse.click(200, 420); await sleep(600)
+    const probe = () => p.evaluate(() => { const g = (window as any).__ather; const n = g?.near?.(); return JSON.stringify({ near: n ? { kind: n.kind, s: n.s?.id } : null, panel: g?.panel?.() ?? null }) })
+    console.log(`  before E: ${await probe()}`)
     await p.keyboard.press('KeyE'); await p.mouse.move(5, 5)
-    return poll(async () => !!(await p.$('[data-talk-choices]')), 15000)
+    const open = await poll(async () => !!(await p.$('[data-talk-choices]')), 15000)
+    if (!open) { console.log(`  no talk: ${await probe()}`); await p.screenshot({ path: `${out}/no-talk-1280.png` }) }
+    return open
   }
 
   await enterWilds(BURR_CAMP)
