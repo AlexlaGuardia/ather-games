@@ -40,12 +40,15 @@ async function run(ao: boolean) {
   const readG = async (n: number) => { const s: { fps: number; calls: number; tris: number }[] = []; for (let t = 0; t < n; t++) { await sleep(1000); const g = await gauge(); if (g?.calls) s.push(g) } return { fps: med(s.map(x => x.fps)), calls: med(s.map(x => x.calls)), tris: med(s.map(x => x.tris)) } }
   async function zone(label: string, v: boolean) {
     await dismissStartCard(p, 30000).catch(() => false)
-    if (v) { await p.keyboard.press('KeyV'); await sleep(1500) }
-    await sleep(3000)
+    // first person, no pin (pin puts the camera at the eye, i.e. inside the third-person keeper's hat), looking a touch down the
+    // spawn's own heading so the feet of the trees / rocks / walls ahead are in frame; the same spawn both runs, so the frames match
+    await p.evaluate((pt: number) => { const a = (window as any).__ather; a.look?.(a.state().yaw, pt) }, v ? -0.22 : -0.12)
+    await sleep(3500)
     const b = await p.evaluate(() => JSON.parse(JSON.stringify((window as any).__bakeAO ?? null))) as { strength: number; n: number } | null
-    if (ao) ok(!!b && Math.abs(b.strength - AO_STRENGTH) < 1e-9 && b.n > 0, `${label} default: baked (strength ${b?.strength}, ${b?.n} geometries)`)
+    // a fresh keeper's garden builds none of the baked pieces (no filler / node trees / settlement there): null is right THERE only
+    if (ao && label === 'garden') ok(b === null || Math.abs(b.strength - AO_STRENGTH) < 1e-9, `${label} default: ${b ? `baked (strength ${b.strength}, ${b.n} geometries)` : 'no baked pieces in a fresh garden'}`)
+    else if (ao) ok(!!b && Math.abs(b.strength - AO_STRENGTH) < 1e-9 && b.n > 0, `${label} default: baked (strength ${b?.strength}, ${b?.n} geometries)`)
     else ok(b === null, `${label} ?ao=0: nothing baked (${JSON.stringify(b)})`)
-    await p.evaluate(() => (window as any).__ather.pin?.(true)); await sleep(1500)
     await p.screenshot({ path: `${out}/${label}-${tag}.png` })
     if (OWNER) {
       await p.keyboard.press('Backquote')
@@ -54,7 +57,6 @@ async function run(ao: boolean) {
       console.log(`  READING ${label} ${tag} ${VW} [${gl}]: calls ${r.calls} tris ${r.tris} fps ${r.fps.toFixed(1)}`)
       await p.keyboard.press('Backquote'); await sleep(800)
     }
-    await p.evaluate(() => (window as any).__ather.pin?.(false))
   }
   await p.goto(`${url}/shimmer/open/ather?hour=13&home=1&tune=1${q}`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(3000)
