@@ -25,7 +25,7 @@ import { drawCloud, drawDoor, drawDoorPinned, drawKeeper, PARCHMENT, ATHER_CLOUD
 import { loadFog, FOG_CELL, type Fog } from '../ather/explored'
 import { waymarksInWorld } from '../ather/waymarks'
 import { doorsCached } from '../business/doors'
-import { allPitstops, loadVisited, FIRST_PITSTOP } from './pitstops'
+import { allPitstops, loadVisited, FIRST_PITSTOP, stationPitstop } from './pitstops'
 import { screenHeading } from '../../voxel3d/map-heading'
 import { HearthFrame, H } from '../../ui/hearth'
 import { usePanZoom, ResetView, viewAttr } from '../../ui/pan-zoom-view'
@@ -217,7 +217,7 @@ export function shopMarks(m: ContinentMapState): { key: string; kind: string; x:
   }
   return out
 }
-const gateOf = (m: ContinentMapState) => m.R.meta.places.find(p => p.id === GATE_ID)
+const gateOf = (m: ContinentMapState) => { const p = m.R.meta.places.find(p => p.id === GATE_ID), st = stationPitstop(); return p && st ? { ...p, x: st.x, z: st.z } : p }   // M336: at the station piece when one is published
 /** The door ring, with a dark halo so the pale ring reads on parchment. */
 function gateRing(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number) {
   ctx.save(); ctx.strokeStyle = 'rgba(40,24,10,0.7)'; ctx.lineWidth = Math.max(3, scale * 0.8)

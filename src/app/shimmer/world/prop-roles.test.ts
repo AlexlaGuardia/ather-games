@@ -57,7 +57,7 @@ ok(!!t && t.k === REGISTER_KIND && t.shopId === 'corkhouse' && propPois([t])[0]?
 // the wiring (the page, the builder)
 const rd = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8')
 const page = rd('../open/continent/page.tsx')
-ok(/<PropPois items=\{nyxScenery\} open=\{deed\} onOpen=\{setDeed\}/.test(page) && /deed\?\.startsWith\('zone:'\) && <ShopPanel id=\{deed\.slice\(5\)\}/.test(page), 'page: placed registers are E points; their zone: deed opens that ShopPanel')
+ok(/<PropPois items=\{nyxScenery\} open=\{deed\} onOpen=\{k => \(k === STATION_DOOR \? openDoor\(k\) : setDeed\(k\)\)\}/.test(page) && /deed\?\.startsWith\('zone:'\) && <ShopPanel id=\{deed\.slice\(5\)\}/.test(page), 'page: placed registers are E points; their zone: deed opens that ShopPanel')   // M336: a station piece's E is the Station's door, every other deed as before
 ok(/!!poiReachRef\.current/.test(page), 'page: E at a register is not also the car\'s E')
 const pm = rd('../dev/editors/place-mode.tsx')
 ok(/data-testid="poi-ref"/.test(pm) && /KIND_ROLE\[c\.hand\.k\]/.test(pm), 'builder: a register goes down a shop; a selected one shows its shop picker')

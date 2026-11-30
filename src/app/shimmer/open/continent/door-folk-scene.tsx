@@ -4,14 +4,15 @@
 import { useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { FolkModel, folkLook } from '../shared/folk-model'
-import { talkersOf, type Talker } from './door-folk'
+import { talkersOf, talkersWith, type Talker } from './door-folk'
 import type { Region } from '../region'
 
 /** Mount radius (m): past it a talker is not drawn. */
 export const DRAW_R = 80
 
-export function DoorFolk({ R, focus, talking }: { R: Region | null; focus: React.MutableRefObject<{ x: number; y?: number; z: number }>; talking?: string | null }) {
-  const all = useMemo(() => (R ? talkersOf(R) : []), [R])
+export function DoorFolk({ R, focus, talking, station = null }: { R: Region | null; focus: React.MutableRefObject<{ x: number; y?: number; z: number }>; talking?: string | null
+  /** M336: Veyra at the published Travelers Station piece (null = at the Station building's door) */ station?: Talker | null }) {
+  const all = useMemo(() => (R ? talkersWith(talkersOf(R), station) : []), [R, station])
   const gl = useThree(s => s.gl)   // checks' hook: the renderer's per-frame draw calls (m25-folk-perf-check)
   const [near, setNear] = useState<Talker[]>([])
   const acc = useRef(1), sig = useRef('')

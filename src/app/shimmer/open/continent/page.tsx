@@ -71,14 +71,14 @@ import { useFirstSteps } from '../ather/use-first-steps'
 import { stageOf, errandEntries, birthSeat, gemsGiven } from '../business/errand'
 import { allOffers } from '../business/market'
 import { deedsTold, markDeedsTold, deedPointerEntries, TOLD_RADIUS } from '../business/deed-pointer'
-import { doorByKey } from '../business/doors'
+import { doorByKey, type Door } from '../business/doors'
 import { useLoadout } from '../shared/loadout'
 import { useCasts } from '../shared/use-casts'
 import { CAST_KEY } from '../shared/casting'
 import type { CastSpec } from '../../play3d/cast'
 import { useNyxRinning } from './nyx-rinning'
 import { veradynFerry } from '../towns/veradyn'
-import { townDiscs } from '../towns/plan'
+import { townDiscs, townRadius } from '../towns/plan'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { VoxelDayNight } from '../shared/day-night'
@@ -103,7 +103,9 @@ import { eyeY, WALK_SPEED, SPEED_CAP, type LocoState } from '../shared/locomotio
 import { DarterModel, DriftFx, RoadPosts, SpeedStreaks, SpeedBlur, chaseShape, speedRumble } from '../darter-view'
 import { applyPublishedNyxLayer } from './nyx-layer'   // M83 s3: the World Builder's published continent edits
 import { NyxZones } from './nyx-zones'   // M84 s3b + M114 s3: published zone builds + tags on the continent
-import { PropPois } from './prop-pois'   // M335: placed pieces with a role (a cash register) are E points
+import { PropPois } from './prop-pois'
+import { theStation, stationDoor, stationLanding, STATION_DOOR } from '../../world/prop-roles'   // M336 s2: the Travelers Station piece
+import { setStationPitstop } from './pitstops'   // M335: placed pieces with a role (a cash register) are E points
 import { sceneryPlaced, sceneryBoxes } from '../ather/scenery'   // M330: scenery placed on Nyx in the World Builder (drawn + solid)
 import { SceneryView } from '../ather/scenery-view'
 import type { Prop } from '../../world/builder-props'
@@ -829,7 +831,7 @@ const YARD_PROMPT: Record<NonNullable<DeedYardState['action']>, string> = { 'tak
 const FOOT_FOV = 75, FOOT_FOV_KICK = 8, SENS = 0.0022, SEAT_GLIDE = 0.38
 
 interface DriverCtl { /** M80: another E target holds the key right now (a ferry while driving, the yard / a deed on foot): E leaves the car alone */ eTaken?: () => boolean; tp?: (x: number, z: number, yaw: number) => void; car?: () => { x: number; y: number; z: number; yaw: number; speed: number; foot: boolean } }
-function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus, zoneBoxes }: { zoneBoxes?: readonly Box[]; talkFocus?: React.MutableRefObject<{ x: number; y: number; z: number } | null>; castFx: { surge: React.MutableRefObject<{ until: number; mult: number }>; impulse: React.MutableRefObject<CastSpec | null>; gateStep: (lc: Parameters<ReturnType<typeof useCasts>['gateStep']>[0], yaw: number, dt: number, groundAt: (x: number, z: number) => number) => void }; track: React.MutableRefObject<Track>; R: Region; cave: Cavern | null; onHud: (h: RideHud) => void; focus: React.MutableRefObject<THREE.Vector3>; tuneRef: React.MutableRefObject<CourserTune>; ctl: React.MutableRefObject<DriverCtl> }) {
+function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus, zoneBoxes, landing }: { /** M336 s2: the published Travelers Station piece's landing spot (null = Rune Hold's square, as before) */ landing?: { x: number; z: number; yaw: number } | null; zoneBoxes?: readonly Box[]; talkFocus?: React.MutableRefObject<{ x: number; y: number; z: number } | null>; castFx: { surge: React.MutableRefObject<{ until: number; mult: number }>; impulse: React.MutableRefObject<CastSpec | null>; gateStep: (lc: Parameters<ReturnType<typeof useCasts>['gateStep']>[0], yaw: number, dt: number, groundAt: (x: number, z: number) => number) => void }; track: React.MutableRefObject<Track>; R: Region; cave: Cavern | null; onHud: (h: RideHud) => void; focus: React.MutableRefObject<THREE.Vector3>; tuneRef: React.MutableRefObject<CourserTune>; ctl: React.MutableRefObject<DriverCtl> }) {
   const { camera, gl } = useThree()
   // M49 s5: the courser's ground = the region's, raised where a shipyard plot stands (its floor + ramps: foot-extras.ts)
   const cg = (x: number, z: number, y?: number) => Math.max(R.groundAt(x, z, y), extraCarGround(x, z))
@@ -991,9 +993,12 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
         const [nx, nz] = pts ? pts[3] : [p.x + 20, p.z]
         place(cx, cz, Math.atan2(-(nx - cx), -(nz - cz)))
         safe.current = { x: cx, z: cz, yaw: Math.atan2(-(nx - cx), -(nz - cz)) }
-        const y = cave && cave.inside(p.x, p.z) ? cave.y : R.groundAt(p.x, p.z)
-        loco.current = stepOut({ x: p.x, y: y + 0.05, z: p.z }, { vx: 0, vz: 0 })
-        view.current = { yaw: Math.atan2(-(cx - p.x), -(cz - p.z)), pitch: -0.08 }; mode.current = 'foot'
+        // M336 s2: Rune Hold's landing with a published Travelers Station piece: in front of it, facing it (the courser stays on the road)
+        const st = dest === LANDING ? landing : null
+        const fx = st ? st.x : p.x, fz = st ? st.z : p.z
+        const y = cave && cave.inside(fx, fz) ? cave.y : R.groundAt(fx, fz)
+        loco.current = stepOut({ x: fx, y: y + 0.05, z: fz }, { vx: 0, vz: 0 })
+        view.current = { yaw: st ? st.yaw : Math.atan2(-(cx - p.x), -(cz - p.z)), pitch: -0.08 }; mode.current = 'foot'
       }
       const u = new URL(window.location.href); u.searchParams.delete('at'); window.history.replaceState(null, '', u)
     }
@@ -1326,6 +1331,15 @@ function ContinentRideGame() {
   const [nyxProps, setNyxProps] = useState<Prop[]>([])
   const nyxScenery = useMemo(() => R && nyxProps.length ? sceneryPlaced(nyxProps, (x, z) => R.groundAt(x, z)) : [], [R, nyxProps])
   const nyxBoxes = useMemo(() => [...zonePartBoxes(nyxParts), ...sceneryBoxes(nyxScenery)], [nyxParts, nyxScenery])
+  // M336 s2: THE Travelers Station piece (one, inside Rune Hold: world/prop-roles.ts theStation). With one: the Rune Hold landing stands in
+  // front of it, Veyra stands at it and E there is the Station's door, Rune Hold's pitstop points at it, the old Station door is not lit.
+  const station = useMemo(() => (R ? theStation(nyxScenery, R.meta.places.map(q => ({ id: q.id, x: q.x, z: q.z, r: townRadius(q) }))) : null), [R, nyxScenery])
+  const stationD = useMemo(() => (station ? stationDoor(station) : null), [station])
+  const stationTalker = useMemo(() => (stationD ? standOf(stationD as unknown as Door) : null), [stationD])
+  const stationLand = useMemo(() => (station ? stationLanding(station) : null), [station])
+  const stationDRef = useRef(stationD); stationDRef.current = stationD
+  useEffect(() => { setStationPitstop(station); return () => setStationPitstop(null) }, [station])
+  useEffect(() => { const w = window as unknown as { __station?: unknown }; w.__station = { piece: () => station && { id: station.id, x: station.x, z: station.z, q: station.q }, land: () => stationLand, veyra: () => stationTalker && { x: stationTalker.x, z: stationTalker.z } } }, [station, stationLand, stationTalker])
   const nyxKeepOut = useMemo(() => zoneKeepOut(zoneClearRects(nyxZones)), [nyxZones])   // M84 11-30: no tree on a published zone's ground
   const openZoneShop = useCallback((id: string) => setDeed(`zone:${id}`), [])
   // M205 s1: a supplier zone with a kind opens its buy panel, titled with the zone's own tag name
@@ -1348,7 +1362,7 @@ function ContinentRideGame() {
   // M108 s1: repair stage 1 (the cell housing at Hollis's manatech shop, shared/ship-repair.ts) rides the SAME owner-only flag
   // until the side-quest part lands: no flag/owner = no shop door, no ledger line. Inside it, M73's ship-repair flag gates the order.
   const manatechOn = shipFlag && isOwner
-  const hideDoor = useCallback((k: string) => k === 'front:manatech' && !manatechOn, [manatechOn])
+  const hideDoor = useCallback((k: string) => (k === 'front:manatech' && !manatechOn) || (k === STATION_DOOR && !!station), [manatechOn, station])   // M336: one station: the piece
   const repair = useRepair(), chainNow = useChain()
   const shards = countOf(useInv(), RAW_SHARD)   // M108 s3: the first charge's shards (traded from a Digger in the Ather)
   // ★ M108 s3: the map opens once the cells hold their FIRST CHARGE (was: once the housing was fitted)
@@ -1569,7 +1583,8 @@ function ContinentRideGame() {
   const openDoor = useCallback((key: string) => {
     // M73 s3: the Travelers Station TALKS while Veyra has something for the keeper (Unit 1 v2, then her bark); else its panel
     const due = key === 'front:station' ? veyraDue(getChain()) : null
-    const d = R && (key.startsWith('smith:') || key === 'front:enchant-temple' || key === 'front:trade-co' || key === 'front:manatech' || due) ? doorByKey(R, key) : undefined
+    const sd = key === STATION_DOOR ? stationDRef.current : null   // M336 s2: the Travelers Station piece is the Station's door
+    const d = R && (key.startsWith('smith:') || key === 'front:enchant-temple' || key === 'front:trade-co' || key === 'front:manatech' || due) ? (sd ? sd as unknown as Door : doorByKey(R, key)) : undefined
     if (!d) { setDeed(key); return }
     if (due) { const st = standOf(d); setTalk({ key, name: VEYRA_NAME, at: headOf(st), face: faceOf(st), veyra: veyraOpen(due) }); return }
     if (key === 'front:manatech') {   // M108 s1: Hollis talks (the door is only reachable owner + ?ship=gate)
@@ -1803,14 +1818,14 @@ function ContinentRideGame() {
           <Water R={R} />
           {rin.fx}
           <Towns R={R} focus={focus} />
-          <DoorFolk R={R} focus={focus} talking={talk?.key ?? null} />
+          <DoorFolk R={R} focus={focus} talking={talk?.key ?? null} station={stationTalker} />
           {R.meta.name === NYX_REGION && <ConcertVenue zones={nyxZones} ground={(x, z) => R.groundAt(x, z)} focus={focus} talking={talk?.key ?? null} onTalk={c => setTalk({ key: `concert:${c.id}`, name: c.name, at: c.at, face: c.face, concert: c.line })}
             enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} />}
           <RemoteKeepers peers={mp.peers} me={() => focus.current} />
           <NyxZones zones={nyxZones} parts={nyxParts} ground={(x, z) => R.groundAt(x, z)} open={deed} onShop={openZoneShop} onSupplier={openZoneSupplier} onReach={u => setZoneReach(u?.kind === 'supplier' && u.sells ? 'buy' : u?.kind ?? null)} onWalkOff={() => setDeed(null)}
             enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} />   {/* M84 s3b + M114 s3 */}
           {nyxScenery.length > 0 && <SceneryView items={nyxScenery} drawR={NYX_SCENERY_R} />}   {/* M330: past the fog not drawn */}
-          {nyxScenery.length > 0 && <PropPois items={nyxScenery} open={deed} onOpen={setDeed} onReach={u => setPoiReach(u?.chip ?? null)} onWalkOff={() => setDeed(null)}
+          {nyxScenery.length > 0 && <PropPois items={nyxScenery} open={deed} onOpen={k => (k === STATION_DOOR ? openDoor(k) : setDeed(k))} onReach={u => setPoiReach(u?.chip ?? null)} onWalkOff={() => setDeed(null)}
             enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} />}   {/* M335: a register opens its shop */}
           <MarketView R={R} focus={focus} owned={tycoon.t?.owned ?? []} enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} onOpen={openDoor} onReach={setDeedReach} open={deed} onWalkOff={() => setDeed(null)} hide={hideDoor} />
           <ShipyardPlots R={R} focus={focus} track={track} held={hud.foot ? heldOf(stance, inv) : null} onState={setYardState} owned={ledger.shipyards} ownAll={isOwner && ownAllFlag} car={carLink} shipGate={shipOn} onShip={onShip}
@@ -1818,7 +1833,7 @@ function ContinentRideGame() {
           <Posts R={R} />
           <Roadside R={R} />
           <Trees R={R} focus={focus} keepOut={nyxKeepOut} />
-          <Driver castFx={casts} R={R} cave={cave} onHud={setHud} focus={focus} tuneRef={tuneRef} ctl={ctl} track={track} talkFocus={talkFocus} zoneBoxes={nyxBoxes} />
+          <Driver castFx={casts} R={R} cave={cave} onHud={setHud} focus={focus} tuneRef={tuneRef} ctl={ctl} track={track} talkFocus={talkFocus} zoneBoxes={nyxBoxes} landing={stationLand} />
           {talk && talkNode && <TalkBubble at={[talk.at.x, talk.at.y, talk.at.z]} name={talk.name} line={talkNode.line} scene={(talkNode as { scene?: string }).scene} />}
           <GateRings gate={casts.gate} />
         </Canvas>

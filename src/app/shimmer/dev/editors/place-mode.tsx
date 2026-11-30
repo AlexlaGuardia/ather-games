@@ -78,7 +78,7 @@ const personPiece = (id: string, props: readonly Prop[] = []): Prop | null => {
 /** the mode's own state (the list itself lives in the editor's store: `props` in, `setProps` out) */
 /** M85 s1: `map` = which map's palette (the Wilds take the plain scenery only: scenery.ts placeableOn) */
 /** M272 s1b: `refuse` = the map's own no-go (the Green: its gate, Chordstone, lamps, landing spots): a line why, or null = fine */
-export function usePlace(on: boolean, props: readonly Prop[], setProps: (ps: Prop[]) => void, say: (s: string) => void, water: Water, map: SceneryMap = 'glade', refuse?: (p: Pick<Prop, 'k' | 's' | 'x' | 'z'>) => string | null) {
+export function usePlace(on: boolean, props: readonly Prop[], setProps: (ps: Prop[]) => void, say: (s: string) => void, water: Water, map: SceneryMap = 'glade', refuse?: (p: Pick<Prop, 'k' | 's' | 'x' | 'z'>, moving?: string | null) => string | null) {
   const [slots, setSlotsS] = useState<(string | null)[]>(FIRST)
   useEffect(() => { setSlotsS(loadSlots()) }, [])
   const setSlots = useCallback((f: (s: (string | null)[]) => (string | null)[]) => setSlotsS(s => { const n = f(s); try { localStorage.setItem(SLOTS_KEY, JSON.stringify(n)) } catch { /* */ } return n }), [])
@@ -115,7 +115,7 @@ export function usePlace(on: boolean, props: readonly Prop[], setProps: (ps: Pro
     const at = { ...spotFor(c.props, c.hand, c.moving, c.snap, x, z), q: c.hand.q, s: c.hand.s, ...(c.hand.solid === undefined ? {} : { solid: c.hand.solid }), ...(isNode(c.hand) ? { w: c.hand.w } : {}),
       ...(c.hand.role ?? KIND_ROLE[c.hand.k] ? { role: c.hand.role ?? KIND_ROLE[c.hand.k] } : {}), ...(c.hand.shopId ? { shopId: c.hand.shopId } : {}) }   // M335: a register is a shop
     if (floats(c.hand) && floatSpot({ k: c.hand.k, ...at }, go.current.water) === null) { go.current.say(`${SCENERY_BY.get(c.hand.k)!.label}: only on water`); return }
-    const no = go.current.refuse?.({ k: c.hand.k, ...at }); if (no) { go.current.say(no); return }   // M272 s1b
+    const no = go.current.refuse?.({ k: c.hand.k, ...at }, c.moving); if (no) { go.current.say(no); return }   // M272 s1b
     if (c.moving) { go.current.setProps(changeProp(c.props, c.moving, at)); setMoving(null); setHeld({ q: 0, s: 1 }); return }
     const n = addProp(c.props, { k: c.hand.k, ...at, ...(c.hand.id ? { id: c.hand.id } : {}) })
     if (n) { go.current.setProps(n); if (c.hand.id) setHeld(({ id: _id, ...h }) => h)

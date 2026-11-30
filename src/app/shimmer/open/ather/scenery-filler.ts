@@ -94,6 +94,17 @@ function register(): G {
     tone(box(0.3, 0.13, 0.035, 0.28, 1.34, -0.17), '#c49a46', r, 0.04))
   return join(parts)
 }
+// ── M336 s2: the TRAVELERS STATION as a piece (props as POI 'station', world/prop-roles.ts): a flagstone pad, two posts toward the back
+//    (-z), a crossbeam with a planked board under it (no words yet: a texture pass) and a brass lamp; the keeper comes from +z.
+function station(): G {
+  const r = rng(19), parts = [tone(box(2.6, 0.1, 1.6, 0, 0.05, 0), '#8c8a82', r, 0.08)]
+  for (const x of [-0.65, 0.65]) for (const z of [-0.4, 0.4]) parts.push(tone(box(1.24, 0.02, 0.76, x, 0.11, z), '#9c9a91', r, 0.07))   // its flagstones
+  for (const x of [-1.05, 1.05]) parts.push(tone(box(0.18, 2.45, 0.18, x, 1.3, -0.4), '#6b4e2e', r, 0.08))
+  parts.push(tone(box(2.5, 0.16, 0.2, 0, 2.48, -0.4), '#5c4228', r, 0.06), tone(box(1.9, 0.56, 0.07, 0, 2.05, -0.38), '#a5834f', r, 0.06),
+    tone(box(1.98, 0.05, 0.09, 0, 2.34, -0.38), '#866641', r, 0.05), tone(box(1.98, 0.05, 0.09, 0, 1.76, -0.38), '#866641', r, 0.05),
+    tone(box(0.16, 0.22, 0.16, 1.05, 2.25, -0.2), '#c49a46', r, 0.04), tone(box(0.1, 0.12, 0.1, 1.05, 2.22, -0.2), '#f0d27a', r, 0.02))
+  return join(parts)
+}
 // ── a blank sign: a post, a planked board, no words
 function sign(boards: readonly string[] = ['#a5834f', '#ad8b57', '#9c7b49']): G {
   const r = rng(9), parts = [tone(box(0.13, 1.85, 0.13, 0, 0.625, -0.02), '#866641', r, 0.1)]
@@ -158,14 +169,14 @@ function waterLily(): G {
 
 const MAKE: Readonly<Record<string, () => G>> = {
   'rock-small': () => rock('s'), 'rock-medium': () => rock('m'), 'rock-large': () => rock('l'),
-  'lily-pads': lilyPads, 'water-lily': waterLily, 'log-fallen': logFallen, stump, fence, 'fence-corner': fenceCorner, register, sign: () => sign(), reeds, 'grass-tall': grass,
+  'lily-pads': lilyPads, 'water-lily': waterLily, 'log-fallen': logFallen, stump, fence, 'fence-corner': fenceCorner, register, station, sign: () => sign(), reeds, 'grass-tall': grass,
   // M332: the three radio studios' signs (the sign's shape, each studio's board colour; the words are owed: a texture pass)
   'studio-lastdark': () => sign(['#33456e', '#3b4e7a', '#2d3d62']), 'studio-duskfall': () => sign(['#a8622c', '#b56d33', '#9a5826']), 'studio-deep-night': () => sign(['#4a2a4a', '#553154', '#3f2440']),
   'flowers-white': () => flowers('#f4f1e6', '#e8b93c', 31), 'flowers-yellow': () => flowers('#f2c63d', '#9a5f22', 37), 'flowers-violet': () => flowers('#9a78d6', '#f0d27a', 41),
 }
 export const FILLER_IDS = Object.keys(MAKE)
 /** M286 s2: baked contact shade per piece (metres above the ground it reaches); plants and water lilies keep their colour untouched */
-export const FILLER_AO: Readonly<Record<string, number>> = { 'rock-small': 0.18, 'rock-medium': 0.35, 'rock-large': 0.6, 'log-fallen': 0.3, stump: 0.25, fence: 0.3, 'fence-corner': 0.3, sign: 0.3, register: 0.3, 'studio-lastdark': 0.3, 'studio-duskfall': 0.3, 'studio-deep-night': 0.3 }
+export const FILLER_AO: Readonly<Record<string, number>> = { 'rock-small': 0.18, 'rock-medium': 0.35, 'rock-large': 0.6, 'log-fallen': 0.3, stump: 0.25, fence: 0.3, 'fence-corner': 0.3, sign: 0.3, register: 0.3, station: 0.3, 'studio-lastdark': 0.3, 'studio-duskfall': 0.3, 'studio-deep-night': 0.3 }
 export function fillerGeometry(id: string): G { const f = MAKE[id]; if (!f) throw new Error(`no filler piece ${id}`); const g = f(), r = FILLER_AO[id]; return r ? bakeAO(g, { radius: r }) : g }
 let mat: THREE.MeshLambertMaterial | null = null
 export const fillerMaterial = () => (mat ??= new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }))

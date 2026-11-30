@@ -51,6 +51,8 @@ import { setGladePeople } from '../../open/ather/glade-people'   // M153 s1c-1
 import { gladePeople } from '../../open/ather/glade-cluster'
 import { peopleProblems, placeProblems } from '../../open/ather/glade-people-check'
 import { gladePlaces } from '../../open/ather/glade-places'
+import { stationRefusal } from '../../world/prop-roles'   // M336
+import { townRadius } from '../../open/towns/plan'
 import { loadGladeBlueprints } from '../../open/ather/glade-lots-view'
 import { ZoneBuilder } from './ZoneBuilder'   // M84 s2: build on a zone
 import { toolUsable, toolTitle, historyRows, HISTORY_SHORT } from './builder-layout'   // M324: the layout's rules
@@ -698,7 +700,10 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
   // M260 s5: under the cursor, the hollow a Water click would fill (the tag says so before the click)
   const hoverFill = useMemo(() => dash && brush === 'water' && level === null && hover ? dashBasinFill((edits.current[DASH_LAYER_TILE] as Record<string, number> | undefined) ?? null, hover.x, hover.z) : null, [dash, brush, level, hover?.x, hover?.z, rev])   // eslint-disable-line react-hooks/exhaustive-deps
   const water = useMemo(() => gladeWaterAt({ edits: edits.current[GLADE_LAYER_TILE] ?? null, water: edits.current[WATER_PREFIX + GLADE_LAYER_TILE] ?? null }), [rev])   // eslint-disable-line react-hooks/exhaustive-deps
-  const place = usePlace(placing, propList, setPropList, setStatus, water, glade ? 'glade' : green ? 'green' : nyx ? 'nyx' : 'wilds', green ? greenRefusal : undefined)   // M272 s1b: the Green refuses a piece on its gate / Chordstone / lamps / a landing spot
+  // M336: the Travelers Station piece: Rune Hold only, one only (Magii 11-30, world/prop-roles.ts stationRefusal)
+  const nyxRefusal = useCallback((p: Pick<Prop, 'k' | 's' | 'x' | 'z'>, moving?: string | null) => {
+    const R = regionRef.current; return R ? stationRefusal(p, propList, R.meta.places.map(q => ({ id: q.id, x: q.x, z: q.z, r: townRadius(q) })), moving) : null }, [propList])
+  const place = usePlace(placing, propList, setPropList, setStatus, water, glade ? 'glade' : green ? 'green' : nyx ? 'nyx' : 'wilds', green ? greenRefusal : nyx ? nyxRefusal : undefined)   // M272 s1b: the Green refuses a piece on its gate / Chordstone / lamps / a landing spot
   useEffect(() => { if (view !== 'fly' && brush === 'place') setBrush('raise') }, [view, brush])
   useEffect(() => { if (view !== 'fly') setFull(false) }, [view])
   // keys: 1-8 brush, V void erase/paint, [ ] radius, F fullscreen fly, Esc leave it, ctrl+z / ctrl+shift+z / ctrl+y, ctrl+s

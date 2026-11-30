@@ -29,7 +29,13 @@ export function loadVisited(): Set<string> {
 
 /** Every pitstop on the map, unlocked or not (the map draws the locked ones dim). */
 export const allPitstops = (places: readonly PlaceLike[]): Pitstop[] =>
-  places.filter(isPitstop).map(p => ({ id: p.id, name: p.name!, x: p.x, z: p.z }))
+  places.filter(isPitstop).map(p => (p.id === FIRST_PITSTOP && stationAt ? { id: p.id, name: p.name!, x: stationAt.x, z: stationAt.z } : { id: p.id, name: p.name!, x: p.x, z: p.z }))
+
+// M336 s2: a published Travelers Station piece (world/prop-roles.ts theStation) is where Rune Hold's pitstop points: the continent page
+// sets it once the published layer is read; null (no piece, and always on the Ather side) = Rune Hold's own point, as before.
+let stationAt: { x: number; z: number } | null = null
+export const setStationPitstop = (s: { x: number; z: number } | null) => { stationAt = s ? { x: s.x, z: s.z } : null }
+export const stationPitstop = () => stationAt
 
 /** The doors this keeper can use: Rune Hold always, plus every city they have visited. Continent world coords. */
 export function pitstopsUnlocked(places: readonly PlaceLike[], visited: Set<string> = loadVisited()): Pitstop[] {

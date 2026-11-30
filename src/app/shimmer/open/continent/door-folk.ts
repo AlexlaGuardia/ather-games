@@ -42,3 +42,6 @@ export function talkersOf(R: Region): Talker[] {
   if (!t) { t = R.meta.places.flatMap(p => doorsCached(R, p.id).filter(d => isTalkDoor(d.key)).map(standOf)); cache.set(R, t) }
   return t
 }
+/** M336 s2: with a published Travelers Station piece, Veyra stands at it (its standOf: world/prop-roles.ts stationDoor), not at the
+ *  Station building's door; null = everyone where they were. */
+export const talkersWith = (all: readonly Talker[], station: Talker | null): Talker[] => (station ? [...all.filter(t => t.key !== station.key), station] : [...all])
