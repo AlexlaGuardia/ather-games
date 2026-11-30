@@ -66,9 +66,10 @@ try {
     const sp = stallSpot(s), fx = Math.sin(sp.yaw), fz = Math.cos(sp.yaw)
     await p.evaluate((x, z, y) => { const g = (window as any).__ather; g.tp(x, z, y); g.look(y, -Math.atan2(1.1, 2.2)) }, sp.x + fx * 2.2, sp.z + fz * 2.2, Math.atan2(fx, fz)); await sleep(1500)
   }
-  async function talk() {
+  async function talk(s: Settlement) {
     await p.mouse.click(200, 420); await sleep(600)
     const probe = () => p.evaluate(() => { const g = (window as any).__ather; const n = g?.near?.(); return JSON.stringify({ near: n ? { kind: n.kind, s: n.s?.id } : null, panel: g?.panel?.() ?? null }) })
+    await poll(async () => (await p.evaluate(() => (window as any).__ather?.near?.()?.s?.id ?? null)) === s.id, 15000)   // the aim settles (swiftshader frames are slow)
     console.log(`  before E: ${await probe()}`)
     await p.keyboard.press('KeyE'); await p.mouse.move(5, 5)
     const open = await poll(async () => !!(await p.$('[data-talk-choices]')), 15000)
@@ -81,7 +82,7 @@ try {
   // ── stall 0: idle bark, greet, the stall, a sale, a refusal ──
   await standAt(S0)
   ok(await hudHas(`Burrfolk: ${SIGNED.idle}`, 6000), 'I1. walking into earshot: the signed idle bark')
-  ok(await talk(), 'T1. E at a camp stall opens a talk')
+  ok(await talk(S0), 'T1. E at a camp stall opens a talk')
   const g = await bubble()
   ok(g?.name === 'Burrfolk' && g.line === SIGNED.greet, `T2. a Burrfolk, signed greet (${JSON.stringify(g)})`)
   ok(await pick(BURR_LABEL.look), 'T3a. "Have a look"'); await sleep(900)
@@ -97,7 +98,7 @@ try {
   await pick(ASK.bye); await sleep(1000)
   // ── stall 1: the newstock bark (its stock is not what this keeper saw there last) + a second sale ──
   await standAt(S1)
-  ok(await talk(), 'T4. E at the second stall')
+  ok(await talk(S1), 'T4. E at the second stall')
   const n1 = await bubble()
   ok(n1?.line === SIGNED.newstock, `N1. stock changed since the last look: signed newstock bark (${JSON.stringify(n1)})`)
   await pick(BURR_LABEL.look); await sleep(900)
