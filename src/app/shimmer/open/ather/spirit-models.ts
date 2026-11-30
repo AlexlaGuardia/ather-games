@@ -761,10 +761,10 @@ const awakened = (name: string, glbLen: number, aura: string, far: number, el: '
 // M244 sheet 6 (sprites, 11-28): LUMINARC's four (Storm), same tools off the live Luminarc (docs/looks/m244-luminarc-2026-11-28): Luminthar's
 // lightning forks under her, Lumicelle's ring of orbs, Arcet's two copies streaming behind (on b_hover), Lumiceth's belly + cloak-edge bolts
 // (her cloak is body, on the hips). `el` picks the parent look (Luminel / Luminarc).
-const lumAwakened = (name: string, aura: string, low: number, top: number, cull: Cull, el: 'mana' | 'storm' = 'mana'): SpiritLook => {
+const lumAwakened = (name: string, aura: string, low: number, top: number, cull: Cull, el: 'mana' | 'storm' = 'mana', energy?: true): SpiritLook => {
   const b = SECOND_FORMS.firefly![el]!, base = BASE_PREVIEW.firefly!, h = base.h * AWAKEN_GROW[name]
   return { ...b, name, url: `/open/spirits/${name}-rigged.glb`, h, trot: grownTrot(base.trot, base.h, h), rig: { ...b.rig!, glbLen: AWAKEN_LEN[name], hover: { ...b.rig!.hover!, low, top }, cull },
-    glow: { part: 'aura', emissive: aura, lo: 0.35, hi: 0.7, hz: 0.35 } }
+    glow: { part: 'aura', emissive: aura, lo: 0.35, hi: 0.7, hz: 0.35, ...(energy ? { energy } : {}) } }
 }
 // M244 sheet 7 (sprites, 11-28): LUMINORE's four (Earth). Canon: the egg waits to BREAK OUT at the awakening, so each is what broke out:
 // grounded like the egg (no hover, no culling of her own), but up on two legs with two arms (docs/looks/m244-luminore-2026-11-28: the
@@ -1243,7 +1243,7 @@ export const AWAKENED_FORMS: Readonly<Record<string, SpiritLook>> = {
   lumilys: lumAwakened('lumilys', '#ffd870', 1.781, 3.546, { c: [0, 2.53, 0.06], r: 1.51, min: [-0.84, 1.39, -0.67], max: [0.85, 3.67, 0.78] }),
   lumivex: lumAwakened('lumivex', '#ffd060', 2.096, 3.351, { c: [0, 2.69, -0.79], r: 1.76, min: [-0.76, 1.9, -2.26], max: [0.76, 3.48, 0.68] }),
   elhae: lumAwakened('elhae', '#fff0b0', 1.613, 3.139, { c: [-0.01, 2.15, 0.05], r: 1.5, min: [-0.89, 1.04, -0.66], max: [0.87, 3.26, 0.76] }),
-  luminthar: lumAwakened('luminthar', '#cdeeff', 1.792, 3.286, { c: [0, 2.35, -0.01], r: 1.61, min: [-1.1, 1.3, -0.74], max: [1.1, 3.41, 0.72] }, 'storm'),   // echo-strip 11-29: her forks below are gone (a move, prop-library-2026-11-29): her low is her body
+  luminthar: lumAwakened('luminthar', '#cdeeff', 1.792, 3.286, { c: [0, 2.35, -0.01], r: 1.61, min: [-1.1, 1.3, -0.74], max: [1.1, 3.41, 0.72] }, 'storm', true),   // echo-strip 11-29: her forks below are gone from her body (her low is her body); M314: they come back in idle_forks (merged into her aura), crackling as energy (M250)
   lumicelle: lumAwakened('lumicelle', '#d4f0ff', 1.588, 3.356, { c: [0, 2.27, -0.04], r: 1.63, min: [-0.95, 1.06, -0.81], max: [0.95, 3.48, 0.72] }, 'storm'),
   arcet: lumAwakened('arcet', '#dcf2ff', 2.067, 3.471, { c: [0, 2.64, -0.04], r: 1.37, min: [-0.79, 1.68, -0.8], max: [0.79, 3.59, 0.72] }, 'storm'),   // echo-strip 11-29: her two copies are gone (a move, prop-library-2026-11-29): culling = her alone
   lumiceth: lumAwakened('lumiceth', '#c8ecff', 1.626, 3.253, { c: [0, 2.23, -0.11], r: 1.46, min: [-0.63, 1.09, -0.94], max: [0.63, 3.37, 0.72] }, 'storm'),

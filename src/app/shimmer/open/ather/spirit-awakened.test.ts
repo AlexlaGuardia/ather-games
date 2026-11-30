@@ -228,9 +228,10 @@ for (const n of waterNames) {
     ok(!PUBLIC_FORMS.has(n), `${n}: owner preview only`)
     if (!existsSync(f)) { ok(false, `${f} exists`); continue }
     const j = glbJson(n), nodes: string[] = j.nodes.map((x: { name?: string }) => x.name), bones = nodes.filter(x => x?.startsWith('b_'))
-    ok(['body', 'eyes', 'aura', 'b_hover', 'b_head', 'b_fw_l', 'b_hw_r'].every(x => nodes.includes(x)) && bones.length === pb, `${n}: body / eyes / aura + the hover rig's ${pb} bones (${bones.length})`)
+    const props = n === 'luminthar' ? 7 : 0   // M314: Luminthar's seven fork bones b_fork0..6 (her idle_forks prop) on top of the hover rig
+    ok(['body', 'eyes', 'aura', 'b_hover', 'b_head', 'b_fw_l', 'b_hw_r'].every(x => nodes.includes(x)) && bones.length === pb + props && bones.filter(x => /^b_fork\d$/.test(x)).length === props, `${n}: body / eyes / aura + the hover rig's ${pb} bones${props ? ` + ${props} fork bones` : ''} (${bones.length})`)
     const hov = nodes.indexOf('b_hover'), keyed = (j.animations as { channels: { target: { node: number } }[] }[]).some(a => a.channels.some(c => c.target.node === hov))
-    ok(!keyed && (j.animations as { name: string }[]).map(a => a.name).sort().join() === 'idle,lie,run,sit,walk', `${n}: five clips, b_hover unkeyed`)
+    ok(!keyed && (j.animations as { name: string }[]).map(a => a.name).sort().join() === (n === 'luminthar' ? 'idle,idle_forks,lie,run,sit,walk' : 'idle,lie,run,sit,walk'), `${n}: five clips${n === 'luminthar' ? ' + idle_forks (M314)' : ''}, b_hover unkeyed`)
     const m = met(n)
     ok(m.all_lowest_with_aura_glb > 1 && Math.abs(m.hover_low - L.rig!.hover!.low) < 1e-3 && Math.abs(m.hover_top - L.rig!.hover!.top) < 1e-3 && Math.abs(m.glb_long - AWAKEN_LEN[n]) < 1e-3, `${n}: wired numbers = her metrics; every clip (aura too) in the air (lowest ${m.all_lowest_with_aura_glb} glb)`)
     ok(['min', 'max'].every(k => (m.cull[k] as number[]).every((x, i) => Math.abs(x - (L.rig!.cull as unknown as Record<string, number[]>)[k][i]) < 1e-6)) && Math.abs(m.cull.r - L.rig!.cull!.r) < 1e-6, `${n}: culling = her metrics (r ${m.cull.r})`)
@@ -244,7 +245,10 @@ for (const n of waterNames) {
   // echo-strip 11-29 (Alex: the copies + the lightning below a hoverer are MOVES, not her body; kept in docs/looks/prop-library-2026-11-29):
   // Arcet's two copies and Luminthar's forks are gone, each aura is her lamp alone (same vertex count as her lamp part, inside her body's depth)
   const cnt = (n: string, mesh: string) => { const j = glbJson(n), mi = j.nodes.find((x: { name?: string }) => x.name === mesh).mesh; return j.accessors[j.meshes[mi].primitives[0].attributes.POSITION].count as number }
-  for (const n of ['arcet', 'luminthar']) ok(cnt(n, 'aura') === cnt(n, 'lamp') && ext(n, 'aura').min[2] >= ext(n, 'body').min[2] && ext(n, 'aura').min[1] >= ext(n, 'body').min[1], `${n}: aura = her lamp alone (aura ${cnt(n, 'aura')} verts, lamp ${cnt(n, 'lamp')}; aura from z ${ext(n, 'aura').min[2].toFixed(2)}, y ${ext(n, 'aura').min[1].toFixed(2)})`)
+  // M314: Luminthar's forks come back as a MOVE (idle_forks): merged into her aura AFTER her lamp's vertices (483 more; at rest they collapse onto
+  // their bones at 1e-3 scale), so the extents check is her lamp's: Arcet's aura file extents, Luminthar's lamp part (= her old aura)
+  const forksIn = (n: string) => n === 'luminthar' ? 483 : 0, lampPart = (n: string) => forksIn(n) ? 'lamp' : 'aura'
+  for (const n of ['arcet', 'luminthar']) ok(cnt(n, 'aura') === cnt(n, 'lamp') + forksIn(n) && ext(n, lampPart(n)).min[2] >= ext(n, 'body').min[2] && ext(n, lampPart(n)).min[1] >= ext(n, 'body').min[1], `${n}: aura = her lamp${forksIn(n) ? ' + the idle_forks prop' : ' alone'} (aura ${cnt(n, 'aura')} verts, lamp ${cnt(n, 'lamp')}; lamp from z ${ext(n, lampPart(n)).min[2].toFixed(2)}, y ${ext(n, lampPart(n)).min[1].toFixed(2)})`)
   ok(span('lumiceth', 'body', 1) > 1.1 * span('luminarc', 'body', 1) && ext('lumiceth', 'body').min[1] < ext('luminarc', 'body').min[1] - 0.15, `lumiceth: a cloak past her feet (body ${span('lumiceth', 'body', 1).toFixed(2)} tall vs Luminarc ${span('luminarc', 'body', 1).toFixed(2)})`)
   ok(met('arcet').cull.min[2] > -1 && met('luminthar').cull.max[0] > 1 && met('lumiceth').body_mean_top > met('luminthar').body_mean_top, 'culling holds her (Arcet alone now, Luminthar span); Lumiceth stands tallest in her cloak')
 }

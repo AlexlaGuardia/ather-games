@@ -53,3 +53,20 @@ public/open/spirits/voltowrak-rigged.glb from the m244 sheet-10 glb (old BIN = b
   JOINTS_0 uint8 (255). 30 is fine.
 - three-check-s2.mts ALL PASS (two s1 asserts MOVED: 'body pose = idle' -> 'body = idle outside the pose window' + 'posed on the strike';
   new 'feet planted' = her soles). voltowrak-idle-bolts-s2-blender.jpg = Blender's importer, t = 1.0 / 2.15 / 2.6 / 3.6 / 4.9 / 5.6 s.
+
+## Roll-out #2, 2026-11-30 (M314, Alex "looks good, roll out": sprites-M314-next): LUMINTHAR (#71) `idle_forks`
+Picked from the prop library because her prop is the same kind of move as Voltowrak's (her own lightning, forking down from under her) and
+reads as a cast with no new rule; the copies (Vulnavex / Arcvex / Vulnoris / Vulnisk / Croakavis / Arcet) need a "copies run with her" move.
+`tools/build_idle_forks_luminthar.py` writes the LIVE public/open/spirits/luminthar-rigged.glb from her stripped glb at 878eaa04 (old BIN =
+byte prefix, asserted; body / eyes / lamp unchanged). Metrics: luminthar-idle-forks.json. Blender key frames: luminthar-idle-forks-blender.jpg.
+- **Prop:** her seven forks + a branch each (prop-library luminthar-lightning-forks.glb, 910 tris) on seven bones b_fork0..6, children of
+  b_hips (they were rigid on her hips), rest scale 1e-3; merged INTO her `aura` mesh after her lamp's 282 verts. Bones 19 -> 26.
+- **Clip:** `idle_forks` = TWO of her idle loops (4.8 s; every idle channel resampled on her own keys, so it is the idle outside 0.88-4.25 s).
+  The forks strike out one after another from 1.32 s, crackle (scale + yaw flicker), re-strike at 2.25 s, are drawn back up by ~3.5 s.
+- **Pose (pose over prop):** she draws up and back (hips rise 6 cm glb, chest arches, arms + antennae lift) 0.9-1.3 s, then throws the forks
+  down (chest / head bow to look at them, arms flung down + out, wings flared), a kick on the re-strike, and settles 3.0-4.2 s. A hoverer: no feet.
+- **Floor:** each fork's y scale is solved per frame from where her hips are (bob + pose) so every tip lands ON her gallery floor (her hover
+  low 1.792 + 4 mm) and never through it (y scale 0.32-1.19). In the world she hangs ~1.35 m up, so the forks end in the air under her.
+- **Glow:** Luminthar's look gets `energy: true` (M250 crackle, no new shader); it also hits her lamp (her aura was her lamp alone).
+- Test: src/app/shimmer/open/ather/spirit-idle-forks.test.ts 12/0 (the real body: plain idle forks away, loop 3 idle_forks its whole 4.8 s,
+  forks out ~1/3, tips on the floor, body = idle outside the window and posed inside, seams no pop). Mutations red: floor -3 cm, no pose, no put-away.

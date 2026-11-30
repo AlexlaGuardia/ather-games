@@ -1,0 +1,55 @@
+{
+ "src": "git 878eaa04:public/open/spirits/luminthar-rigged.glb",
+ "out": "public/open/spirits/luminthar-rigged.glb",
+ "clip": "idle_forks",
+ "dur_s": 4.800000190734863,
+ "idle_s": 2.4000000953674316,
+ "forks_in": "aura",
+ "aura_verts": [
+  282,
+  765
+ ],
+ "prop_tris": 910,
+ "bones_before": 19,
+ "bones_after": 26,
+ "glb_bytes": 932328,
+ "src_bytes": 788164,
+ "pose_window_s": [
+  0.88,
+  4.25
+ ],
+ "floor_glb": 1.796,
+ "lowest_tip_glb": 1.79614,
+ "y_scale_range": [
+  0.32,
+  1.186
+ ],
+ "dials": {
+  "rise": 0.06,
+  "arch": 0.22,
+  "bow": 0.2,
+  "head": 0.22,
+  "arm_dn": 0.75,
+  "arm_out": 0.3,
+  "wing": 0.55,
+  "ant": 0.35,
+  "abd": 0.18
+ },
+ "posed": [
+  "b_abd.rotation",
+  "b_ant_l.rotation",
+  "b_ant_r.rotation",
+  "b_arm_l.rotation",
+  "b_arm_r.rotation",
+  "b_chest.rotation",
+  "b_fw_l.rotation",
+  "b_fw_r.rotation",
+  "b_head.rotation",
+  "b_hips.rotation",
+  "b_hips.translation",
+  "b_hw_l.rotation",
+  "b_hw_r.rotation",
+  "b_neck.rotation"
+ ],
+ "visible_frac": 0.438
+}
