@@ -454,7 +454,7 @@ export default function BuilderFly(p: Props) {
       {p.parts && <ZonePartsView parts={p.parts} />}
     </Canvas>
     <CostMeter sample={cost} walking={walking} />
-    <button type="button" data-testid="fly-grid" onPointerDown={e => e.preventDefault()} onClick={() => setGrid(g => !g)} title="the ground grid (32 m) and contour lines (10 m)" className={`absolute left-3 bottom-3 z-10 rounded border px-2 py-1 font-mono text-[11px] ${grid ? 'border-amber-300/70 bg-amber-300/20 text-amber-100' : 'border-white/20 bg-black/50 text-white/70'}`}>Grid (G)</button>
+    <button type="button" data-testid="fly-grid" onPointerDown={e => e.preventDefault()} onClick={() => setGrid(g => !g)} title="the ground grid (32 m) and contour lines (10 m)" className={`absolute right-3 bottom-3 z-10 rounded border px-2 py-1 font-mono text-[11px] ${grid ? 'border-amber-300/70 bg-amber-300/20 text-amber-100' : 'border-white/20 bg-black/50 text-white/70'}`}>Grid (G)</button>
     {locked && <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none" data-testid="fly-crosshair">
       <div className="absolute left-1/2 top-1/2 w-5 h-0.5 -translate-x-1/2 -translate-y-1/2 bg-white/90 mix-blend-difference" />
       <div className="absolute left-1/2 top-1/2 w-0.5 h-5 -translate-x-1/2 -translate-y-1/2 bg-white/90 mix-blend-difference" />
