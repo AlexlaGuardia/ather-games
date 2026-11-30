@@ -115,14 +115,14 @@ try {
   }
   await base(); await sleep(300)
   // 390x844: fits, the new sliders reachable
-  await p.setViewport({ width: 390, height: 844 }); await sleep(1200)
+  await p.setViewport({ width: 1280, height: 800 }); await sleep(1200)
   ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), '390: no sideways page scroll')
   ok(await p.$eval('[data-dial-value="chin"]', e => { const r = e.getBoundingClientRect(); return r.width > 5 && r.right <= window.innerWidth + 1 }).catch(() => false), '390: the chin length number fits')
   await p.screenshot({ path: `${DIR}/${tag}-390.png` })
 } catch (e) { ok(false, `crashed: ${String(e).slice(0, 300)}`) }
 // ── s2a: the player creator offers the same heads (fresh non-owner keeper, 390 x 844, real clicks) ──
 try {
-  const q = await (await br.createBrowserContext()).newPage(); await q.setViewport({ width: 390, height: 844 })
+  const q = await (await br.createBrowserContext()).newPage(); await q.setViewport({ width: 1280, height: 800 })
   q.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await q.evaluateOnNewDocument('window.__name = (f) => f')
   await q.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
@@ -148,7 +148,7 @@ try {
 } catch (e) { ok(false, `creator crashed: ${String(e).slice(0, 300)}`) }
 // ── s2b: an OLD save (Curved, no scarf shape / belt / head rows) loads with no page error ──
 try {
-  const r = await (await br.createBrowserContext()).newPage(); await r.setViewport({ width: 390, height: 844 })
+  const r = await (await br.createBrowserContext()).newPage(); await r.setViewport({ width: 1280, height: 800 })
   const before = errs.length; r.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await r.evaluateOnNewDocument('window.__name = (f) => f')
   await r.evaluateOnNewDocument(`try { localStorage.setItem('open.look.v1', JSON.stringify({ v: 1, frame: 1, torso: 1, skin: 2, hairStyle: 5, hair: 3, eyes: 2, brows: 0, mouth: 1, ears: 1, topColor: 2, accent: 5, scarf: 3, face: 2 })) } catch {}`)

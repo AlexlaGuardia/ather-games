@@ -50,7 +50,7 @@ const liveTxt = await (await fetch(`${url}/shimmer/open/wilds-edits`, { cache: '
 
 /** a fresh keeper on `layer` (the Wilds edit layer JSON), at Greg's waymark: the nodes the game holds within R, and two shots */
 async function keeper(layer: string, tag: string, look?: { x: number; z: number }): Promise<{ trees: N[]; crystals: N[] }> {
-  const ctx = await br.createBrowserContext(), kp = await ctx.newPage(); await kp.setViewport({ width: 390, height: 844 })
+  const ctx = await br.createBrowserContext(), kp = await ctx.newPage(); await kp.setViewport({ width: 1280, height: 800 })
   kp.on('pageerror', e => errs.push(`keeper ${tag}: ` + String(e).slice(0, 200)))
   await kp.setRequestInterception(true)
   kp.on('request', r => { if (r.method() === 'GET' && r.url().includes('/shimmer/open/wilds-edits')) r.respond({ status: 200, contentType: 'application/json', body: layer }); else r.continue() })

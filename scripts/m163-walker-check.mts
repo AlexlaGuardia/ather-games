@@ -8,14 +8,14 @@
 //   npx tsx scripts/m163-walker-check.mts [--phone] [--cost] [--url https://ather.games] [--out dir]     (--cost: part 5 only, the before / after leg)
 import puppeteer from 'puppeteer-core'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const phone = process.argv.includes('--phone'), costOnly = process.argv.includes('--cost')
+const phone = false /* M305 desktop only: the --phone leg is retired */, costOnly = process.argv.includes('--cost')
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp')
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 try {
-  const p = await (await br.createBrowserContext()).newPage(); await p.setViewport(phone ? { width: 390, height: 844, isMobile: true, hasTouch: true } : { width: 1100, height: 760 })
+  const p = await (await br.createBrowserContext()).newPage(); await p.setViewport(phone ? { width: 390, height: 844 } : { width: 1100, height: 760 })
   const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument(() => { try { localStorage.setItem('ather:shimmer:birthRune', 'star')

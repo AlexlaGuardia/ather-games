@@ -9,7 +9,7 @@ import { loneTree } from './lib/lone-tree.mts'
 import { aimAt } from './lib/aim.mts'
 import { lootOf, sumOf } from './lib/loot.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m141s2'), mobile = process.argv.includes('--mobile'); mkdirSync(out, { recursive: true })
+const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m141s2'), mobile = false /* M305 desktop only: the --mobile leg is retired */; mkdirSync(out, { recursive: true })
 const gold = loneTree('goldwood', 12)
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(c ? '  ok  ' : '  FAIL', m); if (!c) fails++ }
@@ -17,7 +17,7 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const TUT = { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null }
 const seed = { pieces: [{ id: 'p0', item: 'spirit_planter', x: -134, z: 100, q: 0, placedAt: 1 }], pots: { p0: { seed: 'mana_seed_fox', at: Date.now() - 20 * 86400000, v: 2, tends: [], bloomed: true } }, tut: TUT }
 const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
-const p: Page = await br.newPage(); await p.setViewport(mobile ? { width: 390, height: 844, isMobile: true, hasTouch: true } : { width: 900, height: 600 })
+const p: Page = await br.newPage(); await p.setViewport(mobile ? { width: 390, height: 844 } : { width: 900, height: 600 })
 const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
 await p.evaluateOnNewDocument('window.__name = (f) => f')
 await p.evaluateOnNewDocument((s: any) => {

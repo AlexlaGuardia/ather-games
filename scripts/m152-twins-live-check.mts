@@ -16,7 +16,7 @@ import { LEDGER_SCALE } from '../src/app/shimmer/open/economy/prices'
 import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m152-live-2026-11-29')
-const legs = process.argv.includes('--phone') ? [true] : process.argv.includes('--desk') ? [false] : [false, true]
+const legs = false /* M305 desktop only: the --phone leg is retired */ ? [true] : true /* M305 desktop only (was process.argv.includes('--desk')) */ ? [false] : [false, true]
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
@@ -37,7 +37,7 @@ const loadout = (p: Page) => p.evaluate(() => JSON.parse(localStorage.getItem('o
 async function leg(phone: boolean) {
   const L = phone ? 'phone' : 'desk'
   const p: Page = await (await br.createBrowserContext()).newPage()
-  await p.setViewport(phone ? { width: 390, height: 844, isMobile: true, hasTouch: true } : { width: 1280, height: 760 })
+  await p.setViewport(phone ? { width: 390, height: 844 } : { width: 1280, height: 760 })
   p.on('pageerror', e => errs.push(`${L}: ${String(e).slice(0, 200)}`)); await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument((s: any) => {
     const f = window.fetch.bind(window); window.fetch = (u, i) => ((i?.method ?? 'GET').toUpperCase() !== 'GET') ? Promise.resolve(new Response('{}', { status: 200 })) : f(u, i); navigator.sendBeacon = () => true

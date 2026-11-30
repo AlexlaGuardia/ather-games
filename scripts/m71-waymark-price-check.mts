@@ -26,7 +26,7 @@ const TUT = (folded: boolean | undefined) => ({ v: 1, live: true, ...(folded ===
 type Seed = { tut: object; garden?: object; inv?: object }
 async function page(seed: Seed) {
   const p: Page = await (await br.createBrowserContext()).newPage()
-  await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2 })
+  await p.setViewport({ width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument((s: Seed) => {

@@ -29,7 +29,7 @@ import { dismissStartCard } from './lib/start-card.mts'
 import { capturePageErrors } from './lib/page-errors.mts'
 import { AWAKEN_WORDS } from '../src/app/shimmer/open/ather/spirit-awaken'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const phone = process.argv.includes('--phone')
+const phone = false /* M305 desktop only: the --phone leg is retired */
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m244-public-2026-11-28') + (phone ? '/390' : '/desk') + (process.argv.includes('--set') ? `-${flag('--set', '')}` : '')
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))

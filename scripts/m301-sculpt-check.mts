@@ -31,7 +31,7 @@ const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: pro
 let original: unknown = undefined
 let p: Page | null = null
 try {
-p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 390, height: 844 })
+p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
 const P = p
 P.on('pageerror', e => errs.push(String(e).slice(0, 300)))
 await P.evaluateOnNewDocument('window.__name = (f) => f')

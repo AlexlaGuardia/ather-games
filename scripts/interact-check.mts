@@ -15,7 +15,7 @@ import { GATE } from '../src/app/shimmer/open/ather/plot'
 import { makeRegion, type RegionMeta } from '../src/app/shimmer/open/region'
 import { doorsCached } from '../src/app/shimmer/open/business/doors'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), phone = process.argv.includes('--phone')
+const url = flag('--url', 'https://ather.games'), phone = false /* M305 desktop only: the --phone leg is retired */
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const res: string[] = [], fails: string[] = [], pageErrs: string[] = []
 const ok = (c: boolean, m: string) => { res.push(`${c ? 'ok  ' : 'FAIL'} ${m}`); if (!c) fails.push(m) }
@@ -23,7 +23,7 @@ const EYE = 1.6
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const page = async () => {
   const p = await (await br.createBrowserContext()).newPage()
-  await p.setViewport(phone ? { width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : { width: 1100, height: 680 })
+  await p.setViewport(phone ? { width: 390, height: 844, deviceScaleFactor: 2 } : { width: 1100, height: 680 })
   p.on('pageerror', e => pageErrs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
   return p

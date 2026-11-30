@@ -22,7 +22,7 @@ const { upsertGoogleAccount, claimUsername, accountsDb } = await import('../src/
 const { mintSession } = await import('../src/lib/accounts/session')
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), PHONE = process.argv.includes('--phone'), out = flag('--out', '/tmp/m233lobby') + (PHONE ? '-390' : '-desk')
+const url = flag('--url', 'https://ather.games'), PHONE = false /* M305 desktop only: the --phone leg is retired */, out = flag('--out', '/tmp/m233lobby') + (PHONE ? '-390' : '-desk')
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const errs: string[] = [], fails: string[] = []
@@ -50,7 +50,7 @@ const TUT = { v: 1, live: true, greg: { welcome: true, moglins: true, spirits: t
 
 async function open(k: { id: string; name: string }, pot: string): Promise<Page> {
   const ctx = await br.createBrowserContext(), p = await ctx.newPage()
-  if (PHONE) await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 })
+  if (PHONE) await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2 })
   else await p.setViewport({ width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(`${k.name}: ${String(e).slice(0, 200)}`))
   await p.setCookie({ name: 'ather_session', value: mintSession(k.id, k.name), domain: new URL(url).hostname, path: '/', httpOnly: true })

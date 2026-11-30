@@ -35,7 +35,7 @@ const { upsertGoogleAccount, claimUsername, accountsDb } = await import('../src/
 const { mintSession } = await import('../src/lib/accounts/session')
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), PHONE = process.argv.includes('--phone'), out = flag('--out', '/tmp/m247d') + (PHONE ? '-390' : '-desk')
+const url = flag('--url', 'https://ather.games'), PHONE = false /* M305 desktop only: the --phone leg is retired */, out = flag('--out', '/tmp/m247d') + (PHONE ? '-390' : '-desk')
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const errs: string[] = [], fails: string[] = []
@@ -70,7 +70,7 @@ ok(!!t, `0. prod's season pitches a Dash tent at (${t?.x}, ${t?.z})`)
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 try {
   const ctx = await br.createBrowserContext(), p = await ctx.newPage()
-  if (PHONE) await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 })
+  if (PHONE) await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2 })
   else await p.setViewport({ width: 1440, height: 900 })
   notePE = capturePageErrors(p, errs, PHONE ? '390' : 'desk').note
   if (SERVED) { await p.setRequestInterception(true); p.on('request', r => { if (r.url().includes('/shimmer/open/dash-edits')) r.respond({ status: 200, contentType: 'application/json', body: JSON.stringify(served.j) }); else r.continue() }) }

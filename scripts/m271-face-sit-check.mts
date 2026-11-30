@@ -19,7 +19,7 @@ import { mkdirSync } from 'fs'
 import { dismissStartCard } from './lib/start-card.mts'
 import { aimAt } from './lib/aim.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', '/tmp/m271-face-sit'), desk = process.argv.includes('--desktop')
+const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', '/tmp/m271-face-sit'), desk = true /* M305 desktop only (was process.argv.includes('--desktop')) */
 mkdirSync(out, { recursive: true })
 const BEDS = ['pa', 'pb', 'pc'].map((id, k) => ({ id, item: 'spirit_planter', x: -146, z: 90 + k * 3, q: 0, placedAt: 1 }))
 const at0 = Date.now() - 20 * 86400000
@@ -36,7 +36,7 @@ type V = { x: number; z: number }
 type F = { facing?: boolean; sitting?: boolean; keeper: V & { yaw: number }; members: { id: string; kind: string; r: number }[]; pos: Record<string, V>; yaw?: Record<string, number> }
 const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio'] })
 try {
-  const p = await (await br.createBrowserContext()).newPage(); await p.setViewport(desk ? { width: 1280, height: 800 } : { width: 390, height: 844, isMobile: true, hasTouch: true })
+  const p = await (await br.createBrowserContext()).newPage(); await p.setViewport(desk ? { width: 1280, height: 800 } : { width: 1280, height: 800 })
   const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.goto(`${url}/api/owner`, { waitUntil: 'load', timeout: 60000 })

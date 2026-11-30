@@ -115,7 +115,7 @@ await p.keyboard.press('e'); await sleep(900)
 res.afterSecond = seeds(await bag())
 res.promptAfter = await p.evaluate(() => document.body.innerText.includes('E · the Anemonyx'))
 // 6. phone
-await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true }); await boot()   // a touch viewport remounts the page: reload into it
+await p.setViewport({ width: 1280, height: 800 }); await boot()   // a touch viewport remounts the page: reload into it
 await eAt(PLANTER2.x, PLANTER2.z, 0.4)
 res.phonePlanter = await p.evaluate(() => { const e = document.querySelector('[data-panel="planter"]'); if (!e) return null; const r = e.getBoundingClientRect(), t = document.querySelector('[data-act="tend-planter"] button')?.getBoundingClientRect(); return { l: r.left, r: r.right, w: innerWidth, tend: !!t && t.right <= innerWidth && t.left >= 0 } })
 await shot('sp-6-phone-planter'); await closeAll()

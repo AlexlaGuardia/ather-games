@@ -19,7 +19,7 @@ const ALL = RANGE_GUNS.map(g => g.id)
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio'] })
 const errs: string[] = []
 async function open(owner: boolean, q = '') {
-  const p: Page = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true }); p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
+  const p: Page = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 }); p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   if (owner) await p.goto(`${url}/owner?key=${encodeURIComponent(KEY!)}`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {})
   await p.goto(`${url}/api/owner`, { waitUntil: 'load', timeout: 60000 })
@@ -33,7 +33,7 @@ async function open(owner: boolean, q = '') {
 async function go(p: Page, q = '') {
   await p.goto(`${url}/shimmer/open/ather?hour=14&waymark=greg${q}`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'wilds' && !!(window as any).__ather?.combat, { timeout: 240000 }); await sleep(4000)
-  await p.touchscreen.tap(195, 644); await sleep(800)
+  await p.mouse.click(195, 644); await sleep(800)
 }
 const key = async (p: Page, k: 'KeyO' | 'KeyP' | 'KeyR' | 'Escape', hold = 80) => { await p.keyboard.down(k); await sleep(hold); await p.keyboard.up(k); await sleep(1200) }
 const dev = async (p: Page) => { if (!(await p.$('[data-panel="options"]'))) await key(p, 'KeyO'); await poll(async () => !!(await p.$('[data-panel="options"]')), 8000); await sleep(1500); const b = await click(p, '^Dev$'); await sleep(600); return b }

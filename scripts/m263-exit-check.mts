@@ -110,7 +110,7 @@ try {
   await a.browserContext().close(); await b.browserContext().close()
   // ── B · phone 390 ──
   const ctx = await brs[0].createBrowserContext(), p = await ctx.newPage()
-  await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 })
+  await p.setViewport({ width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(`phone: ${String(e).slice(0, 180)}`))
   await p.evaluateOnNewDocument(() => { try { if (location.pathname !== '/' && !localStorage.getItem('ather:shimmer:birthRune')) localStorage.setItem('ather:shimmer:birthRune', 'star') } catch {} })
   await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
@@ -128,7 +128,7 @@ try {
   ok(rp?.resume && rp.exit && rp.next && rp.below && rp.inView, `B2. phone: 'Exit game' directly under Resume, on screen ${JSON.stringify(rp)}`)
   await p.screenshot({ path: `${out}/m263-phone-options.png` })
   if (rp?.at) {
-    await Promise.all([p.waitForNavigation({ waitUntil: 'load', timeout: 60000 }).catch(() => null), p.touchscreen.tap(rp.at.x, rp.at.y)])
+    await Promise.all([p.waitForNavigation({ waitUntil: 'load', timeout: 60000 }).catch(() => null), p.mouse.click(rp.at.x, rp.at.y)])
     ok(new URL(p.url()).pathname === '/', `B3. phone lands on the landing page (${p.url()})`)
     const fov = await p.evaluate(() => JSON.parse(localStorage.getItem('open.settings.v1') ?? '{}').fov)
     ok(fov === 87, `B4. the setting changed just before Exit is kept (fov ${fov})`)

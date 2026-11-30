@@ -5,7 +5,7 @@
 import puppeteer from 'puppeteer-core'
 import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const out = process.argv[2], tag = process.argv[3] ?? 'after', url = flag('--url', 'https://ather.games'), phone = !process.argv.includes('--desktop'), view = phone ? '390' : 'desktop'
+const out = process.argv[2], tag = process.argv[3] ?? 'after', url = flag('--url', 'https://ather.games'), phone = !true /* M305 desktop only (was process.argv.includes('--desktop')) */, view = phone ? '390' : 'desktop'
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const CAP = 20
 let fails = 0
@@ -14,7 +14,7 @@ const b = await puppeteer.launch({ protocolTimeout: 300000, executablePath: proc
 const errs: string[] = []
 try {
   const p = await b.newPage(); p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
-  if (phone) await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); else await p.setViewport({ width: 1100, height: 760 })
+  if (phone) await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2 }); else await p.setViewport({ width: 1100, height: 760 })
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument(() => { const t = new EventTarget() as any, w = window as any; w.__THREE_DEVTOOLS__ = t; w.__scenes = []; w.__gls = []; t.addEventListener('observe', (e: any) => { const d = e.detail; if (d?.isScene) w.__scenes.push(d); else if (d?.info) w.__gls.push(d) }) })
   await p.evaluateOnNewDocument(() => { localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('open.tutorial.v1', JSON.stringify({ v: 1, live: true, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: [], gifts: ['grimoire'], b2: 'none', baitDay: null })) })

@@ -12,7 +12,7 @@ import { mkdirSync } from 'fs'
 import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', '/tmp/m286s4-shadow'), OWNER = process.argv.includes('--owner')
-const wilds = flag('--wilds', '0') === '1', glade = flag('--glade', '1') === '1', gl = flag('--gl', 'swiftshader'), VW = Number(flag('--vw', '390'))
+const wilds = flag('--wilds', '0') === '1', glade = flag('--glade', '1') === '1', gl = flag('--gl', 'swiftshader'), VW = Number(flag('--vw', '1280'))
 mkdirSync(out, { recursive: true })
 const KEY = process.env.OWNER_KEY ?? ''
 if (OWNER && !KEY) { console.log('FAIL --owner needs OWNER_KEY'); process.exit(1) }
@@ -38,7 +38,7 @@ type Sun = { off?: boolean; on: boolean; lit: boolean; renders: number; bodies: 
 try {
   const p = await (await br.createBrowserContext()).newPage()
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
-  await p.setViewport(VW === 390 ? { width: 390, height: 844, isMobile: true, hasTouch: true } : { width: VW, height: Math.round(VW * 9 / 16) })
+  await p.setViewport(VW === 0 ? { width: 1280, height: 800 } : { width: VW, height: Math.round(VW * 9 / 16) })
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   // an instrument independent of the gauge: every draw the GL context takes, per animation frame (the gauge samples ONE frame at
   // 4 Hz, and standing the map re-renders 1 frame in 4, so its median sees the idle frame; max here sees the shadow frame)

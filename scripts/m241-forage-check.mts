@@ -13,7 +13,7 @@ import { mkdirSync, readFileSync } from 'fs'
 import { wildSpots, type IndexTile } from '../src/app/shimmer/open/ather/forage'
 import { GAME_DAY_MS } from '../src/app/shimmer/open/ather/nodes'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const desk = process.argv.includes('--desk')
+const desk = true /* M305 desktop only (was process.argv.includes('--desk')) */
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m241-2026-11-27') + (desk ? '/desk' : '/390')
 mkdirSync(out, { recursive: true })
 const W = desk ? 1280 : 390, H = desk ? 800 : 844, KEY = 'ather.planterBox.v1'
@@ -23,7 +23,7 @@ let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
 const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const p = await (await br.createBrowserContext()).newPage()
-await p.setViewport(desk ? { width: W, height: H } : { width: W, height: H, isMobile: true, hasTouch: true })
+await p.setViewport(desk ? { width: W, height: H } : { width: W, height: H })
 const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
 await p.evaluateOnNewDocument('window.__name = (f) => f')
 await p.evaluateOnNewDocument((box: unknown) => {
@@ -41,7 +41,7 @@ const hideCard = () => p.evaluate(() => { const hits = [...document.querySelecto
 const shot = async (n: string) => { await hideCard(); try { await p.screenshot({ path: `${out}/${n}.png` }) } catch { /* slow frame */ } }
 const poll = async (fn: () => Promise<boolean>, ms = 15000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await sleep(400) } return false }
 const centre = (sel: string) => p.evaluate((s: string) => { const e = document.querySelector<HTMLElement>(s); if (!e) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return r.width ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null }, sel)
-const tap = async (sel: string) => { const b = await centre(sel); if (b) { if (desk) await p.mouse.click(b.x, b.y); else await p.touchscreen.tap(b.x, b.y); await sleep(700) } return !!b }
+const tap = async (sel: string) => { const b = await centre(sel); if (b) { if (desk) await p.mouse.click(b.x, b.y); else await p.mouse.click(b.x, b.y); await sleep(700) } return !!b }
 const A = (k: string, ...a: unknown[]) => p.evaluate((k: string, a: unknown[]) => { const f = (window as any).__ather?.[k]; return typeof f === 'function' ? f(...a) : null }, k, a)
 const tp = async (x: number, z: number) => { await A('tp', x, z, 0); await sleep(1500) }
 const aim = async (x: number, z: number, ty: number) => {
@@ -64,7 +64,7 @@ const useAt = async (x: number, z: number, ty: number, kind?: string) => {
 const boot = async () => {
   await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(2500); await hideCard()
-  if (!desk) { await p.touchscreen.tap(W / 2, H - 200); await sleep(600) }
+  if (!desk) { await p.mouse.click(W / 2, H - 200); await sleep(600) }
 }
 
 // ── A + B: the Wilds ─────────────────────────────────────────────────────────────────────────────────────────────────────

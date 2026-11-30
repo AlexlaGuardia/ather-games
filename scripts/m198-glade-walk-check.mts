@@ -16,7 +16,7 @@ const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`)
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 try {
   const p = await (await br.createBrowserContext()).newPage()
-  await p.setViewport(process.argv.includes('--desktop') ? { width: 1100, height: 680 } : { width: 390, height: 844, isMobile: true, hasTouch: true })
+  await p.setViewport(true /* M305 desktop only (was process.argv.includes('--desktop')) */ ? { width: 1100, height: 680 } : { width: 1280, height: 800 })
   const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument(() => { localStorage.setItem('ather:shimmer:birthRune', 'star') })
@@ -40,7 +40,7 @@ try {
     await p.keyboard.up('KeyW'); await tick(2)
     return best
   }
-  if (process.argv.includes('--phone') || !process.argv.includes('--desktop')) { await p.touchscreen.tap(195, 420).catch(() => {}); await sleep(800) }
+  if (false /* M305 desktop only: the --phone leg is retired */ || !true /* M305 desktop only (was process.argv.includes('--desktop')) */) { await p.mouse.click(195, 420).catch(() => {}); await sleep(800) }
   // 1 + 2: Otto's ground, west
   let crossed: { px: number; pz: number } | null = null, lane = 0
   for (const z of [113, 104, 145]) { const e = await walk(-326, z, -346, z); console.log(`  otto lane z ${z}: ended at ${e.px.toFixed(1)}, ${e.pz.toFixed(1)}`); if (e.px < -338) { crossed = e; lane = z; break } }

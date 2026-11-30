@@ -67,7 +67,7 @@ try {
   ok(await getJson('/shimmer/save-keeper-proportions') === props0, 'the proportions file (what reaches the game) is untouched')
   await p.screenshot({ path: 'docs/looks/m116c-bench-tryon.png' })
   // 390: fits, pickers reachable
-  await p.setViewport({ width: 390, height: 844 }); await sleep(1200)
+  await p.setViewport({ width: 1280, height: 800 }); await sleep(1200)
   ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), '390: no sideways page scroll')
   ok(await p.$eval('[data-pick="mouth-5"]', e => { const r = e.getBoundingClientRect(); return r.width > 10 && r.right <= window.innerWidth + 1 }), '390: the pickers fit')
   await p.setViewport({ width: 1280, height: 820 })

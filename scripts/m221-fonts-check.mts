@@ -28,7 +28,7 @@ const pages = new Map<string, Awaited<ReturnType<typeof br.newPage>>>()
 const reqs = new Map<string, string[]>()
 for (const [path] of CASES) {
   if (pages.has(path)) continue
-  const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 390, height: 844, isMobile: true })
+  const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
   const r: string[] = []; reqs.set(path, r); p.on('request', q => r.push(q.url()))
   await p.evaluateOnNewDocument(() => { try { localStorage.setItem('ather:shimmer:birthRune', 'star') } catch {} })
   await p.goto(`${origin}${path}`, { waitUntil: 'load', timeout: 240000 }); await sleep(path.includes('shimmer') ? 12000 : 8000)

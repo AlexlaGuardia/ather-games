@@ -31,7 +31,7 @@ const TUT = { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: 
 const LO = { v: 1, kael: true, guns: ['repeater'], primary: null, secondary: 'repeater', vessels: [{ id: 'starter-bracelet', kind: 'bracelet', label: 'Bracelet', word: null }, { id: 'starter-glove', kind: 'glove', label: 'Glove', word: null }], tactical: 'starter-bracelet', signature: 'starter-glove' }
 
 const p: Page = await (await br.createBrowserContext()).newPage()
-await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true })
+await p.setViewport({ width: 1280, height: 800 })
 p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
 await p.evaluateOnNewDocument('window.__name = (f) => f')
 await p.evaluateOnNewDocument((s: any) => {

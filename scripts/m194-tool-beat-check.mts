@@ -9,7 +9,7 @@ import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'fs'
 import { seedTutAt } from '../src/app/shimmer/open/ather/tutorial-script'   // M251 s2 17bccc5c: the dial glow draws only on director beat 8
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), phone = process.argv.includes('--phone')
+const url = flag('--url', 'https://ather.games'), phone = false /* M305 desktop only: the --phone leg is retired */
 const dir = 'docs/looks/m194-2026-11-27'; mkdirSync(dir, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const res: string[] = [], fails: string[] = [], pageErrs: string[] = []
@@ -21,7 +21,7 @@ const LEGACY = { v: 1, live: false, greg: { welcome: true, moglins: true, spirit
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 async function keeper(seed: Record<string, string>) {
   const p = await (await br.createBrowserContext()).newPage()
-  await p.setViewport(phone ? { width: VW, height: VH, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : { width: VW, height: VH })
+  await p.setViewport(phone ? { width: VW, height: VH, deviceScaleFactor: 2 } : { width: VW, height: VH })
   p.on('pageerror', e => pageErrs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument((s: Record<string, string>) => {
     if (sessionStorage.getItem('m194-seeded')) return   // seed once: a reload must read what the game saved

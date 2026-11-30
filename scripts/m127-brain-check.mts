@@ -26,7 +26,7 @@ const TUT = { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: 
 const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const errs: string[] = []
 async function open(owner: boolean, ids: string[] = ['pa', 'pb', 'pc']) {
-  const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true })
+  const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(`${owner ? 'owner' : 'player'}: ${String(e).slice(0, 200)}`))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   if (owner) await p.goto(`${url}/owner?key=${encodeURIComponent(KEY!)}`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {})
@@ -45,7 +45,7 @@ async function open(owner: boolean, ids: string[] = ['pa', 'pb', 'pc']) {
   }, { pieces: BEDS, pots: POTS, tut: TUT, ids })
   await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__ather?.travel, { timeout: 240000 }); await sleep(4000)
-  await p.touchscreen.tap(195, 644); await sleep(500)
+  await p.mouse.click(195, 644); await sleep(500)
   await p.evaluate(() => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'greg', tile: 'first-wilds', x: -300, y: 0, z: 300, biome: 2, made: 0 } }))
   await p.waitForFunction(() => (window as any).__ather.zone() === 'wilds' && !!(window as any).__ather.combat, { timeout: 120000 }); await sleep(4000)
   return p

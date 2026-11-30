@@ -11,7 +11,7 @@ import { line } from '../src/app/shimmer/open/ather/glade-tutorial-lines'
 import { ANSWERS } from '../src/app/shimmer/open/ather/greg-talk'
 import { MOREL_INTRO, MOREL_NODE_HINT } from '../src/app/shimmer/open/shared/morel-lines'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m155-check'), only = flag('--only', 'MHO'), desk = process.argv.includes('--desktop')
+const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m155-check'), only = flag('--only', 'MHO'), desk = true /* M305 desktop only (was process.argv.includes('--desktop')) */
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
@@ -28,7 +28,7 @@ async function keeper(tut: unknown, fast = true) {   // fast = the hints' clock 
   const load = async () => {
     const was = g; g = await ctx.newPage(); if (was) await was.close().catch(() => {})
     const p = g as Page; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
-    await p.setViewport(desk ? { width: 1280, height: 800 } : { width: 390, height: 844, isMobile: true, hasTouch: true }); await p.evaluateOnNewDocument('window.__name = (f) => f')
+    await p.setViewport(desk ? { width: 1280, height: 800 } : { width: 1280, height: 800 }); await p.evaluateOnNewDocument('window.__name = (f) => f')
     await p.evaluateOnNewDocument((t: string) => {
       if (location.protocol === 'about:') return
       if (!localStorage.getItem('chk')) { localStorage.setItem('chk', '1'); localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('open.tutorial.v1', t) }
@@ -45,7 +45,7 @@ async function keeper(tut: unknown, fast = true) {   // fast = the hints' clock 
     await p.goto(`${url}/shimmer/open/ather?hour=13${fast ? '&morel=fast' : ''}`, { waitUntil: 'domcontentloaded', timeout: 180000 })
     await p.waitForFunction(() => typeof (window as W).__ather?.travel === 'function' && !!(window as W).__ather?.gather, { timeout: 240000 })
     for (let i = 0; i < 40 && !(await p.evaluate(() => (window as W).__ather?.zone?.() === 'glade')); i++) { await p.evaluate(() => (window as W).__ather.travel({ kind: 'glade' })); await sleep(4000) }
-    await sleep(8000); if (!desk) await p.touchscreen.tap(195, 500); await sleep(1500)
+    await sleep(8000); if (!desk) await p.mouse.click(195, 500); await sleep(1500)
     return p
   }
   return { load }

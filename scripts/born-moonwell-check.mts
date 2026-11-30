@@ -15,7 +15,7 @@ import { mkdirSync } from 'node:fs'
 import { FIRST_STEPS_TITLE } from '../src/app/shimmer/open/ather/first-steps'
 import puppeteer, { type Page } from 'puppeteer-core'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), phone = process.argv.includes('--phone'), out = flag('--out', '')
+const url = flag('--url', 'https://ather.games'), phone = false /* M305 desktop only: the --phone leg is retired */, out = flag('--out', '')
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
@@ -39,7 +39,7 @@ const tapText = async (p: Page, re: RegExp) => {
 const A = (p: Page, fn: string) => p.evaluate((f: string) => (window as any).__ather?.[f]?.(), fn)
 try {
   const p = await (await br.createBrowserContext()).newPage()
-  if (phone) await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); else await p.setViewport({ width: 1100, height: 760 })
+  if (phone) await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2 }); else await p.setViewport({ width: 1100, height: 760 })
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })

@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const URL_ = flag('--url', 'https://ather.games'), OUT = flag('--out', '/tmp/keeper-edit'), phone = process.argv.includes('--phone')
+const URL_ = flag('--url', 'https://ather.games'), OUT = flag('--out', '/tmp/keeper-edit'), phone = false /* M305 desktop only: the --phone leg is retired */
 mkdirSync(OUT, { recursive: true })
 const tag = phone ? 'phone' : 'desk'
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -25,7 +25,7 @@ const profile = mkdtempSync(join(tmpdir(), 'keeper-edit-'))
 const b = await puppeteer.launch({ protocolTimeout: 240000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', userDataDir: profile,
   args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const p = await b.newPage()
-if (phone) { await p.setUserAgent(UA); await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }) }
+if (phone) { await p.setUserAgent(UA); await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2 }) }
 else await p.setViewport({ width: 1280, height: 760 })
 p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
 await p.setRequestInterception(true)

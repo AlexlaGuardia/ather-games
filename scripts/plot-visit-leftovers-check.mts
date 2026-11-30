@@ -16,7 +16,7 @@ import { adoptVillage } from '../src/app/shimmer/open/ather/moglins'
 import { adoptFarm, BEDS } from '../src/app/shimmer/open/ather/farmroom'
 import { migrate as adoptQuest, fennelHere } from '../src/app/shimmer/open/ather/rinquest'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), PHONE = process.argv.includes('--phone')
+const url = flag('--url', 'https://ather.games'), PHONE = false /* M305 desktop only: the --phone leg is retired */
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
@@ -62,7 +62,7 @@ const saves = (p: Page) => p.evaluate(() => {
 })
 async function open(tag: string, seed: Record<string, object>, phone = false): Promise<Page> {
   const p = await (await br.createBrowserContext()).newPage()
-  await p.setViewport(phone ? { width: 390, height: 844, isMobile: true, hasTouch: true } : { width: 1000, height: 640 })
+  await p.setViewport(phone ? { width: 390, height: 844 } : { width: 1000, height: 640 })
   p.on('pageerror', e => errs.push(`${tag}: ${String(e).slice(0, 180)}`))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument((c: string, s: string) => {

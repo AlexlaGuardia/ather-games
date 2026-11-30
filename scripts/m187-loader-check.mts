@@ -64,7 +64,7 @@ function judge(tag: string, ss: Sample[], total: number | null, vw: number) {
   const last = ss[ss.length - 1]
   ok(last.pct < 0 && last.canvas, `${tag}: gone once the scene is up (canvas ${last.canvas})`)
 }
-const phone = { width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }, desk = { width: 1280, height: 800, deviceScaleFactor: 1 }
+const phone = { width: 1280, height: 800 }, desk = { width: 1280, height: 800, deviceScaleFactor: 1 }
 const fruits: string[] = []
 for (const [vtag, vp] of [['390', phone], ['desktop', desk]] as const) {
   const p = await (await br.createBrowserContext()).newPage(); await p.setViewport(vp); await p.evaluateOnNewDocument('window.__name = (f) => f')

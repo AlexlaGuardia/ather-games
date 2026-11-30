@@ -56,7 +56,7 @@ const key = async (o: Page, c: string) => { await o.keyboard.press(c as any); aw
 const choose = async (o: Page, k: string) => { await key(o, 'KeyE'); await o.click(`[data-testid="place-item-${k}"]`); await sleep(400); await key(o, 'KeyE'); await sleep(1600); await lock(o) }
 const game = async (ph: boolean) => {
   const g = await (await br.createBrowserContext()).newPage(); g.on('pageerror', e => errs.push('game: ' + String(e).slice(0, 200)))
-  await g.setViewport(ph ? { width: 390, height: 844, isMobile: true, hasTouch: true } : { width: 1280, height: 800 }); await g.evaluateOnNewDocument('window.__name = (f) => f')
+  await g.setViewport(ph ? { width: 1280, height: 800 } : { width: 1280, height: 800 }); await g.evaluateOnNewDocument('window.__name = (f) => f')
   await g.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
   await g.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 }); await g.waitForFunction(() => typeof (window as W).__ather?.travel === 'function', { timeout: 240000 })
   for (let i = 0; i < 40 && !(await g.evaluate(() => (window as W).__ather?.zone?.() === 'glade')); i++) { await g.evaluate(() => (window as W).__ather.travel({ kind: 'glade' })); await sleep(4000) }
@@ -105,7 +105,7 @@ try {
   await water(null); const hud = await o.evaluate(() => document.querySelector('[data-testid="place-hud"]')?.textContent ?? '')
   ok((await yOf(q.id)) === null && (await props(o)).some(p => p.id === q.id) && /1 not drawn: no water/.test(hud), '3. dried: not drawn, kept in the list, the line says so')
   await o.evaluate(() => (window as W).__terrain.undo()); await sleep(1500); ok((await yOf(q.id)) === y2, '3. undo: the water is back and so is it')
-  await o.setViewport({ width: 390, height: 844 }); await sleep(2500); await aim(o, MOONWELL.x, MOONWELL.z, 9, -0.6); await o.screenshot({ path: `${out}/fly-390.png` as `${string}.png` }); await o.setViewport({ width: 1280, height: 900 }); await sleep(1500)
+  await o.setViewport({ width: 1280, height: 800 }); await sleep(2500); await aim(o, MOONWELL.x, MOONWELL.z, 9, -0.6); await o.screenshot({ path: `${out}/fly-390.png` as `${string}.png` }); await o.setViewport({ width: 1280, height: 900 }); await sleep(1500)
   if (!LOOP) { ok(!posts.includes('publish'), `4. nothing was published (answered in the page: ${posts.join() || 'none'})`); ok(writes.length === 0, `4. no other request that writes (${writes})`) }
   else {
     // the painted water goes again (it floods a house's door): its lily stays in the list, and the game does not draw it either
@@ -118,7 +118,7 @@ try {
       ok(!(await scen(g)).some(i => i.id === q.id), `L. ${tag}: the lily whose water went is not drawn`)
       const gi = (await scen(g)).filter(i => ids.includes(i.id)); ok(gi.length === ids.length && gi.every(a => Math.abs(a.y - fly.find(f => f.id === a.id)!.y) < 1e-6), `L. ${tag}: every lily lies as in Fly (${gi.length})`)
       const sc = await g.evaluate(() => { const s = (window as W).__scenery(); return { meshes: s.meshes, drawn: s.drawn } }); console.log(`  ${tag}: scenery ${sc.meshes} draw calls, ${sc.drawn} instances`)
-      await g.evaluate((x: number, z: number) => { const a = (window as W).__ather; a.gladeAt(x, z, 0); a.look?.(0, -0.35) }, MOONWELL.x, MOONWELL.z + 7); await sleep(9000); if (ph) { await g.touchscreen.tap(195, 400); await sleep(1500) }
+      await g.evaluate((x: number, z: number) => { const a = (window as W).__ather; a.gladeAt(x, z, 0); a.look?.(0, -0.35) }, MOONWELL.x, MOONWELL.z + 7); await sleep(9000); if (ph) { await g.mouse.click(195, 400); await sleep(1500) }
       await g.screenshot({ path: `${out}/game-pool-${tag}.png` as `${string}.png` })
       if (!ph) {   // wade through: nothing stops the keeper
         await g.mouse.click(640, 400); await sleep(800); const z0 = await g.evaluate(() => (window as W).__ather.state().pz); await g.keyboard.down('KeyW')

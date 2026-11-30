@@ -67,7 +67,7 @@ for (const l of GLADE_LOTS) { const j = await fetch(`${url}/shimmer/open/house-b
 const CODE = JSON.stringify(gladePlaces())
 const game = async (phone: boolean) => {
   const g = await (await br.createBrowserContext()).newPage(); g.on('pageerror', e => errs.push('game: ' + String(e).slice(0, 200)))
-  await g.setViewport(phone ? { width: 390, height: 844, isMobile: true, hasTouch: true } : { width: 1280, height: 800 }); await g.evaluateOnNewDocument('window.__name = (f) => f')
+  await g.setViewport(phone ? { width: 390, height: 844 } : { width: 1280, height: 800 }); await g.evaluateOnNewDocument('window.__name = (f) => f')
   await g.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
   await g.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 }); await g.waitForFunction(() => typeof (window as W).__ather?.travel === 'function', { timeout: 240000 })
   for (let i = 0; i < 40 && !(await g.evaluate(() => (window as W).__ather?.zone?.() === 'glade')); i++) { await g.evaluate(() => (window as W).__ather.travel({ kind: 'glade' })); await sleep(4000) }

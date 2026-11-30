@@ -9,7 +9,7 @@ import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m265-2026-11-28'), only = flag('--only', ''), phone = process.argv.includes('--phone')
+const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m265-2026-11-28'), only = flag('--only', ''), phone = false /* M305 desktop only: the --phone leg is retired */
 mkdirSync(out, { recursive: true })
 const J = JSON.parse(readFileSync('docs/looks/m265-2026-11-28/alex-bench-values.json', 'utf8')) as Record<string, Record<string, Record<string, number>>>
 const TUNE = J['open:gun-tune.v2'], STATS = J['open:gun-stats.v1'], BUILD = J['open:gun-build.v1']
@@ -22,7 +22,7 @@ const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: pro
 const errs: string[] = []
 let bad = 0
 const say = (ok: boolean, m: string) => { if (!ok) bad++; console.log(ok ? 'ok  ' : 'FAIL', m) }
-const view = phone ? { width: 390, height: 844, isMobile: true, hasTouch: true } : { width: 1280, height: 760 }
+const view = phone ? { width: 1280, height: 800 } : { width: 1280, height: 760 }
 
 async function bench() {
   const p = await (await br.createBrowserContext()).newPage(); await p.setViewport(view)
@@ -57,7 +57,7 @@ async function bench() {
 const TUT = { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null }
 const LO = { v: 1, kael: true, vessels: [{ id: 'starter-bracelet', kind: 'bracelet', label: 'Bracelet', word: null }, { id: 'starter-glove', kind: 'glove', label: 'Glove', word: null }], tactical: 'starter-bracelet', signature: 'starter-glove' }
 async function live(gunId: string) {
-  const p: Page = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true })
+  const p: Page = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(`live ${gunId}: ` + String(e).slice(0, 200))); await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument((s: any) => {
     const f = window.fetch.bind(window); window.fetch = (u, i) => ((i?.method ?? 'GET').toUpperCase() !== 'GET') ? Promise.resolve(new Response('{}', { status: 200 })) : f(u, i); navigator.sendBeacon = () => true

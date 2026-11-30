@@ -31,7 +31,7 @@ const lot = lotAt('hazel')!, pl = placeBlueprint(parsed, lotPad('hazel', 0))
 const c = pl.toWorld(3, 2.5)   // the middle of the upper room
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 try {
-  const p = await (await br.createBrowserContext()).newPage(); await p.setViewport(process.argv.includes('--phone') ? { width: 390, height: 844, isMobile: true, hasTouch: true } : { width: 1100, height: 680 })
+  const p = await (await br.createBrowserContext()).newPage(); await p.setViewport(false /* M305 desktop only: the --phone leg is retired */ ? { width: 390, height: 844 } : { width: 1100, height: 680 })
   const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument(() => { localStorage.setItem('ather:shimmer:birthRune', 'star') })
@@ -59,7 +59,7 @@ try {
   ok(st.py < g.py + 1.0, `3b. dropped over the shaft, the keeper falls through to the ground floor: feet ${st.py.toFixed(2)} (ground ${g.py.toFixed(2)}, slab ${(g.py + 5.0).toFixed(2)})`)
   if (process.argv.includes('--shot')) { const eye = pl.toWorld(4.4, 3.6), dx = sh.x - eye.x, dz = sh.z - eye.z   // on the slab beside the shaft, looking down into it
     await p.evaluate((x: number, z: number, y: number, yaw: number) => { const g = (window as any).__ather; g.tp(x, z, yaw, y); g.look(yaw, -0.75) }, eye.x, eye.z, g.py + 5.8, Math.atan2(-dx, -dz))
-    if (process.argv.includes('--phone')) { await p.touchscreen.tap(195, 420); await sleep(800); await p.evaluate((yaw: number) => (window as any).__ather.look(yaw, -0.75), Math.atan2(-dx, -dz)) }   // phone: tap the intro card away, as a player does
+    if (false /* M305 desktop only: the --phone leg is retired */) { await p.touchscreen.tap(195, 420); await sleep(800); await p.evaluate((yaw: number) => (window as any).__ather.look(yaw, -0.75), Math.atan2(-dx, -dz)) }   // phone: tap the intro card away, as a player does
     else await p.evaluate(() => { for (const el of document.querySelectorAll('div')) { const t = el.textContent ?? ''; if (t.includes('Click to play') && t.length < 900 && ![...el.children].some(c => (c.textContent ?? '').includes('Click to play') && c.tagName === 'DIV')) (el as HTMLElement).style.display = 'none' } })   // desktop: clicking would grab the pointer, so hide the card
     await sleep(4000); await p.screenshot({ path: flag('--shot', '/tmp/bp-shaft.png') }); console.log('shot', flag('--shot', '')) }
   ok(errs.length === 0, `4. 0 page errors${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''}`)

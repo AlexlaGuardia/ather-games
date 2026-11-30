@@ -14,7 +14,7 @@ import { momoSpot } from '../src/app/shimmer/open/ather/glade-momo'
 import { gladeKeepers } from '../src/app/shimmer/open/ather/glade-cluster'
 import { setGladePeople } from '../src/app/shimmer/open/ather/glade-people'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m168-check'), LOOP = process.argv.includes('--loop'), PROMPTS = process.argv.includes('--prompts'), phone = process.argv.includes('--phone')
+const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m168-check'), LOOP = process.argv.includes('--loop'), PROMPTS = process.argv.includes('--prompts'), phone = false /* M305 desktop only: the --phone leg is retired */
 if (LOOP) { const u = new URL(url); if (u.hostname !== 'localhost' || /^32[0]\d$/.test(u.port)) { console.error('--loop publishes: a throwaway copy on localhost only'); process.exit(2) } }
 mkdirSync(out, { recursive: true })
 const KEY = process.env.OWNER_KEY ?? ''
@@ -60,7 +60,7 @@ const key = async (o: Page, c: string) => { await o.keyboard.press(c as any); aw
 const choose = async (o: Page, k: string) => { await key(o, 'KeyE'); await o.click(`[data-testid="place-item-${k}"]`); await sleep(400); await key(o, 'KeyE'); await sleep(1600); await lock(o) }
 const game = async (ph: boolean) => {
   const g = await (await br.createBrowserContext()).newPage(); g.on('pageerror', e => errs.push('game: ' + String(e).slice(0, 200)))
-  await g.setViewport(ph ? { width: 390, height: 844, isMobile: true, hasTouch: true } : { width: 1280, height: 800 }); await g.evaluateOnNewDocument('window.__name = (f) => f')
+  await g.setViewport(ph ? { width: 1280, height: 800 } : { width: 1280, height: 800 }); await g.evaluateOnNewDocument('window.__name = (f) => f')
   await g.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
   await g.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 }); await g.waitForFunction(() => typeof (window as W).__ather?.travel === 'function', { timeout: 240000 })
   for (let i = 0; i < 40 && !(await g.evaluate(() => (window as W).__ather?.zone?.() === 'glade')); i++) { await g.evaluate(() => (window as W).__ather.travel({ kind: 'glade' })); await sleep(4000) }
@@ -75,7 +75,7 @@ try {
     const g = await game(phone)
     const folk = async () => (await g.evaluate(() => (window as W).__glade?.folk ?? [])) as { id: string; x: number; z: number; yaw: number }[]
     await until(async () => (await folk()).length >= 5); await sleep(10000)
-    if (phone) { await g.touchscreen.tap(195, 500); await sleep(2000) }   // the start card lies over the buttons until the first tap
+    if (phone) { await g.mouse.click(195, 500); await sleep(2000) }   // the start card lies over the buttons until the first tap
     for (const n of ['Hazel', 'Sax', 'Yarrow', 'Mallow', 'Fennel']) {
       const id = `moonwell:${n.toLowerCase()}`, f = (await folk()).find(q => q.id === id); if (!f) { ok(false, `${n} is drawn`); continue }
       await g.evaluate((x, z, y) => (window as W).__ather.gladeAt(x, z, y), f.x + Math.sin(f.yaw) * 1.8, f.z + Math.cos(f.yaw) * 1.8, Math.atan2(Math.sin(f.yaw), Math.cos(f.yaw))); await sleep(2500); await aimAt(g, f.x, f.z, 0.6)
@@ -85,7 +85,7 @@ try {
       if (phone) {
         const at = await g.evaluate(() => { const b = document.querySelector<HTMLElement>('[data-touch="use"][data-touch-near]'); if (!b) return null; const r = b.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2, e = document.elementFromPoint(x, y); return { x, y, top: e === b || b.contains(e) } })
         ok(at?.top, `${n}: the 'use' button is up and on top`); ok(!(await g.evaluate(() => document.querySelector('[data-talk-option]'))), `${n}: no talk before the tap`)
-        if (at) await g.touchscreen.tap(at.x, at.y)
+        if (at) await g.mouse.click(at.x, at.y)
       }
       if (n === 'Hazel') await g.screenshot({ path: `${out}/prompt-${phone ? 'phone' : 'desk'}.png` })
       if (!phone) await g.keyboard.press('KeyE')

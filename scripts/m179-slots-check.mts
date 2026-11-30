@@ -24,7 +24,7 @@ const pick = async (p: Page, s: string, gun: string) => { await openSlot(p, s); 
 async function leg(phone: boolean) {
   const tag = phone ? 'phone' : 'desk'
   const p = await (await br.createBrowserContext()).newPage()
-  if (phone) await p.emulate({ viewport: { width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 1 }, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1' })
+  if (phone) await p.emulate({ viewport: { width: 390, height: 844, deviceScaleFactor: 1 }, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1' })
   else await p.setViewport({ width: 1280, height: 760 })
   p.on('pageerror', e => errs.push(`${tag}: ${String(e).slice(0, 200)}`))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
@@ -72,8 +72,8 @@ async function leg(phone: boolean) {
   check(`${tag}: after a reload the mixed loadout holds`, await (async () => { await p.reload({ waitUntil: 'load', timeout: 240000 }); await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); return (await saved(p)) === 'repeater/lance' })(), await saved(p))
   await p.close()
 }
-if (!process.argv.includes('--phone')) await leg(false)
-if (!process.argv.includes('--desk')) await leg(true)
+if (!false /* M305 desktop only: the --phone leg is retired */) await leg(false)
+if (!true /* M305 desktop only (was process.argv.includes('--desk')) */) await leg(true)
 check('no page errors', errs.length === 0, errs.join(' | '))
 const pass = results.every(r => r[1])
 console.log(pass ? `PASS: ${results.length} checks, shots in ${out}` : `FAIL: ${results.filter(r => !r[1]).map(r => r[0]).join(', ')}`)

@@ -11,7 +11,7 @@ const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m150
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const PAIRS: [string, string][] = [['backbone', 'charred-rifle'], ['lance', 'spitter'], ['repeater', 'roar']]
-const VIEW: Record<number, { width: number; height: number }> = { 390: { width: 390, height: 844 }, 1280: { width: 1280, height: 760 } }
+const VIEW: Record<number, { width: number; height: number }> = { 390: { width: 1280, height: 800 }, 1280: { width: 1280, height: 760 } }
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const errs: string[] = []
 const res: Record<string, any> = { url, guns: {} as Record<string, any> }

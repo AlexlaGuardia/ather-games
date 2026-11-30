@@ -21,7 +21,7 @@ import { GREG_WAYMARK } from '../src/app/shimmer/open/ather/waymarks'
 import { beamAt, BEAM, BEAM_MS } from '../src/app/shimmer/open/ather/black-light'   // M278
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m235-s2-2026-11-27'), DESK = process.argv.includes('--desk')
+const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m235-s2-2026-11-27'), DESK = true /* M305 desktop only (was process.argv.includes('--desk')) */
 mkdirSync(out, { recursive: true })
 const card = async (p: any) => { try { await dismissStartCard(p, 5000) } catch { /* see above */ } }
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -36,7 +36,7 @@ const poll = async (f: () => Promise<boolean>, ms = 60000) => { for (let t = 0; 
 type Store = Record<string, string>
 async function page(seed?: Store) {
   const p: Page = await (await br.createBrowserContext()).newPage()
-  await p.setViewport(DESK ? { width: 1280, height: 800, deviceScaleFactor: 1 } : { width: 390, height: 844, deviceScaleFactor: 1 })
+  await p.setViewport(DESK ? { width: 1280, height: 800, deviceScaleFactor: 1 } : { width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   if (seed) await p.evaluateOnNewDocument((s: Record<string, string>) => { if (sessionStorage.getItem('seeded')) return; sessionStorage.setItem('seeded', '1'); for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v) }, seed)

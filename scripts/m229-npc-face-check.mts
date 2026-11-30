@@ -12,7 +12,7 @@ import { aimAt } from './lib/aim.mts'
 import { dismissStartCard } from './lib/start-card.mts'
 import { COUNTER, toWorld } from '../src/app/shimmer/open/ather/lingston'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), phone = process.argv.includes('--phone')
+const url = flag('--url', 'https://ather.games'), phone = false /* M305 desktop only: the --phone leg is retired */
 const out = flag('--out', '/tmp/m229') + (phone ? '-390' : '-desk'); mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
@@ -27,7 +27,7 @@ type Probe = { body: number; head: number; err: number; rest: number; x: number;
 const SENT = { v: 1, live: true, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'bonn', 'tess'], gifts: ['grimoire', 'spike', 'pruner', 'seeds'], b2: 'none', baitDay: null }
 try {
   const p = await (await br.createBrowserContext()).newPage()
-  if (phone) await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); else await p.setViewport({ width: 1280, height: 800 })
+  if (phone) await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2 }); else await p.setViewport({ width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument((t: string) => {

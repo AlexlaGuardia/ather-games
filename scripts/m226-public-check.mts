@@ -17,7 +17,7 @@ import { BASE_PREVIEW } from '../src/app/shimmer/open/ather/spirit-base-preview'
 import { formLook, type SpiritElement } from '../src/app/shimmer/open/ather/spirit-models'
 import type { Species } from '../src/app/shimmer/spirits/spirit'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), shots = flag('--shots', ''), desk = process.argv.includes('--desktop'), tag = desk ? 'desktop' : '390', only = flag('--only', 'ABCDE')
+const url = flag('--url', 'https://ather.games'), shots = flag('--shots', ''), desk = true /* M305 desktop only (was process.argv.includes('--desktop')) */, tag = desk ? 'desktop' : '390', only = flag('--only', 'ABCDE')
 if (shots) mkdirSync(shots, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
@@ -27,7 +27,7 @@ const TUT = { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: 
 const errs: string[] = []
 const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 async function open(B: Bed[]) {
-  const p: Page = await (await br.createBrowserContext()).newPage(); await p.setViewport(desk ? { width: 900, height: 600 } : { width: 390, height: 844, isMobile: true, hasTouch: true })
+  const p: Page = await (await br.createBrowserContext()).newPage(); await p.setViewport(desk ? { width: 900, height: 600 } : { width: 1280, height: 800 })
   const got: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200))); p.on('response', r => { if (/open\/spirits\//.test(r.url())) got.push(`${r.url().split('/').pop()!.split('?')[0]} ${r.status()}`) })
   const pots = Object.fromEntries(B.map((b, k) => [`p${k}`, { seed: `mana_seed_${b.sp}`, at: at0 + k, v: 2, tends: [], bloomed: true, ...(b.el ? { element: b.el } : {}) }]))
   const pieces = B.map((_, k) => ({ id: `p${k}`, item: 'spirit_planter', x: -134 + (k % 4) * 2.6, z: 100 + Math.floor(k / 4) * 2.6, q: 0, placedAt: 1 }))

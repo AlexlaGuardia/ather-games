@@ -47,7 +47,7 @@ async function run(label: string, phone: boolean) {
   console.log(`── ${label}`)
   const errs: string[] = []
   const ctx = await br.createBrowserContext(), p = await ctx.newPage()
-  if (phone) await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); else await p.setViewport({ width: 1100, height: 760 })
+  if (phone) await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2 }); else await p.setViewport({ width: 1100, height: 760 })
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument((t: string) => {

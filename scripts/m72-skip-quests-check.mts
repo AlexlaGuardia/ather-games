@@ -33,7 +33,7 @@ const errs: string[] = []
 let reached = 'start'
 try {
   const p: Page = await (await br.createBrowserContext()).newPage()
-  await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 })
+  await p.setViewport({ width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   const A = (fn: string, ...args: unknown[]) => p.evaluate((f: string, a: unknown[]) => (window as any).__ather?.[f]?.(...a), fn, args)

@@ -19,7 +19,7 @@ const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: '/u
 const errs: string[] = []
 async function open(touch: boolean): Promise<Page> {
   const p = await (await br.createBrowserContext()).newPage()
-  await p.setViewport(touch ? { width: 390, height: 844, isMobile: true, hasTouch: true } : { width: 1100, height: 680 })
+  await p.setViewport(touch ? { width: 1280, height: 800 } : { width: 1100, height: 680 })
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument((col: unknown) => {
     if (sessionStorage.getItem('mel')) return; sessionStorage.setItem('mel', '1')
@@ -62,7 +62,7 @@ for (const touch of [false, true]) {
   } else {
     const btn = () => p.evaluate(() => !!document.querySelector('[data-touch="hit"]'))
     ok(await pollUntil(btn, 6000), 'phone: a hit button shows while aiming at it')
-    const tap = async () => { const b = await p.evaluate(() => { const e = document.querySelector('[data-touch="hit"]'); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }); if (b) await p.touchscreen.tap(b.x, b.y); await sleep(650) }
+    const tap = async () => { const b = await p.evaluate(() => { const e = document.querySelector('[data-touch="hit"]'); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }); if (b) await p.mouse.click(b.x, b.y); await sleep(650) }
     await tap(); await tap()
     ok((await cols()) === 1 && (await hits()) === 2, `phone: two taps, two hits, it stands (${await hits()})`)
     await tap()

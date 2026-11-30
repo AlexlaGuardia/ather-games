@@ -10,7 +10,7 @@ import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync, readFileSync, readdirSync, existsSync } from 'node:fs'
 import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m234b'), PHONE = process.argv.includes('--phone')
+const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m234b'), PHONE = false /* M305 desktop only: the --phone leg is retired */
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
@@ -18,7 +18,7 @@ const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`)
 const NAMES = /holding\s*philter|bond\s*philter/i
 const CUT = ['holding_philter', 'bond_philter']
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
-const view = async (p: Page) => p.setViewport(PHONE ? { width: 390, height: 844, isMobile: true, hasTouch: true } : { width: 1280, height: 800 })
+const view = async (p: Page) => p.setViewport(PHONE ? { width: 390, height: 844 } : { width: 1280, height: 800 })
 const tag = PHONE ? '390' : 'desk'
 try {
   // ── A. the open world ──────────────────────────────────────────────────────────────────────────

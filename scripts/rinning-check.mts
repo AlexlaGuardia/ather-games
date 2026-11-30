@@ -11,7 +11,7 @@ import puppeteer from 'puppeteer-core'
 import { readFileSync } from 'fs'
 import { parseWilds, BIOME, type WildsMeta } from '../src/app/shimmer/open/ather/wilds'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const out = flag('--out', '/tmp'), url = flag('--url', 'https://ather.games'), phone = process.argv.includes('--phone')
+const out = flag('--out', '/tmp'), url = flag('--url', 'https://ather.games'), phone = false /* M305 desktop only: the --phone leg is retired */
 const WANT_HINT = phone ? 'Hold FIRE to pull · let go to give' : 'Hold click to pull · let go to give'
 const D = 'public/open/wilds/', b = readFileSync(D + 'first-wilds.bin'), bio = readFileSync(D + 'first-wilds.biome')
 const W = parseWilds(JSON.parse(readFileSync(D + 'first-wilds.json', 'utf8')) as WildsMeta, new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), new Uint8Array(bio))
@@ -29,7 +29,7 @@ for (let z = -400; z < 400 && !spot; z += 6) for (let x = -400; x < 400 && !spot
 if (!spot) { console.log('no shore found'); process.exit(1) }
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
-const p = await br.newPage(); await p.setViewport(phone ? { width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 1 } : { width: 1000, height: 640 })
+const p = await br.newPage(); await p.setViewport(phone ? { width: 390, height: 844, deviceScaleFactor: 1 } : { width: 1000, height: 640 })
 // a fresh keeper's bag, written down so the check can find the bait's slot (11-18: guns left the bag)
 await p.evaluateOnNewDocument(() => { localStorage.setItem('ather:shimmer:birthRune', 'star'); { const slots: unknown[] = Array(32).fill(null); slots[0] = { id: 'waymark', n: 12 }; slots[1] = { id: 'bait', n: 10 }; localStorage.setItem('open.inv.v1', JSON.stringify({ v: 1, slots, gifts: ['bait1'] })) } localStorage.removeItem('open.skills.v1') })
 // arrive IN the Wilds and wait until the page says so: a travel sent before the Wilds index/tiles land only toasts 'still

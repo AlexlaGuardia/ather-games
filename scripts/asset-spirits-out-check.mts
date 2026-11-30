@@ -11,7 +11,7 @@ import puppeteer from 'puppeteer-core'
 import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), real = process.argv.includes('--realgpu'), only = flag('--only', '0,A,B,C').split(',')
-const desk = process.argv.includes('--desk')   // ask #19 (11-30): 1280x800 desktop (M305: the game is desktop only); + clip modes seen + bones moving per rig
+const desk = true /* M305 desktop only (was process.argv.includes('--desk')) */   // ask #19 (11-30): 1280x800 desktop (M305: the game is desktop only); + clip modes seen + bones moving per rig
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const BEDS = ['pa', 'pb', 'pc'].map((id, k) => ({ id, item: 'spirit_planter', x: -146, z: 90 + k * 3, q: 0, placedAt: 1 }))
 const at0 = Date.now() - 20 * 86400000
@@ -29,7 +29,7 @@ const rows: any[] = []
 try {
   for (const k of only) {
     const C = CASES[k]; if (!C) continue
-    const ctx = await br.createBrowserContext(), p = await ctx.newPage(); await p.setViewport(desk ? { width: 1280, height: 800 } : { width: 390, height: 844, isMobile: true, hasTouch: true })
+    const ctx = await br.createBrowserContext(), p = await ctx.newPage(); await p.setViewport(desk ? { width: 1280, height: 800 } : { width: 1280, height: 800 })
     const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 160)))
     await p.evaluateOnNewDocument('window.__name = (f) => f')
     await p.goto(`${url}/api/owner`, { waitUntil: 'load', timeout: 60000 })

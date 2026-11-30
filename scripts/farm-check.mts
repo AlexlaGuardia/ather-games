@@ -99,7 +99,7 @@ const s2 = await store(); cSeeds = s2[seedId('goldleaf', 'C')] ?? 0; crops = s2[
 res.armedHarvests = { cSeeds, crops, charge: (await farmSave()).farm.charge }
 await shot('farm-4-panel-after')
 // phone width: the panel at 390
-await p.setViewport({ width: 390, height: 800 }); await sleep(800); await shot('farm-5-phone')
+await p.setViewport({ width: 1280, height: 800 }); await sleep(800); await shot('farm-5-phone')
 res.phoneOverflow = await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)
 await p.setViewport({ width: 1100, height: 700 }); await sleep(500)
 step('7. the rooms ins')

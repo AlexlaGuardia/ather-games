@@ -30,7 +30,7 @@ const pubText = async (map: string) => { const r = await fetch(`${url}/shimmer/o
 const panelsOf = (kp: Page) => kp.evaluate(() => [...document.querySelectorAll('[data-panel]')].map(e => e.getAttribute('data-panel')).filter(Boolean)) as Promise<string[]>
 const zp = (kp: Page) => kp.evaluate(() => ((window as any).__zoneParts?.() ?? null)) as Promise<{ key: string; item: string; x: number; z: number; y: number }[] | null>
 async function freshKeeper(path: string) {
-  const ctx = await br.createBrowserContext(), kp = await ctx.newPage(); await kp.setViewport({ width: 390, height: 844 })
+  const ctx = await br.createBrowserContext(), kp = await ctx.newPage(); await kp.setViewport({ width: 1280, height: 800 })
   kp.on('pageerror', e => errs.push(`${path}: ` + String(e).slice(0, 200)))
   await kp.evaluateOnNewDocument('window.__name = (f) => f')
   await kp.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))

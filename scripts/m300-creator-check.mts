@@ -25,7 +25,7 @@ const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: '/u
 const errs: string[] = []
 const poll = async (f: () => Promise<boolean>, ms = 60000) => { for (let t = 0; t < ms; t += 500) { if (await f().catch(() => false)) return true; await sleep(500) } return false }
 async function fresh(): Promise<Page> {
-  const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true })
+  const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
@@ -121,7 +121,7 @@ await q.close()
 // ── 5: the bench lists the same ──
 if (!KEY) ok(false, '5. bench: need OWNER_KEY')
 else {
-  const b = await (await br.createBrowserContext()).newPage(); await b.setViewport({ width: 390, height: 844 })
+  const b = await (await br.createBrowserContext()).newPage(); await b.setViewport({ width: 1280, height: 800 })
   b.on('pageerror', e => errs.push('bench: ' + String(e).slice(0, 200)))
   await b.evaluateOnNewDocument('window.__name = (f) => f')
   await b.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'load', timeout: 120000 })

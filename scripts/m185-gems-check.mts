@@ -58,7 +58,7 @@ for (const [vp, w, h] of (phoneOnly ? [['phone', 390, 844]] : deskOnly ? [['desk
   const phone = vp === 'phone'
   const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: '/usr/bin/chromium-browser', args: ARGS })
   const p = await (await br.createBrowserContext()).newPage()
-  await p.setViewport({ width: w, height: h, ...(phone ? { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : {}) })
+  await p.setViewport({ width: w, height: h, ...(phone ? { deviceScaleFactor: 2 } : {}) })
   const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 160)))
   await p.evaluateOnNewDocument((s: any) => {
     if (sessionStorage.getItem('m185-seeded')) return   // seed once: a reload must keep what the page saved

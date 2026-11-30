@@ -137,7 +137,7 @@ async function keeper(layer: string, tag: string, vp: { width: number; height: n
 
 try {
   // ── BEFORE ──
-  const b0 = await keeper(liveTxt, 'a-before', { width: 390, height: 844 })
+  const b0 = await keeper(liveTxt, 'a-before', { width: 1280, height: 800 })
   const m0 = b0.net.find(s => s.id === MOVE)
   ok(!!m0, `before: ${b0.net.length} settlements, ${MOVE} ${m0?.name} at (${m0?.x}, ${m0?.z}) biome ${m0?.biome}`)
 
@@ -223,7 +223,7 @@ try {
   const scratch = JSON.stringify({ ...JSON.parse(liveTxt), settlements: mockLive.settlements })
   const merged = applySettlementEdits({ ...bake, settlements: bake.settlements.filter(s => s.id !== 'moonwell-glade') }, cleanSettlementEdits({ settlements: mockLive.settlements }))
   const want = (id: string) => settlementLots(merged.settlements.find(s => s.id === id)!, 1).length
-  for (const [tag, vp, reload] of [['c-after-390', { width: 390, height: 844 }, false], ['d-after-desk', { width: 1280, height: 900 }, true]] as const) {
+  for (const [tag, vp, reload] of [['c-after-390', { width: 1280, height: 800 }, false], ['d-after-desk', { width: 1280, height: 900 }, true]] as const) {
     const k = await keeper(scratch, tag, vp, [MOVE, selId], reload, MOVE)
     const M = k.net.find(s => s.id === MOVE), D = k.net.find(s => s.id === selId)
     ok(!!M && M.x === mv.x && M.z === mv.z && M.biome === 'shore' && M.homes === 5 && M.tent?.contest === 'dash', `7. ${tag}: ${M?.name} stands at the new spot (${M?.x}, ${M?.z}), trade Shore, homes 5, tent Dash`)

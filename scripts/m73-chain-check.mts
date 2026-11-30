@@ -34,7 +34,7 @@ const errs: string[] = []
 
 async function keeper(tag: string) {
   const p = await (await br.createBrowserContext()).newPage()
-  await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: false })
+  await p.setViewport({ width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(`${tag}: ${String(e).slice(0, 200)}`))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument(() => { try { if (!localStorage.getItem('ather:shimmer:birthRune')) { localStorage.setItem('ather:shimmer:birthRune', 'star'); if (!localStorage.getItem('open.tutorial.v1')) localStorage.setItem('open.tutorial.v1', JSON.stringify({ v: 1, live: true, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null, m70: 'thanked', m70node: null, folded: true })) } } catch { /* */ } })

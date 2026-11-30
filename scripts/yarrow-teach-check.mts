@@ -18,7 +18,7 @@ import { YARROW_TEACH, LISTEN, teachJars } from '../src/app/shimmer/open/ather/y
 import { newInv, give, BAIT_FROM, BAIT_PAGE, YARROW_GIFT_BAIT, type Inv } from '../src/app/shimmer/open/shared/inventory'
 import { aimAt } from './lib/aim.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), phone = process.argv.includes('--phone'), out = flag('--out', `/tmp/yarrow-teach-${phone ? 'phone' : 'desk'}`)
+const url = flag('--url', 'https://ather.games'), phone = false /* M305 desktop only: the --phone leg is retired */, out = flag('--out', `/tmp/yarrow-teach-${phone ? 'phone' : 'desk'}`)
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
@@ -34,7 +34,7 @@ const count = (i: Inv, id: string) => i.slots.reduce((a, s) => a + (s?.id === id
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 try {
   const p = await (await br.createBrowserContext()).newPage()
-  await p.setViewport(phone ? { width: 390, height: 844, isMobile: true, hasTouch: true } : { width: 1100, height: 680 })
+  await p.setViewport(phone ? { width: 390, height: 844 } : { width: 1100, height: 680 })
   const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument((inv: string) => {

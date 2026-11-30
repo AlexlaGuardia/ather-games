@@ -14,7 +14,7 @@ import { COMPANIONS } from '../src/app/shimmer/open/shared/companion'
 import { moveCardLine } from '../src/app/shimmer/open/shared/move-cards'
 const MET = ['dustwhisker', 'glowmite'], COMP = { active: 'dustwhisker', met: MET, sentHome: false }
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const out = flag('--out', '/tmp'), url = flag('--url', 'https://ather.games'), phone = process.argv.includes('--phone')
+const out = flag('--out', '/tmp'), url = flag('--url', 'https://ather.games'), phone = false /* M305 desktop only: the --phone leg is retired */
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const glove = KEEPER_MOVES.find(m => m.tier === 'ultimate')!
 const LOADOUT = { v: 1, guns: ['charred-rifle', 'repeater', 'backbone'], primary: 'backbone', secondary: 'repeater', kael: true,
@@ -22,7 +22,7 @@ const LOADOUT = { v: 1, guns: ['charred-rifle', 'repeater', 'backbone'], primary
   tactical: 'starter-bracelet', signature: 'starter-glove' }
 const b = await puppeteer.launch({ protocolTimeout: 180000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const p = await b.newPage()
-if (phone) await p.emulate({ viewport: { width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1' })
+if (phone) await p.emulate({ viewport: { width: 390, height: 844, deviceScaleFactor: 2 }, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1' })
 else await p.setViewport({ width: 1280, height: 760 })
 const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
 await p.evaluateOnNewDocument((lo: string, co: string) => { try {

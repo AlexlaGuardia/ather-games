@@ -15,7 +15,7 @@ if (!process.env.ATHER_SESSION_SECRET) {
 const { upsertGoogleAccount, accountsDb } = await import('../src/lib/accounts/db')
 const { mintSession } = await import('../src/lib/accounts/session')
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), PHONE = process.argv.includes('--phone'), out = flag('--out', '/tmp/m228s2') + (PHONE ? '-390' : '-desk')
+const url = flag('--url', 'https://ather.games'), PHONE = false /* M305 desktop only: the --phone leg is retired */, out = flag('--out', '/tmp/m228s2') + (PHONE ? '-390' : '-desk')
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const errs: string[] = [], fails: string[] = []
@@ -26,7 +26,7 @@ wipeKeeperSaves(accountsDb(), KA.user_id)
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 try {
   const p = await (await br.createBrowserContext()).newPage()
-  if (PHONE) await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 })
+  if (PHONE) await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2 })
   else await p.setViewport({ width: 1440, height: 900 })
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.setCookie({ name: 'ather_session', value: mintSession(KA.user_id, KA.username ?? 'dummy_m228_a'), domain: new URL(url).hostname, path: '/', httpOnly: true })

@@ -100,7 +100,7 @@ async function bench(w: number, h: number, phone: boolean) {
 
 async function creator() {
   const ctx = await br.createBrowserContext(), p: Page = await ctx.newPage()
-  await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 1 })
+  await p.setViewport({ width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(`creator: ${String(e).slice(0, 200)}`))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
@@ -110,7 +110,7 @@ async function creator() {
     const b = await p.evaluate((src: string) => { const rx = new RegExp(src, 'i'); let best: DOMRect | null = null, area = Infinity
       for (const e of document.querySelectorAll<HTMLElement>('button, a, [role="button"], div, span')) { const t = (e.innerText ?? '').trim(); if (!t || !rx.test(t) || t.length > 40) continue; const r = e.getBoundingClientRect(); if (r.width < 4 || r.height < 4) continue; if (r.width * r.height < area) { area = r.width * r.height; best = r } }
       return best && { x: best.x + best.width / 2, y: best.y + best.height / 2 } }, re.source)
-    if (b) await p.touchscreen.tap(b.x, b.y); return !!b
+    if (b) await p.mouse.click(b.x, b.y); return !!b
   }
   ok(await tap(/^BE BORN/), 'creator: tapped BE BORN')
   ok(await poll(() => p.evaluate(() => !!(window as unknown as { __creatorOrbit?: () => number[] }).__creatorOrbit?.().length), 40000), 'creator: the preview is up')

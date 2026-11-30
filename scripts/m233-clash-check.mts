@@ -21,7 +21,7 @@ const { upsertGoogleAccount, claimUsername, accountsDb } = await import('../src/
 const { mintSession } = await import('../src/lib/accounts/session')
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), PHONE = process.argv.includes('--phone'), out = flag('--out', '/tmp/m233c') + (PHONE ? '-390' : '-desk')
+const url = flag('--url', 'https://ather.games'), PHONE = false /* M305 desktop only: the --phone leg is retired */, out = flag('--out', '/tmp/m233c') + (PHONE ? '-390' : '-desk')
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const errs: string[] = [], fails: string[] = []
@@ -52,7 +52,7 @@ ok(clash.length >= 5 && easyNo >= 0 && avgNo >= 0 && hardNo >= 0, `0. prod's sea
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 try {
   const ctx = await br.createBrowserContext(), p = await ctx.newPage()
-  if (PHONE) await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 })
+  if (PHONE) await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2 })
   else await p.setViewport({ width: 1440, height: 900 })
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.setCookie({ name: 'ather_session', value: mintSession(KA.id, KA.name), domain: new URL(url).hostname, path: '/', httpOnly: true })

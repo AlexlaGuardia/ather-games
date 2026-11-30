@@ -26,7 +26,7 @@ let P0: Page | null = null, before: Record<string, Clip> | null = null
 const getAll = (P: Page) => P.evaluate(async () => (await (await fetch('/shimmer/save-anim', { cache: 'no-store' })).json()).clips) as Promise<Record<string, Clip>>
 const post = (P: Page, body: unknown) => P.evaluate(async (b: string) => (await fetch('/shimmer/save-anim', { method: 'POST', headers: { 'content-type': 'application/json' }, body: b })).status, JSON.stringify(body))
 try {
-const P = P0 = await (await br.createBrowserContext()).newPage(); await P.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 })
+const P = P0 = await (await br.createBrowserContext()).newPage(); await P.setViewport({ width: 1280, height: 800 })
 P.on('pageerror', e => errs.push(String(e).slice(0, 300)))
 await P.evaluateOnNewDocument('window.__name = (f) => f')
 await P.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {})

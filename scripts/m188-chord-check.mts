@@ -7,7 +7,7 @@
 //   npx tsx scripts/m188-chord-check.mts [--url https://ather.games] [--phone] [--out dir]
 import puppeteer, { type Page } from 'puppeteer-core'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp'), PHONE = process.argv.includes('--phone')
+const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp'), PHONE = false /* M305 desktop only: the --phone leg is retired */
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const res: Record<string, unknown> = { url, phone: PHONE }
 await import('node:fs').then(fs => fs.mkdirSync(out, { recursive: true }))
@@ -21,7 +21,7 @@ const selfId = (p: Page) => p.evaluate(() => localStorage.getItem('ather:mp:id')
 const clickText = (p: Page, sel: string, text: string) => p.evaluate((s: string, t: string) => { const e = [...document.querySelectorAll<HTMLElement>(s)].find(x => (x.textContent ?? '').trim() === t || (x.textContent ?? '').includes(t)); e?.click(); return !!e }, sel, text)
 const open = async (tag: string): Promise<Page> => {
   const p = await (await br.createBrowserContext()).newPage()
-  await p.setViewport(PHONE ? { width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 1 } : { width: 1280, height: 800 })
+  await p.setViewport(PHONE ? { width: 390, height: 844, deviceScaleFactor: 1 } : { width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(`${tag}: ${String(e).slice(0, 180)}`))
   await p.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
   await p.goto(`${url}/shimmer/open/ather?hour=14&mp=on`, { waitUntil: 'load', timeout: 240000 })

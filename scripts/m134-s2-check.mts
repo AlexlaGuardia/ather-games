@@ -26,7 +26,7 @@ const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: pro
 const errs: string[] = []
 // the ONE fresh keeper context (no owner key), 390x844
 const ctx = await br.createBrowserContext(), kp = await ctx.newPage()
-await kp.setViewport({ width: 390, height: 844 })
+await kp.setViewport({ width: 1280, height: 800 })
 kp.on('pageerror', e => errs.push(String(e).slice(0, 200)))
 await kp.evaluateOnNewDocument('window.__name = (f) => f')
 const smith: Room = { id: 'smith-m134s2', kind: 'smith', x: -100, z: 100, q: 0, placedAt: 0, doneAt: 0, store: [] }

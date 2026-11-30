@@ -24,8 +24,8 @@ import { aimAt } from './lib/aim.mts'
 import { dismissStartCard } from './lib/start-card.mts'
 import { capturePageErrors } from './lib/page-errors.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), desk = process.argv.includes('--desktop'), WATCH = Number(flag('--watch', '420'))
-const VW = desk ? { width: 1280, height: 800 } : { width: 390, height: 844 }, tag = (desk ? 'desk' : '390') + (process.argv.includes('--only') ? '-' + flag('--only', '') : '')
+const url = flag('--url', 'https://ather.games'), desk = true /* M305 desktop only (was process.argv.includes('--desktop')) */, WATCH = Number(flag('--watch', '420'))
+const VW = desk ? { width: 1280, height: 800 } : { width: 1280, height: 800 }, tag = (desk ? 'desk' : '390') + (process.argv.includes('--only') ? '-' + flag('--only', '') : '')
 const KEY = process.env.OWNER_KEY || (existsSync('.env') ? /OWNER_KEY=(.+)/.exec(readFileSync('.env', 'utf8'))?.[1]?.trim() : undefined)
 if (!KEY) { console.error('no OWNER_KEY (env or .env)'); process.exit(2) }
 const SHOTS = 'docs/looks/m239-2026-11-27'; mkdirSync(SHOTS, { recursive: true })

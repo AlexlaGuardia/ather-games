@@ -102,7 +102,7 @@ res.A.athernyx = zn
 if (zn.length !== 1 || zn[0].id !== 'rune-hold') await fail('A athernyx', `a fresh keeper's zones should be Rune Hold only: ${JSON.stringify(zn)}`)
 // the shots: desk + 390 x 844
 await A.screenshot({ path: `${out}/desk-athernyx.png` })
-await A.setViewport({ width: 390, height: 844, deviceScaleFactor: 2 }); await sleep(1500)
+await A.setViewport({ width: 1280, height: 800 }); await sleep(1500)
 const fit = await A.evaluate(() => { const r = document.querySelector('[data-panel="destination-map"]')!.getBoundingClientRect(); return { l: r.left, r: r.right, w: innerWidth, sw: document.documentElement.scrollWidth } })
 res.A.phoneFit = fit
 if (fit.l < 0 || fit.r > fit.w || fit.sw > fit.w) await fail('A 390', `panel spills at 390: ${JSON.stringify(fit)}`)

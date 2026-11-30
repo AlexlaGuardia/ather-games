@@ -14,7 +14,7 @@ const TUT = { v: 1, live: true, folded: true, greg: { welcome: true, moglins: tr
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio'] })
 const errs: string[] = []
 async function page(owned: string[], grey: number) {
-  const p: Page = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 390, height: 844 }); p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
+  const p: Page = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 }); p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument((s: any) => {
     const f = window.fetch.bind(window); window.fetch = (u, i) => ((i?.method ?? 'GET').toUpperCase() !== 'GET') ? Promise.resolve(new Response('{}', { status: 200 })) : f(u, i); navigator.sendBeacon = () => true

@@ -14,7 +14,7 @@ const p = await br.newPage()
 const errs: string[] = []; p.on('pageerror', e => errs.push(String(e)))
 await p.evaluateOnNewDocument('window.__name = (f) => f')   // tsx wraps named helpers inside evaluate in __name(), which the page lacks (the 90ebd468 frame sampler has one)
 await p.evaluateOnNewDocument(() => { try { localStorage.setItem('ather:shimmer:birthRune', 'star') } catch { /* sandboxed frame */ } })
-await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 1 })
+await p.setViewport({ width: 1280, height: 800 })
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(c ? '  ok  ' : '  FAIL', m); if (!c) fails++ }
 const poll = async (fn: () => Promise<boolean>, ms = 30000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await wait(500) } return false }
@@ -22,7 +22,7 @@ const A = (fn: string) => p.evaluate(`(window.__ather.${fn})`)
 
 await p.goto(`${URL}/shimmer/open/ather`, { waitUntil: 'load', timeout: 240000 })
 await p.waitForFunction(() => typeof (window as any).__ather?.tp === 'function', { timeout: 240000 }); await wait(2000)
-await p.touchscreen.tap(195, 420); await wait(800)
+await p.mouse.click(195, 420); await wait(800)
 for (let i = 0; i < 40 && (await p.evaluate(() => (window as any).__ather.zone())) !== 'wilds'; i++) { await p.evaluate((w) => (window as any).__ather.travel({ kind: 'waymark', w }), GREG_WAYMARK as any); await wait(4000) }
 await wait(8000)
 // out of the Glade's safe ring, on open ground, and clear the field

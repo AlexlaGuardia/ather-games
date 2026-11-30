@@ -33,7 +33,7 @@ const LO = { v: 1, kael: true, vessels: [{ id: 'starter-bracelet', kind: 'bracel
 
 async function live(gunId: string, first: boolean) {
   const p: Page = await (await br.createBrowserContext()).newPage()
-  if (view === 'desk') await p.setViewport({ width: 1280, height: 760 }); else await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true })
+  if (view === 'desk') await p.setViewport({ width: 1280, height: 760 }); else await p.setViewport({ width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(`${view} ${gunId}: ` + String(e).slice(0, 200))); await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument((s: any) => {
     const f = window.fetch.bind(window); window.fetch = (u, i) => ((i?.method ?? 'GET').toUpperCase() !== 'GET') ? Promise.resolve(new Response('{}', { status: 200 })) : f(u, i); navigator.sendBeacon = () => true

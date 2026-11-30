@@ -16,14 +16,14 @@ import { mkdirSync } from 'node:fs'
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = (process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : flag('--url', 'https://ather.games')).replace(/\/$/, '')
-const out = flag('--out', '/tmp/shipyard-garage'), PHONE = process.argv.includes('--phone')
+const out = flag('--out', '/tmp/shipyard-garage'), PHONE = false /* M305 desktop only: the --phone leg is retired */
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const KAEL = 'front:shipyard', DARTER = 'darter', DRAY = 'dray'
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const p = await (await br.createBrowserContext()).newPage()
 await p.evaluateOnNewDocument('self.__name = (f) => f')   // tsx (esbuild keepNames) wraps named functions passed to evaluate in __name
-await p.setViewport(PHONE ? { width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : { width: 1000, height: 640 })
+await p.setViewport(PHONE ? { width: 390, height: 844, deviceScaleFactor: 2 } : { width: 1000, height: 640 })
 const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
 const res: Record<string, any> = { url, phone: PHONE }
 const t00 = Date.now(), say = (m: string) => console.log(`[${((Date.now() - t00) / 1000).toFixed(0)}s] ${m}`)

@@ -37,7 +37,7 @@ const pubText = async () => { const r = await fetch(`${url}/shimmer/open/nyx-edi
 
 // the ONE fresh keeper context (no owner key), 390x844
 const ctx = await br.createBrowserContext(), kp = await ctx.newPage()
-await kp.setViewport({ width: 390, height: 844 })
+await kp.setViewport({ width: 1280, height: 800 })
 kp.on('pageerror', e => errs.push(String(e).slice(0, 200)))
 await kp.evaluateOnNewDocument('window.__name = (f) => f')
 await kp.evaluateOnNewDocument((ledger: string) => {
@@ -138,7 +138,7 @@ try {
   await kp.screenshot({ path: `${out}/c-delivered.png` })
   await load()
   ok(await bankN() === LOTS.rootbulb.n, `reload again: still exactly ${LOTS.rootbulb.n}`)
-  const p2 = await ctx.newPage(); await p2.setViewport({ width: 390, height: 844 }); p2.on('pageerror', e => errs.push(String(e).slice(0, 200)))
+  const p2 = await ctx.newPage(); await p2.setViewport({ width: 1280, height: 800 }); p2.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await load(p2)
   ok(await bankN(p2) === LOTS.rootbulb.n && await landed() === LOTS.rootbulb.n, `a second tab: still exactly ${LOTS.rootbulb.n}`)
   await p2.close()

@@ -17,7 +17,7 @@ import { formBar } from '../src/app/shimmer/spirits/second-form-gate'
 import { recStatOf } from '../src/app/shimmer/open/ather/second-form-view'
 import { parseRec } from '../src/app/shimmer/open/ather/spirit-stats'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), shots = flag('--shots', ''), desk = process.argv.includes('--desktop'), panelMode = process.argv.includes('--panel')
+const url = flag('--url', 'https://ather.games'), shots = flag('--shots', ''), desk = true /* M305 desktop only (was process.argv.includes('--desktop')) */, panelMode = process.argv.includes('--panel')
 // --strip (needs --shots): pin the moment's clock (window.__evolveNow) and shoot STRIP_N beats, so a ~3 fps swiftshader browser still
 // shows every beat; the asserts on the real clock are then skipped for the strip run (the plays-once / ends-on-form / reload ones stay).
 const strip = process.argv.includes('--strip') && !!shots, STRIP_N = 12, STRIP_T = 2.7
@@ -36,7 +36,7 @@ const KEEP = { x: -130, z: 108 }
 try {
   const p: Page = await (await br.createBrowserContext()).newPage()
   const cpu = Number(flag('--cpu', '0')); if (cpu > 1) await (await p.createCDPSession()).send('Emulation.setCPUThrottlingRate', { rate: cpu })   // --cpu N: a slow box on purpose
-  await p.setViewport(desk ? { width: 900, height: 600 } : { width: 390, height: 844, isMobile: true, hasTouch: true })
+  await p.setViewport(desk ? { width: 900, height: 600 } : { width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   const pots = { p0: { seed: `mana_seed_${SP}`, at: Date.now() - 20 * 86400000, v: 2, tends: [], bloomed: true, meals: [EL, EL, EL] } }
   const pieces = [{ id: 'p0', item: 'spirit_planter', x: -134, z: 100, q: 0, placedAt: 1 }]

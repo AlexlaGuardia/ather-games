@@ -30,7 +30,7 @@ const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: pro
 let savedKey = ''
 let P0: Page | null = null
 try {
-const P = P0 = await (await br.createBrowserContext()).newPage(); await P.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 })
+const P = P0 = await (await br.createBrowserContext()).newPage(); await P.setViewport({ width: 1280, height: 800 })
 P.on('pageerror', e => errs.push(String(e).slice(0, 300)))
 await P.evaluateOnNewDocument('window.__name = (f) => f')
 await P.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {})

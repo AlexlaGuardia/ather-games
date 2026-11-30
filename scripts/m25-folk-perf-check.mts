@@ -24,7 +24,7 @@ try {
   })`) as Promise<{ frames: number; ms: number; calls: number[] }>
   const fmt = (m: { frames: number; ms: number; calls: number[] }) => `drawCalls(median)=${[...m.calls].sort((a, c) => a - c)[Math.floor(m.calls.length / 2)]} max=${Math.max(...m.calls)} frames=${m.frames}/${(m.ms / 1000).toFixed(1)}s avgFrame=${(m.ms / m.frames).toFixed(0)}ms`
   // 1 · the crowd: bench at phone size
-  const b = await br.newPage(); await b.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
+  const b = await br.newPage(); await b.setViewport({ width: 1280, height: 800 })
   const be: string[] = []; b.on('pageerror', e => be.push(String(e).slice(0, 200)))
   if (ownerKey) await b.goto(`${url}/owner?key=${encodeURIComponent(ownerKey)}`, { waitUntil: 'load', timeout: 60000 })
   const res = await b.goto(`${url}/shimmer/dev/folk`, { waitUntil: 'load', timeout: 180000 })
@@ -37,7 +37,7 @@ try {
   }
   await b.close()
   // 2 · phone viewport, door talkers
-  const p = await br.newPage(); await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
+  const p = await br.newPage(); await p.setViewport({ width: 1280, height: 800 })
   const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.goto(`${url}/shimmer/open/continent`, { waitUntil: 'load', timeout: 180000 })
   ok(await poll(() => p.evaluate(() => !!(window as any).__drive?.state && !!(window as any).__doorFolk?.all().length), 240000), 'continent up, door talkers known')

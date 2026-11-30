@@ -16,7 +16,7 @@ const PLANTER = { id: 'sp-m122', item: 'spirit_planter', x: -130, z: 102.5, q: 0
 const KEY = 'ather.grimoire.v1'
 const SPIRIT = { seed: 'mana_seed_axolotl', at: Date.now() - 9 * 86400000, v: 2, tends: [], bloomed: true }
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
-const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true })
+const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
 const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
 await p.evaluateOnNewDocument((pieces: unknown[], key: string, spirit: unknown, pid: string) => {
   if (sessionStorage.getItem('m122')) return; sessionStorage.setItem('m122', '1')

@@ -41,7 +41,7 @@ const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}
 const poll = async (f: () => Promise<boolean>, ms = 20000) => { for (let t = 0; t < ms; t += 400) { if (await f().catch(() => false)) return true; await sleep(400) } return false }
 const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio'] })
 try {
-  const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true })
+  const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
   const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.goto(`${url}/api/owner`, { waitUntil: 'load', timeout: 60000 })
@@ -63,7 +63,7 @@ try {
   const tp = async (x: number, z: number, yaw: number) => { await A('tp', x, z, yaw); await sleep(1500) }
   const centre = (sel: string) => p.evaluate((s: string) => { const e = document.querySelector<HTMLElement>(s); if (!e) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return r.width ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null }, sel)
   // the dev server's Next badge sits over hotbar slot 1 at 390 (prod has none): take it out before any tap
-  const tap = async (sel: string) => { await p.evaluate(() => document.querySelectorAll('nextjs-portal').forEach(e => e.remove())).catch(() => {}); const b = await centre(sel); if (b) { await p.touchscreen.tap(b.x, b.y); await sleep(700) } return !!b }
+  const tap = async (sel: string) => { await p.evaluate(() => document.querySelectorAll('nextjs-portal').forEach(e => e.remove())).catch(() => {}); const b = await centre(sel); if (b) { await p.mouse.click(b.x, b.y); await sleep(700) } return !!b }
   const click = async (sel: string) => { const b = await centre(sel); if (b) { await p.mouse.click(b.x, b.y); await sleep(700) } return !!b }
   const drawn = () => p.evaluate(() => ({ ...((window as any).__spiritModel?.species ?? {}) })) as Promise<Record<string, number>>
   const beds = async () => (((await read('open.works.v1'))?.pieces ?? []) as { item: string }[]).filter(q => q.item === 'spirit_planter').length
@@ -74,7 +74,7 @@ try {
   const openPanel = async (sel: string, x: number, z: number, ty: number) => { for (let k = 0; k < 3; k++) { await eAt(x, z, ty); if (await poll(async () => !!(await centre(sel)), 6000)) return true; await p.keyboard.press('Escape'); await sleep(500) } return false }
 
   await boot()
-  await p.touchscreen.tap(195, 644); await sleep(600)
+  await p.mouse.click(195, 644); await sleep(600)
   // 1. only the featured spirit is drawn
   ok(await poll(async () => (await drawn()).fox === 1, 30000), `1. the featured Vulnyx (pa) is drawn (${JSON.stringify(await drawn())})`)
   await sleep(2000)

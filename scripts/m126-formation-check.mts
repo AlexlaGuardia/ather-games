@@ -40,7 +40,7 @@ type V = { x: number; z: number }
 type F = { layout: string; lagYaw: number; stopped: boolean; keeper: V & { yaw: number }; members: { id: string; kind: string; r: number }[]; pos: Record<string, V>; slots: Record<string, V> }
 const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio'] })
 try {
-  const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true })
+  const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
   const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.goto(`${url}/api/owner`, { waitUntil: 'load', timeout: 60000 })
@@ -62,7 +62,7 @@ try {
   const tpF = (x: number, z: number, yaw: number) => p.evaluate((a: number, b: number, c: number) => { (window as any).__ather?.tp?.(a, b, c); return JSON.parse(JSON.stringify((window as any).__formation ?? null)) }, x, z, yaw) as Promise<F | null>
   await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(5000); await hideCard()
-  await p.touchscreen.tap(195, 644); await sleep(600)
+  await p.mouse.click(195, 644); await sleep(600)
 
   // walk in small tp steps (~3 m/s), reading the formation each step
   let K = { x: -139, z: 97, yaw: 0 }

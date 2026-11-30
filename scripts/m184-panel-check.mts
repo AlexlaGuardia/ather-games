@@ -42,7 +42,7 @@ for (const [vp, w, h] of [['desktop', 1280, 800], ['phone', 390, 844]] as const)
   const br = await launch(!phone)
   for (const [name, c] of Object.entries(CASES)) {
     const p = await (await br.createBrowserContext()).newPage()
-    await p.setViewport({ width: w, height: h, ...(phone ? { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : {}) })
+    await p.setViewport({ width: w, height: h, ...(phone ? { deviceScaleFactor: 2 } : {}) })
     const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 160)))
     await p.evaluateOnNewDocument((c: any) => {
       localStorage.setItem('ather:shimmer:birthRune', 'star')

@@ -36,7 +36,7 @@ import { gladeShapeOf } from '../src/app/shimmer/open/ather/glade-people-check'
 import { terrainWorld } from '../src/app/shimmer/open/terrain-world'
 import { newInv, GIFT_YARROW_TAUGHT } from '../src/app/shimmer/open/shared/inventory'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/glade-check'), phone = process.argv.includes('--phone')
+const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/glade-check'), phone = false /* M305 desktop only: the --phone leg is retired */
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
@@ -84,7 +84,7 @@ const turns = (pts: { x: number; z: number }[]) => pts.filter((p, k) => k === 0 
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 try {
   const p = await (await br.createBrowserContext()).newPage()
-  await p.setViewport(phone ? { width: Number(flag('--w', '390')), height: Number(flag('--h', '844')), isMobile: true, hasTouch: true } : { width: 1100, height: 680 })
+  await p.setViewport(phone ? { width: Number(flag('--w', '390')), height: Number(flag('--h', '844')) } : { width: 1100, height: 680 })
   const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   // Yarrow's teach beat (yarrow-teach-check covers it) runs first for a keeper who has held a rinstick and re-arms on leaving,

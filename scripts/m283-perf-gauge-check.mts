@@ -11,7 +11,7 @@ const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); retu
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), gl = flag('--gl', 'swiftshader'), secs = Number(flag('--secs', '20'))
 const out = flag('--out', '/tmp/m283-gauge'); mkdirSync(out, { recursive: true })
 const KEY = process.env.OWNER_KEY ?? ''
-const VW = Number(flag('--vw', '390'))
+const VW = Number(flag('--vw', '1280'))
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 type W = any
 let pass = 0; const fails: string[] = []; const errs: string[] = []
@@ -25,7 +25,7 @@ const br = await puppeteer.launch({ env: glEnv as Record<string, string>, protoc
 async function game(owner: boolean) {
   const ctx = await br.createBrowserContext(), p = await ctx.newPage()
   p.on('pageerror', e => errs.push(`${owner ? 'owner' : 'guest'}: ${String(e).slice(0, 200)}`))
-  await p.setViewport(VW === 390 ? { width: 390, height: 844, isMobile: true, hasTouch: true } : { width: VW, height: Math.round(VW * 9 / 16) })   // --vw 1280 = a desktop reading
+  await p.setViewport(VW === 0 ? { width: 1280, height: 800 } : { width: VW, height: Math.round(VW * 9 / 16) })   // --vw 1280 = a desktop reading
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
   if (owner) await p.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 120000 })

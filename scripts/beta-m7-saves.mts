@@ -29,14 +29,14 @@ const ok = (c: boolean, m: string) => { console.log(c ? '  ok  ' : '  FAIL', m);
 const note = (m: string) => console.log('  note', m)
 const errs: string[] = []
 const poll = async (fn: () => Promise<boolean>, ms = 60000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await sleep(500) } return false }
-const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
 const ARGS = ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
 
 const launch = (dir: string) => puppeteer.launch({ protocolTimeout: 240000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ARGS, userDataDir: dir })
 async function page(b: Browser, o: { shiftMs?: number; session?: string } = {}): Promise<Page> {
   const p = await b.newPage()
   await p.setUserAgent(UA)
-  await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 1 })
+  await p.setViewport({ width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   if (o.shiftMs) await p.evaluateOnNewDocument(`(() => {   // a real clock advance: Date.now() and new Date() both
     const off = ${o.shiftMs}, D = Date
@@ -68,7 +68,7 @@ const tapText = async (p: Page, re: RegExp) => {
     return best && { x: best.x + best.width / 2, y: best.y + best.height / 2 }
   }, re.source)
   if (!box) return false
-  await p.touchscreen.tap(box.x, box.y); return true
+  await p.mouse.click(box.x, box.y); return true
 }
 // every persisted thing the open world keeps, read straight from the store (anonymous keys are bare; a signed-in keeper's
 // birth/keeper keys carry a `u:<id>:` front marker)

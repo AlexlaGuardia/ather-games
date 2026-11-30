@@ -13,7 +13,7 @@ import { dismissStartCard } from './lib/start-card.mts'
 import { readFileSync as rf } from 'node:fs'
 import { parseWilds, BIOME, type WildsMeta } from '../src/app/shimmer/open/ather/wilds'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const desk = process.argv.includes('--desk'), owner = process.argv.includes('--owner')
+const desk = true /* M305 desktop only (was process.argv.includes('--desk')) */, owner = process.argv.includes('--owner')
 const url = flag('--url', 'https://ather.games'), out = flag('--out', `/tmp/m273s4${desk ? '-desk' : ''}${owner ? '-owner' : ''}`); mkdirSync(out, { recursive: true })
 const KEY = owner ? (process.env.OWNER_KEY || (existsSync('.env') ? /OWNER_KEY=(.+)/.exec(readFileSync('.env', 'utf8'))?.[1]?.trim() : undefined)) : undefined
 if (owner && !KEY) { console.log('no OWNER_KEY'); process.exit(2) }
@@ -48,7 +48,7 @@ const tp = (p: Page, x: number, z: number, yaw: number) => p.evaluate((a: number
 
 const page = async (tag: string, met: string[], swimmer: string | null, rin: number) => {
   const ctx = await br.createBrowserContext(), p = await ctx.newPage()
-  await p.setViewport(desk ? { width: 1280, height: 800 } : { width: 390, height: 844, isMobile: true, hasTouch: true })
+  await p.setViewport(desk ? { width: 1280, height: 800 } : { width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(`${tag}: ${String(e).slice(0, 200)}`))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   if (KEY) await p.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 120000 })
@@ -61,7 +61,7 @@ const page = async (tag: string, met: string[], swimmer: string | null, rin: num
   }, JSON.stringify({ active: null, met, sentHome: true, v: 2, swimmer }), JSON.stringify([{ id: 'rinning', level: rin, xp: 0 }]))
   await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
   await dismissStartCard(p, 90000)
-  if (!desk) { await p.touchscreen.tap(195, 844 - 200); await sleep(600) }
+  if (!desk) { await p.mouse.click(195, 844 - 200); await sleep(600) }
   await p.waitForFunction(() => typeof (window as any).__ather?.travel === 'function' && !!(window as any).__manamal, { timeout: 180000, polling: 1000 })
   for (let i = 0; i < 30 && !(await p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds')); i++) {
     await p.evaluate((x: number, z: number) => { const A = (window as any).__ather; if (!A.wmGoto?.(x, z)) A.travel({ kind: 'waymark', w: { id: 'probe', tile: 'first-wilds', x, y: 0, z, biome: 0, made: 0 } }) }, LAND!.x, LAND!.z); await sleep(5000)

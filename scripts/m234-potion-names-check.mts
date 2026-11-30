@@ -7,7 +7,7 @@ import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
 import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m234'), PHONE = process.argv.includes('--phone')
+const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m234'), PHONE = false /* M305 desktop only: the --phone leg is retired */
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
@@ -20,7 +20,7 @@ const KEPT: [string, number, string][] = [
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 try {
   const p = await (await br.createBrowserContext()).newPage()
-  await p.setViewport(PHONE ? { width: 390, height: 844, isMobile: true, hasTouch: true } : { width: 1280, height: 800 })
+  await p.setViewport(PHONE ? { width: 390, height: 844 } : { width: 1280, height: 800 })
   const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument((kept: [string, number, string][]) => {
     if (sessionStorage.getItem('m234.seeded')) return; sessionStorage.setItem('m234.seeded', '1')

@@ -132,7 +132,7 @@ try {
   ok(targets.venium.length > 0 && targets.eurleen.length > 0, `2a. the scratch layer grows seam nodes with a clear stand (${targets.venium.length} Venium, ${targets.eurleen.length} Eurleen)`)
 
   const ctx = await br.createBrowserContext(), p = await ctx.newPage()
-  await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 })
+  await p.setViewport({ width: 1280, height: 800 })
   p.on('pageerror', e => errs.push('keeper: ' + String(e).slice(0, 200)))
   await p.setRequestInterception(true)
   p.on('request', r => { if (r.method() === 'GET' && r.url().includes('/shimmer/open/wilds-edits')) r.respond({ status: 200, contentType: 'application/json', body: scratch }); else r.continue() })
@@ -151,7 +151,7 @@ try {
   for (let i = 0; i < 40; i++) { await sleep(2000); if (await p.$('[data-dial-btn="prospecting"]')) { await sleep(3000); break } }
   await dismissStartCard(p)
   // the spike panel
-  const el = await p.$('[data-dial-btn="prospecting"]'); if (el) await el.tap()
+  const el = await p.$('[data-dial-btn="prospecting"]'); if (el) await el.click()
   let rows: string[] = []
   for (let i = 0; i < 12 && !rows.length; i++) { await sleep(300); rows = await p.evaluate(() => [...document.querySelectorAll('[data-tool-panel] [data-node-row]')].map(r => { const x = (r as HTMLElement).dataset; return `${x.nodeRow}:${x.mana}:${x.verdict}` })) }
   ok(rows.includes('Venium:36:ok') && rows.includes('Eurleen:36:ok'), `2b. the Starwillow spike panel lists the seams (${rows.filter(r => /Venium|Eurleen|Ather/.test(r)).join(' / ')})`)

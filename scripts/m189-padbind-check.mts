@@ -21,7 +21,7 @@ for (const [vp, w, h] of (phoneOnly ? [['phone', 390, 844]] : deskOnly ? [['desk
   const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ARGS })
   try {
     const p: Page = await (await br.createBrowserContext()).newPage()
-    await p.setViewport(phone ? { width: w, height: h, isMobile: true, hasTouch: true, deviceScaleFactor: 1 } : { width: w, height: h })
+    await p.setViewport(phone ? { width: w, height: h, deviceScaleFactor: 1 } : { width: w, height: h })
     const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
     await p.evaluateOnNewDocument('window.__name = (f) => f')
     await p.evaluateOnNewDocument((s: any) => {

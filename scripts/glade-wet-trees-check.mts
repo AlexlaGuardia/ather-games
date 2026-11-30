@@ -26,14 +26,14 @@ const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: pro
 const errs: string[] = []
 async function game(ph: boolean): Promise<Page> {
   const g = await (await br.createBrowserContext()).newPage(); g.on('pageerror', e => errs.push(String(e).slice(0, 200)))
-  await g.setViewport(ph ? { width: 390, height: 844, isMobile: true, hasTouch: true } : { width: 1280, height: 760 }); await g.evaluateOnNewDocument('window.__name = (f) => f')
+  await g.setViewport(ph ? { width: 1280, height: 800 } : { width: 1280, height: 760 }); await g.evaluateOnNewDocument('window.__name = (f) => f')
   await g.evaluateOnNewDocument(() => { const w = window as any; w.__dc = 0; w.__dcMax = 0
     for (const f of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) { const P = WebGL2RenderingContext.prototype as any, q = P[f]; P[f] = function (...a: any[]) { w.__dc++; return q.apply(this, a) } }
     const tick = () => { w.__dcMax = Math.max(w.__dcMax, w.__dc); w.__dc = 0; requestAnimationFrame(tick) }; requestAnimationFrame(tick) })
   await g.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
   await g.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 }); await g.waitForFunction(() => typeof (window as any).__ather?.travel === 'function', { timeout: 240000 })
   for (let i = 0; i < 40 && !(await g.evaluate(() => (window as any).__ather?.zone?.() === 'glade')); i++) { await g.evaluate(() => (window as any).__ather.travel({ kind: 'glade' })); await sleep(4000) }
-  await sleep(10000); if (ph) { await g.touchscreen.tap(195, 500); await sleep(1000) } return g
+  await sleep(10000); if (ph) { await g.mouse.click(195, 500); await sleep(1000) } return g
 }
 try {
   for (const ph of [false, true]) {

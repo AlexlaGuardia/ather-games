@@ -16,7 +16,7 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
 const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 async function page(owner: boolean, desk = false) {
-  const p: Page = await (await br.createBrowserContext()).newPage(); await p.setViewport(desk ? { width: 1440, height: 900 } : { width: 390, height: 844, isMobile: true, hasTouch: true })
+  const p: Page = await (await br.createBrowserContext()).newPage(); await p.setViewport(desk ? { width: 1440, height: 900 } : { width: 1280, height: 800 })
   const errs: string[] = [], reqs: string[] = []
   p.on('pageerror', e => errs.push(String(e).slice(0, 300))); p.on('request', r => reqs.push(r.url()))
   await p.evaluateOnNewDocument('window.__name = (f) => f')

@@ -17,7 +17,7 @@ const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: '/u
 const errs: string[] = []
 async function open(touch: boolean): Promise<Page> {
   const p = await (await br.createBrowserContext()).newPage()
-  await p.setViewport(touch ? { width: 390, height: 844, isMobile: true, hasTouch: true } : { width: 1100, height: 680 })
+  await p.setViewport(touch ? { width: 1280, height: 800 } : { width: 1100, height: 680 })
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument(() => {
     if (sessionStorage.getItem('m45')) return; sessionStorage.setItem('m45', '1')
@@ -84,7 +84,7 @@ res.phoneGhost = await placing()
 res.phoneBar = await p.evaluate(() => [...document.querySelectorAll('[data-placing] button')].map(b => b.textContent))
 await shot('m45-6-phone-ghost')
 const pb = await p.evaluate(() => { const e = document.querySelector<HTMLElement>('[data-placing] [data-act="place"]'); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })
-if (pb) await p.touchscreen.tap(pb.x, pb.y)
+if (pb) await p.mouse.click(pb.x, pb.y)
 res.phoneSet = await pollUntil(async () => (await works()).pieces.length === 1, 8000)
 await shot('m45-7-phone-set')
 res.errs = errs

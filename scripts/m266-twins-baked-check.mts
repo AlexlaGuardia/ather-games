@@ -8,7 +8,7 @@ import puppeteer from 'puppeteer-core'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m266-2026-11-28'), phone = process.argv.includes('--phone')
+const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m266-2026-11-28'), phone = false /* M305 desktop only: the --phone leg is retired */
 mkdirSync(out, { recursive: true })
 const A = JSON.parse(readFileSync('docs/looks/m266-2026-11-28/alex-twins-values.json', 'utf8'))
 const HOLD = Object.keys(A).filter(k => !['gun', 'FIRE_INTERVAL', 'BUILD', 'TWINS_PLACE', 'STATS'].includes(k))
@@ -20,7 +20,7 @@ const say = (ok: boolean, m: string) => { if (!ok) bad++; console.log(ok ? 'ok  
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 try {
   const p = await (await br.createBrowserContext()).newPage()
-  await p.setViewport(phone ? { width: 390, height: 844, isMobile: true, hasTouch: true } : { width: 1280, height: 760 })
+  await p.setViewport(phone ? { width: 390, height: 844 } : { width: 1280, height: 760 })
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   const KEY = process.env.OWNER_KEY; if (!KEY) throw new Error('OWNER_KEY not set')

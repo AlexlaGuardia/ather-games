@@ -86,7 +86,7 @@ try {
     ok(b.fits, `2. ${tag}: the Build group fits the screen`) }
   await o.evaluate(() => document.querySelector('[data-testid="place-group-Build"]')?.scrollIntoView({ block: 'start' })); await sleep(300)
   await checkPal('desktop'); await o.screenshot({ path: `${out}/fly-palette-build.png` }).catch(() => {})
-  await o.setViewport({ width: 390, height: 844 }); await sleep(800)
+  await o.setViewport({ width: 1280, height: 800 }); await sleep(800)
   await o.evaluate(() => document.querySelector('[data-testid="place-group-Build"]')?.scrollIntoView({ block: 'start' })); await sleep(300)
   await checkPal('390'); await o.screenshot({ path: `${out}/fly-palette-build-390.png` }).catch(() => {})
   await o.setViewport({ width: 1280, height: 900 }); await sleep(1200)
@@ -177,7 +177,7 @@ try {
     const s1 = await store(o); ok(s1.draft.props?.length === want.length && !s1.live.props && s1.state === 'unpublished changes', `7. autosave wrote the draft (${s1.draft.props?.length}), live has none`)
     const game = async () => {
       const g = await (await br.createBrowserContext()).newPage(); g.on('pageerror', e => errs.push('game: ' + String(e).slice(0, 200)))
-      await g.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true }); await g.evaluateOnNewDocument('window.__name = (f) => f')
+      await g.setViewport({ width: 1280, height: 800 }); await g.evaluateOnNewDocument('window.__name = (f) => f')
       await g.evaluateOnNewDocument(() => { const w = window as W; w.__dc = 0; w.__tri = 0; w.__dcMax = { n: 0, tri: 0 }   // draw calls per frame
         for (const f of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) { const P = WebGL2RenderingContext.prototype as any, q = P[f]; P[f] = function (...a: any[]) { w.__dc++; w.__tri += (f.startsWith('drawElements') ? a[1] : a[2]) / 3 * (f.endsWith('Instanced') ? a[a.length - 1] : 1); return q.apply(this, a) } }
         const tick = () => { if (w.__dc > w.__dcMax.n) w.__dcMax = { n: w.__dc, tri: Math.round(w.__tri) }; w.__dc = 0; w.__tri = 0; requestAnimationFrame(tick) }; requestAnimationFrame(tick) })
@@ -185,7 +185,7 @@ try {
       await g.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
       await g.waitForFunction(() => typeof (window as W).__ather?.travel === 'function', { timeout: 240000 })
       for (let i = 0; i < 40 && !(await g.evaluate(() => (window as W).__ather?.zone?.() === 'glade')); i++) { await g.evaluate(() => (window as W).__ather.travel({ kind: 'glade' })); await sleep(4000) }
-      await sleep(8000); await g.touchscreen.tap(195, 500); await sleep(1000); return g
+      await sleep(8000); await g.mouse.click(195, 500); await sleep(1000); return g
     }
     const drawnIn = (g: Page) => g.evaluate(() => (window as W).__scenery?.() ?? { items: [], meshes: 0, drawn: 0 }) as Promise<any>
     const look = async (g: Page, x: number, z: number, yaw: number) => { await g.evaluate((a: number, b: number, c: number) => (window as W).__ather.tp(a, b, c), x, z, yaw); await sleep(5000); await g.evaluate(() => { (window as W).__dcMax = { n: 0, tri: 0 } }); await sleep(4000); return g.evaluate(() => (window as W).__dcMax) as Promise<{ n: number; tri: number }> }

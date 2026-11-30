@@ -29,7 +29,7 @@ type F = { stopped: boolean; keeper: V; members: { id: string; kind: string }[];
 type S = { on: boolean; idle: boolean; hollowHeld: boolean; framed: number; plan: Record<string, { kind: string }>; slots: Record<string, { roam?: { phase: string } }>; lying: Record<string, number> }
 const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio'] })
 try {
-  const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true })
+  const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
   const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.goto(`${url}/api/owner`, { waitUntil: 'load', timeout: 60000 })
@@ -50,7 +50,7 @@ try {
   const read = () => p.evaluate(() => JSON.parse(JSON.stringify({ f: (window as any).__formation ?? null, s: (window as any).__skits ?? null }))) as Promise<{ f: F | null; s: S | null }>
   await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(5000); await hideCard()
-  await p.touchscreen.tap(195, 644); await sleep(600)
+  await p.mouse.click(195, 644); await sleep(600)
   await p.evaluate(() => (window as any).__ather?.tp?.(-139, 94, Math.PI))
   // displacement is measured from the slots as they stood BEFORE idle (the live slots turn with the idle camera's yaw)
   let base: Record<string, V> = {}

@@ -9,7 +9,7 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const rows = JSON.parse(readFileSync('src/app/shimmer/open/shared/sounds.json', 'utf-8')) as { area: string; status: string }[]
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] })
 try {
-  const p = await browser.newPage(); await p.setViewport({ width: 390, height: 844 })
+  const p = await browser.newPage(); await p.setViewport({ width: 1280, height: 800 })
   const errs: string[] = []; p.on('pageerror', e => errs.push(String(e)))
   await p.goto(`${URL0}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'networkidle2', timeout: 30_000 })
   await p.goto(`${URL0}/shimmer/dev/sounds`, { waitUntil: 'networkidle2', timeout: 30_000 }); await sleep(1000)

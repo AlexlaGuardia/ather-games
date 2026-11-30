@@ -18,7 +18,7 @@ import { GREG_MAP_NARRATION } from '../src/app/shimmer/open/ather/greg-map-cutsc
 import { dismissStartCard } from './lib/start-card.mts'
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), DESK = process.argv.includes('--desk'), out = flag('--out', '/tmp/m251-cutscene')
+const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), DESK = true /* M305 desktop only (was process.argv.includes('--desk')) */, out = flag('--out', '/tmp/m251-cutscene')
 mkdirSync(out, { recursive: true })
 const N = (k: number) => GLADE_LINES[GREG_MAP_NARRATION[k].key].text
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)), L = (id: string) => GLADE_LINES[id].text
@@ -31,7 +31,7 @@ const tag = DESK ? 'desk' : '390'
 try {
   const p: Page = await (await br.createBrowserContext()).newPage()
   const VW = DESK ? 1280 : 390
-  await p.setViewport(DESK ? { width: 1280, height: 800 } : { width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
+  await p.setViewport(DESK ? { width: 1280, height: 800 } : { width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   p.on('console', m => { if (m.type() === 'error') errs.push(`console: ${m.text().slice(0, 200)}`) })
   await p.evaluateOnNewDocument('window.__name = (f) => f')

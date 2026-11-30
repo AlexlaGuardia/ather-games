@@ -20,7 +20,7 @@ import { ANSWERS } from '../src/app/shimmer/open/ather/greg-talk'
 import { dismissStartCard } from './lib/start-card.mts'
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), DESK = process.argv.includes('--desk'), out = flag('--out', '/tmp/m236')
+const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), DESK = true /* M305 desktop only (was process.argv.includes('--desk')) */, out = flag('--out', '/tmp/m236')
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)), L = (id: string) => GLADE_LINES[id].text
 let fails = 0
@@ -31,7 +31,7 @@ const errs: string[] = []
 const tag = DESK ? 'desk' : '390'
 try {
   const p: Page = await (await br.createBrowserContext()).newPage()
-  await p.setViewport(DESK ? { width: 1280, height: 800 } : { width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
+  await p.setViewport(DESK ? { width: 1280, height: 800 } : { width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   const A = (fn: string, ...args: unknown[]) => p.evaluate((f: string, a: unknown[]) => (window as any).__ather?.[f]?.(...a), fn, args)

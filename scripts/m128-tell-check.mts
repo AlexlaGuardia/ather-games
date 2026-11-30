@@ -30,7 +30,7 @@ const L = (k: keyof typeof MOREL_INFECT, s: Settlement) => fill(MOREL_INFECT[k],
 const WATCH = [A, B].flatMap(s => Object.keys(MOREL_INFECT).map(k => L(k as 'start', s))).concat(INFECT_CLUE.flatMap(c => c.obj ? [c.obj] : []))
 const errs: string[] = []
 async function open(owner: boolean, seed: { save?: unknown; waymark?: unknown; fog?: string }) {
-  const p: Page = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 })
+  const p: Page = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(`${owner ? 'owner' : 'player'}: ${String(e).slice(0, 200)}`))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   if (owner) await p.goto(`${url}/owner?key=${encodeURIComponent(KEY!)}`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {})

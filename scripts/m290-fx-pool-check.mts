@@ -24,7 +24,7 @@ try {
   if (!KEY) throw new Error('needs OWNER_KEY')
   const ctx = await br.createBrowserContext(), p = await ctx.newPage()
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
-  await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true })
+  await p.setViewport({ width: 1280, height: 800 })
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
   await p.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 120000 })

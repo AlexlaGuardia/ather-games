@@ -41,7 +41,7 @@ const go = async (path: string, vp = { width: 1280, height: 800 }) => {
 
 try {
   // ── 1. the landing ──
-  for (const vp of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+  for (const vp of [{ width: 1280, height: 800 }, { width: 1280, height: 800 }]) {
     const r = await go('/shimmer/dev', vp)
     ok(r?.status() === 200, `${vp.width}: /shimmer/dev answers 200 (got ${r?.status()})`)
     await p.waitForSelector('[data-creative-pill]', { timeout: 60000 }).catch(() => null)

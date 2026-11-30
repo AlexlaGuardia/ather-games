@@ -14,7 +14,7 @@ import { BLOOM_MS } from '../src/app/shimmer/open/ather/spirit-seeds'
 import { aimAt } from './lib/aim.mts'
 import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const phone = process.argv.includes('--phone')
+const phone = false /* M305 desktop only: the --phone leg is retired */
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m244-rule-2026-11-28') + (phone ? '/390' : '/desk')
 mkdirSync(out, { recursive: true })
 const KEY = process.env.OWNER_KEY || (existsSync('.env') ? /OWNER_KEY=(.+)/.exec(readFileSync('.env', 'utf8'))?.[1]?.trim() : undefined)

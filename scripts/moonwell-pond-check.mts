@@ -19,14 +19,14 @@ const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: pro
 const errs: string[] = []
 try {
   const p = await (await br.createBrowserContext()).newPage(); p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
-  await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true })
+  await p.setViewport({ width: 1280, height: 800 })
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
   await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => typeof (window as any).__ather?.travel === 'function', { timeout: 240000 })
   for (let i = 0; i < 40 && !(await p.evaluate(() => (window as any).__ather?.zone?.() === 'glade')); i++) { await p.evaluate(() => (window as any).__ather.travel({ kind: 'glade' })); await sleep(4000) }
   ok(await p.evaluate(() => (window as any).__ather?.zone?.() === 'glade'), 'A. arrived in the Glade')
-  await sleep(6000); await p.touchscreen.tap(195, 500); await sleep(1000)
+  await sleep(6000); await p.mouse.click(195, 500); await sleep(1000)
   const layer = parseGladeLayer(await (await fetch(`${url}/shimmer/open/glade-edits`, { cache: 'no-store' })).json()), G = gladeLayerGround(layer.edits)
   const live = await p.evaluate((g: [number, number][]) => { const M = (window as any).__moonwell; return g.map(([x, z]) => [M.drawnAt?.(x, z) ?? null, M.walkAt?.(x, z) ?? null]) }, GRID) as [number | null, number | null][]
   let w = 0, at = '', wp = 0; live.forEach(([d, k], n) => { const e = d === null || k === null ? 99 : Math.abs(d - k); if (e > w) { w = e; at = `${GRID[n].map(v => v.toFixed(1))} drawn ${d} walked ${k}` }; wp = Math.max(wp, k === null ? 99 : Math.abs(k - G(...GRID[n]))) })

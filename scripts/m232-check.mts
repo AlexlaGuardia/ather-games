@@ -25,7 +25,7 @@ let nBr = 0
 const poll = async (fn: () => Promise<unknown>, ms = 20000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await sleep(200) } return false }
 async function open(tag: string, w: number, h: number, phone: boolean): Promise<Page> {
   const p = await (await brs[nBr++].createBrowserContext()).newPage()
-  await p.setViewport(phone ? { width: w, height: h, isMobile: true, hasTouch: true, deviceScaleFactor: 1 } : { width: w, height: h, deviceScaleFactor: 0.5 })
+  await p.setViewport(phone ? { width: w, height: h, deviceScaleFactor: 1 } : { width: w, height: h, deviceScaleFactor: 0.5 })
   p.on('pageerror', e => errs.push(`${tag}: ${String(e).slice(0, 180)}`))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument((s: any) => {

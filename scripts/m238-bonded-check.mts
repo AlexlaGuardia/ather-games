@@ -232,7 +232,7 @@ try {
       console.log(`── ${tag} ${phase}`)
       const p = await (await br.createBrowserContext()).newPage()
       if (desk) await p.setViewport({ width: 1280, height: 800 })
-      else await p.setViewport(phase === 'clash' ? { width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : { width: 390, height: 844 })
+      else await p.setViewport(phase === 'clash' ? { width: 1280, height: 800 } : { width: 1280, height: 800 })
       const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
       await p.evaluateOnNewDocument('window.__name = (f) => f')
       try { if (phase === 'talk') await talkPhase(p, desk, out, errs); else await clashPhase(p, out, errs) }

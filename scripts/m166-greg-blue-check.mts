@@ -8,7 +8,7 @@ import puppeteer from 'puppeteer-core'
 import { freshTut, legacyTut, parseTut, type Tut } from '../src/app/shimmer/open/ather/glade-tutorial'
 import { line } from '../src/app/shimmer/open/ather/glade-tutorial-lines'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const out = process.argv[2], url = flag('--url', 'https://ather.games'), phone = process.argv.includes('--phone'), save = flag('--save', 'sent'), tag = (phone ? 'phone' : 'desktop') + (save === 'sent' ? '' : `-${save}`)
+const out = process.argv[2], url = flag('--url', 'https://ather.games'), phone = false /* M305 desktop only: the --phone leg is retired */, save = flag('--save', 'sent'), tag = (phone ? 'phone' : 'desktop') + (save === 'sent' ? '' : `-${save}`)
 const SAVES: Record<string, Tut> = { newborn: freshTut(), finished: legacyTut(), sent: parseTut({ v: 1, live: true, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: [], gifts: ['grimoire'], b2: 'none', baitDay: null })! }
 if (!SAVES[save]) { console.error(`no save '${save}'`); process.exit(2) }
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -19,7 +19,7 @@ const errs: string[] = []
 try {
   const p = await b.newPage(); p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   const glbs: number[] = []; p.on('response', r => { if (r.url().includes('/open/spirits/dewbear-rigged.glb')) glbs.push(r.status()) })
-  if (phone) await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); else await p.setViewport({ width: 1100, height: 760 })
+  if (phone) await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2 }); else await p.setViewport({ width: 1100, height: 760 })
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument((t: string) => { localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('open.tutorial.v1', t) }, JSON.stringify(SAVES[save]))
   await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })

@@ -8,7 +8,7 @@ const origin = process.argv[2] ?? 'https://ather.games'
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const b = await puppeteer.launch({ protocolTimeout: 240000, executablePath: '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const p = await (await b.createBrowserContext()).newPage()
-await p.setViewport({ width: 390, height: 844 })
+await p.setViewport({ width: 1280, height: 800 })
 const errors: string[] = []
 p.on('pageerror', e => errors.push(String(e)))
 await p.evaluateOnNewDocument('window.__name = (f) => f')

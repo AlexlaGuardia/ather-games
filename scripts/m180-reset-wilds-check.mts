@@ -49,7 +49,7 @@ const br: Browser = await puppeteer.launch({ protocolTimeout: 300000, executable
 const errsOf = new Map<Page, string[]>()
 async function phone(): Promise<Page> {
   const ctx = await br.createBrowserContext(), p = await ctx.newPage()
-  await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 1 })
+  await p.setViewport({ width: 1280, height: 800 })
   const host = new URL(URL_).hostname
   await p.setCookie({ name: SESSION_COOKIE, value: jwt, domain: host, path: '/', httpOnly: true, secure: URL_.startsWith('https'), sameSite: 'Lax' })
   const errs: string[] = []; errsOf.set(p, errs); p.on('pageerror', e => errs.push(String(e).slice(0, 160)))

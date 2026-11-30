@@ -57,7 +57,7 @@ for (const [sp, L] of Object.entries(BASE_PREVIEW) as [Species, NonNullable<(typ
 }
 ok(errs.length === 0, `0 page errors (${errs.slice(0, 3).join(' | ')})`)
 // non-owner: a fresh context with no owner cookie does not get the gallery
-const p2 = await (await br.createBrowserContext()).newPage(); await p2.setViewport({ width: 390, height: 844 })
+const p2 = await (await br.createBrowserContext()).newPage(); await p2.setViewport({ width: 1280, height: 800 })
 const res = await p2.goto(`${url}/shimmer/dev?mode=spirits&spirit=8`, { waitUntil: 'domcontentloaded', timeout: 120000 }).catch(() => null); await sleep(3000)
 const has = await p2.evaluate(() => !!document.querySelector('[data-spirit-gallery]')).catch(() => false)
 ok(!has, `non-owner: no gallery at /shimmer/dev (status ${res?.status()}, url ${p2.url().replace(url, '')})`)

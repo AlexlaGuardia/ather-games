@@ -9,7 +9,7 @@ const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`)
 const br = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const errs: string[] = [], bodies: string[] = []
 const p = await (await br.createBrowserContext()).newPage()
-await p.setViewport({ width: 390, height: 844 })
+await p.setViewport({ width: 1280, height: 800 })
 p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
 p.on('response', async r => { try { if (r.url().includes('/_next/static/') && r.url().endsWith('.js')) bodies.push(await r.text()) } catch { /* */ } })
 await p.goto(`${origin}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 240000 })

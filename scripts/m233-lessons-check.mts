@@ -73,7 +73,7 @@ const tacOf = (id: string) => LESSONS.find(l => l.id === id)!.tactic
 async function page(desk: boolean) {
   const p = await (await br.createBrowserContext()).newPage()
   if (desk) await p.setViewport({ width: 1280, height: 800 })
-  else await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 })
+  else await p.setViewport({ width: 1280, height: 800 })
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   return p
 }

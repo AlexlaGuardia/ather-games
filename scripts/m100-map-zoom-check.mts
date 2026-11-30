@@ -22,7 +22,7 @@ async function run(phone: boolean, which: 'ather' | 'continent') {
   const errs: string[] = []; p.on('pageerror', e => errs.push(String(e)))
   // a keeper who has been born (the birth screen covers everything for a fresh browser)
   await p.evaluateOnNewDocument(() => { try { localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('open.chain.v1', JSON.stringify({ v: 1, step: 'dig', past: true, read: true, died: false, pinged: true, nudged: true, hinted: true, flipped: true, page: true, pageRead: true })) /* M181 2a07a64e: a newborn's Athernyx face lists no door until Rune Hold opens (map-doors.ts runeHoldOpen: chain.past), so seed an old-save chain 'past every beat' and the doors are the pins this check pans */ } catch { /* sandboxed */ } })
-  await p.setViewport(phone ? { width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : { width: 1280, height: 900 })
+  await p.setViewport(phone ? { width: 390, height: 844, deviceScaleFactor: 2 } : { width: 1280, height: 900 })
   await p.goto(`${URL}/shimmer/open/${which}`, { waitUntil: 'load', timeout: 240000 })
   const panel = which === 'ather' ? '[data-panel="fold-map"]' : '[data-panel="continent-map"]'
   const BOX = `${panel} [data-panzoom]`

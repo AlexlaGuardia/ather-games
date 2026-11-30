@@ -19,7 +19,7 @@ let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const p = await (await br.createBrowserContext()).newPage()
-await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true })
+await p.setViewport({ width: 1280, height: 800 })
 const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
 await p.evaluateOnNewDocument(() => {
   if (sessionStorage.getItem('m220')) return; sessionStorage.setItem('m220', '1')
@@ -35,8 +35,8 @@ const bankJson = async () => JSON.stringify((await read('open.bank.v1'))?.stacks
 const keepInBag = async () => ((await read('open.inv.v1'))?.slots ?? []).reduce((t: number, s: { id: string; n: number } | null) => t + (s?.id === 'keepstone' ? s.n : 0), 0) as number
 const target = () => p.evaluate(() => (window as any).__melee?.target()?.id ?? null)
 const hits = () => p.evaluate(() => (window as any).__melee?.hits()?.n ?? 0)
-const tap = async (sel: string) => { const b = await p.evaluate(s => { const e = document.querySelector<HTMLElement>(s); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }, sel); if (b) await p.touchscreen.tap(b.x, b.y); return !!b }
-const tapText = async (txt: string) => { const b = await p.evaluate(t => { const e = [...document.querySelectorAll<HTMLElement>('button')].find(x => x.textContent?.trim() === t); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }, txt); if (b) await p.touchscreen.tap(b.x, b.y); return !!b }
+const tap = async (sel: string) => { const b = await p.evaluate(s => { const e = document.querySelector<HTMLElement>(s); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }, sel); if (b) await p.mouse.click(b.x, b.y); return !!b }
+const tapText = async (txt: string) => { const b = await p.evaluate(t => { const e = [...document.querySelectorAll<HTMLElement>('button')].find(x => x.textContent?.trim() === t); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }, txt); if (b) await p.mouse.click(b.x, b.y); return !!b }
 const pollUntil = async (f: () => Promise<boolean>, ms: number) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f().catch(() => false)) return true; await sleep(250) } return false }
 const shot = async (n: string) => { try { await p.screenshot({ path: `${out}/${n}.png` }) } catch { /* slow frame */ } }
 const tp = async (x: number, z: number, yaw: number) => { await p.evaluate((a, b, c) => (window as any).__ather.tp(a, b, c), x, z, yaw); await sleep(2000) }

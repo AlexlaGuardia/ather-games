@@ -67,7 +67,7 @@ async function keeper(name: string): Promise<{ g: Page; load: () => Promise<Page
   const load = async (): Promise<Page> => {
   const was = g; g = await ctx.newPage(); if (was) await was.close().catch(() => {})
   const p = g as Page; p.on('pageerror', e => errs.push(`${name}: ` + String(e).slice(0, 200)))
-  await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true }); await p.evaluateOnNewDocument('window.__name = (f) => f')
+  await p.setViewport({ width: 1280, height: 800 }); await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument(() => {
     if (location.protocol === 'about:') return   // the blank page between two keepers has no storage
     if (!localStorage.getItem('chk')) { localStorage.setItem('chk', '1'); localStorage.setItem('ather:shimmer:birthRune', 'star')
@@ -85,7 +85,7 @@ async function keeper(name: string): Promise<{ g: Page; load: () => Promise<Page
     await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'domcontentloaded', timeout: 90000 })
     await p.waitForFunction(() => typeof (window as W).__ather?.travel === 'function' && !!(window as W).__ather?.gather, { timeout: 240000 })
     for (let i = 0; i < 40 && !(await p.evaluate(() => (window as W).__ather?.zone?.() === 'glade')); i++) { await p.evaluate(() => (window as W).__ather.travel({ kind: 'glade' })); await sleep(4000) }
-    await sleep(8000); await p.touchscreen.tap(195, 500); await sleep(1500)
+    await sleep(8000); await p.mouse.click(195, 500); await sleep(1500)
   return p
   }
   return { g: await load(), load }

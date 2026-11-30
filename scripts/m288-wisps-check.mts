@@ -13,7 +13,7 @@ import { mkdirSync } from 'fs'
 import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), gl = flag('--gl', 'swiftshader')
-const VW = Number(flag('--vw', '390')), out = flag('--out', 'docs/looks/m288-2026-11-29'); mkdirSync(out, { recursive: true })
+const VW = Number(flag('--vw', '1280')), out = flag('--out', 'docs/looks/m288-2026-11-29'); mkdirSync(out, { recursive: true })
 const zones = flag('--zones', 'plot,wilds').split(',')
 const KEY = process.env.OWNER_KEY ?? ''
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -37,7 +37,7 @@ const visit = async (zone: string, hour: number, wisps: string): Promise<Shot | 
   const p = await ctx.newPage()
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   p.on('console', m => { if (m.type() === 'error' && /shader|program|webgl|glsl/i.test(m.text())) errs.push('console: ' + m.text().slice(0, 200)) })
-  await p.setViewport(VW === 390 ? { width: 390, height: 844, isMobile: true, hasTouch: true } : { width: VW, height: Math.round(VW * 9 / 16) })
+  await p.setViewport(VW === 0 ? { width: 1280, height: 800 } : { width: VW, height: Math.round(VW * 9 / 16) })
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
   await p.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 120000 })

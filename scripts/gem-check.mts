@@ -115,7 +115,7 @@ try {
   ok((await P()).length === 0, '8. a reload (quest already active) does not ping again')
   // 9 · phone: touch fire shows the bubble; it sits clear of the HUD and the thumbs
   const ph = await (await br.createBrowserContext()).newPage()
-  await ph.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
+  await ph.setViewport({ width: 1280, height: 800 })
   ph.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await ph.evaluateOnNewDocument('window.__name = (f) => f')
   await ph.evaluateOnNewDocument(() => {
@@ -126,10 +126,10 @@ try {
   await ph.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
   ok(await poll(() => ph.evaluate(() => (window as any).__ather?.zone?.() === 'wilds' && !!document.querySelector('[data-touch="fire"]')), 240000), '9. phone: in the Wilds, touch controls up')
   await sleep(3000)
-  const tapAt = async (sel: string) => { const b = await ph.evaluate((q: string) => { const e = document.querySelector(q); const r = e?.getBoundingClientRect(); return r && r.width ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null }, sel); if (b) await ph.touchscreen.tap(b.x, b.y); return !!b }
+  const tapAt = async (sel: string) => { const b = await ph.evaluate((q: string) => { const e = document.querySelector(q); const r = e?.getBoundingClientRect(); return r && r.width ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null }, sel); if (b) await ph.mouse.click(b.x, b.y); return !!b }
   // the phone's 'Tap to start' (the game is paused under it), then the DRAW pill a thumb would tap
   const start = await ph.evaluate(() => { for (const e of document.querySelectorAll<HTMLElement>('button, div, span')) if ((e.innerText ?? '').trim() === 'Tap to start') { const r = e.getBoundingClientRect(); if (r.width) return { x: r.x + r.width / 2, y: r.y + r.height / 2 } } return null })
-  if (start) { await ph.touchscreen.tap(start.x, start.y); await sleep(1500) }
+  if (start) { await ph.mouse.click(start.x, start.y); await sleep(1500) }
   ok(await tapAt('[data-touch="draw"]'), '9. phone: tapped DRAW')
   await poll(async () => (await ph.evaluate(() => (window as any).__fpGun?.shown?.())) === true, 15000)
   const fb = await ph.evaluate(() => { const r = document.querySelector('[data-touch="fire"]')!.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })

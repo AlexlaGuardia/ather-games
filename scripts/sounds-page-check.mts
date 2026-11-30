@@ -19,7 +19,7 @@ const disk = (): Row[] => JSON.parse(readFileSync(FILE, 'utf-8'))
 
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] })
 try {
-  const p = await browser.newPage(); await p.setViewport({ width: 390, height: 844 })
+  const p = await browser.newPage(); await p.setViewport({ width: 1280, height: 800 })
   await p.goto(`${URL0}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'networkidle2', timeout: 30_000 })
   const load = async () => { await p.goto(`${URL0}/shimmer/dev/sounds`, { waitUntil: 'networkidle2', timeout: 30_000 }); await sleep(800) }
   const where = (id: string) => p.evaluate((i: string) => document.querySelector(`[data-sound="${i}"]`)?.closest('[data-section]')?.getAttribute('data-section') ?? null, id)

@@ -35,7 +35,7 @@ const near = (t: number) => Math.abs(t - Date.now()) < 60 * 24 * H
 const older = (s: string, ms: number) => s.replace(/(?<!\d)\d{13}(?!\d)/g, d => near(+d) ? String(+d - ms) : d).replace(/\b([0-9a-f]{8})-([0-9a-f]{4})-7/g, (m, a, b) => { const t = parseInt(a + b, 16); if (!near(t)) return m; const x = (t - ms).toString(16).padStart(12, '0'); return `${x.slice(0, 8)}-${x.slice(8)}-7` })
 async function page(o: { recorder: boolean; owner: boolean; seed?: Seed; clock: Clock; skip: number }) {
   const ctx = await br.createBrowserContext(), p = await ctx.newPage(), c = { rec: 0, replay: 0 }
-  await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true })
+  await p.setViewport({ width: 1280, height: 800 })
   await p.setUserAgent('Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Mobile Safari/537.36')
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.setRequestInterception(true)
@@ -75,7 +75,7 @@ async function visit(p: Page): Promise<string> {
   return play(p, 25)
 }
 async function play(p: Page, secs: number): Promise<string> {
-  const t0 = Date.now(); while (Date.now() - t0 < secs * 1000) { if (!await alive(p)) return 'HANG in play'; await Promise.race([p.touchscreen.tap(195, 500), sleep(20000)]).catch(() => {}); await sleep(2500) }
+  const t0 = Date.now(); while (Date.now() - t0 < secs * 1000) { if (!await alive(p)) return 'HANG in play'; await Promise.race([p.mouse.click(195, 500), sleep(20000)]).catch(() => {}); await sleep(2500) }
   return await alive(p) ? 'ok' : 'HANG in play'
 }
 async function stack(p: Page, c: CDPSession) { const s: any = await Promise.race([(async () => { const ev = new Promise(r => c.once('Debugger.paused', (e: any) => r(e.callFrames.slice(0, 40).map((f: any) => f.functionName || '?').join(' < ')))); await c.send('Debugger.pause'); return ev })().catch(e => String(e)), sleep(15000).then(() => 'no stack')]); return String(s).slice(0, 900) }

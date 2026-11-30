@@ -22,7 +22,7 @@ import { findRooms } from '../src/app/shimmer/open/ather/plot-walls'
 import { STOREY } from '../src/app/shimmer/open/ather/plot-floors'
 import { aimAt } from './lib/aim.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), PHONE = process.argv.includes('--phone')
+const url = flag('--url', 'https://ather.games'), PHONE = false /* M305 desktop only: the --phone leg is retired */
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
@@ -60,7 +60,7 @@ const ev = (p: Page, obj: string, f: string) => p.evaluate((o: string, k: string
 const store = (p: Page) => p.evaluate(() => JSON.parse(localStorage.getItem('open.works.v1') ?? 'null'))
 async function open(tag: string, party: string | null, works: object, phone = false): Promise<Page> {
   const p = await (await br.createBrowserContext()).newPage()
-  await p.setViewport(phone ? { width: 390, height: 844, isMobile: true, hasTouch: true } : { width: 900, height: 560 })
+  await p.setViewport(phone ? { width: 390, height: 844 } : { width: 900, height: 560 })
   p.on('pageerror', e => errs.push(`${tag}: ${String(e).slice(0, 180)}`))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument((c: string | null, w: string) => {

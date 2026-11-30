@@ -25,7 +25,7 @@ const say = (ok: boolean, m: string) => { if (!ok) bad++; console.log(ok ? 'ok  
 const TUT = { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null }
 
 const p: Page = await (await br.createBrowserContext()).newPage()
-if (view === 'desk') await p.setViewport({ width: 1280, height: 760 }); else await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true })
+if (view === 'desk') await p.setViewport({ width: 1280, height: 760 }); else await p.setViewport({ width: 1280, height: 800 })
 p.on('pageerror', e => errs.push(`${view}: ` + String(e).slice(0, 200))); p.on('console', m => { if (m.type() === 'error' && /shader|WebGLProgram/i.test(m.text())) errs.push(`${view} shader: ` + m.text().slice(0, 300)) }); await p.evaluateOnNewDocument('window.__name = (f) => f')
 await p.evaluateOnNewDocument((s: any) => {
   const f = window.fetch.bind(window); window.fetch = (u, i) => ((i?.method ?? 'GET').toUpperCase() !== 'GET') ? Promise.resolve(new Response('{}', { status: 200 })) : f(u, i); navigator.sendBeacon = () => true

@@ -32,7 +32,7 @@ import { CHORD_FULL_LINE } from '../src/app/shimmer/open/shared/chord'
 import { wipeKeeperSaves } from './lib/keeper-save.mts'
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m208s2'), PHONE = process.argv.includes('--phone')
+const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m208s2'), PHONE = false /* M305 desktop only: the --phone leg is retired */
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const errs: string[] = [], fails: string[] = []
@@ -75,7 +75,7 @@ const load = async (p: Page, q = '') => {
 }
 const open = async (who: { id: string; name: string } | null, label: string): Promise<Page> => {
   const p = await (await br.createBrowserContext()).newPage()
-  await p.setViewport(PHONE ? { width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 1 } : { width: 1280, height: 800 })
+  await p.setViewport(PHONE ? { width: 390, height: 844, deviceScaleFactor: 1 } : { width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(`${label}: ${String(e).slice(0, 180)}`))
   p.on('console', m => { if (process.env.M208_DEBUG) console.log(`    [${label}] ${m.text().slice(0, 160)}`) })
   await p.evaluateOnNewDocument('window.__name = (f) => f')

@@ -29,7 +29,7 @@ type M = { vw: number; vh: number; ov: { sh: number; ch: number } | null; st: R;
 try {
   for (const [vp, w, h] of [['desk', 1280, 800], ['390', 390, 844]] as const) {
     const phone = vp === '390'
-    const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: w, height: h, ...(phone ? { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : {}) })
+    const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: w, height: h, ...(phone ? { deviceScaleFactor: 2 } : {}) })
     p.on('pageerror', e => errs.push(`${vp}: ${String(e).slice(0, 200)}`))
     await p.evaluateOnNewDocument('window.__name = (f) => f')
     await p.evaluateOnNewDocument(() => {

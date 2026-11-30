@@ -20,7 +20,7 @@ await p.evaluateOnNewDocument(() => { try {
   localStorage.setItem('ather:shimmer:birthRune', 'star')
   if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.removeItem('open.inv.v1'); localStorage.removeItem('open.loadout.v1'); localStorage.setItem('open.errand.v1', JSON.stringify({ given: true })) }
 } catch { /* a sandboxed frame */ } })
-await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 1 })
+await p.setViewport({ width: 1280, height: 800 })
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(c ? '  ok  ' : '  FAIL', m); if (!c) fails++ }
 const poll = async (fn: () => Promise<boolean>, ms = 30000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await wait(500) } return false }
@@ -37,7 +37,7 @@ const errand = () => p.evaluate(() => { const j = (window as any).__journal?.();
 
 await p.goto(`${URL}/shimmer/open/ather`, { waitUntil: 'load', timeout: 240000 })
 await p.waitForFunction(() => typeof (window as any).__ather?.tp === 'function', { timeout: 240000 }); await wait(2000)
-await p.touchscreen.tap(195, 420); await wait(800)   // the phone's 'tap to start' card
+await p.mouse.click(195, 420); await wait(800)   // the phone's 'tap to start' card
 // ── the plot: the line points at the gate ─────────────────────────────────────────────────────────────────────────────
 if ((await p.evaluate(() => (window as any).__ather.zone())) === 'plot') {
   const e = await errand()

@@ -37,7 +37,7 @@ const poll = async (f: () => Promise<unknown>, ms = 60000) => { for (let t = 0; 
 const T0 = Date.now(), late = () => Date.now() - T0 > 460000
 async function open(seed?: Record<string, unknown>, born = false, owner = false) {
   const p: Page = await (await br.createBrowserContext()).newPage()
-  await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 })
+  await p.setViewport({ width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   p.on('console', m => { if (m.type() === 'error') cerrs.push(`${m.text().slice(0, 120)} @ ${m.location()?.url ?? '?'}`) })
   p.on('response', r => { if (!r.url().includes('/house-blueprints')) return; bpSeen++; if (r.status() >= 400) bpBad.push(`${r.status()} ${r.url().replace(/^.*house-blueprints/, '')}`) })

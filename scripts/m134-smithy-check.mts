@@ -28,7 +28,7 @@ const res: Record<string, unknown> = { url, sw1: sw1?.id, sw2: sw2?.id }
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const ctx = await br.createBrowserContext()   // a fresh context: no real keeper's save
-const p = await ctx.newPage(); await p.setViewport({ width: 390, height: 844 })
+const p = await ctx.newPage(); await p.setViewport({ width: 1280, height: 800 })
 const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
 await p.evaluateOnNewDocument((rooms: Room[]) => {
   if (localStorage.getItem('m134-seeded')) return; localStorage.setItem('m134-seeded', '1')

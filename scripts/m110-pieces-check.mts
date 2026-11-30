@@ -37,7 +37,7 @@ const SP = { 'vx-check': 'fox', 'mx-check': 'axolotl' } as const
 const ID_OF = { fox: 'vx-check', axolotl: 'mx-check' } as const
 
 async function phase(tag: string, pieces: Piece[], want: { sp: 'fox' | 'axolotl'; piece: Piece }[], maxS: number, assign: Record<string, string[]>) {
-  const p: Page = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 390, height: 844 })
+  const p: Page = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(`${tag}: ${String(e).slice(0, 200)}`))
   await p.goto(`${new URL(url).origin}/owner?key=${encodeURIComponent(KEY!)}`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {})
   await p.goto(`${new URL(url).origin}/api/owner`, { waitUntil: 'load', timeout: 60000 })

@@ -25,7 +25,7 @@ const loadout = (p: Page) => p.evaluate(() => JSON.parse(localStorage.getItem('o
 async function leg(phone: boolean) {
   const L = phone ? 'phone' : 'desk'
   const p: Page = await (await br.createBrowserContext()).newPage()
-  await p.setViewport(phone ? { width: 390, height: 844, isMobile: true, hasTouch: true } : { width: 1280, height: 760 })
+  await p.setViewport(phone ? { width: 390, height: 844 } : { width: 1280, height: 760 })
   p.on('pageerror', e => errs.push(`${L}: ${String(e).slice(0, 200)}`)); await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument((s: any) => {
     const f = window.fetch.bind(window); window.fetch = (u, i) => ((i?.method ?? 'GET').toUpperCase() !== 'GET') ? Promise.resolve(new Response('{}', { status: 200 })) : f(u, i); navigator.sendBeacon = () => true

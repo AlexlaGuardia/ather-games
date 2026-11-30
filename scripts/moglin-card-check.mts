@@ -26,8 +26,8 @@ const tx = Math.floor((st.x + 500) / 1000), tz = Math.floor((st.z + 500) / 1000)
 const tiles = JSON.parse(readFileSync('public/open/wilds/tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number }[] }
 const tile = tiles.tiles.find(t => t.tx === tx && t.ty === tz)!
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
-const phone = process.argv.includes('--phone')   // set BEFORE the init script: an isMobile switch reloads about:blank, where localStorage throws
-const p = await br.newPage(); await p.setViewport(phone ? { width: 390, height: 844, isMobile: true, hasTouch: true } : { width: 800, height: 500 })
+const phone = false /* M305 desktop only: the --phone leg is retired */   // set BEFORE the init script: an isMobile switch reloads about:blank, where localStorage throws
+const p = await br.newPage(); await p.setViewport(phone ? { width: 390, height: 844 } : { width: 800, height: 500 })
 const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
 await p.evaluateOnNewDocument(() => { localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.removeItem('open.village.v1'); localStorage.removeItem('open.trust.v1') })
 const shots = flag('--shots', '')

@@ -97,7 +97,7 @@ const load = async (p: Page) => {
 }
 const open = async (who: { id: string; name: string }, asOwner = false): Promise<Page> => {
   const p = await (await br.createBrowserContext()).newPage()
-  await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 1 })
+  await p.setViewport({ width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(`${who.name}: ${String(e).slice(0, 180)}`))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   if (asOwner) await p.goto(`${url}/owner?key=${encodeURIComponent(OWNER_KEY!)}`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {})

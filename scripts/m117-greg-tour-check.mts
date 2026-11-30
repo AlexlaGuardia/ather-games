@@ -25,7 +25,7 @@ const p = await br.newPage()
 const errs: string[] = []; p.on('pageerror', e => errs.push(String(e)))
 await p.evaluateOnNewDocument(() => { try { localStorage.setItem('ather:shimmer:birthRune', 'star'); if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.removeItem('open.inv.v1'); localStorage.removeItem('open.loadout.v1'); localStorage.removeItem('open.errand.v1') } localStorage.setItem('open.tutorial.v1', JSON.stringify({ v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null }))   // M68 s2: this check is the errand, not Greg's tutorial talk (glade-tutorial-check walks that)
  } catch { /* a sandboxed frame: no storage */ } })
-await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 1 })
+await p.setViewport({ width: 1280, height: 800 })
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(c ? '  ok  ' : '  FAIL', m); if (!c) fails++ }
 const poll = async (fn: () => Promise<boolean>, ms = 30000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await wait(500) } return false }
@@ -42,7 +42,7 @@ await p.waitForFunction(() => typeof (window as any).__ather?.tp === 'function',
 for (let i = 0; i < 40 && (await p.evaluate(() => (window as any).__ather.zone())) !== 'glade'; i++) { await p.evaluate(() => (window as any).__ather.travel({ kind: 'glade' })); await wait(4000) }
 ok(await poll(async () => !!(await greg()), 120000), 'Greg is drawn at the Glade')
 await wait(8000)
-await p.touchscreen.tap(195, 420); await wait(800)   // the phone's 'tap to start' card (a real newborn taps it at birth)
+await p.mouse.click(195, 420); await wait(800)   // the phone's 'tap to start' card (a real newborn taps it at birth)
 const S = gregSpot(), stops = tourStops()
 // follow like a player: ~3.5 m behind Greg, on the far side from what he is walking to / showing
 const nearGreg = async () => { const g = await greg(); if (!g) return

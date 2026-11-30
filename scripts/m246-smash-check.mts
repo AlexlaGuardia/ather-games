@@ -22,7 +22,7 @@ const { upsertGoogleAccount, claimUsername, accountsDb } = await import('../src/
 const { mintSession } = await import('../src/lib/accounts/session')
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), PHONE = process.argv.includes('--phone'), PART = flag('--part', 'all'), X = Number(flag('--x', '2'))
+const url = flag('--url', 'https://ather.games'), PHONE = false /* M305 desktop only: the --phone leg is retired */, PART = flag('--part', 'all'), X = Number(flag('--x', '2'))
 /** --shots: a slow shot pass (?bellx=0.3: every beat several seconds, past the WebGL screenshot's lag) */
 /** the world page also draws the whole world behind the show (a few frames a second on swiftshader): its show runs slower so a frame lands in every beat */
 const SHOTS = process.argv.includes('--shots'), BX = SHOTS ? '&bellx=0.3' : ''
@@ -31,7 +31,7 @@ mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const errs: string[] = [], fails: string[] = []
 const ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails.push(m) }
-const VIEW = PHONE ? { width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : { width: 1440, height: 900 }
+const VIEW = PHONE ? { width: 390, height: 844, deviceScaleFactor: 2 } : { width: 1440, height: 900 }
 const tag = PHONE ? '390' : 'desk'
 
 const keeper = (n: string) => {

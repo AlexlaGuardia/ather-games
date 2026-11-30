@@ -91,7 +91,7 @@ try {
   const piece = { id: 'pm272', k: 'decor:mirebough', x: AT.x, z: AT.z, q: 0, s: 1 }
   const layer = { ...real, props: [...(Array.isArray(real.props) ? real.props : []), piece] }
   const g = await (await br.createBrowserContext()).newPage(); g.on('pageerror', e => errs.push('game: ' + String(e).slice(0, 200)))
-  await g.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true }); await g.evaluateOnNewDocument('window.__name = (f) => f')
+  await g.setViewport({ width: 1280, height: 800 }); await g.evaluateOnNewDocument('window.__name = (f) => f')
   await g.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
   await g.setRequestInterception(true)
   g.on('request', r => { if (r.url().includes('/shimmer/open/glade-edits')) r.respond({ status: 200, contentType: 'application/json', body: JSON.stringify(layer) }); else r.continue() })

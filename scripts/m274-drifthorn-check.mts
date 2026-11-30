@@ -19,9 +19,9 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
 const TUT = { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null, m70: 'none', m70node: null, m70side: 'none', folded: true }
 const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
-const DESK = process.argv.includes('--desk')   // the gallery is desktop-first: --desk runs its case at 1440x900 (the preview cases stay 390)
+const DESK = true /* M305 desktop only (was process.argv.includes('--desk')) */   // the gallery is desktop-first: --desk runs its case at 1440x900 (the preview cases stay 390)
 async function page(owner: boolean, desk = false) {
-  const ctx = await br.createBrowserContext(), p = await ctx.newPage(); await p.setViewport(desk ? { width: 1440, height: 900 } : { width: 390, height: 844, isMobile: true, hasTouch: true })
+  const ctx = await br.createBrowserContext(), p = await ctx.newPage(); await p.setViewport(desk ? { width: 1440, height: 900 } : { width: 1280, height: 800 })
   const errs: string[] = [], glb: string[] = []
   p.on('pageerror', e => errs.push(String(e).slice(0, 200))); p.on('request', r => { if (/manamals\/.*\.glb/.test(r.url())) glb.push(r.url()) })
   await p.evaluateOnNewDocument('window.__name = (f) => f')

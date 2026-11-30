@@ -145,7 +145,7 @@ const fs1 = (await read('open.farm.v1'))?.farm?.beds
 res.farmer = { before, bed1: fs1?.[1], others: fs1?.filter((b: any, i: number) => i !== 1 && i !== 0 && b?.watered).length, water: await attr('[data-water]', 'data-water'), ready: await attr('[data-bed="1"]', 'data-phase') === '3' }
 // (watered, Dewdrop's 10 min becomes 7.5, so at 9 min the bed is READY: the farmer's watering is what ripened it)
 await shot('wt-5-farmer')
-await p.setViewport({ width: 390, height: 800 }); await sleep(800); await shot('wt-4-phone')
+await p.setViewport({ width: 1280, height: 800 }); await sleep(800); await shot('wt-4-phone')
 res.phoneOverflow = await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)
 res.errs = errs
 console.log(JSON.stringify(res))

@@ -55,7 +55,7 @@ ok(spots.length === ROOMS_PER_KIND - have0, `setup: ${spots.length} clear Rinnsh
 const table = tableAt(works) ?? TABLE
 
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
-const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 390, height: 844 })
+const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
 const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
 await p.evaluateOnNewDocument('window.__name = (f) => f')
 await p.evaluateOnNewDocument((w: string, l: string) => {

@@ -11,7 +11,7 @@ import puppeteer, { type Page } from 'puppeteer-core'
 import { CHORDSTONE, GATE, GATE_FACE } from '../src/app/shimmer/open/ather/plot'
 import { chordColour } from '../src/app/shimmer/open/shared/chord'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp'), PHONE = process.argv.includes('--phone')
+const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp'), PHONE = false /* M305 desktop only: the --phone leg is retired */
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 await import('node:fs').then(fs => fs.mkdirSync(out, { recursive: true }))
 const errs: string[] = [], fails: string[] = []
@@ -26,7 +26,7 @@ const hideCard = (p: Page) => p.evaluate(() => { const hits = [...document.query
 const shot = async (p: Page, n: string) => { await hideCard(p); try { await p.screenshot({ path: `${out}/${tag}-${n}.png` }) } catch { /* slow frame */ } }
 const open = async (who: string): Promise<Page> => {
   const p = await (await br.createBrowserContext()).newPage()
-  await p.setViewport(PHONE ? { width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 1 } : { width: 1280, height: 800 })
+  await p.setViewport(PHONE ? { width: 390, height: 844, deviceScaleFactor: 1 } : { width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(`${who}: ${String(e).slice(0, 180)}`))
   await p.evaluateOnNewDocument('window.__name = (f) => f')   // tsx names inner arrows with __name
   await p.evaluateOnNewDocument((tut: unknown) => {

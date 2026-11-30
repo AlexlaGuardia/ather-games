@@ -9,7 +9,7 @@
 //   npx tsx scripts/quest-guide-check.mts [--base http://localhost:3204] [--shot path.png --phone]
 import puppeteer, { type Page } from 'puppeteer-core'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const base = flag('--base', 'https://ather.games'), shot = flag('--shot', ''), phone = process.argv.includes('--phone')
+const base = flag('--base', 'https://ather.games'), shot = flag('--shot', ''), phone = false /* M305 desktop only: the --phone leg is retired */
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
@@ -18,7 +18,7 @@ const errs: string[] = []
 const poll = async (f: () => Promise<boolean>, ms = 60000) => { for (let t = 0; t < ms; t += 500) { if (await f().catch(() => false)) return true; await sleep(500) } return false }
 async function open(q: string) {
   const p = await (await br.createBrowserContext()).newPage()
-  await p.setViewport(phone ? { width: 390, height: 844, isMobile: true, hasTouch: true } : { width: 1100, height: 700 })
+  await p.setViewport(phone ? { width: 390, height: 844 } : { width: 1100, height: 700 })
   p.on('pageerror', e => errs.push(String(e).slice(0, 200))); await p.evaluateOnNewDocument('window.__name = (f) => f')
   // a BORN keeper: without a birth the errand stage is 'none' and there is no quest to point at (the first run of this
   // check, 11-21, failed A-C on prod and devwin alike for exactly that reason)

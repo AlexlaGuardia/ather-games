@@ -23,7 +23,7 @@ async function open(vp: string, w: number, h: number, pad: boolean) {
   const phone = vp === 'phone'
   const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ARGS })
   const p: Page = await (await br.createBrowserContext()).newPage()
-  await p.setViewport(phone ? { width: w, height: h, isMobile: true, hasTouch: true, deviceScaleFactor: 1 } : { width: w, height: h })
+  await p.setViewport(phone ? { width: w, height: h, deviceScaleFactor: 1 } : { width: w, height: h })
   const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument((s: any) => {

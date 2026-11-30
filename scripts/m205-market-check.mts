@@ -34,7 +34,7 @@ const pubText = async () => { const r = await fetch(`${url}/shimmer/open/nyx-edi
 
 async function freshKeeper(touch: boolean) {
   const ctx = await br.createBrowserContext(), kp = await ctx.newPage()
-  await kp.setViewport(touch ? { width: 390, height: 844, isMobile: true, hasTouch: true } : { width: 1280, height: 800 })
+  await kp.setViewport(touch ? { width: 1280, height: 800 } : { width: 1280, height: 800 })
   kp.on('pageerror', e => errs.push(`${touch ? 390 : 1280}: ` + String(e).slice(0, 200)))
   await kp.evaluateOnNewDocument('window.__name = (f) => f')
   await kp.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))

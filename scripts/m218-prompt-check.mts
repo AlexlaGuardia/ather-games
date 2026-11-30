@@ -10,7 +10,7 @@ import { mkdirSync } from 'fs'
 import { TABLE, STARTER_CHEST } from '../src/app/shimmer/open/ather/rooms'
 import { GATE } from '../src/app/shimmer/open/ather/plot'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), tag = flag('--tag', 'after'), phone = process.argv.includes('--phone')
+const url = flag('--url', 'https://ather.games'), tag = flag('--tag', 'after'), phone = false /* M305 desktop only: the --phone leg is retired */
 const SHARE = 0.3, EYE = 1.6
 const dir = 'docs/looks/m218-2026-11-27'; mkdirSync(dir, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -22,7 +22,7 @@ const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: pro
 try {
   const p = await (await br.createBrowserContext()).newPage()
   const VW = phone ? 390 : 1440, VH = phone ? 844 : 900
-  await p.setViewport(phone ? { width: VW, height: VH, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : { width: VW, height: VH })
+  await p.setViewport(phone ? { width: VW, height: VH, deviceScaleFactor: 2 } : { width: VW, height: VH })
   p.on('pageerror', e => pageErrs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument(() => { localStorage.setItem('ather:shimmer:birthRune', 'star') })
   await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })

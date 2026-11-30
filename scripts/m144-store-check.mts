@@ -44,7 +44,7 @@ const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: pro
 const BAIT = itemDef('bait').stack
 async function run() {
   const N = 'phone'
-  const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: W, height: H, isMobile: true, hasTouch: true })
+  const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: W, height: H })
   const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   // a FRESH test keeper (new browser context): a BUILT column + a BUILT wall metre, and a FULL bag (no room for any refund)
@@ -62,13 +62,13 @@ async function run() {
   const planks = () => p.evaluate(() => (JSON.parse(localStorage.getItem('open.inv.v1') ?? '{"slots":[]}').slots as any[]).filter(s => s?.id === 'goldwood_plank').reduce((a, s) => a + s.n, 0))
   const hideCard = () => p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => /Click to play|Tap to play|Tap to start/.test(d.textContent ?? '')); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' })
   const shot = async (n: string) => { await hideCard(); try { await p.screenshot({ path: `${out}/${n}.png` }) } catch { /* slow frame */ } }
-  const tapEl = async (sel: string) => { const b = await p.evaluate(s => { const e = document.querySelector<HTMLElement>(s); if (!e) return null; e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }, sel); if (!b) return false; await p.touchscreen.tap(b.x, b.y); return true }
+  const tapEl = async (sel: string) => { const b = await p.evaluate(s => { const e = document.querySelector<HTMLElement>(s); if (!e) return null; e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }, sel); if (!b) return false; await p.mouse.click(b.x, b.y); return true }
   const poll = async (fn: () => Promise<boolean>, ms = 10000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await sleep(250) } return false }
   const view = () => p.evaluate(() => (window as any).__build.view())
   const settled = () => poll(async () => { const a = await view(); await sleep(500); const b = await view(); return Math.hypot(a.x - b.x, a.z - b.z) < 0.02 && Math.abs(a.yaw) < 0.01 && Math.abs(a.h - b.h) < 0.05 }, 60000)
   const unblock = (x: number, y: number) => p.evaluate((px: number, py: number) => { for (const e of document.elementsFromPoint(px, py)) { if (e.tagName === 'CANVAS') break; (e as HTMLElement).style.pointerEvents = 'none'; (e as HTMLElement).dataset.pe = '1' } }, x, y)
   const reblock = () => p.evaluate(() => document.querySelectorAll<HTMLElement>('[data-pe]').forEach(e => { e.style.pointerEvents = ''; delete e.dataset.pe }))
-  const tapAt = async (wx: number, wz: number) => { await settled(); const s = screenOf(await view(), wx, wz); await unblock(s.x, s.y); await p.touchscreen.tap(s.x, s.y); await sleep(900); await reblock() }
+  const tapAt = async (wx: number, wz: number) => { await settled(); const s = screenOf(await view(), wx, wz); await unblock(s.x, s.y); await p.mouse.click(s.x, s.y); await sleep(900); await reblock() }
   const line = async (x0: number, z0: number, x1: number, z1: number) => {
     await settled(); const v = await view(), a = screenOf(v, x0, z0), b = screenOf(v, x1, z1)
     await unblock(a.x, a.y); await unblock(b.x, b.y)
@@ -78,7 +78,7 @@ async function run() {
   const load = async () => {
     await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 240000 })
     await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(3500); await hideCard()
-    await p.touchscreen.tap(W / 2, H - 200); await sleep(800)
+    await p.mouse.click(W / 2, H - 200); await sleep(800)
   }
   const fly = async () => {
     for (let t = 0; t < 3; t++) {

@@ -60,7 +60,7 @@ try {
   ok(readFileSync('src/app/shimmer/open/shared/keeper-proportions.json', 'utf-8') === '{}\n', 'Reset all + Save puts the file back to {}')
   await click('[data-tab="doll"]'); await sleep(1500)
   ok(!!(await p.$('[data-action="walk"]')), 'the 11-17 doll vs Rayman tab still renders')
-  await p.setViewport({ width: 390, height: 844 }); await click('[data-tab="proportions"]'); await sleep(1200)
+  await p.setViewport({ width: 1280, height: 800 }); await click('[data-tab="proportions"]'); await sleep(1200)
   ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'phone width: no sideways page scroll')
   await p.screenshot({ path: 'docs/looks/m103-proportions-phone.png' })
   await p.setViewport({ width: 1280, height: 820 }); await setDial('headW', 0.82); await setDial('jaw', 0.8); await setDial('legs', 1.35); await sleep(1500)

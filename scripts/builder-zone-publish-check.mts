@@ -65,7 +65,7 @@ const WALL = { x: 12, z: 8 }, BENCH = { x: 12, z: 18 }
 
 /** a FRESH keeper (own context, no owner cookie, phone viewport) in the Glade; returns its page + helpers */
 async function keeper(tag: string): Promise<{ ctx: BrowserContext; kp: Page; A: (fn: string, ...a: unknown[]) => Promise<unknown> }> {
-  const ctx = await br.createBrowserContext(), kp = await ctx.newPage(); await kp.setViewport({ width: 390, height: 844 })
+  const ctx = await br.createBrowserContext(), kp = await ctx.newPage(); await kp.setViewport({ width: 1280, height: 800 })
   kp.on('pageerror', e => errs.push(`game ${tag}: ` + String(e).slice(0, 200)))
   await kp.evaluateOnNewDocument('window.__name = (f) => f')
   await kp.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))

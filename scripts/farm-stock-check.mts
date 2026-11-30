@@ -12,7 +12,7 @@ import { TABLE, ROOMS, benchOf, footprint, type Room } from '../src/app/shimmer/
 import { seedId, cropId } from '../src/app/shimmer/open/ather/farming'
 import { aimAt } from './lib/aim.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/farm-stock'), phone = process.argv.includes('--phone')
+const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/farm-stock'), phone = false /* M305 desktop only: the --phone leg is retired */
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
@@ -33,7 +33,7 @@ const farmSave = () => read('open.farm.v1') as Promise<{ farm: { beds: ({ crop: 
 const hideCard = () => p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => /Click to play|Tap to start|Tap to drive/i.test(d.textContent ?? '')); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' }).catch(() => {})
 const shot = async (n: string) => { await hideCard(); try { await p.screenshot({ path: `${out}/${n}.png` }) } catch { /* slow frame */ } }
 const tp = async (x: number, z: number, yaw: number) => { await p.evaluate((a, b, c) => (window as any).__ather.tp(a, b, c), x, z, yaw); await sleep(1500) }
-const click = async (sel: string) => { const b = await p.evaluate(s => { const e = document.querySelector<HTMLElement>(s); if (!e) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }, sel); if (b) { if (asPhone) await p.touchscreen.tap(b.x, b.y); else await p.mouse.click(b.x, b.y) } await sleep(350); return !!b }
+const click = async (sel: string) => { const b = await p.evaluate(s => { const e = document.querySelector<HTMLElement>(s); if (!e) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }, sel); if (b) { if (asPhone) await p.mouse.click(b.x, b.y); else await p.mouse.click(b.x, b.y) } await sleep(350); return !!b }
 const attr = (sel: string, a: string) => p.evaluate((s, n) => document.querySelector(s)?.getAttribute(n) ?? null, sel, a)
 const skew = (ms: number) => p.evaluate(m => (window as any).__farm.skew(m), ms)
 // E: a key on desktop (HELD across a game frame: headless runs ~1 fps and a tap can fall between frames), on the phone the
@@ -72,7 +72,7 @@ res.starter = { flag: (await farmSave())?.starter, store: await store() }
 await tp(room.x, room.z + 14, 0); 
 await sleep(Math.max(0, room.doneAt - Date.now()) + 3000)
 if (phone) {   // the phone: reload at 390x844 touch so the HUD comes up as a phone's (the 'use' chip), then work the panel by taps
-  await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true }); asPhone = true
+  await p.setViewport({ width: 1280, height: 800 }); asPhone = true
   await p.reload({ waitUntil: 'load', timeout: 180000 }); await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500); await hideCard()
 }
 step('2. in, E at the s')

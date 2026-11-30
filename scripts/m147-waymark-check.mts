@@ -11,7 +11,7 @@ import { STARTING_SQUARES } from '../src/app/shimmer/open/ather/plot'
 import { LAYOUT } from '../src/app/shimmer/open/ather/garden-snapshot'
 void besideStone
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', '/tmp/m147'), desk = process.argv.includes('--desktop')
+const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', '/tmp/m147'), desk = true /* M305 desktop only (was process.argv.includes('--desktop')) */
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
@@ -22,7 +22,7 @@ const poll = async (f: () => Promise<unknown>, ms = 60000) => { for (let t = 0; 
 const OLD = { id: 'wm-old', tile: 'first-wilds', x: -300, y: 0, z: 200, biome: GREG_WAYMARK.biome, made: 1 }   // a pre-M147 stone (no node, no settlement: lit)
 try {
   const p: Page = await (await br.createBrowserContext()).newPage()
-  await p.setViewport(desk ? { width: 1280, height: 800 } : { width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
+  await p.setViewport(desk ? { width: 1280, height: 800 } : { width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument((layout: number, owned: string[], old: string) => {
@@ -73,8 +73,8 @@ try {
   await p.screenshot({ path: `${out}/green.png` })
   const a1 = await at()
   // the phone's near button reads 'plant' for a held stone (held-use.ts useLabel); its 'Tap to start' card covers the screen until one tap
-  if (!desk && await p.evaluate(() => document.body.innerText.toLowerCase().includes('tap to start'))) { await p.touchscreen.tap(195, 420); await sleep(800) }
-  if (!desk) { const t = await p.$('[data-touch="plant"][data-touch-near]'); ok(!!t, "phone: the Use button (plant) is there"); if (t) { const b = (await t.boundingBox())!; await p.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2) } } else await p.keyboard.press('KeyE')
+  if (!desk && await p.evaluate(() => document.body.innerText.toLowerCase().includes('tap to start'))) { await p.mouse.click(195, 420); await sleep(800) }
+  if (!desk) { const t = await p.$('[data-touch="plant"][data-touch-near]'); ok(!!t, "phone: the Use button (plant) is there"); if (t) { const b = (await t.boundingBox())!; await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2) } } else await p.keyboard.press('KeyE')
   await poll(async () => (await A('wm')).length === 2, 8000)
   const list = await A('wm') as any[], w = list[1]
   ok(list.length === 2 && (await A('wmBag')) === bag0 - 1, 'green: planted, one spent')

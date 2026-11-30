@@ -17,7 +17,7 @@ import { dismissStartCard } from './lib/start-card.mts'
 import { aimAt } from './lib/aim.mts'
 import { formLook, spiritModelFor } from '../src/app/shimmer/open/ather/spirit-models'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), shots = flag('--shots', ''), desk = process.argv.includes('--desktop'), tag = desk ? 'desktop' : '390'
+const url = flag('--url', 'https://ather.games'), shots = flag('--shots', ''), desk = true /* M305 desktop only (was process.argv.includes('--desktop')) */, tag = desk ? 'desktop' : '390'
 if (shots) mkdirSync(shots, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
@@ -30,7 +30,7 @@ const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: pro
 const KEEP = { x: -130, z: 108 }
 try {
   const p: Page = await (await br.createBrowserContext()).newPage()
-  await p.setViewport(desk ? { width: 900, height: 600 } : { width: 390, height: 844, isMobile: true, hasTouch: true })
+  await p.setViewport(desk ? { width: 900, height: 600 } : { width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(String(e).slice(0, 200))); p.on('response', r => { if (/open\/spirits\//.test(r.url())) got.push(`${r.url().split('/').pop()!.split('?')[0]} ${r.status()}`) })
   const pots = { p0: { seed: `mana_seed_${SP}`, at: Date.now() - 20 * 86400000, v: 2, tends: [], bloomed: true, element: EL, meals: [EL, EL, EL] } }
   const pieces = [{ id: 'p0', item: 'spirit_planter', x: -134, z: 100, q: 0, placedAt: 1 }]

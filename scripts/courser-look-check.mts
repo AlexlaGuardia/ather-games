@@ -14,7 +14,7 @@ const KINDS: [string, string][] = TAG === 'before' ? [['', 'darter']] : [['', 'd
 for (const [model, kind] of KINDS) {
   const p = await br.newPage(); const errs: string[] = []; p.on('pageerror', e => errs.push(String(e)))
   await p.evaluateOnNewDocument(() => { try { if (!localStorage.getItem('ather:shimmer:birthRune')) localStorage.setItem('ather:shimmer:birthRune', 'star') } catch { /* sandboxed */ } })
-  await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 1 })
+  await p.setViewport({ width: 1280, height: 800 })
   await p.goto(`${URL}/shimmer/open/drive?hour=13${model ? `&model=${model}` : ''}`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__drive, { timeout: 240000 }); await wait(3000)
   await p.keyboard.press('KeyX'); await wait(800)   // 'press any key to drive' (X drives nothing)

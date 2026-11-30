@@ -38,7 +38,7 @@ const SHOE_N = 39 * 64 + 2, SHOE_TRI_VERTS = 2 * 64 * 39 * 3, BLOB_N = 4514
 const br: Browser = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 async function page(tag: string, owner: boolean): Promise<Page> {
   const p = await (await br.createBrowserContext()).newPage()
-  await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true })
+  await p.setViewport({ width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(`${tag}: ${String(e).slice(0, 240)}`))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   if (owner) { await p.goto(`${url}/owner?key=${encodeURIComponent(KEY!)}`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {}); await sleep(1200) }

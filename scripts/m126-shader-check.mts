@@ -16,7 +16,7 @@ const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}
 const sig = (sp: 'fox' | 'axolotl') => { const s = SPIRIT_MODELS[sp]!.sway; return `float tp = ${s.sign.toFixed(4)} * position.${s.along}; float tw = smoothstep(${s.from.toFixed(4)}` }
 const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio'] })
 try {
-  const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 390, height: 844 })
+  const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
   const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument(`(() => {
     const G = WebGL2RenderingContext.prototype, src = new WeakMap(), vs = new WeakMap(), S = window.__spiritGL = { linked: [], drawn: {} }, cur = new WeakMap()

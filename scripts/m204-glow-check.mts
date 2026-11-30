@@ -31,7 +31,7 @@ const MIX = ['mana', 'storm', 'earth', 'earth', 'water', 'water', 'water', 'mana
 const errs: string[] = []
 const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 async function open(meals: string[], q: string) {
-  const p: Page = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true })
+  const p: Page = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(`${q}: ${String(e).slice(0, 200)}`))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.goto(`${url}/owner?key=${encodeURIComponent(KEY!)}`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {})
@@ -51,7 +51,7 @@ async function open(meals: string[], q: string) {
 async function load(p: Page, q: string) {
   await p.goto(`${url}/shimmer/open/ather?hour=19${q}`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__ather?.travel, { timeout: 240000 }); await sleep(4000)
-  await p.touchscreen.tap(195, 644); await sleep(500)
+  await p.mouse.click(195, 644); await sleep(500)
   await p.waitForFunction(() => (window as any).__spiritModel?.rigs?.size > 0, { timeout: 120000 }); await sleep(1500)
 }
 const accent = (p: Page) => p.evaluate(() => (window as any).__spiritModel?.accents?.p0 ?? null) as Promise<{ hex: string; s: number; n: number; locked: boolean } | null>

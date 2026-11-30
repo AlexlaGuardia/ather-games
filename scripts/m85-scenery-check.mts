@@ -112,7 +112,7 @@ try {
   // the keeper: a fresh one, in the scratch world (real live layer + the published pieces, this tab only)
   const liveTxt = await (await fetch(`${url}/shimmer/open/wilds-edits`, { cache: 'no-store' } as any)).text()
   const scratch = JSON.stringify({ ...JSON.parse(liveTxt), props: mockLive.props })
-  const ctx = await br.createBrowserContext(), kp = await ctx.newPage(); await kp.setViewport({ width: 390, height: 844 })
+  const ctx = await br.createBrowserContext(), kp = await ctx.newPage(); await kp.setViewport({ width: 1280, height: 800 })
   kp.on('pageerror', e => errs.push('keeper: ' + String(e).slice(0, 200)))
   await kp.setRequestInterception(true)
   kp.on('request', r => { if (r.method() === 'GET' && r.url().includes('/shimmer/open/wilds-edits')) r.respond({ status: 200, contentType: 'application/json', body: scratch }); else r.continue() })

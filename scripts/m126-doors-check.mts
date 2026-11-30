@@ -28,7 +28,7 @@ const S = { works: { v: 1, rooms: [], chests: [], pieces: ['pa', 'pb', 'pc'].map
   pots: { pa: pot('fox', 0), pb: pot('fox', 1), pc: pot('axolotl', 2) }, tut: { v: 1, live: false, folded: true, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null, m70: 'none', m70node: null, m70side: 'none' } }
 const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio'] })
 try {
-  const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true })
+  const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
   const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200))); await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.goto(`${url}/api/owner`, { waitUntil: 'load', timeout: 60000 })
   ok(!await p.evaluate(() => fetch('/api/owner', { cache: 'no-store' }).then(r => r.json()).then(d => !!d.owner)), '0. a NON-owner keeper')
@@ -38,7 +38,7 @@ try {
     L.setItem('ather:shimmer:birthRune', 'star'); L.setItem('open.inv.v1', JSON.stringify({ v: 1, slots: Array(32).fill(null), gifts: ['bait1'] })); L.setItem('open.works.v1', JSON.stringify(s.works)); L.setItem('open.tutorial.v1', JSON.stringify(s.tut))
     L.setItem('ather.grimoire.v1', JSON.stringify({ v: 1, pages: [{ species: 'fox', stage: 'seen', at: 1 }], pots: s.pots, met: [] })); L.setItem('ather.spiritFollow.v1', JSON.stringify(['pa', 'pb', 'pc'])); L.setItem('open.companion.v1', JSON.stringify({ active: 'gemdigger', met: ['gemdigger'], sentHome: false }))
   }, S)
-  await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 240000 }); await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(4000); await p.touchscreen.tap(195, 644)
+  await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 240000 }); await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(4000); await p.mouse.click(195, 644)
   ok(await p.waitForFunction(() => (window as any).__formation?.members.length === 3 && Object.keys((window as any).__formation.pos).length === 3 && !(window as any).__formation.members.some((m: any) => m.kind === 'manamal'), { timeout: 90000 }).then(() => true).catch(() => false), 'the formation holds the three spirits, no Mana\'mal (M273: she comes on cue only)'); await sleep(2500)
   type V = { x: number; z: number; y?: number }
   const read = () => p.evaluate(() => { const W = window as any, f = W.__formation, r = W.__spiritModel.rigs; return { k: { x: f.keeper.x, z: f.keeper.z }, layout: f.layout, pos: Object.fromEntries(Object.entries(f.pos).map(([id, q]: any) => [id, { x: q.x, z: q.z, y: r.get(id)?.y }])) } }) as Promise<{ k: V; layout: string; pos: Record<string, V> }>

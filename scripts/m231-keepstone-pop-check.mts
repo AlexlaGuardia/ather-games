@@ -14,7 +14,7 @@ import { MELEE_HITS } from '../src/app/shimmer/open/ather/melee'
 import { aimAt } from './lib/aim.mts'
 import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const desk = process.argv.includes('--desk'), tag = desk ? 'desk' : '390'
+const desk = true /* M305 desktop only (was process.argv.includes('--desk')) */, tag = desk ? 'desk' : '390'
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m231-check')
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -22,7 +22,7 @@ let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} [${tag}] ${m}`); if (!c) fails++ }
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const p = await (await br.createBrowserContext()).newPage()
-await p.setViewport(desk ? { width: 1280, height: 800 } : { width: 390, height: 844, isMobile: true, hasTouch: true })
+await p.setViewport(desk ? { width: 1280, height: 800 } : { width: 1280, height: 800 })
 const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
 await p.evaluateOnNewDocument(() => {
   if (sessionStorage.getItem('m231')) return; sessionStorage.setItem('m231', '1')
@@ -39,7 +39,7 @@ const invSlots = async () => ((await read('open.inv.v1'))?.slots ?? []) as ({ id
 const keepInBag = async () => (await invSlots()).reduce((t, s) => t + (s?.id === 'keepstone' ? s.n : 0), 0)
 const target = () => p.evaluate(() => (window as any).__melee?.target()?.id ?? null)
 const hits = () => p.evaluate(() => (window as any).__melee?.hits()?.n ?? 0)
-const tap = async (sel: string) => { const b = await p.evaluate(s => { const e = document.querySelector<HTMLElement>(s); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }, sel); if (!b) return false; if (desk) await p.mouse.click(b.x, b.y); else await p.touchscreen.tap(b.x, b.y); return true }
+const tap = async (sel: string) => { const b = await p.evaluate(s => { const e = document.querySelector<HTMLElement>(s); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }, sel); if (!b) return false; if (desk) await p.mouse.click(b.x, b.y); else await p.mouse.click(b.x, b.y); return true }
 const pollUntil = async (f: () => Promise<boolean>, ms: number) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f().catch(() => false)) return true; await sleep(250) } return false }
 const shot = async (n: string) => { try { await p.screenshot({ path: `${out}/m231-${tag}-${n}.png` }) } catch { /* slow frame */ } }
 const tp = async (x: number, z: number, yaw: number) => { await p.evaluate((a, b, c) => (window as any).__ather.tp(a, b, c), x, z, yaw); await sleep(2000) }

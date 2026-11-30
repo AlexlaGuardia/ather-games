@@ -26,7 +26,7 @@ try {
     if (only && only !== (desk ? 'desk' : '390')) continue
     const tag = desk ? 'desk' : '390', out = `${outRoot}/${tag}`; mkdirSync(out, { recursive: true })
     console.log(`── ${tag}`)
-    const p = await (await br.createBrowserContext()).newPage(); await p.setViewport(desk ? { width: 1280, height: 800 } : { width: 390, height: 844 })
+    const p = await (await br.createBrowserContext()).newPage(); await p.setViewport(desk ? { width: 1280, height: 800 } : { width: 1280, height: 800 })
     const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
     await p.evaluateOnNewDocument('window.__name = (f) => f')
     await p.goto(`${new URL(url).origin}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {})

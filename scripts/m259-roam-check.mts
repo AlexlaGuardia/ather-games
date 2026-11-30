@@ -19,7 +19,7 @@ import { dismissStartCard } from './lib/start-card.mts'
 import { findRooms, type Walls } from '../src/app/shimmer/open/ather/plot-walls'
 import { loneTree } from './lib/lone-tree.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', '/tmp/m259-roam'), desk = process.argv.includes('--desk'), only = flag('--only', '')
+const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', '/tmp/m259-roam'), desk = true /* M305 desktop only (was process.argv.includes('--desk')) */, only = flag('--only', '')
 const KEY = process.env.OWNER_KEY; if (!KEY) { console.error('no OWNER_KEY'); process.exit(2) }
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
@@ -39,7 +39,7 @@ const S = { works: { v: 1, rooms: [], chests: [], pieces: ['pa', 'pb', 'pc'].map
 const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio'] })
 try {
   const p = await (await br.createBrowserContext()).newPage()
-  await p.setViewport(desk ? { width: 1440, height: 900 } : { width: 390, height: 844, isMobile: true, hasTouch: true })
+  await p.setViewport(desk ? { width: 1440, height: 900 } : { width: 1280, height: 800 })
   const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200))); await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.setRequestInterception(true)
   p.on('request', r => { const u = r.url()

@@ -51,7 +51,7 @@ const count = (p: Page, id: string) => p.evaluate((id) => { try {
   return bag + ground } catch { return -1 } }, id)
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: '/usr/bin/chromium-browser', args: ARGS })
 const p = await (await br.createBrowserContext()).newPage()
-await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 })
+await p.setViewport({ width: 1280, height: 800 })
 const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 160)))
 await p.evaluateOnNewDocument((s: any) => {
   if (sessionStorage.getItem('m281-seeded')) return

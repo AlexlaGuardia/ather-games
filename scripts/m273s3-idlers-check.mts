@@ -12,7 +12,7 @@ import { aimAt } from './lib/aim.mts'
 import { KEEP_CLEAR, footprint } from '../src/app/shimmer/open/ather/rooms'
 import { STARTING_SQUARES, squareAt, sqId } from '../src/app/shimmer/open/ather/plot'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const desk = process.argv.includes('--desk')
+const desk = true /* M305 desktop only (was process.argv.includes('--desk')) */
 const url = flag('--url', 'https://ather.games'), out = flag('--out', `/tmp/m273s3${desk ? '-desk' : ''}`); mkdirSync(out, { recursive: true })
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(c ? '  ok  ' : '  FAIL', m); if (!c) fails++ }
@@ -43,7 +43,7 @@ const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: pro
 const errs: string[] = []
 const page = async (tag: string, met: string[], works: string) => {
   const ctx = await br.createBrowserContext(), p = await ctx.newPage()
-  await p.setViewport(desk ? { width: 1280, height: 800 } : { width: 390, height: 844, isMobile: true, hasTouch: true })
+  await p.setViewport(desk ? { width: 1280, height: 800 } : { width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(`${tag}: ${String(e).slice(0, 200)}`))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument((co: string, w: string, runs: string) => {
@@ -55,7 +55,7 @@ const page = async (tag: string, met: string[], works: string) => {
   }, JSON.stringify({ active: null, met, sentHome: true }), works, RUNS)
   await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
   await dismissStartCard(p, 90000)
-  if (!desk) { await p.touchscreen.tap(195, 844 - 200); await sleep(600) }   // past the touch intro (plot-brew-check / lift-phone-check)
+  if (!desk) { await p.mouse.click(195, 844 - 200); await sleep(600) }   // past the touch intro (plot-brew-check / lift-phone-check)
   await p.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__manamal, { timeout: 180000, polling: 1000 }); await sleep(4000)
   return p
 }
@@ -63,7 +63,7 @@ type Row = { id: string; at: string; ax: number; az: number; x: number; z: numbe
 const rows = (p: Page) => p.evaluate(() => JSON.parse(JSON.stringify((window as any).__workroomIdlers?.list ?? []))) as Promise<Row[]>
 const row = async (p: Page, id: string) => (await rows(p)).find(r => r.id === id)
 const isPhone = (p: Page) => p.evaluate(() => window.innerWidth < 500)
-const tap = async (p: Page, sel: string) => { const b = await p.evaluate((s: string) => { const e = document.querySelector<HTMLElement>(s); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }, sel); if (!b) return false; if (await isPhone(p)) await p.touchscreen.tap(b.x, b.y); else await p.mouse.click(b.x, b.y); return true }
+const tap = async (p: Page, sel: string) => { const b = await p.evaluate((s: string) => { const e = document.querySelector<HTMLElement>(s); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }, sel); if (!b) return false; if (await isPhone(p)) await p.mouse.click(b.x, b.y); else await p.mouse.click(b.x, b.y); return true }
 
 // ── A
 {

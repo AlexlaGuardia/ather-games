@@ -12,7 +12,7 @@ import { mkdirSync } from 'fs'
 import { ECON } from '../src/app/shimmer/open/shared/vitals-economy'
 import { GLADE_GATE } from '../src/app/shimmer/open/ather/glade-cluster'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), phone = process.argv.includes('--phone'), w = +flag('--w', '390'), out = flag('--out', '')
+const url = flag('--url', 'https://ather.games'), phone = false /* M305 desktop only: the --phone leg is retired */, w = +flag('--w', '1280'), out = flag('--out', '')
 if (out) mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
@@ -21,7 +21,7 @@ const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: pro
 const poll = async (fn: () => Promise<boolean>, ms = 20000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await sleep(200) } return false }
 try {
   const p: Page = await (await br.createBrowserContext()).newPage()
-  await p.setViewport(phone ? { width: w, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 1 } : { width: 1100, height: 700 })
+  await p.setViewport(phone ? { width: w, height: 844, deviceScaleFactor: 1 } : { width: 1100, height: 700 })
   const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument(() => {
@@ -31,7 +31,7 @@ try {
   })
   await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
   ok(await poll(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds' && !!(window as any).__fight), 240000), 'in the Wilds')
-  await sleep(4000); if (!phone) await p.mouse.click(550, 350); else await p.touchscreen.tap(w / 2, 300); await sleep(800)   // a phone's first tap closes the 'Tap to start' card
+  await sleep(4000); if (!phone) await p.mouse.click(550, 350); else await p.mouse.click(w / 2, 300); await sleep(800)   // a phone's first tap closes the 'Tap to start' card
   type S = { gun: string; ammo: number; clip: number; rel: number; mana: number; rack: Record<string, number>; st: string; panel: string | null }
   const S = () => p.evaluate(() => { const c = (window as any).__ather.combat(); return { gun: c.gun.id, ammo: c.keeper.ammo, clip: c.gun.clip, rel: c.keeper.reloading, mana: (window as any).__ather.mana(), rack: Object.fromEntries(Object.entries(c.rack ?? {}).map(([k, v]: any) => [k, v.ammo])), st: (window as any).__ather.stance().kind, panel: (window as any).__ather.panel() } }) as Promise<S>
   // the mana refill off for the count: the bar's regen is paused by every spend for 3 s, so read deltas against a rising bar with room
@@ -39,7 +39,7 @@ try {
   const keep = setInterval(() => { p.evaluate(() => { const c = (window as any).__ather?.combat?.(); if (c) { c.hollows.length = 0; c.keeper.hp = c.keeper.maxHp } }).catch(() => {}) }, 1500)   // nothing to fight: this is about clips
   const btn = (l: string) => p.evaluate(l => { const e = document.querySelector(`[data-touch="${l}"]`); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }, l)
   const tap = async (l: string) => { if (!await poll(async () => !!(await btn(l)), 8000)) { ok(false, `the ${l} button is up`); return } const b = (await btn(l))!
-    const hitAt = () => p.evaluate((x, y) => { const e = document.elementFromPoint(x, y); return e?.closest('[data-touch]')?.getAttribute('data-touch') ?? `${e?.tagName}.${String(e?.className).slice(0, 40)} '${(e as HTMLElement)?.innerText?.slice(0, 60)}'` }, b.x, b.y); let hit = await hitAt();     if (hit !== l) ok(false, `the tap on ${l} lands on ${hit}`); await p.touchscreen.tap(b.x, b.y); await sleep(700) }
+    const hitAt = () => p.evaluate((x, y) => { const e = document.elementFromPoint(x, y); return e?.closest('[data-touch]')?.getAttribute('data-touch') ?? `${e?.tagName}.${String(e?.className).slice(0, 40)} '${(e as HTMLElement)?.innerText?.slice(0, 60)}'` }, b.x, b.y); let hit = await hitAt();     if (hit !== l) ok(false, `the tap on ${l} lands on ${hit}`); await p.mouse.click(b.x, b.y); await sleep(700) }
   const R = async () => { if (phone) return tap((await S()).st === 'weapon' ? 'swap' : 'draw'); await p.keyboard.down('KeyR'); await sleep(100); await p.keyboard.up('KeyR'); await sleep(700) }
   const E = async (hold = 100) => { await p.keyboard.down('KeyE'); await sleep(hold); await p.keyboard.up('KeyE'); await sleep(500) }
   const stow = async () => { if (phone) { await tap('menu'); await tap('stow') } else { await p.keyboard.down('KeyR'); await sleep(1500); await p.keyboard.up('KeyR') } await poll(async () => (await S()).st === 'stowed') }

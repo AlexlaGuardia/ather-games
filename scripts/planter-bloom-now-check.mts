@@ -16,7 +16,7 @@ const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: pro
 
 async function run(owner: boolean) {
 const tag = owner ? 'owner' : 'player'
-const p: Page = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: W, height: H, isMobile: true, hasTouch: true })
+const p: Page = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: W, height: H })
 const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
 await p.evaluateOnNewDocument((seed: string) => {
   if (sessionStorage.getItem('pbn')) return; sessionStorage.setItem('pbn', '1')
@@ -36,7 +36,7 @@ const shot = async (n: string) => { await hideCard(); try { await p.screenshot({
 const poll = async (fn: () => Promise<boolean>, ms = 15000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await sleep(400) } return false }
 const centre = (sel: string) => p.evaluate((s: string) => { const e = document.querySelector<HTMLElement>(s); if (!e) return null; const r = e.getBoundingClientRect(); return r.width ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null }, sel)
 // the dev server's Next badge sits over hotbar slot 1 at 390 (prod has none): take it out before any tap
-const tap = async (sel: string) => { await p.evaluate(() => document.querySelectorAll('nextjs-portal').forEach(e => e.remove())).catch(() => {}); const b = await centre(sel); if (b) { await p.touchscreen.tap(b.x, b.y); await sleep(700) } return !!b }
+const tap = async (sel: string) => { await p.evaluate(() => document.querySelectorAll('nextjs-portal').forEach(e => e.remove())).catch(() => {}); const b = await centre(sel); if (b) { await p.mouse.click(b.x, b.y); await sleep(700) } return !!b }
 const tp = async (x: number, z: number, yaw: number) => { await p.evaluate((a, b, c) => (window as any).__ather.tp(a, b, c), x, z, yaw); await sleep(1500) }
 const aim = async (x: number, z: number, ty: number) => {
   await p.evaluate((c: number, d: number, e: number) => { const g = (window as any).__ather, s = g.state(), sx = s.px ?? s.x, sz = s.pz ?? s.z, dx = c - sx, dz = d - sz
@@ -67,7 +67,7 @@ await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 
 await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500); await hideCard()
 const who = await p.evaluate(async () => (await (await fetch('/api/owner', { cache: 'no-store' })).json()).owner).catch(() => null)
 ok(who === owner, `[${tag}] /api/owner says owner=${who}`)
-await p.touchscreen.tap(W / 2, H - 200); await sleep(600)
+await p.mouse.click(W / 2, H - 200); await sleep(600)
 await tp(-136, 104, 0)
 const pl = await placeBySlot(0, 'spirit_planter')
 ok(!!pl.piece, `[${tag}] Spirit Planter placed by touch`)

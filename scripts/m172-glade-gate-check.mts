@@ -15,7 +15,7 @@ import { GLADE_TILE, GLADE_GATE } from '../src/app/shimmer/open/ather/glade-clus
 import { GREG_WAYMARK } from '../src/app/shimmer/open/ather/waymarks'
 import { makeSpot } from '../src/app/shimmer/open/ather/last-spot'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), phone = process.argv.includes('--phone'), out = flag('--out', '')
+const url = flag('--url', 'https://ather.games'), phone = false /* M305 desktop only: the --phone leg is retired */, out = flag('--out', '')
 const only = flag('--only', 'newborn,mid,unfolded,finished,Q,P').split(',')
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
@@ -31,7 +31,7 @@ const ready = (p: Page) => p.waitForFunction(() => !!(window as any).__ather?.zo
 const map = (p: Page) => p.$('[data-panel="fold-map"]')
 async function open(tag: string, tut: Tut, party = '') {
   const p = await (await br.createBrowserContext()).newPage()
-  await p.setViewport(phone ? { width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 0.5 } : { width: 1100, height: 700, deviceScaleFactor: 0.6 })
+  await p.setViewport(phone ? { width: 390, height: 844, deviceScaleFactor: 0.5 } : { width: 1100, height: 700, deviceScaleFactor: 0.6 })
   p.on('pageerror', e => errs.push(`${tag}: ${String(e).slice(0, 180)}`))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument((t: string, s: string, c: string) => {

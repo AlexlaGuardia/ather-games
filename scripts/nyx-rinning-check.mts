@@ -28,13 +28,13 @@ for (let rr = 150; rr < 900 && !spot; rr += 20) for (let k = 0; k < 48 && !spot;
 if (!spot) { console.log('no shore found'); process.exit(1) }
 console.log('shore', spot.x.toFixed(0), spot.z.toFixed(0))
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms))
-const URL = process.env.URL ?? 'https://ather.games', phone = process.argv.includes('--phone')
+const URL = process.env.URL ?? 'https://ather.games', phone = false /* M305 desktop only: the --phone leg is retired */
 const br = await puppeteer.launch({ executablePath: '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const p = await br.newPage()
 const errs: string[] = []; p.on('pageerror', e => errs.push(String(e) + ' @ ' + String((e as Error).stack ?? '').split('\n').slice(1, 4).join(' / ')))
 // a fresh keeper's bag, written down so the check can find the bait's slot (11-18: guns left the bag)
 await p.evaluateOnNewDocument(() => { try { localStorage.setItem('ather:shimmer:birthRune', 'star'); { const slots: unknown[] = Array(32).fill(null); slots[0] = { id: 'waymark', n: 12 }; slots[1] = { id: 'bait', n: 10 }; localStorage.setItem('open.inv.v1', JSON.stringify({ v: 1, slots, gifts: ['bait1'] })) } localStorage.removeItem('open.skills.v1')  } catch { /* a storage-less frame (the phone emulation opens one): seed the page only */ } })
-await p.setViewport(phone ? { width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 1 } : { width: 560, height: 350 })
+await p.setViewport(phone ? { width: 390, height: 844, deviceScaleFactor: 1 } : { width: 560, height: 350 })
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(c ? '  ok  ' : '  FAIL', m); if (!c) fails++ }
 const frame = async (name = '/tmp/nyx-rin-frame.png') => { try { await p.screenshot({ path: name }) } catch { /* slow */ } }

@@ -57,10 +57,10 @@ await p.screenshot({ path: `${out}/gun-ads-lance.png` })
 await p.evaluate(() => (window as any).__range.aim(false)); await sleep(2000)
 res.ads = { hip: fovHip, aimed: adsIn, after: await p.evaluate(() => (window as any).__range.ads()) }
 // phone: the fire + aim buttons appear only while a gun is held
-const ph = await b.newPage(); await ph.emulate({ viewport: { width: 844, height: 390, isMobile: true, hasTouch: true, deviceScaleFactor: 1 }, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1' })
+const ph = await b.newPage(); await ph.emulate({ viewport: { width: 844, height: 390, deviceScaleFactor: 1 }, userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36' })
 await ph.goto(`${url}/shimmer/open/continent?hour=13`, { waitUntil: 'load', timeout: 180000 })
 await ph.waitForFunction(() => !!(window as any).__drive && !!(window as any).__range, { timeout: 180000 })
-await sleep(3000); await ph.touchscreen.tap(422, 200); await sleep(2500)
+await sleep(3000); await ph.mouse.click(422, 200); await sleep(2500)
 await ph.evaluate((x, z, y) => (window as any).__drive.footTp(x, z, y, -0.02), sx, sz, yaw); await sleep(2500)
 const btns = () => ph.evaluate(() => [...document.querySelectorAll('div')].filter(d => d.children.length === 0 && /^(fire|aim)$/.test(d.textContent ?? '')).map(d => d.textContent))
 const before = await btns()

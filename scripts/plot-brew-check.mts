@@ -19,7 +19,7 @@ import { totalBottles } from '../src/app/shimmer/open/ather/party-brew'
 import { ALC_POTIONS } from '../src/app/shimmer/open/ather/alchemy-set'
 import { aimAt } from './lib/aim.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), PHONE = process.argv.includes('--phone'), OFFLINE = process.argv.includes('--offline'), OUT = flag('--out', '/tmp/plot-brew')
+const url = flag('--url', 'https://ather.games'), PHONE = false /* M305 desktop only: the --phone leg is retired */, OFFLINE = process.argv.includes('--offline'), OUT = flag('--out', '/tmp/plot-brew')
 import { mkdirSync } from 'fs'
 mkdirSync(OUT, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -56,7 +56,7 @@ const hideCard = (p: Page) => p.evaluate(() => { const hits = [...document.query
 const click = async (p: Page, sel: string) => { const b = await p.evaluate((s: string) => { const e = document.querySelector<HTMLElement>(s); if (!e) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }, sel); if (!b) return false; await p.mouse.click(b.x, b.y); return true }
 async function open(tag: string, items: { id: string; n: number }[], phone = false, ctx?: any): Promise<Page> {
   const p = await (ctx ?? await br.createBrowserContext()).newPage()
-  await p.setViewport(phone ? { width: 390, height: 844, isMobile: true, hasTouch: true } : { width: 1000, height: 680 })
+  await p.setViewport(phone ? { width: 390, height: 844 } : { width: 1000, height: 680 })
   p.on('pageerror', e => errs.push(`${tag}: ${String(e).slice(0, 180)}`))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument((c: string, w: string, b: string) => {

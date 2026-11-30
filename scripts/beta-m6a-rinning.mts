@@ -17,7 +17,7 @@ import { GATE } from '../src/app/shimmer/open/ather/plot'
 import { parseWilds, BIOME, type WildsMeta } from '../src/app/shimmer/open/ather/wilds'
 import { aimAt } from './lib/aim.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m6a'), phone = process.argv.includes('--phone')
+const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m6a'), phone = false /* M305 desktop only: the --phone leg is retired */
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const D = 'public/open/wilds/', bin = readFileSync(D + 'first-wilds.bin'), bio = readFileSync(D + 'first-wilds.biome')
@@ -40,8 +40,8 @@ const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: pro
 const ctx = await br.createBrowserContext()   // fresh profile
 const p = await ctx.newPage()
 if (phone) {
-  await p.setUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1')
-  await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 1 })
+  await p.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36')
+  await p.setViewport({ width: 1280, height: 800 })
 } else await p.setViewport({ width: 1000, height: 640 })
 const errs: string[] = []
 p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
@@ -59,7 +59,7 @@ const tapText = async (re: RegExp) => {
     return best && { x: best.x + best.width / 2, y: best.y + best.height / 2 }
   }, re.source)
   if (!box) return false
-  if (phone) await p.touchscreen.tap(box.x, box.y); else await p.mouse.click(box.x, box.y)
+  if (phone) await p.mouse.click(box.x, box.y); else await p.mouse.click(box.x, box.y)
   return true
 }
 // ⚠ headless draws a frame only when asked (a screenshot), and the page reads `near` / the rinning phase per frame
@@ -74,7 +74,7 @@ await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 24000
 seen.gate = await text(); await shot('1-gate')
 res.born = await tapText(/^BE BORN/); await sleep(6000)
 // M29 (11-19): the keeper creator ('Who are you?') follows the birth; a stranger takes the default with a real tap on Looks good
-for (let i = 0; i < 20; i++) { const b = await p.$('[data-creator-done]'); if (b) { if (phone) await b.tap(); else await b.click(); await sleep(2500); break } await sleep(500) }
+for (let i = 0; i < 20; i++) { const b = await p.$('[data-creator-done]'); if (b) { if (phone) await b.click(); else await b.click(); await sleep(2500); break } await sleep(500) }
 res.creatorPassed = !(await p.$('[data-creator-done]'))
 seen.afterBorn = await text(); await shot('2-born')
 // 2 · the welcome card (what a stranger is told before moving)

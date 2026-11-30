@@ -10,13 +10,13 @@ import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'fs'
 import { TABLE, ROOMS } from '../src/app/shimmer/open/ather/rooms'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/plan-table'), phone = process.argv.includes('--phone')
+const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/plan-table'), phone = false /* M305 desktop only: the --phone leg is retired */
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const NEED = ROOMS.rinnshop.cost[0].n
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const p = await (await br.createBrowserContext()).newPage()
-await p.setViewport(phone ? { width: Number(flag('--w', '390')), height: Number(flag('--h', '844')), isMobile: true, hasTouch: true } : { width: 1100, height: 680 })
+await p.setViewport(phone ? { width: Number(flag('--w', '390')), height: Number(flag('--h', '844')) } : { width: 1100, height: 680 })
 const errs: string[] = []
 p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
 p.on('console', m => { if (m.type() === 'error') errs.push('console: ' + m.text().slice(0, 160)) })
