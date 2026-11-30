@@ -68,9 +68,9 @@ try {
   }
   const tp = async (x: number, z: number, yaw: number, speed: number) => { await kp.evaluate((a: number[]) => (window as any).__drive.tp(...a), [x, z, yaw, speed]); await run(0.2, `({ throttle: ${speed > 0 ? 0.25 : 0}, steer: 0, handbrake: false })`) }
 
+  const meta = JSON.parse(readFileSync('public/open/continent.json', 'utf8')) as { places: { id: string; x: number; z: number }[]; network: { bridges: { pts: number[][]; width: number }[] } }
   if (leg !== 'parapet') {
   // ── flat dry land: a 60 x 220 m patch (the zone-courser-check search, wider) ──
-  const meta = JSON.parse(readFileSync('public/open/continent.json', 'utf8')) as { places: { id: string; x: number; z: number }[]; network: { bridges: { pts: number[][]; width: number }[] } }
   const p0 = meta.places[0]
   // the flattest 60 x 180 m patch over a coarse sweep around every place (dry: every probe above 1.5 m)
   const flat = await kp.evaluate((places: { x: number; z: number }[]) => {
