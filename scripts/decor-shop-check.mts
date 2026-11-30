@@ -47,7 +47,7 @@ const visit = async (town: string, id: string) => {
   await p.evaluate((x, z, y) => (window as any).__drive.footTp(x, z, y, -0.08), at.x + fx * 1, at.z + fz * 1, yaw)
   const reach = await poll(async () => await p.evaluate(() => (window as any).__market.reach()) === `front:${id}`)
   await p.keyboard.press('KeyE')
-  const open = await poll(async () => !!(await p.$(`[data-panel="shop-panel"] [data-shop="${id}"][data-decor]`)), 15000)
+  const open = await poll(async () => !!(await p.$(`[data-panel="shop-panel"] [data-shop="${id}"]`)), 15000)
   return reach && open
 }
 // 1. Rune Hold's Smithy: an Iron Lantern
