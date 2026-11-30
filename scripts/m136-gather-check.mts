@@ -117,7 +117,7 @@ try {
   await sleep(3000); for (let i = 0; i < 5; i++) await frame()
   ok(await chan() === null && Math.abs((await gather())!.p - dry!.p) < 1e-9, 'it does not go on by itself')
   const barAt = async () => p.evaluate(() => { const e = document.querySelector<HTMLElement>('[data-gather-bar]'); if (!e) return null; const r = e.getBoundingClientRect(); return { p: Number(e.dataset.p), x: r.left, r: r.right, b: r.bottom, t: e.innerText.replace(/\n/g, ' | ') } })
-  const bar = await barAt(); ok(!!bar && Math.abs(bar.p - dry!.p) < 0.001 && bar.x >= 0 && bar.r <= 390 && bar.b <= 844, `the bar is on screen at 390 (${JSON.stringify(bar)})`); await shot('2-dry-bar')
+  const bar = await barAt(); ok(!!bar && Math.abs(bar.p - dry!.p) < 0.001 && bar.x >= 0 && bar.r <= 1280 && bar.b <= 800, `the bar is on screen at 1280x800 (M305 desktop-only: was 390x844) (${JSON.stringify(bar)})`); await shot('2-dry-bar')
   // 3. walk off and back
   await setMana(50); await aimed(will); await A('prune()'); await frame(); await frame(); const before = (await gather())!
   await stand(will, 2.5); await frame(); await frame()
