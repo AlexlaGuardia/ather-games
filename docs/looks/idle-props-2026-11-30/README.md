@@ -37,3 +37,19 @@ idle_bolts:<t>,... three 2.4 0.45` (and `front`), behind `tools/coord.sh memgate
 **Not done / for slice 2:** wiring (the game would need to pick `idle_bolts` for her idle, or the clip renamed `idle`), the 30-bone count
 against the game's skinning limit, a glow on the bolts (the game's aura material, here flat vertex colour), and a pose beat with it
 (the 11-28 rule: pose over prop): her body plays the plain idle under the strike; a crouch / wing-flare on the strike is the next call.
+
+## s2, 2026-11-30 (M314, WIRED: sprites-M314s2)
+Alex 11-30: "a crouch or wing-flare on the strike (pose over prop), wire her". `tools/build_idle_bolts_s2.py` writes the LIVE
+public/open/spirits/voltowrak-rigged.glb from the m244 sheet-10 glb (old BIN = byte prefix, asserted).
+- **Pose:** she gathers 1.9-2.3 s (pelvis drops 3.4 cm glb, hunch, chest + head dip), FLARES on the strike (wings thrown up/out, tips
+  flicked, tail up), kicks on the re-strike, settles 4.6-5.7 s as the bolts are drawn away. Legs solved per key (hip + shin pitch IK,
+  foot re-aimed to the idle's world turn): her soles stay planted (0.35 mm). Outside 1.85-5.8 s every bone = the live idle (0.000 mm).
+- **Glow:** the bolts are merged INTO her `aura` mesh (her 295 aura verts first, unchanged) because the game draws only body / eyes /
+  the glow part; Voltowrak's look now has `energy: true` (M250: see-through, additive, crackle), which also applies to her crest + shards.
+- **Wiring:** any glb clip named `idle_<x>` plays as her idle every 3rd idle loop (spirit-rig `idleVariant`, spirit-rig-body swaps at
+  the loop seam). No per-spirit code: the next prop-library spirits only need their clip.
+- **Bones:** 30. three r183 skins from a float bone TEXTURE (skinning_pars_vertex: `uniform highp sampler2D boneTexture`, no uniform
+  array, no maxBones), so the limit is texture size (30 bones = a 12x12 texture; WebGL2 / UHD 630 MAX_TEXTURE_SIZE 16384) and
+  JOINTS_0 uint8 (255). 30 is fine.
+- three-check-s2.mts ALL PASS (two s1 asserts MOVED: 'body pose = idle' -> 'body = idle outside the pose window' + 'posed on the strike';
+  new 'feet planted' = her soles). voltowrak-idle-bolts-s2-blender.jpg = Blender's importer, t = 1.0 / 2.15 / 2.6 / 3.6 / 4.9 / 5.6 s.
