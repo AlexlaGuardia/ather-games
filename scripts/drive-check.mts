@@ -12,7 +12,7 @@
 import puppeteer from 'puppeteer-core'
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/drive-check'), q = flag('--q', '')
+const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/drive-check'), q = flag('--q', ''), leg = flag('--leg', '')   // --leg parapet: only the parapet leg
 mkdirSync(out, { recursive: true })
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
@@ -68,6 +68,7 @@ try {
   }
   const tp = async (x: number, z: number, yaw: number, speed: number) => { await kp.evaluate((a: number[]) => (window as any).__drive.tp(...a), [x, z, yaw, speed]); await run(0.2, `({ throttle: ${speed > 0 ? 0.25 : 0}, steer: 0, handbrake: false })`) }
 
+  if (leg !== 'parapet') {
   // ── flat dry land: a 60 x 220 m patch (the zone-courser-check search, wider) ──
   const meta = JSON.parse(readFileSync('public/open/continent.json', 'utf8')) as { places: { id: string; x: number; z: number }[]; network: { bridges: { pts: number[][]; width: number }[] } }
   const p0 = meta.places[0]
@@ -150,6 +151,7 @@ try {
     else console.log('  camera trail: no camAt() on this build (pre-fix): not measured')
   }
 
+  }
   // ── a parapet: the 127 m bridge, a 25 deg glance at 20 m/s ──
   {
     // a span over open water (bridgeRail only holds where the land beside the deck has fallen away: region.ts), 12 m of
@@ -179,10 +181,11 @@ try {
     const hi = s.findIndex(q => offOf(q) >= rail - 0.05)
     const after = hi >= 0 ? s.find(q => q.t >= s[hi].t + 1) : undefined
     const v1 = after ? Math.hypot(after.vx, after.vz) : NaN
-    const maxOff = Math.max(...s.map(offOf))
+    // over the slide (contact to 1 s after): a slide along a short span carries the car off the deck's END, which is not the rail failing
+    const maxOff = Math.max(...s.filter(q => hi < 0 || q.t <= s[hi].t + 1).map(offOf))
     nums.parapet_v1 = +v1.toFixed(1)
     console.log(`  bridge (${b.L.toFixed(0)} m, rail at ${rail.toFixed(1)} m off its line): contact at ${hi >= 0 ? s[hi].t.toFixed(2) : 'never'} s, furthest off ${maxOff.toFixed(2)} m`)
-    ok(hi >= 0 && maxOff < rail + 0.6, `parapet holds the car on the deck (furthest ${maxOff.toFixed(2)} m off, rail ${rail.toFixed(1)})`)
+    ok(hi >= 0 && maxOff < rail + 0.6, `parapet holds the car on the deck for the 1 s slide (furthest ${maxOff.toFixed(2)} m off, rail ${rail.toFixed(1)})`)
     ok(v1 >= 10, `parapet glance: ${v1.toFixed(1)} m/s 1 s after contact from 20 m/s (want >= 10: a slide, not a stop)`)
   }
   await kp.screenshot({ path: `${out}/drive-end.png` })
