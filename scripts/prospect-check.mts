@@ -5,6 +5,7 @@
 // asked: the script forces frames with screenshots (the channel and the arrival ride frames).
 //   npx tsx scripts/prospect-check.mts [--url http://localhost:3202] [--out dir]
 import { collect } from './lib/loot.mts'
+import { wildsAt } from './lib/wilds-tp.mts'
 import puppeteer from 'puppeteer-core'
 import { readFileSync, existsSync } from 'fs'
 import { parseWilds, BIOME, type WildsMeta } from '../src/app/shimmer/open/ather/wilds'
@@ -18,9 +19,12 @@ const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); retu
 const out = flag('--out', '/tmp'), url = flag('--url', 'https://ather.games')
 const D = 'public/open/wilds/'
 const index = JSON.parse(readFileSync(D + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number; nodes: { i: number; j: number; zone?: Zone }[] }[] }
+const picks: NonNullable<typeof pick>[] = []
 let pick: { tile: string; tx: number; ty: number; cx: number; cz: number; cy: number; s: number; sx: number; sz: number; sy: number; id: string; kind: CrystalKind } | null = null
 for (const t of index.tiles) {
-  if (pick || !existsSync(D + t.name + '.bin')) continue
+  if (picks.length >= 6) break
+  pick = null
+  if (!existsSync(D + t.name + '.bin')) continue
   const meta = JSON.parse(readFileSync(D + t.name + '.json', 'utf8')) as WildsMeta
   const b = readFileSync(D + t.name + '.bin'), bio = readFileSync(D + t.name + '.biome')
   const zm = new Map(t.nodes.map(n => [`${n.i},${n.j}`, n.zone ?? 'meadows']))
@@ -34,12 +38,14 @@ for (const t of index.tiles) {
       pick = { tile: t.name, tx: t.tx, ty: t.ty, cx: c.x, cz: c.z, cy: c.y, s: c.s, sx, sz, sy, id: c.id, kind: c.kind }
     }
   }
+  if (pick) picks.push(pick)   // one candidate a tile: the check's parse lacks the page's clearings / edits / roads, so a node may not stand live
 }
+pick = picks[0] ?? null
 if (!pick) { console.log('no low-gem (earth/water) node with clear ground found'); process.exit(1) }
-const ITEM = CRYSTAL_ITEM[pick.kind]
-const P = pick, TM = 1000
-const wx = P.sx + P.tx * TM, wz = P.sz + P.ty * TM, cwx = P.cx + P.tx * TM, cwz = P.cz + P.ty * TM
-const dx = cwx - wx, dz = cwz - wz, yaw = Math.atan2(-dx, -dz), pitch = -Math.atan2(P.sy + 1.6 - (P.cy + 0.55 * P.s), Math.hypot(dx, dz))
+const TM = 1000
+const aimOf = (P: NonNullable<typeof pick>) => { const wx = P.sx + P.tx * TM, wz = P.sz + P.ty * TM, cwx = P.cx + P.tx * TM, cwz = P.cz + P.ty * TM
+  const dx = cwx - wx, dz = cwz - wz; return { wx, wz, yaw: Math.atan2(-dx, -dz), pitch: -Math.atan2(P.sy + 1.6 - (P.cy + 0.55 * P.s), Math.hypot(dx, dz)) } }
+let P = pick, ITEM = CRYSTAL_ITEM[P.kind], { wx, wz, yaw, pitch } = aimOf(P)
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const p = await br.newPage(); await p.setViewport({ width: 1280, height: 800 })
@@ -49,16 +55,19 @@ await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 
 await p.waitForFunction(() => !!(window as any).__ather?.mine, { timeout: 180000 }); await sleep(2000)
 // __ather.mine exists at mount but the Wilds index/network/tiles load after it: a travel sent before they land only toasts
 // "still loading". Re-send until the keeper is in the Wilds (never loosens an assert, just waits for the world).
-for (let i = 0; i < 40 && (await p.evaluate(() => (window as any).__ather.zone())) !== 'wilds'; i++) {
-  await p.evaluate((P) => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'check', tile: P.tile, x: P.sx, y: P.sy, z: P.sz, biome: 4, made: 0 } }), P)
-  await sleep(4000)
-}
-if ((await p.evaluate(() => (window as any).__ather.zone())) !== 'wilds') { console.log('never reached the Wilds'); console.log('FAIL'); await br.close(); process.exit(1) }
-await sleep(10000)
+// each candidate in turn until the page's own crosshair finds it (M305 leftovers 11-30: the first low-gem node the check's parse found
+// did not stand live; the page parses with clearings / edits / roads the check does not have)
 const frame = async (name = '_frame') => { try { await p.screenshot({ path: `${out}/${name}.png` }) } catch { /* slow */ } }
-await p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => d.textContent?.includes('Click to play')); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' })
-await p.evaluate((a) => { const A = (window as any).__ather; A.tp(a.wx, a.wz, a.yaw); A.look(a.yaw, a.pitch) }, { wx, wz, yaw, pitch }); await sleep(3000)
-await p.evaluate((a) => (window as any).__ather.look(a.yaw, a.pitch), { yaw, pitch })
+for (const cand of picks) {
+  P = cand; ITEM = CRYSTAL_ITEM[P.kind]; ({ wx, wz, yaw, pitch } = aimOf(P))
+  try { await wildsAt(p, wx, wz, { yaw, tol: 4, settle: 6000 }) } catch (e) { console.log(`candidate ${P.tile}: ${String(e).slice(0, 200)}`); continue }   // shared helper: the game's travel streams the tile
+  await p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => d.textContent?.includes('Click to play')); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' })
+  await p.evaluate((a) => { const A = (window as any).__ather; A.tp(a.wx, a.wz, a.yaw); A.look(a.yaw, a.pitch) }, { wx, wz, yaw, pitch }); await sleep(3000)
+  await p.evaluate((a) => (window as any).__ather.look(a.yaw, a.pitch), { yaw, pitch })
+  const got = await p.evaluate(() => (window as any).__ather.crystal())
+  console.log(`candidate ${P.tile} ${P.id} (${P.kind}): aimed ${got?.id ?? 'nothing'}`)
+  if (got?.id === P.id) break
+}
 for (let i = 0; i < 3; i++) await frame()
 await frame('prospect-1-aim')
 const res: Record<string, unknown> = { pick: { tile: P.tile, id: P.id, kind: P.kind, item: ITEM }, stance: await p.evaluate(() => (window as any).__ather.stance()?.kind), aimed: await p.evaluate(() => (window as any).__ather.crystal()) }

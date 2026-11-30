@@ -24,7 +24,9 @@ export const TILE_M = 1000
 /** the tile name + local coords of a Wilds point (wilds-world.ts tileOf / tileCentre) */
 export function wildsTileOf(x: number, z: number) {
   const tx = Math.floor((x + TILE_M / 2) / TILE_M), ty = Math.floor((z + TILE_M / 2) / TILE_M)
-  return { tile: `w${tx}_${ty}`, lx: x - tx * TILE_M, lz: z - ty * TILE_M }
+  // the anchor tile (0,0) is named 'first-wilds' in the index, not w0_0 (wilds-world.ts: first-wilds = (0,0); M305 leftovers 11-30: Greg's
+  // waymark + the Springs square sit on it and the travel refused 'no Wilds tile w0_0')
+  return { tile: tx === 0 && ty === 0 ? 'first-wilds' : `w${tx}_${ty}`, lx: x - tx * TILE_M, lz: z - ty * TILE_M }
 }
 export interface WildsAt { zone: string; x: number; z: number; y: number; tile: string; d: number }
 export interface WildsAtOpts { yaw?: number; pin?: boolean; settle?: number; timeout?: number; tol?: number; log?: boolean }
