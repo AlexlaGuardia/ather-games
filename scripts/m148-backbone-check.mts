@@ -7,10 +7,15 @@
 // Times are read off the combat clock (a slow software GPU runs the sim slower than the wall).
 //   OWNER_KEY=... npx tsx scripts/m148-backbone-check.mts [--url ...] [--out dir]
 import puppeteer, { type Page } from 'puppeteer-core'
-import { RANGE_GUNS } from '../src/app/shimmer/open/shared/gunplay'
+import { RANGE_GUNS, M265_RHYTHM, m265Bake, withRhythm } from '../src/app/shimmer/open/shared/gunplay'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), OUT = flag('--out', '/tmp'), KEY = process.env.OWNER_KEY
-const bb = RANGE_GUNS.find(g => g.id === 'backbone')!
+// M305 leftovers 11-30: the Backbone as the game fires it NOW (M150 s6 + M195/M265: a 4-round burst, gap 0.07, delay 0.6, 22.1 a round).
+// The check hard-wired M148's first rhythm (3 rounds, 0.09 / 0.45 = a 0.63 s cycle); every rhythm number below derives from this row.
+const bb = withRhythm(m265Bake(RANGE_GUNS.find(g => g.id === 'backbone')!), M265_RHYTHM.backbone?.BURST_GAP, M265_RHYTHM.backbone?.BURST_DELAY)
+const B = bb.burst, GAP = bb.burstGap, CYC = (B - 1) * GAP + bb.fireCd
+const IN3 = (() => { let n = 0; for (let k = 0; k * CYC <= 2.95; k++) for (let i = 0; i < B; i++) if (k * CYC + i * GAP <= 2.95) n++; return n })()
+const T_DELAY = 0.75, T_GAP = 0.12   // the tuner leg's off-default dials (RHYTHM_DIALS range)
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
 const poll = async (f: () => Promise<boolean>, ms = 60000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f().catch(() => false)) return true; await sleep(200) } return false }
@@ -55,16 +60,16 @@ async function run(phone: boolean) {
   if (phone) await p.screenshot({ path: `${OUT}/m148-${L}.png` })
   const atLift = (await tr()).reduce((s, r) => s + r.n, 0); await lift(); await sleep(6000)
   const T = await tr(), t0 = T[0].t, all = T.flatMap(r => Array.from({ length: r.n }, () => r.t - t0)), in3 = all.filter(t => t <= 2.95).length
-  ok(in3 === 15, `1. ${L}: hold 3 s = ${in3} rounds`)
-  const starts = all.filter((_, i) => i % 3 === 0), drift = starts.map((t, i) => t - i * 0.63), worst = Math.max(...drift.map(Math.abs)); ok(worst <= 0.055, `1. ${L}: ${starts.length} bursts, 0.63 s apart (worst off ${worst.toFixed(3)} s, a frame is 0.05)`)
-  ok(all.every((t, i) => i % 3 === 0 || Math.abs(t - starts[Math.floor(i / 3)] - (i % 3) * 0.09) <= 0.055), `1. ${L}: rounds 0.09 s apart`)
-  ok(all.length % 3 === 0 && all.length - atLift <= 5, `2. ${L}: released at ${atLift}, ended on ${all.length} (whole bursts)`)
+  ok(in3 === IN3, `1. ${L}: hold 3 s = ${in3} rounds (want ${IN3})`)
+  const starts = all.filter((_, i) => i % B === 0), drift = starts.map((t, i) => t - i * CYC), worst = Math.max(...drift.map(Math.abs)); ok(worst <= 0.055, `1. ${L}: ${starts.length} bursts, ${CYC.toFixed(2)} s apart (worst off ${worst.toFixed(3)} s, a frame is 0.05)`)
+  ok(all.every((t, i) => i % B === 0 || Math.abs(t - starts[Math.floor(i / B)] - (i % B) * GAP) <= 0.055), `1. ${L}: rounds ${GAP} s apart`)
+  ok(all.length % B === 0 && all.length - atLift <= B + 2, `2. ${L}: released at ${atLift}, ended on ${all.length} (whole bursts)`)
   ok(T.reduce((s, r) => s + r.st, 0) >= all.length - 1, `4. ${L}: ${T.reduce((s, r) => s + r.st, 0)} streaks for ${all.length} rounds`)
   ok((await gun(p)).osc - osc0 >= all.length * 3, `4. ${L}: ${((await gun(p)).osc - osc0) / 3} shot sounds for ${all.length} rounds`)
   ok(T.every(r => r.kick > 0), `4. ${L}: the gun snaps on every round (${T.map(r => r.kick.toFixed(1)).join(' ')})`)
   // 3. tap
   await fill(); await sleep(1500); await clear(); await press(); await sleep(120); if (!(await tr()).length) await sleep(250); await lift(); await sleep(5000)
-  const n = (await tr()).reduce((s, r) => s + r.n, 0); ok(n === 3, `3. ${L}: a tap = ${n} rounds`)
+  const n = (await tr()).reduce((s, r) => s + r.n, 0); ok(n === B, `3. ${L}: a tap = ${n} rounds (one burst of ${B})`)
   // 5. empties and reloads
   await p.evaluate(() => { const c = (window as any).__ather.combat(); c.keeper.ammo = 5 }); await sleep(500); await clear(); await press()
   ok(await poll(async () => (await gun(p)).rel > 0), `5. ${L}: emptied, it reloads`); await lift()
@@ -86,15 +91,15 @@ try {
     const set = (k: string, v: number) => p.evaluate((k, v) => { const e = document.querySelector<HTMLInputElement>(`[data-knob="${k}"]`)!; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(e, String(v)); e.dispatchEvent(new Event('input', { bubbles: true })) }, k, v)
     const val = (k: string) => p.evaluate(k => Number(document.querySelector<HTMLInputElement>(`[data-knob="${k}"]`)?.value ?? NaN), k)
     await tuner(); ok(!(await p.$('[data-knob="BURST_GAP"]')), 'tuner: no burst dials on the Repeater')
-    await pick('backbone'); ok((await val('BURST_GAP')) === 0.09 && (await val('BURST_DELAY')) === 0.45, `tuner: dials at ${await val('BURST_GAP')} / ${await val('BURST_DELAY')}`)
+    await pick('backbone'); ok((await val('BURST_GAP')) === GAP && (await val('BURST_DELAY')) === bb.fireCd, `tuner: dials at ${await val('BURST_GAP')} / ${await val('BURST_DELAY')}`)
     const read0 = await p.$eval('[data-rhythm-read]', e => e.textContent)
-    const o0 = await p.evaluate(() => (window as any).__osc); await set('BURST_DELAY', 0.6); await set('BURST_GAP', 0.12); await sleep(4000)
+    const o0 = await p.evaluate(() => (window as any).__osc); await set('BURST_DELAY', T_DELAY); await set('BURST_GAP', T_GAP); await sleep(4000)
     ok((await p.evaluate(() => (window as any).__osc)) - o0 >= 9, 'tuner: Fire plays the bursts aloud')
     const read1 = await p.$eval('[data-rhythm-read]', e => e.textContent); const ps = (s: string | null) => s?.match(/([\d.]+) a second/)?.[1]
     ok(!!ps(read0) && ps(read0) === ps(read1), `tuner: ${read0} -> ${read1}`); await p.screenshot({ path: `${OUT}/m148-tuner.png` })
-    await tuner(); await pick('backbone'); ok((await val('BURST_DELAY')) === 0.6 && (await val('BURST_GAP')) === 0.12, 'tuner: saved across a reload')
-    await wilds(p, false); await tapKey(p, 'KeyR'); ok(await poll(async () => (await gun(p)).id === 'backbone' && Math.abs((await gun(p)).cd - 0.6) < 1e-9), `tuner: the Ather fires it at ${(await gun(p)).cd} / ${(await gun(p)).gap}`)
-    await tuner(); await pick('backbone'); await p.evaluate(() => [...document.querySelectorAll('button')].find(b => b.textContent === 'Reset to defaults')!.click()); await sleep(500); ok((await val('BURST_DELAY')) === 0.45, 'tuner: reset puts it back')
+    await tuner(); await pick('backbone'); ok((await val('BURST_DELAY')) === T_DELAY && (await val('BURST_GAP')) === T_GAP, 'tuner: saved across a reload')
+    await wilds(p, false); await tapKey(p, 'KeyR'); ok(await poll(async () => (await gun(p)).id === 'backbone' && Math.abs((await gun(p)).cd - T_DELAY) < 1e-9), `tuner: the Ather fires it at ${(await gun(p)).cd} / ${(await gun(p)).gap}`)
+    await tuner(); await pick('backbone'); await p.evaluate(() => [...document.querySelectorAll('button')].find(b => b.textContent === 'Reset to defaults')!.click()); await sleep(500); ok((await val('BURST_DELAY')) === bb.fireCd, 'tuner: reset puts it back')
   } else if (!KEY) console.log('SKIP tuner (no OWNER_KEY)')
   ok(errs.length === 0, `0 page errors${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''}`)
 } catch (e) { ok(false, String(e).slice(0, 300)) }
