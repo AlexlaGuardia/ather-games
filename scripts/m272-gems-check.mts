@@ -68,9 +68,13 @@ try {
     for (const K of KINDS) {
       for (const at of K.cand) {
         const w = await wildsAt(d1, ...at).catch(e => { console.log('  ', String(e)); return null }); if (!w) continue
-        const mine = (await waitKind(d1, K.kind, 2, 45000)).filter(t => t.kind === K.kind).map(t => t.id).sort()
+        const live = (await waitKind(d1, K.kind, 2, 45000)).filter(t => t.kind === K.kind), mine = live.map(t => t.id).sort()
         console.log(`  ${K.name} at (${at}): ${mine.length} drawn live${mine.length ? ` (${mine.slice(0, 4).join(' ')}${mine.length > 4 ? ' ...' : ''})` : ''}`)
-        if (mine.length >= 2) { pick[K.kind] = { at, worked: mine[0], timed: mine[1] }; break }
+        if (mine.length >= 2) {
+          // nothing is seeded in this context, so every one of them stands FULL (dep 0): the full state of every kind
+          ok(live.every(t => t.dep === 0), `${K.name}: unworked (nothing seeded) every drawn one stands full, dep 0 (${live.map(t => t.dep).join(',')})`)
+          pick[K.kind] = { at, worked: mine[0], timed: mine[1] }; break
+        }
       }
       ok(!!pick[K.kind], `${K.name}: a live spot with >= 2 drawn as the model ${pick[K.kind] ? `(${pick[K.kind].at}: work ${pick[K.kind].worked}, time ${pick[K.kind].timed})` : ''}`)
     }
