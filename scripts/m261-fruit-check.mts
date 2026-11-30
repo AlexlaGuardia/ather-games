@@ -131,7 +131,7 @@ try {
     ok(await p.evaluate(j => !!document.querySelector(`[data-panel="bench"] [data-job="${j}"]`), `grill-${d}`), `B the hearth lists Grill: ${d}`)
   const D = 'grilled_rinn_sunfruit'
   await click(`[data-job-pick="grill-${D}"]`); await sleep(300)
-  for (const i of ['shimmerscale', 'aqual_sauce', 'sunfruit']) { await click(`[data-src-item="${i}"] [data-move="all"]`); await sleep(400) }
+  for (const i of ['shimmerscale', 'aqual_sauce', 'sunfruit', 'shard_salt']) {   /* M312: the salt into the store too (m234 6db74383) */ await click(`[data-src-item="${i}"] [data-move="all"]`); await sleep(400) }
   await click('[data-qty="max"]'); await sleep(200)
   await shot('b-hearth')
   await click('[data-act="focus"] button')

@@ -112,6 +112,7 @@ try {
     ok(await p.evaluate(j => !!document.querySelector(`[data-panel="bench"] [data-job="${j}"]`), job), `B the hearth lists ${job} (${el})`)
     await click(`[data-job-pick="${job}"]`); await sleep(300)
     await click(`[data-src-item="${NAME[el]}"] [data-move="all"]`); await sleep(400)
+    await click('[data-src-item="shard_salt"] [data-move="all"]'); await sleep(400)   // M312: a focus spends the room store only: the salt goes in like the food (m234 6db74383)
     if (el === 'mana') { await click('[data-src-item="shimmerscale"] [data-move="all"]'); await sleep(400) }
     await click('[data-qty="max"]'); await sleep(200)
     if (el === 'mana') await shot('b-hearth')

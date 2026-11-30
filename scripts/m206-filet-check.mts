@@ -90,6 +90,7 @@ try {
     ok(await p.evaluate(j => !!document.querySelector(`[data-panel="bench"] [data-job="${j}"]`), `roast-${dish}`), `C the hearth lists Roast: ${dish}`)
     await click(`[data-job-pick="roast-${dish}"]`); await sleep(300)
     await click(`[data-src-item="${f}"] [data-move="all"]`); await sleep(400)
+    await click('[data-src-item="shard_salt"] [data-move="all"]'); await sleep(400)   // M312: a focus spends the room store only: the salt goes in like the food (m234 6db74383)
     await click('[data-qty="max"]'); await sleep(200)
     if (dish === ROASTS[0][1]) await shot('c-hearth')
     await click('[data-act="focus"] button')
