@@ -3968,5 +3968,37 @@
   "desc": "Courser hitting a wall or rail: a low thump, harder the more speed it took",
   "source": "synth",
   "bus": "sfx"
+ },
+ {
+  "id": "radio-host-lastdark",
+  "area": "courser",
+  "status": "proposed",
+  "note": "M332: the courser radio; proposed. In play it sounds only when the three radio-host rows are yay, or with ?radio=1 on the continent URL",
+  "desc": "Lastdark studio host Marta Lowe: the on-air lines (lark 11-30e), pre-rendered with edge-tts en-IE-EmilyNeural (public/open/radio, scripts/m332-radio-render.mts)",
+  "source": "synth"
+ },
+ {
+  "id": "radio-host-duskfall",
+  "area": "courser",
+  "status": "proposed",
+  "note": "M332: the courser radio; proposed. In play it sounds only when the three radio-host rows are yay, or with ?radio=1 on the continent URL",
+  "desc": "Duskfall studio host Dez Harlow: the on-air lines (lark 11-30e), pre-rendered with edge-tts en-US-BrianNeural (public/open/radio, scripts/m332-radio-render.mts)",
+  "source": "synth"
+ },
+ {
+  "id": "radio-host-deep-night",
+  "area": "courser",
+  "status": "proposed",
+  "note": "M332: the courser radio; proposed. In play it sounds only when the three radio-host rows are yay, or with ?radio=1 on the continent URL",
+  "desc": "Deep Night studio host Ambrose Vantry: the on-air lines (lark 11-30e), pre-rendered with edge-tts en-GB-ThomasNeural (public/open/radio, scripts/m332-radio-render.mts)",
+  "source": "synth"
+ },
+ {
+  "id": "radio-static",
+  "area": "courser",
+  "status": "proposed",
+  "note": "M332: the courser radio; proposed. Plays with the radio (?radio=1)",
+  "desc": "Radio static: band-passed noise between stations and on the frontier roads (trail, pass), where reception fades",
+  "source": "synth"
  }
 ]

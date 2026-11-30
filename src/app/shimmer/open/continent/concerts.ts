@@ -44,19 +44,30 @@ export const ACTS = ARTISTS
 export const artistById = (id: string) => ARTISTS.find(a => a.id === id) ?? null
 
 // ── the schedule ──
-/** game hours per slot (6 slots a day: ~10.7 real minutes each) */
+/** game hours per slot, nominal (M332: the starts below are the calendar words now, so slots run 1 to 7 hours) */
 export const SET_H = 4
 /** the last part of a slot is the changeover: nobody on stage, the lights down */
 export const CHANGE_H = 0.5
-/** slot 0 (00:00) opens with Juniper Wells (the gothic set at midnight), then Lantern Hour at 04:00, Ivory Ash at 08:00, round again */
+/** M332 (Magii 3e72ab0, lark 11-30e G1): every set starts on one of the six calendar words (world/calendar.md:132-137), so a host can
+ *  say when with no clock: deep night 00, Lastdark 04, first light 05, Highsun 12, Lowsun 16, Duskfall 18 (the old 08 and 20 starts
+ *  moved to first light and Duskfall). The hour of each word is Jin's (dawn 05, dusk 18 on this clock). */
+export const SET_STARTS: readonly { h: number; when: 'deep night' | 'Lastdark' | 'first light' | 'Highsun' | 'Lowsun' | 'Duskfall' }[] = [
+  { h: 0, when: 'deep night' }, { h: 4, when: 'Lastdark' }, { h: 5, when: 'first light' }, { h: 12, when: 'Highsun' }, { h: 16, when: 'Lowsun' }, { h: 18, when: 'Duskfall' },
+]
+/** slot 0 (deep night) opens with Juniper Wells (the gothic set at midnight), then Lantern Hour at Lastdark, Ivory Ash at first light, round again */
 const FIRST = 2
 export interface SetNow { slot: number; artist: Artist; live: boolean; start: number; end: number }
 /** what the stage holds at `hour` (0..24): the slot's artist, and whether the set is on (false in the changeover) */
 export function setAt(hour: number): SetNow {
-  const h = ((hour % 24) + 24) % 24, slot = Math.floor(h / SET_H)
-  const artist = ARTISTS[(slot + FIRST) % ARTISTS.length], start = slot * SET_H, end = start + SET_H - CHANGE_H
+  const h = ((hour % 24) + 24) % 24
+  let slot = 0
+  while (slot + 1 < SET_STARTS.length && SET_STARTS[slot + 1].h <= h) slot++
+  const artist = ARTISTS[(slot + FIRST) % ARTISTS.length], start = SET_STARTS[slot].h, next = slot + 1 < SET_STARTS.length ? SET_STARTS[slot + 1].h : 24
+  const end = next - CHANGE_H
   return { slot, artist, live: h < end, start, end }
 }
+/** the calendar word a set starting at `start` (an hour from SET_STARTS) is announced with */
+export const whenOf = (start: number) => SET_STARTS.find(s => s.h === start)?.when ?? null
 
 // ── the audio hook ──
 /** the music bus's place for an artist's set (slots `music-concert-<id>-day` / `-night`, shared/music.ts) */

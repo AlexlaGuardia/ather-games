@@ -17,6 +17,9 @@ import { GLADE_ROOMS, NODE_PREFIX, ROOM_PREFIX, cleanProps, isRoom, type GladeRo
 import { NODE_CRYSTALS, NODE_CRYSTAL_S, NODE_TREES, nodeName, nodeTree, nodeTrunk } from './glade-nodes'
 import { crownOf } from './forestry'
 import type { Box } from '../terrain-world'
+import { STUDIOS } from '../radio/radio-lines'
+/** M332: the role of a radio studio's sign */
+export const STUDIO_ROLE = 'studio'
 
 // M169: 'Build' = the building catalog (furniture.ts `build`, build-catalog.ts), shown by its sub-categories (`sub`), apart from Furniture
 export type SceneryGroup = 'Nodes' | 'Rooms' | 'Trees' | 'Bushes' | 'Plants' | 'Rocks and logs' | 'Fences and signs' | 'Crystals' | 'Props' | 'Build' | 'Furniture'
@@ -33,6 +36,8 @@ export interface SceneryKind {
   model: { glb: string; fit: number; look?: string; yaw?: number; glow?: number } | { crystal: string } | { piece: string } | { filler: string } | { node: string } | { room: GladeRoom } | { decor: string }
   /** M272 s2: the one garden map this kind is placed on (a decor tree); absent = the usual rules */
   only?: GardenMap
+  /** M332: what a piece of this kind MEANS (builder-props Prop.role, M330) when the piece has no role of its own: 'studio' */
+  role?: string
 }
 const words = (id: string) => { const s = id.replace(/[_-]+/g, ' '); return s[0].toUpperCase() + s.slice(1) }
 
@@ -69,6 +74,8 @@ export const FILLER: Readonly<Record<string, Omit<SceneryKind, 'k' | 'model'>>> 
   // its turn point is the corner post, so the whole thing sits on the grid like a straight piece
   'fence-corner': { group: 'Fences and signs', label: 'Fence corner', w: 2.15, d: 2.15, h: 1.13, solid: true, arms: [{ x: 0.5, z: 0, w: 1, d: 0.15, h: 1.1 }, { x: 0, z: 0.5, w: 0.15, d: 1, h: 1.1 }], ends: [[1, 0], [0, 1]] },
   sign: { group: 'Fences and signs', label: 'Blank sign', w: 1.13, d: 0.23, h: 1.55, solid: true, box: { w: 0.3, d: 0.3, h: 1.5 } },
+  // BETA M332: the radio studios' signs (lark 11-30e C, MAIN): Alex places a studio in a heartland Nyx town with one; role 'studio' (M330)
+  ...Object.fromEntries(STUDIOS.map(st => [`studio-${st.id}`, { group: 'Fences and signs' as const, label: st.sign, w: 1.13, d: 0.23, h: 1.55, solid: true, box: { w: 0.3, d: 0.3, h: 1.5 }, role: STUDIO_ROLE }])),
 }
 
 // ── BETA M272 s2: THE GARDEN DECOR TREES (decor-trees.ts builds them; Alex-locked art, canon glossary names). Each is EXCLUSIVE to one
@@ -104,6 +111,10 @@ export const SCENERY: readonly SceneryKind[] = [
     return { k: `piece:${id}`, group: f.build ? 'Build' : 'Furniture', ...(f.build ? { sub: f.build } : {}), label: f.name, w: f.w, d: f.d, h: f.h, solid: f.solid, panel: f.panel, ...(parts ? { arms: parts } : {}), model: { piece: id } } }),
 ]
 export const SCENERY_BY: ReadonlyMap<string, SceneryKind> = new Map(SCENERY.map(s => [s.k, s]))
+/** M332: a placed piece's role: its own (M330, the builder keeps it), else its kind's (a studio sign = 'studio') */
+export const roleOf = (p: Pick<Prop, 'k' | 'role'>) => p.role ?? SCENERY_BY.get(p.k)?.role ?? null
+/** M332: the radio studio a placed piece stands for (a studio sign), or null */
+export const studioOf = (p: Pick<Prop, 'k' | 'role'>) => roleOf(p) === STUDIO_ROLE ? STUDIOS.find(st => p.k === `filler:studio-${st.id}`) ?? null : null
 // ── BETA M85 s1: SCENERY MODE ON THE WILDS. The Wilds take the plain scenery only: no tutorial nodes, no garden rooms (both are the
 //    Glade's own, read by the Glade's tutorial), and nothing that floats (lilies read the Glade's water). Every other kind, the same
 //    palette, the same sizes, the same blocking. The Glade keeps every kind.

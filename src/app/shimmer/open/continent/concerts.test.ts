@@ -1,7 +1,7 @@
 // M317 s1: the venue, schedule and audio hook. Run: npx tsx src/app/shimmer/open/continent/concerts.test.ts
 import { readFileSync, existsSync } from 'fs'
 import { gunzipSync } from 'zlib'
-import { ARTISTS, setAt, SET_H, CHANGE_H, standings, musicPlaceAt, EAR_R, concertPlace, VENUE_ZONE, VENUE_ID, venueOf, STAGE_SPOT, WING_SPOTS, LAMPS, concertTalk, concertLine, GREET, SILENT_SET, VENUE_TOWN } from './concerts'
+import { ARTISTS, setAt, SET_H, SET_STARTS, whenOf, CHANGE_H, standings, musicPlaceAt, EAR_R, concertPlace, VENUE_ZONE, VENUE_ID, venueOf, STAGE_SPOT, WING_SPOTS, LAMPS, concertTalk, concertLine, GREET, SILENT_SET, VENUE_TOWN } from './concerts'
 import { FURNITURE } from '../ather/furniture'
 import { cleanZones } from '../../world/builder-zones'
 import { zoneParts, zonePartBoxes, zoneKeepOut, zoneClearRects } from '../ather/zone-parts'
@@ -18,11 +18,14 @@ ok(new Set(ARTISTS.flatMap(a => a.members.map(m => m.id))).size === ARTISTS.redu
 
 // the schedule: a rotation by the day clock, each artist a slot in turn, a changeover at the end of each slot
 const seen = new Set<string>()
-for (let h = 0; h < 24; h += SET_H) { const s = setAt(h + 0.1); seen.add(s.artist.id); ok(s.live, `a set is on just after ${h}:00`); ok(!setAt(h + SET_H - CHANGE_H / 2).live, `the changeover before ${h + SET_H}:00`) }
+SET_STARTS.forEach(({ h }, i) => { const nx = SET_STARTS[i + 1]?.h ?? 24, s = setAt(h + 0.1); seen.add(s.artist.id); ok(s.live && s.start === h, `a set is on just after ${h}:00`); ok(!setAt(nx - CHANGE_H / 2).live, `the changeover before ${nx}:00`) })
+// M332 (Magii 3e72ab0): every set starts on a calendar word, and the six words are the six starts
+ok(SET_STARTS.map(s => `${s.h}:${s.when}`).join(',') === '0:deep night,4:Lastdark,5:first light,12:Highsun,16:Lowsun,18:Duskfall', 'set starts = the six words (08 -> first light, 20 -> Duskfall)')
+ok(whenOf(5) === 'first light' && whenOf(18) === 'Duskfall' && whenOf(8) === null && whenOf(20) === null, 'no set starts at 08 or 20')
 ok(seen.size === 3, 'every artist gets a slot each day')
-ok(setAt(1).artist.id === 'juniper-wells' && setAt(5).artist.id === 'lantern-hour' && setAt(9).artist.id === 'ivory-ash' && setAt(13).artist.id === 'juniper-wells', 'the rotation order')
+ok(setAt(1).artist.id === 'juniper-wells' && setAt(4.2).artist.id === 'lantern-hour' && setAt(5).artist.id === 'ivory-ash' && setAt(19).artist.id === 'ivory-ash' && setAt(9).artist.id === 'ivory-ash' && setAt(13).artist.id === 'juniper-wells', 'the rotation order')
 ok(setAt(25).artist.id === setAt(1).artist.id && setAt(-1).artist.id === setAt(23).artist.id, 'hours wrap')
-for (const s of [setAt(1), setAt(9)]) ok(s.slot === Math.floor((s.start + 0.1) / SET_H), 'slot and start agree')
+for (const s of [setAt(1), setAt(9), setAt(19)]) ok(SET_STARTS[s.slot].h === s.start, 'slot and start agree')
 
 // standings: the live artist on stage, the other two in the wings; nobody on stage in a changeover
 const st = standings(9)

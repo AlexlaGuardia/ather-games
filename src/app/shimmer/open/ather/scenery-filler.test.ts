@@ -1,5 +1,5 @@
 // BETA M153 s1a+: the filler shapes. Run: npx tsx src/app/shimmer/open/ather/scenery-filler.test.ts
-import { floats, floatSpot, FILLER, SCENERY_BY, TILT_MAX, endSnap, fenceTilt, isSolid, sceneryBoxes, sceneryPlaced, turned } from './scenery'
+import { floats, floatSpot, FILLER, SCENERY_BY, TILT_MAX, endSnap, fenceTilt, isSolid, sceneryBoxes, sceneryPlaced, turned, roleOf, studioOf } from './scenery'
 import * as THREE from 'three'
 import { FILLER_IDS, fillerGeometry, tiltMatrix } from './scenery-filler'
 import { gladeLayerGround, gladeWaterAt, gladeWet, GLADE_WATER_DROP } from './glade-layer'
@@ -22,7 +22,11 @@ for (const id of FILLER_IDS) {
 }
 ok(tris < 4500, `all of it once: ${tris} triangles`)
 const solid = FILLER_IDS.filter(i => isSolid(P(i))).sort().join()
-ok(solid === ['fence', 'fence-corner', 'log-fallen', 'rock-large', 'rock-medium', 'sign', 'stump'].sort().join(), `blocks: ${solid}`)
+ok(solid === ['fence', 'fence-corner', 'log-fallen', 'rock-large', 'rock-medium', 'sign', 'studio-deep-night', 'studio-duskfall', 'studio-lastdark', 'stump'].sort().join(), `blocks: ${solid}`)   // M332: the studio signs block like the sign
+// M332: the radio studios' signs: role 'studio' from the kind (M330 Prop.role), its own role wins, labels = lark 11-30e C
+ok(['lastdark', 'duskfall', 'deep-night'].every(id => studioOf(P(`studio-${id}`))?.id === id && roleOf(P(`studio-${id}`)) === 'studio'), 'a studio sign is its studio, role studio')
+ok(studioOf(P('sign')) === null && roleOf(P('sign')) === null && studioOf(P('studio-duskfall', { role: 'shop' })) === null, 'a blank sign is no studio; an owner role wins')
+ok(SCENERY_BY.get('filler:studio-lastdark')?.label === 'Lastdark Studio' && SCENERY_BY.get('filler:studio-deep-night')?.label === 'Deep Night Studio', 'studio sign labels')
 const boxes = (p: Prop) => sceneryBoxes(sceneryPlaced([p], () => 3))
 const span = (b: { x0: number; x1: number; z0: number; z1: number }) => [b.x1 - b.x0, b.z1 - b.z0]
 const [f0] = boxes(P('fence')), [f1] = boxes(P('fence', { q: 1 })), diag = boxes(P('fence', { q: 0.5 }))

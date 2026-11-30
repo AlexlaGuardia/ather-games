@@ -88,6 +88,8 @@ import { BoardPanel, TradeHud, useLedger } from '../trade-ui'
 import { postBoard, accept, arrive, abandon, buy, GOODS, type Contract, type Supply } from '../trade'
 import { tuneFromSpec } from '../courser'
 import { tickCourserAudio } from '../courser-audio'   // M321: the courser's voice (engine, tyres, wind, tunnel echo, wall thumps)
+import { tickRadio } from '../radio/radio-player'   // M332: the courser radio (?radio=1)
+import { RadioHud } from '../radio/radio-hud'
 import { carPropsOn, carHitProps, newPropRun, PostFall, signGrid, postGrid, treeGridOf, type PropGrid } from '../car-props'   // M334 ?carprops=1
 import { modelById, pickCourser } from '../business/courser-lot'
 import { useFleet, getFleet, setFleet } from '../shared/fleet'
@@ -1101,6 +1103,8 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
     // M321: the courser's voice, eased toward the car each frame (silent on foot; gated: sounds.json yay or ?carsound=1)
     { const tA = R.tunnelAt(c.x, c.z)
       tickCourserAudio({ driving: !onFoot, speed: fwd, top: tuneRef.current.top, throttle, slip: slipAngle(c), vx: c.vx, vz: c.vz, airborne: c.airborne, inTunnel: !!tA && c.y < tA.y + TUNNEL_H, dt: frameDt }) }
+    // M332: the courser radio (?radio=1): tuned stations, the host, static on the frontier; silent on foot
+    tickRadio(!onFoot, under.road && under.d < 150 ? under.road.kind : null, frameDt)
     if (g) {
       const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), rx = Math.cos(c.yaw), rz = -Math.sin(c.yaw)
       let pitch = 0, roll = 0
@@ -1823,6 +1827,7 @@ function ContinentRideGame() {
           stickHint={hud.foot ? 'thumb here to move' : 'thumb here to drive'} row={{ side: 'left', top: hudSize === 'phone' ? PHONE_ROW_TOP : hud.foot ? 48 : 148 }} />
       )}
       {started && <PadBridge menuOpen={showMap || garage || !!board || bagOpen || vesselShop || !!deed || optionsOpen || !!talk} />}
+      {started && <RadioHud />}
       {started && <GameHud size={hudSize} pose={track as React.RefObject<CompassPose>} marks={questMarksRef} vitals={vitalsRef} mana={manaRef} casts={casts.castHud} entries={gunHud.holding ? gunHud.entries : hotbarEntries(inv)} sel={slot} onSelect={setSlot} onEquip={gunHud.holding ? undefined : (i: number) => setStance(st => equipSlot(st, i, getInv()))}
         dimmed={!hud.foot} input={!!hud.foot && !showMap && !garage && !board && !bagOpen && !vesselShop && !deed && !optionsOpen}
         minimap={mapState && <ContinentMiniMap map={mapState} track={track} onExpand={() => setShowMap(true)} box={openMapBox(hudSize)} />}
