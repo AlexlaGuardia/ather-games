@@ -78,12 +78,14 @@ try {
   const idx = JSON.parse(readFileSync('public/open/wilds/tiles.json', 'utf8')) as { tiles: IndexTile[] }
   const zoneOf = new Map<string, string>(); for (const t of idx.tiles) for (const n of t.nodes) zoneOf.set(`${t.name}:${n.i},${n.j}`, n.zone ?? 'meadows')
   const all = wildSpots(idx.tiles)
+  // --shore: the Moonberry leg takes a SHORE spot (fm:<tile>:<i,j>:s<k>, by open water), the 11-30 sweep's unpicked one
+  const SHORE = process.argv.includes('--shore'), want = (kind: string, f: any) => f.kind === kind && !f.picked && (!(SHORE && kind === 'moonberry') || /:s\d+$/.test(f.id))
   const find = async (kind: string) => {
-    for (const s of all.filter(s => s.kind === kind).filter((_, i) => i % 7 === 0).slice(0, 6)) {
+    for (const s of all.filter(s => s.kind === kind || (SHORE && kind === 'moonberry')).filter((_, i) => i % 7 === 0).slice(0, 6)) {
       await A('wmGoto', s.x, s.z)
-      await poll(async () => (await A('zone')) === 'wilds' && ((await A('forage', 40)) as any[] ?? []).some(f => f.kind === kind), 60000)
+      await poll(async () => (await A('zone')) === 'wilds' && ((await A('forage', 60)) as any[] ?? []).some(f => want(kind, f)), 60000)
       await sleep(3000)
-      const f = ((await A('forage', 60)) as any[] ?? []).find(f => f.kind === kind && !f.picked)
+      const f = ((await A('forage', 60)) as any[] ?? []).find(f => want(kind, f))
       if (f) return f as { id: string; x: number; z: number; kind: string }
     }
     return null
