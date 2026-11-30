@@ -23,13 +23,13 @@ const run = async () => {
   const row = (id: string) => sfx.SOUNDS.find(s => s.id === id)!
   const ids = ['step-grass', 'step-stone', 'step-wood', 'jump', 'land', 'hit-axe-tree', 'hit-prune-tree', 'hit-pick-crystal', 'hit-prospect-crystal', 'pickup-grey-matter', 'pickup-item', 'ui-tap', 'ui-panel-open', 'ui-panel-close']
   ok(ids.every(i => row(i)), 'every batch-1 id is in the registry')
-  ok(sfx.SOUNDS.every(s => ['needed', 'proposed', 'yay', 'nay'].includes(s.status) && (s.status === 'needed' ? !s.source : ['synth', 'cc0', 'suno'].includes(s.source!))), 'registry rows are well-formed')   // suno = M298 s3 music tracks
+  ok(sfx.SOUNDS.every(s => ['needed', 'proposed', 'yay', 'nay'].includes(s.status) && (s.status === 'needed' ? !s.source : ['synth', 'cc0', 'suno', 'sonniss'].includes(s.source!))), 'registry rows are well-formed')   // suno = M298 s3 music tracks
   const was = row('land').status
   for (const st of ['proposed', 'nay'] as const) { row('land').status = st; voices = 0; sfx.play('land'); ok(voices === 0 && made === 0, `${st} is silent (and makes no context)`) }
   row('land').status = 'yay'; voices = 0; sfx.play('land'); ok(voices > 0, 'yay plays')
   sfx.play('no-such-sound'); row('land').status = 'proposed'
   voices = 0; sfx.audition('land'); ok(voices > 0, 'audition plays regardless of status')
-  for (const i of ids) { const r = row(i); if (r.files) { ok(r.files.length > 0 && r.source === 'cc0' && !!r.licence, `${i} plays recorded files (licensed)`); continue } voices = 0; sfx.audition(i); ok(voices > 0, `recipe ${i} makes sound`) }   // 11-19: Alex picked recorded stone/wood/axe/pick
+  for (const i of ids) { const r = row(i); if (r.files) { ok(r.files.length > 0 && (r.source === 'cc0' || r.source === 'sonniss') && !!r.licence, `${i} plays recorded files (licensed)`); continue } voices = 0; sfx.audition(i); ok(voices > 0, `recipe ${i} makes sound`) }   // 11-19: Alex picked recorded stone/wood/axe/pick
   gun.playShot('repeater'); ok(made === 1, `one AudioContext across sfx + gun-sound (made ${made})`)
   // cadence: 0.5s of walking at 4.2 m/s = 2.1 m = one step at most; stepping is gated by yay too
   row('step-grass').status = 'yay'; voices = 0

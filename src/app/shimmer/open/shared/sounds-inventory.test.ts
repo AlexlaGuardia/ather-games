@@ -17,7 +17,7 @@ const needed = rows.filter(r => r.status === 'needed')
 ok(needed.length >= 300, `the inventory is walked: ${needed.length} needed rows`)
 ok(needed.every(r => typeof r.desc === 'string' && (r.desc as string).trim().length > 3), 'every needed row has a description')
 ok(needed.every(r => !r.source && !r.files && !r.licence), 'a needed row has no source, files or licence')
-ok(rows.filter(r => r.status !== 'needed').every(r => ['synth', 'cc0', 'suno'].includes(r.source as string)), 'every other row keeps its source')
+ok(rows.filter(r => r.status !== 'needed').every(r => ['synth', 'cc0', 'suno', 'sonniss'].includes(r.source as string)), 'every other row keeps its source')
 // M298 s3: music TRACK rows (Suno, Alex 11-29): one row per take, a slot, a place, a streamed file under /open/music/ that exists
 const tracks = rows.filter(r => r.source === 'suno')
 ok(tracks.length >= 27 && tracks.every(r => r.area === 'music' && typeof r.slot === 'string' && /^music-/.test(r.slot as string) && typeof r.place === 'string' && r.licence), `${tracks.length} music track rows carry slot, place, licence`)
