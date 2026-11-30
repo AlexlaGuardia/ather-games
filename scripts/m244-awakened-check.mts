@@ -22,7 +22,7 @@ const AW = GALLERY.filter(r => r.aw && (!ONLY.length || ONLY.includes(r.num)))
 // PROP-STRIP 11-29 (Alex 11-28: nothing that is not part of her, so she moves normally): forms whose WHOLE aura was a ground prop now ship
 // with no aura part at all (as the base forms). For them the assert flips: no aura mesh mounted. Add a look here only when its sculpt drops the part.
 const NO_AURA = new Set(['cragkor', 'craglaya', 'craglix', 'marlothar', 'marnami', 'vulnitar', 'vulnixeth', 'noctithar', 'undelle', 'noctivex', 'aurlok', 'arcvik', 'oregrak', 'tidarok', 'vulnavex', 'arcvex', 'vulnoris', 'vulnisk', 'croakavis'])   // + echo-strip 11-29: the echo copies are moves, not her body (prop-library-2026-11-29)
-/* +4 Noctix, sheet 26; +4 Tidari, sheet 24; +4 Lumebear, sheet 27; +4 Aurlotl, sheet 28; +4 Lepnix, sheet 29; +4 Leparc, sheet 30; +4 Tidebear, sheet 31 */ ok(GALLERY.filter(r => r.aw).length === 140, `140 awakened rows in the roster (${GALLERY.filter(r => r.aw).map(r => `#${r.num} ${r.name}`).join(', ')})`)
+/* +4 Noctix, sheet 26; +4 Tidari, sheet 24; +4 Lumebear, sheet 27; +4 Aurlotl, sheet 28; +4 Lepnix, sheet 29; +4 Leparc, sheet 30; +4 Tidebear, sheet 31; +4 Cragowl, sheet 32 */ ok(GALLERY.filter(r => r.aw).length === 144, `144 awakened rows in the roster (${GALLERY.filter(r => r.aw).map(r => `#${r.num} ${r.name}`).join(', ')})`)
 const br = await puppeteer.launch({ protocolTimeout: 900000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 try {
   const errs: string[] = []
@@ -191,7 +191,7 @@ try {
         ok(lo >= -0.0015 && bhi < BODY_UP[c], `#${row.num} ${c}: nothing under the ground (lowest body / aura ${(lo * 1000).toFixed(1)} mm glb) and her body on it (body lowest at most ${(bhi * 1000).toFixed(1)} mm)`)
       }
     }
-    if (['mystowk', 'mystowelle', 'mystowis', 'mysteth', 'tidowrok', 'tidelle', 'tidowsk', 'tidowmyr', 'voltowrak', 'voltowaya', 'voltwis', 'voltoweth'].includes(look)) {   // + sheet 13: Tideowl's four, the same owl rig; + sheet 10: Voltowl's four   // sheet 8: Mystowl's four are OWLS on the live owl rig: on the ground in idle / walk / sit, the run is flight
+    if (['mystowk', 'mystowelle', 'mystowis', 'mysteth', 'tidowrok', 'tidelle', 'tidowsk', 'tidowmyr', 'voltowrak', 'voltowaya', 'voltwis', 'voltoweth', 'cragrend', 'cragowenne', 'cragowvex', 'cragowun'].includes(look)) {   // + sheet 32: Cragowl's four; + sheet 13: Tideowl's four, the same owl rig; + sheet 10: Voltowl's four   // sheet 8: Mystowl's four are OWLS on the live owl rig: on the ground in idle / walk / sit, the run is flight
       const s1 = await sample('idle', 2, 100), names = s1?.names ?? []
       ok(['b_tuft_l', 'b_wing4_r', 'b_foot_l', 'b_tail2', 'b_lids'].every(x => names.includes(x)) && !names.includes('b_hover'), `#${row.num} on the owl rig (${names.length} bones: tufts, four-joint wings, feet, no hover)`)
       for (const c of ['idle', 'walk', 'sit', 'lie']) {   // the walk is a two-footed HOP (up in the air between landings), so only idle / sit / lie must sit ON the ground

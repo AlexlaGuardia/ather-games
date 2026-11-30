@@ -47,11 +47,11 @@ def write(path, parts, sk, clips, fps):
     nb = list(sk); ix = nb.index; V0 = parts['body']['POSITION'].astype(float); W = parts['body']['W']
     # a spread wing reaches above the neck: the live rig's head mask takes those wing verts and the head's 130-degree turn tears them.
     # Any vertex out past the head (|x| > S.HEADX) weighted to the head / neck / tufts is re-skinned like the nearest vertex that is not.
-    hb = [ix(b) for b in ('head', 'neck', 'neck2', 'tuft_l', 'tuft_r', 'lids')]; hw = W[:, hb].sum(1); M0 = np.c_[np.abs(V0[:, 0]), V0[:, 1:]]; bad = (hw > .01) & ((M0[:, 0] > S.HEADX) | ((S.WING.blade(M0) < .015) & (M0[:, 0] > .30)) | ((M0[:, 0] > .26) & (M0[:, 1] < .60) & (S.WING.blade(M0) < .05))) & isinstance(S.WING, S.CWing); good = hw < 1e-6   # (Cragowl's head + ruff reach .26 below y .60)
+    hb = [ix(b) for b in ('head', 'neck', 'neck2', 'tuft_l', 'tuft_r', 'lids')]; hw = W[:, hb].sum(1); M0 = np.c_[np.abs(V0[:, 0]), V0[:, 1:]]; bad = (hw > .01) & ((M0[:, 0] > S.HEADX) | ((S.WING.blade(M0) < .015) & (M0[:, 0] > .30)) | ((M0[:, 0] > .26) & (M0[:, 1] < .60) & (S.WING.blade(M0) < .05)) | ((S.head(M0) > .012) & (np.hypot(V0[:, 0], V0[:, 2]) > .20))) & isinstance(S.WING, S.CWing); good = hw < 1e-6   # (Cragowl's head + ruff reach .26 below y .60)
     if bad.any():
         from scipy.spatial import cKDTree
         W = W.copy(); W[bad] = W[np.flatnonzero(good)[cKDTree(V0[good]).query(V0[bad])[1]]]; parts = dict(parts, body=dict(parts['body'], W=W))
-    STATS['wing_off_head'] = int(bad.sum())
+    STATS['wing_off_head'] = int(bad.sum())   # (sculpt_cragaw carves her body .025 clear of the head outside the neck: a head-weighted vertex off the head surface there is body)
     # and the other way: head / tuft verts the spread wing's feathers reach past keep no wing weight (the sleep's lowered wing dragged the tufts)
     wb = [ix(b) for b in nb if b.startswith('wing')]; hv = (W[:, hb].sum(1) > .3) & (np.abs(V0[:, 0]) < S.HEADX) & (W[:, wb].sum(1) > 0)
     if hv.any():

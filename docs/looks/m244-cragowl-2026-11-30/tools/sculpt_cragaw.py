@@ -67,6 +67,28 @@ class CWing(Wing):
     """sheet 8: a SPREAD wing passes beside her head: the blade is cut back a clear gap from it"""
     def blade(s, M, grow=0): return np.maximum(Wing.blade(s, M, grow), .040 - L.head(M) - grow)
 L.CWing = CWing
+_field = C.Owl.field
+def _cfield(s, P):
+    """owl_common Owl.field with two changes for a SPREAD wing (CWing; a folded wing keeps the live field exactly):
+    (1) outside the neck (R > .20) the body (trunk, shoulder, blade) is carved .025 clear of the head: the spread wing's shoulder rose
+        above the neck groove and met the head, a second head-body join = a handle (decimation then fails);
+    (2) the blade is put back in the groove band (R > .26): the groove slit the spread blade root into a through-hole."""
+    F = s.F
+    if not isinstance(F.WING, CWing): return _field(s, P)
+    from owl_common import mirror, relief, scallop, plume_w
+    M = mirror(P); b = F.trunk(P, M)
+    if getattr(F, 'PLUME', None): b = b - F.PLUME[2] * relief(scallop(P, *F.PLUME[:2])) * plume_w(P, F) * np.clip((s.W.blade(M) - .035) / .03, 0, 1)
+    c, r = F.WING_CUT
+    b = ss(b, np.maximum(s.W.blade(M, .019), r - np.linalg.norm(M - V3(*c), axis=-1)), .006)
+    b = su(b, cone(M, *F.SHOULDER), .018); b = su(b, s.W.blade(M), .010)
+    h = F.head(M); R = np.sqrt(P[..., 0] ** 2 + P[..., 2] ** 2)
+    b = np.where(R > .20, ss(b, h - .025, .006), b)                                                   # (1)
+    g = np.sqrt(((R - F.GROOVE) / (F.GROOVE - F.NECK_R[0])) ** 2 + ((P[..., 1] - F.NECK_Y) / .017) ** 2)
+    d = su(b, cone(P, (0, F.NECK_Y - .057, 0), (0, F.NECK_Y + .10, 0), F.NECK_R[0] + .015, F.NECK_R[0] + .015), .01); d = np.minimum(d, h)
+    d = ss(d, np.maximum((g - 1) * .017, F.NECK_R[0] - R), .004)
+    band = (R > .26) & (np.abs(P[..., 1] - F.NECK_Y) < .03)
+    return np.where(band, np.minimum(d, ss(s.W.blade(M), h - .025, .006)), d)                       # (2)
+C.Owl.field = _cfield
 L.HEADX = .40                   # rig_cragaw: past this |x| nothing is head (Cragowl's head is .32 wide, ruff + antler tines to .35)
 def add_aura(parts, bone):
     for P, F, col in parts:
@@ -92,7 +114,9 @@ def head_with(s, back):
         d = ell(M, (0, .72, -.01), (.32, .21, .28)); DC = L.DC
         d = su(d, ell(M, DC, (.125, .122, .095), yrot(.30)), .035)
         d = ss(d, ell(M, V3(*DC) + V3(0, 0, .115) @ yrot(.30).T, (.105, .103, .035), yrot(.30)), .010)
-        for x, y in ((.27, .62), (.30, .70), (.24, .60), (.28, .78), (.21, .66)): d = su(d, cone(M, (x - .06, y, .12), (x + .07, y - .05, .10), .062, .007), .03)
+        ruff = 9.
+        for x, y in ((.27, .62), (.30, .70), (.24, .60), (.28, .78), (.21, .66)): ruff = su(ruff, cone(M, (x - .06, y, .12), (x + .07, y - .05, .10), .062, .007), .03)
+        d = su(d, np.maximum(ruff, L.NECK_Y + .035 - M[..., 1]), .03)     # the ruff kept above the neck groove (across it, it closed a loop on the taller barrels)
         d = su(d, antlers(M, s, back), .016)
         b = cone(M, (0, .665, .290), (0, .600, .325), .032, .024); b = su(b, cone(M, (0, .605, .322), (0, .555, .322), .024, .004), .02)
         return su(d, b, .010)
@@ -104,7 +128,7 @@ if FORM == 'cragrend':
     # big branching antlers, moss on her shoulders (base class), heavy dark talons. The art stands her on four legs: the owl rig carries two
     # (a four-legged griffin rig = its own slice, flagged). Aura: amber chevron cracks glowing down her breast (chest) + glowing amber seams
     # along her wing roots ('near').
-    L.BARREL = ((0, .325, .0), (.380, .295, .340))
+    L.BARREL = ((0, .315, .0), (.380, .285, .340))     # top kept at Cragowl's .60: above the neck groove the barrel met the ruff (a handle)
     spread((.300, .520, .0), (.960, .930, -.080), 1.45, [(.34, 0, .40, .180, 0), (.88, .070, .27, .062, 1), (.88, .005, .31, .068, 1), (.82, -.060, .32, .066, 1),
            (.72, -.120, .31, .060, 1), (.60, -.165, .27, .054, 1), (.48, -.195, .23, .048, 1), (.36, -.205, .18, .042, 1), (.64, .085, .25, .048, 1)],
            ((.26, .50, .0), .085), ((.19, .48, .0), (.31, .53, .0), .068, .050), 1.05, 1.40, ((-1.06, -.03, -.46), (1.06, 1.30, .46)))
@@ -132,10 +156,10 @@ elif FORM == 'cragowenne':
     # VIRTUOSO: amber-gold, rounder and taller, her wings held OPEN and DOWN at her sides like a skirt of leaves, dressed in moss + flowers;
     # antlers with a sprig. Aura: the flowers on her wings glowing (near), a shimmer of iridescent scales on her breast (chest), and gold
     # petals drifting round her head (head).
-    L.BARREL = ((0, .330, .0), (.330, .300, .300))
+    L.BARREL = ((0, .320, .0), (.330, .280, .300))     # top at .60 (the neck groove)
     spread((.300, .520, .020), (.860, .290, .110), .55, [(.40, 0, .47, .170, 0), (.82, .060, .26, .066, 1), (.84, .000, .29, .070, 1), (.80, -.060, .29, .068, 1),
            (.70, -.110, .27, .062, 1), (.58, -.140, .23, .056, 1), (.66, .100, .24, .054, 1)],
-           ((.27, .50, .0), .085), ((.19, .48, .0), (.30, .53, .02), .065, .045), .58, .62, ((-.86, -.03, -.46), (.86, 1.24, .46)), bow=.060, thick=(.052, .034))
+           ((.27, .46, .04), .20), ((.19, .48, .0), (.30, .53, .02), .065, .045), .58, .62, ((-.86, -.03, -.46), (.86, 1.24, .46)), bow=.060, thick=(.052, .034))
     L.head = head_with(1.12, 0.0)
     L.COAT = (C8('#a8701e'), C8('#e2a640')); L.COAT_KEY = C8('#e2a640')
     L.PAL = [C8('#7a4a10'), C8('#f0c06a'), C8('#8a5414'), C8('#7a4a12'), C8('#f0c070'), C8('#6f9a3a'), C8('#a07a4a'), L.BEAK, L.TOE]
@@ -238,8 +262,8 @@ def decimate(V, F, n):
         for agg in (3, 4, 5, 6, 7):
             v, f = fs.simplify(np.asarray(V, np.float32), np.asarray(F, np.int32), target_count=int(n * k), agg=agg); t = trimesh.Trimesh(v, f, process=False); t.merge_vertices()
             trimesh.repair.fix_winding(t); trimesh.repair.fill_holes(t)
-            if t.is_watertight and t.is_winding_consistent and t.body_count == 1 and len(t.faces) < 19000: print('cragaw dec', k, agg, len(t.faces)); return t
-    raise SystemExit('no closed decimation')
+            if t.is_watertight and t.is_winding_consistent and t.body_count == 1 and len(t.faces) < n * 1.25: print('cragaw dec', k, agg, len(t.faces)); return t
+    raise SystemExit('no closed decimation near the target')
 C.decimate = decimate
 
 if __name__ == '__main__':

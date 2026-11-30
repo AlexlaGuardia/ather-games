@@ -941,6 +941,25 @@ export const TIDEBEAR_AWAKENED: Readonly<Record<string, SpiritLook>> = {
   tidebvex: tidebearAw('tidebvex', '#9aeeff'),
   tidebmyr: tidebearAw('tidebmyr', '#b0f2ff'),
 }
+// M244 sheet 32 (assets 11-30): CRAGOWL's four (Earth), PUBLIC (docs/looks/m244-cragowl-2026-11-30): sheet 10's route off the live Cragowl,
+// her sculpt re-shaped by name (sculpt_cragaw.py imports m202 sculpt_cragowl.py) on the live owl rig (rig_owl.py via rig_cragaw.py: 25 bones,
+// six clips, the run is flight). Cragrend the heavy pure Champion (canon: the earthy griffin build; the art's four legs need their own rig,
+// flagged), wings spread; Cragowenne amber, wings down like a skirt dressed in flowers; Cragowvex lean, the biggest antlers, wings swept up;
+// Cragowun brown (hub note), antlers swept back. 'aura' = her motif as ENERGY: amber chevron cracks + wing-root seams / glowing flowers,
+// breast scales + drifting petals / a dust-and-leaf trail / a ring of granite feather-stones with amber hearts + a halo. glbLen = metrics glb_long.
+export const CRAGOWL_AW_DIAL: Readonly<Record<string, number>> = { cragrend: 2.69, cragowenne: 2.42, cragowvex: 2.48, cragowun: 2.48 }
+export const CRAGOWL_AW_LEN: Readonly<Record<string, number>> = { cragrend: 0.7446, cragowenne: 0.7354, cragowvex: 0.9726, cragowun: 0.7543 }
+const cragowlAw = (name: string, aura: string): SpiritLook => {
+  const b = SECOND_FORMS.owl!.earth!, base = SPIRIT_RIGS.owl!, h = base.h * CRAGOWL_AW_DIAL[name]
+  return { ...b, name, url: `/open/spirits/${name}-rigged.glb`, h, trot: grownTrot(base.trot, base.h, h), rig: { ...b.rig!, glbLen: CRAGOWL_AW_LEN[name] },
+    glow: { part: 'aura', emissive: aura, lo: 0.45, hi: 0.9, hz: 0.4, energy: true } }
+}
+export const CRAGOWL_AWAKENED: Readonly<Record<string, SpiritLook>> = {
+  cragrend: cragowlAw('cragrend', '#ffb040'),
+  cragowenne: cragowlAw('cragowenne', '#ffd0a0'),
+  cragowvex: cragowlAw('cragowvex', '#f0c880'),
+  cragowun: cragowlAw('cragowun', '#ffd27a'),
+}
 // M244 sheet 29 (assets 11-29): LEPNIX's four (Water), owner preview, the first Lepara-line sheet (docs/looks/m244-lepnix-2026-11-28): a
 // RE-SHAPE (canon names no break-out for Lepnix): the live Lepnix's unicorn foal re-shaped by name to each locked art (sculpt_lepnixaw.py),
 // on her own four-legged rig + clips (m202 rig_lep.py FOAL + trot_lepnix.py via rig_lepnixaw.py, 20 bones). Lepnithar the heavy one (thick
@@ -1108,6 +1127,7 @@ export const AWAKENED_FORMS: Readonly<Record<string, SpiritLook>> = {
   ...NOCTIX_AWAKENED,   // M244 sheet 26: Noctix's four (above)
   ...LUMEBEAR_AWAKENED,   // M244 sheet 27: Lumebear's four (above)
   ...TIDEBEAR_AWAKENED,   // M244 sheet 31: Tidebear's four (above)
+  ...CRAGOWL_AWAKENED,   // M244 sheet 32: Cragowl's four (above)
   ...LEPNIX_AWAKENED,   // M244 sheet 29: Lepnix's four (above)
   ...LEPARC_AWAKENED,   // M244 sheet 30: Leparc's four (above)
   ...TIDE_AWAKENED,   // M244 sheet 11: Tidemere's four (above, on her glide rig)
