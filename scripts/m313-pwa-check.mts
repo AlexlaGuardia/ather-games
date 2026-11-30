@@ -42,7 +42,8 @@ const swSessions = new Set<string>()
 const attachSw = async (t: Target) => {
   if (t.type() !== 'service_worker' || swSessions.has((t as any)._targetId ?? t.url())) return
   swSessions.add((t as any)._targetId ?? t.url())
-  try { const s = await t.createCDPSession(); meter(s, 'sw'); await s.send('Network.enable') } catch { /* gone */ }
+  // ★ resume it: an auto-attached NEW worker waits for the debugger, so a deploy's worker never installed under this meter (11-30)
+  try { const s = await t.createCDPSession(); meter(s, 'sw'); await s.send('Network.enable'); await s.send('Runtime.runIfWaitingForDebugger').catch(() => {}) } catch { /* gone */ }
 }
 br.on('targetcreated', t => { void attachSw(t) })
 
