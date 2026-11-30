@@ -4,7 +4,10 @@
 //   5 Repeater: E mid-hold reloads at once, then fires on  6 Roar: 9 pellets a round, and they shove a Hollow back  7 0 page errors
 //   npx tsx scripts/m151-hold-check.mts [--url ...] [--out dir] [--only phone|desktop] [--gun id]
 import puppeteer, { type Page } from 'puppeteer-core'
-import { RANGE_GUNS } from '../src/app/shimmer/open/shared/gunplay'
+import { RANGE_GUNS as RAW_GUNS, M265_RHYTHM, m265Bake, withRhythm } from '../src/app/shimmer/open/shared/gunplay'
+// M305 leftovers 11-30: every gun AS THE GAME FIRES IT (M265 stats + rhythm baked: repeater 0.35, lance 1.5, twins 0.54, backbone 4 x 0.07 / 0.6,
+// Roar 8 pellets...). The check read the raw table rows, so the cycle / pellet asserts were stale since M265; each now derives from this.
+const RANGE_GUNS = RAW_GUNS.map(g => { const r = M265_RHYTHM[g.id], b = m265Bake(g); return r ? withRhythm(b, r.BURST_GAP, r.BURST_DELAY ?? r.FIRE_INTERVAL) : b })
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), OUT = flag('--out', '/tmp')
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
@@ -63,7 +66,7 @@ async function run(phone: boolean, g: (typeof RANGE_GUNS)[number]) {
   ok(got && off.every((o, i) => o >= slack(i)[0] && o <= slack(i)[1]), `1. ${L}: every ${cyc.toFixed(2)} s (measured ${lead.length > 1 ? (lead[lead.length - 1] / (lead.length - 1)).toFixed(3) : '-'}, worst off ${Math.max(...off.map(Math.abs)).toFixed(3)})`)
   // 2 released: no round after the last the trigger asked for (a burst / a charge in flight may finish)
   await rest(cyc * 2); const n2 = await count(); ok(n2 === n1, `2. ${L}: released, it stops (${n1} -> ${n2})`)
-  if (g.id === 'roar') { const r = await tr(); ok(r.length > 0 && r.every(x => x.st === 9 * x.n), `6. ${L}: ${r.map(x => x.st).join(' ')} pellets a round`) } else ok((await tr()).reduce((s, r) => s + r.st, 0) <= n2, `6. ${L}: one streak a round`)
+  if (g.id === 'roar') { const r = await tr(); ok(r.length > 0 && r.every(x => x.st === (g.pellets ?? 1) * x.n), `6. ${L}: ${r.map(x => x.st).join(' ')} pellets a round (want ${g.pellets ?? 1})`) } else ok((await tr()).reduce((s, r) => s + r.st, 0) <= n2 * (g.pellets ?? 1), `6. ${L}: one streak a round${(g.pellets ?? 1) > 1 ? ` a pellet (x${g.pellets})` : ''}`)
   // 3 a tap: down until the pull is seen (the Rifle: a tenth of a second, well inside its cycle)
   await fill(); await rest(cyc + 0.3); await clear(); await press(); if (g.charge) await rest(0.12); else await poll(async () => (await count()) > 0, 5000); await lift(); await rest(cyc * 2 + 0.3)
   const n3 = await count(), tapMax = g.auto ? 3 : burst; ok(g.auto ? n3 >= 1 && n3 <= tapMax : n3 === burst, `3. ${L}: a tap = ${n3} round${n3 === 1 ? '' : 's'}`)
