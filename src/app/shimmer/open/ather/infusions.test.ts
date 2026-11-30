@@ -1,6 +1,7 @@
 // BETA M204 (the element comes from COOKING): herb finds, spice + meal items, the hearth's spiced jobs, her 10-slot bar
 // (append-only, never resets, locks at 10) and the form gate (3 meals of one element + M201's stat bar).
 // Run: npx tsx src/app/shimmer/open/ather/infusions.test.ts
+import { FULI_POWDER_BLURB } from './lines-30a'
 import { readFileSync } from 'node:fs'
 import { HERB_OF, TREE_HERB, CRYSTAL_HERB, HERB_FIND_CHANCE, rollHerb, feedMeal, settleForm, mealsOf, mealCounts, mealLean, mealId,
   elementOfMeal, BAR_SLOTS, MEALS_FOR_FORM, ELEMENTS, INFUSION, infusionId, infusionsAt, infusionTake, elementOfInfusion, LEGACY_SPICE, MEAL_UI } from './infusions'
@@ -63,7 +64,9 @@ for (const el of ELEMENTS) {
   ok(r.id === id && r.name === name && r.at === at, `${el}: ${name} at the ${at}`)
   ok(r.in.map(s => s.id).join() === ins.join() && r.in.every(s => s.n === 1), `${el}: ${name} takes ${ins.join(' + ')}`)
   ok(def2(id).name === name, `${el}: ${name} is a bag item`)
-  ok(def2(id).blurb.includes(ALC_STATIONS[at].name), `${el}: the blurb names its station (${ALC_STATIONS[at].name})`)
+  // the station is shown by the panel that lists the recipe (infusionsAt, asserted below); Fuli's bag line is SIGNED canon (lark batch 11-30a) and names no station
+  if (el === 'mana') ok(def2(id).blurb === FULI_POWDER_BLURB, `${el}: the bag line is the signed 11-30a line`)
+  else ok(def2(id).blurb.includes(ALC_STATIONS[at].name), `${el}: the blurb names its station (${ALC_STATIONS[at].name})`)
   ok(elementOfInfusion(id) === el && infusionId(el) === id, `${el}: the infusion knows its element`)
   ok(infusionsAt(at).includes(el), `${el}: listed at the ${at}`)
 }
