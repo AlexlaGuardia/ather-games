@@ -6498,57 +6498,61 @@
   "id": "pickup-coin",
   "area": "world",
   "status": "proposed",
-  "note": "M337: Kenney CC0 takes (RPG Audio)",
+  "note": "M337: Kenney CC0 takes (RPG Audio) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Pick up coin",
   "source": "cc0",
   "bus": "sfx",
   "files": [
    "/sfx/kenney/pickup-coin-k-1.ogg",
-   "/sfx/kenney/pickup-coin-k-2.ogg"
+   "/sfx/kenney/pickup-coin-k-2.ogg",
+   "/sfx/el/pickup-coin-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: RPG Audio)"
+  "licence": "CC0 (Kenney: RPG Audio); ElevenLabs Creator plan (commercial)"
  },
  {
   "id": "craft-done",
   "area": "world",
   "status": "proposed",
-  "note": "M337: Kenney CC0 takes (Interface Sounds)",
+  "note": "M337: Kenney CC0 takes (Interface Sounds) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Generic craft done",
   "source": "cc0",
   "bus": "sfx",
   "files": [
    "/sfx/kenney/craft-done-k-1.ogg",
-   "/sfx/kenney/craft-done-k-2.ogg"
+   "/sfx/kenney/craft-done-k-2.ogg",
+   "/sfx/el/craft-done-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Interface Sounds)"
+  "licence": "CC0 (Kenney: Interface Sounds); ElevenLabs Creator plan (commercial)"
  },
  {
   "id": "tree-fall",
   "area": "world",
   "status": "proposed",
-  "note": "M337: Kenney CC0 takes (Impact Sounds, RPG Audio)",
+  "note": "M337: Kenney CC0 takes (Impact Sounds, RPG Audio) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Tree falls",
   "source": "cc0",
   "bus": "sfx",
   "files": [
    "/sfx/kenney/tree-fall-k-1.ogg",
-   "/sfx/kenney/tree-fall-k-2.ogg"
+   "/sfx/kenney/tree-fall-k-2.ogg",
+   "/sfx/el/tree-fall-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Impact Sounds, RPG Audio)"
+  "licence": "CC0 (Kenney: Impact Sounds, RPG Audio); ElevenLabs Creator plan (commercial)"
  },
  {
   "id": "crystal-break",
   "area": "world",
   "status": "proposed",
-  "note": "M337: Kenney CC0 takes (Impact Sounds)",
+  "note": "M337: Kenney CC0 takes (Impact Sounds) | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Crystal breaks",
   "source": "cc0",
   "bus": "sfx",
   "files": [
    "/sfx/kenney/crystal-break-k-1.ogg",
-   "/sfx/kenney/crystal-break-k-2.ogg"
+   "/sfx/kenney/crystal-break-k-2.ogg",
+   "/sfx/el/crystal-break-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Impact Sounds)"
+  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)"
  },
  {
   "id": "ambience-garden-bed",
@@ -7239,6 +7243,19 @@
   "bus": "sfx"
  },
  {
+  "id": "courser-wind-el",
+  "area": "courser",
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1.2s); alternative to courser-wind, which stays",
+  "desc": "Wind rushing past the courser, rising with the square of the speed",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "files": [
+   "/sfx/el/courser-wind-el-1.mp3"
+  ],
+  "licence": "ElevenLabs Creator plan (commercial)"
+ },
+ {
   "id": "courser-impact",
   "area": "courser",
   "status": "proposed",
@@ -7291,5 +7308,18 @@
   "note": "M332: the courser radio; proposed. Plays with the radio (?radio=1)",
   "desc": "Radio static: band-passed noise between stations and on the frontier roads (trail, pass), where reception fades",
   "source": "synth"
+ },
+ {
+  "id": "radio-static-el",
+  "area": "courser",
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (4s, loop); alternative to radio-static, which stays",
+  "desc": "Radio static: band-passed noise between stations and on the frontier roads (trail, pass), where reception fades",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "files": [
+   "/sfx/el/radio-static-el-1.mp3"
+  ],
+  "licence": "ElevenLabs Creator plan (commercial)"
  }
 ]
