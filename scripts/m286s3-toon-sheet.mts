@@ -25,7 +25,7 @@ const TUT = { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: 
 // the settlement: the first generated one with a few lots (m117's pick), stood 22 m off its centre looking in
 const net = JSON.parse(readFileSync('public/open/wilds/network-s1.json', 'utf8')) as { settlements: { id: string; name: string; x: number; z: number }[] }
 const ST = net.settlements.find(s => s.id !== 'moonwell')!
-const MEADOW = { x: -300, z: 300 }   // the first-wilds greg waymark (biome 2, meadow): every Wilds check's landing
+const MEADOW = { x: -330, z: 1520 }   // w0_2 meadow (m272-gems' landing). Not (-300,300): that tile is named first-wilds, wildsAt reads w0_0
 const glArgs = gl === 'd3d12' ? ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu-rasterization'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
 const glEnv = gl === 'd3d12' ? { ...process.env, GALLIUM_DRIVER: 'd3d12', LD_LIBRARY_PATH: ['/usr/lib/wsl/lib', process.env.LD_LIBRARY_PATH].filter(Boolean).join(':') } : process.env
 const br = await puppeteer.launch({ env: glEnv as Record<string, string>, protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', ...glArgs] })
