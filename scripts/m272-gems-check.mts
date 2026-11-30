@@ -54,7 +54,7 @@ const br = await launch()
 try {
   if (!gaugeOnly) {
     console.log('PART A: the four gems, modelled; worked = stubs; regrow (anonymous, read only)')
-    const p = await page(br, 390, 844)
+    const p = await page(br, 1280, 720)   // desktop only (Alex 11-30, M305): 1280 is the matrix
     // seed the context's own mined store ONCE (evaluateOnNewDocument runs on every document; the stamp keeps the first seed)
     const seedAt = Date.now()
     await p.evaluateOnNewDocument((ids: string[], regrow: string, at: number, long: number, rs: number) => {
@@ -68,6 +68,8 @@ try {
     ok(await p.evaluate(() => !!(window as any).__nodeGems), 'the gem probe is live (node-gems build on prod)')
     for (const S of SPOTS) {
       await goTo(p, ...S.at)
+      // a far hop streams new tiles in: wait (up to 90 s) until this kind is drawn before reading
+      await until(async () => ((await drawn(p)) ?? []).some(t => t.kind === S.kind), 90000)
       const d = (await drawn(p)) ?? [], mine = d.filter(t => t.kind === S.kind), w = mine.filter(t => S.worked.includes(t.id))
       const full = mine.filter(t => !S.worked.includes(t.id) && t.id !== REGROW_ID)
       console.log(`  ${S.name} at (${S.at}): ${mine.length} drawn as the model (${full.filter(t => t.dep === 0).length} full), worked ${w.map(t => `${t.id}=${t.dep.toFixed(2)}`).join(' ') || 'none drawn'}`)
@@ -97,6 +99,7 @@ try {
     ok(await until(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds'), 240000), 'gauge: in the Wilds')
     await sleep(6000); await dismissStartCard(p, 30000).catch(() => false)
     await goTo(p, -4920, -2320, 25000)
+    await until(async () => ((await drawn(p)) ?? []).length >= 20, 120000)   // the far hop streams the tiles in
     const gauge = () => p.evaluate(() => { const g = document.querySelector('[data-perf-gauge]') as HTMLElement | null; if (!g) return null; const d = g.dataset; return { fps: +(d.fps || 0), calls: +(d.calls || 0), tris: +(d.tris || 0) } })
     await p.keyboard.press('Backquote')
     ok(await until(async () => ((await gauge())?.calls ?? 0) > 0, 30000), 'gauge on')
