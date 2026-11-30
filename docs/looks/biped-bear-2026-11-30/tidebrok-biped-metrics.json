@@ -1,0 +1,84 @@
+{
+ "form": "tidebrok",
+ "bones": 26,
+ "glb_bytes": 636676,
+ "tris": {
+  "body": 11066,
+  "eyes": 8640,
+  "aura": 768
+ },
+ "rear": {
+  "a": 1.1,
+  "back": 0.25,
+  "arm": 1.0,
+  "out": 0.45,
+  "elbow": 0.5,
+  "neck": 0.59,
+  "head": 0.41,
+  "tail": 0.8
+ },
+ "lift": -0.0092,
+ "bake_edge_stretch_p1_p99": [
+  0.56,
+  5.08
+ ],
+ "rest_height_m": 1.062,
+ "hip_y_glb": 0.389,
+ "solved": {
+  "sit": {
+   "drop": -0.21008012294769296,
+   "tail": 1.2406538248062131,
+   "floor_lift": 0.0019
+  },
+  "lie": {
+   "drop": 0.06888263225555417,
+   "tail": -1.1999998331069945,
+   "floor_lift": 0.0015
+  },
+  "idle": {
+   "floor_lift": 0.001
+  }
+ },
+ "weights_bad": 0,
+ "com_minus_feet_z": -0.006,
+ "walk": {
+  "dur_s": 0.376,
+  "lowest_m": -0.0004,
+  "edge_stretch_p99": 1.24,
+  "edge_stretch_max": 4.29,
+  "leg_reach_ratio_max": 1.02,
+  "planted_foot_drift_max_m": 0.0018,
+  "stride_m": 0.158,
+  "plays_1to1_at_mps": 0.42
+ },
+ "run": {
+  "dur_s": 0.365,
+  "lowest_m": -0.0009,
+  "edge_stretch_p99": 1.5,
+  "edge_stretch_max": 6.61,
+  "leg_reach_ratio_max": 1.05,
+  "planted_foot_drift_max_m": 0.0028,
+  "stride_m": 0.42,
+  "plays_1to1_at_mps": 1.15
+ },
+ "idle": {
+  "dur_s": 4.8,
+  "lowest_m": 0.0007,
+  "edge_stretch_p99": 1.4,
+  "edge_stretch_max": 2.73
+ },
+ "sit": {
+  "dur_s": 5.0,
+  "lowest_m": 0.0005,
+  "edge_stretch_p99": 1.69,
+  "edge_stretch_max": 9.73,
+  "leg_reach_ratio_max": 0.46
+ },
+ "lie": {
+  "dur_s": 5.6,
+  "lowest_m": 0.0007,
+  "edge_stretch_p99": 2.17,
+  "edge_stretch_max": 7.87,
+  "leg_reach_ratio_max": 1.0
+ }
+}
