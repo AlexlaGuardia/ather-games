@@ -209,7 +209,8 @@ try {
   await click('[data-feed-meal="earth_meal"]'); await sleep(900)
   const c5 = await readPanel()
   ok(!!c4 && !!c5 && c5.bar.length === 10 && c5.bar.join() === c4.bar.join() && c5.locked === '1' && c5.steep === 'Steep 10/10', `C a snack past 10: the bar still ${c5?.bar.length} slots, none changed (${c5?.bar.join()})`)
-  ok(!!c4 && !c4.overflow && c4.w <= 390, `C the panel fits 390 wide (${c4?.w.toFixed(0)} px)`)
+  // M305 (desktop only, 3bafbcfb moved this check to 1280): the old 390-phone width is moot; the panel stays on screen at its own HearthFrame maxWidth (420)
+  ok(!!c4 && !c4.overflow && c4.w <= 420, `C the panel sits on screen at its own width (${c4?.w.toFixed(0)} px <= 420)`)
   await shot('c-3-locked')
   // every grimoire key on this profile (a garden key may be prefixed): the one holding her bar
   const saved = await p.evaluate(() => Object.keys(localStorage).filter(x => x.endsWith('ather.grimoire.v1'))
