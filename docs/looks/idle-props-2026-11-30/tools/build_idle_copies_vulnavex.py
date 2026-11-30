@@ -29,6 +29,8 @@ S = 0.86                                        # copy size vs her
 A_, B_, ZC = 1.0, 1.65, -0.35                  # the ellipse (x half, z half, centre z: her body's middle, nose 0.58 .. tail -1.28)
 T0 = [0.75, 1.05]; DUR = 2.6; LAM_IN, LAM_OUT = 0.45, 0.55
 GLANCE_T = 0.75
+LIFT = 0.4                                      # a copy AWAY (scale 1e-3) rests 0.4 glb up inside her, not on b_root's origin: her lie / run drop b_root 0.29 / 0.07
+                                                # under the floor, and the collapsed copies read as a vertex under the ground (Arcvex prod check 11-30b)
 
 def rdb(b):
     jl = struct.unpack('<I', b[12:16])[0]; j = json.loads(b[20:20 + jl]); o = 20 + jl
@@ -83,7 +85,7 @@ for k in range(NC):
         src = J['nodes'][jn]; nd = {'name': f'b_e{k}_' + src['name'][2:]}
         for key in ('translation', 'rotation'):
             if key in src: nd[key] = list(src[key])
-        if jn == broot: nd['scale'] = [REST] * 3
+        if jn == broot: nd['scale'] = [REST] * 3; nd['translation'] = [0.0, LIFT, 0.0]
         kids = [cmap[k][c] for c in src.get('children', []) if c in cmap[k]]
         if kids: nd['children'] = kids
         J['nodes'].append(nd)
@@ -204,7 +206,7 @@ for (nd, path) in POSED:
 for k, P_ in enumerate(PATHS):
     m = cmap[k]
     bounce = np.array([local(TR, broot, 'translation', ph * RT) for ph in P_[:, 4]])
-    chan(m[broot], 'translation', [[x + sc * bo[0], sc * bo[1], z + sc * bo[2]] if sc > 2 * REST else [0, 0, 0] for (x, z, _, sc, _, _), bo in zip(P_, bounce)])
+    chan(m[broot], 'translation', [[x + sc * bo[0], sc * bo[1], z + sc * bo[2]] if sc > 2 * REST else [0, LIFT, 0] for (x, z, _, sc, _, _), bo in zip(P_, bounce)])
     chan(m[broot], 'rotation', [qax(Y, yw) for yw in P_[:, 2]])
     chan(m[broot], 'scale', [[sc] * 3 for sc in P_[:, 3]])
     for jn in joints:
