@@ -13,6 +13,7 @@ const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); retu
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), gl = flag('--gl', 'swiftshader'), secs = Number(flag('--secs', '8'))
 const VW = Number(flag('--vw', '1280')), TOP = Number(flag('--top', '20')), out = flag('--out', '/tmp/m308-springs'); mkdirSync(out, { recursive: true })
 const QS = flag('--q', '').split('|'), budget = Number(flag('--budget', '0')), only = flag('--only', '').split(',').filter(Boolean)
+const GRASS = flag('--grass', 'off')   // M310: --grass blades reads a High run with its grass (default off = the M308 reading)
 const KEY = process.env.OWNER_KEY ?? ''
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let pass = 0; const fails: string[] = []; const errs: string[] = []
@@ -37,7 +38,7 @@ try {
     await p.evaluateOnNewDocument(() => { const t = new EventTarget(); (window as any).__m308Scenes = []; t.addEventListener('observe', (e: any) => { if (e.detail?.isScene) (window as any).__m308Scenes.push(e.detail) }); (window as any).__THREE_DEVTOOLS__ = t })
     await p.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
     await p.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 120000 })
-    await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg&grass=off${q}`, { waitUntil: 'load', timeout: 240000 })
+    await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg&grass=${GRASS}${q}`, { waitUntil: 'load', timeout: 240000 })
     ok(await until(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds'), 240000), `[${q || 'base'}] in the Wilds`)
     await sleep(6000); await dismissStartCard(p, 30000).catch(() => false)
     await p.keyboard.press('Backquote')
