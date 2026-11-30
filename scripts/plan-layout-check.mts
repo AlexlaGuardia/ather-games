@@ -3,7 +3,8 @@
 //   Plan -> Walls -> drag a 6 m run on the room's north line (the materials panel appears). Then, for the Walls state AND (phone)
 //   the 'house' state: every button in the build bar, the materials panel and the floor switcher is the TOPMOST element at its own
 //   centre (nothing covers it), the panels do not overlap each other or the bottom HUD, and the drawn run's middle is bare canvas.
-//   npx tsx scripts/plan-layout-check.mts --size 390x844 [--url ...] [--out dir] [--tag before]
+// M315 11-30 / M305: the 390 phone size is retired (the game is desktop only); run it at --size 1280x800. The Walls state picks its tool from the Catalog (lib/plan-menu.mts).
+//   npx tsx scripts/plan-layout-check.mts --size 1280x800 [--url ...] [--out dir] [--tag before]
 import puppeteer from 'puppeteer-core'
 import { pickCard, openHouse } from './lib/plan-menu.mts'
 import { mkdirSync } from 'fs'
