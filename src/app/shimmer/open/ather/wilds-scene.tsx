@@ -275,14 +275,14 @@ function TreeKindMesh({ trees, kind, focus, off, lod }: { trees: Tree[]; kind: T
   // A prune (frev) or a new tile re-lays at once; walking re-lays from useFrame.
   useEffect(() => { laidAt.current = null }, [trees, frev, L])
   if (trees.length === 0) return null
-  if (model && mgeo && mmat) return <instancedMesh name={`node-tree-${kind}`} frustumCulled={false} ref={crown} args={[mgeo, mmat, trees.length]} />
+  if (model && mgeo && mmat) return <instancedMesh name={`node-tree-${kind}`} frustumCulled={false} userData={{ sunCaster: true }} ref={crown} args={[mgeo, mmat, trees.length]} />
   // frustumCulled off: an InstancedMesh is culled by its base geometry's bounds at the origin (see open/hillside/page.tsx)
   return (
     <>
-      <instancedMesh frustumCulled={false} ref={trunk} args={[undefined, undefined, trees.length]}>
+      <instancedMesh frustumCulled={false} userData={{ sunCaster: true }} ref={trunk} args={[undefined, undefined, trees.length]}>
         <cylinderGeometry args={[0.24, 0.32, 1, 6]} /><meshLambertMaterial color={L.trunk} flatShading />
       </instancedMesh>
-      <instancedMesh name={lod === 'far' ? `node-tree-far-${kind}` : undefined} frustumCulled={false} ref={crown} args={[undefined, undefined, trees.length]}>
+      <instancedMesh name={lod === 'far' ? `node-tree-far-${kind}` : undefined} frustumCulled={false} userData={{ sunCaster: true }} ref={crown} args={[undefined, undefined, trees.length]}>
         {L.shape === 'weep' ? <coneGeometry args={[1, 1, 9, 1, true]} /> : L.shape === 'spire' ? <coneGeometry args={[1, 1, 7, 3]} /> : L.shape === 'dome' ? <dodecahedronGeometry args={[1, 0]} /> : <icosahedronGeometry args={[1, 0]} />}
         <meshLambertMaterial flatShading side={L.shape === 'weep' ? THREE.DoubleSide : THREE.FrontSide} emissive={L.emissive ?? '#000000'} emissiveIntensity={L.emissive ? 0.22 : 0} />
       </instancedMesh>

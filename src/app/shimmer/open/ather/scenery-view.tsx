@@ -141,7 +141,7 @@ function KindInstances({ K, items, ghost, drawR }: { K: SceneryKind; items: read
       const im = new THREE.InstancedMesh(p.geometry, mat, items.length)
       items.forEach((it, k) => { m.compose(new THREE.Vector3(it.x, it.y, it.z), q.setFromAxisAngle(UP, -it.q * Math.PI / 2), new THREE.Vector3(it.s, it.s, it.s)); if (it.tilt) m.multiply(tiltMatrix(it.tilt, sh)); im.setMatrixAt(k, m) })
       im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere()
-      im.userData = ghost ? { ghost: true } : { scenery: items.map(i => i.id) }
+      im.userData = ghost ? { ghost: true } : { scenery: items.map(i => i.id), sunCaster: true }   // M286 s4: near ones cast the sun shadow
       if (ghost) im.raycast = () => {}
       return im
     })

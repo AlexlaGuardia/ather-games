@@ -30,6 +30,7 @@
 
 import { useRef, useLayoutEffect, useMemo, useEffect } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
+import { useSunShadow, type SunFocus } from './sun-shadow-view'   // BETA M286 s4: one sun shadow near the keeper
 import * as THREE from 'three'
 import { dayProgress, daylight } from '../../engine/day-cycle'
 import { UNDER, fogUnder, domeVeil, stepUnder, newUnderState } from './underwater'
@@ -270,7 +271,7 @@ function makePairs() {
 const lerpInto = (p: { d: THREE.Color; n: THREE.Color; out: THREE.Color }, t: number) => p.out.copy(p.d).lerp(p.n, t)
 
 export function VoxelDayNight(
-  { gloomAt, mistAt, underwaterAt, hourLightOut }: {
+  { gloomAt, mistAt, underwaterAt, hourLightOut, shadowFocus }: {
     gloomAt?: (x: number, z: number) => number
     /** Mist thickness 0..1 at a position — same prop shape as `gloomAt`, and the world supplies it
      *  so this file stays ignorant of worldgen. Sampled EVERY frame, unlike gloom: a patch is ~52
@@ -286,6 +287,9 @@ export function VoxelDayNight(
      *  The world hands in its `uHourLight` uniform value so the cartoon stack reads the same lights
      *  the Lambert canopy does. Optional: a dev page without a stack passes nothing. */
     hourLightOut?: THREE.Vector3
+    /** BETA M286 s4: where the ONE sun shadow's box sits (the keeper's feet), or null = none this frame. Omitted = no shadow
+     *  (every other page that mounts this rig keeps what it had). Keep it a STABLE function (useCallback / a ref's). */
+    shadowFocus?: SunFocus
   } = {},
 ) {
   const { scene, camera } = useThree()
@@ -308,6 +312,7 @@ export function VoxelDayNight(
   const irrScratch = useRef(new THREE.Color())
   const fogRef = useRef<THREE.Fog | null>(null)
   const skyRef = useRef<THREE.Mesh>(null)
+  const dayRef = useRef(1)
 
   // One material, one dome, built once — uniforms are mutated per frame, never reconstructed
   // (the render-audit rule: no GPU resource construction anywhere that runs more than once).
@@ -344,6 +349,7 @@ export function VoxelDayNight(
   useFrame((state, dt) => {
     const p = dayProgress()
     const dl = daylight(p)          // 1 noon .. 0 midnight, soft twilight band
+    dayRef.current = dl
     const sv = 1 - dl
     const P = pairs.current
 
@@ -454,6 +460,9 @@ export function VoxelDayNight(
       ))
     }
   })
+
+  // after the frame step above (subscription order): it moves the light with the keeper, keeping the Core's direction
+  useSunShadow(sunRef, shadowFocus, () => dayRef.current)
 
   return (
     <>

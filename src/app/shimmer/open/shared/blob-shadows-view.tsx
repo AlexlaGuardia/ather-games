@@ -9,9 +9,12 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { BLOB, blobDiscs, groundNormal, type BlobBody } from './blob-shadow'
+import { blobKeep, sunShadowLive } from './sun-shadow'   // M286 s4: under the sun-shadow box a disc keeps a contact shade only
 
 export type BlobKind = 'keeper' | 'spirit' | 'manamal' | 'moglin' | 'folk'
 const anchors = new Set<THREE.Object3D>()
+/** M286 s4: the sun shadow casts from every anchored body (sun-shadow-view.ts) */
+export const blobAnchors: ReadonlySet<THREE.Object3D> = anchors
 
 /** a body's feet: r = its footprint radius in the model's own units (the model's world scale is applied) */
 export function BlobAnchor({ r, kind }: { r: number; kind: BlobKind }) {
@@ -85,7 +88,7 @@ export function BlobShadows({ ground }: { ground: (x: number, z: number) => numb
       const d = discs[i], gn = groundNormal(g, d.x, d.z)
       n.set(gn.x, gn.y, gn.z); q.setFromUnitVectors(up, n)
       v.set(d.x, d.y, d.z); s.set(d.r * 2, 1, d.r * 2)
-      m.compose(v, q, s); mesh.setMatrixAt(i, m); fade.setX(i, d.a)
+      m.compose(v, q, s); mesh.setMatrixAt(i, m); fade.setX(i, d.a * blobKeep(d.x, d.z, sunShadowLive))
     }
     mesh.count = discs.length; mesh.visible = discs.length > 0
     if (discs.length) { mesh.instanceMatrix.needsUpdate = true; fade.needsUpdate = true }

@@ -57,6 +57,7 @@ import { ThirdPersonBody, dollAction, pullBack, newDrive, THIRD } from '../share
 import { clipForLocal } from '../shared/keeper-clips'   // BETA M295: the doll's placeholder clips (the peers play the same)
 import { Vector3, type Camera, type Scene, type WebGLRenderer } from 'three'
 import { VoxelDayNight } from '../shared/day-night'
+import { sunShadowWanted } from '../shared/sun-shadow-view'   // BETA M286 s4
 import { terrainWorld } from '../terrain-world'
 import { withPieces } from './dynamic-solids'
 import { wildsStructures, setWildsPartBoxes, bodyBlocked } from './obstacles'   // M117 s3: Hollows steer round buildings, shots stop on walls
@@ -1050,6 +1051,10 @@ function AtherSliceGame() {
   const placedClear = useMemo(() => coverClear(works), [works])   // M23: every placed room / piece / chest / the table clears its floor
   const coverSkip = useCallback((x: number, z: number) => placedClear(x, z) || (cl.frame.linked && onPath(cl.frame, x, z)) || Math.hypot(x - GATE.x, z - GATE.z) < 5 || Math.hypot(x - GREG.x, z - GREG.z) < 2.5 || Math.hypot(x - THRESHOLD.x, z - THRESHOLD.z) < 2, [cl.frame, placedClear])
   const ground = useMemo(() => zone.kind === 'glade' ? gladeZoneGround : zone.kind === 'plot' ? (cl.frame.linked ? (x: number, z: number) => Math.max(plotHeightAt(x, z), clusterGround(cl.frame, x, z)) : plotHeightAt) : ww ? ww.heightAt : () => 0, [zone, ww, cl.frame, gladeZoneGround])
+  // BETA M286 s4: the sun shadow's box follows the keeper's feet (a stable function: the rig reads it every frame)
+  const sunGround = useRef(ground); sunGround.current = ground
+  const sunShadows = useMemo(() => sunShadowWanted(), [])
+  const sunFocus = useMemo(() => { const o = { x: 0, y: 0, z: 0 }; return () => { const q = poseRef.current; o.x = q.x; o.z = q.z; o.y = sunGround.current(q.x, q.z); return o } }, [])
   // M27: others in the Wilds (shared/open-mp.tsx); the plot is personal, no socket. Feet on the ground the page knows.
   // M61: on a plot IN A PARTY there is a socket now: your own plot = open:plot:<you> (you host), a mate's = open:plot:<them>.
   // The party instance is the only way in (strangers never match into one); no party = no socket on the plot, as before.
@@ -2190,6 +2195,7 @@ function AtherSliceGame() {
         camera={{ fov: 75, near: 0.05, far: 900, position: [HOME_LANDING.x, 3, HOME_LANDING.z] }}
         onClick={(e) => { if (!panel && !isTouch && !isBuilding()) (e.target as HTMLCanvasElement).requestPointerLock?.() }}
         gl={{ antialias: true, powerPreference: 'high-performance' }}
+        shadows={sunShadows ? 'percentage' : false}   // BETA M286 s4: the ONE sun shadow (shared/sun-shadow-view.ts); r3f owns shadowMap.enabled
         // M44 (profile dcff05b4): three's checkShaderErrors reads getProgramInfoLog/getShaderInfoLog after EVERY link, a SYNC
         // GPU wait (up to 1.3 s in one arrival frame). Dev keeps the check so a broken shader still shouts.
         onCreated={({ gl, scene, camera }) => { rendererRef.current = { gl, scene, camera }; canvasEl.current = gl.domElement; gl.debug.checkShaderErrors = process.env.NODE_ENV !== 'production' }}
@@ -2206,7 +2212,7 @@ function AtherSliceGame() {
         <FpGun ref={gunApi} />
         <ThirdPersonBody drive={dollDrive} camRef={camRef} />
         {zone.kind === 'plot' && <BuildPointer />}
-        <VoxelDayNight gloomAt={zone.kind === 'wilds' && ww ? (x, z) => ww.canopyAt(x, z) * 0.7 : undefined} />
+        <VoxelDayNight gloomAt={zone.kind === 'wilds' && ww ? (x, z) => ww.canopyAt(x, z) * 0.7 : undefined} shadowFocus={sunFocus} />
         {zone.kind === 'plot' && <PlotScene owned={owned} pages={pagesNow} linked={cl.frame.linked} />}
         {zone.kind === 'plot' && <Chordstone />}   {/* M188 s2 */}
         {zone.kind === 'plot' && <GreenDressing />}   {/* M208 */}

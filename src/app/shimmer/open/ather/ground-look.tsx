@@ -106,7 +106,12 @@ const F_LIGHT = [
   '  float ndl = max(dot(normal, directionalLights[0].direction), 0.0);',
   '  float band = ndl < 0.12 ? 0.22 : ndl < 0.5 ? 0.6 : 1.0;',
   // swap ONLY the sun's share for its banded one (the night's silver lights keep theirs); Lambert's 1/π kept
-  '  directIrr += diffuseColor.rgb * directionalLights[0].color * (band - ndl) * RECIPROCAL_PI;',
+  // M286 s4: the band's share is sun light too, so it goes where the sun shadow says (Lambert's own term already did)
+  '  float sunVis = 1.0;',
+  '  #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0',
+  '  if (receiveShadow) sunVis = getShadow(directionalShadowMap[0], directionalLightShadows[0].shadowMapSize, directionalLightShadows[0].shadowIntensity, directionalLightShadows[0].shadowBias, directionalLightShadows[0].shadowRadius, vDirectionalShadowCoord[0]);',
+  '  #endif',
+  '  directIrr += diffuseColor.rgb * directionalLights[0].color * (band - ndl) * sunVis * RECIPROCAL_PI;',
   '}',
   '#endif',
   'vec3 outgoingLight = directIrr + reflectedLight.indirectDiffuse + totalEmissiveRadiance;',
@@ -118,6 +123,7 @@ const mats = new Map<Look, THREE.MeshLambertMaterial>()
 export function groundMaterial(l: Look): THREE.MeshLambertMaterial {
   const hit = mats.get(l); if (hit) return hit
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })
+  m.userData.ground = true   // M286 s4: the ground receives the sun shadow, never casts it
   if (l !== 'flat') {
     const T = groundTiles()
     m.onBeforeCompile = (s) => {
