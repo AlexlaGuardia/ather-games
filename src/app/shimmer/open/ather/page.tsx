@@ -130,7 +130,7 @@ import { drawR, drawMul } from './draw-range'   // M293; M310 s2: the tier's rin
 import { useGreenProps } from './green-layer-view'   // M272 s1b: the home Green's published scenery (Creative map 'green')
 import { isNode } from '../../world/builder-props'
 import { gladeNodes, WILDS_NODE } from './glade-nodes'   // M153 s1b: the Glade's tutorial nodes
-import { wildSpots, shoreSpots, placedSpots, FORAGE_REGROW_MS, type ForageSpot } from './forage'   // M241: wild Moonberry + Firewort; M261: + Sunfruit, Stonemelon, shore Moonberry
+import { wildSpots, shoreSpots, placedSpots, nightbeadSpots, NIGHTBEAD_CANOPY, FORAGE_REGROW_MS, type ForageSpot } from './forage'   // M241: wild Moonberry + Firewort; M261: + Sunfruit, Stonemelon, shore Moonberry
 import { ForageView, pickForage, foragePrompt, bushProps, getPicks, setPicks } from './forage-view'
 import { isPicked as foragePicked } from './forage'
 import { isKeeperNode } from './keeper-nodes'
@@ -1037,7 +1037,8 @@ function AtherSliceGame() {
   const wildsForage = useMemo(() => { if (!ww) return [] as ForageSpot[]
     const tiles = [...ww.loaded.keys()].map(n => ww.byName.get(n)).filter((t): t is NonNullable<typeof t> => !!t)
     const water = (x: number, z: number) => Number.isFinite(ww.heightAt(x, z)) && ww.biomeAt(x, z) === BIOME.water   // M261: shore Moonberry where land meets open water (an unloaded tile is not water)
-    return [...[...wildSpots(tiles, ww.index.tiles), ...shoreSpots(tiles, water)].filter(s => Number.isFinite(ww.heightAt(s.x, s.z)) && ww.biomeAt(s.x, s.z) !== BIOME.water && ww.walkable(s.x, s.z) && !ww.keepOut?.(s.x, s.z)), ...placedSpots(wildsPublishedProps(propsJsonLive()), 'w')] }, [ww, wrev])   // eslint-disable-line react-hooks/exhaustive-deps
+    const shaded = (x: number, z: number) => ww.biomeAt(x, z) === BIOME.woods && ww.canopyAt(x, z) >= NIGHTBEAD_CANOPY && ww.walkable(x, z) && !ww.keepOut?.(x, z)   // M112: wild Nightbead under canopy
+    return [...[...wildSpots(tiles, ww.index.tiles), ...shoreSpots(tiles, water), ...nightbeadSpots(tiles, shaded)].filter(s => Number.isFinite(ww.heightAt(s.x, s.z)) && ww.biomeAt(s.x, s.z) !== BIOME.water && ww.walkable(s.x, s.z) && !ww.keepOut?.(s.x, s.z)), ...placedSpots(wildsPublishedProps(propsJsonLive()), 'w')] }, [ww, wrev])   // eslint-disable-line react-hooks/exhaustive-deps
   const wildsSceneryNow = useMemo(() => ww ? sceneryPlaced([...wildsPublishedProps(propsJsonLive()), ...bushProps(wildsForage)], ww.heightAt) : [], [ww, wrev, wildsForage])   // eslint-disable-line react-hooks/exhaustive-deps
   const forageRef = useRef<readonly ForageSpot[]>([]); forageRef.current = zone.kind === 'wilds' ? wildsForage : zone.kind === 'glade' ? gladeForage : []   // M241: read by the aim loop
   const wildsScenerySig = wildsSceneryNow.map(p => `${p.id}:${p.k}@${p.x},${p.z},${p.q},${p.s},${p.y.toFixed(2)},${p.solid ?? ''}`).join()

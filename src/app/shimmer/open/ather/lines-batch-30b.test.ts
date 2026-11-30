@@ -36,7 +36,12 @@ ok(item2('Blurb ALT') !== L.GRILLED_NIGHTBEAD_BLURB, 'item 2 ALT not shipped')
 
 // the dish: its own blurb + FEED, +3 bond kept (bond 4 + MOONBERRY_BOND), name kept
 const d = GRILLED.grilled_rinn_dewdrop
-eq(d.blurb, `${L.GRILLED_NIGHTBEAD_BLURB} ${FEED}`, 'dish blurb = signed line + FEED')
+// M112 dist-nightbead (Nightbead = Mana, Magii #20554): the dish steeps a Mana slot, so it ships G1's prepared variant (MOVED assert:
+// it was MAIN + FEED while the dish was Water only). MAIN stays pinned above; the variant is pinned to G1's backticked line here.
+const g1 = /Mana slot, the blurb becomes: `([^`]+)`/.exec(doc)?.[1]
+eq(L.GRILLED_NIGHTBEAD_MANA_BLURB, g1, 'G1 Mana variant')
+eq(d.blurb, `${L.GRILLED_NIGHTBEAD_MANA_BLURB} ${FEED}`, 'dish blurb = G1 Mana variant + FEED')
+ok(d.steep.includes('mana'), 'the dish carries Mana (so the variant is true)')
 eq(d.name, 'Grilled Rinn with Nightbead', 'dish name kept')
 ok(d.bond === GRILLED.grilled_rinn_sunfruit.bond, 'dish bond unchanged (fruit +bond)')
 ok(GRILLED.grilled_rinn_sunfruit.blurb.startsWith('Grilled Rinn with Aqual Sauce and Sunfruit.'), 'siblings keep the template')

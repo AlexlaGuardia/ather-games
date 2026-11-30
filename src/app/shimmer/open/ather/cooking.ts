@@ -12,7 +12,7 @@
 //
 // ★ WHAT FOOD IS FOR (M234 s2, THE RECIPES SIT-DOWN 11-27, supersedes the 11-17 mid-fight heal): FOOD FEEDS SPIRITS,
 //   POTIONS HEAL KEEPERS. Every hearth dish is fed to a garden spirit (spirit-dishes.ts); the keeper heals with potions only.
-import { GRILLED_NIGHTBEAD_BLURB } from './lines-30b'
+import { GRILLED_NIGHTBEAD_MANA_BLURB } from './lines-30b'
 import type { Cost, Job } from './furniture'
 
 export interface FoodDef { name: string; blurb: string }
@@ -70,6 +70,11 @@ export const SUNFRUIT = 'sunfruit', STONEMELON = 'stonemelon', GREENSCALE_FRUIT 
  *  INGREDIENT, no element; NOT one of the Wilds fruits (that roster is locked, and canon grows Dewdrop mortal-side), so it is
  *  never fed raw. Comes into the game from the Burrfolk camp's Well-minder stall (burrfolk.ts). What it adds = Jin's: grilled
  *  into Grilled Rinn it gives the same little more bond a fruit does. */
+/*  ★ SUPERSEDED by Magii #20554/#20557 (RULED-AFK, athernyx 074b3c2, Alex's sets-of-four rule): Nightbead's element is MANA.
+ *  Raw = a little bond like any fruit (spirit-dishes.ts dishOf); the element comes through a cooked dish (Grilled Rinn with
+ *  Nightbead + a Mana slot, below; Nightbead Jam at the Cauldron Nook, infusions.ts PRESERVES). It grows WILD too: low creeping
+ *  vines in the Wilds' shaded woods (forage.ts nightbeadSpots); the Well-minder still sells it. Still not in FRUITS (that list
+ *  is the four-fruit roster the planter box + its bushes read). */
 export const DEWDROP = 'dewdrop'
 /** ★ Magii #20522 (Alex 11-30): the berry's NAME is Nightbead (Dewdrop Vine stays the herb); the save id stays `dewdrop`. Its line
  *  is SIGNED: lines batch 11-30a › 4b MAIN (cooking.test reads the canon file). */
@@ -93,7 +98,9 @@ export const GRILLED: Readonly<Record<string, GrillDef>> = {
   grilled_rinn_sunfruit: fruitGrill(SUNFRUIT, 'Sunfruit'),
   grilled_rinn_stonemelon: fruitGrill(STONEMELON, 'Stonemelon'),
   grilled_rinn_greenscale: fruitGrill(GREENSCALE_FRUIT, 'Greenscale'),
-  grilled_rinn_dewdrop: { ...fruitGrill(DEWDROP, NIGHTBEAD), blurb: `${GRILLED_NIGHTBEAD_BLURB} ${FEED}` },   // M112 s4; blurb SIGNED lark 11-30b (G2: its own entry)
+  // M112 s4; blurb SIGNED lark 11-30b (G2: its own entry). ★ M112 Nightbead = MANA (Magii #20554 RULED-AFK 074b3c2): the Aqual
+  //   Sauce base still steeps three Water and the Nightbead adds a touch of Mana (one slot, like the Firewort kick); blurb = G1's variant
+  grilled_rinn_dewdrop: { ...fruitGrill(DEWDROP, NIGHTBEAD), steep: ['water', 'water', 'water', 'mana'], blurb: `${GRILLED_NIGHTBEAD_MANA_BLURB} ${FEED}` },
 }
 
 /** BETA M206 (world, Alex 11-26): THE RINNSHOP'S FILET TAB prepares a caught rinn. Jin's pick of the Ather's own roster

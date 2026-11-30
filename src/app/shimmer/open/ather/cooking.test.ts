@@ -2,7 +2,7 @@
 // The cooking room's hearth + the Smokehouse (ather/cooking.ts, business/smokehouse.ts). Canon pins: the hearth ROASTS,
 // Shimmerscale is the one rinn that roasts (Glowfin / Moonkoi are spirit food, never a roast row), the Smokehouse sells
 // only the three farmed kinds, by the bundle, and nothing roasts a follower species.
-import { DISHES, MEATS, ROAST, SMOKEHOUSE_STOCK, isDish, HEARTH_JOBS, GRILLED, SPIRIT_MEAL, SPIRIT_MEAL_JOBS, WHEAT_GRADES, hearthRows, DEWDROP, FRUITS, isFruit } from './cooking'
+import { DISHES, MEATS, ROAST, SMOKEHOUSE_STOCK, isDish, HEARTH_JOBS, GRILLED, SPIRIT_MEAL, SPIRIT_MEAL_JOBS, WHEAT_GRADES, hearthRows, DEWDROP, FRUITS, isFruit, SUNFRUIT } from './cooking'
 import { GRADES } from './farming'
 import { dishOf } from './spirit-dishes'
 import { readFileSync } from 'node:fs'
@@ -101,9 +101,12 @@ ok(SMOKEHOUSE_STOCK.every(x => x.price >= 100 && x.price <= 2_000), 'stock: a pr
   ok(!!main('4a') && DISHES[SPIRIT_MEAL].blurb.startsWith(main('4a')! + ' '), `meal: the signed line, word for word (${main('4a')})`)
   ok(!!main('4b') && OPEN_ITEMS[DEWDROP].blurb === main('4b'), `nightbead: the signed line, word for word (${main('4b')})`)
   ok(GRILLED.grilled_rinn_dewdrop?.name === 'Grilled Rinn with Nightbead', 'nightbead: the grill row carries the new name')
-  ok(!FRUITS.includes(DEWDROP) && !isFruit(DEWDROP) && dishOf(DEWDROP) === null, 'dewdrop: not a Wilds fruit, never fed raw')
+  // ★ M112 (Magii #20554 RULED-AFK 074b3c2, supersedes "never fed raw, no element"): Nightbead = MANA. Raw = a little bond like any
+  //   fruit; the element comes through a cooked dish. MOVED asserts (their meaning changed with the ruling).
+  ok(!FRUITS.includes(DEWDROP) && !isFruit(DEWDROP), 'dewdrop: not in the four-fruit roster (the planter box reads it)')
+  ok(dishOf(DEWDROP)?.raw === true && dishOf(DEWDROP)?.bond === dishOf(SUNFRUIT)?.bond && !dishOf(DEWDROP)?.steep.length, 'nightbead: fed raw = a little bond like any fruit, no element raw')
   const dg = Object.entries(GRILLED).filter(([, g]) => g.in.some(c => c.id === DEWDROP))
-  ok(dg.length >= 1 && dg.every(([id, g]) => g.in.at(-1)?.id === 'shard_salt' && g.bond > GRILLED.grilled_rinn.bond && g.steep.join() === GRILLED.grilled_rinn.steep.join() && HEARTH_JOBS.some(j => j.out.id === id)), 'dewdrop: grilled into Grilled Rinn for a little more bond, no element of its own, salted')
+  ok(dg.length >= 1 && dg.every(([id, g]) => g.in.at(-1)?.id === 'shard_salt' && g.bond > GRILLED.grilled_rinn.bond && g.steep.join() === [...GRILLED.grilled_rinn.steep, 'mana'].join() && HEARTH_JOBS.some(j => j.out.id === id)), 'nightbead: grilled into Grilled Rinn for a little more bond, Water + a touch of Mana, salted')
 }
 if (fails.length) { console.error(`cooking: ${pass} pass, ${fails.length} FAIL`); for (const f of fails) console.error('  ✗ ' + f); process.exit(1) }
 console.log(`cooking: ${pass}/0`)

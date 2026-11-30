@@ -11,7 +11,7 @@
 // PURE but for the guarded localStorage load/save. Numbers are dials (Jin's; feel: Alex).
 import { keeperKey } from '@/lib/keeper-local'
 import { GAME_DAY_MS } from './nodes'
-import { MOONBERRY, SUNFRUIT, STONEMELON } from './cooking'
+import { MOONBERRY, SUNFRUIT, STONEMELON, DEWDROP } from './cooking'
 import type { Zone } from './forestry'
 import { cropId, seedId } from './farming'
 
@@ -24,7 +24,7 @@ import { cropId, seedId } from './farming'
 //   · STONEMELON highland         -> Wooded Trails (the Spine's foothills: the build's highland, as infusions.ts reads it for
 //     Stormgrass "unbroken sky"). A code-drawn melon patch (forage-view.tsx).
 //   · GREENSCALE: the Tensacia's fruit (forestry.ts, M135), with its logs where Alex places a Tensacia; not a forage spot.
-export type ForageKind = 'moonberry' | 'firewort' | 'sunfruit' | 'stonemelon'
+export type ForageKind = 'moonberry' | 'firewort' | 'sunfruit' | 'stonemelon' | 'nightbead'
 export interface ForageSpot { id: string; kind: ForageKind; x: number; z: number }
 export type Picks = Readonly<Record<string, number>>
 
@@ -34,6 +34,7 @@ export const FORAGE_GIVES: Readonly<Record<ForageKind, readonly { id: string; n:
   firewort: [{ id: cropId('firewort'), n: 1 }, { id: seedId('firewort'), n: 1 }],
   sunfruit: [{ id: SUNFRUIT, n: 2 }],
   stonemelon: [{ id: STONEMELON, n: 1 }],
+  nightbead: [{ id: DEWDROP, n: 2 }],   // M112: the save id stays `dewdrop`
 }
 /** How long a picked spot takes to grow back (one game day). */
 export const FORAGE_REGROW_MS = GAME_DAY_MS
@@ -131,6 +132,29 @@ export function shoreSpots(tiles: readonly IndexTile[], water: (x: number, z: nu
     }
     cands.sort((p, q) => p.r - q.r)
     cands.slice(0, SHORE_PER_SQUARE).forEach((c, k) => out.push({ id: `fm:${base}:s${k}`, kind: 'moonberry', x: c.x, z: c.z }))
+  }
+  return out
+}
+/** ★ M112 WILD NIGHTBEAD (Magii #20554 RULED-AFK, athernyx 074b3c2: "low creeping vines in the Wilds' shaded woods under
+ *  canopy", cuisine.md:41; the Well-minder still sells it; spots + density = Jin's). Per square (every zone but the Scald +
+ *  caverns), a grid of points; a point is a candidate when `shaded(x, z)` says it stands in the woods under canopy (the page
+ *  passes the Wilds' woods biome + canopyAt >= NIGHTBEAD_CANOPY, the same woods share the sky rig's gloom reads, + walkable).
+ *  Up to NIGHTBEAD_PER_SQUARE of them (picked by the seeded hash) grow a vine patch. Deterministic for the same world. */
+export const NIGHTBEAD_PER_SQUARE = 2, NIGHTBEAD_STEP = 20, NIGHTBEAD_CANOPY = 0.6
+export function nightbeadSpots(tiles: readonly IndexTile[], shaded: (x: number, z: number) => boolean): ForageSpot[] {
+  const out: ForageSpot[] = []
+  for (const t of tiles) for (const n of t.nodes) {
+    const zone = n.zone ?? 'meadows'
+    if (zone === 'arid' || zone === 'caverns') continue
+    const x0 = t.tx * TILE_M - HALF + n.i * NODE_M, z0 = t.ty * TILE_M - HALF + n.j * NODE_M, base = `${t.name}:${n.i},${n.j}`
+    const cands: { x: number; z: number; r: number }[] = []
+    for (let a = NIGHTBEAD_STEP / 2; a < NODE_M; a += NIGHTBEAD_STEP) for (let b = NIGHTBEAD_STEP / 2; b < NODE_M; b += NIGHTBEAD_STEP) {
+      // a little seeded jitter so the patches do not sit on a visible grid
+      const x = x0 + a + (h01(base, Math.round(a * 977 + b)) - 0.5) * NIGHTBEAD_STEP * 0.6, z = z0 + b + (h01(base, Math.round(b * 977 + a) + 7) - 0.5) * NIGHTBEAD_STEP * 0.6
+      if (shaded(x, z)) cands.push({ x, z, r: h01(base, 90 + Math.round(a * 1000 + b)) })
+    }
+    cands.sort((p, q) => p.r - q.r)
+    cands.slice(0, NIGHTBEAD_PER_SQUARE).forEach((c, k) => out.push({ id: `fn:${base}:${k}`, kind: 'nightbead', x: c.x, z: c.z }))
   }
   return out
 }

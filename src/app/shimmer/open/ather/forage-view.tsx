@@ -32,7 +32,7 @@ export function pickForage(s: ForageSpot, now = Date.now()): { id: string; n: nu
   return got
 }
 /** the prompt over an unpicked spot (SIGNED batch 11-30a T6: kept as built) */
-const FORAGE_NAME: Readonly<Record<ForageSpot['kind'], string>> = { moonberry: 'Moonberry', firewort: 'Firewort', sunfruit: 'Sunfruit', stonemelon: 'Stonemelon' }
+const FORAGE_NAME: Readonly<Record<ForageSpot['kind'], string>> = { moonberry: 'Moonberry', firewort: 'Firewort', sunfruit: 'Sunfruit', stonemelon: 'Stonemelon', nightbead: 'Nightbead' }   // M112: + Nightbead (prompt placeholder, @lark)
 export const foragePrompt = (s: ForageSpot) => `E · pick ${FORAGE_NAME[s.kind]}`
 /** the woodland bushes as scenery pieces (the model draws them; never solid) */
 export const bushProps = (spots: readonly ForageSpot[]): Prop[] =>
@@ -61,6 +61,21 @@ function StonemelonPatch({ picked }: { picked: boolean }) {
     </group>)
 }
 
+/** ★ M112: THE NIGHTBEAD VINE, code-built in the house style of the stonemelon patch: low creeping vines (thin runners lying
+ *  on the ground, small dark leaves along them) with clusters of little deep blue-purple gel sacs (cuisine.md:41). Picked = the
+ *  vines stay, the beads are gone until it grows back. Placeholder look (Alex judges later). */
+const VINE: readonly (readonly [number, number, number])[] = [[0.1, 0.0, 0.9], [-0.35, 1.2, 0.75], [0.25, 2.3, 0.8], [-0.15, 3.5, 0.7], [0.3, 4.6, 0.65]]   // [offset, yaw, length]
+const VINE_LEAF: readonly (readonly [number, number, number])[] = [[0.38, 0.04, 0.08], [-0.3, 0.04, 0.3], [0.1, 0.04, -0.42], [-0.42, 0.03, -0.18], [0.3, 0.03, 0.38], [-0.05, 0.05, 0.5], [0.5, 0.03, -0.25], [-0.55, 0.03, 0.05]]
+const BEADS: readonly (readonly [number, number, number])[] = [[0.3, 0.07, 0.12], [0.36, 0.06, 0.2], [0.26, 0.06, 0.2], [-0.28, 0.07, -0.2], [-0.22, 0.06, -0.12], [-0.34, 0.06, -0.12], [0.06, 0.07, 0.42], [0.12, 0.06, 0.36], [-0.02, 0.06, 0.36]]
+function NightbeadPatch({ picked }: { picked: boolean }) {
+  return (
+    <group>
+      {VINE.map(([o, yaw, len], i) => <mesh key={`v${i}`} position={[Math.cos(yaw) * o, 0.025, Math.sin(yaw) * o]} rotation={[0, yaw, Math.PI / 2]}><cylinderGeometry args={[0.018, 0.018, len, 4]} /><meshLambertMaterial color="#3f5a2c" /></mesh>)}
+      {VINE_LEAF.map(([x, y, z], i) => <mesh key={`l${i}`} position={[x, y, z]} rotation={[0, i * 1.3, 0]} scale={[1, 0.25, 0.7]}><sphereGeometry args={[0.11, 5, 3]} /><meshLambertMaterial color={i % 2 ? '#2f4a26' : '#3b5830'} emissive="#0c160a" /></mesh>)}
+      {!picked && BEADS.map(([x, y, z], i) => <mesh key={`b${i}`} position={[x, y, z]}><sphereGeometry args={[0.04, 6, 5]} /><meshLambertMaterial color={i % 3 ? '#3b2f7a' : '#26205a'} emissive="#1b1248" /></mesh>)}
+    </group>)
+}
+
 /** Berries on the unpicked bushes, Firewort clumps (or stubs) — only the spots within `r` m of the keeper. */
 export function ForageView({ spots, ground, focus, r = 70 }: { spots: readonly ForageSpot[]; ground: (x: number, z: number) => number; focus: React.MutableRefObject<{ x: number; z: number }>; r?: number }) {
   const p = usePicks(), now = useNow(5000), [tick, setTick] = useState(0)
@@ -72,6 +87,7 @@ export function ForageView({ spots, ground, focus, r = 70 }: { spots: readonly F
         const y = ground(s.x, s.z); if (!Number.isFinite(y)) return null
         const picked = isPicked(p, s.id, now)
         if (s.kind === 'stonemelon') return <group key={s.id} position={[s.x, y, s.z]} userData={{ forage: s.id, picked }}><StonemelonPatch picked={picked} /></group>   // M261
+        if (s.kind === 'nightbead') return <group key={s.id} position={[s.x, y, s.z]} rotation={[0, (s.x * 1.7 + s.z) % 6.28, 0]} userData={{ forage: s.id, picked }}><NightbeadPatch picked={picked} /></group>   // M112
         if (s.kind === 'sunfruit') return picked ? null : (   // M261: the golden fruit on a wild sunfruit bush
           <group key={s.id} position={[s.x, y, s.z]} userData={{ forage: s.id }}>
             {SUN.map(([x, yy, z], i) => <mesh key={i} position={[x, yy, z]}><sphereGeometry args={[0.09, 7, 6]} /><meshLambertMaterial color="#f0c94a" emissive="#8a5f10" /></mesh>)}

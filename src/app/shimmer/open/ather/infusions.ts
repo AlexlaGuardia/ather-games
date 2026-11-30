@@ -93,6 +93,20 @@ export const SPICE_MIXES: readonly InfusionRecipe[] = [
   { id: 'fiery_fuli_powder', name: 'Fiery Fuli Powder', at: 'crusher', in: [{ id: 'fuli_powder', n: 1 }, { id: 'crop:firewort', n: 1 }, SALT] },
 ]
 export const spiceMixesAt = (at: string): InfusionRecipe[] => SPICE_MIXES.filter(m => m.at === at)
+/** ★ M112 NIGHTBEAD JAM (Magii #20557 RULED-AFK, athernyx 074b3c2: "a kitchen recipe, a pinch of Shard Salt, carries Mana";
+ *  station, inputs, amounts and dish-or-spread = Jin's). Boiled at the CAULDRON NOOK (the set's cauldron, the seat's lean):
+ *  NIGHTBEAD_JAM_BERRIES Nightbeads (save id `dewdrop`, cooking.ts DEWDROP) + the pinch of salt, LAST. It is a SPIRIT DISH in its
+ *  own right, fed to a garden spirit like the hearth's (spirit-dishes.ts dishOf): `steep` Mana slots + `bond` (dials, Jin's;
+ *  feel: Alex). Name = canon words (Nightbead + jam, the ruling's); its item line is owed to @lark. Old saves: a new id, nothing
+ *  to migrate. Ids spelled out ('dewdrop') so this file keeps off cooking.ts (spirit-dishes.test checks they agree). */
+export const NIGHTBEAD_JAM = 'nightbead_jam'
+export const NIGHTBEAD_JAM_BERRIES = 3
+export interface PreserveRecipe extends InfusionRecipe { steep: readonly FormElement[]; bond: number }
+export const PRESERVES: readonly PreserveRecipe[] = [
+  { id: NIGHTBEAD_JAM, name: 'Nightbead Jam', at: 'nook', in: [{ id: 'dewdrop', n: NIGHTBEAD_JAM_BERRIES }, SALT], steep: ['mana', 'mana'], bond: 3 },
+]
+export const preservesAt = (at: string): PreserveRecipe[] => PRESERVES.filter(m => m.at === at)
+export const preserveOf = (id: string | null | undefined): PreserveRecipe | null => PRESERVES.find(m => m.id === id) ?? null
 /** The exact bag ids an infusion would spend from `have` (crops worst grade first), or null if something is short. */
 export const infusionTake = (el: FormElement, have: Readonly<Record<string, number>>) => recipeTake(INFUSION[el], have)
 /** the same for any station recipe (an infusion or a spice mix) */

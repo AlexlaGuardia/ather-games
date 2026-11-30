@@ -9,6 +9,10 @@ export const ZB_ANCHOR_HINT = ' · it lands flush on the outlined part'
 
 /** 2. Grilled Rinn with Nightbead (its own entry; cooking.ts appends FEED) */
 export const GRILLED_NIGHTBEAD_BLURB = 'Grilled Rinn with Aqual Sauce and a scatter of Nightbeads, sweet then tart. Water, and a little more bond.'
+/** ★ G1's prepared variant (same file, G1: "If the grid's Mana ruling holds and Jin adds a Mana slot"), word for word: Nightbead =
+ *  Mana (Magii #20554 RULED-AFK 074b3c2) and the dish now steeps a Mana slot (M112 dist-nightbead), so THIS is what ships. Lark's;
+ *  the canon file says it still wants Alex's nod. */
+export const GRILLED_NIGHTBEAD_MANA_BLURB = 'Grilled Rinn with Aqual Sauce and a scatter of Nightbeads, sweet then tart. Water, a touch of Mana, and a little more bond.'
 
 /** P3 the picked-tool chip tooltip */
 export const TOOL_CHIP_TITLE = 'Click to put the tool away'

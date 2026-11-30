@@ -14,8 +14,8 @@
 // ★ PURE: no React, no storage. Run: npx tsx src/app/shimmer/open/ather/spirit-dishes.test.ts
 import type { Species } from '../../spirits/spirit'
 import type { FormElement, StatOf } from '../../spirits/second-form-gate'
-import { DISHES, GRILLED, FRUITS, isFruit } from './cooking'
-import { elementOfMeal, feedMeals, mealsOf, BAR_SLOTS } from './infusions'
+import { DISHES, GRILLED, FRUITS, isFruit, DEWDROP } from './cooking'
+import { elementOfMeal, feedMeals, mealsOf, BAR_SLOTS, PRESERVES, preserveOf } from './infusions'
 import type { Pot } from './spirit-seeds'
 
 /** the hidden stat's ceiling (spirits/spirit.ts: bond 0-255) */
@@ -35,13 +35,15 @@ export function dishOf(id: string | null | undefined): SpiritDish | null {
   if (!id) return null
   if (Object.prototype.hasOwnProperty.call(DISHES, id)) return { steep: [], bond: DISHES[id].bond }
   if (Object.prototype.hasOwnProperty.call(GRILLED, id)) return { steep: GRILLED[id].steep, bond: GRILLED[id].bond }
-  if (isFruit(id)) return { steep: [], bond: RAW_FRUIT_BOND, raw: true }   // M261: a raw fruit
+  if (isFruit(id) || id === DEWDROP) return { steep: [], bond: RAW_FRUIT_BOND, raw: true }   // M261: a raw fruit; M112: + raw Nightbead (Magii #20554: "a little bond like any fruit")
+  const jam = preserveOf(id)   // M112: Nightbead Jam (the Cauldron Nook): Mana + bond, a cooked dish
+  if (jam) return { steep: jam.steep, bond: jam.bond }
   const el = elementOfMeal(id)
   return el ? { steep: [el], bond: MEAL_BOND } : null
 }
 export const isSpiritDish = (id: string | null | undefined): id is string => !!dishOf(id)
 /** every spirit dish id, in the order her panel lists them: the grill, the meals, then the roasts */
-export const SPIRIT_DISH_IDS: readonly string[] = [...Object.keys(GRILLED), ...['mana', 'storm', 'earth', 'water'].map(el => `${el}_meal`), ...Object.keys(DISHES), ...FRUITS]
+export const SPIRIT_DISH_IDS: readonly string[] = [...Object.keys(GRILLED), ...PRESERVES.map(m => m.id), ...['mana', 'storm', 'earth', 'water'].map(el => `${el}_meal`), ...Object.keys(DISHES), ...FRUITS, DEWDROP]
 
 /** M244: her lifetime meals eaten (Pot.mealsEaten; unset or bad = 0). Hidden: a future awakening feat's condition. */
 export const mealsEatenOf = (p: Pot | undefined) => Math.max(0, Math.floor(Number(p?.mealsEaten) || 0))
