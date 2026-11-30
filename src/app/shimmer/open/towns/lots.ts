@@ -10,7 +10,7 @@
 // that building, `lotById` answers undefined and the economy can say so, instead of handing over somebody else's
 // house. LOTS_VERSION bumps whenever a change to the generator is known to move lots.
 import type { Region } from '../region'
-import { cachedPlan } from '../foot-solids'
+import { fullPlan as cachedPlan } from '../foot-solids'   // M323: a lot is a FULL-plan house (deeds look up by it)
 import type { Building } from './plan'
 
 export const LOTS_VERSION = 4   // 11-16: street-floor rule; the Enchant Temple moved Rune Hold -> the Citadel square

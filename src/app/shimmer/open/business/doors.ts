@@ -4,10 +4,11 @@
 //   · a canon storefront (key `front:<id>`) → its panel (shop-panel.tsx)
 //   · a school seat's runesmith (key `smith:<seat>`) → the runesmith's counter (smith-panel.tsx)
 import type { Region } from '../region'
-import { cachedPlan } from '../foot-solids'
+import { fullPlan as cachedPlan } from '../foot-solids'   // M323: doors bind on the FULL plan; doorsCached filters
 import type { Building } from '../towns/plan'
 import { shopDoorPoint } from '../towns/shop-door'
-import { marketFor, type Offer } from './market'
+import { marketFull, type Offer } from './market'
+import { nyxClearOn, keepsDoor } from '../../world/nyx-clear'
 import { SEATS, type Seat } from './letters'
 import { makeOfTown } from './courser-lot'
 
@@ -55,7 +56,7 @@ export interface Door { key: string; b: Building; name: string; at: { x: number;
 /** every door in a town: its market's lots + the storefronts the town kit stands (not the Fallen Cap: its own hall) */
 function doorsOf(R: Region, townId: string): Door[] {
   const i = R.meta.places.findIndex(p => p.id === townId)
-  const out: Door[] = marketFor(R, townId).map(o => ({ key: o.lot.id, b: o.b, name: o.name, at: shopDoorPoint(o.b), offer: o }))
+  const out: Door[] = marketFull(R, townId).map(o => ({ key: o.lot.id, b: o.b, name: o.name, at: shopDoorPoint(o.b), offer: o }))
   if (i >= 0) for (const b of cachedPlan(R, i).buildings) if (b.front && FRONT_SHOPS[b.front]) out.push({ key: `front:${b.front}`, b, name: FRONT_SHOPS[b.front].name, at: shopDoorPoint(b) })
   // a RUNESMITH at a school's seat (business/letters.ts SEATS): the town's building nearest its heart that is not already
   // a storefront or a market lot (Veradyn: nearest the Barrier Temple's isle). Jin's placement; Alex can pick another.
@@ -156,9 +157,19 @@ function doorsOf(R: Region, townId: string): Door[] {
   return out
 }
 const doorCache = new WeakMap<Region, Map<string, Door[]>>()
-export function doorsCached(R: Region, townId: string): Door[] {
+/** every door a town's FULL plan binds, whatever the M323 clear says (the clear's stand-ins come from here) */
+export function doorsFull(R: Region, townId: string): Door[] {
   let m = doorCache.get(R); if (!m) doorCache.set(R, m = new Map())
   let d = m.get(townId); if (!d) m.set(townId, d = doorsOf(R, townId))
+  return d
+}
+const keptCache = new WeakMap<Region, Map<string, Door[]>>()
+/** the doors that are LIT: all of them, or with ?nyxclear=1 (M323, world/nyx-clear.ts) only the kept canon doors, each on the
+ *  building it was bound to on the full plan (so none shifts) */
+export function doorsCached(R: Region, townId: string): Door[] {
+  if (!nyxClearOn()) return doorsFull(R, townId)
+  let m = keptCache.get(R); if (!m) keptCache.set(R, m = new Map())
+  let d = m.get(townId); if (!d) m.set(townId, d = doorsFull(R, townId).filter(x => keepsDoor(townId, x.key)))
   return d
 }
 export function doorByKey(R: Region, key: string): Door | undefined {

@@ -15,7 +15,8 @@
 //
 // ★ PURE, node-safe. Offer ids are towns/lots.ts ids, the key the tycoon saves.
 import type { Region } from '../region'
-import { cachedPlan } from '../foot-solids'
+import { fullPlan as cachedPlan } from '../foot-solids'
+import { nyxClearOn } from '../../world/nyx-clear'
 import type { Building } from '../towns/plan'
 import { lotsForSale, type Lot } from '../towns/lots'
 import { BIZ, priceOf, type BizKind } from '../economy/tycoon'
@@ -56,8 +57,13 @@ export interface Offer {
 
 const cache = new WeakMap<Region, Map<string, Offer[]>>()
 
-/** The lots a town has up for sale, one per trade it offers. */
+/** The lots a town has up for sale, one per trade it offers. M323: with ?nyxclear=1 the generated lots are retired with
+ *  their houses (none). */
 export function marketFor(R: Region, townId: string): Offer[] {
+  return nyxClearOn() ? [] : marketFull(R, townId)
+}
+/** the market on the FULL plan (the doors bind on it whatever the clear says, so no door shifts) */
+export function marketFull(R: Region, townId: string): Offer[] {
   let m = cache.get(R); if (!m) cache.set(R, m = new Map())
   const hit = m.get(townId); if (hit) return hit
   const out: Offer[] = []

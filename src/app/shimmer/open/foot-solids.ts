@@ -17,6 +17,9 @@ import { planTown, townRadius, FLOOR_H, type TownPlan, type Building } from './t
 import { runeHoldStation, type StationSite } from './towns/rune-hold-core'
 import { STATION, STATION_COLS, STATION_ROWS, T } from '../play3d/station-field'
 import { BODY_H, BODY_R } from './shared/locomotion'
+import { nyxClearOn, keepsDoor, keepsFront, clearsWhole } from '../world/nyx-clear'
+// a cycle on purpose (doors.ts reads fullPlan from here): both sides only call each other inside functions
+import { doorsFull } from './business/doors'
 
 /** An oriented box: centre, two unit axes in the ground plane, half-extents along them, and a height range. */
 export interface OBox { cx: number; cz: number; ux: number; uz: number; vx: number; vz: number; hu: number; hv: number; y0: number; y1: number }
@@ -94,12 +97,35 @@ export interface TownSolids { towns: Town[]; station: StationSite | null; statio
 
 /** Plans made here (or handed in by the page's renderer) — the planner is not cheap: Rune Hold is ~0.3 s. */
 const planCache = new WeakMap<Region, Map<number, TownPlan>>()
-export function cachedPlan(R: Region, i: number): TownPlan {
+/** the FULL plan, every code-built building, whatever the M323 clear says: doors bind on this (business/doors.ts), and
+ *  the market's lots are this plan's generated houses */
+export function fullPlan(R: Region, i: number): TownPlan {
   let m = planCache.get(R)
   if (!m) planCache.set(R, m = new Map())
   let p = m.get(i)
   if (!p) m.set(i, p = planTown(R, R.meta.places[i], i))
   return p
+}
+/** M323 NYX CLEAR (world/nyx-clear.ts): with the switch on, the plan that STANDS: only the kept authored buildings and the
+ *  stand-ins of the kept canon doors (the same Building objects as the full plan, so a door's `b` is the one drawn); a
+ *  town cleared whole loses its Station field too. Lanes, walks, paving, port, wall and boards stay. */
+const shownCache = new WeakMap<Region, Map<number, TownPlan>>()
+function clearedPlan(R: Region, i: number): TownPlan {
+  let m = shownCache.get(R)
+  if (!m) shownCache.set(R, m = new Map())
+  let p = m.get(i)
+  if (!p) {
+    const full = fullPlan(R, i), id = R.meta.places[i].id
+    const stand = new Set(doorsFull(R, id).filter(d => keepsDoor(id, d.key)).map(d => d.b))
+    p = { ...full, buildings: full.buildings.filter(b => stand.has(b) || keepsFront(id, b.front)) }
+    if (clearsWhole(id)) delete p.station
+    m.set(i, p)
+  }
+  return p
+}
+/** the plan the world shows, collides and lists: the full plan, or the cleared one when ?nyxclear=1 (M323) */
+export function cachedPlan(R: Region, i: number): TownPlan {
+  return nyxClearOn() ? clearedPlan(R, i) : fullPlan(R, i)
 }
 
 /** How far past a town's reach a building may stand, before its plan says exactly (lanes run out past the disc). */
@@ -117,7 +143,7 @@ export function townSolids(R: Region): TownSolids {
     const x = sq?.x ?? p.x, z = sq?.z ?? p.z, pad = r + PRE_PLAN_PAD
     towns.push({ i, x, z, r, boxes: null, x0: x - pad, z0: z - pad, x1: x + pad, z1: z + pad })
   })
-  const station = runeHoldStation(R)
+  const station = nyxClearOn() && clearsWhole('rune-hold') ? null : runeHoldStation(R)   // M323: the Station field goes with Rune Hold
   return { towns, station, stationBoxes: station ? stationBoxes(station) : [] }
 }
 

@@ -12,6 +12,7 @@ import * as THREE from 'three'
 import type { Region } from '../region'
 import { townRadius, FLOOR_H, type TownPlan, type Building } from './plan'
 import { cachedPlan } from '../foot-solids'
+import { nyxClearOn } from '../../world/nyx-clear'
 import { FallenCap } from './fallen-cap'
 import { veradynSites } from './veradyn'
 import { dayProgress, daylight } from '../../engine/day-cycle'
@@ -453,6 +454,8 @@ export function Towns({ R, focus }: { R: Region; focus: React.MutableRefObject<T
     shown.forEach(pl => { const s = styleOf(pl.place); pl.buildings.forEach((b, k) => all.push({ b, s, k, place: pl.place })) })
     return all
   }, [shown])
+  // M323 probe (nyx-clear-check): the towns drawn now, their building count and whether a Station field stands; read-only
+  useEffect(() => { (window as unknown as { __towns?: unknown }).__towns = { nyxClear: nyxClearOn(), shown: () => shown.map(pl => ({ place: pl.place, buildings: pl.buildings.length, station: !!pl.station })) } }, [shown])
   const lanes = useMemo(() => (RIBBONS ? null : laneGeometry(R, shown)), [R, shown])
   const ribbons = useMemo(() => (RIBBONS ? laneRibbons(R, shown) : null), [R, shown])
   useEffect(() => () => { lanes?.dispose(); ribbons?.forEach(g => g.dispose()) }, [lanes, ribbons])
