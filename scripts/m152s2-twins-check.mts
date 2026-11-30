@@ -69,6 +69,7 @@ async function leg(phone: boolean) {
   const cone = () => p.evaluate(() => { const c = (window as any).__ather.combat(); return { hip: c.gun.hipSpread, ads: c.gun.adsSpread } })
   if (phone) await p.evaluate(() => (document.querySelector('[data-touch="aim"]') as HTMLElement)?.click()); else await p.mouse.down({ button: 'right' })
   const aimed = await poll(async () => (await p.evaluate(() => (window as any).__fpGun.aimStep?.() ?? 0)) >= 0.99, 60000)
+  await poll(async () => /:a1$/.test(await p.evaluate(() => (window as any).__fpGun.key())), 20000)   // the rig re-keys on its next drawn frame (swiftshader: a few a second)
   const tw1 = await p.evaluate(() => (window as any).__fpGun.twins()), step1 = await p.evaluate(() => (window as any).__fpGun.aimStep?.() ?? -1), k1 = await p.evaluate(() => (window as any).__fpGun.key())
   await p.screenshot({ path: `${out}/${L}-5-ads.png` })
   const moved = (a?: number[], b?: number[]) => !!a && !!b && Math.hypot(a[0] - b[0], a[1] - b[1]) > 0.02
@@ -79,12 +80,15 @@ async function leg(phone: boolean) {
   ok(await poll(async () => (await p.evaluate(() => (window as any).__fpGun.aimStep?.() ?? 1)) === 0, 60000), `${L}: let go, back to the hip pose`)
   // 4 · hold the trigger: alternate fire, the clip empties into the reload
   await p.evaluate(() => { const c = (window as any).__ather.combat(); c.keeper.hp = c.keeper.maxHp; c.keeper.ammo = c.gun.clip; c.keeper.reloading = 0 })
+  // a fresh test keeper may hold less mana than one reload costs (a dry reload is M78's rule, not the Twins'): fill the pool, as hp above
+  const mana0 = await p.evaluate(() => { const c = (window as any).__ather.combat(); const m = c.mana; const was = m ? m.cur : null; if (m) m.cur = Math.max(m.cur, m.max ?? 100); return was })
+  console.log(`  ${L}: mana before the clip ${mana0}`)
   const h0 = await p.evaluate(() => (window as any).__fpGun.hands())
   const fireAt = phone ? await p.evaluate(() => { const r = document.querySelector('[data-touch="fire"]')?.getBoundingClientRect(); return r ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null }) : { x: 640, y: 380 }
   ok(!!fireAt, `${L}: a fire control (${phone ? 'the fire button' : 'the mouse'})`)
   const cdp = await p.createCDPSession()
   const press = () => phone ? cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [fireAt!] }) : p.mouse.down(), lift = () => phone ? cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }) : p.mouse.up()
-  const tr = () => p.evaluate(() => { const c = (window as any).__ather.combat(); return { ammo: c.keeper.ammo, rel: Math.round(c.keeper.reloading * 100) / 100, clip: c.gun.clip, id: c.gun.id, since: Math.round(c.keeper.sinceShot * 100) / 100, down: c.keeper.wasDown, clock: Math.round(c.clock * 10) / 10, cd: c.gun.fireCd } })
+  const tr = () => p.evaluate(() => { const c = (window as any).__ather.combat(); return { ammo: c.keeper.ammo, rel: Math.round(c.keeper.reloading * 100) / 100, clip: c.gun.clip, id: c.gun.id, since: Math.round(c.keeper.sinceShot * 100) / 100, down: c.keeper.wasDown, clock: Math.round(c.clock * 10) / 10, cd: c.gun.fireCd, mana: c.mana?.cur ?? null } })
   const trace: unknown[] = []
   await press()
   const emptied = await poll(async () => { const t = await tr(); if (trace.length < 12) trace.push(t); return t.ammo === 0 || t.rel > 0 }, 240000)   // combat time can run far behind wall time in a headless browser (dt clamped)
