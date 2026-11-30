@@ -85,11 +85,13 @@ try {
   const b = await open(KB, brs[1]); await toWilds(b, 'B')
   ok(await poll(async () => !!(await peerOf(b, KA.name)), 60000), 'A1. B sees A')
   ok(await poll(async () => (await a.evaluate(() => (window as any).__openCloud?.state?.()?.mode)) === 'live', 60000), `A1. A's cloud save is live (${await a.evaluate(() => (window as any).__openCloud?.state?.()?.mode)})`)
-  const rev0 = await a.evaluate((id: string, m: string) => { localStorage.setItem(`u:${id}:ather:shimmer:seen:m263`, m); return (window as any).__openCloud.state().rec?.rev }, KA.id, MARK)
   ok(await openOptions(a), 'A2. A opens Options')
   const ra = await rows(a)
   ok(ra?.resume && ra.exit && ra.next && ra.below, `A2. the row right under Resume is 'Exit game' ${JSON.stringify(ra)}`)
   await a.screenshot({ path: `${out}/m263-desktop-options.png` })
+  // the keeper change goes in with Options already open, right before the click: opening Options + the 1280 swiftshader screenshot
+  // took long enough that the 30 s timer (cloud-sync PUSH_EVERY_MS) pushed it first on 2/2 sweep runs (11-30), a check race, not the game
+  const rev0 = await a.evaluate((id: string, m: string) => { localStorage.setItem(`u:${id}:ather:shimmer:seen:m263`, m); return (window as any).__openCloud.state().rec?.rev }, KA.id, MARK)
   const rev1 = await a.evaluate(() => (window as any).__openCloud.state().rec?.rev)
   if (ra?.at) {
     const t0 = Date.now()

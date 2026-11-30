@@ -94,20 +94,25 @@ try {
       if (d > 2.2 || d < 1.2) { const ux = (sx - f.x) / (d || 1), uz = (sz - f.z) / (d || 1); await A('tp', f.x + ux * 1.7, f.z + uz * 1.7, 0); await sleep(1500) }
       await aimAt(p, f.x, f.z, ty, 2)
       if (await poll(async () => (await A('near') as any)?.kind === 'forage', 6000)) { await p.keyboard.press('e'); await sleep(1200); return true }
+      const st2 = await A('state') as any, nr = await A('near') as any
+      console.log(`   pick try ${t}: ${f.id} at ${f.x.toFixed(1)},${f.z.toFixed(1)}; keeper ${(st2.px ?? st2.x).toFixed(1)},${(st2.py ?? 0).toFixed(2)},${(st2.pz ?? st2.z).toFixed(1)} ground@spot ${(await A('ground', f.x, f.z) as number)?.toFixed?.(2)} near ${nr?.kind ?? null}${nr?.s ? ' ' + nr.s.id : ''}`)
     }
     return false
   }
   const GIVE: Record<string, number> = { sunfruit: 2, moonberry: 2, stonemelon: 1 }
   const ZONES: Record<string, string[]> = { sunfruit: ['meadows', 'springs'], moonberry: ['thicket', 'trails'], stonemelon: ['trails'] }
+  // M261 SHORE Moonberry (forage.ts shoreSpots, id fm:<tile>:<i,j>:s<k>): grows by open water in EVERY zone but the Scald + caverns
+  const SHORE_ZONES = ['meadows', 'thicket', 'springs', 'trails']
+  const inZone = (kind: string, id: string, z: string) => kind === 'moonberry' && /:s\d+$/.test(id) ? SHORE_ZONES.includes(z) : ZONES[kind].includes(z)
   for (const kind of legBC ? [] : ['sunfruit', 'moonberry', 'stonemelon']) {
     const f = await find(kind)
     const z = f ? zoneOf.get(f.id.split(':').slice(1, 3).join(':')) : undefined
-    ok(!!f && !!z && ZONES[kind].includes(z), `A a wild ${kind} in its zone (${f?.id}, zone ${z})`)
+    ok(!!f && !!z && inZone(kind, f.id, z), `A a wild ${kind} in its zone (${f?.id}, zone ${z})`)
     if (!f) continue
     const b0 = (await bag())[kind] ?? 0
-    const prompt = await (async () => { await pickIt(f, kind === 'stonemelon' ? 0.15 : 0.5); return true })()
+    const prompt = await pickIt(f, kind === 'stonemelon' ? 0.15 : 0.5)   // true = E was pressed with the crosshair on the spot
     const got = await poll(async () => ((await bag())[kind] ?? 0) === b0 + GIVE[kind], 8000)
-    ok(prompt && got, `A E at the ${kind}: bag ${b0} -> ${(await bag())[kind] ?? 0} (+${GIVE[kind]})`)
+    ok(prompt && got, `A E at the ${kind} (crosshair on it ${prompt}): bag ${b0} -> ${(await bag())[kind] ?? 0} (+${GIVE[kind]})`)
     const st = ((await A('forage', 60)) as any[]).find(x => x.id === f.id)
     ok(!!st?.picked, `A the ${kind} spot reads picked`)
     await shot(`a-${kind}`)

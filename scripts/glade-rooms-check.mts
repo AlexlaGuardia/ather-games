@@ -131,7 +131,9 @@ try {
     ok(c.x === spots[0].x && c.z === spots[0].z && c.q === 2, '3. M moves it, R turns it (180)')
     await o.evaluate(() => (window as W).__terrain.undo()); await sleep(900); ok((await props(o)).find(p => p.id === c.id)?.q === 0, '3. one undo takes the move and the turn back'); await o.evaluate(() => (window as W).__terrain.undo()); await sleep(900); ok((await props(o)).length === n0, '3. one more takes the room away')
     for (const s of spots) { await choose(o, s.k); for (let i = 0; i < 4 && (await P(o)).hand.q !== 0; i++) await key(o, 'KeyR'); await put(s.x, s.z); await sleep(900) }
-    ok((await props(o)).filter(isRoom).length === 4 && await Promise.all(spots.map(async s => (await props(o)).some(p => p.k === s.k && p.x === s.x && p.z === s.z && p.q === 0))).then(a => a.every(Boolean)), '4. all four placed')
+    // the published Glade may already hold rooms (Alex placed the four live, 11-29: 'before' draws them): four MORE than the draft had
+    const r0 = base0.filter(isRoom).length, r1 = (await props(o)).filter(isRoom).length
+    ok(r1 === r0 + 4 && await Promise.all(spots.map(async s => (await props(o)).some(p => p.k === s.k && p.x === s.x && p.z === s.z && p.q === 0))).then(a => a.every(Boolean)), `4. all four placed (rooms ${r0} -> ${r1})`)
     await o.evaluate((x: number, z: number) => (window as W).__builderFly.setCam({ x, z: z + 45, y: 28, yaw: 0, pitch: -0.55, top: false }), (Math.min(...spots.map(s => s.x)) + Math.max(...spots.map(s => s.x))) / 2, (Math.min(...spots.map(s => s.z)) + Math.max(...spots.map(s => s.z))) / 2); await sleep(3000); await o.screenshot({ path: `${out}/fly-four.png` })
     const one = (await props(o)).find(p => p.k === 'room:rinnshop')!; await aim(o, one.x, one.z, 12, -0.55); await sleep(1500); await key(o, 'KeyX'); ok(!(await props(o)).some(p => p.id === one.id), '5. X deletes it'); await o.evaluate(() => (window as W).__terrain.undo()); await sleep(900); ok((await props(o)).some(p => p.id === one.id), '5. undo brings it back')
     const refuse = async (x: number, z: number, why: RegExp, n: string) => {
