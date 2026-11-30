@@ -1052,7 +1052,7 @@ function ZonePopup({ zone, map, net, onNeedNet, onTag, onDelete, onClose, onBuil
   const pickFront = (f: ZoneFront) => { if (zone.tag) onTag({ ...zone.tag, front: f === 's' ? undefined : f }) }
   const btn = 'px-2.5 py-1 rounded text-xs font-mono border transition-colors'
   const on = 'bg-fuchsia-500/25 border-fuchsia-400 text-fuchsia-100', off = 'bg-white/5 border-white/15 text-white/70 hover:text-white'
-  const ASK: Record<Exclude<ZoneKind, 'other'>, string> = { home: 'Who lives here', shop: 'Which shop', supplier: 'Which supplier' }
+  const ASK: Record<Exclude<ZoneKind, 'other' | 'venue'>, string> = { home: 'Who lives here', shop: 'Which shop', supplier: 'Which supplier' }
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40" onPointerDown={e => { if (e.target === e.currentTarget) onClose() }}>
       <div className="w-[340px] rounded-lg bg-zinc-900 border border-fuchsia-400/40 p-4 flex flex-col gap-3 text-white/85 shadow-xl" data-testid="zone-popup" data-zone={zone.id}>
@@ -1061,13 +1061,14 @@ function ZonePopup({ zone, map, net, onNeedNet, onTag, onDelete, onClose, onBuil
         <div className="grid grid-cols-2 gap-1.5">
           {ZONE_KINDS.map(k => <button key={k} className={`${btn} ${kind === k ? on : off}`} onClick={() => pickKind(k)} data-testid={`zone-kind-${k}`}>{k === 'other' ? 'Other (locked, empty)' : KIND_LABEL[k]}</button>)}
         </div>
-        {kind && kind !== 'other' && <label className="flex flex-col gap-1">
+        {kind && kind !== 'other' && kind !== 'venue' && <label className="flex flex-col gap-1">
           <span className="text-[10px] uppercase tracking-[0.18em] text-white/45">{ASK[kind]}</span>
           <select value={zone.tag?.ref ?? ''} onChange={e => pick(e.target.value)} data-testid="zone-choice" className="bg-black/40 border border-white/15 rounded px-2 py-1 font-mono text-xs">
             <option value="">{list.length ? 'pick one…' : 'loading…'}</option>
             {list.map(c => <option key={c.ref} value={c.ref}>{c.name}</option>)}
           </select>
         </label>}
+        {kind === 'venue' && <div className="text-[11px] text-white/50">A stage or gathering place: no door, just its front edge.</div>}
         {kind === 'other' && <div className="text-[11px] text-white/50">Its door stays locked and there is nothing inside.</div>}
         {kind && <div className="flex items-center gap-1.5" data-testid="zone-front">
           <span className="text-[10px] uppercase tracking-[0.18em] text-white/45 mr-1">Front edge</span>

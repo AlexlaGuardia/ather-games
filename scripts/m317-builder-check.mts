@@ -22,6 +22,7 @@ try {
   await p.waitForFunction('window.__terrain?.ready === true && window.__terrain?.map === "nyx"', { timeout: 240000, polling: 500 })
   const zs = await p.evaluate('window.__terrain.zones()') as { id: string; tag: unknown; build: { item: string }[] }[]
   const v = zs.find(z => z.id === 'm317-venue')
+  ok((v?.tag as { kind?: string } | null)?.kind === 'venue', `the venue zone is tagged venue (${JSON.stringify(v?.tag)})`)
   ok(!!v && v.build.filter(q => q.item === 'foundation_low').length === 8 && v.build.filter(q => q.item === 'column').length === 4, `the World Builder lists the venue zone for Nyx (${zs.length} zones; venue ${v ? `${v.build.length} parts` : 'MISSING'})`)
   ok(errs.length === 0, `0 page errors (${errs.join(' | ')})`)
 } finally { await br.close() }

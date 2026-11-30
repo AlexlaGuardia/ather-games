@@ -45,6 +45,7 @@ ok(newZoneId([{ ...z1, id: newZoneId([], 5) }], 5) !== newZoneId([], 5), 'zone i
 
 // tags + labels
 ok(zoneLabel({ tag: null }) === 'zone (untagged)' && zoneLabel({ tag: { kind: 'home', ref: 'g', name: 'Gregory' } }) === 'Home: Gregory' && zoneLabel({ tag: { kind: 'other' } }) === 'Other (locked)', 'labels')
+ok(cleanTag({ kind: 'venue', ref: 'x', name: 'y', front: 'n' })?.kind === 'venue' && cleanTag({ kind: 'venue', ref: 'x' })!.ref === undefined && zoneLabel({ tag: { kind: 'venue' } }) === 'Venue', 'venue tag: kept, no ref, label Venue')
 ok(cleanTag({ kind: 'other', ref: 'x', name: 'y' })!.ref === undefined && cleanTag({ kind: 'villa' }) === null && cleanTag({ kind: 'shop', ref: 'smithy', name: 'The Smithy' })!.name === 'The Smithy', 'cleanTag: other has no ref; unknown kinds dropped')
 const ov = zoneOverlay([{ ...z1, tag: { kind: 'shop', ref: 'smithy', name: 'The Smithy' } }])
 ok(ov.pois[0].name === 'Shop: The Smithy' && ov.pois[0].x === 0 && ov.roads[0].pts.length === 5, 'overlay: a marker at the centre named by the tag + the closed rectangle')

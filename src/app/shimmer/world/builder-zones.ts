@@ -14,8 +14,8 @@ import type { BrushTile, Edits, TileEdits } from '../open/ather/wilds-edits'
 import { EDIT_MAX_DM } from '../open/ather/wilds-edits'
 import { FURNITURE } from '../open/ather/furniture'
 
-export type ZoneKind = 'home' | 'shop' | 'supplier' | 'other'
-export const ZONE_KINDS: readonly ZoneKind[] = ['home', 'shop', 'supplier', 'other']
+export type ZoneKind = 'home' | 'shop' | 'supplier' | 'other' | 'venue'   // M317: venue = a stage / gathering place: a label + a front edge, NO door point
+export const ZONE_KINDS: readonly ZoneKind[] = ['home', 'shop', 'supplier', 'other', 'venue']
 /** `ref` = the chosen entry's id in its list (folk id, shop id, good id); `name` = what the list showed (kept for the overlay) */
 /** M114 s3: which edge of the zone is its FRONT (the game's E point sits at its middle). N = -z, E = +x, S = +z, W = -x, as the
  *  top-down plan draws them (z grows down the page). Absent = 's' (+z), the s2 default, so an old zone keeps its E point. */
@@ -84,7 +84,7 @@ export const zoneAt = (zones: readonly Zone[], x: number, z: number): Zone | nul
 export const newZoneId = (zones: readonly Zone[], now = Date.now()) => { let id = `z${now.toString(36)}`; for (let n = 1; zones.some(q => q.id === id); n++) id = `z${now.toString(36)}-${n}`; return id }
 
 /** what the overlay and the panel call a tag */
-export const KIND_LABEL: Record<ZoneKind, string> = { home: 'Home', shop: 'Shop', supplier: 'Supplier', other: 'Other' }
+export const KIND_LABEL: Record<ZoneKind, string> = { home: 'Home', shop: 'Shop', supplier: 'Supplier', other: 'Other', venue: 'Venue' }
 export function zoneLabel(z: Pick<Zone, 'tag'>): string {
   const t = z.tag; if (!t) return 'zone (untagged)'
   if (t.kind === 'other') return 'Other (locked)'
@@ -121,7 +121,7 @@ export function cleanTag(t: unknown): ZoneTag | null {
   const o = t as Partial<ZoneTag> | null
   if (!o || typeof o !== 'object' || !ZONE_KINDS.includes(o.kind as ZoneKind)) return null
   const tag: ZoneTag = { kind: o.kind as ZoneKind }
-  if (tag.kind !== 'other') { const ref = str(o.ref), name = str(o.name); if (ref) tag.ref = ref; if (name) tag.name = name }
+  if (tag.kind !== 'other' && tag.kind !== 'venue') { const ref = str(o.ref), name = str(o.name); if (ref) tag.ref = ref; if (name) tag.name = name }
   if (ZONE_FRONTS.includes(o.front as ZoneFront) && o.front !== 's') tag.front = o.front   // M114 s3: the default is never stored
   return tag
 }

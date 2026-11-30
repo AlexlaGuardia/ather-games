@@ -28,6 +28,7 @@ ok(wh?.kind === 'home' && wh.name === 'Bram' && zoneSay(wh) === "Bram's home", "
 const o = zoneUse({ tag: { kind: 'other' } })
 ok(o?.kind === 'locked' && zonePrompt(o) === 'E · the door' && zoneSay(o) === 'The door is locked.', 'Other: locked, a plain line, nothing to enter')
 ok(zoneUse({ tag: null }) === null, 'untagged zone: no E point')
+ok(zoneUse({ tag: { kind: 'venue' } }) === null && zoneUse({ tag: { kind: 'venue', front: 'n', name: 'x' } }) === null, 'Venue: a label + a front edge, NO door point')
 
 // SHOP = that storefront (every shop the popup offers resolves to its own FRONT_SHOPS entry)
 for (const c of shopChoices()) {

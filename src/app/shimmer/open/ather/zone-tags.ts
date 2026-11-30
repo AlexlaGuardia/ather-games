@@ -35,6 +35,7 @@ export function zoneDoor(z: Pick<Zone, 'x0' | 'x1' | 'z0' | 'z1'> & { tag?: Pick
 export function zoneUse(z: Pick<Zone, 'tag'>): ZoneUse | null {
   const t = z.tag
   if (!t) return null
+  if (t.kind === 'venue') return null   // M317: a venue is a label + a front edge, no E point
   if (t.kind === 'other') return { kind: 'locked' }
   if (t.kind === 'shop') { const s = t.ref ? FRONT_SHOPS[t.ref] : undefined; return s && t.ref ? { kind: 'shop', id: t.ref, name: s.name } : null }
   if (t.kind === 'home') { const name = t.name?.replace(/\s*\([^)]*\)$/, '').trim();   // M84 s3b: a Wilds pick reads 'Name (Settlement)': the label is the name
