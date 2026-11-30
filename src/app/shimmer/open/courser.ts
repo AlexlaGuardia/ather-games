@@ -136,6 +136,20 @@ export interface CourserInput {
   throttle: number; steer: number; handbrake: boolean; dt: number
   /** Grip of the surface under the car, 1 = paved. Trails and grass are looser (the page reads it off the map). */
   surface?: number
+  /** M326 RUSH (drive-feel.ts rushDrive): an extra forward push, m/s^2, while grounded and on throttle */
+  thrust?: number
+  /** M326: x the flat-ground top speed this step (Rush lifts it; off road drags it down). The air drag is re-solved so
+   *  power + thrust meet it exactly at top x topMul. Absent / 1 with no thrust = the stock drag, untouched. */
+  topMul?: number
+  /** the page's Rush key (drive-feel tickRush reads it; the courser itself ignores it) */
+  rush?: boolean
+}
+
+/** The air-drag coefficient for this step: the tune's own unless Rush / off road moved the top speed (see topMul). */
+export function airFor(t: CourserTune, thrust = 0, topMul = 1): number {
+  if (thrust === 0 && topMul === 1) return t.air
+  const vT = t.top * topMul
+  return (t.power / vT + thrust) / (vT * vT)
 }
 
 export const WHEEL_R = 0.36
@@ -167,6 +181,7 @@ export function tickCourser(c: Courser, inp: CourserInput, groundAt: Ground, t: 
   const dt = inp.dt
   const throttle = clamp(inp.throttle, -1, 1), steerIn = clamp(inp.steer, -1, 1)
   const surf = clamp(inp.surface ?? 1, 0.3, 1.2)
+  const thrust = Math.max(0, inp.thrust ?? 0), air = airFor(t, thrust, inp.topMul ?? 1)
   const tap = inp.handbrake && !c.hbPrev
   c.hbPrev = inp.handbrake
   c.gripRamp = Math.min(1, c.gripRamp + dt / t.gripReturn)
@@ -195,8 +210,8 @@ export function tickCourser(c: Courser, inp: CourserInput, groundAt: Ground, t: 
     // speed: throttle holds it, lifting costs it, braking ends the drift (below)
     const hA = ground(c.x - Math.sin(path), c.z - Math.cos(path)), hB = ground(c.x + Math.sin(path), c.z + Math.cos(path))
     const slopeA = Number.isFinite(hA) && Number.isFinite(hB) ? -t.gravity * ((hA - hB) / 2) * 0.55 : 0
-    let a = throttle > 0 ? throttle * Math.min(t.traction, t.power / Math.max(sp, 1)) * 0.85 : -t.driftCoast
-    a += slopeA - t.driftDrag - t.air * sp * sp
+    let a = throttle > 0 ? throttle * Math.min(t.traction, t.power / Math.max(sp, 1)) * 0.85 + thrust * throttle : -t.driftCoast
+    a += slopeA - t.driftDrag - air * sp * sp
     sp = Math.max(0, sp + a * dt)
     c.vx = -Math.sin(path) * sp; c.vz = -Math.cos(path) * sp
     // the body: pulled toward path + angle, turning WITH the path (this is the auto-countersteer)
@@ -215,7 +230,7 @@ export function tickCourser(c: Courser, inp: CourserInput, groundAt: Ground, t: 
   } else if (!c.airborne) {
     // ── engine, brake, reverse ──
     let aF = 0
-    if (throttle > 0) aF = vF < -0.5 ? t.brake * throttle : throttle * Math.min(t.traction, t.power / Math.max(vF, 1))
+    if (throttle > 0) aF = vF < -0.5 ? t.brake * throttle : throttle * (Math.min(t.traction, t.power / Math.max(vF, 1)) + thrust)
     else if (throttle < 0) aF = vF > 0.5 ? t.brake * throttle : t.reverse * throttle * Math.max(0, 1 + vF / t.reverseTop)
     // ── slope: gravity along the nose ──
     const hA = ground(c.x + fx, c.z + fz), hB = ground(c.x - fx, c.z - fz)
@@ -224,7 +239,7 @@ export function tickCourser(c: Courser, inp: CourserInput, groundAt: Ground, t: 
     // ── resistances ──
     if (throttle === 0 && Math.abs(vF) > 0.05) aF -= Math.sign(vF) * t.roll
     if (inp.handbrake && Math.abs(vF) > 0.05) aF -= Math.sign(vF) * t.hbDecel
-    aF -= t.air * vF * Math.abs(vF)
+    aF -= air * vF * Math.abs(vF)
     const before = vF
     vF += aF * dt
     // brakes and drag stop the car; they never push it backwards

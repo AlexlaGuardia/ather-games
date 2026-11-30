@@ -1,7 +1,7 @@
 // drive-feel.ts in numbers (play-nyx-drive, 11-30). Run: npx tsx src/app/shimmer/open/drive-feel.test.ts
-import { createCourser, tickCourser, DARTER } from './courser'
+import { createCourser, tickCourser, DARTER, airFor, slipAngle } from './courser'
 import { carPush, aabbToOBox } from './foot-extras'
-import { DRIVE_DIALS, DRIVE_DIALS_OLD, DRIVE_DIALS_NFS, driveDialsFrom, wallSlide, railScrubFor, lerpPose, camClipT, nfsChaseShape, nfsLeanTarget, chaseAngle, speedFx } from './drive-feel'
+import { DRIVE_DIALS, DRIVE_DIALS_OLD, DRIVE_DIALS_NFS, driveDialsFrom, wallSlide, railScrubFor, lerpPose, camClipT, nfsChaseShape, nfsLeanTarget, chaseAngle, speedFx, newRush, tickRush, rushPunch, rushDrive } from './drive-feel'
 
 let pass = 0
 const fails: string[] = []
@@ -89,6 +89,86 @@ ok(railScrubFor(DRIVE_DIALS_OLD)(0.01) === 0.97 && railScrubFor(DRIVE_DIALS)(0.0
   ok(cl.streak === 0 && cl.blur === 0 && speedFx(1).blur === 0, 'classic: no streaks at half speed, never a blur')
   ok(nf.streak > 0 && nfTop.streak === DRIVE_DIALS_NFS.nfsStreakMax && nfTop.blur === DRIVE_DIALS_NFS.nfsBlurPx, `nfs: streaks from ${DRIVE_DIALS_NFS.nfsStreak0}, blur ${nfTop.blur} px at top`)
   ok(speedFx(0.3, DRIVE_DIALS_NFS).streak === 0 && speedFx(0.45, DRIVE_DIALS_NFS).blur === 0, 'nfs: nothing at cruising speed')
+}
+
+// ── M326 RUSH: drift + air charge the meter, a press burns it as a burst above stock top, off road drags top down ──
+{
+  const RUSH = driveDialsFrom('?rush=1'), OFF = driveDialsFrom('')
+  ok(RUSH.rush === 1 && OFF.rush === 0 && DRIVE_DIALS.rush === 0 && DRIVE_DIALS_NFS.rush === 0, 'rush: off by default, on with ?rush=1')
+  ok(driveDialsFrom('?drive=nfs&rush=1').chase === 'nfs' && driveDialsFrom('?drive=nfs&rush=1').rush === 1, 'rush: rides on top of ?drive=nfs')
+  // off: the courser input is the stock one, and airFor with no rush is the tune's own drag (bit-identical)
+  const r0 = newRush(); r0.meter = 1; r0.burning = true
+  const off = rushDrive(r0, true, OFF)
+  ok(off.thrust === 0 && off.topMul === 1 && airFor(DARTER, off.thrust, off.topMul) === DARTER.air, 'rush off: thrust 0, topMul 1, air untouched (even off road, even with a meter)')
+  tickRush(r0, { key: true, dt: STEP, drift: true, slip: 0.5, speed: 30, airborne: false, airT: 0 }, OFF)
+  ok(rushPunch(r0, OFF) === 0, 'rush off: no punch')
+  // top speed: run flat out for 40 s with a fixed input, read the settled speed
+  const settle = (thrust: number, topMul: number, secs = 150, v0 = 0) => {
+    const c = createCourser(0, 0, 0, flat); c.vz = -v0
+    for (let i = 0; i < 120 * secs; i++) tickCourser(c, { throttle: 1, steer: 0, handbrake: false, dt: STEP, thrust, topMul }, flat, DARTER)
+    return -c.vz
+  }
+  const stock = settle(0, 1), mph = (v: number) => v * 2.23694
+  ok(Math.abs(mph(stock) - 112) < 1.5, `stock top ${mph(stock).toFixed(1)} mph ~ 112`)
+  const rTop = settle(RUSH.rushThrust, RUSH.rushTopMul)
+  ok(Math.abs(rTop - DARTER.top * RUSH.rushTopMul) < 0.6, `rush top ${mph(rTop).toFixed(1)} mph = stock x ${RUSH.rushTopMul}`)
+  const offTop = settle(0, RUSH.offTopFrac)
+  ok(offTop < stock * 0.8 && Math.abs(offTop - DARTER.top * RUSH.offTopFrac) < 0.6, `off-road top ${mph(offTop).toFixed(1)} mph < on-road ${mph(stock).toFixed(1)}`)
+  // ── drifting fills the meter, slip-weighted; a straight line does not ──
+  const c = createCourser(0, 0, 0, flat); c.vz = -25
+  const rs = newRush()
+  let driftT = 0
+  for (let i = 0; i < 120 * 4; i++) {
+    const hb = i === 10 || i === 11
+    tickCourser(c, { throttle: 1, steer: i < 10 ? 0 : -0.8, handbrake: hb, dt: STEP }, flat, DARTER)
+    if (c.drift) driftT += STEP
+    tickRush(rs, { key: false, dt: STEP, drift: c.drift, slip: slipAngle(c), speed: Math.hypot(c.vx, c.vz), airborne: c.airborne, airT: c.airT }, RUSH)
+  }
+  ok(driftT > 3 && rs.meter > 0.5 && rs.meter <= 1, `a ${driftT.toFixed(1)} s drift fills the meter to ${rs.meter.toFixed(2)}`)
+  const straight = newRush()
+  for (let i = 0; i < 120 * 4; i++) tickRush(straight, { key: false, dt: STEP, drift: false, slip: 0, speed: 30, airborne: false, airT: 0 }, RUSH)
+  ok(straight.meter === 0, 'driving straight charges nothing')
+  const shallow = newRush(), deep = newRush()
+  for (let i = 0; i < 120; i++) {
+    tickRush(shallow, { key: false, dt: STEP, drift: true, slip: 0.13, speed: 30, airborne: false, airT: 0 }, RUSH)
+    tickRush(deep, { key: false, dt: STEP, drift: true, slip: 0.6, speed: 30, airborne: false, airT: 0 }, RUSH)
+  }
+  ok(deep.meter > shallow.meter * 3, `slip-weighted: a deep drift ${deep.meter.toFixed(2)} > 3x a shallow one ${shallow.meter.toFixed(2)}`)
+  const slow = newRush()
+  for (let i = 0; i < 120; i++) tickRush(slow, { key: false, dt: STEP, drift: true, slip: 0.6, speed: 8, airborne: false, airT: 0 }, RUSH)
+  ok(slow.meter === 0, 'a crawl-speed slide charges nothing')
+  // ── air time charges, a short hop does not ──
+  const hop = newRush(), jump = newRush()
+  for (let i = 0; i < 24; i++) tickRush(hop, { key: false, dt: STEP, drift: false, slip: 0, speed: 30, airborne: true, airT: i * STEP }, RUSH)
+  for (let i = 0; i < 180; i++) tickRush(jump, { key: false, dt: STEP, drift: false, slip: 0, speed: 30, airborne: true, airT: i * STEP }, RUSH)
+  ok(hop.meter === 0 && jump.meter > 0.5, `air: a 0.2 s hop ${hop.meter.toFixed(2)}, a 1.5 s jump ${jump.meter.toFixed(2)}`)
+  // ── the release: a full meter burns for rushTime, lifts speed above stock top, then it returns ──
+  const car = createCourser(0, 0, 0, flat); car.vz = -stock
+  const burst = newRush(); burst.meter = 1
+  let peak = 0, burnFor = 0, punchMax = 0, held = 0
+  const keyAt = (i: number) => i >= 12 && i < 20
+  for (let i = 0; i < 120 * 30; i++) {
+    tickRush(burst, { key: keyAt(i), dt: STEP, drift: false, slip: 0, speed: -car.vz, airborne: false, airT: 0 }, RUSH)
+    const p = rushDrive(burst, false, RUSH)
+    if (burst.burning) burnFor += STEP
+    punchMax = Math.max(punchMax, rushPunch(burst, RUSH))
+    tickCourser(car, { throttle: 1, steer: 0, handbrake: false, dt: STEP, ...p }, flat, DARTER)
+    peak = Math.max(peak, -car.vz)
+    if (i === 120 * 4) held = -car.vz
+  }
+  ok(Math.abs(burnFor - RUSH.rushTime) < 0.05, `a full meter burns ${burnFor.toFixed(2)} s (rushTime ${RUSH.rushTime})`)
+  ok(mph(peak) > 112 + 8, `rush peak ${mph(peak).toFixed(1)} mph > stock 112 + 8`)
+  ok(punchMax > 0.95, `the punch reaches full (${punchMax.toFixed(2)}) for the FOV / streaks`)
+  ok(burst.meter === 0 && !burst.burning, 'the burst empties the meter')
+  ok(held < peak && mph(-car.vz) - mph(stock) < 3, `after it, speed returns to stock top (${mph(-car.vz).toFixed(1)} mph)`)
+  // the key cannot release a near-empty meter
+  const low = newRush(); low.meter = RUSH.rushMin * 0.5
+  tickRush(low, { key: true, dt: STEP, drift: false, slip: 0, speed: 30, airborne: false, airT: 0 }, RUSH)
+  ok(!low.burning, 'below rushMin the key does nothing')
+  // holding the key does not re-fire: a burst needs a fresh press
+  const hold = newRush(); hold.meter = 0.3
+  for (let i = 0; i < 120 * 2; i++) { tickRush(hold, { key: true, dt: STEP, drift: true, slip: 0.6, speed: 30, airborne: false, airT: 0 }, RUSH) }
+  ok(!hold.burning, 'a held key releases once, never auto-fires on the refill')
 }
 
 console.log(`drive-feel: ${pass} pass, ${fails.length} fail`)

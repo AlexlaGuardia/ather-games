@@ -47,6 +47,35 @@ export interface DriveDials {
   nfsStreak0: number; nfsStreakMax: number
   /** nfs: speed fraction the radial blur starts at, and its px at top (0 = off) */
   nfsBlur0: number; nfsBlurPx: number
+  // ── RUSH (M326, ?rush=1; Magii #20678: BOOST = RUSH. Drifting and air time CHARGE the Mana Core, the keeper releases
+  // it as a burst). 0 = off: no meter, no burst, no off-road cost (the page drives exactly as before). ──
+  rush: number
+  /** meter (0..1) a second of drift adds at the full slip angle (slip-weighted below it) */
+  rushDriftFill: number
+  /** rad: the slip angle that counts as a full-rate drift (the drift's own settle angle) */
+  rushSlipRef: number
+  /** m/s: the least speed a drift charges at */
+  rushFillMin: number
+  /** meter a second of air adds, once the car has been up rushAirMin s (a seam's hop charges nothing) */
+  rushAirFill: number; rushAirMin: number
+  /** s: how long a FULL meter burns (a part meter burns its share) */
+  rushTime: number
+  /** the least meter the key will release */
+  rushMin: number
+  /** x the car's top speed while it burns, and the extra push (m/s^2) on the way there */
+  rushTopMul: number; rushThrust: number
+  /** s: the punch's rise after the press, and its fade over the last of the burn */
+  rushRise: number; rushFade: number
+  /** deg of FOV added at full punch, and the streak opacity it lifts the edge to */
+  rushFov: number; rushStreak: number
+  /** off road (no road under the car): x top speed (the drag that sets it), camera rumble (m at speed), HUD shake (px) */
+  offTopFrac: number; offRumble: number; offHudPx: number
+}
+
+const RUSH_OFF = {
+  rush: 0, rushDriftFill: 0.3, rushSlipRef: 0.52, rushFillMin: 12, rushAirFill: 0.6, rushAirMin: 0.25,
+  rushTime: 3, rushMin: 0.2, rushTopMul: 1.25, rushThrust: 7, rushRise: 0.15, rushFade: 0.5, rushFov: 12, rushStreak: 0.45,
+  offTopFrac: 0.72, offRumble: 0.06, offHudPx: 2,
 }
 
 const NFS_OFF = {
@@ -56,20 +85,22 @@ const NFS_OFF = {
 
 export const DRIVE_DIALS: DriveDials = {
   wallAlign: 3.2, wallHeadOn: 0.28, wallKeep: 0.82,
-  camFollow: 8, camMode: 'offset', camLook: 4, camClip: 1, interp: 1, ...NFS_OFF,
+  camFollow: 8, camMode: 'offset', camLook: 4, camClip: 1, interp: 1, ...NFS_OFF, ...RUSH_OFF,
 }
 export const DRIVE_DIALS_OLD: DriveDials = {
   wallAlign: 0, wallHeadOn: 0, wallKeep: 1,
-  camFollow: 7, camMode: 'world', camLook: 4, camClip: 0, interp: 0, ...NFS_OFF,
+  camFollow: 7, camMode: 'world', camLook: 4, camClip: 0, interp: 0, ...NFS_OFF, ...RUSH_OFF,
 }
 /** ?drive=nfs (M320): today's handling and walls, the Need-for-Speed camera on top (Alex calls the feel) */
 export const DRIVE_DIALS_NFS: DriveDials = { ...DRIVE_DIALS, chase: 'nfs' }
 
-/** The dials for this page load: ?drive=old for the old feel, ?drive=nfs for the NFS camera, ?drivedial=k:v,k:v on top. */
+/** The dials for this page load: ?drive=old for the old feel, ?drive=nfs for the NFS camera, ?rush=1 for Rush (M326),
+ *  ?drivedial=k:v,k:v on top. */
 export function driveDialsFrom(search: string): DriveDials {
   const q = new URLSearchParams(search)
   const dv = q.get('drive')
   const d: DriveDials = { ...(dv === 'old' ? DRIVE_DIALS_OLD : dv === 'nfs' ? DRIVE_DIALS_NFS : DRIVE_DIALS) }
+  if (q.get('rush') === '1') d.rush = 1
   for (const kv of (q.get('drivedial') ?? '').split(',')) {
     const [k, v] = kv.split(':')
     if (!k || v === undefined || !(k in d)) continue
@@ -188,5 +219,61 @@ export function speedFx(frac: number, d: DriveDials = DRIVE_DIALS): { streak: nu
   return {
     streak: clamp01((frac - d.nfsStreak0) / (0.96 - d.nfsStreak0)) * d.nfsStreakMax,
     blur: smooth01((frac - d.nfsBlur0) / (1 - d.nfsBlur0)) * d.nfsBlurPx,
+  }
+}
+
+// ── RUSH (M326). Pure: the page ticks it once per physics step, the test steps it the same way. ──
+export interface RushState {
+  meter: number      // 0..1, the Mana Core's charge
+  burning: boolean
+  burnT: number      // s since the release (the punch's rise)
+  keyPrev: boolean   // last step's key, to see a PRESS
+}
+export const newRush = (): RushState => ({ meter: 0, burning: false, burnT: 0, keyPrev: false })
+
+export interface RushIn {
+  key: boolean; dt: number
+  drift: boolean     // the courser's drift state (or a slide past it)
+  slip: number       // rad
+  speed: number      // m/s
+  airborne: boolean; airT: number
+}
+
+/** One step: a press releases the meter (>= rushMin) as a burst that burns it down at 1/rushTime a second; when not
+ *  burning, drifting (slip-weighted) and air time charge it. Off (d.rush = 0) it does nothing. */
+export function tickRush(s: RushState, i: RushIn, d: DriveDials = DRIVE_DIALS): void {
+  const press = i.key && !s.keyPrev
+  s.keyPrev = i.key
+  if (!d.rush) return
+  if (s.burning) {
+    s.burnT += i.dt
+    s.meter = Math.max(0, s.meter - i.dt / d.rushTime)
+    if (s.meter <= 0) { s.burning = false; s.burnT = 0 }
+    return
+  }
+  if (press && s.meter >= d.rushMin) { s.burning = true; s.burnT = 0; return }
+  let add = 0
+  if (!i.airborne && i.drift && i.speed > d.rushFillMin) add += d.rushDriftFill * clamp01(i.slip / d.rushSlipRef)
+  if (i.airborne && i.airT > d.rushAirMin) add += d.rushAirFill
+  s.meter = Math.min(1, s.meter + add * i.dt)
+}
+
+/** 0..1: how hard the burst is hitting right now (rises over rushRise, fades over the last rushFade s of meter). */
+export function rushPunch(s: RushState, d: DriveDials = DRIVE_DIALS): number {
+  if (!d.rush || !s.burning) return 0
+  const rise = d.rushRise > 0 ? clamp01(s.burnT / d.rushRise) : 1
+  const left = s.meter * d.rushTime
+  const fade = d.rushFade > 0 ? clamp01(left / d.rushFade) : 1
+  return smooth01(rise) * smooth01(fade)
+}
+
+/** What the courser is told this step: the extra push and the x on its top speed (Rush lifts it, off road drags it down).
+ *  Off (d.rush = 0): { thrust: 0, topMul: 1 }, i.e. the courser exactly as before. */
+export function rushDrive(s: RushState, offRoad: boolean, d: DriveDials = DRIVE_DIALS): { thrust: number; topMul: number } {
+  if (!d.rush) return { thrust: 0, topMul: 1 }
+  const burning = s.burning && s.meter > 0
+  return {
+    thrust: burning ? d.rushThrust : 0,
+    topMul: (burning ? d.rushTopMul : 1) * (offRoad ? d.offTopFrac : 1),
   }
 }
