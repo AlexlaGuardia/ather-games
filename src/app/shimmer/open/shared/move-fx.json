@@ -1,4 +1,54 @@
 {
+ "keeper:firewall": {
+  "status": "tuned",
+  "note": "",
+  "base": "ring",
+  "fx": {
+   "id": "ring",
+   "count": 45,
+   "life": [
+    5,
+    5
+   ],
+   "spread": [
+    4,
+    4
+   ],
+   "floor": 2,
+   "converge": 1,
+   "speed": [
+    -1.04,
+    -1.04
+   ],
+   "rise": [
+    -1,
+    0.23
+   ],
+   "lift": 1.17,
+   "gravity": 0,
+   "swirl": 12,
+   "size": [
+    4,
+    4
+   ],
+   "color": [
+    "#c3040e",
+    "#f75802"
+   ],
+   "whiten": 0.06,
+   "alpha": [
+    1,
+    1
+   ],
+   "emissive": 2.8,
+   "hardness": 0.03,
+   "dist": "random"
+  },
+  "scale": 3,
+  "at": "hand",
+  "dur": 4,
+  "sound": ""
+ },
  "keeper:static-burst": {
   "status": "tuned",
   "note": "M292 check: proof save (retune or remove); s2 proof hit feel: stop 100 ms, shake 6 px (retune or remove)",
