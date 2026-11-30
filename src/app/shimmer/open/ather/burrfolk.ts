@@ -15,16 +15,21 @@ import { folkOf, seasonRoster, RESERVED_NAMES, ADDED_SETTLEMENT_ID, type Folk } 
 import { GLADE_ID } from './moonwell-glade'
 import { settlementTurn } from './folk-spots'
 import { DEWL, dewls } from './dewl'
-import { GLEANER_POST, gleanerOf } from './gleaner'
+import { GLEANER_POST, gleanerOf, campStalls, CAMP_LABEL } from './gleaner'
+import { potionId } from './alchemy-set'
+import { keeperKey } from '@/lib/keeper-local'
 
 /** Canon's trades table (shimmer-folds-settlements.md › Trades), the rows whose goods are plain bag items, each with its PRICE in
- *  dewls (Alex 11-25: 15 to 100, cheapest 15). Cook, Apothecary, Well-minder and Brewer sell graded goods: not stocked yet. */
+ *  dewls (Alex 11-25: 15 to 100, cheapest 15). M112 s3: the Apothecary's Health Salve, graded (grade D, the plain one), sold
+ *  at the camp only. Cook (Simple Spirit Meal), Well-minder (Dewdrop) and Brewer (Mana Tonic): canon products with no bag item
+ *  in the build yet, so not stocked (no stand-ins). */
 export const WARES = {
   carpenter: { trade: 'Carpenter', product: { id: 'goldwood_plank', n: 1 }, price: 15 },
   // M281 s2 (Magii RULED-AFK d87eb37): the Stonery's 100-dewl Ather Crystal is pulled; Ather Crystal now drops only from a large seep.
   rinner:    { trade: 'Rinner', product: { id: 'glowfin', n: 1 }, price: 30 },
   saptapper: { trade: 'Sap-tapper', product: { id: 'amber_sap', n: 1 }, price: 40 },
   digger:    { trade: 'Digger', product: { id: 'raw_mana_shard', n: 1 }, price: 20 },
+  apothecary: { trade: 'Apothecary', product: { id: potionId('health', 'D'), n: 1 }, price: 50 },
 } as const
 export type WareKey = keyof typeof WARES
 export type WareRow = (typeof WARES)[WareKey]
@@ -53,9 +58,21 @@ export function stallStock(s: Settlement, folk: readonly Folk[]): WareKey[] {
  *  and the spares handed to folk whose drawn name was reserved (settlement-folk.ts › seasonRoster owns the bookkeeping). */
 export function freeNames(season: number): string[] { return seasonRoster(season).free }
 
+// ── M112 s3: THE CAMP'S THREE STALLS (gleaner.ts › campStalls says where; stock = Jin's, canon: shimmer-folds-settlements.md) ──
+// Each stall is a stall-only post like Gleaner's: a Settlement with no folk (settlement-folk.ts › folkOf), no map dot, no road.
+// The camp gathers every trade's goods (Gleaner's signed line: "All of us gather there"), and only the camp sells the salve.
+/** what each camp stall sells, two rows each (Jin's): the camp's own find first */
+export const CAMP_STOCK: readonly (readonly WareKey[])[] = [['apothecary', 'saptapper'], ['rinner', 'carpenter'], ['digger', 'apothecary']]
+const CAMP_ID = /^burr-camp-(\d)$/
+export const isCampPost = (id: string | undefined) => !!id && CAMP_ID.test(id)
+export const CAMP_POSTS: readonly Settlement[] = campStalls().map((c, k) => ({ id: `burr-camp-${k}`, name: CAMP_LABEL, x: c.x, z: c.z, biome: 'meadow' as const }))
+
 /** The Burrfolk keeping the stall in a settlement this season (none in the Glade: Gleaner is s2). Same on every device. */
 export function burrfolkOf(s: Settlement, season: number, folk: readonly Folk[] = folkOf(s, season)): Burrfolk | null {
   if (s.id === GLADE_ID) return null
+  const ck = CAMP_ID.exec(s.id)
+  // camp keepers go by their kind's name: the season's free names already belong to the settlement stalls and added folk
+  if (ck) return { id: `burr:camp:${ck[1]}`, name: BURR_KIND, home: s.id, stock: [...CAMP_STOCK[Number(ck[1])]] }
   if (s.id === GLEANER_POST.id) return gleanerOf()   // s2: Gleaner (owner-only post until M70 ships: gleaner.ts)
   const idx = Number(/-(\d+)$/.exec(s.id)?.[1] ?? 0), free = freeNames(season)
   // a season whose folk use nearly the whole pool leaves fewer free names than stalls: those stall-keepers go by their kind's
@@ -69,6 +86,7 @@ export function burrfolkOf(s: Settlement, season: number, folk: readonly Folk[] 
 export const STALL_LOCAL = { x: -8, z: 12.5 }
 export function stallSpot(s: Settlement): { x: number; z: number; yaw: number } {
   if (s.id === GLEANER_POST.id) return { x: s.x, z: s.z, yaw: Math.atan2(-300 - s.x, 300 - s.z) }   // the post IS the stall, facing the arrival
+  const ck = CAMP_ID.exec(s.id); if (ck) { const c = campStalls()[Number(ck[1])]; return { x: c.x, z: c.z, yaw: c.yaw } }   // s3: the camp's stall IS the post
   const turn = settlementTurn(s), c = Math.cos(turn), sn = Math.sin(turn), { x: lx, z: lz } = STALL_LOCAL
   return { x: s.x + lx * c + lz * sn, z: s.z - lx * sn + lz * c, yaw: turn }   // faces out from the knoll, as the folk do
 }
@@ -103,3 +121,24 @@ export const BURRFOLK_BARKS = {
   newstock: 'Something new in the pack. It followed me here.',
   leave: "Mind the road. I'll be here.",
 } as const
+
+// ── M112 s3: the two bark TRIGGERS s1 left for later (the lines above are signed; only WHEN they play is new) ────────────────
+/** idle: called once as the keeper walks into earshot of a stall, then not again until they have walked well away */
+export const EARSHOT = 7, EARSHOT_OUT = 14
+export function idleDue(armed: Map<string, boolean>, id: string, dist: number): boolean {
+  if (dist > EARSHOT_OUT) { armed.set(id, true); return false }
+  if (dist > EARSHOT || armed.get(id) === false) return false
+  armed.set(id, false); return true
+}
+/** newstock: the stall's stock is not what this keeper saw there last (a first sight is not new). Per keeper, per stall. */
+export const BURR_SEEN_KEY = 'open.burrSeen.v1'
+export type BurrSeen = Record<string, string>
+export const stockSig = (stock: readonly WareKey[]) => stock.join(',')
+export function isNewStock(seen: BurrSeen, b: Burrfolk): boolean { const was = seen[b.home]; return was !== undefined && was !== stockSig(b.stock) }
+export const sawStock = (seen: BurrSeen, b: Burrfolk): BurrSeen => ({ ...seen, [b.home]: stockSig(b.stock) })
+export function parseSeen(v: unknown): BurrSeen {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return {}
+  return Object.fromEntries(Object.entries(v as Record<string, unknown>).filter(([, x]) => typeof x === 'string')) as BurrSeen
+}
+export function loadSeen(): BurrSeen { try { return parseSeen(JSON.parse(localStorage.getItem(keeperKey(BURR_SEEN_KEY)) ?? 'null')) } catch { return {} } }
+export function saveSeen(s: BurrSeen) { try { localStorage.setItem(keeperKey(BURR_SEEN_KEY), JSON.stringify(s)) } catch { /* private window: this page only */ } }

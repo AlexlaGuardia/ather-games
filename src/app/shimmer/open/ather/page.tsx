@@ -175,7 +175,7 @@ import { loadIndex, makeWorld, stream, releaseTo, tileOf, zonesOf, wanted, TILE_
 import { makeVoids, FALL_LIP, type VoidField } from './wilds-voids'
 import { ensureEdits, voidEditsLive, zonesJsonLive, propsJsonLive } from './wilds-edits'   // M104: the void brush layer
 import { startFall, stepFall, type FallState } from './void-fall'
-import { loadNetwork, clearing, roadField, settlementAt, nearFair, tentAtDoor, tentsOf, tentLabel, FAIR_NAME, type Network, type Settlement, type ClashLevel } from './network'
+import { loadNetwork, clearing, roadField, settlementAt, nearFair, SEASON, tentAtDoor, tentsOf, tentLabel, FAIR_NAME, type Network, type Settlement, type ClashLevel } from './network'
 import { SmashPanel } from './smash-panel'   // M233 s1
 import { DashPanel } from './dash-panel'   // M233 s2
 import { ClashPanel } from './clash-panel'   // M233 s3
@@ -193,7 +193,8 @@ import { SPECIES_NAMES } from '../../spirits/spirit'
 import { useMeleeReady, lastSwingAt, lastSwingAction } from './melee-view'
 import { reportAway } from './away-report'
 import { folkOf } from './settlement-folk'   // M84 s3b: a Wilds Home zone's resident -> their settlement's talk
-import { TilePaths, Settlements, BigTop, folkDrawn, stallDrawn, gleanerPost, FirstSettlement } from './network-scene'
+import { TilePaths, Settlements, BigTop, folkDrawn, stallDrawn, gleanerPost, FirstSettlement, campDrawn } from './network-scene'
+import { CAMP_POSTS, burrfolkOf as burrOf, idleDue, BURRFOLK_BARKS as BURR_BARKS } from './burrfolk'   // M112 s3: the camp's stalls + idle bark
 import { SETTLERS, settlerAt, speakerOf, inSettlement, settlerStart, settlerNode, pickTarget, m70Down, m70Quest, M70_GIFT, SETTLEMENT, type SettlerId, type SettlerCursor } from './first-settlement'   // M70 s1
 import { angelicaTalks, deskOpen, angelicaStart, angelicaNode, bottleToHand, brewed, sideQuest, M70SIDE_TEXT, ALC_SET_ITEMS, ANGELICA_DESK, type AngelicaCursor } from './m70-alchemist'   // M70 s3
 import { AngelicaDeskPanel, sideItemName, haveOf } from './m70-desk-panel'   // M70 s3
@@ -1207,6 +1208,7 @@ function AtherSliceGame() {
         else cands.push(cap(st.x, st.z, 0.8, 2, { kind: 'folk', s: st }))
         const stall = stallDrawn.get(st.id); if (stall) cands.push(cap(stall.x, stall.z, 0.6, MOGLIN_HEIGHT + 0.4, { kind: 'folk', s: st })) } }   // M112: the Burrfolk's stall (the talk opens on the nearest)
       if (!workAim && gleanerPost.on && Math.hypot(lc.px - GLEANER_POST.x, lc.pz - GLEANER_POST.z) < GLEANER_POST_R) { const g = stallDrawn.get(GLEANER_POST.id); if (g) cands.push(cap(g.x, g.z, 0.6, MOGLIN_HEIGHT + 0.4, { kind: 'folk', s: GLEANER_POST })) }   // M112 s2: Gleaner (owner-only post)
+      if (!workAim && campDrawn.y !== null && Math.hypot(lc.px - BURR_CAMP.x, lc.pz - BURR_CAMP.z) < BURR_CAMP.r * 2) for (const c of CAMP_POSTS) cands.push(cap(c.x, c.z, 0.6, MOGLIN_HEIGHT + 0.4, { kind: 'folk', s: c }))   // M112 s3: the camp's three stalls
       if (!workAim && inSettlement(lc.px, lc.pz)) for (const st of SETTLERS) if (st.talks || (st.id === 'angelica' && m70sideNow.angelica)) cands.push(cap(st.x, st.z, 0.45, MOGLIN_HEIGHT + 0.1, { kind: 'settler', id: st.id, name: st.name }))   // M70 s1 (+ s3 Angelica)
       if (!workAim && m70sideNow.desk && Math.hypot(lc.px - ANGELICA_DESK.x, lc.pz - ANGELICA_DESK.z) < 12) cands.push(cap(ANGELICA_DESK.x, ANGELICA_DESK.z, 0.7, 1.2, { kind: 'adesk' }))   // M70 s3: Angelica's Desk
       for (const s of forageRef.current) if (Math.abs(s.x - lc.px) < 6 && Math.abs(s.z - lc.pz) < 6 && !foragePicked(getPicks(), s.id, Date.now())) cands.push(cap(s.x, s.z, 0.55, 1.1, { kind: 'forage', s }))   // M241
@@ -1262,6 +1264,13 @@ function AtherSliceGame() {
           const place = st ? st.name : fr ? FAIR_NAME : camp ? CAMP_LABEL : ling ? LINGSTON_NAME : null
           if (place && place !== placeRef.current) hudSay(st ? `${st.name} · a free Moglin settlement` : fr ? `${FAIR_NAME} · this season's pitch` : ling ? `${LINGSTON_NAME} · ${EXCHANGE_NAME}` : CAMP_LABEL, 'zone')
           placeRef.current = place
+          // M112 s3: a Burrfolk calls its signed idle bark as the keeper walks into earshot (once per approach, never mid-talk)
+          if (!panelRef.current) {
+            const near0: { s: (typeof CAMP_POSTS)[number]; x: number; z: number }[] = camp ? CAMP_POSTS.map(c => ({ s: c, x: c.x, z: c.z })) : []
+            if (st) { const sp = stallDrawn.get(st.id); if (sp) near0.push({ s: st, x: sp.x, z: sp.z }) }
+            if (!near0.length) burrIdleRef.current.clear()   // walked away from every stall: each may call again
+            for (const q of near0) if (idleDue(burrIdleRef.current, q.s.id, Math.hypot(lc.px - q.x, lc.pz - q.z))) { const b = burrOf(q.s, SEASON); if (b) { hudSay(`${b.name}: ${BURR_BARKS.idle}`, 'info', 4); break } }
+          }
           if (place) where = st ? `${st.name} · free Moglins` : place
         }
       }
@@ -1633,6 +1642,7 @@ function AtherSliceGame() {
   // R: a TAP draws the primary / swaps, a HOLD (HOLD_MS) stows (shared/stance.ts). Timed off down → up so a
   // hold stows the moment it qualifies, without waiting for the release.
   const panelRef = useRef(panel); panelRef.current = panel
+  const burrIdleRef = useRef(new Map<string, boolean>())   // M112 s3: which stalls may call their idle bark again (burrfolk.ts › idleDue)
   useEffect(() => {
     let t: ReturnType<typeof setTimeout> | null = null, held = false
     const down = (e: KeyboardEvent) => {

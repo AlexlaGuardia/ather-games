@@ -39,6 +39,8 @@ export interface FolkTalkCtx { folk: Folk[]; home: Folk[]; trust: Trust; have: (
   yarrow?: { canTeach: boolean; hasCatch: boolean }
   /** M112: the settlement's Burrfolk (its stall), never one of `folk` */
   burr?: Burrfolk | null
+  /** M112 s3: the stall's stock changed since this keeper last saw it (burrfolk.ts › isNewStock): the hello is the newstock bark */
+  burrNew?: boolean
   /** M128: an infection holds this settlement: no trade (the folk still talk) */
   stopped?: boolean
   /** M128 s2: what this settler says in place of the hello (infect-tell.ts: a clue, the thanks), one line a screen */
@@ -141,5 +143,5 @@ export function burrTalk(c: FolkTalkCtx, b: Burrfolk, st: FolkTalkState, act: Fo
     line: BURRFOLK_BARKS.stall,
     options: [...b.stock.map(k => ({ label: BURR_LABEL.swap(k), pick: () => act.buy?.(k) })), { label: ASK.back, pick: () => act.go({ fid: b.id, screen: 'hello' }) }, bye],
   }
-  return { line: c.stopped ? STALL_STOPPED : BURRFOLK_BARKS.greet, options: [...(c.stopped ? [] : [{ label: BURR_LABEL.look, pick: () => act.go({ fid: b.id, screen: 'stall' as const }) }]), ...others, bye] }
+  return { line: c.stopped ? STALL_STOPPED : c.burrNew ? BURRFOLK_BARKS.newstock : BURRFOLK_BARKS.greet, options: [...(c.stopped ? [] : [{ label: BURR_LABEL.look, pick: () => act.go({ fid: b.id, screen: 'stall' as const }) }]), ...others, bye] }
 }

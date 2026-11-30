@@ -1,5 +1,7 @@
 // BETA M112 s1: the Burrfolk's stall; M159: sold for dewls. npx tsx src/app/shimmer/open/ather/burrfolk.test.ts
 import { readFileSync } from 'node:fs'
+import { CAMP_POSTS, CAMP_STOCK, isCampPost, idleDue, EARSHOT, EARSHOT_OUT, isNewStock, sawStock, parseSeen, stockSig } from './burrfolk'
+import { campStalls } from './gleaner'
 import { burrfolkOf, buyWare, BURR_KIND, WARES, BURRFOLK_BARKS, BURR_LABEL, BURR_RESERVED, stallSpot, stallStock, isBurr, type WareKey } from './burrfolk'
 import { folkOf, CANON_POOL } from './settlement-folk'
 import { folkSpots } from './folk-spots'
@@ -29,7 +31,8 @@ ok(/THE BURRFOLK[^\n]*RULED 2026-11-23/.test(spec), 'canon: the Burrfolk are rul
 for (const [k, r] of Object.entries(WARES)) {
   const row = new RegExp(`\\|\\s*\\*\\*${r.trade}\\*\\*\\s*\\|\\s*([^|]+?)\\s*\\|\\s*([^|]+?)\\s*\\|`).exec(spec)
   const out = row?.[2]
-  ok(!!row && itemDef(r.product.id).name === out, `${k}: ${out} (canon) = ${itemDef(r.product.id).name}`)
+  ok(!!row && itemDef(r.product.id).name.split(' · ')[0] === out,   // M112 s3: a graded ware's name carries its grade
+     `${k}: ${out} (canon) = ${itemDef(r.product.id).name}`)
 }
 
 ok(!Object.values(WARES).some(r => (r.product.id as string) === 'ather_crystal'), 'M281 s2: no stall sells Ather Crystal')
@@ -94,4 +97,41 @@ ok(stall.options.filter(o => o.label.includes(' · ')).length === b.stock.length
 ok(!stall.options.some(o => o.label === ASK.room), 'no room ask on the stall screen')
 for (const o of stall.options) if (o.label.includes(' · ')) o.pick()
 ok(calls.filter(c => c.startsWith('buy:')).length === b.stock.length && !calls.includes('recruit'), 'wares call buy, never recruit')
+
+// ── M112 s3: the CAMP's three stalls sell real stock; the idle + newstock TRIGGERS (lines unchanged, signed) ──
+{
+  ok(CAMP_POSTS.length === campStalls().length && CAMP_POSTS.every(p => isCampPost(p.id)), 'one post per camp stall')
+  for (const [k, p] of CAMP_POSTS.entries()) {
+    const cb = burrfolkOf(p, 1)!
+    ok(!!cb && isBurr(cb.id) && cb.name === BURR_KIND && cb.stock.length === 2 && cb.stock.join() === CAMP_STOCK[k].join(), `camp stall ${k}: a Burrfolk with two rows`)
+    ok(folkOf(p, 1).length === 0, `camp stall ${k}: no folk (never a settlement)`)
+    const sp = stallSpot(p), c = campStalls()[k]
+    ok(Math.hypot(sp.x - c.x, sp.z - c.z) < 0.01 && Math.abs(sp.yaw - c.yaw) < 1e-9, `camp stall ${k}: the talk stands where the stall is drawn`)
+    ok(burrfolkOf(p, 2)!.stock.join() === cb.stock.join(), `camp stall ${k}: same stock every season`)
+  }
+  ok(CAMP_STOCK.flat().includes('apothecary') && CAMP_STOCK.flat().every(k => k in WARES), 'the camp sells the salve, every row a real ware')
+  ok(itemDef(WARES.apothecary.product.id).name.startsWith('Health Salve') && WARES.apothecary.product.id === 'potion:health:D', 'the Apothecary sells canon\'s Health Salve, graded D')
+  for (const k of Object.keys(WARES) as WareKey[]) ok(WARES[k].price >= 15 && WARES[k].price <= 100, `${k} inside Alex's 15 to 100`)
+  // the salve buys like any ware: dewls out, salve in; short = nothing changes
+  const rich = bag({ dewl: 60 }), r = buyWare(rich, 'apothecary')
+  ok(r.ok && countOf(r.inv, 'dewl') === 10 && countOf(r.inv, 'potion:health:D') === 1, 'a salve costs 50 dewls')
+  const poor = buyWare(bag({ dewl: 49 }), 'apothecary'); ok(!poor.ok && poor.why === 'short', 'short of dewls: refused')
+  // the camp's hello is the plain greet; with new stock, the newstock bark
+  const cb = burrfolkOf(CAMP_POSTS[0], 1)!, acts = { go: () => {}, bye: () => {}, give: () => {}, recruit: () => {}, buy: () => {} } as unknown as FolkTalkActs
+  const cx = { folk: [], home: [], trust: freshTrust(), have: () => 0, room: 0, burr: cb }
+  ok(folkTalk(cx, { fid: cb.id, screen: 'hello' }, acts).line === BURRFOLK_BARKS.greet, 'camp hello = signed greet')
+  ok(folkTalk({ ...cx, burrNew: true }, { fid: cb.id, screen: 'hello' }, acts).line === BURRFOLK_BARKS.newstock, 'new stock: hello = signed newstock bark')
+  ok(folkTalk({ ...cx, burrNew: true }, { fid: cb.id, screen: 'stall' }, acts).options.filter(o => o.label.includes(' · ')).length === 2, 'camp stall screen: two wares')
+  // newstock: never on a first sight, only when the stock differs from what was seen at that stall
+  ok(!isNewStock({}, cb), 'first sight is not new')
+  const seen = sawStock({}, cb); ok(seen[cb.home] === stockSig(cb.stock) && !isNewStock(seen, cb), 'same stock: not new')
+  ok(isNewStock({ [cb.home]: 'digger' }, cb), 'changed stock: new')
+  ok(Object.keys(parseSeen({ a: 'x', b: 3, c: null })).join() === 'a' && Object.keys(parseSeen([1])).length === 0 && Object.keys(parseSeen(null)).length === 0, 'parseSeen keeps strings only')
+  // idle: once as the keeper walks into earshot, not again until they walk well away
+  const armed = new Map<string, boolean>()
+  ok(!idleDue(armed, 'x', EARSHOT + 1), 'outside earshot: quiet')
+  ok(idleDue(armed, 'x', EARSHOT - 1), 'into earshot: the bark')
+  ok(!idleDue(armed, 'x', EARSHOT - 2) && !idleDue(armed, 'x', EARSHOT + 2) && !idleDue(armed, 'x', EARSHOT - 1), 'lingering or stepping just out: no repeat')
+  ok(!idleDue(armed, 'x', EARSHOT_OUT + 1) && idleDue(armed, 'x', EARSHOT), 'walked well away and back: the bark again')
+}
 console.log(fails ? `FAIL ${fails}/${n}` : `PASS ${n}/${n}`); process.exit(fails ? 1 : 0)

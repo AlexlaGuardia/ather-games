@@ -19,7 +19,7 @@ import { builtFolkSpots } from './settlement-lots'   // M39 s3: where a Moglin i
 import { keeperNow } from './network-scene'
 import { MOGLIN_HEIGHT } from '../shared/moglin-model'
 import { diggerTrade, DIGGER_LABEL } from './digger-trade'
-import { burrfolkOf, stallSpot, buyWare, isBurr, BURR_LABEL, BURRFOLK_BARKS } from './burrfolk'
+import { burrfolkOf, stallSpot, buyWare, isBurr, BURR_LABEL, BURRFOLK_BARKS, loadSeen, saveSeen, isNewStock, sawStock } from './burrfolk'
 import type { InfectTalk } from './use-infection'
 import type { Say } from './infect-tell'
 import { isGleaner, gleanerMem, afterBuy, gleanerLeave } from './gleaner'
@@ -34,6 +34,7 @@ export function useFolkTalk(s: Settlement | null, ground: (x: number, z: number)
   const [village, setVillage] = useState(() => loadVillage())
   const [trust, setTrust] = useState(() => loadTrust())
   const [st, setSt] = useState<FolkTalkState | null>(null)
+  const [burrNew, setBurrNew] = useState(false)   // M112 s3: this visit's stall stock is new to this keeper
   const folk = useMemo(() => s ? folkOf(s, SEASON) : [], [s])
   const burr = useMemo(() => s ? burrfolkOf(s, SEASON, folk) : null, [s, folk])   // M112: the settlement's stall (never one of folk)
   useEffect(() => {   // a new conversation: re-read the garden, start with the first Moglin still at home
@@ -44,6 +45,8 @@ export function useFolkTalk(s: Settlement | null, ground: (x: number, z: number)
     const b = burrfolkOf(s, SEASON, all), stall = b ? [{ id: b.id, ...stallSpot(s) }] : []   // M112: the stall is a talk target too
     const n = nearestSpot([...builtFolkSpots(s, all, SEASON).filter(p => ids.has(p.id)), ...stall, ...(infect?.spots(s) ?? [])], keeperNow.x, keeperNow.z)
     setSt(n ? helloFor(n.id) : folkStart(home))   // M40: helloFor marks the Moglin heard (a repeat talk = its alternate line)
+    // M112 s3: the newstock trigger. Only a talk opened AT the stall counts as seeing its stock (talking to the folk does not)
+    if (b && n?.id === b.id) { const seen = loadSeen(); setBurrNew(isNewStock(seen, b)); saveSeen(sawStock(seen, b)) } else setBurrNew(false)
   }, [s])   // eslint-disable-line react-hooks/exhaustive-deps
   // M128 s2: the lines are picked once per hello (hearing one must not shift the rest under the keeper)
   const sayRef = useRef<{ key: string; say: Say | null }>({ key: '', say: null })
@@ -59,7 +62,7 @@ export function useFolkTalk(s: Settlement | null, ground: (x: number, z: number)
   const node: TalkNode | null = useMemo(() => {
     if (!s || !st) return null
     const home = stillHome(folk, village), room = villageCap(currentWorks()) - village.moglins.length   // P1 11-23: cap by plot stage (raised rooms)
-    const n = folkTalk({ folk, home, trust, have: id => countOf(invRef.current, id), room, homeName: s.name, yarrow: { canTeach, hasCatch }, burr, stopped, infect: say, refugee }, st, {
+    const n = folkTalk({ folk, home, trust, have: id => countOf(invRef.current, id), room, homeName: s.name, yarrow: { canTeach, hasCatch }, burr, burrNew, stopped, infect: say, refugee }, st, {
       go: setSt,
       bye: () => {   // M112: signed leave bark (Gleaner: the camp bark, once the camp is told)
         if (burr && st.fid === burr.id) { const l = isGleaner(burr.id) ? gleanerLeave(gleanerMem) : BURRFOLK_BARKS.leave; if (l) hudSay(`${burr.name}: ${l}`, 'info', 4) }
@@ -97,7 +100,7 @@ export function useFolkTalk(s: Settlement | null, ground: (x: number, z: number)
     // M46: the card rides on the node as a HUD panel above the answers (TalkChoices draws it; page.tsx needs no change)
     return n.card ? { ...n, panel: <MoglinCard card={n.card} id={st.fid} phone={phone} /> } : n
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s, st, folk, burr, village, trust, haveKey, canTeach, hasCatch, stopped, say, refugee])
+  }, [s, st, folk, burr, burrNew, village, trust, haveKey, canTeach, hasCatch, stopped, say, refugee])
   const f = st ? folk.find(x => x.id === st.fid) : undefined
   // the bubble + the talk camera sit on THAT Moglin (its spot, the ground asked now); a Moglin no longer home (just recruited)
   // or none at all: the settlement's own anchor

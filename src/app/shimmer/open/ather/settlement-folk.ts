@@ -139,6 +139,7 @@ export function addedFolkNames(sid: string, season: number): string[] {
 /** The Moglins living in a settlement this season. Same inputs, same folk, on every device. */
 export function folkOf(s: Settlement, season: number): Folk[] {
   if (s.id === GLEANER_POST.id) return []   // M112 s2: Gleaner's post is a stall, not a settlement (no folk)
+  if (/^burr-camp-\d$/.test(s.id)) return []   // M112 s3: a camp stall (burrfolk.ts › CAMP_POSTS) is a stall, not a settlement
   if (s.id === GLADE_ID) return gladeFolk()   // Moonwell Glade: the five, fixed, never re-rolled (moonwell-glade.ts, M30)
   const rnd = rngOf(`folk:${season}:${s.id}`)
   const biome: SettlementBiome = s.biome ?? 'meadow'
