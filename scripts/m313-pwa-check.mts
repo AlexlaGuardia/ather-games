@@ -24,13 +24,15 @@ const MB = (b: number) => (b / 1048576).toFixed(1) + ' MB'
 const isAsset = (u: string) => { try { const x = new URL(u); return x.origin === url && !x.search && (/^\/icon-(192|512)\.png$/.test(x.pathname) || /^\/open\/.+\.(glb|gltf|png|jpe?g|webp|avif|ktx2|svg|ogg|mp3|wav|m4a|woff2?)$/.test(x.pathname)) } catch { return false } }
 
 // ── byte meter: the page's requests + the worker's own (it fetches from the network on a miss) ──
-interface Tally { net: number; swNet: number; fromSw: number; fromSwAssets: number; assetReqs: number; swAnsweredNonAsset: string[] }
-let T: Tally = { net: 0, swNet: 0, fromSw: 0, fromSwAssets: 0, assetReqs: 0, swAnsweredNonAsset: [] }
+interface Tally { net: number; swNet: number; fromSw: number; fromSwAssets: number; assetReqs: number; swAnsweredNonAsset: string[]; by: Record<string, number> }
+let T: Tally = { net: 0, swNet: 0, fromSw: 0, fromSwAssets: 0, assetReqs: 0, swAnsweredNonAsset: [], by: {} }
+const top = (by: Record<string, number>) => Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([u, b]) => `${MB(b)} ${u}`).join('\n      ')
 const meter = (s: CDPSession, side: 'page' | 'sw') => {
   const seen = new Map<string, { url: string; fromSw: boolean }>()
   s.on('Network.responseReceived', (e: any) => seen.set(e.requestId, { url: e.response.url, fromSw: !!e.response.fromServiceWorker }))
   s.on('Network.loadingFinished', (e: any) => {
     const r = seen.get(e.requestId); if (!r) return
+    const key = `${side}${r.fromSw ? '(via sw)' : ''} ${new URL(r.url).pathname}`; T.by[key] = (T.by[key] ?? 0) + e.encodedDataLength
     if (side === 'sw') { T.swNet += e.encodedDataLength; return }
     if (isAsset(r.url)) T.assetReqs++
     if (r.fromSw) { T.fromSw++; if (isAsset(r.url)) T.fromSwAssets++; else T.swAnsweredNonAsset.push(r.url) } else T.net += e.encodedDataLength
@@ -77,13 +79,14 @@ try {
 
   // 3 · the Wilds, twice
   const wilds = async (label: string) => {
-    T = { net: 0, swNet: 0, fromSw: 0, fromSwAssets: 0, assetReqs: 0, swAnsweredNonAsset: [] }
+    T = { net: 0, swNet: 0, fromSw: 0, fromSwAssets: 0, assetReqs: 0, swAnsweredNonAsset: [], by: {} }
     await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
     const inW = await until(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds'), 240000)
     await sleep(6000); await dismissStartCard(p, 30000).catch(() => false)
     await sleep(20000)   // stream-in
     const r = { ...T }
     console.log(`  LOAD ${label}: network ${MB(r.net + r.swNet)} (page ${MB(r.net)} + worker ${MB(r.swNet)}) · asset requests ${r.assetReqs}, answered by the worker ${r.fromSwAssets}`)
+    console.log(`    top bytes:\n      ${top(r.by)}`)
     ok(inW, `${label}: in the Wilds`)
     ok(r.swAnsweredNonAsset.length === 0, `${label}: the worker answered no HTML / _next / api request (${r.swAnsweredNonAsset.slice(0, 3).join(' ') || 'none'})`)
     return r
