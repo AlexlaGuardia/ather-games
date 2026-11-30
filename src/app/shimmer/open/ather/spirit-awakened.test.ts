@@ -47,7 +47,7 @@ for (const [el, list] of [['mana', names], ['storm', stormNames], ['earth', eart
   if (existsSync(f)) {
     const b = readFileSync(f), jl = b.readUInt32LE(12), j = JSON.parse(b.subarray(20, 20 + jl).toString('utf8'))
     const nodes = (j.nodes as { name?: string }[]).map(x => x.name), clips = (j.animations as { name: string }[]).map(a => a.name)
-    const bare = ['vulnitar', 'vulnixeth', 'vulnoris', 'vulnisk'].includes(n)   // PROP-STRIP 11-29: their whole aura was a ground prop (splash ring / still pool) or (echo-strip) the echo copies, stripped: no aura node, pinned below (M314: Vulnavex's + Arcvex's copies came back as their idle_copies aura)
+    const bare = ['vulnitar', 'vulnixeth', 'vulnisk'].includes(n)   // PROP-STRIP 11-29: their whole aura was a ground prop (splash ring / still pool) or (echo-strip) the echo copies, stripped: no aura node, pinned below (M314: Vulnavex's + Arcvex's + Vulnoris's copies came back as their idle_copies aura)
     ok(['body', 'eyes', ...(bare ? [] : ['aura']), 'b_head', 'b_root'].every(x => nodes.includes(x)), `${n}: glb nodes body / eyes / ${bare ? '(no aura) ' : 'aura '}/ bones`)
     ok(['idle', 'walk', 'run', 'sit', 'lie'].every(c => clips.includes(c)), `${n}: clips ${clips}`)
     ok(f !== `public${vulnara.url}` && readFileSync(f).length !== readFileSync(`public${vulnara.url}`).length, `${n}: not Vulnara's file`)
@@ -146,7 +146,11 @@ for (const n of stormNames) {
   for (const s of ['l', 'r']) ok(['up', 'lo', 'mt', 'paw'].every(b => nodes.includes(`b_leg_${s}_${b}`)) && ['arm_' + s + '_up', 'arm_' + s + '_lo', 'hand_' + s].every(b => nodes.includes('b_' + b)), `orethar: ${s} leg chain + ${s} arm (upright hulk, the biped rig)`)
   ok(!nodes.some(x => /^b_(fl|fr|hl|hr)_/.test(x)) && !nodes.some(x => /^b_e\d_/.test(x)), 'orethar: no quadruped legs, no echoes')
   const run = glbJson('vulnoris').animations.find((a: { name: string }) => a.name === 'run'), vn: string[] = glbJson('vulnoris').nodes.map((x: { name?: string }) => x.name)
-  ok(!!run && !vn.some(x => /^b_e\d_/.test(x)) && !vn.includes('aura') && vn.includes('body'), 'vulnoris: no echo copies (echo-strip 11-29: a move, kept in prop-library-2026-11-29)')
+  // echo-strip 11-29: MOVED M314 (Alex 11-30 'one per agent'): her two copies are back as her idle_copies move ONLY, as Vulnavex's / Arcvex's (spirit-idle-copies.test.ts)
+  const vj = glbJson('vulnoris'), vkeyed = (a: { channels: { target: { node: number } }[] }) => a.channels.some(c => /^b_e\d_/.test(vn[c.target.node] ?? ''))
+  const ver = vj.nodes.filter((x: { name?: string }) => /^b_e\d_root$/.test(x.name ?? ''))
+  ok(!!run && vn.includes('aura') && vn.includes('body') && vn.includes('eyes') && ver.length === 2 && ver.every((x: { scale?: number[] }) => x.scale?.every(v => v === 1e-3)), 'vulnoris: two copy skeletons resting at scale 1e-3 + an aura mesh (the copies)')
+  ok(vj.animations.filter(vkeyed).map((a: { name: string }) => a.name).join() === 'idle_copies', `vulnoris: only idle_copies keys the copies (${vj.animations.filter(vkeyed).map((a: { name: string }) => a.name)})`)
 }
 for (const n of ['vulnoraya', 'vulnoris', 'vulnorun']) {
   const nodes: string[] = glbJson(n).nodes.map((x: { name?: string }) => x.name)

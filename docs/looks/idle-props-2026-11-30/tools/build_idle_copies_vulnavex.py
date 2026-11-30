@@ -3,7 +3,7 @@
     [SPIRIT=arcvex] uv run --offline --with fast_simplification --with scipy --with numpy python build_idle_copies_vulnavex.py [<rigged.glb in>] [<out.glb>]
 M314 11-30b (Alex on the gold / taupe tries: "her own colours, see-through"): the copies carry HER OWN vertex colours (the nearest body vertex's),
 drawn by the look's `ghost` glow (spirit-rig-body ghostify: her body's emissive, see-through, normal blending), not energy. SPIRIT = any
-fox-rig awakened form whose copies were echo-stripped at 878eaa04 (vulnavex = #53; arcvex = #57, Alex 11-30 'one per agent').
+fox-rig awakened form whose copies were echo-stripped at 878eaa04 (vulnavex = #53; arcvex = #57; vulnoris = #61, Alex 11-30 'one per agent').
 Alex 11-30 picked the move: "Copies run beside, fade": two translucent copies of her peel off, run a lap round her, then fade back into her.
 - COPIES: her body mesh decimated (fast_simplification, TRIS each), skin weights + colours from the nearest body vertex (11-30b: her own
   colours; the first two tries were gold). Each copy rides its OWN copy of her skeleton (b_e<k>_<bone>, the 24 bones again, under b_e<k>_root, a child of b_root), REST scale
@@ -20,7 +20,7 @@ Alex 11-30 picked the move: "Copies run beside, fade": two translucent copies of
 src = her live echo-stripped glb at 878eaa04 (git show), old BIN = byte prefix (asserted), body / eyes unchanged."""
 import sys, os, json, struct, subprocess, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); D = os.path.join(HERE, '..'); R = os.path.abspath(os.path.join(HERE, '../../../..'))
-SPIRIT = os.environ.get('SPIRIT', 'vulnavex'); assert SPIRIT in ('vulnavex', 'arcvex'), SPIRIT
+SPIRIT = os.environ.get('SPIRIT', 'vulnavex'); assert SPIRIT in ('vulnavex', 'arcvex', 'vulnoris'), SPIRIT
 OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(R, f'public/open/spirits/{SPIRIT}-rigged.glb')
 SRC_BYTES = open(sys.argv[1], 'rb').read() if len(sys.argv) > 1 and sys.argv[1] else subprocess.run(['git', '-C', R, 'show', f'878eaa04:public/open/spirits/{SPIRIT}-rigged.glb'], capture_output=True, check=True).stdout
 FPS, REST, NC, TRIS = 30, 1e-3, 2, 3500

@@ -4,7 +4,7 @@
 // round her clear of her body on the ground, then slide back into her and shrink away; she glances / follows them with her head, her paws
 // never move off the idle's, her body = the plain idle outside the pose window, and the swaps do not pop.
 // 11-30b (Alex: "her own colours, see-through"): the copies carry HER vertex colours, drawn as a GHOST (ghost glow: her body's emissive,
-// see-through, normal blending, not energy). The same run for ARCVEX (#57, Alex 11-30 'one per agent'), built by the same tool.
+// see-through, normal blending, not energy). The same run for ARCVEX (#57) and VULNORIS (#61) (Alex 11-30 'one per agent'), built by the same tool.
 import * as fs from 'fs'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -13,7 +13,7 @@ import { AWAKENED_FORMS } from './spirit-models'
 ;(globalThis as unknown as { self: unknown }).self = globalThis
 let pass = 0; const fails: string[] = []
 const ok0 = (c: boolean, m: string) => { if (c) pass++; else fails.push(m) }
-const SPIRITS = ['vulnavex', 'arcvex'] as const
+const SPIRITS = ['vulnavex', 'arcvex', 'vulnoris'] as const
 let si = 0
 const next = () => si < SPIRITS.length ? run(SPIRITS[si++]) : done()
 function run(name: (typeof SPIRITS)[number]) {
