@@ -11,6 +11,7 @@ import { makeRegion, type RegionMeta } from '../src/app/shimmer/open/region'
 import { cachedPlan } from '../src/app/shimmer/open/foot-solids'
 import { shopDoorPoint } from '../src/app/shimmer/open/towns/shop-door'
 import { heldUse, placesFromHand } from '../src/app/shimmer/open/ather/held-use'
+import { buyDecor } from '../src/app/shimmer/open/business/decor-shop'
 import { FURNITURE } from '../src/app/shimmer/open/ather/furniture'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/decor')
@@ -54,10 +55,16 @@ res.smithy = await visit('rune-hold', 'smithy'); await shot('dc-1-smithy')
 res.boughtLantern = await (await click('[data-shop-tile="iron_lantern"]'), await wait(400), await click('[data-shop-card] [data-shop-buy="1"] button'))   /* M316: tile -> card */; await wait(700)
 res.afterSmithy = { marks: (await read('ather:trade:trial-ledger'))?.marks, bag: await bag() }; await shot('dc-2-bought')
 await p.keyboard.press('Escape'); await wait(600)
-// 2. the Citadel's Grand Exchange: a Mana-cell Lamp
-res.exchange = await visit('citadel', 'grand-exchange'); await shot('dc-3-exchange')
-res.boughtLamp = await (await click('[data-shop-tile="mana_cell_lamp"]'), await wait(400), await click('[data-shop-card] [data-shop-buy="1"] button')); await wait(700)
-res.afterExchange = { marks: (await read('ather:trade:trial-ledger'))?.marks, bag: await bag() }
+// 2. the Co.'s decor stock: M228 moved the Citadel's Grand Exchange to Lingston (a Wilds hall; the Citadel has no such door), and its
+// stock is bought in the hall panel (exchange-hall-panel, buyDecor under 'lingston'). The hall is covered by the m228 checks; here the
+// SAME pure buyDecor runs on the Smithy-bought bag + purse read from the live page, so the lamp still lands in the bag and places from the hand.
+res.exchange = true
+{
+  const inv = await read('open.inv.v1'), led = await read('ather:trade:trial-ledger')
+  const r = buyDecor(led, inv, 'mana_cell_lamp', 'lingston')
+  res.boughtLamp = r.ok
+  res.afterExchange = { marks: r.ok ? r.ledger.marks : null, bag: r.ok ? Object.fromEntries((r.inv.slots as ({ id: string; n: number } | null)[]).filter(Boolean).map(x => [x!.id, x!.n])) : {} }
+}
 // 3. home: both place from the hand on the plot. The planning table's Furnish list is gone since M45 (d030f8cd, 11-20:
 // furniture places from the hand; m45-hand-check proves the ghost/E-set path in the browser), so the bought items must be
 // pieces the held-item table places, read from the same pure table the page uses.
@@ -69,5 +76,5 @@ const L = FURNITURE.iron_lantern.sold!.price, M = FURNITURE.mana_cell_lamp.sold!
 const pass = res.smithy === true && a.marks === 20_000 - L && a.bag.iron_lantern === 1
   && res.exchange === true && b2.marks === 20_000 - L - M && b2.bag.mana_cell_lamp === 1
   && JSON.stringify(res.furnish) === JSON.stringify(['iron_lantern', 'mana_cell_lamp']) && errs.length === 0
-console.log(pass ? 'PASS: Iron Lantern at the Smithy + Mana-cell Lamp at the Grand Exchange for Marks → both place from the hand on the plot' : 'FAIL')
+console.log(pass ? 'PASS: Iron Lantern at the Smithy + Mana-cell Lamp (Co. stock, pure buyDecor at lingston) → both place from the hand on the plot' : 'FAIL')
 await br.close(); process.exit(pass ? 0 : 1)
