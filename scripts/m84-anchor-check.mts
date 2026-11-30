@@ -136,7 +136,7 @@ if (built && !skipGame) {
         const G = (window as any).__drive.ground
         for (let r = 250; r <= 900; r += 25) for (let a = 0; a < 24; a++) {
           const x = Math.round(px + r * Math.cos(a * Math.PI / 12)), z = Math.round(pz + r * Math.sin(a * Math.PI / 12))
-          const hs: number[] = []; for (let dx = -10; dx <= 26; dx += 4) for (let dz = -6; dz <= 30; dz += 4) hs.push(G(x + dx, z + dz))
+          const hs: number[] = []; for (let dx = -4; dx <= 12; dx += 4) for (let dz = -4; dz <= 24; dz += 4) hs.push(G(x + dx, z + dz))
           if (hs.every(h => Number.isFinite(h) && h > 1.5) && Math.max(...hs) - Math.min(...hs) < 1.2) return { x, z }
         }
         return null
@@ -159,35 +159,8 @@ if (built && !skipGame) {
       const walls = (parts ?? []).filter(q => q.item === 'goldwood_panel_wide'), rf = (parts ?? []).filter(q => q.item === 'roof_gable_tile')
       ok(walls.length === 4 && rf.length === 2 && rf.every(q => Number.isFinite(q.y) && Math.abs(q.y - walls[0].y) < 0.6),
         `nyx: the game stands the 4 walls + the 2 roof sections (${(parts ?? []).map(q => `${q.item}@${q.x - s.x},${q.z - s.z} y${q.y.toFixed(1)}`).join(' ')})`)
-      // on foot: E steps out; pos = feet
-      await kp.keyboard.press('KeyE'); await sleep(1500)
-      const pos = async () => { const f = await Dv('foot') as { px: number; pz: number }; return { x: f.px, z: f.pz } }
-      const at = async (x: number, z: number, yaw: number) => { await kp.keyboard.press('ShiftLeft'); await sleep(300); await Dv('footTp', x, z, yaw, -0.1); await sleep(2500) }
-      const walk = async (axis: 'x' | 'z', dir: 1 | -1, stopPast: number) => {
-        const v0 = (await pos())[axis]
-        await kp.keyboard.down('KeyW')
-        for (let t = 0, last = v0, still = 0; t < 120; t++) {
-          await sleep(500); const v = (await pos())[axis]
-          if ((v - stopPast) * dir > 0) break
-          still = Math.abs(v - last) < 0.02 ? still + 1 : 0; last = v
-          if (still >= 3 && Math.abs(v - v0) >= 1) break
-        }
-        await kp.keyboard.up('KeyW'); await sleep(500)
-        return { v0, v1: (await pos())[axis] }
-      }
+      // the courser first (a fresh keeper starts at the wheel): 14 m south of the north wall, nose at it, throttle held
       const WZ = s.z + 8   // the north pair's line (walls x 3..7 local)
-      await at(s.x + 5, WZ + 3, 0)
-      ok((await Dv('foot') as { mode: string }).mode === 'foot', 'a fresh keeper (1280x800, no owner key) is on foot on the continent')
-      const w1 = await walk('z', -1, WZ - 1.5)
-      await kp.screenshot({ path: `${out}/nyx-walk-wall.png` })
-      ok(w1.v0 - w1.v1 >= 1 && w1.v1 > WZ, `on foot: the walk moved (${(w1.v0 - s.z).toFixed(2)} -> ${(w1.v1 - s.z).toFixed(2)} local) and STOPPED at the wall (line z 8)`)
-      // the open west end, between the walls (local z 6), facing +x (yaw -pi/2): in under the roof
-      await at(s.x + 1, s.z + 6, -Math.PI / 2)
-      const w2 = await walk('x', 1, s.x + 5.5)
-      await kp.screenshot({ path: `${out}/nyx-under-roof.png` })
-      ok(w2.v1 - s.x >= 5, `on foot: the walk in at the open end passes UNDER the roof (x ${(w2.v0 - s.x).toFixed(2)} -> ${(w2.v1 - s.x).toFixed(2)} local; roof from 3)`)
-      // the courser at the south pair from 14 m south of the north wall... the south face: drive -z at local x 5 from z 8 + 14
-      await Dv('seat'); await sleep(1500)
       await Dv('tp', s.x + 5, WZ + 14, 0, 0); await sleep(1500)
       let f = await Dv('foot') as { mode: string }
       if (f.mode === 'foot') { await Dv('seat'); await sleep(1500); await Dv('tp', s.x + 5, WZ + 14, 0, 0); await sleep(1500); f = await Dv('foot') as { mode: string } }
@@ -201,6 +174,33 @@ if (built && !skipGame) {
       await kp.screenshot({ path: `${out}/nyx-courser-wall.png` })
       ok(s0.z - minZ >= 8, `the courser drove at the wall (z ${(s0.z - s.z).toFixed(1)} -> min ${(minZ - s.z).toFixed(1)} local)`)
       ok(!crossed && minZ > WZ - 0.5, `the courser STOPS at the zone wall (line z 8 local; min ${(minZ - s.z).toFixed(2)})`)
+      // on foot: E steps out; pos = feet
+      await kp.keyboard.press('KeyE'); await sleep(1500)
+      const pos = async () => { const f = await Dv('foot') as { px: number; pz: number }; return { x: f.px, z: f.pz } }
+      const at = async (x: number, z: number, yaw: number) => { await kp.keyboard.press('ShiftLeft'); await sleep(300); await Dv('footTp', x, z, yaw, -0.1); await sleep(2500) }
+      const walk = async (axis: 'x' | 'z', dir: 1 | -1, stopPast: number) => {
+        const v0 = (await pos())[axis]
+        await kp.keyboard.down('KeyW')
+        for (let t = 0, last = v0, still = 0; t < 120; t++) {
+          await sleep(500); const v = (await pos())[axis]
+          if ((v - stopPast) * dir > 0) break
+          still = Math.abs(v - last) < 0.02 ? still + 1 : 0; last = v
+          if (still >= 8 && Math.abs(v - v0) >= 1) break
+        }
+        await kp.keyboard.up('KeyW'); await sleep(500)
+        return { v0, v1: (await pos())[axis] }
+      }
+      // the SOUTH pair (line z 4; the courser is parked north of the north pair), from 3 m south, facing +z (yaw pi)
+      await at(s.x + 5, s.z + 1, Math.PI)
+      ok((await Dv('foot') as { mode: string }).mode === 'foot', 'a fresh keeper (1280x800, no owner key) is on foot on the continent')
+      const w1 = await walk('z', 1, s.z + 5.5)
+      await kp.screenshot({ path: `${out}/nyx-walk-wall.png` })
+      ok(w1.v1 - w1.v0 >= 1 && w1.v1 < s.z + 4, `on foot: the walk moved (${(w1.v0 - s.z).toFixed(2)} -> ${(w1.v1 - s.z).toFixed(2)} local) and STOPPED at the wall (line z 4)`)
+      // the open west end, between the walls (local z 6), facing +x (yaw -pi/2): in under the roof
+      await at(s.x + 1, s.z + 6, -Math.PI / 2)
+      const w2 = await walk('x', 1, s.x + 5.5)
+      await kp.screenshot({ path: `${out}/nyx-under-roof.png` })
+      ok(w2.v1 - s.x >= 5, `on foot: the walk in at the open end passes UNDER the roof (x ${(w2.v0 - s.x).toFixed(2)} -> ${(w2.v1 - s.x).toFixed(2)} local; roof from 3)`)
       await ctx.close()
     } catch (e) { ok(false, `nyx threw: ${String(e).slice(0, 300)}`) }
     finally {
