@@ -921,6 +921,26 @@ export const LUMEBEAR_AWAKENED: Readonly<Record<string, SpiritLook>> = {
   lumebis: lumebearAw('lumebis', '#ffd460'),
   lumun: lumebearAw('lumun', '#ffe08a'),
 }
+// M244 sheet 31 (sprites 11-30): TIDEBEAR's four (Water), the second Dewbear-line sheet (docs/looks/m244-tidebear-2026-11-30): the slug
+// cocoon's BREAK-OUT, an ice bear per locked art (athernyx #093-096) in the same number space and on the same 24-bone quadruped plan as
+// Lumebear's four (sculpt_tidebaw.py imports sculpt_lumaw.py; rig_tidebaw.py = rig_lumaw.py): Tidebrok the frost bruiser (crystal
+// pauldrons, ice shards up her back + crown, leg cuffs), HIBERNYX the pure ice-titan (canon: colossal; the biggest dial, faceted, a belly
+// swirl), Tidebvex the sprinter (head low, eyes shut in a grin, a frost mane swept back), Tidebmyr calm on four legs under a tall ice crest.
+// 'aura' = her motif as ENERGY: cold light where the ice breaks out / the swirl + snowflakes / the mane spikes + streaks / the crest + motes.
+// Body tris <= 12.7k each (the 19k awakened budget). glbLen = metrics glb_long.
+export const TIDEBEAR_AW_DIAL: Readonly<Record<string, number>> = { tidebrok: 3.6, hibernyx: 4.0, tidebvex: 3.3, tidebmyr: 3.4 }
+export const TIDEBEAR_AW_LEN: Readonly<Record<string, number>> = { tidebrok: 1.1037, hibernyx: 0.9752, tidebvex: 1.27, tidebmyr: 1.1224 }
+const tidebearAw = (name: string, aura: string): SpiritLook => {
+  const b = SECOND_FORMS['water-bear']!.water!, base = SPIRIT_RIGS['water-bear']!, h = base.h * TIDEBEAR_AW_DIAL[name]
+  return { ...b, name, url: `/open/spirits/${name}-rigged.glb`, h, trot: grownTrot(base.trot, base.h, h), rig: { ...b.rig!, glbLen: TIDEBEAR_AW_LEN[name] },
+    glow: { part: 'aura', emissive: aura, lo: 0.45, hi: 0.9, hz: 0.4, energy: true } }
+}
+export const TIDEBEAR_AWAKENED: Readonly<Record<string, SpiritLook>> = {
+  tidebrok: tidebearAw('tidebrok', '#8ee8ff'),
+  hibernyx: tidebearAw('hibernyx', '#c8f6ff'),
+  tidebvex: tidebearAw('tidebvex', '#9aeeff'),
+  tidebmyr: tidebearAw('tidebmyr', '#b0f2ff'),
+}
 // M244 sheet 29 (assets 11-29): LEPNIX's four (Water), owner preview, the first Lepara-line sheet (docs/looks/m244-lepnix-2026-11-28): a
 // RE-SHAPE (canon names no break-out for Lepnix): the live Lepnix's unicorn foal re-shaped by name to each locked art (sculpt_lepnixaw.py),
 // on her own four-legged rig + clips (m202 rig_lep.py FOAL + trot_lepnix.py via rig_lepnixaw.py, 20 bones). Lepnithar the heavy one (thick
@@ -1087,6 +1107,7 @@ export const AWAKENED_FORMS: Readonly<Record<string, SpiritLook>> = {
   ...NOCTORE_AWAKENED,   // M244 sheet 25: Noctore's four (above)
   ...NOCTIX_AWAKENED,   // M244 sheet 26: Noctix's four (above)
   ...LUMEBEAR_AWAKENED,   // M244 sheet 27: Lumebear's four (above)
+  ...TIDEBEAR_AWAKENED,   // M244 sheet 31: Tidebear's four (above)
   ...LEPNIX_AWAKENED,   // M244 sheet 29: Lepnix's four (above)
   ...LEPARC_AWAKENED,   // M244 sheet 30: Leparc's four (above)
   ...TIDE_AWAKENED,   // M244 sheet 11: Tidemere's four (above, on her glide rig)

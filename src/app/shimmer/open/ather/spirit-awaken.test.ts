@@ -88,7 +88,7 @@ ok(keeperAwakenedLook('firefly', { ...pot('mana_seed_firefly', 'storm', []), awa
 ok(keeperAwakenedLook('water-bear', { ...pot('mana_seed_water-bear', 'mana', []), awakened: 'ace' }, false) === AWAKENED_FORMS.lumebis, 'player: Lumebear Ace draws Lumebis (public 11-28)')
 ok(keeperAwakenedLook('hummingbird', { ...pot('mana_seed_hummingbird', 'water', []), awakened: 'ace' }, false) === null, 'player: held Tidari draws nothing (redo)')
 ok(keeperAwakenedLook('hummingbird', { ...pot('mana_seed_hummingbird', 'water', []), awakened: 'ace' }, true) === AWAKENED_FORMS.tidarvex, 'owner: held Tidari still draws Tidarvex (preview)')
-ok(keeperAwakenedLook('water-bear', { ...pot('mana_seed_water-bear', 'water', []), awakened: 'ace' }, false) === null, 'player: unmodelled Tidebear draws nothing')
+ok(keeperAwakenedLook('water-bear', { ...pot('mana_seed_water-bear', 'storm', []), awakened: 'ace' }, false) === null, 'player: unmodelled Voltbear draws nothing')   // was Tidebear: modelled + public since sheet 31
 ok(keeperAwakenedLook('fox', ready, true) === null, 'not awakened -> no awakened look')
 ok(keeperAwakenedLook('firefly', { ...pot('mana_seed_firefly', 'storm', []), awakened: 'ace' }, true) === AWAKENED_FORMS.arcet, 'owner: Luminarc Ace draws Arcet')
 
@@ -119,9 +119,9 @@ ok(autoAwaken(ready, 'fox', STRONG, new Set(['luminore'])) === null, "hook: anot
 // ── M244 PUBLIC (11-28): the 21 finished lines + Alex's 11-28 21:1x pass ('Public now': sheets 25 Noctore, 26 Noctix, 27 Lumebear,
 // 28 Aurlotl, 30 Leparc) = 26. Every public line has all four awakened looks wired AND each glb on disk; Vulnara (held), Tidari
 // (redo, held; Lepnix public 11-29 = 27) and every unmodelled / unpassed line stay closed; a public line's ready spirit awakens by herself (DEFAULT flags).
-const EXPECT_PUBLIC = 'arclotl,aurlotl,aurmere,craglotl,croakara,croakarc,croakore,croakrill,leparc,lepnix,lumebear,luminarc,luminel,luminix,luminore,marlotl,mesamere,mystowl,noctix,noctore,tidemere,tideowl,voltmere,voltowl,vulnarc,vulnix,vulnore'
+const EXPECT_PUBLIC = 'arclotl,aurlotl,aurmere,craglotl,croakara,croakarc,croakore,croakrill,leparc,lepnix,lumebear,luminarc,luminel,luminix,luminore,marlotl,mesamere,mystowl,noctix,noctore,tidebear,tidemere,tideowl,voltmere,voltowl,vulnarc,vulnix,vulnore'
 // the named set grows with every owner-preview sheet (M244 sheets 22+): a named line is public ONLY by being listed in AWAKEN_PUBLIC_LINES
-ok([...AWAKEN_PUBLIC_LINES].sort().join() === EXPECT_PUBLIC && AWAKEN_PUBLIC_LINES.size === 27 && [...AWAKEN_PUBLIC_LINES].every(l => l in AWAKENED_NAMES), `27 public lines (26 + Lepnix 11-29), each a named line, never a held nor an owner-preview sheet (${[...AWAKEN_PUBLIC_LINES].sort()})`)
+ok([...AWAKEN_PUBLIC_LINES].sort().join() === EXPECT_PUBLIC && AWAKEN_PUBLIC_LINES.size === 28 && [...AWAKEN_PUBLIC_LINES].every(l => l in AWAKENED_NAMES), `28 public lines (26 + Lepnix 11-29 + Tidebear 11-30), each a named line, never a held nor an owner-preview sheet (${[...AWAKEN_PUBLIC_LINES].sort()})`)
 ok(AWAKEN_HELD_LINES.has('vulnara') && !AWAKEN_PUBLIC_LINES.has('vulnara'), 'Vulnara held, not public')
 for (const l of ['tidari']) ok(AWAKEN_HELD_LINES.has(l) && !AWAKEN_PUBLIC_LINES.has(l) && l in AWAKENED_NAMES, `${l}: named + modelled but held (Alex: redo), not public`)
 for (const l of ['lumari', 'voltari', 'obsidari', 'noctara', 'noctarc']) ok(!AWAKEN_PUBLIC_LINES.has(l), `${l}: owner-preview sheet, not public`)
@@ -134,12 +134,14 @@ for (const line of AWAKEN_PUBLIC_LINES) {
   }
 }
 ok(lineOf('water-bear', { element: 'mana' }) === 'lumebear' && AWAKEN_PUBLIC_LINES.has('lumebear'), 'Lumebear public (sheet 27, Alex 11-28)')
-ok(lineOf('water-bear', { element: 'water' }) === 'tidebear' && !AWAKEN_PUBLIC_LINES.has('tidebear'), 'Tidebear (unmodelled) not public')
+ok(lineOf('water-bear', { element: 'storm' }) === 'voltbear' && !AWAKEN_PUBLIC_LINES.has('voltbear'), 'Voltbear (unmodelled) not public')
+ok(lineOf('water-bear', { element: 'water' }) === 'tidebear' && AWAKEN_PUBLIC_LINES.has('tidebear'), 'Tidebear public (sheet 31, 11-30)')
 const firefly = (el: El, spec: Partial<Record<El, number>>) => pot('mana_seed_firefly', el, steep(spec))
 ok(autoAwaken(firefly('storm', { storm: 8 }), 'firefly', STRONG)?.awakened === 'ace', 'player hook: Luminarc 8 Storm, keys met -> awakens Ace (default flags)')
 ok(autoAwaken(firefly('storm', { storm: 7 }), 'firefly', STRONG) === null, 'player hook: Luminarc 7 Storm -> nothing (key unmet)')
 ok(autoAwaken(pot('mana_seed_water-bear', 'mana', steep({ mana: 8 })), 'water-bear', STRONG)?.awakened === 'enigma', 'player hook: Lumebear 8 Mana, keys met -> awakens Enigma (Lumun; public 11-28)')
-ok(autoAwaken(pot('mana_seed_water-bear', 'water', steep({ water: 8 })), 'water-bear', STRONG) === null, 'player hook: Tidebear keys met -> nothing (unmodelled)')
+ok(autoAwaken(pot('mana_seed_water-bear', 'storm', steep({ storm: 8 })), 'water-bear', STRONG) === null, 'player hook: Voltbear keys met -> nothing (unmodelled)')
+ok(autoAwaken(pot('mana_seed_water-bear', 'water', steep({ water: 8 })), 'water-bear', STRONG)?.awakened === 'virtuoso', 'player hook: Tidebear pure keys met -> Hibernyx (virtuoso)')
 ok(autoAwaken(pot('mana_seed_hummingbird', 'water', steep({ water: 8 })), 'hummingbird', STRONG) === null, 'player hook: Tidari keys met -> nothing (held: redo)')
 ok(autoAwaken(pot('mana_seed_rabbit', 'water', steep({ water: 8 })), 'rabbit', STRONG)?.awakened === 'virtuoso', 'player hook: Lepnix 8 Water, keys met -> awakens Virtuoso (Maraya; public 11-29)')
 ok(autoAwaken(pot('mana_seed_bat', 'earth', steep({ earth: 8 })), 'bat', STRONG)?.awakened === 'champion', 'player hook: Noctore 8 Earth, keys met -> awakens Champion (Petrakor; public 11-28)')
