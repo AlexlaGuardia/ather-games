@@ -929,7 +929,7 @@ export const LUMEBEAR_AWAKENED: Readonly<Record<string, SpiritLook>> = {
 // 'aura' = her motif as ENERGY: cold light where the ice breaks out / the swirl + snowflakes / the mane spikes + streaks / the crest + motes.
 // Body tris <= 12.7k each (the 19k awakened budget). glbLen = metrics glb_long.
 export const TIDEBEAR_AW_DIAL: Readonly<Record<string, number>> = { tidebrok: 3.6, hibernyx: 4.0, tidebvex: 3.3, tidebmyr: 3.4 }
-export const TIDEBEAR_AW_LEN: Readonly<Record<string, number>> = { tidebrok: 1.1037, hibernyx: 0.9752, tidebvex: 1.27, tidebmyr: 1.1224 }
+export const TIDEBEAR_AW_LEN: Readonly<Record<string, number>> = { tidebrok: 1.1057, hibernyx: 0.9832, tidebvex: 1.375, tidebmyr: 1.1621 }
 const tidebearAw = (name: string, aura: string): SpiritLook => {
   const b = SECOND_FORMS['water-bear']!.water!, base = SPIRIT_RIGS['water-bear']!, h = base.h * TIDEBEAR_AW_DIAL[name]
   return { ...b, name, url: `/open/spirits/${name}-rigged.glb`, h, trot: grownTrot(base.trot, base.h, h), rig: { ...b.rig!, glbLen: TIDEBEAR_AW_LEN[name] },

@@ -24,6 +24,17 @@ three-quarter idle over front idle. Private side-by-side vs the locked art: athe
 3. Hibernyx's facets are colour patches (the mesh is smooth-shaded), not cut planes.
 4. Player-facing text: none added (names = the canon line word for word, read by spirit-tidebearaw.test against the canon file).
 
+## Polish 2026-11-30 (hub look: SHAPES PASS, COLOUR + DETAIL FAIL)
+- COLOUR: the first build read slate-GREY. Cause: three.js and Blender read a glb's COLOR_0 as LINEAR and show it through sRGB, so the
+  hex written as the colour you want to see comes out lighter and greyer (display sat 0.17-0.20). PAL is now written in DISPLAY hex and
+  `disp()` stores the linear byte: deep-teal creases #2ea4bd .. frost-white tops #bdeff5, pale belly #d8f8fb, ice-clear shards #c4f5fd.
+  Display mean body colour now sat 0.29-0.34, hue 190 (art body #9fdfe8 = 0.31); spirit-tidebearaw.test asserts sat >= 0.27 + cyan hue.
+- Hibernyx: real FACETS (`finish_tb`: the body below the head cut into ~60 cells, each pressed onto one plane, flat-shaded, five tones
+  from a shade darker to a lift lighter); the belly is ONE curling flame-shaped swirl (the aura stripes are gone; the snowflakes stay).
+- Tidebvex: a fan of 30 ice shards in 10 rows from behind the ears down the back, the rear rows swept flat. Tidebmyr: a 15-shard spire crest.
+- Tidebrok: layered chevron plates on the chest (soft ridge per plate, every plate edged teal), a 5-shard shoulder cluster and a
+  3-shard forearm cluster; the chest cracks are gone.
+
 ## Rebuild
 ```
 cd tools; uv run --no-project --with numpy,scipy,trimesh,fast_simplification,networkx python sculpt_tidebaw.py <form> ../build/<form>.glb

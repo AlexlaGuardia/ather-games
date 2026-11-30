@@ -1,6 +1,6 @@
 {
  "bones": 24,
- "glb_bytes": 402348,
+ "glb_bytes": 437880,
  "weights_bad": 0,
  "solved": {
   "sit_y": 0.2,
@@ -11,7 +11,7 @@
   "dur_s": 0.323,
   "lowest_m": -0.0004,
   "rest_lowest_m": 0.0,
-  "edge_stretch_p99": 1.94,
+  "edge_stretch_p99": 1.88,
   "edge_stretch_max": 5.92,
   "leg_reach_ratio_max": 1.01,
   "stride_m": 0.135,
@@ -26,14 +26,14 @@
   },
   "planted_foot_drift_max_m": 0.0025,
   "length_m": 0.853,
-  "height_m": 0.947,
+  "height_m": 0.952,
   "lowest_bone": "fr_paw"
  },
  "run": {
   "dur_s": 0.208,
   "lowest_m": -0.0012,
   "rest_lowest_m": 0.0,
-  "edge_stretch_p99": 2.22,
+  "edge_stretch_p99": 2.15,
   "edge_stretch_max": 7.13,
   "leg_reach_ratio_max": 1.03,
   "stride_m": 0.239,
@@ -47,50 +47,50 @@
   },
   "planted_foot_drift_max_m": 0.002,
   "length_m": 0.853,
-  "height_m": 0.943,
+  "height_m": 0.947,
   "lowest_bone": "fr_paw"
  },
  "idle": {
   "dur_s": 4.8,
   "lowest_m": -0.0,
   "rest_lowest_m": 0.0,
-  "edge_stretch_p99": 1.52,
-  "edge_stretch_max": 4.29,
+  "edge_stretch_p99": 1.54,
+  "edge_stretch_max": 3.77,
   "length_m": 0.854,
-  "height_m": 0.954,
+  "height_m": 0.959,
   "lowest_bone": "hr_paw"
  },
  "sit": {
   "dur_s": 5.0,
   "lowest_m": -0.0,
   "rest_lowest_m": 0.0,
-  "edge_stretch_p99": 3.37,
+  "edge_stretch_p99": 3.34,
   "edge_stretch_max": 9.89,
   "leg_reach_ratio_max": 1.63,
-  "length_m": 0.818,
-  "height_m": 1.1,
+  "length_m": 0.836,
+  "height_m": 1.112,
   "lowest_bone": "fr_paw"
  },
  "lie": {
   "dur_s": 5.6,
   "lowest_m": -0.0,
   "rest_lowest_m": 0.0,
-  "edge_stretch_p99": 2.37,
-  "edge_stretch_max": 6.82,
+  "edge_stretch_p99": 2.38,
+  "edge_stretch_max": 5.33,
   "leg_reach_ratio_max": 1.16,
   "length_m": 0.852,
-  "height_m": 1.041,
+  "height_m": 1.052,
   "lowest_bone": "fr_paw"
  },
- "glb_long": 1.1224,
- "glb_tall": 1.3628,
+ "glb_long": 1.1621,
+ "glb_tall": 1.3695,
  "span_glb": 0.7619,
- "body_verts": 5072,
- "aura_tris": 704,
+ "body_verts": 5668,
+ "aura_tris": 1040,
  "tidebaw": {
   "form": "tidebmyr",
   "crownz": 0.24
  },
  "all_lowest_with_aura_glb": -0.0017,
- "body_mean_top": 1.3627
+ "body_mean_top": 1.3694
 }

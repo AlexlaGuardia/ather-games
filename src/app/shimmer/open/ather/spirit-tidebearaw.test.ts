@@ -38,6 +38,17 @@ for (const n of looks) {
 const trisOf = (p: string) => { const b = readFileSync(p), n = b.readUInt32LE(12), j = JSON.parse(b.subarray(20, 20 + n).toString()), o: Record<string, number> = {}
   for (const nd of j.nodes) if (nd.mesh !== undefined) o[nd.name] = (o[nd.name] ?? 0) + j.meshes[nd.mesh].primitives.reduce((a: number, pr: any) => a + j.accessors[pr.indices].count / 3, 0); return o }
 for (const n of looks) { const t = trisOf(`public/open/spirits/${n}-rigged.glb`); ok(t.body > 0 && t.body + (t.aura ?? 0) <= 19000, `${n}: body + aura <= 19k tris (${t.body} + ${t.aura ?? 0})`) }
+// NOT GREY (hub look 11-30: the first build read flat slate-grey; the art is pale ICE-CYAN, and living things are never grey). The glb's
+// COLOR_0 is read as LINEAR by three.js and shown through sRGB, so the body's mean colour is taken to display space before judging it:
+// saturation >= 0.27 (the first build sat 0.17-0.20, the art's body #9fdfe8 is 0.31) and the hue cyan (175-200 deg)
+const bodyColour = (p: string) => { const b = readFileSync(p), n = b.readUInt32LE(12), j = JSON.parse(b.subarray(20, 20 + n).toString()), bin = 20 + n + 8
+  const nd = j.nodes.find((x: any) => x.name === 'body' && x.mesh !== undefined), pr = j.meshes[nd.mesh].primitives[0], a = j.accessors[pr.attributes.COLOR_0], bv = j.bufferViews[a.bufferView]
+  const k = a.type === 'VEC4' ? 4 : 3, sz = a.componentType === 5121 ? 1 : a.componentType === 5123 ? 2 : 4, mx = sz === 1 ? 255 : sz === 2 ? 65535 : 1, o = bin + (bv.byteOffset ?? 0) + (a.byteOffset ?? 0), s = [0, 0, 0]
+  for (let i = 0; i < a.count; i++) for (let c = 0; c < 3; c++) { const q = o + (i * k + c) * sz; s[c] += (sz === 1 ? b.readUInt8(q) : sz === 2 ? b.readUInt16LE(q) : b.readFloatLE(q)) / mx }
+  const d = s.map(v => v / a.count).map(v => v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055), hi = Math.max(...d), lo = Math.min(...d), [r, g, bl] = d
+  const h = hi === lo ? 0 : hi === r ? 60 * (((g - bl) / (hi - lo)) % 6) : hi === g ? 60 * ((bl - r) / (hi - lo) + 2) : 60 * ((r - g) / (hi - lo) + 4)
+  return { sat: (hi - lo) / hi, hue: (h + 360) % 360, rgb: d.map(v => Math.round(v * 255)) } }
+for (const n of looks) { const c = bodyColour(`public/open/spirits/${n}-rigged.glb`); ok(c.sat >= 0.27 && c.hue >= 175 && c.hue <= 200, `${n}: body reads ICE-CYAN, not grey (display mean rgb ${c.rgb}, sat ${c.sat.toFixed(3)}, hue ${c.hue.toFixed(0)})`) }
 // BODY, not only pose (canon: each its own break-out): Tidebrok the widest (pauldron shards), Hibernyx the biggest dial (the
 // ice-titan) and the slim tall column of a body, Tidebvex the lowest top + the longest (head down, mane swept back), Tidebmyr the
 // tallest top (her crest); the four silhouettes differ
