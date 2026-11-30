@@ -58,6 +58,9 @@ export function carPush(c: CarBody, boxes: readonly OBox[] = allCarBoxes()): boo
   }
   return hit
 }
+/** M84: an axis-aligned box (terrain-world Box: a published zone part's walker box) as an OBox, so carPush can stop a courser on it */
+export const aabbToOBox = (b: { x0: number; y0: number; z0: number; x1: number; y1: number; z1: number }): OBox =>
+  ({ cx: (b.x0 + b.x1) / 2, cz: (b.z0 + b.z1) / 2, ux: 1, uz: 0, vx: 0, vz: 1, hu: (b.x1 - b.x0) / 2, hv: (b.z1 - b.z0) / 2, y0: b.y0, y1: b.y1 })
 function allCarBoxes(): OBox[] {
   const out: OBox[] = []
   for (const e of extras.values()) if (e.carBoxes) out.push(...e.carBoxes())

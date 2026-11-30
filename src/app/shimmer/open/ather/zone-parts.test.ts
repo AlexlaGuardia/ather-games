@@ -3,6 +3,8 @@ import { publishedZones, zoneParts, zonePartBoxes, withZoneParts } from './zone-
 import { FURNITURE } from './furniture'
 import type { Shape } from '../terrain-world'
 import { parseGladeLayer, gladeLayerEmpty } from './glade-layer'
+import { createCourser, tickCourser } from '../courser'
+import { carPush, aabbToOBox } from '../foot-extras'
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-6
@@ -61,6 +63,19 @@ ok(s.ground === shape.ground, 'ground untouched')
 const gl = parseGladeLayer(layer)
 ok(gl.zones?.length === 1 && gl.zones[0].build?.length === 4, 'the Glade layer parse keeps the published zone builds')
 ok(!gladeLayerEmpty(gl) && parseGladeLayer({ v: 1, tiles: {}, water: {}, falls: {} }).zones === undefined, 'a layer with only a build is not empty; none = no zones key')
+
+// M84: the COURSER stops at a published zone part too (continent/page.tsx Driver: carPush over aabbToOBox(zonePartBoxes)), the walker's boxes
+{
+  const cz = publishedZones({ zones: [{ id: 'zc', x0: 0, z0: 0, x1: 8, z1: 6, h: 0, tag: null, prev: {}, build: [{ id: 'w', item: wallItem, x: 4, z: 3, q: 0 }] }] })
+  const cb = zonePartBoxes(zoneParts(cz, () => 0)).map(aabbToOBox), flat = () => 0
+  const drive = (boxes: typeof cb) => {
+    const c = createCourser(4, 15, 0, flat); let minZ = c.z
+    for (let i = 0; i < 360; i++) { tickCourser(c, { throttle: 1, steer: 0, handbrake: false, dt: 1 / 60, surface: 1 }, flat); carPush(c, boxes); minZ = Math.min(minZ, c.z) }
+    return minZ
+  }
+  ok(cb.length > 0 && drive([]) < 0, `control: with no boxes the courser drives straight through the wall line (minZ ${drive([]).toFixed(1)})`)
+  ok(drive(cb) > 3, `the courser driven at the zone wall stops before its line z 3 (minZ ${drive(cb).toFixed(2)})`)
+}
 
 console.log(fails ? `\n${fails} FAIL` : '\nall pass')
 process.exit(fails ? 1 : 0)

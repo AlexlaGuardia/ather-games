@@ -45,7 +45,7 @@ import { MarketView, DeedCard } from '../business/market-view'
 import { ShipyardPlots, parkedCourserSpot, type DeedYardState, type CarLink } from './shipyard-plot'
 import { inShipyardPlot } from '../business/shipyards'
 import { useIsOwner } from '@/app/_components/useIsOwner'
-import { extraGround, extraCarGround, carPush } from '../foot-extras'
+import { extraGround, extraCarGround, carPush, aabbToOBox } from '../foot-extras'
 import { useTycoon } from '../business/use-tycoon'
 import { ShopPanel } from '../business/shop-panel'
 import { DestinationMapPanel } from './destination-map-panel'
@@ -802,6 +802,7 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
   // ── ON FOOT (Alex 11-14): F steps out of the courser and back in, the camera GLIDING between the chase pose and the
   // eye in SEAT_GLIDE seconds (never a cut), the courser parked on its handbrake where you left it ──
   const fw = useMemo(() => footWorld(R, cave, zoneBoxes), [R, cave, zoneBoxes])   // M84 s3b: + the published zone builds
+  const zoneCarBoxes = useMemo(() => (zoneBoxes ?? []).map(aabbToOBox), [zoneBoxes])   // M84: the courser stops at the same zone parts the walker does
   const mode = useRef<'drive' | 'foot'>('drive')
   const loco = useRef<LocoState | null>(null)
   const view = useRef({ yaw: 0, pitch: -0.08 })
@@ -953,6 +954,7 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
       tickCourser(c, { throttle, steer, handbrake, dt: STEP, surface }, (x, z) => cg(x, z, cc.y), tuneRef.current)
       tunnelWall(R, c) || bridgeRail(R, c) || roadRail(R, c)
       carPush(c)   // M49 s5: a shipyard's fence, retaining walls and garage walls
+      if (zoneCarBoxes.length) carPush(c, zoneCarBoxes)   // M84: + the published zone builds (carPush's height rule: a floor slab under the wheels does not stop it)
       const lx = R.meta.sizeX / 2 - 3, lz = R.meta.sizeZ / 2 - 3
       if (Math.abs(c.x) > lx) { c.x = Math.sign(c.x) * lx; c.vx *= -0.3 }
       if (Math.abs(c.z) > lz) { c.z = Math.sign(c.z) * lz; c.vz *= -0.3 }
