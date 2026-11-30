@@ -15,7 +15,9 @@ export default function SwBoot() {
     }
     const onCtl = () => warm()
     sw.addEventListener('controllerchange', onCtl)
-    sw.register('/sw.js', { scope: '/' }).then(() => { if (sw.controller) setTimeout(warm, 30000) }).catch(() => {})
+    // register() alone does not re-check an existing worker, and the worker's own update() on a build mismatch was seen
+    // NOT to take on prod (11-30 --swap run: old cache kept). So every page load asks for the update itself.
+    sw.register('/sw.js', { scope: '/' }).then(reg => { reg.update().catch(() => {}); if (sw.controller) setTimeout(warm, 30000) }).catch(() => {})
     return () => sw.removeEventListener('controllerchange', onCtl)
   }, [])
   return null
