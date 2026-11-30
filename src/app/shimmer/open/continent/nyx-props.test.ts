@@ -8,6 +8,9 @@ import { cleanProp, cleanProps, propsCanon, type Prop } from '../../world/builde
 import { cleanLayer } from '../../world/builder'
 import { placeableOn, paletteOf, sceneryPlaced, sceneryBoxes, SCENERY_MAPS, isSolid } from '../ather/scenery'
 import { nyxLayerProps, nyxTestPropsAt, NYX_TEST_KINDS } from './nyx-layer'
+import { gunzipSync } from 'node:zlib'
+import { makeRegion, type RegionMeta } from '../region'
+import { footWorld, tickFoot, stepOut } from '../on-foot'
 
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
@@ -44,6 +47,24 @@ ok(nyxLayerProps(null).length === 0 && nyxLayerProps({ v: 1 }).length === 0, 'no
   ok(placed.length === 3 && Math.abs(placed[0].y - 5) < 1e-9 && Math.abs(placed[1].y - 5.3) < 1e-9, `pieces stand on the region's ground; off the land not drawn (${placed.map(p => `${p.id}@${p.y.toFixed(2)}`).join(' ')})`)
   const boxes = sceneryBoxes(placed)
   ok(boxes.length === 1 && boxes[0].x0 < 0 && boxes[0].x1 > 0 && boxes[0].y1 > 5 + 1, `only the solid rock blocks (grass never, the owner's toggle off wins): ${boxes.length} box`) }
+
+// ── the walker, on the REAL continent (on-foot.ts footWorld + tickFoot, as the page's Driver): the solid pieces hold it ──
+{ const meta = JSON.parse(readFileSync('public/open/continent.json', 'utf8')) as RegionMeta
+  const raw = gunzipSync(readFileSync('public/open/continent.bin.gz'))
+  const R = makeRegion(meta, new Int16Array(raw.buffer, raw.byteOffset, raw.byteLength / 2))
+  const sx = 455, sz = -293   // open, dry, gentle ground east of Rune Hold (m330-nyx-props-check's spot)
+  const placed = sceneryPlaced(nyxTestPropsAt(sx, sz), (x, z) => R.groundAt(x, z)), boxes = sceneryBoxes(placed)
+  const rock = boxes[0], chest = boxes[1]
+  const walk = (bx: typeof boxes, zOff: number) => {
+    const fw = footWorld(R, null, bx), x = sx - 12, z = sz + zOff, s = stepOut({ x, y: R.groundAt(x, z) + 0.05, z }, { vx: 0, vz: 0 })
+    let topY = -Infinity
+    for (let i = 0; i < 400; i++) { tickFoot(fw, R, s, { mvX: 1, mvZ: 0, fwdX: 1, fwdZ: 0, rightX: 0, rightZ: -1, jumpKey: false, crouchKey: false, dt: 1 / 60 } as never); if (s.px > rock.x0 && s.px < rock.x1) topY = Math.max(topY, s.py) }
+    return { x: s.px, topY } }
+  const free = walk([], -3), held = walk(boxes, -3), beside = walk(boxes, -11)
+  ok(free.x > chest.x1 + 5 && free.topY < rock.y1 - 0.5, `no pieces: the walk goes straight on, on the ground (x ${free.x.toFixed(1)}, ${free.topY.toFixed(2)} at the rock)`)
+  ok(held.topY > rock.y1 - 0.05, `the rock is solid: the walker climbs onto its top, never through it (${held.topY.toFixed(2)} vs top ${rock.y1.toFixed(2)})`)
+  ok(held.x < chest.x0 && held.x > chest.x0 - 0.6, `the chest stops it at its face (x ${held.x.toFixed(2)}, face ${chest.x0.toFixed(2)})`)
+  ok(beside.x > chest.x1 + 5, `8 m north of the row nothing stops it (x ${beside.x.toFixed(1)})`) }
 
 // ── the dev-server test hook (a local check stands these; never in a production build) ──
 { const t = nyxTestPropsAt(100, -50)

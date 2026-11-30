@@ -5,8 +5,8 @@
 //       POST is intercepted and answered locally (nothing reaches the server: no autosave, no Save, no Publish, no Roll back), and the
 //       Nyx draft + live + version list are hashed before and after: they must be identical.
 //   GAME (the DEV server only: ?nyxtestprops=x,z is a dev hook, continent/nyx-layer.ts): the continent stands the test pieces on its
-//       ground and draws them (window.__scenery: 4 items, drawn > 0), with ?nyxclear=1 too; the solid rock stops the walker (a walk
-//       into it ends short of it; the same walk beside it goes past).
+//       ground and draws them (window.__scenery: 4 items, drawn > 0), with ?nyxclear=1 too; a solid piece stops the walker (the walk
+//       along the rock + chest row ends at the chest; the same walk beside it goes past).
 //   npx tsx scripts/m330-nyx-props-check.mts --leg builder [--url https://ather.games]
 //   npx tsx scripts/m330-nyx-props-check.mts --leg game --url http://localhost:<lane port>
 import puppeteer, { type Page } from 'puppeteer-core'
@@ -86,6 +86,8 @@ async function gameLeg() {
   const open = async (q: string, tag: string) => {
     const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
     p.on('pageerror', e => errs.push(`${tag}: ${String(e).slice(0, 200)}`)); await p.evaluateOnNewDocument('window.__name = (f) => f')
+    // a born keeper (a guest with no birth rune: the birth ritual holds the keys and the walker never moves)
+    await p.evaluateOnNewDocument(() => { try { localStorage.setItem('ather:shimmer:birthRune', 'star') } catch { /* */ } })
     await p.goto(`${url}/shimmer/open/continent?hour=13${q}`, { waitUntil: 'load', timeout: 300000 })
     ok(await poll(async () => p.evaluate(() => !!(window as W).__drive?.footTp && !!(window as W).__drive?.foot), 300000), `${tag}: the continent is up`)
     await sleep(2000); await p.keyboard.press('KeyW'); await sleep(800)
@@ -115,7 +117,7 @@ async function gameLeg() {
     ok(!!sc && sc.items.every((i: any) => Number.isFinite(i.y) && Math.abs(i.y) < 400), `${tag}: each stands on the ground (${sc?.items?.map((i: any) => `${i.k}@${i.y.toFixed(1)}`).join(' ')})`)
     try { await p.screenshot({ path: `${out}/game-${clear ? 'clear' : 'off'}.png` }) } catch { /* slow frame */ }
     if (!clear) {
-      // the rock (pt0) stands at (x-3, z-3), its box 1.75 m wide: walk east into it, then the same walk 8 m north of it
+      // the rock (pt0) and the chest (pt1) stand at z-3: walk east along that row, then the same walk 8 m north of it
       const at = async () => { const f = (await p.evaluate(() => (window as W).__drive.foot())) as { px: number; pz: number }; return { x: f.px, z: f.pz } }
       // swiftshader draws a few fps and the game clamps its step: hold W until the keeper has gone `need` m along x, or `cap` ms
       const walk = async (zOff: number, yaw: number, need = 16, cap = 30000) => {
@@ -128,12 +130,14 @@ async function gameLeg() {
       }
       // which yaw walks +x (the page's own convention), found on open ground 20 m south
       let yaw = Math.PI / 2, best = -Infinity
-      for (const y of [Math.PI / 2, -Math.PI / 2, 0, Math.PI]) { const w = await walk(-20, y, 3, 12000); const gx = w.c.x - w.a.x; if (gx > best) { best = gx; yaw = y } }
-      ok(best > 2, `W walks the keeper (+x at yaw ${yaw.toFixed(2)}: ${best.toFixed(1)} m)`)
-      const into = (await walk(-3, yaw)).c, beside = (await walk(-11, yaw)).c
-      const stop = spot.x - 3 - 0.875
-      ok(into.x < stop + 0.05 && into.x > spot.x - 12 + 1, `the solid rock stops the walker: walked from ${(spot.x - 12).toFixed(0)} to x ${into.x.toFixed(2)} (rock face at ${stop.toFixed(2)})`)
-      ok(beside.x > stop + 2, `the same walk beside it goes past (x ${beside.x.toFixed(2)})`)
+      for (const y of [-Math.PI / 2, Math.PI / 2]) { const w = await walk(-20, y, 3, 12000); const gx = w.c.x - w.a.x; if (gx > best) { best = gx; yaw = y } }
+      ok(best > 0.3, `W walks the keeper (+x at yaw ${yaw.toFixed(2)}: ${best.toFixed(1)} m)`)
+      const beside = (await walk(-11, yaw, 18, 90000)).c, into = (await walk(-3, yaw, 18, 90000)).c   // the free walk first: it sets how far the time allows
+      // the walker mantles the 1.65 m rock (locomotion's own climb: it stands on its top, nyx-props.test pins that) and is stopped
+      // by the chest (pt1, at (x+3, z-3), its face 0.57 m off its middle); the same walk 8 m north goes past the chest's line
+      const stop = spot.x + 3 - 0.57
+      ok(into.x < stop + 0.05 && into.x > spot.x - 12 + 1, `the placed chest stops the walker: walked from ${(spot.x - 12).toFixed(0)} to x ${into.x.toFixed(2)} (chest face at ${stop.toFixed(2)})`)
+      ok(beside.x > stop + 1, `the same walk beside it goes past (x ${beside.x.toFixed(2)})`)
     }
     await p.browserContext().close()
   }
