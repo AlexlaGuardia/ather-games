@@ -1,0 +1,169 @@
+// -- THE NYX COURSER, MEASURED (play lane, play-nyx-drive, 11-30: Alex "we can improve the driving on nyx side") --
+// A FRESH keeper (no owner key) at 1280x800 on the continent drives scripted runs on flat land and on a bridge, and the
+// numbers a player feels come back: 0-60, brake 60-0, turn radius at crawl and at 15 m/s, the drawn car's smoothness,
+// what a parapet does to a glancing car, the camera's trail. Read-only: it writes nothing (no publish, no save).
+// ★ A VIRTUAL FRAME CLOCK: after load, performance.now + requestAnimationFrame are wrapped so every frame advances the
+// game by EXACTLY the frame time we pick (1/60, 1/20, 1/144, an uneven 25 fps), however slow swiftshader really draws.
+// That is what makes "does it handle the same at 20 and 60 fps" a measurement and not a guess.
+//   npx tsx scripts/drive-check.mts [--url https://ather.games] [--out dir]     (EliteDesk: tools/edesk-check.sh scripts/drive-check.mts)
+// Asserts: 0-60 in 4.8..6.5 s · 60-0 brake <= 36 m · radius at 5 m/s <= 8 m, at 15 m/s <= 22 m · 20 vs 60 fps: 0-60 within
+// 0.05 s and the 6 s distance within 1 % · the DRAWN car moves evenly at 144 Hz and an uneven 25 fps (per-frame speed
+// spread < 10 %) · a 25 deg glance into a bridge parapet at 20 m/s still has >= 10 m/s 1 s after contact · 0 page errors.
+import puppeteer from 'puppeteer-core'
+import { readFileSync, mkdirSync, writeFileSync } from 'node:fs'
+const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
+const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/drive-check'), q = flag('--q', '')
+mkdirSync(out, { recursive: true })
+let fails = 0
+const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
+const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio'] })
+const errs: string[] = []
+const nums: Record<string, number | string> = {}
+try {
+  const ctx = await br.createBrowserContext(), kp = await ctx.newPage(); await kp.setViewport({ width: 1280, height: 800 })
+  kp.on('pageerror', e => errs.push(String(e).slice(0, 200)))
+  await kp.evaluateOnNewDocument('window.__name = (f) => f')
+  await kp.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
+  await kp.goto(`${url}/shimmer/open/continent?hour=13${q ? '&' + q : ''}`, { waitUntil: 'load', timeout: 240000 })
+  await kp.waitForFunction(() => !!(window as any).__drive?.ground, { timeout: 240000 }); await sleep(3000)
+  const hasShown = await kp.evaluate(() => typeof (window as any).__drive.shown === 'function')
+  nums.build = hasShown ? 'drive-feel (shown() = the drawn car)' : 'pre-fix (the drawn car IS the physics state)'
+  console.log(`  build: ${nums.build}`)
+  // the virtual frame clock + the in-page runner (one rAF chain samples every frame, so no round-trip timing noise)
+  await kp.evaluate(() => {
+    const W = window as any, realRaf = window.requestAnimationFrame.bind(window), realCancel = window.cancelAnimationFrame.bind(window)
+    const vt = { now: performance.now(), ms: 1000 / 60, pat: null as number[] | null, i: 0 }
+    let queue: { id: number; f: FrameRequestCallback }[] = [], pending = 0, ids = 1
+    Object.defineProperty(performance, 'now', { value: () => vt.now, configurable: true })
+    window.requestAnimationFrame = (f: FrameRequestCallback) => {
+      const id = ids++; queue.push({ id, f })
+      if (!pending) pending = realRaf(() => {
+        pending = 0; vt.now += vt.pat ? vt.pat[vt.i++ % vt.pat.length] : vt.ms
+        const run = queue; queue = []
+        for (const r of run) { try { r.f(vt.now) } catch (e) { setTimeout(() => { throw e }) } }
+      })
+      return id
+    }
+    window.cancelAnimationFrame = (id: number) => { queue = queue.filter(r => r.id !== id); if (!queue.length && pending) { realCancel(pending); pending = 0 } }
+    W.__vt = vt
+    // run a plan: { secs, ctl(state) -> input }, sampling the car each frame AFTER the game's own frame (queued later)
+    W.__dc = (secs: number, ctl: string) => new Promise(res => {
+      const D = W.__drive, f = new Function('s', 'return ' + ctl) as (s: any) => any
+      const t0 = vt.now, samples: any[] = []
+      const tick = () => {
+        const s = D.state(), sh = D.shown ? D.shown() : { x: s.x, y: s.y, z: s.z, yaw: s.yaw }, ca = D.camAt ? D.camAt() : null
+        samples.push({ t: (vt.now - t0) / 1000, x: s.x, z: s.z, y: s.y, yaw: s.yaw, fwd: s.fwd, vx: s.vx, vz: s.vz, sx: sh.x, sz: sh.z, ca })
+        D.input(f(s))
+        if ((vt.now - t0) / 1000 < secs) requestAnimationFrame(tick); else { D.input(null); res(samples) }
+      }
+      requestAnimationFrame(tick)
+    })
+  })
+  type S = { t: number; x: number; z: number; y: number; yaw: number; fwd: number; vx: number; vz: number; sx: number; sz: number; ca: { x: number; y: number; z: number } | null }
+  const run = async (secs: number, ctl: string, frameMs: number | number[] = 1000 / 60) => {
+    await kp.evaluate((m: number | number[]) => { const v = (window as any).__vt; if (Array.isArray(m)) { v.pat = m; v.i = 0 } else { v.pat = null; v.ms = m } }, frameMs)
+    return kp.evaluate((s: number, c: string) => (window as any).__dc(s, c), secs, ctl) as Promise<S[]>
+  }
+  const tp = async (x: number, z: number, yaw: number, speed: number) => { await kp.evaluate((a: number[]) => (window as any).__drive.tp(...a), [x, z, yaw, speed]); await run(0.2, `({ throttle: ${speed > 0 ? 0.25 : 0}, steer: 0, handbrake: false })`) }
+
+  // ── flat dry land: a 60 x 220 m patch (the zone-courser-check search, wider) ──
+  const meta = JSON.parse(readFileSync('public/open/continent.json', 'utf8')) as { places: { id: string; x: number; z: number }[]; network: { bridges: { pts: number[][]; width: number }[] } }
+  const p0 = meta.places[0]
+  const flat = await kp.evaluate((px: number, pz: number) => {
+    const G = (window as any).__drive.ground
+    for (let r = 250; r <= 1600; r += 50) for (let a = 0; a < 24; a++) {
+      const x = Math.round(px + r * Math.cos(a * Math.PI / 12)), z = Math.round(pz + r * Math.sin(a * Math.PI / 12))
+      const hs: number[] = []; for (let dx = -30; dx <= 30; dx += 10) for (let dz = -210; dz <= 10; dz += 10) hs.push(G(x + dx, z + dz))
+      if (hs.every(h => Number.isFinite(h) && h > 1.5) && Math.max(...hs) - Math.min(...hs) < 2.5) return { x, z, span: Math.max(...hs) - Math.min(...hs) }
+    }
+    return null
+  }, p0.x, p0.z) as { x: number; z: number; span: number } | null
+  ok(!!flat, `flat dry land near ${p0.id}: (${flat?.x}, ${flat?.z}), ${flat?.span.toFixed(2)} m of rise over 60 x 220 m`)
+  if (!flat) throw new Error('no flat land')
+
+  // ── A/B: 0-60 at 60 fps and 20 fps (heading -z, down the patch) ──
+  const accel = async (ms: number) => {
+    await tp(flat.x, flat.z, 0, 0)
+    const s = await run(6.2, '({ throttle: 1, steer: 0, handbrake: false })', ms)
+    const i60 = s.findIndex(q => q.fwd >= 26.82)
+    const at6 = s.find(q => q.t >= 6) ?? s[s.length - 1]
+    return { t60: i60 >= 0 ? s[i60].t : NaN, d6: Math.hypot(at6.x - s[0].x, at6.z - s[0].z), v6: at6.fwd, frames: s.length }
+  }
+  const a60 = await accel(1000 / 60), a20 = await accel(1000 / 20)
+  Object.assign(nums, { t60_60fps: +a60.t60.toFixed(2), t60_20fps: +a20.t60.toFixed(2), d6_60fps: +a60.d6.toFixed(1), d6_20fps: +a20.d6.toFixed(1) })
+  ok(a60.t60 >= 4.8 && a60.t60 <= 6.5, `0-60 mph: ${a60.t60.toFixed(2)} s at 60 fps (spec 5.5; want 4.8..6.5), ${a60.frames} frames`)
+  ok(Math.abs(a60.t60 - a20.t60) <= 0.05, `frame rate: 0-60 at 20 fps ${a20.t60.toFixed(2)} s vs 60 fps ${a60.t60.toFixed(2)} s (want within 0.05)`)
+  ok(Math.abs(a60.d6 - a20.d6) / a60.d6 <= 0.01, `frame rate: 6 s of throttle covers ${a20.d6.toFixed(1)} m at 20 fps vs ${a60.d6.toFixed(1)} m at 60 (want within 1 %)`)
+
+  // ── brake 60-0 ──
+  await tp(flat.x, flat.z, 0, 26.82)
+  const bs = await run(4, '({ throttle: s.fwd > 0.05 ? -1 : 0, steer: 0, handbrake: false })')
+  const stopI = bs.findIndex(q => q.fwd <= 0.05)
+  const v0 = bs[0].fwd, bd = stopI >= 0 ? Math.hypot(bs[stopI].x - bs[0].x, bs[stopI].z - bs[0].z) : NaN
+  nums.brake_m = +bd.toFixed(1); nums.brake_s = stopI >= 0 ? +bs[stopI].t.toFixed(2) : 'never'
+  ok(bd <= 36, `brake from ${(v0 / 0.44704).toFixed(0)} mph: ${bd.toFixed(1)} m in ${nums.brake_s} s (spec 100 ft = 30.5 m; want <= 36)`)
+
+  // ── turn radius: full lock, speed held ──
+  const radius = async (v: number) => {
+    await tp(flat.x - 20, flat.z - 100, 0, v)
+    const s = await run(7, `({ throttle: s.fwd < ${v} ? 1 : 0, steer: 1, handbrake: false })`)
+    const tail = s.filter(q => q.t > 2.5)
+    const cx = (Math.max(...tail.map(q => q.x)) + Math.min(...tail.map(q => q.x))) / 2, cz = (Math.max(...tail.map(q => q.z)) + Math.min(...tail.map(q => q.z))) / 2
+    return tail.reduce((a, q) => a + Math.hypot(q.x - cx, q.z - cz), 0) / tail.length
+  }
+  const r5 = await radius(5), r15 = await radius(15)
+  nums.radius5 = +r5.toFixed(1); nums.radius15 = +r15.toFixed(1)
+  ok(r5 <= 8, `full lock at 5 m/s: radius ${r5.toFixed(1)} m (want <= 8)`)
+  ok(r15 <= 22, `full lock at 15 m/s: radius ${r15.toFixed(1)} m (want <= 22)`)
+
+  // ── the DRAWN car's smoothness: steady 20 m/s, per-frame drawn speed spread ──
+  const smooth = async (frames: number | number[], label: string) => {
+    await tp(flat.x + 20, flat.z, 0, 20)
+    const s = await run(1.5, '({ throttle: s.fwd < 20 ? 0.6 : 0.35, steer: 0, handbrake: false })', frames)
+    const sp: number[] = []
+    for (let i = 2; i < s.length; i++) { const dt = s[i].t - s[i - 1].t; if (dt > 0) sp.push(Math.hypot(s[i].sx - s[i - 1].sx, s[i].sz - s[i - 1].sz) / dt) }
+    const m = sp.reduce((a, b) => a + b, 0) / sp.length, sd = Math.sqrt(sp.reduce((a, b) => a + (b - m) ** 2, 0) / sp.length)
+    console.log(`  ${label}: drawn speed ${m.toFixed(1)} m/s +- ${sd.toFixed(2)} over ${sp.length} frames`)
+    return sd / m
+  }
+  const cv144 = await smooth(1000 / 144, '144 Hz'), cv25 = await smooth([33, 47, 38, 42, 36, 44], 'uneven 25 fps')
+  nums.jitter144 = +(cv144 * 100).toFixed(1) + '%'; nums.jitter25 = +(cv25 * 100).toFixed(1) + '%'
+  ok(cv144 < 0.1, `smooth at 144 Hz: drawn speed spread ${(cv144 * 100).toFixed(1)} % (want < 10 %)`)
+  ok(cv25 < 0.1, `smooth at an uneven 25 fps: drawn speed spread ${(cv25 * 100).toFixed(1)} % (want < 10 %)`)
+
+  // ── the camera's trail at 25 m/s (how far behind the car it sits) ──
+  {
+    await tp(flat.x + 20, flat.z, 0, 25)
+    const s = await run(2.5, '({ throttle: s.fwd < 25 ? 0.8 : 0.45, steer: 0, handbrake: false })')
+    const last = s[s.length - 1]
+    if (last.ca) { const d = Math.hypot(last.ca.x - last.sx, last.ca.z - last.sz); nums.camTrail25 = +d.toFixed(1); console.log(`  camera trail at 25 m/s: ${d.toFixed(1)} m behind (chaseShape back at that speed ~7.6)`) }
+    else console.log('  camera trail: no camAt() on this build (pre-fix): not measured')
+  }
+
+  // ── a parapet: the 127 m bridge, a 25 deg glance at 20 m/s ──
+  {
+    const b = meta.network.bridges.map(q => ({ ...q, L: q.pts.slice(1).reduce((a, p, i) => a + Math.hypot(p[0] - q.pts[i][0], p[1] - q.pts[i][1]), 0) })).sort((u, v) => v.L - u.L)[0]
+    const k = Math.floor(b.pts.length / 2) - 4, A = b.pts[k], B = b.pts[k + 1], dx = B[0] - A[0], dz = B[1] - A[1], L = Math.hypot(dx, dz)
+    const yawB = Math.atan2(-dx / L, -dz / L), yaw = yawB + 25 * Math.PI / 180, rail = b.width / 2 - 0.9
+    const offOf = (q: { x: number; z: number }) => Math.abs(((q.x - A[0]) * dz - (q.z - A[1]) * dx) / L)
+    await tp(A[0], A[1], yaw, 20)
+    const s = await run(2.2, '({ throttle: 1, steer: 0, handbrake: false })')
+    const hi = s.findIndex(q => offOf(q) >= rail - 0.05)
+    const after = hi >= 0 ? s.find(q => q.t >= s[hi].t + 1) : undefined
+    const v1 = after ? Math.hypot(after.vx, after.vz) : NaN
+    const maxOff = Math.max(...s.map(offOf))
+    nums.parapet_v1 = +v1.toFixed(1)
+    console.log(`  bridge (${b.L.toFixed(0)} m, rail at ${rail.toFixed(1)} m off its line): contact at ${hi >= 0 ? s[hi].t.toFixed(2) : 'never'} s, furthest off ${maxOff.toFixed(2)} m`)
+    ok(hi >= 0 && maxOff < rail + 0.6, `parapet holds the car on the deck (furthest ${maxOff.toFixed(2)} m off, rail ${rail.toFixed(1)})`)
+    ok(v1 >= 10, `parapet glance: ${v1.toFixed(1)} m/s 1 s after contact from 20 m/s (want >= 10: a slide, not a stop)`)
+  }
+  await kp.screenshot({ path: `${out}/drive-end.png` })
+  await ctx.close()
+} catch (e) { ok(false, `run: ${String(e).slice(0, 300)}`) }
+ok(errs.length === 0, `0 page errors (${errs.length}${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''})`)
+console.log('NUMBERS ' + JSON.stringify(nums))
+writeFileSync(`${out}/numbers.json`, JSON.stringify(nums, null, 1))
+await br.close()
+console.log(fails ? `FAIL ${fails}` : 'ALL PASS')
+process.exit(fails ? 1 : 0)
