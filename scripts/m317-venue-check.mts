@@ -35,6 +35,10 @@ try {
   res.three = st?.length === ARTISTS.reduce((n, a) => n + a.members.length, 0) && new Set(st?.map((s: any) => s.act)).size === 3
   res.liveOnStage = set?.live === true && set?.artist === want.id && st!.filter(s => s.onStage).every((s: any) => s.act === want.id) && st!.some((s: any) => s.onStage && s.role === 'front')
   res.lights = await C('lights')
+  // M317 s2: the stage is the PUBLISHED World Builder zone (nyx-edits.json zone m317-venue), found by its id, not a code zone
+  res.zone = await C('zone')
+  const lay = await (await fetch(`${url}/shimmer/open/nyx-edits`, { cache: 'no-store' })).json() as { zones?: { id: string; build?: unknown[] }[] }
+  res.published = res.zone === 'm317-venue' && !!lay.zones?.some(z => z.id === 'm317-venue' && (z.build?.length ?? 0) > 0)
   await sleep(2500)
   res.plates = await p.evaluate(() => [...document.querySelectorAll('[data-concert-plate]')].map(e => e.textContent))
   try { await p.screenshot({ path: `${out}/m317-1-venue.png` }) } catch { /* slow frame */ }
@@ -57,7 +61,7 @@ try {
   const set2 = await C('set')
   res.same = set2?.artist === want.id && set2?.live === true && (await C('standings'))?.find((s: any) => s.onStage)?.act === want.id
   res.met = await p.evaluate((n: string) => Object.keys(localStorage).filter(k => k.includes('open.met.v1')).some(k => (localStorage.getItem(k) ?? '').includes(n)), want.name.toLowerCase())
-  pass = res.near === true && res.three === true && res.liveOnStage === true && res.lights === true && (res.plates as string[]).length === 3 && res.silentLine === true
+  pass = res.near === true && res.published === true && res.three === true && res.liveOnStage === true && res.lights === true && (res.plates as string[]).length === 3 && res.silentLine === true
     && res.reach === true && res.bubble === true && res.near2 === true && res.same === true && res.met === true && errs.length === 0
 } catch (e) { res.error = String(e).slice(0, 300) }
 res.pageErrors = errs
