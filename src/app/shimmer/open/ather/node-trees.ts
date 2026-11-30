@@ -42,10 +42,18 @@ export const parseTreeNear = (search: string): number | undefined => {
   const m = /[?&]treenear=([^&]*)/.exec(search); if (!m) return undefined
   const v = Number(m[1]); return Number.isFinite(v) && m[1] !== '' ? Math.min(NEAR_OVERRIDE_MAX, Math.max(NEAR_OVERRIDE_MIN, v)) : undefined
 }
-export const nearROf = (kind: string): number | undefined => {
-  const base = NODE_NEAR_R[kind]; if (base === undefined) return undefined
-  try { if (typeof window !== 'undefined') return parseTreeNear(window.location.search) ?? base } catch { /* no URL: the table */ }
-  return base
+/** M308 (the Springs view over the 400k tris budget): goldwood draws its 528-tri model out to the fog, ~150 trees = ~79k tris there.
+ *  `?goldnear=<metres>` (clamped like ?treenear) gives goldwood the same NEAR / FAR as shimmeroak + starwillow: the model inside it, the
+ *  old trunk + round crown beyond. OFF by default: it moves the near/far pop onto goldwood, a look call for Alex. */
+export const parseGoldNear = (search: string): number | undefined => {
+  const m = /[?&]goldnear=([^&]*)/.exec(search); if (!m) return undefined
+  const v = Number(m[1]); return Number.isFinite(v) && m[1] !== '' ? Math.min(NEAR_OVERRIDE_MAX, Math.max(NEAR_OVERRIDE_MIN, v)) : undefined
+}
+export const nearROf = (kind: string, search?: string): number | undefined => {
+  let q = search
+  if (q === undefined) try { if (typeof window !== 'undefined') q = window.location.search } catch { /* no URL: the table */ }
+  const base = NODE_NEAR_R[kind] ?? (kind === 'goldwood' && q ? parseGoldNear(q) : undefined); if (base === undefined) return undefined
+  return (q ? parseTreeNear(q) : undefined) ?? base
 }
 /** the FAR crown is crownOf's ellipsoid widened to the model's own spread (the model's crown is ~1.45x crownOf's r), so the swap at NEAR_R
  *  keeps the silhouette */

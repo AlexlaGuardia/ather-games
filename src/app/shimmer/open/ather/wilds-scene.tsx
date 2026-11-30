@@ -16,6 +16,7 @@ import { pondSheet, wildsPondGrid } from './pond-sheet'
 import { useWaterMaterial } from '../shared/water-material'   // BETA M289: stylised water (ripples, Fresnel, shore foam, sky colour)
 import { GROUND, useGroundMaterial } from './ground-look'
 import { DAY } from '../shared/sky-palette'
+import { FogCull } from '../shared/fog-cull-group'   // M308: the void haze past the fog is not drawn
 import { VoidHaze, VOID_FLOOR, voidShare, RIM_DARK, RIM_UNTILED, CLIFF_BLACK } from './void-look'
 const CLIFF_UNTILED = 3   // metres of pit drop past which the cliff draws untextured (the void's matte black takes it)
 
@@ -438,7 +439,9 @@ export function WildsScene({ W, waymarks, focus, off, infected }: { W: Wilds; wa
   return (
     <>
       <Ground W={W} focus={focus} off={off} />
-      <VoidHaze W={W} off={off} />
+      {/* M308: the haze is one mesh per tile and fades to nothing by fogFar (fog: true), so a tile's haze wholly past the fog was
+          ~130k tris of invisible layers in the Springs view: the shared fog cull (shared/fog-cull.ts) stops submitting it */}
+      <FogCull><VoidHaze W={W} off={off} /></FogCull>
       <WaterPlane W={W} />
       <Ponds W={W} />
       <Waterfalls W={W} />

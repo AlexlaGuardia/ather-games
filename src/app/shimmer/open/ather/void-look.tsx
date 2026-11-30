@@ -158,7 +158,7 @@ const HAZE_FS = [
 
 const TIME = { value: 0 }
 let hazeMat: THREE.ShaderMaterial | null = null
-function hazeMaterial(): THREE.ShaderMaterial {
+export function hazeMaterial(): THREE.ShaderMaterial {
   if (hazeMat) return hazeMat
   const u = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
     uA: { value: HAZE_LAYERS.map(l => l.a) }, uF: { value: HAZE_LAYERS.map(l => l.fleck) }, uGlim: { value: new THREE.Color('#a874ff') },

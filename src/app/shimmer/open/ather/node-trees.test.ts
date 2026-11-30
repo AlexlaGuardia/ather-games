@@ -153,4 +153,9 @@ ok(mono, 'the regrow only ever grows')
 { ok(parseTreeNear('') === undefined && parseTreeNear('?a=1') === undefined && parseTreeNear('?treenear=') === undefined && parseTreeNear('?treenear=x') === undefined, '?treenear: absent / empty / junk = no override')
   ok(parseTreeNear('?treenear=120') === 120 && parseTreeNear('?a=1&treenear=95') === 95, '?treenear=N sets the near radius')
   ok(parseTreeNear('?treenear=5') === 20 && parseTreeNear('?treenear=900') === 200, '?treenear clamps to 20..200') }
+// M308: ?goldnear=<m> gives goldwood a near/far (off by default: goldwood draws its model out to the fog)
+{ ok(nearROf('goldwood', '') === undefined && nearROf('goldwood', '?treenear=50') === undefined, 'goldwood: no near radius without ?goldnear (model out to the fog; ?treenear alone does not split it)')
+  ok(nearROf('goldwood', '?goldnear=60') === 60 && nearROf('goldwood', '?goldnear=5') === 20 && nearROf('goldwood', '?goldnear=x') === undefined, '?goldnear=N sets goldwood\'s near radius (clamped 20..200, junk = none)')
+  ok(nearROf('goldwood', '?goldnear=60&treenear=40') === 40, '?treenear overrides a ?goldnear goldwood like every near kind')
+  ok(nearROf('starwillow', '?goldnear=30') === 80 && nearROf('dawnwood', '?goldnear=30') === undefined, '?goldnear touches goldwood only') }
 console.log(fails ? `\n${fails} FAILED` : '\nall passed'); process.exit(fails ? 1 : 0)
