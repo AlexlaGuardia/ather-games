@@ -96,7 +96,7 @@ async function runMap(map: 'wilds' | 'nyx') {
       ok((await A('zone')) === 'wilds', 'a fresh keeper (390x844, no owner key) is in the Wilds')
       await sleep(4000)
       pos = async () => { const s = await A('state') as { px: number; pz: number }; return { x: s.px, z: s.pz } }
-      at = async (x, z, yaw, pitch) => { await A('tp', x, z, yaw); await sleep(1500); await A('look', yaw, pitch); await sleep(1200) }
+      at = async (x, z, yaw, pitch) => { await kp.keyboard.press('ShiftLeft'); await sleep(300); await A('tp', x, z, yaw); await sleep(1500); await A('look', yaw, pitch); await sleep(1200) }
       doors = async () => (await A('zoneDoors') as { x: number; z: number; u: { kind: string } }[]) ?? []
       near = async () => ((await A('near')) as { kind?: string } | null)?.kind ?? null
     } else {
@@ -104,7 +104,9 @@ async function runMap(map: 'wilds' | 'nyx') {
       await kp.waitForFunction(() => !!(window as any).__drive?.ground, { timeout: 240000 }); await sleep(3000)
       await kp.keyboard.press('KeyE'); await sleep(1500)
       pos = async () => { const f = await Dv('foot') as { px: number; pz: number }; return { x: f.px, z: f.pz } }
-      at = async (x, z, yaw, pitch) => { await Dv('footTp', x, z, yaw, pitch); await sleep(2500) }
+      // M91 idle cam: ~25 s with no input and the page drifts the view about (the pointer is locked after the first E), so a
+      // footTp's yaw is walked away from before the crosshair reads it. A key tap first hands the view back (noteInput), then tp.
+      at = async (x, z, yaw, pitch) => { await kp.keyboard.press('ShiftLeft'); await sleep(300); await Dv('footTp', x, z, yaw, pitch); await sleep(2500) }
       doors = () => kp.evaluate(() => (window as any).__nyxZones?.doors() ?? []) as Promise<{ x: number; z: number; u: { kind: string } }[]>
       near = async () => ((await kp.evaluate(() => (window as any).__nyxZones?.reach() ?? null)) as { kind?: string } | null)?.kind ?? null
       await at(WALL.x, WALL.z + 4, 0, -0.1)
@@ -118,7 +120,14 @@ async function runMap(map: 'wilds' | 'nyx') {
     await at(WALL.x, WALL.z + 3, 0, -0.1)
     const z0w = (await pos()).z
     await kp.keyboard.down('KeyW')
-    for (let t = 0; t < 40; t++) { await sleep(500); if ((await pos()).z < WALL.z - 1.5) break }
+    // slow swiftshader frames (EliteDesk wilds) cap the walker at a crawl, so roll up to 60 s; stop once it is past the wall
+    // OR has gone >= 1 m and then held still 3 samples (the wall has it). The assert below is untouched.
+    for (let t = 0, last = z0w, still = 0; t < 120; t++) {
+      await sleep(500); const z = (await pos()).z
+      if (z < WALL.z - 1.5) break
+      still = Math.abs(z - last) < 0.02 ? still + 1 : 0; last = z
+      if (still >= 3 && z0w - z >= 1) break
+    }
     await kp.keyboard.up('KeyW'); await sleep(500)
     const zEnd = (await pos()).z
     ok(z0w - zEnd >= 1 && zEnd > WALL.z, `${map}: the walk moved (${z0w.toFixed(2)} -> ${zEnd.toFixed(2)}) and STOPPED at the wall (line z ${WALL.z})`)
