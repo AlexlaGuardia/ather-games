@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { DesktopOnlyGuard } from './desktop-only-guard'
 
 export const metadata: Metadata = {
   title: 'Shimmer — Athernyx',
@@ -6,5 +7,6 @@ export const metadata: Metadata = {
 }
 
 export default function ShimmerLayout({ children }: { children: React.ReactNode }) {
-  return children
+  // M305: phones are rewritten to /desktop-only by the proxy; the guard catches Mac-UA iPads (src/lib/desktop-only.ts)
+  return <><DesktopOnlyGuard />{children}</>
 }

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { GAMES } from "./lib/games";
+import { BYPASS_COOKIE, BYPASS_PARAM, CARD_PATH, FINE_COOKIE, desktopOnlyGate } from "./lib/desktop-only";
 
 // ather.games owner-token gate (v1; NextAuth-Google planned later).
 //   - Source-mutating tooling (editors, save-*, doctor, deploy, game APIs) → hard 403 for the public.
@@ -89,13 +90,32 @@ function classify(path: string): "tool" | "gated-game" | null {
   return null;
 }
 
+// M305 DESKTOP ONLY: a phone/tablet UA on a main-game page is rewritten to the card BEFORE any game
+// bundle is sent (src/lib/desktop-only.ts). `?phone=1` bypasses and remembers it for the session.
+function phoneGate(req: NextRequest): NextResponse | null {
+  const d = desktopOnlyGate({
+    path: req.nextUrl.pathname,
+    ua: req.headers.get("user-agent"),
+    bypassParam: req.nextUrl.searchParams.get(BYPASS_PARAM),
+    bypassCookie: req.cookies.has(BYPASS_COOKIE),
+    fineCookie: req.cookies.has(FINE_COOKIE),
+  });
+  if (d === "card") return NextResponse.rewrite(new URL(CARD_PATH, req.url));
+  if (d === "bypass") {
+    const res = NextResponse.next();
+    res.cookies.set(BYPASS_COOKIE, "1", { path: "/", sameSite: "lax" }); // session cookie, readable by the client guard
+    return res;
+  }
+  return null;
+}
+
 export function proxy(req: NextRequest) {
   const kind = classify(req.nextUrl.pathname);
-  if (!kind) return NextResponse.next();
+  if (!kind) return phoneGate(req) ?? NextResponse.next();
 
   const owner = req.cookies.get(COOKIE)?.value;
   const isOwner = !!owner && !!process.env.OWNER_KEY && owner === process.env.OWNER_KEY;
-  if (isOwner) return NextResponse.next();
+  if (isOwner) return phoneGate(req) ?? NextResponse.next();
 
   if (kind === "gated-game") {
     return NextResponse.redirect(new URL("/room", req.url));
