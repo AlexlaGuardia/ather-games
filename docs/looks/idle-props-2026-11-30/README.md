@@ -78,7 +78,7 @@ body / eyes unchanged). Metrics: vulnavex-idle-copies.json.
 - **Copies:** her body (9408 tris) decimated to 3500 tris each (fast_simplification), skin weights from the nearest body vertex, tinted her gold
   (pale gold 255,232,150 x 0.78-1.0 of her own shading: drawn additive, the first deeper gold read muddy olive on prod). Each rides its OWN copy of her 24-bone skeleton (b_e0_* / b_e1_*, under b_e<k>_root, a child of b_root),
   REST scale 1e-3, so no other clip shows them. Both are merged into a NEW `aura` mesh (the game draws body / eyes / glow part only).
-- **Translucent:** her look gets `energy: true` (M250: see-through additive + crackle). She had no aura before, so it touches only the copies.
+- **Translucent:** her look gets `energy: true` (M250: see-through additive + crackle) and glow lo/hi 1.0/1.5 (the usual 0.35/0.7 read muddy olive on prod: two body-sized additive copies need the brighter emissive). She had no aura before, so it touches only the copies.
 - **Fade:** the material cannot fade per copy, so a copy fades by SCALE + SLIDE: it grows out of her body as it slides out (full size only once
   clear of her), and at the end it slides back into her and shrinks to 1e-3. No new shader, no vertex-colour animation.
 - **Move:** one idle loop (4.8 s). Copy 0 peels off her right at 0.75 s, copy 1 her left at 1.05 s; each runs ~1.2 laps of an ellipse round

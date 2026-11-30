@@ -1219,7 +1219,7 @@ export const AWAKENED_FORMS: Readonly<Record<string, SpiritLook>> = {
   ...TIDE_AWAKENED,   // M244 sheet 11: Tidemere's four (above, on her glide rig)
   vulnarok: awakened('vulnarok', AWAKEN_LEN.vulnarok, '#ffcf5a', 2.4),
   vulnalys: awakened('vulnalys', AWAKEN_LEN.vulnalys, '#b48cff', 1.7),
-  vulnavex: awakened('vulnavex', AWAKEN_LEN.vulnavex, '#ffcf5a', 2.6, 'mana', true),   // M314 (Alex 11-30 'copies run beside, fade'): her two copies come back in idle_copies only (merged into a new aura), see-through as energy (M250)
+  vulnavex: (l => ({ ...l, glow: { ...l.glow!, lo: 1.0, hi: 1.5 } }))(awakened('vulnavex', AWAKEN_LEN.vulnavex, '#ffcf5a', 2.6, 'mana', true)),   // glow lo/hi up: two body-sized ADDITIVE copies at the usual 0.35-0.7 read muddy olive on prod 11-30;   // M314 (Alex 11-30 'copies run beside, fade'): her two copies come back in idle_copies only (merged into a new aura), see-through as energy (M250)
   vulnamyr: awakened('vulnamyr', AWAKEN_LEN.vulnamyr, '#ffcf5a', 1.9),
   vulnarkor: awakened('vulnarkor', AWAKEN_LEN.vulnarkor, '#9fe6ff', 2.0, 'storm'),
   vulnarcelle: awakened('vulnarcelle', AWAKEN_LEN.vulnarcelle, '#9fe6ff', 1.8, 'storm'),

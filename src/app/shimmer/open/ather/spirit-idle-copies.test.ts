@@ -18,6 +18,7 @@ new GLTFLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byt
   const g = g0 as unknown as RigGltf, m = new THREE.MeshBasicMaterial()
   const idle = g.animations.find(a => a.name === 'idle')!, vc = g.animations.find(a => a.name === 'idle_copies')
   ok(!!vc && look.glow?.part === 'aura' && look.glow.energy === true, 'her glb has idle_copies; her aura (the two copies) glows as energy (see-through)')
+  ok((look.glow?.lo ?? 0) >= 1, `her copies glow bright enough to read as gold, not muddy (glow lo ${look.glow?.lo}; the usual 0.35 read olive on prod 11-30)`)
   if (!vc) return done()
   const T = idle.duration
   ok(Math.abs(vc.duration - T) < 1e-3, `idle_copies = one idle loop (${vc.duration.toFixed(3)} s vs idle ${T.toFixed(3)} s)`)
