@@ -131,11 +131,14 @@ for (const l of ['map', 'options', 'pack']) await panel(l, 'drive')
 if (phase !== 'drive') {
 // ── on foot: brake to a stop, E gets out, E gets back in, E out again; same layout checks; W walks the keeper ──
 for (let i = 0; i < 20; i++) { const c = await car(); if (c && c.v < 1) break; await hold('KeyS', 500) }
-await press('KeyE'); await sleep(2500)
-ok((await foot())?.mode === 'foot', 'M3 E gets out (on foot)')
-await press('KeyE'); await sleep(2500)
-ok((await foot())?.mode === 'drive', 'M3 E gets back in (driving)')
-await press('KeyE'); await sleep(3000); await shot('foot')
+// E, then wait for the mode to flip (at 1-2 fps a frame is 0.5-1 s: a fixed sleep raced the third E)
+const seatTo = async (want: string) => { await press('KeyE'); const t0 = Date.now(); while (Date.now() - t0 < 20000) { if ((await foot())?.mode === want) return true; await sleep(500) } return false }
+ok(await seatTo('foot'), 'M3 E gets out (on foot)')
+await sleep(1500)
+ok(await seatTo('drive'), 'M3 E gets back in (driving)')
+await sleep(1500)
+ok(await seatTo('foot'), 'M3 E gets out again (on foot, for the foot legs)')
+await sleep(3000); await shot('foot')
 await layout('foot')
 const fw = await holdUntil('KeyW', 1, 15000, async () => { const f = await foot(); return f?.mode === 'foot' ? f : null })
 ok(fw.d > 1, `M3 W walks the keeper (${fw.d.toFixed(1)} m in ${(fw.ms / 1000).toFixed(1)} s held, ${fw.fps} fps)`)
