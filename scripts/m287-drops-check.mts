@@ -82,8 +82,10 @@ try {
     const at = async (ms: number) => { const w = T + ms - await p.evaluate(() => Date.now()); if (w > 0) await sleep(w) }
     await at(75_000); const pre = (await loot()).find(d => d.id === 'm287:a'); ok(!!pre && pre.blink === 1, `75 s: still there, not blinking (${pre?.blink})`)
     await at(80_500); const bl: number[] = []
-    for (let i = 0; i < 24; i++) { const d = (await loot()).find(o => o.id === 'm287:a'); bl.push(d ? d.blink : -1); if (i === 8) await shot('w1-blink'); await sleep(300) }
-    ok(bl.every(b => b >= 0) && Math.min(...bl) < 0.5 && Math.max(...bl) > 0.8, `80-88 s: it blinks (${bl.map(b => b.toFixed(2)).join(' ')})`)
+    // 11-30 (quiet EliteDesk, swiftshader ~550 ms frames): 24 reads + a shot took past 90 s and the last reads saw the drop GONE (-1), as
+    // designed. The window is bounded by the PAGE clock now (stop at 89 s), and it still needs >= 6 reads, all alive, dim and bright both.
+    for (let i = 0; i < 24 && (await p.evaluate(() => Date.now())) < T + 89_000; i++) { const d = (await loot()).find(o => o.id === 'm287:a'); bl.push(d ? d.blink : -1); if (i === 8) await shot('w1-blink'); await sleep(300) }
+    ok(bl.length >= 6 && bl.every(b => b >= 0) && Math.min(...bl) < 0.5 && Math.max(...bl) > 0.8, `80-89 s: it blinks (${bl.length} reads: ${bl.map(b => b.toFixed(2)).join(' ')})`)
     await at(91_000); ok(!(await loot()).some(d => d.id === 'm287:a'), '91 s: gone'); await shot('w2-gone')
     // ── cap: 300 seeded (an old save, another tab): read back as <= 120, every item kept
     f = await me(); const items = ['mast', 'blankstone', 'goldwood_log'], T2 = await p.evaluate(() => Date.now())
