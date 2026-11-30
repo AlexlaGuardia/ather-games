@@ -35,6 +35,12 @@ interface Cam { x: number; y: number; z: number; yaw: number; pitch: number; top
 // and p90 near white, i.e. crushed shadows / blown highlights (the other way to lose the ground).
 const BASE_C6 = 27.2, BASE_ABOVE = 53.4, GAIN = 1.5
 const SPREAD_MAX = 200
+// The OTHER side (added after the first after-run read p10 7-10 = shade faces near BLACK, p50 47-61 vs 112: a spread can be
+// won by crushing the shadows, which loses the ground just as surely). A shade face must still read as ground:
+//   p10 >= SHADE_FLOOR = 0.4 x the baseline p50 (112): slopeShade's floor is 0.41 of flat (fly-ground.test 'never black');
+//   p50 within [0.75, 1.2] x the baseline p50 (exposure kept: the ground is not darkened wholesale to make the slopes read);
+//   p90 <= 245 (no blown highlights).
+const BASE_P50 = 112, SHADE_FLOOR = 0.4 * BASE_P50, P50_BAND: [number, number] = [0.75 * BASE_P50, 1.2 * BASE_P50], P90_MAX = 245
 // the fixed poses (recorded by the --baseline run on prod 11-30: c4 = Fly's start pose over Nyx's focus, c6 = after F + C held 2.5 s)
 const POSE_C4: Cam | null = { x: 0, y: 185.9, z: 140, yaw: 0, pitch: -0.55, top: false }, POSE_C6: Cam | null = { x: 0, y: 132.53, z: 140, yaw: 0, pitch: -0.55, top: false }
 
@@ -87,6 +93,11 @@ try {
     const lo6 = GAIN * BASE_C6, loA = GAIN * BASE_ABOVE
     ok(s6.spread >= lo6 && s6.spread <= SPREAD_MAX, `A. c6 slope reads: spread ${s6.spread.toFixed(1)} in [${lo6.toFixed(1)} = ${GAIN} x baseline ${BASE_C6}, ${SPREAD_MAX}] (p10 ${s6.p10.toFixed(0)} p90 ${s6.p90.toFixed(0)})`)
     ok(sAbove.spread >= loA && sAbove.spread <= SPREAD_MAX, `A. above: spread ${sAbove.spread.toFixed(1)} in [${loA.toFixed(1)} = ${GAIN} x baseline ${BASE_ABOVE}, ${SPREAD_MAX}] (p10 ${sAbove.p10.toFixed(0)} p90 ${sAbove.p90.toFixed(0)})`)
+    for (const [n, m] of [['c6', s6], ['above', sAbove]] as const) {
+      ok(m.p10 >= SHADE_FLOOR, `A. ${n}: shade faces still read as ground: p10 ${m.p10.toFixed(0)} >= ${SHADE_FLOOR.toFixed(0)}`)
+      ok(m.p50 >= P50_BAND[0] && m.p50 <= P50_BAND[1], `A. ${n}: exposure kept: p50 ${m.p50.toFixed(0)} in [${P50_BAND[0].toFixed(0)}, ${P50_BAND[1].toFixed(0)}]`)
+      ok(m.p90 <= P90_MAX, `A. ${n}: no blown highlights: p90 ${m.p90.toFixed(0)} <= ${P90_MAX}`)
+    }
     // ── B ──
     type G = { grid: boolean; gridSegs: number; contourSegs: number; majorSegs: number; ringDepthTest: boolean | null; ringSpanY: number; dot: boolean; fog: number[] | null }
     const ground = () => p.evaluate('window.__builderFly.ground()') as Promise<G>

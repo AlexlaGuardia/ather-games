@@ -432,10 +432,11 @@ export default function BuilderFly(p: Props) {
   return (<>
     <Canvas camera={{ fov: 60, near: 0.5, far: 6000 }} gl={{ antialias: true }} onPointerLeave={() => { hover.current = null }} data-testid="builder-fly"
       onCreated={({ scene }) => { sceneRef.current = scene; scene.background = new THREE.Color(FLY_SKY); scene.fog = new THREE.Fog(FLY_SKY, FLY_FOG[0], FLY_FOG[1]) }}>
-      {/* M319 (audit C1): a LOW key light from the north-west (35 deg up, the hillshade's own sun) + a dim sky fill, not a noon
-          overhead light: slopes facing away from it go dark, so the ground's shape reads; the sky is a deeper blue than the sand */}
-      <hemisphereLight args={['#dbe8f5', '#4a5640', 0.55]} />
-      <directionalLight position={FLY_KEY} intensity={1.25} />
+      {/* M319 (audit C1): the slopes' shape is the BAKED hillshade (fly-ground slopeShade, in the vertex colours); the scene light
+          only adds a soft LOW key from the same north-west sun (35 deg up) over a bright sky fill. The first cut (key 1.25 over a
+          0.55 fill) stacked a second shadow on the baked one and crushed shade faces to near black (builder-ground-check p10 7). */}
+      <hemisphereLight args={['#ffffff', '#8a8f80', 1.7]} />
+      <directionalLight position={FLY_KEY} intensity={0.75} />
       <Rig heightAt={p.heightAt} focus={p.focus} camRef={camRef} pr={pr} walkRef={walkRef} />
       <Lock camRef={camRef} hover={hover} painting={painting} pr={pr} setLocked={setLocked} walkRef={walkRef} />
       <WalkTest camRef={camRef} walkRef={walkRef} setWalking={setWalking} heightAt={p.heightAt} place={p.place} solids={solids} glade={!!p.fixed} />
