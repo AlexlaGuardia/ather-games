@@ -35,7 +35,9 @@ export function nodeScale(kind: string, t: { tall: number; r: number }): { sx: n
 }
 /** NEAR / FAR (M272 shimmeroak: ~13k per Wilds tile, 26x goldwood): a kind listed here draws its model only inside this many metres of
  *  the keeper and the old trunk + crown (60 tris, the model's colours) beyond. A kind not listed draws the model out to the fog. */
-export const NODE_NEAR_R: Readonly<Record<string, number>> = { shimmeroak: 80, starwillow: 80 }   // starwillow: up to ~425 inside the draw ring
+/** M308: goldwood's near radius (Alex 11-30 tried ?goldnear=50: "the 50m looks good"); ?goldnear=<m> still overrides */
+export const GOLD_NEAR_DEFAULT = 50
+export const NODE_NEAR_R: Readonly<Record<string, number>> = { shimmeroak: 80, starwillow: 80, goldwood: GOLD_NEAR_DEFAULT }   // starwillow: up to ~425 inside the draw ring
 /** `?treenear=<metres>` (clamped 20..200) overrides every kind's near radius, read from the page URL by nearROf (wilds-scene calls it per kind). */
 export const NEAR_OVERRIDE_MIN = 20, NEAR_OVERRIDE_MAX = 200
 export const parseTreeNear = (search: string): number | undefined => {
@@ -44,7 +46,7 @@ export const parseTreeNear = (search: string): number | undefined => {
 }
 /** M308 (the Springs view over the 400k tris budget): goldwood draws its 528-tri model out to the fog, ~150 trees = ~79k tris there.
  *  `?goldnear=<metres>` (clamped like ?treenear) gives goldwood the same NEAR / FAR as shimmeroak + starwillow: the model inside it, the
- *  old trunk + round crown beyond. OFF by default: it moves the near/far pop onto goldwood, a look call for Alex. */
+ *  old trunk + round crown beyond. The default is GOLD_NEAR_DEFAULT (50, Alex's call); this param overrides it. */
 export const parseGoldNear = (search: string): number | undefined => {
   const m = /[?&]goldnear=([^&]*)/.exec(search); if (!m) return undefined
   const v = Number(m[1]); return Number.isFinite(v) && m[1] !== '' ? Math.min(NEAR_OVERRIDE_MAX, Math.max(NEAR_OVERRIDE_MIN, v)) : undefined
@@ -52,7 +54,7 @@ export const parseGoldNear = (search: string): number | undefined => {
 export const nearROf = (kind: string, search?: string): number | undefined => {
   let q = search
   if (q === undefined) try { if (typeof window !== 'undefined') q = window.location.search } catch { /* no URL: the table */ }
-  const base = NODE_NEAR_R[kind] ?? (kind === 'goldwood' && q ? parseGoldNear(q) : undefined); if (base === undefined) return undefined
+  const base = (kind === 'goldwood' && q ? parseGoldNear(q) : undefined) ?? NODE_NEAR_R[kind]; if (base === undefined) return undefined
   return (q ? parseTreeNear(q) : undefined) ?? base
 }
 /** the FAR crown is crownOf's ellipsoid widened to the model's own spread (the model's crown is ~1.45x crownOf's r), so the swap at NEAR_R

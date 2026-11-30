@@ -18,7 +18,7 @@ for (const kind of NODE_TREE_MODELS) {
   // nodes are many (~250 goldwoods inside the 230 m ring): far under the brief's 1.5k so the Wilds stays inside 400k tris @1280
   // shimmeroak is ~13k per Wilds tile (26x goldwood): it stays <= 400 and only draws near (nearROf)
   // starwillow: up to ~425 inside the draw ring on a springs tile, so near/far like shimmeroak: a near-only kind stays <= 400
-  const cap = nearROf(kind) !== undefined ? 400 : 600
+  const cap = nearROf(kind) !== undefined && kind !== 'goldwood' ? 400 : 600   // goldwood (528, M308) is near-only since the 50 m default but is the many-node kind: its own 600 cap
   ok(tris <= cap, `${kind}: ${tris} triangles (<= ${cap}, both states in the one mesh)`)
   ok(!!cut && cut.count === pos.count && !!colr && Array.from(pos.array).every(Number.isFinite) && Array.from(cut.array).every(Number.isFinite), `${kind}: one mesh, two states (every vertex has a full place and a pruned place), coloured`)
   ok(Array.from(again.getAttribute('position').array).join() === Array.from(pos.array).join() && Array.from(again.getAttribute('aCut').array).join() === Array.from(cut.array).join(), `${kind}: the same shape every build`)
@@ -128,7 +128,7 @@ for (const kind of NODE_TREE_MODELS) { const a = nodeScale(kind, NODE_REF[kind])
   ok(th.length > 200 && mean(th) > mean(sh) + 0.15, `tensacia: crown greener than the shimmeroak's (hue ${mean(th).toFixed(2)} vs ${mean(sh).toFixed(2)})`)
   const spread = Math.max(...th) - Math.min(...th)
   ok(spread < 0.9, `tensacia: one green crown, no rainbow (leaf hue spread ${spread.toFixed(2)} rad; the Prismspine is the rainbow one)`) }
-{ const n = nearROf('shimmeroak'); ok(n !== undefined && n >= 60 && n <= 100 && nearROf('goldwood') === undefined && FAR_WIDEN > 1.2 && FAR_WIDEN < 1.7, `shimmeroak near radius ${n} m (60..100), goldwood all-model, far crown widened x${FAR_WIDEN}`) }
+{ const n = nearROf('shimmeroak'); ok(n !== undefined && n >= 60 && n <= 100 && nearROf('goldwood') === 50 && FAR_WIDEN > 1.2 && FAR_WIDEN < 1.7, `shimmeroak near radius ${n} m (60..100), goldwood 50 m, far crown widened x${FAR_WIDEN}`) }
 
 // the two states over time
 const T = TREE_DIAL.goldwood.respawnMs
@@ -153,9 +153,9 @@ ok(mono, 'the regrow only ever grows')
 { ok(parseTreeNear('') === undefined && parseTreeNear('?a=1') === undefined && parseTreeNear('?treenear=') === undefined && parseTreeNear('?treenear=x') === undefined, '?treenear: absent / empty / junk = no override')
   ok(parseTreeNear('?treenear=120') === 120 && parseTreeNear('?a=1&treenear=95') === 95, '?treenear=N sets the near radius')
   ok(parseTreeNear('?treenear=5') === 20 && parseTreeNear('?treenear=900') === 200, '?treenear clamps to 20..200') }
-// M308: ?goldnear=<m> gives goldwood a near/far (off by default: goldwood draws its model out to the fog)
-{ ok(nearROf('goldwood', '') === undefined && nearROf('goldwood', '?treenear=50') === undefined, 'goldwood: no near radius without ?goldnear (model out to the fog; ?treenear alone does not split it)')
-  ok(nearROf('goldwood', '?goldnear=60') === 60 && nearROf('goldwood', '?goldnear=5') === 20 && nearROf('goldwood', '?goldnear=x') === undefined, '?goldnear=N sets goldwood\'s near radius (clamped 20..200, junk = none)')
+// M308: goldwood near radius defaults to 50; ?goldnear=<m> overrides
+{ ok(nearROf('goldwood', '') === 50 && nearROf('goldwood', '?treenear=70') === 70 && nearROf('goldwood', '?goldnear=x') === 50, 'goldwood: default near radius 50 (Alex 11-30); ?treenear overrides, junk ?goldnear keeps the default')
+  ok(nearROf('goldwood', '?goldnear=60') === 60 && nearROf('goldwood', '?goldnear=5') === 20 && nearROf('goldwood', '?goldnear=x') === 50, '?goldnear=N sets goldwood\'s near radius (clamped 20..200, junk = default)')
   ok(nearROf('goldwood', '?goldnear=60&treenear=40') === 40, '?treenear overrides a ?goldnear goldwood like every near kind')
   ok(nearROf('starwillow', '?goldnear=30') === 80 && nearROf('dawnwood', '?goldnear=30') === undefined, '?goldnear touches goldwood only') }
 console.log(fails ? `\n${fails} FAILED` : '\nall passed'); process.exit(fails ? 1 : 0)
