@@ -1,4 +1,67 @@
 {
+ "awakened:aethun": {
+  "mode": "replace",
+  "body": "#920286",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:araeth": {
+  "mode": "replace",
+  "body": "#470286",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:arcet": {
+  "mode": "replace",
+  "body": "#050505",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:arcis": {
+  "mode": "replace",
+  "body": "#050505",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:arclelle": {
+  "mode": "replace",
+  "body": "#02aaf7",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:arclotar": {
+  "mode": "replace",
+  "body": "#0dfa00",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:arclun": {
+  "mode": "replace",
+  "body": "#920286",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
  "awakened:arcvex": {
   "mode": "replace",
   "body": "#050505",
@@ -7,6 +70,1041 @@
   "glow": "#ffcf4d",
   "glowI": 1.5,
   "done": true
+ },
+ "awakened:arcvik": {
+  "mode": "replace",
+  "body": "#050505",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:aureth": {
+  "mode": "replace",
+  "body": "#470286",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:aurhael": {
+  "mode": "replace",
+  "body": "#470286",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:aurlis": {
+  "mode": "replace",
+  "body": "#050505",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:aurlok": {
+  "mode": "replace",
+  "body": "#0dfa00",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:aurlysse": {
+  "mode": "replace",
+  "body": "#016593",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:aurmelys": {
+  "mode": "replace",
+  "body": "#016593",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:aurmerok": {
+  "mode": "replace",
+  "body": "#0dfa00",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:aurmevex": {
+  "mode": "replace",
+  "body": "#050505",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:brontis": {
+  "mode": "replace",
+  "body": "#050505",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:cragkor": {
+  "mode": "replace",
+  "body": "#0dfa00",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:craglaya": {
+  "mode": "replace",
+  "body": "#016593",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:craglix": {
+  "mode": "replace",
+  "body": "#050505",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:craglomyr": {
+  "mode": "replace",
+  "body": "#470286",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:croakalys": {
+  "mode": "replace",
+  "body": "#016593",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:croakarcun": {
+  "mode": "replace",
+  "body": "#920286",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:croakarielle": {
+  "mode": "replace",
+  "body": "#02aaf7",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:croakarkor": {
+  "mode": "replace",
+  "body": "#0dfa00",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:croakavis": {
+  "mode": "replace",
+  "body": "#050505",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:croakgulp": {
+  "mode": "replace",
+  "body": "#0dfa00",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:croakorelle": {
+  "mode": "replace",
+  "body": "#016593",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:croakoris": {
+  "mode": "replace",
+  "body": "#050505",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:croakormyr": {
+  "mode": "replace",
+  "body": "#470286",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:croakrilleth": {
+  "mode": "replace",
+  "body": "#470286",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:croakrillok": {
+  "mode": "replace",
+  "body": "#0dfa00",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:croakrillvex": {
+  "mode": "replace",
+  "body": "#050505",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:elhae": {
+  "mode": "replace",
+  "body": "#920286",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:fulvex": {
+  "mode": "replace",
+  "body": "#050505",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:geothar": {
+  "mode": "replace",
+  "body": "#0dfa00",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:keravis": {
+  "mode": "replace",
+  "body": "#050505",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:leparaya": {
+  "mode": "replace",
+  "body": "#016593",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:leparceth": {
+  "mode": "replace",
+  "body": "#470286",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:leparkor": {
+  "mode": "replace",
+  "body": "#0dfa00",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:lepnithar": {
+  "mode": "replace",
+  "body": "#0dfa00",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:lepnivex": {
+  "mode": "replace",
+  "body": "#050505",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:lepnixeth": {
+  "mode": "replace",
+  "body": "#920286",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:lumarelle": {
+  "mode": "replace",
+  "body": "#02aaf7",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:lumaris": {
+  "mode": "replace",
+  "body": "#050505",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:lumarkor": {
+  "mode": "replace",
+  "body": "#0dfa00",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:lumebaya": {
+  "mode": "replace",
+  "body": "#02aaf7",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:lumebis": {
+  "mode": "replace",
+  "body": "#050505",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:lumebrak": {
+  "mode": "replace",
+  "body": "#0dfa00",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:lumicelle": {
+  "mode": "replace",
+  "body": "#016593",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:lumiceth": {
+  "mode": "replace",
+  "body": "#470286",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:lumilys": {
+  "mode": "replace",
+  "body": "#02aaf7",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:luminok": {
+  "mode": "replace",
+  "body": "#0dfa00",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:luminthar": {
+  "mode": "replace",
+  "body": "#0dfa00",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:lumivex": {
+  "mode": "replace",
+  "body": "#050505",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:lumixeth": {
+  "mode": "replace",
+  "body": "#470286",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:lumixis": {
+  "mode": "replace",
+  "body": "#050505",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:lumixok": {
+  "mode": "replace",
+  "body": "#0dfa00",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:lumoraya": {
+  "mode": "replace",
+  "body": "#016593",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:lumorun": {
+  "mode": "replace",
+  "body": "#470286",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:lumorvex": {
+  "mode": "replace",
+  "body": "#050505",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:lumun": {
+  "mode": "replace",
+  "body": "#920286",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:maraya": {
+  "mode": "replace",
+  "body": "#02aaf7",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:marelle": {
+  "mode": "replace",
+  "body": "#016593",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:marisse": {
+  "mode": "replace",
+  "body": "#016593",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:marleth": {
+  "mode": "replace",
+  "body": "#470286",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:marlivex": {
+  "mode": "replace",
+  "body": "#050505",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:marlothar": {
+  "mode": "replace",
+  "body": "#0dfa00",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:marnami": {
+  "mode": "replace",
+  "body": "#016593",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:mesamelle": {
+  "mode": "replace",
+  "body": "#02aaf7",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:mesamis": {
+  "mode": "replace",
+  "body": "#050505",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:mesamun": {
+  "mode": "replace",
+  "body": "#920286",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:mesathar": {
+  "mode": "replace",
+  "body": "#0dfa00",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:mysteth": {
+  "mode": "replace",
+  "body": "#920286",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:mystowelle": {
+  "mode": "replace",
+  "body": "#02aaf7",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:mystowis": {
+  "mode": "replace",
+  "body": "#050505",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:mystowk": {
+  "mode": "replace",
+  "body": "#0dfa00",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:nimbelle": {
+  "mode": "replace",
+  "body": "#016593",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:noctaralys": {
+  "mode": "replace",
+  "body": "#02aaf7",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:noctarcelle": {
+  "mode": "replace",
+  "body": "#016593",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:noctarceth": {
+  "mode": "replace",
+  "body": "#470286",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:noctarkor": {
+  "mode": "replace",
+  "body": "#0dfa00",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:noctarok": {
+  "mode": "replace",
+  "body": "#0dfa00",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:noctavex": {
+  "mode": "replace",
+  "body": "#050505",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:noctithar": {
+  "mode": "replace",
+  "body": "#0dfa00",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:noctivex": {
+  "mode": "replace",
+  "body": "#050505",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:noctixeth": {
+  "mode": "replace",
+  "body": "#470286",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:noctorelle": {
+  "mode": "replace",
+  "body": "#016593",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:noctoris": {
+  "mode": "replace",
+  "body": "#050505",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:noctormyr": {
+  "mode": "replace",
+  "body": "#470286",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:obsidaya": {
+  "mode": "replace",
+  "body": "#016593",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:obsidis": {
+  "mode": "replace",
+  "body": "#050505",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:obsidmyr": {
+  "mode": "replace",
+  "body": "#470286",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:orebrak": {
+  "mode": "replace",
+  "body": "#0dfa00",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:oregrak": {
+  "mode": "replace",
+  "body": "#0dfa00",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:orethar": {
+  "mode": "replace",
+  "body": "#0dfa00",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:petrakor": {
+  "mode": "replace",
+  "body": "#0dfa00",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:rillesse": {
+  "mode": "replace",
+  "body": "#016593",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:sylun": {
+  "mode": "replace",
+  "body": "#920286",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:tidareth": {
+  "mode": "replace",
+  "body": "#470286",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:tidarok": {
+  "mode": "replace",
+  "body": "#0dfa00",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:tidarvex": {
+  "mode": "replace",
+  "body": "#050505",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:tidelle": {
+  "mode": "replace",
+  "body": "#016593",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:tidemerk": {
+  "mode": "replace",
+  "body": "#050505",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:tidemok": {
+  "mode": "replace",
+  "body": "#0dfa00",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:tidemyr": {
+  "mode": "replace",
+  "body": "#470286",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:tidessa": {
+  "mode": "replace",
+  "body": "#016593",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:tidowmyr": {
+  "mode": "replace",
+  "body": "#470286",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:tidowrok": {
+  "mode": "replace",
+  "body": "#0dfa00",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:tidowsk": {
+  "mode": "replace",
+  "body": "#050505",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:undelle": {
+  "mode": "replace",
+  "body": "#016593",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:voltarelle": {
+  "mode": "replace",
+  "body": "#016593",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:voltareth": {
+  "mode": "replace",
+  "body": "#470286",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:voltarok": {
+  "mode": "replace",
+  "body": "#0dfa00",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:voltmeraya": {
+  "mode": "replace",
+  "body": "#016593",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:voltmerkor": {
+  "mode": "replace",
+  "body": "#0dfa00",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:voltmeth": {
+  "mode": "replace",
+  "body": "#470286",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:voltowaya": {
+  "mode": "replace",
+  "body": "#016593",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:voltoweth": {
+  "mode": "replace",
+  "body": "#470286",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:voltowrak": {
+  "mode": "replace",
+  "body": "#0dfa00",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:voltvis": {
+  "mode": "replace",
+  "body": "#050505",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:voltwis": {
+  "mode": "replace",
+  "body": "#050505",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
  },
  "awakened:vulnalys": {
   "mode": "replace",
@@ -70,6 +1168,60 @@
   "glow": "#ffce47",
   "glowI": 1.5,
   "done": true
+ },
+ "awakened:vulnisk": {
+  "mode": "replace",
+  "body": "#050505",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:vulnitar": {
+  "mode": "replace",
+  "body": "#0dfa00",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:vulnixeth": {
+  "mode": "replace",
+  "body": "#470286",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:vulnoraya": {
+  "mode": "replace",
+  "body": "#016593",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:vulnoris": {
+  "mode": "replace",
+  "body": "#050505",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
+ },
+ "awakened:vulnorun": {
+  "mode": "replace",
+  "body": "#470286",
+  "amt": 1,
+  "shift": 0.5,
+  "glow": "#fcce4d",
+  "glowI": 1.5,
+  "done": false
  },
  "base:axolotl": {
   "mode": "replace",
@@ -161,6 +1313,87 @@
   "glowI": 1.25,
   "done": true
  },
+ "form:arclotl": {
+  "mode": "shift",
+  "body": "#ffffff",
+  "amt": 0.12,
+  "shift": 0.21,
+  "glow": "#fdcf52",
+  "glowI": 3.05,
+  "done": false
+ },
+ "form:aurlotl": {
+  "mode": "shift",
+  "body": "#ffffff",
+  "amt": 0.12,
+  "shift": 0.21,
+  "glow": "#fdcf52",
+  "glowI": 3.05,
+  "done": false
+ },
+ "form:aurmere": {
+  "mode": "shift",
+  "body": "#ffffff",
+  "amt": 0.12,
+  "shift": 0.21,
+  "glow": "#fdcf52",
+  "glowI": 3.05,
+  "done": false
+ },
+ "form:cragbear": {
+  "mode": "shift",
+  "body": "#ffffff",
+  "amt": 0.12,
+  "shift": 0.21,
+  "glow": "#fdcf52",
+  "glowI": 3.05,
+  "done": false
+ },
+ "form:craglotl": {
+  "mode": "shift",
+  "body": "#ffffff",
+  "amt": 0.12,
+  "shift": 0.21,
+  "glow": "#fdcf52",
+  "glowI": 3.05,
+  "done": false
+ },
+ "form:cragowl": {
+  "mode": "shift",
+  "body": "#ffffff",
+  "amt": 0.12,
+  "shift": 0.21,
+  "glow": "#fdcf52",
+  "glowI": 3.05,
+  "done": false
+ },
+ "form:croakara": {
+  "mode": "shift",
+  "body": "#ffffff",
+  "amt": 0.12,
+  "shift": 0.21,
+  "glow": "#fdcf52",
+  "glowI": 3.05,
+  "done": false
+ },
+ "form:croakarc": {
+  "mode": "shift",
+  "body": "#ffffff",
+  "amt": 0.12,
+  "shift": 0.21,
+  "glow": "#fdcf52",
+  "glowI": 3.05,
+  "done": false
+ },
+ "form:croakore": {
+  "mode": "shift",
+  "body": "#ffffff",
+  "amt": 0.12,
+  "shift": 0.21,
+  "glow": "#fdcf52",
+  "glowI": 3.05,
+  "done": false
+ },
  "form:croakrill": {
   "mode": "shift",
   "body": "#ffffff",
@@ -170,6 +1403,33 @@
   "glowI": 3.05,
   "done": true
  },
+ "form:leparc": {
+  "mode": "shift",
+  "body": "#ffffff",
+  "amt": 0.12,
+  "shift": 0.21,
+  "glow": "#fdcf52",
+  "glowI": 3.05,
+  "done": false
+ },
+ "form:lepaura": {
+  "mode": "shift",
+  "body": "#ffffff",
+  "amt": 0.12,
+  "shift": 0.21,
+  "glow": "#fdcf52",
+  "glowI": 3.05,
+  "done": false
+ },
+ "form:lepnix": {
+  "mode": "shift",
+  "body": "#ffffff",
+  "amt": 0.12,
+  "shift": 0.21,
+  "glow": "#fdcf52",
+  "glowI": 3.05,
+  "done": false
+ },
  "form:lepore": {
   "mode": "shift",
   "body": "#fcfdfd",
@@ -178,6 +1438,60 @@
   "glow": "#fdcf4e",
   "glowI": 3.05,
   "done": true
+ },
+ "form:lumari": {
+  "mode": "shift",
+  "body": "#ffffff",
+  "amt": 0.12,
+  "shift": 0.21,
+  "glow": "#fdcf52",
+  "glowI": 3.05,
+  "done": false
+ },
+ "form:lumebear": {
+  "mode": "shift",
+  "body": "#ffffff",
+  "amt": 0.12,
+  "shift": 0.21,
+  "glow": "#fdcf52",
+  "glowI": 3.05,
+  "done": false
+ },
+ "form:luminarc": {
+  "mode": "shift",
+  "body": "#ffffff",
+  "amt": 0.12,
+  "shift": 0.21,
+  "glow": "#fdcf52",
+  "glowI": 3.05,
+  "done": false
+ },
+ "form:luminel": {
+  "mode": "shift",
+  "body": "#ffffff",
+  "amt": 0.12,
+  "shift": 0.21,
+  "glow": "#fdcf52",
+  "glowI": 3.05,
+  "done": false
+ },
+ "form:luminix": {
+  "mode": "shift",
+  "body": "#ffffff",
+  "amt": 0.12,
+  "shift": 0.21,
+  "glow": "#fdcf52",
+  "glowI": 3.05,
+  "done": false
+ },
+ "form:luminore": {
+  "mode": "shift",
+  "body": "#ffffff",
+  "amt": 0.12,
+  "shift": 0.21,
+  "glow": "#fdcf52",
+  "glowI": 3.05,
+  "done": false
  },
  "form:marlotl": {
   "mode": "shift",
@@ -206,6 +1520,15 @@
   "glowI": 3.05,
   "done": true
  },
+ "form:noctara": {
+  "mode": "shift",
+  "body": "#ffffff",
+  "amt": 0.12,
+  "shift": 0.21,
+  "glow": "#fdcf52",
+  "glowI": 3.05,
+  "done": false
+ },
  "form:noctarc": {
   "mode": "shift",
   "body": "#ffffff",
@@ -215,25 +1538,7 @@
   "glowI": 3.05,
   "done": true
  },
- "form:voltari": {
-  "mode": "shift",
-  "body": "#fcfdfd",
-  "amt": 0.14,
-  "shift": 0.22,
-  "glow": "#ffd152",
-  "glowI": 3.05,
-  "done": true
- },
- "form:vulnara": {
-  "mode": "shift",
-  "body": "#fcfdfd",
-  "amt": 0,
-  "shift": 0.35,
-  "glow": "#fdb944",
-  "glowI": 3.05,
-  "done": true
- },
- "form:cragbear": {
+ "form:noctix": {
   "mode": "shift",
   "body": "#ffffff",
   "amt": 0.12,
@@ -242,232 +1547,7 @@
   "glowI": 3.05,
   "done": false
  },
- "form:luminel": {
-  "mode": "shift",
-  "body": "#ffffff",
-  "amt": 0.12,
-  "shift": 0.21,
-  "glow": "#fdcf52",
-  "glowI": 3.05,
-  "done": false
- },
- "form:vulnarc": {
-  "mode": "shift",
-  "body": "#ffffff",
-  "amt": 0.12,
-  "shift": 0.21,
-  "glow": "#fdcf52",
-  "glowI": 3.05,
-  "done": false
- },
- "form:vulnore": {
-  "mode": "shift",
-  "body": "#ffffff",
-  "amt": 0.12,
-  "shift": 0.21,
-  "glow": "#fdcf52",
-  "glowI": 3.05,
-  "done": false
- },
- "form:vulnix": {
-  "mode": "shift",
-  "body": "#ffffff",
-  "amt": 0.12,
-  "shift": 0.21,
-  "glow": "#fdcf52",
-  "glowI": 3.05,
-  "done": false
- },
- "form:aurlotl": {
-  "mode": "shift",
-  "body": "#ffffff",
-  "amt": 0.12,
-  "shift": 0.21,
-  "glow": "#fdcf52",
-  "glowI": 3.05,
-  "done": false
- },
- "form:arclotl": {
-  "mode": "shift",
-  "body": "#ffffff",
-  "amt": 0.12,
-  "shift": 0.21,
-  "glow": "#fdcf52",
-  "glowI": 3.05,
-  "done": false
- },
- "form:craglotl": {
-  "mode": "shift",
-  "body": "#ffffff",
-  "amt": 0.12,
-  "shift": 0.21,
-  "glow": "#fdcf52",
-  "glowI": 3.05,
-  "done": false
- },
- "form:lumebear": {
-  "mode": "shift",
-  "body": "#ffffff",
-  "amt": 0.12,
-  "shift": 0.21,
-  "glow": "#fdcf52",
-  "glowI": 3.05,
-  "done": false
- },
- "form:voltbear": {
-  "mode": "shift",
-  "body": "#ffffff",
-  "amt": 0.12,
-  "shift": 0.21,
-  "glow": "#fdcf52",
-  "glowI": 3.05,
-  "done": false
- },
- "form:tidebear": {
-  "mode": "shift",
-  "body": "#ffffff",
-  "amt": 0.12,
-  "shift": 0.21,
-  "glow": "#fdcf52",
-  "glowI": 3.05,
-  "done": false
- },
- "form:aurmere": {
-  "mode": "shift",
-  "body": "#ffffff",
-  "amt": 0.12,
-  "shift": 0.21,
-  "glow": "#fdcf52",
-  "glowI": 3.05,
-  "done": false
- },
- "form:voltmere": {
-  "mode": "shift",
-  "body": "#ffffff",
-  "amt": 0.12,
-  "shift": 0.21,
-  "glow": "#fdcf52",
-  "glowI": 3.05,
-  "done": false
- },
- "form:tidemere": {
-  "mode": "shift",
-  "body": "#ffffff",
-  "amt": 0.12,
-  "shift": 0.21,
-  "glow": "#fdcf52",
-  "glowI": 3.05,
-  "done": false
- },
- "form:voltowl": {
-  "mode": "shift",
-  "body": "#ffffff",
-  "amt": 0.12,
-  "shift": 0.21,
-  "glow": "#fdcf52",
-  "glowI": 3.05,
-  "done": false
- },
- "form:cragowl": {
-  "mode": "shift",
-  "body": "#ffffff",
-  "amt": 0.12,
-  "shift": 0.21,
-  "glow": "#fdcf52",
-  "glowI": 3.05,
-  "done": false
- },
- "form:tideowl": {
-  "mode": "shift",
-  "body": "#ffffff",
-  "amt": 0.12,
-  "shift": 0.21,
-  "glow": "#fdcf52",
-  "glowI": 3.05,
-  "done": false
- },
- "form:croakara": {
-  "mode": "shift",
-  "body": "#ffffff",
-  "amt": 0.12,
-  "shift": 0.21,
-  "glow": "#fdcf52",
-  "glowI": 3.05,
-  "done": false
- },
- "form:croakore": {
-  "mode": "shift",
-  "body": "#ffffff",
-  "amt": 0.12,
-  "shift": 0.21,
-  "glow": "#fdcf52",
-  "glowI": 3.05,
-  "done": false
- },
- "form:croakarc": {
-  "mode": "shift",
-  "body": "#ffffff",
-  "amt": 0.12,
-  "shift": 0.21,
-  "glow": "#fdcf52",
-  "glowI": 3.05,
-  "done": false
- },
- "form:luminarc": {
-  "mode": "shift",
-  "body": "#ffffff",
-  "amt": 0.12,
-  "shift": 0.21,
-  "glow": "#fdcf52",
-  "glowI": 3.05,
-  "done": false
- },
- "form:luminore": {
-  "mode": "shift",
-  "body": "#ffffff",
-  "amt": 0.12,
-  "shift": 0.21,
-  "glow": "#fdcf52",
-  "glowI": 3.05,
-  "done": false
- },
- "form:luminix": {
-  "mode": "shift",
-  "body": "#ffffff",
-  "amt": 0.12,
-  "shift": 0.21,
-  "glow": "#fdcf52",
-  "glowI": 3.05,
-  "done": false
- },
- "form:leparc": {
-  "mode": "shift",
-  "body": "#ffffff",
-  "amt": 0.12,
-  "shift": 0.21,
-  "glow": "#fdcf52",
-  "glowI": 3.05,
-  "done": false
- },
- "form:lepnix": {
-  "mode": "shift",
-  "body": "#ffffff",
-  "amt": 0.12,
-  "shift": 0.21,
-  "glow": "#fdcf52",
-  "glowI": 3.05,
-  "done": false
- },
- "form:lepaura": {
-  "mode": "shift",
-  "body": "#ffffff",
-  "amt": 0.12,
-  "shift": 0.21,
-  "glow": "#fdcf52",
-  "glowI": 3.05,
-  "done": false
- },
- "form:lumari": {
+ "form:noctore": {
   "mode": "shift",
   "body": "#ffffff",
   "amt": 0.12,
@@ -494,7 +1574,7 @@
   "glowI": 3.05,
   "done": false
  },
- "form:noctara": {
+ "form:tidebear": {
   "mode": "shift",
   "body": "#ffffff",
   "amt": 0.12,
@@ -503,7 +1583,7 @@
   "glowI": 3.05,
   "done": false
  },
- "form:noctore": {
+ "form:tidemere": {
   "mode": "shift",
   "body": "#ffffff",
   "amt": 0.12,
@@ -512,7 +1592,7 @@
   "glowI": 3.05,
   "done": false
  },
- "form:noctix": {
+ "form:tideowl": {
   "mode": "shift",
   "body": "#ffffff",
   "amt": 0.12,
@@ -521,1156 +1601,85 @@
   "glowI": 3.05,
   "done": false
  },
- "awakened:orethar": {
-  "mode": "replace",
-  "body": "#0dfa00",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:vulnoraya": {
-  "mode": "replace",
-  "body": "#016593",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:vulnoris": {
-  "mode": "replace",
-  "body": "#050505",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:vulnorun": {
-  "mode": "replace",
-  "body": "#470286",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:vulnitar": {
-  "mode": "replace",
-  "body": "#0dfa00",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:marelle": {
-  "mode": "replace",
-  "body": "#016593",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:vulnisk": {
-  "mode": "replace",
-  "body": "#050505",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:vulnixeth": {
-  "mode": "replace",
-  "body": "#470286",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:luminok": {
-  "mode": "replace",
-  "body": "#0dfa00",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:lumilys": {
-  "mode": "replace",
-  "body": "#02aaf7",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:lumivex": {
-  "mode": "replace",
-  "body": "#050505",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:elhae": {
-  "mode": "replace",
-  "body": "#920286",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:luminthar": {
-  "mode": "replace",
-  "body": "#0dfa00",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:lumicelle": {
-  "mode": "replace",
-  "body": "#016593",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:arcet": {
-  "mode": "replace",
-  "body": "#050505",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:lumiceth": {
-  "mode": "replace",
-  "body": "#470286",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:orebrak": {
-  "mode": "replace",
-  "body": "#0dfa00",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:lumoraya": {
-  "mode": "replace",
-  "body": "#016593",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:lumorvex": {
-  "mode": "replace",
-  "body": "#050505",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:lumorun": {
-  "mode": "replace",
-  "body": "#470286",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:lumixok": {
-  "mode": "replace",
-  "body": "#0dfa00",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:marisse": {
-  "mode": "replace",
-  "body": "#016593",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:lumixis": {
-  "mode": "replace",
-  "body": "#050505",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:lumixeth": {
-  "mode": "replace",
-  "body": "#470286",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:mystowk": {
-  "mode": "replace",
-  "body": "#0dfa00",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:mystowelle": {
-  "mode": "replace",
-  "body": "#02aaf7",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:mystowis": {
-  "mode": "replace",
-  "body": "#050505",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:mysteth": {
-  "mode": "replace",
-  "body": "#920286",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:croakarkor": {
-  "mode": "replace",
-  "body": "#0dfa00",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:croakarielle": {
-  "mode": "replace",
-  "body": "#02aaf7",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:arcvik": {
-  "mode": "replace",
-  "body": "#050505",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:croakarcun": {
-  "mode": "replace",
-  "body": "#920286",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:croakgulp": {
-  "mode": "replace",
-  "body": "#0dfa00",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:croakalys": {
-  "mode": "replace",
-  "body": "#016593",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:croakavis": {
-  "mode": "replace",
-  "body": "#050505",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:araeth": {
-  "mode": "replace",
-  "body": "#470286",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:oregrak": {
-  "mode": "replace",
-  "body": "#0dfa00",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:croakorelle": {
-  "mode": "replace",
-  "body": "#016593",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:croakoris": {
-  "mode": "replace",
-  "body": "#050505",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:croakormyr": {
-  "mode": "replace",
-  "body": "#470286",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:croakrillok": {
-  "mode": "replace",
-  "body": "#0dfa00",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:rillesse": {
-  "mode": "replace",
-  "body": "#016593",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:croakrillvex": {
-  "mode": "replace",
-  "body": "#050505",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:croakrilleth": {
-  "mode": "replace",
-  "body": "#470286",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:tidowrok": {
-  "mode": "replace",
-  "body": "#0dfa00",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:tidelle": {
-  "mode": "replace",
-  "body": "#016593",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:tidowsk": {
-  "mode": "replace",
-  "body": "#050505",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:tidowmyr": {
-  "mode": "replace",
-  "body": "#470286",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:mesathar": {
-  "mode": "replace",
-  "body": "#0dfa00",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:mesamelle": {
-  "mode": "replace",
-  "body": "#02aaf7",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:mesamis": {
-  "mode": "replace",
-  "body": "#050505",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:mesamun": {
-  "mode": "replace",
-  "body": "#920286",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:arclotar": {
-  "mode": "replace",
-  "body": "#0dfa00",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:arclelle": {
-  "mode": "replace",
-  "body": "#02aaf7",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:arcis": {
-  "mode": "replace",
-  "body": "#050505",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:arclun": {
-  "mode": "replace",
-  "body": "#920286",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:aurmerok": {
-  "mode": "replace",
-  "body": "#0dfa00",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:aurmelys": {
-  "mode": "replace",
-  "body": "#016593",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:aurmevex": {
-  "mode": "replace",
-  "body": "#050505",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:aurhael": {
-  "mode": "replace",
-  "body": "#470286",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:cragkor": {
-  "mode": "replace",
-  "body": "#0dfa00",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:craglaya": {
-  "mode": "replace",
-  "body": "#016593",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:craglix": {
-  "mode": "replace",
-  "body": "#050505",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:craglomyr": {
-  "mode": "replace",
-  "body": "#470286",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:voltmerkor": {
-  "mode": "replace",
-  "body": "#0dfa00",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:voltmeraya": {
-  "mode": "replace",
-  "body": "#016593",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:voltvis": {
-  "mode": "replace",
-  "body": "#050505",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:voltmeth": {
-  "mode": "replace",
-  "body": "#470286",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:voltowrak": {
-  "mode": "replace",
-  "body": "#0dfa00",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:voltowaya": {
-  "mode": "replace",
-  "body": "#016593",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:voltwis": {
-  "mode": "replace",
-  "body": "#050505",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:voltoweth": {
-  "mode": "replace",
-  "body": "#470286",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:tidemok": {
-  "mode": "replace",
-  "body": "#0dfa00",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:tidessa": {
-  "mode": "replace",
-  "body": "#016593",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:tidemerk": {
-  "mode": "replace",
-  "body": "#050505",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:tidemyr": {
-  "mode": "replace",
-  "body": "#470286",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:marlothar": {
-  "mode": "replace",
-  "body": "#0dfa00",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:marnami": {
-  "mode": "replace",
-  "body": "#016593",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:marlivex": {
-  "mode": "replace",
-  "body": "#050505",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:marleth": {
-  "mode": "replace",
-  "body": "#470286",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:noctarok": {
-  "mode": "replace",
-  "body": "#0dfa00",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:noctaralys": {
-  "mode": "replace",
-  "body": "#02aaf7",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:noctavex": {
-  "mode": "replace",
-  "body": "#050505",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:aethun": {
-  "mode": "replace",
-  "body": "#920286",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:lumarkor": {
-  "mode": "replace",
-  "body": "#0dfa00",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:lumarelle": {
-  "mode": "replace",
-  "body": "#02aaf7",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:lumaris": {
-  "mode": "replace",
-  "body": "#050505",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:sylun": {
-  "mode": "replace",
-  "body": "#920286",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:noctarkor": {
-  "mode": "replace",
-  "body": "#0dfa00",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:noctarcelle": {
-  "mode": "replace",
-  "body": "#016593",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:keravis": {
-  "mode": "replace",
-  "body": "#050505",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:noctarceth": {
-  "mode": "replace",
-  "body": "#470286",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:voltarok": {
-  "mode": "replace",
-  "body": "#0dfa00",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:voltarelle": {
-  "mode": "replace",
-  "body": "#016593",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:fulvex": {
-  "mode": "replace",
-  "body": "#050505",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:voltareth": {
-  "mode": "replace",
-  "body": "#470286",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:geothar": {
-  "mode": "replace",
-  "body": "#0dfa00",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:obsidaya": {
-  "mode": "replace",
-  "body": "#016593",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:obsidis": {
-  "mode": "replace",
-  "body": "#050505",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:obsidmyr": {
-  "mode": "replace",
-  "body": "#470286",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:petrakor": {
-  "mode": "replace",
-  "body": "#0dfa00",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:noctorelle": {
-  "mode": "replace",
-  "body": "#016593",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:noctoris": {
-  "mode": "replace",
-  "body": "#050505",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:noctormyr": {
-  "mode": "replace",
-  "body": "#470286",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:noctithar": {
-  "mode": "replace",
-  "body": "#0dfa00",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:undelle": {
-  "mode": "replace",
-  "body": "#016593",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:noctivex": {
-  "mode": "replace",
-  "body": "#050505",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:noctixeth": {
-  "mode": "replace",
-  "body": "#470286",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:tidarok": {
-  "mode": "replace",
-  "body": "#0dfa00",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:nimbelle": {
-  "mode": "replace",
-  "body": "#016593",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:tidarvex": {
-  "mode": "replace",
-  "body": "#050505",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:tidareth": {
-  "mode": "replace",
-  "body": "#470286",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:lumebrak": {
-  "mode": "replace",
-  "body": "#0dfa00",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:lumebaya": {
-  "mode": "replace",
-  "body": "#02aaf7",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:lumebis": {
-  "mode": "replace",
-  "body": "#050505",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:lumun": {
-  "mode": "replace",
-  "body": "#920286",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:aurlok": {
-  "mode": "replace",
-  "body": "#0dfa00",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:aurlysse": {
-  "mode": "replace",
-  "body": "#016593",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:aurlis": {
-  "mode": "replace",
-  "body": "#050505",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:aureth": {
-  "mode": "replace",
-  "body": "#470286",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:lepnithar": {
-  "mode": "replace",
-  "body": "#0dfa00",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:maraya": {
-  "mode": "replace",
-  "body": "#02aaf7",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:lepnivex": {
-  "mode": "replace",
-  "body": "#050505",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:lepnixeth": {
-  "mode": "replace",
-  "body": "#920286",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:leparkor": {
-  "mode": "replace",
-  "body": "#0dfa00",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:leparaya": {
-  "mode": "replace",
-  "body": "#016593",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:brontis": {
-  "mode": "replace",
-  "body": "#050505",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
- },
- "awakened:leparceth": {
-  "mode": "replace",
-  "body": "#470286",
-  "amt": 1,
-  "shift": 0.5,
-  "glow": "#fcce4d",
-  "glowI": 1.5,
-  "done": false
+ "form:voltari": {
+  "mode": "shift",
+  "body": "#fcfdfd",
+  "amt": 0.14,
+  "shift": 0.22,
+  "glow": "#ffd152",
+  "glowI": 3.05,
+  "done": true
+ },
+ "form:voltbear": {
+  "mode": "shift",
+  "body": "#ffffff",
+  "amt": 0.12,
+  "shift": 0.21,
+  "glow": "#fdcf52",
+  "glowI": 3.05,
+  "done": false
+ },
+ "form:voltmere": {
+  "mode": "shift",
+  "body": "#ffffff",
+  "amt": 0.12,
+  "shift": 0.21,
+  "glow": "#fdcf52",
+  "glowI": 3.05,
+  "done": false
+ },
+ "form:voltowl": {
+  "mode": "shift",
+  "body": "#ffffff",
+  "amt": 0.12,
+  "shift": 0.21,
+  "glow": "#fdcf52",
+  "glowI": 3.05,
+  "done": false
+ },
+ "form:vulnara": {
+  "mode": "shift",
+  "body": "#fcfdfd",
+  "amt": 0,
+  "shift": 0.35,
+  "glow": "#fdb944",
+  "glowI": 3.05,
+  "done": true
+ },
+ "form:vulnarc": {
+  "mode": "shift",
+  "body": "#ffffff",
+  "amt": 0.12,
+  "shift": 0.21,
+  "glow": "#fdcf52",
+  "glowI": 3.05,
+  "done": false
+ },
+ "form:vulnix": {
+  "mode": "shift",
+  "body": "#ffffff",
+  "amt": 0.12,
+  "shift": 0.21,
+  "glow": "#fdcf52",
+  "glowI": 3.05,
+  "done": false
+ },
+ "form:vulnore": {
+  "mode": "shift",
+  "body": "#ffffff",
+  "amt": 0.12,
+  "shift": 0.21,
+  "glow": "#fdcf52",
+  "glowI": 3.05,
+  "done": false
+ },
+ "manamal:stillwyrm": {
+  "mode": "shift",
+  "body": "#003804",
+  "amt": 0.41,
+  "shift": 0.27,
+  "glow": "#0c0d0d",
+  "glowI": 2.05,
+  "done": true
  }
 }
