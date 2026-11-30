@@ -77,8 +77,8 @@ ok(awaken(ready, 'fox', 'champion', STRONG)?.awakened === 'champion', 'awaken se
 ok(awaken(ready, 'fox', 'champion', WEAK) === null, 'awaken refuses unmet keys')
 ok(awaken(pot(fox, 'mana', [], 0), 'fox', 'champion', WEAK, true)?.awakened === 'champion', 'force skips the keys')
 ok(awaken(pot(fox, undefined, [], 0), 'fox', 'champion', WEAK, true) === null, 'force still needs a second form')
-const rabbit = 'mana_seed_rabbit' // Lepaura (rabbit, Mana): no awakened names yet -> an unnamed line
-ok(awaken(pot(rabbit, 'mana', [], 0), 'rabbit', 'champion', WEAK, true) === null, 'force refuses an unnamed branch (no model)')
+const rabbit = 'mana_seed_rabbit' // Lepore (rabbit, Earth): no awakened names in code yet -> an unnamed line (was Lepaura: named + public since sheet 35)
+ok(awaken(pot(rabbit, 'earth', [], 0), 'rabbit', 'champion', WEAK, true) === null, 'force refuses an unnamed branch (no model)')
 
 // ── the look: owner sees every line; players see the PUBLIC lines only (M244 public 11-28; MOVED from 'every line's flag off')
 const aw = { ...ready, awakened: 'champion' as const }
@@ -113,15 +113,15 @@ ok(autoAwaken(ready, 'fox', STRONG) === null, 'hook: default flags -> Vulnara (h
 ok(autoAwaken(ready, 'fox', WEAK, FLAG_ON) === null, 'hook: flag ON but a key unmet (stat) -> nothing')
 ok(autoAwaken(pot(fox, 'mana', steep({ mana: 4, earth: 3 }), BOND_MAX - 1), 'fox', STRONG, FLAG_ON) === null, 'hook: flag ON but bond short -> nothing')
 ok(autoAwaken(pot(fox, 'mana', steep({ mana: 4, earth: 3 }), BOND_MAX, { awakened: 'champion' }), 'fox', STRONG, FLAG_ON) === null, 'hook: already awakened -> nothing')
-ok(autoAwaken(pot(rabbit, 'mana', steep({ mana: 4, earth: 3 }), BOND_MAX), 'rabbit', STRONG, new Set(['lepaura'])) === null, 'hook: unnamed branch -> nothing')
+ok(autoAwaken(pot(rabbit, 'earth', steep({ earth: 4, mana: 3 }), BOND_MAX), 'rabbit', STRONG, new Set(['lepore'])) === null, 'hook: unnamed branch -> nothing')
 ok(autoAwaken(ready, 'fox', STRONG, new Set(['luminore'])) === null, "hook: another line's flag does not open hers")
 
 // ── M244 PUBLIC (11-28): the 21 finished lines + Alex's 11-28 21:1x pass ('Public now': sheets 25 Noctore, 26 Noctix, 27 Lumebear,
 // 28 Aurlotl, 30 Leparc) = 26. Every public line has all four awakened looks wired AND each glb on disk; Vulnara (held), Tidari
 // (redo, held; Lepnix public 11-29 = 27) and every unmodelled / unpassed line stay closed; a public line's ready spirit awakens by herself (DEFAULT flags).
-const EXPECT_PUBLIC = 'arclotl,aurlotl,aurmere,cragbear,craglotl,cragowl,croakara,croakarc,croakore,croakrill,leparc,lepnix,lumebear,luminarc,luminel,luminix,luminore,marlotl,mesamere,mystowl,noctix,noctore,tidebear,tidemere,tideowl,voltmere,voltowl,vulnarc,vulnix,vulnore'
+const EXPECT_PUBLIC = 'arclotl,aurlotl,aurmere,cragbear,craglotl,cragowl,croakara,croakarc,croakore,croakrill,leparc,lepaura,lepnix,lumebear,luminarc,luminel,luminix,luminore,marlotl,mesamere,mystowl,noctix,noctore,tidebear,tidemere,tideowl,voltmere,voltowl,vulnarc,vulnix,vulnore'
 // the named set grows with every owner-preview sheet (M244 sheets 22+): a named line is public ONLY by being listed in AWAKEN_PUBLIC_LINES
-ok([...AWAKEN_PUBLIC_LINES].sort().join() === EXPECT_PUBLIC && AWAKEN_PUBLIC_LINES.size === 30 && [...AWAKEN_PUBLIC_LINES].every(l => l in AWAKENED_NAMES), `30 public lines (26 + Lepnix 11-29 + Tidebear 11-30 + Cragowl 11-30 + Cragbear 11-30), each a named line, never a held nor an owner-preview sheet (${[...AWAKEN_PUBLIC_LINES].sort()})`)
+ok([...AWAKEN_PUBLIC_LINES].sort().join() === EXPECT_PUBLIC && AWAKEN_PUBLIC_LINES.size === 31 && [...AWAKEN_PUBLIC_LINES].every(l => l in AWAKENED_NAMES), `31 public lines (26 + Lepnix 11-29 + Tidebear 11-30 + Cragowl 11-30 + Cragbear 11-30 + Lepaura 11-30), each a named line, never a held nor an owner-preview sheet (${[...AWAKEN_PUBLIC_LINES].sort()})`)
 ok(AWAKEN_HELD_LINES.has('vulnara') && !AWAKEN_PUBLIC_LINES.has('vulnara'), 'Vulnara held, not public')
 for (const l of ['tidari']) ok(AWAKEN_HELD_LINES.has(l) && !AWAKEN_PUBLIC_LINES.has(l) && l in AWAKENED_NAMES, `${l}: named + modelled but held (Alex: redo), not public`)
 for (const l of ['lumari', 'voltari', 'obsidari', 'noctara', 'noctarc']) ok(!AWAKEN_PUBLIC_LINES.has(l), `${l}: owner-preview sheet, not public`)
