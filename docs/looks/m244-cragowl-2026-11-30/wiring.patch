@@ -1,0 +1,126 @@
+diff --git a/scripts/m244-awakened-check.mts b/scripts/m244-awakened-check.mts
+index 5de787b5..20efe636 100644
+--- a/scripts/m244-awakened-check.mts
++++ b/scripts/m244-awakened-check.mts
+@@ -22,7 +22,7 @@ const AW = GALLERY.filter(r => r.aw && (!ONLY.length || ONLY.includes(r.num)))
+ // PROP-STRIP 11-29 (Alex 11-28: nothing that is not part of her, so she moves normally): forms whose WHOLE aura was a ground prop now ship
+ // with no aura part at all (as the base forms). For them the assert flips: no aura mesh mounted. Add a look here only when its sculpt drops the part.
+ const NO_AURA = new Set(['cragkor', 'craglaya', 'craglix', 'marlothar', 'marnami', 'vulnitar', 'vulnixeth', 'noctithar', 'undelle', 'noctivex', 'aurlok', 'arcvik', 'oregrak', 'tidarok', 'vulnavex', 'arcvex', 'vulnoris', 'vulnisk', 'croakavis'])   // + echo-strip 11-29: the echo copies are moves, not her body (prop-library-2026-11-29)
+-/* +4 Noctix, sheet 26; +4 Tidari, sheet 24; +4 Lumebear, sheet 27; +4 Aurlotl, sheet 28; +4 Lepnix, sheet 29; +4 Leparc, sheet 30; +4 Tidebear, sheet 31 */ ok(GALLERY.filter(r => r.aw).length === 140, `140 awakened rows in the roster (${GALLERY.filter(r => r.aw).map(r => `#${r.num} ${r.name}`).join(', ')})`)
++/* +4 Noctix, sheet 26; +4 Tidari, sheet 24; +4 Lumebear, sheet 27; +4 Aurlotl, sheet 28; +4 Lepnix, sheet 29; +4 Leparc, sheet 30; +4 Tidebear, sheet 31; +4 Cragowl, sheet 32 */ ok(GALLERY.filter(r => r.aw).length === 144, `144 awakened rows in the roster (${GALLERY.filter(r => r.aw).map(r => `#${r.num} ${r.name}`).join(', ')})`)
+ const br = await puppeteer.launch({ protocolTimeout: 900000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
+ try {
+   const errs: string[] = []
+@@ -191,7 +191,7 @@ try {
+         ok(lo >= -0.0015 && bhi < BODY_UP[c], `#${row.num} ${c}: nothing under the ground (lowest body / aura ${(lo * 1000).toFixed(1)} mm glb) and her body on it (body lowest at most ${(bhi * 1000).toFixed(1)} mm)`)
+       }
+     }
+-    if (['mystowk', 'mystowelle', 'mystowis', 'mysteth', 'tidowrok', 'tidelle', 'tidowsk', 'tidowmyr', 'voltowrak', 'voltowaya', 'voltwis', 'voltoweth'].includes(look)) {   // + sheet 13: Tideowl's four, the same owl rig; + sheet 10: Voltowl's four   // sheet 8: Mystowl's four are OWLS on the live owl rig: on the ground in idle / walk / sit, the run is flight
++    if (['mystowk', 'mystowelle', 'mystowis', 'mysteth', 'tidowrok', 'tidelle', 'tidowsk', 'tidowmyr', 'voltowrak', 'voltowaya', 'voltwis', 'voltoweth', 'cragrend', 'cragowenne', 'cragowvex', 'cragowun'].includes(look)) {   // + sheet 32: Cragowl's four; + sheet 13: Tideowl's four, the same owl rig; + sheet 10: Voltowl's four   // sheet 8: Mystowl's four are OWLS on the live owl rig: on the ground in idle / walk / sit, the run is flight
+       const s1 = await sample('idle', 2, 100), names = s1?.names ?? []
+       ok(['b_tuft_l', 'b_wing4_r', 'b_foot_l', 'b_tail2', 'b_lids'].every(x => names.includes(x)) && !names.includes('b_hover'), `#${row.num} on the owl rig (${names.length} bones: tufts, four-joint wings, feet, no hover)`)
+       for (const c of ['idle', 'walk', 'sit', 'lie']) {   // the walk is a two-footed HOP (up in the air between landings), so only idle / sit / lie must sit ON the ground
+diff --git a/src/app/shimmer/dev/editors/spirit-gallery.ts b/src/app/shimmer/dev/editors/spirit-gallery.ts
+index 9607908a..417ac1cd 100644
+--- a/src/app/shimmer/dev/editors/spirit-gallery.ts
++++ b/src/app/shimmer/dev/editors/spirit-gallery.ts
+@@ -37,6 +37,7 @@ export const AWAKENED: readonly (readonly [Species, GalleryElement, AwakenedBran
+   .concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['rabbit', 'water', b]))   // M244 sheet 29: Lepnix's four (rabbit, the first Lepara-line sheet)
+   .concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['rabbit', 'storm', b]))   // M244 sheet 30: Leparc's four (rabbit, Storm)
+   .concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['water-bear', 'water', b]))   // M244 sheet 31: Tidebear's four (water-bear, the second Dewbear-line sheet)
++  .concat(AWAKENED_BRANCHES.map((b): readonly [Species, GalleryElement, AwakenedBranch] => ['owl', 'earth', b]))   // M244 sheet 32: Cragowl's four (owl, Earth)
+ 
+ export type GalleryRow = {
+   /** grimoire # (1-50) */ num: number
+diff --git a/src/app/shimmer/open/ather/spirit-awaken.test.ts b/src/app/shimmer/open/ather/spirit-awaken.test.ts
+index 4f88da89..2752d5e9 100644
+--- a/src/app/shimmer/open/ather/spirit-awaken.test.ts
++++ b/src/app/shimmer/open/ather/spirit-awaken.test.ts
+@@ -119,9 +119,9 @@ ok(autoAwaken(ready, 'fox', STRONG, new Set(['luminore'])) === null, "hook: anot
+ // ── M244 PUBLIC (11-28): the 21 finished lines + Alex's 11-28 21:1x pass ('Public now': sheets 25 Noctore, 26 Noctix, 27 Lumebear,
+ // 28 Aurlotl, 30 Leparc) = 26. Every public line has all four awakened looks wired AND each glb on disk; Vulnara (held), Tidari
+ // (redo, held; Lepnix public 11-29 = 27) and every unmodelled / unpassed line stay closed; a public line's ready spirit awakens by herself (DEFAULT flags).
+-const EXPECT_PUBLIC = 'arclotl,aurlotl,aurmere,craglotl,croakara,croakarc,croakore,croakrill,leparc,lepnix,lumebear,luminarc,luminel,luminix,luminore,marlotl,mesamere,mystowl,noctix,noctore,tidebear,tidemere,tideowl,voltmere,voltowl,vulnarc,vulnix,vulnore'
++const EXPECT_PUBLIC = 'arclotl,aurlotl,aurmere,craglotl,cragowl,croakara,croakarc,croakore,croakrill,leparc,lepnix,lumebear,luminarc,luminel,luminix,luminore,marlotl,mesamere,mystowl,noctix,noctore,tidebear,tidemere,tideowl,voltmere,voltowl,vulnarc,vulnix,vulnore'
+ // the named set grows with every owner-preview sheet (M244 sheets 22+): a named line is public ONLY by being listed in AWAKEN_PUBLIC_LINES
+-ok([...AWAKEN_PUBLIC_LINES].sort().join() === EXPECT_PUBLIC && AWAKEN_PUBLIC_LINES.size === 28 && [...AWAKEN_PUBLIC_LINES].every(l => l in AWAKENED_NAMES), `28 public lines (26 + Lepnix 11-29 + Tidebear 11-30), each a named line, never a held nor an owner-preview sheet (${[...AWAKEN_PUBLIC_LINES].sort()})`)
++ok([...AWAKEN_PUBLIC_LINES].sort().join() === EXPECT_PUBLIC && AWAKEN_PUBLIC_LINES.size === 29 && [...AWAKEN_PUBLIC_LINES].every(l => l in AWAKENED_NAMES), `29 public lines (26 + Lepnix 11-29 + Tidebear 11-30 + Cragowl 11-30), each a named line, never a held nor an owner-preview sheet (${[...AWAKEN_PUBLIC_LINES].sort()})`)
+ ok(AWAKEN_HELD_LINES.has('vulnara') && !AWAKEN_PUBLIC_LINES.has('vulnara'), 'Vulnara held, not public')
+ for (const l of ['tidari']) ok(AWAKEN_HELD_LINES.has(l) && !AWAKEN_PUBLIC_LINES.has(l) && l in AWAKENED_NAMES, `${l}: named + modelled but held (Alex: redo), not public`)
+ for (const l of ['lumari', 'voltari', 'obsidari', 'noctara', 'noctarc']) ok(!AWAKEN_PUBLIC_LINES.has(l), `${l}: owner-preview sheet, not public`)
+diff --git a/src/app/shimmer/open/ather/spirit-awaken.ts b/src/app/shimmer/open/ather/spirit-awaken.ts
+index 6d1c1f77..716a3cd7 100644
+--- a/src/app/shimmer/open/ather/spirit-awaken.ts
++++ b/src/app/shimmer/open/ather/spirit-awaken.ts
+@@ -51,6 +51,7 @@ export const AWAKEN_PUBLIC_LINES: ReadonlySet<string> = new Set<string>([
+   'mesamere', 'aurmere', 'voltmere', 'tidemere',
+   'arclotl', 'craglotl', 'marlotl',
+   'noctore', 'noctix', 'lumebear', 'aurlotl', 'leparc', 'lepnix',   // M244 sheets 25 26 27 28 30 (Alex 11-28 'Public now')
++  'cragowl',   // M244 sheet 32 (11-30: art locked by Alex 'yes x 24'; ships public like the passed lines, hub passes the look)
+   'tidebear',   // M244 sheet 31 (11-30: art locked by Alex 'yes x 24'; ships public like the passed lines, hub passes the look)
+ ].filter(l => !AWAKEN_HELD_LINES.has(l)))
+ 
+diff --git a/src/app/shimmer/open/ather/spirit-awakened.test.ts b/src/app/shimmer/open/ather/spirit-awakened.test.ts
+index a7cba595..2ef7df22 100644
+--- a/src/app/shimmer/open/ather/spirit-awakened.test.ts
++++ b/src/app/shimmer/open/ather/spirit-awakened.test.ts
+@@ -35,7 +35,7 @@ ok(mysNames.join() === 'mystowk,mystowelle,mystowis,mysteth', `Mystowl's four in
+ // M244 sheet 9b: Croakarc's four (their own test: spirit-croakaw.test.ts)
+ const croakNames = AWAKENED_BRANCHES.map(b => AWAKENED_NAMES.croakarc![b].toLowerCase())
+ // M244 sheets 11 + 12: Croakara's + Croakore's four (their own tests: spirit-croakaraw.test.ts, spirit-croakorew.test.ts)
+-const croakMoreNames = (['croakara', 'croakore', 'croakrill', 'tideowl', 'mesamere', 'arclotl', 'aurmere', 'craglotl', 'voltmere', 'voltowl', 'tidemere', 'marlotl', 'noctara', 'lumari', 'noctarc', 'voltari', 'obsidari', 'tidari', 'noctore', 'noctix', 'lumebear', 'aurlotl', 'lepnix', 'leparc', 'tidebear'] as const).flatMap(f => AWAKENED_BRANCHES.map(b => AWAKENED_NAMES[f]![b].toLowerCase()))
++const croakMoreNames = (['cragowl', 'croakara', 'croakore', 'croakrill', 'tideowl', 'mesamere', 'arclotl', 'aurmere', 'craglotl', 'voltmere', 'voltowl', 'tidemere', 'marlotl', 'noctara', 'lumari', 'noctarc', 'voltari', 'obsidari', 'tidari', 'noctore', 'noctix', 'lumebear', 'aurlotl', 'lepnix', 'leparc', 'tidebear'] as const).flatMap(f => AWAKENED_BRANCHES.map(b => AWAKENED_NAMES[f]![b].toLowerCase()))
+ ok(Object.keys(AWAKENED_FORMS).sort().join() === [...names, ...stormNames, ...earthNames, ...waterNames, ...lumNames, ...arcNames, ...oreNames, ...mixNames, ...mysNames, ...croakNames, ...croakMoreNames].sort().join(), 'one look per name, no more')
+ for (const [el, list] of [['mana', names], ['storm', stormNames], ['earth', earthNames], ['water', waterNames]] as const) for (const n of list) {
+   const vulnara = SECOND_FORMS.fox![el]!, parent = el === 'mana' ? 'vulnara' : el === 'storm' ? 'vulnarc' : el === 'earth' ? 'vulnore' : 'vulnix'
+diff --git a/src/app/shimmer/open/ather/spirit-models.ts b/src/app/shimmer/open/ather/spirit-models.ts
+index 9c202e00..61cec621 100644
+--- a/src/app/shimmer/open/ather/spirit-models.ts
++++ b/src/app/shimmer/open/ather/spirit-models.ts
+@@ -941,6 +941,25 @@ export const TIDEBEAR_AWAKENED: Readonly<Record<string, SpiritLook>> = {
+   tidebvex: tidebearAw('tidebvex', '#9aeeff'),
+   tidebmyr: tidebearAw('tidebmyr', '#b0f2ff'),
+ }
++// M244 sheet 32 (assets 11-30): CRAGOWL's four (Earth), PUBLIC (docs/looks/m244-cragowl-2026-11-30): sheet 10's route off the live Cragowl,
++// her sculpt re-shaped by name (sculpt_cragaw.py imports m202 sculpt_cragowl.py) on the live owl rig (rig_owl.py via rig_cragaw.py: 25 bones,
++// six clips, the run is flight). Cragrend the heavy pure Champion (canon: the earthy griffin build; the art's four legs need their own rig,
++// flagged), wings spread; Cragowenne amber, wings down like a skirt dressed in flowers; Cragowvex lean, the biggest antlers, wings swept up;
++// Cragowun brown (hub note), antlers swept back. 'aura' = her motif as ENERGY: amber chevron cracks + wing-root seams / glowing flowers,
++// breast scales + drifting petals / a dust-and-leaf trail / a ring of granite feather-stones with amber hearts + a halo. glbLen = metrics glb_long.
++export const CRAGOWL_AW_DIAL: Readonly<Record<string, number>> = { cragrend: 2.69, cragowenne: 2.42, cragowvex: 2.48, cragowun: 2.48 }
++export const CRAGOWL_AW_LEN: Readonly<Record<string, number>> = { cragrend: 0, cragowenne: 0, cragowvex: 0, cragowun: 0 }
++const cragowlAw = (name: string, aura: string): SpiritLook => {
++  const b = SECOND_FORMS.owl!.earth!, base = SPIRIT_RIGS.owl!, h = base.h * CRAGOWL_AW_DIAL[name]
++  return { ...b, name, url: `/open/spirits/${name}-rigged.glb`, h, trot: grownTrot(base.trot, base.h, h), rig: { ...b.rig!, glbLen: CRAGOWL_AW_LEN[name] },
++    glow: { part: 'aura', emissive: aura, lo: 0.45, hi: 0.9, hz: 0.4, energy: true } }
++}
++export const CRAGOWL_AWAKENED: Readonly<Record<string, SpiritLook>> = {
++  cragrend: cragowlAw('cragrend', '#ffb040'),
++  cragowenne: cragowlAw('cragowenne', '#ffd0a0'),
++  cragowvex: cragowlAw('cragowvex', '#f0c880'),
++  cragowun: cragowlAw('cragowun', '#ffd27a'),
++}
+ // M244 sheet 29 (assets 11-29): LEPNIX's four (Water), owner preview, the first Lepara-line sheet (docs/looks/m244-lepnix-2026-11-28): a
+ // RE-SHAPE (canon names no break-out for Lepnix): the live Lepnix's unicorn foal re-shaped by name to each locked art (sculpt_lepnixaw.py),
+ // on her own four-legged rig + clips (m202 rig_lep.py FOAL + trot_lepnix.py via rig_lepnixaw.py, 20 bones). Lepnithar the heavy one (thick
+@@ -1108,6 +1127,7 @@ export const AWAKENED_FORMS: Readonly<Record<string, SpiritLook>> = {
+   ...NOCTIX_AWAKENED,   // M244 sheet 26: Noctix's four (above)
+   ...LUMEBEAR_AWAKENED,   // M244 sheet 27: Lumebear's four (above)
+   ...TIDEBEAR_AWAKENED,   // M244 sheet 31: Tidebear's four (above)
++  ...CRAGOWL_AWAKENED,   // M244 sheet 32: Cragowl's four (above)
+   ...LEPNIX_AWAKENED,   // M244 sheet 29: Lepnix's four (above)
+   ...LEPARC_AWAKENED,   // M244 sheet 30: Leparc's four (above)
+   ...TIDE_AWAKENED,   // M244 sheet 11: Tidemere's four (above, on her glide rig)
+diff --git a/src/app/shimmer/spirits/spirit.ts b/src/app/shimmer/spirits/spirit.ts
+index 506d099d..babf204d 100644
+--- a/src/app/shimmer/spirits/spirit.ts
++++ b/src/app/shimmer/spirits/spirit.ts
+@@ -199,6 +199,8 @@ export const AWAKENED_NAMES: Readonly<Partial<Record<string, Readonly<Record<Awa
+   lumebear: { champion: 'Lumebrak', virtuoso: 'Lumebaya', ace: 'Lumebis', enigma: 'Lumun' },
+   // M244 sheet 31: Tidebear (Water), same canon line (art LOCKED athernyx #093-096, Alex 'yes x 24' ad52199); Hibernyx = the pure Virtuoso (ruled 2026-07-05)
+   tidebear: { champion: 'Tidebrok', virtuoso: 'Hibernyx', ace: 'Tidebvex', enigma: 'Tidebmyr' },
++  // M244 sheet 32: Cragowl (Earth), canon spirits-species.md 'Named, the Athowl line' (art LOCKED athernyx #069-072, Alex 'yes x 24' ad52199); Cragrend = the pure Champion
++  cragowl: { champion: 'Cragrend', virtuoso: 'Cragowenne', ace: 'Cragowvex', enigma: 'Cragowun' },
+   // M244 sheet 28: Aurlotl (Mana), canon spirits-species.md 'Aurlotl (Mana)' (art LOCKED athernyx #117-120, Magii #19149; Aureth picked by Alex 11-28)
+   aurlotl: { champion: 'Aurlok', virtuoso: 'Aurlysse', ace: 'Aurlis', enigma: 'Aureth' },
+   // M244 sheet 29: Lepnix (Water), canon spirits-species.md 'Named, the Lepara line' (art LOCKED athernyx #121-124, Magii #19149; Lepnixeth picked by Alex 11-28)

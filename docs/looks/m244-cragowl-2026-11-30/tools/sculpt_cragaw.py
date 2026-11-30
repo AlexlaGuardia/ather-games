@@ -33,7 +33,7 @@ def tube(Q, r0, r1, col, n=6):
     if (np.cross(P[F[0][1]] - P[F[0][0]], P[F[0][2]] - P[F[0][0]]) @ (P[F[0][0]] - c[0])) < 0: F = F[:, ::-1]
     return P, F, col
 def outward(P, F):
-    c = P.mean(0); return np.array([f if (np.cross(P[f[1]] - P[f[0]], P[f[2]] - P[f[0]]) @ (P[f].mean(0) - c)) > 0 else f[::-1] for f in F])
+    F = np.asarray(F); c = P.mean(0); return np.array([f if (np.cross(P[f[1]] - P[f[0]], P[f[2]] - P[f[0]]) @ (P[f].mean(0) - c)) > 0 else f[::-1] for f in F])
 def blob(p, ax, col, k=6):
     """a lens / stone: a k-gon double cone round axis ax (half sizes: (radius_u, radius_v, half_thickness)) at p"""
     p = V3(*p); u, v, n = ax[0], ax[1], ax[2]
@@ -164,9 +164,9 @@ elif FORM == 'cragowvex':
     # ACE: the low fast flier: a lean teardrop body, a big head with the BIGGEST antlers, an open beak, long wings swept up + back at rest
     # (taking off), a longer tail. Her run is flight (the owl rig). Aura: a trail of dust + leaves streaming behind her (root, kept above the floor).
     L.BARREL = ((0, .335, -.02), (.270, .265, .320))
-    spread((.270, .520, -.020), (.700, .990, -.520), 1.25, [(.34, 0, .40, .140, 0), (.90, .040, .32, .048, 1), (.84, -.010, .34, .050, 1), (.76, -.058, .32, .048, 1),
+    spread((.225, .515, -.020), (.680, .980, -.520), 1.25, [(.34, 0, .40, .140, 0), (.90, .040, .32, .048, 1), (.84, -.010, .34, .050, 1), (.76, -.058, .32, .048, 1),
            (.64, -.096, .28, .044, 1), (.52, -.120, .22, .040, 1)],
-           ((.24, .50, .0), .075), ((.16, .49, .0), (.27, .52, -.02), .058, .044), .95, 1.30, ((-.86, -.03, -.84), (.86, 1.34, .46)), x0=.22, x1=.27, bow=.044, thick=(.048, .034))
+           ((.20, .50, .0), .068), ((.13, .49, .0), (.225, .52, -.02), .055, .042), .95, 1.30, ((-.86, -.03, -.84), (.86, 1.34, .46)), x0=.18, x1=.225, bow=.044, thick=(.048, .034))
     L.head = head_with(1.38, .10)
     L.COAT = (C8('#8a5830'), C8('#cc945c')); L.COAT_KEY = C8('#cc945c')      # the art's warm brown (sampled), a pale tan belly kept
     def trunk(P, M):
