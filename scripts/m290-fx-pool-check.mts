@@ -55,7 +55,7 @@ try {
   console.log(`  calls idle median ${cI} (max ${Math.max(...idle.calls)}), stress median ${cD} (max ${cDmax})`)
   ok(cD - cI <= 1, `draw calls stay +1 under ${res.bursts} bursts (idle ${cI} -> stress ${cD})`)
   const hI = med(idle.heap), hD = Math.max(...during.heap), hDmin = Math.min(...during.heap)
-  console.log(`  heap idle median ${hI.toFixed(1)} MB, stress ${hDmin.toFixed(1)}..${hD.toFixed(1)} MB`)
+  console.log(`  heap idle median ${hI.toFixed(1)} MB (idle ${Math.min(...idle.heap).toFixed(1)}..${Math.max(...idle.heap).toFixed(1)}), stress ${hDmin.toFixed(1)}..${hD.toFixed(1)} MB`)
   ok(hD - hI < 4, `heap flat under stress (peak +${(hD - hI).toFixed(2)} MB)`)
   await sleep(2500)
   const after = await fxRows()
