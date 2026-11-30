@@ -961,6 +961,25 @@ export const CRAGBEAR_AWAKENED: Readonly<Record<string, SpiritLook>> = {
   cragbris: cragbearAw('cragbris', '#ffc060'),
   cragbeth: cragbearAw('cragbeth', '#ffd890'),
 }
+// M244 sheet 33 (sprites 11-30): VOLTBEAR's four (Storm), the third Dewbear-line sheet (docs/looks/m244-voltbear-2026-11-30): the slug cocoon's
+// BREAK-OUT, a sky-blue crystal storm bear per locked art (athernyx #101-104) on Tidebear's pipeline (sculpt_voltbaw.py imports sculpt_tidebaw.py)
+// and the same 24-bone quadruped plan: Voltbrok the crystal-hide bruiser (spiked crown, pauldrons, grooved chest plates, raised lightning
+// veins), Voltbelle the plump performer (static-fur ruff, spiked tail, open smile), VOLTIK the pure Ace (long heavy strider, tardigrade bands,
+// dorsal spikes, a forked vein shoulder to hind leg), Voltbeth the hushed one (half-closed lids, one lightning thread). 'aura' = her motif as
+// ENERGY: light along the veins + spike roots / static on the ruff + sparks in the air / the fork / the thread. glbLen = metrics glb_long.
+export const VOLTBEAR_AW_DIAL: Readonly<Record<string, number>> = { voltbrok: 3.6, voltbelle: 3.4, voltik: 3.8, voltbeth: 3.3 }
+export const VOLTBEAR_AW_LEN: Readonly<Record<string, number>> = { voltbrok: 1.0371, voltbelle: 1.0115, voltik: 1.2669, voltbeth: 1.1422 }
+const voltbearAw = (name: string, aura: string): SpiritLook => {
+  const b = SECOND_FORMS['water-bear']!.storm!, base = SPIRIT_RIGS['water-bear']!, h = base.h * VOLTBEAR_AW_DIAL[name]
+  return { ...b, name, url: `/open/spirits/${name}-rigged.glb`, h, trot: grownTrot(base.trot, base.h, h), rig: { ...b.rig!, glbLen: VOLTBEAR_AW_LEN[name] },
+    glow: { part: 'aura', emissive: aura, lo: 0.45, hi: 0.9, hz: 0.4, energy: true } }
+}
+export const VOLTBEAR_AWAKENED: Readonly<Record<string, SpiritLook>> = {
+  voltbrok: voltbearAw('voltbrok', '#fff0a0'),
+  voltbelle: voltbearAw('voltbelle', '#fff6c0'),
+  voltik: voltbearAw('voltik', '#ffee90'),
+  voltbeth: voltbearAw('voltbeth', '#fffae0'),
+}
 // M244 sheet 32 (assets 11-30): CRAGOWL's four (Earth), PUBLIC (docs/looks/m244-cragowl-2026-11-30): sheet 10's route off the live Cragowl,
 // her sculpt re-shaped by name (sculpt_cragaw.py imports m202 sculpt_cragowl.py) on the live owl rig (rig_owl.py via rig_cragaw.py: 25 bones,
 // six clips, the run is flight). Cragrend the heavy pure Champion (canon: the earthy griffin build; the art's four legs need their own rig,
@@ -1186,6 +1205,7 @@ export const AWAKENED_FORMS: Readonly<Record<string, SpiritLook>> = {
   ...LUMEBEAR_AWAKENED,   // M244 sheet 27: Lumebear's four (above)
   ...TIDEBEAR_AWAKENED,   // M244 sheet 31: Tidebear's four (above)
   ...CRAGBEAR_AWAKENED,   // M244 sheet 34: Cragbear's four (above)
+  ...VOLTBEAR_AWAKENED,   // M244 sheet 33: Voltbear's four (above)
   ...CRAGOWL_AWAKENED,   // M244 sheet 32: Cragowl's four (above)
   ...LEPNIX_AWAKENED,   // M244 sheet 29: Lepnix's four (above)
   ...LEPARC_AWAKENED,   // M244 sheet 30: Leparc's four (above)

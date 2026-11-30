@@ -56,6 +56,7 @@ export const AWAKEN_PUBLIC_LINES: ReadonlySet<string> = new Set<string>([
   'cragbear',   // M244 sheet 34 (11-30: art locked by Alex 'yes x 24'; ships public like the passed lines, hub passes the look)
   'lepaura',   // M244 sheet 35 (11-30: art locked by Alex 'yes x 24'; ships public like the passed lines, hub passes the look)
   'lepore',   // M244 sheet 36 (11-30: art locked by Alex 'yes x 24'; ships public like the passed lines, hub passes the look)
+  'voltbear',   // M244 sheet 33 (11-30: art locked by Alex 'yes x 24'; ships public like the passed lines, hub passes the look)
 ].filter(l => !AWAKEN_HELD_LINES.has(l)))
 
 /** her second form's name, lowercase ('vulnara'), or null = she has not taken it */
