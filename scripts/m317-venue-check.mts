@@ -44,14 +44,18 @@ try {
   await p.keyboard.press('KeyE')
   res.bubble = await poll(async () => ((await p.evaluate(() => document.querySelector('[data-talk-bubble]')?.textContent ?? '')) as string).includes(GREET[want.id]), 15000)
   await sleep(1500); try { await p.screenshot({ path: `${out}/m317-2-talk.png` }) } catch { /* slow frame */ }
-  await p.keyboard.press('Escape'); await sleep(1200)
+  // the talk's own answer ends it (Esc can open the options over the world), then E again: a silent set says so
+  const bye = async () => { const ok = await p.evaluate(() => { const b = [...document.querySelectorAll('button')].find(e => (e.textContent ?? '').includes('Goodbye.')); b?.click(); return !!b }); await sleep(1500); return ok }
+  res.bye = await bye()
+  res.reach2 = await poll(async () => (await C('reach')) === want.id, 10000)
   await p.keyboard.press('KeyE')
   res.silentLine = await poll(async () => ((await p.evaluate(() => document.querySelector('[data-talk-bubble]')?.textContent ?? '')) as string).includes(SILENT_SET), 15000)
-  await p.keyboard.press('Escape'); await sleep(800)
+  await sleep(1000); try { await p.screenshot({ path: `${out}/m317-3-silent.png` }) } catch { /* slow frame */ }
+  await bye()
   // a reload: the same venue and set, and the talk kept
   res.near2 = await load()
   const set2 = await C('set')
-  res.same = set2?.artist === want.id && set2?.live === true && (await C('standings'))?.find((s: any) => s.onStage)?.id === want.id
+  res.same = set2?.artist === want.id && set2?.live === true && (await C('standings'))?.find((s: any) => s.onStage)?.act === want.id
   res.met = await p.evaluate((n: string) => Object.keys(localStorage).filter(k => k.includes('open.met.v1')).some(k => (localStorage.getItem(k) ?? '').includes(n)), want.name.toLowerCase())
   pass = res.near === true && res.three === true && res.liveOnStage === true && res.lights === true && (res.plates as string[]).length === 3 && res.silentLine === true
     && res.reach === true && res.bubble === true && res.near2 === true && res.same === true && res.met === true && errs.length === 0
