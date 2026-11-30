@@ -1242,7 +1242,7 @@ export const AWAKENED_FORMS: Readonly<Record<string, SpiritLook>> = {
   // ears + mist-trail tail, Vulnisk's two water copies that run (as Arcvex / Vulnoris)
   vulnitar: awakened('vulnitar', AWAKEN_LEN.vulnitar, '#9fe8ec', 2.0, 'water'),
   marelle: awakened('marelle', AWAKEN_LEN.marelle, '#c8f2f2', 1.8, 'water'),
-  vulnisk: awakened('vulnisk', AWAKEN_LEN.vulnisk, '#bdf0f2', 2.6, 'water'),
+  vulnisk: ghosted(awakened('vulnisk', AWAKEN_LEN.vulnisk, '#bdf0f2', 2.6, 'water')),   // M314 (Alex 11-30 'one per agent'): her two running copies in idle_copies, a ghost of her
   vulnixeth: awakened('vulnixeth', AWAKEN_LEN.vulnixeth, '#bff0f4', 1.9, 'water'),
   luminok: lumAwakened('luminok', '#ffc848', 1.791, 3.133, { c: [0, 2.27, -0.03], r: 1.35, min: [-0.77, 1.3, -0.75], max: [0.77, 3.25, 0.68] }),
   lumilys: lumAwakened('lumilys', '#ffd870', 1.781, 3.546, { c: [0, 2.53, 0.06], r: 1.51, min: [-0.84, 1.39, -0.67], max: [0.85, 3.67, 0.78] }),

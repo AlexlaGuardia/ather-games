@@ -3,7 +3,9 @@
     [SPIRIT=arcvex] uv run --offline --with fast_simplification --with scipy --with numpy python build_idle_copies_vulnavex.py [<rigged.glb in>] [<out.glb>]
 M314 11-30b (Alex on the gold / taupe tries: "her own colours, see-through"): the copies carry HER OWN vertex colours (the nearest body vertex's),
 drawn by the look's `ghost` glow (spirit-rig-body ghostify: her body's emissive, see-through, normal blending), not energy. SPIRIT = any
-fox-rig awakened form whose copies were echo-stripped at 878eaa04 (vulnavex = #53; arcvex = #57; vulnoris = #61, Alex 11-30 'one per agent').
+fox-rig awakened form whose copies were echo-stripped at 878eaa04 (vulnavex = #53; arcvex = #57; vulnoris = #61; vulnisk = #65, Alex 11-30 'one per agent').
+WALK_LIFT (hub 11-30): Vulnoris's (and Arcvex's, -1.71) walk dipped her body 1.66 mm under the floor (already in the 878eaa04 glb; m244 bound -1.5 mm): her walk's
+root translation rides WALK_LIFT up (a NEW accessor, appended; the old one and every other clip untouched).
 Alex 11-30 picked the move: "Copies run beside, fade": two translucent copies of her peel off, run a lap round her, then fade back into her.
 - COPIES: her body mesh decimated (fast_simplification, TRIS each), skin weights + colours from the nearest body vertex (11-30b: her own
   colours; the first two tries were gold). Each copy rides its OWN copy of her skeleton (b_e<k>_<bone>, the 24 bones again, under b_e<k>_root, a child of b_root), REST scale
@@ -20,13 +22,14 @@ Alex 11-30 picked the move: "Copies run beside, fade": two translucent copies of
 src = her live echo-stripped glb at 878eaa04 (git show), old BIN = byte prefix (asserted), body / eyes unchanged."""
 import sys, os, json, struct, subprocess, numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); D = os.path.join(HERE, '..'); R = os.path.abspath(os.path.join(HERE, '../../../..'))
-SPIRIT = os.environ.get('SPIRIT', 'vulnavex'); assert SPIRIT in ('vulnavex', 'arcvex', 'vulnoris'), SPIRIT
+SPIRIT = os.environ.get('SPIRIT', 'vulnavex'); assert SPIRIT in ('vulnavex', 'arcvex', 'vulnoris', 'vulnisk'), SPIRIT
 OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(R, f'public/open/spirits/{SPIRIT}-rigged.glb')
 SRC_BYTES = open(sys.argv[1], 'rb').read() if len(sys.argv) > 1 and sys.argv[1] else subprocess.run(['git', '-C', R, 'show', f'878eaa04:public/open/spirits/{SPIRIT}-rigged.glb'], capture_output=True, check=True).stdout
 FPS, REST, NC, TRIS = 30, 1e-3, 2, 3500
 CLIPV_RUN = 2.8 / 0.7                           # VULNYX_RIG clipV.run (glb/s), the fox rig every awakened Vulnara form uses
 S = 0.86                                        # copy size vs her
 A_, B_, ZC = 1.0, 1.65, -0.35                  # the ellipse (x half, z half, centre z: her body's middle, nose 0.58 .. tail -1.28)
+if SPIRIT == 'vulnisk': A_ = 1.1                # her head follows copy 1 out wider than the others': at 1.0 it grazed her body box for 2 frames as it peeled off (test: 2 cm clear)
 T0 = [0.75, 1.05]; DUR = 2.6; LAM_IN, LAM_OUT = 0.45, 0.55
 GLANCE_T = 0.75
 FOOT = 0.004                                    # a running copy rides 4 mm up: the resampled run (30 fps keys) dipped a paw 2.4 mm under the floor (prod check 11-30b)
@@ -215,6 +218,15 @@ for k, P_ in enumerate(PATHS):
         chan(m[jn], 'rotation', [local(TR, jn, 'rotation', ph * RT) for ph in P_[:, 4]])
 J['animations'].append(an)
 
+WALK_LIFT = {'vulnoris': 0.002, 'arcvex': 0.002}.get(SPIRIT, 0.0)   # glb; her walk's lowest body vertex -1.66 -> ~+0.3 mm (offline, 240 samples / loop)
+if WALK_LIFT:
+    walk = next(a for a in J['animations'] if a['name'] == 'walk'); pel = NI['b_pelvis']
+    assert pel in J['nodes'][broot].get('children', []) and not J['nodes'][broot].get('scale')
+    wc = [c for c in walk['channels'] if c['target']['path'] == 'translation' and c['target']['node'] in (broot, pel)]
+    wc = [c for c in wc if c['target']['node'] == broot] or wc; assert len(wc) == 1, wc   # b_root's own track if she has one, else the pelvis (b_root's child, identity parent)
+    ws = walk['samplers'][wc[0]['sampler']]; wv = acc(J, BIN, ws['output']).astype(np.float32).reshape(-1, 3).copy(); wv[:, 1] += WALK_LIFT
+    ws['output'] = add_acc(wv, 5126, 'VEC3')
+
 # metrics: how close the two copies come while both are out, and how much of the loop they are out
 both = (PATHS[0][:, 5] > 0.5) & (PATHS[1][:, 5] > 0.5)
 gap = float(np.min(np.hypot(PATHS[0][both, 0] - PATHS[1][both, 0], PATHS[0][both, 1] - PATHS[1][both, 1]))) if both.any() else 9.0
@@ -230,4 +242,5 @@ meta = dict(spirit=SPIRIT, colour='her own (nearest body vertex COLOR_0), drawn 
             ellipse=dict(a=A_, b=B_, zc=ZC), starts_s=T0, dur_each_s=DUR, min_gap_glb=round(gap, 3), pose_window_s=list(WIN), fade='scale + slide into her (no shader)',
             out_frac=round(float(np.mean(np.max([P_[:, 3] for P_ in PATHS], 0) > 0.5 * S)), 3), max_glance_rad=round(float(np.max(np.abs(ys))), 3))
 meta['tris_after'] = meta['tris_before'] + meta['aura_tris']
+if WALK_LIFT: meta['walk_lift_glb'] = WALK_LIFT
 json.dump(meta, open(os.path.join(D, f'{SPIRIT}-idle-copies.json'), 'w'), indent=1); print(json.dumps(meta))

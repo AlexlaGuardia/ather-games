@@ -1,0 +1,38 @@
+{
+ "spirit": "vulnisk",
+ "colour": "her own (nearest body vertex COLOR_0), drawn as the ghost glow",
+ "src": "git 878eaa04:public/open/spirits/vulnisk-rigged.glb",
+ "out": "public/open/spirits/vulnisk-rigged.glb",
+ "clip": "idle_copies",
+ "dur_s": 4.800000190734863,
+ "copies": 2,
+ "copy_tris": 3500,
+ "copy_verts": 1954,
+ "body_tris": 9460,
+ "tris_before": 10472,
+ "aura_tris": 7000,
+ "bones_before": 24,
+ "bones_after": 72,
+ "glb_bytes": 738024,
+ "src_bytes": 400904,
+ "size": 0.86,
+ "ellipse": {
+  "a": 1.1,
+  "b": 1.65,
+  "zc": -0.35
+ },
+ "starts_s": [
+  0.75,
+  1.05
+ ],
+ "dur_each_s": 2.6,
+ "min_gap_glb": 2.054,
+ "pose_window_s": [
+  0.5,
+  4.3
+ ],
+ "fade": "scale + slide into her (no shader)",
+ "out_frac": 0.486,
+ "max_glance_rad": 0.874,
+ "tris_after": 17472
+}
