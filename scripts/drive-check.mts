@@ -169,8 +169,20 @@ try {
       if (chase === 'nfs') ok(hi.d < lo.d, `nfs: the camera pulls IN with speed (${hi.d.toFixed(2)} m at 90 % < ${lo.d.toFixed(2)} m at 30 %)`)
       else ok(hi.d >= lo.d - 0.05, `classic (default) camera unchanged: no pull-in with speed (${hi.d.toFixed(2)} m at 90 % vs ${lo.d.toFixed(2)} m at 30 %)`)
     } else ok(false, 'camera distance: no camAt() on this build')
+    // the shots: off the start card (any key), down the longest straight paved road (the flat patch can hold trees and
+    // houses; a road never does), 1.5 s at each speed (the pose, heading and FOV have settled by then)
+    const road = (() => { let best: { L: number; ax: number; az: number; yaw: number } | null = null
+      for (const r of (meta as any).roads as { kind: string; pts: number[][] }[]) { if (r.kind !== 'paved' && r.kind !== 'road') continue
+        const p = r.pts; for (let i = 0; i < p.length; i++) for (let j = i + 12; j < p.length; j++) {
+          const ax = p[i][0], az = p[i][1], bx = p[j][0], bz = p[j][1], L = Math.hypot(bx - ax, bz - az); if (L < 150) continue
+          const dev = Math.max(...p.slice(i, j + 1).map(q => Math.abs(((q[0] - ax) * (bz - az) - (q[1] - az) * (bx - ax)) / L)))
+          if (dev < 1.5 && (!best || L > best.L)) best = { L, ax, az, yaw: Math.atan2(-(bx - ax) / L, -(bz - az) / L) }
+          break } }
+      return best })()
+    if (chase === 'nfs') { await kp.keyboard.press('Shift'); await sleep(300) }
     if (chase === 'nfs') for (const [mph, steer] of [[30, 0], [60, 0], [100, 0], [60, 0.5]] as const) {
-      await hold(mph / 2.23694, steer, steer ? 1.2 : 2.5)
+      if (road) { await tp(road.ax, road.az, road.yaw, mph / 2.23694); await run(1.5, `({ throttle: s.fwd < ${mph / 2.23694} ? 1 : 0, steer: ${steer}, handbrake: false })`) }
+      else await hold(mph / 2.23694, steer, steer ? 1.2 : 2.5)
       const blur = await kp.evaluate(() => document.querySelector('[data-speed-blur]')?.getAttribute('data-speed-blur') ?? '0')
       await kp.screenshot({ path: `${out}/nfs-${mph}mph${steer ? '-turn' : ''}.png` })
       console.log(`  shot nfs-${mph}mph${steer ? '-turn' : ''}.png (radial blur ${blur} px)`)
