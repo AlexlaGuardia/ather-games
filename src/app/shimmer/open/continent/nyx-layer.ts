@@ -11,6 +11,7 @@ import { publishedZones } from '../ather/zone-parts'
 import type { Zone } from '../../world/builder-zones'
 import { nyxPublishedProps } from '../ather/scenery'
 import type { Prop } from '../../world/builder-props'
+import { REGISTER_KIND, SHOP_ROLE } from '../../world/prop-roles'
 
 /** M330: the published layer's placed scenery (the World Builder's Place mode on Nyx), cleaned; [] when none. Pure. */
 export const nyxLayerProps = (j: unknown): Prop[] => nyxPublishedProps((j as { props?: unknown } | null)?.props)
@@ -37,6 +38,13 @@ export function nyxTestPropsAt(x: number, z: number): Prop[] {
 }
 function nyxTestProps(R: Region): Prop[] {
   if (process.env.NODE_ENV === 'production' || typeof window === 'undefined' || R.meta.name !== NYX_REGION) return []
-  const v = new URLSearchParams(window.location.search).get('nyxtestprops'); if (!v) return []
-  const [x, z] = v.split(',').map(Number); return Number.isFinite(x) && Number.isFinite(z) ? nyxTestPropsAt(x, z) : []
+  const q = new URLSearchParams(window.location.search), v = q.get('nyxtestprops'), reg = q.get('nyxtestregister')
+  const [x, z] = (v ?? '').split(',').map(Number), out = v && Number.isFinite(x) && Number.isFinite(z) ? nyxTestPropsAt(x, z) : []
+  // M335: ?nyxtestregister=x,z,<shop id> stands ONE cash register there, its shop picked (the role is the kind's)
+  const [rx, rz, shop] = (reg ?? '').split(','), r = nyxTestRegister(Number(rx), Number(rz), shop)
+  return r ? [...out, r] : out
+}
+/** M335 test hook (dev only, with nyxTestProps): a register at (x, z) for that shop, already cleaned the builder's way */
+export function nyxTestRegister(x: number, z: number, shopId: string | undefined): Prop | null {
+  return Number.isFinite(x) && Number.isFinite(z) && shopId ? nyxPublishedProps([{ id: 'pt9', k: REGISTER_KIND, x, z, q: 0, s: 1, role: SHOP_ROLE, shopId }])[0] ?? null : null
 }

@@ -10,7 +10,9 @@
 export interface Prop { id: string; k: string; x: number; z: number; q: number; s: number; solid?: boolean; /** s1b, a node only: hours till it grows back; absent = NODE_WAIT_H */ w?: number; /** s1c-1, the newborn spot only: the owner turned it (absent = facing Greg) */ turned?: boolean
   /** M330: what this piece MEANS in the world (a later row's props-as-POI: 'shop' / 'station' / 'table' ...). Optional and unread today:
    *  the store keeps it (cleanProp, a lowercase word), so the row that reads it needs no migration. Plain pieces only. */
-  role?: string }
+  role?: string
+  /** M335 s1: a 'shop' piece's storefront (business/doors.ts FRONT_SHOPS id; world/prop-roles.ts reads it). Optional, no migration. */
+  shopId?: string }
 
 // ── s1b: TUTORIAL NODES are pieces too (`node:<tree or crystal kind>`; the game's half is open/ather/glade-nodes.ts): always true size,
 //    no toggle. Ids are `n` + the time it was placed, never used again (a keeper's timer hangs on it); pieces count up from `p1`.
@@ -71,6 +73,8 @@ export const PROP_SNAPS = [1, 0.5, 0.25, 0] as const
 export const PROP_TURNS = [90, 45, 15, 5] as const
 /** M330: a role is one lowercase word (letters, digits, - _), 2 to 24 long */
 export const ROLE = /^[a-z][a-z0-9_-]{1,23}$/
+/** M335 s1: a storefront id (FRONT_SHOPS keys: 'kindled-mug', 'gunshop' ...) */
+export const SHOP_ID = /^[a-z][a-z0-9_-]{1,39}$/
 const ID = /^[pns][0-9a-z]{1,8}$/, KIND = /^[a-z]{2,10}:[a-z0-9_-]{1,40}$/, XZ_MAX = 20000
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 const round = (v: number, d: number) => { const m = 10 ** d, r = Math.round(v * m) / m; return r === 0 ? 0 : r }
@@ -102,7 +106,8 @@ export function cleanProp(v: unknown): Prop | null {
   }
   if (isRoom({ k: o.k })) return roomOf(o.k) ? { id: o.id, k: o.k, x: round(o.x, 3), z: round(o.z, 3), q: num(o.q) ? wrapQ(o.q) : 0, s: 1 } : null
   return { id: o.id, k: o.k, x: round(o.x, 3), z: round(o.z, 3), q: num(o.q) ? wrapQ(o.q) : 0, s: num(o.s) ? clampScale(o.s, o.k) : 1, ...(typeof o.solid === 'boolean' && !isScatter(o as Prop) ? { solid: o.solid } : {}),   // M85 s2: a scattered piece never blocks
-    ...(typeof o.role === 'string' && ROLE.test(o.role) && !isScatter(o as Prop) ? { role: o.role } : {}) }   // M330: kept, unread
+    ...(typeof o.role === 'string' && ROLE.test(o.role) && !isScatter(o as Prop) ? { role: o.role } : {}),   // M330: kept (M335 reads it: world/prop-roles.ts)
+    ...(typeof o.shopId === 'string' && SHOP_ID.test(o.shopId) && !isScatter(o as Prop) ? { shopId: o.shopId } : {}) }   // M335 s1
 }
 /** a layer JSON's props: junk dropped, one per id (the first), PROPS_MAX at most */
 export function cleanProps(j: unknown): Prop[] {
@@ -118,7 +123,7 @@ export function cleanProps(j: unknown): Prop[] {
   return out
 }
 /** order-independent content, for sameLayer */
-export const propsCanon = (ps: readonly Prop[] | undefined) => [...(ps ?? [])].sort((a, b) => (a.id < b.id ? -1 : 1)).map(p => [p.id, p.k, p.x, p.z, p.q, p.s, p.solid ?? null, p.w ?? null, ...(p.turned ? [1] : []), ...(p.role ? [`role:${p.role}`] : [])])
+export const propsCanon = (ps: readonly Prop[] | undefined) => [...(ps ?? [])].sort((a, b) => (a.id < b.id ? -1 : 1)).map(p => [p.id, p.k, p.x, p.z, p.q, p.s, p.solid ?? null, p.w ?? null, ...(p.turned ? [1] : []), ...(p.role ? [`role:${p.role}`] : []), ...(p.shopId ? [`shop:${p.shopId}`] : [])])
 
 export function newPropId(ps: readonly Pick<Prop, 'id'>[]): string {
   let n = 0

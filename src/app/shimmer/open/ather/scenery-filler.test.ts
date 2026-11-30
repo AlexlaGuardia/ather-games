@@ -22,7 +22,7 @@ for (const id of FILLER_IDS) {
 }
 ok(tris < 4500, `all of it once: ${tris} triangles`)
 const solid = FILLER_IDS.filter(i => isSolid(P(i))).sort().join()
-ok(solid === ['fence', 'fence-corner', 'log-fallen', 'rock-large', 'rock-medium', 'sign', 'studio-deep-night', 'studio-duskfall', 'studio-lastdark', 'stump'].sort().join(), `blocks: ${solid}`)   // M332: the studio signs block like the sign
+ok(solid === ['fence', 'fence-corner', 'log-fallen', 'register', 'rock-large', 'rock-medium', 'sign', 'studio-deep-night', 'studio-duskfall', 'studio-lastdark', 'stump'].sort().join(), `blocks: ${solid}`)   // M332: the studio signs block like the sign
 // M332: the radio studios' signs: role 'studio' from the kind (M330 Prop.role), its own role wins, labels = lark 11-30e C
 ok(['lastdark', 'duskfall', 'deep-night'].every(id => studioOf(P(`studio-${id}`))?.id === id && roleOf(P(`studio-${id}`)) === 'studio'), 'a studio sign is its studio, role studio')
 ok(studioOf(P('sign')) === null && roleOf(P('sign')) === null && studioOf(P('studio-duskfall', { role: 'shop' })) === null, 'a blank sign is no studio; an owner role wins')

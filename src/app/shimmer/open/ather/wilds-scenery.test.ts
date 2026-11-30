@@ -69,5 +69,5 @@ ok(/zone\.kind === 'wilds' && wildsOwnNodes\.trees\.length > 0 && <GladeNodesVie
 ok(/gladeNodes\(wildsScenery, [^\n]*WILDS_NODE\)/.test(page), 'page: M135 a placed Wilds node takes the Wilds prefix (worked in the Wilds, its yield on Wilds ground, its timer the Wilds\' save)')
 const ed = readFileSync(new URL('../../dev/editors/TerrainEditor.tsx', import.meta.url), 'utf8')
 // re-pointed 11-29 (M272 s1b): M260 s1 folded the Glade into `solo` (the one-tile maps), M272 s1b added the Green's palette before the Wilds'
-ok(/const canPlace = solo \|\| map === 'wilds'/.test(ed) && /usePlace\(placing, propList, setPropList, setStatus, water, glade \? 'glade' : green \? 'green' : 'wilds'/.test(ed), 'editor: Scenery mode opens on the Wilds with the Wilds palette')
+ok(/const canPlace = solo \|\| map === 'wilds'/.test(ed) && /usePlace\(placing, propList, setPropList, setStatus, water, glade \? 'glade' : green \? 'green' : (nyx \? 'nyx' : )?'wilds'/.test(ed), 'editor: Scenery mode opens on the Wilds with the Wilds palette')
 console.log(fails ? `\n${fails} FAILED` : '\nall pass'); process.exit(fails ? 1 : 0)

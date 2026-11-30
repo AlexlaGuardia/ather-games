@@ -34,8 +34,8 @@ export interface SceneryKind {
   box?: { w: number; d: number; h: number }; panel?: boolean
   arms?: readonly { x: number; z: number; w: number; d: number; h: number; y?: number; ladder?: true }[]; ends?: readonly (readonly [number, number])[]
   model: { glb: string; fit: number; look?: string; yaw?: number; glow?: number } | { crystal: string } | { piece: string } | { filler: string } | { node: string } | { room: GladeRoom } | { decor: string }
-  /** M272 s2: the one garden map this kind is placed on (a decor tree); absent = the usual rules */
-  only?: GardenMap
+  /** M272 s2: the one garden map this kind is placed on (a decor tree); absent = the usual rules. M335 s1: 'nyx' (the cash register) */
+  only?: GardenMap | 'nyx'
   /** M332: what a piece of this kind MEANS (builder-props Prop.role, M330) when the piece has no role of its own: 'studio' */
   role?: string
 }
@@ -74,6 +74,8 @@ export const FILLER: Readonly<Record<string, Omit<SceneryKind, 'k' | 'model'>>> 
   // its turn point is the corner post, so the whole thing sits on the grid like a straight piece
   'fence-corner': { group: 'Fences and signs', label: 'Fence corner', w: 2.15, d: 2.15, h: 1.13, solid: true, arms: [{ x: 0.5, z: 0, w: 1, d: 0.15, h: 1.1 }, { x: 0, z: 0.5, w: 0.15, d: 1, h: 1.1 }], ends: [[1, 0], [0, 1]] },
   sign: { group: 'Fences and signs', label: 'Blank sign', w: 1.13, d: 0.23, h: 1.55, solid: true, box: { w: 0.3, d: 0.3, h: 1.5 } },
+  // BETA M335 s1: the CASH REGISTER (props as POI, world/prop-roles.ts): a counter with a till; on Nyx only, where a placed one opens its shop
+  register: { group: 'Props', label: 'Cash register', w: 1.4, d: 0.68, h: 1.41, solid: true, only: 'nyx', role: 'shop' },
   // BETA M332: the radio studios' signs (lark 11-30e C, MAIN): Alex places a studio in a heartland Nyx town with one; role 'studio' (M330)
   ...Object.fromEntries(STUDIOS.map(st => [`studio-${st.id}`, { group: 'Fences and signs' as const, label: st.sign, w: 1.13, d: 0.23, h: 1.55, solid: true, box: { w: 0.3, d: 0.3, h: 1.5 }, role: STUDIO_ROLE }])),
 }

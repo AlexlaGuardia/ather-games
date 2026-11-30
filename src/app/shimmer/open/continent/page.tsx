@@ -103,6 +103,7 @@ import { eyeY, WALK_SPEED, SPEED_CAP, type LocoState } from '../shared/locomotio
 import { DarterModel, DriftFx, RoadPosts, SpeedStreaks, SpeedBlur, chaseShape, speedRumble } from '../darter-view'
 import { applyPublishedNyxLayer } from './nyx-layer'   // M83 s3: the World Builder's published continent edits
 import { NyxZones } from './nyx-zones'   // M84 s3b + M114 s3: published zone builds + tags on the continent
+import { PropPois } from './prop-pois'   // M335: placed pieces with a role (a cash register) are E points
 import { sceneryPlaced, sceneryBoxes } from '../ather/scenery'   // M330: scenery placed on Nyx in the World Builder (drawn + solid)
 import { SceneryView } from '../ather/scenery-view'
 import type { Prop } from '../../world/builder-props'
@@ -1319,6 +1320,7 @@ function ContinentRideGame() {
   // their boxes stop the walker (the Driver's footWorld), their tags give E points (nyx-zones.tsx)
   const [nyxZones, setNyxZones] = useState<Zone[]>([])
   const [zoneReach, setZoneReach] = useState<string | null>(null)
+  const [poiReach, setPoiReach] = useState<string | null>(null)   // M335: the E chip's word at a placed register
   const nyxParts = useMemo<ZonePart[]>(() => R && nyxZones.length ? zoneParts(nyxZones, (x, z) => R.groundAt(x, z)) : [], [R, nyxZones])
   // M330: the pieces placed on Nyx (World Builder Place mode): on the region's ground, drawn, and the solid ones block the walker
   const [nyxProps, setNyxProps] = useState<Prop[]>([])
@@ -1489,7 +1491,8 @@ function ContinentRideGame() {
   // M80: E is shared between the car and the page's own E targets; the page tells the Driver when one of them has it
   const yardActRef = useRef(yardState.action); yardActRef.current = yardState.action
   const deedReachRef = useRef(deedReach); deedReachRef.current = deedReach
-  ctl.current.eTaken = () => (!footRef.current && !!ferryRef.current) || (footRef.current && (!!yardActRef.current || !!deedReachRef.current))
+  const poiReachRef = useRef(poiReach); poiReachRef.current = poiReach   // M335
+  ctl.current.eTaken = () => (!footRef.current && !!ferryRef.current) || (footRef.current && (!!yardActRef.current || !!deedReachRef.current || !!poiReachRef.current))
   const ledgerRef = useRef(ledger); ledgerRef.current = ledger
   const takeFerry = useCallback(() => {
     const f = ferryRef.current; if (!f || ferrying) return
@@ -1522,6 +1525,7 @@ function ContinentRideGame() {
       : []),
     ...(hud.foot && yardState.action && !deed ? [{ code: 'KeyE', key: 'E', label: yardState.action === 'board' && shipAct === 'fit' ? 'fit' : yardState.action === 'board' && shipAct === 'charge' ? 'charge' : yardState.action, near: true }, ...(yardState.action === 'place' ? [{ code: 'DeedTurn', key: 'E', label: 'turn' }] : [])] : []),
     ...(hud.foot && zoneReach && !deed ? [{ code: 'KeyE', key: 'E', label: zoneReach === 'shop' ? 'go in' : zoneReach === 'buy' ? 'buy' : 'door', near: true }] : []),   // M114 s3 (+ M205 'buy')
+    ...(hud.foot && poiReach && !deed ? [{ code: 'KeyE', key: 'E', label: poiReach, near: true }] : []),   // M335
     ...(hud.foot && deedReach && !deed ? [{ code: 'KeyE', key: 'E', label: deedReach.startsWith('front:') || deedReach.startsWith('smith:') ? 'go in' : 'deed', near: true }] : []),
     ...(hud.prompt ? [{ code: 'KeyE', key: 'E', label: hud.foot ? 'get in' : 'get out', near: true }] : []),
     { code: 'KeyM', key: 'M', label: 'map' },
@@ -1806,6 +1810,8 @@ function ContinentRideGame() {
           <NyxZones zones={nyxZones} parts={nyxParts} ground={(x, z) => R.groundAt(x, z)} open={deed} onShop={openZoneShop} onSupplier={openZoneSupplier} onReach={u => setZoneReach(u?.kind === 'supplier' && u.sells ? 'buy' : u?.kind ?? null)} onWalkOff={() => setDeed(null)}
             enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} />   {/* M84 s3b + M114 s3 */}
           {nyxScenery.length > 0 && <SceneryView items={nyxScenery} drawR={NYX_SCENERY_R} />}   {/* M330: past the fog not drawn */}
+          {nyxScenery.length > 0 && <PropPois items={nyxScenery} open={deed} onOpen={setDeed} onReach={u => setPoiReach(u?.chip ?? null)} onWalkOff={() => setDeed(null)}
+            enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} />}   {/* M335: a register opens its shop */}
           <MarketView R={R} focus={focus} owned={tycoon.t?.owned ?? []} enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} onOpen={openDoor} onReach={setDeedReach} open={deed} onWalkOff={() => setDeed(null)} hide={hideDoor} />
           <ShipyardPlots R={R} focus={focus} track={track} held={hud.foot ? heldOf(stance, inv) : null} onState={setYardState} owned={ledger.shipyards} ownAll={isOwner && ownAllFlag} car={carLink} shipGate={shipOn} onShip={onShip}
             enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} />

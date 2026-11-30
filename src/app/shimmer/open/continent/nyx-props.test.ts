@@ -28,8 +28,9 @@ ok(JSON.stringify(propsCanon([P('p1', 'prop:chest', { role: 'shop' })])) !== JSO
 ok((SCENERY_MAPS as readonly string[]).includes('nyx'), "'nyx' is a scenery map")
 ok(placeableOn('nyx', 'filler:rock-large') && placeableOn('nyx', 'prop:chest') && placeableOn('nyx', 'tree:grove') && placeableOn('nyx', 'filler:fence'), 'Nyx takes rocks, props, trees, fences')
 ok(!placeableOn('nyx', 'node:tensacia') && placeableOn('wilds', 'node:tensacia'), 'no node on Nyx (the Wilds keep their Tensacia node)')
-ok(!paletteOf('nyx').some(s => s.group === 'Nodes' || s.group === 'Rooms' || s.floats || s.only), 'the Nyx kit: no nodes, rooms, floating pieces or garden decor')
-ok(paletteOf('nyx').length === paletteOf('wilds').length - 1, `the Nyx kit = the Wilds' kit minus its node (${paletteOf('nyx').length} vs ${paletteOf('wilds').length})`)
+ok(!paletteOf('nyx').some(s => s.group === 'Nodes' || s.group === 'Rooms' || s.floats || (s.only && s.only !== 'nyx')), 'the Nyx kit: no nodes, rooms, floating pieces or garden decor')
+// M335: plus Nyx's own pieces (only: 'nyx', the cash register)
+ok(paletteOf('nyx').filter(s => s.only !== 'nyx').length === paletteOf('wilds').length - 1 && paletteOf('nyx').some(s => s.only === 'nyx'), `the Nyx kit = the Wilds' kit minus its node, plus Nyx's own (${paletteOf('nyx').length} vs ${paletteOf('wilds').length})`)
 
 // ── the published layer's props, the game's way ──
 { const raw = { v: 1, tiles: {}, props: [P('p1', 'filler:rock-large'), P('p2', 'node:tensacia'), P('p3', 'room:cooking'), { id: 'p4', k: 'BAD' }, P('p5', 'prop:chest', { role: 'shop' }), P('p1', 'prop:chest')] }

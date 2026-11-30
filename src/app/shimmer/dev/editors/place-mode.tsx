@@ -24,6 +24,7 @@ import { SceneryView } from '../../open/ather/scenery-view'
 import { SCATTER_KINDS, SCATTER_DEFAULT_MIX, SCATTER_MAX, DENSITY_STEPS, RADIUS_STEP, clampRadius, eraseScatter, paintScatter, scatterCount } from '../../world/scatter-brush'   // M85 s2
 import { STAMPS_KEY, addStamp, loadStamps, placeStamp, stampOf, stampSpots, stampable, type Stamp, type StampPiece } from '../../world/stamps'   // M85 s3
 import { tiltMatrix } from '../../open/ather/scenery-filler'
+import { KIND_ROLE, roleDef } from '../../world/prop-roles'   // M335 props as POI
 import { GladeLots, useGladeStanding } from '../../open/ather/glade-lots-view'
 import { GladeHome } from '../../open/ather/glade-home-view'
 import { gladeHomeY } from '../../open/ather/glade-home'
@@ -41,7 +42,7 @@ import type { Box } from '../../open/terrain-world'
 /** where a piece in hand, aimed at (x, z), goes: onto a fence's end when one is near, else the grid. Snap free = exactly there. */
 const spotFor = (props: readonly Prop[], h: Hand, moving: string | null, snap: number, x: number, z: number) => (snap > 0 ? endSnap(moving ? props.filter(p => p.id !== moving) : props, h, x, z) : null) ?? { x: snapXZ(x, snap), z: snapXZ(z, snap) }
 type Ground = (x: number, z: number) => number
-export interface Hand { k: string; q: number; s: number; solid?: boolean; /** s1b: a picked-up node keeps its id + wait */ id?: string; w?: number; /** s1c-1: the newborn spot was turned */ turned?: boolean }
+export interface Hand { k: string; q: number; s: number; solid?: boolean; /** M335: a POI piece picked up keeps what it is */ role?: string; shopId?: string; /** s1b: a picked-up node keeps its id + wait */ id?: string; w?: number; /** s1c-1: the newborn spot was turned */ turned?: boolean }
 /** the next wait up (round to the first), or down */
 const stepWait = (w: number, back: boolean) => { const a = NODE_WAITS as readonly number[]; return back ? [...a].reverse().find(v => v < w) ?? a[a.length - 1] : a.find(v => v > w) ?? a[0] }
 export interface PlaceApi {
@@ -111,14 +112,17 @@ export function usePlace(on: boolean, props: readonly Prop[], setProps: (ps: Pro
     if (w) { go.current.setProps(putWho(c.props, w, { ...spotFor(c.props, c.hand, c.moving, c.snap, x, z), q: c.hand.q, ...(c.hand.turned ? { turned: true } : {}) })); setMoving(null); setHeld({ q: 0, s: 1 }); return }
     const pl = c.moving ? placeOf(c.hand.k) : null
     if (pl) { go.current.setProps(putPlace(c.props, pl, { ...spotFor(c.props, c.hand, c.moving, c.snap, x, z), q: c.hand.q })); setMoving(null); setHeld({ q: 0, s: 1 }); return }
-    const at = { ...spotFor(c.props, c.hand, c.moving, c.snap, x, z), q: c.hand.q, s: c.hand.s, ...(c.hand.solid === undefined ? {} : { solid: c.hand.solid }), ...(isNode(c.hand) ? { w: c.hand.w } : {}) }
+    const at = { ...spotFor(c.props, c.hand, c.moving, c.snap, x, z), q: c.hand.q, s: c.hand.s, ...(c.hand.solid === undefined ? {} : { solid: c.hand.solid }), ...(isNode(c.hand) ? { w: c.hand.w } : {}),
+      ...(c.hand.role ?? KIND_ROLE[c.hand.k] ? { role: c.hand.role ?? KIND_ROLE[c.hand.k] } : {}), ...(c.hand.shopId ? { shopId: c.hand.shopId } : {}) }   // M335: a register is a shop
     if (floats(c.hand) && floatSpot({ k: c.hand.k, ...at }, go.current.water) === null) { go.current.say(`${SCENERY_BY.get(c.hand.k)!.label}: only on water`); return }
     const no = go.current.refuse?.({ k: c.hand.k, ...at }); if (no) { go.current.say(no); return }   // M272 s1b
     if (c.moving) { go.current.setProps(changeProp(c.props, c.moving, at)); setMoving(null); setHeld({ q: 0, s: 1 }); return }
     const n = addProp(c.props, { k: c.hand.k, ...at, ...(c.hand.id ? { id: c.hand.id } : {}) })
-    if (n) { go.current.setProps(n); if (c.hand.id) setHeld(({ id: _id, ...h }) => h) } else go.current.say(`the map holds ${PROPS_MAX} pieces at most`)
+    if (n) { go.current.setProps(n); if (c.hand.id) setHeld(({ id: _id, ...h }) => h)
+      const d = roleDef({ k: c.hand.k, role: at.role }); if (d?.choices && !at.shopId) go.current.say(`${SCENERY_BY.get(c.hand.k)?.label ?? 'piece'}: Shift + left it to pick its ${d.label.toLowerCase()}`) }   // M335
+    else go.current.say(`the map holds ${PROPS_MAX} pieces at most`)
   }, [])
-  const handOf = (p: Prop) => ({ q: p.q, s: p.s, ...(isNode(p) ? { id: p.id, w: p.w } : {}), ...(p.turned ? { turned: true } : {}), ...(p.solid === undefined ? {} : { solid: p.solid }) })
+  const handOf = (p: Prop) => ({ q: p.q, s: p.s, ...(isNode(p) ? { id: p.id, w: p.w } : {}), ...(p.turned ? { turned: true } : {}), ...(p.solid === undefined ? {} : { solid: p.solid }), ...(p.role ? { role: p.role } : {}), ...(p.shopId ? { shopId: p.shopId } : {}) })
   const pick = useCallback((id: string) => {
     const c = S.current, who = personPiece(id, c.props); if (who) { if (!c.moving) { setMoving(id); setHeld(handOf(who)) } return }
     const p = c.props.find(q => q.id === id); if (!p || c.moving) return
@@ -138,6 +142,8 @@ export function usePlace(on: boolean, props: readonly Prop[], setProps: (ps: Pro
     if (!p || !stampable(p)) { go.current.say('people, houses and nodes are not copied'); return }
     setSel(s => (s.includes(id) ? s.filter(v => v !== id) : [...s, id]))
   }, [])
+  /** M335: the owner's pick for a POI piece (a register's shop); one history step like any change */
+  const setPoi = useCallback((id: string, ref: string | null) => { const c = S.current, p = c.props.find(q => q.id === id), d = p && roleDef(p); if (p && d?.pick) go.current.setProps(changeProp(c.props, id, d.pick(ref))) }, [])
   const saveStamp = useCallback(() => { const ps = stampOf(S.current.props, S.current.sel); if (!ps.length) { go.current.say('Shift + left selects pieces first'); return } setStamps(s => addStamp(s, ps)); go.current.say(`stamp saved: ${ps.length} pieces`) }, [setStamps])
   const takeStamp = useCallback((st: Stamp) => { setSHand({ name: st.name, pieces: st.pieces, q: 0 }); setScat(false); setMoving(null) }, [])
   const dropStamp = useCallback((id: string) => setStamps(s => s.filter(v => v.id !== id)), [setStamps])
@@ -195,7 +201,7 @@ export function usePlace(on: boolean, props: readonly Prop[], setProps: (ps: Pro
   const stampHeld = useMemo(() => (sHand ? { pieces: sHand.pieces, q: sHand.q } : null), [sHand])
   const api = useMemo<PlaceApi>(() => ({ props, hand, moving, snap, put, pick, wheel, setTarget, water, scatter, dab, select, selected: sel, stamp: stampHeld }), [props, hand, moving, snap, put, pick, wheel, water, scatter, dab, select, sel, stampHeld])
   const toggleKind = useCallback((kk: string) => setSKinds(a => (a.includes(kk) ? a.filter(v => v !== kk) : [...a, kk])), [])
-  return { api, slots, slot, setSlot, snap, turn, inv, setInv, choose, target, held, hand, map, scat, setScat, sRadius, sDensity, setSDensity, sKinds, toggleKind, sel, setSel, clip, stamps, sHand, setSHand, saveStamp, takeStamp, dropStamp }
+  return { api, setPoi, slots, slot, setSlot, snap, turn, inv, setInv, choose, target, held, hand, map, scat, setScat, sRadius, sDensity, setSDensity, sKinds, toggleKind, sel, setSel, clip, stamps, sHand, setSHand, saveStamp, takeStamp, dropStamp }
 }
 
 // ── in the Canvas ──
@@ -363,7 +369,8 @@ export function GladeFixed({ heightAt, rev = 0, place, trees = GLADE_FRAME.meado
 // ── the screen: hotbar, status line, inventory ──
 const COLOR: Record<string, string> = { Nodes: '#8ef0c0', Rooms: '#d8a85c', Trees: '#4f9a5f', Bushes: '#8fb35a', Plants: '#a9c763', 'Rocks and logs': '#8b857b', 'Fences and signs': '#a5834f', Crystals: '#9a8ae0', Props: '#b98a4e', Build: '#c9a36a', Furniture: '#7fa6c4' }
 export function PlaceHud({ place, locked, count, status }: { place: ReturnType<typeof usePlace>; locked: boolean; count: number; status?: string }) {
-  const { slots, slot, setSlot, snap, turn, inv, setInv, choose, held, hand, api, target, map, scat, setScat, sRadius, sDensity, sKinds, toggleKind, sel, setSel, clip, stamps, sHand, setSHand, saveStamp, takeStamp, dropStamp } = place
+  const { slots, slot, setSlot, snap, turn, inv, setInv, choose, held, hand, api, target, map, scat, setScat, sRadius, sDensity, sKinds, toggleKind, sel, setSel, clip, stamps, sHand, setSHand, saveStamp, takeStamp, dropStamp, setPoi } = place
+  const one = sel.length === 1 ? api.props.find(p => p.id === sel[0]) ?? null : null, poi = one ? roleDef(one) : null   // M335: a selected register's shop
   const PAL = paletteOf(map)   // M85 s1
   const dry = useMemo(() => api.props.filter(p => floats(p) && api.water(p.x, p.z) === null).length, [api.props, api.water])
   const tp = target ? api.props.find(p => p.id === target) ?? personPiece(target) : null, name = (k: string | null | undefined) => (k && isStanding({ k }) ? personName(k) : k ? SCENERY_BY.get(k)?.label ?? k : 'empty')
@@ -402,6 +409,9 @@ export function PlaceHud({ place, locked, count, status }: { place: ReturnType<t
       {!scat && !sHand && sel.length > 0 && <div className="flex flex-wrap items-center justify-center gap-1 rounded bg-black/70 px-2 py-1 text-[11px] font-mono text-sky-200 pointer-events-auto" data-testid="select-hud">
         <span>{sel.length} selected · Shift + left adds or removes · Ctrl+C copies{clip ? ' · Ctrl+V pastes' : ''}</span>
         <button onClick={saveStamp} data-testid="stamp-save" className="h-7 rounded border border-sky-400/60 bg-sky-500/20 px-2 text-white">Save as stamp</button>
+        {one && poi?.choices && <label className="flex items-center gap-1 text-amber-200" data-testid="poi-hud">{poi.label}
+          <select value={poi.target?.(one) ?? ''} onChange={e => setPoi(one.id, e.target.value || null)} data-testid="poi-ref" className="h-7 rounded border border-amber-400/60 bg-black/80 px-1 text-white">
+            <option value="">pick one</option>{poi.choices().map(c => <option key={c.ref} value={c.ref}>{c.name}</option>)}</select></label>}
         <button onClick={() => setSel([])} data-testid="select-clear" className="h-7 rounded border border-white/20 bg-black/60 px-2 text-white/70">Clear</button>
       </div>}
       {!scat && stamps.length > 0 && <div className="flex flex-wrap justify-center gap-1 pointer-events-auto w-full max-w-[720px]" data-testid="stamp-shelf">
