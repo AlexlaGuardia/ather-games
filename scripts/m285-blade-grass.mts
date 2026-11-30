@@ -9,6 +9,12 @@ import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'fs'
 import { dismissStartCard } from './lib/start-card.mts'
 import { wildsAt } from './lib/wilds-tp.mts'
+// ★ RETIRED (M305 11-30, world-wilds-checks-run): M285 s2 (b85d3eba) put the blades Wilds-wide on grassy ground, public, with an AUTO
+// STEP-DOWN (sustained < 30 fps halves, then OFF). This s1 check's premises are gone: 'no blades 50 m from the patch' is false by design
+// now, and on swiftshader (~3 fps) the step-down turns the grass off, so 'blades stand in the patch' read 0 (edesk 11-30: 6 pass / 2 FAIL,
+// blades 0 at fps 3.1). The s2 check owns grass now: scripts/m285s2-grass-wilds.mts (guest leg, on/off gauge at 4 Wilds views, mask audit).
+// --s1 still runs the old body (only meaningful on a build with the s1 patch).
+if (!process.argv.includes('--s1')) { console.log('m285-blade-grass: RETIRED by M285 s2 -> run scripts/m285s2-grass-wilds.mts (pass --s1 for the old patch body)'); process.exit(0) }
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), gl = flag('--gl', 'swiftshader'), secs = Number(flag('--secs', '10'))
 const VW = Number(flag('--vw', '1280')), extra = flag('--q', ''), out = flag('--out', '/tmp/m285-grass'); mkdirSync(out, { recursive: true })
