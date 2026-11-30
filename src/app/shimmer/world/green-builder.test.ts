@@ -59,7 +59,7 @@ const rd = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8')
 ok(/greenPublishedProps/.test(rd('../open/green-edits/route.ts')) && /green: join\(ROOT, 'src\/app\/shimmer\/world\/green-edits\.json'\)/.test(rd('../save-builder/route.ts')), 'GET /shimmer/open/green-edits serves the cleaned pieces of the live layer the store publishes')
 const ed = rd('../dev/editors/TerrainEditor.tsx')
 ok(/setMap\(isBuilderMap\(q\) \? q : 'wilds'\)/.test(ed), "editor: ?map=green opens the Green (was falling back to the Wilds)")
-ok(/green \? 'green' : (nyx \? 'nyx' : )?'wilds', green \? greenRefusal : undefined\)/.test(ed) && /if \(green && opts\.current\.brush !== 'place'\) return/.test(ed), 'editor: the Green palette + its refusal; no sculpt on the Green')
+ok(/green \? 'green' : (nyx \? 'nyx' : )?'wilds', green \? greenRefusal : (nyx \? nyxRefusal : )?undefined\)/.test(ed) && /if \(green && opts\.current\.brush !== 'place'\) return/.test(ed), 'editor: the Green palette + its refusal; no sculpt on the Green')
 const page = rd('../open/ather/page.tsx')
 ok(/useGreenProps\(zone\.kind === 'plot'\)/.test(page) && /sceneryBoxes\(greenScenery\)/.test(page) && /zone\.kind === 'plot' && greenScenery\.length > 0 && <SceneryView items=\{greenScenery\} \/>/.test(page), 'page: home draws the Green pieces and the walker is blocked by the solid ones')
 
