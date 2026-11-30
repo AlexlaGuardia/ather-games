@@ -168,10 +168,10 @@ function ResetWilds() {
   const [name, setName] = useState(''), [armed, setArmed] = useState<string | null>(null), [said, setSaid] = useState('')
   const call = async (dry: boolean) => {
     const r = await fetch('/api/owner/reset-wilds', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: name.trim(), dry }), cache: 'no-store' })
-    const j = await r.json().catch(() => ({})) as { error?: string; removed?: string[]; username?: string; user_id?: string }
+    const j = await r.json().catch(() => ({})) as { error?: string; removed?: string[]; username?: string; user_id?: string; cluster?: string | null }
     if (!r.ok) { setArmed(null); setSaid(j.error ?? `failed (${r.status})`); return }
-    if (dry) { if (j.removed?.length) { setArmed(j.username ?? name.trim()); setSaid(`${j.removed.length} parts to reset`) } else { setArmed(null); setSaid('nothing to reset') }; return }
-    setArmed(null); setSaid(`reset ${j.username}: ${j.removed?.length ?? 0} parts`)
+    if (dry) { if (j.removed?.length || j.cluster) { setArmed(j.username ?? name.trim()); setSaid(`${j.removed?.length ?? 0} parts to reset${j.cluster ? ' + cluster' : ''}`) } else { setArmed(null); setSaid('nothing to reset') }; return }
+    setArmed(null); setSaid(`reset ${j.username}: ${j.removed?.length ?? 0} parts${j.cluster ? ' + cluster' : ''}`)
     if (j.user_id && j.user_id === saveOwner()) setTimeout(() => location.reload(), 600)   // own save: reload so this page takes the reset
   }
   return (<div data-owner-tool="reset-wilds">

@@ -109,6 +109,20 @@ export function unionLedger(a: ClusterLedger, b: ClusterLedger, join = true): Cl
   return out
 }
 
+/** BETA M306 (Alex 11-30: "we reset the wilds but the ruined zones are still void"): the owner's Reset Wilds (M180) also resets the
+ *  cluster's record, and from then on a send keeps only what happened AFTER the reset. Without the cut, the next union put every
+ *  lost zone straight back into the reset keeper's fresh save (a mate's save, or her own still-open page, holds them). Clears,
+ *  retakes and lost zones carry their own time, so each is cut by it; a held place that began before the reset is cut too. The
+ *  clue count and the saved / lost settlement lists carry no time and pass (a mate's settlement story is still the cluster's). */
+export function ledgerSince(l: ClusterLedger, t: number): ClusterLedger {
+  const keep = (r: Record<string, number> = {}) => Object.fromEntries(Object.entries(r).filter(([, at]) => at >= t))
+  const out: ClusterLedger = { v: 1, clean: keep(l.clean), told: l.told }
+  const grey = keep(l.grey); if (Object.keys(grey).length) out.grey = grey
+  const lost = Object.fromEntries(Object.entries(l.lost ?? {}).filter(([, x]) => x.at >= t)); if (Object.keys(lost).length) out.lost = lost
+  if (l.infect) out.infect = l.infect.active && l.infect.active.at < t ? { ...l.infect, active: null } : l.infect
+  return out
+}
+
 /** the shared half of her infection save */
 export const infectOf = (i: Infection): LedgerInfect => ({ season: i.season, next: i.next, active: i.active ? { id: i.active.id, at: i.active.at, online: i.active.online, clue: i.active.clue } : null, saved: [...i.saved].sort(), lost: [...i.lost].sort() })
 

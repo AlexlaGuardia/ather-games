@@ -20,7 +20,7 @@
 import { randomBytes } from 'node:crypto'
 import { accountsDb, areFriends, getAccountByUsername } from './db'
 import { cleanClusterName } from './cluster-name'
-import { emptyLedger, parseLedger, unionLedger, type ClusterLedger } from '@/app/shimmer/open/ather/cluster-ledger'
+import { emptyLedger, parseLedger, unionLedger, ledgerSince, type ClusterLedger } from '@/app/shimmer/open/ather/cluster-ledger'
 
 export type Quarter = 'ne' | 'nw' | 'sw' | 'se'
 export const QUARTERS: readonly Quarter[] = ['ne', 'nw', 'sw', 'se']
@@ -408,12 +408,30 @@ export function markHere(user_id: string, now = Date.now()): Partial<Record<Quar
 // infection; the reply is the whole record, which she adopts).
 // A send she made before she had seen ANOTHER member's join is merged by the JOIN rule too: her save still holds what she had
 // before that join (B joins first, A's join lands, B's next send still says s90-3 lost), so her old loss cannot read as a new one.
+/** BETA M306: the owner's Reset Wilds (M180) of a keeper who stands in a cluster resets the cluster's ONE Wilds record too (it IS
+ *  her Wilds while she is in), and stamps `reset` (kept in the row, never sent) so a send holding the old Wilds (a mate's save, her
+ *  own still-open page) cannot put it back: clusterLedger cuts every send by it (cluster-ledger.ts ledgerSince). The join stamps
+ *  (`by`, `seen`) are kept, so no one's next send reads as a join. Returns the cluster id, or null = she stands in none. */
+export function resetClusterWilds(user_id: string, now = Date.now()): string | null {
+  const me = memberRow(user_id)
+  if (!me) return null
+  const d = accountsDb()
+  const row = d.prepare('SELECT data FROM cluster_ledgers WHERE cluster_id = ?').get(me.cluster_id) as { data: string } | undefined
+  let by: unknown = {}, seen: unknown = {}
+  if (row) { try { const raw = JSON.parse(row.data) as { by?: unknown; seen?: unknown }; by = raw.by ?? {}; seen = raw.seen ?? {} } catch { /* a bad row: start clean */ } }
+  d.prepare(
+    'INSERT INTO cluster_ledgers (cluster_id, data, updated_at) VALUES (?, ?, ?) ' +
+    'ON CONFLICT(cluster_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at',
+  ).run(me.cluster_id, JSON.stringify({ ...emptyLedger(), by, seen, reset: now }), now)
+  return me.cluster_id
+}
+
 export function clusterLedger(user_id: string, mine: ClusterLedger | null, now = Date.now()): Result<ClusterLedger> {
   const me = memberRow(user_id)
   if (!me) return fail('You do not stand in a cluster')
   const d = accountsDb()
   const row = d.prepare('SELECT data FROM cluster_ledgers WHERE cluster_id = ?').get(me.cluster_id) as { data: string } | undefined
-  let had: ClusterLedger = emptyLedger(), by: Record<string, number> = {}, seen: Record<string, number> = {}
+  let had: ClusterLedger = emptyLedger(), by: Record<string, number> = {}, seen: Record<string, number> = {}, reset: number | null = null
   if (row) {
     try {
       const raw = JSON.parse(row.data) as { by?: unknown }
@@ -421,6 +439,7 @@ export function clusterLedger(user_id: string, mine: ClusterLedger | null, now =
       if (raw.by && typeof raw.by === 'object') for (const [k, t] of Object.entries(raw.by)) if (typeof t === 'number' && Number.isFinite(t)) by[k] = t
       const rs = (raw as { seen?: unknown }).seen
       if (rs && typeof rs === 'object') for (const [k, t] of Object.entries(rs)) if (typeof t === 'number' && Number.isFinite(t)) seen[k] = t
+      const rr = (raw as { reset?: unknown }).reset; if (typeof rr === 'number' && Number.isFinite(rr)) reset = rr   // M306
     } catch { /* a bad row reads as empty; the next send rewrites it */ }
   }
   const joined = (d.prepare('SELECT joined_at FROM cluster_members WHERE user_id = ?').get(user_id) as { joined_at: number } | undefined)?.joined_at ?? 0
@@ -429,7 +448,7 @@ export function clusterLedger(user_id: string, mine: ClusterLedger | null, now =
   const behind = Object.entries(by).some(([k, t]) => k !== user_id && t > (seen[user_id] ?? -Infinity))   // s2b: another's join she has not seen
   const join = first || behind
   const stamp = !!mine?.infect && first   // only her FIRST send spends her join (a catch-up never re-stamps, or every send would be a join)
-  const next = mine ? unionLedger(had, mine, join) : had
+  const next = mine ? unionLedger(had, reset === null ? mine : ledgerSince(mine, reset), join) : had   // M306: nothing from before a Reset Wilds
   const ms = membersOf(me.cluster_id), keep = (r: Record<string, number>) => Object.fromEntries(Object.entries(r).filter(([k]) => ms.includes(k)))
   if (stamp) by = keep({ ...by, [user_id]: Math.max(now, joined) })
   const top = Math.max(0, ...Object.values(by)), look = !!mine?.infect && seen[user_id] !== top   // the stamps' own clock, never `now`
@@ -438,7 +457,7 @@ export function clusterLedger(user_id: string, mine: ClusterLedger | null, now =
     d.prepare(
       'INSERT INTO cluster_ledgers (cluster_id, data, updated_at) VALUES (?, ?, ?) ' +
       'ON CONFLICT(cluster_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at',
-    ).run(me.cluster_id, JSON.stringify({ ...next, by, seen }), now)
+    ).run(me.cluster_id, JSON.stringify({ ...next, by, seen, ...(reset === null ? {} : { reset }) }), now)
   }
   return { ok: true, value: next }
 }

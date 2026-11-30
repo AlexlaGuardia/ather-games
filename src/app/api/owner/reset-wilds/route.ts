@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { getAccountByUsername, getOpenSave, casOpenSave } from '@/lib/accounts/db'
 import { sameOriginPost } from '@/lib/accounts/save-guards'
 import { resetWildsDoc } from '@/lib/accounts/reset-wilds'
+import { resetClusterWilds, getCluster } from '@/lib/accounts/clusters'
 
 // OWNER-ONLY (BETA M180): reset the Wilds of the keeper the owner NAMES (an account username) to a newborn's. Never anyone else.
 // The pure rule (what the Wilds is, what a newborn holds) is lib/accounts/reset-wilds.ts.
@@ -11,6 +12,9 @@ import { resetWildsDoc } from '@/lib/accounts/reset-wilds'
 //   and it stops syncing ("Playing on another device"); its next boot sees the server moved and ADOPTS the reset (backing its own
 //   copy up first when it had moved too). The lease is left where it was (device null), so the reset never takes the save over.
 // Body: { username, dry?: true }. dry = say what would go, write nothing (the panel's confirm step).
+// ★ M306 (Alex 11-30, lost zones still void after a reset): a keeper who stands in a cluster shares ONE Wilds record with it (M161),
+//   and its union wrote her lost zones straight back into the fresh save. So the reset resets that record too (and cuts every later
+//   send by the reset time: lib/accounts/clusters.ts resetClusterWilds). `cluster` in the reply = the cluster id reset (or would be).
 
 const NOSTORE = { 'cache-control': 'no-store' }
 const err = (error: string, status: number) => NextResponse.json({ error }, { status, headers: NOSTORE })
@@ -30,13 +34,15 @@ export async function POST(req: NextRequest) {
   if (!acct) return err('No keeper by that name', 404)
   for (let tries = 0; tries < 3; tries++) {
     const row = getOpenSave(acct.user_id)
-    if (!row) return NextResponse.json({ ok: true, username: acct.username, user_id: acct.user_id, removed: [], rev: 0, dry: !!body.dry }, { headers: NOSTORE })
+    const dry = body.dry === true
+    const cluster = (): string | null => dry ? getCluster(acct.user_id)?.cluster_id ?? null : resetClusterWilds(acct.user_id)
+    if (!row) return NextResponse.json({ ok: true, username: acct.username, user_id: acct.user_id, removed: [], rev: 0, dry, cluster: cluster() }, { headers: NOSTORE })
     let doc: Record<string, unknown>
     try { doc = JSON.parse(row.data) } catch { return err('That save does not read', 500) }
     const r = resetWildsDoc(doc)
-    if (body.dry === true || !r.removed.length) return NextResponse.json({ ok: true, username: acct.username, user_id: acct.user_id, removed: r.removed, rev: row.rev, dry: body.dry === true }, { headers: NOSTORE })
+    if (dry || !r.removed.length) return NextResponse.json({ ok: true, username: acct.username, user_id: acct.user_id, removed: r.removed, rev: row.rev, dry, cluster: cluster() }, { headers: NOSTORE })
     const rev = casOpenSave(acct.user_id, row.rev, JSON.stringify(r.doc), null)
-    if (rev !== null) return NextResponse.json({ ok: true, username: acct.username, user_id: acct.user_id, removed: r.removed, rev, dry: false }, { headers: NOSTORE })
+    if (rev !== null) return NextResponse.json({ ok: true, username: acct.username, user_id: acct.user_id, removed: r.removed, rev, dry: false, cluster: cluster() }, { headers: NOSTORE })
     // a push landed between the read and the write: read again and take the keys out of THAT doc
   }
   return err('The save kept moving; try again', 409)

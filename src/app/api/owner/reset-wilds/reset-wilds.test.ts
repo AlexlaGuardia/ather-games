@@ -13,6 +13,9 @@ import { proxy } from '@/proxy'
 import * as route from './route'
 import * as saveRoute from '../../saves/open/route'
 import { _resetSaveRateLimit } from '@/lib/accounts/save-guards'
+import { addFriend, acceptFriend } from '@/lib/accounts/db'
+import * as C from '@/lib/accounts/clusters'
+import { accountsDb } from '@/lib/accounts/db'
 
 process.env.ATHER_SESSION_SECRET = 'test-secret-not-the-real-one'
 process.env.OWNER_KEY = 'owner-test-key'
@@ -130,6 +133,42 @@ async function main() {
   check('second reset takes the Wilds out of the NEWER doc', r2.rev === 4 && JSON.stringify(r2.removed) === JSON.stringify([...WILDS_KEYS].sort()))
   const r3 = await (await ownerReq({ username: 'testwilds_a' })).json()
   check('a reset with nothing to take writes nothing', r3.removed.length === 0 && getOpenSave(a.user_id)!.rev === 4, JSON.stringify(r3))
+
+  // ── M306 (Alex 11-30): lost zones came back void after a reset. The cluster's ONE Wilds record (M161) held them and its union
+  //    wrote them straight back into the fresh save. The reset resets the record too, and a send from before it cannot put them back.
+  {
+    const c = upsertGoogleAccount('g-c', null, null), m = upsertGoogleAccount('g-m', null, null)
+    claimUsername(c.user_id, 'testwilds_c'); claimUsername(m.user_id, 'testwilds_m')
+    addFriend(c.user_id, 'testwilds_m'); acceptFriend(m.user_id, c.user_id)
+    const f = C.foldCluster(c.user_id, 'ne', true, 1, 0); const cid = f.ok ? f.value.cluster_id : ''
+    C.offerQuarter(c.user_id, 'testwilds_m', 'nw'); C.answerOffer(m.user_id, cid, 'nw', true, 2, 0)
+    check('M306 setup: a cluster of two', !!cid && C.getCluster(m.user_id)?.cluster_id === cid)
+    check('M306 setup: C saved', casOpenSave(c.user_id, 0, JSON.stringify(mkdoc(c.user_id)), 'dC') === 1)
+    const T0 = Date.now() - 86_400_000
+    const old = { v: 1 as const, clean: { 'z0,2': T0 }, told: 3, grey: { 'z1,2': T0 }, lost: { 'z0,1': { at: T0, season: 1 }, 'z1,3': { at: T0 + 5, season: 1 } } }
+    C.clusterLedger(c.user_id, old); C.clusterLedger(m.user_id, old)
+    const pre = C.clusterLedger(c.user_id, null)
+    check('M306 setup: the record holds 2 lost zones', pre.ok && Object.keys(pre.value.lost ?? {}).length === 2, JSON.stringify(pre))
+    const dj = await (await ownerReq({ username: 'testwilds_c', dry: true })).json()
+    check('M306 dry names the cluster and writes nothing', dj.cluster === cid && Object.keys((C.clusterLedger(c.user_id, null) as { value: { lost?: object } }).value.lost ?? {}).length === 2, JSON.stringify(dj))
+    const rj = await (await ownerReq({ username: 'testwilds_c' })).json()
+    check('M306 the reset says it reset the cluster', rj.cluster === cid && rj.removed.length === WILDS_KEYS.length, JSON.stringify(rj))
+    const after = C.clusterLedger(c.user_id, null)
+    check('★ M306 the record is empty after the reset (no lost, no clears, no retakes)', after.ok && !after.value.lost && !after.value.grey && !Object.keys(after.value.clean).length, JSON.stringify(after))
+    // the mate's save (and C's own still-open page) still hold the old Wilds and send them: cut by the reset
+    const stale = C.clusterLedger(m.user_id, old)
+    check('★ M306 a send holding the old lost zones does not put them back', stale.ok && !stale.value.lost && !Object.keys(stale.value.clean).length, JSON.stringify(stale))
+    const staleOwn = C.clusterLedger(c.user_id, old)
+    check('★ M306 nor does her own open page', staleOwn.ok && !staleOwn.value.lost, JSON.stringify(staleOwn))
+    // after the reset the rules run as before: a new loss and a new clear travel
+    const T1 = Date.now() + 1000
+    const fresh = C.clusterLedger(m.user_id, { v: 1, clean: { 'z4,4': T1 }, told: 0, lost: { 'z5,5': { at: T1, season: 1 } } })
+    check('M306 a loss / clear after the reset still travels (M235 + M161 unchanged)', fresh.ok && !!fresh.value.lost?.['z5,5'] && fresh.value.clean['z4,4'] === T1, JSON.stringify(fresh))
+    const row = accountsDb().prepare('SELECT data FROM cluster_ledgers WHERE cluster_id = ?').get(cid) as { data: string }
+    check('M306 the reset stamp stays in the row across later sends', typeof JSON.parse(row.data).reset === 'number')
+    // a keeper in no cluster: the reply says so
+    check('M306 a keeper in no cluster: cluster null', r3.cluster === null, JSON.stringify(r3))
+  }
 
   console.log(failures ? `reset-wilds: ${passes} pass, ${failures} FAIL` : `reset-wilds: ${passes} pass, 0 fail`)
   process.exit(failures ? 1 : 0)
