@@ -28,7 +28,7 @@ import { MoglinModel, furOf, type MoglinGarb } from '../shared/moglin-model'
 import {
   ROOMS, ROOM_ORDER, TABLE, canPlace, place, raised, progress, ROOMS_PER_KIND, roomsOfKind, wallsOf, benchOf, footprint, loadWorks, saveWorks,
   WALL_H, benchBox, keepClear, tableAt, TABLE_ITEM, type Works, type Room, type RoomKind, type WorkNear,
-  stationOf, setStation, stockItemFromBag, stockItemFromBank, craftAt, jobRuns, toWorld, pieceRect, pieceBoxes, pieceFloor, canPlacePiece, placePiece, planPiece, plannedAt, unplan, withPlanned, turnPiece, retireRooms, toggleOpen, type Piece,
+  stationOf, setStation, stockItemFromBag, stockItemFromBank, craftAt, jobRuns, toWorld, pieceRect, pieceBoxes, pieceFloor, canPlacePiece, placePiece, planPiece, plannedAt, unplan, withPlanned, turnPiece, retireRooms, takeDownRoom, toggleOpen, type Piece,
   ROOM_STORE_SLOTS, ROOM_KEEPS, roomAccepts, roomStore, stockRoom, stockRoomFromBag, takeFromRoom, makeBaitAt, filetAt, benchCount, type StoreMove,
   CHEST_W, CHEST_D, CHEST_H, KEEPSTONE, KEEPSTONE_RECIPE, makeKeepstone, makeKeepstoneFrom, shortOf, haveFor, payCost, pickUpChest, allChests, chestBox, chestsStanding, canPlaceChest, placeChest, canMoveStarter, moveStarter, starterChest, STARTER_ID, type Chest,
 } from './rooms'
@@ -65,6 +65,7 @@ import { partyIds, calledIds, subscribeParty } from './spirit-party'   // M124 s
 import { followIds, subscribeFollow } from './spirit-follow'
 import { BLOOMED_SPIRIT_LINE, planterBoxHint, PLANTER_UI } from './planter-lines'
 import { planterBoxesStanding, planterBoxCap } from './rooms'   // M241 s2: the cap shows
+import { eraseTargetAt, eraseBox, eraseName, type EraseTarget } from './erase-target'   // M315: one Erase for every piece
 import { SpiritOnPlanter, useFormPreview, useSpiritsDev } from './spirit-model'
 import { formLook, spiritModelFor } from './spirit-models'
 import { basePreviewFor } from './spirit-base-preview'
@@ -443,6 +444,42 @@ function stairsHandler(owned: () => ReadonlySet<string>) {
     cancel() { at = null },
   }
 }
+/** M315: a run of wall pieces taken down (the Erase drag; a tap on one piece) */
+function eraseWallKeys(keys: string[]) {
+  const w = currentWorks(), lv = getPlanLevel(), L = levelOf(w, lv)
+  const hit = planEdit ? draftKeys(L.walls, keys) : keys   // M138: an edit takes out the plan's own only
+  if (planEdit && !hit.length && keys.some(k => L.walls[k])) { hudSay(EDIT_ONLY, 'info'); return }
+  const r = stowWalls(L.walls, hit, w.stored); if (!r.down) return   // M144: built pieces go into the catalog's store (Break down = the old refund)
+  if (floating(withLevel(w, lv, { ...L, walls: r.walls })).length) { hudSay('Take the floor above down first: it stands on that wall.', 'info'); return }   // M47: nothing floats
+  const rc = reconcile(r.walls, L.paid, getInv(), L.floors, lv === 0)   // a built room that no longer closes gives its floor (and roof) back too (M144: not a piece, so still the bag)
+  setWorks({ ...withLevel(w, lv, { ...L, walls: r.walls, paid: rc.paid }), stored: r.store }); setInv(rc.inv)
+  hudSay(planEdit ? `${r.down} m taken off the plan.` : `${r.down} m of wall down. ${STORED_SAY}`, 'item')
+}
+/** BETA M315 (Alex 11-30: "the button for erase only works for walls not rooms"): a tap with Erase takes away what it is on, each
+ *  kind through the rule that already takes it down: a door or window is filled in (the door / window tool's tap), a column or
+ *  stairs come down (their tool's tap), open floor comes up, a planned piece comes off the plan, a placed piece goes back to the
+ *  bag (Pick up's rule, liftPlaced) and a ROOM comes down with its cost, store and goods (rooms.ts takeDownRoom). */
+function eraseAt(x: number, z: number, owned: ReadonlySet<string>) {
+  const w = currentWorks(), lv = getPlanLevel(), t = eraseTargetAt(w, lv, x, z)
+  if (!t) { hudSay('Nothing there to take away.', 'info'); return }
+  const tap = (h: { start(x: number, z: number): void; end(x: number, z: number): void }, px = x, pz = z) => { h.start(px, pz); h.end(px, pz) }
+  switch (t.kind) {
+    case 'door': case 'window': tap(tapToolHandler(t.kind)); return
+    case 'column': tap(columnHandler(() => owned)); return
+    case 'stairs': tap(stairsHandler(() => owned)); return
+    case 'floor': { const [i, j] = t.key.split(',').map(Number); tap(deckHandler(() => owned), i + 0.5, j + 0.5); return }
+    case 'wall': eraseWallKeys([t.key]); return
+    case 'planned': setWorks(unplan(w, t.id)); hudSay(`${FURNITURE[t.item].name} taken off the plan.`, 'info'); return
+    case 'piece': if (planEdit) { hudSay(EDIT_ONLY, 'info'); return } liftPlaced(t.id); return
+    case 'room': {
+      if (planEdit) { hudSay(EDIT_ONLY, 'info'); return }
+      const name = eraseName(w, t), r = takeDownRoom(w, t.id, getInv(), getB(), bankCap(chestsStanding(w)))
+      if (!r) { hudSay(`No room in the bag or the bank for everything in the ${name}: it stays standing.`, 'info'); return }
+      setInv(r.inv); if (r.bank && r.banked) setBank(r.bank); setWorks(r.works)
+      hudSay(r.banked ? `${name} taken down. Its logs and everything in it are in your bag; what did not fit is in the bank.` : `${name} taken down. Its logs and everything in it are in your bag.`, 'item', 4)
+    }
+  }
+}
 /** BuildBar registers this while the Walls / Erase tool is on */
 function wallDrawHandler(owned: () => ReadonlySet<string>, erase: boolean) {
   const at = (x: number, z: number) => snapCorner(x, z)
@@ -454,22 +491,10 @@ function wallDrawHandler(owned: () => ReadonlySet<string>, erase: boolean) {
       if (!wallDrag) return
       const a = wallDrag.a, b = at(x, z); wallDrag = null; wdEmit()
       const w = currentWorks(), keys = runKeys(a, b)
-      if (erase && !keys.length && getPlanLevel() === 0) {   // M143: a tap on a planned slab or panel takes it off the plan
-        const pc = plannedAt(w, x, z); if (!pc) return
-        setWorks(unplan(w, pc.id)); hudSay(`${FURNITURE[pc.item].name} taken off the plan.`, 'info'); return
-      }
+      if (erase && !keys.length) { eraseAt(x, z, owned()); return }   // M315: a tap takes whatever it is on (M143's planned piece among them)
       if (!keys.length) return
       const lv = getPlanLevel(), L = levelOf(w, lv)
-      if (erase) {
-        const hit = planEdit ? draftKeys(L.walls, keys) : keys   // M138: an edit takes out the plan's own only
-        if (planEdit && !hit.length && keys.some(k => L.walls[k])) { hudSay(EDIT_ONLY, 'info'); return }
-        const r = stowWalls(L.walls, hit, w.stored); if (!r.down) return   // M144: built pieces go into the catalog's store (Break down = the old refund)
-        if (floating(withLevel(w, lv, { ...L, walls: r.walls })).length) { hudSay('Take the floor above down first: it stands on that wall.', 'info'); return }   // M47: nothing floats
-        const rc = reconcile(r.walls, L.paid, getInv(), L.floors, lv === 0)   // a built room that no longer closes gives its floor (and roof) back too (M144: not a piece, so still the bag)
-        setWorks({ ...withLevel(w, lv, { ...L, walls: r.walls, paid: rc.paid }), stored: r.store }); setInv(rc.inv)
-        hudSay(planEdit ? `${r.down} m taken off the plan.` : `${r.down} m of wall down. ${STORED_SAY}`, 'item')
-        return
-      }
+      if (erase) { eraseWallKeys(keys); return }
       const v = layOn(w, lv, keys, owned())
       if (!v.ok) { hudSay(v.why, 'info'); return }
       setWorks(withLevel(w, lv, { ...L, walls: planRun(L.walls, v.add, wallMat, wallRail ? 'rail' : undefined), paid: L.paid ?? {} }))   // a PLAN: the list is paid at Build
@@ -732,6 +757,36 @@ export function DrawnCols({ cols, down: downOverride, lift }: { cols: Cols; down
     </>
   )
 }
+// M315: what Erase is aimed at, lit red under the pointer and named in the hint line, so a keeper sees what will go before the click
+let eraseAim: { kind: EraseTarget['kind']; key: string; name: string } | null = null
+const eaSubs = new Set<() => void>()
+const useEraseAim = () => useSyncExternalStore(f => { eaSubs.add(f); return () => { eaSubs.delete(f) } }, () => eraseAim, () => null)
+const setEraseAim = (a: typeof eraseAim) => { if (a?.key === eraseAim?.key && a?.name === eraseAim?.name) return; eraseAim = a; eaSubs.forEach(f => f()) }
+const ERASE_H: Record<EraseTarget['kind'], number> = { door: WALL_H, window: WALL_H, wall: WALL_H, column: WALL_H, stairs: 0.4, floor: 0.25, planned: 1, piece: 1, room: 0.5 }
+function EraseHover() {
+  const tool = useBuildTool(), lv = usePlanLevel(), d = useWallDrag(), down = useWallsDown()
+  const [box, setBox] = useState<{ x0: number; x1: number; z0: number; z1: number; h: number } | null>(null)
+  const tick = useRef(0)
+  useFrame(() => {
+    if (++tick.current % 5) return
+    if (tool !== 'erase' || (d && d.keys.length)) { if (eraseAim) setEraseAim(null); setBox(b => (b ? null : b)); return }
+    const pt = buildPoint(), w = currentWorks(), t = pt && eraseTargetAt(w, getPlanLevel(), pt.x, pt.z)
+    if (!t) { setEraseAim(null); setBox(b => (b ? null : b)); return }
+    const key = `${t.kind}:${'key' in t ? t.key : t.id}`, r = eraseBox(w, getPlanLevel(), t)
+    setEraseAim({ kind: t.kind, key, name: eraseName(w, t) })
+    if (!r) return
+    const tall = ERASE_H[t.kind], h = tall === WALL_H && down ? LOW_WALL : tall
+    setBox(b => (b && b.x0 === r.x0 && b.x1 === r.x1 && b.z0 === r.z0 && b.z1 === r.z1 && b.h === h ? b : { ...r, h }))
+  })
+  useEffect(() => () => setEraseAim(null), [])
+  if (tool !== 'erase' || !box) return null
+  return (
+    <mesh data-erase-hover position={[(box.x0 + box.x1) / 2, GROUND_Y + levelBase(lv) + box.h / 2 + 0.02, (box.z0 + box.z1) / 2]} renderOrder={5}>
+      <boxGeometry args={[box.x1 - box.x0 + 0.08, box.h + 0.04, box.z1 - box.z0 + 0.08]} />
+      <meshBasicMaterial color="#ff5a4a" transparent opacity={0.38} depthWrite={false} />
+    </mesh>
+  )
+}
 function WallGhost() {
   const d = useWallDrag(), down = useWallsDown(), lv = usePlanLevel(), rail = useWallRail()
   if (!d || !d.keys.length) return null
@@ -755,7 +810,7 @@ function Catalog({ onPick, onRoom }: { onPick: () => void; onRoom?: (k: TablePic
     hudSay(r.full ? `${r.done} broken down. Your bag is full: the rest stays stored.` : `${storedName(k)}: broken down into your bag.`, 'item')
   }
   const pickPiece = (item: string) => { setBuildTool('look'); if (!upOnWalls(FURNITURE[item])) setPlanLevel(0); setPlacing({ kind: 'piece', item, q: 0, plan: true }); onPick() }   // M143
-  const pick = (t: 'walls' | 'paint' | 'door' | 'window', m?: WallMat, fp?: FloorPat, rail = false) => { setPlacing(null); if (m) { wallMat = m } if (t === 'walls') wallRail = rail; if (fp) { paintPat = fp; paintCol = FLOOR_PATS[fp].color } wdEmit(); setBuildTool(t); onPick() }
+  const pick = (t: 'walls' | 'paint' | 'door' | 'window' | 'floor' | 'column' | 'stairs', m?: WallMat, fp?: FloorPat, rail = false) => { setPlacing(null); if (m) { wallMat = m } if (t === 'walls') wallRail = rail; if (fp) { paintPat = fp; paintCol = FLOOR_PATS[fp].color } if (t === 'floor' && paintCol === '#dcd3c2') paintCol = FLOOR_PATS[paintPat].color; wdEmit(); setBuildTool(t); onPick() }   // M315: the bar's old tool buttons are cards here now
   const card = (key: string, label: string, sub: string, lit: boolean, onClick: () => void, swatch?: string, icon?: React.ReactNode) => (
     <button key={key} type="button" data-cat={key} data-lit={lit} disabled={!lit} onClick={onClick}
       style={{ border: 0, borderRadius: 10, padding: '7px 8px', textAlign: 'left', cursor: lit ? 'pointer' : 'default', background: lit ? 'rgba(255,250,235,.96)' : 'rgba(255,250,235,.5)', boxShadow: `inset 0 0 0 1px ${H.rule}`, opacity: lit ? 1 : 0.6, display: 'grid', gridTemplateColumns: icon ? '32px 1fr' : swatch ? '18px 1fr' : '1fr', gap: 7, alignItems: 'center', minWidth: 0 }}>
@@ -796,6 +851,9 @@ function Catalog({ onPick, onRoom }: { onPick: () => void; onRoom?: (k: TablePic
         {card('door', 'Door', sd('Tap a wall · 2 m · keeps its wood', storedWhere(stored, k => k.startsWith('door:'))), true, () => pick('door'))}
         {card('window', 'Window', sd('Tap a wall · a crystal pane (on the list)', storedWhere(stored, k => k.startsWith('window:'))), true, () => pick('window'))}
         {card('railing', 'Railing', sd('Drag like a wall · 1 m high · a third the cost', storedWhere(stored, k => k.startsWith('rail:'))), true, () => pick('walls', undefined, undefined, true))}
+        {card('floor', 'Open floor', sd('Drag a patio, or a balcony upstairs', storedWhere(stored, k => k.startsWith('deck:'))), true, () => pick('floor'))}
+        {card('column', 'Column', sd('Tap a grid corner · in a wall material', storedWhere(stored, k => k.startsWith('col:'))), true, () => pick('column'))}
+        {card('stairs', 'Stairs', sd('Tap a cell · climbs one floor', storedWhere(stored, k => k.startsWith('stair:'))), true, () => pick('stairs'))}
       </div>
       <div data-cat-group="pieces" style={{ display: 'grid', gap: 5 }}>
         <div style={{ font: '700 11px system-ui', letterSpacing: '.12em', textTransform: 'uppercase', color: H.ink, opacity: 0.7 }}>Slabs and panels · set anywhere, built from the list</div>
@@ -809,10 +867,13 @@ function Catalog({ onPick, onRoom }: { onPick: () => void; onRoom?: (k: TablePic
     </div>
   )
 }
-/** the Walls / Erase tools and the wood picker, in the build bar */
+/** M315: the tools the Catalog picks, by the name the bar shows while one is on (the old buttons' own words) */
+const TOOL_NAME = { walls: 'Walls', floor: 'Open floor', column: 'Column', stairs: 'Stairs', door: 'Door', window: 'Window', paint: 'Paint' } as const
+/** the build bar (M315, Alex 11-30): Catalog · Erase · the picked tool · House, and what the picked tool needs */
 function WallTools({ owned, cat, onCat }: { owned: React.MutableRefObject<ReadonlySet<string>>; cat: boolean; onCat: () => void }) {
   const t = useBuildTool(), mat = useWallMat(), rail = useWallRail(), pk = usePaint(), [pPat, pCol] = pk.split('|') as [FloorPat, string], inv = useInv(), down = useWallsDown(), w = useWorks(), roof = w.roof ?? 'gable', owner = useOwner()
   const aimHouse = useAimHouse(w), phone = usePhoneBar(), [houseOpen, setHouseOpen] = useState(false)
+  const chip = t in TOOL_NAME   // M315: a tool picked from the Catalog shows as one 'on' chip beside Erase
   useEffect(() => { setPlanLift(aimHouse?.h ?? 0) }, [aimHouse])   // M55: drawing tools aim at the raised floor of the house in view
   useEffect(() => {
     if (t === 'look') return
@@ -828,9 +889,8 @@ function WallTools({ owned, cat, onCat }: { owned: React.MutableRefObject<Readon
       <div data-wall-tools data-phone style={{ display: 'grid', gap: 5, padding: '5px 6px', borderRadius: 12, background: 'rgba(255,250,235,.86)', boxShadow: '0 2px 8px rgba(0,0,0,.2)', minWidth: 0 }}>
         <div data-tool-tabs style={row} onClickCapture={e => { const el = (e.target as HTMLElement).closest('[data-tool],[data-act="wall-catalog"]'); if (el) setHouseOpen(false) }}>
           <button type="button" data-act="wall-catalog" aria-pressed={cat} style={{ ...btn(cat), flex: '0 0 auto' }} onClick={onCat}>Catalog</button>
-          <button type="button" data-tool="walls" style={{ ...btn(t === 'walls'), flex: '0 0 auto' }} onClick={() => { setPlacing(null); setBuildTool(t === 'walls' ? 'look' : 'walls') }}>Walls</button>
           <button type="button" data-tool="erase" style={{ ...btn(t === 'erase'), flex: '0 0 auto' }} onClick={() => { setPlacing(null); setBuildTool(t === 'erase' ? 'look' : 'erase') }}>Erase</button>
-          {(['floor', 'column', 'stairs', 'door', 'window', 'paint'] as const).map(k => <button key={k} type="button" data-tool={k} style={{ ...btn(t === k), flex: '0 0 auto' }} onClick={() => { setPlacing(null); if (k === 'floor' && paintCol === '#dcd3c2') { paintCol = FLOOR_PATS[paintPat].color; wdEmit() } setBuildTool(t === k ? 'look' : k) }}>{k}</button>)}
+          {chip && <button type="button" data-tool={t} data-act="tool-on" aria-pressed style={{ ...btn(true), flex: '0 0 auto' }} onClick={() => setBuildTool('look')}>{TOOL_NAME[t as keyof typeof TOOL_NAME]}</button>}
           {owner && <button type="button" data-tool="blueprint" style={{ ...btn(t === 'blueprint'), flex: '0 0 auto' }} onClick={() => { setPlacing(null); setBpPick(null); setBuildTool(t === 'blueprint' ? 'look' : 'blueprint') }}>blueprint</button>}
           <button type="button" data-act="house-settings" aria-pressed={houseOpen} style={{ ...btn(houseOpen), flex: '0 0 auto' }} onClick={() => setHouseOpen(o => !o)}>house</button>
         </div>
@@ -870,12 +930,12 @@ function WallTools({ owned, cat, onCat }: { owned: React.MutableRefObject<Readon
   return (
     <div data-wall-tools style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center', padding: '5px 8px', borderRadius: 12, background: 'rgba(255,250,235,.82)', boxShadow: '0 2px 8px rgba(0,0,0,.2)' }}>
       <button type="button" data-act="wall-catalog" aria-pressed={cat} style={btn(cat)} onClick={onCat}>Catalog</button>
-      <button type="button" data-tool="walls" style={btn(t === 'walls')} onClick={() => { setPlacing(null); setBuildTool(t === 'walls' ? 'look' : 'walls') }}>Walls</button>
       <button type="button" data-tool="erase" style={btn(t === 'erase')} onClick={() => { setPlacing(null); setBuildTool(t === 'erase' ? 'look' : 'erase') }}>Erase</button>
+      {chip && <button type="button" data-tool={t} data-act="tool-on" aria-pressed title="Click to put it down" style={btn(true)} onClick={() => setBuildTool('look')}>{TOOL_NAME[t as keyof typeof TOOL_NAME]}</button>}   {/* M315: the tool picked in the Catalog, on; a click puts it down */}
+      {owner && <button type="button" data-tool="blueprint" style={btn(t === 'blueprint')} onClick={() => { setPlacing(null); setBpPick(null); setBuildTool(t === 'blueprint' ? 'look' : 'blueprint') }}>blueprint</button>}
+      <button type="button" data-act="house-settings" aria-pressed={houseOpen} style={btn(houseOpen)} onClick={() => setHouseOpen(o => !o)}>House</button>
       {t === 'walls' && <span data-wall-kind style={{ display: 'inline-flex', gap: 4 }}>{([false, true] as const).map(r => <button key={String(r)} type="button" data-wall-kind={r ? 'rail' : 'wall'} aria-pressed={rail === r} style={{ ...btn(rail === r), height: 30, fontSize: 11 }} onClick={() => setWallRail(r)}>{r ? 'Railing' : 'Full wall'}</button>)}</span>}
       {t === 'stairs' && <StairShape btn={btn} />}
-      {(['floor', 'column', 'stairs', 'door', 'window', 'paint'] as const).map(k => <button key={k} type="button" data-tool={k} style={btn(t === k)} onClick={() => { setPlacing(null); if (k === 'floor' && paintCol === '#dcd3c2') { paintCol = FLOOR_PATS[paintPat].color; wdEmit() } setBuildTool(t === k ? 'look' : k) }}>{k}</button>)}   {/* M56 (a): the picker's untouched default is stucco cream; open floor starts in its pattern's own colour */}
-      {owner && <button type="button" data-tool="blueprint" style={btn(t === 'blueprint')} onClick={() => { setPlacing(null); setBpPick(null); setBuildTool(t === 'blueprint' ? 'look' : 'blueprint') }}>blueprint</button>}
       {(t === 'paint' || t === 'floor') && <div data-paint-picker style={{ display: 'grid', gap: 5, flexBasis: '100%', justifyItems: 'center' }}>
         <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', justifyContent: 'center' }}>{FLOOR_PAT_ORDER.map(f => <button key={f} type="button" data-floor-pat={f} aria-pressed={pPat === f} title={`${FLOOR_PATS[f].name} floor · ${itemDef(FLOOR_PATS[f].item).name} per m²`} style={{ ...btn(pPat === f), height: 30, fontSize: 11 }} onClick={() => { paintPat = f; paintCol = FLOOR_PATS[f].color; wdEmit() }}>{FLOOR_PATS[f].name}</button>)}</div>
         <div style={{ display: 'flex', gap: 4, flexWrap: 'nowrap', alignItems: 'center' }}>{SWATCHES.map(c => <button key={c} type="button" data-swatch={c} title={c} aria-label={`paint ${c}`} onClick={() => { paintCol = c; wdEmit() }} style={{ width: 20, height: 20, borderRadius: 5, border: 0, cursor: 'pointer', flex: 'none', background: c, boxShadow: pCol === c ? `inset 0 0 0 2px ${H.ink}, 0 0 0 1px #fff` : `inset 0 0 0 1px ${H.rule}` }} />)}
@@ -887,13 +947,15 @@ function WallTools({ owned, cat, onCat }: { owned: React.MutableRefObject<Readon
           <i style={{ width: 14, height: 14, borderRadius: 3, background: WALL_MATS[m].color, display: 'inline-block' }} />{countOf(inv, WALL_MATS[m].item)}
         </button>
       ))}
+      {houseOpen && <span data-house-options style={{ display: 'inline-flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center', flexBasis: '100%' }}>   {/* M315: the house's settings behind House, as on the phone */}
       <button type="button" data-act="walls-down" aria-pressed={down} style={btn(down)} onClick={() => setWallsDown(!down)}>{down ? 'Walls up' : 'Walls down'}</button>
-      {t !== 'look' && ROOF_STYLES.map(r => (
+      {ROOF_STYLES.map(r => (
         <button key={r} type="button" data-roof={r} aria-pressed={roof === r} style={{ ...btn(roof === r), height: 30, fontSize: 11 }} onClick={() => setWorks({ ...currentWorks(), roof: r })}>{r}</button>
       ))}
-      {t !== 'look' && <span data-found-picker style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}><span style={{ font: '700 10px system-ui', letterSpacing: '.1em', textTransform: 'uppercase', color: H.ink, opacity: 0.6 }}>Foundation</span>{FOUND_OPTS.map(h => (
+      <span data-found-picker style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}><span style={{ font: '700 10px system-ui', letterSpacing: '.1em', textTransform: 'uppercase', color: H.ink, opacity: 0.6 }}>Foundation</span>{FOUND_OPTS.map(h => (
         <button key={h} type="button" data-found={h} aria-pressed={aimHouse?.h === h} disabled={!aimHouse} style={{ ...btn(aimHouse?.h === h), height: 30, fontSize: 11, opacity: aimHouse ? 1 : 0.4 }} onClick={() => setFoundation(h)}>{FOUND_NAME[h]}</button>
-      ))}</span>}
+      ))}</span>
+      </span>}
     </div>
   )
 }
@@ -1094,6 +1156,7 @@ export function WorkshopScene({ pose, owned, stowed }: { pose: React.MutableRefO
       <HouseLevels w={w} />
       <PlanGrid owned={owned} works={w} />
       <WallGhost />
+      <EraseHover />
       <DeckGhost />
       {p && (p.kind === 'piece' ? <PieceGhost pose={pose} owned={owned} item={p.item} q={p.q} plan={p.plan} from={p.from} /> : p.kind === 'chest' ? <ChestGhost pose={pose} owned={owned} q={p.q} item={p.item} move={p.move} /> : <Ghost pose={pose} owned={owned} kind={p.kind} q={p.q} />)}
     </>
@@ -1784,7 +1847,7 @@ function PlanBack({ touchy }: { touchy: boolean }) {
 }
 /** Flying (build-mode.tsx): the strip rides along at the top so you can pick the next thing without landing. */
 export function BuildBar({ owned }: { owned: ReadonlySet<string> }) {
-  const b = useBuildMode(), p = usePlacing(), tool = useBuildTool(), rail = useWallRail(), phone = usePhoneBar()
+  const b = useBuildMode(), p = usePlacing(), tool = useBuildTool(), rail = useWallRail(), phone = usePhoneBar(), aim = useEraseAim()
   const [sel, setSel] = useState<TablePick | null>(null), [cat, setCat] = useState(false)
   const ownedRef = useRef(owned); ownedRef.current = owned
   const touchy = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches
@@ -1821,7 +1884,7 @@ export function BuildBar({ owned }: { owned: ReadonlySet<string> }) {
       <WallTools owned={ownedRef} cat={cat} onCat={() => { setSel(null); setCat(c => !c) }} />
       {tool === 'blueprint' && <BlueprintBar />}
       {sel && <BuildCard k={sel} onBuilt={() => setSel(null)} />}
-      {!p && !sel && <div data-build-hint style={{ justifySelf: 'center', fontSize: 11.5, color: '#fff', textShadow: '0 1px 2px rgba(0,0,0,.6)', pointerEvents: 'none' }}>{tool === 'walls' ? `Drag along the grid to draw ${rail ? 'a railing (1 m, a third the cost)' : 'a plan'} · it costs nothing until you Build · ${touchy ? 'two fingers move the view' : 'right-drag or WASD moves the view'}` : tool === 'erase' ? 'Drag along a wall to take it down · what was built comes back to the bag' : tool === 'floor' ? `Drag a rectangle of open floor in the picked pattern: a patio on the ground, a balcony upstairs (held by a wall, column or room under it, 1 m past at most) · drag from floor already down to take it up` : tool === 'column' ? 'Tap a grid corner for a column (pick its material) · tap a column to take it away' : tool === 'stairs' ? `Tap a cell: stairs climb one floor, away from you (${touchy ? 'turn the view' : 'Q / Z turns the view'} to turn them) · tap stairs to take them away` : tool === 'door' ? 'Tap a wall for a 2 m doorway · tap a door to fill it in' : tool === 'window' ? 'Tap a wall for a window · tap it again to fill it in' : tool === 'paint' ? `Pick a pattern and a colour, then tap a floor (the whole room) or a stucco wall · ${touchy ? 'long-press' : 'right-click'} paints everything connected. Wood and brick keep their own colour` : <>Pick something to build{touchy ? '' : ' · drag to move · wheel to zoom · WASD · Q Z turn'}</>}</div>}
+      {!p && !sel && <div data-build-hint data-erase-target={tool === 'erase' ? aim?.kind ?? '' : undefined} style={{ justifySelf: 'center', fontSize: 11.5, color: '#fff', textShadow: '0 1px 2px rgba(0,0,0,.6)', pointerEvents: 'none' }}>{tool === 'walls' ? `Drag along the grid to draw ${rail ? 'a railing (1 m, a third the cost)' : 'a plan'} · it costs nothing until you Build · ${touchy ? 'two fingers move the view' : 'right-drag or WASD moves the view'}` : tool === 'erase' ? (aim ? `Erase: ${aim.name} · click to take it away` : 'Point at what you built: a wall, door, piece or room lights up red · click takes it away · drag along walls for a run') : tool === 'floor' ? `Drag a rectangle of open floor in the picked pattern: a patio on the ground, a balcony upstairs (held by a wall, column or room under it, 1 m past at most) · drag from floor already down to take it up` : tool === 'column' ? 'Tap a grid corner for a column (pick its material) · tap a column to take it away' : tool === 'stairs' ? `Tap a cell: stairs climb one floor, away from you (${touchy ? 'turn the view' : 'Q / Z turns the view'} to turn them) · tap stairs to take them away` : tool === 'door' ? 'Tap a wall for a 2 m doorway · tap a door to fill it in' : tool === 'window' ? 'Tap a wall for a window · tap it again to fill it in' : tool === 'paint' ? `Pick a pattern and a colour, then tap a floor (the whole room) or a stucco wall · ${touchy ? 'long-press' : 'right-click'} paints everything connected. Wood and brick keep their own colour` : <>Pick something to build{touchy ? '' : ' · drag to move · wheel to zoom · WASD · Q Z turn'}</>}</div>}
     </div>
     </>
   )
@@ -2430,6 +2493,22 @@ function AlchemistAtSet({ deskId }: { deskId: string }) {
   )
 }
 
+/** A placed piece back into the bag (PiecePanel's Pick up; M315: the builder's Erase). True when it went. */
+function liftPlaced(id: string): boolean {
+  const p = getW().pieces.find(x => x.id === id); if (!p) return false
+  const f = FURNITURE[p.item]
+  // M106 fix: piece-lift.ts, the same path as the third melee hit. A spirit lives here = stays; a growing seed rides along.
+  const r = liftPiece(getW(), id, getInv(), getPots(), getBoxes())   // M113: a Planter Box's sapling rides along too
+  if (r === 'spirit') { hudSay(BLOOMED_SPIRIT_LINE, 'info'); return false }
+  if (r === 'gone') return false
+  if (r === 'full') { hudSay('No room in the bag for it.', 'info'); return false }
+  const rr = returnRun(loadRuns(), id, r.inv)   // M57: a busy alchemy piece gives its inputs back, all or nothing
+  if (!rr) { hudSay('No room in the bag for it and what it was working on.', 'info'); return false }
+  const carried = r.pots !== getPots(), sap = r.boxes !== getBoxes()
+  setWorks(r.works); setInv(rr.inv); saveRuns(rr.runs); setPots(r.pots); setBoxes(r.boxes)
+  hudSay(carried ? `${f.name} · back in your bag. Its seed goes with it.` : sap ? `${f.name} · back in your bag. What grows in it goes with it.` : `${f.name} · back in your bag.`, 'item', 3)
+  return true
+}
 /** E at a piece of furniture: turn it, or pick it back up into the bag. */
 function PiecePanel({ id, owned, onClose }: { id: string; owned: ReadonlySet<string>; onClose: () => void }) {
   const w = useWorks(), p = w.pieces.find(x => x.id === id)
@@ -2439,18 +2518,7 @@ function PiecePanel({ id, owned, onClose }: { id: string; owned: ReadonlySet<str
   if (!p) return null
   const f = FURNITURE[p.item], spill = spillIfRemoved(currentWater(), plumbingOf(w.pieces), p.item, farmNow())
   const turn = () => { const t = turnPiece(getW(), owned, id); if (t) setWorks(t); else hudSay('No room to turn it here.', 'info') }
-  const pickUp = () => {
-    // M106 fix: piece-lift.ts, the same path as the third melee hit. A spirit lives here = stays; a growing seed rides along.
-    const r = liftPiece(getW(), id, getInv(), getPots(), getBoxes())   // M113: a Planter Box's sapling rides along too
-    if (r === 'spirit') { hudSay(BLOOMED_SPIRIT_LINE, 'info'); return }
-    if (r === 'gone') return
-    if (r === 'full') { hudSay('No room in the bag for it.', 'info'); return }
-    const rr = returnRun(loadRuns(), id, r.inv)   // M57: a busy alchemy piece gives its inputs back, all or nothing
-    if (!rr) { hudSay('No room in the bag for it and what it was working on.', 'info'); return }
-    const carried = r.pots !== getPots(), sap = r.boxes !== getBoxes()
-    setWorks(r.works); setInv(rr.inv); saveRuns(rr.runs); setPots(r.pots); setBoxes(r.boxes); onClose()
-    hudSay(carried ? `${f.name} · back in your bag. Its seed goes with it.` : sap ? `${f.name} · back in your bag. What grows in it goes with it.` : `${f.name} · back in your bag.`, 'item', 3)
-  }
+  const pickUp = () => { if (liftPlaced(id)) onClose() }   // M315: the same lift the builder's Erase uses
   const spiritFooter = (
     <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
       <span data-act="turn-piece"><HearthButton small onClick={turn}>Turn</HearthButton></span>

@@ -653,6 +653,20 @@ export function retireRooms(w: Works, b: Bank, cap: number, kind: RoomKind): { w
   for (const x of back) { const p = putIn(bank, cap, x.id, x.n); if (p.left > 0) return null; bank = p.bank }
   return { works: { ...w, rooms: w.rooms.filter(r => r.kind !== kind) }, bank, refunded: back }
 }
+/** BETA M315: the builder's Erase takes ONE room down: its cost, its store and its finished goods come back. The bag first (the
+ *  Pick up rule), what the bag cannot hold into the garden bank (retireRooms' rule); ALL OR NOTHING: if bag and bank together
+ *  cannot take every stack, nothing moves and the room stands (null), so a full bag never eats a keeper's things. */
+export function takeDownRoom(w: Works, id: string, inv: Inv, b: Bank | null, cap: number): { works: Works; inv: Inv; bank: Bank | null; back: { id: string; n: number }[]; banked: number } | null {
+  const r = w.rooms.find(x => x.id === id)
+  if (!r || !ROOMS[r.kind]) return null
+  const back = [...ROOMS[r.kind].cost, ...(r.store ?? []), ...(r.out ?? [])].filter(x => x.n > 0).map(x => ({ id: x.id, n: x.n }))
+  let bag = inv, bank = b, banked = 0
+  for (const x of back) {
+    const g = give(bag, x.id, x.n); bag = g.inv
+    if (g.left > 0) { if (!bank) return null; const p = putIn(bank, cap, x.id, g.left); if (p.left > 0) return null; bank = p.bank; banked += g.left }
+  }
+  return { works: { ...w, rooms: w.rooms.filter(x => x.id !== id) }, inv: bag, bank, back, banked }
+}
 /** Turn a standing piece a quarter, if it still fits where it stands. */
 export function turnPiece(works: Works, owned: ReadonlySet<string>, id: string): Works | null {
   const p = works.pieces.find(x => x.id === id)
