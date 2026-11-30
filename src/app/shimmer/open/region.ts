@@ -13,7 +13,13 @@ export interface RoadLike { id: string; kind: RoadKind; width: number; pts: [num
 /** An Atlas ROUTE, place to place. Routes overlap on shared trunks; drive the network, not these. */
 export interface RegionRoad extends RoadLike { from: string; to: string }
 /** A NETWORK edge (tools/worldmap/road_network.py): junction to junction, no overlaps. */
-export interface RegionEdge extends RoadLike { a: string; b: string; over?: boolean }   // over: its own grade (the pass over a bore)
+export interface RegionEdge extends RoadLike {
+  a: string; b: string; over?: boolean   // over: its own grade (the pass over a bore)
+  /** M327 (paved/road only): bank per pt in degrees, + = the n = (-tz, tx) side higher; ALREADY baked into the ground
+   *  grid (the ribbon and the car read it there). free: '1' per pt where the bend is held to rmin metres, '0' = frozen
+   *  (town, water, bore, junction mouth). For M325's road surface. */
+  bank?: number[]; free?: string; rmin?: number
+}
 export type JunctionKind = 'square' | 'roundabout' | 'cross' | 'stop4' | 'tee' | 'merge' | 'end' | 'bend' | 'in-square'
 /** A Shellback FERRY: where a crossing is too long for a deck (or a trail meets marked water) the road stops at a
  *  landing on each bank and a ferry carries you over. */

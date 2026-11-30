@@ -80,6 +80,8 @@ for r in atlas['roads']:
 # network, not the routes, so a shared trunk is one road and every junction is a flat pad of its own kind. ──
 net_places = [{'id': p['id'], 'name': p['name'], 'kind': p['kind'], 'x': toW(p['x'], p['y'])[0], 'z': toW(p['x'], p['y'])[1]}
               for p in atlas['places']]
+TF_EARLY = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tunnels.json')
+tunnel_marks_early = [(o.get('name'), toW(*o['px'])) for o in json.load(open(TF_EARLY))['tunnels']] if os.path.exists(TF_EARLY) else []
 JF = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'junctions.json')
 overrides = [{'kind': o['kind'], 'x': toW(*o['px'])[0], 'z': toW(*o['px'])[1]} for o in json.load(open(JF))['overrides']] if os.path.exists(JF) else []
 # PASS ROADS over the bores (passes.json, propose_pass.py; canon Magii f34f33b): on their own grade, so the pass crosses
@@ -87,7 +89,39 @@ overrides = [{'kind': o['kind'], 'x': toW(*o['px'])[0], 'z': toW(*o['px'])[1]} f
 PF = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'passes.json')
 over = [{'id': r['id'], 'kind': r['kind'], 'xz': arr} for r in (json.load(open(PF))['passes'] if os.path.exists(PF) else [])
         for arr in dense_runs(r)]
-net = road_network.build(routes, (-sizeX / 2, -sizeZ / 2, sizeX / 2, sizeZ / 2), net_places, overrides, over) if routes else {'edges': [], 'junctions': []}
+# ── M327 FREEZE: where the curve shaping may NOT move a road. A town's road is its main street (towns/plan.ts lays every
+# building off it inside townRadius), a bridge's or ferry's line is where the water is narrow, the bore's line is where
+# the mountain is. Answers metres outside the nearest frozen zone (0 inside). TOWN_R mirrors plan.ts townRadius; the
+# 100 m margin also keeps a moved road's cut/fill (the grade field) off the town's streets; checked by re-planning
+# every town on both exports (scripts/m327-plan-diff.mts). ──
+TOWN_R = {'city': 260, 'settlement': 150, 'school': 55, 'spot': 14}
+town_r = lambda p: TOWN_R.get(p['kind'], (95 if p.get('name') else 70) if p['kind'] == 'village' else 0)
+FREEZE_TOWN_M, FREEZE_WET_M, FREEZE_BORE_M = 100.0, 40.0, 450.0
+wet_dist = nd.distance_transform_edt(h >= 0.5) * CELL          # metres to the nearest wet cell (h < 0.5)
+# a town is planned around its SQUARE (plan.ts), and the square sits on the road at the point nearest the dot, up to
+# ~120 m off it (Kettlemoor 94 m): freeze around both, the square's spot read off the routes the network is built from
+_route_pts = np.concatenate([r['xz'] for r in routes]) if routes else np.zeros((0, 2))
+frz_towns = []
+for p in net_places:
+    if town_r(p) <= 0: continue
+    frz_towns.append((p['x'], p['z'], town_r(p) + FREEZE_TOWN_M))
+    if len(_route_pts):
+        dd = np.hypot(_route_pts[:, 0] - p['x'], _route_pts[:, 1] - p['z']); k = int(dd.argmin())
+        if dd[k] < 150: frz_towns.append((float(_route_pts[k, 0]), float(_route_pts[k, 1]), town_r(p) + FREEZE_TOWN_M))
+frz_bores = [(x, z, FREEZE_BORE_M) for _n, (x, z) in tunnel_marks_early]
+def freeze(P):
+    d = nd.map_coordinates(wet_dist, [(P[:, 1] + sizeZ / 2) / CELL, (P[:, 0] + sizeX / 2) / CELL], order=1, mode='nearest') - FREEZE_WET_M
+    for x, z, r in frz_towns + frz_bores:
+        d = np.minimum(d, np.hypot(P[:, 0] - x, P[:, 1] - z) - r)
+    return np.maximum(d, 0)
+CURVES = os.environ.get('M327_CURVES', '1') != '0'         # M327_CURVES=0 re-exports the pre-M327 network (bisect / A-B)
+net = road_network.build(routes, (-sizeX / 2, -sizeZ / 2, sizeX / 2, sizeZ / 2), net_places, overrides, over,
+                         freeze=freeze if CURVES else None) if routes else {'edges': [], 'junctions': []}
+for e in net['edges']:
+    if e['kind'] in road_network.RMIN:
+        R_, _ = road_network.radius_at(e['xz']); fr = e['free']
+        print(f"  curves {e['id']} ({e['kind']}): min R free {R_[fr].min() if fr.any() else float('nan'):.0f} m, "
+              f"{fr.mean() * 100:.0f}% free, bank max {math.degrees(np.abs(e['bank']).max()):.1f} deg, {e.get('shape_iters', '-')} iters")
 from collections import Counter
 print('network:', len(net['edges']), 'edges,', dict(Counter(j['kind'] for j in net['junctions'])))
 # ── BRIDGES: where a paved road or a road crosses water, the river stays a river and a deck carries the road over it
@@ -169,7 +203,7 @@ for ei, p0, p1, a, b, line in tunnels:
     dB0, _ = cKDTree(bore_pts).query(np.stack([gx.ravel(), gz.ravel()], 1), distance_upper_bound=hw + 40)
     hit = np.isfinite(dd) & (dd < dB0.reshape(h.shape))          # never lower the hill over the bore itself
     h = np.where(hit, np.minimum(h, yl[np.minimum(kk, len(yl) - 1)]), h)
-cen, cen_w, cen_g = [], [], []
+cen, cen_w, cen_g, cen_n, cen_b, cen_f = [], [], [], [], [], []
 for ei, e in enumerate(net['edges']):
     keep = np.ones(len(e['xz']), bool)
     for (ej, i0, i1, kind) in spans:
@@ -179,6 +213,8 @@ for ei, e in enumerate(net['edges']):
     for (ej, p0, p1, *_r) in tunnels:
         if ej == ei: keep[p0 + 1: p1] = False                          # a bore: no bed, the mountain stays
     cen += e['xz'][keep].tolist(); cen_w += [WIDTH[e['kind']]] * int(keep.sum())
+    tg = np.gradient(e['xz'], axis=0); tg /= np.maximum(np.hypot(*tg.T), 1e-9)[:, None]
+    cen_n += np.stack([-tg[:, 1], tg[:, 0]], 1)[keep].tolist(); cen_b += e['bank'][keep].tolist(); cen_f += e['w'][keep].tolist()
     cen_g += [MAX_GRADE['pass'] if e['kind'] == 'pass' else 0.12] * int(keep.sum())   # the pass climbs; the rest hold 12%
 if cen:
     tree = cKDTree(np.array(cen)); Wc = np.array(cen_w); Gc = np.array(cen_g)
@@ -242,6 +278,22 @@ if cen:
     bw = nd.gaussian_filter(bed.astype(np.float64), 1.6)
     Us = nd.gaussian_filter(np.where(bed, U, 0.0), 1.6) / np.maximum(bw, 1e-6)
     road = np.where(bed & ~pad, Us, np.where(bed, U, road))      # pads keep their exact 3% (smoothing tilted one to 6%)
+    # M327 BANK: on a shaped road the cross-section is a PLANE through the centre line (the centre keeps its grade-legal
+    # height) at the bank angle. Adding a tilt to the field was not enough: the field keeps the hillside's own cross-fall,
+    # which cancelled a 6 deg bank on half the bends that lean against the slope. The cell's nearest centre point says
+    # the angle, which way n is, and how free the road is there (frozen roads keep their field exactly).
+    if np.any(cen_f):
+        Nc, Bc, Cc, Fc = np.array(cen_n), np.array(cen_b), np.array(cen), np.array(cen_f)
+        ii = np.minimum(idx, len(Cc) - 1)
+        yc = nd.map_coordinates(road, [(Cc[:, 1] + sizeZ / 2) / CELL, (Cc[:, 0] + sizeX / 2) / CELL], order=1, mode='nearest')
+        off = (gx - Cc[ii, 0]) * Nc[ii, 0] + (gz - Cc[ii, 1]) * Nc[ii, 1]
+        off = np.clip(off, -(Wc[ii] / 2 + 4.0), Wc[ii] / 2 + 4.0)
+        wv = np.where(bed & ~pad & np.isfinite(d_keep), Fc[ii], 0.0)
+        plane = yc[ii] + off * np.tan(Bc[ii])
+        before = road
+        road = road * (1 - wv) + plane * wv
+        print(f'bank: {int((wv > 0).sum())} bed cells on a banked plane, max {np.abs(road - before).max():.2f} m moved, '
+              f'max tilt {np.abs(off * np.tan(Bc[ii]))[wv > 0].max():.2f} m off the centre line')
     print(f'grade envelope converged in {it} iterations')
     # the shoulder WIDENS with the cut or fill it has to make up (~1:3; at 1:1.6 13% of the bank was past the courser's climb limit), so a deep cut is a valley with sloping
     # sides, not a slot canyon (the road out of Ashfeld ran between 40 m vertical walls at a fixed 12 m shoulder)
@@ -357,8 +409,19 @@ for ei_, e in enumerate(net['edges']):
         ix = np.arange(0, len(e['xz']), 2)[:len(P)] if len(e['xz']) > 3 else np.arange(len(P))
         for k, i in enumerate(ix):
             if p0 <= i <= p1: ys[k] = ty[i - p0]
-    net_out['edges'].append({'id': e['id'], 'kind': e['kind'], 'width': WIDTH[e['kind']], 'a': e['a'], 'b': e['b'],
-                             'pts': [[round(float(x), 1), round(float(z), 1), round(float(y), 2)] for (x, z), y in zip(P, ys)],
+    ixs = np.arange(0, len(e['xz']), 2)[:len(P)] if len(e['xz']) > 3 else np.arange(len(P))
+    if len(ixs) < len(P): ixs = np.append(ixs, len(e['xz']) - 1)
+    extra = {}
+    if e['kind'] in road_network.RMIN and np.any(e['bank']):
+        # M327: bank per pt (degrees, + = the n = (-tz, tx) side higher; baked into the ground already) and the pts the
+        # minimum radius is held on ('1'); '0' = frozen (town, water, bore, junction mouth). M325's road surface reads these.
+        extra = {'bank': [round(math.degrees(float(e['bank'][i])), 1) for i in ixs], 'free': ''.join('1' if e['free'][i] else '0' for i in ixs),
+                 'rmin': road_network.RMIN[e['kind']]}
+    net_out['edges'].append({'id': e['id'], 'kind': e['kind'], 'width': WIDTH[e['kind']], 'a': e['a'], 'b': e['b'], **extra,
+                             # a reshaped pt keeps cm (its radius is read off these pts: 0.1 m rounding on a 10 m chord's
+                             # 0.5 m sagitta was +-10% of the radius); a frozen pt keeps its old 0.1 m, byte-identical
+                             'pts': [[round(float(x), nd_), round(float(z), nd_), round(float(y), 2)] for (x, z), y, nd_ in
+                                     zip(P, ys, [2 if (extra and e['w'][i] > 0) else 1 for i in ixs])],
                              **({'over': True} if e.get('over') else {})})
 for j in net['junctions']:
     jo = {k: v for k, v in j.items() if k != 'arms'}

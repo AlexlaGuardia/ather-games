@@ -34,6 +34,23 @@ SMOOTH_M = 22.0             # moving-average window along an edge
 ROUNDABOUT_R, ISLAND_R = 18.0, 8.5      # outer radius / central island (a rural single-lane roundabout, ~36 m across)
 SQUARE_R = {'city': 30.0, 'village': 20.0, 'settlement': 22.0}
 WIDTH = {'paved': 14.0, 'road': 12.0, 'trail': 9.0, 'pass': 10.0}  # metres, the drivable surface (Alex 11-14: 7 m was too tight)
+# ── M327 CURVES (Alex 11-30: toward Need for Speed driving). The minimum radius is what the Courser can hold FLAT at a
+# design speed: its tyres cap the turn rate at latMax / v (courser.ts, latMax 14 m/s^2 at stock grip), i.e. lateral
+# pull <= 14 m/s^2, so the tightest steady circle at speed v is R = v^2 / 14. Stock top speed is 112 mph (50.1 m/s,
+# R 179 m), so a road built for flat-out is impossible to fit; the design speeds are what each kind is FOR:
+#   paved 80 mph (35.8 m/s) -> R = 35.8^2 / 14 = 91 m -> 90 m   (the trunk: fast, a lift on the tightest sweepers)
+#   road  65 mph (29.1 m/s) -> R = 29.1^2 / 14 = 60 m           (the country road: brake for the bends)
+# trails and the pass keep their hand-drawn wiggle (dirt is meant to be slow; the pass has real switchbacks).
+# BANK is look + feel only (the sim's grip ignores sideways slope): it is baked into the carved ground, so the road
+# ribbon and the car's roll (both read the ground) lean into the bend with no reader change.
+COURSER_LAT = 14.0
+DESIGN_MPH = {'paved': 80, 'road': 65}
+RMIN = {k: round((v * 0.44704) ** 2 / COURSER_LAT / 5) * 5 for k, v in DESIGN_MPH.items()}   # {'paved': 90, 'road': 60}
+RMIN_MARGIN = 1.15          # shape 15% past the target: the export keeps every 2nd pt, and a 5 m polyline re-read
+                            # at 2.5 m measured up to 8% under the 2.5 m line's own radius
+BANK_MAX = {'paved': math.radians(6.0), 'road': math.radians(5.0)}
+CURVE_K = 4                 # radius measured over a +-10 m chord (4 pts of 2.5 m)
+END_FROZEN_M, RAMP_M = 30.0, 40.0    # a junction mouth keeps its line this far; reshaping eases in over the ramp
 
 
 def thin(img):
@@ -62,7 +79,89 @@ def thin(img):
 N8 = [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)]
 
 
-def build(routes, bounds, places=(), overrides=(), over=()):
+def radius_at(P, k=CURVE_K):
+    """Circumradius (m) of the circle through P[i-k], P[i], P[i+k] at every point (inf at the ends and on straights).
+    Also the turn sign: +1 where the road bends toward its left normal n = (-tz, tx), -1 toward -n."""
+    R = np.full(len(P), np.inf); sgn = np.zeros(len(P))
+    if len(P) < 2 * k + 1: return R, sgn
+    a, b, c = P[:-2 * k], P[k:-k], P[2 * k:]
+    cross = (b[:, 0] - a[:, 0]) * (c[:, 1] - b[:, 1]) - (b[:, 1] - a[:, 1]) * (c[:, 0] - b[:, 0])
+    ab, bc, ca = np.hypot(*(b - a).T), np.hypot(*(c - b).T), np.hypot(*(a - c).T)
+    with np.errstate(divide='ignore', invalid='ignore'):
+        r = ab * bc * ca / (2 * np.abs(cross))
+    R[k:-k] = np.where(np.abs(cross) > 1e-9, r, np.inf); sgn[k:-k] = np.sign(cross)
+    return R, sgn
+
+
+def _resample_keep(P, step=2.5):
+    d = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(P, axis=0).T))])
+    s = np.linspace(0, d[-1], max(2, int(round(d[-1] / step)) + 1))
+    return np.stack([np.interp(s, d, P[:, 0]), np.interp(s, d, P[:, 1])], 1)
+
+
+def free_weight(P, freeze):
+    """0 = frozen (town, water, tunnel, a junction mouth), 1 = free to reshape, a RAMP metres between so the reshaped
+    stretch eases into the frozen one with no kink. freeze(xz) answers metres outside the nearest frozen zone (0 in it)."""
+    s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(P, axis=0).T))])
+    from_end = np.minimum(s, s[-1] - s) - END_FROZEN_M
+    return np.clip(np.minimum(from_end, freeze(P)) / RAMP_M, 0, 1)
+
+
+def _respace(P, w, freeze):
+    """Relaxation shrinks a bend and bunches its points (the radius is read over a fixed point count, so spacing must
+    stay 2.5 m). Re-space every moving run between its frozen anchors; a frozen point is never touched, so frozen pts
+    stay byte-identical (bridges, the bore, squares, junction mouths)."""
+    mov = w > 0
+    if not mov.any(): return P, w
+    out, i, n = [], 0, len(P)
+    while i < n:
+        if not mov[i]: out.append(P[i:i + 1]); i += 1; continue
+        j = i
+        while j + 1 < n and mov[j + 1]: j += 1
+        lo, hi = max(0, i - 1), min(n - 1, j + 1)            # the frozen anchors either side (ends are always frozen)
+        # the count keeps its parity: the export keeps every 2nd pt, so a run that gained one pt would shift every
+        # later frozen pt's sample (a town's street re-sampled = a re-planned town)
+        Q = P[lo:hi + 1]; d = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(Q, axis=0).T))])
+        m = max(2, int(round(d[-1] / 2.5)) + 1); m += (m - len(Q)) % 2
+        t = np.linspace(0, d[-1], m)
+        seg = np.stack([np.interp(t, d, Q[:, 0]), np.interp(t, d, Q[:, 1])], 1)
+        out.append(seg[1 if lo < i else 0: len(seg) - (1 if hi > j else 0)])
+        i = j + 1
+    P = np.concatenate(out)
+    return P, free_weight(P, freeze)
+
+
+def shape_curves(e, freeze, iters=6000):
+    """Open every bend of a paved/road edge to RMIN[kind] (measured over a ±CURVE_K·2.5 m chord), then give it a bank.
+    Method: Laplacian relaxation (each point pulled toward its neighbours' midpoint) only on the stretch around a too-
+    tight point, weighted by free_weight, until no FULLY free point is under the target. Relaxation spreads a bend over
+    more road, which is exactly what widening its radius is; the frozen parts (towns, water, the bore, the junction
+    mouths) never move, so squares, bridges, the tunnel and town plans keep their ground."""
+    kind = KIND[e['rank']]
+    target = RMIN[kind] * RMIN_MARGIN
+    P = np.array(e['xz'], float)
+    w = free_weight(P, freeze)
+    for it in range(iters):
+        R, _ = radius_at(P)
+        bad = (R < target) & (w >= 1)        # only a fully free point demands a wider bend; the ramp just eases
+        if not bad.any(): break
+        zone = nd.binary_dilation(bad, iterations=8) & (w > 0)
+        L = np.zeros_like(P); L[1:-1] = 0.5 * (P[:-2] + P[2:]) - P[1:-1]
+        P = P + 0.5 * L * (w * zone)[:, None]
+        if it % 40 == 39: P, w = _respace(P, w, freeze)
+    P, w = _respace(P, w, freeze)
+    R, sgn = radius_at(P)
+    # BANK: full BANK_MAX[kind] at 1.5x the minimum radius and tighter, falling off as 1/R on gentler bends (a 1 km sweep
+    # gets under a degree), zero where the road is frozen, then eased along ~30 m so it rolls in and out (a runoff).
+    # Sign: + means the n = (-tz, tx) side is HIGHER (the outside of a bend that turns toward -n).
+    th = -sgn * BANK_MAX[kind] * np.minimum(1.0, 1.5 * RMIN[kind] / np.maximum(R, 1e-6)) * w
+    k = int(30 / 2.5) | 1
+    th = np.convolve(np.concatenate([np.full(k // 2, th[0]), th, np.full(k // 2, th[-1])]), np.ones(k) / k, 'valid') * w
+    e['xz'], e['bank'], e['free'], e['w'] = P, th, w >= 1, w
+    e['shape_iters'] = it
+
+
+def build(routes, bounds, places=(), overrides=(), over=(), freeze=None):
     """routes: [{'id','kind','xz': (n,2) array of world metres, densely sampled}]; bounds: (xmin, zmin, xmax, zmax);
     places: [{'id','name','kind','x','z'}]; over: routes at their OWN GRADE (a pass climbing over a bore): never stamped,
     so they cross other roads without a junction, and joined to the graph only at the nodes nearest their two ends.
@@ -240,6 +339,13 @@ def build(routes, bounds, places=(), overrides=(), over=()):
             P = P * (1 - t) + S * t
         e['xz'] = P
     edges = [e for e in edges if len(e['xz']) >= 2 and length(e) > 0.5]
+    # ── M327 CURVE GEOMETRY: a minimum radius per kind + a designed bank (see shape_curves). Without `freeze` the old
+    # network comes out unchanged (bank 0, nothing shaped), so a caller that never asks gets the pre-M327 roads. ──
+    for e in edges:
+        e['bank'] = np.zeros(len(e['xz'])); e['free'] = np.zeros(len(e['xz']), bool); e['w'] = np.zeros(len(e['xz']))
+    if freeze is not None:
+        for e in edges:
+            if KIND[e['rank']] in RMIN: shape_curves(e, freeze)
 
     # ── every town on a road gets a SQUARE, on the road at the point nearest the place (split the edge there).
     # Roads usually pass a town as a plain bend, so without this a town is just a label beside the tarmac. ──
@@ -259,8 +365,8 @@ def build(routes, bounds, places=(), overrides=(), over=()):
         if dmin < R * 0.6 or i == 0 or i == len(P) - 1:
             squares[nid] = p; continue
         nodes.append({'x': float(P[i][0]), 'z': float(P[i][1]), 'px': []}); nid = len(nodes) - 1
-        edges = edges[:k] + edges[k + 1:] + [{'a': e['a'], 'b': nid, 'xz': P[:i + 1], 'rank': e['rank']},
-                                             {'a': nid, 'b': e['b'], 'xz': P[i:], 'rank': e['rank']}]
+        edges = edges[:k] + edges[k + 1:] + [{'a': e['a'], 'b': nid, 'xz': P[:i + 1], 'rank': e['rank'], 'bank': e['bank'][:i + 1], 'free': e['free'][:i + 1], 'w': e['w'][:i + 1], 'shape_iters': e.get('shape_iters')},
+                                             {'a': nid, 'b': e['b'], 'xz': P[i:], 'rank': e['rank'], 'bank': e['bank'][i:], 'free': e['free'][i:], 'w': e['w'][i:], 'shape_iters': e.get('shape_iters')}]
         squares[nid] = p
 
     # ── OVER-ROUTES (the pass over the Passage, 11-14): a road on its own grade, so where it crosses another road in plan
@@ -275,7 +381,9 @@ def build(routes, bounds, places=(), overrides=(), over=()):
         if None in ends or ends[0] == ends[1]:
             print(f"over-route {r['id']}: an end is not within 40 m of a junction, skipped"); continue
         P = np.vstack([[[nodes[ends[0]]['x'], nodes[ends[0]]['z']]], P[1:-1], [[nodes[ends[1]]['x'], nodes[ends[1]]['z']]]])
-        edges.append({'a': ends[0], 'b': ends[1], 'xz': resample(P), 'rank': RANK.get(r['kind'], 2), 'over': True})
+        P = resample(P)
+        edges.append({'a': ends[0], 'b': ends[1], 'xz': P, 'rank': RANK.get(r['kind'], 2), 'over': True,
+                      'bank': np.zeros(len(P)), 'free': np.zeros(len(P), bool), 'w': np.zeros(len(P))})
 
     # ── classify junctions ──
     degc = np.zeros(len(nodes), int)
@@ -321,5 +429,6 @@ def build(routes, bounds, places=(), overrides=(), over=()):
     out_edges = []
     for k, e in enumerate(edges):
         out_edges.append({'id': f'e{k}', 'kind': KIND[e['rank']], 'a': f'j{remap[e["a"]]}', 'b': f'j{remap[e["b"]]}', 'xz': e['xz'],
+                          'bank': e['bank'], 'free': e['free'], 'w': e['w'], 'shape_iters': e.get('shape_iters'),
                           **({'over': True} if e.get('over') else {})})
     return {'edges': out_edges, 'junctions': junctions}
