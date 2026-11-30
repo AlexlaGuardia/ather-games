@@ -66,6 +66,13 @@ try {
   }
   const a = await bag()
   ok(!a.water_crystal && !a.violet_crystal && !a.earth_crystal && !a.storm_crystal, `3 all four gems spent (${JSON.stringify({ w: a.water_crystal, v: a.violet_crystal, e: a.earth_crystal, s: a.storm_crystal })})`)
+  // M309 (Magii #20441): the four infusion names read in the BAG, not only at the stations (Fuli Powder, Storm Broth, Golden Glaze, Aqual Sauce)
+  await p.keyboard.press('i'); await sleep(1200)
+  const bagText = await p.evaluate(() => (document.querySelector('[data-panel="pack-bag"]') as HTMLElement | null)?.innerText.replace(/\s+/g, ' ') ?? '')
+  await shot('b-bag-names')
+  const NAMES = ['Fuli Powder', 'Storm Broth', 'Golden Glaze', 'Aqual Sauce']
+  ok(NAMES.every(n => bagText.includes(n)) && !/(Mana|Storm|Earth|Water) Infusion/.test(bagText), `5 the bag reads ${NAMES.join(' / ')} and no retired '* Infusion' name (${bagText.slice(0, 160)})`)
+  await p.keyboard.press('Escape'); await sleep(400)
   ok(errs.length === 0, `4 0 page errors ${errs.join(' | ')}`)
 } finally { await br.close() }
 console.log(fails ? `M279 FAIL (${fails})` : 'M279 ALL PASS')

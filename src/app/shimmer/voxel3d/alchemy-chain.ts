@@ -329,7 +329,7 @@ export function intermediateLabel(itemId: string): string | null {
  */
 export function routeOf(potionId: string): AlchemyStationId[] {
   const def = POTION_DEFS[potionId]
-  if (!def || !craftWordOf(def)) return []
+  if (!def || !roadClassOf(def)) return []
   return [...roadOf(potionId).map(s => ROAD_STATION[s]), 'cauldron']
 }
 

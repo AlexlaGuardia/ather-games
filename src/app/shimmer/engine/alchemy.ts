@@ -64,17 +64,17 @@ export const POTION_DEFS: Record<string, PotionDef> = {
     recipe: [{ itemId: 'violet_crystal', count: 2 }, { itemId: 'water_crystal', count: 2 }, { itemId: 'amber_sap', count: 3 }],
   },
   mana_infusion: {
-    id: 'mana_infusion', name: 'Mana Infusion', tier: 2,
+    id: 'mana_infusion', name: 'Fuli Powder', tier: 2,
     minAlchemyLevel: 10, manaCost: 25, xpGrant: 60, resultCount: 1,
     recipe: [{ itemId: 'violet_crystal', count: 1 }, { itemId: 'violetbloom_petal', count: 2 }, { itemId: 'amber_sap', count: 1 }],
   },
   storm_infusion: {
-    id: 'storm_infusion', name: 'Storm Infusion', tier: 2,
+    id: 'storm_infusion', name: 'Storm Broth', tier: 2,
     minAlchemyLevel: 10, manaCost: 25, xpGrant: 60, resultCount: 1,
     recipe: [{ itemId: 'storm_crystal', count: 1 }, { itemId: 'stormgrass_blade', count: 2 }, { itemId: 'amber_sap', count: 1 }],
   },
   earth_infusion: {
-    id: 'earth_infusion', name: 'Earth Infusion', tier: 2,
+    id: 'earth_infusion', name: 'Golden Glaze', tier: 2,
     minAlchemyLevel: 10, manaCost: 25, xpGrant: 60, resultCount: 1,
     recipe: [{ itemId: 'earth_crystal', count: 1 }, { itemId: 'goldleaf', count: 2 }, { itemId: 'amber_sap', count: 1 }],
   },
@@ -87,12 +87,12 @@ export const POTION_DEFS: Record<string, PotionDef> = {
   // it is the same element poured harder. The other three get their potent form when their
   // additive exists; the map below is Partial so nothing pretends they do.
   potent_earth_infusion: {
-    id: 'potent_earth_infusion', name: 'Potent Earth Infusion', tier: 3,
+    id: 'potent_earth_infusion', name: 'Potent Golden Glaze', tier: 3,
     minAlchemyLevel: 14, manaCost: 30, xpGrant: 80, resultCount: 1,
     recipe: [{ itemId: 'earth_crystal', count: 1 }, { itemId: 'goldleaf', count: 2 }, { itemId: 'amber_sap', count: 1 }, { itemId: 'shelf_slices', count: 2 }],
   },
   water_infusion: {
-    id: 'water_infusion', name: 'Water Infusion', tier: 2,
+    id: 'water_infusion', name: 'Aqual Sauce', tier: 2,
     minAlchemyLevel: 10, manaCost: 25, xpGrant: 60, resultCount: 1,
     recipe: [{ itemId: 'water_crystal', count: 1 }, { itemId: 'tidepetal_bloom', count: 2 }, { itemId: 'amber_sap', count: 1 }],
   },

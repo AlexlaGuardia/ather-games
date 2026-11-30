@@ -255,5 +255,18 @@ console.log('\npotent infusions')
   }
 }
 
+// ── M309 (Magii #20441): SAME ITEMS, RENAMED. The save ids never moved, so an OLD save holding the
+// legacy ids shows the canon names, in the bag (ITEMS) and at the station (POTION_DEFS) alike.
+{
+  const NEW: Record<string, string> = { mana_infusion: 'Fuli Powder', storm_infusion: 'Storm Broth', earth_infusion: 'Golden Glaze', water_infusion: 'Aqual Sauce', potent_earth_infusion: 'Potent Golden Glaze' }
+  for (const [id, name] of Object.entries(NEW)) {
+    check(`M309 ${id} stays the save id and reads "${name}" at the station`, POTION_DEFS[id]?.name === name, String(POTION_DEFS[id]?.name))
+    if (id !== 'potent_earth_infusion') check(`M309 ${id} reads "${name}" in the bag`, ITEMS.find(i => i.id === id)?.name === name)
+  }
+  const inv = createInventory(); addItems(inv, 'mana_infusion', 2)
+  check('M309 an old save\'s mana_infusion stack is kept, count and all', countItem(inv, 'mana_infusion') === 2)
+  check('M309 no retired name is left on any item', !ITEMS.some(i => /\b(Mana|Storm|Earth|Water) Infusion\b/.test(i.name)) && !Object.values(POTION_DEFS).some(d => /\b(Mana|Storm|Earth|Water) Infusion\b/.test(d.name)))
+}
+
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail > 0) process.exit(1)

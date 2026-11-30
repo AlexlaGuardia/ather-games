@@ -17,7 +17,7 @@ import { TILE_MATERIALS } from './tex/tiles'
 import { rightClickIntent } from './interact'
 import {
   ALCHEMY_STATIONS, ALCHEMY_MATS, ALCHEMY_RECIPES, ALCHEMY_INTERMEDIATES, CRAFT_WORDS, DEFAULT_ROAD, ROADS,
-  alchemyStationOf, craftWordOf, routeOf, roadOf, stageOf, jobOf, alchemyStationRecipes, alchemyRecipe, intermediateLabel,
+  alchemyStationOf, craftWordOf, roadClassOf, routeOf, roadOf, stageOf, jobOf, alchemyStationRecipes, alchemyRecipe, intermediateLabel,
   alchemyRunsReady, alchemyRunProgress, alchemyLoadJob, alchemyCollect, alchemySalvage, alchemyMaxRuns, alchemyBusy,
   ALCHEMY_MAX_RUNS, COOK_ROWS, COOKED,
 } from './alchemy-chain'
@@ -29,8 +29,8 @@ const ok = (c: boolean, m: string) => { if (c) pass++; else fails.push(m) }
 
 // ── §1 totality ─────────────────────────────────────────────────────────────────────────────────
 for (const def of Object.values(POTION_DEFS)) {
-  const word = craftWordOf(def)
-  ok(word !== null, `§1 ★★ ${def.id}: its name ends in a craft-word canon ruled on (${def.name})`)
+  const word = roadClassOf(def)
+  ok(word !== null, `§1 ★★ ${def.id}: its class (pinned, or its name word) is a craft-word canon ruled on (${def.name})`)
   ok(routeOf(def.id).at(-1) === 'cauldron', `§1 ★★★ ${def.id}: the cauldron is ALWAYS the last station (${routeOf(def.id).join('→')})`)
   ok(routeOf(def.id).filter(s => s === 'cauldron').length === 1, `§1 ${def.id}: exactly one cauldron, at the end`)
   ok(!!alchemyRecipe(`finish:${def.id}`), `§1 ${def.id}: has a finishing row`)
@@ -72,8 +72,8 @@ ok(jobOf('mana_infusion') === 'spirit', '§2 infusions are for the SPIRIT (the p
 ok(jobOf('shard_tonic') === 'hand' && jobOf('moonvine_tonic') === 'hand' && jobOf('glowfin_brew') === 'hand', '§2 tonics are for the HAND (Glowfin is a fishing dose: a tonic, not a brew)')
 ok(jobOf('harvest_brew') === 'plot' && jobOf('shimmer_salve') === 'plot', '§2 brews and salves are for the PLOT')
 ok(ALCHEMY_INTERMEDIATES.every(id => intermediateLabel(id) !== null), '§2 every stage has a readable name')
-ok(intermediateLabel('stage_mana_infusion_1') === 'Mana Infusion — ground' && intermediateLabel('stage_mana_infusion_3') === 'Mana Infusion — mixed', '§2 the names read')
-ok(intermediateLabel('powder_raw_mana_shard') === 'Raw Mana Shard Powder' && intermediateLabel('base_mana_infusion') === 'Mana Infusion Base', '§2 the 09-14 intermediates in old saves still read')
+ok(intermediateLabel('stage_mana_infusion_1') === 'Fuli Powder — ground' && intermediateLabel('stage_mana_infusion_3') === 'Fuli Powder — mixed', '§2 the names read')
+ok(intermediateLabel('powder_raw_mana_shard') === 'Raw Mana Shard Powder' && intermediateLabel('base_mana_infusion') === 'Fuli Powder Base', '§2 the 09-14 intermediates in old saves still read')
 ok(intermediateLabel('cauldron') === null, '§2 and nothing else is claimed')
 for (const id of Object.keys(ALCHEMY_STATIONS) as (keyof typeof ALCHEMY_STATIONS)[]) {
   const rows = alchemyStationRecipes(id)
