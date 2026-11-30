@@ -31,6 +31,6 @@ try {
   ok(Number(g) === want['guns'].needed, `area filter guns: ${g} needed`)
   await p.click('[data-filter-status="all"]'); await p.select('[data-filter-area]', ''); await sleep(300)
   ok(errs.length === 0, `0 page errors (${errs.length}${errs[0] ? ': ' + errs[0].slice(0, 120) : ''})`)
-  await p.screenshot({ path: '/tmp/claude-0/-root/f613edfe-4b42-4bdc-9ee2-98614c5e7510/scratchpad/assets-M298/shot.png' })
+  await p.screenshot({ path: `${process.env.TMPDIR ?? '/tmp'}/m298-sounds-inventory.png` })   // 11-30 sweep: was a box-only scratchpad path (ENOENT on the EliteDesk)
 } finally { await browser.close() }
 console.log(fails ? `FAIL ${fails}` : 'ALL PASS'); process.exit(fails ? 1 : 0)
