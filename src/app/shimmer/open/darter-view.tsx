@@ -10,6 +10,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { WHEEL_R } from './courser'
 import { buildCourser, animateCourser } from './courser-model'
+import type { PostFall } from './car-props'
 
 function Headlights() {
   const target = useMemo(() => { const o = new THREE.Object3D(); o.position.set(0, 0, -22); return o }, [])
@@ -183,17 +184,34 @@ export function SpeedBlur({ px }: { px: number }) {
 
 /** Roadside posts: what whips past is the strongest speed cue there is, and open grass gives the eye nothing.
  *  `posts` are [x, z] pairs; one instanced batch (never culled, see DriftFx). */
-export function RoadPosts({ posts, ground }: { posts: [number, number][]; ground: (x: number, z: number) => number }) {
+export function RoadPosts({ posts, ground, fall }: { posts: [number, number][]; ground: (x: number, z: number) => number; fall?: PostFall }) {
   const pole = useRef<THREE.InstancedMesh>(null), cap = useRef<THREE.InstancedMesh>(null)
-  useEffect(() => {
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3()
-    posts.forEach(([x, z], k) => {
+  // one post's pole + cap, standing or (M334 ?carprops=1) tipped over about its foot toward (dx, dz) by tilt 0..1
+  const put = useMemo(() => {
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), ax = new THREE.Vector3(), up = new THREE.Vector3()
+    return (k: number, x: number, z: number, tilt = 0, dx = 0, dz = 1) => {
       const y = ground(x, z)
-      p.set(x, y + 0.5, z); s.set(0.14, 1, 0.14); pole.current!.setMatrixAt(k, m.compose(p, q, s))
-      p.set(x, y + 0.86, z); s.set(0.16, 0.16, 0.16); cap.current!.setMatrixAt(k, m.compose(p, q, s))
-    })
+      ax.set(dz, 0, -dx).normalize(); q.setFromAxisAngle(ax, tilt * Math.PI / 2 * 0.94)   // lies on the grass, not through it
+      up.set(0, 1, 0).applyQuaternion(q)
+      p.set(x + up.x * 0.5, y + up.y * 0.5, z + up.z * 0.5); s.set(0.14, 1, 0.14); pole.current!.setMatrixAt(k, m.compose(p, q, s))
+      p.set(x + up.x * 0.86, y + up.y * 0.86, z + up.z * 0.86); s.set(0.16, 0.16, 0.16); cap.current!.setMatrixAt(k, m.compose(p, q, s))
+    }
+  }, [ground])
+  useEffect(() => {
+    posts.forEach(([x, z], k) => put(k, x, z))
     pole.current!.instanceMatrix.needsUpdate = true; cap.current!.instanceMatrix.needsUpdate = true
-  }, [posts, ground])
+  }, [posts, put])
+  // knocked posts: redraw only those, every frame while any is falling / lying, and once more when one stands up again
+  const seen = useRef<{ ver: number; ids: number[] }>({ ver: 0, ids: [] })
+  useFrame(() => {
+    if (!fall || !pole.current || !cap.current) return
+    const t = performance.now() / 1000, ids = fall.active(t)
+    if (!ids.length && seen.current.ver === fall.ver) return
+    for (const k of seen.current.ids) if (!ids.includes(k) && posts[k]) put(k, posts[k][0], posts[k][1])
+    for (const k of ids) { const ps = fall.pose(k, t); if (ps && posts[k]) put(k, posts[k][0], posts[k][1], ps.tilt, ps.dx, ps.dz) }
+    seen.current = { ver: fall.ver, ids }
+    pole.current.instanceMatrix.needsUpdate = true; cap.current.instanceMatrix.needsUpdate = true
+  })
   const n = Math.max(1, posts.length)
   return (
     <>

@@ -88,6 +88,7 @@ import { BoardPanel, TradeHud, useLedger } from '../trade-ui'
 import { postBoard, accept, arrive, abandon, buy, GOODS, type Contract, type Supply } from '../trade'
 import { tuneFromSpec } from '../courser'
 import { tickCourserAudio } from '../courser-audio'   // M321: the courser's voice (engine, tyres, wind, tunnel echo, wall thumps)
+import { carPropsOn, carHitProps, newPropRun, PostFall, signGrid, postGrid, treeGridOf, type PropGrid } from '../car-props'   // M334 ?carprops=1
 import { modelById, pickCourser } from '../business/courser-lot'
 import { useFleet, getFleet, setFleet } from '../shared/fleet'
 import { buildSpec, type Slot, type Tier } from '../courser-build'
@@ -645,8 +646,21 @@ function Guardrails({ R }: { R: Region }) {
 }
 
 // ── roadside posts every 25 m on both edges of every road (one row where trunks share; none in water) ──
+// M334: the list is shared with the Driver (the posts a courser knocks over, ?carprops=1), so it is made once per region
+const postSpotsCache = new WeakMap<Region, [number, number][]>()
+/** M334: the roadside posts lying down (knocked by the courser, ?carprops=1); stand again after car-props POST_DOWN_S or a reload */
+const ROAD_POST_FALL = new PostFall()
+function roadPostSpots(R: Region): [number, number][] {
+  let spots = postSpotsCache.get(R)
+  if (!spots) { spots = makeRoadPostSpots(R); postSpotsCache.set(R, spots) }
+  return spots
+}
 function Posts({ R }: { R: Region }) {
-  const posts = useMemo(() => {
+  const posts = useMemo(() => roadPostSpots(R), [R])
+  return <RoadPosts posts={posts} ground={R.heightAt} fall={ROAD_POST_FALL} />
+}
+function makeRoadPostSpots(R: Region): [number, number][] {
+  {
     const out: [number, number][] = []
     const taken = new Set<string>()
     const key = (x: number, z: number) => `${Math.round(x / 8)},${Math.round(z / 8)}`
@@ -673,8 +687,7 @@ function Posts({ R }: { R: Region }) {
       }
     }
     return out
-  }, [R])
-  return <RoadPosts posts={posts} ground={R.heightAt} />
+  }
 }
 
 // ── towns: open/towns (street plans + the building kit, Jin play lane 11-15) ──
@@ -684,6 +697,8 @@ function Posts({ R }: { R: Region }) {
 // tree would have stood in the top rows.) A block is generated once, cached, and joins the instanced set while it is
 // within sight. Same seeded scatter as before, so the corridor's woods did not move. ──
 const TREE_BLOCK = 256, TREE_MAX = 14000
+/** M334: the scene's streamed tree blocks, read by the Driver (?carprops=1: the trunks a courser hits). Set by <Trees>. */
+let LIVE_TREES: Map<string, ReturnType<typeof treeBlock>> | null = null
 // the woods keep out of the towns' streets (was: 40 m round each Atlas dot, when a town was 9 boxes)
 const discCache = new WeakMap<Region, ReturnType<typeof townDiscs>>()
 const townDiscsOf = (R: Region) => { let d = discCache.get(R); if (!d) { d = townDiscs(R); discCache.set(R, d) } return d }
@@ -714,6 +729,7 @@ function Trees({ R, focus, keepOut }: { R: Region; focus: React.MutableRefObject
   const shown = useRef('')
   // M84 11-30: a new set of published zones re-scatters every block (the same seeded trees, minus those on a zone's ground)
   const ko = useRef(keepOut)
+  useEffect(() => { LIVE_TREES = cache.current; return () => { if (LIVE_TREES === cache.current) LIVE_TREES = null } }, [])
   useEffect(() => { ko.current = keepOut; cache.current.clear(); shown.current = ''; t.current = 0 }, [keepOut])
   // read-only probe (m84-anchor-check): the trees the scene holds in the square of half-side r round (x, z); `full` = every block
   // that square touches has been scattered, so an empty list means none stands there (not "not generated yet")
@@ -840,6 +856,18 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
   // eye in SEAT_GLIDE seconds (never a cut), the courser parked on its handbrake where you left it ──
   const fw = useMemo(() => footWorld(R, cave, zoneBoxes), [R, cave, zoneBoxes])   // M84 s3b: + the published zone builds
   const zoneCarBoxes = useMemo(() => (zoneBoxes ?? []).map(aabbToOBox), [zoneBoxes])   // M84: the courser stops at the same zone parts the walker does
+  // M334 ?carprops=1: trees, waystones and fingerposts are solid (slide / stop, M318); the roadside posts break away
+  const propGrids = useMemo(() => (typeof window !== 'undefined' && carPropsOn(window.location.search) ? { signs: signGrid(signs), posts: postGrid(roadPostSpots(R), R.heightAt) } : null), [R, signs])
+  const propRun = useRef(newPropRun())
+  /** the prop grids round (x, z) ± r: the signs, the posts, and the tree grid of each streamed block that square touches */
+  const gridsAt = (x: number, z: number, r: number): PropGrid[] => {
+    if (!propGrids) return []
+    const out = [propGrids.signs, propGrids.posts], T = LIVE_TREES
+    if (T) for (let bj = Math.floor((z - r) / TREE_BLOCK); bj <= Math.floor((z + r) / TREE_BLOCK); bj++) for (let bi = Math.floor((x - r) / TREE_BLOCK); bi <= Math.floor((x + r) / TREE_BLOCK); bi++) {
+      const blk = T.get(`${bi},${bj}`); if (blk) out.push(treeGridOf(blk))
+    }
+    return out
+  }
   const mode = useRef<'drive' | 'foot'>('drive')
   const loco = useRef<LocoState | null>(null)
   const view = useRef({ yaw: 0, pitch: -0.08 })
@@ -910,6 +938,13 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
     ;(window as unknown as { __drive: unknown }).__drive = {
       ground: (x: number, z: number) => R.heightAt(x, z),   // M83 s3: the terrain (with the builder's published layer), for builder-nyx-check
       tune: () => tuneRef.current,   // the live drive feel (M14 lots: a bought model changes it)
+      // M334 (?carprops=1): the run's counters, and the props round a spot (kind, size, a post's down state) for drive-check
+      props: () => ({ on: !!propGrids, ...propRun.current, down: ROAD_POST_FALL.count }),
+      propsNear: (x: number, z: number, r: number) => {
+        const t = performance.now() / 1000
+        return gridsAt(x, z, r).flatMap(g => g.near(x, z, r)).filter(p => Math.hypot(p.x - x, p.z - z) <= r)
+          .map(p => ({ x: p.x, z: p.z, y: p.y, r: p.r, kind: p.kind, id: p.id, down: p.kind === 'post' && ROAD_POST_FALL.isDown(p.id, t) }))
+      },
       dials: () => dials, shown: () => ({ ...shown.current }),   // drive-feel.ts: this load's dials; the car as DRAWN this frame
       rush: () => ({ ...rush.current }), rushFill: (m: number) => { rush.current.meter = Math.max(0, Math.min(1, m)) },   // M326 (drive-check)
       camAt: () => ({ x: camera.position.x, y: camera.position.y, z: camera.position.z }),
@@ -1002,6 +1037,7 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
       tunnelWall(R, c, railScrub) || bridgeRail(R, c, railScrub) || roadRail(R, c, railScrub)
       carPush(c)   // M49 s5: a shipyard's fence, retaining walls and garage walls
       if (zoneCarBoxes.length) carPush(c, zoneCarBoxes)   // M84: + the published zone builds (carPush's height rule: a floor slab under the wheels does not stop it)
+      if (propGrids) carHitProps(c, gridsAt(c.x, c.z, 4), ROAD_POST_FALL, propRun.current, performance.now() / 1000, STEP)   // M334: trees, signs (solid), posts (break away)
       wallSlide(c, wx0, wz0, STEP, dials)   // a slanted hit turns the nose along the wall and keeps the speed; head on is still a stop
       const lx = R.meta.sizeX / 2 - 3, lz = R.meta.sizeZ / 2 - 3
       if (Math.abs(c.x) > lx) { c.x = Math.sign(c.x) * lx; c.vx *= -0.3 }

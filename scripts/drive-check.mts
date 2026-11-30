@@ -70,7 +70,7 @@ try {
   const tp = async (x: number, z: number, yaw: number, speed: number) => { await kp.evaluate((a: number[]) => (window as any).__drive.tp(...a), [x, z, yaw, speed]); await run(0.2, `({ throttle: ${speed > 0 ? 0.25 : 0}, steer: 0, handbrake: false })`) }
 
   const meta = JSON.parse(readFileSync('public/open/continent.json', 'utf8')) as { places: { id: string; x: number; z: number }[]; network: { bridges: { pts: number[][]; width: number }[] } }
-  if (leg !== 'parapet' && leg !== 'rush') {
+  if (leg !== 'parapet' && leg !== 'rush' && leg !== 'props') {
   // ── flat dry land: a 60 x 220 m patch (the zone-courser-check search, wider) ──
   const p0 = meta.places[0]
   // the flattest 60 x 180 m patch over a coarse sweep around every place (dry: every probe above 1.5 m)
@@ -243,7 +243,16 @@ try {
         await tp(road.ax, road.az, road.yaw, top)
         await run(0.3, '({ throttle: 1, steer: 0, handbrake: false })')
         await kp.evaluate(() => (window as any).__drive.rushFill(1))
-        const full = await meterEl(); ok(!!full && full.m > 0.99, `HUD meter reads full (${full?.m})`)
+        // the HUD redraws every 0.12 s of GAME time and the virtual clock only moves inside run(): step frames (capped) until
+        // the HUD shows the meter STATE, then assert both read full (M334: it was read before any frame, so it showed the
+        // drift leg's 0.835)
+        let full = await meterEl(), st = -1
+        for (let i = 0; i < 12; i++) {
+          st = await kp.evaluate(() => (window as any).__drive.rush().meter as number)
+          if (full && Math.abs(full.m - st) < 0.005) break
+          await run(0.13, '({ throttle: 1, steer: 0, handbrake: false })'); await sleep(50); full = await meterEl()
+        }
+        ok(st > 0.99 && !!full && Math.abs(full.m - st) < 0.005, `HUD meter reads full (HUD ${full?.m}, state ${st.toFixed(3)})`)
         await kp.screenshot({ path: `${out}/rush-full.png` })
         const s1 = await run(1.2, '({ throttle: 1, steer: 0, handbrake: false, rush: true })')
         const mid = await meterEl()
@@ -273,8 +282,108 @@ try {
       }
     }
   }
+  // ── M334 COURSER vs ROADSIDE PROPS (?carprops=1; --leg props runs only this): a tree head on stops the car, a glancing
+  // one slides it past, a roadside post breaks away (falls, the car keeps >= 80 %). Without the flag: the probe is off and
+  // nothing is ever knocked. ──
+  if (leg === '' || leg === 'props') {
+    const pr0 = await kp.evaluate(() => (window as any).__drive.props?.() ?? null) as { on: boolean; solidHits: number; knocked: number; down: number } | null
+    if (!pr0?.on) {
+      ok(!pr0 || (!pr0.on && pr0.knocked === 0), `carprops off (no ?carprops=1): props probe ${pr0 ? 'off' : 'absent'}, nothing knocked`)
+      nums.carprops = 'off'
+    } else {
+      nums.carprops = 'on'
+      type P = { x: number; z: number; y: number; r: number; kind: string; id: number; down: boolean }
+      const near = (x: number, z: number, r: number) => kp.evaluate((a: number[]) => (window as any).__drive.propsNear(a[0], a[1], a[2]), [x, z, r]) as Promise<P[]>
+      const props = async () => kp.evaluate(() => (window as any).__drive.props()) as Promise<{ solidHits: number; knocked: number; down: number }>
+      const G = async (x: number, z: number) => kp.evaluate((a: number[]) => (window as any).__drive.ground(a[0], a[1]), [x, z]) as Promise<number>
+      // paved / road stretches from the map, sampled every few points: the posts and trees round them
+      const spots: [number, number][] = []
+      for (const r of (meta as any).roads as { kind: string; pts: number[][] }[]) if (r.kind === 'paved' || r.kind === 'road') for (let i = 4; i < r.pts.length; i += 25) spots.push([r.pts[i][0], r.pts[i][1]])
+      // the trees stream in round the car: stand it at a spot and let a few frames scatter the blocks
+      const visit = async (x: number, z: number) => { await kp.evaluate((a: number[]) => (window as any).__drive.tp(a[0], a[1], 0, 0), [x, z]); await run(0.6, '({ throttle: 0, steer: 0, handbrake: true })') }
+      const clearOf = (all: P[], ax: number, az: number, bx: number, bz: number, skip: number, pad: number) => all.every(p => {
+        if (p.id === skip && p.kind !== 'post') return true
+        const ex = bx - ax, ez = bz - az, l2 = ex * ex + ez * ez, t = Math.max(0, Math.min(1, ((p.x - ax) * ex + (p.z - az) * ez) / l2))
+        return Math.hypot(p.x - ax - ex * t, p.z - az - ez * t) > pad + p.r })
+      // P1 a post: two posts 25 m apart on one edge; start 30 % of the way from the first, aimed at the second, at 22 m/s
+      let postDone = false
+      for (const [sx, sz] of spots.slice(0, 60)) {
+        if (postDone) break
+        await visit(sx, sz)
+        const all = await near(sx, sz, 70), posts = all.filter(p => p.kind === 'post' && !p.down)
+        for (const A of posts) { if (postDone) break
+          for (const B of posts) {
+            const L = Math.hypot(B.x - A.x, B.z - A.z); if (L < 24.5 || L > 25.5) continue
+            const ux = (B.x - A.x) / L, uz = (B.z - A.z) / L, S = { x: A.x + ux * 7.5, z: A.z + uz * 7.5 }
+            if (!clearOf(all.filter(p => p.id !== B.id || p.kind !== 'post'), S.x, S.z, B.x + ux * 6, B.z + uz * 6, -1, 1.6)) continue
+            if (Math.abs((await G(S.x, S.z)) - (await G(B.x, B.z))) > 1.2) continue
+            const before = await props(), yaw = Math.atan2(-ux, -uz)
+            await kp.evaluate((a: number[]) => (window as any).__drive.tp(a[0], a[1], a[2], 22), [S.x, S.z, yaw])
+            const s = await run(1.6, '({ throttle: 1, steer: 0, handbrake: false })')
+            const along = (q: S) => (q.x - B.x) * ux + (q.z - B.z) * uz
+            const ci = s.findIndex(q => along(q) > -(1.2 + 1.0 + 0.1))   // the nose disc reaches the post
+            if (ci < 1) continue
+            const v0 = s[ci - 1].fwd, win = s.filter(q => q.t >= s[ci].t && q.t <= s[ci].t + 1), vMin = Math.min(...win.map(q => Math.hypot(q.vx, q.vz)))
+            await kp.screenshot({ path: `${out}/props-post.png` })
+            const after = await props(), bNow = (await near(B.x, B.z, 0.5)).find(p => p.kind === 'post' && p.id === B.id)
+            nums.propsPostV0 = +v0.toFixed(2); nums.propsPostKeep = +(vMin / v0).toFixed(3)
+            console.log(`  post: ${v0.toFixed(1)} m/s at the post, lowest ${vMin.toFixed(1)} m/s in the 1 s after (${(vMin / v0 * 100).toFixed(1)} %), knocked +${after.knocked - before.knocked}`)
+            ok(after.knocked > before.knocked && !!bNow?.down, `a roadside post breaks away: knocked (+${after.knocked - before.knocked}), post ${B.id} lies down (${bNow?.down})`)
+            ok(vMin >= 0.8 * v0, `the car keeps >= 80 % through it: ${(vMin / v0 * 100).toFixed(1)} %`)
+            ok(after.solidHits === before.solidHits, `a post is not a solid hit (no thump): solid hits ${before.solidHits} -> ${after.solidHits}`)
+            postDone = true; break
+          }
+        }
+      }
+      ok(postDone, 'found a clear pair of roadside posts to drive through')
+      // T1/T2 a tree: a clear 16 m run-up on level ground, head on at 15 m/s (a stop) and glancing (a slide past it)
+      let treeDone = false
+      for (const [sx, sz] of spots.slice(0, 80)) {
+        if (treeDone) break
+        await visit(sx, sz)
+        const all = await near(sx, sz, 60)
+        for (const T of all.filter(p => p.kind === 'tree')) { if (treeDone) break
+          for (let a = 0; a < 8 && !treeDone; a++) {
+            const ux = Math.cos(a * Math.PI / 4), uz = Math.sin(a * Math.PI / 4), lat = 0.8 * (1 + T.r), px = -uz, pz = ux
+            const S = { x: T.x - ux * 16, z: T.z - uz * 16 }, S2 = { x: S.x + px * lat, z: S.z + pz * lat }
+            const others = all.filter(p => !(p.kind === 'tree' && p.id === T.id))
+            if (!clearOf(others, S.x, S.z, T.x + ux * 12, T.z + uz * 12, -1, 2.6) || !clearOf(others, S2.x, S2.z, T.x + ux * 12 + px * lat, T.z + uz * 12 + pz * lat, -1, 2.6)) continue
+            const hs = await Promise.all([S, S2, { x: T.x, z: T.z }, { x: T.x + ux * 12, z: T.z + uz * 12 }].map(q => G(q.x, q.z)))
+            if (!hs.every(h => Number.isFinite(h) && h > 1.5) || Math.max(...hs) - Math.min(...hs) > 1.5) continue
+            const yaw = Math.atan2(-ux, -uz)
+            const along = (q: S) => (q.x - T.x) * ux + (q.z - T.z) * uz, dist = (q: S) => Math.hypot(q.x - T.x, q.z - T.z)
+            // head on
+            const h0 = await props()
+            await kp.evaluate((a: number[]) => (window as any).__drive.tp(a[0], a[1], a[2], 15), [S.x, S.z, yaw])
+            const s1 = await run(2, '({ throttle: 0.4, steer: 0, handbrake: false })')
+            await kp.screenshot({ path: `${out}/props-tree-headon.png` })
+            const h1 = await props(), ci = s1.findIndex(q => along(q) > -(1.2 + 1.0 + T.r + 0.1))
+            const end = s1[s1.length - 1], maxAlong = Math.max(...s1.map(along)), v0 = ci > 0 ? s1[ci - 1].fwd : NaN
+            const vAfter = ci >= 0 ? Math.max(...s1.filter(q => q.t >= s1[ci].t + 0.3).map(q => Math.max(0, q.fwd))) : NaN
+            nums.propsTreeHeadV0 = +v0.toFixed(2); nums.propsTreeHeadAfter = +vAfter.toFixed(2)
+            console.log(`  tree head on (r ${T.r.toFixed(2)}): ${v0.toFixed(1)} m/s at contact, at most ${vAfter.toFixed(1)} m/s forward 0.3 s on, nearest the trunk ${maxAlong.toFixed(2)} m along, end ${Math.hypot(end.vx, end.vz).toFixed(1)} m/s`)
+            ok(h1.solidHits > h0.solidHits, `tree head on: a solid hit (${h0.solidHits} -> ${h1.solidHits})`)
+            ok(maxAlong < -(T.r + 0.5) && vAfter < 0.3 * v0, `tree head on: a stop, not through (centre stays ${(-maxAlong).toFixed(2)} m short; forward ${vAfter.toFixed(1)} of ${v0.toFixed(1)} m/s)`)
+            // glancing
+            await kp.evaluate((a: number[]) => (window as any).__drive.tp(a[0], a[1], a[2], 15), [S2.x, S2.z, yaw])
+            const s2 = await run(2.4, '({ throttle: 0.4, steer: 0, handbrake: false })')
+            await kp.screenshot({ path: `${out}/props-tree-glance.png` })
+            const h2 = await props(), gi = s2.findIndex(q => dist(q) < 1.2 + 1.0 + T.r + 0.2)
+            const gv0 = gi > 0 ? Math.hypot(s2[gi - 1].vx, s2[gi - 1].vz) : NaN, g1 = gi >= 0 ? s2.find(q => q.t >= s2[gi].t + 1) : undefined
+            const gv1 = g1 ? Math.hypot(g1.vx, g1.vz) : NaN, gEnd = along(s2[s2.length - 1]), gMin = Math.min(...s2.map(dist))
+            nums.propsTreeGlanceV0 = +gv0.toFixed(2); nums.propsTreeGlanceV1 = +gv1.toFixed(2)
+            console.log(`  tree glancing (${lat.toFixed(2)} m off its line): ${gv0.toFixed(1)} m/s at contact, ${gv1.toFixed(1)} m/s 1 s on, ends ${gEnd.toFixed(1)} m past it, nearest ${gMin.toFixed(2)} m`)
+            ok(h2.solidHits > h1.solidHits, `tree glancing: a solid hit (${h1.solidHits} -> ${h2.solidHits})`)
+            ok(gv1 >= 0.5 * gv0 && gv1 < gv0 && gEnd > 2 && gMin > T.r + 0.5, `tree glancing: a slide past it (${gv1.toFixed(1)} of ${gv0.toFixed(1)} m/s 1 s on, ${gEnd.toFixed(1)} m past, never inside: nearest ${gMin.toFixed(2)} m)`)
+            treeDone = true
+          }
+        }
+      }
+      ok(treeDone, 'found a clear tree with a level run-up')
+    }
+  }
   // ── a parapet: the 127 m bridge, a 25 deg glance at 20 m/s ──
-  if (leg !== 'rush') {
+  if (leg !== 'rush' && leg !== 'props') {
     // a span over open water (bridgeRail only holds where the land beside the deck has fallen away: region.ts), 12 m of
     // deck ahead of the start, glancing 25 deg toward the side the land is lowest
     const spans = await kp.evaluate((bs: { pts: number[][]; width: number }[]) => {
