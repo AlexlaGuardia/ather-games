@@ -5,7 +5,10 @@
 // at grazing angles) and that no two ground triangles overlap. --cluster = a 4-keeper cluster shaped like Alex's (test keepers
 // dummy-m193-*, never a real account; writes data/accounts.db for them only and takes them back out): before M193 the three
 // mates' islands, drawn through a turned <group>, left 18 near-miss edges on their meadow seams.
-//   npx tsx scripts/m193-edges.mts [url=https://ather.games] [query=&ground=layers] [--cluster]
+//   npx tsx scripts/m193-seam-check.mts [url=https://ather.games] [query=&ground=layers] [--cluster | --pair] [--dump] [--idpass=x,z,yaw,pitch,lift;...]
+// M193b (11-30): + an exact scanline sweep for N-S / E-W cracks and vertical steps (scanGaps), --pair = Alex's own cluster shape
+// (host ne + one mate nw), GARDEN_KEYS=<json> lays a keeper's real owned set + works in, --idpass draws the scene off the renderer
+// from a raised eye in flat per-mesh colours so a thin line lying on the ground names its mesh (thin-line analysis: by hand).
 import puppeteer from 'puppeteer-core'
 import { readFileSync } from 'node:fs'
 import { wipeKeeperSaves } from './lib/keeper-save.mts'
@@ -13,19 +16,20 @@ if (!process.env.ATHER_SESSION_SECRET) { const m = readFileSync('.env', 'utf8').
 const { mintSession } = await import('../src/lib/accounts/session')
 const { upsertGoogleAccount, claimUsername, addFriend, acceptFriend, accountsDb } = await import('../src/lib/accounts/db')
 const C = await import('../src/lib/accounts/clusters')
-const CLUSTER = process.argv.includes('--cluster')
+const PAIR = process.argv.includes('--pair'), CLUSTER = PAIR || process.argv.includes('--cluster')   // --pair = Alex's own shape (11-30): host ne + ONE mate nw
 const NAMES = ['dummy_m193a', 'dummy_m193b', 'dummy_m193c', 'dummy_m193d']
 const K = NAMES.map(n => { const a = upsertGoogleAccount(`dummy-m193-${n}`, null, null); if (!a.username) { const c = claimUsername(a.user_id, n); if (!c.ok) throw new Error(`claim ${n}`) } return { id: a.user_id, name: n } })
 for (const a of K) for (const b of K) if (a.id < b.id) { const r = addFriend(a.id, b.name); if (r.ok || /already/i.test((r as { error?: string }).error ?? '')) acceptFriend(b.id, a.id) }
 wipeKeeperSaves(accountsDb(), ...K.map(k => k.id))
 const reset = () => { for (const k of K) { if (C.getCluster(k.id)) C.takeBackCorner(k.id) } for (const k of K) for (const o of C.offersFor(k.id)) C.answerOffer(k.id, o.cluster_id, o.quarter, false, 0, 0) }
 reset()
-if (CLUSTER) { const [KH, ...KM] = K, SEAT = ['nw', 'sw', 'se'] as const
+if (CLUSTER) { const [KH, ...KA] = K, SEAT = ['nw', 'sw', 'se'] as const, KM = PAIR ? KA.slice(0, 1) : KA
   const f = C.foldCluster(KH.id, 'ne', true, 0, 0); if (!f.ok) throw new Error(`fold: ${f.error}`)
   KM.forEach((k, i) => { const q = SEAT[i], o = C.offerQuarter(KH.id, k.name, q); if (!o.ok) throw new Error(`offer ${o.error}`)
     for (const m of C.getCluster(KH.id)!.members) C.consentOffer(m.user_id, q)
     const y = C.answerOffer(k.id, f.value.cluster_id, q, true, 0, 0); if (!y.ok) throw new Error(`answer ${y.error}`) }) }
-const url = process.argv[2] ?? 'https://ather.games', q = process.argv[3] ?? '&ground=layers'
+const POS = process.argv.slice(2).filter(a => !a.startsWith('--'))
+const url = POS[0] ?? 'https://ather.games', q = POS[1] ?? '&ground=layers'
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const TUT = { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null, m70: 'none', m70node: null, m70side: 'none', folded: true }
 const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
@@ -35,14 +39,16 @@ p.on('pageerror', e => errs.push(String(e).slice(0, 160)))
 await p.setViewport({ width: 960, height: 600 })
 await p.evaluateOnNewDocument('window.__name = (f) => f')
 if (CLUSTER) await p.setCookie({ name: 'ather_session', value: mintSession(K[0].id, K[0].name), domain: new URL(url).hostname, path: '/', httpOnly: true })
-await p.evaluateOnNewDocument((tut: unknown, id: string | null) => {
+// GARDEN_KEYS=<json {key: value}>: extra garden keys laid in after the defaults (a keeper's real owned set + works, read-only copy)
+await p.evaluateOnNewDocument((tut: unknown, id: string | null, extra: Record<string, string> | null) => {
   const w = window as any, hub = new EventTarget(), seen: any = { scenes: [] }
   seen.renderers = []; hub.addEventListener('observe', (e: Event) => { const d = (e as CustomEvent).detail; if (d?.isScene) seen.scenes.push(d); if (d?.render && d?.domElement) seen.renderers.push(d) })
   w.__THREE_DEVTOOLS__ = hub; w.__probe = seen
-  localStorage.setItem('ather:epoch', '2'); for (const pre of ['', id ? `u:${id}:` : '']) localStorage.setItem(`${pre}open.tutorial.v1`, JSON.stringify(tut))
+  localStorage.setItem('ather:epoch', '2'); for (const pre of ['', id ? `u:${id}:` : '']) localStorage.setItem(`${pre}ather:shimmer:birthRune`, 'star'); for (const pre of ['', id ? `u:${id}:` : '']) localStorage.setItem(`${pre}open.tutorial.v1`, JSON.stringify(tut))
   const owned: string[] = []; for (let i = 0; i < 15; i++) for (let j = 0; j < 15; j++) owned.push(`${i},${j}`)
   for (const pre of ['', id ? `u:${id}:` : '']) localStorage.setItem(`${pre}ather.garden.v1`, JSON.stringify({ owned, grey: 0, pages: 9, layout: 3 }))
-}, TUT, CLUSTER ? K[0].id : null)
+  if (extra) for (const pre of ['', id ? `u:${id}:` : '']) for (const [k, v] of Object.entries(extra)) localStorage.setItem(`${pre}${k}`, v as string)
+}, TUT, CLUSTER ? K[0].id : null, process.env.GARDEN_KEYS ? JSON.parse(readFileSync(process.env.GARDEN_KEYS, 'utf8')) : null)
 await p.goto(`${url}/shimmer/open/ather?hour=14${q}`, { waitUntil: 'load', timeout: 300000 })
 await p.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__green, { timeout: 300000, polling: 1000 })
 await sleep(4000)
@@ -54,7 +60,7 @@ const r = await p.evaluate(() => {
   s.traverse((o: any) => {
     if (!o.isMesh || !o.userData?.gladeGround || !o.visible) return
     const pos = o.geometry.attributes.position, e = o.matrixWorld.elements, idx = o.geometry.index
-    meshes.push(`${pos.count}v id${o.id}`)
+    meshes.push(`${pos.count}v id${o.id}${e.every((v: number, i: number) => v === (i % 5 === 0 ? 1 : 0)) ? '' : ' M[' + Array.from(e).map((v: number) => +v.toFixed(3)).join(',') + ']'}${o.material?.uuid ? ' mat' + o.material.uuid.slice(0, 4) : ''}`)
     const n = idx ? idx.count : pos.count
     const V = (k: number) => { const i = idx ? idx.getX(k) : k, x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i)
       return [Math.fround(e[0] * x + e[4] * y + e[8] * z + e[12]), Math.fround(e[1] * x + e[5] * y + e[9] * z + e[13]), Math.fround(e[2] * x + e[6] * y + e[10] * z + e[14])] }
@@ -97,16 +103,122 @@ const r = await p.evaluate(() => {
       const d1 = d(u[0], u[2], u[3], u[5]), d2 = d(u[3], u[5], u[6], u[8]), d3 = d(u[6], u[8], u[0], u[2])
       return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0)) })
     if (hit.length) { overlap++; if (ov.length < 8) ov.push({ at: [+x.toFixed(1), +y.toFixed(2), +z.toFixed(1)], mesh: t[9], others: hit.map(j => [tris[j][9], +((tris[j][1] + tris[j][4] + tris[j][7]) / 3).toFixed(2)]) }) } })
-  return { overlap, ov, meshes, tris: tris.length, exactBoundary, interiorUnshared: cracks.length, nearMiss, cracks }
+  return { overlap, ov, meshes, tris: tris.length, exactBoundary, interiorUnshared: cracks.length, nearMiss, cracks, all: tris }
 })
+const TR = r.all as number[][]; delete (r as any).all
+if (process.argv.includes('--dump')) console.log('DUMP', JSON.stringify(await p.evaluate(() => {
+  const pr = (window as any).__probe; let s: any = null, best = -1
+  for (const sc of pr.scenes) { let n = 0; sc.traverse(() => n++); if (n > best) { best = n; s = sc } }
+  const T = (window as any).THREE_ ?? null, out: any[] = []
+  s.traverse((o: any) => { if (!o.isMesh || !o.visible) return; let vis = true; for (let q = o; q; q = q.parent) if (!q.visible) vis = false; if (!vis) return
+    const g = o.geometry; g.computeBoundingBox(); const b = g.boundingBox.clone().applyMatrix4(o.matrixWorld)
+    const m = Array.isArray(o.material) ? o.material[0] : o.material, c = m?.color
+    out.push({ id: o.id, n: o.name || g.type, inst: o.isInstancedMesh ? o.count : 0, col: c ? c.getHexString() : '-', op: m?.transparent ? +m.opacity.toFixed(2) : 1, mt: m?.type, ro: o.renderOrder,
+      bb: [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z].map((v: number) => +v.toFixed(1)) }) })
+  return out
+})))
 console.log(JSON.stringify(r, null, 0).slice(0, 3000))
+if (process.env.M193_MUTATE) { const id = TR[0][9]; for (const t of TR) if (t[9] === id) { t[0] += 1e-3; t[3] += 1e-3; t[6] += 1e-3 } }   // mutation: one ground mesh 1 mm east = a N-S crack on its west side
+const scan = scanGaps(TR)
+console.log(`N-S (gap along x, constant-x crack): ${scan.ns.length} gaps · E-W: ${scan.ew.length} · vertical steps > 1 mm: ${scan.steps.length}`)
+for (const g of [...scan.ns.slice(0, 8), ...scan.ew.slice(0, 4), ...scan.steps.slice(0, 6)]) console.log('  ', JSON.stringify(g))
+// --shots=x,z,yaw,pitch,lift;...  raised-eye screenshots (keeper pinned `lift` m over the ground = a jump's apex) to SHOTS_DIR
+const SH = process.argv.find(a => a.startsWith('--shots='))
+if (SH) { const dir = process.env.SHOTS_DIR ?? '/tmp'; let k = 0
+  await p.setViewport({ width: 1280, height: 800 })
+  for (const spec of SH.slice(8).split(';')) { const [x, z, yaw, pitch, lift] = spec.split(',').map(Number)
+    await p.evaluate((x, z, yaw, pitch, lift) => { const A = (window as any).__ather, g = A.ground(x, z); A.pin(false); A.tp(x, z, yaw, g + lift); A.pin(true); A.look(yaw, pitch) }, x, z, yaw, pitch, lift)
+    await sleep(2500)
+    const f = `${dir}/shot-${k++}_${x}_${z}_${yaw}_${pitch}_${lift}.png`; await p.screenshot({ path: f }); console.log('shot', f) } }
+// --idpass=x,z,yaw,pitch,lift;...  M193b: the scene drawn from that eye TWICE straight off the renderer (no HUD, no overlay): as is,
+// and with every mesh in a flat unique colour (no fog, no tone map) + a legend, so a thin line on the ground names its mesh.
+const IDP = process.argv.find(a => a.startsWith('--idpass='))
+if (IDP) { const dir = process.env.SHOTS_DIR ?? '/tmp'; let k = 0
+  for (const spec of IDP.slice(9).split(';')) { const [x, z, yaw, pitch, lift] = spec.split(',').map(Number)
+    const res = await p.evaluate(async (x, z, yaw, pitch, lift) => {
+      const pr = (window as any).__probe, r = pr.renderers[pr.renderers.length - 1]; let s: any = null, best = -1
+      for (const sc of pr.scenes) { let n = 0; sc.traverse(() => n++); if (n > best) { best = n; s = sc } }
+      const A = (window as any).__ather, g = A.ground(x, z); A.pin(false); A.tp(x, z, yaw, g + lift); A.pin(true); A.look(yaw, pitch)
+      let cam: any = null; const orig = r.render; r.render = function (sc: any, c: any) { cam = c; return orig.call(this, sc, c) }
+      for (let i = 0; i < 40 && !cam; i++) await new Promise(f => setTimeout(f, 50)); r.render = orig
+      await new Promise(f => setTimeout(f, 2000))
+      const c = cam.clone(); c.position.set(x, g + lift + 1.6, z); c.rotation.set(pitch, yaw, 0, 'YXZ'); c.updateMatrixWorld(true)
+      r.render(s, c); const plain = r.domElement.toDataURL('image/png')
+      let Basic: any = null; s.traverse((o: any) => { if (!Basic && o.isMesh && o.material?.type === 'MeshBasicMaterial') Basic = o.material.constructor })
+      const swaps: [any, any][] = [], legend: Record<string, string> = {}, hid: any[] = []; let i = 0
+      s.traverse((o: any) => {
+        if ((o.isPoints || o.isLine || o.isSprite) && o.visible) { o.visible = false; hid.push(o); return }
+        if (!o.isMesh) return
+        i++; const col = ((i * 2654435761) >>> 8) & 0xffffff | 0x101010
+        const m = new Basic({ color: col, fog: false, toneMapped: false, side: Array.isArray(o.material) ? 2 : o.material.side })
+        legend[col.toString(16).padStart(6, '0')] = `${o.id} ${o.name || o.geometry.type}${o.userData?.gladeGround ? ' GROUND' : ''}${o.isInstancedMesh ? ' x' + o.count : ''} ${Array.isArray(o.material) ? 'multi' : o.material.type}`
+        swaps.push([o, o.material]); o.material = m })
+      const bg = s.background, fog = s.fog, cs = r.outputColorSpace, tm = r.toneMapping; s.background = null; s.fog = null; r.toneMapping = 0
+      const cc = r.getClearColor(new (new Basic()).color.constructor()), ca = r.getClearAlpha(); r.setClearColor(0xff00ff, 1)
+      r.render(s, c); const id = r.domElement.toDataURL('image/png')
+      for (const [o, m] of swaps) { o.material.dispose(); o.material = m } for (const o of hid) o.visible = true
+      s.background = bg; s.fog = fog; r.outputColorSpace = cs; r.toneMapping = tm; r.setClearColor(cc, ca)
+      return { plain, id, legend }
+    }, x, z, yaw, pitch, lift)
+    const { writeFileSync } = await import('node:fs'), b = `${dir}/id-${k++}_${x}_${z}_${yaw}_${pitch}_${lift}`
+    writeFileSync(`${b}-plain.png`, Buffer.from(res.plain.split(',')[1], 'base64')); writeFileSync(`${b}-id.png`, Buffer.from(res.id.split(',')[1], 'base64'))
+    writeFileSync(`${b}-legend.json`, JSON.stringify(res.legend)); console.log('idpass', b) } }
 const fails: string[] = [], ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails.push(m) }
-ok(r.meshes.length === (CLUSTER ? 5 : 2), `ground meshes: own island + meadow${CLUSTER ? ' + 3 mates' : ''} (${r.meshes.length})`)
+ok(r.meshes.length === (PAIR ? 3 : CLUSTER ? 5 : 2), `ground meshes: own island + meadow${PAIR ? ' + 1 mate' : CLUSTER ? ' + 3 mates' : ''} (${r.meshes.length})`)
 ok(r.interiorUnshared === 0, `every ground edge with ground on both sides is shared bit-exactly (unshared ${r.interiorUnshared}, float near-misses ${r.nearMiss}; before M193: 18 on the mate seams)`)
 ok(r.overlap === 0, `no two ground triangles overlap (${r.overlap})`)
+ok(scan.ns.length === 0, `no N-S crack: every x-scanline across the ground is covered with no gap between triangles (${scan.ns.length} lines; worst ${scan.ns[0] ? JSON.stringify(scan.ns[0]) : '-'})`)
+ok(scan.ew.length === 0, `no E-W crack (${scan.ew.length})`)
+ok(scan.steps.length === 0, `no vertical step where two ground triangles meet (${scan.steps.length}; worst ${scan.steps[0] ? JSON.stringify(scan.steps[0]) : '-'})`)
 ok(errs.length === 0, `0 page errors (${errs.slice(0, 2).join(' | ')})`)
 wipeKeeperSaves(accountsDb(), ...K.map(k => k.id))
 await br.close()
 reset()
 console.log(fails.length ? `FAIL ${fails.length}` : 'ALL PASS')
 process.exit(fails.length ? 1 : 0)
+
+/** M193b (Alex 11-30: two N-S blue lines, seen jumping): an EXACT scanline sweep, not a render. Along every scanline (z = const for
+ *  N-S cracks, x = const for E-W) each top triangle covers an interval, computed from its f32 vertices with each edge's ends in
+ *  ONE canonical order (a shared edge gives both neighbours the bit-same endpoint). Sorted and merged, any hole between two
+ *  intervals with ground on both sides is a crack the sky shows through; where two intervals meet, the two triangles' heights
+ *  at that point are compared (a step with no wall under it is a gap seen from above). Gaps grouped by the crack's position. */
+function scanGaps(T: number[][], step = 0.25) {
+  type Gap = { at: number; from: number; to: number; maxW: number; n: number }
+  const out = (axis: 0 | 2) => {
+    const o = axis === 0 ? 2 : 0   // scanline runs at const `o`, intervals along `axis`
+    let lo = Infinity, hi = -Infinity
+    for (const t of T) for (const k of [0, 3, 6]) { lo = Math.min(lo, t[k + o]); hi = Math.max(hi, t[k + o]) }
+    const rows = new Map<number, number[]>()
+    T.forEach((t, i) => { const a = Math.min(t[o], t[3 + o], t[6 + o]), b = Math.max(t[o], t[3 + o], t[6 + o])
+      for (let r = Math.ceil((a - lo) / step); lo + r * step <= b; r++) { if (!rows.has(r)) rows.set(r, []); rows.get(r)!.push(i) } })
+    const gaps: { s: number; c: number; w: number }[] = [], steps: { s: number; c: number; dy: number }[] = []
+    for (const [r, ids] of rows) {
+      const s = lo + r * step + step * 0.37   // off the vertex lattice, so the scanline never runs along an edge
+      const iv: [number, number, number, number][] = []   // [from, to, yFrom, yTo]
+      for (const i of ids) { const t = T[i], P = [[t[0], t[1], t[2]], [t[3], t[4], t[5]], [t[6], t[7], t[8]]], hit: [number, number][] = []
+        for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) { let A = P[a], B = P[b]
+          if (A[axis] > B[axis] || (A[axis] === B[axis] && A[o] > B[o])) [A, B] = [B, A]
+          if ((A[o] - s) * (B[o] - s) > 0 || A[o] === B[o]) continue
+          const u = (s - A[o]) / (B[o] - A[o]); hit.push([A[axis] + (B[axis] - A[axis]) * u, A[1] + (B[1] - A[1]) * u]) }
+        if (hit.length < 2) continue
+        hit.sort((p, q) => p[0] - q[0]); const f = hit[0], l = hit[hit.length - 1]
+        if (l[0] > f[0]) iv.push([f[0], l[0], f[1], l[1]]) }
+      iv.sort((p, q) => p[0] - q[0])
+      let end = -Infinity, yEnd = 0
+      for (const [a, b, ya, yb] of iv) {
+        if (end > -Infinity && a > end && a - end < 0.5) gaps.push({ s, c: (a + end) / 2, w: a - end })   // wider = real void (the land's own edge)
+        else if (end > -Infinity && a === end && Math.abs(ya - yEnd) > 1e-3) steps.push({ s, c: a, dy: ya - yEnd })
+        if (b > end) { end = b; yEnd = yb } } }
+    return { gaps, steps }
+  }
+  const group = (g: { s: number; c: number; w: number }[]): Gap[] => {
+    const m = new Map<number, Gap>()
+    for (const x of g) { const k = Math.round(x.c * 10); const e = m.get(k) ?? { at: +x.c.toFixed(3), from: x.s, to: x.s, maxW: 0, n: 0 }
+      e.from = Math.min(e.from, x.s); e.to = Math.max(e.to, x.s); e.maxW = Math.max(e.maxW, x.w); e.n++; m.set(k, e) }
+    return [...m.values()].map(e => ({ ...e, from: +e.from.toFixed(1), to: +e.to.toFixed(1), maxW: +e.maxW.toExponential(2) })).sort((a, b) => b.n - a.n)
+  }
+  const X = out(0), Z = out(2)
+  const steps = [...X.steps.map(s => ({ dir: 'N-S', x: +s.c.toFixed(3), z: +s.s.toFixed(1), dy: +s.dy.toFixed(4) })), ...Z.steps.map(s => ({ dir: 'E-W', z: +s.c.toFixed(3), x: +s.s.toFixed(1), dy: +s.dy.toFixed(4) }))]
+    .sort((a, b) => Math.abs(b.dy) - Math.abs(a.dy))
+  return { ns: group(X.gaps), ew: group(Z.gaps), steps }
+}
