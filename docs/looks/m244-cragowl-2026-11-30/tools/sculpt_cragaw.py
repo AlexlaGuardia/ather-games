@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.join(HERE, '../../m202-athowl-redo-2026-11-27/tools')
 FORM = os.environ['CRAGAW_FORM']
 import owl_common as C
 import sculpt_cragowl as L
-from owl_common import Wing, cone, ell, su, ss, V3, C8, yrot
+from owl_common import Wing, cone, ell, su, ss, V3, C8, yrot, zig
 from sculpt_v2 import normals
 nz = lambda v: np.asarray(v, float) / np.linalg.norm(v)
 L.FORM = FORM; L.AURA = []; L.AURA_BONE = {}
@@ -100,16 +100,27 @@ base_decals = L.decals
 def spread(SH, TIP, ang, feath, cut, shoulder, up0, ymax, bounds, x0=.25, x1=.31, bow=.050, thick=(.054, .036)):
     L.WING = CWing(SH, TIP, ang, feath, bow=bow, thick=thick); L.WING_CUT = cut; L.SHOULDER = shoulder; L.WING_YMAX = ymax; L.BOUNDS = bounds
     L.LM = dict(L.LM, up0=up0, wing_x0=x0, wing_x1=x1)
+BASE_TINES = (((.17, .86, .03), (.23, 1.00, .0), .046, .033), ((.23, 1.00, .0), (.27, 1.14, -.02), .033, .016),
+              ((.225, .985, .0), (.12, 1.07, .03), .026, .014), ((.245, 1.05, -.008), (.35, 1.10, -.01), .024, .013),
+              ((.255, 1.09, -.015), (.20, 1.20, -.02), .022, .010))
+TINES = BASE_TINES; TINE_R = 1.0       # polish 11-30: each form sets her own antler (the art draws four different racks)
 def antlers(M, s=1.0, back=0.0):
-    """Cragowl's antlers scaled (s) and swept back (back: z per unit up)"""
+    """the form's antler rack (TINES, radii x TINE_R) scaled (s) and swept back (back: z per unit up)"""
     d = 9.
-    for a, b, ra, rb in (((.17, .86, .03), (.23, 1.00, .0), .046, .033), ((.23, 1.00, .0), (.27, 1.14, -.02), .033, .016),
-                         ((.225, .985, .0), (.12, 1.07, .03), .026, .014), ((.245, 1.05, -.008), (.35, 1.10, -.01), .024, .013),
-                         ((.255, 1.09, -.015), (.20, 1.20, -.02), .022, .010)):
+    for a, b, ra, rb in TINES:
         f = lambda p: V3(p[0] + (p[0] - .17) * (s - 1), .86 + (p[1] - .86) * s, p[2] - back * (p[1] - .86) * s)
-        d = su(d, cone(M, f(a), f(b), ra * s ** .5, rb * s ** .5), .016)
+        d = su(d, cone(M, f(a), f(b), ra * s ** .5 * TINE_R, rb * s ** .5 * TINE_R), .016)
     return d
-def head_with(s, back):
+# ── COLOUR (polish 11-30, hub look: all four read muddy grey-brown; the Tidebear lesson 25f081e8). three.js + Blender read a glb's COLOR_0
+# as LINEAR and show it through sRGB, so the palette below is written in DISPLAY hex (what the locked art shows) and disp() stores the
+# linear byte. (Eyes / aura already store (c/255)^2.2.)
+def disp(h):
+    c = np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)]) / 255.
+    return np.round(255 * np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)).astype(int)
+def palette(lo, hi, cres, lip, rows, ends, eye, moss, antler):
+    L.COAT = (disp(lo), disp(hi)); L.COAT_KEY = disp(hi); L.PAL = [disp(c) for c in (cres, lip, rows, ends, eye, moss, antler)] + [L.BEAK, L.TOE]
+    ks = [tuple(c) for c in L.PAL + [L.COAT_KEY]]; assert len(set(ks)) == len(ks), f'palette colours collide after disp(): {ks}'
+def head_with(s, back, beak_open=False):
     def head(M):
         d = ell(M, (0, .72, -.01), (.32, .21, .28)); DC = L.DC
         d = su(d, ell(M, DC, (.125, .122, .095), yrot(.30)), .035)
@@ -119,8 +130,26 @@ def head_with(s, back):
         d = su(d, np.maximum(ruff, L.NECK_Y + .035 - M[..., 1]), .03)     # the ruff kept above the neck groove (across it, it closed a loop on the taller barrels)
         d = su(d, antlers(M, s, back), .016)
         b = cone(M, (0, .665, .290), (0, .600, .325), .032, .024); b = su(b, cone(M, (0, .605, .322), (0, .555, .322), .024, .004), .02)
+        if beak_open: b = su(b, cone(M, (0, .572, .288), (0, .522, .322), .019, .004), .006)   # Cragowvex: a lower mandible, beak open (art)
         return su(d, b, .010)
     return head
+
+base_classes = L.classes
+MOSS = []          # (t, w, r): moss patches ON her wing (colour class 5 = moss), polish 11-30 (Cragowenne's skirt + Cragrend's coverts)
+def classes(V, o):
+    out = base_classes(V, o)
+    if MOSS:
+        on, t, w, n = o.wingmask(V); pt = np.full(len(V), -1.)
+        for tc, wc, r in MOSS: pt = np.maximum(pt, r - np.hypot((t - tc) * L.WING.WL, w - wc) + .010 * zig(t * 9 + w * 13, 3))
+        out[5] = np.maximum(out[5], np.where(on, pt, -.05))
+    return out
+L.classes = classes
+def leaf(p, d, n, ln, wd, col, k=8):
+    """a leaf / leaf-shaped stone: pointed both ends along d (half length ln), half width wd, thin along n"""
+    d = nz(d); n = nz(n - (n @ d) * d); v = np.cross(n, d); q = np.arange(k) / k * 2 * np.pi
+    P = np.array([V3(*p) + n * wd * .35] + [V3(*p) + np.cos(a) * ln * d + np.sin(a) * wd * np.abs(np.sin(a)) ** .3 * v for a in q] + [V3(*p) - n * wd * .35])
+    F = [(0, 1 + i, 1 + (i + 1) % k) for i in range(k)] + [(k + 1, 1 + (i + 1) % k, 1 + i) for i in range(k)]
+    return P, outward(P, F), col
 
 # ── per form: silhouette + motif ──
 if FORM == 'cragrend':
@@ -132,8 +161,9 @@ if FORM == 'cragrend':
     spread((.300, .520, .0), (.960, .930, -.080), 1.45, [(.34, 0, .40, .180, 0), (.88, .070, .27, .062, 1), (.88, .005, .31, .068, 1), (.82, -.060, .32, .066, 1),
            (.72, -.120, .31, .060, 1), (.60, -.165, .27, .054, 1), (.48, -.195, .23, .048, 1), (.36, -.205, .18, .042, 1), (.64, .085, .25, .048, 1)],
            ((.26, .50, .0), .085), ((.19, .48, .0), (.31, .53, .0), .068, .050), 1.05, 1.40, ((-1.06, -.03, -.46), (1.06, 1.30, .46)))
-    L.head = head_with(1.25, 0.0)
-    L.COAT = (C8('#8e5a30'), C8('#d0965a')); L.COAT_KEY = C8('#d0965a')      # the art's warm tan-brown (sampled #c58753 chest), lighter than Cragowl's
+    MOSS = [(.22, .06, .07), (.34, -.05, .06), (.48, .09, .05)]
+    TINES = BASE_TINES[:4]; L.head = head_with(1.18, .08)                   # the art: a medium rack, beam + three tines, curving back
+    palette('#7c4c26', '#d4924e', '#5a3618', '#eebc7a', '#a0683a', '#6a4020', '#f2d29a', '#68a032', '#a8805a')   # warm tawny (art chest #c58753 .. #e5a653), moss, amber
     def feet(M):
         d = cone(M, (.15, .17, .02), (.15, .075, .05), .098, .056)                                  # thick shaggy legs (the griffin's heavy hind)
         for x, z in ((-.07, .135), (0, .16), (.07, .135)): d = su(d, cone(M, (.15 + x * .5, .044, .06), (.15 + x * 1.1, .038, z), .040, .040), .008)
@@ -157,25 +187,32 @@ elif FORM == 'cragowenne':
     # antlers with a sprig. Aura: the flowers on her wings glowing (near), a shimmer of iridescent scales on her breast (chest), and gold
     # petals drifting round her head (head).
     L.BARREL = ((0, .320, .0), (.330, .280, .300))     # top at .60 (the neck groove)
-    spread((.300, .520, .020), (.860, .290, .110), .55, [(.40, 0, .47, .170, 0), (.82, .060, .26, .066, 1), (.84, .000, .29, .070, 1), (.80, -.060, .29, .068, 1),
-           (.70, -.110, .27, .062, 1), (.58, -.140, .23, .056, 1), (.66, .100, .24, .054, 1)],
+    # polish 11-30: the wings HANG like a long layered skirt of leaf-shaped feathers (art), tips kept 13 cm up (the hop)
+    spread((.310, .520, .030), (.580, .190, .130), .25, [(.40, 0, .47, .170, 0), (.84, .080, .30, .062, 1), (.88, .010, .34, .068, 1), (.85, -.060, .33, .065, 1),
+           (.78, -.125, .31, .060, 1), (.68, -.170, .27, .054, 1), (.70, .135, .26, .052, 1), (.60, -.205, .23, .048, 1)],
            ((.27, .46, .04), .20), ((.19, .48, .0), (.30, .53, .02), .065, .045), .58, .62, ((-.86, -.03, -.46), (.86, 1.24, .46)), bow=.060, thick=(.052, .034))
-    L.head = head_with(1.12, 0.0)
-    L.COAT = (C8('#a8701e'), C8('#e2a640')); L.COAT_KEY = C8('#e2a640')
-    L.PAL = [C8('#7a4a10'), C8('#f0c06a'), C8('#8a5414'), C8('#7a4a12'), C8('#f0c070'), C8('#6f9a3a'), C8('#a07a4a'), L.BEAK, L.TOE]
+    MOSS = [(.30, .05, .065), (.50, -.05, .07), (.66, .08, .055), (.82, -.10, .06), (.42, .14, .045), (.92, .02, .05)]
+    TINES = ((BASE_TINES[0][0], (.22, .97, .0), .040, .028), ((.22, .97, .0), (.25, 1.05, -.01), .028, .014), ((.215, .95, .0), (.14, 1.01, .02), .022, .012))
+    L.head = head_with(.95, 0.0)                                               # the art: SMALL antlers (leaves sprout off them: the aura)
+    palette('#c47812', '#f8be3c', '#a85c0e', '#ffd47a', '#d88c1c', '#a8600e', '#fadc8e', '#5ea82a', '#b48c50')   # bright GOLDEN AMBER (art #cea148 .. #e8a838) + green moss
     L.decals = base_decals
     def aura():
         fl = []
         WG = L.WING
         for sg in (1, -1):
-            for t, w in ((.18, .02), (.30, -.06), (.42, .05), (.55, -.03), (.66, .07), (.36, .10)):
-                p = (WG.SH + WG.WU * WG.WL * t + WG.WW * w); n = WG.WN
-                for side in (1, -1): fl += [(P * V3(sg, 1, 1), F if sg > 0 else F[:, ::-1], c) for P, F, c in flower(p + n * side * .045, n * side, .034, (255, 190, 210), (255, 236, 150))]
+            for t, w in ((.30, .08), (.33, .00), (.50, -.02), (.54, -.09), (.66, .10), (.82, -.07), (.86, -.13), (.92, .04), (.44, .15)):   # clustered on the moss
+                p = (WG.SH + WG.WU * WG.WL * t + WG.WW * w); n = WG.WN; c = (255, 176, 200) if int(t * 50) % 2 else (255, 244, 236)
+                for side in (1, -1): fl += [(P * V3(sg, 1, 1), F if sg > 0 else F[:, ::-1], cc) for P, F, cc in flower(p + n * side * .062, n * side, .072, c, (255, 226, 120))]
         add_aura(fl, 'near')
+        lv = []                                                                       # leaves sprouting off her small antlers
+        for sg in (1, -1):
+            for (x, y, z), d in (((.25, 1.04, -.01), (.3, 1, .2)), ((.15, 1.00, .02), (-.6, .8, .3)), ((.21, .96, .0), (.8, .5, .3))):
+                lv.append(leaf((sg * x, y, z), V3(sg * d[0], d[1], d[2]), V3(0, 0, 1), .045, .020, (130, 210, 80), 6))
+        add_aura(lv, 'head')
         sc = []
         for y in np.linspace(.26, .50, 5):
             for x in np.linspace(-.12, .12, 4) + (.03 if int(y * 40) % 2 else 0):
-                p, n = on_barrel(x, y, .010); a = nz(np.cross(n, V3(0, 1, 0))); sc.append(blob(p, (a * .020, np.cross(n, a) * .026, n * .006), (190, 240, 200), 4))
+                p, n = on_barrel(x, y, .012); a = nz(np.cross(n, V3(0, 1, 0))); sc.append(blob(p, (a * .028, np.cross(n, a) * .034, n * .007), (200, 244, 214) if int(x * 60) % 2 else (255, 228, 160), 4))
         add_aura(sc, 'chest')
         pt = []
         for k in range(9):
@@ -191,8 +228,8 @@ elif FORM == 'cragowvex':
     spread((.225, .515, -.020), (.680, .980, -.520), 1.25, [(.34, 0, .40, .140, 0), (.90, .040, .32, .048, 1), (.84, -.010, .34, .050, 1), (.76, -.058, .32, .048, 1),
            (.64, -.096, .28, .044, 1), (.52, -.120, .22, .040, 1)],
            ((.20, .50, .0), .068), ((.13, .49, .0), (.225, .52, -.02), .055, .042), .95, 1.30, ((-.86, -.03, -.84), (.86, 1.34, .46)), x0=.18, x1=.225, bow=.044, thick=(.048, .034))
-    L.head = head_with(1.38, .10)
-    L.COAT = (C8('#8a5830'), C8('#cc945c')); L.COAT_KEY = C8('#cc945c')      # the art's warm brown (sampled), a pale tan belly kept
+    TINES = BASE_TINES + (((.235, 1.02, -.004), (.33, 1.01, .02), .020, .010),); L.head = head_with(1.52, .26, beak_open=True)   # the BIGGEST rack, swept back; beak open
+    palette('#7a3a16', '#cc7a3e', '#5a2a10', '#eaae6c', '#e8b04c', '#6a3414', '#f2d29a', '#6a9a34', '#8a6c50')   # warm russet (art #bf8354), GOLDEN wing undersides (#edbd6f)
     def trunk(P, M):
         b = ell(M, *L.BARREL); b = su(b, ell(M, (0, .46, -.01), (.24, .15, .23)), .09)
         b = su(b, cone(P * V3(.7, 1, 1), (0, .21, -.26), (0, .15, -.48), .085, .020), .05)        # a longer tail
@@ -201,37 +238,31 @@ elif FORM == 'cragowvex':
     L.LM = dict(L.LM, tail1=(0, .20, -.28), tail2=(0, .17, -.38), tailtip=(0, .15, -.48), tailmask=lambda V: (V[:, 2] < -.28) & (V[:, 1] < .26))
     L.decals = base_decals
     def aura():
-        tr = []
-        for k in range(6):                                                                             # dust streaks streaming back from under her wings
-            y0 = .22 + .07 * k; x0 = (-1) ** k * (.10 + .03 * k); t = np.linspace(0, 1, 16)
-            Q = np.c_[x0 * (1 + .6 * t), y0 + .06 * np.sin(t * 3 + k), -.30 - .60 * t]; tr.append(tube(Q, .022 * (1 - .7 * t) + .003, None, (232, 196, 130), 5))
-        add_aura(tr, 'root')
+        # polish 11-30 (hub: the dust trail read as TUBES): a few big leaf cards drifting round + behind her, and three dust puffs (the art)
         lv = []
-        for k in range(5):
-            p = V3(RNG.uniform(-.35, .35), RNG.uniform(.30, .80), RNG.uniform(-.95, -.55)); d = nz(V3(RNG.uniform(-1, 1), RNG.uniform(-.5, .5), 1))
-            lv.append(blob(p, (d * .045, nz(np.cross(d, V3(0, 1, 0))) * .020, V3(0, 1, 0) * .004), (150, 220, 110), 6))
-        add_aura(lv, 'tail1' if False else 'root')
+        for p, d in (((-.62, .55, .10), (.3, 1, .2)), ((.66, .40, -.10), (-.4, 1, .1)), ((-.40, .30, -.62), (1, .3, .2)), ((.44, .75, -.70), (.2, 1, -.3)),
+                     ((.12, .48, -.88), (1, .5, 0)), ((-.70, .90, -.30), (.6, .8, .1)), ((.72, .95, .05), (-.5, .9, .2))):
+            lv.append(leaf(p, V3(*d), V3(0, 0, 1) + V3(*d) * .1, .075, .032, (150, 220, 110), 8))
+        add_aura(lv, 'root')
+        add_aura([blob(p, (V3(r, 0, 0), V3(0, r, 0), V3(0, 0, r)), (232, 196, 130), 6) for p, r in (((-.30, .20, -.70), .030), ((-.18, .14, -.84), .022), ((.22, .18, -.76), .026))], 'root')
     L.aura = aura
 
 elif FORM == 'cragowun':
-    # ENIGMA: Cragowl brown kept (the hub's note: the draft's grey body is not carried), wings folded (her base wing), a fuller rounder owl
-    # with big ear tufts and the antlers swept BACK; aura: a ring of granite feather-stones floating round her, each with an amber glow at
-    # its heart, and a pale amber halo disc behind her (root: the ring stays level round her whatever her body does).
-    L.BARREL = ((0, .320, .0), (.350, .290, .315))
-    L.head = head_with(1.15, .45)
+    # ENIGMA (polish 11-30: the art is a pale GREY owl; the earlier 'stays brown' note was wrong): a round sitting owl, wings folded (her
+    # base wing), smooth CREAM antlers (beam + two tines, thick), the small amber brow gem (base decal); aura: a HALO RING of ten LARGE grey
+    # leaf-shaped stones round her (root: the ring stays level whatever her body does).
+    L.BARREL = ((0, .320, .0), (.370, .300, .330))
+    TINES = BASE_TINES[:3]; TINE_R = 1.35; L.head = head_with(1.30, .12)
+    palette('#7a7672', '#cdc9c3', '#64605c', '#e8e4de', '#a6a29c', '#6e6a66', '#eee8dc', '#b2aea8', '#f2e4ba')   # pale grey (art #aa9f90 .. #c8c4be), cream antlers
     L.decals = base_decals
     def aura():
-        st, core = [], []
+        st = []
         for k in range(10):
-            q = np.radians(-80 + 160 * (k % 5) / 4); sg = 1 if k < 5 else -1; r = .78
-            p = V3(sg * r * np.cos(q), .62 + r * np.sin(q) * .85, -.22)
-            if p[1] < FLOOR + .08: p[1] = FLOOR + .08
-            d = nz(V3(sg * np.cos(q), np.sin(q), 0)); w = nz(np.cross(d, V3(0, 0, 1)))
-            st.append(blob(p, (d * .085, w * .042, V3(0, 0, 1) * .022), (132, 128, 120), 6))     # a granite feather-stone, pointing out of the ring
-            core.append(blob(p + V3(0, 0, .02), (d * .040, w * .016, V3(0, 0, 1) * .010), AMBER_HI, 5))   # its glowing heart
-        add_aura(st, 'root'); add_aura(core, 'root')
-        t = np.linspace(0, 2 * np.pi, 49); Q = np.c_[.66 * np.cos(t), .62 + .60 * np.sin(t), np.full_like(t, -.30)]; Q[:, 1] = np.maximum(Q[:, 1], FLOOR + .02)
-        add_aura(ribbon(Q, .060, (255, 214, 120), up=(0, 0, 1)), 'root')
+            q = np.radians(-50 + 132 * (k % 5) / 4); sg = 1 if k < 5 else -1; r = .88
+            p = V3(sg * r * np.cos(q), .70 + r * np.sin(q) * .72, -.16)
+            d = nz(V3(sg * np.cos(q + .5), np.sin(q + .5), 0))                                  # each leaf-stone tilted along the ring, as drawn
+            st.append(leaf(p, d, V3(0, 0, 1), .190, .090, (172, 170, 164), 10))
+        add_aura(st, 'root')
     L.aura = aura
 
 # antlers are scaled up per form (and a fifth tine added): the field box must clear them or the surface comes out OPEN at the box top

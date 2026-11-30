@@ -39,6 +39,27 @@ for (const n of looks) {
 const trisOf = (p: string) => { const b = readFileSync(p), n = b.readUInt32LE(12), j = JSON.parse(b.subarray(20, 20 + n).toString()), o: Record<string, number> = {}
   for (const nd of j.nodes) if (nd.mesh !== undefined) o[nd.name] = (o[nd.name] ?? 0) + j.meshes[nd.mesh].primitives.reduce((a: number, pr: any) => a + j.accessors[pr.indices].count / 3, 0); return o }   // eslint-disable-line @typescript-eslint/no-explicit-any
 for (const n of looks) { if (!existsSync(`public/open/spirits/${n}-rigged.glb`)) continue; const t = trisOf(`public/open/spirits/${n}-rigged.glb`); ok(t.body > 0 && t.body + (t.aura ?? 0) <= 19000, `${n}: body + aura <= 19k tris (${t.body} + ${t.aura ?? 0})`) }
+// COLOUR (hub look 11-30: all four read muddy grey-brown). three.js reads the glb's COLOR_0 as LINEAR and shows it through sRGB, so the
+// body's mean colour is taken to display space before judging it against the locked art: Cragrend warm tawny, Cragowenne bright golden
+// amber, Cragowvex warm russet (redder than Cragowenne), Cragowun a pale GREY owl (the art; the earlier 'stays brown' note was wrong).
+// The first build read sat 0.33-0.44 for all four, hue 35-42 (Cragowun brown): every line below failed on it.
+const bodyColour = (p: string) => { const b = readFileSync(p), n = b.readUInt32LE(12), j = JSON.parse(b.subarray(20, 20 + n).toString()), bin = 20 + n + 8
+  const nd = j.nodes.find((x: any) => x.name === 'body' && x.mesh !== undefined), pr = j.meshes[nd.mesh].primitives[0], a = j.accessors[pr.attributes.COLOR_0], bv = j.bufferViews[a.bufferView]   // eslint-disable-line @typescript-eslint/no-explicit-any
+  const k = a.type === 'VEC4' ? 4 : 3, sz = a.componentType === 5121 ? 1 : a.componentType === 5123 ? 2 : 4, mx = sz === 1 ? 255 : sz === 2 ? 65535 : 1, o = bin + (bv.byteOffset ?? 0) + (a.byteOffset ?? 0), s = [0, 0, 0]
+  for (let i = 0; i < a.count; i++) for (let c = 0; c < 3; c++) { const q = o + (i * k + c) * sz; s[c] += (sz === 1 ? b.readUInt8(q) : sz === 2 ? b.readUInt16LE(q) : b.readFloatLE(q)) / mx }
+  const d = s.map(v => v / a.count).map(v => v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055), hi = Math.max(...d), lo = Math.min(...d), [r, g, bl] = d
+  const h = hi === lo ? 0 : hi === r ? 60 * (((g - bl) / (hi - lo)) % 6) : hi === g ? 60 * ((bl - r) / (hi - lo) + 2) : 60 * ((r - g) / (hi - lo) + 4)
+  return { sat: (hi - lo) / hi, hue: (h + 360) % 360, val: hi, rgb: d.map(v => Math.round(v * 255)) } }
+const COL: Record<string, { want: string, test: (c: ReturnType<typeof bodyColour>) => boolean }> = {
+  cragrend: { want: 'warm tawny: hue 20-38, sat >= 0.50', test: c => c.hue >= 20 && c.hue <= 38 && c.sat >= 0.5 },
+  cragowenne: { want: 'bright golden amber: hue 30-46, sat >= 0.62, value >= 0.80', test: c => c.hue >= 30 && c.hue <= 46 && c.sat >= 0.62 && c.val >= 0.8 },
+  cragowvex: { want: 'warm russet: hue 16-32, sat >= 0.50', test: c => c.hue >= 16 && c.hue <= 32 && c.sat >= 0.5 },
+  cragowun: { want: 'pale grey: sat <= 0.14, value >= 0.60', test: c => c.sat <= 0.14 && c.val >= 0.6 },
+}
+const cols: Record<string, ReturnType<typeof bodyColour>> = {}
+for (const n of looks) { if (!existsSync(`public/open/spirits/${n}-rigged.glb`) || !COL[n]) { ok(false, `${n}: a colour rule + glb`); continue }
+  const c = cols[n] = bodyColour(`public/open/spirits/${n}-rigged.glb`); ok(COL[n].test(c), `${n}: body reads ${COL[n].want} (display mean rgb ${c.rgb}, hue ${c.hue.toFixed(0)}, sat ${c.sat.toFixed(3)}, value ${c.val.toFixed(2)})`) }
+if (cols.cragowvex && cols.cragowenne) ok(cols.cragowvex.hue < cols.cragowenne.hue - 4, `cragowvex redder than cragowenne (hue ${cols.cragowvex.hue.toFixed(0)} vs ${cols.cragowenne.hue.toFixed(0)})`)
 // BODY, not only pose: Cragrend the biggest + widest (the pure Champion, wings spread), Cragowvex the longest (tail + swept wings),
 // Cragowenne + Cragowun not spread (wings down / folded) so narrower than Cragrend; the four silhouettes differ
 const rd = M.cragrend, we = M.cragowenne, vx = M.cragowvex, un = M.cragowun, D = CRAGOWL_AW_DIAL

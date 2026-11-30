@@ -948,7 +948,7 @@ export const TIDEBEAR_AWAKENED: Readonly<Record<string, SpiritLook>> = {
 // Cragowun brown (hub note), antlers swept back. 'aura' = her motif as ENERGY: amber chevron cracks + wing-root seams / glowing flowers,
 // breast scales + drifting petals / a dust-and-leaf trail / a ring of granite feather-stones with amber hearts + a halo. glbLen = metrics glb_long.
 export const CRAGOWL_AW_DIAL: Readonly<Record<string, number>> = { cragrend: 2.69, cragowenne: 2.42, cragowvex: 2.48, cragowun: 2.48 }
-export const CRAGOWL_AW_LEN: Readonly<Record<string, number>> = { cragrend: 0.7446, cragowenne: 0.7354, cragowvex: 0.9726, cragowun: 0.7543 }
+export const CRAGOWL_AW_LEN: Readonly<Record<string, number>> = { cragrend: 0.7445, cragowenne: 0.7323, cragowvex: 0.9814, cragowun: 0.7388 }
 const cragowlAw = (name: string, aura: string): SpiritLook => {
   const b = SECOND_FORMS.owl!.earth!, base = SPIRIT_RIGS.owl!, h = base.h * CRAGOWL_AW_DIAL[name]
   return { ...b, name, url: `/open/spirits/${name}-rigged.glb`, h, trot: grownTrot(base.trot, base.h, h), rig: { ...b.rig!, glbLen: CRAGOWL_AW_LEN[name] },
