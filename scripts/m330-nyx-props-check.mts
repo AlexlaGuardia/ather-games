@@ -111,7 +111,7 @@ async function gameLeg() {
   for (const clear of [false, true]) {
     const tag = clear ? 'nyxclear=1' : 'flag off'
     const p = await open(`&nyxtestprops=${spot.x},${spot.z}${clear ? '&nyxclear=1' : '&nyxclear=0'}`, tag)
-    await p.evaluate((x: number, z: number) => (window as W).__drive.footTp(x - 14, z - 3, Math.PI / 2, -0.15), spot.x, spot.z); await sleep(6000)
+    await p.evaluate((x: number, z: number) => (window as W).__drive.footTp(x - 14, z + 1, -Math.PI / 2, -0.12), spot.x, spot.z); await sleep(6000)
     const sc = await p.evaluate(() => { const f = (window as W).__scenery; if (!f) return null; const s = f(); return { items: s.items.map((i: any) => ({ id: i.id, k: i.k, y: i.y })), meshes: s.meshes, drawn: s.drawn } }) as any
     ok(!!sc && sc.items.length === 4 && sc.drawn >= 4 && sc.meshes > 0, `${tag}: the continent draws the 4 placed pieces (items ${sc?.items?.length}, meshes ${sc?.meshes}, drawn ${sc?.drawn})`)
     ok(!!sc && sc.items.every((i: any) => Number.isFinite(i.y) && Math.abs(i.y) < 400), `${tag}: each stands on the ground (${sc?.items?.map((i: any) => `${i.k}@${i.y.toFixed(1)}`).join(' ')})`)
