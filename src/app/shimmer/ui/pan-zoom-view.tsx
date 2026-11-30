@@ -8,6 +8,8 @@
 //  - usePanZoom + <ResetView>: a canvas map that draws its own marks at fixed px with the view (open/continent/map.tsx).
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { HOME, MAX_K, DRAG_PX, clampView, zoomAt, panBy, wheelFactor, isHome, type View } from './pan-zoom'
+import { play as sfx } from '../open/shared/sfx'
+import { zoomSounds } from '../open/shared/ui-sounds'   // M339: map-zoom
 
 /** `k,x,y` on the box: what the check reads (scripts/m100-map-zoom-check.mts). */
 export const viewAttr = (v: View) => `${v.k.toFixed(4)},${v.x.toFixed(2)},${v.y.toFixed(2)}`
@@ -30,11 +32,12 @@ export function usePanZoom(maxK = MAX_K) {
       return { x: (e.clientX - r.left) / sc - el.clientLeft, y: (e.clientY - r.top) / sc - el.clientTop }
     }
     const pts = new Map<number, { x: number; y: number }>()
-    let start = { x: 0, y: 0 }, dragged = false
+    let start = { x: 0, y: 0 }, dragged = false, zoomT = -1
     const wheel = (e: WheelEvent) => {
       e.preventDefault(); e.stopPropagation()
-      const [w, h] = size(), p = local(e)
-      put(zoomAt(vref.current, wheelFactor(e.deltaY, e.deltaMode), p.x, p.y, w, h, maxK))
+      const [w, h] = size(), p = local(e), next = zoomAt(vref.current, wheelFactor(e.deltaY, e.deltaMode), p.x, p.y, w, h, maxK)
+      const t = performance.now() / 1000; if (next.k !== vref.current.k && zoomSounds(t, zoomT)) { zoomT = t; sfx('map-zoom') }   // M339: not at the stops
+      put(next)
     }
     const down = (e: PointerEvent) => {
       if (e.pointerType === 'mouse' && e.button !== 0) return

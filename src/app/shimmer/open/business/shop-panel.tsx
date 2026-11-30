@@ -11,6 +11,7 @@
 //     their name and "closed for now" until each gets stock. Keepers, their names and every line are Magii's / @lark's.
 // ★ Copy stays plain and neutral: no keeper speaks here until lark writes them.
 import { useEffect, useState } from 'react'
+import { useMountSound } from '../shared/ui-sounds'   // M339: shop-open
 import { IdonyPanel, RunesmithPanel } from './smith-panel'
 import { IdrisPanel } from './idris-panel'   // M93 s3
 import { FRONT_SHOPS } from './doors'
@@ -43,6 +44,7 @@ export const STARFORGE_TICKET = 250
 export function ShopPanel({ id, ledger, setLedger, onClose, isTouch }: {
   id: string; ledger: Ledger; setLedger: (l: Ledger) => void; onClose: () => void; isTouch: boolean
 }) {
+  useMountSound('shop-open')   // M339: before the early return (a hook); ather/page.tsx skips the generic open for 'shop'
   const town = id.split(':')[1] ?? ''
   id = id.split(':')[0]   // a door in every town carries its town after the id (front:smokehouse:<town>, doors.ts)
   const shop = FRONT_SHOPS[id]

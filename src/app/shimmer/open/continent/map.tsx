@@ -18,6 +18,7 @@
 // (the world lane's fog, one grid in world coords). Looking is free; going is still Rune Hold's gate.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMountSound } from '../shared/ui-sounds'   // M339
 import type { Region } from '../region'
 import { WATER_Y } from '../on-foot'
 import { emptySeen, isSeen, see, loadSeen, saveSeen, CELL, type Seen } from '../../voxel3d/discovery'
@@ -279,6 +280,7 @@ export function ContinentMap({ map, track, onClose }: { map: ContinentMapState; 
   // M100 (Alex 11-23): drag pans, wheel / pinch zooms about the pointer. The view is applied in the DRAW, not as a CSS
   // scale, so the plate magnifies while every mark, label and the keeper keep their size in real px.
   const pz = usePanZoom(), view = pz.view
+  useMountSound('map-open', 'map-close')   // M339
   // ★ DRAWN AT THE SIZE IT IS SHOWN. A fixed 2× plate was scaled down to fit the screen and its 12px labels came
   // out at 4px; so the canvas takes the displayed size × devicePixelRatio and every label is sized in real px.
   const [S, setS] = useState(1), [dpr, setDpr] = useState(1)

@@ -276,6 +276,7 @@ import { RinningFX, type RinningApi } from '../shared/rinning-fx'
 import type { Reel } from '../shared/reel'
 import { ReelBar } from '../shared/reel-bar'
 import { play as sfx } from '../shared/sfx'
+import { genericPanelSound } from '../shared/ui-sounds'   // M339
 import { setMusicScene, stopMusic, registerPlaylist, placeHasMusic } from '../shared/music'   // M298 s2: streamed area music
 /** the Wilds' water surface (the rinning float rides it) */
 const WILDS_WATER_Y = 0.02
@@ -375,9 +376,11 @@ function AtherSliceGame() {
   const book = useBook(), pagesNow = garden.pages + seenCount(book)   // M76: bloomed spirits fill the grimoire; garden.pages = older grants
   const [panel, setPanel] = useState<Panel>(null)
   // M36 (Alex 11-19 'yes wire the page.tsx sfx hooks'): a panel opening / closing swishes; any button tap ticks. Only yay sounds play.
-  const panelWas = useRef(false)
-  useEffect(() => { const on = !!panel; if (on !== panelWas.current) sfx(on ? 'ui-panel-open' : 'ui-panel-close'); panelWas.current = on }, [panel])
-  useEffect(() => { const tap = (e: PointerEvent) => { if ((e.target as Element | null)?.closest?.('button')) sfx('ui-tap') }; document.addEventListener('pointerdown', tap, true); return () => document.removeEventListener('pointerdown', tap, true) }, [])   // pointerdown: some buttons act (and unmount) on press, so a click never lands
+  // M339: a panel with its OWN open / close sound (the bag, a shop, the map: played where it mounts) skips the generic one, and
+  //   a button inside [data-sfx-own] (a bag slot, a Buy, a creator chip...) makes its own sound instead of the tap
+  const panelWas = useRef<string | null>(null)
+  useEffect(() => { const k = panel?.kind ?? null, was = panelWas.current; panelWas.current = k; if (!k === !was) return; const own = genericPanelSound(k, was); if (own) sfx(own) }, [panel])
+  useEffect(() => { const tap = (e: PointerEvent) => { const t = e.target as Element | null; if (t?.closest?.('button') && !t.closest('[data-sfx-own]')) sfx('ui-tap') }; document.addEventListener('pointerdown', tap, true); return () => document.removeEventListener('pointerdown', tap, true) }, [])   // pointerdown: some buttons act (and unmount) on press, so a click never lands
   // BETA M32: Greg's walking tour (greg-tour.ts). Not a panel: the keeper walks along with him; only a stop's talk freezes them.
   const [tour, setTour] = useState<GregTourState | null>(null)
   const tourRef = useRef(tour); tourRef.current = tour
@@ -2408,7 +2411,7 @@ function AtherSliceGame() {
       {/* M179: the card closes on the CLICK, not on pointerdown: closing on pointerdown let the tap's click land on the pill
           under it (E · use at the waymark opened the fold map, gun-fit-check phone leg, 11-25) */}
       {isTouch && !introSeen && !panel && !building && (
-        <div onClick={() => setIntroSeen(true)} style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', padding: 16, zIndex: 30, background: 'rgba(5,6,14,0.35)' }}>
+        <div onClick={() => { setIntroSeen(true); sfx('start-card-tap') }} style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', padding: 16, zIndex: 30, background: 'rgba(5,6,14,0.35)' }}>
           <div style={{ padding: '18px 20px', borderRadius: 10, background: 'rgba(12,16,20,0.82)', color: '#eef3f6', font: '14px system-ui, sans-serif', lineHeight: 1.6, textAlign: 'center', maxWidth: 420 }}>
             <div style={{ font: '600 13px system-ui', letterSpacing: '0.18em', textTransform: 'uppercase', marginBottom: 6 }}>Ather · your plot and the Wilds</div>
             Left thumb moves. Drag on the right to look.<br />Buttons for jump, slide, and whatever is in reach.

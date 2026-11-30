@@ -5,6 +5,7 @@
 
 import { gregSendOff, gregRepeat } from '../business/errand-lines'
 import { useEffect, useRef } from 'react'
+import { useMountSound } from '../shared/ui-sounds'   // M339
 import { tileCentreWorld, type Wilds } from './wilds'
 import { atherPlate } from './plate'
 import { composeTilePicture, mapSettlementsRev, type Region } from './tile-picture'
@@ -154,6 +155,7 @@ export function FoldMap({ view, travel, W, fog, waymarks, infected, here, inWild
   area?: { world: WildsWorld; regionsByTile: Map<string, Region[]>; cx: number; cz: number; tileOff: { x: number; z: number }
     nodes: { id: string; x: number; z: number }[]; here: { x: number; z: number } }
 }) {
+  useMountSound('map-open', 'map-close')   // M339 (ather/page.tsx skips the generic panel sound for 'map')
   const sx = W?.meta.sizeX ?? 1000, sz = W?.meta.sizeZ ?? 1000
   const pct = (x: number, z: number) => ({ left: `${((x + sx / 2) / sx) * 100}%`, top: `${((z + sz / 2) / sz) * 100}%` })
   const src = W?.meta.source ?? { x0: 770, y0: 420, x1: 870, y1: 520 }

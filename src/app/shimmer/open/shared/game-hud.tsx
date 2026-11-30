@@ -53,7 +53,8 @@ import { usePadKind, usePadGlyph, setPadBrowsing } from './pad-bridge'
 import { ChordBars } from './chord-bars'   // BETA M188 s1: chordmates' health over your own
 import { createSkillSet, type SkillSet } from '../../engine/skills'
 import type { Vitals } from '../../engine/vitals'
-import { hudSay, linesAt, subscribe, type Line } from './hud-say'
+import { hudSay, linesAt, subscribe, saySound, type Line } from './hud-say'
+import { onQuestDone } from './journal'   // M339: quest-done
 import { play as sfx } from './sfx'   // M36 batch 2: Morel's chime (proposed = silent until Alex's yay)
 import { markDrawn, useTutGuide } from './tut-guide'   // BETA M251 s2: the tutorial director
 import { ARROWS, arrowShows, current, retireArrow, slotOf, useArrows, usePinnedArrow } from './first-arrow'   // BETA M145: first-time arrows
@@ -298,10 +299,15 @@ export function GameHud({ size, pose, marks, vitals, mana, tools, skills, entrie
   const [mounted, setMounted] = useState(false)
   useEffect(() => { setMounted(true) }, [])
   // M36: the gem chimes when Morel speaks: once per NEW morel line (ids only grow; lines already up at mount stay quiet)
+  // M339: the same for a toast (an info line) and 'Your bag is full' (hud-say.ts saySound); one of each per batch
   useEffect(() => {
     let seen = Math.max(0, ...linesAt().map(l => l.id))
-    return subscribe(() => { const n = linesAt().filter(l => l.kind === 'morel' && l.id > seen); for (const l of linesAt()) seen = Math.max(seen, l.id); if (n.length) sfx('morel-chime') })
+    return subscribe(() => {
+      const n = linesAt().filter(l => l.id > seen); for (const l of linesAt()) seen = Math.max(seen, l.id)
+      for (const id of new Set(n.map(saySound))) if (id) sfx(id)
+    })
   }, [])
+  useEffect(() => onQuestDone(() => sfx('quest-done')), [])   // M339: a journal line struck
   const T = mounted ? (tools ?? ownTools) : noTools, S = (mounted && skills) || basicSkills
   // M194: a newborn's first tool in hand = its dial glows + one line in the prompt slot, until a tool panel opens
   const hint = useToolBeat(T, OPEN_TOOL_FAMILIES, picked, mounted), padKind = usePadKind()
@@ -372,7 +378,7 @@ export function GameHud({ size, pose, marks, vitals, mana, tools, skills, entrie
   // say the lit slot's name (an empty slot says nothing), never on mount
   const first = useRef(true)
   const selName = useMemo(() => { const e = entries[shown]; return e ? e.name ?? e.itemId : null }, [entries, shown])
-  useEffect(() => { if (first.current) { first.current = false; return } if (selName) hudSay(cursor !== null ? (padGlyph ? `${selName} · ${padGlyph} to hold` : `${selName} · click the wheel to hold`) : selName, 'item') }, [shown]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (first.current) { first.current = false; return } sfx('hotbar-select'); if (selName) hudSay(cursor !== null ? (padGlyph ? `${selName} · ${padGlyph} to hold` : `${selName} · click the wheel to hold`) : selName, 'item') }, [shown]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const statusTop = box.top + box.size + 40
   const phoneCompassX = Math.min(vw / 2, vw - box.right - box.size - 8 - compassWidth('phone') / 2 - 6)

@@ -71,10 +71,18 @@ const same = (a: JournalEntry[], b: JournalEntry[]) =>
 
 /** A system replaces its own lines (call it whenever what it knows changes; unchanged posts are free). */
 export function postEntries(source: string, entries: JournalEntry[]) {
-  if (same(bySource.get(source) ?? [], entries)) return
+  const was = bySource.get(source)
+  if (same(was ?? [], entries)) return
   bySource.set(source, entries)
   emit()
+  if (was && newlyStruck(was, entries).length) doneSubs.forEach(f => f())   // M339: a source's FIRST post (a load) is never a 'done'
 }
+/** M339: the ids an update strikes (open before, struck now). Pure. */
+export const newlyStruck = (was: readonly JournalEntry[], now: readonly JournalEntry[]) =>
+  now.filter(e => e.struck && was.some(w => w.id === e.id && !w.struck)).map(e => e.id)
+const doneSubs = new Set<() => void>()
+/** M339: run f when a journal line is struck (the quest-done sound, game-hud.tsx). Returns the unsubscribe. */
+export function onQuestDone(f: () => void) { doneSubs.add(f); return () => { doneSubs.delete(f) } }
 export function setPrefs(fn: (p: JournalPrefs) => JournalPrefs) {
   if (!prefs) prefs = loadPrefs()
   prefs = fn(prefs)

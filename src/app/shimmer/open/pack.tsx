@@ -6,7 +6,9 @@
 // (they wrap), and ← / → or Tab do the same from the keyboard. I opens the Bag, J the Journal, P the Character.
 // Carved Hearth frame (the red close), per the open world's menu rule (game-hud.test › MENUS).
 
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
+import { play as sfx } from './shared/sfx'
+import { useMountSound } from './shared/ui-sounds'   // M339
 import { HearthFrame, H, hearthDisplay } from '../ui/hearth'
 import { BagBody, bagHint } from './shared/bag'
 import { JournalBody } from './journal-panel'
@@ -60,6 +62,9 @@ export function PackMenu({ tab, onTab, onClose, sel, isTouch }: {
   tab: PackTab; onTab: (t: PackTab) => void; onClose: () => void; sel: number; isTouch?: boolean
 }) {
   const at = PACK_TABS.indexOf(tab)
+  useMountSound('bag-open', 'bag-close')   // M339: the pack is the bag (I), whichever tab it opens on
+  const tabWas = useRef(tab)
+  useEffect(() => { if (tab !== tabWas.current && tab === 'journal') sfx('journal-page'); tabWas.current = tab }, [tab])   // M339
   const N = PACK_TABS.length, prev = PACK_TABS[(at + N - 1) % N], next = PACK_TABS[(at + 1) % N]
   useEffect(() => {
     const key = (e: KeyboardEvent) => {

@@ -10,6 +10,7 @@ import { OrbitControls } from '@react-three/drei'
 import { HearthFrame, HearthButton, H, hearthDisplay } from '../ui/hearth'
 import { OPT, CREATOR_ROWS, CREATOR_COLOURS, FRAME_NOTE, creatorValue, pickCreator, setLook, randomLook, type CreatorId, type Look, type LookKey } from './shared/keeper-look'
 import { getLook, saveLook } from './shared/look-store'
+import { play as sfx } from './shared/sfx'   // M339
 import { KeeperFigure } from './shared/keeper-figure-view'
 
 
@@ -47,14 +48,15 @@ function Swatches({ look, k, pick }: { look: Look; k: LookKey; pick: (k: LookKey
 
 export function KeeperCreator({ onDone, first = false }: { onDone: () => void; first?: boolean }) {
   const [look, setL] = useState<Look>(() => getLook())
-  const pick = (k: LookKey, i: number) => setL(l => setLook(l, k, i))
-  const pickRow = (id: CreatorId, i: number) => setL(l => pickCreator(l, id, i))
-  const done = () => { saveLook(look); onDone() }
+  // M339: every choice = creator-pick, 'Looks good' (or closing) = creator-confirm; the creator's buttons skip the generic tap
+  const pick = (k: LookKey, i: number) => { setL(l => setLook(l, k, i)); sfx('creator-pick') }
+  const pickRow = (id: CreatorId, i: number) => { setL(l => pickCreator(l, id, i)); sfx('creator-pick') }
+  const done = () => { saveLook(look); onDone(); sfx('creator-confirm') }
   return (
     <HearthFrame title={first ? 'Who are you?' : 'Your look'} maxWidth={820} onClose={done} dataPanel="keeper-creator" fixed closable={!first}
       footer={
-        <div className="flex items-center justify-between gap-3 px-4 py-3">
-          <HearthButton onClick={() => setL(l => randomLook(l))}><span data-creator-random>Random</span></HearthButton>
+        <div className="flex items-center justify-between gap-3 px-4 py-3" data-sfx-own>
+          <HearthButton onClick={() => { setL(l => randomLook(l)); sfx('creator-pick') }}><span data-creator-random>Random</span></HearthButton>
           <HearthButton primary onClick={done}><span data-creator-done>Looks good</span></HearthButton>
         </div>
       }>
@@ -62,7 +64,7 @@ export function KeeperCreator({ onDone, first = false }: { onDone: () => void; f
         <div className="rounded-[14px] overflow-hidden h-[220px] sm:h-[420px] sm:sticky sm:top-0" style={{ background: 'radial-gradient(circle at 50% 35%, #fbf4e4, #e8d8b8)', boxShadow: `inset 0 0 0 1px ${H.rule}` }}>
           <Preview look={look} />
         </div>
-        <div className="grid gap-3 content-start">
+        <div className="grid gap-3 content-start" data-sfx-own>
           {/* M300: exactly the creator list (keeper-look.ts CREATOR_ROWS, the bench renders the same), then the lone colours */}
           {CREATOR_ROWS.map(r => (
             <div key={r.id} data-creator-row={r.id}>

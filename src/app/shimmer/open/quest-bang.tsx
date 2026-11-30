@@ -8,10 +8,12 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { getJournal, type Zone } from './shared/journal'
 import { BANG_Y, bangScale, bangSpot } from './shared/quest-bang'
-import { markDrawn, tutGuide } from './shared/tut-guide'   // BETA M251 s2: the director says where (and whether)
+import { markDrawn, tutGuide } from './shared/tut-guide'
+import { play as sfx } from './shared/sfx'   // M339: quest-bang   // BETA M251 s2: the director says where (and whether)
 
 export function QuestBang({ zone, ground }: { zone: Zone; ground: (x: number, z: number) => number }) {
   const g = useRef<THREE.Group>(null)
+  const spotWas = useRef<{ x: number; z: number } | null>(null)   // M339: a NEW '!' sounds once (one appearing, or one jumping > 8 m)
   const { camera } = useThree()
   const still = useMemo(() => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches, [])
   const mats = useMemo(() => ({
@@ -31,6 +33,8 @@ export function QuestBang({ zone, ground }: { zone: Zone; ground: (x: number, z:
     const at = tg.on ? ((tg.kind === 'bang' || tg.kind === 'trail') && tg.spot?.zone === zone ? tg.spot : null) : bangSpot(getJournal().entries, zone)
     markDrawn('bang', !!at)
     const w = window as unknown as { __questBang?: unknown }
+    const was = spotWas.current; spotWas.current = at ? { x: at.x, z: at.z } : null
+    if (at && (!was || Math.hypot(at.x - was.x, at.z - was.z) > 8)) sfx('quest-bang')
     if (!at) { o.visible = false; w.__questBang = { on: false, zone }; return }
     const t = clock.elapsedTime, dist = Math.hypot(at.x - camera.position.x, at.z - camera.position.z), s = bangScale(dist)
     const y = ground(at.x, at.z) + BANG_Y + (still ? 0 : Math.sin(t * 2.2) * 0.12)

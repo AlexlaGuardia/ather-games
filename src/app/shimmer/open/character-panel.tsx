@@ -14,6 +14,7 @@ import { H, hearthDisplay, Well, HearthButton } from '../ui/hearth'
 import { RANGE_GUNS } from './shared/gunplay'
 import { rhythmDefaultsFor } from './shared/fp-gun'
 import { useLoadout, setLoadout, equip, gunsFor, vesselsFor, type OwnedVessel } from './shared/loadout'
+import { play as sfx } from './shared/sfx'   // M339: bag-equip
 import { fittedSight, fitSight, ownedSights, sightName } from './shared/gun-fit'   // M81 s2
 import { armedGun, sigilOf, reloadPayOf } from './shared/gun-sigil'   // M93 s4: the Armory shows the sigil-tuned gun
 import { statLevels, statMult, type TunedStat } from './shared/sigil'
@@ -51,7 +52,7 @@ function Slot({ id, open, onOpen }: { id: SlotId; open: boolean; onOpen: () => v
   const gun = isGun && worn ? RANGE_GUNS.find(g => g.id === worn) ?? null : null
   const vessel = !isGun && worn ? l.vessels.find(v => v.id === worn) ?? null : null
   const options = isGun ? gunsFor(l, id) : vesselsFor(l, id as 'tactical' | 'signature')
-  const pick = (to: string | null) => { setLoadout(equip(l, id, to)); onOpen() }
+  const pick = (to: string | null) => { setLoadout(equip(l, id, to)); onOpen(); sfx('bag-equip') }
   return (
     <div data-slot-id={id} className="rounded-[12px]" style={{ background: 'rgba(255,250,235,.5)', boxShadow: `inset 0 0 0 1px ${H.rule}` }}>
       <button type="button" onClick={onOpen} className="w-full flex items-center gap-3 px-3 py-2.5 text-left">
@@ -71,7 +72,7 @@ function Slot({ id, open, onOpen }: { id: SlotId; open: boolean; onOpen: () => v
         <span className="text-[13px]" style={{ color: H.inkFaint }}>{open ? '▴' : '▾'}</span>
       </button>
       {open && (
-        <div className="px-2 pb-2 flex flex-col gap-1">
+        <div className="px-2 pb-2 flex flex-col gap-1" data-sfx-own>
           {options.map(o => {
             const on = o.id === worn
             const g = isGun ? RANGE_GUNS.find(x => x.id === o.id)! : null

@@ -17,6 +17,7 @@ import { useAccount, type UseAccount } from '@/lib/accounts/use-account'
 import { setOptionsOpen } from '../options'
 import { setChordBox, useChordBox, chordColour, setChordFull } from './chord'
 import { hudSay } from './hud-say'
+import { play as sfx } from './sfx'   // M339: chord-invite-in
 import { openPeers } from './open-mp'
 import { setPartyOrder } from './party-host'
 import { usePartyLobby, type LobbyMember } from '@/lib/party-lobby'
@@ -241,6 +242,7 @@ export function OpenSocial() {
   setChordFull(!!party && lobby.full)   // M217: a fifth keeper (the chord holds four) hears why its visit will not go
   useEffect(() => { socialBox = { presence, account }; socialGen++; ssubs.forEach(f => f()) })
   useBrewingDoor(!!userId, party, start, me)   // M188 s4: a brewing this keeper hosts opens its door 20 min before
+  useEffect(() => { if (presence.incoming) sfx('chord-invite-in') }, [presence.incoming])   // M339: an invite pops over the world
   if (typeof window !== 'undefined') (window as unknown as { __lobby?: unknown }).__lobby = { members: () => lobbyBox.members, zone: () => lobbyZone }
   return (
     <>

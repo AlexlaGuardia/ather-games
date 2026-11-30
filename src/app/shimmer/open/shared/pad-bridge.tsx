@@ -12,6 +12,7 @@ import { padName, hintFor } from '@/lib/input/hints'
 import { touch, TOUCH_LOOK_SENS } from './touch'
 import { newPadState, padStep, releaseAll, padActed, padPrompt, PAD_HINTS, PAD_MENU_HINTS, SOUND_OFF_NOTE, type PadEffect, type PadState, type PadCtx } from './pad'
 import { audio, audioState } from './gun-sound'
+import { play as sfx } from './sfx'   // M339: menu-move
 
 // ── "a pad is in use" (for the hint and the click-to-play card) ───────────────────────────────────────────────────
 let activeKind: PadKind | null = null
@@ -93,7 +94,7 @@ function navigate(dir: 'up' | 'down' | 'left' | 'right') {
   const all = [...document.querySelectorAll(FOCUSABLE)].filter(e => !(e instanceof HTMLCanvasElement) && visible(e)) as HTMLElement[]
   if (!all.length) return
   const cur = ringed()
-  if (!cur || !all.includes(cur)) { ring(all[0]); return }
+  if (!cur || !all.includes(cur)) { ring(all[0]); sfx('menu-move'); return }
   const a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2
   let best: HTMLElement | null = null, bestD = Infinity
   for (const el of all) {
@@ -105,7 +106,7 @@ function navigate(dir: 'up' | 'down' | 'left' | 'right') {
     const d = main + side * 2
     if (d < bestD) { bestD = d; best = el }
   }
-  if (best) ring(best)
+  if (best) { ring(best); sfx('menu-move') }   // M339: the ring moved (a d-pad step in a menu)
 }
 const ARROW = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' } as const
 

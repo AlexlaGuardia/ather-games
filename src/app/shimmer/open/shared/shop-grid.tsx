@@ -10,7 +10,10 @@
 //   · the purse in the header; the keeper's name + line across the top when the shop has one.
 // Every buy still runs the shop's own rule (onBuy), so prices, bags and saves are exactly the old ones. Rules: shop-grid-model.ts.
 // New labels (Buy, Sell, "N short", Buy ×5...) are placeholders owed to @lark (SHOP_LABEL).
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { play as sfx } from './sfx'
+import { tradeSound } from './ui-sounds'   // M339: shop-buy / shop-sell / shop-deny
+import { getInv } from './bag'
 import { HearthFrame, H, hearthDisplay, HearthButton, HearthTabs, Well, HearthBadge } from '../../ui/hearth'
 import { itemDef } from './inventory'
 import { shortBy, needLabel, SHOP_LABEL } from './shop-grid-model'
@@ -74,6 +77,11 @@ export function ShopGrid({ title, dataPanel, dataShop, keeper, intro, money, pur
   const [pick, setPick] = useState<string | null>(list[0]?.id ?? null)
   useEffect(() => { if (!list.some(i => i.id === pick)) setPick(list[0]?.id ?? null) }, [tab, list.map(i => i.id).join('|')])   // eslint-disable-line react-hooks/exhaustive-deps
   const it = list.find(i => i.id === pick) ?? null
+  // M339: a press remembers the purse + bag, the shop's rule runs, and the render after it says whether anything moved
+  const trade = useRef<{ kind: 'buy' | 'sell'; purse: number; inv: unknown } | null>(null)
+  const [tick, setTick] = useState(0)
+  useEffect(() => { const t = trade.current; if (!t) return; trade.current = null; sfx(tradeSound(t.kind, t.purse !== purse || t.inv !== getInv())) }, [tick])   // eslint-disable-line react-hooks/exhaustive-deps
+  const press = (kind: 'buy' | 'sell', f?: (id: string, n: number) => void) => f && ((id: string, n: number) => { trade.current = { kind, purse, inv: getInv() }; f(id, n); setTick(x => x + 1) })
   const bare = !onClose
   const purseText = money(Math.floor(purse))
   const body = (
@@ -115,7 +123,7 @@ export function ShopGrid({ title, dataPanel, dataShop, keeper, intro, money, pur
           })}
         </div>
         <div className={bare ? '' : 'w-[200px] shrink-0'} data-shop-card={it?.id ?? ''}>
-          {it ? <Card x={it} tab={tab} purse={purse} money={money} onBuy={onBuy} onSell={onSell} />
+          {it ? <Card x={it} tab={tab} purse={purse} money={money} onBuy={press('buy', onBuy)} onSell={press('sell', onSell)} />
             : <div className="rounded-[12px] px-3 py-6 text-[13px] italic text-center" style={{ border: '1.5px dashed rgba(58,39,22,.25)', color: H.inkFaint }}>{SHOP_LABEL.pick}</div>}
         </div>
       </div>
@@ -148,13 +156,13 @@ function Card({ x, tab, purse, money, onBuy, onSell }: { x: ShopItem; tab: strin
       {tab === 'buy' && (x.status
         ? <span data-shop-buy="1" data-buy={x.id}><HearthButton small disabled onClick={() => {}}>{x.status}</HearthButton></span>
         : <div className="flex flex-wrap justify-center gap-1.5 mt-0.5">
-            <span data-shop-buy="1" data-buy={x.id} data-price={x.price}><HearthButton small primary disabled={short1 > 0} onClick={() => onBuy?.(x.id, 1)}>{SHOP_LABEL.buyN(1)}</HearthButton></span>
-            {x.max !== 1 && <span data-shop-buy="5"><HearthButton small disabled={short5 > 0} onClick={() => onBuy?.(x.id, 5)}>{SHOP_LABEL.buyN(5)}</HearthButton></span>}
+            <span data-shop-buy="1" data-sfx-own data-buy={x.id} data-price={x.price}><HearthButton small primary disabled={short1 > 0} onClick={() => onBuy?.(x.id, 1)}>{SHOP_LABEL.buyN(1)}</HearthButton></span>
+            {x.max !== 1 && <span data-shop-buy="5" data-sfx-own><HearthButton small disabled={short5 > 0} onClick={() => onBuy?.(x.id, 5)}>{SHOP_LABEL.buyN(5)}</HearthButton></span>}
           </div>)}
       {tab === 'buy' && !x.status && short1 > 0 && <div className="text-[12px] font-semibold" style={{ color: H.rust }} data-card-short={short1}>{needLabel(short1, money)}</div>}
       {tab === 'sell' && <div className="flex flex-wrap justify-center gap-1.5 mt-0.5">
-        <span data-shop-sell="1"><HearthButton small primary disabled={have < 1} onClick={() => onSell?.(x.id, 1)}>{SHOP_LABEL.sellN(1)}</HearthButton></span>
-        {have > 1 && <span data-shop-sell="all"><HearthButton small onClick={() => onSell?.(x.id, have)}>{`${SHOP_LABEL.sellAll} · ${money(x.price * have)}`}</HearthButton></span>}
+        <span data-shop-sell="1" data-sfx-own><HearthButton small primary disabled={have < 1} onClick={() => onSell?.(x.id, 1)}>{SHOP_LABEL.sellN(1)}</HearthButton></span>
+        {have > 1 && <span data-shop-sell="all" data-sfx-own><HearthButton small onClick={() => onSell?.(x.id, have)}>{`${SHOP_LABEL.sellAll} · ${money(x.price * have)}`}</HearthButton></span>}
       </div>}
       {x.extra}
     </div>

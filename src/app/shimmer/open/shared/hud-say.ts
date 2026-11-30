@@ -39,5 +39,13 @@ export function hudSay(text: string, kind: SayKind = 'info', ttl = TTL[kind], at
 /** Lines still showing at time t (seconds). */
 export const linesAt = (t = now()) => lines.filter(l => t - l.at < l.ttl)
 export function subscribe(f: () => void) { subs.add(f); return () => { subs.delete(f) } }
+/** M339: the UI sound a NEW line makes (game-hud.tsx plays it once per line): Morel's chime, the bag-full knock for
+ *  'Your bag is full' (every place that says it), the toast blip for any other info line. Items, zones, chat, captions: none. */
+export const BAG_FULL_RE = /^your bag is full/i
+export function saySound(l: Pick<Line, 'kind' | 'text'>): 'morel-chime' | 'bag-full' | 'toast' | null {
+  if (l.kind === 'morel') return 'morel-chime'
+  if (l.kind === 'info') return BAG_FULL_RE.test(l.text) ? 'bag-full' : 'toast'
+  return null
+}
 /** Tests only. */
 export function _resetSay() { lines = []; nextId = 1 }

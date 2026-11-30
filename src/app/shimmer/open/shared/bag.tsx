@@ -16,6 +16,7 @@ import { KAEL_INVITE_TEXT } from './kael-invite-lines'
 import { KAEL_PAGE_TEXT } from './kael-page-lines'
 import { chainRead, chainReadPage } from './opening-chain-store'
 import { gardenKey } from '@/lib/keeper-local'
+import { play as sfx } from './sfx'   // M339: the bag's own sounds
 
 // ── the store ────────────────────────────────────────────────────────────────────────────────────────────────
 let inv: Inv | null = null
@@ -60,7 +61,7 @@ function Slot({ i, at, sel, picked, onPick, onQuick, onSplit, onDrop }: {
 }) {
   const s = i.slots[at], d = s ? itemDef(s.id) : null
   return (
-    <button type="button" data-slot={at} title={d ? `${d.name}${s!.n > 1 ? ` × ${s!.n}` : ''}` : 'empty'}
+    <button type="button" data-slot={at} data-sfx-own title={d ? `${d.name}${s!.n > 1 ? ` × ${s!.n}` : ''}` : 'empty'}
       draggable={!!s} onDragStart={e => e.dataTransfer.setData('text/slot', String(at))}
       onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); const f = Number(e.dataTransfer.getData('text/slot')); if (Number.isFinite(f)) onDrop(f, at) }}
       onClick={e => (e.shiftKey ? onQuick(at) : onPick(at))}
@@ -92,11 +93,12 @@ export function BagBody({ sel }: { sel: number }) {
   const [picked, setPicked] = useState<number | null>(null)
   const [look, setLook] = useState<number | null>(null)
   const [note, setNote] = useState(false)   // BETA M73: Kael's invite unfolded under the card
+  // M339: lifting a stack = bag-item-pick, setting one down (click, shift-click across, split, drag) = bag-item-drop
   const pick = (at: number) => {
-    if (picked === null) { if (i.slots[at]) { setPicked(at); setLook(at) } else setLook(null); return }
-    setInv(move(i, picked, at)); setPicked(null); setLook(at)
+    if (picked === null) { if (i.slots[at]) { setPicked(at); setLook(at); sfx('bag-item-pick') } else setLook(null); return }
+    setInv(move(i, picked, at)); setPicked(null); setLook(at); sfx('bag-item-drop')
   }
-  const common = { i, onPick: pick, onQuick: (at: number) => { setInv(quickMove(i, at)); setPicked(null) }, onSplit: (at: number) => { setInv(split(i, at)); setPicked(null) }, onDrop: (f: number, t: number) => { setInv(move(i, f, t)); setPicked(null) } }
+  const common = { i, onPick: pick, onQuick: (at: number) => { setInv(quickMove(i, at)); setPicked(null); sfx('bag-item-drop') }, onSplit: (at: number) => { setInv(split(i, at)); setPicked(null); sfx('bag-item-drop') }, onDrop: (f: number, t: number) => { setInv(move(i, f, t)); setPicked(null); sfx('bag-item-drop') } }
   const shown = look !== null ? i.slots[look] : i.slots[sel]
   const d = shown ? itemDef(shown.id) : null
   const noteOpen = note && shown?.id === KAEL_INVITE

@@ -50,6 +50,7 @@ import { extraGround, extraCarGround, carPush, aabbToOBox, allCarBoxes } from '.
 import { DRIVE_DIALS, driveDialsFrom, wallSlide, railScrubFor, lerpPose, camClipT, nfsChaseShape, nfsLeanTarget, chaseAngle, speedFx, newRush, tickRush, rushPunch, rushDrive } from '../drive-feel'
 import { useTycoon } from '../business/use-tycoon'
 import { ShopPanel } from '../business/shop-panel'
+import { play as sfx } from '../shared/sfx'   // M339: start-card-tap
 import { DestinationMapPanel } from './destination-map-panel'
 import { shipGateFlag, shipGateOpen, shipGateOverride } from './destination-map'
 import { getShipRepairFlag } from '../shared/opening-chain-store'
@@ -1794,7 +1795,7 @@ function ContinentRideGame() {
       if (vf && r.meta.network && !(r.meta.network.ferries ?? []).some(f => f.id === vf.id)) r.meta.network.ferries = [...(r.meta.network.ferries ?? []), vf]
       setR(r)
     }).catch(e => setErr(String(e)))
-    const go = () => setStarted(true)
+    const go = () => { setStarted(true); sfx('start-card-tap') }   // M339
     window.addEventListener('keydown', go, { once: true })
     return () => window.removeEventListener('keydown', go)
   }, [])
@@ -1933,7 +1934,7 @@ function ContinentRideGame() {
         </div>
       )}
       {R && !started && (
-        <div onPointerDown={isTouch ? () => setStarted(true) : undefined} style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', pointerEvents: isTouch ? 'auto' : 'none', zIndex: 30 }}>
+        <div onPointerDown={isTouch ? () => { setStarted(true); sfx('start-card-tap') } : undefined} style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', pointerEvents: isTouch ? 'auto' : 'none', zIndex: 30 }}>
           <div style={{ padding: '18px 24px', borderRadius: 10, background: 'rgba(12,16,20,0.72)', color: '#eef3f6', font: '14px system-ui, sans-serif', lineHeight: 1.65, textAlign: 'center', maxWidth: 460 }}>
             <div style={{ font: '600 13px system-ui', letterSpacing: '0.18em', textTransform: 'uppercase', marginBottom: 6 }}>The Darter · Ashfeld</div>
             You start on the road out of Ashfeld. It runs down to Millbrook on the river; the trunk south ends at Rune Hold under the Spine.

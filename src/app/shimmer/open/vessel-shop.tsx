@@ -24,6 +24,7 @@ import type { Cavern } from './cavern'
 import { caveRoomAt } from './cavern'
 import { useLoadout, setLoadout, addVessel, MAX_PER_KIND } from './shared/loadout'
 import { useSettings } from './shared/settings'
+import { useMountSound } from './shared/ui-sounds'   // M339: shop-open
 import { hudSay } from './shared/game-hud'
 import type { Ledger } from './trade'
 
@@ -42,6 +43,7 @@ function Glyph({ kind, glow, dim }: { kind: 'bracelet' | 'glove'; glow?: string;
 
 export function VesselShop({ ledger, setLedger, onClose, isTouch }: { ledger: Ledger; setLedger: (l: Ledger) => void; onClose: () => void; isTouch?: boolean }) {
   const shelf = useMemo(baselineShelf, [])
+  useMountSound('shop-open')   // M339: the Passage's vessel counter is a shop too
   const loadout = useLoadout()
   const { tooltips } = useSettings()
   const birth = useBirth()   // the keeper's birth rune, live (birth-gate.tsx)
