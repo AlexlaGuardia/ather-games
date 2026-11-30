@@ -44,6 +44,10 @@ export const DISHES: Readonly<Record<string, FoodDef & { bond: number }>> = {
   roast_clickclaw_meat: { name: 'Roast Clickclaw', blurb: `Clickclaw meat done in the coals. ${FEED}`, bond: 3 },
   // M205: a Rootbulb off the Trading Co. supplier roasts
   roast_rootbulb: { name: 'Roast Rootbulb', blurb: `A rootbulb roasted in the coals. ${FEED}`, bond: 2 },
+  // ★ M112 s4 (Magii #20482 RULED-AFK, athernyx 0e6a593): the SIMPLE SPIRIT MEAL, the Cook's product. Spirit food, no infusion,
+  //   so no element and no Steep: bond only, like a roast. Recipe = canon (shimmer-skilling.md:638, Ather Wheat x2 + Shimmerscale)
+  //   + Shard Salt (M312); bond = Jin's (canon "better than raw fruit"; a cooked roast gives 2-5). Blurb = placeholder, @lark.
+  simple_spirit_meal: { name: 'Simple Spirit Meal', blurb: `Ather Wheat and a Shimmerscale, cooked plain. ${FEED}`, bond: 5 },
 }
 
 /** ★ M234 s2: THE FIRST DISH (canon, alchemy.md › THE RECIPES SIT-DOWN): **Grilled Rinn with Aqual Sauce** (Water), and its
@@ -60,6 +64,11 @@ export const MOONBERRY_BOND = 3
  *  cooking recipe, or is fed RAW to a keeper's own spirit for a little bond (spirit-dishes.ts RAW_FRUIT_BOND); a cooked dish
  *  gives more. Each fruit grills into Grilled Rinn for the same "little more bond" Moonberry's dish gives (alchemy.md). */
 export const SUNFRUIT = 'sunfruit', STONEMELON = 'stonemelon', GREENSCALE_FRUIT = 'greenscale'
+/** ★ M112 s4 (Magii #20482 RULED-AFK): the DEWDROP, a raw berry (cuisine.md:41, Sedge the Well-minder's product). A DISH
+ *  INGREDIENT, no element; NOT one of the Wilds fruits (that roster is locked, and canon grows Dewdrop mortal-side), so it is
+ *  never fed raw. Comes into the game from the Burrfolk camp's Well-minder stall (burrfolk.ts). What it adds = Jin's: grilled
+ *  into Grilled Rinn it gives the same little more bond a fruit does. */
+export const DEWDROP = 'dewdrop'
 export const FRUITS: readonly string[] = [SUNFRUIT, MOONBERRY, STONEMELON, GREENSCALE_FRUIT]
 export const isFruit = (id: string | null | undefined): id is string => !!id && FRUITS.includes(id)
 /** a fruit's bond in a dish, on top of the dish's own (one dial for all four, = Moonberry's) */
@@ -78,6 +87,7 @@ export const GRILLED: Readonly<Record<string, GrillDef>> = {
   grilled_rinn_sunfruit: fruitGrill(SUNFRUIT, 'Sunfruit'),
   grilled_rinn_stonemelon: fruitGrill(STONEMELON, 'Stonemelon'),
   grilled_rinn_greenscale: fruitGrill(GREENSCALE_FRUIT, 'Greenscale'),
+  grilled_rinn_dewdrop: fruitGrill(DEWDROP, 'Dewdrop'),   // M112 s4 (placeholder name of canon names, @lark)
 }
 
 /** BETA M206 (world, Alex 11-26): THE RINNSHOP'S FILET TAB prepares a caught rinn. Jin's pick of the Ather's own roster
@@ -128,8 +138,21 @@ const spiced = (el: string): Job => ({ id: `cook-${el}_meal`, label: 'Cook', in:
 export const SPICED: readonly Job[] = ['mana', 'storm', 'earth'].map(spiced)
 /** M234 s2: the grill: the first dish and its variants (GRILLED) */
 export const GRILL: readonly Job[] = Object.entries(GRILLED).map(([id, d]) => ({ id: `grill-${id}`, label: 'Grill', in: d.in, out: { id, n: 1 } }))
+/** ★ M112 s4: the Simple Spirit Meal's hearth job. Ather Wheat is GRADED (crop:ather_wheat:D..S) and a hearth job takes exact
+ *  ids (rooms.ts craftAt, station-queue.ts), so there is one row per wheat grade, all making the same meal (grade is worth and
+ *  look, never power). The hearth tab shows only the grades on hand (hearthRows). Grades spelled out to keep this file
+ *  import-free (farming.ts GRADES; cooking.test checks they agree). */
+export const WHEAT_GRADES = ['D', 'C', 'B', 'A', 'S'] as const
+export const SPIRIT_MEAL = 'simple_spirit_meal'
+export const SPIRIT_MEAL_JOBS: readonly Job[] = WHEAT_GRADES.map(g => ({ id: `cook-${SPIRIT_MEAL}-${g}`, label: 'Cook', in: [{ id: `crop:ather_wheat:${g}`, n: 2 }, { id: 'shimmerscale', n: 1 }, SALT], out: { id: SPIRIT_MEAL, n: 1 } }))
 /** everything the hearth does */
-export const HEARTH_JOBS: readonly Job[] = [...ROAST, ...GRILL, ...SPICED]
+export const HEARTH_JOBS: readonly Job[] = [...ROAST, ...GRILL, ...SPICED, ...SPIRIT_MEAL_JOBS]
+/** the hearth tab's rows: every job, but of the Spirit Meal's grade rows only those whose wheat is on hand (`have` = store +
+ *  bag), or the D row when none is, so the recipe always shows once */
+export function hearthRows(have: (id: string) => number): Job[] {
+  const meal = SPIRIT_MEAL_JOBS.filter(j => have(j.in[0].id) > 0)
+  return [...ROAST, ...GRILL, ...SPICED, ...(meal.length ? meal : [SPIRIT_MEAL_JOBS[0]])]
+}
 
 /** The Smokehouse's counter: bundles, priced on the ladder's scale (economy/prices.ts: a contract run pays ~2-8k), so a
  *  run buys a few bundles. A Shimmerscale from the water stays the free meal; meat is the bought, bigger one. */

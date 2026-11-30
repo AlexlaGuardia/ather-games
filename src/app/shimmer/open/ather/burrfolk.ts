@@ -21,8 +21,9 @@ import { keeperKey } from '@/lib/keeper-local'
 
 /** Canon's trades table (shimmer-folds-settlements.md › Trades), the rows whose goods are plain bag items, each with its PRICE in
  *  dewls (Alex 11-25: 15 to 100, cheapest 15). M112 s3: the Apothecary's Health Salve, graded (grade D, the plain one), sold
- *  at the camp only. Cook (Simple Spirit Meal), Well-minder (Dewdrop) and Brewer (Mana Tonic): canon products with no bag item
- *  in the build yet, so not stocked (no stand-ins). */
+ *  at the camp only. M112 s4 (Magii #20482 RULED-AFK, athernyx 0e6a593): the Cook's Simple Spirit Meal and the Well-minder's
+ *  Dewdrop now exist (cooking.ts); the Brewer's "Mana Tonic" IS the Mana Elixir (the retired class word), graded D like the
+ *  salve. Camp only, prices Jin's. */
 export const WARES = {
   carpenter: { trade: 'Carpenter', product: { id: 'goldwood_plank', n: 1 }, price: 15 },
   // M281 s2 (Magii RULED-AFK d87eb37): the Stonery's 100-dewl Ather Crystal is pulled; Ather Crystal now drops only from a large seep.
@@ -30,6 +31,9 @@ export const WARES = {
   saptapper: { trade: 'Sap-tapper', product: { id: 'amber_sap', n: 1 }, price: 40 },
   digger:    { trade: 'Digger', product: { id: 'raw_mana_shard', n: 1 }, price: 20 },
   apothecary: { trade: 'Apothecary', product: { id: potionId('health', 'D'), n: 1 }, price: 50 },
+  cook:       { trade: 'Cook', product: { id: 'simple_spirit_meal', n: 1 }, price: 30 },
+  wellminder: { trade: 'Well-minder', product: { id: 'dewdrop', n: 1 }, price: 15 },
+  brewer:     { trade: 'Brewer', product: { id: potionId('mana', 'D'), n: 1 }, price: 50 },
 } as const
 export type WareKey = keyof typeof WARES
 export type WareRow = (typeof WARES)[WareKey]
@@ -61,8 +65,9 @@ export function freeNames(season: number): string[] { return seasonRoster(season
 // ── M112 s3: THE CAMP'S THREE STALLS (gleaner.ts › campStalls says where; stock = Jin's, canon: shimmer-folds-settlements.md) ──
 // Each stall is a stall-only post like Gleaner's: a Settlement with no folk (settlement-folk.ts › folkOf), no map dot, no road.
 // The camp gathers every trade's goods (Gleaner's signed line: "All of us gather there"), and only the camp sells the salve.
-/** what each camp stall sells, two rows each (Jin's): the camp's own find first */
-export const CAMP_STOCK: readonly (readonly WareKey[])[] = [['apothecary', 'saptapper'], ['rinner', 'carpenter'], ['digger', 'apothecary']]
+/** what each camp stall sells (Jin's): the camp's own find first. M112 s4: s3's two rows kept as they were (Alex 11-30) and a
+ *  third row each: the Brewer's Mana Elixir, the Well-minder's Dewdrop, the Cook's Simple Spirit Meal. */
+export const CAMP_STOCK: readonly (readonly WareKey[])[] = [['apothecary', 'saptapper', 'brewer'], ['rinner', 'carpenter', 'wellminder'], ['digger', 'apothecary', 'cook']]
 const CAMP_ID = /^burr-camp-(\d)$/
 export const isCampPost = (id: string | undefined) => !!id && CAMP_ID.test(id)
 export const CAMP_POSTS: readonly Settlement[] = campStalls().map((c, k) => ({ id: `burr-camp-${k}`, name: CAMP_LABEL, x: c.x, z: c.z, biome: 'meadow' as const }))

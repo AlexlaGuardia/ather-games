@@ -80,7 +80,7 @@ import { ALC_POTIONS as BREW_POTIONS, ALC_POTION_ORDER as BREW_ORDER } from './a
 import { openNet } from '../shared/open-mp'
 import { boonAt, assignSet, standAt, setRoom, boonLine } from './alchemist-boon'
 import { loadRuns, saveRuns, returnRun } from './alchemy-runs'
-import { HEARTH_JOBS, FILET } from './cooking'   // M204: + the spiced meals; M206: the Filet tab
+import { FILET, hearthRows } from './cooking'   // M204: + the spiced meals; M206: the Filet tab
 import { FarmPanel, FarmInterior, FarmCrate, currentFarm, setFarm, currentWater, settleWater, farmNow } from './farm-room'
 import { plumbingOf, spillIfRemoved } from './water'
 import { grantStarter } from './farmroom'
@@ -1922,7 +1922,7 @@ function BenchPanel({ room, onClose }: { room: Room; onClose: () => void }) {
         ? cl(crafts(STONE_REFINE), 'Parts for a house plan, cut from every stone in the store. A Moglin also keeps stacks going by itself.', 'No blankstone or mana shards to cut. Prospect them in the Wilds.')
         : cl(crafts(REFINE), 'Each log works two ways. Focus one: the station works every log in its store, one at a time. A Moglin also keeps stacks going by itself.', 'No logs to work. Prune trees in the Wilds. Better woods come as your Forestry grows.')
       case 'furniture': return cl(BENCH_JOBS.filter(j => spirits3d || !FURNITURE[j.id]?.train), 'Finished pieces wait in the output. Hold one from the hotbar on your plot and E sets it.')
-      case 'hearth': return cl(HEARTH_JOBS, 'Food is for spirits: feed a dish to a garden spirit, in her panel. Grilled Rinn with Aqual Sauce fills her Water. Meat comes from the Smokehouse in the continent\'s towns.')   // M234 s2 (placeholder words, @lark)
+      case 'hearth': return cl(hearthRows(reach), 'Food is for spirits: feed a dish to a garden spirit, in her panel. Grilled Rinn with Aqual Sauce fills her Water. Meat comes from the Smokehouse in the continent\'s towns.')   // M234 s2 (placeholder words, @lark)
       case 'cauldron': return cl(BREW, 'Hold a potion and click to drink.')
       case 'blades': case 'spikes': return focusSkill ? <FocusList r={r} inv={inv} skill={focusSkill} /> : null
       case 'rinsticks': return <RinstickList r={r} inv={inv} />

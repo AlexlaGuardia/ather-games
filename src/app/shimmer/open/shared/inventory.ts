@@ -14,7 +14,7 @@ import { NYX_RINN } from '../continent/rinning-nyx'
 import { keeperKey } from '@/lib/keeper-local'
 import { FURNITURE, KEEPSTONES } from '../ather/furniture'
 import { SEED_IDS, SEED_NAME, SEED_BLURB, seedIcon } from '../ather/seed-items'
-import { MEATS, DISHES, FILLETS, SCALES, SCALES_DEF, STAPLES, GRILLED, MOONBERRY, SUNFRUIT, STONEMELON } from '../ather/cooking'
+import { MEATS, DISHES, FILLETS, SCALES, SCALES_DEF, STAPLES, GRILLED, MOONBERRY, SUNFRUIT, STONEMELON, DEWDROP, SPIRIT_MEAL } from '../ather/cooking'
 import { ELEMENTS, INFUSION, LEGACY_SPICE, mealId, MEAL_UI, SPICE_MIXES, SHARD_SALT } from '../ather/infusions'   // M204 + M207; M234 s2 spice mixes
 import { renameRetired } from '../ather/farming'   // M204 s3: retired crops
 import { POTIONS } from '../ather/alchemy'
@@ -184,6 +184,11 @@ for (const m of SPICE_MIXES) { OPEN_ITEMS[m.id] = { name: m.name, blurb: `Made a
 //    (condiment_icons.py, M304); the blurb is a neutral PLACEHOLDER, owed to @lark.
 OPEN_ITEMS[SHARD_SALT] = { name: 'Shard Salt', blurb: 'Ground from a Raw Mana Shard at the Crusher Table. Every recipe takes some.', icon: '/open/icons/shard-salt.svg', stack: 99, kind: 'material' }; ITEM_GROUP[SHARD_SALT] = 'cooking'
 OPEN_ITEMS[MOONBERRY] = { name: 'Moonberry', blurb: 'A cool blue berry. Grilled into a dish, it gives a spirit a little more bond.', icon: '/open/icons/moonberry.svg', stack: 99, kind: 'material' }; ITEM_GROUP[MOONBERRY] = 'cooking'
+// M112 s4 (Magii #20482 RULED-AFK): the Dewdrop (cuisine.md:41: gel sacs, deep blue to near black, sweet-tart; a dish ingredient,
+//    no element) and the Simple Spirit Meal (cooking.ts DISHES). Icons borrow the Moonberry's / the meals ware until drawn
+//    (sprites); blurbs = neutral PLACEHOLDERS, owed to @lark.
+OPEN_ITEMS[DEWDROP] = { name: 'Dewdrop', blurb: 'A cluster of deep blue berries. Grill it into a dish for a little more bond.', icon: '/open/icons/moonberry.svg', stack: 99, kind: 'material' }; ITEM_GROUP[DEWDROP] = 'cooking'
+OPEN_ITEMS[SPIRIT_MEAL].icon = '/open/icons/ware-meals.svg'
 // M261 (cuisine.md › THE WILDS FRUIT ROSTER): the other two Wilds fruits (canon names + looks: Sunfruit "a warm golden fruit that
 //    glows faintly", Stonemelon "a dense melon with a tough rind"). Code-drawn placeholder icons; blurbs = placeholders for @lark.
 OPEN_ITEMS[SUNFRUIT] = { name: 'Sunfruit', blurb: 'A warm golden fruit that glows faintly. Feed it to a spirit, or grill it into a dish.', icon: '/open/icons/sunfruit.svg', stack: 99, kind: 'material' }; ITEM_GROUP[SUNFRUIT] = 'cooking'

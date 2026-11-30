@@ -2,7 +2,10 @@
 // The cooking room's hearth + the Smokehouse (ather/cooking.ts, business/smokehouse.ts). Canon pins: the hearth ROASTS,
 // Shimmerscale is the one rinn that roasts (Glowfin / Moonkoi are spirit food, never a roast row), the Smokehouse sells
 // only the three farmed kinds, by the bundle, and nothing roasts a follower species.
-import { DISHES, MEATS, ROAST, SMOKEHOUSE_STOCK, isDish } from './cooking'
+import { DISHES, MEATS, ROAST, SMOKEHOUSE_STOCK, isDish, HEARTH_JOBS, GRILLED, SPIRIT_MEAL, SPIRIT_MEAL_JOBS, WHEAT_GRADES, hearthRows, DEWDROP, FRUITS, isFruit } from './cooking'
+import { GRADES } from './farming'
+import { dishOf } from './spirit-dishes'
+import { readFileSync } from 'node:fs'
 import { advance, type Station } from './station-queue'   // M312
 import { ROOMS, roomAccepts, freshWorks, craftAt, type Works, type Room } from './rooms'
 import { buyBundle } from '../business/smokehouse'
@@ -24,7 +27,8 @@ ok(FRONT_SHOPS.smokehouse?.name === 'The Smokehouse', 'doors: no Smokehouse stor
 // keeper, it gives a spirit BOND (spirit-dishes.test.ts holds the feeding); the ladder is kept on bond.
 // M312 (meaning changed): every recipe takes a Shard Salt too, so a roast is 1 food + 1 salt → 1 dish
 ok(ROAST.every(j => j.in.length === 2 && j.in[0].n === 1 && j.in[1].id === 'shard_salt' && j.in[1].n === 1 && j.out.n === 1 && isDish(j.out.id)), 'roast: a job is not 1 food + 1 Shard Salt → 1 dish')
-ok(Object.keys(DISHES).every(id => ROAST.some(j => j.out.id === id)), 'roast: a dish nothing makes')
+// M112 s4 (meaning widened): the Simple Spirit Meal is a DISH made by a Cook job, not a roast, so "made by a job" = any hearth job
+ok(Object.keys(DISHES).every(id => HEARTH_JOBS.some(j => j.out.id === id)), 'hearth: a dish nothing makes')
 ok(Object.keys(DISHES).every(id => DISHES[id].bond > 0 && DISHES[id].bond < 10 && !('heal' in DISHES[id])), 'bond: a roast gives no bond, too much, or still heals')
 const bondOfRoast = (id: string) => DISHES[id].bond
 ok(bondOfRoast("roast_tuskroot") > bondOfRoast("roast_drifthorn") && bondOfRoast("roast_drifthorn") > bondOfRoast("roast_rinn") && bondOfRoast("roast_rinn") > bondOfRoast("roast_eggs"), 'bond: the ladder is out of order')
@@ -61,5 +65,39 @@ const packed = { v: 1 as const, slots: Array(SLOTS).fill(null).map(() => ({ id: 
 const full = buyBundle(rich, packed, 'tuskroot_cut')
 ok(!full.ok && /room/.test(full.why), 'buy: took Marks for a bundle the bag could not hold')
 ok(SMOKEHOUSE_STOCK.every(x => x.price >= 100 && x.price <= 2_000), 'stock: a price is off the scale (a run should buy a few bundles)')
+// ── ★ M112 s4 (Magii #20482 RULED-AFK, athernyx 0e6a593): the SIMPLE SPIRIT MEAL + the DEWDROP ──
+{
+  const gaps = readFileSync('/root/athernyx/CANON/CANON_GAPS.md', 'utf8'), skill = readFileSync('/root/athernyx/CANON/game/shimmer-skilling.md', 'utf8')
+  ok(/Simple Spirit Meal: settled, build it\.\*\* Spirit food.*no element and no Steep.*Shard Salt/.test(gaps), 'canon: the Spirit Meal ruling (no element, no Steep, salt)')
+  ok(/\*\*Dewdrop: settled, build it\.\*\*.*\*\*dish ingredient\*\*.*no element/.test(gaps), 'canon: the Dewdrop ruling (dish ingredient, no element)')
+  ok(/\| \*\*Simple Spirit Meal\*\* \| Ather Wheat ×2 \+ Shimmerscale ×1 \|/.test(skill), 'canon: the Spirit Meal recipe is Ather Wheat x2 + Shimmerscale')
+  ok(WHEAT_GRADES.join() === GRADES.join(), 'meal: the wheat grades are farming.ts GRADES')
+  ok(OPEN_ITEMS[SPIRIT_MEAL]?.name === 'Simple Spirit Meal' && ITEM_GROUP[SPIRIT_MEAL] === 'cooking' && isDish(SPIRIT_MEAL), 'meal: a cooking bag item named by canon, a dish')
+  const d = dishOf(SPIRIT_MEAL)
+  ok(!!d && d.steep.length === 0 && d.bond === DISHES[SPIRIT_MEAL].bond && !d.raw && d.bond > 1, 'meal: a spirit eats it for bond, no element (no Steep), more than raw fruit')
+  ok(SPIRIT_MEAL_JOBS.length === GRADES.length && SPIRIT_MEAL_JOBS.every((j, k) => HEARTH_JOBS.includes(j) && j.out.id === SPIRIT_MEAL && j.out.n === 1 && j.in.length === 3
+    && j.in[0].id === `crop:ather_wheat:${GRADES[k]}` && j.in[0].n === 2 && j.in[1].id === 'shimmerscale' && j.in[1].n === 1 && j.in[2].id === 'shard_salt' && j.in[2].n === 1), 'meal: one Cook row per wheat grade, 2 wheat + 1 Shimmerscale + 1 Shard Salt (last)')
+  ok(new Set(HEARTH_JOBS.map(j => j.id)).size === HEARTH_JOBS.length, 'hearth: job ids unique')
+  // the cooking room takes the wheat into its store, and the hearth cooks it (store first, then the bag)
+  ok(GRADES.every(g => roomAccepts('cooking', `crop:ather_wheat:${g}`)), 'meal: the cooking room store takes Ather Wheat of every grade')
+  const w0 = freshWorks(), room: Room = { id: 'ck', kind: 'cooking' } as Room, w = { ...w0, rooms: [...w0.rooms, room] } as Works
+  let bag = give(give(give(newInv(12), 'crop:ather_wheat:B', 2).inv, 'shimmerscale', 1).inv, 'shard_salt', 1).inv
+  const jB = SPIRIT_MEAL_JOBS.find(j => j.in[0].id === 'crop:ather_wheat:B')!
+  const cooked = craftAt(w, 'ck', bag, jB)
+  ok(!!cooked && countOf(cooked.inv, SPIRIT_MEAL) === 1 && countOf(cooked.inv, 'crop:ather_wheat:B') === 0 && countOf(cooked.inv, 'shard_salt') === 0, 'meal: B wheat x2 + Shimmerscale + salt cooks one Simple Spirit Meal')
+  bag = give(give(newInv(12), 'crop:ather_wheat:B', 2).inv, 'shimmerscale', 1).inv
+  ok(craftAt(w, 'ck', bag, jB) === null, 'meal: no Shard Salt, no meal')
+  // the hearth tab shows only the on-hand grades, or the D row once
+  const have = (m: Record<string, number>) => (id: string) => m[id] ?? 0
+  const mealRows = (m: Record<string, number>) => hearthRows(have(m)).filter(j => j.out.id === SPIRIT_MEAL).map(j => j.in[0].id)
+  ok(mealRows({}).join() === 'crop:ather_wheat:D', 'tab: no wheat = the D row, once')
+  ok(mealRows({ 'crop:ather_wheat:A': 3, 'crop:ather_wheat:C': 1 }).join() === 'crop:ather_wheat:C,crop:ather_wheat:A', 'tab: the grades on hand, in grade order')
+  ok(hearthRows(have({})).length === HEARTH_JOBS.length - GRADES.length + 1, 'tab: every other hearth job still shows')
+  // the Dewdrop: a raw berry bag item, a dish ingredient, never fed raw, no element
+  ok(DEWDROP === 'dewdrop' && OPEN_ITEMS[DEWDROP]?.name === 'Dewdrop' && ITEM_GROUP[DEWDROP] === 'cooking', 'dewdrop: a cooking bag item named by canon')
+  ok(!FRUITS.includes(DEWDROP) && !isFruit(DEWDROP) && dishOf(DEWDROP) === null, 'dewdrop: not a Wilds fruit, never fed raw')
+  const dg = Object.entries(GRILLED).filter(([, g]) => g.in.some(c => c.id === DEWDROP))
+  ok(dg.length >= 1 && dg.every(([id, g]) => g.in.at(-1)?.id === 'shard_salt' && g.bond > GRILLED.grilled_rinn.bond && g.steep.join() === GRILLED.grilled_rinn.steep.join() && HEARTH_JOBS.some(j => j.out.id === id)), 'dewdrop: grilled into Grilled Rinn for a little more bond, no element of its own, salted')
+}
 if (fails.length) { console.error(`cooking: ${pass} pass, ${fails.length} FAIL`); for (const f of fails) console.error('  ✗ ' + f); process.exit(1) }
 console.log(`cooking: ${pass}/0`)
