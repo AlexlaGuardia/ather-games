@@ -55,23 +55,37 @@ try {
   if (!gaugeOnly) {
     console.log('PART A: the four gems, modelled; worked = stubs; regrow (anonymous, read only)')
     const p = await page(br, 1280, 720)   // desktop only (Alex 11-30, M305): 1280 is the matrix
-    // seed the context's own mined store ONCE (evaluateOnNewDocument runs on every document; the stamp keeps the first seed)
-    const seedAt = Date.now()
-    await p.evaluateOnNewDocument((ids: string[], regrow: string, at: number, long: number, rs: number) => {
-      if (localStorage.getItem('m272:gems:seeded')) return
-      const m: Record<string, number> = {}; for (const id of ids) m[id] = at + long; m[regrow] = at + rs * 1000
-      localStorage.setItem('open.mined.v1', JSON.stringify(m)); localStorage.setItem('m272:gems:seeded', '1')
-    }, SPOTS.flatMap(s => s.worked), REGROW_ID, seedAt, LONG, REGROW_S)
     await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
     ok(await until(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds'), 240000), 'in the Wilds')
     await sleep(6000); await dismissStartCard(p, 30000).catch(() => false)
     ok(await p.evaluate(() => !!(window as any).__nodeGems), 'the gem probe is live (node-gems build on prod)')
+    // DISCOVER: the live layer can place a kind's nodes elsewhere than the committed parse: at each spot take what is drawn; a kind
+    // whose listed ids are not drawn works its first drawn one instead; the regrow node = a spare full Aqual
+    let regrowId = REGROW_ID, regrowSpot = SPOTS[3]
+    for (const S of SPOTS) {
+      await goTo(p, ...S.at)
+      await until(async () => ((await drawn(p)) ?? []).some(t => t.kind === S.kind), 90000)
+      const ids = ((await drawn(p)) ?? []).filter(t => t.kind === S.kind).map(t => t.id)
+      if (ids.length && !ids.some(id => S.worked.includes(id))) S.worked = [ids[0]]
+      const spare = ids.filter(id => !S.worked.includes(id))
+      if (S.kind === 'water' && spare.length) { regrowId = spare[0]; regrowSpot = S }
+      console.log(`  discover ${S.name}: ${ids.length} drawn; working ${S.worked.join(',')}`)
+    }
+    // SEED the context's own mined store (what a mine writes), then reload so prospecting reads it
+    const seedAt = Date.now()
+    await p.evaluate((ids: string[], regrow: string, at: number, long: number, rs: number) => {
+      const m: Record<string, number> = {}; for (const id of ids) m[id] = at + long; m[regrow] = at + rs * 1000
+      localStorage.setItem('open.mined.v1', JSON.stringify(m))
+    }, SPOTS.flatMap(s => s.worked), regrowId, seedAt, LONG, REGROW_S)
+    await p.reload({ waitUntil: 'load', timeout: 240000 })
+    ok(await until(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds'), 240000), 'reloaded into the Wilds with the seeded store')
+    await sleep(6000); await dismissStartCard(p, 30000).catch(() => false)
     for (const S of SPOTS) {
       await goTo(p, ...S.at)
       // a far hop streams new tiles in: wait (up to 90 s) until this kind is drawn before reading
       await until(async () => ((await drawn(p)) ?? []).some(t => t.kind === S.kind), 90000)
       const d = (await drawn(p)) ?? [], mine = d.filter(t => t.kind === S.kind), w = mine.filter(t => S.worked.includes(t.id))
-      const full = mine.filter(t => !S.worked.includes(t.id) && t.id !== REGROW_ID)
+      const full = mine.filter(t => !S.worked.includes(t.id) && t.id !== regrowId)
       console.log(`  ${S.name} at (${S.at}): ${mine.length} drawn as the model (${full.filter(t => t.dep === 0).length} full), worked ${w.map(t => `${t.id}=${t.dep.toFixed(2)}`).join(' ') || 'none drawn'}`)
       ok(mine.length >= 1, `${S.name}: found near and drawn as the model (${mine.length})`)
       ok(w.length >= 1 && w.every(t => t.dep > 0.99), `${S.name}: the worked node reads DEPLETED (stubs, dep 1): ${w.map(t => t.dep.toFixed(2)).join(',')}`)
@@ -79,13 +93,15 @@ try {
       ok(d.every(t => t.dep >= 0 && t.dep <= 1), `${S.name}: every drawn gem carries a depleted amount 0..1`)
       if (shot) await p.screenshot({ path: shot.replace(/(\.\w+)$/, `-${S.kind}$1`) as `${string}.jpg`, type: 'jpeg', quality: 80 })
     }
-    // the timed Dinloid: cut while its timer runs, regrown (dep 0) once it ends
-    const before = (await drawn(p))?.find(t => t.id === REGROW_ID)
+    // the timed node: cut while its timer runs, regrown (dep 0) once it ends
+    await goTo(p, ...regrowSpot.at)
+    await until(async () => ((await drawn(p)) ?? []).some(t => t.id === regrowId), 60000)
+    const before = (await drawn(p))?.find(t => t.id === regrowId)
     const leftS = (seedAt + REGROW_S * 1000 - Date.now()) / 1000
-    console.log(`  timed Dinloid ${REGROW_ID}: dep ${before?.dep ?? 'not drawn'} with ${leftS.toFixed(0)} s left`)
-    ok(!!before && (leftS < 30 || before.dep > 0.99), `regrow: the timed Dinloid is drawn and still cut (${before?.dep}, ${leftS.toFixed(0)} s left)`)
+    console.log(`  timed ${regrowSpot.name} ${regrowId}: dep ${before?.dep ?? 'not drawn'} with ${leftS.toFixed(0)} s left`)
+    ok(!!before && (leftS < 30 || before.dep > 0.99), `regrow: the timed node is drawn and still cut (${before?.dep}, ${leftS.toFixed(0)} s left)`)
     if (leftS > 0) await sleep(leftS * 1000 + 4000)
-    const after = (await drawn(p))?.find(t => t.id === REGROW_ID)
+    const after = (await drawn(p))?.find(t => t.id === regrowId)
     ok(!!after && after.dep === 0, `regrow: once its timer ends it stands full again (dep ${after?.dep})`)
     if (shot) await p.screenshot({ path: shot.replace(/(\.\w+)$/, `-regrown$1`) as `${string}.jpg`, type: 'jpeg', quality: 80 })
     await p.browserContext().close()
