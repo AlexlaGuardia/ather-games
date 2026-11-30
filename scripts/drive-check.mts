@@ -151,6 +151,32 @@ try {
     else console.log('  camera trail: no camAt() on this build (pre-fix): not measured')
   }
 
+  // ── M320 the camera's distance with speed: ?drive=nfs pulls IN at speed (90 % vmax nearer than 30 %); classic pulls back.
+  //    With the flag it also shoots 30 / 60 / 100 mph and a 60 mph turn for Alex's feel call (--out dir). ──
+  {
+    const top = await kp.evaluate(() => (window as any).__drive.tune().top as number)
+    const chase = await kp.evaluate(() => { const d = (window as any).__drive.dials?.(); return (d?.chase ?? 'classic') as string })
+    const hold = async (v: number, steer = 0, secs = 2.5) => {
+      await tp(flat.x + 20, flat.z, 0, v)
+      const s = await run(secs, `({ throttle: s.fwd < ${v} ? 1 : 0, steer: ${steer}, handbrake: false })`)
+      const l = s[s.length - 1]
+      return l.ca ? { d: Math.hypot(l.ca.x - l.sx, l.ca.z - l.sz), h: l.ca.y - l.y, v: l.fwd } : null
+    }
+    const lo = await hold(0.3 * top), hi = await hold(0.9 * top)
+    if (lo && hi) {
+      nums.camD30 = +lo.d.toFixed(2); nums.camD90 = +hi.d.toFixed(2); nums.camH30 = +lo.h.toFixed(2); nums.camH90 = +hi.h.toFixed(2)
+      console.log(`  camera (${chase}, top ${top.toFixed(1)} m/s): ${lo.d.toFixed(2)} m behind / ${lo.h.toFixed(2)} m up at 30 % (${lo.v.toFixed(1)} m/s) -> ${hi.d.toFixed(2)} m / ${hi.h.toFixed(2)} m at 90 % (${hi.v.toFixed(1)} m/s)`)
+      if (chase === 'nfs') ok(hi.d < lo.d, `nfs: the camera pulls IN with speed (${hi.d.toFixed(2)} m at 90 % < ${lo.d.toFixed(2)} m at 30 %)`)
+      else ok(hi.d >= lo.d - 0.05, `classic (default) camera unchanged: no pull-in with speed (${hi.d.toFixed(2)} m at 90 % vs ${lo.d.toFixed(2)} m at 30 %)`)
+    } else ok(false, 'camera distance: no camAt() on this build')
+    if (chase === 'nfs') for (const [mph, steer] of [[30, 0], [60, 0], [100, 0], [60, 0.5]] as const) {
+      await hold(mph / 2.23694, steer, steer ? 1.2 : 2.5)
+      const blur = await kp.evaluate(() => document.querySelector('[data-speed-blur]')?.getAttribute('data-speed-blur') ?? '0')
+      await kp.screenshot({ path: `${out}/nfs-${mph}mph${steer ? '-turn' : ''}.png` })
+      console.log(`  shot nfs-${mph}mph${steer ? '-turn' : ''}.png (radial blur ${blur} px)`)
+    }
+  }
+
   }
   // ── a parapet: the 127 m bridge, a 25 deg glance at 20 m/s ──
   {

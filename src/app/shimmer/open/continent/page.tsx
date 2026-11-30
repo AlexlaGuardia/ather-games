@@ -46,7 +46,7 @@ import { ShipyardPlots, parkedCourserSpot, type DeedYardState, type CarLink } fr
 import { inShipyardPlot } from '../business/shipyards'
 import { useIsOwner } from '@/app/_components/useIsOwner'
 import { extraGround, extraCarGround, carPush, aabbToOBox, allCarBoxes } from '../foot-extras'
-import { DRIVE_DIALS, driveDialsFrom, wallSlide, railScrubFor, lerpPose, camClipT } from '../drive-feel'
+import { DRIVE_DIALS, driveDialsFrom, wallSlide, railScrubFor, lerpPose, camClipT, nfsChaseShape, nfsLeanTarget, chaseAngle, speedFx } from '../drive-feel'
 import { useTycoon } from '../business/use-tycoon'
 import { ShopPanel } from '../business/shop-panel'
 import { DestinationMapPanel } from './destination-map-panel'
@@ -95,7 +95,7 @@ import { GROUND, useGroundMaterial, cycleLook, LookChip } from '../ather/ground-
 import { GunRange, useGunHud, rangeHolds, rangeFov, rangeLookScale, AIM_CODE } from '../gun-range'
 import { footWorld, tickFoot, exitSpot, canEnter, stepOut, EXIT_MAX_SPEED } from '../on-foot'
 import { eyeY, WALK_SPEED, SPEED_CAP, type LocoState } from '../shared/locomotion'
-import { DarterModel, DriftFx, RoadPosts, SpeedStreaks, chaseShape, speedRumble } from '../darter-view'
+import { DarterModel, DriftFx, RoadPosts, SpeedStreaks, SpeedBlur, chaseShape, speedRumble } from '../darter-view'
 import { applyPublishedNyxLayer } from './nyx-layer'   // M83 s3: the World Builder's published continent edits
 import { NyxZones } from './nyx-zones'   // M84 s3b + M114 s3: published zone builds + tags on the continent
 import { ConcertVenue } from './concert-view'   // M317 s1: the Nyx concert venue (Fernhollow), built silent
@@ -820,6 +820,7 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
   const prevPose = useRef<{ car: Courser | null; x: number; y: number; z: number; yaw: number }>({ car: null, x: 0, y: 0, z: 0, yaw: 0 })
   const shown = useRef({ x: 0, y: 0, z: 0, yaw: 0 })
   const camOff = useRef<{ car: Courser | null; v: THREE.Vector3 }>({ car: null, v: new THREE.Vector3() })
+  const nfsCam = useRef<{ car: Courser | null; head: number; roll: number }>({ car: null, head: 0, roll: 0 })   // M320 ?drive=nfs
   const camMode = useRef<'chase' | 'hood'>('chase')
   const camPos = useMemo(() => new THREE.Vector3(spawn.x, R.heightAt(spawn.x, spawn.z) + 4, spawn.z + 8), [R, spawn])
   const signs = useMemo(() => roadside(R), [R])
@@ -1072,8 +1073,19 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
     } else if (camMode.current === 'chase') {
       const sp = Math.hypot(c.vx, c.vz)
       const tx = sp > 3 ? c.vx / sp : fx, tz = sp > 3 ? c.vz / sp : fz
-      const bx = fx * 0.65 + tx * 0.35, bz = fz * 0.65 + tz * 0.35, bl = Math.hypot(bx, bz) || 1
-      const shape = chaseShape(Math.abs(fwd) / tuneRef.current.top)
+      let bx = fx * 0.65 + tx * 0.35, bz = fz * 0.65 + tz * 0.35, bl = Math.hypot(bx, bz) || 1
+      const nfs = dials.chase === 'nfs', sfrac = Math.abs(fwd) / tuneRef.current.top
+      const shape = nfs ? nfsChaseShape(sfrac, dials) : chaseShape(sfrac)
+      if (nfs) {
+        // ★ M320 NFS: the camera's heading LAGS the car's (a turn swings the car round in the frame, a drift shows its
+        // flank), it rolls into the turn, and the pose pulls in + drops with speed (nfsChaseShape)
+        const nc = nfsCam.current, dr = fwd < 0 ? 0 : dials.nfsDrift, dB = fx * (1 - dr) + tx * dr, dBz = fz * (1 - dr) + tz * dr
+        const wantH = Math.atan2(dB, dBz)
+        if (nc.car !== c) { nc.car = c; nc.head = wantH; nc.roll = 0 }
+        nc.head = chaseAngle(nc.head, wantH, frameDt, dials.nfsYawFollow)
+        nc.roll += (nfsLeanTarget(c.yawRate, sfrac, dials) - nc.roll) * (1 - Math.exp(-frameDt * 4))
+        bx = Math.sin(nc.head); bz = Math.cos(nc.head); bl = 1
+      }
       const back = shape.back
       const want = new THREE.Vector3(sh.x - (bx / bl) * back, sh.y + shape.height, sh.z - (bz / bl) * back)
       // ★ TIGHT SPACES LOCK THE CAMERA (Alex 11-14: "the camera glitched into the wall"). In a bore, or its mouth
@@ -1110,6 +1122,7 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
       }
       look.set(sh.x + fx * dials.camLook, sh.y + 1.0, sh.z + fz * dials.camLook)
       cam.lookAt(look)
+      if (nfs && !bored) cam.rotateZ(nfsCam.current.roll)
     } else {
       cam.position.set(sh.x + fx * 0.4, sh.y + 1.25, sh.z + fz * 0.4)
       look.set(sh.x + fx * 20, sh.y + 1.0, sh.z + fz * 20)
@@ -1132,7 +1145,7 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
     const footSpeed = onFoot && loco.current ? Math.hypot(loco.current.hvx, loco.current.hvz) : 0
     const stv = getSettings()   // Options › Video: the walk FOV and the speed kick
     const fov = onFoot ? stv.fov + (stv.speedFov ? FOOT_FOV_KICK : 0) * Math.min(1, Math.max(0, (footSpeed - WALK_SPEED) / (SPEED_CAP - WALK_SPEED)))
-      : chaseShape(Math.abs(fwd) / tuneRef.current.top).fov
+      : dials.chase === 'nfs' ? nfsChaseShape(Math.abs(fwd) / tuneRef.current.top, dials).fov : chaseShape(Math.abs(fwd) / tuneRef.current.top).fov
     // aiming down sights (gun-range.tsx) owns the zoom while it is in: its own ease, applied directly (the 5/s lag
     // below would turn a 0.15 s ADS into half a second of mush)
     const ads = onFoot ? rangeFov(stv.fov) : null
@@ -1211,6 +1224,7 @@ function ContinentRideGame() {
   // M63 s2: the roads the quest trail walks along (built once per region; ferry crossings dropped)
   const questRoads = useMemo(() => (R ? roadGraph(R.meta.network) : null), [R])
   const [err, setErr] = useState<string | null>(null)
+  const rideDials = useMemo(() => (typeof window === 'undefined' ? DRIVE_DIALS : driveDialsFrom(window.location.search)), [])   // M320: streaks + blur follow ?drive=nfs
   const [hud, setHud] = useState<RideHud>({ x: 0, z: 0, yaw: 0, mph: 0, frac: 0, drift: false, air: 0, gearR: false, place: null, road: null, sign: null })
   const { build, setBuild } = useCourserBuild()
   const [ledger, setLedger] = useLedger()
@@ -1718,7 +1732,8 @@ function ContinentRideGame() {
       )}
       <LookChip />
       {rin.bar}
-      <SpeedStreaks frac={hud.frac} />
+      <SpeedBlur px={speedFx(hud.frac, rideDials).blur} />
+      <SpeedStreaks frac={hud.frac} level={speedFx(hud.frac, rideDials).streak} />
       {isTouch && started && !showMap && !garage && !board && !ferrying && (
         <TouchControls showFire={!!hud.foot && (gunHud.holding || rin.baitHeld)} actions={touchActions}
           holds={hud.foot ? (gunHud.holding ? [{ code: AIM_CODE, label: 'aim' }, { code: 'ShiftLeft', label: 'slide' }, { code: 'Space', label: 'jump' }, { code: 'KeyF', label: 'shield' }] : SKIN_HOLDS) : [{ code: 'Space', label: 'drift' }]}

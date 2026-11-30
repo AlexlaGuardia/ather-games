@@ -1,7 +1,7 @@
 // drive-feel.ts in numbers (play-nyx-drive, 11-30). Run: npx tsx src/app/shimmer/open/drive-feel.test.ts
 import { createCourser, tickCourser, DARTER } from './courser'
 import { carPush, aabbToOBox } from './foot-extras'
-import { DRIVE_DIALS, DRIVE_DIALS_OLD, driveDialsFrom, wallSlide, railScrubFor, lerpPose, camClipT } from './drive-feel'
+import { DRIVE_DIALS, DRIVE_DIALS_OLD, DRIVE_DIALS_NFS, driveDialsFrom, wallSlide, railScrubFor, lerpPose, camClipT, nfsChaseShape, nfsLeanTarget, chaseAngle, speedFx } from './drive-feel'
 
 let pass = 0
 const fails: string[] = []
@@ -64,6 +64,31 @@ ok(railScrubFor(DRIVE_DIALS_OLD)(0.01) === 0.97 && railScrubFor(DRIVE_DIALS)(0.0
   ok(camClipT(0, 1, 0, 0, 2.4, 8, [aabbToOBox({ x0: -5, x1: 5, y0: -1, y1: 0, z0: -5, z1: 10 })]) === 1, 'a floor slab under the car and camera does not clip')
   ok(camClipT(0, 1, 0, 0, 2.4, 8, [aabbToOBox({ x0: 20, x1: 25, y0: 0, y1: 4, z0: 3, z1: 4 })]) === 1, 'a wall off to the side does not clip')
   ok(camClipT(0, 1, 0, 0, 2.4, 8, [aabbToOBox({ x0: -2, x1: 2, y0: 0, y1: 4, z0: -2, z1: 2 })]) === 1, 'a box the car is inside (a bay) is not a blocker')
+}
+
+// M320 ?drive=nfs: the camera pulls IN and DROPS with speed; the default and ?drive=old stay classic
+{
+  ok(driveDialsFrom('?drive=nfs').chase === 'nfs', '?drive=nfs picks the nfs camera')
+  ok(driveDialsFrom('').chase === 'classic' && driveDialsFrom('?drive=old').chase === 'classic', 'the default and ?drive=old keep the classic camera')
+  ok(driveDialsFrom('?drive=nfs').wallAlign === DRIVE_DIALS.wallAlign, '?drive=nfs keeps today\'s handling dials')
+  ok(driveDialsFrom('?drivedial=chase:nfs,nfsBack1:4').nfsBack1 === 4 && driveDialsFrom('?drivedial=chase:nfs').chase === 'nfs', 'drivedial sets chase + nfs dials')
+  const a = nfsChaseShape(0.3), b = nfsChaseShape(0.9), z = nfsChaseShape(0), t = nfsChaseShape(1)
+  ok(b.back < a.back - 1, `nfs pulls in with speed: ${a.back.toFixed(2)} m at 30 % -> ${b.back.toFixed(2)} m at 90 %`)
+  ok(b.height < a.height - 0.5, `nfs drops with speed: ${a.height.toFixed(2)} -> ${b.height.toFixed(2)} m`)
+  ok(b.fov > a.fov + 15 && t.fov === DRIVE_DIALS_NFS.nfsFov1 && z.fov === DRIVE_DIALS_NFS.nfsFov0, `nfs FOV opens: ${z.fov} / ${a.fov.toFixed(1)} / ${b.fov.toFixed(1)} / ${t.fov}`)
+  ok(a.fov - z.fov < (t.fov - z.fov) * 0.25, 'nfs FOV opens LATE (under a quarter by 30 %)')
+  ok(nfsLeanTarget(1, 0.8) > 0 && nfsLeanTarget(-1, 0.8) < 0 && nfsLeanTarget(0, 1) === 0, 'the camera leans with the turn')
+  ok(Math.abs(nfsLeanTarget(9, 1)) <= DRIVE_DIALS_NFS.nfsLeanMax, 'the lean is capped')
+  ok(nfsLeanTarget(1, 0) === 0, 'no lean at a standstill')
+  const h1 = chaseAngle(3.0, -3.0, 1 / 60, 3.5)
+  ok(h1 > 3.0, `chaseAngle goes the short way round the wrap (${h1.toFixed(3)})`)
+  let h = 0; for (let i = 0; i < 60; i++) h = chaseAngle(h, 1, 1 / 60, 3.5)
+  let h2 = 0; for (let i = 0; i < 20; i++) h2 = chaseAngle(h2, 1, 1 / 20, 3.5)
+  ok(Math.abs(h - h2) < 1e-9 && h > 0.9 && h < 1, `chaseAngle is frame-rate independent (${h.toFixed(4)} at 60 = ${h2.toFixed(4)} at 20) and lags`)
+  const cl = speedFx(0.5), nf = speedFx(0.5, DRIVE_DIALS_NFS), nfTop = speedFx(1, DRIVE_DIALS_NFS)
+  ok(cl.streak === 0 && cl.blur === 0 && speedFx(1).blur === 0, 'classic: no streaks at half speed, never a blur')
+  ok(nf.streak > 0 && nfTop.streak === DRIVE_DIALS_NFS.nfsStreakMax && nfTop.blur === DRIVE_DIALS_NFS.nfsBlurPx, `nfs: streaks from ${DRIVE_DIALS_NFS.nfsStreak0}, blur ${nfTop.blur} px at top`)
+  ok(speedFx(0.3, DRIVE_DIALS_NFS).streak === 0 && speedFx(0.45, DRIVE_DIALS_NFS).blur === 0, 'nfs: nothing at cruising speed')
 }
 
 console.log(`drive-feel: ${pass} pass, ${fails.length} fail`)

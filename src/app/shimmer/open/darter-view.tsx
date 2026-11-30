@@ -156,8 +156,9 @@ export function speedRumble(frac: number, time: number): [number, number] {
 }
 
 /** Streaks at the screen's edge near top speed: DOM over the canvas, clear in the middle where you look. */
-export function SpeedStreaks({ frac }: { frac: number }) {
-  const o = Math.max(0, Math.min(1, (frac - 0.66) / 0.3)) * 0.32   // felt more than seen (0.5 crowded the sky)
+export function SpeedStreaks({ frac, level }: { frac: number; level?: number }) {
+  // `level` (drive-feel speedFx, M320 ?drive=nfs) overrides the classic curve
+  const o = level ?? Math.max(0, Math.min(1, (frac - 0.66) / 0.3)) * 0.32   // felt more than seen (0.5 crowded the sky)
   if (o <= 0.01) return null
   return (
     <div aria-hidden style={{
@@ -170,6 +171,14 @@ export function SpeedStreaks({ frac }: { frac: number }) {
       <style>{'@keyframes atherStreak { 0% { transform: rotate(0deg) scale(1) } 50% { transform: rotate(1.3deg) scale(1.02) } 100% { transform: rotate(-0.8deg) scale(1.01) } }'}</style>
     </div>
   )
+}
+
+/** A light radial blur at speed (M320 ?drive=nfs): the canvas behind a ring is blurred, the middle where you look stays
+ *  sharp. `px` = drive-feel speedFx().blur; 0 draws nothing (no backdrop pass at all at low speed). */
+export function SpeedBlur({ px }: { px: number }) {
+  if (px < 0.15) return null
+  const m = 'radial-gradient(ellipse 60% 56% at 50% 46%, transparent 48%, black 92%)'
+  return <div aria-hidden data-speed-blur={px.toFixed(2)} style={{ position: 'absolute', inset: 0, pointerEvents: 'none', backdropFilter: `blur(${px.toFixed(2)}px)`, WebkitBackdropFilter: `blur(${px.toFixed(2)}px)`, WebkitMaskImage: m, maskImage: m }} />
 }
 
 /** Roadside posts: what whips past is the strongest speed cue there is, and open grass gives the eye nothing.

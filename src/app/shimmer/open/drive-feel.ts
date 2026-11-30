@@ -27,25 +27,54 @@ export interface DriveDials {
   camClip: number
   /** 1 = draw the car between its last two physics steps (smooth at any frame rate) */
   interp: number
+  /** the chase camera's speed shape. 'classic' (darter-view chaseShape: pulls BACK as you speed up) or 'nfs' (M320,
+   *  ?drive=nfs: pulls IN and DROPS, wider FOV curve, leans and lags into turns, stronger streaks, a light radial blur) */
+  chase: 'classic' | 'nfs'
+  /** nfs: m behind the car at rest / at top speed (in at speed: the car fills more of the frame) */
+  nfsBack0: number; nfsBack1: number
+  /** nfs: m above the car at rest / at top speed (drops toward the road) */
+  nfsH0: number; nfsH1: number
+  /** nfs: FOV (deg) at rest / at top, and the curve's power (> 1 = most of the widening comes late) */
+  nfsFov0: number; nfsFov1: number; nfsFovPow: number
+  /** nfs: rad of camera roll per (rad/s of yaw x speed fraction), capped at nfsLeanMax; negative flips the lean */
+  nfsLean: number; nfsLeanMax: number
+  /** nfs: 1/s, how fast the camera's heading catches the car's (lower = the car swings further round in the frame) */
+  nfsYawFollow: number
+  /** nfs: 0..1, how much of the camera's heading comes from where the car is GOING rather than where it points (a drift
+   *  shows the car's flank) */
+  nfsDrift: number
+  /** nfs: speed fraction the streaks start at, and their opacity at top */
+  nfsStreak0: number; nfsStreakMax: number
+  /** nfs: speed fraction the radial blur starts at, and its px at top (0 = off) */
+  nfsBlur0: number; nfsBlurPx: number
+}
+
+const NFS_OFF = {
+  chase: 'classic' as const, nfsBack0: 7.4, nfsBack1: 5.2, nfsH0: 2.5, nfsH1: 1.45, nfsFov0: 62, nfsFov1: 94, nfsFovPow: 1.5,
+  nfsLean: 0.12, nfsLeanMax: 0.07, nfsYawFollow: 3.5, nfsDrift: 0.5, nfsStreak0: 0.4, nfsStreakMax: 0.5, nfsBlur0: 0.5, nfsBlurPx: 2.2,
 }
 
 export const DRIVE_DIALS: DriveDials = {
   wallAlign: 3.2, wallHeadOn: 0.28, wallKeep: 0.82,
-  camFollow: 8, camMode: 'offset', camLook: 4, camClip: 1, interp: 1,
+  camFollow: 8, camMode: 'offset', camLook: 4, camClip: 1, interp: 1, ...NFS_OFF,
 }
 export const DRIVE_DIALS_OLD: DriveDials = {
   wallAlign: 0, wallHeadOn: 0, wallKeep: 1,
-  camFollow: 7, camMode: 'world', camLook: 4, camClip: 0, interp: 0,
+  camFollow: 7, camMode: 'world', camLook: 4, camClip: 0, interp: 0, ...NFS_OFF,
 }
+/** ?drive=nfs (M320): today's handling and walls, the Need-for-Speed camera on top (Alex calls the feel) */
+export const DRIVE_DIALS_NFS: DriveDials = { ...DRIVE_DIALS, chase: 'nfs' }
 
-/** The dials for this page load: ?drive=old for the old feel, ?drivedial=k:v,k:v on top of either. */
+/** The dials for this page load: ?drive=old for the old feel, ?drive=nfs for the NFS camera, ?drivedial=k:v,k:v on top. */
 export function driveDialsFrom(search: string): DriveDials {
   const q = new URLSearchParams(search)
-  const d: DriveDials = { ...(q.get('drive') === 'old' ? DRIVE_DIALS_OLD : DRIVE_DIALS) }
+  const dv = q.get('drive')
+  const d: DriveDials = { ...(dv === 'old' ? DRIVE_DIALS_OLD : dv === 'nfs' ? DRIVE_DIALS_NFS : DRIVE_DIALS) }
   for (const kv of (q.get('drivedial') ?? '').split(',')) {
     const [k, v] = kv.split(':')
     if (!k || v === undefined || !(k in d)) continue
     if (k === 'camMode') { if (v === 'offset' || v === 'world') d.camMode = v; continue }
+    if (k === 'chase') { if (v === 'classic' || v === 'nfs') d.chase = v; continue }
     const n = Number(v); if (Number.isFinite(n)) (d as unknown as Record<string, number>)[k] = n
   }
   return d
@@ -121,4 +150,43 @@ export function lerpPose(a: { x: number; y: number; z: number; yaw: number }, b:
   while (dy > Math.PI) dy -= 2 * Math.PI
   while (dy < -Math.PI) dy += 2 * Math.PI
   return { x: a.x + (b.x - a.x) * alpha, y: a.y + (b.y - a.y) * alpha, z: a.z + (b.z - a.z) * alpha, yaw: a.yaw + dy * alpha }
+}
+
+// ── THE NFS CAMERA (M320, Alex 11-30: "bring it as close to driving in need for speed as we can"). Pure; the continent
+// page applies it only when dials.chase === 'nfs'. ──
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
+const smooth01 = (v: number) => { const f = clamp01(v); return f * f * (3 - 2 * f) }
+
+/** The chase pose at a speed fraction: the camera pulls IN and DROPS as you go faster, the FOV opens late and wide. */
+export function nfsChaseShape(frac: number, d: DriveDials = DRIVE_DIALS_NFS): { fov: number; back: number; height: number } {
+  const e = smooth01(frac)
+  return {
+    fov: d.nfsFov0 + (d.nfsFov1 - d.nfsFov0) * Math.pow(clamp01(frac), d.nfsFovPow),
+    back: d.nfsBack0 + (d.nfsBack1 - d.nfsBack0) * e,
+    height: d.nfsH0 + (d.nfsH1 - d.nfsH0) * e,
+  }
+}
+
+/** The roll the camera leans to in a turn (rad): yaw rate x speed fraction, capped. Turning left (yawRate > 0) with a
+ *  positive nfsLean rolls the camera left, into the turn. */
+export function nfsLeanTarget(yawRate: number, frac: number, d: DriveDials = DRIVE_DIALS_NFS): number {
+  const r = yawRate * clamp01(frac) * d.nfsLean
+  return Math.max(-d.nfsLeanMax, Math.min(d.nfsLeanMax, r))
+}
+
+/** An angle chasing another at `rate` 1/s, the short way round (frame-rate independent). */
+export function chaseAngle(cur: number, want: number, dt: number, rate: number): number {
+  let e = want - cur
+  while (e > Math.PI) e -= 2 * Math.PI
+  while (e < -Math.PI) e += 2 * Math.PI
+  return cur + e * (1 - Math.exp(-dt * rate))
+}
+
+/** Streak opacity and radial-blur px at a speed fraction (classic = the old 0.66 start, 0.32 max, no blur). */
+export function speedFx(frac: number, d: DriveDials = DRIVE_DIALS): { streak: number; blur: number } {
+  if (d.chase !== 'nfs') return { streak: clamp01((frac - 0.66) / 0.3) * 0.32, blur: 0 }
+  return {
+    streak: clamp01((frac - d.nfsStreak0) / (0.96 - d.nfsStreak0)) * d.nfsStreakMax,
+    blur: smooth01((frac - d.nfsBlur0) / (1 - d.nfsBlur0)) * d.nfsBlurPx,
+  }
 }
