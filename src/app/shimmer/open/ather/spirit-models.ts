@@ -1090,13 +1090,13 @@ export const LEPORE_AWAKENED: Readonly<Record<string, SpiritLook>> = {
 // cyclone. Dials = the sheet's (1.85 / 1.75 / 1.8 / 1.85) x 1.88 / 1.4, as M249 grew Voltowl 1.4 -> 1.88 (not in Alex's size pass).
 export const VOLTOWL_AW_DIAL: Readonly<Record<string, number>> = { voltowrak: 2.48, voltowaya: 2.35, voltwis: 3.07, voltoweth: 3.22 }
 export const VOLTOWL_AW_LEN: Readonly<Record<string, number>> = { voltowrak: 0.5677, voltowaya: 0.5369, voltwis: 0.9532, voltoweth: 0.5492 }
-const voltowlAwakened = (name: string, aura: string): SpiritLook => {
+const voltowlAwakened = (name: string, aura: string, energy?: true): SpiritLook => {
   const b = SECOND_FORMS.owl!.storm!, base = SPIRIT_RIGS.owl!, h = base.h * VOLTOWL_AW_DIAL[name]
   return { ...b, name, url: `/open/spirits/${name}-rigged.glb`, h, trot: grownTrot(base.trot, base.h, h), rig: { ...b.rig!, glbLen: VOLTOWL_AW_LEN[name] },
-    glow: { part: 'aura', emissive: aura, lo: 0.35, hi: 0.7, hz: 0.35 } }
+    glow: { part: 'aura', emissive: aura, lo: 0.35, hi: 0.7, hz: 0.35, ...(energy ? { energy } : {}) } }
 }
 export const VOLTOWL_AWAKENED: Readonly<Record<string, SpiritLook>> = {
-  voltowrak: voltowlAwakened('voltowrak', '#d6f4ff'),
+  voltowrak: voltowlAwakened('voltowrak', '#d6f4ff', true),   // M314 s2: her ground lightning (idle_bolts, merged into her aura) crackles as energy (M250)
   voltowaya: voltowlAwakened('voltowaya', '#dcf6ff'),
   voltwis: voltowlAwakened('voltwis', '#e8faff'),
   voltoweth: voltowlAwakened('voltoweth', '#cfe4ff'),

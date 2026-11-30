@@ -11,6 +11,11 @@ import type { FlyLook } from './spirit-fly'
 export type RigClip = 'idle' | 'walk' | 'run' | 'sit' | 'lie'
 export const RIG_CLIPS: readonly RigClip[] = ['idle', 'walk', 'run', 'sit', 'lie']
 export const STAND: Record<RigClip, number> = { idle: 1, walk: 0, run: 0, sit: 0, lie: 0 }
+/** BETA M314: a glb clip named `idle_<x>` is one of her idles (a stripped prop comes back in it, then is put away): every IDLE_EVERY-th
+ *  loop of her idle plays one instead, in turn; -1 = the plain idle. Each starts and ends on the idle's own first frame, so the swap at a
+ *  loop seam is invisible. */
+export const IDLE_EVERY = 3
+export function idleVariant(loop: number, n: number, every = IDLE_EVERY): number { return n > 0 && every > 0 && loop % every === every - 1 ? Math.floor(loop / every) % n : -1 }
 export type RigLook = {
   /** nose to tail in glb units, standing (the idle clip's mean); spirit-rig.test.ts measures the glb and pins it */
   glbLen: number

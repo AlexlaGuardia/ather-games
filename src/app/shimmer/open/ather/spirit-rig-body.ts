@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { flapCycles } from './spirit-fly'   // M173
 import { makeClipOffsets } from '../shared/anim-offsets'   // M296 s2: the animation editor's saved clips
-import { RIG_CLIPS, STAND, fadeWeights, gaitCycles, strideLen, type RigClip, type RigLook } from './spirit-rig'
+import { RIG_CLIPS, STAND, fadeWeights, idleVariant, gaitCycles, strideLen, type RigClip, type RigLook } from './spirit-rig'
 
 export type RigMats = { skin: THREE.Material; glow: THREE.Material | null; halo: THREE.Material; eye: THREE.Material; /** M250: the glow part's outline (null = none: energy has no solid edge); default halo */ glowHalo?: THREE.Material | null }
 /** BETA M250 (Alex 11-28): an element motif reads as ENERGY, not a solid prop. A glow look with `energy` draws its part see-through and
@@ -92,6 +92,9 @@ export function makeRigBody(gltf: RigGltf, rig: RigLook, mats: RigMats, glowPart
   const has = RIG_CLIPS.filter(c => gltf.animations.some(x => x.name === c))
   for (const c of has) { const a = mixer.clipAction(gltf.animations.find(x => x.name === c)!); a.play(); a.setEffectiveWeight(c === 'idle' ? 1 : 0); act[c] = a }
   act.walk.timeScale = act.run.timeScale = 0   // their time is set by the ground she covers
+  // M314: her idle variants (`idle_<x>`), swapped in at an idle loop seam (spirit-rig idleVariant); iv = the one playing, -1 = plain idle
+  const vars = gltf.animations.filter(x => /^idle_/.test(x.name)).map(c => { const a = mixer.clipAction(c); a.play(); a.enabled = false; a.setEffectiveWeight(0); return a })
+  let iv = -1, loops = 0, it = 0
   // M296 s2: the clips saved for her rig in the animation editor, bound to her bones once (null = none saved: no work per frame)
   const off = animRig ? makeClipOffsets(animRig, has, n => bones.find(b => b.name === n)) : null, actList = Object.entries(act)
   const neck = bones.find(b => b.name === rig.neck)!, head = bones.find(b => b.name === rig.head)!, nq = neck.quaternion.clone(), hq = head.quaternion.clone()
@@ -111,13 +114,17 @@ export function makeRigBody(gltf: RigGltf, rig: RigLook, mats: RigMats, glowPart
         : rig.fly && gait === 'run' ? { cycles: flapCycles(rig.fly, Math.abs(moved) / Math.max(dt, 1e-3), rig.clipV.run * h, act.run.getClip().duration, dt), capped: false }   // M173: wings, not feet
         : air !== null ? { cycles: air, capped: false } : gaitCycles(moved, dt, strideLen(rig.clipV[gait], act[gait].getClip().duration, h), rig.cadence)
       phase = ((phase + g.cycles) % 1 + 1) % 1; capped = g.capped; rate = dt > 0 ? g.cycles * act[gait].getClip().duration / dt : 0
-      for (const c of has) { const on = w[c] > 0; act[c].enabled = on; act[c].setEffectiveWeight(w[c]) }
+      for (const c of has) { const on = w[c] > 0 && !(c === 'idle' && iv >= 0); act[c].enabled = on; act[c].setEffectiveWeight(on ? w[c] : 0) }
+      vars.forEach((a, i) => { const on = i === iv && w.idle > 0; a.enabled = on; a.setEffectiveWeight(on ? w.idle : 0) })
       act.walk.time = phase * act.walk.getClip().duration; act.run.time = phase * act.run.getClip().duration
       neck.quaternion.copy(nq); head.quaternion.copy(hq)   // the mixer writes a bone only when its track changed: take last frame's turn off first
       off?.before()
       mixer.update(dt)
       nq.copy(neck.quaternion); hq.copy(head.quaternion)
-      off?.after(actList)
+      if (vars.length && w.idle > 0) { const t = (iv < 0 ? act.idle : vars[iv]).time   // a wrap = one idle loop done: pick the next
+        if (t < it) { const nx = idleVariant(++loops, vars.length); if (nx !== iv) { (nx < 0 ? act.idle : vars[nx]).time = t; iv = nx } }
+        it = t }
+      off?.after(iv < 0 ? actList : actList.map(([n, a]) => [n, n === 'idle' ? vars[iv] : a] as [string, THREE.AnimationAction]))   // her saved idle offsets ride the variant
       if (Math.abs(o.look) + Math.abs(o.sniff) + Math.abs(o.tilt) > 1e-3) {
         neck.quaternion.multiply(q.setFromEuler(e.set(0.3 * o.sniff, 0.45 * o.look, 0)))
         head.quaternion.multiply(q.setFromEuler(e.set(0.3 * o.sniff, 0.4 * o.look, 0.38 * o.tilt)))
@@ -132,7 +139,7 @@ export function makeRigBody(gltf: RigGltf, rig: RigLook, mats: RigMats, glowPart
       }
       root.position.y = lift
     },
-    state: () => ({ clip: want, w: { ...w }, phase, rate, capped, lift }),
+    state: () => ({ clip: want, w: { ...w }, phase, rate, capped, lift, idle: iv < 0 ? 'idle' : vars[iv].getClip().name }),
     /** her drawn box in root space x h (hull included), squared to her own axes: what the checks measure */
     size(h: number) {
       root.updateMatrixWorld(true); const inv = root.matrixWorld.clone().invert(), lo = new THREE.Vector3(9, 9, 9), hi = new THREE.Vector3(-9, -9, -9)

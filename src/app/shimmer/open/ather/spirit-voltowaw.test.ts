@@ -7,7 +7,7 @@ import { PUBLIC_FORMS } from './spirit-public'
 import { GALLERY } from '../../dev/editors/spirit-gallery'
 let pass = 0; const fails: string[] = []
 const ok = (c: boolean, m: string) => { if (c) pass++; else fails.push(m) }
-const CANON = '/root/athernyx/CANON/world/spirits-species.md', DIR = 'docs/looks/m244-voltowl-2026-11-28'
+const CANON = '/root/athernyx/CANON/world/spirits-species.md', DIR = 'docs/looks/m244-voltowl-2026-11-28', S2 = 'docs/looks/idle-props-2026-11-30/voltowrak-idle-bolts-s2.json'
 // names: word for word off the canon line 'Voltowl (Storm): Voltowrak . Voltowaya . **Voltwis** (Ace, pure) . Voltoweth'
 const line = existsSync(CANON) ? readFileSync(CANON, 'utf8').split('\n').find(x => x.includes('**Voltowl (Storm):**')) ?? '' : ''
 const canon = line.replace(/.*\*\*Voltowl \(Storm\):\*\*/, '').replace(/\*|\([^)]*\)/g, '').split('·').map(x => x.trim())
@@ -27,7 +27,8 @@ const pbones = (glbJson('voltowl').nodes as { name?: string }[]).filter(x => x.n
 const M: Record<string, any> = {}   // eslint-disable-line @typescript-eslint/no-explicit-any
 for (const n of looks) {
   const L = VOLTOWL_AWAKENED[n], m = M[n] = JSON.parse(readFileSync(`${DIR}/${n}-metrics.json`, 'utf8'))
-  ok(L.url === `/open/spirits/${n}-rigged.glb` && existsSync(`public${L.url}`) && statSync(`public${L.url}`).size === m.glb_bytes, `${n}: her glb is in public/ and is the one the metrics measured (${m.glb_bytes} B)`)
+  const gb = n === 'voltowrak' ? JSON.parse(readFileSync(S2, 'utf8')).glb_bytes : m.glb_bytes   // M314 s2: hers is the sheet's glb + idle_bolts (build_idle_bolts_s2.py)
+  ok(L.url === `/open/spirits/${n}-rigged.glb` && existsSync(`public${L.url}`) && statSync(`public${L.url}`).size === gb, `${n}: her glb is in public/ and is the one the metrics measured (${gb} B)`)
   ok(existsSync(`public/open/spirits/${n}-icon.png`), `${n}: her gallery icon (our render)`)
   ok(!PUBLIC_FORMS.has(n), `${n}: not in PUBLIC_FORMS (owner preview only)`)
   ok(L.name === n && L.form === 'storm' && L.glow?.part === 'aura' && L.skin?.emissive === parent.skin?.emissive, `${n}: a storm form look off Voltowl, aura = glow part`)
@@ -39,8 +40,9 @@ for (const n of looks) {
   ok(m.quality.springs.peak['walk:earl'] > 0.05 && m.quality.springs.peak['run:wingl'] > 0.05, `${n}: baked springs on the tufts + wing tips`)
   if (!existsSync(`public${L.url}`)) continue
   const j = glbJson(n), nodes: string[] = j.nodes.map((x: { name?: string }) => x.name)
-  ok(['body', 'eyes', 'aura'].every(x => nodes.includes(x)) && nodes.filter(x => x?.startsWith('b_')).sort().join() === pbones, `${n}: body / eyes / aura on Voltowl's own ${pbones.split(',').length} bones`)
-  ok((j.animations as { name: string }[]).map(a => a.name).sort().join() === 'glide,idle,lie,run,sit,walk', `${n}: the owl's six clips`)
+  const bolts = n === 'voltowrak' ? [0, 1, 2, 3, 4].map(k => `b_bolt${k}`) : []   // M314 s2: her ground lightning's five bolt bones + its idle
+  ok(['body', 'eyes', 'aura'].every(x => nodes.includes(x)) && nodes.filter(x => x?.startsWith('b_')).sort().join() === [...pbones.split(','), ...bolts].sort().join(), `${n}: body / eyes / aura on Voltowl's own ${pbones.split(',').length} bones${bolts.length ? ' + 5 bolt bones' : ''}`)
+  ok((j.animations as { name: string }[]).map(a => a.name).sort().join() === (bolts.length ? 'glide,idle,idle_bolts,lie,run,sit,walk' : 'glide,idle,lie,run,sit,walk'), `${n}: the owl's six clips${bolts.length ? ' + idle_bolts' : ''}`)
   const bodyVerts = j.accessors[j.meshes[j.nodes.find((x: { name?: string }) => x.name === 'body').mesh].primitives[0].attributes.POSITION].count
   ok(bodyVerts < 9000, `${n}: body under 9k verts (${bodyVerts})`)
 }

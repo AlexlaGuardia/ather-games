@@ -1,0 +1,58 @@
+{
+ "src": "docs/looks/m244-voltowl-2026-11-28/voltowrak-rigged.glb",
+ "out": "public/open/spirits/voltowrak-rigged.glb",
+ "clip": "idle_bolts",
+ "dur_s": 7.5,
+ "bolts_in": "aura",
+ "aura_verts": [
+  295,
+  815
+ ],
+ "prop_tris": 1000,
+ "bones_before": 25,
+ "bones_after": 30,
+ "glb_bytes": 639264,
+ "src_bytes": 483216,
+ "pose_window_s": [
+  1.85,
+  5.8
+ ],
+ "ik_err_glb": 0.0007069785910350871,
+ "dials": {
+  "drop": 0.034,
+  "hunch": 0.1,
+  "chest": 0.1,
+  "head": 0.22,
+  "flare": 0.5,
+  "sweep": 0.16,
+  "tip": 0.35,
+  "tail": 0.22
+ },
+ "posed": [
+  "b_chest.rotation",
+  "b_foot_l.rotation",
+  "b_foot_r.rotation",
+  "b_head.rotation",
+  "b_leg_l.rotation",
+  "b_leg_r.rotation",
+  "b_neck.rotation",
+  "b_pelvis.rotation",
+  "b_pelvis.translation",
+  "b_shin_l.rotation",
+  "b_shin_r.rotation",
+  "b_tail1.rotation",
+  "b_wing1_l.rotation",
+  "b_wing1_r.rotation",
+  "b_wing4_l.rotation",
+  "b_wing4_r.rotation"
+ ],
+ "outside_window_keys": 138,
+ "y_stretch": [
+  1.814,
+  1.846,
+  1.761,
+  1.845,
+  1.847
+ ],
+ "visible_frac": 0.372
+}
