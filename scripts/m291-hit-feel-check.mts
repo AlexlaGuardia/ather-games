@@ -53,9 +53,11 @@ const stance = () => p.evaluate(() => (window as any).__ather.stance().kind)
 const tapR = async () => { await p.keyboard.down('KeyR'); await sleep(80); await p.keyboard.up('KeyR'); await sleep(1500) }
 await tapR(); if (!(await poll(async () => (await stance()) === 'weapon', 8000))) await tapR()
 ok((await stance()) === 'weapon', 'Repeater drawn')
-const fireAt = await p.evaluate(() => { const r = document.querySelector('[data-touch="fire"]')!.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })
+// 11-30 sweep (M305 desktop only): the trigger is the mouse (the phone's [data-touch="fire"] button is not on a desktop page)
+const vp = p.viewport() ?? { width: 1280, height: 800 }
+await p.mouse.move(vp.width / 2, vp.height / 2)
 const cdp = await p.createCDPSession()
-const pull = async () => { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [fireAt] }); await sleep(120); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }) }
+const pull = async () => { await p.mouse.down(); await sleep(120); await p.mouse.up() }
 
 // one still, tough shambler (a hit never kills it); the keeper cannot die; a per-frame log of the hit layer
 await p.evaluate(() => { const W = window as any; W.__keep = null; W.__hold = true; W.__log = []

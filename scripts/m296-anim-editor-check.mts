@@ -62,7 +62,7 @@ const openEditor = async () => {
 ok(await openEditor(), 'editor opens, the Keeper rig is in the scene, rigs listed')
 const canv = await P.evaluate(() => document.querySelectorAll('[data-anim-editor] canvas').length)
 const f0 = (await frames()).frames; await sleep(1500); const fr = await frames()
-ok(canv === 1, `ONE canvas (${canv})`); ok(fr.frames > f0 + 3 && fr.stacked, `the scissor pass draws (frames ${f0}->${fr.frames}); stacked at 390: ${fr.stacked}`)
+ok(canv === 1, `ONE canvas (${canv})`); ok(fr.frames > f0 + 3 && !fr.stacked, `the scissor pass draws (frames ${f0}->${fr.frames}); side by side at 1280 (M305 desktop only: the 390 stacked leg is retired): stacked ${fr.stacked}`)
 ok(!!(await P.$('[data-panel=fp]')) && !!(await P.$('[data-panel=orbit]')), 'both panels (first person + orbit) present')
 const s0 = (await st())!
 ok(s0.rig === 'keeper' && s0.clip === 'idle' && s0.playing, `keeper / idle playing (${s0.rig}/${s0.clip})`)
