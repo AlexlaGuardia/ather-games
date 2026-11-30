@@ -75,6 +75,11 @@ try {
   const before = await swState(p)
   console.log(`  BEFORE: worker ${before.active} · controlled ${before.controlled} · caches ${JSON.stringify(before.sizes)} · server build ${before.build}`)
   if (SWAP) ok(before.keys.length > 0 && !before.keys.includes(`ather-assets-${before.build}`), `--swap: the profile still holds an OLD build's cache (${before.keys.join(', ') || 'none'}) and the server is on ${before.build}`)
+  if (SWAP) {   // diagnostic: force the update check and watch the lifecycle
+    const ur = await p.evaluate(async () => { try { const r = await navigator.serviceWorker.getRegistration('/'); await r!.update(); return 'update() resolved' } catch (e) { return 'update() threw ' + String(e).slice(0, 120) } })
+    console.log(`  SWAP: ${ur}`)
+    for (let i = 0; i < 8; i++) { const st = await swState(p); console.log(`  SWAP t+${i * 2}s: active ${st.active} installing ${st.installing} waiting ${st.waiting} caches ${JSON.stringify(st.sizes)}`); await sleep(2000) }
+  }
   ok(await until(async () => (await swState(p)).active === 'activated', 30000), 'service worker activated')
   const inst = await cdp.send('Page.getInstallabilityErrors' as any).catch((e: unknown) => ({ installabilityErrors: [{ errorId: 'cdp:' + String(e).slice(0, 80) }] })) as { installabilityErrors: { errorId: string }[] }
   ok(inst.installabilityErrors.length === 0, `installable: 0 installability errors (${inst.installabilityErrors.map(e => e.errorId).join(', ') || 'none'})`)
