@@ -23,7 +23,7 @@ const run = async () => {
   const row = (id: string) => sfx.SOUNDS.find(s => s.id === id)!
   const ids = ['step-grass', 'step-stone', 'step-wood', 'jump', 'land', 'hit-axe-tree', 'hit-prune-tree', 'hit-pick-crystal', 'hit-prospect-crystal', 'pickup-grey-matter', 'pickup-item', 'ui-tap', 'ui-panel-open', 'ui-panel-close']
   ok(ids.every(i => row(i)), 'every batch-1 id is in the registry')
-  ok(sfx.SOUNDS.every(s => ['needed', 'proposed', 'yay', 'nay'].includes(s.status) && (s.status === 'needed' ? !s.source : ['synth', 'cc0', 'suno', 'sonniss'].includes(s.source!))), 'registry rows are well-formed')   // suno = M298 s3 music tracks
+  ok(sfx.SOUNDS.every(s => ['needed', 'proposed', 'yay', 'nay'].includes(s.status) && (s.status === 'needed' ? !s.source : ['synth', 'cc0', 'suno', 'sonniss', 'elevenlabs'].includes(s.source!))), 'registry rows are well-formed')   // suno = M298 s3 music tracks
   const was = row('land').status
   for (const st of ['proposed', 'nay'] as const) { row('land').status = st; voices = 0; sfx.play('land'); ok(voices === 0 && made === 0, `${st} is silent (and makes no context)`) }
   row('land').status = 'yay'; voices = 0; sfx.play('land'); ok(voices > 0, 'yay plays')
@@ -76,6 +76,15 @@ const run = async () => {
   { const m = { id: 'rec-missing', area: 'x', status: 'yay', note: '', source: 'cc0', files: ['/sfx/missing.ogg', '/sfx/404.ogg'] } as any; sfx.SOUNDS.push(m)
     let threw = false; try { for (let i = 0; i < 6; i++) { sfx.play('rec-missing'); await new Promise(r => setTimeout(r, 10)) } sfx.audition('rec-missing') } catch { threw = true }
     ok(!threw && sfx.sampleState('/sfx/missing.ogg') === 'fail' && sfx.sampleState('/sfx/404.ogg') === 'fail', 'missing/failed file is silent and does not throw'); sfx.SOUNDS.pop() }
+  // BUG 11-30 (Alex: Play did nothing): the review page's ONE press on a recorded row it got from the live route (not in the
+  // bundle, never loaded) must sound: audition waits for the load, then plays. A failed file still resolves, silent, no throw.
+  { const live = { id: 'el-new-take', area: 'guns', status: 'proposed', note: '', source: 'elevenlabs', files: ['/sfx/el/el-new-take-1.mp3'] } as any
+    ok(!sfx.SOUNDS.some(r => r.id === live.id), 'the live-route row is not in the bundle')
+    voices = 0; fetched.length = 0; await sfx.audition(live.id, live)
+    ok(voices > 0 && fetched.includes(live.files[0]), 'audition: ONE press on an unloaded, route-only recorded row loads AND plays it')
+    voices = 0; await sfx.audition('rec-land'); ok(voices > 0, 'audition: a bundled recorded row plays on its press')
+    let threw = false; voices = 0; try { await sfx.audition('x', { ...live, id: 'x', files: ['/sfx/missing-2.ogg'] }) } catch { threw = true }
+    ok(!threw && voices === 0, 'audition: a failed file resolves silent, no throw') }
   // layer chance
   { const L = row('rec-step-wood-creak'); ok(!!L.layer && L.layer.chance > 0 && L.layer.chance < 1, 'creak row has an occasional layer') }
   // buses clamp and persist
@@ -96,7 +105,7 @@ const run = async () => {
   ok(sfx.SOUNDS.filter(s => (s.area === 'footsteps' || s.area === 'movement') && s.status !== 'needed').every(s => s.vol === 0.5), 'movement sounds at half level')
   // ── M36 batch 3: ambience ──
   { const amb = await import('./ambience'); const ids = amb.AMBIENCE_BEDS
-    const ambRows = sfx.SOUNDS.filter(s => s.id.startsWith('amb-'))
+    const ambRows = sfx.SOUNDS.filter(s => s.id.startsWith('amb-') && !s.id.endsWith('-el'))   // M337: -el siblings are ElevenLabs alternatives, not beds
     ok(ambRows.length === 5 && ambRows.every(r => !!r.desc && r.vol !== undefined && r.vol > 0 && r.vol <= 0.5 && r.area === 'ambience' && r.bus === 'ambience' && r.source === 'synth'), 'every amb-* row has desc + vol, ambience bus, synth')
     ok(ambRows.every(r => ids.includes(r.id)) && ids.every(i => row(i)), 'every amb-* row has a bed recipe and vice versa')
     let nearW = 0; const ticks = (n: number) => { for (let i = 0; i < n; i++) { clock += 1 / 30; amb.ambienceTick(1 / 30, { hour: 12, near: { water: nearW } }) } }

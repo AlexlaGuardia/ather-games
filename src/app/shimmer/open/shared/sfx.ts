@@ -30,7 +30,7 @@ export type SoundStatus = 'needed' | 'proposed' | 'yay' | 'nay'
 export type BusName = 'sfx' | 'ui' | 'ambience' | 'music'
 export type AreaName = 'open' | 'glade' | 'town' | 'indoor'
 export interface SoundLayer { files: string[]; chance: number; vol?: number }
-export interface SoundRow { id: string; area: string; status: SoundStatus; note: string; desc?: string; /** absent on a `needed` row (nothing sourced yet) */ source?: 'synth' | 'cc0' | 'suno' | 'sonniss'; /** M298 s3: a music TRACK row's slot (music-garden-day...); the slot's playlist = its playing tracks */ slot?: string; /** music + ambience slots: where it plays (garden, wilds-woods, settlements, nyx, crucible, menus...) */ place?: string; /** optional one-line mood, ONLY when canon states one (M298: none invented) */ mood?: string; licence?: string; bus?: BusName; files?: string[]; layer?: SoundLayer; /** this sound's own level, 0..1 (default 1): Alex 11-19 'the player sounds come off too loud' -> movement 0.5 */ vol?: number }
+export interface SoundRow { id: string; area: string; status: SoundStatus; note: string; desc?: string; /** absent on a `needed` row (nothing sourced yet) */ source?: 'synth' | 'cc0' | 'suno' | 'sonniss' | 'elevenlabs'; /** M298 s3: a music TRACK row's slot (music-garden-day...); the slot's playlist = its playing tracks */ slot?: string; /** music + ambience slots: where it plays (garden, wilds-woods, settlements, nyx, crucible, menus...) */ place?: string; /** optional one-line mood, ONLY when canon states one (M298: none invented) */ mood?: string; licence?: string; bus?: BusName; files?: string[]; layer?: SoundLayer; /** this sound's own level, 0..1 (default 1): Alex 11-19 'the player sounds come off too loud' -> movement 0.5 */ vol?: number }
 export const SOUNDS = registry as unknown as SoundRow[]
 export const statusOf = (id: string): SoundStatus | null => SOUNDS.find(s => s.id === id)?.status ?? null
 export const BUSES: BusName[] = ['sfx', 'ui', 'ambience', 'music']
@@ -233,8 +233,8 @@ const RECIPES: Record<string, (b: Bus) => void> = {
   'work-done-stone': b => { tone(b, 'triangle', 1600, 1400, 0.08, 0.001, 0.06); tone(b, 'sine', 140, 80, 0.1, 0.002, 0.08); tone(b, 'sine', 784, 784, 0.06, 0.004, 0.25, 0.18); tone(b, 'sine', 1175, 1175, 0.05, 0.004, 0.32, 0.28) },   // a stone set down, a small glassy two-note
 }
 
-function run(id: string, o: PlayOpts) {
-  const row = SOUNDS.find(s => s.id === id); if (!row) return
+function run(id: string, o: PlayOpts, given?: SoundRow) {
+  const row = given ?? SOUNDS.find(s => s.id === id); if (!row) return
   const files = row.files?.length ? row.files : null, r = files ? null : RECIPES[id]
   if (!files && !r) return
   const c = audio(), m = masterBus(); if (!c || !m) return
@@ -269,9 +269,12 @@ const asked: Record<string, number> = {}
 if (typeof window !== 'undefined') (window as unknown as { __sfx?: object }).__sfx = { played: () => ({ ...played }), asked: () => ({ ...asked }),
   /** M298 s2: the cheap-audio engine, for checks */ play: (id: string, o?: PlayOpts) => play(id, o), engine: () => { const c = audio(); return { live: pool.count(c?.currentTime ?? 0), cap: pool.cap, stolen: pool.stolen, refused: pool.refused, culled: gate.culled, made: voicesMade, decodes: samples.decodes, listener: { ...lpos } } } }
 export function play(id: string, opts: PlayOpts = {}) { asked[id] = (asked[id] ?? 0) + 1; if (statusOf(id) === 'yay') { played[id] = (played[id] ?? 0) + 1; run(id, opts) } }
-/** The review page's play button: sounds regardless of status. Never call from the game. */
-export function audition(id: string) {
-  const r = SOUNDS.find(x => x.id === id)
+/** The review page's play button: sounds regardless of status. Never call from the game.
+ *  BUG 11-30 (Alex: "the play button doesnt seem to be working"): a recorded row's FIRST press only started the load (run()'s
+ *  sample() is silent until decoded) and a row the page got from the live route but the bundle lacks found nothing. So: the page
+ *  passes its own row, and a recorded row waits for its files' one load, then plays. Returns when it has sounded (or given up). */
+export async function audition(id: string, given?: SoundRow): Promise<void> {
+  const r = given ?? SOUNDS.find(x => x.id === id)
   // M298 s3: a music track is STREAMED here too (a media element, never decoded); a second press of the same track stops it
   if (r?.area === 'music' && r.files?.length && typeof Audio !== 'undefined') {
     const was = auditionEl; auditionEl?.pause(); auditionEl = null
@@ -279,7 +282,12 @@ export function audition(id: string) {
     const el = new Audio(r.files[0]); el.dataset.id = id; el.volume = getBusVolume('music'); void el.play().catch(() => {}); auditionEl = el
     return
   }
-  run(id, {})
+  if (r?.files?.length) {
+    const c = audio(); if (!c) return   // made + resumed inside the click (the gesture), before the await
+    cacheCtx = c
+    await Promise.all([...r.files, ...(r.layer?.files ?? [])].map(f => samples.ready(f)))
+  }
+  run(id, {}, r)
 }
 let auditionEl: HTMLAudioElement | null = null
 

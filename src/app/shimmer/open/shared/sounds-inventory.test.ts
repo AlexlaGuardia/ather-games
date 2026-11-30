@@ -14,10 +14,11 @@ ok(ids.every(i => typeof i === 'string' && /^[a-z0-9][a-z0-9-]*$/.test(i)), 'eve
 const dup = ids.filter((i, k) => ids.indexOf(i) !== k); ok(dup.length === 0, 'no duplicate ids: ' + dup.slice(0, 5))
 ok(rows.every(r => STATUSES.includes(r.status as string) && typeof r.area === 'string' && r.area && typeof r.note === 'string'), 'every row: known status, area, note')
 const needed = rows.filter(r => r.status === 'needed')
-ok(needed.length >= 300, `the inventory is walked: ${needed.length} needed rows`)
+// M337: the inventory was walked at 300+ needed rows; sourcing (Kenney/Sonniss/ElevenLabs takes) turns them into proposed rows, so the walk is asserted on the whole registry
+ok(rows.length >= 450, `the inventory is walked: ${rows.length} rows (${needed.length} still needed)`)
 ok(needed.every(r => typeof r.desc === 'string' && (r.desc as string).trim().length > 3), 'every needed row has a description')
 ok(needed.every(r => !r.source && !r.files && !r.licence), 'a needed row has no source, files or licence')
-ok(rows.filter(r => r.status !== 'needed').every(r => ['synth', 'cc0', 'suno', 'sonniss'].includes(r.source as string)), 'every other row keeps its source')
+ok(rows.filter(r => r.status !== 'needed').every(r => ['synth', 'cc0', 'suno', 'sonniss', 'elevenlabs'].includes(r.source as string)), 'every other row keeps its source')
 // M298 s3: music TRACK rows (Suno, Alex 11-29): one row per take, a slot, a place, a streamed file under /open/music/ that exists
 const tracks = rows.filter(r => r.source === 'suno')
 ok(tracks.length >= 27 && tracks.every(r => r.area === 'music' && typeof r.slot === 'string' && /^music-/.test(r.slot as string) && typeof r.place === 'string' && r.licence), `${tracks.length} music track rows carry slot, place, licence`)
@@ -26,10 +27,10 @@ ok(tracks.every(r => r.slot === (r.place === 'menus' ? 'music-menus' : `music-${
 const covered = (slot: string) => ids.includes(slot) || tracks.some(r => r.slot === slot)
 ok(!tracks.some(r => ids.includes(r.slot as string)), 'a filled slot has no leftover needed placeholder')
 // the areas Alex asked for are all covered
-const areas = new Set(needed.map(r => r.area as string))
-for (const a of ['movement', 'guns', 'moves-tactical', 'moves-ultimate', 'spirits', 'combat', 'ui', 'multiplayer', 'stations', 'music', 'ambience']) ok(areas.has(a), 'needed covers area ' + a)
+const areas = new Set(rows.map(r => r.area as string))   // M337: a sourced area has no needed rows left, so check the whole registry
+for (const a of ['movement', 'guns', 'moves-tactical', 'moves-ultimate', 'spirits', 'combat', 'ui', 'multiplayer', 'stations', 'music', 'ambience']) ok(areas.has(a), 'registry covers area ' + a)
 // music + ambience slots: a place each; the mood stays blank (canon states none; Alex/Magii write the direction)
-const slots = needed.filter(r => r.area === 'music' || r.area === 'ambience')
+const slots = rows.filter(r => (r.area === 'music' || r.area === 'ambience') && /^(music|ambience)-/.test(r.id as string) && r.source !== 'suno')   // needed slots + sourced ambience beds (tracks are checked above)
 ok(slots.length > 0 && slots.every(r => typeof r.place === 'string' && r.place), 'music + ambience slots carry a place')
 ok(slots.every(r => !r.mood), 'no invented mood on a music/ambience slot')
 for (const p of ['garden', 'wilds-water', 'wilds-shore', 'wilds-meadow', 'wilds-woods', 'wilds-rock', 'settlements', 'nyx', 'crucible']) {
