@@ -23,6 +23,7 @@ try {
   await p.setCookie({ name: 'ather_owner', value: keys.owner, domain: host, path: '/', httpOnly: true, secure: true, sameSite: 'Lax' },
     { name: keys.cookie, value: keys.session, domain: host, path: '/', httpOnly: true, secure: true, sameSite: 'Lax' })
   await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+  await sleep(5000)   // the world may re-navigate once after load (waymark / front door)
   const me = await p.evaluate(async () => { const r = await fetch('/api/auth/session').catch(() => null); return r ? { s: r.status, j: await r.json().catch(() => null) } : null })
   console.log(`  ${label}: ${ver} · ua ${(await br.userAgent()).slice(0, 120)}`)
   console.log(`  ${label}: signed in as ${JSON.stringify(me?.j ?? me)}`)
