@@ -63,7 +63,7 @@ try {
   await p.evaluateOnNewDocument(() => { if (!localStorage.getItem('ather:shimmer:birthRune')) localStorage.setItem('ather:shimmer:birthRune', 'star') })
   const cdp = await p.createCDPSession(); meter(cdp, 'page'); await cdp.send('Network.enable')
   await p.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 120000 })
-  await p.goto(`${url}/shimmer`, { waitUntil: 'load', timeout: 120000 })
+  await p.goto(`${url}/privacy`, { waitUntil: 'load', timeout: 120000 })   // a still page (the /shimmer front door redirects); same layout, same manifest + worker
 
   // 1 · manifest + installability
   const man = await p.evaluate(async () => { const l = document.querySelector('link[rel="manifest"]') as HTMLLinkElement | null; if (!l) return null; return { href: l.href, j: await (await fetch(l.href)).json() } })
