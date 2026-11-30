@@ -51,6 +51,7 @@ try {
     W.__dc = (secs: number, ctl: string) => new Promise(res => {
       const D = W.__drive, f = new Function('s', 'return ' + ctl) as (s: any) => any
       const t0 = vt.now, samples: any[] = []
+      D.input(f(D.state()))   // the plan's input is in BEFORE its first frame, so every frame rate starts at t0 (else a run starts one frame late: 50 ms at 20 fps)
       const tick = () => {
         const s = D.state(), sh = D.shown ? D.shown() : { x: s.x, y: s.y, z: s.z, yaw: s.yaw }, ca = D.camAt ? D.camAt() : null
         samples.push({ t: (vt.now - t0) / 1000, x: s.x, z: s.z, y: s.y, yaw: s.yaw, fwd: s.fwd, vx: s.vx, vz: s.vz, sx: sh.x, sz: sh.z, ca })
@@ -91,9 +92,12 @@ try {
   const accel = async (ms: number) => {
     await tp(flat.x, flat.z, 0, 0)
     const s = await run(6.2, '({ throttle: 1, steer: 0, handbrake: false })', ms)
+    // interpolated between frames, so a 50 ms frame does not round the answer up by half a frame
     const i60 = s.findIndex(q => q.fwd >= 26.82)
-    const at6 = s.find(q => q.t >= 6) ?? s[s.length - 1]
-    return { t60: i60 >= 0 ? s[i60].t : NaN, d6: Math.hypot(at6.x - s[0].x, at6.z - s[0].z), v6: at6.fwd, frames: s.length }
+    const t60 = i60 > 0 ? s[i60 - 1].t + (s[i60].t - s[i60 - 1].t) * (26.82 - s[i60 - 1].fwd) / (s[i60].fwd - s[i60 - 1].fwd) : NaN
+    const j = s.findIndex(q => q.t >= 6), u = j > 0 ? (6 - s[j - 1].t) / (s[j].t - s[j - 1].t) : 1
+    const x6 = j > 0 ? s[j - 1].x + (s[j].x - s[j - 1].x) * u : s[s.length - 1].x, z6 = j > 0 ? s[j - 1].z + (s[j].z - s[j - 1].z) * u : s[s.length - 1].z
+    return { t60, d6: Math.hypot(x6 - flat.x, z6 - flat.z), v6: s[j]?.fwd ?? NaN, frames: s.length }
   }
   const a60 = await accel(1000 / 60), a20 = await accel(1000 / 20)
   Object.assign(nums, { t60_60fps: +a60.t60.toFixed(2), t60_20fps: +a20.t60.toFixed(2), d6_60fps: +a60.d6.toFixed(1), d6_20fps: +a20.d6.toFixed(1) })
