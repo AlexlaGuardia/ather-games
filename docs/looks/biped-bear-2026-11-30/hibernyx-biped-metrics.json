@@ -1,89 +1,195 @@
 {
  "form": "hibernyx",
- "bones": 26,
- "glb_bytes": 639100,
- "tris": {
-  "body": 10766,
-  "eyes": 8640,
-  "aura": 432
- },
- "rear": {
-  "a": 1.25,
-  "back": 0.25,
-  "arm": 1.0,
-  "out": 0.35,
-  "elbow": 0.3,
-  "neck": 0.95,
-  "head": 0.05,
-  "nT": [
+ "sculpt": "upright (sculpt_hibup.py)",
+ "landmarks": {
+  "pelvis": [
    0,
-   0.05,
-   0.12
+   0.4,
+   -0.02
   ],
-  "tail": 0.8
+  "spine": [
+   0,
+   0.62,
+   -0.02
+  ],
+  "chest": [
+   0,
+   0.84,
+   0
+  ],
+  "neck": [
+   0,
+   0.98,
+   0.02
+  ],
+  "head": [
+   0,
+   1.08,
+   0.04
+  ],
+  "ear": [
+   0.18,
+   1.3150000000000002,
+   0.012500000000000004
+  ],
+  "arm": [
+   [
+    0.31,
+    0.88,
+    0.02
+   ],
+   [
+    0.39,
+    0.68,
+    0.07
+   ],
+   [
+    0.44,
+    0.48,
+    0.12
+   ]
+  ],
+  "leg": [
+   [
+    0.17,
+    0.38,
+    0
+   ],
+   [
+    0.18,
+    0.21,
+    0.03
+   ],
+   [
+    0.19,
+    0.075,
+    -0.03
+   ],
+   [
+    0.19,
+    0.025,
+    0.17
+   ]
+  ],
+  "tail": [
+   [
+    0,
+    0.36,
+    -0.25
+   ],
+   [
+    0,
+    0.36,
+    -0.29
+   ],
+   [
+    0,
+    0.36,
+    -0.32
+   ],
+   [
+    0,
+    0.36,
+    -0.35
+   ]
+  ]
  },
- "lift": -0.0101,
- "bake_edge_stretch_p1_p99": [
-  0.5,
-  3.82
- ],
- "rest_height_m": 0.971,
- "hip_y_glb": 0.422,
  "solved": {
   "sit": {
-   "drop": -0.26682536602020274,
-   "tail": 1.6,
-   "floor_lift": 0.0502
+   "drop": -0.07072670459747317,
+   "tail": -1.1999998331069945,
+   "floor_lift": 0.001
   },
   "lie": {
-   "drop": -0.04935400485992435,
-   "tail": -1.1999998331069945,
-   "floor_lift": 0.0011
+   "drop": -0.031729030609130876,
+   "tail": -1.1999998331069945
   },
   "idle": {
    "floor_lift": 0.001
   }
  },
+ "weights_by_bone": {
+  "root": 0,
+  "pelvis": 1527,
+  "spine": 1426,
+  "chest": 529,
+  "neck": 38,
+  "head": 818,
+  "ear_l": 98,
+  "arm_l_up": 173,
+  "arm_l_lo": 145,
+  "hand_l": 211,
+  "leg_l_up": 107,
+  "leg_l_lo": 40,
+  "leg_l_mt": 200,
+  "leg_l_paw": 27,
+  "ear_r": 99,
+  "arm_r_up": 185,
+  "arm_r_lo": 144,
+  "hand_r": 203,
+  "leg_r_up": 28,
+  "leg_r_lo": 28,
+  "leg_r_mt": 171,
+  "leg_r_paw": 23,
+  "tail1": 31,
+  "tail2": 77,
+  "tail3": 34,
+  "tail4": 0
+ },
+ "bones": 26,
+ "glb_bytes": 609892,
+ "tris": {
+  "body": 9508,
+  "eyes": 8640,
+  "aura": 432
+ },
  "weights_bad": 0,
- "com_minus_feet_z": 0.076,
+ "glb_long": 0.6935,
+ "glb_tall": 1.3962,
+ "span_glb": 1.0741,
+ "body_verts": 6362,
+ "aura_tris": 432,
+ "rest_height_m": 0.977,
  "walk": {
   "dur_s": 0.376,
-  "lowest_m": -0.0005,
-  "edge_stretch_p99": 1.3,
-  "edge_stretch_max": 3.54,
-  "leg_reach_ratio_max": 1.02,
-  "planted_foot_drift_max_m": 0.0018,
+  "lowest_m": -0.0001,
+  "edge_stretch_p99": 1.85,
+  "edge_stretch_max": 7.04,
+  "leg_reach_ratio_max": 0.98,
+  "planted_foot_drift_max_m": 0.001,
   "stride_m": 0.158,
   "plays_1to1_at_mps": 0.42
  },
  "run": {
   "dur_s": 0.365,
-  "lowest_m": -0.0012,
-  "edge_stretch_p99": 1.64,
-  "edge_stretch_max": 4.5,
-  "leg_reach_ratio_max": 1.03,
-  "planted_foot_drift_max_m": 0.0033,
+  "lowest_m": -0.0005,
+  "edge_stretch_p99": 3.25,
+  "edge_stretch_max": 17.76,
+  "leg_reach_ratio_max": 0.96,
+  "planted_foot_drift_max_m": 0.0045,
   "stride_m": 0.42,
   "plays_1to1_at_mps": 1.15
  },
  "idle": {
   "dur_s": 4.8,
   "lowest_m": 0.0007,
-  "edge_stretch_p99": 1.31,
-  "edge_stretch_max": 3.44
+  "edge_stretch_p99": 1.71,
+  "edge_stretch_max": 5.15
  },
  "sit": {
   "dur_s": 5.0,
-  "lowest_m": 0.0004,
-  "edge_stretch_p99": 2.01,
-  "edge_stretch_max": 4.88,
-  "leg_reach_ratio_max": 0.32
+  "lowest_m": 0.0007,
+  "edge_stretch_p99": 3.75,
+  "edge_stretch_max": 14.91,
+  "leg_reach_ratio_max": 0.91
  },
  "lie": {
   "dur_s": 5.6,
-  "lowest_m": 0.0005,
-  "edge_stretch_p99": 2.31,
-  "edge_stretch_max": 6.55,
+  "lowest_m": 0.0035,
+  "edge_stretch_p99": 6.68,
+  "edge_stretch_max": 36.21,
   "leg_reach_ratio_max": 1.0
- }
+ },
+ "all_lowest_with_aura_glb": -0.0007,
+ "body_mean_top": 1.3986
 }

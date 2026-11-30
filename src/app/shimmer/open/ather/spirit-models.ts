@@ -928,8 +928,13 @@ export const LUMEBEAR_AWAKENED: Readonly<Record<string, SpiritLook>> = {
 // swirl), Tidebvex the sprinter (head low, eyes shut in a grin, a frost mane swept back), Tidebmyr calm on four legs under a tall ice crest.
 // 'aura' = her motif as ENERGY: cold light where the ice breaks out / the swirl + snowflakes / the mane spikes + streaks / the crest + motes.
 // Body tris <= 12.7k each (the 19k awakened budget). glbLen = metrics glb_long.
-export const TIDEBEAR_AW_DIAL: Readonly<Record<string, number>> = { tidebrok: 3.6, hibernyx: 4.0, tidebvex: 3.3, tidebmyr: 3.4 }
-export const TIDEBEAR_AW_LEN: Readonly<Record<string, number>> = { tidebrok: 1.1057, hibernyx: 0.9832, tidebvex: 1.375, tidebmyr: 1.1621 }
+// M311 s2 (Alex 11-30): Tidebrok, Hibernyx and Tidebvex STAND UP on the 26-bone biped plan (docs/looks/biped-bear-2026-11-30: the first two
+// baked up off their own quad rig, Hibernyx re-sculpted upright); Tidebmyr stays on four legs. Their dials keep each one's standing top in
+// game where it stood on four legs (dial x old glb_tall / biped glb_tall); glbLen = the biped metrics' glb_long.
+export const TIDEBEAR_AW_DIAL: Readonly<Record<string, number>> = { tidebrok: 2.956, hibernyx: 3.569, tidebvex: 2.261, tidebmyr: 3.4 }
+export const TIDEBEAR_AW_LEN: Readonly<Record<string, number>> = { tidebrok: 1.1399, hibernyx: 0.6935, tidebvex: 1.1067, tidebmyr: 1.1621 }
+/** M311 s2: the forms on the biped plan (their metrics live in docs/looks/biped-bear-2026-11-30) */
+export const TIDEBEAR_BIPED: ReadonlySet<string> = new Set(['tidebrok', 'hibernyx', 'tidebvex'])
 const tidebearAw = (name: string, aura: string): SpiritLook => {
   const b = SECOND_FORMS['water-bear']!.water!, base = SPIRIT_RIGS['water-bear']!, h = base.h * TIDEBEAR_AW_DIAL[name]
   return { ...b, name, url: `/open/spirits/${name}-rigged.glb`, h, trot: grownTrot(base.trot, base.h, h), rig: { ...b.rig!, glbLen: TIDEBEAR_AW_LEN[name] },

@@ -1,13 +1,13 @@
 // BETA M244 sheet 27: Tidebear's four AWAKENED forms (public, art locked Alex 'yes x 24'), the second Dewbear-line sheet: the slug cocoon's break-out.
 // Run: npx tsx src/app/shimmer/open/ather/spirit-tidebearaw.test.ts
 import { existsSync, readFileSync, statSync } from 'node:fs'
-import { AWAKENED_FORMS, TIDEBEAR_AWAKENED, TIDEBEAR_AW_DIAL, SECOND_FORMS, formGrow } from './spirit-models'
+import { AWAKENED_FORMS, TIDEBEAR_AWAKENED, TIDEBEAR_AW_DIAL, TIDEBEAR_BIPED, SECOND_FORMS, BEAR_GLB_TALL, formGrow } from './spirit-models'
 import { AWAKENED_BRANCHES, AWAKENED_NAMES } from '../../spirits/spirit'
 import { PUBLIC_FORMS } from './spirit-public'
 import { GALLERY } from '../../dev/editors/spirit-gallery'
 let pass = 0; const fails: string[] = []
 const ok = (c: boolean, m: string) => { if (c) pass++; else fails.push(m) }
-const CANON = '/root/athernyx/CANON/world/spirits-species.md', DIR = 'docs/looks/m244-tidebear-2026-11-30'
+const CANON = '/root/athernyx/CANON/world/spirits-species.md', DIR = 'docs/looks/m244-tidebear-2026-11-30', BIP = 'docs/looks/biped-bear-2026-11-30'
 // names: word for word off the canon line 'Tidebear (Water): Tidebrok . Hibernyx (Virtuoso, pure; ruled 2026-07-05) . Tidebvex . Tidebmyr'
 const line = existsSync(CANON) ? readFileSync(CANON, 'utf8').split('\n').find(x => x.includes('**Tidebear (Water):**')) ?? '' : ''
 const canon = line.replace(/.*\*\*Tidebear \(Water\):\*\*/, '').replace(/\*|\([^)]*\)/g, '').split('·').map(x => x.trim())
@@ -18,18 +18,26 @@ ok(looks.every(n => AWAKENED_FORMS[n] === TIDEBEAR_AWAKENED[n]) && Object.keys(T
 // gallery: four rows, consecutive, water-bear + water, branch order
 const rows = GALLERY.filter(r => r.aw && r.sp === 'water-bear' && r.el === 'water')
 ok(rows.length === 4 && rows.every((r, i) => r.num === rows[0].num + i && r.name === named[i] && r.aw!.look === looks[i] && r.aw!.branch === AWAKENED_BRANCHES[i]), `Tidebear's four rows in branch order, consecutive (#${rows.map(r => r.num)}: ${rows.map(r => r.name)})`)
-const parent = SECOND_FORMS['water-bear']!.water!, M: Record<string, any> = {}
+const parent = SECOND_FORMS['water-bear']!.water!, M: Record<string, any> = {}, Q: Record<string, any> = {}
+// M311 s2: the upright three read the biped metrics (rig_bipbear.py / rig_hibup.py); Q = the four-leg sheet-31 metrics
 for (const n of looks) {
-  const L = TIDEBEAR_AWAKENED[n], m = M[n] = JSON.parse(readFileSync(`${DIR}/${n}-metrics.json`, 'utf8'))
+  const bip = TIDEBEAR_BIPED.has(n), L = TIDEBEAR_AWAKENED[n], q = Q[n] = JSON.parse(readFileSync(`${DIR}/${n}-metrics.json`, 'utf8'))
+  const m = M[n] = bip ? JSON.parse(readFileSync(`${BIP}/${n}-biped-metrics.json`, 'utf8')) : q
   ok(L.url === `/open/spirits/${n}-rigged.glb` && existsSync(`public${L.url}`) && statSync(`public${L.url}`).size === m.glb_bytes, `${n}: her glb is in public/ and is the one the metrics measured (${m.glb_bytes} B)`)
   ok(existsSync(`public/open/spirits/${n}-icon.png`), `${n}: gallery icon (our render)`)
   ok(!PUBLIC_FORMS.has(n), `${n}: not in PUBLIC_FORMS (PUBLIC_FORMS is the base-form list; awakenings go public by line: AWAKEN_PUBLIC_LINES)`)
-  ok(TIDEBEAR_AW_DIAL[n] > formGrow('tidebear') && L.h > parent.h * 1.2, `${n}: the break-out is bigger than the cocoon (dial ${TIDEBEAR_AW_DIAL[n]} vs ${formGrow('tidebear')})`)
+  // M311 s2 (meaning moved): a dial is metres per glb unit, and the upright glbs are taller, so the upright three compare standing TOPS
+  if (!bip) ok(TIDEBEAR_AW_DIAL[n] > formGrow('tidebear') && L.h > parent.h * 1.2, `${n}: the break-out is bigger than the cocoon (dial ${TIDEBEAR_AW_DIAL[n]} vs ${formGrow('tidebear')})`)
+  else ok(L.h * m.glb_tall > parent.h * BEAR_GLB_TALL.tidebear, `${n}: the break-out stands taller than the cocoon (${(L.h * m.glb_tall).toFixed(2)} vs ${(parent.h * BEAR_GLB_TALL.tidebear).toFixed(2)} m)`)
   ok(L.form === 'water' && L.glow?.part === 'aura' && L.glow.energy === true && m.aura_tris > 0, `${n}: the motif (aura part, ${m.aura_tris} tris) glows as energy`)
   ok(Math.abs(L.rig!.glbLen - m.glb_long) < 1e-3, `${n}: glbLen = her metrics (${m.glb_long})`)
   ok(m.body_verts <= 9800, `${n}: body under ~9k verts (${m.body_verts})`)
-  // the Dewbear line's skeleton plan (rig_bear.py via rig_lumaw.py via rig_tidebaw.py): 24 bones, the bear's clips
-  ok(m.bones === 24 && ['idle', 'walk', 'run', 'sit', 'lie'].every(c => m[c]), `${n}: the Dewbear line's 24-bone quadruped plan (${m.bones} bones)`)
+  // the Dewbear line's skeleton plan (rig_bear.py via rig_lumaw.py via rig_tidebaw.py): 24 bones, the bear's clips; M311 s2: the upright
+  // three on the 26-bone biped plan (plans/biped.py), Tidebmyr (her art on four legs) stays on the quad
+  ok(m.bones === (bip ? 26 : 24) && ['idle', 'walk', 'run', 'sit', 'lie'].every(c => m[c]), `${n}: ${bip ? 'the 26-bone biped' : "the Dewbear line's 24-bone quadruped"} plan (${m.bones} bones)`)
+  // M311 s2: standing UP she keeps her size in game: her standing top (h x glb_tall) = the one she had on four legs (dial 3.6 / 4.0 / 3.3)
+  const QUAD_DIAL: Record<string, number> = { tidebrok: 3.6, hibernyx: 4.0, tidebvex: 3.3 }, top = L.h * m.glb_tall, was = (L.h / TIDEBEAR_AW_DIAL[n]) * QUAD_DIAL[n] * q.glb_tall
+  if (bip) ok(Math.abs(top - was) < 0.01 * was, `${n}: upright she stands as tall in game as on four legs (${top.toFixed(3)} vs ${was.toFixed(3)} m)`)
   ok(m.walk.planted_foot_drift_max_m < 0.01, `${n}: planted feet hold in the walk (${m.walk.planted_foot_drift_max_m} m)`)
   ok(['idle', 'walk', 'run', 'sit', 'lie'].every(c => m[c].lowest_m > -0.0015) && m.all_lowest_with_aura_glb > -0.004, `${n}: body / eyes / aura keep above the ground (lowest ${m.all_lowest_with_aura_glb} glb)`)
   ok(m.idle.lowest_m < 0.004, `${n}: stands on the ground (idle lowest ${m.idle.lowest_m} m)`)
@@ -55,8 +63,11 @@ for (const n of looks) { const c = bodyColour(`public/open/spirits/${n}-rigged.g
 const br = M.tidebrok, hb = M.hibernyx, bv = M.tidebvex, my = M.tidebmyr, D = TIDEBEAR_AW_DIAL
 ok(br.span_glb > Math.max(hb.span_glb, bv.span_glb, my.span_glb), `tidebrok the widest (spans ${[br, hb, bv, my].map(x => x.span_glb)})`)
 ok(D.hibernyx > Math.max(D.tidebrok, D.tidebvex, D.tidebmyr), 'hibernyx the biggest (canon: colossal ice-titan)')
-ok(bv.body_mean_top < Math.min(br.body_mean_top, hb.body_mean_top, my.body_mean_top) && bv.glb_long > Math.max(br.glb_long, hb.glb_long, my.glb_long), `tidebvex the lowest + longest, head down to sprint (tops ${[br, hb, bv, my].map(x => x.body_mean_top)})`)
-ok(my.body_mean_top > Math.max(br.body_mean_top, hb.body_mean_top, bv.body_mean_top), 'tidebmyr the tallest top (her crest)')
+// M311 s2 (meaning moved: three of them stand UP now): 'Tidebvex lowest + longest, Tidebmyr tallest top' were four-leg silhouettes. Now
+// the upright three stand over Tidebmyr's four-leg top, she is the longest nose to tail (on four legs) and Hibernyx (re-sculpted upright,
+// her art: a round standing bear) the shortest nose to tail of the upright three
+ok([br, hb, bv].every(x => x.body_mean_top > my.body_mean_top), `the upright three stand over Tidebmyr's four-leg top (tops ${[br, hb, bv, my].map(x => x.body_mean_top)})`)
+ok(my.glb_long > Math.max(br.glb_long, hb.glb_long, bv.glb_long) && hb.glb_long < Math.min(br.glb_long, bv.glb_long), `tidebmyr the longest on four legs, hibernyx the shortest upright (longs ${[br, hb, bv, my].map(x => x.glb_long)})`)
 const sig = [br, hb, bv, my].map(x => [x.span_glb, x.body_mean_top, x.glb_long])
 ok(sig.every((a, i) => sig.every((b, j) => i === j || a.some((v, k) => Math.abs(v - b[k]) > 0.03))), `four different bodies (span / top / long: ${JSON.stringify(sig)})`)
 ok(Object.keys(TIDEBEAR_AWAKENED).length === 4, 'four forms')

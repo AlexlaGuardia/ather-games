@@ -1,12 +1,5 @@
 {
  "form": "tidebvex",
- "bones": 26,
- "glb_bytes": 483404,
- "tris": {
-  "body": 12558,
-  "eyes": 1056,
-  "aura": 1440
- },
  "rear": {
   "a": 0.95,
   "back": 0.2,
@@ -19,16 +12,15 @@
  },
  "lift": -0.0054,
  "bake_edge_stretch_p1_p99": [
-  0.55,
-  3.46
+  0.57,
+  3.77
  ],
- "rest_height_m": 1.016,
  "hip_y_glb": 0.378,
  "solved": {
   "sit": {
-   "drop": -0.16332721710205078,
-   "tail": -0.2840432882308959,
-   "floor_lift": 0.001
+   "drop": -0.24891178607940678,
+   "tail": 1.6,
+   "floor_lift": 0.0384
   },
   "lie": {
    "drop": 0.02789633274078366,
@@ -39,13 +31,43 @@
    "floor_lift": 0.001
   }
  },
- "weights_bad": 0,
  "com_minus_feet_z": 0.041,
+ "s2": {
+  "relaxed_verts": 972,
+  "recoloured_verts": 3928,
+  "reaim": {
+   "keep_baked": 0.5,
+   "spikes": 44,
+   "turned_deg_mean": 20.8,
+   "turned_deg_max": 27.2,
+   "verts": 2094,
+   "aura_verts": 832
+  }
+ },
+ "relax": {
+  "hip": 0.22,
+  "neck": 0.2,
+  "iters": 24
+ },
+ "bones": 26,
+ "glb_bytes": 483404,
+ "tris": {
+  "body": 12558,
+  "eyes": 1056,
+  "aura": 1440
+ },
+ "weights_bad": 0,
+ "glb_long": 1.1067,
+ "glb_tall": 1.4705,
+ "span_glb": 0.8083,
+ "body_verts": 6617,
+ "aura_tris": 1440,
+ "rest_height_m": 1.029,
  "walk": {
   "dur_s": 0.376,
   "lowest_m": -0.0003,
   "edge_stretch_p99": 1.25,
-  "edge_stretch_max": 2.76,
+  "edge_stretch_max": 2.68,
   "leg_reach_ratio_max": 1.02,
   "planted_foot_drift_max_m": 0.0018,
   "stride_m": 0.158,
@@ -54,8 +76,8 @@
  "run": {
   "dur_s": 0.365,
   "lowest_m": -0.0009,
-  "edge_stretch_p99": 1.5,
-  "edge_stretch_max": 4.62,
+  "edge_stretch_p99": 1.52,
+  "edge_stretch_max": 4.35,
   "leg_reach_ratio_max": 1.04,
   "planted_foot_drift_max_m": 0.0027,
   "stride_m": 0.42,
@@ -64,21 +86,23 @@
  "idle": {
   "dur_s": 4.8,
   "lowest_m": 0.0007,
-  "edge_stretch_p99": 1.38,
+  "edge_stretch_p99": 1.31,
   "edge_stretch_max": 3.3
  },
  "sit": {
   "dur_s": 5.0,
-  "lowest_m": 0.0007,
-  "edge_stretch_p99": 1.7,
-  "edge_stretch_max": 7.45,
-  "leg_reach_ratio_max": 0.55
+  "lowest_m": 0.0006,
+  "edge_stretch_p99": 2.3,
+  "edge_stretch_max": 10.92,
+  "leg_reach_ratio_max": 0.36
  },
  "lie": {
   "dur_s": 5.6,
   "lowest_m": 0.0005,
-  "edge_stretch_p99": 2.97,
-  "edge_stretch_max": 12.62,
+  "edge_stretch_p99": 2.87,
+  "edge_stretch_max": 13.35,
   "leg_reach_ratio_max": 1.0
- }
+ },
+ "all_lowest_with_aura_glb": -0.0012,
+ "body_mean_top": 1.467
 }

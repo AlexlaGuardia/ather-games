@@ -1,12 +1,5 @@
 {
  "form": "tidebrok",
- "bones": 26,
- "glb_bytes": 636676,
- "tris": {
-  "body": 11066,
-  "eyes": 8640,
-  "aura": 768
- },
  "rear": {
   "a": 1.1,
   "back": 0.25,
@@ -19,10 +12,9 @@
  },
  "lift": -0.0092,
  "bake_edge_stretch_p1_p99": [
-  0.56,
-  5.08
+  0.54,
+  4.83
  ],
- "rest_height_m": 1.062,
  "hip_y_glb": 0.389,
  "solved": {
   "sit": {
@@ -39,13 +31,43 @@
    "floor_lift": 0.001
   }
  },
- "weights_bad": 0,
  "com_minus_feet_z": -0.006,
+ "s2": {
+  "relaxed_verts": 601,
+  "recoloured_verts": 3422,
+  "reaim": {
+   "keep_baked": 0.3,
+   "spikes": 24,
+   "turned_deg_mean": 15.3,
+   "turned_deg_max": 42.0,
+   "verts": 1626,
+   "aura_verts": 398
+  }
+ },
+ "relax": {
+  "hip": 0.22,
+  "neck": 0.2,
+  "iters": 24
+ },
+ "bones": 26,
+ "glb_bytes": 636680,
+ "tris": {
+  "body": 11066,
+  "eyes": 8640,
+  "aura": 768
+ },
+ "weights_bad": 0,
+ "glb_long": 1.1399,
+ "glb_tall": 1.5167,
+ "span_glb": 1.139,
+ "body_verts": 6565,
+ "aura_tris": 768,
+ "rest_height_m": 1.062,
  "walk": {
   "dur_s": 0.376,
   "lowest_m": -0.0004,
-  "edge_stretch_p99": 1.24,
-  "edge_stretch_max": 4.29,
+  "edge_stretch_p99": 1.25,
+  "edge_stretch_max": 3.71,
   "leg_reach_ratio_max": 1.02,
   "planted_foot_drift_max_m": 0.0018,
   "stride_m": 0.158,
@@ -54,8 +76,8 @@
  "run": {
   "dur_s": 0.365,
   "lowest_m": -0.0009,
-  "edge_stretch_p99": 1.5,
-  "edge_stretch_max": 6.61,
+  "edge_stretch_p99": 1.49,
+  "edge_stretch_max": 5.83,
   "leg_reach_ratio_max": 1.05,
   "planted_foot_drift_max_m": 0.0028,
   "stride_m": 0.42,
@@ -65,20 +87,22 @@
   "dur_s": 4.8,
   "lowest_m": 0.0007,
   "edge_stretch_p99": 1.4,
-  "edge_stretch_max": 2.73
+  "edge_stretch_max": 3.33
  },
  "sit": {
   "dur_s": 5.0,
   "lowest_m": 0.0005,
-  "edge_stretch_p99": 1.69,
-  "edge_stretch_max": 9.73,
+  "edge_stretch_p99": 1.7,
+  "edge_stretch_max": 8.76,
   "leg_reach_ratio_max": 0.46
  },
  "lie": {
   "dur_s": 5.6,
   "lowest_m": 0.0007,
-  "edge_stretch_p99": 2.17,
+  "edge_stretch_p99": 2.25,
   "edge_stretch_max": 7.87,
   "leg_reach_ratio_max": 1.0
- }
+ },
+ "all_lowest_with_aura_glb": -0.0013,
+ "body_mean_top": 1.5133
 }

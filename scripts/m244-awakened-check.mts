@@ -116,7 +116,7 @@ try {
         ok(lo >= -0.0015, `#${row.num} ${c}: lowest body / aura vertex ${(lo * 1000).toFixed(1)} mm glb (>= 0)`)
       }
     }
-    if (look === 'vulnarkor' || look === 'orethar') {
+    if (look === 'vulnarkor' || look === 'orethar' || ['tidebrok', 'hibernyx', 'tidebvex'].includes(look)) {   // + M311 s2: the upright Tidebears
       const s1 = await sample('walk', 14, 70)
       const legs = (s1?.names ?? []).filter(x => /^b_leg_[lr]_(up|lo|mt|paw)$/.test(x)), d = (s1?.out ?? []).map(o => (o.bones.b_leg_l_paw?.[2] ?? 0) - (o.bones.b_leg_r_paw?.[2] ?? 0))
       ok(legs.length === 8 && !(s1?.names ?? []).some(x => /^b_(fl|fr|hl|hr)_/.test(x)), `#${row.num} upright on the biped rig (${legs.length} leg bones), no quadruped legs`)
