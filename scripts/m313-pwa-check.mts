@@ -24,8 +24,8 @@ const MB = (b: number) => (b / 1048576).toFixed(1) + ' MB'
 const isAsset = (u: string) => { try { const x = new URL(u); return x.origin === url && !x.search && (/^\/icon-(192|512)\.png$/.test(x.pathname) || /^\/open\/wilds\/[^/]+\.(biome|bin)$/.test(x.pathname) || /^\/open\/.+\.(glb|gltf|png|jpe?g|webp|avif|ktx2|svg|ogg|mp3|wav|m4a|woff2?)$/.test(x.pathname)) } catch { return false } }
 
 // ── byte meter: the page's requests + the worker's own (it fetches from the network on a miss) ──
-interface Tally { net: number; swNet: number; fromSw: number; fromSwAssets: number; assetReqs: number; swAnsweredNonAsset: string[]; by: Record<string, number> }
-let T: Tally = { net: 0, swNet: 0, fromSw: 0, fromSwAssets: 0, assetReqs: 0, swAnsweredNonAsset: [], by: {} }
+interface Tally { net: number; swNet: number; fromSw: number; fromSwAssets: number; assetReqs: number; swAnsweredNonAsset: string[]; by: Record<string, number>; ab: Record<string, number>; swPaths: Set<string> }
+let T: Tally = { net: 0, swNet: 0, fromSw: 0, fromSwAssets: 0, assetReqs: 0, swAnsweredNonAsset: [], by: {}, ab: {}, swPaths: new Set() }
 const top = (by: Record<string, number>) => Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([u, b]) => `${MB(b)} ${u}`).join('\n      ')
 const meter = (s: CDPSession, side: 'page' | 'sw') => {
   const seen = new Map<string, { url: string; fromSw: boolean }>()
@@ -33,6 +33,7 @@ const meter = (s: CDPSession, side: 'page' | 'sw') => {
   s.on('Network.loadingFinished', (e: any) => {
     const r = seen.get(e.requestId); if (!r) return
     const key = `${side}${r.fromSw ? '(via sw)' : ''} ${new URL(r.url).pathname}`; T.by[key] = (T.by[key] ?? 0) + e.encodedDataLength
+    if (isAsset(r.url)) { const pa = new URL(r.url).pathname; T.ab[pa] = (T.ab[pa] ?? 0) + (side === 'sw' || !r.fromSw ? e.encodedDataLength : 0); if (side === 'page' && r.fromSw) T.swPaths.add(pa) }
     if (side === 'sw') { T.swNet += e.encodedDataLength; return }
     if (isAsset(r.url)) T.assetReqs++
     if (r.fromSw) { T.fromSw++; if (isAsset(r.url)) T.fromSwAssets++; else T.swAnsweredNonAsset.push(r.url) } else T.net += e.encodedDataLength
@@ -84,7 +85,7 @@ try {
     await cdp.send('Network.clearBrowserCache')
   }
   const wilds = async (label: string) => {
-    T = { net: 0, swNet: 0, fromSw: 0, fromSwAssets: 0, assetReqs: 0, swAnsweredNonAsset: [], by: {} }
+    T = { net: 0, swNet: 0, fromSw: 0, fromSwAssets: 0, assetReqs: 0, swAnsweredNonAsset: [], by: {}, ab: {}, swPaths: new Set() }
     await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
     const inW = await until(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds'), 240000)
     await sleep(6000); await dismissStartCard(p, 30000).catch(() => false)
@@ -102,11 +103,17 @@ try {
   ok(mid.controlled, 'the worker controls the page')
   ok(mid.keys.length === 1 && mid.keys[0] === `ather-assets-${mid.build}`, `exactly one asset cache, named for the server build ${mid.build} (${mid.keys.join(', ')})`)
   const second = await wilds('2')
-  const n1 = first.net + first.swNet, n2 = second.net + second.swNet
-  console.log(`  READING bytes: load 1 ${MB(n1)} · load 2 ${MB(n2)} (${n1 ? Math.round(100 * n2 / n1) : 0}%) · load 2 asset hits ${second.fromSwAssets}/${second.assetReqs} · cache entries ${JSON.stringify((await swState(p)).sizes)}`)
-  ok(second.fromSwAssets > 0 && second.fromSwAssets >= second.assetReqs * 0.9, `load 2: the worker answered >= 90% of the asset requests (${second.fromSwAssets}/${second.assetReqs})`)
-  ok(second.swNet < 1048576, `load 2: the worker went to the network for < 1 MB of assets (${MB(second.swNet)})`)
-  ok(n2 < n1 * 0.5, `load 2 moved under half the bytes of load 1 (${MB(n2)} vs ${MB(n1)})`)
+  // ★ the game rotates music takes per load, so a take load 1 never fetched is NEW, not a cache miss: count only the assets BOTH loads touched
+  const rep = Object.keys(second.ab).filter(k => k in first.ab), fresh = Object.keys(second.ab).filter(k => !(k in first.ab))
+  const sum = (m: Record<string, number>, ks: string[]) => ks.reduce((t, k) => t + m[k], 0)
+  const n1 = sum(first.ab, rep), n2 = sum(second.ab, rep), repSw = rep.filter(k => second.swPaths.has(k))
+  const repNet = rep.filter(k => !second.swPaths.has(k)).reduce((t, k) => t + second.ab[k], 0)
+  console.log(`  READING total: load 1 ${MB(first.net + first.swNet)} · load 2 ${MB(second.net + second.swNet)} · cache entries ${JSON.stringify((await swState(p)).sizes)}`)
+  console.log(`  READING repeated assets (in both loads): ${rep.length} · load 1 ${MB(n1)} -> load 2 ${MB(n2)} · answered by the worker ${repSw.length}/${rep.length}`)
+  console.log(`  EXCLUDED (new in load 2, not in load 1): ${fresh.length} ${MB(sum(second.ab, fresh))}: ${fresh.map(k => `${k}=${MB(second.ab[k])}`).join(' ') || 'none'}`)
+  ok(rep.length > 0 && repSw.length >= rep.length * 0.9, `load 2: the worker answered >= 90% of the repeated assets (${repSw.length}/${rep.length})`)
+  ok(repNet < 1048576, `load 2: the repeated assets cost < 1 MB of network (${MB(repNet)})`)
+  ok(n2 < n1 * 0.5, `load 2 moved under half the bytes of load 1 on the repeated assets (${MB(n2)} vs ${MB(n1)})`)
   await p.screenshot({ path: '/tmp/m313-wilds-1280.png' })
 } catch (e) { ok(false, `crashed: ${String(e).slice(0, 300)}`) }
 ok(errs.length === 0, `0 page errors (${errs.length}) ${errs.slice(0, 3).join(' | ')}`)
