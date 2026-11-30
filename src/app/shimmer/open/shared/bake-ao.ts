@@ -58,5 +58,6 @@ export function bakeAO<G extends THREE.BufferGeometry>(g: G, o: AOOpts): G {
   }
   col.needsUpdate = true
   g.userData.ao = s
+  try { if (typeof window !== 'undefined') { const w = window as unknown as { __bakeAO?: { strength: number; n: number } }; (w.__bakeAO ??= { strength: s, n: 0 }).n++ } } catch { /* probe only */ }
   return g
 }
