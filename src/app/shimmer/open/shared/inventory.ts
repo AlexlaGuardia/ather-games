@@ -204,11 +204,11 @@ export const BAIT_FROM: Readonly<Record<string, number>> = { mast: 2, shimmersca
 export const BAIT_PAGE = 'bait_page'
 export const GIFT_YARROW_TAUGHT = 'yarrow_teach', GIFT_BAIT_READ = 'bait_page_read'
 export const YARROW_GIFT_BAIT = 3
-OPEN_ITEMS[BAIT_PAGE] = { name: 'Bait Page', blurb: 'A folded page from Yarrow. Read it once: every bait you cut after makes one more.', icon: '', stack: 1, kind: 'material' }
+OPEN_ITEMS[BAIT_PAGE] = { name: 'Bait Page', blurb: 'A folded page from Yarrow. Read it once: every bait you cut after makes one more.', icon: '/open/icons/journal-page.svg', stack: 1, kind: 'material' }
 export const hasGift = (inv: Inv, g: string) => (inv.gifts ?? []).includes(g)
 // KAEL'S INVITE (BETA M73, opening-chain.ts): the note the keeper carries from the start. Handed once (GIFT_KAEL_INVITE) by the
 //    chain's store, never by newInv: an old keeper already past Kael's yard is not handed one (the old-save rule).
-OPEN_ITEMS[KAEL_INVITE] = { name: KAEL_INVITE_NAME, blurb: KAEL_INVITE_BLURB, icon: '', stack: 1, kind: 'material' }
+OPEN_ITEMS[KAEL_INVITE] = { name: KAEL_INVITE_NAME, blurb: KAEL_INVITE_BLURB, icon: '/open/icons/kael-invite.svg', stack: 1, kind: 'material' }
 /** Hand the note once: null when it was already handed (read or not) or the bag has no room (the store retries later). */
 export function giveInvite(inv: Inv): Inv | null {
   if (hasGift(inv, GIFT_KAEL_INVITE)) return null
@@ -216,7 +216,7 @@ export function giveInvite(inv: Inv): Inv | null {
   return r.left > 0 ? null : withGift(r.inv, GIFT_KAEL_INVITE)
 }
 // KAEL'S JOURNAL PAGE (BETA M73 s3): found at Kael's yard, handed once (GIFT_KAEL_PAGE) by the chain's yard watcher.
-OPEN_ITEMS[KAEL_PAGE] = { name: KAEL_PAGE_NAME, blurb: KAEL_PAGE_BLURB, icon: '', stack: 1, kind: 'material' }
+OPEN_ITEMS[KAEL_PAGE] = { name: KAEL_PAGE_NAME, blurb: KAEL_PAGE_BLURB, icon: '/open/icons/journal-page.svg', stack: 1, kind: 'material' }
 /** Hand the page once: null when it was already handed or the bag has no room (the watcher retries). */
 export function givePage(inv: Inv): Inv | null {
   if (hasGift(inv, GIFT_KAEL_PAGE)) return null

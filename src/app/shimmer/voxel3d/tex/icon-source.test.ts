@@ -182,6 +182,8 @@ for (const id of reachable) {
   } else pass++
 }
 
+/** every frame of this item's row is also another row's frame (a recoloured stand-in, not a drawing of its own) */
+const borrowedFrames = (id: string) => ITEM_ICONS[id].frames.every(f => Object.entries(ITEM_ICONS).some(([k, a]) => k !== id && a.frames.includes(f)))
 // ── ⑨ A DROP MAY NEVER DISPLACE A HAND-PAINTED SPRITE ─────────────────────────────────────────
 // ★ THE RANK OF THE DROP ARM IS THE SAFETY ARGUMENT, SO THE RANK IS WHAT GETS ASSERTED.
 // Block-faces-always-win is a claim about an item that IS its block. A drop only says the item came
@@ -193,6 +195,10 @@ for (const id of reachable) {
   if (!(ITEM_ICONS[id] && flatIcon(id))) continue          // no hand art to protect
   if (materialForItem(id) !== undefined) continue          // a real placement outranks art, by design
   const src = iconSourceFor(id)
+  // A BORROWED placeholder is not art to protect (11-30): goldleaf's row is stormgrass_blade's own frame recoloured ("shape
+  // placeholder", M204 s3b), while the world's flora generator draws goldleaf as the herb it grows. Only that pair passes here, and
+  // it EXPIRES by itself: the day goldleaf gets a frame of its own, borrowedFrames() is false and this guard holds it to 'painted'.
+  if (src === 'flora' && borrowedFrames(id)) { pass++; continue }
   if (src !== 'painted') {
     fails.push(`${id} has a hand-painted sprite but resolves as '${src}' — a DROP outranked Alex's `
       + `art. The drop arm belongs below 'painted' in the chain.`)

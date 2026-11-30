@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- a folded note (Kael's invite): cream paper, one fold, a few lines of hand. Code-drawn filler (generic, not hero art). -->
+  <ellipse cx="16" cy="27.5" rx="10" ry="1.8" fill="#000" opacity=".22"/>
+  <path d="M6 8.5 16 6.5l10 2v17l-10 1.6L6 25.5z" fill="#efe2c2" stroke="#6b5434" stroke-width="1" stroke-linejoin="round"/>
+  <path d="M16 6.5v20.6" stroke="#b9a67e" stroke-width="1"/>
+  <path d="M16 6.5l10 2v17l-10 1.6z" fill="#e2d1aa"/>
+  <path d="M8.5 12.5l5.5-1M8.5 15.5l5.5-1M8.5 18.5l4-.8M18.5 11.5l5 1M18.5 14.5l5 1M18.5 17.5l3.5.7" stroke="#5d4a33" stroke-width=".9" stroke-linecap="round" opacity=".75"/>
+  <circle cx="21" cy="21.5" r="2.1" fill="#b2452f" stroke="#6e2a1c" stroke-width=".7"/>
+</svg>

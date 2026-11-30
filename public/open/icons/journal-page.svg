@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- a loose page: cream paper, a torn left edge (out of a book), ruled lines. Code-drawn filler (generic, not hero art). -->
+  <ellipse cx="16" cy="27.5" rx="9" ry="1.8" fill="#000" opacity=".22"/>
+  <path d="M8 5h16.5v21.5H8l.9-1.6-.9-1.4.9-1.5-.9-1.4.9-1.6-.9-1.4.9-1.5-.9-1.4.9-1.6-.9-1.4.9-1.5-.9-1.4.9-1.5z" fill="#efe2c2" stroke="#6b5434" stroke-width="1" stroke-linejoin="round"/>
+  <path d="M11 9.5h10.5M11 12.5h10.5M11 15.5h10.5M11 18.5h8M11 21.5h9" stroke="#5d4a33" stroke-width=".9" stroke-linecap="round" opacity=".7"/>
+  <path d="M24.5 5v4l-3.5-4z" fill="#d8c69c" stroke="#6b5434" stroke-width=".8" stroke-linejoin="round"/>
+</svg>
