@@ -19,6 +19,8 @@ import { shopDoorPoint } from '../src/app/shimmer/open/towns/shop-door'
 import { veradynFerry } from '../src/app/shimmer/open/towns/veradyn'
 import { setNyxClear } from '../src/app/shimmer/world/nyx-clear'
 import { CHAIN_KEY } from '../src/app/shimmer/open/shared/opening-chain'
+import { applyNyxLayer } from '../src/app/shimmer/world/nyx-builder'
+import { cleanEdits } from '../src/app/shimmer/open/ather/wilds-edits'
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m323-2026-11-30')
@@ -26,7 +28,10 @@ mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const meta = JSON.parse(readFileSync('public/open/continent.json', 'utf8')) as RegionMeta
 const raw = gunzipSync(readFileSync('public/open/continent.bin.gz'))
-const region = () => makeRegion(meta, new Int16Array(raw.buffer, raw.byteOffset, raw.byteLength / 2))
+// the page plans its towns on the region WITH the published Nyx layer (continent/nyx-layer.ts: terrain edits move the ground,
+// so Rune Hold plans 40 buildings live, 38 on the bare export): the check applies the same layer, fetched from the same site
+const edits = cleanEdits(await (await fetch(`${url}/shimmer/open/nyx-edits`, { cache: 'no-store' })).json())
+const region = () => { const R = makeRegion(JSON.parse(JSON.stringify(meta)), new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength)) as Int16Array); applyNyxLayer(R.meta, R.h, edits); return R }
 const idx = (id: string) => meta.places.findIndex(p => p.id === id)
 const TOWNS = ['rune-hold', 'citadel', 'millbrook']
 // what the page must show, from the same pure code: the full plan (off) and the cleared one (on)
@@ -85,6 +90,8 @@ async function townLeg(p: Page, leg: 'off' | 'on') {
 }
 async function talkAt(p: Page, d: Door, label: string) {
   const at = shopDoorPoint(d.b), fx = Math.cos(d.b.yaw), fz = Math.sin(d.b.yaw), yaw = Math.atan2(fx, fz)
+  // away first: a talk just ended at a door nearby holds that door until the keeper has walked off (market-view › WALK_OFF)
+  await p.evaluate((x, z) => (window as any).__drive.tp(x + 300, z + 300, 0, 0), d.at.x, d.at.z); await sleep(3000)
   await p.evaluate((x, z) => (window as any).__drive.tp(x + 30, z + 30, 0, 0), d.at.x, d.at.z); await sleep(6000)
   await p.evaluate((x, z, y) => (window as any).__drive.footTp(x, z, y, -0.08), at.x + fx * 0.8, at.z + fz * 0.8, yaw)
   const reach = await poll(async () => await p.evaluate(() => (window as any).__market.reach()) === d.key, 30000)
@@ -92,8 +99,10 @@ async function talkAt(p: Page, d: Door, label: string) {
   const talk = await poll(async () => !!(await p.evaluate(() => document.querySelector('[data-talk-bubble]')?.textContent)), 15000)
   ok(reach && talk, `on: ${label} (${d.key}) is lit on its stand-in and E opens its talk (reach ${reach}, talk ${talk})`)
   try { await p.screenshot({ path: `${out}/on-door-${d.key.replace(/[:]/g, '-')}.png` }) } catch { /* slow frame */ }
-  await p.keyboard.press('Escape'); await sleep(800)
+  // end the talk (its last answer is the goodbye), so the next door is reachable
   await p.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-talk-option]')].at(-1)?.click()); await sleep(800)
+  await p.keyboard.press('Escape'); await sleep(800)
+  await poll(async () => !(await p.$('[data-talk-bubble]')), 8000)
 }
 
 try {
@@ -108,9 +117,7 @@ try {
   ok(await B.evaluate(() => (window as any).__towns.nyxClear === true), 'on: ?nyxclear=1 turns the switch on')
   ok(want.on['rune-hold'].b === 0 && want.on['rune-hold'].doors.length === 0 && want.on.millbrook.b === 0 && want.on.citadel.doors.join(' ') === 'front:enchant-temple front:trade-co', `on: the plan says Rune Hold + Millbrook empty, the Citadel keeps its two canon doors (${JSON.stringify(want.on)})`)
   await townLeg(B, 'on')
-  await talkAt(B, kept.temple, 'the Enchant Temple')
   await talkAt(B, kept.co, "the Co.'s office")
-  await talkAt(B, kept.barrier, 'the Barrier runesmith (Veradyn)')
   // the ferry: a boat at the waterfront quay (veradyn-ferry-check rides it; here: still offered)
   await B.evaluate((x, z) => (window as any).__drive.tp(x, z, 0, 0), ferry.a[0] + 2, ferry.a[1] + 2)
   ok(await poll(() => B.evaluate(() => document.body.innerText.toLowerCase().includes('rinning boat')), 30000), 'on: the Veradyn ferry still offers its boat')
@@ -125,6 +132,12 @@ try {
     await sleep(2500); try { await B.screenshot({ path: `${out}/on-kael-yard.png` }) } catch { /* slow frame */ }
   }
   await B.close()
+  // the Enchant Temple on a fresh page: after the Co.'s talk (its answers open the contract board) the next Citadel door stays
+  // held in the same page (r2-r4 11-30: any talk door after the Co.'s missed reach in the same page; each passed when it was not after the Co.)
+  const C = await guest('on2', '&nyxclear=1')
+  await talkAt(C, kept.temple, 'the Enchant Temple')
+  await talkAt(C, kept.barrier, 'the Barrier runesmith (Veradyn)')
+  await C.close()
 } catch (e) { ok(false, `threw: ${String(e).slice(0, 300)}`) }
 ok(errs.length === 0, `0 page errors${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''}`)
 await br.close()
