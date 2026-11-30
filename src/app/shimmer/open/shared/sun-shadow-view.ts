@@ -3,7 +3,7 @@
 // useSunShadow(sunRef, focus, share) runs INSIDE VoxelDayNight, after its own frame step has set the Core's light: it moves the
 // light + target with the snapped box centre (the direction is kept, so the lighting does not change), renders the map only
 // when it should, and once a second sorts the scene:
-//   · bodies (every blob anchor's model): cast, never receive (a small toon body under its own head reads as dirt)
+//   · bodies (every blob anchor's model): cast (s4b: inside the box, within a draw budget), never receive (a small toon body under its own head reads as dirt)
 //   · props: a lit opaque mesh that frustum-culls and is prop-sized (propMinR <= bound radius < propMaxR) is a candidate; it never
 //     casts itself (its castShadow is dropped): its KIND's near-copy does (s4b, see refill). Anything else (never culled, the
 //     ground, a whole merged plot) does not cast, whatever flag it carried: the dead castShadow flags are dropped
@@ -15,7 +15,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { loadGfx } from '../../play3d/gfx'
 import { blobAnchors } from './blob-shadows-view'
-import { SUN_SHADOW, snapFocus, shouldRender, sunShadowLive, casterKind, pickKinds, casterScore } from './sun-shadow'
+import { SUN_SHADOW, snapFocus, shouldRender, sunShadowLive, casterKind, pickKinds, casterScore, pickBodyMeshes } from './sun-shadow'
 
 export type SunFocus = () => { x: number; y: number; z: number } | null
 type Probe = { off?: boolean; on: boolean; lit: boolean; renders: number; bodies: number; props: number; receivers: number; dropped: number; sources: number; copies: number; kinds?: number; cx: number; cz: number }
@@ -76,14 +76,24 @@ export function useSunShadow(sunRef: React.RefObject<THREE.DirectionalLight | nu
   // within SUN_SHADOW.kindDraws, and packs each picked kind into ONE near-copy on the shadow-only layer. No plain prop casts itself.
   function scan() {
     const p = probe()
-    const bodies = new Set<THREE.Object3D>()
-    for (const a of blobAnchors) { const root = a.parent; if (!root || root === scene || !shown(a, scene)) continue; root.traverse(o => { bodies.add(o) }) }
+    const bodies = new Set<THREE.Object3D>(), roots = new Set<THREE.Object3D>()
+    for (const a of blobAnchors) { const root = a.parent; if (!root || root === scene || !shown(a, scene) || roots.has(root)) continue; roots.add(root); root.traverse(o => { bodies.add(o) }) }
+    // s4b: bodies inside the box only, round-robin within SUN_SHADOW.bodyDraws (sun-shadow.ts pickBodyMeshes)
+    const lim = SUN_SHADOW.half + SUN_SHADOW.bodyReach, wp = st.v, list: { d: number; meshes: { m: THREE.Mesh; r: number; draws: number }[] }[] = []
+    for (const root of roots) {
+      root.getWorldPosition(wp); const dx = wp.x - st.c.x, dz = wp.z - st.c.z
+      if (Math.abs(dx) > lim || Math.abs(dz) > lim) continue
+      const meshes: { m: THREE.Mesh; r: number; draws: number }[] = []
+      root.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh || !m.visible) return; const c = cand(m), e = m.matrixWorld.elements; meshes.push({ m, r: c.r * Math.sqrt(e[0] * e[0] + e[1] * e[1] + e[2] * e[2]), draws: c.draws }) })
+      list.push({ d: Math.sqrt(dx * dx + dz * dz), meshes })
+    }
+    const casting = new Set<THREE.Object3D>(pickBodyMeshes(list).map(([i, j]) => list[i].meshes[j].m))
     let nb = 0, nr = 0, nd = 0, np = 0
     const srcs: Cand[] = [], props: Cand[] = []
     scene.traverse(o => {
       const m = o as THREE.Mesh
       if (!m.isMesh || m.userData.sunCopy) return
-      if (bodies.has(o)) { if (!m.castShadow) m.castShadow = true; m.receiveShadow = false; nb++; return }
+      if (bodies.has(o)) { const c = casting.has(o); if (m.castShadow !== c) m.castShadow = c; m.receiveShadow = false; if (c) nb++; return }
       const mats = Array.isArray(m.material) ? m.material : [m.material]
       const lit = mats.length > 0 && mats.every(LIT)
       if (lit) { m.receiveShadow = true; nr++ }

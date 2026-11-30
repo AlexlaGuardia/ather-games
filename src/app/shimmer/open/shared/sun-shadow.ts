@@ -38,7 +38,14 @@ export const SUN_SHADOW = {
   /** s4b: the shadow pass's prop + tree draws at most (bodies are extra). Casters are batched by KIND (one geometry shape + depth
    *  state = one instanced near-copy = one draw however many sit in the box), and kinds are taken nearest first (big things count
    *  as nearer: score = distance - 2 x radius) until the draws run out. 11-30 s4 drew ~79 prop meshes one by one (+83 draws). */
-  kindDraws: 8,   // + ~6 body meshes (keeper, trio, a Moglin) = the Wilds' +15 budget
+  kindDraws: 7,
+  /** s4b: body meshes casting at most. Only bodies inside the box (+ bodyReach m) cast; the draws go round-robin, nearest body
+   *  first and its biggest mesh first, so keeper + trio + the Moglin each get their main mesh before anyone gets a second (an eye,
+   *  a tool). 11-30 prod: 19-64 body meshes were flagged, ~20 drew on a shadow frame. kindDraws + bodyDraws = the Wilds' +15. */
+  bodyDraws: 8,
+  bodyReach: 2,
+  /** a body mesh under this bound radius (m) never casts (eyes, buttons: inside the body's own shadow anyway) */
+  bodyMinR: 0.06,
   /** the near-copies refill when the centre moved this far (m): props do not move, the box does */
   refillStep: 1.5,
   /** a blob disc well inside the box keeps this much of its darkness (a contact shade under the real shadow) */
@@ -97,6 +104,21 @@ export function pickKinds(kinds: Iterable<{ key: string; score: number; draws: n
   for (const k of [...kinds].sort((a, b) => a.score - b.score)) { if (k.draws <= left) { out.add(k.key); left -= k.draws } if (left <= 0) break }
   return out
 }
+/** s4b: which body meshes cast: bodies (each with its distance and its meshes' radius + draw cost) nearest first, round-robin by
+ *  each body's meshes biggest first, while the draws last. Returns [body index, mesh index] pairs. */
+export function pickBodyMeshes(bodies: readonly { d: number; meshes: readonly { r: number; draws: number }[] }[], budget = SUN_SHADOW.bodyDraws as number,
+  minR = SUN_SHADOW.bodyMinR as number): [number, number][] {
+  const order = bodies.map((b, i) => ({ i, d: b.d, ms: b.meshes.map((m, j) => ({ j, r: m.r, draws: m.draws })).filter(m => m.r >= minR).sort((x, y) => y.r - x.r) }))
+    .sort((a, b) => a.d - b.d)
+  const out: [number, number][] = []; let left = budget
+  for (let round = 0; left > 0; round++) {
+    let any = false
+    for (const b of order) { const m = b.ms[round]; if (!m) continue; any = true; if (m.draws <= left) { out.push([b.i, m.j]); left -= m.draws } if (left <= 0) break }
+    if (!any) break
+  }
+  return out
+}
+
 /** s4b: the pick score of a caster: distance from the box centre (xz) less twice its bound radius (a tree 15 m off beats a pot at 3) */
 export const casterScore = (dx: number, dz: number, r: number) => Math.sqrt(dx * dx + dz * dz) - 2 * r
 

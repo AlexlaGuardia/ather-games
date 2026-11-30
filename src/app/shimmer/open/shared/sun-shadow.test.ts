@@ -1,7 +1,7 @@
 // BETA M286 s4: the sun shadow's rules (sun-shadow.ts). npx tsx src/app/shimmer/open/shared/sun-shadow.test.ts
 import * as THREE from 'three'
 import { CORE_POSITION } from './core-sky'
-import { SUN_SHADOW, snapFocus, lightXY, texelOf, shouldRender, blobKeep, casterKind, pickKinds, casterScore } from './sun-shadow'
+import { SUN_SHADOW, snapFocus, lightXY, texelOf, shouldRender, blobKeep, casterKind, pickKinds, casterScore, pickBodyMeshes } from './sun-shadow'
 
 let pass = 0, fail = 0
 const ok = (c: boolean, m: string) => { if (c) pass++; else { fail++; console.log('FAIL', m) } }
@@ -59,6 +59,21 @@ ok(mono, 'ramps up toward the edge, never down')
   ok(pickKinds(ks).size <= SUN_SHADOW.kindDraws, `default budget holds (${SUN_SHADOW.kindDraws})`)
   ok(casterScore(15, 0, 3) < casterScore(3, 0, 0.4) + 7 && casterScore(15, 0, 3) === 9, 'a tree crown 15 m off scores 9 (big counts as near)')
   ok(SUN_SHADOW.propMinR > 0.2 && SUN_SHADOW.propMinR < 1, 'tiny props never cast, a bush still can')
+}
+// 7. s4b: body meshes round-robin, nearest body first, biggest mesh first, eyes never
+{
+  const keeper = { d: 0, meshes: [{ r: 0.03, draws: 1 }, { r: 0.9, draws: 1 }, { r: 0.4, draws: 1 }, { r: 0.3, draws: 1 }, { r: 0.2, draws: 1 }, { r: 0.03, draws: 1 }] }
+  const fox = (d: number) => ({ d, meshes: [{ r: 0.35, draws: 1 }, { r: 0.04, draws: 1 }] })
+  const bodies = [fox(3), keeper, fox(2), fox(5), { d: 9, meshes: [{ r: 0.8, draws: 2 }] }]
+  const pk = pickBodyMeshes(bodies, 6)
+  const has = (b: number, m: number) => pk.some(([i, j]) => i === b && j === m)
+  ok(has(1, 1) && has(0, 0) && has(2, 0) && has(3, 0), `keeper + trio each get their main mesh (${JSON.stringify(pk)})`)
+  ok(pk.reduce((t, [i, j]) => t + bodies[i].meshes[j].draws, 0) <= 6, 'within the budget')
+  ok(!has(1, 0) && !has(1, 5) && !has(0, 1), 'eyes never cast')
+  ok(pk[0][0] === 1 && pk[0][1] === 1, 'the nearest body\'s biggest mesh first')
+  ok(has(4, 0) && !has(1, 3), 'round 1 before round 2: a far body\'s main mesh beats the keeper\'s 3rd')
+  ok(pickBodyMeshes(bodies, 100).length === 8, 'a big budget: every mesh over the floor (4 keeper + 3 fox + 1)')
+  ok(SUN_SHADOW.kindDraws + SUN_SHADOW.bodyDraws <= 15, 'the Wilds budget: kinds + bodies <= 15')
 }
 console.log(`sun-shadow.test: ${pass} pass, ${fail} fail`)
 process.exit(fail ? 1 : 0)
