@@ -5,7 +5,8 @@ import bpy, sys, os, math
 a = sys.argv[sys.argv.index('--') + 1:]; src, out, jobs = a[0], a[1], [j.split(':') for j in a[2].split(',')]; view = a[3] if len(a) > 3 else 'three'; size = float(a[4]) if len(a) > 4 else 2.6
 bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=src); sc = bpy.context.scene
 arm = next(o for o in sc.objects if o.type == 'ARMATURE'); acts = {x.name: x for x in bpy.data.actions}
-sc.render.engine = 'BLENDER_WORKBENCH'; sh = sc.display.shading; sh.light = 'STUDIO'; sh.color_type = 'VERTEX'; sh.show_cavity = False; sh.show_object_outline = True
+sc.render.engine = 'BLENDER_WORKBENCH'; sh = sc.display.shading; sh.light = 'FLAT'; sh.color_type = 'VERTEX'; sh.show_cavity = True; sh.cavity_type = 'BOTH'; sh.curvature_ridge_factor = 1.; sh.curvature_valley_factor = 1.5; sh.show_object_outline = True   # v2: FLAT + cavity shows the stored colour (STUDIO darkened the coats ~35%)
+sc.view_settings.view_transform = 'Standard'   # sheet 36 v2: the vertex colours as stored (the default AgX darkened the coats to chocolate)
 sc.render.resolution_x, sc.render.resolution_y = 520, 620; sc.render.film_transparent = False; sc.world = bpy.data.worlds.new('w'); sc.world.color = (.93, .91, .86)
 cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); sc.collection.objects.link(cam); sc.camera = cam; cam.data.type = 'ORTHO'; cam.data.ortho_scale = size
 # glTF +z forward / +y up -> blender: -y forward? the importer maps glTF (x, y, z) to blender (x, -z, y)

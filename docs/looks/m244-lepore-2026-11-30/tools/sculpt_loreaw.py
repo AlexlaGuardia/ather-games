@@ -30,9 +30,9 @@ def disp(h):
     return np.round(255 * np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)).astype(int)
 if os.environ.get('LOREAW_NO_DISP'): disp = lambda h: np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)])   # the colour-assert mutation: raw hex, no conversion
 
-STAND = {'terrok': -.78, 'leporelle': -.82, 'leporis': .50, 'lepormyr': -.50}[FORM]   # lepormyr sits UP straight (art #112; the awakened check wants her head up)
+STAND = {'terrok': 0., 'leporelle': 0., 'leporis': .50, 'lepormyr': 0.}[FORM]   # v2: terrok + leporelle are BUILT standing (BIPED), lepormyr built sitting on her stump
 PIVOT = V3(0, .03, -.16) if FORM != 'leporis' else V3(0, .22, -.02)
-HOVER = {'leporis': .15}.get(FORM, 0.)
+HOVER = {'leporis': .15, 'lepormyr': .15}.get(FORM, 0.)                             # lepormyr: the stump's height
 GLOWJ = V3(0, .17, -.03)
 def _R(a): return np.array([[1, 0, 0], [0, np.cos(a), -np.sin(a)], [0, np.sin(a), np.cos(a)]])
 def to_rest(Q, lift=0.):
@@ -43,6 +43,14 @@ def stood(M):
     """rest-space points -> where her idle's root turn puts them (body geometry drawn in the stood world)"""
     return (np.asarray(M, float) - PIVOT) @ _R(STAND).T + PIVOT
 AURA = []                                                                                   # (P, F, col, bone)
+import ast
+LEPAURA_TOOLS = os.path.abspath(os.path.join(HERE, '../../m244-lepaura-2026-11-30/tools'))
+def _import_defs(path, names, ns):
+    """import named functions from a peer's tool WITHOUT running its module code (that needs its own form): exec only those defs, here"""
+    for n in ast.parse(open(path).read()).body:
+        if isinstance(n, ast.FunctionDef) and n.name in names: exec(compile(ast.Module([n], []), path, 'exec'), ns)
+_import_defs(os.path.join(LEPAURA_TOOLS, 'sculpt_lepauraw.py'), ('leg_field', 'flat_band'), globals())   # Lepaura v2's standing legs (61b0503d) + flat ribbons
+BIPED = FORM in ('terrok', 'leporelle'); BIP = None                                        # v2: two-bone hind legs, built standing (rig: rig_lepauraw.BIPFIX)
 rng = np.random.default_rng({'terrok': 109, 'leporelle': 110, 'leporis': 111, 'lepormyr': 112}[FORM])
 
 def tube(Q, r, col, bone='glow', k=6, closed=False):
@@ -91,78 +99,115 @@ INEAR, BLUSH, BILL = '#f0a080', '#e8a878', '#f4e0c0'
 RIMC, MOSSC, TIPC, VINEC, PADC, AMBERC = '#c9a23a', '#6f8a2c', '#5a3a22', '#5f8a3a', '#e89a84', '#f2b030'
 
 if FORM == 'terrok':
-    COAT, HEAD, FRONT = '#c98d4c', '#d29955', '#f4c058'
-    RIMC, MOSSC = '#6e6458', '#8c8274'                                                       # her armour: dark stone edge, grey stone plate
-    F.body = scaled(RAW_BODY, (0, -.02, -.01), (1.24, 1.10, 1.16))   # scaled about the floor: her belly stays clear of the bounds
-    def armour(M):
-        """stone plates (raised shells) on shoulders + forearms (Lepore's, grown) and on thighs + shins (new), x >= 0 mirrored"""
-        R = _R(0.); Rz = np.array([[np.cos(.55), -np.sin(.55), 0], [np.sin(.55), np.cos(.55), 0], [0, 0, 1]])
-        d = ss(ell(M, (.250, .405, .045), (.150, .060, .150), Rz), -ell(M, (.225, .355, .045), (.140, .060, .140), Rz), .012)   # big pauldron
-        d = np.minimum(d, ell(M, (.200, .290, .130), (.080, .060, .085)))                                                          # forearm bracer
-        d = np.minimum(d, ss(ell(M, (.245, .150, -.040), (.120, .125, .150)), -ell(M, (.215, .150, -.040), (.110, .115, .140)), .01))  # thigh greave (haunch shell)
-        return np.minimum(d, ell(M, (.160, .060, .110), (.070, .055, .100)))                                                     # shin / foot greave
-    F.plates = scaled(lambda M: armour(mirror(M)), (0, -.02, -.01), (1.24, 1.10, 1.16))   # the plates grow with her trunk (else her bigger body swallows them)
-    S.arms = lambda M: su(scaled(_arms, (.17, .30, .10), (1.35, 1.25, 1.35))(M), ell(mirror(M), (.175, .215, .235), (.075, .055, .065)), .03)   # heavy arms, big paws
-    def feet(M):
-        Mm = mirror(M); d = scaled(_feet, (.135, .04, .17), (1.30, 1.15, 1.25))(M)
-        for dx in (-.05, 0, .05): d = su(d, cone(Mm, V3(.135 + dx, .030, .260), V3(.135 + dx * 1.2, .012, .320), .020, .004), .008)   # claws
+    # v2 (11-30 hub look: she read hunched + the armour a lump): STANDS TALL on Lepaura v2's two-bone hind legs (BIP, rig = rig_lepauraw.BIPFIX),
+    # an upright armoured brawler: broad chest, clean stone plates (pauldrons, forearm bracers, knee + shin greaves, thigh plates), moss on the
+    # stone, a glowing GOLD chest + belly, claws on paws + feet; the amber cut-prism ring round her feet (kept)
+    COAT, HEAD, FRONT = '#e4aa64', '#e8b06a', '#f8cc78'
+    RIMC, MOSSC = '#6c645c', '#9a9286'                                                       # pauldron: dark stone rim, grey stone plate
+    BIP = dict(FL=-.40, HIP=V3(.118, .02, -.02), KNEE=V3(.138, -.19, .06), ANKLE=V3(.138, -.343, -.03), RT=(.104, .076), RS=(.070, .054),
+               MUS=(V3(.132, -.065, .005), (.098, .130, .108)), FOOT=(V3(.138, -.362, .065), V3(.080, .036, .128)),
+               SH=V3(.235, .370, .020), HAND=V3(.285, .175, .080), hips=(0, .10, -.02), chest=(0, .26, .01), neck=(0, .40, .03), tail=(0, .06, -.19),
+               cap_hips=((0, -.03, -.02), (0, .20, -.02), .26))
+    def body0(M):
+        d = ell(M, (0, .325, .020), (.245, .145, .175)); d = su(d, ell(M, (0, .185, .005), (.150, .095, .130)), .07)
+        return su(d, ell(M, (0, .065, -.020), (.180, .100, .140)), .07)
+    F.body = body0
+    SH, HD, K_, A_, MC = BIP['SH'], BIP['HAND'], BIP['KNEE'], BIP['ANKLE'], BIP['MUS'][0]
+    def armcore(M):
+        d = su(cone(M, SH, HD, .066, .056), ell(M, HD + V3(.006, -.026, .014), (.064, .058, .064)), .03)
+        for dx in (-.030, 0, .030): d = su(d, cone(M, HD + V3(dx, -.050, .045), HD + V3(dx * 1.3, -.100, .080), .017, .007), .008)   # claws
         return d
-    S.feet = feet
-    F.CHEST = ((0, .380, .215), (0, 1, -.2), (0, .2, 1), .040, .026)
-    def blaze(V):                                                                           # the gold blaze down her chest + belly (fur colour)
-        M = mirror(V); X, Y, Z = M.T; w = .055 + .05 * np.clip((Y - .12) / .25, 0, 1)
-        return np.where((Z > .16) & (Y > .10) & (Y < .44) & (X < w) & (F.body(V) < S.arms(V)) & (F.plates(V) > F.body(V)), .02, -.05)
-    def moss(V):                                                                            # moss on the armour (noise patches on the plate shells)
+    def bracer(M): a = SH + .42 * (HD - SH); return cone(M, a, HD + (HD - SH) * .03, .084, .075)
+    S.arms = lambda M: su(armcore(M), bracer(M), .004)
+    legs0 = leg_field(BIP)
+    def legcore(M):
+        d = legs0(M); c = BIP['FOOT'][0]
+        for dx in (-.030, 0, .030): d = su(d, cone(M, c + V3(dx, -.008, .110), c + V3(dx * 1.2, -.018, .155), .016, .007), .007)   # foot claws (>= 1.5 cm off her floor)
+        return d
+    def greave(M):
+        d = cone(M, K_ + .14 * (A_ - K_), A_ - .06 * (A_ - K_), .090, .072)                  # shin greave
+        d = np.minimum(d, ell(M, K_ + V3(0, 0, .048), (.068, .060, .050)))                   # knee cop
+        return np.minimum(d, ell(M, MC + V3(.016, .012, .020), (.114, .096, .116)))           # thigh plate
+    S.feet = lambda M: su(legcore(M), greave(M), .004)
+    def pauldron(M):
+        c = SH + V3(.005, .045, 0); Y = M[..., 1]
+        d = np.maximum(ell(M, c, (.118, .088, .118)), (c[1] - .040) - Y)                     # solid domes (a hollow shell tears in the decimate)
+        c2 = c - V3(-.022, .050, 0)
+        d2 = np.maximum(ell(M, c2, (.112, .062, .112)), (c2[1] - .030) - Y)   # a second lame under it
+        return np.minimum(d, d2)
+    F.plates = pauldron
+    F.CHEST = ((0, .345, .205), (0, 1, -.2), (0, .2, 1), .040, .028)
+    stone = lambda M: np.minimum(np.minimum(bracer(M), greave(M)), pauldron(M))
+    def limbstone(V):                                                                       # the bracers + greaves (raised over the fur): grey stone
+        M = mirror(V); return np.where(np.minimum(bracer(M), greave(M)) < np.minimum(armcore(M), legcore(M)) - .001, .03, -.05)
+    def blaze(V):                                                                           # the glowing gold chest + belly
+        M = mirror(V); X, Y, Z = M.T; w = .07 + .09 * np.clip((Y - .04) / .30, 0, 1)
+        return np.where((Z > .08) & (Y > .03) & (Y < .44) & (X < w) & (stone(M) > .004) & (armcore(M) > .004), .03, -.05)
+    def moss(V):                                                                            # moss on the stone (noise patches)
         M = mirror(V); X, Y, Z = M.T; n = np.sin(31 * X + 7) * np.sin(27 * Y + 3) + np.sin(23 * Z + 1) * .6
-        return np.where((F.plates(V) < F.body(V) + .002) & (n > .55) & (Y > .2), .02, -.05)
-    EXTRA_CLS += [blaze, moss]; EXTRA_PAL += [D8('#f6c04a'), D8('#7a8c2c')]
+        return np.where((stone(M) < .003) & (n > .95) & (Y > .0), .04, -.05)
+    def claws(V):
+        M = mirror(V); X, Y, Z = M.T; return np.where((armcore(M) < .004) & ((M - HD) @ V3(0, -.6, .8) > .05) | (legcore(M) < .004) & (Z > BIP['FOOT'][0][2] + .095), .05, -.05)
+    EXTRA_CLS += [blaze, limbstone, moss, claws]; EXTRA_PAL += [D8('#ffd04e'), D8('#9a9286'), D8('#78a030'), D8('#f2e2c4')]
+    OFF = [3]
     eyes_to((214, 132, 40), (80, 48, 20))
-    for k in range(14):                                                                     # the burrow ring: amber cut prisms floating round her feet
-        a = 2 * np.pi * (k + .3 * rng.uniform()) / 14; rr = .40 + .05 * rng.uniform(); c = V3(rr * np.cos(a), -.10 + .02 * (k % 3), rr * np.sin(a) - .16)
+    for k in range(14):                                                                     # the burrow ring: amber cut prisms round her feet, on her floor
+        a = 2 * np.pi * (k + .3 * rng.uniform()) / 14; rr = .40 + .06 * rng.uniform(); c = V3(rr * np.cos(a), BIP['FL'] + .006 + .02 * (k % 3), rr * np.sin(a) + .02)
         tilt = V3(np.cos(a) * .35, 1, np.sin(a) * .35); prism(c, tilt, .10 + .10 * rng.uniform() + .06 * (k % 2), .028 + .012 * rng.uniform(), AMBERA if k % 3 else GOLDA)
 elif FORM == 'leporelle':
-    COAT, HEAD, FRONT = '#b57f46', '#bd874c', '#ecc890'
-    F.body = scaled(RAW_BODY, (0, -.02, -.01), (.84, 1.06, .90))
+    # v2 (11-30 hub look: the skirt a chunky lump, she sat): a SLIM DANCER standing tall on Lepaura v2's two-bone legs (BIP, rig = BIPFIX), up on
+    # one leg, arm out (the rig's idle); a short LAYERED LEAF skirt (two thin tiers of pointed leaves) + a pointed leaf collar, an amber heart gem;
+    # aura = flat gold ribbons swirling round her + floating cut stones
+    COAT, HEAD, FRONT = '#dea562', '#e2ab68', '#f6d6a0'
+    BIP = dict(FL=-.44, HIP=V3(.075, -.07, -.02), KNEE=V3(.085, -.245, .055), ANKLE=V3(.085, -.39, -.03), RT=(.068, .046), RS=(.044, .030),
+               MUS=(V3(.085, -.130, .000), (.062, .085, .068)), FOOT=(V3(.085, -.410, .050), V3(.048, .028, .100)),
+               SH=V3(.125, .290, .030), HAND=V3(.180, .075, .075), hips=(0, -.02, -.02), chest=(0, .17, .01), neck=(0, .31, .03), tail=(0, -.04, -.15),
+               cap_hips=((0, -.12, -.02), (0, .10, -.01), .20), cap_chest=((0, .14, .01), (0, .29, .03), .16), cap_neck=((0, .30, .03), (0, .43, .05), .10))
+    def body0(M):
+        d = ell(M, (0, .200, .020), (.130, .100, .110)); d = su(d, cone(M, (0, .250, .025), (0, .440, .050), .066, .058), .05)   # the long neck
+        d = su(d, ell(M, (0, .080, 0), (.090, .080, .082)), .06)
+        return su(d, ell(M, (0, -.040, -.020), (.120, .085, .100)), .06)
     F.plates = FAR
-    S.feet = lambda M: su(scaled(_feet, (.135, .04, .17), (.75, .9, 1.05))(M), ell(mirror(M), (.120, .030, .190), (.045, .028, .085)), .02)
-    S.arms = scaled(_arms, (.17, .30, .10), (.80, 1.0, .85))
-    F.CHEST = ((0, .372, .168), (0, 1, -.2), (0, .2, 1), .036, .024)
-    def section(ys):
-        """her trunk's cross-section at stood height ys: (centre z, radius), read off her own body field"""
-        g = np.linspace(-.45, .45, 91); X, Z = np.meshgrid(g, g - .16); P = np.c_[X.ravel(), np.full(X.size, ys), Z.ravel()]
-        m = F.body((P - PIVOT) @ _R(STAND) + PIVOT) < 0; return (float(P[m, 2].mean()), float(np.sqrt(m.sum() * (g[1] - g[0]) ** 2 / np.pi))) if m.any() else (-.16, .05)
-    NECK = section(.47); print('neck', NECK)
-    YT, YB = .30, .12; (ZT, RT), (ZB, RB) = section(YT), section(.20); print('skirt sections', round(ZT, 3), round(RT, 3), round(ZB, 3), round(RB, 3))
-    def leaves(M):
-        """the LEAF SKIRT, one solid flared piece (no loose blades: one closed body): from her waist out + down, lobed like overlapping
-        leaves round its rim, a scalloped hem; and a lobed leaf COLLAR disc round her neck (both drawn in the stood world)"""
-        Ms = stood(M); X, Y, Z = Ms[..., 0], Ms[..., 1], Ms[..., 2]; t = np.clip((YT - Y) / (YT - YB), 0, 1); zc = ZT + (ZB - ZT) * t
-        th = np.arctan2(Z - zc, X); lob = np.abs(np.cos(5.5 * th)); rr = (RT + .035 + (RB + .14 - RT - .035) * t ** .8) * (1 + .10 * lob)
-        rad = np.hypot(X, (Z - zc) * 1.08); hem = YB - .035 * lob
-        d = np.maximum.reduce([rad - rr, hem - Y, Y - YT])
-        ZN, RN = NECK; rc = (RN + .07) * (1 + .12 * np.abs(np.cos(4.5 * np.arctan2(Z - ZN, X))))
-        cz = (np.sqrt((X / rc) ** 2 + ((Y - .455) / .022) ** 2 + ((Z - ZN) / (rc * .95)) ** 2) - 1) * .022
-        return np.minimum(d, cz)
-    S.body = (lambda b: (lambda M: su(b(M), leaves(M), .006)))(S.body)
-    LEAFC = D8('#6f9038')
-    EXTRA_CLS.append(lambda V: np.where(leaves(V) < F.body(V) + .003, np.clip(-leaves(V) + .004, -.05, .05), -.05)); EXTRA_PAL.append(LEAFC)
+    S.feet = leg_field(BIP)
+    S.arms = lambda M: su(cone(M, BIP['SH'], BIP['HAND'], .040, .028), ell(M, BIP['HAND'] + V3(.004, -.020, .010), (.032, .038, .030)), .02)
+    S.tail = lambda M: scaled(_tail, (0, .10, -.24), (.75, .75, .75))(M - V3(0, -.140, .080))   # a small cotton tail at her rump
+    F.CHEST = ((0, .215, .126), (0, 1, -.2), (0, .1, 1), .032, .022)                        # the amber heart gem
+    def tier(M, y0, y1, r0, r1, nl, ph, th=.016):
+        X, Y, Z = M[..., 0], M[..., 1], M[..., 2]; zc = -.012; t = np.clip((y0 - Y) / (y0 - y1), 0, 1); rr = r0 + (r1 - r0) * t ** .8
+        a = np.arctan2(Z - zc, X); rad = np.hypot(X, Z - zc); hem = y1 - .045 * (1 - np.abs(np.sin(nl * a / 2 + ph))) ** 1.5   # pointed leaf tips (rounded enough to survive the decimate)
+        return np.maximum.reduce([rad - rr, hem - Y, Y - y0])                             # SOLID tiers (thin shells tore in the decimate): the upper tier's lobes overhang the lower
+    T1 = lambda M: tier(M, .085, -.005, .086, .152, 10, 0.)
+    T2 = lambda M: tier(M, .000, -.080, .118, .178, 10, np.pi / 2)
+    def collar(M):
+        X, Y, Z = M[..., 0], M[..., 1], M[..., 2]; zc = .030; a = np.arctan2(Z - zc, X); rad = np.hypot(X, Z - zc)
+        rmax = .100 + .035 * (1 - np.abs(np.sin(5 * a))) ** 1.5; yc = .350 - (rad - .055) * .35
+        return np.maximum(np.abs(Y - yc) - .014, rad - rmax)                              # solid: her neck runs through it
+    skirt = lambda M: np.minimum(np.minimum(T1(M), T2(M)), collar(M))
+    F.body = lambda M: su(body0(M), skirt(M), .004)
+    def leafc(fld):
+        return lambda V: (lambda M: np.where((fld(M) < .002) & (fld(M) < body0(M) - .002), .04, -.05))(mirror(V))
+    EXTRA_CLS += [leafc(T2), leafc(T1), leafc(collar)]; EXTRA_PAL += [D8('#4f7c30'), D8('#78a644'), D8('#6a9a3c')]
     OFF = [3]
     eyes_to((150, 96, 40))
-    t = np.linspace(0, 1, 44)
-    for x, ph, h0 in ((1, 0, .02), (-1, 1.9, .10), (1, 3.3, .32), (-1, 4.6, .38)):          # gold earth ribbons swirling round her
-        Q = np.c_[x * (.32 + .07 * np.sin(t * 7 + ph)), h0 + .72 * t, -.16 + .26 * np.cos(t * 8 + ph)]
-        tube(to_rest(Q), .016 * (1 - .6 * t) + .003, GOLDA if ph < 3 else PALEG, k=5)
+    t = np.linspace(0, 1, 48)                                                               # flat gold ribbons swirling up round her
+    for x, ph, y0, y1, w0 in ((1, 0., -.30, .95, .050), (-1, 1.9, -.20, 1.02, .050), (1, 3.4, .05, .90, .034), (-1, 4.6, .10, .92, .034)):
+        Q = np.c_[x * (.36 + .07 * np.sin(t * 7 + ph)), y0 + (y1 - y0) * t, .22 * np.cos(t * 6.5 + ph) - .02]
+        tw = t * 2.6 * np.pi + ph; nrm = np.c_[np.cos(tw), np.zeros_like(tw), np.sin(tw)]
+        flat_band(Q, w0 * np.sin(np.pi * np.clip(t * 1.1, 0, 1)) ** .5 + .004, nrm, GOLDA if w0 > .04 else PALEG)
     import trimesh
-    for k, (x, y, z, r) in enumerate(((-.36, .82, -.10, .040), (.30, .95, -.25, .034), (.46, .55, -.05, .028), (-.44, .40, -.30, .030), (.18, 1.05, -.05, .022))):
+    for k, (x, y, z, r) in enumerate(((-.40, .85, -.05, .042), (.34, 1.00, -.20, .036), (.48, .50, .02, .030), (-.46, .30, -.25, .032), (.20, 1.12, -.02, .024))):
         t_ = trimesh.creation.icosphere(subdivisions=0); P = np.array(t_.vertices) * r * np.array([1.2, .9, 1.0]) @ _R(k).T + V3(x, y, z)   # cut stones (20 facets)
         AURA.append((to_rest(P), np.array(t_.faces), (196, 160, 116), 'glow'))
 elif FORM == 'leporis':
-    COAT, HEAD, FRONT = '#c8894a', '#d0924f', '#f0d6a8'
+    COAT, HEAD, FRONT = '#dea25c', '#e2a862', '#f6dcae'                                     # v2: the art's golden tan (display space)
     F.body = scaled(RAW_BODY, (0, .20, -.01), (.86, .96, 1.04))
     F.plates = FAR
     S.feet = lambda M: su(scaled(_feet, (.135, .04, .17), (.85, .9, 1.0))(M), ell(mirror(M), (.130, .034, .230), (.056, .034, .130)), .02)   # long racing feet
     S.arms = scaled(_arms, (.17, .30, .10), (.85, 1.0, .9))
-    S.tail = scaled(_tail, (0, .10, -.24), (1.9, 1.8, 1.8))                                  # the big cotton tail
+    _ct = scaled(_tail, (0, .10, -.24), (1.9, 1.8, 1.8))                                     # the big cotton tail, v2: tufted (fluffier)
+    _tufts = [V3(*d) / np.linalg.norm(d) for d in ((0, 0, -1), (.6, .3, -.7), (0, .75, -.6), (0, -.5, -.8), (.55, -.4, -.7), (.35, .55, -.75))]
+    _tc = V3(0, .105, -.300)
+    S.tail = lambda M: su(_ct(M), np.min([ell(M, _tc + .085 * d, (.050, .050, .050)) for d in _tufts], axis=0), .025)
     TAILC = D8('#f4e6cc')
     MOSSP = [((.150, .300, .080), (.075, .060, .070)), ((.200, .190, -.110), (.085, .075, .090)), ((.090, .420, .060), (.060, .045, .055))]
     def moss_p(M): return np.min([ell(mirror(M), c, r) for c, r in MOSSP], axis=0)
@@ -179,40 +224,71 @@ elif FORM == 'leporis':
         y0 = .06 + .05 * k; x0 = rng.uniform(-.14, .14); ln = rng.uniform(.25, .45)
         Q = np.c_[np.full(8, x0), y0 + np.linspace(0, -.04, 8), np.linspace(-.32, -.32 - ln, 8)]; tube(to_rest(Q, HOVER), np.linspace(.014, .003, 8), (232, 206, 160), k=5)
 elif FORM == 'lepormyr':
-    COAT, HEAD, FRONT = '#b6874f', '#bf9058', '#e2c890'
-    TIPC = '#2e2018'
-    F.body = scaled(RAW_BODY, (0, .20, -.01), (1.16, 1.0, 1.12))
-    S.head = lambda M: su(_head(M), ell(mirror(M), S.HC + V3(.150, -.100, .040), (.115, .095, .100)), .05)    # round full cheeks
-    def mantle(M):
-        """the leaf-stone mantle: a thick curved shell over shoulders + upper back, open at the chest, scalloped hem; teal gems at the shoulders"""
-        Mm = mirror(M); X, Y, Z = Mm[..., 0], Mm[..., 1], Mm[..., 2]
-        d = ss(ell(Mm, (0, .400, -.020), (.375, .170, .335)), -ell(Mm, (0, .362, -.020), (.352, .170, .312)), .012)
-        d = np.maximum(d, -(Y - .285 - .024 * np.cos(X * 34)))                                # a scalloped hem
-        d = np.maximum(d, Z - .17 + .5 * np.maximum(0, .07 - X))                               # open over her chest
-        d = np.minimum(d, C.gem(Mm, (.290, .420, .110), (0, 1, .2), (1, .3, .6), .034, .022))
+    # v2 (11-30 hub look: a blob of overlapping bodies): rebuilt CLEAN, by the art #112: she SITS CROSS-LEGGED ON A STUMP, round and calm, eyes
+    # shut: one round pear body with a wide lap, the shins crossed in front with the soles turned up, paws resting on her knees; a green
+    # leaf-stone MANTLE over her shoulders (gold rim) held by a pale DIAMOND CLASP at her throat, teal gems on the shoulders, a big gold brow
+    # diamond, dark ear tips; aura = the STUMP under her (HOVER = its height) + green sprigs rising beside her + leaf motes
+    COAT, HEAD, FRONT = '#e4b072', '#e8b678', '#f6e0b4'
+    TIPC = '#3a2416'
+    def body0(M):
+        d = ell(M, (0, .215, -.010), (.230, .200, .200)); d = su(d, ell(M, (0, .105, .035), (.262, .105, .205)), .07)   # round pear + a wide lap
+        return su(d, ell(M, (0, .355, .010), (.160, .100, .135)), .06)                     # shoulders under her head
+    F.body = body0
+    def feet(M):
+        d = su(cone(M, V3(.205, .060, .050), V3(.040, .052, .200), .060, .048), ell(M, V3(.215, .065, .020), (.072, .058, .085)), .04)   # knee + shin crossing in front
+        c = V3(.060, .078, .232); d = su(d, ell(M, c, (.052, .058, .030)), .02)          # the foot, sole turned up to us
+        for dx in (-.026, 0, .026): d = su(d, ell(M, c + V3(dx, .052, .004), (.018, .018, .016)), .008)   # toes
         return d
+    S.feet = feet
+    AH = V3(.205, .150, .150)
+    S.arms = lambda M: su(cone(M, V3(.165, .350, .050), AH, .052, .044), ell(M, AH + V3(.004, -.010, .020), (.050, .040, .050)), .02)   # paws resting on her knees
+    BROW = (S.HC + V3(0, .120, .186), (0, 1, .3), (0, -.3, 1), .066, .042)                  # the big gold brow diamond
+    S.head = (lambda h: (lambda M: su(su(h(M), ell(M, S.HC + V3(.150, -.100, .040), (.115, .095, .100)), .05), C.gem(M, *BROW), .004)))(_head)
+    CLASP = ((0, .360, .170), (0, 1, .1), (0, .2, 1), .044, .032)
+    SHG = ((.215, .385, .110), (0, 1, .2), (1, .3, .6), .030, .021)
+    def mantle(M):
+        X, Y, Z = M[..., 0], M[..., 1], M[..., 2]
+        d = ss(ell(M, (0, .335, -.010), (.262, .135, .222)), -ell(M, (0, .310, -.010), (.240, .135, .200)), .010)   # a capelet ON her shoulders, down to her elbows
+        d = np.maximum(d, (.225 + .022 * np.cos(X * 30 + 1.2)) - Y)                         # a scalloped hem
+        d = np.maximum(d, Z - .105 - 1.4 * np.maximum(0, X - .035) - 2.5 * np.maximum(0, Y - .33))   # open below the clasp                         # open over her chest
+        d = np.minimum(d, C.gem(M, *CLASP)); return np.minimum(d, C.gem(M, *SHG))
     F.plates = mantle
-    F.CHEST = ((0, .330, .228), (0, 1, -.2), (0, .2, 1), .036, .024)
-    def head(M):
-        return su(_head(M), C.gem(M, S.HC + V3(0, .118, .190), (0, 1, .3), (0, -.3, 1), .054, .034), .004)      # the bigger brow diamond
-    S.head = (lambda h: (lambda M: su(h(M), ell(mirror(M), S.HC + V3(.150, -.100, .040), (.115, .095, .100)), .05)))(head)
-    RIMC, MOSSC = '#c9a23a', '#5f7f44'
-    TEAL = D8('#8fd6c8')
-    EXTRA_CLS.append(lambda V: np.clip(-C.gem(mirror(V), (.290, .420, .110), (0, 1, .2), (1, .3, .6), .034, .022) + .002, -.05, .05)); EXTRA_PAL.append(TEAL)
+    F.CHEST = ((0, 3., 3.), (0, 1, 0), (0, 0, 1), .01, .01)                                 # (no chest crystal: the clasp is her chest stone)
+    RIMC, MOSSC = '#c9a23a', '#5e8a44'
+    gems = lambda M: np.minimum(C.gem(M, *CLASP), C.gem(M, *SHG))
+    def eartip(V):
+        M = mirror(V); q = (M - S.EC) @ S.ER; return np.where((q[:, 1] > .050) & (S.ears(M) < S.head(M)), .05, -.05)
+    EXTRA_CLS += [lambda V: np.clip(-gems(mirror(V)) + .002, -.05, .05), lambda V: np.clip(-C.gem(mirror(V), *BROW) + .002, -.05, .05), eartip]
+    EXTRA_PAL += [D8('#a8e4d8'), D8('#f2c23c'), D8(TIPC)]
     OFF = [3]
     eyes_to((120, 76, 40))
-    SPR = D8('#6f9a48')
-    for x in (-1, 1):                                                                       # growth sprigs rising round her (energy green)
-        for j, (dx, h) in enumerate(((.40, .85), (.50, .62))):
-            t = np.linspace(0, 1, 14); Q = np.c_[x * (dx + .03 * np.sin(t * 6 + j)), .02 + h * t, -.02 + .04 * np.sin(t * 4)]
-            tube(to_rest(Q), .010 * (1 - .7 * t) + .002, (130, 190, 90), k=5)
-            for i in range(2, 14, 2): q = Q[i]; leaf(q, V3(x * (.6 + .3 * (i % 4 == 0)), .9, .1 * (-1) ** i), .055 - .002 * i, .018, (150, 210, 100))
-    for k in range(8): ball(V3(rng.uniform(-.45, .45), rng.uniform(.30, .95), rng.uniform(-.35, .25)), rng.uniform(.008, .014), (190, 240, 140), sub=1)
+    import trimesh
+    def cyl(y0, y1, r0, r1, col, n=16, top=None):                                          # a closed tapered cylinder (world y0 -> y1), lifted into rest
+        a = np.arange(n) / n * 2 * np.pi; rim = lambda y, r: np.c_[r * np.cos(a) * (1 + .05 * np.sin(5 * a)), np.full(n, y), r * np.sin(a) * (1 + .05 * np.sin(5 * a)) - .02]
+        P = np.vstack([rim(y0, r0), rim(y1, r1), [[0, y0, -.02], [0, y1, -.02]]]); Fc = []
+        for i in range(n): j = (i + 1) % n; Fc += [(i, n + j, j), (i, n + i, n + j), (2 * n, i, j), (2 * n + 1, n + j, n + i)]
+        AURA.append((to_rest(P, HOVER), np.array(Fc), col, 'glow'))
+    cyl(.010, HOVER, .330, .300, (128, 88, 54)); cyl(HOVER - .004, HOVER + .006, .282, .282, (206, 168, 116))   # the stump + its cut top (rings)
+    for k in range(6):                                                                      # roots flaring onto the ground
+        a = 2 * np.pi * (k + .4) / 6; t = np.linspace(0, 1, 6); Q = np.c_[(.28 + .14 * t) * np.cos(a), .026 + (HOVER * .55) * (1 - t) ** 1.6, (.28 + .14 * t) * np.sin(a) - .02]
+        tube(to_rest(Q, HOVER), .040 * (1 - .7 * t) + .010, (118, 80, 50), k=6)
+    for k in range(9): a = rng.uniform(0, 2 * np.pi); ball(V3(.30 * np.cos(a), HOVER - .01, .30 * np.sin(a) - .02), rng.uniform(.018, .030), (110, 160, 70), sub=1, lift=HOVER)   # moss on the stump
+    for x in (-1, 1):                                                                       # growth sprigs rising beside her (energy green), from the ground
+        for j, (dx, h) in enumerate(((.46, .95), (.56, .70))):
+            t = np.linspace(0, 1, 14); Q = np.c_[x * (dx + .03 * np.sin(t * 6 + j)), .01 + h * t, -.02 + .04 * np.sin(t * 4)]
+            tube(to_rest(Q, HOVER), .010 * (1 - .7 * t) + .002, (130, 190, 90), k=5)
+            for i in range(2, 14, 2): q = Q[i]; leaf(q, V3(x * (.6 + .3 * (i % 4 == 0)), .9, .1 * (-1) ** i), .060 - .002 * i, .020, (150, 210, 100), lift=HOVER)
+    for k in range(8): ball(V3(rng.uniform(-.45, .45), rng.uniform(.35, 1.0), rng.uniform(-.35, .25)), rng.uniform(.008, .014), (190, 240, 140), sub=1, lift=HOVER)
 else: raise SystemExit('form? terrok | leporelle | leporis | lepormyr')
 
 S.CREAM, S.HEADC = D8(COAT), D8(HEAD)
 S.BELLY, S.EARIN, S.BILLC, S.BLUSH = D8(FRONT), D8(INEAR), D8(BILL), D8(BLUSH)
-S.BOUNDS = (V3(-.52, -.033 if FORM != 'leporelle' else -.20, -.70), V3(.52, 1.30, .52))   # Leporelle's skirt, drawn stood up, reaches under the rest floor
+S.BOUNDS = (V3(-.52, -.033, -.70), V3(.52, 1.30, .52))
+if BIPED:                                                                                    # her legs reach below the old floor: y >= FL (the rig grounds her)
+    import inspect
+    S.BOUNDS = (V3(-.56, BIP['FL'] - .033, -.70), V3(.56, 1.30, .52)); S.FLOOR = BIP['FL']
+    _src = inspect.getsource(S.finish); _a = 'V[:, 1] = np.maximum(V[:, 1], 0)'; assert _src.count(_a) == 1
+    exec(compile(_src.replace(_a, 'V[:, 1] = np.maximum(V[:, 1], FLOOR)'), 'lep_fin_biped', 'exec'), S.__dict__)
 _cls = F.classes
 def classes(V):
     out = _cls(V)
