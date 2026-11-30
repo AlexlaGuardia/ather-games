@@ -863,16 +863,28 @@
  {
   "id": "gun-twins-fire",
   "area": "guns",
-  "status": "needed",
-  "note": "",
-  "desc": "DB2 Twins: shot fired"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (0.8s)",
+  "desc": "DB2 Twins: shot fired",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/gun-twins-fire-el-1.mp3"
+  ]
  },
  {
   "id": "gun-twins-reload",
   "area": "guns",
-  "status": "needed",
-  "note": "",
-  "desc": "DB2 Twins: reload (start to finish)"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1.8s)",
+  "desc": "DB2 Twins: reload (start to finish)",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/gun-twins-reload-el-1.mp3"
+  ]
  },
  {
   "id": "gun-twins-empty",
@@ -891,16 +903,28 @@
  {
   "id": "gun-backbone-fire",
   "area": "guns",
-  "status": "needed",
-  "note": "",
-  "desc": "Backbone: shot fired"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (0.8s)",
+  "desc": "Backbone: shot fired",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/gun-backbone-fire-el-1.mp3"
+  ]
  },
  {
   "id": "gun-backbone-reload",
   "area": "guns",
-  "status": "needed",
-  "note": "",
-  "desc": "Backbone: reload (start to finish)"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1.8s)",
+  "desc": "Backbone: reload (start to finish)",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/gun-backbone-reload-el-1.mp3"
+  ]
  },
  {
   "id": "gun-backbone-empty",
@@ -919,16 +943,28 @@
  {
   "id": "gun-roar-fire",
   "area": "guns",
-  "status": "needed",
-  "note": "",
-  "desc": "Roar: shot fired"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (0.8s)",
+  "desc": "Roar: shot fired",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/gun-roar-fire-el-1.mp3"
+  ]
  },
  {
   "id": "gun-roar-reload",
   "area": "guns",
-  "status": "needed",
-  "note": "",
-  "desc": "Roar: reload (start to finish)"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1.8s)",
+  "desc": "Roar: reload (start to finish)",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/gun-roar-reload-el-1.mp3"
+  ]
  },
  {
   "id": "gun-roar-empty",
@@ -947,16 +983,28 @@
  {
   "id": "gun-charred-rifle-fire",
   "area": "guns",
-  "status": "needed",
-  "note": "",
-  "desc": "Charred Rifle: shot fired"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (0.8s)",
+  "desc": "Charred Rifle: shot fired",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/gun-charred-rifle-fire-el-1.mp3"
+  ]
  },
  {
   "id": "gun-charred-rifle-reload",
   "area": "guns",
-  "status": "needed",
-  "note": "",
-  "desc": "Charred Rifle: reload (start to finish)"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1.8s)",
+  "desc": "Charred Rifle: reload (start to finish)",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/gun-charred-rifle-reload-el-1.mp3"
+  ]
  },
  {
   "id": "gun-charred-rifle-empty",
@@ -975,16 +1023,28 @@
  {
   "id": "gun-grinder-fire",
   "area": "guns",
-  "status": "needed",
-  "note": "",
-  "desc": "Grinder: shot fired"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (0.8s)",
+  "desc": "Grinder: shot fired",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/gun-grinder-fire-el-1.mp3"
+  ]
  },
  {
   "id": "gun-grinder-reload",
   "area": "guns",
-  "status": "needed",
-  "note": "",
-  "desc": "Grinder: reload (start to finish)"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1.8s)",
+  "desc": "Grinder: reload (start to finish)",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/gun-grinder-reload-el-1.mp3"
+  ]
  },
  {
   "id": "gun-grinder-empty",
@@ -1004,281 +1064,367 @@
   "id": "gun-draw",
   "area": "guns",
   "status": "proposed",
-  "note": "M337: Kenney CC0 takes (RPG Audio)",
+  "note": "M337: Kenney CC0 takes (RPG Audio) | M337: ElevenLabs take 1 (0.6s)",
   "desc": "Drawing or equipping a gun",
   "source": "cc0",
   "bus": "sfx",
   "files": [
    "/sfx/kenney/gun-draw-k-1.ogg",
-   "/sfx/kenney/gun-draw-k-2.ogg"
+   "/sfx/kenney/gun-draw-k-2.ogg",
+   "/sfx/el/gun-draw-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: RPG Audio)"
+  "licence": "CC0 (Kenney: RPG Audio); ElevenLabs Creator plan (commercial)"
  },
  {
   "id": "gun-holster",
   "area": "guns",
   "status": "proposed",
-  "note": "M337: Kenney CC0 takes (RPG Audio)",
+  "note": "M337: Kenney CC0 takes (RPG Audio) | M337: ElevenLabs take 1 (0.6s)",
   "desc": "Putting a gun away",
   "source": "cc0",
   "bus": "sfx",
   "files": [
    "/sfx/kenney/gun-holster-k-1.ogg",
-   "/sfx/kenney/gun-holster-k-2.ogg"
+   "/sfx/kenney/gun-holster-k-2.ogg",
+   "/sfx/el/gun-holster-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: RPG Audio)"
+  "licence": "CC0 (Kenney: RPG Audio); ElevenLabs Creator plan (commercial)"
  },
  {
   "id": "gun-swap",
   "area": "guns",
   "status": "proposed",
-  "note": "M337: Kenney CC0 takes (RPG Audio)",
+  "note": "M337: Kenney CC0 takes (RPG Audio) | M337: ElevenLabs take 1 (0.6s)",
   "desc": "Switching between guns on the hotbar",
   "source": "cc0",
   "bus": "sfx",
   "files": [
    "/sfx/kenney/gun-swap-k-1.ogg",
-   "/sfx/kenney/gun-swap-k-2.ogg"
+   "/sfx/kenney/gun-swap-k-2.ogg",
+   "/sfx/el/gun-swap-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: RPG Audio)"
+  "licence": "CC0 (Kenney: RPG Audio); ElevenLabs Creator plan (commercial)"
  },
  {
   "id": "gun-round-hit-ground",
   "area": "guns",
   "status": "proposed",
-  "note": "M337: Kenney CC0 takes (Impact Sounds)",
+  "note": "M337: Kenney CC0 takes (Impact Sounds) | M337: ElevenLabs take 1 (0.6s)",
   "desc": "A round striking terrain or a prop: dull impact",
   "source": "cc0",
   "bus": "sfx",
   "files": [
    "/sfx/kenney/gun-round-hit-ground-k-1.ogg",
-   "/sfx/kenney/gun-round-hit-ground-k-2.ogg"
+   "/sfx/kenney/gun-round-hit-ground-k-2.ogg",
+   "/sfx/el/gun-round-hit-ground-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Impact Sounds)"
+  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)"
  },
  {
   "id": "gun-round-whiz",
   "area": "guns",
-  "status": "needed",
-  "note": "",
-  "desc": "A round passing close to the keeper"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (0.6s)",
+  "desc": "A round passing close to the keeper",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/gun-round-whiz-el-1.mp3"
+  ]
  },
  {
   "id": "move-barrier-worn",
   "area": "moves-passive",
   "status": "proposed",
-  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit",
+  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Barrier: put on (and a quiet held loop while it drains, if it does)",
   "source": "cc0",
   "bus": "sfx",
   "files": [
    "/sfx/kenney/move-barrier-worn-k-1.ogg",
-   "/sfx/kenney/move-barrier-worn-k-2.ogg"
+   "/sfx/kenney/move-barrier-worn-k-2.ogg",
+   "/sfx/el/move-barrier-worn-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Sci-fi Sounds)"
+  "licence": "CC0 (Kenney: Sci-fi Sounds); ElevenLabs Creator plan (commercial)"
  },
  {
   "id": "move-barrier-off",
   "area": "moves-passive",
   "status": "proposed",
-  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit",
+  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit | M337: ElevenLabs take 1 (1s)",
   "desc": "Barrier: dropped or run dry",
   "source": "cc0",
   "bus": "sfx",
   "files": [
    "/sfx/kenney/move-barrier-off-k-1.ogg",
-   "/sfx/kenney/move-barrier-off-k-2.ogg"
+   "/sfx/kenney/move-barrier-off-k-2.ogg",
+   "/sfx/el/move-barrier-off-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Sci-fi Sounds)"
+  "licence": "CC0 (Kenney: Sci-fi Sounds); ElevenLabs Creator plan (commercial)"
  },
  {
   "id": "move-bulwark-worn",
   "area": "moves-passive",
   "status": "proposed",
-  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit",
+  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Bulwark: put on (and a quiet held loop while it drains, if it does)",
   "source": "cc0",
   "bus": "sfx",
   "files": [
    "/sfx/kenney/move-bulwark-worn-k-1.ogg",
-   "/sfx/kenney/move-bulwark-worn-k-2.ogg"
+   "/sfx/kenney/move-bulwark-worn-k-2.ogg",
+   "/sfx/el/move-bulwark-worn-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Sci-fi Sounds)"
+  "licence": "CC0 (Kenney: Sci-fi Sounds); ElevenLabs Creator plan (commercial)"
  },
  {
   "id": "move-bulwark-off",
   "area": "moves-passive",
   "status": "proposed",
-  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit",
+  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit | M337: ElevenLabs take 1 (1s)",
   "desc": "Bulwark: dropped or run dry",
   "source": "cc0",
   "bus": "sfx",
   "files": [
    "/sfx/kenney/move-bulwark-off-k-1.ogg",
-   "/sfx/kenney/move-bulwark-off-k-2.ogg"
+   "/sfx/kenney/move-bulwark-off-k-2.ogg",
+   "/sfx/el/move-bulwark-off-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Sci-fi Sounds)"
+  "licence": "CC0 (Kenney: Sci-fi Sounds); ElevenLabs Creator plan (commercial)"
  },
  {
   "id": "move-flame-manipulation-worn",
   "area": "moves-passive",
-  "status": "needed",
-  "note": "",
-  "desc": "Flame Manipulation: put on (and a quiet held loop while it drains, if it does)"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1.2s)",
+  "desc": "Flame Manipulation: put on (and a quiet held loop while it drains, if it does)",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-flame-manipulation-worn-el-1.mp3"
+  ]
  },
  {
   "id": "move-flame-manipulation-off",
   "area": "moves-passive",
-  "status": "needed",
-  "note": "",
-  "desc": "Flame Manipulation: dropped or run dry"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1s)",
+  "desc": "Flame Manipulation: dropped or run dry",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-flame-manipulation-off-el-1.mp3"
+  ]
  },
  {
   "id": "move-moisture-gathering-worn",
   "area": "moves-passive",
-  "status": "needed",
-  "note": "",
-  "desc": "Moisture Gathering: put on (and a quiet held loop while it drains, if it does)"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1.2s)",
+  "desc": "Moisture Gathering: put on (and a quiet held loop while it drains, if it does)",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-moisture-gathering-worn-el-1.mp3"
+  ]
  },
  {
   "id": "move-moisture-gathering-off",
   "area": "moves-passive",
-  "status": "needed",
-  "note": "",
-  "desc": "Moisture Gathering: dropped or run dry"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1s)",
+  "desc": "Moisture Gathering: dropped or run dry",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-moisture-gathering-off-el-1.mp3"
+  ]
  },
  {
   "id": "move-iron-skin-worn",
   "area": "moves-passive",
   "status": "proposed",
-  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit",
+  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Iron Skin: put on (and a quiet held loop while it drains, if it does)",
   "source": "cc0",
   "bus": "sfx",
   "files": [
    "/sfx/kenney/move-iron-skin-worn-k-1.ogg",
-   "/sfx/kenney/move-iron-skin-worn-k-2.ogg"
+   "/sfx/kenney/move-iron-skin-worn-k-2.ogg",
+   "/sfx/el/move-iron-skin-worn-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Sci-fi Sounds)"
+  "licence": "CC0 (Kenney: Sci-fi Sounds); ElevenLabs Creator plan (commercial)"
  },
  {
   "id": "move-iron-skin-off",
   "area": "moves-passive",
   "status": "proposed",
-  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit",
+  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit | M337: ElevenLabs take 1 (1s)",
   "desc": "Iron Skin: dropped or run dry",
   "source": "cc0",
   "bus": "sfx",
   "files": [
    "/sfx/kenney/move-iron-skin-off-k-1.ogg",
-   "/sfx/kenney/move-iron-skin-off-k-2.ogg"
+   "/sfx/kenney/move-iron-skin-off-k-2.ogg",
+   "/sfx/el/move-iron-skin-off-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Sci-fi Sounds)"
+  "licence": "CC0 (Kenney: Sci-fi Sounds); ElevenLabs Creator plan (commercial)"
  },
  {
   "id": "move-bind-mastery-worn",
   "area": "moves-passive",
-  "status": "needed",
-  "note": "",
-  "desc": "Bind Mastery: put on (and a quiet held loop while it drains, if it does)"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1.2s)",
+  "desc": "Bind Mastery: put on (and a quiet held loop while it drains, if it does)",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-bind-mastery-worn-el-1.mp3"
+  ]
  },
  {
   "id": "move-bind-mastery-off",
   "area": "moves-passive",
-  "status": "needed",
-  "note": "",
-  "desc": "Bind Mastery: dropped or run dry"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1s)",
+  "desc": "Bind Mastery: dropped or run dry",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-bind-mastery-off-el-1.mp3"
+  ]
  },
  {
   "id": "move-flame-cloak-worn",
   "area": "moves-passive",
-  "status": "needed",
-  "note": "",
-  "desc": "Flame Cloak: put on (and a quiet held loop while it drains, if it does)"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1.2s)",
+  "desc": "Flame Cloak: put on (and a quiet held loop while it drains, if it does)",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-flame-cloak-worn-el-1.mp3"
+  ]
  },
  {
   "id": "move-flame-cloak-off",
   "area": "moves-passive",
-  "status": "needed",
-  "note": "",
-  "desc": "Flame Cloak: dropped or run dry"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1s)",
+  "desc": "Flame Cloak: dropped or run dry",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-flame-cloak-off-el-1.mp3"
+  ]
  },
  {
   "id": "move-molten-shell-worn",
   "area": "moves-passive",
   "status": "proposed",
-  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit",
+  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Molten Shell: put on (and a quiet held loop while it drains, if it does)",
   "source": "cc0",
   "bus": "sfx",
   "files": [
    "/sfx/kenney/move-molten-shell-worn-k-1.ogg",
-   "/sfx/kenney/move-molten-shell-worn-k-2.ogg"
+   "/sfx/kenney/move-molten-shell-worn-k-2.ogg",
+   "/sfx/el/move-molten-shell-worn-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Sci-fi Sounds)"
+  "licence": "CC0 (Kenney: Sci-fi Sounds); ElevenLabs Creator plan (commercial)"
  },
  {
   "id": "move-molten-shell-off",
   "area": "moves-passive",
   "status": "proposed",
-  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit",
+  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit | M337: ElevenLabs take 1 (1s)",
   "desc": "Molten Shell: dropped or run dry",
   "source": "cc0",
   "bus": "sfx",
   "files": [
    "/sfx/kenney/move-molten-shell-off-k-1.ogg",
-   "/sfx/kenney/move-molten-shell-off-k-2.ogg"
+   "/sfx/kenney/move-molten-shell-off-k-2.ogg",
+   "/sfx/el/move-molten-shell-off-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Sci-fi Sounds)"
+  "licence": "CC0 (Kenney: Sci-fi Sounds); ElevenLabs Creator plan (commercial)"
  },
  {
   "id": "move-storm-cloak-worn",
   "area": "moves-passive",
-  "status": "needed",
-  "note": "",
-  "desc": "Storm Cloak: put on (and a quiet held loop while it drains, if it does)"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1.2s)",
+  "desc": "Storm Cloak: put on (and a quiet held loop while it drains, if it does)",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-storm-cloak-worn-el-1.mp3"
+  ]
  },
  {
   "id": "move-storm-cloak-off",
   "area": "moves-passive",
-  "status": "needed",
-  "note": "",
-  "desc": "Storm Cloak: dropped or run dry"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1s)",
+  "desc": "Storm Cloak: dropped or run dry",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-storm-cloak-off-el-1.mp3"
+  ]
  },
  {
   "id": "move-ice-armor-worn",
   "area": "moves-passive",
   "status": "proposed",
-  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit",
+  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit | M337: ElevenLabs take 1 (1.2s)",
   "desc": "Ice Armor: put on (and a quiet held loop while it drains, if it does)",
   "source": "cc0",
   "bus": "sfx",
   "files": [
    "/sfx/kenney/move-ice-armor-worn-k-1.ogg",
-   "/sfx/kenney/move-ice-armor-worn-k-2.ogg"
+   "/sfx/kenney/move-ice-armor-worn-k-2.ogg",
+   "/sfx/el/move-ice-armor-worn-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Sci-fi Sounds)"
+  "licence": "CC0 (Kenney: Sci-fi Sounds); ElevenLabs Creator plan (commercial)"
  },
  {
   "id": "move-ice-armor-off",
   "area": "moves-passive",
   "status": "proposed",
-  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit",
+  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit | M337: ElevenLabs take 1 (1s)",
   "desc": "Ice Armor: dropped or run dry",
   "source": "cc0",
   "bus": "sfx",
   "files": [
    "/sfx/kenney/move-ice-armor-off-k-1.ogg",
-   "/sfx/kenney/move-ice-armor-off-k-2.ogg"
+   "/sfx/kenney/move-ice-armor-off-k-2.ogg",
+   "/sfx/el/move-ice-armor-off-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Sci-fi Sounds)"
+  "licence": "CC0 (Kenney: Sci-fi Sounds); ElevenLabs Creator plan (commercial)"
  },
  {
   "id": "move-tremor-sense-worn",
   "area": "moves-passive",
-  "status": "needed",
-  "note": "",
-  "desc": "Tremor Sense: put on (and a quiet held loop while it drains, if it does)"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1.2s)",
+  "desc": "Tremor Sense: put on (and a quiet held loop while it drains, if it does)",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-tremor-sense-worn-el-1.mp3"
+  ]
  },
  {
   "id": "move-tremor-sense-off",
@@ -5340,18 +5486,30 @@
  {
   "id": "ambience-wilds-woods-bed",
   "area": "ambience",
-  "status": "needed",
-  "note": "",
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (22s, loop)",
   "desc": "Wilds woods: ambience bed, always on",
-  "place": "wilds-woods"
+  "place": "wilds-woods",
+  "source": "elevenlabs",
+  "bus": "ambience",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/ambience-wilds-woods-bed-el-1.mp3"
+  ]
  },
  {
   "id": "ambience-wilds-rock-bed",
   "area": "ambience",
-  "status": "needed",
-  "note": "",
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (20s, loop)",
   "desc": "Wilds rock: ambience bed, always on",
-  "place": "wilds-rock"
+  "place": "wilds-rock",
+  "source": "elevenlabs",
+  "bus": "ambience",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/ambience-wilds-rock-bed-el-1.mp3"
+  ]
  },
  {
   "id": "music-wilds-rock-day",
@@ -5380,10 +5538,16 @@
  {
   "id": "ambience-settlements-bed",
   "area": "ambience",
-  "status": "needed",
-  "note": "",
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (22s, loop)",
   "desc": "Settlements: ambience bed, always on",
-  "place": "settlements"
+  "place": "settlements",
+  "source": "elevenlabs",
+  "bus": "ambience",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/ambience-settlements-bed-el-1.mp3"
+  ]
  },
  {
   "id": "music-settlements-day",
@@ -5412,10 +5576,16 @@
  {
   "id": "ambience-nyx-bed",
   "area": "ambience",
-  "status": "needed",
-  "note": "",
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (20s, loop)",
   "desc": "Nyx and the continent: ambience bed, always on",
-  "place": "nyx"
+  "place": "nyx",
+  "source": "elevenlabs",
+  "bus": "ambience",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/ambience-nyx-bed-el-1.mp3"
+  ]
  },
  {
   "id": "music-nyx-day",
@@ -5444,10 +5614,16 @@
  {
   "id": "ambience-crucible-bed",
   "area": "ambience",
-  "status": "needed",
-  "note": "",
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (20s, loop)",
   "desc": "Crucible and the dark side: ambience bed, always on",
-  "place": "crucible"
+  "place": "crucible",
+  "source": "elevenlabs",
+  "bus": "ambience",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/ambience-crucible-bed-el-1.mp3"
+  ]
  },
  {
   "id": "music-crucible-day",
