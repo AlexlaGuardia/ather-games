@@ -61,7 +61,7 @@ export interface HostLine { kind: LineKind; text: string }
 export interface ClockRead { hour: number; night: boolean }
 /** the concerts (continent/concerts.ts), as the host reads them: the set at an hour, and the calendar word of a start */
 export interface Stage { setAt(h: number): { slot: number; start: number; live: boolean; artist: { id: string; name: string } }; starts: readonly { h: number; when: string }[] }
-/** the sign-off turn (Lastdark -> first light) and the quiet hour after it */
+/** the sign-off turn (Lastdark -> first light, dawn 05; M332 s2: no set starts there any more, the turn stays) and the quiet hour after it */
 export const SIGN_OFF_H = 5, BACK_H = 6
 const wrap = (h: number) => ((h % 24) + 24) % 24
 /** did the clock cross hour `x` going from `a` to `b` (both 0..24, b at most a few hours after a)? */
@@ -73,7 +73,7 @@ function comingSet(stage: Stage, acts: readonly string[], h: number): { act: str
   for (const s of stage.starts) {
     const ahead = wrap(s.h - h)
     if (ahead <= 0 || ahead > 4) continue
-    const a = stage.setAt(s.h + 0.01).artist
+    const a = stage.setAt(h + ahead + 0.01).artist   // past 24 = tomorrow's set (concerts.ts setAt rolls the day)
     if (acts.includes(a.id)) return { act: a.id, actName: a.name, start: s.h, when: s.when }
   }
   return null
@@ -116,6 +116,11 @@ export const voiceKey = (st: Studio, text: string) => `${st.id}-${hash(`${st.voi
 export const receptionAt = (nearestKind: string | null) => (nearestKind === 'trail' || nearestKind === 'pass' ? 0 : 1)
 /** below this (eased) reception the HUD says E6 and the host is lost in static */
 export const STATIC_BELOW = 0.25
+
+// ── the duck (M332 s2, a feel default: Alex judges) ──
+/** the area/zone music's level while a station plays in the courser (1 = full); off, or on foot, it comes back */
+export const RADIO_DUCK = 0.25
+export const duckTarget = (driving: boolean, tune: number) => (driving && tune >= 0 ? RADIO_DUCK : 1)
 
 /** the tuner: off, then each station in turn (T) */
 export const TUNE_ORDER = [-1, ...STUDIOS.map((_, i) => i)]

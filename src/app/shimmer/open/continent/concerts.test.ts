@@ -1,8 +1,9 @@
 // M317 s1: the venue, schedule and audio hook. Run: npx tsx src/app/shimmer/open/continent/concerts.test.ts
 import { readFileSync, existsSync } from 'fs'
 import { gunzipSync } from 'zlib'
-import { ARTISTS, setAt, SET_H, SET_STARTS, whenOf, CHANGE_H, standings, musicPlaceAt, EAR_R, concertPlace, VENUE_ZONE, VENUE_ID, venueOf, STAGE_SPOT, WING_SPOTS, LAMPS, concertTalk, concertLine, GREET, SILENT_SET, VENUE_TOWN } from './concerts'
+import { ARTISTS, setAt, dayIndex, SET_H, SET_STARTS, whenOf, CHANGE_H, standings, musicPlaceAt, EAR_R, concertPlace, VENUE_ZONE, VENUE_ID, venueOf, STAGE_SPOT, WING_SPOTS, LAMPS, concertTalk, concertLine, GREET, SILENT_SET, VENUE_TOWN } from './concerts'
 import { FURNITURE } from '../ather/furniture'
+import { CYCLE_MS } from '../../voxel/clock'
 import { cleanZones } from '../../world/builder-zones'
 import { zoneParts, zonePartBoxes, zoneKeepOut, zoneClearRects } from '../ather/zone-parts'
 import { makeRegion } from '../region'
@@ -16,19 +17,31 @@ ok(ARTISTS.every(a => a.tracks.length === 0), 'built SILENT: every track list is
 ok(ARTISTS.every(a => a.members.length >= 1 && a.members[0].role === 'front' && a.members.slice(1).every(m => m.role === 'band')), 'every act: a frontperson first, then any band')
 ok(new Set(ARTISTS.flatMap(a => a.members.map(m => m.id))).size === ARTISTS.reduce((n, a) => n + a.members.length, 0), 'member ids are unique')
 
-// the schedule: a rotation by the day clock, each artist a slot in turn, a changeover at the end of each slot
+// the schedule (day 0 pinned: the rotation moves by game day): a changeover at the end of each slot
 const seen = new Set<string>()
-SET_STARTS.forEach(({ h }, i) => { const nx = SET_STARTS[i + 1]?.h ?? 24, s = setAt(h + 0.1); seen.add(s.artist.id); ok(s.live && s.start === h, `a set is on just after ${h}:00`); ok(!setAt(nx - CHANGE_H / 2).live, `the changeover before ${nx}:00`) })
-// M332 (Magii 3e72ab0): every set starts on a calendar word, and the six words are the six starts
-ok(SET_STARTS.map(s => `${s.h}:${s.when}`).join(',') === '0:deep night,4:Lastdark,5:first light,12:Highsun,16:Lowsun,18:Duskfall', 'set starts = the six words (08 -> first light, 20 -> Duskfall)')
-ok(whenOf(5) === 'first light' && whenOf(18) === 'Duskfall' && whenOf(8) === null && whenOf(20) === null, 'no set starts at 08 or 20')
+SET_STARTS.forEach(({ h }, i) => { const nx = SET_STARTS[i + 1]?.h ?? 24, s = setAt(h + 0.1, 0); seen.add(s.artist.id); ok(s.live && s.start === h, `a set is on just after ${h}:00`); ok(!setAt(nx - CHANGE_H / 2, 0).live, `the changeover before ${nx}:00`) })
+// M332 s2 (Magii #20812): FIVE sets a day on the calendar words, the first light set dropped
+ok(SET_STARTS.length === 5, 'five sets a day')
+ok(SET_STARTS.map(s => `${s.h}:${s.when}`).join(',') === '0:deep night,4:Lastdark,12:Highsun,16:Lowsun,18:Duskfall', 'set starts: 00, 04, 12, 16, 18 (no first light)')
+ok(whenOf(18) === 'Duskfall' && whenOf(5) === null && whenOf(8) === null && whenOf(20) === null, 'no set starts at 05, 08 or 20')
 ok(seen.size === 3, 'every artist gets a slot each day')
-ok(setAt(1).artist.id === 'juniper-wells' && setAt(4.2).artist.id === 'lantern-hour' && setAt(5).artist.id === 'ivory-ash' && setAt(19).artist.id === 'ivory-ash' && setAt(9).artist.id === 'ivory-ash' && setAt(13).artist.id === 'juniper-wells', 'the rotation order')
-ok(setAt(25).artist.id === setAt(1).artist.id && setAt(-1).artist.id === setAt(23).artist.id, 'hours wrap')
-for (const s of [setAt(1), setAt(9), setAt(19)]) ok(SET_STARTS[s.slot].h === s.start, 'slot and start agree')
+// day 0 = the old six-set day without its first light set
+ok(SET_STARTS.map(s => setAt(s.h + 0.1, 0).artist.id).join(',') === 'juniper-wells,lantern-hour,juniper-wells,lantern-hour,ivory-ash', 'day 0: the old order, first light gone')
+ok(setAt(1, 0).artist.id === 'juniper-wells' && setAt(4.2, 0).artist.id === 'lantern-hour' && setAt(9, 0).artist.id === 'lantern-hour' && setAt(13, 0).artist.id === 'juniper-wells' && setAt(19, 0).artist.id === 'ivory-ash', 'the rotation order')
+// the rotation by day: every act plays every day, and over a week no act is lost (over each 3 days: 5 sets each)
+for (let d = -3; d < 11; d++) ok(new Set(SET_STARTS.map(s => setAt(s.h + 0.1, d).artist.id)).size === ARTISTS.length, `day ${d}: every act plays`)
+const week = new Map<string, number>()
+for (let d = 0; d < 7; d++) for (const s of SET_STARTS) { const a = setAt(s.h + 0.1, d).artist.id; week.set(a, (week.get(a) ?? 0) + 1) }
+ok(ARTISTS.every(a => (week.get(a.id) ?? 0) >= 11), `the week: every act ${[...week].map(([a, n]) => `${a} ${n}`).join(', ')} (35 sets)`)
+for (let d = 0; d < 7; d++) { const c = new Map<string, number>(); for (let e = d; e < d + 3; e++) for (const s of SET_STARTS) { const a = setAt(s.h + 0.1, e).artist.id; c.set(a, (c.get(a) ?? 0) + 1) } ok(ARTISTS.every(a => c.get(a.id) === 5), `days ${d}..${d + 2}: 5 sets each`) }
+ok(setAt(19, 1).artist.id !== setAt(19, 0).artist.id, 'the next day, the same set holds the next act')
+// hours past midnight are the next day's (the radio reads 'the next set' across midnight)
+ok(setAt(25, 4).artist.id === setAt(1, 5).artist.id && setAt(25, 4).day === 5 && setAt(-1, 4).artist.id === setAt(23, 3).artist.id, 'hours wrap into the next/previous day')
+ok(dayIndex(0) === 0 && dayIndex(CYCLE_MS - 1) === 0 && dayIndex(CYCLE_MS) === 1, 'a game day = one CYCLE_MS')
+for (const s of [setAt(1, 0), setAt(9, 0), setAt(19, 0)]) ok(SET_STARTS[s.slot].h === s.start, 'slot and start agree')
 
 // standings: the live artist on stage, the other two in the wings; nobody on stage in a changeover
-const st = standings(9)
+const st = standings(19, undefined, 0)
 ok(st.length === ARTISTS.reduce((n, a) => n + a.members.length, 0), 'every member stands somewhere')
 ok(st.filter(s => s.onStage).every(s => s.act === 'ivory-ash') && st.some(s => s.onStage && s.role === 'front'), 'the live act is the one on stage')
 ok(st.find(s => s.onStage)!.x === STAGE_SPOT.x && st.find(s => s.onStage)!.z === STAGE_SPOT.z, 'on stage = centre stage')
@@ -37,15 +50,15 @@ const wings = st.filter(s => !s.onStage)
 ok(wings.length === 2 && Math.hypot(wings[0].x - wings[1].x, wings[0].z - wings[1].z) > 5, 'the two waiting stand apart, one each side')
 
 // the audio hook: near the stage in a set = that set's place; away, or in the changeover = the Nyx's area
-ok(musicPlaceAt(9, 10) === concertPlace('ivory-ash') && concertPlace('ivory-ash') === 'concert-ivory-ash', 'near the stage in a set: the set plays')
-ok(musicPlaceAt(9, EAR_R + 1) === 'nyx', 'walked off: the area again')
+ok(musicPlaceAt(19, 10, 0) === concertPlace('ivory-ash') && concertPlace('ivory-ash') === 'concert-ivory-ash', 'near the stage in a set: the set plays')
+ok(musicPlaceAt(19, EAR_R + 1, 0) === 'nyx', 'walked off: the area again')
 ok(musicPlaceAt(SET_H - 0.1, 5) === 'nyx', 'the changeover: the area again')
 
 // the talk: the greet once per visit, then the silent-set line from the act on a silent stage (an act in the wings greets again)
 const g = new Set<string>()
-ok(concertLine('ivory-ash', 9, g) === GREET['ivory-ash'], 'first E: the greet')
-ok(concertLine('ivory-ash', 9, g) === SILENT_SET, 'E again while the set is silent: the silent-set line')
-ok(concertLine('lantern-hour', 9, g) === GREET['lantern-hour'] && concertLine('lantern-hour', 9, g) === GREET['lantern-hour'], 'an act in the wings greets each time')
+ok(concertLine('ivory-ash', 19, g, 0) === GREET['ivory-ash'], 'first E: the greet')
+ok(concertLine('ivory-ash', 19, g, 0) === SILENT_SET, 'E again while the set is silent: the silent-set line')
+ok(concertLine('lantern-hour', 19, g, 0) === GREET['lantern-hour'] && concertLine('lantern-hour', 19, g, 0) === GREET['lantern-hour'], 'an act in the wings greets each time')
 let bye = 0
 const t = concertTalk('x', () => bye++)
 ok(t.line === 'x' && t.options.length === 1, 'the talk: the line and one answer'); t.options[0].pick(); ok(bye === 1, 'goodbye ends it')

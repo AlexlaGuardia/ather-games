@@ -6,10 +6,11 @@
 // a track's take (none downloaded yet), each through createMediaElementSource on gun-sound's one AudioContext, music bus.
 import { audio, masterBus, noise } from '../shared/gun-sound'
 import { musicBus, statusOf } from '../shared/sfx'
+import { setMusicDuck, musicDuck } from '../shared/music'
 import { dayProgress, getPhase } from '../../engine/day-cycle'
 import { setAt, SET_STARTS } from '../continent/concerts'
 import { ALBUMS } from '../shared/sorbz'
-import { STUDIOS, STATIC_BELOW, hostLine, nextTune, playlist, receptionAt, spotAt, voiceKey, type HostLine, type Stage, type Track } from './radio'
+import { STUDIOS, STATIC_BELOW, duckTarget, hostLine, nextTune, playlist, receptionAt, spotAt, voiceKey, type HostLine, type Stage, type Track } from './radio'
 import VOICES from './voices.json'
 
 export const RADIO_KEY = 'KeyT'
@@ -59,6 +60,8 @@ function arm() {
   ;(window as unknown as { __radio: unknown }).__radio = {
     state: () => ({ ...st, now: Date.now() }), tune, lists: () => LISTS.map(l => l.map(t => t.title)),
     audible: () => ({ voice: g?.voice.gain.value ?? 0, static: g?.stat.gain.value ?? 0, playing: !!g && !g.el.paused }),
+    /** M332 s2: the area music's duck under the radio (shared/music.ts) */
+    duck: () => musicDuck(),
   }
 }
 
@@ -83,7 +86,8 @@ let voicedK = -1, voicedSt = -1, songK = -1, lineK = -1, lineSt = -1
 function stopVoice() { if (g) { g.el.pause(); g.song.pause() } voicedK = -1; songK = -1 }
 const ease = (n: GainNode, v: number) => { if (g) n.gain.setTargetAtTime(v, g.c.currentTime, 0.12) }
 
-/** every frame from the Driver: `driving` = in the courser; `roadKind` = the nearest road's kind (null = none near) */
+/** every frame from the Driver: `driving` = in the courser; `roadKind` = the nearest road's kind (null = none near). The Driver also
+ *  calls it once with driving false when it unmounts (leaving the continent), so the radio goes quiet and the area music comes back. */
 export function tickRadio(driving: boolean, roadKind: string | null, dt: number) {
   if (!radioOn()) return
   arm()
@@ -93,6 +97,7 @@ export function tickRadio(driving: boolean, roadKind: string | null, dt: number)
   if (!driving) {
     if (st.driving) { stopVoice(); blurbSeen.clear() }
     if (g) { ease(g.voice, 0); ease(g.songG, 0); ease(g.stat, 0) }
+    setMusicDuck(duckTarget(false, st.tune))   // M332 s2: out of the courser, the area music comes back
     publish({ ...st, driving: false, reception: r })
     return
   }
@@ -107,6 +112,7 @@ export function tickRadio(driving: boolean, roadKind: string | null, dt: number)
     voiced = false
   }
   const lost = r < STATIC_BELOW
+  setMusicDuck(duckTarget(true, i))   // M332 s2: a station on = the area music laid low under it; off (T past Deep Night) = back
   const a = graph()
   if (a && studio && sp) {
     // the host: start the break's line once (joining late seeks into it)

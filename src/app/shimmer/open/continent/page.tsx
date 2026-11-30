@@ -848,6 +848,7 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
   // drive-feel.ts (11-30): walls you slide along, a camera that follows in the car's frame, the car drawn between steps. ?drive=old = before
   const dials = useMemo(() => (typeof window === 'undefined' ? DRIVE_DIALS : driveDialsFrom(window.location.search)), [])
   const railScrub = useMemo(() => railScrubFor(dials), [dials])
+  useEffect(() => () => tickRadio(false, null, 0), [])   // M332 s2: leaving the continent: the radio off, the area music un-ducked
   const prevPose = useRef<{ car: Courser | null; x: number; y: number; z: number; yaw: number }>({ car: null, x: 0, y: 0, z: 0, yaw: 0 })
   const shown = useRef({ x: 0, y: 0, z: 0, yaw: 0 })
   const camOff = useRef<{ car: Courser | null; v: THREE.Vector3 }>({ car: null, v: new THREE.Vector3() })

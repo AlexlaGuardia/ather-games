@@ -15,6 +15,7 @@
 import type { Zone, ZonePiece } from '../../world/builder-zones'
 import type { FolkLook } from '../shared/folk-model'
 import type { TalkNode } from '../shared/npc-talk'
+import { CYCLE_MS } from '../../voxel/clock'
 
 /** one NPC of an act on stage: the frontperson (talks, wears the nameplate) or a band member. An Alkin folk body
  *  (shared/folk-model.tsx, M303 warm earth tones); colours are Jin's. */
@@ -44,27 +45,33 @@ export const ACTS = ARTISTS
 export const artistById = (id: string) => ARTISTS.find(a => a.id === id) ?? null
 
 // ── the schedule ──
-/** game hours per slot, nominal (M332: the starts below are the calendar words now, so slots run 1 to 7 hours) */
+/** game hours per slot, nominal (M332: the starts below are the calendar words now, so slots run 2 to 8 hours) */
 export const SET_H = 4
 /** the last part of a slot is the changeover: nobody on stage, the lights down */
 export const CHANGE_H = 0.5
-/** M332 (Magii 3e72ab0, lark 11-30e G1): every set starts on one of the six calendar words (world/calendar.md:132-137), so a host can
- *  say when with no clock: deep night 00, Lastdark 04, first light 05, Highsun 12, Lowsun 16, Duskfall 18 (the old 08 and 20 starts
- *  moved to first light and Duskfall). The hour of each word is Jin's (dawn 05, dusk 18 on this clock). */
-export const SET_STARTS: readonly { h: number; when: 'deep night' | 'Lastdark' | 'first light' | 'Highsun' | 'Lowsun' | 'Duskfall' }[] = [
-  { h: 0, when: 'deep night' }, { h: 4, when: 'Lastdark' }, { h: 5, when: 'first light' }, { h: 12, when: 'Highsun' }, { h: 16, when: 'Lowsun' }, { h: 18, when: 'Duskfall' },
+/** M332 (Magii 3e72ab0, lark 11-30e G1): every set starts on a calendar word (world/calendar.md:132-137), so a host can say when
+ *  with no clock. M332 s2 (Magii #20812): FIVE sets a day, the first light set dropped: deep night 00, Lastdark 04, Highsun 12,
+ *  Lowsun 16, Duskfall 18. The hour of each word is Jin's (dawn 05, dusk 18 on this clock). */
+export const SET_STARTS: readonly { h: number; when: 'deep night' | 'Lastdark' | 'Highsun' | 'Lowsun' | 'Duskfall' }[] = [
+  { h: 0, when: 'deep night' }, { h: 4, when: 'Lastdark' }, { h: 12, when: 'Highsun' }, { h: 16, when: 'Lowsun' }, { h: 18, when: 'Duskfall' },
 ]
-/** slot 0 (deep night) opens with Juniper Wells (the gothic set at midnight), then Lantern Hour at Lastdark, Ivory Ash at first light, round again */
-const FIRST = 2
-export interface SetNow { slot: number; artist: Artist; live: boolean; start: number; end: number }
-/** what the stage holds at `hour` (0..24): the slot's artist, and whether the set is on (false in the changeover) */
-export function setAt(hour: number): SetNow {
-  const h = ((hour % 24) + 24) % 24
+/** the rotation: day 0 is the old six-set day (Juniper Wells at deep night, Lantern Hour at Lastdark, Ivory Ash at first light, round
+ *  again) with the first light set (place 2) gone; each later day every set moves one act on, so the act the drop cost a set gets it
+ *  back on the other days (with 3 acts: 5 sets each every 3 days) and every act plays every day. ROT_K = each set's place in the old
+ *  six. */
+const FIRST = 2, ROT_K = [0, 1, 3, 4, 5]
+/** the game day (64 real minutes) a wall time falls in; day 0 = the epoch's. Midnight of each is the day clock's 00 (dayProgress). */
+export const dayIndex = (nowMs: number = Date.now()) => Math.floor(nowMs / CYCLE_MS)
+export interface SetNow { slot: number; day: number; artist: Artist; live: boolean; start: number; end: number }
+/** what the stage holds at `hour` of game day `day` (default: today's): the slot's artist, and whether the set is on (false in the
+ *  changeover). An hour past 24 (or below 0) is the next (previous) day's, so 'the next set' can be read across midnight. */
+export function setAt(hour: number, day: number = dayIndex()): SetNow {
+  const dd = Math.floor(hour / 24), h = hour - dd * 24, d = day + dd, n = ARTISTS.length
   let slot = 0
   while (slot + 1 < SET_STARTS.length && SET_STARTS[slot + 1].h <= h) slot++
-  const artist = ARTISTS[(slot + FIRST) % ARTISTS.length], start = SET_STARTS[slot].h, next = slot + 1 < SET_STARTS.length ? SET_STARTS[slot + 1].h : 24
+  const artist = ARTISTS[(((ROT_K[slot] + FIRST + d) % n) + n) % n], start = SET_STARTS[slot].h, next = slot + 1 < SET_STARTS.length ? SET_STARTS[slot + 1].h : 24
   const end = next - CHANGE_H
-  return { slot, artist, live: h < end, start, end }
+  return { slot, day: d, artist, live: h < end, start, end }
 }
 /** the calendar word a set starting at `start` (an hour from SET_STARTS) is announced with */
 export const whenOf = (start: number) => SET_STARTS.find(s => s.h === start)?.when ?? null
@@ -75,8 +82,8 @@ export const concertPlace = (id: string) => `concert-${id}`
 /** within this far of the stage (m) the set is what you hear */
 export const EAR_R = 45
 /** the place the bus plays where the keeper stands: the live set when near the stage, else the Nyx's own area ('nyx') */
-export function musicPlaceAt(hour: number, dist: number): string {
-  const s = setAt(hour)
+export function musicPlaceAt(hour: number, dist: number, day?: number): string {
+  const s = setAt(hour, day)
   return s.live && dist < EAR_R ? concertPlace(s.artist.id) : 'nyx'
 }
 
@@ -134,8 +141,8 @@ export const LAMPS = SEED_VENUE.lamps
 const BAND_ON = [[-2.4, -1.1], [2.4, -1.1], [-1.2, -1.5], [1.2, -1.5]], BAND_WING = [[0, -1.3], [1.1, 0.4], [-1.1, 0.4], [0, 1.4]]
 export interface Standing { id: string; act: string; role: 'front' | 'band'; x: number; z: number; yaw: number; onStage: boolean }
 /** where every member stands now at venue `v`: the live act on stage (frontperson centre, the band behind), the other acts in the wings */
-export function standings(hour: number, v: Venue = SEED_VENUE): Standing[] {
-  const s = setAt(hour)
+export function standings(hour: number, v: Venue = SEED_VENUE, day?: number): Standing[] {
+  const s = setAt(hour, day)
   let w = 0
   return ARTISTS.flatMap(a => {
     const on = s.live && a.id === s.artist.id
@@ -163,8 +170,8 @@ export const BYE = 'Goodbye.'
 
 /** what the act says on this E: the greet once per visit; after it, the act on a silent stage says the silent-set line (an act in
  *  the wings greets again). `greeted` = this page visit's acts already greeted (the view keeps it; it is updated here). */
-export function concertLine(act: string, hour: number, greeted: Set<string>): string {
-  const s = setAt(hour), silent = s.live && s.artist.id === act && s.artist.tracks.length === 0
+export function concertLine(act: string, hour: number, greeted: Set<string>, day?: number): string {
+  const s = setAt(hour, day), silent = s.live && s.artist.id === act && s.artist.tracks.length === 0
   const line = greeted.has(act) && silent ? SILENT_SET : GREET[act] ?? SILENT_SET
   greeted.add(act)
   return line

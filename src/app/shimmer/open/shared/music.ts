@@ -73,13 +73,34 @@ export function applyOps(ops: MusicOp[], c: AudioContext, out: AudioNode, make: 
   }
 }
 
+// ── the duck (BETA M332 s2): the area/zone tracks feed the bus through one gain, so the courser radio (which feeds the bus directly,
+// open/radio/radio-player.ts) can lay the area music low under it and give it back when it goes off. 1 = full.
+let duck: { c: AudioContext; g: GainNode } | null = null, duckTo = 1
+function areaOut(c: AudioContext, m: AudioNode): GainNode {
+  if (!duck || duck.c !== c) { const g = c.createGain(); g.gain.value = duckTo; g.connect(musicBus(c, m)); duck = { c, g } }
+  return duck.g
+}
+/** M332 s2: ease the area/zone music toward `to` (0..1, 1 = full) over ~3 tau seconds; cheap to call every frame (a no-op unless it
+ *  changes). The radio is not under it. */
+export function setMusicDuck(to: number, tau = 0.6) {
+  if (to === duckTo) return
+  duckTo = to
+  const c = audio(), m = masterBus(); if (!c || !m) return
+  const p = areaOut(c, m).gain, t = c.currentTime
+  try {
+    if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(t); else { const v = p.value; p.cancelScheduledValues(t); p.setValueAtTime(v, t) }
+    p.setTargetAtTime(to, t, tau)
+  } catch { /* fine */ }
+}
+export const musicDuck = () => ({ target: duckTo, gain: duck ? duck.g.gain.value : null })
+
 function tick() {
   const c = audio(), m = masterBus(); if (!c || !m) return
   if (!plan) plan = new MusicPlan(musicSource)
   const s: MusicScene = { ...scene, place: pinnedPlace ?? scene.place, night: isNightNow() }
   const ops = plan.update(c.currentTime, s)
   for (const o of ops) if (o.op === 'stop' && o.layer === 'combat') nextTake(o.slot)   // the next fight gets the slot's other take
-  if (ops.length) applyOps(ops, c, musicBus(c, m), u => new Audio(u), slot => { nextTake(slot); plan?.ended(c.currentTime, slot) })
+  if (ops.length) applyOps(ops, c, areaOut(c, m), u => new Audio(u), slot => { nextTake(slot); plan?.ended(c.currentTime, slot) })
 }
 
 /** The page: where the keeper is (garden, wilds-<biome>, settlements, nyx, crucible, menus; null = no music) + in a fight. */
@@ -117,6 +138,8 @@ if (typeof window !== 'undefined') (window as unknown as { __music?: object })._
   hour: (h: number | null) => { setTimePin(h); lastTick = -1; setMusicScene({ place: scene.place, combat: scene.combat }) },
   /** checks only: the music bus level as the mixer holds it (the options slider sets it) */
   bus: () => { const c = audio(), m = masterBus(); return c && m ? (musicBus(c, m) as GainNode).gain.value : null },
+  /** checks only (M332 s2): the area music's duck under the courser radio: the target and the gain now (null = no node yet) */
+  duck: () => musicDuck(),
   state: () => ({ place: scene.place, pinned: pinnedPlace, combat: scene.combat, phase: plan?.phase ?? 'idle', current: plan?.current ?? null, combatSlot: plan?.combat ?? null,
     restIn: plan && plan.phase === 'resting' ? plan.restUntil - (audio()?.currentTime ?? 0) : null,
     tracks: tracks.map(t => ({ slot: t.slot, src: t.el.currentSrc || t.el.src, layer: t.layer, gain: t.g.gain.value, dying: !!(t as Track & { dying?: boolean }).dying, t: t.el.currentTime, paused: t.el.paused })) }),

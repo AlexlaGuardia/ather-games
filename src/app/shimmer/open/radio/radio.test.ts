@@ -1,6 +1,6 @@
 // BETA M332: the courser radio (radio.ts, radio-lines.ts). npx tsx src/app/shimmer/open/radio/radio.test.ts
 import { readFileSync } from 'node:fs'
-import { STUDIOS, TALK_S, PLACEHOLDER_S, playlist, spotAt, hostLine, receptionAt, nextTune, voiceKey, hash, SIGN_OFF_H, type Stage, type AlbumLike } from './radio'
+import { STUDIOS, TALK_S, PLACEHOLDER_S, playlist, spotAt, hostLine, receptionAt, nextTune, voiceKey, hash, SIGN_OFF_H, duckTarget, RADIO_DUCK, type Stage, type AlbumLike } from './radio'
 import { PENDING_STUDIOS, TUNING, RADIO_OFF, HINT_TUNE, ONLY_STATIC, nowPlaying, WHEN_WORDS, fill } from './radio-lines'
 import { setAt, SET_STARTS, ARTISTS } from '../continent/concerts'
 
@@ -59,7 +59,7 @@ ok(dn.length > 0 && Math.max(...dn.map(q => q.at)) < 100 && Math.max(...dn.map(q
 ok(spotAt(0, [], T) === null, 'no tracks, no programme')
 
 // ── the host's lines ──
-const stage: Stage = { setAt: h => setAt(h), starts: SET_STARTS }
+const stage: Stage = { setAt: h => setAt(h, 0), starts: SET_STARTS }   // game day 0 (the rotation moves by day)
 // a fake clock: wall ms -> game hour, 1 game hour per 1000 ms
 const clock = (ms: number) => ({ hour: ((ms / 1000) % 24 + 24) % 24, night: ((ms / 1000) % 24) < 5 || ((ms / 1000) % 24) > 19 })
 const L = (st: number, k: number, i: number, h: number, hp: number) => hostLine(STUDIOS[st], pl[st], { k, i, t0: h * 1000 }, hp * 1000, clock, stage)
@@ -77,6 +77,10 @@ ok(b5.kind === 'b5' && b5.text === 'Juniper Wells, live at Fernhollow, come High
 ok(L(2, 9, 0, 10, 9.5)!.kind !== 'b5', 'B5 fires once per set')
 const ld = L(0, 9, 0, 0.5, 23.6)!
 ok(ld.kind === 'b5' && ld.text.includes('come Lastdark'), `Marta: Lantern Hour at Lastdark (${ld.text})`)
+// M332 s2: across midnight the coming set is TOMORROW's (day 1's deep night = Lantern Hour, day 0's was Juniper Wells)
+const dn0 = L(0, 9, 0, 22, 19.9)
+ok(dn0?.kind === 'b5' && dn0.text.includes('come deep night') && dn0.text.includes('Lantern Hour'), `Marta: tomorrow's deep night set (${dn0?.text})`)
+ok(L(2, 9, 0, 22, 19.9)?.kind !== 'b5', 'Ambrose: not his act tomorrow at deep night')
 // every when the stage can produce is one of the six words, and every B5 fill is clean
 ok(SET_STARTS.every(s => (WHEN_WORDS as readonly string[]).includes(s.when)), 'every set start is one of the six words')
 for (const st of STUDIOS) for (const w of WHEN_WORDS) ok(!/\$\{/.test(fill(st.lines.b5, { act: 'X', when: w })), `${st.id} B5 fills with ${w}`)
@@ -100,7 +104,11 @@ ok(receptionAt('trail') === 0 && receptionAt('pass') === 0, 'the frontier: stati
 ok(nextTune(-1) === 0 && nextTune(0) === 1 && nextTune(2) === -1, 'T: off -> Lastdark -> Duskfall -> Deep Night -> off')
 ok(voiceKey(STUDIOS[0], 'x') !== voiceKey(STUDIOS[1], 'x') && voiceKey(STUDIOS[0], 'x') !== voiceKey(STUDIOS[0], 'y'), 'a voice file per host per line')
 ok(hash('a') === 0xe40c292c, 'FNV-1a')
-ok(SIGN_OFF_H === SET_STARTS.find(s => s.when === 'first light')!.h, 'the sign-off turn is first light')
+// M332 s2: the area music ducks under a playing station, and comes back off / on foot
+ok(duckTarget(true, 0) === RADIO_DUCK && duckTarget(true, 2) === RADIO_DUCK && RADIO_DUCK > 0 && RADIO_DUCK < 0.6, 'a station on in the courser: the area music laid low')
+ok(duckTarget(true, -1) === 1 && duckTarget(false, 1) === 1, 'radio off, or on foot: the area music back to full')
+// M332 s2 (Magii #20812): the first light SET is gone; the sign-off turn stays at first light (dawn 05), between Lastdark and Highsun
+ok(SIGN_OFF_H === 5 && !SET_STARTS.some(s => s.h === SIGN_OFF_H), 'the sign-off turn is first light (no set starts there)')
 
 console.log(`radio: ${pass} pass, ${fail} fail`)
 if (fail) process.exit(1)
