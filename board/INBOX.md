@@ -302,3 +302,4 @@
 - 11-29 10:26 Alex: "what do you think of shineys.. should we make that a thing?" (hub take: yes as cosmetic-only rare colour variants; tie to the spirit bed bloom / wild encounters, not a catch-hunt; needs Magii canon for what a shiny IS in-world)
 - 11-29 14:07 Alex: char creation messy -> newborn options: keeper size, gender, then hair, eyes, mouth, scarf, belt; colours stay; head one default size (M300). Idea: a little asset area in the body bench to SCULPT pieces (torso from a pill) with the terrain tools, fly around an enlarged version, zoom in/out (M301).
 - 11-29 18:01 Alex: "establish a list of assets that we still need ingame... so many little things... hard to keep track of" -> hub running an asset-gap sweep
+- 11-29 19:10 Alex: "our game is not meant to be played on the phone.. its a desktop game lets save ourselves the heartach and give phones an 'sorry not compatible with phones' screen and lay it to rest" -> M305
