@@ -44,14 +44,39 @@ try {
     await page.waitForFunction((el: HTMLImageElement) => el.complete && el.naturalWidth > 0, { timeout: 20_000 }, img).catch(() => null)
     const w = await img.evaluate((el: HTMLImageElement) => el.naturalWidth)
     ok(w > 0, `the look image loaded (naturalWidth ${w})`)
+
+    // M340b: clicking an image opens an in-page viewer (no new tab, no navigation); Esc, a click anywhere and the ✕ all close it.
+    const url0 = page.url(), tabs0 = (await browser.pages()).length
+    const scroll0 = await page.evaluate(() => window.scrollY)
+    const errs: string[] = []
+    page.on('pageerror', e => errs.push(String(e)))
+    const open = async () => { await page.click('[data-look-open]'); return page.waitForSelector('[data-look-viewer]', { visible: true, timeout: 5_000 }).then(() => true).catch(() => false) }
+    const shut = () => page.waitForSelector('[data-look-viewer]', { hidden: true, timeout: 5_000 }).then(() => true).catch(() => false)
+    ok(await open(), 'image click -> viewer overlay visible')
+    const full = await page.$eval('[data-look-full]', el => { const r = el.getBoundingClientRect(); return { w: r.width, h: r.height } }).catch(() => null)
+    ok(!!full && full.w > 0 && full.w <= 1280 && full.h <= 800, `full image fits the screen (${full?.w}x${full?.h})`)
+    ok(page.url() === url0 && (await browser.pages()).length === tabs0, `URL unchanged + no new tab (${page.url()})`)
+    await page.screenshot({ path: (process.env.SHOT ?? '/tmp/looks-review.png').replace(/\.png$/, '-viewer.png') })
+    await page.keyboard.press('Escape')
+    ok(await shut(), 'Esc closes the viewer')
+    ok(await open(), 'image click opens it again')
+    await page.click('[data-look-close]')
+    ok(await shut(), '✕ closes the viewer')
+    ok(await open(), 'opens a third time')
+    await page.mouse.click(30, 400)
+    ok(await shut(), 'a click on the backdrop closes the viewer')
+    const scroll1 = await page.evaluate(() => window.scrollY)
+    ok(Math.abs(scroll1 - scroll0) < 2 && page.url() === url0, `scroll kept + still on the page (${scroll0} -> ${scroll1})`)
+    ok(errs.length === 0, `0 page errors (${errs.join(' | ')})`)
   }
   const tries = await page.$$eval('a[data-try]', els => els.map(e => (e as HTMLAnchorElement).href))
   ok(tries.length > 0 && tries.every(h => h.startsWith('https://ather.games/shimmer?')), `Try it links point at ather.games/shimmer?flag (${tries.length}, e.g. ${tries[0]})`)
   await page.screenshot({ path: process.env.SHOT ?? '/tmp/looks-review.png' })
 
-  // Keep on the first UNREVIEWED card persists across reload.
-  testId = await page.$eval('[data-card]:not(:has([data-verdict]))', el => el.getAttribute('data-card') ?? '').catch(() => '')
-  ok(!!testId, `an unreviewed card to test on (${testId})`)
+  // Keep on the first UNREVIEWED card persists across reload. SKIP_VOTE=1 skips this leg (it writes reviews.json; skip it while Alex votes live).
+  if (!process.env.SKIP_VOTE) testId = await page.$eval('[data-card]:not(:has([data-verdict]))', el => el.getAttribute('data-card') ?? '').catch(() => '')
+  if (process.env.SKIP_VOTE) console.log('  - vote leg SKIPPED (SKIP_VOTE=1)')
+  else ok(!!testId, `an unreviewed card to test on (${testId})`)
   if (testId) {
     await page.click(`[data-card="${testId}"] button[data-v="keep"]`)
     await page.waitForSelector(`[data-card="${testId}"] [data-verdict="keep"]`, { timeout: 10_000 }).catch(() => null)

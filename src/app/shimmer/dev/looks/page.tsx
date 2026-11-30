@@ -29,6 +29,15 @@ export default function LooksPage() {
   const [fixOpen, setFixOpen] = useState<Record<string, boolean>>({})
   const [filter, setFilter] = useState<Filter>('all')
   const [said, setSaid] = useState('')
+  const [viewing, setViewing] = useState<{ src: string; alt: string } | null>(null)
+
+  // In-page image viewer (M340b): a new tab/raw image had no way back in the standalone window. Esc closes.
+  useEffect(() => {
+    if (!viewing) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setViewing(null) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [viewing])
 
   useEffect(() => {
     fetch(ROUTE, { cache: 'no-store' }).then(r => r.json()).then((d: { cards?: Card[]; reviews?: Record<string, Review>; error?: string }) => {
@@ -87,11 +96,12 @@ export default function LooksPage() {
                   </div>
                   <Ask text={c.ask} />
                   {c.image && (
-                    <a href={`/shimmer/dev/looks/img?p=${encodeURIComponent(c.look)}`} target="_blank" rel="noreferrer">
+                    <button type="button" data-look-open onClick={() => setViewing({ src: `/shimmer/dev/looks/img?p=${encodeURIComponent(c.look)}`, alt: `${c.id} look` })}
+                      style={{ display: 'block', padding: 0, border: 0, background: 'none', cursor: 'zoom-in', maxWidth: '100%' }}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img data-look src={`/shimmer/dev/looks/img?p=${encodeURIComponent(c.look)}`} alt={`${c.id} look`} loading="lazy"
                         style={{ display: 'block', maxWidth: '100%', maxHeight: 420, borderRadius: 6, border: '1px solid #3a3550', marginBottom: 10 }} />
-                    </a>
+                    </button>
                   )}
                   {!c.image && c.look && <div style={{ fontSize: 12, color: '#8b8598', marginBottom: 8 }}>look: {c.look}</div>}
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -115,6 +125,15 @@ export default function LooksPage() {
           </section>
         ))}
       </div>
+      {viewing && (
+        <div data-look-viewer role="dialog" aria-modal="true" onClick={() => setViewing(null)}
+          style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(8,7,12,.92)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, cursor: 'zoom-out' }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img data-look-full src={viewing.src} alt={viewing.alt} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', borderRadius: 6 }} />
+          <button type="button" data-look-close aria-label="Close" onClick={e => { e.stopPropagation(); setViewing(null) }}
+            style={{ ...btn, position: 'fixed', top: 14, right: 14, width: 44, minHeight: 44, padding: 0, fontSize: 22, lineHeight: 1 }}>✕</button>
+        </div>
+      )}
     </main>
   )
 }
