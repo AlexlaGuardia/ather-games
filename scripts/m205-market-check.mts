@@ -77,7 +77,7 @@ try {
   const pub = await bpost({ action: 'publish', note: 'check: m205-market-check' }); published = !!pub && !pub.status
   ok(published, `nyx: PUBLISH ok (${pub?.status ?? 'ok'})`)
 
-  for (const touch of [true, false]) {
+  for (const touch of [false]) {   // M305: desktop only, the 390 touch leg is retired
     const tag = touch ? '390' : 'desk'
     const { ctx, kp } = await freshKeeper(touch)
     const Dv = (fn: string, ...a: unknown[]) => kp.evaluate((f: string, x: unknown[]) => (window as any).__drive?.[f]?.(...x), fn, a)
@@ -108,7 +108,7 @@ try {
     ok(Number.isFinite(m0) && m0 - m1 === PRICES.rootbulb + PRICES.capgrain, `${tag}: Marks went down by both lots (${m0} -> ${m1})`)
     ok((b1.rootbulb ?? 0) - (b0.rootbulb ?? 0) === LOT && (b1.capgrain ?? 0) - (b0.capgrain ?? 0) === LOT, `${tag}: both lots in the bag (rootbulb ${b1.rootbulb ?? 0}, capgrain ${b1.capgrain ?? 0})`)
     await kp.screenshot({ path: `${out}/${tag}-c-bought.png` })
-    if (touch) cookPage = { ctx, kp }; else await ctx.close()
+    cookPage = { ctx, kp }   // the desktop keeper's own bag feeds the hearth leg
   }
 } catch (e) { ok(false, `threw: ${String(e).slice(0, 300)}`) }
 finally {
