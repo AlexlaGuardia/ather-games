@@ -30,7 +30,7 @@ export type SoundStatus = 'needed' | 'proposed' | 'yay' | 'nay'
 export type BusName = 'sfx' | 'ui' | 'ambience' | 'music'
 export type AreaName = 'open' | 'glade' | 'town' | 'indoor'
 export interface SoundLayer { files: string[]; chance: number; vol?: number }
-export interface SoundRow { id: string; area: string; status: SoundStatus; note: string; desc?: string; /** absent on a `needed` row (nothing sourced yet) */ source?: 'synth' | 'cc0'; /** music + ambience slots: where it plays (garden, wilds-woods, settlements, nyx, crucible, menus...) */ place?: string; /** optional one-line mood, ONLY when canon states one (M298: none invented) */ mood?: string; licence?: string; bus?: BusName; files?: string[]; layer?: SoundLayer; /** this sound's own level, 0..1 (default 1): Alex 11-19 'the player sounds come off too loud' -> movement 0.5 */ vol?: number }
+export interface SoundRow { id: string; area: string; status: SoundStatus; note: string; desc?: string; /** absent on a `needed` row (nothing sourced yet) */ source?: 'synth' | 'cc0' | 'suno'; /** M298 s3: a music TRACK row's slot (music-garden-day...); the slot's playlist = its playing tracks */ slot?: string; /** music + ambience slots: where it plays (garden, wilds-woods, settlements, nyx, crucible, menus...) */ place?: string; /** optional one-line mood, ONLY when canon states one (M298: none invented) */ mood?: string; licence?: string; bus?: BusName; files?: string[]; layer?: SoundLayer; /** this sound's own level, 0..1 (default 1): Alex 11-19 'the player sounds come off too loud' -> movement 0.5 */ vol?: number }
 export const SOUNDS = registry as unknown as SoundRow[]
 export const statusOf = (id: string): SoundStatus | null => SOUNDS.find(s => s.id === id)?.status ?? null
 export const BUSES: BusName[] = ['sfx', 'ui', 'ambience', 'music']
@@ -262,7 +262,18 @@ if (typeof window !== 'undefined') (window as unknown as { __sfx?: object }).__s
   /** M298 s2: the cheap-audio engine, for checks */ play: (id: string, o?: PlayOpts) => play(id, o), engine: () => { const c = audio(); return { live: pool.count(c?.currentTime ?? 0), cap: pool.cap, stolen: pool.stolen, refused: pool.refused, culled: gate.culled, made: voicesMade, decodes: samples.decodes, listener: { ...lpos } } } }
 export function play(id: string, opts: PlayOpts = {}) { asked[id] = (asked[id] ?? 0) + 1; if (statusOf(id) === 'yay') { played[id] = (played[id] ?? 0) + 1; run(id, opts) } }
 /** The review page's play button: sounds regardless of status. Never call from the game. */
-export function audition(id: string) { run(id, {}) }
+export function audition(id: string) {
+  const r = SOUNDS.find(x => x.id === id)
+  // M298 s3: a music track is STREAMED here too (a media element, never decoded); a second press of the same track stops it
+  if (r?.area === 'music' && r.files?.length && typeof Audio !== 'undefined') {
+    const was = auditionEl; auditionEl?.pause(); auditionEl = null
+    if (was && was.dataset.id === id) return
+    const el = new Audio(r.files[0]); el.dataset.id = id; el.volume = getBusVolume('music'); void el.play().catch(() => {}); auditionEl = el
+    return
+  }
+  run(id, {})
+}
+let auditionEl: HTMLAudioElement | null = null
 
 // ── the walker's feet: footsteps on the step cadence, jump and land on the air edge ──
 /** The surface underfoot. ⚠ The walker's world (LocoWorld) knows floor height and water, not what the floor is made of, so

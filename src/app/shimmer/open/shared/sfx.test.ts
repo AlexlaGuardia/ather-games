@@ -23,7 +23,7 @@ const run = async () => {
   const row = (id: string) => sfx.SOUNDS.find(s => s.id === id)!
   const ids = ['step-grass', 'step-stone', 'step-wood', 'jump', 'land', 'hit-axe-tree', 'hit-prune-tree', 'hit-pick-crystal', 'hit-prospect-crystal', 'pickup-grey-matter', 'pickup-item', 'ui-tap', 'ui-panel-open', 'ui-panel-close']
   ok(ids.every(i => row(i)), 'every batch-1 id is in the registry')
-  ok(sfx.SOUNDS.every(s => ['needed', 'proposed', 'yay', 'nay'].includes(s.status) && (s.status === 'needed' ? !s.source : ['synth', 'cc0'].includes(s.source!))), 'registry rows are well-formed')
+  ok(sfx.SOUNDS.every(s => ['needed', 'proposed', 'yay', 'nay'].includes(s.status) && (s.status === 'needed' ? !s.source : ['synth', 'cc0', 'suno'].includes(s.source!))), 'registry rows are well-formed')   // suno = M298 s3 music tracks
   const was = row('land').status
   for (const st of ['proposed', 'nay'] as const) { row('land').status = st; voices = 0; sfx.play('land'); ok(voices === 0 && made === 0, `${st} is silent (and makes no context)`) }
   row('land').status = 'yay'; voices = 0; sfx.play('land'); ok(voices > 0, 'yay plays')

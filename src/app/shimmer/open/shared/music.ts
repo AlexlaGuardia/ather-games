@@ -2,23 +2,35 @@
 // Rules 4-5 of the CHEAP-AUDIO block in sfx.ts. A track is an <audio> element -> createMediaElementSource -> its own gain -> the
 // `music` bus: STREAMED, never decodeAudioData'd (a decoded track is ~30 MB of RAM). Only the track for where you are is fetched,
 // at the moment it starts. MusicPlan (audio-engine.ts) decides; this file applies its ops.
-// Sources come from sounds.json music rows: a row plays only when it is `yay` AND has files. Today every music row is `needed`
-// (nothing sourced), so the game plays NO music and makes no element. `__music.override(slot, url)` lets a check feed one
-// placeholder track to a slot for its own tab; nothing is shipped as content.
+// Sources (M298 s3): one sounds.json row PER TRACK (`music-garden-day-1`, source suno, `slot: 'music-garden-day'`); a slot's playlist =
+// its track rows that are `proposed` or `yay` with files (a `nay` drops the track, no track = the slot stays silent, no element made).
+// Music is the one place a `proposed` row sounds in play: Alex hears it in place and votes on /shimmer/dev/sounds. A slot rotates
+// through its takes (random start, the next take after each play). `__music.override(slot, url)` lets a check feed a slot a url.
 // The page calls setMusicScene({ place, combat }) a few times a second; night comes from the day-cycle clock here.
 
 import { audio, masterBus } from './gun-sound'
-import { SOUNDS, musicBus } from './sfx'
+import { SOUNDS, musicBus, type SoundRow } from './sfx'
 import { MusicPlan, fadeRamp, type MusicOp, type MusicScene } from './audio-engine'
-import { dayProgress, getPhase } from '../../engine/day-cycle'
+import { dayProgress, getPhase, setTimePin } from '../../engine/day-cycle'
 
 const overrides = new Map<string, string | null>()
-/** the url a slot plays, or null (no source: silent, no element made) */
+/** a music row that sounds in play: proposed or yay, with a file (needed = nothing sourced, nay = Alex said no) */
+export const musicPlays = (r: SoundRow) => (r.status === 'proposed' || r.status === 'yay') && !!r.files?.length
+/** a slot's playlist: its playing track rows' first files, in id order (pure, for the unit test) */
+export function slotPlaylist(rows: SoundRow[], slot: string): string[] {
+  return rows.filter(r => r.area === 'music' && (r.slot ?? r.id) === slot && musicPlays(r)).sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true })).map(r => r.files![0])
+}
+const lists = new Map<string, string[]>(), turn = new Map<string, number>()
+/** the url a slot plays now, or null (no source: silent, no element made). Stable between calls; next() moves to the next take. */
 export function musicSource(slot: string): string | null {
   if (overrides.has(slot)) return overrides.get(slot) ?? null
-  const r = SOUNDS.find(s => s.id === slot)
-  return r && r.status === 'yay' && r.files?.length ? r.files[0] : null
+  let l = lists.get(slot); if (!l) { l = slotPlaylist(SOUNDS, slot); lists.set(slot, l) }
+  if (!l.length) return null
+  if (!turn.has(slot)) turn.set(slot, Math.floor(Math.random() * l.length))
+  return l[turn.get(slot)! % l.length]
 }
+/** after a take has played: the slot's next take comes up */
+export const nextTake = (slot: string) => { if (turn.has(slot)) turn.set(slot, turn.get(slot)! + 1) }
 
 interface Track { slot: string; el: HTMLAudioElement; src: MediaElementAudioSourceNode; g: GainNode; layer: 'area' | 'combat' }
 let tracks: Track[] = []
@@ -63,7 +75,8 @@ function tick() {
   if (!plan) plan = new MusicPlan(musicSource)
   const s: MusicScene = { ...scene, place: pinnedPlace ?? scene.place, night: isNightNow() }
   const ops = plan.update(c.currentTime, s)
-  if (ops.length) applyOps(ops, c, musicBus(c, m), u => new Audio(u), slot => plan?.ended(c.currentTime, slot))
+  for (const o of ops) if (o.op === 'stop' && o.layer === 'combat') nextTake(o.slot)   // the next fight gets the slot's other take
+  if (ops.length) applyOps(ops, c, musicBus(c, m), u => new Audio(u), slot => { nextTake(slot); plan?.ended(c.currentTime, slot) })
 }
 
 /** The page: where the keeper is (garden, wilds-<biome>, settlements, nyx, crucible, menus; null = no music) + in a fight. */
@@ -95,7 +108,11 @@ if (typeof window !== 'undefined') (window as unknown as { __music?: object })._
   /** checks only: pin the place (an area change without walking into another area) */
   pin: (place: string | null) => { pinnedPlace = place; lastTick = -1; setMusicScene({ place: scene.place, combat: scene.combat }) },
   tick: () => { lastTick = -1; setMusicScene({ place: scene.place, combat: scene.combat }) },
+  /** checks only (M298 s3): pin the day-cycle clock to an hour in this tab (null = wall time), to flip day/night in place */
+  hour: (h: number | null) => { setTimePin(h); lastTick = -1; setMusicScene({ place: scene.place, combat: scene.combat }) },
+  /** checks only: the music bus level as the mixer holds it (the options slider sets it) */
+  bus: () => { const c = audio(), m = masterBus(); return c && m ? (musicBus(c, m) as GainNode).gain.value : null },
   state: () => ({ place: scene.place, pinned: pinnedPlace, combat: scene.combat, phase: plan?.phase ?? 'idle', current: plan?.current ?? null, combatSlot: plan?.combat ?? null,
     restIn: plan && plan.phase === 'resting' ? plan.restUntil - (audio()?.currentTime ?? 0) : null,
-    tracks: tracks.map(t => ({ slot: t.slot, layer: t.layer, gain: t.g.gain.value, dying: !!(t as Track & { dying?: boolean }).dying, t: t.el.currentTime, paused: t.el.paused })) }),
+    tracks: tracks.map(t => ({ slot: t.slot, src: t.el.currentSrc || t.el.src, layer: t.layer, gain: t.g.gain.value, dying: !!(t as Track & { dying?: boolean }).dying, t: t.el.currentTime, paused: t.el.paused })) }),
 }

@@ -104,6 +104,17 @@ const run = async () => {
     const c = { currentTime: 10, createGain: mkGain, createMediaElementSource: () => ({ connect() {}, disconnect() {} }), destination: {} } as unknown as AudioContext
     const els: Array<{ src: string; played: boolean; loop: boolean }> = []
     const make = (u: string) => { const e = { src: u, played: false, loop: false, crossOrigin: '', preload: '', addEventListener() {}, play() { e.played = true; return Promise.resolve() }, pause() {}, removeAttribute() {}, load() {} }; els.push(e); return e as unknown as HTMLAudioElement }
+    // M298 s3: a slot's playlist = its proposed|yay track rows with files; needed / nay / other slots never play
+    const R = (id: string, status: string, slot: string, f?: string) => ({ id, area: 'music', status, note: '', slot, files: f ? [f] : undefined }) as never
+    const rows = [R('music-g-day-2', 'proposed', 'music-g-day', 'b.ogg'), R('music-g-day-1', 'yay', 'music-g-day', 'a.ogg'), R('music-g-day-3', 'nay', 'music-g-day', 'c.ogg'),
+      R('music-g-day-10', 'proposed', 'music-g-day', 'j.ogg'), R('music-g-night-1', 'proposed', 'music-g-night', 'n.ogg'), R('music-x-day', 'needed', 'music-x-day')]
+    const pl = music.slotPlaylist(rows, 'music-g-day')
+    ok(pl.join() === 'a.ogg,b.ogg,j.ogg', `playlist: proposed + yay takes in numeric id order, nay dropped (${pl.join()})`)
+    ok(music.slotPlaylist(rows, 'music-x-day').length === 0 && music.slotPlaylist(rows, 'music-g-night').join() === 'n.ogg', 'a needed slot is silent; slots do not leak into each other')
+    // the shipped registry: garden day has its two Suno takes; rotation is stable between calls and steps on nextTake
+    const g1 = music.musicSource('music-garden-day'), g1b = music.musicSource('music-garden-day'); music.nextTake('music-garden-day'); const g2 = music.musicSource('music-garden-day')
+    ok(!!g1 && g1 === g1b && !!g2 && g2 !== g1 && /\/open\/music\/garden-day-[12]\.ogg$/.test(g2), `musicSource stable (${g1}) then the next take (${g2})`)
+    ok(music.musicSource('music-wilds-rock-day') === null && music.musicSource('music-crucible-combat') === null, 'an area without a track stays silent (no placeholder)')
     music.applyOps([{ op: 'start', slot: 'a', url: 'a.ogg', fade: XFADE_S, loop: false, layer: 'area' }], c, {} as AudioNode, make, () => {})
     music.applyOps([{ op: 'stop', slot: 'a', fade: XFADE_S, layer: 'area' }, { op: 'start', slot: 'b', url: 'b.ogg', fade: XFADE_S, loop: false, layer: 'area' }], c, {} as AudioNode, make, () => {})
     ok(els.length === 2 && els.every(e => e.played) && els[0].src === 'a.ogg', 'each track is ONE streamed media element (no buffer decode), played on start')

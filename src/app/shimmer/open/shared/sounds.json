@@ -3361,28 +3361,409 @@
   "place": "garden"
  },
  {
-  "id": "music-garden-day",
+  "id": "music-garden-combat-1",
   "area": "music",
-  "status": "needed",
+  "status": "proposed",
   "note": "",
-  "desc": "Garden: music, day",
-  "place": "garden"
+  "desc": "\"Hold the Garden\" (garden, combat layer). Suno, Alex 11-29.",
+  "source": "suno",
+  "slot": "music-garden-combat",
+  "place": "garden",
+  "files": [
+   "/open/music/garden-combat-1.ogg"
+  ],
+  "licence": "Suno paid tier (commercial rights), Alex",
+  "bus": "music"
  },
  {
-  "id": "music-garden-night",
+  "id": "music-garden-day-1",
   "area": "music",
-  "status": "needed",
+  "status": "proposed",
   "note": "",
-  "desc": "Garden: music, night",
-  "place": "garden"
+  "desc": "\"Home Ground\" (garden, day). Suno, Alex 11-29.",
+  "source": "suno",
+  "slot": "music-garden-day",
+  "place": "garden",
+  "files": [
+   "/open/music/garden-day-1.ogg"
+  ],
+  "licence": "Suno paid tier (commercial rights), Alex",
+  "bus": "music"
  },
  {
-  "id": "music-garden-combat",
+  "id": "music-garden-day-2",
   "area": "music",
-  "status": "needed",
+  "status": "proposed",
   "note": "",
-  "desc": "Garden: combat layer, fades in and out over the area music",
-  "place": "garden"
+  "desc": "\"Tending\" (garden, day). Suno, Alex 11-29.",
+  "source": "suno",
+  "slot": "music-garden-day",
+  "place": "garden",
+  "files": [
+   "/open/music/garden-day-2.ogg"
+  ],
+  "licence": "Suno paid tier (commercial rights), Alex",
+  "bus": "music"
+ },
+ {
+  "id": "music-garden-night-1",
+  "area": "music",
+  "status": "proposed",
+  "note": "",
+  "desc": "\"Lanterns Low\" (garden, night). Suno, Alex 11-29.",
+  "source": "suno",
+  "slot": "music-garden-night",
+  "place": "garden",
+  "files": [
+   "/open/music/garden-night-1.ogg"
+  ],
+  "licence": "Suno paid tier (commercial rights), Alex",
+  "bus": "music"
+ },
+ {
+  "id": "music-garden-night-2",
+  "area": "music",
+  "status": "proposed",
+  "note": "",
+  "desc": "\"Banked Coal\" (garden, night). Suno, Alex 11-29.",
+  "source": "suno",
+  "slot": "music-garden-night",
+  "place": "garden",
+  "files": [
+   "/open/music/garden-night-2.ogg"
+  ],
+  "licence": "Suno paid tier (commercial rights), Alex",
+  "bus": "music"
+ },
+ {
+  "id": "music-menu-title-1",
+  "area": "music",
+  "status": "proposed",
+  "note": "",
+  "desc": "\"The World Has a Note\" (menus, title). Suno, Alex 11-29.",
+  "source": "suno",
+  "slot": "music-menus",
+  "place": "menus",
+  "files": [
+   "/open/music/menu-title-1.ogg"
+  ],
+  "licence": "Suno paid tier (commercial rights), Alex",
+  "bus": "music"
+ },
+ {
+  "id": "music-menu-title-2",
+  "area": "music",
+  "status": "proposed",
+  "note": "",
+  "desc": "\"One Note, Two Places\" (menus, title). Suno, Alex 11-29.",
+  "source": "suno",
+  "slot": "music-menus",
+  "place": "menus",
+  "files": [
+   "/open/music/menu-title-2.ogg"
+  ],
+  "licence": "Suno paid tier (commercial rights), Alex",
+  "bus": "music"
+ },
+ {
+  "id": "music-wilds-meadow-combat-1",
+  "area": "music",
+  "status": "proposed",
+  "note": "",
+  "desc": "\"Hollows in the Clover\" (wilds-meadow, combat layer). Suno, Alex 11-29.",
+  "source": "suno",
+  "slot": "music-wilds-meadow-combat",
+  "place": "wilds-meadow",
+  "files": [
+   "/open/music/wilds-meadow-combat-1.ogg"
+  ],
+  "licence": "Suno paid tier (commercial rights), Alex",
+  "bus": "music"
+ },
+ {
+  "id": "music-wilds-meadow-day-1",
+  "area": "music",
+  "status": "proposed",
+  "note": "",
+  "desc": "\"Open Country\" (wilds-meadow, day). Suno, Alex 11-29.",
+  "source": "suno",
+  "slot": "music-wilds-meadow-day",
+  "place": "wilds-meadow",
+  "files": [
+   "/open/music/wilds-meadow-day-1.ogg"
+  ],
+  "licence": "Suno paid tier (commercial rights), Alex",
+  "bus": "music"
+ },
+ {
+  "id": "music-wilds-meadow-day-2",
+  "area": "music",
+  "status": "proposed",
+  "note": "",
+  "desc": "\"Long Grass\" (wilds-meadow, day). Suno, Alex 11-29.",
+  "source": "suno",
+  "slot": "music-wilds-meadow-day",
+  "place": "wilds-meadow",
+  "files": [
+   "/open/music/wilds-meadow-day-2.ogg"
+  ],
+  "licence": "Suno paid tier (commercial rights), Alex",
+  "bus": "music"
+ },
+ {
+  "id": "music-wilds-meadow-night-1",
+  "area": "music",
+  "status": "proposed",
+  "note": "",
+  "desc": "\"Quiet Field\" (wilds-meadow, night). Suno, Alex 11-29.",
+  "source": "suno",
+  "slot": "music-wilds-meadow-night",
+  "place": "wilds-meadow",
+  "files": [
+   "/open/music/wilds-meadow-night-1.ogg"
+  ],
+  "licence": "Suno paid tier (commercial rights), Alex",
+  "bus": "music"
+ },
+ {
+  "id": "music-wilds-meadow-night-2",
+  "area": "music",
+  "status": "proposed",
+  "note": "",
+  "desc": "\"Dew Settling\" (wilds-meadow, night). Suno, Alex 11-29.",
+  "source": "suno",
+  "slot": "music-wilds-meadow-night",
+  "place": "wilds-meadow",
+  "files": [
+   "/open/music/wilds-meadow-night-2.ogg"
+  ],
+  "licence": "Suno paid tier (commercial rights), Alex",
+  "bus": "music"
+ },
+ {
+  "id": "music-wilds-shore-day-1",
+  "area": "music",
+  "status": "proposed",
+  "note": "",
+  "desc": "\"Salt and Sun\" (wilds-shore, day). Suno, Alex 11-29.",
+  "source": "suno",
+  "slot": "music-wilds-shore-day",
+  "place": "wilds-shore",
+  "files": [
+   "/open/music/wilds-shore-day-1.ogg"
+  ],
+  "licence": "Suno paid tier (commercial rights), Alex",
+  "bus": "music"
+ },
+ {
+  "id": "music-wilds-shore-day-2",
+  "area": "music",
+  "status": "proposed",
+  "note": "",
+  "desc": "\"Driftwood\" (wilds-shore, day). Suno, Alex 11-29.",
+  "source": "suno",
+  "slot": "music-wilds-shore-day",
+  "place": "wilds-shore",
+  "files": [
+   "/open/music/wilds-shore-day-2.ogg"
+  ],
+  "licence": "Suno paid tier (commercial rights), Alex",
+  "bus": "music"
+ },
+ {
+  "id": "music-wilds-shore-night-1",
+  "area": "music",
+  "status": "proposed",
+  "note": "",
+  "desc": "\"Low Tide\" (wilds-shore, night). Suno, Alex 11-29.",
+  "source": "suno",
+  "slot": "music-wilds-shore-night",
+  "place": "wilds-shore",
+  "files": [
+   "/open/music/wilds-shore-night-1.ogg"
+  ],
+  "licence": "Suno paid tier (commercial rights), Alex",
+  "bus": "music"
+ },
+ {
+  "id": "music-wilds-water-combat-1",
+  "area": "music",
+  "status": "proposed",
+  "note": "",
+  "desc": "\"Rapids\" (wilds-water, combat layer). Suno, Alex 11-29.",
+  "source": "suno",
+  "slot": "music-wilds-water-combat",
+  "place": "wilds-water",
+  "files": [
+   "/open/music/wilds-water-combat-1.ogg"
+  ],
+  "licence": "Suno paid tier (commercial rights), Alex",
+  "bus": "music"
+ },
+ {
+  "id": "music-wilds-water-combat-2",
+  "area": "music",
+  "status": "proposed",
+  "note": "",
+  "desc": "\"Undertow\" (wilds-water, combat layer). Suno, Alex 11-29.",
+  "source": "suno",
+  "slot": "music-wilds-water-combat",
+  "place": "wilds-water",
+  "files": [
+   "/open/music/wilds-water-combat-2.ogg"
+  ],
+  "licence": "Suno paid tier (commercial rights), Alex",
+  "bus": "music"
+ },
+ {
+  "id": "music-wilds-water-day-1",
+  "area": "music",
+  "status": "proposed",
+  "note": "",
+  "desc": "\"Running Clear\" (wilds-water, day). Suno, Alex 11-29.",
+  "source": "suno",
+  "slot": "music-wilds-water-day",
+  "place": "wilds-water",
+  "files": [
+   "/open/music/wilds-water-day-1.ogg"
+  ],
+  "licence": "Suno paid tier (commercial rights), Alex",
+  "bus": "music"
+ },
+ {
+  "id": "music-wilds-water-day-2",
+  "area": "music",
+  "status": "proposed",
+  "note": "",
+  "desc": "\"Spring Light\" (wilds-water, day). Suno, Alex 11-29.",
+  "source": "suno",
+  "slot": "music-wilds-water-day",
+  "place": "wilds-water",
+  "files": [
+   "/open/music/wilds-water-day-2.ogg"
+  ],
+  "licence": "Suno paid tier (commercial rights), Alex",
+  "bus": "music"
+ },
+ {
+  "id": "music-wilds-water-night-1",
+  "area": "music",
+  "status": "proposed",
+  "note": "",
+  "desc": "\"Still Pool\" (wilds-water, night). Suno, Alex 11-29.",
+  "source": "suno",
+  "slot": "music-wilds-water-night",
+  "place": "wilds-water",
+  "files": [
+   "/open/music/wilds-water-night-1.ogg"
+  ],
+  "licence": "Suno paid tier (commercial rights), Alex",
+  "bus": "music"
+ },
+ {
+  "id": "music-wilds-water-night-2",
+  "area": "music",
+  "status": "proposed",
+  "note": "",
+  "desc": "\"Reed Shadow\" (wilds-water, night). Suno, Alex 11-29.",
+  "source": "suno",
+  "slot": "music-wilds-water-night",
+  "place": "wilds-water",
+  "files": [
+   "/open/music/wilds-water-night-2.ogg"
+  ],
+  "licence": "Suno paid tier (commercial rights), Alex",
+  "bus": "music"
+ },
+ {
+  "id": "music-wilds-woods-combat-1",
+  "area": "music",
+  "status": "proposed",
+  "note": "",
+  "desc": "\"Grey Between the Trees\" (wilds-woods, combat layer). Suno, Alex 11-29.",
+  "source": "suno",
+  "slot": "music-wilds-woods-combat",
+  "place": "wilds-woods",
+  "files": [
+   "/open/music/wilds-woods-combat-1.ogg"
+  ],
+  "licence": "Suno paid tier (commercial rights), Alex",
+  "bus": "music"
+ },
+ {
+  "id": "music-wilds-woods-combat-2",
+  "area": "music",
+  "status": "proposed",
+  "note": "",
+  "desc": "\"Snapped Branch\" (wilds-woods, combat layer). Suno, Alex 11-29.",
+  "source": "suno",
+  "slot": "music-wilds-woods-combat",
+  "place": "wilds-woods",
+  "files": [
+   "/open/music/wilds-woods-combat-2.ogg"
+  ],
+  "licence": "Suno paid tier (commercial rights), Alex",
+  "bus": "music"
+ },
+ {
+  "id": "music-wilds-woods-day-1",
+  "area": "music",
+  "status": "proposed",
+  "note": "",
+  "desc": "\"Dappled\" (wilds-woods, day). Suno, Alex 11-29.",
+  "source": "suno",
+  "slot": "music-wilds-woods-day",
+  "place": "wilds-woods",
+  "files": [
+   "/open/music/wilds-woods-day-1.ogg"
+  ],
+  "licence": "Suno paid tier (commercial rights), Alex",
+  "bus": "music"
+ },
+ {
+  "id": "music-wilds-woods-day-2",
+  "area": "music",
+  "status": "proposed",
+  "note": "",
+  "desc": "\"Old Boughs\" (wilds-woods, day). Suno, Alex 11-29.",
+  "source": "suno",
+  "slot": "music-wilds-woods-day",
+  "place": "wilds-woods",
+  "files": [
+   "/open/music/wilds-woods-day-2.ogg"
+  ],
+  "licence": "Suno paid tier (commercial rights), Alex",
+  "bus": "music"
+ },
+ {
+  "id": "music-wilds-woods-night-1",
+  "area": "music",
+  "status": "proposed",
+  "note": "",
+  "desc": "\"Moss Hush\" (wilds-woods, night). Suno, Alex 11-29.",
+  "source": "suno",
+  "slot": "music-wilds-woods-night",
+  "place": "wilds-woods",
+  "files": [
+   "/open/music/wilds-woods-night-1.ogg"
+  ],
+  "licence": "Suno paid tier (commercial rights), Alex",
+  "bus": "music"
+ },
+ {
+  "id": "music-wilds-woods-night-2",
+  "area": "music",
+  "status": "proposed",
+  "note": "",
+  "desc": "\"Fern Dark\" (wilds-woods, night). Suno, Alex 11-29.",
+  "source": "suno",
+  "slot": "music-wilds-woods-night",
+  "place": "wilds-woods",
+  "files": [
+   "/open/music/wilds-woods-night-2.ogg"
+  ],
+  "licence": "Suno paid tier (commercial rights), Alex",
+  "bus": "music"
  },
  {
   "id": "ambience-wilds-water-bed",
@@ -3393,51 +3774,11 @@
   "place": "wilds-water"
  },
  {
-  "id": "music-wilds-water-day",
-  "area": "music",
-  "status": "needed",
-  "note": "",
-  "desc": "Wilds water: music, day",
-  "place": "wilds-water"
- },
- {
-  "id": "music-wilds-water-night",
-  "area": "music",
-  "status": "needed",
-  "note": "",
-  "desc": "Wilds water: music, night",
-  "place": "wilds-water"
- },
- {
-  "id": "music-wilds-water-combat",
-  "area": "music",
-  "status": "needed",
-  "note": "",
-  "desc": "Wilds water: combat layer, fades in and out over the area music",
-  "place": "wilds-water"
- },
- {
   "id": "ambience-wilds-shore-bed",
   "area": "ambience",
   "status": "needed",
   "note": "",
   "desc": "Wilds shore: ambience bed, always on",
-  "place": "wilds-shore"
- },
- {
-  "id": "music-wilds-shore-day",
-  "area": "music",
-  "status": "needed",
-  "note": "",
-  "desc": "Wilds shore: music, day",
-  "place": "wilds-shore"
- },
- {
-  "id": "music-wilds-shore-night",
-  "area": "music",
-  "status": "needed",
-  "note": "",
-  "desc": "Wilds shore: music, night",
   "place": "wilds-shore"
  },
  {
@@ -3457,59 +3798,11 @@
   "place": "wilds-meadow"
  },
  {
-  "id": "music-wilds-meadow-day",
-  "area": "music",
-  "status": "needed",
-  "note": "",
-  "desc": "Wilds meadow: music, day",
-  "place": "wilds-meadow"
- },
- {
-  "id": "music-wilds-meadow-night",
-  "area": "music",
-  "status": "needed",
-  "note": "",
-  "desc": "Wilds meadow: music, night",
-  "place": "wilds-meadow"
- },
- {
-  "id": "music-wilds-meadow-combat",
-  "area": "music",
-  "status": "needed",
-  "note": "",
-  "desc": "Wilds meadow: combat layer, fades in and out over the area music",
-  "place": "wilds-meadow"
- },
- {
   "id": "ambience-wilds-woods-bed",
   "area": "ambience",
   "status": "needed",
   "note": "",
   "desc": "Wilds woods: ambience bed, always on",
-  "place": "wilds-woods"
- },
- {
-  "id": "music-wilds-woods-day",
-  "area": "music",
-  "status": "needed",
-  "note": "",
-  "desc": "Wilds woods: music, day",
-  "place": "wilds-woods"
- },
- {
-  "id": "music-wilds-woods-night",
-  "area": "music",
-  "status": "needed",
-  "note": "",
-  "desc": "Wilds woods: music, night",
-  "place": "wilds-woods"
- },
- {
-  "id": "music-wilds-woods-combat",
-  "area": "music",
-  "status": "needed",
-  "note": "",
-  "desc": "Wilds woods: combat layer, fades in and out over the area music",
   "place": "wilds-woods"
  },
  {
@@ -3639,13 +3932,5 @@
   "note": "",
   "desc": "Crucible and the dark side: combat layer, fades in and out over the area music",
   "place": "crucible"
- },
- {
-  "id": "music-menus",
-  "area": "music",
-  "status": "needed",
-  "note": "",
-  "desc": "Menus: music (title, creator, pause)",
-  "place": "menus"
  }
 ]

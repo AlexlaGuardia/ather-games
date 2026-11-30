@@ -12,6 +12,7 @@ import { KeepersSection } from './keepers-section'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { OptionsPanel, OptionRow, OptionSlider, OptionHead } from '../hud/options-panel'
 import { hearthDisplay } from '../ui/hearth'
+import { getBusVolume, setBusVolume } from './shared/sfx'
 import { useSettings, setSettings, resetSettings, FOV_RANGE, RENDER_RANGE, SENS_RANGE } from './shared/settings'
 import { keeperKey } from '@/lib/keeper-local'
 import { saveOwner } from '@/lib/save-slot'
@@ -217,6 +218,7 @@ export function OpenOptions({ onClose, keys = WALK_KEYS, extraGame, inGarden = f
         </>}
         sound={<>
           <OptionSlider label="volume" value={s.volume} onChange={v => setSettings({ volume: v })} format={v => `${Math.round(v * 100)}%`} />
+          <MusicSlider />
           <p className="text-[12px] italic leading-snug hk-faint" style={hearthDisplay}>The open world is quiet for now. This is kept for when its sound arrives.</p>
         </>}
         controls={<>
@@ -300,4 +302,10 @@ export function useOptionsKeys(busy: boolean) {
   useEffect(() => () => setOptionsOpen(false), [])
   // the key rebinding layer (shared/keymap.ts) rides this hook, so every page that has Options has rebinding
   useEffect(() => installKeymap(), [])
+}
+
+/** BETA M298 s3: the music bus level (sfx.ts setBusVolume persists it; 0 = silent). Label for @lark: 'music'. */
+function MusicSlider() {
+  const [v, setV] = useState(() => getBusVolume('music'))
+  return <div data-music-volume><OptionSlider label="music" value={v} onChange={x => { setBusVolume('music', x); setV(x) }} format={x => `${Math.round(x * 100)}%`} /></div>
 }

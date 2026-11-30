@@ -40,7 +40,7 @@ try {
   // 3 (first, before any music is fed): needed rows are silent and cost nothing; the page reports where you are
   const m0 = await p.evaluate(() => (window as any).__music.state())
   ok(m0.place === 'garden', `3. the page's real wiring: music place = ${m0.place}`)
-  ok(m0.tracks.length === 0 && m0.phase === 'idle' && !(await p.evaluate(() => (window as any).__mediaSources ?? 0)), `   every music row needed: no track, no media element (phase ${m0.phase}, tracks ${m0.tracks.length})`)
+  // (M298 s3: the garden now plays its real Suno tracks; 'a slot with no track stays silent' moved to the unit test + m298s3-music-check)
 
   // 1. burst of 40
   const burst = await p.evaluate(() => {
@@ -75,17 +75,18 @@ try {
       return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }))
     }
     const m = (window as any).__music
-    m.override('music-garden-day', wav(220, 30)); m.override('music-garden-night', wav(220, 30)); m.override('music-settlements-day', wav(330, 14)); m.override('music-settlements-night', wav(330, 14))
-    m.tick()
+    m.override('music-wilds-rock-day', wav(220, 30)); m.override('music-wilds-rock-night', wav(220, 30)); m.override('music-settlements-day', wav(330, 14)); m.override('music-settlements-night', wav(330, 14))
+    m.pin('wilds-rock')   // s3: the garden plays a real track now, so the test tracks go to two places that have none (rock, settlements)
   })
   const sample = async (ms: number) => { const out: any[] = []; for (let t = 0; t <= ms; t += 700) { out.push(await p.evaluate(() => (window as any).__music.state())); await sleep(700) } return out }
   const fadeIn = await sample(4900)
-  const gA = fadeIn.map(s => s.tracks.find((t: any) => t.slot.startsWith('music-garden'))?.gain ?? -1)
-  ok(fadeIn[0].current?.startsWith('music-garden') && gA.at(-1)! > 0.9 && gA[0] < 0.5 && gA.every((g, i) => i === 0 || g >= gA[i - 1] - 1e-6), `4. the garden test track fades in: ${gA.map(g => g.toFixed(2)).join(' ')}`)
-  ok((await p.evaluate(() => (window as any).__mediaSources ?? 0)) === 1 && fadeIn.at(-1).tracks[0].t > 1 && !fadeIn.at(-1).tracks[0].paused, `   ONE media element source, streaming (t=${fadeIn.at(-1).tracks[0].t.toFixed(1)} s)`)
+  const gA = fadeIn.map(s => s.tracks.find((t: any) => t.slot.startsWith('music-wilds-rock') && !t.dying)?.gain ?? -1)
+  ok(fadeIn[0].current?.startsWith('music-wilds-rock') && gA.at(-1)! > 0.9 && gA[0] < 0.5 && gA.every((g, i) => i === 0 || g >= gA[i - 1] - 1e-6), `4. the test track fades in: ${gA.map(g => g.toFixed(2)).join(' ')}`)
+  const tr = fadeIn.at(-1).tracks.filter((t: any) => t.slot.startsWith('music-wilds-rock'))
+  ok(tr.length === 1 && tr[0].t > 1 && !tr[0].paused, `   ONE media element for the slot, streaming (t=${tr[0]?.t?.toFixed?.(1)} s)`)
   await p.evaluate(() => (window as any).__music.pin('settlements'))
   const xf = await sample(5600)
-  const a = xf.map(s => s.tracks.find((t: any) => t.slot.startsWith('music-garden'))?.gain ?? 0), b = xf.map(s => s.tracks.find((t: any) => t.slot.startsWith('music-settlements'))?.gain ?? -1)
+  const a = xf.map(s => s.tracks.find((t: any) => t.slot.startsWith('music-wilds-rock'))?.gain ?? 0), b = xf.map(s => s.tracks.find((t: any) => t.slot.startsWith('music-settlements'))?.gain ?? -1)
   ok(xf[0].current?.startsWith('music-settlements'), `   area change -> current ${xf[0].current}`)
   ok(a[0] > 0.5 && a.slice(1).some(g => g > 0.05 && g < 0.95) && a.at(-1)! < 0.05 && a.every((g, i) => i === 0 || g <= a[i - 1] + 1e-6), `   A ramps DOWN: ${a.map(g => g.toFixed(2)).join(' ')}`)
   ok(b[0] < 0.5 && b.slice(1).some(g => g > 0.05 && g < 0.95) && b.at(-1)! > 0.9 && b.every((g, i) => i === 0 || g >= b[i - 1] - 1e-6), `   B ramps UP: ${b.map(g => g.toFixed(2)).join(' ')}`)
