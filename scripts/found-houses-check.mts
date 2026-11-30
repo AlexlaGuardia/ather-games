@@ -4,6 +4,7 @@
 //   1. aimed at house A, Low raises ONLY A (16 bricks)  2. aimed at house B, High raises ONLY B (32 bricks)  3. the keeper walks
 //   up A's step and B's two steps into each  4. a reload keeps both; 0 page errors.   npx tsx scripts/found-houses-check.mts
 import puppeteer from 'puppeteer-core'
+import { pickCard, openHouse } from './lib/plan-menu.mts'
 import { mkdirSync } from 'fs'
 import * as THREE from 'three'
 import { TABLE, KEEP_CLEAR } from '../src/app/shimmer/open/ather/rooms'
@@ -83,7 +84,7 @@ try {
   await p.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z, Math.PI / 4), TABLE.x + 1.6, TABLE.z + 1.6); await sleep(1500)
   await p.keyboard.press('e'); await sleep(1000); await tap('[data-act="plan"]')
   ok(await poll(() => p.evaluate(() => (window as any).__build?.on() === true)), 'E at the table, Plan: flying')
-  await tap('[data-tool="walls"]'); await sleep(400)
+  await openHouse(p); await sleep(400)
   // 1. house A, Low
   await p.evaluate((x: number, z: number) => (window as any).__build.to(x, z, 0), X0 + 2, Z0 + 2); await settled()
   ok(await pickerOn('0.6') && await pressed('0'), '   aimed at house A: the picker lights and shows None')

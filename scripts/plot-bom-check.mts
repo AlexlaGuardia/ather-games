@@ -8,6 +8,7 @@
 // The bag is the test guest's own (fresh browser context, localStorage); Alex's real items are never touched.
 //   npx tsx scripts/plot-bom-check.mts [--url https://ather.games] [--out dir]
 import puppeteer from 'puppeteer-core'
+import { pickCard, openHouse } from './lib/plan-menu.mts'
 import { mkdirSync } from 'fs'
 import * as THREE from 'three'
 import { AMOUNTS } from '../src/app/shimmer/open/ather/plot-bom'
@@ -81,7 +82,7 @@ try {
   await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500); await hideCard()
   ok(await enterPlan(), 'E at the table, Plan: flying')
-  await tap('[data-tool="walls"]'); await sleep(400)
+  await pickCard(p, 'walls:goldwood'); await sleep(400)
   const p0 = await planks()
   await dragW(X0, Z0, X1, Z0); await dragW(X0, Z1, X1, Z1); await dragW(X0, Z0, X0, Z1); await dragW(X1, Z0, X1, Z1)
   const w1 = await walls(), d1 = await draftCount(), b1 = await bom()

@@ -11,6 +11,7 @@
 // SETUP (stated): bag = 100 goldwood planks, 20 stone bricks, 3 crystal panes, 6 dawnwood planks, no works. Hooks: __ather.tp, __build.to (VIEW only), __build.view / __walls (read).
 //   npx tsx scripts/plot-house-check.mts [--url https://ather.games] [--out dir]
 import puppeteer from 'puppeteer-core'
+import { pickCard, openHouse } from './lib/plan-menu.mts'
 import { mkdirSync } from 'fs'
 import * as THREE from 'three'
 import { TABLE, KEEP_CLEAR } from '../src/app/shimmer/open/ather/rooms'
@@ -85,7 +86,7 @@ try {
   await p.keyboard.press('e'); await sleep(1000); await tap('[data-act="plan"]')
   ok(await poll(() => p.evaluate(() => (window as any).__build?.on() === true)), 'E at the table, Plan: flying')
   await p.evaluate((x: number, z: number) => (window as any).__build.to(x, z, 0), spot.x, spot.z)
-  await tap('[data-tool="walls"]'); await sleep(400)
+  await pickCard(p, 'walls:goldwood'); await sleep(400)
   const p0 = await planks()
   for (const [ax, az, bx, bz] of [[X0, Z0, X1, Z0], [X0, Z1, X1, Z1], [X0, Z0, X0, Z1], [X1, Z0, X1, Z1]]) { await dragW(ax, az, bx, bz); console.log('  side drawn, walls so far', (await saved()).walls) }
   const w1 = await walls(), sv1 = await saved()
@@ -95,6 +96,7 @@ try {
   ok(await tap('[data-act="build-plan"] button') && await poll(async () => (await draftN()) === 0 && (await walls())?.rooms[0]?.built === true), '   Build stands the walls and the room (floor + roof)')
   ok(p0 - (await planks()) === 47 && (await brickCount()) === 0, `   the list was spent exactly: 47 planks, 20 bricks (${p0 - (await planks())}, ${20 - (await brickCount())})`)
   await shot('house-1-gable')
+  await openHouse(p)
   ok(await tap('[data-roof="hip"]') && await poll(async () => (await walls())?.roof === 'hip' && (await saved()).roof === 'hip'), '2. Hip: the roof style switches and saves'); await shot('house-2-hip')
   ok(await tap('[data-roof="flat"]') && await poll(async () => (await walls())?.roof === 'flat'), '   Flat'); await shot('house-3-flat')
   await tap('[data-roof="gable"]'); await sleep(500)
@@ -102,16 +104,16 @@ try {
   await tap('[data-act="walls-down"]'); ok(await poll(async () => (await walls())?.down === false), '   Walls up puts them back')
   // ── slice 3: a door in the front wall, a window in the side, paint a wall + the floor Dawnwood (all taps)
   const tapW = async (x: number, z: number) => { await settled(); const v = await view(), a = screenOf(v, x, z); await p.mouse.click(a.x, a.y); await sleep(900) }
-  await tap('[data-tool="door"]'); await sleep(300); await tapW(X0 + 2.5, Z1)
+  await pickCard(p, 'door'); await sleep(300); await tapW(X0 + 2.5, Z1)
   const f1 = await savedFull(), doors = Object.entries(f1.walls).filter(([, w]) => w.kind === 'door').map(([k]) => k)
   ok(doors.length === 2 && doors.every(k => k.startsWith('h,') && k.endsWith(`,${Z1}`)), `5. Door: a tap on the front wall cuts a 2 m doorway (${doors.join(' ')})`)
   ok(((await walls())?.rooms.length ?? 0) === 1, '   the room still stands with a door in it')
-  await tap('[data-tool="window"]'); await sleep(300); await tapW(X0, Z0 + 1.5)
+  await pickCard(p, 'window'); await sleep(300); await tapW(X0, Z0 + 1.5)
   const wins = Object.entries((await savedFull()).walls).filter(([, w]) => w.kind === 'window').map(([k]) => k)
   ok(wins.length === 1 && wins[0] === `v,${X0},${Z0 + 1}`, `6. Window: a tap on the side wall makes one window (${wins.join(' ')})`)
   // M37 slice 5 (11-20) changed paint: wood + brick walls keep their set colour, only stucco takes paint (plot-materials-check
   // covers stucco + patterns). Here: a goldwood wall refuses paint and costs nothing; a tapped floor paints the whole room.
-  await tap('[data-tool="paint"]'); await sleep(300); await tap('[data-swatch="#4c6b97"]'); await sleep(300)
+  await pickCard(p, 'paint:*'); await sleep(300); await tap('[data-swatch="#4c6b97"]'); await sleep(300)
   // the Paint bar is tall; since 57a58263 the plan camera's PAINT LIFT frames the house clear of it (build-mode PAINT_LIFT), so no
   // pan: assert the room really sits below the bar on screen, then tap where a player would
   { await settled(); const v = await view(), top = screenOf(v, (X0 + X1) / 2, Z0).y, mid = screenOf(v, (X0 + X1) / 2, (Z0 + Z1) / 2).y
@@ -127,7 +129,7 @@ try {
   const fl = Object.values((await savedFull()).floors ?? {}) as any[]
   ok(fl.length === 20 && fl.every(f => f?.col === '#4c6b97'), `   a tapped floor paints the whole room (${fl.length} cells)`)
   await shot('house-5-door-window-paint')
-  await tap('[data-act="walls-down"]'); await poll(async () => (await walls())?.down === true); await shot('house-6-down-painted')
+  await openHouse(p); await tap('[data-act="walls-down"]'); await poll(async () => (await walls())?.down === true); await shot('house-6-down-painted')
   await tap('[data-act="land"]'); ok(await poll(async () => (await walls())?.down === false), '   leaving plan mode puts them back up')
   await p.reload({ waitUntil: 'load', timeout: 180000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 })

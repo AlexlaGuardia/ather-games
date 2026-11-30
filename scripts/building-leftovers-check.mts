@@ -9,6 +9,7 @@
 //      right, climbs to floor 2   4. a reload keeps all of it; 0 page errors.
 //   npx tsx scripts/building-leftovers-check.mts [--url ...] [--out dir] [--phone]
 import puppeteer from 'puppeteer-core'
+import { pickCard, openHouse } from './lib/plan-menu.mts'
 import { mkdirSync } from 'fs'
 import * as THREE from 'three'
 import { TABLE, KEEP_CLEAR, footprint, doorOf } from '../src/app/shimmer/open/ather/rooms'
@@ -94,7 +95,7 @@ try {
   await p.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z, Math.PI / 4), TABLE.x + 1.6, TABLE.z + 1.6); await sleep(1500)
   await p.keyboard.press('e'); await sleep(1000); await tap('[data-act="plan"]')
   ok(await poll(() => p.evaluate(() => (window as any).__build?.on() === true)), 'E at the table, Plan: flying')
-  await tap('[data-tool="walls"]'); await sleep(400)
+  await pickCard(p, 'walls:goldwood'); await sleep(400)
   // 1. house Low
   await p.evaluate((x: number, z: number) => (window as any).__build.to(x, z, 0), X0 + 5, Z0 + 4); await settled(); await houseOpen()
   ok(await pickerOn('0.6') && await pressed('0'), '   aimed at the house: the picker shows None')
@@ -110,7 +111,7 @@ try {
   ok(b1 - (await count('stone_brick')) === 96 && sv.foundCells?.[`${X0 + 1},${Z0 + 1}`] === 0.6, `   for its 48 m² (${b1 - (await count('stone_brick'))} bricks); the house stays Low`)
   // 3. a turned stair
   await p.evaluate((x: number, z: number) => (window as any).__build.to(x, z, 0), X0 + 3, Z0 + 4)
-  ok(await tap('[data-tool="stairs"]'), '3. Stairs tool'); await sleep(500)
+  ok(await pickCard(p, 'stairs'), '3. Stairs tool (Catalog card)'); await sleep(500)
   ok(await tap('[data-stair-turn="r"]') && await poll(() => p.evaluate(() => document.querySelector('[data-stair-turn="r"]')?.getAttribute('aria-pressed') === 'true'), 4000), '   the Turn right button is there and lights')
   await shot('leftovers-0-stair-bar')
   const SI = X0 + 1, SJ = Z1 - 1

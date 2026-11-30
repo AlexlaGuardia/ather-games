@@ -72,6 +72,8 @@ try {
   const press = async (x: number, y: number) => { await p.evaluate((px: number, py: number) => { for (const e of document.elementsFromPoint(px, py)) { if (e.tagName === 'CANVAS') break; (e as HTMLElement).style.pointerEvents = 'none'; (e as HTMLElement).dataset.pe = '1' } }, x, y); await p.mouse.move(x, y); await p.mouse.down(); await sleep(120); await p.mouse.move(x + 1, y + 1); await p.mouse.up(); await p.evaluate(() => document.querySelectorAll<HTMLElement>('[data-pe]').forEach(e => { e.style.pointerEvents = ''; delete e.dataset.pe })) }
   const clickAt = async (wx: number, wz: number) => { await settled(); const v = await view(), s = screenOf(v, wx, wz); await press(s.x, s.y); await sleep(900) }
   const CX = spot.x, CZ = spot.z, K = `${CX},${CZ}`
+  // M315: the bar is Catalog / Erase / House; a tool is picked from a Catalog card and shows as one 'on' chip (data-tool)
+  const pickCard = async (key: string) => { if (!(await p.evaluate(() => !!document.querySelector('[data-catalog]')))) { await tap('[data-act="wall-catalog"]'); await poll(() => p.evaluate(() => !!document.querySelector('[data-catalog]'))) } const r = await tap(`[data-cat="${key}"]`); await sleep(500); return r }
 
   await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500); await hideCard()
@@ -80,7 +82,7 @@ try {
   await p.keyboard.press('e'); await sleep(1000); await tap('[data-act="plan"]')
   ok(await poll(() => p.evaluate(() => (window as any).__build?.on() === true)), 'E at the table, Plan: flying')
   await p.evaluate((x: number, z: number) => (window as any).__build.to(x, z, 0), CX, CZ)
-  ok(await tap('[data-tool="column"]'), '1. the plan bar has a Column tool'); await sleep(400)
+  ok(await pickCard('column') && await poll(() => p.evaluate(() => (window as any).__build.tool() === 'column')), '1. the Catalog has a Column card; it picks the Column tool'); await sleep(400)
   ok(await tap('[data-wall-mat="stucco"]'), '   and offers the wall materials'); await sleep(300)
   const s0 = await count('stucco')
   await clickAt(CX + 0.1, CZ - 0.1)
@@ -90,7 +92,7 @@ try {
   ok(await tap('[data-act="build-plan"] button') && await poll(async () => { const x = await cols(); return !!x[K] && !x[K].draft }), '2. Build stands the column')
   ok(s0 - (await count('stucco')) === 3, `   it cost 2 m of stucco wall = 3 Stucco (${s0 - (await count('stucco'))})`)
   await shot('col-1-built')
-  await tap('[data-tool="paint"]'); await sleep(300); await tap('[data-swatch="#4c6b97"]'); await sleep(200)
+  await pickCard(await p.evaluate(() => document.querySelector('[data-catalog] [data-cat^="paint:"]')?.getAttribute('data-cat') ?? 'paint:none')); await sleep(300); await tap('[data-swatch="#4c6b97"]'); await sleep(200)
   // the Paint lift eases the lens for a while at SwiftShader frame rates: a click aimed mid-ease lands beside the column, so try
   // up to three times, re-reading the settled lens each time (the assert itself is unchanged)
   for (let t = 0; t < 3 && (await cols())[K]?.tint !== '#4c6b97'; t++) { await sleep(1500); await clickAt(CX, CZ) }

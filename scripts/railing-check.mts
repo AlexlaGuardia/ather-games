@@ -7,6 +7,7 @@
 //   3. the keeper walks into it and stops; its eye is over it  4. upstairs the stair hole is railed: walking at it from the side
 //   does not drop you in  5. a reload keeps the railing; 0 page errors.   npx tsx scripts/railing-check.mts [--url ...] [--out dir]
 import puppeteer from 'puppeteer-core'
+import { pickCard, openHouse } from './lib/plan-menu.mts'
 import { mkdirSync } from 'fs'
 import * as THREE from 'three'
 import { TABLE, KEEP_CLEAR } from '../src/app/shimmer/open/ather/rooms'
@@ -85,7 +86,7 @@ try {
   await p.keyboard.press('e'); await sleep(1000); await tap('[data-act="plan"]')
   ok(await poll(() => p.evaluate(() => (window as any).__build?.on() === true)), 'E at the table, Plan: flying')
   await p.evaluate((x: number, z: number) => (window as any).__build.to(x, z, 0), spot.x, RZ)
-  ok(await tap('[data-tool="walls"]'), '   the Walls tool'); await sleep(300)
+  ok(await pickCard(p, 'railing'), '   the Railing card picks the wall tool as a rail'); await sleep(300)
   ok(await tap('button[data-wall-kind="rail"]') && await poll(() => p.evaluate(() => document.querySelector('button[data-wall-kind="rail"]')?.getAttribute('aria-pressed') === 'true')), '1. the Walls tool has a Railing option, and it is on')
   let drawn = 0
   for (let t = 0; t < 3 && drawn < 4; t++) { await settled(); const v = await view(); await drag(screenOf(v, RA, RZ), screenOf(v, RB, RZ)); await sleep(900); drawn = (await rails()).length }

@@ -6,6 +6,7 @@
 //   3. floor 1: a run along the shaft cell is refused too. 0 page errors.
 //   npx tsx scripts/lift-wall-check.mts [--url http://localhost:3203] [--out dir]
 import puppeteer from 'puppeteer-core'
+import { pickCard, openHouse } from './lib/plan-menu.mts'
 import { mkdirSync } from 'fs'
 import * as THREE from 'three'
 import { TABLE, KEEP_CLEAR } from '../src/app/shimmer/open/ather/rooms'
@@ -88,7 +89,7 @@ try {
   await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500); await hideCard()
   ok(await enterPlan(), 'E at the table, Plan: flying')
-  await tap('[data-tool="walls"]'); await sleep(300)
+  await pickCard(p, 'walls:goldwood'); await sleep(300)
   const works = () => p.evaluate(() => JSON.parse(localStorage.getItem('open.works.v1') ?? '{}'))
   const floors = () => p.evaluate(() => { const f = (window as any).__floors; return f ? { shown: f.shown() as number[], editing: f.editing() as number, count: f.count() as number } : null })
   const dc = (sel: string) => p.evaluate((x: string) => { document.querySelector<HTMLElement>(x)?.click() }, sel)

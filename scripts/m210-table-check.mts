@@ -1,4 +1,4 @@
-// BETA M210 s1 on prod: the planning table = the overhead builder, HER garden only. PHONE 390x844 and DESKTOP 1280x760, fresh profile,
+// BETA M210 s1 on prod: the planning table = the overhead builder, HER garden only. DESKTOP 1280x760 only (the phone leg retired with M305, 11-30), fresh profile,
 // a fresh keeper with the starting garden (POSTs answered in-page: nothing is written to the server).
 //  1 E at the table lifts straight into the builder (no table panel)  2 no hotbar, no 'Back to keeper' bar in the middle; a big
 //  'Back to the garden' + key guides; the floor 1/2/3 toggle is there  3 the lens is boxed to her plot (a pan 200 m off stops at its
@@ -146,5 +146,5 @@ async function run(PHONE: boolean) {
   ok(errs.length === 0, `8. ${N}: 0 page errors${errs.length ? ': ' + errs.slice(0, 2).join(' | ') : ''}`)
   await p.close()
 }
-try { const only = flag('--only', ''); if (only !== 'desktop') await run(true); if (only !== 'phone') await run(false) } catch (e) { ok(false, String(e).slice(0, 300)) }
+try { const only = flag('--only', ''); await run(false)   // M305 desktop only: the phone leg (and its key-guides assert) is retired } catch (e) { ok(false, String(e).slice(0, 300)) }
 await br.close(); console.log(fails ? `${fails} FAIL` : 'ALL PASS'); process.exit(fails ? 1 : 0)

@@ -4,6 +4,7 @@
 //   1. Low = 0.6 m for 16 bricks  2. the keeper walks up the door steps onto the raised floor  3. High pays the difference, None
 //   gives it all back  4. a reload keeps it; 0 page errors.   npx tsx scripts/found-check.mts [--url ...] [--out dir]
 import puppeteer from 'puppeteer-core'
+import { pickCard, openHouse } from './lib/plan-menu.mts'
 import { mkdirSync } from 'fs'
 import * as THREE from 'three'
 import { TABLE, KEEP_CLEAR } from '../src/app/shimmer/open/ather/rooms'
@@ -89,7 +90,7 @@ try {
   await p.keyboard.press('e'); await sleep(1000); await tap('[data-act="plan"]')
   ok(await poll(() => p.evaluate(() => (window as any).__build?.on() === true)), 'E at the table, Plan: flying')
   await p.evaluate((x: number, z: number) => (window as any).__build.to(x, z, 0), spot.x, spot.z)
-  await tap('[data-tool="walls"]'); await sleep(400)
+  await openHouse(p); await sleep(400)
   await poll(() => p.evaluate(() => !(document.querySelector('[data-found="0.6"]') as HTMLButtonElement | null)?.disabled), 15000)   // slice 2: the picker lights once the view is on a house
   ok(await tap('[data-found="0.6"]') && await poll(async () => (await found()) === 0.6), '1. Foundation: Low sets the house on 0.6 m')
   ok((await bricks()) === 40 - 16, `   it cost 16 Stone Brick for the 16 m² (${40 - (await bricks())})`)
@@ -107,7 +108,7 @@ try {
   // 3. High costs the difference; None gives it all back
   await p.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z, Math.PI / 4), TABLE.x + 1.6, TABLE.z + 1.6); await sleep(1500)
   await p.keyboard.press('e'); await sleep(1000); await tap('[data-act="plan"]'); await poll(() => p.evaluate(() => (window as any).__build?.on() === true))
-  await tap('[data-tool="walls"]'); await sleep(400)
+  await openHouse(p); await sleep(400)
   await p.evaluate((x: number, z: number) => (window as any).__build.to(x, z, 0), spot.x, spot.z)   // slice 2: the picker acts on the house in view
   await poll(() => p.evaluate(() => (document.querySelector('[data-found="0.6"]') as HTMLButtonElement | null)?.getAttribute('aria-pressed') === 'true'), 15000)
   ok(await tap('[data-found="1.2"]') && await poll(async () => (await found()) === 1.2 && (await bricks()) === 40 - 32), `3. High pays 16 more (${40 - (await bricks())} spent)`)

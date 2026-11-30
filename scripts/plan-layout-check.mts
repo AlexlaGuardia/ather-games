@@ -5,6 +5,7 @@
 //   centre (nothing covers it), the panels do not overlap each other or the bottom HUD, and the drawn run's middle is bare canvas.
 //   npx tsx scripts/plan-layout-check.mts --size 390x844 [--url ...] [--out dir] [--tag before]
 import puppeteer from 'puppeteer-core'
+import { pickCard, openHouse } from './lib/plan-menu.mts'
 import { mkdirSync } from 'fs'
 import * as THREE from 'three'
 import { TABLE, KEEP_CLEAR } from '../src/app/shimmer/open/ather/rooms'
@@ -113,7 +114,7 @@ try {
   await p.keyboard.press('e'); await sleep(1000)
   ok(await tapEl('[data-act="plan"]') && await poll(() => p.evaluate(() => (window as any).__build?.on() === true)), `${W}x${H}: Plan: flying`)
   await p.evaluate((x: number, z: number) => (window as any).__build.to(x, z, 0), spot.x, spot.z)
-  ok(await tapEl('[data-tool="walls"]'), '   Walls'); await sleep(500)
+  ok(await pickCard(p, 'walls:goldwood'), '   Walls (Catalog card)'); await sleep(500)
   // where the run goes: on a PHONE 3 m north of the room, up toward the bar (the strict case: the collapsed bar must leave it in view);
   // on DESKTOP through the view's centre, where you draw (the desktop bar's own height is out of this pass: desktop layout unchanged)
   const RZ = PHONE ? Z0 - 3 : spot.z

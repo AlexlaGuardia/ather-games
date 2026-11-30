@@ -6,6 +6,7 @@
 //   a 6 x 1 BALCONY  3. a drag 4 m out in mid-air is REFUSED  4. Build lays both for 14 planks  5. the keeper steps up onto the
 //   patio and stands on the balcony  6. a reload keeps both; 0 page errors.   npx tsx scripts/free-floor-check.mts [--url ...]
 import puppeteer from 'puppeteer-core'
+import { pickCard, openHouse } from './lib/plan-menu.mts'
 import { mkdirSync } from 'fs'
 import * as THREE from 'three'
 import { TABLE, KEEP_CLEAR } from '../src/app/shimmer/open/ather/rooms'
@@ -83,7 +84,7 @@ try {
   await p.keyboard.press('e'); await sleep(1000); await tap('[data-act="plan"]')
   ok(await poll(() => p.evaluate(() => (window as any).__build?.on() === true)), 'E at the table, Plan: flying')
   await p.evaluate((x: number, z: number) => (window as any).__build.to(x, z, 0), spot.x, spot.z)
-  ok(await tap('[data-tool="floor"]'), '1. the plan bar has a Floor tool'); await sleep(400)
+  ok(await pickCard(p, 'floor'), '1. the Catalog has an Open floor card'); await sleep(400)
   // patio: cells X0+1..X0+4 x Z1+1..Z1+2 (south of the house, a metre off its wall)
   for (let t = 0; t < 3 && (await decks(0)).length < 8; t++) await dragCells(0, [X0 + 1, Z1 + 1], [X0 + 4, Z1 + 2])
   const d0 = await decks(0)

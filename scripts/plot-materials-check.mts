@@ -9,6 +9,7 @@
 // The bag is the test guest's own (fresh browser context, localStorage); Alex's real items are never touched.
 //   npx tsx scripts/plot-bom-check.mts [--url https://ather.games] [--out dir]
 import puppeteer from 'puppeteer-core'
+import { pickCard, openHouse } from './lib/plan-menu.mts'
 import { mkdirSync } from 'fs'
 import * as THREE from 'three'
 import { TABLE, KEEP_CLEAR } from '../src/app/shimmer/open/ather/rooms'
@@ -78,7 +79,7 @@ try {
   await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500); await hideCard()
   ok(await enterPlan(), 'E at the table, Plan: flying')
-  const pickMat = async (m: string) => { if (!(await p.evaluate(() => !!document.querySelector('[data-wall-mat]')))) { await tap('[data-tool="walls"]'); await sleep(300) } await p.evaluate((mm: string) => document.querySelector<HTMLElement>(`[data-wall-mat="${mm}"]`)?.click(), m); await sleep(300) }
+  const pickMat = async (m: string) => { if (!(await p.evaluate(() => !!document.querySelector('[data-wall-mat]')))) { await pickCard(p, 'walls:goldwood'); await sleep(300) } await p.evaluate((mm: string) => document.querySelector<HTMLElement>(`[data-wall-mat="${mm}"]`)?.click(), m); await sleep(300) }
   const works = () => p.evaluate(() => JSON.parse(localStorage.getItem('open.works.v1') ?? '{}'))
   // 1. a brick pair (top, bottom) and a stucco pair (sides)
   await pickMat('brick'); await dragW(X0, Z0, X1, Z0); await dragW(X0, Z1, X1, Z1)
@@ -100,7 +101,7 @@ try {
   ok((await count('stone_brick')) === 10 && (await count('stucco')) === 21 && (await planks()) === 28, `   spent exactly: bricks 34->${await count('stone_brick')}, stucco 30->${await count('stucco')}, planks 40->${await planks()}`)
   await shot('mat-2-built')
   // 3. paint: stucco takes it, brick refuses
-  await dc('[data-tool="paint"]'); await sleep(300)
+  await pickCard(p, 'paint:*'); await sleep(300)
   await dc('[data-swatch="#4c6b97"]'); await sleep(200)
   const sk = `v,${X0},${Z0}`, bk = `h,${X0 + 1},${Z0}`
   await settled(); let v = await view(); let sc = screenOf(v, X0, Z0 + 0.5)

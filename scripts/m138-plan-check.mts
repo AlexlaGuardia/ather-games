@@ -6,6 +6,7 @@
 //  edited plan is there; Build builds and charges exactly that  6 out of plan mode: the grid is gone, 0 page errors
 //   npx tsx scripts/m138-plan-check.mts [--url ...] [--out dir]
 import puppeteer from 'puppeteer-core'
+import { pickCard, openHouse } from './lib/plan-menu.mts'
 import { mkdirSync } from 'fs'
 import * as THREE from 'three'
 import { TABLE, KEEP_CLEAR } from '../src/app/shimmer/open/ather/rooms'
@@ -119,7 +120,7 @@ async function run(PHONE: boolean) {
   ok(await stores() === before, `2. ${N}: bag and Keepstone unchanged`); ok(!(await p.$('[data-plan-bom]')), `2. ${N}: the card is gone`)
   await load(); ok(drafts(await read()).length === 0 && Object.keys((await read()).walls).length === Object.keys(builtWalls).length, `2. ${N}: the same after a reload`)
   // 3. draw
-  ok(await fly(), `   ${N}: plan mode again`); await tapEl('[data-tool="walls"]'); await sleep(500)
+  ok(await fly(), `   ${N}: plan mode again`); await pickCard(p, 'walls:goldwood'); await sleep(500)
   for (let t = 0; t < 3 && drafts(await read()).length < 4; t++) await line(X0, RZ, X0 + 4, RZ)
   const d3 = drafts(await read()); ok(d3.length === 4 && (await Promise.all([0, 1, 2, 3, 4].map(n => has(X0 + n, RZ)))).every(Boolean), `3. ${N}: a drawn wall lands on the grid (${d3.join(' ')})`)
   // 4. edit

@@ -6,6 +6,7 @@
 // by the real __ather.travel({ kind: 'glade' }), not the Wilds waymark. The lot is looked at from the green, in Glade coords.)
 //   set -a; . /root/ather-games/.env; set +a; npx tsx scripts/blueprint-check.mts [--url https://ather.games]
 import puppeteer from 'puppeteer-core'
+import { pickCard, openHouse } from './lib/plan-menu.mts'
 import { mkdirSync } from 'fs'
 import * as THREE from 'three'
 import { TABLE, KEEP_CLEAR } from '../src/app/shimmer/open/ather/rooms'
@@ -80,7 +81,7 @@ try {
   await p.keyboard.press('e'); await sleep(1000); await tap('[data-act="plan"]')
   ok(await poll(() => p.evaluate(() => (window as any).__build?.on() === true)), 'Plan: flying')
   await p.evaluate((x: number, z: number) => (window as any).__build.to(x, z, 0), spot.x, spot.z)
-  await tap('[data-tool="walls"]'); await sleep(300)
+  await pickCard(p, 'walls:goldwood'); await sleep(300)
   await dragW(X0, Z0, X1, Z0); await dragW(X0, Z1, X1, Z1); await dragW(X0, Z0, X0, Z1); await dragW(X1, Z0, X1, Z1)
   ok(await tap('[data-tool="blueprint"]'), '1. the owner sees the Blueprint tool'); await sleep(300)
   await tapW(X0 + 2.5, Z1)   // the NEAR wall: the far one sits under the build bar on screen (the click hit the bar)
