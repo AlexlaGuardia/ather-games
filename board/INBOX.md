@@ -309,3 +309,4 @@
 - 11-30 06:12 Alex: "the dev options were removed from serberus..?" (/api/owner true in his browser, no Dev tab in Options) -> world-devtab P1
 - 11-30 06:14 Alex: reload + O: still no Dev tab. "lets move the menu to the center and bigger to show more" -> world-devtab (same files)
 - 11-30 06:28 Alex (live with Magii #20454): SHARD SALT = ground Raw Mana Shards, no element; EVERY recipe takes it as an ingredient (amounts ours); lark owes its item line
+- 11-30 06:37 Alex: downloadable hybrid -> yes to (1) installable PWA + (2) Electron desktop wrapper, one agent; (3) native/Supra stays shelved
