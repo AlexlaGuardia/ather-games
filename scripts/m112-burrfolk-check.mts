@@ -112,7 +112,7 @@ try {
   ok(await again([{ id: 'dewl', n: row.price - 1 }, { id: 'goldwood_log', n: 20 }, { id: 'raw_mana_shard', n: 20 }, { id: 'starwillow_branch', n: 20 }, { id: 'goldwood_plank', n: 20 }], false), 'B4. back with goods and one dewl too few')
   const m0 = await marks(), v0 = await village(), raw0 = await bagRaw()
   { const bought = await buyTile(key); await sleep(1200); const t = await tileInfo()
-    ok(!bought && t?.short === 1 && t.text === 'need 1 dewl more' && (await bagRaw()) === raw0, `B5/B6. REFUSED: Buy x1 is off, the tile reads "need 1 dewl more", the bag byte-identical (${JSON.stringify(t)})`) }
+    ok(!bought && t?.short === 1 && t.text === '1 dewl short' && (await bagRaw()) === raw0, `B5/B6. REFUSED: Buy x1 is off, the tile reads "1 dewl short", the bag byte-identical (${JSON.stringify(t)})`) }
   await p.screenshot({ path: `${out}/stall-refused-390.png` })
   // no room: refused
   ok(await again([{ id: 'dewl', n: row.price + 1 }], true), 'B7. back with a full bag')

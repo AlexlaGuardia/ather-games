@@ -8,6 +8,7 @@ import { HearthFrame, HearthButton, H } from '../../ui/hearth'
 import { getInv, setInv, useInv } from '../shared/bag'
 import { give, take, itemDef, type Inv } from '../shared/inventory'
 import { hudSay } from '../shared/hud-say'
+import { preserveMadeToast } from './lines-30c'   // SIGNED 11-30c 2b
 import { useWideLayout, wideSingle } from './wide-panel'   // M199
 import { ALC_STATIONS, ALC_POTIONS, ALC_POTION_ORDER, INTERMEDIATES, stepsAt, chainOf, pickFor, gradeFrom, gradeOrNull, fills, type AlcStation, type Have } from './alchemy-set'
 import { loadRuns, saveRuns, startRun, collectRun, runFrac, runLeft, type Runs } from './alchemy-runs'
@@ -156,7 +157,7 @@ function InfusionList({ station, have }: { station: AlcStation; have: Have }) {
     for (const s of spend) { bag = take(bag, s.id, s.n); if (!bag) return }
     const g = give(bag, rec.id, rec.makes ?? 1)
     if (g.left) { hudSay('Your bag is full. Make room and come back for it.', 'info', 4); return }
-    setInv(g.inv); hudSay(preserveOf(rec.id) ? `${itemDef(rec.id).name}. Feed it to a garden spirit.` : `${itemDef(rec.id).name}. Next: the hearth.`, 'item', 4)   // M112: the jam is a dish already (placeholder, @lark)
+    setInv(g.inv); hudSay(preserveOf(rec.id) ? preserveMadeToast(itemDef(rec.id).name) : `${itemDef(rec.id).name}. Next: the hearth.`, 'item', 4)   // M112: the jam is a dish already (placeholder, @lark)
   }
   const slotLabel = (id: string) => (id.startsWith('crop:') ? itemDef(`${id}:D`).name.replace(/ · D$/, '') : itemDef(id).name)
   return (

@@ -4,12 +4,12 @@
 // One component for every counter: the Nyx storefronts (business/shop-panel.tsx), the suppliers (business/supplier-panel.tsx),
 // the gun racks, and the Burrfolk camp stalls (ather/use-folk-talk.tsx, drawn bare inside the talk bubble).
 //   · an icon grid of the stock, the price under each tile, a count badge on the corner;
-//   · click a tile → the side card: big icon, name, its existing line, what it does, Buy ×1 / Buy ×5;
-//   · a tile the purse cannot reach greys and reads "need N more" (no toast);
+//   · click a tile → the side card: big icon, name, its existing line, what it does, Buy 1 / Buy 5;
+//   · a tile the purse cannot reach greys and reads "N short" (no toast);
 //   · BUY / SELL tabs, Sell only where the shop already buys back (no new economy);
 //   · the purse in the header; the keeper's name + line across the top when the shop has one.
 // Every buy still runs the shop's own rule (onBuy), so prices, bags and saves are exactly the old ones. Rules: shop-grid-model.ts.
-// New labels (Buy, Sell, "need N more", Buy ×5...) are placeholders owed to @lark (SHOP_LABEL).
+// New labels (Buy, Sell, "N short", Buy ×5...) are placeholders owed to @lark (SHOP_LABEL).
 import { useEffect, useState, type ReactNode } from 'react'
 import { HearthFrame, H, hearthDisplay, HearthButton, HearthTabs, Well, HearthBadge } from '../../ui/hearth'
 import { itemDef } from './inventory'

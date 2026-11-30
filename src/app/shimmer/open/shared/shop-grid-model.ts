@@ -4,10 +4,11 @@
 // purchase still runs through the shop's own buy rule, once per unit, so ×5 is five ordinary buys that stop at the first refusal.
 
 /** a tile's state for this purse: what it lacks (0 = affordable) */
+import { buyN, sellN, shortLabel, SHOP_PICK, SHOP_EMPTY_SELL } from '../ather/lines-30c'   // SIGNED lines 11-30c
 export const shortBy = (price: number, purse: number) => Math.max(0, Math.ceil(price - Math.floor(purse)))
 
 /** the "need N more" label (plain UI placeholder, @lark). The unit is the shop's own currency word, from its own formatter. */
-export const needLabel = (short: number, money: (n: number) => string) => `need ${money(short)} more`
+export const needLabel = (short: number, money: (n: number) => string) => shortLabel(money(short))
 
 /** how many of `n` the purse covers at `price`, capped by `max` (1 = a one-of-a-kind, e.g. a gun) */
 export function affordable(price: number, purse: number, n: number, max = Infinity): number {
@@ -27,14 +28,14 @@ export function repeatStep<S>(s: S, n: number, step: Step<S>): { s: S; done: num
   return { s: cur, done, why: null }
 }
 
-/** plain UI labels owed to @lark (placeholders, M316) */
+/** the shop labels: SIGNED lark batch 11-30c (S3-S5, S7, S8, S10); the rest kept */
 export const SHOP_LABEL = {
   buy: 'Buy',
   sell: 'Sell',
-  buyN: (n: number) => n === 1 ? 'Buy ×1' : `Buy ×${n}`,
-  sellN: (n: number) => n === 1 ? 'Sell ×1' : `Sell ×${n}`,
+  buyN,
+  sellN,
   sellAll: 'Sell all',
-  pick: 'Pick something to see it here.',
+  pick: SHOP_PICK,
   inBag: (n: number) => `${n} in your bag`,
-  empty: 'Nothing to sell here.',
+  empty: SHOP_EMPTY_SELL,
 } as const

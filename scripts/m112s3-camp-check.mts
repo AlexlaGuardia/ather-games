@@ -137,7 +137,7 @@ try {
   await p.screenshot({ path: `${out}/camp-stall3-1280.png` })
   { const t = await p.evaluate(id => { const e = document.querySelector<HTMLElement>(`[data-camp-stall-grid] [data-shop-tile="${id}"]`); return e ? { short: Number(e.dataset.short), text: e.querySelector('[data-tile-price]')?.textContent ?? '' } : null }, K2)   // M316: no toast; the tile greys and says what it lacks
     const need = P2.price - (d2 - P2.price)
-    ok(!(await buyTile(K2)) && t?.short === need && t.text === `need ${need === 1 ? '1 dewl' : `${need} dewls`} more`, `B2a. too few dewls: Buy ×1 is off, the tile reads "need ${need} more" (${JSON.stringify(t)})`) }
+    ok(!(await buyTile(K2)) && t?.short === need && t.text === `${need === 1 ? '1 dewl' : `${need} dewls`} short`, `B2a. too few dewls: Buy 1 is off, the tile reads "${need} short" (${JSON.stringify(t)})`) }
   ok((await countIn('dewl')) === d2 - P2.price && (await countIn(P2.product.id)) === m2 + 1, `B2. refused, nothing changes`)
   await pick(ASK.bye); await sleep(2500)   // the bag saves on change; give it a moment
   // ── R · a reload keeps it ──

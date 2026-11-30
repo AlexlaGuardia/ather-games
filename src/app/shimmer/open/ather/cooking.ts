@@ -13,6 +13,7 @@
 // ★ WHAT FOOD IS FOR (M234 s2, THE RECIPES SIT-DOWN 11-27, supersedes the 11-17 mid-fight heal): FOOD FEEDS SPIRITS,
 //   POTIONS HEAL KEEPERS. Every hearth dish is fed to a garden spirit (spirit-dishes.ts); the keeper heals with potions only.
 import { GRILLED_NIGHTBEAD_MANA_BLURB } from './lines-30b'
+import { NIGHTBEAD_RAW_BLURB } from './lines-30c'
 import type { Cost, Job } from './furniture'
 
 export interface FoodDef { name: string; blurb: string }
@@ -33,7 +34,7 @@ export const STAPLES: Readonly<Record<string, FoodDef>> = {
  *  KEEPERS. A roast no longer heals the keeper: it is a SPIRIT DISH, fed to a garden spirit in her panel, and `bond` is what
  *  it gives her (spirit-dishes.ts, under the daily cap). A plain roast carries no infusion, so no element: bond only. Old saves:
  *  a roast in a bag keeps its id, it is simply a dish now. Bond numbers = Jin's (feel: Alex); blurbs = placeholders for @lark. */
-const FEED = 'Feed it to a garden spirit, in her panel.'
+export const FEED = 'Feed it to a garden spirit, in her panel.'
 export const DISHES: Readonly<Record<string, FoodDef & { bond: number }>> = {
   roast_rinn: { name: 'Roast Rinn', blurb: `A Shimmerscale roasted over the coals. ${FEED}`, bond: 3 },
   roast_eggs: { name: 'Roast Eggs', blurb: `Hearthwing eggs done in the coals. ${FEED}`, bond: 2 },
@@ -79,7 +80,7 @@ export const DEWDROP = 'dewdrop'
 /** ★ Magii #20522 (Alex 11-30): the berry's NAME is Nightbead (Dewdrop Vine stays the herb); the save id stays `dewdrop`. Its line
  *  is SIGNED: lines batch 11-30a › 4b MAIN (cooking.test reads the canon file). */
 export const NIGHTBEAD = 'Nightbead'
-export const NIGHTBEAD_BLURB = 'Little gel sacs that burst sweet, then tart. Cook it into a dish.'
+export const NIGHTBEAD_BLURB = NIGHTBEAD_RAW_BLURB   // SIGNED 11-30c 2d (amends 11-30a 4b)
 export const FRUITS: readonly string[] = [SUNFRUIT, MOONBERRY, STONEMELON, GREENSCALE_FRUIT]
 export const isFruit = (id: string | null | undefined): id is string => !!id && FRUITS.includes(id)
 /** a fruit's bond in a dish, on top of the dish's own (one dial for all four, = Moonberry's) */

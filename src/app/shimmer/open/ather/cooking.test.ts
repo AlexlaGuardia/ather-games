@@ -99,7 +99,8 @@ ok(SMOKEHOUSE_STOCK.every(x => x.price >= 100 && x.price <= 2_000), 'stock: a pr
   const batch = readFileSync('/root/athernyx/CANON/game/shimmer-lines-batch-2026-11-30a.md', 'utf8'), main = (h: string) => new RegExp(`## ${h}[\\s\\S]*?\\*\\*MAIN:\\*\\* \`([^\`]+)\``).exec(batch)?.[1]
   ok(/SIGNED by Alex 2026-11-30/.test(batch), 'canon: batch 11-30a is signed')
   ok(!!main('4a') && DISHES[SPIRIT_MEAL].blurb.startsWith(main('4a')! + ' '), `meal: the signed line, word for word (${main('4a')})`)
-  ok(!!main('4b') && OPEN_ITEMS[DEWDROP].blurb === main('4b'), `nightbead: the signed line, word for word (${main('4b')})`)
+  // MOVED (11-30c 2d amends the signed 4b: 'Feed it to a spirit, or cook it into a dish.'): the item speaks 4b + the amendment, pinned to 30c in lines-batch-30c.test.ts
+  ok(!!main('4b') && OPEN_ITEMS[DEWDROP].blurb.startsWith(main('4b')!.replace(/ Cook it into a dish\.$/, '')) && OPEN_ITEMS[DEWDROP].blurb.endsWith('cook it into a dish.'), `nightbead: 4b amended by 11-30c (${OPEN_ITEMS[DEWDROP].blurb})`)
   ok(GRILLED.grilled_rinn_dewdrop?.name === 'Grilled Rinn with Nightbead', 'nightbead: the grill row carries the new name')
   // ★ M112 (Magii #20554 RULED-AFK 074b3c2, supersedes "never fed raw, no element"): Nightbead = MANA. Raw = a little bond like any
   //   fruit; the element comes through a cooked dish. MOVED asserts (their meaning changed with the ruling).

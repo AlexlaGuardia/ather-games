@@ -1,6 +1,6 @@
 // BETA M316: THE ONE SHOP PANEL, on prod at 1280x800 (desktop only, M305). A keeper walks to Rune Hold's Smokehouse door, E opens
 // it: the stock is an icon grid with the price under each tile; a tile -> the side card; Buy ×1 and Buy ×5 move exactly the shop's
-// prices (5 ordinary buys); the dearest tile, once the purse is short, greys and reads "need N Marks more". A reload keeps the bag and
+// prices (5 ordinary buys); the dearest tile, once the purse is short, greys and reads "N Marks short". A reload keeps the bag and
 // the purse. Then the Corkhouse (the one counter that buys back): its Sell tab shows the bottles in the same grid, Sell ×1 pays.
 // SETUP (stated): ledger seeded with M = 6 × cheapest + floor(dearest / 2) Marks; bag seeded with 3 Health Salve (D).
 //   npx tsx scripts/m316-shop-check.mts [--url https://ather.games] [--out dir]
@@ -80,7 +80,7 @@ try {
   // 3 · the dearest tile is out of reach now: grey, "need N Marks more", no buy
   const left = M - 6 * CHEAP.price, need = DEAR.price - left
   const dear = await p.evaluate((id: string) => { const e = document.querySelector<HTMLElement>(`[data-shop-tile="${id}"]`); return e ? { short: Number(e.dataset.short), text: e.querySelector('[data-tile-price]')?.textContent ?? '' } : null }, DEAR.id)
-  ok(dear?.short === need && dear.text === `need ${need.toLocaleString()} Marks more`, `3. the ${DEAR.id} tile reads "need ${need} Marks more" (${JSON.stringify(dear)})`)
+  ok(dear?.short === need && dear.text === `${need.toLocaleString()} Marks short`, `3. the ${DEAR.id} tile reads "${need} Marks short" (${JSON.stringify(dear)})`)
   await click(`[data-shop-tile="${DEAR.id}"]`); await sleep(500)
   ok(await p.evaluate(() => !!document.querySelector<HTMLButtonElement>('[data-shop-card] [data-shop-buy="1"] button')?.disabled), '3. its Buy ×1 is disabled')
   await p.screenshot({ path: `${out}/3-need-more-1280.png` })

@@ -8,7 +8,7 @@ ok(shortBy(30, 50) === 0, 'affordable = short 0')
 ok(shortBy(30, 30) === 0, 'exactly enough = short 0')
 ok(shortBy(50, 20) === 30, 'short by the difference')
 ok(shortBy(50, 20.9) === 30, 'a fractional purse counts whole coins only')
-ok(needLabel(12, n => `${n} dewls`) === 'need 12 dewls more', 'need label uses the shop currency')
+ok(needLabel(12, n => `${n} dewls`) === '12 dewls short', 'need label uses the shop currency')
 ok(affordable(10, 45, 5) === 4, '45 at 10 buys 4 of 5')
 ok(affordable(10, 100, 5) === 5, 'rich buys all 5')
 ok(affordable(10, 100, 5, 1) === 1, 'a one-of-a-kind caps at 1')
@@ -23,7 +23,7 @@ const step = (s: { coins: number; got: number }) => s.coins >= 10 ? { ok: true a
   ok(r.done === 5 && r.s.coins === 50 && r.why === null, '×5 with 100 = 5 buys') }
 { const r = repeatStep({ coins: 5, got: 0 }, 1, step)
   ok(r.done === 0 && r.s.coins === 5 && r.why === 'short', 'refused first = nothing changes') }
-ok(SHOP_LABEL.buyN(5) === 'Buy ×5' && SHOP_LABEL.buyN(1) === 'Buy ×1', 'buy labels')
+ok(SHOP_LABEL.buyN(5) === 'Buy 5' && SHOP_LABEL.buyN(1) === 'Buy 1' && SHOP_LABEL.sellN(1) === 'Sell 1', 'buy labels')
 
 console.log(`shop-grid-model: ${passes} pass, ${fails} fail`)
 if (fails) process.exit(1)

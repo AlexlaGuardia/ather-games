@@ -14,7 +14,7 @@ import { NYX_RINN } from '../continent/rinning-nyx'
 import { keeperKey } from '@/lib/keeper-local'
 import { FURNITURE, KEEPSTONES } from '../ather/furniture'
 import { SEED_IDS, SEED_NAME, SEED_BLURB, seedIcon } from '../ather/seed-items'
-import { MEATS, DISHES, FILLETS, SCALES, SCALES_DEF, STAPLES, GRILLED, MOONBERRY, SUNFRUIT, STONEMELON, DEWDROP, SPIRIT_MEAL, NIGHTBEAD_BLURB } from '../ather/cooking'
+import { MEATS, DISHES, FILLETS, SCALES, SCALES_DEF, STAPLES, GRILLED, MOONBERRY, SUNFRUIT, STONEMELON, DEWDROP, SPIRIT_MEAL, NIGHTBEAD_BLURB, FEED } from '../ather/cooking'
 import { ELEMENTS, INFUSION, LEGACY_SPICE, mealId, MEAL_UI, SPICE_MIXES, SHARD_SALT, PRESERVES } from '../ather/infusions'   // M204 + M207; M234 s2 spice mixes
 import { FULI_POWDER_BLURB, SHARD_SALT_BLURB, SIGIL_BLANK_BLURB } from '../ather/lines-30a'   // SIGNED batch 11-30a 1, 2, T1
 import { renameRetired } from '../ather/farming'   // M204 s3: retired crops
@@ -192,7 +192,7 @@ OPEN_ITEMS[DEWDROP] = { name: 'Nightbead', blurb: NIGHTBEAD_BLURB, icon: '/open/
 OPEN_ITEMS[SPIRIT_MEAL].icon = '/open/icons/ware-meals.svg'
 // ★ M112 NIGHTBEAD JAM (Magii #20557 RULED-AFK): boiled at the Cauldron Nook from Nightbeads + a pinch of Shard Salt; a spirit
 //    dish carrying Mana (infusions.ts PRESERVES). Icon borrows the Mana meal's until drawn. Blurb = PLACEHOLDER, owed to @lark.
-for (const m of PRESERVES) { OPEN_ITEMS[m.id] = { name: m.name, blurb: `Made at the ${ALC_STATIONS[m.at].name}. Feed it to a garden spirit, in her panel.`, icon: '/open/icons/meal-mana.svg', stack: 20, kind: 'material' }; ITEM_GROUP[m.id] = 'cooking' }
+for (const m of PRESERVES) { OPEN_ITEMS[m.id] = { name: m.name, blurb: `${m.blurb} ${FEED}`, icon: '/open/icons/meal-mana.svg', stack: 20, kind: 'material' }; ITEM_GROUP[m.id] = 'cooking' }
 // M261 (cuisine.md › THE WILDS FRUIT ROSTER): the other two Wilds fruits (canon names + looks: Sunfruit "a warm golden fruit that
 //    glows faintly", Stonemelon "a dense melon with a tough rind"). Code-drawn placeholder icons; blurbs = placeholders for @lark.
 OPEN_ITEMS[SUNFRUIT] = { name: 'Sunfruit', blurb: 'A warm golden fruit that glows faintly. Feed it to a spirit, or grill it into a dish.', icon: '/open/icons/sunfruit.svg', stack: 99, kind: 'material' }; ITEM_GROUP[SUNFRUIT] = 'cooking'

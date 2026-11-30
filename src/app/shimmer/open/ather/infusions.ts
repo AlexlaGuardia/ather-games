@@ -28,6 +28,7 @@
 import { dominantInfusion, type Infusions, type Species } from '../../spirits/spirit'
 import { pendingEvolution } from '../../spirits/evolution'
 import type { FormElement, StatOf } from '../../spirits/second-form-gate'
+import { NIGHTBEAD_JAM_BLURB } from './lines-30c'   // SIGNED 11-30c 2a
 import { cropId, seedId, GRADES, type CropId } from './farming'
 import type { Pot } from './spirit-seeds'
 
@@ -101,9 +102,9 @@ export const spiceMixesAt = (at: string): InfusionRecipe[] => SPICE_MIXES.filter
  *  to migrate. Ids spelled out ('dewdrop') so this file keeps off cooking.ts (spirit-dishes.test checks they agree). */
 export const NIGHTBEAD_JAM = 'nightbead_jam'
 export const NIGHTBEAD_JAM_BERRIES = 3
-export interface PreserveRecipe extends InfusionRecipe { steep: readonly FormElement[]; bond: number }
+export interface PreserveRecipe extends InfusionRecipe { steep: readonly FormElement[]; bond: number; /** its own taste line (the house FEED sentence is appended by inventory.ts) */ blurb: string }
 export const PRESERVES: readonly PreserveRecipe[] = [
-  { id: NIGHTBEAD_JAM, name: 'Nightbead Jam', at: 'nook', in: [{ id: 'dewdrop', n: NIGHTBEAD_JAM_BERRIES }, SALT], steep: ['mana', 'mana'], bond: 3 },
+  { id: NIGHTBEAD_JAM, name: 'Nightbead Jam', at: 'nook', in: [{ id: 'dewdrop', n: NIGHTBEAD_JAM_BERRIES }, SALT], steep: ['mana', 'mana'], bond: 3, blurb: NIGHTBEAD_JAM_BLURB },
 ]
 export const preservesAt = (at: string): PreserveRecipe[] => PRESERVES.filter(m => m.at === at)
 export const preserveOf = (id: string | null | undefined): PreserveRecipe | null => PRESERVES.find(m => m.id === id) ?? null
