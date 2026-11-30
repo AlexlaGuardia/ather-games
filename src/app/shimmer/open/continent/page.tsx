@@ -113,6 +113,9 @@ import { TouchControls, PHONE_ROW_TOP, SKIN_HOLDS, type TouchAction } from '../s
 import { useMorelHints } from '../shared/morel-hints'   // BETA M33 S2: Morel's stuck hints on the errand
 import { groundMat, groundOrder, type GroundLayer } from '../shared/ground-layers'
 import { ribbonXZ, drape, ribbonsOn } from '../shared/road-ribbon'
+import { roadsV2On } from '../shared/road-kit'   // M325: ?roads=v2 road surface (road-kit-view.tsx)
+import { RoadKit, RoadProbe } from './road-kit-view'
+const ROAD_V2 = roadsV2On()
 
 const STEP = 1 / 120
 const FOV = 64
@@ -1735,8 +1738,8 @@ function ContinentRideGame() {
           <VoxelDayNight />
           <FogRig />
           <Terrain R={R} focus={focus} />
-          {ROAD_RIBBONS ? <RoadRibbons R={R} /> : <Roads R={R} />}
-          <Junctions R={R} />
+          {ROAD_V2 ? <RoadKit R={R} /> : <>{ROAD_RIBBONS ? <RoadRibbons R={R} /> : <Roads R={R} />}<Junctions R={R} /></>}
+          <RoadProbe v2={ROAD_V2} />
           <Bridges R={R} />
           <Tunnels R={R} cave={cave} />
           {cave && <CavernView cave={cave} R={R} />}
