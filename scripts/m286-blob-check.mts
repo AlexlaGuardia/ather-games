@@ -10,6 +10,7 @@
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'fs'
 import { dismissStartCard } from './lib/start-card.mts'
+import { MANAMAL_PUBLIC } from '../src/app/shimmer/open/shared/manamal-models'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', '/tmp/m286-blob'), OWNER = process.argv.includes('--owner')
 const wilds = flag('--wilds', '0') === '1', glade = flag('--glade', '1') === '1', gl = flag('--gl', 'swiftshader'), VW = Number(flag('--vw', '1280'))
@@ -83,7 +84,10 @@ try {
   if ((await p.evaluate(() => (window as any).__ather.zone())) !== 'plot') await p.evaluate(() => (window as any).__ather.travel({ kind: 'plot' }))
   ok(await until(() => p.evaluate(() => (window as any).__ather.zone() === 'plot'), 60000), 'on the keeper\'s own plot')
   await sleep(4000)
-  await zone('garden', ['keeper', 'spirit', 'manamal', 'moglin'])
+  // M273/M274 (11-30 sweep): a Mana'mal's disc hangs off its MODEL (manamal-model.tsx BlobAnchor); while MANAMAL_PUBLIC is false a
+  // non-owner sees the glow wisp, which has no feet to shade. So the Mana'mal disc is asserted where the model is drawn (--owner, or
+  // once the models go public: this reads the flag, so the assert comes back for everyone the day it flips).
+  await zone('garden', ['keeper', 'spirit', ...(OWNER || MANAMAL_PUBLIC ? ['manamal'] : []), 'moglin'])
   if (glade) {
     await p.evaluate(() => (window as any).__ather.travel({ kind: 'glade' }))
     ok(await until(() => p.evaluate(() => (window as any).__ather.zone() === 'glade'), 120000), 'in the Glade')
