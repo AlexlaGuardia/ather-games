@@ -53,8 +53,9 @@ try {
   res.stall = await poll(async () => !!(await p.$('[data-panel="shop-panel"] [data-shop="sorbz"], [data-shop="sorbz"]')), 15000)
   res.stock = await p.evaluate(() => [...document.querySelectorAll('[data-sorbz-item],[data-decor-item]')].map(e => e.getAttribute('data-sorbz-item') ?? e.getAttribute('data-decor-item')))
   await shot('m333-1-stall')
-  res.boughtSorbz = await click(`[data-sorbz-item="${ALBUM}"] button`); await sleep(800)
-  res.boughtCradle = await click('[data-decor-item="sorbz_cradle"] button'); await sleep(800)
+  // the grid's tile picks it, the card's Buy 1 buys it (shared/shop-grid.tsx)
+  res.boughtSorbz = (await click(`[data-sorbz-item="${ALBUM}"]`)) && (await sleep(500), await click(`[data-buy="${ITEM}"] button`)); await sleep(800)
+  res.boughtCradle = (await click('[data-decor-item="sorbz_cradle"]')) && (await sleep(500), await click('[data-buy="sorbz_cradle"] button')); await sleep(800)
   const b1 = await bag(), l1 = await read('ather:trade:trial-ledger')
   res.afterStall = { marks: l1?.marks, sorbz: b1[ITEM] ?? 0, cradle: b1.sorbz_cradle ?? 0 }
   res.bought = b1[ITEM] === 1 && b1.sorbz_cradle === 1 && l1?.marks === PURSE - SORBZ_PRICE - CRADLE_PRICE
