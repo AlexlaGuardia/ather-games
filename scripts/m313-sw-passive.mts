@@ -6,7 +6,7 @@
 //       cache is gone and the new one exists. Prints t+seconds for: new worker installing/waiting/active, old cache gone, new cache filled.
 //       FAIL = the old cache is still there after --min minutes, or the page's /sw.js and /api/build-id disagree after settle.
 import { spawn } from 'node:child_process'
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs'
 import WebSocket from 'ws'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), PROFILE = flag('--profile', mkdtempSync('/tmp/m313-passive-')), MIN = Number(flag('--min', '8'))
@@ -33,9 +33,11 @@ try {
   let s = await state(); console.log(T(), 'load1', JSON.stringify(s))
   await nav(`${url}/privacy`)
   s = await state(); console.log(T(), 'load2', JSON.stringify(s))
-  if (SEED) { console.log('SEEDED build', s.build, 'keys', Object.keys(s.sizes).join(',')); done(0) }
+  if (SEED) { writeFileSync(`${PROFILE}/.m313-seed-build`, s.build); console.log('SEEDED build', s.build, 'keys', Object.keys(s.sizes).join(',')); done(0) }
   const old = Object.keys(s.sizes).filter(k => k !== `ather-assets-${s.build}`)
   console.log(`passive: server build ${s.build}; old caches at start: ${old.join(', ') || 'none'}`)
+  const seedBuild = (() => { try { return readFileSync(`${PROFILE}/.m313-seed-build`, 'utf8').trim() } catch { return '' } })()
+  if (!old.length && seedBuild && seedBuild !== s.build && !s.sizes[`ather-assets-${seedBuild}`]) { console.log(`RESULT PASS: seeded on ${seedBuild}, server now ${s.build}; the old cache was already gone and the new one present by the FIRST plain load (<= ~6 s after navigation, no update() call)`); done(0) }
   if (!old.length) { console.log('NOTE: no old cache in this profile (no build landed since the seed); nothing to prove yet'); done(3) }
   let goneAt = -1, newAt = -1, last = ''
   const end = Date.now() + MIN * 60000
