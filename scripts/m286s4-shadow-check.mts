@@ -39,6 +39,17 @@ try {
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.setViewport(VW === 390 ? { width: 390, height: 844, isMobile: true, hasTouch: true } : { width: VW, height: Math.round(VW * 9 / 16) })
   await p.evaluateOnNewDocument('window.__name = (f) => f')
+  // an instrument independent of the gauge: every draw the GL context takes, per animation frame (the gauge samples ONE frame at
+  // 4 Hz, and standing the map re-renders 1 frame in 4, so its median sees the idle frame; max here sees the shadow frame)
+  await p.evaluateOnNewDocument(() => {
+    const d = ((window as any).__draws = { cur: 0, frames: [] as number[] })
+    for (const C of [WebGL2RenderingContext, WebGLRenderingContext]) for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced'] as const) {
+      const f = (C.prototype as any)[k]; if (!f) continue
+      ;(C.prototype as any)[k] = function (this: unknown, ...a: unknown[]) { d.cur++; return f.apply(this, a) }
+    }
+    const tick = () => { d.frames.push(d.cur); d.cur = 0; if (d.frames.length > 600) d.frames.shift(); requestAnimationFrame(tick) }
+    requestAnimationFrame(tick)
+  })
   await p.evaluateOnNewDocument((s: { pieces: unknown[]; pots: unknown; tut: unknown; village: unknown }) => {
     if (sessionStorage.getItem('m286s4')) return; sessionStorage.setItem('m286s4', '1')
     localStorage.setItem('ather:shimmer:birthRune', 'star')
@@ -74,6 +85,10 @@ try {
       await p.keyboard.press('Backquote')
       ok(await until(async () => ((await gauge())?.calls ?? 0) > 0, 30000), `${label}: gauge on`)
       await sleep(3000)
+      const draws = async () => { await p.evaluate(() => { (window as any).__draws.frames = [] }); await sleep(4000); const f = await p.evaluate(() => (window as any).__draws.frames.slice(2)) as number[]; const so = [...f].sort((x, y) => x - y); return { med: so[Math.floor(so.length / 2)] ?? 0, max: so[so.length - 1] ?? 0, n: f.length } }
+      const dOn = await draws(); await setOff(true); await sleep(2500); const dOff = await draws(); await setOff(false); await sleep(2500)
+      const dline = `DRAWS ${label} ${VW} [${gl}]: per frame ON med ${dOn.med} max ${dOn.max} (${dOn.n} frames) · OFF med ${dOff.med} max ${dOff.max} (${dOff.n} frames)`
+      console.log('  ' + dline); READ.push(dline)
       const on1 = await readG(6); await setOff(true); await sleep(2500); const off = await readG(6); await setOff(false); await sleep(2500); const on2 = await readG(6)
       const line = `READING ${label} ${VW} [${gl}]: ON calls ${on1.calls}/${on2.calls} tris ${on1.tris}/${on2.tris} fps ${on1.fps.toFixed(1)}/${on2.fps.toFixed(1)} · OFF calls ${off.calls} tris ${off.tris} fps ${off.fps.toFixed(1)}`
       console.log('  ' + line); READ.push(line)
