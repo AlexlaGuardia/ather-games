@@ -308,3 +308,4 @@
 - 11-30 05:44 Alex: "the grass.. it doesnt look good as is since its only simulating the grass that would be around the player lets go ahead and roll the grass back and pin it if its something that shouldnt be in a web socket game" -> M285 roll back + park
 - 11-30 06:12 Alex: "the dev options were removed from serberus..?" (/api/owner true in his browser, no Dev tab in Options) -> world-devtab P1
 - 11-30 06:14 Alex: reload + O: still no Dev tab. "lets move the menu to the center and bigger to show more" -> world-devtab (same files)
+- 11-30 06:28 Alex (live with Magii #20454): SHARD SALT = ground Raw Mana Shards, no element; EVERY recipe takes it as an ingredient (amounts ours); lark owes its item line
