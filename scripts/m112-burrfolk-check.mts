@@ -105,8 +105,8 @@ try {
   const setBag = (slots: { id: string; n: number }[], fill: boolean) => p.evaluate((k, sl, fl) => { const inv = JSON.parse(localStorage.getItem(k) ?? 'null') ?? { v: 1 }; inv.slots = Array.from({ length: 32 }, (_, i) => sl[i] ?? (fl ? { id: 'junk' + i, n: 1 } : null)); localStorage.setItem(k, JSON.stringify(inv)) }, INV_KEY, slots, fill)
   // M316: the ware is a grid tile (name + price under it); the signed "<ware> · N dewls" answer row is gone, and so is the toast: a short purse greys Buy
   const dw = (n: number) => `${n} ${n === 1 ? 'dewl' : 'dewls'}`
-  const tileInfo = () => p.evaluate(id => { const e = document.querySelector<HTMLElement>(`[data-camp-stall-grid] [data-shop-tile="${id}"]`); return e ? { short: Number(e.dataset.short), text: e.querySelector('[data-tile-price]')?.textContent ?? '' } : null }, key)
-  ok((await tileInfo())?.text === dw(row.price), `B3b. the tile price reads "${dw(row.price)}" (${JSON.stringify(await tileInfo())})`)
+  const tileInfo = () => p.evaluate(id => { const e = document.querySelector<HTMLElement>(`[data-camp-stall-grid] [data-shop-tile="${id}"]`); return e ? { short: Number(e.dataset.short), price: Number(e.querySelector('[data-tile-price]')?.getAttribute('data-tile-price')), text: e.querySelector('[data-tile-price]')?.textContent ?? '' } : null }, key)
+  ok((await tileInfo())?.price === row.price, `B3b. the tile carries the ware's price, ${dw(row.price)} (${JSON.stringify(await tileInfo())})`)
   const again = async (slots: { id: string; n: number }[], fill: boolean) => { await p.keyboard.press('Escape'); await sleep(600); await setBag(slots, fill); await enterWilds(A); const t = await toStall(A); await pick(BURR_LABEL.look); await sleep(900); return t }
   // goods and one dewl too few: refused
   ok(await again([{ id: 'dewl', n: row.price - 1 }, { id: 'goldwood_log', n: 20 }, { id: 'raw_mana_shard', n: 20 }, { id: 'starwillow_branch', n: 20 }, { id: 'goldwood_plank', n: 20 }], false), 'B4. back with goods and one dewl too few')
