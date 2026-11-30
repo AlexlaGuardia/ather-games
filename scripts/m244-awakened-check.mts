@@ -307,9 +307,12 @@ try {
         ok(lo >= -0.003 && bhi < 0.04, `#${row.num} ${c}: nothing under the ground (lowest body / aura ${(lo * 1000).toFixed(1)} mm glb) and his body on it (body lowest at most ${(bhi * 1000).toFixed(1)} mm)`)
       }
     }
-    if (look === 'vulnavex') {   // echo-strip 11-29 (Alex: the copies are a move, kept in prop-library-2026-11-29): no copy skeleton runs with her now
-      const s1 = await sample('run', 4, 60), eb = (s1?.names ?? []).filter(x => /^b_e\d_/.test(x))
-      ok(!!s1 && (s1.names ?? []).length > 0 && eb.length === 0, `#${row.num} no echo copies (copy bones ${eb.length})`)
+    if (look === 'vulnavex') {   // echo-strip 11-29 (Alex: the copies are a move): MOVED M314 (Alex 11-30 'copies run beside, fade'): her two copies are
+      // back as that move ONLY (idle_copies, every 3rd idle loop; spirit-idle-copies.test.ts): two copy skeletons, and in the RUN they stay away (rest 1e-3)
+      const s1 = await sample('run', 4, 60), eb = (s1?.names ?? []).filter(x => /^b_e\d_root$/.test(x))
+      const sc = await p.evaluate(() => { const r = (window as any).__spiritModel?.rigs?.get('gallery')?.body; if (!r) return 9; const v = new (r.root.position.constructor)(), rs = r.root.getWorldScale(v.clone()).y || 1
+        return Math.max(...r.bones.filter((b: any) => /^b_e\d_root$/.test(b.name)).map((b: any) => b.getWorldScale(v).x / rs)) })
+      ok(!!s1 && eb.length === 2 && sc < 0.01, `#${row.num} her two copies are an idle move only: in the run they are away (copy roots ${eb.length}, scale ${sc.toFixed(4)})`)
     }
     if (look === 'vulnamyr') {   // M244 s1c: EIGHT tails, each its own chain; every clip clears the ground; in the sit the tips stay below her head
       for (const c of ['idle', 'walk', 'run', 'sit', 'lie']) {
