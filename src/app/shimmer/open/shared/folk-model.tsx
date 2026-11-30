@@ -9,15 +9,17 @@
 // the colours its old blockout already shipped with (Greg's purple robe + wide hat); an unnamed one (a clerk, a smith)
 // gets colours drawn from its id: random across folk, fixed for life, the same on every device (the furOf rule).
 //
-// Phone cost: every part is two meshes (body + outline). Geometry is SHARED (one unit sphere, a few unit cylinders,
-// scaled per part) and so are materials (cached per colour) plus ONE gradient texture, so many NPCs share a few dozen
-// buffers/programs; draw calls are ~2 x parts per NPC (measured on the bench page).
-import { useRef } from 'react'
+// ★ BETA M303 s2: the per-part meshes are GONE. A folk is folk-figure.ts's figure on the NPC builder (Greg's), 3 skinned draws,
+// the one NPC ink + toon ramp + unlit face pass; this file keeps the looks, the poses and the shared materials.
+import { useLayoutEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useNpcFace } from './use-npc-face'
 import * as THREE from 'three'
 import { BlobAnchor } from './blob-shadows-view'   // BETA M286 s1
-import { EAR } from './keeper-figure'
+import { FIGURE_BONES, figureSkinned, figureSphere, jointSkeleton, jointSkinned } from './figure-skin'   // BETA M303 s2: 3 skinned draws
+import { NPC_INK } from './moglin-dials'   // BETA M303 s2: the one NPC ink
+import { folkFigure } from './folk-figure'
+import type { JointName } from './friend-figure'
 
 export type FolkPose = 'stand' | 'sit'
 export type FolkAction = 'idle' | 'talk' | 'wave' | 'walk'   // walk: BETA M32 (Greg's tour), legs swing from the hip
@@ -38,10 +40,11 @@ export interface FolkLook {
 }
 
 const SKINS = ['#e8b98f', '#f1d2b6', '#c99470', '#a8734f', '#7d5236', '#f4dcc8']
-const HAIRS = ['#5a3a24', '#2b1d14', '#7a4a26', '#b9853f', '#d8c08a', '#8a8079', '#1a1a1a', '#9c3f22']
-const SHIRTS = ['#4f7c8a', '#5b3f2e', '#6d6a3a', '#7a2f2f', '#2f4a3a', '#544a63', '#8a6a3f', '#3a4a6a']
+// M303 s2 (NPC style: warm earth tones, never grey): the ash-grey + the black hair, the slate shirts and trousers warmed
+const HAIRS = ['#5a3a24', '#2b1d14', '#7a4a26', '#b9853f', '#d8c08a', '#a08a6c', '#2e1f17', '#9c3f22']
+const SHIRTS = ['#5a6e48', '#5b3f2e', '#6d6a3a', '#7a2f2f', '#3a4a2a', '#6a4a5a', '#8a6a3f', '#7a5a3a']
 const APRONS: readonly (string | null)[] = ['#c9a06a', '#d8d0bc', '#8a5a3a', '#6a5a4a', null, null]
-const TROUSERS = ['#3f3a33', '#4a3b2a', '#2e3440', '#5a4a3a']
+const TROUSERS = ['#4a3b2c', '#4a3b2a', '#3e3428', '#5a4a3a']
 const BOOTS = ['#2a221b', '#3a2a1c', '#1f1a16']
 const hash = (s: string, salt = 0) => [...s].reduce((a, c) => (Math.imul(a, 31) + c.charCodeAt(0)) >>> 0, 2166136261 ^ salt)
 const pick = <T,>(xs: readonly T[], id: string, salt: number) => xs[hash(id, salt) % xs.length]
@@ -64,39 +67,24 @@ export function folkLook(id: string): FolkLook {
   }
 }
 
-// The reference's proportions (metres): leg 0.55, body 0.62, head 0.5, arm 0.6.
-const L = 0.55, B = 0.62, H = 0.5, A = 0.6, TOP = L + B, HY = TOP + H * 0.55
+// The old rig's crown + eye line (metres), kept by the M303 s2 figure (folk-figure.ts FOLK_FRAME) so tags + talk cameras hold.
+const H = 0.5, HY = 0.55 + 0.62 + H * 0.55
 /** Crown height, for a name tag / talk camera. */
 export const FOLK_HEIGHT = HY + H * 0.55
 export const FOLK_EYE_Y = HY + H * 0.02
 
 // ── shared GPU resources (module-level: one per page, every NPC reuses them) ────────────────────────────────────────
-type Shared = { torus: THREE.TorusGeometry; sphere: THREE.SphereGeometry; cyl: Map<string, THREE.CylinderGeometry>; box: THREE.BoxGeometry; cone: THREE.ConeGeometry; grad: THREE.DataTexture; mats: Map<string, THREE.Material>; ink: THREE.MeshBasicMaterial }
-let shared: Shared | null = null
-function res(): Shared {
-  if (shared) return shared
-  const grad = new THREE.DataTexture(new Uint8Array([90, 90, 90, 255, 170, 170, 170, 255, 255, 255, 255, 255]), 3, 1, THREE.RGBAFormat)
-  grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true
-  shared = { torus: new THREE.TorusGeometry(1, 0.1, 6, 20), sphere: new THREE.SphereGeometry(1, 18, 14), cyl: new Map(), box: new THREE.BoxGeometry(1, 1, 1), cone: new THREE.ConeGeometry(1, 1, 14), grad, mats: new Map(), ink: new THREE.MeshBasicMaterial({ color: '#1b140e', side: THREE.BackSide }) }
-  return shared
+let grad: THREE.DataTexture | null = null, ink: THREE.MeshBasicMaterial | null = null
+let mats: { toon: THREE.MeshToonMaterial; flat: THREE.MeshBasicMaterial } | null = null
+/** the toon ramp (3 steps, nearest), for a rig that brings its own material */
+export const folkRamp = () => {
+  if (!grad) { grad = new THREE.DataTexture(new Uint8Array([90, 90, 90, 255, 170, 170, 170, 255, 255, 255, 255, 255]), 3, 1, THREE.RGBAFormat); grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true }
+  return grad
 }
-const cylOf = (rt: number, rb: number) => { const r = res(), k = `${rt}:${rb}`; if (!r.cyl.has(k)) r.cyl.set(k, new THREE.CylinderGeometry(rt, rb, 1, 16)); return r.cyl.get(k)! }
-/** the toon ramp, for a rig that brings its own material */
-export const folkRamp = () => res().grad
-export const folkInk = () => res().ink
-const toon = (c: string) => { const r = res(); if (!r.mats.has(c)) r.mats.set(c, new THREE.MeshToonMaterial({ color: c, gradientMap: r.grad })); return r.mats.get(c)! }
-const flat = (c: string) => { const r = res(), k = `b${c}`; if (!r.mats.has(k)) r.mats.set(k, new THREE.MeshBasicMaterial({ color: c })); return r.mats.get(k)! }
-
-type V3 = [number, number, number]
-/** One part: the toon mesh and its ink hull (the reference's part()). */
-function Part({ geo, color, pos, scale, ink = true, rot }: { geo: THREE.BufferGeometry; color: string; pos: V3; scale: V3; ink?: boolean; rot?: V3 }) {
-  return (
-    <group position={pos} rotation={rot}>
-      <mesh geometry={geo} material={toon(color)} scale={scale} />
-      {ink && <mesh geometry={geo} material={res().ink} scale={[scale[0] * 1.07, scale[1] * 1.07, scale[2] * 1.07]} />}
-    </group>
-  )
-}
+/** the ink hull's material: the one NPC ink (M303 s2), back faces */
+export const folkInk = () => (ink ??= new THREE.MeshBasicMaterial({ color: NPC_INK, side: THREE.BackSide }))
+/** the figures' two vertex-coloured materials: toon on the ramp, and the unlit face / eyes pass (M303 s2: moved here from friend-model) */
+export const figureMats = () => (mats ??= { toon: new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: folkRamp() }), flat: new THREE.MeshBasicMaterial({ vertexColors: true }) })
 
 export interface FolkJoints { head: THREE.Object3D | null; body: THREE.Object3D | null; eyes: THREE.Object3D | null; armL: THREE.Object3D | null; armR: THREE.Object3D | null; legL: THREE.Object3D | null; legR: THREE.Object3D | null }
 /** One frame of an action at time t (the rig's joints; friend-model.tsx poses its merged figures with the same one). */
@@ -124,80 +112,43 @@ export function poseFolk(j: FolkJoints, action: FolkAction, t: number, seed: num
   if (j.eyes) j.eyes.scale.y = ((t + seed) % 4.1) < 0.12 ? 0.15 : 1
 }
 
+/** how far a folk's arms hang out from the shoulder (rad) */
+export const FOLK_SPLAY = 0.12
+
+/** ★ BETA M303 s2: a folk is the NPC builder's figure (folk-figure.ts; the game's Greg is GregModel, his own locked figure), drawn as
+ *  FIGURE_SKINNED_CALLS (3) skinned draws on the rig's joints (toon / ink / flat), posed by poseFolk exactly as before. Was a
+ *  toon + an ink mesh per part (~2 draws a part, ~40 a folk). */
 export function FolkModel({ look, action = 'idle', seed = 0, speed = 1, pose = 'stand' }: { look: FolkLook; action?: FolkAction; seed?: number; speed?: number; pose?: FolkPose }) {
-  const head = useRef<THREE.Group>(null), body = useRef<THREE.Group>(null), eyes = useRef<THREE.Group>(null)
-  const armL = useRef<THREE.Group>(null), armR = useRef<THREE.Group>(null)
-  const legL = useRef<THREE.Group>(null), legR = useRef<THREE.Group>(null)
-  const t0 = useRef(seed * 1.3)
-  const face = useNpcFace('folk', pose === 'sit')   // M229 s1: turns to the keeper in a talk
-  useFrame((_, dt) => { poseFolk({ head: head.current, body: body.current, eyes: eyes.current, armL: armL.current, armR: armR.current, legL: legL.current, legR: legR.current }, action, t0.current += Math.min(0.05, dt) * speed, seed); face.head(head.current, true) })
-  const r = res(), S = r.sphere
-  const sit = pose === 'sit'   // seated on something ~0.48 m high: thighs forward, shins down (the bench is the scene's)
+  const f = folkFigure(look), m = figureMats(), sit = pose === 'sit', gx = look.build?.girth ?? 1, gy = look.build?.height ?? 1
+  const j = useRef<Record<JointName | 'eyes', THREE.Object3D | null>>({ body: null, head: null, armL: null, armR: null, legL: null, legR: null, eyes: null })
+  const root = useRef<THREE.Group>(null)
+  const t = useRef(seed * 1.3)
+  const face = useNpcFace('folk', sit)   // M229 s1: turns to the keeper in a talk
+  useFrame((_, dt) => { poseFolk({ ...j.current, body: root.current, ...(sit ? { legL: null, legR: null } : {}) }, action, t.current += Math.min(0.05, dt) * speed, seed); face.head(j.current.head, true) })
+  const bone = useRef<Partial<Record<(typeof FIGURE_BONES)[number], THREE.Object3D | null>>>({})
+  useLayoutEffect(() => {
+    const r = root.current, bones = FIGURE_BONES.map(n => bone.current[n] ?? null)
+    if (!r || bones.some(b => !b)) return
+    const skel = jointSkeleton(bones as THREE.Object3D[]), geo = figureSkinned(f, sit ? f.sit : undefined), sphere = figureSphere(f.crown)
+    const meshes = [jointSkinned(geo.toon, m.toon, skel, sphere), jointSkinned(geo.ink, folkInk(), skel, sphere), jointSkinned(geo.flat, m.flat, skel, sphere)]
+    r.add(...meshes)
+    return () => { r.remove(...meshes); skel.dispose() }
+  }, [f, m, sit])
   return (
     <group ref={face.turn}>
-    <BlobAnchor r={0.3 * (look.build?.girth ?? 1)} kind="folk" />{/* M286 s1 */}
-    <group scale={[look.build?.girth ?? 1, look.build?.height ?? 1, look.build?.girth ?? 1]}>
-    <group ref={body}>
-      {/* legs + boots, or a robe to the ankles */}
-      {sit && !look.robe ? ([-1, 1] as const).map(s => (
-        <group key={s}>
-          <group position={[s * 0.1, 0.58, 0.2]} rotation={[Math.PI / 2, 0, 0]}><Part geo={cylOf(0.085, 0.08)} color={look.trouser} pos={[0, 0, 0]} scale={[1, 0.42, 1]} /></group>
-          <Part geo={cylOf(0.075, 0.07)} color={look.trouser} pos={[s * 0.1, 0.3, 0.4]} scale={[1, 0.5, 1]} />
-          <Part geo={S} color={look.boot} pos={[s * 0.1, 0.06, 0.44]} scale={[0.1, 0.07, 0.14]} />
-        </group>
-      )) : look.robe ? (
-        <Part geo={cylOf(0.19, 0.3)} color={look.shirt} pos={[0, (L + 0.06) / 2, 0]} scale={[1, L + 0.06, 1]} />
-      ) : ([-1, 1] as const).map(s => (   // each leg pivots at its hip (rotation 0 = the old standing pose exactly)
-        <group key={s} ref={s < 0 ? legL : legR} position={[s * 0.1, L + 0.06, 0]}>
-          <Part geo={cylOf(0.075, 0.085)} color={look.trouser} pos={[0, -L / 2, 0]} scale={[1, L, 1]} />
-          <Part geo={S} color={look.boot} pos={[0, -L, 0.04]} scale={[0.1, 0.07, 0.14]} />
-        </group>
-      ))}
-      {/* the body: shirt (+ apron) */}
-      <Part geo={cylOf(0.17, 0.2)} color={look.shirt} pos={[0, L + B / 2, 0]} scale={[1, B, 1]} />
-      {look.vest && <Part geo={cylOf(0.18, 0.212)} color={look.vest} pos={[0, L + B * 0.43, 0]} scale={[1, B * 0.86, 1]} />}
-      {look.apron && <Part geo={r.box} color={look.apron} pos={[0, L + B * 0.4, 0.2]} scale={[0.3, B * 0.72, 0.02]} ink={false} />}
-      {/* arms: pivots at the shoulders (slightly splayed, the reference's 0.12), hands at the ends */}
-      {([-1, 1] as const).map(s => (
-        <group key={s} ref={s < 0 ? armL : armR} position={[s * 0.23, TOP - 0.03, 0]}>
-          <group rotation={[0, 0, s * 0.12]}>
-            <Part geo={cylOf(0.055, 0.05)} color={look.shirt} pos={[0, -A / 2, 0]} scale={[1, A, 1]} />
-            <Part geo={S} color={look.skin} pos={[0, -A, 0]} scale={[0.06, 0.06, 0.06]} />
-          </group>
-        </group>
-      ))}
-      {/* the head: a pivot at the neck */}
-      <group ref={head} position={[0, TOP, 0]}>
-        <group position={[0, HY - TOP, 0]}>
-          <Part geo={S} color={look.skin} pos={[0, 0, 0]} scale={[H * 0.5, H * 0.55, H * 0.5]} />
-          <Part geo={S} color={look.hair} pos={[0, H * 0.14, -H * 0.08]} scale={[H * 0.53, H * 0.42, H * 0.52]} />   {/* a touch back + up of the reference's -0.06: its cap bled through the face at 3/4 view; -0.1 read bald */}
-          {([-1, 1] as const).map(s => <Part key={s} geo={EAR} color={look.skin} pos={[s * H * 0.49, H * 0.02, -H * 0.02]} scale={[H * 0.09, H * 0.2, H * 0.05]} rot={[-0.35, 0, s * -0.55]} />)}
-          {/* eyes: big whites, dark pupils (blink scales the group) */}
-          <group ref={eyes} position={[0, H * 0.02, 0]}>
-            {([-1, 1] as const).map(s => (
-              <group key={s} position={[s * H * 0.17, 0, H * 0.47]}>
-                <mesh geometry={S} material={flat('#ffffff')} position={[0, 0, -0.01]} scale={[H * 0.11, H * 0.14, H * 0.05]} />
-                <mesh geometry={S} material={flat('#1c1712')} position={[0, -H * 0.01, H * 0.03]} scale={[H * 0.065, H * 0.09, H * 0.03]} />
-              </group>
-            ))}
-          </group>
-          <mesh geometry={S} material={toon('#d9a47c')} position={[0, -H * 0.08, H * 0.5]} scale={H * 0.05} />
-          {look.specs && <>
-            {([-1, 1] as const).map(s => <mesh key={s} geometry={r.torus} material={flat('#2b2118')} position={[s * H * 0.17, H * 0.02, H * 0.5]} scale={H * 0.14} />)}
-            <mesh geometry={r.box} material={flat('#2b2118')} position={[0, H * 0.04, H * 0.5]} scale={[H * 0.1, 0.012, 0.012]} />
-          </>}
-          {look.crinkle && ([-1, 1] as const).map(s => [0.35, -0.35].map(a => <mesh key={`${s}${a}`} geometry={r.box} material={flat('#7a5a44')} position={[s * H * 0.33, H * 0.02, H * 0.4]} rotation={[0, s * 0.6, s * a]} scale={[H * 0.1, 0.008, 0.008]} />))}
-          {look.pencil && <group position={[H * 0.5, H * 0.2, -H * 0.04]} rotation={[0.5, 0, -0.35]}><Part geo={cylOf(1, 1)} color="#d9a031" pos={[0, 0, 0]} scale={[0.014, 0.15, 0.014]} ink={false} /><Part geo={r.cone} color="#2b2118" pos={[0, 0.09, 0]} scale={[0.014, 0.03, 0.014]} ink={false} /></group>}
-          {look.beard && <Part geo={S} color={look.hair} pos={[0, -H * 0.32, H * 0.2]} scale={[H * 0.34, H * 0.28, H * 0.3]} />}
-          {look.hat === 'wide' && (
-            <group position={[0, H * 0.4, 0]}>
-              <Part geo={cylOf(1, 1)} color={look.hatColor ?? look.shirt} pos={[0, 0, 0]} scale={[H * 0.95, 0.04, H * 0.95]} />
-              <Part geo={r.cone} color={look.hatColor ?? look.shirt} pos={[0, H * 0.5, 0]} scale={[H * 0.42, H * 1.0, H * 0.42]} />
+    <BlobAnchor r={0.3 * gx} kind="folk" />{/* M286 s1 */}
+    <group scale={[gx, gy, gx]}>
+    <group ref={root} userData={{ folk: pose }}>
+      {(Object.keys(f.joints) as JointName[]).map(n => {
+        const leg = n === 'legL' || n === 'legR', J = sit && leg ? f.sit[n] : f.joints[n], s = n === 'armL' ? -1 : n === 'armR' ? 1 : 0
+        return (
+          <group key={sit && leg ? `${n}:sit` : n} ref={o => { j.current[n] = o }} position={J.at}>
+            <group rotation={[0, 0, s * FOLK_SPLAY]} ref={o => { bone.current[n] = o }}>
+              {n === 'head' && <group ref={o => { j.current.eyes = o; bone.current.eyes = o }} position={f.eyesAt} />}
             </group>
-          )}
-          {look.hat === 'cap' && <Part geo={S} color={look.hatColor ?? look.shirt} pos={[0, H * 0.24, -H * 0.02]} scale={[H * 0.55, H * 0.3, H * 0.55]} />}
-        </group>
-      </group>
+          </group>
+        )
+      })}
     </group>
     </group>
     </group>

@@ -75,7 +75,7 @@ const src = (p: string) => readFileSync(p, 'utf8')
 const model = src('src/app/shimmer/open/shared/moglin-model.tsx'), fig = src('src/app/shimmer/open/shared/moglin-figure.ts')
 ok(/position\.y = p\.bob \+ legLift\(D\)/.test(model) && /o\.head\.scale\.setScalar\(D\.head\)/.test(model) && /earTurn\(D, -1/.test(model) && /scale\.set\(D\.armW, D\.armLen, D\.armW\)/.test(model) && /scale\.set\(D\.legW, D\.legLen, D\.legW\)/.test(model), 'MoglinModel applies every joint dial')
 ok(/MOGLIN_HEIGHT = moglinHeight\(moglinDials\(\)\)/.test(model), 'MOGLIN_HEIGHT is the saved dials\' height')
-ok(/dz = moglinDials\(\)/.test(fig) && /0\.06 \* dz\.muzzle/.test(fig) && /0\.0075 \* dz\.ink/.test(fig) && /L\.wide \* dz\.girth/.test(fig), 'the figure bakes the shape dials')
+ok(/dz = moglinDials\(\)/.test(fig) && /0\.06 \* dz\.muzzle/.test(fig) && /inkT = \(\) => npcInkT\(dz\)/.test(fig) && /npcInkT = \(d: MoglinDials = current\) => 0\.0075 \* d\.ink/.test(src('src/app/shimmer/open/shared/moglin-dials.ts')) && /L\.wide \* dz\.girth/.test(fig), 'the figure bakes the shape dials')
 const route = 'src/app/shimmer/save-moglin-dials/route.ts'
 ok(existsSync(route) && /isOwner\(req\)\) return err\('Owner only', 403\)/.test(src(route)) && /sameOriginPost\(req\)/.test(src(route)) && (src(route).match(/isOwner\(req\)\)/g) ?? []).length === 2, 'the save route: owner-gated GET + POST, same-origin POST')
 ok(/^data\s+src\/app\/shimmer\/save-moglin-dials\/route\.ts\s+src\/app\/shimmer\/open\/shared\/moglin-dials\.json\s*$/m.test(src('tools/dev-written.txt')), 'the JSON is listed in tools/dev-written.txt')

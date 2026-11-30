@@ -1,0 +1,93 @@
+// THE FOLK, ON THE NPC BUILDER (BETA M303 s2, Alex 11-29: "settle on one style that all npcs follow"). Every unnamed Alkin
+// folk (door clerks, smiths, multiplayer rigs) is ONE body, Greg's builder (friend-figure.ts Mould: a merged vertex-coloured
+// toon mesh + an ink hull a joint, drawn as FIGURE_SKINNED_CALLS skinned draws), where FolkModel used to pay two draws a part.
+// Variety is coat colour + garb (vest / apron / hat / beard), never a new body. The NPC STYLE RULES (row M303): the one ink
+// line (moglin-dials.ts npcInkT, the bench's Outline dial), flat toon on vertex colours, face + eyes on the unlit pass laid on
+// the head, layered eyes that blink (poseFolk squashes the eyes group), blush, a few hair locks for a soft edge, warm cloth.
+// Faces +Z, feet at y 0, the wearer's left is +x. Proportions keep the old rig's crown + eye line (FOLK_HEIGHT / FOLK_EYE_Y).
+import * as THREE from 'three'
+import { Mould, tube, radAt, band, ROUND, LOCK, CAP, boot, ears, face, hand, done, type FriendFigure, type FriendJoint, type Prof } from './friend-figure'
+import { npcInkT } from './moglin-dials'
+import type { FolkLook } from './folk-model'
+
+export interface FolkFigure extends FriendFigure { sit: { legL: FriendJoint; legR: FriendJoint } }
+/** the folk frame (m): head centre, hip, shoulder, depth squash of the torso, leg + arm offsets */
+export const FOLK_FRAME = { HY: 1.47, HIP: 0.66, SH: 1.215, ZS: 0.82, LEG_X: 0.1, ARM_X: 0.235, RX: 0.2, RY: 0.22 } as const
+/** how far ahead of the hip a seated knee is */
+export const FOLK_KNEE = 0.42
+/** the one folk torso: a soft barrel, shoulders drawn in to the neck */
+export const FOLK_TORSO: Prof = [[0.17, 0.6], [0.19, 0.7], [0.2, 0.86], [0.198, 1.02], [0.188, 1.14], [0.15, 1.235], [0.09, 1.285], [0.05, 1.3]]
+/** a plain box for the millimetre marks (stitches): 12 triangles where the soft box is 192 */
+const NUB = new THREE.BoxGeometry(2, 2, 2)
+const BLUSH = '#e0907a', TOGGLE = '#5a3a24', STITCH = '#3a2a1c'
+
+function build(L: FolkLook): FolkFigure {
+  const { HY, HIP, SH, ZS, LEG_X, ARM_X, RX, RY } = FOLK_FRAME, T = FOLK_TORSO, ink = npcInkT()
+  const body = new Mould(ink), head = new Mould(ink)
+  const front = (y: number, out = 0.004) => radAt(T, y) * ZS + out
+  body.add(tube(T, 16), L.shirt, [0, 0, 0], [1, 1, ZS])
+  body.ball(L.trouser, [0, HIP - 0.04, 0], [0.18, 0.08, 0.16])   // the seat, under the hem
+  body.add(tube([[0.07, 1.26], [0.066, 1.36]]), L.skin)   // the neck
+  body.add(new THREE.TorusGeometry(1, 0.3, 6, 16), L.shirt, [0, 1.29, -0.01], [0.08, 0.085, 0.065], [Math.PI / 2 - 0.2, 0, 0])   // the collar
+  // the belt (leather, a wood toggle), every folk: the waist line the old rig lacked
+  body.add(band(T, ZS, () => 0.68, 0.035, 0.01, 18), '#4a3324')
+  body.ball(TOGGLE, [0, 0.68, front(0.68, 0.014)], [0.022, 0.018, 0.01])
+  if (L.vest) {   // a waistcoat over the shirt: a shell over the chest, its front edge, wood toggles
+    const V: Prof = T.filter(([, y]) => y >= 0.7 && y <= 1.2).map(([r, y]) => [r + 0.008, y] as const)
+    body.add(tube(V, 16), L.vest, [0, 0, 0], [1, 1, ZS])
+    for (const y of [1.08, 0.94, 0.8]) body.ball(TOGGLE, [0.02, y, front(y, 0.012)], [0.013, 0.013, 0.008], undefined, false)
+  }
+  if (L.apron) {   // a cloth apron: a soft panel from the chest to the knee, a stitch row across the hem, a pocket
+    body.add(ROUND, L.apron, [0, 0.82, front(0.82, 0.012)], [0.16, 0.3, 0.012])
+    for (let k = -3; k <= 3; k++) body.add(NUB, STITCH, [k * 0.04, 0.56, front(0.82, 0.026)], [0.012, 0.0025, 0.002], undefined, false)
+    body.add(ROUND, L.apron, [0.06, 0.74, front(0.82, 0.026)], [0.06, 0.05, 0.006])
+  }
+  if (L.robe) body.add(tube([[0.25, 0.1], [0.23, 0.36], [0.2, HIP + 0.04]], 20), L.shirt)   // a robe's skirt, the legs swing under it
+  const leg = (sit: boolean) => () => { const m = new Mould(ink)
+    m.add(tube([[0.07, -0.5], [0.08, -0.42], [0.088, -0.2], [0.09, 0], ...(sit ? [] : [[0.08, 0.04] as const])]), L.trouser)
+    boot(m, L.boot, -HIP, 0.17, 0.068, [0.078, 0.072, 0.14])
+    if (sit) {   // the knee, and the thigh back to the hip
+      m.ball(L.trouser, [0, 0.04, 0], [0.09, 0.09, 0.09])
+      m.add(tube([[0.09, 0], [0.092, 0.2], [0.088, FOLK_KNEE]]), L.trouser, [0, 0.04, -FOLK_KNEE], [1, 1, 1], [Math.PI / 2, 0, 0])
+    }
+    return m }
+  const arm = (s: number) => { const m = new Mould(ink)   // a sleeve to the wrist, a cuff, a hand
+    m.add(tube([[0.05, -0.5], [0.058, -0.38], [0.064, -0.16], [0.066, 0], [0.05, 0.04], [0.02, 0.055]]), L.shirt)
+    m.add(tube([[0.054, -0.53], [0.06, -0.52], [0.06, -0.49], [0.054, -0.48]]), L.vest ?? L.shirt)
+    hand(m, L.skin, -0.575, 0.05, s); return m }
+  const F = face(head, { rx: RX, ry: RY, skin: L.skin, hair: L.hair, eye: '#3a2a20', eyeW: 0.032, eyeH: 0.036, brow: 0.012, lash: false, mouth: 'smile', nose: 1.2 }, 0.1)
+  const rz = RX * 0.98
+  for (const s of [-1, 1]) F.on.ball(BLUSH, [s * 0.1, -0.07, rz * 0.86], [0.03, 0.016, 0.006], undefined, false)   // blush
+  ears(head, L.skin, RX, -0.01, 1.2)
+  // hair: a cap swept back from the brow, full at the sides and nape, a few locks for a soft edge
+  head.add(CAP(Math.PI * 0.5), L.hair, [0, 0.03, -0.03], [RX * 1.08, RY * 1.04, RX * 1.1], [-0.5, 0, 0])
+  head.ball(L.hair, [0, 0, -0.07], [RX * 1.0, RY * 0.95, RX * 0.8])
+  const lock = (a: number, t: number, len: number, w: number, up: number, back: number) => {
+    const n = new THREE.Vector3(Math.sin(t) * Math.sin(a), Math.cos(t), Math.sin(t) * Math.cos(a)), dir = n.clone().multiplyScalar(0.45).add(new THREE.Vector3(0, up, -back)).normalize()
+    const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir))
+    head.add(LOCK, L.hair, [n.x * RX * 0.95, 0.03 + n.y * RY * 0.95, n.z * RX * 0.95 - 0.03], [w, len, w], [e.x, e.y, e.z])
+  }
+  for (let k = 0; k < 4; k++) lock(-0.45 + k * 0.3, 0.5, 0.08 + (k % 2) * 0.012, 0.09, 0.35, 0.8)   // off the brow
+  for (const s of [-1, 1]) for (let k = 0; k < 2; k++) lock(s * (1.7 + k * 0.35), 1.2 + k * 0.12, 0.07, 0.08, -0.15, 0.55)   // over the ears
+  for (let k = 0; k < 5; k++) lock(Math.PI - 0.7 + k * 0.35, 1.62, 0.08, 0.09, -1.2, 0.3)   // the nape
+  if (L.beard) {   // short and full under the jaw
+    head.ball(L.hair, [0, -RY * 0.62, 0.05], [RX * 0.85, RY * 0.45, RX * 0.7])
+    for (let k = 0; k < 7; k++) { const a = -1.1 + k * 0.366; head.add(LOCK, L.hair, [Math.sin(a) * RX * 0.72, -RY * 0.72, 0.03 + Math.cos(a) * RX * 0.6], [0.07, 0.07, 0.06], [Math.PI - 0.1, 0, Math.sin(a) * 0.35]) }
+  }
+  const hat = L.hatColor ?? L.shirt
+  if (L.hat === 'cap') { head.add(CAP(Math.PI * 0.42), hat, [0, 0.04, -0.01], [RX * 1.14, RY * 1.08, RX * 1.14], [-0.15, 0, 0]); head.add(ROUND, hat, [0, 0.06, RX * 1.02], [0.1, 0.008, 0.06], [0.25, 0, 0]) }
+  if (L.hat === 'wide') {   // a wide brim and a pointed crown
+    head.add(tube([[RX * 2.1, 0.13], [RX * 2.1, 0.145]], 24), hat)
+    head.add(new THREE.ConeGeometry(1, 1, 14), hat, [0, 0.27, -0.01], [RX * 0.95, 0.26, RX * 0.95])
+  }
+  const f = done(body, head, arm, leg(false), F, HY, HIP, SH, ARM_X, LEG_X, RY)
+  const sl = leg(true)
+  return { ...f, sit: { legL: sl().joint([-LEG_X, HIP, FOLK_KNEE]), legR: sl().joint([LEG_X, HIP, FOLK_KNEE]) } }
+}
+const made = new Map<string, FolkFigure>()
+/** The figure for a look, built once a page per look (the same look = the same geometry, shared by every folk wearing it). */
+export function folkFigure(look: FolkLook): FolkFigure {
+  const k = `${JSON.stringify(look)}|${npcInkT()}`
+  let f = made.get(k); if (!f) { f = build(look); made.set(k, f) }
+  return f
+}

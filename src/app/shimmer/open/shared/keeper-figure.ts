@@ -48,7 +48,7 @@ const headGeo = (p: HeadShape) => headShapeGeo(p.jaw, p.chin, SPH)
 const ARCS = new Map<string, THREE.TorusGeometry>()
 const arcGeo = (thick: number, span: number) => { const k = `${thick}|${span.toFixed(4)}`; let g = ARCS.get(k); if (!g) { g = new THREE.TorusGeometry(1, thick, 6, 18, span); ARCS.set(k, g) } return g }
 
-const INK = new THREE.MeshBasicMaterial({ color: 0x1b140e, side: THREE.BackSide })
+const INK = new THREE.MeshBasicMaterial({ color: 0x1c1712, side: THREE.BackSide })
 const TOON = new Map<string, THREE.MeshToonMaterial>(), FLAT = new Map<string, THREE.MeshBasicMaterial>()
 const toon = (c: string) => { let m = TOON.get(c); if (!m) { m = new THREE.MeshToonMaterial({ color: c, gradientMap: grad }); TOON.set(c, m) } return m }
 const flatM = (c: string) => { let m = FLAT.get(c); if (!m) { m = new THREE.MeshBasicMaterial({ color: c }); FLAT.set(c, m) } return m }

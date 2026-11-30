@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import { Mould, buf, turn, tube, band, radAt, type Prof, type V3, type FriendJoint } from './friend-figure'
 import type { MoglinAction } from './moglin-model'
-import { moglinDials, moglinDialGen, type MoglinDials } from './moglin-dials'   // BETA M303 s1: the bench's shape dials
+import { moglinDials, moglinDialGen, npcInkT, type MoglinDials } from './moglin-dials'   // BETA M303 s1: the bench's shape dials
 
 export type MoglinLook = 'hazel' | 'sax' | 'yarrow' | 'fennel' | 'mallow'
 export const MOGLIN_LOOKS: readonly MoglinLook[] = ['hazel', 'sax', 'yarrow', 'fennel', 'mallow']
@@ -41,7 +41,7 @@ export const LOOK_COLOR = {
 const INK = '#1c1712', NOSE = '#dd7a68', EAR_IN = '#de8474', EAR_DARK = '#4a2a1e', BLUSH = '#ec8a5e'
 /** the ink line (M303 s1: times the Outline dial). `dz` = the dials of the figure being built (build() sets it) */
 let dz: MoglinDials = moglinDials()
-const inkT = () => 0.0075 * dz.ink
+const inkT = () => npcInkT(dz)   // M303 s2: the one NPC line (moglin-dials.ts)
 /** fur comes in many locks, so a cheap one */
 const LOCK = turn([[0, 0], [0.5, 0.12], [0.4, 0.5], [0, 1]], 0, Math.PI * 2, 4)
 // ★ BETA M299 s4 (Alex 11-29: decimate the Moglins ~50%, one Moglin look everywhere): the Moglin's own lighter stock shapes, so

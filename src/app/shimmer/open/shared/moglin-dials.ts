@@ -64,6 +64,10 @@ let current: MoglinDials = cleanMoglinDials(saved)
 let gen = 0
 /** the dials every Moglin draws with now */
 export const moglinDials = (): MoglinDials => current
+/** ★ BETA M303 s2: ONE ink for every NPC (folk, Greg, Moglins): this colour, and the bench's Outline dial times 7.5 mm, the
+ *  same line on every figure (moglin-figure.ts, folk-figure.ts, greg-figure.ts read it; friends are keepers, see keeper-figure.ts) */
+export const NPC_INK = '#1c1712'
+export const npcInkT = (d: MoglinDials = current) => 0.0075 * d.ink
 /** bumps whenever the shape dials change (moglin-figure.ts drops its built figures) */
 export const moglinDialGen = () => gen
 /** the bench's live tweak (the game never calls this: it draws the saved file). Returns whether the geometry must rebuild. */

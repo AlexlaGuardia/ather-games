@@ -4,6 +4,7 @@
 // vertex-coloured toon mesh + one ink hull a joint, GREG_CALLS draw calls where FolkModel paid two a part).
 // Faces +Z, feet at y 0, the wearer's left is +x. He SITS too: `sit` holds the two bent legs (thigh along the bench, shin down).
 import * as THREE from 'three'
+import { npcInkT } from './moglin-dials'   // BETA M303 s2: the one NPC ink line
 import { Mould, buf, tube, turn, radAt, ROUND, LOCK, CAP, DARK, boot, ears, face, hand, done, type FriendFigure, type FriendJoint, type Prof, type V3 } from './friend-figure'
 
 export const GREG_COLOR = {
@@ -31,7 +32,7 @@ export function vee(prof: Prof, y0: number, y1: number, half: number, out: numbe
   const g = buf(p, idx); g.computeVertexNormals(); return g
 }
 function build(): GregFigure {
-  const C = GREG_COLOR, body = new Mould(), head = new Mould(), T = GREG_TORSO
+  const C = GREG_COLOR, body = new Mould(npcInkT()), head = new Mould(npcInkT()), T = GREG_TORSO
   const front = (y: number, out = 0.004) => radAt(T, y) * ZS + out
   body.add(tube(T, 26), C.vest, [0, 0, 0], [1, 1, ZS])
   body.ball(C.trouser, [0, 0.43, 0], [0.25, 0.1, 0.22])   // the seat of the trousers, under the hem
@@ -46,7 +47,7 @@ function build(): GregFigure {
   line(0, 0.46, 0.9); line(Math.PI, 0.46, 1.1)
   for (const y of [0.9, 0.75, 0.6]) body.ball(C.button, [0.028, y, front(y)], [0.014, 0.014, 0.008], undefined, false)
   body.add(new THREE.ConeGeometry(1, 1, 3), C.trouser, [0, 0.475, front(0.475, 0.002)], [0.05, 0.08, 0.012], [0.12, Math.PI, 0], false)
-  const leg = (sit: boolean) => () => { const m = new Mould()
+  const leg = (sit: boolean) => () => { const m = new Mould(npcInkT())
     m.add(tube([[0.088, -0.335], [0.132, -0.3], [0.14, -0.18], [sit ? 0.118 : 0.132, sit ? 0.06 : 0], ...(sit ? [] : [[0.11, 0.05] as const])]), C.trouser)
     m.add(tube([[0.09, -0.365], [0.098, -0.35], [0.094, -0.325]]), C.cuff)
     boot(m, C.boot, -HIP, 0.17, 0.076, [0.086, 0.08, 0.15])
@@ -55,7 +56,7 @@ function build(): GregFigure {
       m.add(tube([[0.118, 0], [0.122, 0.2], [0.116, GREG_KNEE]]), C.trouser, [0, 0.06, -GREG_KNEE], [1, 1, 1], [Math.PI / 2, 0, 0])
     }
     return m }
-  const arm = (s: number) => { const m = new Mould()   // sleeves rolled to the elbow
+  const arm = (s: number) => { const m = new Mould(npcInkT())   // sleeves rolled to the elbow
     m.add(tube([[0.074, -0.3], [0.086, -0.22], [0.088, -0.08], [0.08, 0], [0.058, 0.04], [0.026, 0.06]]), C.shirt)
     m.add(tube([[0.074, -0.345], [0.09, -0.33], [0.092, -0.285], [0.08, -0.27]]), C.shirt)
     m.add(tube([[0.05, -0.5], [0.062, -0.4], [0.064, -0.3]]), C.skin); hand(m, C.skin, -0.545, 0.056, s); return m }

@@ -5,17 +5,16 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useNpcFace } from './use-npc-face'   // M229 s1
-import * as THREE from 'three'
 import { BlobAnchor } from './blob-shadows-view'   // BETA M286 s1
-import { folkRamp, type FolkAction } from './folk-model'
+import type { FolkAction } from './folk-model'
 import type { FriendId } from './friend-figure'
 import { buildKeeper, poseKeeper } from './keeper-figure'
 import { FRIEND_LOOKS, friendProportions, friendRecord } from './friend-looks'
 import { mergeKeeper, disposeMergedKeeper, KEEPER_MOVERS } from './keeper-merge'
 import { skinMergedKeeper } from './figure-skin'   // BETA M299 s2
 
-let mats: { toon: THREE.MeshToonMaterial; flat: THREE.MeshBasicMaterial } | null = null
-export const figureMats = () => (mats ??= { toon: new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: folkRamp() }), flat: new THREE.MeshBasicMaterial({ vertexColors: true }) })
+/** M303 s2: lives in folk-model.tsx now (one set for every NPC figure); re-exported for the old importers */
+export { figureMats } from './folk-model'
 
 export function FriendModel({ who, action = 'idle', seed = 0, speed = 1 }: { who: FriendId; action?: FolkAction; seed?: number; speed?: number }) {
   // M154 follow-up: merged after sizing (keeper-merge.ts): ~14 draws a friend instead of 75-150; M299 s2: then skinned onto the
