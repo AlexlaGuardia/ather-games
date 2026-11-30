@@ -12,6 +12,7 @@ import sharp from 'sharp'
 import { mkdirSync, readFileSync } from 'fs'
 import { GLADE_GREEN } from '../src/app/shimmer/open/ather/moonwell'
 import { clusterFrame } from '../src/app/shimmer/open/ather/cluster'
+import { wildsAt } from './lib/wilds-tp.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), roads = flag('--roads', 'legacy'), out = flag('--out', `/tmp/ather-paths-${roads}`)
 mkdirSync(out, { recursive: true })
@@ -32,6 +33,8 @@ async function shoot(p: any, name: string, tx: number, tz: number, fx: number, f
   // ★ wait for the ground near the keeper to be BUILT (window.__groundPending, wilds-scene.tsx), not a fixed time: one piece a
   // SwiftShader frame, so 20 s was sometimes enough and sometimes left the Glade bare (11-21). The plot/cluster has no Wilds
   // ground, so the probe is absent there and the wait is the settle alone.
+  // in the Wilds, land on the spot through the game's travel first (shared helper: a bare far tp onto an unstreamed tile fell home)
+  if ((await p.evaluate(() => (window as any).__ather?.zone?.())) === 'wilds') await wildsAt(p, x, z, { yaw, tol: 10, settle: 2000 })
   await place(); await sleep(Number(flag('--settle', '4000')))
   await p.waitForFunction(() => { const g = (window as any).__groundPending; return !g || g() === 0 }, { timeout: 180000, polling: 500 }).catch(() => errs.push(`${name}: ground still building after 180 s`))
   await sleep(1500)

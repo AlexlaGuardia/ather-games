@@ -5,6 +5,7 @@
 import puppeteer from 'puppeteer-core'
 import { mkdirSync, readFileSync } from 'fs'
 import * as THREE from 'three'
+import { wildsAt } from './lib/wilds-tp.mts'
 import { dismissStartCard } from './lib/start-card.mts'
 import { BURR_CAMP, campStalls } from '../src/app/shimmer/open/ather/gleaner.ts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
@@ -30,8 +31,8 @@ try {
   ok(await until(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds'), 240000), 'in the Wilds')
   await sleep(6000); await dismissStartCard(p, 30000).catch(() => false)
   const shoot = async (name: string, x: number, z: number, yaw: number, pitch: number) => {
-    await p.evaluate((X, Z, Y, P) => { const g = (window as any).__ather; g.pin?.(false); g.tp(X, Z, Y); g.look(Y, P) }, x, z, yaw, pitch)
-    await sleep(4000); await p.evaluate((X, Z, Y, P) => { const g = (window as any).__ather; g.tp(X, Z, Y); g.look(Y, P) }, x, z, yaw, pitch)   // again, on the streamed ground
+    await wildsAt(p, x, z, { yaw, tol: 6 })   // the game's travel streams the tile (a bare far tp fell home to the Glade)
+    await p.evaluate((Y, P) => (window as any).__ather.look(Y, P), yaw, pitch)
     await sleep(2500); await p.evaluate(() => (window as any).__ather.pin?.(true)); await sleep(3500)
     const calls = await p.evaluate(() => (window as any).__ather?.calls?.() ?? -1)
     await p.mouse.move(5, 5); await p.screenshot({ path: `${out}/${tag}-${name}-${VW}.png` })

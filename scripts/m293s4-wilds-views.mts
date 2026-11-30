@@ -5,6 +5,7 @@
 //   OWNER_KEY=... npx tsx scripts/m293s4-wilds-views.mts [--url https://ather.games] [--gl d3d12] [--vw 390|1280] [--secs 5] [--only name,name]
 import puppeteer from 'puppeteer-core'
 import { mkdirSync, writeFileSync } from 'fs'
+import { wildsAt } from './lib/wilds-tp.mts'
 import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), gl = flag('--gl', 'swiftshader'), secs = Number(flag('--secs', '5'))
@@ -58,10 +59,7 @@ try {
         return b })
       v.x = best.x; v.z = best.z; v.note += ` -> (${best.x},${best.z}) y ${best.y.toFixed(1)}`
     }
-    if ((v as any).via) { await p.evaluate((X, Z) => { const g = (window as any).__ather; g.pin?.(false); g.tp(X, Z, 0) }, (v as any).via[0], (v as any).via[1]); await sleep(12000) }
-    await p.evaluate((X, Z) => { const g = (window as any).__ather; g.pin?.(false); g.tp(X, Z, 0) }, v.x, v.z)
-    await sleep(14000)   // stream the tiles round the new spot
-    await p.evaluate((X, Z) => { const g = (window as any).__ather; g.tp(X, Z, 0); g.pin?.(true) }, v.x, v.z)
+    await wildsAt(p, v.x, v.z, { yaw: 0, pin: true, tol: 6 })   // the game's travel streams the tile (replaces the old via hop + bare far tp)
     const ways: any[] = []
     for (const yaw of ((v as any).face !== undefined ? [(v as any).face] : YAWS)) {
       await p.keyboard.press('ShiftLeft'); await sleep(150)

@@ -5,6 +5,7 @@
 // full here: nothing is pruned, read only). Spots from the tile parse (first-wilds local, densest willow 67 m discs).
 //   OWNER_KEY=... npx tsx scripts/m272-starwillow-check.mts [--url https://ather.games] [--gl d3d12] [--shot out.jpg]
 import puppeteer from 'puppeteer-core'
+import { wildsAt } from './lib/wilds-tp.mts'
 import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), gl = flag('--gl', 'd3d12'), KEY = process.env.OWNER_KEY ?? ''
@@ -29,9 +30,7 @@ try {
   ok(await until(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds'), 240000), 'in the Wilds')
   await sleep(6000); await dismissStartCard(p, 30000).catch(() => false)
   for (const [x, z] of [[-360, -170], [0, -340]]) {
-    await p.evaluate((X, Z) => { const g = (window as any).__ather; g.pin?.(false); g.tp(X, Z, 0) }, x, z)
-    await sleep(15000)
-    await p.evaluate((X, Z) => { const g = (window as any).__ather; g.tp(X, Z, 0); g.pin?.(true) }, x, z)
+    await wildsAt(p, x, z, { yaw: 0, pin: true })   // the game's travel streams the tile first (a bare far tp fell home to the Glade)
     await sleep(4000)
     const d = await p.evaluate(() => { const all = (window as any).__nodeTrees?.drawn?.() ?? []; const sw = all.filter((t: any) => t.kind === 'starwillow')
       return { sw: sw.length, swFull: sw.filter((t: any) => t.dep === 0).length, deps: sw.every((t: any) => t.dep >= 0 && t.dep <= 1) } })

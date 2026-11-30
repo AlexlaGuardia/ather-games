@@ -5,12 +5,14 @@
 // --save (M166b): whose talk it is. 'newborn' = nothing heard: E / tap opens Greg's FIRST bubble (greg.b1.welcome.1, word for
 // word). --no-press (the check's own red): everything but the press, so 'the talk opens' has to fail.
 import puppeteer from 'puppeteer-core'
+import { mkdirSync } from 'node:fs'
 import { freshTut, legacyTut, parseTut, type Tut } from '../src/app/shimmer/open/ather/glade-tutorial'
 import { line } from '../src/app/shimmer/open/ather/glade-tutorial-lines'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const out = process.argv[2], url = flag('--url', 'https://ather.games'), phone = false /* M305 desktop only: the --phone leg is retired */, save = flag('--save', 'sent'), tag = (phone ? 'phone' : 'desktop') + (save === 'sent' ? '' : `-${save}`)
+const out = process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : flag('--out', '/tmp/m166-greg-blue'), url = flag('--url', 'https://ather.games'), phone = false /* M305 desktop only: the --phone leg is retired */, save = flag('--save', 'sent'), tag = (phone ? 'phone' : 'desktop') + (save === 'sent' ? '' : `-${save}`)
 const SAVES: Record<string, Tut> = { newborn: freshTut(), finished: legacyTut(), sent: parseTut({ v: 1, live: true, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: [], gifts: ['grimoire'], b2: 'none', baitDay: null })! }
 if (!SAVES[save]) { console.error(`no save '${save}'`); process.exit(2) }
+mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
@@ -43,7 +45,9 @@ try {
   const at = (a: number, d: number) => p.evaluate((x, z, y) => (window as any).__ather.gladeAt(x, z, y), cx + Math.sin(yaw + a) * d, cz + Math.cos(yaw + a) * d, yaw + a)
   for (const [name, a] of [['front', 0], ['side', Math.PI / 2], ['back', Math.PI]] as const) {
     await at(a, 4.2); await sleep(5000); await hide()
-    console.log(`${name}: ${await p.evaluate(() => (window as any).__ather.calls())} draw calls at 4.2 m`)
+    // draw calls: __ather.calls lives on the Wilds' combat layer (absent in the Glade); the M283 owner perf gauge ([data-perf-gauge] data-calls)
+    // is the per-zone reading now. Logged when either is up; never an assert (M305 leftovers 11-30: the bare call crashed the check)
+    console.log(`${name}: ${await p.evaluate(() => { const g = document.querySelector('[data-perf-gauge]') as HTMLElement | null; return g?.dataset.calls ?? (window as any).__ather.calls?.() ?? 'n/a (no gauge; run scripts/m283-perf-gauge-check.mts as owner for calls)' })} draw calls at 4.2 m`)
     await p.screenshot({ path: `${out}/glade-greg-blue-${name}-${tag}.png` as `${string}.png` })
   }
   ok(glbs.length > 0 && glbs.every(s => s === 200 || s === 304), `Blue's Dewbear glb was served (${glbs.join(', ') || 'never asked for'})`)

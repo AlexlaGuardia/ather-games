@@ -8,6 +8,7 @@
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'fs'
 import { dismissStartCard } from './lib/start-card.mts'
+import { wildsAt } from './lib/wilds-tp.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), gl = flag('--gl', 'swiftshader'), secs = Number(flag('--secs', '10'))
 const VW = Number(flag('--vw', '1280')), extra = flag('--q', ''), out = flag('--out', '/tmp/m285-grass'); mkdirSync(out, { recursive: true })
@@ -53,8 +54,8 @@ try {
   ok(away.blades <= 0, `no blades stand 50 m from the patch (${away.blades})`)
   // to the patch centre (twice: once the ground has streamed)
   const go = async (x: number, z: number, yaw: number, pitch: number) => {
-    await p.evaluate((X, Z, Y, P) => { const g = (window as any).__ather; g.pin?.(false); g.tp(X, Z, Y); g.look(Y, P) }, x, z, yaw, pitch)
-    await sleep(3000); await p.evaluate((X, Z, Y, P) => { const g = (window as any).__ather; g.tp(X, Z, Y); g.look(Y, P) }, x, z, yaw, pitch)
+    await wildsAt(p, x, z, { yaw, tol: 6, settle: 3000 })   // the game's travel streams the tile first (shared helper; a bare far tp fell home)
+    await p.evaluate((Y, P) => (window as any).__ather.look(Y, P), yaw, pitch)
     await sleep(2500)
   }
   await go(PATCH.x, PATCH.z, Math.PI, -0.22)

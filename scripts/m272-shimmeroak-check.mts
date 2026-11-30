@@ -4,6 +4,7 @@
 // __nodeTrees.drawn() lists the modelled trees drawn as a model. Without the near/far split a thicket draws ~2000 shimmeroaks as models.
 //   OWNER_KEY=... npx tsx scripts/m272-shimmeroak-check.mts [--url https://ather.games] [--gl d3d12]
 import puppeteer from 'puppeteer-core'
+import { wildsAt } from './lib/wilds-tp.mts'
 import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), gl = flag('--gl', 'd3d12'), KEY = process.env.OWNER_KEY ?? ''
@@ -28,9 +29,7 @@ try {
   ok(await until(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds'), 240000), 'in the Wilds')
   await sleep(6000); await dismissStartCard(p, 30000).catch(() => false)
   for (const [x, z] of [[10, 210], [60, 260]]) {
-    await p.evaluate((X, Z) => { const g = (window as any).__ather; g.pin?.(false); g.tp(X, Z, 0) }, x, z)
-    await sleep(15000)
-    await p.evaluate((X, Z) => { const g = (window as any).__ather; g.tp(X, Z, 0); g.pin?.(true) }, x, z)
+    await wildsAt(p, x, z, { yaw: 0, pin: true })   // the game's travel streams the tile first (a bare far tp fell home to the Glade)
     await sleep(4000)
     const d = await p.evaluate(() => { const all = (window as any).__nodeTrees?.drawn?.() ?? []; const so = all.filter((t: any) => t.kind === 'shimmeroak'), gw = all.filter((t: any) => t.kind === 'goldwood')
       return { so: so.length, gw: gw.length, soFull: so.filter((t: any) => t.dep === 0).length } })

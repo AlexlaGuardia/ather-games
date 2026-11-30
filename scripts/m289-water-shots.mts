@@ -13,6 +13,7 @@
 import puppeteer, { type Page, type HTTPRequest } from 'puppeteer-core'
 import { mkdirSync, writeFileSync, readFileSync } from 'fs'
 import { dismissStartCard } from './lib/start-card.mts'
+import { wildsAt } from './lib/wilds-tp.mts'
 import { parseGladeLayer, gladePonds } from '../src/app/shimmer/open/ather/glade-layer'
 import { GLADE_CELL, GLADE_SIZE, GLADE_TILE_CENTER } from '../src/app/shimmer/world/glade-builder'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
@@ -248,7 +249,7 @@ try {
     // each Wilds pond (w0_1 at -174,658; w1_-3 at 1108,-3396): go there, let its tile build, then aim at the water the scene holds
     for (const [pn, sx, sz] of WILDS_PONDS) {
       if ((await A('zone')) !== 'wilds') { homeTrips++; console.log(`  (keeper sent home before ${pn}: back to the Wilds, trip ${homeTrips})`); await toWilds(q, hour) }
-      await p.evaluate((X, Z) => { const g = (window as any).__ather; g.pin?.(false); g.tp(X, Z + 42, 0) }, sx, sz); await sleep(16000)
+      await wildsAt(p, sx, sz + 42, { yaw: 0, tol: 8 })   // the game's travel streams the pond's tile (a bare far tp fell home to the Glade)
       await p.evaluate((X, Z) => (window as any).__ather.tp(X, Z + 42, 0), sx, sz); await p.keyboard.press('ShiftLeft'); await sleep(300)
       await p.evaluate(() => { (window as any).__wNoSea = true })
       await until(async () => ((await p.evaluate((X, Z) => (window as any).__water?.near?.(X, Z), sx, sz) as any)?.d ?? 1e9) < 60, 90000)   // its tile streamed in

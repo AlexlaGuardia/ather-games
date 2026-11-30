@@ -8,6 +8,7 @@
 //   tools/edesk-check.sh scripts/m285s2-grass-wilds.mts --gl d3d12 --vw 1280 [--owner] [--secs 8] [--out dir]
 import puppeteer from 'puppeteer-core'
 import { mkdirSync, writeFileSync } from 'fs'
+import { wildsAt } from './lib/wilds-tp.mts'
 import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), gl = flag('--gl', 'swiftshader'), secs = Number(flag('--secs', '8'))
@@ -47,9 +48,8 @@ async function go(p: any, x: number, z: number, yaw: number, pitch = -0.18) {
     await until(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds'), 240000); await sleep(6000)
     await dismissStartCard(p, 30000).catch(() => false); await p.keyboard.press('Backquote'); await sleep(2000)
   }
-  await p.evaluate((X: number, Z: number, Y: number, P: number) => { const g = (window as any).__ather; g.pin?.(false); g.tp(X, Z, Y); g.look(Y, P) }, x, z, yaw, pitch)
-  await sleep(2500)
-  await p.evaluate((X: number, Z: number, Y: number, P: number) => { const g = (window as any).__ather; g.tp(X, Z, Y); g.look(Y, P) }, x, z, yaw, pitch)
+  await wildsAt(p, x, z, { yaw, tol: 30, settle: 2500 })   // the game's travel streams the tile (a bare far tp fell home to the Glade)
+  await p.evaluate((Y: number, P: number) => (window as any).__ather.look(Y, P), yaw, pitch)
   await until(() => p.evaluate(() => ((window as any).__groundPending?.() ?? 0) === 0), 40000)
   await sleep(2500)
   const st = await p.evaluate(() => { const g = (window as any).__ather; const s = g.state(); return { zone: g.zone?.(), x: s.px as number, z: s.pz as number } })
