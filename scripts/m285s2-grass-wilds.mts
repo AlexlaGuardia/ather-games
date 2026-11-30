@@ -41,6 +41,12 @@ async function open(q: string) {
 }
 const gaugeOf = (p: any) => p.evaluate(() => { const g = document.querySelector('[data-perf-gauge]') as HTMLElement | null; if (!g) return null; const d = g.dataset; return { fps: +(d.fps || 0), calls: +(d.calls || 0), tris: +(d.tris || 0) } })
 async function go(p: any, x: number, z: number, yaw: number, pitch = -0.18) {
+  // a fresh keeper who falls (the sea, a void) wakes in the Glade: walk back out through ?waymark=greg before the next tp
+  if (await p.evaluate(() => (window as any).__ather?.zone?.()) !== 'wilds') {
+    await p.goto(p.url(), { waitUntil: 'load', timeout: 240000 })
+    await until(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds'), 240000); await sleep(6000)
+    await dismissStartCard(p, 30000).catch(() => false); await p.keyboard.press('Backquote'); await sleep(2000)
+  }
   await p.evaluate((X: number, Z: number, Y: number, P: number) => { const g = (window as any).__ather; g.pin?.(false); g.tp(X, Z, Y); g.look(Y, P) }, x, z, yaw, pitch)
   await sleep(2500)
   await p.evaluate((X: number, Z: number, Y: number, P: number) => { const g = (window as any).__ather; g.tp(X, Z, Y); g.look(Y, P) }, x, z, yaw, pitch)
@@ -76,7 +82,7 @@ try {
     const row = d.tiles.filter((t: any) => t.ty === ty && t.nodes.length); if (!row.length) return null
     const t = row.reduce((a: any, b: any) => (b.tx < a.tx ? b : a)), n = t.nodes.reduce((a: any, b: any) => (b.x < a.x ? b : a)); return { x: t.tx * 1000 + n.x, z: t.ty * 1000 + n.z } }, greg.z)
   console.log('  spots', JSON.stringify(sp))
-  const views: [string, Pt, number][] = [['greg', greg, Math.PI], ['springs', sp.springs, Math.PI], ['edge', sp.edge, -Math.PI / 2], ['dawnwood', { x: 130, z: 1400 }, Math.PI]]
+  const views: [string, Pt, number][] = [['greg', greg, Math.PI], ['springs', sp.springs, Math.PI], ['dawnwood', { x: 130, z: 1400 }, Math.PI], ['edge', sp.edge, -Math.PI / 2]]
   const onR: Record<string, { calls: number; tris: number; fps: number; blades: number }> = {}
   for (const [v, pt, yaw] of views) { if (!pt) { console.log(`  (no ${v} spot)`); continue } try { await go(on, pt.x, pt.z, yaw); onR[v] = await read(on, v, 'on') } catch (e) { ok(false, `${v}: ${String(e).slice(0, 160)}`) } }
   ok(Object.values(onR).some(r => r.blades > 2000), `the ${who} sees blades in the Wilds (${Object.entries(onR).map(([k, r]) => `${k} ${r.blades}`).join(', ')})`)
