@@ -1234,12 +1234,12 @@
  },
  "base:bat": {
   "mode": "replace",
-  "body": "#ffffff",
-  "amt": 0.85,
+  "body": "#20ff60",
+  "amt": 1,
   "shift": 0.5,
-  "glow": "#fdd43f",
-  "glowI": 3,
-  "done": true
+  "glow": "#ff00ff",
+  "glowI": 4,
+  "done": false
  },
  "base:firefly": {
   "mode": "replace",
