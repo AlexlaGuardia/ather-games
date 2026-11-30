@@ -101,11 +101,13 @@ try {
   const g2 = await hear()
   ok(g2 === L('greg.grimoire.2'), `grimoire.2: "${g2}"`)
   ok(await poll(() => p.evaluate(() => !!(window as any).__arrow?.shown && !!document.querySelector('[data-hud="first-arrow"]')), 6000), 'on .2 the first-time arrow is SHOWN over the talk')
-  const ar = await p.evaluate(() => { const a = (window as any).__arrow, el = document.querySelector('[data-hud="first-arrow"]')?.getBoundingClientRect(), sl = a ? document.querySelector(`[data-hud="hotbar"] [aria-label="slot ${a.slot + 1}"]`)?.getBoundingClientRect() : null; return { id: a?.id, slot: a?.slot, pinned: a?.pinned, ax: el ? el.x + el.width / 2 : null, abottom: el ? el.bottom : null, sx: sl ? sl.x + sl.width / 2 : null, stop: sl ? sl.top : null } }) as any
+  const ar = await p.evaluate(() => { const a = (window as any).__arrow, el = document.querySelector('[data-hud="first-arrow"]')?.getBoundingClientRect(), sl = a ? document.querySelector(`[data-hud="hotbar"] [aria-label="slot ${a.slot + 1}"]`)?.getBoundingClientRect() : null; return { id: a?.id, slot: a?.slot, pinned: a?.pinned, ax: el ? el.x + el.width / 2 : null, abottom: el ? el.bottom : null, atop: el ? el.top : null, sx: sl ? sl.x + sl.width / 2 : null, stop: sl ? sl.top : null, sbottom: sl ? sl.bottom : null, up: !!document.querySelector('[data-hud="first-arrow"] svg.first-arrow-up') } }) as any
   const inv = await store('open.inv.v1'), inSlot = inv?.slots?.[ar.slot]?.id
   ok(ar.id === 'grimoire' && ar.pinned === true, `the arrow is the grimoire's, pinned by the line (${JSON.stringify({ id: ar.id, pinned: ar.pinned })})`)
   ok(inSlot === 'grimoire_pedestal', `it points at hotbar slot ${ar.slot + 1}, which holds the Grimoire Pedestal (${inSlot})`)
-  ok(ar.ax !== null && ar.sx !== null && Math.abs(ar.ax - ar.sx) < 4 && ar.abottom <= ar.stop + 1, `the arrow sits over that slot, pointing down at it (arrow x ${ar.ax?.toFixed(1)} / slot x ${ar.sx?.toFixed(1)}, arrow bottom ${ar.abottom?.toFixed(0)} <= slot top ${ar.stop?.toFixed(0)})`)
+  // 11-30 sweep (M305 desktop only): the desktop hotbar is TOP-left (game-hud.tsx layout), so the arrow hangs UNDER its slot pointing up
+  // (first-arrow-up); 'over the slot pointing down' was the phone's bottom bar
+  ok(ar.ax !== null && ar.sx !== null && Math.abs(ar.ax - ar.sx) < 4 && ar.atop >= ar.sbottom - 1 && ar.up, `the arrow sits under that slot, pointing up at it (arrow x ${ar.ax?.toFixed(1)} / slot x ${ar.sx?.toFixed(1)}, arrow top ${ar.atop?.toFixed(0)} >= slot bottom ${ar.sbottom?.toFixed(0)}, up ${ar.up})`)
   await p.screenshot({ path: `${out}/s2-grimoire2-arrow-390.png` })
   await pick(ANSWERS.more)
   const g3 = await hear()
