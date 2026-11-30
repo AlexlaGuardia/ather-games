@@ -79,7 +79,10 @@ try {
   const q = await (await br.createBrowserContext()).newPage(); await q.setViewport({ width: 1280, height: 760 })
   q.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await q.evaluateOnNewDocument('window.__name = (f) => f')
-  await q.evaluateOnNewDocument(() => { localStorage.setItem('ather:shimmer:birthRune', 'star') })   // born, gems not given: stage 'greg'
+  // born, gems not given: stage 'greg'. M305 11-30: + the tutorial over (live: false). Since M146 / M251 s2 a keeper with no tutorial
+  // save is IN First Steps (the director runs), where the errand stage is 'none' by design (page.tsx errandStage), so no hint ever came
+  await q.evaluateOnNewDocument(() => { localStorage.setItem('ather:shimmer:birthRune', 'star')
+    localStorage.setItem('open.tutorial.v1', JSON.stringify({ v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null })) })
   await q.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg&morel=fast`, { waitUntil: 'load', timeout: 240000 })
   await q.bringToFront()   // M305 11-30: the hints count only ACTIVE play (document visible); a page in a 2nd context behind the first stays hidden
   ok(await poll(() => q.evaluate(() => (window as any).__ather?.zone?.() === 'wilds' && !!(window as any).__morelHints), 240000), '7. in the Wilds on the errand, hints mounted')
