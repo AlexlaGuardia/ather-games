@@ -327,6 +327,8 @@ try {
             await kp.screenshot({ path: `${out}/props-post.png` })
             const after = await props(), bNow = (await near(B.x, B.z, 0.5)).find(p => p.kind === 'post' && p.id === B.id)
             nums.propsPostV0 = +v0.toFixed(2); nums.propsPostKeep = +(vMin / v0).toFixed(3)
+            const lat = Math.min(...s.map(q => Math.abs((q.x - B.x) * uz - (q.z - B.z) * ux))), yAt = s[ci].y
+            console.log(`  post ${B.id} at (${B.x.toFixed(1)}, ${B.z.toFixed(1)}) y ${B.y.toFixed(2)}: car passes ${lat.toFixed(2)} m off it, car y ${yAt.toFixed(2)}`)
             console.log(`  post: ${v0.toFixed(1)} m/s at the post, lowest ${vMin.toFixed(1)} m/s in the 1 s after (${(vMin / v0 * 100).toFixed(1)} %), knocked +${after.knocked - before.knocked}`)
             ok(after.knocked > before.knocked && !!bNow?.down, `a roadside post breaks away: knocked (+${after.knocked - before.knocked}), post ${B.id} lies down (${bNow?.down})`)
             ok(vMin >= 0.8 * v0, `the car keeps >= 80 % through it: ${(vMin / v0 * 100).toFixed(1)} %`)
