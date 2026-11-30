@@ -152,10 +152,28 @@ try {
 
   // ── a parapet: the 127 m bridge, a 25 deg glance at 20 m/s ──
   {
-    const b = meta.network.bridges.map(q => ({ ...q, L: q.pts.slice(1).reduce((a, p, i) => a + Math.hypot(p[0] - q.pts[i][0], p[1] - q.pts[i][1]), 0) })).sort((u, v) => v.L - u.L)[0]
-    const k = Math.floor(b.pts.length / 2) - 4, A = b.pts[k], B = b.pts[k + 1], dx = B[0] - A[0], dz = B[1] - A[1], L = Math.hypot(dx, dz)
-    const yawB = Math.atan2(-dx / L, -dz / L), yaw = yawB + 25 * Math.PI / 180, rail = b.width / 2 - 0.9
-    const offOf = (q: { x: number; z: number }) => Math.abs(((q.x - A[0]) * dz - (q.z - A[1]) * dx) / L)
+    // a span over open water (bridgeRail only holds where the land beside the deck has fallen away: region.ts), 12 m of
+    // deck ahead of the start, glancing 25 deg toward the side the land is lowest
+    const spans = await kp.evaluate((bs: { pts: number[][]; width: number }[]) => {
+      const G = (window as any).__drive.ground, out: { bi: number; k: number; side: number }[] = []
+      bs.forEach((b, bi) => { for (let k = 2; k < b.pts.length - 6; k++) {
+        const A = b.pts[k], B = b.pts[k + 4], dx = B[0] - A[0], dz = B[1] - A[1], L = Math.hypot(dx, dz) || 1, nx = dz / L, nz = -dx / L
+        for (const side of [1, -1]) { let dry = false; for (let t = 0; t <= 1; t += 0.25) for (const o of [b.width / 2, b.width / 2 + 3]) { const x = A[0] + dx * t + nx * side * o, z = A[1] + dz * t + nz * side * o; if (G(x, z) > A[2] - 1.2) dry = true }
+          if (!dry) { out.push({ bi, k, side }); return } }
+      } })
+      return out
+    }, meta.network.bridges.map(q => ({ pts: q.pts, width: q.width })))
+    console.log(`  spans over water: ${spans.length} of ${meta.network.bridges.length} bridges`)
+    const sp0 = spans[0] ?? { bi: 0, k: 1, side: 1 }
+    const b = { ...meta.network.bridges[sp0.bi], L: 0 }; b.L = b.pts.slice(1).reduce((a, p, i) => a + Math.hypot(p[0] - b.pts[i][0], p[1] - b.pts[i][1]), 0)
+    const k = sp0.k, A = b.pts[k], B = b.pts[k + 4], dx = B[0] - A[0], dz = B[1] - A[1], L = Math.hypot(dx, dz)
+    // the side normal (dz, -dx)/L is the deck's LEFT; turning left is yaw UP (courser.ts: positive steer = right = yaw down)
+    const yawB = Math.atan2(-dx / L, -dz / L), yaw = yawB + sp0.side * 25 * Math.PI / 180, rail = b.width / 2 - 0.9
+    const offOf = (q: { x: number; z: number }) => {   // distance to the deck's centre line (the whole polyline: decks curve)
+      let m = Infinity
+      for (let i = 0; i < b.pts.length - 1; i++) { const P = b.pts[i], Q = b.pts[i + 1], ex = Q[0] - P[0], ez = Q[1] - P[1], l2 = ex * ex + ez * ez || 1, t = Math.max(0, Math.min(1, ((q.x - P[0]) * ex + (q.z - P[1]) * ez) / l2)); m = Math.min(m, Math.hypot(q.x - P[0] - ex * t, q.z - P[1] - ez * t)) }
+      return m
+    }
     await tp(A[0], A[1], yaw, 20)
     const s = await run(2.2, '({ throttle: 1, steer: 0, handbrake: false })')
     const hi = s.findIndex(q => offOf(q) >= rail - 0.05)

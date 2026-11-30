@@ -390,9 +390,14 @@ export function routeBetween(region: Region, fromPlace: string, toPlace: string)
   return { pts, length: L }
 }
 
+/** What a wall/rail contact keeps of the car's speed, given the speed it took away INTO the wall this step. The old rule
+ *  (0.97 EVERY contact step) cost 30 % in a tenth of a second of scraping: a slide along a parapet died. drive-feel.ts
+ *  passes an impact-keyed one; ?drive=old keeps this. */
+export type RailScrub = (out: number) => number
+export const RAIL_SCRUB_OLD: RailScrub = () => 0.97
 /** THE PARAPETS: a car on a deck that drifts past the rail line is put back on it and loses its outward speed
  *  (a glancing scrape, not a wall that stops you dead). Returns true if it touched. Mutates x/z/vx/vz. */
-export function bridgeRail(region: Region, c: { x: number; y: number; z: number; vx: number; vz: number }): boolean {
+export function bridgeRail(region: Region, c: { x: number; y: number; z: number; vx: number; vz: number }, scrub: RailScrub = RAIL_SCRUB_OLD): boolean {
   for (const b of region.meta.network?.bridges ?? []) {
     const p = b.pts, rail = b.width / 2 - 0.9
     let best = Infinity, bx = 0, bz = 0, by = 0, nx = 0, nz = 0, k0 = -1
@@ -409,7 +414,7 @@ export function bridgeRail(region: Region, c: { x: number; y: number; z: number;
     nx = (c.x - bx) / best; nz = (c.z - bz) / best
     c.x = bx + nx * rail; c.z = bz + nz * rail
     const out = c.vx * nx + c.vz * nz
-    if (out > 0) { c.vx -= nx * out * 1.2; c.vz -= nz * out * 1.2; c.vx *= 0.97; c.vz *= 0.97 }
+    if (out > 0) { c.vx -= nx * out * 1.2; c.vz -= nz * out * 1.2; const k = scrub(out); c.vx *= k; c.vz *= k }
     return true
   }
   return false
@@ -432,7 +437,7 @@ export function boreAt(t: RegionTunnel, s: number): { x: number; z: number; y: n
 
 /** THE BORE'S WALLS: a car inside a tunnel that drifts past the wall line is put back and loses its outward speed,
  *  like a parapet. Only under the hill (cover over the roof), never in the open cut at a mouth. */
-export function tunnelWall(region: Region, c: { x: number; y: number; z: number; vx: number; vz: number }): boolean {
+export function tunnelWall(region: Region, c: { x: number; y: number; z: number; vx: number; vz: number }, scrub: RailScrub = RAIL_SCRUB_OLD): boolean {
   const t = region.tunnelAt(c.x, c.z)
   if (!t || t.cover < TUNNEL_H || c.y > t.y + TUNNEL_H - 1 || c.y < t.y - 3) return false
   const wall = t.tunnel.width / 2 + TUNNEL_WALK - 0.9
@@ -446,7 +451,7 @@ export function tunnelWall(region: Region, c: { x: number; y: number; z: number;
   const sg = Math.sign(t.off), push = Math.abs(t.off) - wall
   c.x -= nx * sg * push; c.z -= nz * sg * push
   const out = (c.vx * nx + c.vz * nz) * sg
-  if (out > 0) { c.vx -= nx * sg * out * 1.2; c.vz -= nz * sg * out * 1.2; c.vx *= 0.97; c.vz *= 0.97 }
+  if (out > 0) { c.vx -= nx * sg * out * 1.2; c.vz -= nz * sg * out * 1.2; const k = scrub(out); c.vx *= k; c.vz *= k }
   return true
 }
 
@@ -608,7 +613,7 @@ export function guardrails(region: Region): Guardrail[] {
 }
 
 /** A car that drifts through a guardrail line from the road side is put back and loses its outward speed. */
-export function roadRail(region: Region, c: { x: number; y: number; z: number; vx: number; vz: number }): boolean {
+export function roadRail(region: Region, c: { x: number; y: number; z: number; vx: number; vz: number }, scrub: RailScrub = RAIL_SCRUB_OLD): boolean {
   for (const g of guardrails(region)) {
     const p = g.pts
     for (let k = 0; k < p.length - 1; k++) {
@@ -626,7 +631,7 @@ export function roadRail(region: Region, c: { x: number; y: number; z: number; v
       const push = past + 0.6
       c.x -= ox * push; c.z -= oz * push
       const out = c.vx * ox + c.vz * oz
-      if (out > 0) { c.vx -= ox * out * 1.2; c.vz -= oz * out * 1.2; c.vx *= 0.97; c.vz *= 0.97 }
+      if (out > 0) { c.vx -= ox * out * 1.2; c.vz -= oz * out * 1.2; const k = scrub(out); c.vx *= k; c.vz *= k }
       return true
     }
   }

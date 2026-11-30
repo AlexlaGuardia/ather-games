@@ -45,7 +45,8 @@ import { MarketView, DeedCard } from '../business/market-view'
 import { ShipyardPlots, parkedCourserSpot, type DeedYardState, type CarLink } from './shipyard-plot'
 import { inShipyardPlot } from '../business/shipyards'
 import { useIsOwner } from '@/app/_components/useIsOwner'
-import { extraGround, extraCarGround, carPush, aabbToOBox } from '../foot-extras'
+import { extraGround, extraCarGround, carPush, aabbToOBox, allCarBoxes } from '../foot-extras'
+import { DRIVE_DIALS, driveDialsFrom, wallSlide, railScrubFor, lerpPose, camClipT } from '../drive-feel'
 import { useTycoon } from '../business/use-tycoon'
 import { ShopPanel } from '../business/shop-panel'
 import { DestinationMapPanel } from './destination-map-panel'
@@ -813,6 +814,12 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
   const scripted = useRef<Partial<CourserInput> | null>(null)
   const acc = useRef(0), hudT = useRef(0), safeT = useRef(0)
   const safe = useRef({ ...spawn })
+  // drive-feel.ts (11-30): walls you slide along, a camera that follows in the car's frame, the car drawn between steps. ?drive=old = before
+  const dials = useMemo(() => (typeof window === 'undefined' ? DRIVE_DIALS : driveDialsFrom(window.location.search)), [])
+  const railScrub = useMemo(() => railScrubFor(dials), [dials])
+  const prevPose = useRef<{ car: Courser | null; x: number; y: number; z: number; yaw: number }>({ car: null, x: 0, y: 0, z: 0, yaw: 0 })
+  const shown = useRef({ x: 0, y: 0, z: 0, yaw: 0 })
+  const camOff = useRef<{ car: Courser | null; v: THREE.Vector3 }>({ car: null, v: new THREE.Vector3() })
   const camMode = useRef<'chase' | 'hood'>('chase')
   const camPos = useMemo(() => new THREE.Vector3(spawn.x, R.heightAt(spawn.x, spawn.z) + 4, spawn.z + 8), [R, spawn])
   const signs = useMemo(() => roadside(R), [R])
@@ -892,6 +899,8 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
     ;(window as unknown as { __drive: unknown }).__drive = {
       ground: (x: number, z: number) => R.heightAt(x, z),   // M83 s3: the terrain (with the builder's published layer), for builder-nyx-check
       tune: () => tuneRef.current,   // the live drive feel (M14 lots: a bought model changes it)
+      dials: () => dials, shown: () => ({ ...shown.current }),   // drive-feel.ts: this load's dials; the car as DRAWN this frame
+      camAt: () => ({ x: camera.position.x, y: camera.position.y, z: camera.position.z }),
       state: () => ({ ...car.current, ...bodySpeeds(car.current), slip: slipAngle(car.current), road: nearestRoad(R, car.current.x, car.current.z).d }),
       tp: (x: number, z: number, yaw = 0, speed = 0) => place(x, z, yaw, speed),
       place: (id: string, speed = 0) => {
@@ -970,16 +979,23 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
       acc.current -= STEP
       // the ground the car is ON: told its own height, so under a hill it drives the bore's floor, not the summit
       const cc = c
+      prevPose.current = { car: c, x: c.x, y: c.y, z: c.z, yaw: c.yaw }
       tickCourser(c, { throttle, steer, handbrake, dt: STEP, surface }, (x, z) => cg(x, z, cc.y), tuneRef.current)
-      tunnelWall(R, c) || bridgeRail(R, c) || roadRail(R, c)
+      const wx0 = c.x, wz0 = c.z
+      tunnelWall(R, c, railScrub) || bridgeRail(R, c, railScrub) || roadRail(R, c, railScrub)
       carPush(c)   // M49 s5: a shipyard's fence, retaining walls and garage walls
       if (zoneCarBoxes.length) carPush(c, zoneCarBoxes)   // M84: + the published zone builds (carPush's height rule: a floor slab under the wheels does not stop it)
+      wallSlide(c, wx0, wz0, STEP, dials)   // a slanted hit turns the nose along the wall and keeps the speed; head on is still a stop
       const lx = R.meta.sizeX / 2 - 3, lz = R.meta.sizeZ / 2 - 3
       if (Math.abs(c.x) > lx) { c.x = Math.sign(c.x) * lx; c.vx *= -0.3 }
       if (Math.abs(c.z) > lz) { c.z = Math.sign(c.z) * lz; c.vz *= -0.3 }
     }
     // into the water: no boats yet, so back to the last place you were safely on a road
     if (c.y < -0.6 && !onFoot) { place(safe.current.x, safe.current.z, safe.current.yaw); c = car.current }
+    // the DRAWN car: between its last two physics steps (a 1/120 s step clock under an uneven frame clock drew 0, 1 or 2 steps a frame: a stutter)
+    const pp = prevPose.current
+    const sh = dials.interp && pp.car === c ? lerpPose(pp, c, Math.min(1, acc.current / STEP)) : { x: c.x, y: c.y, z: c.z, yaw: c.yaw }
+    shown.current = sh
     // the walker: same tick as /shimmer/open, on the region's ground at the walker's own height
     const lc = loco.current
     // M91: ~25 s of nothing on foot and the view drifts about, the follower naps; any input hands it back exactly. Never while driving, in a menu (mouse free) or talking.
@@ -1037,8 +1053,8 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
         roll = Math.atan2(g(c.x + rx * 0.9, c.z + rz * 0.9) - g(c.x - rx * 0.9, c.z - rz * 0.9), 1.8)
       } else pitch = Math.atan2(c.vy, Math.max(4, Math.hypot(c.vx, c.vz))) * 0.6
       const lean = Math.max(-0.07, Math.min(0.07, c.yawRate * fwd * 0.006))
-      g.position.set(c.x, c.y, c.z)
-      g.rotation.set(pitch, c.yaw, 0, 'YXZ')
+      g.position.set(sh.x, sh.y, sh.z)
+      g.rotation.set(pitch, sh.yaw, 0, 'YXZ')
       const body = g.getObjectByName('body')
       if (body) body.rotation.z = -roll + lean
       g.userData.wheelAngle = c.wheelAngle
@@ -1046,7 +1062,7 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
     steerVis.current = c.steer
 
     const cam = camera as THREE.PerspectiveCamera
-    const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw)
+    const fx = -Math.sin(sh.yaw), fz = -Math.cos(sh.yaw)
     shake.current = Math.max(shake.current * Math.exp(-frameDt * 9), Math.min(1, c.landed / 12))
     const sk = shake.current * 0.18
     if (onFoot && loco.current) {
@@ -1059,7 +1075,7 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
       const bx = fx * 0.65 + tx * 0.35, bz = fz * 0.65 + tz * 0.35, bl = Math.hypot(bx, bz) || 1
       const shape = chaseShape(Math.abs(fwd) / tuneRef.current.top)
       const back = shape.back
-      const want = new THREE.Vector3(c.x - (bx / bl) * back, c.y + shape.height, c.z - (bz / bl) * back)
+      const want = new THREE.Vector3(sh.x - (bx / bl) * back, sh.y + shape.height, sh.z - (bz / bl) * back)
       // ★ TIGHT SPACES LOCK THE CAMERA (Alex 11-14: "the camera glitched into the wall"). In a bore, or its mouth
       // cutting, the free chase is replaced by a rail: on the bore's centre line, a fixed distance behind the car along
       // the bore (not along the car's heading, which swings it into a wall), under the crown, and only a little of the
@@ -1071,18 +1087,32 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
         const lat = Math.max(-wall, Math.min(wall, tb!.off * 0.5))
         want.set(rail.x + rail.uz * lat, rail.y + 2.9, rail.z - rail.ux * lat)
         camPos.lerp(want, 1 - Math.exp(-frameDt * 14))
+        camOff.current.car = c; camOff.current.v.set(camPos.x - sh.x, camPos.y - sh.y, camPos.z - sh.z)   // out of the bore the follow picks up from here
       } else {
         want.y = Math.max(want.y, R.groundAt(want.x, want.z, c.y) + 1.4)
-        camPos.lerp(want, 1 - Math.exp(-frameDt * 7))
+        if (dials.camMode === 'offset') {
+          // follow in the CAR's frame: the lag is in the offset, so the camera sits the same distance behind at any speed
+          // (the world chase trailed v / 7 further: +7 m at top speed) and the turn still swings it round smoothly
+          const co = camOff.current
+          if (co.car !== c) { co.car = c; co.v.set(camPos.x - sh.x, camPos.y - sh.y, camPos.z - sh.z) }
+          co.v.lerp(new THREE.Vector3(want.x - sh.x, want.y - sh.y, want.z - sh.z), 1 - Math.exp(-frameDt * dials.camFollow))
+          camPos.set(sh.x + co.v.x, sh.y + co.v.y, sh.z + co.v.z)
+        } else camPos.lerp(want, 1 - Math.exp(-frameDt * dials.camFollow))
         camPos.y = Math.max(camPos.y, R.groundAt(camPos.x, camPos.z, c.y) + 1.0)
       }
       const [rx2, ry2] = speedRumble(Math.abs(fwd) / tuneRef.current.top, performance.now() / 1000)
       cam.position.set(camPos.x + (Math.random() - 0.5) * sk + rx2, camPos.y + (Math.random() - 0.5) * sk + ry2, camPos.z)
-      look.set(c.x + fx * 4, c.y + 1.0, c.z + fz * 4)
+      if (dials.camClip && !bored) {
+        // a wall (a zone part, a yard wall) between the car and the camera: draw the camera just in front of it
+        const boxes = zoneCarBoxes.length ? [...zoneCarBoxes, ...allCarBoxes()] : allCarBoxes()
+        const ct = boxes.length ? camClipT(sh.x, sh.y + 1.0, sh.z, cam.position.x, cam.position.y, cam.position.z, boxes) : 1
+        if (ct < 1) { const k = Math.max(0.12, ct - 0.04); cam.position.set(sh.x + (cam.position.x - sh.x) * k, sh.y + 1.0 + (cam.position.y - sh.y - 1.0) * k, sh.z + (cam.position.z - sh.z) * k) }
+      }
+      look.set(sh.x + fx * dials.camLook, sh.y + 1.0, sh.z + fz * dials.camLook)
       cam.lookAt(look)
     } else {
-      cam.position.set(c.x + fx * 0.4, c.y + 1.25, c.z + fz * 0.4)
-      look.set(c.x + fx * 20, c.y + 1.0, c.z + fz * 20)
+      cam.position.set(sh.x + fx * 0.4, sh.y + 1.25, sh.z + fz * 0.4)
+      look.set(sh.x + fx * 20, sh.y + 1.0, sh.z + fz * 20)
       cam.lookAt(look)
     }
     // ★ THE GLIDE: whichever pose the camera just computed is where it is GOING; for SEAT_GLIDE seconds it travels
@@ -1107,7 +1137,7 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
     // below would turn a 0.15 s ADS into half a second of mush)
     const ads = onFoot ? rangeFov(stv.fov) : null
     if (ads !== null) { if (Math.abs(cam.fov - ads) > 0.01) { cam.fov = ads; cam.updateProjectionMatrix() } }
-    else if (Math.abs(cam.fov - fov) > 0.05) { cam.fov += (fov - cam.fov) * Math.min(1, frameDt * 5); cam.updateProjectionMatrix() }
+    else if (Math.abs(cam.fov - fov) > 0.05) { cam.fov += (fov - cam.fov) * (1 - Math.exp(-frameDt * 5)); cam.updateProjectionMatrix() }
 
     // the map's "you": every frame, so the minimap turns with you rather than at the HUD's 8 Hz
     if (onFoot && loco.current) { track.current.x = loco.current.px; track.current.z = loco.current.pz; track.current.yaw = view.current.yaw }
