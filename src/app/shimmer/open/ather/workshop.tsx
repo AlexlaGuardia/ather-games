@@ -70,6 +70,7 @@ import { SpiritOnPlanter, useFormPreview, useSpiritsDev } from './spirit-model'
 import { formLook, spiritModelFor } from './spirit-models'
 import { basePreviewFor } from './spirit-base-preview'
 import { keeperFormLook } from './spirit-public'   // M226: the OK'd forms for every keeper
+import { TOOL_CHIP_TITLE, ERASE_IDLE_HINT, roomDownBanked, roomRefused } from './lines-30b'
 import { keeperAwakenedLook } from './spirit-awaken'   // M244 RULE s1: her awakened model (players: the public lines; owner: all)
 import { plotFootprints, footDist, footBlocked, bodyRadius, playSize, type Foot, type PieceFoot, spiritNavSize } from './obstacles'   // M117 s1
 import { GROWN } from '../../sprites/creature-size'
@@ -474,9 +475,9 @@ function eraseAt(x: number, z: number, owned: ReadonlySet<string>) {
     case 'room': {
       if (planEdit) { hudSay(EDIT_ONLY, 'info'); return }
       const name = eraseName(w, t), r = takeDownRoom(w, t.id, getInv(), getB(), bankCap(chestsStanding(w)))
-      if (!r) { hudSay(`No room in the bag or the bank for everything in the ${name}: it stays standing.`, 'info'); return }
+      if (!r) { hudSay(roomRefused(name), 'info'); return }
       setInv(r.inv); if (r.bank && r.banked) setBank(r.bank); setWorks(r.works)
-      hudSay(r.banked ? `${name} taken down. Its logs and everything in it are in your bag; what did not fit is in the bank.` : `${name} taken down. Its logs and everything in it are in your bag.`, 'item', 4)
+      hudSay(r.banked ? roomDownBanked(name) : `${name} taken down. Its logs and everything in it are in your bag.`, 'item', 4)
     }
   }
 }
@@ -931,7 +932,7 @@ function WallTools({ owned, cat, onCat }: { owned: React.MutableRefObject<Readon
     <div data-wall-tools style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center', padding: '5px 8px', borderRadius: 12, background: 'rgba(255,250,235,.82)', boxShadow: '0 2px 8px rgba(0,0,0,.2)' }}>
       <button type="button" data-act="wall-catalog" aria-pressed={cat} style={btn(cat)} onClick={onCat}>Catalog</button>
       <button type="button" data-tool="erase" style={btn(t === 'erase')} onClick={() => { setPlacing(null); setBuildTool(t === 'erase' ? 'look' : 'erase') }}>Erase</button>
-      {chip && <button type="button" data-tool={t} data-act="tool-on" aria-pressed title="Click to put it down" style={btn(true)} onClick={() => setBuildTool('look')}>{TOOL_NAME[t as keyof typeof TOOL_NAME]}</button>}   {/* M315: the tool picked in the Catalog, on; a click puts it down */}
+      {chip && <button type="button" data-tool={t} data-act="tool-on" aria-pressed title={TOOL_CHIP_TITLE} style={btn(true)} onClick={() => setBuildTool('look')}>{TOOL_NAME[t as keyof typeof TOOL_NAME]}</button>}   {/* M315: the tool picked in the Catalog, on; a click puts it down */}
       {owner && <button type="button" data-tool="blueprint" style={btn(t === 'blueprint')} onClick={() => { setPlacing(null); setBpPick(null); setBuildTool(t === 'blueprint' ? 'look' : 'blueprint') }}>blueprint</button>}
       <button type="button" data-act="house-settings" aria-pressed={houseOpen} style={btn(houseOpen)} onClick={() => setHouseOpen(o => !o)}>House</button>
       {t === 'walls' && <span data-wall-kind style={{ display: 'inline-flex', gap: 4 }}>{([false, true] as const).map(r => <button key={String(r)} type="button" data-wall-kind={r ? 'rail' : 'wall'} aria-pressed={rail === r} style={{ ...btn(rail === r), height: 30, fontSize: 11 }} onClick={() => setWallRail(r)}>{r ? 'Railing' : 'Full wall'}</button>)}</span>}
@@ -1884,7 +1885,7 @@ export function BuildBar({ owned }: { owned: ReadonlySet<string> }) {
       <WallTools owned={ownedRef} cat={cat} onCat={() => { setSel(null); setCat(c => !c) }} />
       {tool === 'blueprint' && <BlueprintBar />}
       {sel && <BuildCard k={sel} onBuilt={() => setSel(null)} />}
-      {!p && !sel && <div data-build-hint data-erase-target={tool === 'erase' ? aim?.kind ?? '' : undefined} style={{ justifySelf: 'center', fontSize: 11.5, color: '#fff', textShadow: '0 1px 2px rgba(0,0,0,.6)', pointerEvents: 'none' }}>{tool === 'walls' ? `Drag along the grid to draw ${rail ? 'a railing (1 m, a third the cost)' : 'a plan'} · it costs nothing until you Build · ${touchy ? 'two fingers move the view' : 'right-drag or WASD moves the view'}` : tool === 'erase' ? (aim ? `Erase: ${aim.name} · click to take it away` : 'Point at what you built: a wall, door, piece or room lights up red · click takes it away · drag along walls for a run') : tool === 'floor' ? `Drag a rectangle of open floor in the picked pattern: a patio on the ground, a balcony upstairs (held by a wall, column or room under it, 1 m past at most) · drag from floor already down to take it up` : tool === 'column' ? 'Tap a grid corner for a column (pick its material) · tap a column to take it away' : tool === 'stairs' ? `Tap a cell: stairs climb one floor, away from you (${touchy ? 'turn the view' : 'Q / Z turns the view'} to turn them) · tap stairs to take them away` : tool === 'door' ? 'Tap a wall for a 2 m doorway · tap a door to fill it in' : tool === 'window' ? 'Tap a wall for a window · tap it again to fill it in' : tool === 'paint' ? `Pick a pattern and a colour, then tap a floor (the whole room) or a stucco wall · ${touchy ? 'long-press' : 'right-click'} paints everything connected. Wood and brick keep their own colour` : <>Pick something to build{touchy ? '' : ' · drag to move · wheel to zoom · WASD · Q Z turn'}</>}</div>}
+      {!p && !sel && <div data-build-hint data-erase-target={tool === 'erase' ? aim?.kind ?? '' : undefined} style={{ justifySelf: 'center', fontSize: 11.5, color: '#fff', textShadow: '0 1px 2px rgba(0,0,0,.6)', pointerEvents: 'none' }}>{tool === 'walls' ? `Drag along the grid to draw ${rail ? 'a railing (1 m, a third the cost)' : 'a plan'} · it costs nothing until you Build · ${touchy ? 'two fingers move the view' : 'right-drag or WASD moves the view'}` : tool === 'erase' ? (aim ? `Erase: ${aim.name} · click to take it away` : ERASE_IDLE_HINT) : tool === 'floor' ? `Drag a rectangle of open floor in the picked pattern: a patio on the ground, a balcony upstairs (held by a wall, column or room under it, 1 m past at most) · drag from floor already down to take it up` : tool === 'column' ? 'Tap a grid corner for a column (pick its material) · tap a column to take it away' : tool === 'stairs' ? `Tap a cell: stairs climb one floor, away from you (${touchy ? 'turn the view' : 'Q / Z turns the view'} to turn them) · tap stairs to take them away` : tool === 'door' ? 'Tap a wall for a 2 m doorway · tap a door to fill it in' : tool === 'window' ? 'Tap a wall for a window · tap it again to fill it in' : tool === 'paint' ? `Pick a pattern and a colour, then tap a floor (the whole room) or a stucco wall · ${touchy ? 'long-press' : 'right-click'} paints everything connected. Wood and brick keep their own colour` : <>Pick something to build{touchy ? '' : ' · drag to move · wheel to zoom · WASD · Q Z turn'}</>}</div>}
     </div>
     </>
   )

@@ -12,6 +12,7 @@
 //
 // ★ WHAT FOOD IS FOR (M234 s2, THE RECIPES SIT-DOWN 11-27, supersedes the 11-17 mid-fight heal): FOOD FEEDS SPIRITS,
 //   POTIONS HEAL KEEPERS. Every hearth dish is fed to a garden spirit (spirit-dishes.ts); the keeper heals with potions only.
+import { GRILLED_NIGHTBEAD_BLURB } from './lines-30b'
 import type { Cost, Job } from './furniture'
 
 export interface FoodDef { name: string; blurb: string }
@@ -92,7 +93,7 @@ export const GRILLED: Readonly<Record<string, GrillDef>> = {
   grilled_rinn_sunfruit: fruitGrill(SUNFRUIT, 'Sunfruit'),
   grilled_rinn_stonemelon: fruitGrill(STONEMELON, 'Stonemelon'),
   grilled_rinn_greenscale: fruitGrill(GREENSCALE_FRUIT, 'Greenscale'),
-  grilled_rinn_dewdrop: fruitGrill(DEWDROP, NIGHTBEAD),   // M112 s4 (placeholder name of canon names, @lark)
+  grilled_rinn_dewdrop: { ...fruitGrill(DEWDROP, NIGHTBEAD), blurb: `${GRILLED_NIGHTBEAD_BLURB} ${FEED}` },   // M112 s4; blurb SIGNED lark 11-30b (G2: its own entry)
 }
 
 /** BETA M206 (world, Alex 11-26): THE RINNSHOP'S FILET TAB prepares a caught rinn. Jin's pick of the Ather's own roster

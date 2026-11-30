@@ -8,12 +8,13 @@
 // player's anchorSnap). Roof over walls: one press roofs the zone's walls (zone-build.ts roofOver), skin Tile / Turf.
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { FURNITURE } from '../../open/ather/furniture'
+import { ZB_ROOFS_TAB, ZB_ANCHOR_HINT } from '../../open/ather/lines-30b'
 import { getPrefs, setPrefs, subscribePrefs, nextSnap, nextStep, snapLabel, turnQ, quad, DEFAULT_PREFS } from '../../open/ather/build-prefs'
 import { zoneLabel, type Zone, type ZonePiece } from '../../world/builder-zones'
 import { ZONE_PARTS, partGroup, canSet, setPart, movePart, deletePart, partAt, zoneSnap, roofOver, type PartGroup, type RoofSkin } from './zone-build'
 
 const GROUPS: PartGroup[] = ['walls', 'floors', 'roofs', 'furniture']
-const GROUP_LABEL: Record<PartGroup, string> = { walls: 'Walls', floors: 'Floors', roofs: 'Roofs + upper', furniture: 'Furniture' }
+const GROUP_LABEL: Record<PartGroup, string> = { walls: 'Walls', floors: 'Floors', roofs: ZB_ROOFS_TAB, furniture: 'Furniture' }
 const FILL: Record<PartGroup, string> = { walls: '#a8794e', floors: '#d8c39a', roofs: '#5b7ea6', furniture: '#7fa6c4' }
 const DRAW: Record<PartGroup, number> = { floors: 0, walls: 1, furniture: 1, roofs: 2 }   // slabs under, roofs over (see-through)
 const qOf = (p: Pick<ZonePiece, 'item' | 'x' | 'z' | 'q'>) => quad(p.x, p.z, FURNITURE[p.item].w, FURNITURE[p.item].d, p.q) as [number, number][]
@@ -121,7 +122,7 @@ export function ZoneBuilder({ zone, onChange, onClose }: { zone: Zone; onChange:
             {held && ghost && <polygon points={pts(qOf({ item: held, x: ghost.x, z: ghost.z, q }))} fill={verdict?.ok ? '#86efac' : '#f87171'} fillOpacity={0.55} stroke="white" strokeWidth={0.04} pointerEvents="none"
               data-testid="zb-ghost" data-x={ghost.x} data-z={ghost.z} data-anchor={ghost.anchor ?? ''} />}
           </svg>
-          <div className="text-[11px] text-white/50 min-h-[1.2em]" data-testid="zb-why">{why || (held ? (verdict && !verdict.ok ? verdict.why : `click to set it · R turns · Esc drops it${ghost?.anchor ? ' · flush on the outlined part' : ''}`) : selP ? `${FURNITURE[selP.item].name} selected` : 'pick a part, or click one to select it')}</div>
+          <div className="text-[11px] text-white/50 min-h-[1.2em]" data-testid="zb-why">{why || (held ? (verdict && !verdict.ok ? verdict.why : `click to set it · R turns · Esc drops it${ghost?.anchor ? ZB_ANCHOR_HINT : ''}`) : selP ? `${FURNITURE[selP.item].name} selected` : 'pick a part, or click one to select it')}</div>
           <div className="text-[10px] text-white/35">Free building: nothing is taken from a bag. The build is saved with the zone; deleting the zone removes it.</div>
         </div>
       </div>
