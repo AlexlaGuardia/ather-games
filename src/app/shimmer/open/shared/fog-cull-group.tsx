@@ -8,6 +8,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { DAY } from './sky-palette'
+import { LEVERS, qualityTier } from './quality'   // M310 s2
 import { dueCheck, fogCullDistance } from './fog-cull'
 import { applyFogCull } from './fog-cull-apply'
 
@@ -34,7 +35,7 @@ export function FogCull({ children }: { children: ReactNode }) {
     L.t += dt
     if (!dueCheck(L.t, dx * dx + dy * dy + dz * dz)) return
     L.t = 0; L.x = p.x; L.y = p.y; L.z = p.z
-    const fog = scene.fog instanceof THREE.Fog ? Math.max(scene.fog.far, DAY.fogFar) : null   // the Wilds fog never reaches past DAY.fogFar
+    const fog = scene.fog instanceof THREE.Fog ? Math.max(scene.fog.far, DAY.fogFar * LEVERS[qualityTier()].drawMul) : null   // the Wilds fog never reaches past DAY.fogFar (x the tier's drawMul, M310 s2)
     const cam = camera as THREE.PerspectiveCamera
     const cull = cam.isPerspectiveCamera && cam.zoom >= 1 ? fogCullDistance(fog, cam.fov, cam.aspect) : Infinity   // zoom >= 1 only narrows the view
     const hidden = applyFogCull(grp, p, cull, hid.current)

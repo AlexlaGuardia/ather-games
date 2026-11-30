@@ -7,7 +7,8 @@ import * as THREE from 'three'
 import { BIOME, type Wilds, type BiomeId, type Tree } from './wilds'
 import { TREE_KINDS, isPruned, regrowIn, subscribeForestry, forestryRev, crownOf, shakeOf, type TreeKind } from './forestry'
 import { TREE_DIAL } from './gather-dials'
-import { useQualityTier, LEVERS } from '../shared/quality'   // BETA M310
+import { useQualityTier, LEVERS, qualityTier } from '../shared/quality'   // BETA M310
+import { drawROf, groundBuildROf, groundDropROf } from './draw-range'   // M310 s2: the rings follow the tier
 import { hasNodeModel, nodeTreeGeometry, nodeTreeMaterial, nodeScale, depOf, nearROf, FAR_WIDEN } from './node-trees'   // M272: a kind with a built model
 import { useFrame } from '@react-three/fiber'
 import { GREG_WAYMARK, isLit, type Waymark } from './waymarks'
@@ -113,10 +114,11 @@ if (typeof window !== 'undefined') (window as unknown as { __groundBuilt?: () =>
  *  toward 25 x 64 pieces (~15 MB of arrays per tile) that were never drawn: browser memory climbed for minutes after arriving
  *  while the renderer's geometry count (drawn pieces only) stayed flat. Now a piece is built only within BUILD_R of the keeper
  *  and given back (geometry disposed, arrays freed) past DROP_R; the gap is hysteresis, so pacing a border never churns. */
-export const GROUND_BUILD_R = DAY.fogFar + 30 + 40   // TREE_DRAW_R (declared below) + 40
+export const GROUND_BUILD_R = DAY.fogFar + 30 + 40   // TREE_DRAW_R (declared below) + 40. The LOW ring; M310 s2: groundBuildROf(tier)
 export const GROUND_DROP_R = DAY.fogFar + 30 + 160
-/** which pieces to build (inRange) and which to give back (drop), by a piece's edge distance to the keeper. PURE. */
-export function groundReach(d: number, r: number): 'build' | 'keep' | 'drop' { const e = d - r; return e < GROUND_BUILD_R ? 'build' : e > GROUND_DROP_R ? 'drop' : 'keep' }
+/** which pieces to build (inRange) and which to give back (drop), by a piece's edge distance to the keeper. PURE.
+ *  M310 s2: the rings are the tier's (draw-range.ts); the defaults are Low's. */
+export function groundReach(d: number, r: number, build = GROUND_BUILD_R, drop = GROUND_DROP_R): 'build' | 'keep' | 'drop' { const e = d - r; return e < build ? 'build' : e > drop ? 'drop' : 'keep' }
 
 /** The ground pieces: frustum-culled by three, and hidden past the fog by distance from the keeper. */
 function Ground({ W, focus, off }: { W: Wilds; focus: Focus; off: { x: number; z: number } }) {
@@ -126,10 +128,10 @@ function Ground({ W, focus, off }: { W: Wilds; focus: Focus; off: { x: number; z
   const built = useRef<(THREE.Mesh | null)[]>([])
   const matRef = useRef(mat); matRef.current = mat
   // build the nearest still-missing piece; false when none is left
-  const buildNext = (lx: number, lz: number, any = false) => {
+  const buildNext = (lx: number, lz: number, any = false, build = GROUND_BUILD_R, drop = GROUND_DROP_R) => {
     let best = -1, bd = Infinity
     plan.forEach((k, i) => { if (built.current[i]) return; const d = Math.hypot(k.cx - lx, k.cz - lz); if (d < bd) { bd = d; best = i } })
-    if (best < 0 || !group.current || (!any && groundReach(bd, plan[best].r) !== 'build')) return false
+    if (best < 0 || !group.current || (!any && groundReach(bd, plan[best].r, build, drop) !== 'build')) return false
     const m = new THREE.Mesh(chunkGeometry(W, plan[best]), matRef.current)
     built.current[best] = m; group.current.add(m)
     return true
@@ -143,22 +145,23 @@ function Ground({ W, focus, off }: { W: Wilds; focus: Focus; off: { x: number; z
   }, [plan])
   useEffect(() => { for (const m of built.current) if (m) m.material = mat }, [mat])
   useEffect(() => {
-    const f = () => { const q = focus.current, lx = q.x - off.x, lz = q.z - off.z; let n = 0; plan.forEach((k, i) => { if (!built.current[i] && Math.hypot(k.cx - lx, k.cz - lz) - k.r < TREE_DRAW_R) n++ }); return n }
+    const f = () => { const q = focus.current, lx = q.x - off.x, lz = q.z - off.z; let n = 0; const R = drawROf(qualityTier()); plan.forEach((k, i) => { if (!built.current[i] && Math.hypot(k.cx - lx, k.cz - lz) - k.r < R) n++ }); return n }
     const b = () => built.current.reduce((n, m) => n + (m ? 1 : 0), 0)
     pendingOf.add(f); builtOf.add(b); return () => { pendingOf.delete(f); builtOf.delete(b) }
   }, [plan, focus, off])
   useFrame(state => {
     const f = focus.current, lx = f.x - off.x, lz = f.z - off.z
+    const t = qualityTier(), R = drawROf(t), B = groundBuildROf(t), D = groundDropROf(t)   // M310 s2: live, so a switch grows / shrinks the ring
     const left = claimBudget(state.clock.elapsedTime)
     if (left > 0 || !budget.built) {
       const t0 = performance.now()
-      while ((performance.now() - t0 < left || !budget.built) && buildNext(lx, lz)) budget.built = true   // nearest first
+      while ((performance.now() - t0 < left || !budget.built) && buildNext(lx, lz, false, B, D)) budget.built = true   // nearest first
       budget.used += performance.now() - t0
     }
     const g = group.current
     plan.forEach((k, i) => { const m = built.current[i]; if (!m) return; const d = Math.hypot(k.cx - lx, k.cz - lz)
-      if (groundReach(d, k.r) === 'drop') { g?.remove(m); m.geometry.dispose(); built.current[i] = null; return }
-      m.visible = d - k.r < TREE_DRAW_R })
+      if (groundReach(d, k.r, B, D) === 'drop') { g?.remove(m); m.geometry.dispose(); built.current[i] = null; return }
+      m.visible = d - k.r < R })
   })
   return <group ref={group} />
 }
@@ -194,6 +197,7 @@ function TreeKindMesh({ trees, kind, focus, off, lod }: { trees: Tree[]; kind: T
   // each DRAWN crown's resting placement, so the one the light is cutting can sway about its base and settle back
   const base = useRef<{ x: number; y: number; z: number; sx: number; sy: number; id: string; bottom: number; yaw?: number }[]>([])
   const tier = useQualityTier()   // M310: High widens the near radius live (a re-lay below)
+  const drawR = drawROf(tier)   // M310 s2: the draw ring is the tier's (a change re-lays below)
   const model = hasNodeModel(kind) && lod !== 'far', nearR = nearROf(kind, undefined, LEVERS[tier].treeNearMul) ?? 0, N2 = nearR * nearR
   // M272: the model's geometry is the shared build plus this mesh's own per-tree pruned amount (0 full .. 1 pruned), and the drawn
   // trees still on a timer (their amount slides each frame: the cut-back right after a prune, the regrow over the timer's end)
@@ -213,7 +217,7 @@ function TreeKindMesh({ trees, kind, focus, off, lod }: { trees: Tree[]; kind: T
   const lay = (fx: number, fz: number) => {
     const tm = model ? crown.current : trunk.current, cm = crown.current; if (!tm || !cm) return
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color()
-    const now = Date.now(), R2 = TREE_DRAW_R * TREE_DRAW_R, lx = fx - off.x, lz = fz - off.z
+    const now = Date.now(), R2 = drawR * drawR, lx = fx - off.x, lz = fz - off.z
     let j = 0
     base.current = []; live.current = []
     const dep = model ? cm.geometry.getAttribute('aDep') as THREE.InstancedBufferAttribute | undefined : undefined
@@ -276,7 +280,7 @@ function TreeKindMesh({ trees, kind, focus, off, lod }: { trees: Tree[]; kind: T
   // ⚠ a kind with no trees on this tile renders null, so its refs are null: lay() checks them
   // (shipped without that guard, every tile missing a kind crashed the page on entering the Wilds, 11-15).
   // A prune (frev) or a new tile re-lays at once; walking re-lays from useFrame.
-  useEffect(() => { laidAt.current = null }, [trees, frev, L, nearR])
+  useEffect(() => { laidAt.current = null }, [trees, frev, L, nearR, drawR])
   if (trees.length === 0) return null
   if (model && mgeo && mmat) return <instancedMesh name={`node-tree-${kind}`} frustumCulled={false} userData={{ sunCaster: true }} ref={crown} args={[mgeo, mmat, trees.length]} />
   // frustumCulled off: an InstancedMesh is culled by its base geometry's bounds at the origin (see open/hillside/page.tsx)

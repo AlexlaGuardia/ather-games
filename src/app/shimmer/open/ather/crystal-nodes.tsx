@@ -16,7 +16,7 @@ import { CRYSTAL_KINDS, SEEPS, isSeep, isStone, isMined, subscribeProspecting, p
 import { isGemKind, nodeGemGeometry, nodeGemMaterial, type GemKind } from './node-gems'   // M272: the four gems, built models
 import { depOf } from './node-trees'
 import { dayProgress, daylight } from '../../engine/day-cycle'
-import { nearOf, sameNear, RELAY_M } from './draw-range'
+import { nearOf, sameNear, RELAY_M, drawR } from './draw-range'
 
 /** one soft round falloff for every node's glow (made once) */
 let SOFT: THREE.CanvasTexture | null = null
@@ -365,14 +365,14 @@ type Focus = React.MutableRefObject<{ x: number; z: number }>
 const NONE: Crystal[] = []
 /** M293: the nodes within the draw range (draw-range.ts) of the keeper, re-picked every RELAY_M walked; all of them with no focus */
 function useNear(all: Crystal[], focus?: Focus, off?: { x: number; z: number }): Crystal[] {
-  const pick = () => { if (!focus) return all; const f = focus.current; return nearOf(all, f.x - (off?.x ?? 0), f.z - (off?.z ?? 0)) }
-  const [near, setNear] = useState(pick)
-  const laid = useRef<{ x: number; z: number; all: Crystal[] } | null>(null)
+  const pick = (r = drawR()) => { if (!focus) return all; const f = focus.current; return nearOf(all, f.x - (off?.x ?? 0), f.z - (off?.z ?? 0), r) }
+  const [near, setNear] = useState(() => pick())
+  const laid = useRef<{ x: number; z: number; all: Crystal[]; r: number } | null>(null)
   useFrame(() => {
-    const f = focus?.current, la = laid.current
-    if (la && la.all === all && (!f || Math.hypot(f.x - la.x, f.z - la.z) <= RELAY_M)) return
-    laid.current = { x: f?.x ?? 0, z: f?.z ?? 0, all }
-    const n = pick(); setNear(prev => sameNear(prev, n) ? prev : n)
+    const f = focus?.current, la = laid.current, r = drawR()   // M310 s2: a tier switch moves the ring: re-pick at once
+    if (la && la.all === all && la.r === r && (!f || Math.hypot(f.x - la.x, f.z - la.z) <= RELAY_M)) return
+    laid.current = { x: f?.x ?? 0, z: f?.z ?? 0, all, r }
+    const n = pick(r); setNear(prev => sameNear(prev, n) ? prev : n)
   })
   return laid.current?.all === all || !laid.current ? near : all   // a new tile list draws whole for the one frame before it is picked
 }

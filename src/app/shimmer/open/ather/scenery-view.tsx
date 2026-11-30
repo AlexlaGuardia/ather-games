@@ -129,9 +129,9 @@ function Template({ need, onBaked }: { need: { item: string } | { room: GladeRoo
 }
 
 const UP = new THREE.Vector3(0, 1, 0)
-function KindInstances({ K, items, ghost, drawR }: { K: SceneryKind; items: readonly PlacedProp[]; ghost?: boolean; drawR?: number }) {
+function KindInstances({ K, items, ghost, drawR }: { K: SceneryKind; items: readonly PlacedProp[]; ghost?: boolean; drawR?: number | (() => number) }) {
   const { parts, need, onBaked } = useBaked(K)
-  const laidAt = useRef<{ x: number; z: number; meshes: THREE.InstancedMesh[] } | null>(null)
+  const laidAt = useRef<{ x: number; z: number; meshes: THREE.InstancedMesh[]; r: number } | null>(null)
   const meshes = useMemo(() => {
     if (!parts || !items.length) return []
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sh = new THREE.Matrix4()
@@ -150,11 +150,12 @@ function KindInstances({ K, items, ghost, drawR }: { K: SceneryKind; items: read
   // M293: with a draw range (the Wilds), only the pieces within drawR of the camera are packed into the instances (as the trees
   // and the crystal nodes: past the fog is fog colour anyway), re-picked every RELAY_M the camera moves; the id list follows
   useFrame(({ camera }) => {
-    if (!drawR || !meshes.length) return
+    const R = typeof drawR === 'function' ? drawR() : drawR   // M310 s2: a getter = the tier's ring, read live (a switch re-packs)
+    if (!R || !meshes.length) return
     const e = camera.matrixWorld.elements, c = { x: e[12], z: e[14] }, la = laidAt.current   // world position (a rig may parent the camera)
-    if (la && la.meshes === meshes && Math.hypot(c.x - la.x, c.z - la.z) <= RELAY_M) return
-    laidAt.current = { x: c.x, z: c.z, meshes }
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sh = new THREE.Matrix4(), r2 = drawR * drawR, ids: string[] = []
+    if (la && la.meshes === meshes && la.r === R && Math.hypot(c.x - la.x, c.z - la.z) <= RELAY_M) return
+    laidAt.current = { x: c.x, z: c.z, meshes, r: R }
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sh = new THREE.Matrix4(), r2 = R * R, ids: string[] = []
     let j = 0
     for (const it of items) {
       const dx = it.x - c.x, dz = it.z - c.z; if (dx * dx + dz * dz > r2) continue
@@ -178,7 +179,7 @@ function RoomPlinth({ p }: { p: PlacedProp }) {
   return r ? <mesh position={[p.x, (p.y + 0.02 + p.low!) / 2, p.z]} rotation-y={r.yaw} raycast={() => {}} userData={{ roomPlinth: p.id }}><boxGeometry args={[r.w - 0.02, p.y + 0.02 - p.low!, r.d - 0.02]} /><meshLambertMaterial color="#b98d5a" /></mesh> : null
 }
 
-export function SceneryView({ items, ghost, drawR }: { items: readonly PlacedProp[]; ghost?: boolean; drawR?: number }) {
+export function SceneryView({ items, ghost, drawR }: { items: readonly PlacedProp[]; ghost?: boolean; drawR?: number | (() => number) }) {
   const byKind = useMemo(() => {
     const m = new Map<string, PlacedProp[]>()
     for (const i of items) { const a = m.get(i.k); if (a) a.push(i); else m.set(i.k, [i]) }

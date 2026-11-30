@@ -45,7 +45,7 @@ const run = (g: AutoGov, fps: number, secs: number, t0: number) => { const out: 
 // 6. the wiring (source reads)
 const src = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8')
 ok(/<QualityPicker \/>/.test(src('../options.tsx')) && /setSettings\(\{ quality: q \}\)/.test(src('../options.tsx')), 'Options > Video carries the picker, saved in the settings store')
-ok(/nearROf\(kind, undefined, LEVERS\[tier\]\.treeNearMul\)/.test(src('../ather/wilds-scene.tsx')) && /\[trees, frev, L, nearR\]/.test(src('../ather/wilds-scene.tsx')), 'trees read the tier and re-lay on a change')
+ok(/nearROf\(kind, undefined, LEVERS\[tier\]\.treeNearMul\)/.test(src('../ather/wilds-scene.tsx')) && /\[trees, frev, L, nearR, drawR\]/.test(src('../ather/wilds-scene.tsx')), 'trees read the tier and re-lay on a change')
 ok(/tierGrassMode\(location\.search, LEVERS\[tier\]\.grass\)/.test(src('../ather/blade-grass-view.tsx')) && /useAutoQuality\(\)/.test(src('../ather/blade-grass-view.tsx')), 'grass reads the tier; Auto samples in the Wilds')
 ok(/sh\.mapSize\.set\(mapSize, mapSize\)/.test(src('./sun-shadow-view.ts')), 'the sun shadow map size reads the tier')
 console.log(fails ? `\n${fails} FAIL` : '\nall ok'); process.exit(fails ? 1 : 0)

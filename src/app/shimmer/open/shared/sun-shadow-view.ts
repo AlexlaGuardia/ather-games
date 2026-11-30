@@ -19,7 +19,7 @@ import { blobAnchors } from './blob-shadows-view'
 import { SUN_SHADOW, snapFocus, shouldRender, sunShadowLive, casterKind, pickKinds, casterScore, pickBodyMeshes } from './sun-shadow'
 
 export type SunFocus = () => { x: number; y: number; z: number } | null
-type Probe = { off?: boolean; on: boolean; lit: boolean; renders: number; bodies: number; props: number; receivers: number; dropped: number; sources: number; copies: number; kinds?: number; cx: number; cz: number }
+type Probe = { off?: boolean; on: boolean; lit: boolean; renders: number; bodies: number; props: number; receivers: number; dropped: number; sources: number; copies: number; kinds?: number; cx: number; cz: number; map?: number }
 type Cand = { mesh: THREE.Mesh; key: string; r: number; draws: number }
 type Hit = { cd: Cand; mw: THREE.Matrix4; score: number }
 
@@ -190,7 +190,7 @@ export function useSunShadow(sunRef: React.RefObject<THREE.DirectionalLight | nu
     if ((st.srcs.length || st.props.length) && (forced || Math.abs(st.c.x - st.fill.x) > SUN_SHADOW.refillStep || Math.abs(st.c.z - st.fill.z) > SUN_SHADOW.refillStep)) refill()
     if (shouldRender({ moved, frame: st.frame, sun: s, forced })) { gl.shadowMap.needsUpdate = true; st.last.set(f.x, f.y, f.z); st.renders++ }
     sunShadowLive.on = s >= SUN_SHADOW.minSun; sunShadowLive.cx = st.c.x; sunShadowLive.cz = st.c.z
-    p.lit = sunShadowLive.on; p.renders = st.renders; p.cx = st.c.x; p.cz = st.c.z
+    p.lit = sunShadowLive.on; p.renders = st.renders; p.cx = st.c.x; p.cz = st.c.z; p.map = sun.shadow.map?.width ?? 0   // M310 s2: the map's REAL size (a tier switch rebuilds it)
     if (process.env.NODE_ENV !== 'production') (window as unknown as { __sunShadowDbg?: unknown }).__sunShadowDbg = { gl, sun, scene }
   })
 }

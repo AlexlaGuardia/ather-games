@@ -4,7 +4,8 @@
 //   · trees: every model kind's near radius x HIGH.treeNearMul (node-trees nearROf; ?treenear / ?goldnear still win)
 //   · grass: the M285 blade grass mounts (it keeps its own < 30 fps step-down, blade-grass.ts govern); ?grass=off still pins it off
 //   · shadows: the M286 s4 sun shadow map at HIGH.shadowMap (same box, finer texels); shadows stay off if the gfx pick says off
-// (Draw distance is NOT a lever yet: DAY.fogFar feeds ~9 module constants. That is slice 2.)
+//   · draw distance (s2): the Ather fog (day + night) at x drawMul, and every ring derived from it (ather/draw-range.ts: trees,
+//     ground build/drop, nodes, decor, the fog cull) scales with it, read live, so a switch grows / shrinks the rings in place
 // Auto starts at Low; after AUTO_WARM s in the Wilds it averages AUTO_WINDOW s of frames: >= AUTO_UP_FPS on a GPU that is not
 // known-weak -> High (live); on High a window under AUTO_FLOOR_FPS -> Low (live) and it stays Low for the session (no flicker).
 // The verdict is remembered with the renderer string it was made on, so a new GPU re-samples.
@@ -17,10 +18,10 @@ export type QualityPick = 'auto' | 'low' | 'high'
 export type QualityTier = 'low' | 'high'
 export const QUALITY_PICKS: readonly QualityPick[] = ['auto', 'low', 'high']
 
-export interface TierLevers { treeNearMul: number; grass: boolean; shadowMap: number }
+export interface TierLevers { treeNearMul: number; grass: boolean; shadowMap: number; drawMul: number }
 export const LEVERS: Readonly<Record<QualityTier, TierLevers>> = {
-  low: { treeNearMul: 1, grass: false, shadowMap: 1024 },   // = today: NODE_NEAR_R as is, grass pinned off, SUN_SHADOW.map
-  high: { treeNearMul: 2, grass: true, shadowMap: 2048 },
+  low: { treeNearMul: 1, grass: false, shadowMap: 1024, drawMul: 1 },   // = today: NODE_NEAR_R as is, grass pinned off, SUN_SHADOW.map, DAY.fogFar
+  high: { treeNearMul: 2, grass: true, shadowMap: 2048, drawMul: 1.5 },   // s2: the fog 200 -> 300 m by day
 }
 
 export const AUTO_WARM = 8, AUTO_WINDOW = 5, AUTO_UP_FPS = 55, AUTO_FLOOR_FPS = 40, AUTO_MAX_DT = 0.5
@@ -64,7 +65,8 @@ let gpuName = ''
 /** the page's renderer string (WEBGL_debug_renderer_info), set once a GL context exists */
 export function setGpu(name: string) { gpuName = name || '' }
 export const gpu = () => gpuName
-const urlTier = (): QualityTier | null => { try { return typeof window === 'undefined' ? null : parseQuality(location.search) } catch { return null } }
+let urlAt: string | null = null, urlPin: QualityTier | null = null   // s2: read every frame by the rings, so parse the url once per change
+const urlTier = (): QualityTier | null => { try { if (typeof window === 'undefined') return null; const q = location.search; if (q !== urlAt) { urlAt = q; urlPin = parseQuality(q) } return urlPin } catch { return null } }
 export function qualityTier(): QualityTier {
   if (typeof window === 'undefined') return 'low'
   const s = getSettings()

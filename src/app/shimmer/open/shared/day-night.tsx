@@ -272,7 +272,7 @@ function makePairs() {
 const lerpInto = (p: { d: THREE.Color; n: THREE.Color; out: THREE.Color }, t: number) => p.out.copy(p.d).lerp(p.n, t)
 
 export function VoxelDayNight(
-  { gloomAt, mistAt, underwaterAt, hourLightOut, shadowFocus }: {
+  { gloomAt, mistAt, underwaterAt, hourLightOut, shadowFocus, farMul }: {
     gloomAt?: (x: number, z: number) => number
     /** Mist thickness 0..1 at a position — same prop shape as `gloomAt`, and the world supplies it
      *  so this file stays ignorant of worldgen. Sampled EVERY frame, unlike gloom: a patch is ~52
@@ -291,6 +291,9 @@ export function VoxelDayNight(
     /** BETA M286 s4: where the ONE sun shadow's box sits (the keeper's feet), or null = none this frame. Omitted = no shadow
      *  (every other page that mounts this rig keeps what it had). Keep it a STABLE function (useCallback / a ref's). */
     shadowFocus?: SunFocus
+    /** BETA M310 s2: the fog's reach x this, read every frame (the Ather passes the quality tier's drawMul, so High sees further
+     *  and a switch is live). Omitted = 1: every other page keeps its fog. */
+    farMul?: () => number
   } = {},
 ) {
   const { scene, camera } = useThree()
@@ -344,7 +347,8 @@ export function VoxelDayNight(
     scene.background = new THREE.Color(DAY.bg)
     scene.fog = fog
     fogRef.current = fog
-    return () => { scene.background = prevBg; scene.fog = prevFog; fogRef.current = null }
+    const w = window as unknown as { __fog?: THREE.Fog }; w.__fog = fog   // M310 s2 probe (checks): the live fog (near / far)
+    return () => { scene.background = prevBg; scene.fog = prevFog; fogRef.current = null; if (w.__fog === fog) delete w.__fog }
   }, [scene])
 
   useFrame((state, dt) => {
@@ -390,7 +394,7 @@ export function VoxelDayNight(
       // The two pulls MULTIPLY rather than add: a mist patch in the Thicket should be the thickest
       // air in the game, and adding two fractions of the same distance would let them cancel out
       // into something milder than either — the one place the world must feel closed.
-      const pull = (1 - GLOOM.fogPull * gd) * (1 - MIST.fogPull * md)
+      const pull = (1 - GLOOM.fogPull * gd) * (1 - MIST.fogPull * md) * (farMul ? farMul() : 1)
       const w = fogUnder(mix(DAY.fogNear, NIGHT.fogNear, sv) * pull,
                          mix(DAY.fogFar, NIGHT.fogFar, sv) * pull, ut, U.surge)
       fog.near = w.near
