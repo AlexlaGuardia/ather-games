@@ -6,7 +6,7 @@ const unit = (x: number, y: number, z: number) => { const l = Math.hypot(x, y, z
 
 // ── slopeShade: the sun is north-west (-x, -z) and low ──
 const flat = slopeShade(0, 1, 0)
-ok(Math.abs(flat - FLAT_SHADE) < 1e-9 && flat > 0.85 && flat < 0.95, `flat ground = ${flat.toFixed(3)} (FLAT_SHADE)`)
+ok(Math.abs(flat - FLAT_SHADE) < 1e-9 && flat > 0.95 && flat < 1.05, `flat ground = ${flat.toFixed(3)} (FLAT_SHADE)`)
 const toSun = slopeShade(...unit(-0.5, 0.7, -0.5)), away = slopeShade(...unit(0.5, 0.7, 0.5))
 ok(toSun > flat * 1.1, `a slope facing the sun is brighter than flat (${toSun.toFixed(3)} > ${flat.toFixed(3)})`)
 ok(away < flat * 0.75, `a slope facing away is clearly darker (${away.toFixed(3)} < 0.75 x flat)`)

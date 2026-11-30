@@ -37,7 +37,7 @@ const BASE_C6 = 27.2, BASE_ABOVE = 53.4, GAIN = 1.5
 const SPREAD_MAX = 200
 // The OTHER side (added after the first after-run read p10 7-10 = shade faces near BLACK, p50 47-61 vs 112: a spread can be
 // won by crushing the shadows, which loses the ground just as surely). A shade face must still read as ground:
-//   p10 >= SHADE_FLOOR = 0.4 x the baseline p50 (112): slopeShade's floor is 0.41 of flat (fly-ground.test 'never black');
+//   p10 >= SHADE_FLOOR = 0.4 x the baseline p50 (112): a shade face must keep at least 0.4 of flat ground's brightness (slopeShade's own floor, fly-ground.test 'never black', is ~0.6);
 //   p50 within [0.75, 1.2] x the baseline p50 (exposure kept: the ground is not darkened wholesale to make the slopes read);
 //   p90 <= 245 (no blown highlights).
 const BASE_P50 = 112, SHADE_FLOOR = 0.4 * BASE_P50, P50_BAND: [number, number] = [0.75 * BASE_P50, 1.2 * BASE_P50], P90_MAX = 245

@@ -435,8 +435,8 @@ export default function BuilderFly(p: Props) {
       {/* M319 (audit C1): the slopes' shape is the BAKED hillshade (fly-ground slopeShade, in the vertex colours); the scene light
           only adds a soft LOW key from the same north-west sun (35 deg up) over a bright sky fill. The first cut (key 1.25 over a
           0.55 fill) stacked a second shadow on the baked one and crushed shade faces to near black (builder-ground-check p10 7). */}
-      <hemisphereLight args={['#ffffff', '#8a8f80', 1.7]} />
-      <directionalLight position={FLY_KEY} intensity={0.75} />
+      <hemisphereLight args={['#ffffff', '#a3a798', 2.0]} />
+      <directionalLight position={FLY_KEY} intensity={0.6} />
       <Rig heightAt={p.heightAt} focus={p.focus} camRef={camRef} pr={pr} walkRef={walkRef} />
       <Lock camRef={camRef} hover={hover} painting={painting} pr={pr} setLocked={setLocked} walkRef={walkRef} />
       <WalkTest camRef={camRef} walkRef={walkRef} setWalking={setWalking} heightAt={p.heightAt} place={p.place} solids={solids} glade={!!p.fixed} />

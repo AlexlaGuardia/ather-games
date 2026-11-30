@@ -11,14 +11,15 @@ export const GRID_M = 32, CONTOUR_M = 10, MAJOR_EVERY = 5, LINE_LIFT = 0.6
 export const SUN_AZ = Math.PI * 1.25, SUN_EL = (35 * Math.PI) / 180
 const SUN: [number, number, number] = [Math.cos(SUN_EL) * Math.cos(SUN_AZ), Math.sin(SUN_EL), Math.cos(SUN_EL) * Math.sin(SUN_AZ)]
 /** the shade on flat ground; a slope turned to the sun goes above it, one turned away below */
-export const FLAT_SHADE = 0.5 + 0.7 * SUN[1]
+export const FLAT_SHADE = 0.66 + 0.6 * SUN[1]
 /**
- * the brightness factor for a unit ground normal (nx, ny, nz): 0.5 + 0.7 * max(0, n . sun), times a steepness darkening
- * (1 - 0.18 * (1 - ny)). Flat = ~0.90; a 35 deg face to the sun = 1.2 x; the same face away = ~0.55 x.
+ * the brightness factor for a unit ground normal (nx, ny, nz): 0.66 + 0.6 * max(0, n . sun), times a steepness darkening
+ * (1 - 0.1 * (1 - ny)). Flat = ~1.0; a 45 deg face to the sun = ~1.2 x; the same face away = ~0.64 x. (The first cut, 0.5 + 0.7,
+ * put shade faces at ~0.5 x in sRGB, and with the scene light on top they read near black on prod: builder-ground-check p10 34-40.)
  */
 export function slopeShade(nx: number, ny: number, nz: number): number {
   const d = Math.max(0, nx * SUN[0] + ny * SUN[1] + nz * SUN[2])
-  return (0.5 + 0.7 * d) * (1 - 0.18 * (1 - Math.max(0, Math.min(1, ny))))
+  return (0.66 + 0.6 * d) * (1 - 0.1 * (1 - Math.max(0, Math.min(1, ny))))
 }
 
 export interface GroundLines { grid: Float32Array; contour: Float32Array; major: Float32Array }
