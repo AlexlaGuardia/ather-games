@@ -253,6 +253,11 @@ try {
           await run(0.13, '({ throttle: 1, steer: 0, handbrake: false })'); await sleep(50); full = await meterEl()
         }
         ok(st > 0.99 && !!full && Math.abs(full.m - st) < 0.005, `HUD meter reads full (HUD ${full?.m}, state ${st.toFixed(3)})`)
+        // those frames drove the car on down the straight: back to its start at stock top, full again (the burst's geometry
+        // as before the HUD wait; the HUD keeps reading full, the meter never left 1)
+        await tp(road.ax, road.az, road.yaw, top)
+        await run(0.3, '({ throttle: 1, steer: 0, handbrake: false })')
+        await kp.evaluate(() => (window as any).__drive.rushFill(1))
         await kp.screenshot({ path: `${out}/rush-full.png` })
         const s1 = await run(1.2, '({ throttle: 1, steer: 0, handbrake: false, rush: true })')
         const mid = await meterEl()
