@@ -94,7 +94,13 @@ ok(SMOKEHOUSE_STOCK.every(x => x.price >= 100 && x.price <= 2_000), 'stock: a pr
   ok(mealRows({ 'crop:ather_wheat:A': 3, 'crop:ather_wheat:C': 1 }).join() === 'crop:ather_wheat:C,crop:ather_wheat:A', 'tab: the grades on hand, in grade order')
   ok(hearthRows(have({})).length === HEARTH_JOBS.length - GRADES.length + 1, 'tab: every other hearth job still shows')
   // the Dewdrop: a raw berry bag item, a dish ingredient, never fed raw, no element
-  ok(DEWDROP === 'dewdrop' && OPEN_ITEMS[DEWDROP]?.name === 'Dewdrop' && ITEM_GROUP[DEWDROP] === 'cooking', 'dewdrop: a cooking bag item named by canon')
+  ok(DEWDROP === 'dewdrop' && OPEN_ITEMS[DEWDROP]?.name === 'Nightbead' && ITEM_GROUP[DEWDROP] === 'cooking', 'dewdrop: a cooking bag item, named Nightbead (save id dewdrop)')
+  ok(/the Dewdrop BERRY is renamed \*\*Nightbead\*\*/.test(gaps), 'canon: Alex 11-30 renames the berry Nightbead')
+  const batch = readFileSync('/root/athernyx/CANON/game/shimmer-lines-batch-2026-11-30a.md', 'utf8'), main = (h: string) => new RegExp(`## ${h}[\\s\\S]*?\\*\\*MAIN:\\*\\* \`([^\`]+)\``).exec(batch)?.[1]
+  ok(/SIGNED by Alex 2026-11-30/.test(batch), 'canon: batch 11-30a is signed')
+  ok(!!main('4a') && DISHES[SPIRIT_MEAL].blurb.startsWith(main('4a')! + ' '), `meal: the signed line, word for word (${main('4a')})`)
+  ok(!!main('4b') && OPEN_ITEMS[DEWDROP].blurb === main('4b'), `nightbead: the signed line, word for word (${main('4b')})`)
+  ok(GRILLED.grilled_rinn_dewdrop?.name === 'Grilled Rinn with Nightbead', 'nightbead: the grill row carries the new name')
   ok(!FRUITS.includes(DEWDROP) && !isFruit(DEWDROP) && dishOf(DEWDROP) === null, 'dewdrop: not a Wilds fruit, never fed raw')
   const dg = Object.entries(GRILLED).filter(([, g]) => g.in.some(c => c.id === DEWDROP))
   ok(dg.length >= 1 && dg.every(([id, g]) => g.in.at(-1)?.id === 'shard_salt' && g.bond > GRILLED.grilled_rinn.bond && g.steep.join() === GRILLED.grilled_rinn.steep.join() && HEARTH_JOBS.some(j => j.out.id === id)), 'dewdrop: grilled into Grilled Rinn for a little more bond, no element of its own, salted')

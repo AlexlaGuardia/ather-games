@@ -81,7 +81,9 @@ try {
     const listed = await p.evaluate(() => [...document.querySelectorAll('[data-panel="alchemy"] [data-infusion]')].map(e => `${e.getAttribute('data-infusion')}:${e.getAttribute('data-can')}`).join())
     // M234 s2 (55261206): the Crusher also lists the spice mix Fiery Fuli Powder (Fuli Powder + Firewort, infusions.ts SPICE_MIXES), listed after the
     // infusions; this bag holds no Firewort, so it shows but is NOT makeable (:0). The bound stays exact: the infusions makeable, the mix present, unmakeable.
-    ok(listed === [...st.els.map(e => `${e}:1`), ...st.mix.map(m => `${m}:0`)].join(), `A the ${st.at} lists ${st.els.join(' + ')}, makeable${st.mix.length ? ` + ${st.mix.join()} listed, not makeable (no Firewort)` : ''} (${listed})`)
+    // M312 (5f5ddecb): the Crusher lists the Shard Salt grind FIRST (alchemy-panel); this bag holds no Raw Mana Shard, so it shows, unmakeable (:0)
+    const grind = st.at === 'crusher' ? ['shard_salt:0'] : []
+    ok(listed === [...grind, ...st.els.map(e => `${e}:1`), ...st.mix.map(m => `${m}:0`)].join(), `A the ${st.at} lists ${st.els.join(' + ')}, makeable${st.mix.length ? ` + ${st.mix.join()} listed, not makeable (no Firewort)` : ''} (${listed})`)
     await shot(`a-${st.at}`)
     for (const el of st.els) {
       const before = await bag()

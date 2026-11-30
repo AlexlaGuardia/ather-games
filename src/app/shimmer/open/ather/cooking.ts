@@ -47,7 +47,8 @@ export const DISHES: Readonly<Record<string, FoodDef & { bond: number }>> = {
   // ★ M112 s4 (Magii #20482 RULED-AFK, athernyx 0e6a593): the SIMPLE SPIRIT MEAL, the Cook's product. Spirit food, no infusion,
   //   so no element and no Steep: bond only, like a roast. Recipe = canon (shimmer-skilling.md:638, Ather Wheat x2 + Shimmerscale)
   //   + Shard Salt (M312); bond = Jin's (canon "better than raw fruit"; a cooked roast gives 2-5). Blurb = placeholder, @lark.
-  simple_spirit_meal: { name: 'Simple Spirit Meal', blurb: `Ather Wheat and a Shimmerscale, cooked plain. ${FEED}`, bond: 5 },
+  // blurb ★ SIGNED (Alex 11-30, CANON/game/shimmer-lines-batch-2026-11-30a.md › 4a MAIN, + FEED as every roast; cooking.test reads it)
+  simple_spirit_meal: { name: 'Simple Spirit Meal', blurb: `Cooked plain, and spirits notice the effort. ${FEED}`, bond: 5 },
 }
 
 /** ★ M234 s2: THE FIRST DISH (canon, alchemy.md › THE RECIPES SIT-DOWN): **Grilled Rinn with Aqual Sauce** (Water), and its
@@ -64,11 +65,15 @@ export const MOONBERRY_BOND = 3
  *  cooking recipe, or is fed RAW to a keeper's own spirit for a little bond (spirit-dishes.ts RAW_FRUIT_BOND); a cooked dish
  *  gives more. Each fruit grills into Grilled Rinn for the same "little more bond" Moonberry's dish gives (alchemy.md). */
 export const SUNFRUIT = 'sunfruit', STONEMELON = 'stonemelon', GREENSCALE_FRUIT = 'greenscale'
-/** ★ M112 s4 (Magii #20482 RULED-AFK): the DEWDROP, a raw berry (cuisine.md:41, Sedge the Well-minder's product). A DISH
+/** ★ M112 s4 (Magii #20482 RULED-AFK): the DEWDROP (named NIGHTBEAD, below), a raw berry (cuisine.md:41, Sedge the Well-minder's product). A DISH
  *  INGREDIENT, no element; NOT one of the Wilds fruits (that roster is locked, and canon grows Dewdrop mortal-side), so it is
  *  never fed raw. Comes into the game from the Burrfolk camp's Well-minder stall (burrfolk.ts). What it adds = Jin's: grilled
  *  into Grilled Rinn it gives the same little more bond a fruit does. */
 export const DEWDROP = 'dewdrop'
+/** ★ Magii #20522 (Alex 11-30): the berry's NAME is Nightbead (Dewdrop Vine stays the herb); the save id stays `dewdrop`. Its line
+ *  is SIGNED: lines batch 11-30a › 4b MAIN (cooking.test reads the canon file). */
+export const NIGHTBEAD = 'Nightbead'
+export const NIGHTBEAD_BLURB = 'Little gel sacs that burst sweet, then tart. Cook it into a dish.'
 export const FRUITS: readonly string[] = [SUNFRUIT, MOONBERRY, STONEMELON, GREENSCALE_FRUIT]
 export const isFruit = (id: string | null | undefined): id is string => !!id && FRUITS.includes(id)
 /** a fruit's bond in a dish, on top of the dish's own (one dial for all four, = Moonberry's) */
@@ -87,7 +92,7 @@ export const GRILLED: Readonly<Record<string, GrillDef>> = {
   grilled_rinn_sunfruit: fruitGrill(SUNFRUIT, 'Sunfruit'),
   grilled_rinn_stonemelon: fruitGrill(STONEMELON, 'Stonemelon'),
   grilled_rinn_greenscale: fruitGrill(GREENSCALE_FRUIT, 'Greenscale'),
-  grilled_rinn_dewdrop: fruitGrill(DEWDROP, 'Dewdrop'),   // M112 s4 (placeholder name of canon names, @lark)
+  grilled_rinn_dewdrop: fruitGrill(DEWDROP, NIGHTBEAD),   // M112 s4 (placeholder name of canon names, @lark)
 }
 
 /** BETA M206 (world, Alex 11-26): THE RINNSHOP'S FILET TAB prepares a caught rinn. Jin's pick of the Ather's own roster

@@ -5,7 +5,7 @@
 //   stall shows two wares · B1 buys the Health Salve (graded D) for its dewls · B2 short of dewls = refused, nothing changes
 //   N1 stall 1, whose stock this keeper last saw different: the signed newstock bark · B3 a second sale there (Glowfin)
 //   R1 a reload keeps the bag (every ware + the dewls left). Canon: dewls only, no item swaps (shimmer-folds-settlements.md).
-// ★ M112 s4 (Magii #20482): each stall has a third row. B1b the Brewer's Mana Elixir (D) at stall 0 · B5 the Well-minder's Dewdrop
+// ★ M112 s4 (Magii #20482): each stall has a third row. B1b the Brewer's Mana Elixir (D) at stall 0 · B5 the Well-minder's Nightbead
 //   at stall 1 · stall 2: B6 the Cook's Simple Spirit Meal, then B2 (moved here: the bag is short only once everything is bought)
 //   a second Spirit Meal with too few dewls = refused, nothing changes. Feeding the meal to a spirit = m112s4-feed-check (owner).
 // RED before s3: the camp's stalls had nobody to talk to (no E target), so T1 fails.
@@ -29,7 +29,7 @@ const SIGNED = {   // ★ batch 11-23b › D5 + 11-25b › B (SIGNED, Alex), as 
 }
 const tiles = (JSON.parse(readFileSync('public/open/wilds/tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number }[] }).tiles
 const S0 = CAMP_POSTS[0], S1 = CAMP_POSTS[1], K0 = CAMP_STOCK[0][0], K1 = CAMP_STOCK[1][0]   // apothecary (salve), rinner (glowfin)
-const S2 = CAMP_POSTS[2], K0b = CAMP_STOCK[0][2], K1b = CAMP_STOCK[1][2], K2 = CAMP_STOCK[2][2]   // s4: brewer (Mana Elixir), wellminder (Dewdrop), cook (Spirit Meal)
+const S2 = CAMP_POSTS[2], K0b = CAMP_STOCK[0][2], K1b = CAMP_STOCK[1][2], K2 = CAMP_STOCK[2][2]   // s4: brewer (Mana Elixir), wellminder (Nightbead), cook (Spirit Meal)
 const P0 = WARES[K0], P1 = WARES[K1], P0b = WARES[K0b], P1b = WARES[K1b], P2 = WARES[K2]
 const DEWLS = P0.price + P0b.price + P1.price + P1b.price + P2.price + 5
 if (K0b !== 'brewer' || K1b !== 'wellminder' || K2 !== 'cook') throw new Error(`camp stock moved: ${JSON.stringify(CAMP_STOCK)}`)
@@ -118,7 +118,7 @@ try {
   ok(await poll(async () => (await countIn('dewl')) === d1 - P1.price && (await countIn(P1.product.id)) === g1 + 1, 8000), `B3. ${P1.price} dewls -> 1 ${P1.product.id}`)
   const w1 = await countIn(P1b.product.id)
   ok(await pick(BURR_LABEL.swap(K1b)), `B5a. picked "${BURR_LABEL.swap(K1b)}"`)
-  ok(await poll(async () => (await countIn('dewl')) === d1 - P1.price - P1b.price && (await countIn(P1b.product.id)) === w1 + 1, 8000), `B5. ${P1b.price} dewls -> 1 ${P1b.product.id} (the Dewdrop)`)
+  ok(await poll(async () => (await countIn('dewl')) === d1 - P1.price - P1b.price && (await countIn(P1b.product.id)) === w1 + 1, 8000), `B5. ${P1b.price} dewls -> 1 ${P1b.product.id} (the Nightbead)`)
   await p.screenshot({ path: `${out}/camp-stall2-1280.png` })
   await pick(ASK.bye); await sleep(1000)
   // ── stall 2 (s4): the Cook's Simple Spirit Meal, then the refusal once the bag is short ──
