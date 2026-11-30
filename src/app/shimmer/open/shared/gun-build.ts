@@ -200,8 +200,8 @@ export const bakedBuild = (id: BenchKitId): GunBuild => ({ ...BUILD_ZERO, ...(BU
 
 // ── M150 s6 (Alex 11-29: all 6 family guns LIVE): THE GAME'S BUILDS, the one place Alex's dials land. gun-build.json is written by the
 //    owner route /shimmer/save-gun-build (the bench's "Send my dials to the game"), imported here, so a sent dial is live in the game at
-//    the next deploy. A gun the file does not name falls back to BUILD_BAKED (the bench defaults as they stood). The Twins and the
-//    bench-only Grinder never read it (Twins: M152's own bake; Grinder: no player holds it).
+//    the next deploy. A gun the file does not name falls back to BUILD_BAKED (the bench defaults as they stood). The bench-only Grinder
+//    never reads it (no player holds it). M152 s2: the Twins DO (the pair is live; a sent Twins dial lands like the family's).
 /** a gun-build.json body, cleaned: only known bench guns, every dial present and in range */
 export function cleanBuildFile(o: unknown): Partial<Record<BenchKitId, GunBuild>> {
   const out: Partial<Record<BenchKitId, GunBuild>> = {}
@@ -230,7 +230,7 @@ export const buildFileText = (f: Partial<Record<BenchKitId, GunBuild>>): string 
 export const GAME_BUILDS: Readonly<Partial<Record<BenchKitId, GunBuild>>> = cleanBuildFile(savedBuilds)
 /** the build the GAME draws a family gun with: Alex's sent dials (gun-build.json), else the baked bench default */
 export const gameBuild = (id: BenchKitId, file: Partial<Record<BenchKitId, GunBuild>> = GAME_BUILDS): GunBuild =>
-  id in V2_GUNS && file[id] ? { ...file[id]! } : bakedBuild(id)
+  (id in V2_GUNS || id === 'twins') && file[id] ? { ...file[id]! } : bakedBuild(id)
 
 // ── saved on this browser (a dev tool's numbers, a DEVICE key: keeper-local.test DEVICE_KEYS) ──
 export const GUN_BUILD_KEY = 'open:gun-build.v1'

@@ -64,6 +64,13 @@ export function twinsAimBlend(adsT: number): number {
 }
 
 // ── saved on this browser ──
+/** M152 s2 (RULED b9d6897): the pair's ONE core in two halves, one rune in each gun = a 2-rune word. The LEFT gun holds rune 1 (the
+ *  birth-rune match; it fires first, gunplay pairHand), the RIGHT gun rune 2. `runes` = the Twins' sigil as cut (gun-sigil sigilOf);
+ *  a rune not yet cut = null (its half blank). A third letter has no half to sit in. */
+export function twinRunes(runes: readonly string[]): { left: string | null; right: string | null } {
+  return { left: runes[0] ?? null, right: runes[1] ?? null }
+}
+
 export const TWINS_PLACE_KEY = 'open:twins-place.v1'
 export function loadTwinsPlace(): TwinsPlace {
   try { const raw = typeof localStorage === 'undefined' ? null : localStorage.getItem(TWINS_PLACE_KEY); return cleanTwinsPlace(raw ? JSON.parse(raw) : null) }

@@ -54,7 +54,9 @@ ok(oldGuns('?guns=old') && !oldGuns('?guns=new') && !oldGuns(''), '?guns=old rea
 const any = { ...bakedBuild('roar'), scale: 1.11 }
 ok(gameBuild('roar', { roar: any }).scale === 1.11, 'gameBuild: a gun the file names takes the file')
 ok(gameBuild('roar', {}).scale === bakedBuild('roar').scale, 'gameBuild: a gun the file does not name takes the bake')
-ok(gameBuild('twins', { twins: { ...bakedBuild('twins'), scale: 0.5 } }).scale === bakedBuild('twins').scale, 'gameBuild: the Twins ignore the file')
+ok(gameBuild('twins', { twins: { ...bakedBuild('twins'), scale: 0.5 } }).scale === 0.5, 'gameBuild: the Twins take the file (M152 s2; was: ignore it)')
+ok(gameBuild('grinder', { grinder: { ...bakedBuild('grinder'), scale: 0.5 } }).scale === bakedBuild('grinder').scale, 'gameBuild: the bench-only Grinder ignores the file')
+ok(BUILD_DIALS.every(d => GAME_BUILDS.twins?.[d.k] === BUILD_BAKED.twins?.[d.k]), 'twins: gun-build.json = the M266 bake (no look change on the switch)')
 // seeded 11-29 from Alex's own browser (open:gun-build.v1), word for word: it equals the M265 bake
 const file = JSON.parse(readFileSync(join(__dirname, 'gun-build.json'), 'utf-8'))
 for (const id of LIVE_FAMILY) ok(BUILD_DIALS.every(d => GAME_BUILDS[id]?.[d.k] === file[id]?.[d.k] && file[id]?.[d.k] === BUILD_BAKED[id]?.[d.k]), `${id}: gun-build.json = Alex's saved dials (= the M265 bake)`)

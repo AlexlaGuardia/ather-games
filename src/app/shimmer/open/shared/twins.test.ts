@@ -5,6 +5,12 @@ import { readFileSync } from 'node:fs'
 import { TWINS_GUN, TWINS_FIRED, TWINS_REACH, TWINS_SHELL, TWINS_RELOAD, twinsBarrel, paper, shellAt, ttk, newcomerPair, withTwins } from './twins-sim'
 import { RANGE_GUNS, stepGun, pairHand, type GunState, type Muzzle, type Round } from './gunplay'
 import { M151, SHAMBLER, newCombat, stepTrigger, stepCombat, type Terrain } from '../ather/combat'
+import * as THREE from 'three'
+import { twinRunes } from './twins-place'
+import { slotOfGun, equip, newLoadout } from './loadout'
+import { gunProp, TWIN_L, TWIN_R } from './held-gun-prop'
+import { gameBuild, bakedBuild } from './gun-build'
+import { sigilOf } from './gun-sigil'
 
 let pass = 0; const fails: string[] = []
 const ok = (c: boolean, l: string) => { if (c) pass++; else fails.push(l) }
@@ -98,6 +104,28 @@ ok(pair.pack.died === 0, `pack: ${pair.pack.died}/60 deaths with the Twins as th
 // M152 LIVE: the Twins ARE on the live rack (their pre-rhythm row, once) and fire held; the sim's as-fired swap is put back
 ok(RANGE_GUNS.filter(g => g.id === 'twins').length === 1 && RANGE_GUNS.find(g => g.id === 'twins') === TWINS_GUN && M151.hold.filter(x => x === 'twins').length === 1, 'the Twins are wired (RANGE_GUNS row + M151.hold) and the sim puts the rack back')
 ok(withTwins(() => RANGE_GUNS.some(g => g.id === 'twins')), 'withTwins racks them for the sim only')
+
+// (s2) M152 s2: the sidearm in the game. Secondary slot, one core in two halves (rune 1 left, rune 2 right), Alex's numbers as fired,
+// the pair in a keeper's two hands (peer / figure prop), the game's build read from gun-build.json.
+{
+  const stats = JSON.parse(readFileSync('/root/cortex/watch/packets/2026-11-29-alex-gun-stats.json', 'utf8').toString()).twins
+  ok(slotOfGun(TWINS_GUN) === 'secondary', 's2: the Twins land in the SECONDARY slot (a sidearm)')
+  const lo = equip({ ...newLoadout(), guns: ['charred-rifle', 'twins'] }, 'secondary', 'twins')
+  ok(lo.secondary === 'twins', `s2: equip puts them in the secondary (${lo.primary}/${lo.secondary})`)
+  ok(JSON.stringify(twinRunes(['stone', 'lightning'])) === '{"left":"stone","right":"lightning"}', 's2: rune 1 in the LEFT gun, rune 2 in the RIGHT')
+  ok(JSON.stringify(twinRunes(['stone'])) === '{"left":"stone","right":null}' && JSON.stringify(twinRunes([])) === '{"left":null,"right":null}', 's2: an uncut half is blank')
+  ok(JSON.stringify(twinRunes(sigilOf({ ...lo, fit: { twins: { sigil: ['a', 'b'] } } } as never, 'twins').runes)) === '{"left":"a","right":"b"}', 's2: read off the Twins\' fitted sigil')
+  ok(pairHand(0) === 'left' && TWINS_GUN.clip === 4, 's2: the LEFT gun (rune 1) fires first, 4 rounds a clip')
+  ok(TWINS_FIRED.damage === stats.damage && TWINS_FIRED.crit === stats.crit && TWINS_FIRED.pellets === stats.pellets && TWINS_FIRED.projSpeed === stats.projSpeed,
+    `s2: as fired = Alex's bench stats (${TWINS_FIRED.pellets} x ${TWINS_FIRED.damage}, head ${TWINS_FIRED.crit}, speed ${TWINS_FIRED.projSpeed})`)
+  ok(TWINS_GUN.adsSpread < TWINS_GUN.hipSpread && TWINS_GUN.adsMove < TWINS_GUN.hipMove, 's2: aimed = a little tighter, a slower walk')
+  ok(gameBuild('twins', { twins: { ...bakedBuild('twins'), width: 1.2 } }).width === 1.2, 's2: a Twins build sent to gun-build.json lands in the game')
+  const g = gunProp('twins'), l = g.getObjectByName(TWIN_L), r = g.getObjectByName(TWIN_R)
+  let ml = 0, mr = 0; l?.traverse(o => { if ((o as { isMesh?: boolean }).isMesh) ml++ }); r?.traverse(o => { if ((o as { isMesh?: boolean }).isMesh) mr++ })
+  ok(!!l && !!r && ml > 0 && ml === mr, `s2: the prop holds two guns (left ${ml} meshes, right ${mr}), one per hand`)
+  const bl = new THREE.Box3().setFromObject(l!), br = new THREE.Box3().setFromObject(r!)
+  ok(Math.abs((bl.min.x + bl.max.x) / 2) < 0.03 && Math.abs((br.min.x + br.max.x) / 2) < 0.03, `s2: each gun sits on its own grip (x centres ${((bl.min.x + bl.max.x) / 2).toFixed(3)}, ${((br.min.x + br.max.x) / 2).toFixed(3)})`)
+}
 
 console.log(`twins: ${pass}/${fails.length}`); for (const f of fails) console.log('  FAIL', f)
 if (fails.length) process.exit(1)

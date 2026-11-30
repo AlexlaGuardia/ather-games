@@ -8,7 +8,7 @@ import * as THREE from 'three'
 import { BlobAnchor } from './blob-shadows-view'   // BETA M286 s1
 import { buildKeeper, poseKeeper } from './keeper-figure'
 import { mergeKeeper, disposeMergedKeeper } from './keeper-merge'
-import { gunProp } from './held-gun-prop'   // M27 slice 4: a peer's held gun on the right hand
+import { gunProp, TWIN_L } from './held-gun-prop'   // M27 slice 4: a peer's held gun on the right hand; M152 s2: the Twins' left gun on the left
 import type { Look } from './keeper-look'
 import { proportionsFor, type Proportions } from './keeper-proportions'
 import type { SculptWear } from './sculpt-wear'   // BETA M301 s2: the owner's dev skin
@@ -82,12 +82,14 @@ export function KeeperFigure({ look, drive, spin = 0, yaw = 0, gun = null, shape
     })
   }, [body, farBody, probe])
   // the gun rides the BODY, following 'hand-r' each frame (the hand mesh is scaled to a mitten: a child would shrink with it)
-  const prop = useRef<THREE.Group | null>(null)
+  const prop = useRef<THREE.Group | null>(null), propL = useRef<THREE.Object3D | null>(null)
   useEffect(() => {
     if (!gun) return
     const g = gunProp(gun); g.rotation.y = Math.PI   // the figure faces +Z; the prop's barrel is built down -Z
+    const l = g.getObjectByName(TWIN_L)   // M152 s2: the Twins' left gun rides the LEFT hand
+    if (l) { g.remove(l); l.rotation.y = Math.PI; body.group.add(l); propL.current = l }
     body.group.add(g); prop.current = g
-    return () => { body.group.remove(g); prop.current = null }
+    return () => { body.group.remove(g); if (l) body.group.remove(l); prop.current = null; propL.current = null }
   }, [gun, body])
   const host = useRef<THREE.Group>(null)
   const t = useRef(0)
@@ -131,6 +133,8 @@ export function KeeperFigure({ look, drive, spin = 0, yaw = 0, gun = null, shape
     }
     const hand = prop.current && body.group.getObjectByName('hand-r')
     if (prop.current && hand) prop.current.position.set(hand.position.x, hand.position.y + 0.02, hand.position.z + 0.06)
+    const handL = propL.current && body.group.getObjectByName('hand-l')
+    if (propL.current && handL) propL.current.position.set(handL.position.x, handL.position.y + 0.02, handL.position.z + 0.06)
   })
   return <group ref={host} rotation-y={yaw}><BlobAnchor r={0.3} kind="keeper" /><primitive object={body.group} />{farBody && <primitive object={farBody.group} />}</group>   // M286 s1: the blob anchor
 }

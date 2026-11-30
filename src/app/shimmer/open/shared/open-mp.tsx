@@ -24,7 +24,7 @@ import { useParty } from '@/lib/party'
 import { useAccount } from '@/lib/accounts/use-account'
 import { FolkModel, folkLook, FOLK_HEIGHT } from './folk-model'
 import { HELD_KIND, heldDue, newHeldSend, decodeHeld } from './held-gun'   // BETA M27 slice 4
-import { gunProp } from './held-gun-prop'
+import { gunProp, TWIN_L } from './held-gun-prop'
 import { gaitOf, smoothSpeed, GAIT_WALK, type Gait } from './mate-gait'   // BETA M156: mates walk
 import { clipForPeer, type ClipId } from './keeper-clips'   // BETA M295: a peer plays the same placeholder clips as the local doll
 import { THIRD } from './third-person'
@@ -187,7 +187,7 @@ function Peer({ peer, rig, seed, ground }: { peer: RemotePlayer; rig: boolean; s
 
 /** a held gun on a rig that names no hand (the folk rig, the far capsule): at the right side, about hand height */
 function GunAt({ id }: { id: string }) {
-  const g = useMemo(() => { const x = gunProp(id); x.rotation.y = Math.PI; x.position.set(-0.36, 0.9, 0.12); return x }, [id])
+  const g = useMemo(() => { const x = gunProp(id); x.rotation.y = Math.PI; x.position.set(-0.36, 0.9, 0.12); x.getObjectByName(TWIN_L)?.position.set(-0.72, 0, 0); return x }, [id])   // M152 s2: the Twins' left gun at the left side (the group is turned half round)
   return <primitive object={g} />
 }
 
