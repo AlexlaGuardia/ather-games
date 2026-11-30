@@ -1,0 +1,80 @@
+// BETA M314 roll-out #3 (the first COPY prop; Alex 11-30 "copies run beside, fade"): Vulnavex's idle_copies (docs/looks/idle-props-2026-11-30,
+// tools/build_idle_copies_vulnavex.py). Run: npx tsx src/app/shimmer/open/ather/spirit-idle-copies.test.ts . Drives the REAL body (spirit-rig-body)
+// on the shipped glb: the plain idle keeps her two copies away, every 3rd loop plays idle_copies, the copies grow out of her, RUN (legs moving)
+// round her clear of her body on the ground, then slide back into her and shrink away; she glances / follows them with her head, her paws
+// never move off the idle's, her body = the plain idle outside the pose window, and the swaps do not pop.
+import * as fs from 'fs'
+import * as THREE from 'three'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { makeRigBody, type RigGltf } from './spirit-rig-body'
+import { AWAKENED_FORMS } from './spirit-models'
+;(globalThis as unknown as { self: unknown }).self = globalThis
+let pass = 0; const fails: string[] = []
+const ok = (c: boolean, m: string) => { if (c) pass++; else fails.push(m) }
+const look = AWAKENED_FORMS.vulnavex, buf = fs.readFileSync(`${__dirname}/../../../../../public${look.url}`)
+const meta = JSON.parse(fs.readFileSync(`${__dirname}/../../../../../docs/looks/idle-props-2026-11-30/vulnavex-idle-copies.json`, 'utf8'))
+const WIN = meta.pose_window_s as number[], S = meta.size as number, NV = meta.copy_verts as number
+new GLTFLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer, '', g0 => {
+  const g = g0 as unknown as RigGltf, m = new THREE.MeshBasicMaterial()
+  const idle = g.animations.find(a => a.name === 'idle')!, vc = g.animations.find(a => a.name === 'idle_copies')
+  ok(!!vc && look.glow?.part === 'aura' && look.glow.energy === true, 'her glb has idle_copies; her aura (the two copies) glows as energy (see-through)')
+  if (!vc) return done()
+  const T = idle.duration
+  ok(Math.abs(vc.duration - T) < 1e-3, `idle_copies = one idle loop (${vc.duration.toFixed(3)} s vs idle ${T.toFixed(3)} s)`)
+  for (const c of ['walk', 'run', 'idle', 'sit', 'lie']) ok(!g.animations.find(a => a.name === c)!.tracks.some(t => /^b_e\d_/.test(t.name)), `${c}: no copy track (the copies are an idle move only)`)
+  const b = makeRigBody(g, look.rig!, { skin: m, glow: m, halo: m, eye: m }, look.glow!.part)
+  const roots = [0, 1].map(k => b.bones.find(x => x.name === `b_e${k}_root`)!), cpaw = [0, 1].map(k => b.bones.find(x => x.name === `b_e${k}_fl_paw`)!)
+  const paws = b.bones.filter(x => /^b_(fl|fr|hl|hr)_paw$/.test(x.name)), headB = b.bones.find(x => x.name === 'b_head')!
+  ok(roots.every(Boolean) && cpaw.every(Boolean) && paws.length === 4, `two copy skeletons (b_e0_*, b_e1_*) + her four paws (${roots.filter(Boolean).length}, ${paws.length})`)
+  const aura = b.meshes[look.glow!.part]!, nA = aura.geometry.getAttribute('position').count, nB = b.meshes.body.geometry.getAttribute('position').count
+  ok(nA === 2 * NV, `aura = the two copies (${nA} verts = 2 x ${NV})`)
+  const s = new THREE.Vector3(), v = new THREE.Vector3(), inv = new THREE.Matrix4(), dt = 1 / 30, o = { look: 0, sniff: 0, tilt: 0 }
+  type Row = { t: number; sc: number[]; idle: string; jump: number; low: number; r: number[]; cp: number[]; paws: THREE.Vector3[]; head: THREE.Quaternion; body: THREE.Vector3[]; near: number }
+  const rows: Row[] = [], prev: THREE.Vector3[] = []
+  const bodyBox = new THREE.Box3()
+  for (let k = 0; k * dt < 5 * T + 0.2; k++) {
+    b.step(dt, 'idle', 0, 1, o); b.root.updateMatrixWorld(true); inv.copy(b.root.matrixWorld).invert()
+    const sc = roots.map(r => r.getWorldScale(s).x), r = roots.map(x => { x.getWorldPosition(v).applyMatrix4(inv); return Math.hypot(v.x, v.z + 0.35) })
+    const cp = cpaw.map(x => x.getWorldPosition(v).applyMatrix4(inv).y)
+    let low = 9, near = 9; bodyBox.makeEmpty(); const body: THREE.Vector3[] = []; let jump = 0
+    for (let i = 0, j = 0; i < nB; i += 97, j++) { b.at('body', i, v).applyMatrix4(inv); body.push(v.clone()); bodyBox.expandByPoint(v); if (prev[j]) jump = Math.max(jump, v.distanceTo(prev[j])); prev[j] = v.clone() }
+    for (let c = 0; c < 2; c++) { if (sc[c] < 0.97 * S) continue
+      for (let i = c * NV; i < (c + 1) * NV; i += 3) { b.at('aura', i, v).applyMatrix4(inv); low = Math.min(low, v.y); near = Math.min(near, bodyBox.distanceToPoint(v)) } }
+    rows.push({ t: (k + 1) * dt, sc, idle: (b.state() as { idle?: string }).idle ?? '?', jump, low, r, cp, near,
+      paws: paws.map(p => p.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv)), head: headB.getWorldQuaternion(new THREE.Quaternion()), body })
+  }
+  // loops: idle 0..T, idle T..2T, idle_copies 2T..3T, idle 3T..5T
+  const inSpan = (a: number, c: number) => rows.filter(r => r.t > a + 0.1 && r.t < c - 0.1)
+  const plainA = inSpan(0, 2 * T), vr = inSpan(2 * T, 3 * T), plainB = inSpan(3 * T, 5 * T), mx = (r: Row) => Math.max(...r.sc)
+  ok(plainA.every(r => mx(r) < 0.01 && r.idle === 'idle'), `loops 1 + 2: the plain idle, copies away (max scale ${Math.max(...plainA.map(mx)).toFixed(4)})`)
+  ok(vr.every(r => r.idle === 'idle_copies'), `loop 3: idle_copies plays its whole loop (${vr.filter(r => r.idle !== 'idle_copies').length} frames not)`)
+  const out = vr.filter(r => mx(r) > 0.8 * S).length / vr.length
+  ok(out > 0.25 && out < 0.7, `the copies are out for part of it, then gone (${(out * 100).toFixed(0)}% of the loop at full size)`)
+  ok(plainB.every(r => mx(r) < 0.01 && r.idle === 'idle'), 'loops 4 + 5: back to the plain idle, copies away')
+  const full = vr.filter(r => mx(r) > 0.97 * S)
+  for (const c of [0, 1]) {
+    const f = vr.filter(r => r.sc[c] > 0.97 * S)
+    ok(f.length > 20 && Math.min(...f.map(r => r.r[c])) > 0.7, `copy ${c} runs ROUND her, clear of her middle (nearest ${Math.min(...f.map(r => r.r[c])).toFixed(2)} glb from her centre)`)
+    const ys = f.map(r => r.cp[c]); ok(Math.max(...ys) - Math.min(...ys) > 0.04, `copy ${c} RUNS: its front paw lifts and lands (${(Math.max(...ys) - Math.min(...ys)).toFixed(3)} glb)`)
+    const shown = vr.filter(r => r.sc[c] > 0.01), first = shown[0], last = shown[shown.length - 1]
+    ok(!!first && !!last && first.r[c] < 0.5 && last.r[c] < 0.5, `copy ${c} peels out of her and fades back INTO her (from ${first?.r[c].toFixed(2)}, ends ${last?.r[c].toFixed(2)} glb from her centre)`)
+  }
+  const low = Math.min(...full.map(r => r.low))
+  ok(low > -0.012 && low < 0.04, `the copies run ON the ground, not through it (lowest copy vertex ${(low * 1000).toFixed(1)} mm glb)`)
+  ok(Math.min(...full.map(r => r.near)) > 0.02, `the copies never run through her (2 cm clear) (nearest copy vertex to her body box ${Math.min(...full.map(r => r.near)).toFixed(3)} glb)`)
+  // her body vs the plain idle at the same phase
+  const at = (t: number) => rows.reduce((a, r) => Math.abs(r.t - t) < Math.abs(a.t - t) ? r : a)
+  const dev = (vt: number) => { const a = at(2 * T + vt), c = at(T + vt); return Math.max(...a.body.map((p, i) => p.distanceTo(c.body[i]))) }
+  const outside = [0.2, 0.4, 4.45, 4.6].map(dev), inside = [1.2, 2.0, 2.8].map(dev)
+  ok(Math.max(...outside) < 0.004, `outside the pose window her body = the plain idle (max ${(Math.max(...outside) * 1000).toFixed(2)} mm glb)`)
+  ok(Math.min(...inside) > 0.03, `while they run she is POSED (head follows them), not the idle (min body move vs idle ${Math.min(...inside).toFixed(3)} glb)`)
+  const hd = [1.0, 1.5, 2.0, 2.5, 3.0].map(t => at(2 * T + t).head.angleTo(at(T + t).head)); ok(Math.max(...hd) > 0.3, `her head turns to the copies (max head turn vs idle ${Math.max(...hd).toFixed(2)} rad)`)
+  const pd = Math.max(...vr.map(r => { const c = at(r.t - T); return Math.max(...r.paws.map((p, i) => p.distanceTo(c.paws[i]))) }))
+  ok(pd < 0.001, `her paws stay planted: every paw = the plain idle's the whole loop (max ${(pd * 1000).toFixed(3)} mm glb)`)
+  const med = [...rows.map(r => r.jump)].sort((a, c) => a - c)[rows.length >> 1], seam = rows.filter(r => [2, 3].some(l => Math.abs(r.t - l * T) < 2.5 * dt)).map(r => r.jump)
+  ok(Math.max(...seam) < Math.max(4 * med, 0.004), `the swaps at the seams do not pop (max per-frame body move there ${Math.max(...seam).toFixed(4)} glb, median ${med.toFixed(4)})`)
+  ok(WIN.length === 2, 'pose window read from the build metrics')
+  b.step(dt, 'walk', 0.02, 1, o); b.root.updateMatrixWorld(true); ok(Math.max(...roots.map(r => r.getWorldScale(s).x)) < 0.01, 'walk after a variant: copies away')
+  b.dispose(); done()
+}, e => { console.error(e); process.exit(1) })
+function done() { console.log(`spirit-idle-copies: ${pass} pass, ${fails.length} fail`); if (fails.length) { for (const f of fails) console.log('  FAIL', f); process.exit(1) } console.log('ALL PASS') }

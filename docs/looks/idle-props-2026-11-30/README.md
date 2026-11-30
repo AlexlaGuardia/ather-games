@@ -70,3 +70,26 @@ byte prefix, asserted; body / eyes / lamp unchanged). Metrics: luminthar-idle-fo
 - **Glow:** Luminthar's look gets `energy: true` (M250 crackle, no new shader); it also hits her lamp (her aura was her lamp alone).
 - Test: src/app/shimmer/open/ather/spirit-idle-forks.test.ts 12/0 (the real body: plain idle forks away, loop 3 idle_forks its whole 4.8 s,
   forks out ~1/3, tips on the floor, body = idle outside the window and posed inside, seams no pop). Mutations red: floor -3 cm, no pose, no put-away.
+
+## Roll-out #3, 2026-11-30 (M314, the first COPY prop; Alex 11-30 "Copies run beside, fade": sprites-M314-copies): VULNAVEX (#53) `idle_copies`
+`tools/build_idle_copies_vulnavex.py` (run under `uv run --offline --with fast_simplification --with scipy --with numpy`, behind memgate; deterministic,
+same md5 twice) writes the LIVE public/open/spirits/vulnavex-rigged.glb from her echo-stripped glb at 878eaa04 (old BIN = byte prefix, asserted;
+body / eyes unchanged). Metrics: vulnavex-idle-copies.json.
+- **Copies:** her body (9408 tris) decimated to 3500 tris each (fast_simplification), skin weights from the nearest body vertex, tinted her gold
+  (#ffcf5a x her own shading as luma). Each rides its OWN copy of her 24-bone skeleton (b_e0_* / b_e1_*, under b_e<k>_root, a child of b_root),
+  REST scale 1e-3, so no other clip shows them. Both are merged into a NEW `aura` mesh (the game draws body / eyes / glow part only).
+- **Translucent:** her look gets `energy: true` (M250: see-through additive + crackle). She had no aura before, so it touches only the copies.
+- **Fade:** the material cannot fade per copy, so a copy fades by SCALE + SLIDE: it grows out of her body as it slides out (full size only once
+  clear of her), and at the end it slides back into her and shrinks to 1e-3. No new shader, no vertex-colour animation.
+- **Move:** one idle loop (4.8 s). Copy 0 peels off her right at 0.75 s, copy 1 her left at 1.05 s; each runs ~1.2 laps of an ellipse round
+  her (1.0 x 1.65 glb, centred on her middle), legs on her RUN clip at the phase their feet cover (stride = clipV.run x run length x 0.86),
+  heading = real velocity, root takes the run's bounce; copy 1 = copy 0 turned half way round her, so they chase (a mirrored pair met head-on).
+  Back in her by 3.35 / 3.65 s. Out at full size ~49% of the loop.
+- **Pose (pose over prop):** a quick head-up flinch as the first peels off, then neck + head yaw follow the copies (low-passed, up to 0.86 rad,
+  looks ahead when they are behind her), tail up + swish while they run, settled by 4.3 s. Only neck / head / tail move: every leg hangs off
+  the pelvis / chest, so her paws = the idle's (0.000 mm).
+- **Budget:** tris 10376 -> 17376 (+7000 aura), bones 24 -> 72 (bone texture, fine), glb 409 KB -> 754 KB.
+- Test: src/app/shimmer/open/ather/spirit-idle-copies.test.ts 28/0 (the real body: plain idle copies away, loop 3 idle_copies, copies run
+  round her clear of her body box >2 cm, on the ground, legs moving, peel out of + fade back INTO her, paws planted, head turns, seams no pop).
+  Mutations red: no fade back (2), copies sunk 3 cm (ground), the swish moved onto her chest (paws 23 mm). spirit-awakened vulnavex asserts
+  MOVED (no copies -> copies resting at 1e-3 keyed by idle_copies only); m244-awakened-check NO_AURA drops vulnavex.

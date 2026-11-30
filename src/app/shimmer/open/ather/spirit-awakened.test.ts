@@ -47,7 +47,7 @@ for (const [el, list] of [['mana', names], ['storm', stormNames], ['earth', eart
   if (existsSync(f)) {
     const b = readFileSync(f), jl = b.readUInt32LE(12), j = JSON.parse(b.subarray(20, 20 + jl).toString('utf8'))
     const nodes = (j.nodes as { name?: string }[]).map(x => x.name), clips = (j.animations as { name: string }[]).map(a => a.name)
-    const bare = ['vulnitar', 'vulnixeth', 'vulnavex', 'arcvex', 'vulnoris', 'vulnisk'].includes(n)   // PROP-STRIP 11-29: their whole aura was a ground prop (splash ring / still pool) or (echo-strip) the echo copies, stripped: no aura node, pinned below
+    const bare = ['vulnitar', 'vulnixeth', 'arcvex', 'vulnoris', 'vulnisk'].includes(n)   // PROP-STRIP 11-29: their whole aura was a ground prop (splash ring / still pool) or (echo-strip) the echo copies, stripped: no aura node, pinned below (M314: Vulnavex's copies came back as her idle_copies aura)
     ok(['body', 'eyes', ...(bare ? [] : ['aura']), 'b_head', 'b_root'].every(x => nodes.includes(x)), `${n}: glb nodes body / eyes / ${bare ? '(no aura) ' : 'aura '}/ bones`)
     ok(['idle', 'walk', 'run', 'sit', 'lie'].every(c => clips.includes(c)), `${n}: clips ${clips}`)
     ok(f !== `public${vulnara.url}` && readFileSync(f).length !== readFileSync(`public${vulnara.url}`).length, `${n}: not Vulnara's file`)
@@ -67,8 +67,12 @@ const glbBin = (n: string) => { const b = readFileSync(`public/open/spirits/${n}
 }
 {
   const j = glbJson('vulnavex'), nodes: string[] = j.nodes.map((x: { name?: string }) => x.name), run = j.animations.find((a: { name: string }) => a.name === 'run')
-  // echo-strip 11-29 (Alex: the copies are a MOVE, not her body; kept in docs/looks/prop-library-2026-11-29): no copy skeleton, no aura mesh
-  ok(!!run && !nodes.some(x => /^b_e\d_/.test(x)) && !nodes.includes('aura') && nodes.includes('body') && nodes.includes('eyes'), 'vulnavex: no echo copies (no b_e* bones, no aura mesh)')
+  // echo-strip 11-29 (Alex: the copies are a MOVE, not her body): MOVED M314 (Alex 11-30 'copies run beside, fade'): the copies are back as
+  // that move ONLY: her aura = the two copies on b_e0_* / b_e1_*, resting at scale 1e-3, keyed by idle_copies alone (spirit-idle-copies.test.ts)
+  const keyed = (a: { channels: { target: { node: number } }[] }) => a.channels.some(c => /^b_e\d_/.test(nodes[c.target.node] ?? ''))
+  const er = j.nodes.filter((x: { name?: string }) => /^b_e\d_root$/.test(x.name ?? ''))
+  ok(!!run && nodes.includes('aura') && nodes.includes('body') && nodes.includes('eyes') && er.length === 2 && er.every((x: { scale?: number[] }) => x.scale?.every(v => v === 1e-3)), 'vulnavex: two copy skeletons resting at scale 1e-3 + an aura mesh (the copies)')
+  ok(j.animations.filter(keyed).map((a: { name: string }) => a.name).join() === 'idle_copies', `vulnavex: only idle_copies keys the copies (${j.animations.filter(keyed).map((a: { name: string }) => a.name)})`)
 }
 // M244 s1c: Vulnamyr's eight tails (each its own chain, each moving), Vulnalys the dire-wolf build (still four-legged, bigger than Vulnara)
 const body = (n: string) => {   // the 'body' mesh's rest positions + skin, read off the glb (accessor min/max are not enough: the brush counts)
