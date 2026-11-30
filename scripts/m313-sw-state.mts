@@ -3,6 +3,7 @@ import puppeteer from 'puppeteer-core'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const br = await puppeteer.launch({ userDataDir: flag('--profile', '/tmp/m313-prof'), executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage'] })
 const p = (await br.pages())[0] ?? await br.newPage()
+await p.evaluateOnNewDocument('window.__name = (f) => f')
 await p.goto('https://ather.games/privacy', { waitUntil: 'load' })
 const st = () => p.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration('/'); const s = (w: ServiceWorker | null | undefined) => w ? `${w.state}` : '-'
   return { active: s(r?.active), waiting: s(r?.waiting), installing: s(r?.installing), keys: await caches.keys(), head: r?.active ? await (await fetch('/sw.js', { cache: 'no-store' })).text().then(t => t.split('\n')[0]) : null } })
