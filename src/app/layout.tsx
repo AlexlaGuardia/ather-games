@@ -5,6 +5,7 @@ import "./globals.css";
 import "./gameui.css";
 import SaveOwnerBoot from "./_components/SaveOwnerBoot";
 import AnalyticsBoot from "./_components/AnalyticsBoot";
+import SwBoot from "./_components/SwBoot";
 
 // Fonts are self-hosted (src/fonts, M221). Chakra Petch = the game display face, exposed as
 // --font-game for the game-UI layer (gameui.css); see GAME_UI_LAYER.md.
@@ -54,6 +55,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <SaveOwnerBoot />
         {/* PostHog pageviews + DOM-layer replay; renders nothing, no-op without a key. */}
         <AnalyticsBoot />
+        {/* M313: installable PWA; the service worker caches heavy static assets only (production builds). */}
+        <SwBoot />
         <main>{children}</main>
       </body>
     </html>

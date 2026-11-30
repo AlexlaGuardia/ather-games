@@ -1,0 +1,107 @@
+// ── BETA M313 s1: THE INSTALLABLE PWA + ASSET CACHE, on prod (EliteDesk: it renders the Wilds) ─────────────────────────
+// 1 · installable: /manifest.webmanifest parses (start_url /shimmer, 192 + 512 icons), Chrome reports 0 installability errors
+// 2 · the service worker is active and controls the page; its one asset cache is `ather-assets-<the server's BUILD_ID>`
+// 3 · the Wilds at Greg's waymark, loaded TWICE: network bytes of each load (page fetches not answered by the worker + the
+//     worker's own network fetches); the second load must take the big assets from the cache
+// 4 · HTML, /_next and /api never come from the worker; 0 page errors
+// --profile <dir> keeps the browser profile between runs: run once, coord build, run again with --swap and the cache must
+// have moved to the NEW build (old cache gone, new one filled).
+//   OWNER_KEY=... npx tsx scripts/m313-pwa-check.mts [--url https://ather.games] [--gl d3d12|swiftshader] [--profile <dir>] [--swap]
+import puppeteer, { type CDPSession, type Page, type Target } from 'puppeteer-core'
+import { dismissStartCard } from './lib/start-card.mts'
+const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
+const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), gl = flag('--gl', 'd3d12'), PROFILE = flag('--profile', ''), SWAP = process.argv.includes('--swap')
+const KEY = process.env.OWNER_KEY ?? ''
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
+let pass = 0; const fails: string[] = []; const errs: string[] = []
+const ok = (c: boolean, m: string) => { if (c) { pass++; console.log('  ok  ', m) } else { fails.push(m); console.log('  FAIL', m) } }
+const until = async (f: () => Promise<boolean>, ms: number) => { const t = Date.now() + ms; while (Date.now() < t) { if (await f().catch(() => false)) return true; await sleep(1000) } return false }
+const glArgs = gl === 'd3d12' ? ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu-rasterization'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+const glEnv = gl === 'd3d12' ? { ...process.env, GALLIUM_DRIVER: 'd3d12', LD_LIBRARY_PATH: ['/usr/lib/wsl/lib', process.env.LD_LIBRARY_PATH].filter(Boolean).join(':') } : process.env
+const br = await puppeteer.launch({ env: glEnv as Record<string, string>, protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser',
+  ...(PROFILE ? { userDataDir: PROFILE } : {}), args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', ...glArgs] })
+const MB = (b: number) => (b / 1048576).toFixed(1) + ' MB'
+const isAsset = (u: string) => { try { const x = new URL(u); return x.origin === url && !x.search && (/^\/icon-(192|512)\.png$/.test(x.pathname) || /^\/open\/.+\.(glb|gltf|png|jpe?g|webp|avif|ktx2|svg|ogg|mp3|wav|m4a|woff2?)$/.test(x.pathname)) } catch { return false } }
+
+// ── byte meter: the page's requests + the worker's own (it fetches from the network on a miss) ──
+interface Tally { net: number; swNet: number; fromSw: number; fromSwAssets: number; assetReqs: number; swAnsweredNonAsset: string[] }
+let T: Tally = { net: 0, swNet: 0, fromSw: 0, fromSwAssets: 0, assetReqs: 0, swAnsweredNonAsset: [] }
+const meter = (s: CDPSession, side: 'page' | 'sw') => {
+  const seen = new Map<string, { url: string; fromSw: boolean }>()
+  s.on('Network.responseReceived', (e: any) => seen.set(e.requestId, { url: e.response.url, fromSw: !!e.response.fromServiceWorker }))
+  s.on('Network.loadingFinished', (e: any) => {
+    const r = seen.get(e.requestId); if (!r) return
+    if (side === 'sw') { T.swNet += e.encodedDataLength; return }
+    if (isAsset(r.url)) T.assetReqs++
+    if (r.fromSw) { T.fromSw++; if (isAsset(r.url)) T.fromSwAssets++; else T.swAnsweredNonAsset.push(r.url) } else T.net += e.encodedDataLength
+  })
+}
+const swSessions = new Set<string>()
+const attachSw = async (t: Target) => {
+  if (t.type() !== 'service_worker' || swSessions.has((t as any)._targetId ?? t.url())) return
+  swSessions.add((t as any)._targetId ?? t.url())
+  try { const s = await t.createCDPSession(); meter(s, 'sw'); await s.send('Network.enable') } catch { /* gone */ }
+}
+br.on('targetcreated', t => { void attachSw(t) })
+
+const swState = (p: Page) => p.evaluate(async () => {
+  const reg = await navigator.serviceWorker.getRegistration('/')
+  const keys = (await caches.keys()).filter(k => k.startsWith('ather-assets-'))
+  const sizes: Record<string, number> = {}
+  for (const k of keys) sizes[k] = (await (await caches.open(k)).keys()).length
+  const build = await (await fetch('/api/build-id', { cache: 'no-store' })).text()
+  return { active: reg?.active?.state ?? null, controlled: !!navigator.serviceWorker.controller, keys, sizes, build: build.trim() }
+})
+
+try {
+  if (!KEY) throw new Error('needs OWNER_KEY')
+  for (const t of br.targets()) await attachSw(t)
+  const p = (await br.pages())[0] ?? await br.newPage()
+  p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
+  await p.setViewport({ width: 1280, height: 800 })
+  await p.evaluateOnNewDocument('window.__name = (f) => f')
+  await p.evaluateOnNewDocument(() => { if (!localStorage.getItem('ather:shimmer:birthRune')) localStorage.setItem('ather:shimmer:birthRune', 'star') })
+  const cdp = await p.createCDPSession(); meter(cdp, 'page'); await cdp.send('Network.enable')
+  await p.goto(`${url}/owner?key=${encodeURIComponent(KEY)}`, { waitUntil: 'domcontentloaded', timeout: 120000 })
+  await p.goto(`${url}/shimmer`, { waitUntil: 'load', timeout: 120000 })
+
+  // 1 · manifest + installability
+  const man = await p.evaluate(async () => { const l = document.querySelector('link[rel="manifest"]') as HTMLLinkElement | null; if (!l) return null; return { href: l.href, j: await (await fetch(l.href)).json() } })
+  ok(!!man && man.j.start_url === '/shimmer' && man.j.display === 'standalone' && man.j.icons?.some((i: any) => i.sizes === '512x512') && man.j.icons?.some((i: any) => i.sizes === '192x192'), `manifest linked + valid (${man?.href}, start_url ${man?.j?.start_url})`)
+  const before = await swState(p)
+  console.log(`  BEFORE: worker ${before.active} · controlled ${before.controlled} · caches ${JSON.stringify(before.sizes)} · server build ${before.build}`)
+  if (SWAP) ok(before.keys.length > 0 && !before.keys.includes(`ather-assets-${before.build}`), `--swap: the profile still holds an OLD build's cache (${before.keys.join(', ') || 'none'}) and the server is on ${before.build}`)
+  ok(await until(async () => (await swState(p)).active === 'activated', 30000), 'service worker activated')
+  const inst = await cdp.send('Page.getInstallabilityErrors' as any).catch((e: unknown) => ({ installabilityErrors: [{ errorId: 'cdp:' + String(e).slice(0, 80) }] })) as { installabilityErrors: { errorId: string }[] }
+  ok(inst.installabilityErrors.length === 0, `installable: 0 installability errors (${inst.installabilityErrors.map(e => e.errorId).join(', ') || 'none'})`)
+
+  // 3 · the Wilds, twice
+  const wilds = async (label: string) => {
+    T = { net: 0, swNet: 0, fromSw: 0, fromSwAssets: 0, assetReqs: 0, swAnsweredNonAsset: [] }
+    await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+    const inW = await until(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds'), 240000)
+    await sleep(6000); await dismissStartCard(p, 30000).catch(() => false)
+    await sleep(20000)   // stream-in
+    const r = { ...T }
+    console.log(`  LOAD ${label}: network ${MB(r.net + r.swNet)} (page ${MB(r.net)} + worker ${MB(r.swNet)}) · asset requests ${r.assetReqs}, answered by the worker ${r.fromSwAssets}`)
+    ok(inW, `${label}: in the Wilds`)
+    ok(r.swAnsweredNonAsset.length === 0, `${label}: the worker answered no HTML / _next / api request (${r.swAnsweredNonAsset.slice(0, 3).join(' ') || 'none'})`)
+    return r
+  }
+  const first = await wilds('1')
+  const mid = await swState(p)
+  console.log(`  AFTER LOAD 1: controlled ${mid.controlled} · caches ${JSON.stringify(mid.sizes)}`)
+  ok(mid.controlled, 'the worker controls the page')
+  ok(mid.keys.length === 1 && mid.keys[0] === `ather-assets-${mid.build}`, `exactly one asset cache, named for the server build ${mid.build} (${mid.keys.join(', ')})`)
+  const second = await wilds('2')
+  const n1 = first.net + first.swNet, n2 = second.net + second.swNet
+  console.log(`  READING bytes: load 1 ${MB(n1)} · load 2 ${MB(n2)} (${n1 ? Math.round(100 * n2 / n1) : 0}%) · load 2 asset hits ${second.fromSwAssets}/${second.assetReqs} · cache entries ${JSON.stringify((await swState(p)).sizes)}`)
+  ok(second.fromSwAssets > 0 && second.fromSwAssets >= second.assetReqs * 0.9, `load 2: the worker answered >= 90% of the asset requests (${second.fromSwAssets}/${second.assetReqs})`)
+  ok(second.swNet < 1048576, `load 2: the worker went to the network for < 1 MB of assets (${MB(second.swNet)})`)
+  ok(n2 < n1 * 0.5, `load 2 moved under half the bytes of load 1 (${MB(n2)} vs ${MB(n1)})`)
+  await p.screenshot({ path: '/tmp/m313-wilds-1280.png' })
+} catch (e) { ok(false, `crashed: ${String(e).slice(0, 300)}`) }
+ok(errs.length === 0, `0 page errors (${errs.length}) ${errs.slice(0, 3).join(' | ')}`)
+await br.close()
+console.log(`m313-pwa-check: ${pass} pass, ${fails.length} fail`)
+process.exit(fails.length ? 1 : 0)
