@@ -25,13 +25,19 @@ const PROMPT: Record<string, string> = {
 }
 
 const LOOP = new Set(['courser-engine']) // sent with loop:true (seamless loop)
+// Batch mode (M337 s4): --file batch.json = [{id, text, secs, loop?, infl?}]. The text is the full prompt (no suffix added).
+// Sibling rule: a row that is yay/nay/synth keeps its status and takes: the EL take goes on a NEW proposed row `<id>-el`,
+// so Alex can yay it beside the old one. Any other row (needed/proposed) gets the take added to its own files, its source and
+// licence kept (the EL licence is appended). Re-runs skip ids that already have an EL file. --conc N parallel requests.
 const args = process.argv.slice(2)
-let budget = 2000, dry = false, replace = false
-const ids: { id: string; secs?: number }[] = []
+let budget = 2000, dry = false, replace = false, conc = 4
+const ids: { id: string; secs?: number; text?: string; loop?: boolean; infl?: number }[] = []
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--budget') budget = Number(args[++i])
   else if (args[i] === '--dry') dry = true
+  else if (args[i] === '--conc') conc = Number(args[++i])
   else if (args[i] === '--replace') replace = true // overwrite take 1 in place instead of adding a new take
+  else if (args[i] === '--file') ids.push(...JSON.parse(fs.readFileSync(args[++i], 'utf8')))
   else { const [id, s] = args[i].split(':'); ids.push({ id, secs: s ? Number(s) : undefined }) }
 }
 const envTxt = fs.readFileSync('/root/guardia-core/.env', 'utf8')
@@ -40,42 +46,51 @@ if (!key) throw new Error('no ELEVENLABS_API_KEY')
 
 fs.mkdirSync(OUT_DIR, { recursive: true })
 let rows: any[] = JSON.parse(fs.readFileSync(JSON_PATH, 'utf8'))
-let spent = 0
-for (const { id, secs } of ids) {
+const DEF_BUS = (a: string) => (a === 'ui' ? 'ui' : a === 'ambience' ? 'ambience' : a === 'music' ? 'music' : 'sfx')
+const EL_LIC = 'ElevenLabs Creator plan (commercial)'
+let spent = 0, stop = false, done = 0
+async function one({ id, secs, text, loop, infl }: (typeof ids)[number]) {
+  if (stop || spent >= budget) return
   const base = rows.find(r => r.id === id)
-  if (!base) { console.error('no row', id); continue }
-  const synth = base.source === 'synth'
-  const rowId = synth ? `${id}-el` : id
+  if (!base) { console.error('no row', id); return }
+  const sibling = base.source === 'synth' || base.status === 'yay' || base.status === 'nay'
+  const rowId = sibling ? `${id}-el` : id
+  if (!replace && fs.readdirSync(OUT_DIR).some(f => f.startsWith(`${id}-el-`))) return
   const duration = secs ?? DEFAULT_SECS[id] ?? 1.5
-  const prompt = `${PROMPT[id] ?? base.desc}, ${SUFFIX}`
-  if (spent >= budget) { console.error(`budget ${budget} reached (${spent}); stopping`); break }
-  if (dry) { console.log(id, duration, prompt); continue }
+  const isLoop = loop ?? LOOP.has(id)
+  const prompt = text ?? `${PROMPT[id] ?? base.desc}, ${SUFFIX}`
+  if (dry) { console.log(id, duration, isLoop ? 'loop' : '', prompt); return }
   const res = await fetch('https://api.elevenlabs.io/v1/sound-generation?output_format=mp3_44100_128', {
-    method: 'POST', headers: { 'xi-api-key': key, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text: prompt, duration_seconds: duration, prompt_influence: 0.4, ...(LOOP.has(id) ? { loop: true } : {}) }),
+    method: 'POST', headers: { 'xi-api-key': key!, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: prompt, duration_seconds: duration, prompt_influence: infl ?? 0.5, ...(isLoop ? { loop: true } : {}) }),
   })
   const cost = Number(res.headers.get('character-cost') ?? res.headers.get('x-character-count') ?? 0)
-  if ([401, 402, 429].includes(res.status)) { console.error(`HTTP ${res.status} on ${id}; stopping`, (await res.text()).slice(0, 200)); break }
-  if (!res.ok) { console.error(`HTTP ${res.status} on ${id}`, (await res.text()).slice(0, 200)); continue }
+  if ([401, 402, 429].includes(res.status)) { stop = true; console.error(`HTTP ${res.status} on ${id}; stopping`, (await res.text()).slice(0, 200)); return }
+  if (!res.ok) { console.error(`HTTP ${res.status} on ${id}`, (await res.text()).slice(0, 200)); return }
   spent += cost
-  rows = JSON.parse(fs.readFileSync(JSON_PATH, 'utf8')) // re-read: other agents may edit
+  const buf = Buffer.from(await res.arrayBuffer())
+  rows = JSON.parse(fs.readFileSync(JSON_PATH, 'utf8')) // re-read: other agents may edit (sync section below has no awaits)
   let row = rows.find(r => r.id === rowId)
   const prev = row?.files?.filter((f: string) => f.includes('-el-')) ?? []
   const n = replace && prev.length ? 1 : prev.length + 1
   const rel = `/sfx/el/${id}-el-${n}.mp3`
-  fs.writeFileSync(path.join(ROOT, 'public', rel), Buffer.from(await res.arrayBuffer()))
-  const note = `M337: ElevenLabs take ${n} (${duration}s${replace ? ', regenerated on Creator plan' : ''}${LOOP.has(id) ? ', loop' : ''})`
+  fs.writeFileSync(path.join(ROOT, 'public', rel), buf)
+  const note = `M337: ElevenLabs take ${n} (${duration}s${replace ? ', regenerated on Creator plan' : ''}${isLoop ? ', loop' : ''})`
+  const b2 = rows.find(r => r.id === id)!
   if (!row) {
     const at = rows.findIndex(r => r.id === id)
-    row = { id: rowId, area: base.area, status: 'proposed', note: `${note}; alternative to the ${id} synth, which stays`, desc: base.desc, source: 'elevenlabs', bus: 'sfx', files: [] }
+    row = { id: rowId, area: b2.area, status: 'proposed', note: `${note}; alternative to ${id}, which stays`, desc: b2.desc, source: 'elevenlabs', bus: b2.bus ?? DEF_BUS(b2.area), ...(b2.vol !== undefined ? { vol: b2.vol } : {}), files: [] }
     rows.splice(at + 1, 0, row)
-  } else {
-    row.note = [row.note, note].filter(Boolean).join(' | ')
-  }
+  } else row.note = [row.note, note].filter(Boolean).join(' | ')
   if (row.status === 'needed') row.status = 'proposed'
-  row.source = 'elevenlabs'; row.bus = row.bus ?? 'sfx'; row.licence = 'ElevenLabs Creator plan (commercial)'
+  if (!row.source) row.source = 'elevenlabs'
+  row.bus = row.bus ?? DEF_BUS(row.area)
+  row.licence = row.licence && !row.licence.includes(EL_LIC) ? `${row.licence}; ${EL_LIC}` : EL_LIC
   row.files = [...new Set([...(row.files ?? []), rel])]
   fs.writeFileSync(JSON_PATH, JSON.stringify(rows, null, 1) + '\n')
+  done++
   console.log(`${id} -> ${rel} cost=${cost} total=${spent}/${budget}`)
 }
-console.log('spent', spent)
+const queue = [...ids]
+await Promise.all(Array.from({ length: conc }, async () => { for (let e = queue.shift(); e; e = queue.shift()) await one(e) }))
+console.log('rows', done, 'spent', spent)

@@ -3166,352 +3166,652 @@
  {
   "id": "spirit-vulnyx-call",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Vulnyx: call or cry"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1.6s)",
+  "desc": "Vulnyx: call or cry",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-vulnyx-call-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-vulnyx-step",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Vulnyx: footstep"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (0.6s)",
+  "desc": "Vulnyx: footstep",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-vulnyx-step-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-vulnyx-attack",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Vulnyx: attack"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1s)",
+  "desc": "Vulnyx: attack",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-vulnyx-attack-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-vulnyx-hurt",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Vulnyx: hurt"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (0.8s)",
+  "desc": "Vulnyx: hurt",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-vulnyx-hurt-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-vulnyx-evolve",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Vulnyx: evolve"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (3s)",
+  "desc": "Vulnyx: evolve",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-vulnyx-evolve-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-manalotl-call",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Manalotl: call or cry"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1.6s)",
+  "desc": "Manalotl: call or cry",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-manalotl-call-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-manalotl-step",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Manalotl: footstep"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (0.6s)",
+  "desc": "Manalotl: footstep",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-manalotl-step-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-manalotl-attack",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Manalotl: attack"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1s)",
+  "desc": "Manalotl: attack",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-manalotl-attack-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-manalotl-hurt",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Manalotl: hurt"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (0.8s)",
+  "desc": "Manalotl: hurt",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-manalotl-hurt-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-manalotl-evolve",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Manalotl: evolve"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (3s)",
+  "desc": "Manalotl: evolve",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-manalotl-evolve-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-dewbear-call",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Dewbear: call or cry"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1.6s)",
+  "desc": "Dewbear: call or cry",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-dewbear-call-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-dewbear-step",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Dewbear: footstep"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (0.6s)",
+  "desc": "Dewbear: footstep",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-dewbear-step-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-dewbear-attack",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Dewbear: attack"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1s)",
+  "desc": "Dewbear: attack",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-dewbear-attack-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-dewbear-hurt",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Dewbear: hurt"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (0.8s)",
+  "desc": "Dewbear: hurt",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-dewbear-hurt-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-dewbear-evolve",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Dewbear: evolve"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (3s)",
+  "desc": "Dewbear: evolve",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-dewbear-evolve-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-shellmere-call",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Shellmere: call or cry"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1.6s)",
+  "desc": "Shellmere: call or cry",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-shellmere-call-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-shellmere-step",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Shellmere: footstep"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (0.6s)",
+  "desc": "Shellmere: footstep",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-shellmere-step-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-shellmere-attack",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Shellmere: attack"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1s)",
+  "desc": "Shellmere: attack",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-shellmere-attack-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-shellmere-hurt",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Shellmere: hurt"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (0.8s)",
+  "desc": "Shellmere: hurt",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-shellmere-hurt-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-shellmere-evolve",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Shellmere: evolve"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (3s)",
+  "desc": "Shellmere: evolve",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-shellmere-evolve-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-athowl-call",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Athowl: call or cry"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1.6s)",
+  "desc": "Athowl: call or cry",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-athowl-call-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-athowl-step",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Athowl: footstep"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (0.6s)",
+  "desc": "Athowl: footstep",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-athowl-step-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-athowl-attack",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Athowl: attack"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1s)",
+  "desc": "Athowl: attack",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-athowl-attack-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-athowl-hurt",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Athowl: hurt"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (0.8s)",
+  "desc": "Athowl: hurt",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-athowl-hurt-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-athowl-evolve",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Athowl: evolve"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (3s)",
+  "desc": "Athowl: evolve",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-athowl-evolve-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-croakling-call",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Croakling: call or cry"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1.6s)",
+  "desc": "Croakling: call or cry",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-croakling-call-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-croakling-step",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Croakling: footstep"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (0.6s)",
+  "desc": "Croakling: footstep",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-croakling-step-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-croakling-attack",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Croakling: attack"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1s)",
+  "desc": "Croakling: attack",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-croakling-attack-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-croakling-hurt",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Croakling: hurt"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (0.8s)",
+  "desc": "Croakling: hurt",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-croakling-hurt-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-croakling-evolve",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Croakling: evolve"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (3s)",
+  "desc": "Croakling: evolve",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-croakling-evolve-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-luminara-call",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Luminara: call or cry"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1.6s)",
+  "desc": "Luminara: call or cry",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-luminara-call-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-luminara-step",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Luminara: footstep"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (0.6s)",
+  "desc": "Luminara: footstep",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-luminara-step-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-luminara-attack",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Luminara: attack"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1s)",
+  "desc": "Luminara: attack",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-luminara-attack-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-luminara-hurt",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Luminara: hurt"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (0.8s)",
+  "desc": "Luminara: hurt",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-luminara-hurt-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-luminara-evolve",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Luminara: evolve"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (3s)",
+  "desc": "Luminara: evolve",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-luminara-evolve-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-lepara-call",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Lepara: call or cry"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1.6s)",
+  "desc": "Lepara: call or cry",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-lepara-call-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-lepara-step",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Lepara: footstep"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (0.6s)",
+  "desc": "Lepara: footstep",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-lepara-step-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-lepara-attack",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Lepara: attack"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1s)",
+  "desc": "Lepara: attack",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-lepara-attack-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-lepara-hurt",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Lepara: hurt"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (0.8s)",
+  "desc": "Lepara: hurt",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-lepara-hurt-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-lepara-evolve",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Lepara: evolve"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (3s)",
+  "desc": "Lepara: evolve",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-lepara-evolve-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-hovari-call",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Hovari: call or cry"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1.6s)",
+  "desc": "Hovari: call or cry",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-hovari-call-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-hovari-step",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Hovari: footstep"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (0.6s)",
+  "desc": "Hovari: footstep",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-hovari-step-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-hovari-attack",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Hovari: attack"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1s)",
+  "desc": "Hovari: attack",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-hovari-attack-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-hovari-hurt",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Hovari: hurt"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (0.8s)",
+  "desc": "Hovari: hurt",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-hovari-hurt-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-hovari-evolve",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Hovari: evolve"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (3s)",
+  "desc": "Hovari: evolve",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-hovari-evolve-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-noctyx-call",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Noctyx: call or cry"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1.6s)",
+  "desc": "Noctyx: call or cry",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-noctyx-call-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-noctyx-step",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Noctyx: footstep"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (0.6s)",
+  "desc": "Noctyx: footstep",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-noctyx-step-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-noctyx-attack",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Noctyx: attack"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1s)",
+  "desc": "Noctyx: attack",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-noctyx-attack-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-noctyx-hurt",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Noctyx: hurt"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (0.8s)",
+  "desc": "Noctyx: hurt",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-noctyx-hurt-el-1.mp3"
+  ]
  },
  {
   "id": "spirit-noctyx-evolve",
   "area": "spirits",
-  "status": "needed",
-  "note": "",
-  "desc": "Noctyx: evolve"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (3s)",
+  "desc": "Noctyx: evolve",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/spirit-noctyx-evolve-el-1.mp3"
+  ]
  },
  {
   "id": "hit-hollow",
@@ -3600,9 +3900,15 @@
  {
   "id": "hurt-keeper-low",
   "area": "combat",
-  "status": "needed",
-  "note": "",
-  "desc": "Keeper at low health: warning heartbeat loop"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (4s, loop)",
+  "desc": "Keeper at low health: warning heartbeat loop",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/hurt-keeper-low-el-1.mp3"
+  ]
  },
  {
   "id": "death-keeper",
@@ -4565,10 +4871,16 @@
  {
   "id": "ambience-garden-bed",
   "area": "ambience",
-  "status": "needed",
-  "note": "",
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (20s, loop)",
   "desc": "Garden: ambience bed, always on",
-  "place": "garden"
+  "place": "garden",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/ambience-garden-bed-el-1.mp3"
+  ]
  },
  {
   "id": "music-garden-combat-1",
@@ -4978,18 +5290,30 @@
  {
   "id": "ambience-wilds-water-bed",
   "area": "ambience",
-  "status": "needed",
-  "note": "",
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (24s, loop)",
   "desc": "Wilds water: ambience bed, always on",
-  "place": "wilds-water"
+  "place": "wilds-water",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/ambience-wilds-water-bed-el-1.mp3"
+  ]
  },
  {
   "id": "ambience-wilds-shore-bed",
   "area": "ambience",
-  "status": "needed",
-  "note": "",
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (22s, loop)",
   "desc": "Wilds shore: ambience bed, always on",
-  "place": "wilds-shore"
+  "place": "wilds-shore",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/ambience-wilds-shore-bed-el-1.mp3"
+  ]
  },
  {
   "id": "music-wilds-shore-combat",
@@ -5002,10 +5326,16 @@
  {
   "id": "ambience-wilds-meadow-bed",
   "area": "ambience",
-  "status": "needed",
-  "note": "",
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (20s, loop)",
   "desc": "Wilds meadow: ambience bed, always on",
-  "place": "wilds-meadow"
+  "place": "wilds-meadow",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/ambience-wilds-meadow-bed-el-1.mp3"
+  ]
  },
  {
   "id": "ambience-wilds-woods-bed",
