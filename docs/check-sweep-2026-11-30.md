@@ -31,15 +31,15 @@ peer active = another lane is editing that subject right now.
 | m253-face-keeper-check | FAIL x2 (load) | facing asserts read at 1-2 frames per 500 ms of game time (EliteDesk load 45-50 from peer checks). No verdict |
 | m254-evolve-anim-check | FAIL x2 (load) | 2-4 drawn frames in the evolve window, Wilds trip timed out (EliteDesk load). No verdict |
 | m255-evolve-persist-check | PASS |  |
-| m258-guest-down-check | STALE half-fixed; FAIL | c2ff0dfb put back DPR 0.4 (the sweep had dropped it), so part 1 (champion up) passes now. Part 2 fails: 'a host blow took N to 0' (lowest hp 3). Check this one |
+| m258-guest-down-check | STALE (load), PASS | triage 11-30 03:13 UTC: PASS on a quiet EliteDesk (champion rose slowly, then a host blow took N to 0, fold home in 0.7 s, back 100/100). The sweep fail was the starved champion never leaving rise. Loop diag line added ca461a7c |
 | m259-roam-check | PASS |  |
 | m259-shared-spirits-check | STALE fixed, PASS | c2ff0dfb: DPR 0.4 put back at 1280x800 (two swiftshader pages at full res starved the follow). Re-run PASS |
 | m260-basin-fill-check | PASS (box) | reads box-only data/builder/dash/draft.json: ENOENT on the EliteDesk; box browser run PASS |
 | m260-swim-pool-check | PASS (box) | box-only data file, as m260-basin; box run PASS |
-| m261-fruit-check | REAL? x2 | the moonberry found is an fm:<tile>:<n>:s0 spot in MEADOWS (ZONES says thicket/trails) and E does not pick it: bag 0 -> 0, both runs (w1_-3 then w-6_-4). Sunfruit + stonemelon PASS |
+| m261-fruit-check | STALE fixed, PASS | b1f3322b + 4602f610: shore Moonberry (fm:..:s<k>) grows by water in EVERY zone but the Scald/caverns (M261 shoreSpots), the zone assert only knew woodland; the pick flag was always true (now the real crosshair result) + a pick diag. `--leg a --shore` PASS: fm:w-6_-4:0,4:s0 in meadows picked, bag 0 -> 2 (try 0 missed while the far tile streamed, try 1 picked) |
 | m261-hearth-desk-check | PASS |  |
 | m262-cluster-merge-check | PASS so far (box, timeout) | reads .env (box only). Box run: 51 ok / 0 fail when my 600 s cap hit; the check is longer than 600 s. Not a full PASS |
-| m263-exit-check | REAL? (box) | reads .env (box only). A5 'no timed push between the change and the click' failed on 2/2 box runs (rev 5->6, rev 4->5); the save still lands with Exit (next assert PASS). Leg B is labelled 'phone' but now runs at 1280 (duplicate of A at desktop) |
+| m263-exit-check | STALE fixed, PASS (box) | b1f3322b: the change went in BEFORE the slow Options open + 1280 screenshot, so the 30 s cloud timer pushed it first. It now goes in with Options open, right before the click. Box run ALL PASS (rev 4 -> 4, server rev 5 has the mark) |
 | m265-baked-check | PASS (flaky) | live charred-rifle hold read GUN_DEFAULTS once (S 0.55); --only live re-run PASS |
 | m266-twins-baked-check | PASS |  |
 | m271-face-sit-check | PASS |  |
@@ -77,7 +77,7 @@ peer active = another lane is editing that subject right now.
 | m295-keeper-clips-check | STALE fixed | 4ca69f0e: legs 0.000 m in B's window: two windows at full res starved. DPR 0.6 at 1280x800 (= the old 390 pixel count). Not re-run |
 | m296-anim-editor-check | STALE fixed | db664d99: the scissor assert required the 390 STACKED layout; it now reads side by side at 1280. Not re-run |
 | m296s4-custom-clip-check | PASS |  |
-| m296-saved-clip-check | REAL? (1 run) | saved clip layer false: b_tail1 0.000 rad off the glb pose (saved 0.4) for Vulnyx, Drifthorn and the companion. A saved anim-editor clip is not applied in game |
+| m296-saved-clip-check | STALE fixed, PASS (box) | ca461a7c: the default verify needs the TEMP test keys IN THE BUILD; c37d76fa removed them after the 11-29 prod PASS, so 0.000 rad was the missing precondition, not the game. Without the keys it now runs --gone and says so (box PASS). Re-proving the play path = --save, build, verify, --remove, build. Alex's keeper clips go through keeper-clips.ts, not this path |
 | m298-audio-engine-check | PASS |  |
 | m298s3-music-check | NOT RUN | concurrent git pulls on the EliteDesk ('Cannot fast-forward to multiple branches'). PASS 11-30 01:2x by world-M298s3 |
 | m298-sounds-inventory-check | STALE fixed | db53cc28: every assert PASSED, then the screenshot path was a box-only scratchpad (ENOENT). Now TMPDIR |
@@ -103,10 +103,10 @@ peer active = another lane is editing that subject right now.
 | m154-friend-keeper-check | NOT RUN | time box (edesk load ~30-50 from peer checks) |
 | m166-greg-blue-check | STALE | the out dir is argv[2] (my --url went there); re-run with a dir: window.__ather.calls is not a function (that probe is gone). Not fixed |
 | m167-tools-check | NOT RUN | time box (edesk load ~30-50 from peer checks) |
-| glade-rooms-check | REAL? x2 | '4. all four placed' failed on both runs, same assert |
+| glade-rooms-check | STALE fixed, PASS | b1f3322b: the live Glade now holds Alex's four rooms, so "4 rooms" after placing four was 8; the assert reads four MORE than the draft held (rooms 4 -> 8), positions as before. EliteDesk PASS |
 | m152s2-twins-check | PASS |  |
 
-## REAL? list (game code NOT touched; repro = `COORD_WIN=<lane> tools/edesk-check.sh scripts/<check>.mts`)
+## REAL? list (TRIAGED 11-30 ~03:25 UTC by world-regress-triage: all five were STALE checks, fixed + PASS on prod, no game bug; rows above) (game code NOT touched; repro = `COORD_WIN=<lane> tools/edesk-check.sh scripts/<check>.mts`)
 1. **m261-fruit-check**: the first moonberry found is an `fm:<tile>:<i,j>:s0` spot in MEADOWS, and E does not pick it (bag 0 -> 0). Same on both runs (w1_-3, then w-6_-4).
    Sunfruit and Stonemelon pass. Either the s0 moonberry spots spawn outside the M261 zones (thicket/trails), or they cannot be picked.
 2. **glade-rooms-check**: '4. all four placed' fails on both runs.
