@@ -1,7 +1,7 @@
 // ── A NEWBORN'S FOLD MAP SHOWS A DOOR ONLY ONCE IT IS UNLOCKED (BETA M181, Alex 11-25) ──────────────────────────────────────
 // Throwaway ANONYMOUS keepers (fresh browser contexts; never an account save) seeded beside the Glade's gate. Each: E / Use opens
 // the fold map; the Ather side's stops, then Flip map, the Athernyx side's doors.
-//   newborn  (First Steps on)                       = Moonwell Glade + Gregory's waymark, no plot; no doors
+//   newborn  (First Steps on)                       = M251 s2: 'E · the gate' (no map) walks STRAIGHT to the Wilds
 //   folded   (tutorial done, folded, errand at Greg, note unread) = + Your plot; still no doors
 //   errand   (folded + Greg handed the gems: the runesmith step)  = + Rune Hold
 //   dig      (folded + Kael's note read: The Dig)                  = + Rune Hold
@@ -69,7 +69,12 @@ try {
   for (const k of Object.keys(CASES)) {
     if (!only.includes(k)) continue
     const c = CASES[k], p = await open(k, c.tut, '', c.extra)
-    if (await openMap(p, k)) {
+    if (k === 'newborn') {   // M251 s2 (17bccc5c): the tutorial gate goes straight to the Wilds, so no fold map to read here
+      ok(await poll(() => p.evaluate(() => /E · the gate(?! \(fold map\))/.test(document.body.innerText)), 20000), `${k}: the tutorial gate's prompt (no fold map)`)
+      await press(p)
+      ok(await poll(async () => (await A(p, 'zone')) === 'wilds', 60000), `${k}: the press walks straight to the Wilds (map ${!!(await map(p))})`)
+      ok(!(await map(p)), `${k}: no fold map opened`)
+    } else if (await openMap(p, k)) {
       const st = await stopsOf(p)
       ok(st.includes('Moonwell Glade') && st.includes("Gregory's waymark") && st.includes('Your plot') === c.plot, `${k}: Ather stops (${st.join(' | ')}) plot=${c.plot}`)
       await shot(p, `${k}-ather`)

@@ -15,3 +15,14 @@ export async function pickStop(p: Page, name: string, phone = false) {
   return false
 }
 export const pickWilds = (p: Page, phone = false) => pickStop(p, "Gregory's waymark", phone)
+// M251 s2 (17bccc5c): while First Steps runs, the Glade's gate reads 'E · the gate' and goes STRAIGHT to the Wilds, no map.
+// After E at the gate: pick the Wilds on the map if one opens, else ride the straight walk. True when either happened.
+export async function gateToWilds(p: Page, phone = false) {
+  for (let t = 0; t < 20000; t += 250) {
+    if (await p.$('[data-panel="fold-map"]')) return pickWilds(p, phone)
+    if (await p.evaluate(() => (window as any).__ather.zone() !== 'glade')) return true
+    await new Promise(r => setTimeout(r, 250))
+  }
+  return false
+}
+export const GATE_PROMPT = /E · the gate( \(fold map\))?/

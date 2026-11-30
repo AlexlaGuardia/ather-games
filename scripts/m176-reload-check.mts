@@ -87,13 +87,13 @@ try {
   const at = (x: number, z: number, yaw: number) => p.evaluate((x, z, y) => (window as any).__ather.gladeAt(x, z, y), x, z, yaw)
   const face = async (x: number, z: number, kind: string) => { for (const d of [2, 1.6, 2.4]) for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; await at(x + Math.sin(a) * d, z + Math.cos(a) * d, a); if (await poll(async () => (await near()) === kind, 2500)) return true } return false }
   const shut = async () => { for (let i = 0; i < 6 && (await S()).panel; i++) { await p.keyboard.press('Escape'); await sleep(700) } if (!phone) { await p.mouse.click(550, 350); await sleep(500) } }
-  const beside = async (name: string, kind: string) => {
+  const beside = async (name: string, kind: string, used: () => Promise<boolean> = async () => !!(await S()).panel) => {
     await set(7, 50); await sleep(600)
     const pr = await poll(() => p.evaluate(() => document.body.innerText.includes('E · reload')), 8000)   // a 1-2 fps box: the HUD hears of the set clip a frame or two later; ok(pr, `${name}: the prompt reads E · reload`)
     await E(); s = await S(); ok((s.rel > 0 || s.ammo === s.clip) && !s.panel, `${name}: E reloads, opens nothing (${s.ammo}/${s.clip}, rel ${s.rel.toFixed(2)}, panel ${s.panel})`)
     ok(await poll(async () => { const s = await S(); return s.ammo === s.clip && s.rel === 0 }), `${name}: the clip fills here`); s = await S(); ok(s.mana < 50 - ECON.reloadMana + 3 && s.mana > 50 - ECON.reloadMana - 0.01, `${name}: paid once (${s.mana.toFixed(2)})`)
     ok(await near() === kind, `${name}: still on it`); if (out) await p.screenshot({ path: `${out}/${kind}.png` as `${string}.png` })
-    await E(); ok(await poll(async () => !!(await S()).panel, 8000), `${name}: the next E opens it (${(await S()).panel})`); await shut()
+    await E(); ok(await poll(used, 8000), `${name}: the next E opens it (${(await S()).panel}, zone ${await p.evaluate(() => (window as any).__ather.zone())})`); await shut()
   }
   const greg = await p.evaluate(() => { const g = (window as any).__greg; const v = typeof g === 'function' ? g() : typeof g.at === 'function' ? g.at() : g; return { x: v.x, z: v.z } })
   ok(await face(greg.x, greg.z, 'greg'), 'stood before Greg')
@@ -108,10 +108,12 @@ try {
     await set(7, 50); await p.keyboard.down('KeyE'); for (let i = 0; i < 12; i++) { await sleep(150); await p.keyboard.down('KeyE') } const held = await S(); await p.keyboard.up('KeyE'); ok(!held.panel, 'a HELD E reloads and never talks'); await poll(async () => (await S()).rel === 0)
     await set(7, 0); const c0 = await p.evaluate(() => (window as any).__ather.setMana(0)); void c0; await E(); ok(await poll(async () => !!(await S()).panel, 6000), 'no mana for it: E talks'); await shut()
     const doors = await p.evaluate(() => ((window as any).__ather.zoneDoors() ?? []).map((d: any) => ({ x: d.x, z: d.z, k: d.u?.kind })))
-    const gate = await face(GLADE_GATE.x, GLADE_GATE.z, 'gate'); ok(gate, 'stood at the gate'); if (gate) await beside('the gate', 'gate')
     console.log(`  doors in the Glade: ${JSON.stringify(doors).slice(0, 200)}`)
     let did = false; for (const d of doors.filter((d: any) => d.k === 'shop')) { if (await face(d.x, d.z, 'zone')) { await beside(`a ${d.k} door`, 'zone'); did = true; break } }
     if (!did) console.log('  no shop door to stand at')
+    // the gate LAST: M251 s2 (17bccc5c) - with First Steps on, its E walks straight to the Wilds (no panel), which ends the Glade legs
+    const gate = await face(GLADE_GATE.x, GLADE_GATE.z, 'gate'); ok(gate, 'stood at the gate')
+    if (gate) await beside('the gate', 'gate', async () => !!(await S()).panel || await p.evaluate(() => (window as any).__ather.zone() !== 'glade'))
   }
   clearInterval(keep); ok(errs.length === 0, `0 page errors ${errs.join(' | ')}`)
 } catch (e) { ok(false, `threw ${String(e).slice(0, 300)}`) }
