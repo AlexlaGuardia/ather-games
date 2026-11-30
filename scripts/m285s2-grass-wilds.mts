@@ -70,10 +70,10 @@ async function read(p: any, view: string, mode: string) {
 try {
   if (owner && !KEY) throw new Error('--owner needs OWNER_KEY')
   // ── leg 1: grass ON, pinned density ──
-  const on = await open('&grassd=1')
+  const on = await open('&grass=blades&grassd=1')   // PINNED 11-30: off by default, the flag shows it
   const hasGauge = await until(async () => ((await gaugeOf(on))?.calls ?? 0) > 0, 30000)
   if (owner) ok(hasGauge, 'gauge on (owner)'); else console.log(`  (guest: the M283 gauge is owner-only, ${hasGauge ? 'yet it answered' : 'no readings'}; this leg proves visibility + the mask)`)
-  ok(await on.evaluate(() => !!(window as any).__grass), `blade grass mounted for the ${who} with no ?grass= flag`)
+  ok(await on.evaluate(() => !!(window as any).__grass), `blade grass mounted for the ${who} with ?grass=blades`)
   await sleep(6000)
   const greg = await on.evaluate(() => { const s = (window as any).__ather.state(); return { x: s.px as number, z: s.pz as number } })
   const sp = await on.evaluate((x: number, z: number) => (window as any).__grass.spots(x, z), greg.x, greg.z) as Record<string, Pt>
@@ -109,12 +109,12 @@ try {
   ok(await off.evaluate(() => !(window as any).__grass), '?grass=off: no blade grass mounted')
   for (const [v, pt, yaw] of views) { if (!pt) continue; try { await go(off, pt.x, pt.z, yaw) } catch (e) { ok(false, `off ${v}: ${String(e).slice(0, 160)}`); continue } const r = await read(off, v, 'off'); if (onR[v]) console.log(`  DELTA ${v} ${VW}: +${onR[v].calls - r.calls} calls · +${onR[v].tris - r.tris} tris · fps ${r.fps.toFixed(1)} -> ${onR[v].fps.toFixed(1)}`) }
   await off.close()
-  // ── leg 3: unpinned (the default every player gets): what the step-down did after 20 s at Greg's waymark ──
+  // ── leg 3: the default every player gets (no flag): PINNED off since 11-30, so no __grass at all ──
   const dflt = await open('')
   await sleep(20000)
   const g = await dflt.evaluate(() => { const s = (window as any).__grass; return s ? { density: s.density(), steps: s.steps(), blades: s.blades(), pinned: s.pinned() } : null })
   console.log(`  DEFAULT (unpinned) ${VW} ${who}: ${JSON.stringify(g)} (gauge ${JSON.stringify(await gaugeOf(dflt))})`)
-  ok(!!g && g.pinned === null, 'default page: grass on, unpinned (auto step-down armed)')
+  ok(g === null, 'default page (no flag): NO blade grass (PINNED off, Alex 11-30)')
   await dflt.close()
 } catch (e) { ok(false, `crashed: ${String(e).slice(0, 300)}`) }
 ok(errs.length === 0, `0 page errors (${errs.length}) ${errs.slice(0, 3).join(' | ')}`)

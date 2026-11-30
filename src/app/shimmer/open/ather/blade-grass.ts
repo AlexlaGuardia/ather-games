@@ -30,9 +30,11 @@ export function soilFor(biome: number, zone: string, wet: boolean, cleared: bool
 }
 
 export type GrassMode = 'off' | 'blades'
-/** ★ s2 (Alex 11-30, "lets make it public"): ON for everyone; ?grass=off hides it (?grass=blades kept as a no-op alias) */
+/** ★ PINNED (Alex 11-30 05:44: "it doesnt look good as is since its only simulating the grass that would be around the player
+ *  lets go ahead and roll the grass back and pin it"): OFF for everyone, owner included; reachable only with ?grass=blades.
+ *  (s2 had it on for everyone, b85d3eba; s1 on for the owner.) Revisit only if a ring round the keeper can read right in a web game. */
 export function grassMode(search: string): GrassMode {
-  return new URLSearchParams(search).get('grass') === 'off' ? 'off' : 'blades'
+  return new URLSearchParams(search).get('grass') === 'blades' ? 'blades' : 'off'
 }
 /** the low-end knob: ?grassd=0.25|0.5|1|1.5|2 PINS the density (no auto step-down; the gauge runs use it); anything else = null */
 export function grassDensity(search: string): number | null {

@@ -12,8 +12,8 @@ ok(BLADE_TRIS === 3 && BLADE_POS.length === 15 && BLADE_IDX.every(i => i >= 0 &&
 ok(Math.max(...[1, 4, 7, 10, 13].map(i => BLADE_POS[i])) === 1, 'blade tip at y 1')
 
 // knobs
-ok(grassMode('') === 'blades', 's2 (Alex 11-30): on for everyone by default')
-ok(grassMode('?grass=blades') === 'blades' && grassMode('?grass=off') === 'off', '?grass=off hides it, ?grass=blades a no-op alias')
+ok(grassMode('') === 'off' && grassMode('?grass=x') === 'off', 'PINNED (Alex 11-30): off for everyone by default')
+ok(grassMode('?grass=blades') === 'blades' && grassMode('?grass=off') === 'off', '?grass=blades shows it, ?grass=off hides it')
 ok(grassDensity('?grassd=0.5') === 0.5 && grassDensity('?grassd=7') === null && grassDensity('') === null, '?grassd= pins the listed steps only (else null = auto)')
 
 // the mask's verdict

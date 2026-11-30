@@ -168,7 +168,7 @@ export function BladeGrass({ density: pinned, ground, soil, focus, probe }: {
   return <mesh ref={mesh} name="m285-blade-grass" geometry={geo} material={mat.m} frustumCulled={false} visible={false} raycast={NO_RAY} />
 }
 
-/** the page's one line: blade grass round the keeper anywhere in the Wilds, on for everyone (?grass=off hides it, ?grassd= pins the
+/** the page's one line: blade grass round the keeper anywhere in the Wilds, PINNED off for everyone (Alex 11-30): ?grass=blades shows it, ?grassd= pins the
  *  density). The soil mask reads what the world already knows: biome, the zone square, the tile's water level + painted ponds, the
  *  void, the path network's paths / settlements / fair tents / Lingston, and the standing settlement buildings. */
 export function WildsBladeGrass({ ww, net, focus }: { ww: WildsWorld; net: Network | null; focus: React.MutableRefObject<{ x: number; z: number }> }) {
