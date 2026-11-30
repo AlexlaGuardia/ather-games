@@ -36,7 +36,10 @@ try {
       return { so: so.length, gw: gw.length, soFull: so.filter((t: any) => t.dep === 0).length } })
     console.log(`  at (${x},${z}): shimmeroak models ${d.so} (full ${d.soFull}), goldwood models ${d.gw}`)
     ok(d.so > 0, `(${x},${z}): shimmeroaks draw as the model near (${d.so})`)
-    ok(d.so < 450, `(${x},${z}): only NEAR shimmeroaks are models (${d.so} < 450; a 230 m ring of thicket is ~2000)`)
+    // 11-30 sweep: the bound scales with the near ring's AREA. 450 was set at NODE_NEAR_R 55 + 12 m relay = 67 m; cb6481db moved it to 80 + 12 = 92 m
+    // (comment updated, bound not): 450 x (92/67)^2 = 850, still far under the ~2000 a model-everywhere 230 m ring would draw
+    const NEAR_MAX = Math.round(450 * (92 / 67) ** 2)
+    ok(d.so < NEAR_MAX, `(${x},${z}): only NEAR shimmeroaks are models (${d.so} < ${NEAR_MAX}; a 230 m ring of thicket is ~2000)`)
   }
   ok(errs.length === 0, `0 page errors (${errs.length}) ${errs.slice(0, 3).join(' | ')}`)
   console.log(`  (read only: ${blocked} writes aborted in the browser)`)
