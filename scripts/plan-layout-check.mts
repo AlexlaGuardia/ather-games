@@ -113,7 +113,8 @@ try {
   await press(W / 2, H - 200); await sleep(600)
   await p.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z, Math.PI / 4), TABLE.x + 1.6, TABLE.z + 1.6); await sleep(1500)
   await p.keyboard.press('e'); await sleep(1000)
-  ok(await tapEl('[data-act="plan"]') && await poll(() => p.evaluate(() => (window as any).__build?.on() === true)), `${W}x${H}: Plan: flying`)
+  await tapEl('[data-act="plan"]')   /* M210: E lifts straight into the builder; the Plan button is gone */
+  ok(await poll(() => p.evaluate(() => (window as any).__build?.on() === true)), `${W}x${H}: Plan: flying`)
   await p.evaluate((x: number, z: number) => (window as any).__build.to(x, z, 0), spot.x, spot.z)
   ok(await pickCard(p, 'walls:goldwood'), '   Walls (Catalog card)'); await sleep(500)
   // where the run goes: on a PHONE 3 m north of the room, up toward the bar (the strict case: the collapsed bar must leave it in view);
