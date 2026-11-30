@@ -29,10 +29,13 @@ try {
   ok(!!s && s.idle === 'idle', `${s?.title}: rig body up, plays the plain idle first (${s?.idle})`)
   while (Date.now() - t0 < 150000 && (s = await st()) && s.idle !== 'idle_bolts') await sleep(250)
   ok(s?.idle === 'idle_bolts', `the idle swapped to idle_bolts after ${((Date.now() - t0) / 1000).toFixed(0)} s`)
-  const canvas = await p.$('[data-spirit-gallery] canvas'), box = canvas ? await canvas.boundingBox() : null
+  // the stage = the biggest canvas in the gallery, scrolled into view (the first canvas found was a small one: the 1st capture was cut off)
+  const box = await p.evaluate(() => { const cs = [...document.querySelectorAll('[data-spirit-gallery] canvas')] as HTMLCanvasElement[]; const c = cs.sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0]
+    if (!c) return null; c.scrollIntoView({ block: 'center' }); const r = c.getBoundingClientRect(); return { x: r.x, y: Math.max(0, r.y), width: Math.min(r.width, 1280 - r.x), height: Math.min(r.height, 800 - Math.max(0, r.y)) } })
+  console.log('stage', JSON.stringify(box))
   let maxBolt = 0, n = 0; const t1 = Date.now()
   while (Date.now() - t1 < 8500) { const q = await st(); maxBolt = Math.max(maxBolt, q?.bolt ?? 0)
-    await p.screenshot({ path: `${out}/f-${n++}.png`, ...(box ? { clip: { x: box.x, y: box.y, width: box.width, height: box.height } } : {}) }) }
+    await p.screenshot({ path: `${out}/f-${n++}.jpg`, type: 'jpeg', quality: 80, optimizeForSpeed: true, ...(box ? { clip: { x: box.x, y: box.y, width: box.width, height: box.height } } : {}) }) }
   ok(maxBolt > 0.5, `the bolts struck out while it played (bolt bone y scale ${maxBolt.toFixed(2)}, ${n} frames)`)
   for (let k = 0; k < 40 && (s = await st()) && s.idle !== 'idle'; k++) await sleep(250)
   ok(s?.idle === 'idle', 'and back to the plain idle after it')
