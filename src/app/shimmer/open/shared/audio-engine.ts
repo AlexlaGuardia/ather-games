@@ -69,6 +69,7 @@ export class RemoteGate {
 /** Rule 3: one decode per url, lazily. `load` fetches + decodes (injected, so a test can count it). */
 export class BufferCache<B> {
   private m = new Map<string, B | 'loading' | 'fail'>()
+  private waits = new Map<string, Promise<B | null>>()
   decodes = 0
   constructor(private load: (url: string) => Promise<B>) {}
   /** the buffer if ready; otherwise starts the ONE load (first ask) and returns null */
@@ -80,7 +81,13 @@ export class BufferCache<B> {
   warm(url: string) {
     if (this.m.has(url)) return
     this.m.set(url, 'loading'); this.decodes++
-    try { void this.load(url).then(b => { this.m.set(url, b) }, () => { this.m.set(url, 'fail') }) } catch { this.m.set(url, 'fail') }
+    try { this.waits.set(url, this.load(url).then(b => { this.m.set(url, b); return b }, () => { this.m.set(url, 'fail'); return null })) } catch { this.m.set(url, 'fail') }
+  }
+  /** the buffer once its ONE load settles (starts it on first ask); null on a failed load. Never rejects. */
+  ready(url: string): Promise<B | null> {
+    this.warm(url)
+    const s = this.m.get(url)
+    return s === 'loading' ? (this.waits.get(url) ?? Promise.resolve(null)) : Promise.resolve(s === 'fail' || s === undefined ? null : s)
   }
   state(url: string): 'none' | 'loading' | 'fail' | 'ready' { const s = this.m.get(url); return s === undefined ? 'none' : s === 'loading' ? 'loading' : s === 'fail' ? 'fail' : 'ready' }
 }

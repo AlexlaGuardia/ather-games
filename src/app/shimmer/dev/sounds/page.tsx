@@ -61,7 +61,7 @@ export default function SoundsPage() {
       </div>
       {r.desc && <div style={{ fontSize: 12, color: '#8b8598', margin: '2px 0 8px' }}>{r.desc}</div>}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <button data-play style={btn} onClick={() => audition(r.id)}>Play</button>
+        <button data-play style={btn} onClick={() => { void audition(r.id, r) }}>Play</button>
         {actions}
       </div>
       {withNote && <input data-note value={notes[r.id] ?? r.note ?? ''} onChange={e => setNotes(n => ({ ...n, [r.id]: e.target.value }))} placeholder="note (what to change)"
