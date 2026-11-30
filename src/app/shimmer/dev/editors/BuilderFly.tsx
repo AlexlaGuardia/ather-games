@@ -17,6 +17,7 @@ import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import * as THREE from 'three'
 import { stepCam, lookCam, zoomCam, toggleTop, camOver, NO_KEYS, type Cam, type Keys } from './fly-cam'
 import { ramp } from './terrain-ramp'
+import { slopeShade, groundLines } from './fly-ground'   // M319: hillshade + the G grid / contours
 import { resample, POI_COLOR, ROAD_COLOR, type Overlay } from './builder-pois'
 import { ZonePartsView } from '../../open/ather/zone-parts-view'   // M84 s3: each zone's build, the game's own PieceBody
 import { poolSheet } from '../../open/ather/moonwell-water'
@@ -75,12 +76,15 @@ interface Props {
 }
 // sRGB -> linear (three's own SRGBToLinear is not exported from the package root at runtime, though the types say it is)
 const lin = (c: number) => { c = Math.min(1, c); return c < 0.04045 ? c * 0.0773993808 : Math.pow(c * 0.9478672986 + 0.0521327014, 2.4) }
+// M319: the Fly view's sky + fog (nearer: distance reads as haze, like the game's 380-1300 m but scaled to flying height) + key light
+export const FLY_SKY = '#86aed0', FLY_FOG: [number, number] = [420, 2200]
+const FLY_KEY: [number, number, number] = [-Math.cos(35 * Math.PI / 180) * Math.SQRT1_2 * 1000, Math.sin(35 * Math.PI / 180) * 1000, -Math.cos(35 * Math.PI / 180) * Math.SQRT1_2 * 1000]
 export const FLY_STRIDE = 2   // draw every 2nd grid vertex (8 m): 9 tiles x 126^2 verts; the brush still edits the full 4 m grid
 
 const KEYMAP: Record<string, keyof Keys> = { KeyW: 'f', KeyS: 'b', KeyA: 'l', KeyD: 'r', Space: 'up', KeyC: 'down', ShiftLeft: 'fast', ShiftRight: 'fast' }
 const typing = (e: Event) => { const el = e.target as HTMLElement | null; return !!el && (el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA') }
 
-function TileMesh({ t, deltas, rev, onDown, onMoveP }: { t: FlyTile; deltas: Props['deltas']; rev: number; onDown: (e: ThreeEvent<PointerEvent>) => void; onMoveP: (e: ThreeEvent<PointerEvent>) => void }) {
+function TileMesh({ t, deltas, rev, onDown, onMoveP, grid }: { grid: boolean; t: FlyTile; deltas: Props['deltas']; rev: number; onDown: (e: ThreeEvent<PointerEvent>) => void; onMoveP: (e: ThreeEvent<PointerEvent>) => void }) {
   const stride = t.full ? 1 : FLY_STRIDE
   const cols = Math.floor((t.nx - 1) / stride) + 1, rows = Math.floor((t.nz - 1) / stride) + 1
   const geo = useMemo(() => {
@@ -101,6 +105,9 @@ function TileMesh({ t, deltas, rev, onDown, onMoveP }: { t: FlyTile; deltas: Pro
     return g
   }, [t, cols, rows, stride])
   useEffect(() => () => geo.dispose(), [geo])
+  // M319: the G overlay's lines (LineSegments, not meshes: the scene() mesh counts are unchanged), rebuilt with the heights
+  const lines = useMemo(() => ({ grid: new THREE.BufferGeometry(), contour: new THREE.BufferGeometry(), major: new THREE.BufferGeometry() }), [geo])
+  useEffect(() => () => { lines.grid.dispose(); lines.contour.dispose(); lines.major.dispose() }, [lines])
   // heights + colours from the base + the draft's deltas, every rev (a brush tick)
   useEffect(() => {
     const pos = geo.getAttribute('position') as THREE.BufferAttribute, col = geo.getAttribute('color') as THREE.BufferAttribute
@@ -109,16 +116,36 @@ function TileMesh({ t, deltas, rev, onDown, onMoveP }: { t: FlyTile; deltas: Pro
       const v = j * cols + i, k = Math.min(t.nz - 1, j * stride) * t.nx + Math.min(t.nx - 1, i * stride)
       const y = t.h[k] + (E?.[k] ?? 0) / 10
       P[v * 3 + 1] = y
+    }
+    pos.needsUpdate = true
+    geo.computeVertexNormals(); geo.computeBoundingSphere(); geo.computeBoundingBox()
+    // M319: colours after the normals: the ramp times a baked hillshade (a low NW sun), so a slope reads by brightness
+    const N = (geo.getAttribute('normal') as THREE.BufferAttribute).array as Float32Array
+    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+      const v = j * cols + i, k = Math.min(t.nz - 1, j * stride) * t.nx + Math.min(t.nx - 1, i * stride), y = P[v * 3 + 1]
       const [r, g, b] = t.sand ? dashSandAt(y, 1) : y < t.waterY ? [0.30, 0.48, 0.66] : ramp(y - t.waterY)   // M260 s3: the Dash floor is sand
-      const tint = E?.[k] ? 1.12 : 1   // edited ground reads a touch brighter, like the 2D view's tint
+      const tint = (E?.[k] ? 1.12 : 1) * (y < t.waterY ? 1 : slopeShade(N[v * 3], N[v * 3 + 1], N[v * 3 + 2]))   // edited ground reads a touch brighter, like the 2D view's tint
       // M83 s1c: the ramp is sRGB (the 2D canvas paints it raw); three treats vertex colours as LINEAR and re-encodes on output,
       // so raw values came out washed (pale hills, near-white peaks). Decode once here.
       C[v * 3] = lin(r * tint); C[v * 3 + 1] = lin(g * tint); C[v * 3 + 2] = lin(b * tint)
     }
-    pos.needsUpdate = true; col.needsUpdate = true
-    geo.computeVertexNormals(); geo.computeBoundingSphere(); geo.computeBoundingBox()
+    col.needsUpdate = true
   }, [geo, rev, t, deltas, cols, rows, stride])
-  return <mesh geometry={geo} onPointerDown={onDown} onPointerMove={onMoveP} userData={{ terrain: true }}><meshLambertMaterial vertexColors /></mesh>
+  useEffect(() => {
+    if (!grid) return
+    const P = (geo.getAttribute('position') as THREE.BufferAttribute).array as Float32Array, V = t.voidV
+    const kk = (ii: number, jj: number) => Math.min(t.nz - 1, jj * stride) * t.nx + Math.min(t.nx - 1, ii * stride)
+    const L = groundLines(P, cols, rows, t.waterY, V ? (i, j) => !!(V[kk(i, j)] || V[kk(i + 1, j)] || V[kk(i, j + 1)] || V[kk(i + 1, j + 1)]) : undefined)
+    for (const key of ['grid', 'contour', 'major'] as const) { lines[key].setAttribute('position', new THREE.BufferAttribute(L[key], 3)); lines[key].computeBoundingSphere() }
+  }, [grid, geo, lines, rev, t, deltas, cols, rows, stride])
+  return <>
+    <mesh geometry={geo} onPointerDown={onDown} onPointerMove={onMoveP} userData={{ terrain: true }}><meshLambertMaterial vertexColors polygonOffset polygonOffsetFactor={1} polygonOffsetUnits={1} /></mesh>
+    {grid && <>
+      <lineSegments geometry={lines.grid} userData={{ groundLines: 'grid' }} renderOrder={1}><lineBasicMaterial color="#ffffff" transparent opacity={0.28} depthWrite={false} /></lineSegments>
+      <lineSegments geometry={lines.contour} userData={{ groundLines: 'contour' }} renderOrder={1}><lineBasicMaterial color="#3a2f1e" transparent opacity={0.45} depthWrite={false} /></lineSegments>
+      <lineSegments geometry={lines.major} userData={{ groundLines: 'major' }} renderOrder={1}><lineBasicMaterial color="#1c160d" transparent opacity={0.8} depthWrite={false} /></lineSegments>
+    </>}
+  </>
 }
 
 /** M157: the Moonwell's own water (the game's sheet over the draft's ground), so the pond reads as the game shows it */
@@ -235,14 +262,33 @@ function Lock({ camRef, hover, painting, pr, setLocked, walkRef }: { walkRef: Re
   return null
 }
 
+// M319 (audit C1): the brush decal HUGS the slope (every ring vertex takes the ground height under it) and is depth tested, so a
+// hill in front hides it; a contact dot marks the exact brush centre. Still a RingGeometry mesh (scene() counts it as the ring):
+// its vertices are rewritten in place each frame, in world space, so the mesh itself sits at the origin unscaled.
+export const RING_LIFT = 0.9
+const RING_SEG = 96
 function Cursor({ at, radius, heightAt }: { at: React.MutableRefObject<{ x: number; z: number } | null>; radius: number; heightAt: Props['heightAt'] }) {
-  const ref = useRef<THREE.Mesh>(null)
+  const ref = useRef<THREE.Mesh>(null), dot = useRef<THREE.Points>(null)
+  const geo = useMemo(() => new THREE.RingGeometry(0.9, 1, RING_SEG), [])
+  const base = useMemo(() => Float32Array.from(geo.getAttribute('position').array as Float32Array), [geo])   // the unit ring in x, y
+  const dotGeo = useMemo(() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3), 3)); return g }, [])
+  useEffect(() => () => { geo.dispose(); dotGeo.dispose() }, [geo, dotGeo])
   useFrame(() => {
-    const m = ref.current, p = at.current; if (!m) return
-    m.visible = !!p; if (!p) return
-    m.position.set(p.x, heightAt(p.x, p.z) + 0.6, p.z); m.scale.setScalar(radius)
+    const m = ref.current, d = dot.current, p = at.current; if (!m || !d) return
+    m.visible = d.visible = !!p; if (!p) return
+    const c = heightAt(p.x, p.z), cy = Number.isFinite(c) ? c : 0
+    const A = geo.getAttribute('position') as THREE.BufferAttribute, P = A.array as Float32Array
+    for (let v = 0; v < P.length; v += 3) {
+      const x = p.x + base[v] * radius, z = p.z + base[v + 1] * radius, h = heightAt(x, z)
+      P[v] = x; P[v + 1] = (Number.isFinite(h) ? h : cy) + RING_LIFT; P[v + 2] = z
+    }
+    A.needsUpdate = true; geo.computeBoundingSphere()
+    const D = dotGeo.getAttribute('position') as THREE.BufferAttribute; D.setXYZ(0, p.x, cy + RING_LIFT, p.z); D.needsUpdate = true; dotGeo.computeBoundingSphere()
   })
-  return <mesh ref={ref} rotation={[-Math.PI / 2, 0, 0]} renderOrder={2}><ringGeometry args={[0.92, 1, 48]} /><meshBasicMaterial color="#fbbf24" transparent opacity={0.9} depthTest={false} /></mesh>
+  return <>
+    <mesh ref={ref} geometry={geo} renderOrder={2} frustumCulled={false} userData={{ brushRing: true }}><meshBasicMaterial color="#fbbf24" transparent opacity={0.95} side={THREE.DoubleSide} depthWrite={false} /></mesh>
+    <points ref={dot} geometry={dotGeo} renderOrder={2} frustumCulled={false} userData={{ brushDot: true }}><pointsMaterial color="#fde68a" size={7} sizeAttenuation={false} depthWrite={false} /></points>
+  </>
 }
 
 // ── M105: the overlay in 3D. Roads = lines draped on the ground (every 8 m takes the terrain height + 2 m), POIs = a 30 m pin with
@@ -295,6 +341,12 @@ export default function BuilderFly(p: Props) {
   const painting = useRef(false)
   const pr = useRef(p); pr.current = p
   const [locked, setLocked] = useState(false)
+  // M319: G = the ground grid + contour lines (off in Place mode, where G is the snap key)
+  const [grid, setGrid] = useState(false), gridRef = useRef(grid); gridRef.current = grid
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.code !== 'KeyG' || e.repeat || typing(e) || e.ctrlKey || e.metaKey || pr.current.placing) return; setGrid(g => !g) }
+    window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k)
+  }, [])
   const walkRef = useRef<Walk | null>(null), [walking, setWalking] = useState(false)   // M87: the walk test
   const cost = useRef<Sample | null>(null)   // M87: the cost meter's last sample (the meter polls it: no re-render of the view)
   useEffect(() => {
@@ -347,6 +399,19 @@ export default function BuilderFly(p: Props) {
         sceneRef.current?.traverse(o => { const k = o.userData?.overlay; if (k === 'road') n.roads++; else if (k === 'pin') n.pins++; else if (k === 'label') n.labels.push(o.userData.poi) })
         return n
       },
+      /** M319: the ground-reading state: grid on, line segments drawn (grid / contour / major), the brush ring's depth test + lift, the dot, fog */
+      ground: () => {
+        const n = { grid: gridRef.current, gridSegs: 0, contourSegs: 0, majorSegs: 0, ringDepthTest: null as boolean | null, ringSpanY: 0, dot: false, fog: null as number[] | null }
+        sceneRef.current?.traverse(o => {
+          const k = o.userData?.groundLines, segs = (((o as THREE.LineSegments).geometry?.getAttribute('position')?.count) ?? 0) / 2
+          if (k === 'grid') n.gridSegs += segs; else if (k === 'contour') n.contourSegs += segs; else if (k === 'major') n.majorSegs += segs
+          if (o.userData?.brushRing) { const m = o as THREE.Mesh; n.ringDepthTest = (m.material as THREE.Material).depthTest; if (m.visible) { m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox!; n.ringSpanY = b.max.y - b.min.y } }
+          if (o.userData?.brushDot) n.dot = o.visible
+        })
+        const f = sceneRef.current?.fog as THREE.Fog | null | undefined; n.fog = f ? [f.near, f.far] : null
+        return n
+      },
+      toggleGrid: () => setGrid(g => !g),
       setCam: (c: Partial<Cam>) => { if (camRef.current) camRef.current = { ...camRef.current, ...c } },
       top: () => { if (camRef.current) camRef.current = toggleTop(camRef.current, pr.current.heightAt) },
     }
@@ -366,14 +431,16 @@ export default function BuilderFly(p: Props) {
   const waterY = p.tiles[0]?.waterY ?? 0, solids = useMemo(() => zonePartBoxes(p.parts ?? []), [p.parts])
   return (<>
     <Canvas camera={{ fov: 60, near: 0.5, far: 6000 }} gl={{ antialias: true }} onPointerLeave={() => { hover.current = null }} data-testid="builder-fly"
-      onCreated={({ scene }) => { sceneRef.current = scene; scene.background = new THREE.Color('#9fc4dd'); scene.fog = new THREE.Fog('#9fc4dd', 1500, 5000) }}>
-      <hemisphereLight args={['#ffffff', '#5a6b4a', 0.9]} />
-      <directionalLight position={[-300, 600, -200]} intensity={1.1} />
+      onCreated={({ scene }) => { sceneRef.current = scene; scene.background = new THREE.Color(FLY_SKY); scene.fog = new THREE.Fog(FLY_SKY, FLY_FOG[0], FLY_FOG[1]) }}>
+      {/* M319 (audit C1): a LOW key light from the north-west (35 deg up, the hillshade's own sun) + a dim sky fill, not a noon
+          overhead light: slopes facing away from it go dark, so the ground's shape reads; the sky is a deeper blue than the sand */}
+      <hemisphereLight args={['#dbe8f5', '#4a5640', 0.55]} />
+      <directionalLight position={FLY_KEY} intensity={1.25} />
       <Rig heightAt={p.heightAt} focus={p.focus} camRef={camRef} pr={pr} walkRef={walkRef} />
       <Lock camRef={camRef} hover={hover} painting={painting} pr={pr} setLocked={setLocked} walkRef={walkRef} />
       <WalkTest camRef={camRef} walkRef={walkRef} setWalking={setWalking} heightAt={p.heightAt} place={p.place} solids={solids} glade={!!p.fixed} />
       <CostProbe sample={cost} />
-      {p.tiles.map(t => <TileMesh key={t.name} t={t} deltas={p.deltas} rev={p.rev} onDown={onDown} onMoveP={onMoveP} />)}
+      {p.tiles.map(t => <TileMesh key={t.name} t={t} deltas={p.deltas} rev={p.rev} onDown={onDown} onMoveP={onMoveP} grid={grid} />)}
       {/* the Glade (tiles with void) has no sea: its islands float in the cloud */}
       {p.tiles.length > 0 && !p.tiles.some(t => t.noSea) && <mesh rotation={[-Math.PI / 2, 0, 0]} position={[p.focus.x, waterY, p.focus.z]}><planeGeometry args={[3200, 3200]} /><meshLambertMaterial color="#3d6f99" transparent opacity={0.75} /></mesh>}
       {p.pool && <PoolWater heightAt={p.heightAt} rev={p.rev} />}
@@ -386,6 +453,7 @@ export default function BuilderFly(p: Props) {
       {p.parts && <ZonePartsView parts={p.parts} />}
     </Canvas>
     <CostMeter sample={cost} walking={walking} />
+    <button type="button" data-testid="fly-grid" onPointerDown={e => e.preventDefault()} onClick={() => setGrid(g => !g)} title="the ground grid (32 m) and contour lines (10 m)" className={`absolute left-3 bottom-3 z-10 rounded border px-2 py-1 font-mono text-[11px] ${grid ? 'border-amber-300/70 bg-amber-300/20 text-amber-100' : 'border-white/20 bg-black/50 text-white/70'}`}>Grid (G)</button>
     {locked && <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none" data-testid="fly-crosshair">
       <div className="absolute left-1/2 top-1/2 w-5 h-0.5 -translate-x-1/2 -translate-y-1/2 bg-white/90 mix-blend-difference" />
       <div className="absolute left-1/2 top-1/2 w-0.5 h-5 -translate-x-1/2 -translate-y-1/2 bg-white/90 mix-blend-difference" />
