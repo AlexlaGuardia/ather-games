@@ -61,16 +61,16 @@ try {
   }
   /** stand 2.2 m in front of the stall's plank facing it (the walk-in from the camp's middle is what calls the idle bark) */
   async function standAt(s: Settlement) {
-    await p.mouse.click(200, 420); await sleep(600)   // pointer lock first (see below), before the walk-in that calls the idle bark
     await p.evaluate((x, z) => (window as any).__ather.tp(x, z), BURR_CAMP.x, BURR_CAMP.z + 30); await sleep(2500)   // well away: every stall re-arms
     await p.evaluate((x, z) => (window as any).__ather.tp(x, z), BURR_CAMP.x, BURR_CAMP.z); await sleep(2500)
-    // the click takes pointer lock BEFORE the view is set: once locked (after T1), the mouse travelling to the click point is a
-    // real mouse-look (11-30 world-epress: (5,5) -> (200,420) turned the view 0.43 rad off the stall, so E found no aim; the old
-    // workaround's mouse.move(5,5) after E turned it back, which is why a SECOND E 'worked'). Nothing moves the mouse after this.
     const sp = stallSpot(s), fx = Math.sin(sp.yaw), fz = Math.cos(sp.yaw)
     await p.evaluate((x, z, y) => { const g = (window as any).__ather; g.tp(x, z, y); g.look(y, -Math.atan2(1.1, 2.2)) }, sp.x + fx * 2.2, sp.z + fz * 2.2, Math.atan2(fx, fz)); await sleep(1500)
   }
   async function talk(s: Settlement) {
+    // the click only TAKES pointer lock. Once it is held (after T1), moving the mouse to a click point is a real mouse-look: 11-30
+    // world-epress, (5,5) -> (200,420) turned the view 0.43 rad off the stall, so E found no aim, and the old workaround's
+    // mouse.move(5,5) after E turned it back, which is why a SECOND E 'worked'. Not a game bug. Nothing moves a locked mouse now.
+    if (!(await p.evaluate(() => !!document.pointerLockElement))) { await p.mouse.click(200, 420); await sleep(600) }
     const probe = () => p.evaluate(() => { const w = window as any, g = w.__ather; const n = g?.near?.(), st = g?.state?.(); return JSON.stringify({ near: n ? { kind: n.kind, s: n.s?.id } : null, panel: g?.panel?.() ?? null,
       aim: g?.aim?.() ?? null, at: st ? [+st.px.toFixed(2), +st.pz.toFixed(2), +st.yaw.toFixed(2)] : null, lock: !!document.pointerLockElement, look: w.__talkLook?.at ?? null, ft: w.__folkTalk ?? null, act: document.activeElement?.tagName }) })
     ok(await poll(async () => (await p.evaluate(() => (window as any).__ather?.near?.()?.s?.id ?? null)) === s.id, 15000), `E aims at ${s.id} (${await probe()})`)   // the aim settles (swiftshader frames are slow)
