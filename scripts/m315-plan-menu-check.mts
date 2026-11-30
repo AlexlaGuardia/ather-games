@@ -58,17 +58,23 @@ const target = () => p.evaluate(() => document.querySelector('[data-build-hint]'
 const hint = () => p.evaluate(() => document.querySelector('[data-build-hint]')?.textContent ?? '')
 const eraseOn = async () => { if ((await tool()) !== 'erase') await click('[data-wall-tools] [data-tool="erase"]'); await sleep(400); return (await tool()) === 'erase' }
 const view = async (x: number, z: number) => { await p.evaluate((a, b) => (window as any).__build.to(a, b), x, z); await sleep(2500) }
+// aim the pointer at a ground point: a local linear fit of screen -> ground (three probes), jump, repeat (fast on a slow box)
 const aim = async (t: { x: number; z: number }) => {
   const vw = await p.evaluate(() => [innerWidth, innerHeight]) as number[]
-  let best = { x: vw[0] / 2, y: vw[1] / 2, d: Infinity }
-  const probe = async (gx: number, gy: number) => {
-    await p.mouse.move(gx, gy); await sleep(120)
-    const q = await p.evaluate(() => (window as any).__build.point()) as { x: number; z: number } | null
-    if (q) { const d = Math.hypot(q.x - t.x, q.z - t.z); if (d < best.d) best = { x: gx, y: gy, d } }
+  const at = async (gx: number, gy: number) => { await p.mouse.move(gx, gy); await sleep(150); return p.evaluate(() => (window as any).__build.point()) as Promise<{ x: number; z: number } | null> }
+  let cx = vw[0] / 2, cy = vw[1] / 2 + 60, best = { x: cx, y: cy, d: Infinity }
+  for (let it = 0; it < 6; it++) {
+    const q0 = await at(cx, cy), qx = await at(cx + 30, cy), qy = await at(cx, cy + 30)
+    if (!q0 || !qx || !qy) { cy -= 40; continue }
+    const d0 = Math.hypot(q0.x - t.x, q0.z - t.z); if (d0 < best.d) best = { x: cx, y: cy, d: d0 }
+    if (d0 < 0.15) break
+    const a = (qx.x - q0.x) / 30, b = (qy.x - q0.x) / 30, c = (qx.z - q0.z) / 30, d = (qy.z - q0.z) / 30, det = a * d - b * c
+    if (Math.abs(det) < 1e-9) break
+    const ex = t.x - q0.x, ez = t.z - q0.z
+    cx = Math.max(20, Math.min(vw[0] - 20, cx + (d * ex - b * ez) / det)); cy = Math.max(200, Math.min(vw[1] - 120, cy + (-c * ex + a * ez) / det))
   }
-  for (let gy = 200; gy <= vw[1] - 60; gy += 50) for (let gx = 40; gx <= vw[0] - 40; gx += 60) await probe(gx, gy)
-  const c = { ...best }; for (let dy = -30; dy <= 30; dy += 6) for (let dx = -36; dx <= 36; dx += 6) await probe(c.x + dx, c.y + dy)
-  await p.mouse.move(best.x - 3, best.y); await sleep(300); await p.mouse.move(best.x, best.y); await sleep(800)
+  const q = await at(cx, cy); if (q) { const dd = Math.hypot(q.x - t.x, q.z - t.z); if (dd < best.d) best = { x: cx, y: cy, d: dd } }
+  await p.mouse.move(best.x - 3, best.y); await sleep(200); await p.mouse.move(best.x, best.y); await sleep(600)
   return best
 }
 
