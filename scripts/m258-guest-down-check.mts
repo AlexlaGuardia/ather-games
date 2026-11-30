@@ -24,7 +24,7 @@ const poll = async (fn: () => Promise<unknown>, ms: number) => { const t = Date.
 const ev = (p: Page, obj: string, f: string) => p.evaluate((o: string, k: string) => (window as any)[o]?.[k]?.(), obj, f) as Promise<any>
 async function open(tag: string, id: string, seed: Record<string, unknown>, party = CODE): Promise<Page> {
   const p = await (await br.createBrowserContext()).newPage()
-  await p.setViewport({ width: 1280, height: 800 })
+  await p.setViewport({ width: 1280, height: 800, deviceScaleFactor: 0.4 })   // M305 desktop layout; DPR 0.4 kept: two swiftshader pages must stay cheap
   p.on('pageerror', e => errs.push(`${tag}: ${String(e).slice(0, 180)}`))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument((c: string, id: string, s: string) => {
