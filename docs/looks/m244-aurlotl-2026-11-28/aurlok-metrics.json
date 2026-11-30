@@ -3,10 +3,10 @@
  "ground": true,
  "biped": true,
  "bones": 18,
- "glb_bytes": 1271848,
+ "glb_bytes": 547912,
  "tris": {
-  "body": 10920,
-  "eyes": 34720,
+  "body": 5767,
+  "eyes": 10084,
   "aura": 0
  },
  "unit_m": 0.6562,
@@ -67,5 +67,12 @@
   "edge_stretch_max": 2.23
  },
  "body_mean_top": 1.541,
- "glbLen": 1.135
+ "glbLen": 1.135,
+ "decimated": {
+  "on": "2026-11-30",
+  "tool": "docs/looks/decimate-awakened-2026-11-30/tools/decim.py",
+  "tris_before": 45640,
+  "tris_after": 15851,
+  "original": "docs/looks/decimate-awakened-2026-11-30/originals/aurlok-rigged.glb"
+ }
 }

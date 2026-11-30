@@ -1,6 +1,6 @@
 {
  "bones": 24,
- "glb_bytes": 863608,
+ "glb_bytes": 628500,
  "weights_bad": 0,
  "walk": {
   "dur_s": 0.384,
@@ -81,5 +81,12 @@
  "body_mean_top": 0.561,
  "glbLen": 2.067,
  "H": 0.5605605605605605,
- "vein_verts": 1338
+ "vein_verts": 1338,
+ "decimated": {
+  "on": "2026-11-30",
+  "tool": "docs/looks/decimate-awakened-2026-11-30/tools/decim.py",
+  "tris_before": 27168,
+  "tris_after": 18189,
+  "original": "docs/looks/decimate-awakened-2026-11-30/originals/arcvik-rigged.glb"
+ }
 }

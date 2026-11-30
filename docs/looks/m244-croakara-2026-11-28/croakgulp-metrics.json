@@ -1,9 +1,9 @@
 {
  "bones": 19,
- "glb_bytes": 842524,
+ "glb_bytes": 553688,
  "tris": {
-  "body": 23570,
-  "eyes": 2408,
+  "body": 12781,
+  "eyes": 1932,
   "aura": 282
  },
  "height_m": 0.3652580237023868,
@@ -125,5 +125,12 @@
   "lie": 0.0
  },
  "aura_lowest_glb": 0.0475,
- "glbLen": 0.954
+ "glbLen": 0.954,
+ "decimated": {
+  "on": "2026-11-30",
+  "tool": "docs/looks/decimate-awakened-2026-11-30/tools/decim.py",
+  "tris_before": 26260,
+  "tris_after": 14995,
+  "original": "docs/looks/decimate-awakened-2026-11-30/originals/croakgulp-rigged.glb"
+ }
 }

@@ -3,11 +3,11 @@
  "ground": true,
  "biped": true,
  "bones": 20,
- "glb_bytes": 930364,
+ "glb_bytes": 630836,
  "tris": {
-  "body": 16814,
-  "eyes": 8560,
-  "aura": 4480
+  "body": 8395,
+  "eyes": 6460,
+  "aura": 3136
  },
  "unit_m": 0.6562,
  "jiggle_peak_rad": {
@@ -67,5 +67,12 @@
   "edge_stretch_max": 2.37
  },
  "body_mean_top": 1.29,
- "glbLen": 0.937
+ "glbLen": 0.937,
+ "decimated": {
+  "on": "2026-11-30",
+  "tool": "docs/looks/decimate-awakened-2026-11-30/tools/decim.py",
+  "tris_before": 29854,
+  "tris_after": 17991,
+  "original": "docs/looks/decimate-awakened-2026-11-30/originals/aureth-rigged.glb"
+ }
 }

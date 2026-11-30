@@ -3,11 +3,11 @@
  "ground": true,
  "biped": true,
  "bones": 19,
- "glb_bytes": 1288312,
+ "glb_bytes": 551892,
  "tris": {
-  "body": 9736,
-  "eyes": 34720,
-  "aura": 2268
+  "body": 4712,
+  "eyes": 10132,
+  "aura": 1585
  },
  "unit_m": 0.6562,
  "jiggle_peak_rad": {
@@ -67,5 +67,12 @@
   "edge_stretch_max": 1.59
  },
  "body_mean_top": 1.584,
- "glbLen": 1.364
+ "glbLen": 1.364,
+ "decimated": {
+  "on": "2026-11-30",
+  "tool": "docs/looks/decimate-awakened-2026-11-30/tools/decim.py",
+  "tris_before": 46724,
+  "tris_after": 16429,
+  "original": "docs/looks/decimate-awakened-2026-11-30/originals/aurlysse-rigged.glb"
+ }
 }
