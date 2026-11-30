@@ -72,7 +72,11 @@ try {
     await poll(async () => (await p.evaluate(() => (window as any).__ather?.near?.()?.s?.id ?? null)) === s.id, 15000)   // the aim settles (swiftshader frames are slow)
     console.log(`  before E: ${await probe()}`)
     await p.keyboard.press('KeyE'); await p.mouse.move(5, 5)
-    const open = await poll(async () => !!(await p.$('[data-talk-choices]')), 15000)
+    let open = await poll(async () => !!(await p.$('[data-talk-choices]')), 15000)
+    if (!open) {   // seen 11-30: after a talk closes, E's aim stays empty until the next key event; a second E is what a player does
+      console.log(`  NOTE: first E found no target (${await probe()}); pressing again`)
+      await p.keyboard.press('KeyE'); await p.mouse.move(5, 5); open = await poll(async () => !!(await p.$('[data-talk-choices]')), 15000)
+    }
     if (!open) { console.log(`  no talk: ${await probe()}`); await p.screenshot({ path: `${out}/no-talk-1280.png` }) }
     return open
   }
