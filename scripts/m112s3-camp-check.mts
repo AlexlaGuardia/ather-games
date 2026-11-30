@@ -4,7 +4,10 @@
 //   I1 the idle bark (signed, D5) as they walk into earshot of a stall · T1-T3 E opens stall 0: the Burrfolk, signed greet, the
 //   stall shows two wares · B1 buys the Health Salve (graded D) for its dewls · B2 short of dewls = refused, nothing changes
 //   N1 stall 1, whose stock this keeper last saw different: the signed newstock bark · B3 a second sale there (Glowfin)
-//   R1 a reload keeps the bag (both wares + the dewls left). Canon: dewls only, no item swaps (shimmer-folds-settlements.md).
+//   R1 a reload keeps the bag (every ware + the dewls left). Canon: dewls only, no item swaps (shimmer-folds-settlements.md).
+// ★ M112 s4 (Magii #20482): each stall has a third row. B1b the Brewer's Mana Elixir (D) at stall 0 · B5 the Well-minder's Dewdrop
+//   at stall 1 · stall 2: B6 the Cook's Simple Spirit Meal, then B2 (moved here: the bag is short only once everything is bought)
+//   a second Spirit Meal with too few dewls = refused, nothing changes. Feeding the meal to a spirit = m112s4-feed-check (owner).
 // RED before s3: the camp's stalls had nobody to talk to (no E target), so T1 fails.
 import puppeteer, { type Page } from 'puppeteer-core'
 import { readFileSync, mkdirSync } from 'node:fs'
@@ -26,7 +29,10 @@ const SIGNED = {   // ★ batch 11-23b › D5 + 11-25b › B (SIGNED, Alex), as 
 }
 const tiles = (JSON.parse(readFileSync('public/open/wilds/tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number }[] }).tiles
 const S0 = CAMP_POSTS[0], S1 = CAMP_POSTS[1], K0 = CAMP_STOCK[0][0], K1 = CAMP_STOCK[1][0]   // apothecary (salve), rinner (glowfin)
-const P0 = WARES[K0], P1 = WARES[K1], DEWLS = P0.price + P1.price + 5
+const S2 = CAMP_POSTS[2], K0b = CAMP_STOCK[0][2], K1b = CAMP_STOCK[1][2], K2 = CAMP_STOCK[2][2]   // s4: brewer (Mana Elixir), wellminder (Dewdrop), cook (Spirit Meal)
+const P0 = WARES[K0], P1 = WARES[K1], P0b = WARES[K0b], P1b = WARES[K1b], P2 = WARES[K2]
+const DEWLS = P0.price + P0b.price + P1.price + P1b.price + P2.price + 5
+if (K0b !== 'brewer' || K1b !== 'wellminder' || K2 !== 'cook') throw new Error(`camp stock moved: ${JSON.stringify(CAMP_STOCK)}`)
 const SEEN_KEY = `${BURR_SEEN_KEY}`
 
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio'] })
@@ -84,20 +90,22 @@ try {
   ok(await poll(async () => (await camp())?.drawn != null, 30000), `C1. the camp is drawn (${JSON.stringify(await camp())})`)
   // ── stall 0: idle bark, greet, the stall, a sale, a refusal ──
   await standAt(S0)
-  ok(await hudHas(`Burrfolk: ${SIGNED.idle}`, 6000), 'I1. walking into earshot: the signed idle bark')
+  { const heard = await hudHas(`Burrfolk: ${SIGNED.idle}`, 6000); ok(heard, 'I1. walking into earshot: the signed idle bark')
+    if (!heard) console.log(`  hud now: ${JSON.stringify((await p.evaluate(() => document.body.innerText)).split('\n').filter(l => l.trim()).slice(0, 25))}`) }
   ok(await talk(S0), 'T1. E at a camp stall opens a talk')
   const g = await bubble()
   ok(g?.name === 'Burrfolk' && g.line === SIGNED.greet, `T2. a Burrfolk, signed greet (${JSON.stringify(g)})`)
   ok(await pick(BURR_LABEL.look), 'T3a. "Have a look"'); await sleep(900)
   const s0 = await bubble(), o0 = await opts()
-  ok(s0?.line === SIGNED.stall && CAMP_STOCK[0].every(k => o0.includes(BURR_LABEL.swap(k))), `T3. signed stall bark + both wares (${JSON.stringify(o0)})`)
+  ok(s0?.line === SIGNED.stall && CAMP_STOCK[0].every(k => o0.includes(BURR_LABEL.swap(k))), `T3. signed stall bark + every ware (${JSON.stringify(o0)})`)
   await p.screenshot({ path: `${out}/camp-stall-1280.png` })
   const d0 = await countIn('dewl'), q0 = await countIn(P0.product.id)
   ok(d0 === DEWLS, `B0. bag holds ${DEWLS} dewls (${d0})`)
   ok(await pick(BURR_LABEL.swap(K0)), `B1a. picked "${BURR_LABEL.swap(K0)}"`)
   ok(await poll(async () => (await countIn('dewl')) === d0 - P0.price && (await countIn(P0.product.id)) === q0 + 1, 8000), `B1. ${P0.price} dewls -> 1 ${P0.product.id}`)
-  ok(await pick(BURR_LABEL.swap(K0)), 'B2a. picked it again with too few dewls'); await sleep(1500)
-  ok(await hudHas(BURR_LABEL.short(K0), 5000) && (await countIn('dewl')) === d0 - P0.price && (await countIn(P0.product.id)) === q0 + 1, `B2. refused: "${BURR_LABEL.short(K0)}", nothing changes`)
+  const e0 = await countIn(P0b.product.id)
+  ok(await pick(BURR_LABEL.swap(K0b)), `B1c. picked "${BURR_LABEL.swap(K0b)}"`)
+  ok(await poll(async () => (await countIn('dewl')) === d0 - P0.price - P0b.price && (await countIn(P0b.product.id)) === e0 + 1, 8000), `B1b. ${P0b.price} dewls -> 1 ${P0b.product.id} (the Mana Elixir)`)
   await pick(ASK.bye); await sleep(1000)
   // ── stall 1: the newstock bark (its stock is not what this keeper saw there last) + a second sale ──
   await standAt(S1)
@@ -108,13 +116,30 @@ try {
   const d1 = await countIn('dewl'), g1 = await countIn(P1.product.id)
   ok(await pick(BURR_LABEL.swap(K1)), `B3a. picked "${BURR_LABEL.swap(K1)}"`)
   ok(await poll(async () => (await countIn('dewl')) === d1 - P1.price && (await countIn(P1.product.id)) === g1 + 1, 8000), `B3. ${P1.price} dewls -> 1 ${P1.product.id}`)
+  const w1 = await countIn(P1b.product.id)
+  ok(await pick(BURR_LABEL.swap(K1b)), `B5a. picked "${BURR_LABEL.swap(K1b)}"`)
+  ok(await poll(async () => (await countIn('dewl')) === d1 - P1.price - P1b.price && (await countIn(P1b.product.id)) === w1 + 1, 8000), `B5. ${P1b.price} dewls -> 1 ${P1b.product.id} (the Dewdrop)`)
   await p.screenshot({ path: `${out}/camp-stall2-1280.png` })
+  await pick(ASK.bye); await sleep(1000)
+  // ── stall 2 (s4): the Cook's Simple Spirit Meal, then the refusal once the bag is short ──
+  await standAt(S2)
+  ok(await talk(S2), 'T5. E at the third stall')
+  await pick(BURR_LABEL.look); await sleep(900)
+  const o2 = await opts()
+  ok(CAMP_STOCK[2].every(k => o2.includes(BURR_LABEL.swap(k))), `T6. stall 2 lists every ware (${JSON.stringify(o2)})`)
+  const d2 = await countIn('dewl'), m2 = await countIn(P2.product.id)
+  ok(await pick(BURR_LABEL.swap(K2)), `B6a. picked "${BURR_LABEL.swap(K2)}"`)
+  ok(await poll(async () => (await countIn('dewl')) === d2 - P2.price && (await countIn(P2.product.id)) === m2 + 1, 8000), `B6. ${P2.price} dewls -> 1 ${P2.product.id} (the Simple Spirit Meal)`)
+  await p.screenshot({ path: `${out}/camp-stall3-1280.png` })
+  ok(await pick(BURR_LABEL.swap(K2)), 'B2a. picked it again with too few dewls'); await sleep(1500)
+  ok(await hudHas(BURR_LABEL.short(K2), 5000) && (await countIn('dewl')) === d2 - P2.price && (await countIn(P2.product.id)) === m2 + 1, `B2. refused: "${BURR_LABEL.short(K2)}", nothing changes`)
   await pick(ASK.bye); await sleep(2500)   // the bag saves on change; give it a moment
   // ── R · a reload keeps it ──
-  const want = { dewl: await countIn('dewl'), a: await countIn(P0.product.id), b: await countIn(P1.product.id) }
+  const bagNow = async () => ({ dewl: await countIn('dewl'), a: await countIn(P0.product.id), b: await countIn(P1.product.id), elixir: await countIn(P0b.product.id), dewdrop: await countIn(P1b.product.id), meal: await countIn(P2.product.id) })
+  const want = await bagNow()
   await p.reload({ waitUntil: 'load', timeout: 240000 }); await sleep(6000)
-  const got = { dewl: await countIn('dewl'), a: await countIn(P0.product.id), b: await countIn(P1.product.id) }
-  ok(want.dewl === 5 && want.a === 1 && want.b === 1 && JSON.stringify(got) === JSON.stringify(want), `R1. reload keeps the bag (${JSON.stringify(want)} -> ${JSON.stringify(got)})`)
+  const got = await bagNow()
+  ok(want.dewl === 5 && want.a === 1 && want.b === 1 && want.elixir === 1 && want.dewdrop === 1 && want.meal === 1 && JSON.stringify(got) === JSON.stringify(want), `R1. reload keeps the bag (${JSON.stringify(want)} -> ${JSON.stringify(got)})`)
   const seen = await p.evaluate(base => { const k = Object.keys(localStorage).find(x => x.endsWith(base)); return k ? localStorage.getItem(k) : null }, SEEN_KEY)
   ok(!!seen && JSON.parse(seen)[S1.id] === CAMP_STOCK[1].join(','), `R2. stall 1's stock is now seen (${seen})`)
   ok(errs.length === 0, `Z. page errors: ${errs.length} ${errs.slice(0, 3).join(' | ')}`)
