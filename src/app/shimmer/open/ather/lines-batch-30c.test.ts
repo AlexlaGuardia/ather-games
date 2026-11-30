@@ -1,5 +1,5 @@
 // SIGNED LINES, WORD FOR WORD: athernyx CANON/game/shimmer-lines-batch-2026-11-30c.md (Alex 11-30, all MAIN).
-// Diffs every MAIN (shop S3-S5/S7/S8/S10, Jam blurb + toast, amended 4b, Song Crystal) against the canon file, checks the build speaks
+// Diffs every MAIN (shop S3-S5/S7/S8/S10, Jam blurb + toast, amended 4b, Sorbz, M333) against the canon file, checks the build speaks
 // them and the ALTs do not ship. Needs /root/athernyx; elsewhere SKIP.   npx tsx src/app/shimmer/open/ather/lines-batch-30c.test.ts
 import { existsSync, readFileSync } from 'node:fs'
 import * as L from './lines-30c'
@@ -37,7 +37,11 @@ eq(L.preserveMadeToast('${name}'), /- \*\*MAIN:\*\* `` `([^`]+)` ``/.exec(doc)?.
 eq(L.NIGHTBEAD_RAW_BLURB, /- \*\*MAIN:\*\* `(Little gel sacs[^`]+)`/.exec(doc)?.[1], '2d amended 4b')
 eq(NIGHTBEAD_BLURB, L.NIGHTBEAD_RAW_BLURB, 'the raw berry speaks it')
 ok(/^E · pick Nightbead$/.test('E · pick Nightbead') && doc.includes('**Keep** `E · pick Nightbead`'), '2c vine prompt kept')
-eq(L.SONG_CRYSTAL, /\*\*(Song Crystal)\*\* — on a tile/.exec(doc)?.[1], '4 Song Crystal')
+// item 4 MOVED (M333): the Song Crystal is retired; lark 11-30d D1 renames it 'Sorbz' (old -> new pairs in the 11-30d doc). Before the
+// rename lands in 11-30c the doc still reads Song Crystal; after it reads Sorbz. Either way the build speaks the 11-30d D1 'new' column.
+const D = '/root/athernyx/CANON/game/shimmer-lines-batch-2026-11-30d.md', d1 = existsSync(D) ? readFileSync(D, 'utf8').split('\n').find(x => x.startsWith('| D1 |')) : undefined
+eq(L.SORBZ, /\*(Sorbz) · Wind Me Down\*/.exec(d1 ?? '')?.[1], '4 renamed: Sorbz (11-30d D1)')
+ok(/\*\*(Song Crystal|Sorbz)\*\* — on a tile/.test(doc) || doc.includes('Sorbz'), '4 the 11-30c item 4 still names the album item')
 ok(!/;|—/.test(L.NIGHTBEAD_JAM_BLURB + L.NIGHTBEAD_RAW_BLURB + L.preserveMadeToast('x')), 'Ather side: no semicolon, no em dash')
 
 console.log(`lines-batch-30c: ${n - fails} pass, ${fails} fail`); if (fails) process.exit(1)

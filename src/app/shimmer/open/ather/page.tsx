@@ -71,6 +71,12 @@ import {
 import { PlotScene } from './plot-scene'
 import { HeldItem } from './held-item'
 import { heldUse, placesFromHand, useLabel } from './held-use'
+import { plotAlbumAt, plotEar, sorbzPlace, playlistOf, ALBUMS } from '../shared/sorbz'   // BETA M333
+import { plotSorbz } from './sorbz-cradle'
+// BETA M333: the plot's Sorbz, as the last music tick read it (the check's probe: window.__sorbz)
+const sorbzNow: { album: string | null; ear: number; set: string | null } = { album: null, ear: 0, set: null }
+for (const a of ALBUMS) for (const v of ['day', 'night']) registerPlaylist(`music-${sorbzPlace(a.id)}-${v}`, playlistOf(a))
+if (typeof window !== 'undefined') (window as unknown as { __sorbz?: unknown }).__sorbz = { state: () => ({ ...sorbzNow }) }
 import { WorkshopScene, WorkshopPanel, PlacingBar, BuildBar, usePlacingKeys, isPlacing, holdFromHand, useWorks, workWalls, workPrompt, currentWorks, currentBank, setWorks, openShut } from './workshop'
 import { bankCount } from './garden-bank'
 import { currentFarm, setFarm, currentWater, setWater, farmNow } from './farm-room'
@@ -270,7 +276,7 @@ import { RinningFX, type RinningApi } from '../shared/rinning-fx'
 import type { Reel } from '../shared/reel'
 import { ReelBar } from '../shared/reel-bar'
 import { play as sfx } from '../shared/sfx'
-import { setMusicScene, stopMusic } from '../shared/music'   // M298 s2: streamed area music
+import { setMusicScene, stopMusic, registerPlaylist, placeHasMusic } from '../shared/music'   // M298 s2: streamed area music
 /** the Wilds' water surface (the rinning float rides it) */
 const WILDS_WATER_Y = 0.02
 import { prunePlan, pruneCommit, pruneCheck, regrowIn as treeRegrow, startShake, openSkills, openLevel, addOpenXp, setOpenXpMult, TREE_NAME, ZONE_NAME, type Zone as WildsZone } from './forestry'
@@ -510,6 +516,7 @@ function AtherSliceGame() {
   // BETA M61 PLOT VISITS (plot-visit.ts): visiting a party mate's plot shows THEIR squares and works, read-only
   const visitNow = useSyncExternalStore(subscribeVisit, currentVisit, () => null)
   const owned = useMemo(() => new Set(shownOwned(garden.owned)), [garden.owned, visitNow])   // eslint-disable-line react-hooks/exhaustive-deps
+  const ownedRef = useRef(owned); ownedRef.current = owned   // BETA M333: the plot the Sorbz Cradle is heard across
   // GARDEN CLUSTERS (cluster.ts + meadow.ts, Alex 11-15, his sketch): alone, the plot as ever; linked, the meadow
   // round us all (the square, the paths, the hills) and my mates' plots (turned to face the square, fenced by their own
   // mist) become ground
@@ -1289,7 +1296,12 @@ function AtherSliceGame() {
       }
       setHud({ verb: verbOf(lc), where })
       // M298 s2: the music bus follows where you are (garden / wilds-<biome> / settlements) and any Hollow on you. No sourced track = no-op.
-      setMusicScene({ place: zone.kind === 'wilds' && ww ? (placeRef.current ? 'settlements' : `wilds-${BIOME_NAME[ww.biomeAt(lc.px, lc.pz)]}`) : zone.kind === 'glade' ? 'settlements' : 'garden', combat: !!liveSolids.combat?.hollows.some(h => h.state !== 'wander') })
+      // BETA M333: a Sorbz set in a Sorbz Cradle REPLACES the area music anywhere on the plot (the bus crossfades the garden track out
+      // and back in past the edge: shared/sorbz.ts plotAlbumAt, EDGE_FADE). An album with no audio yet keeps the garden track.
+      const sorbzAlbum = zone.kind === 'plot' ? plotAlbumAt(lc.px, lc.pz, ownedRef.current, plotSorbz(currentWorks())) : null
+      sorbzNow.album = sorbzAlbum; sorbzNow.ear = zone.kind === 'plot' ? plotEar(lc.px, lc.pz, ownedRef.current) : 0; sorbzNow.set = zone.kind === 'plot' ? plotSorbz(currentWorks()) : null
+      const sorbzOn = !!sorbzAlbum && placeHasMusic(sorbzPlace(sorbzAlbum))
+      setMusicScene({ place: sorbzOn ? sorbzPlace(sorbzAlbum!) : zone.kind === 'wilds' && ww ? (placeRef.current ? 'settlements' : `wilds-${BIOME_NAME[ww.biomeAt(lc.px, lc.pz)]}`) : zone.kind === 'glade' ? 'settlements' : 'garden', combat: !!liveSolids.combat?.hollows.some(h => h.state !== 'wander') })
     }
   }, [zone, waymarks, ww, fog, tileOff, streamAt, voidFall])
   useEffect(() => () => stopMusic(), [])   // M298 s2: leaving the page fades the music out

@@ -106,6 +106,7 @@ import { SceneryView } from '../ather/scenery-view'
 import type { Prop } from '../../world/builder-props'
 import { ConcertVenue } from './concert-view'   // M317 s1: the Nyx concert venue (Fernhollow), built silent
 import { concertTalk } from './concerts'
+import { SORBZ_STALL } from '../shared/sorbz'   // BETA M333
 import { NYX_REGION } from '../../world/nyx-builder'
 import { SupplierPanel } from '../business/supplier-panel'   // M205 s1: a supplier zone's buy panel
 import { zoneParts, zonePartBoxes, zoneClearRects, zoneKeepOut, type ZonePart } from '../ather/zone-parts'
@@ -1627,7 +1628,7 @@ function ContinentRideGame() {
       board: () => { const s = loadCoSeen(); if (!s.greeted) saveCoSeen({ ...s, greeted: true }); setTalk(t => (t ? { ...t, greet: null } : t)); setDeed('front:trade-co') },
       bye: () => { hudSay(byeLine(!!ledger.active), 'info'); setTalk(null) },
     })
-    if (talk.key.startsWith('concert:')) return concertTalk(talk.concert ?? '', () => setTalk(null))   // M317: a performer
+    if (talk.key.startsWith('concert:')) return concertTalk(talk.concert ?? '', () => setTalk(null), () => { setTalk(null); setDeed(`front:${SORBZ_STALL}`) })   // M317: a performer; M333: the Sorbz stall
     return talk.key === 'front:enchant-temple' ? templeTalk(bracelet, acts, talk.asked ?? null) : smithTalk(talk.key, acts)
   }, [talk, deed, bracelet, ledger, setLedger, repair])
   useEffect(() => { talkFocus.current = talkNode && talk ? talk.face ?? talk.at : null }, [talkNode, talk])

@@ -92,6 +92,8 @@ export interface PieceDef {
   play?: 'leap' | 'shove' | 'guard' | 'laps'
   /** M68 s2: GIVEN, never made or sold (the Grimoire Pedestal: Greg hands it in the tutorial, glade-greg-talk.ts) */
   gift?: true
+  /** BETA M333: the SORBZ CRADLE: E sets / changes the Sorbz in it (Piece.sorbz) and the whole plot plays its album (shared/sorbz.ts) */
+  cradle?: true
 }
 // Goldwood pieces first: goldwood is what a new keeper can prune (Forestry 1), so a first piece is never a locked door.
 export const FURNITURE: Readonly<Record<string, PieceDef>> = {
@@ -225,6 +227,9 @@ export const FURNITURE: Readonly<Record<string, PieceDef>> = {
   //    2bfa6b2). Sold at Rune Hold's Smithy, the first shop a keeper reaches. Blurbs = @lark's 11-18 drafts, awaiting Alex sign-off.
   water_tap: { name: 'Water Tap', blurb: 'Sigils in an iron housing. It sips a little of the garden\'s mana and turns it into water. Holds one tank\'s worth.', recipe: [], sold: { at: 'smithy', price: 3_000 }, w: 0.7, d: 0.7, h: 1.5, solid: true, wood: 'iron', glow: '#8fe3ff' },
   water_tank: { name: 'Water Tank', blurb: 'A riveted iron tank. With a water tap on your plot, it holds six more water.', recipe: [], sold: { at: 'smithy', price: 1_200 }, w: 1.0, d: 1.0, h: 1.4, solid: true, wood: 'iron' },
+  // BETA M333 (Magii 3b012cd + 105786e; lark 11-30d SIGNED: name B1, blurb B2): the SORBZ CRADLE, plot furniture sold beside the Sorbz at the
+  //    Nyx concert venue's stall (shared/sorbz.ts SORBZ_STALL; price CRADLE_PRICE, Jin's). sorbz.test.ts pins name + blurb + price.
+  sorbz_cradle: { name: 'Sorbz Cradle', blurb: 'Holds one Sorbz. Set an album in it and the whole plot can hear it.', recipe: [], sold: { at: 'sorbz', price: 1_500 }, w: 0.7, d: 0.7, h: 1.0, solid: true, wood: 'dawnwood', cradle: true },
   // ── M57 THE ALCHEMY SET (Alex 11-20: "the alchemy room was a mistake ... the only skill that is a furniture set"; "more
   //    advanced manatech"). Four pieces made at the carpentry bench (planks for the frame, mana shards/cores for the manatech),
   //    so a keeper alone can set up a lab without the continent. Station names RULED 11-21 (athernyx 2cbbaca; the Crusher Table

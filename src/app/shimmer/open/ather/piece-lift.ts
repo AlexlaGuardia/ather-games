@@ -8,7 +8,7 @@ import { FURNITURE } from './furniture'
 import { stowPiece } from './plot-store'
 import { carryPot, type Pots } from './spirit-seeds'
 import { carryBox, isPlanterBox, type Boxes } from './planter-box'
-import type { Inv } from '../shared/inventory'
+import { give, type Inv } from '../shared/inventory'
 
 // M113 s1: a Planter Box's sapling (planter-box.ts) rides along the same way: `boxes` in, `boxes` out (unchanged = same object).
 export type Lift = { works: Works; inv: Inv; pots: Pots; boxes: Boxes }
@@ -27,6 +27,8 @@ export function liftPiece(works: Works, id: string, inv: Inv, pots: Pots, boxes:
   // never refuses it; Break down on the catalog gives the piece itself back
   if (FURNITURE[p.item]?.build) return { works: { ...works, pieces: works.pieces.filter(x => x.id !== id), stored: stowPiece(works.stored, p.item) as Works['stored'] }, inv, pots: next, boxes }
   // M242: every Planter Box style; the style rides along with its plant (planter-box.ts carryBox)
+  // BETA M333: a Sorbz Cradle's Sorbz comes back to the bag with it (both or neither)
+  if (p.sorbz) { const g = give(inv, p.sorbz, 1); if (g.left > 0) return 'full'; inv = g.inv }
   const r = pickUpPiece(works, id, inv)
   return r ? { works: r.works, inv: r.inv, pots: next, boxes: isPlanterBox(p.item) ? carryBox(boxes, id, p.item) : boxes } : 'full'
 }

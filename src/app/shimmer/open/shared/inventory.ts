@@ -13,6 +13,7 @@ import { CELL_HOUSING, GIFT_CELL_HOUSING } from './ship-repair'
 import { NYX_RINN } from '../continent/rinning-nyx'
 import { keeperKey } from '@/lib/keeper-local'
 import { FURNITURE, KEEPSTONES } from '../ather/furniture'
+import { ALBUMS, sorbzItem, sorbzLabel, sorbzBlurb } from './sorbz'   // BETA M333
 import { SEED_IDS, SEED_NAME, SEED_BLURB, seedIcon } from '../ather/seed-items'
 import { MEATS, DISHES, FILLETS, SCALES, SCALES_DEF, STAPLES, GRILLED, MOONBERRY, SUNFRUIT, STONEMELON, DEWDROP, SPIRIT_MEAL, NIGHTBEAD_BLURB, FEED } from '../ather/cooking'
 import { ELEMENTS, INFUSION, LEGACY_SPICE, mealId, MEAL_UI, SPICE_MIXES, SHARD_SALT, PRESERVES } from '../ather/infusions'   // M204 + M207; M234 s2 spice mixes
@@ -151,6 +152,8 @@ for (const [id, k] of Object.entries(KEEPSTONES)) OPEN_ITEMS[id] = { name: k.nam
 // FURNITURE + DECOR (Alex 11-17): items made in the carpentry room, set on the plot (ather/furniture.ts holds the recipes,
 //    sizes and blurbs; the blurbs await @lark). Icons: public/open/icons/<id with dashes>.svg (tools/art/furniture_icons.py).
 for (const [id, f] of Object.entries(FURNITURE)) { OPEN_ITEMS[id] = { name: f.name, blurb: f.blurb, icon: `/open/icons/${id.replace(/_/g, '-')}.svg`, stack: 10, kind: 'placeable' }; ITEM_GROUP[id] = 'decor' }
+// THE SORBZ (BETA M333; lark 11-30d SIGNED C1): one orb per album, bought for Marks in the Nyx, set in a Sorbz Cradle on the plot.
+for (const a of ALBUMS) { const id = sorbzItem(a.id); OPEN_ITEMS[id] = { name: sorbzLabel(a.title), blurb: sorbzBlurb(a.title, a.actName), icon: '/open/icons/sorbz.svg', stack: 10, kind: 'material' }; ITEM_GROUP[id] = 'decor' }
 // MANA SEEDS (M76, ather/spirit-seeds.ts): ten rows, one per species, every one NAMED just 'Mana Seed'; only the icon hints.
 //    An event, not a resource: no recipe, no shop, no drop table. The Anemonyx brings them.
 for (const id of SEED_IDS) { OPEN_ITEMS[id] = { name: SEED_NAME, blurb: SEED_BLURB, icon: seedIcon(id), stack: 10, kind: 'material' }; ITEM_GROUP[id] = 'farming' }

@@ -22,6 +22,8 @@ import { FURNITURE, stockOf } from '../ather/furniture'
 import { itemDef } from '../shared/inventory'
 import { getInv, setInv, useInv } from '../shared/bag'
 import { buyDecor } from './decor-shop'
+import { buySorbz } from './sorbz-stall'   // BETA M333
+import { ALBUMS, sorbzItem, sorbzLabel, sorbzBlurb, sorbzBoughtToast, SORBZ_PRICE, SORBZ_STALL } from '../shared/sorbz'
 import { buyBundle } from './smokehouse'
 import { bottlesIn, sellBottles } from './corkhouse'
 import { SMOKEHOUSE_STOCK } from '../ather/cooking'
@@ -63,6 +65,7 @@ export function ShopPanel({ id, ledger, setLedger, onClose, isTouch }: {
   if (shop.kind === 'courseryard') return <CourserYardPanel ledger={ledger} setLedger={setLedger} onClose={onClose} />
   if (shop.kind === 'courserlot') return <CourserLotPanel town={town} ledger={ledger} setLedger={setLedger} onClose={onClose} />
   if (shop.kind === 'shipyard') return <ShipyardPanel onClose={onClose} />
+  if (shop.kind === 'sorbz') return <SorbzStall ledger={ledger} setLedger={setLedger} onClose={onClose} />   // BETA M333
   if (stockOf(id).length) return <DecorShop id={id} ledger={ledger} setLedger={setLedger} onClose={onClose} />
   return (
     <HearthFrame title={shop.name} maxWidth={380} onClose={onClose} fixed dataPanel="shop-panel">
@@ -178,6 +181,26 @@ function DecorShop({ id, ledger, setLedger, onClose }: { id: string; ledger: Led
     intro="Pieces for your plot. Set them from the planning table at home." money={marks} purse={ledger.marks} buy={items} onBuy={buy} msg={msg} onClose={onClose} />
 }
 
+/** THE SORBZ STALL (BETA M333; canon 105786e: sold in the Nyx, for Marks, at the concerts): the three acts' Sorbz (one album each) and
+ *  the Sorbz Cradle that plays one on the plot. Words: lark 11-30d SIGNED (C1 label + blurb, C2 toast; the Cradle's B1/B2 via furniture.ts). */
+function SorbzStall({ ledger, setLedger, onClose }: { ledger: Ledger; setLedger: (l: Ledger) => void; onClose: () => void }) {
+  const shop = FRONT_SHOPS.sorbz, inv = useInv()
+  const [msg, setMsg] = useState<string | null>(null)
+  const orbs: ShopItem[] = ALBUMS.map(a => { const id = sorbzItem(a.id), have = countIn(inv, id); return { id, itemId: id, name: sorbzLabel(a.title), line: sorbzBlurb(a.title, a.actName), price: SORBZ_PRICE, badge: have || undefined, attrs: { 'sorbz-item': a.id } } })
+  const cradles: ShopItem[] = stockOf(SORBZ_STALL).map(pid => { const f = FURNITURE[pid], have = countIn(inv, pid); return { id: pid, itemId: pid, name: f.name, line: f.blurb, price: f.sold!.price, badge: have || undefined, attrs: { 'decor-item': pid } } })
+  const buy = (pid: string, n: number) => {
+    const a = ALBUMS.find(x => sorbzItem(x.id) === pid)
+    if (a) {
+      const r = repeatStep({ ledger, inv: getInv() }, n, s => { const b = buySorbz(s.ledger.marks, s.inv, a.id); return b.ok ? { ok: true, s: { ledger: { ...s.ledger, marks: b.marks }, inv: b.inv } } : { ok: false, why: b.why } })
+      if (!r.done) { setMsg(r.why); return }
+      setLedger(r.s.ledger); setInv(r.s.inv); const t = sorbzBoughtToast(a.title); setMsg(t); hudSay(t, 'item', 4); return
+    }
+    const f = FURNITURE[pid], r = repeatStep({ ledger, inv: getInv() }, n, s => { const b = buyDecor(s.ledger, s.inv, pid, SORBZ_STALL); return b.ok ? { ok: true, s: { ledger: b.ledger, inv: b.inv } } : { ok: false, why: b.why } })
+    if (!r.done) { setMsg(r.why); return }
+    setLedger(r.s.ledger); setInv(r.s.inv); const t = `${f.name}${r.done > 1 ? ` × ${r.done}` : ''} · in your bag.`; setMsg(t); hudSay(t, 'item')
+  }
+  return <ShopGrid title={shop.name} dataPanel="shop-panel" dataShop="sorbz" money={marks} purse={ledger.marks} buy={[...orbs, ...cradles]} onBuy={buy} msg={msg} onClose={onClose} />
+}
 /** THE SMOKEHOUSE (RULED 11-17, world/cuisine.md): farmed meat by the bundle, for roasting at the keeper's Ather hearth (the
  *  cooking room). Stock + prices: ather/cooking.ts › SMOKEHOUSE_STOCK. */
 /** THE CORKHOUSE (M57 s4; RULED 11-21): the only counter that buys a keeper's bottles. One tile per bottle in the bag (best price

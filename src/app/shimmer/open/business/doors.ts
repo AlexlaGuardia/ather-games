@@ -12,7 +12,7 @@ import { nyxClearOn, keepsDoor } from '../../world/nyx-clear'
 import { SEATS, type Seat } from './letters'
 import { makeOfTown } from './courser-lot'
 
-export type ShopKind = 'tavern' | 'inn' | 'smithy' | 'cafe' | 'books' | 'station' | 'exchange' | 'temple' | 'smokehouse' | 'shipyard' | 'trade-co' | 'gunshop' | 'courseryard' | 'courserlot' | 'corkhouse' | 'manatech'
+export type ShopKind = 'tavern' | 'inn' | 'smithy' | 'cafe' | 'books' | 'station' | 'exchange' | 'temple' | 'smokehouse' | 'shipyard' | 'trade-co' | 'gunshop' | 'courseryard' | 'courserlot' | 'corkhouse' | 'manatech' | 'sorbz'
 export const FRONT_SHOPS: Record<string, { name: string; kind: ShopKind; line?: string }> = {
   'kindled-mug': { name: 'The Kindled Mug', kind: 'tavern', line: 'A tavern on the square.' },
   'forgelight-inn': { name: 'The Forgelight Inn', kind: 'inn', line: 'Iron fixtures and forge-warmed walls.' },
@@ -48,6 +48,9 @@ export const FRONT_SHOPS: Record<string, { name: string; kind: ShopKind; line?: 
   // order for Marks). Rune Hold only. Its door TALKS (Hollis, continent/page.tsx); no panel. OWNER-ONLY while the repair loop is
   // unfinished: the door is in this list for everyone but MarketView hides it unless ?ship=gate + owner (page.tsx › manatechOn).
   manatech: { name: 'The manatech shop', kind: 'manatech' },
+  // THE SORBZ STALL (BETA M333; canon 105786e: Sorbz are sold in the Nyx, for Marks, at the concerts): NOT a building door. The venue's
+  // acts open it from their talk (continent/concerts.ts concertTalk). Sells the three Sorbz and the Sorbz Cradle. Name = the canon noun.
+  sorbz: { name: 'Sorbz', kind: 'sorbz' },
 }
 
 /** a door you can E: a market lot (key = lot id → the deed card) or a canon storefront (key = `front:<id>` → its panel) */

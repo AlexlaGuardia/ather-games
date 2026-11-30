@@ -15,6 +15,8 @@ import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { HearthFrame, HearthButton, Well, H, hearthDisplay } from '../../ui/hearth'
 import { getInv, setInv, useInv } from '../shared/bag'
+import { setCradle } from './sorbz-cradle'   // BETA M333
+import { ALBUMS, sorbzItem, sorbzLabel, albumOfItem, CRADLE_SET, CRADLE_CHANGE, CRADLE_TAKE_OUT, CRADLE_EMPTY, CRADLE_IDLE, cradleSetToast, CRADLE_OUT_TOAST } from '../shared/sorbz'
 import { countOf, itemDef, give, makeBait, BAIT_FROM, baitYield, HOTBAR, SLOTS, type Stack, type Inv } from '../shared/inventory'
 import { hudSay } from '../shared/hud-say'
 import { landContractsNow } from '../business/contracts'   // M115 s2: season-contract deliveries land in the bank
@@ -1582,6 +1584,7 @@ export function workPrompt(n: WorkNear): string {
   if (n.kind === 'table') return 'E · the planning table'
   if (n.kind === 'chest') return 'E · the Keepstone'
   if (n.kind === 'piece') { const pc = getW().pieces.find(x => x.id === n.id)
+    if (pc && FURNITURE[pc.item]?.cradle) return pc.sorbz ? CRADLE_CHANGE : CRADLE_SET   // BETA M333 (lark 11-30d B3a/B3b SIGNED)
     if (pc && opens(FURNITURE[pc.item])) return `E · ${pc.open ? 'shut' : 'open'} the ${FURNITURE[pc.item].name.toLowerCase()}`   // M169 s2 (label: @lark placeholder)
     return `E · ${pc ? FURNITURE[pc.item].name : 'furniture'}${pc && isPlanterBox(pc.item) ? boxPromptTag(pc.id) : ''}` }   // M242: ' · Moonberry box · EXP n'
   if (n.kind === 'raising') return `${ROOMS[n.room.kind].name} · going up (${Math.round(progress(n.room) * 100)}%)`
@@ -2510,6 +2513,39 @@ function liftPlaced(id: string): boolean {
   hudSay(carried ? `${f.name} · back in your bag. Its seed goes with it.` : sap ? `${f.name} · back in your bag. What grows in it goes with it.` : `${f.name} · back in your bag.`, 'item', 3)
   return true
 }
+/** BETA M333: E at a Sorbz Cradle: set a Sorbz from the bag, change it, or take it out (sorbz-cradle.ts). Words: lark 11-30d SIGNED
+ *  (B3c Take it out, B4 empty, B5 idle, B6 / B7 toasts). The plot plays the set album (ather/page.tsx, shared/sorbz.ts plotAlbumAt). */
+function CradlePanel({ id, name, onClose, footer }: { id: string; name: string; onClose: () => void; footer: React.ReactNode }) {
+  const w = useWorks(), inv = useInv(), p = w.pieces.find(x => x.id === id)
+  const [msg, setMsg] = useState<string | null>(null)
+  if (!p) return null
+  const inBag = ALBUMS.filter(a => countOf(inv, sorbzItem(a.id)) > 0 && sorbzItem(a.id) !== p.sorbz)
+  const now = p.sorbz ? albumOfItem(p.sorbz) : null
+  const put = (item: string | null) => {
+    const r = setCradle(getW(), id, item, getInv()); if (!r.ok) { setMsg(r.why); return }
+    setInv(r.inv); setWorks(r.works)
+    const a = item ? albumOfItem(item) : null
+    hudSay(a ? cradleSetToast(a.title, a.actName) : CRADLE_OUT_TOAST, 'item', a ? 4 : 3)
+    onClose()
+  }
+  return (
+    <HearthFrame title={name} maxWidth={420} onClose={onClose} fixed dataPanel="cradle">
+      <div style={{ padding: '26px 16px 14px', display: 'grid', gap: 10 }} data-cradle={id} data-sorbz={p.sorbz ?? ''}>
+        <div style={{ fontSize: 13, color: H.inkSoft }} data-cradle-now>{now ? sorbzLabel(now.title) : CRADLE_IDLE}</div>
+        {!inBag.length && !now && <div style={{ fontSize: 13, color: H.ink, fontWeight: 600 }} data-cradle-empty>{CRADLE_EMPTY}</div>}
+        {inBag.map(a => (
+          <div key={a.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }} data-cradle-pick={a.id}>
+            <span style={{ fontSize: 13.5, fontWeight: 600 }}>{sorbzLabel(a.title)}</span>
+            <HearthButton small primary onClick={() => put(sorbzItem(a.id))}>{now ? CRADLE_CHANGE.replace(/^E · /, '') : CRADLE_SET.replace(/^E · /, '')}</HearthButton>
+          </div>
+        ))}
+        {now && <span data-act="cradle-out" style={{ justifySelf: 'start' }}><HearthButton small onClick={() => put(null)}>{CRADLE_TAKE_OUT}</HearthButton></span>}
+        {msg && <div style={{ fontSize: 12.5, color: '#9a4a2a', fontWeight: 600 }} data-cradle-msg>{msg}</div>}
+        {footer}
+      </div>
+    </HearthFrame>
+  )
+}
 /** E at a piece of furniture: turn it, or pick it back up into the bag. */
 function PiecePanel({ id, owned, onClose }: { id: string; owned: ReadonlySet<string>; onClose: () => void }) {
   const w = useWorks(), p = w.pieces.find(x => x.id === id)
@@ -2529,6 +2565,7 @@ function PiecePanel({ id, owned, onClose }: { id: string; owned: ReadonlySet<str
   // M106 (Alex 11-23): the planter's Turn became TEND (inside PlanterPanel); turning it stays a placing act (R / E hold / the bar's Turn)
   if (f.spirit === 'planter') return <PlanterPanel pieceId={id} onClose={onClose} bank={PLANTER_BANK} footer={<span data-act="pickup-piece"><HearthButton small onClick={pickUp}>Pick up</HearthButton></span>} />   // M76
   if (f.spirit === 'pedestal') return <GrimoirePanel onClose={onClose} footer={spiritFooter} />            // M76
+  if (f.cradle) return <CradlePanel id={id} name={f.name} onClose={onClose} footer={spiritFooter} />   // BETA M333
   if (f.alc && brewing && !brewing.poured) return <BrewingPanel station={f.alc} onClose={onClose} />   // M57 s3b: a brewing is open here
   if (f.alc) return (
     <AlchemyPanel pid={id} station={f.alc} onClose={onClose} boon={boonHere} footer={<>

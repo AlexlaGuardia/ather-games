@@ -92,6 +92,8 @@ export function setMusicScene(s: { place: string | null; combat?: boolean }) {
   if (!tracks.length && !plan?.current && !plan?.combat && !anySource(pinnedPlace ?? scene.place)) return
   tick()
 }
+/** BETA M333: does this place have any track to play (a check's override counts)? A Sorbz with no audio yet keeps the area music. */
+export const placeHasMusic = (place: string) => anySource(place)
 function anySource(place: string | null) {
   if (!place) return false
   return ['day', 'night', 'combat'].some(v => musicSource(`music-${place}-${v}`)) || (place === 'menus' && !!musicSource('music-menus'))
