@@ -59,7 +59,7 @@ new GLTFLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byt
     let low = 9, near = 9; bodyBox.makeEmpty(); const body: THREE.Vector3[] = []; let jump = 0
     for (let i = 0, j = 0; i < nB; i += 97, j++) { b.at('body', i, v).applyMatrix4(inv); body.push(v.clone()); bodyBox.expandByPoint(v); if (prev[j]) jump = Math.max(jump, v.distanceTo(prev[j])); prev[j] = v.clone() }
     for (let c = 0; c < 2; c++) { if (sc[c] < 0.97 * S) continue
-      for (let i = c * NV; i < (c + 1) * NV; i += 3) { b.at('aura', i, v).applyMatrix4(inv); low = Math.min(low, v.y); near = Math.min(near, bodyBox.distanceToPoint(v)) } }
+      for (let i = c * NV; i < (c + 1) * NV; i++) { b.at('aura', i, v).applyMatrix4(inv); low = Math.min(low, v.y); near = Math.min(near, bodyBox.distanceToPoint(v)) } }
     rows.push({ t: (k + 1) * dt, sc, idle: (b.state() as { idle?: string }).idle ?? '?', jump, low, r, cp, near,
       paws: paws.map(p => p.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv)), head: headB.getWorldQuaternion(new THREE.Quaternion()), body })
   }
@@ -80,7 +80,7 @@ new GLTFLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byt
     ok(!!first && !!last && first.r[c] < 0.5 && last.r[c] < 0.5, `copy ${c} peels out of her and fades back INTO her (from ${first?.r[c].toFixed(2)}, ends ${last?.r[c].toFixed(2)} glb from her centre)`)
   }
   const low = Math.min(...full.map(r => r.low))
-  ok(low > -0.012 && low < 0.04, `the copies run ON the ground, not through it (lowest copy vertex ${(low * 1000).toFixed(1)} mm glb)`)
+  ok(low > -0.0015 && low < 0.04, `the copies run ON the ground, not through it (lowest copy vertex ${(low * 1000).toFixed(1)} mm glb)`)
   ok(Math.min(...full.map(r => r.near)) > 0.02, `the copies never run through her (2 cm clear) (nearest copy vertex to her body box ${Math.min(...full.map(r => r.near)).toFixed(3)} glb)`)
   // her body vs the plain idle at the same phase
   const at = (t: number) => rows.reduce((a, r) => Math.abs(r.t - t) < Math.abs(a.t - t) ? r : a)
