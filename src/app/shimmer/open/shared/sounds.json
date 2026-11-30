@@ -963,7 +963,7 @@
  {
   "id": "step-wood-sprint",
   "area": "movement",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Impact Sounds) | M337: ElevenLabs take 1 (0.6s)",
   "desc": "Sprint footstep on wood: faster, harder variant",
   "source": "cc0",
@@ -979,7 +979,7 @@
  {
   "id": "gun-repeater-fire",
   "area": "guns",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (0.8s) | M337: ElevenLabs take 1 (0.8s, regenerated on Creator plan)",
   "desc": "Repeater: shot fired",
   "source": "elevenlabs",
@@ -992,7 +992,7 @@
  {
   "id": "gun-repeater-reload",
   "area": "guns",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1.8s) | M337: ElevenLabs take 1 (1.8s, regenerated on Creator plan)",
   "desc": "Repeater: reload (start to finish)",
   "source": "elevenlabs",
@@ -1005,7 +1005,7 @@
  {
   "id": "gun-repeater-empty",
   "area": "guns",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (0.5s) | M337: ElevenLabs take 1 (0.5s, regenerated on Creator plan)",
   "desc": "Repeater: trigger on an empty clip",
   "source": "elevenlabs",
@@ -1018,7 +1018,7 @@
  {
   "id": "gun-spitter-fire",
   "area": "guns",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (0.8s) | M337: ElevenLabs take 1 (0.8s, regenerated on Creator plan)",
   "desc": "Spitter: shot fired",
   "source": "elevenlabs",
@@ -1031,7 +1031,7 @@
  {
   "id": "gun-spitter-reload",
   "area": "guns",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1.8s) | M337: ElevenLabs take 1 (1.8s, regenerated on Creator plan)",
   "desc": "Spitter: reload (start to finish)",
   "source": "elevenlabs",
@@ -1044,7 +1044,7 @@
  {
   "id": "gun-spitter-empty",
   "area": "guns",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Interface Sounds, RPG Audio) | M337: ElevenLabs take 1 (0.5s)",
   "desc": "Spitter: trigger on an empty clip",
   "source": "cc0",
@@ -1059,7 +1059,7 @@
  {
   "id": "gun-lance-fire",
   "area": "guns",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1.2s) | M337: ElevenLabs take 1 (1.2s, regenerated on Creator plan)",
   "desc": "Lance: shot fired",
   "source": "elevenlabs",
@@ -1072,7 +1072,7 @@
  {
   "id": "gun-lance-reload",
   "area": "guns",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (2s) | M337: ElevenLabs take 1 (2s, regenerated on Creator plan)",
   "desc": "Lance: reload (start to finish)",
   "source": "elevenlabs",
@@ -1085,7 +1085,7 @@
  {
   "id": "gun-lance-empty",
   "area": "guns",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (RPG Audio, UI Audio) | M337: ElevenLabs take 1 (0.5s)",
   "desc": "Lance: trigger on an empty clip",
   "source": "cc0",
@@ -1100,7 +1100,7 @@
  {
   "id": "gun-twins-fire",
   "area": "guns",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (0.8s) | Sonniss GDC takes",
   "desc": "DB2 Twins: shot fired",
   "source": "elevenlabs",
@@ -1115,7 +1115,7 @@
  {
   "id": "gun-twins-reload",
   "area": "guns",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1.8s) | Sonniss GDC takes",
   "desc": "DB2 Twins: reload (start to finish)",
   "source": "elevenlabs",
@@ -1130,7 +1130,7 @@
  {
   "id": "gun-twins-empty",
   "area": "guns",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Interface Sounds, RPG Audio) | M337: ElevenLabs take 1 (0.5s)",
   "desc": "DB2 Twins: trigger on an empty clip",
   "source": "cc0",
@@ -1145,7 +1145,7 @@
  {
   "id": "gun-backbone-fire",
   "area": "guns",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (0.8s) | Sonniss GDC takes",
   "desc": "Backbone: shot fired",
   "source": "elevenlabs",
@@ -1160,7 +1160,7 @@
  {
   "id": "gun-backbone-reload",
   "area": "guns",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1.8s) | Sonniss GDC takes",
   "desc": "Backbone: reload (start to finish)",
   "source": "elevenlabs",
@@ -1175,7 +1175,7 @@
  {
   "id": "gun-backbone-empty",
   "area": "guns",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Interface Sounds, UI Audio) | M337: ElevenLabs take 1 (0.5s)",
   "desc": "Backbone: trigger on an empty clip",
   "source": "cc0",
@@ -1190,7 +1190,7 @@
  {
   "id": "gun-roar-fire",
   "area": "guns",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (0.8s) | Sonniss GDC takes",
   "desc": "Roar: shot fired",
   "source": "elevenlabs",
@@ -1205,7 +1205,7 @@
  {
   "id": "gun-roar-reload",
   "area": "guns",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1.8s) | Sonniss GDC takes",
   "desc": "Roar: reload (start to finish)",
   "source": "elevenlabs",
@@ -1220,7 +1220,7 @@
  {
   "id": "gun-roar-empty",
   "area": "guns",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (RPG Audio, UI Audio) | M337: ElevenLabs take 1 (0.5s)",
   "desc": "Roar: trigger on an empty clip",
   "source": "cc0",
@@ -1235,7 +1235,7 @@
  {
   "id": "gun-charred-rifle-fire",
   "area": "guns",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (0.8s) | Sonniss GDC takes",
   "desc": "Charred Rifle: shot fired",
   "source": "elevenlabs",
@@ -1250,7 +1250,7 @@
  {
   "id": "gun-charred-rifle-reload",
   "area": "guns",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1.8s) | Sonniss GDC takes",
   "desc": "Charred Rifle: reload (start to finish)",
   "source": "elevenlabs",
@@ -1265,7 +1265,7 @@
  {
   "id": "gun-charred-rifle-empty",
   "area": "guns",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Interface Sounds, RPG Audio) | M337: ElevenLabs take 1 (0.5s)",
   "desc": "Charred Rifle: trigger on an empty clip",
   "source": "cc0",
@@ -1280,7 +1280,7 @@
  {
   "id": "gun-grinder-fire",
   "area": "guns",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (0.8s) | Sonniss GDC takes",
   "desc": "Grinder: shot fired",
   "source": "elevenlabs",
@@ -1295,7 +1295,7 @@
  {
   "id": "gun-grinder-reload",
   "area": "guns",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: ElevenLabs take 1 (1.8s) | Sonniss GDC takes",
   "desc": "Grinder: reload (start to finish)",
   "source": "elevenlabs",
@@ -1310,7 +1310,7 @@
  {
   "id": "gun-grinder-empty",
   "area": "guns",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Interface Sounds, UI Audio) | M337: ElevenLabs take 1 (0.5s)",
   "desc": "Grinder: trigger on an empty clip",
   "source": "cc0",
@@ -1325,7 +1325,7 @@
  {
   "id": "gun-draw",
   "area": "guns",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (RPG Audio) | M337: ElevenLabs take 1 (0.6s)",
   "desc": "Drawing or equipping a gun",
   "source": "cc0",
@@ -1340,7 +1340,7 @@
  {
   "id": "gun-holster",
   "area": "guns",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (RPG Audio) | M337: ElevenLabs take 1 (0.6s)",
   "desc": "Putting a gun away",
   "source": "cc0",
@@ -1355,7 +1355,7 @@
  {
   "id": "gun-swap",
   "area": "guns",
-  "status": "proposed",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (RPG Audio) | M337: ElevenLabs take 1 (0.6s)",
   "desc": "Switching between guns on the hotbar",
   "source": "cc0",
@@ -1370,8 +1370,8 @@
  {
   "id": "gun-round-hit-ground",
   "area": "guns",
-  "status": "proposed",
-  "note": "M337: Kenney CC0 takes (Impact Sounds) | M337: ElevenLabs take 1 (0.6s)",
+  "status": "nay",
+  "note": "M337: Kenney CC0 takes (Impact Sounds) | M337: ElevenLabs take 1 (0.6s) again ..these are code sounds from other things mixed in here..",
   "desc": "A round striking terrain or a prop: dull impact",
   "source": "cc0",
   "bus": "sfx",
