@@ -4,15 +4,18 @@
 // settings (M98 snap 1 / 0.5 / 0.25 m / free, turn steps 90/45/30/15, the same saved prefs); click sets it. Click a standing part
 // to select it: Turn, Move (it follows the pointer until the next click), Delete. R turns, Del deletes, Esc drops the part /
 // selection, then closes. Free: no bag, no costs. Rules: zone-build.ts (the player's canPlacePiece, the zone as the site).
+// M84 s4: ANCHOR mode (A, on by default): the ghost lands flush on the nearest part of its layer (zone-build.ts zoneSnap, the
+// player's anchorSnap). Roof over walls: one press roofs the zone's walls (zone-build.ts roofOver), skin Tile / Turf.
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { FURNITURE } from '../../open/ather/furniture'
-import { getPrefs, setPrefs, subscribePrefs, nextSnap, nextStep, snapLabel, snapTo, turnQ, quad, DEFAULT_PREFS } from '../../open/ather/build-prefs'
+import { getPrefs, setPrefs, subscribePrefs, nextSnap, nextStep, snapLabel, turnQ, quad, DEFAULT_PREFS } from '../../open/ather/build-prefs'
 import { zoneLabel, type Zone, type ZonePiece } from '../../world/builder-zones'
-import { ZONE_PARTS, partGroup, canSet, setPart, movePart, deletePart, partAt, type PartGroup } from './zone-build'
+import { ZONE_PARTS, partGroup, canSet, setPart, movePart, deletePart, partAt, zoneSnap, roofOver, type PartGroup, type RoofSkin } from './zone-build'
 
-const GROUPS: PartGroup[] = ['walls', 'floors', 'furniture']
-const GROUP_LABEL: Record<PartGroup, string> = { walls: 'Walls', floors: 'Floors', furniture: 'Furniture' }
-const FILL: Record<PartGroup, string> = { walls: '#a8794e', floors: '#d8c39a', furniture: '#7fa6c4' }
+const GROUPS: PartGroup[] = ['walls', 'floors', 'roofs', 'furniture']
+const GROUP_LABEL: Record<PartGroup, string> = { walls: 'Walls', floors: 'Floors', roofs: 'Roofs + upper', furniture: 'Furniture' }
+const FILL: Record<PartGroup, string> = { walls: '#a8794e', floors: '#d8c39a', roofs: '#5b7ea6', furniture: '#7fa6c4' }
+const DRAW: Record<PartGroup, number> = { floors: 0, walls: 1, furniture: 1, roofs: 2 }   // slabs under, roofs over (see-through)
 const qOf = (p: Pick<ZonePiece, 'item' | 'x' | 'z' | 'q'>) => quad(p.x, p.z, FURNITURE[p.item].w, FURNITURE[p.item].d, p.q) as [number, number][]
 const pts = (q: [number, number][]) => q.map(([x, z]) => `${x},${z}`).join(' ')
 
@@ -24,6 +27,8 @@ export function ZoneBuilder({ zone, onChange, onClose }: { zone: Zone; onChange:
   const [q, setQ] = useState(0)
   const [at, setAt] = useState<{ x: number; z: number } | null>(null)
   const [why, setWhy] = useState('')
+  const [anchorOn, setAnchorOn] = useState(true)
+  const [skin, setSkin] = useState<RoofSkin>('tile')
   const svg = useRef<SVGSVGElement>(null)
   const w = zone.x1 - zone.x0, d = zone.z1 - zone.z0
   const build = zone.build ?? []
@@ -31,9 +36,12 @@ export function ZoneBuilder({ zone, onChange, onClose }: { zone: Zone; onChange:
   const local = (cx: number, cy: number) => {
     const m = svg.current?.getScreenCTM(); if (!m) return null
     const p = new DOMPoint(cx, cy).matrixTransform(m.inverse())
-    return { x: snapTo(p.x, prefs.snap), z: snapTo(p.y, prefs.snap), rx: p.x, rz: p.y }
+    return { rx: p.x, rz: p.y }
   }
-  const verdict = useMemo(() => held && at ? canSet(zone, held, at.x, at.z, q, moving ?? undefined) : null, [zone, held, at, q, moving])
+  // where the held part lands for the raw pointer: the anchor's frame (Anchor on, a part in reach) or the zone's grid
+  const snapAt = (rx: number, rz: number) => held ? zoneSnap(zone, held, rx, rz, q, prefs.snap, anchorOn, moving ?? undefined) : null
+  const ghost = useMemo(() => at ? snapAt(at.x, at.z) : null, [zone, held, at, q, moving, prefs.snap, anchorOn])   // eslint-disable-line react-hooks/exhaustive-deps
+  const verdict = useMemo(() => held && ghost ? canSet(zone, held, ghost.x, ghost.z, q, moving ?? undefined) : null, [zone, held, ghost, q, moving])
   const drop = () => { setItem(null); setMoving(null); setWhy('') }
   const turn = () => {
     if (held) { setQ(v => turnQ(v, prefs.step)); return }
@@ -44,7 +52,8 @@ export function ZoneBuilder({ zone, onChange, onClose }: { zone: Zone; onChange:
   const click = (cx: number, cy: number) => {
     const p = local(cx, cy); if (!p) return
     if (held) {
-      const r = moving ? movePart(zone, moving, p.x, p.z, q) : setPart(zone, held, p.x, p.z, q)
+      const g = snapAt(p.rx, p.rz); if (!g) return
+      const r = moving ? movePart(zone, moving, g.x, g.z, q) : setPart(zone, held, g.x, g.z, q)
       if (!r.ok) { setWhy(r.why); return }
       onChange(r.zone); setWhy('')
       if (moving) { setSel(moving); setMoving(null) }
@@ -52,12 +61,14 @@ export function ZoneBuilder({ zone, onChange, onClose }: { zone: Zone; onChange:
     }
     const hit = partAt(zone, p.rx, p.rz, qOf); setSel(hit ? hit.id : null); setWhy('')
   }
+  const roof = (k: RoofSkin = skin) => { const r = roofOver(zone, k); if (r.ok) { onChange(r.zone); setWhy('') } else setWhy(r.why) }
   const startMove = () => { const p = build.find(o => o.id === sel); if (!p) return; setItem(null); setMoving(p.id); setQ(p.q); setAt({ x: p.x, z: p.z }) }
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.tagName === 'SELECT') return
       e.stopPropagation()   // the builder's tool keys (1-9, brushes) stay off while the zone build is open
       if (e.key === 'r' || e.key === 'R') { e.preventDefault(); e.stopPropagation(); turn() }
+      else if (e.key === 'a' || e.key === 'A') { e.preventDefault(); setAnchorOn(v => !v) }
       else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); e.stopPropagation(); del() }
       else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (held) drop(); else if (sel) setSel(null); else onClose() }
     }
@@ -89,23 +100,28 @@ export function ZoneBuilder({ zone, onChange, onClose }: { zone: Zone; onChange:
             <button className={`${btn} ${off}`} onClick={turn} disabled={!held && !selP} data-testid="zb-turn">Turn (R)</button>
             <button className={`${btn} ${off}`} onClick={startMove} disabled={!selP || !!held} data-testid="zb-move">Move</button>
             <button className={`${btn} bg-red-500/15 border-red-400/60 text-red-200`} onClick={del} disabled={!selP} data-testid="zb-delete">Delete (Del)</button>
+            <button className={`${btn} ${anchorOn ? on : off}`} onClick={() => setAnchorOn(v => !v)} data-testid="zb-anchor" data-on={anchorOn ? 1 : 0}>Anchor {anchorOn ? 'on' : 'off'} (A)</button>
+            <button className={`${btn} ${off}`} onClick={() => roof()} data-testid="zb-roof">Roof over walls</button>
+            <button className={`${btn} ${off}`} onClick={() => { const k = skin === 'tile' ? 'turf' : 'tile'; setSkin(k); if ((zone.build ?? []).some(p => partGroup(p.item) === 'roofs')) roof(k) }} data-testid="zb-roof-skin">Roof: {skin === 'tile' ? 'Clay tile' : 'Turf'}</button>
             <span className="text-[11px] font-mono text-white/45" data-testid="zb-count">{build.length} part{build.length === 1 ? '' : 's'}</span>
             <button className={`${btn} ${off} ml-auto`} onClick={onClose} data-testid="zb-done">Done</button>
           </div>
           <svg ref={svg} width={(w + 2 * pad) * scale} height={(d + 2 * pad) * scale} viewBox={`${-pad} ${-pad} ${w + 2 * pad} ${d + 2 * pad}`} data-testid="zb-plan"
             className="bg-[#2a3a2a] rounded cursor-crosshair select-none"
-            onPointerMove={e => { const p = local(e.clientX, e.clientY); if (p) setAt({ x: p.x, z: p.z }) }}
+            onPointerMove={e => { const p = local(e.clientX, e.clientY); if (p) setAt({ x: p.rx, z: p.rz }) }}
             onPointerLeave={() => setAt(null)}
             onClick={e => click(e.clientX, e.clientY)}>
             <rect x={0} y={0} width={w} height={d} fill="#3f5a3a" stroke="#e879f9" strokeWidth={0.06} />
             {Array.from({ length: Math.floor(w) + 1 }, (_, i) => <line key={`x${i}`} x1={i} y1={0} x2={i} y2={d} stroke="white" strokeOpacity={0.07} strokeWidth={0.03} />)}
             {Array.from({ length: Math.floor(d) + 1 }, (_, j) => <line key={`z${j}`} x1={0} y1={j} x2={w} y2={j} stroke="white" strokeOpacity={0.07} strokeWidth={0.03} />)}
-            {[...build].sort((a, b) => (FURNITURE[a.item].slab ? 0 : 1) - (FURNITURE[b.item].slab ? 0 : 1)).map(p => p.id === moving ? null : (
-              <polygon key={p.id} points={pts(qOf(p))} fill={FILL[partGroup(p.item)]} fillOpacity={0.9} stroke={p.id === sel ? '#fde047' : '#1c1917'} strokeWidth={p.id === sel ? 0.12 : 0.04} data-part={p.id} data-item={p.item} />
+            {[...build].sort((a, b) => DRAW[partGroup(a.item)] - DRAW[partGroup(b.item)]).map(p => p.id === moving ? null : (
+              <polygon key={p.id} points={pts(qOf(p))} fill={FILL[partGroup(p.item)]} fillOpacity={partGroup(p.item) === 'roofs' ? 0.45 : 0.9}
+                stroke={p.id === sel ? '#fde047' : p.id === ghost?.anchor ? '#22d3ee' : '#1c1917'} strokeWidth={p.id === sel || p.id === ghost?.anchor ? 0.12 : 0.04} data-part={p.id} data-item={p.item} />
             ))}
-            {held && at && <polygon points={pts(qOf({ item: held, x: at.x, z: at.z, q }))} fill={verdict?.ok ? '#86efac' : '#f87171'} fillOpacity={0.55} stroke="white" strokeWidth={0.04} pointerEvents="none" data-testid="zb-ghost" />}
+            {held && ghost && <polygon points={pts(qOf({ item: held, x: ghost.x, z: ghost.z, q }))} fill={verdict?.ok ? '#86efac' : '#f87171'} fillOpacity={0.55} stroke="white" strokeWidth={0.04} pointerEvents="none"
+              data-testid="zb-ghost" data-x={ghost.x} data-z={ghost.z} data-anchor={ghost.anchor ?? ''} />}
           </svg>
-          <div className="text-[11px] text-white/50 min-h-[1.2em]" data-testid="zb-why">{why || (held ? (verdict && !verdict.ok ? verdict.why : 'click to set it · R turns · Esc drops it') : selP ? `${FURNITURE[selP.item].name} selected` : 'pick a part, or click one to select it')}</div>
+          <div className="text-[11px] text-white/50 min-h-[1.2em]" data-testid="zb-why">{why || (held ? (verdict && !verdict.ok ? verdict.why : `click to set it · R turns · Esc drops it${ghost?.anchor ? ' · flush on the outlined part' : ''}`) : selP ? `${FURNITURE[selP.item].name} selected` : 'pick a part, or click one to select it')}</div>
           <div className="text-[10px] text-white/35">Free building: nothing is taken from a bag. The build is saved with the zone; deleting the zone removes it.</div>
         </div>
       </div>
