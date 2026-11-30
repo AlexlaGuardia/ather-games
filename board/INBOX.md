@@ -306,3 +306,4 @@
 - 11-29 20:23 Alex: "the areas in the map that were infected and turned into void.. then we reset the wilds but the ruined zones are still void.. check that out whenever" -> M306
 - 11-30 05:44 Alex: "theres still a massive empty void in one of the zones that died off during testing ..we reset the wilds but the void remains.. i can even see the buildings down there" -> M306 reopened (5f28779f fix did not clear it on his save)
 - 11-30 05:44 Alex: "the grass.. it doesnt look good as is since its only simulating the grass that would be around the player lets go ahead and roll the grass back and pin it if its something that shouldnt be in a web socket game" -> M285 roll back + park
+- 11-30 06:12 Alex: "the dev options were removed from serberus..?" (/api/owner true in his browser, no Dev tab in Options) -> world-devtab P1
