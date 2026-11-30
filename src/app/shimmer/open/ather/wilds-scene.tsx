@@ -7,6 +7,7 @@ import * as THREE from 'three'
 import { BIOME, type Wilds, type BiomeId, type Tree } from './wilds'
 import { TREE_KINDS, isPruned, regrowIn, subscribeForestry, forestryRev, crownOf, shakeOf, type TreeKind } from './forestry'
 import { TREE_DIAL } from './gather-dials'
+import { useQualityTier, LEVERS } from '../shared/quality'   // BETA M310
 import { hasNodeModel, nodeTreeGeometry, nodeTreeMaterial, nodeScale, depOf, nearROf, FAR_WIDEN } from './node-trees'   // M272: a kind with a built model
 import { useFrame } from '@react-three/fiber'
 import { GREG_WAYMARK, isLit, type Waymark } from './waymarks'
@@ -192,7 +193,8 @@ function TreeKindMesh({ trees, kind, focus, off, lod }: { trees: Tree[]; kind: T
   const L = LOOK[kind]
   // each DRAWN crown's resting placement, so the one the light is cutting can sway about its base and settle back
   const base = useRef<{ x: number; y: number; z: number; sx: number; sy: number; id: string; bottom: number; yaw?: number }[]>([])
-  const model = hasNodeModel(kind) && lod !== 'far', nearR = nearROf(kind) ?? 0, N2 = nearR * nearR
+  const tier = useQualityTier()   // M310: High widens the near radius live (a re-lay below)
+  const model = hasNodeModel(kind) && lod !== 'far', nearR = nearROf(kind, undefined, LEVERS[tier].treeNearMul) ?? 0, N2 = nearR * nearR
   // M272: the model's geometry is the shared build plus this mesh's own per-tree pruned amount (0 full .. 1 pruned), and the drawn
   // trees still on a timer (their amount slides each frame: the cut-back right after a prune, the regrow over the timer's end)
   const live = useRef<number[]>([])
@@ -274,7 +276,7 @@ function TreeKindMesh({ trees, kind, focus, off, lod }: { trees: Tree[]; kind: T
   // ⚠ a kind with no trees on this tile renders null, so its refs are null: lay() checks them
   // (shipped without that guard, every tile missing a kind crashed the page on entering the Wilds, 11-15).
   // A prune (frev) or a new tile re-lays at once; walking re-lays from useFrame.
-  useEffect(() => { laidAt.current = null }, [trees, frev, L])
+  useEffect(() => { laidAt.current = null }, [trees, frev, L, nearR])
   if (trees.length === 0) return null
   if (model && mgeo && mmat) return <instancedMesh name={`node-tree-${kind}`} frustumCulled={false} userData={{ sunCaster: true }} ref={crown} args={[mgeo, mmat, trees.length]} />
   // frustumCulled off: an InstancedMesh is culled by its base geometry's bounds at the origin (see open/hillside/page.tsx)

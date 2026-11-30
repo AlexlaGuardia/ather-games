@@ -14,6 +14,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { loadGfx } from '../../play3d/gfx'
+import { useQualityTier, LEVERS } from './quality'   // BETA M310: High = a finer map, same box
 import { blobAnchors } from './blob-shadows-view'
 import { SUN_SHADOW, snapFocus, shouldRender, sunShadowLive, casterKind, pickKinds, casterScore, pickBodyMeshes } from './sun-shadow'
 
@@ -41,6 +42,7 @@ function shown(o: THREE.Object3D, scene: THREE.Object3D): boolean {
 export function useSunShadow(sunRef: React.RefObject<THREE.DirectionalLight | null>, focus: SunFocus | undefined, share: () => number) {
   const gl = useThree(s => s.gl), scene = useThree(s => s.scene)
   const on = useMemo(() => !!focus && sunShadowWanted(), [focus])
+  const mapSize = LEVERS[useQualityTier()].shadowMap
   const focusRef = useRef(focus); focusRef.current = focus
   const st = useMemo(() => ({
     dir: new THREE.Vector3(), c: new THREE.Vector3(), last: new THREE.Vector3(1e9, 0, 1e9), fill: new THREE.Vector3(1e9, 0, 1e9),
@@ -57,10 +59,11 @@ export function useSunShadow(sunRef: React.RefObject<THREE.DirectionalLight | nu
     gl.shadowMap.enabled = true; gl.shadowMap.autoUpdate = false; gl.shadowMap.needsUpdate = true
     sun.castShadow = true
     const sh = sun.shadow, cam = sh.camera
-    sh.mapSize.set(SUN_SHADOW.map, SUN_SHADOW.map); sh.bias = SUN_SHADOW.bias; sh.normalBias = SUN_SHADOW.normalBias; sh.radius = SUN_SHADOW.radius
+    sh.mapSize.set(mapSize, mapSize); sh.bias = SUN_SHADOW.bias; sh.normalBias = SUN_SHADOW.normalBias; sh.radius = SUN_SHADOW.radius
     cam.left = -SUN_SHADOW.half; cam.right = SUN_SHADOW.half; cam.top = SUN_SHADOW.half; cam.bottom = -SUN_SHADOW.half
     cam.near = SUN_SHADOW.near; cam.far = SUN_SHADOW.far; cam.layers.enable(SUN_SHADOW.layer); cam.updateProjectionMatrix()
     sh.map?.dispose(); sh.map = null   // a map made before the size was set is rebuilt at 1024
+    st.fill.set(1e9, 0, 1e9); st.last.set(1e9, 0, 1e9)   // M310: a tier change re-runs this (the cleanup dropped the copies): refill + render at once
     probe().on = true
     return () => {
       sun.castShadow = false; gl.shadowMap.autoUpdate = true   // `enabled` is the Canvas's `shadows` prop (r3f re-applies it on every configure)
@@ -68,7 +71,7 @@ export function useSunShadow(sunRef: React.RefObject<THREE.DirectionalLight | nu
       for (const cp of st.copies.values()) { cp.removeFromParent(); cp.dispose() }
       st.copies.clear()
     }
-  }, [on, gl, sunRef, st])
+  }, [on, gl, sunRef, st, mapSize])
   useEffect(() => { st.last.set(1e9, 0, 1e9) }, [scene, st])
 
   // s4b: the casters other than bodies are BATCHED BY KIND (sun-shadow.ts casterKind): every tagged instanced prop (trees, scenery,

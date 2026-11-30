@@ -14,6 +14,7 @@ import { OptionsPanel, OptionRow, OptionSlider, OptionHead } from '../hud/option
 import { hearthDisplay } from '../ui/hearth'
 import { getBusVolume, setBusVolume } from './shared/sfx'
 import { useSettings, setSettings, resetSettings, FOV_RANGE, RENDER_RANGE, SENS_RANGE } from './shared/settings'
+import { QUALITY_PICKS, useQualityTier, type QualityPick } from './shared/quality'
 import { keeperKey } from '@/lib/keeper-local'
 import { saveOwner } from '@/lib/save-slot'
 import { BIRTH_KEY } from '../play3d/rune-inventory'
@@ -39,6 +40,26 @@ function Toggle({ label, on, onFlip, sub, id }: { label: string; on: boolean; on
         <span className="absolute top-[2px] w-[18px] h-[18px] rounded-full transition-all" style={{ left: on ? 20 : 2, background: '#fbf4e4', boxShadow: '0 1px 2px rgba(0,0,0,.3)' }} />
       </span>
     </button>
+  )
+}
+
+/** BETA M310: the quality pick, Auto · Low · High (shared/quality.ts). Words for @lark: 'Quality', 'Auto', 'Low', 'High', the sub line. */
+const QUALITY_LABEL: Record<QualityPick, string> = { auto: 'Auto', low: 'Low', high: 'High' }
+function QualityPicker() {
+  const s = useSettings(), tier = useQualityTier()
+  return (
+    <div data-setting="quality" data-quality-tier={tier} className="rounded-[10px] px-3 py-2" style={{ background: 'rgba(255,250,238,.6)', boxShadow: '0 1px 3px rgba(58,39,22,.18)' }}>
+      <div className="flex items-center justify-between gap-3 text-[13px] font-bold hk-ink">
+        <span>Quality<span className="block text-[11.5px] font-medium hk-faint">Auto picks for your machine{s.quality === 'auto' ? ` (now ${QUALITY_LABEL[tier]})` : ''}. High draws more trees up close and grass.</span></span>
+        <span className="flex shrink-0 gap-1">
+          {QUALITY_PICKS.map(q => (
+            <button key={q} type="button" data-quality={q} aria-pressed={s.quality === q} onClick={() => setSettings({ quality: q })}
+              className="min-w-[52px] rounded-[8px] px-2 py-1 text-[12.5px] font-bold transition-colors"
+              style={s.quality === q ? { background: '#c8642a', color: '#fbf4e4' } : { background: 'rgba(58,39,22,.12)' }}>{QUALITY_LABEL[q]}</button>
+          ))}
+        </span>
+      </div>
+    </div>
   )
 }
 
@@ -213,6 +234,7 @@ export function OpenOptions({ onClose, keys = WALK_KEYS, extraGame, inGarden = f
           <OptionSlider label="field of view" min={FOV_RANGE[0]} max={FOV_RANGE[1]} step={1} value={s.fov} onChange={v => setSettings({ fov: v })} format={v => `${Math.round(v)}°`} />
           <Toggle id="speedFov" label="Speed widens the view" sub="the kick when you run, slide and chain" on={s.speedFov} onFlip={() => setSettings({ speedFov: !s.speedFov })} />
           <OptionHead>Render</OptionHead>
+          <QualityPicker />
           <OptionSlider label="sharpness" min={RENDER_RANGE[0]} max={RENDER_RANGE[1]} step={0.05} value={s.renderScale} onChange={v => setSettings({ renderScale: v })} format={v => `${v.toFixed(2)}×`} />
           <p className="text-[12px] italic leading-snug hk-faint" style={hearthDisplay}>Lower runs faster on a slow graphics chip; higher is crisper on a big screen. Capped at your screen&apos;s own density.</p>
         </>}

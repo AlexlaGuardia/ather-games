@@ -9,6 +9,7 @@ import * as THREE from 'three'
 import { join, paint, rng } from './scenery-filler'
 import { crownOf, type TreeKind } from './forestry'
 import { bakeAO } from '../shared/bake-ao'
+import { levers } from '../shared/quality'
 
 type G = THREE.BufferGeometry
 type V = [number, number, number]
@@ -51,10 +52,13 @@ export const parseGoldNear = (search: string): number | undefined => {
   const m = /[?&]goldnear=([^&]*)/.exec(search); if (!m) return undefined
   const v = Number(m[1]); return Number.isFinite(v) && m[1] !== '' ? Math.min(NEAR_OVERRIDE_MAX, Math.max(NEAR_OVERRIDE_MIN, v)) : undefined
 }
-export const nearROf = (kind: string, search?: string): number | undefined => {
+/** M310: the quality tier's multiplier on the table (Low = 1 = the table exactly; High raises it, capped at NEAR_OVERRIDE_MAX).
+ *  An explicit ?goldnear / ?treenear is a pin and wins over the tier. */
+export const nearROf = (kind: string, search?: string, mul: number = levers().treeNearMul): number | undefined => {
   let q = search
   if (q === undefined) try { if (typeof window !== 'undefined') q = window.location.search } catch { /* no URL: the table */ }
-  const base = (kind === 'goldwood' && q ? parseGoldNear(q) : undefined) ?? NODE_NEAR_R[kind]; if (base === undefined) return undefined
+  const table = NODE_NEAR_R[kind] === undefined ? undefined : mul === 1 ? NODE_NEAR_R[kind] : Math.min(NEAR_OVERRIDE_MAX, NODE_NEAR_R[kind] * mul)
+  const base = (kind === 'goldwood' && q ? parseGoldNear(q) : undefined) ?? table; if (base === undefined) return undefined
   return (q ? parseTreeNear(q) : undefined) ?? base
 }
 /** the FAR crown is crownOf's ellipsoid widened to the model's own spread (the model's crown is ~1.45x crownOf's r), so the swap at NEAR_R

@@ -24,8 +24,13 @@ export interface OpenSettings {
   invertY: boolean
   /** master volume, 0..1 (stored; the open world has no sound yet) */
   volume: number
+  /** M310: the quality pick (shared/quality.ts): 'auto' (default) | 'low' | 'high' */
+  quality: 'auto' | 'low' | 'high'
+  /** M310: Auto's remembered verdict and the renderer string it was made on (a new GPU re-samples) */
+  autoTier: 'low' | 'high' | null
+  autoGpu: string
 }
-export const SETTINGS_DEFAULTS: OpenSettings = { v: 1, tooltips: true, fov: 75, speedFov: true, renderScale: 1.25, mouseSens: 1, touchSens: 1, invertY: false, volume: 0.8 }
+export const SETTINGS_DEFAULTS: OpenSettings = { v: 1, tooltips: true, fov: 75, speedFov: true, renderScale: 1.25, mouseSens: 1, touchSens: 1, invertY: false, volume: 0.8, quality: 'auto', autoTier: null, autoGpu: '' }
 export const FOV_RANGE = [60, 100] as const, RENDER_RANGE = [0.6, 2] as const, SENS_RANGE = [0.3, 2.5] as const
 
 const KEY = 'open.settings.v1'
@@ -33,7 +38,9 @@ const subs = new Set<() => void>()
 let cur: OpenSettings | null = null
 const clamp = (v: number, [a, b]: readonly [number, number]) => Math.max(a, Math.min(b, v))
 function sane(s: OpenSettings): OpenSettings {
-  return { ...s, fov: clamp(s.fov, FOV_RANGE), renderScale: clamp(s.renderScale, RENDER_RANGE), mouseSens: clamp(s.mouseSens, SENS_RANGE), touchSens: clamp(s.touchSens, SENS_RANGE), volume: clamp(s.volume, [0, 1]) }
+  const quality = s.quality === 'low' || s.quality === 'high' ? s.quality : 'auto'   // allowlist: anything else = the default
+  const autoTier = s.autoTier === 'low' || s.autoTier === 'high' ? s.autoTier : null
+  return { ...s, quality, autoTier, autoGpu: typeof s.autoGpu === 'string' ? s.autoGpu : '', fov: clamp(s.fov, FOV_RANGE), renderScale: clamp(s.renderScale, RENDER_RANGE), mouseSens: clamp(s.mouseSens, SENS_RANGE), touchSens: clamp(s.touchSens, SENS_RANGE), volume: clamp(s.volume, [0, 1]) }
 }
 const load = (): OpenSettings => {
   try { const s = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (s && s.v === 1) return sane({ ...SETTINGS_DEFAULTS, ...s }) } catch { /* private */ }
@@ -46,8 +53,9 @@ export function setSettings(next: Partial<OpenSettings>) {
   try { localStorage.setItem(KEY, JSON.stringify(cur)) } catch { /* private */ }
   subs.forEach(f => f())
 }
-export const resetSettings = () => setSettings({ ...SETTINGS_DEFAULTS, tooltips: get().tooltips })
+export const resetSettings = () => { const c = get(); setSettings({ ...SETTINGS_DEFAULTS, tooltips: c.tooltips, quality: c.quality, autoTier: c.autoTier, autoGpu: c.autoGpu }) }
 const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f) } }
+export const subscribeSettings = subscribe
 const server = () => SETTINGS_DEFAULTS
 export const useSettings = () => useSyncExternalStore(subscribe, get, server)
 

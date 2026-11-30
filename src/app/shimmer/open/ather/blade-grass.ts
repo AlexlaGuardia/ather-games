@@ -36,6 +36,11 @@ export type GrassMode = 'off' | 'blades'
 export function grassMode(search: string): GrassMode {
   return new URLSearchParams(search).get('grass') === 'blades' ? 'blades' : 'off'
 }
+/** M310: the quality tier's say. An explicit ?grass=blades / ?grass=off is a pin and wins; otherwise the tier decides (High = on). */
+export function tierGrassMode(search: string, tierGrass: boolean): GrassMode {
+  const v = new URLSearchParams(search).get('grass')
+  return v === 'blades' ? 'blades' : v === 'off' ? 'off' : tierGrass ? 'blades' : 'off'
+}
 /** the low-end knob: ?grassd=0.25|0.5|1|1.5|2 PINS the density (no auto step-down; the gauge runs use it); anything else = null */
 export function grassDensity(search: string): number | null {
   const v = Number(new URLSearchParams(search).get('grassd'))

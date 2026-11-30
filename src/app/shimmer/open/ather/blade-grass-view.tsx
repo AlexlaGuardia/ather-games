@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { BLADE_IDX, BLADE_POS, FADE0, FADE1, MAX_BLADES, RELAY, SOIL, TRAIL_LIFE, TRAIL_N, TRAIL_STEP, govern, grassDensity, grassMode, layBlades, newGov, pushTrail, soilFor, startDensity } from './blade-grass'
+import { BLADE_IDX, BLADE_POS, FADE0, FADE1, MAX_BLADES, RELAY, SOIL, TRAIL_LIFE, TRAIL_N, TRAIL_STEP, govern, grassDensity, tierGrassMode, layBlades, newGov, pushTrail, soilFor, startDensity } from './blade-grass'
 import { BIOME } from './wilds'
 import { pathDistance, tentsOf, PATH_HALF, SETTLEMENT_CLEAR, FAIR_CLEAR, type Network } from './network'
 import { LINGSTON, LINGSTON_CLEAR } from './lingston'
@@ -18,6 +18,8 @@ import { tileOf, zonesOf, type WildsWorld } from './wilds-world'
 import type { Zone } from './forestry'
 import { P } from './palette'
 import { loadGfx } from '../../play3d/gfx'
+import { useQualityTier, LEVERS } from '../shared/quality'   // BETA M310
+import { useAutoQuality } from '../shared/quality-auto'
 
 const VERT_HEAD = /* glsl */ `
 attribute vec4 aA;
@@ -172,7 +174,9 @@ export function BladeGrass({ density: pinned, ground, soil, focus, probe }: {
  *  density). The soil mask reads what the world already knows: biome, the zone square, the tile's water level + painted ponds, the
  *  void, the path network's paths / settlements / fair tents / Lingston, and the standing settlement buildings. */
 export function WildsBladeGrass({ ww, net, focus }: { ww: WildsWorld; net: Network | null; focus: React.MutableRefObject<{ x: number; z: number }> }) {
-  const mode = typeof window === 'undefined' ? 'off' : grassMode(location.search)
+  useAutoQuality()   // M310: Auto's fps sample runs in the Wilds (this component is the Wilds' one always-mounted Canvas child)
+  const tier = useQualityTier()
+  const mode = typeof window === 'undefined' ? 'off' : tierGrassMode(location.search, LEVERS[tier].grass)
   const density = typeof window === 'undefined' ? null : grassDensity(location.search)
   const soil = useMemo(() => {
     const zoneFns = new Map<string, (i: number, j: number) => Zone>()

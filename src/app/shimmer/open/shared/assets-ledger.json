@@ -399,10 +399,10 @@
   "id": "spirit-second-form-bloat",
   "area": "spirits",
   "name": "Second-form bloat: Aurlotl 52k / Croakrill 31.5k / Croakarc 27.3k tris",
-  "status": "needed",
+  "status": "done",
   "first30": false,
-  "row": null,
-  "note": "Decimate toward a base-trio body, like the awakened pass (050d5478). Counts read from the rigged glbs 11-30."
+  "row": "M304",
+  "note": "Shipped f4199a83: the 7 second forms over 22.5k cut with decim.py (213.7k -> 119.1k; Aurlotl 52.0k -> 19.6k), rig + clips byte-identical."
  },
  {
   "id": "manamal-drifthorn",
