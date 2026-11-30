@@ -11,6 +11,7 @@ import puppeteer from 'puppeteer-core'
 import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), real = process.argv.includes('--realgpu'), only = flag('--only', '0,A,B,C').split(',')
+const desk = process.argv.includes('--desk')   // ask #19 (11-30): 1280x800 desktop (M305: the game is desktop only); + clip modes seen + bones moving per rig
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const BEDS = ['pa', 'pb', 'pc'].map((id, k) => ({ id, item: 'spirit_planter', x: -146, z: 90 + k * 3, q: 0, placedAt: 1 }))
 const at0 = Date.now() - 20 * 86400000
@@ -28,7 +29,7 @@ const rows: any[] = []
 try {
   for (const k of only) {
     const C = CASES[k]; if (!C) continue
-    const ctx = await br.createBrowserContext(), p = await ctx.newPage(); await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true })
+    const ctx = await br.createBrowserContext(), p = await ctx.newPage(); await p.setViewport(desk ? { width: 1280, height: 800 } : { width: 390, height: 844, isMobile: true, hasTouch: true })
     const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 160)))
     await p.evaluateOnNewDocument('window.__name = (f) => f')
     await p.goto(`${url}/api/owner`, { waitUntil: 'load', timeout: 60000 })
@@ -53,7 +54,15 @@ try {
     await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(5000)
     await dismissStartCard(p); await sleep(600)
     // same walk for every case: stay by the beds, then 10 m out and back (the formation follows), so every follower's glb is asked for
-    for (let t = 0; t < 40; t++) { await p.evaluate((x: number, z: number) => (window as any).__ather?.tp?.(x, z, 0), -139 + (t % 8 < 4 ? 0 : -10), 97); await sleep(500) }
+    const modes: Record<string, string[]> = {}
+    for (let t = 0; t < 40; t++) { await p.evaluate((x: number, z: number) => (window as any).__ather?.tp?.(x, z, 0), -139 + (t % 8 < 4 ? 0 : -10), 97); await sleep(500)
+      const ms = await p.evaluate(() => [...(((window as any).__spiritModel?.rigs ?? new Map()) as Map<string, any>).values()].map(r => [r.id, String(r.mode)]))
+      for (const [id, md] of ms) if (!(modes[id] ??= []).includes(md)) modes[id].push(md) }
+    // bones moving = a clip is playing: every rig's skeleton bone quaternions, 400 ms apart
+    const boneQ = () => p.evaluate(() => Object.fromEntries([...(((window as any).__spiritModel?.rigs ?? new Map()) as Map<string, any>).values()].map(r => {
+      let q: number[] = []; for (const g of Object.values(r?.body?.meshes ?? {}) as any[]) { const sk = g?.skeleton; if (sk) { q = sk.bones.flatMap((b: any) => b.quaternion.toArray()); break } } return [r.id, q] })))
+    const q0 = await boneQ(); await sleep(400); const q1 = await boneQ()
+    const moving = Object.fromEntries(Object.keys(q0).map(id => [id, +Math.max(0, ...q0[id].map((v: number, i: number) => Math.abs(v - (q1[id]?.[i] ?? v)))).toFixed(4)]))
     const m = await p.evaluate(() => {
       const P = (window as any).__spiritModel, out: any = { rigs: [] }
       for (const [id, r] of (P?.rigs ?? new Map()) as Map<string, any>) {
@@ -68,7 +77,7 @@ try {
       return out
     })
     const tot = Object.values(bytes).reduce((a, v) => a + v.b, 0)
-    rows.push({ case: k, name: C.name, totalMB: +(tot / 1048576).toFixed(2), byClass: Object.fromEntries(Object.entries(bytes).map(([c, v]) => [c, `${v.n} / ${(v.b / 1048576).toFixed(2)} MB`])), glbs, rigs: m.rigs, rigTris: m.rigs.reduce((a: number, r: any) => a + r.tris, 0), gl: m.gl, heapMB: m.heapMB, gpu: m.gpu, errs: errs.length })
+    rows.push({ case: k, name: C.name, totalMB: +(tot / 1048576).toFixed(2), byClass: Object.fromEntries(Object.entries(bytes).map(([c, v]) => [c, `${v.n} / ${(v.b / 1048576).toFixed(2)} MB`])), glbs, rigs: m.rigs, rigTris: m.rigs.reduce((a: number, r: any) => a + r.tris, 0), modes, moving, gl: m.gl, heapMB: m.heapMB, gpu: m.gpu, errs: errs.length })
     console.log(JSON.stringify(rows[rows.length - 1]))
     await ctx.close()
   }
