@@ -12,6 +12,7 @@
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
 import { dismissStartCard } from './lib/start-card.mts'
+import { RANGE_GUNS, M265_RHYTHM, m265Bake, withRhythm } from '../src/app/shimmer/open/shared/gunplay'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m245-2026-11-27'), view = flag('--view', 'desk')   /* M305: desktop only (the '390' view read the phone's touch FIRE button) */
 const GUNS = flag('--guns', 'repeater,spitter,backbone,roar,lance,charred-rifle').split(',')
@@ -23,11 +24,14 @@ const errs: string[] = []
 let bad = 0
 const say = (ok: boolean, m: string) => { if (!ok) bad++; console.log(ok ? 'ok  ' : 'FAIL', m) }
 
-// the table (Alex 11-27): body a round, pellets, head = body x HEAD_MULT
-const TABLE: Record<string, { body: number; pellets: number; head: number }> = {
-  repeater: { body: 18, pellets: 1, head: 27 }, spitter: { body: 16, pellets: 1, head: 24 }, backbone: { body: 24, pellets: 1, head: 36 },
-  roar: { body: 12, pellets: 8, head: 15 }, lance: { body: 108, pellets: 1, head: 216 }, 'charred-rifle': { body: 77, pellets: 1, head: 154 },
-}
+// the table: M245's numbers (Alex 11-27: Backbone 24, Lance 108/216 ...) were re-baked by M265 (stats) + the rhythm bake (damage per round follows
+// the cycle, gunplay.ts withRhythm): M305 leftovers 11-30, the check reads each gun AS THE GAME FIRES IT (Lance 98.1 / 209.9, Backbone 22.1, Repeater
+// 28.6 ...), not the retired M245 constants. head = c.gun.crit of the same row. The Hollow hp and no-insta-kill asserts are unchanged.
+const TABLE: Record<string, { body: number; pellets: number; head: number }> = Object.fromEntries(RANGE_GUNS.map(g0 => {
+  const r = M265_RHYTHM[g0.id], g = r ? withRhythm(m265Bake(g0), r.BURST_GAP, r.BURST_DELAY ?? r.FIRE_INTERVAL) : m265Bake(g0)
+  return [g.id, { body: g.damage, pellets: g.pellets ?? 1, head: g.crit }]
+}))
+const CHARGE: Record<string, number> = Object.fromEntries(RANGE_GUNS.map(g => [g.id, (m265Bake(g) as { charge?: number }).charge ?? 0]))
 const TUT = { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null }
 const LO = { v: 1, kael: true, vessels: [{ id: 'starter-bracelet', kind: 'bracelet', label: 'Bracelet', word: null }, { id: 'starter-glove', kind: 'glove', label: 'Glove', word: null }], tactical: 'starter-bracelet', signature: 'starter-glove' }
 
@@ -60,7 +64,7 @@ async function live(gunId: string, first: boolean) {
   const cdp = await p.createCDPSession()
   const pull = async () => {
     if (fireAt) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [fireAt] }); await sleep(120); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }) }
-    else { await p.mouse.down(); await sleep(80); await p.mouse.up() }
+    else { await p.mouse.down(); await sleep(CHARGE[gunId] ? Math.round((CHARGE[gunId] + 0.15) * 1000) : 80); await p.mouse.up() }   // a charge gun (charred-rifle) needs the button held through its charge
   }
   if (gunId === 'roar') {
     // M245 s2: the pair rule. Run BEFORE the keep-loop below (it refills ammo / clears reloads every frame).
@@ -114,10 +118,10 @@ async function live(gunId: string, first: boolean) {
   }
   if (gunId === 'lance') {
     const h = await tries('head')
-    say(!!h && h.head && h.killed && h.hp0 === 150, `${view} lance: HEADSHOT (216) drops a fresh 150 shambler in one ${JSON.stringify(h)}`)
+    say(!!h && h.head && h.killed && h.hp0 === 150, `${view} lance: HEADSHOT (${want.head}) drops a fresh 150 shambler in one ${JSON.stringify(h)}`)
     await p.screenshot({ path: `${out}/lance-head-${view}.png` })
     const big = await tries('head', 240)
-    say(!!big && big.head && !big.killed && Math.abs(big.hp - 24) < 0.01, `${view} lance: a 240 hp body takes the 216 and lives (no insta-kill) ${JSON.stringify(big)}`)
+    say(!!big && big.head && !big.killed && Math.abs(big.hp - (240 - want.head)) < 0.01, `${view} lance: a 240 hp body takes the ${want.head} and lives (no insta-kill) ${JSON.stringify(big)}`)
   }
   if (gunId === 'repeater') {
     // the champion: wake one, read a bar's hp, the newcomer's time-to-kill (3 bars / the Repeater held) vs before (3 x 150 / 10 a 0.22 s)
