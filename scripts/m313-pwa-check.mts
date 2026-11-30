@@ -21,7 +21,7 @@ const glEnv = gl === 'd3d12' ? { ...process.env, GALLIUM_DRIVER: 'd3d12', LD_LIB
 const br = await puppeteer.launch({ env: glEnv as Record<string, string>, protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser',
   ...(PROFILE ? { userDataDir: PROFILE } : {}), args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', ...glArgs] })
 const MB = (b: number) => (b / 1048576).toFixed(1) + ' MB'
-const isAsset = (u: string) => { try { const x = new URL(u); return x.origin === url && !x.search && (/^\/icon-(192|512)\.png$/.test(x.pathname) || /^\/open\/.+\.(glb|gltf|png|jpe?g|webp|avif|ktx2|svg|ogg|mp3|wav|m4a|woff2?)$/.test(x.pathname)) } catch { return false } }
+const isAsset = (u: string) => { try { const x = new URL(u); return x.origin === url && !x.search && (/^\/icon-(192|512)\.png$/.test(x.pathname) || /^\/open\/wilds\/[^/]+\.(biome|bin)$/.test(x.pathname) || /^\/open\/.+\.(glb|gltf|png|jpe?g|webp|avif|ktx2|svg|ogg|mp3|wav|m4a|woff2?)$/.test(x.pathname)) } catch { return false } }
 
 // ── byte meter: the page's requests + the worker's own (it fetches from the network on a miss) ──
 interface Tally { net: number; swNet: number; fromSw: number; fromSwAssets: number; assetReqs: number; swAnsweredNonAsset: string[]; by: Record<string, number> }
@@ -78,6 +78,10 @@ try {
   ok(inst.installabilityErrors.length === 0, `installable: 0 installability errors (${inst.installabilityErrors.map(e => e.errorId).join(', ') || 'none'})`)
 
   // 3 · the Wilds, twice
+  if (!SWAP) {   // a COLD first load: no asset cache, no HTTP cache (the worker stays registered)
+    await p.evaluate(async () => { for (const k of await caches.keys()) if (k.startsWith('ather-assets-')) await caches.delete(k) })
+    await cdp.send('Network.clearBrowserCache')
+  }
   const wilds = async (label: string) => {
     T = { net: 0, swNet: 0, fromSw: 0, fromSwAssets: 0, assetReqs: 0, swAnsweredNonAsset: [], by: {} }
     await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })

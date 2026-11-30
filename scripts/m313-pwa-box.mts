@@ -25,6 +25,7 @@ const errs: string[] = [], viaSw: string[] = [], apiSeen: string[] = []
 try {
   const ctx = await br.createBrowserContext(), p = await ctx.newPage(); await p.setViewport({ width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
+  await p.evaluateOnNewDocument('window.__name = (f) => f')
   p.on('response', r => { const u = new URL(r.url()); if (u.pathname.startsWith('/api/') || r.request().resourceType() === 'document') { apiSeen.push(u.pathname); if (r.fromServiceWorker()) viaSw.push(u.pathname) } })
   await p.goto(`${URL_}/owner?key=${encodeURIComponent(OWNER)}`, { waitUntil: 'domcontentloaded', timeout: 60000 })
   await p.setCookie({ name: SESSION_COOKIE, value: jwt, domain: new URL(URL_).hostname, path: '/', httpOnly: true, secure: true, sameSite: 'Lax' })
