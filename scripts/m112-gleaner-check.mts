@@ -55,6 +55,9 @@ try {
   const bubble = () => p.evaluate(() => { const b = document.querySelector('[data-talk-bubble]'); if (!b) return null; const sc = b.querySelector('[data-talk-scene]')?.textContent ?? ''; return { line: (b.firstElementChild?.textContent ?? '').slice(sc.length), name: b.querySelector('[data-talk-name]')?.textContent ?? '' } }) as Promise<{ line: string; name: string } | null>
   const opts = () => p.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-talk-option]')].map(e => (e.textContent ?? '').replace(/^›/, '').replace(/short$/i, '').trim())) as Promise<string[]>
   const pick = (label: string) => p.evaluate(l => { const b = [...document.querySelectorAll<HTMLButtonElement>('[data-talk-option]')].find(e => (e.textContent ?? '').replace(/^›/, '').replace(/short$/i, '').trim() === l); b?.click(); return !!b }, label)
+  const wareTiles = () => p.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-camp-stall-grid] [data-shop-tile]')].map(e => e.dataset.shopTile ?? '')) as Promise<string[]>
+  const buyTile = async (k: string) => { if (!(await p.evaluate(id => { const t = document.querySelector<HTMLElement>(`[data-camp-stall-grid] [data-shop-tile="${id}"]`); t?.click(); return !!t }, k))) return false
+    await sleep(400); return p.evaluate(() => { const b = document.querySelector<HTMLButtonElement>('[data-camp-stall-grid] [data-shop-card] [data-shop-buy="1"] button'); if (!b || b.disabled) return false; b.click(); return true }) }   // M316: tile -> card -> Buy x1
   const stalls = () => p.evaluate(() => (window as any).__folk?.stalls?.() ?? {}) as Promise<Record<string, { id: string; name: string; x: number; z: number }>>
   async function enterWilds(s: Settlement) {
     await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
@@ -100,10 +103,10 @@ try {
     ok((await bubble())?.line === SIGNED.ask, `OG5. never follows: signed D4 (${(await bubble())?.line})`)
     await pick(ASK.back); await sleep(800)
     ok(await pick(SIGNED.have), 'OB1. "What have you got?"'); await sleep(900)
-    const s1 = await bubble(), o1 = await opts()
-    ok(s1?.line === SIGNED.stall && b.stock.every(k => o1.includes(BURR_LABEL.swap(k))), `OB2. signed D2 + a ware per row (${JSON.stringify(o1)})`)
+    const s1 = await bubble(), wt1 = await wareTiles()
+    ok(s1?.line === SIGNED.stall && b.stock.every(k => wt1.includes(k)), `OB2. signed D2 + a grid tile per ware (${JSON.stringify(wt1)})`)
     const m0 = await marks(), w1 = await countIn('dewl'), p1 = await countIn(row.product.id)
-    ok(await pick(BURR_LABEL.swap(key)), 'OB3. picked the ware'); await sleep(1500)
+    ok(await buyTile(key), 'OB3. tile -> Buy x1'); await sleep(1500)
     ok(await poll(async () => (await countIn('dewl')) === w1 - row.price && (await countIn(row.product.id)) === p1 + row.product.n, 8000), `OB4. exactly ${row.price} dewls -> ${row.product.n} ${row.product.id}`)
     ok((await marks()) === m0, 'OB5. no Marks change')
     ok(await poll(async () => (await bubble())?.line === SIGNED.camp, 6000), `OD1. the POINTER plays after the first purchase: signed D3 (${(await bubble())?.line})`)

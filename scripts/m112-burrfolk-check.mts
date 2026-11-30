@@ -53,6 +53,9 @@ try {
   const bubble = () => p.evaluate(() => { const b = document.querySelector('[data-talk-bubble]'); if (!b) return null; const sc = b.querySelector('[data-talk-scene]')?.textContent ?? ''; return { line: (b.firstElementChild?.textContent ?? '').slice(sc.length), name: b.querySelector('[data-talk-name]')?.textContent ?? '' } }) as Promise<{ line: string; name: string } | null>
   const opts = () => p.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-talk-option]')].map(e => (e.textContent ?? '').replace(/^›/, '').replace(/short$/i, '').trim())) as Promise<string[]>
   const pick = (label: string) => p.evaluate(l => { const b = [...document.querySelectorAll<HTMLButtonElement>('[data-talk-option]')].find(e => (e.textContent ?? '').replace(/^›/, '').replace(/short$/i, '').trim() === l); b?.click(); return !!b }, label)
+  const wareTiles = () => p.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-camp-stall-grid] [data-shop-tile]')].map(e => e.dataset.shopTile ?? '')) as Promise<string[]>
+  const buyTile = async (k: string) => { if (!(await p.evaluate(id => { const t = document.querySelector<HTMLElement>(`[data-camp-stall-grid] [data-shop-tile="${id}"]`); t?.click(); return !!t }, k))) return false
+    await sleep(400); return p.evaluate(() => { const b = document.querySelector<HTMLButtonElement>('[data-camp-stall-grid] [data-shop-card] [data-shop-buy="1"] button'); if (!b || b.disabled) return false; b.click(); return true }) }   // M316: tile -> card -> Buy x1
   const stalls = () => p.evaluate(() => (window as any).__folk?.stalls?.() ?? {}) as Promise<Record<string, { id: string; name: string; x: number; z: number }>>
   async function enterWilds(s: Settlement) {
     await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
@@ -96,26 +99,28 @@ try {
 
   // ── B · the barter ──
   ok(await pick(BURR_LABEL.look), 'B1. picked "Have a look"'); await sleep(900)
-  const b1 = await bubble(), o1 = await opts()
+  const b1 = await bubble(), o1 = await opts(), wt1 = await wareTiles()
   ok(b1?.line === SIGNED.stall, `B2. stall = the signed bark (${b1?.line})`)
-  ok(bA.stock.every(k => o1.includes(BURR_LABEL.swap(k))) && !o1.includes(ASK.room), `B3. one ware per stock row, no room ask (${JSON.stringify(o1)})`)
+  ok(bA.stock.every(k => wt1.includes(k)) && !o1.includes(ASK.room), `B3. one grid tile per stock row, no room ask (${JSON.stringify(wt1)})`)
   const setBag = (slots: { id: string; n: number }[], fill: boolean) => p.evaluate((k, sl, fl) => { const inv = JSON.parse(localStorage.getItem(k) ?? 'null') ?? { v: 1 }; inv.slots = Array.from({ length: 32 }, (_, i) => sl[i] ?? (fl ? { id: 'junk' + i, n: 1 } : null)); localStorage.setItem(k, JSON.stringify(inv)) }, INV_KEY, slots, fill)
-  const signedRow = `${NAME} · ${row.price} dewls`, signedShort = `You need ${row.price} dewls for the ${NAME}.`
-  ok(o1.includes(signedRow), `B3b. the signed row, as text: "${signedRow}" (${JSON.stringify(o1)})`)
+  // M316: the ware is a grid tile (name + price under it); the signed "<ware> · N dewls" answer row is gone, and so is the toast: a short purse greys Buy
+  const dw = (n: number) => `${n} ${n === 1 ? 'dewl' : 'dewls'}`
+  const tileInfo = () => p.evaluate(id => { const e = document.querySelector<HTMLElement>(`[data-camp-stall-grid] [data-shop-tile="${id}"]`); return e ? { short: Number(e.dataset.short), text: e.querySelector('[data-tile-price]')?.textContent ?? '' } : null }, key)
+  ok((await tileInfo())?.text === dw(row.price), `B3b. the tile price reads "${dw(row.price)}" (${JSON.stringify(await tileInfo())})`)
   const again = async (slots: { id: string; n: number }[], fill: boolean) => { await p.keyboard.press('Escape'); await sleep(600); await setBag(slots, fill); await enterWilds(A); const t = await toStall(A); await pick(BURR_LABEL.look); await sleep(900); return t }
   // goods and one dewl too few: refused
   ok(await again([{ id: 'dewl', n: row.price - 1 }, { id: 'goldwood_log', n: 20 }, { id: 'raw_mana_shard', n: 20 }, { id: 'starwillow_branch', n: 20 }, { id: 'goldwood_plank', n: 20 }], false), 'B4. back with goods and one dewl too few')
   const m0 = await marks(), v0 = await village(), raw0 = await bagRaw()
-  ok(await pick(signedRow), 'B5. picked it'); await sleep(1200)
-  ok(await hudHas(signedShort) && (await bagRaw()) === raw0, `B6. REFUSED: "${signedShort}", the bag byte-identical`)
+  { const bought = await buyTile(key); await sleep(1200); const t = await tileInfo()
+    ok(!bought && t?.short === 1 && t.text === 'need 1 dewl more' && (await bagRaw()) === raw0, `B5/B6. REFUSED: Buy x1 is off, the tile reads "need 1 dewl more", the bag byte-identical (${JSON.stringify(t)})`) }
   await p.screenshot({ path: `${out}/stall-refused-390.png` })
   // no room: refused
   ok(await again([{ id: 'dewl', n: row.price + 1 }], true), 'B7. back with a full bag')
-  const rawF = await bagRaw(); await pick(signedRow); await sleep(1200)
+  const rawF = await bagRaw(); await buyTile(key); await sleep(1200)
   ok(await hudHas(BURR_LABEL.full(key)) && (await bagRaw()) === rawF, `B8. REFUSED: "${BURR_LABEL.full(key)}", the bag byte-identical`)
   // the exact balance
   ok(await again([{ id: 'dewl', n: row.price }], false), 'B9. back with the exact balance')
-  const p1 = await countIn(row.product.id); await pick(signedRow); await sleep(1200)
+  const p1 = await countIn(row.product.id); await buyTile(key); await sleep(1200)
   ok(await poll(async () => (await countIn('dewl')) === 0 && (await countIn(row.product.id)) === p1 + row.product.n, 8000), `B10. exactly ${row.price} dewls -> ${row.product.n} ${row.product.id} (${await countIn('dewl')}, ${await countIn(row.product.id)})`)
   ok(await hudHas(BURR_LABEL.done(key)), `B11. HUD "${BURR_LABEL.done(key)}"`)
   ok((await marks()) === m0 && m0 === 500, `B12. no Marks change (${m0} -> ${await marks()})`)
