@@ -1,5 +1,5 @@
 // BETA M84 s3: published zone builds in the game (pure). Run: npx tsx src/app/shimmer/open/ather/zone-parts.test.ts
-import { publishedZones, zoneParts, zonePartBoxes, withZoneParts } from './zone-parts'
+import { publishedZones, zoneParts, zonePartBoxes, withZoneParts, zoneClearRects, zoneKeepOut, ZONE_CLEAR_M } from './zone-parts'
 import { FURNITURE } from './furniture'
 import type { Shape } from '../terrain-world'
 import { parseGladeLayer, gladeLayerEmpty } from './glade-layer'
@@ -75,6 +75,22 @@ ok(!gladeLayerEmpty(gl) && parseGladeLayer({ v: 1, tiles: {}, water: {}, falls: 
   }
   ok(cb.length > 0 && drive([]) < 0, `control: with no boxes the courser drives straight through the wall line (minZ ${drive([]).toFixed(1)})`)
   ok(drive(cb) > 3, `the courser driven at the zone wall stops before its line z 3 (minZ ${drive(cb).toFixed(2)})`)
+}
+
+
+// M84 11-30: a published zone clears the scenery generator over its footprint + ZONE_CLEAR_M (and nothing anywhere else)
+{
+  const zs = publishedZones(layer)
+  ok(zoneKeepOut([]) === undefined, 'no zone: no keep-out at all (the generators keep their bare hot path)')
+  const rs = zoneClearRects(zs), ko = zoneKeepOut(rs)!
+  const za = rs[0]
+  ok(za.x0 <= 100 - ZONE_CLEAR_M && za.x1 >= 112 + ZONE_CLEAR_M && za.z0 <= -40 - ZONE_CLEAR_M && za.z1 >= -30 + ZONE_CLEAR_M, `the keep-out covers the zone rect + ${ZONE_CLEAR_M} m (${JSON.stringify(za)})`)
+  ok(za.x1 - za.x0 < 12 + 2 * ZONE_CLEAR_M + 2 && za.z1 - za.z0 < 10 + 2 * ZONE_CLEAR_M + 2, 'and not much more (a part inside the rect does not grow it)')
+  ok(ko(106, -35) && ko(100 - ZONE_CLEAR_M + 0.1, -35) && ko(106, -30 + ZONE_CLEAR_M - 0.1), 'inside, and inside the margin: kept out')
+  ok(!ko(100 - ZONE_CLEAR_M - 0.5, -35) && !ko(106, -30 + ZONE_CLEAR_M + 0.5) && !ko(0, 0), 'past the margin / far away: free')
+  // a part overhanging the zone's own rectangle grows the keep-out to cover it
+  const over = zoneClearRects([{ ...zs[0], build: [{ id: 'o', item: 'goldwood_panel_wide', x: 13, z: 5, q: 0 }] } as never])[0]
+  ok(over.x1 >= 114 + ZONE_CLEAR_M - 1e-6, `a part past the rect's east edge pushes the keep-out east (x1 ${over.x1})`)
 }
 
 console.log(fails ? `\n${fails} FAIL` : '\nall pass')

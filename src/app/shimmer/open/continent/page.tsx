@@ -98,7 +98,7 @@ import { DarterModel, DriftFx, RoadPosts, SpeedStreaks, chaseShape, speedRumble 
 import { applyPublishedNyxLayer } from './nyx-layer'   // M83 s3: the World Builder's published continent edits
 import { NyxZones } from './nyx-zones'   // M84 s3b + M114 s3: published zone builds + tags on the continent
 import { SupplierPanel } from '../business/supplier-panel'   // M205 s1: a supplier zone's buy panel
-import { zoneParts, zonePartBoxes, type ZonePart } from '../ather/zone-parts'
+import { zoneParts, zonePartBoxes, zoneClearRects, zoneKeepOut, type ZonePart } from '../ather/zone-parts'
 import type { Zone } from '../../world/builder-zones'
 import type { Box } from '../terrain-world'
 import { TUNNEL_H, TUNNEL_WALK, boreAt, tunnelWall, bridgeRail, drivable, ferryLanding, guardrails, loadRegion, roadRail, nearPad, nearestRoad, roadside, routeBetween, type Region, type RegionJunction, type RegionRoad } from '../region'
@@ -673,7 +673,7 @@ const TREE_BLOCK = 256, TREE_MAX = 14000
 // the woods keep out of the towns' streets (was: 40 m round each Atlas dot, when a town was 9 boxes)
 const discCache = new WeakMap<Region, ReturnType<typeof townDiscs>>()
 const townDiscsOf = (R: Region) => { let d = discCache.get(R); if (!d) { d = townDiscs(R); discCache.set(R, d) } return d }
-function treeBlock(R: Region, bi: number, bj: number) {
+function treeBlock(R: Region, bi: number, bj: number, keepOut?: (x: number, z: number) => boolean) {
   const out: { x: number; y: number; z: number; s: number }[] = []
   const { sizeX, sizeZ } = R.meta
   const x0 = -sizeX / 2 + 6, z0 = -sizeZ / 2 + 6
@@ -689,14 +689,30 @@ function treeBlock(R: Region, bi: number, bj: number) {
     if ((nearestRoad(R, x, z).d < 9 && !((R.tunnelAt(x, z)?.cover ?? 0) > TUNNEL_H + 4)) || nearPad(R, x, z, 5)) continue
     if (townDiscsOf(R).some(t => Math.hypot(t.x - x, t.z - z) < t.r)) continue
     if (inShipyardPlot(R, x, z, 6)) continue   // M49 s4: no tree through a shipyard's terrace (or its landing)
+    if (keepOut?.(x, z)) continue   // M84 11-30: none on a published zone's ground + margin (zone-parts.ts zoneKeepOut)
     out.push({ x, y, z, s: 0.8 + hash(i, j + 9) * 0.7 })
   }
   return out
 }
-function Trees({ R, focus }: { R: Region; focus: React.MutableRefObject<THREE.Vector3> }) {
+function Trees({ R, focus, keepOut }: { R: Region; focus: React.MutableRefObject<THREE.Vector3>; keepOut?: (x: number, z: number) => boolean }) {
   const trunk = useRef<THREE.InstancedMesh>(null), crown = useRef<THREE.InstancedMesh>(null)
   const cache = useRef(new Map<string, ReturnType<typeof treeBlock>>())
   const shown = useRef('')
+  // M84 11-30: a new set of published zones re-scatters every block (the same seeded trees, minus those on a zone's ground)
+  const ko = useRef(keepOut)
+  useEffect(() => { ko.current = keepOut; cache.current.clear(); shown.current = ''; t.current = 0 }, [keepOut])
+  // read-only probe (m84-anchor-check): the trees the scene holds in the square of half-side r round (x, z); `full` = every block
+  // that square touches has been scattered, so an empty list means none stands there (not "not generated yet")
+  useEffect(() => {
+    (window as unknown as { __nyxTrees?: unknown }).__nyxTrees = (x: number, z: number, r: number) => {
+      const out: { x: number; z: number }[] = []; let full = true
+      for (let bj = Math.floor((z - r) / TREE_BLOCK); bj <= Math.floor((z + r) / TREE_BLOCK); bj++) for (let bi = Math.floor((x - r) / TREE_BLOCK); bi <= Math.floor((x + r) / TREE_BLOCK); bi++) {
+        const blk = cache.current.get(`${bi},${bj}`); if (!blk) { full = false; continue }
+        for (const tr of blk) if (Math.abs(tr.x - x) <= r && Math.abs(tr.z - z) <= r) out.push({ x: tr.x, z: tr.z })
+      }
+      return { trees: out, full }
+    }
+  }, [])
   const t = useRef(0)
   // make the colour attribute exist before the first draw, or the shader compiles without instance colours
   useEffect(() => { crown.current?.setColorAt(0, new THREE.Color('#4a7536')) }, [])
@@ -718,7 +734,7 @@ function Trees({ R, focus }: { R: Region; focus: React.MutableRefObject<THREE.Ve
     if (sig === shown.current) return
     // generate at most a few new blocks per pass so a fresh load never hitches a whole frame
     let made = 0
-    for (const w of want) if (!cache.current.has(w.key)) { if (made++ >= 6) break; cache.current.set(w.key, treeBlock(R, w.bi, w.bj)) }
+    for (const w of want) if (!cache.current.has(w.key)) { if (made++ >= 6) break; cache.current.set(w.key, treeBlock(R, w.bi, w.bj, ko.current)) }
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color()
     let n = 0, complete = true
     for (const w of want) {
@@ -1175,6 +1191,7 @@ function ContinentRideGame() {
   const [zoneReach, setZoneReach] = useState<string | null>(null)
   const nyxParts = useMemo<ZonePart[]>(() => R && nyxZones.length ? zoneParts(nyxZones, (x, z) => R.groundAt(x, z)) : [], [R, nyxZones])
   const nyxBoxes = useMemo(() => zonePartBoxes(nyxParts), [nyxParts])
+  const nyxKeepOut = useMemo(() => zoneKeepOut(zoneClearRects(nyxZones)), [nyxZones])   // M84 11-30: no tree on a published zone's ground
   const openZoneShop = useCallback((id: string) => setDeed(`zone:${id}`), [])
   // M205 s1: a supplier zone with a kind opens its buy panel, titled with the zone's own tag name
   const [supplierName, setSupplierName] = useState('')
@@ -1656,7 +1673,7 @@ function ContinentRideGame() {
             enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} />
           <Posts R={R} />
           <Roadside R={R} />
-          <Trees R={R} focus={focus} />
+          <Trees R={R} focus={focus} keepOut={nyxKeepOut} />
           <Driver castFx={casts} R={R} cave={cave} onHud={setHud} focus={focus} tuneRef={tuneRef} ctl={ctl} track={track} talkFocus={talkFocus} zoneBoxes={nyxBoxes} />
           {talk && talkNode && <TalkBubble at={[talk.at.x, talk.at.y, talk.at.z]} name={talk.name} line={talkNode.line} scene={(talkNode as { scene?: string }).scene} />}
           <GateRings gate={casts.gate} />

@@ -7,6 +7,8 @@
 //   the same route the editor's Publish uses). A FRESH keeper (no owner key, 1280x800): the game stands the 4 walls + 2 roof
 //   sections; on foot the walk at a wall STOPS at it; the walk in at the open end passes UNDER the roof; at the wheel the courser
 //   STOPS at the wall. ALWAYS: roll back to the start live version (live JSON identical), both drafts back exactly. 0 page errors.
+// M84 11-30: no Nyx tree stands on the published zone's ground + 3 m (window.__nyxTrees), the under-roof walk starts OUTSIDE the
+//   open end again, and after the rollback a fresh keeper finds the trees back there.
 // Before M84 s4 there is no Anchor button and the 2nd wall lands at 6.25 (no roof button either): FAIL.
 // ★ Publish + rollback write version files under world/builder/nyx/ (tracked): commit them after a run.
 //   OWNER_KEY=... npx tsx scripts/m84-anchor-check.mts [--url https://ather.games] [--out dir] [--skip-game]
@@ -121,12 +123,24 @@ async function freshKeeper(path: string) {
   await kp.goto(`${url}${path}`, { waitUntil: 'load', timeout: 240000 })
   return { ctx, kp }
 }
+// the live scene's Nyx trees round the 12 m zone at s: on its ground + ZONE_CLEAR_M (3 m), and in the ring 3..25 m past it
+async function treesAt(kp: Page, s: { x: number; z: number }) {
+  for (let i = 0; i < 40; i++) {
+    const r = await kp.evaluate((x: number, z: number) => (window as any).__nyxTrees?.(x, z, 31) ?? null, s.x + 6, s.z + 6) as { trees: { x: number; z: number }[]; full: boolean } | null
+    if (r?.full) {
+      const inZ = (t: { x: number; z: number }, m: number) => t.x >= s.x - m && t.x <= s.x + 12 + m && t.z >= s.z - m && t.z <= s.z + 12 + m
+      return { full: true, trees: r.trees.filter(t => inZ(t, 3)), ring: r.trees.filter(t => !inZ(t, 3)).length }
+    }
+    await sleep(500)
+  }
+  return { full: false, trees: [] as { x: number; z: number }[], ring: 0 }
+}
 if (built && !skipGame) {
   const start = await bget('nyx')
   ok(!!start, 'owner: the nyx builder draft answers')
   if (start) {
     const startDraft = JSON.stringify(start.draft), liveText0 = await pubText('nyx'), liveV0 = start.index.live
-    let published = false
+    let published = false, treesSpot: { x: number; z: number } | null = null
     try {
       const probe = await freshKeeper('/shimmer/open/continent?hour=13')
       await probe.kp.waitForFunction(() => !!(window as any).__drive?.ground, { timeout: 240000 }); await sleep(1500)
@@ -144,6 +158,7 @@ if (built && !skipGame) {
       await probe.ctx.close()
       ok(!!s, `nyx: flat dry land found near ${p0.id} (${s?.x}, ${s?.z})`)
       if (!s) throw new Error('no flat land')
+      treesSpot = s
       const Z = { id: 'zc-m84anchor', x0: s.x, z0: s.z, x1: s.x + 12, z1: s.z + 12, h: 0, prev: {}, tag: null, build: built }
       const liveL = JSON.parse(liveText0) as { zones?: unknown[] }
       const d = await bpost('nyx', { action: 'draft', layer: { ...liveL, zones: [...(liveL.zones ?? []), Z] } })
@@ -162,6 +177,9 @@ if (built && !skipGame) {
       // the courser first (a fresh keeper starts at the wheel): 14 m south of the north wall, nose at it, throttle held
       const WZ = s.z + 8   // the north pair's line (walls x 3..7 local)
       await Dv('tp', s.x + 5, WZ + 14, 0, 0); await sleep(1500)
+      // M84 11-30: no Nyx tree stands on the zone's ground + its 3 m margin (the live scene's scattered trees: window.__nyxTrees)
+      const tIn = await treesAt(kp, s)
+      ok(tIn.full && tIn.trees.length === 0, `nyx: no tree on the zone's ground + 3 m (${tIn.full ? tIn.trees.length : 'blocks not scattered'} in it${tIn.trees.length ? ': ' + tIn.trees.slice(0, 4).map(t => `${(t.x - s.x).toFixed(1)},${(t.z - s.z).toFixed(1)}`).join(' ') : ''}; ${tIn.ring} in the ring 3-25 m past it)`)
       let f = await Dv('foot') as { mode: string }
       if (f.mode === 'foot') { await Dv('seat'); await sleep(1500); await Dv('tp', s.x + 5, WZ + 14, 0, 0); await sleep(1500); f = await Dv('foot') as { mode: string } }
       ok(f.mode !== 'foot', `the keeper is at the wheel (mode ${f.mode})`)
@@ -196,14 +214,16 @@ if (built && !skipGame) {
       const w1 = await walk('z', 1, s.z + 5.5)
       await kp.screenshot({ path: `${out}/nyx-walk-wall.png` })
       ok(w1.v1 - w1.v0 >= 1 && w1.v1 < s.z + 4, `on foot: the walk moved (${(w1.v0 - s.z).toFixed(2)} -> ${(w1.v1 - s.z).toFixed(2)} local) and STOPPED at the wall (line z 4)`)
-      // UNDER the roof: between the walls (local z 6) just inside the west end, facing +x (yaw -pi/2), walk the shed's length
-      // (from inside: the Nyx scenery is not cleared by a zone, and a tree west of the shed stopped a walk from outside, 11-30)
-      await at(s.x + 3.5, s.z + 6, -Math.PI / 2)
+      // UNDER the roof: between the walls (local z 6), from OUTSIDE the open west end (x 1), facing +x (yaw -pi/2), in and the
+      // shed's length. (11-30 s4 had to start inside at x 3.5: a walk from outside stalled at x 1.93 beside a Nyx tree. M84 11-30:
+      // a published zone clears the scenery off its ground + 3 m, so the walk starts outside again.)
+      await at(s.x + 1, s.z + 6, -Math.PI / 2)
       const w2 = await walk('x', 1, s.x + 6.5)
+      const fz = (await pos()).z
       await kp.screenshot({ path: `${out}/nyx-under-roof.png` })
       const py = (await Dv('foot') as { py?: number }).py
       ok(Number.isFinite(py) && Math.abs((py as number) - walls[0].y) < 1.5, `on foot: the keeper is on the ground in the shed, not up on the roof (feet y ${py?.toFixed(2)}, walls stand at ${walls[0].y.toFixed(2)})`)
-      ok(w2.v0 - s.x < 4 && w2.v1 - s.x >= 6, `on foot: the walk under the roof runs the shed's length (x ${(w2.v0 - s.x).toFixed(2)} -> ${(w2.v1 - s.x).toFixed(2)} local; roof over 3..7)`)
+      ok(w2.v0 - s.x < 2 && w2.v1 - s.x >= 6, `on foot: from OUTSIDE the open end the walk goes in under the roof and runs the shed's length (x ${(w2.v0 - s.x).toFixed(2)} -> ${(w2.v1 - s.x).toFixed(2)} local, z ${(fz - s.z).toFixed(2)}; roof over 3..7)`)
       await ctx.close()
     } catch (e) { ok(false, `nyx threw: ${String(e).slice(0, 300)}`) }
     finally {
@@ -213,6 +233,14 @@ if (built && !skipGame) {
         const end = await bget('nyx')
         ok(!!end && JSON.stringify(end.draft) === startDraft, 'nyx: the draft is back exactly as it was')
         ok(await pubText('nyx') === liveText0, 'nyx: the live layer is back exactly (JSON identical)')
+        if (published && treesSpot) {   // rolled back: a fresh keeper finds the trees back on the zone's ground
+          const { ctx, kp } = await freshKeeper('/shimmer/open/continent?hour=13')
+          await kp.waitForFunction(() => !!(window as any).__drive?.ground, { timeout: 240000 }); await sleep(2000)
+          await kp.evaluate((x: number, z: number) => (window as any).__drive.tp(x, z, 0, 0), treesSpot.x + 5, treesSpot.z + 22); await sleep(1500)
+          const back = await treesAt(kp, treesSpot)
+          ok(back.full && back.trees.length > 0 && (await kp.evaluate(() => ((window as any).__zoneParts?.() ?? []).length)) === 0, `rolled back: no zone part stands and the trees are back on its ground + 3 m (${back.trees.length})`)
+          await ctx.close()
+        }
       } catch (e) { ok(false, `RESTORE FAILED: ${String(e)} - roll back from the editor's history by hand`) }
     }
   }

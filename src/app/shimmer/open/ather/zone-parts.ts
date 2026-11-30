@@ -43,6 +43,26 @@ export function zonePartBoxes(parts: readonly ZonePart[]): Box[] {
   return parts.flatMap(p => onePieceBoxes({ ...p, open: CREATIVE_OPEN }, p.y))   // M169 s2: a cut piece blocks by its parts; a zone's door stands open (no E in a zone)
 }
 
+// ── M84 (11-30): A PUBLISHED ZONE CLEARS THE SCENERY GENERATOR. The zone's ground (its rectangle, grown to cover any part that
+// overhangs it) plus ZONE_CLEAR_M all round: no generated tree, crystal, stone or wild forage spot stands there, on Nyx or the Wilds.
+// It is a keep-out the generators ask, never an edit: ids are counted as if the node stood (wilds.ts), so unpublishing / rolling the
+// zone back brings back the very same trees. Hand-placed scenery (World Builder Scenery mode) is the owner's and is left alone.
+export const ZONE_CLEAR_M = 3
+export interface ClearRect { x0: number; z0: number; x1: number; z1: number }
+/** one keep-out rectangle per published zone, WORLD coords: the zone rect ∪ its parts' boxes, + `margin` */
+export function zoneClearRects(zones: readonly Zone[], margin = ZONE_CLEAR_M): ClearRect[] {
+  return zones.map(z => {
+    const r = { x0: z.x0, z0: z.z0, x1: z.x1, z1: z.z1 }
+    for (const b of zonePartBoxes(zoneParts([z], () => 0))) { r.x0 = Math.min(r.x0, b.x0); r.z0 = Math.min(r.z0, b.z0); r.x1 = Math.max(r.x1, b.x1); r.z1 = Math.max(r.z1, b.z1) }
+    return { x0: r.x0 - margin, z0: r.z0 - margin, x1: r.x1 + margin, z1: r.z1 + margin }
+  })
+}
+/** the generators' keep-out test: true = nothing generated may stand at (x, z). undefined when there is no zone (the hot path stays bare) */
+export function zoneKeepOut(rects: readonly ClearRect[]): ((x: number, z: number) => boolean) | undefined {
+  if (!rects.length) return undefined
+  return (x, z) => rects.some(r => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1)
+}
+
 /** `shape` with the boxes added to its solids() (same box query: only those meeting the asked box) */
 export function withZoneParts<S extends Shape>(shape: S, boxes: readonly Box[]): S {
   if (!boxes.length) return shape

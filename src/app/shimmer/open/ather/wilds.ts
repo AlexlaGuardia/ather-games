@@ -74,7 +74,7 @@ const hash = (a: number, b: number, s = 0) => {
 /** `clear(x, z)` in WORLD coords (tile-local + the tile's centre): no tree stands there (the path network: paths,
  *  settlements, the fair's ground). Ids are counted as if it stood, so a prune saved before the paths still finds its
  *  tree, and crystals still dodge it, so no crystal moved either. */
-type ParseArgs = [meta: WildsMeta, dm: Int16Array, biomes: Uint8Array, zoneAt?: (i: number, j: number) => Zone, clear?: (x: number, z: number) => boolean, relief?: boolean, roads?: RoadField | null, voids?: VoidField | null, edits?: TileEdits | null, water?: WaterMap | null, falls?: FallMap | null, nodeZones?: NodeZones | null]
+type ParseArgs = [meta: WildsMeta, dm: Int16Array, biomes: Uint8Array, zoneAt?: (i: number, j: number) => Zone, clear?: (x: number, z: number) => boolean, relief?: boolean, roads?: RoadField | null, voids?: VoidField | null, edits?: TileEdits | null, water?: WaterMap | null, falls?: FallMap | null, nodeZones?: NodeZones | null, keepOut?: ((x: number, z: number) => boolean) | null]
 export function parseWilds(...a: ParseArgs): Wilds {
   const g = parseSteps(...a)
   for (;;) { const r = g.next(); if (r.done) return r.value }
@@ -93,7 +93,7 @@ export async function parseWildsSliced(a: ParseArgs, budgetMs = 6): Promise<Wild
   }
 }
 /** The parse, as a generator that yields after each row of its heavy loops (relief + void carve, voids, trees, crystals). */
-function* parseSteps(meta: WildsMeta, dm: Int16Array, biomes: Uint8Array, zoneAt: (i: number, j: number) => Zone = () => 'meadows', clear?: (x: number, z: number) => boolean, relief = true, roads?: RoadField | null, voids?: VoidField | null, edits?: TileEdits | null, waterMap?: WaterMap | null, fallMap?: FallMap | null, nodeZones?: NodeZones | null): Generator<void, Wilds, void> {
+function* parseSteps(meta: WildsMeta, dm: Int16Array, biomes: Uint8Array, zoneAt: (i: number, j: number) => Zone = () => 'meadows', clear?: (x: number, z: number) => boolean, relief = true, roads?: RoadField | null, voids?: VoidField | null, edits?: TileEdits | null, waterMap?: WaterMap | null, fallMap?: FallMap | null, nodeZones?: NodeZones | null, keepOut?: ((x: number, z: number) => boolean) | null): Generator<void, Wilds, void> {
   const { nx, nz, cell, sizeX, sizeZ } = meta
   if (dm.length !== nx * nz) throw new Error(`wilds ${meta.name}: ${dm.length} heights, want ${nx * nz}`)
   if (biomes.length !== (nx - 1) * (nz - 1)) throw new Error(`wilds ${meta.name}: ${biomes.length} biome cells, want ${(nx - 1) * (nz - 1)}`)
@@ -178,7 +178,7 @@ function* parseSteps(meta: WildsMeta, dm: Int16Array, biomes: Uint8Array, zoneAt
     const id = `${meta.name}:${stood.length}`; stood.push({ x, z })
     if (voids && voids.weight(x + ox, z + oz) > 0) continue   // M41: none on the lip of a cloud void
     if (voids && voids.weight(x + ox, z + oz) > 0) continue   // M41: none on the lip of a cloud void
-    if (clear?.(x + ox, z + oz)) continue   // (M40 kept them off Moonwell Glade; the Glade left the Wilds in M67 s1b-2)
+    if (clear?.(x + ox, z + oz) || keepOut?.(x + ox, z + oz)) continue   // M84 11-30: + a published zone's ground (id counted above). (M40 kept them off Moonwell Glade; the Glade left the Wilds in M67 s1b-2)
     if (slopeOf(heightAt, x, z) > 0.9) continue   // an outcrop's flank holds no tree (its id still counted above)
     trees.push({ x, z, y, tall: (5 + hash(i, j, 4) * 5) * big, r: (1.6 + hash(i, j, 5) * 1.2) * big, kind: t.kind, id })
   }
@@ -199,6 +199,7 @@ function* parseSteps(meta: WildsMeta, dm: Int16Array, biomes: Uint8Array, zoneAt
     if (stood.some(t => Math.abs(t.x - x) < 2.5 && Math.abs(t.z - z) < 2.5)) continue
     const y = heightAt(x, z), id = `${meta.name}:c${cn++}`
     if (voids && voids.weight(x + ox, z + oz) > 0) continue   // M41
+    if (keepOut?.(x + ox, z + oz)) continue   // M84 11-30: a published zone's ground (its id is counted above, so none moves)
     crystals.push({ x, z, y, kind: c.kind, s: 0.8 + hash(i, j, 11) * 0.5, rot: hash(i, j, 12) * Math.PI * 2, id })
   }
   // ★ CRYSTALS ON THE OUTCROPS (Alex 11-18 playtest: "I didn't see any rocky nodes"). The map's rock cells are 6% of the land
@@ -217,7 +218,7 @@ function* parseSteps(meta: WildsMeta, dm: Int16Array, biomes: Uint8Array, zoneAt
     // the outcrop must really stand here (the path / water / arrival masks flatten some away)
     let ring = 0
     for (let k = 0; k < 6; k++) ring += heightAt(lx + Math.cos(k * Math.PI / 3) * o.R * 1.6, lz + Math.sin(k * Math.PI / 3) * o.R * 1.6) / 6
-    if (heightAt(lx, lz) - ring < 1.5 || rawAt(x, z) < meta.waterY + 0.4 || (voids && voids.weight(x + ox, z + oz) > 0)) continue
+    if (heightAt(lx, lz) - ring < 1.5 || rawAt(x, z) < meta.waterY + 0.4 || (voids && voids.weight(x + ox, z + oz) > 0) || keepOut?.(x + ox, z + oz)) continue
     crystals.push({ x, z, y: heightAt(x, z), kind: c.kind, s: 0.8 + outcropRoll(o, 304) * 0.5, rot: outcropRoll(o, 305) * Math.PI * 2, id: `${meta.name}:o${o.i}_${o.j}` })
   }
 
@@ -238,7 +239,7 @@ function* parseSteps(meta: WildsMeta, dm: Int16Array, biomes: Uint8Array, zoneAt
         if (Math.abs(x) > hx - 2 || Math.abs(z) > hz - 2) return false
         if (rawAt(x, z) < meta.waterY + 0.4 || slopeOf(rawAt, x, z) > 0.9 || slopeOf(heightAt, x, z) > 1.1) return false
         if (near(x, z) || trees.some(t => Math.abs(t.x - x) < 1.8 && Math.abs(t.z - z) < 1.8)) return false
-        return !((voids && voids.weight(x + ox, z + oz) > 0) || clear?.(x + ox, z + oz))
+        return !((voids && voids.weight(x + ox, z + oz) > 0) || clear?.(x + ox, z + oz) || keepOut?.(x + ox, z + oz))
       }
       for (const { dx, dz, k } of stoneChain(roll, fits)) {
         const x = c.x + dx, z = c.z + dz
@@ -276,7 +277,7 @@ function* parseSteps(meta: WildsMeta, dm: Int16Array, biomes: Uint8Array, zoneAt
           if (Math.abs(x) > hx - 2 || Math.abs(z) > hz - 2) continue
           const zone = zoneAt(Math.min(4, Math.max(0, Math.floor((x + hx) / NODE_M))), Math.min(4, Math.max(0, Math.floor((z + hz) / NODE_M))))
           if (rawAt(x, z) < meta.waterY + (forest ? 1 : 0.4) || slopeOf(heightAt, x, z) > 0.9 || near(x, z)) continue
-          if ((voids && voids.weight(x + ox, z + oz) > 0) || clear?.(x + ox, z + oz) || (voided && voided[cellOf(x, z)])) continue
+          if ((voids && voids.weight(x + ox, z + oz) > 0) || clear?.(x + ox, z + oz) || keepOut?.(x + ox, z + oz) || (voided && voided[cellOf(x, z)])) continue
           const roll = hash(ci, cj, s + 3)
           if (forest) {
             const t = treeFor(zone, BIOME.woods, 1, roll); if (!t) continue
@@ -332,13 +333,13 @@ function* parseSteps(meta: WildsMeta, dm: Int16Array, biomes: Uint8Array, zoneAt
 }
 
 /** Browser loader: the three files export_wilds.py writes. */
-export async function loadWilds(name: string, base = '/open/wilds', zoneAt?: (i: number, j: number) => Zone, clear?: (x: number, z: number) => boolean, roads?: RoadField | null, voids?: VoidField | null, edits?: TileEdits | null, water?: WaterMap | null, falls?: FallMap | null, nodeZones?: NodeZones | null): Promise<Wilds> {
+export async function loadWilds(name: string, base = '/open/wilds', zoneAt?: (i: number, j: number) => Zone, clear?: (x: number, z: number) => boolean, roads?: RoadField | null, voids?: VoidField | null, edits?: TileEdits | null, water?: WaterMap | null, falls?: FallMap | null, nodeZones?: NodeZones | null, keepOut?: ((x: number, z: number) => boolean) | null): Promise<Wilds> {
   const [meta, bin, bio] = await Promise.all([
     meteredFetch(`${base}/${name}.json`, 'wilds').then(r => { if (!r.ok) throw new Error(`wilds ${name}.json ${r.status}`); return r.json() as Promise<WildsMeta> }),
     meteredFetch(`${base}/${name}.bin`, 'wilds').then(r => { if (!r.ok) throw new Error(`wilds ${name}.bin ${r.status}`); return r.arrayBuffer() }),
     meteredFetch(`${base}/${name}.biome`, 'wilds').then(r => { if (!r.ok) throw new Error(`wilds ${name}.biome ${r.status}`); return r.arrayBuffer() }),
   ])
-  return parseWildsSliced([meta, new Int16Array(bin), new Uint8Array(bio), zoneAt, clear, true, roads, voids, edits, water, falls, nodeZones])
+  return parseWildsSliced([meta, new Int16Array(bin), new Uint8Array(bio), zoneAt, clear, true, roads, voids, edits, water, falls, nodeZones, keepOut])
 }
 
 /** The tile's centre in CONTINENT world coordinates (continent.json: origin at the centre, 10 m per source px).

@@ -122,7 +122,7 @@ import { GLADE_FRAME, GLADE_OWNED, GLADE_TILE, GLADE_ZONE_NAME, GLADE_GATE, glad
 import { whenGladePeopleKnown } from './glade-people'
 import { gladeLayerGround, gladeLift, gladeFrame, gladeWaterAt } from './glade-layer'
 import { useGladeLayer, GladeWater } from './glade-layer-view'   // M83 s2b: the Glade's published builder layer
-import { zoneParts, zonePartBoxes, withZoneParts, publishedZones } from './zone-parts'   // M84 s3: published zone builds (drawn + solid)
+import { zoneParts, zonePartBoxes, withZoneParts, publishedZones, zoneClearRects, zoneKeepOut } from './zone-parts'   // M84 s3: published zone builds (drawn + solid)
 import { ZonePartsView } from './zone-parts-view'
 import { sceneryPlaced, sceneryBoxes, wildsPublishedProps } from './scenery'   // M153 s1a: the Glade's published scenery (drawn + solid); M85 s1 the Wilds'
 import { SceneryView } from './scenery-view'
@@ -467,6 +467,7 @@ function AtherSliceGame() {
     Promise.all([loadIndex(), loadNetwork()]).then(async ([idx, nw]) => {
       const w = makeWorld(idx); if (nw) { w.clear = clearing(nw); w.roads = roadField(nw); setNet(nw); netRef.current = nw }
       await ensureEdits()   // M104: the live layer BEFORE the voids (its void brush cells are applied over the generated field)
+      w.keepOut = zoneKeepOut(zoneClearRects(publishedZones(zonesJsonLive())))   // M84 11-30: a published zone's ground grows no tree / node
       w.voids = voidsRef.current = baseVoids.current = makeVoids(idx, nw ?? null, [], voidEditsLive())   // M41: the cloud voids between zones, carved as each tile parses
       await stream(w, GREG_WAYMARK.x, GREG_WAYMARK.z); setWw(w); setWrev(w.rev)
     })
@@ -1036,7 +1037,7 @@ function AtherSliceGame() {
   const wildsForage = useMemo(() => { if (!ww) return [] as ForageSpot[]
     const tiles = [...ww.loaded.keys()].map(n => ww.byName.get(n)).filter((t): t is NonNullable<typeof t> => !!t)
     const water = (x: number, z: number) => Number.isFinite(ww.heightAt(x, z)) && ww.biomeAt(x, z) === BIOME.water   // M261: shore Moonberry where land meets open water (an unloaded tile is not water)
-    return [...[...wildSpots(tiles, ww.index.tiles), ...shoreSpots(tiles, water)].filter(s => Number.isFinite(ww.heightAt(s.x, s.z)) && ww.biomeAt(s.x, s.z) !== BIOME.water && ww.walkable(s.x, s.z)), ...placedSpots(wildsPublishedProps(propsJsonLive()), 'w')] }, [ww, wrev])   // eslint-disable-line react-hooks/exhaustive-deps
+    return [...[...wildSpots(tiles, ww.index.tiles), ...shoreSpots(tiles, water)].filter(s => Number.isFinite(ww.heightAt(s.x, s.z)) && ww.biomeAt(s.x, s.z) !== BIOME.water && ww.walkable(s.x, s.z) && !ww.keepOut?.(s.x, s.z)), ...placedSpots(wildsPublishedProps(propsJsonLive()), 'w')] }, [ww, wrev])   // eslint-disable-line react-hooks/exhaustive-deps
   const wildsSceneryNow = useMemo(() => ww ? sceneryPlaced([...wildsPublishedProps(propsJsonLive()), ...bushProps(wildsForage)], ww.heightAt) : [], [ww, wrev, wildsForage])   // eslint-disable-line react-hooks/exhaustive-deps
   const forageRef = useRef<readonly ForageSpot[]>([]); forageRef.current = zone.kind === 'wilds' ? wildsForage : zone.kind === 'glade' ? gladeForage : []   // M241: read by the aim loop
   const wildsScenerySig = wildsSceneryNow.map(p => `${p.id}:${p.k}@${p.x},${p.z},${p.q},${p.s},${p.y.toFixed(2)},${p.solid ?? ''}`).join()

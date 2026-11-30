@@ -50,6 +50,9 @@ export interface WildsWorld {
   rev: number
   /** no tree stands where this says (the path network, network.ts › clearing); set before the first stream */
   clear?: (x: number, z: number) => boolean
+  /** M84 11-30: no generated tree / crystal / stone stands where this says (the published zones' ground + margin, zone-parts.ts
+   *  zoneKeepOut). Unlike `clear` it never touches the land's relief; set before the first stream */
+  keepOut?: (x: number, z: number) => boolean
   /** the paths' own heights (network.ts › roadField, BETA M18): the land is sculpted to meet them; set before the first stream */
   roads?: RoadField | null
   /** the cloud voids between zones (wilds-voids.ts, BETA M41): carved into each tile as it parses; set before the first stream */
@@ -153,7 +156,7 @@ export function zonesOf(w: WildsWorld, name: string): (i: number, j: number) => 
   return (i, j) => m.get(`${i},${j}`) ?? 'meadows'
 }
 
-export async function stream(w: WildsWorld, x: number, z: number, load: (name: string) => Promise<Wilds> = n => loadWilds(n, '/open/wilds', zonesOf(w, n), w.clear, w.roads, w.voids, editsFor(n), waterFor(n), fallsFor(n), nodeZonesLive())): Promise<boolean> {
+export async function stream(w: WildsWorld, x: number, z: number, load: (name: string) => Promise<Wilds> = n => loadWilds(n, '/open/wilds', zonesOf(w, n), w.clear, w.roads, w.voids, editsFor(n), waterFor(n), fallsFor(n), nodeZonesLive(), w.keepOut)): Promise<boolean> {
   await ensureEdits()   // BETA M62: the owner's terrain edits, fetched once before the first tile parses
   // read-only probe (M86 node-zones check): the gatherable nodes the game holds near a world point
   if (typeof window !== 'undefined') (window as unknown as { __wildsNodes?: unknown }).__wildsNodes = (px: number, pz: number, r: number) => ({ trees: w.treesNear(px, pz, r).map(t => ({ id: t.id, x: t.x, z: t.z, kind: t.kind })), crystals: w.crystalsNear(px, pz, r).map(c => ({ id: c.id, x: c.x, z: c.z, kind: c.kind })) })
