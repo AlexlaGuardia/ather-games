@@ -1,0 +1,24 @@
+{
+  "name": "ather-desktop",
+  "productName": "Ather",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Ather desktop wrapper: loads https://ather.games in its own window (BETA M313 s2). Not published.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win dir portable"
+  },
+  "devDependencies": {
+    "electron": "44.11.3",
+    "electron-builder": "26.18.1"
+  },
+  "build": {
+    "appId": "games.ather.desktop",
+    "productName": "Ather",
+    "directories": { "output": "dist" },
+    "files": ["main.js", "package.json"],
+    "win": { "target": ["dir", "portable"], "icon": "icon.png" },
+    "portable": { "artifactName": "Ather-${version}-portable.exe" }
+  }
+}
