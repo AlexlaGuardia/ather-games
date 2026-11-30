@@ -311,3 +311,4 @@
 - 11-30 06:28 Alex (live with Magii #20454): SHARD SALT = ground Raw Mana Shards, no element; EVERY recipe takes it as an ingredient (amounts ours); lark owes its item line
 - 11-30 06:37 Alex: downloadable hybrid -> yes to (1) installable PWA + (2) Electron desktop wrapper, one agent; (3) native/Supra stays shelved
 - 11-30 07:35 Alex: "we need to clean up the planning mode menu so the options make sense.. the catalog button makes sense but the button for erase only works for walls not rooms.. and then there's buttons for doors and other pieces that should be part of the catalog (stale feature I think).. it's still not ready for building"
+- 11-30 08:53 Alex: "the shop itself I'd like to rework with a menu that shows the shops inventory with icons as the items with prices under it.. got any ideas"; driving on Nyx side to improve; ring mob held
