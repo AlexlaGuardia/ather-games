@@ -12,6 +12,8 @@ import type { Ledger } from '../trade'
 import { itemDef } from '../shared/inventory'
 import { getInv, setInv, useInv } from '../shared/bag'
 import { supplierKind, buyLot } from './suppliers'
+import { ShopGrid, type ShopItem } from '../shared/shop-grid'   // M316: the one shop panel
+import { repeatStep } from '../shared/shop-grid-model'
 import { DELIVERIES, contractPrice, contractView, openContract, bulkPrice, signContract, loadContracts, saveContracts, seasonOn, DAY_MS, type ContractBook } from './contracts'
 
 /** "in 3 days" / "tomorrow" / "today" (plain UI label) */
@@ -27,30 +29,18 @@ export function SupplierPanel({ kind, name, ledger, setLedger, onClose }: {
   const now = Date.now()
   if (!k) return null
   const perk = book.list.some(c => c.kind === kind && seasonOn(c, now))
+  // M316: the lots are the one shop grid's tiles (the bulk price under each, the lot size on the badge); ×n = n ordinary buyLot calls
+  const lots: ShopItem[] = k.lots.map(l => { const d = itemDef(l.id), have = inv.slots.reduce((a, x) => a + (x?.id === l.id ? x.n : 0), 0)
+    return { id: l.id, itemId: l.id, name: d.name, line: have ? `${d.blurb} ${have} in the bag.` : d.blurb, price: bulkPrice(l, book, kind, now), badge: l.n, attrs: { lot: l.id } } })
+  const buy = (id: string, n: number) => {
+    const l = k.lots.find(x => x.id === id)!, d = itemDef(id)
+    const r = repeatStep({ ledger, inv: getInv() }, n, s => { const x = buyLot(s.ledger, s.inv, kind, id, bulkPrice(l, loadContracts(), kind, Date.now())); return x.ok ? { ok: true, s: { ledger: x.ledger, inv: x.inv } } : { ok: false, why: x.why } })
+    if (!r.done) { setMsg(r.why); return }
+    setLedger(r.s.ledger); setInv(r.s.inv); const t = `${d.name} × ${l.n * r.done} · in your bag.`; setMsg(t); hudSay(t, 'item')
+  }
   return (
-    <HearthFrame title={name} maxWidth={500} onClose={onClose} fixed dataPanel="supplier-panel">
-      <div className="px-4 pt-5 pb-4 text-[14px] leading-snug" style={{ color: H.ink }} data-supplier={kind}>
-        <p className="text-[12.5px]" style={{ color: H.inkSoft }}>Bought in bulk. It goes in your bag.{perk ? <span data-contract-perk> Contract running: 20% off bulk here.</span> : null}</p>
-        <div className="mt-3 grid gap-2">
-          {k.lots.map(l => {
-            const d = itemDef(l.id), have = inv.slots.reduce((a, x) => a + (x?.id === l.id ? x.n : 0), 0)
-            return (
-              <div key={l.id} data-lot={l.id} className="flex items-center gap-3 rounded-[12px] px-3 py-2" style={{ background: 'rgba(255,250,235,.45)', boxShadow: `inset 0 0 0 1px ${H.rule}` }}>
-                {d.icon ? <img src={d.icon} alt="" width={36} height={36} /> : null}
-                <div className="min-w-0 flex-1">
-                  <div className="text-[15px] font-semibold" style={{ ...hearthDisplay, color: H.ink }}>{d.name} × {l.n}{have ? <span style={{ color: H.inkSoft }}> · {have} in the bag</span> : null}</div>
-                  <div className="text-[12.5px]" style={{ color: H.inkSoft }}>{d.blurb}</div>
-                </div>
-                <span data-buy={l.id} data-price={bulkPrice(l, book, kind, now)}>
-                  <HearthButton small primary disabled={ledger.marks < bulkPrice(l, book, kind, now)} onClick={() => {
-                    const r = buyLot(ledger, getInv(), kind, l.id, bulkPrice(l, loadContracts(), kind, Date.now()))
-                    if (r.ok) { setLedger(r.ledger); setInv(r.inv); setMsg(`${d.name} × ${l.n} · in your bag.`); hudSay(`${d.name} × ${l.n} · in your bag.`, 'item') } else setMsg(r.why)
-                  }}>{bulkPrice(l, book, kind, now).toLocaleString()} Marks</HearthButton>
-                </span>
-              </div>
-            )
-          })}
-        </div>
+    <ShopGrid title={name} dataPanel="supplier-panel" dataShop={`supplier:${kind}`} money={n => `${n.toLocaleString()} Marks`} purse={ledger.marks} buy={lots} onBuy={buy} msg={msg} onClose={onClose}
+      intro={<span data-supplier={kind}>Bought in bulk. It goes in your bag.{perk ? <span data-contract-perk> Contract running: 20% off bulk here.</span> : null}</span>} after={<div data-supplier-after>
         <div className="mt-4 text-[13px] font-semibold" style={{ ...hearthDisplay, color: H.ink }}>Season contract</div>
         <p className="text-[12.5px]" style={{ color: H.inkSoft }}>Paid once. A lot every week for 90 days, to your garden bank. 20% off bulk here while it runs.</p>
         <div className="mt-2 grid gap-1.5" data-contracts>
@@ -81,11 +71,6 @@ export function SupplierPanel({ kind, name, ledger, setLedger, onClose }: {
             )
           })}
         </div>
-        <div className="mt-3 flex items-center text-[12.5px]" style={{ color: H.inkSoft }}>
-          <span className="flex-1" data-supplier-msg>{msg ?? ''}</span>
-          <span className="tabular-nums" data-purse={ledger.marks}>Purse · {ledger.marks.toLocaleString()} Marks</span>
-        </div>
-      </div>
-    </HearthFrame>
+      </div>} />
   )
 }

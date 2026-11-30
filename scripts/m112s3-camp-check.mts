@@ -54,6 +54,10 @@ try {
   const bubble = () => p.evaluate(() => { const b = document.querySelector('[data-talk-bubble]'); if (!b) return null; const sc = b.querySelector('[data-talk-scene]')?.textContent ?? ''; return { line: (b.firstElementChild?.textContent ?? '').slice(sc.length), name: b.querySelector('[data-talk-name]')?.textContent ?? '' } }) as Promise<{ line: string; name: string } | null>
   const opts = () => p.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-talk-option]')].map(e => (e.textContent ?? '').replace(/^›/, '').replace(/short$/i, '').trim())) as Promise<string[]>
   const pick = (label: string) => p.evaluate(l => { const b = [...document.querySelectorAll<HTMLButtonElement>('[data-talk-option]')].find(e => (e.textContent ?? '').replace(/^›/, '').replace(/short$/i, '').trim() === l); b?.click(); return !!b }, label)
+  // M316: the stall's wares are the one shop grid inside the talk: a tile opens its card, Buy ×1 is one buyWare
+  const tiles = () => p.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-camp-stall-grid] [data-shop-tile]')].map(e => e.dataset.shopTile ?? '')) as Promise<string[]>
+  const buyTile = async (k: string) => { if (!(await p.evaluate(id => { const t = document.querySelector<HTMLElement>(`[data-camp-stall-grid] [data-shop-tile="${id}"]`); t?.click(); return !!t }, k))) return false
+    await sleep(400); return p.evaluate(() => { const b = document.querySelector<HTMLButtonElement>('[data-camp-stall-grid] [data-shop-card] [data-shop-buy="1"] button'); if (!b || b.disabled) return false; b.click(); return true }) }
   const camp = () => p.evaluate(() => (window as any).__folk?.camp?.() ?? null) as Promise<{ drawn: number | null } | null>
   async function enterWilds(s: { x: number; z: number }) {
     await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
@@ -96,15 +100,15 @@ try {
   const g = await bubble()
   ok(g?.name === 'Burrfolk' && g.line === SIGNED.greet, `T2. a Burrfolk, signed greet (${JSON.stringify(g)})`)
   ok(await pick(BURR_LABEL.look), 'T3a. "Have a look"'); await sleep(900)
-  const s0 = await bubble(), o0 = await opts()
-  ok(s0?.line === SIGNED.stall && CAMP_STOCK[0].every(k => o0.includes(BURR_LABEL.swap(k))), `T3. signed stall bark + every ware (${JSON.stringify(o0)})`)
+  const s0 = await bubble(), o0 = await tiles()
+  ok(s0?.line === SIGNED.stall && CAMP_STOCK[0].every(k => o0.includes(k)), `T3. signed stall bark + a grid tile per ware (${JSON.stringify(o0)})`)
   await p.screenshot({ path: `${out}/camp-stall-1280.png` })
   const d0 = await countIn('dewl'), q0 = await countIn(P0.product.id)
   ok(d0 === DEWLS, `B0. bag holds ${DEWLS} dewls (${d0})`)
-  ok(await pick(BURR_LABEL.swap(K0)), `B1a. picked "${BURR_LABEL.swap(K0)}"`)
+  ok(await buyTile(K0), `B1a. picked "${BURR_LABEL.swap(K0)}"`)
   ok(await poll(async () => (await countIn('dewl')) === d0 - P0.price && (await countIn(P0.product.id)) === q0 + 1, 8000), `B1. ${P0.price} dewls -> 1 ${P0.product.id}`)
   const e0 = await countIn(P0b.product.id)
-  ok(await pick(BURR_LABEL.swap(K0b)), `B1c. picked "${BURR_LABEL.swap(K0b)}"`)
+  ok(await buyTile(K0b), `B1c. picked "${BURR_LABEL.swap(K0b)}"`)
   ok(await poll(async () => (await countIn('dewl')) === d0 - P0.price - P0b.price && (await countIn(P0b.product.id)) === e0 + 1, 8000), `B1b. ${P0b.price} dewls -> 1 ${P0b.product.id} (the Mana Elixir)`)
   await pick(ASK.bye); await sleep(1000)
   // ── stall 1: the newstock bark (its stock is not what this keeper saw there last) + a second sale ──
@@ -114,10 +118,10 @@ try {
   ok(n1?.line === SIGNED.newstock, `N1. stock changed since the last look: signed newstock bark (${JSON.stringify(n1)})`)
   await pick(BURR_LABEL.look); await sleep(900)
   const d1 = await countIn('dewl'), g1 = await countIn(P1.product.id)
-  ok(await pick(BURR_LABEL.swap(K1)), `B3a. picked "${BURR_LABEL.swap(K1)}"`)
+  ok(await buyTile(K1), `B3a. picked "${BURR_LABEL.swap(K1)}"`)
   ok(await poll(async () => (await countIn('dewl')) === d1 - P1.price && (await countIn(P1.product.id)) === g1 + 1, 8000), `B3. ${P1.price} dewls -> 1 ${P1.product.id}`)
   const w1 = await countIn(P1b.product.id)
-  ok(await pick(BURR_LABEL.swap(K1b)), `B5a. picked "${BURR_LABEL.swap(K1b)}"`)
+  ok(await buyTile(K1b), `B5a. picked "${BURR_LABEL.swap(K1b)}"`)
   ok(await poll(async () => (await countIn('dewl')) === d1 - P1.price - P1b.price && (await countIn(P1b.product.id)) === w1 + 1, 8000), `B5. ${P1b.price} dewls -> 1 ${P1b.product.id} (the Nightbead)`)
   await p.screenshot({ path: `${out}/camp-stall2-1280.png` })
   await pick(ASK.bye); await sleep(1000)
@@ -125,14 +129,16 @@ try {
   await standAt(S2)
   ok(await talk(S2), 'T5. E at the third stall')
   await pick(BURR_LABEL.look); await sleep(900)
-  const o2 = await opts()
-  ok(CAMP_STOCK[2].every(k => o2.includes(BURR_LABEL.swap(k))), `T6. stall 2 lists every ware (${JSON.stringify(o2)})`)
+  const o2 = await tiles()
+  ok(CAMP_STOCK[2].every(k => o2.includes(k)), `T6. stall 2 lists every ware (${JSON.stringify(o2)})`)
   const d2 = await countIn('dewl'), m2 = await countIn(P2.product.id)
-  ok(await pick(BURR_LABEL.swap(K2)), `B6a. picked "${BURR_LABEL.swap(K2)}"`)
+  ok(await buyTile(K2), `B6a. picked "${BURR_LABEL.swap(K2)}"`)
   ok(await poll(async () => (await countIn('dewl')) === d2 - P2.price && (await countIn(P2.product.id)) === m2 + 1, 8000), `B6. ${P2.price} dewls -> 1 ${P2.product.id} (the Simple Spirit Meal)`)
   await p.screenshot({ path: `${out}/camp-stall3-1280.png` })
-  ok(await pick(BURR_LABEL.swap(K2)), 'B2a. picked it again with too few dewls'); await sleep(1500)
-  ok(await hudHas(BURR_LABEL.short(K2), 5000) && (await countIn('dewl')) === d2 - P2.price && (await countIn(P2.product.id)) === m2 + 1, `B2. refused: "${BURR_LABEL.short(K2)}", nothing changes`)
+  { const t = await p.evaluate(id => { const e = document.querySelector<HTMLElement>(`[data-camp-stall-grid] [data-shop-tile="${id}"]`); return e ? { short: Number(e.dataset.short), text: e.querySelector('[data-tile-price]')?.textContent ?? '' } : null }, K2)   // M316: no toast; the tile greys and says what it lacks
+    const need = P2.price - (d2 - P2.price)
+    ok(!(await buyTile(K2)) && t?.short === need && t.text === `need ${need === 1 ? '1 dewl' : `${need} dewls`} more`, `B2a. too few dewls: Buy ×1 is off, the tile reads "need ${need} more" (${JSON.stringify(t)})`) }
+  ok((await countIn('dewl')) === d2 - P2.price && (await countIn(P2.product.id)) === m2 + 1, `B2. refused, nothing changes`)
   await pick(ASK.bye); await sleep(2500)   // the bag saves on change; give it a moment
   // ── R · a reload keeps it ──
   const bagNow = async () => ({ dewl: await countIn('dewl'), a: await countIn(P0.product.id), b: await countIn(P1.product.id), elixir: await countIn(P0b.product.id), dewdrop: await countIn(P1b.product.id), meal: await countIn(P2.product.id) })

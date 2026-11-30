@@ -51,12 +51,12 @@ const visit = async (town: string, id: string) => {
 }
 // 1. Rune Hold's Smithy: an Iron Lantern
 res.smithy = await visit('rune-hold', 'smithy'); await shot('dc-1-smithy')
-res.boughtLantern = await click('[data-decor-item="iron_lantern"] button'); await wait(700)
+res.boughtLantern = await (await click('[data-shop-tile="iron_lantern"]'), await wait(400), await click('[data-shop-card] [data-shop-buy="1"] button'))   /* M316: tile -> card */; await wait(700)
 res.afterSmithy = { marks: (await read('ather:trade:trial-ledger'))?.marks, bag: await bag() }; await shot('dc-2-bought')
 await p.keyboard.press('Escape'); await wait(600)
 // 2. the Citadel's Grand Exchange: a Mana-cell Lamp
 res.exchange = await visit('citadel', 'grand-exchange'); await shot('dc-3-exchange')
-res.boughtLamp = await click('[data-decor-item="mana_cell_lamp"] button'); await wait(700)
+res.boughtLamp = await (await click('[data-shop-tile="mana_cell_lamp"]'), await wait(400), await click('[data-shop-card] [data-shop-buy="1"] button')); await wait(700)
 res.afterExchange = { marks: (await read('ather:trade:trial-ledger'))?.marks, bag: await bag() }
 // 3. home: both place from the hand on the plot. The planning table's Furnish list is gone since M45 (d030f8cd, 11-20:
 // furniture places from the hand; m45-hand-check proves the ghost/E-set path in the browser), so the bought items must be

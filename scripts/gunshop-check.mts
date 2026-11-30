@@ -70,6 +70,7 @@ res.rows = await p.evaluate(() => [...document.querySelectorAll('[data-panel="gu
 const purse = () => p.evaluate(() => { const m = (document.querySelector('[data-panel="gun-shop"]')?.textContent ?? '').match(/Purse · ([\d,]+) Marks/); return m ? Number(m[1].replace(/,/g, '')) : -1 })
 const loadout = () => p.evaluate(() => { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (k.endsWith('open.loadout.v1')) return JSON.parse(localStorage.getItem(k)!) } return null })
 res.marksBefore = await purse()
+await p.evaluate((s: string) => document.querySelector<HTMLElement>(`[data-shop-tile="${s}"]`)?.click(), 'spitter'); await sleep(400)   // M316: a tile opens its card (the buy lives on the card)
 res.buy = await p.evaluate(() => { const bt = document.querySelector<HTMLButtonElement>('[data-panel="gun-shop"] [data-buy="spitter"] button'); if (!bt || bt.disabled) return false; bt.click(); return true })
 await sleep(1000)
 res.marksAfter = await purse()
@@ -79,6 +80,7 @@ res.msg = await p.evaluate(() => document.querySelector('[data-panel="gun-shop"]
 res.again = await p.evaluate(() => { const bt = document.querySelector<HTMLButtonElement>('[data-panel="gun-shop"] [data-buy="spitter"] button'); return { disabled: !!bt?.disabled, text: bt?.textContent } })
 // M93 s2: the Unattuned sigil row under the guns: buying it takes SIGIL_PRICE and puts one in the bag
 const bagCount = (id: string) => p.evaluate((id) => { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (k.endsWith('open.inv.v1')) return ((JSON.parse(localStorage.getItem(k)!).slots ?? []) as ({ id: string; n: number } | null)[]).reduce((t, x) => t + (x?.id === id ? x.n : 0), 0) } return 0 }, id)
+await p.evaluate((s: string) => document.querySelector<HTMLElement>(`[data-shop-tile="${s}"]`)?.click(), 'sigil_blank'); await sleep(400)   // M316: a tile opens its card (the buy lives on the card)
 res.sigilRow = await p.evaluate(() => !!document.querySelector('[data-panel="gun-shop"] [data-buy="sigil_blank"] button'))
 res.sigilsBefore = await bagCount('sigil_blank')
 res.sigilBuy = await p.evaluate(() => { const bt = document.querySelector<HTMLButtonElement>('[data-panel="gun-shop"] [data-buy="sigil_blank"] button'); if (!bt || bt.disabled) return false; bt.click(); return true })
@@ -88,6 +90,7 @@ await p.evaluate(() => document.querySelector('[data-panel="gun-shop"] [data-buy
 await p.screenshot({ path: `${out}/gunshop-sigil.png` })
 // M81 s3a: Ashfeld deals the open lens for the Charred Rifle: bought, it joins that gun's owned sights
 res.sightRows = await p.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-panel="gun-shop"] [data-sight-row]')].map(e => e.dataset.sightRow))
+await p.evaluate((s: string) => document.querySelector<HTMLElement>(`[data-shop-tile="${s}"]`)?.click(), BUY_ID); await sleep(400)   // M316: a tile opens its card (the buy lives on the card)
 res.sightBuy = await p.evaluate((id: string) => { const bt = document.querySelector<HTMLButtonElement>(`[data-panel="gun-shop"] [data-buy="${id}"] button`); if (!bt || bt.disabled) return false; bt.click(); return true }, BUY_ID)
 await sleep(1000)
 res.marksAfterSight = await purse()

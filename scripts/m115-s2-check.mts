@@ -101,6 +101,7 @@ try {
   ok(m0 === 5000 && m0 - m1 === price, `nyx: signed, Marks down by the contract price ONCE (${m0} -> ${m1}, price ${price})`)
   const row = await kp.evaluate(() => { const e = document.querySelector('[data-contract="rootbulb"]'); return e ? { left: e.getAttribute('data-contract-left'), text: e.textContent } : null })
   ok(row?.left === String(DELIVERIES) && /next in 7 days/.test(row?.text ?? ''), `nyx: the panel shows the contract (${JSON.stringify(row)})`)
+  await kp.evaluate((s: string) => document.querySelector<HTMLElement>(`[data-shop-tile="${s}"]`)?.click(), 'rootbulb'); await sleep(400)   // M316: a tile opens its card (the buy lives on the card)
   const bulk = await kp.evaluate(() => document.querySelector('[data-buy="rootbulb"]')?.getAttribute('data-price'))
   ok(Number(bulk) === Math.round(R.price * 0.8) && !!(await kp.$('[data-contract-perk]')), `nyx: bulk 20% off there while it runs (${R.price} -> ${bulk})`)
   ok(!(await kp.$('[data-contract-buy="rootbulb"]')), 'nyx: one per material: no second Rootbulb contract offered')

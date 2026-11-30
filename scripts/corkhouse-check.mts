@@ -67,10 +67,10 @@ try {
   }
   // 3 · sell all the Health Salves, then the one Tonic (real clicks)
   const m0 = await purse()
-  ok(await click(`[data-cork-row="${HEALTH}"] [data-act="cork-sell-all"] button`), '3. clicked "All" on the Health Salves')
+  ok(await (await click(`[data-shop-tile="${HEALTH}"]`), await sleep(400), await click('[data-shop-card] [data-shop-sell="all"] button'))   /* M316: tile -> card */, '3. clicked "All" on the Health Salves')
   ok(await poll(async () => (await purse()) === m0 + 3 * corkPrice(HEALTH)!, 8000), `3. purse ${m0} -> ${await purse()} (+${3 * corkPrice(HEALTH)!})`)
   ok(!(await bag())[HEALTH], '3. the Health Salves left the bag')
-  ok(await click(`[data-cork-row="${TINCT}"] [data-act="cork-sell-one"] button`), '3. clicked "Sell 1" on the Tonic')
+  ok(await (await click(`[data-shop-tile="${TINCT}"]`), await sleep(400), await click('[data-shop-card] [data-shop-sell="1"] button')), '3. clicked "Sell 1" on the Tonic')
   ok(await poll(async () => (await purse()) === m0 + 3 * corkPrice(HEALTH)! + corkPrice(TINCT)!, 8000) && !(await bag())[TINCT], `3. +${corkPrice(TINCT)} for the Tincture, gone from the bag`)
   ok(await poll(async () => !!(await p.$('[data-cork-empty]')), 5000), '4. nothing left: the counter says to brew some')
   ok(errs.length === 0, `5. page errors: ${errs.length} ${errs.slice(0, 3).join(' | ')}`)

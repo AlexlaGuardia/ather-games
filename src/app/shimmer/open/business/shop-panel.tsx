@@ -25,6 +25,8 @@ import { buyDecor } from './decor-shop'
 import { buyBundle } from './smokehouse'
 import { bottlesIn, sellBottles } from './corkhouse'
 import { SMOKEHOUSE_STOCK } from '../ather/cooking'
+import { ShopGrid, effectLine, type ShopItem } from '../shared/shop-grid'   // M316: the one shop panel
+import { repeatStep } from '../shared/shop-grid-model'
 import { useLoadout, setLoadout, getLoadout, claimKaelsArms } from '../shared/loadout'   // M179: the rack names the gun's class (either slot takes any gun)
 import { buyGun, buySigil, shopName, GUN_PRICES, SIGIL_PRICE, SIGIL_ITEM, buySight, stockOf as gunStockOf, shopGunsOf, SIGHT_PRICES } from './gun-shop'   // furniture has its own stockOf
 import { ownedSights, sightName, fittedSight, fitSight, unfitSight } from '../shared/gun-fit'   // M81 s3a; M178 s2: fit / take off at the counter
@@ -163,42 +165,23 @@ function TemplePanel({ ledger, setLedger, onClose }: { ledger: Ledger; setLedger
 function DecorShop({ id, ledger, setLedger, onClose }: { id: string; ledger: Ledger; setLedger: (l: Ledger) => void; onClose: () => void }) {
   const shop = FRONT_SHOPS[id], inv = useInv()
   const [msg, setMsg] = useState<string | null>(null)
-  return (
-    <HearthFrame title={shop.name} maxWidth={500} onClose={onClose} fixed dataPanel="shop-panel">
-      <div className="px-4 pt-5 pb-4 text-[14px] leading-snug" style={{ color: H.ink }} data-shop={id} data-decor>
-        {shop.line && <p style={{ ...hearthDisplay, color: H.inkSoft }}>{shop.line}</p>}
-        <p className="mt-1 text-[12.5px]" style={{ color: H.inkSoft }}>Pieces for your plot. Set them from the planning table at home.</p>
-        <div className="mt-3 grid gap-2">
-          {stockOf(id).map(pid => {
-            const f = FURNITURE[pid], price = f.sold!.price, d = itemDef(pid), have = inv.slots.reduce((a, x) => a + (x?.id === pid ? x.n : 0), 0)
-            return (
-              <div key={pid} data-decor-item={pid} className="flex items-center gap-3 rounded-[12px] px-3 py-2" style={{ background: 'rgba(255,250,235,.45)', boxShadow: `inset 0 0 0 1px ${H.rule}` }}>
-                {d.icon ? <img src={d.icon} alt="" width={36} height={36} /> : null}
-                <div className="min-w-0 flex-1">
-                  <div className="text-[15px] font-semibold" style={{ ...hearthDisplay, color: H.ink }}>{f.name}{have ? <span style={{ color: H.inkSoft }}> · {have} in the bag</span> : null}</div>
-                  <div className="text-[12.5px]" style={{ color: H.inkSoft }}>{f.blurb}</div>
-                </div>
-                <HearthButton small primary disabled={ledger.marks < price} onClick={() => {
-                  const r = buyDecor(ledger, getInv(), pid, id)
-                  if (r.ok) { setLedger(r.ledger); setInv(r.inv); setMsg(`${f.name} · in your bag.`); hudSay(`${f.name} · in your bag.`, 'item') } else setMsg(r.why)
-                }}>{price.toLocaleString()} Marks</HearthButton>
-              </div>
-            )
-          })}
-        </div>
-        <div className="mt-3 flex items-center text-[12.5px]" style={{ color: H.inkSoft }}>
-          <span className="flex-1" data-shop-msg>{msg ?? ''}</span>
-          <span className="tabular-nums">Purse · {ledger.marks.toLocaleString()} Marks</span>
-        </div>
-      </div>
-    </HearthFrame>
-  )
+  const items: ShopItem[] = stockOf(id).map(pid => {
+    const f = FURNITURE[pid], have = countIn(inv, pid)
+    return { id: pid, itemId: pid, name: f.name, line: f.blurb, price: f.sold!.price, badge: have || undefined, attrs: { 'decor-item': pid } }
+  })
+  const buy = (pid: string, n: number) => {   // M316: ×n = n ordinary buys through buyDecor, stopping at the first refusal
+    const f = FURNITURE[pid], r = repeatStep({ ledger, inv: getInv() }, n, s => { const b = buyDecor(s.ledger, s.inv, pid, id); return b.ok ? { ok: true, s: { ledger: b.ledger, inv: b.inv } } : { ok: false, why: b.why } })
+    if (!r.done) { setMsg(r.why); return }
+    setLedger(r.s.ledger); setInv(r.s.inv); const t = `${f.name}${r.done > 1 ? ` × ${r.done}` : ''} · in your bag.`; setMsg(t); hudSay(t, 'item')
+  }
+  return <ShopGrid title={shop.name} dataPanel="shop-panel" dataShop={id} keeper={shop.line ? { name: '', line: shop.line } : null}
+    intro="Pieces for your plot. Set them from the planning table at home." money={marks} purse={ledger.marks} buy={items} onBuy={buy} msg={msg} onClose={onClose} />
 }
 
 /** THE SMOKEHOUSE (RULED 11-17, world/cuisine.md): farmed meat by the bundle, for roasting at the keeper's Ather hearth (the
  *  cooking room). Stock + prices: ather/cooking.ts › SMOKEHOUSE_STOCK. */
-/** THE CORKHOUSE (M57 s4; RULED 11-21): the only counter that buys a keeper's bottles. One row per bottle in the bag (best price
- *  first): sell one, or all of that kind. Bottles out and Marks in, both or neither (corkhouse.ts). */
+/** THE CORKHOUSE (M57 s4; RULED 11-21): the only counter that buys a keeper's bottles. One tile per bottle in the bag (best price
+ *  first): sell one, or all of that kind. Bottles out and Marks in, both or neither (corkhouse.ts). M316: the Sell tab of the one grid. */
 function CorkhousePanel({ ledger, setLedger, onClose }: { ledger: Ledger; setLedger: (l: Ledger) => void; onClose: () => void }) {
   const shop = FRONT_SHOPS.corkhouse, inv = useInv(), rows = bottlesIn(inv)
   const [msg, setMsg] = useState<string | null>(null)
@@ -209,70 +192,23 @@ function CorkhousePanel({ ledger, setLedger, onClose }: { ledger: Ledger; setLed
     const line = `${name}${n > 1 ? ` × ${n}` : ''} sold · +${r.paid.toLocaleString()} Marks`
     setMsg(line); hudSay(line, 'item')
   }
-  return (
-    <HearthFrame title={shop.name} maxWidth={500} onClose={onClose} fixed dataPanel="shop-panel">
-      <div className="px-4 pt-5 pb-4 text-[14px] leading-snug" style={{ color: H.ink }} data-shop="corkhouse">
-        <p className="text-[12.5px]" style={{ color: H.inkSoft }}>Bottles from your alchemy set sell here. A better grade fetches more.</p>
-        <div className="mt-3 grid gap-2">
-          {!rows.length && <div data-cork-empty className="text-[13px]" style={{ color: H.inkSoft }}>You carry no bottles. Brew some at your alchemy set and bring them through the gate.</div>}
-          {rows.map(r => {
-            const d = itemDef(r.id)
-            return (
-              <div key={r.id} data-cork-row={r.id} className="flex items-center gap-3 rounded-[12px] px-3 py-2" style={{ background: 'rgba(255,250,235,.45)', boxShadow: `inset 0 0 0 1px ${H.rule}` }}>
-                {d.icon ? <img src={d.icon} alt="" width={36} height={36} /> : null}
-                <div className="min-w-0 flex-1">
-                  <div className="text-[15px] font-semibold" style={{ ...hearthDisplay, color: H.ink }}>{d.name}</div>
-                  <div className="text-[12.5px] tabular-nums" style={{ color: H.inkSoft }}>{r.n} in the bag · {r.each.toLocaleString()} each</div>
-                </div>
-                <div className="flex flex-wrap justify-end gap-1.5 shrink-0" style={{ maxWidth: '42%' }}>
-                  <span data-act="cork-sell-one"><HearthButton small onClick={() => sell(r.id, 1)}>Sell 1</HearthButton></span>
-                  {r.n > 1 && <span data-act="cork-sell-all"><HearthButton small primary onClick={() => sell(r.id, r.n)}>All · {(r.each * r.n).toLocaleString()}</HearthButton></span>}
-                </div>
-              </div>
-            )
-          })}
-        </div>
-        <div className="mt-3 flex items-center text-[12.5px]" style={{ color: H.inkSoft }}>
-          <span className="flex-1" data-shop-msg>{msg ?? ''}</span>
-          <span className="tabular-nums" data-purse>Purse · {Math.floor(ledger.marks).toLocaleString()} Marks</span>
-        </div>
-      </div>
-    </HearthFrame>
-  )
+  const items: ShopItem[] = rows.map(r => ({ id: r.id, itemId: r.id, name: itemDef(r.id).name, line: itemDef(r.id).blurb, effect: effectLine(r.id), price: r.each, badge: r.n, attrs: { 'cork-row': r.id } }))
+  return <ShopGrid title={shop.name} dataPanel="shop-panel" dataShop="corkhouse"
+    intro={rows.length ? 'Bottles from your alchemy set sell here. A better grade fetches more.' : <span data-cork-empty>You carry no bottles. Brew some at your alchemy set and bring them through the gate.</span>}
+    money={marks} purse={ledger.marks} sell={items} onSell={sell} msg={msg} onClose={onClose} />
 }
 function SmokehousePanel({ ledger, setLedger, onClose }: { ledger: Ledger; setLedger: (l: Ledger) => void; onClose: () => void }) {
-  const shop = FRONT_SHOPS.smokehouse, inv = useInv()
+  const shop = FRONT_SHOPS.smokehouse
   const [msg, setMsg] = useState<string | null>(null)
-  return (
-    <HearthFrame title={shop.name} maxWidth={500} onClose={onClose} fixed dataPanel="shop-panel">
-      <div className="px-4 pt-5 pb-4 text-[14px] leading-snug" style={{ color: H.ink }} data-shop="smokehouse">
-        {shop.line && <p style={{ ...hearthDisplay, color: H.inkSoft }}>{shop.line}</p>}
-        <p className="mt-1 text-[12.5px]" style={{ color: H.inkSoft }}>Take it home through the gate and roast it at the hearth in your cooking room.</p>
-        <div className="mt-3 grid gap-2">
-          {SMOKEHOUSE_STOCK.map(b => {
-            const d = itemDef(b.id), have = inv.slots.reduce((a, x) => a + (x?.id === b.id ? x.n : 0), 0)
-            return (
-              <div key={b.id} data-bundle={b.id} className="flex items-center gap-3 rounded-[12px] px-3 py-2" style={{ background: 'rgba(255,250,235,.45)', boxShadow: `inset 0 0 0 1px ${H.rule}` }}>
-                {d.icon ? <img src={d.icon} alt="" width={36} height={36} /> : null}
-                <div className="min-w-0 flex-1">
-                  <div className="text-[15px] font-semibold" style={{ ...hearthDisplay, color: H.ink }}>{d.name} × {b.n}{have ? <span style={{ color: H.inkSoft }}> · {have} in the bag</span> : null}</div>
-                  <div className="text-[12.5px]" style={{ color: H.inkSoft }}>{d.blurb}</div>
-                </div>
-                <HearthButton small primary disabled={ledger.marks < b.price} onClick={() => {
-                  const r = buyBundle(ledger, getInv(), b.id)
-                  if (r.ok) { setLedger(r.ledger); setInv(r.inv); setMsg(`${d.name} × ${b.n} · in your bag.`); hudSay(`${d.name} × ${b.n} · in your bag.`, 'item') } else setMsg(r.why)
-                }}>{b.price.toLocaleString()} Marks</HearthButton>
-              </div>
-            )
-          })}
-        </div>
-        <div className="mt-3 flex items-center text-[12.5px]" style={{ color: H.inkSoft }}>
-          <span className="flex-1" data-shop-msg>{msg ?? ''}</span>
-          <span className="tabular-nums">Purse · {ledger.marks.toLocaleString()} Marks</span>
-        </div>
-      </div>
-    </HearthFrame>
-  )
+  const items: ShopItem[] = SMOKEHOUSE_STOCK.map(b => { const d = itemDef(b.id); return { id: b.id, itemId: b.id, name: d.name, line: d.blurb, price: b.price, badge: b.n, attrs: { bundle: b.id } } })
+  const buy = (id: string, n: number) => {
+    const b = SMOKEHOUSE_STOCK.find(x => x.id === id)!, d = itemDef(id)
+    const r = repeatStep({ ledger, inv: getInv() }, n, s => { const x = buyBundle(s.ledger, s.inv, id); return x.ok ? { ok: true, s: { ledger: x.ledger, inv: x.inv } } : { ok: false, why: x.why } })
+    if (!r.done) { setMsg(r.why); return }
+    setLedger(r.s.ledger); setInv(r.s.inv); const t = `${d.name} × ${b.n * r.done} · in your bag.`; setMsg(t); hudSay(t, 'item')
+  }
+  return <ShopGrid title={shop.name} dataPanel="shop-panel" dataShop="smokehouse" keeper={shop.line ? { name: '', line: shop.line } : null}
+    intro="Take it home through the gate and roast it at the hearth in your cooking room." money={marks} purse={ledger.marks} buy={items} onBuy={buy} msg={msg} onClose={onClose} />
 }
 
 /** THE SHIPYARD (hub, Alex 11-18): Kael's chest hands over the keeper's first weapons, once: the Charred Rifle (primary) and
@@ -302,75 +238,47 @@ function ShipyardPanel({ onClose }: { onClose: () => void }) {
 }
 
 /** THE GUN SHOP (RULED 11-15, world/rune-hold.md): the five base guns at a counter, bought with Marks. No name, no keeper, no
- *  lore line: plain copy. Pure rule: business/gun-shop.ts. */
+ *  lore line: plain copy. Pure rule: business/gun-shop.ts. M316: the one shop grid; a gun or a sight is one-of-a-kind (no ×5). */
 function GunShopPanel({ town, ledger, setLedger, onClose }: { town: string; ledger: Ledger; setLedger: (l: Ledger) => void; onClose: () => void }) {
   const l = useLoadout()
   const [msg, setMsg] = useState<string | null>(null)
-  return (
-    <HearthFrame title={FRONT_SHOPS.gunshop.name} maxWidth={500} onClose={onClose} fixed dataPanel="gun-shop">
-      <div className="px-4 pt-5 pb-4 text-[14px] leading-snug" style={{ color: H.ink }}>
-        <div className="grid gap-2">
-          {shopGunsOf(town).map(g => {   // M81 s3a: each town's racks differ a little (gun-shop.ts GUNSHOP_STOCK)
-            const price = GUN_PRICES[g.id], owned = l.guns.includes(g.id), short = !owned && ledger.marks < price
-            return (
-              <div key={g.id} data-gun={g.id} className="flex items-center gap-3 rounded-[12px] px-3 py-2" style={{ background: 'rgba(255,250,235,.45)', boxShadow: `inset 0 0 0 1px ${H.rule}` }}>
-                <img src={`/open/icons/gun-${g.id}.svg`} alt="" width={36} height={36} />
-                <div className="min-w-0 flex-1">
-                  <div className="text-[15px] font-semibold" style={{ ...hearthDisplay, color: H.ink }}>{shopName(g.name)}</div>
-                  <div className="text-[12.5px]" style={{ color: H.inkSoft }}>{g.slot[0] + g.slot.slice(1).toLowerCase()} · {price.toLocaleString()} Marks</div>
-                </div>
-                <span data-buy={g.id} style={{ display: 'contents' }}><HearthButton small primary disabled={owned || short} onClick={() => {
-                  const r = buyGun(getLoadout(), ledger, g.id)
-                  if (r.ok) { setLedger(r.ledger); setLoadout(r.loadout); const t = `${shopName(g.name)} bought · it is in your Character tab`; setMsg(t); hudSay(t, 'item') } else setMsg(r.why ?? null)
-                }}>{owned ? 'Yours' : short ? 'Not enough Marks' : 'Buy'}</HearthButton></span>
-              </div>
-            )
-          })}
-          {gunStockOf(town).sights.length > 0 && <div className="mt-1 text-[11px] font-bold uppercase tracking-[.14em]" style={{ color: H.inkFaint }}>Sights</div>}
-          {gunStockOf(town).sights.map(({ gun, sight }) => {   // M81 s3a: a sight is bought FOR a gun; the Character tab fits it
-            const price = SIGHT_PRICES[sight], haveGun = l.guns.includes(gun), owned = haveGun && ownedSights(l, gun).includes(sight), short = !owned && ledger.marks < price
-            const gunName = RANGE_GUNS.find(x => x.id === gun)?.name ?? gun
-            return (
-              <div key={`${gun}:${sight}`} data-sight-row={`${gun}:${sight}`} className="flex items-center gap-3 rounded-[12px] px-3 py-2" style={{ background: 'rgba(255,250,235,.45)', boxShadow: `inset 0 0 0 1px ${H.rule}` }}>
-                <img src={`/open/icons/gun-${gun}.svg`} alt="" width={36} height={36} style={{ opacity: 0.55 }} />
-                <div className="min-w-0 flex-1">
-                  <div className="text-[15px] font-semibold" style={{ ...hearthDisplay, color: H.ink }}>{sightName(sight)}</div>
-                  <div className="text-[12.5px]" style={{ color: H.inkSoft }}>For the {gunName[0] + gunName.slice(1).toLowerCase()} · {price.toLocaleString()} Marks</div>
-                </div>
-                <span data-buy={`sight:${gun}:${sight}`} style={{ display: 'contents' }}><HearthButton small primary disabled={!haveGun || owned || short} onClick={() => {
-                  const r = buySight(getLoadout(), ledger, town, gun, sight)
-                  if (r.ok) { setLedger(r.ledger); setLoadout(r.loadout); const t = `${sightName(sight)} bought · fit it in your Character tab`; setMsg(t); hudSay(t, 'item') } else setMsg(r.why ?? null)
-                }}>{!haveGun ? 'No such gun' : owned ? 'Yours' : short ? 'Not enough Marks' : 'Buy'}</HearthButton></span>
-                {owned && (() => {   // M178 s2: an owned sight fits (or comes off, back to the irons) right here, saved per gun
-                  const on = fittedSight(l, gun) === sight
-                  return <span data-fit-at-shop={`${gun}:${sight}`} data-on={on ? '1' : '0'} style={{ display: 'contents' }}><HearthButton small onClick={() => {
-                    const r = on ? unfitSight(getLoadout(), gun) : fitSight(getLoadout(), gun, sight)
-                    if (r.ok) { setLoadout(r.loadout); setMsg(on ? `${sightName(sight)} off · back to the irons` : `${sightName(sight)} fitted on the ${gunName[0] + gunName.slice(1).toLowerCase()}`) }
-                  }}>{on ? 'Take off' : 'Fit'}</HearthButton></span>
-                })()}
-              </div>
-            )
-          })}
-          <div data-sigil-row className="flex items-center gap-3 rounded-[12px] px-3 py-2" style={{ background: 'rgba(255,250,235,.45)', boxShadow: `inset 0 0 0 1px ${H.rule}` }}>
-            <img src={itemDef(SIGIL_ITEM).icon} alt="" width={36} height={36} />
-            <div className="min-w-0 flex-1">
-              <div className="text-[15px] font-semibold" style={{ ...hearthDisplay, color: H.ink }}>Unattuned sigil</div>
-              <div className="text-[12.5px]" style={{ color: H.inkSoft }}>Unattuned sigil · {SIGIL_PRICE.toLocaleString()} Marks</div>
-            </div>
-            <span data-buy="sigil_blank" style={{ display: 'contents' }}><HearthButton small primary disabled={ledger.marks < SIGIL_PRICE} onClick={() => {
-              const r = buySigil(ledger, getInv())
-              if (r.ok) { setLedger(r.ledger); setInv(r.inv); const t = 'Unattuned sigil · in your bag.'; setMsg(t); hudSay(t, 'item') } else setMsg(r.why ?? null)
-            }}>{ledger.marks < SIGIL_PRICE ? 'Not enough Marks' : 'Buy'}</HearthButton></span>
-          </div>
-        </div>
-        <div className="mt-3 flex items-center text-[12.5px]" style={{ color: H.inkSoft }}>
-          <span className="flex-1" data-shop-msg>{msg ?? ''}</span>
-          <span className="tabular-nums">Purse · {ledger.marks.toLocaleString()} Marks</span>
-        </div>
-      </div>
-    </HearthFrame>
-  )
+  const cap = (s: string) => s[0] + s.slice(1).toLowerCase()
+  const guns: ShopItem[] = shopGunsOf(town).map(g => {   // M81 s3a: each town's racks differ a little (gun-shop.ts GUNSHOP_STOCK)
+    const owned = l.guns.includes(g.id)
+    return { id: g.id, icon: `/open/icons/gun-${g.id}.svg`, name: shopName(g.name), effect: cap(g.slot), price: GUN_PRICES[g.id], max: 1, status: owned ? 'Yours' : undefined, attrs: { gun: g.id } }
+  })
+  const sights: ShopItem[] = gunStockOf(town).sights.map(({ gun, sight }) => {   // M81 s3a: a sight is bought FOR a gun; the Character tab fits it
+    const haveGun = l.guns.includes(gun), owned = haveGun && ownedSights(l, gun).includes(sight), gunName = RANGE_GUNS.find(x => x.id === gun)?.name ?? gun
+    const on = owned && fittedSight(l, gun) === sight
+    return { id: `sight:${gun}:${sight}`, icon: `/open/icons/gun-${gun}.svg`, name: sightName(sight), line: `For the ${cap(gunName)}`, price: SIGHT_PRICES[sight], max: 1,
+      status: !haveGun ? 'No such gun' : owned ? 'Yours' : undefined, attrs: { 'sight-row': `${gun}:${sight}` },
+      extra: owned ? <span data-fit-at-shop={`${gun}:${sight}`} data-on={on ? '1' : '0'} style={{ display: 'contents' }}><HearthButton small onClick={() => {   // M178 s2: fit / take off right here
+        const r = on ? unfitSight(getLoadout(), gun) : fitSight(getLoadout(), gun, sight)
+        if (r.ok) { setLoadout(r.loadout); setMsg(on ? `${sightName(sight)} off · back to the irons` : `${sightName(sight)} fitted on the ${cap(gunName)}`) }
+      }}>{on ? 'Take off' : 'Fit'}</HearthButton></span> : undefined }
+  })
+  const sigil: ShopItem = { id: SIGIL_ITEM, itemId: SIGIL_ITEM, name: 'Unattuned sigil', line: itemDef(SIGIL_ITEM).blurb, price: SIGIL_PRICE, attrs: { 'sigil-row': '' } }
+  const buy = (id: string, n: number) => {
+    if (id === SIGIL_ITEM) {
+      const r = repeatStep({ ledger, inv: getInv() }, n, s => { const x = buySigil(s.ledger, s.inv); return x.ok ? { ok: true, s: { ledger: x.ledger, inv: x.inv } } : { ok: false, why: x.why ?? '' } })
+      if (!r.done) { setMsg(r.why); return }
+      setLedger(r.s.ledger); setInv(r.s.inv); const t = `Unattuned sigil${r.done > 1 ? ` × ${r.done}` : ''} · in your bag.`; setMsg(t); hudSay(t, 'item'); return
+    }
+    if (id.startsWith('sight:')) {
+      const row = gunStockOf(town).sights.find(x => `sight:${x.gun}:${x.sight}` === id); if (!row) return
+      const { gun, sight } = row, r = buySight(getLoadout(), ledger, town, gun, sight)
+      if (r.ok) { setLedger(r.ledger); setLoadout(r.loadout); const t = `${sightName(sight)} bought · fit it in your Character tab`; setMsg(t); hudSay(t, 'item') } else setMsg(r.why ?? null)
+      return
+    }
+    const g = shopGunsOf(town).find(x => x.id === id); if (!g) return
+    const r = buyGun(getLoadout(), ledger, g.id)
+    if (r.ok) { setLedger(r.ledger); setLoadout(r.loadout); const t = `${shopName(g.name)} bought · it is in your Character tab`; setMsg(t); hudSay(t, 'item') } else setMsg(r.why ?? null)
+  }
+  return <ShopGrid title={FRONT_SHOPS.gunshop.name} dataPanel="gun-shop" dataShop="gunshop" money={marks} purse={ledger.marks} buy={[...guns, ...sights, sigil]} onBuy={buy} msg={msg} onClose={onClose} />
 }
+
+const marks = (n: number) => `${n.toLocaleString()} Marks`
+const countIn = (inv: { slots: ({ id: string; n: number } | null)[] }, id: string) => inv.slots.reduce((a, x) => a + (x?.id === id ? x.n : 0), 0)
 
 /** THE COURSER YARD (BETA M14, Magii RULED 11-18): the courser trade's town shop. The garage's three part ladders, at the garage's
  *  prices and deed gates (business/courser-yard.ts); a bought part fits from the garage (G while driving). No name, no keeper:

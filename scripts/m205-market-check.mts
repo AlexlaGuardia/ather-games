@@ -102,7 +102,9 @@ try {
     ok(title.includes('Ather Trading Co.') && title.includes('Rootbulb') && title.includes('Capgrain'), `${tag}: E opens the supplier panel, titled with the zone's name, Rootbulb + Capgrain listed`)
     await kp.screenshot({ path: `${out}/${tag}-b-panel.png` })
     const m0 = await purse(kp), b0 = await bagOf(kp)
+    await clickSel(kp, '[data-shop-tile="rootbulb"]'); await sleep(400)   // M316: the tile opens its card
     await clickSel(kp, '[data-buy="rootbulb"] button'); await sleep(700)
+    await clickSel(kp, '[data-shop-tile="capgrain"]'); await sleep(400)   // M316: the tile opens its card
     await clickSel(kp, '[data-buy="capgrain"] button'); await sleep(1000)
     const m1 = await purse(kp), b1 = await bagOf(kp)
     ok(Number.isFinite(m0) && m0 - m1 === PRICES.rootbulb + PRICES.capgrain, `${tag}: Marks went down by both lots (${m0} -> ${m1})`)

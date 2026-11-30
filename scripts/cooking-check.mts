@@ -105,7 +105,7 @@ await p.evaluate((x, z, y) => (window as any).__drive.footTp(x, z, y, -0.08), at
 res.reach = await poll(async () => await p.evaluate(() => (window as any).__market.reach()) === door.key)
 await p.keyboard.press('KeyE')
 res.shop = await poll(async () => !!(await p.$('[data-panel="shop-panel"] [data-shop="smokehouse"]')), 15000); await shot('cc-3-smokehouse')
-await click('[data-bundle="tuskroot_cut"] button'); await sleep(700)
+await click('[data-shop-tile="tuskroot_cut"]'); await sleep(400); await click('[data-shop-card] [data-shop-buy="1"] button')   // M316: tile -> card -> Buy ×1; await sleep(700)
 res.afterBuy = { marks: (await read('ather:trade:trial-ledger'))?.marks, bag: await bag() }; await shot('cc-4-bought')
 res.errs = errs
 console.log(JSON.stringify(res))

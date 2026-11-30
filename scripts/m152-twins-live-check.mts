@@ -61,6 +61,7 @@ async function leg(phone: boolean) {
   ok(/DB2 Twins/.test(row) && /Sidearm/.test(row) && /5,500 Marks/.test(row), `${L}: the row reads "${row}"`)
   await p.evaluate(() => document.querySelector('[data-panel="gun-shop"] [data-gun="twins"]')?.scrollIntoView({ block: 'center' })); await sleep(300)
   await p.screenshot({ path: `${out}/${L}-1-shop.png` })
+  await p.evaluate((s: string) => document.querySelector<HTMLElement>(`[data-shop-tile="${s}"]`)?.click(), 'twins'); await sleep(400)   // M316: a tile opens its card (the buy lives on the card)
   const bought = await p.evaluate(() => { const bt = document.querySelector<HTMLButtonElement>('[data-panel="gun-shop"] [data-buy="twins"] button'); if (!bt || bt.disabled) return false; bt.click(); return true })
   await sleep(1200)
   const led = await p.evaluate(() => JSON.parse(localStorage.getItem('ather:trade:trial-ledger') ?? '{}')), lo1 = await loadout(p)
