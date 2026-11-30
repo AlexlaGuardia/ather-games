@@ -25,7 +25,7 @@
 import registry from './sounds.json'
 import { audio, masterBus, noise } from './gun-sound'
 import { VoicePool, RemoteGate, BufferCache, distanceLevel, type VoiceKind } from './audio-engine'
-import { resolveTake, sourceOfFile, SYNTH } from './takes'
+import { resolveTake, sourceOfFile, SYNTH, bespokeTake, takeOverrides, type Resolved } from './takes'
 
 export type SoundStatus = 'needed' | 'proposed' | 'yay' | 'nay'
 export type BusName = 'sfx' | 'ui' | 'ambience' | 'music'
@@ -160,6 +160,15 @@ export function preload(id: string) {
   for (const f of [...(resolveTake(r, !!RECIPES[id])?.files ?? []), ...(r.layer?.files ?? [])]) load(c, f)
 }
 export const sampleState = (url: string) => samples.state(url)
+/** M338 s2: the take a bespoke voice module (courser, radio static, ambience beds) plays for row `id` (see takes.ts bespokeTake);
+ *  honours a check's `?take=<id>:<key>` read-only override. */
+let overrides: Map<string, string[]> | null = null
+export function bespoke(id: string): Resolved {
+  if (!overrides) { try { overrides = takeOverrides(window.location.search) } catch { overrides = new Map() } }   // no window (tests, server): none
+  return bespokeTake(SOUNDS.find(s => s.id === id), overrides.get(id))
+}
+/** M338 s2: a recorded take's decoded buffer, through the ONE shared cache (rule 3): ready() waits for it, now() is null until loaded */
+export const takeBuffer = { ready: (c: AudioContext, url: string) => { cacheCtx = c; return samples.ready(url) }, now: (c: AudioContext, url: string) => { cacheCtx = c; return samples.get(url) } }
 function sample(b: Bus, url: string, vol: number) {
   cacheCtx = b.c
   const s = samples.get(url)   // not loaded yet: starts the one load, silent this time, ready next

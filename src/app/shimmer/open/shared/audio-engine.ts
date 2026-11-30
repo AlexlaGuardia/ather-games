@@ -210,3 +210,15 @@ export class CarVoiceModel {
 }
 /** `?carsound=1` turns the courser's voice on before Alex's yay (the M36 gate: proposed sounds are silent in play) */
 export const carSoundFlag = (search: string) => new URLSearchParams(search).get('carsound') === '1'
+
+// ── M338 s2: a PICKED recorded take in the courser's voice ─ the same model params drive a looped file instead of the synth ──
+/** playback rate of a recorded engine loop: 0.6x at idle up to 1.9x at the shift point (the recording stands in for mid revs) */
+export const REC_RATE_IDLE = 0.6, REC_RATE_SHIFT = 1.9
+export const engineRateFor = (rpm: number) => REC_RATE_IDLE + (REC_RATE_SHIFT - REC_RATE_IDLE) * c01((rpm - CAR_IDLE_RPM) / (CAR_SHIFT_RPM - CAR_IDLE_RPM))
+/** wind loop rate: rises a little with the speed fraction (the synth's bandpass climbs 350 -> 2050 Hz) */
+export const windRateFor = (fr: number) => 0.85 + 0.4 * c01(fr)
+/** tyre loop rate: follows the synth's squeal pitch around its 2400 Hz centre */
+export const squealRateFor = (hz: number) => Math.max(0.7, Math.min(1.4, hz / 2400))
+/** the synth's layer levels are tuned for raw oscillators/noise; a normalised recording sits this much louder per unit, so a recorded
+ *  layer is driven at level x REC_GAIN (engine 0.05..0.17 -> ~0.15..0.5). A feel number for Alex's look, not a measurement. */
+export const REC_GAIN: Record<'engine' | 'squeal' | 'wind' | 'impact', number> = { engine: 3, squeal: 3, wind: 3, impact: 0.9 }

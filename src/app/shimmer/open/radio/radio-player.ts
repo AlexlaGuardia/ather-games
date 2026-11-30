@@ -5,7 +5,7 @@
 // road; on foot the radio is silent and its HUD is gone. One <audio> element for the host (short mp3s, public/open/radio) and one for
 // a track's take (none downloaded yet), each through createMediaElementSource on gun-sound's one AudioContext, music bus.
 import { audio, masterBus, noise } from '../shared/gun-sound'
-import { musicBus, statusOf } from '../shared/sfx'
+import { musicBus, statusOf, bespoke, takeBuffer } from '../shared/sfx'
 import { setMusicDuck, musicDuck } from '../shared/music'
 import { dayProgress, getPhase } from '../../engine/day-cycle'
 import { setAt, SET_STARTS } from '../continent/concerts'
@@ -59,7 +59,7 @@ function arm() {
   window.addEventListener('keydown', e => { if (e.code === RADIO_KEY && !e.repeat && st.driving) tune() })
   ;(window as unknown as { __radio: unknown }).__radio = {
     state: () => ({ ...st, now: Date.now() }), tune, lists: () => LISTS.map(l => l.map(t => t.title)),
-    audible: () => ({ voice: g?.voice.gain.value ?? 0, static: g?.stat.gain.value ?? 0, playing: !!g && !g.el.paused }),
+    audible: () => ({ voice: g?.voice.gain.value ?? 0, static: g?.stat.gain.value ?? 0, playing: !!g && !g.el.paused, /** M338 s2 */ staticTake: g ? staticTake ?? 'synth' : null, staticLoaded }),
     /** M332 s2: the area music's duck under the radio (shared/music.ts) */
     duck: () => musicDuck(),
   }
@@ -67,7 +67,7 @@ function arm() {
 
 // ── audio ──
 interface Graph { c: AudioContext; el: HTMLAudioElement; voice: GainNode; song: HTMLAudioElement; songG: GainNode; stat: GainNode }
-let g: Graph | null = null
+let g: Graph | null = null, staticTake: string | null = null, staticLoaded = false
 function graph(): Graph | null {
   if (g) return g
   const c = audio(), m = masterBus(); if (!c || !m) return null
@@ -75,10 +75,17 @@ function graph(): Graph | null {
   const mk = () => { const el = new Audio(); el.preload = 'auto'; const gn = c.createGain(); gn.gain.value = 0; c.createMediaElementSource(el).connect(gn).connect(bus); return [el, gn] as const }
   const [el, voice] = mk(), [song, songG] = mk()
   // static: looped noise through a wide bandpass (the radio between stations, and the frontier)
-  const n = c.createBufferSource(); n.buffer = noise(c); n.loop = true
-  const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2400; bp.Q.value = 0.6
   const stat = c.createGain(); stat.gain.value = 0
-  n.connect(bp).connect(stat).connect(bus); n.start()
+  const rec = bespoke('radio-static').files   // M338 s2: Alex's picked recorded static, looped on the same gain; else the code voice
+  if (rec?.length) {
+    staticTake = rec[Math.floor(Math.random() * rec.length)]
+    stat.connect(bus)
+    void takeBuffer.ready(c, staticTake).then(b => { if (!b) return; try { const s = c.createBufferSource(); s.buffer = b; s.loop = true; s.connect(stat); s.start(0, Math.random() * b.duration); staticLoaded = true } catch { /* fine */ } })
+  } else {
+    const n = c.createBufferSource(); n.buffer = noise(c); n.loop = true
+    const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2400; bp.Q.value = 0.6
+    n.connect(bp).connect(stat).connect(bus); n.start()
+  }
   g = { c, el, voice, song, songG, stat }
   return g
 }

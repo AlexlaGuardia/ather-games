@@ -6,7 +6,7 @@
 // Only a `yay` bed plays in game (same gate as sfx.ts); auditionAmbience plays any bed for the review page.
 
 import { audio, masterBus } from './gun-sound'
-import { SOUNDS, statusOf, ambienceBus } from './sfx'
+import { SOUNDS, statusOf, ambienceBus, bespoke, takeBuffer } from './sfx'
 
 export const XFADE = 2.5            // seconds, bed to bed
 const LOOKAHEAD = 0.6               // schedule events this far ahead of the audio clock
@@ -106,6 +106,20 @@ const BUILD: Record<string, (c: AudioContext, out: AudioNode) => Built> = {
 }
 export const AMBIENCE_BEDS = Object.keys(BUILD)
 
+/** M338 s2: a bed whose row resolves to a recorded take (Alex's pick; takes.ts bespokeTake) plays that file LOOPED instead of its code
+ *  recipe, on the same out gain (so the crossfade, the water layer's level and the yay gate are unchanged). The loop starts once its
+ *  ONE decode lands; a bed released before that never starts. A bed that resolves to the code voice builds exactly as before. */
+export function bedTake(id: string): string[] | null { return bespoke(id).files ?? null }
+function recorded(c: AudioContext, out: GainNode, files: string[]): Built {
+  const sources: AudioScheduledSourceNode[] = [], url = files[Math.floor(Math.random() * files.length)]
+  void takeBuffer.ready(c, url).then(b => {
+    if (!b || !alive(out)) return   // released (crossfaded away) before the decode landed: never start
+    try { const s = c.createBufferSource(); s.buffer = b; s.loop = true; s.connect(out); s.start(0, Math.random() * b.duration); sources.push(s) } catch { /* fine */ }
+  })
+  return { sources }
+}
+const alive = (out: GainNode) => main?.out === out || water?.out === out
+
 // ── engine: one main bed (crossfaded) plus an automatic water layer that sits under it ──
 let main: Bed | null = null, water: Bed | null = null, wanted: string | null = null
 const dying: Bed[] = []
@@ -116,7 +130,7 @@ function start(id: string, level: number, fade: number): Bed | null {
   try {
     const row = SOUNDS.find(s => s.id === id), peak = (row?.vol ?? 0.35)
     const out = c.createGain(); out.gain.value = 0.0001; out.connect(ambienceBus(c, m))
-    const b = build(c, out), t = c.currentTime
+    const rf = bedTake(id), b = rf?.length ? recorded(c, out, rf) : build(c, out), t = c.currentTime
     out.gain.setValueAtTime(0.0001, t); out.gain.setTargetAtTime(Math.max(peak * level, 0.0001), t, fade / 4)
     return { ...b, id, out, peak, next: t + (b.ev ? rr(0.5, 2) : 0), dead: null }
   } catch { return null }
@@ -178,4 +192,4 @@ export function ambienceTick(dt: number, o: AmbienceOpts = {}) {
 }
 
 /** Debug / tests: what is alive right now. */
-export const ambienceBeds = () => ({ main: main?.id ?? null, water: water?.id ?? null, dying: dying.map(d => d.id), nodes: { main: main?.out ?? null, water: water?.out ?? null, dying: dying.map(d => d.out) } })
+export const ambienceBeds = () => ({ /** M338 s2: per live bed, 'synth' or its recorded take's url */ takes: Object.fromEntries([main, water].filter(Boolean).map(b => [b!.id, bedTake(b!.id)?.join(',') ?? 'synth'])), main: main?.id ?? null, water: water?.id ?? null, dying: dying.map(d => d.id), nodes: { main: main?.out ?? null, water: water?.out ?? null, dying: dying.map(d => d.out) } })

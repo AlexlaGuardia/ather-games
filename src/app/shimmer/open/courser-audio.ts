@@ -9,10 +9,13 @@
 //   impact   a one-shot thump (sine drop + lowpassed noise) when the car takes a wall
 // GATE (M36): the game plays only `yay` sounds. Each layer sounds when its sounds.json row (courser-engine / -tyre-squeal / -wind /
 // -impact) is yay, or with ?carsound=1 on the URL to try it before Alex's vote. Off: no graph is built at all.
+// M338 s2: a layer whose row resolves to a recorded take (Alex's pick, takes.ts bespokeTake) plays that file LOOPED (impact: one-shot)
+// through the same out/echo, its synth layer held at 0; engine rpm -> playbackRate, slip -> squeal rate, speed -> wind rate, the same
+// model levels x REC_GAIN. A layer that resolves to the code voice is the synth above, unchanged.
 // A watchdog fades it out when the frame loop stops calling (page left, tab hidden), so the engine never drones on alone.
 import { audio, masterBus, noise } from './shared/gun-sound'
-import { sfxBus, statusOf } from './shared/sfx'
-import { CarVoiceModel, carSoundFlag, type CarFrame, type CarSound } from './shared/audio-engine'
+import { sfxBus, statusOf, bespoke, takeBuffer } from './shared/sfx'
+import { CarVoiceModel, carSoundFlag, engineRateFor, squealRateFor, windRateFor, REC_GAIN, type CarFrame, type CarSound } from './shared/audio-engine'
 
 type Layer = 'engine' | 'squeal' | 'wind' | 'impact'
 const ROW: Record<Layer, string> = { engine: 'courser-engine', squeal: 'courser-tyre-squeal', wind: 'courser-wind', impact: 'courser-impact' }
@@ -26,9 +29,12 @@ interface Graph {
   sqA: BiquadFilterNode; sqB: BiquadFilterNode; sq: GainNode
   wBp: BiquadFilterNode; wind: GainNode
   echoSend: GainNode
+  /** M338 s2: the recorded loops (only for layers whose take is a file) */
+  rec: Partial<Record<'engine' | 'squeal' | 'wind', Rec>>
   nodes: number
 }
-let g: Graph | null = null, gate: Record<Layer, boolean> | null = null
+interface Rec { g: GainNode; src: AudioBufferSourceNode | null; url: string }
+let g: Graph | null = null, gate: Record<Layer, boolean> | null = null, take: Record<Layer, string[] | null> | null = null
 const model = new CarVoiceModel()
 let last: CarSound | null = null, lastTick = 0, missed = 0, watch: ReturnType<typeof setInterval> | null = null, thumps = 0
 
@@ -39,6 +45,22 @@ function gates(): Record<Layer, boolean> {
     for (const k of Object.keys(ROW) as Layer[]) gate[k] = flag || statusOf(ROW[k]) === 'yay'
   }
   return gate
+}
+/** M338 s2: per layer, the recorded take's files, or null = the code voice (synth) */
+function takes(): Record<Layer, string[] | null> {
+  if (!take) { take = { engine: null, squeal: null, wind: null, impact: null }; for (const k of Object.keys(ROW) as Layer[]) take[k] = bespoke(ROW[k]).files ?? null }
+  return take
+}
+const pickFile = (f: string[]) => f[Math.floor(Math.random() * f.length)]
+/** a looped recorded take into `out` at level 0; the source starts once its ONE decode lands (silent until then, never blocks) */
+function recLoop(c: AudioContext, out: AudioNode, files: string[]): Rec {
+  const gn = c.createGain(); gn.gain.value = 0; gn.connect(out)
+  const r: Rec = { g: gn, src: null, url: pickFile(files) }
+  void takeBuffer.ready(c, r.url).then(b => {
+    if (!b) return
+    try { const s = c.createBufferSource(); s.buffer = b; s.loop = true; s.connect(gn); s.start(0, Math.random() * b.duration); r.src = s } catch { /* fine */ }
+  })
+  return r
 }
 const anyOn = () => { const q = gates(); return q.engine || q.squeal || q.wind || q.impact }
 
@@ -62,11 +84,20 @@ function build(): Graph | null {
   const echoSend = c.createGain(), dl = c.createDelay(0.5), fbLp = c.createBiquadFilter(), fb = c.createGain()
   echoSend.gain.value = 0; dl.delayTime.value = ECHO_DELAY; fbLp.type = 'lowpass'; fbLp.frequency.value = 2400; fb.gain.value = ECHO_FB
   out.connect(echoSend).connect(dl); dl.connect(fbLp).connect(fb).connect(dl); dl.connect(bus)
-  return { c, out, o1, o2, engLp, eng, sqA, sqB, sq, wBp, wind, echoSend, nodes: 20 }
+  const tk = takes(), rec: Graph['rec'] = {}
+  for (const k of ['engine', 'squeal', 'wind'] as const) { const f = tk[k]; if (f?.length) rec[k] = recLoop(c, out, f) }
+  if (tk.impact?.length) for (const f of tk.impact) void takeBuffer.ready(c, f)   // warm the one-shot so the first wall hit sounds
+  return { c, out, o1, o2, engLp, eng, sqA, sqB, sq, wBp, wind, echoSend, rec, nodes: 20 + 2 * Object.keys(rec).length }
 }
 
 function thump(G: Graph, s: number) {
   const { c } = G, t = c.currentTime + 0.003
+  const rf = takes().impact
+  if (rf?.length) {   // M338 s2: the picked recorded impact, louder for a harder hit (silent while its decode is still landing)
+    const b = takeBuffer.now(c, pickFile(rf)); if (!b) return
+    const src = c.createBufferSource(), gn = c.createGain(); src.buffer = b; gn.gain.value = REC_GAIN.impact * (0.35 + 0.65 * s)
+    src.connect(gn).connect(G.out); src.start(t); thumps++; return
+  }
   const o = c.createOscillator(), og = c.createGain()
   o.type = 'sine'; o.frequency.setValueAtTime(95, t); o.frequency.exponentialRampToValueAtTime(38, t + 0.22)
   og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(0.1 + 0.45 * s, t + 0.003); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.25)
@@ -91,9 +122,14 @@ export function tickCourserAudio(f: CarFrame) {
     const q = gates(), t = g.c.currentTime
     ease(g.out.gain, s.on ? 1 : 0, t)
     ease(g.o1.frequency, s.engineHz, t); ease(g.o2.frequency, s.engineHz / 2, t)
-    ease(g.engLp.frequency, s.engineCut, t); ease(g.eng.gain, q.engine ? s.engineGain : 0, t)
-    ease(g.sqA.frequency, s.squealHz, t); ease(g.sqB.frequency, s.squealHz * 1.31, t); ease(g.sq.gain, q.squeal ? s.squeal : 0, t)
-    ease(g.wBp.frequency, s.windHz, t); ease(g.wind.gain, q.wind ? s.wind : 0, t)
+    const R = g.rec, fr = s.windHz > 350 ? (s.windHz - 350) / 1700 : 0
+    ease(g.engLp.frequency, s.engineCut, t); ease(g.eng.gain, q.engine && !R.engine ? s.engineGain : 0, t)
+    ease(g.sqA.frequency, s.squealHz, t); ease(g.sqB.frequency, s.squealHz * 1.31, t); ease(g.sq.gain, q.squeal && !R.squeal ? s.squeal : 0, t)
+    ease(g.wBp.frequency, s.windHz, t); ease(g.wind.gain, q.wind && !R.wind ? s.wind : 0, t)
+    // M338 s2: the recorded loops follow the same model (level x REC_GAIN, rpm / slip / speed -> playback rate)
+    if (R.engine) { ease(R.engine.g.gain, q.engine ? s.engineGain * REC_GAIN.engine : 0, t); if (R.engine.src) ease(R.engine.src.playbackRate, engineRateFor(s.rpm), t) }
+    if (R.squeal) { ease(R.squeal.g.gain, q.squeal ? s.squeal * REC_GAIN.squeal : 0, t); if (R.squeal.src) ease(R.squeal.src.playbackRate, squealRateFor(s.squealHz), t) }
+    if (R.wind) { ease(R.wind.g.gain, q.wind ? s.wind * REC_GAIN.wind : 0, t); if (R.wind.src) ease(R.wind.src.playbackRate, windRateFor(fr), t) }
     g.echoSend.gain.setTargetAtTime(s.on ? s.echo * ECHO_SEND : 0, t, 0.25)   // the bore's echo swells in over ~0.5 s
     if (s.impact > 0 && q.impact) thump(g, s.impact)
   } catch { /* a sound never breaks the game */ }
@@ -112,7 +148,10 @@ function armWatch() {
 // probe for checks (scripts/courser-audio-check.mts): the graph's live param values + what the model asked for
 if (typeof window !== 'undefined') (window as unknown as { __courserAudio?: object }).__courserAudio = {
   read: () => ({
-    gate: { ...gates() }, built: !!g, sinceTick: typeof performance !== 'undefined' ? performance.now() - lastTick : 0, missed, state: g?.c.state ?? null, nodes: g?.nodes ?? 0, thumps, shifts: model.shifts, impacts: model.impacts,
+    gate: { ...gates() }, built: !!g,
+    /** M338 s2: per layer 'synth' or the recorded take's url; rec = the recorded loops' live state */
+    takes: Object.fromEntries((Object.keys(ROW) as Layer[]).map(k => [k, takes()[k] ? (g?.rec[k as 'engine']?.url ?? takes()[k]!.join(',')) : 'synth'])),
+    rec: g ? Object.fromEntries(Object.entries(g.rec).map(([k, r]) => [k, { loaded: !!r?.src, gain: r?.g.gain.value ?? 0, rate: r?.src?.playbackRate.value ?? 0 }])) : null, sinceTick: typeof performance !== 'undefined' ? performance.now() - lastTick : 0, missed, state: g?.c.state ?? null, nodes: g?.nodes ?? 0, thumps, shifts: model.shifts, impacts: model.impacts,
     target: last ? { ...last } : null,
     live: g ? { out: g.out.gain.value, engineHz: g.o1.frequency.value, engineGain: g.eng.gain.value, squeal: g.sq.gain.value, wind: g.wind.gain.value, echo: g.echoSend.gain.value } : null,
   }),

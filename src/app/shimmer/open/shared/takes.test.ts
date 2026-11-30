@@ -1,7 +1,7 @@
 // M338 per-take picks. Run: npx tsx src/app/shimmer/open/shared/takes.test.ts
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { resolveTake, ownSource, takesOf, togglePick, toggleNay, validKeys, setTakes, foldSiblings, licenceOfFile, SYNTH, type TakeRow } from './takes'
+import { resolveTake, bespokeTake, takeOverrides, ownSource, takesOf, togglePick, toggleNay, validKeys, setTakes, foldSiblings, licenceOfFile, SYNTH, type TakeRow } from './takes'
 
 let pass = 0; const fails: string[] = []
 const ok = (c: boolean, l: string) => { if (c) pass++; else fails.push(l) }
@@ -69,6 +69,32 @@ ok(rows.every(r => r.picks?.length || new Set((resolveTake(r, r.source === 'synt
 const sand = rows.find(r => r.id === 'step-sand')!
 ok(!sand.picks?.length && (resolveTake(sand, false)?.files ?? []).length > 0 && (resolveTake(sand, false)?.files ?? []).every(f => f.startsWith('/sfx/kenney/')), 'sounds.json: unpicked step-sand plays only its Kenney takes')
 ok(rows.every(r => (!r.picks || validKeys(r, r.picks)) && (!r.nays || validKeys(r, r.nays))), 'sounds.json: every pick / nay names a take of its row')
+
+// M338 s2: the BESPOKE voices (courser layers, radio static, ambience beds) resolve through bespokeTake: picked file -> the recorded
+// take, synth (picked, unpicked synth row, or no row) -> the module's code voice, unchanged
+const EF = '/sfx/el/courser-engine-el-1.mp3'
+const eng: TakeRow = { id: 'courser-engine', source: 'synth', files: [EF] }
+ok(eq(bespokeTake(eng), { synth: true }), 'bespoke: an unpicked synth row keeps its code voice (the EL take does not join)')
+ok(eq(bespokeTake({ ...eng, picks: [EF] }), { files: [EF] }), 'bespoke: a picked file plays the recorded take')
+ok(eq(bespokeTake({ ...eng, picks: [SYNTH] }), { synth: true }), 'bespoke: picked synth = the code voice')
+ok(eq(bespokeTake({ ...eng, picks: [EF], nays: [] }, [SYNTH]), { synth: true }), 'bespoke: a check override to synth beats the row\'s pick')
+ok(eq(bespokeTake(eng, [EF]), { files: [EF] }), 'bespoke: a check override to a file plays it')
+ok(eq(bespokeTake(eng, ['/sfx/el/not-this-rows.mp3']), { synth: true }), 'bespoke: an override naming no take of the row is ignored')
+ok(eq(bespokeTake(undefined), { synth: true }), 'bespoke: no row = the code voice')
+ok(eq(bespokeTake({ id: 'amb-x', source: 'elevenlabs', files: ['/sfx/el/a.mp3'] }), { files: ['/sfx/el/a.mp3'] }), 'bespoke: a recorded-source row plays its own take unpicked')
+const ov = takeOverrides('?carsound=1&take=courser-engine:synth&take=amb-water:/sfx/el/a.mp3&take=amb-water:/sfx/el/b.mp3&take=bad&take=x:')
+ok(eq([...ov.entries()], [['courser-engine', [SYNTH]], ['amb-water', ['/sfx/el/a.mp3', '/sfx/el/b.mp3']]]), 'takeOverrides: ?take=id:key, repeatable, malformed dropped')
+ok(takeOverrides('').size === 0, 'takeOverrides: none on a plain URL')
+// the shipped data: Alex's courser / radio picks reach the game through bespokeTake
+for (const id of ['courser-engine', 'courser-tyre-squeal', 'courser-wind', 'courser-impact', 'radio-static']) {
+  const r = rows.find(x => x.id === id)!, want = r.picks?.filter(k => k !== SYNTH) ?? []
+  ok(eq(bespokeTake(r), want.length ? { files: want } : { synth: true }), `sounds.json: ${id} in game = ${want.length ? 'its picked take' : 'its code voice'}`)
+}
+// the wiring: each bespoke module asks bespoke() for its row (a module that skips it would ignore Alex's pick again)
+const src = (f: string) => readFileSync(join(process.cwd(), 'src/app/shimmer/open', f), 'utf8')
+ok(/bespoke\(ROW\[k\]\)/.test(src('courser-audio.ts')), 'courser-audio.ts resolves every layer through bespoke()')
+ok(/bespoke\('radio-static'\)/.test(src('radio/radio-player.ts')), 'radio-player.ts resolves the static through bespoke()')
+ok(/bespoke\(id\)/.test(src('shared/ambience.ts')) && /bedTake\(id\), b = rf\?\.length \? recorded/.test(src('shared/ambience.ts')), 'ambience.ts builds a recorded bed when its row resolves to a file')
 
 console.log(`takes: ${pass} pass, ${fails.length} fail`); for (const x of fails) console.log('  ✗', x)
 process.exit(fails.length ? 1 : 0)

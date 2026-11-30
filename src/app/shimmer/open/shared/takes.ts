@@ -57,6 +57,26 @@ export function resolveTake(row: TakeRow, hasVoice: boolean): Resolved | null {
   return hasVoice ? { synth: true } : null
 }
 
+/** M338 s2 (Alex picks a take for the courser / radio / ambience rows too): what a BESPOKE voice module plays for its row. Those
+ *  modules (open/courser-audio.ts, radio/radio-player.ts static, shared/ambience.ts beds) ARE the row's code voice, so hasVoice is
+ *  true: SYNTH = keep the module's synth exactly as before, files = play the recorded take (looped where the synth looped).
+ *  `over` = a check's read-only override (takeOverrides) in place of the row's picks. A missing row = its code voice. */
+export function bespokeTake(row: TakeRow | undefined, over?: string[]): Resolved {
+  if (!row) return { synth: true }
+  return resolveTake(over ? { ...row, picks: over, nays: undefined } : row, true) ?? { synth: true }
+}
+/** `?take=<row id>:<take key>` (repeatable; key = a file of the row, or 'synth'): a CHECK's way to try a take in game without writing
+ *  Alex's sounds.json. Read-only and per page load: it changes what this tab plays, nothing else. */
+export function takeOverrides(search: string): Map<string, string[]> {
+  const m = new Map<string, string[]>()
+  for (const v of new URLSearchParams(search).getAll('take')) {
+    const i = v.indexOf(':'); if (i <= 0 || i === v.length - 1) continue
+    const id = v.slice(0, i), key = v.slice(i + 1)
+    m.set(id, [...(m.get(id) ?? []), key])
+  }
+  return m
+}
+
 /** the file source (as sourceOfFile names it) a row's source field means; null = unknown, so the first file's source leads */
 export function ownSource(row: TakeRow): string | null {
   switch ((row.source ?? '').toLowerCase()) {
