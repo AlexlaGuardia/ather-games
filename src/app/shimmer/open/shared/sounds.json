@@ -2931,513 +2931,753 @@
  {
   "id": "move-forked-bolt-travel",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Forked Bolt: travel or sustain (loop while it is out)"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "desc": "Forked Bolt: travel or sustain (loop while it is out)",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-forked-bolt-travel-el-1.mp3"
+  ]
  },
  {
   "id": "move-forked-bolt-impact",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit",
+  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit | M337: ElevenLabs take 1 (1.1s)",
   "desc": "Forked Bolt: impact or end",
   "source": "cc0",
   "bus": "sfx",
   "files": [
    "/sfx/kenney/move-forked-bolt-impact-k-1.ogg",
-   "/sfx/kenney/move-forked-bolt-impact-k-2.ogg"
+   "/sfx/kenney/move-forked-bolt-impact-k-2.ogg",
+   "/sfx/el/move-forked-bolt-impact-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Sci-fi Sounds)"
+  "licence": "CC0 (Kenney: Sci-fi Sounds); ElevenLabs Creator plan (commercial)"
  },
  {
   "id": "move-squall-cast",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Squall: cast"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1s)",
+  "desc": "Squall: cast",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-squall-cast-el-1.mp3"
+  ]
  },
  {
   "id": "move-squall-travel",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Squall: travel or sustain (loop while it is out)"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "desc": "Squall: travel or sustain (loop while it is out)",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-squall-travel-el-1.mp3"
+  ]
  },
  {
   "id": "move-squall-impact",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: Kenney CC0 takes (Impact Sounds, Sci-fi Sounds), generic material fit",
+  "note": "M337: Kenney CC0 takes (Impact Sounds, Sci-fi Sounds), generic material fit | M337: ElevenLabs take 1 (1.1s)",
   "desc": "Squall: impact or end",
   "source": "cc0",
   "bus": "sfx",
   "files": [
    "/sfx/kenney/move-squall-impact-k-1.ogg",
-   "/sfx/kenney/move-squall-impact-k-2.ogg"
+   "/sfx/kenney/move-squall-impact-k-2.ogg",
+   "/sfx/el/move-squall-impact-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Impact Sounds, Sci-fi Sounds)"
+  "licence": "CC0 (Kenney: Impact Sounds, Sci-fi Sounds); ElevenLabs Creator plan (commercial)"
  },
  {
   "id": "move-keenshard-cast",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Keenshard: cast"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1s)",
+  "desc": "Keenshard: cast",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-keenshard-cast-el-1.mp3"
+  ]
  },
  {
   "id": "move-keenshard-travel",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Keenshard: travel or sustain (loop while it is out)"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "desc": "Keenshard: travel or sustain (loop while it is out)",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-keenshard-travel-el-1.mp3"
+  ]
  },
  {
   "id": "move-keenshard-impact",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit | M337: ElevenLabs take 1 (1.1s)",
   "desc": "Keenshard: impact or end",
   "source": "cc0",
   "bus": "sfx",
   "files": [
    "/sfx/kenney/move-keenshard-impact-k-1.ogg",
-   "/sfx/kenney/move-keenshard-impact-k-2.ogg"
+   "/sfx/kenney/move-keenshard-impact-k-2.ogg",
+   "/sfx/el/move-keenshard-impact-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Impact Sounds)"
+  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)"
  },
  {
   "id": "move-meltbore-cast",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Meltbore: cast"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1s)",
+  "desc": "Meltbore: cast",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-meltbore-cast-el-1.mp3"
+  ]
  },
  {
   "id": "move-meltbore-travel",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Meltbore: travel or sustain (loop while it is out)"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "desc": "Meltbore: travel or sustain (loop while it is out)",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-meltbore-travel-el-1.mp3"
+  ]
  },
  {
   "id": "move-meltbore-impact",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit | M337: ElevenLabs take 1 (1.1s)",
   "desc": "Meltbore: impact or end",
   "source": "cc0",
   "bus": "sfx",
   "files": [
    "/sfx/kenney/move-meltbore-impact-k-1.ogg",
-   "/sfx/kenney/move-meltbore-impact-k-2.ogg"
+   "/sfx/kenney/move-meltbore-impact-k-2.ogg",
+   "/sfx/el/move-meltbore-impact-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Impact Sounds)"
+  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)"
  },
  {
   "id": "move-hush-cast",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Hush: cast"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1s)",
+  "desc": "Hush: cast",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-hush-cast-el-1.mp3"
+  ]
  },
  {
   "id": "move-hush-travel",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Hush: travel or sustain (loop while it is out)"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "desc": "Hush: travel or sustain (loop while it is out)",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-hush-travel-el-1.mp3"
+  ]
  },
  {
   "id": "move-hush-impact",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit | M337: ElevenLabs take 1 (1.1s)",
   "desc": "Hush: impact or end",
   "source": "cc0",
   "bus": "sfx",
   "files": [
    "/sfx/kenney/move-hush-impact-k-1.ogg",
-   "/sfx/kenney/move-hush-impact-k-2.ogg"
+   "/sfx/kenney/move-hush-impact-k-2.ogg",
+   "/sfx/el/move-hush-impact-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Impact Sounds)"
+  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)"
  },
  {
   "id": "move-threshold-cast",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Threshold: cast"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1s)",
+  "desc": "Threshold: cast",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-threshold-cast-el-1.mp3"
+  ]
  },
  {
   "id": "move-threshold-travel",
   "area": "moves-tactical",
-  "status": "needed",
-  "note": "",
-  "desc": "Threshold: travel or sustain (loop while it is out)"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "desc": "Threshold: travel or sustain (loop while it is out)",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-threshold-travel-el-1.mp3"
+  ]
  },
  {
   "id": "move-threshold-impact",
   "area": "moves-tactical",
   "status": "proposed",
-  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit | M337: ElevenLabs take 1 (1.1s)",
   "desc": "Threshold: impact or end",
   "source": "cc0",
   "bus": "sfx",
   "files": [
    "/sfx/kenney/move-threshold-impact-k-1.ogg",
-   "/sfx/kenney/move-threshold-impact-k-2.ogg"
+   "/sfx/kenney/move-threshold-impact-k-2.ogg",
+   "/sfx/el/move-threshold-impact-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Impact Sounds)"
+  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)"
  },
  {
   "id": "move-chain-lightning-cast",
   "area": "moves-ultimate",
-  "status": "needed",
-  "note": "",
-  "desc": "Chain Lightning: cast"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1.5s)",
+  "desc": "Chain Lightning: cast",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-chain-lightning-cast-el-1.mp3"
+  ]
  },
  {
   "id": "move-chain-lightning-travel",
   "area": "moves-ultimate",
-  "status": "needed",
-  "note": "",
-  "desc": "Chain Lightning: travel or sustain (loop while it is out)"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "desc": "Chain Lightning: travel or sustain (loop while it is out)",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-chain-lightning-travel-el-1.mp3"
+  ]
  },
  {
   "id": "move-chain-lightning-impact",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit | M337: ElevenLabs take 1 (1.8s)",
   "desc": "Chain Lightning: impact or end",
   "source": "cc0",
   "bus": "sfx",
   "files": [
    "/sfx/kenney/move-chain-lightning-impact-k-1.ogg",
-   "/sfx/kenney/move-chain-lightning-impact-k-2.ogg"
+   "/sfx/kenney/move-chain-lightning-impact-k-2.ogg",
+   "/sfx/el/move-chain-lightning-impact-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Impact Sounds)"
+  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)"
  },
  {
   "id": "move-flame-barrage-cast",
   "area": "moves-ultimate",
-  "status": "needed",
-  "note": "",
-  "desc": "Flame Barrage: cast"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1.5s)",
+  "desc": "Flame Barrage: cast",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-flame-barrage-cast-el-1.mp3"
+  ]
  },
  {
   "id": "move-flame-barrage-travel",
   "area": "moves-ultimate",
-  "status": "needed",
-  "note": "",
-  "desc": "Flame Barrage: travel or sustain (loop while it is out)"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "desc": "Flame Barrage: travel or sustain (loop while it is out)",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-flame-barrage-travel-el-1.mp3"
+  ]
  },
  {
   "id": "move-flame-barrage-impact",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit",
+  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit | M337: ElevenLabs take 1 (1.8s)",
   "desc": "Flame Barrage: impact or end",
   "source": "cc0",
   "bus": "sfx",
   "files": [
    "/sfx/kenney/move-flame-barrage-impact-k-1.ogg",
-   "/sfx/kenney/move-flame-barrage-impact-k-2.ogg"
+   "/sfx/kenney/move-flame-barrage-impact-k-2.ogg",
+   "/sfx/el/move-flame-barrage-impact-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Sci-fi Sounds)"
+  "licence": "CC0 (Kenney: Sci-fi Sounds); ElevenLabs Creator plan (commercial)"
  },
  {
   "id": "move-gate-cast",
   "area": "moves-ultimate",
-  "status": "needed",
-  "note": "",
-  "desc": "Gate: cast"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1.5s)",
+  "desc": "Gate: cast",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-gate-cast-el-1.mp3"
+  ]
  },
  {
   "id": "move-gate-travel",
   "area": "moves-ultimate",
-  "status": "needed",
-  "note": "",
-  "desc": "Gate: travel or sustain (loop while it is out)"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "desc": "Gate: travel or sustain (loop while it is out)",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-gate-travel-el-1.mp3"
+  ]
  },
  {
   "id": "move-gate-impact",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit | M337: ElevenLabs take 1 (1.8s)",
   "desc": "Gate: impact or end",
   "source": "cc0",
   "bus": "sfx",
   "files": [
    "/sfx/kenney/move-gate-impact-k-1.ogg",
-   "/sfx/kenney/move-gate-impact-k-2.ogg"
+   "/sfx/kenney/move-gate-impact-k-2.ogg",
+   "/sfx/el/move-gate-impact-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Impact Sounds)"
+  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)"
  },
  {
   "id": "move-healing-grove-cast",
   "area": "moves-ultimate",
-  "status": "needed",
-  "note": "",
-  "desc": "Healing Grove: cast"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1.5s)",
+  "desc": "Healing Grove: cast",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-healing-grove-cast-el-1.mp3"
+  ]
  },
  {
   "id": "move-healing-grove-travel",
   "area": "moves-ultimate",
-  "status": "needed",
-  "note": "",
-  "desc": "Healing Grove: travel or sustain (loop while it is out)"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "desc": "Healing Grove: travel or sustain (loop while it is out)",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-healing-grove-travel-el-1.mp3"
+  ]
  },
  {
   "id": "move-healing-grove-impact",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit | M337: ElevenLabs take 1 (1.8s)",
   "desc": "Healing Grove: impact or end",
   "source": "cc0",
   "bus": "sfx",
   "files": [
    "/sfx/kenney/move-healing-grove-impact-k-1.ogg",
-   "/sfx/kenney/move-healing-grove-impact-k-2.ogg"
+   "/sfx/kenney/move-healing-grove-impact-k-2.ogg",
+   "/sfx/el/move-healing-grove-impact-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Impact Sounds)"
+  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)"
  },
  {
   "id": "move-cordon-cast",
   "area": "moves-ultimate",
-  "status": "needed",
-  "note": "",
-  "desc": "Cordon: cast"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1.5s)",
+  "desc": "Cordon: cast",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-cordon-cast-el-1.mp3"
+  ]
  },
  {
   "id": "move-cordon-travel",
   "area": "moves-ultimate",
-  "status": "needed",
-  "note": "",
-  "desc": "Cordon: travel or sustain (loop while it is out)"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "desc": "Cordon: travel or sustain (loop while it is out)",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-cordon-travel-el-1.mp3"
+  ]
  },
  {
   "id": "move-cordon-impact",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit | M337: ElevenLabs take 1 (1.8s)",
   "desc": "Cordon: impact or end",
   "source": "cc0",
   "bus": "sfx",
   "files": [
    "/sfx/kenney/move-cordon-impact-k-1.ogg",
-   "/sfx/kenney/move-cordon-impact-k-2.ogg"
+   "/sfx/kenney/move-cordon-impact-k-2.ogg",
+   "/sfx/el/move-cordon-impact-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Impact Sounds)"
+  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)"
  },
  {
   "id": "move-grey-arena-cast",
   "area": "moves-ultimate",
-  "status": "needed",
-  "note": "",
-  "desc": "Grey Arena: cast"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1.5s)",
+  "desc": "Grey Arena: cast",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-grey-arena-cast-el-1.mp3"
+  ]
  },
  {
   "id": "move-grey-arena-travel",
   "area": "moves-ultimate",
-  "status": "needed",
-  "note": "",
-  "desc": "Grey Arena: travel or sustain (loop while it is out)"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "desc": "Grey Arena: travel or sustain (loop while it is out)",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-grey-arena-travel-el-1.mp3"
+  ]
  },
  {
   "id": "move-grey-arena-impact",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit | M337: ElevenLabs take 1 (1.8s)",
   "desc": "Grey Arena: impact or end",
   "source": "cc0",
   "bus": "sfx",
   "files": [
    "/sfx/kenney/move-grey-arena-impact-k-1.ogg",
-   "/sfx/kenney/move-grey-arena-impact-k-2.ogg"
+   "/sfx/kenney/move-grey-arena-impact-k-2.ogg",
+   "/sfx/el/move-grey-arena-impact-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Impact Sounds)"
+  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)"
  },
  {
   "id": "move-healing-stream-cast",
   "area": "moves-ultimate",
-  "status": "needed",
-  "note": "",
-  "desc": "Healing Stream: cast"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1.5s)",
+  "desc": "Healing Stream: cast",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-healing-stream-cast-el-1.mp3"
+  ]
  },
  {
   "id": "move-healing-stream-travel",
   "area": "moves-ultimate",
-  "status": "needed",
-  "note": "",
-  "desc": "Healing Stream: travel or sustain (loop while it is out)"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "desc": "Healing Stream: travel or sustain (loop while it is out)",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-healing-stream-travel-el-1.mp3"
+  ]
  },
  {
   "id": "move-healing-stream-impact",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit | M337: ElevenLabs take 1 (1.8s)",
   "desc": "Healing Stream: impact or end",
   "source": "cc0",
   "bus": "sfx",
   "files": [
    "/sfx/kenney/move-healing-stream-impact-k-1.ogg",
-   "/sfx/kenney/move-healing-stream-impact-k-2.ogg"
+   "/sfx/kenney/move-healing-stream-impact-k-2.ogg",
+   "/sfx/el/move-healing-stream-impact-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Impact Sounds)"
+  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)"
  },
  {
   "id": "move-vein-puppet-cast",
   "area": "moves-ultimate",
-  "status": "needed",
-  "note": "",
-  "desc": "Vein Puppet: cast"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1.5s)",
+  "desc": "Vein Puppet: cast",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-vein-puppet-cast-el-1.mp3"
+  ]
  },
  {
   "id": "move-vein-puppet-travel",
   "area": "moves-ultimate",
-  "status": "needed",
-  "note": "",
-  "desc": "Vein Puppet: travel or sustain (loop while it is out)"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "desc": "Vein Puppet: travel or sustain (loop while it is out)",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-vein-puppet-travel-el-1.mp3"
+  ]
  },
  {
   "id": "move-vein-puppet-impact",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit | M337: ElevenLabs take 1 (1.8s)",
   "desc": "Vein Puppet: impact or end",
   "source": "cc0",
   "bus": "sfx",
   "files": [
    "/sfx/kenney/move-vein-puppet-impact-k-1.ogg",
-   "/sfx/kenney/move-vein-puppet-impact-k-2.ogg"
+   "/sfx/kenney/move-vein-puppet-impact-k-2.ogg",
+   "/sfx/el/move-vein-puppet-impact-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Impact Sounds)"
+  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)"
  },
  {
   "id": "move-firestorm-cast",
   "area": "moves-ultimate",
-  "status": "needed",
-  "note": "",
-  "desc": "Firestorm: cast"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1.5s)",
+  "desc": "Firestorm: cast",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-firestorm-cast-el-1.mp3"
+  ]
  },
  {
   "id": "move-firestorm-travel",
   "area": "moves-ultimate",
-  "status": "needed",
-  "note": "",
-  "desc": "Firestorm: travel or sustain (loop while it is out)"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "desc": "Firestorm: travel or sustain (loop while it is out)",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-firestorm-travel-el-1.mp3"
+  ]
  },
  {
   "id": "move-firestorm-impact",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit",
+  "note": "M337: Kenney CC0 takes (Sci-fi Sounds), generic material fit | M337: ElevenLabs take 1 (1.8s)",
   "desc": "Firestorm: impact or end",
   "source": "cc0",
   "bus": "sfx",
   "files": [
    "/sfx/kenney/move-firestorm-impact-k-1.ogg",
-   "/sfx/kenney/move-firestorm-impact-k-2.ogg"
+   "/sfx/kenney/move-firestorm-impact-k-2.ogg",
+   "/sfx/el/move-firestorm-impact-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Sci-fi Sounds)"
+  "licence": "CC0 (Kenney: Sci-fi Sounds); ElevenLabs Creator plan (commercial)"
  },
  {
   "id": "move-cyclone-cage-cast",
   "area": "moves-ultimate",
-  "status": "needed",
-  "note": "",
-  "desc": "Cyclone Cage: cast"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1.5s)",
+  "desc": "Cyclone Cage: cast",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-cyclone-cage-cast-el-1.mp3"
+  ]
  },
  {
   "id": "move-cyclone-cage-travel",
   "area": "moves-ultimate",
-  "status": "needed",
-  "note": "",
-  "desc": "Cyclone Cage: travel or sustain (loop while it is out)"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "desc": "Cyclone Cage: travel or sustain (loop while it is out)",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-cyclone-cage-travel-el-1.mp3"
+  ]
  },
  {
   "id": "move-cyclone-cage-impact",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit | M337: ElevenLabs take 1 (1.8s)",
   "desc": "Cyclone Cage: impact or end",
   "source": "cc0",
   "bus": "sfx",
   "files": [
    "/sfx/kenney/move-cyclone-cage-impact-k-1.ogg",
-   "/sfx/kenney/move-cyclone-cage-impact-k-2.ogg"
+   "/sfx/kenney/move-cyclone-cage-impact-k-2.ogg",
+   "/sfx/el/move-cyclone-cage-impact-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Impact Sounds)"
+  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)"
  },
  {
   "id": "move-pillar-tomb-cast",
   "area": "moves-ultimate",
-  "status": "needed",
-  "note": "",
-  "desc": "Pillar Tomb: cast"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1.5s)",
+  "desc": "Pillar Tomb: cast",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-pillar-tomb-cast-el-1.mp3"
+  ]
  },
  {
   "id": "move-pillar-tomb-travel",
   "area": "moves-ultimate",
-  "status": "needed",
-  "note": "",
-  "desc": "Pillar Tomb: travel or sustain (loop while it is out)"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "desc": "Pillar Tomb: travel or sustain (loop while it is out)",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-pillar-tomb-travel-el-1.mp3"
+  ]
  },
  {
   "id": "move-pillar-tomb-impact",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit | M337: ElevenLabs take 1 (1.8s)",
   "desc": "Pillar Tomb: impact or end",
   "source": "cc0",
   "bus": "sfx",
   "files": [
    "/sfx/kenney/move-pillar-tomb-impact-k-1.ogg",
-   "/sfx/kenney/move-pillar-tomb-impact-k-2.ogg"
+   "/sfx/kenney/move-pillar-tomb-impact-k-2.ogg",
+   "/sfx/el/move-pillar-tomb-impact-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Impact Sounds)"
+  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)"
  },
  {
   "id": "move-living-fortress-cast",
   "area": "moves-ultimate",
-  "status": "needed",
-  "note": "",
-  "desc": "Living Fortress: cast"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1.5s)",
+  "desc": "Living Fortress: cast",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-living-fortress-cast-el-1.mp3"
+  ]
  },
  {
   "id": "move-living-fortress-travel",
   "area": "moves-ultimate",
-  "status": "needed",
-  "note": "",
-  "desc": "Living Fortress: travel or sustain (loop while it is out)"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "desc": "Living Fortress: travel or sustain (loop while it is out)",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-living-fortress-travel-el-1.mp3"
+  ]
  },
  {
   "id": "move-living-fortress-impact",
   "area": "moves-ultimate",
   "status": "proposed",
-  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit",
+  "note": "M337: Kenney CC0 takes (Impact Sounds), generic material fit | M337: ElevenLabs take 1 (1.8s)",
   "desc": "Living Fortress: impact or end",
   "source": "cc0",
   "bus": "sfx",
   "files": [
    "/sfx/kenney/move-living-fortress-impact-k-1.ogg",
-   "/sfx/kenney/move-living-fortress-impact-k-2.ogg"
+   "/sfx/kenney/move-living-fortress-impact-k-2.ogg",
+   "/sfx/el/move-living-fortress-impact-el-1.mp3"
   ],
-  "licence": "CC0 (Kenney: Impact Sounds)"
+  "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)"
  },
  {
   "id": "move-overpressure-cast",
   "area": "moves-ultimate",
-  "status": "needed",
-  "note": "",
-  "desc": "Overpressure: cast"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (1.5s)",
+  "desc": "Overpressure: cast",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-overpressure-cast-el-1.mp3"
+  ]
  },
  {
   "id": "move-overpressure-travel",
   "area": "moves-ultimate",
-  "status": "needed",
-  "note": "",
-  "desc": "Overpressure: travel or sustain (loop while it is out)"
+  "status": "proposed",
+  "note": "M337: ElevenLabs take 1 (2.5s, loop)",
+  "desc": "Overpressure: travel or sustain (loop while it is out)",
+  "source": "elevenlabs",
+  "bus": "sfx",
+  "licence": "ElevenLabs Creator plan (commercial)",
+  "files": [
+   "/sfx/el/move-overpressure-travel-el-1.mp3"
+  ]
  },
  {
   "id": "move-overpressure-impact",
