@@ -58,10 +58,12 @@ async function leg(phone: boolean) {
   const rows = await p.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-panel="gun-shop"] [data-gun]')].map(e => e.dataset.gun))
   ok(rows.includes('twins') && rows.at(-1) === 'twins', `${L}: the Twins on the rack, the dearest (${rows.join(',')})`)
   const row = await p.evaluate(() => document.querySelector('[data-panel="gun-shop"] [data-gun="twins"]')?.textContent ?? '')
-  ok(/DB2 Twins/.test(row) && /Sidearm/.test(row) && /5,500 Marks/.test(row), `${L}: the row reads "${row}"`)
+  ok(/DB2 Twins/.test(row) && /5,500 Marks/.test(row), `${L}: the tile reads "${row}"`)   // M316: the tile = name + price; Sidearm is read off the card below
   await p.evaluate(() => document.querySelector('[data-panel="gun-shop"] [data-gun="twins"]')?.scrollIntoView({ block: 'center' })); await sleep(300)
   await p.screenshot({ path: `${out}/${L}-1-shop.png` })
   await p.evaluate((s: string) => document.querySelector<HTMLElement>(`[data-shop-tile="${s}"]`)?.click(), 'twins'); await sleep(400)   // M316: a tile opens its card (the buy lives on the card)
+  const card = await p.evaluate(() => document.querySelector('[data-shop-card]')?.textContent ?? '')
+  ok(/Sidearm/.test(card), `${L}: the card says Sidearm ("${card.slice(0, 120)}")`)
   const bought = await p.evaluate(() => { const bt = document.querySelector<HTMLButtonElement>('[data-panel="gun-shop"] [data-buy="twins"] button'); if (!bt || bt.disabled) return false; bt.click(); return true })
   await sleep(1200)
   const led = await p.evaluate(() => JSON.parse(localStorage.getItem('ather:trade:trial-ledger') ?? '{}')), lo1 = await loadout(p)
