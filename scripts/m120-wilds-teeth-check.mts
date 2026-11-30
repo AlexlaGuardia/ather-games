@@ -61,7 +61,7 @@ try {
   // M120 s2: a crawler brood is loose strays by design (they pool instead): only shamblers/floaters must be in packs
   ok(hs.length >= 6 && hs.filter(h => h.kind !== 'crawler').every(h => !!h.pack), `1. ${hs.length} strays, shamblers/floaters all in packs (${hs.filter(h => h.kind !== 'crawler' && !h.pack).length} loose; ${hs.filter(h => h.kind === 'crawler').length} crawlers)`)
   ok([...packs.values()].some(ms => ms.length >= 3), `   ${packs.size} packs, sizes ${[...packs.values()].map(ms => ms.length).join(',')}`)
-  ok(hs.every(h => h.kind === 'crawler' ? h.maxHp % 35 === 0 : h.maxHp === (h.kind === 'floater' ? 30 : 45)), `   HP raised: ${[...new Set(hs.map(h => `${h.kind} ${h.maxHp}`))].join(', ')}`)
+  ok(hs.every(h => h.maxHp === ({ shambler: 150, crawler: 120, floater: 100 } as Record<string, number>)[h.kind]   /* M245 57ec84f5: Hollows 150 / 120 / 100 */), `   HP raised: ${[...new Set(hs.map(h => `${h.kind} ${h.maxHp}`))].join(', ')}`)
   // ── 2. a pack moves together (the biggest wandering pack, ~15 s of sim) ──
   {
     const [pid] = [...packs.entries()].sort((a, b) => b[1].length - a[1].length)[0]
