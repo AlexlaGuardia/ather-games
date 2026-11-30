@@ -17,7 +17,7 @@ import { benchOf, type Room } from '../src/app/shimmer/open/ather/rooms'
 import { makeRegion, type RegionMeta } from '../src/app/shimmer/open/region'
 import { doorsCached } from '../src/app/shimmer/open/business/doors'
 import { shopDoorPoint } from '../src/app/shimmer/open/towns/shop-door'
-import { SMOKEHOUSE_STOCK, healOf } from '../src/app/shimmer/open/ather/cooking'
+import { SMOKEHOUSE_STOCK } from '../src/app/shimmer/open/ather/cooking'
 import { aimAt } from './lib/aim.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/cooking')
@@ -64,14 +64,15 @@ await click('[data-qty="max"]'); await sleep(200)
 res.focusDrift = await click('[data-act="focus"] button')
 res.madeDrift = await poll(async () => ((await outOf()).roast_drifthorn ?? 0) === 1, 90000)
 await sleep(500); await click('[data-act="collect-all"] button'); await sleep(600)
-res.afterRoast = await bag(); res.store = ((await read('open.works.v1'))?.rooms?.[0]?.store ?? []).length; await shot('cc-1-roasted')
+res.afterRoast = await bag(); res.store = ((await read('open.works.v1'))?.rooms?.[0]?.store ?? []).filter((x: { id: string } | null) => x && x.id !== 'shard_salt').length   // M312: the salt left over stays; await shot('cc-1-roasted')
 await p.keyboard.press('Escape'); await sleep(500)
 // 2. hold the Roast Rinn: refused on the plot
 const slot = await slotOf('roast_rinn'); res.rinnSlot = slot
 await p.keyboard.press(String(slot + 1)); await sleep(500)
 await p.evaluate(() => (window as any).__ather.eat()); await sleep(400)
 res.plotEat = (await bag()).roast_rinn
-// 3. the Wilds: hurt to 30, eat (+40), then refused at full health
+// 3. the Wilds: hurt to 30, eat. ★ M234 s2 (meaning changed, 11-30 play-M112s4): FOOD FEEDS SPIRITS, a roast no longer heals the
+//    keeper (healOf is gone), so: NOT healed and the roast stays in the bag (m234-dishes-check A asserts the same), then at full health too
 await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
 await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'wilds' && !!(window as any).__ather?.combat, { timeout: 240000 }); await sleep(5000)
 await p.mouse.click(550, 380); await sleep(600)
@@ -81,7 +82,7 @@ await p.evaluate(() => { const a = (window as any).__ather, c = a.combat(); c.ho
 await poll(async () => await p.evaluate(() => (window as any).__ather.hp()) <= 31, 30000)
 res.hurt = await p.evaluate(() => (window as any).__ather.hp())
 await p.evaluate(() => { (window as any).__ather.combat().keeper.sinceHurt = 0; (window as any).__ather.eat() })
-await poll(async () => await p.evaluate(() => (window as any).__ather.combat().keeper.hp) > 31, 30000)
+await sleep(3000)   // M234 s2: nothing to wait for (no heal)
 res.healed = await p.evaluate(() => (window as any).__ather.combat().keeper.hp); res.afterEat = (await bag()).roast_rinn ?? 0
 await shot('cc-2-ate')
 await p.evaluate(() => { const k = (window as any).__ather.combat().keeper; k.hp = k.maxHp })
@@ -110,7 +111,7 @@ res.errs = errs
 console.log(JSON.stringify(res))
 const r = res.afterRoast as Record<string, number>, u = res.afterBuy as { marks: number; bag: Record<string, number> }, T = SMOKEHOUSE_STOCK.find(x => x.id === 'tuskroot_cut')!
 const pass = res.hearth === true && res.focusRinn === true && res.madeRinn === true && res.focusDrift === true && res.madeDrift === true && r.roast_rinn === 2 && !r.shimmerscale && r.roast_drifthorn === 1 && res.store === 0
-  && res.plotEat === 2 && (res.hurt as number) <= 31 && Math.abs((res.healed as number) - (30 + healOf('roast_rinn'))) <= 1 && res.afterEat === 1 && res.fullEat === 1
+  && res.plotEat === 2 && (res.hurt as number) <= 31 && (res.healed as number) <= 31 && res.afterEat === 2 && res.fullEat === 2
   && res.reach === true && res.shop === true && u.marks === 20_000 - T.price && u.bag.tuskroot_cut === T.n && errs.length === 0
-console.log(pass ? 'PASS: roasted 2 rinn + a Drifthorn Cut from the store → refused on the plot → ate mid-fight (+40) → refused when whole → a Tuskroot bundle at Rune Hold\'s Smokehouse' : 'FAIL')
+console.log(pass ? 'PASS: roasted 2 rinn + a Drifthorn Cut from the store → refused on the plot → not healed mid-fight (food is for spirits, the roast stays) → kept when whole → a Tuskroot bundle at Rune Hold\'s Smokehouse' : 'FAIL')
 await br.close(); process.exit(pass ? 0 : 1)
