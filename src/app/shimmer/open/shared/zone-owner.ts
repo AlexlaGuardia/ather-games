@@ -107,8 +107,14 @@ export const ZONE_KIND = 'zone.claim'
 export const CLAIM_EVERY_MS = 1000, CLAIM_STALE_MS = 3500, BOOK_LOG = 40
 /** the book starts once I have stood in the Wilds this long (wall clock) and this many frames: an arrival's first frames hold the last spot */
 export const BOOK_SETTLE_MS = 1500, BOOK_SETTLE_FRAMES = 5
-/** `?bubbles=1` turns the book on (s2: it only watches) */
-export const bubblesOn = (search: string): boolean => new URLSearchParams(search).get('bubbles') === '1'
+/** ★ M348 s5: THE ONE SWITCH. false = host bubbles only with `?bubbles=1` (the old one-host radius paths run); true = bubbles for every
+ *  party in the Wilds, `?bubbles=0` turns them off for one page. Flipping the default is this one line (hub, after Alex plays it). */
+export const BUBBLES_DEFAULT = false
+/** `?bubbles=1` / `?bubbles=0` force it either way; no param = BUBBLES_DEFAULT */
+export const bubblesOn = (search: string, def: boolean = BUBBLES_DEFAULT): boolean => {
+  const v = new URLSearchParams(search).get('bubbles')
+  return v === '1' ? true : v === '0' ? false : def
+}
 export interface Book {
   owners: Record<string, string>
   heard: Map<string, { zones: string[]; at: number }>

@@ -13,6 +13,7 @@ import type { Combat, CombatEvent, Terrain } from '../ather/combat'
 import type { Champion } from '../ather/champion'
 import { applyChamp, decodeChamp, encodeChamp, nodeToWake, CHAMP_SEEN_R, type ChampRow } from './fight-share'
 import { zoneAt, type Owners } from './zone-owner'
+import { infectedPlace } from '../ather/infect-id'
 
 export const ZOUT_KIND = 'zone.outcome'
 /** a runner's champion is drawn from its word this recent */
@@ -21,6 +22,14 @@ export const CHAMP_FRESH_MS = 1500
 export const CHAMP_TAKE_MS = 12_000
 /** the world host remembers a node it cleared on a mate's word this long (the word's repeats come within 2.5 s) */
 export const OUT_MEMO_MS = 60_000
+
+/** M348 s5: the champions this page took over or ran that are DONE here (went home, fell, or taken already): node -> when. A word for
+ *  one of them (the runner's repeated 'zone.hand', a gone runner's last snap) is not taken over again for CHAMP_TAKE_MS, so a champion
+ *  that walked home is never raised a second time by its own echo. `ran` = the node of the champion I ran last frame. */
+export interface Tomb { gone: Map<string, number>; ran?: string }
+export const newTomb = (): Tomb => ({ gone: new Map() })
+/** what the world host writes for a mate's outcome: a settlement's infection (use-infection `down`) or the spread's ledger */
+export const outcomeOf = (node: string): 'infection' | 'spread' => (infectedPlace(node) ? 'infection' : 'spread')
 
 /** what each runner last said of its champion */
 export interface HeardChamp { row: ChampRow; at: number; hand: boolean }
@@ -45,23 +54,35 @@ export function wakeInMyZones<N extends { x: number; z: number }>(nodes: readonl
  *  to another, I hand it (send `hand`) and draw it from then on. With none of my own: a word whose node's zone is now MINE (handed to me,
  *  or its runner gone) I take over, as it stood (`took`); else I draw the champion of the zone I stand in, else the nearest in sight. */
 export function stepChamps(c: Combat, T: Terrain, champs: Champs, owners: Owners, me: string, live: ReadonlySet<string>, feet: { x: number; z: number },
-  now: number, skip: (node: string) => boolean): { hand?: { to: string; row: ChampRow }; took?: string; events: CombatEvent[] } {
+  now: number, skip: (node: string) => boolean, tomb?: Tomb): { hand?: { to: string; row: ChampRow }; took?: string; events: CombatEvent[] } {
   const ch = c.champ
+  if (tomb) {   // s5: the champion I ran last frame and run no more (home, fallen) is done here
+    for (const [k, t] of tomb.gone) if (now - t > CHAMP_TAKE_MS) tomb.gone.delete(k)
+    const runs = ch && ch.by === undefined ? ch.nodeId : undefined
+    if (tomb.ran && tomb.ran !== runs) tomb.gone.set(tomb.ran, now)
+    tomb.ran = runs
+  }
   if (ch && ch.by === undefined) {
     const want = owners[champZone(ch)]
-    if (want && want !== me) { ch.by = want; ch.nX = ch.x; ch.nZ = ch.z; return { hand: { to: want, row: encodeChamp(ch) }, events: [] } }
+    if (want && want !== me) {
+      ch.by = want; ch.nX = ch.x; ch.nZ = ch.z
+      if (tomb) { tomb.ran = undefined; tomb.gone.delete(ch.nodeId) }   // handed on, not done: a hand back is a new word
+      return { hand: { to: want, row: encodeChamp(ch) }, events: [] }
+    }
     return { events: [] }
   }
   for (const [from, h] of champs) {
     if (from === me) continue
     if (now - h.at > CHAMP_TAKE_MS || skip(h.row[0])) { champs.delete(from); continue }
     if (owners[zoneOfRow(h.row)] !== me || (live.has(from) && !h.hand)) continue   // its runner is here and runs it still: wait for its hand
+    if (tomb?.gone.has(h.row[0])) { champs.delete(from); continue }   // s5: an echo of a champion done here (home / taken): never re-raised
     const [node, nx, nz, x, z] = h.row
     c.champ = undefined; applyChamp(c, T, h.row, { x: nx, z: nz })
     const t = c.champ as Champion | undefined
     champs.delete(from)
     if (!t) continue
     t.by = undefined; t.x = x; t.z = z; t.y = T.heightAt(x, z); t.nX = t.nZ = undefined
+    if (tomb) tomb.ran = node
     return { took: node, events: [] }
   }
   const here = zoneAt(feet.x, feet.z).id

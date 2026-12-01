@@ -107,6 +107,22 @@ player (burst 30). One snap per owner at 10 Hz + hits at 10 Hz fits; NO server c
 - **s5: retire the old paths, flag default on.** Drop `SNAP_R`, `offFight`, `CHAMP_SEEN_R` as a fight gate, `populate mates`,
   `nodeToWake mates`, the 450 m fight-node dependency on the host; `wilds-merge.test` + `party-spawn.test` + `champ-share.test`
   asserts move to per-zone meanings (named in that slice's report). Prod: m156 + new m348 check on the EliteDesk.
+  **s5 PREP shipped (world-M348s5), default still OFF (hub: the flip waits for Alex to play `?bubbles=1` with a friend):**
+  - The switch: `shared/zone-owner.ts` `export const BUBBLES_DEFAULT = false`. **The flip is that one line -> `true`.** `?bubbles=1` /
+    `?bubbles=0` force it either way per page (so after the flip `?bubbles=0` is the escape hatch, and m156-champ-check's flag-off legs
+    must load with `?bubbles=0`).
+  - Retired under bubbles (GUARDED, not deleted; flag off they run exactly as before): `encodeSnap` (SNAP_R round the host + mates)
+    returns nothing under `c.bubbles`; `offFight` is always false under bubbles; `populate`'s `mates` (strays round each mate) are
+    ignored under bubbles (the layer passes none either); the 130 m CHAMP_SEEN_R is only a DRAW distance under bubbles (stepChamps);
+    `nodeToWake`'s mates are only mates in MY zones (wakeInMyZones). The 450 m node box (page.tsx nearNodes/fightNodes) needs no guard:
+    under bubbles nothing reads a mate's nodes from my box (each member wakes only the nodes of zones it owns, which are round itself).
+  - s4 gaps closed: a mate's kill of a SETTLEMENT'S infection (`infect:*`) told the world host lands in its infection (`outcomeOf` ->
+    use-infection `down`), not the spread's ledger. The repeated `zone.hand` / a gone runner's last word never re-raises a champion
+    that went home or that I took already: `Tomb` (node -> when, CHAMP_TAKE_MS) in stepChamps; a hand BACK to me is a new word
+    (handing clears it). zone-champ.test 43/0, 10 mutations red (applied). Check leg 5 in m348-champs-check.
+  - NOT closed: a member owning two zones runs ONE champion at a time (the other's waits until it ends). Two at once needs combat.ts to
+    sim several champions (`c.champ` is single in champion.ts / the rounds loop / ChampionBody / the HUD bar), CHAMP_ID hits carrying
+    the node, and `zone.snap` carrying a list: its own slice (s6).
 
 ## Open questions (default picked, building on it)
 

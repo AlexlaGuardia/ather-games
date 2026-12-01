@@ -34,6 +34,7 @@ export interface Snap { h: SnapRow[]; c?: ChampRow }
 
 /** The host's view, nearest first, capped. M156 s5: `mates` = the party's spots: what is near ANY of us travels (nearest to one of us first). */
 export function encodeSnap(c: Combat, at: { x: number; z: number }, mates?: readonly { x: number; z: number }[]): Snap {
+  if (c.bubbles) return { h: [] }   // ★ M348 s5 RETIRED under host bubbles: SNAP_R + the mates' spots are the one-host radius; 'zone.snap' carries each owner's zones
   const spots = [at, ...(mates ?? [])], dist = (h: { x: number; z: number }) => Math.min(...spots.map(s => Math.hypot(h.x - s.x, h.z - s.z)))
   const near = c.hollows.filter(h => h.hp > 0 && (dist(h) < SNAP_R || (c.champ && Math.hypot(h.x - c.champ.nx, h.z - c.champ.nz) < CHAMP.leash)))
     .sort((a, b) => dist(a) - dist(b)).slice(0, SNAP_MAX)
@@ -206,9 +207,10 @@ export function nodeToWake<N extends { x: number; z: number }>(nodes: readonly N
   }
   return undefined
 }
-/** the host is off a fight a mate raised: in a party, hosting, and further than a guest is ever shown it (CHAMP_SEEN_R) */
+/** the host is off a fight a mate raised: in a party, hosting, and further than a guest is ever shown it (CHAMP_SEEN_R).
+ *  ★ M348 s5 RETIRED under host bubbles (always false): a member only runs the fights of its own zones, so it is never "off" one. */
 export const offFight = (c: Combat, me: { x: number; z: number }) =>
-  !c.remote && !!c.others && !!c.champ && Math.min(Math.hypot(me.x - c.champ.x, me.z - c.champ.z), Math.hypot(me.x - c.champ.nx, me.z - c.champ.nz)) > CHAMP_SEEN_R
+  !c.bubbles && !c.remote && !!c.others && !!c.champ && Math.min(Math.hypot(me.x - c.champ.x, me.z - c.champ.z), Math.hypot(me.x - c.champ.nx, me.z - c.champ.nz)) > CHAMP_SEEN_R
 /** M156 s5: a mate's spot counts (to raise a champion, to people the ground round) only once they have been in the Wilds this long:
  *  the first spot the server gives an arrival can be where they came from (prod 12-01: a mate synced at (0,0) woke the centre node). */
 export const MATE_SETTLE_MS = 3000

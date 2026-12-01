@@ -1,8 +1,8 @@
 // node test: npx tsx src/app/shimmer/open/shared/zone-champ.test.ts (BETA M348 s4: one champion per zone, outcomes to the world host, casts routed)
-import { hearChamp, stepChamps, wakeInMyZones, takeOutcome, champZone, CHAMP_TAKE_MS, OUT_MEMO_MS, type Champs } from './zone-champ'
-import { encodeChamp, CHAMP_ID } from './fight-share'
+import { hearChamp, stepChamps, wakeInMyZones, takeOutcome, champZone, newTomb, outcomeOf, CHAMP_TAKE_MS, OUT_MEMO_MS, type Champs } from './zone-champ'
+import { encodeChamp, encodeSnap, offFight, CHAMP_ID } from './fight-share'
 import { zoneAt, type Owners } from './zone-owner'
-import { newCombat, type Combat, type Terrain } from '../ather/combat'
+import { newCombat, populate, type Combat, type Terrain } from '../ather/combat'
 import { CHAMP, wakeChampion, hitChampion, hurtChampion, stepChampion } from '../ather/champion'
 import { stepFields } from '../ather/combat-casts'
 import type { WildsNode } from '../ather/nodes'
@@ -110,6 +110,66 @@ const no = () => false, ALL = new Set(['A', 'B', 'C'])
   hitChampion(h, T, h.champ!, false, 40, 60)
   ok(h.champ!.hp === CHAMP.barHp - 40, 'flag off: a stray `by` changes nothing (the host hurts it)')
   ok(champZone({ nx: K2.x, nz: K2.z }) === '5,2', 'champZone = its node\'s zone')
+}
+
+{ // s5 THE ECHO NEVER RE-RAISES: A hands K1 to C and repeats the hand; C takes it; it walks home on C; the repeat lands inside 12 s: nothing rises
+  const A = bub(20), C = bub(21), tC = newTomb(), moved: Owners = { '2,2': 'C' }
+  wakeChampion(A, T, K1); A.champ!.hp = 250
+  const r = stepChamps(A, T, new Map(), moved, 'A', ALL, { x: 300, z: 0 }, 0, no, newTomb())
+  const cC: Champs = new Map(); hearChamp(cC, 'A', r.hand!.row, 10, true)
+  const t = stepChamps(C, T, cC, moved, 'C', ALL, { x: 40, z: 0 }, 20, no, tC)
+  ok(t.took === 'k1' && C.champ?.by === undefined && tC.ran === 'k1', `C took the hand (${t.took}, ran ${tC.ran})`)
+  // the repeated hand arrives while C runs it: nothing changes
+  hearChamp(cC, 'A', r.hand!.row, 400, true)
+  const t2 = stepChamps(C, T, cC, moved, 'C', ALL, { x: 40, z: 0 }, 420, no, tC)
+  ok(!t2.took && C.champ?.hp === 250, 'the repeat while C runs it: no second take')
+  // it walks home on C (stepChampion's sink clears c.champ)
+  C.champ = undefined
+  stepChamps(C, T, cC, moved, 'C', ALL, { x: 40, z: 0 }, 3000, no, tC)
+  hearChamp(cC, 'A', r.hand!.row, 3100, true)   // a late repeat (dropped-relay resend), well inside CHAMP_TAKE_MS
+  const t3 = stepChamps(C, T, cC, moved, 'C', ALL, { x: 40, z: 0 }, 3200, no, tC)
+  ok(!t3.took && C.champ === undefined && !cC.has('A'), `gone home: the echo is not taken over nor drawn (took ${t3.took}, champ ${(C.champ as { nodeId?: string } | undefined)?.nodeId})`)
+  // past CHAMP_TAKE_MS the tombstone lapses: a fresh word for k1 may be taken again
+  hearChamp(cC, 'A', r.hand!.row, 3000 + CHAMP_TAKE_MS + 5, true)
+  const t4 = stepChamps(C, T, cC, moved, 'C', ALL, { x: 40, z: 0 }, 3000 + CHAMP_TAKE_MS + 10, no, tC)
+  ok(t4.took === 'k1', 'the tombstone lapses after CHAMP_TAKE_MS')
+}
+
+{ // s5 A HAND BACK IS A NEW WORD: C took K1 from A, C walks out (book gives it back to A), A hands it back to C again within 12 s: C takes it
+  const A = bub(22), C = bub(23), tA = newTomb(), tC = newTomb()
+  wakeChampion(A, T, K1); A.champ!.hp = 222
+  const toC: Owners = { '2,2': 'C' }, toA: Owners = { '2,2': 'A' }
+  const r1 = stepChamps(A, T, new Map(), toC, 'A', ALL, { x: 300, z: 0 }, 0, no, tA)
+  const cC: Champs = new Map(); hearChamp(cC, 'C', undefined, 0, false); hearChamp(cC, 'A', r1.hand!.row, 10, true)
+  ok(stepChamps(C, T, cC, toC, 'C', ALL, { x: 40, z: 0 }, 20, no, tC).took === 'k1', 'C took it')
+  const r2 = stepChamps(C, T, cC, toA, 'C', ALL, { x: 300, z: 0 }, 1000, no, tC)
+  ok(r2.hand?.to === 'A' && tC.ran === undefined && !tC.gone.has('k1'), `C hands it back to A: handed, not done (gone ${[...tC.gone.keys()]})`)
+  const cA: Champs = new Map(); hearChamp(cA, 'C', r2.hand!.row, 1010, true)
+  ok(stepChamps(A, T, cA, toA, 'A', ALL, { x: 40, z: 0 }, 1020, no, tA).took === 'k1', 'A takes it back (its own earlier hand is no tomb)')
+  const r3 = stepChamps(A, T, cA, toC, 'A', ALL, { x: 300, z: 0 }, 2000, no, tA)
+  hearChamp(cC, 'A', r3.hand!.row, 2010, true)
+  const t = stepChamps(C, T, cC, toC, 'C', ALL, { x: 40, z: 0 }, 2020, no, tC)
+  ok(t.took === 'k1' && !!C.champ && C.champ.by === undefined && C.champ.hp === 222, `the second hand to C inside 12 s is taken (${t.took}, hp ${C.champ?.hp})`)
+}
+
+{ // s5 THE OUTCOME OF A SETTLEMENT'S INFECTION: the world host writes it into its infection, not the spread's ledger
+  ok(outcomeOf('infect:moonwell') === 'infection' && outcomeOf('k1') === 'spread', `outcomeOf: infect:* -> infection, a node -> spread`)
+  const done = new Map<string, number>()
+  ok(takeOutcome(done, 'B', { n: 'infect:moonwell', k: 3 }, ALL, id => id.startsWith('infect:') || id === 'k1', 100) === 'infect:moonwell', 'the world host takes a mate\'s infection outcome (once)')
+}
+
+{ // s5 THE OLD ONE-HOST RADIUS PATHS ARE DEAD UNDER BUBBLES (guarded, not deleted): flag off they run exactly as before
+  const mk = (bubbles: boolean) => { const c = newCombat(30); c.bubbles = bubbles; c.others = [{ id: 'B', x: 600, y: 0, z: 0 }]; wakeChampion(c, T, K2); return c }
+  const off = mk(false), on = mk(true)
+  ok(offFight(off, { x: 0, z: 0 }) && !offFight(on, { x: 0, z: 0 }), 'offFight: a host 600 m from a mate\'s champion is off it (flag off); never under bubbles')
+  const h = { id: 1, kind: 'shambler', x: 590, y: 0, z: 0, yaw: 0, hp: 100, maxHp: 100, state: 'wander', t: 0, wx: 0, wz: 0, lx: 0, lz: 0, hitFlash: 0, hitThisLunge: false }
+  off.hollows = [{ ...h }] as unknown as Combat['hollows']; on.hollows = [{ ...h }] as unknown as Combat['hollows']
+  const so = encodeSnap(off, { x: 0, z: 0 }, [{ x: 600, z: 0 }]), sn = encodeSnap(on, { x: 0, z: 0 }, [{ x: 600, z: 0 }])
+  ok(so.h.length === 1 && !!so.c && sn.h.length === 0 && !sn.c, `encodeSnap (SNAP_R round host + mates): carries the mate's Hollow flag off (${so.h.length}), nothing under bubbles (${sn.h.length})`)
+  const near = (c: Combat) => c.hollows.filter(x => x.x > 300).length   // round the mate (600 m off me), not round me
+  const po = newCombat(31), pn = newCombat(31); pn.bubbles = true
+  populate(po, T, 0, 0, 7, undefined, undefined, [{ x: 600, z: 0, target: 7 }]); populate(pn, T, 0, 0, 7, undefined, undefined, [{ x: 600, z: 0, target: 7 }])
+  ok(near(po) > 0 && near(pn) === 0, `populate's mates (strays round each mate): flag off ${near(po)} round the mate, under bubbles ${near(pn)}`)
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nALL PASS')

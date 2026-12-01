@@ -1,6 +1,6 @@
 // node test: npx tsx src/app/shimmer/open/shared/zone-owner.test.ts (BETA M348 s1: host bubbles, who runs each Wilds zone)
 import { ZONE_M, ZONE_MARGIN, ZONE_TILE_M, ZONE_SUB, zoneAt, zoneOfNode, outside, stepOwners, settleClaims, zonesOf, ownerAt, rankOf, type Owners, type Member,
-  newBook, tickBook, hearClaim, bubblesOn, CLAIM_STALE_MS, ZONE_KIND } from './zone-owner'
+  newBook, tickBook, hearClaim, bubblesOn, BUBBLES_DEFAULT, CLAIM_STALE_MS, ZONE_KIND } from './zone-owner'
 import { TILE_M, tileOf } from '../ather/wilds-world'
 import { SUB } from '../ather/nodes'
 let fails = 0
@@ -83,7 +83,9 @@ ok(ZONE_MARGIN > 25 && ZONE_MARGIN < 40, `margin ${ZONE_MARGIN} m: past a stride
 }
 
 // ── s2: the live book (two clients, one relay) ──
-ok(bubblesOn('?bubbles=1') && !bubblesOn('') && !bubblesOn('?bubbles=0') && !bubblesOn('?x=1'), 'bubbles: on only with ?bubbles=1')
+ok(bubblesOn('?bubbles=1', false) && !bubblesOn('', false) && !bubblesOn('?bubbles=0', false) && !bubblesOn('?x=1', false), 'bubbles, default off: on only with ?bubbles=1')
+ok(bubblesOn('', true) && bubblesOn('?x=1', true) && bubblesOn('?bubbles=1', true) && !bubblesOn('?bubbles=0', true), 'bubbles, default on (the staged flip): on unless ?bubbles=0')
+ok(BUBBLES_DEFAULT === false && bubblesOn('') === BUBBLES_DEFAULT, 'M348 s5: the shipped default is OFF until Alex plays ?bubbles=1 with a friend (flip = BUBBLES_DEFAULT in zone-owner.ts)')
 ok(ZONE_KIND === 'zone.claim', 'claim kind')
 {
   const ord = ['A', 'B'], a = newBook(), b = newBook()

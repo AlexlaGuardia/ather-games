@@ -7,6 +7,7 @@
 //   cleared on BOTH pages via the world host. 3 A's champion hurt (bar 1, hp 300) and C shown it at that; A's tab closes: C (3 members
 //   left 2, so the party still shares and the BOOK takes over, not the solo path) runs it, logged as a take-over (ctook), hp + bar unchanged.
 //   4 no page errors.
+// 5 (s5) C's champion sinks home; A's hand word heard late (inside 12 s): C does not take it over again (the 'gone home' tombstone).
 // SETUP (stated): positions by wmGoto + tp, keepers' health set high; leg 2's last blow is a round put in B's sim (bar 2, hp 1, as
 //   m156's blow); leg 3's hurt is set on A's sim. Flag-off control: m156-champ-check --alone.
 //   npx tsx scripts/m348-champs-check.mts [--url https://ather.games]
@@ -114,6 +115,17 @@ try {
   ok(took > 0, `3. A gone: C runs ${K1.id}'s champion in ${took.toFixed(1)} s, a book take-over (ctook ${fc3?.ctook}, bubbles still on: ${fc3?.on}) (C ${await cs(c)})`)
   ok(fc3?.champ?.hp === 300 && fc3.champ.bar === 1, `3. its hp and bar unchanged: hp ${fc3?.champ?.hp} bar ${fc3?.champ?.bar} (was 300, 1)`)
   ok(((await ev(c, '__zones', 'log')) as any[]).some(h => h.zone === Z1 && h.from === IDA && h.to === IDC), `3. C's book logs ${Z1} handed A -> C`)
+
+  // 5 (M348 s5): the echo never re-raises: C's champion (taken from A) sinks home on C; then A's hand word (as relayed late, inside 12 s)
+  // reaches C: C must NOT take it over again (ctook stays, no bar-1/hp-300 champion comes back). A fresh rise of K1 by C standing at it is
+  // the game's own (bar 0, full health) and is allowed.
+  const row = await c.evaluate(() => (window as any).__zones.sink())
+  ok(Array.isArray(row) && row[0] === K1.id, `5. C's champion of ${K1.id} sinks home on C (row ${JSON.stringify(row)?.slice(0, 60)})`)
+  ok(await poll(async () => ((await fz(c)) as any)?.tomb?.includes(K1.id), 5000) > 0, `5. C marks ${K1.id} done here (tomb ${JSON.stringify(((await fz(c)) as any)?.tomb)})`)
+  await c.evaluate((from: string, r: unknown) => (window as any).__zones.hear(from, r), IDA, row)
+  await sleep(4000)
+  { const f5 = await fz(c)
+    ok(f5?.ctook === fc3?.ctook && !(f5?.champ?.bar === 1 && f5?.champ?.hp === 300), `5. A's late hand is not taken over: ctook ${f5?.ctook} (was ${fc3?.ctook}), champ ${JSON.stringify(f5?.champ)}`) }
 } catch (e) { ok(false, `threw: ${String(e).slice(0, 300)}`) }
 ok(errs.length === 0, `4. no page errors (${errs.slice(0, 3).join(' | ')})`)
 await br.close()

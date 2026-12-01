@@ -428,7 +428,7 @@ export const topUpDue = (popT: number, settled: number) => popT <= 0 && settled 
 export interface MateSpot { x: number; z: number; target: number }
 export const POP_KEEP_R = 130
 export function populate(c: Combat, T: Terrain, kx: number, kz: number, target: number, safe?: { x: number; z: number; r: number }, infested?: (x: number, z: number) => boolean, mates?: readonly MateSpot[]) {
-  const spots: MateSpot[] = [{ x: kx, z: kz, target }, ...(mates ?? [])]
+  const spots: MateSpot[] = [{ x: kx, z: kz, target }, ...(c.bubbles ? [] : mates ?? [])]   // ★ M348 s5: strays round the mates = the one-host path, RETIRED under bubbles (each owner peoples its own zones)
   c.hollows = c.hollows.filter(h => spots.some(s => Math.hypot(h.x - s.x, h.z - s.z) < POP_KEEP_R))
   for (const s of spots) topUp(c, T, s.x, s.z, s.target, spots.length > 1 ? c.hollows.filter(h => Math.hypot(h.x - s.x, h.z - s.z) < POP_KEEP_R) : c.hollows, safe, infested)
 }

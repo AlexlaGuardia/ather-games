@@ -35,7 +35,7 @@ import { setAmmoFeed } from '../shared/morel'
 import { openNet, openPeers } from '../shared/open-mp'
 import { partyHost, partyOrder } from '../shared/party-host'
 import { ZSNAP_KIND, ZHAND_KIND, ZSNAP_MAX, decodeRows, encodeRows, encodeZoneSnap, applyRows, settleRunners, inMyZones, withMine, hitsByRunner, enterBubbles, leaveBubbles, type ZRow, type ZHollow } from '../shared/zone-fight'   // BETA M348 s3: each zone owner runs its zones' Hollows (?bubbles=1)
-import { ZOUT_KIND, hearChamp, stepChamps, wakeInMyZones, takeOutcome, type Champs } from '../shared/zone-champ'   // BETA M348 s4: one champion per zone, outcomes to the world host
+import { ZOUT_KIND, hearChamp, stepChamps, wakeInMyZones, takeOutcome, newTomb, type Champs } from '../shared/zone-champ'   // BETA M348 s4: one champion per zone, outcomes to the world host
 import { ZONE_KIND, BOOK_SETTLE_MS, BOOK_SETTLE_FRAMES, bubblesOn, newBook, hearClaim, tickBook, zonesOf, zoneAt } from '../shared/zone-owner'   // BETA M348 s2: the zone book, ?bubbles=1, watch only
 import { CHAMP_ID, encodeChamp, DOWN_AGAIN, DOWN_KIND, HAND_KIND, HAND_MS, applyChamp, nodeToWake, offFight, settledMates, believeDown, champNetHit, encodeHand, shownOf, takeHand, type HitBudget, type Shown } from '../shared/fight-share'   // BETA M156 s3
 import { sharing, encodeSnap, applySnap, SNAP_KIND, SNAP_HZ, HIT_KIND, KILL_KIND, encodeHits, decodeHits, newDrops, decodeKills, layDrop, HURT_KIND, encodeHurt, decodeHurt, type Snap, type HitRow, type KillRow } from '../shared/fight-share'   // BETA M28 shared fights   // M33: Morel's bubble reads the gun straight from here
@@ -603,7 +603,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
     // M348 s3: the book is ticking (bubbles fight on); rows heard from other owners; counts for checks
     live: false, inZ: [] as { from: string; rows: ZRow[]; hand: boolean }[], handed: 0, took: 0, zsent: 0, zheard: 0,
     // M348 s4: each runner's champion as last heard; champions handed / taken over; the world host's outcomes taken (once each), heard, sent
-    champs: new Map() as Champs, chanded: 0, ctook: 0, outs: new Map<string, number>(), inOut: [] as { from: string; data: unknown }[], outTaken: [] as string[], outSent: 0 })
+    champs: new Map() as Champs, tomb: newTomb(), chanded: 0, ctook: 0, outs: new Map<string, number>(), inOut: [] as { from: string; data: unknown }[], outTaken: [] as string[], outSent: 0 })
   useEffect(() => {
     let off: (() => void) | null = null
     const hook = () => { const n = openNet(); if (!n || off) return; off = n.onRelay(m => {
@@ -633,11 +633,15 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
     if (Z.on) gz.__zones = { on: () => true, self: () => openNet()?.self ?? null, owners: () => ({ ...Z.book.owners }), mine: () => { const me = openNet()?.self; return me ? zonesOf(Z.book.owners, me) : [] },
       log: () => Z.book.log.slice(), heard: () => Object.fromEntries([...Z.book.heard].map(([k, v]) => [k, v.zones])), sent: () => Z.sent, heardFrom: () => Object.fromEntries(Z.heardN),
       at: (x: number, z: number) => zoneAt(x, z).id, why: () => ({ ticks: Z.ticks, why: Z.why, err: Z.err }),
+      // M348 s5 checks: the champion I run sinks home now (as stepChampion's sink: gone, no event); a runner's hand word heard as if relayed
+      sink: () => { const h = c.current.champ; if (!h || h.by !== undefined) return null; const row = encodeChamp(h); c.current.champ = undefined; return row },
+      hear: (from: string, row: unknown) => { hearChamp(Z.champs, from, row, performance.now(), true); return true },
       // M348 s3: the fight under the book: is it on, and every Hollow here with who runs it (null = me)
       fight: () => ({ on: !!c.current.bubbles, handed: Z.handed, took: Z.took, sent: Z.zsent, heard: Z.zheard, nextId: c.current.nextId,
         // M348 s4: the champion here (by = its runner, null = me), what each runner says of theirs, hand-overs, take-overs, outcomes
         champ: (() => { const h = c.current.champ; return h ? { node: h.nodeId, by: h.by ?? null, bar: h.bar, hp: Math.ceil(h.hp), state: h.state } : null })(),
         champs: Object.fromEntries([...Z.champs].map(([k, v]) => [k, { node: v.row[0], bar: v.row[6], hp: v.row[7], hand: v.hand }])), chanded: Z.chanded, ctook: Z.ctook, outTaken: Z.outTaken.slice(), outSent: Z.outSent,
+        tomb: [...Z.tomb.gone.keys()], ran: Z.tomb.ran ?? null,   // M348 s5: champions done here (an echo of these is never taken over)
         hollows: (c.current.hollows as ZHollow[]).map(h => ({ id: h.id, by: h.by ?? null, home: h.home ?? null, hp: Math.ceil(h.hp), x: Math.round(h.x), z: Math.round(h.z) })) }) }
     return () => { clearInterval(t); off?.(); delete g.__fight; delete gz.__zones }
   }, [])   // M33: leaving the Wilds, Morel's bubble has no gun to read   // the keeper's walker reads c.pieces as solids (dynamic-solids.ts)
@@ -767,11 +771,11 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
       if (wasRemote && N.host && !n?.party) C.champ = undefined             // I left the party: its champion is not mine
       if (N.hand && C.remote && n) { for (const d of [0, ...DOWN_AGAIN]) N.again.push({ at: at + d, to: N.hostId, data: { hand: N.hand } }); N.hand = null }
       const Zb = zb.current, bb = Zb.on && Zb.live && N.share && !!n?.party && n.zone === 'open:wilds'   // M348 s3: the zone owners run the Hollows
-      if (bb !== !!C.bubbles) { if (bb) { enterBubbles(C, n!.self, C.remote ? N.hostId : null); if (C.champ && C.remote) C.champ.by = N.hostId } else { leaveBubbles(C); Zb.inZ = []; Zb.champs.clear(); if (C.champ) C.champ.by = undefined } C.bubbles = bb }
+      if (bb !== !!C.bubbles) { if (bb) { enterBubbles(C, n!.self, C.remote ? N.hostId : null); if (C.champ && C.remote) C.champ.by = N.hostId } else { leaveBubbles(C); Zb.inZ = []; Zb.champs.clear(); Zb.tomb = newTomb(); if (C.champ) C.champ.by = undefined } C.bubbles = bb }
       if (C.bubbles && n) {
         N.fresh = false
         { // M348 s4: the champion of each zone is its owner's: mine stays mine while its zone is, handed on when not; else take over / draw
-          const sc = stepChamps(C, T, Zb.champs, Zb.book.owners, n.self, new Set(live), feet, at, id => spent.current.has(id) || probeSpent.current.has(id))
+          const sc = stepChamps(C, T, Zb.champs, Zb.book.owners, n.self, new Set(live), feet, at, id => spent.current.has(id) || probeSpent.current.has(id), Zb.tomb)   // s5: Zb.tomb = no echo re-raises a champion done here
           heard.push(...sc.events)
           if (sc.hand) { const d = { h: [], c: sc.hand.row }; n.relay(ZHAND_KIND, d, sc.hand.to); N.again.push({ at: at + DOWN_AGAIN[0], to: sc.hand.to, data: { kind: ZHAND_KIND, d } }); Zb.chanded++ }
           if (sc.took) Zb.ctook++
@@ -870,7 +874,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
       const infested = own ? (x: number, z: number) => { const id = own(x, z); return !id || (!spent.current.has(id) && !probeSpent.current.has(id) && nodesRef.current.some(n => n.id === id)) } : undefined
       C.drained = infested ?? (() => true)   // M120 s2: crawlers pool only on drained ground (cleared country stays apart)
       // M156 s5: in a party the strays well up round each mate too (the host's sim, the host's ground; a mate at the champion's fight gets none)
-      const ch = C.champ, mates = net.current.mates?.map(o => ({ x: o.x, z: o.z, target: ch && thereAt(C, ch, o) ? 0 : nodesRef.current.some(n => !spent.current.has(n.id) && Math.hypot(n.x - o.x, n.z - o.z) < STRAY_R) ? 11 : 7 }))
+      const ch = C.champ, mates = C.bubbles ? undefined : net.current.mates?.map(o => ({ x: o.x, z: o.z, target: ch && thereAt(C, ch, o) ? 0 : nodesRef.current.some(n => !spent.current.has(n.id) && Math.hypot(n.x - o.x, n.z - o.z) < STRAY_R) ? 11 : 7 }))
       const me = openNet()?.self
       if (topUpDue(popT.current, settled.current)) { popT.current = 1.5
         if (C.bubbles && me) withMine(C, () => populate(C, T, feet.x, feet.z, C.champ ? 0 : near ? 11 : 7, safe, inMyZones(zb.current.book.owners, me, infested)))   // M348 s3: strays only in my zones, no mates
