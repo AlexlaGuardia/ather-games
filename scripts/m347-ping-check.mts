@@ -68,8 +68,9 @@ try {
   type S = { n: number; age: number; shown: number; plate: boolean }
   let log: S[] = []
   await poll(async () => { log = await b.evaluate(() => (window as any).__pingLog) as S[]; const k = log.findIndex(x => x.n > 0); return k >= 0 && log.slice(k).some(x => x.n === 0) }, 30000, 500)
+  await sleep(1500); log = await b.evaluate(() => (window as any).__pingLog) as S[]   // the scene drops a gone ping on its next 0.5 s tick
   const k0 = log.findIndex(x => x.n > 0), k1 = k0 < 0 ? -1 : log.findIndex((x, k) => k > k0 && x.n === 0), held = k1 > 0 ? log[k1 - 1] : null
-  ok(!!held && held.age > 7.4 && held.age <= 8 && log[k1].shown === 0 && !log[k1].plate, `5. faded: B held it to age ${held?.age.toFixed(2)} s, then no ping, no beam, no plate`)
+  ok(!!held && held.age > 7.4 && held.age <= 8 && !!log[k1 + 4] && log[k1 + 4].shown === 0 && !log[k1 + 4].plate, `5. faded: B held it to age ${held?.age.toFixed(2)} s, then no ping (and 0.8 s on: no beam, no plate)`)
   // 3 · B's fold map, open first (its picture is slow to compose on swiftshader), then A pings again
   await key(b, 'KeyM')
   ok(await poll(async () => !!(await b.$('[data-ping-map]')), 20000), "3. B's fold map is open")
