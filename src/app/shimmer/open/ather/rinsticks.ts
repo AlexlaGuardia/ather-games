@@ -14,7 +14,7 @@ import { TOOL_DEFS, currentToolId, ensureBasicTools, type EquippedTool, type Equ
 import { keeperKey } from '@/lib/keeper-local'
 import { countOf, take, type Inv } from '../shared/inventory'
 import { roomStore, type Works } from './rooms'
-import { ownedWhy } from './focuses'
+import { ownedWhy, levelWhy } from './focuses'
 import { migrate, fresh, hasStick, RINQUEST_KEY, type RinQuest } from './rinquest'
 
 export const RINSTICKS = ['basic_rinstick', 'glowfin_rinstick', 'moonkoi_rinstick'] as const
@@ -28,12 +28,15 @@ export const rinstickName = (t: EquippedTool | undefined) => (t ? TOOL_DEFS[t.to
 
 export type Make = { ok: true; works: Works; inv: Inv; tools: EquippedTools } | { ok: false; why: string }
 /** Make + equip a rinstick at the Rinnshop bench: the rinn come from the room's store first, then the bag. Refused,
- *  spending nothing, at or below the tier in hand (focuses.ts › ownedWhy). */
-export function makeRinstick(w: Works, roomId: string, inv: Inv, tools: EquippedTools, id: string): Make {
+ *  spending nothing, at or below the tier in hand (focuses.ts › ownedWhy), or below its Rinning level (`level`, M354 s2 ›
+ *  RIN_LEVEL; left out = 0, so a gated rinstick stays shut). */
+export function makeRinstick(w: Works, roomId: string, inv: Inv, tools: EquippedTools, id: string, level = 0): Make {
   const def = TOOL_DEFS[id], r = w.rooms.find(x => x.id === roomId)
   if (!def || def.skillId !== 'rinning' || def.basic || !r || r.kind !== 'rinnshop') return { ok: false, why: '' }
   const owned = ownedWhy(tools.rinning, id)
   if (owned) return { ok: false, why: owned }
+  const locked = levelWhy(id, level)   // M354 s2: Rinning level unlocks Glowfin / Moonkoi
+  if (locked) return { ok: false, why: locked }
   let stacks = roomStore(r).stacks.map(s => ({ ...s })), bag: Inv | null = inv
   for (const c of def.recipe) {
     const inStore = stacks.reduce((a, s) => a + (s.id === c.itemId ? s.n : 0), 0)

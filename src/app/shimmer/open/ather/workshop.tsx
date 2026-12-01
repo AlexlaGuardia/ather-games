@@ -2236,14 +2236,14 @@ function RinstickList({ r, inv }: { r: Room; inv: ReturnType<typeof useInv> }) {
       </div>
       <div style={{ display: 'grid', gap: 6 }}>
         {RINSTICKS.map(id => {
-          const d = TOOL_DEFS[id], have = d.recipe.every(c => benchCount(r, inv, c.itemId) >= c.count)
+          const d = TOOL_DEFS[id], have = d.recipe.every(c => benchCount(r, inv, c.itemId) >= c.count), locked = levelWhy(id, openLevel('rinning'))   // M354 s2: Rinning level (focuses.ts RIN_LEVEL)
           return (
-            <div key={id} data-rinstick={id} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div key={id} data-rinstick={id} data-locked={locked ? 'level' : undefined} style={{ display: 'flex', alignItems: 'center', gap: 10, opacity: locked ? 0.6 : 1 }}>
               <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, color: H.ink }}>
-                {d.name} <span style={{ color: H.inkSoft, fontSize: 12 }}>· {d.recipe.map(c => `${c.count} ${itemDef(c.itemId).name} (${benchCount(r, inv, c.itemId)})`).join(' + ')} · reel ×{easeOf({ toolId: id, usesRemaining: 1 }).toFixed(2)}</span>
+                {d.name} <span style={{ color: H.inkSoft, fontSize: 12 }}>· {locked ? <b data-rinstick-need>{locked}</b> : null}{locked ? ' · ' : null}{d.recipe.map(c => `${c.count} ${itemDef(c.itemId).name} (${benchCount(r, inv, c.itemId)})`).join(' + ')} · reel ×{easeOf({ toolId: id, usesRemaining: 1 }).toFixed(2)}</span>
               </span>
-              <HearthButton small disabled={!have} onClick={() => {
-                const m = makeRinstick(getW(), r.id, getInv(), loadTools(), id)
+              <HearthButton small disabled={!have || !!locked} onClick={() => {
+                const m = makeRinstick(getW(), r.id, getInv(), loadTools(), id, openLevel('rinning'))
                 if (!m.ok) { if (m.why) hudSay(m.why, 'info'); return }
                 setWorks(m.works); setInv(m.inv); saveTools(m.tools, true); setTools(m.tools); hudSay(`${d.name} · in hand when you hold bait.`, 'item')
               }}>Make</HearthButton>

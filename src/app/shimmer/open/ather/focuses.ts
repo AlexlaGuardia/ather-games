@@ -51,13 +51,17 @@ export function ownedWhy(cur: EquippedTool | undefined, id: string): string | nu
 // ★ M354 (Alex 12-01): the skill's LEVEL unlocks crafting each tier: 5 = Goldwood, 10 = Shimmeroak, 20 = Starwillow. The gate is
 //   the focus's OWN skill (a pruner reads Forestry, a spike Prospecting). Keyed by the engine's tier, so both ladders share it.
 export const TIER_LEVEL: Readonly<Record<number, number>> = { 1: 5, 2: 10, 3: 20 }
+/** ★ M354 s2 (Alex 12-01: "yes gate rinsticks by Rinning level"; canon game/shimmer-skilling.md names no rinstick levels, so Jin's
+ *  default): the RINNSHOP's ladder by RINNING level. The Basic Rinstick (the engine's tier 1) is open; Glowfin 5, Moonkoi 10.
+ *  By id, not by tier: the rinstick tiers sit one over the focuses' (basic 1 / glowfin 2 / moonkoi 3), so TIER_LEVEL would ask 5/10/20. */
+export const RIN_LEVEL: Readonly<Record<string, number>> = { glowfin_rinstick: 5, moonkoi_rinstick: 10 }
 /** the skill level a keeper needs to make tool `id` (0 = no gate) */
-export const levelNeed = (id: string) => TIER_LEVEL[TOOL_DEFS[id]?.tier ?? 0] ?? 0
-export const SKILL_LABEL: Record<FocusSkill, string> = { forestry: 'Forestry', prospecting: 'Prospecting' }
+export const levelNeed = (id: string) => (TOOL_DEFS[id]?.skillId === 'rinning' ? RIN_LEVEL[id] ?? 0 : TIER_LEVEL[TOOL_DEFS[id]?.tier ?? 0] ?? 0)
+export const SKILL_LABEL: Record<FocusSkill | 'rinning', string> = { forestry: 'Forestry', prospecting: 'Prospecting', rinning: 'Rinning' }
 /** M354: the locked line when `level` is short of tool `id`'s gate, else null. Text = lark batch 12-01c MAIN `Opens at {skill} {level}`
  *  (athernyx bc6769e, UNSIGNED; focuses.test reads it off the canon file). */
 export function levelWhy(id: string, level: number): string | null {
-  const need = levelNeed(id), skill = TOOL_DEFS[id]?.skillId as FocusSkill
+  const need = levelNeed(id), skill = TOOL_DEFS[id]?.skillId as FocusSkill | 'rinning'
   return level >= need ? null : `Opens at ${SKILL_LABEL[skill] ?? skill} ${need}`
 }
 

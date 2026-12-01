@@ -2,7 +2,8 @@ import { existsSync, readFileSync } from 'node:fs'
 // Run: npx tsx src/app/shimmer/open/ather/focuses.test.ts
 // Blades + spikes (ather/focuses.ts, BETA M17): the engine's ladder at its bench, the rungs (M136; costs per node are channel.test's),
 // the xpBonus, the bench's refusals at or below the tier in hand, and that nothing wears (M133).
-import { FOCUSES, BENCH, rungOf, reachOf, bonusXp, makeFocus, ownedWhy, focusName, levelNeed, levelWhy, TIER_LEVEL } from './focuses'
+import { FOCUSES, BENCH, rungOf, reachOf, bonusXp, makeFocus, ownedWhy, focusName, levelNeed, levelWhy, TIER_LEVEL, RIN_LEVEL } from './focuses'
+import { makeRinstick, RINSTICKS } from './rinsticks'
 import { TOOL_DEFS, ensureBasicTools, makeBasicTool } from '../../engine/tools'
 import { freshWorks, type Works, type Room } from './rooms'
 import { newInv, give, countOf, OPEN_ITEMS, type Inv } from '../shared/inventory'
@@ -90,6 +91,22 @@ ok(at(5, 'goldwood_blade').ok && !at(5, 'shimmeroak_blade').ok, 'M354: level 5 o
 ok(at(10, 'shimmeroak_blade').ok && !at(10, 'starwillow_blade').ok, 'M354: level 10 opens Shimmeroak, not Starwillow')
 ok(at(20, 'starwillow_blade').ok, 'M354: level 20 opens Starwillow')
 ok(!l4.ok && countOf(rich, 'goldwood_plank') === 9, 'M354: a locked make spent something')
+
+// M354 s2 (Alex 12-01: "yes gate rinsticks by Rinning level"): Basic open, Glowfin at Rinning 5, Moonkoi at Rinning 10 (canon names none)
+ok(RINSTICKS.map(levelNeed).join() === '0,5,10' && RIN_LEVEL.glowfin_rinstick === 5 && RIN_LEVEL.moonkoi_rinstick === 10, `M354 s2: rinstick level need not 0,5,10 (${RINSTICKS.map(levelNeed)})`)
+ok(levelWhy('basic_rinstick', 1) === null, 'M354 s2: the Basic Rinstick is gated')
+ok(levelWhy('glowfin_rinstick', 4) === 'Opens at Rinning 5' && levelWhy('glowfin_rinstick', 5) === null, 'M354 s2: Glowfin not locked at 4 ("Opens at Rinning 5") / open at 5')
+ok(levelWhy('moonkoi_rinstick', 9) === 'Opens at Rinning 10' && levelWhy('moonkoi_rinstick', 10) === null, 'M354 s2: Moonkoi not locked at 9 ("Opens at Rinning 10") / open at 10')
+{ const shop: Room = { id: 'rinnshop-1', kind: 'rinnshop', x: 0, z: 0, q: 0, placedAt: 0, doneAt: 0, store: [] }
+  const RW: Works = { ...freshWorks(), rooms: [shop] }
+  const rinn = bag(['shimmerscale', 9], ['clickclaw', 9], ['glowfin', 9], ['ribboneel', 9], ['goldwood_plank', 9], ['moonkoi', 9], ['pearlshell', 9], ['crystal_rinn', 9])
+  const mk = (lvl: number | undefined, id: string) => makeRinstick(RW, shop.id, rinn, T0, id, lvl)
+  const g4 = mk(4, 'glowfin_rinstick')
+  ok(!g4.ok && g4.why === 'Opens at Rinning 5' && countOf(rinn, 'glowfin') === 9, 'M354 s2: a Rinning-4 keeper made the Glowfin Rinstick (or it spent)')
+  ok(mk(1, 'basic_rinstick').ok && mk(5, 'glowfin_rinstick').ok && !mk(5, 'moonkoi_rinstick').ok, 'M354 s2: Rinning 5 opens Glowfin, not Moonkoi')
+  ok(mk(10, 'moonkoi_rinstick').ok, 'M354 s2: Rinning 10 opens Moonkoi')
+  ok(!mk(undefined, 'glowfin_rinstick').ok, 'M354 s2: no level given opened a gated rinstick')
+}
 
 console.log(`focuses: ${pass} pass, ${fails.length} fail`); for (const f of fails) console.log('  FAIL ' + f)
 process.exit(fails.length ? 1 : 0)
