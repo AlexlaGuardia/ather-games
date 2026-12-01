@@ -39,7 +39,7 @@ ok(expOf(b1.pb1) === 0 && expOf(h1.boxes.pb1) === BOX_EXP_PER_HARVEST && BOX_EXP
 const h2 = pickBox(h1.boxes, 'pb1', g + BUSH_REGROW_MS)!
 ok(expOf(h2.boxes.pb1) === 2 * BOX_EXP_PER_HARVEST, 'two harvests, twice the EXP')
 ok(pickBox(h2.boxes, 'pb1', g + BUSH_REGROW_MS + 1) === null && expOf(h2.boxes.pb1) === 2 * BOX_EXP_PER_HARVEST, 'no harvest, no EXP')
-ok(boxTag(h2.boxes.pb1, 'Moonberry') === `Moonberry box · EXP ${2 * BOX_EXP_PER_HARVEST}`, `tag: ${boxTag(h2.boxes.pb1, 'Moonberry')}`)
+ok(boxTag(h2.boxes.pb1, 'Moonberry') === `Moonberry box · Grade D · EXP ${2 * BOX_EXP_PER_HARVEST}`, `tag (M242 s2: + the ladder grade): ${boxTag(h2.boxes.pb1, 'Moonberry')}`)
 
 // lift -> carried with its STYLE; set down a box of the same style -> same plant, stage, picks, EXP
 const w: Works = { ...freshWorks(), pieces: [{ id: 'pb1', item: 'planter_box_carved', x: 0, z: -1.5, q: 0, placedAt: 1 }, { id: 'pb2', item: 'planter_tub_round', x: 3, z: -1.5, q: 0, placedAt: 1 }] }

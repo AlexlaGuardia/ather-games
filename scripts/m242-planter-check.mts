@@ -9,6 +9,7 @@
 //      same style, same plant, same planting time (stage), same picks, same EXP; still locked.
 //   F. reload: the piece, the plant, the EXP all kept; the card reads EXP 2.
 //   G. 0 page errors.
+//   H. (M242 s2) THE GRADE LADDER: forced EXP 100 (S stage) -> 5 picks give graded fruit, the card reads Grade S + odds, reload keeps it.
 //   npx tsx scripts/m242-planter-check.mts [--desk] [--url http://localhost:3210] [--out docs/looks/m242-2026-11-27]
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'fs'
@@ -123,7 +124,7 @@ const c0 = await card()
 ok(c0.plants.includes('moonberry') && c0.plants.includes('goldwood_sapling'), `B an empty box offers what the keeper holds (${c0.plants})`)
 await tap('[data-act="plant-sapling"][data-sapling="moonberry"] button'); await sleep(900)
 const c1 = await card()
-ok(c1.box === 'bush' && c1.sap === 'moonberry' && c1.exp === '0' && c1.tag === 'Moonberry box · EXP 0', `B planted: "${c1.tag}" / "${c1.text}"`)
+ok(c1.box === 'bush' && c1.sap === 'moonberry' && c1.exp === '0' && c1.tag === 'Moonberry box · Grade D · EXP 0', `B planted: "${c1.tag}" / "${c1.text}"`)
 await shot('b-planted'); await closeCard()
 
 // ── C: harvest twice -> EXP rises ───────────────────────────────────────────────────────────────────────────────────
@@ -134,7 +135,7 @@ const harvest = async (n: number, ageMs: number) => {
   const ready = !!(await centre('[data-act="pick-bush"]'))
   await tap('[data-act="pick-bush"] button'); await sleep(900)
   const c = await card(), saved = (await boxes())[banded.id]
-  ok(ready && (await bagN('moonberry')) > m0 && c.exp === String(n) && saved?.exp === n && c.tag === `Moonberry box · EXP ${n}`, `C harvest ${n}: Moonberry ${m0} -> ${await bagN('moonberry')}, "${c.tag}", saved exp ${saved?.exp}`)
+  ok(ready && (await bagN('moonberry')) > m0 && c.exp === String(n) && saved?.exp === n && c.tag === `Moonberry box · Grade D · EXP ${n}`, `C harvest ${n}: Moonberry ${m0} -> ${await bagN('moonberry')}, "${c.tag}", saved exp ${saved?.exp}`)
   return c
 }
 await harvest(1, 4 * GAME_DAY_MS)
@@ -163,7 +164,7 @@ ok(!!back && back.item === BANDED && after?.sapling === 'moonberry' && after?.at
 if (back) {
   const re = await p.evaluate((id: string) => (window as any).__boxes.canPlant(id, 'goldwood_sapling'), back.id)
   ok(re === false, `E still locked after the move (canPlant ${re})`)
-  await openBox(back); const c4 = await card(); ok(c4.tag === 'Moonberry box · EXP 2', `E its card: "${c4.tag}"`); await shot('e-replaced'); await closeCard()
+  await openBox(back); const c4 = await card(); ok(c4.tag === 'Moonberry box · Grade D · EXP 2', `E its card: "${c4.tag}"`); await shot('e-replaced'); await closeCard()
 }
 
 // ── F: reload ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -171,7 +172,32 @@ await boot()
 const pcs = await pieces(), saved = back ? (await boxes())[back.id] : null
 const rb = back ? pcs.find(x => x.id === back.id) : null
 ok(!!rb && rb.item === BANDED && pcs.some(x => x.id === tub.id && x.item === TUB) && saved?.sapling === 'moonberry' && saved?.exp === 2 && saved?.at === before?.at, `F reload keeps both styles + the bush + EXP ${JSON.stringify(saved)}`)
-if (rb) { await openBox(rb); const c5 = await card(); ok(c5.tag === 'Moonberry box · EXP 2' && c5.plants.length === 0, `F after reload the card: "${c5.tag}"`); await shot('f-reloaded') }
+if (rb) { await openBox(rb); const c5 = await card(); ok(c5.tag === 'Moonberry box · Grade D · EXP 2' && c5.plants.length === 0, `F after reload the card: "${c5.tag}"`); await shot('f-reloaded') }
+// ── H (M242 s2): THE GRADE LADDER. Force the box onto the S stage (check-only __boxes.setExp), pick it 5 times: graded fruit
+//    (fruit:moonberry:<C..S>) land in the bag beside plain ones, the card reads Grade S + its odds; a reload keeps all of it.
+const gradedInBag = async () => (((await read('open.inv.v1'))?.slots ?? []) as ({ id: string; n: number } | null)[]).filter(x => x && /^fruit:moonberry:[CBAS]$/.test(x.id)).reduce((a, x) => ({ ...a, [x!.id]: (a[x!.id] ?? 0) + x!.n }), {} as Record<string, number>)
+if (rb) {
+  await closeCard()
+  await p.evaluate((id: string) => (window as any).__boxes.setExp(id, 100), rb.id); await sleep(800)
+  await openBox(rb); const s0 = await card(), gl = await p.evaluate(() => document.querySelector('[data-box-grade]')?.textContent?.trim() ?? '')
+  ok(s0.tag === 'Moonberry box · Grade S · EXP 100' && /D 10% · C 25% · B 30% · A 25% · S 10% · top grade/.test(gl), `H forced EXP 100: "${s0.tag}" / "${gl}"`)
+  await shot('h-s-box'); await closeCard()
+  const fruitBefore = await bagN('moonberry'); let picks = 0
+  for (let i = 0; i < 5; i++) {
+    await p.evaluate((ms: number) => (window as any).__boxes.age(ms), GAME_DAY_MS / 2 + 60_000); await sleep(900)
+    await openBox(rb); if (await centre('[data-act="pick-bush"]')) { await tap('[data-act="pick-bush"] button'); await sleep(900); picks++ }
+    if (i < 4) await closeCard()
+  }
+  const gr = await gradedInBag(), nGr = Object.values(gr).reduce((a, x) => a + x, 0), nPlain = (await bagN('moonberry')) - fruitBefore
+  const s1 = await card(), sv = (await boxes())[rb.id]
+  ok(picks === 5 && nGr + nPlain === 10 && nGr > 0 && sv?.exp === 105 && s1.tag === 'Moonberry box · Grade S · EXP 105', `H 5 picks off the S box: ${nPlain} plain + graded ${JSON.stringify(gr)}, "${s1.tag}", saved exp ${sv?.exp}`)
+  await shot('h-picked'); await closeCard()
+  await boot()
+  const gr2 = await gradedInBag(), sv2 = (await boxes())[rb.id]
+  await openBox(rb); const s2 = await card()
+  ok(JSON.stringify(gr2) === JSON.stringify(gr) && sv2?.exp === 105 && s2.tag === 'Moonberry box · Grade S · EXP 105', `H reload keeps the graded fruit ${JSON.stringify(gr2)} + the stage "${s2.tag}"`)
+  await shot('h-reloaded')
+}
 ok(errs.length === 0, `G 0 page errors${errs.length ? `: ${errs.join(' | ')}` : ''}`)
 await br.close()
 console.log(fails ? `FAIL (${fails})` : `PASS: M242 planter ${desk ? 'desk' : '390'}`)

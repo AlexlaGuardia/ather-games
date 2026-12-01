@@ -22,6 +22,7 @@ import { renameRetired } from '../ather/farming'   // M204 s3: retired crops
 import { POTIONS } from '../ather/alchemy'
 import { DEWL, DEWL_FIRST } from '../ather/dewl'
 import { CROPS, GRADES, seedId, cropId, parseGraded } from '../ather/farming'
+import { parseFruitGrade, GRADED_FRUIT_IDS } from '../ather/planter-grade'   // M242 s2
 import { isCutItem } from '../../voxel/salvage'
 import { alcName, isAlcPotion, effectOf, INTERMEDIATES, ALC_POTIONS, ALC_STATIONS, alcId, potionId } from '../ather/alchemy-set'
 
@@ -278,7 +279,14 @@ const alcDef = (id: string): ItemDef | null => {
 }
 for (const x of Object.keys(INTERMEDIATES)) { ITEM_GROUP[`alc:${x}`] = 'alchemy'; for (const g of GRADES) ITEM_GROUP[alcId(x, g)] = 'alchemy' }
 for (const p of Object.keys(ALC_POTIONS)) for (const g of GRADES) ITEM_GROUP[potionId(p, g)] = 'alchemy'
-export const itemDef = (id: string): ItemDef => OPEN_ITEMS[id] ?? gradedDef(id) ?? alcDef(id) ?? { name: id.replace(/_/g, ' '), blurb: '', icon: '', stack: 99, kind: 'material' }
+// M242 s2 (ather/planter-grade.ts): a graded fruit off a planter box, `fruit:<fruit>:<grade>` (C..S; a D fruit is the plain id).
+const fruitDef = (id: string): ItemDef | null => {
+  const f = id.startsWith('fruit:') ? parseFruitGrade(id) : null; if (!f) return null
+  const base = OPEN_ITEMS[f.fruit]
+  return { name: `${base?.name ?? f.fruit} · ${f.grade}`, icon: base?.icon ?? '', stack: 99, kind: 'material', blurb: `Grown in a Planter Box. Grade ${f.grade}.` }
+}
+for (const id of GRADED_FRUIT_IDS) ITEM_GROUP[id] = 'cooking'
+export const itemDef = (id: string): ItemDef => OPEN_ITEMS[id] ?? gradedDef(id) ?? alcDef(id) ?? fruitDef(id) ?? { name: id.replace(/_/g, ' '), blurb: '', icon: '', stack: 99, kind: 'material' }
 
 export const HOTBAR = 8, BAG = 24, SLOTS = HOTBAR + BAG
 export type Stack = { id: string; n: number }

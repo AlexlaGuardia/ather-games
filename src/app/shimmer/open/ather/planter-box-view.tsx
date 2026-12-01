@@ -11,6 +11,7 @@ import type { BankStore } from './spirit-panels'
 import { PLANTER_UI } from './planter-lines'
 import { loadBoxes, saveBoxes, plantBox, settleBox, saplingsOnPlot, takeSapling, stageOf, SAPLING_STAGES, isBush, ripe, pickBox, boxTag, expOf, PLANTER_BOX, type Boxes } from './planter-box'
 import { give } from '../shared/inventory'
+import { boxGrade, nextGradeAt, oddsLine } from './planter-grade'   // M242 s2
 
 // ── the store (one per garden) ──────────────────────────────────────────────────────────────────────────────────────
 let boxes: Boxes | null = null
@@ -29,6 +30,8 @@ if (typeof window !== 'undefined') (window as unknown as { __boxes?: unknown }).
   get: () => current(),
   /** M242 read-only: would the box take this plant now? (false = locked to its plant) */
   canPlant: (pieceId: string, sapling: string) => plantBox(current(), pieceId, sapling, Date.now()) !== null,
+  /** CHECK-ONLY (m242-planter-check H): set a planted box's EXP, to stand it on a ladder stage without 100 real picks. */
+  setExp: (pieceId: string, exp: number) => { const b = current()[pieceId]; if (b && Number.isFinite(exp) && exp >= 0) setBoxes({ ...current(), [pieceId]: { ...b, exp: Math.floor(exp) } }) },
   age: (ms: number) => setBoxes(Object.fromEntries(Object.entries(current()).map(([k, b]) => [k, { ...b, at: b.at - ms, ...(b.picked !== undefined ? { picked: b.picked - ms } : {}) }]))),
 }
 export const useBoxes = () => useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f) } }, current, () => EMPTY)
@@ -61,6 +64,14 @@ export function PottedSapling({ id, top }: { id?: string; top: number }) {
   )
 }
 
+/** M242 s2: the box's grade-ladder readout: this stage's odds per fruit + the EXP the next stage needs (plain labels, @lark). */
+function GradeLadderLine({ exp }: { exp: number }) {
+  const next = nextGradeAt(exp)
+  return <div data-box-grade={boxGrade(exp)} style={{ fontSize: 11.5, color: H.inkSoft, fontWeight: 600 }}>
+    Fruit odds: {oddsLine(exp)}{next === null ? ' · top grade' : ` · Grade ${boxGrade(next)} at EXP ${next}`}
+  </div>
+}
+
 // ── the panel section (inside the box's piece card) ────────────────────────────────────────────────────────────────────
 const lab: React.CSSProperties = { fontSize: 11, fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: H.inkSoft }
 export function SaplingBoxSection({ pieceId, bank }: { pieceId: string; bank: BankStore }) {
@@ -72,12 +83,16 @@ export function SaplingBoxSection({ pieceId, bank }: { pieceId: string; bank: Ba
       const on = ripe(plantd, now)
       const doPick = () => {
         const r = pickBox(getBoxes(), pieceId, Date.now()); if (!r) return
-        const g = give(getInv(), r.give.id, r.give.n); if (g.left >= r.give.n) { hudSay('Your bag is full.', 'info', 3); return }   // SIGNED: batch 11-23b (bag-full wording)
-        setInv(g.inv); setBoxes(r.boxes); hudSay(`+${r.give.n - g.left} ${itemDef(r.give.id).name}`, 'item', 3)
+        // M242 s2: the fruit come out graded (planter-grade.ts); each grade is its own stack
+        let inv = getInv(); const got: string[] = []
+        for (const st of r.gives) { const g = give(inv, st.id, st.n); inv = g.inv; if (st.n - g.left > 0) got.push(`+${st.n - g.left} ${itemDef(st.id).name}`) }
+        if (!got.length) { hudSay('Your bag is full.', 'info', 3); return }   // SIGNED: batch 11-23b (bag-full wording)
+        setInv(inv); setBoxes(r.boxes); hudSay(got.join(', '), 'item', 3)
       }
       // SIGNED readouts: batch 11-23c Amendment 11-29 (2) (fruit-neutral; the regrow wait reads 'growing' too, no new words)
-      return <div data-sapling-box="bush" data-sapling={plantd.sapling} data-stage={s} data-ripe={on ? 1 : 0} data-exp={expOf(plantd)} data-locked={plantd.sapling} style={{ display: 'grid', gap: 8, fontSize: 12.5, color: H.ink, fontWeight: 600 }}>
+      return <div data-sapling-box="bush" data-sapling={plantd.sapling} data-stage={s} data-ripe={on ? 1 : 0} data-exp={expOf(plantd)} data-grade={boxGrade(expOf(plantd))} data-locked={plantd.sapling} style={{ display: 'grid', gap: 8, fontSize: 12.5, color: H.ink, fontWeight: 600 }}>
         <div data-box-tag>{boxTag(plantd, itemDef(plantd.sapling).name)}</div>
+        <GradeLadderLine exp={expOf(plantd)} />
         <div data-fruit-readout>{on ? PLANTER_UI.fruitReady(itemDef(plantd.sapling).name) : PLANTER_UI.fruitGrowing(itemDef(plantd.sapling).name)}</div>
         {on && <span data-act="pick-bush"><HearthButton small onClick={doPick}>{PLANTER_UI.pick}</HearthButton></span>}
       </div>

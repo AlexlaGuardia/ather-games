@@ -12,18 +12,20 @@ import { GAME_DAY_MS } from './nodes'
 import { OPEN_ITEMS, countOf, take, type Inv } from '../shared/inventory'
 import { bankCount, bankTake, type Bank } from './garden-bank'
 import { FRUITS } from './cooking'
+import { rollFruit, boxGrade } from './planter-grade'
 
 export { PLANTER_BOX, PLANTER_STYLES, isPlanterBox, PLANTER_CAP, planterCap } from './planter-box-ids'
 import { PLANTER_BOX, isPlanterBox } from './planter-box-ids'
-/** EXP a box earns per harvest (a pick of its bush). Dial; the grade ladder that spends it is M242 s2+. */
+/** EXP a box earns per harvest (a pick of its bush). Dial; the grade ladder that spends it = planter-grade.ts (M242 s2). */
 export const BOX_EXP_PER_HARVEST = 1
 /** The box's own EXP (0 for a box saved before M242). */
 export const expOf = (b: Pick<BoxPlant, 'exp'> | undefined) => b?.exp ?? 0
 /** M242 LOCK: the plant a box is locked to (null = empty, free to take any pottable). Once planted it stays that plant: lifting
  *  carries it, setting down brings it back, and plantBox refuses anything into a box that holds one. */
 export const lockedTo = (boxes: Boxes, pieceId: string): string | null => boxes[pieceId]?.sapling ?? null
-/** The box's tag on its prompt + panel: '<plant> box · EXP n' (plain functional label, @lark). `name` = the item's name. */
-export const boxTag = (b: BoxPlant, name: string) => `${name} box · EXP ${expOf(b)}`
+/** The box's tag on its prompt + panel: '<plant> box · Grade G · EXP n' (plain functional label, @lark). `name` = the item's
+ *  name. M242 s2: G = the box's stage on the grade ladder (planter-grade.ts). */
+export const boxTag = (b: BoxPlant, name: string) => (isBush(b) ? `${name} box · Grade ${boxGrade(expOf(b))} · EXP ${expOf(b)}` : `${name} box · EXP ${expOf(b)}`)   // a sapling never bears: no grade
 /** Every sapling item in the game (read from the item table, none added here). */
 export const SAPLING_IDS: readonly string[] = Object.keys(OPEN_ITEMS).filter(id => id.endsWith('_sapling'))
 export const isSapling = (id: string) => SAPLING_IDS.includes(id)
@@ -51,10 +53,12 @@ export function ripeAt(b: BoxPlant, now: number): number | null {
   return Math.max(grownAt(b), b.picked === undefined ? 0 : b.picked + BUSH_REGROW_MS)
 }
 /** Pick the berries off box `pieceId`. Null = no bush there or not ripe. */
-export function pickBox(boxes: Boxes, pieceId: string, now: number): { boxes: Boxes; give: { id: string; n: number } } | null {
+export function pickBox(boxes: Boxes, pieceId: string, now: number, rand: () => number = Math.random): { boxes: Boxes; give: { id: string; n: number }; gives: { id: string; n: number }[] } | null {
   const b = boxes[pieceId]
   if (!b || !ripe(b, now)) return null
-  return { boxes: { ...boxes, [pieceId]: { ...b, picked: now, exp: expOf(b) + BOX_EXP_PER_HARVEST } }, give: { id: b.sapling, n: BUSH_BERRIES } }   // M242: a harvest = box EXP
+  // M242 s2: each fruit rolls its grade on the box's ladder stage BEFORE this harvest's EXP (planter-grade.ts); `give` = the total
+  return { boxes: { ...boxes, [pieceId]: { ...b, picked: now, exp: expOf(b) + BOX_EXP_PER_HARVEST } }, give: { id: b.sapling, n: BUSH_BERRIES },
+    gives: rollFruit(b.sapling, BUSH_BERRIES, expOf(b), rand) }   // M242: a harvest = box EXP
 }
 
 /** Stages a potted sapling shows: 0 = just planted ... SAPLING_STAGES - 1 = fully grown. Dial. */
