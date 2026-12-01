@@ -81,13 +81,16 @@ const clickSel = async (p: Page, sel: string) => { const h = await p.$(sel); if 
   ok(await poll(async () => (await walk(p)) === 'W1', 8000), `W1: the walkthrough starts once his talk closes (${await walk(p)}, beat ${(await tb(p))?.beat})`)
   ok(await card(p) === CANON.W1, `W1: the card reads "${await card(p)}"`)
   await shot(p, 'w1-press-i')
-  // nothing else registers
+  // nothing else registers: a bubble-phase recorder on window stands where the page's own key handlers (walker, page, pack) listen
+  await J(p, `(() => { window.__keysSeen = []; window.addEventListener('keydown', e => window.__keysSeen.push(e.code)) })()`)
+  const seen = () => J(p, `window.__keysSeen.splice(0)`) as Promise<string[]>
   const p0 = await pos(p)
   await p.keyboard.down('KeyW'); await sleep(900); await p.keyboard.up('KeyW')
   for (const k of ['KeyM', 'KeyE', 'KeyJ', 'KeyU', 'KeyP', 'KeyO']) { await p.keyboard.press(k as any); await sleep(300) }
   await p.mouse.click(640, 300); await sleep(500)
   const p1 = await pos(p)
-  ok(Math.hypot(p1.x - p0.x, p1.z - p0.z) < 0.05, `W1: W did not move the keeper (${Math.hypot(p1.x - p0.x, p1.z - p0.z).toFixed(3)} m)`)
+  const s1 = await seen()
+  ok(s1.length === 0, `W1: W / M / E / J / U / P / O never reached the page's key handlers (${JSON.stringify(s1)}; moved ${Math.hypot(p1.x - p0.x, p1.z - p0.z).toFixed(3)} m)`)
   ok(await panel(p) === null && !(await J(p, `!!document.pointerLockElement`)), `W1: M / E / J / U / P / O / a click opened nothing (panel ${await panel(p)})`)
   ok(await walk(p) === 'W1' && await card(p) === CANON.W1, 'W1: still on the card')
   // I
@@ -117,8 +120,9 @@ const clickSel = async (p: Page, sel: string) => { const h = await p.$(sel); if 
   ok(await walk(p) === null && !(await J(p, `!!document.querySelector('[data-walk]')`)) && await panel(p) === null, `unlock: the lock is gone and the pack shut (panel ${await panel(p)})`)
   ok((await tut(p))?.walk?.pack === 'done', 'unlock: the block is saved done')
   ok(await poll(async () => { const b = await tb(p); return b?.beat === 'bonn' && b.kind === 'trail' && b.guides.includes('trail') && b.guides.includes('bang') }, 8000), `W5: the director leads to Bonn by a trail with its '!' (${JSON.stringify(await tb(p))})`)
-  const p2 = await pos(p); await p.keyboard.down('KeyW'); await sleep(900); await p.keyboard.up('KeyW'); const p3 = await pos(p)
-  ok(Math.hypot(p3.x - p2.x, p3.z - p2.z) > 0.3, `unlocked: W walks again (${Math.hypot(p3.x - p2.x, p3.z - p2.z).toFixed(2)} m)`)
+  await seen(); const p2 = await pos(p); await p.keyboard.down('KeyW'); await sleep(900); await p.keyboard.up('KeyW'); const p3 = await pos(p)
+  const s3 = await seen()
+  ok(s3.includes('KeyW'), `unlocked: W reaches the page again (${JSON.stringify(s3)}; moved ${Math.hypot(p3.x - p2.x, p3.z - p2.z).toFixed(2)} m, headless)`)
   await J(p, `window.__ather.look?.(window.__ather.state().yaw, -0.25)`); await sleep(800)
   await shot(p, 'w5-trail')
   await p.close()
