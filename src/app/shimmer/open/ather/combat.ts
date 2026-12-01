@@ -20,6 +20,7 @@ import { CHAMP2 } from './champ2'
 import { stepCrumbles, type Crumble } from './champ-crumble'
 import { easeRemote, NET_HIT_MAX } from '../shared/fight-share'   // M28: a non-host's Hollows ease to the host's snapshot
 import { ECON, payReload } from '../shared/vitals-economy'
+import { H2, h2Walker, h2Track, h2Chase, h2MayWind, h2Rise, leadAim } from './hollows2'   // BETA M358 s1 (?hollows2=1): the Hollows pass
 import { stepFlit, flitHit, type FlitStep } from './flit-pose'
 import { bodyBlocked, segmentHit, lineOfSight, steer, type Structures, type SteerMem } from './obstacles'
 import { pickPunchTarget, hollowOutcome, pushDir, FIST_DMG, PUSH_HOLLOW_M, type BoopOutcome } from '../shared/boop'   // M232: the bare fist
@@ -63,6 +64,8 @@ export interface Hollow {
   /** M252: crumbling with its champion's ground (champ-crumble.ts): seconds into its dissolve (negative = the front not yet
    *  here). While set it stands still, is no target and does no harm. */
   crumble?: number
+  /** BETA M358 s1 (?hollows2=1): seconds left of its sink-and-rise (hollows2.ts › h2Rise); `rose` = it has risen once */
+  rise?: number; rose?: boolean
   /** BETA M357 s1 (?champ2=1): a crawler shed by the champion of this node (champ2.ts; placeholder body = a small walker) */
   shed?: string
 }
@@ -205,6 +208,8 @@ export interface Combat {
   /** BETA M348 s3 (?bubbles=1, shared/zone-fight.ts): each Hollow is remote by ITS runner (`h.by`), not by `remote` (which then
    *  speaks for the champion only, still the one host's in s3). Unset = the old one-host path exactly. */
   bubbles?: boolean
+  /** BETA M358 s1 (?hollows2=1, default off): the Hollows pass (hollows2.ts); `h2` = the keeper's measured velocity */
+  hollows2?: boolean; h2?: { fx: number; fz: number; vx: number; vz: number }
   /** BETA M357 s1 (?champ2=1, default off): the reworked champion (champ2.ts): rooted until roused, tears free, sheds crawlers */
   champ2?: boolean
   /** #1651 (Alex 11-19: Hollows hunt guests too): the HOST's party mates here, by their synced spot. Each Hollow chases the
@@ -461,14 +466,15 @@ function topUp(c: Combat, T: Terrain, kx: number, kz: number, target: number, ne
       }
       continue
     }
-    const want = Math.min(target - have, PACK.min + Math.floor(rnd(c) * (PACK.max - PACK.min + 1)))
+    const PK = c.hollows2 ? H2.pack : PACK   // M358 s1: 4-6 to a pack, up to two flits
+    const want = Math.min(target - have, PK.min + Math.floor(rnd(c) * (PK.max - PK.min + 1)))
     const ids: number[] = []
     let floaters = 0
     for (let m = 0, mt = 0; ids.length < want && mt < want * 4; mt++, m++) {
       const ma = rnd(c) * Math.PI * 2, mr = ids.length ? 1 + rnd(c) * PACK.spread : 0
       const mx = x + Math.cos(ma) * mr, mz = z + Math.sin(ma) * mr
       if (!may(mx, mz)) continue
-      const kind: HollowKind = floaters < PACK.floaters && rnd(c) < FLOATER.share ? 'floater' : 'shambler'
+      const kind: HollowKind = floaters < PK.floaters && rnd(c) < FLOATER.share ? 'floater' : 'shambler'
       if (kind === 'floater') floaters++
       ids.push(spawnHollow(c, T, mx, mz, kind).id)
     }
@@ -750,6 +756,7 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
   c.hollows = c.hollows.filter(h => h.hp > 0)
 
   // hollows
+  if (c.hollows2) h2Track(c, feet, dt)   // M358 s1: the keeper's velocity (a flit leads it)
   if (c.bubbles || !c.remote) stepPacks(c, T, dt)
   // M120: a pack with one member on the keeper (chasing, winding up, spitting) has ALL its members on them
   const roused = new Set<number>()
@@ -760,6 +767,7 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
     if (h.crumble !== undefined && !rem) continue   // M252: crumbling with its champion's ground (stepCrumbles)
     if (rem) { easeRemote(h, dt); h.y = T.heightAt(h.x, h.z) + (h.kind === 'floater' ? FLOATER.hover : 0); continue }   // M28: the host's word
     if (h.hold) { h.hold = Math.max(0, h.hold - dt); continue }   // M291: hit-stop (a 30-60 ms hold; the keeper is never held)
+    if (c.hollows2 && h2Rise(c, h, feet.x, feet.z, Math.hypot(feet.x - h.x, feet.z - h.z), T.heightAt, (x, z) => T.walkable(x, z) && Number.isFinite(T.heightAt(x, z)) && solidTop(c, x, z) === null && !holdsBorder(c, h, x, z), dt, () => rnd(c))) continue   // M358 s1: sinking / rising
     if (h.fx) {
       for (const key in h.fx) { const kk = key as HollowFx; h.fx[kk] = Math.max(0, (h.fx[kk] ?? 0) - dt) }
       if (fxOn(h, 'burning')) h.hp -= FX.burnDps * dt
@@ -783,7 +791,7 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
     if (blind && (h.state === 'chase' || h.state === 'windup')) { h.state = 'wander'; h.t = 0 }
     if (unarmed && h.state === 'windup') { h.state = 'chase' }
     let speed = 0, mx = 0, mz = 0
-    const W = walkerOf(h)
+    const W = c.hollows2 ? h2Walker(walkerOf(h)) : walkerOf(h)   // M358 s1: longer reach, longer tell
     switch (h.state) {
       case 'wander': {
         if (alive && !blind && (d < W.notice || (h.pack && roused.has(h.pack) && d < W.forget))) { h.state = 'chase'; break }
@@ -807,7 +815,7 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
       }
       case 'chase':
         if (d > W.forget || !alive) { h.state = 'wander'; h.t = 0; break }
-        if (d < W.lungeRange && !unarmed) { h.state = 'windup'; h.t = W.windup; h.lx = dx / d; h.lz = dz / d; break }
+        if (d < W.lungeRange && !unarmed && (!c.hollows2 || h2MayWind(c, h))) { h.state = 'windup'; h.t = W.windup; h.lx = dx / d; h.lz = dz / d; break }
         mx = dx; mz = dz; speed = W.chaseSpeed * (0.8 + 0.35 * Math.sin(h.id * 1.7 + h.x * 0.3))   // the stagger
         {   // M127 s1b: drawn off: at the lure, stopping short of it
           const lure = c.lures?.get(h.id)
@@ -819,8 +827,10 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
         }
         // M120: a pack comes in as a loose ARC, not single file: each member leans to its own side until it is close
         if (h.pack && d > 5) { const side = Math.sign(h.px ?? 0) * Math.min(1, Math.hypot(h.px ?? 0, h.pz ?? 0) / PACK.spread) * Math.min(0.6, (d - 5) / 10); mx += -dz * side; mz += dx * side }
+        if (c.hollows2) ({ mx, mz, speed } = h2Chase(c, h, tgt.x, tgt.z, d, speed))   // M358 s1: the flank + the surge
         break
       case 'windup':
+        if (c.hollows2 && d > 0.01) { h.lx = dx / d; h.lz = dz / d }   // M358 s1: it tracks you through the tell; it commits as it springs
         h.yaw = Math.atan2(h.lx, h.lz)
         if (h.t <= 0) { h.state = 'lunge'; h.t = W.lungeTime; h.hitThisLunge = false }
         break
@@ -980,6 +990,7 @@ function stepFloater(c: Combat, T: Terrain, h: Hollow, feet: { x: number; y: num
       // seeing the keeper when it began to hold, so a keeper who ducks behind a wall mid-burst takes it on the wall (M117)
       h.yaw = Math.atan2(dx, dz)
       if (h.t <= 0) {
+        if (c.hollows2) { const L = leadAim(c, feet.x, feet.z, (Math.hypot(dx, dz) || 1) / FLOATER.spitSpeed); dx = L.x - h.x; dz = L.z - h.z }   // M358 s1: it leads you
         const ty = feet.y + 0.9, sy = h.y, l = Math.hypot(dx, dz) || 1, flight = l / FLOATER.spitSpeed
         c.spits.push({ x: h.x, y: sy, z: h.z, vx: (dx / l) * FLOATER.spitSpeed, vz: (dz / l) * FLOATER.spitSpeed, vy: (ty - sy) / flight + 1.25 * flight, life: FLOATER.spitLife, dmg: FLOATER.damage, splash: FLOATER.splash })
         h.shots = (h.shots ?? FLOATER.shots) - 1

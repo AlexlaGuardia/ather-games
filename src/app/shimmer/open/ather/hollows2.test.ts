@@ -1,0 +1,121 @@
+// npx tsx src/app/shimmer/open/ather/hollows2.test.ts
+// BETA M358 s1 (?hollows2=1): the Hollows pass. Behaviour asserts (surge, flank, rise, reach + readable tell, lead, pack) and
+// the newborn's pack fight in the offline sim (wilds-sim.ts) against the targets in docs/combat/m358-hollows-pass.md.
+import { newCombat, spawnHollow, stepCombat, groupPack, populate, SHAMBLER, FLOATER, type Combat, type HollowKind } from './combat'
+import { H2, hollows2On, h2Walker } from './hollows2'
+import { FLAT, packFight } from './wilds-sim'
+let pass = 0, fail = 0
+const ok = (c: boolean, m: string) => { if (c) pass++; else { fail++; console.log('  x', m) } }
+const DT = 1 / 60
+const on = (c: Combat) => { c.hollows2 = true; return c }
+
+// (1) the flag: only ?hollows2=1
+ok(hollows2On('?hollows2=1') && !hollows2On('') && !hollows2On('?hollows2=0') && !hollows2On('?champ2=1'), 'hollows2On reads ?hollows2=1 only')
+
+// (2) THE SURGE: inside surgeR a chasing walker closes faster than the flag-off one (same seed, same start, 12 m out)
+{
+  const run = (flag: boolean) => { const c = newCombat(5); if (flag) on(c); const h = spawnHollow(c, FLAT, 0, 12); h.state = 'chase'; for (let i = 0; i < 60; i++) stepCombat(c, FLAT, { x: 0, y: 0, z: 0 }, DT); return 12 - Math.hypot(h.x, h.z) }
+  const off = run(false), onn = run(true)
+  ok(onn > off * 1.35, `the surge: 1 s at 12 m closes ${onn.toFixed(2)} m flag on vs ${off.toFixed(2)} m off`)
+}
+
+// (3) THE FLANK: a roused pack of four, 22 m out, comes UP round the keeper on spread bearings (the rise puts each on its own
+// flank), not down one line
+const spread = (flag: boolean) => {
+  const c = newCombat(9); if (flag) on(c)
+  const ids = [0, 1, 2, 3].map(i => { const h = spawnHollow(c, FLAT, 22 + (i % 2), (i - 1.5) * 1.2); h.state = 'chase'; return h.id })
+  groupPack(c, ids)
+  for (let i = 0; i < 120; i++) stepCombat(c, FLAT, { x: 0, y: 0, z: 0 }, DT)
+  const b = c.hollows.map(h => Math.atan2(h.x, h.z)).sort((a, b) => a - b)
+  return ((b[b.length - 1] - b[0]) * 180) / Math.PI
+}
+{
+  const off = spread(false), onn = spread(true)
+  ok(onn > 120, `the flank: a pack of four spans ${onn.toFixed(0)} deg round the keeper (> 120)`)
+  ok(off < 30, `control: flag off it comes down one line (${off.toFixed(0)} deg)`)
+}
+
+// (4) THE RISE: a walker on the keeper but 30 m out sinks (its tell), then comes up inside riseR, harmless while it rises
+{
+  const c = on(newCombat(3)), h = spawnHollow(c, FLAT, 0, 30); h.state = 'chase'
+  let sank = false, t = 0
+  for (; t < H2.sinkT + H2.riseT + 0.2; t += DT) { stepCombat(c, FLAT, { x: 0, y: 0, z: 0 }, DT); if (h.y < -1) sank = true }
+  const d = Math.hypot(h.x, h.z)
+  ok(sank, 'the rise: it went down into the ground first')
+  ok(d >= H2.riseR[0] - 0.5 && d <= H2.riseR[1] + 0.5 && h.y === 0, `and came up ${d.toFixed(1)} m from the keeper, standing (y ${h.y.toFixed(2)})`)
+  ok(h.rose === true, 'it rises once (rose set)')
+  const u = newCombat(3), g = spawnHollow(u, FLAT, 0, 30); g.state = 'chase'
+  for (let i = 0; i < 100; i++) stepCombat(u, FLAT, { x: 0, y: 0, z: 0 }, DT)
+  ok(Math.hypot(g.x, g.z) > 24, 'control: flag off it walks in from 30 m')
+  // a pooler never rises (it pools on drained ground; the rise is a walker's)
+  const p = on(newCombat(3)), q = spawnHollow(p, FLAT, 0, 30, 'crawler'); q.state = 'chase'
+  for (let i = 0; i < 100; i++) stepCombat(p, FLAT, { x: 0, y: 0, z: 0 }, DT)
+  ok(q.rise === undefined && !q.rose && Math.hypot(q.x, q.z) > 20, 'a pooler does not rise')
+}
+
+// (5) THE REACH + THE TELL: longer lunge, LONGER windup (readable), and never more than maxWinding at once
+{
+  const W = h2Walker(SHAMBLER)
+  ok(W.lungeRange > SHAMBLER.lungeRange && W.lungeSpeed * W.lungeTime > SHAMBLER.lungeSpeed * SHAMBLER.lungeTime, 'the lunge reaches further')
+  ok(W.windup > SHAMBLER.windup, `and its windup is longer (${W.windup.toFixed(2)} s vs ${SHAMBLER.windup}): the tell reads`)
+  ok(W.damage === SHAMBLER.damage && W.hp === SHAMBLER.hp, 'hp and damage untouched (guns = damage)')
+  const c = on(newCombat(4)); c.keeper.hp = 1e6; c.keeper.maxHp = 1e6
+  for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2, h = spawnHollow(c, FLAT, Math.sin(a) * 2.4, Math.cos(a) * 2.4); h.state = 'chase' }
+  let most = 0
+  for (let i = 0; i < 600; i++) { stepCombat(c, FLAT, { x: 0, y: 0, z: 0 }, DT); most = Math.max(most, c.hollows.filter(h => h.state === 'windup' || h.state === 'lunge').length) }
+  ok(most <= 2 && most >= 1, `five round the keeper: at most ${most} wind up at once (<= 2, the design number)`)
+  const u = newCombat(4); u.keeper.hp = 1e6; u.keeper.maxHp = 1e6
+  for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2, h = spawnHollow(u, FLAT, Math.sin(a) * 2.4, Math.cos(a) * 2.4); h.state = 'chase' }
+  let uMost = 0
+  for (let i = 0; i < 120; i++) { stepCombat(u, FLAT, { x: 0, y: 0, z: 0 }, DT); uMost = Math.max(uMost, u.hollows.filter(h => h.state === 'windup' || h.state === 'lunge').length) }
+  ok(uMost >= 4, `control: flag off all of them wind up together (${uMost})`)
+}
+
+// (6) THE LEAD: a flit's spit at a keeper walking sideways is aimed ahead of them, flag off at where they stand
+const spitAim = (flag: boolean) => {
+  const c = newCombat(2); if (flag) on(c)
+  const h = spawnHollow(c, FLAT, 0, 12, 'floater'); h.state = 'charge'; h.t = 0.2; h.shots = 1
+  const feet = { x: 0, y: 0, z: 0 }
+  for (let i = 0; i < 30 && !c.spits.length; i++) { feet.x += 4 * DT; stepCombat(c, FLAT, feet, DT) }
+  const p = c.spits[0]
+  return p ? Math.atan2(p.vx, -p.vz) - Math.atan2(feet.x - h.x, -(feet.z - h.z)) : NaN
+}
+{
+  const off = spitAim(false), onn = spitAim(true)
+  ok(Math.abs(off) < 0.02, `control: flag off it spits at where the keeper is (${off.toFixed(3)} rad off)`)
+  ok(onn > 0.1, `the lead: flag on it spits ahead of a keeper walking +x (${onn.toFixed(3)} rad ahead)`)
+}
+
+// (7) THE PACK: populate makes 4-6 to a pack, up to two flits (flag off: PACK's 3-5, one)
+{
+  const c = on(newCombat(41)); populate(c, FLAT, 0, 0, 40)
+  const packs = new Map<number, { n: number; f: number }>()
+  for (const h of c.hollows) if (h.pack) { const p = packs.get(h.pack) ?? { n: 0, f: 0 }; p.n++; if (h.kind === 'floater') p.f++; packs.set(h.pack, p) }
+  const vs = [...packs.values()]
+  ok(vs.length >= 3 && vs.every(p => p.n <= H2.pack.max && p.f <= H2.pack.floaters), `packs of <= ${H2.pack.max}, <= ${H2.pack.floaters} flits (${vs.map(p => `${p.n}/${p.f}`).join(' ')})`)
+  ok(vs.some(p => p.n >= 5), 'and some are bigger than flag-off packs allow (5+)')
+}
+
+// (8) THE NEWBORN'S PACK FIGHT (wilds-sim's newcomer bot, default Repeater): the M358 target band
+const fight = (flag: boolean, kinds: HollowKind[], n: number) => {
+  let taken = 0, died = 0, hit = 0
+  for (let s = 1; s <= n; s++) {
+    let k = 0
+    const r = packFight(s, kinds, (c, ids) => { if (flag) c.hollows2 = true; groupPack(c, ids); let hp = c.keeper.hp
+      Object.defineProperty(c.keeper, 'hp', { get: () => hp, set: (v: number) => { if (v < hp) k++; hp = v }, configurable: true }) })
+    taken += r.taken; if (r.died) died++; if (k) hit++
+  }
+  return { taken: taken / n, died, hit }
+}
+{
+  const P: HollowKind[] = ['shambler', 'shambler', 'shambler', 'shambler', 'floater'], N = 60
+  const off = fight(false, P, N), onn = fight(true, P, N)
+  console.log(`  pack 4 walkers + 1 flit, ${N} fights: off taken ${off.taken.toFixed(1)} died ${off.died} hit ${off.hit} | on taken ${onn.taken.toFixed(1)} died ${onn.died} hit ${onn.hit}`)
+  ok(off.taken < 3 && off.died === 0, `before (flag off): a pack costs the newborn ${off.taken.toFixed(1)} hp (the easy fight the testers found)`)
+  ok(onn.taken >= 25 && onn.taken <= 50, `after: a pack costs ${onn.taken.toFixed(1)} hp of 100 (target 25-50)`)
+  ok(onn.died <= N * 0.1, `deaths rare: ${onn.died}/${N} (<= 10%)`)
+  ok(onn.hit >= N * 0.75, `something lands in most fights: ${onn.hit}/${N}`)
+}
+void FLOATER
+console.log(`hollows2.test: ${pass} passed, ${fail} failed`)
+if (fail) process.exit(1)
