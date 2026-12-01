@@ -43,6 +43,8 @@ export interface Hollow {
   lx: number; lz: number                 // lunge direction
   hitFlash: number
   hitThisLunge: boolean
+  /** BETA M348 s3 (?bubbles=1): who runs this Hollow when it is not me (zone-fight.ts), and the zone it rose in */
+  by?: string; home?: string
   /** BETA M291 hit feel: seconds this Hollow's sim holds still (a landed hit's hit-stop; set by the layer, feel only) */
   hold?: number
   /** cast statuses on this body, seconds left each (combat-casts.ts lays them; stepCombat honours and counts them down) */
@@ -196,6 +198,9 @@ export interface Combat {
    *  ease to the host's word: no AI, no spawning, no spit; a round that hits one flashes it and queues the hit in `netHits`
    *  (slice 3 sends them to the host), and never changes its hp (the host decides that). */
   remote?: boolean
+  /** BETA M348 s3 (?bubbles=1, shared/zone-fight.ts): each Hollow is remote by ITS runner (`h.by`), not by `remote` (which then
+   *  speaks for the champion only, still the one host's in s3). Unset = the old one-host path exactly. */
+  bubbles?: boolean
   /** #1651 (Alex 11-19: Hollows hunt guests too): the HOST's party mates here, by their synced spot. Each Hollow chases the
    *  NEAREST keeper (me or one of these); what reaches one of them is an event ('hurt-other'), never my hp. Unset = solo. */
   others?: { id: string; x: number; y: number; z: number }[]
@@ -359,6 +364,9 @@ export function stripSkin(c: Combat): boolean {
   popSkin(c, f); return true
 }
 
+/** is this Hollow somebody else's to run? (M348 s3: per Hollow under bubbles; else the whole sim's `remote`) */
+export const remoteH = (c: Combat, h: Hollow) => c.bubbles ? h.by !== undefined : !!c.remote
+
 export function applyNetHit(c: Combat, id: number, dmg: number) {
   const h = c.hollows.find(o => o.id === id)
   if (!h || h.hp <= 0 || !(dmg > 0) || dmg > NET_HIT_MAX) return
@@ -370,7 +378,7 @@ const bodyR = (h: Hollow) => h.kind === 'crawler' ? CRAWLER.radius * crawlerGrow
 /** M120 s2: pool every touching pair of crawlers standing on drained ground. One pass, so a chain of three pools over two steps. */
 export function mergeCrawlers(c: Combat, T: Terrain) {
   if (!c.drained) return
-  const cs = c.hollows.filter(h => h.kind === 'crawler' && h.hp > 0 && h.crumble === undefined)
+  const cs = c.hollows.filter(h => h.kind === 'crawler' && h.hp > 0 && h.crumble === undefined && !(c.bubbles && h.by !== undefined))
   if (cs.length < 2) return
   const gone = new Set<number>()
   for (let a = 0; a < cs.length; a++) for (let b = a + 1; b < cs.length; b++) {
@@ -505,7 +513,7 @@ export function punchHollow(c: Combat, T: Terrain, feet: { x: number; y: number;
   const t = pickPunchTarget({ x: feet.x, z: feet.z, y: feet.y, yaw }, cands); if (!t) return null
   const h = t.h, outcome = hollowOutcome(h.state)
   h.hitFlash = 0.12
-  if (c.remote) { (c.netHits ??= []).push({ id: h.id, dmg: FIST_DMG, head: false }); c.events.push({ kind: 'hit', id: h.id, head: false, killed: false }); return { id: h.id, outcome } }
+  if (remoteH(c, h)) { (c.netHits ??= []).push({ id: h.id, dmg: FIST_DMG, head: false }); c.events.push({ kind: 'hit', id: h.id, head: false, killed: false }); return { id: h.id, outcome } }
   h.hp -= FIST_DMG
   if (h.state !== 'lunge' && h.state !== 'charge') { h.state = 'stagger'; h.t = h.kind === 'floater' ? SHAMBLER.stagger : walkerOf(h).stagger }
   if (outcome === 'push') {
@@ -694,7 +702,7 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
       if (segDist2(ox, oy, oz, r.x, r.y, r.z, h.x, h.y + HEAD_Y, h.z) < HEAD_R * HEAD_R) { best = { h, head: true }; break }
       if (segDist2(ox, oy, oz, r.x, r.y, r.z, h.x, h.y + BODY_Y, h.z) < BODY_R * BODY_R * BODY_FIT || segDist2(ox, oy, oz, r.x, r.y, r.z, h.x, h.y + LEG_Y, h.z) < LEG_R * LEG_R) best = { h, head: false }
     }
-    if (best && c.remote) {   // M28: a non-host's round: feedback now, the host decides the damage (slice 3)
+    if (best && remoteH(c, best.h)) {   // M28: a non-host's round: feedback now, the host decides the damage (slice 3)
       const h = best.h, dmg = (best.head ? r.crit : r.dmg) * ((k.ampUntil ?? 0) > (c.clock ?? 0) ? AMP_MULT : 1)
       h.hitFlash = 0.12; r.life = 0
       ;(c.netHits ??= []).push({ id: h.id, dmg, head: best.head })
@@ -717,21 +725,22 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
   c.rounds = c.rounds.filter(r => r.life > 0)
   // a Hollow taken to 0 OUTSIDE this step (a cast lands between steps) dies like any other: event + drop. A round's kill
   // above already pushed both (11-19, sprites' prod find: it was swept here silently, no kill event, no grey matter).
-  for (const h of c.hollows) if (h.hp <= 0 && !c.events.some(e => e.kind === 'hit' && e.id === h.id && e.killed)) {
+  for (const h of c.hollows) if (h.hp <= 0 && !(c.bubbles && h.by !== undefined) && !c.events.some(e => e.kind === 'hit' && e.id === h.id && e.killed)) {
     c.events.push({ kind: 'hit', id: h.id, head: false, killed: true })
     c.drops.push({ id: c.nextId++, x: h.x, y: T.heightAt(h.x, h.z), z: h.z, amount: dropOf(c, h), age: 0 })
   }
   c.hollows = c.hollows.filter(h => h.hp > 0)
 
   // hollows
-  if (!c.remote) stepPacks(c, T, dt)
+  if (c.bubbles || !c.remote) stepPacks(c, T, dt)
   // M120: a pack with one member on the keeper (chasing, winding up, spitting) has ALL its members on them
   const roused = new Set<number>()
   for (const h of c.hollows) if (h.pack && h.state !== 'wander') roused.add(h.pack)
   for (const h of c.hollows) {
     h.hitFlash = Math.max(0, h.hitFlash - dt); h.t -= dt
-    if (h.crumble !== undefined && !c.remote) continue   // M252: crumbling with its champion's ground (stepCrumbles)
-    if (c.remote) { easeRemote(h, dt); h.y = T.heightAt(h.x, h.z) + (h.kind === 'floater' ? FLOATER.hover : 0); continue }   // M28: the host's word
+    const rem = remoteH(c, h)
+    if (h.crumble !== undefined && !rem) continue   // M252: crumbling with its champion's ground (stepCrumbles)
+    if (rem) { easeRemote(h, dt); h.y = T.heightAt(h.x, h.z) + (h.kind === 'floater' ? FLOATER.hover : 0); continue }   // M28: the host's word
     if (h.hold) { h.hold = Math.max(0, h.hold - dt); continue }   // M291: hit-stop (a 30-60 ms hold; the keeper is never held)
     if (h.fx) {
       for (const key in h.fx) { const kk = key as HollowFx; h.fx[kk] = Math.max(0, (h.fx[kk] ?? 0) - dt) }
@@ -838,7 +847,7 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
   c.hollows = c.hollows.filter(h => h.hp > 0)
   stepCrumbles(c, T, dt)   // M252: the fallen champions' ground, and the Hollows crumbling with it
   // M120 s2: crawlers that touch on drained ground POOL into one (mass, hp, strength add); the bigger keeps its id
-  if (!c.remote) mergeCrawlers(c, T)
+  if (c.bubbles || !c.remote) mergeCrawlers(c, T)
   // keep a crowd from stacking into one body
   for (let a = 0; a < c.hollows.length; a++) for (let b = a + 1; b < c.hollows.length; b++) {
     const A = c.hollows[a], B = c.hollows[b], dx = B.x - A.x, dz = B.z - A.z, d = Math.hypot(dx, dz), min = bodyR(A) + bodyR(B)

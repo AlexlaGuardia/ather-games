@@ -3,8 +3,12 @@
 // PASS = 0 flag OFF on B: B has no book and A (on) hears no zone claim from B; 1 both on, A and B 400 m apart: each owns its own
 //   zone and the two books agree; 2 B walks into A's zone: A keeps it (first in wins), B's old zone empties, in both books, and A's
 //   zone never changed hands; 3 A's tab closes: B takes A's zone within a few seconds; 4 no page errors.
-// SETUP (stated): positions by wmGoto + tp, keepers' health set high (Hollows may come). Fight behaviour is NOT read here (s2 has no
-//   effect on it; m156-champ-check --alone is the control for that).
+// s3 (BETA M348 s3, each zone owner runs its zones' Hollows): 1f A and B (580 m apart, B > 450 m from the party starter A) each RUN
+//   Hollows in their own zone, and each draws the other's (no host radius); 2f B in A's zone: B runs none there, every Hollow B draws
+//   in A's zone is A's, the same ids on both, no duplicate ids; 3f A's tab closes mid-fight (one of A's Hollows hurt to half): B runs
+//   A's Hollows, same ids, the hurt one's hp unchanged.
+// SETUP (stated): positions by wmGoto + tp, keepers' health set high (Hollows come); the leg-3 hurt is set on A's sim by the hook.
+//   Flag-off fight: m156-champ-check --alone is the control.
 //   npx tsx scripts/m348-zones-check.mts [--url https://ather.games]
 import puppeteer, { type Page } from 'puppeteer-core'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
@@ -54,7 +58,11 @@ const mine = (p: Page) => ev(p, '__zones', 'mine') as Promise<string[] | undefin
 const show = async (p: Page) => JSON.stringify({ owners: await owners(p), mine: await mine(p), heard: await ev(p, '__zones', 'heard'), why: await ev(p, '__zones', 'why'), me: await p.evaluate(() => { const s = (window as any).__ather?.state?.(); return s ? [Math.round(s.px), Math.round(s.pz)] : null }) })
 // zone centres (200 m cells, tile 0 spans -500..500, so cell g spans g*200-500..+200): A in 1,3 (-200, 200); B in 3,3 (200, 200), 400 m off
 const same = (x?: Record<string, string>, y?: Record<string, string>) => !!x && !!y && JSON.stringify(Object.entries(x).sort()) === JSON.stringify(Object.entries(y).sort())
-const ZA = '1,3', ZB = '3,3', PA = { x: -200, z: 200 }, PB = { x: 200, z: 200 }
+const ZA = '1,3', ZB = '4,3', PA = { x: -200, z: 200 }, PB = { x: 380, z: 200 }
+type FH = { id: number; by: string | null; home: string | null; hp: number; x: number; z: number }
+const fight = (p: Page) => ev(p, '__zones', 'fight') as Promise<{ on: boolean; handed: number; took: number; sent: number; heard: number; hollows: FH[] } | undefined>
+const inZ = (hs: FH[] | undefined, z: string) => (hs ?? []).filter(h => (h.home ?? '') === z)
+const fsum = async (p: Page) => { const f = await fight(p); if (!f) return 'no fight'; const by: Record<string, number> = {}; for (const h of f.hollows) { const k = `${h.home}:${h.by ? h.by.slice(0, 6) : 'me'}`; by[k] = (by[k] ?? 0) + 1 } return JSON.stringify({ on: f.on, handed: f.handed, took: f.took, sent: f.sent, heard: f.heard, by }) }
 try {
   const a = await open('A', IDA), b = await open('B', IDB)
   await load(a, true); await wilds(a); await near(a, PA.x, PA.z)
@@ -74,6 +82,12 @@ try {
   const agree = async () => { const oa = await owners(a), ob = await owners(b); return oa?.[ZA] === IDA && oa?.[ZB] === IDB && ob?.[ZA] === IDA && ob?.[ZB] === IDB && same(oa, ob) && (await mine(a))?.join() === ZA && (await mine(b))?.join() === ZB }
   ok(await poll(agree, 30000), `1. A owns ${ZA}, B owns ${ZB}, both books agree (A ${await show(a)} / B ${await show(b)})`)
   ok((await ev(b, '__zones', 'heardFrom'))?.[IDA] > 0 && (await ev(a, '__zones', 'heardFrom'))?.[IDB] > 0, '1. each heard the other\'s claims on the relay')
+  // 1f: each runs its own zone's Hollows; each draws the other's, 580 m off (B is past the old 450 m box round the starter)
+  const own = async () => { const fa = await fight(a), fb = await fight(b)
+    return !!fa?.on && !!fb?.on && inZ(fa.hollows, ZA).filter(h => !h.by).length > 0 && inZ(fb.hollows, ZB).filter(h => !h.by).length > 0 }
+  ok(await poll(own, 60000), `1f. A runs Hollows in ${ZA}, B runs Hollows in ${ZB} (A ${await fsum(a)} / B ${await fsum(b)})`)
+  ok(await poll(async () => inZ((await fight(b))?.hollows, ZA).some(h => h.by === IDA) && inZ((await fight(a))?.hollows, ZB).some(h => h.by === IDB), 20000), '1f. each draws the other\'s Hollows as theirs (no host radius)')
+  ok(inZ((await fight(a))?.hollows, ZB).every(h => h.by === IDB) && inZ((await fight(b))?.hollows, ZA).every(h => h.by === IDA), '1f. nobody runs a Hollow of the other\'s zone')
   const logA0 = ((await ev(a, '__zones', 'log')) as any[]).filter(h => h.zone === ZA).length
 
   // 2: B walks into A's zone
@@ -85,12 +99,30 @@ try {
   const logA = ((await ev(a, '__zones', 'log')) as any[]).filter(h => h.zone === ZA)
   ok(logA.length === logA0, `2. ${ZA} never changed hands in A's book (${JSON.stringify(logA)})`)
   ok(((await ev(b, '__zones', 'log')) as any[]).some(h => h.zone === ZB && h.from === IDB && h.to === null), `2. B's book logs ${ZB} emptying`)
+  // 2f: the same Hollows on both, no duplicates, none of A's zone run by B
+  const shared = async () => { const fa = await fight(a), fb = await fight(b); if (!fa || !fb) return false
+    const ra = inZ(fa.hollows, ZA).filter(h => !h.by).map(h => h.id), db = inZ(fb.hollows, ZA), idsB = new Set(db.map(h => h.id))
+    return ra.length > 0 && db.every(h => h.by === IDA) && ra.every(id => idsB.has(id)) && db.every(h => ra.includes(h.id)) }
+  ok(await poll(shared, 20000), `2f. in ${ZA} B draws exactly A's Hollows, all run by A (A ${await fsum(a)} / B ${await fsum(b)})`)
+  { const fb = await fight(b), ids = (fb?.hollows ?? []).map(h => h.id); ok(new Set(ids).size === ids.length, `2f. no duplicate Hollow ids on B (${ids.length})`) }
+  // mid-fight: hurt the A Hollow nearest B to half, on A's sim; B must see it at half before A goes
+  const hurt = await a.evaluate((bx: number, bz: number) => { const c = (window as any).__ather.combat(); const hs = c.hollows.filter((h: any) => h.by === undefined && h.hp > 0)
+    hs.sort((p: any, q: any) => Math.hypot(p.x - bx, p.z - bz) - Math.hypot(q.x - bx, q.z - bz)); const h = hs[0]; if (!h) return null; h.hp = Math.ceil(h.maxHp / 2); return { id: h.id, hp: h.hp } }, PA.x + 20, PA.z + 10)
+  ok(!!hurt && await poll(async () => (await fight(b))?.hollows.some(h => h.id === hurt.id && h.hp === hurt.hp), 10000), `2f. A's Hollow ${hurt?.id} hurt to ${hurt?.hp}: B draws it at that hp`)
+  const before = inZ((await fight(b))?.hollows, ZA).map(h => h.id)
 
   // 3: A's tab closes
   await a.close()
   const s3 = await poll(async () => (await owners(b))?.[ZA] === IDB && (await mine(b))?.join() === ZA, 30000)
   ok(s3 > 0 && s3 < 15, `3. A gone: B takes ${ZA} in ${s3.toFixed(1)} s (want < 15) (B ${await show(b)})`)
   ok(((await ev(b, '__zones', 'log')) as any[]).some(h => h.zone === ZA && h.from === IDA && h.to === IDB && h.why === 'gone'), '3. B\'s book logs the handover as gone')
+  // 3f: the fight carries over: B runs A's Hollows (same ids), the hurt one at the same hp, never reset
+  const carried = await poll(async () => { const fb = await fight(b); return !!fb && (fb.hollows.find(h => h.id === hurt?.id)?.by === null) }, 15000)
+  const fb3 = await fight(b), hh = fb3?.hollows.find(h => h.id === hurt?.id)
+  ok(carried > 0 && (fb3?.took ?? 0) > 0, `3f. B runs A's Hollows now (took ${fb3?.took}, in ${carried.toFixed(1)} s) (B ${await fsum(b)})`)
+  ok(!!hh && hh.hp === hurt?.hp, `3f. the hurt one keeps its hp: ${hh?.hp} (was ${hurt?.hp})`)
+  { const now = new Set((fb3?.hollows ?? []).map(h => h.id)), kept = before.filter(id => now.has(id)).length
+    ok(before.length > 0 && kept >= Math.ceil(before.length * 0.8) && (fb3?.hollows ?? []).filter(h => h.home === ZA).every(h => h.by === null), `3f. the same Hollows: ${kept}/${before.length} of A's ids still here, all B's to run`) }
 } catch (e) { ok(false, `threw: ${String(e).slice(0, 300)}`) }
 ok(errs.length === 0, `4. no page errors (${errs.slice(0, 3).join(' | ')})`)
 await br.close()
