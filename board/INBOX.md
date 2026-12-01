@@ -338,3 +338,4 @@
 - 12-01 07:0x Alex: pings say "chord" (answers lark 12-01a / M347 wording).
 - 12-01 07:0x Alex: "we will have to spoon feed the newborns all the options in the tutorial so they even know whats where" -> M351 guided intro grows into a full walkthrough of every panel/option.
 - 12-01 10:3x Alex: testers weren't impressed by champions (bosses): 'way too easy' -> wants a FULL REWORK of champions.
+- 12-01 10:5x Alex: new MODEL for the champions too: 'the old one isn't intimidating at all' (part of M357 rework).
