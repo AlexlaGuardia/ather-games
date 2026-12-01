@@ -64,18 +64,20 @@ ok(N.roads.every(r => r.pts.every(([x, z]) => Math.abs(x) <= hx && Math.abs(z) <
 const N2 = nyxOverlay(meta, id => id === 'veradyn' ? [{ name: 'Test door', at: { x: 1, z: 2 } }] : [])
 ok(near(N2.pois.find(p => p.kind === 'shop'), 1, 2), 'shop doors come from doors()')
 
-// 3b. M105 s2: the overview declutter. Wilds at the overview's scale (~31 m a screen px: 1000 m tiles at ~32 px): only the major
+// 3b. M105 s2: the overview declutter. Wilds at the overview's scale (~48 m a screen px at 1280): only the major
 // kinds get labels, every settlement + the fair + the arrival among them, no crossing labelled, and two labels never overlap
 {
-  const L = overviewLabels(W.pois, 31), labelled = W.pois.filter((_, k) => L[k])
+  const L = overviewLabels(W.pois, 48), labelled = W.pois.filter((_, k) => L[k])
   ok(labelled.length > 0 && labelled.length <= 16, `Wilds overview labels a sane count (${labelled.length} <= 16)`)
   ok(labelled.every(p => !OVERVIEW_MINOR.has(p.kind)) && W.pois.filter(p => OVERVIEW_MINOR.has(p.kind)).length > 100, 'no crossing / neck labelled; they are the minor specks')
-  ok(['arrival', 'fair'].every(k => labelled.some(p => p.kind === k)), 'the arrival + the fair keep their labels')
+  ok(['arrival', 'fair'].every(k => labelled.some(p => p.kind === k)), `the arrival + the fair keep their labels (${labelled.map(p => p.kind).join(',')})`)
   ok(labelled.filter(p => p.kind === 'settlement').length >= sets.length - 2, `settlements keep their labels (${labelled.filter(p => p.kind === 'settlement').length}/${sets.length})`)
   const two = overviewLabels([{ kind: 'place', name: 'Aaaa', x: 0, z: 0 }, { kind: 'settlement', name: 'Bbbb', x: 10, z: 0 }], 1)
-  ok(!two[0] && two[1], 'an overlapping pair keeps the higher-ranked label (settlement over place)')
+  const three = overviewLabels([{ kind: 'place', name: 'Aaaa', x: 0, z: 0 }, { kind: 'settlement', name: 'Bbbb', x: 0, z: 0 }, { kind: 'place', name: 'Cccc', x: 0, z: 0 }, { kind: 'place', name: 'Dddd', x: 0, z: 0 }, { kind: 'place', name: 'Eeee', x: 0, z: 0 }], 1)
+  ok(three.filter(Boolean).length === 4 && !three[4] && three[1]?.anchor === 'start', 'five labels on one spot: four take right/left/above/below (settlement first, on the right), the fifth drops')
+  ok(!!two[0] && two[1]?.anchor === 'start' && two[0].anchor !== 'start', 'an overlapping pair: the settlement keeps the right, the place moves')
   const apart = overviewLabels([{ kind: 'place', name: 'Aaaa', x: 0, z: 0 }, { kind: 'settlement', name: 'Bbbb', x: 0, z: 100 }], 1)
-  ok(apart[0] && apart[1], 'labels apart both stay')
+  ok(!!apart[0] && !!apart[1], 'labels apart both stay')
   ok(!overviewLabels([{ kind: 'crossing', name: 'path crossing', x: 0, z: 0 }], 1)[0], 'a lone crossing is never labelled')
 }
 

@@ -39,17 +39,28 @@ export const OVERVIEW_LABEL: ReadonlySet<PoiKind> = new Set(['settlement', 'fair
  *  The tile view and Fly still draw them full size with their labels. */
 export const OVERVIEW_MINOR: ReadonlySet<PoiKind> = new Set(['neck', 'crossing', 'shop'])
 /** overview label priority (lower = placed first, wins a collision) */
-const LABEL_RANK: Partial<Record<PoiKind, number>> = { arrival: 0, settlement: 1, fair: 1, moonwell: 1, gate: 2, stop: 2, zone: 3, garden: 4, place: 5 }
-/** M105 s2: which overview POIs get a label: OVERVIEW_LABEL kinds only, best rank first, and a label whose box (`mPerPx` metres a
- *  screen px; 9 px monospace, about 5.6 px a character) would overlap one already placed is dropped. Returns one flag per POI. */
-export function overviewLabels(pois: readonly Poi[], mPerPx: number): boolean[] {
-  const out = pois.map(() => false), placed: [number, number, number, number][] = []
+const LABEL_RANK: Partial<Record<PoiKind, number>> = { arrival: 0, fair: 0, settlement: 1, moonwell: 1, gate: 2, stop: 2, zone: 3, garden: 4, place: 5 }
+/** the overview's label text: the arrival's long name shortens (the tile view + Fly keep the full one) */
+export const overviewLabelText = (p: Poi) => p.kind === 'arrival' && p.name.startsWith('arrival') ? 'arrival' : p.name
+/** a placed overview label: offset from the marker in screen px, and its SVG text-anchor */
+export interface OvLabel { dx: number; dy: number; anchor: 'start' | 'end' | 'middle' }
+// right, left, above, below (dx, dy = the text baseline point, px)
+const SPOTS: readonly OvLabel[] = [{ dx: 4, dy: 3, anchor: 'start' }, { dx: -4, dy: 3, anchor: 'end' }, { dx: 0, dy: -8, anchor: 'middle' }, { dx: 0, dy: 14, anchor: 'middle' }]
+/** M105 s2: which overview POIs get a label, and where: OVERVIEW_LABEL kinds only, best rank first; each tries right, left, above,
+ *  below its marker and takes the first spot whose box (`mPerPx` metres a screen px; 9 px monospace, about 5.6 px a character)
+ *  overlaps no label already placed; with none free it is dropped. One entry per POI (null = no label). */
+export function overviewLabels(pois: readonly Poi[], mPerPx: number): (OvLabel | null)[] {
+  const out: (OvLabel | null)[] = pois.map(() => null), placed: [number, number, number, number][] = []
   const order = pois.map((p, i) => i).filter(i => OVERVIEW_LABEL.has(pois[i].kind))
     .sort((a, b) => (LABEL_RANK[pois[a].kind] ?? 9) - (LABEL_RANK[pois[b].kind] ?? 9) || a - b)
   for (const i of order) {
-    const p = pois[i], x0 = p.x + 4 * mPerPx, x1 = x0 + p.name.length * 5.6 * mPerPx, z0 = p.z - 6 * mPerPx, z1 = p.z + 5 * mPerPx
-    if (placed.some(([a, b, c, d]) => x0 < c && x1 > a && z0 < d && z1 > b)) continue
-    placed.push([x0, z0, x1, z1]); out[i] = true
+    const p = pois[i], w = overviewLabelText(p).length * 5.6
+    for (const sp of SPOTS) {
+      const l = sp.anchor === 'start' ? sp.dx : sp.anchor === 'end' ? sp.dx - w : -w / 2
+      const x0 = p.x + l * mPerPx, x1 = x0 + w * mPerPx, z0 = p.z + (sp.dy - 9) * mPerPx, z1 = p.z + (sp.dy + 2) * mPerPx
+      if (placed.some(([a, b, c, d]) => x0 < c && x1 > a && z0 < d && z1 > b)) continue
+      placed.push([x0, z0, x1, z1]); out[i] = sp; break
+    }
   }
   return out
 }

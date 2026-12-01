@@ -4,7 +4,7 @@
 // the tile view sculpts + the draft's edits; the open tile outlined; click a tile to open it. Redrawn when the tile changes and
 // after each stroke / undo (rev), not per brush tick. Pure half: builder-overview.ts.
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { POI_COLOR, ROAD_COLOR, OVERVIEW_MINOR, overviewLabels, type Overlay } from './builder-pois'
+import { POI_COLOR, ROAD_COLOR, OVERVIEW_MINOR, overviewLabels, overviewLabelText, type Overlay } from './builder-pois'
 import { overviewLayout, overviewHeights, overviewRGBA, tileAtPixel, tileBox, type OvTile, type OvSource } from './builder-overview'
 
 export interface OverviewProps {
@@ -103,7 +103,7 @@ export default function BuilderOverview({ tiles, tile, onPick, source, edits, wa
                       {minor
                         ? <circle cx={p.x} cy={p.z} r={1.1 * m} fill={POI_COLOR[p.kind]} fillOpacity={0.45} />
                         : <circle cx={p.x} cy={p.z} r={3.2 * m} fill={POI_COLOR[p.kind]} stroke="black" strokeWidth={0.8} vectorEffect="non-scaling-stroke" />}
-                      {lab[k] && <text x={p.x + 4 * m} y={p.z + 3 * m} fontSize={9 * m} fill="white" stroke="black" strokeWidth={2.5 * m} paintOrder="stroke" fontFamily="ui-monospace, monospace">{p.name}</text>}
+                      {lab[k] && <text x={p.x + lab[k]!.dx * m} y={p.z + lab[k]!.dy * m} textAnchor={lab[k]!.anchor} fontSize={9 * m} fill="white" stroke="black" strokeWidth={2.5 * m} paintOrder="stroke" fontFamily="ui-monospace, monospace">{overviewLabelText(p)}</text>}
                     </g>
                   ) })
               })()}
