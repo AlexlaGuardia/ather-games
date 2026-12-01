@@ -156,7 +156,7 @@ async function movesLeg(base: Record<string, unknown>, rule: Record<string, unkn
     const iv = setInterval(() => { if (q.state !== 'act' || performance.now() - w0 > 30000) { clearInterval(iv); const s2 = A.state(); res({ hit: hp0 - k.hp, went: Math.hypot(q.x - x0, q.z - z0), was: l, kick: Math.hypot(s2.px - s.px, s2.pz - s.pz) }); q.state = 'idle'; q.t = 999 } }, 20) })) as any
   ok(g.hit > 0 && g.went > 2, `m2. the LUNGE hurts the keeper on its path (${g.hit}; it went ${g.went.toFixed(1)} m at a keeper ${g.was.toFixed(1)} m off)`)
   // m3 knockback: the slam shoves the keeper away, capped
-  await near(h, K.x, K.z + 3.5); await hold(); await sleep(800)
+  await hold(); { const q = await champ(h); await h.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z), q!.x, q!.z + 3.5) }; await sleep(800)   // 3.5 m off it, wherever the lunge left it
   const p0 = await kp()
   await h.evaluate(() => { const C = (window as any).__ather.combat(), q = C.champ, s = (window as any).__ather.state(); q.ax = s.px - q.x; q.az = s.pz - q.z; const l = Math.hypot(q.ax, q.az) || 1; q.ax /= l; q.az /= l; q.queue = []; q.tearing = false; q.attack = 'slam'; q.state = 'windup'; q.t = 0.02 })
   await sleep(2500); await hold()
