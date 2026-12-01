@@ -12,9 +12,11 @@
 //   4. 1280x800, 0 page errors. Run on the EliteDesk only (the Wilds): tools/edesk-check.sh scripts/m358-hollows2-check.mts
 //   npx tsx scripts/m358-hollows2-check.mts [--url https://ather.games] [--out dir]
 import puppeteer from 'puppeteer-core'
+import { mkdirSync } from 'node:fs'
 import { gateToWilds, GATE_PROMPT } from './lib/glade-gate.mts'   // M172: E at the Glade's gate opens the fold map; the Wilds is a stop on it
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp')
+mkdirSync(out, { recursive: true })   // s2: a missing --out dir silently ate every shot (screenshot().catch)
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
