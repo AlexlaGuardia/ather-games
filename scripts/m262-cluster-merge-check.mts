@@ -202,7 +202,12 @@ try {
   ok(await waitCard(A, c => !c.asked && c.members.length === 0, 20000), `A's card: the lapsed ask is gone (${JSON.stringify(await card(A))})`)
   ok(!(await veil(A)) && !(await veil(B)), 'no load screen on a lapse')
   // 4 accept
+  const aPosts: string[] = []
+  A.on('request', r => { if (r.method() === 'POST' && r.url().endsWith('/api/cluster')) aPosts.push(`> ${r.postData()}`) })
+  A.on('response', async r => { if (r.request().method() === 'POST' && r.url().endsWith('/api/cluster')) aPosts.push(`< ${r.status()} ${(await r.text().catch(() => '')).slice(0, 120)}`) })
   ok(await ask(A), 'A asks a third time')
+  await sleep(1500)
+  console.log(`  (A's third ask: ${JSON.stringify(aPosts)}; A's card: ${JSON.stringify(await card(A))})`)
   // B's card must hold THIS ask, not the one that lapsed at 3b: her card re-reads every 8 s, and a Join on the lapsed card answers a
   // dead offer ('No such offer for you'). Pin it to the server's one live invite by id (data-cluster-invite = the cluster id).
   ok(await poll(async () => C.invitesFor(KB.id).length === 1, 10000), 'the server holds the third ask for B')
