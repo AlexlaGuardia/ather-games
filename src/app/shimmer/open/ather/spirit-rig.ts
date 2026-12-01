@@ -51,13 +51,15 @@ export const CADENCE_MAX = 5.5
 /** m/s of feet when she only turns on the spot: metres per radian */
 export const TURN_R = 0.16
 export const STILL = 0.03   // m/s under this she stands
+/** her trot's sit (0..1) past this plays the sit / lie clip: the trot moves no foot while she is over it (M132, she gets up, then walks) */
+export const SIT_CLIP = 0.4
 /** s to fade INTO each clip (lying down and getting up are slow; her first step is not) */
 export const FADE: Record<RigClip, number> = { idle: 0.25, walk: 0.14, run: 0.16, sit: 0.6, lie: 0.6 }
 
 /** the clip for this pose; v = her real ground speed (smoothed), turn = |yaw rate| rad/s */
 export function rigClip(p: Pick<TrotPose, 'mode' | 'sit'> & { lie?: boolean }, v: number, turn: number, prev: RigClip, runAt: [number, number], hasLie = false): RigClip {
   if (p.mode === 'hopDown' || p.mode === 'hopUp') return 'run'   // legs reaching through the air on and off the perch
-  if (p.sit > 0.4) return p.lie && hasLie ? 'lie' : 'sit'
+  if (p.sit > SIT_CLIP) return p.lie && hasLie ? 'lie' : 'sit'
   if (v > STILL) return v >= (prev === 'run' ? runAt[1] : runAt[0]) ? 'run' : 'walk'
   return turn > 0.5 ? 'walk' : 'idle'
 }
