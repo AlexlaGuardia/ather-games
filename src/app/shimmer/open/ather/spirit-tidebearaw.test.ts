@@ -7,7 +7,7 @@ import { PUBLIC_FORMS } from './spirit-public'
 import { GALLERY } from '../../dev/editors/spirit-gallery'
 let pass = 0; const fails: string[] = []
 const ok = (c: boolean, m: string) => { if (c) pass++; else fails.push(m) }
-const CANON = '/root/athernyx/CANON/world/spirits-species.md', DIR = 'docs/looks/m244-tidebear-2026-11-30', BIP = 'docs/looks/biped-bear-2026-11-30'
+const CANON = '/root/athernyx/CANON/world/spirits-species.md', DIR = 'docs/looks/m244-tidebear-2026-11-30', BIP = 'docs/looks/biped-bear-2026-11-30', BIP3 = 'docs/looks/biped-bear-2026-12-01'
 // names: word for word off the canon line 'Tidebear (Water): Tidebrok . Hibernyx (Virtuoso, pure; ruled 2026-07-05) . Tidebvex . Tidebmyr'
 const line = existsSync(CANON) ? readFileSync(CANON, 'utf8').split('\n').find(x => x.includes('**Tidebear (Water):**')) ?? '' : ''
 const canon = line.replace(/.*\*\*Tidebear \(Water\):\*\*/, '').replace(/\*|\([^)]*\)/g, '').split('·').map(x => x.trim())
@@ -22,7 +22,8 @@ const parent = SECOND_FORMS['water-bear']!.water!, M: Record<string, any> = {}, 
 // M311 s2: the upright three read the biped metrics (rig_bipbear.py / rig_hibup.py); Q = the four-leg sheet-31 metrics
 for (const n of looks) {
   const bip = TIDEBEAR_BIPED.has(n), L = TIDEBEAR_AWAKENED[n], q = Q[n] = JSON.parse(readFileSync(`${DIR}/${n}-metrics.json`, 'utf8'))
-  const m = M[n] = bip ? JSON.parse(readFileSync(`${BIP}/${n}-biped-metrics.json`, 'utf8')) : q
+  // M311 s3: Tidebrok + Tidebvex re-sculpted upright (docs/looks/biped-bear-2026-12-01); Hibernyx stays on her s2 metrics
+  const m = M[n] = bip ? JSON.parse(readFileSync(`${n === 'hibernyx' ? BIP : BIP3}/${n}-biped-metrics.json`, 'utf8')) : q
   ok(L.url === `/open/spirits/${n}-rigged.glb` && existsSync(`public${L.url}`) && statSync(`public${L.url}`).size === m.glb_bytes, `${n}: her glb is in public/ and is the one the metrics measured (${m.glb_bytes} B)`)
   ok(existsSync(`public/open/spirits/${n}-icon.png`), `${n}: gallery icon (our render)`)
   ok(!PUBLIC_FORMS.has(n), `${n}: not in PUBLIC_FORMS (PUBLIC_FORMS is the base-form list; awakenings go public by line: AWAKEN_PUBLIC_LINES)`)

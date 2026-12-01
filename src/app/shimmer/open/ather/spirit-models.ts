@@ -936,8 +936,9 @@ export const LUMEBEAR_AWAKENED: Readonly<Record<string, SpiritLook>> = {
 // M311 s2 (Alex 11-30): Tidebrok, Hibernyx and Tidebvex STAND UP on the 26-bone biped plan (docs/looks/biped-bear-2026-11-30: the first two
 // baked up off their own quad rig, Hibernyx re-sculpted upright); Tidebmyr stays on four legs. Their dials keep each one's standing top in
 // game where it stood on four legs (dial x old glb_tall / biped glb_tall); glbLen = the biped metrics' glb_long.
-export const TIDEBEAR_AW_DIAL: Readonly<Record<string, number>> = { tidebrok: 2.956, hibernyx: 3.569, tidebvex: 2.261, tidebmyr: 3.4 }
-export const TIDEBEAR_AW_LEN: Readonly<Record<string, number>> = { tidebrok: 1.1399, hibernyx: 0.6935, tidebvex: 1.1067, tidebmyr: 1.1621 }
+// M311 s3 (Alex 11-30: the baked top + bottom sets read malformed): Tidebrok + Tidebvex RE-SCULPTED upright too (docs/looks/biped-bear-2026-12-01).
+export const TIDEBEAR_AW_DIAL: Readonly<Record<string, number>> = { tidebrok: 3.072, hibernyx: 3.569, tidebvex: 2.306, tidebmyr: 3.4 }
+export const TIDEBEAR_AW_LEN: Readonly<Record<string, number>> = { tidebrok: 0.8418, hibernyx: 0.6935, tidebvex: 1.0608, tidebmyr: 1.1621 }
 /** M311 s2: the forms on the biped plan (their metrics live in docs/looks/biped-bear-2026-11-30) */
 export const TIDEBEAR_BIPED: ReadonlySet<string> = new Set(['tidebrok', 'hibernyx', 'tidebvex'])
 const tidebearAw = (name: string, aura: string): SpiritLook => {
