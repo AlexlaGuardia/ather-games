@@ -123,6 +123,8 @@ const tb = (k: K) => k.p.evaluate(() => (window as any).__tutBeat?.() ?? null) a
 /** the compass's quest glare (hearth-hud.tsx HearthCompass): its title and its bearing off the notch (deg) */
 const glare = (k: K) => k.p.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-hud="compass"] [data-glare="1"]')].filter(e => e.style.display !== 'none')
   .map(e => ({ title: e.title, rel: Number(e.dataset.rel), bright: Number(e.dataset.bright) }))) as Promise<{ title: string; rel: number; bright: number }[]>
+/** SHOT ONLY: the headless page never holds pointer lock, so the 'Click to play' card covers the centre (where the '!' is). Hide it for the shot. */
+const unveil = (k: K) => k.p.evaluate(() => { for (const e of document.querySelectorAll<HTMLElement>('div')) if (/^Click to play/.test(e.innerText?.trim() ?? '') || /^ATHER · YOUR PLOT/i.test(e.innerText?.trim() ?? '')) { let x: HTMLElement | null = e; while (x && x.getBoundingClientRect().width < 400) x = x.parentElement; if (x && x.getBoundingClientRect().width < 1000) x.style.visibility = 'hidden' } })
 try {
   { const layer = parseGladeLayer(await (await fetch(`${url}/shimmer/open/glade-edits`, { cache: 'no-store' })).json()); setGladePeople(layer.props); nodes = gladeNodes(layer.props ?? [], () => 0) }
   const k = await open(undefined, true), { p } = k
@@ -135,7 +137,7 @@ try {
   await face(k, g)
   let c: { title: string; rel: number; bright: number }[] = []
   ok(await poll(async () => { c = await glare(k); return c.length === 1 && c[0].title === FIRST_STEPS_TITLE && Math.abs(c[0].rel) < 12 }, 8000), `1. the compass marks Greg: one glare "${FIRST_STEPS_TITLE}" at the notch (${JSON.stringify(c)})`)
-  await p.screenshot({ path: `${out}/1-wake-greg.png` })
+  await unveil(k); await sleep(400); await p.screenshot({ path: `${out}/1-wake-greg.png` })
   // turn away: the glare stays on Greg's bearing (it is a mark, not a decoration of the notch)
   // (gladeAt sets the body's yaw; 'look' alone was eased back onto the body on the edesk, 11:33 run read rel 0)
   { const s = await p.evaluate(() => { const q = (window as any).__ather.state(); return { x: q.px, z: q.pz } }); await k.A('gladeAt', s.x, s.z, Math.atan2(-(g.x - s.x), -(g.z - s.z)) + 0.7) }
@@ -156,7 +158,7 @@ try {
   if (b?.on) {
     await face(k, b)
     ok(await poll(async () => { c = await glare(k); return c.length === 1 && c[0].title === FIRST_STEPS_TITLE && Math.abs(c[0].rel) < 12 }, 8000), `2. the compass mark moved with it: one glare at the notch facing the new '!' (${JSON.stringify(c)})`)
-    await p.screenshot({ path: `${out}/2-next-${r?.beat}.png` })
+    await unveil(k); await sleep(400); await p.screenshot({ path: `${out}/2-next-${r?.beat}.png` })
   }
   ok(errs.length === 0, `page errors: ${errs.length} ${errs.slice(0, 3).join(' | ')}`)
 } finally { await br.close() }
