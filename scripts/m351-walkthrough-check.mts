@@ -5,6 +5,7 @@
 //   tab does nothing) -> its click opens the Journal (exactly one open line) -> Morel W4 exact, the line glows -> E -> Morel W5 exact
 //   -> the click on the quest line unlocks: pack shut, block saved done, the director on Bonn by a TRAIL with its '!'.
 //   Leg 2: a keeper at the block presses Esc -> it ends (saved done, unlocked, on to Bonn).
+// s3: leg 4 opens with the SAFETY leg: the big one's fight is on, W11 is owed, no lock until the fight is over (then W11 shows).
 // s2: leg 3 W6 (Bonn's pruner dial), leg 4 the Wilds (W9/W10 map, W11 draw, W12 dry clip as far as headless drives it); W1 shows
 // no 'Click to play' overlay; the lit Journal tab is full strength.
 // Lines = lark batch 12-01d MAIN (athernyx 8bb05b3), literals HERE so prod is read against canon, not against the build.
@@ -200,9 +201,42 @@ const clickSel = async (p: Page, sel: string) => { const h = await p.$(sel); if 
   // in reach of the big one, hands free
   // the seed has no m70node (Chamomile's ask picks it in play): pick it as acceptM70 does, written into the save
   const all = ((await A('nodes').catch(() => [])) as any[]) ?? [], big = pickTarget(all.filter((n: any) => n.infected !== false))
-  if (big) await p.evaluate((id: string) => { const k = Object.keys(localStorage).find(k => k.endsWith('open.tutorial.v1'))!; const t = JSON.parse(localStorage.getItem(k)!); t.m70node = t.m70node ?? id; localStorage.setItem(k, JSON.stringify(t)) }, big.id)
+  const setBig = (id: string) => p.evaluate((id: string) => { const k = Object.keys(localStorage).find(k => k.endsWith('open.tutorial.v1'))!; const t = JSON.parse(localStorage.getItem(k)!); t.m70node = t.m70node ?? id; localStorage.setItem(k, JSON.stringify(t)) }, id)
   if (big) {
-    await A('tp', big.x + 20, big.z + 20).catch(() => null); await sleep(2500)
+    // s3 SAFETY LEG (hub 12-01): no lock in a fight. Wake the big one's champion first (the save names no big one yet, so W11 is not
+    // owed on the way in), THEN name it: W11 is owed mid-fight (in reach, hands free) and must NOT lock; it shows once the fight is over.
+    await A('tp', big.x, big.z + 18, 0).catch(() => null)
+    const woke = await poll(() => p.evaluate(() => !!(window as any).__ather.combat().champ), 60000)
+    ok(woke, 'safety: the big one\'s champion wakes (a fight is on)')
+    if (woke) {
+      await setBig(big.id); await sleep(600)
+      let locked = 0, owed = false, calmSeen = true
+      for (let i = 0; i < 16; i++) { const w = await J(p, `(() => { const f = window.__walk?.(); return { up: !!document.querySelector('[data-walk]'), owed: f?.owed ?? null, calm: f?.calm ?? null } })()`); if (w.up) locked++; if (w.owed === 'gun') owed = true; if (w.calm === false) calmSeen = false; await sleep(500) }
+      ok(owed && !calmSeen, `safety: W11 is owed mid-fight (owed ${owed}, the layer saw the fight ${!calmSeen})`)
+      ok(locked === 0, `safety: no lock while the big one is up (${locked}/16 samples locked)`)
+      await shot(p, 'safety-fight-no-lock')
+      const breakIt = async () => {
+        await p.evaluate(() => { const c = (window as any).__ather.combat(); c.keeper.hp = c.keeper.maxHp; const ch = c.champ; ch.hp = 1; ch.state = 'recover'; ch.t = 30 })
+        await p.waitForFunction(() => {
+          const c = (window as any).__ather.combat(), ch = c.champ
+          if (!ch || ch.state === 'submerge') return true
+          c.keeper.hp = c.keeper.maxHp; c.keeper.sinceShot = 99; c.keeper.ammo = 12; c.keeper.reloading = 0; c.keeper.bloom = 0
+          c.rounds.push({ x: ch.x, y: ch.y + 1.7, z: ch.z + 6, vx: 0, vy: 0, vz: -40, life: 1, dmg: 10, crit: 16 })
+          return false
+        }, { timeout: 60000, polling: 400 })
+      }
+      await poll(() => p.evaluate(() => (window as any).__ather.combat().champ?.state !== 'rise'), 90000)
+      try {
+        await breakIt(); ok(!(await J(p, `!!document.querySelector('[data-walk]')`)), 'safety: still no lock between bars')
+        await p.waitForFunction(() => { const ch = (window as any).__ather.combat().champ; return ch && ch.state !== 'submerge' }, { timeout: 90000 }); await breakIt()
+        await p.waitForFunction(() => { const ch = (window as any).__ather.combat().champ; return ch && ch.state !== 'submerge' && ch.bar === 2 }, { timeout: 90000 }); await breakIt()
+      } catch (e) { console.log(`INFO safety: breaking the champion: ${String(e).slice(0, 120)}`) }
+      const down = await poll(() => p.evaluate(() => !(window as any).__ather.combat().champ), 60000)
+      ok(down, 'safety: the big one is down (the fight is over)')
+      const t0 = Date.now()
+      ok(await poll(async () => (await walk(p)) === 'W11', 30000), `safety: W11 shows once the fight is over (${await walk(p)}, ${((Date.now() - t0) / 1000).toFixed(1)} s after it went down)`)
+    }
+    if ((await walk(p)) !== 'W11') { await setBig(big.id); await A('tp', big.x + 20, big.z + 20).catch(() => null); await sleep(2500) }
     ok(await poll(async () => (await walk(p)) === 'W11', 12000), `W11: the big one in reach, nothing in hand: the card (${await walk(p)})`)
     ok(await card(p) === CANON.W11card && !(await overlay(p)), `W11: "${await card(p)}"`)
     await shot(p, 'w11-press-r')
