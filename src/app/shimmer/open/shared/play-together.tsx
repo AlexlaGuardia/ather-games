@@ -22,7 +22,7 @@ import { openPeers } from './open-mp'
 import { setPartyOrder } from './party-host'
 import { usePartyLobby, type LobbyMember } from '@/lib/party-lobby'
 import { selfPlayerId, storedName } from '../../play3d/multiplayer'
-import { hostOfZone, plotZone, GLADE_LOBBY } from '../ather/plot-visit'
+import { hostOfZone, roomOfZone, GLADE_LOBBY, type VisitRoom } from '../ather/plot-visit'
 import { useBrewingDoor } from './brewing-net'
 
 // ── BETA M61 PLOT VISITS: the party lobby (lib/party-lobby, a roster that holds across zones) says where each mate is; a mate
@@ -35,7 +35,12 @@ const useLobbyZone = () => useSyncExternalStore(f => { zsubs.add(f); return () =
 /** M156: is this keeper standing on their own plot right now, by the party's roster? null = the roster does not hold them (yet) */
 export function hostHome(host: string): boolean | null {
   const m = lobbyBox.members.find(x => x.look === host)
-  return m ? m.zone === plotZone(host) : null
+  return m ? hostOfZone(m.zone) === host : null   // M217 s2: a cluster member's zone carries her room (plot-visit roomOfZone)
+}
+/** M217 s2: the cluster room the host stands in on her own ground (null = a plain plot, or not in the roster) */
+export function hostRoom(host: string): VisitRoom | null {
+  const m = lobbyBox.members.find(x => x.look === host)
+  return m ? roomOfZone(m.zone) : null
 }
 export function setVisitHandler(f: typeof visitHandler) { visitHandler = f }
 export function requestVisit(host: string, name: string) {

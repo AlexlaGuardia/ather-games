@@ -5,14 +5,19 @@
 //   ash (host) stands in the cluster's SW quarter, birch NE, cedar SE (the record, set here); fir stands in no cluster.
 // PASS =
 //   1. fir (solo) loads in at plot.ts HOME_LANDING (< 1.5 m), as slice 1 put it; ash (in the cluster) loads in there too
-//   2. birch + cedar visit ash (?visit=): each lands on the side of the gate facing ITS OWN plot in ash's frame
-//      (green-landing.ts quarterLanding(relQuarter(sw, q)), < 1.2 m; the plot's direction from the gate within ~25 deg)
+//   2. ★ REWRITTEN (M217 s2, 12-01): since M262 s2 cluster mates SHARE THE GREEN, they never visit each other. birch + cedar
+//      load in on their OWN ground and are in ash's ONE room (open:cluster, the same server instance); in ash's view each
+//      stands on the side of the gate facing ITS OWN plot (quarterLanding(relQuarter(sw, q)), < 2.2 m: the nw spot's NW_STEP;
+//      the plot's direction from the gate within ~25 deg). (Was: birch + cedar ?visit= ash, refused since 5dcef244.)
 //   3. ★ REWRITTEN (M217, 11-27): A CHORD HOLDS FOUR (canon glossary › Chord amended 11-26, athernyx 9a3694b; shimmer-server
-//      lobby.py SEATS = 4). fir (signed in, no cluster) is the chord's FOURTH and visits ash like the others (a free spot).
+//      lobby.py SEATS = 4). fir (signed in, no cluster) is the chord's FOURTH and visits ash. ★ M217 s2 (hub call 12-01): a
+//      visit to a cluster member JOINS her cluster's room (cluster-room.ts plotRoom) and lands a step beside HER
+//      (MERGE_SIDE_STEP 2.2 m, read in fir's own view and in ash's), with ash's plot snapshot (a visitor, read-only).
 //      A FIFTH keeper on the chord code (fresh anon) is told the lobby is full: its visit is refused as refused:chord-full and
 //      it hears 'The chord is full.' (chord.ts CHORD_FULL_LINE), never reaches ash's ground. (s2b had: a 4th refused, chord three.)
-//   4. everyone on ash's Green (ash + 3 guests = the whole chord of four): every pair >= 2 m apart, read from each keeper's own
-//      walker AND from ash's view of its guests (__mp.peers); ★ every keeper sees the other three (__mp.peers >= 3 on each)
+//   4. everyone on ash's Green (the whole chord of four, one room): every pair >= 2 m apart, read from each keeper's own walker
+//      turned into the cluster's frame (toCluster: each keeper's own quarter, fir = ash's) AND from ash's view (__mp.peers);
+//      ★ every keeper sees the other three (__mp.peers >= 3 on each)
 //   5. 0 page errors. Cleanup: every test keeper takes back its corner. Shots: <out>/<390|desk>-*.png
 //   npx tsx scripts/m208-four-check.mts [--url https://ather.games] [--phone] [--out dir]
 // ⚠ Writes the LIVE accounts db (data/accounts.db) for the test keepers only: run from the repo root, on the box.
@@ -28,6 +33,7 @@ const C = await import('../src/lib/accounts/clusters')
 import { HOME_LANDING, GATE } from '../src/app/shimmer/open/ather/plot'
 import { relQuarter, clusterFrame, type Quarter } from '../src/app/shimmer/open/ather/cluster'
 import { quarterLanding } from '../src/app/shimmer/open/ather/green-landing'
+import { toCluster, fromCluster, MERGE_SIDE_STEP } from '../src/app/shimmer/open/ather/cluster-room'
 import { CHORD_FULL_LINE } from '../src/app/shimmer/open/shared/chord'
 import { wipeKeeperSaves } from './lib/keeper-save.mts'
 
@@ -92,10 +98,13 @@ const open = async (who: { id: string; name: string } | null, label: string): Pr
 }
 const at = (p: Page) => p.evaluate(() => { const s = (window as any).__ather.state(); return { zone: (window as any).__ather.zone() as string, x: s.px as number, z: s.pz as number, yaw: s.yaw as number } })
 const mpZone = (p: Page) => p.evaluate(() => (window as any).__mp.zone() as string | null)
+const mpRoom = (p: Page) => p.evaluate(() => (window as any).__mp.room() as string | null)
+const mpId = (p: Page) => p.evaluate(() => { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (k.endsWith('ather:mp:id')) return localStorage.getItem(k) } return null })
+let ROOM = ''
 // the visit is refused when the lobby roster does not (yet) show the host home (plot-visit visitVerdict): say why, reload once
 const reach = async (P: Page, idA: string, who: string) => {
   for (let i = 0; i < 2; i++) {
-    if (await poll(async () => (await mpZone(P)) === `open:plot:${idA}`, 60000)) return true
+    if (await poll(async () => (await mpRoom(P)) === ROOM && await P.evaluate(() => (window as any).__visit?.visiting?.() === true), 60000)) return true
     console.log(`  (${who} not on ash's ground yet, try ${i + 1}: visit log ${JSON.stringify(await P.evaluate(() => (window as any).__visit?.log?.() ?? null))}, roster ${JSON.stringify(await P.evaluate(() => ({ party: localStorage.getItem('ather:mp:party'), url: location.search, mp: (window as any).__mp?.party?.() })))})`)
     if (i === 0) await load(P, `&visit=${idA}&vn=ash`)
   }
@@ -109,27 +118,41 @@ try {
   await F.close()
   const A = await open(KA, 'ash'); await load(A)
   ok(await settle(A, HOME_LANDING), `1. ash (cluster, sw) loads in at HOME_LANDING (${dist(await at(A), HOME_LANDING).toFixed(2)} m)`)
-  ok(await poll(async () => /^open:plot:p_/.test((await mpZone(A)) ?? ''), 90000), `ash hosts its plot (${await mpZone(A)})`)
-  const idA = ((await mpZone(A)) ?? '').replace('open:plot:', '')
+  ok(await poll(async () => (await mpZone(A)) === 'open:cluster' && !!(await mpRoom(A)) && await A.evaluate(() => (window as any).__visit?.hosting?.() === true), 90000), `ash is in its cluster's room and hosts there (${await mpZone(A)} ${await mpRoom(A)})`)
+  ROOM = (await mpRoom(A)) ?? '__none__'
+  const idA = (await mpId(A)) ?? ''
+  ok(/^p_/.test(idA), `ash's peer id (${idA})`)
   // ash's view: where each mate's plot stands (ash = ne in its own view)
   const frame = clusterFrame('sw', [{ quarter: 'sw', name: 'a', owned: [] }, { quarter: 'ne', name: 'b', owned: [] }, { quarter: 'se', name: 'c', owned: [] }])
   const here: { who: string; page: Page; want: { x: number; z: number } }[] = [{ who: 'ash', page: A, want: HOME_LANDING }]
-  // 2 · birch + cedar visit ash
+  // 2 · birch + cedar on their own ground: one room with ash (cluster mates share the Green, no visit)
   for (const k of [KB, KC]) {
-    const P = await open(k, k.name); await load(P, `&visit=${idA}&vn=ash`)
-    ok(await reach(P, idA, k.name), `2. ${k.name} is on ash's ground (${await mpZone(P)})`)
+    const P = await open(k, k.name); await load(P)
+    ok(await settle(P, HOME_LANDING, 60000), `2. ${k.name} loads in on its own ground at HOME_LANDING (${dist(await at(P), HOME_LANDING).toFixed(2)} m)`)
+    ok(await poll(async () => (await mpRoom(P)) === ROOM, 60000), `2. ★ ${k.name} is in ash's ONE room (${await mpZone(P)} ${await mpRoom(P)})`)
+    const pid = await mpId(P)
     const where = relQuarter('sw', SEAT[k.id]), want = quarterLanding(where)
-    const got = await settle(P, want, 45000), s = await at(P)
-    ok(got, `2. ★ ${k.name} (${SEAT[k.id]}; ${where} in ash's view) lands on its own side: ${dist(s, want).toFixed(2)} m off its spot (${dist(s, HOME_LANDING).toFixed(1)} m from ash's)`)
+    const seenAt = async () => (await A.evaluate((id: string | null) => ((window as any).__mp.peers() as { id: string; tx: number; tz: number }[]).find(q => q.id === id) ?? null, pid))
+    const got = await poll(async () => { const q = await seenAt(); return !!q && dist({ x: q.tx, z: q.tz }, want) < 2.2 }, 45000)
+    const q0 = await seenAt(), s = q0 ? { x: q0.tx, z: q0.tz } : { x: NaN, z: NaN }
+    ok(got, `2. ★ in ash's view ${k.name} (${SEAT[k.id]}; ${where} of ash) stands on its own side: ${dist(s, want).toFixed(2)} m off that spot (${dist(s, HOME_LANDING).toFixed(1)} m from ash's)`)
     const plot = frame.mates.find(m => m.quarter === SEAT[k.id])!
     const a = Math.atan2(s.x - GATE.x, s.z - GATE.z) - Math.atan2(plot.x - GATE.x, plot.z - GATE.z), off = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) * 180 / Math.PI
     ok(off < 25, `2. ${k.name} stands on the side of the gate facing its plot (${off.toFixed(0)} deg off)`)
-    here.push({ who: k.name, page: P, want })
+    here.push({ who: k.name, page: P, want: HOME_LANDING })
   }
   // 3 · the chord's FOURTH (fir: signed in, no cluster) visits ash and stands on a free spot clear of the others
   { const P = await open(KF, 'fir4'); await load(P, `&visit=${idA}&vn=ash`)
-    ok(await reach(P, idA, 'fir'), `3. ★ fir, the chord's 4th, is on ash's ground (${await mpZone(P)})`)
-    await poll(async () => (await at(P)).zone === 'plot', 45000)
+    ok(await reach(P, idA, 'fir'), `3. ★ fir, the chord's 4th (no cluster), visits ash: it JOINS ash's cluster room (${await mpZone(P)} ${await mpRoom(P)})`)
+    ok(await poll(async () => await P.evaluate(() => (window as any).__visit?.hasSnap?.() === true), 45000), `3. fir holds ash's plot (snapshot, a visitor)`)
+    // lands a step beside ash: in fir's view (ash's pose as the room shows it) and in ash's view (fir as a peer)
+    const side = async () => { const f = await at(P), a = await P.evaluate((id: string) => ((window as any).__mp.peers() as { id: string; tx: number; tz: number }[]).find(q => q.id === id) ?? null, idA)
+      return { f, a: a ? { x: a.tx, z: a.tz } : null } }
+    const near2 = await poll(async () => { const { f, a } = await side(); return f.zone === 'plot' && !!a && Math.abs(dist(f, a) - MERGE_SIDE_STEP) < 0.6 }, 45000)
+    { const { f, a } = await side(); ok(near2, `3. ★ fir lands a step beside ash, in fir's view: ${a ? dist(f, a).toFixed(2) : 'ash unseen'} m (want ${MERGE_SIDE_STEP})`) }
+    { const fid = await mpId(P), sa = await at(A)
+      const fp = await A.evaluate((id: string | null) => ((window as any).__mp.peers() as { id: string; tx: number; tz: number }[]).find(q => q.id === id) ?? null, fid)
+      ok(!!fp && Math.abs(dist(sa, { x: fp!.tx, z: fp!.tz }) - MERGE_SIDE_STEP) < 0.6, `3. ★ ...and in ash's view: ${fp ? dist(sa, { x: fp.tx, z: fp.tz }).toFixed(2) : 'fir unseen'} m`) }
     here.push({ who: 'fir', page: P, want: HOME_LANDING }) }
   // 3b · a FIFTH keeper on the chord code (fresh anon): the lobby is full, the visit is refused and says so
   const S = await open(null, 'fifth')
@@ -143,11 +166,13 @@ try {
   const t3 = Date.now(), refused = await poll(async () => (await vlog()).includes('refused:chord-full'), 240000)
   ok(refused, `3b. ★ a 5th keeper's visit is refused: the chord holds four (log ${JSON.stringify(await vlog())}, ${((Date.now() - t3) / 1000).toFixed(0)} s)`)
   ok(await poll(async () => await S.evaluate(() => (window as any).__sawFull === true), 10000), `3b. ★ ...and it hears '${CHORD_FULL_LINE}'`)
-  { const z = await mpZone(S); ok(z !== `open:plot:${idA}` && !(await vlog()).some(e => e.startsWith('start:')), `3b. ...it never reaches ash's ground (${z})`) }
+  { const z = await mpZone(S), r = await mpRoom(S); ok(r !== ROOM && !(await vlog()).some(e => e.startsWith('start:')), `3b. ...it never reaches ash's ground (${z} ${r})`) }
   await S.close()
   await sleep(3000)
   // 4 · nobody on anybody
-  const pos = await Promise.all(here.map(async h => ({ who: h.who, ...(await at(h.page)) })))
+  // each keeper's own walker, turned into the cluster's frame (its own quarter; fir visits = ash's frame)
+  const QOF: Record<string, Quarter> = { ash: 'sw', birch: 'ne', cedar: 'se', fir: 'sw' }
+  const pos = await Promise.all(here.map(async h => { const s = await at(h.page); return { who: h.who, ...toCluster({ x: s.x, z: s.z, yaw: s.yaw }, QOF[h.who]) } }))
   for (let i = 0; i < pos.length; i++) for (let j = i + 1; j < pos.length; j++) ok(dist(pos[i], pos[j]) >= 2, `4. ${pos[i].who} / ${pos[j].who}: ${dist(pos[i], pos[j]).toFixed(2)} m apart (own walkers)`)
   const peers = await A.evaluate(() => (window as any).__mp.peers() as { id: string; x: number; z: number }[])
   const seen = [{ x: (await at(A)).x, z: (await at(A)).z }, ...peers]
@@ -166,8 +191,10 @@ try {
     load4.push(`${h.who} frame ${f.toFixed(0)} ms`)
   }
   for (const h of here.slice(1)) {
-    const id = await h.page.evaluate(() => localStorage.getItem('ather:mp:id')), s0 = await at(h.page), X = s0.x + 1, Z = s0.z
-    const t0 = Date.now(); await h.page.evaluate((x: number, z: number, y: number) => (window as any).__ather.tp(x, z, y), X, Z, s0.yaw)
+    // ash sees the step in ITS frame: the target = the guest's new spot, cluster frame (guest's quarter) -> ash's view
+    const id = await mpId(h.page), s0 = await at(h.page), X0 = s0.x + 1, Z0 = s0.z
+    const inA = fromCluster(toCluster({ x: X0, z: Z0, yaw: 0 }, QOF[h.who]), 'sw'), X = inA.x, Z = inA.z
+    const t0 = Date.now(); await h.page.evaluate((x: number, z: number, y: number) => (window as any).__ather.tp(x, z, y), X0, Z0, s0.yaw)
     const seen = await A.evaluate((pid: string | null, x: number, z: number) => new Promise<boolean>(res => { const t = performance.now()
       const k = setInterval(() => { const p = ((window as any).__mp.peers() as { id: string; tx: number; tz: number }[]).find(q => q.id === pid)
         if (p && Math.hypot(p.tx - x, p.tz - z) < 0.3) { clearInterval(k); res(true) } else if (performance.now() - t > 8000) { clearInterval(k); res(false) } }, 25) }), id, X, Z)

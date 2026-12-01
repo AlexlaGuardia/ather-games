@@ -25,8 +25,14 @@ export const plotZone = (hostId: string) => PLOT_ZONE + hostId
 /** M156: where the party's roster says a keeper in the closed Glade is. A plot zone means STANDING ON a plot: it used to be said from
  *  the Glade too, so a newborn with no garden was offered as a visit and the guest landed on a plot nobody hosts. */
 export const GLADE_LOBBY = 'open:glade'
-export const lobbyZoneOf = (o: { kind: 'plot' | 'wilds' | 'glade'; folded: boolean; arriving: boolean; visiting: string | null; self: string }): string =>
-  o.kind === 'wilds' ? 'open:wilds' : o.visiting ? plotZone(o.visiting) : o.kind === 'glade' ? GLADE_LOBBY : o.folded && !o.arriving ? plotZone(o.self) : ''
+export const lobbyZoneOf = (o: { kind: 'plot' | 'wilds' | 'glade'; folded: boolean; arriving: boolean; visiting: string | null; self: string; room?: VisitRoom | null }): string =>
+  o.kind === 'wilds' ? 'open:wilds' : o.visiting ? plotZone(o.visiting) : o.kind === 'glade' ? GLADE_LOBBY : o.folded && !o.arriving ? plotZone(o.self) + roomTail(o.room) : ''
+/** ★ BETA M217 s2: a member of a LINKED cluster on her own ground is in the cluster's room (cluster-room.ts), not open:plot:<self>,
+ *  so her roster zone also says which room and her quarter: `open:plot:<self>:<cluster party>:<quarter>` (server lobby.py
+ *  clean_zone keeps [A-Za-z0-9-_:], at most 48). A chord mate's visit reads it (roomOfZone) and joins that room. */
+export interface VisitRoom { party: string; quarter: 'ne' | 'nw' | 'sw' | 'se' }
+const roomTail = (r: VisitRoom | null | undefined) => (r && /^[A-Z0-9]{4,12}$/.test(r.party) ? `:${r.party}:${r.quarter}` : '')
+const PLOT_RE = /^open:plot:([A-Za-z0-9_-]{2,36})(?::([A-Z0-9]{4,12}):(ne|nw|sw|se))?$/
 /** M156: a visit is taken only to a host the roster has on their own plot. `home` null = not in the roster (yet): the roster lands a
  *  moment after a page load and a host may be reloading, so it waits before it says no.
  *  Counted in asks, never wall-clock (as GIVE_UP_ASKS): a first page load stalls its thread for seconds before the roster is read. */
@@ -35,9 +41,13 @@ export const visitVerdict = (home: boolean | null, waitedMs: number): 'go' | 'wa
   home ? 'go' : waitedMs < (home === false ? VISIT_GRACE_MS : VISIT_ROSTER_MS) ? 'wait' : 'no'
 /** the host's socket id from a plot zone, or null for any other zone */
 export function hostOfZone(zone: string | null | undefined): string | null {
-  if (!zone || !zone.startsWith(PLOT_ZONE)) return null
-  const id = zone.slice(PLOT_ZONE.length)
-  return /^[A-Za-z0-9_-]{2,36}$/.test(id) ? id : null
+  const m = PLOT_RE.exec(zone ?? '')
+  return m ? m[1] : null
+}
+/** M217 s2: the cluster room a host on her own ground stands in, from her roster zone (null = a plain plot, open:plot:<host>) */
+export function roomOfZone(zone: string | null | undefined): VisitRoom | null {
+  const m = PLOT_RE.exec(zone ?? '')
+  return m && m[2] ? { party: m[2], quarter: m[3] as VisitRoom['quarter'] } : null
 }
 
 export const PV_WANT = 'pv:want', PV_SNAP = 'pv:snap'
@@ -147,14 +157,14 @@ let liftRev = 0
 
 // ── the visit store ────────────────────────────────────────────────────────────────────────────────────────────────────────
 /** Who you are visiting (null = home). `snap` is null until the host's plot has arrived. */
-export interface Visit { host: string; name: string; snap: PlotSnap | null; v: number }
+export interface Visit { host: string; name: string; snap: PlotSnap | null; v: number; room?: VisitRoom | null }   // M217 s2: room = the host's cluster room
 let visit: Visit | null = null
 const subs = new Set<() => void>()
 const emit = () => subs.forEach(f => f())
 export const subscribeVisit = (f: () => void) => { subs.add(f); return () => { subs.delete(f) } }
 export const currentVisit = () => visit
 export const isVisiting = () => visit !== null
-export function startVisit(host: string, name: string) { visit = { host, name: name || 'a friend', snap: null, v: -Infinity }; liftLv.clear(); noteVisit('start:' + host); emit() }
+export function startVisit(host: string, name: string, room: VisitRoom | null = null) { visit = { host, name: name || 'a friend', snap: null, v: -Infinity, room }; liftLv.clear(); noteVisit('start:' + host); emit() }
 /** a newer snapshot of the plot being visited (an older or foreign one is ignored) */
 export function setVisitSnap(host: string, v: number, snap: PlotSnap) {
   if (!visit || visit.host !== host || v <= visit.v) return false

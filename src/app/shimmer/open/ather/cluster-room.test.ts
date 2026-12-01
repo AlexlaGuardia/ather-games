@@ -1,5 +1,6 @@
 // BETA M262 s2: npx tsx src/app/shimmer/open/ather/cluster-room.test.ts
-import { clusterParty, roomId, toCluster, fromCluster, mergeLanding, CLUSTER_ZONE, MERGE_SIDE_STEP } from './cluster-room'
+import { clusterParty, roomId, toCluster, fromCluster, mergeLanding, CLUSTER_ZONE, MERGE_SIDE_STEP, plotRoom, sameCluster, besideHost } from './cluster-room'
+import { plotZone, hostOfZone, roomOfZone, lobbyZoneOf } from './plot-visit'
 import { clusterFrame, relQuarter, type Quarter } from './cluster'
 import { quarterLanding, NW_STEP } from './green-landing'
 import { HOME_LANDING, GATE } from './plot'
@@ -57,6 +58,34 @@ for (const fq of ['nw', 'sw', 'se'] as Quarter[]) {
   const friendWire = toCluster(mergeLanding(quarterLanding(relQuarter(fq, 'ne')), false), fq)
   const d = Math.hypot(askerWire.x - friendWire.x, askerWire.z - friendWire.z)
   ok(d >= MERGE_SIDE_STEP - Math.abs(NW_STEP) - 1e-3 && d <= MERGE_SIDE_STEP + Math.abs(NW_STEP) + 1e-3, `★ friend in ${fq}: lands ${d.toFixed(2)} m from the asker on the asker's side`)
+}
+
+// ★ M217 s2: the room choice (plotRoom), the roster zone that carries it, and the landing beside the host
+{
+  const R = { party: 'CL0123456789', quarter: 'sw' as const }
+  const base = { onPlot: true, self: 'p_me', chord: 'CHORD1', mine: null, visit: null }
+  const v = plotRoom({ ...base, visit: { host: 'p_ash', room: R } })
+  ok(v?.zone === CLUSTER_ZONE && v.party === R.party && v.quarter === 'sw' && !v.hosting, `★ a visit to a cluster member joins HER cluster's room, in HER frame, as a visitor (${JSON.stringify(v)})`)
+  const pv = plotRoom({ ...base, visit: { host: 'p_ash', room: null } })
+  ok(pv?.zone === plotZone('p_ash') && pv.party === null && !pv.hosting, 'a visit to a plain plot is as before (open:plot:<host>, the chord)')
+  ok(plotRoom({ ...base, chord: null, visit: { host: 'p_ash', room: null } }) === null, 'no chord, no plain-plot visit')
+  const home = plotRoom({ ...base, mine: R })
+  ok(home?.zone === CLUSTER_ZONE && home.party === R.party && home.hosting, '★ a cluster member at home: her cluster room, and she HOSTS there (answers a visitor)')
+  ok(plotRoom({ ...base, chord: null, mine: R })?.hosting === true, 'chord or no chord')
+  const solo = plotRoom(base)
+  ok(solo?.zone === plotZone('p_me') && solo.hosting && solo.party === null, 'a plain plot: open:plot:<self>, hosting')
+  ok(plotRoom({ ...base, onPlot: false, mine: R }) === null, 'off the plot: no plot room')
+  // the roster zone round trip
+  const z = lobbyZoneOf({ kind: 'plot', folded: true, arriving: false, visiting: null, self: 'p_ab12cd34', room: R })
+  ok(z.length <= 48 && /^[A-Za-z0-9:_-]+$/.test(z), `roster zone survives server clean_zone (${z})`)
+  ok(hostOfZone(z) === 'p_ab12cd34', 'the host is still read from it (whereOf / hostHome)')
+  ok(JSON.stringify(roomOfZone(z)) === JSON.stringify(R), 'and her room + quarter')
+  ok(roomOfZone(plotZone('p_ab12cd34')) === null && roomOfZone('open:wilds') === null, 'a plain plot zone has no room')
+  ok(hostOfZone('open:plot:p_ab12cd34:CL01:xx') === null, 'a junk tail is refused')
+  ok(lobbyZoneOf({ kind: 'plot', folded: true, arriving: false, visiting: 'p_x', self: 'p_me', room: R }) === plotZone('p_x'), 'visiting: the host\'s plain zone (a visitor carries no room)')
+  ok(sameCluster(R, R.party) && !sameCluster(R, 'CLFFFFFF') && !sameCluster(null, R.party) && !sameCluster(R, null), 'a mate of my own cluster is not visited')
+  const h = { x: 3, z: -4, yaw: 0.7 }, b = besideHost(h)
+  ok(near(Math.hypot(b.x - h.x, b.z - h.z), MERGE_SIDE_STEP) && b.yaw === h.yaw, '★ the visitor lands a step beside her, facing as she faces')
 }
 
 console.log(fails ? `❌ cluster-room: ${fails} failed` : '✅ cluster-room: all passed')

@@ -20,7 +20,7 @@ import { PerfGauge, PerfGaugeProbe } from '../shared/perf-gauge'   // M283: the 
 import { LoadScreen } from '../shared/load-screen'
 import { loadMeter, hintFor, TILE_BYTES } from '../shared/load-progress'   // M187
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { subscribeVisit, currentVisit, isVisiting, startVisit, endVisit, noteVisit, shownOwned, plotZone, lobbyZoneOf, visitVerdict, VISIT_ASK_MS, guestRefuses, snapMoglins, type PlotSnap } from './plot-visit'   // BETA M61
+import { subscribeVisit, currentVisit, isVisiting, startVisit, endVisit, noteVisit, shownOwned, lobbyZoneOf, visitVerdict, VISIT_ASK_MS, guestRefuses, snapMoglins, type PlotSnap } from './plot-visit'   // BETA M61
 import { usePlotVisitNet } from './plot-visit-net'
 import { usePartyBrew } from './party-brew-net'   // M57 s3b
 import { BrewingPanel } from './brewing-panel'
@@ -42,9 +42,9 @@ import { useParty, storedParty } from '@/lib/party'
 import { selfPlayerId } from '../../play3d/multiplayer'
 import { clusterFrame, relQuarter, type Quarter } from './cluster'
 import { openZoneFor } from './glade-room'   // BETA M275 s1: chord mates see each other in the Glade
-import { clusterParty, CLUSTER_ZONE, toCluster, fromCluster, mergeLanding } from './cluster-room'   // BETA M262 s2: one room per cluster
+import { clusterParty, toCluster, fromCluster, mergeLanding, plotRoom, sameCluster, besideHost, type Pose as RoomPose } from './cluster-room'   // BETA M262 s2: one room per cluster
 import { guestLanding, freeLanding, quarterLanding, type Seat, type Spot } from './green-landing'   // M208 s2: four landing spots on the Green
-import { setLobbyZone, setVisitHandler, hostHome } from '../shared/play-together'
+import { setLobbyZone, setVisitHandler, hostHome, hostRoom } from '../shared/play-together'
 import { chordFull, visitRefusal } from '../shared/chord'   // M217: a chord holds four; the fifth hears why
 import { Canvas } from '@react-three/fiber'
 import { ProgramKeeper } from './program-keeper-view'
@@ -583,6 +583,7 @@ function AtherSliceGame() {
   const arriveGlade = useCallback(() => whenGladePeopleKnown(() => arrive({ kind: 'glade' }, gladeNewbornSpot())), [arrive])
   // M71 s1: a keeper Greg has not folded a garden for has no home yet: 'home' (H, the map, a fall, the Hollows) is the Glade
   const goHome = useCallback(() => { if (gardenOpen(loadTut())) arrive({ kind: 'plot' }, HOME_LANDING); else arriveGlade() }, [arrive])   // M208: home = the Green, at the gate
+  const goHomeRef = useRef(goHome); goHomeRef.current = goHome
   // ★ BETA M262 (Alex 11-28: "it should have sent involved parties to a loadscreen while the two gardens are merged"): when my
   // cluster GAINS a keeper while I play (my friend said yes to my ask, I said yes to theirs, a mate's ask was answered), the
   // load screen goes up, I walk home through the veil (the M44 arrival: new ground built, shaders warmed behind it) and it
@@ -616,14 +617,22 @@ function AtherSliceGame() {
   const mySeat = useMemo<Seat | null>(() => { const m = cl0.view?.members.find(x => x.user_id === cl0.me); return cl0.view && m ? { cluster: cl0.view.cluster_id, quarter: m.quarter as Seat['quarter'] } : null }, [cl0.view, cl0.me])
   const mySeatRef = useRef(mySeat); mySeatRef.current = mySeat
   const guestSpot = useRef<{ host: string; at: Spot; seated: boolean } | null>(null)
+  const hostPoseRef = useRef<() => RoomPose | null>(() => null)   // M217 s2: the host's pose in the room (set once mp is up, below)
+  const myClusterRef = useRef<string | null>(null)   // M217 s2: my linked cluster's room party (null = none)
   const hostSeat = visitNow?.snap?.seat
   useEffect(() => {
     const g = guestSpot.current
     if (!g || g.seated || !visitNow?.snap || visitNow.host !== g.host || fading.current) return
-    g.seated = true
-    const s = guestLanding(hostSeat, mySeat, selfPlayerId())
-    if (Math.hypot(s.x - g.at.x, s.z - g.at.z) < 0.01 || Math.hypot(pos.current.x - g.at.x, pos.current.z - g.at.z) > 2.5) return
-    g.at = s; setSpawn(s); setEpoch(e => e + 1)
+    const seat = (s: Spot) => {
+      g.seated = true
+      if (Math.hypot(s.x - g.at.x, s.z - g.at.z) < 0.01 || Math.hypot(pos.current.x - g.at.x, pos.current.z - g.at.z) > 2.5) return
+      g.at = s; setSpawn(s); setEpoch(e => e + 1)
+    }
+    if (!visitNow.room) { seat(guestLanding(hostSeat, mySeat, selfPlayerId())); return }
+    // ★ M217 s2: a visit to a cluster member = her cluster's room: a step beside HER once the room has her pose (4 s at most)
+    let n = 0
+    const t = setInterval(() => { const h = hostPoseRef.current(); if (!h && ++n < 20) return; clearInterval(t); seat(h ? besideHost(h) : guestLanding(hostSeat, mySeat, selfPlayerId())) }, 200)
+    return () => clearInterval(t)
   }, [visitNow, hostSeat, mySeat, fade, epoch])   // eslint-disable-line react-hooks/exhaustive-deps -- fade/epoch: a snapshot that beat the veil is seated once it lifts
   useEffect(() => {
     if (visitHost === lastHost.current) return
@@ -644,7 +653,11 @@ function AtherSliceGame() {
         if (v === 'wait' && !chordFull()) return   // M217: no seat in the chord = no roster will ever answer: refuse now
         clearInterval(asking)
         try { sessionStorage.removeItem(VISIT_LINK_KEY) } catch { /* private mode */ }   // M208 s2: the link's visit is answered
-        if (v === 'go') { startVisit(host, name); return }
+        if (v === 'go') {
+          const r = hostRoom(host)
+          if (sameCluster(r, myClusterRef.current)) { noteVisit('together:' + host); if (zoneRef0.current !== 'plot') goHomeRef.current(); return }   // M217 s2: cluster mates share the Green
+          startVisit(host, name, r); return
+        }
         const r = visitRefusal(name, chordFull()); noteVisit(r.log); hudSay(r.line, 'info', 5)
       }
       asking = setInterval(ask, VISIT_ASK_MS); ask()
@@ -1082,17 +1095,23 @@ function AtherSliceGame() {
   // ★ BETA M262 s2 (Alex 11-28): a member of a linked cluster on her own ground is in the CLUSTER'S room (cluster-room.ts: the
   // cluster's party code, poses sent in the cluster's frame and turned into mine on arrival), chord or no chord; a visit is as before
   const myQ = (cl0.view?.members.find(m => m.user_id === cl0.me)?.quarter ?? null) as Quarter | null
-  const roomParty = zone.kind === 'plot' && !visitNow && myQ && (cl0.view?.members.length ?? 0) >= 2 ? clusterParty(cl0.view?.cluster_id) : null
-  const clusterRoom = useMemo<OpenRoom | null>(() => roomParty && myQ ? { party: roomParty, mapIn: p => fromCluster(p, myQ) } : null, [roomParty, myQ])
+  const myCluster = myQ && (cl0.view?.members.length ?? 0) >= 2 ? clusterParty(cl0.view?.cluster_id) : null
+  myClusterRef.current = myCluster
+  // ★ M217 s2: the room choice lives in ONE place (cluster-room.ts plotRoom): a visit to a cluster member joins her cluster's room
+  const mineRoom = useMemo(() => (myCluster && myQ ? { party: myCluster, quarter: myQ } : null), [myCluster, myQ])
+  const room = plotRoom({ onPlot: zone.kind === 'plot', self: selfPlayerId(), chord: party, mine: visitNow ? null : mineRoom, visit: visitNow })
+  const roomParty = room?.party ?? null, roomQ = room?.quarter ?? null
+  const clusterRoom = useMemo<OpenRoom | null>(() => roomParty && roomQ ? { party: roomParty, mapIn: p => fromCluster(p, roomQ) } : null, [roomParty, roomQ])
   const clusterRoomRef = useRef(clusterRoom); clusterRoomRef.current = clusterRoom
-  const myQRef = useRef(myQ); myQRef.current = myQ
-  const plotMp = clusterRoom ? CLUSTER_ZONE : zone.kind === 'plot' && party ? plotZone(visitNow ? visitNow.host : selfPlayerId()) : null
-  const hostingPlot = !!plotMp && !visitNow && !clusterRoom
+  const myQRef = useRef(roomQ); myQRef.current = roomQ   // the frame my pose is sent in (the host's, on a cluster visit)
+  const plotMp = room?.zone ?? null
+  const hostingPlot = !!room?.hosting
   // M248: the REAL feet height + a state code (mpBody, set in onTick); before the first tick, the ground as before
   const mpBody = useRef<{ y: number; s: number } | null>(null), mpLand = useRef({ air: false, at: -1e9, punch: -1e9 })
   const mpZone = openZoneFor(zone.kind, party, plotMp)   // BETA M275 s1: + the chord's Glade room (glade-room.ts)
   const mp = useOpenMultiplayer(mpZone, () => { const p0 = poseRef.current, b = mpBody.current, y = b && Number.isFinite(b.y) ? b.y : ground(p0.x, p0.z), q = myQRef.current, p = clusterRoomRef.current && q ? toCluster(p0, q) : p0; return { x: p.x, y: Number.isFinite(y) ? y : 0, z: p.z, yaw: p.yaw, ...(b ? { s: b.s } : {}) } },   // M262 s2: a cluster room hears the cluster's frame
     () => (stanceRef.current.kind === 'weapon' ? heldRef.current : null), clusterRoom)   // M27 slice 4: the party sees my gun
+  hostPoseRef.current = () => { const h = visitNow?.host ? mp.peers.current.get(visitNow.host) : undefined; return h ? { x: h.tx, z: h.tz, yaw: h.tyaw } : null }   // M217 s2
   useShareTrio(mp, !!mpZone)   // M259 s1: say what walks with me, hear theirs (M275 s1: in the chord's Glade too)
   const heightRef = useRef(ground); heightRef.current = ground
   const visitRev = useMemo(() => ({ works, owned: garden.owned }), [works, garden.owned])   // stable until the plot changes
@@ -1102,7 +1121,7 @@ function AtherSliceGame() {
     say: m => hudSay(m, 'info', 5) })   // s3: sent home / the host left
   usePartyBrew({ relay: mp.relay, onRelay: mp.onRelay, hosting: hostingPlot, visit: visitNow, guests: plotNet.guests, works: currentWorks })
   const guestsHere = plotNet.guests.map(id => ({ id, name: mp.peers.current.get(id)?.name || 'A friend' }))
-  useEffect(() => { setLobbyZone(lobbyZoneOf({ kind: zone.kind, folded: gardenOpen(loadTut()), arriving: resuming, visiting: visitNow?.host ?? null, self: selfPlayerId() })) }, [zone.kind, visitNow, resuming, epoch])   // M156
+  useEffect(() => { setLobbyZone(lobbyZoneOf({ kind: zone.kind, folded: gardenOpen(loadTut()), arriving: resuming, visiting: visitNow?.host ?? null, self: selfPlayerId(), room: mineRoom })) }, [zone.kind, visitNow, resuming, epoch, mineRoom])   // M156
   // third person (V): your own keeper, the segmented doll (open/shared/third-person.tsx), driven from the tick below
   const thirdRef = useRef(false), dollDrive = useRef(newDrive()), camRef = useRef<Camera | null>(null), tetherHand = useRef(new Vector3()), tetherTo = useRef(new Vector3())
 

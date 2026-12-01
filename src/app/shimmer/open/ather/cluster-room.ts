@@ -11,6 +11,7 @@
 // Pure: no React, no storage. cluster-room.test.ts.
 import { GATE } from './plot'
 import type { Quarter } from './cluster'
+import { plotZone, type VisitRoom } from './plot-visit'
 
 export const CLUSTER_ZONE = 'open:cluster'
 const ORDER: Quarter[] = ['ne', 'nw', 'sw', 'se']   // cluster.ts ORDER: each a quarter-turn from the last
@@ -47,3 +48,26 @@ export function mergeLanding(spot: Pose, iAmAsker: boolean): Pose {
   const fx = -Math.sin(spot.yaw), fz = -Math.cos(spot.yaw)
   return { x: spot.x - fz * MERGE_SIDE_STEP, z: spot.z + fx * MERGE_SIDE_STEP, yaw: spot.yaw }
 }
+
+// ── ★ BETA M217 s2: WHICH ROOM A KEEPER ON A PLOT IS IN. THE ONE PLACE THE CHOICE LIVES (hub 12-01, Alex may overrule) ─────────
+// Since M262 s2 a linked-cluster member on her own ground is in her cluster's room, so `open:plot:<her>` had no host and every
+// chord mate's visit to her was refused. Now a visit to a cluster member JOINS her cluster's room, as a visitor (her plot's
+// snapshot, read-only, visitor rules as ever), and lands beside her. Cluster mates never visit each other: they share the Green.
+//   party null = the chord's own instance (lib/party); hosting = this keeper answers plot-snapshot asks (plot-visit-net.ts)
+//   quarter = the frame poses cross the wire in (toCluster / fromCluster): mine at home, the HOST's on a visit (a visitor sees
+//   the host's plot exactly as she does).
+export interface RoomChoice { zone: string; party: string | null; quarter: Quarter | null; hosting: boolean }
+export function plotRoom(o: { onPlot: boolean; self: string; chord: string | null; mine: VisitRoom | null; visit: { host: string; room?: VisitRoom | null } | null }): RoomChoice | null {
+  if (!o.onPlot) return null
+  if (o.visit) {
+    if (o.visit.room) return { zone: CLUSTER_ZONE, party: o.visit.room.party, quarter: o.visit.room.quarter, hosting: false }
+    return o.chord ? { zone: plotZone(o.visit.host), party: null, quarter: null, hosting: false } : null
+  }
+  if (o.mine) return { zone: CLUSTER_ZONE, party: o.mine.party, quarter: o.mine.quarter, hosting: true }
+  return o.chord ? { zone: plotZone(o.self), party: null, quarter: null, hosting: true } : null
+}
+/** A visit link to my own cluster mate is no visit: we already share the Green (the visit is not started). */
+export const sameCluster = (host: VisitRoom | null, myParty: string | null) => !!host && !!myParty && host.party === myParty
+/** Where a visitor to a cluster member lands: a step beside HER (M262 s2's MERGE_SIDE_STEP), facing as she faces. `host` = her
+ *  pose in the visitor's view (= her own view). */
+export const besideHost = (host: Pose): Pose => mergeLanding(host, false)
