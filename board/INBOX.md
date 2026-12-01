@@ -322,3 +322,7 @@
 - 11-30 17:0x Alex: use the dev sounds page (yay/nay) for all game sounds; "the old sounds can be replaced as well btw.. id kinda perfer to" -> EL takes for existing yay/synth rows too (M337 s4, budget 20k)
 - 11-30 17:1x Alex: sounds page Play, clicked repeatedly, mixes old code (synth) sounds in with the alt takes; stopped voting, won't approve if takes are bundled
 - 11-30 17:3x Alex: HOLD move-list (cast/move) sounds: can't judge without seeing the moves; yay'd all the needed ones. Asks what else needs sound, esp. skills
+- 11-30 19:4x Alex: look page: clicking an image opens it but there's no way to exit
+- 12-01 20:25 Alex: "the sound of the map scrolling is terrible lets tak it out for now" -> routed (assets lane)
+- 12-01 20:31 Alex: "multiplayer needs pings and we need a way to let them get spawns as well" (answers M156: party mates get spawns too, not host-only)
+- 12-01 02:1x (Alex, playtest): "found patches of that grass that we were testing near gregs waypoint in the wilds" (test grass left in the Wilds near Greg's waypoint?)
