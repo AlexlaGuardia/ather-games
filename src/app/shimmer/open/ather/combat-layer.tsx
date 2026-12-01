@@ -31,6 +31,7 @@ import { startCrumble } from './champ-crumble'
 import { Champ2Bodies } from './champion-view'   // BETA M357 model s2: the mantle (C) behind ?champ2=1
 import { sendKick, encodeKick, decodeKick } from './champ-moves'   // BETA M357 s3: knockback to the walker / on the hurt row
 import { VolleyMarks } from './volley-marks'   // BETA M357 s3: where the champion's lobbed globs land
+import { hollowTestN, newTestStats, noteSim, testTopUp, holdKeeper, pct } from './hollow-test'   // BETA M361: ?hollowtest=N stress flag (off by default)
 import { formScale, lurchSwell } from './hollows2'   // BETA M358 s3: a fused brood's form + its lurch
 import { InfectMask, CrumbleWrap, CrumbleBits, infectionProbe } from './champ-crumble-view'   // M252
 import { WAKE_R, STRAY_R, type WildsNode } from './nodes'
@@ -632,6 +633,11 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
   useEffect(() => { if (pf.current.eff.champ2) c.current.champ2 = true }, [])   // BETA M357 s1 (default off)
   useEffect(() => { liveSolids.combat = c.current; return () => { if (liveSolids.combat === c.current) liveSolids.combat = null } }, [])
   useEffect(() => { c.current.hollows2 = pf.current.eff.hollows2 }, [])   // BETA M358 s1: the Hollows pass (?hollows2=1, off by default)
+  const HT = useRef(newTestStats(0)).current   // BETA M361: ?hollowtest=N (0 = off: every hook below reads HT.n first)
+  useEffect(() => { HT.n = hollowTestN(window.location.search); if (!HT.n) return
+    const g = window as unknown as { __ather?: Record<string, unknown> }
+    g.__ather = { ...(g.__ather ?? {}), hollowTest: () => ({ n: HT.n, have: c.current.hollows.length, spawned: HT.spawned, simP50: +pct(HT.simMs, 0.5).toFixed(2), simP95: +pct(HT.simMs, 0.95).toFixed(2), popMs: +HT.popMs.toFixed(2), hp: c.current.keeper.hp }) }
+  }, [HT])
   useEffect(() => () => setAmmoFeed(null), [])
   // ── M28 SHARED FIGHTS (shared/fight-share.ts): in a party with someone here, one keeper (M156 s2: the party starter, party-host.ts) hosts the Hollows and relays a
   // snapshot; the others draw it (C.remote). Solo = today's game exactly. The latest snapshot waits here for the frame loop.
@@ -925,7 +931,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
           const k = up.length > MORE_SLOTS.length ? undefined : wakeInMyZones(nodesRef.current, k => !!k.quiet || spent.current.has(k.id) || probeSpent.current.has(k.id) || run.has(k.id) || up.some(x => x.nodeId === k.id), Zb.book.owners, n.self, feet, N.mates, WAKE_R)
           if (k) wakeBeside(C, T, k)
         }
-      } else if (!C.remote && !C.champ && C.keeper.hp > 0 && settled.current > SETTLE) {
+      } else if (!HT.n && !C.remote && !C.champ && C.keeper.hp > 0 && settled.current > SETTLE) {   // M361: no champion under ?hollowtest
         const k = nodeToWake(nodesRef.current, k => !!k.quiet || spent.current.has(k.id) || probeSpent.current.has(k.id), feet, N.mates, WAKE_R)
         if (k) wakeChampion(C, T, k)
       }
@@ -940,7 +946,8 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
       const ch = C.champ, mates = C.bubbles ? undefined : net.current.mates?.map(o => ({ x: o.x, z: o.z, target: ch && thereAt(C, ch, o) ? 0 : nodesRef.current.some(n => !spent.current.has(n.id) && Math.hypot(n.x - o.x, n.z - o.z) < STRAY_R) ? 11 : 7 }))
       const me = openNet()?.self
       if (topUpDue(popT.current, settled.current)) { popT.current = 1.5
-        if (C.bubbles && me) withMine(C, () => populate(C, T, feet.x, feet.z, C.champ ? 0 : near ? 11 : 7, safe, inMyZones(zb.current.book.owners, me, infested)))   // M348 s3: strays only in my zones, no mates
+        if (HT.n && !net.current.share) { const t0 = performance.now(); holdKeeper(C); HT.spawned += testTopUp(C, T, feet.x, feet.z, HT.n); HT.popMs = performance.now() - t0 }   // BETA M361: keep N round me, solo
+        else if (C.bubbles && me) withMine(C, () => populate(C, T, feet.x, feet.z, C.champ ? 0 : near ? 11 : 7, safe, inMyZones(zb.current.book.owners, me, infested)))   // M348 s3: strays only in my zones, no mates
         else populate(C, T, feet.x, feet.z, C.champ ? 0 : near ? 11 : 7, safe, infested, mates) }
     }
     // a CHARGED gun (the Charred Rifle): the pull starts a short charge, the round leaves when it ends (still aimed by the eye)
@@ -1011,7 +1018,9 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
         sfLog.current.push({ id: d.id, kind: d.kind, target: d.target, amount: d.amount, keeper: SF.target }); if (sfLog.current.length > 60) sfLog.current.shift()
       }
     }
+    const simAt = HT.n ? performance.now() : 0   // BETA M361: the Hollows' sim + AI, timed only under the flag
     stepCombat(C, T, feet, dt)
+    if (HT.n) noteSim(HT, performance.now() - simAt)
     if (C.kick) { sendKick(C.kick); C.kick = undefined }   // BETA M357 s3: a blow's shove, to the walker's next tick
     C.events.push(...heard)
     if (takePunch() && C.keeper.hp > 0) {   // M232: a bare-handed punch (shared/boop.ts; the page's BoopLayer throws it)
