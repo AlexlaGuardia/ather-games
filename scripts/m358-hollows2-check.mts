@@ -62,20 +62,28 @@ try {
   const C = (f: string) => p.evaluate(`(() => { const C = window.__ather.combat(); ${f} })()`) as Promise<any>
   ok(await C('return C.hollows2 === true'), '0. ?hollows2=1 reached the fight (combat.hollows2)')
   // ── 1. packs ──
-  // evidence for run 2's '0 strays' (play-M358shots): what the page knew when the 30 s were up, then whether they came later
-  const diag = () => C('const A = window.__ather; return { n: C.hollows.length, clock: +(C.clock ?? 0).toFixed(2), bubbles: !!C.bubbles, remote: !!C.remote, champ: !!C.champ, vis: document.visibilityState, firstUp: window.__firstUp ?? null, walk: !!document.querySelector("[data-walk-advance]") }')
-  if (!(await poll(async () => (await C('return C.hollows.length')) >= 6, 30000))) {
-    console.log(`   leg 1 at 30 s: ${JSON.stringify(await diag())}`)
-    const late = await poll(async () => (await C('return C.hollows.length')) >= 6, 30000)
-    console.log(`   leg 1 at 60 s (${late ? 'came late' : 'still none'}): ${JSON.stringify(await diag())}`)
-  }
-  const hs = await C('return C.hollows.map(h => ({ kind: h.kind, pack: h.pack }))') as { kind: string; pack?: number }[]
-  const packs = new Map<number, { n: number; f: number }>()
-  for (const h of hs) if (h.pack) { const q = packs.get(h.pack) ?? { n: 0, f: 0 }; q.n++; if (h.kind === 'floater') q.f++; packs.set(h.pack, q) }
-  const ps = [...packs.values()]
-  ok(ps.length >= 1 && ps.every(q => q.n <= 6 && q.f <= 2), `1. ${hs.length} strays, ${ps.length} packs (size/flits: ${ps.map(q => `${q.n}/${q.f}`).join(' ')}), each <= 6 with <= 2 flits`)
-  ok(ps.some(q => q.n >= 4), `   a pack of 4+ (flag off packs are 3-5)`)
   const clear = () => C('C.hollows.length = 0; C.spits.length = 0; C.keeper.hp = C.keeper.maxHp; C.packs = {}')
+  // ★ play-M358shots: s3's broods FUSE (3 bits -> 1 body), so a count of bodies (the old 'hollows.length >= 6' poll) no longer
+  // reads a top-up, and on a loaded edesk the sim runs ~0.15x real time (run 1201-190824: clock 4.8 s in 30 s wall; n 4 -> 3 as a
+  // brood fused). Judge each TOP-UP on the frame it is drawn, before anything moves: clear, then catch the first frame the ring is back.
+  const topUp = () => p.evaluate(() => new Promise<any>(res => {
+    const C = (window as any).__ather.combat(), w0 = performance.now(), t0 = C.clock ?? 0
+    C.hollows.length = 0; C.spits.length = 0; C.packs = {}; C.keeper.hp = C.keeper.maxHp
+    const f = () => { if (C.hollows.length) return res({ dt: +((C.clock ?? 0) - t0).toFixed(2), hs: C.hollows.map((h: any) => ({ kind: h.kind, pack: h.pack ?? 0 })) })
+      if (performance.now() - w0 > 90000) return res(null); requestAnimationFrame(f) }
+    requestAnimationFrame(f) }))
+  const samples: { n: number; f: number }[][] = []
+  let bodies = 0
+  for (let k = 0; k < 6 && !samples.some(ps => ps.some(q => q.n >= 4)); k++) {
+    const r = await topUp(); if (!r) { console.log(`   top-up ${k + 1}: none in 90 s wall`); continue }
+    const packs = new Map<number, { n: number; f: number }>()
+    for (const h of r.hs as { kind: string; pack: number }[]) if (h.pack) { const q = packs.get(h.pack) ?? { n: 0, f: 0 }; q.n++; if (h.kind === 'floater') q.f++; packs.set(h.pack, q) }
+    const ps = [...packs.values()]; samples.push(ps); bodies += r.hs.length
+    console.log(`   top-up ${k + 1} (${r.dt} s sim): ${r.hs.length} bodies (${r.hs.filter((h: any) => h.kind === 'pooler').length} brood bits), packs ${ps.map(q => `${q.n}/${q.f}`).join(' ') || '-'}`)
+  }
+  const all = samples.flat()
+  ok(samples.length >= 1 && all.every(q => q.n <= 6 && q.f <= 2), `1. ${samples.length} fresh top-ups (${bodies} bodies): every pack <= 6 with <= 2 flits (${all.map(q => `${q.n}/${q.f}`).join(' ')})`)
+  ok(all.some(q => q.n >= 4), `   a pack of 4+ (flag off packs are 3-5)`)
   // ── 2. the rise ──
   {
     let rec: any = null
@@ -158,10 +166,22 @@ try {
         const ps = C.hollows.filter((h: any) => h.kind === 'pooler'), big = ps.reduce((b: any, h: any) => (!b || (h.mass ?? 1) > (b.mass ?? 1) ? h : b), null)
         if (big?.form && !seen.forms.includes(big.form)) seen.forms.push(big.form)
         if (big?.lurch > 0) seen.lurch = true
-        if (big?.form === 'stalker' && !seen.stalker) { seen.stalker = { n: ps.length, mass: big.mass, hp: big.hp, drawn: !!A.walker(big.id) }; for (let i = 0; i < 3; i++) A.spawn(0.5 + i * 0.3, -26, 'pooler') }   // beside it (spawn takes the keeper-relative spot the first three took)
-        if (big?.form === 'warden' || (C.clock ?? 0) - t0 > 8) { clearInterval(iv); seen.warden = big?.form === 'warden' ? { n: ps.length, mass: big.mass, hp: big.hp, drawn: !!A.walker(big.id) } : null; res(seen) }
+        if (big?.form === 'stalker' && !seen.stalker) seen.stalker = { n: ps.length, mass: big.mass, hp: big.hp, drawn: !!A.walker(big.id) }
+        if (seen.stalker || (C.clock ?? 0) - t0 > 8) { clearInterval(iv); res(seen) }
       }, 30)
     }))
+    // play-M358shots: the stalker's own shot (once its body is drawn), then three more bits beside it for the warden
+    await poll(() => p.evaluate(() => { const A = (window as any).__ather, h = A.combat().hollows.find((q: any) => q.form === 'stalker'); return !!h && !!A.walker(h.id) }), 5000)
+    await p.screenshot({ path: `${out}/m358-stalker.png` }).catch(() => {})
+    Object.assign(r, await p.evaluate((seen: any) => new Promise<any>(res => {
+      const A = (window as any).__ather, C = A.combat(), t0 = C.clock ?? 0
+      if (seen.stalker) for (let i = 0; i < 3; i++) A.spawn(0.5 + i * 0.3, -26, 'pooler')   // beside it (spawn takes the keeper-relative spot the first three took)
+      const iv = setInterval(() => {
+        const ps = C.hollows.filter((h: any) => h.kind === 'pooler'), big = ps.reduce((b: any, h: any) => (!b || (h.mass ?? 1) > (b.mass ?? 1) ? h : b), null)
+        if (big?.form && !seen.forms.includes(big.form)) seen.forms.push(big.form)
+        if (big?.form === 'warden' || (C.clock ?? 0) - t0 > 8) { clearInterval(iv); seen.warden = big?.form === 'warden' ? { n: ps.length, mass: big.mass, hp: big.hp, drawn: !!A.walker(big.id) } : null; res(seen) }
+      }, 30)
+    }), r))
     console.log(`   fusion: ${JSON.stringify(r)}`)
     ok(r.stalker?.n === 1 && r.stalker.mass === 3 && r.stalker.hp >= 300 && r.lurch, `8. the brood fuses: 3 bits -> one body mass ${r.stalker?.mass} (${r.stalker?.hp} hp), a stalker, lurched (${!!r.lurch})`)
     await sleep(400)
@@ -205,10 +225,12 @@ try {
       await H.evaluate(() => { const C = (window as any).__ather.combat(); C.hollows.length = 0; C.packs = {}; (window as any).__ather.spawn(0, -30, 'shambler') })
       const id = await H.evaluate(() => { const C = (window as any).__ather.combat(), h = C.hollows[C.hollows.length - 1]; h.state = 'chase'; h.pack = undefined; return h.id })
       rec = await N.evaluate((id: number) => new Promise(res => {
+        // play-M358shots: 60 s wall, not 12: run 1201-190824 had the HOST's sim at ~0.12x (1.4 s sim per 12 s try) and its Hollow still
+        // mid-rise (rise 0.16 s left, sink 0.52 m) when the guest gave up. Stood is still judged the same way (sink gone, at its ground).
         const C = (window as any).__ather.combat(), t0 = performance.now(); const r: any = { seen: false, minY: 0, under: false, stood: false }
         const iv = setInterval(() => { const h = C.hollows.find((q: any) => q.id === id)
           if (h) { r.seen = true; const g = h.y - (h.sink ? -h.sink : 0); r.minY = Math.min(r.minY, h.y - g); if (h.y - g < -0.8) r.under = true; if (r.under && !h.sink && h.y - g > -0.05) r.stood = true }
-          if (r.stood || performance.now() - t0 > 12000) { clearInterval(iv); res(r) } }, 30)
+          if (r.stood || performance.now() - t0 > 60000) { clearInterval(iv); res(r) } }, 30)
       }), id)
       console.log(`   guest rise try ${tryN}: ${JSON.stringify(rec)}`)
       // evidence for run 1's 'never stood': the host's own copy after the try (did H's sim run? did its Hollow rise, or go?)
