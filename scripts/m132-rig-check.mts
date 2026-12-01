@@ -67,7 +67,7 @@ const sampler = (p: Page) => p.evaluate(() => {
       // the lowest vertex of her whole body while two clips are mixed, else the lowest sole, against the ground she stands on
       let low = Math.min(...feet.map((q: number[]) => q[1])) - r.y
       if (r.sp === 'fox' && Object.values(st.w).filter((x: any) => x > 0).length > 1) for (let i = 0, n = geo.getAttribute('position').count; i < n; i += 2) { b.at('body', i, V); low = Math.min(low, V.y - r.y) }
-      B.rows.push({ t: performance.now(), x: e[12], y: e[13], z: e[14], px: r.x, pz: r.z, kd: W.__kx === undefined ? -1 : Math.hypot(r.x - W.__kx, r.z - W.__kz), yaw: Math.atan2(e[8], e[10]), v: r.v, mode: r.mode, clip: st.clip, w: st.w, capped: st.capped, rate: st.rate, lift: st.lift * r.h, low, feet, tail: Math.abs(Math.atan2(Math.sin(ta), Math.cos(ta))) })
+      B.rows.push({ t: performance.now(), gt: b.mixer.time, ph: st.phase, x: e[12], y: e[13], z: e[14], px: r.x, pz: r.z, kd: W.__kx === undefined ? -1 : Math.hypot(r.x - W.__kx, r.z - W.__kz), yaw: Math.atan2(e[8], e[10]), v: r.v, mode: r.mode, clip: st.clip, w: st.w, capped: st.capped, rate: st.rate, lift: st.lift * r.h, low, feet, tail: Math.abs(Math.atan2(Math.sin(ta), Math.cos(ta))) })
       const sum = st.w.idle + st.w.walk + st.w.run + st.w.sit + st.w.lie; D.n++; if (Math.abs(sum - 1) > 1e-6) D.sums++
     }
     requestAnimationFrame(tick)
@@ -80,7 +80,7 @@ const sampler = (p: Page) => p.evaluate(() => {
 type Sp = 'axolotl' | 'fox'
 const DUR = { axolotl: { walk: 0.57872, run: 0.51070 }, fox: { walk: 0.57018, run: 0.4325 } }
 const STRIDE = (sp: Sp, c: 'walk' | 'run') => SPIRIT_RIGS[sp]!.rig!.clipV[c] * DUR[sp][c] * SPIRIT_RIGS[sp]!.h
-type Row = { t: number; x: number; y: number; z: number; px: number; pz: number; yaw: number; v: number; mode: string; clip: string; w: Record<string, number>; capped: boolean; rate: number; lift: number; low: number; feet: number[][]; tail: number }
+type Row = { t: number; gt: number; ph: number; x: number; y: number; z: number; px: number; pz: number; yaw: number; v: number; mode: string; clip: string; w: Record<string, number>; capped: boolean; rate: number; lift: number; low: number; feet: number[][]; tail: number }
 /** the Vulnyx gallops with her feet down a fifth of the time and this box draws 3-7 frames a second, so a short stretch may hold no
  *  planted frame at all and its own lowest is a swing: here a foot is planted when it is within 1.5 mm of the lowest it EVER gets in a
  *  pure run, and two planted frames up to 6 frames apart are compared (whole strides taken off, as below) */
@@ -91,14 +91,14 @@ const jump = (a: Row, b: Row) => Math.hypot(b.x - a.x, b.z - a.z) > 1.4
 function gallop(rows: Row[], mode: string, minV = 0, steady?: boolean[]) {
   const pure = (r: Row) => r.clip === 'run' && r.w.run > 0.99 && !r.capped && r.mode === mode, run = rows.filter(pure), all: number[] = [], S = STRIDE('fox', 'run')
   const base = [0, 1, 2, 3].map(f => Math.min(9, ...run.map(r => r.feet[f][1] - r.y)))
-  let swing = 0, tail = 0, v = 0, stuck = 0, worst = { d: 0, gap: 0, v0: 0, v1: 0, dt: 0, along: 0 }
+  let swing = 0, tail = 0, v = 0, stuck = 0, worst: any = { d: 0, gap: 0, v0: 0, v1: 0, dt: 0, along: 0 }
   for (let f = 0; f < 4; f++) { const ah = run.map(r => (r.feet[f][0] - r.x) * Math.sin(r.yaw) + (r.feet[f][2] - r.z) * Math.cos(r.yaw)); swing = Math.max(swing, Math.max(...ah) - Math.min(...ah))
     let from = -1; for (let i = 0; i < rows.length; i++) { const r = rows[i], last = rows[i - 1]
       if (!pure(r) || r.v < minV || (steady && !steady[i]) || (last && pure(last) && (Math.abs(Math.atan2(Math.sin(r.yaw - last.yaw), Math.cos(r.yaw - last.yaw))) > 0.006 || jump(last, r)))) { from = -1; continue }
       if (last && !pure(last)) from = -1
       if (r.feet[f][1] - r.y > base[f] + 0.0015) continue
       stuck++
-      if (from >= 0 && i - from <= 6) { const q = rows[from].feet[f], along = Math.hypot(r.feet[f][0] - q[0], r.feet[f][2] - q[2]); const d = Math.abs(along - Math.round(along / S) * S); all.push(d); if (d > worst.d) worst = { d, gap: i - from, v0: rows[from].v, v1: r.v, dt: r.t - rows[from].t, along } } from = i } }
+      if (from >= 0 && i - from <= 6) { const q = rows[from].feet[f], along = Math.hypot(r.feet[f][0] - q[0], r.feet[f][2] - q[2]); const d = Math.abs(along - Math.round(along / S) * S); all.push(d); if (d > worst.d) worst = { d, gap: i - from, v0: rows[from].v, v1: r.v, dt: r.t - rows[from].t, along, gdt: r.gt - rows[from].gt, ph0: rows[from].ph, ph1: r.ph, body: Math.hypot(r.x - rows[from].x, r.z - rows[from].z), f } as any } from = i } }
   for (const r of run) { tail = Math.max(tail, r.tail); v += r.v }
   all.sort((a, b) => a - b)
   return { worst, drift: all.at(-1) ?? 0, med: all[all.length >> 1] ?? NaN, p95: all[Math.floor(all.length * 0.95)] ?? NaN, n: all.length, spans: stuck, frames: run.length, swing, tail: tail * 57.3, v: run.length ? v / run.length : 0 }
@@ -206,6 +206,8 @@ try {
           console.log(`   3b. ${id} ${(rs as any)[0] ? '' : ''}keeper distance p10/50/90 ${Q(rs.map((r: any) => r.kd).filter((x: number) => x >= 0))} m, 1 s speeds ${Q(windowSpeeds(rs))} m/s, mode:clip ${JSON.stringify(cnt)}`) } }
       ok(idleSeen === 0, `3b. walking ${mps} m/s the keeper never goes idle (idle skits on at ${idleSeen} of the 10 s polls)`)
       ok(m.filter(r => r.capped).length <= m.length * 0.02, `3b. the cadence cap does not bite behind ${mps} m/s (${m.filter(r => r.capped).length} of ${m.length})`)
+      { const z = X.slice(1).map((r, i) => ({ g: r.gt - X[i].gt, b: Math.hypot(r.x - X[i].x, r.z - X[i].z), dt: r.t - X[i].t })), same = z.filter(d => d.g <= 0), gd = z.map(d => d.g).sort((a, b) => a - b)
+        console.log(`   3b. sample pairs ${z.length}: game dt p1/50/99 ${[0.01, 0.5, 0.99].map(q => (gd[Math.floor(gd.length * q)] * 1000).toFixed(1)).join('/')} ms; ${same.length} with NO game step between (body moved max ${(Math.max(0, ...same.map(d => d.b)) * 1000).toFixed(1)} mm); ${z.filter(d => d.dt < 15).length} under 15 ms wall`) }
       if (g.drift >= 0.02) console.log(`   3b. worst pair: ${JSON.stringify((g as any).worst)} (stride ${STRIDE('fox', 'run').toFixed(3)} m)`)
       ok(g.n > 3 && g.drift < 0.02, `3b. Vulnyx behind a keeper at ${mps} m/s, steady state: planted feet stay put (${g.n} planted samples at ${g.v.toFixed(1)} m/s, max ${(g.drift * 1000).toFixed(1)} mm, bar 20)`)
     }
