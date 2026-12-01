@@ -16,7 +16,7 @@ import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
 import { gateToWilds, GATE_PROMPT } from './lib/glade-gate.mts'
 import { aimAt } from './lib/aim.mts'
-import { dismissStartCard } from './lib/start-card.mts'   // M172: E at the Glade's gate opens the fold map; the Wilds is a stop on it
+// M172: E at the Glade's gate opens the fold map; the Wilds is a stop on it
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp')
 mkdirSync(out, { recursive: true })   // s2: a missing --out dir silently ate every shot (screenshot().catch)
@@ -61,13 +61,18 @@ try {
     await p.keyboard.press('KeyE'); await gateToWilds(p) }
   await p.waitForFunction(() => (window as any).__ather.zone() === 'wilds', { timeout: 90000 })
   console.log('in the Wilds')
-  // play-M358shots: the shots are for Alex's look, so a player's view: the desktop "Click to play" card gone (the real canvas click),
-  // and each shot AIMED at its Hollow first (they used to show the gate). The asserts never read the aim.
-  await dismissStartCard(p).catch(e => console.log(`   (click-to-play card stayed: ${String(e).slice(0, 80)})`))
+  // play-M358shots: the shots are for Alex's look, so each is AIMED at its Hollow (they used to show the gate) with the desktop
+  // "Click to play" card's node hidden for the shot only. The helper must leave the game as it found it: run 1201-192417 did the real
+  // canvas click (pointer lock = played) and left the camera pitched down after the ring shot, and legs 5 + 6 stopped passing. So no
+  // click, the card is put back, and the yaw goes back with pitch 0. The asserts never read the aim.
   const shot = async (pg: any, name: string, pick: string) => {
     const h = await pg.evaluate(`(() => { const C = window.__ather.combat(); const h = ${pick}; return h ? { x: h.x, z: h.z } : null })()`).catch(() => null)
+    const yaw0 = await pg.evaluate(() => (window as any).__ather.state().yaw).catch(() => null)
     if (h) await aimAt(pg, h.x, h.z, 0.9).catch(() => {})
+    await pg.evaluate(() => { for (const d of document.querySelectorAll<HTMLElement>('div')) if ([...d.childNodes].some(n => n.nodeType === 3 && /Click to play/i.test(n.textContent ?? ''))) { let c: HTMLElement = d; for (let k = 0; k < 4 && c.parentElement && c.parentElement !== document.body && /rgba\(0, 0, 0, 0\)|transparent/.test(getComputedStyle(c).backgroundColor); k++) c = c.parentElement; c.dataset.m358hid = c.style.visibility; c.style.visibility = 'hidden' } }).catch(() => {})
     await pg.screenshot({ path: `${out}/${name}` }).catch(() => {})
+    await pg.evaluate(() => { for (const c of document.querySelectorAll<HTMLElement>('[data-m358hid]')) { c.style.visibility = c.dataset.m358hid ?? ''; delete c.dataset.m358hid } }).catch(() => {})
+    if (typeof yaw0 === 'number') await pg.evaluate((y: number) => (window as any).__ather.look(y, 0), yaw0).catch(() => {})
   }
   const C = (f: string) => p.evaluate(`(() => { const C = window.__ather.combat(); ${f} })()`) as Promise<any>
   ok(await C('return C.hollows2 === true'), '0. ?hollows2=1 reached the fight (combat.hollows2)')
@@ -250,7 +255,7 @@ try {
     }
     ok(rec?.seen && rec?.under, `7. the guest's copy went under its ground (deepest ${rec?.minY?.toFixed?.(2)} m; want < -0.8)`)
     ok(rec?.stood, '   and stood up again (no pop)')
-    await dismissStartCard(N).catch(() => {}); await shot(N, 'm358-guest-risen.png', 'C.hollows[C.hollows.length - 1]')
+    await shot(N, 'm358-guest-risen.png', 'C.hollows[C.hollows.length - 1]')
     ok(errs.length === 0, `7. two pages, 0 page errors${errs.length ? `: ${errs.join(' | ')}` : ''}`)
   }
 } finally { await br.close() }
