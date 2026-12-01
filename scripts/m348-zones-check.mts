@@ -119,7 +119,9 @@ try {
   // 3f: the fight carries over: B runs A's Hollows (same ids), the hurt one at the same hp, never reset
   const carried = await poll(async () => { const fb = await fight(b); return !!fb && (fb.hollows.find(h => h.id === hurt?.id)?.by === null) }, 15000)
   const fb3 = await fight(b), hh = fb3?.hollows.find(h => h.id === hurt?.id)
-  ok(carried > 0 && (fb3?.took ?? 0) > 0, `3f. B runs A's Hollows now (took ${fb3?.took}, in ${carried.toFixed(1)} s) (B ${await fsum(b)})`)
+  // two pages: A gone leaves B ALONE, so B's sim goes solo (bubbles off, leaveBubbles: every Hollow B's) rather than taking them through the
+  // book ('took'); with 3+ here the book's take-over runs (zone-fight.test 'THE RUNNER VANISHES'). Either way B must run A's Hollows.
+  ok(carried > 0, `3f. B runs A's Hollows now, in ${carried.toFixed(1)} s (${fb3?.on ? `book take-over, took ${fb3?.took}` : 'alone now: solo carry-over'}) (B ${await fsum(b)})`)
   ok(!!hh && hh.hp === hurt?.hp, `3f. the hurt one keeps its hp: ${hh?.hp} (was ${hurt?.hp})`)
   { const now = new Set((fb3?.hollows ?? []).map(h => h.id)), kept = before.filter(id => now.has(id)).length
     ok(before.length > 0 && kept >= Math.ceil(before.length * 0.8) && (fb3?.hollows ?? []).filter(h => h.home === ZA).every(h => h.by === null), `3f. the same Hollows: ${kept}/${before.length} of A's ids still here, all B's to run`) }
