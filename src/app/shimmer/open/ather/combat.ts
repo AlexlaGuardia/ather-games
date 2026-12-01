@@ -186,6 +186,11 @@ export function walkerOf(h: Hollow) {
 export const weightOf = (h: Hollow) => h.kind === 'pooler' ? Math.max(1, h.mass ?? 1) : 1
 /** grey matter a dispersed Hollow leaves */
 const dropOf = (c: Combat, h: Hollow) => (h.kind === 'floater' ? 2 : h.kind === 'pooler' ? Math.min(8, Math.max(1, h.mass ?? 1)) : 1) + Math.floor(rnd(c) * 3)
+/** BETA M361: a dead Hollow's grey matter, where it fell. Under ?hollowtest (`c.noPay`) none: a stress test pays nothing.
+ *  `amount` is still worked out by the caller, so the sim (and its rnd) runs the same with the flag on or off. */
+export function dropGrey(c: Combat, T: Terrain, h: Hollow, amount: number) {
+  if (!c.noPay) c.drops.push({ id: c.nextId++, x: h.x, y: T.heightAt(h.x, h.z), z: h.z, amount, age: 0 })
+}
 export const HEAD_Y = 1.55, HEAD_R = 0.26, BODY_Y = 0.85, BODY_R = 0.44
 /** M163: the Walker's heavy legs and the ends of its hanging arms count (they were drawn under the body sphere's 0.29 m and a round went through them),
  *  and the body ball is drawn in to the slimmer skin (1.6 -> 1.4). Newcomer Roar vs the champion, 600 fights: 80 -> 66 lost (noise). */
@@ -233,6 +238,8 @@ export interface Combat {
   hollows2?: boolean; h2?: { fx: number; fz: number; vx: number; vz: number }
   /** BETA M357 s1 (?champ2=1, default off): the reworked champion (champ2.ts): rooted until roused, tears free, sheds crawlers */
   champ2?: boolean
+  /** BETA M361 (?hollowtest=N): no Hollow leaves grey matter (dropGrey); the layer also strips kill credit from the page's events */
+  noPay?: boolean
   /** BETA M357 s3: this frame's shove on MY keeper (champ-moves.ts; the layer hands it to the walker and clears it). Unset flags off */
   kick?: Kick
   /** #1651 (Alex 11-19: Hollows hunt guests too): the HOST's party mates here, by their synced spot. Each Hollow chases the
@@ -814,7 +821,7 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
       shoveBody(c, T, h, r)
       const killed = h.hp <= 0
       c.events.push({ kind: 'hit', id: h.id, head: best.head, killed })
-      if (killed) c.drops.push({ id: c.nextId++, x: h.x, y: T.heightAt(h.x, h.z), z: h.z, amount: dropOf(c, h), age: 0 })
+      if (killed) dropGrey(c, T, h, dropOf(c, h))
     }
     if (wall && r.life > 0) { r.life = 0; impact(c, wall, 'round') }
     else if (dug !== null) r.life = 0   // M175: into the ground, after the bodies in front of it had their chance
@@ -824,7 +831,7 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
   // above already pushed both (11-19, sprites' prod find: it was swept here silently, no kill event, no grey matter).
   for (const h of c.hollows) if (h.hp <= 0 && !(c.bubbles && h.by !== undefined) && !c.events.some(e => e.kind === 'hit' && e.id === h.id && e.killed)) {
     c.events.push({ kind: 'hit', id: h.id, head: false, killed: true })
-    c.drops.push({ id: c.nextId++, x: h.x, y: T.heightAt(h.x, h.z), z: h.z, amount: dropOf(c, h), age: 0 })
+    dropGrey(c, T, h, dropOf(c, h))
   }
   c.hollows = c.hollows.filter(h => h.hp > 0)
 
@@ -949,7 +956,7 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
   // a burn can finish one off between rounds: it drops like any other
   for (const h of c.hollows) if (h.hp <= 0) {
     c.events.push({ kind: 'hit', id: h.id, head: false, killed: true })
-    c.drops.push({ id: c.nextId++, x: h.x, y: T.heightAt(h.x, h.z), z: h.z, amount: dropOf(c, h), age: 0 })
+    dropGrey(c, T, h, dropOf(c, h))
   }
   c.hollows = c.hollows.filter(h => h.hp > 0)
   stepCrumbles(c, T, dt)   // M252: the fallen champions' ground, and the Hollows crumbling with it

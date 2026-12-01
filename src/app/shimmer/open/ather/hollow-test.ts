@@ -3,7 +3,7 @@
 // keeper (today's bodies, today's AI, today's packs) instead of the strays' 7 / 11, topped back up as they fall, so a frame can
 // be read at N = 12 / 24 / 48 / 96 / 150. Solo only (a party runs the real rules), no champion wakes, and the keeper does not go
 // down (a harness, not balance: the reading must not end in a revive). ★ PURE: combat-layer.tsx does the wiring.
-import { spawnHollow, groupPack, PACK, FLOATER, type Combat, type Terrain, type HollowKind } from './combat'
+import { spawnHollow, groupPack, PACK, FLOATER, type Combat, type CombatEvent, type Terrain, type HollowKind } from './combat'
 
 /** the most a test may ask for (a typo of 1500 must not hang a page) */
 export const HOLLOWTEST_MAX = 200
@@ -52,6 +52,14 @@ export function testTopUp(c: Combat, T: Terrain, kx: number, kz: number, n: numb
 
 /** the harness half: the keeper stays up (set once, refilled each top-up) */
 export function holdKeeper(c: Combat) { c.keeper.maxHp = TEST_HP; c.keeper.hp = TEST_HP }
+
+/** A stress test PAYS NOTHING (it is a public URL flag): what the page hears of the fight under ?hollowtest. No grey-matter pickup,
+ *  and no kill counts (a kill's spirit growth, page.tsx onCombat): every hit reads as a hit, never a kill. The layer's own looks
+ *  and sounds read the sim's events before this, so the fight looks and sounds the same. Off (n = 0) = the events as they are. */
+export function unpaid(evs: CombatEvent[], n: number): CombatEvent[] {
+  if (!n) return evs
+  return evs.filter(e => e.kind !== 'pickup').map(e => e.kind === 'hit' && e.killed ? { ...e, killed: false } : e)
+}
 
 /** p-th percentile of a list (0..1) */
 export function pct(v: readonly number[], p: number): number {

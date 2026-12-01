@@ -1,8 +1,8 @@
 // npx tsx src/app/shimmer/open/ather/hollow-test.test.ts
 // BETA M361: the ?hollowtest=N stress flag. Off without it; with it N Hollows round the keeper, kept at N; the layer only wires it.
 import { readFileSync } from 'node:fs'
-import { newCombat, stepCombat, PACK, type Terrain } from './combat'
-import { hollowTestN, testTopUp, holdKeeper, pct, RING, HOLLOWTEST_MAX, TEST_HP } from './hollow-test'
+import { newCombat, stepCombat, spawnHollow, fire, PACK, type Terrain, type Combat, type CombatEvent } from './combat'
+import { hollowTestN, testTopUp, holdKeeper, pct, unpaid, RING, HOLLOWTEST_MAX, TEST_HP } from './hollow-test'
 let pass = 0, fail = 0
 const ok = (c: boolean, m: string) => { if (c) pass++; else { fail++; console.log('  x', m) } }
 const FLAT = { heightAt: () => 0, walkable: () => true } as unknown as Terrain
@@ -44,11 +44,47 @@ for (const n of [12, 24, 48, 96, 150]) {
 { const c = newCombat(6); holdKeeper(c); ok(c.keeper.hp === TEST_HP && c.keeper.maxHp === TEST_HP, 'the keeper held up') }
 ok(pct([5, 1, 3, 2, 4], 0.5) === 3 && pct([], 0.9) === 0 && pct([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 0.95) === 10, 'pct')
 
+// M361 no farm: ?hollowtest is a public URL, so it PAYS NOTHING. Kills under c.noPay leave no grey matter; the page hears no kill
+// and no pickup. Flag off = exactly as before (drops + kill credit). Each kill path: a round, a hit taken to 0 outside the step, a burn.
+function killRun(noPay: boolean, how: 'round' | 'sweep' | 'burn'): { c: Combat; evs: CombatEvent[] } {
+  const c = newCombat(11); c.noPay = noPay; const evs: CombatEvent[] = []
+  const feet = { x: 0, y: 0, z: 0 }
+  for (let i = 0; i < 3; i++) { const h = spawnHollow(c, FLAT, -2 + i * 2, 6, 'shambler'); h.state = 'stagger'; h.t = 5 }
+  for (let f = 0; f < 90; f++) {
+    if (f === 2) for (const h of c.hollows) {
+      if (how === 'sweep') h.hp = 0
+      if (how === 'burn') { h.hp = 0.001; h.fx = { burning: 3 } }
+    }
+    if (how === 'round' && f % 20 === 2 && c.hollows.length) { const h = c.hollows[0]; h.hp = 1; c.keeper.reloading = 0; c.keeper.ammo = c.gun.clip; c.keeper.sinceShot = 99; fire(c, { x: 0, y: 1.5, z: 0 }, { x: h.x, y: h.y + 0.85 - 1.5, z: h.z }) }
+    stepCombat(c, FLAT, feet, 1 / 60); evs.push(...c.events)
+  }
+  return { c, evs }
+}
+for (const how of ['round', 'sweep', 'burn'] as const) {
+  const on = killRun(true, how), off = killRun(false, how)
+  const killsOff = off.evs.filter(e => e.kind === 'hit' && e.killed).length, killsOn = on.evs.filter(e => e.kind === 'hit' && e.killed).length
+  ok(killsOff > 0 && off.c.drops.length > 0, `${how}, flag off: kills (${killsOff}) leave grey matter (${off.c.drops.length})`)
+  ok(killsOn === killsOff, `${how}, flag on: the same kills in the sim (${killsOn}/${killsOff}): the measurement is unchanged`)
+  ok(on.c.drops.length === 0, `${how}, flag on: no grey matter (${on.c.drops.length})`)
+  ok(unpaid(on.evs, 12).every(e => !(e.kind === 'hit' && e.killed) && e.kind !== 'pickup'), `${how}, flag on: the page hears no kill, no pickup`)
+}
+{ const evs: CombatEvent[] = [{ kind: 'hit', id: 1, head: true, killed: true }, { kind: 'pickup', amount: 3 }, { kind: 'hurt', amount: 2 }, { kind: 'hit', id: 2, head: false, killed: false }]
+  ok(unpaid(evs, 0) === evs, 'unpaid, flag off: the very same events')
+  const u = unpaid(evs, 24)
+  ok(u.length === 3 && u[0].kind === 'hit' && !u[0].killed && u[0].head && u[1].kind === 'hurt' && u[2].kind === 'hit', 'unpaid, flag on: kill -> hit, pickup gone, the rest kept')
+  ok(evs[0].kind === 'hit' && evs[0].killed, 'unpaid leaves the sim\'s own events alone (the layer\'s looks read them)') }
+{ // every Hollow-kill drop goes through dropGrey (a new raw push would pay under the flag)
+  const K = readFileSync(new URL('./combat.ts', import.meta.url), 'utf8'), CC = readFileSync(new URL('./combat-casts.ts', import.meta.url), 'utf8')
+  ok((K.match(/c\.drops\.push\(/g) ?? []).length === 1 && /if \(!c\.noPay\) c\.drops\.push\(/.test(K), 'combat.ts: one drop push, inside dropGrey')
+  ok(!/drops\.push\(/.test(CC) && /if \(killed\) dropGrey\(/.test(CC), 'combat-casts.ts: a cast kill drops through dropGrey') }
+
 // the wiring: off without the flag (every hook reads HT.n first), solo only, no champion under it
 const L = readFileSync(new URL('./combat-layer.tsx', import.meta.url), 'utf8')
 ok(/hollowTestN\(window\.location\.search\)/.test(L), 'the layer reads the flag from its url')
 ok(/if \(HT\.n && !net\.current\.share\)/.test(L), 'the top-up runs only under the flag, solo')
 ok(/else if \(!HT\.n && !C\.remote && !C\.champ/.test(L), 'no champion wakes under the flag')
 ok(/const simAt = HT\.n \? performance\.now\(\) : 0/.test(L), 'the sim is timed only under the flag')
+ok(/C\.noPay = HT\.n > 0/.test(L), 'M361: the sim pays no grey matter under the flag')
+ok(/onEvents\(unpaid\(.*, HT\.n\)\)/.test(L), 'M361: the page hears the fight through unpaid')
 console.log(`hollow-test: ${pass} pass, ${fail} fail`)
 process.exit(fail ? 1 : 0)

@@ -31,7 +31,7 @@ import { startCrumble } from './champ-crumble'
 import { Champ2Bodies } from './champion-view'   // BETA M357 model s2: the mantle (C) behind ?champ2=1
 import { sendKick, encodeKick, decodeKick } from './champ-moves'   // BETA M357 s3: knockback to the walker / on the hurt row
 import { VolleyMarks } from './volley-marks'   // BETA M357 s3: where the champion's lobbed globs land
-import { hollowTestN, newTestStats, noteSim, testTopUp, holdKeeper, pct } from './hollow-test'   // BETA M361: ?hollowtest=N stress flag (off by default)
+import { hollowTestN, newTestStats, noteSim, testTopUp, holdKeeper, pct, unpaid } from './hollow-test'   // BETA M361: ?hollowtest=N stress flag (off by default)
 import { formScale, lurchSwell } from './hollows2'   // BETA M358 s3: a fused brood's form + its lurch
 import { InfectMask, CrumbleWrap, CrumbleBits, infectionProbe } from './champ-crumble-view'   // M252
 import { WAKE_R, STRAY_R, type WildsNode } from './nodes'
@@ -794,6 +794,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
     const C = c.current
     HF.now = _.clock.elapsedTime   // M291: the hit-feel clock = the pose clock
     C.mana = mana
+    C.noPay = HT.n > 0   // BETA M361: ?hollowtest pays nothing (no grey matter dropped)
     // M176: the guns not in hand, in every zone (real time: the dial is seconds, not frames). Off the Wilds nothing else steps a
     // reload or tells the page about one.
     stepAway(C, Math.min(rawDt, 1), armedRef.current, carriedRef.current, !active)
@@ -1066,7 +1067,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
         }
       }
       // M156 s5: a host far from the fight a mate raised hears none of its rising or breaking (its fall says `here` already)
-      onEvents(offFight(C, feet) ? C.events.filter(e => e.kind !== 'champ-wake' && e.kind !== 'champ-break') : C.events)
+      onEvents(unpaid(offFight(C, feet) ? C.events.filter(e => e.kind !== 'champ-wake' && e.kind !== 'champ-break') : C.events, HT.n))   // M361: no kill credit under ?hollowtest
     }
     // M34: where each Hollow last stood (the sim drops a dead one at once; its dispersal plays from here)
     lastAt.current.clear(); for (const h of C.hollows) lastAt.current.set(h.id, { x: h.x, y: h.y, z: h.z })

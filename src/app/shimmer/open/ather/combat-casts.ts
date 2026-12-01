@@ -33,7 +33,7 @@ import { beginSustain, sustainStep, type Sustain, type SustainEnd } from '../../
 import { shapeCells } from '../../engine/conjured-terrain'
 import { FIELD_TICK_MS } from '../../engine/field-effects'
 import { M245_HOLLOW_SCALE } from '../shared/gunplay'
-import { HEAD_Y, BODY_Y, fxOn, type Combat, type CombatField, type CombatPiece, type Hollow, type HollowFx, type Terrain } from './combat'
+import { HEAD_Y, BODY_Y, fxOn, dropGrey, type Combat, type CombatField, type CombatPiece, type Hollow, type HollowFx, type Terrain } from './combat'
 
 type V3 = { x: number; y: number; z: number }
 const HOLLOW_FX: ReadonlySet<string> = new Set<HollowFx>(['rooted', 'disarmed', 'blinded', 'slowed', 'staggered', 'vulnerable', 'burning'])
@@ -61,7 +61,7 @@ function damage(c: Combat, T: Terrain, h: Hollow, n: number) {
   h.hp -= n * M245_HOLLOW_SCALE * (fxOn(h, 'vulnerable') ? 1.3 : 1); h.hitFlash = 0.15
   const killed = h.hp <= 0
   c.events.push({ kind: 'hit', id: h.id, head: false, killed })
-  if (killed) c.drops.push({ id: c.nextId++, x: h.x, y: T.heightAt(h.x, h.z), z: h.z, amount: h.kind === 'floater' ? 2 : 1, age: 0 })
+  if (killed) dropGrey(c, T, h, h.kind === 'floater' ? 2 : 1)   // BETA M361: none under ?hollowtest
 }
 
 /** The first Hollow the ray meets before the ground, within `range`. */
