@@ -54,9 +54,12 @@ export function usePartyLobby(opts: {
     const connect = () => {
       const url = lobbyUrl(code, userId, name, zoneRef.current, look)
       if (!url) return
-      const ws = new WebSocket(url)
+      const ws = new WebSocket(url), urlZone = zoneRef.current
       wsRef.current = ws
-      ws.onopen = () => { attempt = 0 }
+      // M217 s2 (12-01 prod): a zone change while the socket is CONNECTING was dropped (send() needs OPEN), so the roster kept
+      // the zone the URL carried: a cluster member's room tail (open:plot:<self>:<party>:<q>, set once her cluster view loads)
+      // never reached the server and every chord mate's visit to her timed out on open:plot:<her>. Catch up on open.
+      ws.onopen = () => { attempt = 0; if (zoneRef.current !== urlZone) ws.send(JSON.stringify({ type: 'lobby_zone', zone: zoneRef.current })) }
       ws.onmessage = (ev) => {
         let m: Record<string, unknown>
         try { m = JSON.parse(ev.data) } catch { return }

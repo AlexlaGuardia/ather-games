@@ -39,6 +39,9 @@ import { wipeKeeperSaves } from './lib/keeper-save.mts'
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m208s2'), PHONE = false /* M305 desktop only: the --phone leg is retired */
+// --leg visit (M217 s2 proof, 12-01): ash + fir only (legs 1, 3, 4 for the keepers present): four swiftshader pages time out a page
+// load on the box at ~1.4 GB free. Skips leg 2 (birch + cedar stay offline, still in the cluster record) and 3b (a 3rd keeper is no 5th).
+const LEG = flag('--leg', 'all')
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const errs: string[] = [], fails: string[] = []
@@ -100,12 +103,12 @@ const at = (p: Page) => p.evaluate(() => { const s = (window as any).__ather.sta
 const mpZone = (p: Page) => p.evaluate(() => (window as any).__mp.zone() as string | null)
 const mpRoom = (p: Page) => p.evaluate(() => (window as any).__mp.room() as string | null)
 const mpId = (p: Page) => p.evaluate(() => { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (k.endsWith('ather:mp:id')) return localStorage.getItem(k) } return null })
-let ROOM = ''
+let ROOM = '', HOSTP: Page | null = null   // HOSTP: ash's page, for the reach diagnostic
 // the visit is refused when the lobby roster does not (yet) show the host home (plot-visit visitVerdict): say why, reload once
 const reach = async (P: Page, idA: string, who: string) => {
   for (let i = 0; i < 2; i++) {
     if (await poll(async () => (await mpRoom(P)) === ROOM && await P.evaluate(() => (window as any).__visit?.visiting?.() === true), 60000)) return true
-    console.log(`  (${who} not on ash's ground yet, try ${i + 1}: visit log ${JSON.stringify(await P.evaluate(() => (window as any).__visit?.log?.() ?? null))}, roster ${JSON.stringify(await P.evaluate(() => ({ party: localStorage.getItem('ather:mp:party'), url: location.search, mp: (window as any).__mp?.party?.() })))})`)
+    console.log(`  (${who} not on ash's ground yet, try ${i + 1}: visit log ${JSON.stringify(await P.evaluate(() => (window as any).__visit?.log?.() ?? null))}, roster ${JSON.stringify(await P.evaluate(() => ({ party: localStorage.getItem('ather:mp:party'), url: location.search, mp: (window as any).__mp?.party?.(), zone: (window as any).__mp?.zone?.(), room: (window as any).__mp?.room?.(), net: (window as any).__visit?.net?.(), lobby: ((window as any).__lobby?.members?.() ?? []).map((m: { look: string; zone: string }) => `${m.look}@${m.zone}`) })))}, host net ${JSON.stringify(HOSTP ? await HOSTP.evaluate(() => ({ net: (window as any).__visit?.net?.(), peers: ((window as any).__mp?.peers?.() ?? []).map((q: { id: string }) => q.id) })).catch(() => null) : null)})`)
     if (i === 0) await load(P, `&visit=${idA}&vn=ash`)
   }
   return false
@@ -116,7 +119,7 @@ try {
   const F = await open(KF, 'fir'); await load(F)
   ok(await settle(F, HOME_LANDING), `1. fir (no cluster) loads in at HOME_LANDING (${dist(await at(F), HOME_LANDING).toFixed(2)} m)`)
   await F.close()
-  const A = await open(KA, 'ash'); await load(A)
+  const A = await open(KA, 'ash'); HOSTP = A; await load(A)
   ok(await settle(A, HOME_LANDING), `1. ash (cluster, sw) loads in at HOME_LANDING (${dist(await at(A), HOME_LANDING).toFixed(2)} m)`)
   ok(await poll(async () => (await mpZone(A)) === 'open:cluster' && !!(await mpRoom(A)) && await A.evaluate(() => (window as any).__visit?.hosting?.() === true), 90000), `ash is in its cluster's room and hosts there (${await mpZone(A)} ${await mpRoom(A)})`)
   ROOM = (await mpRoom(A)) ?? '__none__'
@@ -126,7 +129,7 @@ try {
   const frame = clusterFrame('sw', [{ quarter: 'sw', name: 'a', owned: [] }, { quarter: 'ne', name: 'b', owned: [] }, { quarter: 'se', name: 'c', owned: [] }])
   const here: { who: string; page: Page; want: { x: number; z: number } }[] = [{ who: 'ash', page: A, want: HOME_LANDING }]
   // 2 · birch + cedar on their own ground: one room with ash (cluster mates share the Green, no visit)
-  for (const k of [KB, KC]) {
+  for (const k of LEG === 'visit' ? [] : [KB, KC]) {
     const P = await open(k, k.name); await load(P)
     ok(await settle(P, HOME_LANDING, 60000), `2. ${k.name} loads in on its own ground at HOME_LANDING (${dist(await at(P), HOME_LANDING).toFixed(2)} m)`)
     ok(await poll(async () => (await mpRoom(P)) === ROOM, 60000), `2. ★ ${k.name} is in ash's ONE room (${await mpZone(P)} ${await mpRoom(P)})`)
@@ -156,6 +159,7 @@ try {
     { const d = await inAsh(); ok(Math.abs(d - MERGE_SIDE_STEP) < 0.6, `3. ★ ...and in ash's view: ${Number.isNaN(d) ? 'fir unseen' : d.toFixed(2)} m`) }
     here.push({ who: 'fir', page: P, want: HOME_LANDING }) }
   // 3b · a FIFTH keeper on the chord code (fresh anon): the lobby is full, the visit is refused and says so
+  if (LEG !== 'visit') {
   const S = await open(null, 'fifth')
   await S.evaluateOnNewDocument((line: string) => {
     (window as any).__sawFull = false
@@ -169,6 +173,7 @@ try {
   ok(await poll(async () => await S.evaluate(() => (window as any).__sawFull === true), 10000), `3b. ★ ...and it hears '${CHORD_FULL_LINE}'`)
   { const z = await mpZone(S), r = await mpRoom(S); ok(r !== ROOM && !(await vlog()).some(e => e.startsWith('start:')), `3b. ...it never reaches ash's ground (${z} ${r})`) }
   await S.close()
+  }
   await sleep(3000)
   // 4 · nobody on anybody
   // each keeper's own walker, turned into the cluster's frame (its own quarter; fir visits = ash's frame)
@@ -177,10 +182,11 @@ try {
   for (let i = 0; i < pos.length; i++) for (let j = i + 1; j < pos.length; j++) ok(dist(pos[i], pos[j]) >= 2, `4. ${pos[i].who} / ${pos[j].who}: ${dist(pos[i], pos[j]).toFixed(2)} m apart (own walkers)`)
   const peers = await A.evaluate(() => (window as any).__mp.peers() as { id: string; x: number; z: number }[])
   const seen = [{ x: (await at(A)).x, z: (await at(A)).z }, ...peers]
-  ok(peers.length >= 3, `4. ash sees its three guests (${peers.length})`)
-  for (const h of here.slice(1)) { const n = await poll(async () => (await h.page.evaluate(() => (window as any).__mp.peers().length as number)) >= 3, 30000); ok(n, `4. ★ ${h.who} sees the other three (${await h.page.evaluate(() => (window as any).__mp.peers().length)})`) }
+  const OTHERS = here.length - 1   // 3 in the full run (the chord of four)
+  ok(peers.length >= OTHERS, `4. ash sees its ${OTHERS} guests (${peers.length})`)
+  for (const h of here.slice(1)) { const n = await poll(async () => (await h.page.evaluate(() => (window as any).__mp.peers().length as number)) >= OTHERS, 30000); ok(n, `4. ★ ${h.who} sees the other ${OTHERS} (${await h.page.evaluate(() => (window as any).__mp.peers().length)})`) }
   let minD = Infinity; for (let i = 0; i < seen.length; i++) for (let j = i + 1; j < seen.length; j++) minD = Math.min(minD, dist(seen[i], seen[j]))
-  ok(peers.length >= 3 && minD >= 2, `4. ★ in ash's view all four stand >= 2 m apart (closest pair ${minD.toFixed(2)} m)`)
+  ok(peers.length >= OTHERS && minD >= 2, `4. ★ in ash's view all ${here.length} stand >= 2 m apart (closest pair ${minD.toFixed(2)} m)`)
   // 4b · CHORD LOAD FOR FOUR (M217, re-measuring M125, which was parked and never measured): no assert, numbers only.
   //   frame = median rAF gap on each page over ~3 s (box swiftshader: a CPU rasteriser, NOT a phone; compare pages, not devices)
   //   lag   = a guest steps 1 m (tp) -> ash's __mp.peers shows it there (tx/tz within 0.3 m): end to end through the server
