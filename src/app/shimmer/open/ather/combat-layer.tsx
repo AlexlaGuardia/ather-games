@@ -32,6 +32,7 @@ import { Champ2Bodies } from './champion-view'   // BETA M357 model s2: the mant
 import { sendKick, encodeKick, decodeKick } from './champ-moves'   // BETA M357 s3: knockback to the walker / on the hurt row
 import { VolleyMarks } from './volley-marks'   // BETA M357 s3: where the champion's lobbed globs land
 import { hollowTestN, newTestStats, noteSim, testTopUp, holdKeeper, pct, unpaid } from './hollow-test'   // BETA M361: ?hollowtest=N stress flag (off by default)
+import { spawnFeelOf, newSpawnFeel, noteFeet, stepSpawnFeel, readout as spawnFeelReadout, type SpawnFeelState } from './spawn-feel'   // BETA M363: ?spawnfeel=1 spawn-feel flag (off by default)
 import { formScale, lurchSwell } from './hollows2'   // BETA M358 s3: a fused brood's form + its lurch
 import { InfectMask, CrumbleWrap, CrumbleBits, infectionProbe } from './champ-crumble-view'   // M252
 import { WAKE_R, STRAY_R, type WildsNode } from './nodes'
@@ -638,6 +639,19 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
     const g = window as unknown as { __ather?: Record<string, unknown> }
     g.__ather = { ...(g.__ather ?? {}), hollowTest: () => ({ n: HT.n, have: c.current.hollows.length, spawned: HT.spawned, simP50: +pct(HT.simMs, 0.5).toFixed(2), simP95: +pct(HT.simMs, 0.95).toFixed(2), popMs: +HT.popMs.toFixed(2), hp: c.current.keeper.hp }) }
   }, [HT])
+  // BETA M363: ?spawnfeel=1 (+ inner/outer/rate/wedge/lead/jitter/cap/drop/god): Hollows rise in a V ahead of her travel, nothing pays,
+  // no champion. Off without the flag (SPF.s null: every hook below reads it first); ?hollowtest wins if both are set. Dev readout, not copy.
+  const SPF = useRef<{ s: SpawnFeelState | null; el: HTMLDivElement | null; shown: number }>({ s: null, el: null, shown: 0 }).current
+  const sfDir = useMemo(() => new THREE.Vector3(), [])
+  useEffect(() => { const p = HT.n ? null : spawnFeelOf(window.location.search); if (!p) return
+    SPF.s = newSpawnFeel(p)
+    const el = document.createElement('div'); el.dataset.spawnfeel = '1'
+    el.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:60;pointer-events:none;font:11px/1.35 monospace;color:#e8f0e0;background:rgba(0,0,0,.55);padding:4px 6px;border-radius:4px;white-space:pre'
+    document.body.appendChild(el); SPF.el = el
+    const g = window as unknown as { __ather?: Record<string, unknown> }
+    g.__ather = { ...(g.__ather ?? {}), spawnFeel: () => SPF.s && ({ p: { ...SPF.s.p }, alive: c.current.hollows.length, spawned: SPF.s.spawned, dropped: SPF.s.dropped, vx: SPF.s.vx, vz: SPF.s.vz, hp: c.current.keeper.hp, log: SPF.s.log.slice() }) }
+    return () => { el.remove(); SPF.el = null; SPF.s = null }
+  }, [HT, SPF])
   useEffect(() => () => setAmmoFeed(null), [])
   // ── M28 SHARED FIGHTS (shared/fight-share.ts): in a party with someone here, one keeper (M156 s2: the party starter, party-host.ts) hosts the Hollows and relays a
   // snapshot; the others draw it (C.remote). Solo = today's game exactly. The latest snapshot waits here for the frame loop.
@@ -794,7 +808,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
     const C = c.current
     HF.now = _.clock.elapsedTime   // M291: the hit-feel clock = the pose clock
     C.mana = mana
-    C.noPay = HT.n > 0   // BETA M361: ?hollowtest pays nothing (no grey matter dropped)
+    C.noPay = HT.n > 0 || !!SPF.s   // BETA M361: ?hollowtest pays nothing (no grey matter dropped); M363 ?spawnfeel the same
     // M176: the guns not in hand, in every zone (real time: the dial is seconds, not frames). Off the Wilds nothing else steps a
     // reload or tells the page about one.
     stepAway(C, Math.min(rawDt, 1), armedRef.current, carriedRef.current, !active)
@@ -810,6 +824,12 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
     { const f = frameStats(getLook()); C.keeper.hit = f.hit; C.keeper.takes = f.damage }   // M29: the keeper's FRAME
     const feet = { x: camera.position.x, y: camera.position.y - EYE, z: camera.position.z }
     popT.current -= dt
+    if (SPF.s && !net.current.share) {   // BETA M363: the spawn-feel V, every frame, solo (a party runs the real rules)
+      const S = SPF.s; noteFeet(S, feet.x, feet.z, Math.min(rawDt, 1)); camera.getWorldDirection(sfDir)
+      if (settled.current > SETTLE) stepSpawnFeel(S, C, T, feet.x, feet.z, Math.atan2(sfDir.x, sfDir.z), dt)
+      if (S.p.god) holdKeeper(C)
+      if ((SPF.shown -= dt) <= 0 && SPF.el) { SPF.shown = 0.25; SPF.el.textContent = spawnFeelReadout(S, C.hollows.length) }
+    }
     // a champion rises out of an infected node when the keeper comes close, once they have SETTLED: for the first
     // frames after an arrival the camera still holds the last zone's spot (prod 11-15: the plot's threshold (0,10) sits
     // 22 m from the Wilds' centre node, and every arrival woke it from 600 m away)
@@ -933,7 +953,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
           const k = up.length > MORE_SLOTS.length ? undefined : wakeInMyZones(nodesRef.current, k => !!k.quiet || spent.current.has(k.id) || probeSpent.current.has(k.id) || run.has(k.id) || up.some(x => x.nodeId === k.id), Zb.book.owners, n.self, feet, N.mates, WAKE_R)
           if (k) wakeBeside(C, T, k)
         }
-      } else if (!HT.n && !C.remote && !C.champ && C.keeper.hp > 0 && settled.current > SETTLE) {   // M361: no champion under ?hollowtest
+      } else if (!HT.n && !SPF.s && !C.remote && !C.champ && C.keeper.hp > 0 && settled.current > SETTLE) {   // M361: no champion under ?hollowtest (M363: nor ?spawnfeel)
         const k = nodeToWake(nodesRef.current, k => !!k.quiet || spent.current.has(k.id) || probeSpent.current.has(k.id), feet, N.mates, WAKE_R)
         if (k) wakeChampion(C, T, k)
       }
@@ -949,6 +969,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
       const me = openNet()?.self
       if (topUpDue(popT.current, settled.current)) { popT.current = 1.5
         if (HT.n && !net.current.share) { const t0 = performance.now(); holdKeeper(C); HT.spawned += testTopUp(C, T, feet.x, feet.z, HT.n); HT.popMs = performance.now() - t0 }   // BETA M361: keep N round me, solo
+        else if (SPF.s && !net.current.share) { /* BETA M363: ?spawnfeel spawns per frame above (no strays, no cull) */ }
         else if (C.bubbles && me) withMine(C, () => populate(C, T, feet.x, feet.z, C.champ ? 0 : near ? 11 : 7, safe, inMyZones(zb.current.book.owners, me, infested)))   // M348 s3: strays only in my zones, no mates
         else populate(C, T, feet.x, feet.z, C.champ ? 0 : near ? 11 : 7, safe, infested, mates) }
     }
@@ -1067,7 +1088,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
         }
       }
       // M156 s5: a host far from the fight a mate raised hears none of its rising or breaking (its fall says `here` already)
-      onEvents(unpaid(offFight(C, feet) ? C.events.filter(e => e.kind !== 'champ-wake' && e.kind !== 'champ-break') : C.events, HT.n))   // M361: no kill credit under ?hollowtest
+      onEvents(unpaid(offFight(C, feet) ? C.events.filter(e => e.kind !== 'champ-wake' && e.kind !== 'champ-break') : C.events, HT.n || (SPF.s ? 1 : 0)))   // M361: no kill credit under ?hollowtest (M363: nor ?spawnfeel)
     }
     // M34: where each Hollow last stood (the sim drops a dead one at once; its dispersal plays from here)
     lastAt.current.clear(); for (const h of C.hollows) lastAt.current.set(h.id, { x: h.x, y: h.y, z: h.z })
