@@ -140,3 +140,41 @@ ground). A host without the flag sends the old rows byte for byte. An older gues
 
 Tests: `hollows2.test.ts` 41 (s2 legs 9-12: the stray, the lone-walker fight band, the brood, the wire), 9 mutations red, each
 confirmed applied. Prod: `scripts/m358-hollows2-check.mts` legs 5-7 (stray, brood, a two-page guest rise).
+
+---
+
+# M358 s3: the brood FUSES (same flag, `?hollows2=1`, default off)
+
+Alex 12-01 pitch, Magii RULED-AFK `abdf9f1` (CANON `design-briefs/hollows.md` Q2: one substance, density decides form; the
+champion's shed keeps the word "crawler", so the pooler's code kind is now `pooler`: 428f0d98, `asHollowKind` reads an old
+`'crawler'`, the wire sends the kind's index 2 as before).
+
+## The rules (`hollows2.ts` `H2.fuse`)
+- **Near-sighted, aggressive.** A pooler bit notices the keeper at 4 m (was 20) and, once on them, holds on to 40 m. A bit wakes
+  with a mate only if the mate is within 6 m (it has to see it).
+- **Aimless.** Unaware, a bit mills round the middle of the bits it can see (2.5 m roam); it never seeks its kind. Broods pop off
+  5-7 strong, 1.5-4 m apart.
+- **Bump = fuse**, on any ground: hp summed (120 a bit), a 0.5 s lurch (the body swells and staggers).
+- **3 pooled = the stalker density**: drawn and hit as the walker body (feet came as it gathered), walker dials x1.25 blow, x1.15
+  pace; it rises like a walker. **6 pooled = the warden density**: the walker body x1.3, x1.5 blow, x0.85 pace, x1.35 reach,
+  x0.3 flinch, too heavy to rise.
+- Wire: the form and the lurch follow the `mass` column both paths already carry (fight-share snap, zone rows). Flag off: nothing changes.
+
+Mapping call (for Alex): the open world has one bipedal Hollow body (`walker-body.ts`). The stalker and warden densities use
+it (warden scaled 1.3); no new model.
+
+## Before / after (`wilds-sim.ts broodFight`, newborn bot, Repeater, n = 100; the keeper leaves the brood `wait` s 90 m off)
+| brood | wait | flag off: hp lost / hit / deaths | flag on: hp lost / hit / deaths | what it became (flag on) |
+|---|---|---|---|---|
+| 6 bits | 0 s (clear it early) | 0 / 0% / 0 | **2.0 / 9% / 0** | bits |
+| 6 bits | 30 s | 0 / 0% / 0 | **19.7 / 48% / 0** | 60 wardens, 40 stalkers |
+| 6 bits | 90 s | 0 / 0% / 0 | **14.4 / 35% / 1** | 77 wardens, 23 stalkers |
+| 3 bits | 0 s | 0 / 0% / 0 | 0 / 0% / 0 | bits |
+| 3 bits | 90 s | 0 / 0% / 0 | 0.5 / 3% / 0 | 100 stalkers |
+
+The choice reads: clear a brood early for ~2 hp, or meet a warden for ~15-20 hp and a coin-flip of being hit. Tuning note: with
+the warden allowed to rise (stray burst-up + spring) it killed 60-75% of newborns; a warden that walks in is a fight, not a wall.
+A 3-brood's stalker is still easy (0.5 hp): splash pays most on a 5-7 brood milling in a 2.5 m knot.
+
+Tests: `hollows2.test.ts` (13) the rename/alias, (14) bump fuses, 3 = stalker, 6 = warden, near-sight, commit, roam, the wire both
+paths, the choice in the sim; 61/0, 8 mutations red, each confirmed applied. Prod: `scripts/m358-hollows2-check.mts` leg 8.
