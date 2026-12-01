@@ -119,7 +119,7 @@ export const FOLLOW = {
   settle: 0.12,     // m from the slot that counts as there
   slotOff: 0.45,    // M126 s1: m from her formation slot before she sets off again
   sitAfter: 4,      // s standing by before she sits
-  walkOn: 1,        // M132: m/s, the keeper walking past this = a follower on her slot keeps going with it (no stop-go)
+  walkOn: 1,        // M132: m/s, her slot walking on faster than this = a follower on it keeps going with it (no stop-go)
   lookTurnK: 7,     // M253: yaw smoothing /s at least, turning to look at the keeper (a slow-turning species still meets her eye in ~0.5 s)
 }
 // ── M109 s4 THE PARTY KEEPS NEAR (Magii RULED 0aee8bd/9b4dfe8: the party = up to 8 the keeper has asked along; they keep
@@ -212,7 +212,7 @@ export function makeTrot(nav: SpiritNav, seed = 1, dials?: Partial<TrotDials>): 
   let pos = nav.perch ? { x: home.x, z: home.z } : at(ang, rad), y = nav.perch?.y ?? 0, lift = 0
   // M109 follow: the target, the keeper's smoothed speed, whether she is on her way to the slot, how long she has stood by
   let fresh = true, lived = 0   // M126: not stepped as a follower yet; s she has lived
-  let followTo: FollowTarget | null = null, kPrev: { x: number; z: number } | null = null, kV = 0, fGo = false, fIdle = 0, satUp = false
+  let followTo: FollowTarget | null = null, kPrev: { x: number; z: number } | null = null, kV = 0, slPrev: { x: number; z: number } | null = null, slV = 0, fGo = false, fIdle = 0, satUp = false
   // M109 s2 the happy beat: who she faces, where she hops from (the perch or the ground), which hop she is on, a cheer that
   // came mid perch-hop (starts when she lands), how many cheers so far (the probe)
   let happyTo: FollowTarget | null = null, happyBase = 0, happyBack = false, happyN = -1, happyY = 0, cheerPending: { to: FollowTarget | null } | null = null, cheers = 0
@@ -485,6 +485,9 @@ export function makeTrot(nav: SpiritNav, seed = 1, dials?: Partial<TrotDials>): 
       const d = Math.hypot(pos.x - k.x, pos.z - k.z)
       // M126 s1: a formation slot = her own place (she sets off once it is F.slotOff away); else the old shared ring
       const sl = k.slot
+      // M132: how fast her slot itself walks (a roam spot carried by a walking keeper); a still slot (a sit spot, a stood spot) is 0
+      if (sl && slPrev) { const sv = Math.hypot(sl.x - slPrev.x, sl.z - slPrev.z) / Math.max(dt, 1e-3); slV = sv < 30 ? lerp(slV, sv, 1 - Math.exp(-dt * 5)) : 0 } else slV = 0
+      slPrev = sl ? { x: sl.x, z: sl.z } : null
       // M126: following since before she was drawn (the keeper came back to the garden) = beside them, not out at her planter; and the
       // last resort when nothing leads to them (a wall built between): set down behind them, out of their sight
       if (fn && sl) {
@@ -503,9 +506,9 @@ export function makeTrot(nav: SpiritNav, seed = 1, dials?: Partial<TrotDials>): 
           for (let i = 0; i < 13 && !goal; i++) { const a = b + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.45, g = { x: k.x + Math.cos(a) * F.slot, z: k.z + Math.sin(a) * F.slot }; if (free(g.x, g.z)) goal = g }
         }
         const end = goal ?? { x: k.x, z: k.z }, way = fn && goal ? fn.toward(pos, goal, dt) : end, tg = way ?? end, gd = Math.hypot(tg.x - pos.x, tg.z - pos.z)
-        // M132 (Alex 12-01: followers keep pace): on her slot while the keeper still walks she does not stop (the slot walks on with
-        // her: a stop there stood her still 0.45 m, then set off again, a stop-go at every step); she settles once the keeper does
-        if (goal && Math.hypot(end.x - pos.x, end.z - pos.z) < F.settle && kV < F.walkOn) fGo = false
+        // M132 (Alex 12-01: followers keep pace): on a slot that walks on (carried by the walking keeper) she does not stop (a stop
+        // there stood her still 0.45 m, then set off again, a stop-go at every step); a still slot she settles on as before
+        if (goal && Math.hypot(end.x - pos.x, end.z - pos.z) < F.settle && slV < F.walkOn) fGo = false
         else {
           const behind = sl ? Math.hypot(end.x - pos.x, end.z - pos.z) : Math.max(0, d - F.slot)
           // M132 (12-01): a rigged spirit still sat (the rig shows the sit clip) moves no foot: she gets up, then walks; a keeper
@@ -629,7 +632,7 @@ export function makeTrot(nav: SpiritNav, seed = 1, dials?: Partial<TrotDials>): 
     if (!to || lived > 1) fresh = false
     if (to) toy = null
     calling = false; callPrev = null
-    followTo = to; kPrev = null; kV = 0; outFirst = false
+    followTo = to; kPrev = null; kV = 0; slPrev = null; slV = 0; outFirst = false
     if (to) { homing = false; if (mode !== 'perch' && mode !== 'hopDown' && mode !== 'hopUp') { fGo = false; fIdle = 0; go('follow', 0) } }
     else if (mode === 'follow') { syncPolar(); go('check', rand(...D.checkS)) }   // Stay: back to her own roam from where she stands
   }
@@ -644,7 +647,7 @@ export function makeTrot(nav: SpiritNav, seed = 1, dials?: Partial<TrotDials>): 
   }
   function call(to: FollowTarget) {
     if (!calling) callPrev = followTo
-    toy = null; calling = true; followTo = to; kPrev = null; kV = 0; outFirst = false; homing = false
+    toy = null; calling = true; followTo = to; kPrev = null; kV = 0; slPrev = null; slV = 0; outFirst = false; homing = false
     if (mode !== 'perch' && mode !== 'hopDown' && mode !== 'hopUp') { fGo = true; fIdle = 0; go('follow', 0) }   // on a perch: she hops down first
   }
   function near(to: FollowTarget | null) { nearTo = to; if (to) outFirst = false }
