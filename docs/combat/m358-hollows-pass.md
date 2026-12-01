@@ -178,3 +178,33 @@ A 3-brood's stalker is still easy (0.5 hp): splash pays most on a 5-7 brood mill
 
 Tests: `hollows2.test.ts` (13) the rename/alias, (14) bump fuses, 3 = stalker, 6 = warden, near-sight, commit, roam, the wire both
 paths, the choice in the sim; 61/0, 8 mutations red, each confirmed applied. Prod: `scripts/m358-hollows2-check.mts` leg 8.
+
+## s4: the brood is the CRAWLERS' (Magii correction, athernyx f4c3c2f, 12-01 ~16:1x)
+
+Canon (`design-briefs/hollow-champion.md` › CORRECTED + glossary *Crawler*): the 13:0x pitch was about crawlers all along (the
+code then called the pooler `crawler`). The s3 pooler brood is **retired**: poolers never fuse (under the pass they pool only on
+drained ground, as M120 made them, and never take a form; populate lays M120's 2-3 broods again). **Crawlers** (the champion's sheds,
+?champ2=1) take s3's rules: near-sighted (4 m) but committed (40 m), an aimless roam round their kind (a stalker keeps roaming:
+it still gathers), a bump fuses (hp summed, a 0.5 s lurch), **3 = it evolves** (stalker density, the walker body), **6 = the final
+form** (warden density, x1.3 body, 1.5x blow, 0.85x pace, no rise), which fuses no further and **drops a new crawler every 5 s
+while it moves** (>= 0.3 m/s; at its back; the drop lands unaware). Under ?hollows2=1 a champion's shed lands unaware too
+(flag off it lands on the keeper, as M357).
+
+**The cap (ours):** a final form drops only while its champion's live crawlers, counted by MASS, are under 10. Ten = one final
+form + four loose crawlers: its drops alone can never gather a second final form (that takes 12), so however long the fight runs the
+field it feeds tops out at one warden and a stalker's worth. The champion's own sheds keep their M357 cap (5 live bodies + 2 per
+extra keeper), which counts bodies, so the champion's sheds can still fuse into more than one final form over a long fight: that is
+the champion's design, and a field already at 10 gets no drops on top.
+
+Code words: `crawler` now means only the champion's shed (`h.shed`, `spawnCrawler`, `isCrawler`); the s3 `'crawler'` -> pooler kind
+alias is gone (a `'crawler'` kind string is a plain walker; `__ather.spawn(dx, dz, 'crawler')` spawns a real crawler of the live
+champion's node, else node `probe`). Wire: a fused crawler's mass rides the existing mass column (both paths); an unfused row is
+byte for byte as before.
+
+Sim (n = 12, newborn bot, brood of 6 crawlers): cleared at once 1.8 hp, no final form; left 60 s, 12/12 met the final form, 3.8 hp,
+0 deaths, 4-8 drops through wait + fight. A crawler is 60 hp (a pooler bit was 120), so a crawler final form is 360 hp and the
+newborn still clears it easily: how hard it should hit is the next dial (Alex's feel), not this slice.
+
+Tests: `hollows2.test.ts` (13) no alias, wire index 2 = pooler; (14) poolers never fuse / never form; (15) crawler fusion, forms, no
+fusing past 6, two champions' crawlers stay apart, near-sight, commit, roam, the wire; (16) drops 3-4 in 20 s moving, 0 standing, 0
+at the cap, a 2 min walk stays <= 10 by mass, flag off nothing; (17) the sim choice. 74/0; 10 mutations red, each confirmed applied.
