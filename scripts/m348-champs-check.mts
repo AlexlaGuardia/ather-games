@@ -8,6 +8,10 @@
 //   left 2, so the party still shares and the BOOK takes over, not the solo path) runs it, logged as a take-over (ctook), hp + bar unchanged.
 //   4 no page errors.
 // 5 (s5) C's champion sinks home; A's hand word heard late (inside 12 s): C does not take it over again (the 'gone home' tombstone).
+// 6 (s6, a FRESH party A2/B2/C2) a member owning TWO zones runs two champions at once: A2 stands on the seam of two neighbouring zones
+//   (within ZONE_MARGIN of both: first in, so A2 owns both), C2 at the grey node of one, B2 at the other's (mates at nodes of A2's
+//   zones raise them in A2's sim). PASS = A2's page has both champions up, both run by A2; B2 draws both as A2's; a hit B2 lands on one
+//   is applied by A2 to THAT one (the other's hp unchanged). `--only6` runs leg 6 alone.
 // SETUP (stated): positions by wmGoto + tp, keepers' health set high; leg 2's last blow is a round put in B's sim (bar 2, hp 1, as
 //   m156's blow); leg 3's hurt is set on A's sim. Flag-off control: m156-champ-check --alone.
 //   npx tsx scripts/m348-champs-check.mts [--url https://ather.games]
@@ -18,12 +22,14 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
 const ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
 const errs: string[] = []
+const ONLY6 = process.argv.includes('--only6')
+const CODE2 = 'HS' + Math.random().toString(36).slice(2, 7).toUpperCase().replace(/[^A-Z2-9]/g, 'X')
 const CODE = 'HZ' + Math.random().toString(36).slice(2, 7).toUpperCase().replace(/[^A-Z2-9]/g, 'X')
 const rid = (p: string) => p + Math.random().toString(36).slice(2, 8), IDA = rid('p_aa'), IDB = rid('p_bb'), IDC = rid('p_cc')
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'] })
 const poll = async (fn: () => Promise<unknown>, ms: number) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return (Date.now() - t) / 1000 + 0.01; await sleep(300) } return 0 }
 const ev = (p: Page, obj: string, f: string) => p.evaluate((o: string, k: string) => (window as any)[o]?.[k]?.(), obj, f) as Promise<any>
-async function open(tag: string, id: string): Promise<Page> {
+async function open(tag: string, id: string, party = CODE): Promise<Page> {
   const p = await (await br.createBrowserContext()).newPage()
   await p.setViewport({ width: 1280, height: 800, deviceScaleFactor: 0.4 })   // M305 desktop layout; DPR 0.4: two swiftshader pages stay cheap
   p.on('pageerror', e => errs.push(`${tag}: ${String(e).slice(0, 180)}`))
@@ -35,7 +41,7 @@ async function open(tag: string, id: string): Promise<Page> {
     localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('ather:mp:party', c); localStorage.setItem('ather:mp:id', id)
     localStorage.setItem('open.works.v1', JSON.stringify({ v: 1, rooms: [], chests: [], pieces: [] }))
     localStorage.setItem('open.tutorial.v1', JSON.stringify({ v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], owned: true }))
-  }, CODE, id)
+  }, party, id)
   return p
 }
 const load = async (p: Page, bubbles: boolean) => {
@@ -65,7 +71,7 @@ const fz = (p: Page) => ev(p, '__zones', 'fight') as Promise<FZ | undefined>
 const cs = async (p: Page) => { const f = await fz(p); return f ? JSON.stringify({ on: f.on, champ: f.champ, champs: f.champs, chanded: f.chanded, ctook: f.ctook, out: f.outTaken, sent: f.outSent }) : 'no fight' }
 const zoneAtP = (p: Page, x: number, z: number) => p.evaluate((x: number, z: number) => (window as any).__zones.at(x, z), x, z) as Promise<string>
 const cleanOf = (p: Page) => p.evaluate(() => JSON.parse(localStorage.getItem('ather.nodes.v2') ?? '{"clean":[]}').clean ?? []) as Promise<string[]>
-try {
+if (!ONLY6) try {
   const a = await open('A', IDA), b = await open('B', IDB), c = await open('C', IDC)
   await load(a, true); await wilds(a); await sleep(3000)
   const wm = ((await ev(a, '__ather', 'wmNodes')) as any[]).filter(k => k.infected)
@@ -127,6 +133,52 @@ try {
   { const f5 = await fz(c)
     ok(f5?.ctook === fc3?.ctook && !(f5?.champ?.bar === 1 && f5?.champ?.hp === 300), `5. A's late hand is not taken over: ctook ${f5?.ctook} (was ${fc3?.ctook}), champ ${JSON.stringify(f5?.champ)}`) }
 } catch (e) { ok(false, `threw: ${String(e).slice(0, 300)}`) }
+for (const ctx of br.browserContexts()) if (ctx !== br.defaultBrowserContext()) await ctx.close().catch(() => {})   // legs 1-5's pages gone before leg 6
+
+// 6 (M348 s6): two champions at once on ONE owner
+try {
+  const ID2 = { a: rid('p_a2'), b: rid('p_b2'), c: rid('p_c2') }
+  const a = await open('A2', ID2.a, CODE2), b = await open('B2', ID2.b, CODE2), c = await open('C2', ID2.c, CODE2)
+  await load(a, true); await wilds(a); await sleep(3000)
+  const wm = ((await ev(a, '__ather', 'wmNodes')) as any[]).filter(k => k.infected)
+  // two grey nodes in two zones that share an edge, the nearer the better (B2 at one must see the other within CHAMP_SEEN_R 130 m)
+  let best: { K1: any; K3: any; S: { x: number; z: number }; d: number } | null = null
+  for (const p of wm) for (const q of wm) {
+    if (p === q) continue
+    const zp = (await zoneAtP(a, p.x, p.z)).split(',').map(Number), zq = (await zoneAtP(a, q.x, q.z)).split(',').map(Number)
+    const d = Math.hypot(p.x - q.x, p.z - q.z)
+    if (d > 120 || Math.abs(zp[0] - zq[0]) + Math.abs(zp[1] - zq[1]) !== 1 || (best && best.d <= d)) continue
+    // the seam spot: on the shared edge, between the two nodes (A2 is within ZONE_MARGIN of both zones there)
+    const S = zp[0] !== zq[0] ? { x: Math.max(zp[0], zq[0]) * 200 - 500, z: (p.z + q.z) / 2 } : { x: (p.x + q.x) / 2, z: Math.max(zp[1], zq[1]) * 200 - 500 }
+    best = { K1: p, K3: q, S, d }
+  }
+  ok(!!best, `6. two grey nodes in neighbouring zones within 120 m (${best ? `${best.K1.id} ${best.K3.id} ${Math.round(best.d)} m, seam ${Math.round(best.S.x)},${Math.round(best.S.z)}` : 'none'})`)
+  if (!best) throw new Error('no pair for leg 6')
+  const { K1, K3, S } = best, Z1 = await zoneAtP(a, K1.x, K1.z), Z3 = await zoneAtP(a, K3.x, K3.z)
+  await near(a, S.x, S.z)
+  ok(await poll(async () => { const o = await owners(a); return o?.[Z1] === ID2.a && o?.[Z3] === ID2.a }, 30000), `6. A2 on the seam owns both ${Z1} and ${Z3} (${await show(a)})`)
+  await load(c, true); await wilds(c); await near(c, K1.x + 4, K1.z + 4)
+  await load(b, true); await wilds(b); await near(b, K3.x + 4, K3.z + 4)
+  ok(await met(a, b, ID2.a, ID2.b) && await met(a, c, ID2.a, ID2.c), '6. A2, B2, C2 together in the Wilds')
+  console.log(`   frames: A2 ${await raf(a)} | B2 ${await raf(b)} | C2 ${await raf(c)}`)
+  ok(await poll(async () => { const o = await owners(b); return o?.[Z1] === ID2.a && o?.[Z3] === ID2.a }, 30000), `6. B2's book: A2 owns both (${await show(b)})`)
+  type All = { node: string; by: string | null; bar: number; hp: number; state: string }[]
+  const all = async (p: Page) => (((await fz(p)) as any)?.all ?? []) as All
+  const two = async () => { const l = await all(a); return l.length === 2 && l.every(x => x.by === null) && l.some(x => x.node === K1.id) && l.some(x => x.node === K3.id) }
+  const up = await poll(two, 120000)
+  ok(up > 0, `6. A2 runs BOTH champions at once (${K1.id}, ${K3.id}) in ${up.toFixed(1)} s (A2 all ${JSON.stringify(await all(a))})`)
+  ok(await poll(async () => { const l = await all(b); return l.some(x => x.node === K1.id && x.by === ID2.a) && l.some(x => x.node === K3.id && x.by === ID2.a) }, 30000), `6. B2 draws both as A2's (B2 all ${JSON.stringify(await all(b))})`)
+  ok(await poll(async () => (await all(c)).some(x => x.node === K1.id && x.by === ID2.a), 30000), `6. C2 draws A2's ${K1.id} (C2 all ${JSON.stringify(await all(c))})`)
+  // a hit from B2 on K3's champion (a round in B2's sim at the one it draws) lands on K3 in A2's sim; K1's hp unchanged
+  await a.evaluate(() => { for (const h of [(window as any).__ather.combat().champ, ...((window as any).__ather.combat().champs ?? [])]) if (h) h.hp = 400 })
+  await sleep(1500)
+  const fired = await poll(async () => b.evaluate((id: string) => { const C = (window as any).__ather.combat(), h = [C.champ, ...(C.champs ?? [])].find((x: any) => x?.nodeId === id)
+    if (!h || h.state === 'rise' || h.state === 'submerge' || h.state === 'home') return false
+    C.rounds.push({ x: h.x + 1.8, y: h.y + 1.7, z: h.z, vx: -50, vy: 0, vz: 0, life: 1, dmg: 37, crit: 37 }); return true }, K3.id), 60000)
+  ok(fired > 0, `6. B2 puts a round into the ${K3.id} it draws (${fired.toFixed(1)} s)`)
+  const hit = await poll(async () => { const l = await all(a), k3 = l.find(x => x.node === K3.id), k1 = l.find(x => x.node === K1.id); return !!k3 && !!k1 && k3.hp < 400 && k1.hp === 400 }, 15000)
+  ok(hit > 0, `6. A2 applied it to ${K3.id} only (A2 all ${JSON.stringify(await all(a))})`)
+} catch (e) { ok(false, `6. threw: ${String(e).slice(0, 300)}`) }
 ok(errs.length === 0, `4. no page errors (${errs.slice(0, 3).join(' | ')})`)
 await br.close()
 console.log(fails ? `\n${fails} FAILED` : '\nALL PASS')
