@@ -241,8 +241,10 @@ const clickSel = async (p: Page, sel: string) => { const h = await p.$(sel); if 
       await p.keyboard.press('KeyR'); await sleep(900)
       ok(await walk(p) === null && (await tut(p))?.walk?.gun === 'done', `W11: R ends it, saved done (${await walk(p)})`)
       ok(await J(p, `window.__ather.stance?.()?.kind ?? null`) === 'weapon', `W11: the gun is out (${JSON.stringify(await J(p, 'window.__ather.stance?.() ?? null'))})`)
-      const s2 = await snap(); await sleep(1500); const s3 = await snap()
-      ok(JSON.stringify(s2) !== JSON.stringify(s3), `W11: the fight resumes on R (champion ${s2.ch} -> ${s3.ch})`)
+      // resumed = the sim moves on from where the pause held it (s1); on a loaded edesk frames come ~1/s (12-01 144054: 0.1 s of sim
+      // in the first 1.5 s), so the reading polls up to 8 s for any change instead of comparing two fixed instants
+      let s3 = await snap(); await poll(async () => { s3 = await snap(); return JSON.stringify(s3) !== JSON.stringify(s1) }, 8000)
+      ok(JSON.stringify(s1) !== JSON.stringify(s3), `W11: the fight resumes on R (champion ${s1.ch} -> ${s3.ch})`)
       ok(await poll(() => J(p, `window.__said.some(t => t.includes(${JSON.stringify(CANON.W11)}))`), 4000), `W11: Morel's line is said after, in the HUD (${JSON.stringify(await J(p, 'window.__said.slice(-3)'))})`)
       await shot(p, 'w11-morel')
       // the F card: a later hit, in the same fight -> no lock while it is on; end the fight, then it shows
