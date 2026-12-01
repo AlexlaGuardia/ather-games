@@ -7,6 +7,7 @@
 // M162 s2: she is drawn in her locked look (moglin-figure.ts › fennel), the same Fennel the Glade stands.
 import { MOGLIN_HEIGHT } from '../shared/moglin-model'
 import { MoglinLookModel } from '../shared/moglin-look-model'
+import { IDLE_OPEN } from '../shared/npc-idle'   // M229 s2
 import { ROOMS, toWorld, raised, type Works } from './rooms'
 
 /** Where Fennel stands: beside the first raised Rinnshop's door, 1.4 m out and 1.8 m to the side, facing away from the room.
@@ -21,7 +22,7 @@ export const FENNEL_HEAD = MOGLIN_HEIGHT
 export function Fennel({ spot, y, talking }: { spot: { x: number; z: number; yaw: number }; y: number; talking: boolean }) {
   return (
     <group position={[spot.x, y, spot.z]} rotation-y={spot.yaw}>
-      <MoglinLookModel who="fennel" action={talking ? 'wave' : 'idle'} seed={3.1} />
+      <MoglinLookModel who="fennel" action={talking ? 'wave' : 'idle'} seed={3.1} idle={IDLE_OPEN} />
     </group>
   )
 }

@@ -6,6 +6,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { FolkModel, folkLook } from '../shared/folk-model'
 import { talkersOf, talkersWith, type Talker } from './door-folk'
 import type { Region } from '../region'
+import { IDLE_DOOR } from '../shared/npc-idle'   // M229 s2
 
 /** Mount radius (m): past it a talker is not drawn. */
 export const DRAW_R = 80
@@ -27,7 +28,7 @@ export function DoorFolk({ R, focus, talking, station = null }: { R: Region | nu
     <>
       {near.map((t, i) => (
         <group key={t.key} position={[t.x, t.y, t.z]} rotation-y={t.yaw}>
-          <FolkModel look={folkLook(t.look)} action={t.key === talking ? 'talk' : 'idle'} seed={i} />
+          <FolkModel look={folkLook(t.look)} action={t.key === talking ? 'talk' : 'idle'} seed={i} idle={IDLE_DOOR} />
         </group>
       ))}
     </>

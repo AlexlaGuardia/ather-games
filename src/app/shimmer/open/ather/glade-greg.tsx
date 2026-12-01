@@ -22,6 +22,7 @@ import { gregSpot } from './moonwell-glade'
 import { GladeHome } from './glade-home-view'
 import { gladeHomeY } from './glade-home'
 import { tourLeg, tourStops } from './greg-tour'
+import { IDLE_SEATED } from '../shared/npc-idle'   // M229 s2
 
 export const BENCH_H = 0.48
 /** how near the keeper must come before Greg starts a stop's talk; past LAG he stops walking and waits for them */
@@ -103,7 +104,7 @@ export function GladeGreg({ loaded, land, tour = null, hold = false, keeper, onA
     {/* M182: the seven young meadow Dewbears who stayed, roaming the garden in front of the bench (glade-dewbears.ts) */}
     <YoungDewbears bench={s} loaded={loaded} keeper={keeper} />
     <group ref={g} position={[s.x, y, s.z]} rotation-y={s.yaw}>
-      <GregModel pose={mode === 'sit' ? 'sit' : 'stand'} action={mode === 'sit' ? 'idle' : mode} />
+      <GregModel pose={mode === 'sit' ? 'sit' : 'stand'} action={mode === 'sit' ? 'idle' : mode} idle={mode === 'sit' ? IDLE_SEATED : undefined} />
     </group>
     </>
   )

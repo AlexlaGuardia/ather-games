@@ -11,6 +11,7 @@ import { FOLK_HEIGHT } from '../shared/folk-model'
 import { FriendModel } from '../shared/friend-model'
 import { isFriend } from '../shared/friend-figure'
 import { NamedMoglin } from '../shared/moglin-look-model'
+import { IDLE_OPEN } from '../shared/npc-idle'   // M229 s2
 import { gladeKeepers, gregInGlade, gladeOpenSquares } from './glade-cluster'
 import { GLADE, gladeFolk, lotAt } from './moonwell-glade'
 import { folkSpots, type Spot } from './folk-spots'
@@ -79,12 +80,12 @@ export function GladeCluster({ ground, blocked, marker = true }: { ground: (x: n
     <>
       {KEEPERS.map(k => (
         <group key={k.id} position={[k.x, ground(k.x, k.z), k.z]} rotation-y={k.yaw} userData={{ gladeKeeper: k.id }}>
-          {isFriend(k.id) && <FriendModel who={k.id} action="idle" seed={Math.abs(k.x * 0.01)} />}
+          {isFriend(k.id) && <FriendModel who={k.id} action="idle" seed={Math.abs(k.x * 0.01)} idle={IDLE_OPEN} />}
         </group>
       ))}
       {FOLK.map((f, i) => (
         <group key={f.id} position={[f.x, ground(f.x, f.z), f.z]} rotation-y={f.yaw} userData={{ gladeFolk: f.id }}>
-          <NamedMoglin id={f.id} seed={i * 1.7} />
+          <NamedMoglin id={f.id} seed={i * 1.7} idle={IDLE_OPEN} />
         </group>
       ))}
       <GladeGate />

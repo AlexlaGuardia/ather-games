@@ -4,6 +4,7 @@
 import { useLayoutEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useNpcFace } from './use-npc-face'   // M229 s1
+import type { IdleSpec } from './npc-idle'   // M229 s2
 import type * as THREE from 'three'
 import { FIGURE_BONES, figureSkinned, figureSphere, jointSkeleton, jointSkinned } from './figure-skin'   // BETA M299 s2
 import { BlobAnchor } from './blob-shadows-view'   // BETA M286 s1
@@ -15,14 +16,14 @@ import type { JointName } from './friend-figure'
 /** how far his arms hang out from the shoulder (rad): clear of the belly */
 export const GREG_SPLAY = 0.2
 
-export function GregModel({ action = 'idle', seed = 0, speed = 1, pose = 'stand' }: { action?: FolkAction; seed?: number; speed?: number; pose?: FolkPose }) {
+export function GregModel({ action = 'idle', seed = 0, speed = 1, pose = 'stand', idle }: { action?: FolkAction; seed?: number; speed?: number; pose?: FolkPose; idle?: IdleSpec }) {
   const f = gregFigure(), m = figureMats(), sit = pose === 'sit'
   const j = useRef<Record<JointName | 'eyes', THREE.Object3D | null>>({ body: null, head: null, armL: null, armR: null, legL: null, legR: null, eyes: null })
   const root = useRef<THREE.Group>(null)
   const t = useRef(seed * 1.3)
   // the pose's bob goes to the whole figure, as on FolkModel; seated legs are not the rig's (no ref), as on FolkModel
-  const face = useNpcFace('greg', sit)
-  useFrame((_, dt) => { poseFolk({ ...j.current, body: root.current, ...(sit ? { legL: null, legR: null } : {}) }, action, t.current += Math.min(0.05, dt) * speed, seed); face.head(j.current.head, true) })
+  const face = useNpcFace('greg', sit, action === 'idle' ? idle : null, seed)
+  useFrame((_, dt) => { poseFolk({ ...j.current, body: root.current, ...(sit ? { legL: null, legR: null } : {}) }, face.moving() ? 'walk' : action, t.current += Math.min(0.05, dt) * speed, seed); face.head(j.current.head, true) })
   // M299 s2: the figure is 3 skinned draws (toon / ink / flat: figure-skin.ts) whose bones ARE the joints' inner (splay) groups +
   // the eyes group, where it was a toon + an ink mesh per joint + face + eyes (14). Same vertices in the same frames: no change.
   const bone = useRef<Partial<Record<(typeof FIGURE_BONES)[number], THREE.Object3D | null>>>({})

@@ -17,6 +17,7 @@
 import { useLayoutEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useNpcFace } from './use-npc-face'   // M229 s1: turns to the keeper in a talk
+import type { IdleSpec } from './npc-idle'   // M229 s2
 import * as THREE from 'three'
 import { BlobAnchor } from './blob-shadows-view'   // BETA M286 s1
 import { figureMats } from './friend-model'
@@ -87,18 +88,20 @@ export const moglinBlink = (t: number, seed: number) => ((t + seed) % 3.7) < 0.1
  *  moglinSkinned; the M293 s2 trick), same poses. Garb props (cloth, leather, wood: never metal) ride the joints as ordinary
  *  meshes. M303 s1: the joint dials (head / ear / limb size, ear spread, neck, leg length) scale and turn the joint groups each
  *  frame; the skinned meshes follow their bones, so the triangle count never moves. */
-export function MoglinModel({ action = 'idle', garb = 'none', tone = FUR_TONES[0], speed = 1, seed = 0, figure, faceKey = 'moglin', look }: {
+export function MoglinModel({ action = 'idle', garb = 'none', tone = FUR_TONES[0], speed = 1, seed = 0, figure, faceKey = 'moglin', look, idle }: {
   action?: MoglinAction; garb?: MoglinGarb; tone?: (typeof FUR_TONES)[number]; speed?: number; seed?: number
   /** a named Moglin's figure (moglin-look-model.tsx); else the plain one in `tone` */
   figure?: MoglinFigure; faceKey?: string; look?: string
+  /** M229 s2: stood at a post by its placer: idle life there (npc-idle.ts) */
+  idle?: IdleSpec
 }) {
   const f = figure ?? plainMoglinFigure(tone), m = figureMats()
   const j = useRef<Partial<Record<MoglinJoint | 'eyes', THREE.Object3D | null>>>({})
   const t0 = useRef(seed * 1.7)
-  const face = useNpcFace(faceKey)
+  const face = useNpcFace(faceKey, false, action === 'idle' ? idle : null, seed)
   const d = moglinDials(), dial = useRef(d); dial.current = d   // M303 s1: read each render (the bench swaps them live)
   useFrame((_, dt) => {
-    const t = (t0.current += Math.min(0.05, dt) * speed), p = holdPose(moglinPose(action, t), f.holds, action), o = j.current, D = dial.current
+    const t = (t0.current += Math.min(0.05, dt) * speed), act = face.moving() ? 'waddle' : action, p = holdPose(moglinPose(act, t), f.holds, act), o = j.current, D = dial.current
     if (o.body) { o.body.rotation.z = p.roll; o.body.position.y = p.bob + legLift(D) }
     if (o.head) { o.head.rotation.x = p.headPitch; o.head.rotation.z = p.headRoll; o.head.position.y = f.joints.head.at[1] + D.headLift; o.head.scale.setScalar(D.head); face.head(o.head) }
     if (o.earL) { o.earL.rotation.z = earTurn(D, -1, p.earDroop); o.earL.scale.setScalar(D.ear) }

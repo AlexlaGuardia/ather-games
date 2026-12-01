@@ -15,6 +15,7 @@ import type { Box } from '../terrain-world'
 import { STONE, hallParts } from './lingston-parts'   // M293 s5
 import { mergeStatic, staticMaterial } from '../shared/static-merge'
 import { LINGSTON, SQUARE_HALF, HALL, COUNTER, ATTENDANT_X, ATTENDANT_Z, DAIS, CLOCKTOWER, EXCHANGE_NAME, toWorld, frontageLots } from './lingston'
+import { IDLE_COUNTER } from '../shared/npc-idle'   // M229 s2
 
 const WOOD = '#6b4a30'   // M293 s5: STONE / STONE_DK / ROOF moved to lingston-parts.ts with the merged hall
 /** the attendants' ids (nameless; only their fur tone hashes off these) */
@@ -118,7 +119,7 @@ export function LingstonHall({ ground }: { ground: (x: number, z: number) => num
         <mesh position={[0, cy + COUNTER.h + 0.05, COUNTER.z]} userData={{ lingstonCounter: true }}><boxGeometry args={[COUNTER.half * 2 + 0.3, 0.1, COUNTER.d + 0.3]} /><meshLambertMaterial color="#8a6a46" /></mesh>
         {ATTENDANT_X.map((x, i) => (
           <group key={i} position={[x, daisY, ATTENDANT_Z]} userData={{ attendant: i }}>
-            <MoglinModel action="idle" garb="apron" tone={furOf(ATTENDANT_IDS[i])} seed={i * 3 + 1} />
+            <MoglinModel action="idle" garb="apron" tone={furOf(ATTENDANT_IDS[i])} seed={i * 3 + 1} idle={IDLE_COUNTER} />
           </group>
         ))}
       </group>

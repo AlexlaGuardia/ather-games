@@ -14,6 +14,7 @@
 import { useLayoutEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useNpcFace } from './use-npc-face'
+import type { IdleSpec } from './npc-idle'   // M229 s2
 import * as THREE from 'three'
 import { BlobAnchor } from './blob-shadows-view'   // BETA M286 s1
 import { FIGURE_BONES, figureSkinned, figureSphere, jointSkeleton, jointSkinned } from './figure-skin'   // BETA M303 s2: 3 skinned draws
@@ -122,13 +123,13 @@ export const FOLK_SPLAY = 0.12
 /** ★ BETA M303 s2: a folk is the NPC builder's figure (folk-figure.ts; the game's Greg is GregModel, his own locked figure), drawn as
  *  FIGURE_SKINNED_CALLS (3) skinned draws on the rig's joints (toon / ink / flat), posed by poseFolk exactly as before. Was a
  *  toon + an ink mesh per part (~2 draws a part, ~40 a folk). */
-export function FolkModel({ look, action = 'idle', seed = 0, speed = 1, pose = 'stand' }: { look: FolkLook; action?: FolkAction; seed?: number; speed?: number; pose?: FolkPose }) {
+export function FolkModel({ look, action = 'idle', seed = 0, speed = 1, pose = 'stand', idle }: { look: FolkLook; action?: FolkAction; seed?: number; speed?: number; pose?: FolkPose; idle?: IdleSpec }) {
   const f = folkFigure(look), m = figureMats(), sit = pose === 'sit', gx = look.build?.girth ?? 1, gy = look.build?.height ?? 1
   const j = useRef<Record<JointName | 'eyes', THREE.Object3D | null>>({ body: null, head: null, armL: null, armR: null, legL: null, legR: null, eyes: null })
   const root = useRef<THREE.Group>(null)
   const t = useRef(seed * 1.3)
-  const face = useNpcFace('folk', sit)   // M229 s1: turns to the keeper in a talk
-  useFrame((_, dt) => { poseFolk({ ...j.current, body: root.current, ...(sit ? { legL: null, legR: null } : {}) }, action, t.current += Math.min(0.05, dt) * speed, seed); face.head(j.current.head, true) })
+  const face = useNpcFace('folk', sit, action === 'idle' ? idle : null, seed)   // M229 s1: turns to the keeper in a talk
+  useFrame((_, dt) => { poseFolk({ ...j.current, body: root.current, ...(sit ? { legL: null, legR: null } : {}) }, face.moving() ? 'walk' : action, t.current += Math.min(0.05, dt) * speed, seed); face.head(j.current.head, true) })
   const bone = useRef<Partial<Record<(typeof FIGURE_BONES)[number], THREE.Object3D | null>>>({})
   useLayoutEffect(() => {
     const r = root.current, bones = FIGURE_BONES.map(n => bone.current[n] ?? null)

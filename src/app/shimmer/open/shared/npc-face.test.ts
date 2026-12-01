@@ -73,7 +73,7 @@ ok(Math.abs(wantToward({ x: 0, z: 0 }, Math.PI / 2, { x: 3, z: 0 })) < 1e-9, 'al
   for (const f of ['./moglin-model.tsx', './folk-model.tsx', './greg-model.tsx', './friend-model.tsx'])
     ok(/useNpcFace\(/.test(src(f)) && /ref=\{face\.turn\}/.test(src(f)) && /face\.head\(/.test(src(f)), `${f} mounts useNpcFace (turn + head)`)
   // M299 s4 (meaning moved): the named Moglin IS MoglinModel in its look, so it mounts the hook there, under its own face key
-  ok(/<MoglinModel figure=\{moglinFigure\(who\)\} faceKey=\{`moglin:\$\{who\}`\}/.test(src('./moglin-look-model.tsx')) && /useNpcFace\(faceKey\)/.test(src('./moglin-model.tsx')), './moglin-look-model.tsx turns through MoglinModel (its own face key)')
+  ok(/<MoglinModel figure=\{moglinFigure\(who\)\} faceKey=\{`moglin:\$\{who\}`\}/.test(src('./moglin-look-model.tsx')) && /useNpcFace\(faceKey[,)]/.test(src('./moglin-model.tsx'))   /* M229 s2: + the idle args */, './moglin-look-model.tsx turns through MoglinModel (its own face key)')
   ok(/setTalkAt\(/.test(src('./npc-talk.tsx')) && /clearTalkAt\(/.test(src('./npc-talk.tsx')), 'TalkBubble sets and clears the talk point')
 }
 

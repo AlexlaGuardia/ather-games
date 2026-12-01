@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useNpcFace } from './use-npc-face'   // M229 s1
+import type { IdleSpec } from './npc-idle'   // M229 s2
 import { BlobAnchor } from './blob-shadows-view'   // BETA M286 s1
 import type { FolkAction } from './folk-model'
 import type { FriendId } from './friend-figure'
@@ -16,7 +17,7 @@ import { skinMergedKeeper } from './figure-skin'   // BETA M299 s2
 /** M303 s2: lives in folk-model.tsx now (one set for every NPC figure); re-exported for the old importers */
 export { figureMats } from './folk-model'
 
-export function FriendModel({ who, action = 'idle', seed = 0, speed = 1 }: { who: FriendId; action?: FolkAction; seed?: number; speed?: number }) {
+export function FriendModel({ who, action = 'idle', seed = 0, speed = 1, idle }: { who: FriendId; action?: FolkAction; seed?: number; speed?: number; idle?: IdleSpec }) {
   // M154 follow-up: merged after sizing (keeper-merge.ts): ~14 draws a friend instead of 75-150; M299 s2: then skinned onto the
   // root + movers (figure-skin.ts), one draw per material (~3), poseKeeper untouched
   const body = useMemo(() => { const k = mergeKeeper(buildKeeper(FRIEND_LOOKS[who].look, friendProportions(who), FRIEND_LOOKS[who].dress)); skinMergedKeeper(k.group, KEEPER_MOVERS); return k }, [who])
@@ -27,7 +28,7 @@ export function FriendModel({ who, action = 'idle', seed = 0, speed = 1 }: { who
     w.__friendLooks = { ...(w.__friendLooks ?? {}), [who]: { ...friendRecord(who), keeper: true, height: Math.round(body.height * 1000) / 1000, faces: body.group.getObjectByName('head')?.userData.faces ?? null } }
     return () => { disposeMergedKeeper(body.group); body.group.clear() }   // the merged geometry is the figure's own; materials are shared
   }, [who, body])
-  const face = useNpcFace(`friend:${who}`)
-  useFrame((_, dt) => { poseKeeper(body, t.current += Math.min(0.05, dt) * speed, action === 'walk' ? 0.6 : 0); face.head(body.group.getObjectByName('head')) })
+  const face = useNpcFace(`friend:${who}`, false, action === 'idle' ? idle : null, seed)
+  useFrame((_, dt) => { poseKeeper(body, t.current += Math.min(0.05, dt) * speed, action === 'walk' || face.moving() ? 0.6 : 0); face.head(body.group.getObjectByName('head')) })
   return <group ref={face.turn} userData={{ friend: who }}><BlobAnchor r={0.3} kind="folk" /><primitive object={body.group} /></group>   // M286 s1: the blob anchor
 }

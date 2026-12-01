@@ -11,6 +11,7 @@ import { floorAt } from './plot-found'
 import { GROUND_Y } from './plot'
 import { tableAt, TABLE, type Works } from './rooms'
 import { idleOf, idleSpot, idleTalk, IDLE_LINES, type IdleScreen } from './moglins-idle'
+import { IDLE_COUNTER } from '../shared/npc-idle'   // M229 s2
 
 /** where each idle Moglin stands right now (page.tsx aims E at these), with its name and ground height */
 /** fired after a parting so the arc redraws at once (not on the next 3 s re-read) */
@@ -32,7 +33,7 @@ export function IdleMoglins({ w }: { w: Works }) {
         const s = idleSpot(k, idle.length, tableAt(w) ?? TABLE)
         return (
           <group key={m.id} position={[s.x, floorAt(w, GROUND_Y, s.x, s.z), s.z]} rotation-y={s.yaw} userData={{ moglinIdle: m.id }}>
-            <MoglinModel action="idle" tone={furOf(m.id)} seed={m.id.length} />
+            <MoglinModel action="idle" tone={furOf(m.id)} seed={m.id.length + k * 2.1} idle={IDLE_COUNTER} />
           </group>
         )
       })}
