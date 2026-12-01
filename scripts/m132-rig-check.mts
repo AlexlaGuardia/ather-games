@@ -1,5 +1,5 @@
-// BETA M132 s2 + M102: THE RIGGED MANALOTL AND VULNYX on prod, 390x844 (SwiftShader). Fresh contexts, every non-GET stubbed, storage seeded.
-//  OWNER  1 both Manalotls and the Vulnyx are rigged, one skeleton each, 0.90 m nose to tail / 0.70 m tall.  2 in the garden, up to 4 min:
+// BETA M132 s2 + M102: THE RIGGED MANALOTL AND VULNYX on prod, 1280x800 desktop (SwiftShader). Fresh contexts, every non-GET stubbed, storage seeded.
+//  OWNER  1 both Manalotls and the Vulnyx are rigged, one skeleton each, GROWN long / tall (12-01: the sizes are canon's GROWN row since M249 s4, 1.38 m / 0.81 m; were 0.90 / 0.70).  2 in the garden, up to 4 min:
 //         she walks AND runs with her legs moving (joint swing), planted feet stay put in WORLD space, the tail trails behind,
 //         she lies / sits down; a clip always plays (weights sum 1); no paw under the ground in any blend.  3 following a walking keeper: gait, how often the cadence cap bit (noted); 3b the Vulnyx behind a keeper at 4.2 and 6.5 m/s: drift.
 //         4 the Wilds: she is rigged there too; home again = the Wilds body is thrown away (live count).  5 the panel's copy opens and goes.
@@ -11,11 +11,18 @@ import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'fs'
 import { MANALOTL_RIG, SPIRIT_RIGS } from '../src/app/shimmer/open/ather/spirit-models'
 import { aimAt } from './lib/aim.mts'
+import { GROWN } from '../src/app/shimmer/sprites/creature-size'
+// 12-01: sizes read canon's GROWN row (M249 s4 grew both); the Vulnyx's hull adds 0.017 on 0.70 (2.43 %, measured 11-24), so it scales with her
+const LEN = GROWN.axolotl.length!, TALL = GROWN.fox.height, HULL = 0.717 / 0.70
+// the trot steps a frame at most 0.25 s (spirit-trot.ts dt cap): the keeper drives below take the same cap, so on a frame-starved
+// box keeper and spirit agree on GAME time (the drive used 0.2: at 2 fps the keeper fell to 5.2 m/s game while asked for 6.5)
+const TROT_DT = 0.25
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), shots = flag('--shots', ''), KEY = process.env.OWNER_KEY, perf = process.argv.includes('--perf')
 if (shots) mkdirSync(shots, { recursive: true })
 if (!KEY) { console.error('no OWNER_KEY'); process.exit(2) }
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)); let fails = 0
+let step = 'start'
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
 const at0 = Date.now() - 20 * 86400000, pot = (sp: string, k: number) => ({ seed: `mana_seed_${sp}`, at: at0 + k, v: 2, tends: [], bloomed: true })
 const BEDS = (n: number) => Array.from({ length: n }, (_, k) => ({ id: `p${k}`, item: 'spirit_planter', x: -134 + (k % 4) * 2.6, z: 100 + Math.floor(k / 4) * 2.6, q: 0, placedAt: 1 }))
@@ -77,13 +84,16 @@ type Row = { t: number; x: number; y: number; z: number; yaw: number; v: number;
 /** the Vulnyx gallops with her feet down a fifth of the time and this box draws 3-7 frames a second, so a short stretch may hold no
  *  planted frame at all and its own lowest is a swing: here a foot is planted when it is within 1.5 mm of the lowest it EVER gets in a
  *  pure run, and two planted frames up to 6 frames apart are compared (whole strides taken off, as below) */
+/** a set-down, not a step: further than her own speed carries her in that frame's GAME time (the trot's 0.25 s cap), + 5 cm; never
+ *  under the old fixed 1.4 m. 12-01: at 6.5 m/s and ~2 fps a true step is ~1.6 m, so the fixed 1.4 cut EVERY stretch (0 samples) */
+const jump = (a: Row, b: Row) => Math.hypot(b.x - a.x, b.z - a.z) > Math.max(1.4, Math.max(a.v, b.v) * Math.min(TROT_DT, (b.t - a.t) / 1000) * 1.15 + 0.05)
 function gallop(rows: Row[], mode: string, minV = 0) {
   const pure = (r: Row) => r.clip === 'run' && r.w.run > 0.99 && !r.capped && r.mode === mode, run = rows.filter(pure), all: number[] = [], S = STRIDE('fox', 'run')
   const base = [0, 1, 2, 3].map(f => Math.min(9, ...run.map(r => r.feet[f][1] - r.y)))
   let swing = 0, tail = 0, v = 0, stuck = 0
   for (let f = 0; f < 4; f++) { const ah = run.map(r => (r.feet[f][0] - r.x) * Math.sin(r.yaw) + (r.feet[f][2] - r.z) * Math.cos(r.yaw)); swing = Math.max(swing, Math.max(...ah) - Math.min(...ah))
     let from = -1; for (let i = 0; i < rows.length; i++) { const r = rows[i], last = rows[i - 1]
-      if (!pure(r) || r.v < minV || (last && pure(last) && (Math.abs(Math.atan2(Math.sin(r.yaw - last.yaw), Math.cos(r.yaw - last.yaw))) > 0.006 || Math.hypot(r.x - last.x, r.z - last.z) > 1.4))) { from = -1; continue }
+      if (!pure(r) || r.v < minV || (last && pure(last) && (Math.abs(Math.atan2(Math.sin(r.yaw - last.yaw), Math.cos(r.yaw - last.yaw))) > 0.006 || jump(last, r)))) { from = -1; continue }
       if (last && !pure(last)) from = -1
       if (r.feet[f][1] - r.y > base[f] + 0.0015) continue
       stuck++
@@ -115,7 +125,7 @@ async function still(p: Page, id: string, clip: string, name: string, away = 1.9
   await p.evaluate(`(() => { const W = window; W.__cam = true; const A = W.__ather; (function f() { if (!W.__cam) return; const r = W.__spiritModel.rigs.get('${id}'); if (r) { const a = r.yaw + 1.1, x = r.x + Math.sin(a) * ${away} + Math.sin(r.yaw) * r.v * 0.15, z = r.z + Math.cos(a) * ${away} + Math.cos(r.yaw) * r.v * 0.15; A.tp(x, z, 0); A.look(Math.atan2(x - r.x, z - r.z), Math.atan2(${hs.h} - 1.6, ${away})) } requestAnimationFrame(f) })() })()`)
   const w = () => p.evaluate((a: [string, string]) => { const r = (window as any).__spiritModel.rigs.get(a[0]); return r && !/perch|hop/.test(r.mode) ? r.body.state().w[a[1]] as number : 0 }, [id, clip] as [string, string])
   let took = false
-  for (let i = 0; i < 300 && !took; i++) { if (await w() > 0.95) { await sleep(clip === 'run' ? 0 : 500); try { await p.screenshot({ path: `${shots}/${name}-390.png` }) } catch { continue } if (await w() > 0.8) took = true } else await sleep(150) }
+  for (let i = 0; i < 300 && !took; i++) { if (await w() > 0.95) { await sleep(clip === 'run' ? 0 : 500); try { await p.screenshot({ path: `${shots}/${name}-1280.png` }) } catch { continue } if (await w() > 0.8) took = true } else await sleep(150) }
   await p.evaluate(() => { (window as any).__cam = false }); await sleep(600)
   console.log(`   still ${name}: ${took ? 'taken' : 'NOT taken'}`)
 }
@@ -156,13 +166,14 @@ try {
       ok(count('walk') > 0, `2. Vulnyx walks her first steps (${count('walk')} frames)`); ok(G.foxSit > 5, `2. Vulnyx sits (${G.foxSit} frames)`)
       ok(bl.length > 5 && low > -0.02, `2. Vulnyx: nothing under the ground in ${gr.length} frames, ${bl.length} of them blends (lowest ${(low * 1000).toFixed(1)} mm, spec -20; lifted up to ${(lift * 1000).toFixed(0)} mm)`) }
     const sz = await p.evaluate(() => new Promise<any>(res => { let v = 0, k = 0; const iv = setInterval(() => { const t = (window as any).__spiritModel.trots; v = Math.max(v, t.fox.hWorld || 0); if (++k > 60) { clearInterval(iv); res({ l: t.axolotl.len, h: t.axolotl.hWorld, v, vh: t.fox.h }) } }, 500) }))
-    ok(Math.abs(sz.l - 0.9) < 0.06 && sz.h > 0.35 && sz.h < 0.47, `1. hull included she is ${sz.l.toFixed(3)} m nose to tail, ${sz.h.toFixed(3)} m tall`); ok(Math.abs(sz.vh * 1.003 - 0.7) < 1e-6 && Math.abs(sz.v - 0.717) < 0.03, `1. the Vulnyx stands ${sz.v.toFixed(3)} m, hull included (grown 0.70 + hull 0.017; tallest over 30 s)`)
+    ok(Math.abs(sz.l - LEN) < 0.06 * LEN / 0.9 && sz.h > 0.35 * LEN / 0.9 && sz.h < 0.47 * LEN / 0.9, `1. hull included she is ${sz.l.toFixed(3)} m nose to tail (GROWN ${LEN}), ${sz.h.toFixed(3)} m tall`); ok(Math.abs(sz.vh * 1.003 - TALL) < 1e-6 && Math.abs(sz.v - TALL * HULL) < 0.03 * TALL / 0.7, `1. the Vulnyx stands ${sz.v.toFixed(3)} m, hull included (GROWN ${TALL} x hull ${HULL.toFixed(4)} = ${(TALL * HULL).toFixed(3)}; tallest over 30 s)`)
     await still(p, 'p0', 'walk', 'walk'); await still(p, 'p0', 'sit', 'lie'); await still(p, 'p0', 'idle', 'stand')
     await p.close() }
     // 3 + 4: following, then the Wilds and home
+    step = '3 follow'
     const w = await open(br, true, { pieces, pots, follow: ['p0', 'p1', 'p2'], party: ['p0', 'p1', 'p2'] }); const q = w.p
     await q.evaluate(() => (window as any).__ather.tp(-131, 110, 0)); await q.waitForFunction(() => (window as any).__spiritModel?.rigs?.size === 3, { timeout: 60000 }); await sleep(8000); await sampler(q)
-    await q.evaluate(`new Promise(res => { let t0 = performance.now(), last = t0, a = 0; const A = window.__ather; (function f() { const n = performance.now(), dt = Math.min(0.25, (n - last) / 1000); last = n; a += 4.2 * dt / 5; A.tp(-131 + Math.sin(a) * 5, 110 + 5 - Math.cos(a) * 5, 0); A.look(0, 1.45); if (n - t0 < 12000) requestAnimationFrame(f); else res(0) })() })`); await sleep(14000)
+    await q.evaluate(`new Promise(res => { let t0 = performance.now(), last = t0, a = 0; const A = window.__ather; (function f() { const n = performance.now(), dt = Math.min(${TROT_DT}, (n - last) / 1000); last = n; a += 4.2 * dt / 5; A.tp(-131 + Math.sin(a) * 5, 110 + 5 - Math.cos(a) * 5, 0); A.look(0, 1.45); if (n - t0 < 12000) requestAnimationFrame(f); else res(0) })() })`); await sleep(14000)
     const FB = await rowsOf(q), F = FB.b, fr = Object.values(F).flat().filter(r => r.mode === 'follow'), mv = fr.filter(r => r.v > 0.1), capped = mv.filter(r => r.capped).length, rest = Object.values(F).flatMap(b => b.filter(r => r.mode === 'follow' && r.t > b.at(-1)!.t - 3000))
     ok(mv.length > 10 && mv.every(r => r.clip === 'walk' || r.clip === 'run' || r.v < 0.2), `3. following she walks / runs (${mv.length} moving frames, top ${Math.max(0, ...mv.map(r => r.v)).toFixed(1)} m/s)`)
     console.log(`   3. the cadence cap bit on ${capped} of ${mv.length} moving frames (feet slide then)`); ok(rest.every(r => r.clip === 'idle' || r.clip === 'sit'), `3. stood by she is still (${[...new Set(rest.map(r => `${r.clip} ${r.v > 0.1 ? r.v.toFixed(1) : ''}`))]})`)
@@ -170,13 +181,19 @@ try {
     // 3b: straight legs at a keeper's walk and sprint
     for (const mps of [4.2, 6.5]) {
       await q.evaluate(() => { for (const b of Object.values((window as any).__m132.bodies) as any[]) b.rows.length = 0 })
-      await q.evaluate(`new Promise(res => { let t0 = performance.now(), last = t0, s = 0; const A = window.__ather, L = 24; (function f() { const n = performance.now(), dt = Math.min(0.2, (n - last) / 1000); last = n; s += ${mps} * dt; const k = s % (2 * L), out = k < L; const y = out ? -Math.PI / 2 : Math.PI / 2; A.tp(-144 + (out ? k : 2 * L - k), 113, y); A.look(y, 1.45); if (n - t0 < ${mps > 5 ? 150000 : 60000}) requestAnimationFrame(f); else res(0) })() })`)
+      step = `3b ${mps}`
+      // 12-01 PHASE-COVERED: the keeper drives in GAME time (frame dt capped like the trot's) and keeps going until the Vulnyx has
+      // landed >= 12 planted pairs (or 6 min wall): at ~2 fps a 150 s wall window held 0-2, a sample count no bar can judge. The
+      // minimum stays the old window (60 s / 150 s); the drift bar is unchanged and judges EVERY planted pair taken.
+      await q.evaluate(`(() => { const W = window; W.__drv = true; W.__dg = 0; let last = performance.now(), s = 0; const A = W.__ather, L = 24; (function f() { if (!W.__drv) return; const n = performance.now(), dt = Math.min(${TROT_DT}, (n - last) / 1000); last = n; W.__dg += dt; s += ${mps} * dt; const k = s % (2 * L), out = k < L; const y = out ? -Math.PI / 2 : Math.PI / 2; A.tp(-144 + (out ? k : 2 * L - k), 113, y); A.look(y, 1.45); requestAnimationFrame(f) })() })()`)
+      { const w0 = Date.now(), minMs = mps > 5 ? 150000 : 60000; for (;;) { await sleep(10000); const el = Date.now() - w0; if (el < minMs) continue; const X = (await rowsOf(q)).b.p1; if (gallop(X, 'follow', mps * 0.5).n >= 12 || el > 360000) break } }
+      const dg = await q.evaluate(() => { const W = window as any; W.__drv = false; return W.__dg as number })
       const X = (await rowsOf(q)).b.p1, m = X.filter(r => r.mode === 'follow' && r.v > 0.3), g = gallop(X, 'follow', mps * 0.5), all = m.map(r => r.v).sort((a, b) => a - b)
-      console.log(`   3b. behind ${mps} m/s: ${(X.length / ((X.at(-1)!.t - X[0].t) / 1000)).toFixed(1)} fps, ${m.length} moving frames, median ${(all[all.length >> 1] ?? 0).toFixed(1)} m/s, cap bit on ${m.filter(r => r.capped).length}; ${f3(g)}`)
+      console.log(`   3b. behind ${mps} m/s (${dg.toFixed(0)} s game time): ${(X.length / ((X.at(-1)!.t - X[0].t) / 1000)).toFixed(1)} fps, ${m.length} moving frames, median ${(all[all.length >> 1] ?? 0).toFixed(1)} m/s, cap bit on ${m.filter(r => r.capped).length}; ${f3(g)}`)
       ok(m.filter(r => r.capped).length <= m.length * 0.02, `3b. the cadence cap does not bite behind ${mps} m/s (${m.filter(r => r.capped).length} of ${m.length})`)
       ok(g.n > 3 && g.drift < 0.02, `3b. Vulnyx behind a keeper at ${mps} m/s: planted feet stay put (${g.n} planted samples at ${g.v.toFixed(1)} m/s, max ${(g.drift * 1000).toFixed(1)} mm, bar 20)`)
     }
-    await q.evaluate(() => (window as any).__ather.tp(-131, 110, 0)); await sleep(3000)
+    step = '4 wilds'; await q.evaluate(() => (window as any).__ather.tp(-131, 110, 0)); await sleep(3000)
     const c3 = await q.evaluate(() => ({ ...(window as any).__spiritModel.rigCount }))
     await q.evaluate(() => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'greg', tile: 'first-wilds', x: -300, y: 0, z: 300, biome: 2, made: 0 } }))
     await q.waitForFunction(() => (window as any).__ather.zone() === 'wilds', { timeout: 120000 })
@@ -184,25 +201,29 @@ try {
     const c4 = await q.evaluate(() => ({ ...(window as any).__spiritModel.rigCount })); ok(c4.live === 3 && c4.disposed >= c3.disposed + 3, `4. the garden bodies are gone: ${JSON.stringify(c3)} -> ${JSON.stringify(c4)}`)
     await q.evaluate(() => { localStorage.setItem('ather.spiritFollow.v1', '[]') }); await q.close()
     // 4b: a Wilds visit with nobody following leaves nothing
+    step = '4b open'
     const z = await open(br, true, { pieces, pots, follow: [], party: [] })
-    await z.p.evaluate(() => (window as any).__ather.tp(-131, 110, 0)); await z.p.waitForFunction(() => (window as any).__spiritModel?.rigs?.size === 3, { timeout: 60000 })
+    step = '4b rigs'; await z.p.evaluate(() => (window as any).__ather.tp(-131, 110, 0)); await z.p.waitForFunction(() => (window as any).__spiritModel?.rigs?.size === 3, { timeout: 60000 }); await sleep(8000)   // 12-01: settle as leg 4 does before the travel (it went straight on and the travel never arrived in 120 s)
+    step = '4b travel'
     await z.p.evaluate(() => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'greg', tile: 'first-wilds', x: -300, y: 0, z: 300, biome: 2, made: 0 } })); await z.p.waitForFunction(() => (window as any).__ather.zone() === 'wilds', { timeout: 120000 }); await sleep(5000)
     const c5 = await z.p.evaluate(() => ({ ...(window as any).__spiritModel.rigCount, rigs: (window as any).__spiritModel.rigs.size, mounted: (window as any).__spiritModel.mounted }))
     ok(c5.live === 0 && c5.rigs === 0 && c5.mounted === 0 && c5.made === c5.disposed, `4. nobody follows: nothing left after despawn ${JSON.stringify(c5)}`); await z.p.close()
     // 6: a player: rigged (the flip)
+    step = '6 player'
     { const n = await open(br, false, { pieces, pots, follow: [], party: [] })
       await n.p.evaluate(() => (window as any).__ather.tp(-131, 108, 0))
       ok(await n.p.waitForFunction(() => (window as any).__spiritModel?.rigs?.size === 3, { timeout: 60000 }).then(() => true).catch(() => false), '6. a player: both Manalotls and the Vulnyx are rigged'); await sleep(4000)
       const pl = await n.p.evaluate(() => { const m = (window as any).__spiritModel; return { made: m.rigCount.made, mounted: m.mounted, sk: [...m.rigs.values()].map((r: any) => new Set(Object.values(r.body.meshes).map((x: any) => x.skeleton.uuid)).size), len: m.trots.axolotl?.len, fh: m.trots.fox?.h } })
-      ok(pl.made === 3 && pl.mounted === 3 && pl.sk.every((x: number) => x === 1) && Math.abs(pl.len - 0.9) < 0.09 && Math.abs(pl.fh - 0.7) < 0.01, `6. one skeleton each, 0.90 m long, 0.70 m tall ${JSON.stringify(pl)}`)
+      ok(pl.made === 3 && pl.mounted === 3 && pl.sk.every((x: number) => x === 1) && Math.abs(pl.len - LEN) < 0.09 * LEN / 0.9 && Math.abs(pl.fh * 1.003 - TALL) < 0.01, `6. one skeleton each, GROWN ${LEN} m long, ${TALL} m tall ${JSON.stringify(pl)}`)
       ok(n.got.includes('manalotl-rigged.glb 200') && n.got.includes('vulnyx-rigged.glb 200') && !n.got.some(x => /^(manalotl|vulnyx)\.glb/.test(x)), `6. the rigged glbs, the old ones never asked for (${n.got.join(', ')})`); await n.p.close() }
     // 6b: a player with ?rig=0
+    step = '6b rig=0'
     const n = await open(br, false, { pieces, pots, follow: [], party: [] }, '&rig=0')
     await n.p.evaluate(() => (window as any).__ather.tp(-131, 108, 0)); await sleep(12000)
     const pl = await n.p.evaluate(() => { const m = (window as any).__spiritModel; return { rigs: m.rigs.size, made: m.rigCount.made, mounted: m.mounted, h: m.trots.axolotl?.h, len: m.trots.axolotl?.len, fh: m.trots.fox?.h, tall: m.trots.axolotl?.hWorld } })
-    ok(pl.rigs === 0 && pl.made === 0 && pl.mounted === 3 && Math.abs(pl.h - 0.9 / 1.29) < 1e-6 && Math.abs(pl.len - 0.9) < 0.09 && pl.fh === 0.7, `6b. ?rig=0: the Manalotl and Vulnyx are the old ones ${JSON.stringify(pl)}`)
+    ok(pl.rigs === 0 && pl.made === 0 && pl.mounted === 3 && Math.abs(pl.h - LEN / 1.29) < 1e-6 && Math.abs(pl.len - LEN) < 0.09 * LEN / 0.9 && pl.fh === TALL, `6b. ?rig=0: the Manalotl and Vulnyx are the old ones ${JSON.stringify(pl)}`)
     ok(n.got.includes('manalotl.glb 200') && n.got.includes('vulnyx.glb 200') && !n.got.some(x => x.includes('rigged')), `6b. and the rigged glb is never asked for (${n.got.join(', ')})`)
-    if (shots) { const m = await n.p.evaluate(() => (window as any).__spiritModel.trots.axolotl); await n.p.evaluate((x: number, z: number) => (window as any).__ather.tp(x + 1.5, z + 0.8, 0), m.x, m.z); await sleep(800); await aimAt(n.p, m.x, m.z, 0.3); await hideCard(n.p); await n.p.screenshot({ path: `${shots}/player-old-390.png` }).catch(() => {}) }
+    if (shots) { const m = await n.p.evaluate(() => (window as any).__spiritModel.trots.axolotl); await n.p.evaluate((x: number, z: number) => (window as any).__ather.tp(x + 1.5, z + 0.8, 0), m.x, m.z); await sleep(800); await aimAt(n.p, m.x, m.z, 0.3); await hideCard(n.p); await n.p.screenshot({ path: `${shots}/player-old-1280.png` }).catch(() => {}) }
     await n.p.close()
   } else {
     const many = Object.fromEntries(Array.from({ length: 20 }, (_, k) => [`p${k}`, pot(process.argv.includes('--fox') ? 'fox' : 'axolotl', k)]))
@@ -216,7 +237,7 @@ try {
       await p.close()
     }
   }
-} catch (e) { ok(false, `threw ${String(e).slice(0, 300)}`) }
+} catch (e) { ok(false, `threw at ${step}: ${String(e).slice(0, 300)}`) }
 await br.close()
 ok(errs.length === 0, `7. 0 page errors ${errs.join(' | ')}`)
 console.log(fails ? `${fails} FAIL` : 'ALL PASS'); process.exit(fails ? 1 : 0)
