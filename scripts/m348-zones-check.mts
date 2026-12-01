@@ -37,7 +37,10 @@ const load = async (p: Page, bubbles: boolean) => {
   await p.goto(`${url}/shimmer/open/ather?hour=13${bubbles ? '&bubbles=1' : ''}`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.zone && !!(window as any).__ather?.wmNodes && !!(window as any).__mp && !!(window as any).__lobby, { timeout: 240000, polling: 1000 })
   await sleep(2500)
+  // two pages, both must keep their frame loop going (a page the browser takes for hidden throttles rAF to ~0: PATTERNS 'automation-layer-stops-the-subject')
+  const cdp = await p.createCDPSession(); await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: true }).catch(() => {}); await cdp.send('Page.setWebLifecycleState', { state: 'active' }).catch(() => {})
 }
+const raf = (p: Page) => p.evaluate(() => new Promise<string>(res => { let n = 0; const f = () => { n++; requestAnimationFrame(f) }; requestAnimationFrame(f); setTimeout(() => res(`${document.visibilityState} focus ${document.hasFocus()} raf ${n}/3s`), 3000) }))
 const wilds = async (p: Page) => { for (let i = 0; i < 30 && (await ev(p, '__ather', 'zone')) !== 'wilds'; i++) {
   await p.evaluate(() => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'greg', tile: 'first-wilds', x: -300, y: 0, z: 300, biome: 2, made: 0 } }))
   await p.waitForFunction(() => (window as any).__ather.zone() === 'wilds', { timeout: 15000, polling: 1000 }).catch(() => {}) } }
@@ -66,6 +69,7 @@ try {
   // 1: B on too
   await load(b, true); await wilds(b); await near(b, PB.x, PB.z)
   ok(await met(a, b, IDA, IDB), '1. B back, with the flag')
+  console.log(`   frames: A ${await raf(a)} | B ${await raf(b)}`)
   const agree = async () => { const oa = await owners(a), ob = await owners(b); return oa?.[ZA] === IDA && oa?.[ZB] === IDB && ob?.[ZA] === IDA && ob?.[ZB] === IDB && JSON.stringify(oa) === JSON.stringify(ob) && (await mine(a))?.join() === ZA && (await mine(b))?.join() === ZB }
   ok(await poll(agree, 30000), `1. A owns ${ZA}, B owns ${ZB}, both books agree (A ${await show(a)} / B ${await show(b)})`)
   ok((await ev(b, '__zones', 'heardFrom'))?.[IDA] > 0 && (await ev(a, '__zones', 'heardFrom'))?.[IDB] > 0, '1. each heard the other\'s claims on the relay')
