@@ -15,7 +15,7 @@
 
 import type { HudSize } from '../../ui/hud-flag'
 
-export type HudPromptLine = { text: string; tone?: 'warn' | 'verb'; /** data-* hooks a check reads, e.g. { 'waymark-why': '' } → data-waymark-why */ data?: Readonly<Record<string, string>> }
+export type HudPromptLine = { text: string; tone?: 'warn' | 'verb'; /** M352: a text colour over the tone's (a node's mana-efficiency nametag) */ color?: string; /** data-* hooks a check reads, e.g. { 'waymark-why': '' } → data-waymark-why */ data?: Readonly<Record<string, string>> }
 
 export const PROMPT_DESK_BOTTOM = 112
 export const PROMPT_HOLD_MS = 2600

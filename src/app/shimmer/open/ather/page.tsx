@@ -285,6 +285,7 @@ import { prunePlan, pruneCommit, pruneCheck, regrowIn as treeRegrow, startShake,
 import { ForestryFX, type Aim, type ForestryFx } from './forestry-fx'
 import { ProspectingFX, crystalCentre, type CrystalAim, type ProspectFx } from './prospecting-fx'
 import { subscribeCompanion, takeJoined, perkLabel, perkBonus } from '../shared/companion'
+import { nodeEffOf, NODE_EFF_COLOR, type NodeEff } from './node-eff'   // M352: the node nametag's mana colour
 import { _forceSeepRoll, minePlan, mineCommit, mineCheck, regrowIn as crystalRegrow, CRYSTAL_NAME, CRYSTAL_ITEM, TIER as CRYSTAL_TIER, crystalDial as crystalDialOf, type CrystalKind } from './prospecting'
 import { beginWork, stepWork, finishWork, saveWork, workOf, manaLeft, manaShown, type Work } from './channel'
 import { TREE_DIAL, HOLD_RANGE, PULSE_GAP_MS, manaNeed, skillDial } from './gather-dials'
@@ -388,6 +389,7 @@ function AtherSliceGame() {
   const tourRef = useRef(tour); tourRef.current = tour
   const gregLive = useRef<GregLive>({ x: gregAt.x, z: gregAt.z, seated: true })   // where Greg is NOW (glade-greg.tsx writes it)
   const [prompt, setPrompt] = useState<string | null>(null)
+  const [promptEff, setPromptEff] = useState<NodeEff | null>(null), nodeLineRef = useRef<{ text: string; eff: NodeEff } | null>(null)   // M352
   const [toast, setToast] = useState<string | null>(null)
   // a Mana'mal companion joins at a skill's 15 / 100 (shared/companion.ts): say so, including any met before this page loaded.
   //   hudSay straight, not the toast state: a join lands mid-mine, and the mine's own toast would replace it
@@ -1285,7 +1287,7 @@ function AtherSliceGame() {
         : atFairDoor(lc.px, lc.pz) ? `E · the Thistledown Fair · ${tentLabel(atFairDoor(lc.px, lc.pz)!)}`   // M233
         : zone.kind === 'wilds' && attendantAt(lc.px, lc.pz) >= 0 ? `E · ${HALL_TALK.name}`   // M228 s1
         : rinPrompt() ?? (cAimRef.current.crystal && cAimRef.current.dist < aimRef.current.dist ? crystalPrompt() : treePrompt())
-      setPrompt(p)
+      setPrompt(p); setPromptEff(p && nodeLineRef.current?.text === p ? nodeLineRef.current.eff : null)   // M352: a node's own line only
       let where = 'your plot'
       if (zone.kind === 'wilds' && ww) {
         // the zone you stand in (this season's, RULED 11-15), then the ground's state
@@ -1564,11 +1566,13 @@ function AtherSliceGame() {
   const crystalPrompt = () => {
     const c = cAimRef.current.crystal
     if (!c || !atNode(c.id)) return null
-    if (stanceRef.current.kind !== 'stowed') return `${CRYSTAL_NAME[c.kind]} · hold R to stow, then click to prospect`
-    const v = mineCheck(c.kind, c.id)
-    const ch = chanRef.current, w = workOf('crystal', c.id), m = manaShown(crystalDial(c), rung('crystal'), w)
-    if (ch?.w.id === c.id) return `Working the ${CRYSTAL_NAME[c.kind]} · ${m} mana left · E to let go`
-    return v.ok ? (w ? `Click or E · keep working the ${CRYSTAL_NAME[c.kind]} (${m} mana left)` : `Click or E · prospect the ${CRYSTAL_NAME[c.kind]} (${m} mana)`) : v.why
+    // M352 (Alex 12-01): the node does not say its cost; its name line is red / yellow / white by the keeper's mana (node-eff.ts)
+    const w = workOf('crystal', c.id), eff = nodeEffOf(crystalDial(c), rung('crystal'), w, manaRef.current.cur)
+    const line = (text: string) => { nodeLineRef.current = { text, eff }; return text }
+    if (stanceRef.current.kind !== 'stowed') return line(`${CRYSTAL_NAME[c.kind]} · hold R to stow, then click to prospect`)
+    const v = mineCheck(c.kind, c.id), ch = chanRef.current
+    if (ch?.w.id === c.id) return line(`Working the ${CRYSTAL_NAME[c.kind]} · E to let go`)
+    return v.ok ? line(w ? `Click or E · keep working the ${CRYSTAL_NAME[c.kind]}` : `Click or E · prospect the ${CRYSTAL_NAME[c.kind]}`) : v.why
   }
   // ── rinning (rinning.ts + rinning-fx.tsx): bait in hand → the rinstick is out; click the water to cast (one bait),
   //    click the take to answer, hold to reel while the rinn rests, let go while it pulls
@@ -1643,11 +1647,12 @@ function AtherSliceGame() {
   const treePrompt = () => {
     const t = aimRef.current.tree
     if (!t || !atNode(t.id)) return null
-    if (stanceRef.current.kind !== 'stowed') return `${TREE_NAME[t.kind]} · hold R to stow, then click to prune`
-    const c = pruneCheck(t.kind, t.id)
-    const ch = chanRef.current, w = workOf('tree', t.id), m = manaShown(treeDial(t), rung('tree'), w)
-    if (ch?.w.id === t.id) return `Working the ${TREE_NAME[t.kind]} · ${m} mana left · E to let go`
-    return c.ok ? (w ? `Click or E · keep working the ${TREE_NAME[t.kind]} (${m} mana left)` : `Click or E · prune the ${TREE_NAME[t.kind]} (${m} mana)`) : c.why
+    const w = workOf('tree', t.id), eff = nodeEffOf(treeDial(t), rung('tree'), w, manaRef.current.cur)   // M352
+    const line = (text: string) => { nodeLineRef.current = { text, eff }; return text }
+    if (stanceRef.current.kind !== 'stowed') return line(`${TREE_NAME[t.kind]} · hold R to stow, then click to prune`)
+    const c = pruneCheck(t.kind, t.id), ch = chanRef.current
+    if (ch?.w.id === t.id) return line(`Working the ${TREE_NAME[t.kind]} · E to let go`)
+    return c.ok ? line(w ? `Click or E · keep working the ${TREE_NAME[t.kind]}` : `Click or E · prune the ${TREE_NAME[t.kind]}`) : c.why
   }
   useEffect(() => {
     const down = (e: MouseEvent) => {
@@ -2357,7 +2362,8 @@ function AtherSliceGame() {
         ]}
         // M218: the E prompt + the waymark refusal used to sit at 58% / 64%, in the middle of the view; the template places them now
         prompts={[
-          ...(prompt && !panel && !building ? [{ text: padPrompt(!isTouch && stance.kind === 'weapon' && chud?.reloadable ? 'E · reload' : prompt, padGlyph) }] : []),
+          ...(prompt && !panel && !building ? [(!isTouch && stance.kind === 'weapon' && chud?.reloadable) || !promptEff ? { text: padPrompt(!isTouch && stance.kind === 'weapon' && chud?.reloadable ? 'E · reload' : prompt, padGlyph) }
+            : { text: padPrompt(prompt, padGlyph), color: NODE_EFF_COLOR[promptEff], data: { 'node-eff': promptEff } }] : []),   // M352: the node's mana colour
           ...(wmWhy && !panel && !fade ? [{ text: wmWhy, tone: 'warn' as const, data: { 'waymark-why': '' } }] : []),
         ]} />
       <ScopeRing />

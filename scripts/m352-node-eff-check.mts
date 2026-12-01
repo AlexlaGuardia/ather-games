@@ -1,0 +1,146 @@
+// ── M352: MANA NODES FOR NEWBORNS (Alex 12-01). A node does not say its cost; its nametag (the node's line in the E prompt) is
+//   RED / YELLOW / WHITE by the keeper's mana against what the node still takes (node-eff.ts: red = over the bar, yellow = over
+//   half of it, white = comfortable). A fresh keeper (worn tools, Forestry level 1) at 30 mana:
+//   · Starwillow (worn pruner one rung low, ~300): the line is RED, data-node-eff="red", and carries no "N mana"
+//   · Goldwood (5): the line is WHITE, no cost
+//   WILDS: EliteDesk only (tools/edesk-check.sh scripts/m352-node-eff-check.mts). Non-owner.
+//   npx tsx scripts/m352-node-eff-check.mts [--url https://ather.games] [--out dir]
+import puppeteer from 'puppeteer-core'
+import { readFileSync, existsSync, mkdirSync } from 'fs'
+import { parseWilds, BIOME, type WildsMeta } from '../src/app/shimmer/open/ather/wilds'
+import type { Zone, TreeKind } from '../src/app/shimmer/open/ather/forestry'
+import { NODE_EFF_COLOR } from '../src/app/shimmer/open/ather/node-eff'
+import { aimAt } from './lib/aim.mts'
+const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
+const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m352'); mkdirSync(out, { recursive: true })
+const D = 'public/open/wilds/', index = JSON.parse(readFileSync(D + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number; nodes: { i: number; j: number; zone?: Zone }[] }[] }
+const tiles = index.tiles.filter(t => existsSync(D + t.name + '.bin')).map(t => {
+  const meta = JSON.parse(readFileSync(D + t.name + '.json', 'utf8')) as WildsMeta, b = readFileSync(D + t.name + '.bin'), bio = readFileSync(D + t.name + '.biome')
+  const zm = new Map(t.nodes.map(n => [`${n.i},${n.j}`, n.zone ?? 'meadows']))
+  return { t, meta, W: parseWilds(meta, new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), new Uint8Array(bio), (i, j) => (zm.get(`${i},${j}`) ?? 'meadows') as Zone) }
+})
+interface Pick { tile: string; id: string; wx: number; wz: number; lx: number; lz: number; sx: number; sz: number; sy: number; cy: number; s: number; tx: number; ty: number }
+// m136's tree pick: clear, dry, level ground 6 m off one side and nothing but air between
+const trees = (kind: TreeKind): Pick[] => {
+  const got: Pick[] = []
+  for (const { t, meta, W } of tiles) for (const c of W.trees) {
+    if (c.kind !== kind || Math.abs(c.x) > 400 || Math.abs(c.z) > 400) continue
+    for (let a = 0; a < 8; a++) {
+      const ux = Math.cos(a * Math.PI / 4), uz = Math.sin(a * Math.PI / 4), sx = c.x + ux * 6, sz = c.z + uz * 6, sy = W.heightAt(sx, sz)
+      if (W.biomeAt(sx, sz) === BIOME.water || sy < meta.waterY + 0.6 || Math.abs(sy - c.y) > 1) continue
+      if (W.trees.some(o => { if (o === c) return false; const rx = o.x - c.x, rz = o.z - c.z, al = rx * ux + rz * uz; return Math.hypot(rx, rz) < 4 || (al > 0 && al < 11 && Math.abs(rx * uz - rz * ux) < 4) })) continue
+      if (W.crystals.some(o => Math.hypot(o.x - c.x, o.z - c.z) < 11)) continue
+      got.push({ tile: t.name, id: c.id, lx: c.x, lz: c.z, sx, sz, sy, cy: c.y, s: 1, tx: t.tx, ty: t.ty, wx: c.x + t.tx * 1000, wz: c.z + t.ty * 1000 }); break
+    }
+    if (got.length >= 6) return got
+  }
+  return got
+}
+// m185-seeps' crystal pick (outcrop nodes first: a grid node can sit in a cloud void the page drops)
+const crystals = (kind: string): Pick[] => {
+  const got: Pick[] = []
+  for (const outcrop of [true, false]) for (const { t, meta, W } of tiles) for (const c of W.crystals) {
+    if (c.kind !== kind || c.id.includes(':o') !== outcrop) continue
+    for (let a = 0; a < 8; a++) {
+      const sx = c.x + Math.cos(a * Math.PI / 4) * 5, sz = c.z + Math.sin(a * Math.PI / 4) * 5, sy = W.heightAt(sx, sz)
+      if (W.biomeAt(sx, sz) === BIOME.water || sy < meta.waterY + 0.6 || Math.abs(sy - c.y) > 1.2) continue
+      if (W.trees.some(tr => Math.hypot(tr.x - sx, tr.z - sz) < 2.5) || W.crystals.some(o => o !== c && Math.hypot(o.x - sx, o.z - sz) < 2.5)) continue
+      got.push({ tile: t.name, id: c.id, lx: c.x, lz: c.z, sx, sz, sy, cy: c.y, s: c.s, tx: t.tx, ty: t.ty, wx: c.x + t.tx * 1000, wz: c.z + t.ty * 1000 }); break
+    }
+    if (got.length >= 4) return got
+  }
+  return got
+}
+const wills = trees('starwillow'), golds = trees('goldwood'), seeps: Pick[] = []
+let fails = 0
+const ok = (c: boolean, m: string) => { console.log(c ? '  ok  ' : '  FAIL', m); if (!c) fails++ }
+if (!wills.length || !golds.length) { console.log('no node', wills.length, golds.length); console.log('FAIL'); process.exit(1) }
+const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
+const p = await br.newPage(); await p.setViewport({ width: 1280, height: 800 })
+const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
+await p.evaluateOnNewDocument(() => {
+  if (!sessionStorage.getItem('m352')) {
+    sessionStorage.setItem('m352', '1')
+    localStorage.setItem('ather:shimmer:birthRune', 'star')
+    localStorage.setItem('open.tutorial.v1', JSON.stringify({ v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null }))
+    for (const k of ['open.pruned.v1', 'open.mined.v1', 'open.gather.v1', 'open.loot.v1', 'open.skills.v1', 'open.inv.v1', 'open.tools.v1']) localStorage.removeItem(k)
+  }
+  const lv = Number(sessionStorage.getItem('m352lvl') ?? '1')   // the keeper's Forestry + Prospecting, as a save would hold them
+  localStorage.setItem('open.skills.v1', JSON.stringify(['farming', 'forestry', 'prospecting', 'rinning', 'alchemy', 'mana'].map(id => ({ id, level: id === 'forestry' || id === 'prospecting' ? lv : 1, xp: 0 }))))
+})
+const A = <T,>(fn: string) => p.evaluate(`window.__ather.${fn}`) as Promise<T>
+const frame = async () => { try { await p.screenshot({ path: `${out}/_f.png`, clip: { x: 0, y: 0, width: 64, height: 64 } }) } catch { /* slow */ } }
+const shot = async (n: string) => { try { await p.screenshot({ path: `${out}/${n}.png` }) } catch { /* slow */ } }
+const text = () => p.evaluate(() => document.body.innerText)
+const saw = async (re: RegExp, n = 24) => { for (let i = 0; i < n; i++) { const m = (await text()).match(re); if (m) return m[0]; await frame(); await sleep(250) } return '' }
+interface G { id: string; p: number; left: number; need: number; working: boolean }
+const gather = () => A<G | null>('gather()'), chan = () => A<{ id: string } | null>('chan()')
+const setMana = (n: number) => p.evaluate(v => (window as any).__ather.setMana(v), n)
+const load = async (lv: number) => {
+  await p.evaluate(v => sessionStorage.setItem('m352lvl', String(v)), lv).catch(() => {})
+  await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })   // the init script reads the level (1 when unset: the first load)
+  await p.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__ather?.gather, { timeout: 180000, polling: 1000 }); await sleep(2500)
+}
+const travel = async (t: Pick) => {
+  for (let k = 0; k < 5; k++) {
+    await p.evaluate(a => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'check', tile: a.tile, x: a.sx, y: 0, z: a.sz, biome: 2, made: 0 } }), t); await sleep(5000)
+    if (await A('zone()') === 'wilds') { await sleep(4000); return true }
+  }
+  return false
+}
+// a reload lands the keeper back in the Wilds where it stood (another tile): travel, stand, and re-try until it is really there
+const goTree = async (t: Pick) => {
+  for (let k = 0; k < 3; k++) {
+    if (!await travel(t)) continue
+    await sleep(3000 * k)
+    await p.evaluate((x, z) => (window as any).__ather.tp(x, z, 0), t.wx + (t.sx - t.lx), t.wz + (t.sz - t.lz)); await sleep(1500); await frame()
+    const s = await A<{ px: number; pz: number }>('state()')
+    if (Math.hypot(s.px - t.wx, s.pz - t.wz) > 9) { console.log(`   ${t.id}: stood at ${s.px.toFixed(0)},${s.pz.toFixed(0)}, again`); continue }
+    for (let i = 0; i < 16; i++) { await aimAt(p, t.wx, t.wz, 1.0); await frame(); if (await A('aim()') === t.id) return true; await sleep(500) }
+  }
+  return false
+}
+const goCrystal = async (P: Pick) => { for (let k = 0; k < 2; k++) if (await goCrystal1(P)) return true; return false }
+const goCrystal1 = async (P: Pick) => {
+  if (!await travel(P)) return false
+  const wx = P.sx + P.tx * 1000, wz = P.sz + P.ty * 1000, dx = P.wx - wx, dz = P.wz - wz
+  const yaw = Math.atan2(-dx, -dz), pitch = -Math.atan2(P.sy + 1.6 - (P.cy + 0.55 * P.s), Math.hypot(dx, dz))
+  for (let i = 0; i < 12; i++) {
+    await p.evaluate(a => { const X = (window as any).__ather; X.tp(a.wx, a.wz, a.yaw); X.look(a.yaw, a.pitch) }, { wx, wz, yaw, pitch }); await sleep(2500)
+    await p.evaluate(a => (window as any).__ather.look(a.yaw, a.pitch), { yaw, pitch }); for (let j = 0; j < 3; j++) await frame()
+    if ((await A<{ id: string } | null>('crystal()'))?.id === P.id) return true
+  }
+  return false
+}
+const firstOf = async (ps: Pick[], go: (t: Pick) => Promise<boolean>) => { for (const t of ps) { if (await go(t)) return t; console.log(`   ${t.id}: no aim, next`) } return null }
+interface Line { text: string; eff: string | null; color: string }
+const lineOf = async (name: string, n = 24): Promise<Line | null> => {
+  for (let i = 0; i < n; i++) {
+    const l = await p.evaluate((nm: string) => { const e = [...document.querySelectorAll('[data-prompt-line]')].find(x => (x as HTMLElement).innerText.includes(nm)) as HTMLElement | undefined
+      return e ? { text: e.innerText, eff: e.getAttribute('data-node-eff'), color: getComputedStyle(e).color } : null }, name)
+    if (l) return l; await frame(); await sleep(250)
+  }
+  return null
+}
+const rgb = (hex: string) => `rgb(${parseInt(hex.slice(1, 3), 16)}, ${parseInt(hex.slice(3, 5), 16)}, ${parseInt(hex.slice(5, 7), 16)})`
+const OUT = 'docs/looks/m352-2026-12-01'; mkdirSync(OUT, { recursive: true })
+try {
+  await load(1)
+  const will = await firstOf(wills, goTree); ok(!!will, `a Starwillow under the crosshair (${will?.id})`); if (!will) throw new Error('no starwillow')
+  await setMana(30); for (let i = 0; i < 4; i++) await frame()
+  const a = await lineOf('Starwillow')
+  ok(a?.eff === 'red', `Starwillow at 30 mana: nametag ${a?.eff} (want red) · "${a?.text}"`)
+  ok(a?.color === rgb(NODE_EFF_COLOR.red), `...drawn red (${a?.color})`)
+  ok(!!a && !/\d+\s*mana/i.test(a.text), '...and no mana cost on the line')
+  await p.screenshot({ path: `${OUT}/a-starwillow-red-1280.png` })
+  const gold = await firstOf(golds, goTree); ok(!!gold, `a Goldwood under the crosshair (${gold?.id})`); if (!gold) throw new Error('no goldwood')
+  await setMana(30); for (let i = 0; i < 4; i++) await frame()
+  const b = await lineOf('Goldwood')
+  ok(b?.eff === 'white', `Goldwood at 30 mana: nametag ${b?.eff} (want white) · "${b?.text}"`)
+  ok(b?.color === rgb(NODE_EFF_COLOR.white), `...drawn white (${b?.color})`)
+  ok(!!b && !/\d+\s*mana/i.test(b.text), '...and no mana cost on the line')
+  await p.screenshot({ path: `${OUT}/b-goldwood-white-1280.png` })
+  ok(errs.length === 0, `0 page errors ${errs.join(' | ')}`)
+} catch (e) { ok(false, 'threw: ' + String(e).slice(0, 300)) } finally { await br.close() }
+console.log(fails ? `FAIL (${fails})` : 'PASS'); process.exit(fails ? 1 : 0)

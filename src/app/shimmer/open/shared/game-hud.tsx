@@ -151,7 +151,7 @@ function HudPrompts({ lines, size, vw, vh }: { lines: readonly HudPromptLine[]; 
       {lines.map((l, i) => (
         <div key={i} {...Object.fromEntries(Object.entries(l.data ?? {}).map(([k, v]) => [`data-${k}`, v]))} data-prompt-line style={{
           padding: '6px 12px', borderRadius: 6, background: 'rgba(12,16,20,0.68)', boxShadow: '0 1px 4px rgba(0,0,0,.35)', lineHeight: 1.35, textAlign: p.align,
-          color: l.tone === 'warn' ? '#ffb4a8' : '#f4efe2',
+          color: l.color ?? (l.tone === 'warn' ? '#ffb4a8' : '#f4efe2'),
           // 'verb': the continent's game-font caps plate (its yard / world verbs read that way before M218)
           ...(l.tone === 'verb' ? { font: '600 12px var(--font-game), system-ui', letterSpacing: '0.18em', textTransform: 'uppercase' as const } : { font: '13px system-ui' }) }}>{l.text}</div>
       ))}
