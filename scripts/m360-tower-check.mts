@@ -41,6 +41,7 @@ const load = async (p: Page, q: string) => {
 const wilds = async (p: Page) => { for (let i = 0; i < 30 && (await ev(p, '__ather', 'zone')) !== 'wilds'; i++) {
   await p.evaluate(() => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'greg', tile: 'first-wilds', x: -300, y: 0, z: 300, biome: 2, made: 0 } }))
   await p.waitForFunction(() => (window as any).__ather.zone() === 'wilds', { timeout: 15000, polling: 1000 }).catch(() => {}) } }
+const hideCard = (p: Page) => p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => (d.textContent ?? '').includes('Click to play')); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' }).catch(() => {})
 const tough = (p: Page) => p.evaluate(() => { const k = (window as any).__ather.combat?.()?.keeper; if (k) { k.maxHp = 1e6; k.hp = 1e6 } })
 /** frame time: rAF intervals over `ms`, median and p90, plus draw calls */
 const frames = (p: Page, ms: number) => p.evaluate((ms: number) => new Promise<{ med: number; p90: number; calls: number }>(res => {
@@ -60,11 +61,12 @@ console.log(`   seed ${T.seed} ${T.w}x${T.d} m, storey ${T.floorH} m, layouts ${
 ok(T.drawn === T.parts && T.parts > 100, `t1. every part drawn, one instanced mesh (${T.drawn}/${T.parts})`)
 ok(dGreg < 150, `t1. it stands ${dGreg} m from Greg's waymark arrival`)
 const fGround = await frames(p, 4000)
-// the outside look: back off 75 m on the arrival side, face it
-{ const ax = arrival.x - cx, az = arrival.z - cz, L = Math.hypot(ax, az) || 1, sx = cx + ax / L * 80, sz = cz + az / L * 80
-  await p.evaluate((x: number, z: number, yaw: number) => (window as any).__ather.tp(x, z, yaw), sx, sz, Math.atan2(-(cx - sx), -(cz - sz)))
-  await p.evaluate(() => (window as any).__ather.look((window as any).__ather.yaw(), 0.18)); await sleep(3500)
-  await p.screenshot({ path: `${out}/a-outside.png` }) }
+// the outside look: a camera held 75 m off on the arrival side, a little above the roof, looking at the tower's middle
+{ const ax = arrival.x - cx, az = arrival.z - cz, L = Math.hypot(ax, az) || 1, sx = cx + ax / L * 75 + 20, sz = cz + az / L * 75 - 20, sy = T.roofY + 8
+  await p.evaluate((x: number, z: number, yaw: number, y: number) => { const a = (window as any).__ather; a.tp(x, z, yaw, y); a.pin(true) }, sx, sz, Math.atan2(-(cx - sx), -(cz - sz)), sy)
+  await p.evaluate((pitch: number) => (window as any).__ather.look((window as any).__ather.yaw(), pitch), -Math.atan2(sy - (T.y + T.roofY) / 2 - 1.6, Math.hypot(cx - sx, cz - sz))); await sleep(4000)
+  await hideCard(p); await p.screenshot({ path: `${out}/a-outside.png` })
+  await p.evaluate(() => (window as any).__ather.pin(false)) }
 // t2: the climb on the real walker
 const R = T.route as { x: number; y: number; z: number }[]
 await p.evaluate((x: number, z: number, y: number) => (window as any).__ather.tp(x, z, 0, y), R[0].x, R[0].z, R[0].y + 0.2)
@@ -85,7 +87,7 @@ const t0 = Date.now()
 while (Date.now() - t0 < 420000) {
   const c = await p.evaluate(() => (window as any).__climb)
   if (c.k >= R.length) break
-  if (!shotMid && c.y > T.y + T.floorH * 2.5) { shotMid = true; await p.screenshot({ path: `${out}/b-stair.png` }) }
+  if (!shotMid && c.y > T.y + T.floorH * 2.5) { shotMid = true; await hideCard(p); await p.screenshot({ path: `${out}/b-stair.png` }) }
   if ((Date.now() - t0) % 20000 < 1000) await tough(p)
   await sleep(1000)
 }
@@ -97,7 +99,7 @@ ok(Math.abs(C.py - T.roofY) < 0.3, `t2. and stands on the roof (y ${C.py.toFixed
 await sleep(1500)
 const fRoof = await frames(p, 4000)
 await p.evaluate(() => (window as any).__ather.look((window as any).__ather.yaw() + Math.PI * 0.75, -0.35)); await sleep(2500)
-await p.screenshot({ path: `${out}/c-roof.png` })
+await hideCard(p); await p.screenshot({ path: `${out}/c-roof.png` })
 console.log(`   frame time (swiftshader, same session): arrival ${fGround.med} ms med / ${fGround.p90} p90, ${fGround.calls} calls; roof ${fRoof.med} / ${fRoof.p90}, ${fRoof.calls} calls`)
 await p.close()
 // t3: no flag, no tower
