@@ -40,7 +40,7 @@ import type { Vitals } from '../../engine/vitals'
 import { ContinentMap, ContinentMiniMap, makeMapState, reveal, persist, type Track } from './map'
 import { pitstopsUnlocked, visitNear } from './pitstops'
 import { startOnRoad, startOnRoute } from './start-spot'
-import { tickIdleCam, installIdleInput } from '../shared/idle-mode'
+import { tickIdleCam, installIdleInput, noteKeeperAt } from '../shared/idle-mode'
 import { Towns } from '../towns/Towns'
 import { MarketView, DeedCard } from '../business/market-view'
 import { ShipyardPlots, parkedCourserSpot, type DeedYardState, type CarLink } from './shipyard-plot'
@@ -1064,6 +1064,7 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
     // the walker: same tick as /shimmer/open, on the region's ground at the walker's own height
     const lc = loco.current
     // M91: ~25 s of nothing on foot and the view drifts about, the follower naps; any input hands it back exactly. Never while driving, in a menu (mouse free) or talking.
+    if (onFoot && lc) noteKeeperAt(lc.px, lc.pz)   // M132: a keeper who moves (by any means) is not idle (as ather/walker.tsx)
     tickIdleCam(frameDt, view.current, !(onFoot && lc) || !!talkFocus?.current || (!isTouchOnly() && document.pointerLockElement !== gl.domElement))
     if (onFoot && lc) {
       if (touch.look.dx || touch.look.dy) {
