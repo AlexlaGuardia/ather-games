@@ -24,7 +24,7 @@ import { liveSpirits, followIds } from './spirit-follow'
 import { runCast, stepFields, stepPieces, channelAim, type ChannelRun, type CastHit } from './combat-casts'
 import type { CastSpec } from '../../play3d/cast'
 import { touch } from '../shared/touch'
-import { wakeChampion, tellOf, CHAMP, champChunk, hurtChampion, thereAt } from './champion'
+import { wakeChampion, tellOf, CHAMP, champChunk, hurtChampion, thereAt, champRemote } from './champion'
 import { startCrumble } from './champ-crumble'
 import { InfectMask, CrumbleWrap, CrumbleBits, infectionProbe } from './champ-crumble-view'   // M252
 import { WAKE_R, STRAY_R, type WildsNode } from './nodes'
@@ -35,6 +35,7 @@ import { setAmmoFeed } from '../shared/morel'
 import { openNet, openPeers } from '../shared/open-mp'
 import { partyHost, partyOrder } from '../shared/party-host'
 import { ZSNAP_KIND, ZHAND_KIND, ZSNAP_MAX, decodeRows, encodeRows, encodeZoneSnap, applyRows, settleRunners, inMyZones, withMine, hitsByRunner, enterBubbles, leaveBubbles, type ZRow, type ZHollow } from '../shared/zone-fight'   // BETA M348 s3: each zone owner runs its zones' Hollows (?bubbles=1)
+import { ZOUT_KIND, hearChamp, stepChamps, wakeInMyZones, takeOutcome, type Champs } from '../shared/zone-champ'   // BETA M348 s4: one champion per zone, outcomes to the world host
 import { ZONE_KIND, BOOK_SETTLE_MS, BOOK_SETTLE_FRAMES, bubblesOn, newBook, hearClaim, tickBook, zonesOf, zoneAt } from '../shared/zone-owner'   // BETA M348 s2: the zone book, ?bubbles=1, watch only
 import { CHAMP_ID, encodeChamp, DOWN_AGAIN, DOWN_KIND, HAND_KIND, HAND_MS, applyChamp, nodeToWake, offFight, settledMates, believeDown, champNetHit, encodeHand, shownOf, takeHand, type HitBudget, type Shown } from '../shared/fight-share'   // BETA M156 s3
 import { sharing, encodeSnap, applySnap, SNAP_KIND, SNAP_HZ, HIT_KIND, KILL_KIND, encodeHits, decodeHits, newDrops, decodeKills, layDrop, HURT_KIND, encodeHurt, decodeHurt, type Snap, type HitRow, type KillRow } from '../shared/fight-share'   // BETA M28 shared fights   // M33: Morel's bubble reads the gun straight from here
@@ -598,7 +599,9 @@ export function CombatLayer({ T, locked, frozen, active, safe, onEvents, onHud, 
   // which Wilds zone, claimed on the party relay, settled by rank, handed over on leave. Checks read window.__zones.
   const zb = useRef({ on: typeof window !== 'undefined' && bubblesOn(window.location.search), book: newBook(), joined: new Map<string, number>(), sent: 0, heardN: new Map<string, number>(), ticks: 0, why: '' as string, err: '' as string, arrive: 0, frames: 0,
     // M348 s3: the book is ticking (bubbles fight on); rows heard from other owners; counts for checks
-    live: false, inZ: [] as { from: string; rows: ZRow[]; hand: boolean }[], handed: 0, took: 0, zsent: 0, zheard: 0 })
+    live: false, inZ: [] as { from: string; rows: ZRow[]; hand: boolean }[], handed: 0, took: 0, zsent: 0, zheard: 0,
+    // M348 s4: each runner's champion as last heard; champions handed / taken over; the world host's outcomes taken (once each), heard, sent
+    champs: new Map() as Champs, chanded: 0, ctook: 0, outs: new Map<string, number>(), inOut: [] as { from: string; data: unknown }[], outTaken: [] as string[], outSent: 0 })
   useEffect(() => {
     let off: (() => void) | null = null
     const hook = () => { const n = openNet(); if (!n || off) return; off = n.onRelay(m => {
@@ -606,8 +609,9 @@ export function CombatLayer({ T, locked, frozen, active, safe, onEvents, onHud, 
       if (m.kind === ZONE_KIND) { const Z = zb.current; Z.heardN.set(m.from, (Z.heardN.get(m.from) ?? 0) + 1); if (Z.on) hearClaim(Z.book, m.from, m.data, performance.now()); return }
       if (m.kind === ZSNAP_KIND || m.kind === ZHAND_KIND) { const Z = zb.current; if (!Z.on) return   // M348 s3: an owner's Hollows (and, from the world host, the champion)
         Z.zheard++; if (Z.inZ.length < 24) Z.inZ.push({ from: m.from, rows: decodeRows(m.data), hand: m.kind === ZHAND_KIND })
-        const ch = (m.data as { c?: unknown } | null)?.c; if (m.kind === ZSNAP_KIND && m.from === N.hostId && ch) { N.snap = { h: [], c: ch as Snap['c'] }; N.fresh = true }
+        hearChamp(Z.champs, m.from, (m.data as { c?: unknown } | null)?.c, performance.now(), m.kind === ZHAND_KIND)   // M348 s4: the runner's champion (each zone owner's)
         return }
+      if (m.kind === ZOUT_KIND) { const Z = zb.current; if (Z.on && Z.inOut.length < 10) Z.inOut.push({ from: m.from, data: m.data }); return }   // M348 s4: a mate's outcome (I may be the world host)
       const bub = !!c.current.bubbles
       if (m.kind === SNAP_KIND && m.from === N.hostId) { N.snap = m.data as Snap; N.fresh = true }
       else if (m.kind === HIT_KIND && (N.host || bub) && N.share) N.inHits.push(...decodeHits(m.data).slice(0, 40 - N.inHits.length).map(row => ({ from: m.from, row })))
@@ -629,6 +633,9 @@ export function CombatLayer({ T, locked, frozen, active, safe, onEvents, onHud, 
       at: (x: number, z: number) => zoneAt(x, z).id, why: () => ({ ticks: Z.ticks, why: Z.why, err: Z.err }),
       // M348 s3: the fight under the book: is it on, and every Hollow here with who runs it (null = me)
       fight: () => ({ on: !!c.current.bubbles, handed: Z.handed, took: Z.took, sent: Z.zsent, heard: Z.zheard, nextId: c.current.nextId,
+        // M348 s4: the champion here (by = its runner, null = me), what each runner says of theirs, hand-overs, take-overs, outcomes
+        champ: (() => { const h = c.current.champ; return h ? { node: h.nodeId, by: h.by ?? null, bar: h.bar, hp: Math.ceil(h.hp), state: h.state } : null })(),
+        champs: Object.fromEntries([...Z.champs].map(([k, v]) => [k, { node: v.row[0], bar: v.row[6], hp: v.row[7], hand: v.hand }])), chanded: Z.chanded, ctook: Z.ctook, outTaken: Z.outTaken.slice(), outSent: Z.outSent,
         hollows: (c.current.hollows as ZHollow[]).map(h => ({ id: h.id, by: h.by ?? null, home: h.home ?? null, hp: Math.ceil(h.hp), x: Math.round(h.x), z: Math.round(h.z) })) }) }
     return () => { clearInterval(t); off?.(); delete g.__fight; delete gz.__zones }
   }, [])   // M33: leaving the Wilds, Morel's bubble has no gun to read   // the keeper's walker reads c.pieces as solids (dynamic-solids.ts)
@@ -651,7 +658,7 @@ export function CombatLayer({ T, locked, frozen, active, safe, onEvents, onHud, 
 
   const nodesRef = useRef(nodes); nodesRef.current = nodes
   const settled = useRef(0)
-  useEffect(() => { if (!active) { settled.current = 0; zb.current.arrive = 0; zb.current.frames = 0; if (c.current.remote) c.current.champ = undefined } }, [active])   // M156 s3: a champion of the host's is not carried out of their Wilds
+  useEffect(() => { if (!active) { settled.current = 0; zb.current.arrive = 0; zb.current.frames = 0; if (c.current.remote || c.current.champ?.by !== undefined) c.current.champ = undefined } }, [active])   // M156 s3: a champion of the host's is not carried out of their Wilds
   // M34 heap (11-19): inactive = every Hollow unmounted (the early return below), so the cached ground envs are nobody's.
   // Free them after a moment, so a waymark fade inside the Wilds does not rebuild them for nothing.
   useEffect(() => { if (active) return; const t = setTimeout(releaseGroundEnvs, 5000); return () => clearTimeout(t) }, [active])
@@ -714,7 +721,7 @@ export function CombatLayer({ T, locked, frozen, active, safe, onEvents, onHud, 
       spend: (id: string) => { probeSpent.current.add(id) }, flit: flitProbe, walker: walkerProbe, drawnScale: (id: number) => DRAWN_SCALE.get(id) ?? null,   // M120 s2 checks: clear a node for THIS visit only (nothing saved)
       wake: (i = 0) => { const n = nodesRef.current[i]; if (n && !c.current.champ && !c.current.remote) wakeChampion(c.current, T, n) },
       // M252 checks: the champion falls now (its last bar, through the one hurt path); the masks and the crumble as they stand
-      fell: () => { const ch = c.current.champ; if (!ch || c.current.remote) return false; ch.state = 'idle'; ch.bar = 2; ch.hp = 1; hurtChampion(c.current, T, ch, 1e6); return true },
+      fell: () => { const ch = c.current.champ; if (!ch || champRemote(c.current, ch)) return false; ch.state = 'idle'; ch.bar = 2; ch.hp = 1; hurtChampion(c.current, T, ch, 1e6); return true },
       infection: () => infectionProbe(c.current, nodesRef.current, id => spent.current.has(id) || probeSpent.current.has(id)) }
     return () => { window.removeEventListener('mousedown', down); window.removeEventListener('mouseup', up); window.removeEventListener('contextmenu', menu) }
   }, [locked, frozen, camera, T, gl])
@@ -752,15 +759,23 @@ export function CombatLayer({ T, locked, frozen, active, safe, onEvents, onHud, 
       C.remote = !N.host
       const P = openPeers().current, peer = (id: string) => { const p = live.includes(id) ? P?.get(id) : undefined; return p ? { id, x: p.tx, y: p.ty, z: p.tz } : undefined }
       const at = performance.now()
-      if (C.remote && wasHosting && C.champ) N.hand = encodeHand(C.champ)   // the host is back: the fight I kept for them
+      if (!C.bubbles && C.remote && wasHosting && C.champ) N.hand = encodeHand(C.champ)   // the host is back: the fight I kept for them
       if (!wasHosting && N.share && N.host) N.hostAt = at
       if (wasRemote && N.host && !n?.party) C.champ = undefined             // I left the party: its champion is not mine
       if (N.hand && C.remote && n) { for (const d of [0, ...DOWN_AGAIN]) N.again.push({ at: at + d, to: N.hostId, data: { hand: N.hand } }); N.hand = null }
       const Zb = zb.current, bb = Zb.on && Zb.live && N.share && !!n?.party && n.zone === 'open:wilds'   // M348 s3: the zone owners run the Hollows
-      if (bb !== !!C.bubbles) { if (bb) enterBubbles(C, n!.self, C.remote ? N.hostId : null); else { leaveBubbles(C); Zb.inZ = [] } C.bubbles = bb }
+      if (bb !== !!C.bubbles) { if (bb) { enterBubbles(C, n!.self, C.remote ? N.hostId : null); if (C.champ && C.remote) C.champ.by = N.hostId } else { leaveBubbles(C); Zb.inZ = []; Zb.champs.clear(); if (C.champ) C.champ.by = undefined } C.bubbles = bb }
       if (C.bubbles && n) {
-        if (N.fresh && N.snap && C.remote) { heard.push(...applyChamp(C, T, N.snap.c, feet)); if (C.champ) N.shown = shownOf(N.shown, C.champ, N.hostId, at) }   // the champion: still the world host's (s4)
         N.fresh = false
+        { // M348 s4: the champion of each zone is its owner's: mine stays mine while its zone is, handed on when not; else take over / draw
+          const sc = stepChamps(C, T, Zb.champs, Zb.book.owners, n.self, new Set(live), feet, at, id => spent.current.has(id) || probeSpent.current.has(id))
+          heard.push(...sc.events)
+          if (sc.hand) { const d = { h: [], c: sc.hand.row }; n.relay(ZHAND_KIND, d, sc.hand.to); N.again.push({ at: at + DOWN_AGAIN[0], to: sc.hand.to, data: { kind: ZHAND_KIND, d } }); Zb.chanded++ }
+          if (sc.took) Zb.ctook++
+          if (C.champ?.by) N.shown = shownOf(N.shown, C.champ, C.champ.by, at)
+          // the world host: a mate's outcome clears the node in the ONE ledger, once (the page writes it: 'zone-clear')
+          for (const o of Zb.inOut) { const k = N.host ? takeOutcome(Zb.outs, o.from, o.data, new Set(live), id => !spent.current.has(id), at) : null; if (k) { spent.current.add(k); Zb.outTaken.push(k); heard.push({ kind: 'zone-clear', nodeId: k }) } }
+          Zb.inOut = [] }
         for (const r of Zb.inZ) if (r.from !== n.self && live.includes(r.from)) applyRows(C, T, r.from, r.rows, r.hand, at)
         Zb.inZ = []
         const ru = settleRunners(C, Zb.book.owners, n.self, new Set(live))   // each Hollow to its home zone's owner; a fight carries over
@@ -768,21 +783,21 @@ export function CombatLayer({ T, locked, frozen, active, safe, onEvents, onHud, 
         for (const hs of ru.handed.values()) Zb.handed += hs.length
         Zb.took += ru.took.length
         C.events = []
-        for (const { from, row: [id, dmg] } of N.inHits) if (id === CHAMP_ID) { if (!C.remote) champNetHit(C, T, peer(from), dmg, N.budget, at) } else if (C.hollows.some(h => h.id === id && h.by === undefined)) applyNetHit(C, id, dmg)   // only the Hollows I run
+        for (const { from, row: [id, dmg] } of N.inHits) if (id === CHAMP_ID) { if (C.champ && C.champ.by === undefined) champNetHit(C, T, peer(from), dmg, N.budget, at) } else if (C.hollows.some(h => h.id === id && h.by === undefined)) applyNetHit(C, id, dmg)   // only the Hollows I run
         for (const e of C.events) if (e.kind === 'champ-down') spent.current.add(e.nodeId)
         heard.push(...C.events)
-        // my rounds on Hollows another owner runs go to that owner (on the champion, to the world host), batched
+        // my rounds on Hollows another owner runs go to that owner (on the champion, to its runner: M348 s4), batched
         if (C.netHits?.length) N.outHits.push(...C.netHits)
         N.hitT -= dt
         if (N.outHits.length && N.hitT <= 0) { N.hitT = 0.15
-          const ch = N.outHits.filter(x => x.id === CHAMP_ID); if (ch.length && C.remote) n.relay(HIT_KIND, encodeHits(ch), N.hostId)
+          const ch = N.outHits.filter(x => x.id === CHAMP_ID), cb = C.champ?.by; if (ch.length && cb) n.relay(HIT_KIND, encodeHits(ch), cb)
           for (const [to, hs] of hitsByRunner(C, N.outHits.filter(x => x.id !== CHAMP_ID))) n.relay(HIT_KIND, encodeHits(hs), to)
           N.outHits = [] }
         for (const k of N.inKills) { layDrop(C, T, k); N.seen.add(C.nextId - 1) }   // another owner's kill: my own copy, never told on
         heard.push(...takeNetHurts(C, N.inHurt))
         N.inKills = []; N.inHits = []; N.inHurt = []
         { const ids = new Set(live); C.others = []; if (P) for (const p of P.values()) if (ids.has(p.id)) C.others.push({ id: p.id, x: p.tx, y: p.ty, z: p.tz }) }
-        N.snapT -= dt; if (N.snapT <= 0) { N.snapT = 1 / SNAP_HZ; n.relay(ZSNAP_KIND, { ...encodeZoneSnap(C, feet), ...(!C.remote && C.champ ? { c: encodeChamp(C.champ) } : {}) }); Zb.zsent++ }
+        N.snapT -= dt; if (N.snapT <= 0) { N.snapT = 1 / SNAP_HZ; n.relay(ZSNAP_KIND, { ...encodeZoneSnap(C, feet), ...(C.champ && C.champ.by === undefined ? { c: encodeChamp(C.champ) } : {}) }); Zb.zsent++ }
       } else if (C.remote) {
         if (N.fresh && N.snap) { applySnap(C, T, N.snap); heard.push(...applyChamp(C, T, N.snap.c, feet)); N.fresh = false; if (C.champ) N.shown = shownOf(N.shown, C.champ, N.hostId, at) }
         // slice 3: my hits go to the host (batched ~10/s, addressed); the host's kills become MY drops
@@ -816,7 +831,8 @@ export function CombatLayer({ T, locked, frozen, active, safe, onEvents, onHud, 
       }
       if (N.share && N.host && at - N.hostAt < HAND_MS) for (const h of N.inHands) { const id = (h.data as { n?: unknown } | null)?.n; const k = nodesRef.current.find(x => x.id === id); if (k && !spent.current.has(k.id)) takeHand(C, h.data, peer(h.from), k) }
       N.inDowns = []; N.inHands = []
-      if (N.again.length && n) { const due = N.again.filter(a => a.at <= at); if (due.length) { N.again = N.again.filter(a => a.at > at); for (const a of due) { const h = (a.data as { hand?: unknown }).hand; n.relay(h ? HAND_KIND : DOWN_KIND, h ?? a.data, a.to) } } }
+      if (N.again.length && n) { const due = N.again.filter(a => a.at <= at); if (due.length) { N.again = N.again.filter(a => a.at > at); for (const a of due) { const k = (a.data as { kind?: string }).kind; if (k) { n.relay(k, (a.data as { d: unknown }).d, a.to); continue }   // M348 s4: a zone word's repeat
+        const h = (a.data as { hand?: unknown }).hand; n.relay(h ? HAND_KIND : DOWN_KIND, h ?? a.data, a.to) } } }
       { const Z = zb.current; Z.live = false   // M348 s2: the zone book, live (?bubbles=1; s3: the fight runs on it); a party in the Wilds, me once settled, mates once settled
         // settled by the wall clock + a few frames (the sim's SETTLE is clamped sim time: at 2 fps it takes 15 s), mates by MATE_SETTLE_MS
         const inWilds = Z.on && !!n?.party && n.zone === 'open:wilds'
@@ -830,10 +846,16 @@ export function CombatLayer({ T, locked, frozen, active, safe, onEvents, onHud, 
           Z.live = true
         } catch (e) { Z.err = String(e).slice(0, 200) } else if (!inWilds && Z.on && (Object.keys(Z.book.owners).length || Z.joined.size)) { Z.book = newBook(); Z.joined.clear() }   // out of the party's Wilds: a clean book (a settle wait after a fade keeps it)
       }
-      N.mates = settledMates(C.remote ? undefined : C.others, N.joined, at)   // M156 s5: a mate counts once settled in the Wilds
+      N.mates = settledMates(C.remote && !C.bubbles ? undefined : C.others, N.joined, at)   // M156 s5: a mate counts once settled in the Wilds
       // a champion rises out of an infected node when a keeper comes close: mine alone, in a party the host's, for any of us near it
       // (M156 s5, Alex 12-01: a mate alone at a node raises it too; s3 wanted the host within SNAP_R)
-      if (!C.remote && !C.champ && C.keeper.hp > 0 && settled.current > SETTLE) {
+      if (C.bubbles && n) {   // M348 s4: a grey node of MY zone, for me or a mate at it; never one whose champion somebody runs already
+        if ((!C.champ || C.champ.by !== undefined) && C.keeper.hp > 0 && settled.current > SETTLE) {
+          const Zb = zb.current, run = new Set([...Zb.champs.values()].map(h => h.row[0]))
+          const k = wakeInMyZones(nodesRef.current, k => !!k.quiet || spent.current.has(k.id) || probeSpent.current.has(k.id) || run.has(k.id) || C.champ?.nodeId === k.id, Zb.book.owners, n.self, feet, N.mates, WAKE_R)
+          if (k) { C.champ = undefined; wakeChampion(C, T, k) }
+        }
+      } else if (!C.remote && !C.champ && C.keeper.hp > 0 && settled.current > SETTLE) {
         const k = nodeToWake(nodesRef.current, k => !!k.quiet || spent.current.has(k.id) || probeSpent.current.has(k.id), feet, N.mates, WAKE_R)
         if (k) wakeChampion(C, T, k)
       }
@@ -956,6 +978,8 @@ export function CombatLayer({ T, locked, frozen, active, safe, onEvents, onHud, 
           spent.current.add(e.nodeId)
           const fall = { n: e.nodeId, k: Math.floor(Math.random() * 2 ** 31) }
           for (const to of e.there ?? []) { openNet()?.relay(DOWN_KIND, fall, to); for (const d of DOWN_AGAIN) net.current.again.push({ at: performance.now() + d, to, data: fall }) }   // M156 s3
+          { const N = net.current, n = openNet()   // M348 s4: MY kill (not a fall believed), and I am not the world host: tell it, so the ONE ledger clears the node
+            if (C.bubbles && e.x !== undefined && !N.host && N.hostId && n) { const o = { n: e.nodeId, k: fall.k }; n.relay(ZOUT_KIND, o, N.hostId); for (const d of DOWN_AGAIN) N.again.push({ at: performance.now() + d, to: N.hostId, data: { kind: ZOUT_KIND, d: o } }); zb.current.outSent++ } }
           // M252: its ground crumbles outward (champ-crumble.ts, started by the sim): the Hollows inside INFECT_R crumble with it,
           // each leaving grey matter; those outside are not touched (was: everything on its ground melted at once, no drops)
         }

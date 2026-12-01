@@ -1,0 +1,118 @@
+// ── HOST BUBBLES s4: ONE CHAMPION PER ZONE (BETA M348 s4, world / Jin, 12-01) ─────────────────────────────────────────────────
+// PROD ONLY, EliteDesk (it renders the Wilds). THREE throwaway browsers in one throwaway party (A started it = the world host, then B, C),
+// all ?bubbles=1; nothing of Alex's. The m348-zones-check family (s2/s3 legs there; these are s4's, in their own file: three pages).
+// PASS = 1 A at grey node K1, B at grey node K2 (another zone, 300+ m off), C beside A in K1's zone: A runs K1's champion and B runs
+//   K2's AT ONCE, each hears the other's running; C draws A's as A's. 2 B fells K2 (its own sim): B tells the world host A ('zone.outcome'),
+//   A clears K2 in its ONE ledger exactly once (once 8 s on, with the word's repeats), and B reads K2 clear in A's re-sent ledger: K2
+//   cleared on BOTH pages via the world host. 3 A's champion hurt (bar 1, hp 300) and C shown it at that; A's tab closes: C (3 members
+//   left 2, so the party still shares and the BOOK takes over, not the solo path) runs it, logged as a take-over (ctook), hp + bar unchanged.
+//   4 no page errors.
+// SETUP (stated): positions by wmGoto + tp, keepers' health set high; leg 2's fall is the page's own fell() hook (B's sim, the one hurt
+//   path); leg 3's hurt is set on A's sim. Flag-off control: m156-champ-check --alone.
+//   npx tsx scripts/m348-champs-check.mts [--url https://ather.games]
+import puppeteer, { type Page } from 'puppeteer-core'
+const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
+const url = flag('--url', 'https://ather.games')
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
+let fails = 0
+const ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
+const errs: string[] = []
+const CODE = 'HZ' + Math.random().toString(36).slice(2, 7).toUpperCase().replace(/[^A-Z2-9]/g, 'X')
+const rid = (p: string) => p + Math.random().toString(36).slice(2, 8), IDA = rid('p_aa'), IDB = rid('p_bb'), IDC = rid('p_cc')
+const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'] })
+const poll = async (fn: () => Promise<unknown>, ms: number) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return (Date.now() - t) / 1000 + 0.01; await sleep(300) } return 0 }
+const ev = (p: Page, obj: string, f: string) => p.evaluate((o: string, k: string) => (window as any)[o]?.[k]?.(), obj, f) as Promise<any>
+async function open(tag: string, id: string): Promise<Page> {
+  const p = await (await br.createBrowserContext()).newPage()
+  await p.setViewport({ width: 1280, height: 800, deviceScaleFactor: 0.4 })   // M305 desktop layout; DPR 0.4: two swiftshader pages stay cheap
+  p.on('pageerror', e => errs.push(`${tag}: ${String(e).slice(0, 180)}`))
+  await p.evaluateOnNewDocument('window.__name = (f) => f')
+  await p.evaluateOnNewDocument((c: string, id: string) => {
+    if (location.protocol !== 'https:') return
+    { const f = window.fetch.bind(window); window.fetch = (u, i) => ((i?.method ?? 'GET').toUpperCase() !== 'GET' && /save|garden|owner/.test(String(u))) ? Promise.resolve(new Response('{}', { status: 200 })) : f(u, i) }
+    if (sessionStorage.getItem('m348c')) return; sessionStorage.setItem('m348c', '1')
+    localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('ather:mp:party', c); localStorage.setItem('ather:mp:id', id)
+    localStorage.setItem('open.works.v1', JSON.stringify({ v: 1, rooms: [], chests: [], pieces: [] }))
+    localStorage.setItem('open.tutorial.v1', JSON.stringify({ v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], owned: true }))
+  }, CODE, id)
+  return p
+}
+const load = async (p: Page, bubbles: boolean) => {
+  await p.goto(`${url}/shimmer/open/ather?hour=13${bubbles ? '&bubbles=1' : ''}`, { waitUntil: 'load', timeout: 240000 })
+  await p.waitForFunction(() => !!(window as any).__ather?.zone && !!(window as any).__ather?.wmNodes && !!(window as any).__mp && !!(window as any).__lobby, { timeout: 240000, polling: 1000 })
+  await sleep(2500)
+  // two pages, both must keep their frame loop going (a page the browser takes for hidden throttles rAF to ~0: PATTERNS 'automation-layer-stops-the-subject')
+  const cdp = await p.createCDPSession(); await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: true }).catch(() => {}); await cdp.send('Page.setWebLifecycleState', { state: 'active' }).catch(() => {})
+}
+const raf = (p: Page) => p.evaluate(() => new Promise<string>(res => { let n = 0; const f = () => { n++; requestAnimationFrame(f) }; requestAnimationFrame(f); setTimeout(() => res(`${document.visibilityState} focus ${document.hasFocus()} raf ${n}/3s`), 3000) }))
+const wilds = async (p: Page) => { for (let i = 0; i < 30 && (await ev(p, '__ather', 'zone')) !== 'wilds'; i++) {
+  await p.evaluate(() => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'greg', tile: 'first-wilds', x: -300, y: 0, z: 300, biome: 2, made: 0 } }))
+  await p.waitForFunction(() => (window as any).__ather.zone() === 'wilds', { timeout: 15000, polling: 1000 }).catch(() => {}) } }
+const tough = (p: Page) => p.evaluate(() => { const c = (window as any).__ather.combat?.(); if (c) { c.keeper.maxHp = 1e6; c.keeper.hp = 1e6 } })
+const near = async (p: Page, x: number, z: number) => { await p.evaluate((x: number, z: number) => (window as any).__ather.wmGoto(x, z), x, z)
+  await poll(() => p.evaluate((x: number, z: number) => { const s = (window as any).__ather.state?.(); return s && Math.hypot(s.px - x, s.pz - z) < 60 }, x, z), 30000); await sleep(1500)
+  await p.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z), x, z); await tough(p) }
+const met = async (a: Page, b: Page, ia: string, ib: string) => poll(async () => (await ev(a, '__mp', 'peers'))?.some((q: any) => q.id === ib) && (await ev(b, '__mp', 'peers'))?.some((q: any) => q.id === ia), 90000)
+const owners = (p: Page) => ev(p, '__zones', 'owners') as Promise<Record<string, string> | undefined>
+const mine = (p: Page) => ev(p, '__zones', 'mine') as Promise<string[] | undefined>
+const show = async (p: Page) => JSON.stringify({ owners: await owners(p), mine: await mine(p), heard: await ev(p, '__zones', 'heard'), why: await ev(p, '__zones', 'why'), me: await p.evaluate(() => { const s = (window as any).__ather?.state?.(); return s ? [Math.round(s.px), Math.round(s.pz)] : null }) })
+// zone centres (200 m cells, tile 0 spans -500..500, so cell g spans g*200-500..+200): A in 1,3 (-200, 200); B in 3,3 (200, 200), 400 m off
+const same = (x?: Record<string, string>, y?: Record<string, string>) => !!x && !!y && JSON.stringify(Object.entries(x).sort()) === JSON.stringify(Object.entries(y).sort())
+type FC = { node: string; by: string | null; bar: number; hp: number; state: string } | null
+type FZ = { on: boolean; champ: FC; champs: Record<string, { node: string; bar: number; hp: number; hand: boolean }>; chanded: number; ctook: number; outTaken: string[]; outSent: number }
+const fz = (p: Page) => ev(p, '__zones', 'fight') as Promise<FZ | undefined>
+const cs = async (p: Page) => { const f = await fz(p); return f ? JSON.stringify({ on: f.on, champ: f.champ, champs: f.champs, chanded: f.chanded, ctook: f.ctook, out: f.outTaken, sent: f.outSent }) : 'no fight' }
+const zoneAtP = (p: Page, x: number, z: number) => p.evaluate((x: number, z: number) => (window as any).__zones.at(x, z), x, z) as Promise<string>
+const cleanOf = (p: Page) => p.evaluate(() => JSON.parse(localStorage.getItem('ather.nodes.v2') ?? '{"clean":[]}').clean ?? []) as Promise<string[]>
+try {
+  const a = await open('A', IDA), b = await open('B', IDB), c = await open('C', IDC)
+  await load(a, true); await wilds(a); await sleep(3000)
+  const wm = ((await ev(a, '__ather', 'wmNodes')) as any[]).filter(k => k.infected)
+  console.log('   infected:', wm.map(k => `${k.id}@${Math.round(k.x)},${Math.round(k.z)}`).join(' '))
+  let K1: any, K2: any
+  for (const p of wm) { for (const q of wm) { const d = Math.hypot(p.x - q.x, p.z - q.z); if (p !== q && d > 300 && d < 750 && (await zoneAtP(a, p.x, p.z)) !== (await zoneAtP(a, q.x, q.z))) { K1 = p; K2 = q; break } } if (K1) break }
+  ok(K1 && K2, `0. two grey nodes 300-750 m apart in two zones (${K1?.id} ${K2?.id})`); if (!K1 || !K2) throw new Error('no nodes')
+  const Z1 = await zoneAtP(a, K1.x, K1.z), Z2 = await zoneAtP(a, K2.x, K2.z)
+  // C stands in K1's zone, 25-40 m off the node, toward the zone's middle
+  const cx = (Number(Z1.split(',')[0]) * 200 - 500) + 100, cz = (Number(Z1.split(',')[1]) * 200 - 500) + 100
+  const dl = Math.hypot(cx - K1.x, cz - K1.z) || 1, f = Math.min(35, dl) / dl, PC = { x: K1.x + (cx - K1.x) * f, z: K1.z + (cz - K1.z) * f }
+  ok((await zoneAtP(a, PC.x, PC.z)) === Z1, `0. C's spot is in K1's zone ${Z1} (K2's ${Z2})`)
+  await near(a, K1.x + 4, K1.z + 4)
+  await load(b, true); await wilds(b); await near(b, K2.x + 4, K2.z + 4)
+  await load(c, true); await wilds(c); await near(c, PC.x, PC.z)
+  ok(await met(a, b, IDA, IDB) && await met(a, c, IDA, IDC) && await met(b, c, IDB, IDC), '0. A, B, C together in the Wilds')
+  console.log(`   frames: A ${await raf(a)} | B ${await raf(b)} | C ${await raf(c)}`)
+  ok(await poll(async () => (await owners(a))?.[Z1] === IDA && (await owners(a))?.[Z2] === IDB && (await owners(c))?.[Z1] === IDA, 45000), `0. A owns ${Z1}, B owns ${Z2} (A ${await show(a)} / C ${await show(c)})`)
+
+  // 1: two champions up at once, one per zone
+  const both = async () => { const fa = await fz(a), fb = await fz(b); return fa?.champ?.node === K1.id && fa.champ.by === null && fb?.champ?.node === K2.id && fb.champ.by === null }
+  ok(await poll(both, 120000), `1. A runs ${K1.id}'s champion and B runs ${K2.id}'s, at once (A ${await cs(a)} / B ${await cs(b)})`)
+  ok(await poll(async () => (await fz(a))?.champs?.[IDB]?.node === K2.id && (await fz(b))?.champs?.[IDA]?.node === K1.id && await both(), 15000), '1. each hears the other\'s running, both still up (two champions in one party)')
+  ok(await poll(async () => { const fc = await fz(c); return fc?.champ?.node === K1.id && fc.champ.by === IDA }, 30000), `1. C (in ${Z1}) draws A's champion as A's (C ${await cs(c)})`)
+
+  // 2: B fells K2's: the world host A clears it in the ONE ledger, once; B reads it clear in A's ledger
+  const a0 = (await cleanOf(a)).filter(k => k === K2.id).length
+  ok(a0 === 0, `2. before: K2 is grey in A's save (${a0})`)
+  ok(await b.evaluate(() => (window as any).__ather.fell()), '2. B fells K2\'s champion on its own sim')
+  ok(await poll(async () => (await cleanOf(a)).includes(K2.id), 30000), `2. A (world host, ${Math.round(Math.hypot(K1.x - K2.x, K1.z - K2.z))} m off) cleared K2 in its ledger (A ${await cs(a)} / B sent ${(await fz(b))?.outSent})`)
+  await sleep(8000)
+  { const n = (await cleanOf(a)).filter(k => k === K2.id).length, t = (await fz(a))?.outTaken.filter(k => k === K2.id).length
+    ok(n === 1 && t === 1 && ((await fz(b))?.outSent ?? 0) >= 1, `2. once: K2 ${n}x in A's save, taken ${t}x, 8 s on (the word was repeated)`) }
+  ok(await poll(async () => b.evaluate((id: string) => { const l = (window as any).__guest?.ledger?.(); return !!l && JSON.stringify(l).includes(id) && !(window as any).__ather.wmNodes().find((k: any) => k.id === id)?.infected }, K2.id), 30000), '2. B reads K2 clear (A\'s re-sent ledger): cleared on both pages')
+  ok((await fz(a))?.champ?.node === K1.id, '2. A\'s own champion (K1) still up through it')
+
+  // 3: A's champion hurt; A closes; C takes it over through the book (three members: not the solo path)
+  await a.evaluate(() => { const h = (window as any).__ather.combat().champ; h.bar = 1; h.hp = 300 })
+  ok(await poll(async () => { const fc = await fz(c); return fc?.champ?.by === IDA && fc.champ.hp === 300 && fc.champ.bar === 1 }, 15000), `3. C draws A's at bar 1, hp 300 (C ${await cs(c)})`)
+  await a.evaluate(() => { const h = (window as any).__ather.combat().champ; h.bar = 1; h.hp = 300 })
+  await a.close()
+  const took = await poll(async () => { const fc = await fz(c); return fc?.on && fc.champ?.node === K1.id && fc.champ.by === null && fc.ctook > 0 }, 40000)
+  const fc3 = await fz(c)
+  ok(took > 0, `3. A gone: C runs ${K1.id}'s champion in ${took.toFixed(1)} s, a book take-over (ctook ${fc3?.ctook}, bubbles still on: ${fc3?.on}) (C ${await cs(c)})`)
+  ok(fc3?.champ?.hp === 300 && fc3.champ.bar === 1, `3. its hp and bar unchanged: hp ${fc3?.champ?.hp} bar ${fc3?.champ?.bar} (was 300, 1)`)
+  ok(((await ev(c, '__zones', 'log')) as any[]).some(h => h.zone === Z1 && h.from === IDA && h.to === IDC), `3. C's book logs ${Z1} handed A -> C`)
+} catch (e) { ok(false, `threw: ${String(e).slice(0, 300)}`) }
+ok(errs.length === 0, `4. no page errors (${errs.slice(0, 3).join(' | ')})`)
+await br.close()
+console.log(fails ? `\n${fails} FAILED` : '\nALL PASS')
+process.exit(fails ? 1 : 0)

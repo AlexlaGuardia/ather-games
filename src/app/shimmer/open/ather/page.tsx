@@ -920,6 +920,7 @@ function AtherSliceGame() {
       if (e.kind === 'pickup') { got += e.amount; sfx('pickup-grey-matter') }
       if (e.kind === 'reload-dry') { const t = performance.now() / 1000; if (t - dryAt.current > 2) { dryAt.current = t; hudSay(RELOAD_DRY_LINE, 'info') } }   // M78
       if (e.kind === 'champ-break') setToast(e.bar === 0 ? 'It sinks into the ooze, and more come crawling out.' : 'It sinks again. When it rises it moves wrong, wild.')
+      if (e.kind === 'zone-clear') { const cur = spreadRef.current; if (cur && !cur.clean.includes(e.nodeId) && !guestRef.current.ledger) { const s = clearAt(cur, e.nodeId, clock()); saveSpread(s); setSpread(s) } continue }   // M348 s4: a mate's kill, told the world host: its ONE ledger, once
       if (e.kind === 'champ-down' && guestRef.current.ledger) guestRef.current.noteDown(e.nodeId)   // M156 s3: one kill, the host's ground
       if (e.kind === 'champ-down' && infectionRef.current.down(e.nodeId)) { hudSay(clearLine(), 'info', 4); continue }   // M128: a settlement's infection, never the spread's ledger
       if (e.kind === 'champ-down') {

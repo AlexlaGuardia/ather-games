@@ -53,6 +53,10 @@ export function layStatuses(h: Hollow, kinds: readonly string[], secs: number): 
 
 function damage(c: Combat, T: Terrain, h: Hollow, n: number) {
   if (n <= 0) return
+  // BETA M348 s4 gate 21 (?bubbles=1 only): a Hollow another zone owner runs takes the cast's damage on ITS runner's sim (sent like a round,
+  // combat-layer hitsByRunner); here it is feedback only. Its statuses stay a local look; the runner's applyNetHit
+  // lays 'vulnerable' and refuses past NET_HIT_MAX (500, so the min). Flag off (no bubbles) = the old path exactly.
+  if (c.bubbles && (h as { by?: string }).by !== undefined) { (c.netHits ??= []).push({ id: h.id, dmg: Math.min(500, n * M245_HOLLOW_SCALE), head: false }); h.hitFlash = 0.15; c.events.push({ kind: 'hit', id: h.id, head: false, killed: false }); return }
   // M245: a cast's damage (play3d's spec numbers, bolt and field alike) is scaled with the Hollows' 10/3x hp, so it keeps its hits-to-kill
   h.hp -= n * M245_HOLLOW_SCALE * (fxOn(h, 'vulnerable') ? 1.3 : 1); h.hitFlash = 0.15
   const killed = h.hp <= 0

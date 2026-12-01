@@ -260,6 +260,8 @@ export type CombatEvent =
   | { kind: 'champ-break'; nodeId: string; bar: number }
   /** M156 s3: `there` = the party mates present (host's word), `here` = was I (unset = alone, always) */
   | { kind: 'champ-down'; nodeId: string; x?: number; z?: number; there?: string[]; here?: boolean }
+  /** BETA M348 s4 (?bubbles=1): the world host took a mate's outcome: clear this node in the ONE ledger (the page writes it, once) */
+  | { kind: 'zone-clear'; nodeId: string }
   /** M117 s3: a round or a spit hit a structure here (it stops; nobody behind it is hurt) */
   | { kind: 'impact'; x: number; y: number; z: number; by: 'round' | 'spit' }
   /** M120: a floater's shot landed (ground or wall) and splashed here, FLOATER.splashR round */

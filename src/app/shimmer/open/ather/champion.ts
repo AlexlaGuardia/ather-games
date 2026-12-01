@@ -32,7 +32,10 @@ export interface Champion {
   nX?: number; nZ?: number                         // M156 s3 (a guest): where the host last said it was
   sink: number                                     // 0 = standing, 1 = under the ooze (draw only)
   sm?: SteerMem                                    // M117 s3: which way round a structure it committed to
+  by?: string                                      // BETA M348 s4 (?bubbles=1): who runs it when not me (shared/zone-champ.ts)
 }
+/** is this champion somebody else's to run? (M348 s4: per champion under bubbles, by its zone's owner; else the whole sim's `remote`) */
+export const champRemote = (c: Combat, ch: Champion) => c.bubbles ? ch.by !== undefined : !!c.remote
 
 /** M245 s2 (Alex 11-27: "CHAMPIONS 500 HP per bar"): a bar's hp (was 270 = 150 x M245_CHAMP_SCALE) */
 export const CHAMP_BAR_HP = 500
@@ -103,7 +106,7 @@ export function planCombo(c: Combat, ch: Champion, d: number): Attack[] {
 /** A round reached it. Returns true if the round is spent on it. */
 export function hitChampion(c: Combat, T: Terrain, ch: Champion, head: boolean, dmg: number, crit: number) {
   if (!champVulnerable(ch)) { c.events.push({ kind: 'hit', id: -1, head: false, killed: false }); return }
-  if (c.remote) {   // M156 s3: a guest's round: feedback now, the host decides (as a Hollow's)
+  if (champRemote(c, ch)) {   // M156 s3: a guest's round: feedback now, the host decides (as a Hollow's)
     ch.hitFlash = 0.12; (c.netHits ??= []).push({ id: CHAMP_ID, dmg: head ? crit : dmg, head })
     c.events.push({ kind: 'hit', id: -1, head, killed: false }); return
   }
@@ -165,7 +168,7 @@ function easeChampion(ch: Champion, T: Terrain, dt: number) {
 export function stepChampion(c: Combat, T: Terrain, me: { x: number; y: number; z: number }, dt: number) {
   const ch = c.champ
   if (!ch) return
-  if (c.remote) { easeChampion(ch, T, dt); return }
+  if (champRemote(c, ch)) { easeChampion(ch, T, dt); return }
   // M156 s3: in a party it fights the NEAREST of us (me first; alone = me, as ever). A downed keeper is not a target.
   let feet = me
   if (c.others?.length) { let best = c.keeper.hp > 0 ? Math.hypot(me.x - ch.x, me.z - ch.z) : 1e9; for (const o of c.others) { const od = Math.hypot(o.x - ch.x, o.z - ch.z); if (od < best) { best = od; feet = o } } }
