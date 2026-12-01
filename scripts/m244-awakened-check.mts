@@ -101,7 +101,7 @@ try {
         for (const part of ['body', 'aura']) { const m = r.meshes[part]; if (!m) continue; const c = m.geometry.getAttribute('position').count; for (let i = 0; i < c; i++) { r.at(part, i, v); v.applyMatrix4(inv); if (v.y < low) low = v.y; if (part === 'body' && v.y < blow) blow = v.y } }
         out.push({ bones, low, blow })
       }
-      void T; return { names, out }
+      void T; return { names, out, acc, ms: Date.now() - t0, n: out.length }
     }, n, gap, cycles))
     // her body without her tail(s), at rest in the idle, in her own glb units (root space)
     const measure = () => p.click('[data-gallery-clip="idle"]').catch(() => {}).then(() => sleep(800)).then(() => p.evaluate(() => {
@@ -124,7 +124,7 @@ try {
       const s1 = await sample('walk', 14, 70, 1)
       const legs = (s1?.names ?? []).filter(x => /^b_leg_[lr]_(up|lo|mt|paw)$/.test(x)), d = (s1?.out ?? []).map(o => (o.bones.b_leg_l_paw?.[2] ?? 0) - (o.bones.b_leg_r_paw?.[2] ?? 0))
       ok(legs.length === 8 && !(s1?.names ?? []).some(x => /^b_(fl|fr|hl|hr)_/.test(x)), `#${row.num} upright on the biped rig (${legs.length} leg bones), no quadruped legs`)
-      ok(d.length > 0 && Math.max(...d) > 0.05 && Math.min(...d) < -0.05, `#${row.num} walks with feet alternating (${Math.min(...d).toFixed(3)} .. ${Math.max(...d).toFixed(3)} glb)`)
+      ok(d.length > 0 && Math.max(...d) > 0.05 && Math.min(...d) < -0.05, `#${row.num} walks with feet alternating (${Math.min(...d).toFixed(3)} .. ${Math.max(...d).toFixed(3)} glb; ${(s1 as any)?.n} samples, ${((s1 as any)?.acc ?? 0).toFixed(2)} cycles, ${(s1 as any)?.ms} ms)`)
     }
     // M314: the echo-strip 'no echo copies' assert (last: vulnisk) MOVED to the copies block below: all four fox-rig forms have idle_copies now
     if (look === 'marelle') {   // sheet 4: her hanging jester ears hang (tip below the ear root) and SWING in the walk (the baked springs)
