@@ -74,6 +74,7 @@ async function keeper(name: string): Promise<{ g: Page; load: () => Promise<Page
     if (!localStorage.getItem('chk')) { localStorage.setItem('chk', '1'); localStorage.setItem('ather:shimmer:birthRune', 'star')
       localStorage.setItem('open.tutorial.v1', JSON.stringify({ v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'rinstick'] })) }
   })
+  await p.evaluateOnNewDocument(SEEN)   // every HUD line the page draws (m136 12-01): a 4 s toast can fall between two frames on a loaded EliteDesk
   await p.evaluateOnNewDocument(fakeClock, skip * H)   // M164: every clock in the page moves, not Date.now alone
   if (!LOOP) {
     await p.setRequestInterception(true)
@@ -91,6 +92,13 @@ async function keeper(name: string): Promise<{ g: Page; load: () => Promise<Page
   }
   return { g: await load(), load }
 }
+// a string, not a function: tsx wraps named inner functions in __name, which the page does not have
+const SEEN = `window.__seen = []; addEventListener('DOMContentLoaded', () => new MutationObserver(() => {
+  const k = [...document.querySelectorAll('[data-say]')].map(e => e.textContent).join(' | ')
+  const l = window.__seen[window.__seen.length - 1]; if (k && (!l || l !== k)) window.__seen.push(k)
+}).observe(document.body, { subtree: true, childList: true, characterData: true }))`
+const mark = (g: Page) => g.evaluate(() => ((window as any).__seen ?? []).length) as Promise<number>
+const said = async (g: Page, re: RegExp, since: number, n = 12) => { for (let i = 0; i < n; i++) { const m = await g.evaluate((src: string, k: number) => ((window as any).__seen ?? []).slice(k).map((l: string) => (l.match(new RegExp(src)) ?? [])[0]).find(Boolean) ?? '', re.source, since); if (m) return m as string; await sleep(250) } return '' }
 const A = <T,>(g: Page, f: string) => g.evaluate(`window.__ather.${f}`) as Promise<T>
 const ls = (g: Page, k: string) => g.evaluate(q => JSON.parse(localStorage.getItem(q) ?? 'null'), k) as Promise<any>
 const frame = (g: Page) => g.evaluate('new Promise(r => { let k = 3; (function t() { if (--k <= 0) r(0); else requestAnimationFrame(t) })() })')
@@ -106,7 +114,9 @@ const E = async (g: Page) => { await g.keyboard.press('KeyE'); await frame(g); a
 const named = async (g: Page, re: RegExp) => { const s = await saw(g, re); return s && !/\d+\s*mana/i.test(s) ? s : '' }
 const need = async (g: Page) => (await A<any>(g, 'gather()'))?.need as number | undefined
 const Ego = async (g: Page) => { await g.keyboard.press('KeyE'); return startAnyway(g, () => frame(g)) }
-const workOut = async (g: Page, max = 200) => { for (let i = 0; i < max && await A(g, 'chan()'); i++) { await frame(g); await sleep(60) } await frame(g) }
+// until the channel lets go, capped by WALL TIME (12-01: a 200-step cap ran out at 98.7% of a Raw Mana node on a loaded EliteDesk,
+// so the yield was read before it existed)
+const workOut = async (g: Page, ms = 240_000) => { const t = Date.now(); while (Date.now() - t < ms && await A(g, 'chan()')) { await frame(g); await sleep(60) } await frame(g) }
 const shot = async (g: Page, f: string) => { await g.screenshot({ path: `${out}/${f}.png` }).catch(() => {}) }
 const count = async (g: Page, id: string) => (((await ls(g, 'open.inv.v1'))?.slots ?? []) as any[]).filter(Boolean).reduce((a, s) => a + (s.id === id ? s.n : 0), 0)
 const hms = (s: string) => { const m = s.match(/(\d+):(\d\d):(\d\d)/); return m ? (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]) : 0 }
@@ -137,42 +147,47 @@ try {
   t2 = (await props(o)).find(p => p.id === tr.id); ok(t2?.x === TR.x && t2?.z === TR.z, '4. put down: still the same id'); tr = t2 ?? tr
   await o.evaluate((a: any) => (window as W).__builderFly.setCam({ x: a.x + 2, y: 8, z: a.z + 14, yaw: 0, pitch: -0.3 }), AT); await sleep(2500); await shot(o, 'fly-both')
   nodes = [tr, cr].map(({ id, k, x, z, q, s }) => ({ id, k, x, z, q, s })); const TID = `glade:${tr.id}:goldwood`, CID = `glade:${cr.id}:raw`
-  if (!LOOP) { await o.evaluate(() => (window as W).__terrain.save()); await sleep(1500); ok(posts.length > 0 && posts.every(a => a === 'draft') && sent.at(-1)?.layer?.props?.length === base.length + 3, `5. Save would send them (${posts}), blocked here`) }
+  if (!LOOP) { await o.evaluate(() => (window as W).__terrain.save()); await sleep(1500); ok(posts.length > 0 && posts.every(a => a === 'draft') && sent.at(-1)?.layer?.props?.length === base.length + 3, `5. Save would send them (${posts.length} posts ${[...new Set(posts)]}, last layer ${sent.at(-1)?.layer?.props?.length} props, want ${base.length + 3}), blocked here`) }
   else { await o.waitForFunction('window.__terrain.dirty().length === 0', { timeout: 90000, polling: 1000 }); await o.evaluate(() => (window as W).__terrain.publish('tutorial-nodes-check')); const s = await store(o); ok(s.live.props?.length === base.length + 3 && s.state === 'matches live', `5. published v${s.v}`) }
   const vLive = (await store(o)).v
   if (!LOOP) await o.goto(`${url}/shimmer/open/glade-edits`)   // light, same origin: the last hash is read from here
 
   // ── keeper 1: out of mana halfway, leaves, reloads, finishes; the crystal in one go ──
   const k1 = await keeper('k1'); let g = k1.g
-  ok(await treeAim(g) === TID, `6. k1 (390x844) in the Glade: the Goldwood node under the crosshair`)
+  ok(await treeAim(g) === TID, `6. k1 (1280x800, M305 desktop only) in the Glade: the Goldwood node under the crosshair`)
   ok(!!(await named(g, /Click or E · prune the Goldwood[^\n]*/)), '6. the Wilds\' own prompt, no cost (M352)'); await shot(g, 'k1-tree')
   ok(await dep(g, TID) === 0, `6b. M272: the Goldwood node draws the built model, full (dep ${await dep(g, TID)})`)
-  ok(!!(await g.$('button, [data-touch]')) && /use/i.test(await text(g)), '6. the phone has its use button')
-  await setMana(g, 2); const t0 = await g.evaluate(() => Date.now()); const ask7 = await Ego(g); const n6 = await need(g); await workOut(g)
+  // (M305: the phone leg '6. the phone has its use button' is retired: the game is desktop only)
+  await setMana(g, 2); const t0 = await g.evaluate(() => Date.now()), k7 = await mark(g); const ask7 = await Ego(g); const n6 = await need(g); await workOut(g)
   ok(ask7 === 'asked', `7. 5 on a 2 bar is red: it asks first, 'Start anyway' starts it (${ask7})`)
   ok(n6 !== undefined && Math.round(n6) === 5, `6. the Wilds' own cost: 5 mana (the bar's need ${n6?.toFixed(2)})`)
-  ok(!!(await saw(g, /Out of mana\. The Goldwood keeps what is done\./)), '7. out of mana halfway: today\'s line')
+  ok(!!(await said(g, /Out of mana\. The Goldwood keeps what is done\./, k7)), '7. out of mana halfway: today\'s line')
   const d1 = await A<any>(g, 'gather()'), r1 = (await ls(g, 'open.gladework.v1'))?.[`tree:${TID}`]
   ok(d1 && !d1.working && d1.p > 0.3 && d1.p < 0.6 && Math.abs(r1.until - t0 - 24 * H) < 20000, `7. the bar holds at ${(d1?.p * 100).toFixed(0)}%, the wait is 24 h from the first touch`)
-  ok(/resets 23:59:\d\d|resets 24:00:00/.test(await text(g)), '7. the bar says about 24 h'); await shot(g, 'k1-dry')
+  // the bar's clock and the game's wait read in ONE moment, and the clock + the time since the first touch = 24 h (12-01: the old
+  // '23:59:ss' read assumed the first touch was under a minute ago; a loaded EliteDesk spends more than that getting here)
+  { const b = await g.evaluate(() => { const e = document.querySelector<HTMLElement>('[data-gather-bar]'); return { t: e?.innerText ?? '', ms: (window as W).__ather.gather()?.resetMs ?? -1, now: Date.now() } })
+    const m = b.t.match(/resets (\d+:\d\d:\d\d)/), sec = m ? hms(m[1]) : -1
+    ok(!!m && Math.abs(sec - Math.ceil(b.ms / 1000)) <= 1 && Math.abs(sec + (b.now - t0) / 1000 - 24 * 3600) < 20, `7. the bar says about 24 h from the first touch ("resets ${m?.[1]}", ${((b.now - t0) / 1000).toFixed(0)} s since it)`) }
+  await shot(g, 'k1-dry')
   ok(!(await ls(g, 'open.gather.v1'))?.[`tree:${TID}`], '7. nothing in the garden\'s record')
   g = await k1.load(); ok(await treeAim(g) === TID, '8. left, reloaded, back')
   const d2 = await A<any>(g, 'gather()'); ok(d2 && Math.abs(d2.p - d1.p) < 0.02 && d2.resetMs < 24 * H && d2.resetMs > 23.5 * H, `8. still ${(d2?.p * 100).toFixed(0)}%, same wait`)
   ok(!!(await named(g, /keep working the Goldwood[^\n]*/)) && !!(await saw(g, /\d+ mana left/)), '8. the prompt: keep working; the bar: N mana left')
   await setMana(g, 100)
   await g.evaluate(`(() => { const w = window; w.__tn = 0; w.__tm = setInterval(() => { const t = w.__ather.tether(); if (t && t.motes.length) w.__tn++ }, 4); const raf = () => { const t = w.__ather.tether(); if (t) w.__tn++; if (w.__tm) requestAnimationFrame(raf) }; raf() })()`)   // every frame, in the page
-  await E(g); await workOut(g)
+  const k9 = await mark(g); await E(g); await workOut(g)
   const tether = await g.evaluate(() => { const w = window as W; clearInterval(w.__tm); w.__tm = 0; return w.__tn as number })
-  ok(tether > 0, '9. the tether runs from the hand'); ok(!!(await saw(g, /\+20 Forestry/)), '9. finished: +20 Forestry')
+  ok(tether > 0, '9. the tether runs from the hand'); ok(!!(await said(g, /\+20 Forestry/, k9)), '9. finished: +20 Forestry')
   const down = await lootOf(g); ok(down.some(d => d.item === 'goldwood_log') && (await count(g, 'goldwood_log')) === 0 && JSON.stringify(sumOf(down)) === JSON.stringify(sumOf(r1.drops.map((d: any) => ({ item: d.id, n: d.n })))), `9. the roll of the first touch lies on the ground (${JSON.stringify(sumOf(down))})`); await shot(g, 'k1-loot')
   await collect(g, () => frame(g)); const logs = await count(g, 'goldwood_log'); ok(logs >= 2 && logs <= 4, `9. picked up (${logs} logs)`)
   await treeAim(g); const w = await saw(g, /Goldwood, regrowing \([\d:]+\)\./); ok(hms(w) > 23.5 * 3600 && hms(w) <= 24 * 3600, `10. spent: "${w}"`); await shot(g, 'k1-spent')
   await E(g); ok(await A(g, 'chan()') === null && (await ls(g, 'open.gladespent.v1'))?.[TID] === r1.until, '10. E on it starts nothing')
   { await frame(g); const d = await dep(g, TID); ok(d === 1, `10b. M272: spent = the model's pruned state, smaller crown in colour (dep ${d})`) }
   ok(await cryAim(g) === CID, '11. the crystal node'); ok(!!(await named(g, /prospect the Raw Mana[^\n]*/)), '11. the prompt, no cost (M352)'); await shot(g, 'k1-crystal')
-  await setMana(g, 100); const m0 = await A<number>(g, 'mana()'); await E(g); const n11 = await need(g); await workOut(g); const m1 = await A<number>(g, 'mana()')
+  await setMana(g, 100); const m0 = await A<number>(g, 'mana()'), k11 = await mark(g); await E(g); const n11 = await need(g); await workOut(g); const m1 = await A<number>(g, 'mana()')
   ok(n11 !== undefined && Math.round(n11) === 7, `11. 7 mana (the bar's need ${n11?.toFixed(2)})`)
-  ok(!!(await saw(g, /\+20 Prospecting/)) && m0 - m1 > 5 && m0 - m1 <= 7.01, `11. gathered: +20 Prospecting, ${(m0 - m1).toFixed(1)} mana`)
+  ok(!!(await said(g, /\+20 Prospecting/, k11)) && m0 - m1 > 5 && m0 - m1 <= 7.01, `11. gathered: +20 Prospecting, ${(m0 - m1).toFixed(1)} mana`)
   ok((await lootOf(g)).some(d => d.item === 'raw_mana_shard') && (await lootOf(g)).some(d => d.item === 'blankstone'), '11. shards + blankstone on the ground'); ok((await lootOf(g)).filter(d => d.item === 'dewl').reduce((a, d) => a + d.n, 0) === 1, '11b. M159: one dewl beside them'); await shot(g, 'k1-crystal-loot'); await collect(g, () => frame(g))
   ok((await count(g, 'raw_mana_shard')) >= 1, '11. picked up'); await cryAim(g); const w2 = await saw(g, /Raw Mana, growing back \([\d:]+\)\./); ok(hms(w2) > 23.5 * 3600, `11. "${w2}"`); await shot(g, 'k1-crystal-spent')
 
