@@ -27,8 +27,8 @@ export const H2 = {
   pack: { min: 4, max: 6, floaters: 2 },
   // BETA M358 s2: the same pressure, scaled to the body count. A STRAY (a walker with no pack mate left) sinks from nearer and comes up
   // CLOSE, on the side the keeper is walking to (a back-off walks into it), and may do it twice; a lone flit holds after one zip.
-  // A BROOD (crawlers chasing within `groupR` of each other) fans round the keeper like a pack, and its members spring further
-  // (a crawler's reach was scaled to its half-size body: 0.5 m, so nothing ever landed).
+  // A BROOD (poolers chasing within `groupR` of each other) fans round the keeper like a pack, and its members spring further
+  // (a pooler's reach was scaled to its half-size body: 0.5 m, so nothing ever landed).
   stray: { aloneR: 20, riseFar: 9, riseR: [1.8, 2.6] as [number, number], ahead: 0.8, rises: 2, zips: 1, surge: 2.6, flinch: 0.15, creep: 1.6, riseT: 0.6, spring: 0.25, springR: 6, lunge: 1.5 },
   brood: { groupR: 18, reach: 2.2, surgeR: 30, surge: 1.7, flinch: 0.1, heavy: 1 },
 } as const
@@ -36,12 +36,12 @@ export const H2 = {
 /** `?hollows2=1` turns the pass on (no param / anything else = off) */
 export const hollows2On = (search: string) => new URLSearchParams(search).get('hollows2') === '1'
 
-/** the walker dials under the pass (crawler dials scale the same way, so a pooled body keeps its size ratio). s2: a crawler
- *  (`crawler` set) springs `brood.reach` further and its blow reaches as far (its size ratio between masses is kept) */
-export function h2Walker<W extends { lungeRange: number; lungeSpeed: number; lungeTime: number; windup: number; recover: number; hitReach: number; chaseSpeed: number }>(W: W, crawler = 0, stray = false): W {
-  // s2: `crawler` = a crawler's mass (0 = not one): it springs `brood.reach` further, and a pooled body keeps `brood.heavy` of the
+/** the walker dials under the pass (pooler dials scale the same way, so a pooled body keeps its size ratio). s2: a pooler
+ *  (`pooler` set) springs `brood.reach` further and its blow reaches as far (its size ratio between masses is kept) */
+export function h2Walker<W extends { lungeRange: number; lungeSpeed: number; lungeTime: number; windup: number; recover: number; hitReach: number; chaseSpeed: number }>(W: W, pooler = 0, stray = false): W {
+  // s2: `pooler` = a pooler's mass (0 = not one): it springs `brood.reach` further, and a pooled body keeps `brood.heavy` of the
   // pace its mass took off it (M120: speed fell as mass^-0.3, so a pooled body never caught anyone); a stray's lunge lasts longer
-  const b = crawler ? H2.brood.reach : 1, l = stray ? H2.stray.lunge : 1, pace = crawler > 1 ? Math.pow(crawler, 0.3 * H2.brood.heavy) : 1
+  const b = pooler ? H2.brood.reach : 1, l = stray ? H2.stray.lunge : 1, pace = pooler > 1 ? Math.pow(pooler, 0.3 * H2.brood.heavy) : 1
   return { ...W, chaseSpeed: W.chaseSpeed * pace, lungeRange: W.lungeRange * H2.lungeReach * b, lungeSpeed: W.lungeSpeed * H2.lungeSpeed * b, lungeTime: W.lungeTime * l, hitReach: W.hitReach * b, windup: W.windup * H2.windup, recover: W.recover * H2.recover }
 }
 
@@ -51,8 +51,8 @@ export function h2Stray(c: Combat, h: Hollow): boolean {
   return !c.hollows.some(q => q !== h && q.hp > 0 && (h.kind === 'floater' ? q.kind === 'floater' : q.kind !== 'floater')
     && ((!!h.pack && q.pack === h.pack) || (q.state !== 'wander' && Math.hypot(q.x - h.x, q.z - h.z) < H2.stray.aloneR)))
 }
-/** BETA M358 s2: a crawler's brood: the crawlers on the keeper within `brood.groupR` of it (itself included) */
-const brood = (c: Combat, h: Hollow) => c.hollows.filter(q => q.kind === 'crawler' && q.hp > 0 && q.state !== 'wander' && Math.hypot(q.x - h.x, q.z - h.z) < H2.brood.groupR)
+/** BETA M358 s2: a pooler's brood: the poolers on the keeper within `brood.groupR` of it (itself included) */
+const brood = (c: Combat, h: Hollow) => c.hollows.filter(q => q.kind === 'pooler' && q.hp > 0 && q.state !== 'wander' && Math.hypot(q.x - h.x, q.z - h.z) < H2.brood.groupR)
 
 /** the keeper's ground velocity, measured from the feet each step (the flit's lead reads it) */
 export function h2Track(c: Combat, feet: { x: number; z: number }, dt: number) {
@@ -68,8 +68,8 @@ export function leadAim(c: Combat, x: number, z: number, flight: number): { x: n
 
 /** a pack member's bearing round the keeper (radians, atan2(x, z) from the keeper): the pack's own side, fanned by its rank */
 export function flankBearing(c: Combat, h: Hollow, tx: number, tz: number): number | null {
-  if (!h.pack && h.kind !== 'crawler') return null
-  // s2: a brood fans like a pack (crawlers on the keeper near each other); a pack member never counts a crawler in
+  if (!h.pack && h.kind !== 'pooler') return null
+  // s2: a brood fans like a pack (poolers on the keeper near each other); a pack member never counts a pooler in
   const ms = h.pack ? c.hollows.filter(q => q.pack === h.pack && q.hp > 0 && q.kind !== 'floater' && q.state !== 'wander') : brood(c, h)
   const n = ms.length
   if (n < 2 || !ms.includes(h)) return null
@@ -90,7 +90,7 @@ export function h2Chase(c: Combat, h: Hollow, tx: number, tz: number, d: number,
     const r = Math.max(H2.ringR, d * 0.55), px = tx + Math.sin(b) * r, pz = tz + Math.cos(b) * r
     mx = px - h.x; mz = pz - h.z
   }
-  if (h.kind === 'crawler') return { mx, mz, speed: chase * (d < H2.brood.surgeR ? H2.brood.surge : 1) }   // s2: a crawler skitters in from far off
+  if (h.kind === 'pooler') return { mx, mz, speed: chase * (d < H2.brood.surgeR ? H2.brood.surge : 1) }   // s2: a pooler skitters in from far off
   return { mx, mz, speed: chase * (d < H2.surgeR ? (h.kind === 'shambler' && h2Stray(c, h) ? H2.stray.surge : H2.surge) : 1) }
 }
 
@@ -109,16 +109,16 @@ function strayBearing(c: Combat, h: Hollow, tx: number, tz: number, rnd: () => n
 }
 
 /** BETA M358 s2: what a hit's stagger is scaled by (a stray flinches less: four taps a second held a lone walker in a stagger) */
-export const h2Flinch = (c: Combat, h: Hollow) => h.kind === 'crawler' ? H2.brood.flinch : h.kind === 'shambler' && h2Stray(c, h) ? H2.stray.flinch : 1   // s2: a crawler is plated (it flinches less)
+export const h2Flinch = (c: Combat, h: Hollow) => h.kind === 'pooler' ? H2.brood.flinch : h.kind === 'shambler' && h2Stray(c, h) ? H2.stray.flinch : 1   // s2: a pooler is plated (it flinches less)
 
 /** BETA M358 s2: a stray walker does not stand still through its windup: it leans in at `stray.creep` x its chase (0 = it stands) */
 export const h2Creep = (c: Combat, h: Hollow, chase: number) => h.kind === 'shambler' && h2Stray(c, h) ? chase * H2.stray.creep : 0
 
-/** BETA M358 s2: a crawler keeps on the keeper out to its `forget` once it is on them (a stagger no longer drops it back to wandering),
+/** BETA M358 s2: a pooler keeps on the keeper out to its `forget` once it is on them (a stagger no longer drops it back to wandering),
  *  and (`wake`) one wandering within `brood.groupR` of a brood mate that is on the keeper wakes with it */
 export function h2Brood(c: Combat, h: Hollow, d: number, forget: number, wake: boolean): boolean {
-  if (h.kind !== 'crawler' || d >= forget) return false
-  return !wake || c.hollows.some(q => q !== h && q.kind === 'crawler' && q.hp > 0 && q.state !== 'wander' && Math.hypot(q.x - h.x, q.z - h.z) < H2.brood.groupR)
+  if (h.kind !== 'pooler' || d >= forget) return false
+  return !wake || c.hollows.some(q => q !== h && q.kind === 'pooler' && q.hp > 0 && q.state !== 'wander' && Math.hypot(q.x - h.x, q.z - h.z) < H2.brood.groupR)
 }
 
 /** BETA M358 s2: how many zips a flit makes before it holds (a lone flit: `stray.zips`); null = the build's own count */

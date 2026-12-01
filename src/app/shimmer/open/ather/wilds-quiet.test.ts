@@ -1,10 +1,10 @@
 // npx tsx src/app/shimmer/open/ather/wilds-quiet.test.ts
 // Alex 11-15: CLEARED GROUND STAYS QUIET. populate() never spawns on it (549506e2), and the strays on it melt on the kill.
-// M120 broke the rest of the promise: a stray now comes as a PACK of 3-5 (s1) or a BROOD of crawlers (s2), and a pack's
+// M120 broke the rest of the promise: a stray now comes as a PACK of 3-5 (s1) or a BROOD of poolers (s2), and a pack's
 // heading roams PACK.roam m at a time with no notion of whose ground it is, so a pack topped up just over the border
 // drifted in as one (node-check on prod 11-24: quiet 5 on the cleared node, the assert allows 1; flaky, by where it spawned).
 // The rule now: a Hollow that is only WANDERING never steps from drained ground onto cleared ground (a pack's heading,
-// a stray's own wander, a floater's drift, a crawler seeking its kind). A Hollow CHASING the keeper still follows them in:
+// a stray's own wander, a floater's drift, a pooler seeking its kind). A Hollow CHASING the keeper still follows them in:
 // that is a fight the keeper is in, not the ground filling up.
 import { newCombat, spawnHollow, stepCombat, populate, groupPack, type Combat } from './combat'
 import { FLAT } from './wilds-sim'
@@ -56,14 +56,14 @@ const onCleared = (c: Combat) => c.hollows.filter(h => !drained(h.x, h.z)).lengt
   ok(worst === 0, `a crowd at the border was shoved over it (${worst} on cleared ground)`)
 }
 
-// (3) a lone stray's own wander, a crawler seeking its kind across the border: neither crosses
+// (3) a lone stray's own wander, a pooler seeking its kind across the border: neither crosses
 {
   const c = setup(11)
   const s = spawnHollow(c, FLAT, -0.5, 0, 'shambler'); s.wx = 8; s.wz = 0; s.t = 30
-  const cr = spawnHollow(c, FLAT, -0.5, 20, 'crawler'); spawnHollow(c, FLAT, 6, 20, 'crawler')   // its kind, already on cleared ground
+  const cr = spawnHollow(c, FLAT, -0.5, 20, 'pooler'); spawnHollow(c, FLAT, 6, 20, 'pooler')   // its kind, already on cleared ground
   let worst = 0
   for (let t = 0; t < 20; t += DT) { stepCombat(c, FLAT, { x: 500, y: 0, z: 500 }, DT); worst = Math.max(worst, [s, cr].filter(h => c.hollows.includes(h) && h.x >= 0).length) }
-  ok(worst === 0, `a stray or a seeking crawler wandered over the border (${worst})`)
+  ok(worst === 0, `a stray or a seeking pooler wandered over the border (${worst})`)
 }
 
 // (4) a Hollow already on cleared ground may walk OFF it (never trapped), and a CHASER still follows the keeper in

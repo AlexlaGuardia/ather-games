@@ -1,10 +1,10 @@
 // ── BETA M120 slice 2: THE MERGING HOLLOW, ON THE LIVE PAGE ────────────────────────────────────────────────────────────
 // A fresh profile (born in the Glade, out by the gate's E, as m120-wilds-teeth-check), then in the Wilds:
-//   1. two crawlers (build word for the merging Hollow) touching on DRAINED ground pool into ONE: mass 2, hp + maxHp summed
+//   1. two poolers (build word for the merging Hollow) touching on DRAINED ground pool into ONE: mass 2, hp + maxHp summed
 //      (35+35), the merge counted, and the body DRAWN bigger (__ather.drawnScale > 0.6; M122: was > 1.2, the base halved 1 -> 0.5,
 //      mass 2 draws 0.69)
 //   2. a third pools on: mass 3, hp 105 (endless adding)
-//   3. OFF drained ground (a node cleared for this visit only, __ather.spend) two touching crawlers stay two
+//   3. OFF drained ground (a node cleared for this visit only, __ather.spend) two touching poolers stay two
 //   4. the keeper's rounds DISPERSE the pooled one: it ends, nothing splits off
 //   5. 390x844, 0 page errors
 // Hooks: __ather.state / zone / gladeAt / tp / combat / nodes / owner / drained / spend / drawnScale.
@@ -50,8 +50,8 @@ try {
   console.log('in the Wilds')
   const C = (f: string) => p.evaluate(`(() => { const A = window.__ather, C = A.combat(); ${f} })()`) as Promise<any>
   const clear = () => C('C.hollows.length = 0; C.spits.length = 0; C.keeper.hp = C.keeper.maxHp; C.packs = {}')
-  // two (or more) crawlers held still (stagger 99) at given spots; returns their ids
-  const put = (pts: [number, number][]) => C(`const ids = []; for (const [x, z] of ${JSON.stringify(pts)}) { const h = { id: C.nextId++, kind: 'crawler', mass: 1, x, y: A.state().py, z, yaw: 0, hp: 35, maxHp: 35, state: 'stagger', t: 99, wx: x, wz: z, lx: 0, lz: 0, hitFlash: 0, hitThisLunge: false }; C.hollows.push(h); ids.push(h.id) } return ids`) as Promise<number[]>
+  // two (or more) poolers held still (stagger 99) at given spots; returns their ids
+  const put = (pts: [number, number][]) => C(`const ids = []; for (const [x, z] of ${JSON.stringify(pts)}) { const h = { id: C.nextId++, kind: 'pooler', mass: 1, x, y: A.state().py, z, yaw: 0, hp: 35, maxHp: 35, state: 'stagger', t: 99, wx: x, wz: z, lx: 0, lz: 0, hitFlash: 0, hitThisLunge: false }; C.hollows.push(h); ids.push(h.id) } return ids`) as Promise<number[]>
   const mine = (ids: number[]) => C(`return C.hollows.filter(h => ${JSON.stringify(ids)}.includes(h.id)).map(h => ({ id: h.id, mass: h.mass, hp: h.hp, maxHp: h.maxHp, x: h.x, z: h.z, drawn: A.drawnScale(h.id) }))`) as Promise<{ id: number; mass: number; hp: number; maxHp: number; x: number; z: number; drawn: number | null }[]>
   // ── 1. pooling on drained ground ──
   await sleep(2000); await clear()
@@ -63,7 +63,7 @@ try {
   let got: Awaited<ReturnType<typeof mine>> = []
   await poll(async () => { got = await mine(ids); return got.length === 1 && got[0].drawn !== null && got[0].drawn > 0.6 }, 15000)
   const m1 = await C('return C.merges ?? 0') as number
-  ok(got.length === 1 && got[0].mass === 2 && got[0].hp === 70 && got[0].maxHp === 70, `1. two touching crawlers pooled: ${JSON.stringify(got)}`)
+  ok(got.length === 1 && got[0].mass === 2 && got[0].hp === 70 && got[0].maxHp === 70, `1. two touching poolers pooled: ${JSON.stringify(got)}`)
   ok(m1 > m0, `   merge counted (${m0} -> ${m1})`)
   ok(!!got[0] && (got[0].drawn ?? 0) > 0.6, `   drawn bigger: scale ${got[0]?.drawn?.toFixed(2)} (M122: a lone one draws 0.5)`)
   await p.screenshot({ path: `${out}/m120-merged.png` }).catch(() => {})
@@ -84,10 +84,10 @@ try {
       shots++; await sleep(120)
     }
     await sleep(500)
-    const left = await C(`return C.hollows.filter(h => h.kind === 'crawler' && Math.hypot(h.x - ${big.x}, h.z - ${big.z}) < 6).length`) as number
-    ok(killed && left === 0, `4. the pooled one (hp 105) dispersed after ${shots} rounds; ${left} crawlers left there (no split)`)
+    const left = await C(`return C.hollows.filter(h => h.kind === 'pooler' && Math.hypot(h.x - ${big.x}, h.z - ${big.z}) < 6).length`) as number
+    ok(killed && left === 0, `4. the pooled one (hp 105) dispersed after ${shots} rounds; ${left} poolers left there (no split)`)
   }
-  // ── 3. off drained ground: clear the nearest node for this visit, stand on its ground, two touching crawlers stay two ──
+  // ── 3. off drained ground: clear the nearest node for this visit, stand on its ground, two touching poolers stay two ──
   {
     await clear()
     const nodes = await C('return A.nodes().map(n => ({ id: n.id, x: n.x, z: n.z }))') as { id: string; x: number; z: number }[]
@@ -104,7 +104,7 @@ try {
     }
     ok(!!spot, `   node ${n.id} cleared for this visit; its ground reads NOT drained at ${spot?.x.toFixed(0)},${spot?.z.toFixed(0)}`)
     if (spot) {
-      // the keeper stands near (tp may land a little off on rough ground); the crawlers go on the checked spot itself
+      // the keeper stands near (tp may land a little off on rough ground); the poolers go on the checked spot itself
       await p.evaluate((x, z) => (window as any).__ather.tp(x, z), spot.x - 7, spot.z); await sleep(3000); await clear()
       const ox = spot.x, oz = spot.z
       await C(`A.spend(${JSON.stringify(n.id)})`)   // the page drops its this-visit clears when the node list reloads (a tp can do that)
@@ -120,8 +120,8 @@ try {
         await sleep(300)
       }
       const got2 = await mine(ids2), m3 = await C('return C.merges ?? 0') as number
-      ok(dr === false && !everDrained && got2.length === 2 && got2.every(h => h.mass === 1) && m3 === m2, `3. off drained ground (drained ${dr}, ever drained in the window: ${everDrained}) two touching crawlers stayed two: ${JSON.stringify(got2.map(h => ({ id: h.id, mass: h.mass })))}`)
-      ok(got2.length === 2 && got2.every(h => h.drawn !== null && Math.abs(h.drawn - 0.5) < 0.01), `   M122: a lone (mass-1) crawler draws at HALF the M120 size: ${JSON.stringify(got2.map(h => h.drawn))}`)
+      ok(dr === false && !everDrained && got2.length === 2 && got2.every(h => h.mass === 1) && m3 === m2, `3. off drained ground (drained ${dr}, ever drained in the window: ${everDrained}) two touching poolers stayed two: ${JSON.stringify(got2.map(h => ({ id: h.id, mass: h.mass })))}`)
+      ok(got2.length === 2 && got2.every(h => h.drawn !== null && Math.abs(h.drawn - 0.5) < 0.01), `   M122: a lone (mass-1) pooler draws at HALF the M120 size: ${JSON.stringify(got2.map(h => h.drawn))}`)
     }
   }
   await clear()

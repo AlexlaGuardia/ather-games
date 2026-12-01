@@ -1,7 +1,7 @@
 // M245 (Alex 11-27): Hollows 100-150 hp, guns re-numbered, head = body x HEAD_MULT (no Lance insta-kill), champions keep the
 // newcomer's time-to-kill. A fresh NON-owner keeper (every POST stubbed), each gun in hand from its loadout:
 //  - the gun in hand carries the table's body / head damage (c.gun after the tuner's baked rhythm: the Backbone fires 24);
-//  - a fresh shambler / crawler / floater spawns at 150 / 120 / 100;
+//  - a fresh shambler / pooler / floater spawns at 150 / 120 / 100;
 //  - a live body shot takes the table's damage off a fresh shambler (single-round guns); the Lance's HEADSHOT drops a fresh 150
 //    shambler in one (216 > 150) and does NOT drop a 240 hp one (no insta-kill rule);
 //  - M245 s2 (Alex 11-27): a woken champion rises at 500 a bar (was 270 = 150 x 1.8; the newcomer's time-to-kill printed, no longer held);
@@ -56,9 +56,9 @@ async function live(gunId: string, first: boolean) {
   // fresh Hollows' hp
   if (first) {
     const hp = await p.evaluate(() => { const A = (window as any).__ather, o: Record<string, number> = {}
-      for (const k of ['shambler', 'crawler', 'floater']) { A.spawn(0, -20, k); const h = A.combat().hollows.at(-1); o[k] = h.hp + '/' + h.maxHp as never }
+      for (const k of ['shambler', 'pooler', 'floater']) { A.spawn(0, -20, k); const h = A.combat().hollows.at(-1); o[k] = h.hp + '/' + h.maxHp as never }
       return o })
-    say(String(hp.shambler) === '150/150' && String(hp.crawler) === '120/120' && String(hp.floater) === '100/100', `${view}: fresh Hollows spawn at ${JSON.stringify(hp)} (150 / 120 / 100)`)
+    say(String(hp.shambler) === '150/150' && String(hp.pooler) === '120/120' && String(hp.floater) === '100/100', `${view}: fresh Hollows spawn at ${JSON.stringify(hp)} (150 / 120 / 100)`)
   }
   const fireAt = view === 'desk' ? null : await p.evaluate(() => { const r = document.querySelector('[data-touch="fire"]')!.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })
   const cdp = await p.createCDPSession()

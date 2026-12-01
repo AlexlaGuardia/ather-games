@@ -3,7 +3,7 @@
 import * as THREE from 'three'
 import { createHash } from 'node:crypto'
 import { walkerGeometry, walkerField, makeWalker, poseWalker, WALKER_HEAD, WALKER_CORE, BONES } from './walker-body'
-import { HEAD_Y, HEAD_R, BODY_Y, BODY_R, LEG_Y, LEG_R, BODY_FIT, SHAMBLER, CRAWLER, newCombat, spawnHollow, stepCombat, type Terrain } from './combat'
+import { HEAD_Y, HEAD_R, BODY_Y, BODY_R, LEG_Y, LEG_R, BODY_FIT, SHAMBLER, POOLER, newCombat, spawnHollow, stepCombat, type Terrain } from './combat'
 import { sprout, poseSprout } from './hollow-body'
 import { flitMats, poseFlit } from './flit-body'
 import { goopMaterial, sharedGoop, releaseGroundEnvs, wetEnv, wetLife, DRAIN } from './hollow-goop'
@@ -65,9 +65,9 @@ ok(shot(0.22, 0.12) === 5, 'a heel hits (it did not before M163)'); ok(shot(0.7,
   ok(box(w).getSize(new THREE.Vector3()).z > S.z + 0.1, 'it strides'); ok(posed({ t: 1.1 }).some((v, i) => v.distanceTo(R[i]) > 0.01), 'never a statue') }
 // ── the others, untouched ──
 const sha = (a: number[]) => createHash('sha1').update(a.map(v => v.toFixed(5)).join()).digest('hex').slice(0, 10)
-{ const s = sprout('crawler'), o = s.lumps.map(() => new THREE.Matrix4()); poseSprout(s, { t: 1.3, tell: 0.4, fall: 0.2, walk: 0.7, knock: 0.1 }, o); const c = sha(o.flatMap(m => m.elements))
+{ const s = sprout('pooler'), o = s.lumps.map(() => new THREE.Matrix4()); poseSprout(s, { t: 1.3, tell: 0.4, fall: 0.2, walk: 0.7, knock: 0.1 }, o); const c = sha(o.flatMap(m => m.elements))
   const f = flitMats(); poseFlit({ t: 1.3, zip: 0.3, tell: 0.4, bank: 0.1, kick: 0, knock: 0.1 }, f); const d = sha(f.flatMap(m => m.elements))
   ok(c === 'ef476ec80b', `the Pooler's body is the one before M163 (${c})`); ok(d === '13cfd681a9', `the Flit's too (${d})`) }
-ok([SHAMBLER.hp, SHAMBLER.damage, SHAMBLER.chaseSpeed, SHAMBLER.windup, SHAMBLER.radius, SHAMBLER.hitReach, HEAD_R, BODY_R].join() === '150,14,2.1,0.45,0.42,1.15,0.26,0.44' && CRAWLER.bodyR === 0.5, 'fight numbers untouched (hp: M245, 45 -> 150)')
+ok([SHAMBLER.hp, SHAMBLER.damage, SHAMBLER.chaseSpeed, SHAMBLER.windup, SHAMBLER.radius, SHAMBLER.hitReach, HEAD_R, BODY_R].join() === '150,14,2.1,0.45,0.42,1.15,0.26,0.44' && POOLER.bodyR === 0.5, 'fight numbers untouched (hp: M245, 45 -> 150)')
 console.log(`walker-body: ${pass} pass, ${fail} fail`)
 if (fail) process.exit(1)

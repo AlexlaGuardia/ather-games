@@ -6,7 +6,7 @@ import { sprout, poseSprout } from './hollow-body'
 let pass = 0, fail = 0
 const ok = (c: boolean, m: string) => { if (c) pass++; else { fail++; console.log('  FAIL', m) } }
 const posed = (p: Partial<{ t: number; tell: number; fall: number; walk: number; knock: number }> = {}) => {
-  const S = sprout('crawler'), out = S.lumps.map(() => new THREE.Matrix4()); poseSprout(S, { t: 0, tell: 0, fall: 0, walk: 0, knock: 0, ...p }, out)
+  const S = sprout('pooler'), out = S.lumps.map(() => new THREE.Matrix4()); poseSprout(S, { t: 0, tell: 0, fall: 0, walk: 0, knock: 0, ...p }, out)
   const box = new THREE.Box3(), v = new THREE.Vector3()
   out.forEach(m => { for (const s of [-1, 1]) for (const a of [[s, 0, 0], [0, s, 0], [0, 0, s]]) box.expandByPoint(v.fromArray(a).applyMatrix4(m)) })
   return { S, box, size: box.getSize(new THREE.Vector3()) }

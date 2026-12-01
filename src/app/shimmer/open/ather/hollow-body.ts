@@ -5,7 +5,7 @@
 // toward you like a sprout toward light. The TELL (Alex's pick): the whole body draws IN toward its core and rises tall, then
 // falls forward onto you.
 // Built as LUMPS: every lump is one instance of one lumpy sphere, posed per frame here, drawn as ONE InstancedMesh per Hollow
-// (combat-layer.tsx). Game kinds: only the 'crawler' (Pooler) is drawn from here now; the 'floater' is flit-body.ts (M120 s3), the
+// (combat-layer.tsx). Game kinds: only the 'pooler' (Pooler) is drawn from here now; the 'floater' is flit-body.ts (M120 s3), the
 // 'shambler' walker-body.ts (M163 s1), which moves by this file's poseSprout numbers.
 import * as THREE from 'three'
 import type { HollowKind } from './combat'
@@ -16,14 +16,14 @@ export type SproutKind = Exclude<HollowKind, 'floater' | 'shambler'>
 export interface Sprout { lumps: Lump[]; pivots: Record<Exclude<Bone, 'root'>, THREE.Vector3>; core: number; head: number }
 
 /** the lumps of one Hollow of `kind`, in its LOCAL space (feet on y=0) */
-export function sprout(kind: SproutKind = 'crawler'): Sprout {
-  void kind; return crawlerSprout()
+export function sprout(kind: SproutKind = 'pooler'): Sprout {
+  void kind; return poolerSprout()
 }
 
 /** M120 s2 the MERGING Hollow at mass 1 (canon c01931e: low, plated, many-legged; the drawn size grows with its mass on the
- *  page, combat.ts crawlerScale). Flat overlapping plate-lumps down the back (combat.ts CRAWLER.bodyY 0.35 is its middle), a
+ *  page, combat.ts poolerScale). Flat overlapping plate-lumps down the back (combat.ts POOLER.bodyY 0.35 is its middle), a
  *  low front lump that only tilts (no face), and three short legs a side hung on the leg bones so the stride scuttles them. */
-function crawlerSprout(): Sprout {
+function poolerSprout(): Sprout {
   const lumps: Lump[] = []
   let seed = 0
   const add = (bone: Bone, x: number, y: number, z: number, sx: number, sy: number, sz: number) => lumps.push({ bone, x, y, z, sx, sy, sz, seed: seed++ })

@@ -33,8 +33,12 @@ export interface Terrain {
   structures?: Structures
 }
 
-/** M120 s2: 'crawler' = the MERGING Hollow (a build word; its in-world name is @lark's). Low, plated, many-legged. */
-export type HollowKind = 'shambler' | 'floater' | 'crawler'
+/** M120 s2: 'pooler' = the MERGING Hollow (a build word; its in-world name is @lark's). Low, plated, many-legged. */
+export type HollowKind = 'shambler' | 'floater' | 'pooler'
+/** M358 s3: the pooler's kind was 'crawler' in code until 12-01 (canon keeps that word for the champion's shed, M357). Nothing
+ *  persists the kind as a string and the wire sends its INDEX (fight-share / zone-fight KINDS: 2 = pooler, as it was); this reads
+ *  an old string (a check, a console call) as the pooler. Anything unknown is a walker, as spawnHollow's default. */
+export const asHollowKind = (k: unknown): HollowKind => k === 'crawler' || k === 'pooler' ? 'pooler' : k === 'floater' ? 'floater' : 'shambler'
 export type HollowState = 'wander' | 'chase' | 'windup' | 'lunge' | 'recover' | 'stagger' | 'charge'
 export interface Hollow {
   id: number; kind: HollowKind
@@ -57,7 +61,7 @@ export interface Hollow {
   pack?: number; px?: number; pz?: number
   /** M120 floater: zips left before it holds, the spot it is zipping to, shots left in the burst */
   zips?: number; zx?: number; zz?: number; shots?: number
-  /** M120 s2 crawler: how many bodies have pooled into this one (1 = never merged); its strength and hp are the sum */
+  /** M120 s2 pooler: how many bodies have pooled into this one (1 = never merged); its strength and hp are the sum */
   mass?: number
   /** M120 s3c floater: its pose, stepped here (flit-pose.ts); what a round can hit follows it and FlitBody draws it */
   flit?: FlitStep
@@ -85,7 +89,9 @@ export interface Spit { x: number; y: number; z: number; vx: number; vy: number;
   /** M120: a floater's shot SPLASHES where it lands: this much to a keeper inside FLOATER.splashR of the landing (a direct hit pays `dmg` instead) */
   splash?: number
   /** M156 s3: drawn only (the host's shot, on a guest's screen) */
-  ghost?: boolean }
+  ghost?: boolean
+  /** M357 model s2: grey FLUNG off the reworked champion (drawn in the goop, not as a lit spit) */
+  fling?: boolean }
 export interface Round { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; dmg: number; crit: number
   /** M151: metres a hit shoves the body (a breacher's pellet, behind M151.shell) */
   shove?: number
@@ -139,35 +145,35 @@ export const PACK = { min: 3, max: 5, floaters: 1, spread: 3.5, roam: 12, catchU
  *  Build calls (Jin): it forms in broods of 2-3 strays that drift toward each other on drained ground (`seekR`) and pool on
  *  touch. hp and damage ADD with mass; speed falls as mass^-speedExp; the body grows on a tapered (log) scale so a big one stays
  *  readable; it flinches less the bigger it is. A round DISPERSES it like any Hollow (hp to 0, it ends; no split, so a merge only
- *  ever lowers the entity count). populate counts a crawler by its MASS, so pooling never pulls in fresh spawns. */
-export const CRAWLER = {
+ *  ever lowers the entity count). populate counts a pooler by its MASS, so pooling never pulls in fresh spawns. */
+export const POOLER = {
   hp: 120, damage: 8, wanderSpeed: 0.8,   // M245: hp 35 -> 120 (a pooled body still ADDS: 120 x mass)
   chaseSpeed: 2.5, notice: 20, forget: 36,
   lungeRange: 1.9, windup: 0.5, lungeSpeed: 6, lungeTime: 0.3, recover: 1.2, hitReach: 1.0, stagger: 0.24,
   radius: 0.5, bodyY: 0.35, bodyR: 0.5, height: 0.7,
   seekR: 14, touch: 0.25, speedExp: 0.3, scaleK: 0.55, scaleMax: 4, share: 0.22, brood: [2, 3] as [number, number],
-  /** M122 (Alex 11-24 night play): a lone crawler STARTS at half its M120 size; the merge curve multiplies from this base */
+  /** M122 (Alex 11-24 night play): a lone pooler STARTS at half its M120 size; the merge curve multiplies from this base */
   scaleBase: 0.5,
 }
-/** the drawn (and hit) size of a crawler of `mass`: scaleBase (0.5) at mass 1, then the same log taper times the base
+/** the drawn (and hit) size of a pooler of `mass`: scaleBase (0.5) at mass 1, then the same log taper times the base
  *  (2 -> 0.69, 4 -> 0.88, 8 -> 1.07, capped at scaleMax x the base = 2.0). M122: was 1 / 1.38 / 1.76 / 2.14 (cap 4). */
-export const crawlerScale = (mass = 1) => CRAWLER.scaleBase * crawlerGrowth(mass)
+export const poolerScale = (mass = 1) => POOLER.scaleBase * poolerGrowth(mass)
 /** the merge curve alone (1 at mass 1): M122 keeps the SHOT sphere's radius and the pooling TOUCH on this, the M120 numbers. The
  *  keeper rule sim (wilds-merge.test (9)) took champion+brood deaths 7 -> 20 / 200 when they halved too (a newcomer's hip-fire
  *  on a 0.25 m sphere; fewer pools = more fast lone bodies). The look, the aim centre, footprint, reach and lunge are half. */
-export const crawlerGrowth = (mass = 1) => Math.min(CRAWLER.scaleMax, 1 + CRAWLER.scaleK * Math.log(Math.max(1, mass)))
-/** a walker's live tuning: the shambler's dials, or a crawler's scaled by its mass */
+export const poolerGrowth = (mass = 1) => Math.min(POOLER.scaleMax, 1 + POOLER.scaleK * Math.log(Math.max(1, mass)))
+/** a walker's live tuning: the shambler's dials, or a pooler's scaled by its mass */
 export function walkerOf(h: Hollow) {
   if (h.shed) { const K = CHAMP2.crawler; return { ...SHAMBLER, damage: SHAMBLER.damage * K.damage, chaseSpeed: SHAMBLER.chaseSpeed * K.speed } }   // M357 s1 (its body and reach stay a walker's: the hit volume is the placeholder's)
-  if (h.kind !== 'crawler') return SHAMBLER
-  const m = Math.max(1, h.mass ?? 1), s = crawlerScale(m), slow = Math.pow(m, -CRAWLER.speedExp)
-  return { ...CRAWLER, wanderSpeed: CRAWLER.wanderSpeed * slow, chaseSpeed: CRAWLER.chaseSpeed * slow, damage: CRAWLER.damage * m,
-    lungeRange: CRAWLER.lungeRange * s, hitReach: CRAWLER.hitReach * s, radius: CRAWLER.radius * s, stagger: CRAWLER.stagger / m }
+  if (h.kind !== 'pooler') return SHAMBLER
+  const m = Math.max(1, h.mass ?? 1), s = poolerScale(m), slow = Math.pow(m, -POOLER.speedExp)
+  return { ...POOLER, wanderSpeed: POOLER.wanderSpeed * slow, chaseSpeed: POOLER.chaseSpeed * slow, damage: POOLER.damage * m,
+    lungeRange: POOLER.lungeRange * s, hitReach: POOLER.hitReach * s, radius: POOLER.radius * s, stagger: POOLER.stagger / m }
 }
-/** what a body counts for against populate's target (a crawler: its mass) */
-export const weightOf = (h: Hollow) => h.kind === 'crawler' ? Math.max(1, h.mass ?? 1) : 1
+/** what a body counts for against populate's target (a pooler: its mass) */
+export const weightOf = (h: Hollow) => h.kind === 'pooler' ? Math.max(1, h.mass ?? 1) : 1
 /** grey matter a dispersed Hollow leaves */
-const dropOf = (c: Combat, h: Hollow) => (h.kind === 'floater' ? 2 : h.kind === 'crawler' ? Math.min(8, Math.max(1, h.mass ?? 1)) : 1) + Math.floor(rnd(c) * 3)
+const dropOf = (c: Combat, h: Hollow) => (h.kind === 'floater' ? 2 : h.kind === 'pooler' ? Math.min(8, Math.max(1, h.mass ?? 1)) : 1) + Math.floor(rnd(c) * 3)
 export const HEAD_Y = 1.55, HEAD_R = 0.26, BODY_Y = 0.85, BODY_R = 0.44
 /** M163: the Walker's heavy legs and the ends of its hanging arms count (they were drawn under the body sphere's 0.29 m and a round went through them),
  *  and the body ball is drawn in to the slimmer skin (1.6 -> 1.4). Newcomer Roar vs the champion, 600 fights: 80 -> 66 lost (noise). */
@@ -254,9 +260,9 @@ export interface Combat {
   wallHits?: number
   /** M120: floater shots that landed and splashed so far (checks read it; events clear every step) */
   splashes?: number
-  /** M120 s2: is this DRAINED (Hollow) ground? Crawlers pool only there. Unset = nowhere (the page sets it from the node map). */
+  /** M120 s2: is this DRAINED (Hollow) ground? Poolers pool only there. Unset = nowhere (the page sets it from the node map). */
   drained?: (x: number, z: number) => boolean
-  /** M120 s2: crawler merges so far (checks read it; events clear every step) */
+  /** M120 s2: pooler merges so far (checks read it; events clear every step) */
   merges?: number
   /** M120: the packs, by id (a pack with no member left is dropped on the next step) */
   packs?: Record<number, Pack>
@@ -286,7 +292,7 @@ export type CombatEvent =
   | { kind: 'impact'; x: number; y: number; z: number; by: 'round' | 'spit' }
   /** M120: a floater's shot landed (ground or wall) and splashed here, FLOATER.splashR round */
   | { kind: 'splash'; x: number; y: number; z: number; hurt: boolean }
-  /** M120 s2: crawler `gone` pooled into crawler `id`, which is now `mass` strong */
+  /** M120 s2: pooler `gone` pooled into pooler `id`, which is now `mass` strong */
   | { kind: 'merge'; id: number; gone: number; mass: number; x: number; z: number }
   /** M252: a Hollow crumbled away with its champion's ground (its grey matter is in drops) */
   | { kind: 'crumbled'; id: number; x: number; y: number; z: number }
@@ -301,13 +307,14 @@ export function newCombat(seed = 1, gunId = 'repeater'): Combat {
 
 const rnd = (c: Combat) => { c.seed = (c.seed * 1664525 + 1013904223) >>> 0; return c.seed / 4294967296 }
 
-const HP0: Record<HollowKind, number> = { get shambler() { return SHAMBLER.hp }, get floater() { return FLOATER.hp }, get crawler() { return CRAWLER.hp } }
+const HP0: Record<HollowKind, number> = { get shambler() { return SHAMBLER.hp }, get floater() { return FLOATER.hp }, get pooler() { return POOLER.hp } }
 export function spawnHollow(c: Combat, T: Terrain, x: number, z: number, kind: HollowKind = 'shambler'): Hollow {
+  kind = asHollowKind(kind)   // M358 s3: an old 'crawler' is the pooler
   const h: Hollow = {
     id: c.nextId++, kind, x, y: T.heightAt(x, z) + (kind === 'floater' ? FLOATER.hover : 0), z, yaw: rnd(c) * Math.PI * 2,
     hp: HP0[kind], maxHp: HP0[kind], state: 'wander', t: 0, wx: x, wz: z, lx: 0, lz: 0, hitFlash: 0, hitThisLunge: false,
   }
-  if (kind === 'crawler') h.mass = 1
+  if (kind === 'pooler') h.mass = 1
   c.hollows.push(h)
   return h
 }
@@ -396,17 +403,17 @@ export function applyNetHit(c: Combat, id: number, dmg: number) {
   if (h.state !== 'lunge' && h.state !== 'charge' && !(c.hollows2 && h2Flinch(c, h) < 1 && h.state === 'windup')) { h.state = 'stagger'; h.t = (h.kind === 'floater' ? SHAMBLER.stagger : walkerOf(h).stagger) * (c.hollows2 ? h2Flinch(c, h) : 1) }
 }
 
-const bodyR = (h: Hollow) => h.kind === 'crawler' ? CRAWLER.radius * crawlerGrowth(h.mass) : SHAMBLER.radius   // M122: pooling touch keeps M120's size
-/** M120 s2: pool every touching pair of crawlers standing on drained ground. One pass, so a chain of three pools over two steps. */
-export function mergeCrawlers(c: Combat, T: Terrain) {
+const bodyR = (h: Hollow) => h.kind === 'pooler' ? POOLER.radius * poolerGrowth(h.mass) : SHAMBLER.radius   // M122: pooling touch keeps M120's size
+/** M120 s2: pool every touching pair of poolers standing on drained ground. One pass, so a chain of three pools over two steps. */
+export function mergePoolers(c: Combat, T: Terrain) {
   if (!c.drained) return
-  const cs = c.hollows.filter(h => h.kind === 'crawler' && h.hp > 0 && h.crumble === undefined && !(c.bubbles && h.by !== undefined))
+  const cs = c.hollows.filter(h => h.kind === 'pooler' && h.hp > 0 && h.crumble === undefined && !(c.bubbles && h.by !== undefined))
   if (cs.length < 2) return
   const gone = new Set<number>()
   for (let a = 0; a < cs.length; a++) for (let b = a + 1; b < cs.length; b++) {
     const A = cs[a], B = cs[b]
     if (gone.has(A.id) || gone.has(B.id)) continue
-    if (Math.hypot(B.x - A.x, B.z - A.z) > bodyR(A) + bodyR(B) + CRAWLER.touch) continue
+    if (Math.hypot(B.x - A.x, B.z - A.z) > bodyR(A) + bodyR(B) + POOLER.touch) continue
     if (!c.drained(A.x, A.z) || !c.drained(B.x, B.z)) continue
     const ma = Math.max(1, A.mass ?? 1), mb = Math.max(1, B.mass ?? 1)
     const [K, L] = ma >= mb ? [A, B] : [B, A], m = ma + mb
@@ -432,7 +439,7 @@ export function groupPack(c: Combat, ids: number[]): number {
 }
 
 /** Alex 11-15 (cleared ground stays quiet), held for M120's packs: a Hollow that is only WANDERING never steps from drained
- *  ground onto cleared ground (a pack's heading, its own wander, a floater's drift, a crawler seeking its kind). A chaser
+ *  ground onto cleared ground (a pack's heading, its own wander, a floater's drift, a pooler seeking its kind). A chaser
  *  still follows the keeper in, and one already standing on cleared ground may walk off it. No drained map = no border. */
 export const holdsBorder = (c: Combat, h: Hollow, x: number, z: number) =>
   h.state === 'wander' && !!c.drained && c.drained(h.x, h.z) && !c.drained(x, z)
@@ -455,17 +462,17 @@ export function populate(c: Combat, T: Terrain, kx: number, kz: number, target: 
 function topUp(c: Combat, T: Terrain, kx: number, kz: number, target: number, near: Hollow[], safe?: { x: number; z: number; r: number }, infested?: (x: number, z: number) => boolean) {
   const may = (x: number, z: number) => T.walkable(x, z) && Number.isFinite(T.heightAt(x, z)) && !(safe && Math.hypot(x - safe.x, z - safe.z) < safe.r)
     && !(infested && !infested(x, z))   // cleared ground stays quiet (nodes.ts › ownerOf)
-  let have = near.reduce((a, h) => a + weightOf(h), 0)   // M120 s2: a pooled crawler counts by its mass
+  let have = near.reduce((a, h) => a + weightOf(h), 0)   // M120 s2: a pooled pooler counts by its mass
   for (let tries = 0; have < target && tries < 24; tries++) {
     const a = rnd(c) * Math.PI * 2, r = 55 + rnd(c) * 45
     const x = kx + Math.cos(a) * r, z = kz + Math.sin(a) * r
     if (!may(x, z)) continue
-    if (target - have >= CRAWLER.brood[0] && rnd(c) < CRAWLER.share) {   // M120 s2: a brood of crawlers, loose strays a few m apart
-      const n = Math.min(target - have, CRAWLER.brood[0] + Math.floor(rnd(c) * (CRAWLER.brood[1] - CRAWLER.brood[0] + 1)))
+    if (target - have >= POOLER.brood[0] && rnd(c) < POOLER.share) {   // M120 s2: a brood of poolers, loose strays a few m apart
+      const n = Math.min(target - have, POOLER.brood[0] + Math.floor(rnd(c) * (POOLER.brood[1] - POOLER.brood[0] + 1)))
       for (let m = 0, mt = 0; m < n && mt < n * 4; mt++) {
         const ma = rnd(c) * Math.PI * 2, mr = m ? 4 + rnd(c) * 6 : 0, bx = x + Math.cos(ma) * mr, bz = z + Math.sin(ma) * mr
         if (!may(bx, bz)) continue
-        spawnHollow(c, T, bx, bz, 'crawler'); m++; have++
+        spawnHollow(c, T, bx, bz, 'pooler'); m++; have++
       }
       continue
     }
@@ -516,13 +523,13 @@ function packSlot(c: Combat, h: Hollow): { x: number; z: number; far: number } |
 export const M151: { hold: readonly string[]; shell: boolean } = { hold: ['repeater', 'roar', 'lance', 'charred-rifle', 'twins'], shell: true }   // M152 LIVE (Alex 11-29): the Twins fire held, L R L R
 /** guns driven by stepTrigger every frame (hold = keeps firing); the rest fire once a pull (auto guns: every frame held) */
 export const heldGun = (g: { id: string; burst?: number; charge?: number }) => (g.burst ?? 1) > 1 || (!g.charge && M151.hold.includes(g.id))
-/** M151: a pellet's hit shoves a body along its flight, never into anything solid, over the border, or in a committed lunge; a pooled crawler gives less. */
+/** M151: a pellet's hit shoves a body along its flight, never into anything solid, over the border, or in a committed lunge; a pooled pooler gives less. */
 export const SHOVE_MAX = 1.2
 function shoveBody(c: Combat, T: Terrain, h: Hollow, r: Round) {
   if (!r.shove || h.hp <= 0 || h.state === 'lunge') return
   const l = Math.hypot(r.vx, r.vz); if (l < 1e-6) return
   const left = SHOVE_MAX - (c.shoved?.get(h.id) ?? 0), m = Math.min(r.shove / weightOf(h), left); if (m <= 0) return
-  const nx = h.x + r.vx / l * m, nz = h.z + r.vz / l * m, sfree = structFree(T, h, h.kind === 'crawler' ? CRAWLER.radius : SHAMBLER.radius)
+  const nx = h.x + r.vx / l * m, nz = h.z + r.vz / l * m, sfree = structFree(T, h, h.kind === 'pooler' ? POOLER.radius : SHAMBLER.radius)
   if (!T.walkable(nx, nz) || solidTop(c, nx, nz) !== null || (sfree && !sfree(nx, nz)) || holdsBorder(c, h, nx, nz)) return
   h.x = nx; h.z = nz; (c.shoved ??= new Map()).set(h.id, SHOVE_MAX - left + m)
 }
@@ -541,7 +548,7 @@ export function punchHollow(c: Combat, T: Terrain, feet: { x: number; y: number;
   if (h.state !== 'lunge' && h.state !== 'charge' && !(c.hollows2 && h2Flinch(c, h) < 1 && h.state === 'windup')) { h.state = 'stagger'; h.t = (h.kind === 'floater' ? SHAMBLER.stagger : walkerOf(h).stagger) * (c.hollows2 ? h2Flinch(c, h) : 1) }
   if (outcome === 'push') {
     const d = pushDir({ x: feet.x, z: feet.z, yaw }, h), m = PUSH_HOLLOW_M / weightOf(h)
-    const nx = h.x + d.x * m, nz = h.z + d.z * m, sfree = structFree(T, h, h.kind === 'crawler' ? CRAWLER.radius : SHAMBLER.radius)
+    const nx = h.x + d.x * m, nz = h.z + d.z * m, sfree = structFree(T, h, h.kind === 'pooler' ? POOLER.radius : SHAMBLER.radius)
     if (T.walkable(nx, nz) && solidTop(c, nx, nz) === null && !(sfree && !sfree(nx, nz)) && !holdsBorder(c, h, nx, nz)) { h.x = nx; h.z = nz }
   }
   c.events.push({ kind: 'hit', id: h.id, head: false, killed: false })   // a kill is the next step's (its sweep: event + ONE drop)
@@ -693,7 +700,7 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
     const ox = r.x, oy = r.y, oz = r.z
     r.x += r.vx * dt; r.y += r.vy * dt; r.z += r.vz * dt; r.life -= dt
     // M175: the ground CLIPS the step like a wall, it does not void it: a body in front of where the round goes under is still
-    // hit (a low crawler at 20 fps, where one 4.5 m step ended underground past it, was unhittable), one behind it never
+    // hit (a low pooler at 20 fps, where one 4.5 m step ended underground past it, was unhittable), one behind it never
     const dug = groundEntry(T, ox, oy, oz, r.x, r.y, r.z)
     if (dug !== null) { r.x = ox + (r.x - ox) * dug; r.y = oy + (r.y - oy) * dug; r.z = oz + (r.z - oz) * dug }
     // M117 s3: a wall stops it. Clip the step at the wall first, so a body in front of the wall is still hit, one behind it never
@@ -706,8 +713,9 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
     for (const ch of c.champs?.length ? [c.champ, ...c.champs] : [c.champ]) {
       if (ch && Math.hypot(ch.x - mx, ch.z - mz) < 4 + half) {
         const D = champDims(c, ch)   // M357 s1: ?champ2=1 = the 2.75x body (s2: or a reworked one a runner sent this page)
-        const head = segDist2(ox, oy, oz, r.x, r.y, r.z, ch.x, ch.y + D.headY, ch.z) < D.headR * D.headR
-        if (head || segDist2(ox, oy, oz, r.x, r.y, r.z, ch.x, ch.y + D.bodyY, ch.z) < D.bodyR * D.bodyR * 1.6) {
+        const fx = Math.sin(ch.yaw), fz = Math.cos(ch.yaw)   // M357 model s2: the mantle's head and chest hang FORWARD of its feet
+        const head = segDist2(ox, oy, oz, r.x, r.y, r.z, ch.x + fx * D.headZ, ch.y + D.headY, ch.z + fz * D.headZ) < D.headR * D.headR
+        if (head || segDist2(ox, oy, oz, r.x, r.y, r.z, ch.x + fx * D.bodyZ, ch.y + D.bodyY, ch.z + fz * D.bodyZ) < D.bodyR * D.bodyR * 1.6) {
           r.life = 0; hitChampion(c, T, ch, head, r.dmg, r.crit); onChamp = true; break
         }
       }
@@ -721,9 +729,9 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
           best = { h, head: false }; break }
         continue
       }
-      if (h.kind === 'crawler') {   // M120 s2: low and plated, no head to aim for; the body grows with its mass
-        const sc = crawlerScale(h.mass), br = CRAWLER.bodyR * crawlerGrowth(h.mass)   // M122: aimed at the drawn body's middle; the sphere keeps M120's size
-        if (segDist2(ox, oy, oz, r.x, r.y, r.z, h.x, h.y + CRAWLER.bodyY * sc, h.z) < br * br * 1.3) { best = { h, head: false }; break }
+      if (h.kind === 'pooler') {   // M120 s2: low and plated, no head to aim for; the body grows with its mass
+        const sc = poolerScale(h.mass), br = POOLER.bodyR * poolerGrowth(h.mass)   // M122: aimed at the drawn body's middle; the sphere keeps M120's size
+        if (segDist2(ox, oy, oz, r.x, r.y, r.z, h.x, h.y + POOLER.bodyY * sc, h.z) < br * br * 1.3) { best = { h, head: false }; break }
         continue
       }
       if (segDist2(ox, oy, oz, r.x, r.y, r.z, h.x, h.y + HEAD_Y, h.z) < HEAD_R * HEAD_R) { best = { h, head: true }; break }
@@ -794,14 +802,14 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
     if (blind && (h.state === 'chase' || h.state === 'windup')) { h.state = 'wander'; h.t = 0 }
     if (unarmed && h.state === 'windup') { h.state = 'chase' }
     let speed = 0, mx = 0, mz = 0
-    const W = c.hollows2 ? h2Walker(walkerOf(h), h.kind === 'crawler' ? Math.max(1, h.mass ?? 1) : 0, h.kind === 'shambler' && h2Stray(c, h)) : walkerOf(h)   // M358 s1: longer reach, longer tell
+    const W = c.hollows2 ? h2Walker(walkerOf(h), h.kind === 'pooler' ? Math.max(1, h.mass ?? 1) : 0, h.kind === 'shambler' && h2Stray(c, h)) : walkerOf(h)   // M358 s1: longer reach, longer tell
     switch (h.state) {
       case 'wander': {
         if (alive && !blind && (d < W.notice || (h.pack && roused.has(h.pack) && d < W.forget) || (c.hollows2 && h2Brood(c, h, d, W.forget, true)))) { h.state = 'chase'; break }   // M358 s2: a brood wakes together
-        // M120 s2: a crawler on drained ground drifts toward the nearest of its kind (to pool with it)
-        if (h.kind === 'crawler' && c.drained?.(h.x, h.z)) {
-          let o: Hollow | null = null, od = CRAWLER.seekR
-          for (const q of c.hollows) if (q !== h && q.kind === 'crawler' && q.hp > 0) { const qd = Math.hypot(q.x - h.x, q.z - h.z); if (qd < od) { od = qd; o = q } }
+        // M120 s2: a pooler on drained ground drifts toward the nearest of its kind (to pool with it)
+        if (h.kind === 'pooler' && c.drained?.(h.x, h.z)) {
+          let o: Hollow | null = null, od = POOLER.seekR
+          for (const q of c.hollows) if (q !== h && q.kind === 'pooler' && q.hp > 0) { const qd = Math.hypot(q.x - h.x, q.z - h.z); if (qd < od) { od = qd; o = q } }
           if (o) { mx = o.x - h.x; mz = o.z - h.z; speed = W.wanderSpeed * 1.4; break }
         }
         const slot = packSlot(c, h)
@@ -878,8 +886,8 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
   }
   c.hollows = c.hollows.filter(h => h.hp > 0)
   stepCrumbles(c, T, dt)   // M252: the fallen champions' ground, and the Hollows crumbling with it
-  // M120 s2: crawlers that touch on drained ground POOL into one (mass, hp, strength add); the bigger keeps its id
-  if (c.bubbles || !c.remote) mergeCrawlers(c, T)
+  // M120 s2: poolers that touch on drained ground POOL into one (mass, hp, strength add); the bigger keeps its id
+  if (c.bubbles || !c.remote) mergePoolers(c, T)
   // keep a crowd from stacking into one body
   for (let a = 0; a < c.hollows.length; a++) for (let b = a + 1; b < c.hollows.length; b++) {
     const A = c.hollows[a], B = c.hollows[b], dx = B.x - A.x, dz = B.z - A.z, d = Math.hypot(dx, dz), min = bodyR(A) + bodyR(B)

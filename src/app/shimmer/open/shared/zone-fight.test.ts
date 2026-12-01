@@ -115,7 +115,7 @@ const owners: Owners = { '2,2': 'A', '3,2': 'B' }
 
 { // the wire
   const c = fresh('A', 14)
-  for (let i = 0; i < 60; i++) spawnHollow(c, T, (i % 10) * 3, Math.floor(i / 10) * 3, i % 3 === 0 ? 'crawler' : 'shambler')
+  for (let i = 0; i < 60; i++) spawnHollow(c, T, (i % 10) * 3, Math.floor(i / 10) * 3, i % 3 === 0 ? 'pooler' : 'shambler')
   const s = encodeZoneSnap(c, { x: 0, z: 0 })
   ok(s.h.length === ZSNAP_MAX && JSON.stringify(s).length < 2048, `snap capped at ${ZSNAP_MAX} and under the 2 KB relay cap (${JSON.stringify(s).length} B)`)
   ok(decodeRows({ h: [[1, 0, 0, 0, 0, 5, 10, 0, 0, 2, 2], [2, 0, 0, 0, 0, -1, 10, 0, 0, 2, 2], ['x'], [3, 0, 0, 0, 0, 5, 10, 0, 0, 2]] }).length === 1 && decodeRows(null).length === 0, 'junk rows are dropped')

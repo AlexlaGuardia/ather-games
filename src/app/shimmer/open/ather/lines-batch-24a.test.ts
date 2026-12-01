@@ -16,7 +16,7 @@ ok(bold(row("keeper's give-bottle answer")) === M70SIDE_TEXT.handLabel, `C handL
 const main = (sec: string) => { const i = canon.indexOf(sec); const l = canon.slice(i).split('\n').find(x => x.startsWith('| **Main**')) ?? ''; return bold(l.slice('| **Main**'.length)) }
 ok(main('**The bar\'s name**') === GROWTH_LABEL, `D bar: game "${GROWTH_LABEL}" vs canon "${main("**The bar's name**")}"`)
 ok(main('**The moment') === grownLine('{name}'), `D moment: game "${grownLine('{name}')}" vs canon "${main('**The moment')}"`)
-ok(main('## E. The merging Hollow') === HOLLOW_NAMES.crawler, `E merging Hollow: game "${HOLLOW_NAMES.crawler}" vs canon "${main('## E. The merging Hollow')}"`)
+ok(main('## E. The merging Hollow') === HOLLOW_NAMES.pooler, `E merging Hollow: game "${HOLLOW_NAMES.pooler}" vs canon "${main('## E. The merging Hollow')}"`)
 ok(main('**Optional: the insect-silhouette flier**') === HOLLOW_NAMES.floater, `E flier: game "${HOLLOW_NAMES.floater}" vs canon "${main('**Optional: the insect-silhouette flier**')}"`)
 console.log(`lines-batch-24a: ${pass}/${fail}`)
 if (fail) process.exit(1)

@@ -26,7 +26,7 @@ L.push('', '**Shove (m a free shambler at 2 m is pushed away; one pull is capped
 for (const [id, n] of GUNS) L.push(`| ${n} | ${S.shoveAt(id, 2, 0).toFixed(2)} | ${S.shoveAt(id, 2, 0.61).toFixed(2)} |`)
 const NC = GUNS.map(([id]) => S.newcomer(id)), pair = S.newcomerPair()
 const nc = (r: { champ: any; pack: any }) => `champion ${r.champ.died}/200 died, ${r.champ.secs} s · pack ${r.pack.died}/60 died, ${r.pack.secs} s`
-L.push('', '**The 6% rule (wilds-teeth (8)): the newcomer bot, champion with 3 crawler adds, 200 seeds; deaths must stay at or under 12/200**', '')
+L.push('', '**The 6% rule (wilds-teeth (8)): the newcomer bot, champion with 3 pooler adds, 200 seeds; deaths must stay at or under 12/200**', '')
 GUNS.forEach(([, n], k) => L.push(`- ${n} ALONE: ${nc(NC[k])}`))
 L.push(`- **Repeater + Twins as the sidearm** (draws the Twins inside ${S.PAIR_DRAW} m, Twins in hand ${Math.round(pair.twinsShare * 100)}% of the time): ${nc(pair)}`)
 const pass = pair.champ.died <= 12 && pair.pack.died === 0

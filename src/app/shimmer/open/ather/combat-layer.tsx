@@ -15,7 +15,7 @@ import { armedGun, sigilKey } from '../shared/gun-sigil'   // M93 s4: the fitted
 import { useLoadout } from '../shared/loadout'
 import { useBirth } from '../birth-gate'
 import { weaponDef } from '../../engine/weapons'
-import { newCombat, stepCombat, punchHollow, applyNetHit, remoteH, takeNetHurts, skinOf, fire, reload, populate, revive, spawnHollow, SETTLE, topUpDue, HEAD_Y, fxOn, SHAMBLER, FLOATER, CRAWLER, crawlerScale, type Combat, type Terrain, type CombatEvent, type Hollow, type HollowKind, stepTrigger, dropBurst, swapGun, stepAway, canReload, heldGun, M151 } from './combat'
+import { newCombat, stepCombat, punchHollow, applyNetHit, remoteH, takeNetHurts, skinOf, fire, reload, populate, revive, spawnHollow, SETTLE, topUpDue, HEAD_Y, fxOn, SHAMBLER, FLOATER, POOLER, poolerScale, type Combat, type Terrain, type CombatEvent, type Hollow, type HollowKind, stepTrigger, dropBurst, swapGun, stepAway, canReload, heldGun, M151 } from './combat'
 import { live as liveSolids } from './dynamic-solids'
 import { noteCombat } from '../shared/idle-mode'
 import { noteHollowNear, SKIT } from '../shared/idle-skits'   // M126 s2
@@ -141,7 +141,7 @@ function Sheds({ c, id, mat, top, floor = 0 }: { c: React.MutableRefObject<Comba
  *  mesh, posed every frame from the sim's state. The TELL: through the wind-up it gathers in toward its core and rises, then
  *  the lunge falls forward onto you. A hit knocks it back and flings a lump (no flash: Alex dropped it, 11-19). The floater
  *  has its own body below (FlitBody). */
-/** M120 s2: the scale each crawler's body was last DRAWN at, by id (checks read it: __ather.drawnScale) */
+/** M120 s2: the scale each pooler's body was last DRAWN at, by id (checks read it: __ather.drawnScale) */
 const DRAWN_SCALE = new Map<number, number>()
 function SproutBody({ c, id, kind, world }: { c: React.MutableRefObject<Combat>; id: number; kind: SproutKind; world: React.MutableRefObject<GoopWorld> }) {
   const g = useRef<THREE.Group>(null), im = useRef<THREE.InstancedMesh>(null), puddle = useRef<THREE.MeshBasicMaterial>(null)
@@ -152,9 +152,9 @@ function SproutBody({ c, id, kind, world }: { c: React.MutableRefObject<Combat>;
   useFrame(({ clock }, dt) => {
     const h = c.current.hollows.find(k => k.id === id), M = im.current; if (!h || !g.current || !M) return
     g.current.position.set(h.x, h.y, h.z); g.current.rotation.y = h.yaw
-    if (h.kind === 'crawler') { g.current.scale.setScalar(crawlerScale(h.mass)); DRAWN_SCALE.set(id, g.current.scale.x) }   // M120 s2: a pooled one is bigger (log taper)
+    if (h.kind === 'pooler') { g.current.scale.setScalar(poolerScale(h.mass)); DRAWN_SCALE.set(id, g.current.scale.x) }   // M120 s2: a pooled one is bigger (log taper)
     const e = 1 - Math.exp(-dt * 14), s = st.current
-    const tellTo = h.state === 'windup' ? 1 - h.t / (h.kind === 'crawler' ? CRAWLER.windup : SHAMBLER.windup) : 0
+    const tellTo = h.state === 'windup' ? 1 - h.t / (h.kind === 'pooler' ? POOLER.windup : SHAMBLER.windup) : 0
     s.tell += (Math.max(0, Math.min(1, tellTo)) - s.tell) * (tellTo > s.tell ? 1 : e)   // the gather is read straight off the sim; the let-go eases
     s.fall += ((h.state === 'lunge' ? 1 : 0) - s.fall) * e
     s.walk += ((h.state === 'chase' ? 1 : h.state === 'wander' ? 0.45 : 0) - s.walk) * e
@@ -918,12 +918,12 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
         if (k) wakeChampion(C, T, k)
       }
     }
-    if ((C.bubbles || !C.remote) && popT.current <= 0) {   // the ground reading never waits for the settle (only the strays do): crawlers pool from the first frame
+    if ((C.bubbles || !C.remote) && popT.current <= 0) {   // the ground reading never waits for the settle (only the strays do): poolers pool from the first frame
       // strays thicken round an infected node; during a champion fight the waves are the only adds
       const near = nodesRef.current.some(n => !spent.current.has(n.id) && Math.hypot(n.x - feet.x, n.z - feet.z) < STRAY_R)
       const own = ownerRef.current
       const infested = own ? (x: number, z: number) => { const id = own(x, z); return !id || (!spent.current.has(id) && !probeSpent.current.has(id) && nodesRef.current.some(n => n.id === id)) } : undefined
-      C.drained = infested ?? (() => true)   // M120 s2: crawlers pool only on drained ground (cleared country stays apart)
+      C.drained = infested ?? (() => true)   // M120 s2: poolers pool only on drained ground (cleared country stays apart)
       // M156 s5: in a party the strays well up round each mate too (the host's sim, the host's ground; a mate at the champion's fight gets none)
       const ch = C.champ, mates = C.bubbles ? undefined : net.current.mates?.map(o => ({ x: o.x, z: o.z, target: ch && thereAt(C, ch, o) ? 0 : nodesRef.current.some(n => !spent.current.has(n.id) && Math.hypot(n.x - o.x, n.z - o.z) < STRAY_R) ? 11 : 7 }))
       const me = openNet()?.self

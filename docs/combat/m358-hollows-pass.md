@@ -12,7 +12,7 @@ Code: `src/app/shimmer/open/ather/hollows2.ts` (everything new), 11 small flag-g
 The offline sim `wilds-sim.ts` › `packFight`: the scripted newcomer keeper (the default Repeater, about 4 taps a second,
 about 1.2 deg of aim error, strafes, backs off a walker inside 5 m, flat open ground). The pack starts in a clump 22 m out,
 already on the keeper. A hit = any frame the keeper's hp went down. n = 200 fights a row (100 for the spirit-trio rows).
-Kinds in the code: walker = `shambler`, pooler = `crawler`, flit = `floater`.
+Kinds in the code: walker = `shambler`, pooler = `pooler` (was `crawler` until M358 s3), flit = `floater`.
 
 ## Before (flag off, today's prod)
 

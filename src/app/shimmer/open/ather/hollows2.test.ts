@@ -1,8 +1,8 @@
 // npx tsx src/app/shimmer/open/ather/hollows2.test.ts
 // BETA M358 s1 (?hollows2=1): the Hollows pass. Behaviour asserts (surge, flank, rise, reach + readable tell, lead, pack) and
 // the newborn's pack fight in the offline sim (wilds-sim.ts) against the targets in docs/combat/m358-hollows-pass.md.
-import { newCombat, spawnHollow, stepCombat, groupPack, populate, walkerOf, SHAMBLER, FLOATER, type Combat, type Hollow, type HollowKind } from './combat'
-const walkerOfMass = (m: number) => walkerOf({ kind: 'crawler', mass: m } as Hollow)
+import { newCombat, spawnHollow, stepCombat, groupPack, populate, walkerOf, asHollowKind, SHAMBLER, FLOATER, POOLER, type Combat, type Hollow, type HollowKind } from './combat'
+const walkerOfMass = (m: number) => walkerOf({ kind: 'pooler', mass: m } as Hollow)
 import { H2, hollows2On, h2Walker, h2Stray, h2EaseSink, sinkOf } from './hollows2'
 import { encodeSnap, applySnap, type NetHollow } from '../shared/fight-share'
 import { encodeRows, decodeRows, applyRows, type ZHollow } from '../shared/zone-fight'
@@ -52,7 +52,7 @@ const spread = (flag: boolean) => {
   for (let i = 0; i < 100; i++) stepCombat(u, FLAT, { x: 0, y: 0, z: 0 }, DT)
   ok(Math.hypot(g.x, g.z) > 24, 'control: flag off it walks in from 30 m')
   // a pooler never rises (it pools on drained ground; the rise is a walker's)
-  const p = on(newCombat(3)), q = spawnHollow(p, FLAT, 0, 30, 'crawler'); q.state = 'chase'
+  const p = on(newCombat(3)), q = spawnHollow(p, FLAT, 0, 30, 'pooler'); q.state = 'chase'
   for (let i = 0; i < 100; i++) stepCombat(p, FLAT, { x: 0, y: 0, z: 0 }, DT)
   ok(q.rise === undefined && !q.rose && Math.hypot(q.x, q.z) > 20, 'a pooler does not rise')
 }
@@ -142,11 +142,11 @@ const strayFight = (flag: boolean, kinds: HollowKind[], n: number) => fight(flag
   ok(off.hit === 0, 'before: a lone walker never lands')
   ok(onn.hit >= N * 0.25 && onn.taken >= 3 && onn.taken <= 15 && onn.died === 0, `after: it lands in ${onn.hit}/${N} fights for ${onn.taken.toFixed(1)} hp (25%+, 3-15 hp, no deaths)`)
 }
-// (11) THE BROOD: a crawler hit back to stagger keeps on the keeper (flag off it goes back to wandering past its notice range)
+// (11) THE BROOD: a pooler hit back to stagger keeps on the keeper (flag off it goes back to wandering past its notice range)
 {
-  const keep = (flag: boolean) => { const c = newCombat(6); if (flag) on(c); const h = spawnHollow(c, FLAT, 0, 25, 'crawler'); h.state = 'stagger'; h.t = 0.01; stepCombat(c, FLAT, { x: 0, y: 0, z: 0 }, DT); return h.state as string }
-  ok(keep(true) === 'chase' && keep(false) === 'wander', `a crawler at 25 m after a stagger: on ${keep(true)}, off ${keep(false)}`)
-  const wake = (flag: boolean) => { const c = newCombat(6); if (flag) on(c); const a = spawnHollow(c, FLAT, 0, 22, 'crawler'), b = spawnHollow(c, FLAT, 4, 26, 'crawler'); a.state = 'chase'; b.state = 'wander'; stepCombat(c, FLAT, { x: 0, y: 0, z: 0 }, DT); return b.state as string }
+  const keep = (flag: boolean) => { const c = newCombat(6); if (flag) on(c); const h = spawnHollow(c, FLAT, 0, 25, 'pooler'); h.state = 'stagger'; h.t = 0.01; stepCombat(c, FLAT, { x: 0, y: 0, z: 0 }, DT); return h.state as string }
+  ok(keep(true) === 'chase' && keep(false) === 'wander', `a pooler at 25 m after a stagger: on ${keep(true)}, off ${keep(false)}`)
+  const wake = (flag: boolean) => { const c = newCombat(6); if (flag) on(c); const a = spawnHollow(c, FLAT, 0, 22, 'pooler'), b = spawnHollow(c, FLAT, 4, 26, 'pooler'); a.state = 'chase'; b.state = 'wander'; stepCombat(c, FLAT, { x: 0, y: 0, z: 0 }, DT); return b.state as string }
   ok(wake(true) === 'chase' && wake(false) === 'wander', `a brood wakes together (on ${wake(true)}, off ${wake(false)})`)
   const W1 = h2Walker(walkerOfMass(1), 1), W3 = h2Walker(walkerOfMass(3), 3)
   ok(W3.chaseSpeed >= W1.chaseSpeed * 0.99, `a pooled body keeps its pace (${W3.chaseSpeed.toFixed(2)} vs ${W1.chaseSpeed.toFixed(2)})`)
@@ -181,6 +181,20 @@ const strayFight = (flag: boolean, kinds: HollowKind[], n: number) => fight(flag
   applyRows(zg, FLAT, 'host', decodeRows({ h: dr }), false, 0)
   ok((zg.hollows[0] as ZHollow).nsink === 1.2, 'the zone guest takes the runner\'s depth')
   void zr
+}
+// (13) M358 s3 THE RENAME: the pooler's code kind was 'crawler'. An old string reads as the pooler; the wire sends the kind's INDEX,
+// so an older peer's row (index 2, a mass) decodes as a pooler of that mass on both paths (party snapshot + zone rows)
+{
+  ok(asHollowKind('crawler') === 'pooler' && asHollowKind('pooler') === 'pooler' && asHollowKind('floater') === 'floater' && asHollowKind('nope') === 'shambler', 'alias: crawler -> pooler, unknown -> walker')
+  const c = newCombat(9), h = spawnHollow(c, FLAT, 0, 10, 'crawler' as HollowKind)
+  ok(h.kind === 'pooler' && h.mass === 1 && h.hp === POOLER.hp, `an old 'crawler' spawn is a pooler (${h.kind}, mass ${h.mass})`)
+  const old = [7, 2, 1, 2, 0, 240, 240, 1, 2] as Parameters<typeof applySnap>[2]['h'][number]   // an older host's row: id 7, kind 2, mass 2
+  const g = newCombat(4); g.remote = true; applySnap(g, FLAT, { h: [old] })
+  ok(g.hollows[0]?.kind === 'pooler' && g.hollows[0]?.mass === 2, `an older peer's party row (kind index 2) decodes as a pooler (${g.hollows[0]?.kind}, mass ${g.hollows[0]?.mass})`)
+  const zr = encodeRows([{ ...h, mass: 3 } as ZHollow])
+  ok(zr[0][1] === 2, `the zone row still sends index 2 for a pooler (${zr[0][1]})`)
+  const zg = newCombat(5); zg.bubbles = true; applyRows(zg, FLAT, 'host', decodeRows({ h: zr }), false, 0)
+  ok(zg.hollows[0]?.kind === 'pooler' && zg.hollows[0]?.mass === 3, `a zone row decodes as a pooler of its mass (${zg.hollows[0]?.kind}, ${zg.hollows[0]?.mass})`)
 }
 void FLOATER
 console.log(`hollows2.test: ${pass} passed, ${fail} failed`)

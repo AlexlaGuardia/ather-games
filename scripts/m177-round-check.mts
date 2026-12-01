@@ -1,9 +1,9 @@
 // ── BETA M175 + M177: ROUNDS ON THE LIVE PAGE ─────────────────────────────────────────────────────────────────────────
 // A fresh profile out into the Wilds (m120-merge-check's route), then:
 //   1. the held Repeater's round flies at its M177 speed (72 m/s, was 40) and carries its gun (the streak is drawn as that gun's)
-//   2. LOW FPS (CDP CPU throttle x6; the game caps a step at 1/20 s): rounds fired from the eye at a low crawler 6 m off, at
+//   2. LOW FPS (CDP CPU throttle x6; the game caps a step at 1/20 s): rounds fired from the eye at a low pooler 6 m off, at
 //      the gun's speed and at 90 m/s (m120-merge-check's), each lands (>= 90%). Before M175 a step that ended underground
-//      past the crawler was stopped before the hit test.
+//      past the pooler was stopped before the hit test.
 //   3. 0 page errors. --shots before|after: a screenshot per gun's rounds into --out (our own renders, docs/looks/m177-*).
 //   npx tsx scripts/m177-round-check.mts [--desk] [--shots after] [--url https://ather.games] [--out dir]
 import puppeteer from 'puppeteer-core'
@@ -63,7 +63,7 @@ try {
     for (let i = 0; i < 20; i++) {
       await clear()
       const s = await stt(), a = (i / 20) * Math.PI * 2, cx = s.x + Math.sin(a) * 6, cz = s.z + Math.cos(a) * 6
-      const id = await C(`const h = { id: C.nextId++, kind: 'crawler', mass: 1, x: ${cx}, y: A.state().py, z: ${cz}, yaw: 0, hp: 1000, maxHp: 1000, state: 'stagger', t: 99, wx: ${cx}, wz: ${cz}, lx: 0, lz: 0, hitFlash: 0, hitThisLunge: false }; C.hollows.push(h); return h.id`) as number
+      const id = await C(`const h = { id: C.nextId++, kind: 'pooler', mass: 1, x: ${cx}, y: A.state().py, z: ${cz}, yaw: 0, hp: 1000, maxHp: 1000, state: 'stagger', t: 99, wx: ${cx}, wz: ${cz}, lx: 0, lz: 0, hitFlash: 0, hitThisLunge: false }; C.hollows.push(h); return h.id`) as number
       await sleep(400)
       const fired = await C(`const h = C.hollows.find(q => q.id === ${id}); if (!h) return null
         const s = A.state(), ex = s.px, ey = s.py + 1.5, ez = s.pz, ty = h.y + 0.35 * (A.drawnScale(h.id) ?? 0.5)
@@ -76,7 +76,7 @@ try {
       n++; if (after.hp < fired) hit++
       steps.push(after.step)
     }
-    ok(n >= 15 && hit >= Math.ceil(n * 0.9), `2. low fps (${fps.toFixed(1)} fps), ${speed} m/s at a low crawler 6 m off: ${hit} / ${n} rounds landed`)
+    ok(n >= 15 && hit >= Math.ceil(n * 0.9), `2. low fps (${fps.toFixed(1)} fps), ${speed} m/s at a low pooler 6 m off: ${hit} / ${n} rounds landed`)
   }
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
   await clear()

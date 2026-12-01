@@ -111,7 +111,7 @@ export function paper(id: string) {
     reach: g.projSpeed * g.projLife,
   }
 }
-/** the 6% rule (wilds-teeth (8), M151): a newcomer bot with THIS gun alone, 200 seeds: champion (3 crawler adds) and a 3S+1F pack */
+/** the 6% rule (wilds-teeth (8), M151): a newcomer bot with THIS gun alone, 200 seeds: champion (3 pooler adds) and a 3S+1F pack */
 export function newcomer(id: string, seeds = 200): { champ: Summary; pack: Summary } {
   return withTwins(() => {
     const was = SIM.gun; SIM.gun = id

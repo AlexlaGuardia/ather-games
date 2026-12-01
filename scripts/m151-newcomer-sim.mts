@@ -3,15 +3,15 @@ const C=await import(A+'combat.ts'), W=await import(A+'wilds-sim.ts'), CH=await 
 const ALL=['repeater','roar','lance','charred-rifle'], seeds=Array.from({length:200},(_,i)=>1001+i*13)
 const orig=new Map(G.RANGE_GUNS.map((g:any)=>[g.id,{...g}]))
 const OLD={gun:{fireCd:.16}} // the Repeater before M151
-const H={...C.SHAMBLER},F={...C.FLOATER},K={...C.CRAWLER},CP={...CH.CHAMP},WH={...CH.WAVE_HP}
+const H={...C.SHAMBLER},F={...C.FLOATER},K={...C.POOLER},CP={...CH.CHAMP},WH={...CH.WAVE_HP}
 function row(label:string,gun:string,hold:string[],shell:boolean,o:any={}){
   C.M151.hold=hold;C.M151.shell=shell;W.SIM.gun=gun
   const g=G.RANGE_GUNS.find((x:any)=>x.id===gun);Object.assign(g,orig.get(gun),o.gun??{})
-  Object.assign(C.SHAMBLER,H,{hp:Math.round(H.hp*(o.hp??1)),damage:Math.round(H.damage*(o.dmg??1))});Object.assign(C.FLOATER,F,{hp:Math.round(F.hp*(o.hp??1)),damage:Math.round(F.damage*(o.dmg??1))});Object.assign(C.CRAWLER,K,{hp:Math.round(K.hp*(o.hp??1)),damage:Math.round(K.damage*(o.dmg??1))});Object.assign(CH.CHAMP,CP,{barHp:Math.round(CP.barHp*(o.champ??o.hp??1))});Object.assign(CH.WAVE_HP,{shambler:Math.round(WH.shambler*(o.hp??1)),floater:Math.round(WH.floater*(o.hp??1))})
+  Object.assign(C.SHAMBLER,H,{hp:Math.round(H.hp*(o.hp??1)),damage:Math.round(H.damage*(o.dmg??1))});Object.assign(C.FLOATER,F,{hp:Math.round(F.hp*(o.hp??1)),damage:Math.round(F.damage*(o.dmg??1))});Object.assign(C.POOLER,K,{hp:Math.round(K.hp*(o.hp??1)),damage:Math.round(K.damage*(o.dmg??1))});Object.assign(CH.CHAMP,CP,{barHp:Math.round(CP.barHp*(o.champ??o.hp??1))});Object.assign(CH.WAVE_HP,{shambler:Math.round(WH.shambler*(o.hp??1)),floater:Math.round(WH.floater*(o.hp??1))})
   const out:string[]=[]
   for(const trio of [false,true]){W.SIM.trio=trio
    const p=W.summarise(seeds.map(s=>W.packFight(s,['shambler','shambler','shambler','floater'],C.groupPack)))
-   const p2=W.summarise(seeds.map(s=>W.packFight(s,['shambler','shambler','shambler','shambler','shambler','floater','crawler','crawler'],C.groupPack)))
+   const p2=W.summarise(seeds.map(s=>W.packFight(s,['shambler','shambler','shambler','shambler','shambler','floater','pooler','pooler'],C.groupPack)))
    const c=W.summarise(seeds.map(s=>W.championFight(s,3)));out.push(`pack4 d${p.died} ${p.secs}s hurt${p.taken} | pack8 d${p2.died} ${p2.secs}s hurt${p2.taken} | champ d${c.died} ${c.secs}s hurt${c.taken} unfin${c.n-c.cleared-c.died}`)}
   console.log(label.padEnd(34),'ALONE',out[0],' TRIO',out[1]);W.SIM.trio=false}
 const step=process.argv[2]

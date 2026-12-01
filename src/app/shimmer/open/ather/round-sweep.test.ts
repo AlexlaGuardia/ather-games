@@ -1,9 +1,9 @@
 // npx tsx src/app/shimmer/open/ather/round-sweep.test.ts
 // BETA M175 + M177: a round's WHOLE step is tested against Hollows, up to where it enters the ground (or a wall). Before,
 // a round whose step ended underground was stopped BEFORE the hit test, so at a low frame rate (or with a faster round) a
-// low crawler right in its path was unhittable; and the near-cull read the step's END, so a body near its START was skipped.
+// low pooler right in its path was unhittable; and the near-cull read the step's END, so a body near its START was skipped.
 import { wakeChampion, CHAMP } from './champion'
-import { newCombat, spawnHollow, stepCombat, groundEntry, throughGround, crawlerScale, CRAWLER, BODY_Y, type Terrain } from './combat'
+import { newCombat, spawnHollow, stepCombat, groundEntry, throughGround, poolerScale, POOLER, BODY_Y, type Terrain } from './combat'
 let pass = 0, fail = 0
 const ok = (c: boolean, m: string) => { if (c) { pass++; console.log('  ok', m) } else { fail++; console.log('  x', m) } }
 const flat: Terrain = { heightAt: () => 0, walkable: () => true } as unknown as Terrain
@@ -13,14 +13,14 @@ const shoot = (c: C, from: { x: number; y: number; z: number }, to: { x: number;
   const dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z, l = Math.hypot(dx, dy, dz)
   c.rounds.push({ x: from.x, y: from.y, z: from.z, vx: dx / l * speed, vy: dy / l * speed, vz: dz / l * speed, life: 2, dmg: 1000, crit: 1000 } as never)
 }
-const held = (c: C, T: Terrain, x: number, z: number, kind: 'crawler' | 'shambler' = 'crawler') => { const h = spawnHollow(c, T, x, z, kind); h.state = 'stagger'; h.t = 99; return h }
+const held = (c: C, T: Terrain, x: number, z: number, kind: 'pooler' | 'shambler' = 'pooler') => { const h = spawnHollow(c, T, x, z, kind); h.state = 'stagger'; h.t = 99; return h }
 
-// 1. M175: a low crawler 6 m off, a round aimed down at its body at 90 m/s; at 20 / 10 / 5 fps a step ends underground past it
+// 1. M175: a low pooler 6 m off, a round aimed down at its body at 90 m/s; at 20 / 10 / 5 fps a step ends underground past it
 for (const dt of [0.05, 0.1, 0.2]) {
   const c = newCombat(1), h = held(c, flat, 0, -6)
-  shoot(c, { x: 0, y: 1.5, z: -0.4 }, { x: 0, y: CRAWLER.bodyY * crawlerScale(1), z: -6 }, 90)
+  shoot(c, { x: 0, y: 1.5, z: -0.4 }, { x: 0, y: POOLER.bodyY * poolerScale(1), z: -6 }, 90)
   for (let i = 0; i < 10 && c.rounds.length; i++) stepCombat(c, flat, feet, dt)
-  ok(h.hp <= 0 || !c.hollows.includes(h), `1. dt ${dt}: the crawler under the round's last step is hit (hp ${h.hp})`)
+  ok(h.hp <= 0 || !c.hollows.includes(h), `1. dt ${dt}: the pooler under the round's last step is hit (hp ${h.hp})`)
   ok(c.rounds.length === 0, `   dt ${dt}: the round is spent`)
 }
 // 2. the ground still shields: a crest between the keeper and a Hollow takes the round, however big the step

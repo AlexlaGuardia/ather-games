@@ -6,7 +6,7 @@
 //   3. THE TELL CAP: five walkers round the keeper, never more than two winding up at once
 //   (s2: leg 2 is a PACK member's rise: a lone walker is a stray now, leg 5)
 //   5. s2 THE STRAY: a lone walker 12 m out sinks and comes up close (stray.riseR 1.8-2.6), then winds up at once (its rise was the tell)
-//   6. s2 THE BROOD: a wandering crawler 4 m from a brood mate that is on the keeper wakes with it
+//   6. s2 THE BROOD: a wandering pooler 4 m from a brood mate that is on the keeper wakes with it
 //   7. s2 THE RISE ON THE WIRE: two pages in a throwaway party (H hosts, both ?hollows2=1): H's walker sinks; N's copy of it goes
 //      under its ground (y < -0.8) and stands again. Skip with --no-guest.
 //   4. 1280x800, 0 page errors. Run on the EliteDesk only (the Wilds): tools/edesk-check.sh scripts/m358-hollows2-check.mts
@@ -126,13 +126,13 @@ try {
   // ── 6. the brood ──
   {
     await clear()
-    await p.evaluate(() => { const A = (window as any).__ather; A.spawn(0, -18, 'crawler'); A.spawn(4, -22, 'crawler') })
+    await p.evaluate(() => { const A = (window as any).__ather; A.spawn(0, -18, 'pooler'); A.spawn(4, -22, 'pooler') })
     const woke = await p.evaluate(() => new Promise(res => {
       const C = (window as any).__ather.combat(), [a, b] = C.hollows.slice(-2), t0 = C.clock ?? 0
       a.state = 'chase'; b.state = 'wander'; b.t = 99
       const iv = setInterval(() => { if (b.state === 'chase' || (C.clock ?? 0) - t0 > 2) { clearInterval(iv); res(b.state) } }, 25)
     }))
-    ok(woke === 'chase', `6. the brood: a wandering crawler beside a chasing one wakes with it (${woke})`)
+    ok(woke === 'chase', `6. the brood: a wandering pooler beside a chasing one wakes with it (${woke})`)
   }
   await clear()
   ok(errs.length === 0, `4. 1280x800, 0 page errors${errs.length ? `: ${errs.join(' | ')}` : ''}`)

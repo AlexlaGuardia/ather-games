@@ -40,7 +40,7 @@ const seeds = Array.from({ length: 100 }, (_, i) => 3 + i * 7), off = (r: number
 {
   const src = readFileSync(new URL('./combat-layer.tsx', import.meta.url), 'utf8'), gate = 'if (topUpDue(popT.current, settled.current)) { popT.current = 1.5; populate('
   ok(src.split('populate(C,').length === 2 && src.includes(gate + 'C,'), 'combat-layer gates its top-up on it (its one populate call)')
-  // the ground reading (crawlers pool on it) does NOT wait for the settle: it was null for the first seconds on prod (aad114fd, m120-merge-check)
+  // the ground reading (poolers pool on it) does NOT wait for the settle: it was null for the first seconds on prod (aad114fd, m120-merge-check)
   const at = src.indexOf('C.drained = infested'), open = src.lastIndexOf('if (!C.remote && popT.current <= 0) {', at)
   ok(at > 0 && open > 0 && at < src.indexOf(gate) && !src.slice(open, at).includes('topUpDue'), 'C.drained is set before the gate')
 }

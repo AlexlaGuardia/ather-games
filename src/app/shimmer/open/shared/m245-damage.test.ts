@@ -4,7 +4,7 @@
 import { RANGE_GUNS, firedGun, M265_STATS, M245_DEFAULT_GUN, M245_BEFORE, M245_DAMAGE, M245_CHAMP_SCALE, M245_HOLLOW_SCALE, HEAD_MULT, BACKBONE_DAMAGE, type RangeGun } from './gunplay'
 import { BENCH_GUNS, GRINDER_GUN, heldDps } from './gun-bench'
 import { TWINS_GUN } from './twins-sim'
-import { SHAMBLER, CRAWLER, FLOATER, FX } from '../ather/combat'
+import { SHAMBLER, POOLER, FLOATER, FX } from '../ather/combat'
 import { CHAMP, WAVE_HP, CHAMP_BAR_HP, CHAMP_SCALE } from '../ather/champion'
 import { FIST_DMG } from './boop'
 import { FIGHT } from './spirit-fight'
@@ -17,7 +17,7 @@ const live = <G extends RangeGun>(g: G): G => firedGun(g)
 const gun = (id: string) => live(BENCH_GUNS.find(g => g.id === id)!)
 
 // (1) Alex's numbers, exactly
-ok(SHAMBLER.hp === 150 && CRAWLER.hp === 120 && FLOATER.hp === 100, `Hollow hp ${SHAMBLER.hp}/${CRAWLER.hp}/${FLOATER.hp} = 150/120/100`)
+ok(SHAMBLER.hp === 150 && POOLER.hp === 120 && FLOATER.hp === 100, `Hollow hp ${SHAMBLER.hp}/${POOLER.hp}/${FLOATER.hp} = 150/120/100`)
 // M265 (meaning MOVED, Alex 11-28 bench): Lance 108 -> 98.1, Charred 77 -> 68.5, Grinder 29 -> 30.5 as fired (his damage dial); the
 // Repeater's M245 18 rides his 0.35 s fire interval, which keeps its damage a second (18 x 0.35 / 0.22 a round, as his bench showed it)
 // M150 s6 (Alex 11-29 "ship his stats too"): the Backbone 24 -> 22.1 a round as fired (his open:gun-stats.v1), re-pinned, never retuned
@@ -37,16 +37,16 @@ ok(Math.abs(gun('lance').crit - 209.9) < 1e-9 && Math.abs(gun('charred-rifle').c
 
 // (3) the table
 const before = (g: RangeGun): RangeGun => { const o = M245_BEFORE[g.id]; return o ? { ...g, damage: o.damage, crit: o.crit, pellets: o.pellets ?? g.pellets } : g }
-const OLD_HP = { shambler: 45, crawler: 35, floater: 30 }, NEW_HP = { shambler: SHAMBLER.hp, crawler: CRAWLER.hp, floater: FLOATER.hp }
+const OLD_HP = { shambler: 45, pooler: 35, floater: 30 }, NEW_HP = { shambler: SHAMBLER.hp, pooler: POOLER.hp, floater: FLOATER.hp }
 const shots = (hp: number, a: number) => Math.ceil(hp / a - 1e-9)
 const OLD_GRINDER = { damage: 13.5, crit: 21.4, pellets: 1 }, OLD_TWINS = { damage: 4.2, crit: 5.6, pellets: 8 }
-const rows: string[] = ['| gun | body/round old -> new | head/round old -> new | shambler body | shambler head | crawler body | floater body |', '|---|---|---|---|---|---|---|']
+const rows: string[] = ['| gun | body/round old -> new | head/round old -> new | shambler body | shambler head | pooler body | floater body |', '|---|---|---|---|---|---|---|']
 for (const row of [...RANGE_GUNS, GRINDER_GUN, TWINS_GUN]) {
   const g = live(row), ob0 = row.id === 'grinder' || row.id === 'twins' ? null : live(before(row))
   const o = row.id === 'grinder' ? OLD_GRINDER : row.id === 'twins' ? OLD_TWINS : { damage: ob0!.damage, crit: ob0!.crit, pellets: ob0!.pellets }
   const ob = o.damage * o.pellets, oh = o.crit * o.pellets, nb = g.damage * g.pellets, nh = g.crit * g.pellets
   const oldHeadSh = g.id === 'lance' ? 1 : shots(OLD_HP.shambler, oh)   // the M150 s5 headKill rule
-  rows.push(`| ${g.id} | ${+ob.toFixed(1)} -> ${+nb.toFixed(1)} | ${+oh.toFixed(1)} -> ${+nh.toFixed(1)} | ${shots(OLD_HP.shambler, ob)} -> ${shots(NEW_HP.shambler, nb)} | ${oldHeadSh} -> ${shots(NEW_HP.shambler, nh)} | ${shots(OLD_HP.crawler, ob)} -> ${shots(NEW_HP.crawler, nb)} | ${shots(OLD_HP.floater, ob)} -> ${shots(NEW_HP.floater, nb)} |`)
+  rows.push(`| ${g.id} | ${+ob.toFixed(1)} -> ${+nb.toFixed(1)} | ${+oh.toFixed(1)} -> ${+nh.toFixed(1)} | ${shots(OLD_HP.shambler, ob)} -> ${shots(NEW_HP.shambler, nb)} | ${oldHeadSh} -> ${shots(NEW_HP.shambler, nh)} | ${shots(OLD_HP.pooler, ob)} -> ${shots(NEW_HP.pooler, nb)} | ${shots(OLD_HP.floater, ob)} -> ${shots(NEW_HP.floater, nb)} |`)
 }
 // champion time-to-kill: all 3 bars, trigger held, every pellet on (heldDps); body and head
 const OLD_BAR = 150, bars = CHAMP.bars
@@ -81,7 +81,7 @@ ok(Math.abs(CHAMP_SCALE - 500 / 150) < 1e-12, 'the champion scale = the 500 bar 
 ok(WAVE_HP.shambler === Math.round(30 * CHAMP_SCALE) && WAVE_HP.floater === Math.round(20 * CHAMP_SCALE) && WAVE_HP.shambler === 100 && WAVE_HP.floater === 67, `wave adds ${JSON.stringify(WAVE_HP)} (54 / 36 at the 270 bar)`)
 ok(Math.abs(WAVE_HP.shambler / CHAMP.barHp - Math.round(30 * M245_CHAMP_SCALE) / M245_BAR) < 0.002 && Math.abs(WAVE_HP.floater / CHAMP.barHp - Math.round(20 * M245_CHAMP_SCALE) / M245_BAR) < 0.002, 'wave adds : bar = M245\'s ratio')
 void [mbn, mbo, mhn, mho, rb, rh]
-ok(gun('lance').crit < CHAMP.barHp && gun('lance').crit < CRAWLER.hp * 2, 'a Lance head does NOT drop a champion bar or a merged (mass 2) crawler')
+ok(gun('lance').crit < CHAMP.barHp && gun('lance').crit < POOLER.hp * 2, 'a Lance head does NOT drop a champion bar or a merged (mass 2) pooler')
 ok(CHAMP_DPS_MAX >= 216 * 1.3 * 2, 'the guest DPS cap fits two amped Lance heads a second')
 void M245_DAMAGE
 

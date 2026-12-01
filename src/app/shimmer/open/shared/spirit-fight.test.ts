@@ -174,7 +174,7 @@ function fight(o: Opt = {}) {
     ok(whoTurns(C, K, { x: 1, z: -2 }, h) === o, 'the one the keeper is not shooting turns first'); o.state = 'wander'; ok(whoTurns(C, K, { x: 1, z: -2 }, h) === h, 'else the one she hit')
     h.z = -FIGHT.drawR - 1; ok(whoTurns(C, K, { x: 1, z: -9 }, h) === null, 'never one far from the keeper') }
   // combat.ts alone: a lure pulls a walker, which stops short, never winds up at it, and forgets the keeper no longer than the lure
-  for (const kind of ['shambler', 'crawler'] as HollowKind[]) {
+  for (const kind of ['shambler', 'pooler'] as HollowKind[]) {
     const C = newCombat(6), h = spawnHollow(C, FLAT, 9, -9, kind), spot = { x: 14, z: -9 }; h.state = 'chase'; let min = 99, wound = 0
     for (let t = 0; t < 8; t += DT) { C.lures = new Map([[h.id, spot]]); stepCombat(C, FLAT, feet, DT); min = Math.min(min, Math.hypot(h.x - spot.x, h.z - spot.z)); if (h.state !== 'chase') wound++ }
     ok(min <= LURE_STOP && min > LURE_STOP - 0.1 && wound === 0 && C.keeper.hp === 100, `${kind}: comes to the lure, stops ${min.toFixed(2)} m short, never winds up`)
@@ -182,14 +182,14 @@ function fight(o: Opt = {}) {
     const D = newCombat(6), g = spawnHollow(D, FLAT, 0.8, 0, kind); g.state = 'chase'; for (let t = 0; t < 3; t += DT) { D.lures = new Map([[g.id, { x: 14, z: 0 }]]); stepCombat(D, FLAT, feet, DT) }
     ok(D.keeper.hp < 100, `${kind}: a keeper in its way is still lunged at`)
   }
-  { const run = (f: (C: Combat) => void) => { const C = newCombat(8); for (let i = 0; i < 5; i++) spawnHollow(C, FLAT, i * 2 - 4, -12, i === 4 ? 'floater' : i === 3 ? 'crawler' : 'shambler').state = 'chase'
+  { const run = (f: (C: Combat) => void) => { const C = newCombat(8); for (let i = 0; i < 5; i++) spawnHollow(C, FLAT, i * 2 - 4, -12, i === 4 ? 'floater' : i === 3 ? 'pooler' : 'shambler').state = 'chase'
       for (let t = 0; t < 12; t += DT) { f(C); stepCombat(C, FLAT, feet, DT) } return JSON.stringify([C.hollows, C.spits, C.keeper.hp]) }
     ok(run(() => {}) === run(C => { C.lures = new Map([[999, { x: 0, z: 0 }]]) }) && run(() => {}) !== run(C => { C.lures = new Map([[1, { x: 9, z: -9 }]]) }), 'no lure of its own: a Hollow moves byte for byte as before') }
   // the whole brain, live Hollows: she leads it, one at a time, inside the tether, for FIGHT.chase s; never reached; then back
   let chases = 0, min = 99, far = 0, two = 0, longest = 0, acted = 0, floats = 0, stale = 0, moved = 0, toKeeper = 0, hurtAt = 0, leftover = 0
   for (let seed = 1; seed <= 40; seed++) {
     const C = newCombat(seed), F = newSpiritFight(seed), at = [0, 1, 2].map(i => ({ id: 'p' + i, x: i - 1, z: 2 })), T: Record<string, number> = {}
-    const hs = (['shambler', 'shambler', 'crawler', 'floater'] as HollowKind[]).map((k, i) => { const h = spawnHollow(C, FLAT, i * 3 - 4, -11, k); h.state = 'chase'; h.hp = h.maxHp = 1e4; return h })
+    const hs = (['shambler', 'shambler', 'pooler', 'floater'] as HollowKind[]).map((k, i) => { const h = spawnHollow(C, FLAT, i * 3 - 4, -11, k); h.state = 'chase'; h.hp = h.maxHp = 1e4; return h })
     let next = 0.3, wasLured = new Map<number, number>()
     for (let t = 0; t < 40; t += DT) {
       C.keeper.hp = 100; const before = healthOf(C)

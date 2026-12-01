@@ -2,7 +2,7 @@
 // "newcomer" keeper on flat open ground: hip-fires the Repeater at a human tap rate with a little aim error, backs off a
 // shambler that gets close, strafes otherwise, and steps out of a champion's tell. No React, no three: it drives
 // combat.ts / champion.ts exactly as the scene does. Numbers, not a pass/fail: wilds-teeth.test.ts asserts on them.
-import { newCombat, spawnHollow, stepCombat, fire, stepTrigger, heldGun, M151, BODY_Y, CRAWLER, crawlerScale, type Combat, type Terrain, type HollowKind } from './combat'
+import { newCombat, spawnHollow, stepCombat, fire, stepTrigger, heldGun, M151, BODY_Y, POOLER, poolerScale, type Combat, type Terrain, type HollowKind } from './combat'
 import { newSpiritFight, stepSpirits, noteKeeper, healthOf, type SpiritFight } from '../shared/spirit-fight'
 import { RANGE_GUNS } from '../shared/gunplay'
 import { wakeChampion, champVulnerable, tellOf, windupOf, CHAMP } from './champion'
@@ -23,7 +23,7 @@ function botStep(c: Combat, feet: { x: number; y: number; z: number }, t: number
   for (const h of c.hollows) {
     if (h.sink !== undefined && h.sink > 1) continue   // M358 s2 (?hollows2=1 only: flag off nothing sinks): a Hollow under its ground is out of sight
     const d = Math.hypot(h.x - feet.x, h.z - feet.z)
-    if (!near || d < near.d) near = { x: h.x, y: h.kind === 'floater' ? h.y : h.kind === 'crawler' ? h.y + CRAWLER.bodyY * crawlerScale(h.mass) : h.y + BODY_Y, z: h.z, d, shambler: h.kind !== 'floater' }
+    if (!near || d < near.d) near = { x: h.x, y: h.kind === 'floater' ? h.y : h.kind === 'pooler' ? h.y + POOLER.bodyY * poolerScale(h.mass) : h.y + BODY_Y, z: h.z, d, shambler: h.kind !== 'floater' }
   }
   // what to shoot: adds that are close first, else the champion when it can be hurt, else the nearest Hollow
   let aimAt: { x: number; y: number; z: number } | null = near
@@ -107,7 +107,7 @@ function runFight(c: Combat, feet: { x: number; y: number; z: number }, done: ()
  *  one pack when the build has packs; null = the old loose strays. */
 export function packFight(seed: number, kinds: HollowKind[], group?: (c: Combat, ids: number[]) => void, drained = false): FightResult {
   const c = simCombat(seed), feet = { x: 0, y: 0, z: 0 }
-  if (drained) c.drained = () => true   // M120 s2: all of it drained ground, so crawlers pool (the worst case)
+  if (drained) c.drained = () => true   // M120 s2: all of it drained ground, so poolers pool (the worst case)
   const ids: number[] = []
   kinds.forEach((k, i) => {
     const a = 0.3 + i * 0.5, h = spawnHollow(c, FLAT, Math.cos(a) * 2 + 22, Math.sin(a) * 2, k)
@@ -118,11 +118,11 @@ export function packFight(seed: number, kinds: HollowKind[], group?: (c: Combat,
 }
 
 /** The first-settlement champion (Lamps Out's node fight): three bars, two waves, the adds included. */
-export function championFight(seed: number, crawlers = 0): FightResult {
+export function championFight(seed: number, poolers = 0): FightResult {
   const c = simCombat(seed), feet = { x: 0, y: 0, z: 16 }
   wakeChampion(c, FLAT, { id: 'sim:0', tile: 't', biome: 0, x: 0, z: 0, i: 0, j: 0 } as Parameters<typeof wakeChampion>[2])
-  // M120 s2: a brood of crawlers already on the node's drained ground when it wakes: they pool and join the fight
-  if (crawlers) { c.drained = () => true; for (let i = 0; i < crawlers; i++) { const h = spawnHollow(c, FLAT, -10 + i * 1.2, -6, 'crawler'); h.state = 'chase' } }
+  // M120 s2: a brood of poolers already on the node's drained ground when it wakes: they pool and join the fight
+  if (poolers) { c.drained = () => true; for (let i = 0; i < poolers; i++) { const h = spawnHollow(c, FLAT, -10 + i * 1.2, -6, 'pooler'); h.state = 'chase' } }
   return run(c, feet, () => !c.champ && c.hollows.length === 0, seed)
 }
 
@@ -137,11 +137,11 @@ export function summarise(rs: FightResult[]): Summary {
  *  (a kiting bot with its own Repeater, its own clip, its hp from 'hurt-other'); `style` via SIM.style (newborn = the old bot,
  *  kite = a tester holding 13-17 m off). `blows` = what the champion's own attacks did to the keeper (a frame where it acted),
  *  the rest of `taken` is its volley's spits and its adds. Timeout 480 s (a 2-4 min fight must fit). */
-export function championDuel(seed: number, o: { champ2?: boolean; duo?: boolean; crawlers?: number; timeout?: number } = {}): FightResult {
+export function championDuel(seed: number, o: { champ2?: boolean; duo?: boolean; poolers?: number; timeout?: number } = {}): FightResult {
   const c = simCombat(seed), feet = { x: 0, y: 0, z: 16 }
   if (o.champ2) c.champ2 = true
   wakeChampion(c, FLAT, { id: 'sim:0', tile: 't', biome: 0, x: 0, z: 0, i: 0, j: 0 } as Parameters<typeof wakeChampion>[2])
-  if (o.crawlers) { c.drained = () => true; for (let i = 0; i < o.crawlers; i++) { const h = spawnHollow(c, FLAT, -10 + i * 1.2, -6, 'crawler'); h.state = 'chase' } }
+  if (o.poolers) { c.drained = () => true; for (let i = 0; i < o.poolers; i++) { const h = spawnHollow(c, FLAT, -10 + i * 1.2, -6, 'pooler'); h.state = 'chase' } }
   const mate = o.duo ? { id: 'mate', x: 8, y: 0, z: 14, hp: c.keeper.maxHp, ammo: c.gun.clip, reloading: 0, sinceShot: 99, bloom: 0 } : null
   if (mate) c.others = [mate]
   let s = seed * 2654435761 >>> 0

@@ -50,7 +50,7 @@ try {
   // ── 1. packs, with the raised HP ──
   // KNOWN (BETA M120 s3b): now and then the first top-up after the veil rings the OLD zone's spot (strays 105-130 m out, some culled
   // 1.5 s of sim later, a pack picked from them gone mid-measure). A field not ringed on the walker (55-100 m + pack spread) is dropped
-  // ONCE, said out loud, and the next top-up is the one measured. Taken at once: a crawler brood pools with time
+  // ONCE, said out loud, and the next top-up is the one measured. Taken at once: a pooler brood pools with time
   const six = () => poll(async () => (await C('return C.hollows.length')) >= 6, 30000)
   await six()
   const far = await C('const a = window.__ather.state(); return Math.max(0, ...C.hollows.map(h => Math.hypot(h.x - a.px, h.z - a.pz)))') as number
@@ -58,10 +58,10 @@ try {
   const hs = await C('return C.hollows.map(h => ({ id: h.id, kind: h.kind, pack: h.pack, maxHp: h.maxHp, x: h.x, z: h.z, st: h.state }))') as { id: number; kind: string; pack?: number; maxHp: number; x: number; z: number; st: string }[]
   console.log(`   first top-up: ${JSON.stringify(await p.evaluate(() => (window as any).__firstUp))}`)
   const packs = new Map<number, typeof hs>(); for (const h of hs) if (h.pack) packs.set(h.pack, [...(packs.get(h.pack) ?? []), h])
-  // M120 s2: a crawler brood is loose strays by design (they pool instead): only shamblers/floaters must be in packs
-  ok(hs.length >= 6 && hs.filter(h => h.kind !== 'crawler').every(h => !!h.pack), `1. ${hs.length} strays, shamblers/floaters all in packs (${hs.filter(h => h.kind !== 'crawler' && !h.pack).length} loose; ${hs.filter(h => h.kind === 'crawler').length} crawlers)`)
+  // M120 s2: a pooler brood is loose strays by design (they pool instead): only shamblers/floaters must be in packs
+  ok(hs.length >= 6 && hs.filter(h => h.kind !== 'pooler').every(h => !!h.pack), `1. ${hs.length} strays, shamblers/floaters all in packs (${hs.filter(h => h.kind !== 'pooler' && !h.pack).length} loose; ${hs.filter(h => h.kind === 'pooler').length} poolers)`)
   ok([...packs.values()].some(ms => ms.length >= 3), `   ${packs.size} packs, sizes ${[...packs.values()].map(ms => ms.length).join(',')}`)
-  ok(hs.every(h => h.maxHp === ({ shambler: 150, crawler: 120, floater: 100 } as Record<string, number>)[h.kind]   /* M245 57ec84f5: Hollows 150 / 120 / 100 */), `   HP raised: ${[...new Set(hs.map(h => `${h.kind} ${h.maxHp}`))].join(', ')}`)
+  ok(hs.every(h => h.maxHp === ({ shambler: 150, pooler: 120, floater: 100 } as Record<string, number>)[h.kind]   /* M245 57ec84f5: Hollows 150 / 120 / 100 */), `   HP raised: ${[...new Set(hs.map(h => `${h.kind} ${h.maxHp}`))].join(', ')}`)
   // ── 2. a pack moves together (the biggest wandering pack, ~15 s of sim) ──
   {
     const [pid] = [...packs.entries()].sort((a, b) => b[1].length - a[1].length)[0]

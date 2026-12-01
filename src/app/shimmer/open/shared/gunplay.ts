@@ -84,7 +84,7 @@ export function m265Bake(g: RangeGun): RangeGun {
   return { ...out, damage: fired * k, crit: firedCrit * k }
 }
 /** M245 (Alex 11-27, BETA M245): the open world's BODY damage a round, every gun re-numbered with the Hollows' hp (shambler 45 -> 150,
- *  crawler 35 -> 120, floater 30 -> 100). engine/weapons.ts (play3d's guns) is untouched: these are applied over its values, as M177's
+ *  pooler 35 -> 120, floater 30 -> 100). engine/weapons.ts (play3d's guns) is untouched: these are applied over its values, as M177's
  *  speeds are. Champions (champion.ts CHAMP.barHp) are scaled by M245_CHAMP_SCALE so their time-to-kill holds. */
 export const M245_DAMAGE: Record<string, number> = { repeater: 18, spitter: 16, backbone: BACKBONE_DAMAGE, roar: 12, lance: 108, 'charred-rifle': 77 }
 /** M245 HEADSHOTS (Alex 11-27): HEAD = BODY x this, ONE table for every gun (bench guns too). Most guns 1.5x, shotguns 1.25x a pellet,
