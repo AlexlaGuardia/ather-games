@@ -46,9 +46,10 @@ try {
   const posts = [...G.folk, ...G.keepers, G.greg].filter(Boolean)
   const cx = posts.reduce((s, q) => s + q.x, 0) / posts.length, cz = posts.reduce((s, q) => s + q.z, 0) / posts.length
   let best = { x: cx, z: cz, d: -1 }
-  for (let R = 6; R <= 30; R += 3) for (let a = 0; a < 24; a++) {
+  // the nearest ring that keeps >= 5 m off every post (so the shots frame them), else the roomiest spot within 20 m
+  for (let R = 6; R <= 20 && best.d < 5; R += 2) for (let a = 0; a < 24; a++) {
     const x = cx + Math.sin(a / 24 * Math.PI * 2) * R, z = cz + Math.cos(a / 24 * Math.PI * 2) * R, d = Math.min(...posts.map(q => Math.hypot(q.x - x, q.z - z)))
-    if (d > best.d && (best.d < 5 || R < 15)) best = { x, z, d }
+    if (d > best.d) best = { x, z, d }
   }
   await A('gladeAt', best.x, best.z, Math.atan2(-(cx - best.x), -(cz - best.z))); await sleep(2500); await aimAt(p, cx, cz, 0.6)
   console.log(`  keeper at ${best.x.toFixed(1)},${best.z.toFixed(1)}: ${best.d.toFixed(1)} m from the nearest post`)
