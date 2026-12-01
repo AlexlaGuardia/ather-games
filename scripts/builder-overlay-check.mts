@@ -70,7 +70,7 @@ try {
   for (const m of MAPS) {
     const spots = SPOTS[m]
     for (const [si, sp] of spots.entries()) {
-      const p = await owner.newPage(); await p.setViewport({ width: 1400, height: 1100 })
+      const p = await owner.newPage(); await p.setViewport({ width: 1280, height: 800 })
       p.on('pageerror', e => errs.push(`${m}: ` + String(e).slice(0, 200)))
       await p.evaluateOnNewDocument('window.__name = (f) => f')
       const r = await p.goto(`${url}/shimmer/dev?view=2d&mode=builder&map=${m}`, { waitUntil: 'load', timeout: 240000 })
@@ -110,6 +110,17 @@ try {
       // 3. overview: every POI + road of the map
       const ovHas = await p.evaluate((s: { name: string; x: number; z: number }) => [...document.querySelectorAll('[data-testid="ov-overview"] [data-poi]')].some(e => e.getAttribute('data-name') === s.name && +e.getAttribute('data-x')! === s.x && +e.getAttribute('data-z')! === s.z), sp)
       ok(!!c1.ov && c1.ov.pois === data.pois && c1.ov.roads === data.roads && ovHas, `${m}: overview draws all ${c1.ov?.pois}/${data.pois} POIs (${data.kinds.join(', ')}) + ${c1.ov?.roads}/${data.roads} roads; "${sp.name}" at the source's spot`)
+      // 3b. M105 s2: the overview is readable: a sane label count, crossings / necks / shop doors as small unlabelled specks under
+      // the major markers (the tile view + Fly keep every label)
+      const dc = await p.evaluate(() => {
+        const o = document.querySelector('[data-testid="ov-overview"]'); if (!o) return null
+        const r = (g: Element) => +(g.querySelector('circle')?.getAttribute('r') ?? 0)
+        const gs = [...o.querySelectorAll('[data-poi]')], minor = gs.filter(g => ['neck', 'crossing', 'shop'].includes(g.getAttribute('data-poi')!)), major = gs.filter(g => !minor.includes(g))
+        return { labels: o.querySelectorAll('text').length, minorLabels: minor.filter(g => g.querySelector('text')).length, minor: minor.length,
+          minorR: Math.max(0, ...minor.map(r)), majorR: Math.min(...major.map(r)), labelNames: [...o.querySelectorAll('text')].map(t => t.textContent) }
+      }) as { labels: number; minorLabels: number; minor: number; minorR: number; majorR: number; labelNames: string[] } | null
+      if (si === 0) ok(!!dc && dc.labels > 0 && dc.labels <= (m === 'nyx' ? 40 : 16) && dc.minorLabels === 0 && (dc.minor === 0 || dc.minorR < dc.majorR / 2) && (m !== 'wilds' || dc.labelNames.includes(sp.name)),
+        `${m}: overview declutter: ${dc?.labels} labels (<= ${m === 'nyx' ? 40 : 16}), ${dc?.minor} minor specks unlabelled (${dc?.minorLabels}), speck r ${dc?.minorR.toFixed(1)} < half a marker ${dc?.majorR.toFixed(1)}; "${sp.name}" labelled`)
       await p.screenshot({ path: `${out}/${m}-${si}-on.png`, fullPage: true })
       // 4. Fly
       if (si === 0) {

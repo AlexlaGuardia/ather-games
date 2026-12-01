@@ -35,6 +35,24 @@ export const POI_COLOR: Record<PoiKind, string> = {
 }
 /** kinds that get a label in the overview (the rest are dots there: the overview is ~32 px a tile) */
 export const OVERVIEW_LABEL: ReadonlySet<PoiKind> = new Set(['settlement', 'fair', 'arrival', 'moonwell', 'gate', 'garden', 'stop', 'place', 'zone'])
+/** M105 s2: kinds drawn as small faint unlabelled specks in the overview (the Wilds has ~175 void crossings; Nyx ~140 shop doors).
+ *  The tile view and Fly still draw them full size with their labels. */
+export const OVERVIEW_MINOR: ReadonlySet<PoiKind> = new Set(['neck', 'crossing', 'shop'])
+/** overview label priority (lower = placed first, wins a collision) */
+const LABEL_RANK: Partial<Record<PoiKind, number>> = { arrival: 0, settlement: 1, fair: 1, moonwell: 1, gate: 2, stop: 2, zone: 3, garden: 4, place: 5 }
+/** M105 s2: which overview POIs get a label: OVERVIEW_LABEL kinds only, best rank first, and a label whose box (`mPerPx` metres a
+ *  screen px; 9 px monospace, about 5.6 px a character) would overlap one already placed is dropped. Returns one flag per POI. */
+export function overviewLabels(pois: readonly Poi[], mPerPx: number): boolean[] {
+  const out = pois.map(() => false), placed: [number, number, number, number][] = []
+  const order = pois.map((p, i) => i).filter(i => OVERVIEW_LABEL.has(pois[i].kind))
+    .sort((a, b) => (LABEL_RANK[pois[a].kind] ?? 9) - (LABEL_RANK[pois[b].kind] ?? 9) || a - b)
+  for (const i of order) {
+    const p = pois[i], x0 = p.x + 4 * mPerPx, x1 = x0 + p.name.length * 5.6 * mPerPx, z0 = p.z - 6 * mPerPx, z1 = p.z + 5 * mPerPx
+    if (placed.some(([a, b, c, d]) => x0 < c && x1 > a && z0 < d && z1 > b)) continue
+    placed.push([x0, z0, x1, z1]); out[i] = true
+  }
+  return out
+}
 export const ROAD_COLOR = '#fef3c7'
 /** M328: a line's colour by its kind (a bridge, a zone's edge and a building outline read apart from a road) */
 export const LINE_COLOR: Record<string, string> = { bridge: '#38bdf8', zone: '#e879f9', building: '#f97316', station: '#fb7185' }

@@ -3,7 +3,7 @@
 // every settlement / the fair / the arrival / every crossing / every place is a marker at exactly the source's position, every
 // path / edge / ferry is a line, the Glade's markers are the Glade modules' own spots; a map with no data shows none of it.
 import { readFileSync } from 'node:fs'
-import { wildsOverlay, gladeOverlay, nyxOverlay, poisIn, roadsIn, resample } from './builder-pois'
+import { wildsOverlay, gladeOverlay, nyxOverlay, poisIn, roadsIn, resample, overviewLabels, OVERVIEW_MINOR } from './builder-pois'
 import { withGlade, FAIR_NAME, type Network } from '../../open/ather/network'
 import { makeVoids, type IndexLike } from '../../open/ather/wilds-voids'
 import { GREG_WAYMARK } from '../../open/ather/waymarks'
@@ -63,6 +63,21 @@ const hx = meta.sizeX / 2, hz = meta.sizeZ / 2
 ok(N.roads.every(r => r.pts.every(([x, z]) => Math.abs(x) <= hx && Math.abs(z) <= hz)), 'every road point inside the region (frame check)')
 const N2 = nyxOverlay(meta, id => id === 'veradyn' ? [{ name: 'Test door', at: { x: 1, z: 2 } }] : [])
 ok(near(N2.pois.find(p => p.kind === 'shop'), 1, 2), 'shop doors come from doors()')
+
+// 3b. M105 s2: the overview declutter. Wilds at the overview's scale (~31 m a screen px: 1000 m tiles at ~32 px): only the major
+// kinds get labels, every settlement + the fair + the arrival among them, no crossing labelled, and two labels never overlap
+{
+  const L = overviewLabels(W.pois, 31), labelled = W.pois.filter((_, k) => L[k])
+  ok(labelled.length > 0 && labelled.length <= 16, `Wilds overview labels a sane count (${labelled.length} <= 16)`)
+  ok(labelled.every(p => !OVERVIEW_MINOR.has(p.kind)) && W.pois.filter(p => OVERVIEW_MINOR.has(p.kind)).length > 100, 'no crossing / neck labelled; they are the minor specks')
+  ok(['arrival', 'fair'].every(k => labelled.some(p => p.kind === k)), 'the arrival + the fair keep their labels')
+  ok(labelled.filter(p => p.kind === 'settlement').length >= sets.length - 2, `settlements keep their labels (${labelled.filter(p => p.kind === 'settlement').length}/${sets.length})`)
+  const two = overviewLabels([{ kind: 'place', name: 'Aaaa', x: 0, z: 0 }, { kind: 'settlement', name: 'Bbbb', x: 10, z: 0 }], 1)
+  ok(!two[0] && two[1], 'an overlapping pair keeps the higher-ranked label (settlement over place)')
+  const apart = overviewLabels([{ kind: 'place', name: 'Aaaa', x: 0, z: 0 }, { kind: 'settlement', name: 'Bbbb', x: 0, z: 100 }], 1)
+  ok(apart[0] && apart[1], 'labels apart both stay')
+  ok(!overviewLabels([{ kind: 'crossing', name: 'path crossing', x: 0, z: 0 }], 1)[0], 'a lone crossing is never labelled')
+}
 
 // 4. resample keeps the ends and the step
 const R = resample([[0, 0], [10, 0]], 3)

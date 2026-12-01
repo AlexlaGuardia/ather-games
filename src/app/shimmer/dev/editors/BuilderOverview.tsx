@@ -4,7 +4,7 @@
 // the tile view sculpts + the draft's edits; the open tile outlined; click a tile to open it. Redrawn when the tile changes and
 // after each stroke / undo (rev), not per brush tick. Pure half: builder-overview.ts.
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { POI_COLOR, ROAD_COLOR, OVERVIEW_LABEL, type Overlay } from './builder-pois'
+import { POI_COLOR, ROAD_COLOR, OVERVIEW_MINOR, overviewLabels, type Overlay } from './builder-pois'
 import { overviewLayout, overviewHeights, overviewRGBA, tileAtPixel, tileBox, type OvTile, type OvSource } from './builder-overview'
 
 export interface OverviewProps {
@@ -93,12 +93,20 @@ export default function BuilderOverview({ tiles, tile, onPick, source, edits, wa
           return (
             <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox={`${X0} ${Z0} ${W} ${H}`} preserveAspectRatio="none" data-testid="ov-overview">
               {overlay.data.roads.map((r, k) => <polyline key={k} points={r.pts.map(q => `${q[0]},${q[1]}`).join(' ')} fill="none" stroke={ROAD_COLOR} strokeOpacity={0.85} strokeWidth={1.2} vectorEffect="non-scaling-stroke" strokeDasharray={r.kind === 'ferry' ? '3 2' : undefined} data-road={r.kind} />)}
-              {overlay.data.pois.map((p, k) => (
-                <g key={k} data-poi={p.kind} data-name={p.name} data-x={p.x} data-z={p.z}>
-                  <circle cx={p.x} cy={p.z} r={2.6 * m} fill={POI_COLOR[p.kind]} stroke="black" strokeWidth={0.8} vectorEffect="non-scaling-stroke" />
-                  {OVERVIEW_LABEL.has(p.kind) && <text x={p.x + 4 * m} y={p.z + 3 * m} fontSize={9 * m} fill="white" stroke="black" strokeWidth={2.5 * m} paintOrder="stroke" fontFamily="ui-monospace, monospace">{p.name}</text>}
-                </g>
-              ))}
+              {/* M105 s2: minor kinds (crossings, necks, shop doors) first as faint specks, the major POIs on top; labels decluttered */}
+              {(() => {
+                const lab = overviewLabels(overlay.data.pois, m)
+                const idx = overlay.data.pois.map((_, k) => k).sort((a, b) => +!OVERVIEW_MINOR.has(overlay.data.pois[a].kind) - +!OVERVIEW_MINOR.has(overlay.data.pois[b].kind))
+                return idx.map(k => { const p = overlay.data.pois[k], minor = OVERVIEW_MINOR.has(p.kind)
+                  return (
+                    <g key={k} data-poi={p.kind} data-name={p.name} data-x={p.x} data-z={p.z} data-minor={minor ? '1' : undefined}>
+                      {minor
+                        ? <circle cx={p.x} cy={p.z} r={1.1 * m} fill={POI_COLOR[p.kind]} fillOpacity={0.45} />
+                        : <circle cx={p.x} cy={p.z} r={3.2 * m} fill={POI_COLOR[p.kind]} stroke="black" strokeWidth={0.8} vectorEffect="non-scaling-stroke" />}
+                      {lab[k] && <text x={p.x + 4 * m} y={p.z + 3 * m} fontSize={9 * m} fill="white" stroke="black" strokeWidth={2.5 * m} paintOrder="stroke" fontFamily="ui-monospace, monospace">{p.name}</text>}
+                    </g>
+                  ) })
+              })()}
             </svg>
           )
         })()}
