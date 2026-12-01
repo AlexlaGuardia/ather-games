@@ -35,11 +35,25 @@ export const CHAMP2 = {
   cap: 5,                           // live crawlers per champion at most (a chunk past the cap dies off)
   breakSheds: 2, breakStagger: 1.1, // a bar breaks: chunks off, a stagger (no submerge, no wave: the crawlers are the adds)
   crawler: { hp: 60, scale: 0.7, damage: 0.5, speed: 1.15, out: 2.6 },   // hp; drawn scale of the walker placeholder; x shambler damage / chase speed; m from its body it lands
+  // ── M357 s2 ──
+  // FAIRNESS (Alex: power = choice; a default-loadout newborn keeps pace): torn free, its 14 m lunge keeps the full 0.8 s tell on
+  // every bar (the panic bar used to cut it to 0.55 s, and that is where a newborn died: s1 54%, s2 25%; sim, doc section 5)
+  lungeWindup: 0.8, lungeMin: 0.8,
+  // PARTY: each more keeper engaged (inside `party.r` m of it or its node) makes a bar `party.hp` bigger and lets `party.cap` more
+  // crawlers up; counted up to `party.max` keepers. It keeps the most it has seen until it roots at home again.
+  party: { r: 30, hp: 0.4, cap: 2, max: 4 },
 }
 
 /** one chunk knocked off: a crawler (true) or inert (false). `roll` 0..1 from the sim's seeded rnd; `live` = crawlers of this
  *  champion still up. Past the cap a chunk dies off whatever the roll. */
-export const shedTakes = (roll: number, live: number) => live < CHAMP2.cap && roll < CHAMP2.crawlOdds
+export const shedTakes = (roll: number, live: number, cap: number = CHAMP2.cap) => live < cap && roll < CHAMP2.crawlOdds
+
+/** M357 s2: keepers counted for the party scaling (1..party.max; a bad number reads as 1) */
+export const partyN = (n: number) => (Number.isFinite(n) ? Math.max(1, Math.min(CHAMP2.party.max, Math.floor(n))) : 1)
+/** M357 s2: a bar's hp for `n` keepers engaged (1 = the solo bar) */
+export const partyBar = (n: number) => Math.round(CHAMP2.barHp * (1 + CHAMP2.party.hp * (partyN(n) - 1)))
+/** M357 s2: live crawlers allowed for `n` keepers engaged */
+export const partyCap = (n: number) => CHAMP2.cap + CHAMP2.party.cap * (partyN(n) - 1)
 
 /** how many chunks `dmg` more knocks off, given `acc` already banked toward the next; returns [chunks, new acc] */
 export function chunksOff(acc: number, dmg: number): [number, number] {
@@ -47,6 +61,13 @@ export function chunksOff(acc: number, dmg: number): [number, number] {
   return [n, t - n * CHAMP2.shedEvery]
 }
 
+/** M357 s2: how near the rouse is, 0..1 (the drawn tremor: the column pulses faster and the body shakes as it nears 1); `dmg` = damage
+ *  taken rooted, already put in solo-bar terms */
+export const rouseFrac = (dmg: number, nearS: number) => Math.max(0, Math.min(1, Math.max(dmg / CHAMP2.rouseDmg, nearS / CHAMP2.rouseNearS)))
+/** M357 s2: the drawn tells (existing primitives only): the body's shake in metres (a rouse nears; the tear's tell shakes hardest)
+ *  and the lunge strip's flash in the last stretch of its tell (`p` = how far through), so the GO moment reads */
+export const tremorM = (rouse: number, tearing: boolean) => (tearing ? 0.12 : rouse > 0.25 ? 0.05 * rouse : 0)
+export const lungeFlash = (p: number) => p >= 0.7
 /** the rouse rule: damage taken rooted, or a keeper close for long enough (a bar break rouses too: champion.ts) */
 export const rouses = (dmgRooted: number, nearS: number) => dmgRooted >= CHAMP2.rouseDmg || nearS >= CHAMP2.rouseNearS
 

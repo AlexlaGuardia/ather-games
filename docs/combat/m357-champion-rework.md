@@ -82,8 +82,7 @@ Damage from spits and adds is 0-2 a fight once the waves are cleared.
 | re-gather | it heals on the bar (HUD) when left alone or when a crawler reaches it | keep hitting it, kill crawlers near it |
 
 ### Solo vs chord (duo) scaling
-Slice 1 doesn't scale: the duo is faster because two Repeaters do twice the damage. Re-gather punishes a gap in pressure, so a chord
-that keeps it busy loses less to healing. Hp scaling per keeper present is s2, once it has been felt.
+Slice 1 didn't scale (a duo took 0.55x the solo time). **s2 scales it: see section 5.**
 
 ## 3. Targets and the numbers (flag on, `champ2.test.ts` (7) gates)
 
@@ -122,3 +121,60 @@ back-off-and-sidestep can't escape a 14 m line. Flag off, the bots are byte-iden
   - a rouse sound/shake
   - swap in the model and crawler when they land
   - flip the flag, then re-pin the flag-off gates
+
+## 5. Slice 2 (fight s2): multiplayer, party scaling, newborn fairness, tells
+
+### Multiplayer: the champion row carries the rework
+A reworked champion's row (`fight-share.ts` `encodeChamp`, used one-host and by `zone.snap` / `zone.hand` under `?bubbles=1`) adds a tail:
+`[..13 old fields, root 0|1, tearing 0|1, party 1..4, rouse 0..1, ...its live crawlers' ids]`. An old champion's row is the old 13 fields
+exactly. A guest's page (with or without the flag) now:
+- draws the **column** (rooted, then the stump) and the **tear's 6 m ring**, from `root` / `tearing`
+- draws the **big body** and hits the big hit volumes (`champDims(c, ch)`: a champion whose row had a root is the 2.75x one)
+- shows the HUD bar at the **party's size** (`barOf`)
+- draws the champion's **crawlers small**: the ids on the row mark those Hollows (`shed`), whichever snap carried them
+- reads the **rouse** progress for the tremor
+Junk is refused (root/tearing not 0|1, party outside 1..4, rouse outside 0..1, hp past the row's own party bar, a cut tail, too many ids).
+
+### Party scaling
+- A keeper is **engaged** when inside 30 m of the champion or its node. Each one past the first makes a bar **+40%** (2000 / 2800 / 3600 /
+  4400) and lets **+2 crawlers** up (cap 5 / 7 / 9 / 11). Counted up to 4.
+- When a mate joins, the bar grows and **keeps the fraction** it was on. It **never shrinks mid-fight** (a mate stepping out doesn't make it
+  cheap for the one who stays). Home and rooted again, it starts over at the solo size.
+- The rouse damage is **half a bar** whatever the bar's size.
+- A solo keeper's champion is exactly the s1 one (2000 bars, cap 5).
+
+### Newborn fairness (hub concern; Alex: power = choice, a default-loadout newcomer keeps pace)
+s1 killed 54% of solo newborns. The breakdown said why: **lunge 77 hp of the 98** a newborn took. On the panic bar the old rule cut every
+tell to `PANIC_MIN_WINDUP` 0.55 s, and a 14 m lunge at 0.55 s can't be read. The fix is one rule: **torn free, its lunge keeps the full
+0.8 s tell on every bar** (`lungeWindup` / `lungeMin`). Nothing else changed in the fight. Tried, n=40 (newborn solo deaths): 1.0 s -> 0,
+0.9 s -> 3-4, 0.85 s -> 6, 0.82 s -> 6, 0.8 s with the panic cut kept -> 22, **0.8 s flat -> 10 (25%)**.
+
+### Tells you can see (existing primitives only; the real model is the sprites lane's)
+- **Rouse tremor:** while rooted the column **pulses**, faster and wider as the rouse nears; past a quarter of the way the body **shakes**,
+  and during the tear's tell it shakes hardest (`tremorM`).
+- **Lunge GO:** the strip is drawn for the whole wind-up, and in its **last 30%** it **flashes** (`lungeFlash`). Reworked champion only
+  (flag off, the strip is as it was).
+
+### Numbers (`m357-champ-audit.ts 40`, seeds 7001+13i)
+
+| ?champ2=1, n=40 | s1 died | **s2 died** | s1 win (median) | **s2 win** | s1 hp taken | **s2 hp taken** | crawlers (s2) |
+|---|---|---|---|---|---|---|---|
+| newborn solo | 22 (54%) | **10 (25%)** | 129 s | **128 s** | 98 | **86** | 24 |
+| newborn duo | 2 | **1** | 71 s | **98 s** | 44 | **66** | 33 |
+| kite solo | 0 | **0** | 128 s | **128 s** | 20 | **8** | 26 |
+| kite duo | 0 | **0** | 72 s | **98 s** | 7 | **4** | 33 |
+
+A duo is now **0.77x** the solo time (was 0.55x) and still clearly safer. Flag off is untouched (spirit-fight 89/200 47.2 s, identical).
+
+**Gates moved in `champ2.test.ts` (7), because the feature changed what they measure:**
+- newborn solo died `8..30` -> **`5..12`** (12-30%), won `>= 10` -> **`>= 28`**
+- kite solo hp taken `>= 12` -> **`>= 6`** (the kiter reads the fairer lunge too; it still lands about twice flag off's 3-4)
+- duo time `<= 0.7x` solo -> **`0.6..0.85x`** (scaling makes a duo slower than s1's, on purpose)
+
+New tests (8)-(10): the wire round trip (runner -> JSON -> a flag-off guest), junk, zone.snap lists, party scaling, home reset, the rouse
+line at duo size, the fair lunge tell, the tell helpers. 13 mutations, each confirmed applied, all red.
+
+### Still open
+- Mixed flags in one party: a page **without** `?champ2=1` that is handed a reworked champion to run (bubbles hand-over) keeps it rooted
+  but never rouses it (the rouse is gated on the page's flag). Every tester in a party should use the same URL until the flag flips.
+- The `rouse` sound and a re-gather VFX; the new model + crawler model (Alex's picks).

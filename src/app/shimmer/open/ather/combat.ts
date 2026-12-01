@@ -702,7 +702,7 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
     let onChamp = false   // M348 s6: every champion on the page (flag off: c.champ alone, as before)
     for (const ch of c.champs?.length ? [c.champ, ...c.champs] : [c.champ]) {
       if (ch && Math.hypot(ch.x - mx, ch.z - mz) < 4 + half) {
-        const D = champDims(c)   // M357 s1: ?champ2=1 = the 2.75x body
+        const D = champDims(c, ch)   // M357 s1: ?champ2=1 = the 2.75x body (s2: or a reworked one a runner sent this page)
         const head = segDist2(ox, oy, oz, r.x, r.y, r.z, ch.x, ch.y + D.headY, ch.z) < D.headR * D.headR
         if (head || segDist2(ox, oy, oz, r.x, r.y, r.z, ch.x, ch.y + D.bodyY, ch.z) < D.bodyR * D.bodyR * 1.6) {
           r.life = 0; hitChampion(c, T, ch, head, r.dmg, r.crit); onChamp = true; break

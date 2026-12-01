@@ -8,9 +8,9 @@
 // ★ PURE (no React, no three, no socket). Node test: fight-share.test.ts.
 import type { Combat, CombatEvent, Hollow, HollowKind, HollowState, Terrain } from '../ather/combat'
 import { CHAMP, CHAMP_ID, THERE_R, hurtChampion, thereAt, throwVolley, type Attack, type Champion, type ChampState } from '../ather/champion'
-import { CHAMP2 } from '../ather/champ2'
+import { CHAMP2, partyBar, partyCap } from '../ather/champ2'
 /** a champion row's hp sanity cap: a bar of either champion (BETA M357 s1: ?champ2=1's bars are bigger) */
-const champHpMax = () => Math.max(CHAMP.barHp, CHAMP2.barHp)   // a function: champion.ts may not be initialised yet when this module is (import cycle)
+const champHpMax = () => Math.max(CHAMP.barHp, partyBar(CHAMP2.party.max))   // a function: champion.ts may not be initialised yet when this module is (import cycle); M357 s2: the biggest party's bar
 
 export const SNAP_KIND = 'fight.snap'
 export const SNAP_HZ = 10
@@ -31,8 +31,12 @@ const STATES: HollowState[] = ['wander', 'chase', 'windup', 'lunge', 'recover', 
 const r1 = (v: number) => Math.round(v * 10) / 10
 /** one Hollow on the wire: [id, kind, x, z, yaw, hp, maxHp, state, mass?] (M120 s2: a crawler's mass, so a guest draws its size) */
 export type SnapRow = [number, number, number, number, number, number, number, number] | [number, number, number, number, number, number, number, number, number]
-/** M156 s3, the champion: [node, nx, nz, x, z, yaw, bar, hp, state, t, attack (-1 none), ax, az] */
-export type ChampRow = [string, number, number, number, number, number, number, number, number, number, number, number, number]
+/** M156 s3, the champion: [node, nx, nz, x, z, yaw, bar, hp, state, t, attack (-1 none), ax, az]
+ *  BETA M357 s2 (a reworked champion, ?champ2=1 runners only): then [..., root 0|1, tearing 0|1, party 1..max, rouse 0..1,
+ *  ...its crawlers' ids], so a guest draws the column, the tear's ring and the rouse tremor, the bar's real size and its crawlers small. A row of 13 is the old row exactly. */
+export type ChampRow = [string, number, number, number, number, number, number, number, number, number, number, number, number, ...number[]]
+/** M357 s2: the reworked tail's length before the crawler ids */
+const C2_TAIL = 4
 export interface Snap { h: SnapRow[]; c?: ChampRow }
 
 /** The host's view, nearest first, capped. M156 s5: `mates` = the party's spots: what is near ANY of us travels (nearest to one of us first). */
@@ -144,10 +148,12 @@ export const CHAMP_DPS_MAX = 700   // M245: was 250 at the old gun numbers (the 
 const CSTATES: ChampState[] = ['rise', 'idle', 'windup', 'act', 'recover', 'submerge', 'home']
 const ATTACKS: Attack[] = ['slam', 'lunge', 'volley']
 const r2 = (v: number) => Math.round(v * 100) / 100
-export const encodeChamp = (ch: Champion): ChampRow => [ch.nodeId, r1(ch.nx), r1(ch.nz), r1(ch.x), r1(ch.z), r2(ch.yaw), ch.bar, Math.ceil(ch.hp), CSTATES.indexOf(ch.state), r2(ch.t), ch.attack ? ATTACKS.indexOf(ch.attack) : -1, r2(ch.ax), r2(ch.az)]
+export const encodeChamp = (ch: Champion): ChampRow => [ch.nodeId, r1(ch.nx), r1(ch.nz), r1(ch.x), r1(ch.z), r2(ch.yaw), ch.bar, Math.ceil(ch.hp), CSTATES.indexOf(ch.state), r2(ch.t), ch.attack ? ATTACKS.indexOf(ch.attack) : -1, r2(ch.ax), r2(ch.az),
+  ...(ch.root === undefined ? [] : [ch.root, ch.tearing ? 1 : 0, ch.party ?? 1, r2(ch.rouseP ?? 0), ...(ch.kids ?? []).slice(0, partyCap(CHAMP2.party.max))])]   // M357 s2: the reworked tail
 export function decodeChamp(v: unknown): ChampRow | null {
-  if (!Array.isArray(v) || v.length !== 13 || typeof v[0] !== 'string' || v[0].length > 64 || v.slice(1).some(n => !Number.isFinite(n))) return null
-  const [, , , , , , bar, hp, st, , at] = v as ChampRow
+  if (!Array.isArray(v) || (v.length !== 13 && (v.length < 13 + C2_TAIL || v.length > 13 + C2_TAIL + partyCap(CHAMP2.party.max))) || typeof v[0] !== 'string' || v[0].length > 64 || v.slice(1).some(n => !Number.isFinite(n))) return null
+  const [, , , , , , bar, hp, st, , at, , , root, tearing, party, rouse] = v as ChampRow
+  if (v.length > 13 && ((root !== 0 && root !== 1) || (tearing !== 0 && tearing !== 1) || !(rouse >= 0 && rouse <= 1) || !Number.isInteger(party) || party < 1 || party > CHAMP2.party.max || hp > partyBar(party) + 1)) return null   // M357 s2
   return [0, 1, 2].includes(bar) && hp > 0 && hp <= champHpMax() && !!CSTATES[st] && (at === -1 || !!ATTACKS[at]) ? v as ChampRow : null
 }
 /** A guest takes the host's champion; returns what the guest's page should hear (a bar broke). */
@@ -166,6 +172,11 @@ export function rowInto(c: Combat, T: Terrain, row: ChampRow, prev: Champion | u
   else if (bar > ch.bar) out.push({ kind: 'champ-break', nodeId, bar: ch.bar })
   const thrown = attack === 'volley' && state === 'act' && !(ch.state === 'act' && ch.attack === 'volley')
   Object.assign(ch, { nx, nz, nX: x, nZ: z, yaw, bar, hp, state, t, attack, ax, az })
+  if (row.length > 13) {   // M357 s2: the reworked one: its column, its tear, its party's bar; its crawlers are drawn small
+    const [root, tearing, party, rouse, ...kids] = row.slice(13) as number[]
+    ch.root = root ? 1 : 0; ch.tearing = tearing === 1; ch.party = party; ch.rouseP = rouse; ch.kids = kids
+    if (kids.length) for (const h of c.hollows) if (kids.includes(h.id)) h.shed = nodeId
+  }
   if (thrown) throwVolley(c, ch, true)
   return ch
 }

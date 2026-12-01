@@ -11,7 +11,8 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
 const ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
 const errs: string[] = []
-const CODE = '' && 'HC' + Math.random().toString(36).slice(2, 7).toUpperCase().replace(/[^A-Z2-9]/g, 'X')
+const GUEST = process.argv.includes('--guest')   // M357 s2: a 2-page party: the runner's champion as the GUEST draws it
+const CODE = GUEST ? 'HC' + Math.random().toString(36).slice(2, 7).toUpperCase().replace(/[^A-Z2-9]/g, 'X') : ''
 const rid = (p: string) => p + Math.random().toString(36).slice(2, 8), IDH = rid('p_zz'), IDN = rid('p_mm'), IDX = rid('p_aa')
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'] })
 const poll = async (fn: () => Promise<unknown>, ms: number) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return (Date.now() - t) / 1000 + 0.01; await sleep(300) } return 0 }
@@ -47,10 +48,48 @@ const near = async (p: Page, x: number, z: number) => { await p.evaluate((x: num
   await p.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z), x, z); await tough(p) }
 type C2 = { node: string; bar: number; hp: number; state: string; x: number; z: number; nx: number; nz: number; root?: number; tearing?: boolean; flag: boolean } | null
 const champ = (p: Page) => p.evaluate(() => { const c = (window as any).__ather?.combat?.(), h = c?.champ; return h ? { node: h.nodeId, bar: h.bar, hp: Math.round(h.hp), state: h.state, x: h.x, z: h.z, nx: h.nx, nz: h.nz, root: h.root, tearing: !!h.tearing, flag: !!c.champ2 } : null }) as Promise<C2>
+
+/** M357 s2 --guest: H and G in one party at a grey node. Whoever runs the champion (not remote), the other is shown it: G (the guest)
+ *  must see it ROOTED (root 1 on its page, so the column is drawn), the PARTY bar (2 engaged: bigger than the solo 2000), the TEAR,
+ *  then FREE, and its CRAWLERS marked (drawn small) by the ids on the champion row. */
+const who = (p: Page) => p.evaluate(() => { const c = (window as any).__ather?.combat?.(), h = c?.champ; return h ? { node: h.nodeId, remote: c.bubbles ? h.by !== undefined : !!c.remote, root: h.root, tearing: !!h.tearing, party: h.party, hp: Math.round(h.hp), kids: (h.kids ?? []).length, shed: c.hollows.filter((x: any) => x.shed === h.nodeId && x.hp > 0).length, flag: !!c.champ2 } : null })
+const logger = (p: Page) => p.evaluate(() => { const w = window as any; w.__c2 = { log: [] as string[], crawl: new Set<number>(), maxParty: 0 }; let was = ''; setInterval(() => { const c = w.__ather?.combat?.(), q = c?.champ; if (!q) return
+  const k = (q.root === 1 ? 'rooted' : q.root === 0 ? 'free' : 'noroot') + (q.tearing ? '+tear' : ''); if (k !== was) { was = k; w.__c2.log.push(k) }
+  w.__c2.maxParty = Math.max(w.__c2.maxParty, q.party ?? 0); for (const x of c.hollows) if (x.shed === q.nodeId && x.hp > 0) w.__c2.crawl.add(x.id) }, 40) })
+async function guestLeg(base: Record<string, unknown>, rule: Record<string, unknown>) {
+  const map = { 'ather.spreadmap.v1': { v: 1, seen: {}, first: true, grey: {}, rule } }
+  const h = await open('H', IDH, { ...base, ...map }), g = await open('G', IDN, { ...base, ...map })
+  await load(h); await wilds(h); await load(g); await wilds(g); await sleep(3000)
+  const met = await poll(async () => (await ev(h, '__mp', 'peers'))?.some((q: any) => q.id === IDN) && (await ev(g, '__mp', 'peers'))?.some((q: any) => q.id === IDH), 90000)
+  ok(met, 'g0. H and G in the Wilds, one party')
+  const wm = (await ev(h, '__ather', 'wmNodes')) as any[], me = await h.evaluate(() => { const s = (window as any).__ather.state(); return { x: s.px, z: s.pz } })
+  const K = wm.filter(k => k.infected && k.d > 60 && Math.abs(k.x - me.x) < 400 && Math.abs(k.z - me.z) < 400).sort((a, b) => a.d - b.d)[0]
+  ok(K, `g0. a grey node (${K?.id} @ ${Math.round(K?.d)} m)`); if (!K) throw new Error('no node')
+  await logger(h); await logger(g)
+  await near(h, K.x, K.z + 13); await near(g, K.x + 5, K.z + 13)
+  ok(await poll(async () => (await who(h))?.node === K.id && (await who(g))?.node === K.id, 90000), `g1. both see K's champion (H ${JSON.stringify(await who(h))} G ${JSON.stringify(await who(g))})`)
+  await poll(async () => (await who(h))?.remote !== (await who(g))?.remote, 30000)
+  const hr = (await who(h))!.remote, R = hr ? g : h, G = hr ? h : g
+  ok((await who(R))?.remote === false && (await who(G))?.remote === true, `g1. one runner (${hr ? 'G' : 'H'}), the other shown it`)
+  ok(await poll(async () => { await tough(G); await tough(R); const q = await who(G); return q?.root === 1 && q.party === 2 }, 45000), `g2. the GUEST sees it ROOTED, party 2 (${JSON.stringify(await who(G))})`)
+  { const q = await who(R); ok(q && q.party === 2 && q.hp > 2000, `g2. the runner's bar grew for the duo (party ${q?.party}, hp ${q?.hp} > the solo 2000)`) }
+  const shoot = () => R.evaluate(() => { const c = (window as any).__ather.combat(), q = c.champ; if (!q) return; for (let i = 0; i < 3; i++) c.rounds.push({ x: q.x + 2.2, y: q.y + 2.3, z: q.z, vx: -60, vy: 0, vz: 0, life: 0.5, dmg: 90, crit: 90 }) })
+  ok(await poll(async () => { await tough(R); await tough(G); await shoot(); return (await who(G))?.root === 0 }, 90000), `g3. hurt on the runner: the guest sees it TORN FREE (${JSON.stringify(await who(G))})`)
+  for (let i = 0; i < 8; i++) { await tough(R); await tough(G); await shoot(); await sleep(600) }
+  const rl = await R.evaluate(() => { const w = (window as any).__c2; return { log: w.log, crawl: w.crawl.size } }), gl = await G.evaluate(() => { const w = (window as any).__c2; return { log: w.log, crawl: w.crawl.size, maxParty: w.maxParty } })
+  console.log('   runner:', rl.log.join(' > '), '| guest:', gl.log.join(' > '))
+  ok(gl.log.some((s: string) => s === 'rooted+tear'), `g3. the guest saw the TEAR (its ring) on the wire (${gl.log.join(' > ')})`)
+  ok(gl.log.indexOf('rooted') >= 0 && gl.log.indexOf('free') > gl.log.indexOf('rooted'), 'g3. guest: rooted > free, in that order')
+  ok(rl.crawl > 0 && gl.crawl > 0, `g4. crawlers: runner shed ${rl.crawl}, the guest marked ${gl.crawl} small`)
+  await G.screenshot({ path: '/tmp/m357-champ2-guest.png' }).catch(() => {})
+}
+
 try {
   const now = Date.now()
   const rule = { seed: 7, day: Math.floor(now / GAME_DAY_MS) + 1, since: now }
   const base = { 'open.works.v1': { v: 1, rooms: [], chests: [], pieces: [] }, 'open.tutorial.v1': { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], owned: true } }
+  if (GUEST) await guestLeg(base, rule)
+  else {
   const h = await open('H', rid('p_zz'), { ...base, 'ather.spreadmap.v1': { v: 1, seen: {}, first: true, grey: {}, rule } }, '')
   await load(h); await wilds(h); await sleep(3000)
   const wm = (await ev(h, '__ather', 'wmNodes')) as any[], me = await h.evaluate(() => { const s = (window as any).__ather.state(); return { x: s.px, z: s.pz } })
@@ -82,6 +121,7 @@ try {
     ok(r.crawl > 0 && r.maxLive <= 5, `5. it SHEDS crawlers (${r.crawl} took, at most ${r.maxLive} up at once, cap 5)`)
     ok(r.log.some((s: string) => s.startsWith('rooted')) && r.log.some((s: string) => s.includes('+tear')) && r.log.some((s: string) => s.startsWith('free')), '6. rooted > tear > free, in that order seen')
     await h.screenshot({ path: '/tmp/m357-champ2.png' }).catch(() => {})
+  }
   }
   ok(errs.length === 0, `7. page errors: ${errs.length} ${errs.join(' | ')}`)
 } catch (e) { ok(false, `error: ${String(e).slice(0, 300)}`) } finally { await br.close() }

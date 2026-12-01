@@ -24,8 +24,8 @@ import { liveSpirits, followIds } from './spirit-follow'
 import { runCast, stepFields, stepPieces, channelAim, type ChannelRun, type CastHit } from './combat-casts'
 import type { CastSpec } from '../../play3d/cast'
 import { touch } from '../shared/touch'
-import { wakeChampion, tellOf, CHAMP, champChunk, hurtChampion, thereAt, champRemote, allChamps, wakeBeside, dropChamp, champDims, barHpOf, type Champion } from './champion'
-import { CHAMP2, champ2On } from './champ2'   // BETA M357 s1: the reworked champion, ?champ2=1
+import { wakeChampion, tellOf, CHAMP, champChunk, hurtChampion, thereAt, champRemote, allChamps, wakeBeside, dropChamp, champDims, barOf, type Champion } from './champion'
+import { CHAMP2, champ2On, tremorM, lungeFlash } from './champ2'   // BETA M357 s1: the reworked champion, ?champ2=1
 import { startCrumble } from './champ-crumble'
 import { InfectMask, CrumbleWrap, CrumbleBits, infectionProbe } from './champ-crumble-view'   // M252
 import { WAKE_R, STRAY_R, type WildsNode } from './nodes'
@@ -336,10 +336,13 @@ function ChampionBody({ c, slot = 0 }: { c: React.MutableRefObject<Combat>; slot
     const h = slotOf(c.current, slot); if (!g.current) return
     g.current.visible = !!h
     // M357 s1 (?champ2=1): its leak column, at the node: up to its waist while rooted, a stump it tore free of after (it stays)
-    if (col.current) { col.current.visible = !!h && h.root !== undefined; if (h && h.root !== undefined) { const ch = h.root ? 2.2 : 0.9; col.current.position.set(h.nx, h.y + ch / 2 - 0.4, h.nz); col.current.scale.set(1, ch, 1) } }
+    // M357 s2: the column PULSES while rooted, faster and wider as the rouse nears (rouseP, on the wire too)
+    const rp = h?.rouseP ?? 0, tq = clock.elapsedTime
+    if (col.current) { col.current.visible = !!h && h.root !== undefined; if (h && h.root !== undefined) { const ch = h.root ? 2.2 : 0.9, pw = h.root ? 1 + Math.max(0, Math.sin(tq * (2 + rp * 10))) * (0.04 + rp * 0.14) : 1; col.current.position.set(h.nx, h.y + ch / 2 - 0.4, h.nz); col.current.scale.set(pw, ch, pw) } }
     if (!h) return
-    const D = champDims(c.current), t = clock.elapsedTime, S = D.height / 1.75
-    g.current.position.set(h.x, h.y - h.sink * D.height * 1.05, h.z)
+    const D = champDims(c.current, h), t = clock.elapsedTime, S = D.height / 1.75
+    const shk = tremorM(rp, !!h.tearing)   // M357 s2: the rouse tremor (the tear's tell shakes hardest)
+    g.current.position.set(h.x + (shk ? Math.sin(t * 53) * shk : 0), h.y - h.sink * D.height * 1.05, h.z + (shk ? Math.cos(t * 47) * shk : 0))
     if (arms.current) arms.current.scale.set(1, h.root === undefined ? 1 : 1.7, 1)   // M357 s1: reopened arms, long and dragging (placeholder)
     g.current.rotation.y = h.yaw
     const p = h.state === 'windup' ? Math.min(1, 1 - h.t / 0.9) : 0
@@ -390,7 +393,7 @@ function Tells({ c, heightAt, slot = 0 }: { c: React.MutableRefObject<Combat>; h
       strip.current.visible = true
       strip.current.position.set(tl.x, y, tl.z); strip.current.rotation.set(0, yaw, 0)
       strip.current.scale.set((tl.width ?? CHAMP.lunge.width) / CHAMP.lunge.width, 1, ((tl.len ?? CHAMP.lunge.len) + 1.5) / (CHAMP.lunge.len + 1.5))   // M357 s1: the arm's reach / the longer lunge
-      if (stripMat.current) stripMat.current.opacity = 0.25 + tl.p * 0.4
+      if (stripMat.current) stripMat.current.opacity = tl.len !== undefined && lungeFlash(tl.p) && Math.floor(tl.p * 20) % 2 ? 0.9 : 0.25 + tl.p * 0.4   // M357 s2: it flashes in the last stretch: GO
     } else if (tl.kind === 'volley' && fan.current) {
       fan.current.visible = true
       fan.current.position.set(tl.x, y, tl.z); fan.current.rotation.set(0, yaw, 0)
@@ -1068,7 +1071,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
       const ch = offFight(C, feet) ? undefined : C.champs?.length ? nearestChamp(C, feet) : C.champ   // M156 s5: no bar for a fight a mate holds far off; M348 s6: the nearest of several
       onHud({ ...hud.current, ...skinOf(C), gun: C.gun.name, hp: k.hp, maxHp: k.maxHp, ammo: k.ammo, clip: C.gun.clip, reloading: k.reloading > 0, reloadable: canReload(C),
         firing: armedRef.current && !frozen.current && (held.current || trigger.current || touch.fire),   // raw input; morel.ts adds a wall-clock grace per round
-        champ: ch ? { bar: ch.bar, hp: ch.hp, barHp: barHpOf(C), bars: CHAMP.bars, open: ch.state !== 'rise' && ch.state !== 'submerge' && ch.state !== 'home' } : null,
+        champ: ch ? { bar: ch.bar, hp: ch.hp, barHp: barOf(C, ch), bars: CHAMP.bars, open: ch.state !== 'rise' && ch.state !== 'submerge' && ch.state !== 'home' } : null,
         engaged: C.hollows.filter(h => h.hp > 0 && h.state !== 'wander' && Math.hypot(h.x - feet.x, h.z - feet.z) < ENGAGED_R).length })
       setAmmoFeed({ ammo: k.ammo, clip: C.gun.clip, reloading: k.reloading > 0, firing: armedRef.current && !frozen.current && (held.current || trigger.current || touch.fire) })
     }

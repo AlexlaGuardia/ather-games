@@ -18,7 +18,7 @@ import { spawnHollow, hurtKeeper, structFree, sees, STEER_LOOK, type Combat, typ
 import { steer, type SteerMem } from './obstacles'
 import type { WildsNode } from './nodes'
 import { startCrumble } from './champ-crumble'
-import { CHAMP2, shedTakes, chunksOff, rouses, inStrip } from './champ2'
+import { CHAMP2, shedTakes, chunksOff, rouses, rouseFrac, inStrip, partyBar, partyCap, partyN } from './champ2'
 
 export type Attack = 'slam' | 'lunge' | 'volley'
 export type ChampState = 'rise' | 'idle' | 'windup' | 'act' | 'recover' | 'submerge' | 'home'
@@ -37,6 +37,10 @@ export interface Champion {
   // BETA M357 s1 (?champ2=1 only; unset flag off): 1 = still rooted in its leak column; damage taken rooted and seconds a keeper
   // stood close (the rouse); the TEAR is under way (a slam's tell); damage banked toward the next chunk; seconds since it was hurt
   root?: 0 | 1; roused?: number; nearS?: number; tearing?: boolean; shedAcc?: number; quietT?: number
+  // M357 s2: keepers engaged (the most it has seen since it last rooted at home): a bar's hp and its crawler cap scale with it
+  party?: number
+  kids?: number[]                                   // M357 s2: ids of its live crawlers (the wire: a guest draws them small)
+  rouseP?: number                                   // M357 s2: how near the rouse, 0..1 (drawn: the tremor; on the wire)
 }
 /** is this champion somebody else's to run? (M348 s4: per champion under bubbles, by its zone's owner; else the whole sim's `remote`) */
 export const champRemote = (c: Combat, ch: Champion) => c.bubbles ? ch.by !== undefined : !!c.remote
@@ -81,8 +85,21 @@ export const CHAMP = {
 }
 export const PANIC_MIN_WINDUP = 0.55
 /** M357 s1: the body the rounds hit (flag off: CHAMP's; ?champ2=1: the 2.75x one) and a bar's hp */
-export const champDims = (c: { champ2?: boolean }) => (c.champ2 ? CHAMP2 : CHAMP)
+export const champDims = (c: { champ2?: boolean }, ch?: { root?: 0 | 1 }) => (c.champ2 || ch?.root !== undefined ? CHAMP2 : CHAMP)   // M357 s2: a reworked one (root set: the host's word) is the big body on any page
 export const barHpOf = (c: { champ2?: boolean }) => (c.champ2 ? CHAMP2.barHp : CHAMP.barHp)
+/** M357 s2: THIS champion's bar: a reworked one's grows with the keepers engaged (partyBar); flag off the old 500 */
+export const barOf = (c: { champ2?: boolean }, ch: { root?: 0 | 1; party?: number }) => (c.champ2 || ch.root !== undefined ? partyBar(ch.party ?? 1) : CHAMP.barHp)
+/** M357 s2: keepers engaged right now: me (alive) and each mate inside party.r of it or its node */
+export function engagedOf(c: Combat, ch: Champion, me: { x: number; z: number }): number {
+  const R = CHAMP2.party.r, near = (p: { x: number; z: number }) => Math.min(Math.hypot(p.x - ch.x, p.z - ch.z), Math.hypot(p.x - ch.nx, p.z - ch.nz)) < R
+  return (c.keeper.hp > 0 && near(me) ? 1 : 0) + (c.others ?? []).filter(near).length
+}
+/** M357 s2: more keepers joined: the bar grows to the new party's, keeping the fraction it was on (never shrinks mid-fight) */
+export function partyUp(ch: Champion, n: number) {
+  const was = partyN(ch.party ?? 1), now = partyN(n)
+  if (now <= was) return
+  ch.hp = ch.hp * partyBar(now) / partyBar(was); ch.party = now
+}
 /** M251 s2 (Alex 11-28 07:5x): the FIRST champion, the first settlement's big one (M70), drops 100 grey matter so Greg's fold
  *  (garden-fold.ts FOLD_COST 100) is paid from it. The page names that node while First Steps waits on it (null = none). */
 export const FIRST_CHUNK = 100
@@ -104,7 +121,7 @@ export function wakeChampion(c: Combat, T: Terrain, n: WildsNode): Champion {
     bar, hp: c.dormantHp?.[n.id] ?? barHpOf(c), state: 'rise', t: CHAMP.rise, attack: null, queue: [], ax: 0, az: 1, hitDone: false, hitFlash: 0, sink: 1,
   }
   if (c.dormantHp) delete c.dormantHp[n.id]
-  if (c.champ2) { ch.root = 1; ch.roused = 0; ch.nearS = 0; ch.shedAcc = 0; ch.quietT = 0 }   // M357 s1: it rises IN its column, rooted
+  if (c.champ2) { ch.root = 1; ch.roused = 0; ch.nearS = 0; ch.shedAcc = 0; ch.quietT = 0; ch.party = 1; ch.hp = Math.min(ch.hp, partyBar(1)) }   // M357 s1: it rises IN its column, rooted
   c.champ = ch
   c.events.push({ kind: 'champ-wake', nodeId: n.id })
   return ch
@@ -122,7 +139,8 @@ export const champVulnerable = (ch: Champion) => ch.state !== 'rise' && ch.state
 
 export function windupOf(ch: Champion, a: Attack): number {
   if (ch.tearing) return CHAMP2.tear.windup   // M357 s1: the tear is never shortened
-  const w = ch.root && a === 'lunge' ? CHAMP2.reach.windup : CHAMP[a].windup
+  const w = ch.root && a === 'lunge' ? CHAMP2.reach.windup : ch.root === 0 && a === 'lunge' ? CHAMP2.lungeWindup : CHAMP[a].windup   // M357 s2: torn free, its lunge's tell is longer
+  if (ch.root === 0 && a === 'lunge') return ch.bar === 2 ? Math.max(CHAMP2.lungeMin, w * CHAMP.panicWindupScale) : w
   return ch.bar === 2 ? Math.max(PANIC_MIN_WINDUP, w * CHAMP.panicWindupScale) : w
 }
 
@@ -170,7 +188,7 @@ export function hurtChampion(c: Combat, T: Terrain, ch: Champion, dmg: number) {
   if (c.champ2 && ch.bar < 2) {   // M357 s1: a break = chunks off and a stagger (rooted: it tears free), no submerge, no wave
     for (let k = 0; k < CHAMP2.breakSheds; k++) shedChunk(c, T, ch)
     c.events.push({ kind: 'champ-break', nodeId: ch.nodeId, bar: ch.bar })
-    ch.bar = (ch.bar + 1) as 0 | 1 | 2; ch.hp = CHAMP2.barHp
+    ch.bar = (ch.bar + 1) as 0 | 1 | 2; ch.hp = barOf(c, ch)
     if (ch.root) startTear(c, ch)
     else { ch.state = 'recover'; ch.t = CHAMP2.breakStagger; ch.attack = null; ch.queue = [] }
     return
@@ -203,7 +221,7 @@ export function shedChunk(c: Combat, T: Terrain, ch: Champion) {
   let x = ch.x + Math.cos(a) * r, z = ch.z + Math.sin(a) * r
   if (!T.walkable(x, z)) { x = ch.x; z = ch.z }
   const live = c.hollows.filter(h => h.shed === ch.nodeId && h.hp > 0).length
-  if (!shedTakes(rnd(c), live)) { c.events.push({ kind: 'champ-shed', nodeId: ch.nodeId, x, z }); return }
+  if (!shedTakes(rnd(c), live, partyCap(ch.party ?? 1))) { c.events.push({ kind: 'champ-shed', nodeId: ch.nodeId, x, z }); return }
   const h = spawnHollow(c, T, x, z, 'shambler')
   h.shed = ch.nodeId; h.hp = h.maxHp = CHAMP2.crawler.hp; h.state = 'chase'
   c.events.push({ kind: 'champ-shed', nodeId: ch.nodeId, x, z, crawler: h.id })
@@ -247,15 +265,19 @@ export function stepChampion(c: Combat, T: Terrain, me: { x: number; y: number; 
   const c2 = !!c.champ2, walk = c2 && !ch.root ? CHAMP2.walk : CHAMP.walk
   if (c2 && champVulnerable(ch)) {   // M357 s1: the column feeds it while rooted; torn free, it re-gathers (left alone, and its own crawlers)
     ch.quietT = (ch.quietT ?? 0) + dt
+    partyUp(ch, engagedOf(c, ch, me))   // M357 s2: a mate joins: the bar grows
+    ch.kids = c.hollows.filter(h => h.shed === ch.nodeId && h.hp > 0).map(h => h.id)
+    const B = barOf(c, ch)
     if (ch.root) {
       if (alive && d < CHAMP2.rouseNear) ch.nearS = (ch.nearS ?? 0) + dt
-      if (ch.quietT > 1) ch.hp = Math.min(CHAMP2.barHp, ch.hp + CHAMP2.feed * dt)
-      if (!ch.tearing && (ch.state === 'idle' || ch.state === 'recover') && rouses(ch.roused ?? 0, ch.nearS ?? 0)) startTear(c, ch)
+      if (ch.quietT > 1) ch.hp = Math.min(B, ch.hp + CHAMP2.feed * dt)
+      ch.rouseP = ch.tearing ? 1 : rouseFrac((ch.roused ?? 0) * CHAMP2.barHp / B, ch.nearS ?? 0)
+      if (!ch.tearing && (ch.state === 'idle' || ch.state === 'recover') && rouses((ch.roused ?? 0) * CHAMP2.barHp / B, ch.nearS ?? 0)) startTear(c, ch)   // M357 s2: the rouse damage is half a bar, whatever its size
     } else {
-      if (ch.quietT > CHAMP2.regatherWait) ch.hp = Math.min(CHAMP2.barHp, ch.hp + CHAMP2.regather * dt)
+      if (ch.quietT > CHAMP2.regatherWait) ch.hp = Math.min(B, ch.hp + CHAMP2.regather * dt)
       const R = CHAMP2.radius + CHAMP2.absorbR
       const back = c.hollows.filter(h => h.shed === ch.nodeId && h.hp > 0 && Math.hypot(h.x - ch.x, h.z - ch.z) < R)
-      if (back.length) { for (const h of back) ch.hp = Math.min(CHAMP2.barHp, ch.hp + h.hp); c.hollows = c.hollows.filter(h => !back.includes(h)) }
+      if (back.length) { for (const h of back) ch.hp = Math.min(B, ch.hp + h.hp); c.hollows = c.hollows.filter(h => !back.includes(h)) }
     }
   }
   const fromNode = Math.min(c.keeper.hp > 0 || !c.others?.length ? Math.hypot(me.x - ch.nx, me.z - ch.nz) : 1e9, ...(c.others ?? []).map(o => Math.hypot(o.x - ch.nx, o.z - ch.nz)))
@@ -277,8 +299,8 @@ export function stepChampion(c: Combat, T: Terrain, me: { x: number; y: number; 
     case 'home': {
       const hx = ch.nx - ch.x, hz = ch.nz - ch.z, hd = Math.hypot(hx, hz)
       if (hd > 0.5) { ch.x += (hx / hd) * walk * 2 * dt; ch.z += (hz / hd) * walk * 2 * dt; ch.yaw = Math.atan2(hx, hz) }
-      ch.hp = Math.min(barHpOf(c), ch.hp + 40 * CHAMP_SCALE * dt)   // M245: the heal scales with the bar (M245 s2: CHAMP_SCALE)
-      if (c2 && hd <= 0.5 && !ch.root) { ch.root = 1; ch.roused = 0; ch.nearS = 0 }   // M357 s1: home, it roots in its column again (the bar it reached stays)
+      ch.hp = Math.min(barOf(c, ch), ch.hp + 40 * CHAMP_SCALE * dt)   // M245: the heal scales with the bar (M245 s2: CHAMP_SCALE)
+      if (c2 && hd <= 0.5 && !ch.root) { ch.root = 1; ch.roused = 0; ch.nearS = 0; ch.hp = ch.hp * partyBar(1) / barOf(c, ch); ch.party = 1 }   // M357 s2: rooted again, the party count starts over (its bar back to the solo size, same fraction)   // M357 s1: home, it roots in its column again (the bar it reached stays)
       if (hd <= 0.5 && fromNode < CHAMP.leash - 10 && alive) { ch.state = 'idle'; ch.t = 0.5 }
       // home with nobody near: it sinks back under (prod 11-15: one stuck at home blocked every other node from waking,
       // since only one champion is up at a time). It remembers the bar it reached; broken bars stay broken.
@@ -330,7 +352,7 @@ function actStart(c: Combat, T: Terrain, ch: Champion, feet: { x: number; y: num
     const R = CHAMP2.tear, D = CHAMP2.tear.damage
     if (Math.hypot(feet.x - ch.x, feet.z - ch.z) < R.r && Math.abs(feet.y - ch.y) < 2.5) hurt(c, D)
     for (const o of c.others ?? []) if (Math.hypot(o.x - ch.x, o.z - ch.z) < R.r && Math.abs(o.y - ch.y) < 2.5) c.events.push({ kind: 'hurt-other', id: o.id, dmg: D })
-    ch.tearing = false; ch.root = 0; ch.quietT = 0
+    ch.tearing = false; ch.root = 0; ch.quietT = 0; ch.rouseP = 0
     for (let k = 0; k < CHAMP2.tearSheds; k++) shedChunk(c, T, ch)
     c.events.push({ kind: 'champ-free', nodeId: ch.nodeId })
     return
