@@ -46,9 +46,15 @@ function done(it: StageItem) {
   kick()
 }
 
-/** nothing queued and nothing mid-mount: an arrival's pieces have all committed */
-export const stageIdle = () => Q.size === 0 && !Q.busy
-if (typeof window !== 'undefined') (window as unknown as { __stage?: object }).__stage = { pending: () => Q.size + (Q.busy ? 1 : 0) }
+// 12-01 (M44 quiet edesk: Glade 12 late programs): a zone whose content waits on a FETCH (the Glade's layer + house blueprints,
+// no-store each entry) queued nothing, so the veil lifted 3 frames in and the nodes/houses/water mounted in plain sight.
+// holdStage(p) counts as pending until p settles; the veil's 3 idle frames then see what it brought commit (still capped at 6 s).
+let holds = 0
+export function holdStage<T>(p: Promise<T>): Promise<T> { holds++; const end = () => { holds-- }; p.then(end, end); return p }
+
+/** nothing queued, nothing mid-mount, no fetch held: an arrival's pieces have all committed */
+export const stageIdle = () => Q.size === 0 && !Q.busy && holds === 0
+if (typeof window !== 'undefined') (window as unknown as { __stage?: object }).__stage = { pending: () => Q.size + (Q.busy ? 1 : 0) + holds }
 
 function Committed({ it }: { it: StageItem }) {
   useLayoutEffect(() => { done(it) }, [it])

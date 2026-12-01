@@ -7,6 +7,7 @@ import { GLADE_CELL, GLADE_N, GLADE_SIZE, GLADE_TILE_CENTER } from '../../world/
 import { P } from './palette'
 import { pondSheet } from './pond-sheet'   // BETA M299 s3
 import { useWaterMaterial } from '../shared/water-material'   // BETA M289
+import { holdStage } from '../shared/staged-mount'   // M44
 
 export function useGladeLayer(inGlade: boolean): GladeLayer {
   const [layer, setLayer] = useState<GladeLayer>(NO_GLADE_LAYER)
@@ -14,7 +15,7 @@ export function useGladeLayer(inGlade: boolean): GladeLayer {
   useEffect(() => {
     if (!inGlade) return
     let live = true
-    fetchGladeLayer().then(l => { if (live) setLayer(l) })
+    void holdStage(fetchGladeLayer().then(l => { if (live) setLayer(l) }))   // M44: the arrival veil waits for it
     return () => { live = false }
   }, [inGlade])
   return layer

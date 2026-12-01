@@ -14,6 +14,7 @@ import { GLADE as GROUND, WATER_DROP } from './relief'
 import { groundMat, groundOrder } from '../shared/ground-layers'
 import { ribbonXZ, drape, atherRibbonsOn } from '../shared/road-ribbon'
 import * as THREE from 'three'
+import { holdStage } from '../shared/staged-mount'   // M44
 
 // M58 (2): ribbons (DEFAULT since 11-23; ?roads=legacy = old) root the path UNDER the green (from its centre) and gives it a round end at the waymark, both on the
 // layer table (path under green), so the green's edge paints over the path by order instead of 5 mm of depth (+3.0 vs +2.5 cm)
@@ -38,7 +39,7 @@ export function GladeLots({ ground }: { ground: Ground }) {
   const [, setBpRev] = useState(0), { scene } = useThree()
   useEffect(() => {
     let alive = true
-    void loadGladeBlueprints(() => alive, () => setBpRev(n => n + 1))
+    void holdStage(loadGladeBlueprints(() => alive, () => setBpRev(n => n + 1)))   // M44: the arrival veil waits for the houses
     // M67 s1b-2: the closed Glade's own probe (glade-cluster-view.tsx) shares this name now: MERGE, never replace
     const gw = window as unknown as { __glade?: object }
     gw.__glade = { ...(gw.__glade ?? {}), /* dev/check hook: stand a blueprint on a lot (visual + solids only, nothing saved) */ setBlueprint: (lot: string, j: unknown) => { const bp = j ? parseHouse(j) : null; setGladeBlueprint(lot, bp); setBpRev(n => n + 1); return !!bp }, blueprints: () => GLADE_LOTS.filter(l => !!gladeBlueprint(l.id)).map(l => l.id),
