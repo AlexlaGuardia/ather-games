@@ -47,6 +47,11 @@ await p.evaluate((x, z) => (window as any).__ather.tp(x + 30, z), st.x, st.z); a
 ok(!(await prompt()), `${st.name}: no talk prompt 30 m in from the edge, away from every Moglin (was: anywhere in the settlement)`)
 { const s0 = nearestSpot(builtFolkSpots(st, folk, net.season), st.x, st.z)!, L = Math.hypot(st.x - s0.x, st.z - s0.z), ux = L > 0.1 ? (st.x - s0.x) / L : 0, uz = L > 0.1 ? (st.z - s0.z) / L : 1
   await p.evaluate((x, z, y) => { const g = (window as any).__ather; g.tp(x, z, y); g.look(y, -Math.atan2(1.1, 2)) }, s0.x + ux * 2, s0.z + uz * 2, Math.atan2(ux, uz)); await sleep(1500) }
+// M44 (staged mount, 78860259): a tp is not an arrival, so no veil holds the frame while the stage queue mounts the folk rigs one per
+// commit, nearest first. Wait for the queue to drain (window.__stage, staged-mount.tsx), then give the prompt up to 3 s to show.
+{ const t0 = Date.now(); for (; Date.now() - t0 < 10000; await sleep(250)) if (((await p.evaluate(() => (window as any).__stage?.pending?.() ?? 0)) as number) === 0) break
+  for (const t1 = Date.now(); Date.now() - t1 < 3000 && !(await prompt()); ) await sleep(250)
+  console.log(`  (stage idle + prompt after ${Date.now() - t0} ms)`) }
 ok(await prompt(), `${st.name}: the talk prompt shows 2 m from a Moglin, facing it`)
 const spots = builtFolkSpots(st, folk, net.season), kp = await p.evaluate(() => (window as any).__folk.keeper()) as { x: number; z: number }
 const nearest = nearestSpot(spots, kp.x, kp.z)!
