@@ -220,9 +220,13 @@ try {
     ok(l2.includes(L('greg.b1.spirits.6'))   /* 11-30 sweep: M282 s1+s2 (d43aa1eb) retired b1.spirits.3-5; .6 is the branch's last line */ && !(await k.opts()).length, `beat 2: Moglins? + Spirits? heard, talk closed (${l2.length} lines)`)
     await guide(k, '04-wilds-ask (talk away: ! on Greg)', 'wilds-ask', 1200); reached = 'wilds-ask'
     await k.A('open', 'greg'); await poll(async () => (await k.opts()).length > 0, 10000)
+    // play-M351s3: the stage sampler goes in BEFORE the click that starts the map (on a loaded edesk the 4.5 s 'clear' stage was over
+    // before a sampler installed after the start poll ran: 12-01 runs read 'ripple -> dark' / nothing)
+    // (+ the Esc stamp below: added now, before Greg's talk reopens, so the talk's own capture listener is after it; only the guard is before)
+    await p.evaluate(() => { const w = window as any; w.__escAt = -1; addEventListener('keydown', e => { if (e.code === 'Escape' && w.__escAt === null) w.__escAt = performance.now() }, true) })
+    await p.evaluate(() => { const w = window as any; w.__stages = []; setInterval(() => { const v = document.querySelector('[data-greg-map]')?.getAttribute('data-greg-map'); if (v && w.__stages[w.__stages.length - 1] !== v) w.__stages.push(v) }, 100) })   // the stages, as the page shows them (screenshots are too slow to sample a 15 s cutscene)
     await talk(k, [cC, ANSWERS.more], () => null, 2)   // the hub -> The Wilds? -> wilds.1 -> "And then?"
     ok(await poll(() => p.evaluate(() => !!document.querySelector('[data-cutscene]')), 8000), 'beat 5: the map cutscene starts after wilds.1')
-    await p.evaluate(() => { const w = window as any; w.__stages = []; setInterval(() => { const v = document.querySelector('[data-greg-map]')?.getAttribute('data-greg-map'); if (v && w.__stages[w.__stages.length - 1] !== v) w.__stages.push(v) }, 100) })   // the stages, as the page shows them (screenshots are too slow to sample a 15 s cutscene)
     await guide(k, '05-map-cutscene', 'map', 1200); reached = 'map'
     // M251 tidy: the keeper presses Esc ONCE right as the map runs out (a beat late to skip it): it must not close Greg's talk
     await p.evaluate(() => { const w = window as any; w.__cutGoneAt = null; const mo = new MutationObserver(() => { if (!document.querySelector('[data-cutscene]') && w.__cutGoneAt === null) { w.__cutGoneAt = performance.now(); mo.disconnect() } }); mo.observe(document.body, { childList: true, subtree: true }) })
@@ -233,7 +237,15 @@ try {
     // frame-starved box the overlay leaves the DOM a frame or more after the runner ended, so '350 ms after the DOM' can land past the window
     // and the Esc then rightly closes the talk (sweep 11-30). So: the press goes in at once (100 ms), the gap DOM-gone -> press is measured;
     // closed with the press inside 700 ms = FAIL (the guard is broken), closed later = load (no verdict), and the talk is reopened to go on.
-    if (ranOut) { await sleep(100); const gap = await p.evaluate(() => performance.now() - ((window as any).__cutGoneAt ?? performance.now())); await p.keyboard.press('Escape'); await sleep(1200)
+    // play-M351s3: the gap is now read where the guard reads it, IN THE PAGE: a window capture listener (added after the guard's, so it
+    // never hears an Esc the guard swallowed) stamps the Escape's arrival. On a loaded edesk a CDP key press lands in the page a second
+    // or more after it was sent (12-01: 237 ms sent-side, the talk closed), which is load, not a broken guard. escAt null = swallowed.
+    if (ranOut) { await sleep(100); const before = await k.line()
+      await p.evaluate(() => { (window as any).__escAt = null })
+      await p.keyboard.press('Escape'); await sleep(1200)
+      const escAt = await p.evaluate(() => (window as any).__escAt) as number | null, cutAt = await p.evaluate(() => (window as any).__cutGoneAt) as number | null
+      const gap = escAt === null ? 0 : escAt - (cutAt ?? escAt)
+      console.log(`  beat 5 Esc: talk before "${before.slice(0, 30)}", ${escAt === null ? 'swallowed by the guard' : `reached the page ${gap.toFixed(0)} ms after the overlay left`}`)
       const open5 = (await k.opts()).length > 0 && (await k.line()) === L('greg.b1.wilds.2')
       if (open5 || gap < 700) ok(open5, `beat 5: Esc right as the map ends (${gap.toFixed(0)} ms after the overlay left) leaves Greg's talk open on wilds.2 ("${(await k.line()).slice(0, 40)}")`)
       else { console.log(`  load: the Esc went in ${gap.toFixed(0)} ms after the overlay left (past the 1 s guard on this box) and closed the talk: no verdict; reopening Greg`)
