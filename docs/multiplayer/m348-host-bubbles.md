@@ -81,6 +81,14 @@ player (burst 30). One snap per owner at 10 Hz + hits at 10 Hz fits; NO server c
 - **s3: per-zone authority, flag on.** Gates 1-7, 15, 16: `remote` per Hollow, snap/apply per zone, hits routed to the zone
   owner, drops from every owner, strays only in my zones, handover carries the Hollow rows (`zone.hand`). Check: two mates
   1 km apart each fight their own Hollows at full rate; the owner leaves mid-fight and the other inherits the same Hollow ids.
+  **Shipped (world-M348s3, 6cd11737):** `shared/zone-fight.ts`. A Hollow's runner = the owner of its HOME zone (where it rose,
+  carried in the row), not of where it stands, so a chase across a seam never flips it. `h.by` = its runner (unset = me);
+  `Combat.bubbles` makes `remoteH` per Hollow (the champion keeps `c.remote`, the world host's, until s4). Wire: `zone.snap` 10 Hz =
+  the Hollows I run (+ the champion row from the world host), `zone.hand` addressed to the new owner on a handover (live rows; a
+  hand-over's hp is kept if lower), `fight.hit` addressed to each Hollow's runner (batched 0.15 s), `fight.kill` from every owner
+  (a laid copy is marked seen, never re-told). Ids: each client mints from its own base (`idBase`). Known: a cast on a Hollow I do
+  not run is visual only (gate 21, s4); with two pages the runner closing leaves the other ALONE, so its sim goes solo and keeps
+  the Hollows (the book's take-over is the 3+ case, unit-tested only).
 - **s4: champions per zone, flag on.** Gates 9-13, 21, 22: `c.champ` by node; owner raises, fights, tells `champ.down`; new
   `zone.outcome` to the world host, who clears the node in the ONE ledger and re-sends it. Check: two mates at two grey
   nodes 600 m apart raise two champions at once; both kills land in the world ledger and in each THERE keeper's save once.
