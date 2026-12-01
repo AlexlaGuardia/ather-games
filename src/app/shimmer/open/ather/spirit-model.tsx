@@ -300,7 +300,7 @@ function SpiritModel({ sp, look, nav, id, avatar, dev, meals, gallery, clip, evo
         step.x = ps.x; step.z = ps.z; step.yaw = bodyYaw
         step.clip = rigClip(ps, step.v, step.turn, step.clip, rig.runAt, rig.lie)
         if (rig.fly) step.clip = flyClip(step.clip, alt + Math.max(0, fl))   // M141 s3: lifted by her fetch = on the wing
-        bd.step(dt, step.clip, m, look.h, { look: ps.look, sniff: ps.sniff, tilt: ps.tilt })
+        bd.step(dt, step.clip, m, look.h, { look: ps.look, sniff: ps.sniff, tilt: ps.tilt, air: ps.mode === 'hopDown' || ps.mode === 'hopUp' })   // M132: legs by time only off the ground
         if (t - step.sizeAt > 0.5 && step.clip !== 'sit' && step.clip !== 'lie' && bd.state().w.sit + bd.state().w.lie < 0.01 && !(rig.fly && bd.state().w.run > 0.01)) { step.sizeAt = t; const s = bd.size(look.h); step.hWorld = s.height; step.len = s.len }
         if (id) probe().rigs.set(id, { id, sp, h: look.h, yaw: bodyYaw, x: ps.x, y: baseY + floor + ps.y, z: ps.z, mode: ps.mode, v: step.v, alt, body: bd })
       }

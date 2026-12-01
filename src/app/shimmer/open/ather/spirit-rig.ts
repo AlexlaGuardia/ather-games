@@ -63,6 +63,12 @@ export function rigClip(p: Pick<TrotPose, 'mode' | 'sit'> & { lie?: boolean }, v
   if (v > STILL) return v >= (prev === 'run' ? runAt[1] : runAt[0]) ? 'run' : 'walk'
   return turn > 0.5 ? 'walk' : 'idle'
 }
+/** M132 (12-01): the run clip's cycles by TIME while she is in the air (a perch hop: legs reaching, no ground under them), else
+ *  null (her feet go by the ground covered). Only in the air: on the ground a frame she is held still (a follower whose spot waits
+ *  at the keeper's turn) moves no foot; by time it cycled the legs of a standing body (prod 143 mm planted-foot slide). */
+export function airCycles(air: boolean, clip: RigClip, moved: number, dt: number, runDur: number): number | null {
+  return air && clip === 'run' && Math.abs(moved) < 1e-6 ? dt / runDur : null
+}
 /** metres of ground in one cycle of a gait clip at height h */
 export const strideLen = (clipV: number, dur: number, h: number) => clipV * dur * h
 /** how many cycles the gait moves on for `moved` metres in dt seconds (signed: backing off plays it backwards), and whether the

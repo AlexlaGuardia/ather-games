@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { flapCycles } from './spirit-fly'   // M173
 import { makeClipOffsets } from '../shared/anim-offsets'   // M296 s2: the animation editor's saved clips
-import { RIG_CLIPS, STAND, fadeWeights, idleVariant, gaitCycles, strideLen, type RigClip, type RigLook } from './spirit-rig'
+import { RIG_CLIPS, STAND, airCycles, fadeWeights, idleVariant, gaitCycles, strideLen, type RigClip, type RigLook } from './spirit-rig'
 
 export type RigMats = { skin: THREE.Material; glow: THREE.Material | null; halo: THREE.Material; eye: THREE.Material; /** M250: the glow part's outline (null = none: energy has no solid edge); default halo */ glowHalo?: THREE.Material | null }
 /** BETA M250 (Alex 11-28): an element motif reads as ENERGY, not a solid prop. A glow look with `energy` draws its part see-through and
@@ -109,11 +109,12 @@ export function makeRigBody(gltf: RigGltf, rig: RigLook, mats: RigMats, glowPart
   rigCount.live++; rigCount.made++
   return {
     root, skeleton, mixer, meshes, bones,
-    /** moved = signed metres her feet cover this frame; look / sniff / tilt turn the neck and head on top of the clip */
-    step(dt: number, clip: RigClip, moved: number, h: number, o: { look: number; sniff: number; tilt: number }) {
+    /** moved = signed metres her feet cover this frame; look / sniff / tilt turn the neck and head on top of the clip;
+     *  air = she is off the ground (a perch hop): the run clip reaches by time (M132 12-01, airCycles) */
+    step(dt: number, clip: RigClip, moved: number, h: number, o: { look: number; sniff: number; tilt: number; air?: boolean }) {
       want = clip; w = fadeWeights(w, clip, dt)
       const gait = clip === 'run' || clip === 'walk' ? clip : w.run > w.walk ? 'run' : 'walk'
-      const air = clip === 'run' && Math.abs(moved) < 1e-6 ? dt / act.run.getClip().duration : null
+      const air = airCycles(!!o.air, clip, moved, dt, act.run.getClip().duration)
       const hov = rig.hover && (clip === 'walk' || clip === 'run' || w.walk + w.run > 0) ? rig.hover : null   // M173 s2: a hoverer's wings, by time
       const g = hov ? { cycles: flapCycles(hov, Math.abs(moved) / Math.max(dt, 1e-3), rig.clipV[gait] * h, act[gait].getClip().duration, dt), capped: false }
         : rig.fly && gait === 'run' ? { cycles: flapCycles(rig.fly, Math.abs(moved) / Math.max(dt, 1e-3), rig.clipV.run * h, act.run.getClip().duration, dt), capped: false }   // M173: wings, not feet

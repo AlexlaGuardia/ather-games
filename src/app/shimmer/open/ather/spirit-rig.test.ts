@@ -3,7 +3,7 @@
 import * as fs from 'fs'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { CADENCE_MAX, FADE, RIG_CLIPS, STAND, fadeWeights, gaitCycles, groundMoved, rigClip, strideLen, type RigClip } from './spirit-rig'
+import { CADENCE_MAX, FADE, RIG_CLIPS, STAND, airCycles, fadeWeights, gaitCycles, groundMoved, rigClip, strideLen, type RigClip } from './spirit-rig'
 import { makeRigBody, rigCount, type RigBody, type RigGltf } from './spirit-rig-body'
 import { MANALOTL_RIG, SPIRIT_MODELS, SPIRIT_RIGS, rigLook } from './spirit-models'
 import { makeTrot, type SpiritNav, type TrotPose } from './spirit-trot'
@@ -30,6 +30,9 @@ ok(gaitCycles(4 / 60, 1 / 60, str).capped && Math.abs(gaitCycles(4 / 60, 1 / 60,
 ok(gaitCycles(-0.01, 1 / 60, str).cycles < 0, 'backing off plays the gait backwards')
 ok(groundMoved(0, 0.01, 0, 0) === 0.01 && groundMoved(0, -0.01, 0, 0) === -0.01 && Math.abs(groundMoved(0.01, 0, 0, 0) - 0.01) < 1e-12, 'forward +, backward -, sideways +')
 ok(groundMoved(5, 0, 0, 0) === 0 && groundMoved(0, 0, 0, 0.1) > 0, 'a set-down is no step; a turn on the spot steps')
+// M132 (12-01): legs by TIME only in the air (a perch hop); a ground frame held still moves no foot (prod 143 mm slide)
+ok(airCycles(true, 'run', 0, 0.05, 0.4325) === 0.05 / 0.4325, 'in a hop the run clip reaches by time')
+ok(airCycles(false, 'run', 0, 0.0444, 0.4325) === null && airCycles(true, 'run', 0.01, 0.05, 0.4) === null && airCycles(true, 'walk', 0, 0.05, 0.4) === null, 'on the ground, or moving, or not the run clip: by ground covered')
 { let w: Record<RigClip, number> = { ...STAND }, worst = 0
   for (const [c, n] of [['walk', 4], ['sit', 20], ['run', 50], ['idle', 2], ['sit', 60]] as const) for (let i = 0; i < n; i++) { w = fadeWeights(w, c, 1 / 60); worst = Math.max(worst, Math.abs(RIG_CLIPS.reduce((a, k) => a + w[k], 0) - 1), ...RIG_CLIPS.map(k => -w[k])) }
   ok(worst < 1e-9, `weights always sum to 1 (a clip always plays): off by ${worst}`); ok(w.sit === 1 && w.idle === 0, 'a fade ends')
@@ -143,6 +146,13 @@ function vulnyx(gltf: RigGltf) {
   const len: number[] = [], top: number[] = [], avg = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length
   for (let k = 0; k < 64; k++) { b.step(1 / 8, 'idle', 0, FX.h, NO); const bb = box(); len.push(bb.max.z - bb.min.z); top.push(bb.max.y) }
   console.log(`   Vulnyx rigged: ${avg(top).toFixed(3)} m tall standing, ${avg(len).toFixed(3)} m nose to tail`)
+  // M132 (12-01, prod m132 3b): mid-sprint a follower held still for one 44.4 ms frame (her spot waits at the keeper's turn): the
+  // run clip stays put (was: by time, +0.10 cycle under a standing body = a planted paw slid 143 mm); in a perch hop it reaches on
+  { for (let k = 0; k < 40; k++) b.step(1 / 60, 'run', 6.5 / 60, FX.h, NO)
+    const p0 = b.state().phase; b.step(0.0444, 'run', 0, FX.h, NO); const p1 = b.state().phase
+    ok(Math.abs(p1 - p0) < 1e-9, `Vulnyx: a held ground frame mid-run moves no leg (phase ${p0.toFixed(4)} -> ${p1.toFixed(4)})`)
+    b.step(0.05, 'run', 0, FX.h, { ...NO, air: true }); const dur = gltf.animations.find(a => a.name === 'run')!.duration, adv = ((b.state().phase - p1) % 1 + 1) % 1
+    ok(Math.abs(adv - 0.05 / dur) < 1e-6, `Vulnyx: in a hop the legs reach on by time (${adv.toFixed(4)} cycle, want ${(0.05 / dur).toFixed(4)})`) }
   ok(Math.abs(avg(top) - GROWN.fox.height) < 0.01 * GROWN.fox.height, `Vulnyx stands ${avg(top).toFixed(3)} m, canon ${GROWN.fox.height}`)
   ok(Math.abs(avg(len) / FX.h - FR.glbLen) < 0.01, `Vulnyx glbLen ${(avg(len) / FX.h).toFixed(3)}`); ok(Math.abs(avg(len) - 1.03 * KF) < 0.02, `Vulnyx ${avg(len).toFixed(3)} m nose to tail (${(1.03 * KF).toFixed(3)})`)
   // planted feet: her walk, her trot speeds, her own run speed, a keeper's walk (4.2) and sprint (6.5)
