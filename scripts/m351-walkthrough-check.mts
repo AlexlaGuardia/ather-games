@@ -224,7 +224,9 @@ const clickSel = async (p: Page, sel: string) => { const h = await p.$(sel); if 
     // a headless keeper is not reliably hit by the champion (edesk 1201-142819: 90 s, hp 100 -> 100): one blow is landed through the
     // sim's own path (the next step's event list gets a 'hurt', hp drops 5), exactly what a real hit hands the combat HUD
     const hurtOnce = () => p.evaluate(() => { const c = (window as any).__ather.combat(); let arr = c.events, pend = true
-      Object.defineProperty(c, 'events', { configurable: true, get: () => arr, set: (v: any[]) => { arr = v; if (pend) { pend = false; c.keeper.hp = Math.max(1, c.keeper.hp - 5); v.push({ kind: 'hurt', amount: 5 }) } } }) })
+      // every list set within that one frame gets it (a zone-book frame resets the list before the step does); hp drops once
+      c.keeper.hp = Math.max(1, c.keeper.hp - 5); let armed = false
+      Object.defineProperty(c, 'events', { configurable: true, get: () => arr, set: (v: any[]) => { arr = v; if (pend) { v.push({ kind: 'hurt', amount: 5 }); if (!armed) { armed = true; requestAnimationFrame(() => { pend = false }) } } } }) })
     if (!(await poll(async () => (await walk(p)) === 'W11', 8000))) await hurtOnce()
     ok(await poll(async () => (await walk(p)) === 'W11', 90000), `W11: the first damage taken brings the card (${await walk(p)}; keeper hp ${hp0} -> ${await J(p, 'window.__ather.combat().keeper.hp')})`)
     if ((await walk(p)) === 'W11') {
