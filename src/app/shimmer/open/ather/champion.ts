@@ -189,7 +189,7 @@ export function hurtChampion(c: Combat, T: Terrain, ch: Champion, dmg: number) {
     for (let k = 0; k < CHAMP2.breakSheds; k++) shedChunk(c, T, ch)
     c.events.push({ kind: 'champ-break', nodeId: ch.nodeId, bar: ch.bar })
     ch.bar = (ch.bar + 1) as 0 | 1 | 2; ch.hp = barOf(c, ch)
-    if (ch.root) startTear(c, ch)
+    if (ch.root) { if (!ch.tearing) startTear(c, ch) }   // M357 s2 (prod duo check): a break DURING the tear's tell must not restart it, or a burst kills it rooted
     else { ch.state = 'recover'; ch.t = CHAMP2.breakStagger; ch.attack = null; ch.queue = [] }
     return
   }

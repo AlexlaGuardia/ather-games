@@ -54,6 +54,9 @@ const stand = (ch: Champion) => { ch.state = 'idle'; ch.t = 5; ch.sink = 0 }   /
   const b = up(); stand(b.ch); b.ch.t = 999; b.ch.roused = -1e9   // a break rouses it whatever the rouse count
   hurtChampion(b.c, FLAT, b.ch, CHAMP2.barHp + 1)
   ok(b.ch.bar === 1 && !!b.ch.tearing && b.ch.hp === CHAMP2.barHp, 'a bar broken while rooted: next bar, and it tears free')
+  // M357 s2 (prod duo check 12-01: a burst broke bars through the tear's tell, each break restarted it, and it died rooted)
+  b.ch.t = 0.3; hurtChampion(b.c, FLAT, b.ch, CHAMP2.barHp + 1)
+  ok(b.ch.bar === 2 && !!b.ch.tearing && b.ch.state === 'windup' && b.ch.t === 0.3, `a break during the tear's tell: the tell runs on (t ${b.ch.t}, not reset to ${CHAMP2.tear.windup})`)
 }
 // (4) SHEDS: chunks by damage; half take (seeded), a cap; a crawler is a small walker marked with its node
 {

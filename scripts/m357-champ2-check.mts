@@ -74,7 +74,9 @@ async function guestLeg(base: Record<string, unknown>, rule: Record<string, unkn
   ok(await poll(async () => { await tough(G); await tough(R); const q = await who(G); return q?.root === 1 && q.party === 2 }, 45000), `g2. the GUEST sees it ROOTED, party 2 (${JSON.stringify(await who(G))})`)
   { const q = await who(R); ok(q && q.party === 2 && q.hp > 2000, `g2. the runner's bar grew for the duo (party ${q?.party}, hp ${q?.hp} > the solo 2000)`) }
   const shoot = () => R.evaluate(() => { const c = (window as any).__ather.combat(), q = c.champ; if (!q) return; for (let i = 0; i < 3; i++) c.rounds.push({ x: q.x + 2.2, y: q.y + 2.3, z: q.z, vx: -60, vy: 0, vz: 0, life: 0.5, dmg: 90, crit: 90 }) })
-  ok(await poll(async () => { await tough(R); await tough(G); await shoot(); return (await who(G))?.root === 0 }, 90000), `g3. hurt on the runner: the guest sees it TORN FREE (${JSON.stringify(await who(G))})`)
+  // hurt it until it rouses (the tear's tell), then STOP and let the tear land (a duo's burst through the tell is the unit test's)
+  ok(await poll(async () => { await tough(R); await tough(G); await shoot(); const q = await who(R); return q?.tearing || q?.root === 0 }, 90000), `g3. hurt on the runner: it ROUSES (${JSON.stringify(await who(R))})`)
+  ok(await poll(async () => { await tough(R); await tough(G); return (await who(G))?.root === 0 }, 30000), `g3. the guest sees it TORN FREE (${JSON.stringify(await who(G))})`)
   for (let i = 0; i < 8; i++) { await tough(R); await tough(G); await shoot(); await sleep(600) }
   const rl = await R.evaluate(() => { const w = (window as any).__c2; return { log: w.log, crawl: w.crawl.size } }), gl = await G.evaluate(() => { const w = (window as any).__c2; return { log: w.log, crawl: w.crawl.size, maxParty: w.maxParty } })
   console.log('   runner:', rl.log.join(' > '), '| guest:', gl.log.join(' > '))
