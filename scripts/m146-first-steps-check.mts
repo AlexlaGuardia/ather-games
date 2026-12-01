@@ -38,6 +38,7 @@ async function open(seed?: Record<string, unknown>, born = false) {
   const p: Page = await (await br.createBrowserContext()).newPage()
   await p.setViewport(desk ? { width: 1280, height: 800 } : { width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
+  { const cdp = await p.createCDPSession(); await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: true }).catch(() => {}); await cdp.send('Page.setWebLifecycleState', { state: 'active' }).catch(() => {}) }   // play-M351s3 lesson: a page in its own context on the edesk steps its frame loop only on screenshots without this
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   if (seed) await p.evaluateOnNewDocument((s: string) => { if (sessionStorage.getItem('seeded')) return; sessionStorage.setItem('seeded', '1'); localStorage.setItem('ather:shimmer:birthRune', 'star'); for (const [k, v] of Object.entries(JSON.parse(s))) localStorage.setItem(k, v as string) }, JSON.stringify(Object.fromEntries(Object.entries(seed).map(([k, v]) => [k, JSON.stringify(v)]))))
   const A = (fn: string, ...args: unknown[]) => p.evaluate((f: string, a: unknown[]) => (window as any).__ather?.[f]?.(...a), fn, args)
@@ -85,7 +86,7 @@ async function open(seed?: Record<string, unknown>, born = false) {
   const gate = async () => { const g = { x: -212, z: 212 }, sx = g.x + 2.4, sz = g.z - 0.4; await A('gladeAt', sx, sz, Math.atan2(-(g.x - sx), -(g.z - sz))); await poll(() => p.evaluate(() => /the gate \(fold map\)/.test(document.body.innerText)), 15000); await endWalk(); await p.keyboard.press('KeyE')
     // the newborn's gate goes STRAIGHT to the Wilds now (no fold map: m251 beat 18 asserts it); an older path still opens the map
     if (await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="fold-map"]')), 6000)) await pickWilds(p)
-    ok(await zone('wilds'), 'through the gate: the Wilds'); await poll(() => p.evaluate(() => (window as any).__settlement?.()?.y != null), 60000); await sleep(2500) }
+    const inW = await zone('wilds'); ok(inW, `through the gate: the Wilds${inW ? '' : ' ' + JSON.stringify(await p.evaluate(() => ({ zone: (window as any).__ather?.zone?.(), walk: (window as any).__walk?.()?.step ?? null, beat: (window as any).__tutBeat?.()?.beat, prompt: document.body.innerText.match(/E · [^\n]*/)?.[0] ?? null, panel: document.querySelector('[data-panel]')?.getAttribute('data-panel') ?? null })))}`); await poll(() => p.evaluate(() => (window as any).__settlement?.()?.y != null), 60000); await sleep(2500) }
   const settler = async (id: string) => { const s = SETTLERS.find(x => x.id === id)!, px = s.x + Math.sin(s.yaw) * 2.2, pz = s.z + Math.cos(s.yaw) * 2.2
     for (let k = 0; k < 4; k++) { await p.evaluate((x, z, y) => { const g = (window as any).__ather; g.tp(x, z, y); g.look?.(y, -Math.atan2(0.8, 2.2)) }, px, pz, Math.atan2(px - s.x, pz - s.z)); await sleep(1800); await endWalk(); await p.keyboard.press('KeyE'); if (await poll(async () => (await opts()).length > 0, 6000)) return read() }
     return { ls: [] as string[], all: [] as string[] } }
