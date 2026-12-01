@@ -29,8 +29,8 @@ const BEDS = (n: number) => Array.from({ length: n }, (_, k) => ({ id: `p${k}`, 
 const TUT = { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null }
 const errs: string[] = []
 const launch = () => puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
-async function open(br: any, owner: boolean, s: { pieces: unknown; pots: unknown; follow: string[]; party: string[] }, q = '') {
-  const p: Page = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
+async function open(br: any, owner: boolean, s: { pieces: unknown; pots: unknown; follow: string[]; party: string[] }, q = '', vp = { width: 1280, height: 800 }) {
+  const p: Page = await (await br.createBrowserContext()).newPage(); await p.setViewport(vp)
   const got: string[] = []; p.on('pageerror', e => errs.push(`${owner ? 'owner' : 'player'}: ${String(e).slice(0, 200)}`)); p.on('response', r => { if (/open\/spirits\//.test(r.url())) got.push(`${r.url().split('/').pop()} ${r.status()}`) })
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   if (owner) await p.goto(`${url}/owner?key=${encodeURIComponent(KEY!)}`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {})
@@ -46,7 +46,7 @@ async function open(br: any, owner: boolean, s: { pieces: unknown; pots: unknown
   }, { ...s, tut: TUT })
   await p.goto(`${url}/shimmer/open/ather?hour=14${q}`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__ather?.travel, { timeout: 240000 }); await sleep(4000)
-  await p.mouse.click(195, 644); await sleep(500)
+  await p.mouse.click(vp.width / 2, Math.round(vp.height * 0.8)); await sleep(500)
   return { p, got }
 }
 /** in page: sample every rig every frame: where its feet are in the world, its leg and tail bones, its clip */
@@ -84,9 +84,10 @@ type Row = { t: number; x: number; y: number; z: number; yaw: number; v: number;
 /** the Vulnyx gallops with her feet down a fifth of the time and this box draws 3-7 frames a second, so a short stretch may hold no
  *  planted frame at all and its own lowest is a swing: here a foot is planted when it is within 1.5 mm of the lowest it EVER gets in a
  *  pure run, and two planted frames up to 6 frames apart are compared (whole strides taken off, as below) */
-/** a set-down, not a step: further than her own speed carries her in that frame's GAME time (the trot's 0.25 s cap), + 5 cm; never
- *  under the old fixed 1.4 m. 12-01: at 6.5 m/s and ~2 fps a true step is ~1.6 m, so the fixed 1.4 cut EVERY stretch (0 samples) */
-const jump = (a: Row, b: Row) => Math.hypot(b.x - a.x, b.z - a.z) > Math.max(1.4, Math.max(a.v, b.v) * Math.min(TROT_DT, (b.t - a.t) / 1000) * 1.15 + 0.05)
+/** a set-down, not a step: over 1.4 m in one frame. ★ 12-01: this line is the GAME's, not the check's: spirit-rig.ts groundMoved()
+ *  calls a frame step over 1.5 m a teleport and moves the feet 0 for it, so such a frame slides by design (a speed-relative guard
+ *  let those in and read 645 mm). It means a sprint (6.5 m/s x the trot's 0.25 s cap = 1.6 m) can only be judged at > ~4.4 fps */
+const jump = (a: Row, b: Row) => Math.hypot(b.x - a.x, b.z - a.z) > 1.4
 function gallop(rows: Row[], mode: string, minV = 0) {
   const pure = (r: Row) => r.clip === 'run' && r.w.run > 0.99 && !r.capped && r.mode === mode, run = rows.filter(pure), all: number[] = [], S = STRIDE('fox', 'run')
   const base = [0, 1, 2, 3].map(f => Math.min(9, ...run.map(r => r.feet[f][1] - r.y)))
@@ -171,7 +172,10 @@ try {
     await p.close() }
     // 3 + 4: following, then the Wilds and home
     step = '3 follow'
-    const w = await open(br, true, { pieces, pots, follow: ['p0', 'p1', 'p2'], party: ['p0', 'p1', 'p2'] }); const q = w.p
+    // 12-01 INSTRUMENT: this page (3, 3b, 4) draws a 640x400 desktop window, a quarter of the pixels: SwiftShader's frame rate is pixel
+    // bound and 1280x800 gave ~2.5 fps, under the ~4.4 fps a 6.5 m/s step needs to stay inside the game's own 1.5 m teleport line
+    // (see jump()). The gait is the game's logic, not the layout; the M305 gate is by UA/touch, not width.
+    const w = await open(br, true, { pieces, pots, follow: ['p0', 'p1', 'p2'], party: ['p0', 'p1', 'p2'] }, '', { width: 640, height: 400 }); const q = w.p
     await q.evaluate(() => (window as any).__ather.tp(-131, 110, 0)); await q.waitForFunction(() => (window as any).__spiritModel?.rigs?.size === 3, { timeout: 60000 }); await sleep(8000); await sampler(q)
     await q.evaluate(`new Promise(res => { let t0 = performance.now(), last = t0, a = 0; const A = window.__ather; (function f() { const n = performance.now(), dt = Math.min(${TROT_DT}, (n - last) / 1000); last = n; a += 4.2 * dt / 5; A.tp(-131 + Math.sin(a) * 5, 110 + 5 - Math.cos(a) * 5, 0); A.look(0, 1.45); if (n - t0 < 12000) requestAnimationFrame(f); else res(0) })() })`); await sleep(14000)
     const FB = await rowsOf(q), F = FB.b, fr = Object.values(F).flat().filter(r => r.mode === 'follow'), mv = fr.filter(r => r.v > 0.1), capped = mv.filter(r => r.capped).length, rest = Object.values(F).flatMap(b => b.filter(r => r.mode === 'follow' && r.t > b.at(-1)!.t - 3000))
