@@ -1,6 +1,6 @@
 // BETA M357 s1: the reworked champion behind ?champ2=1 on prod, one page, solo: at a grey node its champion rises ROOTED in its
 // column and stays there; hurt, it ROUSES (the tear), TEARS FREE and comes; it SHEDS crawlers (cap 5). --off: the flag off, no column.
-//   npx tsx scripts/m357-champ2-check.mts [--url https://ather.games] [--off] [--bubbles]
+//   npx tsx scripts/m357-champ2-check.mts [--url https://ather.games] [--off] [--bubbles] [--shots [--out dir] [--hours 13,23]]
 // world-flagsync 12-01 --guest --bare-guest: H loads ?champ2=1&hollows2=1 (+ --bubbles), G loads the BARE url: G must run the party's
 //   (H's) flags (window.__flags), see the champion rooted > tear > free with its crawlers small, and see a Hollow sink and rise (g5).
 import puppeteer, { type Page } from 'puppeteer-core'
@@ -172,11 +172,79 @@ async function movesLeg(base: Record<string, unknown>, rule: Record<string, unkn
   ok(wk.h2 && wk.hit && wk.mv > 0.2 && wk.mv < 2.3 && wk.dz > 0, `m3. a WALKER's blow shoves the keeper too (hollows2 ${wk.h2}): ${wk.mv?.toFixed(2)} m, away (+z ${wk.dz?.toFixed(2)}), hurt ${Math.round(wk.dmg)}`)
   void w0
 }
+/** M357 looks (sprites-M357shots) --shots [--out dir] [--hours 13,23]: the mantle as the game draws it at a grey node, day and night:
+ *  rooted, the rouse tremor, the tear, torn free (the column left standing), a lunge wind-up, a volley mid-arc over its marked line.
+ *  The creator ("Who are you?") is closed with the real Looks good tap first. Shots only; the asserts say each state was reached. */
+const SHOTS = process.argv.includes('--shots'), OUT = flag('--out', '/tmp/m357-shots'), HOURS = flag('--hours', '13,23').split(',').map(Number)
+async function shotsLeg(base: Record<string, unknown>, rule: Record<string, unknown>) {
+  const { mkdirSync } = await import('node:fs'); mkdirSync(OUT, { recursive: true })
+  for (const hr of HOURS) {
+    const tag = hr >= 20 || hr < 5 ? 'night' : 'day'
+    const h = await open('H' + hr, rid('p_zz'), { ...base, 'ather.spreadmap.v1': { v: 1, seen: {}, first: true, grey: {}, rule } }, '')
+    await h.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 })   // one page at a time here: a full-size frame to look at
+    await h.goto(`${url}/shimmer/open/ather?hour=${hr}${Q}`, { waitUntil: 'load', timeout: 240000 })
+    await h.waitForFunction(() => !!(window as any).__ather?.zone && !!(window as any).__ather?.wmNodes, { timeout: 240000, polling: 1000 })
+    await sleep(2500)
+    // the creator opens a beat AFTER the zone is up (m358 47045f56): the real Looks good tap, and see it gone
+    if (await poll(() => h.evaluate(() => !!document.querySelector('[data-creator-done]')), 12000)) {
+      const done = await h.$('[data-creator-done]'); if (done) await done.click()
+      ok(await poll(() => h.evaluate(() => !document.querySelector('[data-creator-done]') && !document.querySelector('[data-panel="birth-look"]')), 15000), `s${hr}. Looks good closed the creator`)
+    } else console.log(`   (h${hr}: no creator showed)`)
+    await wilds(h); await sleep(3000)
+    const wm = (await ev(h, '__ather', 'wmNodes')) as any[], me = await h.evaluate(() => { const s = (window as any).__ather.state(); return { x: s.px, z: s.pz } })
+    const K = wm.filter(k => k.infected && k.d > 60 && Math.abs(k.x - me.x) < 400 && Math.abs(k.z - me.z) < 400).sort((a, b) => a.d - b.d)[0]
+    ok(K, `s${hr}. a grey node (${K?.id})`); if (!K) throw new Error('no node')
+    await near(h, K.x, K.z + 13)
+    ok(await poll(async () => (await champ(h))?.node === K.id && (await champ(h))?.state !== 'rise', 90000), `s${hr}. its champion is up`)
+    const hold = () => h.evaluate(() => { const q = (window as any).__ather.combat().champ; if (q && q.state !== 'windup' && q.state !== 'act') { q.state = 'idle'; q.t = 999 } })
+    // the camera: the keeper stands off to one side of the line to the champion, facing it, so the body is not behind the keeper
+    const frame = async (dist = 12, side = 5, pitch = 0.1) => h.evaluate((d: number, sd: number, pt: number) => { const A = (window as any).__ather, q = A.combat().champ
+      const ox = q.x, oz = q.z, x = ox + sd, z = oz + d, k = A.combat().keeper; k.maxHp = 1e6; k.hp = 1e6
+      A.tp(x, z, Math.atan2(-(ox - x), -(oz - z))); A.look(Math.atan2(-(ox - x), -(oz - z)), pt) }, dist, side, pitch)
+    const snap = async (name: string) => { await sleep(700); await h.screenshot({ path: `${OUT}/${name}-${tag}.png` }); console.log(`   shot ${name}-${tag}`) }
+    // 1 rooted
+    await hold(); await frame(); await sleep(1500); await hold(); await snap('1-rooted')
+    // 2 the rouse tremor (rouseP up, not yet tearing), 3 the tear: hurt it with rounds put in the sim (m156's blow)
+    const shoot = () => h.evaluate(() => { const c = (window as any).__ather.combat(), q = c.champ; if (!q) return; for (let i = 0; i < 2; i++) c.rounds.push({ x: q.x + 2.2, y: q.y + 2.3, z: q.z, vx: -60, vy: 0, vz: 0, life: 0.5, dmg: 60, crit: 60 }) })
+    const rp = () => h.evaluate(() => { const q = (window as any).__ather.combat().champ; return { r: q.rouseP ?? 0, t: !!q.tearing, root: q.root } })
+    const tr = await poll(async () => { await tough(h); const s = await rp(); if (s.t || s.root === 0) return true; if (s.r < 0.5) await shoot(); return s.r >= 0.5 }, 60000)
+    { const s = await rp(); ok(tr && s.r > 0.25, `s${hr}. the rouse tremor (rouseP ${s.r.toFixed(2)}, tearing ${s.t})`); if (!s.t && s.root === 1) await snap('2-tremor') }
+    const te = await poll(async () => { await tough(h); const s = await rp(); if (!s.t && s.root === 1) await shoot(); return s.t }, 60000)
+    ok(te, `s${hr}. the TEAR winds up`); if (te) await snap('3-tear')
+    // 4 torn free: off the column, the column left standing at the node; frame both from the side
+    const fr = await poll(async () => { await tough(h); const q = await champ(h); return q && q.root === 0 && Math.hypot(q.x - q.nx, q.z - q.nz) > 3 }, 60000)
+    ok(fr, `s${hr}. torn free, off its column`)
+    await hold()
+    await h.evaluate(() => { const A = (window as any).__ather, q = A.combat().champ, mx = (q.x + q.nx) / 2, mz = (q.z + q.nz) / 2
+      const ux = q.x - q.nx, uz = q.z - q.nz, l = Math.hypot(ux, uz) || 1, px = -uz / l, pz = ux / l, x = mx + px * 15, z = mz + pz * 15
+      A.tp(x, z, Math.atan2(-(mx - x), -(mz - z))); A.look(Math.atan2(-(mx - x), -(mz - z)), 0.08) })
+    await sleep(1500); await hold(); await snap('4-free')
+    // 5 a lunge wind-up, facing the keeper
+    await frame(11, 4, 0.1); await sleep(800); await hold()
+    await h.evaluate(() => { const A = (window as any).__ather, C = A.combat(), q = C.champ, s = A.state(), l = Math.hypot(s.px - q.x, s.pz - q.z) || 1
+      q.ax = (s.px - q.x) / l; q.az = (s.pz - q.z) / l; q.queue = []; q.attack = 'lunge'; q.state = 'windup'; q.t = 0.2
+      ;(window as any).__pin = setInterval(() => { q.state = 'windup'; q.attack = 'lunge'; q.t = 0.2 }, 10) })   // held at ~3/4 of its tell while the frame is taken
+    ok(await poll(async () => (await champ(h))?.state === 'windup', 5000), `s${hr}. lunge wind-up`)
+    await snap('5-lunge-windup'); await h.evaluate(() => { clearInterval((window as any).__pin); const q = (window as any).__ather.combat().champ; q.state = 'idle'; q.t = 999 })
+    await poll(async () => (await champ(h))?.state !== 'windup' && (await champ(h))?.state !== 'act', 20000); await hold()
+    // 6 the volley mid-arc over its marked line (aimed past the keeper, so the line lies between)
+    await frame(16, 7, 0.14); await sleep(1500); await hold()
+    const v = await h.evaluate(() => new Promise(res => { const C = (window as any).__ather.combat(), q = C.champ, s = (window as any).__ather.state()
+      const l = Math.hypot(s.px - q.x, s.pz - q.z) || 1; q.ax = (s.px - q.x) / l; q.az = (s.pz - q.z) / l; q.queue = []; q.attack = 'volley'; q.state = 'windup'; q.t = 0.05
+      let t0 = -1; const w0 = performance.now()
+      const iv = setInterval(() => { const L = C.spits.filter((p: any) => p.lob); if (t0 < 0 && L.length) t0 = C.clock
+        if ((t0 >= 0 && C.clock - t0 > 1.3) || performance.now() - w0 > 60000) { clearInterval(iv); res({ n: L.length, dt: t0 < 0 ? -1 : C.clock - t0 }) } }, 20) })) as any
+    ok(v.n >= 8, `s${hr}. the volley in the air (${v.n} globs, ${v.dt.toFixed(2)} s after the fling)`)
+    await h.screenshot({ path: `${OUT}/6-volley-${tag}.png` }); console.log(`   shot 6-volley-${tag}`)
+    await h.browserContext().close()
+  }
+}
 try {
   const now = Date.now()
   const rule = { seed: 7, day: Math.floor(now / GAME_DAY_MS) + 1, since: now }
   const base = { 'open.works.v1': { v: 1, rooms: [], chests: [], pieces: [] }, 'open.tutorial.v1': { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], owned: true } }
-  if (MOVES) await movesLeg(base, rule)
+  if (SHOTS) await shotsLeg(base, rule)
+  else if (MOVES) await movesLeg(base, rule)
   else if (GUEST) await guestLeg(base, rule)
   else {
   const h = await open('H', rid('p_zz'), { ...base, 'ather.spreadmap.v1': { v: 1, seen: {}, first: true, grey: {}, rule } }, '')
