@@ -158,7 +158,7 @@ import { gregMapCutscene, GREG_MAP_PANEL, GREG_MAP_CUTSCENE } from './greg-map-c
 import { useCutscene } from '../shared/cutscene-overlay'
 import { SCRIPT, cutsceneAt, currentBeat, guideHere, seedTutAt, type Ctx as TutCtx, type Target as TutTarget } from './tutorial-script'   // M251 s2: the tutorial director
 import { WalkLayer, useWalkStep } from './walk-layer'   // M351 s1: the guided walkthrough's lock-step (walkthrough.ts)
-import { walkOwed, BIG_REACH_M, type WalkBlockId } from './walkthrough'   // M351 s2: W6-W12's triggers
+import { walkNext, BIG_REACH_M, type WalkBlockId } from './walkthrough'   // M351 s2: W6-W12's triggers
 import { setTutGuide, useTutGuide, tutGuide, markDrawn, TUT_OFF } from '../shared/tut-guide'
 import { getArrows, retireArrow, pinArrow } from '../shared/first-arrow'
 import { setBigOneNode } from './champion'
@@ -2111,7 +2111,7 @@ function AtherSliceGame() {
       if (rose) setRisenSkill(r => r ?? rose)
       const t = loadTut(), g = tutGuide(), zk = zoneRef.current, p = poseRef.current, c = chudRef.current
       const big = t.m70node ? allNodes.find(n => n.id === t.m70node) : undefined
-      setWalkBlock(walkOwed(t, {
+      setWalkBlock(prev => walkNext(t, prev, {
         beat: g.on ? g.beat : null, zone: zk === 'glade' || zk === 'wilds' || zk === 'plot' ? zk : 'other', risen: !!rose,
         nearBig: !!big && Math.hypot(big.x - p.x, big.z - p.z) < BIG_REACH_M, handsFree: stanceRef.current.kind === 'stowed',
         dry: stanceRef.current.kind === 'weapon' && !!c && !c.reloading && c.ammo === 0,

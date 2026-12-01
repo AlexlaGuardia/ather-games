@@ -3,7 +3,7 @@
 // click is swallowed; Esc ends the block; the last step saves the block done (Tut.walk); the director's 'walk' beat sits between
 // Greg's send and Bonn; the lines are lark batch 12-01d MAIN word for word (athernyx 8bb05b3, UNSIGNED; SKIP where canon is absent).
 import { existsSync, readFileSync } from 'node:fs'
-import { WALK_PACK, WALK_LINES, WALK_BLOCKS, WALK_IDS, decide, stepAfter, walkDone, markWalkDone, walkOwed, type WalkInput, type WalkBlock, type WalkCtx } from './walkthrough'
+import { WALK_PACK, WALK_LINES, WALK_BLOCKS, WALK_IDS, decide, stepAfter, walkDone, markWalkDone, walkOwed, walkNext, type WalkInput, type WalkBlock, type WalkCtx } from './walkthrough'
 import { MOREL_AMMO } from '../shared/morel-lines'
 import { GLADE_LINES } from './glade-tutorial-lines'
 import { freshTut, parseTut, type Tut } from './glade-tutorial'
@@ -144,6 +144,8 @@ ok(W(inW, { zone: 'wilds', beat: 'bigone', dry: true, nearBig: true }) === 'relo
 // old saves skip
 const old: Tut = { ...t0, gifts: ['pruner'], m70: 'open' }   // past W1-W5 without it (walk.pack absent)
 ok([W(old, { beat: 'dial' }), W(old, { risen: true }), W(old, { zone: 'wilds', beat: 'bigone', nearBig: true }), W(old, { zone: 'wilds', dry: true })].every(x => x === null), 'an old save past W1-W5 never gets W6-W12')
+ok(walkNext(mapped, 'gun', { ...c0, zone: 'wilds', beat: 'bigone', nearBig: true, handsFree: false }) === 'gun', 'W11: R drew (hands no longer free): the block holds until saved done')
+ok(walkNext(markWalkDone(mapped, 'gun'), 'gun', { ...c0, zone: 'wilds', beat: 'bigone' }) === null, 'a held block lets go once saved done')
 ok(W({ ...P, fs: 'done' }, { risen: true }) === null && W({ ...P, live: false }, { risen: true }) === null, 'First Steps done / a legacy keeper: nothing')
 
 if (existsSync(BATCH)) {

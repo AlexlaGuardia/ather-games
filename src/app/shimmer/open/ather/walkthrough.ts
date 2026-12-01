@@ -139,5 +139,9 @@ export function walkOwed(t: Tut | null, c: WalkCtx): WalkBlockId | null {
   if (owe('skills', c.risen)) return 'skills'
   return null
 }
+/** A block once owed holds until it is saved done: its own first step can end its trigger (W11's R puts a gun in hand, so 'hands
+ *  free' goes false), and dropping it then cut the block off before Morel's line (prod m351 check 12-01). */
+export const walkNext = (t: Tut | null, prev: WalkBlockId | null, c: WalkCtx): WalkBlockId | null =>
+  prev && t && !walkDone(t, prev) ? prev : walkOwed(t, c)
 /** within this many metres of the big one = "in reach" (W11): close enough to see it, before its fight starts */
 export const BIG_REACH_M = 45
