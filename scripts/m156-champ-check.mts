@@ -109,9 +109,11 @@ try {
   } else if (alone) {
     const h = await open('H', IDH, { ...base, 'ather.spreadmap.v1': map })
     await load(h); await wilds(h); await sleep(3000)
-    const all = ((await ev(h, '__ather', 'wmNodes')) as any[]).filter(k => k.infected && k.d > 180 && k.d < 400)
+    const wm = (await ev(h, '__ather', 'wmNodes')) as any[], me = await h.evaluate(() => { const s = (window as any).__ather.state(); return { x: s.px, z: s.pz } })
+    console.log('   infected:', wm.filter(k => k.infected).map(k => `${k.id}@${Math.round(k.d)}`).join(' '))
+    const all = wm.filter(k => k.infected && k.d > 110 && Math.abs(k.x - me.x) < 430 && Math.abs(k.z - me.z) < 430)   // > 90 off H; inside H's 450 m node box
     const K = all[0], K2 = all.find(k => Math.hypot(k.x - K.x, k.z - K.z) > 150) ?? all[1]
-    ok(K && K2, `s5. two grey nodes 180-400 m off the arrival (${all.length})`); if (!K || !K2) throw new Error('no nodes')
+    ok(K && K2, `s5. two grey nodes 110+ m off the arrival, in H's node box (${all.length})`); if (!K || !K2) throw new Error('no nodes')
     console.log(`   K ${K.id} K2 ${K2.id}`)
     const n = await open('N', IDN, { ...base, 'ather.nodes.v2': { v: 2, epoch: now, at: now, clean: [] }, 'ather.spreadmap.v1': map })
     await load(n); await wilds(n)
