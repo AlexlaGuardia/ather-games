@@ -123,6 +123,18 @@ player (burst 30). One snap per owner at 10 Hz + hits at 10 Hz fits; NO server c
   - NOT closed: a member owning two zones runs ONE champion at a time (the other's waits until it ends). Two at once needs combat.ts to
     sim several champions (`c.champ` is single in champion.ts / the rounds loop / ChampionBody / the HUD bar), CHAMP_ID hits carrying
     the node, and `zone.snap` carrying a list: its own slice (s6).
+- **s6: several champions per page (flag on only; world-M348s6, ee9f2bcc).** `Combat.champs` holds the champions beside `c.champ`
+  (unset with the flag off, so that path is the old one: m156-champ-check --alone is the control). `wakeBeside` raises a node's
+  champion beside those up (layer: one per frame, at most 4 on a page, never a node already up); the rounds loop and `stepCombat`
+  walk all of them; `dropChamp` / `addChamp` keep `c.champ` set while any is up (the next moves up when it leaves). A champion hit
+  under bubbles carries its node (`netHits[].n`, wire row `[CHAMP_ID, dmg, node]`), goes to THAT champion's runner, and the runner
+  applies it to the one named (`champNetHit(..., one)`). `zone.snap` carries `cs` (every champion I run; `c` stays the first);
+  `hearChamp` keeps all of a runner's rows (two hands from one runner both kept). `stepChamps` hands each champion whose zone left me,
+  takes each word over, and draws EVERY runner's champion within CHAMP_SEEN_R (s4's "one drawn champion a page" is gone). HUD: the
+  bar of the nearest. ChampionBody / Tells draw slots 1-3 only when the book is on. Tomb gains `runs` (all I run; `ran` = the first).
+  zone-champ.test 67/0 (24 new), 10 mutations red (applied). Check: m348-champs-check leg 6 (fresh party; `--only6`).
+  Still single: `N.shown` / `believeDown` (a drawn champion's fall believed by a non-runner) follow `c.champ` only (casts never hurt a
+  champion: only rounds do, and those walk them all); the old one-host path's take-back hand (`encodeHand`) is flag-off only.
 
 ## Open questions (default picked, building on it)
 
