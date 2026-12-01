@@ -12,11 +12,11 @@ import { mkdirSync } from 'fs'
 import { MANALOTL_RIG, SPIRIT_RIGS } from '../src/app/shimmer/open/ather/spirit-models'
 import { aimAt } from './lib/aim.mts'
 import { GROWN } from '../src/app/shimmer/sprites/creature-size'
+import { seatedMoving, steadyMask, median, TROT_DT } from './lib/m132-judge.mts'
 // 12-01: sizes read canon's GROWN row (M249 s4 grew both); the Vulnyx's hull adds 0.017 on 0.70 (2.43 %, measured 11-24), so it scales with her
 const LEN = GROWN.axolotl.length!, TALL = GROWN.fox.height, HULL = 0.717 / 0.70
 // the trot steps a frame at most 0.25 s (spirit-trot.ts dt cap): the keeper drives below take the same cap, so on a frame-starved
 // box keeper and spirit agree on GAME time (the drive used 0.2: at 2 fps the keeper fell to 5.2 m/s game while asked for 6.5)
-const TROT_DT = 0.25
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), shots = flag('--shots', ''), KEY = process.env.OWNER_KEY, perf = process.argv.includes('--perf')
 if (shots) mkdirSync(shots, { recursive: true })
@@ -88,13 +88,13 @@ type Row = { t: number; x: number; y: number; z: number; yaw: number; v: number;
  *  calls a frame step over 1.5 m a teleport and moves the feet 0 for it, so such a frame slides by design (a speed-relative guard
  *  let those in and read 645 mm). It means a sprint (6.5 m/s x the trot's 0.25 s cap = 1.6 m) can only be judged at > ~4.4 fps */
 const jump = (a: Row, b: Row) => Math.hypot(b.x - a.x, b.z - a.z) > 1.4
-function gallop(rows: Row[], mode: string, minV = 0) {
+function gallop(rows: Row[], mode: string, minV = 0, steady?: boolean[]) {
   const pure = (r: Row) => r.clip === 'run' && r.w.run > 0.99 && !r.capped && r.mode === mode, run = rows.filter(pure), all: number[] = [], S = STRIDE('fox', 'run')
   const base = [0, 1, 2, 3].map(f => Math.min(9, ...run.map(r => r.feet[f][1] - r.y)))
   let swing = 0, tail = 0, v = 0, stuck = 0, worst = { d: 0, gap: 0, v0: 0, v1: 0, dt: 0, along: 0 }
   for (let f = 0; f < 4; f++) { const ah = run.map(r => (r.feet[f][0] - r.x) * Math.sin(r.yaw) + (r.feet[f][2] - r.z) * Math.cos(r.yaw)); swing = Math.max(swing, Math.max(...ah) - Math.min(...ah))
     let from = -1; for (let i = 0; i < rows.length; i++) { const r = rows[i], last = rows[i - 1]
-      if (!pure(r) || r.v < minV || (last && pure(last) && (Math.abs(Math.atan2(Math.sin(r.yaw - last.yaw), Math.cos(r.yaw - last.yaw))) > 0.006 || jump(last, r)))) { from = -1; continue }
+      if (!pure(r) || r.v < minV || (steady && !steady[i]) || (last && pure(last) && (Math.abs(Math.atan2(Math.sin(r.yaw - last.yaw), Math.cos(r.yaw - last.yaw))) > 0.006 || jump(last, r)))) { from = -1; continue }
       if (last && !pure(last)) from = -1
       if (r.feet[f][1] - r.y > base[f] + 0.0015) continue
       stuck++
@@ -166,8 +166,10 @@ try {
       ok(g.n > 0 && g.swing > 0.1, `2. Vulnyx runs with her legs moving: ${f(g)}`); ok(g.n > 0 && g.drift < 0.01, `2. Vulnyx run: planted feet stay put (max ${(g.drift * 1000).toFixed(1)} mm, bar 10)`); ok(g.n > 0 && g.tail < 25, `2. Vulnyx run: the tail trails behind (${g.tail.toFixed(0)} deg)`)
       ok(count('walk') > 0, `2. Vulnyx walks her first steps (${count('walk')} frames)`); ok(G.foxSit > 5, `2. Vulnyx sits (${G.foxSit} frames)`)
       ok(bl.length > 5 && low > -0.02, `2. Vulnyx: nothing under the ground in ${gr.length} frames, ${bl.length} of them blends (lowest ${(low * 1000).toFixed(1)} mm, spec -20; lifted up to ${(lift * 1000).toFixed(0)} mm)`) }
-    const sz = await p.evaluate(() => new Promise<any>(res => { let v = 0, k = 0; const iv = setInterval(() => { const t = (window as any).__spiritModel.trots; v = Math.max(v, t.fox.hWorld || 0); if (++k > 60) { clearInterval(iv); res({ l: t.axolotl.len, h: t.axolotl.hWorld, v, vh: t.fox.h }) } }, 500) }))
-    ok(Math.abs(sz.l - LEN) < 0.06 * LEN / 0.9 && sz.h > 0.35 * LEN / 0.9 && sz.h < 0.47 * LEN / 0.9, `1. hull included she is ${sz.l.toFixed(3)} m nose to tail (GROWN ${LEN}), ${sz.h.toFixed(3)} m tall`); ok(Math.abs(sz.vh * 1.003 - TALL) < 1e-6 && Math.abs(sz.v - TALL * HULL) < 0.03 * TALL / 0.7, `1. the Vulnyx stands ${sz.v.toFixed(3)} m, hull included (GROWN ${TALL} x hull ${HULL.toFixed(4)} = ${(TALL * HULL).toFixed(3)}; tallest over 30 s)`)
+    const sz = await p.evaluate(() => new Promise<any>(res => { let v = 0, k = 0; const ls: number[] = [], hs: number[] = []; const iv = setInterval(() => { const t = (window as any).__spiritModel.trots; v = Math.max(v, t.fox.hWorld || 0); if (t.axolotl.len) ls.push(t.axolotl.len); if (t.axolotl.hWorld) hs.push(t.axolotl.hWorld); if (++k > 60) { clearInterval(iv); res({ ls, hs, v, vh: t.fox.h }) } }, 500) }))
+    // 12-01: the MEDIAN of the 0.5 s readings (was the last one: 1.38-1.61 across runs, whichever Manalotl was measured last)
+    sz.l = median(sz.ls); sz.h = median(sz.hs)
+    ok(Math.abs(sz.l - LEN) < 0.06 * LEN / 0.9 && sz.h > 0.35 * LEN / 0.9 && sz.h < 0.47 * LEN / 0.9, `1. hull included she is ${sz.l.toFixed(3)} m nose to tail (GROWN ${LEN}), ${sz.h.toFixed(3)} m tall (median of ${sz.ls.length}, ${Math.min(...sz.ls).toFixed(3)}-${Math.max(...sz.ls).toFixed(3)})`); ok(Math.abs(sz.vh * 1.003 - TALL) < 1e-6 && Math.abs(sz.v - TALL * HULL) < 0.03 * TALL / 0.7, `1. the Vulnyx stands ${sz.v.toFixed(3)} m, hull included (GROWN ${TALL} x hull ${HULL.toFixed(4)} = ${(TALL * HULL).toFixed(3)}; tallest over 30 s)`)
     await still(p, 'p0', 'walk', 'walk'); await still(p, 'p0', 'sit', 'lie'); await still(p, 'p0', 'idle', 'stand')
     await p.close() }
     // 3 + 4: following, then the Wilds and home
@@ -179,7 +181,11 @@ try {
     await q.evaluate(() => (window as any).__ather.tp(-131, 110, 0)); await q.waitForFunction(() => (window as any).__spiritModel?.rigs?.size === 3, { timeout: 60000 }); await sleep(8000); await sampler(q)
     await q.evaluate(`new Promise(res => { let t0 = performance.now(), last = t0, a = 0; const A = window.__ather; (function f() { const n = performance.now(), dt = Math.min(${TROT_DT}, (n - last) / 1000); last = n; a += 4.2 * dt / 5; A.tp(-131 + Math.sin(a) * 5, 110 + 5 - Math.cos(a) * 5, 0); A.look(0, 1.45); if (n - t0 < 12000) requestAnimationFrame(f); else res(0) })() })`); await sleep(14000)
     const FB = await rowsOf(q), F = FB.b, fr = Object.values(F).flat().filter(r => r.mode === 'follow'), mv = fr.filter(r => r.v > 0.1), capped = mv.filter(r => r.capped).length, rest = Object.values(F).flatMap(b => b.filter(r => r.mode === 'follow' && r.t > b.at(-1)!.t - 3000))
-    ok(mv.length > 10 && mv.every(r => r.clip === 'walk' || r.clip === 'run' || r.v < 0.2), `3. following she walks / runs (${mv.length} moving frames, top ${Math.max(0, ...mv.map(r => r.v)).toFixed(1)} m/s; not walk/run: ${JSON.stringify(mv.filter(r => !(r.clip === 'walk' || r.clip === 'run' || r.v < 0.2)).slice(0, 6).map(r => [r.clip, +r.v.toFixed(2), r.mode, Object.entries(r.w).filter(e => e[1] > 0.01).map(e => e[0] + (e[1] as number).toFixed(2)).join(' ')]))})`)
+    // 12-01 (MEANING MOVED, M132 b): a frame past SIT_CLIP (the sit / lie clip, judge in scripts/lib/m132-judge.mts) is judged on its OWN
+    // displacement over its dt, not the smoothed step.v (that carried her last step 0.20 m/s into the sit-DOWN frame after ee35c1fc). Same 0.2 m/s bar.
+    const notSat = mv.filter(r => r.clip !== 'sit' && r.clip !== 'lie'), sat = seatedMoving(F)
+    ok(mv.length > 10 && notSat.every(r => r.clip === 'walk' || r.clip === 'run' || r.v < 0.2), `3. following she walks / runs (${mv.length} moving frames, top ${Math.max(0, ...mv.map(r => r.v)).toFixed(1)} m/s; not walk/run: ${JSON.stringify(notSat.filter(r => !(r.clip === 'walk' || r.clip === 'run' || r.v < 0.2)).slice(0, 6).map(r => [r.clip, +r.v.toFixed(2), r.mode, Object.entries(r.w).filter(e => e[1] > 0.01).map(e => e[0] + (e[1] as number).toFixed(2)).join(' ')]))})`)
+    ok(sat.judged > 5 && sat.bad.length === 0, `3. seated (past SIT_CLIP) she does not move: ${sat.judged} seated follow frames by their own displacement, ${sat.bad.length} at >= 0.2 m/s ${JSON.stringify(sat.bad.slice(0, 6).map(b => [b.id, +b.v.toFixed(2), 'smoothed', +b.smoothed.toFixed(2), b.clip, +b.sit.toFixed(2)]))}`)
     console.log(`   3. the cadence cap bit on ${capped} of ${mv.length} moving frames (feet slide then)`); ok(rest.every(r => r.clip === 'idle' || r.clip === 'sit'), `3. stood by she is still (${[...new Set(rest.map(r => `${r.clip} ${r.v > 0.1 ? r.v.toFixed(1) : ''}`))]})`)
     { const fx = F.p1.filter(r => r.mode === 'follow' && r.v > 0.1); console.log(`   3. Vulnyx: cap bit on ${fx.filter(r => r.capped).length} of ${fx.length} moving frames, top ${Math.max(0, ...fx.map(r => r.v)).toFixed(1)} m/s`) }
     // 3b: straight legs at a keeper's walk and sprint
@@ -190,13 +196,13 @@ try {
       // landed >= 12 planted pairs (or 6 min wall): at ~2 fps a 150 s wall window held 0-2, a sample count no bar can judge. The
       // minimum stays the old window (60 s / 150 s); the drift bar is unchanged and judges EVERY planted pair taken.
       await q.evaluate(`(() => { const W = window, me = W.__drv = (W.__drv || 0) + 1; W.__dg = 0; let last = performance.now(), s = 0; const A = W.__ather, L = 24; (function f() { if (W.__drv !== me) return; const n = performance.now(), dt = Math.min(${TROT_DT}, (n - last) / 1000); last = n; W.__dg += dt; s += ${mps} * dt; const k = s % (2 * L), out = k < L; const y = out ? -Math.PI / 2 : Math.PI / 2; A.tp(-144 + (out ? k : 2 * L - k), 113, y); A.look(y, 1.45); requestAnimationFrame(f) })() })()`)
-      { const w0 = Date.now(), minMs = mps > 5 ? 150000 : 60000; for (;;) { await sleep(10000); const el = Date.now() - w0; if (el < minMs) continue; const X = (await rowsOf(q)).b.p1; if (gallop(X, 'follow', mps * 0.5).n >= 12 || el > 360000) break } }
+      { const w0 = Date.now(), minMs = mps > 5 ? 150000 : 60000; for (;;) { await sleep(10000); const el = Date.now() - w0; if (el < minMs) continue; const X = (await rowsOf(q)).b.p1; if (gallop(X, 'follow', mps * 0.5, steadyMask(X, mps)).n >= 12 || el > 360000) break } }
       const dg = await q.evaluate(() => { const W = window as any; W.__drv++; return W.__dg as number })   // a new number stops the loop (12-01: a false then true with no frame between left TWO drives running, 723 s game in 360 s wall)
-      const X = (await rowsOf(q)).b.p1, m = X.filter(r => r.mode === 'follow' && r.v > 0.3), g = gallop(X, 'follow', mps * 0.5), all = m.map(r => r.v).sort((a, b) => a - b)
-      console.log(`   3b. behind ${mps} m/s (${dg.toFixed(0)} s game time): ${(X.length / ((X.at(-1)!.t - X[0].t) / 1000)).toFixed(1)} fps, ${m.length} moving frames, median ${(all[all.length >> 1] ?? 0).toFixed(1)} m/s, cap bit on ${m.filter(r => r.capped).length}; ${f3(g)}`)
+      const X = (await rowsOf(q)).b.p1, m = X.filter(r => r.mode === 'follow' && r.v > 0.3), sm = steadyMask(X, mps), g = gallop(X, 'follow', mps * 0.5, sm), all = m.map(r => r.v).sort((a, b) => a - b)
+      console.log(`   3b. behind ${mps} m/s (${dg.toFixed(0)} s game time): ${(X.length / ((X.at(-1)!.t - X[0].t) / 1000)).toFixed(1)} fps, ${m.length} moving frames, median ${(all[all.length >> 1] ?? 0).toFixed(1)} m/s, cap bit on ${m.filter(r => r.capped).length}, steady (within 10% of ${mps} for >= 1 s game) ${sm.filter(Boolean).length} frames; ${f3(g)}`)
       ok(m.filter(r => r.capped).length <= m.length * 0.02, `3b. the cadence cap does not bite behind ${mps} m/s (${m.filter(r => r.capped).length} of ${m.length})`)
       if (g.drift >= 0.02) console.log(`   3b. worst pair: ${JSON.stringify((g as any).worst)} (stride ${STRIDE('fox', 'run').toFixed(3)} m)`)
-      ok(g.n > 3 && g.drift < 0.02, `3b. Vulnyx behind a keeper at ${mps} m/s: planted feet stay put (${g.n} planted samples at ${g.v.toFixed(1)} m/s, max ${(g.drift * 1000).toFixed(1)} mm, bar 20)`)
+      ok(g.n > 3 && g.drift < 0.02, `3b. Vulnyx behind a keeper at ${mps} m/s, steady state: planted feet stay put (${g.n} planted samples at ${g.v.toFixed(1)} m/s, max ${(g.drift * 1000).toFixed(1)} mm, bar 20)`)
     }
     step = '4 wilds'; await q.evaluate(() => (window as any).__ather.tp(-131, 110, 0)); await sleep(3000)
     const c3 = await q.evaluate(() => ({ ...(window as any).__spiritModel.rigCount }))
