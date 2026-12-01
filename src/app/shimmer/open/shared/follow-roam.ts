@@ -40,6 +40,7 @@ export const ROAM = {
   near: 1.6,     // m centre to centre: nearer than this a following spirit never steps towards the walking keeper (s3 body test)
   gapK: 0.3,     // m kept between the keeper's body and hers on top of both radii (the same test, a small spirit's floor is near)
   settleS: 3,    // s: after the keeper stops facing her company, the least wait before a spirit wanders (M259 s4b)
+  carryMax: 4,   // m: M132 a keeper step longer than this in one frame is a jump (tp, travel), not a walk: the spot is not carried
 } as const
 
 /** M254 fix (play 11-29): E's reach on a FOLLOWING spirit (her capsule's nearest side from the keeper). She holds at least ROAM.inR
@@ -51,7 +52,8 @@ export const FOLLOW_E_REACH = ROAM.inR + ROAM.yield
 
 /** `off` (M259 s4b) = her look-out turn off straight away from the keeper (+-ROAM.look): her face is read off where the keeper
  *  stands NOW, so a spot picked while the keeper was elsewhere never leaves her stood there half-facing her */
-export type Spot = { x: number; z: number; face: number; off?: number; vMax?: number; next: number; cool: number }
+export type Spot = { x: number; z: number; face: number; off?: number; vMax?: number; next: number; cool: number
+  /** M132 (Alex 12-01): where the keeper stood when the spot was last carried: while she walks the spot travels with her */ kx?: number; kz?: number }
 export type RoamState = Map<string, Spot>
 export type RoamWhy = 'new' | 'wander' | 'drift' | 'yield' | 'ground'
 
@@ -175,7 +177,16 @@ export function roamSlots(st: RoamState, members: readonly Member[], I: RoamIn, 
   for (const id of [...st.keys()]) if (!sp.some(m => m.id === id)) st.delete(id)
   const out: Record<string, Slot> = {}
   for (const m of sp) {
-    const s = st.get(m.id), why = roamWhy(s, m, I)
+    const s0 = st.get(m.id)
+    // M132 (Alex 12-01: "followers KEEP PACE with a walking keeper"): while she walks, each spot travels WITH her (moved by her own
+    // step), so her company walks at her pace in formation round her; stood, the spot stays put and the roam is as M259 made it
+    // (wander, sniff, sit). Was: held in the world until she was ROAM.drift 12 m off it, so on a short walk they crawled behind.
+    // Only a spot level with her or behind is carried: one ahead stays put until she comes level (no spirit is pushed on ahead of
+    // her, into the corner she turns next; M259 s5), then it travels with her.
+    if (s0) { if (I.walking && s0.kx !== undefined && s0.kz !== undefined) { const dx = I.k.x - s0.kx, dz = I.k.z - s0.kz, L = Math.hypot(dx, dz)
+      if (L > 1e-9 && L < ROAM.carryMax && (s0.x - s0.kx) * dx + (s0.z - s0.kz) * dz <= 0) { s0.x += dx; s0.z += dz } }
+      s0.kx = I.k.x; s0.kz = I.k.z }
+    const s = s0, why = roamWhy(s, m, I)
     if (why) {
       const taken: Taken[] = [{ x: I.k.x, z: I.k.z, r: ROAM.keeperR }, ...(I.others ?? []),
         ...sp.filter(o => o.id !== m.id && st.has(o.id)).map(o => ({ x: st.get(o.id)!.x, z: st.get(o.id)!.z, r: o.r }))]
@@ -200,7 +211,7 @@ export function roamSlots(st: RoamState, members: readonly Member[], I: RoamIn, 
       if (c) {
         const off = (rand() * 2 - 1) * ROAM.look, face = Math.atan2(c.x - I.k.x, c.z - I.k.z) + off   // looking out, about her
         const vMax = why === 'wander' || why === 'ground' ? ROAM.stroll : why === 'drift' || why === 'yield' ? Math.max(ROAM.stroll, I.speed + ROAM.jog) : undefined
-        st.set(m.id, { x: c.x, z: c.z, face, off, vMax, next: I.clock + roamWait(t) * (0.6 + 0.8 * rand()), cool: 0 })
+        st.set(m.id, { x: c.x, z: c.z, face, off, vMax, next: I.clock + roamWait(t) * (0.6 + 0.8 * rand()), cool: 0, kx: I.k.x, kz: I.k.z })
       } else if (s && why !== 'drift' && why !== 'ground') s.cool = I.clock + ROAM.retry   // keep the old spot a while
       else { st.delete(m.id); continue }   // nowhere to stand round her: the formation slot
     }

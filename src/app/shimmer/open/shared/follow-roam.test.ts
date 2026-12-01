@@ -256,7 +256,9 @@ for (const bay of [false, true]) {
     const mid = () => { const c = ms.reduce((o, m) => ({ x: o.x + pos.get(m.id)!.x / 3, z: o.z + pos.get(m.id)!.z / 3 }), { x: 0, z: 0 }); return Math.atan2(c.x - k.x, c.z - k.z) }
     hold(6)
     for (let i = 0; i < 16; i++) { k.z -= 0.25; hold(0.25 / 3) }   // walks 4 m at 3 m/s
-    hold(2); k.yaw = mid() ; hold(2.5)                            // her back to them (forward = -(sin, cos) yaw: away from the middle)
+    // M132 12-01 (MEANING MOVED): since followers keep pace (their spots travel with a walking keeper) some still stand AHEAD of her when
+    // she stops; faced 1.2 s she would have them come up and sit (M271). This leg is about turning away, so she stands with her back to them.
+    k.yaw = mid(); hold(2); k.yaw = mid(); hold(2.5)              // her back to them (forward = -(sin, cos) yaw: away from the middle)
     k.yaw = mid() + Math.PI; hold(0.5); hold(0.5)                  // turned round to them, held 1 s (under SIT.after: since M271 a
     //   longer stand has them come up and sit, and sat they stay facing her however she turns, Alex 11-29: face-sit.test)
     k.yaw = mid(); hold(2.5)                                      // 5a: turned away

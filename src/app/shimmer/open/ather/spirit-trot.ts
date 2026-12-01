@@ -119,6 +119,7 @@ export const FOLLOW = {
   settle: 0.12,     // m from the slot that counts as there
   slotOff: 0.45,    // M126 s1: m from her formation slot before she sets off again
   sitAfter: 4,      // s standing by before she sits
+  walkOn: 1,        // M132: m/s, the keeper walking past this = a follower on her slot keeps going with it (no stop-go)
   lookTurnK: 7,     // M253: yaw smoothing /s at least, turning to look at the keeper (a slow-turning species still meets her eye in ~0.5 s)
 }
 // ── M109 s4 THE PARTY KEEPS NEAR (Magii RULED 0aee8bd/9b4dfe8: the party = up to 8 the keeper has asked along; they keep
@@ -502,7 +503,9 @@ export function makeTrot(nav: SpiritNav, seed = 1, dials?: Partial<TrotDials>): 
           for (let i = 0; i < 13 && !goal; i++) { const a = b + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.45, g = { x: k.x + Math.cos(a) * F.slot, z: k.z + Math.sin(a) * F.slot }; if (free(g.x, g.z)) goal = g }
         }
         const end = goal ?? { x: k.x, z: k.z }, way = fn && goal ? fn.toward(pos, goal, dt) : end, tg = way ?? end, gd = Math.hypot(tg.x - pos.x, tg.z - pos.z)
-        if (goal && Math.hypot(end.x - pos.x, end.z - pos.z) < F.settle) fGo = false
+        // M132 (Alex 12-01: followers keep pace): on her slot while the keeper still walks she does not stop (the slot walks on with
+        // her: a stop there stood her still 0.45 m, then set off again, a stop-go at every step); she settles once the keeper does
+        if (goal && Math.hypot(end.x - pos.x, end.z - pos.z) < F.settle && kV < F.walkOn) fGo = false
         else {
           const behind = sl ? Math.hypot(end.x - pos.x, end.z - pos.z) : Math.max(0, d - F.slot)
           // M132 (12-01): a rigged spirit still sat (the rig shows the sit clip) moves no foot: she gets up, then walks; a keeper
@@ -514,7 +517,7 @@ export function makeTrot(nav: SpiritNav, seed = 1, dials?: Partial<TrotDials>): 
           if (stp > 1e-4) for (let i = 0; i < 9 && !moved; i++) {
             const h = h0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.4, nx = pos.x + Math.sin(h) * stp, nz = pos.z + Math.cos(h) * stp
             // M126: a slow frame's long step is asked all along it, so it never lands on the far side of a wall
-            if (ffree(nx, nz) && !k.crowd?.(pos, nx, nz) && (stp < 0.3 || lineClear(pos, { x: nx, z: nz }, (x, z) => !ffree(x, z))) && (i === 0 || Math.hypot(nx - k.x, nz - k.z) >= Math.min(d, F.keep))) { pos = { x: nx, z: nz }; heading = h; speed = v; vRun = v; moved = true }
+            if (ffree(nx, nz) && !k.crowd?.(pos, nx, nz) && (stp < 0.3 || lineClear(pos, { x: nx, z: nz }, (x, z) => !ffree(x, z))) && (i === 0 || Math.hypot(nx - k.x, nz - k.z) >= Math.min(d, F.keep))) { pos = { x: nx, z: nz }; heading = h; speed = vRun = Math.min(v, stp / Math.max(dt, 1e-4)); moved = true }   // M132: her real pace (a step cut short at her slot is not a run)
           }
           if (!moved && !goal && !rising) fGo = false
         }

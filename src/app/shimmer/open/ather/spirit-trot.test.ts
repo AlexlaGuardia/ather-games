@@ -4,6 +4,7 @@
 import { makeTrot, type SpiritNav } from './spirit-trot'
 import { SPIRIT_MODELS, SPIRIT_RIGS } from './spirit-models'
 import { SIT_CLIP } from './spirit-rig'
+import { makeFormation, type Member } from '../shared/follow-formation'
 let pass = 0
 const fails: string[] = []
 const ok = (c: boolean, m: string) => { if (c) pass++; else fails.push(m) }
@@ -411,6 +412,48 @@ for (const species of ['fox', 'axolotl'] as const) for (const mps of [4.2, 6.5])
   for (let i = 0; i < 5 * fps; i++) { k.x += mps * dt; if (slot) k.slot = { x: k.x, z: 1.8, face: 0 }; const p = tr.step(dt); xs.push({ x: p.x, z: p.z }) }
   const a = xs[xs.length - 1 - fps], b = xs[xs.length - 1], v = Math.hypot(b.x - a.x, b.z - a.z), d = Math.hypot(b.x - k.x, b.z - k.z)
   ok(Math.abs(v - mps) <= 0.1 * mps && d < 2.5, `${tag}: keeps pace (last 1 s ${v.toFixed(2)} m/s, ${d.toFixed(2)} m behind)`)
+}
+
+// M132 / M259 (Alex 12-01: "followers KEEP PACE with a walking keeper"): the whole chain, the live formation WITH the roam
+// (makeFormation roam:true, follow-roam.ts) feeding rigged trots, open ground. Three spirits sit by a still keeper, then she walks
+// back and forth on a 24 m line (prod m132-rig-check leg 3b) at 4.2 / 6.5 m/s. On the back half of each leg (after a turn a spot
+// left AHEAD of her waits until she comes level, M259 s5; every spot is inside 12 m of her) each follower's last 1 s pace is within
+// 10% of hers and she is under 3 m off her own roam spot. Was: spots held round the keeper, re-picked only at ROAM.drift 12 m, so
+// inside a 24 m line they crawled ~0.5 m/s, 6.6-7.8 m back.
+for (const mps of [4.2, 6.5]) for (const fps of [60, 10, 4]) {
+  const nav: SpiritNav = { home: { x: -141, z: 106 }, rMin: 0.9, rMax: 1.5, blocked: () => false, roam: { maxLeg: 4.5, away: 3 } }
+  const ids = ['p0', 'p1', 'p2'], dt = 1 / fps, tag = `roaming company @${mps} m/s ${fps}fps`
+  const members: Member[] = ids.map((id, i) => ({ id, kind: 'spirit', r: 0.42, blocked: () => false, temper: [0.2, 0.9, 0.5][i] }))
+  const at = new Map<string, { x: number; z: number }>()
+  const form = makeFormation(() => members, id => at.get(id), { roam: true })
+  const k = { x: -144, z: 113, yaw: -Math.PI / 2 }
+  let A = form.tick(k, 0)
+  const trs = ids.map((id, i) => { const tr = makeTrot(nav, 5 + i, SPIRIT_RIGS.fox!.trot); tr.follow(() => ({ ...k, slot: A.slots[id] ?? null })); return tr })
+  // their planter (nav.home) is a few metres off her, so they start out round her
+  ids.forEach((id, i) => at.set(id, trs[i].pose()))
+  for (let i = 0; i < 16 * fps; i++) { A = form.tick(k, dt); trs.forEach((tr, j) => { const p = tr.step(dt); at.set(ids[j], { x: p.x, z: p.z }) }) }
+  const L = 24, x0 = k.x, hist: { t: number; leg: number; s: number; p: { x: number; z: number }[]; off: number[] }[] = []
+  let s = 0
+  for (let i = 0; i < 40 * fps; i++) {
+    s += mps * dt; const u = s % (2 * L), out = u < L, leg = Math.floor(s / L)
+    k.x = x0 + (out ? u : 2 * L - u); k.yaw = out ? Math.PI / 2 : -Math.PI / 2
+    A = form.tick(k, dt)
+    const ps = trs.map((tr, j) => { const p = tr.step(dt); at.set(ids[j], { x: p.x, z: p.z }); return { x: p.x, z: p.z } })
+    hist.push({ t: (i + 1) * dt, leg, s: s - leg * L, p: ps, off: ids.map((id, j) => { const sl = A.slots[id]; return sl ? Math.hypot(sl.x - ps[j].x, sl.z - ps[j].z) : Infinity }) })
+  }
+  let judged = 0, worstV = 0, worstOff = 0, bad = ''
+  for (let i = fps; i < hist.length; i++) {
+    const h = hist[i], h0 = hist[i - fps]
+    if (h.leg < 1 || h0.leg !== h.leg || h0.s < L / 2) continue   // the back half of a leg (1 s window inside it): she is level with every spot by then
+    judged++
+    ids.forEach((id, j) => {
+      const v = Math.hypot(h.p[j].x - h0.p[j].x, h.p[j].z - h0.p[j].z), e = Math.abs(v - mps) / mps
+      if (e > worstV) worstV = e
+      if (h.off[j] > worstOff) worstOff = h.off[j]
+      if (!bad && (e > 0.1 || h.off[j] >= 3)) bad = `${id} at ${h.t.toFixed(1)} s: ${v.toFixed(2)} m/s, ${h.off[j].toFixed(2)} m off her spot`
+    })
+  }
+  ok(judged > 5 * fps && !bad, `${tag}: keeps pace mid-leg (${judged} frames judged, worst pace off ${(worstV * 100).toFixed(0)}%, worst ${worstOff.toFixed(2)} m off her spot${bad ? '; first bad ' + bad : ''})`)
 }
 
 if (fails.length) { console.error(`spirit-trot: ${pass} pass, ${fails.length} FAIL`); for (const f of fails) console.error('  ✗ ' + f); process.exit(1) }
