@@ -4,8 +4,10 @@
 // Leg A (?hollowtest=12): kill Hollows two ways, (1) the sim's own sweep (hp -> 0 between steps, the cast/burn path) and (2) real gunfire
 //   (R to draw, click, hold the trigger aimed at the nearest). Assert: kills happened (refills), drops on the ground stay 0 the whole
 //   time, the garden save (grey matter) and the spirit-stats save are byte-identical before vs after, mana not raised by the kills
-//   (leg 1 shoots nothing: mana identical), no save POST in the window.
-// Leg B (no flag, the control): kill today's strays by the same sweep: drops > 0 (the instrument CAN see a drop).
+//   (leg 1 shoots nothing: mana identical), no save POST in the window. Gunfire: the aimed-at Hollow is set to 1 hp so a round kills it
+//   (the round kill path; swiftshader's sim is too slow to grind a 10/3x body down in 25 s).
+// Leg B (no flag, the control): kill today's strays by the same sweep: drops > 0, and carried to the keeper they change the garden save
+//   (the instruments CAN see a drop and a grant).
 import puppeteer from 'puppeteer-core'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, '')
@@ -64,7 +66,8 @@ const sweep = (p: P, k: number) => p.evaluate((k: number) => { const C = (window
       await p.evaluate(() => { const A = (window as any).__ather, st = A.state(), hs = A.combat().hollows as { x: number; y: number; z: number }[]
         let b: { x: number; y: number; z: number } | null = null, bd = 1e9
         for (const h of hs) { const d = Math.hypot(h.x - st.px, h.z - st.pz); if (d < bd) { bd = d; b = h } }
-        if (b) { const dx = b.x - st.px, dz = b.z - st.pz, dy = b.y + 0.9 - (st.py + 1.6); A.look(Math.atan2(-dx, -dz), Math.atan2(dy, Math.hypot(dx, dz))) } })
+        if (b) { (b as { hp: number }).hp = Math.min((b as { hp: number }).hp, 1)   // one round kills it: the ROUND kill path, inside the step
+          const dx = b.x - st.px, dz = b.z - st.pz, dy = b.y + 0.9 - (st.py + 1.6); A.look(Math.atan2(-dx, -dz), Math.atan2(dy, Math.hypot(dx, dz))) } })
       const k = await p.evaluate(() => (window as any).__ather.combat().keeper as { ammo: number; reloading: number })
       if (k.ammo <= 0 && k.reloading <= 0) await p.keyboard.press('KeyE')
       gMax = Math.max(gMax, (await read(p)).drops)
@@ -73,7 +76,7 @@ const sweep = (p: P, k: number) => p.evaluate((k: number) => { const C = (window
     await p.mouse.up(); await sleep(3000)
     const g1 = await read(p), s2 = await saves(p)
     console.log(`A after gunfire: ${JSON.stringify(g1)}`)
-    console.log(`A gunfire kills (refills): ${g1.spawned - g0.spawned}`)
+    ok(g1.spawned - g0.spawned >= 2, `A2 gunfire: ${g1.spawned - g0.spawned} Hollows shot dead (refills)`)
     ok(gMax === 0 && g1.drops === 0, `A2 gunfire: no grey matter on the ground (max ${gMax})`)
     ok(JSON.stringify(s0) === JSON.stringify(s2), 'A2 gunfire: garden + spirit-stats saves byte-identical')
     ok(g1.mana === null || g0.mana === null || g1.mana <= g0.mana, `A2 gunfire: mana not raised (${g0.mana} -> ${g1.mana}; reloads spend)`)
@@ -89,6 +92,11 @@ const sweep = (p: P, k: number) => p.evaluate((k: number) => { const C = (window
     const killed = await sweep(p, 3); let maxDrops = 0
     for (let f = 0; f < 6; f++) { await sleep(300); maxDrops = Math.max(maxDrops, (await read(p)).drops) }
     ok(killed >= 1 && maxDrops >= 1, `B (no flag): ${killed} strays killed -> ${maxDrops} grey matter dropped (the check can see a drop)`)
+    // and the save instrument sees a pickup: the drops carried to the keeper's feet -> the garden save (grey matter) changes
+    const s0 = await saves(p)
+    for (let f = 0; f < 12; f++) { await p.evaluate(() => { const A = (window as any).__ather, st = A.state(); for (const d of A.combat().drops) { d.x = st.px; d.z = st.pz; d.age = 1 } }); await nudge(p); await sleep(500) }
+    const s1 = await saves(p)
+    ok(JSON.stringify(s0) !== JSON.stringify(s1), `B (no flag): a pickup changes the garden save (the save diff can see a grant): ${Object.keys(s1).join(',')}`)
   } catch (e) { fails++; console.log(`FAIL B threw ${String(e).slice(0, 300)}`) } finally { await br.close() }
 }
 if (errs.length) console.log('page errors:', JSON.stringify(errs.slice(0, 6), null, 1))
