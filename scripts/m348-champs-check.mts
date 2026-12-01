@@ -135,8 +135,8 @@ if (!ONLY6) try {
 } catch (e) { ok(false, `threw: ${String(e).slice(0, 300)}`) }
 for (const ctx of br.browserContexts()) if (ctx !== br.defaultBrowserContext()) await ctx.close().catch(() => {})   // legs 1-5's pages gone before leg 6
 
-// 6 (M348 s6): two champions at once on ONE owner
-try {
+// 6 (M348 s6): two champions at once on ONE owner (`--no6` skips it: it needs two grey nodes in neighbouring zones within 180 m)
+if (!process.argv.includes('--no6')) try {
   const ID2 = { a: rid('p_a2'), b: rid('p_b2'), c: rid('p_c2') }
   const a = await open('A2', ID2.a, CODE2), b = await open('B2', ID2.b, CODE2), c = await open('C2', ID2.c, CODE2)
   await load(a, true); await wilds(a); await sleep(3000)
@@ -152,6 +152,7 @@ try {
     const S = zp[0] !== zq[0] ? { x: Math.max(zp[0], zq[0]) * 200 - 500, z: (p.z + q.z) / 2 } : { x: (p.x + q.x) / 2, z: Math.max(zp[1], zq[1]) * 200 - 500 }
     best = { K1: p, K3: q, S, d }
   }
+  if (!best) { let m = 1e9; for (const p of wm) for (const q of wm) if (p !== q) { const zp = (await zoneAtP(a, p.x, p.z)).split(',').map(Number), zq = (await zoneAtP(a, q.x, q.z)).split(',').map(Number); if (Math.abs(zp[0] - zq[0]) + Math.abs(zp[1] - zq[1]) === 1) m = Math.min(m, Math.hypot(p.x - q.x, p.z - q.z)) } console.log(`   nearest neighbouring-zone grey pair: ${Math.round(m)} m (${wm.length} grey nodes)`) }
   ok(!!best, `6. two grey nodes in neighbouring zones within 180 m (${best ? `${best.K1.id} ${best.K3.id} ${Math.round(best.d)} m, seam ${Math.round(best.S.x)},${Math.round(best.S.z)}` : 'none'})`)
   if (!best) throw new Error('no pair for leg 6')
   const { K1, K3, S } = best, Z1 = await zoneAtP(a, K1.x, K1.z), Z3 = await zoneAtP(a, K3.x, K3.z)
