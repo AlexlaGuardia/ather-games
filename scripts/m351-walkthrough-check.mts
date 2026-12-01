@@ -192,8 +192,10 @@ const clickSel = async (p: Page, sel: string) => { const h = await p.$(sel); if 
   const p = await open('bigone')
   const A = (k: string, ...a: unknown[]) => p.evaluate((k: string, a: unknown[]) => (window as any).__ather[k](...a), k, a)
   const g = { x: -212, z: 212 }, sx = g.x + 2.4, sz = g.z - 0.4
-  await A('gladeAt', sx, sz, Math.atan2(-(g.x - sx), -(g.z - sz))); await sleep(1500)
-  await poll(() => p.evaluate(() => /E · the gate/.test(document.body.innerText)), 15000)
+  // edesk 165x (and m146 162024): the page's own set-down on load can land after this gladeAt (no gate prompt, E into nothing):
+  // stand at the gate again until its prompt is up
+  for (let t = 0; t < 4; t++) { await A('gladeAt', sx, sz, Math.atan2(-(g.x - sx), -(g.z - sz))); await sleep(1500); if (await poll(() => p.evaluate(() => /E · the gate/.test(document.body.innerText)), 8000)) break
+    console.log(`INFO gate try ${t}: no gate prompt (${JSON.stringify(await p.evaluate(() => { const s = (window as any).__ather.state(); return { x: s?.px, z: s?.pz } }))})`) }
   await p.keyboard.press('KeyE'); await gateToWilds(p)
   ok(await poll(async () => (await A('zone')) === 'wilds', 180000), `W9-W12 leg: through the gate into the Wilds (${await A('zone')})`)
   await poll(() => p.evaluate(() => (window as any).__settlement?.()?.y != null), 60000); await sleep(2500)
