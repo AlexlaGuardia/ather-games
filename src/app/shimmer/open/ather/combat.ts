@@ -97,8 +97,9 @@ export interface Spit { x: number; y: number; z: number; vx: number; vy: number;
   /** BETA M357 s3 (?champ2=1): a volley glob LOBBED on a ~3 s arc to a marked spot: its own gravity `g`, no direct hit, it splashes
    *  `splashR` m where it lands (champ-moves.ts VOLLEY2); tx/tz = the marked spot, t0 = its flight time */
   lob?: { tx: number; tz: number; g: number; splashR: number; t0: number }
-  /** M357 model s2: grey FLUNG off the reworked champion (drawn in the goop, not as a lit spit) */
-  fling?: boolean }
+  /** M357 model s2: grey FLUNG off the reworked champion: drawn in the goop (not as a lit spit), starting this far (m) off its
+   *  flight at its fling point and easing onto it (champion.ts FLING_EASE). Drawn only: the flight and the hit are the plain spit's */
+  fling?: [number, number, number] }
 export interface Round { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; dmg: number; crit: number
   /** M151: metres a hit shoves the body (a breacher's pellet, behind M151.shell) */
   shove?: number
