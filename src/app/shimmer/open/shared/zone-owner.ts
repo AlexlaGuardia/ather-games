@@ -105,6 +105,8 @@ export function settleClaims(mine: Owners, heard: readonly { from: string; zones
 // in the clock, the roster and what it heard, and does the relaying.
 export const ZONE_KIND = 'zone.claim'
 export const CLAIM_EVERY_MS = 1000, CLAIM_STALE_MS = 3500, BOOK_LOG = 40
+/** the book starts once I have stood in the Wilds this long (wall clock) and this many frames: an arrival's first frames hold the last spot */
+export const BOOK_SETTLE_MS = 1500, BOOK_SETTLE_FRAMES = 5
 /** `?bubbles=1` turns the book on (s2: it only watches) */
 export const bubblesOn = (search: string): boolean => new URLSearchParams(search).get('bubbles') === '1'
 export interface Book {

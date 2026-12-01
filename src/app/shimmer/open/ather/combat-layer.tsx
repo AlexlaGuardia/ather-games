@@ -34,7 +34,7 @@ import { play as sfx } from '../shared/sfx'   // M36 batch 2: Hollow sounds (pro
 import { setAmmoFeed } from '../shared/morel'
 import { openNet, openPeers } from '../shared/open-mp'
 import { partyHost, partyOrder } from '../shared/party-host'
-import { ZONE_KIND, bubblesOn, newBook, hearClaim, tickBook, zonesOf, zoneAt } from '../shared/zone-owner'   // BETA M348 s2: the zone book, ?bubbles=1, watch only
+import { ZONE_KIND, BOOK_SETTLE_MS, BOOK_SETTLE_FRAMES, bubblesOn, newBook, hearClaim, tickBook, zonesOf, zoneAt } from '../shared/zone-owner'   // BETA M348 s2: the zone book, ?bubbles=1, watch only
 import { CHAMP_ID, DOWN_AGAIN, DOWN_KIND, HAND_KIND, HAND_MS, applyChamp, nodeToWake, offFight, settledMates, believeDown, champNetHit, encodeHand, shownOf, takeHand, type HitBudget, type Shown } from '../shared/fight-share'   // BETA M156 s3
 import { sharing, encodeSnap, applySnap, SNAP_KIND, SNAP_HZ, HIT_KIND, KILL_KIND, encodeHits, decodeHits, newDrops, decodeKills, layDrop, HURT_KIND, encodeHurt, decodeHurt, type Snap, type HitRow, type KillRow } from '../shared/fight-share'   // BETA M28 shared fights   // M33: Morel's bubble reads the gun straight from here
 import { goopMaterial, sharedGoop, groundEnv, releaseGroundEnvs, borrowedGround, greyAt, greyStep, BORROW } from './hollow-goop'
@@ -592,7 +592,7 @@ export function CombatLayer({ T, locked, frozen, active, safe, onEvents, onHud, 
     shown: null as Shown | null, joined: new Map<string, number>(), mates: undefined as { id: string; x: number; y: number; z: number }[] | undefined, inDowns: [] as { from: string; data: unknown }[], inHands: [] as { from: string; data: unknown }[], budget: new Map<string, HitBudget>(), hostAt: 0, again: [] as { at: number; to: string; data: unknown }[], hand: null as { n: string; b: number; h: number } | null })
   // M348 s2 (?bubbles=1, off by default): the zone book (shared/zone-owner.ts) runs live but does NOTHING to the fight yet: who owns
   // which Wilds zone, claimed on the party relay, settled by rank, handed over on leave. Checks read window.__zones.
-  const zb = useRef({ on: typeof window !== 'undefined' && bubblesOn(window.location.search), book: newBook(), joined: new Map<string, number>(), sent: 0, heardN: new Map<string, number>(), ticks: 0, why: '' as string, err: '' as string })
+  const zb = useRef({ on: typeof window !== 'undefined' && bubblesOn(window.location.search), book: newBook(), joined: new Map<string, number>(), sent: 0, heardN: new Map<string, number>(), ticks: 0, why: '' as string, err: '' as string, arrive: 0, frames: 0 })
   useEffect(() => {
     let off: (() => void) | null = null
     const hook = () => { const n = openNet(); if (!n || off) return; off = n.onRelay(m => {
@@ -637,7 +637,7 @@ export function CombatLayer({ T, locked, frozen, active, safe, onEvents, onHud, 
 
   const nodesRef = useRef(nodes); nodesRef.current = nodes
   const settled = useRef(0)
-  useEffect(() => { if (!active) { settled.current = 0; if (c.current.remote) c.current.champ = undefined } }, [active])   // M156 s3: a champion of the host's is not carried out of their Wilds
+  useEffect(() => { if (!active) { settled.current = 0; zb.current.arrive = 0; zb.current.frames = 0; if (c.current.remote) c.current.champ = undefined } }, [active])   // M156 s3: a champion of the host's is not carried out of their Wilds
   // M34 heap (11-19): inactive = every Hollow unmounted (the early return below), so the cached ground envs are nobody's.
   // Free them after a moment, so a waymark fade inside the Wilds does not rebuild them for nothing.
   useEffect(() => { if (active) return; const t = setTimeout(releaseGroundEnvs, 5000); return () => clearTimeout(t) }, [active])
@@ -777,8 +777,11 @@ export function CombatLayer({ T, locked, frozen, active, safe, onEvents, onHud, 
       N.inDowns = []; N.inHands = []
       if (N.again.length && n) { const due = N.again.filter(a => a.at <= at); if (due.length) { N.again = N.again.filter(a => a.at > at); for (const a of due) { const h = (a.data as { hand?: unknown }).hand; n.relay(h ? HAND_KIND : DOWN_KIND, h ?? a.data, a.to) } } }
       { const Z = zb.current   // M348 s2: the zone book, live and inert (?bubbles=1); a party in the Wilds, me once settled, mates once settled
-        if (Z.on) Z.why = `party ${!!n?.party} zone ${n?.zone} settled ${settled.current.toFixed(1)} self ${n?.self || '-'}`
-        if (Z.on && n?.party && n.zone === 'open:wilds' && settled.current > SETTLE) try {
+        // settled by the wall clock + a few frames (the sim's SETTLE is clamped sim time: at 2 fps it takes 15 s), mates by MATE_SETTLE_MS
+        const inWilds = Z.on && !!n?.party && n.zone === 'open:wilds'
+        if (inWilds) { if (!Z.arrive) Z.arrive = at; Z.frames++ } else { Z.arrive = 0; Z.frames = 0 }
+        if (Z.on) Z.why = `party ${!!n?.party} zone ${n?.zone} here ${((at - Z.arrive) / 1000).toFixed(1)}s/${Z.frames}f self ${n?.self || '-'}`
+        if (inWilds && n && at - Z.arrive > BOOK_SETTLE_MS && Z.frames > BOOK_SETTLE_FRAMES) try {
           Z.ticks++
           const mates = settledMates(live.flatMap(id => { const p = id === n.self ? undefined : peer(id); return p ? [p] : [] }), Z.joined, at) ?? []
           const claim = tickBook(Z.book, n.self, [{ id: n.self, x: feet.x, z: feet.z }, ...mates.map(p => ({ id: p.id, x: p.x, z: p.z }))], partyOrder(), at)
