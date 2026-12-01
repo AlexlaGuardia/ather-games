@@ -121,7 +121,7 @@ try {
       }
     }
     if (look === 'vulnarkor' || look === 'orethar' || ['tidebrok', 'hibernyx', 'tidebvex'].includes(look)) {   // + M311 s2: the upright Tidebears
-      const s1 = await sample('walk', 14, 70, 1)
+      const s1 = await sample('walk', 14, 70, 2)
       const legs = (s1?.names ?? []).filter(x => /^b_leg_[lr]_(up|lo|mt|paw)$/.test(x)), d = (s1?.out ?? []).map(o => (o.bones.b_leg_l_paw?.[2] ?? 0) - (o.bones.b_leg_r_paw?.[2] ?? 0))
       ok(legs.length === 8 && !(s1?.names ?? []).some(x => /^b_(fl|fr|hl|hr)_/.test(x)), `#${row.num} upright on the biped rig (${legs.length} leg bones), no quadruped legs`)
       ok(d.length > 0 && Math.max(...d) > 0.05 && Math.min(...d) < -0.05, `#${row.num} walks with feet alternating (${Math.min(...d).toFixed(3)} .. ${Math.max(...d).toFixed(3)} glb; ${(s1 as any)?.n} samples, ${((s1 as any)?.acc ?? 0).toFixed(2)} cycles, ${(s1 as any)?.ms} ms)`)
@@ -164,7 +164,7 @@ try {
       }
     }
     if (['orebrak', 'lumorun'].includes(look)) {   // M267 s2a: Orebrak + Lumorun rebuilt to the dino art: the QUADRUPED rig (four leg chains, no arms), on the ground in every clip
-      const s1 = await sample('walk', 14, 70, 1), names = s1?.names ?? []
+      const s1 = await sample('walk', 14, 70, 2), names = s1?.names ?? []
       const legs = ['fl', 'fr', 'hl', 'hr'].flatMap(f => ['up', 'lo', 'paw'].map(k => `b_${f}_${k}`)).filter(x => names.includes(x))
       ok(legs.length === 12 && !names.includes('b_hover') && !names.some(x => /^b_(arm|farm|leg|shin)_/.test(x)) && (look !== 'lumorun' || ['b_neck', 'b_neck2', 'b_neck3', 'b_head'].every(x => names.includes(x))), `#${row.num} on the quadruped rig: four legs (${legs.length} leg bones), no arms${look === 'lumorun' ? ', a 3-bone swan neck' : ''} (${names.length} bones)`)
       const BODY_UP: Record<string, number> = { idle: 0.02, walk: 0.03, run: 0.05, sit: 0.03, lie: 0.03 }
@@ -174,7 +174,7 @@ try {
       }
     }
     if (['lumoraya', 'lumorvex'].includes(look)) {   // M267 s2b: Lumoraya + Lumorvex rebuilt to the dino art: the TAILED BIPED (plans/tailbiped.py): two leg chains of four, arms, a tail; her frill + sail / his second neck bone; feet on the ground
-      const s1 = await sample('walk', 14, 70, 1), names = s1?.names ?? []
+      const s1 = await sample('walk', 14, 70, 2), names = s1?.names ?? []
       const legs = names.filter(x => /^b_leg_[lr]_(up|lo|mt|paw)$/.test(x)), d = (s1?.out ?? []).map(o => (o.bones.b_leg_l_paw?.[2] ?? 0) - (o.bones.b_leg_r_paw?.[2] ?? 0))
       const own = look === 'lumoraya' ? ['b_frill', 'b_sail'] : ['b_neck2']
       ok(legs.length === 8 && ['b_arm_l_up', 'b_arm_r_lo', 'b_tail4', ...own].every(x => names.includes(x)) && !names.includes('b_hover') && !names.some(x => /^b_(fl|fr|hl|hr|shin|farm)_/.test(x)), `#${row.num} on the tailed biped: ${legs.length} leg bones, arms, tail, ${own.join(' + ')} (${names.length} bones)`)
@@ -186,7 +186,7 @@ try {
       }
     }
     if (['lumixok', 'marisse', 'lumixis', 'lumixeth'].includes(look)) {   // + sheet 9: Luminix's four (the same break-out)   // sheet 7: Luminore's four BROKE OUT of the egg: on the ground (no hover), on two legs with two arms
-      const s1 = await sample('walk', 14, 70, 1), names = s1?.names ?? []
+      const s1 = await sample('walk', 14, 70, 2), names = s1?.names ?? []
       const BODY_UP: Record<string, number> = { idle: 0.02, walk: 0.03, run: 0.04, sit: 0.03, lie: 0.10 }   // the lie: a folded motif or a raised arm may hold her a little up
       const limbs = ['b_leg_l', 'b_shin_l', 'b_leg_r', 'b_shin_r', 'b_arm_l', 'b_farm_l', 'b_arm_r', 'b_farm_r'].filter(x => names.includes(x))
       ok(limbs.length === 8 && !names.includes('b_hover') && !names.some(x => /^b_(fw|hw)_/.test(x)), `#${row.num} the ground biped: legs + arms (${limbs.length} limb bones), no hover, no wings (${names.length} bones)`)
@@ -216,7 +216,7 @@ try {
       }
     }
     if (look === 'vulnarok') {
-      const s1 = await sample('walk', 14, 70, 1)
+      const s1 = await sample('walk', 14, 70, 2)
       const legs = (s1?.names ?? []).filter(x => /^b_leg_[lr]_(up|lo|mt|paw)$/.test(x)), d = (s1?.out ?? []).map(o => (o.bones.b_leg_l_paw?.[2] ?? 0) - (o.bones.b_leg_r_paw?.[2] ?? 0))
       ok(legs.length === 8 && !(s1?.names ?? []).some(x => /^b_(fl|fr|hl|hr)_/.test(x)), `#${row.num} biped rig: two leg chains (${legs.length} leg bones), no quadruped legs`)
       ok(d.length > 0 && Math.max(...d) > 0.05 && Math.min(...d) < -0.05, `#${row.num} walks with feet alternating (left minus right lead ${Math.min(...d).toFixed(3)} .. ${Math.max(...d).toFixed(3)} glb)`)
@@ -260,7 +260,7 @@ try {
       ok(hy.length > 0 && Math.min(...hy) > 0.52, `#${row.num} stands / sits up in her idle (head ${Math.min(...hy).toFixed(3)} .. ${Math.max(...hy).toFixed(3)} glb)`)
     }
     if (look === 'croakormyr') {   // M270 (Alex 11-28, his own doodle, Magii #19480): she left the frog rig: a tangle hanging between FOUR curled lure legs (plans/lurewalker.py): four 5-bone leg chains + the body hang bone, no frog limbs; the legs walk her (diagonal pairs), nothing under the ground, her feet on it
-      const s1 = await sample('walk', 16, 40, 1), names = s1?.names ?? []
+      const s1 = await sample('walk', 16, 40, 2), names = s1?.names ?? []
       const legs = ['fl', 'fr', 'hl', 'hr'].flatMap(f => [0, 1, 2, 3, 4].map(k => `b_lg_${f}_${k}`)).filter(x => names.includes(x))
       ok(legs.length === 20 && names.includes('b_body') && names.includes('b_head') && !names.some(x => /^b_(thigh|foot|paw|leg|arm|fl|fr|hl|hr|hover|lure)/.test(x)), `#${row.num} on the lure-walker rig: four lure legs (${legs.length} leg bones), the hang bone, no frog limbs (${names.length} bones)`)
       const lead = (a: string, b: string) => (s1?.out ?? []).map(o => (o.bones[`b_lg_${a}_2`]?.[2] ?? 0) - (o.bones[`b_lg_${b}_2`]?.[2] ?? 0))
@@ -273,7 +273,7 @@ try {
       }
     }
     if (['croakarkor', 'croakarielle', 'arcvik', 'croakarcun', 'croakalys', 'rillesse', 'arclotar', 'arclelle', 'arcis', 'cragkor', 'croakoris', 'aurlok', 'aurlysse', 'aureth'].includes(look)) {   // + sheet 28: Aurlok / Aurlysse / Aureth stand up on the same biped   // + M270: Croakoris stands up on the same biped (+ two whip chains)   // + sheet 16: Cragkor stands up on the same biped   // + sheet 15: Arclotar / Arclelle / Arcis stand up on the same biped   // + sheet 11: Croakalys stands up on the same biped   // sheet 9b: Croakarc's four: three stand UP on the ground biped (legs + arms + a tail), Arcvik stays the skink; all on the ground, her motif drawn
-      const s1 = await sample('walk', 14, 70, 1), names = s1?.names ?? [], up = look !== 'arcvik'
+      const s1 = await sample('walk', 14, 70, 2), names = s1?.names ?? [], up = look !== 'arcvik'
       const limbs = (up ? ['b_leg_l', 'b_shin_l', 'b_leg_r', 'b_shin_r', 'b_arm_l', 'b_farm_l', 'b_arm_r', 'b_farm_r'] : ['b_fl_up', 'b_fr_up', 'b_hl_up', 'b_hr_up']).filter(x => names.includes(x))
       ok(limbs.length === (up ? 8 : 4) && names.includes('b_tail4') && !names.includes('b_hover'), `#${row.num} ${up ? 'the upright biped: legs + arms' : 'the skink: four legs'} + a tail, no hover (${names.length} bones)`)
       if (look === 'croakoris') ok(['l', 'r'].every(s => [1, 2, 3, 4].every(i => names.includes(`b_whip_${s}${i}`))), `#${row.num} M270: her two whips, a four-bone chain each (${names.filter(x => x.startsWith('b_whip_')).length} whip bones)`)
