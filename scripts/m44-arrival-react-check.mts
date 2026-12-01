@@ -1,5 +1,5 @@
 // m44-arrival-react-check (BETA M44): NO React task over 50 ms once the arrival veil has lifted, on a settlement-heavy Wilds
-// arrival (straight from the plot to a generated settlement with >= 4 trade houses) and a Glade arrival.
+// arrival (straight from the plot to the generated settlement with the most trade houses) and a Wilds waymark arrival.
 // Per leg: Chrome trace (v8 cpu profiler) from the travel call to 10 s after the veil drops below half opacity. A long main-thread
 // task counts as REACT when it is not a frame callback (no FireAnimationFrame: R3F's own loop is the GPU wait on SwiftShader, not
 // React) and >= 30% of its samples sit in the reconciler chunk (found as the chunk of the hook dispatcher's `useMemo` frame).
@@ -27,6 +27,8 @@ const errors: string[] = []; p.on('pageerror', e => errors.push(String(e).slice(
 await p.evaluateOnNewDocument('window.__name = (f) => f')
 await p.evaluateOnNewDocument(() => {
   localStorage.setItem('ather:shimmer:birthRune', 'star')
+  // a folded keeper (arrival-programs-check, M67 s1b-3): ?home=1 is the plot, not the closed Glade
+  if (!localStorage.getItem('open.tutorial.v1')) localStorage.setItem('open.tutorial.v1', JSON.stringify({ v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null, m70: 'none', m70node: null, m70side: 'none', folded: true }))
   const w = window as any; w.__lifts = []; w.__ups = []; let veil: HTMLElement | null = null, lastOp = 0
   const tick = (t: number) => {
     if (!veil || !veil.isConnected) veil = Array.from(document.querySelectorAll<HTMLElement>('div')).find(d => d.style.background === 'rgb(246, 241, 228)' && d.style.transition.includes('opacity')) ?? null
@@ -86,7 +88,7 @@ let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fails++ }
 const legs: [string, () => Promise<unknown>, string, string | null][] = [
   ['plot -> settlement ' + st.s.id, () => p.evaluate((x: number, z: number) => (window as any).__ather.wmGoto(x, z), st.s.x + 14, st.s.z + 14), 'wilds', st.s.id],
-  ['Wilds -> Moonwell Glade', () => p.evaluate(() => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'greg', tile: 'first-wilds', x: -300, y: 0, z: 300, biome: 0, made: 0 } })), 'wilds', null],
+  ['settlement -> Wilds waymark (the old Glade spot)', () => p.evaluate(() => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'greg', tile: 'first-wilds', x: -300, y: 0, z: 300, biome: 0, made: 0 } })), 'wilds', null],
 ]
 for (const [li, [name, go, zone, sid]] of legs.entries()) {
   console.log(`\n=== LEG ${li + 1}: ${name} ===`)
