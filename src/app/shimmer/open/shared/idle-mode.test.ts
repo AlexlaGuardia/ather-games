@@ -1,5 +1,5 @@
 // M91 s1: follower room + idle mode (idle-mode.ts). Run: npx tsx src/app/shimmer/open/shared/idle-mode.test.ts
-import { followStep, FOLLOW, idleCamStep, idleCamFresh, IDLE_AFTER, idleFollowStart, idleFollowStep, tickIdleCam, noteInput, noteCombat, _resetIdle, type FollowState, type View } from './idle-mode'
+import { followStep, FOLLOW, idleCamStep, idleCamFresh, IDLE_AFTER, idleFollowStart, idleFollowStep, tickIdleCam, noteInput, noteCombat, noteKeeperAt, _resetIdle, type FollowState, type View } from './idle-mode'
 
 let pass = 0; const fails: string[] = []
 const ok = (c: boolean, m: string) => { if (c) pass++; else fails.push(m) }
@@ -53,6 +53,16 @@ ok(any === true, 'store: idle never resumed after combat cooled (8 s)')
 _resetIdle(); noteCombat(); any = false
 for (let i = 0; i < 60 * 7; i++) any = tickIdleCam(1 / 60, lk, false, rand) || any
 ok(!any, 'store: idled during combat')
+
+// M132 (12-01): a keeper who moves is not idle, with no input event at all (a script, a pad): walking 60 s never idles,
+// and an idle keeper who is moved hands the view back; stood again, she idles after IDLE_AFTER as before
+_resetIdle(); { const v: View = { yaw: 0.5, pitch: 0 }; let x = 0, idled = false
+  for (let i = 0; i < 60 * 60; i++) { x += 4.2 / 60; noteKeeperAt(x, 0); idled = tickIdleCam(1 / 60, v, false, rand) || idled }
+  ok(!idled, 'store: a keeper walking 60 s with no key event went idle')
+  for (let i = 0; i < 60 * 27; i++) { noteKeeperAt(x, 0); idled = tickIdleCam(1 / 60, v, false, rand) }
+  ok(idled, 'store: stood 27 s after the walk, no idle')
+  x += 1.6; noteKeeperAt(x, 0); tickIdleCam(1 / 60, v, false, rand)
+  ok(!tickIdleCam(1 / 60, v, false, rand) && v.yaw === 0.5, 'store: moving an idle keeper did not end the idle') }
 
 // follower idle: wander -> sit -> nap, staying within the ring around the keeper
 let fi = idleFollowStart(4, 0); const seen = new Set<string>(); let far = 0

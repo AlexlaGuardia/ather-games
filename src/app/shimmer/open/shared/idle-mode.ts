@@ -107,6 +107,15 @@ export function idleCamStep(s: IdleCamState, dt: number, seq: number, blocked: b
 let seq = 0, clock = 0, combatUntil = -1, cam = idleCamFresh()
 /** the window saw the keeper do something */
 export const noteInput = () => { seq++ }
+/** M132 (12-01): where the keeper stands, each frame (ather/walker.tsx). A keeper who MOVES is not idle, whatever moved her
+ *  (a held key, a pad, a script): "if i stand still for too long" (M91). Was: input events only, so a keeper walked without key
+ *  events (prod checks drive her by tp) went idle 25 s in and the skits took her walking company off to sniff and nap, 16 m behind. */
+let keeperAt: { x: number; z: number } | null = null
+export const IDLE_MOVE = 0.02   // m in one frame = she moved
+export function noteKeeperAt(x: number, z: number) {
+  if (keeperAt && Math.hypot(x - keeperAt.x, z - keeperAt.z) > IDLE_MOVE) seq++
+  keeperAt = { x, z }
+}
 /** a hit landed or the keeper was hurt: no idling for a while */
 export const noteCombat = () => { combatUntil = clock + 8; seq++ }
 export const isIdle = () => cam.idle
@@ -129,4 +138,4 @@ export function installIdleInput(): () => void {
   return () => { ev.forEach(n => window.removeEventListener(n, bump, { capture: true })); window.removeEventListener('mousemove', move, { capture: true }) }
 }
 /** Test hook. */
-export function _resetIdle() { seq = 0; clock = 0; combatUntil = -1; cam = idleCamFresh() }
+export function _resetIdle() { seq = 0; clock = 0; keeperAt = null; combatUntil = -1; cam = idleCamFresh() }
