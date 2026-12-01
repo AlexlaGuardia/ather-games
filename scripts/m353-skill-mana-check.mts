@@ -90,13 +90,20 @@ const travel = async (t: Pick) => {
   }
   return false
 }
+// a reload lands the keeper back in the Wilds where it stood (another tile): travel, stand, and re-try until it is really there
 const goTree = async (t: Pick) => {
-  if (!await travel(t)) return false
-  await p.evaluate((x, z) => (window as any).__ather.tp(x, z, 0), t.wx + (t.sx - t.lx), t.wz + (t.sz - t.lz)); await sleep(1500); await frame()
-  for (let i = 0; i < 16; i++) { await aimAt(p, t.wx, t.wz, 1.0); await frame(); if (await A('aim()') === t.id) return true; await sleep(500) }
+  for (let k = 0; k < 3; k++) {
+    if (!await travel(t)) continue
+    await sleep(3000 * k)
+    await p.evaluate((x, z) => (window as any).__ather.tp(x, z, 0), t.wx + (t.sx - t.lx), t.wz + (t.sz - t.lz)); await sleep(1500); await frame()
+    const s = await A<{ px: number; pz: number }>('state()')
+    if (Math.hypot(s.px - t.wx, s.pz - t.wz) > 9) { console.log(`   ${t.id}: stood at ${s.px.toFixed(0)},${s.pz.toFixed(0)}, again`); continue }
+    for (let i = 0; i < 16; i++) { await aimAt(p, t.wx, t.wz, 1.0); await frame(); if (await A('aim()') === t.id) return true; await sleep(500) }
+  }
   return false
 }
-const goCrystal = async (P: Pick) => {
+const goCrystal = async (P: Pick) => { for (let k = 0; k < 2; k++) if (await goCrystal1(P)) return true; return false }
+const goCrystal1 = async (P: Pick) => {
   if (!await travel(P)) return false
   const wx = P.sx + P.tx * 1000, wz = P.sz + P.ty * 1000, dx = P.wx - wx, dz = P.wz - wz
   const yaw = Math.atan2(-dx, -dz), pitch = -Math.atan2(P.sy + 1.6 - (P.cy + 0.55 * P.s), Math.hypot(dx, dz))
