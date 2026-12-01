@@ -125,11 +125,14 @@ try {
     const mine = (p: Page, r: number) => p.evaluate((r: number) => { const a = (window as any).__ather, s = a.state(), c = a.combat(); return c.hollows.filter((q: any) => q.hp > 0 && Math.hypot(q.x - s.px, q.z - s.pz) < r).length }, r) as Promise<number>
     const bar = (p: Page) => p.evaluate(() => !!document.body.innerText.match(/HOLLOW/)) as Promise<boolean>
     // a1: on K's grey ground, off the node (no champion): strays well up round N, from H's sim
+    await h.evaluate(() => { let was = ''; (window as any).__chist = []; setInterval(() => { const c = (window as any).__ather?.combat?.(), q = c?.champ, k = q ? q.nodeId + ' ' + q.state : '-'; if (k !== was) { was = k; (window as any).__chist.push(k + ' others ' + JSON.stringify((c.others ?? []).map((o: any) => [Math.round(o.x), Math.round(o.z)]))) } }, 100) })
     let spot = null as null | { x: number; z: number }
     for (const [dx, dz] of [[45, 0], [-45, 0], [0, 45], [0, -45], [35, 35]]) { await near(n, K.x + dx, K.z + dz); const s = await n.evaluate(() => { const s = (window as any).__ather.state(); return { x: s.px, z: s.pz } }); if (Math.hypot(s.x - K.x, s.z - K.z) > 32) { spot = s; break } }
     ok(spot, `a1. N stands on K's ground, off the node (${JSON.stringify(spot)})`)
     let seen = 0; ok(await poll(async () => (seen = await mine(n, 90)) > 0, 45000), `a1. Hollows well up round N, H ${await hFrom(K)} m off (N sees ${seen} within 90 m; H runs ${await mine(h, 9999)})`)
-    ok(!(await champ(h)), 'a1. off the node: no champion yet')
+    { const c = await champ(h), s = await n.evaluate(() => { const s = (window as any).__ather.state(); return { x: Math.round(s.px), z: Math.round(s.pz) } })
+      ok(!c, `a1. off the node: no champion yet (${JSON.stringify(c)}; N at ${JSON.stringify(s)}, ${Math.round(Math.hypot(s.x - K.x, s.z - K.z))} m from K)`) }
+    console.log('   H champion history:', await h.evaluate(() => (window as any).__chist.join(' | ')))
     // a2: N alone at K
     await near(n, K.x - 8, K.z + 3)
     ok(await poll(async () => (await champ(h))?.node === K.id, 90000), `a2. N alone at K: K's champion rises, H's (${JSON.stringify(await champ(h))})`)
