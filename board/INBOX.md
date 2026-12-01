@@ -340,3 +340,4 @@
 - 12-01 10:3x Alex: testers weren't impressed by champions (bosses): 'way too easy' -> wants a FULL REWORK of champions.
 - 12-01 10:5x Alex: new MODEL for the champions too: 'the old one isn't intimidating at all' (part of M357 rework).
 - 12-01 13:0x Alex pitch: poolers near-sighted + aggressive, brood wanders, bumping fuses; 2 evolutions at 3 and 6 pools (M358).
+- 12-01 14:4x Alex: bring the KINDLED MUG into focus + the MAGII table: brings the Magii card game into the game, with a REWORK of the card art.
