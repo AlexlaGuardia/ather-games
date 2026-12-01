@@ -62,14 +62,20 @@ try {
   const plate = await b.evaluate((id: string) => document.querySelector(`[data-ping-plate="${id}"]`)?.textContent ?? '', idA!)
   ok(/ · \d+ m$/.test(plate), `2. B's plate reads name · distance ("${plate}")`)
   await b.screenshot({ path: `${out}/b-world.png` }); await a.screenshot({ path: `${out}/a-world.png` })
-  // 3 · B's fold map
+  // 5 · the fade (judged by the ping's own age on B: the swiftshader page is slow to answer, so wall time overstates it)
+  let lastAge = 0
+  const gone = await poll(async () => { const q = (await live(b)).find(x => x.from === idA); if (q) { lastAge = q.age; return false } return !(await shown(b)).length && !(await b.$('[data-ping-plate]')) }, 30000, 250)
+  ok(gone && lastAge > 6 && lastAge <= 8, `5. faded: gone from B's world (last seen at age ${lastAge.toFixed(1)} s)`)
+  // 3 · B's fold map, open first (its picture is slow to compose on swiftshader), then A pings again
   await key(b, 'KeyM')
-  ok(await poll(async () => !!(await b.$(`[data-ping-pin="${idA}"]`)), 3000, 100), "3. B's fold map pins A's ping")
+  ok(await poll(async () => !!(await b.$('[data-ping-map]')), 20000), "3. B's fold map is open")
+  await sleep(1500)
+  const t2 = Date.now(); await key(a, 'KeyZ')
+  const mineK = (await live(a)).find(q => q.mine)
+  ok(await poll(async () => !!(await b.$(`[data-ping-pin="${idA}"]`)), 2000, 100), `3. B's fold map pins A's ping within 2 s (${((Date.now() - t2) / 1000).toFixed(2)} s)`)
   await b.screenshot({ path: `${out}/b-map.png` })
-  // 5 · the fade
-  const gone = await poll(async () => (await live(b)).length === 0 && !(await shown(b)).length && !(await b.$('[data-ping-pin]')) && !(await b.$('[data-ping-plate]')), 12000, 250)
-  const life = (Date.now() - t0) / 1000
-  ok(gone && life > 6 && life < 11, `5. faded: gone from B's world + map after ${life.toFixed(1)} s`)
+  ok(await poll(async () => (await live(b)).length === 0 && !(await b.$('[data-ping-pin]')), 30000, 250), "5. and the map pin fades with it")
+  void mineK
   // 6 · A clicks its own fold map
   await key(a, 'KeyM')
   ok(await poll(async () => !!(await a.$('[data-ping-map]')), 5000), "6. A's fold map offers the ping click (in a party)")
@@ -78,7 +84,7 @@ try {
   const t1 = Date.now(); await a.mouse.click(box.x + box.width * 0.62, box.y + box.height * 0.4)
   const mine2 = (await live(a)).find(q => q.mine)
   ok(!!mine2, `6. A's click made a ping (${mine2 ? `${mine2.x}, ${mine2.z}` : 'none'})`)
-  const got2 = await poll(async () => (await live(b)).some(q => q.from === idA) && !!(await b.$(`[data-ping-pin="${idA}"]`)), 2000, 100)
+  const got2 = await poll(async () => (await live(b)).some(q => q.from === idA && !!mine2 && Math.hypot(q.x - mine2.x, q.z - mine2.z) < 0.2) && !!(await b.$(`[data-ping-pin="${idA}"]`)), 2000, 100)
   const pb2 = (await live(b)).find(q => q.from === idA)
   ok(got2 && !!mine2 && !!pb2 && Math.hypot(pb2.x - mine2.x, pb2.z - mine2.z) < 0.2, `6. B holds it + pins it on its map within 2 s (${((Date.now() - t1) / 1000).toFixed(2)} s)`)
   await b.screenshot({ path: `${out}/b-map-click.png` }); await a.screenshot({ path: `${out}/a-map-click.png` })
