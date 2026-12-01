@@ -1,6 +1,7 @@
 // ── M229 s1: NPCS TURN TO THE KEEPER IN A TALK; FENNEL FACES THE RIGHT WAY IN THE TUTORIAL (2026-11-27) ──────────────────────
 // A fresh local tutorial keeper (no account, never Alex's save), sent out by Greg (Fennel's tutorial talk is live), in the Glade:
 //   0. Fennel's rest facing: out of her house and toward the open ground, not into a wall (four look shots round her)
+//   (12-01: the waits are in GAME time, a page frame clock capped like the rigs' dt, not wall time)
 //   1. for Fennel, Greg (seated), Otto (a friend) and an Exchange attendant in the Wilds (a plain Moglin): the keeper stands OFF to
 //      the figure's side (~80 deg from where it faces), aims, presses E; within 3 s the figure's face (body + head) is on the
 //      keeper (< 15 deg) and it really turned (> 30 deg from rest); Esc / walking off: back to rest (< 3 deg) a few seconds later
@@ -30,6 +31,9 @@ try {
   if (phone) await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 2 }); else await p.setViewport({ width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
+  // GAME time (12-01): a clock on the page's own frames, each capped at 0.1 s like the rigs' dt, so a frame-starved box (the
+  // EliteDesk under other lanes' chromes ran ~0.1x) can neither fake a red (caught mid-turn) nor a green; waits below are in it
+  await p.evaluateOnNewDocument(() => { const w = window as any; w.__gt = 0; let last = 0; const f = (t: number) => { if (last) w.__gt += Math.min(0.1, (t - last) / 1000); last = t; requestAnimationFrame(f) }; requestAnimationFrame(f) })
   await p.evaluateOnNewDocument((t: string) => {
     localStorage.setItem('ather:shimmer:birthRune', 'star')
     if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('open.tutorial.v1', t); localStorage.setItem('open.rinquest.v1', JSON.stringify({ v: 1, state: 'none', step: 0 })) }
@@ -57,6 +61,9 @@ try {
     await p.screenshot({ path: `${out}/fennel-rest-${k}.png` })
   }
   // ── 1. the talks ──
+  const gt = () => p.evaluate(() => (window as any).__gt ?? 0) as Promise<number>
+  /** until `f` holds or `secs` of GAME time pass (wall cap `capMs`); returns the game seconds it took */
+  const pollGame = async (f: () => Promise<boolean>, secs: number, capMs = 240000) => { const g0 = await gt(), w0 = Date.now(); for (;;) { if (await f().catch(() => false)) break; const g = await gt() - g0; if (g >= secs || Date.now() - w0 > capMs) break; await sleep(400) } return await gt() - g0 }
   const probe = (kind: string) => p.evaluate((k: string) => (window as any).__npcFace?.[k] ?? null, kind) as Promise<Probe | null>
   const pressE = async () => { if (phone) { const u = await p.$('[data-touch="use"]'); if (u) { await u.tap(); return } } await p.keyboard.press('KeyE') }
   const talkTo = async (name: string, kind: string, t: Pl, aimY: number, stand: (x: number, z: number, yaw: number) => Promise<unknown>, prompt: RegExp) => {
@@ -66,18 +73,18 @@ try {
     ok(seen, `1. ${name}: the prompt (${prompt.source})`)
     await pressE()
     ok(await poll(() => p.evaluate(() => !!document.querySelector('[data-talk-bubble]')), 10000), `1. ${name}: E opens the talk (bubble up)`)
-    await sleep(3000)
+    const ga = await pollGame(async () => { const r = await probe(kind); return !!r && r.err < 15 && Math.abs(r.body + r.head) > 30 * Math.PI / 180 }, 3)
     const a = await probe(kind)
-    ok(!!a && a.err < 15 && Math.abs(a.body + a.head) > 30 * Math.PI / 180, `1. ${name} faces the keeper: off ${a ? a.err.toFixed(1) : '?'} deg (turned body ${a ? deg(a.body) : '?'} + head ${a ? deg(a.head) : '?'})`)
+    ok(!!a && a.err < 15 && Math.abs(a.body + a.head) > 30 * Math.PI / 180, `1. ${name} faces the keeper: off ${a ? a.err.toFixed(1) : '?'} deg (turned body ${a ? deg(a.body) : '?'} + head ${a ? deg(a.head) : '?'}) in ${ga.toFixed(1)} s game time`)
     await p.screenshot({ path: `${out}/talk-${name.toLowerCase().replace(/\W+/g, '-')}.png` })
     // the keeper leaves the talk and walks off a few metres
     for (let i = 0; i < 4 && await p.evaluate(() => !!document.querySelector('[data-talk-bubble]')); i++) { await p.keyboard.press('Escape'); await sleep(500) }
     const bx = t.x + Math.sin(ang) * 9, bz = t.z + Math.cos(ang) * 9
     await stand(bx, bz, Math.atan2(-(t.x - bx), -(t.z - bz)))
-    // swiftshader runs a few frames a second and a frame is capped at 0.1 s of turn: give the ease up to 12 s of wall time
-    await poll(async () => { const r = await probe(kind); return !!r && Math.abs(r.body) < 0.01 && Math.abs(r.head) < 0.01 }, 12000)
+    // the ease back gets 6 s of GAME time (a frame is capped at 0.1 s of turn, so wall time says nothing on swiftshader)
+    const gb = await pollGame(async () => { const r = await probe(kind); return !!r && Math.abs(r.body) < 0.01 && Math.abs(r.head) < 0.01 }, 6)
     const b = await probe(kind)
-    ok(!!b && Math.abs(b.body) < 3 * Math.PI / 180 && Math.abs(b.head) < 3 * Math.PI / 180, `1. ${name} eases back to rest (body ${b ? deg(b.body) : '?'} head ${b ? deg(b.head) : '?'})`)
+    ok(!!b && Math.abs(b.body) < 3 * Math.PI / 180 && Math.abs(b.head) < 3 * Math.PI / 180, `1. ${name} eases back to rest (body ${b ? deg(b.body) : '?'} head ${b ? deg(b.head) : '?'}) in ${gb.toFixed(1)} s game time`)
     await aimAt(p, t.x, t.z, aimY); await sleep(500); await p.screenshot({ path: `${out}/after-${name.toLowerCase().replace(/\W+/g, '-')}.png` })
   }
   const gladeAt = (x: number, z: number, yaw: number) => A('gladeAt', x, z, yaw)
@@ -99,16 +106,17 @@ try {
   const ang = t.yaw + 55 * Math.PI / 180, sx = t.x + Math.sin(ang) * 2.2, sz = t.z + Math.cos(ang) * 2.2
   await tpAt(sx, sz, Math.atan2(-(t.x - sx), -(t.z - sz))); await sleep(3000); await aimAt(p, t.x, t.z, 0.6)
   ok(await poll(() => p.evaluate(() => /E · Exchange attendant/.test(document.body.innerText) || !!document.querySelector('[data-touch="use"][data-touch-near]')), 15000), '1. attendant: the prompt')
-  await pressE(); await sleep(3000)
+  await pressE()
+  const ga = await pollGame(async () => { const r = await probe('moglin'); return !!r && r.err < 15 && Math.abs(r.body + r.head) > 20 * Math.PI / 180 }, 3)
   const a = await probe('moglin')
-  ok(!!a && a.err < 15 && Math.abs(a.body + a.head) > 20 * Math.PI / 180, `1. Exchange attendant faces the keeper: off ${a ? a.err.toFixed(1) : '?'} deg (turned body ${a ? deg(a.body) : '?'} + head ${a ? deg(a.head) : '?'})`)
+  ok(!!a && a.err < 15 && Math.abs(a.body + a.head) > 20 * Math.PI / 180, `1. Exchange attendant faces the keeper: off ${a ? a.err.toFixed(1) : '?'} deg (turned body ${a ? deg(a.body) : '?'} + head ${a ? deg(a.head) : '?'}) in ${ga.toFixed(1)} s game time`)
   await p.screenshot({ path: `${out}/talk-attendant.png` })
   for (let i = 0; i < 4 && await p.evaluate(() => !!document.querySelector('[data-talk-bubble], [data-panel="exchange"]')); i++) { await p.keyboard.press('Escape'); await sleep(500) }
   const bx = t.x + Math.sin(ang) * 9, bz = t.z + Math.cos(ang) * 9
   await tpAt(bx, bz, Math.atan2(-(t.x - bx), -(t.z - bz)))
-  await poll(async () => { const r = await probe('moglin'); return !!r && Math.abs(r.body) < 0.01 && Math.abs(r.head) < 0.01 }, 12000)
+  const gb = await pollGame(async () => { const r = await probe('moglin'); return !!r && Math.abs(r.body) < 0.01 && Math.abs(r.head) < 0.01 }, 6)
   const b = await probe('moglin')
-  ok(!!b && Math.abs(b.body) < 3 * Math.PI / 180 && Math.abs(b.head) < 3 * Math.PI / 180, `1. attendant eases back to rest (body ${b ? deg(b.body) : '?'} head ${b ? deg(b.head) : '?'})`)
+  ok(!!b && Math.abs(b.body) < 3 * Math.PI / 180 && Math.abs(b.head) < 3 * Math.PI / 180, `1. attendant eases back to rest (body ${b ? deg(b.body) : '?'} head ${b ? deg(b.head) : '?'}) in ${gb.toFixed(1)} s game time`)
 } catch (e) { ok(false, `crashed: ${String(e).slice(0, 300)}`) }
 ok(errs.length === 0, `2. 0 page errors${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''}`)
 await br.close()

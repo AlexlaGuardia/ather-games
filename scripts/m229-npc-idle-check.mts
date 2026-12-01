@@ -43,7 +43,10 @@ try {
   await poll(() => p.evaluate(() => !!(window as any).__glade?.folk && !!(window as any).__glade?.greg), 30000)
   const G = await p.evaluate(() => { const g = (window as any).__glade; return { folk: g.folk, keepers: g.keepers, greg: g.greg } }) as { folk: Pl[]; keepers: Pl[]; greg: Pl }
   // stand where every post is far (>= 5 m if we can), looking at the middle of them
-  const posts = [...G.folk, ...G.keepers, G.greg].filter(Boolean)
+  // 12-01: the middle is the MEDIAN post and only posts within 40 m of it count (a far-off folk post dragged the mean ~140 m out)
+  const all0 = [...G.folk, ...G.keepers, G.greg].filter(Boolean), med = (v: number[]) => { const o = [...v].sort((a, b) => a - b); return o[o.length >> 1] }
+  const mx = med(all0.map(q => q.x)), mz = med(all0.map(q => q.z))
+  const posts = all0.filter(q => Math.hypot(q.x - mx, q.z - mz) < 40)
   const cx = posts.reduce((s, q) => s + q.x, 0) / posts.length, cz = posts.reduce((s, q) => s + q.z, 0) / posts.length
   let best = { x: cx, z: cz, d: -1 }
   // the nearest ring that keeps >= 5 m off every post (so the shots frame them), else the roomiest spot within 20 m
@@ -52,7 +55,7 @@ try {
     if (d > best.d) best = { x, z, d }
   }
   await A('gladeAt', best.x, best.z, Math.atan2(-(cx - best.x), -(cz - best.z))); await sleep(2500); await aimAt(p, cx, cz, 0.6)
-  console.log(`  keeper at ${best.x.toFixed(1)},${best.z.toFixed(1)}: ${best.d.toFixed(1)} m from the nearest post`)
+  console.log(`  keeper at ${best.x.toFixed(1)},${best.z.toFixed(1)}: ${best.d.toFixed(1)} m from the nearest post; middle ${cx.toFixed(1)},${cz.toFixed(1)} of ${posts.length}/${all0.length} posts`)
   const all = async () => (await p.evaluate(() => (window as any).__npcIdle ?? {})) as Record<string, Pr>
   ok(await poll(async () => Object.keys(await all()).length > 0, 20000), `the idle probe is up (${Object.keys(await all()).join(', ') || 'none: statues'})`)
   const k0 = await all()
