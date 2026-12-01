@@ -8,14 +8,17 @@
 //   sim; it falls: K2 in both, once; 5 reloads: the same, no champion at K; 6 no page errors.
 // --owner (s3b; H, N owners, X none of it): H's infected settlement's champion falls: H told its 1st, N told ITS OWN next (3rd) and its
 //   thing found on screen, N's place not saved; X's save untouched; a lost settlement's homes: X alone sees them, N in H's Wilds not.
-//   npx tsx scripts/m156-champ-check.mts [--url https://ather.games] [--owner]
+// --alone (s5, Alex 12-01 "let them get spawns as well"; H, N only): H stays at the arrival, > 90 m off. a1 N on K's grey ground
+//   (not at the node): Hollows well up round N (H's sim); a2 N alone at K: K's champion rises, H's, N shown it, H still > 90 m off,
+//   and H's HUD shows no bar for it; a3 it falls: K in both saves once; b H and N together at K2: ONE champion (H's; N runs none).
+//   npx tsx scripts/m156-champ-check.mts [--url https://ather.games] [--owner | --alone]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { readFileSync } from 'node:fs'
 import type { Network } from '../src/app/shimmer/open/ather/network'
 import { GAME_DAY_MS } from '../src/app/shimmer/open/ather/nodes'
 import { INFECT_CLUE } from '../src/app/shimmer/open/ather/infect-lines'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), owner = process.argv.includes('--owner')
+const url = flag('--url', 'https://ather.games'), owner = process.argv.includes('--owner'), alone = process.argv.includes('--alone')
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
 const ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
@@ -103,6 +106,47 @@ try {
     ok(JSON.stringify(await I(n)) === b && (await n.evaluate(() => (window as any).__saw)) === 0, 'o5. N reloaded: the same, not told again')
     await wilds(n); await n.evaluate(() => { localStorage.removeItem('ather:mp:party'); window.dispatchEvent(new Event('ather:party')) }); await sleep(3000); await near(n, B.x + 2, B.z + 14)
     ok(await poll(async () => (await built(n)).includes(B.id), 120000), "o6. N out of the party, on the same spot: its homes are drawn (so o2's absence is H's loss)")
+  } else if (alone) {
+    const h = await open('H', IDH, { ...base, 'ather.spreadmap.v1': map })
+    await load(h); await wilds(h); await sleep(3000)
+    const all = ((await ev(h, '__ather', 'wmNodes')) as any[]).filter(k => k.infected && k.d > 180 && k.d < 400)
+    const K = all[0], K2 = all.find(k => Math.hypot(k.x - K.x, k.z - K.z) > 150) ?? all[1]
+    ok(K && K2, `s5. two grey nodes 180-400 m off the arrival (${all.length})`); if (!K || !K2) throw new Error('no nodes')
+    console.log(`   K ${K.id} K2 ${K2.id}`)
+    const n = await open('N', IDN, { ...base, 'ather.nodes.v2': { v: 2, epoch: now, at: now, clean: [] }, 'ather.spreadmap.v1': map })
+    await load(n); await wilds(n)
+    ok(await met(h, n, IDH, IDN), 's5. H and N in the Wilds, one party')
+    ok(await poll(async () => (await host(h)) === IDH && (await host(n)) === IDH, 30000), 's5. H hosts, both agree')
+    await tough(h)
+    const hAt = async () => h.evaluate(() => { const s = (window as any).__ather.state(); return { x: s.px, z: s.pz } }) as Promise<{ x: number; z: number }>
+    const hFrom = async (k: { x: number; z: number }) => { const a = await hAt(); return Math.round(Math.hypot(a.x - k.x, a.z - k.z)) }
+    const mine = (p: Page, r: number) => p.evaluate((r: number) => { const a = (window as any).__ather, s = a.state(), c = a.combat(); return c.hollows.filter((q: any) => q.hp > 0 && Math.hypot(q.x - s.px, q.z - s.pz) < r).length }, r) as Promise<number>
+    const bar = (p: Page) => p.evaluate(() => !!document.body.innerText.match(/HOLLOW/)) as Promise<boolean>
+    // a1: on K's grey ground, off the node (no champion): strays well up round N, from H's sim
+    let spot = null as null | { x: number; z: number }
+    for (const [dx, dz] of [[45, 0], [-45, 0], [0, 45], [0, -45], [35, 35]]) { await near(n, K.x + dx, K.z + dz); const s = await n.evaluate(() => { const s = (window as any).__ather.state(); return { x: s.px, z: s.pz } }); if (Math.hypot(s.x - K.x, s.z - K.z) > 32) { spot = s; break } }
+    ok(spot, `a1. N stands on K's ground, off the node (${JSON.stringify(spot)})`)
+    let seen = 0; ok(await poll(async () => (seen = await mine(n, 90)) > 0, 45000), `a1. Hollows well up round N, H ${await hFrom(K)} m off (N sees ${seen} within 90 m; H runs ${await mine(h, 9999)})`)
+    ok(!(await champ(h)), 'a1. off the node: no champion yet')
+    // a2: N alone at K
+    await near(n, K.x - 8, K.z + 3)
+    ok(await poll(async () => (await champ(h))?.node === K.id, 90000), `a2. N alone at K: K's champion rises, H's (${JSON.stringify(await champ(h))})`)
+    ok(await poll(async () => { const c = await champ(n); return c?.node === K.id && c.remote }, 30000), `a2. N is shown it, runs none (${JSON.stringify(await champ(n))})`)
+    const dH = await hFrom(K); ok(dH > 90, `a2. H is ${dH} m off K (s3 needed H within 90)`)
+    await sleep(3000); ok(!(await bar(h)), "a2. H's HUD shows no bar for a fight it is not at")
+    ok(await poll(async () => await bar(n), 20000), "a2. N's HUD shows its bar")
+    // a3: it falls
+    await poll(async () => !['rise'].includes((await champ(h))?.state ?? 'rise'), 60000); await onHost(h, 2, 60)
+    await poll(async () => (await champ(n))?.bar === 2, 30000); await sleep(1500)
+    ok(await blow(h), 'a3. it falls')
+    ok(await poll(async () => (await count(h, K.id)) === 1 && (await count(n, K.id)) === 1, 20000), `a3. K in both saves, once (H ${await count(h, K.id)}, N ${await count(n, K.id)})`)
+    ok(await poll(async () => !(await champ(n)), 8000), "a3. N's screen: gone")
+    // b: both together at K2: one champion
+    await near(h, K2.x + 8, K2.z + 3); await near(n, K2.x - 8, K2.z + 3)
+    ok(await poll(async () => (await champ(h))?.node === K2.id, 90000), `b. both at K2: it rises (${JSON.stringify(await champ(h))})`)
+    ok(await poll(async () => { const c = await champ(n); return c?.node === K2.id && c.remote }, 30000), "b. ONE: N is shown H's, runs none")
+    const [b1, b2] = [await champ(h), await champ(n)]; await sleep(5000); const [c1, c2] = [await champ(h), await champ(n)]
+    ok(b1 && c1 && !c1.remote && c1.node === K2.id && c2?.remote && c2.node === K2.id && b2?.remote, `b. still one, 5 s on (H ${c1?.node}, N ${c2?.node} remote ${c2?.remote})`)
   } else {
     const h = await open('H', IDH, { ...base, 'ather.spreadmap.v1': map })
     await load(h); await wilds(h); await sleep(3000)

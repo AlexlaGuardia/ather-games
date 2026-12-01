@@ -24,7 +24,7 @@ import { liveSpirits, followIds } from './spirit-follow'
 import { runCast, stepFields, stepPieces, channelAim, type ChannelRun, type CastHit } from './combat-casts'
 import type { CastSpec } from '../../play3d/cast'
 import { touch } from '../shared/touch'
-import { wakeChampion, tellOf, CHAMP, champChunk, hurtChampion } from './champion'
+import { wakeChampion, tellOf, CHAMP, champChunk, hurtChampion, thereAt } from './champion'
 import { startCrumble } from './champ-crumble'
 import { InfectMask, CrumbleWrap, CrumbleBits, infectionProbe } from './champ-crumble-view'   // M252
 import { WAKE_R, STRAY_R, type WildsNode } from './nodes'
@@ -34,7 +34,7 @@ import { play as sfx } from '../shared/sfx'   // M36 batch 2: Hollow sounds (pro
 import { setAmmoFeed } from '../shared/morel'
 import { openNet, openPeers } from '../shared/open-mp'
 import { partyHost } from '../shared/party-host'
-import { CHAMP_ID, DOWN_AGAIN, DOWN_KIND, HAND_KIND, HAND_MS, SNAP_R, applyChamp, believeDown, champNetHit, encodeHand, shownOf, takeHand, type HitBudget, type Shown } from '../shared/fight-share'   // BETA M156 s3
+import { CHAMP_ID, DOWN_AGAIN, DOWN_KIND, HAND_KIND, HAND_MS, applyChamp, nodeToWake, offFight, believeDown, champNetHit, encodeHand, shownOf, takeHand, type HitBudget, type Shown } from '../shared/fight-share'   // BETA M156 s3
 import { sharing, encodeSnap, applySnap, SNAP_KIND, SNAP_HZ, HIT_KIND, KILL_KIND, encodeHits, decodeHits, newDrops, decodeKills, layDrop, HURT_KIND, encodeHurt, decodeHurt, type Snap, type HitRow, type KillRow } from '../shared/fight-share'   // BETA M28 shared fights   // M33: Morel's bubble reads the gun straight from here
 import { goopMaterial, sharedGoop, groundEnv, releaseGroundEnvs, borrowedGround, greyAt, greyStep, BORROW } from './hollow-goop'
 import { sprout, poseSprout, lumpyGeometry, type SproutKind } from './hollow-body'   // M34: Alex's pick A, the rooted sprout (the Pooler)
@@ -752,7 +752,7 @@ export function CombatLayer({ T, locked, frozen, active, safe, onEvents, onHud, 
         // #1651: my party mates here, by the spot the server last gave (not the drawn lerp): my Hollows hunt the nearest of us
         if (N.share) { const ids = new Set(live); C.others = []; if (P) for (const p of P.values()) if (ids.has(p.id)) C.others.push({ id: p.id, x: p.tx, y: p.ty, z: p.tz }) }
         else C.others = undefined
-        if (N.share) { N.snapT -= dt; if (N.snapT <= 0) { N.snapT = 1 / SNAP_HZ; n!.relay(SNAP_KIND, encodeSnap(C, feet)) } }
+        if (N.share) { N.snapT -= dt; if (N.snapT <= 0) { N.snapT = 1 / SNAP_HZ; n!.relay(SNAP_KIND, encodeSnap(C, feet, C.others)) } }
       }
       C.netHits = []
       // M156 s3: it is down: the host's word, believed once, for a keeper who was there
@@ -768,10 +768,10 @@ export function CombatLayer({ T, locked, frozen, active, safe, onEvents, onHud, 
       N.inDowns = []; N.inHands = []
       if (N.again.length && n) { const due = N.again.filter(a => a.at <= at); if (due.length) { N.again = N.again.filter(a => a.at > at); for (const a of due) { const h = (a.data as { hand?: unknown }).hand; n.relay(h ? HAND_KIND : DOWN_KIND, h ?? a.data, a.to) } } }
       // a champion rises out of an infected node when a keeper comes close: mine alone, in a party the host's, for any of us near it
-      if (!C.remote && !C.champ && C.keeper.hp > 0 && settled.current > SETTLE) for (const k of nodesRef.current) {
-        if (k.quiet || spent.current.has(k.id) || probeSpent.current.has(k.id)) continue
-        const d = Math.hypot(k.x - feet.x, k.z - feet.z)
-        if (d < WAKE_R || (C.others && d < SNAP_R && C.others.some(o => Math.hypot(k.x - o.x, k.z - o.z) < WAKE_R))) { wakeChampion(C, T, k); break }
+      // (M156 s5, Alex 12-01: a mate alone at a node raises it too; s3 wanted the host within SNAP_R)
+      if (!C.remote && !C.champ && C.keeper.hp > 0 && settled.current > SETTLE) {
+        const k = nodeToWake(nodesRef.current, k => !!k.quiet || spent.current.has(k.id) || probeSpent.current.has(k.id), feet, C.others, WAKE_R)
+        if (k) wakeChampion(C, T, k)
       }
     }
     if (!C.remote && popT.current <= 0) {   // the ground reading never waits for the settle (only the strays do): crawlers pool from the first frame
@@ -780,7 +780,9 @@ export function CombatLayer({ T, locked, frozen, active, safe, onEvents, onHud, 
       const own = ownerRef.current
       const infested = own ? (x: number, z: number) => { const id = own(x, z); return !id || (!spent.current.has(id) && !probeSpent.current.has(id) && nodesRef.current.some(n => n.id === id)) } : undefined
       C.drained = infested ?? (() => true)   // M120 s2: crawlers pool only on drained ground (cleared country stays apart)
-      if (topUpDue(popT.current, settled.current)) { popT.current = 1.5; populate(C, T, feet.x, feet.z, C.champ ? 0 : near ? 11 : 7, safe, infested) }
+      // M156 s5: in a party the strays well up round each mate too (the host's sim, the host's ground; a mate at the champion's fight gets none)
+      const ch = C.champ, mates = C.others?.map(o => ({ x: o.x, z: o.z, target: ch && thereAt(C, ch, o) ? 0 : nodesRef.current.some(n => !spent.current.has(n.id) && Math.hypot(n.x - o.x, n.z - o.z) < STRAY_R) ? 11 : 7 }))
+      if (topUpDue(popT.current, settled.current)) { popT.current = 1.5; populate(C, T, feet.x, feet.z, C.champ ? 0 : near ? 11 : 7, safe, infested, mates) }
     }
     // a CHARGED gun (the Charred Rifle): the pull starts a short charge, the round leaves when it ends (still aimed by the eye)
     const charge = (C.gun as { charge?: number }).charge ?? 0
@@ -891,7 +893,8 @@ export function CombatLayer({ T, locked, frozen, active, safe, onEvents, onHud, 
           // each leaving grey matter; those outside are not touched (was: everything on its ground melted at once, no drops)
         }
       }
-      onEvents(C.events)
+      // M156 s5: a host far from the fight a mate raised hears none of its rising or breaking (its fall says `here` already)
+      onEvents(offFight(C, feet) ? C.events.filter(e => e.kind !== 'champ-wake' && e.kind !== 'champ-break') : C.events)
     }
     // M34: where each Hollow last stood (the sim drops a dead one at once; its dispersal plays from here)
     lastAt.current.clear(); for (const h of C.hollows) lastAt.current.set(h.id, { x: h.x, y: h.y, z: h.z })
@@ -935,7 +938,7 @@ export function CombatLayer({ T, locked, frozen, active, safe, onEvents, onHud, 
     if (hudT.current <= 0) {
       hudT.current = 0.08
       const k = C.keeper
-      const ch = C.champ
+      const ch = offFight(C, feet) ? undefined : C.champ   // M156 s5: no bar for a fight a mate holds far off
       onHud({ ...hud.current, ...skinOf(C), gun: C.gun.name, hp: k.hp, maxHp: k.maxHp, ammo: k.ammo, clip: C.gun.clip, reloading: k.reloading > 0, reloadable: canReload(C),
         firing: armedRef.current && !frozen.current && (held.current || trigger.current || touch.fire),   // raw input; morel.ts adds a wall-clock grace per round
         champ: ch ? { bar: ch.bar, hp: ch.hp, barHp: CHAMP.barHp, bars: CHAMP.bars, open: ch.state !== 'rise' && ch.state !== 'submerge' && ch.state !== 'home' } : null })

@@ -32,10 +32,11 @@ export type SnapRow = [number, number, number, number, number, number, number, n
 export type ChampRow = [string, number, number, number, number, number, number, number, number, number, number, number, number]
 export interface Snap { h: SnapRow[]; c?: ChampRow }
 
-/** The host's view, nearest first, capped. */
-export function encodeSnap(c: Combat, at: { x: number; z: number }): Snap {
-  const near = c.hollows.filter(h => h.hp > 0 && (Math.hypot(h.x - at.x, h.z - at.z) < SNAP_R || (c.champ && Math.hypot(h.x - c.champ.nx, h.z - c.champ.nz) < CHAMP.leash)))
-    .sort((a, b) => Math.hypot(a.x - at.x, a.z - at.z) - Math.hypot(b.x - at.x, b.z - at.z)).slice(0, SNAP_MAX)
+/** The host's view, nearest first, capped. M156 s5: `mates` = the party's spots: what is near ANY of us travels (nearest to one of us first). */
+export function encodeSnap(c: Combat, at: { x: number; z: number }, mates?: readonly { x: number; z: number }[]): Snap {
+  const spots = [at, ...(mates ?? [])], dist = (h: { x: number; z: number }) => Math.min(...spots.map(s => Math.hypot(h.x - s.x, h.z - s.z)))
+  const near = c.hollows.filter(h => h.hp > 0 && (dist(h) < SNAP_R || (c.champ && Math.hypot(h.x - c.champ.nx, h.z - c.champ.nz) < CHAMP.leash)))
+    .sort((a, b) => dist(a) - dist(b)).slice(0, SNAP_MAX)
   return { h: near.map(h => [h.id, Math.max(0, KINDS.indexOf(h.kind)), r1(h.x), r1(h.z), r1(h.yaw), Math.ceil(h.hp), h.maxHp, Math.max(0, STATES.indexOf(h.state)), ...(h.kind === 'crawler' ? [h.mass ?? 1] : [])] as SnapRow), ...(c.champ ? { c: encodeChamp(c.champ) } : {}) }
 }
 
@@ -118,7 +119,7 @@ export function layDrop(c: Combat, T: Terrain, [x, z, amount]: KillRow) {
 }
 
 // ── M156 s3 (Alex 11-25 "A, then B"): THE CHAMPION IS THE HOST'S ────────────────────────────────────────────────────────────
-// It rises where the HOST's ground is grey, for whichever of us comes near it while the host is in the fight (SNAP_R); it travels
+// It rises where the HOST's ground is grey, for whichever of us comes near it (M156 s5, Alex 12-01: the host need not be there); it travels
 // in the snapshot, fights the nearest of us, and a guest's rounds go to the host like a Hollow's (row id CHAMP_ID). ONE KILL, the
 // host's sim's: the host clears their node and tells each keeper THERE (thereAt) with 'champ.down', addressed. A guest believes it
 // only from the keeper who hosted it as it was last shown, only of a champion just shown on its last bar, only once, and only if near it
@@ -193,3 +194,18 @@ export function takeHand(c: Combat, v: unknown, from: { x: number; z: number } |
   return true
 }
 export { CHAMP_ID }
+
+// ── M156 s5 (Alex 12-01 "we need a way to let them get spawns as well"): ANY of us at a grey node raises its champion ──────────
+// s3 woke it only with the host within SNAP_R; now the host's sim wakes it for whichever of us stands at it (the host's ground,
+// the host's sim, ONE champion at a time: c.champ is single, so a second node waits until the first is down or gone home).
+/** the node whose champion rises now: the first not skipped that I, or a mate, stand within `wakeR` of */
+export function nodeToWake<N extends { x: number; z: number }>(nodes: readonly N[], skip: (n: N) => boolean, me: { x: number; z: number }, mates: readonly { x: number; z: number }[] | undefined, wakeR: number): N | undefined {
+  for (const k of nodes) {
+    if (skip(k)) continue
+    if (Math.hypot(k.x - me.x, k.z - me.z) < wakeR || mates?.some(o => Math.hypot(k.x - o.x, k.z - o.z) < wakeR)) return k
+  }
+  return undefined
+}
+/** the host is off a fight a mate raised: in a party, hosting, and further than a guest is ever shown it (CHAMP_SEEN_R) */
+export const offFight = (c: Combat, me: { x: number; z: number }) =>
+  !c.remote && !!c.others && !!c.champ && Math.min(Math.hypot(me.x - c.champ.x, me.z - c.champ.z), Math.hypot(me.x - c.champ.nx, me.z - c.champ.nz)) > CHAMP_SEEN_R

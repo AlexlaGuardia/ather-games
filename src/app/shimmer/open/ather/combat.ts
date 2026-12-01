@@ -413,11 +413,19 @@ export const SETTLE = 1.5
 export const topUpDue = (popT: number, settled: number) => popT <= 0 && settled > SETTLE
 
 /** Keep the Wilds peopled round the keeper: top up in a ring out of sight, in PACKS (M120), cull the far ones. */
-export function populate(c: Combat, T: Terrain, kx: number, kz: number, target: number, safe?: { x: number; z: number; r: number }, infested?: (x: number, z: number) => boolean) {
-  c.hollows = c.hollows.filter(h => Math.hypot(h.x - kx, h.z - kz) < 130)
+/** M156 s5 (Alex 12-01 "let them get spawns as well"): in a party the HOST also peoples the ground round each mate, each with its own
+ *  target; a Hollow is kept while it is near ANY of us, and each spot counts every Hollow near it, so two of us together never get two lots. */
+export interface MateSpot { x: number; z: number; target: number }
+export const POP_KEEP_R = 130
+export function populate(c: Combat, T: Terrain, kx: number, kz: number, target: number, safe?: { x: number; z: number; r: number }, infested?: (x: number, z: number) => boolean, mates?: readonly MateSpot[]) {
+  const spots: MateSpot[] = [{ x: kx, z: kz, target }, ...(mates ?? [])]
+  c.hollows = c.hollows.filter(h => spots.some(s => Math.hypot(h.x - s.x, h.z - s.z) < POP_KEEP_R))
+  for (const s of spots) topUp(c, T, s.x, s.z, s.target, spots.length > 1 ? c.hollows.filter(h => Math.hypot(h.x - s.x, h.z - s.z) < POP_KEEP_R) : c.hollows, safe, infested)
+}
+function topUp(c: Combat, T: Terrain, kx: number, kz: number, target: number, near: Hollow[], safe?: { x: number; z: number; r: number }, infested?: (x: number, z: number) => boolean) {
   const may = (x: number, z: number) => T.walkable(x, z) && Number.isFinite(T.heightAt(x, z)) && !(safe && Math.hypot(x - safe.x, z - safe.z) < safe.r)
     && !(infested && !infested(x, z))   // cleared ground stays quiet (nodes.ts › ownerOf)
-  let have = c.hollows.reduce((a, h) => a + weightOf(h), 0)   // M120 s2: a pooled crawler counts by its mass
+  let have = near.reduce((a, h) => a + weightOf(h), 0)   // M120 s2: a pooled crawler counts by its mass
   for (let tries = 0; have < target && tries < 24; tries++) {
     const a = rnd(c) * Math.PI * 2, r = 55 + rnd(c) * 45
     const x = kx + Math.cos(a) * r, z = kz + Math.sin(a) * r
