@@ -102,6 +102,12 @@ export function selfPlayerId(): string {
   return identity().id
 }
 
+/** BETA M349: the name to draw a KNOWN peer by. A player_joined / instance_state names them (a keeper who signed up or claimed
+ *  a name reconnects under the SAME player_id with the new one); a move carries no name and keeps what we had. Pure. */
+export function peerName(cur: string, sent: unknown): string {
+  return typeof sent === 'string' && sent.trim() ? sent : cur
+}
+
 export function wsUrl(zoneId: string, party: string | null, playerName: string, sprite?: string): string | null {
   if (typeof window === 'undefined') return null
   const { protocol, host } = window.location
@@ -186,6 +192,7 @@ export function useMultiplayer(opts: {
         cur.moving = Boolean(p.moving)
         cur.lastSeen = performance.now()
         if (typeof p.sprite === 'string') cur.sprite = p.sprite
+        cur.name = peerName(cur.name, p.name)   // M349: a join / snapshot carries the name; a renamed keeper rejoins under the same id
       } else {
         // first sighting snaps rather than lerps in from wherever the last player stood
         peers.current.set(id, {
