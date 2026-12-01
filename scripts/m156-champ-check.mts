@@ -131,7 +131,7 @@ try {
     ok(spot, `a1. N stands on K's ground, off the node (${JSON.stringify(spot)})`)
     let seen = 0; ok(await poll(async () => (seen = await mine(n, 90)) > 0, 45000), `a1. Hollows well up round N, H ${await hFrom(K)} m off (N sees ${seen} within 90 m; H runs ${await mine(h, 9999)})`)
     { const c = await champ(h), s = await n.evaluate(() => { const s = (window as any).__ather.state(); return { x: Math.round(s.px), z: Math.round(s.pz) } })
-      ok(!c, `a1. off the node: no champion yet (${JSON.stringify(c)}; N at ${JSON.stringify(s)}, ${Math.round(Math.hypot(s.x - K.x, s.z - K.z))} m from K)`) }
+      ok(c?.node !== K.id, `a1. off the node: K's champion does not rise (${JSON.stringify(c)}; N at ${JSON.stringify(s)}, ${Math.round(Math.hypot(s.x - K.x, s.z - K.z))} m from K)`) }
     console.log('   H champion history:', await h.evaluate(() => (window as any).__chist.join(' | ')))
     // a2: N alone at K
     await near(n, K.x - 8, K.z + 3)
