@@ -155,7 +155,8 @@ try {
   const m120 = await mateAt(120)
   ok(m120.ok, `9. A stands ~120 m from B (B sees its mate at ${m120.dist.toFixed(1)} m)`)
   let quietM = true; for (let k = 0; k < 8; k++) { if (await matePips(b)) quietM = false; await sleep(150) }
-  ok(m120.ok && quietM, `9. B's compass shows NO mate pip for A at ~120 m`)
+  const diag = quietM ? '' : ` · B me ${JSON.stringify(await mp(b, 'me'))} mates ${JSON.stringify(await b.evaluate(() => (window as any).__pings?.mates?.()))} pips ${JSON.stringify(await b.evaluate(() => [...document.querySelectorAll('[data-hud="compass"] [title]')].filter(e => (e as HTMLElement).style.display !== 'none').map(e => (e as HTMLElement).title)))}`
+  ok(m120.ok && quietM, `9. B's compass shows NO mate pip for A at ~120 m${diag}`)
   await b.screenshot({ path: `${out}/b-mate-120.png` })
   await key(b, 'KeyM')
   ok(await poll(async () => !!(await b.$(`[data-mate-pin="${idA}"]`)), 5000, 100), "9. but B's fold map shows A at ~120 m (the map shows every mate)")
