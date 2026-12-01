@@ -9,8 +9,10 @@
 //   6. A opens the map and CLICKS a map point: within 2 s B holds a new ping near that point and pins it on B's open map
 //   8. (s2) the COMPASS range (CHORD_COMPASS_RANGE_M = 75): A clicks its map ~40 m from B -> B's compass shows a ping pip;
 //      A clicks ~120 m from B -> B holds the ping, NO compass pip, and B's fold map pins it (the map shows all)
+//   9. (s3) chord MATES on the compass, same range: A stands ~40 m from B -> B's compass has a pip titled A's name;
+//      A at ~120 m -> no such pip, and B's fold map shows A (data-mate-pin; the map shows every mate)
 //   7. 0 page errors
-// Hooks READ only: __mp (status, zone, peers), __pings (live, shown); real key presses + a real click.
+// Hooks READ only: __mp (status, zone, peers), __pings (live, shown, mates); real key presses + a real click; leg 9 moves A with __ather.tp.
 //   npx tsx scripts/m347-ping-check.mts [--url https://ather.games] [--out docs/looks/m347-2026-12-01]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
@@ -132,6 +134,32 @@ try {
   await key(b, 'KeyM')
   ok(await poll(async () => !!(await b.$(`[data-ping-pin="${idA}"]`)), 5000, 100), "8. but B's fold map pins the 120 m ping (the map shows all)")
   await b.screenshot({ path: `${out}/b-map-120.png` })
+  // 9 · s3: chord MATES ride the compass too (same 75 m); the map shows every mate
+  if (await b.$('[data-ping-map]')) { await key(b, 'KeyM'); await poll(async () => !(await b.$('[data-ping-map]')), 5000) }
+  if (await a.$('[data-ping-map]')) { await key(a, 'KeyM'); await poll(async () => !(await a.$('[data-ping-map]')), 5000) }
+  const nameA = (((await mp(b, 'peers')) ?? []) as { id: string; name: string }[]).find(q => q.id === idA)?.name || 'a mate'
+  const matePips = (p: Page) => p.evaluate((n: string) => [...document.querySelectorAll('[data-hud="compass"] [title]')].filter(e => (e as HTMLElement).style.display !== 'none' && (e as HTMLElement).title === n).length, nameA) as Promise<number>
+  type M = { id: string; x: number; z: number }
+  const mateAt = async (d: number) => {
+    const me = await mp(b, 'me') as { x: number; z: number } | null
+    if (!me) return { ok: false, dist: NaN }
+    await a.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z), me.x + d, me.z)
+    const got = await poll(async () => { const m = ((await b.evaluate(() => (window as any).__pings?.mates?.() ?? [])) as M[]).find(q => q.id === idA); return !!m && Math.abs(Math.hypot(m.x - me.x, m.z - me.z) - d) < 6 }, 8000, 150)
+    const m = ((await b.evaluate(() => (window as any).__pings?.mates?.() ?? [])) as M[]).find(q => q.id === idA)
+    return { ok: got, dist: m ? Math.hypot(m.x - me.x, m.z - me.z) : NaN }
+  }
+  const m40 = await mateAt(40)
+  ok(m40.ok, `9. A stands ~40 m from B (B sees its mate at ${m40.dist.toFixed(1)} m)`)
+  ok(await poll(async () => (await matePips(b)) > 0, 2000, 100), `9. B's compass shows a mate pip for A ("${nameA}") at ~40 m`)
+  await b.screenshot({ path: `${out}/b-mate-40.png` })
+  const m120 = await mateAt(120)
+  ok(m120.ok, `9. A stands ~120 m from B (B sees its mate at ${m120.dist.toFixed(1)} m)`)
+  let quietM = true; for (let k = 0; k < 8; k++) { if (await matePips(b)) quietM = false; await sleep(150) }
+  ok(m120.ok && quietM, `9. B's compass shows NO mate pip for A at ~120 m`)
+  await b.screenshot({ path: `${out}/b-mate-120.png` })
+  await key(b, 'KeyM')
+  ok(await poll(async () => !!(await b.$(`[data-mate-pin="${idA}"]`)), 5000, 100), "9. but B's fold map shows A at ~120 m (the map shows every mate)")
+  await sleep(400); await b.screenshot({ path: `${out}/b-map-mate-120.png` })
   ok(errs.length === 0, `7. page errors: ${errs.length} ${errs.join(' | ')}`)
 } finally { await br.close() }
 console.log(fails ? `FAIL (${fails})` : 'PASS'); process.exit(fails ? 1 : 0)

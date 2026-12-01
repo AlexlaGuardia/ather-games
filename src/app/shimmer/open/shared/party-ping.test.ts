@@ -1,6 +1,6 @@
 // BETA M347 s1: party pings, the pure half (party-ping.ts). Run: npx tsx src/app/shimmer/open/shared/party-ping.test.ts
 import { encodePing, decodePing, canPing, pingAlpha, livePings, pingLabel, groundHit, putPing, allPings, clearPings, pingRev,
-  PING_TTL_S, PING_FADE_S, PING_GAP_S, PING_REACH, PING_KIND, CHORD_COMPASS_RANGE_M, onCompass, type Ping } from './party-ping'
+  PING_TTL_S, PING_FADE_S, PING_GAP_S, PING_REACH, PING_KIND, CHORD_COMPASS_RANGE_M, onCompass, chordMates, matesOnCompass, type Ping } from './party-ping'
 import { PING_MAP_HINT } from './party-ping-map'
 import { ACTIONS, RESERVED } from './keymap'
 let fails = 0
@@ -58,6 +58,16 @@ ok(!onCompass(100, -50 + CHORD_COMPASS_RANGE_M + 0.5, me0), 'just past the range
 ok(!onCompass(100 + 120 * Math.SQRT1_2, -50 - 120 * Math.SQRT1_2, me0), 'a ping 120 m off (diagonal) gets none')
 ok(!onCompass(0, 0, null), 'no pose, no pip')
 ok(onCompass(0, 0, { x: 0, z: 0 }), 'standing on it, a pip')
+// M347 s3: chord MATES ride the compass too, same range as pings
+const peersX = [{ id: 'me', name: 'Me', x: 100, z: -50 }, { id: 'near', name: 'Near', x: 140, z: -50 }, { id: 'far', name: 'Far', x: 100, z: 70 },
+  { id: 'ghost', name: 'Ghost', x: 101, z: -50 }, { id: 'nan', name: 'Nan', x: NaN, z: 0 }]
+const mates = chordMates(peersX, ['me', 'near', 'far', 'nan'], 'me', true)
+ok(mates.map(m => m.id).join() === 'near,far', `mates = live peers, never me, never stale, never unplaced (${mates.map(m => m.id)})`)
+ok(chordMates(peersX, ['near', 'far'], 'me', false).length === 0, 'out of a chord: no mates (the open Wilds are strangers)')
+const onC = matesOnCompass(mates, me0).map(m => m.id)
+ok(onC.includes('near'), 'a mate 40 m off earns a compass pip')
+ok(!onC.includes('far'), 'a mate 120 m off gets none (the map still has them)')
+ok(matesOnCompass(mates, null).length === 0, 'no pose, no mate pips')
 
 // M347 s2 words (Alex 12-01, athernyx c33c2c9): the players' group is the CHORD; 'party' is the spirits' word, never for players
 ok(PING_MAP_HINT === 'Click the map to ping your chord · ', `the fold map line says chord ("${PING_MAP_HINT}")`)

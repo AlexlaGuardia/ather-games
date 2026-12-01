@@ -12,20 +12,33 @@ import { openNet, openPeers } from './open-mp'
 import { chordColour } from './chord'
 import { play } from './sfx'
 import { PING_KIND, encodePing, decodePing, canPing, pingAlpha, livePings, pingLabel, groundHit, putPing, allPings, onCompass,
-  clearPings, subscribePings, pingRev, setPingSender, pingAt, type Ping } from './party-ping'
+  clearPings, subscribePings, pingRev, setPingSender, pingAt, chordMates, matesOnCompass, type Ping, type ChordMate } from './party-ping'
 
 export const PING_KEY = 'KeyZ'
 const BEAM_H = 48
 const now = () => performance.now() / 1000
-/** the compass's marks for the standing pings near `me` (ather/page.tsx adds them to its own); M347 s2: only within
- *  CHORD_COMPASS_RANGE_M, the fold map + minimap show all */
-export const pingMarks = (me: { x: number; z: number } | null) => livePings(allPings(), now()).filter(p => onCompass(p.x, p.z, me)).map(p => ({ x: p.x, z: p.z, color: chordColour(p.from), title: p.mine ? 'your ping' : `${p.name || 'a mate'}'s ping` }))
+/** M347 s3: the chord mates standing in your party's instance right now (none out of a chord); the compass, the fold map
+ *  and the minimap all read this */
+export function liveMates(): ChordMate[] {
+  const net = openNet(), peers = openPeers().current
+  return net && peers ? chordMates(peers.values(), net.live(), net.self, !!net.party) : []
+}
+/** the compass's chord marks near `me` (ather/page.tsx adds them to its own): the standing pings (M347 s2: only within
+ *  CHORD_COMPASS_RANGE_M, the fold map + minimap show all) and, since s3, each chord mate in the same range, as a pip in
+ *  their chord colour (title = their name; a ping's title ends 'ping') */
+export const pingMarks = (me: { x: number; z: number } | null) => {
+  const pm = livePings(allPings(), now()).filter(p => onCompass(p.x, p.z, me)).map(p => ({ x: p.x, z: p.z, color: chordColour(p.from), title: p.mine ? 'your ping' : `${p.name || 'a mate'}'s ping` }))
+  const mm = matesOnCompass(liveMates(), me)
+  return mm.length ? [...pm, ...mm.map(m => ({ x: m.x, z: m.z, color: chordColour(m.id), title: m.name || 'a mate' }))] : pm
+}
 
 const SHOWN = new Set<string>()
 if (typeof window !== 'undefined') (window as unknown as { __pings?: object }).__pings = {
   /** M347 probe (m347-ping-check): the store's standing pings + which ones the world draws right now */
   live: () => livePings(allPings(), now()).map(p => ({ from: p.from, name: p.name, x: p.x, z: p.z, age: now() - p.at, mine: p.mine })),
   shown: () => [...SHOWN],
+  /** M347 s3: the chord mates this page sees (m347-ping-check's mate leg) */
+  mates: () => liveMates(),
 }
 
 export function PartyPings({ ground, me, blocked }: { ground: (x: number, z: number) => number; me: () => { x: number; z: number } | null; blocked: () => boolean }) {

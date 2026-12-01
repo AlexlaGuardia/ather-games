@@ -17,6 +17,7 @@ import type { Fog } from './explored'
 import type { Waymark } from './waymarks'
 import { chordColour } from '../shared/chord'   // M347 s1: party pings on the minimap
 import { allPings, livePings } from '../shared/party-ping'
+import { liveMates } from '../shared/party-ping-view'   // M347 s3: chord mates on the minimap (all of them)
 import { GATE, GREG, PLOT_R } from './plot'
 import { TILE_M, type WildsWorld } from './wilds-world'
 import { plotPlate, PLOT_MPP, plateRev, plateReady } from './plate'
@@ -105,8 +106,10 @@ export function AtherMiniMap({ size, zone, world, wrev, fog, tileOff, pose, waym
       const p = pose.current; if (!p) return
       const key = `${zone},${Math.round(p.x * 2)},${Math.round(p.z * 2)},${Math.round(p.yaw * 30)},${ver.current},${owned.size},${clusterRef.current?.mates.length ?? 0},${questRef.current ? guides('wilds').markers.map(m => `${m.x | 0}:${m.z | 0}`).join() : ''}`
       const pings = zone === 'wilds' ? livePings(allPings(), performance.now() / 1000) : []   // M347 s1
-      if (key + pings.map(q => `${q.from}${q.at}`).join() === last) return
-      last = key + pings.map(q => `${q.from}${q.at}`).join()
+      const mates = zone === 'wilds' ? liveMates() : []   // M347 s3
+      const k2 = key + pings.map(q => `${q.from}${q.at}`).join() + mates.map(m => `${m.id}${Math.round(m.x)},${Math.round(m.z)}`).join()
+      if (k2 === last) return
+      last = k2
       const ctx = c.getContext('2d')!, S = c.width
       if (zone === 'wilds') {
         // every tile in view, placed by its centre (tiles meet exactly, so the picture is seamless)
@@ -126,6 +129,10 @@ export function AtherMiniMap({ size, zone, world, wrev, fog, tileOff, pose, waym
         for (const m of pings) {   // M347 s1: the party's pings, held on the rim when off the map
           const qx = (m.x - p.x) * kpx, qz = (m.z - p.z) * kpx, lim = S / 2 - 12, f = Math.min(1, lim / Math.max(Math.abs(qx), Math.abs(qz), 1))
           ctx.fillStyle = chordColour(m.from); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(S / 2 + qx * f, S / 2 + qz * f, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
+        }
+        for (const m of mates) {   // M347 s3: each chord mate, a small dot in their chord colour, held on the rim when off the map
+          const qx = (m.x - p.x) * kpx, qz = (m.z - p.z) * kpx, lim = S / 2 - 10, f = Math.min(1, lim / Math.max(Math.abs(qx), Math.abs(qz), 1))
+          ctx.fillStyle = chordColour(m.id); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(S / 2 + qx * f, S / 2 + qz * f, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
         }
       } else {
         // LINKED (Alex 11-15: "my plot is still centered"): the map frames the whole cluster, centred on the shared

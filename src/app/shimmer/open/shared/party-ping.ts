@@ -42,12 +42,23 @@ export function pingAlpha(at: number, now: number): number {
 export function livePings(all: Iterable<Ping>, now: number): Ping[] {
   return [...all].filter(p => pingAlpha(p.at, now) > 0).sort((a, b) => b.at - a.at)
 }
-/** M347 s2 (Alex 12-01: "~70-80 m"): the COMPASS points only at chord points (pings; mates if they ever ride it) within this
+/** M347 s2 (Alex 12-01: "~70-80 m"): the COMPASS points only at chord points (pings and, since s3, mates) within this
  *  many metres of you. The fold map and the minimap show every one; the compass is for what is near. */
 export const CHORD_COMPASS_RANGE_M = 75
 /** does a chord point at (x, z) earn a compass pip for a keeper at `me`? (no pose = no pip) */
 export const onCompass = (x: number, z: number, me: { x: number; z: number } | null | undefined, range = CHORD_COMPASS_RANGE_M) =>
   !!me && Math.hypot(x - me.x, z - me.z) <= range
+/** M347 s3 (Alex 12-01: "mates show on the compass too, within 75 m, same as pings"): a chord mate = a peer in the party's
+ *  own instance, heard from lately (`live` = OpenNet.live()), never yourself. Out of a party the instance is the open Wilds
+ *  (strangers), so no mates at all. Position = where the page draws them (x / z, eased). */
+export interface ChordMate { id: string; name: string; x: number; z: number }
+export function chordMates(peers: Iterable<{ id: string; name: string; x: number; z: number }>, live: readonly string[], self: string | null | undefined, inParty: boolean): ChordMate[] {
+  if (!inParty) return []
+  const on = new Set(live)
+  return [...peers].filter(p => p.id !== self && on.has(p.id) && Number.isFinite(p.x) && Number.isFinite(p.z)).map(p => ({ id: p.id, name: p.name, x: p.x, z: p.z }))
+}
+/** the mates that earn a compass pip for a keeper at `me` (the same CHORD_COMPASS_RANGE_M as pings) */
+export const matesOnCompass = (mates: readonly ChordMate[], me: { x: number; z: number } | null | undefined) => mates.filter(m => onCompass(m.x, m.z, me))
 /** the plate over a ping: whose it is and how far (whole metres) */
 export function pingLabel(p: Ping, me: { x: number; z: number } | null): string {
   const who = p.mine ? 'You' : p.name || 'A mate'
