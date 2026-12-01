@@ -95,8 +95,21 @@ try {
   const a = (await all())['friend:otto']; await sleep(3000); const b = (await all())['friend:otto']
   ok(!!a && !!b && a.mode === 'talk' && b.mode === 'talk', `2. Otto in talk mode (${a?.mode} -> ${b?.mode})`)
   ok(!!a && !!b && Math.hypot(a.x - b.x, a.z - b.z) < 0.005 && !b.moving, `2. Otto stands still in the talk (drift ${a && b ? (Math.hypot(a.x - b.x, a.z - b.z) * 100).toFixed(1) : '?'} cm over 3 s)`)
+  // s1 still holds, judged in GAME time (the idle probe's clock), not wall time: a frame-starved box cannot fake a red or a green
+  const face = async () => (await p.evaluate(() => (window as any).__npcFace?.['friend:otto'] ?? null)) as { err: number; body: number; head: number } | null
+  const tFace = (await all())['friend:otto']?.t ?? 0
+  await poll(async () => { const f = await face(), q = (await all())['friend:otto']; return (!!f && f.err < 15) || (!!q && q.t - tFace > 4) }, 120000)
+  const fa = await face()
+  ok(!!fa && fa.err < 15, `2. s1 holds: Otto faces the keeper in the talk (off ${fa ? fa.err.toFixed(1) : '?'} deg, ${(((await all())['friend:otto']?.t ?? 0) - tFace).toFixed(1)} s game time)`)
   await p.screenshot({ path: `${out}/talk-otto.png` })
   for (let i = 0; i < 4 && await p.evaluate(() => !!document.querySelector('[data-talk-bubble]')); i++) { await p.keyboard.press('Escape'); await sleep(500) }
+  const bx = otto.x + Math.sin(ang) * 9, bz = otto.z + Math.cos(ang) * 9
+  await A('gladeAt', bx, bz, Math.atan2(-(otto.x - bx), -(otto.z - bz)))
+  const tBack = (await all())['friend:otto']?.t ?? 0
+  await poll(async () => { const f = await face(), q = (await all())['friend:otto']; return (!!f && Math.abs(f.body) < 0.01 && Math.abs(f.head) < 0.01) || (!!q && q.t - tBack > 4) }, 180000)
+  const fb = await face(), gt = ((await all())['friend:otto']?.t ?? 0) - tBack
+  ok(!!fb && Math.abs(fb.body) < 3 * Math.PI / 180 && Math.abs(fb.head) < 3 * Math.PI / 180, `2. s1 holds: Otto's face-turn eases back to rest after the talk (body ${fb ? (fb.body * 180 / Math.PI).toFixed(1) : '?'} head ${fb ? (fb.head * 180 / Math.PI).toFixed(1) : '?'} deg, within ${gt.toFixed(1)} s game time)`)
+  ok(await poll(async () => (await all())['friend:otto']?.mode === 'free', 60000), '2. Otto goes back to idle life after the keeper leaves')
 } catch (e) { ok(false, `crashed: ${String(e).slice(0, 300)}`) }
 ok(errs.length === 0, `3. 0 page errors${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''}`)
 await br.close()
