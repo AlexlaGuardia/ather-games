@@ -286,6 +286,8 @@ import { ForestryFX, type Aim, type ForestryFx } from './forestry-fx'
 import { ProspectingFX, crystalCentre, type CrystalAim, type ProspectFx } from './prospecting-fx'
 import { subscribeCompanion, takeJoined, perkLabel, perkBonus } from '../shared/companion'
 import { nodeEffOf, NODE_EFF_COLOR, type NodeEff } from './node-eff'   // M352: the node nametag's mana colour
+import { nodeAskLine, NODE_ASK_GO, NODE_ASK_BACK } from './lines-01b'   // M352 s1b: lark 12-01b
+import { HearthFrame, HearthButton } from '../../ui/hearth'
 import { _forceSeepRoll, minePlan, mineCommit, mineCheck, regrowIn as crystalRegrow, CRYSTAL_NAME, CRYSTAL_ITEM, TIER as CRYSTAL_TIER, crystalDial as crystalDialOf, type CrystalKind } from './prospecting'
 import { beginWork, stepWork, finishWork, saveWork, workOf, manaLeft, manaShown, type Work } from './channel'
 import { TREE_DIAL, HOLD_RANGE, PULSE_GAP_MS, manaNeed, skillDial } from './gather-dials'
@@ -308,7 +310,7 @@ type Spawn = { x: number; z: number; yaw: number }
 /** the Wilds' safe ground round the arrival: where the Glade's green stood until M67 s1b-2 (30.75 m north of Greg's waymark) */
 const WILDS_SAFE = { x: GREG_WAYMARK.x, z: GREG_WAYMARK.z - 30.75, r: 50 }
 const gregAt = gregSpot()   // at load only (gregLive's first frame); M153 s1c-1: anything later asks gregSpot(). BETA M30 part 2: where Gregory sits (Moonwell Glade); the plot keeps only its old anchor numbers (plot.ts GREG)
-type Panel = null | { kind: 'smash' } | { kind: 'dash' } | { kind: 'clash'; tier: ClashLevel; tent: number } | { kind: 'map'; view: 'ather' | 'athernyx'; travel: boolean } | { kind: 'greg' } | { kind: 'talk'; step: number } | { kind: 'pack'; tab: PackTab } | { kind: 'cluster' } | { kind: 'work'; near: WorkNear } | { kind: 'folk'; s: Settlement } | { kind: 'fennel'; page: number } | { kind: 'brew'; station: AlcStation } | { kind: 'friend'; c: FriendCursor } | { kind: 'gfennel'; c: FennelCursor } | { kind: 'idlemog'; c: { id: string; screen: IdleScreen } } | { kind: 'spirit'; c: SpiritTalkState } | { kind: 'shop'; id: string } | { kind: 'settler'; c: SettlerCursor | AngelicaCursor } | { kind: 'adesk' } | { kind: 'chordstone' } | { kind: 'hall'; i: number } | { kind: 'exchange'; tab: 'offers' | 'search' | 'mine' }
+type Panel = null | { kind: 'smash' } | { kind: 'dash' } | { kind: 'clash'; tier: ClashLevel; tent: number } | { kind: 'map'; view: 'ather' | 'athernyx'; travel: boolean } | { kind: 'greg' } | { kind: 'talk'; step: number } | { kind: 'pack'; tab: PackTab } | { kind: 'cluster' } | { kind: 'work'; near: WorkNear } | { kind: 'folk'; s: Settlement } | { kind: 'fennel'; page: number } | { kind: 'brew'; station: AlcStation } | { kind: 'friend'; c: FriendCursor } | { kind: 'gfennel'; c: FennelCursor } | { kind: 'idlemog'; c: { id: string; screen: IdleScreen } } | { kind: 'spirit'; c: SpiritTalkState } | { kind: 'shop'; id: string } | { kind: 'settler'; c: SettlerCursor | AngelicaCursor } | { kind: 'adesk' } | { kind: 'chordstone' } | { kind: 'hall'; i: number } | { kind: 'exchange'; tab: 'offers' | 'search' | 'mine' } | { kind: 'nodeask'; node: 'tree' | 'crystal'; id: string; name: string }
   | { kind: 'seedpick'; bag: SeedSpot[] }   // M282 s3: Greg's seed bag, the pick panel
 type Near = null | { kind: 'gate' } | { kind: 'greg' } | { kind: 'friend'; f: GardenFriend } | { kind: 'fennel' } | { kind: 'gfennel' } | { kind: 'idlemog'; id: string; name: string } | { kind: 'anemonyx' } | { kind: 'work'; near: WorkNear } | { kind: 'waymark'; w: Waymark; own: boolean } | { kind: 'folk'; s: Settlement; id?: string } | { kind: 'spirit'; id: string; name: string } | { kind: 'zone'; u: ZoneUse } | { kind: 'forage'; s: ForageSpot } | { kind: 'settler'; id: SettlerId; name: string } | { kind: 'adesk' } | { kind: 'chordstone' }
 
@@ -1463,6 +1465,12 @@ function AtherSliceGame() {
   const atNode = (id: string) => (isKeeperNode(id) ? zoneRef0.current === 'glade' : zoneRef0.current === 'wilds')   // M153 s1b: the Glade's own nodes there, the Wilds' there
   const rung = (node: 'tree' | 'crystal') => rungOf(toolsRef.current[node === 'tree' ? 'forestry' : 'prospecting'])
   const nodeTry = (id: string, node: 'tree' | 'crystal', regrowMs: number, need: number) => ({ held: tutGuide().hold, firstSteps: peekFirstSteps(), tutorial: isKeeperNode(id), tool: !!toolsRef.current[node === 'tree' ? 'forestry' : 'prospecting'], regrowMs, need, rung: rung(node) })   // M155 s2
+  // M352 s1b (Alex 12-01): a RED node (it takes more mana than the bar holds) asks first; 'Start anyway' once per node a session
+  const askedOk = useRef(new Set<string>())
+  const askFirst = (node: 'tree' | 'crystal', id: string, name: string, eff: NodeEff) => {
+    if (eff !== 'red' || askedOk.current.has(id)) return false
+    setPanel({ kind: 'nodeask', node, id, name }); return true
+  }
   const pruneAimed = useCallback(() => {
     const t = aimRef.current.tree
     if (!t || !atNode(t.id)) return
@@ -1473,6 +1481,7 @@ function AtherSliceGame() {
     const c = pruneCheck(t.kind, t.id); if (!c.ok) { if (!morelAtNode(nt)) setToast(c.why); return }
     morelAtNode(nt)
     if (manaRef.current.cur < Math.min(1, manaLeft(treeDial(t), rung('tree'), workOf('tree', t.id)))) { setToast('Out of mana.'); return }
+    if (askFirst('tree', t.id, TREE_NAME[t.kind], nodeEffOf(treeDial(t), rung('tree'), workOf('tree', t.id), manaRef.current.cur))) return   // M352 s1b
     stopChannel()
     const w = beginWork('tree', t.id, () => { const d = prunePlan(t.kind); const perk = perkBonus('forestry'); if (perk) d[0].n += 1; return { drops: d, extra: perk } }, t.waitMs ?? treeDial(t).respawnMs)
     chanRef.current = { w, node: 'tree', t, at: performance.now(), nextAt: 0, savedAt: performance.now() }
@@ -1487,6 +1496,7 @@ function AtherSliceGame() {
     const v = mineCheck(c.kind, c.id); if (!v.ok) { if (!morelAtNode(nt)) setToast(v.why); return }
     morelAtNode(nt)
     if (manaRef.current.cur < Math.min(1, manaLeft(crystalDial(c), rung('crystal'), workOf('crystal', c.id)))) { setToast('Out of mana.'); return }
+    if (askFirst('crystal', c.id, CRYSTAL_NAME[c.kind], nodeEffOf(crystalDial(c), rung('crystal'), workOf('crystal', c.id), manaRef.current.cur))) return   // M352 s1b
     stopChannel()
     const w = beginWork('crystal', c.id, () => { const p = minePlan(c.kind); return { drops: p.drops, extra: p } }, c.waitMs ?? crystalDial(c).respawnMs)
     chanRef.current = { w, node: 'crystal', c, at: performance.now(), nextAt: 0, savedAt: performance.now() }
@@ -2420,6 +2430,14 @@ function AtherSliceGame() {
       {panel?.kind === 'shop' && <ShopPanel id={panel.id} ledger={ledger} setLedger={setLedger} onClose={() => setPanel(null)} isTouch={isTouch} />}   {/* M114 s2: a Shop zone */}
       {panel?.kind === 'brew' && <BrewingPanel station={panel.station} onClose={() => setPanel(null)} />}
       {panel?.kind === 'chordstone' && <ChordstonePanel cluster={cl} onClose={() => setPanel(null)} />}   {/* M188 s2 */}
+      {panel?.kind === 'nodeask' && (() => { const a = panel; return (   /* M352 s1b: a red node asks first (lark 12-01b) */
+        <HearthFrame maxWidth={420} onClose={() => setPanel(null)} fixed dataPanel="nodeask">
+          <p data-node-ask style={{ margin: '4px 0 14px', lineHeight: 1.45 }}>{nodeAskLine(`the ${a.name}`)}</p>
+          <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+            <HearthButton onClick={() => setPanel(null)}>{NODE_ASK_BACK}</HearthButton>
+            <HearthButton primary onClick={() => { askedOk.current.add(a.id); setPanel(null); if (a.node === 'tree') pruneAimed(); else mineAimed() }}>{NODE_ASK_GO}</HearthButton>
+          </div>
+        </HearthFrame>) })()}
       {panel?.kind === 'adesk' && <AngelicaDeskPanel onClose={() => setPanel(null)} say={s => hudSay(s, 'item')} onBrewed={() => { const t = loadTut(), t1 = brewed(t); if (t1 !== t) setTut(t1) }} />}   {/* M70 s3 */}
       {panel?.kind === 'work' && !visitNow && <WorkshopPanel near={panel.near} owned={owned} onClose={() => setPanel(null)} />}
       {zone.kind === 'plot' && <PlacingBar owned={owned} />}

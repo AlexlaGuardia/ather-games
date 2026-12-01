@@ -128,10 +128,13 @@ try {
     will = will ? (await goTree(will) ? will : null) : await firstOf(wills, goTree)
     ok(!!will, `level ${lv}: a Starwillow under the crosshair (${will?.id})`); if (!will) throw new Error('no starwillow')
     const want = Math.round(skillManaCost(300, lv))
-    const pr = await saw(/(prune|keep working) the Starwillow \(\d+ mana( left)?\)/)
-    if (lv === 1) ok(new RegExp(`\\(${want} mana\\)`).test(pr), `level ${lv}: the prompt says ${want} mana (${pr})`)
+    const pr = await saw(/(prune|keep working) the Starwillow/)   // M352 (Alex 12-01): the node prompt no longer says its cost; the need below does
+    ok(!!pr && !/\d+ mana/.test(pr), `level ${lv}: the prompt names the Starwillow, no cost (${pr}; the cost ${want} is read off the gather bar)`)
     await setMana(30); const g0 = (await gather())?.p ?? 0
-    await A('prune()'); await frame(); await workOut(80)
+    await A('prune()'); await frame()
+    // M352 s1b: a red node (300 mana on a 30 bar) asks first; this check means to start it
+    if (await p.evaluate(() => { const b = [...document.querySelectorAll('[data-panel="nodeask"] button')].find(x => (x as HTMLElement).innerText.trim() === 'Start anyway') as HTMLElement | undefined; b?.click(); return !!b })) await frame()
+    await workOut(80)
     const g = await gather(); R[lv].tree = g ?? undefined; R[lv].dp = (g?.p ?? 0) - g0
     ok(near(g?.need, skillManaCost(300, lv), 0.01), `level ${lv}: the Starwillow's mana ${g?.need?.toFixed(2)} (want ${skillManaCost(300, lv).toFixed(2)})`)
     console.log(`   30 mana moved the Starwillow ${(R[lv].dp! * 100).toFixed(2)}% (${g0.toFixed(4)} -> ${g?.p.toFixed(4)})`)
@@ -140,9 +143,11 @@ try {
     seep = seep ? (await goCrystal(seep) ? seep : null) : await firstOf(seeps, goCrystal)
     ok(!!seep, `level ${lv}: a Large Mana Seep under the crosshair (${seep?.id})`); if (!seep) throw new Error('no seep')
     const wantS = Math.round(skillManaCost(120, lv))
-    const ps = await saw(/(prospect|keep working) the Large Mana Seep \(\d+ mana( left)?\)/)
-    if (lv === 1) ok(new RegExp(`\\(${wantS} mana\\)`).test(ps), `level ${lv}: the seep prompt says ${wantS} mana (${ps})`)
-    await setMana(10); await A('mine()'); await frame(); await workOut(40)
+    const ps = await saw(/(prospect|keep working) the Large Mana Seep/)   // M352: no cost on the prompt
+    ok(!!ps && !/\d+ mana/.test(ps), `level ${lv}: the seep prompt, no cost (${ps}; ${wantS} off the bar)`)
+    await setMana(10); await A('mine()'); await frame()
+    if (await p.evaluate(() => { const b = [...document.querySelectorAll('[data-panel="nodeask"] button')].find(x => (x as HTMLElement).innerText.trim() === 'Start anyway') as HTMLElement | undefined; b?.click(); return !!b })) await frame()   // M352 s1b
+    await workOut(40)
     const s = await gather(); R[lv].seep = s ?? undefined
     ok(near(s?.need, skillManaCost(120, lv), 0.01), `level ${lv}: the Large Mana Seep's mana ${s?.need?.toFixed(2)} (want ${skillManaCost(120, lv).toFixed(2)})`)
     await shot(`seep-lv${lv}`)
