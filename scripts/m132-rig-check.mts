@@ -91,17 +91,17 @@ const jump = (a: Row, b: Row) => Math.hypot(b.x - a.x, b.z - a.z) > 1.4
 function gallop(rows: Row[], mode: string, minV = 0) {
   const pure = (r: Row) => r.clip === 'run' && r.w.run > 0.99 && !r.capped && r.mode === mode, run = rows.filter(pure), all: number[] = [], S = STRIDE('fox', 'run')
   const base = [0, 1, 2, 3].map(f => Math.min(9, ...run.map(r => r.feet[f][1] - r.y)))
-  let swing = 0, tail = 0, v = 0, stuck = 0
+  let swing = 0, tail = 0, v = 0, stuck = 0, worst = { d: 0, gap: 0, v0: 0, v1: 0, dt: 0, along: 0 }
   for (let f = 0; f < 4; f++) { const ah = run.map(r => (r.feet[f][0] - r.x) * Math.sin(r.yaw) + (r.feet[f][2] - r.z) * Math.cos(r.yaw)); swing = Math.max(swing, Math.max(...ah) - Math.min(...ah))
     let from = -1; for (let i = 0; i < rows.length; i++) { const r = rows[i], last = rows[i - 1]
       if (!pure(r) || r.v < minV || (last && pure(last) && (Math.abs(Math.atan2(Math.sin(r.yaw - last.yaw), Math.cos(r.yaw - last.yaw))) > 0.006 || jump(last, r)))) { from = -1; continue }
       if (last && !pure(last)) from = -1
       if (r.feet[f][1] - r.y > base[f] + 0.0015) continue
       stuck++
-      if (from >= 0 && i - from <= 6) { const q = rows[from].feet[f], along = Math.hypot(r.feet[f][0] - q[0], r.feet[f][2] - q[2]); all.push(Math.abs(along - Math.round(along / S) * S)) } from = i } }
+      if (from >= 0 && i - from <= 6) { const q = rows[from].feet[f], along = Math.hypot(r.feet[f][0] - q[0], r.feet[f][2] - q[2]); const d = Math.abs(along - Math.round(along / S) * S); all.push(d); if (d > worst.d) worst = { d, gap: i - from, v0: rows[from].v, v1: r.v, dt: r.t - rows[from].t, along } } from = i } }
   for (const r of run) { tail = Math.max(tail, r.tail); v += r.v }
   all.sort((a, b) => a - b)
-  return { drift: all.at(-1) ?? 0, med: all[all.length >> 1] ?? NaN, p95: all[Math.floor(all.length * 0.95)] ?? NaN, n: all.length, spans: stuck, frames: run.length, swing, tail: tail * 57.3, v: run.length ? v / run.length : 0 }
+  return { worst, drift: all.at(-1) ?? 0, med: all[all.length >> 1] ?? NaN, p95: all[Math.floor(all.length * 0.95)] ?? NaN, n: all.length, spans: stuck, frames: run.length, swing, tail: tail * 57.3, v: run.length ? v / run.length : 0 }
 }
 /** planted-foot drift: over frames of one steady gait on a straight line (weight > 0.99, no cap, heading held), a foot is planted
  *  while it is within 2 mm of the lowest it gets in that stretch; the drift is the furthest it strays from where it came down */
@@ -179,7 +179,7 @@ try {
     await q.evaluate(() => (window as any).__ather.tp(-131, 110, 0)); await q.waitForFunction(() => (window as any).__spiritModel?.rigs?.size === 3, { timeout: 60000 }); await sleep(8000); await sampler(q)
     await q.evaluate(`new Promise(res => { let t0 = performance.now(), last = t0, a = 0; const A = window.__ather; (function f() { const n = performance.now(), dt = Math.min(${TROT_DT}, (n - last) / 1000); last = n; a += 4.2 * dt / 5; A.tp(-131 + Math.sin(a) * 5, 110 + 5 - Math.cos(a) * 5, 0); A.look(0, 1.45); if (n - t0 < 12000) requestAnimationFrame(f); else res(0) })() })`); await sleep(14000)
     const FB = await rowsOf(q), F = FB.b, fr = Object.values(F).flat().filter(r => r.mode === 'follow'), mv = fr.filter(r => r.v > 0.1), capped = mv.filter(r => r.capped).length, rest = Object.values(F).flatMap(b => b.filter(r => r.mode === 'follow' && r.t > b.at(-1)!.t - 3000))
-    ok(mv.length > 10 && mv.every(r => r.clip === 'walk' || r.clip === 'run' || r.v < 0.2), `3. following she walks / runs (${mv.length} moving frames, top ${Math.max(0, ...mv.map(r => r.v)).toFixed(1)} m/s)`)
+    ok(mv.length > 10 && mv.every(r => r.clip === 'walk' || r.clip === 'run' || r.v < 0.2), `3. following she walks / runs (${mv.length} moving frames, top ${Math.max(0, ...mv.map(r => r.v)).toFixed(1)} m/s; not walk/run: ${JSON.stringify(mv.filter(r => !(r.clip === 'walk' || r.clip === 'run' || r.v < 0.2)).slice(0, 6).map(r => [r.clip, +r.v.toFixed(2), r.mode, Object.entries(r.w).filter(e => e[1] > 0.01).map(e => e[0] + (e[1] as number).toFixed(2)).join(' ')]))})`)
     console.log(`   3. the cadence cap bit on ${capped} of ${mv.length} moving frames (feet slide then)`); ok(rest.every(r => r.clip === 'idle' || r.clip === 'sit'), `3. stood by she is still (${[...new Set(rest.map(r => `${r.clip} ${r.v > 0.1 ? r.v.toFixed(1) : ''}`))]})`)
     { const fx = F.p1.filter(r => r.mode === 'follow' && r.v > 0.1); console.log(`   3. Vulnyx: cap bit on ${fx.filter(r => r.capped).length} of ${fx.length} moving frames, top ${Math.max(0, ...fx.map(r => r.v)).toFixed(1)} m/s`) }
     // 3b: straight legs at a keeper's walk and sprint
@@ -189,12 +189,13 @@ try {
       // 12-01 PHASE-COVERED: the keeper drives in GAME time (frame dt capped like the trot's) and keeps going until the Vulnyx has
       // landed >= 12 planted pairs (or 6 min wall): at ~2 fps a 150 s wall window held 0-2, a sample count no bar can judge. The
       // minimum stays the old window (60 s / 150 s); the drift bar is unchanged and judges EVERY planted pair taken.
-      await q.evaluate(`(() => { const W = window; W.__drv = true; W.__dg = 0; let last = performance.now(), s = 0; const A = W.__ather, L = 24; (function f() { if (!W.__drv) return; const n = performance.now(), dt = Math.min(${TROT_DT}, (n - last) / 1000); last = n; W.__dg += dt; s += ${mps} * dt; const k = s % (2 * L), out = k < L; const y = out ? -Math.PI / 2 : Math.PI / 2; A.tp(-144 + (out ? k : 2 * L - k), 113, y); A.look(y, 1.45); requestAnimationFrame(f) })() })()`)
+      await q.evaluate(`(() => { const W = window, me = W.__drv = (W.__drv || 0) + 1; W.__dg = 0; let last = performance.now(), s = 0; const A = W.__ather, L = 24; (function f() { if (W.__drv !== me) return; const n = performance.now(), dt = Math.min(${TROT_DT}, (n - last) / 1000); last = n; W.__dg += dt; s += ${mps} * dt; const k = s % (2 * L), out = k < L; const y = out ? -Math.PI / 2 : Math.PI / 2; A.tp(-144 + (out ? k : 2 * L - k), 113, y); A.look(y, 1.45); requestAnimationFrame(f) })() })()`)
       { const w0 = Date.now(), minMs = mps > 5 ? 150000 : 60000; for (;;) { await sleep(10000); const el = Date.now() - w0; if (el < minMs) continue; const X = (await rowsOf(q)).b.p1; if (gallop(X, 'follow', mps * 0.5).n >= 12 || el > 360000) break } }
-      const dg = await q.evaluate(() => { const W = window as any; W.__drv = false; return W.__dg as number })
+      const dg = await q.evaluate(() => { const W = window as any; W.__drv++; return W.__dg as number })   // a new number stops the loop (12-01: a false then true with no frame between left TWO drives running, 723 s game in 360 s wall)
       const X = (await rowsOf(q)).b.p1, m = X.filter(r => r.mode === 'follow' && r.v > 0.3), g = gallop(X, 'follow', mps * 0.5), all = m.map(r => r.v).sort((a, b) => a - b)
       console.log(`   3b. behind ${mps} m/s (${dg.toFixed(0)} s game time): ${(X.length / ((X.at(-1)!.t - X[0].t) / 1000)).toFixed(1)} fps, ${m.length} moving frames, median ${(all[all.length >> 1] ?? 0).toFixed(1)} m/s, cap bit on ${m.filter(r => r.capped).length}; ${f3(g)}`)
       ok(m.filter(r => r.capped).length <= m.length * 0.02, `3b. the cadence cap does not bite behind ${mps} m/s (${m.filter(r => r.capped).length} of ${m.length})`)
+      if (g.drift >= 0.02) console.log(`   3b. worst pair: ${JSON.stringify((g as any).worst)} (stride ${STRIDE('fox', 'run').toFixed(3)} m)`)
       ok(g.n > 3 && g.drift < 0.02, `3b. Vulnyx behind a keeper at ${mps} m/s: planted feet stay put (${g.n} planted samples at ${g.v.toFixed(1)} m/s, max ${(g.drift * 1000).toFixed(1)} mm, bar 20)`)
     }
     step = '4 wilds'; await q.evaluate(() => (window as any).__ather.tp(-131, 110, 0)); await sleep(3000)
