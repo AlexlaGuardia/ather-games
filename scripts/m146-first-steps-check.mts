@@ -83,7 +83,11 @@ async function open(seed?: Record<string, unknown>, born = false) {
     ok(j?.active === 'first-steps' && s.filter((w: any) => w?.zone === 'glade').length === glade && s.filter((w: any) => w?.zone === 'wilds').length === wilds, `${tag}: marks Glade ${glade} / Wilds ${wilds} (${JSON.stringify(s)})`)
     ok(!j?.ids.includes('errand') && !j?.ids.includes('m70'), `${tag}: no errand line, no second quest (${j?.ids})`)
   }
-  const gate = async () => { const g = { x: -212, z: 212 }, sx = g.x + 2.4, sz = g.z - 0.4; await A('gladeAt', sx, sz, Math.atan2(-(g.x - sx), -(g.z - sz))); await poll(() => p.evaluate(() => /the gate \(fold map\)/.test(document.body.innerText)), 15000); await endWalk(); await p.keyboard.press('KeyE')
+  // edesk 162024 leg B: right after the early death the set-down could land after the check's gladeAt (no gate prompt, E into nothing):
+  // stand at the gate again until its prompt is up (the newborn's prompt is 'E · the gate', no fold map since M251 s2; m251 beat 18)
+  const gate = async () => { const g = { x: -212, z: 212 }, sx = g.x + 2.4, sz = g.z - 0.4
+    for (let t = 0; t < 4; t++) { await A('gladeAt', sx, sz, Math.atan2(-(g.x - sx), -(g.z - sz))); if (await poll(() => p.evaluate(() => /E · the gate/.test(document.body.innerText)), 8000)) break; console.log(`  (gate try ${t}: no gate prompt; ${JSON.stringify(await p.evaluate(() => { const s = (window as any).__ather?.state?.(); return { zone: (window as any).__ather?.zone?.(), x: s?.px, z: s?.pz } }))})`) }
+    await endWalk(); await p.keyboard.press('KeyE')
     // the newborn's gate goes STRAIGHT to the Wilds now (no fold map: m251 beat 18 asserts it); an older path still opens the map
     if (await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="fold-map"]')), 6000)) await pickWilds(p)
     const inW = await zone('wilds'); ok(inW, `through the gate: the Wilds${inW ? '' : ' ' + JSON.stringify(await p.evaluate(() => ({ zone: (window as any).__ather?.zone?.(), walk: (window as any).__walk?.()?.step ?? null, beat: (window as any).__tutBeat?.()?.beat, prompt: document.body.innerText.match(/E · [^\n]*/)?.[0] ?? null, panel: document.querySelector('[data-panel]')?.getAttribute('data-panel') ?? null })))}`); await poll(() => p.evaluate(() => (window as any).__settlement?.()?.y != null), 60000); await sleep(2500) }
