@@ -97,3 +97,42 @@ export function settleClaims(mine: Owners, heard: readonly { from: string; zones
   }
   return { owners, handovers }
 }
+
+// ── s2: THE LIVE BOOK (BETA M348 s2; behind ?bubbles=1, off by default; NO effect on the fight yet) ─────────────────────────────
+// Each client keeps one book: every frame it steps the owners from the party's settled roster (stepOwners), then settles them
+// against the claims it has heard (settleClaims). It tells the party which zones it runs (ZONE_KIND, on a change and every
+// CLAIM_EVERY_MS); a claim not renewed within CLAIM_STALE_MS (a closed tab says nothing) is dropped. Still pure: the layer hands
+// in the clock, the roster and what it heard, and does the relaying.
+export const ZONE_KIND = 'zone.claim'
+export const CLAIM_EVERY_MS = 1000, CLAIM_STALE_MS = 3500, BOOK_LOG = 40
+/** `?bubbles=1` turns the book on (s2: it only watches) */
+export const bubblesOn = (search: string): boolean => new URLSearchParams(search).get('bubbles') === '1'
+export interface Book {
+  owners: Record<string, string>
+  heard: Map<string, { zones: string[]; at: number }>
+  log: (Handover & { at: number })[]
+  /** what I last told the party, and when */
+  said: string; saidAt: number
+}
+export const newBook = (): Book => ({ owners: {}, heard: new Map(), log: [], said: '', saidAt: -Infinity })
+/** a claim heard on the relay (kept only if it is well formed) */
+export function hearClaim(b: Book, from: string, data: unknown, now: number) {
+  const z = (data as { z?: unknown } | null)?.z
+  if (!Array.isArray(z) || z.length > 16 || !z.every(s => typeof s === 'string' && /^-?\d+,-?\d+$/.test(s))) return
+  b.heard.set(from, { zones: z as string[], at: now })
+}
+/** One frame of the book. `members` = the settled party here, me included. Returns the claim to send now, or null. */
+export function tickBook(b: Book, me: string, members: readonly Member[], order: readonly string[], now: number): { z: string[] } | null {
+  const here = new Set(members.map(m => m.id))
+  for (const [id, c] of b.heard) if (id === me || !here.has(id) || now - c.at > CLAIM_STALE_MS) b.heard.delete(id)
+  const step = stepOwners(b.owners, members, order)
+  const heard = [...b.heard].map(([from, c]) => ({ from, zones: c.zones }))
+  const settled = settleClaims(step.owners, heard, members, order)
+  b.owners = settled.owners
+  for (const h of [...step.handovers, ...settled.handovers]) b.log.push({ ...h, at: now })
+  if (b.log.length > BOOK_LOG) b.log.splice(0, b.log.length - BOOK_LOG)
+  const mine = zonesOf(b.owners, me), key = mine.join(';')
+  if (key === b.said && now - b.saidAt < CLAIM_EVERY_MS) return null
+  b.said = key; b.saidAt = now
+  return { z: mine }
+}

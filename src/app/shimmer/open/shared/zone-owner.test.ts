@@ -1,5 +1,6 @@
 // node test: npx tsx src/app/shimmer/open/shared/zone-owner.test.ts (BETA M348 s1: host bubbles, who runs each Wilds zone)
-import { ZONE_M, ZONE_MARGIN, ZONE_TILE_M, ZONE_SUB, zoneAt, zoneOfNode, outside, stepOwners, settleClaims, zonesOf, ownerAt, rankOf, type Owners, type Member } from './zone-owner'
+import { ZONE_M, ZONE_MARGIN, ZONE_TILE_M, ZONE_SUB, zoneAt, zoneOfNode, outside, stepOwners, settleClaims, zonesOf, ownerAt, rankOf, type Owners, type Member,
+  newBook, tickBook, hearClaim, bubblesOn, CLAIM_STALE_MS, ZONE_KIND } from './zone-owner'
 import { TILE_M, tileOf } from '../ather/wilds-world'
 import { SUB } from '../ather/nodes'
 let fails = 0
@@ -79,6 +80,47 @@ ok(ZONE_MARGIN > 25 && ZONE_MARGIN < 40, `margin ${ZONE_MARGIN} m: past a stride
   ok(!('9,9' in stale.owners) && !('2,2' in stale.owners), 'a claim on a zone the claimant is far from, or from someone not here, is ignored')
   const fill = settleClaims({}, [{ from: 'B', zones: ['2,2'] }], ms, order)
   ok(fill.owners['2,2'] === 'B' && !fill.handovers.length, 'a claim on a zone I had no word of is taken as is')
+}
+
+// ── s2: the live book (two clients, one relay) ──
+ok(bubblesOn('?bubbles=1') && !bubblesOn('') && !bubblesOn('?bubbles=0') && !bubblesOn('?x=1'), 'bubbles: on only with ?bubbles=1')
+ok(ZONE_KIND === 'zone.claim', 'claim kind')
+{
+  const ord = ['A', 'B'], a = newBook(), b = newBook()
+  // A at (0,0) zone 2,2; B 600 m east in zone 5,2
+  let pa = at('A', 0, 0), pb = at('B', 600, 0), t = 0
+  const relay = () => { const ca = tickBook(a, 'A', [pa, pb], ord, t), cb = tickBook(b, 'B', [pa, pb], ord, t)
+    if (ca) hearClaim(b, 'A', ca, t); if (cb) hearClaim(a, 'B', cb, t); return { ca, cb } }
+  const first = relay()
+  ok(eq(first.ca, { z: ['2,2'] }) && eq(first.cb, { z: ['5,2'] }), 'each claims the zone it stands in, at once')
+  ok(eq(a.owners, b.owners) && a.owners['2,2'] === 'A' && a.owners['5,2'] === 'B', `two zones, both books agree (${JSON.stringify(a.owners)})`)
+  t = 500; ok(!tickBook(a, 'A', [pa, pb], ord, t), 'nothing changed, under a second: no claim sent')
+  t = 1000; ok(eq(tickBook(a, 'A', [pa, pb], ord, t), { z: ['2,2'] }), 'a second on: the claim again (heartbeat)')
+  // B walks into A's zone: A keeps it, B's zone empties
+  pb = at('B', 20, 10); t = 1200; relay(); t = 1300; relay()
+  ok(a.owners['2,2'] === 'A' && b.owners['2,2'] === 'A' && !('5,2' in a.owners) && !('5,2' in b.owners), `B into A's zone: A keeps it, B's old zone empties, both books (${JSON.stringify(b.owners)})`)
+  ok(b.log.some(h => h.zone === '5,2' && h.from === 'B' && h.to === null && h.why === 'left'), "B's book logs its zone emptying")
+  // A's tab closes: B's roster drops A
+  t = 2000; const cb = tickBook(b, 'B', [pb], ord, t)
+  ok(b.owners['2,2'] === 'B' && eq(cb, { z: ['2,2'] }) && b.log.some(h => h.zone === '2,2' && h.from === 'A' && h.to === 'B' && h.why === 'gone'), 'A gone: B takes the zone and says so at once')
+}
+{ // two books that claimed in the same instant: rank settles it, the loser yields
+  const ord = ['A', 'B'], a = newBook(), b = newBook(), pa = at('A', 10, 0), pb = at('B', 12, 0)
+  a.owners = { '2,2': 'A' }; b.owners = { '2,2': 'B' }   // each saw itself first
+  hearClaim(b, 'A', { z: ['2,2'] }, 0); hearClaim(a, 'B', { z: ['2,2'] }, 0)
+  tickBook(a, 'A', [pa, pb], ord, 0); tickBook(b, 'B', [pa, pb], ord, 0)
+  ok(a.owners['2,2'] === 'A' && b.owners['2,2'] === 'A' && b.log.some(h => h.why === 'yield' && h.from === 'B' && h.to === 'A'), 'a same-instant clash: A (rank) keeps it, B yields')
+}
+{ // claims go stale, and junk is not heard
+  const b = newBook()
+  hearClaim(b, 'A', { z: ['2,2'] }, 0); hearClaim(b, 'C', { z: ['x'] }, 0); hearClaim(b, 'D', null, 0); hearClaim(b, 'E', { z: Array(17).fill('1,1') }, 0)
+  ok(b.heard.size === 1, `only a well-formed claim is kept (${b.heard.size})`)
+  tickBook(b, 'B', [at('A', 900, 900), at('B', 0, 0)], [], 1000)
+  ok(b.heard.has('A'), 'a fresh claim stays')
+  tickBook(b, 'B', [at('A', 900, 900), at('B', 0, 0)], [], 1000 + CLAIM_STALE_MS + 1)
+  ok(!b.heard.has('A'), 'a claim not renewed goes stale')
+  hearClaim(b, 'A', { z: ['2,2'] }, 5000); tickBook(b, 'B', [at('B', 0, 0)], [], 5000)
+  ok(!b.heard.has('A'), 'a claim from someone not here is dropped')
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall pass')
