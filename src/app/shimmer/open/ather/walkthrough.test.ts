@@ -3,7 +3,7 @@
 // click is swallowed; Esc ends the block; the last step saves the block done (Tut.walk); the director's 'walk' beat sits between
 // Greg's send and Bonn; the lines are lark batch 12-01d MAIN word for word (athernyx 8bb05b3, UNSIGNED; SKIP where canon is absent).
 import { existsSync, readFileSync } from 'node:fs'
-import { WALK_PACK, WALK_LINES, WALK_BLOCKS, WALK_IDS, decide, stepAfter, walkDone, markWalkDone, walkOwed, walkNext, type WalkInput, type WalkBlock, type WalkCtx } from './walkthrough'
+import { WALK_PACK, WALK_LINES, WALK_BLOCKS, WALK_IDS, decide, stepAfter, walkDone, markWalkDone, walkOwed, walkNext, walkCalm, walkGate, fightLastAt, WALK_CALM_S, type WalkInput, type WalkBlock, type WalkCtx } from './walkthrough'
 import { MOREL_AMMO } from '../shared/morel-lines'
 import { GLADE_LINES } from './glade-tutorial-lines'
 import { freshTut, parseTut, type Tut } from './glade-tutorial'
@@ -148,6 +148,30 @@ ok(walkNext(mapped, 'gun', { ...c0, zone: 'wilds', beat: 'bigone', nearBig: true
 ok(walkNext(markWalkDone(mapped, 'gun'), 'gun', { ...c0, zone: 'wilds', beat: 'bigone' }) === null, 'a held block lets go once saved done')
 ok(W({ ...P, fs: 'done' }, { risen: true }) === null && W({ ...P, live: false }, { risen: true }) === null, 'First Steps done / a legacy keeper: nothing')
 
+// M351 s3 SAFETY: no lock in a fight
+const F0 = { hurtAt: -9, hitAt: -9, engaged: 0, champ: false }
+ok(walkCalm(null, 100) && walkCalm(F0, 100), 'no fight facts / a quiet field = calm')
+ok(!walkCalm({ ...F0, engaged: 1 }, 100), 'a Hollow on you = a fight (no lock)')
+ok(!walkCalm({ ...F0, champ: true }, 100), 'the big one up (its bars) = a fight, even before a hit')
+ok(!walkCalm({ ...F0, hurtAt: 98 }, 100) && !walkCalm({ ...F0, hitAt: 97 }, 100), 'hurt / hit in the last few seconds = still a fight')
+ok(walkCalm({ ...F0, hurtAt: 100 - WALK_CALM_S }, 100) && walkCalm({ ...F0, hitAt: 100 - WALK_CALM_S - 1 }, 100), `${WALK_CALM_S} s out of it = calm`)
+ok(fightLastAt({ ...F0, engaged: 2, hurtAt: 50 }, 100) === 100 && fightLastAt({ ...F0, hurtAt: 50, hitAt: 60 }, 100) === 60, 'the last sign of a fight')
+ok(WALK_CALM_S >= 3 && WALK_CALM_S <= 8, 'calm window a few seconds (not instant, not forever)')
+const G = (owed: boolean, running: boolean, ready: boolean, calm: boolean) => walkGate({ owed, running, ready, calm })
+ok(G(true, false, true, true) === 'start', 'owed, screen free, calm: the block starts')
+ok(G(true, false, true, false) === 'hold', 'owed in a fight: the block waits (never starts)')
+ok(G(true, false, false, true) === 'hold', 'owed under a talk / panel: waits')
+ok(G(true, true, true, false) === 'drop' && G(true, true, false, false) === 'drop', 'a fight starts under a running block: the lock lets go')
+ok(G(true, true, false, true) === 'hold', 'a running block keeps going when its own pack opens (ready false, calm)')
+ok(G(false, false, true, true) === 'hold' && G(false, true, true, false) === 'hold', 'nothing owed: nothing to do')
+// the W11 leg: owed near the big one, the fight starts, it waits, then fires once the fight has been over WALK_CALM_S
+{ const owedGun = walkNext(mapped, null, { ...c0, zone: 'wilds', beat: 'bigone', nearBig: true, handsFree: true })
+  const inFight = walkNext(mapped, owedGun, { ...c0, zone: 'wilds', beat: 'bigone', nearBig: true, handsFree: false })
+  ok(owedGun === 'gun' && inFight === 'gun', 'W11 owed before the fight stays owed through it (latched)')
+  ok(G(true, false, true, walkCalm({ ...F0, champ: true }, 200)) === 'hold', 'W11 with the big one up: no lock')
+  ok(G(true, false, true, walkCalm({ ...F0, hitAt: 199 }, 201)) === 'hold', 'W11 two seconds after the last hit: still no lock')
+  ok(G(true, false, true, walkCalm({ ...F0, hitAt: 199 }, 199 + WALK_CALM_S)) === 'start', 'W11 after the fight: it shows') }
+
 if (existsSync(BATCH)) {
   const doc = readFileSync(BATCH, 'utf8')
   const sec = (w: string) => doc.split(/\n### /).find(x => x.startsWith(`${w} `)) ?? ''
@@ -158,7 +182,7 @@ if (existsSync(BATCH)) {
   ok(who('W8', 'MOREL') === WALK_LINES.W8, `W8 = canon [${who('W8', 'MOREL')}]`)
   ok(who('W10', 'CHAMOMILE') === WALK_LINES.W10 && GLADE_LINES['spread.map.first']?.text === WALK_LINES.W10, `W10 = canon = the SIGNED spread.map.first [${who('W10', 'CHAMOMILE')}]`)
   ok(who('W11', 'MOREL') === WALK_LINES.W11, `W11 = canon [${who('W11', 'MOREL')}]`)
-  ok(card('W11', 'Card MAIN') === 'Hold R' && WALK_LINES.W11card === 'Press R', 'W11 card: canon says Hold R; the build says Press R (a hold STOWS, a tap draws; flagged for @lark)')
+  ok(card('W11', 'Card MAIN') === WALK_LINES.W11card && WALK_LINES.W11card === 'Press R', `W11 card = canon (lark amended Hold R -> Press R: a hold stows, a tap draws) [${card('W11', 'Card MAIN')}]`)
   ok(card('W12', 'Card MAIN') === WALK_LINES.W12card, `W12 card = canon [${card('W12', 'Card MAIN')}]`)
   ok(who('W12', 'MOREL') === WALK_LINES.W12, `W12 = canon (reused MOREL_AMMO.empty) [${who('W12', 'MOREL')}]`)
   ok(/TOOL_BEAT_LINES\.mouse/.test(sec('W6')), 'W6 folds M194 (canon says so)')

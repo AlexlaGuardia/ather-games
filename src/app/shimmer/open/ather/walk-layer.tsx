@@ -5,7 +5,7 @@
 // Morel's line and the one glow; the page opens / closes the pack as it always does (I, J, the tab click land there).
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { H, hearthDisplay, hearthBody } from '../../ui/hearth'
-import { decide, stepAfter, markWalkDone, walkDone, WALK_BLOCKS, type WalkBlockId, type WalkTarget, type WalkInput } from './walkthrough'
+import { decide, stepAfter, walkGate, markWalkDone, walkDone, WALK_BLOCKS, type WalkBlockId, type WalkTarget, type WalkInput } from './walkthrough'
 import { loadTut, saveTut } from './glade-tutorial'
 
 const SEL: Record<WalkTarget, (o: { skill?: string | null }) => string> = {
@@ -24,15 +24,19 @@ export const useWalkStep = () => useSyncExternalStore(f => { subs.add(f); return
 const POINTER = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'wheel'] as const
 
 /** `block` = the block the director owes now (null = none). `ready` = nothing else has the screen (no talk, panel, cutscene): the
- *  block starts only then. `onEnd` runs when it is over (done or Esc): the page closes the pack. */
-export function WalkLayer({ block, ready, onEnd, skill = null }: { block: WalkBlockId | null; ready: boolean; onEnd: (how: 'done' | 'esc', id: WalkBlockId) => void; skill?: string | null }) {
+ *  block starts only then. `calm` = no fight on (walkthrough.ts walkCalm, M351 s3): a block never starts in a fight, and one that is
+ *  running when a fight starts lets go at once (NOT saved done: it starts again from its first step once the fight is over).
+ *  `onEnd` runs when it is over (done or Esc) or let go for a fight ('fight'): the page closes the pack. */
+export function WalkLayer({ block, ready, calm = true, onEnd, skill = null }: { block: WalkBlockId | null; ready: boolean; calm?: boolean; onEnd: (how: 'done' | 'esc' | 'fight', id: WalkBlockId) => void; skill?: string | null }) {
   const [step, setStep] = useState<number | null>(null)
   const stepRef = useRef<number | null>(null); stepRef.current = step
   const endRef = useRef(onEnd); endRef.current = onEnd
   const skillRef = useRef(skill); skillRef.current = skill
   const B = block ? WALK_BLOCKS[block] : null
   // start once the screen is free (Greg's send has closed)
-  useEffect(() => { if (B && ready && stepRef.current === null && !walkDone(loadTut(), B.id)) { setStep(0); try { document.exitPointerLock?.() } catch { /* none */ } } }, [B, ready])
+  useEffect(() => { if (B && walkGate({ owed: true, running: stepRef.current !== null, ready, calm }) === 'start' && !walkDone(loadTut(), B.id)) { setStep(0); try { document.exitPointerLock?.() } catch { /* none */ } } }, [B, ready, calm])
+  // M351 s3: a fight starts under a running block = the lock lets go now (the keeper must be able to move and fight)
+  useEffect(() => { if (B && walkGate({ owed: true, running: stepRef.current !== null, ready, calm }) === 'drop') { stepRef.current = null; setStep(null); endRef.current('fight', B.id) } }, [B, calm, ready])
   useEffect(() => { if (!B) setStep(null) }, [B])
   // the lock
   useEffect(() => {
@@ -73,7 +77,7 @@ export function WalkLayer({ block, ready, onEnd, skill = null }: { block: WalkBl
     return () => { clearInterval(id); document.querySelectorAll('[data-walk-glow]').forEach(el => el.removeAttribute('data-walk-glow')) }
   }, [s?.glow, skill])
   useEffect(() => {
-    (window as unknown as { __walk?: unknown }).__walk = () => ({ block: B?.id ?? null, step: s?.id ?? null, owed: block })
+    (window as unknown as { __walk?: unknown }).__walk = () => ({ block: B?.id ?? null, step: s?.id ?? null, owed: block, calm })
     setNow(s?.id ?? null)
   })
   useEffect(() => () => setNow(null), [])
@@ -82,7 +86,7 @@ export function WalkLayer({ block, ready, onEnd, skill = null }: { block: WalkBl
     <div data-walk={B.id} data-walk-step={s.id} style={{ position: 'fixed', inset: 0, zIndex: 75, pointerEvents: 'none' }}>
       <style>{`@keyframes walkGlow{0%,100%{box-shadow:0 0 0 3px ${H.emberHi},0 0 18px 6px rgba(255,164,74,.85)}50%{box-shadow:0 0 0 4px ${H.emberHi},0 0 34px 14px rgba(255,180,90,1)}}
         [data-walk-glow]{animation:walkGlow 1.1s ease-in-out infinite;border-radius:999px;position:relative;z-index:1}
-        [data-pack-tab][data-walk-glow]{opacity:1 !important;transform:scale(1.45);background:${H.paperHi} !important}
+        [data-pack-tab][data-walk-glow]{opacity:1 !important;transform:scale(1.45);transition:none !important;background:${H.paperHi} !important}
         [data-entry][data-walk-glow],[data-skill][data-walk-glow],[data-legend-state][data-walk-glow]{border-radius:8px}`}</style>
       {s.card && (
         <div data-walk-card style={{ position: 'absolute', left: '50%', top: '42%', transform: 'translate(-50%,-50%)', background: H.paperHi, color: H.ink, borderRadius: 14,

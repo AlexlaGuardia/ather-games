@@ -56,8 +56,11 @@ export interface CombatHud {
   champ: { bar: number; hp: number; barHp: number; bars: number; open: boolean } | null
   /** M59 THE MANA SKIN: the shell of the field holding the keeper (0 / 0 = none), and when it last popped (performance.now()/1000) */
   skin?: number; skinMax?: number; skinPopAt?: number
+  /** M351 s3: Hollows within ENGAGED_R of the keeper that are not wandering (on you: the walkthrough holds its lock) */
+  engaged?: number
 }
 
+const ENGAGED_R = 30   // M351 s3: a Hollow this close and not wandering = a fight is on (no walkthrough lock)
 const EYE = 1.62   // locomotion eye height over the feet (approx; damage only needs the feet)
 
 /** The light a cast leaves under a Hollow it holds (the Hollow itself stays colourless goop): one colour per effect,
@@ -1005,7 +1008,8 @@ export function CombatLayer({ T, locked, frozen, active, safe, onEvents, onHud, 
       const ch = offFight(C, feet) ? undefined : C.champ   // M156 s5: no bar for a fight a mate holds far off
       onHud({ ...hud.current, ...skinOf(C), gun: C.gun.name, hp: k.hp, maxHp: k.maxHp, ammo: k.ammo, clip: C.gun.clip, reloading: k.reloading > 0, reloadable: canReload(C),
         firing: armedRef.current && !frozen.current && (held.current || trigger.current || touch.fire),   // raw input; morel.ts adds a wall-clock grace per round
-        champ: ch ? { bar: ch.bar, hp: ch.hp, barHp: CHAMP.barHp, bars: CHAMP.bars, open: ch.state !== 'rise' && ch.state !== 'submerge' && ch.state !== 'home' } : null })
+        champ: ch ? { bar: ch.bar, hp: ch.hp, barHp: CHAMP.barHp, bars: CHAMP.bars, open: ch.state !== 'rise' && ch.state !== 'submerge' && ch.state !== 'home' } : null,
+        engaged: C.hollows.filter(h => h.hp > 0 && h.state !== 'wander' && Math.hypot(h.x - feet.x, h.z - feet.z) < ENGAGED_R).length })
       setAmmoFeed({ ammo: k.ammo, clip: C.gun.clip, reloading: k.reloading > 0, firing: armedRef.current && !frozen.current && (held.current || trigger.current || touch.fire) })
     }
   })

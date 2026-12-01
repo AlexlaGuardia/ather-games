@@ -145,3 +145,26 @@ export const walkNext = (t: Tut | null, prev: WalkBlockId | null, c: WalkCtx): W
   prev && t && !walkDone(t, prev) ? prev : walkOwed(t, c)
 /** within this many metres of the big one = "in reach" (W11): close enough to see it, before its fight starts */
 export const BIG_REACH_M = 45
+
+// ── M351 s3 SAFETY: NO LOCK IN A FIGHT (hub call 12-01). The world does not pause under a block, so a locked newborn could be hit
+// while it cannot move. A block never STARTS while a fight is on, and one that is running when a fight starts lets go (not saved
+// done: it is still owed and starts again from its first step once the fight has been over WALK_CALM_S). Owed blocks wait.
+/** What the combat layer knows about a fight, in seconds (performance.now()/1000). */
+export interface FightFacts {
+  /** the keeper was hurt / hit a Hollow at (seconds) */
+  hurtAt: number; hitAt: number
+  /** Hollows not wandering (chasing, winding up, lunging ...) right now */
+  engaged: number
+  /** a node champion's bars are up near you */
+  champ: boolean
+}
+/** a fight's last sign (seconds): now while Hollows are on you or a champion is up, else the last hurt / hit */
+export const fightLastAt = (f: FightFacts | null, nowS: number): number =>
+  !f ? -Infinity : f.engaged > 0 || f.champ ? nowS : Math.max(f.hurtAt, f.hitAt)
+/** out of a fight this long before a block may start */
+export const WALK_CALM_S = 4
+/** the block may run: nothing else has the screen AND no fight in the last WALK_CALM_S */
+export const walkCalm = (f: FightFacts | null, nowS: number): boolean => nowS - fightLastAt(f, nowS) >= WALK_CALM_S
+/** The layer's move each render: 'start' a block (screen free, no fight), 'drop' a running one (a fight started), else 'hold'. */
+export const walkGate = (o: { owed: boolean; running: boolean; ready: boolean; calm: boolean }): 'start' | 'drop' | 'hold' =>
+  !o.owed ? 'hold' : o.running ? (o.calm ? 'hold' : 'drop') : o.ready && o.calm ? 'start' : 'hold'

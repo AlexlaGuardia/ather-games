@@ -158,7 +158,7 @@ import { gregMapCutscene, GREG_MAP_PANEL, GREG_MAP_CUTSCENE } from './greg-map-c
 import { useCutscene } from '../shared/cutscene-overlay'
 import { SCRIPT, cutsceneAt, currentBeat, guideHere, seedTutAt, type Ctx as TutCtx, type Target as TutTarget } from './tutorial-script'   // M251 s2: the tutorial director
 import { WalkLayer, useWalkStep } from './walk-layer'   // M351 s1: the guided walkthrough's lock-step (walkthrough.ts)
-import { walkNext, BIG_REACH_M, type WalkBlockId } from './walkthrough'   // M351 s2: W6-W12's triggers
+import { walkNext, walkCalm, BIG_REACH_M, type WalkBlockId } from './walkthrough'   // M351 s2: W6-W12's triggers
 import { setTutGuide, useTutGuide, tutGuide, markDrawn, TUT_OFF } from '../shared/tut-guide'
 import { getArrows, retireArrow, pinArrow } from '../shared/first-arrow'
 import { setBigOneNode } from './champion'
@@ -2102,6 +2102,7 @@ function AtherSliceGame() {
   // out on an empty clip (W12). The layer starts the block once the screen is free.
   const [walkBlock, setWalkBlock] = useState<WalkBlockId | null>(null), [risenSkill, setRisenSkill] = useState<string | null>(null)
   const walkBlockRef = useRef(walkBlock); walkBlockRef.current = walkBlock
+  const [fightCalm, setFightCalm] = useState(true)   // M351 s3: no lock in a fight (walkthrough.ts walkCalm)
   const skillBase = useRef<Record<string, number> | null>(null)
   useEffect(() => {
     const tick = () => {
@@ -2116,6 +2117,7 @@ function AtherSliceGame() {
         nearBig: !!big && Math.hypot(big.x - p.x, big.z - p.z) < BIG_REACH_M, handsFree: stanceRef.current.kind === 'stowed',
         dry: stanceRef.current.kind === 'weapon' && !!c && !c.reloading && c.ammo === 0,
       }))
+      setFightCalm(walkCalm(zk === 'wilds' && c ? { hurtAt: c.hurtAt, hitAt: c.hitAt, engaged: c.engaged ?? 0, champ: !!c.champ } : null, performance.now() / 1000))
     }
     tick(); const id = setInterval(tick, 500); addEventListener(TUT_EVENT, tick)
     return () => { clearInterval(id); removeEventListener(TUT_EVENT, tick) }
@@ -2477,7 +2479,7 @@ function AtherSliceGame() {
       {optionsOpen && <OpenOptions onClose={() => setOptionsOpen(false)} inGarden={zone.kind === 'plot'} />}
       <OpenSocial />   {/* M27: presence + invites + the Play together panel */}
       <BirthGate />
-      <WalkLayer block={walkBlock} skill={risenSkill} ready={!panel && !tour && !cut.active() && !anyTalk}
+      <WalkLayer block={walkBlock} skill={risenSkill} ready={!panel && !tour && !cut.active() && !anyTalk} calm={fightCalm}
         onEnd={(_, id) => { if (id === 'pack' || id === 'skills' || id === 'map') setPanel(null) }} />   {/* M351 s1-s2 */}
       {panel?.kind === 'pack' && <PackMenu tab={panel.tab} onTab={t => setPanel({ kind: 'pack', tab: t })} onClose={() => setPanel(null)} sel={litSlot(stance, inv)} isTouch={isTouch} />}
       {resuming && <LoadScreen side="ather" />}
