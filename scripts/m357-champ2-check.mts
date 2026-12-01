@@ -1,12 +1,12 @@
 // BETA M357 s1: the reworked champion behind ?champ2=1 on prod, one page, solo: at a grey node its champion rises ROOTED in its
 // column and stays there; hurt, it ROUSES (the tear), TEARS FREE and comes; it SHEDS crawlers (cap 5). --off: the flag off, no column.
-//   npx tsx scripts/m357-champ2-check.mts [--url https://ather.games] [--off]
+//   npx tsx scripts/m357-champ2-check.mts [--url https://ather.games] [--off] [--bubbles]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { readFileSync } from 'node:fs'
 import type { Network } from '../src/app/shimmer/open/ather/network'
 import { GAME_DAY_MS } from '../src/app/shimmer/open/ather/nodes'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), Q = process.argv.includes('--off') ? '' : '&champ2=1'
+const url = flag('--url', 'https://ather.games'), Q = (process.argv.includes('--off') ? '' : '&champ2=1') + (process.argv.includes('--bubbles') ? '&bubbles=1' : '')   // --bubbles: under M348's zone owners
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
 const ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
@@ -63,7 +63,7 @@ try {
   ok(await poll(async () => (await champ(h))?.node === K.id, 90000), `1. its champion rises (${JSON.stringify(await champ(h))})`)
   await poll(async () => (await champ(h))?.state !== 'rise', 30000)
   const c0 = await champ(h)
-  if (!Q) { ok(c0 && !c0.flag && c0.root === undefined, `off: no flag, no column (${JSON.stringify(c0)})`) }
+  if (!Q.includes('champ2')) { ok(c0 && !c0.flag && c0.root === undefined, `off: no flag, no column (${JSON.stringify(c0)})`) }
   else {
     ok(c0?.flag && c0.root === 1, `2. ?champ2=1: it stands ROOTED in its column (${JSON.stringify(c0)})`)
     await h.evaluate(() => (window as any).__ather.tp((window as any).__ather.state().px, (window as any).__ather.state().pz))   // hold still 13 m off
