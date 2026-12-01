@@ -1,0 +1,101 @@
+// ── BETA M358 s1: THE HOLLOWS PASS ON THE LIVE PAGE (?hollows2=1) ──────────────────────────────────────────────────
+// A fresh profile (born in the Glade, out by the gate's E, m120's route), the Wilds with ?hollows2=1:
+//   0. the flag reached the fight (combat.hollows2 === true)
+//   1. packs are 4-6 strong with at most two flits (the strays as populate rings them)
+//   2. THE RISE: a walker on the keeper 30 m out sinks into the ground, then comes up 6.5-9 m from the keeper (sim, live frame loop)
+//   3. THE TELL CAP: five walkers round the keeper, never more than two winding up at once
+//   4. 1280x800, 0 page errors. Run on the EliteDesk only (the Wilds): tools/edesk-check.sh scripts/m358-hollows2-check.mts
+//   npx tsx scripts/m358-hollows2-check.mts [--url https://ather.games] [--out dir]
+import puppeteer from 'puppeteer-core'
+import { gateToWilds, GATE_PROMPT } from './lib/glade-gate.mts'   // M172: E at the Glade's gate opens the fold map; the Wilds is a stop on it
+const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
+const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp')
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
+let fails = 0
+const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
+const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+try {
+  const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
+  const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
+  await p.evaluateOnNewDocument('window.__name = (f) => f')
+  // the first top-up of strays, read the frame it happens: where the CAMERA (the sim's keeper) and the WALKER were, and how far each stray is
+  await p.evaluateOnNewDocument(() => { const W = window as any, f = () => { try { const A = W.__ather, C = A?.combat?.(); if (C?.hollows.length && A.zone() === 'wilds' && !W.__firstUp) { const a = A.state(), c = A.camAim(); W.__firstUp = { keeper: [a.px | 0, a.pz | 0], cam: [c.cx | 0, c.cz | 0], strays: C.hollows.map((h: any) => Math.hypot(h.x - a.px, h.z - a.pz) | 0) } } } catch {} requestAnimationFrame(f) }; requestAnimationFrame(f) })
+  const poll = async (fn: () => Promise<boolean>, ms = 10000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await sleep(300) } return false }
+  const stt = () => p.evaluate(() => { const a = (window as any).__ather.state(); return { x: a.px, y: a.py, z: a.pz } }) as Promise<{ x: number; y: number; z: number }>
+  // ── fresh profile: born in the Glade, out by the gate (node-check's route) ──
+  await p.goto(`${url}/shimmer/open/ather?hour=13&hollows2=1`, { waitUntil: 'load', timeout: 240000 })
+  await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(2000)
+  for (let t = 0; t < 90000 && !(await p.evaluate(() => (window as any).__ather.zone() === 'glade' || !!document.querySelector('[data-panel="birth"]') || !!document.querySelector('[data-creator-done]'))); t += 500) await sleep(500)
+  if (await p.evaluate(() => !!document.querySelector('[data-panel="birth"]'))) {
+    const box = await p.evaluate(() => { let best: DOMRect | null = null, area = Infinity
+      for (const e of document.querySelectorAll<HTMLElement>('button, a, [role="button"], div, span')) { const t = (e.innerText ?? '').trim(); if (!t || !/^BE BORN/i.test(t) || t.length > 40) continue
+        const r = e.getBoundingClientRect(); if (r.width < 4 || r.height < 4) continue; if (r.width * r.height < area) { area = r.width * r.height; best = r } }
+      return best && { x: best.x + best.width / 2, y: best.y + best.height / 2 } })
+    if (box) await p.mouse.click(box.x, box.y)
+  }
+  for (let t = 0; t < 45000 && !(await p.evaluate(() => (window as any).__ather.zone() === 'glade')); t += 500) { await p.evaluate(() => document.querySelector<HTMLElement>('[data-creator-done]')?.click()); await sleep(500) }
+  await p.waitForFunction(() => (window as any).__ather.zone() === 'glade', { timeout: 60000 })
+  { const gate = { x: -212, z: 212 }, sx = gate.x + 2.4, sz = gate.z - 0.4
+    // gladeAt is an ARRIVAL, and the game drops one sent while another's veil is still up (zone() already says 'glade' behind it):
+    // ask until the keeper really stands at the gate with its prompt showing. E itself is pressed once.
+    const yaw = Math.atan2(-(gate.x - sx), -(gate.z - sz))
+    const atGate = () => p.evaluate((x, z, g) => { const a = (window as any).__ather.state(); return Math.hypot(a.px - x, a.pz - z) < 1 && new RegExp(g).test(document.body.innerText) }, sx, sz, GATE_PROMPT.source)
+    for (let k = 0; k < 8 && !(await atGate()); k++) { if (k) console.log(`   gate ask ${k + 1}: the last arrival was dropped or is still veiled`); await p.evaluate((x, z, y) => (window as any).__ather.gladeAt(x, z, y), sx, sz, yaw); await poll(atGate, 8000) }
+    ok(await atGate(), '0. at the Glade gate, its prompt showing')
+    await p.keyboard.press('KeyE'); await gateToWilds(p) }
+  await p.waitForFunction(() => (window as any).__ather.zone() === 'wilds', { timeout: 90000 })
+  console.log('in the Wilds')
+  const C = (f: string) => p.evaluate(`(() => { const C = window.__ather.combat(); ${f} })()`) as Promise<any>
+  ok(await C('return C.hollows2 === true'), '0. ?hollows2=1 reached the fight (combat.hollows2)')
+  // ── 1. packs ──
+  await poll(async () => (await C('return C.hollows.length')) >= 6, 30000)
+  const hs = await C('return C.hollows.map(h => ({ kind: h.kind, pack: h.pack }))') as { kind: string; pack?: number }[]
+  const packs = new Map<number, { n: number; f: number }>()
+  for (const h of hs) if (h.pack) { const q = packs.get(h.pack) ?? { n: 0, f: 0 }; q.n++; if (h.kind === 'floater') q.f++; packs.set(h.pack, q) }
+  const ps = [...packs.values()]
+  ok(ps.length >= 1 && ps.every(q => q.n <= 6 && q.f <= 2), `1. ${hs.length} strays, ${ps.length} packs (size/flits: ${ps.map(q => `${q.n}/${q.f}`).join(' ')}), each <= 6 with <= 2 flits`)
+  ok(ps.some(q => q.n >= 4), `   a pack of 4+ (flag off packs are 3-5)`)
+  const clear = () => C('C.hollows.length = 0; C.spits.length = 0; C.keeper.hp = C.keeper.maxHp; C.packs = {}')
+  // ── 2. the rise ──
+  {
+    let rec: any = null
+    for (let tryN = 1; tryN <= 3 && !(rec?.risen); tryN++) {
+      await clear()
+      await p.evaluate(() => (window as any).__ather.spawn(0, -30, 'shambler'))
+      rec = await p.evaluate(() => new Promise(res => {
+        const C = (window as any).__ather.combat(), h = C.hollows[C.hollows.length - 1], y0 = h.y, a0 = (window as any).__ather.state()
+        h.state = 'chase'; h.pack = undefined
+        const r: any = { id: h.id, d0: Math.hypot(h.x - a0.px, h.z - a0.pz), sank: false, minDy: 0, risen: false, d1: -1, t0: C.clock ?? 0 }
+        const iv = setInterval(() => {
+          const a = (window as any).__ather.state(), dy = h.y - y0
+          if (h.rise !== undefined && dy < r.minDy) r.minDy = dy
+          if (h.rise !== undefined && dy < -1) r.sank = true
+          if (h.rose && h.rise === undefined && !r.risen) { r.risen = true; r.d1 = Math.hypot(h.x - a.px, h.z - a.pz); r.dt = (C.clock ?? 0) - r.t0 }
+          if (r.risen || (C.clock ?? 0) - r.t0 > 8 || !C.hollows.includes(h)) { clearInterval(iv); res(r) }
+        }, 30)
+      }))
+      console.log(`   rise try ${tryN}: ${JSON.stringify(rec)}`)
+    }
+    ok(rec?.sank, `2. the rise: it sank into the ground first (deepest ${rec?.minDy?.toFixed(2)} m)`)
+    ok(rec?.risen && rec.d1 >= 5.5 && rec.d1 <= 10, `   and came up ${rec?.d1?.toFixed(1)} m from the keeper (from ${rec?.d0?.toFixed(1)} m; want 6.5-9 +- 1)`)
+    await p.screenshot({ path: `${out}/m358-rise.png` }).catch(() => {})
+  }
+  // ── 3. the tell cap ──
+  {
+    await clear()
+    for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; await p.evaluate((x, z) => (window as any).__ather.spawn(x, z, 'shambler'), Math.sin(a) * 2.6, -Math.cos(a) * 2.6 - 0.01) }
+    const most = await p.evaluate(() => new Promise(res => {
+      const C = (window as any).__ather.combat(), t0 = C.clock ?? 0; let m = 0, frames = 0
+      for (const h of C.hollows) { h.state = 'chase'; h.pack = undefined }
+      const iv = setInterval(() => { C.keeper.hp = C.keeper.maxHp; frames++
+        m = Math.max(m, C.hollows.filter((h: any) => h.state === 'windup' || h.state === 'lunge').length)
+        if ((C.clock ?? 0) - t0 > 5 || frames > 400) { clearInterval(iv); res(m) } }, 25)
+    })) as number
+    ok(most >= 1 && most <= 2, `3. five walkers round the keeper: at most ${most} winding up at once (want 1-2)`)
+    await p.screenshot({ path: `${out}/m358-ring.png` }).catch(() => {})
+  }
+  await clear()
+  ok(errs.length === 0, `4. 1280x800, 0 page errors${errs.length ? `: ${errs.join(' | ')}` : ''}`)
+} finally { await br.close() }
+console.log(fails ? `FAIL (${fails})` : 'PASS')
+process.exit(fails ? 1 : 0)
