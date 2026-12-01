@@ -20,10 +20,11 @@ import { CHAMP2 } from './champ2'
 import { stepCrumbles, type Crumble } from './champ-crumble'
 import { easeRemote, NET_HIT_MAX } from '../shared/fight-share'   // M28: a non-host's Hollows ease to the host's snapshot
 import { ECON, payReload } from '../shared/vitals-economy'
-import { H2, h2Walker, h2Track, h2Chase, h2MayWind, h2Rise, h2Zips, h2EaseSink, h2Flinch, h2Creep, h2Stray, h2Brood, leadAim } from './hollows2'   // BETA M358 s1 (?hollows2=1): the Hollows pass
+import { H2, h2Walker, h2Track, h2Chase, h2MayWind, h2Rise, h2Zips, h2EaseSink, h2Flinch, h2Creep, h2Stray, h2Brood, leadAim, h2Mass, h2Bit, h2Roam, walks, formWalker, formScale, type H2Form } from './hollows2'   // BETA M358 s1 (?hollows2=1): the Hollows pass
 import { stepFlit, flitHit, type FlitStep } from './flit-pose'
 import { bodyBlocked, segmentHit, lineOfSight, steer, type Structures, type SteerMem } from './obstacles'
 import { pickPunchTarget, hollowOutcome, pushDir, FIST_DMG, PUSH_HOLLOW_M, type BoopOutcome } from '../shared/boop'   // M232: the bare fist
+import { kickFrom, addKick, mobKnock, type Kick } from './champ-moves'   // BETA M357 s3: knockback (?hollows2=1 / ?champ2=1)
 
 export interface Terrain {
   heightAt: (x: number, z: number) => number
@@ -63,6 +64,9 @@ export interface Hollow {
   zips?: number; zx?: number; zz?: number; shots?: number
   /** M120 s2 pooler: how many bodies have pooled into this one (1 = never merged); its strength and hp are the sum */
   mass?: number
+  /** BETA M358 s3 (?hollows2=1): the density a pooled body reached (hollows2.ts formOf: 3 = stalker, 6 = warden; drawn and hit as a
+   *  walker body), the lurch left from its last fuse (s), and where an unaware bit roams round */
+  form?: H2Form; lurch?: number; roamAt?: { x: number; z: number }
   /** M120 s3c floater: its pose, stepped here (flit-pose.ts); what a round can hit follows it and FlitBody draws it */
   flit?: FlitStep
   /** M252: crumbling with its champion's ground (champ-crumble.ts): seconds into its dissolve (negative = the front not yet
@@ -90,6 +94,9 @@ export interface Spit { x: number; y: number; z: number; vx: number; vy: number;
   splash?: number
   /** M156 s3: drawn only (the host's shot, on a guest's screen) */
   ghost?: boolean
+  /** BETA M357 s3 (?champ2=1): a volley glob LOBBED on a ~3 s arc to a marked spot: its own gravity `g`, no direct hit, it splashes
+   *  `splashR` m where it lands (champ-moves.ts VOLLEY2); tx/tz = the marked spot, t0 = its flight time */
+  lob?: { tx: number; tz: number; g: number; splashR: number; t0: number }
   /** M357 model s2: grey FLUNG off the reworked champion: drawn in the goop (not as a lit spit), starting this far (m) off its
    *  flight at its fling point and easing onto it (champion.ts FLING_EASE). Drawn only: the flight and the hit are the plain spit's */
   fling?: [number, number, number] }
@@ -167,6 +174,7 @@ export const poolerGrowth = (mass = 1) => Math.min(POOLER.scaleMax, 1 + POOLER.s
 export function walkerOf(h: Hollow) {
   if (h.shed) { const K = CHAMP2.crawler; return { ...SHAMBLER, damage: SHAMBLER.damage * K.damage, chaseSpeed: SHAMBLER.chaseSpeed * K.speed } }   // M357 s1 (its body and reach stay a walker's: the hit volume is the placeholder's)
   if (h.kind !== 'pooler') return SHAMBLER
+  if (h.form) return formWalker(SHAMBLER, h.form)   // BETA M358 s3: a formed body walks as its density
   const m = Math.max(1, h.mass ?? 1), s = poolerScale(m), slow = Math.pow(m, -POOLER.speedExp)
   return { ...POOLER, wanderSpeed: POOLER.wanderSpeed * slow, chaseSpeed: POOLER.chaseSpeed * slow, damage: POOLER.damage * m,
     lungeRange: POOLER.lungeRange * s, hitReach: POOLER.hitReach * s, radius: POOLER.radius * s, stagger: POOLER.stagger / m }
@@ -222,6 +230,8 @@ export interface Combat {
   hollows2?: boolean; h2?: { fx: number; fz: number; vx: number; vz: number }
   /** BETA M357 s1 (?champ2=1, default off): the reworked champion (champ2.ts): rooted until roused, tears free, sheds crawlers */
   champ2?: boolean
+  /** BETA M357 s3: this frame's shove on MY keeper (champ-moves.ts; the layer hands it to the walker and clears it). Unset flags off */
+  kick?: Kick
   /** #1651 (Alex 11-19: Hollows hunt guests too): the HOST's party mates here, by their synced spot. Each Hollow chases the
    *  NEAREST keeper (me or one of these); what reaches one of them is an event ('hurt-other'), never my hp. Unset = solo. */
   others?: { id: string; x: number; y: number; z: number }[]
@@ -274,7 +284,7 @@ export type CombatEvent =
   | { kind: 'skin'; absorbed: number }
   | { kind: 'skin-pop' }
   /** #1651 (host only): a Hollow's blow or spit reached ANOTHER keeper in the party; `dmg` is RAW (their frame applies there) */
-  | { kind: 'hurt-other'; id: string; dmg: number }
+  | { kind: 'hurt-other'; id: string; dmg: number; k?: Kick }   // k (M357 s3): its shove, rides the hurt row
   | { kind: 'pickup'; amount: number }
   /** M245 s2: `hand` = which gun of a pair fired (the Twins alternate, LEFT first); unset = a single gun */
   | { kind: 'fired'; hand?: 'left' | 'right' }
@@ -404,10 +414,11 @@ export function applyNetHit(c: Combat, id: number, dmg: number) {
   if (h.state !== 'lunge' && h.state !== 'charge' && !(c.hollows2 && h2Flinch(c, h) < 1 && h.state === 'windup')) { h.state = 'stagger'; h.t = (h.kind === 'floater' ? SHAMBLER.stagger : walkerOf(h).stagger) * (c.hollows2 ? h2Flinch(c, h) : 1) }
 }
 
-const bodyR = (h: Hollow) => h.kind === 'pooler' ? POOLER.radius * poolerGrowth(h.mass) : SHAMBLER.radius   // M122: pooling touch keeps M120's size
+const bodyR = (h: Hollow) => h.form ? SHAMBLER.radius * formScale(h) : h.kind === 'pooler' ? POOLER.radius * poolerGrowth(h.mass) : SHAMBLER.radius   // M122: pooling touch keeps M120's size
 /** M120 s2: pool every touching pair of poolers standing on drained ground. One pass, so a chain of three pools over two steps. */
 export function mergePoolers(c: Combat, T: Terrain) {
-  if (!c.drained) return
+  const any = !!c.hollows2   // BETA M358 s3: under the pass two that bump FUSE on any ground
+  if (!c.drained && !any) return
   const cs = c.hollows.filter(h => h.kind === 'pooler' && h.hp > 0 && h.crumble === undefined && !(c.bubbles && h.by !== undefined))
   if (cs.length < 2) return
   const gone = new Set<number>()
@@ -415,12 +426,12 @@ export function mergePoolers(c: Combat, T: Terrain) {
     const A = cs[a], B = cs[b]
     if (gone.has(A.id) || gone.has(B.id)) continue
     if (Math.hypot(B.x - A.x, B.z - A.z) > bodyR(A) + bodyR(B) + POOLER.touch) continue
-    if (!c.drained(A.x, A.z) || !c.drained(B.x, B.z)) continue
+    if (!any && (!c.drained!(A.x, A.z) || !c.drained!(B.x, B.z))) continue
     const ma = Math.max(1, A.mass ?? 1), mb = Math.max(1, B.mass ?? 1)
     const [K, L] = ma >= mb ? [A, B] : [B, A], m = ma + mb
     const x = (A.x * ma + B.x * mb) / m, z = (A.z * ma + B.z * mb) / m
     if (T.walkable(x, z)) { K.x = x; K.z = z; K.y = T.heightAt(x, z) }
-    K.mass = m; K.hp += L.hp; K.maxHp += L.maxHp
+    h2Mass(c, K, m); K.hp += L.hp; K.maxHp += L.maxHp   // s3: under the pass it takes its form and lurches
     if (L.state !== 'wander' && K.state === 'wander') K.state = 'chase'   // an alerted half keeps the whole on the keeper
     K.pack = undefined; gone.add(L.id)
     c.merges = (c.merges ?? 0) + 1
@@ -468,10 +479,11 @@ function topUp(c: Combat, T: Terrain, kx: number, kz: number, target: number, ne
     const a = rnd(c) * Math.PI * 2, r = 55 + rnd(c) * 45
     const x = kx + Math.cos(a) * r, z = kz + Math.sin(a) * r
     if (!may(x, z)) continue
-    if (target - have >= POOLER.brood[0] && rnd(c) < POOLER.share) {   // M120 s2: a brood of poolers, loose strays a few m apart
-      const n = Math.min(target - have, POOLER.brood[0] + Math.floor(rnd(c) * (POOLER.brood[1] - POOLER.brood[0] + 1)))
+    const BR = c.hollows2 ? H2.fuse.brood : POOLER.brood   // BETA M358 s3: a brood pops off big enough to become a warden
+    if (target - have >= BR[0] && rnd(c) < POOLER.share) {   // M120 s2: a brood of poolers, loose strays a few m apart
+      const n = Math.min(target - have, BR[0] + Math.floor(rnd(c) * (BR[1] - BR[0] + 1)))
       for (let m = 0, mt = 0; m < n && mt < n * 4; mt++) {
-        const ma = rnd(c) * Math.PI * 2, mr = m ? 4 + rnd(c) * 6 : 0, bx = x + Math.cos(ma) * mr, bz = z + Math.sin(ma) * mr
+        const ma = rnd(c) * Math.PI * 2, mr = m ? (c.hollows2 ? 1.5 + rnd(c) * 2.5 : 4 + rnd(c) * 6) : 0, bx = x + Math.cos(ma) * mr, bz = z + Math.sin(ma) * mr
         if (!may(bx, bz)) continue
         spawnHollow(c, T, bx, bz, 'pooler'); m++; have++
       }
@@ -730,13 +742,14 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
           best = { h, head: false }; break }
         continue
       }
-      if (h.kind === 'pooler') {   // M120 s2: low and plated, no head to aim for; the body grows with its mass
+      if (h.kind === 'pooler' && !h.form) {   // M120 s2: low and plated, no head to aim for; the body grows with its mass
         const sc = poolerScale(h.mass), br = POOLER.bodyR * poolerGrowth(h.mass)   // M122: aimed at the drawn body's middle; the sphere keeps M120's size
         if (segDist2(ox, oy, oz, r.x, r.y, r.z, h.x, h.y + POOLER.bodyY * sc, h.z) < br * br * 1.3) { best = { h, head: false }; break }
         continue
       }
-      if (segDist2(ox, oy, oz, r.x, r.y, r.z, h.x, h.y + HEAD_Y, h.z) < HEAD_R * HEAD_R) { best = { h, head: true }; break }
-      if (segDist2(ox, oy, oz, r.x, r.y, r.z, h.x, h.y + BODY_Y, h.z) < BODY_R * BODY_R * BODY_FIT || segDist2(ox, oy, oz, r.x, r.y, r.z, h.x, h.y + LEG_Y, h.z) < LEG_R * LEG_R) best = { h, head: false }
+      const fs = h.form ? formScale(h) : 1   // BETA M358 s3: a formed body is hit where its (scaled) walker body is drawn
+      if (segDist2(ox, oy, oz, r.x, r.y, r.z, h.x, h.y + HEAD_Y * fs, h.z) < HEAD_R * HEAD_R * fs * fs) { best = { h, head: true }; break }
+      if (segDist2(ox, oy, oz, r.x, r.y, r.z, h.x, h.y + BODY_Y * fs, h.z) < BODY_R * BODY_R * BODY_FIT * fs * fs || segDist2(ox, oy, oz, r.x, r.y, r.z, h.x, h.y + LEG_Y * fs, h.z) < LEG_R * LEG_R * fs * fs) best = { h, head: false }
     }
     if (best && remoteH(c, best.h)) {   // M28: a non-host's round: feedback now, the host decides the damage (slice 3)
       const h = best.h, dmg = (best.head ? r.crit : r.dmg) * ((k.ampUntil ?? 0) > (c.clock ?? 0) ? AMP_MULT : 1)
@@ -803,11 +816,15 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
     if (blind && (h.state === 'chase' || h.state === 'windup')) { h.state = 'wander'; h.t = 0 }
     if (unarmed && h.state === 'windup') { h.state = 'chase' }
     let speed = 0, mx = 0, mz = 0
-    const W = c.hollows2 ? h2Walker(walkerOf(h), h.kind === 'pooler' ? Math.max(1, h.mass ?? 1) : 0, h.kind === 'shambler' && h2Stray(c, h)) : walkerOf(h)   // M358 s1: longer reach, longer tell
+    const W = c.hollows2 ? h2Walker(walkerOf(h), h2Bit(c, h) ? Math.max(1, h.mass ?? 1) : 0, walks(h) && h2Stray(c, h)) : walkerOf(h)   // M358 s1: longer reach, longer tell
     switch (h.state) {
       case 'wander': {
         if (alive && !blind && (d < W.notice || (h.pack && roused.has(h.pack) && d < W.forget) || (c.hollows2 && h2Brood(c, h, d, W.forget, true)))) { h.state = 'chase'; break }   // M358 s2: a brood wakes together
         // M120 s2: a pooler on drained ground drifts toward the nearest of its kind (to pool with it)
+        if (h2Bit(c, h)) {   // BETA M358 s3: an unaware bit wanders aimlessly round where it popped off (it never seeks its kind)
+          if (h.t <= 0 || Math.hypot(h.wx - h.x, h.wz - h.z) < 0.5) h2Roam(c, h, () => rnd(c))
+          mx = h.wx - h.x; mz = h.wz - h.z; speed = W.wanderSpeed; break
+        }
         if (h.kind === 'pooler' && c.drained?.(h.x, h.z)) {
           let o: Hollow | null = null, od = POOLER.seekR
           for (const q of c.hollows) if (q !== h && q.kind === 'pooler' && q.hp > 0) { const qd = Math.hypot(q.x - h.x, q.z - h.z); if (qd < od) { od = qd; o = q } }
@@ -852,9 +869,10 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
         if (!h.hitThisLunge && !unarmed && Math.hypot(feet.x - h.x, feet.z - h.z) < W.hitReach * (k.hit ?? 1) && Math.abs(feet.y - h.y) < 1.6 && k.hp > 0 && sees(T, h.x, h.y + BODY_Y, h.z, feet.x, feet.y + 0.9, feet.z)) {
           h.hitThisLunge = true
           hurtKeeper(c, W.damage)
+          if (c.hollows2) c.kick = addKick(c.kick, kickFrom(h.x, h.z, feet.x, feet.z, mobKnock(h.kind, h.mass), h.lx, h.lz))   // M357 s3: a blow shoves
         }
         if (!h.hitThisLunge && !unarmed && c.others) for (const o of c.others) if (Math.hypot(o.x - h.x, o.z - h.z) < W.hitReach && Math.abs(o.y - h.y) < 1.6) {
-          h.hitThisLunge = true; c.events.push({ kind: 'hurt-other', id: o.id, dmg: W.damage }); break   // #1651: their frame applies on their side
+          h.hitThisLunge = true; c.events.push({ kind: 'hurt-other', id: o.id, dmg: W.damage, ...(c.hollows2 ? { k: kickFrom(h.x, h.z, o.x, o.z, mobKnock(h.kind, h.mass), h.lx, h.lz) } : {}) }); break   // #1651: their frame applies on their side
         }
         if (h.t <= 0) { h.state = 'recover'; h.t = W.recover }
         break
@@ -889,6 +907,7 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
   stepCrumbles(c, T, dt)   // M252: the fallen champions' ground, and the Hollows crumbling with it
   // M120 s2: poolers that touch on drained ground POOL into one (mass, hp, strength add); the bigger keeps its id
   if (c.bubbles || !c.remote) mergePoolers(c, T)
+  for (const h of c.hollows) if (h.lurch) h.lurch = Math.max(0, h.lurch - dt)   // BETA M358 s3: the fuse's lurch runs down
   // keep a crowd from stacking into one body
   for (let a = 0; a < c.hollows.length; a++) for (let b = a + 1; b < c.hollows.length; b++) {
     const A = c.hollows[a], B = c.hollows[b], dx = B.x - A.x, dz = B.z - A.z, d = Math.hypot(dx, dz), min = bodyR(A) + bodyR(B)
@@ -908,17 +927,17 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
   // spits
   for (const p of c.spits) {
     const px0 = p.x, py0 = p.y, pz0 = p.z
-    p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vy -= 2.5 * dt; p.life -= dt
+    p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vy -= (p.lob ? p.lob.g : 2.5) * dt; p.life -= dt
     if (throughGround(T, px0, py0, pz0, p.x, p.y, p.z)) { p.life = 0; if (p.splash) splash(c, T, p, { x: p.x, y: T.heightAt(p.x, p.z), z: p.z }, feet); continue }
     const wall = T.structures ? segmentHit(T.structures, px0, py0, pz0, p.x, p.y, p.z) : null
     if (wall) { p.life = 0; impact(c, wall, 'spit'); if (p.splash) splash(c, T, p, wall, feet); continue }   // M117 s3: it splashes on the wall; the keeper behind is untouched
     const top = solidTop(c, p.x, p.z)
     if (top !== null && p.y < top) { p.life = 0; continue }   // stopped by a raised piece
     const bx = p.x - feet.x, bz = p.z - feet.z, by = p.y - (feet.y + 0.9)
-    if (!p.ghost && k.hp > 0 && bx * bx + bz * bz < (FLOATER.spitR + 0.35 * (k.hit ?? 1)) ** 2 && Math.abs(by) < 1.0) {
+    if (!p.ghost && !p.lob && k.hp > 0 && bx * bx + bz * bz < (FLOATER.spitR + 0.35 * (k.hit ?? 1)) ** 2 && Math.abs(by) < 1.0) {
       p.life = 0; hurtKeeper(c, p.dmg ?? FLOATER.damage)
     }
-    if (p.life > 0 && c.others) for (const o of c.others) {   // #1651: a spit can reach a party mate
+    if (p.life > 0 && c.others && !p.lob) for (const o of c.others) {   // #1651: a spit can reach a party mate
       const ox = p.x - o.x, oz = p.z - o.z, oy = p.y - (o.y + 0.9)
       if (ox * ox + oz * oz < (FLOATER.spitR + 0.35) ** 2 && Math.abs(oy) < 1.0) { p.life = 0; c.events.push({ kind: 'hurt-other', id: o.id, dmg: p.dmg ?? FLOATER.damage }); break }
     }
@@ -956,8 +975,9 @@ function splash(c: Combat, T: Terrain, p: Spit, at: { x: number; y: number; z: n
   const v = Math.hypot(p.vx, p.vy, p.vz) || 1, bx = at.x - (p.vx / v) * 0.15, by = at.y - (p.vy / v) * 0.15 + 0.05, bz = at.z - (p.vz / v) * 0.15
   const reach = (o: { x: number; y: number; z: number }, r: number) => Math.hypot(o.x - at.x, o.z - at.z) < r && Math.abs(o.y - at.y) < 1.8 && sees(T, bx, by, bz, o.x, o.y + 0.9, o.z)
   let hurt = false
-  if (c.keeper.hp > 0 && reach(feet, FLOATER.splashR * (c.keeper.hit ?? 1))) { hurtKeeper(c, p.splash ?? 0); hurt = true }
-  if (c.others) for (const o of c.others) if (reach(o, FLOATER.splashR)) c.events.push({ kind: 'hurt-other', id: o.id, dmg: p.splash ?? 0 })
+  const R = p.lob ? p.lob.splashR : FLOATER.splashR   // M357 s3: a champion's glob splashes wider; a guest's copy (ghost) only shows
+  if (!p.ghost && c.keeper.hp > 0 && reach(feet, R * (c.keeper.hit ?? 1))) { hurtKeeper(c, p.splash ?? 0); hurt = true }
+  if (c.others && !p.ghost) for (const o of c.others) if (reach(o, R)) c.events.push({ kind: 'hurt-other', id: o.id, dmg: p.splash ?? 0 })
   c.splashes = (c.splashes ?? 0) + 1
   c.events.push({ kind: 'splash', x: at.x, y: at.y, z: at.z, hurt })
 }

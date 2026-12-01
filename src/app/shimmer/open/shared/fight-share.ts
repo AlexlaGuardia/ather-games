@@ -9,7 +9,7 @@
 import type { Combat, CombatEvent, Hollow, HollowKind, HollowState, Terrain } from '../ather/combat'
 import { CHAMP, CHAMP_ID, THERE_R, hurtChampion, thereAt, throwVolley, type Attack, type Champion, type ChampState } from '../ather/champion'
 import { CHAMP2, partyBar, partyCap } from '../ather/champ2'
-import { sinkOf } from '../ather/hollows2'   // BETA M358 s2: the rise on the wire
+import { sinkOf, h2Mass } from '../ather/hollows2'   // BETA M358 s2: the rise on the wire (s3: a fuse's form)
 /** a champion row's hp sanity cap: a bar of either champion (BETA M357 s1: ?champ2=1's bars are bigger) */
 const champHpMax = () => Math.max(CHAMP.barHp, partyBar(CHAMP2.party.max))   // a function: champion.ts may not be initialised yet when this module is (import cycle); M357 s2: the biggest party's bar
 
@@ -67,7 +67,7 @@ export function applySnap(c: Combat, T: Terrain, s: Snap) {
       h = { id, kind, x, y: T.heightAt(x, z), z, yaw, hp, maxHp, state, t: 0, wx: x, wz: z, lx: 0, lz: 0, hitFlash: 0, hitThisLunge: false }
     }
     h.kind = kind; h.hp = hp; h.maxHp = maxHp; h.state = state
-    if (kind === 'pooler') h.mass = typeof row[8] === 'number' ? row[8] : 1
+    if (kind === 'pooler') h2Mass(c, h, typeof row[8] === 'number' ? row[8] : 1)   // BETA M358 s3: a host's fuse: its form + the lurch
     h.nx = x; h.nz = z; h.nyaw = yaw
     h.nsink = typeof row[9] === 'number' && row[9] > 0 && row[9] < 5 ? row[9] : 0   // BETA M358 s2: the host's rise
     next.push(h)

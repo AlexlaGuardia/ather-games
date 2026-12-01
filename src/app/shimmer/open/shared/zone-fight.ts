@@ -12,7 +12,7 @@
 // ★ PURE (no React, no three, no socket, no clock). Node test: zone-fight.test.ts.
 import type { Combat, Hollow, HollowKind, HollowState, Terrain } from '../ather/combat'
 import { zoneAt, type Owners } from './zone-owner'
-import { sinkOf } from '../ather/hollows2'   // BETA M358 s2: the rise on the wire
+import { sinkOf, h2Mass } from '../ather/hollows2'   // BETA M358 s2: the rise on the wire (s3: a fuse's form)
 
 export const ZSNAP_KIND = 'zone.snap', ZHAND_KIND = 'zone.hand'
 /** Hollows per zone snap (~45 bytes each: inside the server's 2 KB relay cap) */
@@ -67,7 +67,7 @@ export function applyRows(c: Combat, T: Terrain, from: string, rows: readonly ZR
       c.hollows.push(h); byId.set(id, h)
     }
     h.kind = kind; h.hp = hp; h.maxHp = maxHp; h.state = state; h.by = from; h.home = `${gi},${gj}`
-    if (kind === 'pooler') h.mass = mass || 1
+    if (kind === 'pooler') h2Mass(c, h, mass || 1)   // BETA M358 s3: a runner's fuse: its form + the lurch
     h.nx = x; h.nz = z; h.nyaw = yaw
     h.nsink = sink ?? 0   // BETA M358 s2: the runner's rise
     if (hand) { h.x = x; h.z = z; h.yaw = yaw; h.handAt = now }

@@ -10,6 +10,19 @@ import { wakeChampion, champVulnerable, tellOf, windupOf, CHAMP, champHitDims, t
 const chestOf = (c: { champ2?: boolean }, ch: Champion) => { const D = champHitDims(c, ch); return { x: ch.x + Math.sin(ch.yaw) * D.bodyZ, y: ch.y + D.bodyY, z: ch.z + Math.cos(ch.yaw) * D.bodyZ } }
 
 export const FLAT: Terrain = { heightAt: () => 0, walkable: () => true }
+/** BETA M357 s3: a lobbed glob's marked spot under these feet, seen for a human's reaction (BOT.react): the way off its line (unit,
+ *  sideways from the line the champion threw along), else null. The marks are on the ground for the whole 3 s arc */
+export function lobOn(c: Combat, f: { x: number; z: number }): { x: number; z: number } | null {
+  const ch = c.champ
+  for (const s of c.spits) {
+    const L = s.lob; if (!L || !ch || L.t0 - (s.life - 1.5) < BOT.react || Math.hypot(L.tx - f.x, L.tz - f.z) > L.splashR + 0.6) continue
+    const lx = L.tx - ch.x, lz = L.tz - ch.z, ll = Math.hypot(lx, lz) || 1, ux = lx / ll, uz = lz / ll, sd = Math.sign((f.x - ch.x) * uz - (f.z - ch.z) * ux) || 1
+    return { x: uz * sd, z: -ux * sd }
+  }
+  return null
+}
+/** BETA M357 s3: a blow's shove moves the bot's feet (the walker's hop, flat ground: the whole shove, at once). Flags off c.kick is never set */
+export function kicked(c: Combat, feet: { x: number; z: number }) { if (c.kick) { feet.x += c.kick.x * c.kick.m; feet.z += c.kick.z * c.kick.m; c.kick = undefined } }
 export interface FightResult { cleared: boolean; died: boolean; secs: number; taken: number; shots: number
   /** M357 s1 (championFight only): damage the champion itself did to the keeper (+ a duo mate), what its crawlers / adds did, the
    *  mate's death, crawlers shed, and when it tore free (s; -1 = never; flag off it has no column) */
@@ -45,8 +58,9 @@ function botStep(c: Combat, feet: { x: number; y: number; z: number }, t: number
   } else if (held) stepTrigger(c, feet, { x: 0, y: 0, z: -1 }, false, false, DT)
   // where to go
   let mx = 0, mz = 0, sp = 0
-  const tell = tellOf(ch)
-  if (tell && ch && Math.hypot(ch.x - feet.x, ch.z - feet.z) < Math.max(12, (tell.len ?? 0) + 2)) {   // M357 s1: a longer tell strip is read from further off
+  const tell = tellOf(ch), lob = ch ? lobOn(c, feet) : null
+  if (lob && ch) { mx = lob.x; mz = lob.z; sp = WALK }   // M357 s3: a marked landing spot under it (read after a human's reaction): step off the line
+  else if (tell && ch && Math.hypot(ch.x - feet.x, ch.z - feet.z) < Math.max(12, (tell.len ?? 0) + 2)) {   // M357 s1: a longer tell strip is read from further off
     // out of the tell: away from the champion and off its line
     const ox = feet.x - ch.x, oz = feet.z - ch.z; mx = ox - tell.az * 3; mz = oz + tell.ax * 3; sp = WALK
     // M357 s1 (?champ2=1 only, so the flag-off gates walk the old bot): a 14 m lunge strip is not outrun backwards: step OFF the line, to its nearer side
@@ -97,6 +111,7 @@ function runFight(c: Combat, feet: { x: number; y: number; z: number }, done: ()
     const hp0 = c.keeper.hp
     botStep(c, feet, t, jit)
     if (around) around(c, feet, () => stepCombat(c, FLAT, feet, DT)); else stepCombat(c, FLAT, feet, DT)
+    kicked(c, feet)
     t += DT
     for (const e of c.events) if (e.kind === 'fired') shots++
     taken += Math.max(0, hp0 - c.keeper.hp)
@@ -118,6 +133,22 @@ export function packFight(seed: number, kinds: HollowKind[], group?: (c: Combat,
   })
   group?.(c, ids)
   return run(c, feet, () => c.hollows.length === 0, seed)
+}
+
+/** BETA M358 s3: a brood of `n` pooler bits popped off 22 m out (1.5-4 m apart, as populate lays one), none aware of the keeper.
+ *  The keeper leaves it alone for `wait` s (90 m off, out of every sight, not shooting), then the newborn bot fights what is there. `mass` / `form`
+ *  = the biggest body when the fight starts. */
+export function broodFight(seed: number, n: number, wait: number, flag: boolean): FightResult & { mass: number; form: string } {
+  const c = simCombat(seed), feet = { x: 0, y: 0, z: 0 }
+  if (flag) c.hollows2 = true
+  let s = seed * 40503 >>> 0
+  const r = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296 }
+  for (let i = 0; i < n; i++) { const a = r() * Math.PI * 2, d = i ? 1.5 + r() * 2.5 : 0; spawnHollow(c, FLAT, 22 + Math.cos(a) * d, Math.sin(a) * d, 'pooler') }
+  const away = { x: 0, y: 0, z: -90 }   // out of every Hollow's sight while it waits
+  for (let t = 0; t < wait; t += DT) stepCombat(c, FLAT, away, DT)
+  for (const h of c.hollows) if (h.state !== 'wander') { h.state = 'wander'; h.t = 0 }
+  const big = c.hollows.reduce((b, h) => Math.max(b, h.mass ?? 1), 0), form = c.hollows.find(h => (h.mass ?? 1) === big)?.form ?? 'pooler'
+  return { ...run(c, feet, () => c.hollows.length === 0, seed), mass: big, form }
 }
 
 /** The first-settlement champion (Lamps Out's node fight): three bars, two waves, the adds included. */
@@ -158,6 +189,7 @@ export function championDuel(seed: number, o: { champ2?: boolean; duo?: boolean;
     botStep(c, feet, t, jit)
     if (mate && !mateDied) mateStep(c, mate, t, jit)
     stepCombat(c, FLAT, feet, DT)
+    kicked(c, feet)
     t += DT
     const acted = !!ch && (was === 'act' || ch.state === 'act' || (was === 'windup' && ch.state !== 'windup'))
     for (const e of c.events) {
@@ -192,8 +224,9 @@ function mateStep(c: Combat, m: { x: number; y: number; z: number; ammo: number;
     c.events = c.events.filter(e => e.kind !== 'fired')   // the keeper's shot count stays the keeper's
   }
   let mx = 0, mz = 0, sp = 0
-  const tell = tellOf(ch)
-  if (near && near.d < BOT.backOff) { mx = m.x - near.x; mz = m.z - near.z; sp = WALK * 0.88 }
+  const tell = tellOf(ch), lob = ch ? lobOn(c, m) : null
+  if (lob) { mx = lob.x; mz = lob.z; sp = WALK }   // M357 s3: off the volley's marked line
+  else if (near && near.d < BOT.backOff) { mx = m.x - near.x; mz = m.z - near.z; sp = WALK * 0.88 }
   else if (ch) {
     const cd = Math.hypot(ch.x - m.x, ch.z - m.z), ox = (m.x - ch.x) / (cd || 1), oz = (m.z - ch.z) / (cd || 1), side = Math.floor(t / BOT.flip) % 2 ? -1 : 1
     if (tell && cd < Math.max(12, (tell.len ?? 0) + 2)) { mx = ox - tell.az * 3; mz = oz + tell.ax * 3; sp = WALK }

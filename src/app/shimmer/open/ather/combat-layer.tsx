@@ -27,7 +27,7 @@ import { touch } from '../shared/touch'
 import { wakeChampion, tellOf, CHAMP, champChunk, hurtChampion, thereAt, champRemote, allChamps, wakeBeside, dropChamp, champDims, barOf, type Champion } from './champion'
 import { CHAMP2, tremorM, lungeFlash } from './champ2'   // BETA M357 s1: the reworked champion, ?champ2=1
 import { startCrumble } from './champ-crumble'
-import { Champ2Bodies } from './champion-view'   // BETA M357 model s2: the mantle (C) behind ?champ2=1
+import { formScale, lurchSwell } from './hollows2'   // BETA M358 s3: a fused brood's form + its lurch
 import { InfectMask, CrumbleWrap, CrumbleBits, infectionProbe } from './champ-crumble-view'   // M252
 import { WAKE_R, STRAY_R, type WildsNode } from './nodes'
 import { playShot, playEmpty, playReload } from '../shared/gun-sound'
@@ -153,7 +153,7 @@ function SproutBody({ c, id, kind, world }: { c: React.MutableRefObject<Combat>;
   useFrame(({ clock }, dt) => {
     const h = c.current.hollows.find(k => k.id === id), M = im.current; if (!h || !g.current || !M) return
     g.current.position.set(h.x, h.y, h.z); g.current.rotation.y = h.yaw
-    if (h.kind === 'pooler') { g.current.scale.setScalar(poolerScale(h.mass)); DRAWN_SCALE.set(id, g.current.scale.x) }   // M120 s2: a pooled one is bigger (log taper)
+    if (h.kind === 'pooler') { g.current.scale.setScalar(poolerScale(h.mass) * lurchSwell(h)); DRAWN_SCALE.set(id, g.current.scale.x) }   // M120 s2: a pooled one is bigger (log taper)
     const e = 1 - Math.exp(-dt * 14), s = st.current
     const tellTo = h.state === 'windup' ? 1 - h.t / (h.kind === 'pooler' ? POOLER.windup : SHAMBLER.windup) : 0
     s.tell += (Math.max(0, Math.min(1, tellTo)) - s.tell) * (tellTo > s.tell ? 1 : e)   // the gather is read straight off the sim; the let-go eases
@@ -199,7 +199,8 @@ function WalkerBody({ c, id, world }: { c: React.MutableRefObject<Combat>; id: n
     if (clock.elapsedTime >= s.next) { s.next = clock.elapsedTime + 0.5; const k = ground(); if (k && k !== hex) setHex(k) }
     mat.envMapIntensity = drops.envMapIntensity = BORROW * borrowedSky(daylight(dayProgress()))
     g.current.position.set(h.x, h.y, h.z); g.current.rotation.y = h.yaw
-    g.current.scale.setScalar(h.shed ? CHAMP2.crawler.scale : 1)   // M357 s1: a champion's crawler (placeholder: a small walker)
+    g.current.scale.setScalar(h.shed ? CHAMP2.crawler.scale : formScale(h) * lurchSwell(h))   // M358 s3: a formed brood is drawn as this body (a warden bigger)
+       // M357 s1: a champion's crawler (placeholder: a small walker)
     const tellTo = h.state === 'windup' ? 1 - h.t / SHAMBLER.windup : 0
     s.tell += (Math.max(0, Math.min(1, tellTo)) - s.tell) * (tellTo > s.tell ? 1 : e)   // the gather is read straight off the sim; the let-go eases
     s.fall += ((h.state === 'lunge' ? 1 : 0) - s.fall) * e
@@ -334,7 +335,7 @@ function ChampionBody({ c, slot = 0 }: { c: React.MutableRefObject<Combat>; slot
   const g = useRef<THREE.Group>(null), body = useRef<THREE.Mesh>(null), col = useRef<THREE.Mesh>(null), arms = useRef<THREE.Group>(null)
   const mat = useMemo(() => new THREE.MeshPhongMaterial({ color: '#26272a', emissive: '#6d6f73', specular: '#eef3f6', shininess: 80, flatShading: true }), [])
   useFrame(({ clock }) => {
-    const h0 = slotOf(c.current, slot), h = h0 && h0.root === undefined ? h0 : undefined; if (!g.current) return   // M357 model s2: a reworked one is champion-view's mantle
+    const h = slotOf(c.current, slot); if (!g.current) return
     g.current.visible = !!h
     // M357 s1 (?champ2=1): its leak column, at the node: up to its waist while rooted, a stump it tore free of after (it stays)
     // M357 s2: the column PULSES while rooted, faster and wider as the rouse nears (rouseP, on the wire too)
@@ -1054,11 +1055,11 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
       for (const h of C.hollows) { now.set(h.id, h.state); if ((h.state === 'windup' || h.state === 'charge') && was.get(h.id) !== h.state) sfx('hollow-windup', { at: { x: h.x, y: h.y + 0.8, z: h.z } }) }
       lastState.current = now }
     // keep the list of drawn bodies in step with the sim
-    if (C.hollows.length !== ids.length || C.hollows.some((h, i) => h.id !== ids[i].id)) setIds(C.hollows.map(h => ({ id: h.id, kind: h.kind })))
+    if (C.hollows.length !== ids.length || C.hollows.some((h, i) => h.id !== ids[i].id || (h.form ?? h.kind) !== ids[i].kind)) setIds(C.hollows.map(h => ({ id: h.id, kind: h.form ?? h.kind })))   // M358 s3: a brood that formed is redrawn as its body
     const sm = spitsMesh.current
     if (sm) {
       const n = Math.min(C.spits.length, 32)
-      for (let i = 0; i < n; i++) { const sp = C.spits[i]; p.set(sp.x, sp.y, sp.z); m4.compose(p, q.identity(), sp.fling ? s.set(0, 0, 0) : s.set(1, 1, 1)); sm.setMatrixAt(i, m4) }   // M357 model s2: flung grey is champion-view's
+      for (let i = 0; i < n; i++) { const sp = C.spits[i]; p.set(sp.x, sp.y, sp.z); m4.compose(p, q.identity(), s.set(1, 1, 1)); sm.setMatrixAt(i, m4) }
       sm.count = n; sm.instanceMatrix.needsUpdate = true
     }
     // rounds as streaks
@@ -1104,7 +1105,6 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
       {nodes.map(n => <InfectMask key={'m' + n.id} n={n} T={T} c={c} cleared={id => spent.current.has(id) || probeSpent.current.has(id)} />)}
       <CrumbleBits c={c} />
       <ChampionBody c={c} />
-      <Champ2Bodies c={c} world={goopWorld} />{/* M357 model s2 */}
       {bubOn && MORE_SLOTS.map(k => <ChampionBody key={'cb' + k} c={c} slot={k} />)}{/* M348 s6 */}
       <CastFlash fx={fx} />
       <HitFeelLayer />{/* M291 */}
@@ -1114,7 +1114,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
       <PieceBlocks c={c} />
       <Tells c={c} heightAt={T.heightAt} />
       {bubOn && MORE_SLOTS.map(k => <Tells key={'tl' + k} c={c} heightAt={T.heightAt} slot={k} />)}{/* M348 s6 */}
-      <FogCull>{ids.map(h => <CrumbleWrap key={h.id} c={c} id={h.id}>{h.kind === 'floater' ? <FlitBody c={c} id={h.id} world={goopWorld} /> : h.kind === 'shambler' ? <WalkerBody c={c} id={h.id} world={goopWorld} /> : <SproutBody c={c} id={h.id} kind={h.kind as SproutKind} world={goopWorld} />}</CrumbleWrap>)}</FogCull>
+      <FogCull>{ids.map(h => <CrumbleWrap key={h.id} c={c} id={h.id}>{h.kind === 'floater' ? <FlitBody c={c} id={h.id} world={goopWorld} /> : h.kind === 'shambler' || h.kind === 'stalker' || h.kind === 'warden' ? <WalkerBody c={c} id={h.id} world={goopWorld} /> : <SproutBody c={c} id={h.id} kind={h.kind as SproutKind} world={goopWorld} />}</CrumbleWrap>)}</FogCull>
       <Dispersals list={dispersals} />
       <instancedMesh ref={spitsMesh} args={[undefined, undefined, 32]} frustumCulled={false}>
         <icosahedronGeometry args={[0.3, 0]} /><meshPhongMaterial color="#3a3c40" emissive="#8a8d92" specular="#ffffff" shininess={90} flatShading />
