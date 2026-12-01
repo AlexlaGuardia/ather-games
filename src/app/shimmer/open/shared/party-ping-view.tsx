@@ -39,6 +39,8 @@ if (typeof window !== 'undefined') (window as unknown as { __pings?: object })._
   shown: () => [...SHOWN],
   /** M347 s3: the chord mates this page sees (m347-ping-check's mate leg) */
   mates: () => liveMates(),
+  /** the store's rev: every put / clear bumps it, a natural fade does not (m347-ping-check leg 5 tells a clear from a stall) */
+  rev: () => pingRev(),
 }
 
 export function PartyPings({ ground, me, blocked }: { ground: (x: number, z: number) => number; me: () => { x: number; z: number } | null; blocked: () => boolean }) {

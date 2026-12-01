@@ -5,17 +5,19 @@
 //      'name · N m'; the compass carries it
 //   3. B opens the fold map (real M): A's ping is a pin on it
 //   4. A presses Z again under 2 s: refused (A's own ping keeps its age)
-//   5. the fade: ~8 s after the ping B holds nothing, draws nothing, the map pin is gone
+//   5. the fade: ~8 s after the ping B holds nothing, draws nothing, the map pin is gone. Judged by lib/ping-fade.mts (12-01): no clear
+//      (the store rev never moved) and gone only once its page-time age reached 7.4 s, so a stalled page (edesk load 55) is not a drop
 //   6. A opens the map and CLICKS a map point: within 2 s B holds a new ping near that point and pins it on B's open map
 //   8. (s2) the COMPASS range (CHORD_COMPASS_RANGE_M = 75): A clicks its map ~40 m from B -> B's compass shows a ping pip;
 //      A clicks ~120 m from B -> B holds the ping, NO compass pip, and B's fold map pins it (the map shows all)
 //   9. (s3) chord MATES on the compass, same range: A stands ~40 m from B -> B's compass has a pip titled A's name;
 //      A at ~120 m -> no such pip, and B's fold map shows A (data-mate-pin; the map shows every mate)
 //   7. 0 page errors
-// Hooks READ only: __mp (status, zone, peers), __pings (live, shown, mates); real key presses + a real click; leg 9 moves A with __ather.tp.
+// Hooks READ only: __mp (status, zone, peers), __pings (live, shown, mates, rev); real key presses + a real click; leg 9 moves A with __ather.tp.
 //   npx tsx scripts/m347-ping-check.mts [--url https://ather.games] [--out docs/looks/m347-2026-12-01]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
+import { judgeFade, type FadeSample } from './lib/ping-fade.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m347-2026-12-01')
 mkdirSync(out, { recursive: true })
@@ -55,7 +57,9 @@ try {
   ok(await poll(async () => (((await mp(a, 'peers')) ?? []) as { id: string }[]).some(q => q.id === idB), 60000), '1. A sees B')
   ok((await live(b)).length === 0, '1. B holds no ping yet')
   // a read-only sampler on B (every 200 ms, in the page's own time): the fade is judged off it, not off this script's slow polls
-  await b.evaluate(() => { const w = window as any; w.__pingLog = []; setInterval(() => { const l = w.__pings?.live?.() ?? []; w.__pingLog.push({ n: l.length, age: l[0]?.age ?? -1, shown: w.__pings?.shown?.().length ?? 0, plate: !!document.querySelector('[data-ping-plate]') }) }, 200) })
+  // 12-01 (assets-m347regress): + page time t and the store's rev (a stalled page is not a dropped ping: lib/ping-fade.mts), and a
+  // rAF counter: the compass is drawn on rAF, so legs 8/9 read it only after B has drawn frames (a loaded edesk drew 4 in 60 s)
+  await b.evaluate(() => { const w = window as any; w.__pingLog = []; w.__raf = 0; const r = () => { w.__raf++; requestAnimationFrame(r) }; requestAnimationFrame(r); const t0 = performance.now(); setInterval(() => { const l = w.__pings?.live?.() ?? []; w.__pingLog.push({ t: (performance.now() - t0) / 1000, n: l.length, age: l[0]?.age ?? -1, rev: w.__pings?.rev?.() ?? -1, shown: w.__pings?.shown?.().length ?? 0, plate: !!document.querySelector('[data-ping-plate]') }) }, 200) })
   // 2 · A pings with the key
   const t0 = Date.now(); await key(a, 'KeyZ')
   const mine = (await live(a)).find(q => q.mine)
@@ -72,12 +76,13 @@ try {
   ok(/ · \d+ m$/.test(plate), `2. B's plate reads name · distance ("${plate}")`)
   await b.screenshot({ path: `${out}/b-world.png` }); await a.screenshot({ path: `${out}/a-world.png` })
   // 5 · the fade, off B's sampler: the last sample that held the ping, then the first that did not
-  type S = { n: number; age: number; shown: number; plate: boolean }
+  type S = FadeSample & { shown: number; plate: boolean }
   let log: S[] = []
   await poll(async () => { log = await b.evaluate(() => (window as any).__pingLog) as S[]; const k = log.findIndex(x => x.n > 0); return k >= 0 && log.slice(k).some(x => x.n === 0) }, 30000, 500)
   await sleep(1500); log = await b.evaluate(() => (window as any).__pingLog) as S[]   // the scene drops a gone ping on its next 0.5 s tick
-  const k0 = log.findIndex(x => x.n > 0), k1 = k0 < 0 ? -1 : log.findIndex((x, k) => k > k0 && x.n === 0), held = k1 > 0 ? log[k1 - 1] : null
-  ok(!!held && held.age > 7.4 && held.age <= 8 && !!log[k1 + 4] && log[k1 + 4].shown === 0 && !log[k1 + 4].plate, `5. faded: B held it to age ${held?.age.toFixed(2)} s, then no ping (and 0.8 s on: no beam, no plate)`)
+  const k0 = log.findIndex(x => x.n > 0), k1 = k0 < 0 ? -1 : log.findIndex((x, k) => k > k0 && x.n === 0)
+  const fade = judgeFade(log)   // no clear (store rev still) + gone only once its page-time age reached 7.4 s (a stall is not a drop)
+  ok(fade.ok && !!log[k1 + 4] && log[k1 + 4].shown === 0 && !log[k1 + 4].plate, `5. faded: B ${fade.why}, then no ping (and 0.8 s on: no beam, no plate)`)
   // 3 · B's fold map, open first (its picture is slow to compose on swiftshader), then A pings again
   await key(b, 'KeyM')
   ok(await poll(async () => !!(await b.$('[data-ping-map]')), 20000), "3. B's fold map is open")
@@ -102,6 +107,9 @@ try {
   ok(got2 && !!mine2 && !!pb2 && Math.hypot(pb2.x - mine2.x, pb2.z - mine2.z) < 0.2, `6. B holds it + pins it on its map within 2 s (${((Date.now() - t1) / 1000).toFixed(2)} s)`)
   await b.screenshot({ path: `${out}/b-map-click.png` }); await a.screenshot({ path: `${out}/a-map-click.png` })
   // 8 · s2: the compass shows chord points only within ~75 m; the map shows all
+  const raf = () => b.evaluate(() => (window as any).__raf as number)
+  /** wait until B has drawn `n` more frames (the compass writes its DOM on rAF); 60 s cap */
+  const frames = async (n = 4) => { const f0 = await raf(); await poll(async () => (await raf()) - f0 >= n, 60000, 150) }
   const pips = (p: Page) => p.evaluate(() => [...document.querySelectorAll('[data-hud="compass"] [title]')].filter(e => (e as HTMLElement).style.display !== 'none' && /ping$/.test((e as HTMLElement).title)).map(e => (e as HTMLElement).title)) as Promise<string[]>
   if (await b.$('[data-ping-map]')) { await key(b, 'KeyM'); await poll(async () => !(await b.$('[data-ping-map]')), 5000) }
   const clickAt = async (wx: number, wz: number) => {
@@ -127,11 +135,13 @@ try {
   if (!(await a.$('[data-ping-map]'))) { await key(a, 'KeyM'); await poll(async () => !!(await a.$('[data-ping-map]')), 5000) }
   const n40 = await near(40)
   ok(n40.ok, `8. A pinged ~40 m from B (B holds it at ${n40.dist.toFixed(1)} m)`)
+  await frames()
   ok(await poll(async () => (await pips(b)).length > 0, 2000, 100), `8. B's compass shows a ping pip at ~40 m (${JSON.stringify(await pips(b))})`)
   await b.screenshot({ path: `${out}/b-compass-40.png` })
   await sleep(2200)
   const n120 = await near(120)
   ok(n120.ok, `8. A pinged ~120 m from B (B holds it at ${n120.dist.toFixed(1)} m)`)
+  await frames()
   let quiet = true; for (let k = 0; k < 8; k++) { if ((await pips(b)).length) quiet = false; await sleep(150) }
   ok(n120.ok && quiet, `8. B's compass shows NO ping pip at ~120 m (${JSON.stringify(await pips(b))})`)
   await key(b, 'KeyM')   // the map at once (the ping lives 8 s; a swiftshader screenshot first ate that on the edesk 12-01)
@@ -153,11 +163,12 @@ try {
   }
   const m40 = await mateAt(40)
   ok(m40.ok, `9. A stands ~40 m from B (B sees its mate at ${m40.dist.toFixed(1)} m)`)
+  await frames()
   ok(await poll(async () => (await matePips(b)) > 0, 2000, 100), `9. B's compass shows a mate pip for A ("${nameA}") at ~40 m`)
   await b.screenshot({ path: `${out}/b-mate-40.png` })
   const m120 = await mateAt(120)
   ok(m120.ok, `9. A stands ~120 m from B (B sees its mate at ${m120.dist.toFixed(1)} m)`)
-  await sleep(1500)   // the compass writes its DOM on its next rAF; a swiftshader frame can be ~0.5 s, and A eased in from 40 m through 75 m
+  await sleep(1500); await frames()   // the compass writes its DOM on its next rAF; a swiftshader frame can be ~0.5 s (a loaded edesk: 15 s), and A eased in from 40 m through 75 m
   let quietM = true; for (let k = 0; k < 8; k++) { if (await matePips(b)) quietM = false; await sleep(150) }
   const diag = quietM ? '' : ` · B me ${JSON.stringify(await mp(b, 'me'))} mates ${JSON.stringify(await b.evaluate(() => (window as any).__pings?.mates?.()))} pips ${JSON.stringify(await b.evaluate(() => [...document.querySelectorAll('[data-hud="compass"] [title]')].filter(e => (e as HTMLElement).style.display !== 'none').map(e => (e as HTMLElement).title)))}`
   ok(m120.ok && quietM, `9. B's compass shows NO mate pip for A at ~120 m${diag}`)
