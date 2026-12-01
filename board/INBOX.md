@@ -326,3 +326,4 @@
 - 12-01 20:25 Alex: "the sound of the map scrolling is terrible lets tak it out for now" -> routed (assets lane)
 - 12-01 20:31 Alex: "multiplayer needs pings and we need a way to let them get spawns as well" (answers M156: party mates get spawns too, not host-only)
 - 12-01 02:1x (Alex, playtest): "found patches of that grass that we were testing near gregs waypoint in the wilds" (test grass left in the Wilds near Greg's waypoint?)
+- 12-01 00:xx (Alex): "the bigger problem to solve is the shared host state so the chord adopts the host world as their own while in this state the game should treat them as if they were host and get rid of that radius to host deal" -> row minted (multiplayer-chord)
