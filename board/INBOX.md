@@ -334,3 +334,4 @@
 - 12-01 06:3x Alex: when Greg says go see the keepers -> tooltip locks the screen a sec, "press I" (only key that registers) -> panel opens (still locked), Morel explains inventory/pack keeps found items -> quest tab glows -> click it, Morel: "here you can keep track of current activities" -> unlock, follow the only quest listed.
 - 12-01 06:3x Alex: mana nodes: warn newborns they won't have enough mana ("are you sure about that" button); nodes don't show cost, nametag red/yellow/white by the keeper's mana efficiency.
 - 12-01 06:4x Alex: skills don't do much. (1) skill level reduces mana cost on that skill's nodes, ~0.15% per level up to 100; (2) skill level unlocks crafting newer tool versions: 5 = goldwood, 10 = shimmeroak, 20 = starwillow.
+- 12-01 06:5x Alex: Glade map pass: mining nodes look stale; a Pure Mana Core node is there (thought shelved).
