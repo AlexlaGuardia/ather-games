@@ -124,7 +124,9 @@ async function open(seed?: Record<string, unknown>, born = false) {
       const x = f.x + Math.sin(f.yaw) * 1.8, z = f.z + Math.cos(f.yaw) * 1.8, yaw = Math.atan2(-(f.x - x), -(f.z - z))
       await A('gladeAt', x, z, yaw); await sleep(1500); await A('look', yaw, gladeKeepers().some(x => x.id === id) ? -0.15 : -0.55); await sleep(1200)
       await endWalk(); await p.keyboard.press('KeyE'); if (await poll(async () => (await opts()).length > 0, 5000)) { const r = await read(); await p.keyboard.press('Escape'); await sleep(300); const t = await tut(), want = id === 'fennel' ? fennelScript(fennelStart(t0, !!q0 && hasStick(q0), 0)) : friendStart(t0, id as Talker, nodeBeside(id as Talker, f, nodes)).script
-        if (t?.heard.includes(id) || t?.met?.includes(id)) { ok(r.ls.join('|') === want.map(L).join('|'), `${id}: the signed lines in order (${r.ls.length}/${want.length})${r.ls.join('|') === want.map(L).join('|') ? '' : ' ' + r.ls.join(' | ')}`); return true } }
+        if (t?.heard.includes(id) || t?.met?.includes(id)) { ok(r.ls.join('|') === want.map(L).join('|'), `${id}: the signed lines in order (${r.ls.length}/${want.length})${r.ls.join('|') === want.map(L).join('|') ? '' : ' ' + r.ls.join(' | ')}`); return true }
+        console.log(`  (friend ${id} try ${k}: talked [${r.ls.join(' | ').slice(0, 300)}], heard ${t?.heard} met ${t?.met})`) }
+      else console.log(`  (friend ${id} try ${k}: no talk opened; ${JSON.stringify(await p.evaluate(() => ({ walk: (window as any).__walk?.()?.step ?? null, beat: (window as any).__tutBeat?.()?.beat, prompt: document.body.innerText.match(/E · [^\n]*/)?.[0] ?? null, panel: document.querySelector('[data-panel]')?.getAttribute('data-panel') ?? null })))})`)
     }
     return false
   }
@@ -139,9 +141,12 @@ const quiet = async (k: K, tag: string) => {
 // M251 s2 (17bccc5c): First Steps done does NOT end the script: the director runs on to Greg's fold (beat 23, a talk beat: his offer is
 // up, his '!' when the keeper walks off) then the garden opening (23.1-24); the errand line waits for the script's end (ather/page.tsx
 // errandStage: `fsOn || tg.on` = none) and m251-director-check walks those beats. Here: the next lead after the big one is the fold.
-const ended = async (k: K, tag: string) => {
+// The skip path (leg B: the big one downed unasked) leads on instead to the tools it never had (M72 s2b 893cf426: beat 21.1 'tool-bonn',
+// the '!' on Bonn, the journal's tool-bonn / tool-otto lines) before the fold.
+const ended = async (k: K, tag: string, next: 'fold' | 'tool-bonn' = 'fold') => {
   const beat = () => k.p.evaluate(() => (window as any).__tutBeat?.() ?? null) as Promise<any>
-  ok(await poll(async () => { const b = await beat(); return !!b?.on && b.beat === 'fold' }, 10000), `${tag}: the director leads on to Greg's fold (${JSON.stringify(await beat())})`)
+  ok(await poll(async () => { const b = await beat(); return !!b?.on && b.beat === next && (next === 'fold' || (b.kind === 'bang' && b.guides.includes('bang'))) }, 10000), `${tag}: the director leads on to ${next === 'fold' ? "Greg's fold" : "Bonn's tool, the '!' on him"} (${JSON.stringify(await beat())})`)
+  if (next === 'tool-bonn') { const j = await k.journal(); ok(j?.ids.includes('tool-bonn'), `${tag}: the journal names Bonn's tool (${j?.ids})`) }
   const j = await k.journal(); ok(!j?.fs && !j?.ids.includes('m70') && !j?.ids.includes('errand'), `${tag}: First Steps is off the page, no errand / second quest under the script (${j?.ids})`)
 }
 try {
@@ -219,7 +224,7 @@ try {
     await p.evaluate((x, z) => (window as any).__ather.tp(x, z, 0), SETTLEMENT.x + 3, SETTLEMENT.z + 3); await sleep(3000)
     ok((await k.settler('chamomile')).ls[0] === L('settler.thanks.1'), 'B: Chamomile thanks'); await k.step('B home', L('quest.m70.after'), 1, 1)
     await k.A('travel', { kind: 'glade' }); ok(await k.zone('glade'), 'B: the Glade'); await sleep(2500); await k.greg()
-    ok((await k.tut()).fs === 'done', 'B: the skip path finishes First Steps at Greg'); await ended(k, 'B')
+    ok((await k.tut()).fs === 'done', 'B: the skip path finishes First Steps at Greg'); await ended(k, 'B', 'tool-bonn')
     ok(await poll(async () => (await k.said()).includes('ping'), 8000) && (await k.chain()).step === 'dig', 'B: died + unread: Morel\'s ping now, The Dig on')
     await sleep(3000); ok((await k.said()).filter(s => s === 'ping').length === 1, 'B: once')
   }
@@ -228,8 +233,13 @@ try {
     const mid = { v: 1, live: true, greg: all, heard: ['otto', 'tess'], gifts: ['grimoire', 'spike', 'seeds'], b2: 'none', baitDay: null, m70: 'none', m70node: null, m70side: 'none', folded: false }
     const k = await open({ 'open.tutorial.v1': mid }); await k.load()
     if ((await k.A('zone')) !== 'glade') { await k.A('travel', { kind: 'glade' }); await k.zone('glade') }
-    await k.step('C mid-tutorial', L('quest.b1.step.bonn'), 1, 1); await k.greg(); await k.greg(); await quiet(k, 'C')
-    ok(JSON.stringify(await k.tut()) === JSON.stringify(mid), 'C: the save is untouched by the talks')
+    await k.step('C mid-tutorial', L('quest.b1.step.bonn'), 1, 1)
+    // M351: step() finishes a walkthrough block that is up (this save is before Bonn: the 'walk' beat's W1-W5 is owed), which saves
+    // walk.pack done; that is the walkthrough, not a talk. The talks are measured against the save as it stood just before them.
+    const pre = await k.tut(), diff = (a: any, b: any) => [...new Set([...Object.keys(a ?? {}), ...Object.keys(b ?? {})])].filter(x => JSON.stringify(a?.[x]) !== JSON.stringify(b?.[x]))
+    ok(diff(pre, mid).every(x => x === 'walk'), `C: before the talks the save is the seed but the walkthrough's mark (${diff(pre, mid).map(x => `${x}=${JSON.stringify(pre?.[x])}`)})`)
+    await k.greg(); await k.greg(); await quiet(k, 'C')
+    const post = await k.tut(); ok(JSON.stringify(post) === JSON.stringify(pre), `C: the save is untouched by the talks (${diff(post, pre).map(x => `${x}=${JSON.stringify(post?.[x])}`)})`)
     for (const s of ['bonn', 'hazel', 'fennel'] as const) { await k.step(`C ${s}`, L(`quest.b1.step.${s}`), 1, 1); ok(await k.friend(s), `C: ${s} heard`) }
     await k.step('C back', L('quest.b1.done'), 1, 1); const t = await k.tut()
     ok(['spike', 'seeds'].every(g => t.gifts.filter((x: string) => x === g).length === 1) && t.gifts.includes('pruner'), `C: nothing lost, nothing twice (${t.gifts})`)
