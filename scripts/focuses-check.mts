@@ -11,8 +11,7 @@ import { parseWilds, type WildsMeta } from '../src/app/shimmer/open/ather/wilds'
 import { type Zone } from '../src/app/shimmer/open/ather/forestry'
 import { benchOf, type Room } from '../src/app/shimmer/open/ather/rooms'
 import { NODE_DEFS } from '../src/app/shimmer/world/resources'
-import { TREE_DIAL, skillDial } from '../src/app/shimmer/open/ather/gather-dials'
-import { manaShown } from '../src/app/shimmer/open/ather/channel'
+import { TREE_DIAL, skillDial, manaNeed } from '../src/app/shimmer/open/ather/gather-dials'
 import { rungOf } from '../src/app/shimmer/open/ather/focuses'
 import { edgeDial } from '../src/app/shimmer/open/ather/edges'
 import type { EquippedTool } from '../src/app/shimmer/engine/tools'
@@ -35,9 +34,9 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const p = await br.newPage(); await p.setViewport({ width: 1280, height: 800 })
 const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
 // M353: a level-LEVEL keeper pays skillManaCost on every node (0.15% a level), so the expected prompt mana is the game's own
-// manaShown(skillDial(edgeDial(dial, focus), LEVEL), rungOf(focus)), never a hand-rounded number.
+// manaNeed(skillDial(edgeDial(dial, focus), LEVEL), rungOf(focus)), exact (same function, same float), never a hand-rounded number.
 const LEVEL = 5
-const oakMana = (t: EquippedTool | undefined) => manaShown(skillDial(edgeDial(TREE_DIAL.shimmeroak, t), LEVEL), rungOf(t))
+const oakMana = (t: EquippedTool | undefined) => manaNeed(skillDial(edgeDial(TREE_DIAL.shimmeroak, t), LEVEL), rungOf(t))
 await p.evaluateOnNewDocument((rooms: Room[], LEVEL: number) => {
   if (sessionStorage.getItem('fc')) return; sessionStorage.setItem('fc', '1')
   localStorage.setItem('ather:shimmer:birthRune', 'star')
@@ -80,17 +79,19 @@ res.bagAfter = (((await read('open.inv.v1'))?.slots ?? []) as ({ id: string; n: 
 // 2. the Wilds: the Shimmeroak's prompt with the blade, then with the Worn Blade (a re-load of the tools record)
 await p.evaluate(() => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'greg', tile: 'first-wilds', x: -300, y: 0, z: 300, biome: 2, made: 0 } }))
 await p.waitForFunction(() => (window as any).__ather.zone() === 'wilds', { timeout: 120000 }); await sleep(6000)
-const promptMana = async (t: { x: number; z: number }) => {
-  await tp(t.x + 6, t.z, Math.PI / 2)
-  for (let i = 0; i < 10; i++) { const m = (await bodyText()).match(/prune the Shimmeroak \((\d+) mana\)/); if (m) return Number(m[1]); await frame(); await sleep(400) }
-  return -1
-}
-res.manaBlade = await promptMana(oak)
+// M352 (12-01) took the "(N mana)" cost off the node prompt, so the cost is read where the game keeps it: __ather.gather().need =
+// manaNeed(the node's skill-cut dial, the focus rung), live once the oak has a work record. One touch makes it (prune, then dry).
+const need = async () => { for (let i = 0; i < 10; i++) { const g = await p.evaluate(() => (window as any).__ather.gather()); if (g && g.need != null) return g.need as number; await frame(); await sleep(300) } return -1 }
+await tp(oak.x + 6, oak.z, Math.PI / 2); await p.evaluate(() => (window as any).__ather.setMana(100))
+await p.evaluate(() => (window as any).__ather.prune()); await sleep(300); await p.evaluate(() => (window as any).__ather.setMana(0))
+for (let i = 0; i < 20 && await p.evaluate(() => !!(window as any).__ather.chan?.()); i++) await frame()
 const blade = t1.forestry
+res.manaBlade = await need()
 await p.evaluate(() => { localStorage.removeItem('open.tools.v1'); window.dispatchEvent(new Event('open:tools')) }); await sleep(800)
-res.manaWorn = await promptMana(oak)
+res.manaWorn = await need()
 const hand = async (bl: unknown) => { await p.evaluate((x: unknown) => { const t = JSON.parse(localStorage.getItem('open.tools.v1') ?? '{}'); localStorage.setItem('open.tools.v1', JSON.stringify({ ...t, forestry: x })); window.dispatchEvent(new Event('open:tools')) }, bl); await sleep(800) }
-await hand({ ...blade, toolId: 'shimmeroak_blade' }); res.manaBetter = await promptMana(oak)
+await hand({ ...blade, toolId: 'shimmeroak_blade' }); res.manaBetter = await need()
+res.want = { worn: oakMana(undefined), blade: oakMana(blade), better: oakMana({ ...blade, toolId: 'shimmeroak_blade' }) }
 await hand(blade)
 // 3. prune it with the blade: XP = the tree's + the blade's bonus, and NOTHING worn (M133)
 const chan = () => p.evaluate(() => (window as any).__ather.chan?.() ?? null)
