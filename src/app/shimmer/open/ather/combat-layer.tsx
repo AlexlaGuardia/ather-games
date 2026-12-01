@@ -27,6 +27,8 @@ import { touch } from '../shared/touch'
 import { wakeChampion, tellOf, CHAMP, champChunk, hurtChampion, thereAt, champRemote, allChamps, wakeBeside, dropChamp, champDims, barOf, type Champion } from './champion'
 import { CHAMP2, tremorM, lungeFlash } from './champ2'   // BETA M357 s1: the reworked champion, ?champ2=1
 import { startCrumble } from './champ-crumble'
+import { sendKick, encodeKick, decodeKick } from './champ-moves'   // BETA M357 s3: knockback to the walker / on the hurt row
+import { VolleyMarks } from './volley-marks'   // BETA M357 s3: where the champion's lobbed globs land
 import { formScale, lurchSwell } from './hollows2'   // BETA M358 s3: a fused brood's form + its lurch
 import { InfectMask, CrumbleWrap, CrumbleBits, infectionProbe } from './champ-crumble-view'   // M252
 import { WAKE_R, STRAY_R, type WildsNode } from './nodes'
@@ -396,7 +398,7 @@ function Tells({ c, heightAt, slot = 0 }: { c: React.MutableRefObject<Combat>; h
       strip.current.position.set(tl.x, y, tl.z); strip.current.rotation.set(0, yaw, 0)
       strip.current.scale.set((tl.width ?? CHAMP.lunge.width) / CHAMP.lunge.width, 1, ((tl.len ?? CHAMP.lunge.len) + 1.5) / (CHAMP.lunge.len + 1.5))   // M357 s1: the arm's reach / the longer lunge
       if (stripMat.current) stripMat.current.opacity = tl.len !== undefined && lungeFlash(tl.p) && Math.floor(tl.p * 20) % 2 ? 0.9 : 0.25 + tl.p * 0.4   // M357 s2: it flashes in the last stretch: GO
-    } else if (tl.kind === 'volley' && fan.current) {
+    } else if (tl.kind === 'volley' && fan.current && !tl.lob) {   // M357 s3: a lobbed volley's marks are volley-marks.tsx's
       fan.current.visible = true
       fan.current.position.set(tl.x, y, tl.z); fan.current.rotation.set(0, yaw, 0)
       if (fanMat.current) fanMat.current.opacity = 0.18 + tl.p * 0.35
@@ -656,7 +658,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
       else if (m.kind === DOWN_KIND && N.inDowns.length < 10) N.inDowns.push({ from: m.from, data: m.data })
       else if (m.kind === HAND_KIND && N.inHands.length < 10) N.inHands.push({ from: m.from, data: m.data })
       else if (m.kind === KILL_KIND && (bub || (m.from === N.hostId && !N.host))) N.inKills.push(...decodeKills(m.data))
-      else if (m.kind === HURT_KIND && (bub || (m.from === N.hostId && !N.host)) && N.share) { const d = decodeHurt(m.data); if (d !== null && N.inHurt.length < 10) N.inHurt.push(d) }   // #1651
+      else if (m.kind === HURT_KIND && (bub || (m.from === N.hostId && !N.host)) && N.share) { const d = decodeHurt(m.data); if (d !== null && N.inHurt.length < 10) { N.inHurt.push(d); const kk = decodeKick(m.data); if (kk) sendKick(kk) } }   // #1651; M357 s3: its shove
     }) }
     hook(); const t = setInterval(hook, 1000)   // the socket hook may mount after this layer
     const g = window as unknown as { __fight?: unknown }
@@ -1002,6 +1004,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
       }
     }
     stepCombat(C, T, feet, dt)
+    if (C.kick) { sendKick(C.kick); C.kick = undefined }   // BETA M357 s3: a blow's shove, to the walker's next tick
     C.events.push(...heard)
     if (takePunch() && C.keeper.hp > 0) {   // M232: a bare-handed punch (shared/boop.ts; the page's BoopLayer throws it)
       camera.getWorldDirection(aim)
@@ -1030,7 +1033,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
         if (e.kind === 'splash') fx.current.push({ kind: 'area', x: e.x, y: e.y + 0.04, z: e.z, r: FLOATER.splashR, hit: 0, at: now, from: { x: e.x, y: e.y, z: e.z }, colour: '#9a9aa2' })   // M120: a floater's shot splashes where it lands (placeholder look, the wall ring's)
         if (e.kind === 'skin') sfx('mana-skin-tick')   // M59: a soft glassy tick per absorbed blow (proposed = silent until Alex's yay)
         if (e.kind === 'skin-pop') { hud.current.skinPopAt = now; sfx('mana-skin-pop') }   // the whip-crack; the bar shatters off popAt
-        if (e.kind === 'hurt-other') openNet()?.relay(HURT_KIND, encodeHurt(e.dmg), e.id)   // #1651: addressed to the guest it reached
+        if (e.kind === 'hurt-other') openNet()?.relay(HURT_KIND, { ...encodeHurt(e.dmg), ...encodeKick(e.k) }, e.id)   // #1651: addressed to the guest it reached
         if (e.kind === 'crumbled') dispersals.current.push({ x: e.x, y: e.y, z: e.z, at: performance.now() / 1000, colour: goopWorld.current.groundAt(e.x, e.z) })   // M252: the ground blooms where it crumbled
         if (e.kind === 'hit' && e.killed) { const L = lastAt.current.get(e.id); if (L) dispersals.current.push({ ...L, at: performance.now() / 1000, colour: goopWorld.current.groundAt(L.x, L.z) }) }   // M34
         if (e.kind === 'hit') { const L = lastAt.current.get(e.id); sfx(e.killed ? 'hollow-disperse' : 'hollow-hit', L ? { at: { x: L.x, y: L.y + 0.8, z: L.z } } : {}) }   // M36
@@ -1113,6 +1116,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
       {channel && <ChannelBeam channel={channel} T={T} />}
       <PieceBlocks c={c} />
       <Tells c={c} heightAt={T.heightAt} />
+      <VolleyMarks c={c} heightAt={T.heightAt} />{/* M357 s3 */}
       {bubOn && MORE_SLOTS.map(k => <Tells key={'tl' + k} c={c} heightAt={T.heightAt} slot={k} />)}{/* M348 s6 */}
       <FogCull>{ids.map(h => <CrumbleWrap key={h.id} c={c} id={h.id}>{h.kind === 'floater' ? <FlitBody c={c} id={h.id} world={goopWorld} /> : h.kind === 'shambler' || h.kind === 'stalker' || h.kind === 'warden' ? <WalkerBody c={c} id={h.id} world={goopWorld} /> : <SproutBody c={c} id={h.id} kind={h.kind as SproutKind} world={goopWorld} />}</CrumbleWrap>)}</FogCull>
       <Dispersals list={dispersals} />

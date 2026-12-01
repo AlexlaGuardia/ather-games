@@ -12,6 +12,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { createLoco, tickLocomotion, eyeY, launchKeeper, WALK_SPEED, SPEED_CAP, type LocoWorld } from '../shared/locomotion'
 import { takeBoop, boopOutcome, noteBoop, PUSH_FWD, PUSH_UP } from '../shared/boop'   // M232
+import { takeKick, kickSpeed, KNOCK } from './champ-moves'   // BETA M357 s3: a Hollow's / the champion's blow shoves
 import { tickFeet, setListener } from '../shared/sfx'
 import { liftCarry } from './lift'
 import { GROUND_Y } from './plot'
@@ -139,6 +140,8 @@ export function Walker({ world, ground, spawn, locked, fallY, onFall, onTick, fr
       flinch.current = { at: performance.now(), side: Math.sign(bp.x * Math.cos(yaw) - bp.z * Math.sin(yaw)) || 1 }
       noteBoop('me', o)
     }
+    const kb = takeKick()   // M357 s3: a short capped hop away from the blow; walls and ledges stay the walker's own collision
+    if (kb && kb.m > 0) launchKeeper(lc, kb.x, kb.z, kickSpeed(kb.m), KNOCK.up)
     tickLocomotion(lc, {
       mvX: wish.x, mvZ: wish.z, fwdX: fwd.x, fwdZ: fwd.z, rightX: right.x, rightZ: right.z,
       jumpKey: k.has('Space'), crouchKey: k.has('ShiftLeft') || k.has('ShiftRight') || k.has('KeyC'), dt,

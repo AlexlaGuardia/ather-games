@@ -18,6 +18,7 @@ import { spawnHollow, hurtKeeper, structFree, sees, STEER_LOOK, type Combat, typ
 import { steer, type SteerMem } from './obstacles'
 import type { WildsNode } from './nodes'
 import { startCrumble } from './champ-crumble'
+import { lobVolley, sweptTouch, kickFrom, addKick, KNOCK, LUNGE_FRONT } from './champ-moves'   // BETA M357 s3 (?champ2=1): volley, swept lunge, knockback
 import { CHAMP2, shedTakes, chunksOff, rouses, rouseFrac, inStrip, partyBar, partyCap, partyN } from './champ2'
 
 export type Attack = 'slam' | 'lunge' | 'volley'
@@ -239,6 +240,9 @@ function startTear(c: Combat, ch: Champion) {
 const hurt = (c: Combat, amount: number) => hurtKeeper(c, amount)
 /** M357 s1: the old three attacks hit softer on the reworked one (it hits far more often: it comes, it reaches) */
 const blow = (c: Combat, n: number) => (c.champ2 ? Math.round(n * CHAMP2.blow) : n)
+/** M357 s3 (?champ2=1): its melee shoves the keeper it reached, away from (fx, fz); `k` for a mate's hurt row */
+const shove = (c: Combat, fx: number, fz: number, p: { x: number; z: number }, ch: Champion) => { if (c.champ2) c.kick = addKick(c.kick, kickFrom(fx, fz, p.x, p.z, KNOCK.champ, ch.ax, ch.az)) }
+const kOf = (c: Combat, fx: number, fz: number, p: { x: number; z: number }, ch: Champion) => (c.champ2 ? { k: kickFrom(fx, fz, p.x, p.z, KNOCK.champ, ch.ax, ch.az) } : {})
 
 function startAttack(c: Combat, ch: Champion, a: Attack, fx: number, fz: number) {
   ch.attack = a; ch.state = 'windup'; ch.t = windupOf(ch, a); ch.hitDone = false; ch.hitO = undefined
@@ -331,11 +335,13 @@ export function stepChampion(c: Combat, T: Terrain, me: { x: number; y: number; 
       break
     case 'act':
       if (ch.attack === 'lunge' && !ch.root) {
-        const sp = (c2 ? CHAMP2.lungeLen : CHAMP.lunge.len) / CHAMP.lunge.act, nx = ch.x + ch.ax * sp * dt, nz = ch.z + ch.az * sp * dt
+        const sp = (c2 ? CHAMP2.lungeLen : CHAMP.lunge.len) / CHAMP.lunge.act, nx = ch.x + ch.ax * sp * dt, nz = ch.z + ch.az * sp * dt, lx0 = ch.x, lz0 = ch.z
         const sfree = structFree(T, ch, CHAMP.radius, CHAMP.height)   // M117 s3: a lunge stops at a wall
         if (T.walkable(nx, nz) && (!sfree || sfree(nx, nz))) { ch.x = nx; ch.z = nz }
-        if (!ch.hitDone && dMe < champDims(c).radius + 0.6 * (c.keeper.hit ?? 1) && Math.abs(me.y - ch.y) < 2.5 && sees(T, ch.x, ch.y + CHAMP.bodyY, ch.z, me.x, me.y + 0.9, me.z)) { ch.hitDone = true; hurt(c, blow(c, CHAMP.lunge.damage)) }
-        for (const o of c.others ?? []) if (!ch.hitO?.includes(o.id) && Math.hypot(o.x - ch.x, o.z - ch.z) < champDims(c).radius + 0.6 && Math.abs(o.y - ch.y) < 2.5 && sees(T, ch.x, ch.y + CHAMP.bodyY, ch.z, o.x, o.y + 0.9, o.z)) { (ch.hitO ??= []).push(o.id); c.events.push({ kind: 'hurt-other', id: o.id, dmg: blow(c, CHAMP.lunge.damage) }) }
+        // M357 s3 (?champ2=1): it hurts what its body passes through on the whole way (the capsule swept this step), not only where it stands
+        const touches = (p: { x: number; z: number }, r: number) => c2 ? sweptTouch(lx0, lz0, ch.x, ch.z, ch.ax, ch.az, LUNGE_FRONT, r, p.x, p.z) : Math.hypot(p.x - ch.x, p.z - ch.z) < r
+        if (!ch.hitDone && (c2 ? touches(me, champDims(c).radius + 0.6 * (c.keeper.hit ?? 1)) : dMe < champDims(c).radius + 0.6 * (c.keeper.hit ?? 1)) && Math.abs(me.y - ch.y) < 2.5 && sees(T, ch.x, ch.y + CHAMP.bodyY, ch.z, me.x, me.y + 0.9, me.z)) { ch.hitDone = true; hurt(c, blow(c, CHAMP.lunge.damage)); shove(c, ch.x, ch.z, me, ch) }
+        for (const o of c.others ?? []) if (!ch.hitO?.includes(o.id) && touches(o, champDims(c).radius + 0.6) && Math.abs(o.y - ch.y) < 2.5 && sees(T, ch.x, ch.y + CHAMP.bodyY, ch.z, o.x, o.y + 0.9, o.z)) { (ch.hitO ??= []).push(o.id); c.events.push({ kind: 'hurt-other', id: o.id, dmg: blow(c, CHAMP.lunge.damage), ...kOf(c, ch.x, ch.z, o, ch) }) }
       }
       if (ch.t <= 0) {
         const next = ch.queue.shift()
@@ -353,8 +359,8 @@ export function stepChampion(c: Combat, T: Terrain, me: { x: number; y: number; 
 function actStart(c: Combat, T: Terrain, ch: Champion, feet: { x: number; y: number; z: number }) {
   if (ch.tearing) {   // M357 s1: it tears free: the ring lands, chunks come off, and it is loose
     const R = CHAMP2.tear, D = CHAMP2.tear.damage
-    if (Math.hypot(feet.x - ch.x, feet.z - ch.z) < R.r && Math.abs(feet.y - ch.y) < 2.5) hurt(c, D)
-    for (const o of c.others ?? []) if (Math.hypot(o.x - ch.x, o.z - ch.z) < R.r && Math.abs(o.y - ch.y) < 2.5) c.events.push({ kind: 'hurt-other', id: o.id, dmg: D })
+    if (Math.hypot(feet.x - ch.x, feet.z - ch.z) < R.r && Math.abs(feet.y - ch.y) < 2.5) { hurt(c, D); shove(c, ch.x, ch.z, feet, ch) }
+    for (const o of c.others ?? []) if (Math.hypot(o.x - ch.x, o.z - ch.z) < R.r && Math.abs(o.y - ch.y) < 2.5) c.events.push({ kind: 'hurt-other', id: o.id, dmg: D, ...kOf(c, ch.x, ch.z, o, ch) })
     ch.tearing = false; ch.root = 0; ch.quietT = 0; ch.rouseP = 0
     for (let k = 0; k < CHAMP2.tearSheds; k++) shedChunk(c, T, ch)
     c.events.push({ kind: 'champ-free', nodeId: ch.nodeId })
@@ -362,21 +368,22 @@ function actStart(c: Combat, T: Terrain, ch: Champion, feet: { x: number; y: num
   }
   if (ch.attack === 'lunge' && ch.root) {   // M357 s1: rooted, the arm drags along the locked line from the column (the strip is its tell)
     const A = CHAMP2.reach
-    if (inStrip(ch.x, ch.z, ch.ax, ch.az, A.len, A.width, feet.x, feet.z) && Math.abs(feet.y - ch.y) < 2.5) hurt(c, A.damage)
-    for (const o of c.others ?? []) if (inStrip(ch.x, ch.z, ch.ax, ch.az, A.len, A.width, o.x, o.z) && Math.abs(o.y - ch.y) < 2.5) c.events.push({ kind: 'hurt-other', id: o.id, dmg: A.damage })
+    if (inStrip(ch.x, ch.z, ch.ax, ch.az, A.len, A.width, feet.x, feet.z) && Math.abs(feet.y - ch.y) < 2.5) { hurt(c, A.damage); shove(c, ch.x, ch.z, feet, ch) }
+    for (const o of c.others ?? []) if (inStrip(ch.x, ch.z, ch.ax, ch.az, A.len, A.width, o.x, o.z) && Math.abs(o.y - ch.y) < 2.5) c.events.push({ kind: 'hurt-other', id: o.id, dmg: A.damage, ...kOf(c, ch.x, ch.z, o, ch) })
     return
   }
   if (ch.attack === 'slam') {
     const d = Math.hypot(feet.x - ch.x, feet.z - ch.z)
     // M117 s3: a wall between takes the slam (cover is real)
-    if (d < CHAMP.slam.r && Math.abs(feet.y - ch.y) < 2.5 && sees(T, ch.x, ch.y + CHAMP.bodyY, ch.z, feet.x, feet.y + 0.9, feet.z)) hurt(c, blow(c, CHAMP.slam.damage))
-    for (const o of c.others ?? []) if (Math.hypot(o.x - ch.x, o.z - ch.z) < CHAMP.slam.r && Math.abs(o.y - ch.y) < 2.5 && sees(T, ch.x, ch.y + CHAMP.bodyY, ch.z, o.x, o.y + 0.9, o.z)) c.events.push({ kind: 'hurt-other', id: o.id, dmg: blow(c, CHAMP.slam.damage) })
+    if (d < CHAMP.slam.r && Math.abs(feet.y - ch.y) < 2.5 && sees(T, ch.x, ch.y + CHAMP.bodyY, ch.z, feet.x, feet.y + 0.9, feet.z)) { hurt(c, blow(c, CHAMP.slam.damage)); shove(c, ch.x, ch.z, feet, ch) }
+    for (const o of c.others ?? []) if (Math.hypot(o.x - ch.x, o.z - ch.z) < CHAMP.slam.r && Math.abs(o.y - ch.y) < 2.5 && sees(T, ch.x, ch.y + CHAMP.bodyY, ch.z, o.x, o.y + 0.9, o.z)) c.events.push({ kind: 'hurt-other', id: o.id, dmg: blow(c, CHAMP.slam.damage), ...kOf(c, ch.x, ch.z, o, ch) })
   } else if (ch.attack === 'volley') throwVolley(c, ch)
 }
 /** M357 model s2: seconds a flung glob takes to ease from its fling point onto the fan's line (drawn only) */
 export const FLING_EASE = 0.35
 /** `ghost` (M156 s3): a guest draws the host's fan; what it hits is the host's to say */
 export function throwVolley(c: Combat, ch: Champion, ghost?: boolean) {
+    if (ch.root !== undefined) { lobVolley(c, ch, ghost, (CHAMP2 as { fling?: Record<string, [number, number, number][]> }).fling?.[ch.root ? 'rooted' : 'loose']); return }   // M357 s3: a reworked one LOBS a marked line (champ-moves.ts)
     const V = CHAMP.volley, y0 = ch.y + CHAMP.headY
     // M357 model s2: the mantle FLINGS its grey off the crown of drips and the arms (no mouth): each glob is DRAWN leaving its own
     // fling point and easing onto the old fan's line inside FLING_EASE s; the flight (and so what it hits) is the old volley's exactly
@@ -390,7 +397,7 @@ export function throwVolley(c: Combat, ch: Champion, ghost?: boolean) {
 }
 
 /** Telegraphs for the scene: what is about to land, and how far through its tell. */
-export interface Tell { kind: Attack; x: number; z: number; ax: number; az: number; p: number; r?: number; len?: number; width?: number }   // r/len/width (M357 s1, ?champ2=1): the tear's ring, the rooted arm's strip
+export interface Tell { kind: Attack; x: number; z: number; ax: number; az: number; p: number; r?: number; len?: number; width?: number; lob?: boolean }   // lob (M357 s3): a reworked volley, marked by volley-marks.tsx (no fan)   // r/len/width (M357 s1, ?champ2=1): the tear's ring, the rooted arm's strip
 export function tellOf(ch: Champion | undefined): Tell | null {
   if (!ch || ch.state !== 'windup' || !ch.attack) return null
   const w = windupOf(ch, ch.attack)
@@ -398,5 +405,6 @@ export function tellOf(ch: Champion | undefined): Tell | null {
   if (ch.tearing) t.r = CHAMP2.tear.r
   else if (ch.root && ch.attack === 'lunge') { t.len = CHAMP2.reach.len; t.width = CHAMP2.reach.width }
   else if (ch.root === 0 && ch.attack === 'lunge') t.len = CHAMP2.lungeLen
+  if (ch.root !== undefined && ch.attack === 'volley') t.lob = true
   return t
 }

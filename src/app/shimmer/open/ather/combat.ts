@@ -24,6 +24,7 @@ import { H2, h2Walker, h2Track, h2Chase, h2MayWind, h2Rise, h2Zips, h2EaseSink, 
 import { stepFlit, flitHit, type FlitStep } from './flit-pose'
 import { bodyBlocked, segmentHit, lineOfSight, steer, type Structures, type SteerMem } from './obstacles'
 import { pickPunchTarget, hollowOutcome, pushDir, FIST_DMG, PUSH_HOLLOW_M, type BoopOutcome } from '../shared/boop'   // M232: the bare fist
+import { kickFrom, addKick, mobKnock, type Kick } from './champ-moves'   // BETA M357 s3: knockback (?hollows2=1 / ?champ2=1)
 
 export interface Terrain {
   heightAt: (x: number, z: number) => number
@@ -93,6 +94,9 @@ export interface Spit { x: number; y: number; z: number; vx: number; vy: number;
   splash?: number
   /** M156 s3: drawn only (the host's shot, on a guest's screen) */
   ghost?: boolean
+  /** BETA M357 s3 (?champ2=1): a volley glob LOBBED on a ~3 s arc to a marked spot: its own gravity `g`, no direct hit, it splashes
+   *  `splashR` m where it lands (champ-moves.ts VOLLEY2); tx/tz = the marked spot, t0 = its flight time */
+  lob?: { tx: number; tz: number; g: number; splashR: number; t0: number }
   /** M357 model s2: grey FLUNG off the reworked champion (drawn in the goop, not as a lit spit) */
   fling?: boolean }
 export interface Round { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; dmg: number; crit: number
@@ -225,6 +229,8 @@ export interface Combat {
   hollows2?: boolean; h2?: { fx: number; fz: number; vx: number; vz: number }
   /** BETA M357 s1 (?champ2=1, default off): the reworked champion (champ2.ts): rooted until roused, tears free, sheds crawlers */
   champ2?: boolean
+  /** BETA M357 s3: this frame's shove on MY keeper (champ-moves.ts; the layer hands it to the walker and clears it). Unset flags off */
+  kick?: Kick
   /** #1651 (Alex 11-19: Hollows hunt guests too): the HOST's party mates here, by their synced spot. Each Hollow chases the
    *  NEAREST keeper (me or one of these); what reaches one of them is an event ('hurt-other'), never my hp. Unset = solo. */
   others?: { id: string; x: number; y: number; z: number }[]
@@ -277,7 +283,7 @@ export type CombatEvent =
   | { kind: 'skin'; absorbed: number }
   | { kind: 'skin-pop' }
   /** #1651 (host only): a Hollow's blow or spit reached ANOTHER keeper in the party; `dmg` is RAW (their frame applies there) */
-  | { kind: 'hurt-other'; id: string; dmg: number }
+  | { kind: 'hurt-other'; id: string; dmg: number; k?: Kick }   // k (M357 s3): its shove, rides the hurt row
   | { kind: 'pickup'; amount: number }
   /** M245 s2: `hand` = which gun of a pair fired (the Twins alternate, LEFT first); unset = a single gun */
   | { kind: 'fired'; hand?: 'left' | 'right' }
@@ -862,9 +868,10 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
         if (!h.hitThisLunge && !unarmed && Math.hypot(feet.x - h.x, feet.z - h.z) < W.hitReach * (k.hit ?? 1) && Math.abs(feet.y - h.y) < 1.6 && k.hp > 0 && sees(T, h.x, h.y + BODY_Y, h.z, feet.x, feet.y + 0.9, feet.z)) {
           h.hitThisLunge = true
           hurtKeeper(c, W.damage)
+          if (c.hollows2) c.kick = addKick(c.kick, kickFrom(h.x, h.z, feet.x, feet.z, mobKnock(h.kind, h.mass), h.lx, h.lz))   // M357 s3: a blow shoves
         }
         if (!h.hitThisLunge && !unarmed && c.others) for (const o of c.others) if (Math.hypot(o.x - h.x, o.z - h.z) < W.hitReach && Math.abs(o.y - h.y) < 1.6) {
-          h.hitThisLunge = true; c.events.push({ kind: 'hurt-other', id: o.id, dmg: W.damage }); break   // #1651: their frame applies on their side
+          h.hitThisLunge = true; c.events.push({ kind: 'hurt-other', id: o.id, dmg: W.damage, ...(c.hollows2 ? { k: kickFrom(h.x, h.z, o.x, o.z, mobKnock(h.kind, h.mass), h.lx, h.lz) } : {}) }); break   // #1651: their frame applies on their side
         }
         if (h.t <= 0) { h.state = 'recover'; h.t = W.recover }
         break
@@ -919,17 +926,17 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
   // spits
   for (const p of c.spits) {
     const px0 = p.x, py0 = p.y, pz0 = p.z
-    p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vy -= 2.5 * dt; p.life -= dt
+    p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vy -= (p.lob ? p.lob.g : 2.5) * dt; p.life -= dt
     if (throughGround(T, px0, py0, pz0, p.x, p.y, p.z)) { p.life = 0; if (p.splash) splash(c, T, p, { x: p.x, y: T.heightAt(p.x, p.z), z: p.z }, feet); continue }
     const wall = T.structures ? segmentHit(T.structures, px0, py0, pz0, p.x, p.y, p.z) : null
     if (wall) { p.life = 0; impact(c, wall, 'spit'); if (p.splash) splash(c, T, p, wall, feet); continue }   // M117 s3: it splashes on the wall; the keeper behind is untouched
     const top = solidTop(c, p.x, p.z)
     if (top !== null && p.y < top) { p.life = 0; continue }   // stopped by a raised piece
     const bx = p.x - feet.x, bz = p.z - feet.z, by = p.y - (feet.y + 0.9)
-    if (!p.ghost && k.hp > 0 && bx * bx + bz * bz < (FLOATER.spitR + 0.35 * (k.hit ?? 1)) ** 2 && Math.abs(by) < 1.0) {
+    if (!p.ghost && !p.lob && k.hp > 0 && bx * bx + bz * bz < (FLOATER.spitR + 0.35 * (k.hit ?? 1)) ** 2 && Math.abs(by) < 1.0) {
       p.life = 0; hurtKeeper(c, p.dmg ?? FLOATER.damage)
     }
-    if (p.life > 0 && c.others) for (const o of c.others) {   // #1651: a spit can reach a party mate
+    if (p.life > 0 && c.others && !p.lob) for (const o of c.others) {   // #1651: a spit can reach a party mate
       const ox = p.x - o.x, oz = p.z - o.z, oy = p.y - (o.y + 0.9)
       if (ox * ox + oz * oz < (FLOATER.spitR + 0.35) ** 2 && Math.abs(oy) < 1.0) { p.life = 0; c.events.push({ kind: 'hurt-other', id: o.id, dmg: p.dmg ?? FLOATER.damage }); break }
     }
@@ -967,8 +974,9 @@ function splash(c: Combat, T: Terrain, p: Spit, at: { x: number; y: number; z: n
   const v = Math.hypot(p.vx, p.vy, p.vz) || 1, bx = at.x - (p.vx / v) * 0.15, by = at.y - (p.vy / v) * 0.15 + 0.05, bz = at.z - (p.vz / v) * 0.15
   const reach = (o: { x: number; y: number; z: number }, r: number) => Math.hypot(o.x - at.x, o.z - at.z) < r && Math.abs(o.y - at.y) < 1.8 && sees(T, bx, by, bz, o.x, o.y + 0.9, o.z)
   let hurt = false
-  if (c.keeper.hp > 0 && reach(feet, FLOATER.splashR * (c.keeper.hit ?? 1))) { hurtKeeper(c, p.splash ?? 0); hurt = true }
-  if (c.others) for (const o of c.others) if (reach(o, FLOATER.splashR)) c.events.push({ kind: 'hurt-other', id: o.id, dmg: p.splash ?? 0 })
+  const R = p.lob ? p.lob.splashR : FLOATER.splashR   // M357 s3: a champion's glob splashes wider; a guest's copy (ghost) only shows
+  if (!p.ghost && c.keeper.hp > 0 && reach(feet, R * (c.keeper.hit ?? 1))) { hurtKeeper(c, p.splash ?? 0); hurt = true }
+  if (c.others && !p.ghost) for (const o of c.others) if (reach(o, R)) c.events.push({ kind: 'hurt-other', id: o.id, dmg: p.splash ?? 0 })
   c.splashes = (c.splashes ?? 0) + 1
   c.events.push({ kind: 'splash', x: at.x, y: at.y, z: at.z, hurt })
 }
