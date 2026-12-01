@@ -22,6 +22,10 @@ import { dismissStartCard } from './lib/start-card.mts'
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m349')
+// --old: the pre-M349 game, replayed on a build that has the fix. Before M349 useAccount read /api/auth/session ONCE on mount;
+// every later read is M349's. --old answers each later read on A's game tab with what the first one said (signed out), so the
+// run shows what the old game did. Expect FAIL with it (the counterfactual), PASS without.
+const OLD = process.argv.includes('--old')
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const errs: string[] = [], fails: string[] = []
@@ -61,6 +65,11 @@ const open = async (tag: string, who: { id: string; name: string } | null) => {
 }
 try {
   const A = await open('A', null), B = await open('B', KB)
+  if (OLD) {
+    await A.p.setRequestInterception(true)
+    A.p.on('request', r => { if (r.url().includes('/api/auth/session')) void r.respond({ status: 200, contentType: 'application/json', body: '{"session":null}' }); else void r.continue() })
+    console.log('   --old: A\'s game tab hears only the mount-time session (the pre-M349 game)')
+  }
   const aLook = await A.p.evaluate(() => localStorage.getItem('ather:mp:id'))
   ok(!!aLook, `A is a fresh guest keeper (${aLook})`)
   const both = await poll(async () => { const r = await roster(B.p); return r.length === 2 && r.some(m => m.look === aLook) }, 90000)
