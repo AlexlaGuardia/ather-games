@@ -5,6 +5,8 @@
 //   tab does nothing) -> its click opens the Journal (exactly one open line) -> Morel W4 exact, the line glows -> E -> Morel W5 exact
 //   -> the click on the quest line unlocks: pack shut, block saved done, the director on Bonn by a TRAIL with its '!'.
 //   Leg 2: a keeper at the block presses Esc -> it ends (saved done, unlocked, on to Bonn).
+// s2: leg 3 W6 (Bonn's pruner dial), leg 4 the Wilds (W9/W10 map, W11 draw, W12 dry clip as far as headless drives it); W1 shows
+// no 'Click to play' overlay; the lit Journal tab is full strength.
 // Lines = lark batch 12-01d MAIN (athernyx 8bb05b3), literals HERE so prod is read against canon, not against the build.
 //   npx tsx scripts/m351-walkthrough-check.mts [--url https://ather.games] [--out docs/looks/m351-2026-12-01]
 import puppeteer, { type Page } from 'puppeteer-core'
@@ -14,6 +16,8 @@ import { GLADE_LINES } from '../src/app/shimmer/open/ather/glade-tutorial-lines'
 import { ANSWERS } from '../src/app/shimmer/open/ather/greg-talk'
 import { gladeNewbornSpot, GLADE_TILE } from '../src/app/shimmer/open/ather/glade-cluster'
 import { SPOT_KEY } from '../src/app/shimmer/open/ather/last-spot'
+import { gateToWilds } from './lib/glade-gate.mts'
+import { pickTarget } from '../src/app/shimmer/open/ather/first-settlement'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m351-2026-12-01')
 mkdirSync(out, { recursive: true })
@@ -22,7 +26,14 @@ const CANON = {
   W2: 'Your pack keeps what you pick up, and what you find out along the way.',
   W4: 'This is where you keep track of what you are doing.',
   W5: 'Follow a quest and a trail lights the way. Try the one that is here.',
+  W6: 'Click the glowing dial and you will see what your pruner is for.',
+  W9: 'Press M',
+  W10: 'See that on your map? Hollow ground. It creeps if nobody pushes it back.',
+  W11card: 'Press R',   // lark's MAIN is `Hold R`; a hold STOWS in the build, a tap draws (flagged for @lark)
+  W11: 'R draws your gun, and the number beside it counts your rounds.',
+  W12card: 'Press E', W12: 'Empty. Reload when you can.',
 }
+const overlay = (p: Page) => J(p, `/Click to (play|resume)/.test(document.body.innerText)`)
 const L = (id: string) => GLADE_LINES[id]?.text ?? `<${id}>`
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const fails: string[] = [], errs: string[] = []
@@ -80,6 +91,7 @@ const clickSel = async (p: Page, sel: string) => { const h = await p.$(sel); if 
   ok(ls[ls.length - 1] === L('greg.b1.wilds.4'), `Greg's send line was the last read (wilds.4: "${(ls[ls.length - 1] ?? '').slice(0, 50)}")`)
   ok(await poll(async () => (await walk(p)) === 'W1', 8000), `W1: the walkthrough starts once his talk closes (${await walk(p)}, beat ${(await tb(p))?.beat})`)
   ok(await card(p) === CANON.W1, `W1: the card reads "${await card(p)}"`)
+  ok(!(await overlay(p)), "W1 (s2 polish): no 'Click to play' overlay under the lock")
   await shot(p, 'w1-press-i')
   // nothing else registers: a bubble-phase recorder on window stands where the page's own key handlers (walker, page, pack) listen
   await J(p, `(() => { window.__keysSeen = []; window.addEventListener('keydown', e => window.__keysSeen.push(e.code)) })()`)
@@ -103,6 +115,8 @@ const clickSel = async (p: Page, sel: string) => { const h = await p.$(sel); if 
   await clickSel(p, '[data-walk-advance]')
   ok(await walk(p) === 'W3', `W3: a click on Morel's line goes on (${await walk(p)})`)
   ok(await poll(() => J(p, `!!document.querySelector('[data-pack-tab="journal"][data-walk-glow]') && document.querySelectorAll('[data-walk-glow]').length === 1`), 3000), 'W3: the Journal tab glows, nothing else')
+  const jt = await J(p, `(() => { const e = document.querySelector('[data-pack-tab="journal"]'); const c = getComputedStyle(e); return { op: c.opacity, w: e.getBoundingClientRect().width } })()`)
+  ok(jt.op === '1' && jt.w >= 34, `W3 (s2 polish): the lit Journal tab is full strength and bigger (opacity ${jt.op}, ${jt.w.toFixed(0)} px)`)
   await shot(p, 'w3-journal-glow')
   await clickSel(p, '[data-pack-tab="character"]'); await p.keyboard.press('KeyE'); await sleep(300)
   ok(await panel(p) === 'pack-bag' && await walk(p) === 'W3', `W3: the Character tab / E do nothing (${await panel(p)})`)
@@ -136,6 +150,75 @@ const clickSel = async (p: Page, sel: string) => { const h = await p.$(sel); if 
   await p.keyboard.press('Escape'); await sleep(1000)
   ok(await walk(p) === null && await panel(p) === null && (await tut(p))?.walk?.pack === 'done', `Esc ends the block: unlocked, pack shut, saved done (panel ${await panel(p)})`)
   ok(await poll(async () => (await tb(p))?.beat === 'bonn', 5000), 'Esc leg: on to Bonn')
+  await p.close()
+}
+
+// ── leg 3 (s2): W6, Bonn's pruner dial ──
+{
+  const p = await open('dial')
+  ok(await poll(async () => (await walk(p)) === 'W6', 12000), `W6: with Bonn's pruner in its socket the dial block is up (${await walk(p)}, beat ${(await tb(p))?.beat})`)
+  ok(await line(p) === CANON.W6 && await J(p, `document.querySelector('[data-walk-speaker]')?.textContent`) === 'Bonn', `W6: Bonn "${await line(p)}"`)
+  ok(await J(p, `!!document.querySelector('[data-dial-btn="forestry"][data-walk-glow]')`), 'W6: the pruner\'s dial glows')
+  ok(!(await J(p, `!!document.querySelector('[data-tool-beat]')`)), 'W6: M194\'s prompt line steps aside (Bonn says it)')
+  ok(!(await overlay(p)), "W6: no 'Click to play' under the lock")
+  await shot(p, 'w6-dial-bonn')
+  for (const k of ['KeyE', 'KeyI', 'KeyU', 'KeyM']) { await p.keyboard.press(k as any); await sleep(250) }
+  await p.mouse.click(640, 300); await sleep(500)
+  ok(await walk(p) === 'W6' && await panel(p) === null, `W6: E / I / U / M / a world click do nothing (panel ${await panel(p)})`)
+  await clickSel(p, '[data-dial-btn="forestry"]'); await sleep(1000)
+  const tp = await J(p, `document.querySelector('[data-tool-panel]')?.getAttribute('data-tool-panel') ?? null`)
+  ok(tp === 'forestry', `W6: the dial click opened the pruner's panel (${tp})`)
+  const t6 = await tut(p)
+  ok(await walk(p) === null && t6?.walk?.dial === 'done' && t6?.dial === 'done', `W6: unlocked, saved done, M194 cleared (walk ${JSON.stringify(t6?.walk)}, dial ${t6?.dial})`)
+  await shot(p, 'w6-panel')
+  await p.close()
+}
+// ── leg 4 (s2): the Wilds, at the big one (W11 -> W9/W10 -> W12) ──
+{
+  const p = await open('bigone')
+  const A = (k: string, ...a: unknown[]) => p.evaluate((k: string, a: unknown[]) => (window as any).__ather[k](...a), k, a)
+  const g = { x: -212, z: 212 }, sx = g.x + 2.4, sz = g.z - 0.4
+  await A('gladeAt', sx, sz, Math.atan2(-(g.x - sx), -(g.z - sz))); await sleep(1500)
+  await p.keyboard.press('KeyE'); await gateToWilds(p)
+  ok(await poll(async () => (await A('zone')) === 'wilds', 60000), `W9-W12 leg: through the gate into the Wilds (${await A('zone')})`)
+  await poll(() => p.evaluate(() => (window as any).__settlement?.()?.y != null), 60000); await sleep(2500)
+  // the map block comes first on arrival (W11 waits for the big one in reach)
+  ok(await poll(async () => (await walk(p)) === 'W9', 15000), `W9: in the Wilds after Chamomile's ask, the Press M card (${await walk(p)})`)
+  ok(await card(p) === CANON.W9 && !(await overlay(p)), `W9: "${await card(p)}", no overlay`)
+  await shot(p, 'w9-press-m')
+  await p.keyboard.press('KeyI'); await sleep(400)
+  ok(await walk(p) === 'W9' && await panel(p) === null, 'W9: I does nothing')
+  await p.keyboard.press('KeyM'); await sleep(1500)
+  ok(await panel(p) === 'fold-map' && await walk(p) === 'W10', `W10: M opened the map (${await panel(p)}, ${await walk(p)})`)
+  ok(await line(p) === CANON.W10 && await J(p, `document.querySelector('[data-walk-speaker]')?.textContent`) === 'Chamomile', `W10: Chamomile "${await line(p)}"`)
+  ok(await J(p, `!!document.querySelector('[data-legend-state="hollow"][data-walk-glow]')`), 'W10: the hollow ground (legend) glows')
+  await shot(p, 'w10-map-chamomile')
+  await p.keyboard.press('KeyE'); await sleep(1200)
+  ok(await walk(p) === null && await panel(p) === null && (await tut(p))?.walk?.map === 'done', `W10: E ends it, map shut, saved done (panel ${await panel(p)})`)
+  // in reach of the big one, hands free
+  // the seed has no m70node (Chamomile's ask picks it in play): pick it as acceptM70 does, written into the save
+  const all = ((await A('nodes').catch(() => [])) as any[]) ?? [], big = pickTarget(all.filter((n: any) => n.infected !== false))
+  if (big) await p.evaluate((id: string) => { const k = Object.keys(localStorage).find(k => k.endsWith('open.tutorial.v1'))!; const t = JSON.parse(localStorage.getItem(k)!); t.m70node = t.m70node ?? id; localStorage.setItem(k, JSON.stringify(t)) }, big.id)
+  if (big) {
+    await A('tp', big.x + 20, big.z + 20).catch(() => null); await sleep(2500)
+    ok(await poll(async () => (await walk(p)) === 'W11', 12000), `W11: the big one in reach, nothing in hand: the card (${await walk(p)})`)
+    ok(await card(p) === CANON.W11card && !(await overlay(p)), `W11: "${await card(p)}"`)
+    await shot(p, 'w11-press-r')
+    await p.keyboard.press('KeyR'); await sleep(900)
+    ok(await walk(p) === 'W11b' && await line(p) === CANON.W11, `W11: R drew; Morel "${await line(p)}"`)
+    ok(await J(p, `window.__ather.stance?.()?.kind ?? null`) === 'weapon', `W11: the gun is out (${JSON.stringify(await J(p, 'window.__ather.stance?.() ?? null'))})`)
+    await shot(p, 'w11-morel')
+    await p.keyboard.press('KeyE'); await sleep(800)
+    ok(await walk(p) === null && (await tut(p))?.walk?.gun === 'done', 'W11: E ends it, saved done')
+    // W12: empty the clip (clicks fire)
+    for (let i = 0; i < 40 && (await walk(p)) !== 'W12'; i++) { await p.mouse.click(640, 400); await sleep(260) }
+    if ((await walk(p)) === 'W12') {
+      ok(await card(p) === CANON.W12card && await line(p) === CANON.W12, `W12: the dry clip: "${await card(p)}" + Morel "${await line(p)}"`)
+      await shot(p, 'w12-press-e')
+      await p.keyboard.press('KeyE'); await sleep(1200)
+      ok(await walk(p) === null && (await tut(p))?.walk?.reload === 'done', 'W12: E reloads and ends it, saved done')
+    } else console.log('INFO W12 not reached headless (the clip did not run dry from clicks without pointer lock): unverified on prod')
+  } else console.log('INFO W11/W12: no big one spot headless: unverified on prod')
   await p.close()
 }
 ok(errs.length === 0, `0 page errors (${errs.slice(0, 3).join(' | ')})`)

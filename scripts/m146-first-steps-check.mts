@@ -52,6 +52,9 @@ async function open(seed?: Record<string, unknown>, born = false) {
   // it); Skip hands the talk back at wilds.2. Without this the reader stopped at the cutscene and Beat 1 never reached greg.wilds (m350's reader).
   const skipCut = async () => { if (!(await poll(() => p.evaluate(() => !!document.querySelector('[data-cutscene]')), 2500))) return; await p.evaluate(() => document.querySelector<HTMLButtonElement>('[data-cutscene-skip]')?.click()); await poll(() => p.evaluate(() => !document.querySelector('[data-cutscene]')), 8000); await poll(async () => (await opts()).length > 0, 5000) }
   const read = async (want: string[] = [], max = 16) => { const ls: string[] = [], all: string[] = []; for (let k = 0; k < max && (await opts()).length; k++) { await poll(async () => !!(await line()), 4000); ls.push(await line()); const o = await opts(); all.push(...o); await pick(want.find(w => o.includes(w))); await skipCut() } return { ls, all } }
+  // M351 (s1 bd084db7 / s2): the guided walkthrough's lock-step blocks (W1-W12) come up on the way; this check is First Steps, not the
+  // walkthrough (scripts/m351-walkthrough-check.mts walks those): each is ended with Esc, the rule's own way out (as m251-director-check)
+  const endWalk = async () => { if (await poll(() => p.evaluate(() => !!document.querySelector('[data-walk]')), 1500)) { await p.keyboard.press('Escape'); await sleep(800) } }
   const greg = async (want: string[] = []) => { await A('open', 'greg'); await poll(async () => (await opts()).length > 0, 10000); const r = await read(want); await p.keyboard.press('Escape'); await sleep(400); return r }
   const journal = () => p.evaluate(() => { const j = (window as any).__journal?.(); return j ? { ids: j.entries.filter((e: any) => !e.struck).map((e: any) => e.id), fs: j.entries.find((e: any) => e.id === 'first-steps') ?? null, active: j.prefs.active } : null }) as Promise<any>
   const invHas = async (id: string) => ((JSON.parse(await store('open.inv.v1') ?? 'null')?.slots ?? []) as any[]).some(s => s?.id === id)
@@ -70,6 +73,7 @@ async function open(seed?: Record<string, unknown>, born = false) {
   /** the gate: no flip pulse, no Rune Hold pulse, no errand goal */
   const map = async () => { await A('open', 'gate'); await sleep(1500); const ath = await p.evaluate(() => ({ flip: !!document.querySelector('[data-flip-pulse]'), stop: !!document.querySelector('[data-quest-stop]'), pin: !!document.querySelector('[data-quest-pin]') })); await p.evaluate(() => { [...document.querySelectorAll('[data-panel="fold-map"] button')].find(b => b.textContent === 'Flip map')?.dispatchEvent(new MouseEvent('click', { bubbles: true })) }); await sleep(900); const nyx = await p.evaluate(() => ({ dig: !!document.querySelector('[data-dig-door]'), goal: !!document.querySelector('[data-goal]') })); await p.keyboard.press('Escape'); await sleep(600); return { ...ath, ...nyx } }
   const step = async (tag: string, note: string, glade: number, wilds: number) => {
+    await endWalk()
     await poll(async () => (await journal())?.fs?.note === note, 8000)
     const j = await journal(), s = j?.fs ? [j.fs.where, ...(j.fs.also ?? [])] : []
     ok(j?.fs?.title === FIRST_STEPS_TITLE && j.fs.note === note, `${tag}: "${j?.fs?.title}" · "${j?.fs?.note}"`)
@@ -138,7 +142,8 @@ try {
     await p.keyboard.press('Escape'); await sleep(800); await quiet(k, 'A after the note')
     await k.greg([]); let t = await k.tut()
     for (let n = 0; n < 6 && !t.greg.wilds; n++) { await k.greg([L('greg.b1.choice.c'), L('greg.b1.choice.a'), L('greg.b1.choice.b')]); t = await k.tut() }
-    ok(t.greg.wilds && t.gifts.includes('grimoire'), `A: Greg's Beat 1 heard (${JSON.stringify(t.greg)})`)
+    ok(t.greg.wilds && !t.gifts.includes('grimoire'), `A: Greg's Beat 1 heard, no grimoire yet (M282 s2: Greg hands it once the garden is folded) (${JSON.stringify(t.greg)}, gifts ${t.gifts})`)
+    await endWalk()
     const again: string[] = []; for (let n = 0; n < 3; n++) again.push(...(await k.greg()).ls)
     ok(again.length === 3 && again.every(x => x === L('greg.b1.bark.pending')), `A: Greg thrice more: the pending bark only (${again.join(' | ')})`)
     await quiet(k, 'A after Greg x5')
