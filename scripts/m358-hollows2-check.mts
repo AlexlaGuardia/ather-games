@@ -146,7 +146,7 @@ try {
         const ps = C.hollows.filter((h: any) => h.kind === 'pooler'), big = ps.reduce((b: any, h: any) => (!b || (h.mass ?? 1) > (b.mass ?? 1) ? h : b), null)
         if (big?.form && !seen.forms.includes(big.form)) seen.forms.push(big.form)
         if (big?.lurch > 0) seen.lurch = true
-        if (big?.form === 'stalker' && !seen.stalker) { seen.stalker = { n: ps.length, mass: big.mass, hp: big.hp, drawn: !!A.walker(big.id) }; for (let i = 0; i < 3; i++) A.spawn(big.x + 0.3 + i * 0.3, big.z, 'pooler') }
+        if (big?.form === 'stalker' && !seen.stalker) { seen.stalker = { n: ps.length, mass: big.mass, hp: big.hp, drawn: !!A.walker(big.id) }; for (let i = 0; i < 3; i++) A.spawn(0.5 + i * 0.3, -26, 'pooler') }   // beside it (spawn takes the keeper-relative spot the first three took)
         if (big?.form === 'warden' || (C.clock ?? 0) - t0 > 8) { clearInterval(iv); seen.warden = big?.form === 'warden' ? { n: ps.length, mass: big.mass, hp: big.hp, drawn: !!A.walker(big.id) } : null; res(seen) }
       }, 30)
     }))
