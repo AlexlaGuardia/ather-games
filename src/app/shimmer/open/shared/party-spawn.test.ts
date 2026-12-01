@@ -1,7 +1,7 @@
 // node test: npx tsx src/app/shimmer/open/shared/party-spawn.test.ts (BETA M156 s5, Alex 12-01: "let them get spawns as well")
 // A mate alone at a grey node raises its champion (the host's sim, the host far off); the strays well up round each of us; two of us
 // together never get two lots; what is near a mate travels to them; the host far off is not shown a mate's fight.
-import { encodeSnap, nodeToWake, offFight, CHAMP_SEEN_R } from './fight-share'
+import { encodeSnap, nodeToWake, offFight, settledMates, CHAMP_SEEN_R, MATE_SETTLE_MS } from './fight-share'
 import { newCombat, stepCombat, populate, weightOf, type Combat, type CombatEvent, type Terrain } from '../ather/combat'
 import { wakeChampion } from '../ather/champion'
 import { WAKE_R, type WildsNode } from '../ather/nodes'
@@ -49,6 +49,13 @@ ok(nodeToWake([J], none, at(0, 5), undefined, WAKE_R) === J, 'alone: as ever, mi
   ok(encodeSnap(c, { x: 0, z: 0 }).h.length === 0, 'control: the s3 snapshot (host\'s spot only) carries none of the mate\'s')
   const m = encodeSnap(c, { x: 0, z: 0 }, [{ x: 400, z: 0 }]).h, inR = c.hollows.filter(h => Math.hypot(h.x - 400, h.z) < 90).length
   ok(m.length > 0 && m.length === inR, `with the mates' spots: the ${inR} within 90 m of the mate travel (${m.length})`) }
+
+// 6. a mate counts only once settled in the Wilds (prod 12-01: a mate's first synced spot (0,0) woke the centre node)
+{ const J2 = new Map<string, number>(), g = [{ id: 'g', x: 0, y: 0, z: 0 }]
+  ok(settledMates(g, J2, 1000)!.length === 0 && settledMates(g, J2, 1000 + MATE_SETTLE_MS - 1)!.length === 0, 'just arrived: not counted')
+  ok(settledMates(g, J2, 1000 + MATE_SETTLE_MS)!.length === 1, `after ${MATE_SETTLE_MS} ms: counted`)
+  settledMates([], J2, 9000); ok(settledMates(g, J2, 9001)!.length === 0, 'left and came back: waits again')
+  ok(settledMates(undefined, J2, 9002) === undefined && J2.size === 0, 'no party: none, forgotten') }
 
 if (fails) { console.error(`${fails} FAILED`); process.exit(1) }
 console.log('party-spawn: all pass')

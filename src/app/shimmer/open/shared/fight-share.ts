@@ -209,3 +209,12 @@ export function nodeToWake<N extends { x: number; z: number }>(nodes: readonly N
 /** the host is off a fight a mate raised: in a party, hosting, and further than a guest is ever shown it (CHAMP_SEEN_R) */
 export const offFight = (c: Combat, me: { x: number; z: number }) =>
   !c.remote && !!c.others && !!c.champ && Math.min(Math.hypot(me.x - c.champ.x, me.z - c.champ.z), Math.hypot(me.x - c.champ.nx, me.z - c.champ.nz)) > CHAMP_SEEN_R
+/** M156 s5: a mate's spot counts (to raise a champion, to people the ground round) only once they have been in the Wilds this long:
+ *  the first spot the server gives an arrival can be where they came from (prod 12-01: a mate synced at (0,0) woke the centre node). */
+export const MATE_SETTLE_MS = 3000
+export function settledMates<O extends { id: string }>(others: readonly O[] | undefined, joined: Map<string, number>, now: number): O[] | undefined {
+  if (!others) { joined.clear(); return undefined }
+  for (const id of [...joined.keys()]) if (!others.some(o => o.id === id)) joined.delete(id)
+  for (const o of others) if (!joined.has(o.id)) joined.set(o.id, now)
+  return others.filter(o => now - joined.get(o.id)! >= MATE_SETTLE_MS)
+}
