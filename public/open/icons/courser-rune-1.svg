@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Driver's Rune, Cut: a blankstone tablet with a plain ring carved in it, unlit (no glyph is canon). Code-drawn filler (tools/art/courser_part_icons.py). -->
+  <ellipse cx="16" cy="27.5" rx="10.5" ry="2.2" fill="#000" opacity=".25"/>
+  <path d="M16 5.4 L24.6 10.2 L24.6 20.6 L16 25.4 L7.4 20.6 L7.4 10.2 Z" fill="#8e8980" stroke="#2a2622" stroke-width=".9" stroke-linejoin="round"/><path d="M16 6.6 L23.6 10.8 L23.6 20 L16 24.2 L8.4 20 L8.4 10.8 Z" fill="#a8a39a"/><circle cx="16" cy="15.4" r="4.6" fill="none" stroke="#6a665e" stroke-width="1.4"/><circle cx="16" cy="15.4" r="4.6" fill="none" stroke="#c6c1b6" stroke-width=".4" transform="translate(.5 .6)"/><path d="M10 11.6 l1.2 -.6 M21 20 l1 -.7" stroke="#7a766e" stroke-width=".5"/>
+</svg>

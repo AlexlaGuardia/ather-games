@@ -34,7 +34,7 @@ import { useLoadout, setLoadout, getLoadout, claimKaelsArms } from '../shared/lo
 import { buyGun, buySigil, shopName, GUN_PRICES, SIGIL_PRICE, SIGIL_ITEM, buySight, stockOf as gunStockOf, shopGunsOf, SIGHT_PRICES } from './gun-shop'   // furniture has its own stockOf
 import { ownedSights, sightName, fittedSight, fitSight, unfitSight } from '../shared/gun-fit'   // M81 s3a; M178 s2: fit / take off at the counter
 import { RANGE_GUNS } from '../shared/gunplay'
-import { yardRows, buyPart, slotName } from './courser-yard'
+import { yardRows, buyPart, slotName, yardPartIcon } from './courser-yard'
 import { PART_LABEL } from '../courser-build'   // M342: a part's own 'does' line on the card
 import { makeOfTown, modelsOfMake, buyCourser, DARTER_MODEL } from './courser-lot'
 import { useFleet, getFleet, setFleet } from '../shared/fleet'
@@ -309,12 +309,13 @@ const countIn = (inv: { slots: ({ id: string; n: number } | null)[] }, id: strin
 /** THE COURSER YARD (BETA M14, Magii RULED 11-18): the courser trade's town shop. The garage's three part ladders, at the garage's
  *  prices and deed gates (business/courser-yard.ts); a bought part fits from the garage (G while driving). No name, no keeper:
  *  plain copy. Whole coursers wait on Alex.
- *  BETA M342: drawn by the one shop grid (M316) like every other counter. A part has no icon yet (the grid's initials chip). */
+ *  BETA M342: drawn by the one shop grid (M316) like every other counter. M344: each part wears its code-drawn icon
+ *  (tools/art/courser_part_icons.py; canon names, no canon look: a symbol of the part, the tier read from its material). */
 function CourserYardPanel({ ledger, setLedger, onClose }: { ledger: Ledger; setLedger: (l: Ledger) => void; onClose: () => void }) {
   const [msg, setMsg] = useState<string | null>(null)
   const rows = yardRows(ledger)
   const items: ShopItem[] = rows.map(r => ({
-    id: `${r.slot}-${r.tier}`, itemId: `${r.slot}_${r.tier}`, name: r.name, price: r.price, max: 1,
+    id: `${r.slot}-${r.tier}`, itemId: `${r.slot}_${r.tier}`, icon: yardPartIcon(r.slot, r.tier), name: r.name, price: r.price, max: 1,
     line: `${slotName(r.slot)}${r.deeds ? ` · ${r.deeds} deeds` : ''}`, effect: PART_LABEL[r.slot].does,
     status: r.state === 'owned' ? 'Yours' : r.state === 'later' ? 'Not yet' : undefined,
     attrs: { part: `${r.slot}-${r.tier}`, state: r.state },

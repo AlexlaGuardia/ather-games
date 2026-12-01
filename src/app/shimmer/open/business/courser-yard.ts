@@ -21,3 +21,6 @@ export function yardRows(l: Ledger): PartRow[] {
 
 export const slotName = (s: Slot) => PART_LABEL[s].name
 export const buyPart = (l: Ledger, slot: Slot, tier: Tier) => buy(l, slot, tier)
+
+/** M344: a part's shop icon, code-drawn by tools/art/courser_part_icons.py (public/open/icons/courser-<slot>-<tier>.svg) */
+export const yardPartIcon = (slot: Slot, tier: Exclude<Tier, 0>) => `/open/icons/courser-${slot}-${tier}.svg`

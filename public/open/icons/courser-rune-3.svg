@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Driver's Rune, Living: the tablet's ring alight, breathing light out of the stone. Code-drawn filler (tools/art/courser_part_icons.py). -->
+  <ellipse cx="16" cy="27.5" rx="10.5" ry="2.2" fill="#000" opacity=".25"/>
+  <circle cx="16" cy="15.4" r="12" fill="#eef4ff" opacity=".28"/><path d="M16 5.4 L24.6 10.2 L24.6 20.6 L16 25.4 L7.4 20.6 L7.4 10.2 Z" fill="#8e8980" stroke="#2a2622" stroke-width=".9" stroke-linejoin="round"/><path d="M16 6.6 L23.6 10.8 L23.6 20 L16 24.2 L8.4 20 L8.4 10.8 Z" fill="#b2ada4"/><circle cx="16" cy="15.4" r="6.4" fill="#ffffff" opacity=".55"/><circle cx="16" cy="15.4" r="4.6" fill="none" stroke="#d4e4f6" stroke-width="1.8"/><circle cx="16" cy="15.4" r="4.6" fill="none" stroke="#ffffff" stroke-width=".8"/><path d="M4.6 11 q-1.6 4.4 0 8.8 M27.4 11 q1.6 4.4 0 8.8 M2.6 9.6 q-2.4 5.8 0 11.6 M29.4 9.6 q2.4 5.8 0 11.6" fill="none" stroke="#ffffff" stroke-width=".7" opacity=".75"/>
+</svg>

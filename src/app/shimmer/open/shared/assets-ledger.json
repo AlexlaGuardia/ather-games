@@ -1114,5 +1114,14 @@
   "first30": false,
   "row": "M298",
   "note": "Signed canon (280f88a4); options-exit.test pins it."
+ },
+ {
+  "id": "courser-part-icons",
+  "area": "items-icons",
+  "name": "Courser yard part icons (9: Cell..Living)",
+  "status": "review",
+  "first30": false,
+  "row": "M344",
+  "note": "Code-drawn (tools/art/courser_part_icons.py), canon names, no canon look: core canister / trim strip / rune tablet, tier by material. Check: scripts/courseryard-check.mts. Shot docs/looks/m344-2026-12-01/."
  }
 ]

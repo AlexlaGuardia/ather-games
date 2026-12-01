@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Channel Trim, Inlaid: the iron strip with a mana channel inlaid along it, softly lit. Code-drawn filler (tools/art/courser_part_icons.py). -->
+  <ellipse cx="16" cy="27.5" rx="10.5" ry="2.2" fill="#000" opacity=".25"/>
+  <path d="M4.4 21.4 Q15 9.6 27.6 10.6 L27.6 15.8 Q16.6 15.2 6.6 25.8 Z" fill="#6a6e74" stroke="#2a2622" stroke-width=".9" stroke-linejoin="round"/><path d="M5.4 21.2 Q15.2 10.4 27 11.4" fill="none" stroke="#9a9ea4" stroke-width=".8" opacity=".9" stroke-linecap="round"/><circle cx="7" cy="22.6" r=".9" fill="#4a4e54" stroke="#2a2622" stroke-width=".4"/><circle cx="25.8" cy="13.2" r=".9" fill="#4a4e54" stroke="#2a2622" stroke-width=".4"/><path d="M8.6 22.4 Q16.4 14.8 24 14.2" fill="none" stroke="#eef4ff" stroke-width="2.6" opacity=".35" stroke-linecap="round"/><path d="M8.6 22.4 Q16.4 14.8 24 14.2" fill="none" stroke="#2a3444" stroke-width="1.5" stroke-linecap="round"/><path d="M8.6 22.4 Q16.4 14.8 24 14.2" fill="none" stroke="#d4e4f6" stroke-width=".8" stroke-linecap="round"/>
+</svg>

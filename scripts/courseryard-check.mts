@@ -1,6 +1,6 @@
 // THE COURSER YARD (BETA M14): a keeper walks to Ashfeld's courser yard door, the real E opens the yard, its racks hold the three part
 // ladders (Core / Trim / Rune, three tiers each), Core I is bought (Marks drop by trade.ts' price, the garage now owns it), tier II
-// waits on deeds, and the map carries the yard's mark. The purse is seeded (a fresh 1500 cannot afford a part: prices are trade.ts').
+// waits on deeds, and the map carries the yard's mark. M344: each of the nine tiles shows its own loaded part icon. The purse is seeded (a fresh 1500 cannot afford a part: prices are trade.ts').
 //   npx tsx scripts/courseryard-check.mts [--url https://ather.games]
 import puppeteer from 'puppeteer-core'
 import { readFileSync, mkdirSync } from 'node:fs'
@@ -44,6 +44,8 @@ await p.screenshot({ path: `${out}/yard.png` })
 if (!res.panel) await done(false, 'FAIL: E did not open the courser yard')
 res.title = await p.evaluate(() => (document.querySelector('[data-panel="courser-yard"]')?.textContent ?? '').slice(0, 40))
 res.parts = await p.evaluate(() => [...document.querySelectorAll('[data-panel="courser-yard"] [data-part]')].map(e => `${(e as HTMLElement).dataset.part}:${(e as HTMLElement).dataset.state}`))
+// M344: every part tile wears its own drawn icon (loaded, not the grid's initials chip)
+res.icons = await p.evaluate(() => [...document.querySelectorAll('[data-panel="courser-yard"] [data-shop-tile]')].map(t => { const i = t.querySelector('img'); return i ? `${(t as HTMLElement).dataset.shopTile}:${new URL(i.src).pathname}:${i.complete && i.naturalWidth > 0 ? 'ok' : 'broken'}` : `${(t as HTMLElement).dataset.shopTile}:chip` }))
 res.marksBefore = (await ledger()).marks
 // M342: the yard is the one shop grid now: the part is a tile, its Buy is on the side card
 await p.evaluate(() => document.querySelector<HTMLElement>('[data-panel="courser-yard"] [data-shop-tile="core-1"]')?.click()); await sleep(500)
@@ -55,8 +57,9 @@ res.core2 = await p.evaluate(() => (document.querySelector('[data-part="core-2"]
 await p.screenshot({ path: `${out}/yard-bought.png` })
 await p.keyboard.press('Escape'); await sleep(300); await p.keyboard.press('KeyM'); await sleep(1500)
 res.mapMarks = await p.evaluate(() => document.querySelector('[data-map="base"]')?.getAttribute('data-shop-marks') ?? null)
-const parts = res.parts as string[]
+const parts = res.parts as string[], icons = res.icons as string[]
 const pass = !!res.reach && !!res.panel && /The courser yard/.test(String(res.title)) && parts.length === 9
+  && icons.length === 9 && icons.every(x => /^(core|trim|rune)-([123]):\/open\/icons\/courser-\1-\2\.svg:ok$/.test(x))
   && parts.filter(x => /-1:buy$/.test(x)).length === 3 && res.marksBefore === SEED && res.buy === true && res.marksAfter === SEED - TIER_PRICE[1]
   && (res.owned as any)?.core === 1 && res.core1 === 'owned' && res.core2 === 'later' && String(res.mapMarks ?? '').includes(KEY) && errs.length === 0
 await done(pass, pass ? 'PASS' : 'FAIL')
