@@ -73,8 +73,9 @@ try {
     const shoot = () => h.evaluate(() => { const c = (window as any).__ather.combat(), q = c.champ; if (!q) return; for (let i = 0; i < 3; i++) c.rounds.push({ x: q.x + 2.2, y: q.y + 2.3, z: q.z, vx: -60, vy: 0, vz: 0, life: 0.5, dmg: 90, crit: 90 }) })
     ok(await poll(async () => { await tough(h); await shoot(); const q = await champ(h); return q?.tearing || q?.root === 0 }, 60000), `3. hurt, it ROUSES: the tear winds up (${JSON.stringify(await champ(h))})`)
     ok(await poll(async () => { await tough(h); return (await champ(h))?.root === 0 }, 10000), '4. it TEARS FREE (root 0)')
-    const f0 = await champ(h); await sleep(4000); const f1 = await champ(h)
-    ok(f1 && Math.hypot(f1.x - f1.nx, f1.z - f1.nz) > 2, `4. torn free it comes off the column (${f1 && Math.hypot(f1.x - f1.nx, f1.z - f1.nz).toFixed(1)} m; was ${f0 && Math.hypot(f0.x - f0.nx, f0.z - f0.nz).toFixed(1)})`)
+    // a swiftshader page steps the sim slowly (frames are clamped), so wait on the distance, not on a clock (edesk 12-01: 0.0 m after a 4 s sleep)
+    const tf = await poll(async () => { await tough(h); const q = await champ(h); return q && Math.hypot(q.x - q.nx, q.z - q.nz) > 2 }, 45000), f1 = await champ(h)
+    ok(tf, `4. torn free it comes off the column (${f1 && Math.hypot(f1.x - f1.nx, f1.z - f1.nz).toFixed(1)} m in ${tf.toFixed(1)} s)`)
     for (let i = 0; i < 6; i++) { await tough(h); await shoot(); await sleep(600) }
     const r = await h.evaluate(() => { const w = (window as any).__c2; return { log: w.log, crawl: w.crawl.size, maxLive: w.maxLive } })
     console.log('   states:', r.log.join(' > '))
