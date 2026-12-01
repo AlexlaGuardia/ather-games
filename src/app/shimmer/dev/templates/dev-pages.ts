@@ -225,6 +225,14 @@ export const DEV_PAGES: DevPage[] = [
     keywords: ['walker', 'hollow', 'shambler', 'look', 'goop'],
   },
   {
+    path: '/shimmer/dev/champion',
+    title: 'The Champion Bench',
+    blurb: 'The reworked Hollow champion (M357), three silhouettes beside a keeper: rooted in its column or torn free, day or night.',
+    group: 'glass',
+    era: 'live',
+    keywords: ['champion', 'hollow', 'boss', 'look', 'goop', 'm357'],
+  },
+  {
     // M214: KEPT. The live Options > dev panel links here, and BirthScreen writes the live keeper's
     // birth rune (keeperKey(BIRTH_KEY)), the same screen open/birth-gate.tsx mounts. So it serves the open world.
     path: '/shimmer/play3d/birth',
