@@ -10,8 +10,11 @@ import { SEASON } from './network'
 import { settlementLots, tradeBuilding, setTradeBlueprint, setSettlementBoxes, lotBoxes, lotPadOf, tradeBlueprintId, TRADES, type SettlementLot } from './settlement-lots'
 import { parseHouse, placeBlueprint } from './plot-blueprint'
 import { BlueprintStack } from './blueprint-stack'
+import { Staged } from '../shared/staged-mount'
 
 const PAD = '#cdb88e'
+/** where the camera stood last frame (the houses' stage priority; network-scene's keeperNow is not imported: it imports this file) */
+const keeper = { x: 0, z: 0 }
 export const BUILD_R = 110   // = network-scene FOLK_DRAW_R (kept literal: network-scene imports this file)
 
 function Lot({ l, y }: { l: SettlementLot; y: number }) {
@@ -26,7 +29,7 @@ function Lot({ l, y }: { l: SettlementLot; y: number }) {
 
 export function SettlementBuildings({ net, loaded }: { net: Network; loaded: (x: number, z: number) => number | null }) {
   const [near, setNear] = useState<string[]>([]), [rev, setRev] = useState(0)
-  const acc = useRef(0), fetched = useRef(false)
+  const acc = useRef(1), fetched = useRef(false)   // M44: acc starts full, so an arrival's houses are read on the first frame (behind the veil)
   useEffect(() => {
     if (fetched.current) return; fetched.current = true
     let alive = true
@@ -36,6 +39,7 @@ export function SettlementBuildings({ net, loaded }: { net: Network; loaded: (x:
     return () => { alive = false; window.removeEventListener('settlement-blueprints', on) }
   }, [])
   useFrame(({ camera }, dt) => {
+    keeper.x = camera.position.x; keeper.z = camera.position.z
     acc.current += dt; if (acc.current < 1) return; acc.current = 0
     const ids = net.settlements.filter(s => Math.hypot(s.x - camera.position.x, s.z - camera.position.z) < BUILD_R && loaded(s.x, s.z) !== null).map(s => s.id)
     setNear(cur => (cur.join() === ids.join() ? cur : ids))
@@ -50,5 +54,6 @@ export function SettlementBuildings({ net, loaded }: { net: Network; loaded: (x:
     return () => { for (const b of built) setSettlementBoxes(b.s.id, null) }
   }, [built])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { (window as unknown as { __settlements?: object }).__settlements = { built: () => built.map(b => ({ id: b.s.id, lots: b.lots.map(l => ({ id: l.id, profession: l.profession, folkId: l.folkId, x: l.x, z: l.z, yaw: l.yaw })) })) } }, [built])
-  return <>{built.flatMap(b => b.lots.map(l => <Lot key={l.id + rev} l={l} y={loaded(l.x, l.z) ?? b.y} />))}</>
+  // M44: each house its own React commit, nearest first (shared/staged-mount.tsx): 11-21 trace, one 226 ms commit for them all
+  return <>{built.flatMap(b => b.lots.map(l => <Staged key={l.id + rev} pri={Math.hypot(l.x - keeper.x, l.z - keeper.z)}><Lot l={l} y={loaded(l.x, l.z) ?? b.y} /></Staged>))}</>
 }

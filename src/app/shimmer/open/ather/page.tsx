@@ -97,6 +97,7 @@ import { ClusterPanel, useCluster } from './cluster-panel'
 import { clusterGained } from './cluster-poll'   // P1 11-30: a failed cluster poll is not a merge
 import { clusterGround, mateWalls, mateAt, inMiddle, onPath, onMeadow } from './cluster'
 import { WildsScene } from './wilds-scene'
+import { stageIdle } from '../shared/staged-mount'   // M44: the veil waits for staged pieces
 import { FogCull } from '../shared/fog-cull-group'   // M293 s5
 import { LingstonHall } from './lingston-hall'   // M228 s1: the Grand Exchange's trade hall (stand-in spot)
 import { LINGSTON, LINGSTON_NAME, EXCHANGE_NAME, attendantAt, attendantSpots, onLingston } from './lingston'
@@ -570,12 +571,17 @@ function AtherSliceGame() {
       if (!r) { lift(); return }
       let done = false; const once = () => { if (!done) { done = true; lift() } }
       const cap = setTimeout(once, 2500)
-      requestAnimationFrame(() => requestAnimationFrame(() => {
+      // M44: staged pieces (shared/staged-mount.tsx: tile water/haze/trees/paths, settlement houses + rigs) mount one per commit;
+      // hold the veil until they have all committed (own cap), so the compile below sees them and nothing pops in after the lift
+      const t0 = performance.now()
+      let idle = 0   // idle on 3 frames running: the houses/folk queue on the zone's first useFrame, a frame after the mount
+      const settled = (go: () => void) => { const f = () => { idle = stageIdle() ? idle + 1 : 0; if (idle >= 3 || performance.now() - t0 > 4000) go(); else requestAnimationFrame(f) }; f() }
+      requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(cap); setTimeout(once, 4500); settled(() => {   // the timer = a hidden tab's rAF never coming back
         // SYNC compile, not compileAsync: three's async poll reads currentProgram.isReady on a timer, and a zone that disposes a
         // material mid-poll threw an uncaught 'reading isReady' page error on prod (folk-check 11-20). The veil is up; blocking is fine.
         try { r.gl.compile(r.scene, r.camera) } catch { /* warm-up is best effort */ }
-        clearTimeout(cap); once()
-      }))
+        once()
+      }) }))
     }, 380)
   }, [])
   const arriveRef = useRef(arrive); arriveRef.current = arrive

@@ -19,6 +19,7 @@ import { useWaterMaterial } from '../shared/water-material'   // BETA M289: styl
 import { GROUND, useGroundMaterial } from './ground-look'
 import { DAY } from '../shared/sky-palette'
 import { FogCull } from '../shared/fog-cull-group'   // M308: the void haze past the fog is not drawn
+import { Staged, tilePri } from '../shared/staged-mount'   // M44: one piece per React commit
 import { VoidHaze, VOID_FLOOR, voidShare, RIM_DARK, RIM_UNTILED, CLIFF_BLACK } from './void-look'
 const CLIFF_UNTILED = 3   // metres of pit drop past which the cliff draws untextured (the void's matte black takes it)
 
@@ -442,17 +443,19 @@ function WaterPlane({ W }: { W: Wilds }) {
 /** `off` = this tile's world offset (the group it sits in); `focus` = the keeper, in world coords. */
 export function WildsScene({ W, waymarks, focus, off, infected }: { W: Wilds; waymarks: Waymark[]; focus: Focus; off: { x: number; z: number }; infected?: ReadonlySet<string> }) {
   const greg = { ...GREG_WAYMARK, y: W.heightAt(GREG_WAYMARK.x, GREG_WAYMARK.z) }
+  // M44: the tile's pieces mount one per React commit, nearest tile first (shared/staged-mount.tsx); the ground has its own budget
+  const pri = tilePri(focus.current, off)
   return (
     <>
       <Ground W={W} focus={focus} off={off} />
       {/* M308: the haze is one mesh per tile and fades to nothing by fogFar (fog: true), so a tile's haze wholly past the fog was
           ~130k tris of invisible layers in the Springs view: the shared fog cull (shared/fog-cull.ts) stops submitting it */}
-      <FogCull><VoidHaze W={W} off={off} /></FogCull>
-      <WaterPlane W={W} />
-      <Ponds W={W} />
-      <Waterfalls W={W} />
-      <Trees W={W} focus={focus} off={off} />
-      <Crystals W={W} focus={focus} off={off} />
+      <Staged pri={pri + 4}><FogCull><VoidHaze W={W} off={off} /></FogCull></Staged>
+      <Staged pri={pri + 2}><WaterPlane W={W} /></Staged>
+      <Staged pri={pri + 3}><Ponds W={W} /></Staged>
+      <Staged pri={pri + 3}><Waterfalls W={W} /></Staged>
+      <Staged pri={pri}><Trees W={W} focus={focus} off={off} /></Staged>
+      <Staged pri={pri + 1}><Crystals W={W} focus={focus} off={off} /></Staged>
       {W.meta.name === GREG_WAYMARK.tile && <WaymarkStone w={greg} greg />}
       {waymarks.filter(w => w.tile === W.meta.name).map(w => <WaymarkStone key={w.id} w={w} dark={!!infected && !isLit(w, infected)} />)}
     </>

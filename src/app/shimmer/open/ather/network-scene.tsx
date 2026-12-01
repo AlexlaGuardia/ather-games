@@ -23,6 +23,7 @@ import { SettlementBuildings } from './settlement-buildings'
 import { GLADE_ID } from './moonwell-glade'
 import { setMapSettlements } from './tile-picture'
 import { MoglinModel, furOf } from '../shared/moglin-model'
+import { Staged, tilePri } from '../shared/staged-mount'   // M44
 import { groundMat, groundOrder } from '../shared/ground-layers'
 import { atherRibbonsOn } from '../shared/road-ribbon'
 import { tilePathRibbons } from './path-ribbons'
@@ -51,7 +52,8 @@ function TilePathRibbons({ net, W, off }: { net: Network; W: Wilds; off: { x: nu
 }
 
 export function TilePaths(props: { net: Network; W: Wilds; off: { x: number; z: number } }) {
-  return RIBBONS ? <TilePathRibbons {...props} /> : <TilePathStrips {...props} />
+  // M44: a streaming tile's path ribbons take their own React commit (shared/staged-mount.tsx), nearest tile first
+  return <Staged pri={tilePri(keeperNow, props.off) + 2}>{RIBBONS ? <TilePathRibbons {...props} /> : <TilePathStrips {...props} />}</Staged>
 }
 function TilePathStrips({ net, W, off }: { net: Network; W: Wilds; off: { x: number; z: number } }) {
   const geo = useMemo(() => {
@@ -136,7 +138,7 @@ function SettlementFolk({ net, loaded }: { net: Network; loaded: (x: number, z: 
   const [villageRev, setVillageRev] = useState(0)
   // M39: a Glade blueprint landing moves that lot's Moglin to the building's door: re-place the folk
   useEffect(() => { const on = () => setVillageRev(n => n + 1); window.addEventListener('glade-blueprints', on); window.addEventListener('settlement-blueprints', on); return () => { window.removeEventListener('glade-blueprints', on); window.removeEventListener('settlement-blueprints', on) } }, [])
-  const acc = useRef(0)
+  const acc = useRef(1)   // M44: read who is near on the FIRST frame, so an arrival's folk mount behind the veil
   useFrame(({ camera }, dt) => {
     keeperNow.x = camera.position.x; keeperNow.z = camera.position.z
     acc.current += dt; if (acc.current < 1) return
@@ -165,9 +167,11 @@ function SettlementFolk({ net, loaded }: { net: Network; loaded: (x: number, z: 
   return <>{drawn.map(d => { const p = d.stall, y = p ? loaded(p.x, p.z) : null; return p && y !== null ? <BurrStall key={p.id} x={p.x} y={y} z={p.z} yaw={p.yaw} id={p.id} /> : null })}{drawn.flatMap(d => d.spots.map((p, k) => {
     const y = loaded(p.x, p.z)   // the ground's height HERE, asked at draw (M18 reshapes ground near paths)
     return y === null ? null : (
-      <group key={p.id} position={[p.x, y, p.z]} rotation-y={p.yaw}>
-        <MoglinModel action="idle" tone={furOf(p.id)} seed={k * 1.7 + d.s.x * 0.01} />
-      </group>
+      <Staged key={p.id} pri={Math.hypot(p.x - keeperNow.x, p.z - keeperNow.z)}>{/* M44: one rig per React commit, nearest first */}
+        <group position={[p.x, y, p.z]} rotation-y={p.yaw}>
+          <MoglinModel action="idle" tone={furOf(p.id)} seed={k * 1.7 + d.s.x * 0.01} />
+        </group>
+      </Staged>
     )
   }))}</>
 }
