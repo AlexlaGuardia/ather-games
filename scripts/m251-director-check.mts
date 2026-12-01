@@ -241,6 +241,9 @@ try {
     const l6 = await talk(k, [ANSWERS.more, ANSWERS.bye], () => null)
     ok(l6.join('|') === ['greg.b1.wilds.2', 'greg.b1.wilds.3', 'greg.b1.wilds.4'].map(L).join('|'), `beat 6: wilds.2-4 read in order (${l6.length})`)
     ok((await k.tut())?.greg?.wilds === true && !(await k.opts()).length, 'beat 6: greg.wilds set, talk closed')
+    // M351 s1: the guided walkthrough (beat 6.5, lock-step W1-W5) starts here; scripts/m351-walkthrough-check.mts walks it, this one
+    // ends it with Esc (the hub's rule: Esc during a lock ends the block) and goes on to Bonn
+    if (await poll(() => p.evaluate(() => !!document.querySelector('[data-walk]')), 6000)) { await p.keyboard.press('Escape'); await sleep(800) }
     await guide(k, '07-bonn', 'bonn', 1500)
     await walkTo(k, 'bonn'); let saw9 = false
     for (let tr = 0; tr < 3; tr++) { await p.keyboard.press('KeyE'); if (await poll(async () => (await k.opts()).length > 0, 5000)) { for (let i = 0; i < 20 && (await k.opts()).length; i++) { await pickOpt(k, []); if (!saw9 && (await k.tut())?.gifts?.includes('pruner') && (await k.opts()).length) { saw9 = true; await guide(k, '09-bonn-rest (in his talk, pruner given)', /^(dial|bonn-rest)$/, 400) } } break } await walkTo(k, 'bonn') }

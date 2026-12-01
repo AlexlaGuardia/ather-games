@@ -57,6 +57,9 @@ export interface Tut {
   fs?: 'done'
   /** M194 (tool-beat.ts): the keeper has opened a tool panel, so the 'click the dial' beat is done. Absent = still owed. */
   dial?: 'done'
+  /** M351 s1 (walkthrough.ts): the guided walkthrough's lock-step blocks done ('pack' = W1-W5). Absent = still owed (to a live
+   *  tour keeper only: the director's 'walk' beat also passes once Bonn's pruner or talk is behind them). */
+  walk?: Partial<Record<'pack', 'done'>>
   /** M251 s2 (tutorial-script.ts beat 24): Greg has just folded the garden and the keeper has not stepped in yet ('owed'). Absent
    *  on every save from before it (and on every legacy keeper): their garden is never owed. */
   garden?: 'owed' | 'done'
@@ -214,6 +217,7 @@ export function parseTut(v: unknown): Tut | null {
     m70side: M70SIDES.includes(o.m70side as M70Side) ? o.m70side! : 'none',
     ...(o.fs === 'done' ? { fs: 'done' as const } : {}),
     ...(o.dial === 'done' ? { dial: 'done' as const } : {}),
+    ...(o.walk && typeof o.walk === 'object' && o.walk.pack === 'done' ? { walk: { pack: 'done' as const } } : {}),
     ...(o.garden === 'owed' || o.garden === 'done' ? { garden: o.garden } : {}),
     ...(o.bag === 'owed' || o.bag === 'done' ? { bag: o.bag } : {}),
     ...(o.bed === 'done' ? { bed: 'done' as const } : {}),

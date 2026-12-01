@@ -2,6 +2,7 @@
 // M251 s2: the tutorial director. 24 beats in Part B's order, ONE guide each (Part B's kind + target); the current beat is read off the
 // save, so a reload (parse a saved copy) resumes on the same beat; a skipped stretch reads done; legacy + pre-M251 gardens never run it.
 // Also: the champion's 100 (Alex 11-28), the signed ather-nodes line (batch 11-28a § 2), and the journal hold.
+import { markWalkDone } from './walkthrough'
 import { readFileSync } from 'fs'
 import { SCRIPT, BEAT_IDS, SKIP_IDS, cutsceneAt, currentBeat, directorOn, guideHere, seedTutAt, type Ctx } from './tutorial-script'
 import { freshTut, legacyTut, parseTut, heardWelcome, heardMoglins, heardSpirits, gift, heardWilds, hearFriend, answerGate, endFirstSteps, skipStep, skipTried, socketLit, type Tut, type Gift as TutGift } from './glade-tutorial'
@@ -25,9 +26,9 @@ const MAIN = SCRIPT.filter(b => Number.isInteger(b.n)), MAIN_IDS = MAIN.map(b =>
 ok(MAIN.length === 23, `23 whole-numbered beats, Part B's 24 less beat 3 (got ${MAIN.length})`)
 ok(MAIN.map(b => b.n).join() === [1, 2, ...Array.from({ length: 21 }, (_, k) => k + 4)].join(), 'numbered 1-24 in order, no 3')
 ok(SCRIPT.every((b, i) => i === 0 || b.n > SCRIPT[i - 1].n), 'the whole script in number order')
-ok(SKIP_IDS.join() === 'tool-bonn,tool-otto' && SCRIPT.filter(b => !Number.isInteger(b.n)).map(b => `${b.n}:${b.id}`).join() === '21.1:tool-bonn,21.2:tool-otto,23.1:grimoire-talk,23.15:seeds-talk,23.17:bed-talk,23.2:grimoire', 'M72: the two tool quests sit between the thanks and home; M282: the grimoire beat (+ s3 the seed bag, s4 the spirit bed) between the fold and the garden')
+ok(SKIP_IDS.join() === 'tool-bonn,tool-otto' && SCRIPT.filter(b => !Number.isInteger(b.n)).map(b => `${b.n}:${b.id}`).join() === '6.5:walk,21.1:tool-bonn,21.2:tool-otto,23.1:grimoire-talk,23.15:seeds-talk,23.17:bed-talk,23.2:grimoire', 'M72: the two tool quests sit between the thanks and home; M282: the grimoire beat (+ s3 the seed bag, s4 the spirit bed) between the fold and the garden')
 ok(new Set(BEAT_IDS).size === SCRIPT.length, 'unique ids')
-const PART_B: Record<number, string> = { 21.1: 'bang:bonn', 21.2: 'bang:otto', 23.1: 'none', 23.15: 'none', 23.17: 'none', 23.2: 'arrow', 1: 'bang:greg', 2: 'none', 4: 'none', 5: 'none', 6: 'none', 7: 'bang:bonn', 8: 'dial', 9: 'none',
+const PART_B: Record<number, string> = { 21.1: 'bang:bonn', 21.2: 'bang:otto', 23.1: 'none', 23.15: 'none', 23.17: 'none', 23.2: 'arrow', 1: 'bang:greg', 2: 'none', 4: 'none', 5: 'none', 6: 'none', 6.5: 'none', 7: 'trail:bonn', 8: 'dial', 9: 'none',
   10: 'bang:hazel', 11: 'bang:otto', 12: 'bang:sax', 13: 'bang:tess', 14: 'bang:yarrow', 15: 'bang:mallow', 16: 'bang:fennel',
   17: 'bang:greg', 18: 'bang:gate', 19: 'bang:settlement', 20: 'trail:bigone', 21: 'trail:settlement', 22: 'bang:greg', 23: 'none', 24: 'bang:garden' }
 for (const b of SCRIPT) {
@@ -47,6 +48,7 @@ ok(at(t) === 'wilds-ask', 'M282: no grimoire after Spirits?: straight on to the 
 step(C({ cutscene: true })); step(C({ mapSeen: true }))
 t = heardWilds(t); step(C())
 const A = C()
+t = markWalkDone(t, 'pack'); step(A)   // M351 s1: the walkthrough's first block, then Bonn
 t = gift(t, 'pruner').t; step(A); t = { ...t, dial: 'done' }; step(A); t = hearFriend(t, 'bonn'); step(A)
 ok(at({ ...t, heard: [] }, A) === 'bonn-rest', 'pruner given + dial opened, Bonn not done talking: bonn-rest')
 t = { ...t, met: ['hazel'] }; step(A); t = hearFriend(t, 'otto'); step(A); t = { ...t, met: ['hazel', 'sax'] }; step(A)
@@ -65,7 +67,7 @@ step(C({ arrowDone: true }))
 t = { ...t, garden: 'done' }; step(C({ arrowDone: true, zone: 'plot' }))
 const WALK = SCRIPT.filter(b => !SKIP_IDS.includes(b.id)).map(b => b.id)
 ok(seen.join() === WALK.join(), `walked every beat in order, no tool quest (they had the tour's gifts): ${seen.join()}`)
-ok(WALK.length === MAIN_IDS.length + 4, 'the walk = the whole-numbered beats + the grimoire two + the seed bag (M282 s3) + the spirit bed (s4)')
+ok(WALK.length === MAIN_IDS.length + 5, 'the walk = the whole-numbered beats + the guided walkthrough (M351 s1) + the grimoire two + the seed bag (M282 s3) + the spirit bed (s4)')
 ok(!directorOn(t) && currentBeat(t, A) === null, 'in the garden: the script is over, every guide back on its own rule')
 
 // ── one guide per beat, and across the gate it points the way (still ONE) ──

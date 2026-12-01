@@ -61,7 +61,11 @@ const BEATS: Beat[] = [
   { n: 4, id: 'wilds-ask', zone: 'glade', guide: { kind: 'none' }, away: { kind: 'bang', target: { at: 'greg' } }, camera: 'talk', done: (t, c) => t.greg.wilds || c.cutscene || c.mapSeen },
   { n: 5, id: 'map', zone: 'any', guide: { kind: 'none' }, camera: 'cutscene', cutscene: GREG_MAP_CUTSCENE, startsAt: { b: 'wilds', i: 1 }, done: (t, c) => t.greg.wilds || c.mapSeen },
   { n: 6, id: 'wilds-lines', zone: 'glade', guide: { kind: 'none' }, away: { kind: 'bang', target: { at: 'greg' } }, camera: 'talk', done: t => t.greg.wilds },
-  { n: 7, id: 'bonn', zone: 'glade', guide: { kind: 'bang', target: { at: 'stop', stop: 'bonn' } }, camera: 'play', done: t => t.gifts.includes('pruner') || t.heard.includes('bonn') },
+  // M351 s1: the guided walkthrough's first block (walkthrough.ts W1-W5, lock-step: I -> pack -> Journal -> the one quest). No pointer
+  // while it runs; walking on to Bonn without it (an old save mid-tour) passes it.
+  { n: 6.5, id: 'walk', zone: 'glade', guide: { kind: 'none' }, camera: 'play', done: t => t.walk?.pack === 'done' || t.gifts.includes('pruner') || t.heard.includes('bonn') },
+  // M351 s1: a TRAIL to Bonn (its head carries the '!'): W5 tells the keeper the quest they follow lights a trail (was 'bang')
+  { n: 7, id: 'bonn', zone: 'glade', guide: { kind: 'trail', target: { at: 'stop', stop: 'bonn' } }, camera: 'play', done: t => t.gifts.includes('pruner') || t.heard.includes('bonn') },
   // the dial: its own beat once the pruner is lit; walking on to Hazel without it passes it (nobody is stuck on a glow)
   { n: 8, id: 'dial', zone: 'any', guide: { kind: 'dial', target: { at: 'dial' } }, camera: 'play', done: t => t.dial === 'done' || stopDone(t, 'hazel') },
   { n: 9, id: 'bonn-rest', zone: 'glade', guide: { kind: 'none' }, away: { kind: 'bang', target: { at: 'stop', stop: 'bonn' } }, camera: 'talk', done: t => t.heard.includes('bonn') },
@@ -127,6 +131,7 @@ export function seedTutAt(id: string): Tut | null {
   at(1, t => ({ ...t, greg: { ...t.greg, welcome: true } }))
   at(2, t => ({ ...t, greg: { ...t.greg, moglins: true, spirits: true } }))
   at(6, t => ({ ...t, greg: { ...t.greg, wilds: true }, met: [] }))
+  at(6.5, t => ({ ...t, walk: { pack: 'done' } }))   // M351 s1
   at(7, t => ({ ...t, gifts: [...t.gifts, 'pruner'] }))
   at(8, t => ({ ...t, dial: 'done' }))
   at(9, t => ({ ...t, heard: [...t.heard, 'bonn'] }))
