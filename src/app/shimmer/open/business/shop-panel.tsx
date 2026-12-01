@@ -34,7 +34,8 @@ import { useLoadout, setLoadout, getLoadout, claimKaelsArms } from '../shared/lo
 import { buyGun, buySigil, shopName, GUN_PRICES, SIGIL_PRICE, SIGIL_ITEM, buySight, stockOf as gunStockOf, shopGunsOf, SIGHT_PRICES } from './gun-shop'   // furniture has its own stockOf
 import { ownedSights, sightName, fittedSight, fitSight, unfitSight } from '../shared/gun-fit'   // M81 s3a; M178 s2: fit / take off at the counter
 import { RANGE_GUNS } from '../shared/gunplay'
-import { yardRows, buyPart, slotName, YARD_SLOTS } from './courser-yard'
+import { yardRows, buyPart, slotName } from './courser-yard'
+import { PART_LABEL } from '../courser-build'   // M342: a part's own 'does' line on the card
 import { makeOfTown, modelsOfMake, buyCourser, DARTER_MODEL } from './courser-lot'
 import { useFleet, getFleet, setFleet } from '../shared/fleet'
 
@@ -307,78 +308,52 @@ const countIn = (inv: { slots: ({ id: string; n: number } | null)[] }, id: strin
 
 /** THE COURSER YARD (BETA M14, Magii RULED 11-18): the courser trade's town shop. The garage's three part ladders, at the garage's
  *  prices and deed gates (business/courser-yard.ts); a bought part fits from the garage (G while driving). No name, no keeper:
- *  plain copy. Whole coursers wait on Alex. */
+ *  plain copy. Whole coursers wait on Alex.
+ *  BETA M342: drawn by the one shop grid (M316) like every other counter. A part has no icon yet (the grid's initials chip). */
 function CourserYardPanel({ ledger, setLedger, onClose }: { ledger: Ledger; setLedger: (l: Ledger) => void; onClose: () => void }) {
   const [msg, setMsg] = useState<string | null>(null)
   const rows = yardRows(ledger)
-  return (
-    <HearthFrame title={FRONT_SHOPS.courseryard.name} maxWidth={560} onClose={onClose} fixed dataPanel="courser-yard">
-      <div className="px-4 pt-5 pb-4 text-[14px] leading-snug" style={{ color: H.ink }}>
-        <div className="grid gap-3">
-          {YARD_SLOTS.map(slot => (
-            <div key={slot} data-slot={slot}>
-              <div className="text-[12px] font-bold uppercase tracking-[0.14em] mb-1" style={{ color: H.inkSoft }}>{slotName(slot)}</div>
-              <div className="grid grid-cols-3 gap-2">
-                {rows.filter(r => r.slot === slot).map(r => (
-                  <div key={r.tier} data-part={`${slot}-${r.tier}`} data-state={r.state} className="rounded-[12px] px-2.5 py-2 flex flex-col gap-1"
-                    style={{ background: 'rgba(255,250,235,.45)', boxShadow: `inset 0 0 0 1px ${H.rule}`, opacity: r.state === 'later' ? 0.6 : 1 }}>
-                    <div className="text-[14px] font-semibold" style={{ ...hearthDisplay, color: H.ink }}>{r.name}</div>
-                    <div className="text-[12px] tabular-nums" style={{ color: H.inkSoft }}>{r.price.toLocaleString()} Marks{r.deeds ? ` · ${r.deeds} deeds` : ''}</div>
-                    <HearthButton small primary disabled={r.state !== 'buy'} onClick={() => {
-                      const b = buyPart(ledger, r.slot, r.tier)
-                      if (b.ok) { setLedger(b.ledger); const t = `${r.name} bought · fit it in the garage (G while driving)`; setMsg(t); hudSay(t, 'item') } else setMsg(b.why ?? null)
-                    }}>{r.state === 'owned' ? 'Yours' : r.state === 'buy' ? 'Buy' : 'Not yet'}</HearthButton>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-        <div className="mt-3 flex items-center text-[12.5px]" style={{ color: H.inkSoft }}>
-          <span className="flex-1" data-shop-msg>{msg ?? rows.find(r => r.state === 'later' && r.tier === 1)?.why ?? ''}</span>
-          <span className="tabular-nums">Purse · {ledger.marks.toLocaleString()} Marks · {ledger.deeds} deeds</span>
-        </div>
-      </div>
-    </HearthFrame>
-  )
+  const items: ShopItem[] = rows.map(r => ({
+    id: `${r.slot}-${r.tier}`, itemId: `${r.slot}_${r.tier}`, name: r.name, price: r.price, max: 1,
+    line: `${slotName(r.slot)}${r.deeds ? ` · ${r.deeds} deeds` : ''}`, effect: PART_LABEL[r.slot].does,
+    status: r.state === 'owned' ? 'Yours' : r.state === 'later' ? 'Not yet' : undefined,
+    attrs: { part: `${r.slot}-${r.tier}`, state: r.state },
+  }))
+  const buy = (id: string) => {
+    const r = rows.find(x => `${x.slot}-${x.tier}` === id); if (!r) return
+    const b = buyPart(ledger, r.slot, r.tier)
+    if (b.ok) { setLedger(b.ledger); const t = `${r.name} bought · fit it in the garage (G while driving)`; setMsg(t); hudSay(t, 'item') } else setMsg(b.why ?? null)
+  }
+  return <ShopGrid title={FRONT_SHOPS.courseryard.name} dataPanel="courser-yard" dataShop="courseryard" money={marks} purse={ledger.marks}
+    intro={<span className="tabular-nums" data-deeds={ledger.deeds}>{ledger.deeds} deeds</span>}
+    buy={items} onBuy={buy} msg={msg ?? rows.find(r => r.state === 'later' && r.tier === 1)?.why ?? null} onClose={onClose} />
 }
 
+/** a courser's tile icon: its own body + cabin colours, the swatch the lot always drew (no courser art yet) */
+const courserSwatch = (body: string, cabin: string) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 24"><rect width="36" height="24" rx="6" fill="${cabin}"/><rect width="36" height="18" rx="6" fill="${body}"/><rect y="8" width="36" height="10" fill="${body}"/></svg>`)}`
+
 /** THE COURSER LOT (BETA M14; makes + models RULED 11-18): one make's coursers, whole, for Marks. Each line reads against the
- *  starting Darter (top speed, 0-60, crates) so the feel shows before the drive. Bought = owned; picked in the garage (G). */
+ *  starting Darter (top speed, 0-60, crates) so the feel shows before the drive. Bought = owned; picked in the garage (G).
+ *  BETA M342: drawn by the one shop grid (M316); the tile icon is the courser's own colour swatch. */
 function CourserLotPanel({ town, ledger, setLedger, onClose }: { town: string; ledger: Ledger; setLedger: (l: Ledger) => void; onClose: () => void }) {
   const fleet = useFleet()
   const [msg, setMsg] = useState<string | null>(null)
   const make = makeOfTown(town)
   if (!make) return null
-  const D = DARTER_MODEL
-  return (
-    <HearthFrame title={FRONT_SHOPS.courserlot.name} maxWidth={540} onClose={onClose} fixed dataPanel="courser-lot">
-      <div className="px-4 pt-5 pb-4 text-[14px] leading-snug" style={{ color: H.ink }} data-make={make.id}>
-        <div className="text-[13px] mb-2" style={{ ...hearthDisplay, color: H.inkSoft }}><b style={{ color: H.ink }}>{make.name}</b> · {make.feel}</div>
-        <div className="grid gap-2">
-          {modelsOfMake(make.id).map(m => {
-            const owned = fleet.owned.includes(m.id), short = !owned && ledger.marks < m.price
-            return (
-              <div key={m.id} data-model={m.id} className="flex items-center gap-3 rounded-[12px] px-3 py-2" style={{ background: 'rgba(255,250,235,.45)', boxShadow: `inset 0 0 0 1px ${H.rule}` }}>
-                <span className="w-9 h-6 rounded-[6px] shrink-0" style={{ background: m.look.body, boxShadow: `inset 0 -6px 0 ${m.look.cabin}` }} />
-                <div className="min-w-0 flex-1">
-                  <div className="text-[15px] font-semibold" style={{ ...hearthDisplay, color: H.ink }}>{m.name} <span className="text-[12px] font-normal" style={{ color: H.inkSoft }}>· a {m.kind}</span></div>
-                  <div className="text-[12px]" style={{ color: H.inkSoft }}>{m.feel}</div>
-                  <div className="text-[12px] tabular-nums" style={{ color: H.inkSoft }}>{m.spec.topMph} mph ({m.spec.topMph - D.spec.topMph >= 0 ? '+' : ''}{m.spec.topMph - D.spec.topMph}) · 0-60 {m.spec.zeroTo60}s · {m.crates} crates · {m.price.toLocaleString()} Marks</div>
-                </div>
-                <span data-buy={m.id} style={{ display: 'contents' }}><HearthButton small primary disabled={owned || short} onClick={() => {
-                  const r = buyCourser(getFleet(), ledger, m.id)
-                  if (r.ok) { setLedger(r.ledger); setFleet(r.fleet); const t = `${m.name} is yours · pick it in the garage (G while driving)`; setMsg(t); hudSay(t, 'item') } else setMsg(r.why ?? null)
-                }}>{owned ? 'Yours' : short ? 'Not enough Marks' : 'Buy'}</HearthButton></span>
-              </div>
-            )
-          })}
-        </div>
-        <div className="mt-3 flex items-center text-[12.5px]" style={{ color: H.inkSoft }}>
-          <span className="flex-1" data-shop-msg>{msg ?? ''}</span>
-          <span className="tabular-nums">Purse · {Math.floor(ledger.marks).toLocaleString()} Marks</span>
-        </div>
-      </div>
-    </HearthFrame>
-  )
+  const D = DARTER_MODEL, models = modelsOfMake(make.id)
+  const items: ShopItem[] = models.map(m => ({
+    id: m.id, icon: courserSwatch(m.look.body, m.look.cabin), name: m.name, price: m.price, max: 1,
+    line: `a ${m.kind} · ${m.feel}`,
+    effect: `${m.spec.topMph} mph (${m.spec.topMph - D.spec.topMph >= 0 ? '+' : ''}${m.spec.topMph - D.spec.topMph}) · 0-60 ${m.spec.zeroTo60}s · ${m.crates} crates`,
+    status: fleet.owned.includes(m.id) ? 'Yours' : undefined,
+    attrs: { model: m.id },
+  }))
+  const buy = (id: string) => {
+    const m = models.find(x => x.id === id); if (!m) return
+    const r = buyCourser(getFleet(), ledger, m.id)
+    if (r.ok) { setLedger(r.ledger); setFleet(r.fleet); const t = `${m.name} is yours · pick it in the garage (G while driving)`; setMsg(t); hudSay(t, 'item') } else setMsg(r.why ?? null)
+  }
+  return <ShopGrid title={FRONT_SHOPS.courserlot.name} dataPanel="courser-lot" dataShop="courserlot" money={marks} purse={ledger.marks}
+    intro={<span style={hearthDisplay} data-make={make.id}><b style={{ color: H.ink }}>{make.name}</b> · {make.feel}</span>}
+    buy={items} onBuy={buy} msg={msg} onClose={onClose} />
 }

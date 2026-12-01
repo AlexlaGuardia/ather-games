@@ -21,7 +21,7 @@ const KEY = 'front:courseryard:ashfeld', door = doorsCached(R, 'ashfeld').find(d
 if (!door) { console.log('FAIL: no courser yard door in Ashfeld'); process.exit(1) }
 const SEED = 100_000, at = shopDoorPoint(door.b)
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
-const p = await br.newPage(); await p.setViewport({ width: 1000, height: 640 })
+const p = await br.newPage(); await p.setViewport({ width: 1280, height: 800 })   // M305: desktop only
 const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
 const res: Record<string, unknown> = { url, door: KEY }
 const poll = async (fn: () => Promise<boolean>, ms = 60000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(500) } return false }
@@ -45,7 +45,9 @@ if (!res.panel) await done(false, 'FAIL: E did not open the courser yard')
 res.title = await p.evaluate(() => (document.querySelector('[data-panel="courser-yard"]')?.textContent ?? '').slice(0, 40))
 res.parts = await p.evaluate(() => [...document.querySelectorAll('[data-panel="courser-yard"] [data-part]')].map(e => `${(e as HTMLElement).dataset.part}:${(e as HTMLElement).dataset.state}`))
 res.marksBefore = (await ledger()).marks
-res.buy = await p.evaluate(() => { const bt = document.querySelector<HTMLButtonElement>('[data-part="core-1"] button'); if (!bt || bt.disabled) return false; bt.click(); return true })
+// M342: the yard is the one shop grid now: the part is a tile, its Buy is on the side card
+await p.evaluate(() => document.querySelector<HTMLElement>('[data-panel="courser-yard"] [data-shop-tile="core-1"]')?.click()); await sleep(500)
+res.buy = await p.evaluate(() => { const bt = document.querySelector<HTMLButtonElement>('[data-shop-card="core-1"] [data-shop-buy="1"] button'); if (!bt || bt.disabled) return false; bt.click(); return true })
 await sleep(1000)
 const l = await ledger(); res.marksAfter = l.marks; res.owned = l.owned
 res.core1 = await p.evaluate(() => (document.querySelector('[data-part="core-1"]') as HTMLElement | null)?.dataset.state)

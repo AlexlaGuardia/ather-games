@@ -23,7 +23,7 @@ if (!door) { console.log('FAIL: no courser lot door in Rune Hold'); process.exit
 const DRAY = MODELS.find(m => m.id === 'dray')!
 const SEED = 100_000, at = shopDoorPoint(door.b)
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
-const p = await br.newPage(); await p.setViewport({ width: 1000, height: 640 })
+const p = await br.newPage(); await p.setViewport({ width: 1280, height: 800 })   // M305: desktop only
 const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
 const res: Record<string, unknown> = { url, door: KEY }
 const poll = async (fn: () => Promise<boolean>, ms = 60000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await sleep(500) } return false }
@@ -48,6 +48,8 @@ await p.screenshot({ path: `${out}/lot.png` })
 if (!res.panel) await done(false, 'FAIL: E did not open the courser lot')
 res.make = await p.evaluate(() => (document.querySelector('[data-panel="courser-lot"] [data-make]') as HTMLElement | null)?.dataset.make)
 res.models = await p.evaluate(() => [...document.querySelectorAll('[data-panel="courser-lot"] [data-model]')].map(e => (e as HTMLElement).dataset.model))
+// M342: the lot is the one shop grid now: the courser is a tile, its Buy is on the side card
+await p.evaluate(() => document.querySelector<HTMLElement>('[data-panel="courser-lot"] [data-shop-tile="dray"]')?.click()); await sleep(500)
 res.buy = await p.evaluate(() => { const bt = document.querySelector<HTMLButtonElement>('[data-panel="courser-lot"] [data-buy="dray"] button'); if (!bt || bt.disabled) return false; bt.click(); return true })
 await sleep(1000)
 res.marksAfter = (await ledger()).marks
