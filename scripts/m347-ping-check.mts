@@ -130,8 +130,7 @@ try {
   ok(n120.ok, `8. A pinged ~120 m from B (B holds it at ${n120.dist.toFixed(1)} m)`)
   let quiet = true; for (let k = 0; k < 8; k++) { if ((await pips(b)).length) quiet = false; await sleep(150) }
   ok(n120.ok && quiet, `8. B's compass shows NO ping pip at ~120 m (${JSON.stringify(await pips(b))})`)
-  await b.screenshot({ path: `${out}/b-compass-120.png` })
-  await key(b, 'KeyM')
+  await key(b, 'KeyM')   // the map at once (the ping lives 8 s; a swiftshader screenshot first ate that on the edesk 12-01)
   ok(await poll(async () => !!(await b.$(`[data-ping-pin="${idA}"]`)), 5000, 100), "8. but B's fold map pins the 120 m ping (the map shows all)")
   await b.screenshot({ path: `${out}/b-map-120.png` })
   // 9 · s3: chord MATES ride the compass too (same 75 m); the map shows every mate
@@ -144,7 +143,7 @@ try {
     const me = await mp(b, 'me') as { x: number; z: number } | null
     if (!me) return { ok: false, dist: NaN }
     await a.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z), me.x + d, me.z)
-    const got = await poll(async () => { const m = ((await b.evaluate(() => (window as any).__pings?.mates?.() ?? [])) as M[]).find(q => q.id === idA); return !!m && Math.abs(Math.hypot(m.x - me.x, m.z - me.z) - d) < 6 }, 8000, 150)
+    const got = await poll(async () => { const m = ((await b.evaluate(() => (window as any).__pings?.mates?.() ?? [])) as M[]).find(q => q.id === idA); return !!m && Math.abs(Math.hypot(m.x - me.x, m.z - me.z) - d) < 6 }, 45000, 150)   // a tp loads A's new tiles: on swiftshader A's tab can stall past STALE_MS, so B drops then re-hears A
     const m = ((await b.evaluate(() => (window as any).__pings?.mates?.() ?? [])) as M[]).find(q => q.id === idA)
     return { ok: got, dist: m ? Math.hypot(m.x - me.x, m.z - me.z) : NaN }
   }
