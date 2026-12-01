@@ -43,6 +43,12 @@ try {
   }
   for (let t = 0; t < 45000 && !(await p.evaluate(() => (window as any).__ather.zone() === 'glade')); t += 500) { await p.evaluate(() => document.querySelector<HTMLElement>('[data-creator-done]')?.click()); await sleep(500) }
   await p.waitForFunction(() => (window as any).__ather.zone() === 'glade', { timeout: 60000 })
+  // the creator ("Who are you?") opens BORN_HOLD_MS (2.8 s) AFTER the Glade is already the zone, so the loop above leaves before it
+  // and every shot sat under it: wait for it, then the real Looks good tap (glade-cluster-check's way), and see it gone
+  if (await poll(() => p.evaluate(() => !!document.querySelector('[data-creator-done]')), 20000)) {
+    const done = await p.$('[data-creator-done]'); if (done) await done.click()
+    ok(await poll(() => p.evaluate(() => !document.querySelector('[data-creator-done]') && !document.querySelector('[data-panel="birth-look"]')), 15000), '0. Looks good closed the creator ("Who are you?")')
+  } else console.log('   (no creator showed: a born profile)')
   { const gate = { x: -212, z: 212 }, sx = gate.x + 2.4, sz = gate.z - 0.4
     // gladeAt is an ARRIVAL, and the game drops one sent while another's veil is still up (zone() already says 'glade' behind it):
     // ask until the keeper really stands at the gate with its prompt showing. E itself is pressed once.
@@ -56,7 +62,13 @@ try {
   const C = (f: string) => p.evaluate(`(() => { const C = window.__ather.combat(); ${f} })()`) as Promise<any>
   ok(await C('return C.hollows2 === true'), '0. ?hollows2=1 reached the fight (combat.hollows2)')
   // ── 1. packs ──
-  await poll(async () => (await C('return C.hollows.length')) >= 6, 30000)
+  // evidence for run 2's '0 strays' (play-M358shots): what the page knew when the 30 s were up, then whether they came later
+  const diag = () => C('const A = window.__ather; return { n: C.hollows.length, clock: +(C.clock ?? 0).toFixed(2), bubbles: !!C.bubbles, remote: !!C.remote, champ: !!C.champ, vis: document.visibilityState, firstUp: window.__firstUp ?? null, walk: !!document.querySelector("[data-walk-advance]") }')
+  if (!(await poll(async () => (await C('return C.hollows.length')) >= 6, 30000))) {
+    console.log(`   leg 1 at 30 s: ${JSON.stringify(await diag())}`)
+    const late = await poll(async () => (await C('return C.hollows.length')) >= 6, 30000)
+    console.log(`   leg 1 at 60 s (${late ? 'came late' : 'still none'}): ${JSON.stringify(await diag())}`)
+  }
   const hs = await C('return C.hollows.map(h => ({ kind: h.kind, pack: h.pack }))') as { kind: string; pack?: number }[]
   const packs = new Map<number, { n: number; f: number }>()
   for (const h of hs) if (h.pack) { const q = packs.get(h.pack) ?? { n: 0, f: 0 }; q.n++; if (h.kind === 'floater') q.f++; packs.set(h.pack, q) }
@@ -199,6 +211,9 @@ try {
           if (r.stood || performance.now() - t0 > 12000) { clearInterval(iv); res(r) } }, 30)
       }), id)
       console.log(`   guest rise try ${tryN}: ${JSON.stringify(rec)}`)
+      // evidence for run 1's 'never stood': the host's own copy after the try (did H's sim run? did its Hollow rise, or go?)
+      console.log(`   host side: ${JSON.stringify(await H.evaluate((id: number) => { const A = (window as any).__ather, C = A.combat(), h = C.hollows.find((q: any) => q.id === id), a = A.state()
+        return { vis: document.visibilityState, clock: +(C.clock ?? 0).toFixed(2), remote: !!C.remote, bubbles: !!C.bubbles, n: C.hollows.length, h: h ? { st: h.state, rise: h.rise ?? null, rose: !!h.rose, sink: h.sink ?? null, d: +Math.hypot(h.x - a.px, h.z - a.pz).toFixed(1), hp: h.hp } : null } }, id))}`)
       if (rec?.under && !rec?.stood) await N.screenshot({ path: `${out}/m358-guest-under.png` }).catch(() => {})
     }
     ok(rec?.seen && rec?.under, `7. the guest's copy went under its ground (deepest ${rec?.minY?.toFixed?.(2)} m; want < -0.8)`)
