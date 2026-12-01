@@ -12,7 +12,7 @@ import { mkdirSync } from 'fs'
 import { MANALOTL_RIG, SPIRIT_RIGS } from '../src/app/shimmer/open/ather/spirit-models'
 import { aimAt } from './lib/aim.mts'
 import { GROWN } from '../src/app/shimmer/sprites/creature-size'
-import { seatedMoving, steadyMask, median, TROT_DT } from './lib/m132-judge.mts'
+import { seatedMoving, steadyMask, windowSpeeds, median, TROT_DT } from './lib/m132-judge.mts'
 // 12-01: sizes read canon's GROWN row (M249 s4 grew both); the Vulnyx's hull adds 0.017 on 0.70 (2.43 %, measured 11-24), so it scales with her
 const LEN = GROWN.axolotl.length!, TALL = GROWN.fox.height, HULL = 0.717 / 0.70
 // the trot steps a frame at most 0.25 s (spirit-trot.ts dt cap): the keeper drives below take the same cap, so on a frame-starved
@@ -67,7 +67,7 @@ const sampler = (p: Page) => p.evaluate(() => {
       // the lowest vertex of her whole body while two clips are mixed, else the lowest sole, against the ground she stands on
       let low = Math.min(...feet.map((q: number[]) => q[1])) - r.y
       if (r.sp === 'fox' && Object.values(st.w).filter((x: any) => x > 0).length > 1) for (let i = 0, n = geo.getAttribute('position').count; i < n; i += 2) { b.at('body', i, V); low = Math.min(low, V.y - r.y) }
-      B.rows.push({ t: performance.now(), x: e[12], y: e[13], z: e[14], yaw: Math.atan2(e[8], e[10]), v: r.v, mode: r.mode, clip: st.clip, w: st.w, capped: st.capped, rate: st.rate, lift: st.lift * r.h, low, feet, tail: Math.abs(Math.atan2(Math.sin(ta), Math.cos(ta))) })
+      B.rows.push({ t: performance.now(), x: e[12], y: e[13], z: e[14], px: r.x, pz: r.z, yaw: Math.atan2(e[8], e[10]), v: r.v, mode: r.mode, clip: st.clip, w: st.w, capped: st.capped, rate: st.rate, lift: st.lift * r.h, low, feet, tail: Math.abs(Math.atan2(Math.sin(ta), Math.cos(ta))) })
       const sum = st.w.idle + st.w.walk + st.w.run + st.w.sit + st.w.lie; D.n++; if (Math.abs(sum - 1) > 1e-6) D.sums++
     }
     requestAnimationFrame(tick)
@@ -80,7 +80,7 @@ const sampler = (p: Page) => p.evaluate(() => {
 type Sp = 'axolotl' | 'fox'
 const DUR = { axolotl: { walk: 0.57872, run: 0.51070 }, fox: { walk: 0.57018, run: 0.4325 } }
 const STRIDE = (sp: Sp, c: 'walk' | 'run') => SPIRIT_RIGS[sp]!.rig!.clipV[c] * DUR[sp][c] * SPIRIT_RIGS[sp]!.h
-type Row = { t: number; x: number; y: number; z: number; yaw: number; v: number; mode: string; clip: string; w: Record<string, number>; capped: boolean; rate: number; lift: number; low: number; feet: number[][]; tail: number }
+type Row = { t: number; x: number; y: number; z: number; px: number; pz: number; yaw: number; v: number; mode: string; clip: string; w: Record<string, number>; capped: boolean; rate: number; lift: number; low: number; feet: number[][]; tail: number }
 /** the Vulnyx gallops with her feet down a fifth of the time and this box draws 3-7 frames a second, so a short stretch may hold no
  *  planted frame at all and its own lowest is a swing: here a foot is planted when it is within 1.5 mm of the lowest it EVER gets in a
  *  pure run, and two planted frames up to 6 frames apart are compared (whole strides taken off, as below) */
@@ -185,7 +185,7 @@ try {
     // displacement over its dt, not the smoothed step.v (that carried her last step 0.20 m/s into the sit-DOWN frame after ee35c1fc). Same 0.2 m/s bar.
     const notSat = mv.filter(r => r.clip !== 'sit' && r.clip !== 'lie'), sat = seatedMoving(F)
     ok(mv.length > 10 && notSat.every(r => r.clip === 'walk' || r.clip === 'run' || r.v < 0.2), `3. following she walks / runs (${mv.length} moving frames, top ${Math.max(0, ...mv.map(r => r.v)).toFixed(1)} m/s; not walk/run: ${JSON.stringify(notSat.filter(r => !(r.clip === 'walk' || r.clip === 'run' || r.v < 0.2)).slice(0, 6).map(r => [r.clip, +r.v.toFixed(2), r.mode, Object.entries(r.w).filter(e => e[1] > 0.01).map(e => e[0] + (e[1] as number).toFixed(2)).join(' ')]))})`)
-    ok(sat.judged > 5 && sat.bad.length === 0, `3. seated (past SIT_CLIP) she does not move: ${sat.judged} seated follow frames by their own displacement, ${sat.bad.length} at >= 0.2 m/s ${JSON.stringify(sat.bad.slice(0, 6).map(b => [b.id, +b.v.toFixed(2), 'smoothed', +b.smoothed.toFixed(2), b.clip, +b.sit.toFixed(2)]))}`)
+    ok(sat.judged > 5 && sat.bad.length === 0, `3. seated (past SIT_CLIP) she does not move: ${sat.judged} seated follow frames by their own displacement, ${sat.bad.length} at >= 0.2 m/s ${JSON.stringify(sat.bad.slice(0, 6).map(b => [b.id, +b.v.toFixed(2), 'root', +b.root.toFixed(2), 'turn rad/s', +b.turn.toFixed(2), 'smoothed', +b.smoothed.toFixed(2), b.clip, +b.sit.toFixed(2)]))}`)
     console.log(`   3. the cadence cap bit on ${capped} of ${mv.length} moving frames (feet slide then)`); ok(rest.every(r => r.clip === 'idle' || r.clip === 'sit'), `3. stood by she is still (${[...new Set(rest.map(r => `${r.clip} ${r.v > 0.1 ? r.v.toFixed(1) : ''}`))]})`)
     { const fx = F.p1.filter(r => r.mode === 'follow' && r.v > 0.1); console.log(`   3. Vulnyx: cap bit on ${fx.filter(r => r.capped).length} of ${fx.length} moving frames, top ${Math.max(0, ...fx.map(r => r.v)).toFixed(1)} m/s`) }
     // 3b: straight legs at a keeper's walk and sprint
@@ -199,7 +199,7 @@ try {
       { const w0 = Date.now(), minMs = mps > 5 ? 150000 : 60000; for (;;) { await sleep(10000); const el = Date.now() - w0; if (el < minMs) continue; const X = (await rowsOf(q)).b.p1; if (gallop(X, 'follow', mps * 0.5, steadyMask(X, mps)).n >= 12 || el > 360000) break } }
       const dg = await q.evaluate(() => { const W = window as any; W.__drv++; return W.__dg as number })   // a new number stops the loop (12-01: a false then true with no frame between left TWO drives running, 723 s game in 360 s wall)
       const X = (await rowsOf(q)).b.p1, m = X.filter(r => r.mode === 'follow' && r.v > 0.3), sm = steadyMask(X, mps), g = gallop(X, 'follow', mps * 0.5, sm), all = m.map(r => r.v).sort((a, b) => a - b)
-      console.log(`   3b. behind ${mps} m/s (${dg.toFixed(0)} s game time): ${(X.length / ((X.at(-1)!.t - X[0].t) / 1000)).toFixed(1)} fps, ${m.length} moving frames, median ${(all[all.length >> 1] ?? 0).toFixed(1)} m/s, cap bit on ${m.filter(r => r.capped).length}, steady (within 10% of ${mps} for >= 1 s game) ${sm.filter(Boolean).length} frames; ${f3(g)}`)
+      console.log(`   3b. behind ${mps} m/s (${dg.toFixed(0)} s game time): ${(X.length / ((X.at(-1)!.t - X[0].t) / 1000)).toFixed(1)} fps, ${m.length} moving frames, median ${(all[all.length >> 1] ?? 0).toFixed(1)} m/s, cap bit on ${m.filter(r => r.capped).length}, steady (within 10% of ${mps} over the last 1 s game) ${sm.filter(Boolean).length} frames, her 1 s speeds p10/50/90 ${(() => { const ws = windowSpeeds(X).sort((a, b) => a - b); return [0.1, 0.5, 0.9].map(q => (ws[Math.floor(ws.length * q)] ?? 0).toFixed(1)).join('/') })()} m/s; ${f3(g)}`)
       ok(m.filter(r => r.capped).length <= m.length * 0.02, `3b. the cadence cap does not bite behind ${mps} m/s (${m.filter(r => r.capped).length} of ${m.length})`)
       if (g.drift >= 0.02) console.log(`   3b. worst pair: ${JSON.stringify((g as any).worst)} (stride ${STRIDE('fox', 'run').toFixed(3)} m)`)
       ok(g.n > 3 && g.drift < 0.02, `3b. Vulnyx behind a keeper at ${mps} m/s, steady state: planted feet stay put (${g.n} planted samples at ${g.v.toFixed(1)} m/s, max ${(g.drift * 1000).toFixed(1)} mm, bar 20)`)
