@@ -12,6 +12,8 @@ import { mkdirSync } from 'node:fs'
 import { seedTutAt } from '../src/app/shimmer/open/ather/tutorial-script'
 import { GLADE_LINES } from '../src/app/shimmer/open/ather/glade-tutorial-lines'
 import { ANSWERS } from '../src/app/shimmer/open/ather/greg-talk'
+import { gladeNewbornSpot, GLADE_TILE } from '../src/app/shimmer/open/ather/glade-cluster'
+import { SPOT_KEY } from '../src/app/shimmer/open/ather/last-spot'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m351-2026-12-01')
 mkdirSync(out, { recursive: true })
@@ -32,10 +34,12 @@ async function open(seedAt: string) {
   const ctx = await br.createBrowserContext(), p: Page = await ctx.newPage(); await p.setViewport({ width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
-  await p.evaluateOnNewDocument((tut: string) => {
+  // the keeper wakes in the Glade: a saved spot on GLADE_TILE at the newborn spot (last-spot.ts, M67 s1a), as a newborn left off there
+  const nb = gladeNewbornSpot(), spot = JSON.stringify({ v: 1, zone: 'wilds', tile: GLADE_TILE, x: nb.x, z: nb.z, yaw: nb.yaw, at: Date.now() })
+  await p.evaluateOnNewDocument((tut: string, sk: string, sp: string) => {
     if (sessionStorage.getItem('m351')) return; sessionStorage.setItem('m351', '1')
-    localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('open.tutorial.v1', tut)
-  }, JSON.stringify(seedTutAt(seedAt)))
+    localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('open.tutorial.v1', tut); localStorage.setItem(sk, sp)
+  }, JSON.stringify(seedTutAt(seedAt)), SPOT_KEY, spot)
   await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__chain, { timeout: 240000 }); await sleep(3000)
   return p
