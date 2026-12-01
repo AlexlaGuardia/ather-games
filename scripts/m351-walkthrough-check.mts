@@ -48,6 +48,9 @@ const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: pro
 
 async function open(seedAt: string) {
   const ctx = await br.createBrowserContext(), p: Page = await ctx.newPage(); await p.setViewport({ width: 1280, height: 800 })
+  // s3: the frame loop must run (the fight pause / resume, a champion that hits): a page in its own context is not focused, and headless
+  // throttles its rAF to ~0 (edesk 144054: the sim stepped only on screenshots). Same as m348's checks.
+  { const cdp = await p.createCDPSession(); await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: true }).catch(() => {}); await cdp.send('Page.setWebLifecycleState', { state: 'active' }).catch(() => {}) }
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   // the keeper wakes in the Glade: a saved spot on GLADE_TILE at the newborn spot (last-spot.ts, M67 s1a), as a newborn left off there
