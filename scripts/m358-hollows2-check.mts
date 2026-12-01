@@ -7,6 +7,7 @@
 //   (s2: leg 2 is a PACK member's rise: a lone walker is a stray now, leg 5)
 //   5. s2 THE STRAY: a lone walker 12 m out sinks and comes up close (stray.riseR 1.8-2.6), then winds up at once (its rise was the tell)
 //   6. s2 THE BROOD: a wandering pooler 4 m from a brood mate that is on the keeper wakes with it
+//   8. s3 THE BROOD FUSES: three bits that bump = one stalker (mass 3, drawn as the walker body), three more = the warden (mass 6)
 //   7. s2 THE RISE ON THE WIRE: two pages in a throwaway party (H hosts, both ?hollows2=1): H's walker sinks; N's copy of it goes
 //      under its ground (y < -0.8) and stands again. Skip with --no-guest.
 //   4. 1280x800, 0 page errors. Run on the EliteDesk only (the Wilds): tools/edesk-check.sh scripts/m358-hollows2-check.mts
@@ -133,6 +134,29 @@ try {
       const iv = setInterval(() => { if (b.state === 'chase' || (C.clock ?? 0) - t0 > 2) { clearInterval(iv); res(b.state) } }, 25)
     }))
     ok(woke === 'chase', `6. the brood: a wandering pooler beside a chasing one wakes with it (${woke})`)
+  }
+  // ── 8. s3 THE BROOD FUSES: three bits that bump = one body of mass 3, the stalker (drawn as the walker body); three more = the warden ──
+  {
+    await clear()
+    const r = await p.evaluate(() => new Promise<any>(res => {
+      const A = (window as any).__ather, C = A.combat(), t0 = C.clock ?? 0
+      for (let i = 0; i < 3; i++) A.spawn(i * 0.3, -26, 'pooler')
+      const seen: any = { forms: [] as string[] }
+      const iv = setInterval(() => {
+        const ps = C.hollows.filter((h: any) => h.kind === 'pooler'), big = ps.reduce((b: any, h: any) => (!b || (h.mass ?? 1) > (b.mass ?? 1) ? h : b), null)
+        if (big?.form && !seen.forms.includes(big.form)) seen.forms.push(big.form)
+        if (big?.lurch > 0) seen.lurch = true
+        if (big?.form === 'stalker' && !seen.stalker) { seen.stalker = { n: ps.length, mass: big.mass, hp: big.hp, drawn: !!A.walker(big.id) }; for (let i = 0; i < 3; i++) A.spawn(big.x + 0.3 + i * 0.3, big.z, 'pooler') }
+        if (big?.form === 'warden' || (C.clock ?? 0) - t0 > 8) { clearInterval(iv); seen.warden = big?.form === 'warden' ? { n: ps.length, mass: big.mass, hp: big.hp, drawn: !!A.walker(big.id) } : null; res(seen) }
+      }, 30)
+    }))
+    console.log(`   fusion: ${JSON.stringify(r)}`)
+    ok(r.stalker?.n === 1 && r.stalker.mass === 3 && r.stalker.hp >= 300 && r.lurch, `8. the brood fuses: 3 bits -> one body mass ${r.stalker?.mass} (${r.stalker?.hp} hp), a stalker, lurched (${!!r.lurch})`)
+    await sleep(400)
+    ok(r.warden?.mass === 6 && r.warden.n === 1, `   three more -> the warden (mass ${r.warden?.mass}, ${r.warden?.hp} hp)`)
+    const drawn = await p.evaluate(() => { const A = (window as any).__ather, h = A.combat().hollows.find((q: any) => q.form === 'warden'); return h ? !!A.walker(h.id) : false })
+    ok(drawn, `   the warden is drawn as the walker body (__ather.walker: ${drawn})`)
+    await p.screenshot({ path: `${out}/m358-warden.png` }).catch(() => {})
   }
   await clear()
   ok(errs.length === 0, `4. 1280x800, 0 page errors${errs.length ? `: ${errs.join(' | ')}` : ''}`)
