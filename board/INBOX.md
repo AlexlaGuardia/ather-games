@@ -335,3 +335,5 @@
 - 12-01 06:3x Alex: mana nodes: warn newborns they won't have enough mana ("are you sure about that" button); nodes don't show cost, nametag red/yellow/white by the keeper's mana efficiency.
 - 12-01 06:4x Alex: skills don't do much. (1) skill level reduces mana cost on that skill's nodes, ~0.15% per level up to 100; (2) skill level unlocks crafting newer tool versions: 5 = goldwood, 10 = shimmeroak, 20 = starwillow.
 - 12-01 06:5x Alex: Glade map pass: mining nodes look stale; a Pure Mana Core node is there (thought shelved).
+- 12-01 07:0x Alex: pings say "chord" (answers lark 12-01a / M347 wording).
+- 12-01 07:0x Alex: "we will have to spoon feed the newborns all the options in the tutorial so they even know whats where" -> M351 guided intro grows into a full walkthrough of every panel/option.
