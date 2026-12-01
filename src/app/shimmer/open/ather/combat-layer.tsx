@@ -626,7 +626,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
     return () => { sf.current = null; c.current.lures = undefined; setLiveFight(null); delete g.__spiritFight }
   }, [spirits])
   const sfLog = useRef<{ id: string; kind: string; target?: number; amount: number; keeper: number | null }[]>([])
-  const { camera, gl } = useThree()
+  const { camera, gl, scene } = useThree()
   const c = useRef<Combat>(newCombat(Date.now() >>> 0))
   // world-flagsync 12-01 (shared/party-flags.ts): the fight flags this page RUNS. Solo = its own url; in a shared fight = the host's
   // (said on the party relay). `eff` starts as the url's, so a page alone (or a party nobody flags) runs exactly what it ran.
@@ -643,13 +643,14 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
   // no champion. Off without the flag (SPF.s null: every hook below reads it first); ?hollowtest wins if both are set. Dev readout, not copy.
   const SPF = useRef<{ s: SpawnFeelState | null; el: HTMLDivElement | null; shown: number }>({ s: null, el: null, shown: 0 }).current
   const sfDir = useMemo(() => new THREE.Vector3(), [])
+  const sfM = useMemo(() => new THREE.Matrix4(), [])   // M363 s2: the camera's projection x view, for 'can she see it rise'
   useEffect(() => { const p = HT.n ? null : spawnFeelOf(window.location.search); if (!p) return
     SPF.s = newSpawnFeel(p)
     const el = document.createElement('div'); el.dataset.spawnfeel = '1'
     el.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:60;pointer-events:none;font:11px/1.35 monospace;color:#e8f0e0;background:rgba(0,0,0,.55);padding:4px 6px;border-radius:4px;white-space:pre'
     document.body.appendChild(el); SPF.el = el
     const g = window as unknown as { __ather?: Record<string, unknown> }
-    g.__ather = { ...(g.__ather ?? {}), spawnFeel: () => SPF.s && ({ p: { ...SPF.s.p }, alive: c.current.hollows.length, spawned: SPF.s.spawned, dropped: SPF.s.dropped, vx: SPF.s.vx, vz: SPF.s.vz, hp: c.current.keeper.hp, log: SPF.s.log.slice() }) }
+    g.__ather = { ...(g.__ather ?? {}), spawnFeel: () => SPF.s && ({ p: { ...SPF.s.p }, alive: c.current.hollows.length, spawned: SPF.s.spawned, dropped: SPF.s.dropped, skipped: SPF.s.skipped, fell: { ...SPF.s.fell }, vx: SPF.s.vx, vz: SPF.s.vz, hp: c.current.keeper.hp, log: SPF.s.log.slice() }) }
     return () => { el.remove(); SPF.el = null; SPF.s = null }
   }, [HT, SPF])
   useEffect(() => () => setAmmoFeed(null), [])
@@ -826,7 +827,11 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
     popT.current -= dt
     if (SPF.s && !net.current.share) {   // BETA M363: the spawn-feel V, every frame, solo (a party runs the real rules)
       const S = SPF.s; noteFeet(S, feet.x, feet.z, Math.min(rawDt, 1)); camera.getWorldDirection(sfDir)
-      if (settled.current > SETTLE) stepSpawnFeel(S, C, T, feet.x, feet.z, Math.atan2(sfDir.x, sfDir.z), dt)
+      // M363 s2: what the camera sees this frame (seen=0: null = s1's spawns exactly). far = the fog's end (nothing drawn past it)
+      const pc = camera as THREE.PerspectiveCamera, sfYaw = Math.atan2(sfDir.x, sfDir.z)
+      const view = S.p.seen ? (sfM.multiplyMatrices(pc.projectionMatrix, pc.matrixWorldInverse), { m: sfM.elements, cx: camera.position.x, cy: camera.position.y, cz: camera.position.z,
+        halfH: Math.atan(Math.tan(pc.fov * Math.PI / 360) * pc.aspect), yaw: sfYaw, far: scene.fog instanceof THREE.Fog ? Math.min(scene.fog.far, pc.far) : pc.far }) : null
+      if (settled.current > SETTLE) stepSpawnFeel(S, C, T, feet.x, feet.z, sfYaw, dt, undefined, view)
       if (S.p.god) holdKeeper(C)
       if ((SPF.shown -= dt) <= 0 && SPF.el) { SPF.shown = 0.25; SPF.el.textContent = spawnFeelReadout(S, C.hollows.length) }
     }
