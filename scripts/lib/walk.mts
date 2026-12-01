@@ -9,8 +9,10 @@ export async function completeWalk(p: Page, o: { max?: number; closeAfter?: bool
   for (let i = 0; i < (o.max ?? 10); i++) {
     const w = await p.evaluate(() => (window as any).__walk?.() ?? null) as { step: string | null; need: { key: string | null; click: string | null } | null } | null
     if (!w?.step || !w.need) break
-    if (w.need.key) { await p.keyboard.down(w.need.key as any); await sleep(120); await p.keyboard.up(w.need.key as any) }
-    else if (w.need.click) await p.evaluate((sel: string) => document.querySelector<HTMLElement>(sel)?.click(), w.need.click)
+    // the click first when a step takes one: W5's is the quest line itself (following it lights the trail; E only reads on). m251
+    // 152157: E at W5 left 07-bonn's trail undrawn
+    if (w.need.click && await p.evaluate((sel: string) => !!document.querySelector(sel), w.need.click)) await p.evaluate((sel: string) => document.querySelector<HTMLElement>(sel)?.click(), w.need.click)
+    else if (w.need.key) { await p.keyboard.down(w.need.key as any); await sleep(120); await p.keyboard.up(w.need.key as any) }
     done.push(w.step); await sleep(700)
   }
   // W6's click opens the tool panel (the pack / skills / map blocks shut their own panels on the way out)
