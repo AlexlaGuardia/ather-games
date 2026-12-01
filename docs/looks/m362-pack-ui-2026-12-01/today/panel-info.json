@@ -1,0 +1,75 @@
+{
+ "bag": {
+  "rect": [
+   360,
+   110,
+   560,
+   580
+  ],
+  "text": "Bag\n‹\nJournal\n›\nCharacter\nHotbar · 1–8\n12\n1\n2\n8\n3\n6\n4\n4\n5\n2\n6\n9\n7\n7\n8\nBag\n5\n3\nNothing picked. Choose a slot to see what is in it.\nClick to pick up, click to place · Shift-click: hotbar ↔ bag · Right-click: split · ← → switch tabs · I J P U",
+  "slots": [
+   "Waymark Stone × 12",
+   "Raw Mana Shard",
+   "Aqual × 8",
+   "Dinloid × 6",
+   "Fuli × 4",
+   "Rhyloid × 2",
+   "Fuli Powder × 9",
+   "Aqual Sauce × 7",
+   "Golden Glaze × 5",
+   "Storm Broth × 3",
+   "Shard Salt",
+   "a note from Kael",
+   "empty",
+   "empty",
+   "empty",
+   "empty",
+   "empty",
+   "empty",
+   "empty",
+   "empty",
+   "empty",
+   "empty",
+   "empty",
+   "empty",
+   "empty",
+   "empty",
+   "empty",
+   "empty",
+   "empty",
+   "empty",
+   "empty",
+   "empty"
+  ]
+ },
+ "journal": {
+  "rect": [
+   380,
+   162,
+   520,
+   477
+  ],
+  "text": "Journal\n‹\nSkills\n›\nBag\nTHE DIG\nKael's ledger\n✦\nFirst Steps\n▴\n\nTalk to Greg.\n\nSet active\nWaymark\nTrail\nClick a line to open it · ← → switch tabs · I J P U",
+  "slots": []
+ },
+ "character": {
+  "rect": [
+   380,
+   20,
+   520,
+   761
+  ],
+  "text": "Character\n‹\nBag\n›\nSkills\nARMORY\nPRIMARY\nEmpty\nany gun you own\n▾\nSECONDARY\nRepeater\nsidearm · semi-auto\n▾\nRepeater\nDAMAGE\n28.636363636\nCRIT\n42.954545455\nCLIP\n12\nRELOAD\n1.1 s\nRANGE\n72 m\nFIRE\nsemi-auto\nVESSELS\nTACTICAL\nBracelet\nNo word written yet\n▾\nSIGNATURE\nGlove\nNo word written yet\n▾\nBRACELET · Q\n18 mana · 8 s\nFirewall · birth\n\nA wall of flame thrown between you and a threat. Escape, area-denial, cover.\n\nGLOVE · X\nNo word written yet\nCOMPANION\nFAV MANA'MAL\nNone yet\nA skill at 15 brings its first companion\nSWIMMER\nNo swimmer\nStillwyrm\nMET\n0 / 10\nLEGENDARY\nStillwyrm\nFarming\nLv 15\nFarming\nLv 100\nForestry\nLv 15\nForestry\nLv 100\nProspecting\nLv 15\nProspecting\nLv 100\nRinning\nLv 15\nRinning\nLv 100\nAlchemy\nLv 15\nAlchemy\nLv 100\nKEEPERS\nBIRTH RUNE\nBorn of Star\nMana · Ignite\nFRAME\nMedium\nChange look\nClick a slot to change what you carry · ← → switch tabs · I J P U",
+  "slots": []
+ },
+ "skills": {
+  "rect": [
+   380,
+   129,
+   520,
+   543
+  ],
+  "text": "Skills\n‹\nCharacter\n›\nJournal\nFarming\nLv 1\n0 / 83 xp\nForestry\nLv 1\n0 / 83 xp\nProspecting\nLv 1\n0 / 83 xp\nRinning\nLv 1\n0 / 83 xp\nAlchemy\nLv 1\n0 / 83 xp\nMana\nLv 1\n0 / 83 xp\nEach skill, its level, xp to the next. · ← → switch tabs · I J P U",
+  "slots": []
+ }
+}
