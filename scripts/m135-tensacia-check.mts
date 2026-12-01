@@ -18,6 +18,7 @@ import { collect, lootOf } from './lib/loot.mts'
 import { dismissStartCard } from './lib/start-card.mts'
 import { startAnyway } from './lib/node-ask.mts'
 import { EDGE } from '../src/app/shimmer/open/ather/edges'
+import { skillManaMult } from '../src/app/shimmer/open/ather/gather-dials'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m135-tensacia-check'), N = Number(flag('--n', '20')), MIN_N = 10
 mkdirSync(out, { recursive: true })
@@ -153,7 +154,11 @@ try {
   ok(!!p1 && !/\d+\s*mana/i.test(p1), `5. edge off: the spare Tensacia's prompt, no cost ("${p1}")`)
   await A('setMana', 100); await A('prune'); const ask5 = await startAnyway(kp, frame), n300 = (await A<{ need: number } | null>('gather'))?.need
   ok(ask5 === 'asked', `5. 300 on a 100 bar is red: it asks first, 'Start anyway' starts it (${ask5})`)
-  ok(n300 !== undefined && Math.round(n300) === 300, `5. edge off: the bare Starwillow Pruner is one rung short, so the same tree asks 300 (slow, not a wall) (the bar's need ${n300?.toFixed(2)})`)
+  // M353 (523697a0): the keeper's Forestry level takes 0.15%/level off, and the 20 nodes above raised it (12-01: L23 -> 289.65),
+  // so 300 is the base at the rung and the want is the game's own skillManaMult at the level the keeper has NOW
+  const fl = await kp.evaluate(() => (JSON.parse(localStorage.getItem('open.skills.v1') ?? '[]') as { id: string; level: number }[]).find(k => k.id === 'forestry')?.level ?? 1)
+  const want5 = 300 * skillManaMult(fl)
+  ok(n300 !== undefined && Math.abs(n300 - want5) < 0.01, `5. edge off: the bare Starwillow Pruner is one rung short, so the same tree asks 300 less Forestry L${fl}'s cut = ${want5.toFixed(2)} (slow, not a wall) (the bar's need ${n300?.toFixed(2)})`)
   if (await A('chan')) await A('prune')   // let go
   const p2 = (await (async () => { await aimed(nodes[0]); return saw(/Tensacia[^\n]{0,60}/) })())
   ok(/regrowing/i.test(p2), `5. a worked Tensacia stays spent after a reload ("${p2}")`)
