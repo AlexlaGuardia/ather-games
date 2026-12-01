@@ -9,7 +9,7 @@
 import type { Combat, CombatEvent, Hollow, HollowKind, HollowState, Terrain } from '../ather/combat'
 import { CHAMP, CHAMP_ID, THERE_R, hurtChampion, thereAt, throwVolley, type Attack, type Champion, type ChampState } from '../ather/champion'
 import { CHAMP2, partyBar, partyCap } from '../ather/champ2'
-import { sinkOf, h2Mass } from '../ather/hollows2'   // BETA M358 s2: the rise on the wire (s3: a fuse's form)
+import { sinkOf, h2Mass, massOf } from '../ather/hollows2'   // BETA M358 s2: the rise on the wire (s3: a fuse's form)
 /** a champion row's hp sanity cap: a bar of either champion (BETA M357 s1: ?champ2=1's bars are bigger) */
 const champHpMax = () => Math.max(CHAMP.barHp, partyBar(CHAMP2.party.max))   // a function: champion.ts may not be initialised yet when this module is (import cycle); M357 s2: the biggest party's bar
 
@@ -47,7 +47,7 @@ export function encodeSnap(c: Combat, at: { x: number; z: number }, mates?: read
   const spots = [at, ...(mates ?? [])], dist = (h: { x: number; z: number }) => Math.min(...spots.map(s => Math.hypot(h.x - s.x, h.z - s.z)))
   const near = c.hollows.filter(h => h.hp > 0 && (dist(h) < SNAP_R || (c.champ && Math.hypot(h.x - c.champ.nx, h.z - c.champ.nz) < CHAMP.leash)))
     .sort((a, b) => dist(a) - dist(b)).slice(0, SNAP_MAX)
-  return { h: near.map(h => [h.id, Math.max(0, KINDS.indexOf(h.kind)), r1(h.x), r1(h.z), r1(h.yaw), Math.ceil(h.hp), h.maxHp, Math.max(0, STATES.indexOf(h.state)), ...(sinkOf(h) ? [h.kind === 'pooler' ? h.mass ?? 1 : 0, sinkOf(h)] : h.kind === 'pooler' ? [h.mass ?? 1] : [])] as SnapRow), ...(c.champ ? { c: encodeChamp(c.champ) } : {}) }
+  return { h: near.map(h => [h.id, Math.max(0, KINDS.indexOf(h.kind)), r1(h.x), r1(h.z), r1(h.yaw), Math.ceil(h.hp), h.maxHp, Math.max(0, STATES.indexOf(h.state)), ...(sinkOf(h) ? [massOf(h), sinkOf(h)] : massOf(h) ? [massOf(h)] : [])] as SnapRow), ...(c.champ ? { c: encodeChamp(c.champ) } : {}) }
 }
 
 /** A remote Hollow carries where the host last said it was; stepCombat (remote) eases it there. */
@@ -67,7 +67,7 @@ export function applySnap(c: Combat, T: Terrain, s: Snap) {
       h = { id, kind, x, y: T.heightAt(x, z), z, yaw, hp, maxHp, state, t: 0, wx: x, wz: z, lx: 0, lz: 0, hitFlash: 0, hitThisLunge: false }
     }
     h.kind = kind; h.hp = hp; h.maxHp = maxHp; h.state = state
-    if (kind === 'pooler') h2Mass(c, h, typeof row[8] === 'number' ? row[8] : 1)   // BETA M358 s3: a host's fuse: its form + the lurch
+    if (kind === 'pooler' || (typeof row[8] === 'number' && row[8] > 1)) h2Mass(c, h, typeof row[8] === 'number' && row[8] > 0 ? row[8] : 1)   // BETA M358 s3/s4: a host's fuse (a crawler's): its form + the lurch
     h.nx = x; h.nz = z; h.nyaw = yaw
     h.nsink = typeof row[9] === 'number' && row[9] > 0 && row[9] < 5 ? row[9] : 0   // BETA M358 s2: the host's rise
     next.push(h)

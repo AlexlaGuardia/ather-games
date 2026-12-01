@@ -14,7 +14,7 @@
 //
 // ★ PURE, like combat.ts (which steps it and routes rounds into it).
 
-import { spawnHollow, hurtKeeper, structFree, sees, STEER_LOOK, type Combat, type Terrain } from './combat'
+import { spawnHollow, spawnCrawler, hurtKeeper, structFree, sees, STEER_LOOK, type Combat, type Terrain } from './combat'
 import { steer, type SteerMem } from './obstacles'
 import type { WildsNode } from './nodes'
 import { startCrumble } from './champ-crumble'
@@ -226,8 +226,7 @@ export function shedChunk(c: Combat, T: Terrain, ch: Champion) {
   if (!T.walkable(x, z)) { x = ch.x; z = ch.z }
   const live = c.hollows.filter(h => h.shed === ch.nodeId && h.hp > 0).length
   if (!shedTakes(rnd(c), live, partyCap(ch.party ?? 1))) { c.events.push({ kind: 'champ-shed', nodeId: ch.nodeId, x, z }); return }
-  const h = spawnHollow(c, T, x, z, 'shambler')
-  h.shed = ch.nodeId; h.hp = h.maxHp = CHAMP2.crawler.hp; h.state = 'chase'
+  const h = spawnCrawler(c, T, x, z, ch.nodeId)   // M358 s4: under ?hollows2=1 it lands unaware (a near-sighted bit that fuses)
   c.events.push({ kind: 'champ-shed', nodeId: ch.nodeId, x, z, crawler: h.id })
 }
 /** M357 s1: it rears to tear free of the column (a big slam's tell); when it lands it is free */

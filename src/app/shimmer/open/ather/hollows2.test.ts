@@ -1,9 +1,10 @@
 // npx tsx src/app/shimmer/open/ather/hollows2.test.ts
 // BETA M358 s1 (?hollows2=1): the Hollows pass. Behaviour asserts (surge, flank, rise, reach + readable tell, lead, pack) and
 // the newborn's pack fight in the offline sim (wilds-sim.ts) against the targets in docs/combat/m358-hollows-pass.md.
-import { newCombat, spawnHollow, stepCombat, groupPack, populate, walkerOf, asHollowKind, SHAMBLER, FLOATER, POOLER, type Combat, type Hollow, type HollowKind } from './combat'
+import { newCombat, spawnHollow, spawnCrawler, stepCombat, groupPack, populate, walkerOf, asHollowKind, SHAMBLER, FLOATER, POOLER, type Combat, type Hollow, type HollowKind } from './combat'
 const walkerOfMass = (m: number) => walkerOf({ kind: 'pooler', mass: m } as Hollow)
 import { H2, hollows2On, h2Walker, h2Stray, h2EaseSink, sinkOf } from './hollows2'
+import { CHAMP2 } from './champ2'
 import { encodeSnap, applySnap, type NetHollow } from '../shared/fight-share'
 import { encodeRows, decodeRows, applyRows, type ZHollow } from '../shared/zone-fight'
 import { FLAT, packFight, broodFight } from './wilds-sim'
@@ -182,62 +183,111 @@ const strayFight = (flag: boolean, kinds: HollowKind[], n: number) => fight(flag
   ok((zg.hollows[0] as ZHollow).nsink === 1.2, 'the zone guest takes the runner\'s depth')
   void zr
 }
-// (13) M358 s3 THE RENAME: the pooler's code kind was 'crawler'. An old string reads as the pooler; the wire sends the kind's INDEX,
-// so an older peer's row (index 2, a mass) decodes as a pooler of that mass on both paths (party snapshot + zone rows)
+// (13) M358 s3/s4 THE RENAME: the pooler's code kind was 'crawler'. In code 'crawler' now means ONLY the champion's shed (s4 dropped the
+// s3 alias): no kind string reads as one. The wire sends the kind's INDEX, so an older peer's row (index 2, a mass) still decodes as
+// a pooler of that mass on both paths (party snapshot + zone rows)
 {
-  ok(asHollowKind('crawler') === 'pooler' && asHollowKind('pooler') === 'pooler' && asHollowKind('floater') === 'floater' && asHollowKind('nope') === 'shambler', 'alias: crawler -> pooler, unknown -> walker')
+  ok(asHollowKind('crawler') === 'shambler' && asHollowKind('pooler') === 'pooler' && asHollowKind('floater') === 'floater' && asHollowKind('nope') === 'shambler', `no alias: 'crawler' is no kind (${asHollowKind('crawler')}), unknown -> walker`)
   const c = newCombat(9), h = spawnHollow(c, FLAT, 0, 10, 'crawler' as HollowKind)
-  ok(h.kind === 'pooler' && h.mass === 1 && h.hp === POOLER.hp, `an old 'crawler' spawn is a pooler (${h.kind}, mass ${h.mass})`)
+  ok(h.kind === 'shambler' && !h.shed && h.mass === undefined, `a 'crawler' kind string spawns a plain walker, never a pooler (${h.kind})`)
+  const p = spawnHollow(c, FLAT, 0, 12, 'pooler')
   const old = [7, 2, 1, 2, 0, 240, 240, 1, 2] as Parameters<typeof applySnap>[2]['h'][number]   // an older host's row: id 7, kind 2, mass 2
   const g = newCombat(4); g.remote = true; applySnap(g, FLAT, { h: [old] })
   ok(g.hollows[0]?.kind === 'pooler' && g.hollows[0]?.mass === 2, `an older peer's party row (kind index 2) decodes as a pooler (${g.hollows[0]?.kind}, mass ${g.hollows[0]?.mass})`)
-  const zr = encodeRows([{ ...h, mass: 3 } as ZHollow])
+  const zr = encodeRows([{ ...p, mass: 3 } as ZHollow])
   ok(zr[0][1] === 2, `the zone row still sends index 2 for a pooler (${zr[0][1]})`)
   const zg = newCombat(5); zg.bubbles = true; applyRows(zg, FLAT, 'host', decodeRows({ h: zr }), false, 0)
   ok(zg.hollows[0]?.kind === 'pooler' && zg.hollows[0]?.mass === 3, `a zone row decodes as a pooler of its mass (${zg.hollows[0]?.kind}, ${zg.hollows[0]?.mass})`)
 }
-// (14) M358 s3 THE BROOD FUSES: near-sighted bits, an aimless roam, a bump = one body (hp summed), 3 = the stalker, 6 = the warden
+// (14) M358 s4 (Magii f4c3c2f CORRECTED: the brood is the CRAWLERS'): POOLERS NEVER FUSE under the pass. Two that bump off drained ground
+// stay two; on drained ground they pool as M120 made them, and never take a form
 {
-  // two bits that bump fuse on ANY ground under the pass (no drained ground set); flag off they stay apart there
-  const mk = (flag: boolean) => { const c = newCombat(21); if (flag) c.hollows2 = true; const a = spawnHollow(c, FLAT, 0, 30, 'pooler'), b = spawnHollow(c, FLAT, 0.3, 30, 'pooler'); stepCombat(c, FLAT, { x: 0, y: 0, z: -60 }, DT); return { c, a, b } }
-  const F = mk(true), O = mk(false)
-  ok(F.c.hollows.length === 1 && F.c.hollows[0].mass === 2 && F.c.hollows[0].hp === 2 * POOLER.hp, `a bump fuses: ${F.c.hollows.length} body, mass ${F.c.hollows[0]?.mass}, hp ${F.c.hollows[0]?.hp}`)
-  ok(O.c.hollows.length === 2, `control: flag off, off drained ground, they stay two (${O.c.hollows.length})`)
-  ok((F.c.hollows[0].lurch ?? 0) > 0 && F.c.hollows[0].state === 'stagger', `the fuse lurches (${F.c.hollows[0].lurch?.toFixed(2)} s, ${F.c.hollows[0].state})`)
-  // 3 pooled = the stalker, 6 = the warden (walker dials, walker body); 2 is still a bit
-  const at = (m: number) => { const c = on(newCombat(22)); const ks = Array.from({ length: m }, (_, i) => spawnHollow(c, FLAT, i * 0.05, 30, 'pooler')); for (let i = 0; i < 6; i++) stepCombat(c, FLAT, { x: 0, y: 0, z: -60 }, DT); void ks; return c.hollows }
-  const h2s = at(2), h3 = at(3), h6 = at(6)
-  ok(h2s.length === 1 && !h2s[0].form, `2 pooled: still a bit (${h2s[0]?.form})`)
-  ok(h3.length === 1 && h3[0].mass === 3 && h3[0].form === 'stalker', `3 pooled = the stalker (mass ${h3[0]?.mass}, ${h3[0]?.form})`)
-  ok(h6.length === 1 && h6[0].mass === 6 && h6[0].form === 'warden', `6 pooled = the warden (mass ${h6[0]?.mass}, ${h6[0]?.form})`)
+  const two = (flag: boolean) => { const c = newCombat(21); if (flag) c.hollows2 = true; spawnHollow(c, FLAT, 0, 30, 'pooler'); spawnHollow(c, FLAT, 0.3, 30, 'pooler'); stepCombat(c, FLAT, { x: 0, y: 0, z: -60 }, DT); return c.hollows }
+  ok(two(true).length === 2 && two(false).length === 2, `poolers that bump off drained ground stay two (pass on ${two(true).length}, off ${two(false).length})`)
+  const c = on(newCombat(22)); c.drained = () => true
+  for (let i = 0; i < 3; i++) spawnHollow(c, FLAT, i * 0.05, 30, 'pooler')
+  for (let i = 0; i < 6; i++) stepCombat(c, FLAT, { x: 0, y: 0, z: -60 }, DT)
+  ok(c.hollows.length === 1 && c.hollows[0].mass === 3 && !c.hollows[0].form && !c.hollows[0].lurch, `on drained ground 3 poolers pool (M120) and never form (mass ${c.hollows[0]?.mass}, form ${c.hollows[0]?.form})`)
+  const sees = (d: number) => { const c = on(newCombat(23)); const h = spawnHollow(c, FLAT, 0, d, 'pooler'); for (let i = 0; i < 3; i++) stepCombat(c, FLAT, { x: 0, y: 0, z: 0 }, DT); return h.state }
+  ok(sees(5) === 'chase', `a pooler is no near-sighted bit any more: at 5 m it is on the keeper (${sees(5)})`)
+}
+// (15) M358 s4 THE CRAWLERS FUSE: near-sighted bits, an aimless roam, a bump = one body (hp summed), 3 = it evolves (stalker), 6 = the
+// FINAL FORM (warden), which fuses no further
+{
+  const mk = (flag: boolean, node2 = 'n1') => { const c = newCombat(21); if (flag) c.hollows2 = true; spawnCrawler(c, FLAT, 0, 30, 'n1'); spawnCrawler(c, FLAT, 0.3, 30, node2); stepCombat(c, FLAT, { x: 0, y: 0, z: -60 }, DT); return c }
+  const F = mk(true), O = mk(false), X = mk(true, 'n2')
+  ok(F.hollows.length === 1 && F.hollows[0].mass === 2 && F.hollows[0].hp === 2 * CHAMP2.crawler.hp && F.hollows[0].shed === 'n1', `two crawlers bump and fuse: ${F.hollows.length} body, mass ${F.hollows[0]?.mass}, hp ${F.hollows[0]?.hp}`)
+  ok(O.hollows.length === 2, `control: flag off (champ2 alone) they stay two (${O.hollows.length})`)
+  ok(X.hollows.length === 2, `two champions' crawlers do not fuse (${X.hollows.length})`)
+  ok((F.hollows[0].lurch ?? 0) > 0 && F.hollows[0].state === 'stagger', `the fuse lurches (${F.hollows[0].lurch?.toFixed(2)} s, ${F.hollows[0].state})`)
+  const at = (m: number) => { const c = on(newCombat(22)); for (let i = 0; i < m; i++) spawnCrawler(c, FLAT, i * 0.05, 30, 'n1'); for (let i = 0; i < 8; i++) stepCombat(c, FLAT, { x: 0, y: 0, z: -60 }, DT); return c.hollows }
+  const h2s = at(2), h3 = at(3), h6 = at(6), h7 = at(7)
+  ok(h2s.length === 1 && !h2s[0].form, `2 fused: still a bit (${h2s[0]?.form})`)
+  ok(h3.length === 1 && h3[0].mass === 3 && h3[0].form === 'stalker', `3 fused = it evolves, the stalker (mass ${h3[0]?.mass}, ${h3[0]?.form})`)
+  ok(h6.length === 1 && h6[0].mass === 6 && h6[0].form === 'warden', `6 fused = the final form, the warden (mass ${h6[0]?.mass}, ${h6[0]?.form})`)
+  ok(Math.max(...h7.map(h => h.mass ?? 1)) === 6 && h7.length === 2, `the final form fuses no further: 7 -> ${h7.map(h => h.mass ?? 1).join('+')}`)
   const Ws = walkerOf(h3[0]), Ww = walkerOf(h6[0])
   ok(Ws.notice === SHAMBLER.notice && Ws.damage > SHAMBLER.damage && Ws.chaseSpeed > SHAMBLER.chaseSpeed, `a stalker walks as a walker, taut (dmg ${Ws.damage}, pace ${Ws.chaseSpeed.toFixed(2)})`)
-  ok(Ww.damage > Ws.damage && Ww.chaseSpeed < SHAMBLER.chaseSpeed && Ww.hitReach > SHAMBLER.hitReach, `a warden sags and hits hard (dmg ${Ww.damage}, pace ${Ww.chaseSpeed.toFixed(2)}, reach ${Ww.hitReach.toFixed(2)})`)
-  // near-sighted: a lone bit at 5 m keeps wandering, at 3.5 m it commits; flag off it notices from 15 m
-  const sees = (flag: boolean, d: number) => { const c = newCombat(23); if (flag) c.hollows2 = true; const h = spawnHollow(c, FLAT, 0, d, 'pooler'); for (let i = 0; i < 3; i++) stepCombat(c, FLAT, { x: 0, y: 0, z: 0 }, DT); return h.state }
-  ok(sees(true, 5) === 'wander' && sees(true, 3.5) === 'chase', `near-sight: a bit at 5 m ${sees(true, 5)}, at 3.5 m ${sees(true, 3.5)}`)
-  ok(sees(false, 15) === 'chase', `control: flag off a pooler at 15 m ${sees(false, 15)}`)
-  // commits hard: one that saw you keeps on you at 30 m
-  { const c = on(newCombat(24)), h = spawnHollow(c, FLAT, 0, 3, 'pooler'); stepCombat(c, FLAT, { x: 0, y: 0, z: 0 }, DT)
+  ok(Ww.damage > Ws.damage && Ww.chaseSpeed < SHAMBLER.chaseSpeed && Ww.hitReach > SHAMBLER.hitReach, `a final form sags and hits hard (dmg ${Ww.damage}, pace ${Ww.chaseSpeed.toFixed(2)}, reach ${Ww.hitReach.toFixed(2)})`)
+  // near-sighted: a lone crawler bit at 5 m keeps wandering, at 3.5 m it commits; flag off (champ2 alone) it lands on the keeper
+  const sees = (flag: boolean, d: number) => { const c = newCombat(23); if (flag) c.hollows2 = true; const h = spawnCrawler(c, FLAT, 0, d, 'n1'); for (let i = 0; i < 3; i++) stepCombat(c, FLAT, { x: 0, y: 0, z: 0 }, DT); return h.state }
+  ok(sees(true, 5) === 'wander' && sees(true, 3.5) === 'chase', `near-sight: a crawler at 5 m ${sees(true, 5)}, at 3.5 m ${sees(true, 3.5)}`)
+  ok(sees(false, 15) === 'chase', `control: flag off a crawler lands on the keeper (${sees(false, 15)})`)
+  { const c = on(newCombat(24)), h = spawnCrawler(c, FLAT, 0, 3, 'n1'); stepCombat(c, FLAT, { x: 0, y: 0, z: 0 }, DT)
     for (let i = 0; i < 400; i++) stepCombat(c, FLAT, { x: 0, y: 0, z: -30 - i * 0.02 }, DT)
-    ok(h.state !== 'wander', `a bit that saw you commits (30 m off: ${h.state})`) }
-  // the roam: an unaware brood mills about one spot (it neither seeks you nor scatters)
-  { const c = on(newCombat(25)); for (let i = 0; i < 4; i++) spawnHollow(c, FLAT, 40 + (i % 2) * 3, 40 + (i >> 1) * 3, 'pooler')
+    ok(h.state !== 'wander', `a crawler that saw you commits (30 m off: ${h.state})`) }
+  // the roam: unaware crawlers mill about one spot, and in time bump and fuse
+  { const c = on(newCombat(25)); for (let i = 0; i < 4; i++) spawnCrawler(c, FLAT, 40 + (i % 2) * 3, 40 + (i >> 1) * 3, 'n1')
     for (let i = 0; i < 600; i++) stepCombat(c, FLAT, { x: 0, y: 0, z: -60 }, DT)
     const far = Math.max(...c.hollows.map(h => Math.hypot(h.x - 41.5, h.z - 41.5)))
-    ok(c.hollows.every(h => h.state === 'wander') && far < 8, `an unaware brood mills about (furthest ${far.toFixed(1)} m out, ${c.hollows.length} bodies)`) }
-  // on the wire: a guest under the pass takes the host's mass as a form and lurches; flag off it only grows
+    ok(c.hollows.every(h => h.state === 'wander') && far < 8 && c.hollows.length < 4 && c.hollows.reduce((a, h) => a + (h.mass ?? 1), 0) === 4, `unaware crawlers mill about and bump together (furthest ${far.toFixed(1)} m out, 4 -> ${c.hollows.length} bodies)`) }
+  // on the wire: a guest under the pass takes the host's mass on a walker-kind row as a form; flag off mass only; an unfused row carries none
+  const row = (hp: number, m?: number) => [7, 0, 1, 2, 0, hp, hp, 1, ...(m ? [m] : [])] as Parameters<typeof applySnap>[2]['h'][number]
   const guest = (flag: boolean) => { const g = newCombat(4); g.remote = true; if (flag) g.hollows2 = true
-    applySnap(g, FLAT, { h: [[7, 2, 1, 2, 0, 240, 240, 1, 2] as Parameters<typeof applySnap>[2]['h'][number]] })
-    applySnap(g, FLAT, { h: [[7, 2, 1, 2, 0, 720, 720, 1, 6] as Parameters<typeof applySnap>[2]['h'][number]] }); return g.hollows[0] }
+    applySnap(g, FLAT, { h: [row(60)] }); applySnap(g, FLAT, { h: [row(360, 6)] }); return g.hollows[0] }
   const gw = guest(true), go = guest(false)
-  ok(gw.form === 'warden' && (gw.lurch ?? 0) > 0 && go.form === undefined && go.mass === 6, `guest: the host's mass 6 = a warden + a lurch (${gw.form}, ${gw.lurch}); flag off mass only (${go.form})`)
-  { const z = on(newCombat(5)); z.bubbles = true; const r = encodeRows([{ ...spawnHollow(on(newCombat(6)), FLAT, 0, 0, 'pooler'), mass: 3 } as ZHollow])
-    applyRows(z, FLAT, 'host', decodeRows({ h: r }), false, 0); ok(z.hollows[0]?.form === 'stalker', `zone row: mass 3 = a stalker (${z.hollows[0]?.form})`) }
-  // the choice, in the sim (n = 12): clear the brood early, or leave it 60 s and meet what it became
+  ok(gw.form === 'warden' && (gw.lurch ?? 0) > 0 && go.form === undefined && go.mass === 6, `guest: a walker row of mass 6 = the final form + a lurch (${gw.form}, ${gw.lurch}); flag off mass only (${go.form})`)
+  { const hc = on(newCombat(6)), a = spawnCrawler(hc, FLAT, 0, 0, 'n1'); const snap = encodeSnap(hc, { x: 0, y: 0, z: 0 } as Parameters<typeof encodeSnap>[1])
+    ok(snap.h[0].length === 8, `an unfused crawler's party row carries no mass (${snap.h[0].length} cols)`)
+    a.mass = 3; const z = on(newCombat(5)); z.bubbles = true; const r = encodeRows([{ ...a } as ZHollow])
+    applyRows(z, FLAT, 'host', decodeRows({ h: r }), false, 0); ok(z.hollows[0]?.form === 'stalker', `zone row: a crawler of mass 3 = the stalker (${z.hollows[0]?.form})`) }
+}
+// (16) M358 s4 THE FINAL FORM DROPS: a crawler every fuse.dropEvery s while it moves (none standing still), under the cap
+{
+  const walk = (secs: number, moving: boolean, extra = 0) => {
+    const c = on(newCombat(31)); for (let i = 0; i < 6; i++) spawnCrawler(c, FLAT, i * 0.05, 0, 'n1')
+    for (let i = 0; i < 4; i++) stepCombat(c, FLAT, { x: 0, y: 0, z: -90 }, DT)
+    const w = c.hollows.find(h => h.form === 'warden')!
+    for (let i = 0; i < extra; i++) spawnCrawler(c, FLAT, 60 + i * 5, 60, 'n1')   // far off, never bumping
+    let drops = 0
+    for (let t = 0; t < secs; t += DT) {
+      if (moving) { w.state = 'chase' } else { w.state = 'stagger'; w.t = 10 }
+      stepCombat(c, FLAT, { x: w.x, y: 0, z: w.z + 10 }, DT)   // the keeper walks off ahead of it at its own pace: it keeps coming
+      for (const e of c.events) if (e.kind === 'champ-shed' && e.crawler) drops++
+    }
+    return { drops, w, c }
+  }
+  const mv = walk(20, true), still = walk(20, false), capped = walk(20, true, 4)
+  ok(mv.drops >= 3 && mv.drops <= 4, `moving 20 s it drops ${mv.drops} crawlers (one every ${H2.fuse.dropEvery} s)`)
+  ok(mv.c.hollows.filter(h => h.shed === 'n1' && h !== mv.w).every(h => !h.form || h.mass! < 6), 'its drops never fuse back into it (the final form is full)')
+  ok(still.drops === 0, `standing still it drops none (${still.drops})`)
+  ok(capped.drops === 0, `at the cap (its node's crawlers ${H2.fuse.dropCap} by mass) it drops none (${capped.drops})`)
+  const long = walk(120, true)
+  const nodeMass = long.c.hollows.filter(h => h.shed === 'n1').reduce((a, h) => a + (h.mass ?? 1), 0)
+  ok(nodeMass <= H2.fuse.dropCap && long.drops <= H2.fuse.dropCap - 6, `a 2 min walk: ${long.drops} drops, its field ${nodeMass} by mass (cap ${H2.fuse.dropCap})`)
+  const off = (() => { const c = newCombat(31); for (let i = 0; i < 6; i++) spawnCrawler(c, FLAT, i * 2, 0, 'n1'); let n = 0
+    for (let t = 0; t < 20; t += DT) { stepCombat(c, FLAT, { x: 0, y: 0, z: 30 }, DT); for (const e of c.events) if (e.kind === 'champ-shed') n++ } return { n, c } })()
+  ok(off.n === 0 && off.c.hollows.every(h => !h.form), `control: flag off nothing fuses or drops (${off.n})`)
+}
+// (17) the choice, in the sim (n = 12): clear a crawler brood early, or leave it 60 s and meet what it became
+{
   const early = Array.from({ length: 12 }, (_, i) => broodFight(i + 1, 6, 0, true)), late = Array.from({ length: 12 }, (_, i) => broodFight(i + 1, 6, 60, true))
   const tk = (rs: typeof early) => rs.reduce((a, r) => a + r.taken, 0) / rs.length
-  ok(late.filter(r => r.form === 'warden').length >= 6 && tk(late) > tk(early) * 3 + 5 && tk(early) < 6, `the choice: early ${tk(early).toFixed(1)} hp; left 60 s ${tk(late).toFixed(1)} hp, ${late.filter(r => r.form === 'warden').length}/12 met a warden`)
+  console.log(`  sim: early ${tk(early).toFixed(1)} hp, ${early.filter(r => r.died).length} died; left 60 s ${tk(late).toFixed(1)} hp, ${late.filter(r => r.died).length} died, forms ${late.map(r => r.form[0]).join('')}, drops ${late.map(r => r.drops).join(',')}`)
+  // s4: crawlers are 60 hp (a pooler bit was 120), so a crawler final form is 360 hp and the newborn still clears it (how hard it hits is
+  // the next dial, Alex's feel): this holds the BEHAVIOUR, a brood left alone becomes the final form and it drops crawlers
+  ok(early.every(r => r.form !== 'warden') && late.filter(r => r.form === 'warden').length >= 10, `the choice: cleared early no final form; left 60 s ${late.filter(r => r.form === 'warden').length}/12 met the final form (${tk(early).toFixed(1)} / ${tk(late).toFixed(1)} hp)`)
+  ok(late.some(r => r.drops > 0), 'a final form dropped crawlers in the sim')
 }
 void FLOATER
 console.log(`hollows2.test: ${pass} passed, ${fail} failed`)

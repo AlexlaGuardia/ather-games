@@ -15,7 +15,7 @@ import { armedGun, sigilKey } from '../shared/gun-sigil'   // M93 s4: the fitted
 import { useLoadout } from '../shared/loadout'
 import { useBirth } from '../birth-gate'
 import { weaponDef } from '../../engine/weapons'
-import { newCombat, stepCombat, punchHollow, applyNetHit, remoteH, takeNetHurts, skinOf, fire, reload, populate, revive, spawnHollow, SETTLE, topUpDue, HEAD_Y, fxOn, SHAMBLER, FLOATER, POOLER, poolerScale, type Combat, type Terrain, type CombatEvent, type Hollow, type HollowKind, stepTrigger, dropBurst, swapGun, stepAway, canReload, heldGun, M151 } from './combat'
+import { newCombat, stepCombat, punchHollow, applyNetHit, remoteH, takeNetHurts, skinOf, fire, reload, populate, revive, spawnHollow, spawnCrawler, SETTLE, topUpDue, HEAD_Y, fxOn, SHAMBLER, FLOATER, POOLER, poolerScale, type Combat, type Terrain, type CombatEvent, type Hollow, type HollowKind, stepTrigger, dropBurst, swapGun, stepAway, canReload, heldGun, M151 } from './combat'
 import { live as liveSolids } from './dynamic-solids'
 import { noteCombat } from '../shared/idle-mode'
 import { noteHollowNear, SKIT } from '../shared/idle-skits'   // M126 s2
@@ -204,7 +204,7 @@ function WalkerBody({ c, id, world }: { c: React.MutableRefObject<Combat>; id: n
     if (clock.elapsedTime >= s.next) { s.next = clock.elapsedTime + 0.5; const k = ground(); if (k && k !== hex) setHex(k) }
     mat.envMapIntensity = drops.envMapIntensity = BORROW * borrowedSky(daylight(dayProgress()))
     g.current.position.set(h.x, h.y, h.z); g.current.rotation.y = h.yaw
-    g.current.scale.setScalar(h.shed ? CHAMP2.crawler.scale : formScale(h) * lurchSwell(h))   // M358 s3: a formed brood is drawn as this body (a warden bigger)
+    g.current.scale.setScalar((h.shed && !h.form ? CHAMP2.crawler.scale : formScale(h)) * lurchSwell(h))   // M358 s3/s4: a fused crawler is drawn as its form's body (a final form bigger)
        // M357 s1: a champion's crawler (placeholder: a small walker)
     const tellTo = h.state === 'windup' ? 1 - h.t / SHAMBLER.windup : 0
     s.tell += (Math.max(0, Math.min(1, tellTo)) - s.tell) * (tellTo > s.tell ? 1 : e)   // the gather is read straight off the sim; the let-go eases
@@ -777,9 +777,10 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
     const g = window as unknown as { __ather?: Record<string, unknown> }
     g.__ather = { ...(g.__ather ?? {}), combat: () => c.current, calls: () => gl.info.render.calls,   // M34: draw calls per frame (hollow-look-check)
       dispersing: () => dispersals.current.map(d => ({ ...d })), dispersed: () => ({ ...DISPERSE_SEEN }),   // M34: in flight / what was drawn (hollow-look-check)
-      spawn: (dx = 0, dz = -10, kind: HollowKind = 'shambler') => {
+      spawn: (dx = 0, dz = -10, kind: HollowKind | 'crawler' = 'shambler') => {
       const f = camera.getWorldDirection(new THREE.Vector3()); const x = camera.position.x + f.x * -dz + dx, z = camera.position.z + f.z * -dz
-      spawnHollow(c.current, T, x, z, kind)
+      if (kind === 'crawler') return spawnCrawler(c.current, T, x, z, c.current.champ?.nodeId ?? 'probe').id   // M358 s4: a champion's crawler (its node's, else a probe's)
+      return spawnHollow(c.current, T, x, z, kind).id
     }, camAim: () => { const f = camera.getWorldDirection(new THREE.Vector3()); return { x: f.x, y: f.y, z: f.z, cx: camera.position.x, cy: camera.position.y, cz: camera.position.z } }, nodes: () => nodesRef.current, walls: (x0: number, z0: number, x1: number, z1: number) => T.structures ? [...T.structures(x0, z0, x1, z1)] : [], fall: () => { c.current.keeper.hp = 0; onEventsRef.current([{ kind: 'down' }]) }, drained: (x: number, z: number) => c.current.drained?.(x, z) ?? null, owner: (x: number, z: number) => ownerRef.current?.(x, z) ?? null,
       spend: (id: string) => { probeSpent.current.add(id) }, flit: flitProbe, walker: walkerProbe, drawnScale: (id: number) => DRAWN_SCALE.get(id) ?? null,   // M120 s2 checks: clear a node for THIS visit only (nothing saved)
       wake: (i = 0) => { const n = nodesRef.current[i]; if (n && !c.current.champ && !c.current.remote) wakeChampion(c.current, T, n) },

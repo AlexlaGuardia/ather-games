@@ -12,7 +12,7 @@
 // ★ PURE (no React, no three, no socket, no clock). Node test: zone-fight.test.ts.
 import type { Combat, Hollow, HollowKind, HollowState, Terrain } from '../ather/combat'
 import { zoneAt, type Owners } from './zone-owner'
-import { sinkOf, h2Mass } from '../ather/hollows2'   // BETA M358 s2: the rise on the wire (s3: a fuse's form)
+import { sinkOf, h2Mass, massOf } from '../ather/hollows2'   // BETA M358 s2: the rise on the wire (s3: a fuse's form)
 
 export const ZSNAP_KIND = 'zone.snap', ZHAND_KIND = 'zone.hand'
 /** Hollows per zone snap (~45 bytes each: inside the server's 2 KB relay cap) */
@@ -38,7 +38,7 @@ export type ZRow = [number, number, number, number, number, number, number, numb
 const homeOf = (h: ZHollow) => (h.home ??= zoneAt(h.x, h.z).id)
 export function encodeRows(hs: readonly ZHollow[]): ZRow[] {
   return hs.map(h => { const [gi, gj] = homeOf(h).split(',').map(Number)
-    return [h.id, Math.max(0, KINDS.indexOf(h.kind)), r1(h.x), r1(h.z), r1(h.yaw), Math.ceil(h.hp), h.maxHp, Math.max(0, STATES.indexOf(h.state)), h.kind === 'pooler' ? h.mass ?? 1 : 0, gi, gj, ...(sinkOf(h) ? [sinkOf(h)] : [])] as ZRow })
+    return [h.id, Math.max(0, KINDS.indexOf(h.kind)), r1(h.x), r1(h.z), r1(h.yaw), Math.ceil(h.hp), h.maxHp, Math.max(0, STATES.indexOf(h.state)), massOf(h), gi, gj, ...(sinkOf(h) ? [sinkOf(h)] : [])] as ZRow })
 }
 export function decodeRows(d: unknown): ZRow[] {
   const h = (d as { h?: unknown } | null)?.h
@@ -67,7 +67,7 @@ export function applyRows(c: Combat, T: Terrain, from: string, rows: readonly ZR
       c.hollows.push(h); byId.set(id, h)
     }
     h.kind = kind; h.hp = hp; h.maxHp = maxHp; h.state = state; h.by = from; h.home = `${gi},${gj}`
-    if (kind === 'pooler') h2Mass(c, h, mass || 1)   // BETA M358 s3: a runner's fuse: its form + the lurch
+    if (kind === 'pooler' || mass > 1) h2Mass(c, h, mass || 1)   // BETA M358 s3/s4: a runner's fuse (a crawler's): its form + the lurch
     h.nx = x; h.nz = z; h.nyaw = yaw
     h.nsink = sink ?? 0   // BETA M358 s2: the runner's rise
     if (hand) { h.x = x; h.z = z; h.yaw = yaw; h.handAt = now }

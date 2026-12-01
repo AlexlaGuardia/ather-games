@@ -2,7 +2,7 @@
 // "newcomer" keeper on flat open ground: hip-fires the Repeater at a human tap rate with a little aim error, backs off a
 // shambler that gets close, strafes otherwise, and steps out of a champion's tell. No React, no three: it drives
 // combat.ts / champion.ts exactly as the scene does. Numbers, not a pass/fail: wilds-teeth.test.ts asserts on them.
-import { newCombat, spawnHollow, stepCombat, fire, stepTrigger, heldGun, M151, BODY_Y, POOLER, poolerScale, type Combat, type Terrain, type HollowKind } from './combat'
+import { newCombat, spawnHollow, spawnCrawler, stepCombat, fire, stepTrigger, heldGun, M151, BODY_Y, POOLER, poolerScale, type Combat, type Terrain, type HollowKind } from './combat'
 import { newSpiritFight, stepSpirits, noteKeeper, healthOf, type SpiritFight } from '../shared/spirit-fight'
 import { RANGE_GUNS } from '../shared/gunplay'
 import { wakeChampion, champVulnerable, tellOf, windupOf, CHAMP, champHitDims, type Champion } from './champion'
@@ -135,20 +135,23 @@ export function packFight(seed: number, kinds: HollowKind[], group?: (c: Combat,
   return run(c, feet, () => c.hollows.length === 0, seed)
 }
 
-/** BETA M358 s3: a brood of `n` pooler bits popped off 22 m out (1.5-4 m apart, as populate lays one), none aware of the keeper.
- *  The keeper leaves it alone for `wait` s (90 m off, out of every sight, not shooting), then the newborn bot fights what is there. `mass` / `form`
- *  = the biggest body when the fight starts. */
-export function broodFight(seed: number, n: number, wait: number, flag: boolean): FightResult & { mass: number; form: string } {
+/** BETA M358 s4 (s3 had this on poolers, retired): a brood of `n` CRAWLER bits (one champion's sheds, ?champ2=1) dropped 22 m out
+ *  1.5-4 m apart, none aware of the keeper. The keeper leaves it alone for `wait` s (90 m off, out of every sight, not shooting), then
+ *  the newborn bot fights what is there (a final form keeps dropping crawlers through the fight). `mass` / `form` = the biggest body when
+ *  the fight starts; `drops` = crawlers its final form dropped, the wait and the fight together. */
+export function broodFight(seed: number, n: number, wait: number, flag: boolean): FightResult & { mass: number; form: string; drops: number } {
   const c = simCombat(seed), feet = { x: 0, y: 0, z: 0 }
   if (flag) c.hollows2 = true
-  let s = seed * 40503 >>> 0
+  let s = seed * 40503 >>> 0, drops = 0
   const r = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296 }
-  for (let i = 0; i < n; i++) { const a = r() * Math.PI * 2, d = i ? 1.5 + r() * 2.5 : 0; spawnHollow(c, FLAT, 22 + Math.cos(a) * d, Math.sin(a) * d, 'pooler') }
+  for (let i = 0; i < n; i++) { const a = r() * Math.PI * 2, d = i ? 1.5 + r() * 2.5 : 0; spawnCrawler(c, FLAT, 22 + Math.cos(a) * d, Math.sin(a) * d, 'sim:brood') }
   const away = { x: 0, y: 0, z: -90 }   // out of every Hollow's sight while it waits
-  for (let t = 0; t < wait; t += DT) stepCombat(c, FLAT, away, DT)
+  const count = () => { for (const e of c.events) if (e.kind === 'champ-shed' && e.crawler) drops++ }
+  for (let t = 0; t < wait; t += DT) { stepCombat(c, FLAT, away, DT); count() }
   for (const h of c.hollows) if (h.state !== 'wander') { h.state = 'wander'; h.t = 0 }
-  const big = c.hollows.reduce((b, h) => Math.max(b, h.mass ?? 1), 0), form = c.hollows.find(h => (h.mass ?? 1) === big)?.form ?? 'pooler'
-  return { ...run(c, feet, () => c.hollows.length === 0, seed), mass: big, form }
+  const big = c.hollows.reduce((b, h) => Math.max(b, h.mass ?? 1), 0), form = c.hollows.find(h => (h.mass ?? 1) === big)?.form ?? 'crawler'
+  const res = run(c, feet, () => { count(); return c.hollows.length === 0 }, seed)
+  return { ...res, mass: big, form, drops }
 }
 
 /** The first-settlement champion (Lamps Out's node fight): three bars, two waves, the adds included. */

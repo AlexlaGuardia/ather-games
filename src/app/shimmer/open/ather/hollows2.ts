@@ -31,16 +31,21 @@ export const H2 = {
   // (a pooler's reach was scaled to its half-size body: 0.5 m, so nothing ever landed).
   stray: { aloneR: 20, riseFar: 9, riseR: [1.8, 2.6] as [number, number], ahead: 0.8, rises: 2, zips: 1, surge: 2.6, flinch: 0.15, creep: 1.6, riseT: 0.6, spring: 0.25, springR: 6, lunge: 1.5 },
   brood: { groupR: 18, reach: 2.2, surgeR: 30, surge: 1.7, flinch: 0.1, heavy: 1 },
-  // BETA M358 s3 (Alex 12-01 pitch, Magii RULED-AFK abdf9f1, CANON design-briefs/hollows.md Q2: one substance, density decides
-  // form): THE BROOD FUSES. A pooler bit is very near-sighted (`sight`) but, once it sees you, commits hard (`commit`); unaware,
-  // it wanders aimlessly round where it popped off (`roam`); two that bump FUSE on any ground (hp summed, a `lurch`); `stalker`
-  // pooled = the stalker density (the walker body, legs and all: 'feet come as it gathers'), `warden` pooled = the warden density
-  // (the same body, more of it: bigger, slower, heavier blow). Broods pop off `brood` strong, so one left alone becomes a warden.
-  fuse: { sight: 4, commit: 40, wakeR: 6, roam: 2.5, lurch: 0.5, stalker: 3, warden: 6, brood: [5, 7] as [number, number],
+  // BETA M358 s4 (Alex 12-01, CANON athernyx f4c3c2f design-briefs/hollow-champion.md › CORRECTED 16:1x + glossary 'Crawler'): THE
+  // CRAWLERS FUSE (the champion's sheds, ?champ2=1; s3 had this on the POOLER, which is retired: poolers never fuse, they pool on
+  // drained ground as M120 locked them). A crawler bit is very near-sighted (`sight`) but, once it sees you, commits hard (`commit`);
+  // unaware, it wanders aimlessly round the crawlers it can see (`roam`); two that bump FUSE (hp summed, a `lurch`), up to `warden`
+  // gathered. `stalker` fused = it evolves (the stalker density: the walker body, 'feet come as it gathers'); `warden` fused = the
+  // FINAL FORM (the warden density: the same body, more of it), which fuses no further and DROPS a new crawler every `dropEvery` s
+  // while it moves (`dropMove` m/s or faster). THE CAP (ours): it drops only while its champion's crawlers (every live shed body of
+  // that node, counted by mass) are under `dropCap`. 10 = one final form + four loose crawlers: its drops alone can never gather a
+  // second final form (that takes 12), so a long fight tops out at one warden and a stalker's worth, never a growing field.
+  fuse: { sight: 4, commit: 40, wakeR: 6, roam: 2.5, lurch: 0.5, stalker: 3, warden: 6,
+    dropEvery: 5, dropMove: 0.3, dropCap: 10, dropBack: 1.4,
     stalkerDial: { damage: 1.25, speed: 1.15, scale: 1 }, wardenDial: { damage: 1.5, speed: 0.85, scale: 1.3, reach: 1.35, stagger: 0.3 } },
 } as const
 
-/** BETA M358 s3: the density a pooled body has reached (`h.form`; unset = still a low pooler bit) */
+/** BETA M358 s3/s4: the density a fused crawler has reached (`h.form`; unset = still a crawler bit) */
 export type H2Form = 'stalker' | 'warden'
 export const formOf = (mass: number): H2Form | undefined => mass >= H2.fuse.warden ? 'warden' : mass >= H2.fuse.stalker ? 'stalker' : undefined
 /** the drawn (and hit) size of a formed body, against a walker's */
@@ -51,40 +56,62 @@ export function formWalker<W extends { damage: number; chaseSpeed: number; lunge
   const K = H2.fuse.wardenDial
   return { ...W, damage: W.damage * K.damage, chaseSpeed: W.chaseSpeed * K.speed, lungeRange: W.lungeRange * K.reach, hitReach: W.hitReach * K.reach, radius: W.radius * K.scale, stagger: W.stagger * K.stagger }
 }
-/** BETA M358 s3: a pooler's mass is now `m` (a fuse on the host, or the host's word on a guest). Under the pass it takes its form
- *  and, if it grew, lurches (`lurch` s: the body swells and stops, an existing stagger); flag off only the mass changes. */
+/** BETA M358 s3/s4: a body's mass is now `m` (a fuse on the host, or the host's word on a guest). A fused CRAWLER (a walker-kind
+ *  body: only crawlers fuse) takes its form under the pass and, if it grew, lurches (`lurch` s: the body swells and stops, an
+ *  existing stagger). A pooler (M120 pooling) and anything flag off: only the mass changes. */
 export function h2Mass(c: Combat, h: Hollow, m: number) {
-  const was = h.mass ?? m; h.mass = m   // a body first heard of has nothing to lurch from
-  if (!c.hollows2) return
+  const was = h.mass ?? (h.kind === 'shambler' ? 1 : m); h.mass = m   // a pooler first heard of has nothing to lurch from (s4: a crawler was one)
+  if (!c.hollows2 || h.kind !== 'shambler') return   // s4: a pooler never forms (the s3 pooler brood is retired)
   h.form = formOf(m)
-  if (m > was) { h.lurch = H2.fuse.lurch; if (!c.remote && h.state !== 'lunge') { h.state = 'stagger'; h.t = Math.max(h.t, H2.fuse.lurch) } }
+  if (m > was) { h.lurch = H2.fuse.lurch; if (!c.remote && h.state !== 'lunge') { h.t = h.state === 'stagger' ? Math.max(h.t, H2.fuse.lurch) : H2.fuse.lurch; h.state = 'stagger' } }   // s4: a wander's roam clock is no stagger (it held a lurch up to 5 s)
 }
 /** the lurch's swell (1 = none): up and back over `fuse.lurch` */
 export const lurchSwell = (h: Hollow) => h.lurch && h.lurch > 0 ? 1 + 0.28 * Math.sin(Math.PI * (1 - h.lurch / H2.fuse.lurch)) : 1
-/** a pooler BIT under the pass (not yet formed): near-sighted, roams, fuses */
-export const h2Bit = (c: Combat, h: Hollow) => !!c.hollows2 && h.kind === 'pooler' && !h.form
+/** BETA M358 s4: a champion's crawler (its shed, ?champ2=1), any form */
+export const isCrawler = (h: Hollow) => !!h.shed
+/** a crawler BIT under the pass (not yet formed): near-sighted, roams, fuses */
+export const h2Bit = (c: Combat, h: Hollow) => !!c.hollows2 && isCrawler(h) && !h.form
+/** s4: does it roam with its kind when unaware (a crawler under the pass until it is the final form: a stalker still gathers) */
+export const h2Roams = (c: Combat, h: Hollow) => !!c.hollows2 && isCrawler(h) && h.form !== 'warden'
+/** s4: may these two crawlers fuse (one champion's, both alive, and together no more than the final form; a final form fuses no further) */
+export const mayFuse = (a: Hollow, b: Hollow) => !!a.shed && a.shed === b.shed && Math.max(1, a.mass ?? 1) + Math.max(1, b.mass ?? 1) <= H2.fuse.warden
+/** s4: the crawlers of node `shed` up now, counted by mass (the final form's drop cap reads it) */
+export const crawlerMass = (c: Combat, shed: string) => c.hollows.reduce((a, q) => a + (q.shed === shed && q.hp > 0 ? Math.max(1, q.mass ?? 1) : 0), 0)
+/** s4: the final form's drop clock. `moved` = metres it went this step. Returns true when a crawler drops now (the caller spawns it).
+ *  The clock runs only while it moves; at the cap it waits full, and drops the moment there is room. */
+export function h2DropTick(c: Combat, h: Hollow, moved: number, dt: number): boolean {
+  if (!c.hollows2 || h.form !== 'warden' || !h.shed || h.hp <= 0) return false
+  if (dt > 0 && moved / dt >= H2.fuse.dropMove) h.dropT = Math.min(H2.fuse.dropEvery, (h.dropT ?? 0) + dt)
+  if ((h.dropT ?? 0) < H2.fuse.dropEvery || crawlerMass(c, h.shed) >= H2.fuse.dropCap) return false
+  h.dropT = 0
+  return true
+}
 /** BETA M358 s3: does it walk as a walker (a walker, or a pooled body that has formed: its feet came as it gathered) */
 export const walks = (h: Hollow) => h.kind === 'shambler' || !!h.form
 /** BETA M358 s3: an unaware bit's aimless roam round where it popped off (`roam` m): its next wander spot */
 export function h2Roam(c: Combat, h: Hollow, rnd: () => number) {
   // round the middle of the unaware bits it can see (grey drifts with grey: no seeking, the brood just mills about one spot)
-  const near = c.hollows.filter(q => q.kind === 'pooler' && q.hp > 0 && q.state === 'wander' && Math.hypot(q.x - h.x, q.z - h.z) < H2.fuse.wakeR)
+  const near = c.hollows.filter(q => isCrawler(q) && q.form !== 'warden' && q.hp > 0 && q.state === 'wander' && Math.hypot(q.x - h.x, q.z - h.z) < H2.fuse.wakeR)
   const mx = near.reduce((a, q) => a + q.x, 0) / near.length, mz = near.reduce((a, q) => a + q.z, 0) / near.length
   h.roamAt = { x: mx, z: mz }
   const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()) * H2.fuse.roam
   h.wx = mx + Math.sin(a) * r; h.wz = mz + Math.cos(a) * r; h.t = 2 + rnd() * 3
 }
 
+/** BETA M358 s4: the mass a Hollow's wire row carries (0 = none): a pooler's always (M120), a fused crawler's once it is over 1 (only
+ *  crawlers fuse, only under the pass, so a flag-off row is byte for byte what it was) */
+export const massOf = (h: Hollow) => h.kind === 'pooler' ? h.mass ?? 1 : (h.mass ?? 1) > 1 ? h.mass ?? 1 : 0
+
 /** `?hollows2=1` turns the pass on (no param / anything else = off) */
 export const hollows2On = (search: string) => new URLSearchParams(search).get('hollows2') === '1'
 
 /** the walker dials under the pass (pooler dials scale the same way, so a pooled body keeps its size ratio). s2: a pooler
  *  (`pooler` set) springs `brood.reach` further and its blow reaches as far (its size ratio between masses is kept) */
-export function h2Walker<W extends { notice: number; forget: number; lungeRange: number; lungeSpeed: number; lungeTime: number; windup: number; recover: number; hitReach: number; chaseSpeed: number }>(W: W, pooler = 0, stray = false): W {
+export function h2Walker<W extends { notice: number; forget: number; lungeRange: number; lungeSpeed: number; lungeTime: number; windup: number; recover: number; hitReach: number; chaseSpeed: number }>(W: W, pooler = 0, stray = false, bit = false): W {
   // s2: `pooler` = a pooler's mass (0 = not one): it springs `brood.reach` further, and a pooled body keeps `brood.heavy` of the
   // pace its mass took off it (M120: speed fell as mass^-0.3, so a pooled body never caught anyone); a stray's lunge lasts longer
   const b = pooler ? H2.brood.reach : 1, l = stray ? H2.stray.lunge : 1, pace = pooler > 1 ? Math.pow(pooler, 0.3 * H2.brood.heavy) : 1
-  const eye = pooler ? { notice: H2.fuse.sight, forget: H2.fuse.commit } : {}   // s3: a bit sees 4 m, and holds on to 40
+  const eye = bit ? { notice: H2.fuse.sight, forget: H2.fuse.commit } : {}   // s3/s4: a crawler bit sees 4 m, and holds on to 40
   return { ...W, ...eye, chaseSpeed: W.chaseSpeed * pace, lungeRange: W.lungeRange * H2.lungeReach * b, lungeSpeed: W.lungeSpeed * H2.lungeSpeed * b, lungeTime: W.lungeTime * l, hitReach: W.hitReach * b, windup: W.windup * H2.windup, recover: W.recover * H2.recover }
 }
 
@@ -158,12 +185,14 @@ export const h2Flinch = (c: Combat, h: Hollow) => h.form === 'stalker' ? 1 : h.k
 export const h2Creep = (c: Combat, h: Hollow, chase: number) => walks(h) && h2Stray(c, h) ? chase * H2.stray.creep : 0
 
 /** BETA M358 s2: a pooler keeps on the keeper out to its `forget` once it is on them (a stagger no longer drops it back to wandering),
- *  and (`wake`) one wandering within `brood.groupR` of a brood mate that is on the keeper wakes with it */
+ *  and (`wake`) one wandering within `brood.groupR` of a brood mate that is on the keeper wakes with it. s4: a crawler BIT does the
+ *  same with its own kind, but near-sighted: it wakes only with a crawler mate it can see (`fuse.wakeR`) */
 export function h2Brood(c: Combat, h: Hollow, d: number, forget: number, wake: boolean): boolean {
-  if (h.kind !== 'pooler' || d >= forget) return false
-  // s3: a near-sighted bit wakes only with a mate it can see (`fuse.wakeR`); a formed body sees as a walker does
-  const R = h.form ? H2.brood.groupR : H2.fuse.wakeR
-  return !wake || c.hollows.some(q => q !== h && q.kind === 'pooler' && q.hp > 0 && q.state !== 'wander' && Math.hypot(q.x - h.x, q.z - h.z) < R)
+  const bit = h2Bit(c, h)
+  if ((h.kind !== 'pooler' && !bit) || d >= forget) return false
+  const R = bit ? H2.fuse.wakeR : H2.brood.groupR
+  const mate = (q: Hollow) => bit ? isCrawler(q) && !q.form : q.kind === 'pooler'
+  return !wake || c.hollows.some(q => q !== h && mate(q) && q.hp > 0 && q.state !== 'wander' && Math.hypot(q.x - h.x, q.z - h.z) < R)
 }
 
 /** BETA M358 s2: how many zips a flit makes before it holds (a lone flit: `stray.zips`); null = the build's own count */

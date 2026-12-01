@@ -7,7 +7,9 @@
 //   (s2: leg 2 is a PACK member's rise: a lone walker is a stray now, leg 5)
 //   5. s2 THE STRAY: a lone walker 12 m out sinks and comes up close (stray.riseR 1.8-2.6), then winds up at once (its rise was the tell)
 //   6. s2 THE BROOD: a wandering pooler 4 m from a brood mate that is on the keeper wakes with it
-//   8. s3 THE BROOD FUSES: three bits that bump = one stalker (mass 3, drawn as the walker body), three more = the warden (mass 6)
+//   8. s4 POOLERS NEVER FUSE; CRAWLERS (the champion's sheds) DO: three that bump = one stalker (mass 3, drawn as the walker body),
+//      three more = the final form (warden, mass 6), which drops a crawler every ~5 s as it moves (3-4 in 20 s sim; the page runs
+//      with ?champ2=1&hollows2=1, the done-check's flags)
 //   7. s2 THE RISE ON THE WIRE: two pages in a throwaway party (H hosts, both ?hollows2=1): H's walker sinks; N's copy of it goes
 //      under its ground (y < -0.8) and stands again. Skip with --no-guest.
 //   4. 1280x800, 0 page errors. Run on the EliteDesk only (the Wilds): tools/edesk-check.sh scripts/m358-hollows2-check.mts
@@ -33,7 +35,7 @@ try {
   const poll = async (fn: () => Promise<boolean>, ms = 10000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await sleep(300) } return false }
   const stt = () => p.evaluate(() => { const a = (window as any).__ather.state(); return { x: a.px, y: a.py, z: a.pz } }) as Promise<{ x: number; y: number; z: number }>
   // ── fresh profile: born in the Glade, out by the gate (node-check's route) ──
-  await p.goto(`${url}/shimmer/open/ather?hour=13&hollows2=1`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?hour=13&champ2=1&hollows2=1`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(2000)
   for (let t = 0; t < 90000 && !(await p.evaluate(() => (window as any).__ather.zone() === 'glade' || !!document.querySelector('[data-panel="birth"]') || !!document.querySelector('[data-creator-done]'))); t += 500) await sleep(500)
   if (await p.evaluate(() => !!document.querySelector('[data-panel="birth"]'))) {
@@ -173,40 +175,65 @@ try {
     }))
     ok(woke === 'chase', `6. the brood: a wandering pooler beside a chasing one wakes with it (${woke})`)
   }
-  // ── 8. s3 THE BROOD FUSES: three bits that bump = one body of mass 3, the stalker (drawn as the walker body); three more = the warden ──
+  // ── 8. s4 (Magii f4c3c2f CORRECTED): POOLERS NEVER FUSE; CRAWLERS DO. Three crawlers that bump = one body of mass 3, the stalker
+  // (drawn as the walker body); three more = the FINAL FORM (warden, mass 6), which drops a crawler every ~5 s while it moves ──
   {
+    await clear()
+    const pl = await p.evaluate(() => new Promise<any>(res => {
+      const A = (window as any).__ather, C = A.combat(), t0 = C.clock ?? 0
+      for (let i = 0; i < 3; i++) A.spawn(i * 0.3, -26, 'pooler')
+      const iv = setInterval(() => { if ((C.clock ?? 0) - t0 > 2) { clearInterval(iv); const ps = C.hollows.filter((h: any) => h.kind === 'pooler'); const d = ps[0] ? A.drained(ps[0].x, ps[0].z) : null
+        res({ n: ps.length, mass: ps.reduce((a: number, h: any) => a + (h.mass ?? 1), 0), forms: ps.filter((h: any) => h.form).length, lurch: ps.some((h: any) => h.lurch > 0), drained: d }) } }, 30)
+    }))
+    console.log(`   poolers: ${JSON.stringify(pl)}`)
+    ok(pl.mass === 3 && pl.forms === 0 && !pl.lurch && (pl.n === 3 || pl.drained === true), `8. poolers never fuse: 3 bumped -> ${pl.n} bodies, no form, no lurch (drained here: ${pl.drained}; only drained ground pools them, M120)`)
     await clear()
     const r = await p.evaluate(() => new Promise<any>(res => {
       const A = (window as any).__ather, C = A.combat(), t0 = C.clock ?? 0
-      for (let i = 0; i < 3; i++) A.spawn(i * 0.3, -26, 'pooler')
-      const seen: any = { forms: [] as string[] }
+      for (let i = 0; i < 3; i++) A.spawn(i * 0.3, -26, 'crawler')
+      const seen: any = { forms: [] as string[], crawlers: C.hollows.filter((h: any) => h.shed).length }
       const iv = setInterval(() => {
-        const ps = C.hollows.filter((h: any) => h.kind === 'pooler'), big = ps.reduce((b: any, h: any) => (!b || (h.mass ?? 1) > (b.mass ?? 1) ? h : b), null)
+        const ps = C.hollows.filter((h: any) => h.shed), big = ps.reduce((b: any, h: any) => (!b || (h.mass ?? 1) > (b.mass ?? 1) ? h : b), null)
         if (big?.form && !seen.forms.includes(big.form)) seen.forms.push(big.form)
         if (big?.lurch > 0) seen.lurch = true
         if (big?.form === 'stalker' && !seen.stalker) seen.stalker = { n: ps.length, mass: big.mass, hp: big.hp, drawn: !!A.walker(big.id) }
         if (seen.stalker || (C.clock ?? 0) - t0 > 8) { clearInterval(iv); res(seen) }
       }, 30)
     }))
-    // play-M358shots: the stalker's own shot (once its body is drawn), then three more bits beside it for the warden
     await poll(() => p.evaluate(() => { const A = (window as any).__ather, h = A.combat().hollows.find((q: any) => q.form === 'stalker'); return !!h && !!A.walker(h.id) }), 5000)
     await shot(p, 'm358-stalker.png', 'C.hollows.find(q => q.form === "stalker")')
     Object.assign(r, await p.evaluate((seen: any) => new Promise<any>(res => {
       const A = (window as any).__ather, C = A.combat(), t0 = C.clock ?? 0
-      if (seen.stalker) for (let i = 0; i < 3; i++) A.spawn(0.5 + i * 0.3, -26, 'pooler')   // beside it (spawn takes the keeper-relative spot the first three took)
+      if (seen.stalker) for (let i = 0; i < 3; i++) A.spawn(0.5 + i * 0.3, -26, 'crawler')   // beside it (spawn takes the keeper-relative spot the first three took)
       const iv = setInterval(() => {
-        const ps = C.hollows.filter((h: any) => h.kind === 'pooler'), big = ps.reduce((b: any, h: any) => (!b || (h.mass ?? 1) > (b.mass ?? 1) ? h : b), null)
+        const ps = C.hollows.filter((h: any) => h.shed), big = ps.reduce((b: any, h: any) => (!b || (h.mass ?? 1) > (b.mass ?? 1) ? h : b), null)
         if (big?.form && !seen.forms.includes(big.form)) seen.forms.push(big.form)
         if (big?.form === 'warden' || (C.clock ?? 0) - t0 > 8) { clearInterval(iv); seen.warden = big?.form === 'warden' ? { n: ps.length, mass: big.mass, hp: big.hp, drawn: !!A.walker(big.id) } : null; res(seen) }
       }, 30)
     }), r))
     console.log(`   fusion: ${JSON.stringify(r)}`)
-    ok(r.stalker?.n === 1 && r.stalker.mass === 3 && r.stalker.hp >= 300 && r.lurch, `8. the brood fuses: 3 bits -> one body mass ${r.stalker?.mass} (${r.stalker?.hp} hp), a stalker, lurched (${!!r.lurch})`)
+    ok(r.stalker?.n === 1 && r.stalker.mass === 3 && r.stalker.hp >= 180 && r.lurch, `8. crawlers fuse: 3 -> one body mass ${r.stalker?.mass} (${r.stalker?.hp} hp), it evolves (stalker), lurched (${!!r.lurch})`)
     await sleep(400)
-    ok(r.warden?.mass === 6 && r.warden.n === 1, `   three more -> the warden (mass ${r.warden?.mass}, ${r.warden?.hp} hp)`)
+    ok(r.warden?.mass === 6 && r.warden.n === 1, `   three more -> the final form (warden, mass ${r.warden?.mass}, ${r.warden?.hp} hp)`)
     const drawn = await p.evaluate(() => { const A = (window as any).__ather, h = A.combat().hollows.find((q: any) => q.form === 'warden'); return h ? !!A.walker(h.id) : false })
-    ok(drawn, `   the warden is drawn as the walker body (__ather.walker: ${drawn})`)
+    ok(drawn, `   the final form is drawn as the walker body (__ather.walker: ${drawn})`)
     await shot(p, 'm358-warden.png', 'C.hollows.find(q => q.form === "warden")')
+    // the drops: it walks off away from the keeper for 20 s of sim (the edesk sim runs slow: up to 300 s wall); every crawler that
+    // appears is counted by id (a drop may fuse with another drop, so live counts undercount)
+    const dr = await p.evaluate(() => new Promise<any>(res => {
+      const A = (window as any).__ather, C = A.combat(), w = C.hollows.find((q: any) => q.form === 'warden')
+      if (!w) return res(null)
+      const k = C.keeper.at ?? { x: 0, z: 0 }, dx = w.x - k.x, dz = w.z - k.z, l = Math.hypot(dx, dz) || 1
+      const ids = new Set<number>(), t0 = C.clock ?? 0, x0 = w.x, z0 = w.z, w0 = Date.now()
+      const iv = setInterval(() => {
+        if (w.hp > 0) { w.state = 'wander'; w.wx = w.x + (dx / l) * 30; w.wz = w.z + (dz / l) * 30; w.t = 99 }   // keep it walking away
+        for (const h of C.hollows) if (h.shed && h !== w) ids.add(h.id)
+        const t = (C.clock ?? 0) - t0
+        if (t >= 20 || Date.now() - w0 > 300000) { clearInterval(iv); res({ drops: ids.size, secs: +t.toFixed(1), walked: +Math.hypot(w.x - x0, w.z - z0).toFixed(1), alive: w.hp > 0, wall: Math.round((Date.now() - w0) / 1000) }) }
+      }, 30)
+    }))
+    console.log(`   drops: ${JSON.stringify(dr)}`)
+    ok(dr && dr.secs >= 20 && dr.walked > 6 && dr.drops >= 3 && dr.drops <= 4, `8. the final form drops a crawler every ~5 s as it moves: ${dr?.drops} in ${dr?.secs} s sim (walked ${dr?.walked} m; want 3-4, cap 10 by mass)`)
   }
   await clear()
   ok(errs.length === 0, `4. 1280x800, 0 page errors${errs.length ? `: ${errs.join(' | ')}` : ''}`)
@@ -226,7 +253,7 @@ try {
         localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('ather:mp:party', c); localStorage.setItem('ather:mp:id', id)
         for (const [k, v] of Object.entries(JSON.parse(s))) localStorage.setItem(k, JSON.stringify(v))
       }, CODE, id, JSON.stringify(base))
-      await q.goto(`${url}/shimmer/open/ather?hour=13&hollows2=1`, { waitUntil: 'load', timeout: 240000 })
+      await q.goto(`${url}/shimmer/open/ather?hour=13&champ2=1&hollows2=1`, { waitUntil: 'load', timeout: 240000 })
       await q.waitForFunction(() => !!(window as any).__ather?.zone && !!(window as any).__mp && !!(window as any).__lobby, { timeout: 240000, polling: 1000 })
       await sleep(2500)
       for (let i = 0; i < 30 && (await q.evaluate(() => (window as any).__ather.zone())) !== 'wilds'; i++) {
