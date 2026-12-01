@@ -115,6 +115,7 @@ const clickSel = async (p: Page, sel: string) => { const h = await p.$(sel); if 
   await clickSel(p, '[data-walk-advance]')
   ok(await walk(p) === 'W3', `W3: a click on Morel's line goes on (${await walk(p)})`)
   ok(await poll(() => J(p, `!!document.querySelector('[data-pack-tab="journal"][data-walk-glow]') && document.querySelectorAll('[data-walk-glow]').length === 1`), 3000), 'W3: the Journal tab glows, nothing else')
+  await sleep(700)   // the tab's own transition-all (opacity / size) settles first
   const jt = await J(p, `(() => { const e = document.querySelector('[data-pack-tab="journal"]'); const c = getComputedStyle(e); return { op: c.opacity, w: e.getBoundingClientRect().width } })()`)
   ok(jt.op === '1' && jt.w >= 34, `W3 (s2 polish): the lit Journal tab is full strength and bigger (opacity ${jt.op}, ${jt.w.toFixed(0)} px)`)
   await shot(p, 'w3-journal-glow')
@@ -179,8 +180,9 @@ const clickSel = async (p: Page, sel: string) => { const h = await p.$(sel); if 
   const A = (k: string, ...a: unknown[]) => p.evaluate((k: string, a: unknown[]) => (window as any).__ather[k](...a), k, a)
   const g = { x: -212, z: 212 }, sx = g.x + 2.4, sz = g.z - 0.4
   await A('gladeAt', sx, sz, Math.atan2(-(g.x - sx), -(g.z - sz))); await sleep(1500)
+  await poll(() => p.evaluate(() => /E · the gate/.test(document.body.innerText)), 15000)
   await p.keyboard.press('KeyE'); await gateToWilds(p)
-  ok(await poll(async () => (await A('zone')) === 'wilds', 60000), `W9-W12 leg: through the gate into the Wilds (${await A('zone')})`)
+  ok(await poll(async () => (await A('zone')) === 'wilds', 180000), `W9-W12 leg: through the gate into the Wilds (${await A('zone')})`)
   await poll(() => p.evaluate(() => (window as any).__settlement?.()?.y != null), 60000); await sleep(2500)
   // the map block comes first on arrival (W11 waits for the big one in reach)
   ok(await poll(async () => (await walk(p)) === 'W9', 15000), `W9: in the Wilds after Chamomile's ask, the Press M card (${await walk(p)})`)

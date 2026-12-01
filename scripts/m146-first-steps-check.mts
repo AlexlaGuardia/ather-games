@@ -143,7 +143,7 @@ try {
     await k.greg([]); let t = await k.tut()
     for (let n = 0; n < 6 && !t.greg.wilds; n++) { await k.greg([L('greg.b1.choice.c'), L('greg.b1.choice.a'), L('greg.b1.choice.b')]); t = await k.tut() }
     ok(t.greg.wilds && !t.gifts.includes('grimoire'), `A: Greg's Beat 1 heard, no grimoire yet (M282 s2: Greg hands it once the garden is folded) (${JSON.stringify(t.greg)}, gifts ${t.gifts})`)
-    await endWalk()
+    if (await poll(() => p.evaluate(() => !!document.querySelector('[data-walk]')), 1500)) { await p.keyboard.press('Escape'); await sleep(800) }   // M351: W1-W5 (Esc ends it)
     const again: string[] = []; for (let n = 0; n < 3; n++) again.push(...(await k.greg()).ls)
     ok(again.length === 3 && again.every(x => x === L('greg.b1.bark.pending')), `A: Greg thrice more: the pending bark only (${again.join(' | ')})`)
     await quiet(k, 'A after Greg x5')
