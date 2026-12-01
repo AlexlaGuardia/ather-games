@@ -16,9 +16,10 @@ ok(hollowTestN('?hour=1&hollowtest=96&x=1') === 96, 'among other flags')
 ok(hollowTestN('?hollowtest=0') === 0, '0 = off')
 ok(hollowTestN('?hollowtest=abc') === 0 && hollowTestN('?hollowtest=-5') === 0 && hollowTestN('?hollowtest=1e3') === 0, 'junk = off')
 ok(hollowTestN('?hollowtest=1500') === HOLLOWTEST_MAX, `clamped to ${HOLLOWTEST_MAX}`)
+ok(HOLLOWTEST_MAX === 500 && hollowTestN('?hollowtest=500') === 500 && hollowTestN('?hollowtest=501') === 500 && hollowTestN('?hollowtest=201') === 201, 'up to 500 (hub 12-01: find the limit), clamped past it')
 
 // the top-up: exactly N, in the ring, packs, no poolers
-for (const n of [12, 24, 48, 96, 150]) {
+for (const n of [12, 24, 48, 96, 150, 300, 500]) {
   const c = newCombat(3)
   const made = testTopUp(c, FLAT, 10, -5, n, rand)
   ok(made === n && c.hollows.length === n, `N=${n}: ${c.hollows.length} bodies`)
@@ -37,6 +38,9 @@ for (const n of [12, 24, 48, 96, 150]) {
   ok(c.hollows.length === 24, 'the real step keeps them (no cull inside the ring)')
 }
 { const c = newCombat(9); ok(testTopUp(c, FLAT, 0, 0, 12, () => 0.01) === 12 && c.hollows.some(h => h.kind === 'floater') && c.hollows.some(h => h.kind === 'shambler'), 'floaters among shamblers') }
+{ // 500 on half-blocked ground (a stripe of water every other 4 m): still all 500, inside today's ring
+  const c = newCombat(8), HALF = { heightAt: () => 0, walkable: (x: number) => Math.floor(x / 4) % 2 === 0 } as unknown as Terrain
+  ok(testTopUp(c, HALF, 0, 0, 500, rand) === 500 && c.hollows.every(h => Math.hypot(h.x, h.z) <= RING.max + 1 + PACK.spread), 'N=500 on half-blocked ground: all placed, ring unwidened') }
 { // unwalkable ground: none
   const c = newCombat(5), NO = { heightAt: () => 0, walkable: () => false } as unknown as Terrain
   ok(testTopUp(c, NO, 0, 0, 12, rand) === 0, 'no walkable ground = no bodies')

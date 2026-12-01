@@ -5,8 +5,9 @@
 // down (a harness, not balance: the reading must not end in a revive). ★ PURE: combat-layer.tsx does the wiring.
 import { spawnHollow, groupPack, PACK, FLOATER, type Combat, type CombatEvent, type Terrain, type HollowKind } from './combat'
 
-/** the most a test may ask for (a typo of 1500 must not hang a page) */
-export const HOLLOWTEST_MAX = 200
+/** the most a test may ask for (a typo of 1500 must not hang a page). 500 since 12-01 (Alex: find the limit); the ring is NOT widened
+ *  for it: today's ring places 500 (hollow-test.test, flat and half-blocked ground), so every N is read at the same reach. */
+export const HOLLOWTEST_MAX = 500
 /** where the test bodies rise: inside the notice range, out of arm's reach, so they are in view and close in */
 export const RING = { min: 14, max: 38 } as const
 /** the keeper's hp under the flag (no reading ends in a revive) */
