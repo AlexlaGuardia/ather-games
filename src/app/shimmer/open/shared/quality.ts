@@ -2,7 +2,8 @@
 // One setting in Options > Video: Auto (the default) · Low · High. The 400k tris / 150 calls at 60 fps budget on the UHD 630
 // (Alex 11-29) is the LOW floor, and Low is TODAY'S DEFAULTS EXACTLY: no lever moves. High only raises levers that already exist:
 //   · trees: every model kind's near radius x HIGH.treeNearMul (node-trees nearROf; ?treenear / ?goldnear still win)
-//   · grass: the M285 blade grass mounts (it keeps its own < 30 fps step-down, blade-grass.ts govern); ?grass=off still pins it off
+//   · grass: NOT a lever any more. Alex 12-01 ("grass off for everyone wins"): the M285 pin holds on EVERY tier, High included;
+//     only the ?grass=blades dev pin mounts it (blade-grass.ts grassMode). LEVERS.high.grass stays false (quality.test.ts guards it).
 //   · shadows: the M286 s4 sun shadow map at HIGH.shadowMap (same box, finer texels); shadows stay off if the gfx pick says off
 //   · draw distance (s2): the Ather fog (day + night) at x drawMul, and every ring derived from it (ather/draw-range.ts: trees,
 //     ground build/drop, nodes, decor, the fog cull) scales with it, read live, so a switch grows / shrinks the rings in place
@@ -21,7 +22,7 @@ export const QUALITY_PICKS: readonly QualityPick[] = ['auto', 'low', 'high']
 export interface TierLevers { treeNearMul: number; grass: boolean; shadowMap: number; drawMul: number }
 export const LEVERS: Readonly<Record<QualityTier, TierLevers>> = {
   low: { treeNearMul: 1, grass: false, shadowMap: 1024, drawMul: 1 },   // = today: NODE_NEAR_R as is, grass pinned off, SUN_SHADOW.map, DAY.fogFar
-  high: { treeNearMul: 2, grass: true, shadowMap: 2048, drawMul: 1.5 },   // s2: the fog 200 -> 300 m by day
+  high: { treeNearMul: 2, grass: false, shadowMap: 2048, drawMul: 1.5 },   // s2: the fog 200 -> 300 m by day; grass off (Alex 12-01)
 }
 
 export const AUTO_WARM = 8, AUTO_WINDOW = 5, AUTO_UP_FPS = 55, AUTO_FLOOR_FPS = 40, AUTO_MAX_DT = 0.5

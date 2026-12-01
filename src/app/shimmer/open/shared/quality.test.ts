@@ -15,11 +15,12 @@ ok(qualityTier() === 'low', 'no window (server): Low')
 ok(SETTINGS_DEFAULTS.quality === 'auto' && SETTINGS_DEFAULTS.autoTier === null, 'the default pick is Auto, with no verdict')
 ok(tierGrassMode('', false) === 'off' && tierGrassMode('?x=1', false) === grassMode('?x=1'), 'Low grass: off, as today')
 // 2. HIGH raises only the levers
-ok(LEVERS.high.treeNearMul > 1 && LEVERS.high.grass && LEVERS.high.shadowMap > LEVERS.low.shadowMap, 'High: wider near, grass on, finer map')
+ok(LEVERS.high.treeNearMul > 1 && LEVERS.high.shadowMap > LEVERS.low.shadowMap, 'High: wider near, finer map')
+ok(LEVERS.high.grass === false && tierGrassMode('', LEVERS.high.grass) === 'off', 'High: NO blade grass (Alex 12-01: the M285 pin holds on every tier)')
 for (const k of Object.keys(NODE_NEAR_R)) { const h = nearROf(k, '', LEVERS.high.treeNearMul)!; ok(h > NODE_NEAR_R[k] && h <= NEAR_OVERRIDE_MAX, `High ${k}: ${h} m (> ${NODE_NEAR_R[k]}, <= ${NEAR_OVERRIDE_MAX})`) }
 ok(nearROf('shimmeroak', '?treenear=30', 2) === 30 && nearROf('goldwood', '?goldnear=40', 2) === 40, 'a ?treenear / ?goldnear pin wins over the tier')
 ok(nearROf('nope', '', 2) === undefined, 'a kind with no near radius stays one mesh at High')
-ok(tierGrassMode('', true) === 'blades' && tierGrassMode('?grass=off', true) === 'off' && tierGrassMode('?grass=blades', false) === 'blades', 'grass: High on, ?grass=off / ?grass=blades pins win')
+ok(tierGrassMode('?grass=blades', LEVERS.high.grass) === 'blades' && tierGrassMode('?grass=blades', LEVERS.low.grass) === 'blades' && tierGrassMode('?grass=off', true) === 'off', 'grass: the ?grass=blades dev pin still mounts it on either tier; ?grass=off wins')
 ok(Number.isInteger(LEVERS.high.shadowMap / SUN_SHADOW.map), 'the High map is a whole multiple of the snap texel map (snapFocus stays texel-stable)')
 // 3. the resolve
 ok(resolveTier('low', 'high', 'g', 'g', null) === 'low' && resolveTier('high', 'low', 'g', 'g', null) === 'high', 'a Low / High pick is the tier')

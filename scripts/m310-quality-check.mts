@@ -1,8 +1,10 @@
 // ── BETA M310: QUALITY TIERS on prod. Fresh owner keeper, hour 13, at Greg's waymark (no ?grass / ?quality pin):
 //   1. Auto: the probe judges this GPU; on the EliteDesk (UHD 630, ~27 fps) the verdict is Low and it is stored with the GPU string
 //   2. Low (Auto's verdict): blade grass NOT mounted, gauge reading
-//   3. Options > Video: the picker is there, shows the tier; click High -> data-quality-tier=high, grass mounts (live), gauge reading
-//   4. reload: the pick survives (settings quality=high, tier high, grass mounted); then pick Low -> grass gone; 0 page errors
+//   3. Options > Video: the picker is there, shows the tier; click High -> data-quality-tier=high, NO blade grass (Alex 12-01:
+//      "grass off for everyone wins", the M285 pin holds on every tier), gauge reading
+//   4. reload: the pick survives (settings quality=high, tier high, still NO grass); then pick Auto -> Low; 0 page errors
+//   5. ?grass=blades (the dev pin) still mounts the blades
 //   tools/edesk-check.sh scripts/m310-quality-check.mts --gl d3d12 --vw 1280
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'fs'
@@ -58,8 +60,8 @@ try {
   await p.click('[data-quality="high"]')
   ok(await until(async () => (await tierShown(p)) === 'high', 5000), 'High picked: the tier is high')
   await closeOptions(p)
-  ok(await until(() => p.evaluate(() => !!(window as any).__grass), 15000), 'High: blade grass mounted live')
-  await sleep(4000)
+  await sleep(12000)
+  ok(!(await p.evaluate(() => !!(window as any).__grass)), 'High (picked, 12 s on): NO blade grass')
   const high = await read(p, 'HIGH')
   ok(high.tris > low.tris, `High draws more (${low.tris} -> ${high.tris} tris, ${low.calls} -> ${high.calls} calls)`)
   await p.screenshot({ path: `${out}/c-high-${VW}.jpg`, type: 'jpeg', quality: 75 })
@@ -67,10 +69,17 @@ try {
   await toWilds(p)
   const s2 = await settings(p), q2 = await p.evaluate(() => (window as any).__quality ?? null)
   ok(s2?.quality === 'high' && q2?.tier === 'high' && q2?.judging === false, `the pick survives a reload (quality ${s2?.quality}, tier ${q2?.tier}, not judging)`)
-  ok(await until(() => p.evaluate(() => !!(window as any).__grass), 20000), 'after reload: grass mounted')
+  await sleep(12000)
+  ok(!(await p.evaluate(() => !!(window as any).__grass)), 'after reload on High (12 s on): NO blade grass')
   ok(await openOptions(p), 'options again'); await p.click('[data-quality="auto"]')
   ok(await until(async () => (await tierShown(p)) === 'low', 5000), 'back to Auto: the stored verdict (low) is in force')
   await closeOptions(p)
+  // 5. the dev pin
+  await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg&grass=blades`, { waitUntil: 'load', timeout: 240000 })
+  ok(await until(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds'), 240000), 'in the Wilds (?grass=blades)')
+  await dismissStartCard(p, 30000).catch(() => false)
+  ok(await until(() => p.evaluate(() => !!(window as any).__grass), 30000), '?grass=blades: the dev pin still mounts the blades')
+  await p.screenshot({ path: `${out}/d-grass-pin-${VW}.jpg`, type: 'jpeg', quality: 75 })
   await ctx.close()
 } catch (e) { ok(false, `crashed: ${String(e).slice(0, 300)}`) }
 ok(errs.length === 0, `0 page errors (${errs.length}) ${errs.slice(0, 3).join(' | ')}`)
