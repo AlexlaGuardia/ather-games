@@ -16,7 +16,7 @@ import { CREATIVE_OPEN } from './build-catalog'   // M169 s2: a door / shutters 
 import { GROUND_Y } from './plot'
 import { roomPad } from './glade-pads'
 import { isRoom, type GladeRoom } from '../../world/builder-props'
-import { clusterGeometry, CRYSTAL_LOOK } from './crystal-nodes'
+import { clusterGeometry, CRYSTAL_LOOK, seepTentGeometry, SEEP_LOOK } from './crystal-nodes'
 import { LOOK as TREE_LOOK } from './wilds-scene'
 import { crownOf } from './forestry'
 import { NODE_CRYSTAL_S, isTreeKind, nodeTree } from './glade-nodes'
@@ -24,7 +24,7 @@ import { SCENERY_BY, type PlacedProp, type SceneryKind } from './scenery'
 import { fillerGeometry, fillerMaterial, tiltMatrix } from './scenery-filler'
 import { decorTreeGeometry } from './decor-trees'
 import { hasNodeModel, nodeTreeGeometry, nodeScale } from './node-trees'   // M272: a tree node with a built model
-import type { CrystalKind } from './prospecting'
+import { isSeep, type CrystalKind } from './prospecting'
 
 interface Part { geometry: THREE.BufferGeometry; material: THREE.Material }
 const baked = new Map<string, Part[]>(), waiting = new Map<string, Promise<Part[]>>()
@@ -85,6 +85,7 @@ function bakeCrystal(kind: CrystalKind): Part[] {
 }
 /** s1b: a node's body in Fly, standing still: wilds-scene's trunk and crown, crystal-nodes' cluster and foot */
 function bakeNode(kind: string): Part[] {
+  if (isSeep(kind)) return [{ geometry: seepTentGeometry(kind).clone().scale(NODE_CRYSTAL_S, NODE_CRYSTAL_S, NODE_CRYSTAL_S), material: new THREE.MeshLambertMaterial({ color: SEEP_LOOK.rib, emissive: SEEP_LOOK.ribGlow, emissiveIntensity: 0.3, flatShading: true }) }]   // M355: a placed mana seep, the Wilds' tent
   if (!isTreeKind(kind)) { const ps = bakeCrystal(kind as CrystalKind); ps.forEach((p, i) => { p.geometry.translate(0, i ? -0.05 : -0.08, 0); p.geometry.scale(NODE_CRYSTAL_S, NODE_CRYSTAL_S * (!i && (kind === 'ather' || kind === 'pure') ? 1.15 : 1), NODE_CRYSTAL_S) }); return ps }
   if (hasNodeModel(kind)) { const gs = nodeScale(kind, nodeTree(kind)), g = nodeTreeGeometry(kind).clone().scale(gs.sx, gs.sy, gs.sx); g.deleteAttribute('aCut'); return [{ geometry: g, material: fillerMaterial() }] }   // M272: the full state, standing
   const L = TREE_LOOK[kind], c = crownOf({ ...nodeTree(kind), y: 0, kind }), trunk = new THREE.CylinderGeometry(0.24, 0.32, 1, 6)

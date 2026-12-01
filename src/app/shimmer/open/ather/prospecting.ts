@@ -50,7 +50,8 @@ export const METAL_YIELD = [1, 2] as const
 // in the ground, pools in one spot and crystallises into raw mana shards; small / medium / large by the leak, the bigger the
 // more shards and the rarer. On screen it is a 'mana seep', NEVER a spring or a well (mana-well = the Anemonyx fountain), and
 // it is drawn as a low crystal tent over a crack (crystal-nodes.tsx › Seeps, look B), never a fountain. In the Wilds a seep takes the slot a raw node
-// had (crystalFor), so no node id moved; the 'raw' kind stays for old placed scenery and the glade's keeper nodes.
+// had (crystalFor), so no node id moved; the 'raw' kind stays for old placed scenery. ★ M355 (Alex 12-01): the Glade's raw node is a small
+// seep too (glade-edits.json), so a seep is placeable (glade-nodes.ts NODE_CRYSTALS).
 // Worked with the spike like any node (Prospecting), its own dial (gather-dials.ts › SEEP_DIAL), canon's lowest grade.
 export type SeepKind = 'seep_s' | 'seep_m' | 'seep_l'
 export const SEEPS: readonly SeepKind[] = ['seep_s', 'seep_m', 'seep_l']

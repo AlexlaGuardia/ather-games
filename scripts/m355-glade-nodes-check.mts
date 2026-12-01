@@ -4,8 +4,11 @@
 //   1. the published Glade layer (GET /shimmer/open/glade-edits) places no node of a NODELESS kind, and every node kind is placeable
 //   2. born (BE BORN + Looks good), in the Glade: the nodes the scene draws (window.__gatherNodes.kinds) are all current, none nodeless
 //   3. set down by the node row (check-only warp __ather.gladeAt), a shot to LOOK at; 0 page errors
+// M355 s2 (Alex 12-01: "swap the Glade's Raw Mana node to a mana seep, match the Wilds"): the layer and the scene stand NO raw node
+// and one small mana seep; aimed at, the crosshair picks the seep and the E prompt names it (Small Mana Seep).
 //   npx tsx scripts/m355-glade-nodes-check.mts [--url https://ather.games] [--out docs/looks/m355-2026-12-01]
 import { mkdirSync } from 'node:fs'
+import { aimAt } from './lib/aim.mts'
 import puppeteer, { type Page } from 'puppeteer-core'
 import { NODELESS, CRYSTAL_KINDS, CRYSTAL_NAME, type CrystalKind } from '../src/app/shimmer/open/ather/prospecting'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
@@ -23,6 +26,8 @@ console.log(`  Glade layer nodes: ${nodes.map(n => n.kind).join(', ')}`)
 ok(crystals.length > 0, `1. the Glade layer has crystal nodes (${crystals.length})`)
 ok(crystals.every(n => !NODELESS.includes(n.kind as CrystalKind)), `1. no nodeless kind (${NODELESS.map(k => CRYSTAL_NAME[k]).join(' / ')}) in the layer: ${crystals.filter(n => NODELESS.includes(n.kind as CrystalKind)).map(n => n.kind).join(',') || 'none'}`)
 ok(crystals.every(n => (CURRENT as string[]).includes(n.kind)), `1. every crystal node is a current kind: ${[...new Set(crystals.map(n => n.kind))].join(',')}`)
+const seep = crystals.find(n => n.kind.startsWith('seep_'))
+ok(!crystals.some(n => n.kind === 'raw') && !!seep && seep.kind === 'seep_s', `1. M355 s2: no Raw Mana node, a small mana seep in its place (${seep?.kind ?? 'none'})`)
 
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const errs: string[] = []
@@ -59,6 +64,20 @@ try {
   console.log(`  drawn crystal nodes: ${drawn.join(', ')}`)
   ok(drawn.length > 0 && drawn.every(k => !NODELESS.includes(k as CrystalKind)), `2. no ${NODELESS.map(k => CRYSTAL_NAME[k]).join(' / ')} node is drawn`)
   ok(drawn.every(k => (CURRENT as string[]).includes(k)), `2. every drawn crystal node is a current kind`)
+  ok(!drawn.includes('raw') && drawn.includes('seep_s'), `2. M355 s2: the scene draws the small seep, no raw node`)
+  if (seep) {   // M355 s2: the seep is a working node: the crosshair picks it, the E prompt names it
+    const sid = `glade:${(seep as { id?: string }).id}:seep_s`
+    let picked = false, line = ''
+    for (let i = 0; i < 8 && !(picked && line); i++) {
+      await A(p, 'gladeAt', seep.x, seep.z + 3, 0); await sleep(2500)
+      await aimAt(p, seep.x, seep.z, 0.3)
+      picked = (await p.evaluate(() => (window as any).__ather?.crystal?.()?.id ?? null)) === sid
+      line = await p.evaluate(() => ([...document.querySelectorAll('[data-prompt-line]')].map(e => (e as HTMLElement).innerText).find(t => /Small Mana Seep/.test(t))) ?? '')
+    }
+    ok(picked, `2. M355 s2: the crosshair picks the seep (${sid})`)
+    ok(/Small Mana Seep/.test(line), `2. M355 s2: the E prompt names it ["${line}"]`)
+    if (out) { mkdirSync(out, { recursive: true }); await p.screenshot({ path: `${out}/glade-seep-desk.png` }) }
+  }
   // 3 · look at the row (south of it, facing north up the row)
   if (crystals.length) {
     const cx = crystals.reduce((s, n) => s + n.x, 0) / crystals.length, cz = crystals.reduce((s, n) => s + n.z, 0) / crystals.length
