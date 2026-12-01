@@ -87,7 +87,7 @@ function Champ2Body({ c, slot, world }: { c: React.MutableRefObject<Combat>; slo
   )
 }
 
-/** the grey a volley flings (spit.fling): heavy goop globs that stretch along their flight, in the Hollows' own surface */
+/** the grey a volley flings (spit.fling, and M357 s3's lobbed globs spit.lob): heavy goop globs that stretch along their flight, in the Hollows' own surface */
 function Flung({ c, world }: { c: React.MutableRefObject<Combat>; world: React.MutableRefObject<GoopWorld> }) {
   const m = useRef<THREE.InstancedMesh>(null)
   const mat = useMemo(() => sharedGoop(world.current.groundAt(0, 0) ?? GRASS, !noBorrow()), [world])
@@ -95,10 +95,10 @@ function Flung({ c, world }: { c: React.MutableRefObject<Combat>; world: React.M
   useFrame(() => {
     const M = m.current; if (!M) return
     let n = 0
-    for (const sp of c.current.spits) { if (!sp.fling || n >= 16) continue
+    for (const sp of c.current.spits) { if (!(sp.fling || sp.lob) || n >= 16) continue   // M357 s3's lobbed globs too (they leave the fling points: champ-moves.ts)
       const { m4, p, q, s, up, v } = tmp, sp2 = Math.hypot(sp.vx, sp.vy, sp.vz) || 1
       v.set(sp.vx / sp2, sp.vy / sp2, sp.vz / sp2); q.setFromUnitVectors(up, v)
-      const f = sp.fling, k = Math.max(0, 1 - (3 - sp.life) / FLING_EASE) ** 2   // it leaves its fling point and eases onto its flight
+      const f = sp.fling ?? [0, 0, 0], k = sp.fling ? Math.max(0, 1 - (3 - sp.life) / FLING_EASE) ** 2 : 0   // it leaves its fling point and eases onto its flight
       p.set(sp.x + f[0] * k, sp.y + f[1] * k, sp.z + f[2] * k); m4.compose(p, q, s.set(0.3, 0.3 + Math.min(0.5, sp2 * 0.03), 0.3)); M.setMatrixAt(n++, m4) }
     M.count = n; M.instanceMatrix.needsUpdate = true
   })
