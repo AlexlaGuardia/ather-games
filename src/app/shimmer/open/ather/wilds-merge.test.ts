@@ -128,7 +128,10 @@ const pair = (drained: ((x: number, z: number) => boolean) | undefined, kinds: [
   const champ = summarise(seeds.map(s => championFight(s, 3)))
   const brood = summarise(seeds.slice(0, 60).map(s => packFight(s, ['crawler', 'crawler', 'crawler', 'crawler'], undefined, true)))
   console.log(`  sim champion + 3 crawlers: ${JSON.stringify(champ)}\n  sim 4 crawlers pooling  : ${JSON.stringify(brood)}`)
-  ok(champ.died / champ.n <= 0.06, `champion + pooled brood deaths ${champ.died}/${champ.n} (at most 6%)`)
+  // ALEX RULED 11-28 (M245, after the Hollows 150/120/100 hp + champion x1.8): the champion fight is difficult on purpose, "newborns with the
+  // Repeater passed it by a hair"; the 6% rule is RETIRED for the champion (as in spirit-fight.test.ts (10), 725f8624). Same fight, same
+  // seeds as that gate's newborn leg, so the same band both sides: was 89 died / 111 won here, 89-94 over 3 seed sets (1001 / 5003 / 77001).
+  ok(champ.cleared >= 60 && champ.died >= 70 && champ.died <= 115, `champion + pooled brood: won ${champ.cleared}/${champ.n} (>= 60, by a hair not never), died ${champ.died} in 70..115 (Alex 11-28: difficult, not broken; was 89)`)
   ok(brood.died === 0 && brood.cleared === brood.n, 'a newcomer died to a pooled brood')
 }
 
