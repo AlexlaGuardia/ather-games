@@ -20,7 +20,7 @@ import { CHAMP2 } from './champ2'
 import { stepCrumbles, type Crumble } from './champ-crumble'
 import { easeRemote, NET_HIT_MAX } from '../shared/fight-share'   // M28: a non-host's Hollows ease to the host's snapshot
 import { ECON, payReload } from '../shared/vitals-economy'
-import { H2, h2Walker, h2Track, h2Chase, h2MayWind, h2Rise, leadAim } from './hollows2'   // BETA M358 s1 (?hollows2=1): the Hollows pass
+import { H2, h2Walker, h2Track, h2Chase, h2MayWind, h2Rise, h2Zips, h2EaseSink, h2Flinch, h2Creep, h2Stray, h2Brood, leadAim } from './hollows2'   // BETA M358 s1 (?hollows2=1): the Hollows pass
 import { stepFlit, flitHit, type FlitStep } from './flit-pose'
 import { bodyBlocked, segmentHit, lineOfSight, steer, type Structures, type SteerMem } from './obstacles'
 import { pickPunchTarget, hollowOutcome, pushDir, FIST_DMG, PUSH_HOLLOW_M, type BoopOutcome } from '../shared/boop'   // M232: the bare fist
@@ -66,6 +66,9 @@ export interface Hollow {
   crumble?: number
   /** BETA M358 s1 (?hollows2=1): seconds left of its sink-and-rise (hollows2.ts › h2Rise); `rose` = it has risen once */
   rise?: number; rose?: boolean
+  /** BETA M358 s2: rises so far (a stray may rise twice); `lone` = this rise is a stray's (it comes up close, ahead of the keeper);
+   *  `sink` = metres under its ground (the host's rise on the wire: a guest eases to `nsink`) */
+  rises?: number; lone?: boolean; sink?: number; nsink?: number
   /** BETA M357 s1 (?champ2=1): a crawler shed by the champion of this node (champ2.ts; placeholder body = a small walker) */
   shed?: string
 }
@@ -390,7 +393,7 @@ export function applyNetHit(c: Combat, id: number, dmg: number) {
   const h = c.hollows.find(o => o.id === id)
   if (!h || h.hp <= 0 || !(dmg > 0) || dmg > NET_HIT_MAX) return
   h.hp -= dmg * (fxOn(h, 'vulnerable') ? FX.vulnerableMult : 1); h.hitFlash = 0.12
-  if (h.state !== 'lunge' && h.state !== 'charge') { h.state = 'stagger'; h.t = h.kind === 'floater' ? SHAMBLER.stagger : walkerOf(h).stagger }
+  if (h.state !== 'lunge' && h.state !== 'charge' && !(c.hollows2 && h2Flinch(c, h) < 1 && h.state === 'windup')) { h.state = 'stagger'; h.t = (h.kind === 'floater' ? SHAMBLER.stagger : walkerOf(h).stagger) * (c.hollows2 ? h2Flinch(c, h) : 1) }
 }
 
 const bodyR = (h: Hollow) => h.kind === 'crawler' ? CRAWLER.radius * crawlerGrowth(h.mass) : SHAMBLER.radius   // M122: pooling touch keeps M120's size
@@ -535,7 +538,7 @@ export function punchHollow(c: Combat, T: Terrain, feet: { x: number; y: number;
   h.hitFlash = 0.12
   if (remoteH(c, h)) { (c.netHits ??= []).push({ id: h.id, dmg: FIST_DMG, head: false }); c.events.push({ kind: 'hit', id: h.id, head: false, killed: false }); return { id: h.id, outcome } }
   h.hp -= FIST_DMG
-  if (h.state !== 'lunge' && h.state !== 'charge') { h.state = 'stagger'; h.t = h.kind === 'floater' ? SHAMBLER.stagger : walkerOf(h).stagger }
+  if (h.state !== 'lunge' && h.state !== 'charge' && !(c.hollows2 && h2Flinch(c, h) < 1 && h.state === 'windup')) { h.state = 'stagger'; h.t = (h.kind === 'floater' ? SHAMBLER.stagger : walkerOf(h).stagger) * (c.hollows2 ? h2Flinch(c, h) : 1) }
   if (outcome === 'push') {
     const d = pushDir({ x: feet.x, z: feet.z, yaw }, h), m = PUSH_HOLLOW_M / weightOf(h)
     const nx = h.x + d.x * m, nz = h.z + d.z * m, sfree = structFree(T, h, h.kind === 'crawler' ? CRAWLER.radius : SHAMBLER.radius)
@@ -737,7 +740,7 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
       const h = best.h
       const mult = (fxOn(h, 'vulnerable') ? FX.vulnerableMult : 1) * ((k.ampUntil ?? 0) > (c.clock ?? 0) ? AMP_MULT : 1)
       h.hp -= (best.head ? r.crit : r.dmg) * mult; h.hitFlash = 0.12; r.life = 0
-      if (h.state !== 'lunge' && h.state !== 'charge') { h.state = 'stagger'; h.t = h.kind === 'floater' ? SHAMBLER.stagger : walkerOf(h).stagger }
+      if (h.state !== 'lunge' && h.state !== 'charge' && !(c.hollows2 && h2Flinch(c, h) < 1 && h.state === 'windup')) { h.state = 'stagger'; h.t = (h.kind === 'floater' ? SHAMBLER.stagger : walkerOf(h).stagger) * (c.hollows2 ? h2Flinch(c, h) : 1) }
       shoveBody(c, T, h, r)
       const killed = h.hp <= 0
       c.events.push({ kind: 'hit', id: h.id, head: best.head, killed })
@@ -765,7 +768,7 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
     h.hitFlash = Math.max(0, h.hitFlash - dt); h.t -= dt
     const rem = remoteH(c, h)
     if (h.crumble !== undefined && !rem) continue   // M252: crumbling with its champion's ground (stepCrumbles)
-    if (rem) { easeRemote(h, dt); h.y = T.heightAt(h.x, h.z) + (h.kind === 'floater' ? FLOATER.hover : 0); continue }   // M28: the host's word
+    if (rem) { easeRemote(h, dt); h.y = T.heightAt(h.x, h.z) + (h.kind === 'floater' ? FLOATER.hover : 0) - h2EaseSink(h, dt); continue }   // M28: the host's word
     if (h.hold) { h.hold = Math.max(0, h.hold - dt); continue }   // M291: hit-stop (a 30-60 ms hold; the keeper is never held)
     if (c.hollows2 && h2Rise(c, h, feet.x, feet.z, Math.hypot(feet.x - h.x, feet.z - h.z), T.heightAt, (x, z) => T.walkable(x, z) && Number.isFinite(T.heightAt(x, z)) && solidTop(c, x, z) === null && !holdsBorder(c, h, x, z), dt, () => rnd(c))) continue   // M358 s1: sinking / rising
     if (h.fx) {
@@ -791,10 +794,10 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
     if (blind && (h.state === 'chase' || h.state === 'windup')) { h.state = 'wander'; h.t = 0 }
     if (unarmed && h.state === 'windup') { h.state = 'chase' }
     let speed = 0, mx = 0, mz = 0
-    const W = c.hollows2 ? h2Walker(walkerOf(h)) : walkerOf(h)   // M358 s1: longer reach, longer tell
+    const W = c.hollows2 ? h2Walker(walkerOf(h), h.kind === 'crawler' ? Math.max(1, h.mass ?? 1) : 0, h.kind === 'shambler' && h2Stray(c, h)) : walkerOf(h)   // M358 s1: longer reach, longer tell
     switch (h.state) {
       case 'wander': {
-        if (alive && !blind && (d < W.notice || (h.pack && roused.has(h.pack) && d < W.forget))) { h.state = 'chase'; break }
+        if (alive && !blind && (d < W.notice || (h.pack && roused.has(h.pack) && d < W.forget) || (c.hollows2 && h2Brood(c, h, d, W.forget, true)))) { h.state = 'chase'; break }   // M358 s2: a brood wakes together
         // M120 s2: a crawler on drained ground drifts toward the nearest of its kind (to pool with it)
         if (h.kind === 'crawler' && c.drained?.(h.x, h.z)) {
           let o: Hollow | null = null, od = CRAWLER.seekR
@@ -831,6 +834,7 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
         break
       case 'windup':
         if (c.hollows2 && d > 0.01) { h.lx = dx / d; h.lz = dz / d }   // M358 s1: it tracks you through the tell; it commits as it springs
+        if (c.hollows2) { const cr = h2Creep(c, h, W.chaseSpeed); if (cr) { mx = h.lx; mz = h.lz; speed = cr } }   // M358 s2: a stray leans in through its tell
         h.yaw = Math.atan2(h.lx, h.lz)
         if (h.t <= 0) { h.state = 'lunge'; h.t = W.lungeTime; h.hitThisLunge = false }
         break
@@ -846,7 +850,7 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
         if (h.t <= 0) { h.state = 'recover'; h.t = W.recover }
         break
       case 'recover': case 'stagger':
-        if (h.t <= 0) h.state = d < W.notice ? 'chase' : 'wander'
+        if (h.t <= 0) h.state = d < W.notice || (c.hollows2 && alive && h2Brood(c, h, d, W.forget, false)) ? 'chase' : 'wander'   // M358 s2: a brood does not lose you
         break
     }
     if (held) speed = 0
@@ -970,7 +974,7 @@ function stepFloater(c: Combat, T: Terrain, h: Hollow, feet: { x: number; y: num
       // M117 s3: a wall between: no spit wasted on it; it comes round (and in) until it sees the keeper again
       const see = sees(T, h.x, h.y, h.z, feet.x, feet.y + 0.9, feet.z)
       if (!see) { mx = dx; mz = dz; speed = FLOATER.speed; h.zx = undefined; break }
-      h.zips ??= FLOATER.zipsMin + Math.floor(rnd(c) * (FLOATER.zipsMax - FLOATER.zipsMin + 1))
+      h.zips ??= (c.hollows2 ? h2Zips(c, h) : null) ?? FLOATER.zipsMin + Math.floor(rnd(c) * (FLOATER.zipsMax - FLOATER.zipsMin + 1))
       if (h.zx === undefined || h.zz === undefined) {
         if (h.t > 0) break   // the beat between zips: it hangs there
         if (h.zips <= 0 && d < FLOATER.keepFar + 4) { h.state = 'charge'; h.t = FLOATER.charge; h.shots = FLOATER.shots; break }

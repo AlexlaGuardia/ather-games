@@ -21,6 +21,7 @@ function botStep(c: Combat, feet: { x: number; y: number; z: number }, t: number
   const ch = c.champ
   let near: { x: number; y: number; z: number; d: number; shambler: boolean } | null = null
   for (const h of c.hollows) {
+    if (h.sink !== undefined && h.sink > 1) continue   // M358 s2 (?hollows2=1 only: flag off nothing sinks): a Hollow under its ground is out of sight
     const d = Math.hypot(h.x - feet.x, h.z - feet.z)
     if (!near || d < near.d) near = { x: h.x, y: h.kind === 'floater' ? h.y : h.kind === 'crawler' ? h.y + CRAWLER.bodyY * crawlerScale(h.mass) : h.y + BODY_Y, z: h.z, d, shambler: h.kind !== 'floater' }
   }

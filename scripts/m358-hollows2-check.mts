@@ -4,6 +4,11 @@
 //   1. packs are 4-6 strong with at most two flits (the strays as populate rings them)
 //   2. THE RISE: a walker on the keeper 30 m out sinks into the ground, then comes up 6.5-9 m from the keeper (sim, live frame loop)
 //   3. THE TELL CAP: five walkers round the keeper, never more than two winding up at once
+//   (s2: leg 2 is a PACK member's rise: a lone walker is a stray now, leg 5)
+//   5. s2 THE STRAY: a lone walker 12 m out sinks and comes up close (stray.riseR 1.8-2.6), then winds up at once (its rise was the tell)
+//   6. s2 THE BROOD: a wandering crawler 4 m from a brood mate that is on the keeper wakes with it
+//   7. s2 THE RISE ON THE WIRE: two pages in a throwaway party (H hosts, both ?hollows2=1): H's walker sinks; N's copy of it goes
+//      under its ground (y < -0.8) and stands again. Skip with --no-guest.
 //   4. 1280x800, 0 page errors. Run on the EliteDesk only (the Wilds): tools/edesk-check.sh scripts/m358-hollows2-check.mts
 //   npx tsx scripts/m358-hollows2-check.mts [--url https://ather.games] [--out dir]
 import puppeteer from 'puppeteer-core'
@@ -64,7 +69,10 @@ try {
       await p.evaluate(() => (window as any).__ather.spawn(0, -30, 'shambler'))
       rec = await p.evaluate(() => new Promise(res => {
         const C = (window as any).__ather.combat(), h = C.hollows[C.hollows.length - 1], y0 = h.y, a0 = (window as any).__ather.state()
-        h.state = 'chase'; h.pack = undefined
+        h.state = 'chase'
+        // s2: a pack member (a lone walker is a stray, leg 5): its mate wanders far off
+        const m = (window as any).__ather.spawn(50, -60, 'shambler') ?? C.hollows[C.hollows.length - 1]; const mate = C.hollows[C.hollows.length - 1]
+        mate.state = 'wander'; h.pack = mate.pack = 9999; void m
         const r: any = { id: h.id, d0: Math.hypot(h.x - a0.px, h.z - a0.pz), sank: false, minDy: 0, risen: false, d1: -1, t0: C.clock ?? 0 }
         const iv = setInterval(() => {
           const a = (window as any).__ather.state(), dy = h.y - y0
@@ -94,8 +102,84 @@ try {
     ok(most >= 1 && most <= 2, `3. five walkers round the keeper: at most ${most} winding up at once (want 1-2)`)
     await p.screenshot({ path: `${out}/m358-ring.png` }).catch(() => {})
   }
+  // ── 5. the stray ──
+  {
+    await clear()
+    await p.evaluate(() => (window as any).__ather.spawn(0, -12, 'shambler'))
+    const r = await p.evaluate(() => new Promise(res => {
+      const C = (window as any).__ather.combat(), h = C.hollows[C.hollows.length - 1], y0 = h.y, t0 = C.clock ?? 0
+      h.state = 'chase'; h.pack = undefined
+      const r: any = { sank: false, risen: false, d1: -1, wound: false }
+      const iv = setInterval(() => { const a = (window as any).__ather.state(); C.keeper.hp = C.keeper.maxHp
+        if (h.rise !== undefined && h.y - y0 < -1) r.sank = true
+        if (h.rises && h.rise === undefined && !r.risen) { r.risen = true; r.d1 = Math.hypot(h.x - a.px, h.z - a.pz); r.st = h.state }
+        if (r.risen && (h.state === 'windup' || h.state === 'lunge')) r.wound = true
+        if ((r.risen && (r.wound || (C.clock ?? 0) - t0 > 6)) || (C.clock ?? 0) - t0 > 8 || !C.hollows.includes(h)) { clearInterval(iv); res(r) } }, 25)
+    })) as any
+    console.log(`   stray: ${JSON.stringify(r)}`)
+    ok(r.sank && r.risen && r.d1 <= 3.4, `5. the stray: a lone walker 12 m out sank and came up ${r.d1?.toFixed?.(1)} m off (want <= 2.6 + 0.8)`)
+    ok(r.wound, `   and sprang out of its rise (state on surfacing: ${r.st})`)
+    await p.screenshot({ path: `${out}/m358-stray.png` }).catch(() => {})
+  }
+  // ── 6. the brood ──
+  {
+    await clear()
+    await p.evaluate(() => { const A = (window as any).__ather; A.spawn(0, -18, 'crawler'); A.spawn(4, -22, 'crawler') })
+    const woke = await p.evaluate(() => new Promise(res => {
+      const C = (window as any).__ather.combat(), [a, b] = C.hollows.slice(-2), t0 = C.clock ?? 0
+      a.state = 'chase'; b.state = 'wander'; b.t = 99
+      const iv = setInterval(() => { if (b.state === 'chase' || (C.clock ?? 0) - t0 > 2) { clearInterval(iv); res(b.state) } }, 25)
+    }))
+    ok(woke === 'chase', `6. the brood: a wandering crawler beside a chasing one wakes with it (${woke})`)
+  }
   await clear()
   ok(errs.length === 0, `4. 1280x800, 0 page errors${errs.length ? `: ${errs.join(' | ')}` : ''}`)
+  // ── 7. the rise on the wire (two pages, one throwaway party) ──
+  if (!process.argv.includes('--no-guest')) {
+    await p.close()
+    const CODE = 'HR' + Math.random().toString(36).slice(2, 7).toUpperCase().replace(/[^A-Z2-9]/g, 'X')
+    const base = { 'open.works.v1': { v: 1, rooms: [], chests: [], pieces: [] }, 'open.tutorial.v1': { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], owned: true } }
+    const open = async (tag: string, id: string) => {
+      const q = await (await br.createBrowserContext()).newPage()
+      await q.setViewport({ width: 1280, height: 800, deviceScaleFactor: 0.4 })   // two swiftshader pages must stay cheap (m156-host-wilds)
+      q.on('pageerror', e => errs.push(`${tag}: ${String(e).slice(0, 180)}`))
+      await q.evaluateOnNewDocument('window.__name = (f) => f')
+      await q.evaluateOnNewDocument((c: string, id: string, s: string) => {
+        if (location.protocol !== 'https:') return
+        if (sessionStorage.getItem('m358g')) return; sessionStorage.setItem('m358g', '1')
+        localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('ather:mp:party', c); localStorage.setItem('ather:mp:id', id)
+        for (const [k, v] of Object.entries(JSON.parse(s))) localStorage.setItem(k, JSON.stringify(v))
+      }, CODE, id, JSON.stringify(base))
+      await q.goto(`${url}/shimmer/open/ather?hour=13&hollows2=1`, { waitUntil: 'load', timeout: 240000 })
+      await q.waitForFunction(() => !!(window as any).__ather?.zone && !!(window as any).__mp && !!(window as any).__lobby, { timeout: 240000, polling: 1000 })
+      await sleep(2500)
+      for (let i = 0; i < 30 && (await q.evaluate(() => (window as any).__ather.zone())) !== 'wilds'; i++) {
+        await q.evaluate(() => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'greg', tile: 'first-wilds', x: -300, y: 0, z: 300, biome: 2, made: 0 } }))
+        await q.waitForFunction(() => (window as any).__ather.zone() === 'wilds', { timeout: 15000, polling: 1000 }).catch(() => {}) }
+      return q
+    }
+    const H = await open('H', 'p_zz' + Math.random().toString(36).slice(2, 8)); await sleep(3000)
+    const N = await open('N', 'p_aa' + Math.random().toString(36).slice(2, 8))
+    const isGuest = () => N.evaluate(() => !!(window as any).__ather.combat().remote)
+    ok(await poll(isGuest, 60000), '7. N is the fight guest (its Hollows are H\'s word)')
+    let rec: any = null
+    for (let tryN = 1; tryN <= 3 && !(rec?.under && rec?.stood); tryN++) {
+      await H.evaluate(() => { const C = (window as any).__ather.combat(); C.hollows.length = 0; C.packs = {}; (window as any).__ather.spawn(0, -30, 'shambler') })
+      const id = await H.evaluate(() => { const C = (window as any).__ather.combat(), h = C.hollows[C.hollows.length - 1]; h.state = 'chase'; h.pack = undefined; return h.id })
+      rec = await N.evaluate((id: number) => new Promise(res => {
+        const C = (window as any).__ather.combat(), t0 = performance.now(); const r: any = { seen: false, minY: 0, under: false, stood: false }
+        const iv = setInterval(() => { const h = C.hollows.find((q: any) => q.id === id)
+          if (h) { r.seen = true; const g = h.y - (h.sink ? -h.sink : 0); r.minY = Math.min(r.minY, h.y - g); if (h.y - g < -0.8) r.under = true; if (r.under && !h.sink && h.y - g > -0.05) r.stood = true }
+          if (r.stood || performance.now() - t0 > 12000) { clearInterval(iv); res(r) } }, 30)
+      }), id)
+      console.log(`   guest rise try ${tryN}: ${JSON.stringify(rec)}`)
+      if (rec?.under && !rec?.stood) await N.screenshot({ path: `${out}/m358-guest-under.png` }).catch(() => {})
+    }
+    ok(rec?.seen && rec?.under, `7. the guest's copy went under its ground (deepest ${rec?.minY?.toFixed?.(2)} m; want < -0.8)`)
+    ok(rec?.stood, '   and stood up again (no pop)')
+    await N.screenshot({ path: `${out}/m358-guest-risen.png` }).catch(() => {})
+    ok(errs.length === 0, `7. two pages, 0 page errors${errs.length ? `: ${errs.join(' | ')}` : ''}`)
+  }
 } finally { await br.close() }
 console.log(fails ? `FAIL (${fails})` : 'PASS')
 process.exit(fails ? 1 : 0)

@@ -91,3 +91,52 @@ the length of the fight. `hollows2.test.ts` (8) pins it: 4w+1f over 60 seeds, fl
   (`easeRemote`), so a guest does not see the sink. That is for s2 if Alex keeps the pass.
 - **Sim gates** (wilds-teeth, wilds-merge, spirit-fight) run flag off and are unchanged (flag-off numbers above are identical
   before and after the hunks). Nothing to re-pin.
+
+# M358 s2: strays, broods, and the rise on the wire (same flag, `?hollows2=1`, default off)
+
+## The instrument, first
+
+The s1 sim bot saw a Hollow **under the ground** and walked away from where it would come up. A player cannot. `wilds-sim.ts`
+now skips a Hollow more than 1 m under its ground (`h.sink > 1`; nothing sinks flag off, so every flag-off gate reads the same).
+With s1's rules alone (strays switched off) that moves the typical pack from **31.5 to 45.1 hp lost** (2.5% to 5% deaths):
+the s1 table under-counted the rise. That is still inside the 25-50 target, near its top.
+
+## The rules, scaled to the body count (`hollows2.ts`)
+
+- **The stray** (a walker alone in fact: no live pack mate, and no other walker on the keeper within 20 m; two loose walkers are
+  not two strays). It sinks from 9 m (a pack member: 15), **bursts up in 0.6 s** (0.9), **1.8-2.6 m off on the side the keeper is
+  walking to**, and comes up INTO its spring (a 0.25 s windup: the rise was the tell). Its surge is 2.6x inside 14 m, a hit staggers
+  it 0.15x as long and does not break its windup, it leans in through the windup, and its lunge lasts 1.5x. A loose stray may rise
+  twice; a pack's last member keeps its one rise.
+- **The lone flit** holds after one zip (2-3 in a pack).
+- **The brood** (crawlers on the keeper within 18 m of each other) fans round the keeper like a pack; a wandering crawler beside a
+  brood mate that is on the keeper wakes with it; a stagger no longer drops one back to wandering (it keeps on you out to its
+  `forget`); it skitters in at 1.7x from 30 m; it is plated (a hit staggers it 0.1x as long); it springs 2.2x further; a pooled body
+  keeps its pace (M120's mass^-0.3 slow-down is undone).
+
+## Before / after (wilds-sim newcomer, Repeater, n = 200, the bot blind under the ground)
+
+| fight | flag off | s2 on |
+|---|---|---|
+| 1 walker (a stray) | 0 hp, 0% hit | **6.2 hp** (max 14), hit in **45%**, 0 deaths |
+| 1 flit | 0 / 1% | 0.3 / 5% |
+| 2 loose walkers | 0 / 0% | 0 / 0% |
+| 1 pooler | 0 / 0% | 0 / 0% (clears 4.8 -> 3.0 s) |
+| brood of 3, drained | 0 / 0% | 0 / 0% (clears 8.3 -> 5.8 s) |
+| brood of 3, plain ground | 0 / 0% | 0 / 0% (clears 12.6 -> 7.5 s) |
+| pack 4 walkers + 1 flit | 0.1 / 2% | 42.7 hp, 95%, 5% deaths |
+
+**A lone walker is a nuisance now, not free.** The flit and the brood are **not solved**: they come in much faster (the brood
+clears in half the time) but the newborn bot holds every crawler at 5 m and shoots it dead on the way in (a crawler is 120 hp,
+about 1.7 s of Repeater). Hp is M245's, so the next lever is a design call, not a dial: a brood that arrives TOGETHER (waits to
+pool, then rushes as one), or a pooled body that does something at range. Flagged for the hub.
+
+## The rise on the wire
+
+The host's depth under the ground rides the Hollow's row: `fight-share` snapshot `[.., state, mass|0, sink]` (10 long, only while
+sinking), the zone row (`?bubbles=1`) `[.., gi, gj, sink]` (12 long, only while sinking; a depth outside 0-5 is refused). A guest
+eases its copy's depth at the remote rate and takes the rise spot at once while it is more than 1.2 m under (no slide across the
+ground). A host without the flag sends the old rows byte for byte. An older guest drops a 12-long zone row for the 1.6 s of a rise.
+
+Tests: `hollows2.test.ts` 41 (s2 legs 9-12: the stray, the lone-walker fight band, the brood, the wire), 9 mutations red, each
+confirmed applied. Prod: `scripts/m358-hollows2-check.mts` legs 5-7 (stray, brood, a two-page guest rise).

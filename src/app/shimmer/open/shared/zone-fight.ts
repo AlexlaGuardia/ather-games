@@ -12,6 +12,7 @@
 // ★ PURE (no React, no three, no socket, no clock). Node test: zone-fight.test.ts.
 import type { Combat, Hollow, HollowKind, HollowState, Terrain } from '../ather/combat'
 import { zoneAt, type Owners } from './zone-owner'
+import { sinkOf } from '../ather/hollows2'   // BETA M358 s2: the rise on the wire
 
 export const ZSNAP_KIND = 'zone.snap', ZHAND_KIND = 'zone.hand'
 /** Hollows per zone snap (~45 bytes each: inside the server's 2 KB relay cap) */
@@ -31,16 +32,17 @@ export type ZHollow = Hollow & { nx?: number; nz?: number; nyaw?: number; by?: s
 const KINDS: HollowKind[] = ['shambler', 'floater', 'crawler']
 const STATES: HollowState[] = ['wander', 'chase', 'windup', 'lunge', 'recover', 'stagger', 'charge']
 const r1 = (v: number) => Math.round(v * 10) / 10
-/** [id, kind, x, z, yaw, hp, maxHp, state, mass (0 = none), home gi, home gj] */
-export type ZRow = [number, number, number, number, number, number, number, number, number, number, number]
+/** [id, kind, x, z, yaw, hp, maxHp, state, mass (0 = none), home gi, home gj, sink?] (BETA M358 s2: `sink` = metres under its ground
+ *  while it sinks and rises, ?hollows2=1 runners only; a row without it is the M348 row exactly) */
+export type ZRow = [number, number, number, number, number, number, number, number, number, number, number] | [number, number, number, number, number, number, number, number, number, number, number, number]
 const homeOf = (h: ZHollow) => (h.home ??= zoneAt(h.x, h.z).id)
 export function encodeRows(hs: readonly ZHollow[]): ZRow[] {
   return hs.map(h => { const [gi, gj] = homeOf(h).split(',').map(Number)
-    return [h.id, Math.max(0, KINDS.indexOf(h.kind)), r1(h.x), r1(h.z), r1(h.yaw), Math.ceil(h.hp), h.maxHp, Math.max(0, STATES.indexOf(h.state)), h.kind === 'crawler' ? h.mass ?? 1 : 0, gi, gj] })
+    return [h.id, Math.max(0, KINDS.indexOf(h.kind)), r1(h.x), r1(h.z), r1(h.yaw), Math.ceil(h.hp), h.maxHp, Math.max(0, STATES.indexOf(h.state)), h.kind === 'crawler' ? h.mass ?? 1 : 0, gi, gj, ...(sinkOf(h) ? [sinkOf(h)] : [])] as ZRow })
 }
 export function decodeRows(d: unknown): ZRow[] {
   const h = (d as { h?: unknown } | null)?.h
-  return Array.isArray(h) ? h.filter((r): r is ZRow => Array.isArray(r) && r.length === 11 && r.every(v => Number.isFinite(v)) && r[5] > 0 && r[6] > 0 && r[5] <= r[6] * 2 + 1).slice(0, ZSNAP_MAX) : []
+  return Array.isArray(h) ? h.filter((r): r is ZRow => Array.isArray(r) && (r.length === 11 || (r.length === 12 && r[11] > 0 && r[11] < 5)) && r.every(v => Number.isFinite(v)) && r[5] > 0 && r[6] > 0 && r[5] <= r[6] * 2 + 1).slice(0, ZSNAP_MAX) : []
 }
 /** The Hollows I run, nearest to me first, capped. */
 export function encodeZoneSnap(c: Combat, at: { x: number; z: number }): { h: ZRow[] } {
@@ -55,7 +57,7 @@ export function encodeZoneSnap(c: Combat, at: { x: number; z: number }): { h: ZR
 export function applyRows(c: Combat, T: Terrain, from: string, rows: readonly ZRow[], hand: boolean, now: number) {
   const byId = new Map((c.hollows as ZHollow[]).map(h => [h.id, h]))
   const said = new Set<number>()
-  for (const [id, k, x, z, yaw, hp, maxHp, st, mass, gi, gj] of rows) {
+  for (const [id, k, x, z, yaw, hp, maxHp, st, mass, gi, gj, sink] of rows) {
     said.add(id)
     const kind = KINDS[k] ?? 'shambler', state = STATES[st] ?? 'wander'
     let h = byId.get(id)
@@ -67,6 +69,7 @@ export function applyRows(c: Combat, T: Terrain, from: string, rows: readonly ZR
     h.kind = kind; h.hp = hp; h.maxHp = maxHp; h.state = state; h.by = from; h.home = `${gi},${gj}`
     if (kind === 'crawler') h.mass = mass || 1
     h.nx = x; h.nz = z; h.nyaw = yaw
+    h.nsink = sink ?? 0   // BETA M358 s2: the runner's rise
     if (hand) { h.x = x; h.z = z; h.yaw = yaw; h.handAt = now }
   }
   if (!hand) c.hollows = (c.hollows as ZHollow[]).filter(h => h.by !== from || said.has(h.id) || (h.handAt !== undefined && now - h.handAt < HAND_KEEP_MS))

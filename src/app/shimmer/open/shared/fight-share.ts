@@ -9,6 +9,7 @@
 import type { Combat, CombatEvent, Hollow, HollowKind, HollowState, Terrain } from '../ather/combat'
 import { CHAMP, CHAMP_ID, THERE_R, hurtChampion, thereAt, throwVolley, type Attack, type Champion, type ChampState } from '../ather/champion'
 import { CHAMP2, partyBar, partyCap } from '../ather/champ2'
+import { sinkOf } from '../ather/hollows2'   // BETA M358 s2: the rise on the wire
 /** a champion row's hp sanity cap: a bar of either champion (BETA M357 s1: ?champ2=1's bars are bigger) */
 const champHpMax = () => Math.max(CHAMP.barHp, partyBar(CHAMP2.party.max))   // a function: champion.ts may not be initialised yet when this module is (import cycle); M357 s2: the biggest party's bar
 
@@ -29,8 +30,9 @@ export function hostOf(me: string, peerIds: readonly string[]): string {
 const KINDS: HollowKind[] = ['shambler', 'floater', 'crawler']
 const STATES: HollowState[] = ['wander', 'chase', 'windup', 'lunge', 'recover', 'stagger', 'charge']
 const r1 = (v: number) => Math.round(v * 10) / 10
-/** one Hollow on the wire: [id, kind, x, z, yaw, hp, maxHp, state, mass?] (M120 s2: a crawler's mass, so a guest draws its size) */
-export type SnapRow = [number, number, number, number, number, number, number, number] | [number, number, number, number, number, number, number, number, number]
+/** one Hollow on the wire: [id, kind, x, z, yaw, hp, maxHp, state, mass?, sink?] (M120 s2: a crawler's mass, so a guest draws its size;
+ *  BETA M358 s2: `sink` = metres under its ground while it sinks and rises (?hollows2=1 hosts only; mass is then 0 for a non-crawler)) */
+export type SnapRow = [number, number, number, number, number, number, number, number] | [number, number, number, number, number, number, number, number, number] | [number, number, number, number, number, number, number, number, number, number]
 /** M156 s3, the champion: [node, nx, nz, x, z, yaw, bar, hp, state, t, attack (-1 none), ax, az]
  *  BETA M357 s2 (a reworked champion, ?champ2=1 runners only): then [..., root 0|1, tearing 0|1, party 1..max, rouse 0..1,
  *  ...its crawlers' ids], so a guest draws the column, the tear's ring and the rouse tremor, the bar's real size and its crawlers small. A row of 13 is the old row exactly. */
@@ -45,7 +47,7 @@ export function encodeSnap(c: Combat, at: { x: number; z: number }, mates?: read
   const spots = [at, ...(mates ?? [])], dist = (h: { x: number; z: number }) => Math.min(...spots.map(s => Math.hypot(h.x - s.x, h.z - s.z)))
   const near = c.hollows.filter(h => h.hp > 0 && (dist(h) < SNAP_R || (c.champ && Math.hypot(h.x - c.champ.nx, h.z - c.champ.nz) < CHAMP.leash)))
     .sort((a, b) => dist(a) - dist(b)).slice(0, SNAP_MAX)
-  return { h: near.map(h => [h.id, Math.max(0, KINDS.indexOf(h.kind)), r1(h.x), r1(h.z), r1(h.yaw), Math.ceil(h.hp), h.maxHp, Math.max(0, STATES.indexOf(h.state)), ...(h.kind === 'crawler' ? [h.mass ?? 1] : [])] as SnapRow), ...(c.champ ? { c: encodeChamp(c.champ) } : {}) }
+  return { h: near.map(h => [h.id, Math.max(0, KINDS.indexOf(h.kind)), r1(h.x), r1(h.z), r1(h.yaw), Math.ceil(h.hp), h.maxHp, Math.max(0, STATES.indexOf(h.state)), ...(sinkOf(h) ? [h.kind === 'crawler' ? h.mass ?? 1 : 0, sinkOf(h)] : h.kind === 'crawler' ? [h.mass ?? 1] : [])] as SnapRow), ...(c.champ ? { c: encodeChamp(c.champ) } : {}) }
 }
 
 /** A remote Hollow carries where the host last said it was; stepCombat (remote) eases it there. */
@@ -67,6 +69,7 @@ export function applySnap(c: Combat, T: Terrain, s: Snap) {
     h.kind = kind; h.hp = hp; h.maxHp = maxHp; h.state = state
     if (kind === 'crawler') h.mass = typeof row[8] === 'number' ? row[8] : 1
     h.nx = x; h.nz = z; h.nyaw = yaw
+    h.nsink = typeof row[9] === 'number' && row[9] > 0 && row[9] < 5 ? row[9] : 0   // BETA M358 s2: the host's rise
     next.push(h)
   }
   c.hollows = next
