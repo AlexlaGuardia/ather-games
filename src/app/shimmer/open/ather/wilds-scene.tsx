@@ -421,9 +421,11 @@ export const fallMaterials = () => ({
 export function waterMask(W: Wilds): Uint8Array | null {
   const dr = W.voidDrop; if (!dr) return null
   const { nx, nz, waterY } = W.meta, cx = nx - 1, cz = nz - 1, m = new Uint8Array(cx * cz * 4).fill(255)
+  const h = W.h   // M44: no per-cell arrays or closures (63k cells a tile, inside the WaterPlane's mount commit)
   for (let j = 0; j < cz; j++) for (let i = 0; i < cx; i++) {
-    const k = j * nx + i, ks = [k, k + 1, k + nx, k + nx + 1]
-    if (ks.some(q => dr[q] > 0) && ks.every(q => W.h[q] + dr[q] > waterY)) { const o = ((cz - 1 - j) * cx + i) * 4; m[o] = m[o + 1] = m[o + 2] = m[o + 3] = 0 }
+    const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1
+    if (!(dr[a] > 0 || dr[b] > 0 || dr[c] > 0 || dr[d] > 0)) continue
+    if (h[a] + dr[a] > waterY && h[b] + dr[b] > waterY && h[c] + dr[c] > waterY && h[d] + dr[d] > waterY) { const o = ((cz - 1 - j) * cx + i) * 4; m[o] = m[o + 1] = m[o + 2] = m[o + 3] = 0 }
   }
   return m
 }
