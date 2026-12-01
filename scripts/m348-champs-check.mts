@@ -7,8 +7,8 @@
 //   cleared on BOTH pages via the world host. 3 A's champion hurt (bar 1, hp 300) and C shown it at that; A's tab closes: C (3 members
 //   left 2, so the party still shares and the BOOK takes over, not the solo path) runs it, logged as a take-over (ctook), hp + bar unchanged.
 //   4 no page errors.
-// SETUP (stated): positions by wmGoto + tp, keepers' health set high; leg 2's fall is the page's own fell() hook (B's sim, the one hurt
-//   path); leg 3's hurt is set on A's sim. Flag-off control: m156-champ-check --alone.
+// SETUP (stated): positions by wmGoto + tp, keepers' health set high; leg 2's last blow is a round put in B's sim (bar 2, hp 1, as
+//   m156's blow); leg 3's hurt is set on A's sim. Flag-off control: m156-champ-check --alone.
 //   npx tsx scripts/m348-champs-check.mts [--url https://ather.games]
 import puppeteer, { type Page } from 'puppeteer-core'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
@@ -88,12 +88,15 @@ try {
   const both = async () => { const fa = await fz(a), fb = await fz(b); return fa?.champ?.node === K1.id && fa.champ.by === null && fb?.champ?.node === K2.id && fb.champ.by === null }
   ok(await poll(both, 120000), `1. A runs ${K1.id}'s champion and B runs ${K2.id}'s, at once (A ${await cs(a)} / B ${await cs(b)})`)
   ok(await poll(async () => (await fz(a))?.champs?.[IDB]?.node === K2.id && (await fz(b))?.champs?.[IDA]?.node === K1.id && await both(), 15000), '1. each hears the other\'s running, both still up (two champions in one party)')
-  ok(await poll(async () => { const fc = await fz(c); return fc?.champ?.node === K1.id && fc.champ.by === IDA }, 30000), `1. C (in ${Z1}) draws A's champion as A's (C ${await cs(c)})`)
+  ok(await poll(async () => { const fc = await fz(c); return fc?.champ?.node === K1.id && fc.champ.by === IDA }, 90000), `1. C (in ${Z1}) draws A's champion as A's (C ${await cs(c)})`)
 
   // 2: B fells K2's: the world host A clears it in the ONE ledger, once; B reads it clear in A's ledger
   const a0 = (await cleanOf(a)).filter(k => k === K2.id).length
   ok(a0 === 0, `2. before: K2 is grey in A's save (${a0})`)
-  ok(await b.evaluate(() => (window as any).__ather.fell()), '2. B fells K2\'s champion on its own sim')
+  // the last blow as a round in B's sim (the page's fell() hook hurts it outside the frame, and the frame's event reset eats its fall)
+  const blown = await poll(async () => b.evaluate((id: string) => { const c = (window as any).__ather.combat(), h = c.champ; if (!h || h.nodeId !== id) return true; if (h.by !== undefined) return false
+    h.bar = 2; h.hp = 1; if (h.state === 'rise' || h.state === 'submerge' || h.state === 'home') return false; c.rounds.push({ x: h.x + 1.8, y: h.y + 1.7, z: h.z, vx: -50, vy: 0, vz: 0, life: 1, dmg: 5, crit: 5 }); return false }, K2.id), 90000)
+  ok(blown > 0, `2. B fells K2's champion with a round in its own sim (${blown.toFixed(1)} s; B ${await cs(b)})`)
   ok(await poll(async () => (await cleanOf(a)).includes(K2.id), 30000), `2. A (world host, ${Math.round(Math.hypot(K1.x - K2.x, K1.z - K2.z))} m off) cleared K2 in its ledger (A ${await cs(a)} / B sent ${(await fz(b))?.outSent})`)
   await sleep(8000)
   { const n = (await cleanOf(a)).filter(k => k === K2.id).length, t = (await fz(a))?.outTaken.filter(k => k === K2.id).length

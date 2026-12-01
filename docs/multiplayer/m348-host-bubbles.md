@@ -93,6 +93,17 @@ player (burst 30). One snap per owner at 10 Hz + hits at 10 Hz fits; NO server c
   `zone.outcome` to the world host, who clears the node in the ONE ledger and re-sends it. Check: two mates at two grey
   nodes 600 m apart raise two champions at once; both kills land in the world ledger and in each THERE keeper's save once.
   m156-champ-check legs a1/a2/b rewritten (their meaning changes: "host 145 m off" no longer matters).
+  **Shipped (world-M348s4, 098e5750):** `shared/zone-champ.ts`. `ch.by` = the champion's runner (unset = me); `champRemote` replaces
+  `c.remote` for the champion under bubbles. The owner of a grey node's zone raises it (`wakeInMyZones`; a mate at a node of my zone
+  counts; never a node whose champion someone runs). Each runner sends its champion on `zone.snap` (`c`); a page draws its own, else the
+  one of the zone it stands in, else the nearest within CHAMP_SEEN_R (ONE drawn champion a page). Handover: the book moves the zone ->
+  the runner sends `zone.hand` {c} (repeated once) and draws it; the new owner takes it as it stood (bar, hp, phase, spot); a runner
+  gone is replaced from its last word (CHAMP_TAKE_MS 12 s); a live runner that has not handed is waited for. Hits on the champion go
+  to its runner. Outcome: the runner's own kill (not a believed fall), when it is not the world host, sends `zone.outcome` {n,k} to the
+  world host (+ DOWN_AGAIN repeats); `takeOutcome` takes each node once (OUT_MEMO_MS 60 s) and the page writes it (`zone-clear` event,
+  clearAt on the spread, only if not clean already), so the re-sent ledger carries it. Gate 21: a cast's damage on a Hollow another
+  owner runs is queued as a net hit to its runner (statuses stay a local look). Not in s4: settlement infection (`infectionRef.down`)
+  from a mate's outcome; a page owning two zones runs one champion at a time; offFight / CHAMP_SEEN_R as a gate stay for s5.
 - **s5: retire the old paths, flag default on.** Drop `SNAP_R`, `offFight`, `CHAMP_SEEN_R` as a fight gate, `populate mates`,
   `nodeToWake mates`, the 450 m fight-node dependency on the host; `wilds-merge.test` + `party-spawn.test` + `champ-share.test`
   asserts move to per-zone meanings (named in that slice's report). Prod: m156 + new m348 check on the EliteDesk.
