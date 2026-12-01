@@ -110,7 +110,8 @@ try {
   ok(!!r0 && Math.abs(r0.until - t0 - TREE_DIAL.goldwood.respawnMs) < 5000, 'the reset timer starts at the first touch')
   for (let i = 0; i < 20 && ((await gather())?.p ?? 0) < 0.15 && await chan(); i++) await frame()
   const mid = await chan(); if (mid) { ok((await count('goldwood_log')) === 0, `nothing has dropped part way (${(mid.done * 100).toFixed(0)}%)`); await shot('1-goldwood-bar') }
-  await workOut(); const m1 = await A<number>('mana()')
+  const nW = await workOut(); const m1 = await A<number>('mana()')
+  console.log('   diag goldwood:', JSON.stringify(await p.evaluate(`({ frames: ${nW}, chan: window.__ather.chan?.() ?? null, gather: window.__ather.gather(), panel: window.__ather.panel?.() ?? null, mana: window.__ather.mana(), say: [...document.querySelectorAll('[data-say]')].map(e => e.textContent), walk: [...document.querySelectorAll('[data-walk]')].map(e => e.getAttribute('data-walk') + '/' + e.getAttribute('data-walk-step')), tut: (localStorage.getItem(Object.keys(localStorage).find(k => k.includes('open.tutorial')) ?? '') ?? '').slice(0, 260) })`)))   // DIAG 12-01 triage, not an assert
   ok(/\+20 Forestry/.test(await saw(/\+\d+ Forestry/)), '+20 Forestry at the end')
   ok((await count('goldwood_log')) === 0 && (await lootOf(p)).some(d => d.item === 'goldwood_log'), 'the yield lies on the ground first (M141)'); await collect(p, frame)
   const logs = await count('goldwood_log'); ok(logs >= 2 && logs <= 4, `the whole roll at the end (${logs} logs)`)
