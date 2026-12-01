@@ -18,7 +18,10 @@ const errs: string[] = []; p.on('pageerror', e => errs.push(String(e)))
 // a newborn Star who has Greg's gems (stage 'smith'): the errand's given flag + the gems in the bag
 await p.evaluateOnNewDocument(() => { try {
   localStorage.setItem('ather:shimmer:birthRune', 'star')
-  if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.removeItem('open.inv.v1'); localStorage.removeItem('open.loadout.v1'); localStorage.setItem('open.errand.v1', JSON.stringify({ given: true })) }
+  if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.removeItem('open.inv.v1'); localStorage.removeItem('open.loadout.v1'); localStorage.setItem('open.errand.v1', JSON.stringify({ given: true }))
+    // M146/M251: no errand line while First Steps / the tutorial director runs (ather/page.tsx errandStage = 'none'), so the keeper
+    // past the gems has the tutorial done (the seed m44-arrival-react-check uses)
+    localStorage.setItem('open.tutorial.v1', JSON.stringify({ v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null, m70: 'none', m70node: null, m70side: 'none', folded: true })) }
 } catch { /* a sandboxed frame */ } })
 await p.setViewport({ width: 1280, height: 800 })
 let fails = 0
