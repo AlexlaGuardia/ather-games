@@ -41,7 +41,7 @@ try {
   await p.evaluateOnNewDocument(() => {
     const w = window as any; w.__flash = 0; w.__veilSeen = 0
     const tick = () => {
-      const v = document.querySelector('[data-veil]') as HTMLElement | null
+      const v = document.querySelector('[data-veil="resume"], [data-veil="fade"]') as HTMLElement | null   // not the void's black veil (31ff95f6, first in the DOM)
       const z = w.__ather?.zone?.(); const op = v ? +getComputedStyle(v).opacity : 0
       if (v?.dataset.veil === 'resume') w.__veilSeen++
       if (z === 'plot' && op < 0.99 && w.__ather?.state) w.__flash++
