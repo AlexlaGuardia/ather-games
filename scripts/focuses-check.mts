@@ -48,8 +48,8 @@ await p.evaluateOnNewDocument((rooms: Room[], LEVEL: number) => {
   localStorage.removeItem('open.tools.v1'); localStorage.removeItem('open.pruned.v1')
 }, [carp, mason], LEVEL)
 const read = (k: string) => p.evaluate(key => JSON.parse(localStorage.getItem(key) ?? 'null'), k)
-// DIAG (12-01 regress triage): every '+N Forestry' / walkthrough card the page ever drew, with its page time, so a missed line
-// reads as 'never drawn' vs 'drawn and gone before the read' (a 4 s toast under a loaded EliteDesk). Not part of PASS.
+// Every HUD message line ([data-say]) / walkthrough card the page draws, with its page time (12-01): the XP line below is read
+// from this record, so a toast that came and went between two slow frames still counts, and one never drawn still fails.
 // (a string, not a function: tsx wraps named inner functions in __name, which does not exist in the page)
 await p.evaluateOnNewDocument(`window.__seen = []; addEventListener('DOMContentLoaded', () => new MutationObserver(() => {
   const k = [...document.querySelectorAll('[data-say]')].map(e => e.textContent).join(' | ') + ([...document.querySelectorAll('[data-walk]')].map(e => ' walk=' + e.getAttribute('data-walk')).join(''))
@@ -108,9 +108,12 @@ const pruneOut = async (t: { x: number; z: number }) => {
   for (let i = 0; i < 160 && await chan(); i++) { await p.evaluate(() => (window as any).__ather.setMana(100)); await frame() }
   await sleep(800)
 }
+const seen0 = await p.evaluate(() => ((window as any).__seen ?? []).length) as number
 await pruneOut(oak)
 const base = NODE_DEFS.shimmeroak.xp, want = Math.round(base * 1.1)
-res.xpLine = ((await bodyText()).match(/\+(\d+) Forestry/) ?? [])[0] ?? ''
+// the line as the page DREW it (the observer above), not as the body reads seconds later: a 4 s toast is gone by the read when
+// each frame takes ~5 s on a loaded EliteDesk (12-01: '+55 Forestry' drawn at t=220 s, read at t=231 s, three FAILs in a row)
+res.xpLine = await p.evaluate((n: number) => ((window as any).__seen ?? []).slice(n).map((e: { k: string }) => (e.k.match(/\+(\d+) Forestry/) ?? [])[0]).find(Boolean) ?? '', seen0)
 res.diag = await p.evaluate(() => ({ seen: (window as any).__seen?.slice(-10), now: Math.round(performance.now()), skills: localStorage.getItem('open.skills.v1'), tut: Object.keys(localStorage).filter(k => k.includes('tutorial')).map(k => `${k}=${(localStorage.getItem(k) ?? '').slice(0, 300)}`) }))
 res.usesAfter = (await tools()).forestry
 // 4. M133: a save whose blade stood on its last use: prune another Shimmeroak, the blade is still in hand, whole, nothing said
