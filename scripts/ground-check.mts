@@ -10,6 +10,9 @@
 // strip; picked clear of settlements, whose knolls fill the frame) + the
 // Glade path where it meets the green; Nyx = roundabout j22 (kerb + island over the ring), town squares j16 + j4 (pad over
 // road), each seen from out along one of its own arms.
+// M67 s1b-3 (12-01): the Glade's path + green left the Wilds in s1b-2 (glade-lots-view.tsx, zone 'glade', GLADE_GREEN in the
+//   Glade's own coords): ather-glade-path is now measured IN the closed Glade (travel { kind: 'glade' }), same spot geometry;
+//   the two shared-path spots are still the Wilds' (travel by waymark, each leg must land in the Wilds).
 //   npx tsx scripts/ground-check.mts [--url https://ather.games] [--ground legacy|layers] [--max 0.004] [--out dir]
 import puppeteer from 'puppeteer-core'
 import sharp from 'sharp'
@@ -57,16 +60,20 @@ const res: { name: string; still: number; flip: number }[] = []
   const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: W, height: H })
   p.on('pageerror', e => errs.push(`ather: ${String(e).slice(0, 200)}`))
   await p.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
-  await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg&ground=${ground}`, { waitUntil: 'load', timeout: 240000 })
-  await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'wilds', { timeout: 240000 }); await sleep(5000)
+  await p.goto(`${url}/shimmer/open/ather?hour=13&ground=${ground}`, { waitUntil: 'load', timeout: 240000 })
+  await p.waitForFunction(() => typeof (window as any).__ather?.travel === 'function', { timeout: 240000 })
+  for (let i = 0; i < 40 && (await p.evaluate(() => (window as any).__ather?.zone?.())) !== 'glade'; i++) { await p.evaluate(() => (window as any).__ather.travel({ kind: 'glade' })); await sleep(4000) }
+  await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'glade' && !!(window as any).__ather?.state, { timeout: 120000 }); await sleep(5000)
   const place = async (x: number, z: number, yaw: number, pitch: number) => { await p.evaluate((a: number, b: number, c: number, d: number) => { const g = (window as any).__ather; g.combat?.().hollows && (g.combat().hollows.length = 0); g.tp(a, b, c); g.look(c, d) }, x, z, yaw, pitch) }
-  // the Glade first (the page starts at Greg's waymark), then travel to each path merge by waymark (network-shot's way)
+  // the closed Glade first, then travel to each path merge in the Wilds by waymark (network-shot's way)
   res.push(await measure(p, { name: 'ather-glade-path', x: GLADE_GREEN.x + 5, z: GLADE_GREEN.z + GLADE_GREEN.r + 8, tx: GLADE_GREEN.x, tz: GLADE_GREEN.z + GLADE_GREEN.r, d: 8 }, place))
   for (const [name, x, z] of [['ather-shared-a', -5400, -1840], ['ather-shared-b', -5370, -2325]] as const) {
     const t = tiles.find(t => t.tx === Math.floor((x + 500) / 1000) && t.ty === Math.floor((z + 500) / 1000))
     if (!t) { errs.push(`no tile for ${name}`); continue }
     await p.evaluate((w: any) => (window as any).__ather.travel({ kind: 'waymark', w }), { id: 'gc', tile: t.name, x: x + 10 - t.tx * 1000, y: 0, z: z + 10 - t.ty * 1000, biome: 2, made: 0 })
     await sleep(9000)
+    if (!(await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'wilds', { timeout: 180000 }).then(() => true, () => false))) { errs.push(`${name}: never reached the Wilds`); continue }
+    await sleep(3000)
     res.push(await measure(p, { name, x: x + 10, z: z + 10, tx: x, tz: z, d: 10 }, place))
   }
   await p.close()

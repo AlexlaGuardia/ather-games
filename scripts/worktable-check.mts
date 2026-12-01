@@ -3,6 +3,7 @@
 // orbit lens: shelf-rig's view yaw -pi/2 (from the front), pitch 0.75, dist 18 round (6.5, 0.5, 4), fov 45), tap a door into its front, pick a
 // lot with NO saved blueprint (never Alex's), Save; the status strip shows it; New clears, Load brings it back; at the Glade
 // that lot stands it. The keeper's save is untouched (open.works.v1 never written). The test save is set aside in a finally.
+// M67 s1b-3 (12-01): step 4 goes to the CLOSED Glade (travel { kind: 'glade' }); the lots left the Wilds waymark in s1b-2.
 //   set -a; . /root/ather-games/.env; set +a; npx tsx scripts/worktable-check.mts [--url https://ather.games]
 import puppeteer from 'puppeteer-core'
 import * as THREE from 'three'
@@ -56,7 +57,10 @@ try {
   await tap('[data-act="load"]')
   ok(cleared === 0 && await poll(async () => (await p.evaluate(() => (window as any).__worktable.walls())) === 20), '3. New clears the lot, Load brings the blueprint back')
   ok(await p.evaluate(() => localStorage.getItem('open.works.v1')) === before, "   the keeper's save was never touched")
-  await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+  await p.evaluateOnNewDocument(() => { localStorage.setItem('ather:shimmer:birthRune', 'star') })
+  await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await p.waitForFunction(() => typeof (window as any).__ather?.travel === 'function', { timeout: 240000 })
+  for (let i = 0; i < 40 && !(await p.evaluate(() => (window as any).__ather?.zone?.() === 'glade')); i++) { await p.evaluate(() => (window as any).__ather.travel({ kind: 'glade' })); await sleep(4000) }
   ok(await poll(async () => ((await p.evaluate(() => (window as any).__glade?.blueprints?.() ?? [])) as string[]).includes(lot), 240000), `4. at the Glade, ${lot}'s lot stands it`)
   ok(errs.length === 0, `0 page errors${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''}`)
 } finally {

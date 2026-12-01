@@ -4,9 +4,13 @@
 //   2. ?home=1 on the address: home (the plot), whatever is saved
 //   3. fold home from the Wilds (the travel home), RELOAD: the plot (going home clears the spot); 0 page errors
 // Hooks: __ather.tp (stand somewhere, stated), __ather.travel({kind:'home'}) (the fold home), __ather.state / zone (read).
+// M67 s1b-3 (12-01): the keeper is FOLDED (the legacy tutorial save, as death-check): since M67 s1a a newborn has no plot and
+//   home is the closed Glade, so 2 + 3 need a keeper whose home IS the plot. The spot stood on is where the old Wilds Glade's
+//   green was (the waymark's offset, Wilds coords): the green itself moved to the closed Glade's own coords in s1b-2.
 //   npx tsx scripts/last-spot-check.mts [--url https://ather.games]
 import puppeteer from 'puppeteer-core'
-import { GLADE_GREEN } from '../src/app/shimmer/open/ather/moonwell'
+import { GREG_WAYMARK } from '../src/app/shimmer/open/ather/waymarks'
+const TUT = { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null, m70: 'none', m70node: null, m70side: 'none', folded: true }
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games')
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -17,7 +21,7 @@ try {
   const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1000, height: 640 })
   const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
-  await p.evaluateOnNewDocument(() => { localStorage.setItem('ather:shimmer:birthRune', 'star') })
+  await p.evaluateOnNewDocument((t: string) => { localStorage.setItem('ather:shimmer:birthRune', 'star'); if (!localStorage.getItem('open.tutorial.v1')) localStorage.setItem('open.tutorial.v1', t) }, JSON.stringify(TUT))
   const poll = async (fn: () => Promise<boolean>, ms = 10000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await sleep(300) } return false }
   const zone = () => p.evaluate(() => (window as any).__ather?.zone?.() ?? null) as Promise<string | null>
   const st = () => p.evaluate(() => { const a = (window as any).__ather.state(); return { x: a.px as number, z: a.pz as number, yaw: (a.yaw ?? a.lookYaw ?? 0) as number } })
@@ -26,7 +30,7 @@ try {
   await load('&waymark=greg')
   ok(await poll(async () => (await zone()) === 'wilds', 240000), 'out in the Wilds (by the waymark)')
   await sleep(3000)
-  const want = { x: GLADE_GREEN.x + 6, z: GLADE_GREEN.z + 3, yaw: 1.1 }
+  const want = { x: GREG_WAYMARK.x + 6, z: GREG_WAYMARK.z - 30.75 + 3, yaw: 1.1 }   // the old Wilds Glade green + (6, 3)
   await p.evaluate((a: typeof want) => (window as any).__ather.tp(a.x, a.z, a.yaw), want)
   await poll(async () => { const s = await st(); return Math.hypot(s.x - want.x, s.z - want.z) < 0.5 }, 15000)
   await sleep(4500)   // past one 3 s save
