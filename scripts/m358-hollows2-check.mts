@@ -14,7 +14,9 @@
 //   npx tsx scripts/m358-hollows2-check.mts [--url https://ather.games] [--out dir]
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
-import { gateToWilds, GATE_PROMPT } from './lib/glade-gate.mts'   // M172: E at the Glade's gate opens the fold map; the Wilds is a stop on it
+import { gateToWilds, GATE_PROMPT } from './lib/glade-gate.mts'
+import { aimAt } from './lib/aim.mts'
+import { dismissStartCard } from './lib/start-card.mts'   // M172: E at the Glade's gate opens the fold map; the Wilds is a stop on it
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp')
 mkdirSync(out, { recursive: true })   // s2: a missing --out dir silently ate every shot (screenshot().catch)
@@ -59,6 +61,14 @@ try {
     await p.keyboard.press('KeyE'); await gateToWilds(p) }
   await p.waitForFunction(() => (window as any).__ather.zone() === 'wilds', { timeout: 90000 })
   console.log('in the Wilds')
+  // play-M358shots: the shots are for Alex's look, so a player's view: the desktop "Click to play" card gone (the real canvas click),
+  // and each shot AIMED at its Hollow first (they used to show the gate). The asserts never read the aim.
+  await dismissStartCard(p).catch(e => console.log(`   (click-to-play card stayed: ${String(e).slice(0, 80)})`))
+  const shot = async (pg: any, name: string, pick: string) => {
+    const h = await pg.evaluate(`(() => { const C = window.__ather.combat(); const h = ${pick}; return h ? { x: h.x, z: h.z } : null })()`).catch(() => null)
+    if (h) await aimAt(pg, h.x, h.z, 0.9).catch(() => {})
+    await pg.screenshot({ path: `${out}/${name}` }).catch(() => {})
+  }
   const C = (f: string) => p.evaluate(`(() => { const C = window.__ather.combat(); ${f} })()`) as Promise<any>
   ok(await C('return C.hollows2 === true'), '0. ?hollows2=1 reached the fight (combat.hollows2)')
   // ── 1. packs ──
@@ -109,7 +119,7 @@ try {
     }
     ok(rec?.sank, `2. the rise: it sank into the ground first (deepest ${rec?.minDy?.toFixed(2)} m)`)
     ok(rec?.risen && rec.d1 >= 5.5 && rec.d1 <= 10, `   and came up ${rec?.d1?.toFixed(1)} m from the keeper (from ${rec?.d0?.toFixed(1)} m; want 6.5-9 +- 1)`)
-    await p.screenshot({ path: `${out}/m358-rise.png` }).catch(() => {})
+    await shot(p, 'm358-rise.png', `C.hollows.find(q => q.id === ${rec?.id})`)
   }
   // ── 3. the tell cap ──
   {
@@ -123,7 +133,7 @@ try {
         if ((C.clock ?? 0) - t0 > 5 || frames > 400) { clearInterval(iv); res(m) } }, 25)
     })) as number
     ok(most >= 1 && most <= 2, `3. five walkers round the keeper: at most ${most} winding up at once (want 1-2)`)
-    await p.screenshot({ path: `${out}/m358-ring.png` }).catch(() => {})
+    await shot(p, 'm358-ring.png', 'C.hollows.find(q => q.state === "windup") ?? C.hollows[0]')
   }
   // ── 5. the stray ──
   {
@@ -142,7 +152,7 @@ try {
     console.log(`   stray: ${JSON.stringify(r)}`)
     ok(r.sank && r.risen && r.d1 <= 3.4, `5. the stray: a lone walker 12 m out sank and came up ${r.d1?.toFixed?.(1)} m off (want <= 2.6 + 0.8)`)
     ok(r.wound, `   and sprang out of its rise (state on surfacing: ${r.st})`)
-    await p.screenshot({ path: `${out}/m358-stray.png` }).catch(() => {})
+    await shot(p, 'm358-stray.png', 'C.hollows[C.hollows.length - 1]')
   }
   // ── 6. the brood ──
   {
@@ -172,7 +182,7 @@ try {
     }))
     // play-M358shots: the stalker's own shot (once its body is drawn), then three more bits beside it for the warden
     await poll(() => p.evaluate(() => { const A = (window as any).__ather, h = A.combat().hollows.find((q: any) => q.form === 'stalker'); return !!h && !!A.walker(h.id) }), 5000)
-    await p.screenshot({ path: `${out}/m358-stalker.png` }).catch(() => {})
+    await shot(p, 'm358-stalker.png', 'C.hollows.find(q => q.form === "stalker")')
     Object.assign(r, await p.evaluate((seen: any) => new Promise<any>(res => {
       const A = (window as any).__ather, C = A.combat(), t0 = C.clock ?? 0
       if (seen.stalker) for (let i = 0; i < 3; i++) A.spawn(0.5 + i * 0.3, -26, 'pooler')   // beside it (spawn takes the keeper-relative spot the first three took)
@@ -188,7 +198,7 @@ try {
     ok(r.warden?.mass === 6 && r.warden.n === 1, `   three more -> the warden (mass ${r.warden?.mass}, ${r.warden?.hp} hp)`)
     const drawn = await p.evaluate(() => { const A = (window as any).__ather, h = A.combat().hollows.find((q: any) => q.form === 'warden'); return h ? !!A.walker(h.id) : false })
     ok(drawn, `   the warden is drawn as the walker body (__ather.walker: ${drawn})`)
-    await p.screenshot({ path: `${out}/m358-warden.png` }).catch(() => {})
+    await shot(p, 'm358-warden.png', 'C.hollows.find(q => q.form === "warden")')
   }
   await clear()
   ok(errs.length === 0, `4. 1280x800, 0 page errors${errs.length ? `: ${errs.join(' | ')}` : ''}`)
@@ -236,11 +246,11 @@ try {
       // evidence for run 1's 'never stood': the host's own copy after the try (did H's sim run? did its Hollow rise, or go?)
       console.log(`   host side: ${JSON.stringify(await H.evaluate((id: number) => { const A = (window as any).__ather, C = A.combat(), h = C.hollows.find((q: any) => q.id === id), a = A.state()
         return { vis: document.visibilityState, clock: +(C.clock ?? 0).toFixed(2), remote: !!C.remote, bubbles: !!C.bubbles, n: C.hollows.length, h: h ? { st: h.state, rise: h.rise ?? null, rose: !!h.rose, sink: h.sink ?? null, d: +Math.hypot(h.x - a.px, h.z - a.pz).toFixed(1), hp: h.hp } : null } }, id))}`)
-      if (rec?.under && !rec?.stood) await N.screenshot({ path: `${out}/m358-guest-under.png` }).catch(() => {})
+      if (rec?.under && !rec?.stood) await shot(N, 'm358-guest-under.png', `C.hollows.find(q => q.id === ${id})`)
     }
     ok(rec?.seen && rec?.under, `7. the guest's copy went under its ground (deepest ${rec?.minY?.toFixed?.(2)} m; want < -0.8)`)
     ok(rec?.stood, '   and stood up again (no pop)')
-    await N.screenshot({ path: `${out}/m358-guest-risen.png` }).catch(() => {})
+    await dismissStartCard(N).catch(() => {}); await shot(N, 'm358-guest-risen.png', 'C.hollows[C.hollows.length - 1]')
     ok(errs.length === 0, `7. two pages, 0 page errors${errs.length ? `: ${errs.join(' | ')}` : ''}`)
   }
 } finally { await br.close() }
