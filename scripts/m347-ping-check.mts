@@ -47,6 +47,8 @@ try {
   ok(await poll(async () => (((await mp(b, 'peers')) ?? []) as { id: string }[]).some(q => q.id === idA), 60000), '1. B sees A')
   ok(await poll(async () => (((await mp(a, 'peers')) ?? []) as { id: string }[]).some(q => q.id === idB), 60000), '1. A sees B')
   ok((await live(b)).length === 0, '1. B holds no ping yet')
+  // a read-only sampler on B (every 200 ms, in the page's own time): the fade is judged off it, not off this script's slow polls
+  await b.evaluate(() => { const w = window as any; w.__pingLog = []; setInterval(() => { const l = w.__pings?.live?.() ?? []; w.__pingLog.push({ n: l.length, age: l[0]?.age ?? -1, shown: w.__pings?.shown?.().length ?? 0, plate: !!document.querySelector('[data-ping-plate]') }) }, 200) })
   // 2 · A pings with the key
   const t0 = Date.now(); await key(a, 'KeyZ')
   const mine = (await live(a)).find(q => q.mine)
@@ -62,10 +64,12 @@ try {
   const plate = await b.evaluate((id: string) => document.querySelector(`[data-ping-plate="${id}"]`)?.textContent ?? '', idA!)
   ok(/ · \d+ m$/.test(plate), `2. B's plate reads name · distance ("${plate}")`)
   await b.screenshot({ path: `${out}/b-world.png` }); await a.screenshot({ path: `${out}/a-world.png` })
-  // 5 · the fade (judged by the ping's own age on B: the swiftshader page is slow to answer, so wall time overstates it)
-  let lastAge = 0
-  const gone = await poll(async () => { const q = (await live(b)).find(x => x.from === idA); if (q) { lastAge = q.age; return false } return !(await shown(b)).length && !(await b.$('[data-ping-plate]')) }, 30000, 250)
-  ok(gone && lastAge > 6 && lastAge <= 8, `5. faded: gone from B's world (last seen at age ${lastAge.toFixed(1)} s)`)
+  // 5 · the fade, off B's sampler: the last sample that held the ping, then the first that did not
+  type S = { n: number; age: number; shown: number; plate: boolean }
+  let log: S[] = []
+  await poll(async () => { log = await b.evaluate(() => (window as any).__pingLog) as S[]; const k = log.findIndex(x => x.n > 0); return k >= 0 && log.slice(k).some(x => x.n === 0) }, 30000, 500)
+  const k0 = log.findIndex(x => x.n > 0), k1 = k0 < 0 ? -1 : log.findIndex((x, k) => k > k0 && x.n === 0), held = k1 > 0 ? log[k1 - 1] : null
+  ok(!!held && held.age > 7.4 && held.age <= 8 && log[k1].shown === 0 && !log[k1].plate, `5. faded: B held it to age ${held?.age.toFixed(2)} s, then no ping, no beam, no plate`)
   // 3 · B's fold map, open first (its picture is slow to compose on swiftshader), then A pings again
   await key(b, 'KeyM')
   ok(await poll(async () => !!(await b.$('[data-ping-map]')), 20000), "3. B's fold map is open")
