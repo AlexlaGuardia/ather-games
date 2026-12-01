@@ -2,14 +2,17 @@
 //   RED / YELLOW / WHITE by the keeper's mana against what the node still takes (node-eff.ts: red = over the bar, yellow = over
 //   half of it, white = comfortable). A fresh keeper (worn tools, Forestry level 1) at 30 mana:
 //   · Starwillow (worn pruner one rung low, ~300): the line is RED, data-node-eff="red", and carries no "N mana"
-//   · Goldwood (5): the line is WHITE, no cost
+//   · Goldwood (5): the line is WHITE, no cost; at 1.5x its cost in the bar (between cost and 2x cost) it is YELLOW, and never asks
 //   WILDS: EliteDesk only (tools/edesk-check.sh scripts/m352-node-eff-check.mts). Non-owner.
 //   npx tsx scripts/m352-node-eff-check.mts [--url https://ather.games] [--out dir]
 import puppeteer from 'puppeteer-core'
 import { readFileSync, existsSync, mkdirSync } from 'fs'
 import { parseWilds, BIOME, type WildsMeta } from '../src/app/shimmer/open/ather/wilds'
 import type { Zone, TreeKind } from '../src/app/shimmer/open/ather/forestry'
-import { NODE_EFF_COLOR } from '../src/app/shimmer/open/ather/node-eff'
+import { NODE_EFF_COLOR, nodeEff } from '../src/app/shimmer/open/ather/node-eff'
+import { TREE_DIAL, skillDial, manaNeed } from '../src/app/shimmer/open/ather/gather-dials'
+import { edgeDial } from '../src/app/shimmer/open/ather/edges'
+import { rungOf } from '../src/app/shimmer/open/ather/focuses'
 import { aimAt } from './lib/aim.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m352'); mkdirSync(out, { recursive: true })
@@ -151,6 +154,19 @@ try {
   const gold = await firstOf(golds, goTree); ok(!!gold, `a Goldwood under the crosshair (${gold?.id})`); if (!gold) throw new Error('no goldwood')
   await setMana(30); for (let i = 0; i < 4; i++) await frame()
   const b = await lineOf('Goldwood')
+  // YELLOW: the bar holds between the node's cost and twice it (cost > YELLOW_SHARE of the bar). The untouched Goldwood's cost is the
+  // game's own number for a level-1 keeper with the worn pruner (no tools record): manaNeed(skillDial(edgeDial(dial, none), 1), rung)
+  const gCost = manaNeed(skillDial(edgeDial(TREE_DIAL.goldwood, undefined), 1), rungOf(undefined)), yMana = gCost * 1.5
+  ok(nodeEff(gCost, yMana) === 'yellow' && nodeEff(gCost, gCost * 2.2) === 'white' && nodeEff(gCost, gCost * 0.8) === 'red', `the bands at the Goldwood's ${gCost.toFixed(2)}: ${yMana.toFixed(2)} in the bar = yellow`)
+  await setMana(yMana); for (let i = 0; i < 4; i++) await frame()
+  const y = await lineOf('Goldwood'), yNow = await A<number>('mana()')
+  ok(y?.eff === 'yellow' && yNow > gCost && yNow < gCost * 2, `Goldwood at ${yNow.toFixed(2)} mana (between ${gCost.toFixed(2)} and ${(gCost * 2).toFixed(2)}): nametag ${y?.eff} (want yellow) · "${y?.text}"`)
+  ok(y?.color === rgb(NODE_EFF_COLOR.yellow), `...drawn yellow (${y?.color})`)
+  ok(!!y && !/\d+\s*mana/i.test(y.text), '...and no mana cost on the line')
+  await p.screenshot({ path: `${OUT}/d-goldwood-yellow-1280.png` })
+  await A('prune()'); for (let i = 0; i < 3; i++) await frame()
+  ok(await ask() === null && (await chan())?.id === gold.id, 'a yellow node never asks: E starts it'); await A('prune()'); for (let i = 0; i < 3; i++) await frame()   // let go
+  await setMana(30); for (let i = 0; i < 4; i++) await frame()
   await A('prune()'); for (let i = 0; i < 3; i++) await frame()
   ok(await ask() === null, 'a white node never asks'); await A('prune()')
   ok(b?.eff === 'white', `Goldwood at 30 mana: nametag ${b?.eff} (want white) · "${b?.text}"`)

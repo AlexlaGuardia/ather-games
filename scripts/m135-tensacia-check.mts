@@ -7,6 +7,8 @@
 //     (stated): the prompt asks Tensacia's own 42 mana, each node is worked to the end, the yield lies on the ground, walked up =
 //     Tensacia logs every time and, SOMETIMES, a Greenscale (30% a node, so N nodes all without one is 0.7^N; N=20 = 0.08%). Then the edge is taken
 //     off (stated): the same tree asks 300 mana (one rung short = slow, never a wall). 0 page errors.
+//   M352 (Alex 12-01): the prompt no longer SAYS the node's cost (it is the gather bar's need, __ather.gather().need, live once the
+//     node has a work record), and a RED node (cost > the bar now) asks 'Start anyway' first: the 300 leg clicks it (lib/node-ask.mts).
 //   OWNER_KEY=... npx tsx scripts/m135-tensacia-check.mts [--url https://ather.games] [--out dir] [--n 10] [--skip-owner]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { createHash } from 'crypto'
@@ -14,6 +16,7 @@ import { readFileSync, existsSync, mkdirSync } from 'node:fs'
 import { aimAt } from './lib/aim.mts'
 import { collect, lootOf } from './lib/loot.mts'
 import { dismissStartCard } from './lib/start-card.mts'
+import { startAnyway } from './lib/node-ask.mts'
 import { EDGE } from '../src/app/shimmer/open/ather/edges'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m135-tensacia-check'), N = Number(flag('--n', '20')), MIN_N = 10
@@ -109,8 +112,9 @@ try {
     console.log(`   aim at ${n.id} read ${JSON.stringify(last)} (state ${JSON.stringify(await A('state'))?.slice(0, 120)})`)
     return false
   }
-  const prompt = (await (async () => { await aimed(nodes[0]); return saw(/prune the Tensacia \(\d+ mana\)/i) })())
-  ok(/\(42 mana\)/.test(prompt), `3. a placed Tensacia is aimed, and with the edge it asks its own 42 mana ("${prompt}")`)
+  const prompt = (await (async () => { await aimed(nodes[0]); return saw(/prune the Tensacia[^\n]*/i) })())
+  ok(!!prompt && !/\d+\s*mana/i.test(prompt), `3. a placed Tensacia is aimed, the prompt names it with no cost (M352) ("${prompt}")`)
+  let need42: number | undefined
   await kp.screenshot({ path: `${out}/b-keeper-tensacia.png` }).catch(() => {})
   let worked = 0, logsTotal = 0, greens = 0, withG = 0, tried = 0
   for (const n of nodes) {
@@ -119,6 +123,7 @@ try {
     if (!(await aimed(n))) { console.log(`   ${n.id}: not under the crosshair`); continue }
     await A('setMana', 100); const l0 = await count('tensacia_log'), g0 = await count('greenscale')
     await A('prune')
+    if (need42 === undefined) { await frame(); need42 = (await A<{ need: number } | null>('gather'))?.need; ok(need42 !== undefined && Math.round(need42) === 42, `3. ...and with the edge it asks its own 42 mana (the bar's need ${need42?.toFixed(2)})`) }
     for (let i = 0; i < 300 && await A('chan'); i++) await frame()
     await frame(); await sleep(500)
     const lying = await lootOf(kp); await collect(kp, frame); await sleep(400)
@@ -144,8 +149,12 @@ try {
   await kp.reload({ waitUntil: 'load', timeout: 240000 }); await dismissStartCard(kp).catch(() => false)
   await kp.waitForFunction(() => (window as W).__ather?.wildsLoaded?.().length > 0 && !!(window as W).__ather?.gather, { timeout: 240000, polling: 1000 }); await sleep(2000)
   for (let i = 0; i < 6 && (await A('zone')) !== 'wilds'; i++) { await A('travel', { kind: 'waymark', w: greg }); for (let k = 0; k < 30 && (await A('zone')) !== 'wilds'; k++) await sleep(1000) }
-  const p1 = (await (async () => { await aimed(spare); return saw(/prune the Tensacia \(\d+ mana\)/i) })())
-  ok(/\(300 mana\)/.test(p1), `5. edge off: the bare Starwillow Pruner is one rung short, so the same tree asks 300 (slow, not a wall) ("${p1}")`)
+  const p1 = (await (async () => { await aimed(spare); return saw(/prune the Tensacia[^\n]*/i) })())
+  ok(!!p1 && !/\d+\s*mana/i.test(p1), `5. edge off: the spare Tensacia's prompt, no cost ("${p1}")`)
+  await A('setMana', 100); await A('prune'); const ask5 = await startAnyway(kp, frame), n300 = (await A<{ need: number } | null>('gather'))?.need
+  ok(ask5 === 'asked', `5. 300 on a 100 bar is red: it asks first, 'Start anyway' starts it (${ask5})`)
+  ok(n300 !== undefined && Math.round(n300) === 300, `5. edge off: the bare Starwillow Pruner is one rung short, so the same tree asks 300 (slow, not a wall) (the bar's need ${n300?.toFixed(2)})`)
+  if (await A('chan')) await A('prune')   // let go
   const p2 = (await (async () => { await aimed(nodes[0]); return saw(/Tensacia[^\n]{0,60}/) })())
   ok(/regrowing/i.test(p2), `5. a worked Tensacia stays spent after a reload ("${p2}")`)
   await kp.screenshot({ path: `${out}/d-keeper-spent.png` }).catch(() => {})

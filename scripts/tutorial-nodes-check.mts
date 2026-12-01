@@ -13,6 +13,7 @@ import { fakeClock } from './lib/clock.mts'
 // M272: a modelled tree node's pruned amount (wilds-scene's probe): 0 full .. 1 pruned, null = not drawn
 const dep = (g: Page, id: string) => g.evaluate((i: string) => { const d = (window as any).__nodeTrees?.dep(i); return d == null ? null : Math.round(d * 1000) / 1000 }, id)
 import { collect, lootOf, sumOf } from './lib/loot.mts'
+import { startAnyway } from './lib/node-ask.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/tutorial-nodes-check'), LOOP = process.argv.includes('--loop')
 if (LOOP) { const u = new URL(url); if (u.hostname !== 'localhost' || /^32[0]\d$/.test(u.port)) { console.error('--loop publishes: a throwaway copy on localhost only'); process.exit(2) } }
@@ -100,6 +101,11 @@ const ate = (g: Page) => g.evaluate(() => { const a = (window as W).__ather; ret
 const tp = async (g: Page, x: number, z: number) => { await g.evaluate((a, b) => (window as W).__ather.tp(a, b, 0), x, z); await sleep(1500); await frame(g) }
 const face = async (g: Page, at: { x: number; z: number }, want: 't' | 'c', h: number) => { await tp(g, at.x, at.z + 5); for (let i = 0; i < 12; i++) { await aimAt(g, at.x, at.z, h); await frame(g); const a = await ate(g); if (a[want]) return a[want]!; await sleep(500) } return '' }
 const E = async (g: Page) => { await g.keyboard.press('KeyE'); await frame(g); await frame(g) }
+// M352 (Alex 12-01): the prompt names a node with NO cost (the cost is the gather bar's need, live once the node has a work record),
+// and E on a RED node (cost > the bar now) asks first: a deliberate red start clicks 'Start anyway' (lib/node-ask.mts)
+const named = async (g: Page, re: RegExp) => { const s = await saw(g, re); return s && !/\d+\s*mana/i.test(s) ? s : '' }
+const need = async (g: Page) => (await A<any>(g, 'gather()'))?.need as number | undefined
+const Ego = async (g: Page) => { await g.keyboard.press('KeyE'); return startAnyway(g, () => frame(g)) }
 const workOut = async (g: Page, max = 200) => { for (let i = 0; i < max && await A(g, 'chan()'); i++) { await frame(g); await sleep(60) } await frame(g) }
 const shot = async (g: Page, f: string) => { await g.screenshot({ path: `${out}/${f}.png` }).catch(() => {}) }
 const count = async (g: Page, id: string) => (((await ls(g, 'open.inv.v1'))?.slots ?? []) as any[]).filter(Boolean).reduce((a, s) => a + (s.id === id ? s.n : 0), 0)
@@ -139,10 +145,12 @@ try {
   // ── keeper 1: out of mana halfway, leaves, reloads, finishes; the crystal in one go ──
   const k1 = await keeper('k1'); let g = k1.g
   ok(await treeAim(g) === TID, `6. k1 (390x844) in the Glade: the Goldwood node under the crosshair`)
-  ok(!!(await saw(g, /Click or E · prune the Goldwood \(5 mana\)/)), '6. the Wilds\' own prompt: 5 mana'); await shot(g, 'k1-tree')
+  ok(!!(await named(g, /Click or E · prune the Goldwood[^\n]*/)), '6. the Wilds\' own prompt, no cost (M352)'); await shot(g, 'k1-tree')
   ok(await dep(g, TID) === 0, `6b. M272: the Goldwood node draws the built model, full (dep ${await dep(g, TID)})`)
   ok(!!(await g.$('button, [data-touch]')) && /use/i.test(await text(g)), '6. the phone has its use button')
-  await setMana(g, 2); const t0 = await g.evaluate(() => Date.now()); await E(g); await workOut(g)
+  await setMana(g, 2); const t0 = await g.evaluate(() => Date.now()); const ask7 = await Ego(g); const n6 = await need(g); await workOut(g)
+  ok(ask7 === 'asked', `7. 5 on a 2 bar is red: it asks first, 'Start anyway' starts it (${ask7})`)
+  ok(n6 !== undefined && Math.round(n6) === 5, `6. the Wilds' own cost: 5 mana (the bar's need ${n6?.toFixed(2)})`)
   ok(!!(await saw(g, /Out of mana\. The Goldwood keeps what is done\./)), '7. out of mana halfway: today\'s line')
   const d1 = await A<any>(g, 'gather()'), r1 = (await ls(g, 'open.gladework.v1'))?.[`tree:${TID}`]
   ok(d1 && !d1.working && d1.p > 0.3 && d1.p < 0.6 && Math.abs(r1.until - t0 - 24 * H) < 20000, `7. the bar holds at ${(d1?.p * 100).toFixed(0)}%, the wait is 24 h from the first touch`)
@@ -150,7 +158,7 @@ try {
   ok(!(await ls(g, 'open.gather.v1'))?.[`tree:${TID}`], '7. nothing in the garden\'s record')
   g = await k1.load(); ok(await treeAim(g) === TID, '8. left, reloaded, back')
   const d2 = await A<any>(g, 'gather()'); ok(d2 && Math.abs(d2.p - d1.p) < 0.02 && d2.resetMs < 24 * H && d2.resetMs > 23.5 * H, `8. still ${(d2?.p * 100).toFixed(0)}%, same wait`)
-  ok(!!(await saw(g, /keep working the Goldwood \(\d+ mana left\)/)), '8. the prompt: keep working')
+  ok(!!(await named(g, /keep working the Goldwood[^\n]*/)) && !!(await saw(g, /\d+ mana left/)), '8. the prompt: keep working; the bar: N mana left')
   await setMana(g, 100)
   await g.evaluate(`(() => { const w = window; w.__tn = 0; w.__tm = setInterval(() => { const t = w.__ather.tether(); if (t && t.motes.length) w.__tn++ }, 4); const raf = () => { const t = w.__ather.tether(); if (t) w.__tn++; if (w.__tm) requestAnimationFrame(raf) }; raf() })()`)   // every frame, in the page
   await E(g); await workOut(g)
@@ -161,23 +169,24 @@ try {
   await treeAim(g); const w = await saw(g, /Goldwood, regrowing \([\d:]+\)\./); ok(hms(w) > 23.5 * 3600 && hms(w) <= 24 * 3600, `10. spent: "${w}"`); await shot(g, 'k1-spent')
   await E(g); ok(await A(g, 'chan()') === null && (await ls(g, 'open.gladespent.v1'))?.[TID] === r1.until, '10. E on it starts nothing')
   { await frame(g); const d = await dep(g, TID); ok(d === 1, `10b. M272: spent = the model's pruned state, smaller crown in colour (dep ${d})`) }
-  ok(await cryAim(g) === CID, '11. the crystal node'); ok(!!(await saw(g, /prospect the Raw Mana \(7 mana\)/)), '11. 7 mana'); await shot(g, 'k1-crystal')
-  await setMana(g, 100); const m0 = await A<number>(g, 'mana()'); await E(g); await workOut(g); const m1 = await A<number>(g, 'mana()')
+  ok(await cryAim(g) === CID, '11. the crystal node'); ok(!!(await named(g, /prospect the Raw Mana[^\n]*/)), '11. the prompt, no cost (M352)'); await shot(g, 'k1-crystal')
+  await setMana(g, 100); const m0 = await A<number>(g, 'mana()'); await E(g); const n11 = await need(g); await workOut(g); const m1 = await A<number>(g, 'mana()')
+  ok(n11 !== undefined && Math.round(n11) === 7, `11. 7 mana (the bar's need ${n11?.toFixed(2)})`)
   ok(!!(await saw(g, /\+20 Prospecting/)) && m0 - m1 > 5 && m0 - m1 <= 7.01, `11. gathered: +20 Prospecting, ${(m0 - m1).toFixed(1)} mana`)
   ok((await lootOf(g)).some(d => d.item === 'raw_mana_shard') && (await lootOf(g)).some(d => d.item === 'blankstone'), '11. shards + blankstone on the ground'); ok((await lootOf(g)).filter(d => d.item === 'dewl').reduce((a, d) => a + d.n, 0) === 1, '11b. M159: one dewl beside them'); await shot(g, 'k1-crystal-loot'); await collect(g, () => frame(g))
   ok((await count(g, 'raw_mana_shard')) >= 1, '11. picked up'); await cryAim(g); const w2 = await saw(g, /Raw Mana, growing back \([\d:]+\)\./); ok(hms(w2) > 23.5 * 3600, `11. "${w2}"`); await shot(g, 'k1-crystal-spent')
 
   // ── keeper 2: a fresh copy ── (one scene at a time: the box renders in software)
   await g.goto('about:blank')
-  { const k2 = await keeper('k2'), b = k2.g; ok(await treeAim(b) === TID && !!(await saw(b, /prune the Goldwood \(5 mana\)/)), '12. k2: their copy is whole'); ok(await cryAim(b) === CID && !!(await saw(b, /prospect the Raw Mana \(7 mana\)/)), '12. ...the crystal too')
+  { const k2 = await keeper('k2'), b = k2.g; ok(await treeAim(b) === TID && !!(await named(b, /prune the Goldwood[^\n]*/)) && await A(b, 'gather()') === null, '12. k2: their copy is whole (prune, no bar)'); ok(await cryAim(b) === CID && !!(await named(b, /prospect the Raw Mana[^\n]*/)) && await A(b, 'gather()') === null, '12. ...the crystal too')
     await E(b); await workOut(b); ok(!!(await ls(b, 'open.gladespent.v1'))?.[CID] && (await lootOf(b)).length > 0, '12. they gather it'); await b.close() }
 
   // ── the clock ──
   skip = 23.5; g = await k1.load(); await treeAim(g); ok(!!(await saw(g, /Goldwood, regrowing \(\d+:\d\d\)\./)), '13. 23.5 hours on: still spent')
   { await frame(g); const d = await dep(g, TID); ok(d === 1, `13b. M272: still the pruned model (dep ${d})`) }
-  skip = 24.5; g = await k1.load(); await treeAim(g); ok(!!(await saw(g, /prune the Goldwood \(5 mana\)/)), '13. 24.5 hours on: whole again'); await shot(g, 'k1-regrown')
+  skip = 24.5; g = await k1.load(); await treeAim(g); ok(!!(await named(g, /prune the Goldwood[^\n]*/)) && await A(g, 'gather()') === null, '13. 24.5 hours on: whole again (prune, no bar)'); await shot(g, 'k1-regrown')
   { await frame(g); const d = await dep(g, TID); ok(d === 0, `13c. M272: regrown = the full model (dep ${d})`) }
-  await setMana(g, 3); await E(g); await shot(g, 'k1-working'); await workOut(g); ok(!!(await ls(g, 'open.gladework.v1'))?.[`tree:${TID}`], '13. worked again, left halfway')
+  await setMana(g, 3); const ask13 = await Ego(g); ok(ask13 === 'asked', `13. 5 on a 3 bar: asks, 'Start anyway' (${ask13})`); await shot(g, 'k1-working'); await workOut(g); ok(!!(await ls(g, 'open.gladework.v1'))?.[`tree:${TID}`], '13. worked again, left halfway')
 
   // ── rolled back ──
   if (LOOP) { const rolled = await o.evaluate((v: number) => (window as W).__terrain.rollback(v), vLive - 1); const s3 = await store(o); ok(rolled && hash(s3.live) === hash(before.live), '14. rolled back: live byte-identical to before') }

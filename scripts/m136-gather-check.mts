@@ -1,5 +1,8 @@
 // ── M136: GATHERING BY MANA PER SECOND, PLAYED (Alex 11-24). A level-1 keeper with the Worn Pruner at 390x844:
-//   Goldwood: the prompt says 5 mana, nothing drops while it works, all of it lands at the end, ~5 mana spent, +20 XP.
+//   M352 (Alex 12-01): a node's prompt no longer SAYS its cost and a RED node (cost > the bar now) asks 'Start anyway' first, so
+//   the cost is read where the game keeps it (__ather.gather().need / .left, the gather bar's "N mana left"), and every
+//   deliberate red start clicks 'Start anyway' (lib/node-ask.mts).
+//   Goldwood: the bar's need is 5 mana, nothing drops while it works, all of it lands at the end, ~5 mana spent, +20 XP.
 //   Starwillow (one tool low): the prompt says 300, 20 mana runs dry and lets go, the bar holds at 20/300; walking off and back
 //   keeps it; a reload keeps it (progress AND reset time); refilled, it finishes on ~300 in all and stays spent to the SAME
 //   reset; a faked clock (Date.now pushed on, nothing waited) shows it spent just before and fresh just after; a half-worked
@@ -13,6 +16,7 @@ import type { Zone, TreeKind } from '../src/app/shimmer/open/ather/forestry'
 import { TREE_DIAL } from '../src/app/shimmer/open/ather/gather-dials'
 import { aimAt } from './lib/aim.mts'
 import { collect, lootOf } from './lib/loot.mts'
+import { startAnyway } from './lib/node-ask.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m136'); mkdirSync(out, { recursive: true })
 const D = 'public/open/wilds/', index = JSON.parse(readFileSync(D + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number; nodes: { i: number; j: number; zone?: Zone }[] }[] }
@@ -89,15 +93,20 @@ const go = async (t: Pick) => {
 /** the first of the candidates the keeper can stand by and aim at (a void, a thicket or a Hollow nest can refuse one) */
 const goAny = async (ts: Pick[]): Promise<Pick | null> => { for (const t of ts) { if (await go(t)) return t; console.log(`   ${t.id}: no aim, next`) } return null }
 const setMana = (n: number) => p.evaluate(v => (window as any).__ather.setMana(v), n)
+// M352 s1b: the press, then 'Start anyway' when the node is red (returns whether it asked)
+const work = async (fn: 'prune()' | 'mine()') => { await A(fn); return startAnyway(p, frame) }
+// M352: the prompt names the node with no cost; the cost is the gather bar's need (live once the node has a work record)
+const named = async (re: RegExp) => { const s = await saw(re); return s && !/\d+\s*mana/i.test(s) ? s : '' }
 const workOut = async (max = 400) => { let seen = 0; for (let i = 0; i < max && await chan(); i++) { await frame(); seen++ } await frame(); return seen }
 try {
   await load()
   // 1. Goldwood, worn: 5 mana, all at the end
   { const t = await goAny(golds); ok(!!t, `a Goldwood under the crosshair (${t?.id})`); if (!t) throw new Error('no goldwood'); gold = t }; await setMana(100)
-  ok(/\(5 mana\)/.test(await saw(/prune the Goldwood \(\d+ mana\)/)), 'the prompt: 5 mana')
+  ok(!!(await named(/prune the Goldwood[^\n]*/)), 'the prompt names the Goldwood, no cost (M352)')
   ok(await A('gather()') === null, 'no bar before the first touch')
   const m0 = await A<number>('mana()'), t0 = await p.evaluate(() => Date.now())
-  await A('prune()'); const r0 = await rec(gold.id)
+  await work('prune()'); const need0 = (await gather())?.need, r0 = await rec(gold.id)
+  ok(need0 !== undefined && Math.round(need0) === 5, `the cost: 5 mana (the bar's need ${need0?.toFixed(2)})`)
   ok(!!r0 && Math.abs(r0.until - t0 - TREE_DIAL.goldwood.respawnMs) < 5000, 'the reset timer starts at the first touch')
   for (let i = 0; i < 20 && ((await gather())?.p ?? 0) < 0.15 && await chan(); i++) await frame()
   const mid = await chan(); if (mid) { ok((await count('goldwood_log')) === 0, `nothing has dropped part way (${(mid.done * 100).toFixed(0)}%)`); await shot('1-goldwood-bar') }
@@ -109,8 +118,11 @@ try {
   ok((await ls('open.pruned.v1'))?.[gold.id] === r0?.until && !(await rec(gold.id)), 'spent till the reset counted from the first touch')
   // 2. Starwillow, worn (one tool low): runs dry, lets go, the bar holds
   { const t = await goAny(wills); ok(!!t, `a Starwillow under the crosshair (${t?.id}; level 1: no gate)`); if (!t) throw new Error('no starwillow'); will = t }
-  ok(/\(300 mana\)/.test(await saw(/prune the Starwillow \(\d+ mana\)/)), 'the prompt: 300 mana with the worn pruner')
-  await setMana(20); await A('prune()'); await frame(); await workOut(60)
+  ok(!!(await named(/prune the Starwillow[^\n]*/)), 'the prompt names the Starwillow, no cost (M352)')
+  await setMana(20); const asked = await work('prune()'); const need1 = (await gather())?.need
+  ok(asked === 'asked', `300 on a 20 bar is red: it asks first, 'Start anyway' starts it (${asked})`)
+  ok(need1 !== undefined && Math.round(need1) === 300, `the cost: 300 mana with the worn pruner (the bar's need ${need1?.toFixed(2)})`)
+  await frame(); await workOut(60)
   ok(/Out of mana\. The Starwillow keeps what is done\./.test(await saw(/Out of mana\. The Starwillow[^\n]*/)), 'running dry lets go')
   const dry = await gather(), r1 = await rec(will.id)
   ok(!!dry && !dry.working && Math.abs(dry.p - 20 / 300) < 0.005, `the bar holds at 20/300 (${dry?.p.toFixed(4)})`)
@@ -119,7 +131,7 @@ try {
   const barAt = async () => p.evaluate(() => { const e = document.querySelector<HTMLElement>('[data-gather-bar]'); if (!e) return null; const r = e.getBoundingClientRect(); return { p: Number(e.dataset.p), x: r.left, r: r.right, b: r.bottom, t: e.innerText.replace(/\n/g, ' | ') } })
   const bar = await barAt(); ok(!!bar && Math.abs(bar.p - dry!.p) < 0.001 && bar.x >= 0 && bar.r <= 1280 && bar.b <= 800, `the bar is on screen at 1280x800 (M305 desktop-only: was 390x844) (${JSON.stringify(bar)})`); await shot('2-dry-bar')
   // 3. walk off and back
-  await setMana(50); await aimed(will); await A('prune()'); await frame(); await frame(); const before = (await gather())!
+  await setMana(50); await aimed(will); await work('prune()'); await frame(); await frame(); const before = (await gather())!
   await stand(will, 2.5); await frame(); await frame()
   if (await chan()) { for (let i = 0; i < 10 && await chan(); i++) { await frame(); await sleep(300) } }
   ok(await chan() === null, 'out of reach lets go')
@@ -130,11 +142,11 @@ try {
   await load(); ok(await go(will), 'reloaded, back at the Starwillow')
   const re = await gather(), r2 = await rec(will.id)
   ok(!!re && Math.abs(re.p - (back?.p ?? -1)) < 0.005 && r2?.until === r1?.until && JSON.stringify(r2?.drops) === JSON.stringify(r1?.drops), `a reload kept progress (${re?.p.toFixed(3)}), timer and roll`)
-  ok(!!(await saw(new RegExp(`keep working the Starwillow \\(${re?.left} mana left\\)`))), `the prompt: ${re?.left} mana left`); await shot('3-reloaded')
+  ok(!!(await named(/keep working the Starwillow[^\n]*/)) && !!(await saw(new RegExp(`\\b${re?.left} mana left`))), `the prompt: keep working; the bar: ${re?.left} mana left`); await shot('3-reloaded')
   // 5. refilled, it finishes: ~300 in all
   let spent = 0
   for (let k = 0; k < 8 && !((await ls('open.pruned.v1')) ?? {})[will.id]; k++) {
-    await setMana(100); await aimed(will); const a = await A<number>('mana()'), g0 = (await gather())?.p ?? 1; await A('prune()'); await frame(); await workOut()
+    await setMana(100); await aimed(will); const a = await A<number>('mana()'), g0 = (await gather())?.p ?? 1; await work('prune()'); await frame(); await workOut()
     const g1 = (await gather())?.p ?? 1; spent += (g1 - g0) * 300; console.log(`   refill ${k + 1}: ${(g0 * 100).toFixed(1)}% -> ${(g1 * 100).toFixed(1)}%, bar ${a.toFixed(0)} -> ${(await A<number>('mana()')).toFixed(0)}`)
   }
   await collect(p, frame)
@@ -146,11 +158,12 @@ try {
   await stand(will); await aimed(will); await skipTo(pr - 40000)
   ok(!!(await saw(/Starwillow, regrowing/)), '40 s before its reset: still spent'); await A('prune()'); ok(await chan() === null, '...and cannot be worked again')
   await skipTo(pr + 100)
-  ok(!!(await saw(/prune the Starwillow \(300 mana\)/)), 'at its reset: fresh again, 300 mana')
-  await setMana(20); await A('prune()'); await frame(); await workOut(60); const r3 = await rec(will.id)
+  ok(!!(await named(/prune the Starwillow[^\n]*/)) && await gather() === null, 'at its reset: fresh again (prune, no bar)')
+  await setMana(20); await work('prune()'); const need3 = (await gather())?.need; await frame(); await workOut(60); const r3 = await rec(will.id)
+  ok(need3 !== undefined && Math.round(need3) === 300, `...the whole 300 mana again (the bar's need ${need3?.toFixed(2)})`)
   ok(!!r3 && r3.p > 0.04 && r3.until > pr, 'the next cycle is touched and part worked')
   await skipTo(r3!.until + 100); await frame(); await sleep(500)
-  ok(await gather() === null && !!(await saw(/prune the Starwillow \(300 mana\)/)), 'at zero the unfinished progress is gone')
+  ok(await gather() === null && !!(await named(/prune the Starwillow[^\n]*/)), 'at zero the unfinished progress is gone (prune, no bar)')
   ok((await count('starwillow_log')) === got, 'and it paid nothing')
   ok(errs.length === 0, `0 page errors ${errs.join(' | ')}`)
 } catch (e) { ok(false, 'threw: ' + String(e).slice(0, 300)) } finally { await br.close() }
