@@ -11,7 +11,11 @@ import { parseWilds, type WildsMeta } from '../src/app/shimmer/open/ather/wilds'
 import { type Zone } from '../src/app/shimmer/open/ather/forestry'
 import { benchOf, type Room } from '../src/app/shimmer/open/ather/rooms'
 import { NODE_DEFS } from '../src/app/shimmer/world/resources'
-import { TREE_DIAL, BETTER } from '../src/app/shimmer/open/ather/gather-dials'
+import { TREE_DIAL, skillDial } from '../src/app/shimmer/open/ather/gather-dials'
+import { manaShown } from '../src/app/shimmer/open/ather/channel'
+import { rungOf } from '../src/app/shimmer/open/ather/focuses'
+import { edgeDial } from '../src/app/shimmer/open/ather/edges'
+import type { EquippedTool } from '../src/app/shimmer/engine/tools'
 import { aimAt } from './lib/aim.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/focuses')
@@ -30,16 +34,20 @@ const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: pro
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const p = await br.newPage(); await p.setViewport({ width: 1280, height: 800 })
 const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
-await p.evaluateOnNewDocument((rooms: Room[]) => {
+// M353: a level-LEVEL keeper pays skillManaCost on every node (0.15% a level), so the expected prompt mana is the game's own
+// manaShown(skillDial(edgeDial(dial, focus), LEVEL), rungOf(focus)), never a hand-rounded number.
+const LEVEL = 5
+const oakMana = (t: EquippedTool | undefined) => manaShown(skillDial(edgeDial(TREE_DIAL.shimmeroak, t), LEVEL), rungOf(t))
+await p.evaluateOnNewDocument((rooms: Room[], LEVEL: number) => {
   if (sessionStorage.getItem('fc')) return; sessionStorage.setItem('fc', '1')
   localStorage.setItem('ather:shimmer:birthRune', 'star')
   const slots: unknown[] = Array(32).fill(null)
   slots[8] = { id: 'goldwood_plank', n: 10 }; slots[9] = { id: 'goldwood_bark', n: 6 }; slots[10] = { id: 'raw_mana_shard', n: 8 }
   localStorage.setItem('open.inv.v1', JSON.stringify({ v: 1, slots, gifts: ['bait1'] }))
   localStorage.setItem('open.works.v1', JSON.stringify({ v: 1, rooms, chests: [], pieces: [] }))
-  localStorage.setItem('open.skills.v1', JSON.stringify([{ id: 'forestry', level: 5, xp: 0 }, { id: 'prospecting', level: 5, xp: 0 }]))   // M354: level 5 unlocks the Goldwood tier (was 4)
+  localStorage.setItem('open.skills.v1', JSON.stringify([{ id: 'forestry', level: LEVEL, xp: 0 }, { id: 'prospecting', level: LEVEL, xp: 0 }]))   // M354: level 5 unlocks the Goldwood tier (was 4)
   localStorage.removeItem('open.tools.v1'); localStorage.removeItem('open.pruned.v1')
-}, [carp, mason])
+}, [carp, mason], LEVEL)
 const read = (k: string) => p.evaluate(key => JSON.parse(localStorage.getItem(key) ?? 'null'), k)
 const tools = () => p.evaluate(() => (window as any).__ather.tools())
 const frame = async () => { try { await p.screenshot({ path: `${out}/_f.png` }) } catch { /* slow frame */ } }
@@ -109,7 +117,7 @@ res.errs = other
 console.log(JSON.stringify(res, null, 1))
 const c = res.carpentry as { panel: boolean; made: boolean }, s = res.stonery as typeof c, u = res.usesAfter as { toolId: string; usesRemaining: number }
 const pass = c.panel && c.made && s.panel && s.made && t1.forestry?.toolId === 'goldwood_blade' && t1.prospecting?.toolId === 'goldwood_spike'
-  && res.manaWorn === TREE_DIAL.shimmeroak.mana && res.manaBlade === TREE_DIAL.shimmeroak.mana && res.manaBetter === Math.round(TREE_DIAL.shimmeroak.mana * BETTER)
+  && res.manaWorn === oakMana(undefined) && res.manaBlade === oakMana(blade) && res.manaBetter === oakMana({ ...blade, toolId: 'shimmeroak_blade' })
   && res.xpLine === `+${want} Forestry` && u?.toolId === 'goldwood_blade' && u.usesRemaining === t1.forestry.usesRemaining
   && res.oak2Pruned === true && (res.afterBreak as typeof u)?.toolId === 'goldwood_blade' && (res.afterBreak as typeof u).usesRemaining === t1.forestry.usesRemaining && res.woreLine === false
   && res.refused === true && c.usesText === false && s.usesText === false && other.length === 0
