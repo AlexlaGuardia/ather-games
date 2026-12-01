@@ -133,19 +133,38 @@ try {
   }
   await sleep(2200)   // A's rate limit
   if (!(await a.$('[data-ping-map]'))) { await key(a, 'KeyM'); await poll(async () => !!(await a.$('[data-ping-map]')), 5000) }
-  const n40 = await near(40)
+  // 12-01 (assets-m347regress): a ping lives 8 s and a loaded edesk stalled B's page 27 s, so B could outlive the ping before it
+  // drew one frame. A compass / map read counts only while B still HOLDS A's ping; one that lapsed unseen = A pings again (3 tries).
+  // A pip missing (or a pip shown / no map pin) while B holds the ping is a FAIL at once.
+  const holdsA = async () => (await live(b)).some(q => q.from === idA)
+  let n40 = { ok: false, dist: NaN }, pip40: boolean | null = null
+  for (let k = 0; k < 3 && pip40 === null; k++) {
+    if (k) await sleep(2200)
+    n40 = await near(40); if (!n40.ok) break
+    await frames()
+    if (await poll(async () => (await pips(b)).length > 0, 2000, 100)) pip40 = true
+    else if (await holdsA()) pip40 = false
+  }
   ok(n40.ok, `8. A pinged ~40 m from B (B holds it at ${n40.dist.toFixed(1)} m)`)
-  await frames()
-  ok(await poll(async () => (await pips(b)).length > 0, 2000, 100), `8. B's compass shows a ping pip at ~40 m (${JSON.stringify(await pips(b))})`)
+  ok(pip40 === true, `8. B's compass shows a ping pip at ~40 m (${JSON.stringify(await pips(b))}${pip40 === null ? ', B never drew while it held the ping in 3 tries' : ''})`)
   await b.screenshot({ path: `${out}/b-compass-40.png` })
-  await sleep(2200)
-  const n120 = await near(120)
+  let n120 = { ok: false, dist: NaN }, quiet120: boolean | null = null, map120: boolean | null = null
+  for (let k = 0; k < 3 && (quiet120 === null || map120 === null); k++) {
+    if (await b.$('[data-ping-map]')) { await key(b, 'KeyM'); await poll(async () => !(await b.$('[data-ping-map]')), 5000) }
+    await sleep(2200)
+    n120 = await near(120); if (!n120.ok) break
+    if (quiet120 === null) {
+      await frames()
+      let quiet = true; for (let j = 0; j < 8; j++) { if ((await pips(b)).length) quiet = false; await sleep(150) }
+      if (!quiet) quiet120 = false; else if (await holdsA()) quiet120 = true
+    }
+    await key(b, 'KeyM')   // the map at once (the ping lives 8 s; a swiftshader screenshot first ate that on the edesk 12-01)
+    if (await poll(async () => !!(await b.$(`[data-ping-pin="${idA}"]`)), 5000, 100)) map120 = true
+    else if (await holdsA()) map120 = false
+  }
   ok(n120.ok, `8. A pinged ~120 m from B (B holds it at ${n120.dist.toFixed(1)} m)`)
-  await frames()
-  let quiet = true; for (let k = 0; k < 8; k++) { if ((await pips(b)).length) quiet = false; await sleep(150) }
-  ok(n120.ok && quiet, `8. B's compass shows NO ping pip at ~120 m (${JSON.stringify(await pips(b))})`)
-  await key(b, 'KeyM')   // the map at once (the ping lives 8 s; a swiftshader screenshot first ate that on the edesk 12-01)
-  ok(await poll(async () => !!(await b.$(`[data-ping-pin="${idA}"]`)), 5000, 100), "8. but B's fold map pins the 120 m ping (the map shows all)")
+  ok(quiet120 === true, `8. B's compass shows NO ping pip at ~120 m (${JSON.stringify(await pips(b))}${quiet120 === null ? ', B never drew while it held the ping in 3 tries' : ''})`)
+  ok(map120 === true, `8. but B's fold map pins the 120 m ping (the map shows all)${map120 === null ? ': B never drew while it held the ping in 3 tries' : ''}`)
   await b.screenshot({ path: `${out}/b-map-120.png` })
   // 9 · s3: chord MATES ride the compass too (same 75 m); the map shows every mate
   if (await b.$('[data-ping-map]')) { await key(b, 'KeyM'); await poll(async () => !(await b.$('[data-ping-map]')), 5000) }
