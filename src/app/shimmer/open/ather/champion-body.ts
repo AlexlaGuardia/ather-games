@@ -318,7 +318,7 @@ export function poolGeometry(ground?: (x: number, z: number) => number): THREE.B
     const r = u * R, x = Math.cos(a) * r, z = Math.sin(a) * r
     pos.push(x, (skirt ? -0.015 : poolHeight(r, a)) + (ground ? ground(x, z) : 0), z)
   }
-  for (let j = 0; j <= POOL_RING; j++) for (let i = 0; i < POOL_SEG; i++) { const p = j * W + i; idx.push(p, p + W, p + 1, p + 1, p + W, p + W + 1) }
+  for (let j = 0; j <= POOL_RING; j++) for (let i = 0; i < POOL_SEG; i++) { const p = j * W + i; idx.push(p, p + 1, p + W, p + 1, p + W + 1, p + W) }   // wound to face UP (seen from above)
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals()
   // the seam at a = 0 / 2pi: average the two columns' normals so the pool shows no crease there
@@ -361,9 +361,9 @@ export const TEAR_STRANDS: readonly { a: number; r: number; at: V }[] = [0.3, 1.
 /** a strand's radius (normalized) through the tear (p 0..1) and after it (sinceTorn s, -1 = not torn): it thins as it stretches; torn
  *  free it holds a beat, then SNAPS (0), each strand on its own beat. Pure. */
 export function strandR(i: number, p: number, sinceTorn: number): number {
-  if (sinceTorn < 0) return p <= 0 ? 0 : 0.022 * Math.min(1, p / 0.15) * (1 - 0.55 * p)
+  if (sinceTorn < 0) return p <= 0 ? 0 : 0.03 * Math.min(1, p / 0.15) * (1 - 0.55 * p)
   const snap = strandSnap(i)
-  return sinceTorn >= snap + SNAP_RECOIL ? 0 : sinceTorn >= snap ? 0.006 : 0.022 * 0.45 * (1 - sinceTorn / snap * 0.6)
+  return sinceTorn >= snap + SNAP_RECOIL ? 0 : sinceTorn >= snap ? 0.006 : 0.03 * 0.45 * (1 - sinceTorn / snap * 0.6)
 }
 /** when strand i snaps (s after the body tore free), and how long its broken end takes to whip back down into the pool */
 export const strandSnap = (i: number): number => 0.3 + i * 0.09

@@ -2,6 +2,7 @@
 // Run: npx tsx src/app/shimmer/open/ather/champion-body.test.ts
 import { championParts, championField, championGeometry, championTris, partsTop, CHAMP_VARIANTS, CHAMP_VARIANT_IDS, CHAMP2_MODEL, champMaterial, champLuma, flingPoints, POOL, poolRim, poolHeight, poolGeometry, poolMaterial, moundHidden, TEAR_STRANDS, strandR, strandSnap, strandSpan, SNAP_RECOIL } from './champion-body'
 import { readFileSync } from 'node:fs'
+import * as THREE from 'three'
 import { CHAMP2 } from './champ2'
 import { sharedGoop } from './hollow-goop'
 
@@ -85,6 +86,13 @@ for (const [pose, d] of [['rooted', CHAMP2], ['loose', { ...CHAMP2, ...CHAMP2.lo
   const pg = poolGeometry(), pt = championTris(pg), rt = championTris(championGeometry(CHAMP2_MODEL, 'rooted'))
   ok(pt > 500 && pt < 4000 && pt + rt < 35000, `pool ${pt} tris + rooted ${rt} is outside the budget (pool 0.5-4k, together < 35k)`)
   const bb = pg.boundingBox!; ok(bb.min.y < 0 && bb.max.y < 0.2, `the pool stands up off the ground (${bb.max.y.toFixed(3)}) or floats on it (${bb.min.y.toFixed(3)}: no skirt)`)
+  // it FACES UP (12-01 first prod shot: wound downward, the pool was culled and never drawn): every top triangle's face normal is +y
+  { const P = pg.attributes.position, I = pg.index!, A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(); let up = 0, n = 0
+    for (let i = 0; i < I.count; i += 3) { A.fromBufferAttribute(P, I.getX(i)); B.fromBufferAttribute(P, I.getX(i + 1)); C.fromBufferAttribute(P, I.getX(i + 2))
+      if (Math.max(A.y, B.y, C.y) <= 0) continue; n++; if (B.clone().sub(A).cross(C.clone().sub(A)).y > 0) up++ }
+    ok(n > 0 && up / n > 0.9, `the pool faces down (${up}/${n} top faces up): culled, it is never drawn`)
+    const N = pg.attributes.normal; let ny = 0; for (let i = 0; i < N.count; i++) ny += N.getY(i)
+    ok(ny / N.count > 0.5, `the pool's normals point down (mean y ${(ny / N.count).toFixed(2)}): it would light from below`) }
   const slope = poolGeometry((x, z) => x * 0.2), sb = slope.boundingBox!; ok(sb.max.y - sb.min.y > 0.2, 'the pool does not lie on the ground\'s slope')
   // THE SURFACE: the walker's goop, no emissive, near-black, the ground's wet env; DRIVEN (the rim creeps with time; the tear pulls it up)
   const PM = poolMaterial('#7fae5a')
