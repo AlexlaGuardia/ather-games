@@ -3,7 +3,6 @@
 // blockers are checked HERE from their own rectangles (not through the nav under test), every step, at 60 fps and at 4 fps.
 import { makeTrot, type SpiritNav } from './spirit-trot'
 import { SPIRIT_MODELS, SPIRIT_RIGS } from './spirit-models'
-import { SIT_CLIP } from './spirit-rig'
 let pass = 0
 const fails: string[] = []
 const ok = (c: boolean, m: string) => { if (c) pass++; else fails.push(m) }
@@ -376,25 +375,20 @@ for (const sp of ['fox', 'axolotl'] as const) for (const fps of [60, 4]) for (co
   if (process.env.CALM_PRINT) console.log(tag, (share * 100).toFixed(1), mean.toFixed(2))
 }
 
-// M132 (12-01): a rigged (planted: SPIRIT_RIGS' dials, what the game runs when she is rigged) follower SAT by a still keeper moves no foot while she still shows the sit clip (pose.sit >
-// SIT_CLIP, spirit-rig.ts rigClip): she gets up, then walks. Three ways she is set going: the keeper walks off, the keeper steps
-// right at her (inside FOLLOW.keep: was the slide, she stepped back seated at full speed), her formation slot moves (M126).
-for (const species of ['fox', 'axolotl'] as const) for (const fps of [60, 10, 4]) for (const how of ['away', 'atHer', 'slot'] as const) {
-  const nav: SpiritNav = { home, rMin: 0.9, rMax: 1.5, perch: { y: 0.53 }, blocked, roam: { maxLeg: 4.5, away: 3 } }
-  const tr = makeTrot(nav, 3, SPIRIT_RIGS[species]!.trot), dt = 1 / fps, tag = `sat follower ${species} ${how} @${fps}fps`
+// M132 (12-01 regression triage): a rigged (planted) follower SAT by a still keeper, the keeper then walks straight off at 4.2 / 6.5
+// m/s for 5 s: she gets up and holds the keeper's pace (her last 1 s within 10%), steady at her slot (under 2.5 m back), at 60/10/4 fps.
+for (const species of ['fox', 'axolotl'] as const) for (const mps of [4.2, 6.5]) for (const fps of [60, 10, 4]) for (const slot of [false, true]) {
+  const nav: SpiritNav = { home, rMin: 0.9, rMax: 1.5, blocked: () => false, roam: { maxLeg: 4.5, away: 3 } }
+  const tr = makeTrot(nav, 3, SPIRIT_RIGS[species]!.trot), dt = 1 / fps, tag = `rigged follower ${species} ${mps} m/s ${slot ? 'slot' : 'ring'} @${fps}fps`
   const k: { x: number; z: number; yaw: number; slot?: { x: number; z: number; face: number } } = { x: -2, z: 3.5, yaw: 0 }
-  if (how === 'slot') k.slot = { x: -2, z: 1.8, face: 0 }
+  if (slot) k.slot = { x: -2, z: 1.8, face: 0 }
   tr.follow(() => k)
   for (let i = 0; i < 16 * fps; i++) tr.step(dt)
-  const p0 = tr.pose()
-  ok(p0.mode === 'follow' && p0.sit > 0.95, `${tag}: she sits by the still keeper first (${p0.mode} sit ${p0.sit.toFixed(2)})`)
-  if (how === 'away') { k.x = 1; k.z = 5.5 }
-  else if (how === 'atHer') { k.x = p0.x + 0.6; k.z = p0.z }
-  else k.slot = { x: k.slot!.x + 1.5, z: k.slot!.z, face: 0 }
-  let prev = p0, slid = 0, moved = 0
-  for (let i = 0; i < 3 * fps; i++) { const p = tr.step(dt), m = Math.hypot(p.x - prev.x, p.z - prev.z); if (p.sit > SIT_CLIP) slid = Math.max(slid, m / dt); moved += m; prev = p }
-  ok(slid < 1e-6, `${tag}: no slide while seated (${slid.toFixed(3)} m/s with pose.sit > ${SIT_CLIP})`)
-  ok(moved > 0.3, `${tag}: she does get up and go (${moved.toFixed(2)} m in 3 s)`)
+  ok(tr.pose().sit > 0.95, `${tag}: sat first (${tr.pose().sit.toFixed(2)})`)
+  const xs: { x: number; z: number }[] = []
+  for (let i = 0; i < 5 * fps; i++) { k.x += mps * dt; if (slot) k.slot = { x: k.x, z: 1.8, face: 0 }; const p = tr.step(dt); xs.push({ x: p.x, z: p.z }) }
+  const a = xs[xs.length - 1 - fps], b = xs[xs.length - 1], v = Math.hypot(b.x - a.x, b.z - a.z), d = Math.hypot(b.x - k.x, b.z - k.z)
+  ok(Math.abs(v - mps) <= 0.1 * mps && d < 2.5, `${tag}: keeps pace (last 1 s ${v.toFixed(2)} m/s, ${d.toFixed(2)} m behind)`)
 }
 
 if (fails.length) { console.error(`spirit-trot: ${pass} pass, ${fails.length} FAIL`); for (const f of fails) console.error('  ✗ ' + f); process.exit(1) }

@@ -40,7 +40,6 @@ export type SpiritNav = {
 }
 /** M110 s1: a training piece: where it stands, `ax/az` = the unit axis she plays ACROSS it (a hurdle: over the rail), its stat */
 import { makeOccupancy, pickToy, type Occupancy } from './training-use'
-import { SIT_CLIP } from './spirit-rig'   // M132: a rigged spirit does not slide while she still shows the sit clip
 export type Toy = { id: string; x: number; z: number; ax: number; az: number; stat: string
   /** M110 s2: HOW she plays at it (default 'leap'): leap = bounds across it (AGI hurdle); shove = lunges into it from one side,
    *  leans in, backs off facing it (PWR); guard = a low wide sidestep across the gap between its posts, facing out (GRD);
@@ -452,7 +451,7 @@ export function makeTrot(nav: SpiritNav, seed = 1, dials?: Partial<TrotDials>): 
     } else if (mode === 'trot') {
       // ease in over the first 0.12 s, slow over the last 0.22 m: a quick start, a light stop
       let v = vRun * clamp(Math.min(t / 0.12, (len - s) / 0.22 + 0.25), 0.15, 1)
-      if (D.planted) { const dir = a1 < a0 ? -1 : 1, n = kind === 'arc' ? Math.atan2(-Math.sin(ang) * dir, Math.cos(ang) * dir) : Math.atan2(p1.x - p0.x, p1.z - p0.z); heading = n; v *= (sitK > SIT_CLIP ? 0 : (1 - sitK) ** 2) * clamp(Math.cos(wrap(n - yaw)), 0.04, 1) ** 2 }
+      if (D.planted) { const dir = a1 < a0 ? -1 : 1, n = kind === 'arc' ? Math.atan2(-Math.sin(ang) * dir, Math.cos(ang) * dir) : Math.atan2(p1.x - p0.x, p1.z - p0.z); heading = n; v *= (1 - sitK) ** 2 * clamp(Math.cos(wrap(n - yaw)), 0.04, 1) ** 2 }
       s = Math.min(len, s + v * dt); const k = s / len
       let np: { x: number; z: number }
       if (kind === 'arc') { ang = lerp(a0, a1, k); rad = lerp(r0, r1, k); np = at(ang, rad) } else np = { x: lerp(p0.x, p1.x, k), z: lerp(p0.z, p1.z, k) }
@@ -505,10 +504,7 @@ export function makeTrot(nav: SpiritNav, seed = 1, dials?: Partial<TrotDials>): 
         if (goal && Math.hypot(end.x - pos.x, end.z - pos.z) < F.settle) fGo = false
         else {
           const behind = sl ? Math.hypot(end.x - pos.x, end.z - pos.z) : Math.max(0, d - F.slot)
-          // M132 (12-01): a rigged spirit still sat (the rig shows the sit clip) moves no foot: she gets up, then walks; a keeper
-          // stepping at her waits the ~0.13 s her rise takes (sitK 1 -> SIT_CLIP at 7/s). Was: near the keeper she slid off seated.
-          const rising = !!D.planted && sitK > SIT_CLIP
-          const v = Math.min(sl?.vMax ?? F.vMax, clamp(D.speed * 0.8 + kV + behind * F.catchK, D.speed * 0.5, F.vMax)) * (D.planted && d >= F.keep + 0.2 ? (1 - sitK) * clamp(Math.cos(wrap(Math.atan2(tg.x - pos.x, tg.z - pos.z) - yaw)), 0.3, 1) : 1) * (rising ? 0 : 1), stp = Math.min(gd - (goal ? 0 : F.slot), v * dt)
+          const v = Math.min(sl?.vMax ?? F.vMax, clamp(D.speed * 0.8 + kV + behind * F.catchK, D.speed * 0.5, F.vMax)) * (D.planted && d >= F.keep + 0.2 ? (1 - sitK) * clamp(Math.cos(wrap(Math.atan2(tg.x - pos.x, tg.z - pos.z) - yaw)), 0.3, 1) : 1), stp = Math.min(gd - (goal ? 0 : F.slot), v * dt)
           const h0 = Math.atan2(tg.x - pos.x, tg.z - pos.z)
           let moved = false
           if (stp > 1e-4) for (let i = 0; i < 9 && !moved; i++) {
@@ -516,7 +512,7 @@ export function makeTrot(nav: SpiritNav, seed = 1, dials?: Partial<TrotDials>): 
             // M126: a slow frame's long step is asked all along it, so it never lands on the far side of a wall
             if (ffree(nx, nz) && !k.crowd?.(pos, nx, nz) && (stp < 0.3 || lineClear(pos, { x: nx, z: nz }, (x, z) => !ffree(x, z))) && (i === 0 || Math.hypot(nx - k.x, nz - k.z) >= Math.min(d, F.keep))) { pos = { x: nx, z: nz }; heading = h; speed = v; vRun = v; moved = true }
           }
-          if (!moved && !goal && !rising) fGo = false
+          if (!moved && !goal) fGo = false
         }
         fIdle = 0
       } else {
