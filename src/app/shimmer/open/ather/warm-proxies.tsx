@@ -21,7 +21,9 @@ const one = (mat: THREE.Material, geo: THREE.BufferGeometry) => {
   const m = new THREE.InstancedMesh(geo, mat, 1); m.setMatrixAt(0, new THREE.Matrix4()); m.frustumCulled = false; return m
 }
 
-export function WarmProxies({ ms = 4000 }: { ms?: number }) {
+// ms > the arrival veil's 6.5 s cap (page.tsx arrive()): the veil's gl.compile is what builds a proxy's program (they sit far under
+// the ground), so a proxy gone before it ran warmed nothing. 12-01: at 4 s, once the veil began waiting up to 6 s for the stage queue.
+export function WarmProxies({ ms = 9000 }: { ms?: number }) {
   const [on, setOn] = useState(true)
   useEffect(() => { const t = setTimeout(() => setOn(false), ms); return () => clearTimeout(t) }, [ms])
   const objs = useMemo(() => {
