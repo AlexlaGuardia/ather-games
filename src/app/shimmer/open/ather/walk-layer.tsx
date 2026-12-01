@@ -1,12 +1,14 @@
 'use client'
 // M351 s1: the guided walkthrough's lock for React (rules = walkthrough.ts, pure + tested). While a block runs, ONE capture
 // listener on window sees every key and pointer input before the page, the pack and the canvas do: the step's one allowed input
-// goes on (or is consumed when it only advances a line), everything else is swallowed. Esc ends the block. It draws the key card,
+// goes on (or is consumed when it only advances a line), everything else is swallowed, Esc included (Alex 12-01: keep the lock). It draws the key card,
 // Morel's line and the one glow; the page opens / closes the pack as it always does (I, J, the tab click land there).
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { H, hearthDisplay, hearthBody } from '../../ui/hearth'
-import { decide, stepAfter, walkGate, markWalkDone, walkDone, WALK_BLOCKS, type WalkBlockId, type WalkTarget, type WalkInput } from './walkthrough'
+import { cardText, decide, stepAfter, walkGate, markWalkDone, walkDone, WALK_BLOCKS, type WalkBlockId, type WalkTarget, type WalkInput } from './walkthrough'
 import { loadTut, saveTut } from './glade-tutorial'
+import { getKeymap, keyFor, keyName } from '../shared/keymap'
+import { MOREL_BUBBLE_AT } from '../shared/morel-bubble'
 
 const SEL: Record<WalkTarget, (o: { skill?: string | null }) => string> = {
   advance: () => '[data-walk-advance]',
@@ -34,9 +36,9 @@ export function WalkLayer({ block, ready, calm = true, onEnd, skill = null }: { 
   const skillRef = useRef(skill); skillRef.current = skill
   const B = block ? WALK_BLOCKS[block] : null
   // start once the screen is free (Greg's send has closed)
-  useEffect(() => { if (B && walkGate({ owed: true, running: stepRef.current !== null, ready, calm }) === 'start' && !walkDone(loadTut(), B.id)) { setStep(0); try { document.exitPointerLock?.() } catch { /* none */ } } }, [B, ready, calm])
+  useEffect(() => { if (B && walkGate({ owed: true, running: stepRef.current !== null, ready, calm, pauses: !!B.pausesFight }) === 'start' && !walkDone(loadTut(), B.id)) { setStep(0); try { document.exitPointerLock?.() } catch { /* none */ } } }, [B, ready, calm])
   // M351 s3: a fight starts under a running block = the lock lets go now (the keeper must be able to move and fight)
-  useEffect(() => { if (B && walkGate({ owed: true, running: stepRef.current !== null, ready, calm }) === 'drop') { stepRef.current = null; setStep(null); endRef.current('fight', B.id) } }, [B, calm, ready])
+  useEffect(() => { if (B && walkGate({ owed: true, running: stepRef.current !== null, ready, calm, pauses: !!B.pausesFight }) === 'drop') { stepRef.current = null; setStep(null); endRef.current('fight', B.id) } }, [B, calm, ready])
   useEffect(() => { if (!B) setStep(null) }, [B])
   // the lock
   useEffect(() => {
@@ -77,7 +79,9 @@ export function WalkLayer({ block, ready, calm = true, onEnd, skill = null }: { 
     return () => { clearInterval(id); document.querySelectorAll('[data-walk-glow]').forEach(el => el.removeAttribute('data-walk-glow')) }
   }, [s?.glow, skill])
   useEffect(() => {
-    (window as unknown as { __walk?: unknown }).__walk = () => ({ block: B?.id ?? null, step: s?.id ?? null, owed: block, calm })
+    (window as unknown as { __walk?: unknown }).__walk = () => ({ block: B?.id ?? null, step: s?.id ?? null, owed: block, calm,
+      // the step's own way on (checks complete a block with it, never Esc: Alex 12-01 kept the lock)
+      need: s ? { key: s.keys[0] ?? null, click: s.clicks[0] ? SEL[s.clicks[0]]({ skill: skillRef.current }) : null } : null })
     setNow(s?.id ?? null)
   })
   useEffect(() => () => setNow(null), [])
@@ -89,9 +93,9 @@ export function WalkLayer({ block, ready, calm = true, onEnd, skill = null }: { 
         [data-pack-tab][data-walk-glow]{opacity:1 !important;transform:scale(1.45);transition:none !important;background:${H.paperHi} !important}
         [data-entry][data-walk-glow],[data-skill][data-walk-glow],[data-legend-state][data-walk-glow]{border-radius:8px}`}</style>
       {s.card && (
-        <div data-walk-card style={{ position: 'absolute', left: '50%', top: '42%', transform: 'translate(-50%,-50%)', background: H.paperHi, color: H.ink, borderRadius: 14,
+        <div data-walk-card style={{ position: 'absolute', right: MOREL_BUBBLE_AT.right, bottom: `calc(${MOREL_BUBBLE_AT.bottom} + 64px)`,   /* just above Morel's ammo counter (Alex 12-01) */ background: H.paperHi, color: H.ink, borderRadius: 14,
           padding: '14px 22px', boxShadow: `0 0 0 2px ${H.ember}, 0 10px 30px rgba(0,0,0,.35)`, display: 'flex', alignItems: 'center', gap: 12, ...hearthDisplay, fontSize: 22, fontWeight: 700 }}>
-          <span>{s.card}</span>
+          <span>{cardText(s.card, keyName(keyFor(getKeymap(), s.cardKey ?? '')))}</span>
         </div>
       )}
       {s.line && (

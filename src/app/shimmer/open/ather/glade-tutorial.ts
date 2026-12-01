@@ -59,7 +59,7 @@ export interface Tut {
   dial?: 'done'
   /** M351 s1 (walkthrough.ts): the guided walkthrough's lock-step blocks done ('pack' = W1-W5). Absent = still owed (to a live
    *  tour keeper only: the director's 'walk' beat also passes once Bonn's pruner or talk is behind them). */
-  walk?: Partial<Record<'pack' | 'dial' | 'skills' | 'map' | 'gun' | 'reload', 'done'>>   // M351 s2: W6-W12's blocks
+  walk?: Partial<Record<'pack' | 'dial' | 'skills' | 'map' | 'gun' | 'reload' | 'skin', 'done'>>   // M351 s2: W6-W12's blocks
   /** M251 s2 (tutorial-script.ts beat 24): Greg has just folded the garden and the keeper has not stepped in yet ('owed'). Absent
    *  on every save from before it (and on every legacy keeper): their garden is never owed. */
   garden?: 'owed' | 'done'
@@ -157,7 +157,7 @@ export function gift(t: Tut, g: Gift): { t: Tut; fresh: boolean } {
 export type SkipGiver = 'bonn' | 'otto'
 export const SKIP_GIVERS: readonly SkipGiver[] = ['bonn', 'otto']
 /** M351 s2: the walkthrough's saved blocks (walkthrough.ts WALK_IDS; kept here so parseTut needs no import of it) */
-const WALK_KEYS = ['pack', 'dial', 'skills', 'map', 'gun', 'reload'] as const
+const WALK_KEYS = ['pack', 'dial', 'skills', 'map', 'gun', 'reload', 'skin'] as const
 /** the skill each gift lights (rinsticks.ts sockets) */
 export const SKIP_SKILL: Readonly<Record<SkipGiver, 'forestry' | 'prospecting'>> = { bonn: 'forestry', otto: 'prospecting' }
 /** The quest is owed: a live keeper past the big one who never had this friend's tour gift talk, and has not tried the tool yet. */

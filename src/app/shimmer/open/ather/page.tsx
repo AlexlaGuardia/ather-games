@@ -158,7 +158,7 @@ import { gregMapCutscene, GREG_MAP_PANEL, GREG_MAP_CUTSCENE } from './greg-map-c
 import { useCutscene } from '../shared/cutscene-overlay'
 import { SCRIPT, cutsceneAt, currentBeat, guideHere, seedTutAt, type Ctx as TutCtx, type Target as TutTarget } from './tutorial-script'   // M251 s2: the tutorial director
 import { WalkLayer, useWalkStep } from './walk-layer'   // M351 s1: the guided walkthrough's lock-step (walkthrough.ts)
-import { walkNext, walkCalm, BIG_REACH_M, type WalkBlockId } from './walkthrough'   // M351 s2: W6-W12's triggers
+import { walkNext, walkCalm, WALK_BLOCKS, type WalkBlockId } from './walkthrough'   // M351 s2: W6-W12's triggers
 import { setTutGuide, useTutGuide, tutGuide, markDrawn, TUT_OFF } from '../shared/tut-guide'
 import { getArrows, retireArrow, pinArrow } from '../shared/first-arrow'
 import { setBigOneNode } from './champion'
@@ -2104,6 +2104,7 @@ function AtherSliceGame() {
   const [walkBlock, setWalkBlock] = useState<WalkBlockId | null>(null), [risenSkill, setRisenSkill] = useState<string | null>(null)
   const walkBlockRef = useRef(walkBlock); walkBlockRef.current = walkBlock
   const [fightCalm, setFightCalm] = useState(true)   // M351 s3: no lock in a fight (walkthrough.ts walkCalm)
+  const hurtSeen = useRef<number | null>(null)   // M351 s3: the last hurt the walkthrough has seen (W11 = the first damage, F = a later one)
   const skillBase = useRef<Record<string, number> | null>(null)
   useEffect(() => {
     const tick = () => {
@@ -2112,10 +2113,10 @@ function AtherSliceGame() {
       const rose = Object.keys(k).find(id => score(id) > (skillBase.current![id] ?? 0)) ?? null
       if (rose) setRisenSkill(r => r ?? rose)
       const t = loadTut(), g = tutGuide(), zk = zoneRef.current, p = poseRef.current, c = chudRef.current
-      const big = t.m70node ? allNodes.find(n => n.id === t.m70node) : undefined
+      const hurt = !!c && hurtSeen.current !== null && c.hurtAt > hurtSeen.current; if (c) hurtSeen.current = c.hurtAt
       setWalkBlock(prev => walkNext(t, prev, {
         beat: g.on ? g.beat : null, zone: zk === 'glade' || zk === 'wilds' || zk === 'plot' ? zk : 'other', risen: !!rose,
-        nearBig: !!big && Math.hypot(big.x - p.x, big.z - p.z) < BIG_REACH_M, handsFree: stanceRef.current.kind === 'stowed',
+        hurt, handsFree: stanceRef.current.kind === 'stowed',
         dry: stanceRef.current.kind === 'weapon' && !!c && !c.reloading && c.ammo === 0,
       }))
       setFightCalm(walkCalm(zk === 'wilds' && c ? { hurtAt: c.hurtAt, hitAt: c.hitAt, engaged: c.engaged ?? 0, champ: !!c.champ } : null, performance.now() / 1000))
@@ -2124,6 +2125,7 @@ function AtherSliceGame() {
     return () => { clearInterval(id); removeEventListener(TUT_EVENT, tick) }
   }, [allNodes])   // eslint-disable-line react-hooks/exhaustive-deps
   const walkStep = useWalkStep()
+  const walkPause = useRef(false); walkPause.current = !!walkBlock && !!WALK_BLOCKS[walkBlock].pausesFight && walkStep !== null   // M351 s3: W11 pauses the fight
   const anyTalk = !!(talkNode ?? friendTalkNode ?? settlerTalkNode ?? tourNode)   // a talk up = the block waits for it to close
   // ?tut=debug (owner or dev only): the beat now, jump to a beat (the save as it stands when that beat begins), reset
   const isOwner = useIsOwner()
@@ -2356,7 +2358,7 @@ function AtherSliceGame() {
         {terrain && (
           <CombatLayer spirits={spiritFight} T={terrain} locked={locked} frozen={frozen} active={zone.kind === 'wilds' && fade === 0}
             groundAt={ww ? (x: number, z: number) => biomeGround(ww.biomeAt(x, z)) : undefined}
-            safe={WILDS_SAFE} onEvents={onCombat} onHud={onCombatHud} reviveKey={reviveKey} armed={stance.kind === 'weapon' && !!held} gunId={stance.kind === 'weapon' ? held : null} reloadTick={reloadTick} mana={manaRef.current} skin={skinRef.current} nodes={fightNodes} ownerOf={groundOwner} casts={castQueue} onCast={onCast} eats={eatQueue} sight={sightRef} channel={castChannel} />
+            paused={walkPause} safe={WILDS_SAFE} onEvents={onCombat} onHud={onCombatHud} reviveKey={reviveKey} armed={stance.kind === 'weapon' && !!held} gunId={stance.kind === 'weapon' ? held : null} reloadTick={reloadTick} mana={manaRef.current} skin={skinRef.current} nodes={fightNodes} ownerOf={groundOwner} casts={castQueue} onCast={onCast} eats={eatQueue} sight={sightRef} channel={castChannel} />
         )}
         {folkTalk.node && folkTalk.bubbleAt && zone.kind !== 'plot' && <TalkBubble at={folkTalk.bubbleAt} name={folkTalk.name} line={folkTalk.node.line} scene={(folkTalk.node as { scene?: string }).scene} />}
         {zone.kind === 'plot' && tableVisit && !visitNow && (() => {   /* M61: your Greg never stands at a mate's table */ const g = TABLE_STOP.at, p = poseRef.current; return (
@@ -2481,7 +2483,7 @@ function AtherSliceGame() {
       <OpenSocial />   {/* M27: presence + invites + the Play together panel */}
       <BirthGate />
       <WalkLayer block={walkBlock} skill={risenSkill} ready={!panel && !tour && !cut.active() && !anyTalk} calm={fightCalm}
-        onEnd={(_, id) => { if (id === 'pack' || id === 'skills' || id === 'map') setPanel(null) }} />   {/* M351 s1-s2 */}
+        onEnd={(how, id) => { if (id === 'pack' || id === 'skills' || id === 'map') setPanel(null); const a = WALK_BLOCKS[id].sayAfter; if (how === 'done' && a) hudSay(a.line, 'morel') }} />   {/* M351 s1-s2 */}
       {panel?.kind === 'pack' && <PackMenu tab={panel.tab} onTab={t => setPanel({ kind: 'pack', tab: t })} onClose={() => setPanel(null)} sel={litSlot(stance, inv)} isTouch={isTouch} />}
       {resuming && <LoadScreen side="ather" />}
       {merging && !resuming && <div data-cluster-merge style={{ position: 'absolute', inset: 0 }}><LoadScreen side="ather" /></div>}

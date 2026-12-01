@@ -12,6 +12,8 @@ import { hudSay } from './hud-say'
 import { play as sfx } from './sfx'   // M36 batch 2: the gem pulse (proposed = silent until Alex's yay)
 
 /** `feed` is the fallback; the combat layer's own store (morel.ts setAmmoFeed) wins when it has spoken. */
+/** where Morel's ammo counter sits on desktop (M351 s3: the walkthrough's key cards sit just above it, Alex 12-01) */
+export const MOREL_BUBBLE_AT = { right: 'max(14px, 17vw)', bottom: 'max(150px, 27vh)' } as const
 export function MorelBubble({ feed }: { feed?: React.MutableRefObject<AmmoFeed | null> }) {
   const [b, setB] = useState<Bubble | null>(null)
   // M51 (Alex 11-20, corrected 11-21): ~2x, still by the glove on the RIGHT; only the trail is mirrored (dots off its LEFT end, toward
@@ -46,7 +48,7 @@ export function MorelBubble({ feed }: { feed?: React.MutableRefObject<AmmoFeed |
   if (!b) return null
   const ink = b.red ? '#ff6a5c' : '#eaf4fb'
   return (
-    <div data-morel-bubble data-red={b.red ? '1' : '0'} style={{ position: 'fixed', right: over ? over.right : 'max(14px, 17vw)', bottom: over ? over.bottom : 'max(150px, 27vh)', zIndex: 32, pointerEvents: 'none', opacity: b.alpha, transition: 'opacity .1s linear' }}>
+    <div data-morel-bubble data-red={b.red ? '1' : '0'} style={{ position: 'fixed', right: over ? over.right : MOREL_BUBBLE_AT.right, bottom: over ? over.bottom : MOREL_BUBBLE_AT.bottom, zIndex: 32, pointerEvents: 'none', opacity: b.alpha, transition: 'opacity .1s linear' }}>
       <div style={{ background: 'rgba(16,22,30,.78)', border: `1px solid ${b.red ? 'rgba(255,106,92,.7)' : 'rgba(127,182,217,.55)'}`, borderWidth: 2, borderRadius: 26, padding: '10px 22px', boxShadow: '0 3px 16px rgba(0,0,0,.5)', display: 'flex', alignItems: 'baseline', gap: 7, fontVariantNumeric: 'tabular-nums' }}>
         {b.reloading
           ? <span style={{ color: '#9fc4dc', fontSize: 22, fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase' }}>reloading</span>

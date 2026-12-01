@@ -4,13 +4,15 @@
 //   I opens the pack on the Bag (still locked: I again does nothing) -> Morel W2 exact -> the Journal tab glows (a click on another
 //   tab does nothing) -> its click opens the Journal (exactly one open line) -> Morel W4 exact, the line glows -> E -> Morel W5 exact
 //   -> the click on the quest line unlocks: pack shut, block saved done, the director on Bonn by a TRAIL with its '!'.
-//   Leg 2: a keeper at the block presses Esc -> it ends (saved done, unlocked, on to Bonn).
+//   Leg 2 (Alex 12-01 KEEP THE LOCK, MEANING MOVED from 'Esc ends it'): Esc at W1 and W2 is swallowed (same step, pack stays); the
+//   asked keys / clicks finish it (saved done, unlocked, on to Bonn).
 // s3: leg 4 opens with the SAFETY leg: the big one's fight is on, W11 is owed, no lock until the fight is over (then W11 shows).
 // s2: leg 3 W6 (Bonn's pruner dial), leg 4 the Wilds (W9/W10 map, W11 draw, W12 dry clip as far as headless drives it); W1 shows
 // no 'Click to play' overlay; the lit Journal tab is full strength.
 // Lines = lark batch 12-01d MAIN (athernyx 8bb05b3), literals HERE so prod is read against canon, not against the build.
 //   npx tsx scripts/m351-walkthrough-check.mts [--url https://ather.games] [--out docs/looks/m351-2026-12-01]
 import puppeteer, { type Page } from 'puppeteer-core'
+import { completeWalk } from './lib/walk.mts'   // M351 s3: past a walkthrough block with its own keys (the lock holds Esc)
 import { mkdirSync } from 'node:fs'
 import { seedTutAt } from '../src/app/shimmer/open/ather/tutorial-script'
 import { GLADE_LINES } from '../src/app/shimmer/open/ather/glade-tutorial-lines'
@@ -22,17 +24,19 @@ import { pickTarget } from '../src/app/shimmer/open/ather/first-settlement'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m351-2026-12-01')
 mkdirSync(out, { recursive: true })
+// the exact canon text; walkthrough.test.ts reads the canon file and holds WALK_LINES (these, with the default keys) to it
 const CANON = {
-  W1: 'Press I',
+  W1: 'Press "I" to open your pack',   // lark 12-01d cards redone (athernyx 8b1cc15): key in quotes + what it does (default binds)
   W2: 'Your pack keeps what you pick up, and what you find out along the way.',
   W4: 'This is where you keep track of what you are doing.',
   W5: 'Follow a quest and a trail lights the way. Try the one that is here.',
   W6: 'Click the glowing dial and you will see what your pruner is for.',
-  W9: 'Press M',
+  W9: 'Press "M" to open your map',
   W10: 'See that on your map? Hollow ground. It creeps if nobody pushes it back.',
-  W11card: 'Press R',   // lark's MAIN is `Hold R`; a hold STOWS in the build, a tap draws (flagged for @lark)
+  W11card: 'Press "R" to draw your gun',   // canon 'Press "{key}" to draw your gun' with the default binding
   W11: 'R draws your gun, and the number beside it counts your rounds.',
-  W12card: 'Press E', W12: 'Empty. Reload when you can.',
+  Fcard: 'Hold "F" for your mana skin',
+  W12card: 'Press "E" to reload', W12: 'Empty. Reload when you can.',
 }
 const overlay = (p: Page) => J(p, `/Click to (play|resume)/.test(document.body.innerText)`)
 const L = (id: string) => GLADE_LINES[id]?.text ?? `<${id}>`
@@ -143,14 +147,18 @@ const clickSel = async (p: Page, sel: string) => { const h = await p.$(sel); if 
   await shot(p, 'w5-trail')
   await p.close()
 }
-// ── leg 2: Esc ends the block ──
+// ── leg 2: the lock holds Esc (Alex 12-01) ──
 {
   const p = await open('walk')
   ok(await poll(async () => (await walk(p)) === 'W1', 10000), `Esc leg: a keeper at the block sees W1 (${await walk(p)})`)
+  await p.keyboard.press('Escape'); await sleep(800)
+  ok(await walk(p) === 'W1' && (await tut(p))?.walk?.pack !== 'done', `Esc at W1 is swallowed: still W1, not saved done (${await walk(p)})`)
   await p.keyboard.press('KeyI'); await sleep(800)
   ok(await walk(p) === 'W2', 'Esc leg: W2')
   await p.keyboard.press('Escape'); await sleep(1000)
-  ok(await walk(p) === null && await panel(p) === null && (await tut(p))?.walk?.pack === 'done', `Esc ends the block: unlocked, pack shut, saved done (panel ${await panel(p)})`)
+  ok(await walk(p) === 'W2' && await panel(p) === 'pack-bag', `Esc at W2 is swallowed: still W2, the pack stays open (${await walk(p)}, ${await panel(p)})`)
+  const drove = await completeWalk(p)
+  ok(await walk(p) === null && await panel(p) === null && (await tut(p))?.walk?.pack === 'done', `the asked keys / clicks finish it: unlocked, pack shut, saved done (${drove.join(' ')}; panel ${await panel(p)})`)
   ok(await poll(async () => (await tb(p))?.beat === 'bonn', 5000), 'Esc leg: on to Bonn')
   await p.close()
 }
@@ -203,18 +211,38 @@ const clickSel = async (p: Page, sel: string) => { const h = await p.$(sel); if 
   const all = ((await A('nodes').catch(() => [])) as any[]) ?? [], big = pickTarget(all.filter((n: any) => n.infected !== false))
   const setBig = (id: string) => p.evaluate((id: string) => { const k = Object.keys(localStorage).find(k => k.endsWith('open.tutorial.v1'))!; const t = JSON.parse(localStorage.getItem(k)!); t.m70node = t.m70node ?? id; localStorage.setItem(k, JSON.stringify(t)) }, id)
   if (big) {
-    // s3 SAFETY LEG (hub 12-01): no lock in a fight. Wake the big one's champion first (the save names no big one yet, so W11 is not
-    // owed on the way in), THEN name it: W11 is owed mid-fight (in reach, hands free) and must NOT lock; it shows once the fight is over.
+    // s3 (Alex 12-01, athernyx 67f6063): W11 fires on the FIRST DAMAGE taken and PAUSES the fight; the card names the bound key and
+    // sits just above Morel's ammo counter; R draws and the fight resumes; Morel's line is said after in the HUD. The F mana skin card
+    // comes on a LATER hit, and (no lock in a fight) only once that fight is over.
+    await setBig(big.id)
+    await p.evaluate(() => { const w = window as any; w.__said = []; new MutationObserver(() => document.querySelectorAll('[data-say]').forEach(e => { const t = (e.textContent ?? '').trim(); if (t && !w.__said.includes(t)) w.__said.push(t) })).observe(document.body, { childList: true, subtree: true, characterData: true }) })
+    ok(await walk(p) === null, `W11: no card before any damage (${await walk(p)})`)
     await A('tp', big.x, big.z + 18, 0).catch(() => null)
     const woke = await poll(() => p.evaluate(() => !!(window as any).__ather.combat().champ), 60000)
-    ok(woke, 'safety: the big one\'s champion wakes (a fight is on)')
-    if (woke) {
-      await setBig(big.id); await sleep(600)
-      let locked = 0, owed = false, calmSeen = true
-      for (let i = 0; i < 16; i++) { const w = await J(p, `(() => { const f = window.__walk?.(); return { up: !!document.querySelector('[data-walk]'), owed: f?.owed ?? null, calm: f?.calm ?? null } })()`); if (w.up) locked++; if (w.owed === 'gun') owed = true; if (w.calm === false) calmSeen = false; await sleep(500) }
-      ok(owed && !calmSeen, `safety: W11 is owed mid-fight (owed ${owed}, the layer saw the fight ${!calmSeen})`)
-      ok(locked === 0, `safety: no lock while the big one is up (${locked}/16 samples locked)`)
-      await shot(p, 'safety-fight-no-lock')
+    ok(woke, 'W11 leg: the big one\'s champion wakes (a fight is on)')
+    const hp0 = await J(p, `window.__ather.combat().keeper.hp`)
+    ok(await poll(async () => (await walk(p)) === 'W11', 90000), `W11: the first damage taken brings the card (${await walk(p)}; keeper hp ${hp0} -> ${await J(p, 'window.__ather.combat().keeper.hp')})`)
+    if ((await walk(p)) === 'W11') {
+      ok(await card(p) === CANON.W11card && !(await overlay(p)), `W11: "${await card(p)}" (the bound draw key, R by default)`)
+      const r = await J(p, `(() => { const c = document.querySelector('[data-walk-card]').getBoundingClientRect(); return { b: c.bottom, r: c.right, H: innerHeight, W: innerWidth } })()`)
+      const bubbleTop = r.H - Math.max(150, 0.27 * r.H), bubbleRight = r.W - Math.max(14, 0.17 * r.W)
+      ok(r.b <= bubbleTop - 40 && r.b >= bubbleTop - 140 && Math.abs(r.r - bubbleRight) < 4, `W11: the card sits just above Morel's ammo counter (card bottom ${r.b.toFixed(0)}, right ${r.r.toFixed(0)}; counter top ${bubbleTop.toFixed(0)}, right ${bubbleRight.toFixed(0)})`)
+      await shot(p, 'w11-press-r')
+      const snap = () => J(p, `(() => { const c = window.__ather.combat(), ch = c.champ; return { kh: c.keeper.hp, ch: ch ? [ch.x.toFixed(2), ch.z.toFixed(2), ch.state, ch.t.toFixed(3), ch.hp] .join() : null, ho: c.hollows.map(h => h.x.toFixed(2) + ',' + h.z.toFixed(2) + ',' + h.t.toFixed(3)).join('|') } })()`)
+      const s0 = await snap(); await sleep(2000); const s1 = await snap()
+      ok(JSON.stringify(s0) === JSON.stringify(s1), `W11: the fight is PAUSED under the card (2 s apart: keeper hp ${s0.kh} -> ${s1.kh}, champion ${s0.ch} -> ${s1.ch})`)
+      await p.keyboard.press('KeyR'); await sleep(900)
+      ok(await walk(p) === null && (await tut(p))?.walk?.gun === 'done', `W11: R ends it, saved done (${await walk(p)})`)
+      ok(await J(p, `window.__ather.stance?.()?.kind ?? null`) === 'weapon', `W11: the gun is out (${JSON.stringify(await J(p, 'window.__ather.stance?.() ?? null'))})`)
+      const s2 = await snap(); await sleep(1500); const s3 = await snap()
+      ok(JSON.stringify(s2) !== JSON.stringify(s3), `W11: the fight resumes on R (champion ${s2.ch} -> ${s3.ch})`)
+      ok(await poll(() => J(p, `window.__said.some(t => t.includes(${JSON.stringify(CANON.W11)}))`), 4000), `W11: Morel's line is said after, in the HUD (${JSON.stringify(await J(p, 'window.__said.slice(-3)'))})`)
+      await shot(p, 'w11-morel')
+      // the F card: a later hit, in the same fight -> no lock while it is on; end the fight, then it shows
+      const hurtAt = await J(p, `window.__ather.combat().keeper.hp`)
+      await poll(async () => (await J(p, `window.__ather.combat().keeper.hp`)) < hurtAt, 60000)
+      let locked = 0; for (let i = 0; i < 8; i++) { if ((await walk(p)) !== null) locked++; await sleep(500) }
+      ok(locked === 0, `F: a later hit mid-fight: no lock while the fight is on (${locked}/8 samples locked)`)
       const breakIt = async () => {
         await p.evaluate(() => { const c = (window as any).__ather.combat(); c.keeper.hp = c.keeper.maxHp; const ch = c.champ; ch.hp = 1; ch.state = 'recover'; ch.t = 30 })
         await p.waitForFunction(() => {
@@ -225,27 +253,20 @@ const clickSel = async (p: Page, sel: string) => { const h = await p.$(sel); if 
           return false
         }, { timeout: 60000, polling: 400 })
       }
-      await poll(() => p.evaluate(() => (window as any).__ather.combat().champ?.state !== 'rise'), 90000)
       try {
-        await breakIt(); ok(!(await J(p, `!!document.querySelector('[data-walk]')`)), 'safety: still no lock between bars')
+        await breakIt()
         await p.waitForFunction(() => { const ch = (window as any).__ather.combat().champ; return ch && ch.state !== 'submerge' }, { timeout: 90000 }); await breakIt()
         await p.waitForFunction(() => { const ch = (window as any).__ather.combat().champ; return ch && ch.state !== 'submerge' && ch.bar === 2 }, { timeout: 90000 }); await breakIt()
-      } catch (e) { console.log(`INFO safety: breaking the champion: ${String(e).slice(0, 120)}`) }
-      const down = await poll(() => p.evaluate(() => !(window as any).__ather.combat().champ), 60000)
-      ok(down, 'safety: the big one is down (the fight is over)')
-      const t0 = Date.now()
-      ok(await poll(async () => (await walk(p)) === 'W11', 30000), `safety: W11 shows once the fight is over (${await walk(p)}, ${((Date.now() - t0) / 1000).toFixed(1)} s after it went down)`)
+      } catch (e) { console.log(`INFO F leg: breaking the champion: ${String(e).slice(0, 120)}`) }
+      ok(await poll(() => p.evaluate(() => !(window as any).__ather.combat().champ), 60000), 'F: the big one is down (the fight is over)')
+      ok(await poll(async () => (await walk(p)) === 'F1', 30000), `F: the mana skin card shows once the fight is over (${await walk(p)})`)
+      if ((await walk(p)) === 'F1') {
+        ok(await card(p) === CANON.Fcard, `F: "${await card(p)}"`)
+        await shot(p, 'f-mana-skin')
+        await p.keyboard.down('KeyF'); await sleep(600); await p.keyboard.up('KeyF'); await sleep(600)
+        ok(await walk(p) === null && (await tut(p))?.walk?.skin === 'done', 'F: F ends it, saved done')
+      }
     }
-    if ((await walk(p)) !== 'W11') { await setBig(big.id); await A('tp', big.x + 20, big.z + 20).catch(() => null); await sleep(2500) }
-    ok(await poll(async () => (await walk(p)) === 'W11', 12000), `W11: the big one in reach, nothing in hand: the card (${await walk(p)})`)
-    ok(await card(p) === CANON.W11card && !(await overlay(p)), `W11: "${await card(p)}"`)
-    await shot(p, 'w11-press-r')
-    await p.keyboard.press('KeyR'); await sleep(900)
-    ok(await walk(p) === 'W11b' && await line(p) === CANON.W11, `W11: R drew; Morel "${await line(p)}"`)
-    ok(await J(p, `window.__ather.stance?.()?.kind ?? null`) === 'weapon', `W11: the gun is out (${JSON.stringify(await J(p, 'window.__ather.stance?.() ?? null'))})`)
-    await shot(p, 'w11-morel')
-    await p.keyboard.press('KeyE'); await sleep(800)
-    ok(await walk(p) === null && (await tut(p))?.walk?.gun === 'done', 'W11: E ends it, saved done')
     // W12: empty the clip (clicks fire)
     for (let i = 0; i < 40 && (await walk(p)) !== 'W12'; i++) { await p.mouse.click(640, 400); await sleep(260) }
     if ((await walk(p)) === 'W12') {

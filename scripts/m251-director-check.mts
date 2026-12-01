@@ -6,6 +6,7 @@
 //   npx tsx scripts/m251-newborn-walk.mts [--url https://ather.games] [--out docs/looks/m251-2026-11-28]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { pickWilds } from './lib/glade-gate.mts'
+import { completeWalk } from './lib/walk.mts'   // M351 s3: past a walkthrough block with its own keys (Alex 12-01: the lock holds Esc)
 import { dismissStartCard } from './lib/start-card.mts'
 import { mkdirSync, appendFileSync, writeFileSync } from 'node:fs'
 import { GLADE_LINES } from '../src/app/shimmer/open/ather/glade-tutorial-lines'
@@ -90,13 +91,17 @@ async function open(seed?: Record<string, unknown>, born = false, owner = false)
     await poll(() => p.evaluate(() => (window as any).__ather.combat().champ?.state !== 'rise'), 90000)
     const breakIt = async () => {
       await p.evaluate(() => { const c = (window as any).__ather.combat(); c.keeper.hp = c.keeper.maxHp; const ch = c.champ; ch.hp = 1; ch.state = 'recover'; ch.t = 30 })
+      for (let r = 0; r < 4; r++) {   // play-M351s3: a walkthrough card up (W11 PAUSES the fight): let go, complete it, go on
       await p.waitForFunction(() => {
         const c = (window as any).__ather.combat(), ch = c.champ
+        if ((window as any).__walk?.()?.step) return true
         if (!ch || ch.state === 'submerge') return true
         c.keeper.hp = c.keeper.maxHp; c.keeper.sinceShot = 99; c.keeper.ammo = 12; c.keeper.reloading = 0; c.keeper.bloom = 0
         c.rounds.push({ x: ch.x, y: ch.y + 1.7, z: ch.z + 6, vx: 0, vy: 0, vz: -40, life: 1, dmg: 10, crit: 16 })
         return false
       }, { timeout: 60000, polling: 400 })
+      if (!(await p.evaluate(() => (window as any).__walk?.()?.step))) break
+      await completeWalk(p) }
     }
     await breakIt()
     await p.waitForFunction(() => { const ch = (window as any).__ather.combat().champ; return ch && ch.state !== 'submerge' }, { timeout: 90000 })
@@ -171,7 +176,7 @@ const KIND_SET: Record<string, string> = { bang: 'bang,compass', trail: 'bang,co
 async function guide(k: K, tag: string, wantBeat: string | RegExp, settle = 1800) {
   // M351 s2: a later walkthrough block (W7-W12: skills / map / gun / reload) that came up on the way is ended with Esc, as W1-W5 is
   // at beat 6.5 (scripts/m351-walkthrough-check.mts walks them); the dial's W6 is left up: its click below is the dial beat's own
-  if (await k.p.evaluate(() => { const w = document.querySelector('[data-walk]')?.getAttribute('data-walk'); return !!w && w !== 'dial' })) { await k.p.keyboard.press('Escape'); await sleep(800) }
+  if (await k.p.evaluate(() => { const w = document.querySelector('[data-walk]')?.getAttribute('data-walk'); return !!w && w !== 'dial' })) await completeWalk(k.p)
   let r = await tb(k)
   await poll(async () => { r = await tb(k); return !!r && (typeof wantBeat === 'string' ? r.beat === wantBeat : wantBeat.test(r.beat ?? '')) }, 12000)
   await sleep(settle); r = await tb(k)
@@ -258,7 +263,7 @@ try {
     ok((await k.tut())?.greg?.wilds === true && !(await k.opts()).length, 'beat 6: greg.wilds set, talk closed')
     // M351 s1: the guided walkthrough (beat 6.5, lock-step W1-W5) starts here; scripts/m351-walkthrough-check.mts walks it, this one
     // ends it with Esc (the hub's rule: Esc during a lock ends the block) and goes on to Bonn
-    if (await poll(() => p.evaluate(() => !!document.querySelector('[data-walk]')), 6000)) { await p.keyboard.press('Escape'); await sleep(800) }
+    if (await poll(() => p.evaluate(() => !!document.querySelector('[data-walk]')), 6000)) await completeWalk(p)   // W1-W5 with their own keys (the lock holds Esc)
     await guide(k, '07-bonn', 'bonn', 1500)
     await walkTo(k, 'bonn'); let saw9 = false
     for (let tr = 0; tr < 3; tr++) { await p.keyboard.press('KeyE'); if (await poll(async () => (await k.opts()).length > 0, 5000)) { for (let i = 0; i < 20 && (await k.opts()).length; i++) { await pickOpt(k, []); if (!saw9 && (await k.tut())?.gifts?.includes('pruner') && (await k.opts()).length) { saw9 = true; await guide(k, '09-bonn-rest (in his talk, pruner given)', /^(dial|bonn-rest)$/, 400) } } break } await walkTo(k, 'bonn') }

@@ -533,7 +533,7 @@ const lastHand = (C: { events: { kind: string; hand?: 'left' | 'right' }[] }, n0
 }
 export interface SightLink { aiming: boolean; ads: boolean; firedAt: number; charge: number; hand?: 'left' | 'right' }   // M152 LIVE: hand = which Twin fired last (fp-gun kicks that one)
 
-export function CombatLayer({ T, locked, frozen, active, safe, onEvents, onHud, reviveKey, nodes = [], ownerOf, armed = true, gunId, reloadTick = 0, casts, onCast, eats, sight, channel, groundAt, mana, skin, spirits = false }: {
+export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents, onHud, reviveKey, nodes = [], ownerOf, armed = true, gunId, reloadTick = 0, casts, onCast, eats, sight, channel, groundAt, mana, skin, spirits = false }: {
   /** M127 s1: the keeper's following spirits may help in a fight (the one switch: useSpiritFight, every keeper since 11-24) */
   spirits?: boolean
   T: Terrain
@@ -545,6 +545,8 @@ export function CombatLayer({ T, locked, frozen, active, safe, onEvents, onHud, 
   skin?: { cur: number }
   locked: React.MutableRefObject<boolean>
   frozen: React.MutableRefObject<boolean>
+  /** M351 s3 (Alex 12-01): the walkthrough's W11 card is up: the whole fight holds (no step, no damage in or out) */
+  paused?: React.MutableRefObject<boolean>
   active: boolean
   safe?: { x: number; z: number; r: number }
   onEvents: (e: CombatEvent[]) => void
@@ -739,6 +741,7 @@ export function CombatLayer({ T, locked, frozen, active, safe, onEvents, onHud, 
       return
     }
     offSig.current = ''
+    if (paused?.current) return   // M351 s3: W11's card: Hollows / champion / rounds all hold where they are
     const dt = Math.min(rawDt, 1 / 20)
     C.skin = skin   // M78 / M80: reloads pay from the keeper's bar (the page's manaRef object, stable)
     { const f = frameStats(getLook()); C.keeper.hit = f.hit; C.keeper.takes = f.damage }   // M29: the keeper's FRAME

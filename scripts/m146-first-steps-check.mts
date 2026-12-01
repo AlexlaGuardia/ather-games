@@ -8,7 +8,8 @@
 // C a MID-TUTORIAL save (the old any-order flow, Otto + Tess heard) continues: Bonn, Hazel, Fennel, Greg. C2 the old flow, all four heard: Greg.   D an OLD save: byte-identical, errand as before, no First Steps.
 // Hooks: __ather (tp, gladeAt, travel, open, fall, combat), __journal / __chain / __glade (READ).
 import puppeteer, { type Page } from 'puppeteer-core'
-import { pickWilds } from './lib/glade-gate.mts'   // M172: E at the Glade's gate opens the fold map; the Wilds is a stop on it
+import { pickWilds } from './lib/glade-gate.mts'
+import { completeWalk } from './lib/walk.mts'   // M351 s3: past a walkthrough block with its own keys (the lock holds Esc)   // M172: E at the Glade's gate opens the fold map; the Wilds is a stop on it
 import { mkdirSync } from 'node:fs'
 import { GLADE_LINES } from '../src/app/shimmer/open/ather/glade-tutorial-lines'
 import { SETTLERS, SETTLEMENT, pickTarget } from '../src/app/shimmer/open/ather/first-settlement'
@@ -54,7 +55,8 @@ async function open(seed?: Record<string, unknown>, born = false) {
   const read = async (want: string[] = [], max = 16) => { const ls: string[] = [], all: string[] = []; for (let k = 0; k < max && (await opts()).length; k++) { await poll(async () => !!(await line()), 4000); ls.push(await line()); const o = await opts(); all.push(...o); await pick(want.find(w => o.includes(w))); await skipCut() } return { ls, all } }
   // M351 (s1 bd084db7 / s2): the guided walkthrough's lock-step blocks (W1-W12) come up on the way; this check is First Steps, not the
   // walkthrough (scripts/m351-walkthrough-check.mts walks those): each is ended with Esc, the rule's own way out (as m251-director-check)
-  const endWalk = async () => { if (await poll(() => p.evaluate(() => !!document.querySelector('[data-walk]')), 1500)) { await p.keyboard.press('Escape'); await sleep(800) } }
+  // play-M351s3: Alex 12-01 KEEP THE LOCK (Esc no longer ends a block): each step is completed with its own key / click (lib/walk.mts)
+  const endWalk = async () => { if (await poll(() => p.evaluate(() => !!document.querySelector('[data-walk]')), 1500)) await completeWalk(p, { closeAfter: true }) }
   const greg = async (want: string[] = []) => { await A('open', 'greg'); await poll(async () => (await opts()).length > 0, 10000); const r = await read(want); await p.keyboard.press('Escape'); await sleep(400); return r }
   const journal = () => p.evaluate(() => { const j = (window as any).__journal?.(); return j ? { ids: j.entries.filter((e: any) => !e.struck).map((e: any) => e.id), fs: j.entries.find((e: any) => e.id === 'first-steps') ?? null, active: j.prefs.active } : null }) as Promise<any>
   const invHas = async (id: string) => ((JSON.parse(await store('open.inv.v1') ?? 'null')?.slots ?? []) as any[]).some(s => s?.id === id)
@@ -90,13 +92,17 @@ async function open(seed?: Record<string, unknown>, born = false) {
     await poll(() => p.evaluate(() => (window as any).__ather.combat().champ?.state !== 'rise'), 90000)
     const breakIt = async () => {
       await p.evaluate(() => { const c = (window as any).__ather.combat(); c.keeper.hp = c.keeper.maxHp; const ch = c.champ; ch.hp = 1; ch.state = 'recover'; ch.t = 30 })
+      for (let r = 0; r < 4; r++) {   // play-M351s3: W11 (first damage) PAUSES the fight under its card: let go, complete it, go on
       await p.waitForFunction(() => {
         const c = (window as any).__ather.combat(), ch = c.champ
+        if ((window as any).__walk?.()?.step) return true
         if (!ch || ch.state === 'submerge') return true
         c.keeper.hp = c.keeper.maxHp; c.keeper.sinceShot = 99; c.keeper.ammo = 12; c.keeper.reloading = 0; c.keeper.bloom = 0
         c.rounds.push({ x: ch.x, y: ch.y + 1.7, z: ch.z + 6, vx: 0, vy: 0, vz: -40, life: 1, dmg: 10, crit: 16 })
         return false
       }, { timeout: 60000, polling: 400 })
+      if (!(await p.evaluate(() => (window as any).__walk?.()?.step))) break
+      await completeWalk(p) }
     }
     await breakIt()
     await p.waitForFunction(() => { const ch = (window as any).__ather.combat().champ; return ch && ch.state !== 'submerge' }, { timeout: 90000 })
@@ -144,7 +150,7 @@ try {
     await k.greg([]); let t = await k.tut()
     for (let n = 0; n < 6 && !t.greg.wilds; n++) { await k.greg([L('greg.b1.choice.c'), L('greg.b1.choice.a'), L('greg.b1.choice.b')]); t = await k.tut() }
     ok(t.greg.wilds && !t.gifts.includes('grimoire'), `A: Greg's Beat 1 heard, no grimoire yet (M282 s2: Greg hands it once the garden is folded) (${JSON.stringify(t.greg)}, gifts ${t.gifts})`)
-    if (await poll(() => p.evaluate(() => !!document.querySelector('[data-walk]')), 1500)) { await p.keyboard.press('Escape'); await sleep(800) }   // M351: W1-W5 (Esc ends it)
+    if (await poll(() => p.evaluate(() => !!document.querySelector('[data-walk]')), 1500)) await completeWalk(p, { closeAfter: true })   // M351: W1-W5 (its own keys: the lock holds Esc)
     const again: string[] = []; for (let n = 0; n < 3; n++) again.push(...(await k.greg()).ls)
     ok(again.length === 3 && again.every(x => x === L('greg.b1.bark.pending')), `A: Greg thrice more: the pending bark only (${again.join(' | ')})`)
     await quiet(k, 'A after Greg x5')

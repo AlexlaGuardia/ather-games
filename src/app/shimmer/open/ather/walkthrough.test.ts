@@ -1,9 +1,9 @@
 // Run: npx tsx src/app/shimmer/open/ather/walkthrough.test.ts
 // BETA M351 s1: the guided walkthrough's lock-step (walkthrough.ts). Only the ONE allowed input completes a step; every other key /
-// click is swallowed; Esc ends the block; the last step saves the block done (Tut.walk); the director's 'walk' beat sits between
+// click is swallowed, Esc too (Alex 12-01: keep the lock); the last step saves the block done (Tut.walk); the director's 'walk' beat sits between
 // Greg's send and Bonn; the lines are lark batch 12-01d MAIN word for word (athernyx 8bb05b3, UNSIGNED; SKIP where canon is absent).
 import { existsSync, readFileSync } from 'node:fs'
-import { WALK_PACK, WALK_LINES, WALK_BLOCKS, WALK_IDS, decide, stepAfter, walkDone, markWalkDone, walkOwed, walkNext, walkCalm, walkGate, fightLastAt, WALK_CALM_S, type WalkInput, type WalkBlock, type WalkCtx } from './walkthrough'
+import { WALK_PACK, WALK_LINES, WALK_BLOCKS, WALK_IDS, decide, stepAfter, walkDone, markWalkDone, walkOwed, walkNext, walkCalm, walkGate, cardText, fightLastAt, WALK_CALM_S, type WalkInput, type WalkBlock, type WalkCtx } from './walkthrough'
 import { MOREL_AMMO } from '../shared/morel-lines'
 import { GLADE_LINES } from './glade-tutorial-lines'
 import { freshTut, parseTut, type Tut } from './glade-tutorial'
@@ -35,8 +35,8 @@ ok(B.steps[2].glow === 'journal-tab' && !B.steps[2].line, 'W3: the tab glows, no
 ok(decide(B, 3, key('KeyE')).to === 'next' && B.steps[3].glow === 'quest-line', 'W4: E advances; the quest line glows')
 ok(decide(B, 4, { kind: 'click', hit: 'quest-line' }).to === 'next' && decide(B, 4, { kind: 'click', hit: 'quest-line' }).pass, 'W5: a click on the quest line completes it and lands')
 ok(stepAfter(B, 4, decide(B, 4, key('KeyE'))) === null, 'W5 is the last: the block is over after it')
-// Esc ends the block at any step, never passes on
-for (let i = 0; i < B.steps.length; i++) { const v = decide(B, i, key('Escape')); ok(v.to === 'end' && !v.pass && stepAfter(B, i, v) === null, `Esc at ${B.steps[i].id} ends the block`) }
+// KEEP THE LOCK (Alex 12-01): Esc is swallowed at every step of every block, never passes on, never ends it
+for (const b of Object.values(WALK_BLOCKS)) for (let i = 0; i < b.steps.length; i++) { const v = decide(b, i, key('Escape')); ok(v.to === 'block' && !v.pass && stepAfter(b, i, v) === i, `Esc at ${b.steps[i].id} is swallowed (the lock holds)`) }
 ok(stepAfter(B, 1, decide(B, 1, key('KeyW'))) === 1, 'a swallowed key leaves the step where it is')
 // walk the whole block with the allowed inputs only
 let i: number | null = 0
@@ -69,7 +69,7 @@ if (existsSync(BATCH)) {
   const sec = (w: string) => doc.split(/\n### /).find(x => x.startsWith(`${w} `)) ?? ''
   const morel = (w: string) => /- \*\*MAIN:\*\* MOREL: (.+)/.exec(sec(w))?.[1]?.trim()
   const card = (w: string) => /- \*\*MAIN:\*\* `([^`]+)`/.exec(sec(w))?.[1]
-  ok(card('W1') === WALK_LINES.W1, `W1 card = canon [${card('W1')}]`)
+  ok(card('W1') === cardText(WALK_LINES.W1, 'I'), `W1 card = canon with the default key [${card('W1')}]`)
   ok(morel('W2') === WALK_LINES.W2, `W2 = canon [${morel('W2')}]`)
   ok(morel('W4') === WALK_LINES.W4, `W4 = canon [${morel('W4')}]`)
   ok(morel('W5') === WALK_LINES.W5, `W5 = canon [${morel('W5')}]`)
@@ -81,27 +81,27 @@ if (existsSync(BATCH)) {
 // ── M351 s2: W6-W12 ─────────────────────────────────────────────────────────────────────────────────────────────────────
 const ALL_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyI', 'KeyJ', 'KeyU', 'KeyM', 'KeyE', 'KeyR', 'KeyP', 'KeyQ', 'KeyF', 'Space', 'Enter', 'Digit1', 'Tab', 'KeyO', 'KeyH']
 const ALL_HITS = [null, 'advance', 'journal-tab', 'quest-line', 'tool-dial', 'skill-row', 'hollow-legend'] as const
-/** every key / click that registers at step i of block b: exactly `want` (and Esc ends) */
+/** every key / click that registers at step i of block b: exactly `want` (Esc swallowed) */
 function onlyThese(b: WalkBlock, i: number, wantKeys: string[], wantHits: (typeof ALL_HITS[number])[], tag: string) {
   const keys = ALL_KEYS.filter(c => decide(b, i, key(c)).to === 'next'), hits = ALL_HITS.filter(h => decide(b, i, { kind: 'click', hit: h }).to === 'next')
   ok(keys.join() === wantKeys.join(), `${tag}: only [${wantKeys}] keys register (got [${keys}])`)
   ok(hits.join() === wantHits.join(), `${tag}: only [${wantHits}] clicks register (got [${hits}])`)
-  ok(decide(b, i, key('Escape')).to === 'end', `${tag}: Esc ends the block`)
+  ok(decide(b, i, key('Escape')).to === 'block', `${tag}: Esc is swallowed`)
 }
 const D = WALK_BLOCKS.dial, SK = WALK_BLOCKS.skills, MP = WALK_BLOCKS.map, GN = WALK_BLOCKS.gun, RL = WALK_BLOCKS.reload
-ok(WALK_IDS.join() === 'pack,dial,skills,map,gun,reload' && WALK_IDS.every(id => WALK_BLOCKS[id].id === id), 'six blocks, each under its own id')
-ok([D, SK, MP, GN, RL].map(b => b.steps.map(s => s.id).join('+')).join() === 'W6,W7+W8,W9+W10,W11+W11b,W12', 'W6-W12 in order, one block each')
+ok(WALK_IDS.join() === 'pack,dial,skills,map,gun,reload,skin' && WALK_IDS.every(id => WALK_BLOCKS[id].id === id), 'seven blocks, each under its own id')
+ok([D, SK, MP, GN, RL].map(b => b.steps.map(s => s.id).join('+')).join() === 'W6,W7+W8,W9+W10,W11,W12', 'W6-W12 in order, one block each (W11 one step: Morel says his line after, in the HUD)')
 // W6: the pruner's dial only (the click lands on it: it opens the tool panel)
 onlyThese(D, 0, [], ['tool-dial'], 'W6')
 ok(decide(D, 0, { kind: 'click', hit: 'tool-dial' }).pass && D.steps[0].glow === 'tool-dial' && D.steps[0].speaker === 'Bonn', 'W6: the dial click reaches the dial; it glows; Bonn speaks')
 // W7 / W8
 onlyThese(SK, 0, ['KeyU'], [], 'W7')
-ok(decide(SK, 0, key('KeyU')).pass && SK.steps[0].card === 'Press U', 'W7: U reaches the page (it opens Skills); the card says Press U')
+ok(decide(SK, 0, key('KeyU')).pass && cardText(SK.steps[0].card!, 'U') === 'Press "U" to open your skills', 'W7: U reaches the page (it opens Skills); the card says Press U')
 onlyThese(SK, 1, ['KeyE', 'Space', 'Enter'], ['advance'], 'W8')
 ok(!decide(SK, 1, key('KeyE')).pass && SK.steps[1].glow === 'skill-row' && SK.steps[1].speaker === 'Morel', 'W8: E advances (consumed); the risen row glows; Morel')
 // W9 / W10
 onlyThese(MP, 0, ['KeyM'], [], 'W9')
-ok(decide(MP, 0, key('KeyM')).pass && MP.steps[0].card === 'Press M', 'W9: M reaches the page (it opens the map)')
+ok(decide(MP, 0, key('KeyM')).pass && cardText(MP.steps[0].card!, 'M') === 'Press "M" to open your map', 'W9: M reaches the page (it opens the map)')
 onlyThese(MP, 1, ['KeyE', 'Space', 'Enter'], ['advance'], 'W10')
 ok(MP.steps[1].glow === 'hollow-legend' && MP.steps[1].speaker === 'Chamomile', 'W10: the hollow ground lights; Chamomile')
 ok(!decide(MP, 1, key('KeyE')).pass, 'W10: E only advances (consumed: never an interact behind the map)')
@@ -109,8 +109,11 @@ ok(decide(MP, 1, key('KeyM')).to === 'block', 'W10: M again (close the map) is s
 // W11
 onlyThese(GN, 0, ['KeyR'], [], 'W11')
 ok(decide(GN, 0, key('KeyR')).pass, 'W11: R reaches the page (it draws)')
-onlyThese(GN, 1, ['KeyE', 'Space', 'Enter'], ['advance'], 'W11b')
-ok(!decide(GN, 1, key('KeyE')).pass, 'W11b: E only advances Morel (never reaches the page as a reload / talk)')
+ok(GN.pausesFight === true && GN.sayAfter?.line === WALK_LINES.W11 && GN.sayAfter.speaker === 'Morel', 'W11 pauses the fight; Morel\'s line is said after R')
+ok(GN.steps[0].cardKey === 'KeyR' && cardText(GN.steps[0].card!, 'R') === 'Press "R" to draw your gun' && cardText(GN.steps[0].card!, 'G') === 'Press "G" to draw your gun', 'W11 card names the BOUND draw key')
+ok(!Object.values(WALK_BLOCKS).some(b => b.id !== 'gun' && b.pausesFight), 'only W11 pauses a fight')
+ok(Object.values(WALK_BLOCKS).every(b => b.steps.every(s => !s.card || (s.card.includes('{key}') && !!s.cardKey && s.keys.includes(s.cardKey)))), 'every card is data: a {key} template naming the bound key of the input that completes it')
+{ const SK2 = WALK_BLOCKS.skin; ok(SK2.steps.length === 1 && SK2.steps[0].cardKey === 'KeyF' && cardText(SK2.steps[0].card!, 'F') === 'Hold "F" for your mana skin' && decide(SK2, 0, key('KeyF')).pass, 'F card: Hold {F}, F reaches the page') }
 // W12
 onlyThese(RL, 0, ['KeyE'], [], 'W12')
 ok(decide(RL, 0, key('KeyE')).pass && stepAfter(RL, 0, decide(RL, 0, key('KeyE'))) === null, 'W12: E reaches the page (the reload) and ends the block')
@@ -121,11 +124,11 @@ ok(WALK_IDS.every(id => walkDone(tAll, id)), 'every block saves done')
 const rt = parseTut(JSON.parse(JSON.stringify(tAll)))
 ok(WALK_IDS.every(id => rt?.walk?.[id] === 'done'), 'every block survives the save round trip')
 ok(parseTut(JSON.parse(JSON.stringify({ ...tAll, walk: { map: 'done', bogus: 'done' } })))?.walk?.pack === undefined, 'a save with only map done reads pack as owed (no bleed between ids)')
-ok(markWalkDone(t0, 'dial').dial === 'done', 'W6 done = the M194 tool beat done too (the dial stops glowing, Esc included)')
+ok(markWalkDone(t0, 'dial').dial === 'done', 'W6 done = the M194 tool beat done too (the dial stops glowing)')
 
 // the triggers (walkOwed)
 const P: Tut = markWalkDone(t0, 'pack')   // a keeper who had W1-W5
-const c0: WalkCtx = { beat: 'bonn', zone: 'glade', risen: false, nearBig: false, handsFree: true, dry: false }
+const c0: WalkCtx = { beat: 'bonn', zone: 'glade', risen: false, hurt: false, handsFree: true, dry: false }
 const W = (t: Tut, c: Partial<WalkCtx>) => walkOwed(t, { ...c0, ...c })
 ok(W(t0, { beat: 'walk' }) === 'pack' && W(P, { beat: 'walk' }) === null, 'W1-W5: the director\'s walk beat, once')
 ok(W(P, {}) === null, 'nothing owed between triggers')
@@ -136,15 +139,22 @@ ok(W(P, { risen: true }) === 'skills' && W(markWalkDone(P, 'skills'), { risen: t
 const inW: Tut = { ...P, m70: 'open' }
 ok(W(inW, { zone: 'wilds', beat: 'bigone' }) === 'map' && W(P, { zone: 'wilds', beat: 'chamomile' }) === null && W(inW, { zone: 'glade' }) === null, 'W9: in the Wilds after Chamomile\'s ask (not before, not in the Glade)')
 const mapped = markWalkDone(inW, 'map')
-ok(W(mapped, { zone: 'wilds', beat: 'bigone', nearBig: true }) === 'gun', 'W11: the big one in reach, hands free')
-ok(W(mapped, { zone: 'wilds', beat: 'bigone', nearBig: false }) === null && W(mapped, { zone: 'wilds', beat: 'bigone', nearBig: true, handsFree: false }) === null && W(mapped, { zone: 'wilds', beat: 'thanks', nearBig: true }) === null, 'W11: not out of reach, not with something in hand, not past the fight')
+ok(W(mapped, { zone: 'wilds', beat: 'bigone', hurt: true }) === 'gun' && W(mapped, { zone: 'wilds', beat: 'thanks', hurt: true }) === 'gun', 'W11: the first damage taken, hands free (any beat: Alex 12-01)')
+ok(W(mapped, { zone: 'wilds', beat: 'bigone', hurt: false }) === null && W(mapped, { zone: 'glade', hurt: true }) === null, 'W11: no hit, no card; not off the Wilds')
+// the F card: on the NEXT hit after W11 is done, never on the same one (never stacked)
+ok(W(mapped, { zone: 'wilds', hurt: true }) !== 'skin', 'F: not on the first hit (W11 has it)')
+ok(W(markWalkDone(mapped, 'gun'), { zone: 'wilds', hurt: false }) === null, 'F: W11 done, no new hit: nothing')
+ok(W(markWalkDone(mapped, 'gun'), { zone: 'wilds', hurt: true }) === 'skin', 'F: a later hit after W11 is done')
+ok(W(mapped, { zone: 'wilds', hurt: true, handsFree: false }) === 'skin', 'F: a gun already out at the first hit = no W11 to wait on')
+ok(walkNext(mapped, 'gun', { ...c0, zone: 'wilds', hurt: true }) === 'gun', 'W11 latched: a hit while it is up never swaps in the F card')
+ok(W(markWalkDone(markWalkDone(mapped, 'gun'), 'skin'), { zone: 'wilds', hurt: true }) === null, 'F: once')
 ok(W(mapped, { zone: 'wilds', beat: 'bigone', dry: true, handsFree: false }) === 'reload' && W(markWalkDone(mapped, 'reload'), { zone: 'wilds', dry: true }) === null, 'W12: the first dry clip in the fight, once')
 ok(W({ ...mapped, m70: 'down' }, { zone: 'wilds', dry: true }) === null, 'W12: not once the fight is over')
-ok(W(inW, { zone: 'wilds', beat: 'bigone', dry: true, nearBig: true }) === 'reload', 'two due at once: the reload wins (a fight is on)')
+ok(W(inW, { zone: 'wilds', beat: 'bigone', dry: true, hurt: true }) === 'reload', 'two due at once: the reload wins')
 // old saves skip
 const old: Tut = { ...t0, gifts: ['pruner'], m70: 'open' }   // past W1-W5 without it (walk.pack absent)
-ok([W(old, { beat: 'dial' }), W(old, { risen: true }), W(old, { zone: 'wilds', beat: 'bigone', nearBig: true }), W(old, { zone: 'wilds', dry: true })].every(x => x === null), 'an old save past W1-W5 never gets W6-W12')
-ok(walkNext(mapped, 'gun', { ...c0, zone: 'wilds', beat: 'bigone', nearBig: true, handsFree: false }) === 'gun', 'W11: R drew (hands no longer free): the block holds until saved done')
+ok([W(old, { beat: 'dial' }), W(old, { risen: true }), W(old, { zone: 'wilds', beat: 'bigone', hurt: true }), W(old, { zone: 'wilds', dry: true })].every(x => x === null), 'an old save past W1-W5 never gets W6-W12')
+ok(walkNext(mapped, 'gun', { ...c0, zone: 'wilds', beat: 'bigone', handsFree: false }) === 'gun', 'W11: R drew (hands no longer free): the block holds until saved done')
 ok(walkNext(markWalkDone(mapped, 'gun'), 'gun', { ...c0, zone: 'wilds', beat: 'bigone' }) === null, 'a held block lets go once saved done')
 ok(W({ ...P, fs: 'done' }, { risen: true }) === null && W({ ...P, live: false }, { risen: true }) === null, 'First Steps done / a legacy keeper: nothing')
 
@@ -164,13 +174,16 @@ ok(G(true, false, false, true) === 'hold', 'owed under a talk / panel: waits')
 ok(G(true, true, true, false) === 'drop' && G(true, true, false, false) === 'drop', 'a fight starts under a running block: the lock lets go')
 ok(G(true, true, false, true) === 'hold', 'a running block keeps going when its own pack opens (ready false, calm)')
 ok(G(false, false, true, true) === 'hold' && G(false, true, true, false) === 'hold', 'nothing owed: nothing to do')
-// the W11 leg: owed near the big one, the fight starts, it waits, then fires once the fight has been over WALK_CALM_S
-{ const owedGun = walkNext(mapped, null, { ...c0, zone: 'wilds', beat: 'bigone', nearBig: true, handsFree: true })
-  const inFight = walkNext(mapped, owedGun, { ...c0, zone: 'wilds', beat: 'bigone', nearBig: true, handsFree: false })
-  ok(owedGun === 'gun' && inFight === 'gun', 'W11 owed before the fight stays owed through it (latched)')
-  ok(G(true, false, true, walkCalm({ ...F0, champ: true }, 200)) === 'hold', 'W11 with the big one up: no lock')
-  ok(G(true, false, true, walkCalm({ ...F0, hitAt: 199 }, 201)) === 'hold', 'W11 two seconds after the last hit: still no lock')
-  ok(G(true, false, true, walkCalm({ ...F0, hitAt: 199 }, 199 + WALK_CALM_S)) === 'start', 'W11 after the fight: it shows') }
+// Alex 12-01: W11 fires IN the fight (it pauses it); every other block keeps the no-lock-in-a-fight rule
+const GP = (running: boolean, ready: boolean, calm: boolean) => walkGate({ owed: true, running, ready, calm, pauses: true })
+ok(GP(false, true, false) === 'start', 'W11 starts mid-fight (it pauses the fight)')
+ok(GP(true, true, false) === 'hold', 'W11 is never let go for the fight it paused')
+ok(GP(false, false, false) === 'hold', 'W11 still waits for a talk / panel')
+// the F card on a later hit: in a fight, so it waits, then shows once the fight has been over WALK_CALM_S
+{ const done = markWalkDone(mapped, 'gun'), owed = walkNext(done, null, { ...c0, zone: 'wilds', hurt: true }), held = walkNext(done, owed, { ...c0, zone: 'wilds', hurt: false })
+  ok(owed === 'skin' && held === 'skin', 'F owed on the later hit stays owed through the fight (latched)')
+  ok(G(true, false, true, walkCalm({ ...F0, hurtAt: 199 }, 201)) === 'hold', 'F two seconds after the hit: no lock')
+  ok(G(true, false, true, walkCalm({ ...F0, hurtAt: 199 }, 199 + WALK_CALM_S)) === 'start', 'F after the fight: it shows') }
 
 if (existsSync(BATCH)) {
   const doc = readFileSync(BATCH, 'utf8')
@@ -178,12 +191,13 @@ if (existsSync(BATCH)) {
   const who = (w: string, sp: string) => new RegExp(`- \\*\\*MAIN[^*]*:\\*\\* ${sp}: (.+)`).exec(sec(w))?.[1]?.trim()
   const card = (w: string, k = 'MAIN') => new RegExp(`- \\*\\*${k}:\\*\\* \`([^\`]+)\``).exec(sec(w))?.[1]
   ok(who('W6', 'BONN') === WALK_LINES.W6, `W6 = canon [${who('W6', 'BONN')}]`)
-  ok(card('W7') === WALK_LINES.W7 && card('W9') === WALK_LINES.W9, `W7 / W9 cards = canon [${card('W7')} / ${card('W9')}]`)
+  ok(card('W7') === cardText(WALK_LINES.W7, 'U') && card('W9') === cardText(WALK_LINES.W9, 'M'), `W7 / W9 cards = canon [${card('W7')} / ${card('W9')}]`)
   ok(who('W8', 'MOREL') === WALK_LINES.W8, `W8 = canon [${who('W8', 'MOREL')}]`)
   ok(who('W10', 'CHAMOMILE') === WALK_LINES.W10 && GLADE_LINES['spread.map.first']?.text === WALK_LINES.W10, `W10 = canon = the SIGNED spread.map.first [${who('W10', 'CHAMOMILE')}]`)
   ok(who('W11', 'MOREL') === WALK_LINES.W11, `W11 = canon [${who('W11', 'MOREL')}]`)
-  ok(card('W11', 'Card MAIN') === WALK_LINES.W11card && WALK_LINES.W11card === 'Press R', `W11 card = canon (lark amended Hold R -> Press R: a hold stows, a tap draws) [${card('W11', 'Card MAIN')}]`)
-  ok(card('W12', 'Card MAIN') === WALK_LINES.W12card, `W12 card = canon [${card('W12', 'Card MAIN')}]`)
+  ok(card('W11', 'Card MAIN') === WALK_LINES.W11card, `W11 card = canon (athernyx 8b1cc15: the bound draw key) [${card('W11', 'Card MAIN')}]`)
+  ok(new RegExp('- \\*\\*MAIN:\\*\\* `([^`]+)`').exec(sec('Later'))?.[1] === cardText(WALK_LINES.Fcard, 'F'), `F card = canon [${new RegExp('- \\*\\*MAIN:\\*\\* `([^`]+)`').exec(sec('Later'))?.[1]}]`)
+  ok(card('W12', 'Card MAIN') === cardText(WALK_LINES.W12card, 'E'), `W12 card = canon [${card('W12', 'Card MAIN')}]`)
   ok(who('W12', 'MOREL') === WALK_LINES.W12, `W12 = canon (reused MOREL_AMMO.empty) [${who('W12', 'MOREL')}]`)
   ok(/TOOL_BEAT_LINES\.mouse/.test(sec('W6')), 'W6 folds M194 (canon says so)')
 }

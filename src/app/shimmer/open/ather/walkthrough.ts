@@ -2,7 +2,9 @@
 // One reusable primitive: a BLOCK of steps, each with exactly ONE allowed input (a key, or a click on one named thing), at most one
 // glow, at most one speaker line. Every other input is swallowed (walk-layer.tsx asks `decide` first, in the capture phase). The
 // last step unlocks and the block is saved done in the tutorial's own record (Tut.walk, open.tutorial.v1), never again.
-// Esc during a lock ENDS the block (unlocks, saved done): a stuck newborn is never trapped (hub call 12-01, Alex may overrule).
+// KEEP THE LOCK (Alex 12-01, reversing the hub's Esc-ends default): Esc is swallowed like any other input; only the asked key /
+// click completes a step. Safety instead: no block starts in a fight and one running lets go when a fight starts (walkGate), and
+// W11, the one that fires IN a fight, pauses it (pausesFight).
 // M351 s2: W6-W12 = five more blocks (dial, skills, map, gun, reload), each with its trigger in walkOwed (the page feeds it the
 // world: the director's beat, the zone, a skill that just rose, the big one in reach, a dry clip). A later block is owed only to a
 // keeper who had the first one (walk.pack done): an old save already past a trigger never gets it.
@@ -12,12 +14,14 @@ import { MOREL_AMMO } from '../shared/morel-lines'
 
 /** a thing a step may point at / accept a click on; walk-layer.tsx maps each to its DOM selector */
 export type WalkTarget = 'advance' | 'journal-tab' | 'quest-line' | 'tool-dial' | 'skill-row' | 'hollow-legend'
-export type WalkBlockId = 'pack' | 'dial' | 'skills' | 'map' | 'gun' | 'reload'
+export type WalkBlockId = 'pack' | 'dial' | 'skills' | 'map' | 'gun' | 'reload' | 'skin'
 export interface WalkStep {
   /** the beat id from the plan (W1, W2 ...) */
   id: string
-  /** a key card in the centre (functional UI) */
+  /** a key card (functional UI), drawn just above Morel's ammo counter (Alex 12-01). `{key}` = the key bound to `cardKey` */
   card?: string
+  /** the action (its DEFAULT code) whose bound key fills `{key}` in the card */
+  cardKey?: string
   speaker?: 'Morel' | 'Bonn' | 'Chamomile'
   line?: string
   /** the ONE thing lit */
@@ -28,24 +32,30 @@ export interface WalkStep {
   /** clicks that complete the step (the click itself still lands on its target) */
   clicks: readonly WalkTarget[]
 }
-export interface WalkBlock { id: WalkBlockId; steps: readonly WalkStep[] }
+export interface WalkBlock { id: WalkBlockId; steps: readonly WalkStep[]; sayAfter?: { speaker: 'Morel'; line: string }
+  /** M351 s3 (Alex 12-01): this block fires IN a fight and PAUSES it (Hollows / champion frozen, no damage in or out) until done */
+  pausesFight?: boolean }
+/** the card as drawn: `{key}` -> the bound key's name */
+export const cardText = (card: string, keyName: string) => card.replace('{key}', keyName)
 
 export const ADVANCE_KEYS = ['KeyE', 'Enter', 'Space'] as const
 export const WALK_LINES = {
-  W1: 'Press I',
+  // Alex 12-01: a card is DATA: a template whose {key} is the key BOUND to the step's action (cardKey), so lark's reshaped cards
+  // (lark 12-01d cards redone, athernyx 8b1cc15: key in quotes + what it does; the quoted key is ALWAYS the bound one)
+  W1: 'Press "{key}" to open your pack',
   W2: 'Your pack keeps what you pick up, and what you find out along the way.',
   W4: 'This is where you keep track of what you are doing.',
   W5: 'Follow a quest and a trail lights the way. Try the one that is here.',
   W6: 'Click the glowing dial and you will see what your pruner is for.',   // Bonn; folds M194's TOOL_BEAT_LINES.mouse
-  W7: 'Press U',
+  W7: 'Press "{key}" to open your skills',
   W8: 'That one just rose. Work at a thing and its skill grows, and better tools open up.',
-  W9: 'Press M',
+  W9: 'Press "{key}" to open your map',
   W10: 'See that on your map? Hollow ground. It creeps if nobody pushes it back.',   // Chamomile, SIGNED spread.map.first (reused)
-  // ⚠ lark's card MAIN is `Hold R`, but in the build a HOLD of R stows (shared/stance.ts holdR) and a TAP draws: the functional
-  //   label says what works. Flagged for @lark.
-  W11card: 'Press R',
+  // lark 12-01d amended (athernyx 67f6063, Alex): the card names the key BOUND to draw (R by default; a tap draws, a hold stows)
+  W11card: 'Press "{key}" to draw your gun',
   W11: 'R draws your gun, and the number beside it counts your rounds.',
-  W12card: 'Press E',
+  W12card: 'Press "{key}" to reload',
+  Fcard: 'Hold "{key}" for your mana skin',   // the F card (lark 8b1cc15; F is a HOLD in the build: shared/use-skin-charge.ts)
   W12: MOREL_AMMO.empty,   // lark's reuse call: MAIN = the existing dry-clip line
 } as const
 
@@ -53,7 +63,7 @@ export const WALK_LINES = {
 export const WALK_PACK: WalkBlock = {
   id: 'pack',
   steps: [
-    { id: 'W1', card: WALK_LINES.W1, keys: ['KeyI'], pass: true, clicks: [] },
+    { id: 'W1', card: WALK_LINES.W1, cardKey: 'KeyI', keys: ['KeyI'], pass: true, clicks: [] },
     { id: 'W2', speaker: 'Morel', line: WALK_LINES.W2, keys: ADVANCE_KEYS, clicks: ['advance'] },
     { id: 'W3', glow: 'journal-tab', keys: ['KeyJ'], pass: true, clicks: ['journal-tab'] },
     { id: 'W4', speaker: 'Morel', line: WALK_LINES.W4, glow: 'quest-line', keys: ADVANCE_KEYS, clicks: ['advance'] },
@@ -66,35 +76,39 @@ export const WALK_DIAL: WalkBlock = { id: 'dial', steps: [
 ] }
 /** W7-W8: the first skill XP. Press U (the pack opens on Skills), then Morel over the row that rose. */
 export const WALK_SKILLS: WalkBlock = { id: 'skills', steps: [
-  { id: 'W7', card: WALK_LINES.W7, keys: ['KeyU'], pass: true, clicks: [] },
+  { id: 'W7', card: WALK_LINES.W7, cardKey: 'KeyU', keys: ['KeyU'], pass: true, clicks: [] },
   { id: 'W8', speaker: 'Morel', line: WALK_LINES.W8, glow: 'skill-row', keys: ADVANCE_KEYS, clicks: ['advance'] },
 ] }
 /** W9-W10: in the Wilds after Chamomile's ask. Press M, then her signed line over the hollow ground's legend. */
 export const WALK_MAP: WalkBlock = { id: 'map', steps: [
-  { id: 'W9', card: WALK_LINES.W9, keys: ['KeyM'], pass: true, clicks: [] },
+  { id: 'W9', card: WALK_LINES.W9, cardKey: 'KeyM', keys: ['KeyM'], pass: true, clicks: [] },
   { id: 'W10', speaker: 'Chamomile', line: WALK_LINES.W10, glow: 'hollow-legend', keys: ADVANCE_KEYS, clicks: ['advance'] },
 ] }
-/** W11: the big one in reach, nothing in hand. R draws (the page gets it), then Morel on the rounds. */
-export const WALK_GUN: WalkBlock = { id: 'gun', steps: [
-  { id: 'W11', card: WALK_LINES.W11card, keys: ['KeyR'], pass: true, clicks: [] },
-  { id: 'W11b', speaker: 'Morel', line: WALK_LINES.W11, keys: ADVANCE_KEYS, clicks: ['advance'] },
+/** W11 (Alex 12-01): the FIRST DAMAGE taken, nothing in hand. The fight PAUSES under the card; R draws (the page gets it) and the
+ *  fight resumes at once; Morel's line on the rounds is said after, in the HUD (it never holds the keeper in a live fight). */
+export const WALK_GUN: WalkBlock = { id: 'gun', pausesFight: true, sayAfter: { speaker: 'Morel', line: WALK_LINES.W11 }, steps: [
+  { id: 'W11', card: WALK_LINES.W11card, cardKey: 'KeyR', keys: ['KeyR'], pass: true, clicks: [] },
+] }
+/** the F mana skin card (plan's 'later' list: first hit taken in the Wilds; Alex 12-01: on the NEXT hit after W11 is done, never
+ *  stacked). Card only (no speaker line ruled); it keeps the no-lock-in-a-fight rule (shows once it is over). */
+export const WALK_SKIN: WalkBlock = { id: 'skin', steps: [
+  { id: 'F1', card: WALK_LINES.Fcard, cardKey: 'KeyF', keys: ['KeyF'], pass: true, clicks: [] },
 ] }
 /** W12: the first dry clip. E reloads (the page gets it). */
 export const WALK_RELOAD: WalkBlock = { id: 'reload', steps: [
-  { id: 'W12', card: WALK_LINES.W12card, speaker: 'Morel', line: WALK_LINES.W12, keys: ['KeyE'], pass: true, clicks: [] },
+  { id: 'W12', card: WALK_LINES.W12card, cardKey: 'KeyE', speaker: 'Morel', line: WALK_LINES.W12, keys: ['KeyE'], pass: true, clicks: [] },
 ] }
-export const WALK_BLOCKS: Readonly<Record<WalkBlockId, WalkBlock>> = { pack: WALK_PACK, dial: WALK_DIAL, skills: WALK_SKILLS, map: WALK_MAP, gun: WALK_GUN, reload: WALK_RELOAD }
+export const WALK_BLOCKS: Readonly<Record<WalkBlockId, WalkBlock>> = { pack: WALK_PACK, dial: WALK_DIAL, skills: WALK_SKILLS, map: WALK_MAP, gun: WALK_GUN, reload: WALK_RELOAD, skin: WALK_SKIN }
 
 export type WalkInput = { kind: 'key'; code: string } | { kind: 'click'; hit: WalkTarget | null }
 /** what the lock does with one input at step `i`:
- *  next = the step is done (`i + 1`, or the block is done when that runs off the end) · end = Esc, the block ends now ·
+ *  next = the step is done (`i + 1`, or the block is done when that runs off the end) · end = (unused since Alex 12-01 kept the lock: Esc is swallowed) ·
  *  block = swallowed. `pass` = the page / the clicked thing still gets the input. */
 export interface WalkVerdict { to: 'next' | 'end' | 'block'; pass: boolean }
 export function decide(block: WalkBlock, i: number, input: WalkInput): WalkVerdict {
   const s = block.steps[i]
   if (!s) return { to: 'block', pass: true }   // no step (already over): the lock is not on
   if (input.kind === 'key') {
-    if (input.code === 'Escape') return { to: 'end', pass: false }
     if (s.keys.includes(input.code)) return { to: 'next', pass: !!s.pass }
     return { to: 'block', pass: false }
   }
@@ -110,7 +124,7 @@ export const walkDone = (t: Tut | null, id: WalkBlockId): boolean => !!t?.walk?.
 /** W6 folds M194: the dial block done = the tool beat done too (Esc included: the dial stops glowing) */
 export const markWalkDone = (t: Tut, id: WalkBlockId): Tut => (t.walk?.[id] === 'done' && (id !== 'dial' || t.dial === 'done') ? t
   : { ...t, walk: { ...t.walk, [id]: 'done' }, ...(id === 'dial' ? { dial: 'done' as const } : {}) })
-export const WALK_IDS: readonly WalkBlockId[] = ['pack', 'dial', 'skills', 'map', 'gun', 'reload']
+export const WALK_IDS: readonly WalkBlockId[] = ['pack', 'dial', 'skills', 'map', 'gun', 'reload', 'skin']
 
 /** What the page sees (twice a second): the director's beat, the zone, and the world facts the later triggers need. */
 export interface WalkCtx {
@@ -118,8 +132,8 @@ export interface WalkCtx {
   zone: 'glade' | 'wilds' | 'plot' | 'other'
   /** a skill's XP rose this session (W7) */
   risen: boolean
-  /** within reach of the big one (W11) */
-  nearBig: boolean
+  /** the keeper took damage since the last look (W11 on the first, the F card on a later one) */
+  hurt: boolean
   /** nothing in hand (W11) */
   handsFree: boolean
   /** a gun out, its clip empty (W12) */
@@ -134,7 +148,9 @@ export function walkOwed(t: Tut | null, c: WalkCtx): WalkBlockId | null {
   const owe = (id: WalkBlockId, when: boolean) => when && !walkDone(t, id)
   if (owe('dial', c.beat === 'dial' && t.dial !== 'done' && t.gifts.includes('pruner'))) return 'dial'   // Bonn's pruner (not a spike first)
   if (owe('reload', c.zone === 'wilds' && t.m70 === 'open' && c.dry)) return 'reload'
-  if (owe('gun', c.zone === 'wilds' && c.beat === 'bigone' && c.nearBig && c.handsFree)) return 'gun'
+  if (owe('gun', c.zone === 'wilds' && c.hurt && c.handsFree)) return 'gun'   // Alex 12-01: the first damage taken
+  // the F card: a hit W11 did not take (W11 owed wins the line above, and holds latched until done: never stacked)
+  if (owe('skin', c.zone === 'wilds' && c.hurt)) return 'skin'
   if (owe('map', c.zone === 'wilds' && t.m70 !== 'none')) return 'map'
   if (owe('skills', c.risen)) return 'skills'
   return null
@@ -143,8 +159,6 @@ export function walkOwed(t: Tut | null, c: WalkCtx): WalkBlockId | null {
  *  free' goes false), and dropping it then cut the block off before Morel's line (prod m351 check 12-01). */
 export const walkNext = (t: Tut | null, prev: WalkBlockId | null, c: WalkCtx): WalkBlockId | null =>
   prev && t && !walkDone(t, prev) ? prev : walkOwed(t, c)
-/** within this many metres of the big one = "in reach" (W11): close enough to see it, before its fight starts */
-export const BIG_REACH_M = 45
 
 // ── M351 s3 SAFETY: NO LOCK IN A FIGHT (hub call 12-01). The world does not pause under a block, so a locked newborn could be hit
 // while it cannot move. A block never STARTS while a fight is on, and one that is running when a fight starts lets go (not saved
@@ -165,6 +179,7 @@ export const fightLastAt = (f: FightFacts | null, nowS: number): number =>
 export const WALK_CALM_S = 4
 /** the block may run: nothing else has the screen AND no fight in the last WALK_CALM_S */
 export const walkCalm = (f: FightFacts | null, nowS: number): boolean => nowS - fightLastAt(f, nowS) >= WALK_CALM_S
-/** The layer's move each render: 'start' a block (screen free, no fight), 'drop' a running one (a fight started), else 'hold'. */
-export const walkGate = (o: { owed: boolean; running: boolean; ready: boolean; calm: boolean }): 'start' | 'drop' | 'hold' =>
-  !o.owed ? 'hold' : o.running ? (o.calm ? 'hold' : 'drop') : o.ready && o.calm ? 'start' : 'hold'
+/** The layer's move each render: 'start' a block (screen free, no fight), 'drop' a running one (a fight started), else 'hold'.
+*  `pauses` = the block pauses the fight itself (W11): it starts in one and is never let go for one. */
+export const walkGate = (o: { owed: boolean; running: boolean; ready: boolean; calm: boolean; pauses?: boolean }): 'start' | 'drop' | 'hold' =>
+  !o.owed ? 'hold' : o.running ? (o.calm || o.pauses ? 'hold' : 'drop') : o.ready && (o.calm || o.pauses) ? 'start' : 'hold'
