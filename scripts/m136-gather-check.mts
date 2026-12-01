@@ -62,6 +62,15 @@ await p.evaluateOnNewDocument(() => {
   }
   const real = Date.now.bind(Date); (window as any).__skip = 0; Date.now = () => real() + (window as any).__skip
 })
+// Every HUD message line ([data-say]) the page draws, kept with its page time (12-01): a 4 s toast can come and go between two
+// screenshot frames on a loaded EliteDesk (~5 s a frame), so a line is asserted from what was DRAWN since a mark, not from the
+// body at read time. A string, not a function: tsx wraps named inner functions in __name, which the page does not have.
+await p.evaluateOnNewDocument(`window.__seen = []; addEventListener('DOMContentLoaded', () => new MutationObserver(() => {
+  const k = [...document.querySelectorAll('[data-say]')].map(e => e.textContent).join(' | ')
+  const l = window.__seen[window.__seen.length - 1]; if (k && (!l || l !== k)) window.__seen.push(k)
+}).observe(document.body, { subtree: true, childList: true, characterData: true }))`)
+const mark = () => p.evaluate(() => ((window as any).__seen ?? []).length) as Promise<number>
+const said = async (re: RegExp, since: number, n = 8) => { for (let i = 0; i < n; i++) { const m = await p.evaluate((src: string, k: number) => ((window as any).__seen ?? []).slice(k).map((l: string) => (l.match(new RegExp(src)) ?? [])[0]).find(Boolean) ?? '', re.source, since); if (m) return m as string; await sleep(250) } return '' }
 const A = <T,>(fn: string) => p.evaluate(`window.__ather.${fn}`) as Promise<T>
 const frame = async () => { try { await p.screenshot({ path: `${out}/_f.png`, clip: { x: 0, y: 0, width: 64, height: 64 } }) } catch { /* slow */ } }
 const shot = async (n: string) => { try { await p.screenshot({ path: `${out}/${n}.png` }) } catch { /* slow */ } }
@@ -104,27 +113,27 @@ try {
   { const t = await goAny(golds); ok(!!t, `a Goldwood under the crosshair (${t?.id})`); if (!t) throw new Error('no goldwood'); gold = t }; await setMana(100)
   ok(!!(await named(/prune the Goldwood[^\n]*/)), 'the prompt names the Goldwood, no cost (M352)')
   ok(await A('gather()') === null, 'no bar before the first touch')
-  const m0 = await A<number>('mana()'), t0 = await p.evaluate(() => Date.now())
+  const m0 = await A<number>('mana()'), t0 = await p.evaluate(() => Date.now()), k0 = await mark()
   await work('prune()'); const need0 = (await gather())?.need, r0 = await rec(gold.id)
   ok(need0 !== undefined && Math.round(need0) === 5, `the cost: 5 mana (the bar's need ${need0?.toFixed(2)})`)
   ok(!!r0 && Math.abs(r0.until - t0 - TREE_DIAL.goldwood.respawnMs) < 5000, 'the reset timer starts at the first touch')
   for (let i = 0; i < 20 && ((await gather())?.p ?? 0) < 0.15 && await chan(); i++) await frame()
   const mid = await chan(); if (mid) { ok((await count('goldwood_log')) === 0, `nothing has dropped part way (${(mid.done * 100).toFixed(0)}%)`); await shot('1-goldwood-bar') }
-  const nW = await workOut(); const m1 = await A<number>('mana()')
-  console.log('   diag goldwood:', JSON.stringify(await p.evaluate(`({ frames: ${nW}, chan: window.__ather.chan?.() ?? null, gather: window.__ather.gather(), panel: window.__ather.panel?.() ?? null, mana: window.__ather.mana(), gid: ${JSON.stringify(gold.id)}, r0until: ${r0?.until}, pruned: JSON.parse(localStorage.getItem('open.pruned.v1') ?? 'null')?.[${JSON.stringify(gold.id)}] ?? null, rec: JSON.parse(localStorage.getItem('open.gather.v1') ?? '{}')[${JSON.stringify('tree:' + gold.id)}] ?? null, loot: (window.__ather.loot?.() ?? []).map(d => d.item + 'x' + (d.n ?? '')), skills: localStorage.getItem('open.skills.v1'), state: window.__ather.state?.(), say: [...document.querySelectorAll('[data-say]')].map(e => e.textContent), walk: [...document.querySelectorAll('[data-walk]')].map(e => e.getAttribute('data-walk') + '/' + e.getAttribute('data-walk-step')), tut: (localStorage.getItem(Object.keys(localStorage).find(k => k.includes('open.tutorial')) ?? '') ?? '').slice(0, 260) })`)))   // DIAG 12-01 triage, not an assert
-  ok(/\+20 Forestry/.test(await saw(/\+\d+ Forestry/)), '+20 Forestry at the end')
+  await workOut(); const m1 = await A<number>('mana()')
+  // read at once, in this order: the Goldwood resets 3 min after the first touch, and a loaded EliteDesk can spend that reading
+  ok((await ls('open.pruned.v1'))?.[gold.id] === r0?.until && !(await rec(gold.id)), 'spent till the reset counted from the first touch')
   ok((await count('goldwood_log')) === 0 && (await lootOf(p)).some(d => d.item === 'goldwood_log'), 'the yield lies on the ground first (M141)'); await collect(p, frame)
   const logs = await count('goldwood_log'); ok(logs >= 2 && logs <= 4, `the whole roll at the end (${logs} logs)`)
+  ok(/\+20 Forestry/.test(await said(/\+\d+ Forestry/, k0)), '+20 Forestry at the end')
   ok(m0 - m1 > 3.5 && m0 - m1 <= 5.01, `about 5 mana spent (${(m0 - m1).toFixed(2)}, some refilled since)`)
-  ok((await ls('open.pruned.v1'))?.[gold.id] === r0?.until && !(await rec(gold.id)), 'spent till the reset counted from the first touch')
   // 2. Starwillow, worn (one tool low): runs dry, lets go, the bar holds
   { const t = await goAny(wills); ok(!!t, `a Starwillow under the crosshair (${t?.id}; level 1: no gate)`); if (!t) throw new Error('no starwillow'); will = t }
   ok(!!(await named(/prune the Starwillow[^\n]*/)), 'the prompt names the Starwillow, no cost (M352)')
-  await setMana(20); const asked = await work('prune()'); const need1 = (await gather())?.need
+  await setMana(20); const k1 = await mark(); const asked = await work('prune()'); const need1 = (await gather())?.need
   ok(asked === 'asked', `300 on a 20 bar is red: it asks first, 'Start anyway' starts it (${asked})`)
   ok(need1 !== undefined && Math.round(need1) === 300, `the cost: 300 mana with the worn pruner (the bar's need ${need1?.toFixed(2)})`)
   await frame(); await workOut(60)
-  ok(/Out of mana\. The Starwillow keeps what is done\./.test(await saw(/Out of mana\. The Starwillow[^\n]*/)), 'running dry lets go')
+  ok(/Out of mana\. The Starwillow keeps what is done\./.test(await said(/Out of mana\. The Starwillow[^\n]*/, k1)), 'running dry lets go')
   const dry = await gather(), r1 = await rec(will.id)
   ok(!!dry && !dry.working && Math.abs(dry.p - 20 / 300) < 0.005, `the bar holds at 20/300 (${dry?.p.toFixed(4)})`)
   await sleep(3000); for (let i = 0; i < 5; i++) await frame()
