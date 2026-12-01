@@ -152,7 +152,7 @@ try {
         if (h.rise !== undefined && h.y - y0 < -1) r.sank = true
         if (h.rises && h.rise === undefined && !r.risen) { r.risen = true; r.d1 = Math.hypot(h.x - a.px, h.z - a.pz); r.st = h.state }
         if (r.risen && (h.state === 'windup' || h.state === 'lunge')) r.wound = true
-        if ((r.risen && (r.wound || (C.clock ?? 0) - t0 > 6)) || (C.clock ?? 0) - t0 > 8 || !C.hollows.includes(h)) { clearInterval(iv); res(r) } }, 25)
+        if ((r.risen && (r.wound || (C.clock ?? 0) - t0 > 6)) || (C.clock ?? 0) - t0 > 8 || !C.hollows.includes(h)) { clearInterval(iv); Object.assign(r, { why: { dt: +((C.clock ?? 0) - t0).toFixed(2), listed: C.hollows.includes(h), same: (window as any).__ather.combat() === C, st: h.state, d: +Math.hypot(h.x - a.px, h.z - a.pz).toFixed(1), lone: h.lone ?? null, rises: h.rises ?? null, n: C.hollows.length, walk: !!document.querySelector('[data-walk-advance]'), yaw: +a.yaw.toFixed(2) } }); res(r) } }, 25)
     })) as any
     console.log(`   stray: ${JSON.stringify(r)}`)
     ok(r.sank && r.risen && r.d1 <= 3.4, `5. the stray: a lone walker 12 m out sank and came up ${r.d1?.toFixed?.(1)} m off (want <= 2.6 + 0.8)`)
