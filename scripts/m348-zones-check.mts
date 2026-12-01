@@ -48,9 +48,9 @@ const near = async (p: Page, x: number, z: number) => { await p.evaluate((x: num
 const met = async (a: Page, b: Page, ia: string, ib: string) => poll(async () => (await ev(a, '__mp', 'peers'))?.some((q: any) => q.id === ib) && (await ev(b, '__mp', 'peers'))?.some((q: any) => q.id === ia), 90000)
 const owners = (p: Page) => ev(p, '__zones', 'owners') as Promise<Record<string, string> | undefined>
 const mine = (p: Page) => ev(p, '__zones', 'mine') as Promise<string[] | undefined>
-const show = async (p: Page) => JSON.stringify({ owners: await owners(p), mine: await mine(p), heard: await ev(p, '__zones', 'heard') })
-// zone centres (200 m cells, tile 0 spans -500..500): A in 1,3 (-200, 300); B in 3,3 (200, 300), 400 m off
-const ZA = '1,3', ZB = '3,3', PA = { x: -200, z: 300 }, PB = { x: 200, z: 300 }
+const show = async (p: Page) => JSON.stringify({ owners: await owners(p), mine: await mine(p), heard: await ev(p, '__zones', 'heard'), why: await ev(p, '__zones', 'why'), me: await p.evaluate(() => { const s = (window as any).__ather?.state?.(); return s ? [Math.round(s.px), Math.round(s.pz)] : null }) })
+// zone centres (200 m cells, tile 0 spans -500..500, so cell g spans g*200-500..+200): A in 1,3 (-200, 200); B in 3,3 (200, 200), 400 m off
+const ZA = '1,3', ZB = '3,3', PA = { x: -200, z: 200 }, PB = { x: 200, z: 200 }
 try {
   const a = await open('A', IDA), b = await open('B', IDB)
   await load(a, true); await wilds(a); await near(a, PA.x, PA.z)

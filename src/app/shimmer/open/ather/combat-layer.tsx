@@ -592,7 +592,7 @@ export function CombatLayer({ T, locked, frozen, active, safe, onEvents, onHud, 
     shown: null as Shown | null, joined: new Map<string, number>(), mates: undefined as { id: string; x: number; y: number; z: number }[] | undefined, inDowns: [] as { from: string; data: unknown }[], inHands: [] as { from: string; data: unknown }[], budget: new Map<string, HitBudget>(), hostAt: 0, again: [] as { at: number; to: string; data: unknown }[], hand: null as { n: string; b: number; h: number } | null })
   // M348 s2 (?bubbles=1, off by default): the zone book (shared/zone-owner.ts) runs live but does NOTHING to the fight yet: who owns
   // which Wilds zone, claimed on the party relay, settled by rank, handed over on leave. Checks read window.__zones.
-  const zb = useRef({ on: typeof window !== 'undefined' && bubblesOn(window.location.search), book: newBook(), joined: new Map<string, number>(), sent: 0, heardN: new Map<string, number>() })
+  const zb = useRef({ on: typeof window !== 'undefined' && bubblesOn(window.location.search), book: newBook(), joined: new Map<string, number>(), sent: 0, heardN: new Map<string, number>(), ticks: 0, why: '' as string, err: '' as string })
   useEffect(() => {
     let off: (() => void) | null = null
     const hook = () => { const n = openNet(); if (!n || off) return; off = n.onRelay(m => {
@@ -615,7 +615,7 @@ export function CombatLayer({ T, locked, frozen, active, safe, onEvents, onHud, 
     const gz = window as unknown as { __zones?: unknown }, Z = zb.current
     if (Z.on) gz.__zones = { on: () => true, self: () => openNet()?.self ?? null, owners: () => ({ ...Z.book.owners }), mine: () => { const me = openNet()?.self; return me ? zonesOf(Z.book.owners, me) : [] },
       log: () => Z.book.log.slice(), heard: () => Object.fromEntries([...Z.book.heard].map(([k, v]) => [k, v.zones])), sent: () => Z.sent, heardFrom: () => Object.fromEntries(Z.heardN),
-      at: (x: number, z: number) => zoneAt(x, z).id }
+      at: (x: number, z: number) => zoneAt(x, z).id, why: () => ({ ticks: Z.ticks, why: Z.why, err: Z.err }) }
     return () => { clearInterval(t); off?.(); delete g.__fight; delete gz.__zones }
   }, [])   // M33: leaving the Wilds, Morel's bubble has no gun to read   // the keeper's walker reads c.pieces as solids (dynamic-solids.ts)
   const [ids, setIds] = useState<{ id: number; kind: string }[]>([])
@@ -777,11 +777,13 @@ export function CombatLayer({ T, locked, frozen, active, safe, onEvents, onHud, 
       N.inDowns = []; N.inHands = []
       if (N.again.length && n) { const due = N.again.filter(a => a.at <= at); if (due.length) { N.again = N.again.filter(a => a.at > at); for (const a of due) { const h = (a.data as { hand?: unknown }).hand; n.relay(h ? HAND_KIND : DOWN_KIND, h ?? a.data, a.to) } } }
       { const Z = zb.current   // M348 s2: the zone book, live and inert (?bubbles=1); a party in the Wilds, me once settled, mates once settled
-        if (Z.on && n?.party && n.zone === 'open:wilds' && settled.current > SETTLE) {
+        if (Z.on) Z.why = `party ${!!n?.party} zone ${n?.zone} settled ${settled.current.toFixed(1)} self ${n?.self || '-'}`
+        if (Z.on && n?.party && n.zone === 'open:wilds' && settled.current > SETTLE) try {
+          Z.ticks++
           const mates = settledMates(live.flatMap(id => { const p = id === n.self ? undefined : peer(id); return p ? [p] : [] }), Z.joined, at) ?? []
           const claim = tickBook(Z.book, n.self, [{ id: n.self, x: feet.x, z: feet.z }, ...mates.map(p => ({ id: p.id, x: p.x, z: p.z }))], partyOrder(), at)
           if (claim && N.share) { n.relay(ZONE_KIND, claim); Z.sent++ }
-        } else if (Z.on && (Object.keys(Z.book.owners).length || Z.joined.size)) { Z.book = newBook(); Z.joined.clear() }
+        } catch (e) { Z.err = String(e).slice(0, 200) } else if (Z.on && (Object.keys(Z.book.owners).length || Z.joined.size)) { Z.book = newBook(); Z.joined.clear() }
       }
       N.mates = settledMates(C.remote ? undefined : C.others, N.joined, at)   // M156 s5: a mate counts once settled in the Wilds
       // a champion rises out of an infected node when a keeper comes close: mine alone, in a party the host's, for any of us near it
