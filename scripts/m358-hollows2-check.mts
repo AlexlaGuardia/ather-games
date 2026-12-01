@@ -146,8 +146,9 @@ try {
     await p.evaluate(() => (window as any).__ather.spawn(0, -12, 'shambler'))
     const r = await p.evaluate(() => new Promise(res => {
       const C = (window as any).__ather.combat(), h = C.hollows[C.hollows.length - 1], y0 = h.y, t0 = C.clock ?? 0
+      const pre = { pack: h.pack ?? null, st: h.state, others: C.hollows.filter((q: any) => q !== h).map((q: any) => `${q.kind[0]}${q.pack ? 'p' : ''}:${q.state}@${Math.hypot(q.x - h.x, q.z - h.z) | 0}`) }
       h.state = 'chase'; h.pack = undefined
-      const r: any = { sank: false, risen: false, d1: -1, wound: false }
+      const r: any = { sank: false, risen: false, d1: -1, wound: false, pre }
       const iv = setInterval(() => { const a = (window as any).__ather.state(); C.keeper.hp = C.keeper.maxHp
         if (h.rise !== undefined && h.y - y0 < -1) r.sank = true
         if (h.rises && h.rise === undefined && !r.risen) { r.risen = true; r.d1 = Math.hypot(h.x - a.px, h.z - a.pz); r.st = h.state }
