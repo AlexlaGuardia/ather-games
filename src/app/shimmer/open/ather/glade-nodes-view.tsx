@@ -8,7 +8,7 @@ import { useEffect } from 'react'
 const OFF = { x: 0, z: 0 }
 export function GladeNodesView({ nodes, focus }: { nodes: GladeNodes; focus: React.MutableRefObject<{ x: number; z: number }> }) {
   useEffect(() => {   // M272 s1 probe (m272-garden-clear-check): the gathering nodes this view draws
-    const g = window as unknown as { __gatherNodes?: unknown }, p = { trees: nodes.trees.length, crystals: nodes.crystals.length }
+    const g = window as unknown as { __gatherNodes?: unknown }, p = { trees: nodes.trees.length, crystals: nodes.crystals.length, kinds: nodes.crystals.map(c => c.kind) }   // M355: kinds
     g.__gatherNodes = p
     return () => { if (g.__gatherNodes === p) delete g.__gatherNodes }
   }, [nodes])

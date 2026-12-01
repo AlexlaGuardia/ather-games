@@ -107,6 +107,11 @@ async function main() {
   store.set('u:alex:open.gladespent.v1', '{"glade:n1:raw":"x","glade:n2:raw":null}'); store.set('u:alex:open.gladework.v1', '[1]'); store.set('u:alex:open.gladeloot.v1', '7'); reload()
   ok(!P.isMined('glade:n1:raw', now) && !C.workOf('crystal', 'glade:n1:raw', now) && L.lootNow(now, 'glade').length === 0, 'rubbish is a fresh copy')
 
+  // M355 (Alex 12-01: "a pure mana core node that i thought we shelved"): the PUBLISHED Glade stands no node of a kind with none (M281)
+  const { readFileSync } = await import('node:fs')
+  const glade = B.cleanProps(JSON.parse(readFileSync(`${process.cwd()}/src/app/shimmer/world/glade-edits.json`, 'utf-8')))
+  const kinds = N.gladeNodes(glade, () => 0).crystals.map(c => c.kind)
+  ok(kinds.length > 0 && kinds.every(k => !P.NODELESS.includes(k)), `the published Glade stands a nodeless kind: ${kinds.join(',')}`)
   if (fails.length) { console.error(`glade-nodes: ${pass} pass, ${fails.length} FAIL`); for (const f of fails) console.error('  ✗ ' + f); process.exit(1) }
   console.log(`glade-nodes: ${pass}/0`); process.exit(0)
 }

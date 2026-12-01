@@ -63,6 +63,8 @@ export const SEEP_SHARE: Record<SeepKind, number> = { seep_s: 0.6, seep_m: 0.3, 
  *  seep (they have no nodes of their own). Chance per large-seep harvest, ONE roll: [0, ather) = Ather Crystal, [ather, ather+pure)
  *  = Pure Mana Core. A small or medium seep never rolls it. Placeholder numbers (Jin's, the one dial). */
 export const SEEP_RARE_DROPS = { ather: 0.005, pure: 0.04 } as const
+/** ★ M355: the kinds with NO node of their own (M281 above): no layout may stand one (the Glade's v17 still had both, Alex 12-01) */
+export const NODELESS: readonly CrystalKind[] = ['pure', 'ather']
 /** the item a large-seep rare roll `u` (0..1) lands on, or null */
 export const seepRareDrop = (u: number): 'ather_crystal' | 'pure_mana_core' | null =>
   u < SEEP_RARE_DROPS.ather ? 'ather_crystal' : u < SEEP_RARE_DROPS.ather + SEEP_RARE_DROPS.pure ? 'pure_mana_core' : null
