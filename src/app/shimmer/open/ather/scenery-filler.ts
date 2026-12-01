@@ -105,6 +105,20 @@ function station(): G {
     tone(box(0.16, 0.22, 0.16, 1.05, 2.25, -0.2), '#c49a46', r, 0.04), tone(box(0.1, 0.12, 0.1, 1.05, 2.22, -0.2), '#f0d27a', r, 0.02))
   return join(parts)
 }
+// ── M345 s2: the CARD TABLE (props as POI 'cards', world/prop-roles.ts): a square plank table on one pedestal with a green baize top,
+//    the deck in the middle, a card dealt at each seat and a block stool at each side (12 boxes: the kit's triangle budget). Blocks at
+//    the table only (the stools are walkable).
+function cardTable(): G {
+  const r = rng(23), parts = [tone(box(1.1, 0.06, 1.1, 0, 0.77, 0), '#7a5a36', r, 0.06), tone(box(0.92, 0.012, 0.92, 0, 0.806, 0), '#2f5a3c', r, 0.05),
+    tone(box(0.2, 0.74, 0.2, 0, 0.37, 0), '#6b4e2e', r, 0.08),
+    tone(box(0.09, 0.04, 0.13, 0, 0.832, 0, 0, 0.3), '#e9dfc6', r, 0.03)]   // the deck
+  for (let k = 0; k < 4; k++) {
+    const a = k * Math.PI / 2, cx = Math.sin(a), cz = Math.cos(a)
+    parts.push(tone(box(0.09, 0.006, 0.13, cx * 0.32, 0.815, cz * 0.32, 0, a + 0.2), '#e9dfc6', r, 0.03),   // a dealt card
+      tone(box(0.38, 0.46, 0.38, cx * 0.91, 0.23, cz * 0.91, 0, a), '#a5834f', r, 0.06))   // its stool
+  }
+  return join(parts)
+}
 // ── a blank sign: a post, a planked board, no words
 function sign(boards: readonly string[] = ['#a5834f', '#ad8b57', '#9c7b49']): G {
   const r = rng(9), parts = [tone(box(0.13, 1.85, 0.13, 0, 0.625, -0.02), '#866641', r, 0.1)]
@@ -169,14 +183,14 @@ function waterLily(): G {
 
 const MAKE: Readonly<Record<string, () => G>> = {
   'rock-small': () => rock('s'), 'rock-medium': () => rock('m'), 'rock-large': () => rock('l'),
-  'lily-pads': lilyPads, 'water-lily': waterLily, 'log-fallen': logFallen, stump, fence, 'fence-corner': fenceCorner, register, station, sign: () => sign(), reeds, 'grass-tall': grass,
+  'lily-pads': lilyPads, 'water-lily': waterLily, 'log-fallen': logFallen, stump, fence, 'fence-corner': fenceCorner, register, station, 'card-table': cardTable, sign: () => sign(), reeds, 'grass-tall': grass,
   // M332: the three radio studios' signs (the sign's shape, each studio's board colour; the words are owed: a texture pass)
   'studio-lastdark': () => sign(['#33456e', '#3b4e7a', '#2d3d62']), 'studio-duskfall': () => sign(['#a8622c', '#b56d33', '#9a5826']), 'studio-deep-night': () => sign(['#4a2a4a', '#553154', '#3f2440']),
   'flowers-white': () => flowers('#f4f1e6', '#e8b93c', 31), 'flowers-yellow': () => flowers('#f2c63d', '#9a5f22', 37), 'flowers-violet': () => flowers('#9a78d6', '#f0d27a', 41),
 }
 export const FILLER_IDS = Object.keys(MAKE)
 /** M286 s2: baked contact shade per piece (metres above the ground it reaches); plants and water lilies keep their colour untouched */
-export const FILLER_AO: Readonly<Record<string, number>> = { 'rock-small': 0.18, 'rock-medium': 0.35, 'rock-large': 0.6, 'log-fallen': 0.3, stump: 0.25, fence: 0.3, 'fence-corner': 0.3, sign: 0.3, register: 0.3, station: 0.3, 'studio-lastdark': 0.3, 'studio-duskfall': 0.3, 'studio-deep-night': 0.3 }
+export const FILLER_AO: Readonly<Record<string, number>> = { 'rock-small': 0.18, 'rock-medium': 0.35, 'rock-large': 0.6, 'log-fallen': 0.3, stump: 0.25, fence: 0.3, 'fence-corner': 0.3, sign: 0.3, register: 0.3, station: 0.3, 'card-table': 0.3, 'studio-lastdark': 0.3, 'studio-duskfall': 0.3, 'studio-deep-night': 0.3 }
 export function fillerGeometry(id: string): G { const f = MAKE[id]; if (!f) throw new Error(`no filler piece ${id}`); const g = f(), r = FILLER_AO[id]; return r ? bakeAO(g, { radius: r }) : g }
 let mat: THREE.MeshLambertMaterial | null = null
 export const fillerMaterial = () => (mat ??= new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }))

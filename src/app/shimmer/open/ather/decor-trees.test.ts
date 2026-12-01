@@ -62,7 +62,7 @@ for (const map of SCENERY_MAPS) {
   ok(pal === (map === 'glade' ? 'decor:mirebough' : map === 'green' ? 'decor:pearlwood' : ''), `${map} kit decor trees: ${pal || 'none'}`)   // M272 s1b: the Green has its kit
 }
 ok(placeableOn('glade', 'decor:mirebough') && !placeableOn('wilds', 'decor:mirebough') && !placeableOn('green', 'decor:mirebough') && !placeableOn('glade', 'decor:pearlwood') && !placeableOn('wilds', 'decor:pearlwood') && placeableOn('green', 'decor:pearlwood'), 'Mirebough: the Glade only; Pearlwood: the Green only (its Creative map, M272 s1b)')
-ok(SCENERY.filter(s => s.only && s.only !== 'nyx').every(s => 'decor' in s.model) && SCENERY.filter(s => s.only === 'nyx').map(s => s.k).join() === 'filler:register,filler:station', 'only decor trees are garden-exclusive; Nyx keeps its register (M335) + station (M336)')
+ok(SCENERY.filter(s => s.only && s.only !== 'nyx').every(s => 'decor' in s.model) && SCENERY.filter(s => s.only === 'nyx').map(s => s.k).join() === 'filler:register,filler:station,filler:card-table', 'only decor trees are garden-exclusive; Nyx keeps its register (M335) + station (M336) + card table (M345)')
 // the store keeps one, and the Glade's game draws it where it was put
 ok(cleanProps({ props: [P('mirebough', { s: 1.4, q: 1 })] }).length === 1, 'the store accepts a placed Mirebough')
 { const [p] = sceneryPlaced([P('mirebough')], (x, z) => x + z * 0); ok(!!p && p.y === 10, 'it stands on the ground under it') }

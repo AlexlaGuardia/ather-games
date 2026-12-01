@@ -79,6 +79,9 @@ export const FILLER: Readonly<Record<string, Omit<SceneryKind, 'k' | 'model'>>> 
   // BETA M336: the TRAVELERS STATION (props as POI s2, world/prop-roles.ts 'station'): a flagstone pad under a two-post sign frame; on Nyx
   // only. The first published one is the new keeper's landing, Veyra stands at it and the first pitstop points at it. Blocks at its posts.
   station: { group: 'Props', label: 'Travelers Station', w: 2.6, d: 1.6, h: 2.6, solid: true, only: 'nyx', role: 'station', arms: [{ x: -1.05, z: -0.4, w: 0.2, d: 0.2, h: 2.4 }, { x: 1.05, z: -0.4, w: 0.2, d: 0.2, h: 2.4 }] },
+  // BETA M345: the CARD TABLE (props as POI s2, world/prop-roles.ts 'cards'): a baize table and four stools; on Nyx only, where E at a
+  // placed one sits you down at Magii (the tavern card game, /magii). Blocks at the table, not the stools.
+  'card-table': { group: 'Props', label: 'Card table', w: 2.2, d: 2.2, h: 0.85, solid: true, only: 'nyx', role: 'cards', box: { w: 1.1, d: 1.1, h: 0.8 } },
   // BETA M332: the radio studios' signs (lark 11-30e C, MAIN): Alex places a studio in a heartland Nyx town with one; role 'studio' (M330)
   ...Object.fromEntries(STUDIOS.map(st => [`studio-${st.id}`, { group: 'Fences and signs' as const, label: st.sign, w: 1.13, d: 0.23, h: 1.55, solid: true, box: { w: 0.3, d: 0.3, h: 1.5 }, role: STUDIO_ROLE }])),
 }

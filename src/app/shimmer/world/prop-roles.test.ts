@@ -1,11 +1,11 @@
 // BETA M335 s1: props as POI, the shop register. Run: npx tsx src/app/shimmer/world/prop-roles.test.ts
 import { readFileSync } from 'node:fs'
-import { KIND_ROLE, PROP_ROLES, REGISTER_KIND, SHOP_ROLE, poiPrompt, propPois, registerShops, roleDef, roleOfPiece } from './prop-roles'
+import { CARD_TABLE_KIND, CARDS_ROLE, MAGII_DEED, KIND_ROLE, PROP_ROLES, REGISTER_KIND, SHOP_ROLE, poiPrompt, propPois, registerShops, roleDef, roleOfPiece } from './prop-roles'
 import { addProp, changeProp, cleanProp, cleanProps, propsCanon, type Prop } from './builder-props'
 import { FRONT_SHOPS } from '../open/business/doors'
 import { SCENERY_BY, isSolid, paletteOf, placeableOn } from '../open/ather/scenery'
 import { FILLER_IDS, fillerGeometry } from '../open/ather/scenery-filler'
-import { nyxLayerProps, nyxTestRegister } from '../open/continent/nyx-layer'
+import { nyxLayerProps, nyxTestCardTable, nyxTestRegister } from '../open/continent/nyx-layer'
 
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
@@ -61,6 +61,21 @@ ok(/<PropPois items=\{nyxScenery\} open=\{deed\} onOpen=\{k => \(k === STATION_D
 ok(/!!poiReachRef\.current/.test(page), 'page: E at a register is not also the car\'s E')
 const pm = rd('../dev/editors/place-mode.tsx')
 ok(/data-testid="poi-ref"/.test(pm) && /KIND_ROLE\[c\.hand\.k\]/.test(pm), 'builder: a register goes down a shop; a selected one shows its shop picker')
+
+// ── M345 s2: the CARD TABLE: a code-built Nyx piece whose role 'cards' sits you down at Magii (the card game at /magii)
+{ const C = SCENERY_BY.get(CARD_TABLE_KIND), tab = (o: Partial<Prop> = {}): Prop => ({ id: 'p7', k: CARD_TABLE_KIND, x: 1, z: 2, q: 0, s: 1, ...o })
+  ok(!!C && C.group === 'Props' && C.label === 'Card table' && FILLER_IDS.includes('card-table') && isSolid(tab()), `the card table is a solid palette piece (${C?.label})`)
+  const g = fillerGeometry('card-table'); g.computeBoundingBox(); const b = g.boundingBox!
+  ok(Math.abs(b.max.y - b.min.y - C!.h) < 0.06 && Math.abs(b.max.x - b.min.x - C!.w) < 0.06 && Math.abs(b.max.z - b.min.z - C!.d) < 0.06, 'its size matches the shape')
+  ok(placeableOn('nyx', CARD_TABLE_KIND) && !placeableOn('wilds', CARD_TABLE_KIND) && paletteOf('nyx').some(s => s.k === CARD_TABLE_KIND), 'Nyx only, in the Nyx kit')
+  ok(KIND_ROLE[CARD_TABLE_KIND] === CARDS_ROLE && roleOfPiece(tab()) === CARDS_ROLE && !roleDef(tab())?.choices, 'a card table is role cards by its kind, with no picker')
+  const cp = propPois([tab(), reg({ id: 'p2', shopId: 'gunshop' })])
+  ok(cp.length === 2 && cp[0].id === 'p7' && cp[0].open === MAGII_DEED && poiPrompt(cp[0]) === 'E · Sit down' && cp[0].chip === 'sit down', `E · Sit down -> ${MAGII_DEED} (${JSON.stringify(cp[0])})`)
+  ok(propPois(nyxLayerProps({ props: [tab()] }))[0]?.open === MAGII_DEED, 'the published Nyx layer keeps it')
+  const tt = nyxTestCardTable(5, 6); ok(!!tt && tt.k === CARD_TABLE_KIND && propPois([tt])[0]?.open === MAGII_DEED, '?nyxtestcards makes one card table')
+  ok(/deed === MAGII_DEED && <CardTableView onClose=\{\(\) => setDeed\(null\)\} \/>/.test(page), 'page: the cards deed opens the card table view')
+  const v = rd('../open/continent/card-table-view.tsx')
+  ok(/<iframe[^>]*src="\/magii"/.test(v) && /data-testid="card-table-leave"/.test(v) && /Escape/.test(v), 'the view frames /magii, with Leave and Esc') }
 
 if (fails) { console.log(`\n${fails} FAILED`); process.exit(1) }
 console.log('\nALL PASS')

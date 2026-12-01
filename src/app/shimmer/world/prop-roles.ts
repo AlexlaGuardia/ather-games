@@ -15,6 +15,10 @@ export const REGISTER_KIND = 'filler:register'
 export const SHOP_ROLE = 'shop'
 export const STATION_KIND = 'filler:station'
 export const STATION_ROLE = 'station'
+// M345: the card table: E sits you down at Magii (the tavern card game, /magii) over the world; the page's deed is MAGII_DEED
+export const CARD_TABLE_KIND = 'filler:card-table'
+export const CARDS_ROLE = 'cards'
+export const MAGII_DEED = 'cards:magii'
 /** the Station's door key: the one Rune Hold's Station building had (door-talk, Veyra, the chain all read it) */
 export const STATION_DOOR = 'front:station'
 
@@ -55,7 +59,9 @@ export const PROP_ROLES: Readonly<Record<string, RoleDef>> = {
   },
   // M336 s2: the Travelers Station piece: E at it is the Station's own door (Veyra talks there while the opening chain has her lines)
   [STATION_ROLE]: { label: 'Station', use: () => ({ name: FRONT_SHOPS.station.name, chip: 'go in', open: STATION_DOOR }) },
-  // next slices: table (the Kindled Mug's card table), studio (M332's radio studio sign). One entry each.
+  // M345 s2: the card table: E sits you down at Magii (continent/card-table-view.tsx opens /magii over the world)
+  [CARDS_ROLE]: { label: 'Card table', use: () => ({ name: 'Sit down', chip: 'sit down', open: MAGII_DEED }) },
+  // next slice: studio (M332's radio studio sign). One entry.
 }
 export const roleDef = (p: Pick<Prop, 'k' | 'role'>): RoleDef | null => { const r = roleOfPiece(p); return r ? PROP_ROLES[r] ?? null : null }
 
