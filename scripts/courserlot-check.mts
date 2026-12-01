@@ -67,6 +67,10 @@ res.beforeE = await p.evaluate(() => { const w = window as any, f = w.__drive.fo
 await p.keyboard.press('KeyE'); await sleep(2500)
 res.lotOpenAfterE = await p.evaluate(() => !!document.querySelector('[data-panel="courser-lot"]'))
 res.onFootAfterF = await p.evaluate(() => { const f = (window as any).__drive.foot; return typeof f === 'function' ? f() : f })
+// M343: G reads the HUD's in-car state (footRef = hud.foot, published at 8 Hz of FRAME time), not __drive's mode. On a very slow
+// renderer (the box's swiftshader, well under 1 fps) the HUD had not flipped 2.5 s after E and G was ignored. Wait for the HUD
+// itself to say in-car (the stopped-courser prompt reads "Get out") before G; at real frame rates this is immediate.
+res.hudInCar = await poll(async () => /Get out/.test(await p.evaluate(() => document.querySelector('[data-hud="prompt"]')?.textContent ?? '')), 30000)
 await p.keyboard.press('KeyG'); await sleep(1500)
 res.garagePanel = !!(await p.$('[data-panel="garage"]'))
 res.garage = await poll(async () => !!(await p.$('[data-panel="garage"] [data-courser="dray"]')), 15000)
@@ -80,6 +84,6 @@ res.mapMarks = await p.evaluate(() => document.querySelector('[data-map="base"]'
 const fa = res.fleetAfterBuy as { owned: string[]; active: string } | null, fp = res.fleetAfterPick as typeof fa
 const pass = !!res.reach && !!res.panel && res.make === 'ashcombe' && (res.models as string[]).join() === 'dray,tally' && res.buy === true
   && res.marksAfter === SEED - DRAY.price && !!fa && fa.owned.includes('dray') && fa.active === 'darter' && res.again === true
-  && !!res.garage && /Dray/.test(String(res.garageTitle)) && fp?.active === 'dray'
+  && !!res.hudInCar && !!res.garage && /Dray/.test(String(res.garageTitle)) && fp?.active === 'dray'
   && (res.topDray as number) < (res.topDarter as number) - 2 && String(res.mapMarks ?? '').includes(KEY) && errs.length === 0
 await done(pass, pass ? 'PASS' : 'FAIL')
