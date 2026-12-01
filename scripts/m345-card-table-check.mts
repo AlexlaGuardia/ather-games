@@ -108,13 +108,18 @@ async function gameLeg() {
   const p = await open(`&nyxtestcards=${spot.x},${spot.z}&nyxclear=0`, 'game')
   const pois = await p.evaluate(() => (window as W).__propPois?.pois() ?? null) as any[] | null
   ok(!!pois && pois.length === 1 && pois[0].open === 'cards:magii' && pois[0].role === 'cards', `the card table is one E point -> cards:magii (${JSON.stringify(pois?.map(x => [x.id, x.open, x.name]))})`)
-  let reach: any = null
+  let reach: any = null, reachPitch = -0.35
   for (const pitch of [-0.35, -0.5, -0.2]) {
     await p.evaluate((x: number, z: number, pt: number) => (window as W).__drive.footTp(x, z + 2.2, 0, pt), spot.x, spot.z, pitch)
-    if (await poll(async () => !!(await p.evaluate(() => (window as W).__propPois?.reach() ?? null)), 20000)) { reach = await p.evaluate(() => (window as W).__propPois.reach()); break }
+    if (await poll(async () => !!(await p.evaluate(() => (window as W).__propPois?.reach() ?? null)), 20000)) { reach = await p.evaluate(() => (window as W).__propPois.reach()); reachPitch = pitch; break }
   }
   ok(reach?.open === 'cards:magii', `walking up to it puts it in reach (${reach?.name ?? 'none'})`)
-  ok(await p.evaluate(() => document.body.innerText.includes('E · Sit down')), "the prompt reads 'E · Sit down'")
+  // the prompt is said once on reach; a new keeper's tutorial tip can take the message line, so step off and back once to re-say it
+  const said = () => poll(async () => p.evaluate(() => document.body.innerText.includes('E · Sit down')), 8000)
+  let prompt = await said()
+  if (!prompt && reach) { await p.evaluate((x: number, z: number) => (window as W).__drive.footTp(x, z + 6, Math.PI, -0.1), spot.x, spot.z); await sleep(1500)
+    await p.evaluate((x: number, z: number, pt: number) => (window as W).__drive.footTp(x, z + 2.2, 0, pt), spot.x, spot.z, reachPitch); prompt = await said() }
+  ok(prompt, "the prompt reads 'E · Sit down'")
   try { await p.screenshot({ path: `${out}/game-table.png` }) } catch { /* slow frame */ }
   await p.keyboard.press('KeyE')
   ok(await poll(async () => p.evaluate(() => !!document.querySelector('[data-panel="card-table"] iframe')), 20000), 'E opens the card table view over the world')
