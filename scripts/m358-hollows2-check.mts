@@ -64,15 +64,17 @@ try {
   // play-M358shots: the shots are for Alex's look, so each is AIMED at its Hollow (they used to show the gate) with the desktop
   // "Click to play" card's node hidden for the shot only. The helper must leave the game as it found it: run 1201-192417 did the real
   // canvas click (pointer lock = played) and left the camera pitched down after the ring shot, and legs 5 + 6 stopped passing. So no
-  // click, the card is put back, and the yaw goes back with pitch 0. The asserts never read the aim.
+  // click, the card is put back, and the camera looks back along its old heading, level. The asserts never read the aim.
   const shot = async (pg: any, name: string, pick: string) => {
     const h = await pg.evaluate(`(() => { const C = window.__ather.combat(); const h = ${pick}; return h ? { x: h.x, z: h.z } : null })()`).catch(() => null)
-    const yaw0 = await pg.evaluate(() => (window as any).__ather.state().yaw).catch(() => null)
+    const f0 = await pg.evaluate('window.__ather.camAim()').catch(() => null) as { x: number; z: number; cx: number; cz: number } | null
     if (h) await aimAt(pg, h.x, h.z, 0.9).catch(() => {})
     await pg.evaluate(() => { for (const d of document.querySelectorAll<HTMLElement>('div')) if ([...d.childNodes].some(n => n.nodeType === 3 && /Click to play/i.test(n.textContent ?? ''))) { let c: HTMLElement = d; for (let k = 0; k < 4 && c.parentElement && c.parentElement !== document.body && /rgba\(0, 0, 0, 0\)|transparent/.test(getComputedStyle(c).backgroundColor); k++) c = c.parentElement; c.dataset.m358hid = c.style.visibility; c.style.visibility = 'hidden' } }).catch(() => {})
     await pg.screenshot({ path: `${out}/${name}` }).catch(() => {})
     await pg.evaluate(() => { for (const c of document.querySelectorAll<HTMLElement>('[data-m358hid]')) { c.style.visibility = c.dataset.m358hid ?? ''; delete c.dataset.m358hid } }).catch(() => {})
-    if (typeof yaw0 === 'number') await pg.evaluate((y: number) => (window as any).__ather.look(y, 0), yaw0).catch(() => {})
+    // __ather.spawn(dx, dz) walks the camera's world direction UNNORMALISED: a camera left pitched down at a Hollow put the next
+    // leg's '12 m' stray inside its 9 m sink reach (run 1201-193838: alone, never sank). Look back along the old heading, level.
+    if (f0) { const hl = Math.hypot(f0.x, f0.z) || 1; await aimAt(pg, f0.cx + (f0.x / hl) * 20, f0.cz + (f0.z / hl) * 20, 1.6).catch(() => {}) }
   }
   const C = (f: string) => p.evaluate(`(() => { const C = window.__ather.combat(); ${f} })()`) as Promise<any>
   ok(await C('return C.hollows2 === true'), '0. ?hollows2=1 reached the fight (combat.hollows2)')
