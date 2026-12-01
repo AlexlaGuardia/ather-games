@@ -178,6 +178,7 @@ async function movesLeg(base: Record<string, unknown>, rule: Record<string, unkn
 const SHOTS = process.argv.includes('--shots'), OUT = flag('--out', '/tmp/m357-shots'), HOURS = flag('--hours', '13,23').split(',').map(Number)
 async function shotsLeg(base: Record<string, unknown>, rule: Record<string, unknown>) {
   const { mkdirSync } = await import('node:fs'); mkdirSync(OUT, { recursive: true })
+  const { dismissStartCard } = await import('./lib/start-card.mts')
   for (const hr of HOURS) {
     const tag = hr >= 20 || hr < 5 ? 'night' : 'day'
     const h = await open('H' + hr, rid('p_zz'), { ...base, 'ather.spreadmap.v1': { v: 1, seen: {}, first: true, grey: {}, rule } }, '')
@@ -195,45 +196,63 @@ async function shotsLeg(base: Record<string, unknown>, rule: Record<string, unkn
     const K = wm.filter(k => k.infected && k.d > 60 && Math.abs(k.x - me.x) < 400 && Math.abs(k.z - me.z) < 400).sort((a, b) => a.d - b.d)[0]
     ok(K, `s${hr}. a grey node (${K?.id})`); if (!K) throw new Error('no node')
     await near(h, K.x, K.z + 13)
+    // the desktop "Click to play" card sits over the middle of every frame until the canvas takes the pointer (a real click)
+    ok(await dismissStartCard(h).then(() => true, e => (console.log('   ' + String(e)), false)), `s${hr}. the Click to play card is gone`)
     ok(await poll(async () => (await champ(h))?.node === K.id && (await champ(h))?.state !== 'rise', 90000), `s${hr}. its champion is up`)
     const hold = () => h.evaluate(() => { const q = (window as any).__ather.combat().champ; if (q && q.state !== 'windup' && q.state !== 'act') { q.state = 'idle'; q.t = 999 } })
-    // the camera: the keeper stands off to one side of the line to the champion, facing it, so the body is not behind the keeper
-    const frame = async (dist = 12, side = 5, pitch = 0.1) => h.evaluate((d: number, sd: number, pt: number) => { const A = (window as any).__ather, q = A.combat().champ
-      const ox = q.x, oz = q.z, x = ox + sd, z = oz + d, k = A.combat().keeper; k.maxHp = 1e6; k.hp = 1e6
-      A.tp(x, z, Math.atan2(-(ox - x), -(oz - z))); A.look(Math.atan2(-(ox - x), -(oz - z)), pt) }, dist, side, pitch)
-    const snap = async (name: string) => { await sleep(700); await h.screenshot({ path: `${OUT}/${name}-${tag}.png` }); console.log(`   shot ${name}-${tag}`) }
+    // PIN: hold the champion exactly as it is now (place, state, tell, tear, rouse) while the keeper is placed and the frame is taken
+    const pin = () => h.evaluate(() => { const w = window as any, q = w.__ather.combat().champ, s = { x: q.x, z: q.z, state: q.state, attack: q.attack, t: q.t, tearing: q.tearing, rouseP: q.rouseP, root: q.root, yaw: q.yaw }
+      clearInterval(w.__pin); w.__pin = setInterval(() => Object.assign(q, s), 5) })
+    const unpin = () => h.evaluate(() => { clearInterval((window as any).__pin) })
+    // the camera is the keeper's eye (first person, as a player sees it): stand `dist` m off the target along bearing `ang` (0 = +z),
+    // face it, pitch to its middle; turn the bearing while a tree stands in the way (the prune prompt) or the ground hides it
+    const frame = async (tx: number, tz: number, ty: number, dist: number, ang: number) => {
+      for (const dA of [0, 0.5, -0.5, 1.0, -1.0, 1.6]) {
+        const r = await h.evaluate((tx: number, tz: number, ty: number, d: number, a: number) => { const A = (window as any).__ather, k = A.combat().keeper; k.maxHp = 1e6; k.hp = 1e6
+          const x = tx + Math.sin(a) * d, z = tz + Math.cos(a) * d, yaw = Math.atan2(-(tx - x), -(tz - z)); A.tp(x, z, yaw)
+          const eye = A.state().py + 1.6; A.look(yaw, Math.atan2(ty - eye, d)); return { eye } }, tx, tz, ty, dist, ang + dA)
+        await sleep(900)
+        const tree = await h.evaluate(() => /prune|fell|chop/i.test([...document.querySelectorAll('div')].filter(d => d.children.length === 0).map(d => d.textContent).join('|')))
+        if (!tree) return r
+      }
+      return null
+    }
+    const atChamp = async (dist: number, ang: number) => { const q = (await champ(h))!; const y = await h.evaluate(() => (window as any).__ather.combat().champ.y); return frame(q.x, q.z, y + 2.6, dist, ang) }
+    const snap = async (name: string) => { await sleep(600); await h.screenshot({ path: `${OUT}/${name}-${tag}.png` }); console.log(`   shot ${name}-${tag}`) }
+    const A0 = 0.35   // the bearing the frames are taken from (a three-quarter view, off the keeper's approach line)
     // 1 rooted
-    await hold(); await frame(); await sleep(1500); await hold(); await snap('1-rooted')
+    await hold(); await pin(); await atChamp(13, A0); await snap('1-rooted'); await unpin()
     // 2 the rouse tremor (rouseP up, not yet tearing), 3 the tear: hurt it with rounds put in the sim (m156's blow)
     const shoot = () => h.evaluate(() => { const c = (window as any).__ather.combat(), q = c.champ; if (!q) return; for (let i = 0; i < 2; i++) c.rounds.push({ x: q.x + 2.2, y: q.y + 2.3, z: q.z, vx: -60, vy: 0, vz: 0, life: 0.5, dmg: 60, crit: 60 }) })
     const rp = () => h.evaluate(() => { const q = (window as any).__ather.combat().champ; return { r: q.rouseP ?? 0, t: !!q.tearing, root: q.root } })
     const tr = await poll(async () => { await tough(h); const s = await rp(); if (s.t || s.root === 0) return true; if (s.r < 0.5) await shoot(); return s.r >= 0.5 }, 60000)
-    { const s = await rp(); ok(tr && s.r > 0.25, `s${hr}. the rouse tremor (rouseP ${s.r.toFixed(2)}, tearing ${s.t})`); if (!s.t && s.root === 1) await snap('2-tremor') }
+    { const s = await rp(); ok(tr && s.r > 0.25, `s${hr}. the rouse tremor (rouseP ${s.r.toFixed(2)}, tearing ${s.t})`); if (!s.t && s.root === 1) { await pin(); await atChamp(13, A0); await snap('2-tremor'); await unpin() } }
     const te = await poll(async () => { await tough(h); const s = await rp(); if (!s.t && s.root === 1) await shoot(); return s.t }, 60000)
-    ok(te, `s${hr}. the TEAR winds up`); if (te) await snap('3-tear')
-    // 4 torn free: off the column, the column left standing at the node; frame both from the side
-    const fr = await poll(async () => { await tough(h); const q = await champ(h); return q && q.root === 0 && Math.hypot(q.x - q.nx, q.z - q.nz) > 3 }, 60000)
+    ok(te, `s${hr}. the TEAR winds up`); if (te) { await pin(); await atChamp(13, A0); await snap('3-tear'); await unpin() }
+    // 4 torn free: off the column, the column left standing at the node; framed from the side so both show
+    const fr = await poll(async () => { await tough(h); const q = await champ(h); return q && q.root === 0 && Math.hypot(q.x - q.nx, q.z - q.nz) > 4 }, 60000)
     ok(fr, `s${hr}. torn free, off its column`)
-    await hold()
-    await h.evaluate(() => { const A = (window as any).__ather, q = A.combat().champ, mx = (q.x + q.nx) / 2, mz = (q.z + q.nz) / 2
-      const ux = q.x - q.nx, uz = q.z - q.nz, l = Math.hypot(ux, uz) || 1, px = -uz / l, pz = ux / l, x = mx + px * 15, z = mz + pz * 15
-      A.tp(x, z, Math.atan2(-(mx - x), -(mz - z))); A.look(Math.atan2(-(mx - x), -(mz - z)), 0.08) })
-    await sleep(1500); await hold(); await snap('4-free')
-    // 5 a lunge wind-up, facing the keeper
-    await frame(11, 4, 0.1); await sleep(800); await hold()
+    await hold(); await pin()
+    { const q = (await champ(h))!, y = await h.evaluate(() => (window as any).__ather.combat().champ.y), ux = q.x - q.nx, uz = q.z - q.nz
+      await frame((q.x + q.nx) / 2, (q.z + q.nz) / 2, y + 2.2, 17, Math.atan2(-uz, ux) + 0.25) }
+    await snap('4-free'); await unpin()
+    // 5 a lunge wind-up toward the keeper, held at ~3/4 of its tell
+    await hold(); await pin(); await atChamp(11, A0); await unpin()
     await h.evaluate(() => { const A = (window as any).__ather, C = A.combat(), q = C.champ, s = A.state(), l = Math.hypot(s.px - q.x, s.pz - q.z) || 1
-      q.ax = (s.px - q.x) / l; q.az = (s.pz - q.z) / l; q.queue = []; q.attack = 'lunge'; q.state = 'windup'; q.t = 0.2
-      ;(window as any).__pin = setInterval(() => { q.state = 'windup'; q.attack = 'lunge'; q.t = 0.2 }, 10) })   // held at ~3/4 of its tell while the frame is taken
+      q.ax = (s.px - q.x) / l; q.az = (s.pz - q.z) / l; q.queue = []; q.attack = 'lunge'; q.state = 'windup'; q.t = 0.2 })
     ok(await poll(async () => (await champ(h))?.state === 'windup', 5000), `s${hr}. lunge wind-up`)
-    await snap('5-lunge-windup'); await h.evaluate(() => { clearInterval((window as any).__pin); const q = (window as any).__ather.combat().champ; q.state = 'idle'; q.t = 999 })
-    await poll(async () => (await champ(h))?.state !== 'windup' && (await champ(h))?.state !== 'act', 20000); await hold()
-    // 6 the volley mid-arc over its marked line (aimed past the keeper, so the line lies between)
-    await frame(16, 7, 0.14); await sleep(1500); await hold()
-    const v = await h.evaluate(() => new Promise(res => { const C = (window as any).__ather.combat(), q = C.champ, s = (window as any).__ather.state()
-      const l = Math.hypot(s.px - q.x, s.pz - q.z) || 1; q.ax = (s.px - q.x) / l; q.az = (s.pz - q.z) / l; q.queue = []; q.attack = 'volley'; q.state = 'windup'; q.t = 0.05
+    await pin(); await snap('5-lunge-windup'); await unpin(); await h.evaluate(() => { const q = (window as any).__ather.combat().champ; q.state = 'idle'; q.t = 999 })
+    // 6 the volley mid-arc over its marked line: aimed ACROSS the view (70 deg off the camera's line) so the line lies along the frame
+    await hold(); await pin()
+    const cam = await (async () => { const q = (await champ(h))!, y = await h.evaluate(() => (window as any).__ather.combat().champ.y)
+      const a = A0, dx = Math.sin(a + 1.2), dz = Math.cos(a + 1.2)   // the volley's heading
+      await frame(q.x + dx * 8, q.z + dz * 8, y + 2.5, 21, a); return { dx, dz } })()
+    await unpin()
+    const v = await h.evaluate((dx: number, dz: number) => new Promise(res => { const C = (window as any).__ather.combat(), q = C.champ
+      q.ax = dx; q.az = dz; q.queue = []; q.attack = 'volley'; q.state = 'windup'; q.t = 0.05
       let t0 = -1; const w0 = performance.now()
       const iv = setInterval(() => { const L = C.spits.filter((p: any) => p.lob); if (t0 < 0 && L.length) t0 = C.clock
-        if ((t0 >= 0 && C.clock - t0 > 1.3) || performance.now() - w0 > 60000) { clearInterval(iv); res({ n: L.length, dt: t0 < 0 ? -1 : C.clock - t0 }) } }, 20) })) as any
+        if ((t0 >= 0 && C.clock - t0 > 1.3) || performance.now() - w0 > 60000) { clearInterval(iv); res({ n: L.length, dt: t0 < 0 ? -1 : C.clock - t0 }) } }, 20) }), cam.dx, cam.dz) as any
     ok(v.n >= 8, `s${hr}. the volley in the air (${v.n} globs, ${v.dt.toFixed(2)} s after the fling)`)
     await h.screenshot({ path: `${OUT}/6-volley-${tag}.png` }); console.log(`   shot 6-volley-${tag}`)
     await h.browserContext().close()
