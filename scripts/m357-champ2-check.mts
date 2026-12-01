@@ -14,6 +14,7 @@ let fails = 0
 const ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
 const errs: string[] = []
 const BARE = process.argv.includes('--bare-guest'), QH = Q + (BARE ? '&hollows2=1' : '')   // world-flagsync: the host's url
+const MOVES = process.argv.includes('--moves')   // M357 s3: volley / swept lunge / knockback
 const GUEST = process.argv.includes('--guest') || BARE   // M357 s2: a 2-page party: the runner's champion as the GUEST draws it
 const CODE = GUEST ? 'HC' + Math.random().toString(36).slice(2, 7).toUpperCase().replace(/[^A-Z2-9]/g, 'X') : ''
 const rid = (p: string) => p + Math.random().toString(36).slice(2, 8), IDH = rid('p_zz'), IDN = rid('p_mm'), IDX = rid('p_aa')
@@ -110,11 +111,73 @@ async function guestLeg(base: Record<string, unknown>, rule: Record<string, unkn
   }
 }
 
+/** M357 s3 --moves (?champ2=1&hollows2=1): Alex's move notes on prod. m1 the VOLLEY: 8-9 globs lobbed onto marked spots in a line, each
+ *  lands ~3 s (combat clock) later, a keeper on a mark is splashed; m2 the free LUNGE hurts a keeper it passes THROUGH (it ends past
+ *  them); m3 KNOCKBACK: the slam shoves the keeper away (capped), and a walker's blow does too (hollows2). */
+async function movesLeg(base: Record<string, unknown>, rule: Record<string, unknown>) {
+  const h = await open('H', rid('p_zz'), { ...base, 'ather.spreadmap.v1': { v: 1, seen: {}, first: true, grey: {}, rule } }, '')
+  await load(h, Q + '&hollows2=1'); await wilds(h); await sleep(3000)
+  const wm = (await ev(h, '__ather', 'wmNodes')) as any[], me = await h.evaluate(() => { const s = (window as any).__ather.state(); return { x: s.px, z: s.pz } })
+  const K = wm.filter(k => k.infected && k.d > 60 && Math.abs(k.x - me.x) < 400 && Math.abs(k.z - me.z) < 400).sort((a, b) => a.d - b.d)[0]
+  ok(K, `m0. a grey node (${K?.id} @ ${Math.round(K?.d)} m)`); if (!K) throw new Error('no node')
+  await near(h, K.x, K.z + 13)
+  ok(await poll(async () => (await champ(h))?.node === K.id && (await champ(h))?.state !== 'rise', 90000), `m0. its champion is up (${JSON.stringify(await champ(h))})`)
+  const kp = () => h.evaluate(() => { const s = (window as any).__ather.state(), k = (window as any).__ather.combat().keeper; return { x: s.px, z: s.pz, hp: k.hp } })
+  const hold = () => h.evaluate(() => { const q = (window as any).__ather.combat().champ; if (q && (q.state === 'idle' || q.state === 'recover')) { q.state = 'idle'; q.t = 999 } })
+  // m1 the volley
+  await hold()
+  const v = await h.evaluate(() => new Promise(res => { const C = (window as any).__ather.combat(), q = C.champ, s = (window as any).__ather.state()
+    const l = Math.hypot(s.px - q.x, s.pz - q.z) || 1; q.ax = (s.px - q.x) / l; q.az = (s.pz - q.z) / l; q.queue = []; q.attack = 'volley'; q.state = 'windup'; q.t = 0.05
+    const r: any = { n: 0, marks: [], t0: -1, t1: -1, line: 0 }, w0 = performance.now()
+    const iv = setInterval(() => { const L = C.spits.filter((p: any) => p.lob)
+      if (r.t0 < 0 && L.length) { r.t0 = C.clock; r.n = L.length; r.marks = L.map((p: any) => [p.lob.tx, p.lob.tz]); r.y0 = Math.min(...L.map((p: any) => p.y - q.y))
+        const [a, b] = [r.marks[0], r.marks[r.marks.length - 1]], dx = b[0] - a[0], dz = b[1] - a[1], dl = Math.hypot(dx, dz) || 1
+        r.line = Math.max(...r.marks.map((m: number[]) => Math.abs((m[0] - a[0]) * dz - (m[1] - a[1]) * dx) / dl)) }
+      if (r.t0 >= 0 && !L.length && r.t1 < 0) r.t1 = C.clock
+      if (r.t1 >= 0 || performance.now() - w0 > 60000) { clearInterval(iv); q.state = 'idle'; q.t = 999; res(r) } }, 20) }))  as any
+  ok(v.n >= 8 && v.n <= 9 && v.line < 0.05, `m1. the VOLLEY: ${v.n} globs flung (from ${v.y0?.toFixed(1)} m up its body), landing spots on one line (off-line ${v.line?.toFixed(3)} m)`)
+  ok(v.t1 > 0 && v.t1 - v.t0 > 2.7 && v.t1 - v.t0 < 3.4, `m1. the arc: ${(v.t1 - v.t0).toFixed(2)} s of combat clock (Alex ~3 s)`)
+  // the AoE: stand on a mark of the next volley (the line runs to where the keeper is aimed, so aim it past the keeper's spot)
+  await hold()
+  const a = await h.evaluate(() => new Promise(res => { const A = (window as any).__ather, C = A.combat(), q = C.champ, k = C.keeper; k.maxHp = 1e6; k.hp = 1e6
+    const s = A.state(), l = Math.hypot(s.px - q.x, s.pz - q.z) || 1; q.ax = (s.px - q.x) / l; q.az = (s.pz - q.z) / l; q.queue = []; q.attack = 'volley'; q.state = 'windup'; q.t = 0.05
+    const r: any = { hp0: 1e6, hit: 0, mark: null }, w0 = performance.now()
+    const iv = setInterval(() => { const L = C.spits.filter((p: any) => p.lob)
+      if (!r.mark && L.length) { const m = L[Math.floor(L.length / 2)].lob; r.mark = [m.tx, m.tz]; A.tp(m.tx, m.tz); r.hp0 = k.hp }
+      if (r.mark && !L.length) { r.hit = r.hp0 - k.hp; clearInterval(iv); q.state = 'idle'; q.t = 999; res(r) }
+      if (performance.now() - w0 > 60000) { clearInterval(iv); res(r) } }, 20) })) as any
+  ok(a.mark && a.hit > 0, `m1. the SPLASH: a keeper standing on a marked spot is hurt (${a.hit}) when it lands`)
+  await h.screenshot({ path: '/tmp/m357-moves-volley.png' }).catch(() => {})
+  // m2 the swept lunge: torn free, it lunges THROUGH the keeper 5 m ahead
+  await near(h, K.x, K.z + 6); await hold()
+  const g = await h.evaluate(() => new Promise(res => { const A = (window as any).__ather, C = A.combat(), q = C.champ, k = C.keeper; k.maxHp = 1e6; k.hp = 1e6
+    q.root = 0; q.tearing = false; const s = A.state(), l = Math.hypot(s.px - q.x, s.pz - q.z) || 1; q.ax = (s.px - q.x) / l; q.az = (s.pz - q.z) / l; q.queue = []
+    q.attack = 'lunge'; q.state = 'act'; q.t = 0.45; q.hitDone = false; const x0 = q.x, z0 = q.z, hp0 = k.hp, w0 = performance.now()
+    const iv = setInterval(() => { if (q.state !== 'act' || performance.now() - w0 > 30000) { clearInterval(iv); const s2 = A.state(); res({ hit: hp0 - k.hp, went: Math.hypot(q.x - x0, q.z - z0), was: l, kick: Math.hypot(s2.px - s.px, s2.pz - s.pz) }); q.state = 'idle'; q.t = 999 } }, 20) })) as any
+  ok(g.hit > 0 && g.went > 2, `m2. the LUNGE hurts the keeper on its path (${g.hit}; it went ${g.went.toFixed(1)} m at a keeper ${g.was.toFixed(1)} m off)`)
+  // m3 knockback: the slam shoves the keeper away, capped
+  await near(h, K.x, K.z + 3.5); await hold(); await sleep(800)
+  const p0 = await kp()
+  await h.evaluate(() => { const C = (window as any).__ather.combat(), q = C.champ, s = (window as any).__ather.state(); q.ax = s.px - q.x; q.az = s.pz - q.z; const l = Math.hypot(q.ax, q.az) || 1; q.ax /= l; q.az /= l; q.queue = []; q.tearing = false; q.attack = 'slam'; q.state = 'windup'; q.t = 0.02 })
+  await sleep(2500); await hold()
+  const p1 = await kp(), ch1 = await champ(h)
+  const d0 = ch1 ? Math.hypot(p0.x - ch1.x, p0.z - ch1.z) : 0, d1 = ch1 ? Math.hypot(p1.x - ch1.x, p1.z - ch1.z) : 0, mv = Math.hypot(p1.x - p0.x, p1.z - p0.z)
+  ok(p1.hp < p0.hp && mv > 0.3 && mv < 2.3 && d1 > d0, `m3. the SLAM shoves the keeper back ${mv.toFixed(2)} m (away: ${d0.toFixed(1)} -> ${d1.toFixed(1)} m; cap 1.8), hurt ${Math.round(p0.hp - p1.hp)}`)
+  // a walker's blow (hollows2): far from the champion (leash it home first)
+  await near(h, K.x + 70, K.z + 70); await sleep(1500)
+  const w0 = await kp()
+  const wk = await h.evaluate(() => new Promise(res => { const A = (window as any).__ather, C = A.combat(), s = A.state(); A.spawn(0, -3, 'shambler'); const x = C.hollows[C.hollows.length - 1]
+    x.x = s.px; x.z = s.pz - 1.4; x.rose = true; x.rise = undefined; x.state = 'lunge'; x.t = 0.3; x.hitThisLunge = false; x.lx = 0; x.lz = 1; const t0 = performance.now(), hp0 = C.keeper.hp
+    const iv = setInterval(() => { if (x.hitThisLunge || performance.now() - t0 > 20000) { clearInterval(iv); setTimeout(() => { const s2 = A.state(); res({ hit: x.hitThisLunge, dmg: hp0 - C.keeper.hp, mv: Math.hypot(s2.px - s.px, s2.pz - s.pz), dz: s2.pz - s.pz, h2: !!C.hollows2 }) }, 1500) } }, 10) })) as any
+  ok(wk.h2 && wk.hit && wk.mv > 0.2 && wk.mv < 2.3 && wk.dz > 0, `m3. a WALKER's blow shoves the keeper too (hollows2 ${wk.h2}): ${wk.mv?.toFixed(2)} m, away (+z ${wk.dz?.toFixed(2)}), hurt ${Math.round(wk.dmg)}`)
+  void w0
+}
 try {
   const now = Date.now()
   const rule = { seed: 7, day: Math.floor(now / GAME_DAY_MS) + 1, since: now }
   const base = { 'open.works.v1': { v: 1, rooms: [], chests: [], pieces: [] }, 'open.tutorial.v1': { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], owned: true } }
-  if (GUEST) await guestLeg(base, rule)
+  if (MOVES) await movesLeg(base, rule)
+  else if (GUEST) await guestLeg(base, rule)
   else {
   const h = await open('H', rid('p_zz'), { ...base, 'ather.spreadmap.v1': { v: 1, seen: {}, first: true, grey: {}, rule } }, '')
   await load(h); await wilds(h); await sleep(3000)
