@@ -135,9 +135,13 @@ const quiet = async (k: K, tag: string) => {
   ok(!m.flip && !m.dig && !m.goal, `${tag}: the map pulses nothing (${JSON.stringify(m)})`)
   ok(!t.given && !(await k.invHas('blankstone')), `${tag}: no gems, no glove beat`)
 }
+// M251 s2 (17bccc5c): First Steps done does NOT end the script: the director runs on to Greg's fold (beat 23, a talk beat: his offer is
+// up, his '!' when the keeper walks off) then the garden opening (23.1-24); the errand line waits for the script's end (ather/page.tsx
+// errandStage: `fsOn || tg.on` = none) and m251-director-check walks those beats. Here: the next lead after the big one is the fold.
 const ended = async (k: K, tag: string) => {
-  ok(await poll(async () => (await k.journal())?.ids.includes('errand'), 10000), `${tag}: the first errand's line starts (${(await k.journal())?.ids})`)
-  const j = await k.journal(); ok(!j?.fs && !j?.ids.includes('m70') && j?.active === 'errand', `${tag}: First Steps is off the page, the errand leads`)
+  const beat = () => k.p.evaluate(() => (window as any).__tutBeat?.() ?? null) as Promise<any>
+  ok(await poll(async () => { const b = await beat(); return !!b?.on && b.beat === 'fold' }, 10000), `${tag}: the director leads on to Greg's fold (${JSON.stringify(await beat())})`)
+  const j = await k.journal(); ok(!j?.fs && !j?.ids.includes('m70') && !j?.ids.includes('errand'), `${tag}: First Steps is off the page, no errand / second quest under the script (${j?.ids})`)
 }
 try {
   { const layer = parseGladeLayer(await (await fetch(`${url}/shimmer/open/glade-edits`, { cache: 'no-store' })).json()); setGladePeople(layer.props); nodes = gladeNodes(layer.props ?? [], () => 0) }
@@ -169,7 +173,11 @@ try {
     }
     ok((GUIDES as readonly Stop[]).every(g => TOUR.includes(g)), 'A: the Moglins are stops of it')
     await k.endWalk()   // play-M351s3: a block up after the last stop (the lock has the screen) is finished with its own keys first
-    ok(await poll(() => p.evaluate(() => (window as any).__glade?.marker === true), 8000), 'A: the diamond is over Greg again')
+    // M251 s2 (17bccc5c): while the director runs, the '!' is the Glade's one pointer and the diamond stays off (use-first-steps gregStep):
+    // after the tour the lead back to Greg is the gate-ask beat's '!' over his head, not the old diamond
+    const back = await poll(() => p.evaluate((gx, gz) => { const b = (window as any).__tutBeat?.(); return !!b?.on && b.beat === 'gate-ask' && b.kind === 'bang' && b.guides.includes('bang')
+      && !!b.spot && b.spot.zone === 'glade' && Math.hypot(b.spot.x - gx, b.spot.z - gz) < 3 && (window as any).__glade?.marker === false }, gregInGlade().x, gregInGlade().z), 8000)
+    ok(back, `A: the '!' is over Greg again (the director's gate-ask beat), no diamond (${JSON.stringify(await p.evaluate(() => (window as any).__tutBeat?.() ?? null))})`)
     await k.step('A back', L('quest.b1.done'), 1, 1)
     const no = await k.greg([L('greg.b2.choice.wait')])
     ok(no.ls.join('|') === [1, 2, 3, 4, 5, 6].map(i => L(`greg.b2.ask.${i}`)).join('|') + '|' + L('greg.b2.wait'), `A: the favour, word for word, "Not yet" (${no.ls.length} lines)`)
