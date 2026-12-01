@@ -138,7 +138,7 @@ function rawParts(v: ChampVariant, pose: ChampPose): ChampParts {
     const el = add(sp, mul(d1, l1)), wr = add(el, mul(d2, l2)), end = add(wr, mul(d3, l3))
     body.push({ a: sp, b: el, ra: r1 * B, rb: r1 * 0.85 * B, k: 0.06 })
     if (reach) {   // the forearm bends: it bellies down between elbow and wrist (a sag, not a straight run)
-      const mid = add(mul(add(el, wr), 0.5), [0, -0.06, 0])
+      const mid = add(mul(add(el, wr), 0.5), [0, -0.11, -0.02])   // M357 ooze: Alex 'still reads straight': a deeper belly
       body.push({ a: el, b: mid, ra: r1 * 0.8 * B, rb: r2 * 1.12 * B, k: 0.05 })
       body.push({ a: mid, b: wr, ra: r2 * 1.12 * B, rb: r2 * 0.9 * B, k: 0.05 })
       body.push({ a: add(mid, [0, -r2 * 0.6, 0]), b: add(mid, [0, -r2 * 1.6, 0.01]), ra: r2 * 0.7 * B, rb: r2 * 0.35, k: 0.04 })   // the sack's low lip
@@ -290,3 +290,83 @@ export function champMaterial(groundHex: string, borrow = true): THREE.MeshStand
 }
 /** sRGB-ish luminance of a material's base colour (the test's near-black bound) */
 export const champLuma = (m: THREE.MeshStandardMaterial): number => { const c = m.color.clone().convertLinearToSRGB(); return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b }
+
+// ── BETA M357 ooze (Alex 12-01 ~14:3x: "for the feet of the champ can't we just do like slime oozing out like it's sprouting from the
+// soup"): THE POOL. The rooted mantle has no feet: its column runs down into a pool of its own goop spread over the node (a soup it rises
+// out of), the rim slowly creeping. The node's rock sinks under it while the pool is there (moundHidden); torn free, the pool STAYS at the
+// node round the torn column (Alex: the column stays) and keeps oozing. Same surface as the body (goopMaterial, no emissive).
+/** the pool's dials, normalized (crown = 1; x the champion's height in metres): rim radius, lip height, the meniscus up the column */
+export const POOL = { r: 0.64, h: 0.045, inner: 0.1, men: 0.11, menW: 0.08, col: 0.12 }
+/** the rim's radius at angle a (lobed: it spilled, it was not poured into a ring). Pure. */
+export const poolRim = (a: number): number => POOL.r * (1 + 0.12 * Math.sin(3 * a + 0.5) + 0.07 * Math.sin(7 * a + 1.1) + 0.04 * Math.sin(11 * a + 2.3))
+/** the pool's surface height at radius r, angle a (0 past the rim): a thick rounded lip, rising into a meniscus up the column. Pure. */
+export function poolHeight(r: number, a: number): number {
+  const R = poolRim(a), u = r / R
+  if (u >= 1) return 0
+  return POOL.h * Math.cbrt(1 - u ** 6) + POOL.men * Math.exp(-Math.max(0, r - POOL.col) / POOL.menW) * (1 - u)
+}
+const POOL_SEG = 64, POOL_RING = 14
+/** the pool's skin (no bottom; a skirt tucks the rim under the ground). `ground(x, z)` = the ground's height under (x, z) relative to the
+ *  node, normalized, so the pool lies ON a slope instead of floating off it. Cached only when flat. */
+let poolFlat: THREE.BufferGeometry | null = null
+export function poolGeometry(ground?: (x: number, z: number) => number): THREE.BufferGeometry {
+  if (!ground && poolFlat) return poolFlat
+  const pos: number[] = [], idx: number[] = [], W = POOL_SEG + 1
+  for (let j = 0; j <= POOL_RING + 1; j++) for (let i = 0; i <= POOL_SEG; i++) {
+    const a = i / POOL_SEG * Math.PI * 2, R = poolRim(a), skirt = j > POOL_RING
+    const u = skirt ? 1.015 : POOL.inner / R + (1 - POOL.inner / R) * (1 - (1 - j / POOL_RING) ** 1.7)   // rings crowd toward the lip
+    const r = u * R, x = Math.cos(a) * r, z = Math.sin(a) * r
+    pos.push(x, (skirt ? -0.015 : poolHeight(r, a)) + (ground ? ground(x, z) : 0), z)
+  }
+  for (let j = 0; j <= POOL_RING; j++) for (let i = 0; i < POOL_SEG; i++) { const p = j * W + i; idx.push(p, p + W, p + 1, p + 1, p + W, p + W + 1) }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals()
+  // the seam at a = 0 / 2pi: average the two columns' normals so the pool shows no crease there
+  const n = g.attributes.normal as THREE.BufferAttribute
+  for (let j = 0; j <= POOL_RING + 1; j++) { const p = j * W, q = p + POOL_SEG; for (let k = 0; k < 3; k++) { const m = (n.getComponent(p, k) + n.getComponent(q, k)) / 2; n.setComponent(p, k, m); n.setComponent(q, k, m) } }
+  g.computeBoundingBox(); g.computeBoundingSphere()
+  if (!ground) poolFlat = g
+  return g
+}
+/** what drives the pool: time (the rim creeps), and the pull (0..1: the tear heaving the soup up after the body) */
+export interface PoolDrive { t: number; pull: number }
+/** The pool's surface: the same goop as the body (goopMaterial + the walker's wet env), no emissive. DRIVEN in the vertex stage: the rim
+ *  slowly creeps out and draws back in lobes that wander round it, the lip swells and slumps; the tear heaves the middle up. */
+export function poolMaterial(groundHex: string, borrow = true): THREE.MeshStandardMaterial {
+  const m = goopMaterial()
+  if (borrow) m.envMap = sharedGoop(groundHex, true, 'skin').envMap
+  const U = { uT: { value: 0 }, uPull: { value: 0 } }
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, U)
+    sh.vertexShader = 'uniform float uT, uPull;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      float pr = length(transformed.xz), pa = atan(transformed.z, transformed.x);
+      float rim = smoothstep(0.22, ${(POOL.r * 0.95).toFixed(3)}, pr);
+      float creep = 0.06 * sin(uT * 0.35 + pa * 3.0) + 0.04 * sin(uT * 0.61 - pa * 5.0 + 1.3) + 0.025 * sin(uT * 0.93 + pa * 8.0 + 0.4);
+      transformed.xz *= 1.0 + creep * rim;                                               // it creeps out and draws back, never still
+      transformed.y += 0.012 * rim * sin(uT * 0.8 + pa * 4.0 + pr * 9.0);   // the lip swells and slumps
+      transformed.y += uPull * 0.05 * (1.0 - smoothstep(0.1, 0.4, pr));                   // the TEAR drags the soup up after the body`)
+  }
+  m.customProgramCacheKey = () => 'champ2-pool'
+  m.userData.drive = U
+  m.userData.setDrive = (d: PoolDrive) => { U.uT.value = d.t; U.uPull.value = d.pull }
+  return m
+}
+/** the node's rock sinks under the pool: is a reworked champion's pool at this node (rooted there, or torn free with its column left
+ *  standing)? Flag off (`root` unset) never. The rock comes back when the champion leaves the page (fell, sank home). Pure. */
+export const moundHidden = (champs: readonly { nodeId: string; root?: 0 | 1 }[], nodeId: string): boolean =>
+  champs.some(ch => ch.root !== undefined && ch.nodeId === nodeId)
+/** the TEAR's strands (node-local normalized): where each leaves the pool, and where on the body it holds (the body's own frame). Pure. */
+export const TEAR_STRANDS: readonly { a: number; r: number; at: V }[] = [0.3, 1.5, 2.6, 3.9, 5.1].map((a, i) => ({
+  a, r: 0.27 + 0.05 * (i % 2), at: [Math.cos(a) * 0.09, 0.34 + 0.05 * (i % 3), Math.sin(a) * 0.07 - 0.02] as V }))
+/** a strand's radius (normalized) through the tear (p 0..1) and after it (sinceTorn s, -1 = not torn): it thins as it stretches; torn
+ *  free it holds a beat, then SNAPS (0), each strand on its own beat. Pure. */
+export function strandR(i: number, p: number, sinceTorn: number): number {
+  if (sinceTorn < 0) return p <= 0 ? 0 : 0.022 * Math.min(1, p / 0.15) * (1 - 0.55 * p)
+  const snap = strandSnap(i)
+  return sinceTorn >= snap + SNAP_RECOIL ? 0 : sinceTorn >= snap ? 0.006 : 0.022 * 0.45 * (1 - sinceTorn / snap * 0.6)
+}
+/** when strand i snaps (s after the body tore free), and how long its broken end takes to whip back down into the pool */
+export const strandSnap = (i: number): number => 0.3 + i * 0.09
+export const SNAP_RECOIL = 0.25
+/** how much of a strand's length is drawn from the pool up: all of it until it snaps, then the broken end falls back into the soup. Pure. */
+export const strandSpan = (i: number, sinceTorn: number): number => sinceTorn < strandSnap(i) ? 1 : Math.max(0, 1 - (sinceTorn - strandSnap(i)) / SNAP_RECOIL)

@@ -1,6 +1,7 @@
 // BETA M357 model s1: the reworked champion's body holds the RULED brief (CANON design-briefs/hollow-champion.md, 12-01).
 // Run: npx tsx src/app/shimmer/open/ather/champion-body.test.ts
-import { championParts, championField, championGeometry, championTris, partsTop, CHAMP_VARIANTS, CHAMP_VARIANT_IDS, CHAMP2_MODEL, champMaterial, champLuma, flingPoints } from './champion-body'
+import { championParts, championField, championGeometry, championTris, partsTop, CHAMP_VARIANTS, CHAMP_VARIANT_IDS, CHAMP2_MODEL, champMaterial, champLuma, flingPoints, POOL, poolRim, poolHeight, poolGeometry, poolMaterial, moundHidden, TEAR_STRANDS, strandR, strandSnap, strandSpan, SNAP_RECOIL } from './champion-body'
+import { readFileSync } from 'node:fs'
 import { CHAMP2 } from './champ2'
 import { sharedGoop } from './hollow-goop'
 
@@ -64,6 +65,54 @@ for (const [pose, d] of [['rooted', CHAMP2], ['loose', { ...CHAMP2, ...CHAMP2.lo
   ok(L.drips.filter(d => d.top[0] > S.shoulder * 0.8 && d.top[1] < 0.75).length >= 8, 'the reaching arm does not drip along its length')
   const loose = championTris(championGeometry(CHAMP2_MODEL, 'loose')), stump = championTris(championGeometry(CHAMP2_MODEL, 'stump'))
   ok(loose + stump > 17000 && loose + stump < 30000, `torn free (body + column) ${loose + stump} tris is outside the sheet's 17-29k`)
+}
+// ── BETA M357 ooze (Alex 12-01 ~14:3x: "slime oozing out like it's sprouting from the soup"): no feet, a POOL; the node rock sinks under it ──
+{ const R = championParts(CHAMP2_MODEL, 'rooted'), ST = championParts(CHAMP2_MODEL, 'stump')
+  const angles = Array.from({ length: 16 }, (_, i) => i / 16 * Math.PI * 2)
+  // the pool is there, and wider than every root of the column (the body rises OUT of it: nothing of its base stands outside the soup)
+  const rootR = Math.max(...R.limbs.filter(l => l.b[1] < 0.02 && l.a[1] < 0.1 && Math.hypot(l.a[0], l.a[2]) < 0.2).map(l => Math.hypot(l.b[0], l.b[2]) + l.rb))
+  ok(angles.every(a => poolRim(a) > rootR + 0.08), `the pool's rim does not reach past the column's roots (${rootR.toFixed(2)})`)
+  ok(poolRim(0) * CHAMP2.height > 2.4, `the pool (${(poolRim(0) * CHAMP2.height).toFixed(2)} m) is smaller than the node rock it lies over (2.4 m)`)
+  // NO SEAM: all round, the pool's surface climbs the column and runs INTO the skin (the soup meets the body, no gap, no foot)
+  ok(angles.every(a => championField(R, Math.cos(a) * POOL.col, poolHeight(POOL.col, a), Math.sin(a) * POOL.col) < 0), 'the pool does not run into the rooted column (a seam / a gap where the body meets the soup)')
+  ok(angles.every(a => championField(ST, Math.cos(a) * POOL.col, poolHeight(POOL.col, a), Math.sin(a) * POOL.col) < 0), 'torn free, the pool does not run into the torn column left standing in it')
+  // ...and CLIMBS it: where the soup's surface leaves the skin it has risen up the column (a meniscus), not met it flat (a foot line)
+  for (const [nm, P] of [['rooted', R], ['torn column', ST]] as const) {
+    const exits = angles.map(a => { let r = 0.05; while (r < poolRim(a) && championField(P, Math.cos(a) * r, poolHeight(r, a), Math.sin(a) * r) < 0) r += 0.004; return poolHeight(r, a) })
+    ok(Math.min(...exits) > 0.05 && exits.reduce((m, e) => m + e, 0) / exits.length > 0.065, `${nm}: the pool meets the column flat (it leaves the skin at ${Math.min(...exits).toFixed(3)}): no meniscus, a seam`)
+  }
+  ok(angles.every(a => poolHeight(poolRim(a) * 0.5, a) > 0.02 && poolHeight(poolRim(a) * 1.01, a) === 0), 'the pool has no body (a decal) or no rim')
+  const pg = poolGeometry(), pt = championTris(pg), rt = championTris(championGeometry(CHAMP2_MODEL, 'rooted'))
+  ok(pt > 500 && pt < 4000 && pt + rt < 35000, `pool ${pt} tris + rooted ${rt} is outside the budget (pool 0.5-4k, together < 35k)`)
+  const bb = pg.boundingBox!; ok(bb.min.y < 0 && bb.max.y < 0.2, `the pool stands up off the ground (${bb.max.y.toFixed(3)}) or floats on it (${bb.min.y.toFixed(3)}: no skirt)`)
+  const slope = poolGeometry((x, z) => x * 0.2), sb = slope.boundingBox!; ok(sb.max.y - sb.min.y > 0.2, 'the pool does not lie on the ground\'s slope')
+  // THE SURFACE: the walker's goop, no emissive, near-black, the ground's wet env; DRIVEN (the rim creeps with time; the tear pulls it up)
+  const PM = poolMaterial('#7fae5a')
+  ok(PM.emissive.r === 0 && PM.emissive.g === 0 && PM.emissive.b === 0, `the pool has an emissive (${PM.emissive.getHexString()}): no Hollow glows`)
+  ok(champLuma(PM) < 0.06 && PM.color.equals(walker.color) && PM.roughness === walker.roughness, 'the pool is not the walker\'s goop')
+  ok(!!PM.envMap && PM.envMap === walker.envMap, 'the pool does not borrow the ground the way the walker does')
+  const sh = { uniforms: {} as Record<string, { value: number }>, vertexShader: '#include <begin_vertex>', fragmentShader: '' }
+  ;(PM.onBeforeCompile as unknown as (s: typeof sh) => void)(sh)
+  ok(/transformed\.xz \*= 1\.0 \+ creep \* rim/.test(sh.vertexShader) && /sin\(uT/.test(sh.vertexShader), 'the pool\'s rim is static: it does not creep with time')
+  ok(/uPull/.test(sh.vertexShader.split('#include <begin_vertex>')[1] ?? ''), 'the tear does not pull the pool')
+  ;(PM.userData.setDrive as (d: { t: number; pull: number }) => void)({ t: 7, pull: 0.5 })
+  ok(sh.uniforms.uT?.value === 7 && sh.uniforms.uPull?.value === 0.5, 'the pool\'s drive does not reach its shader')
+  // THE ROCK sinks under the pool while it is there (rooted, or torn free with the column left in it), back when the champion leaves
+  ok(moundHidden([{ nodeId: 'n1', root: 1 }], 'n1'), 'rooted at its node, the node rock still stands inside the column')
+  ok(moundHidden([{ nodeId: 'n1', root: 0 }], 'n1'), 'torn free, the rock pokes up through the pool it left at the node')
+  ok(!moundHidden([], 'n1'), 'the champion left the page (fell / sank home) and the rock did not come back')
+  ok(!moundHidden([{ nodeId: 'n1' }], 'n1'), 'flag off (no root), the old champion hid the rock')
+  ok(!moundHidden([{ nodeId: 'n2', root: 1 }], 'n1'), 'a champion at another node hid this one\'s rock')
+  const layer = readFileSync(new URL('./combat-layer.tsx', import.meta.url), 'utf8'), nm = layer.slice(layer.indexOf('function NodeMound'), layer.indexOf('function NodeMound') + 2600)
+  ok(/moundHidden\(allChamps\(c\.current\), n\.id\)/.test(nm) && /<group ref=\{rock\}>[\s\S]*icosahedronGeometry args=\{\[2\.4[\s\S]*dripsGeometry[\s\S]*<\/group>/.test(nm), 'combat-layer NodeMound does not sink its rock (and drips) under the pool')
+  ok(/<NodeMound [^>]*\sc=\{c\}/.test(layer), 'NodeMound is not handed the fight (it cannot see the champion)')
+  // THE TEAR: strands stretch (thin as it heaves) and SNAP once it is free; each its own beat; none left after
+  ok(TEAR_STRANDS.length >= 4, 'the tear has too few strands')
+  ok(strandR(0, 0, -1) === 0 && strandR(0, 0.3, -1) > strandR(0, 0.95, -1) && strandR(0, 0.95, -1) > 0, 'the strands do not stretch thinner through the tear')
+  const snaps = TEAR_STRANDS.map((_, i) => strandSnap(i)); ok(new Set(snaps).size === snaps.length, 'the strands all snap on one beat')
+  ok(TEAR_STRANDS.every((_, i) => strandR(i, 1, 0.05) > 0 && strandSpan(i, 0.05) === 1), 'torn free, the strands do not hold a beat before they snap')
+  ok(TEAR_STRANDS.every((_, i) => strandR(i, 1, 2) === 0 && strandSpan(i, 2) === 0), 'the strands never snap (still strung after 2 s)')
+  ok(strandSpan(0, strandSnap(0) + SNAP_RECOIL / 2) > 0 && strandSpan(0, strandSnap(0) + SNAP_RECOIL / 2) < 1, 'a snapped strand does not fall back into the pool')
 }
 console.log(`champion-body: ${pass} pass, ${fails.length} fail`)
 for (const f of fails) console.log('  FAIL', f)

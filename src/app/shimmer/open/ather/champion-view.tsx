@@ -14,7 +14,7 @@ import type { Combat } from './combat'
 import type { GoopWorld } from './combat-layer'
 import { champDims, tellOf, FLING_EASE, type Champion } from './champion'
 import { tremorM } from './champ2'
-import { championGeometry, champMaterial, champDrive, CHAMP2_MODEL } from './champion-body'
+import { championGeometry, champMaterial, champDrive, CHAMP2_MODEL, poolGeometry, poolMaterial, TEAR_STRANDS, strandR, strandSpan, poolHeight } from './champion-body'
 import { BORROW, borrowedGround, greyAt, greyStep, sharedGoop } from './hollow-goop'
 import { borrowedSky } from '../../voxel3d/sky-env'
 import { dayProgress, daylight } from '../../engine/day-cycle'
@@ -25,32 +25,49 @@ const GRASS = '#7fae5a'
 const noBorrow = () => typeof window !== 'undefined' && !!(window as unknown as { __noBorrow?: boolean }).__noBorrow
 
 /** every reworked champion on the page, and the grey their volleys fling */
-export function Champ2Bodies({ c, world }: { c: React.MutableRefObject<Combat>; world: React.MutableRefObject<GoopWorld> }) {
-  return <>{SLOTS.map(k => <Champ2Body key={k} c={c} slot={k} world={world} />)}<Flung c={c} world={world} /></>
+type HeightAt = (x: number, z: number) => number
+export function Champ2Bodies({ c, world, heightAt }: { c: React.MutableRefObject<Combat>; world: React.MutableRefObject<GoopWorld>; heightAt?: HeightAt }) {
+  return <>{SLOTS.map(k => <Champ2Body key={k} c={c} slot={k} world={world} heightAt={heightAt} />)}<Flung c={c} world={world} /></>
 }
 
-function Champ2Body({ c, slot, world }: { c: React.MutableRefObject<Combat>; slot: number; world: React.MutableRefObject<GoopWorld> }) {
+function Champ2Body({ c, slot, world, heightAt }: { c: React.MutableRefObject<Combat>; slot: number; world: React.MutableRefObject<GoopWorld>; heightAt?: HeightAt }) {
   const g = useRef<THREE.Group>(null), body = useRef<THREE.Mesh>(null), stump = useRef<THREE.Group>(null), leak = useRef<THREE.Group>(null)
+  const pool = useRef<THREE.Group>(null), poolMesh = useRef<THREE.Mesh>(null), strands = useRef<(THREE.Mesh | null)[]>([])
   const mat = useMemo(() => champMaterial(GRASS, !noBorrow()), [])
   const stumpMat = useMemo(() => champMaterial(GRASS, !noBorrow()), [])
-  useEffect(() => () => { mat.dispose(); stumpMat.dispose() }, [mat, stumpMat])
-  const st = useRef({ hex: GRASS, next: 0, built: false, pose: '' as '' | 'rooted' | 'loose', lean: 0, fling: 0, knock: 0, drive: champDrive(), sdrive: champDrive(), ny: NaN })
+  const pMat = useMemo(() => poolMaterial(GRASS, !noBorrow()), [])   // M357 ooze: the soup it rises out of
+  const sMat = useMemo(() => champMaterial(GRASS, !noBorrow()), [])   // the tear's strands (undriven: the same goop)
+  const strandGeo = useMemo(() => new THREE.CylinderGeometry(1, 0.7, 1, 6, 1, true).translate(0, 0.5, 0), [])
+  const tmp = useMemo(() => ({ a: new THREE.Vector3(), b: new THREE.Vector3(), d: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), q: new THREE.Quaternion() }), [])
+  useEffect(() => () => { mat.dispose(); stumpMat.dispose(); pMat.dispose(); sMat.dispose(); strandGeo.dispose(); const pg = st.current.poolGeo; if (pg) pg.dispose() }, [mat, stumpMat, pMat, sMat, strandGeo])
+  const st = useRef({ hex: GRASS, next: 0, built: false, pose: '' as '' | 'rooted' | 'loose', lean: 0, fling: 0, knock: 0, drive: champDrive(), sdrive: champDrive(), ny: NaN,
+    poolNode: '', poolGeo: null as THREE.BufferGeometry | null, poolY: 0, tornAt: -1, pull: 0 })
   useFrame(({ clock }, dt) => {
     const h = slotOf(c.current, slot), s = st.current
     const on = !!h && h.root !== undefined
     if (g.current) g.current.visible = on
     if (stump.current) stump.current.visible = on && h!.root === 0
     if (leak.current) leak.current.visible = on
+    if (pool.current) pool.current.visible = on
+    if (!on) for (const m of strands.current) if (m) m.visible = false
     if (!on || !h || !g.current || !body.current) return
     if (h.root || Number.isNaN(s.ny)) s.ny = h.y   // the ground at its node (it stood there rooted)
     const t = clock.elapsedTime, D = champDims(c.current, h), S = D.height   // geometry is normalized (crown = 1): scale = its height
     // the goop borrows the ground under it, like every Hollow (the walker's wet env), and dims with the sky
     if (t >= s.next) { s.next = t + 0.5; const W = world.current, hex = borrowedGround(W.groundAt(h.nx, h.nz), greyStep(greyAt(h.nx, h.nz, W.nodes)))
-      if (hex !== s.hex && !noBorrow()) { s.hex = hex; mat.envMap = stumpMat.envMap = sharedGoop(hex, true, 'skin').envMap } }
-    mat.envMapIntensity = stumpMat.envMapIntensity = BORROW * borrowedSky(daylight(dayProgress()))
+      if (hex !== s.hex && !noBorrow()) { s.hex = hex; mat.envMap = stumpMat.envMap = pMat.envMap = sMat.envMap = sharedGoop(hex, true, 'skin').envMap } }
+    mat.envMapIntensity = stumpMat.envMapIntensity = pMat.envMapIntensity = sMat.envMapIntensity = BORROW * borrowedSky(daylight(dayProgress()))
     // the pose: rooted in its column, or torn free (the body loose, the column left standing at the node)
     const pose = h.root ? 'rooted' : 'loose'
-    if (pose !== s.pose) { s.pose = pose; body.current.geometry = championGeometry(CHAMP2_MODEL, pose) }
+    if (pose !== s.pose) { if (s.pose === 'rooted' && pose === 'loose') s.tornAt = t; else if (pose === 'rooted') s.tornAt = -1
+      s.pose = pose; body.current.geometry = championGeometry(CHAMP2_MODEL, pose) }
+    // M357 ooze: THE POOL at its node, laid on the ground's own slope (built once per node), the rim creeping
+    if (poolMesh.current && pool.current && (s.poolNode !== h.nodeId || !s.poolGeo)) {
+      s.poolNode = h.nodeId; if (s.poolGeo) s.poolGeo.dispose()
+      const base = heightAt ? heightAt(h.nx, h.nz) : s.ny, nx = h.nx, nz = h.nz
+      s.poolGeo = heightAt ? poolGeometry((x, z) => (heightAt(nx + x * S, nz + z * S) - base) / S) : poolGeometry().clone()
+      s.poolY = base; poolMesh.current.geometry = s.poolGeo
+    }
     const e = 1 - Math.exp(-dt * 10), tl = tellOf(h), p = tl?.p ?? 0
     // lean: the tell draws it back, the act throws it forward (a 5 m body: half the old primitive's angles)
     const lean = h.tearing ? -0.08 * p : h.state === 'windup' ? (h.attack === 'slam' ? -0.18 * p : h.attack === 'lunge' ? -0.14 * p : -0.05 * p)
@@ -72,6 +89,23 @@ function Champ2Body({ c, slot, world }: { c: React.MutableRefObject<Combat>; slo
       Object.assign(s.sdrive, { t: t + 3, shake: 0, tear: 0, gather: 0, fling: 0 }); (stumpMat.userData.setDrive as (d: typeof s.sdrive) => void)(s.sdrive)
     }
     if (leak.current) leak.current.position.set(h.nx, s.ny + 0.03, h.nz)
+    const since = s.tornAt < 0 ? -1 : t - s.tornAt
+    s.pull += ((h.tearing ? p : 0) - s.pull) * e
+    if (pool.current) { pool.current.position.set(h.nx, s.poolY - 0.01, h.nz); pool.current.scale.setScalar(S)
+      ;(pMat.userData.setDrive as (d: { t: number; pull: number }) => void)({ t, pull: Math.max(s.pull, since >= 0 && since < 0.6 ? 1 - since / 0.6 : 0) }) }
+    // the TEAR's strands: from the pool up into its lower body, thinning as it heaves; torn free they hold a beat, then snap back into the soup
+    g.current.updateMatrixWorld()
+    TEAR_STRANDS.forEach((sd, i) => {
+      const m = strands.current[i]; if (!m) return
+      const r = strandR(i, h.root ? (h.tearing ? p : 0) : 1, h.root ? -1 : since), span = h.root ? 1 : strandSpan(i, since)
+      if (r <= 0 || span <= 0) { m.visible = false; return }
+      const { a, b, d, up, q } = tmp
+      a.set(h.nx + Math.cos(sd.a) * sd.r * S, s.poolY + poolHeight(sd.r, sd.a) * S * 0.8, h.nz + Math.sin(sd.a) * sd.r * S)
+      b.set(sd.at[0], sd.at[1], sd.at[2]).applyMatrix4(g.current!.matrixWorld)
+      d.subVectors(b, a); const len = d.length() * span; if (len < 0.01) { m.visible = false; return }
+      q.setFromUnitVectors(up, d.normalize()); m.visible = true
+      m.position.copy(a); m.quaternion.copy(q); m.scale.set(r * S, len, r * S)
+    })
   })
   const stumpGeo = useMemo(() => championGeometry(CHAMP2_MODEL, 'stump'), [])
   return (
@@ -81,8 +115,10 @@ function Champ2Body({ c, slot, world }: { c: React.MutableRefObject<Combat>; slo
       {/* the leak it is rooted in: the ground drained grey round the column (no glow, only absence) */}
       <group ref={leak} visible={false}>
         <mesh rotation-x={-Math.PI / 2}><circleGeometry args={[3.6, 32]} /><meshBasicMaterial color="#55585b" transparent opacity={0.45} depthWrite={false} /></mesh>
-        <mesh position-y={0.01} rotation-x={-Math.PI / 2}><circleGeometry args={[1.9, 32]} /><meshBasicMaterial color="#202124" transparent opacity={0.7} depthWrite={false} /></mesh>
       </group>
+      {/* M357 ooze: the pool it rises out of (no feet), and the strands the tear stretches and snaps */}
+      <group ref={pool} visible={false}><mesh ref={poolMesh} material={pMat} frustumCulled={false} /></group>
+      {TEAR_STRANDS.map((_, i) => <mesh key={i} ref={el => { strands.current[i] = el }} geometry={strandGeo} material={sMat} visible={false} frustumCulled={false} />)}
     </>
   )
 }

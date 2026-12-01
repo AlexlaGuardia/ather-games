@@ -26,6 +26,7 @@ import type { CastSpec } from '../../play3d/cast'
 import { touch } from '../shared/touch'
 import { wakeChampion, tellOf, CHAMP, champChunk, hurtChampion, thereAt, champRemote, allChamps, wakeBeside, dropChamp, champDims, barOf, type Champion } from './champion'
 import { CHAMP2, tremorM, lungeFlash } from './champ2'   // BETA M357 s1: the reworked champion, ?champ2=1
+import { moundHidden } from './champion-body'   // BETA M357 ooze: the node rock sinks under the champion's pool
 import { startCrumble } from './champ-crumble'
 import { Champ2Bodies } from './champion-view'   // BETA M357 model s2: the mantle (C) behind ?champ2=1
 import { sendKick, encodeKick, decodeKick } from './champ-moves'   // BETA M357 s3: knockback to the walker / on the hurt row
@@ -304,20 +305,26 @@ function Dispersals({ list }: { list: React.MutableRefObject<Dispersal[]> }) {
 
 /** An infected node: a sump of grey goop on the ground, a slumped mound with drips, and a faint grey plume you can
  *  find from across the tile. No colour of its own, like the Hollows that come out of it. */
-function NodeMound({ n, y }: { n: WildsNode; y: number }) {
-  const mound = useRef<THREE.Mesh>(null), plume = useRef<THREE.Mesh>(null)
+function NodeMound({ n, y, c }: { n: WildsNode; y: number; c: React.MutableRefObject<Combat> }) {
+  const mound = useRef<THREE.Mesh>(null), plume = useRef<THREE.Mesh>(null), rock = useRef<THREE.Group>(null), sunk = useRef(0)
   const mat = useMemo(() => new THREE.MeshPhongMaterial({ color: '#26272a', emissive: '#5f6165', specular: '#eef3f6', shininess: 80, flatShading: true }), [])
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime
     if (mound.current) { const k = 1 + Math.sin(t * 0.9) * 0.05; mound.current.scale.set(k, 0.55 + Math.sin(t * 0.9 + 1) * 0.04, k) }
     if (plume.current) (plume.current.material as THREE.MeshBasicMaterial).opacity = 0.13 + Math.sin(t * 0.6) * 0.04
+    // BETA M357 ooze (?champ2=1): the rock SINKS under a reworked champion's pool while it is here; it comes back when the champion leaves
+    const want = moundHidden(allChamps(c.current), n.id) ? 1 : 0
+    sunk.current += (want - sunk.current) * Math.min(1, dt * 2.5)
+    if (rock.current) { const k = sunk.current; rock.current.visible = k < 0.97; rock.current.position.y = -k * 3; rock.current.scale.set(1 - k * 0.3, 1 - k * 0.6, 1 - k * 0.3) }
   })
   return (
     <group position={[n.x, y, n.z]}>
       <mesh rotation-x={-Math.PI / 2} position-y={0.06}><circleGeometry args={[7.5, 18]} /><meshBasicMaterial color="#4a4c50" transparent opacity={0.7} /></mesh>
       <mesh rotation-x={-Math.PI / 2} position-y={0.08}><ringGeometry args={[7.2, 8.6, 18]} /><meshBasicMaterial color="#6a6d72" transparent opacity={0.35} /></mesh>
+      <group ref={rock}>{/* M357 ooze: sinks under the champion's pool */}
       <mesh ref={mound} position-y={0.2} material={mat}><icosahedronGeometry args={[2.4, 1]} /></mesh>
       <mesh geometry={dripsGeometry()} material={mat} />{/* M293 s5: the five drips, one draw (node-mound-parts.ts) */}
+      </group>
       <mesh ref={plume} position-y={18}><cylinderGeometry args={[1.4, 3.2, 36, 9, 1, true]} /><meshBasicMaterial color="#8a8d92" transparent opacity={0.14} depthWrite={false} side={THREE.DoubleSide} /></mesh>
     </group>
   )
@@ -1105,11 +1112,11 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
   if (!active) return null
   return (
     <>
-      <FogCull>{nodes.filter(n => !spent.current.has(n.id)).map(n => <NodeMound key={n.id} n={n} y={T.heightAt(n.x, n.z)} />)}</FogCull>{/* M293 s5 */}
+      <FogCull>{nodes.filter(n => !spent.current.has(n.id)).map(n => <NodeMound key={n.id} n={n} y={T.heightAt(n.x, n.z)} c={c} />)}</FogCull>{/* M293 s5 */}
       {nodes.map(n => <InfectMask key={'m' + n.id} n={n} T={T} c={c} cleared={id => spent.current.has(id) || probeSpent.current.has(id)} />)}
       <CrumbleBits c={c} />
       <ChampionBody c={c} />
-      <Champ2Bodies c={c} world={goopWorld} />{/* M357 model s2 */}
+      <Champ2Bodies c={c} world={goopWorld} heightAt={T.heightAt} />{/* M357 model s2; ooze: the pool lies on the slope */}
       {bubOn && MORE_SLOTS.map(k => <ChampionBody key={'cb' + k} c={c} slot={k} />)}{/* M348 s6 */}
       <CastFlash fx={fx} />
       <HitFeelLayer />{/* M291 */}
