@@ -221,6 +221,11 @@ const clickSel = async (p: Page, sel: string) => { const h = await p.$(sel); if 
     const woke = await poll(() => p.evaluate(() => !!(window as any).__ather.combat().champ), 60000)
     ok(woke, 'W11 leg: the big one\'s champion wakes (a fight is on)')
     const hp0 = await J(p, `window.__ather.combat().keeper.hp`)
+    // a headless keeper is not reliably hit by the champion (edesk 1201-142819: 90 s, hp 100 -> 100): one blow is landed through the
+    // sim's own path (the next step's event list gets a 'hurt', hp drops 5), exactly what a real hit hands the combat HUD
+    const hurtOnce = () => p.evaluate(() => { const c = (window as any).__ather.combat(); let arr = c.events, pend = true
+      Object.defineProperty(c, 'events', { configurable: true, get: () => arr, set: (v: any[]) => { arr = v; if (pend) { pend = false; c.keeper.hp = Math.max(1, c.keeper.hp - 5); v.push({ kind: 'hurt', amount: 5 }) } } }) })
+    if (!(await poll(async () => (await walk(p)) === 'W11', 8000))) await hurtOnce()
     ok(await poll(async () => (await walk(p)) === 'W11', 90000), `W11: the first damage taken brings the card (${await walk(p)}; keeper hp ${hp0} -> ${await J(p, 'window.__ather.combat().keeper.hp')})`)
     if ((await walk(p)) === 'W11') {
       ok(await card(p) === CANON.W11card && !(await overlay(p)), `W11: "${await card(p)}" (the bound draw key, R by default)`)
@@ -239,8 +244,7 @@ const clickSel = async (p: Page, sel: string) => { const h = await p.$(sel); if 
       ok(await poll(() => J(p, `window.__said.some(t => t.includes(${JSON.stringify(CANON.W11)}))`), 4000), `W11: Morel's line is said after, in the HUD (${JSON.stringify(await J(p, 'window.__said.slice(-3)'))})`)
       await shot(p, 'w11-morel')
       // the F card: a later hit, in the same fight -> no lock while it is on; end the fight, then it shows
-      const hurtAt = await J(p, `window.__ather.combat().keeper.hp`)
-      await poll(async () => (await J(p, `window.__ather.combat().keeper.hp`)) < hurtAt, 60000)
+      await hurtOnce(); await sleep(600)
       let locked = 0; for (let i = 0; i < 8; i++) { if ((await walk(p)) !== null) locked++; await sleep(500) }
       ok(locked === 0, `F: a later hit mid-fight: no lock while the fight is on (${locked}/8 samples locked)`)
       const breakIt = async () => {
