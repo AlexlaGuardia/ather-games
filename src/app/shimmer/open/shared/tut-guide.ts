@@ -29,7 +29,8 @@ const same = (a: TutGuideNow, b: TutGuideNow) => a.on === b.on && a.beat === b.b
 export function setTutGuide(g: TutGuideNow) {
   if (same(now, g)) return
   now = g
-  holdJournal(g.on ? { source: 'first-steps', trail: g.kind === 'trail' ? g.spot : null } : null)
+  // M350: the '!' spot (bang / trail beat) is also the compass's one mark
+  holdJournal(g.on ? { source: 'first-steps', trail: g.kind === 'trail' ? g.spot : null, mark: g.kind === 'bang' || g.kind === 'trail' ? g.spot : null } : null)
   subs.forEach(f => f())
 }
 export const tutGuide = () => now

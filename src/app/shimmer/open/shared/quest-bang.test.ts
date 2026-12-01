@@ -29,6 +29,10 @@ ok(bangSpot([{ id: 'errand', title: 'x', note: '', where: { zone: 'glade', x: 1,
 ok(bangScale(0) === 1 && bangScale(10) === 1, 'near: scale 1')
 ok(bangScale(28) > 1.9 && bangScale(28) < 2.1, 'mid: grows with distance')
 ok(bangScale(1e4) === BANG_MAX_SCALE, 'far: capped')
+// M350: it still reads from Greg's garden to the next friend's (~225 m): the same look as at 14 m, and it ignores the fog
+ok(bangScale(225) > 15 && BANG_MAX_SCALE <= 20, `across the cluster (225 m): ${bangScale(225).toFixed(1)}x, cap ${BANG_MAX_SCALE}`)
+const qb = readFileSync(new URL('../quest-bang.tsx', import.meta.url), 'utf8')
+ok((qb.match(/fog: false/g) ?? []).length === 2, 'the far "!" is not fogged (both materials)')
 // it sits WITH the glare + trail: QuestGuide draws it, and keeps its own trail
 const qg = readFileSync(new URL('../quest-guide.tsx', import.meta.url), 'utf8')
 ok(qg.includes('<QuestBang zone={zone} ground={ground} />') && qg.includes('<instancedMesh ref={dots}'), 'QuestGuide draws the "!" next to the trail')

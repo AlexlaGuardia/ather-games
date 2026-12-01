@@ -166,7 +166,8 @@ const walkTo = async (k: K, id: string) => { const f = await k.at(id); if (!f) r
 import { SCRIPT, guideHere } from '../src/app/shimmer/open/ather/tutorial-script'
 const part = flag('--part', 'both')
 const tb = (k: K) => k.p.evaluate(() => (window as any).__tutBeat?.() ?? null) as Promise<{ on: boolean; beat: string | null; n: number; kind: string; guides: string[] } | null>
-const KIND_SET: Record<string, string> = { bang: 'bang', trail: 'bang,trail', arrow: 'arrow', dial: 'dial', none: '' }
+// M350 (Alex 12-01): the '!' spot rides the compass too (its glare), so a bang / trail beat draws the compass with it (MEANING MOVED)
+const KIND_SET: Record<string, string> = { bang: 'bang,compass', trail: 'bang,compass,trail', arrow: 'arrow', dial: 'dial', none: '' }
 async function guide(k: K, tag: string, wantBeat: string | RegExp, settle = 1800) {
   let r = await tb(k)
   await poll(async () => { r = await tb(k); return !!r && (typeof wantBeat === 'string' ? r.beat === wantBeat : wantBeat.test(r.beat ?? '')) }, 12000)

@@ -149,6 +149,8 @@ try {
   ok(await poll(async () => { r = await tb(k); return !!r && r.beat !== 'wake' && r.kind === 'bang' && !!r.spot }, 15000), `2. the director moved on to a '!' beat (${JSON.stringify(r)})`)
   b = await bang(k)
   ok(b?.on && r?.spot && d2(b, r.spot) < 0.5 && d2(b, g) > 4, `2. the '!' moved off Greg to beat ${r?.beat}'s target (${b?.x?.toFixed?.(1)},${b?.z?.toFixed?.(1)}; ${d2(b, g).toFixed(1)} m from Greg)`)
+  { const me = await p.evaluate(() => { const q = (window as any).__ather.state(); return { x: q.px, z: q.pz } }), far = d2(me, b)
+    ok(!b?.on || far < 60 || b.scale >= Math.min(18, far / 14) - 0.5, `2. seen from ${far.toFixed(0)} m the '!' keeps its near look (scale ${b?.scale?.toFixed?.(1)}; M350 cap 18)`) }
   if (r?.beat === 'bonn') { const bn = await k.at('bonn'); ok(bn && d2(b, bn) < 3, `2. beat bonn: the '!' stands over Bonn (${bn?.x?.toFixed?.(1)},${bn?.z?.toFixed?.(1)})`) }
   if (b?.on) {
     await face(k, b)

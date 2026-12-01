@@ -8,8 +8,10 @@ import type { JournalEntry, Zone } from './journal'
 
 /** metres over the target's ground: clears Greg's head (~1.8 m) and a friend's */
 export const BANG_Y = 2.75
-/** the '!' grows with distance so it still reads across the Glade: scale 1 within ~14 m, up to BANG_MAX_SCALE */
-export const BANG_NEAR = 14, BANG_MAX_SCALE = 3
+/** the '!' grows with distance so it still reads across the Glade: scale 1 within ~14 m, up to BANG_MAX_SCALE.
+ *  M350 (12-01 testers lost): the cap was 3 (42 m), but the next friend's garden is ~225 m from Greg's, where a 3x '!' is a few
+ *  pixels lost in the fog. Cap 18 = it keeps its 14 m look out to ~250 m (the cluster's span); it also ignores the fog (quest-bang.tsx). */
+export const BANG_NEAR = 14, BANG_MAX_SCALE = 18
 export const bangScale = (dist: number) => Math.min(BANG_MAX_SCALE, Math.max(1, dist / BANG_NEAR))
 
 export function bangSpot(entries: readonly JournalEntry[], zone: Zone): { x: number; z: number } | null {

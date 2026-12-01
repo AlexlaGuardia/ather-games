@@ -17,8 +17,9 @@ export function QuestBang({ zone, ground }: { zone: Zone; ground: (x: number, z:
   const { camera } = useThree()
   const still = useMemo(() => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches, [])
   const mats = useMemo(() => ({
-    face: new THREE.MeshBasicMaterial({ color: '#ffa44a', toneMapped: false }),
-    rim: new THREE.MeshBasicMaterial({ color: '#3a2214', side: THREE.BackSide, toneMapped: false }),
+    // M350: fog false: a far '!' (the next garden, ~225 m) must not wash into the haze
+    face: new THREE.MeshBasicMaterial({ color: '#ffa44a', toneMapped: false, fog: false }),
+    rim: new THREE.MeshBasicMaterial({ color: '#3a2214', side: THREE.BackSide, toneMapped: false, fog: false }),
   }), [])
   const geo = useMemo(() => ({
     bar: new THREE.CylinderGeometry(0.17, 0.1, 0.66, 14).translate(0, 0.52, 0),

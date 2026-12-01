@@ -12,7 +12,8 @@ import { tryFold } from './garden-fold'
 import { handGrimoire } from './glade-greg-talk'
 import { champChunk, setBigOneNode, CHAMP, FIRST_CHUNK } from './champion'
 import { atherNodesTitle, atherNodesNote } from './ather-nodes-line'
-import { holdJournal, postEntries, getJournal, guides } from '../shared/journal'
+import { holdJournal, postEntries, getJournal, guides, questMarks } from '../shared/journal'
+import { setTutGuide, TUT_OFF } from '../shared/tut-guide'
 let pass = 0, fail = 0
 const ok = (c: unknown, m: string) => { if (c) pass++; else { fail++; console.log('FAIL', m) } }
 const C = (o: Partial<Ctx> = {}): Ctx => ({ zone: 'glade', cutscene: false, mapSeen: false, arrowDone: false, ...o })
@@ -176,6 +177,21 @@ ok(getJournal().entries.map(e => e.id).join() === 'first-steps', 'held: only Fir
 ok(guides('glade').markers.length === 0 && guides('glade').trails.length === 0, 'held, no trail beat: no marks, no trail (no compass glare)')
 holdJournal({ source: 'first-steps', trail: { zone: 'wilds', x: 9, z: 9 } })
 ok(guides('wilds').trails.length === 1 && guides('glade').trails.length === 0, 'a trail beat: one trail, in its zone')
+// M350: the director's '!' spot is the compass's ONE mark (glaring, titled First Steps), in its zone only
+holdJournal({ source: 'first-steps', trail: null, mark: { zone: 'glade', x: 4, z: 6 } })
+{ const qm = questMarks('glade')
+  ok(qm.length === 1 && qm[0].x === 4 && qm[0].z === 6 && qm[0].glare === true && qm[0].title === 'First Steps', `bang beat: one glaring compass mark on the '!' (${JSON.stringify(qm)})`)
+  ok(questMarks('wilds').length === 0 && guides('glade').trails.length === 0, 'bang beat: no mark in another zone, no trail') }
+holdJournal({ source: 'first-steps', trail: null, mark: null })
+ok(questMarks('glade').length === 0, 'talk / dial / arrow beat (no spot): no compass mark')
+// the real path: setTutGuide hands the '!' spot to the hold on bang + trail beats only
+setTutGuide({ on: true, beat: 'wake', n: 1, kind: 'bang', spot: { zone: 'glade', x: 7, z: 8 } })
+ok(questMarks('glade').length === 1 && questMarks('glade')[0].x === 7, 'setTutGuide bang -> compass mark at the spot')
+setTutGuide({ on: true, beat: 'bigone', n: 20, kind: 'trail', spot: { zone: 'wilds', x: 30, z: 40 } })
+ok(questMarks('wilds').length === 1 && guides('wilds').trails.length === 1, 'setTutGuide trail -> compass mark + trail')
+setTutGuide({ on: true, beat: 'dial', n: 8, kind: 'dial', spot: null })
+ok(questMarks('glade').length === 0 && questMarks('wilds').length === 0, 'setTutGuide dial -> no compass mark')
+setTutGuide(TUT_OFF)
 holdJournal(null)
 ok(getJournal().entries.length === 2, 'released: every source back')
 

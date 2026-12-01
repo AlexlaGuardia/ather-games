@@ -53,8 +53,10 @@ function loadPrefs(): JournalPrefs {
   return { v: 1, active: null, marker: {}, trail: {} }
 }
 /** M251 s2 (tut-guide.ts): while the tutorial's script runs, the journal shows ONE source (First Steps) and the world points only
- *  where the director says: no compass marks, no pins, and the trail only on a trail beat. null = no hold (every source, as ever). */
-let hold: { source: string; trail: { zone: Zone; x: number; z: number } | null } | null = null
+ *  where the director says: no pins, and the trail only on a trail beat. null = no hold (every source, as ever).
+ *  ★ M350 (Alex 12-01: testers got lost, "we need the '!' and the compass to mark them"): `mark` = the director's '!' spot (a bang
+ *  or trail beat); it rides the compass as the ONE active (glaring) mark. No mark on talk / dial / arrow / cutscene beats. */
+let hold: { source: string; trail: { zone: Zone; x: number; z: number } | null; mark?: { zone: Zone; x: number; z: number } | null } | null = null
 export function holdJournal(h: typeof hold) { hold = h; emit() }
 function emit() {
   if (!prefs) prefs = typeof window === 'undefined' ? SERVER.prefs : loadPrefs()
@@ -105,7 +107,11 @@ export const useJournal = () => useSyncExternalStore(subscribe, getJournal, serv
 
 /** What the world should point at, in this zone: every entry with its marker on, and the trailed ones. */
 export function guides(zone: Zone) {
-  if (hold) { const tr = hold.trail; return { markers: [] as { id: string; title: string; x: number; z: number; active: boolean }[], trails: tr && tr.zone === zone ? [{ id: hold.source, x: tr.x, z: tr.z, active: true }] : [] } }   // M251 s2
+  if (hold) {   // M251 s2 + M350: the director's one mark (compass) and its trail, in this zone
+    const tr = hold.trail, mk = hold.mark, title = bySource.get(hold.source)?.[0]?.title ?? ''
+    return { markers: mk && mk.zone === zone ? [{ id: hold.source, title, x: mk.x, z: mk.z, active: true }] : [] as { id: string; title: string; x: number; z: number; active: boolean }[],
+      trails: tr && tr.zone === zone ? [{ id: hold.source, x: tr.x, z: tr.z, active: true }] : [] }
+  }
   const { entries, prefs: p } = getJournal()
   // one line may point at several spots (M146 `also`): each is a mark of its own; only the first is the routed (active) trail
   const here = entries.filter(e => !e.struck).flatMap(e => [...(e.where ? [e.where] : []), ...(e.also ?? [])].filter(w => w.zone === zone).map((w, k) => ({ e, w, k })))
