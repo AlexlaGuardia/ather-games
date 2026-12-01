@@ -82,13 +82,13 @@ export function easeRemote(h: NetHollow, dt: number) {
 export const HIT_KIND = 'fight.hit'
 export const KILL_KIND = 'fight.kill'
 export const HIT_MAX = 20
-/** [hollow id, damage] */
-export type HitRow = [number, number]
-export const encodeHits = (hits: readonly { id: number; dmg: number }[]): { h: HitRow[] } =>
-  ({ h: hits.slice(0, HIT_MAX).map(x => [x.id, Math.round(x.dmg * 10) / 10]) })
+/** [hollow id, damage] (M348 s6: a champion hit under bubbles adds its node: [CHAMP_ID, damage, node]) */
+export type HitRow = [number, number] | [number, number, string]
+export const encodeHits = (hits: readonly { id: number; dmg: number; n?: string }[]): { h: HitRow[] } =>
+  ({ h: hits.slice(0, HIT_MAX).map((x): HitRow => x.n === undefined ? [x.id, Math.round(x.dmg * 10) / 10] : [x.id, Math.round(x.dmg * 10) / 10, x.n]) })
 export function decodeHits(d: unknown): HitRow[] {
   const h = (d as { h?: unknown })?.h
-  return Array.isArray(h) ? h.filter((r): r is HitRow => Array.isArray(r) && typeof r[0] === 'number' && typeof r[1] === 'number').slice(0, HIT_MAX) : []
+  return Array.isArray(h) ? h.filter((r): r is HitRow => Array.isArray(r) && typeof r[0] === 'number' && typeof r[1] === 'number' && (r.length === 2 || (r.length === 3 && typeof r[2] === 'string' && r[2].length <= 64))).slice(0, HIT_MAX) : []
 }
 /** [x, z, amount] */
 export type KillRow = [number, number, number]
@@ -151,21 +151,25 @@ export function decodeChamp(v: unknown): ChampRow | null {
 export function applyChamp(c: Combat, T: Terrain, v: unknown, me: { x: number; z: number }): CombatEvent[] {
   const row = decodeChamp(v), out: CombatEvent[] = []
   if (!row || Math.min(Math.hypot(row[3] - me.x, row[4] - me.z), Math.hypot(row[1] - me.x, row[2] - me.z)) > CHAMP_SEEN_R) { c.champ = undefined; return out }
+  c.champ = rowInto(c, T, row, c.champ, out)
+  return out
+}
+/** A runner's row onto the champion drawn for it (`prev`, when it is the same node's), else a new one; a broken bar is told in `out`.
+ *  M348 s6: applyChamp's body, so several drawn champions can each take their own runner's word. */
+export function rowInto(c: Combat, T: Terrain, row: ChampRow, prev: Champion | undefined, out: CombatEvent[]): Champion {
   const [nodeId, nx, nz, x, z, yaw, b, hp, st, t, at, ax, az] = row, bar = b as 0 | 1 | 2, state = CSTATES[st], attack = at < 0 ? null : ATTACKS[at]
-  let ch = c.champ?.nodeId === nodeId ? c.champ : undefined
-  if (!ch) {
-    ch = { nodeId, nx, nz, x, y: T.heightAt(x, z), z, yaw, bar, hp, state, t, attack, queue: [], ax, az, hitDone: true, hitFlash: 0, sink: state === 'rise' ? 1 : 0 }
-    c.champ = ch
-  } else if (bar > ch.bar) out.push({ kind: 'champ-break', nodeId, bar: ch.bar })
+  let ch = prev?.nodeId === nodeId ? prev : undefined
+  if (!ch) ch = { nodeId, nx, nz, x, y: T.heightAt(x, z), z, yaw, bar, hp, state, t, attack, queue: [], ax, az, hitDone: true, hitFlash: 0, sink: state === 'rise' ? 1 : 0 }
+  else if (bar > ch.bar) out.push({ kind: 'champ-break', nodeId, bar: ch.bar })
   const thrown = attack === 'volley' && state === 'act' && !(ch.state === 'act' && ch.attack === 'volley')
   Object.assign(ch, { nx, nz, nX: x, nZ: z, yaw, bar, hp, state, t, attack, ax, az })
   if (thrown) throwVolley(c, ch, true)
-  return out
+  return ch
 }
 /** A guest's rounds on the host's champion, budgeted: `spent` carries the sender's damage this second. */
 export interface HitBudget { at: number; dmg: number }
-export function champNetHit(c: Combat, T: Terrain, from: { id: string; x: number; z: number } | undefined, dmg: number, budget: Map<string, HitBudget>, now: number): boolean {
-  const ch = c.champ
+export function champNetHit(c: Combat, T: Terrain, from: { id: string; x: number; z: number } | undefined, dmg: number, budget: Map<string, HitBudget>, now: number, one?: Champion): boolean {
+  const ch = one ?? c.champ   // M348 s6: `one` = the champion the hit names (bubbles)
   if (!ch || !from || !(dmg > 0) || dmg > NET_HIT_MAX || !thereAt(c, ch, from)) return false
   let b = budget.get(from.id)
   if (!b || now - b.at >= 1000) { b = { at: now, dmg: 0 }; budget.set(from.id, b) }

@@ -206,7 +206,7 @@ export interface Combat {
   others?: { id: string; x: number; y: number; z: number }[]
   /** M151: metres each body has been shoved by the shell in flight */
   shoved?: Map<number, number>
-  netHits?: { id: number; dmg: number; head: boolean }[]
+  netHits?: { id: number; dmg: number; head: boolean; n?: string }[]   // n (M348 s6): the champion's node, for a champion hit under bubbles
   keeper: Keeper; gun: WeaponDef
   nextId: number; seed: number
   clock?: number
@@ -225,6 +225,9 @@ export interface Combat {
   lures?: ReadonlyMap<number, { x: number; z: number }>
   /** The node's champion, when one is up (champion.ts). */
   champ?: Champion
+  /** BETA M348 s6 (?bubbles=1 only): the OTHER champions on this page beside `champ` (more I run, for a zone I own each, and ones I draw
+   *  by their runner's word). Unset with the flag off, so the one-champion path is untouched. `champ` is set whenever this is not empty. */
+  champs?: Champion[]
   /** M252: champions' masks crumbling away (champ-crumble.ts), and the grey-matter drops crumbled Hollows have left so far (checks read it) */
   crumbles?: Crumble[]; crumbleDrops?: number
   /** Champions that went back under, by node: the bar each had reached. */
@@ -681,13 +684,16 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
     // M175/M177: the near-cull reads the whole step (its middle, widened by half its length), not its end: a fast round's
     // step is 5-15 m, and a body near the step's START was skipped
     const mx = (ox + r.x) / 2, mz = (oz + r.z) / 2, half = Math.hypot(r.x - ox, r.z - oz) / 2
-    const ch = c.champ
-    if (ch && Math.hypot(ch.x - mx, ch.z - mz) < 4 + half) {
-      const head = segDist2(ox, oy, oz, r.x, r.y, r.z, ch.x, ch.y + CHAMP.headY, ch.z) < CHAMP.headR * CHAMP.headR
-      if (head || segDist2(ox, oy, oz, r.x, r.y, r.z, ch.x, ch.y + CHAMP.bodyY, ch.z) < CHAMP.bodyR * CHAMP.bodyR * 1.6) {
-        r.life = 0; hitChampion(c, T, ch, head, r.dmg, r.crit); continue
+    let onChamp = false   // M348 s6: every champion on the page (flag off: c.champ alone, as before)
+    for (const ch of c.champs?.length ? [c.champ, ...c.champs] : [c.champ]) {
+      if (ch && Math.hypot(ch.x - mx, ch.z - mz) < 4 + half) {
+        const head = segDist2(ox, oy, oz, r.x, r.y, r.z, ch.x, ch.y + CHAMP.headY, ch.z) < CHAMP.headR * CHAMP.headR
+        if (head || segDist2(ox, oy, oz, r.x, r.y, r.z, ch.x, ch.y + CHAMP.bodyY, ch.z) < CHAMP.bodyR * CHAMP.bodyR * 1.6) {
+          r.life = 0; hitChampion(c, T, ch, head, r.dmg, r.crit); onChamp = true; break
+        }
       }
     }
+    if (onChamp) continue
     let best: { h: Hollow; head: boolean } | null = null
     for (const h of c.hollows) {
       if (h.hp <= 0 || h.crumble !== undefined || Math.hypot(h.x - mx, h.z - mz) > 6 + half) continue
@@ -862,7 +868,9 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
 
   for (const h of c.hollows) if (h.kind === 'floater') stepFlit(h, dt, c.clock ?? 0, FLOATER.charge)
 
-  stepChampion(c, T, feet, dt)
+  const more = c.champs?.length ? c.champs.slice() : undefined   // M348 s6: the others (bubbles only), each its own step even when
+  stepChampion(c, T, feet, dt)                                     // c.champ left this frame and one of them moved up into it
+  if (more) for (const ch of more) if (ch === c.champ || c.champs?.includes(ch)) stepChampion(c, T, feet, dt, ch)
 
   // spits
   for (const p of c.spits) {
@@ -996,5 +1004,5 @@ const performanceSafeNow = (c: Combat) => (c.clock = (c.clock ?? 0))
 /** After the fold returns a downed keeper home: full health, a full clip, the Wilds' crowd forgets them. */
 export function revive(c: Combat) {
   c.keeper.hp = c.keeper.maxHp; c.keeper.sinceHurt = 99; c.keeper.ammo = c.gun.clip; c.keeper.reloading = 0; c.rack = undefined
-  c.hollows = []; c.rounds = []; c.spits = []; c.fields = []; c.pieces = []; c.decoy = null; c.champ = undefined; c.crumbles = []
+  c.hollows = []; c.rounds = []; c.spits = []; c.fields = []; c.pieces = []; c.decoy = null; c.champ = undefined; c.champs = undefined; c.crumbles = []
 }

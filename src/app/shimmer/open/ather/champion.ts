@@ -36,6 +36,24 @@ export interface Champion {
 }
 /** is this champion somebody else's to run? (M348 s4: per champion under bubbles, by its zone's owner; else the whole sim's `remote`) */
 export const champRemote = (c: Combat, ch: Champion) => c.bubbles ? ch.by !== undefined : !!c.remote
+/** BETA M348 s6: every champion on the page (c.champ, then c.champs; flag off c.champs is unset, so this is [c.champ] at most) */
+export const allChamps = (c: Combat): Champion[] => (c.champ ? (c.champs?.length ? [c.champ, ...c.champs] : [c.champ]) : [])
+/** M348 s6: a champion leaves the page (fell, sank home, let go): out of c.champs, else out of c.champ, and the next one moves up so
+ *  c.champ is set while any is up. Flag off (no c.champs) this is exactly the old `c.champ = undefined`. */
+export function dropChamp(c: Combat, ch: Champion | undefined) {
+  if (c.champs?.length) {
+    const i = ch ? c.champs.indexOf(ch) : -1
+    if (i >= 0) { c.champs.splice(i, 1); return }
+    if (!ch || ch === c.champ) c.champ = c.champs.shift()
+    return
+  }
+  c.champ = undefined
+}
+/** M348 s6: put a champion on the page: in c.champ when free, else beside it in c.champs */
+export function addChamp(c: Combat, ch: Champion) {
+  if (!c.champ) c.champ = ch
+  else if (c.champ !== ch && !c.champs?.includes(ch)) (c.champs ??= []).push(ch)
+}
 
 /** M245 s2 (Alex 11-27: "CHAMPIONS 500 HP per bar"): a bar's hp (was 270 = 150 x M245_CHAMP_SCALE) */
 export const CHAMP_BAR_HP = 500
@@ -84,6 +102,13 @@ export function wakeChampion(c: Combat, T: Terrain, n: WildsNode): Champion {
   return ch
 }
 
+/** M348 s6 (bubbles): raise a node's champion BESIDE any up already (c.champ stays where it is; the new one joins c.champs) */
+export function wakeBeside(c: Combat, T: Terrain, n: WildsNode): Champion {
+  const was = c.champ, ch = wakeChampion(c, T, n)
+  if (was && was !== ch) { c.champ = was; addChamp(c, ch) }
+  return ch
+}
+
 /** May a round hurt it right now? Not while it rises, sinks or walks home. */
 export const champVulnerable = (ch: Champion) => ch.state !== 'rise' && ch.state !== 'submerge' && ch.state !== 'home'
 
@@ -107,7 +132,7 @@ export function planCombo(c: Combat, ch: Champion, d: number): Attack[] {
 export function hitChampion(c: Combat, T: Terrain, ch: Champion, head: boolean, dmg: number, crit: number) {
   if (!champVulnerable(ch)) { c.events.push({ kind: 'hit', id: -1, head: false, killed: false }); return }
   if (champRemote(c, ch)) {   // M156 s3: a guest's round: feedback now, the host decides (as a Hollow's)
-    ch.hitFlash = 0.12; (c.netHits ??= []).push({ id: CHAMP_ID, dmg: head ? crit : dmg, head })
+    ch.hitFlash = 0.12; (c.netHits ??= []).push({ id: CHAMP_ID, dmg: head ? crit : dmg, head, ...(c.bubbles ? { n: ch.nodeId } : {}) })   // M348 s6: which one
     c.events.push({ kind: 'hit', id: -1, head, killed: false }); return
   }
   c.events.push({ kind: 'hit', id: -1, head, killed: false })
@@ -143,7 +168,7 @@ export function hurtChampion(c: Combat, T: Terrain, ch: Champion, dmg: number) {
   c.drops.push({ id: c.nextId++, x: ch.x, y: T.heightAt(ch.x, ch.z), z: ch.z, amount: champChunk(ch.nodeId), age: 0 })
   const there = (c.others ?? []).filter(o => thereAt(c, ch, o)).map(o => o.id), me = c.keeper.at
   c.events.push({ kind: 'champ-down', nodeId: ch.nodeId, x: ch.x, z: ch.z, ...(c.others ? { there, here: !me || thereAt(c, ch, me) } : {}) })
-  c.champ = undefined
+  dropChamp(c, ch)   // M348 s6: this one (flag off: c.champ = undefined, as before)
   startCrumble(c, ch.nodeId, ch.nx, ch.nz)   // M252: its ground crumbles outward from the node, and the Hollows on it with it
 }
 
@@ -165,8 +190,8 @@ function easeChampion(ch: Champion, T: Terrain, dt: number) {
   else ch.sink = 0
   ch.y = T.heightAt(ch.x, ch.z)
 }
-export function stepChampion(c: Combat, T: Terrain, me: { x: number; y: number; z: number }, dt: number) {
-  const ch = c.champ
+export function stepChampion(c: Combat, T: Terrain, me: { x: number; y: number; z: number }, dt: number, one?: Champion) {
+  const ch = one ?? c.champ   // M348 s6: `one` = one of c.champs (bubbles only)
   if (!ch) return
   if (champRemote(c, ch)) { easeChampion(ch, T, dt); return }
   // M156 s3: in a party it fights the NEAREST of us (me first; alone = me, as ever). A downed keeper is not a target.
@@ -198,7 +223,7 @@ export function stepChampion(c: Combat, T: Terrain, me: { x: number; y: number; 
       if (hd <= 0.5 && fromNode < CHAMP.leash - 10 && alive) { ch.state = 'idle'; ch.t = 0.5 }
       // home with nobody near: it sinks back under (prod 11-15: one stuck at home blocked every other node from waking,
       // since only one champion is up at a time). It remembers the bar it reached; broken bars stay broken.
-      else if (hd <= 0.5 && fromNode > CHAMP.leash) { (c.dormant ??= {})[ch.nodeId] = ch.bar; c.champ = undefined; return }
+      else if (hd <= 0.5 && fromNode > CHAMP.leash) { (c.dormant ??= {})[ch.nodeId] = ch.bar; dropChamp(c, ch); return }
       break
     }
     case 'idle': {

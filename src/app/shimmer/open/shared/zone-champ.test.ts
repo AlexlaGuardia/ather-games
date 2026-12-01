@@ -1,9 +1,9 @@
 // node test: npx tsx src/app/shimmer/open/shared/zone-champ.test.ts (BETA M348 s4: one champion per zone, outcomes to the world host, casts routed)
 import { hearChamp, stepChamps, wakeInMyZones, takeOutcome, champZone, newTomb, outcomeOf, CHAMP_TAKE_MS, OUT_MEMO_MS, type Champs } from './zone-champ'
-import { encodeChamp, encodeSnap, offFight, CHAMP_ID } from './fight-share'
+import { encodeChamp, encodeSnap, offFight, CHAMP_ID, encodeHits, decodeHits, champNetHit } from './fight-share'
 import { zoneAt, type Owners } from './zone-owner'
-import { newCombat, populate, type Combat, type Terrain } from '../ather/combat'
-import { CHAMP, wakeChampion, hitChampion, hurtChampion, stepChampion } from '../ather/champion'
+import { newCombat, populate, stepCombat, type Combat, type Terrain } from '../ather/combat'
+import { CHAMP, wakeChampion, hitChampion, hurtChampion, stepChampion, wakeBeside, allChamps, dropChamp } from '../ather/champion'
 import { stepFields } from '../ather/combat-casts'
 import type { WildsNode } from '../ather/nodes'
 let fails = 0
@@ -170,6 +170,84 @@ const no = () => false, ALL = new Set(['A', 'B', 'C'])
   const po = newCombat(31), pn = newCombat(31); pn.bubbles = true
   populate(po, T, 0, 0, 7, undefined, undefined, [{ x: 600, z: 0, target: 7 }]); populate(pn, T, 0, 0, 7, undefined, undefined, [{ x: 600, z: 0, target: 7 }])
   ok(near(po) > 0 && near(pn) === 0, `populate's mates (strays round each mate): flag off ${near(po)} round the mate, under bubbles ${near(pn)}`)
+}
+
+// ── M348 s6: SEVERAL CHAMPIONS ON ONE PAGE (a member owning two zones runs one in each, at once) ──────────────────────────────────
+// zone 3,2 = x 100..300. Two nodes either side of the seam, 50 m apart: K1s (75,0) in 2,2, K3 (125,0) in 3,2. A owns both zones and
+// stands at the seam (100,0), inside both leashes (55 m).
+const K1s = { id: 'k1', x: 75, z: 0 } as WildsNode, K3 = { id: 'k3', x: 125, z: 0 } as WildsNode
+const own2: Owners = { '2,2': 'A', '3,2': 'A', '5,2': 'B' }
+const two = (seed: number) => { const A = bub(seed); wakeBeside(A, T, K1s); wakeBeside(A, T, K3); for (const ch of allChamps(A)) { ch.state = 'idle'; ch.t = 5; ch.sink = 0 } return A }
+const rnd = (c: Combat, ch: { x: number; z: number }) => c.rounds.push({ x: ch.x + 3, y: CHAMP.bodyY, z: ch.z, vx: -100, vy: 0, vz: 0, life: 1, dmg: 9, crit: 18 } as Combat['rounds'][0])
+{ // TWO OWNED ZONES -> TWO CHAMPIONS UP AT ONCE, both mine, both on the wire
+  ok(zoneAt(K3.x, K3.z).id === '3,2', 'test setup: K3 in 3,2')
+  const A = two(41)
+  ok(allChamps(A).length === 2 && A.champ?.nodeId === 'k1' && A.champs?.[0]?.nodeId === 'k3', `A raised both, K1 stays c.champ, K3 beside it (${allChamps(A).map(x => x.nodeId)})`)
+  ok(wakeInMyZones([K1s, K3], k => allChamps(A).some(x => x.nodeId === k.id), own2, 'A', { x: 80, z: 0 }, undefined, 100) === undefined, 'a node already up is never raised twice')
+  const r = stepChamps(A, T, new Map(), own2, 'A', ALL, { x: 80, z: 0 }, 100, no, newTomb())
+  ok(r.hands.length === 0 && allChamps(A).every(x => x.by === undefined) && allChamps(A).length === 2, 'A keeps running both while both zones are hers')
+  // B between them hears A's snap (cs = both) and draws both, each as A's
+  const B = bub(42), cB: Champs = new Map()
+  hearChamp(cB, 'A', allChamps(A).map(encodeChamp), 0, false)
+  ok(cB.get('A')?.rows.length === 2, 'a snap with `cs` is heard as both rows')
+  stepChamps(B, T, cB, own2, 'B', ALL, { x: 80, z: 0 }, 100, no)
+  ok(allChamps(B).length === 2 && allChamps(B).every(x => x.by === 'A'), `B draws both of A's (${allChamps(B).map(x => x.nodeId + '/' + x.by)})`)
+  // one row only next: B lets go of the other
+  hearChamp(cB, 'A', encodeChamp(A.champ!), 50, false); stepChamps(B, T, cB, own2, 'B', ALL, { x: 80, z: 0 }, 150, no)
+  ok(allChamps(B).length === 1 && B.champ?.nodeId === 'k1' && !B.champs?.length, 'A says only K1 now: B stops drawing K3')
+}
+{ // HITS ROUTE TO THE RIGHT ONE: a round on K3 (in c.champs) hurts K3 only; a drawn one's hit names its node on the wire
+  const A = two(43), k1 = A.champ!, k3 = A.champs![0], h1 = k1.hp, h3 = k3.hp
+  rnd(A, k3); stepCombat(A, T, { x: 100, y: 0, z: 5 }, 0.05)
+  ok(k3.hp < h3 && k1.hp === h1, `A's round on K3 hurts K3 (${h3} -> ${k3.hp}), K1 untouched (${k1.hp})`)
+  const B = bub(44), cB: Champs = new Map(); hearChamp(cB, 'A', allChamps(A).map(encodeChamp), 0, false); stepChamps(B, T, cB, own2, 'B', ALL, { x: 80, z: 0 }, 10, no)
+  const d3 = allChamps(B).find(x => x.nodeId === 'k3')!; d3.state = 'idle'
+  B.netHits = []; rnd(B, d3); stepCombat(B, T, { x: 100, y: 0, z: 5 }, 0.05)
+  const hit = B.netHits?.find(x => x.id === CHAMP_ID)
+  ok(hit?.n === 'k3', `B's round on the drawn K3 is a net hit naming k3 (${JSON.stringify(hit)})`)
+  const wire = decodeHits(JSON.parse(JSON.stringify(encodeHits(B.netHits!))))
+  ok(wire.some(w => w[0] === CHAMP_ID && w[2] === 'k3'), 'the node rides the wire')
+  ok(decodeHits({ h: [[CHAMP_ID, 5, 7], [CHAMP_ID, 5, 'x'.repeat(65)]] }).length === 0, 'a bad node on the wire is refused')
+  const k3hp = k3.hp; champNetHit(A, T, { id: 'B', x: 125, z: 5 }, 40, new Map(), 0, k3)
+  ok(k3.hp === k3hp - 40 && k1.hp === h1, `the runner applies B's hit to the champion it names (K3 ${k3hp} -> ${k3.hp}, K1 ${k1.hp})`)
+}
+{ // ONE FALLS, THE OTHER KEEPS ITS HP (and moves up to c.champ)
+  const A = two(45), k1 = A.champ!, k3 = A.champs![0]
+  k3.hp = 222; k1.bar = 2; k1.hp = 1
+  hurtChampion(A, T, k1, 50)
+  ok(A.champ === k3 && !A.champs?.length && k3.hp === 222, `K1 fell: K3 is c.champ now with hp ${k3.hp} (${A.champ?.nodeId})`)
+  const B = two(46), b1 = B.champ!, b3 = B.champs![0]; b3.bar = 2; b3.hp = 1; b1.hp = 333
+  hurtChampion(B, T, b3, 50)
+  ok(B.champ === b1 && !B.champs?.length && b1.hp === 333, 'the one in c.champs falls: c.champ is untouched')
+  ok(B.events.some(e => e.kind === 'champ-down' && e.nodeId === 'k3'), 'its fall is told for its own node')
+  const D = two(47); D.champs![0].state = 'home'; D.champs![0].x = K3.x; D.champs![0].z = K3.z
+  stepCombat(D, T, { x: -400, y: 0, z: 0 }, 0.05)   // nobody near K3 (nor K1): both sink home, each its own
+  ok(allChamps(D).length === 0, `K1 walks home and K3 at home with nobody near sinks (${allChamps(D).map(x => x.nodeId)})`)
+}
+{ // HANDOVER OF ONE OF TWO: the book gives 3,2 to C; A hands K3 alone and keeps K1; C takes K3 as it stood
+  const A = two(48), tA = newTomb(); A.champs![0].hp = 210
+  stepChamps(A, T, new Map(), own2, 'A', ALL, { x: 80, z: 0 }, 0, no, tA)
+  const moved: Owners = { '2,2': 'A', '3,2': 'C', '5,2': 'B' }
+  const r = stepChamps(A, T, new Map(), moved, 'A', ALL, { x: 80, z: 0 }, 100, no, tA)
+  ok(r.hands.length === 1 && r.hands[0].to === 'C' && r.hands[0].row[0] === 'k3', `A hands K3 alone to C (${r.hands.map(h => h.row[0] + '>' + h.to)})`)
+  ok(A.champ?.nodeId === 'k1' && A.champ.by === undefined && A.champs?.[0]?.by === 'C', 'A still runs K1 and draws K3 as C\'s')
+  ok(tA.runs?.join() === 'k1' && !tA.gone.has('k3'), `A's tomb: runs K1, K3 handed (not done) (${tA.runs})`)
+  const C = bub(49), cC: Champs = new Map(), tC = newTomb()
+  hearChamp(cC, 'A', encodeChamp(A.champ!), 100, false); hearChamp(cC, 'A', r.hands[0].row, 110, true)
+  const t = stepChamps(C, T, cC, moved, 'C', ALL, { x: 160, z: 0 }, 120, no, tC)
+  const c3 = allChamps(C).find(x => x.nodeId === 'k3')
+  ok(t.took === 'k3' && !!c3 && c3.by === undefined && c3.hp === 210, `C takes K3 over with its hp (${t.took}, hp ${c3?.hp})`)
+  // two zones to the SAME new owner: both hands kept (the second does not wipe the first)
+  const cD: Champs = new Map(); hearChamp(cD, 'A', encodeChamp(A.champ!), 0, true); hearChamp(cD, 'A', r.hands[0].row, 1, true)
+  ok(cD.get('A')?.rows.length === 2, 'two hands from one runner: both rows kept')
+}
+{ // FLAG OFF: the one-champion path as before (no c.champs; a net hit carries no node; dropChamp = c.champ = undefined)
+  const c = newCombat(50); wakeChampion(c, T, K1); wakeChampion(c, T, K3)
+  ok(c.champ?.nodeId === 'k3' && c.champs === undefined, 'flag off: a second wake replaces c.champ, as ever (no list)')
+  const g = newCombat(51); g.remote = true; wakeChampion(g, T, K1); g.champ!.state = 'idle'; rnd(g, g.champ!); stepCombat(g, T, { x: 0, y: 0, z: 30 }, 0.05)
+  ok(g.netHits?.length === 1 && !('n' in g.netHits[0]) && encodeHits(g.netHits).h[0].length === 2, `flag off: a guest's champion hit is [id, dmg] (${JSON.stringify(encodeHits(g.netHits ?? []))})`)
+  const o = newCombat(52); wakeChampion(o, T, K1); const other = { ...o.champ! }; dropChamp(o, other)
+  ok(o.champ === undefined, 'flag off: dropChamp clears c.champ whatever it was handed (the old `c.champ = undefined`)')
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nALL PASS')
