@@ -43,7 +43,7 @@ ok(!/Golden Glaze/.test(L.SHELFSMOKE_GLAZE_BLURB), '3 never "Golden Glaze, stron
 
 // ── 5: Options > Quality ──
 // M310 12-01: High no longer adds grass, so the 11-30a sub-line went false. Item 5's sub-line now diffs against lark's
-// batch 12-01a item 1 MAIN (unsigned; Magii: build it, swap on sign). 11-30a stays as history.
+// batch 12-01a item 1 MAIN (SIGNED Alex 12-01, athernyx 9263724). 11-30a stays as history.
 const BATCH_1201 = '/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-01a.md'
 const doc1201 = existsSync(BATCH_1201) ? readFileSync(BATCH_1201, 'utf8') : ''
 const sub = /## 1\. M310[\s\S]*?\*\*MAIN:\*\* `([^`]+)`/.exec(doc1201)?.[1]

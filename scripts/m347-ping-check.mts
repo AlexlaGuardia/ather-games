@@ -23,6 +23,9 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
 const errs: string[] = []
+// lark 12-01a SIGNED (athernyx CANON/game/shimmer-lines-batch-2026-12-01a.md, Alex 12-01): literal here so prod is read against canon, not the build
+const SIGNED = { P1: 'Click the map to ping your chord · ', P2: 'ping a spot for your chord',
+  quality: (tier: string | null) => `Auto picks for your machine${tier ? ` (now ${tier})` : ''}. High draws more trees and a longer view.` }
 const CODE = 'pg' + Math.random().toString(36).slice(2, 8)
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const poll = async (fn: () => Promise<boolean>, ms = 90000, every = 200) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await sleep(every) } return false }
@@ -88,7 +91,8 @@ try {
   // 6 · A clicks its own fold map
   await key(a, 'KeyM')
   ok(await poll(async () => !!(await a.$('[data-ping-map]')), 5000), "6. A's fold map offers the ping click (in a party)")
-  ok(!!(await a.$('[data-ping-hint]')), '6. and says so')
+  const hintTxt = await a.$eval('[data-ping-hint]', e => e.textContent).catch(() => null)
+  ok(hintTxt === SIGNED.P1, `6. and says so, signed word for word ("${hintTxt}")`)
   const box = (await (await a.$('[data-ping-map]'))!.boundingBox())!
   const t1 = Date.now(); await a.mouse.click(box.x + box.width * 0.62, box.y + box.height * 0.4)
   const mine2 = (await live(a)).find(q => q.mine)
@@ -161,6 +165,19 @@ try {
   await key(b, 'KeyM')
   ok(await poll(async () => !!(await b.$(`[data-mate-pin="${idA}"]`)), 5000, 100), "9. but B's fold map shows A at ~120 m (the map shows every mate)")
   await sleep(400); await b.screenshot({ path: `${out}/b-map-mate-120.png` })
+  // 10 · lark 12-01a SIGNED (athernyx 9263724), exact: Options key list (P2) + Options > Video Quality sub-line (M310 MAIN)
+  if (await b.$('[data-ping-map]')) { await key(b, 'KeyM'); await poll(async () => !(await b.$('[data-ping-map]')), 5000) }
+  await key(b, 'KeyO'); await poll(() => b.evaluate(() => !!document.querySelector('[data-panel="options"]')), 8000)
+  const keyLine = () => b.evaluate((t: string) => [...document.querySelectorAll('[data-panel="options"] span')].some(e => e.textContent === t), SIGNED.P2)
+  await b.evaluate(() => { const x = [...document.querySelectorAll('[data-panel="options"] button')].find(e => /^\s*Controls\s*$/.test(e.textContent ?? '')) as HTMLElement | undefined; x?.click() })
+  ok(await poll(keyLine, 5000), `10. B's Options key list reads "${SIGNED.P2}"`)
+  await b.evaluate(() => { const x = [...document.querySelectorAll('[data-panel="options"] button')].find(e => /^\s*Video\s*$/.test(e.textContent ?? '')) as HTMLElement | undefined; x?.click() })
+  await poll(() => b.evaluate(() => !!document.querySelector('[data-setting="quality"]')), 8000)
+  const q = await b.evaluate(() => { const r = document.querySelector('[data-setting="quality"]') as HTMLElement | null; return r ? { text: [...r.querySelectorAll('span')].map(e => e.textContent ?? ''), tier: r.dataset.qualityTier ?? '' } : null })
+  const auto = await b.evaluate(() => !!document.querySelector('[data-setting="quality"] [data-quality="auto"][aria-pressed="true"]'))
+  const want = SIGNED.quality(auto && q ? (({ auto: 'Auto', low: 'Low', high: 'High' } as Record<string, string>)[q.tier] ?? '?') : null)
+  ok(!!q && q.text.includes(want), `10. B's Quality sub-line is signed word for word ("${want}" | seen ${JSON.stringify(q?.text)}, auto pressed ${auto})`)
+  await b.screenshot({ path: `${out}/b-options-quality.png` })
   ok(errs.length === 0, `7. page errors: ${errs.length} ${errs.join(' | ')}`)
 } finally { await br.close() }
 console.log(fails ? `FAIL (${fails})` : 'PASS'); process.exit(fails ? 1 : 0)

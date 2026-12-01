@@ -3,6 +3,7 @@ import { encodePing, decodePing, canPing, pingAlpha, livePings, pingLabel, groun
   PING_TTL_S, PING_FADE_S, PING_GAP_S, PING_REACH, PING_KIND, CHORD_COMPASS_RANGE_M, onCompass, chordMates, matesOnCompass, type Ping } from './party-ping'
 import { PING_MAP_HINT } from './party-ping-map'
 import { ACTIONS, RESERVED } from './keymap'
+import { existsSync, readFileSync } from 'node:fs'
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
 
@@ -73,6 +74,20 @@ ok(matesOnCompass(mates, null).length === 0, 'no pose, no mate pips')
 ok(PING_MAP_HINT === 'Click the map to ping your chord · ', `the fold map line says chord ("${PING_MAP_HINT}")`)
 ok(pingKey?.label === 'ping a spot for your chord', `the Options key list says chord ("${pingKey?.label}")`)
 ok(!/party/i.test(PING_MAP_HINT + pingKey?.label + pingLabel(p('x', 1), null)), "no player-facing ping text says 'party'")
+
+// SIGNED, WORD FOR WORD: athernyx CANON/game/shimmer-lines-batch-2026-12-01a.md (Alex 12-01, athernyx 9263724) FINAL column, P1-P5
+const BATCH = '/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-01a.md'
+if (!existsSync(BATCH)) console.log('SKIP signed 12-01a: athernyx canon not on this machine')
+else {
+  const row = (id: string) => readFileSync(BATCH, 'utf8').split('\n').find(l => l.startsWith(`| ${id} |`))?.split(' | ')[3]?.match(/`([^`]+)`/g)?.map(s => s.slice(1, -1)) ?? []
+  ok(row('P1')[0] === PING_MAP_HINT, `P1 signed map hint ("${row('P1')[0]}")`)
+  ok(row('P2')[0] === pingKey?.label, `P2 signed key-list line ("${row('P2')[0]}")`)
+  ok(row('P3')[0] === pingLabel(p('x', 1, 0, 0, true), null) && row('P4')[0] === pingLabel({ ...p('x', 1), name: '' }, null), `P3/P4 plates "${row('P3')[0]}" / "${row('P4')[0]}"`)
+  const src = ['./party-ping-map.tsx', './party-ping-view.tsx'].map(f => readFileSync(new URL(f, import.meta.url), 'utf8'))
+  const [p5a, p5b, p5bFallback] = [row('P5a')[0], row('P5b')[0], row('P5b')[1]]
+  ok(!!p5a && !!p5b && !!p5bFallback && src.every(s => s.includes(`p.mine ? '${p5a}' : \`\${p.name || '${p5bFallback.replace(/'s ping$/, '')}'}'s ping\``)) && p5b === "${name}'s ping",
+    `P5 pin titles '${p5a}' / '${p5b}' (fallback '${p5bFallback}') in the map + the view`)
+}
 
 if (fails) { console.log(`\n${fails} FAILED`); process.exit(1) }
 console.log('\nall party-ping checks pass')
