@@ -25,7 +25,7 @@ import { runCast, stepFields, stepPieces, channelAim, type ChannelRun, type Cast
 import type { CastSpec } from '../../play3d/cast'
 import { touch } from '../shared/touch'
 import { wakeChampion, tellOf, CHAMP, champChunk, hurtChampion, thereAt, champRemote, allChamps, wakeBeside, dropChamp, champDims, barOf, type Champion } from './champion'
-import { CHAMP2, champ2On, tremorM, lungeFlash } from './champ2'   // BETA M357 s1: the reworked champion, ?champ2=1
+import { CHAMP2, tremorM, lungeFlash } from './champ2'   // BETA M357 s1: the reworked champion, ?champ2=1
 import { startCrumble } from './champ-crumble'
 import { InfectMask, CrumbleWrap, CrumbleBits, infectionProbe } from './champ-crumble-view'   // M252
 import { WAKE_R, STRAY_R, type WildsNode } from './nodes'
@@ -37,8 +37,8 @@ import { openNet, openPeers } from '../shared/open-mp'
 import { partyHost, partyOrder } from '../shared/party-host'
 import { ZSNAP_KIND, ZHAND_KIND, ZSNAP_MAX, decodeRows, encodeRows, encodeZoneSnap, applyRows, settleRunners, inMyZones, withMine, hitsByRunner, enterBubbles, leaveBubbles, type ZRow, type ZHollow } from '../shared/zone-fight'   // BETA M348 s3: each zone owner runs its zones' Hollows (?bubbles=1)
 import { ZOUT_KIND, CHAMPS_MAX, hearChamp, stepChamps, wakeInMyZones, takeOutcome, newTomb, type Champs } from '../shared/zone-champ'   // BETA M348 s4: one champion per zone, outcomes to the world host
-import { ZONE_KIND, BOOK_SETTLE_MS, BOOK_SETTLE_FRAMES, bubblesOn, newBook, hearClaim, tickBook, zonesOf, zoneAt } from '../shared/zone-owner'   // BETA M348 s2: the zone book, ?bubbles=1, watch only
-import { hollows2On } from './hollows2'   // BETA M358 s1
+import { ZONE_KIND, BOOK_SETTLE_MS, BOOK_SETTLE_FRAMES, newBook, hearClaim, tickBook, zonesOf, zoneAt } from '../shared/zone-owner'   // BETA M348 s2: the zone book, ?bubbles=1, watch only
+import { FLAGS_KIND, localFlags, encodeFlags, decodeFlags, newFlagBox, tickFlags } from '../shared/party-flags'   // world-flagsync 12-01: a party fights under the host's flags
 import { CHAMP_ID, encodeChamp, DOWN_AGAIN, DOWN_KIND, HAND_KIND, HAND_MS, applyChamp, nodeToWake, offFight, settledMates, believeDown, champNetHit, encodeHand, shownOf, takeHand, type HitBudget, type Shown } from '../shared/fight-share'   // BETA M156 s3
 import { sharing, encodeSnap, applySnap, SNAP_KIND, SNAP_HZ, HIT_KIND, KILL_KIND, encodeHits, decodeHits, newDrops, decodeKills, layDrop, HURT_KIND, encodeHurt, decodeHurt, type Snap, type HitRow, type KillRow } from '../shared/fight-share'   // BETA M28 shared fights   // M33: Morel's bubble reads the gun straight from here
 import { goopMaterial, sharedGoop, groundEnv, releaseGroundEnvs, borrowedGround, greyAt, greyStep, BORROW } from './hollow-goop'
@@ -614,9 +614,12 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
   const sfLog = useRef<{ id: string; kind: string; target?: number; amount: number; keeper: number | null }[]>([])
   const { camera, gl } = useThree()
   const c = useRef<Combat>(newCombat(Date.now() >>> 0))
-  useEffect(() => { if (champ2On(window.location.search)) c.current.champ2 = true }, [])   // BETA M357 s1 (default off)
+  // world-flagsync 12-01 (shared/party-flags.ts): the fight flags this page RUNS. Solo = its own url; in a shared fight = the host's
+  // (said on the party relay). `eff` starts as the url's, so a page alone (or a party nobody flags) runs exactly what it ran.
+  const pf = useRef(newFlagBox(localFlags(typeof window !== 'undefined' ? window.location.search : '')))
+  useEffect(() => { if (pf.current.eff.champ2) c.current.champ2 = true }, [])   // BETA M357 s1 (default off)
   useEffect(() => { liveSolids.combat = c.current; return () => { if (liveSolids.combat === c.current) liveSolids.combat = null } }, [])
-  useEffect(() => { c.current.hollows2 = hollows2On(window.location.search) }, [])   // BETA M358 s1: the Hollows pass (?hollows2=1, off by default)
+  useEffect(() => { c.current.hollows2 = pf.current.eff.hollows2 }, [])   // BETA M358 s1: the Hollows pass (?hollows2=1, off by default)
   useEffect(() => () => setAmmoFeed(null), [])
   // ── M28 SHARED FIGHTS (shared/fight-share.ts): in a party with someone here, one keeper (M156 s2: the party starter, party-host.ts) hosts the Hollows and relays a
   // snapshot; the others draw it (C.remote). Solo = today's game exactly. The latest snapshot waits here for the frame loop.
@@ -627,16 +630,19 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
     shown: null as Shown | null, joined: new Map<string, number>(), mates: undefined as { id: string; x: number; y: number; z: number }[] | undefined, inDowns: [] as { from: string; data: unknown }[], inHands: [] as { from: string; data: unknown }[], budget: new Map<string, HitBudget>(), hostAt: 0, again: [] as { at: number; to: string; data: unknown }[], hand: null as { n: string; b: number; h: number } | null })
   // M348 s2 (?bubbles=1, off by default): the zone book (shared/zone-owner.ts) runs live but does NOTHING to the fight yet: who owns
   // which Wilds zone, claimed on the party relay, settled by rank, handed over on leave. Checks read window.__zones.
-  const zb = useRef({ on: typeof window !== 'undefined' && bubblesOn(window.location.search), book: newBook(), joined: new Map<string, number>(), sent: 0, heardN: new Map<string, number>(), ticks: 0, why: '' as string, err: '' as string, arrive: 0, frames: 0,
+  const zb = useRef({ on: pf.current.eff.bubbles, book: newBook(), joined: new Map<string, number>(), sent: 0, heardN: new Map<string, number>(), ticks: 0, why: '' as string, err: '' as string, arrive: 0, frames: 0,
     // M348 s3: the book is ticking (bubbles fight on); rows heard from other owners; counts for checks
     live: false, inZ: [] as { from: string; rows: ZRow[]; hand: boolean }[], handed: 0, took: 0, zsent: 0, zheard: 0,
     // M348 s4: each runner's champion as last heard; champions handed / taken over; the world host's outcomes taken (once each), heard, sent
     champs: new Map() as Champs, tomb: newTomb(), chanded: 0, ctook: 0, outs: new Map<string, number>(), inOut: [] as { from: string; data: unknown }[], outTaken: [] as string[], outSent: 0 })
+  const zonesApi = useRef<unknown>(null)
+  const [bubOn, setBubOn] = useState(zb.current.on)   // world-flagsync: the extra champion slots follow the party's bubbles flag
   useEffect(() => {
     let off: (() => void) | null = null
     const hook = () => { const n = openNet(); if (!n || off) return; off = n.onRelay(m => {
       const N = net.current
-      if (m.kind === ZONE_KIND) { const Z = zb.current; Z.heardN.set(m.from, (Z.heardN.get(m.from) ?? 0) + 1); if (Z.on) hearClaim(Z.book, m.from, m.data, performance.now()); return }
+      if (m.kind === FLAGS_KIND) { const f = decodeFlags(m.data); if (f) pf.current.heard.set(m.from, f); return }   // world-flagsync: a mate's url flags
+      if (m.kind === ZONE_KIND) { const Z = zb.current; Z.heardN.set(m.from, (Z.heardN.get(m.from) ?? 0) + 1); hearClaim(Z.book, m.from, m.data, performance.now()); return }   // world-flagsync: heard even while off (the host's flags may switch it on)
       if (m.kind === ZSNAP_KIND || m.kind === ZHAND_KIND) { const Z = zb.current; if (!Z.on) return   // M348 s3: an owner's Hollows (and, from the world host, the champion)
         Z.zheard++; if (Z.inZ.length < 24) Z.inZ.push({ from: m.from, rows: decodeRows(m.data), hand: m.kind === ZHAND_KIND })
         hearChamp(Z.champs, m.from, (m.data as { c?: unknown; cs?: unknown } | null)?.cs ?? (m.data as { c?: unknown } | null)?.c, performance.now(), m.kind === ZHAND_KIND)   // s6: `cs` = all of the runner's   // M348 s4: the runner's champion (each zone owner's)
@@ -658,7 +664,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
       champ: () => { const h = c.current.champ; return h ? { node: h.nodeId, bar: h.bar, hp: Math.ceil(h.hp), state: h.state, x: h.x, y: h.y, z: h.z, remote: !!c.current.remote } : null },   // M156 s3
       drops: () => c.current.drops.length, hp: () => Math.ceil(c.current.keeper.hp), others: () => (c.current.others ?? []).map(o => o.id) }   // checks' hook: READ only (#1651: hp, others)
     const gz = window as unknown as { __zones?: unknown }, Z = zb.current
-    if (Z.on) gz.__zones = { on: () => true, self: () => openNet()?.self ?? null, owners: () => ({ ...Z.book.owners }), mine: () => { const me = openNet()?.self; return me ? zonesOf(Z.book.owners, me) : [] },
+    const zones = { on: () => true, self: () => openNet()?.self ?? null, owners: () => ({ ...Z.book.owners }), mine: () => { const me = openNet()?.self; return me ? zonesOf(Z.book.owners, me) : [] },
       log: () => Z.book.log.slice(), heard: () => Object.fromEntries([...Z.book.heard].map(([k, v]) => [k, v.zones])), sent: () => Z.sent, heardFrom: () => Object.fromEntries(Z.heardN),
       at: (x: number, z: number) => zoneAt(x, z).id, why: () => ({ ticks: Z.ticks, why: Z.why, err: Z.err }),
       // M348 s5 checks: the champion I run sinks home now (as stepChampion's sink: gone, no event); a runner's hand word heard as if relayed
@@ -672,7 +678,11 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
         champs: Object.fromEntries([...Z.champs].map(([k, v]) => [k, { node: v.row[0], bar: v.row[6], hp: v.row[7], hand: v.hand }])), chanded: Z.chanded, ctook: Z.ctook, outTaken: Z.outTaken.slice(), outSent: Z.outSent,
         tomb: [...Z.tomb.gone.keys()], ran: Z.tomb.ran ?? null,   // M348 s5: champions done here (an echo of these is never taken over)
         hollows: (c.current.hollows as ZHollow[]).map(h => ({ id: h.id, by: h.by ?? null, home: h.home ?? null, hp: Math.ceil(h.hp), x: Math.round(h.x), z: Math.round(h.z) })) }) }
-    return () => { clearInterval(t); off?.(); delete g.__fight; delete gz.__zones }
+    zonesApi.current = zones; if (Z.on) gz.__zones = zones   // world-flagsync: (un)set again when the party's bubbles flag flips
+    // world-flagsync checks' hook: READ only. The flags this page runs, its url's, and whose they are (url = its own, host = the host's word)
+    const gf = window as unknown as { __flags?: unknown }
+    gf.__flags = () => { const F = pf.current, N = net.current; return { ...F.eff, local: { ...F.local }, from: N.share && N.hostId && N.hostId !== openNet()?.self && F.heard.has(N.hostId) ? 'host' : 'url', hostId: N.hostId, said: F.said, heard: Object.fromEntries([...F.heard].map(([k, v]) => [k, encodeFlags(v).f])) } }
+    return () => { clearInterval(t); off?.(); delete g.__fight; delete gz.__zones; delete gf.__flags }
   }, [])   // M33: leaving the Wilds, Morel's bubble has no gun to read   // the keeper's walker reads c.pieces as solids (dynamic-solids.ts)
   const [ids, setIds] = useState<{ id: number; kind: string }[]>([])
   // M34: what the goop borrows (read through a ref: bodies never re-render for it), last positions, dispersals in flight
@@ -797,6 +807,15 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
       const at = performance.now()
       if (!C.bubbles && C.remote && wasHosting && C.champ) N.hand = encodeHand(C.champ)   // the host is back: the fight I kept for them
       if (!wasHosting && N.share && N.host) N.hostAt = at
+      { const F = pf.current   // world-flagsync 12-01: say my url's flags to mates here (new ones at once, then every RESEND_MS); run the host's
+        const t = tickFlags(F, N.share && !!n, n?.self ?? '', N.hostId, live, at), eff = F.eff
+        if (t.say && n) n.relay(FLAGS_KIND, t.say)
+        if (t.changed) {
+          C.champ2 = eff.champ2 || undefined; C.hollows2 = eff.hollows2
+          const Z = zb.current
+          if (Z.on !== eff.bubbles) { Z.on = eff.bubbles; if (!Z.on) { Z.book = newBook(); Z.joined.clear(); Z.arrive = 0; Z.frames = 0 }
+            const gz = window as unknown as { __zones?: unknown }; if (Z.on && zonesApi.current) gz.__zones = zonesApi.current; else delete gz.__zones
+            setBubOn(Z.on) } } }
       if (wasRemote && N.host && !n?.party) C.champ = undefined             // I left the party: its champion is not mine
       if (N.hand && C.remote && n) { for (const d of [0, ...DOWN_AGAIN]) N.again.push({ at: at + d, to: N.hostId, data: { hand: N.hand } }); N.hand = null }
       const Zb = zb.current, bb = Zb.on && Zb.live && N.share && !!n?.party && n.zone === 'open:wilds'   // M348 s3: the zone owners run the Hollows
@@ -1084,7 +1103,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
       {nodes.map(n => <InfectMask key={'m' + n.id} n={n} T={T} c={c} cleared={id => spent.current.has(id) || probeSpent.current.has(id)} />)}
       <CrumbleBits c={c} />
       <ChampionBody c={c} />
-      {zb.current.on && MORE_SLOTS.map(k => <ChampionBody key={'cb' + k} c={c} slot={k} />)}{/* M348 s6 */}
+      {bubOn && MORE_SLOTS.map(k => <ChampionBody key={'cb' + k} c={c} slot={k} />)}{/* M348 s6 */}
       <CastFlash fx={fx} />
       <HitFeelLayer />{/* M291 */}
       <FieldDiscs c={c} />
@@ -1092,7 +1111,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
       {channel && <ChannelBeam channel={channel} T={T} />}
       <PieceBlocks c={c} />
       <Tells c={c} heightAt={T.heightAt} />
-      {zb.current.on && MORE_SLOTS.map(k => <Tells key={'tl' + k} c={c} heightAt={T.heightAt} slot={k} />)}{/* M348 s6 */}
+      {bubOn && MORE_SLOTS.map(k => <Tells key={'tl' + k} c={c} heightAt={T.heightAt} slot={k} />)}{/* M348 s6 */}
       <FogCull>{ids.map(h => <CrumbleWrap key={h.id} c={c} id={h.id}>{h.kind === 'floater' ? <FlitBody c={c} id={h.id} world={goopWorld} /> : h.kind === 'shambler' ? <WalkerBody c={c} id={h.id} world={goopWorld} /> : <SproutBody c={c} id={h.id} kind={h.kind as SproutKind} world={goopWorld} />}</CrumbleWrap>)}</FogCull>
       <Dispersals list={dispersals} />
       <instancedMesh ref={spitsMesh} args={[undefined, undefined, 32]} frustumCulled={false}>

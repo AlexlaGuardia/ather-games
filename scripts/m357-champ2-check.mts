@@ -1,6 +1,8 @@
 // BETA M357 s1: the reworked champion behind ?champ2=1 on prod, one page, solo: at a grey node its champion rises ROOTED in its
 // column and stays there; hurt, it ROUSES (the tear), TEARS FREE and comes; it SHEDS crawlers (cap 5). --off: the flag off, no column.
 //   npx tsx scripts/m357-champ2-check.mts [--url https://ather.games] [--off] [--bubbles]
+// world-flagsync 12-01 --guest --bare-guest: H loads ?champ2=1&hollows2=1 (+ --bubbles), G loads the BARE url: G must run the party's
+//   (H's) flags (window.__flags), see the champion rooted > tear > free with its crawlers small, and see a Hollow sink and rise (g5).
 import puppeteer, { type Page } from 'puppeteer-core'
 import { readFileSync } from 'node:fs'
 import type { Network } from '../src/app/shimmer/open/ather/network'
@@ -11,7 +13,8 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
 const ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
 const errs: string[] = []
-const GUEST = process.argv.includes('--guest')   // M357 s2: a 2-page party: the runner's champion as the GUEST draws it
+const BARE = process.argv.includes('--bare-guest'), QH = Q + (BARE ? '&hollows2=1' : '')   // world-flagsync: the host's url
+const GUEST = process.argv.includes('--guest') || BARE   // M357 s2: a 2-page party: the runner's champion as the GUEST draws it
 const CODE = GUEST ? 'HC' + Math.random().toString(36).slice(2, 7).toUpperCase().replace(/[^A-Z2-9]/g, 'X') : ''
 const rid = (p: string) => p + Math.random().toString(36).slice(2, 8), IDH = rid('p_zz'), IDN = rid('p_mm'), IDX = rid('p_aa')
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'] })
@@ -31,8 +34,8 @@ async function open(tag: string, id: string, seed: Record<string, unknown>, part
   }, party, id, JSON.stringify(seed))
   return p
 }
-const load = async (p: Page) => {
-  await p.goto(`${url}/shimmer/open/ather?hour=13${Q}`, { waitUntil: 'load', timeout: 240000 })
+const load = async (p: Page, q = Q) => {
+  await p.goto(`${url}/shimmer/open/ather?hour=13${q}`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.zone && !!(window as any).__ather?.wmNodes && !!(window as any).__mp && !!(window as any).__lobby, { timeout: 240000, polling: 1000 })
   await sleep(2500)
 }
@@ -59,9 +62,18 @@ const logger = (p: Page) => p.evaluate(() => { const w = window as any; w.__c2 =
 async function guestLeg(base: Record<string, unknown>, rule: Record<string, unknown>) {
   const map = { 'ather.spreadmap.v1': { v: 1, seen: {}, first: true, grey: {}, rule } }
   const h = await open('H', IDH, { ...base, ...map }), g = await open('G', IDN, { ...base, ...map })
-  await load(h); await wilds(h); await load(g); await wilds(g); await sleep(3000)
+  await load(h, QH); await wilds(h); await load(g, BARE ? '' : Q); await wilds(g); await sleep(3000)
   const met = await poll(async () => (await ev(h, '__mp', 'peers'))?.some((q: any) => q.id === IDN) && (await ev(g, '__mp', 'peers'))?.some((q: any) => q.id === IDH), 90000)
   ok(met, 'g0. H and G in the Wilds, one party')
+  if (BARE) {   // world-flagsync: the bare page runs the party starter's flags; the host runs its own url
+    const fl = (p: Page) => p.evaluate(() => (window as any).__flags?.()) as Promise<any>
+    const want = { champ2: true, hollows2: true, bubbles: Q.includes('bubbles=1') }
+    const on = (f: any) => f && f.champ2 === want.champ2 && f.hollows2 === want.hollows2 && f.bubbles === want.bubbles
+    ok(await poll(async () => on(await fl(g)) && (await fl(g)).from === 'host', 30000), `gF. the BARE guest runs the host's flags (${JSON.stringify(await fl(g))})`)
+    { const f = await fl(g); ok(f && !f.local.champ2 && !f.local.hollows2 && !f.local.bubbles, 'gF. ...while its own url has none') }
+    { const f = await fl(h); ok(on(f) && f.from === 'url' && f.said > 0, `gF. the host runs its own url and said it (${JSON.stringify(f)})`) }
+    ok(await g.evaluate(() => { const c = (window as any).__ather.combat(); return !!c.champ2 && !!c.hollows2 }), 'gF. the guest\'s fight has champ2 + hollows2 set')
+  }
   const wm = (await ev(h, '__ather', 'wmNodes')) as any[], me = await h.evaluate(() => { const s = (window as any).__ather.state(); return { x: s.px, z: s.pz } })
   const K = wm.filter(k => k.infected && k.d > 60 && Math.abs(k.x - me.x) < 400 && Math.abs(k.z - me.z) < 400).sort((a, b) => a.d - b.d)[0]
   ok(K, `g0. a grey node (${K?.id} @ ${Math.round(K?.d)} m)`); if (!K) throw new Error('no node')
@@ -84,6 +96,18 @@ async function guestLeg(base: Record<string, unknown>, rule: Record<string, unkn
   ok(gl.log.indexOf('rooted') >= 0 && gl.log.indexOf('free') > gl.log.indexOf('rooted'), 'g3. guest: rooted > free, in that order')
   ok(rl.crawl > 0 && gl.crawl > 0, `g4. crawlers: runner shed ${rl.crawl}, the guest marked ${gl.crawl} small`)
   await G.screenshot({ path: '/tmp/m357-champ2-guest.png' }).catch(() => {})
+  if (BARE) {   // g5 (M358 on the bare page): a walker 30 m off the runner's keeper sinks and rises; the BARE page sees it go under
+    let rec: any = null
+    for (let tryN = 1; tryN <= 3 && !rec?.under; tryN++) {
+      const id = await R.evaluate(() => { const A = (window as any).__ather, C = A.combat(); A.spawn(0, -30, 'shambler'); const h = C.hollows[C.hollows.length - 1]; h.state = 'chase'; h.pack = undefined; return h.id })
+      rec = await g.evaluate((id: number) => new Promise(res => { const C = (window as any).__ather.combat(), t0 = performance.now(), r: any = { seen: false, deep: 0, under: false }
+        const iv = setInterval(() => { const h = C.hollows.find((q: any) => q.id === id); if (h) { r.seen = true; r.deep = Math.max(r.deep, h.sink ?? 0); if ((h.sink ?? 0) > 0.8) r.under = true }
+          if (r.under || performance.now() - t0 > 15000) { clearInterval(iv); res(r) } }, 30) }), id)
+      console.log(`   bare-page rise try ${tryN}: ${JSON.stringify(rec)}`)
+    }
+    ok(rec?.under, `g5. the BARE page sees a Hollow sink to rise (deepest ${rec?.deep} m; want > 0.8)`)
+    await g.screenshot({ path: '/tmp/m357-bare-guest.png' }).catch(() => {})
+  }
 }
 
 try {
