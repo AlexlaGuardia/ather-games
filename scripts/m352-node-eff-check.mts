@@ -164,8 +164,8 @@ try {
   ok(y?.color === rgb(NODE_EFF_COLOR.yellow), `...drawn yellow (${y?.color})`)
   ok(!!y && !/\d+\s*mana/i.test(y.text), '...and no mana cost on the line')
   await p.screenshot({ path: `${OUT}/d-goldwood-yellow-1280.png` })
-  await A('prune()'); for (let i = 0; i < 3; i++) await frame()
-  ok(await ask() === null && (await chan())?.id === gold.id, 'a yellow node never asks: E starts it'); await A('prune()'); for (let i = 0; i < 3; i++) await frame()   // let go
+  await A('prune()'); const yc = await chan(); for (let i = 0; i < 3; i++) await frame()   // read at once: a 5-mana node can finish in 3 slow frames
+  ok(yc?.id === gold.id && await ask() === null, `a yellow node never asks: E starts it (${yc?.id})`); await A('prune()'); for (let i = 0; i < 3; i++) await frame()   // let go
   await setMana(30); for (let i = 0; i < 4; i++) await frame()
   await A('prune()'); for (let i = 0; i < 3; i++) await frame()
   ok(await ask() === null, 'a white node never asks'); await A('prune()')
