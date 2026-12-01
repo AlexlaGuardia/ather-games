@@ -137,8 +137,9 @@ try {
   ok(await poll(async () => { c = await glare(k); return c.length === 1 && c[0].title === FIRST_STEPS_TITLE && Math.abs(c[0].rel) < 12 }, 8000), `1. the compass marks Greg: one glare "${FIRST_STEPS_TITLE}" at the notch (${JSON.stringify(c)})`)
   await p.screenshot({ path: `${out}/1-wake-greg.png` })
   // turn away: the glare stays on Greg's bearing (it is a mark, not a decoration of the notch)
-  { const s = await p.evaluate(() => { const q = (window as any).__ather.state(); return { x: q.px, z: q.pz } }); await k.A('look', Math.atan2(-(g.x - s.x), -(g.z - s.z)) + 0.7, 0.12); await sleep(1500) }
-  c = await glare(k)
+  // (gladeAt sets the body's yaw; 'look' alone was eased back onto the body on the edesk, 11:33 run read rel 0)
+  { const s = await p.evaluate(() => { const q = (window as any).__ather.state(); return { x: q.px, z: q.pz } }); await k.A('gladeAt', s.x, s.z, Math.atan2(-(g.x - s.x), -(g.z - s.z)) + 0.7) }
+  await poll(async () => { c = await glare(k); return c.length === 1 && Math.abs(Math.abs(c[0].rel) - 40) < 10 }, 8000)
   ok(c.length === 1 && Math.abs(Math.abs(c[0].rel) - 40) < 10, `1. turned 40 deg off Greg: the glare sits ~40 deg off the notch (${JSON.stringify(c)})`)
   // ── 2: complete the step (Greg's Beat 1 to its end) -> the next target ──
   let t = await k.tut()
