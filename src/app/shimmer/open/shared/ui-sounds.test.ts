@@ -26,6 +26,11 @@ ok(tradeSound('buy', false) === 'shop-deny' && tradeSound('sell', false) === 'sh
 
 // map zoom gap
 ok(zoomSounds(1, -1) && !zoomSounds(1 + MAP_ZOOM_GAP / 2, 1) && zoomSounds(1 + MAP_ZOOM_GAP, 1), 'map-zoom: one per gap')
+// Alex 12-01 "the sound of the map scrolling is terrible, take it out for now": muted by status (play() sounds yay only),
+// the row, its files, its pick and the play site all stay so a yay brings it back
+const mz = SOUNDS.find(r => r.id === 'map-zoom')
+ok(mz?.status === 'nay' && !!mz.files?.length && !!mz.picks?.length, 'map-zoom is muted (nay) with its files + pick kept')
+ok(SOUNDS.filter(r => /^map-(zoom|pan|scroll|drag)/.test(r.id) && r.status === 'yay').length === 0, 'no map scroll/pan sound is live')
 
 // HUD lines
 ok(saySound({ kind: 'info', text: 'Ground bought.' }) === 'toast', 'an info line = toast')

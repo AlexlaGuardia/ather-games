@@ -6186,8 +6186,8 @@
  {
   "id": "map-zoom",
   "area": "ui",
-  "status": "yay",
-  "note": "M337: Kenney CC0 takes (Interface Sounds) | M337: ElevenLabs take 1 (1.2s)",
+  "status": "nay",
+  "note": "M337: Kenney CC0 takes (Interface Sounds) | M337: ElevenLabs take 1 (1.2s) | Alex 12-01: muted for now (the map scroll sound is terrible); files + pick kept, set yay to bring it back",
   "desc": "Map zoom step",
   "source": "cc0",
   "files": [

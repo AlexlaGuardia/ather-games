@@ -2,11 +2,11 @@
 // Drives each action with real input and counts window.__sfx.played() (shared/sfx.ts: a yay id that ran) per id.
 // A. Continent (the Darter page): any key = start-card-tap; I = bag-open, a slot click = bag-item-pick, another = bag-item-drop,
 //    J = journal-page, J again = bag-close; P + Change look: a chip = creator-pick, Looks good = creator-confirm; M = map-open,
-//    the wheel = map-zoom, M = map-close; a HUD info line = toast, 'Your bag is full.' = bag-full (not toast); the Rune Hold
+//    the wheel = silent (map-zoom muted 12-01: asked, not played), M = map-close; a HUD info line = toast, 'Your bag is full.' = bag-full (not toast); the Rune Hold
 //    smithy: E = shop-open, a buy = shop-buy, a buy with no room = shop-deny.
 // B. The garden page (the Wilds via ?waymark=greg, as sfx-check): 2 = hotbar-select; I / I = bag-open / bag-close and the
 //    generic ui-panel-open / -close did NOT also play; a bag slot click = bag-item-pick and NOT ui-tap; M = map-open with no
-//    ui-panel-open, the wheel = map-zoom, Escape = map-close with no ui-panel-close.
+//    ui-panel-open, the wheel = silent (map-zoom muted), Escape = map-close with no ui-panel-close.
 // SETUP (stated): a fresh guest; the trial purse 20,000 Marks; a bag of 30 one-bait stacks + 12 waymarks (one free slot).
 // Hooks: __drive.tp / footTp (movement), __hudSay (the line is the input under test: the HUD's line -> sound), reads only.
 // Not driven here (unit-tested in shared/ui-sounds.test.ts): shop-sell, bag-equip, chord-invite-in, quest-done, menu-move (pad).
@@ -28,12 +28,16 @@ const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: pro
 const kit = (p: Page) => {
   const P = () => p.evaluate(() => (window as any).__sfx?.played?.() ?? {}) as Promise<Record<string, number>>
   const n = async (id: string) => (await P())[id] ?? 0
+  /** asked = the call reached sfx.play (any status); played = it sounded (yay only) */
+  const asked = async (id: string) => (await p.evaluate(() => (window as any).__sfx?.asked?.() ?? {}) as Record<string, number>)[id] ?? 0
+  /** Alex 12-01 muted map-zoom (sounds.json nay): the wheel still zooms + still asks for it, and nothing sounds */
+  const mutedWheel = async (id: string, sel: string) => { const a = await asked(id), b = await n(id); await wheelOn(sel); const reached = await poll(async () => (await asked(id)) > a, 8000); await sleep(1500); return reached && (await n(id)) === b }
   const poll = async (fn: () => Promise<boolean>, ms = 8000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await sleep(150) } return false }
   /** run act, then wait for id to go up; returns whether it did */
   const heard = async (id: string, act: () => Promise<unknown>, ms = 8000) => { const b = await n(id); await act(); return poll(async () => (await n(id)) > b, ms) }
   const click = async (sel: string) => { const b = await p.evaluate(s => { const e = document.querySelector<HTMLElement>(s); if (!e) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }, sel); if (b) await p.mouse.click(b.x, b.y); return !!b }
   const wheelOn = async (sel: string) => { const b = await p.evaluate(s => { const e = document.querySelector<HTMLElement>(s); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } }, sel); if (!b) return false; await p.mouse.move(b.x, b.y); await p.mouse.wheel({ deltaY: -240 }); return true }
-  return { P, n, poll, heard, click, wheelOn }
+  return { P, n, poll, heard, click, wheelOn, mutedWheel }
 }
 const page = async (setup: () => void) => {
   const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
@@ -78,7 +82,7 @@ try {
     await p.keyboard.press('KeyP'); await sleep(600)
     ok(await k.heard('map-open', () => p.keyboard.press('KeyM'), 15000), 'M: map-open')
     await sleep(1500)
-    ok(await k.heard('map-zoom', () => k.wheelOn('[data-panzoom]')), 'the wheel on the map: map-zoom')
+    ok(await k.mutedWheel('map-zoom', '[data-panzoom]'), 'the wheel on the map zooms and plays NOTHING (map-zoom muted, Alex 12-01)')
     ok(await k.heard('map-close', () => p.keyboard.press('KeyM'), 10000), 'M again: map-close')
     await sleep(800)
     // the Rune Hold smithy (decor-shop-check's walk)
@@ -133,7 +137,7 @@ try {
     ok(await k.heard('map-open', () => p.keyboard.press('KeyM'), 15000), 'M: map-open')
     await sleep(1500)
     ok((await k.n('ui-panel-open')) === o0, '  ...and NOT ui-panel-open too')
-    ok(await k.heard('map-zoom', () => k.wheelOn('[data-panzoom]')), 'the wheel on the fold map: map-zoom')
+    ok(await k.mutedWheel('map-zoom', '[data-panzoom]'), 'the wheel on the fold map zooms and plays NOTHING (map-zoom muted, Alex 12-01)')
     ok(await k.heard('map-close', () => p.keyboard.press('Escape'), 10000), 'Escape: map-close')
     await sleep(800)
     ok((await k.n('ui-panel-close')) === c0, '  ...and NOT ui-panel-close too')
