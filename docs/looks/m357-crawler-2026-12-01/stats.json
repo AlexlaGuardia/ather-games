@@ -1,0 +1,26 @@
+{
+ "A": {
+  "name": "smear drag",
+  "tris": 908,
+  "verts": 464,
+  "length": 0.86,
+  "width": 0.62,
+  "height": 0.24
+ },
+ "B": {
+  "name": "slug pull",
+  "tris": 640,
+  "verts": 324,
+  "length": 1.03,
+  "width": 0.4,
+  "height": 0.33
+ },
+ "C": {
+  "name": "reach drag",
+  "tris": 632,
+  "verts": 322,
+  "length": 1.21,
+  "width": 0.47,
+  "height": 0.31
+ }
+}
