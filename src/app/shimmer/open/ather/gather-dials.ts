@@ -59,6 +59,23 @@ export const manaNeed = (d: GatherDial, rung: number): number => {
   const short = d.need - rung
   return short <= 0 ? d.mana * Math.pow(BETTER, -short) : d.low[Math.min(short, 2) - 1]
 }
+// ── M353 SKILLS PAY (Alex 12-01): each level of a node's own skill takes 0.15% off its mana, up to level 100 (15% off at the
+//   cap; past 100 no more). Trees are Forestry's, every crystal kind (gems, seeps, stone, metal seams) Prospecting's: the two
+//   node kinds channel.ts works. The whole node's mana shrinks (own and one/two-rungs-low alike); the drain does not, so it is
+//   quicker too. Nodes do not SHOW it (M352 reads skillManaMult for the nametag's efficiency colour).
+export const SKILL_CUT_PER_LEVEL = 0.0015
+export const SKILL_CUT_CAP = 100
+/** the share of a node's mana a keeper at `level` of its skill pays: 1 at level 0, 0.85 at 100 and beyond */
+export const skillManaMult = (level: number): number => 1 - SKILL_CUT_PER_LEVEL * (Number.isFinite(level) ? Math.min(Math.max(0, level), SKILL_CUT_CAP) : 0)
+/** a mana cost at `level` of its skill */
+export const skillManaCost = (base: number, level: number): number => base * skillManaMult(level)
+/** which open-world skill pays for which node kind (channel.ts › NodeKind) */
+export const NODE_SKILL = { tree: 'forestry', crystal: 'prospecting' } as const
+/** the node's dial at `level` of its skill: every mana figure cut, the drain + reset untouched */
+export function skillDial<D extends GatherDial>(d: D, level: number): D {
+  const m = skillManaMult(level)
+  return m === 1 ? d : { ...d, mana: d.mana * m, low: [d.low[0] * m, d.low[1] * m] as const }
+}
 /** seconds of channelling for the whole node */
 export const gatherSecs = (d: GatherDial, rung: number) => manaNeed(d, rung) / d.drain
 /** the most mana a keeper can put in over one cycle on a full bar and regen alone (pauses ignored, so it is an upper bound) */

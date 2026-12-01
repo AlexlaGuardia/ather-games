@@ -287,7 +287,7 @@ import { ProspectingFX, crystalCentre, type CrystalAim, type ProspectFx } from '
 import { subscribeCompanion, takeJoined, perkLabel, perkBonus } from '../shared/companion'
 import { _forceSeepRoll, minePlan, mineCommit, mineCheck, regrowIn as crystalRegrow, CRYSTAL_NAME, CRYSTAL_ITEM, TIER as CRYSTAL_TIER, crystalDial as crystalDialOf, type CrystalKind } from './prospecting'
 import { beginWork, stepWork, finishWork, saveWork, workOf, manaLeft, manaShown, type Work } from './channel'
-import { TREE_DIAL, HOLD_RANGE, PULSE_GAP_MS, manaNeed } from './gather-dials'
+import { TREE_DIAL, HOLD_RANGE, PULSE_GAP_MS, manaNeed, skillDial } from './gather-dials'
 import { GatherBar, type GatherView } from './gather-bar'
 import { ChannelFocus, focusAt, freshFocus, type FocusState } from './channel-fx'
 import { GatherTether, type TetherApi } from './gather-tether'
@@ -1456,7 +1456,8 @@ function AtherSliceGame() {
   }, [])
   const chanName = (ch: Chan) => (ch.node === 'tree' ? TREE_NAME[ch.t.kind] : CRYSTAL_NAME[ch.c.kind])
   // M185 s1: the gem's own dial; M134 s1: with the fitted edge / tip (Venium faster, Eurleen cheaper)
-  const treeDial = (t: Tree) => edgeDial(TREE_DIAL[t.kind], toolsRef.current.forestry), crystalDial = (c: Crystal) => edgeDial(crystalDialOf(c.kind), toolsRef.current.prospecting)
+  // M353: the node's own skill takes 0.15%/level off its mana (to 15% at 100): Forestry for trees, Prospecting for crystals
+  const treeDial = (t: Tree) => skillDial(edgeDial(TREE_DIAL[t.kind], toolsRef.current.forestry), openLevel('forestry')), crystalDial = (c: Crystal) => skillDial(edgeDial(crystalDialOf(c.kind), toolsRef.current.prospecting), openLevel('prospecting'))
   const atNode = (id: string) => (isKeeperNode(id) ? zoneRef0.current === 'glade' : zoneRef0.current === 'wilds')   // M153 s1b: the Glade's own nodes there, the Wilds' there
   const rung = (node: 'tree' | 'crystal') => rungOf(toolsRef.current[node === 'tree' ? 'forestry' : 'prospecting'])
   const nodeTry = (id: string, node: 'tree' | 'crystal', regrowMs: number, need: number) => ({ held: tutGuide().hold, firstSteps: peekFirstSteps(), tutorial: isKeeperNode(id), tool: !!toolsRef.current[node === 'tree' ? 'forestry' : 'prospecting'], regrowMs, need, rung: rung(node) })   // M155 s2

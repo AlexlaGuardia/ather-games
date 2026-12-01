@@ -1,0 +1,150 @@
+// ── M353: SKILLS PAY (Alex 12-01). A keeper's level in a node's own skill takes 0.15%/level off its mana, to 15% at 100.
+//   The same anonymous keeper, worn tools, at Forestry + Prospecting level 1 (a fresh keeper) and then 100 (the save written
+//   before the load, as a level-up would leave it):
+//   · Starwillow (Forestry; the worn pruner is one rung low = 300 base): prompt 300 -> 255, the gather bar's need 299.55 -> 255,
+//     and a 30-mana run puts ~17% more progress into the node at 100 (the mana actually charged by channel.ts › stepWork).
+//   · Large Mana Seep (Prospecting; worn spike one rung low = 120 base): prompt 120 -> 102, the need 119.82 -> 102.
+//   WILDS: EliteDesk only (tools/edesk-check.sh scripts/m353-skill-mana-check.mts). Non-owner.
+//   npx tsx scripts/m353-skill-mana-check.mts [--url https://ather.games] [--out dir]
+import puppeteer from 'puppeteer-core'
+import { readFileSync, existsSync, mkdirSync } from 'fs'
+import { parseWilds, BIOME, type WildsMeta } from '../src/app/shimmer/open/ather/wilds'
+import type { Zone, TreeKind } from '../src/app/shimmer/open/ather/forestry'
+import { skillManaCost } from '../src/app/shimmer/open/ather/gather-dials'
+import { aimAt } from './lib/aim.mts'
+const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
+const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m353'); mkdirSync(out, { recursive: true })
+const D = 'public/open/wilds/', index = JSON.parse(readFileSync(D + 'tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number; nodes: { i: number; j: number; zone?: Zone }[] }[] }
+const tiles = index.tiles.filter(t => existsSync(D + t.name + '.bin')).map(t => {
+  const meta = JSON.parse(readFileSync(D + t.name + '.json', 'utf8')) as WildsMeta, b = readFileSync(D + t.name + '.bin'), bio = readFileSync(D + t.name + '.biome')
+  const zm = new Map(t.nodes.map(n => [`${n.i},${n.j}`, n.zone ?? 'meadows']))
+  return { t, meta, W: parseWilds(meta, new Int16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), new Uint8Array(bio), (i, j) => (zm.get(`${i},${j}`) ?? 'meadows') as Zone) }
+})
+interface Pick { tile: string; id: string; wx: number; wz: number; lx: number; lz: number; sx: number; sz: number; sy: number; cy: number; s: number; tx: number; ty: number }
+// m136's tree pick: clear, dry, level ground 6 m off one side and nothing but air between
+const trees = (kind: TreeKind): Pick[] => {
+  const got: Pick[] = []
+  for (const { t, meta, W } of tiles) for (const c of W.trees) {
+    if (c.kind !== kind || Math.abs(c.x) > 400 || Math.abs(c.z) > 400) continue
+    for (let a = 0; a < 8; a++) {
+      const ux = Math.cos(a * Math.PI / 4), uz = Math.sin(a * Math.PI / 4), sx = c.x + ux * 6, sz = c.z + uz * 6, sy = W.heightAt(sx, sz)
+      if (W.biomeAt(sx, sz) === BIOME.water || sy < meta.waterY + 0.6 || Math.abs(sy - c.y) > 1) continue
+      if (W.trees.some(o => { if (o === c) return false; const rx = o.x - c.x, rz = o.z - c.z, al = rx * ux + rz * uz; return Math.hypot(rx, rz) < 4 || (al > 0 && al < 11 && Math.abs(rx * uz - rz * ux) < 4) })) continue
+      if (W.crystals.some(o => Math.hypot(o.x - c.x, o.z - c.z) < 11)) continue
+      got.push({ tile: t.name, id: c.id, lx: c.x, lz: c.z, sx, sz, sy, cy: c.y, s: 1, tx: t.tx, ty: t.ty, wx: c.x + t.tx * 1000, wz: c.z + t.ty * 1000 }); break
+    }
+    if (got.length >= 6) return got
+  }
+  return got
+}
+// m185-seeps' crystal pick (outcrop nodes first: a grid node can sit in a cloud void the page drops)
+const crystals = (kind: string): Pick[] => {
+  const got: Pick[] = []
+  for (const outcrop of [true, false]) for (const { t, meta, W } of tiles) for (const c of W.crystals) {
+    if (c.kind !== kind || c.id.includes(':o') !== outcrop) continue
+    for (let a = 0; a < 8; a++) {
+      const sx = c.x + Math.cos(a * Math.PI / 4) * 5, sz = c.z + Math.sin(a * Math.PI / 4) * 5, sy = W.heightAt(sx, sz)
+      if (W.biomeAt(sx, sz) === BIOME.water || sy < meta.waterY + 0.6 || Math.abs(sy - c.y) > 1.2) continue
+      if (W.trees.some(tr => Math.hypot(tr.x - sx, tr.z - sz) < 2.5) || W.crystals.some(o => o !== c && Math.hypot(o.x - sx, o.z - sz) < 2.5)) continue
+      got.push({ tile: t.name, id: c.id, lx: c.x, lz: c.z, sx, sz, sy, cy: c.y, s: c.s, tx: t.tx, ty: t.ty, wx: c.x + t.tx * 1000, wz: c.z + t.ty * 1000 }); break
+    }
+    if (got.length >= 4) return got
+  }
+  return got
+}
+const wills = trees('starwillow'), seeps = crystals('seep_l')
+let fails = 0
+const ok = (c: boolean, m: string) => { console.log(c ? '  ok  ' : '  FAIL', m); if (!c) fails++ }
+if (!wills.length || !seeps.length) { console.log('no node', wills.length, seeps.length); console.log('FAIL'); process.exit(1) }
+const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
+const p = await br.newPage(); await p.setViewport({ width: 1280, height: 800 })
+const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
+await p.evaluateOnNewDocument(() => {
+  if (!sessionStorage.getItem('m353')) {
+    sessionStorage.setItem('m353', '1')
+    localStorage.setItem('ather:shimmer:birthRune', 'star')
+    localStorage.setItem('open.tutorial.v1', JSON.stringify({ v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null }))
+    for (const k of ['open.pruned.v1', 'open.mined.v1', 'open.gather.v1', 'open.loot.v1', 'open.skills.v1', 'open.inv.v1', 'open.tools.v1']) localStorage.removeItem(k)
+  }
+  const lv = Number(sessionStorage.getItem('m353lvl') ?? '1')   // the keeper's Forestry + Prospecting, as a save would hold them
+  localStorage.setItem('open.skills.v1', JSON.stringify(['farming', 'forestry', 'prospecting', 'rinning', 'alchemy', 'mana'].map(id => ({ id, level: id === 'forestry' || id === 'prospecting' ? lv : 1, xp: 0 }))))
+})
+const A = <T,>(fn: string) => p.evaluate(`window.__ather.${fn}`) as Promise<T>
+const frame = async () => { try { await p.screenshot({ path: `${out}/_f.png`, clip: { x: 0, y: 0, width: 64, height: 64 } }) } catch { /* slow */ } }
+const shot = async (n: string) => { try { await p.screenshot({ path: `${out}/${n}.png` }) } catch { /* slow */ } }
+const text = () => p.evaluate(() => document.body.innerText)
+const saw = async (re: RegExp, n = 24) => { for (let i = 0; i < n; i++) { const m = (await text()).match(re); if (m) return m[0]; await frame(); await sleep(250) } return '' }
+interface G { id: string; p: number; left: number; need: number; working: boolean }
+const gather = () => A<G | null>('gather()'), chan = () => A<{ id: string } | null>('chan()')
+const setMana = (n: number) => p.evaluate(v => (window as any).__ather.setMana(v), n)
+const load = async (lv: number) => {
+  await p.evaluate(v => sessionStorage.setItem('m353lvl', String(v)), lv).catch(() => {})
+  await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 180000 })   // the init script reads the level (1 when unset: the first load)
+  await p.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__ather?.gather, { timeout: 180000, polling: 1000 }); await sleep(2500)
+}
+const travel = async (t: Pick) => {
+  for (let k = 0; k < 5; k++) {
+    await p.evaluate(a => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'check', tile: a.tile, x: a.sx, y: 0, z: a.sz, biome: 2, made: 0 } }), t); await sleep(5000)
+    if (await A('zone()') === 'wilds') { await sleep(4000); return true }
+  }
+  return false
+}
+const goTree = async (t: Pick) => {
+  if (!await travel(t)) return false
+  await p.evaluate((x, z) => (window as any).__ather.tp(x, z, 0), t.wx + (t.sx - t.lx), t.wz + (t.sz - t.lz)); await sleep(1500); await frame()
+  for (let i = 0; i < 16; i++) { await aimAt(p, t.wx, t.wz, 1.0); await frame(); if (await A('aim()') === t.id) return true; await sleep(500) }
+  return false
+}
+const goCrystal = async (P: Pick) => {
+  if (!await travel(P)) return false
+  const wx = P.sx + P.tx * 1000, wz = P.sz + P.ty * 1000, dx = P.wx - wx, dz = P.wz - wz
+  const yaw = Math.atan2(-dx, -dz), pitch = -Math.atan2(P.sy + 1.6 - (P.cy + 0.55 * P.s), Math.hypot(dx, dz))
+  for (let i = 0; i < 12; i++) {
+    await p.evaluate(a => { const X = (window as any).__ather; X.tp(a.wx, a.wz, a.yaw); X.look(a.yaw, a.pitch) }, { wx, wz, yaw, pitch }); await sleep(2500)
+    await p.evaluate(a => (window as any).__ather.look(a.yaw, a.pitch), { yaw, pitch }); for (let j = 0; j < 3; j++) await frame()
+    if ((await A<{ id: string } | null>('crystal()'))?.id === P.id) return true
+  }
+  return false
+}
+const firstOf = async (ps: Pick[], go: (t: Pick) => Promise<boolean>) => { for (const t of ps) { if (await go(t)) return t; console.log(`   ${t.id}: no aim, next`) } return null }
+const workOut = async (max = 200) => { for (let i = 0; i < max && await chan(); i++) await frame() }
+const near = (a: number | undefined, b: number, e: number) => a !== undefined && Math.abs(a - b) <= e
+const R: Record<number, { tree?: G; dp?: number; seep?: G }> = {}
+let will: Pick | null = null, seep: Pick | null = null
+try {
+  for (const lv of [1, 100]) {
+    await load(lv); R[lv] = {}
+    const lvl = await p.evaluate(() => JSON.parse(localStorage.getItem('open.skills.v1') ?? '[]').find((s: any) => s.id === 'forestry')?.level)
+    ok(lvl === lv, `level ${lv}: the keeper's Forestry save reads ${lvl}`)
+    // Starwillow (Forestry)
+    will = will ? (await goTree(will) ? will : null) : await firstOf(wills, goTree)
+    ok(!!will, `level ${lv}: a Starwillow under the crosshair (${will?.id})`); if (!will) throw new Error('no starwillow')
+    const want = Math.round(skillManaCost(300, lv))
+    const pr = await saw(/(prune|keep working) the Starwillow \(\d+ mana( left)?\)/)
+    if (lv === 1) ok(new RegExp(`\\(${want} mana\\)`).test(pr), `level ${lv}: the prompt says ${want} mana (${pr})`)
+    await setMana(30); const g0 = (await gather())?.p ?? 0
+    await A('prune()'); await frame(); await workOut(80)
+    const g = await gather(); R[lv].tree = g ?? undefined; R[lv].dp = (g?.p ?? 0) - g0
+    ok(near(g?.need, skillManaCost(300, lv), 0.01), `level ${lv}: the Starwillow's mana ${g?.need?.toFixed(2)} (want ${skillManaCost(300, lv).toFixed(2)})`)
+    console.log(`   30 mana moved the Starwillow ${(R[lv].dp! * 100).toFixed(2)}% (${g0.toFixed(4)} -> ${g?.p.toFixed(4)})`)
+    await shot(`tree-lv${lv}`)
+    // Large Mana Seep (Prospecting)
+    seep = seep ? (await goCrystal(seep) ? seep : null) : await firstOf(seeps, goCrystal)
+    ok(!!seep, `level ${lv}: a Large Mana Seep under the crosshair (${seep?.id})`); if (!seep) throw new Error('no seep')
+    const wantS = Math.round(skillManaCost(120, lv))
+    const ps = await saw(/(prospect|keep working) the Large Mana Seep \(\d+ mana( left)?\)/)
+    if (lv === 1) ok(new RegExp(`\\(${wantS} mana\\)`).test(ps), `level ${lv}: the seep prompt says ${wantS} mana (${ps})`)
+    await setMana(10); await A('mine()'); await frame(); await workOut(40)
+    const s = await gather(); R[lv].seep = s ?? undefined
+    ok(near(s?.need, skillManaCost(120, lv), 0.01), `level ${lv}: the Large Mana Seep's mana ${s?.need?.toFixed(2)} (want ${skillManaCost(120, lv).toFixed(2)})`)
+    await shot(`seep-lv${lv}`)
+  }
+  const tr = R[100].tree!.need / R[1].tree!.need, sr = R[100].seep!.need / R[1].seep!.need, want = 0.85 / 0.9985
+  ok(Math.abs(tr - want) < 1e-4, `Forestry 100 vs 1: the Starwillow costs ${(100 * (1 - tr)).toFixed(3)}% less (want ${(100 * (1 - want)).toFixed(3)}%)`)
+  ok(Math.abs(sr - want) < 1e-4, `Prospecting 100 vs 1: the seep costs ${(100 * (1 - sr)).toFixed(3)}% less`)
+  const spend = R[1].dp! / R[100].dp!   // same 30 mana in (+ the same regen): progress per mana is need's inverse
+  ok(spend > want - 0.04 && spend < want + 0.04, `charged: 30 mana went ${(100 * (R[100].dp! / R[1].dp! - 1)).toFixed(1)}% further at 100 (mana per progress x${spend.toFixed(3)}, want x${want.toFixed(3)})`)
+  ok(errs.length === 0, `0 page errors ${errs.join(' | ')}`)
+} catch (e) { ok(false, 'threw: ' + String(e).slice(0, 300)) } finally { await br.close() }
+console.log(fails ? `FAIL (${fails})` : 'PASS'); process.exit(fails ? 1 : 0)
