@@ -27,6 +27,7 @@ import { touch } from '../shared/touch'
 import { wakeChampion, tellOf, CHAMP, champChunk, hurtChampion, thereAt, champRemote, allChamps, wakeBeside, dropChamp, champDims, barOf, type Champion } from './champion'
 import { CHAMP2, tremorM, lungeFlash } from './champ2'   // BETA M357 s1: the reworked champion, ?champ2=1
 import { startCrumble } from './champ-crumble'
+import { Champ2Bodies } from './champion-view'   // BETA M357 model s2: the mantle (C) behind ?champ2=1
 import { InfectMask, CrumbleWrap, CrumbleBits, infectionProbe } from './champ-crumble-view'   // M252
 import { WAKE_R, STRAY_R, type WildsNode } from './nodes'
 import { playShot, playEmpty, playReload } from '../shared/gun-sound'
@@ -333,7 +334,7 @@ function ChampionBody({ c, slot = 0 }: { c: React.MutableRefObject<Combat>; slot
   const g = useRef<THREE.Group>(null), body = useRef<THREE.Mesh>(null), col = useRef<THREE.Mesh>(null), arms = useRef<THREE.Group>(null)
   const mat = useMemo(() => new THREE.MeshPhongMaterial({ color: '#26272a', emissive: '#6d6f73', specular: '#eef3f6', shininess: 80, flatShading: true }), [])
   useFrame(({ clock }) => {
-    const h = slotOf(c.current, slot); if (!g.current) return
+    const h0 = slotOf(c.current, slot), h = h0 && h0.root === undefined ? h0 : undefined; if (!g.current) return   // M357 model s2: a reworked one is champion-view's mantle
     g.current.visible = !!h
     // M357 s1 (?champ2=1): its leak column, at the node: up to its waist while rooted, a stump it tore free of after (it stays)
     // M357 s2: the column PULSES while rooted, faster and wider as the rouse nears (rouseP, on the wire too)
@@ -1057,7 +1058,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
     const sm = spitsMesh.current
     if (sm) {
       const n = Math.min(C.spits.length, 32)
-      for (let i = 0; i < n; i++) { const sp = C.spits[i]; p.set(sp.x, sp.y, sp.z); m4.compose(p, q.identity(), s.set(1, 1, 1)); sm.setMatrixAt(i, m4) }
+      for (let i = 0; i < n; i++) { const sp = C.spits[i]; p.set(sp.x, sp.y, sp.z); m4.compose(p, q.identity(), sp.fling ? s.set(0, 0, 0) : s.set(1, 1, 1)); sm.setMatrixAt(i, m4) }   // M357 model s2: flung grey is champion-view's
       sm.count = n; sm.instanceMatrix.needsUpdate = true
     }
     // rounds as streaks
@@ -1103,6 +1104,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
       {nodes.map(n => <InfectMask key={'m' + n.id} n={n} T={T} c={c} cleared={id => spent.current.has(id) || probeSpent.current.has(id)} />)}
       <CrumbleBits c={c} />
       <ChampionBody c={c} />
+      <Champ2Bodies c={c} world={goopWorld} />{/* M357 model s2 */}
       {bubOn && MORE_SLOTS.map(k => <ChampionBody key={'cb' + k} c={c} slot={k} />)}{/* M348 s6 */}
       <CastFlash fx={fx} />
       <HitFeelLayer />{/* M291 */}

@@ -11,7 +11,17 @@
 
 export const CHAMP2 = {
   // 2.75x a 1.75 m keeper (Alex: 2.5-3x); the hit volumes follow the body
-  height: 4.8, headY: 4.2, headR: 0.72, bodyY: 2.3, bodyR: 1.35, radius: 1.35,
+  // M357 model s2 (sprites): the body is C, the mantle (champion-body.ts CHAMP2_MODEL): 3x = 5.25 m, deep stoop, the head sunk low and
+  // FORWARD of its column (headZ / bodyZ: metres along its facing). Torn free (`loose`) it stoops lower and further out. Read off
+  // championParts('C', ...) x 5.25 (champion-body.test.ts holds them to it)
+  height: 5.25, headY: 3.85, headZ: 1.45, headR: 0.62, bodyY: 3.0, bodyZ: 0.75, bodyR: 1.25, radius: 1.35,
+  loose: { headY: 3.3, headZ: 2.15, bodyY: 2.65, bodyZ: 1.25 },
+  // VOLLEY (canon: grey FLUNG off the arms or the crown of drips, never spat: no mouth): where each of the 5 globs leaves, metres
+  // (x right, y up, z its facing), = flingPoints('C', pose) x 5.25
+  fling: {
+    rooted: [[1.38, 3.78, 0.52], [-1.73, 2.57, 1.09], [-0.5, 3.64, -0.39], [1.73, 2.57, 1.09], [-0.08, 3.58, 0.54]] as [number, number, number][],
+    loose: [[1.19, 3.47, 0.75], [-1.02, 3.8, 1.62], [-1.47, 3.23, 1.09], [1.83, 1.93, 4.32], [-0.55, 3.0, 1.12]] as [number, number, number][],
+  },
   barHp: 2000,                       // a bar (flag off: CHAMP_BAR_HP 500); 3 bars
   // ROOTED: it stands in the column and reaches; the column feeds it
   feed: 14,                         // hp/s back while rooted and not just hurt

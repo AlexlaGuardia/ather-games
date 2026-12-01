@@ -15,7 +15,7 @@
 
 import { canFire, spreadDeg, bloomAfterShot, bloomAfterRest, weaponDef, type WeaponDef } from '../../engine/weapons'
 import { RANGE_GUNS, M245_HOLLOW_SCALE, pairHand } from '../shared/gunplay'
-import { stepChampion, hitChampion, CHAMP, champDims, type Champion } from './champion'
+import { stepChampion, hitChampion, CHAMP, champHitDims, type Champion } from './champion'
 import { CHAMP2 } from './champ2'
 import { stepCrumbles, type Crumble } from './champ-crumble'
 import { easeRemote, NET_HIT_MAX } from '../shared/fight-share'   // M28: a non-host's Hollows ease to the host's snapshot
@@ -90,8 +90,9 @@ export interface Spit { x: number; y: number; z: number; vx: number; vy: number;
   splash?: number
   /** M156 s3: drawn only (the host's shot, on a guest's screen) */
   ghost?: boolean
-  /** M357 model s2: grey FLUNG off the reworked champion (drawn in the goop, not as a lit spit) */
-  fling?: boolean }
+  /** M357 model s2: grey FLUNG off the reworked champion: drawn in the goop (not as a lit spit), starting this far (m) off its
+   *  flight at its fling point and easing onto it (champion.ts FLING_EASE). Drawn only: the flight and the hit are the plain spit's */
+  fling?: [number, number, number] }
 export interface Round { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; dmg: number; crit: number
   /** M151: metres a hit shoves the body (a breacher's pellet, behind M151.shell) */
   shove?: number
@@ -712,7 +713,7 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
     let onChamp = false   // M348 s6: every champion on the page (flag off: c.champ alone, as before)
     for (const ch of c.champs?.length ? [c.champ, ...c.champs] : [c.champ]) {
       if (ch && Math.hypot(ch.x - mx, ch.z - mz) < 4 + half) {
-        const D = champDims(c, ch)   // M357 s1: ?champ2=1 = the 2.75x body (s2: or a reworked one a runner sent this page)
+        const D = champHitDims(c, ch)   // M357 model s2: torn free, its loose stoop   // M357 s1: ?champ2=1 = the 2.75x body (s2: or a reworked one a runner sent this page)
         const fx = Math.sin(ch.yaw), fz = Math.cos(ch.yaw)   // M357 model s2: the mantle's head and chest hang FORWARD of its feet
         const head = segDist2(ox, oy, oz, r.x, r.y, r.z, ch.x + fx * D.headZ, ch.y + D.headY, ch.z + fz * D.headZ) < D.headR * D.headR
         if (head || segDist2(ox, oy, oz, r.x, r.y, r.z, ch.x + fx * D.bodyZ, ch.y + D.bodyY, ch.z + fz * D.bodyZ) < D.bodyR * D.bodyR * 1.6) {

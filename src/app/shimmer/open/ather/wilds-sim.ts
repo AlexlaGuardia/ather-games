@@ -5,7 +5,9 @@
 import { newCombat, spawnHollow, stepCombat, fire, stepTrigger, heldGun, M151, BODY_Y, POOLER, poolerScale, type Combat, type Terrain, type HollowKind } from './combat'
 import { newSpiritFight, stepSpirits, noteKeeper, healthOf, type SpiritFight } from '../shared/spirit-fight'
 import { RANGE_GUNS } from '../shared/gunplay'
-import { wakeChampion, champVulnerable, tellOf, windupOf, CHAMP } from './champion'
+import { wakeChampion, champVulnerable, tellOf, windupOf, CHAMP, champHitDims, type Champion } from './champion'
+/** M357 model s2: where a keeper aims at a champion = its drawn chest (the mantle's hangs forward of its feet; flag off the old body) */
+const chestOf = (c: { champ2?: boolean }, ch: Champion) => { const D = champHitDims(c, ch); return { x: ch.x + Math.sin(ch.yaw) * D.bodyZ, y: ch.y + D.bodyY, z: ch.z + Math.cos(ch.yaw) * D.bodyZ } }
 
 export const FLAT: Terrain = { heightAt: () => 0, walkable: () => true }
 export interface FightResult { cleared: boolean; died: boolean; secs: number; taken: number; shots: number
@@ -28,12 +30,13 @@ function botStep(c: Combat, feet: { x: number; y: number; z: number }, t: number
   // what to shoot: adds that are close first, else the champion when it can be hurt, else the nearest Hollow
   let aimAt: { x: number; y: number; z: number } | null = near
   if (ch && champVulnerable(ch) && (!near || near.d > 9)) aimAt = { x: ch.x, y: ch.y + CHAMP.bodyY, z: ch.z }
+  const onChamp = !!ch && aimAt !== near   // M357 model s2: it moves off the champion's feet (as before) and SHOOTS at its drawn chest
   // M152: a two-gun bot picks its gun for the range of what it is about to shoot (unset = the one gun, as before)
   if (SIM.pick) SIM.pick(c, aimAt ? Math.hypot(aimAt.x - feet.x, aimAt.z - feet.z) : Infinity, DT)
   const held = heldGun(c.gun), charge = (c.gun as { charge?: number }).charge ?? 0
   // M151: a held gun is asked every frame (its trigger released when there is nothing to shoot); the rest, a tap when the finger is ready
   if (held ? aimAt || (c.keeper.burstLeft ?? 0) > 0 : aimAt && c.keeper.sinceShot >= Math.max(M151.hold.includes(c.gun.id) ? 0 : BOT.tap, charge ? c.gun.fireCd + charge : 0)) {
-    const at = aimAt ?? { x: feet.x, y: 1.62, z: feet.z - 1 }
+    const at = onChamp && ch ? chestOf(c, ch) : aimAt ?? { x: feet.x, y: 1.62, z: feet.z - 1 }
     const eye = { x: feet.x, y: feet.y + 1.62, z: feet.z }
     let ax = at.x - eye.x, ay = at.y - eye.y, az = at.z - eye.z
     const l = Math.hypot(ax, ay, az) || 1; ax = ax / l + jit() * BOT.aimErr; ay = ay / l + jit() * BOT.aimErr; az = az / l + jit() * BOT.aimErr
@@ -176,7 +179,7 @@ function mateStep(c: Combat, m: { x: number; y: number; z: number; ammo: number;
   const ch = c.champ
   let near: { x: number; y: number; z: number; d: number } | null = null
   for (const h of c.hollows) { const d = Math.hypot(h.x - m.x, h.z - m.z); if (!near || d < near.d) near = { x: h.x, y: h.y + BODY_Y, z: h.z, d } }
-  let at: { x: number; y: number; z: number } | null = near && near.d < 9 ? near : ch && champVulnerable(ch) ? { x: ch.x, y: ch.y + (c.champ2 ? 2.3 : CHAMP.bodyY), z: ch.z } : near
+  let at: { x: number; y: number; z: number } | null = near && near.d < 9 ? near : ch && champVulnerable(ch) ? chestOf(c, ch) : near
   if (at && m.sinceShot >= BOT.tap) {
     const eye = { x: m.x, y: m.y + 1.62, z: m.z }
     let ax = at.x - eye.x, ay = at.y - eye.y, az = at.z - eye.z

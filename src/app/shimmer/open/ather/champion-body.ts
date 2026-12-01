@@ -11,10 +11,13 @@
 // drips. Shapes are in a NORMALIZED frame (crown of the head = 1, feet / ground on y = 0, +z its front); the caller scales by
 // `CHAMP_VARIANTS[v].keepers * keeper height`. Static per (variant, pose) for the look; the rig is the wiring slice's.
 import * as THREE from 'three'
+import { goopMaterial, sharedGoop } from './hollow-goop'
 
 type V = [number, number, number]
 export type ChampVariant = 'A' | 'B' | 'C'
-export type ChampPose = 'rooted' | 'free'
+export type ChampPose = 'rooted' | 'free' | 'loose' | 'stump'
+/** BETA M357 model s2 (Alex 12-01 ~13:4x): the silhouette the game draws behind ?champ2=1 = C, the mantle */
+export const CHAMP2_MODEL: ChampVariant = 'C'
 export const CHAMP_VARIANT_IDS: ChampVariant[] = ['A', 'B', 'C']
 
 /** the dials one silhouette is made of (all normalized to its own height) */
@@ -74,7 +77,7 @@ export function championParts(v: ChampVariant, pose: ChampPose): ChampParts {
 /** the highest point of a set of limbs (ground = 0) */
 export const partsTop = (P: ChampParts): number => P.limbs.reduce((m, l) => Math.max(m, l.a[1] + l.ra, l.b[1] + l.rb), 0)
 function rawParts(v: ChampVariant, pose: ChampPose): ChampParts {
-  const S = CHAMP_VARIANTS[v], free = pose === 'free', B = S.bulk, sh = S.shoulder
+  const S = CHAMP_VARIANTS[v], free = pose !== 'rooted', B = S.bulk, sh = S.shoulder
   const up: Limb[] = [], upDrips: Drip[] = [], drips: Drip[] = []
   // (built upright, then STOOPED forward from the waist: the head comes down and out over you)
   // the head: a small dome sunk forward between shoulders that stand higher than it (no neck, no face)
@@ -127,12 +130,21 @@ function rawParts(v: ChampVariant, pose: ChampPose): ChampParts {
     // rooted: both hang, a little forward and out, the ends dragging the ground. Free: the near arm REACHES for you,
     // the far one drags behind
     const reach = free && s > 0
-    const d1 = unit(reach ? [s * 0.25, -0.35, 1] : free ? [s * 0.35, -1, -0.25] : [s * 0.28, -1, 0.12])
-    const d2 = unit(reach ? [s * 0.05, -0.2, 1] : free ? [s * 0.15, -1, -0.45] : [s * 0.08, -1, 0.2])
-    const d3 = unit(reach ? [0, -0.55, 1] : free ? [s * 0.1, -0.5, -1] : [s * 0.05, -1, 0.35])
+    // M357 model s2: the reaching arm is no trunk: the upper arm drops out of the shoulder, the elbow hangs, the forearm sags
+    // under its own weight into a sack that bellies down, and the run-out droops to drag its end (a heavy dragging reach)
+    const d1 = unit(reach ? [s * 0.3, -0.85, 0.6] : free ? [s * 0.35, -1, -0.25] : [s * 0.28, -1, 0.12])
+    const d2 = unit(reach ? [s * 0.04, 0.05, 1] : free ? [s * 0.15, -1, -0.45] : [s * 0.08, -1, 0.2])
+    const d3 = unit(reach ? [-s * 0.08, -1, 0.75] : free ? [s * 0.1, -0.5, -1] : [s * 0.05, -1, 0.35])
     const el = add(sp, mul(d1, l1)), wr = add(el, mul(d2, l2)), end = add(wr, mul(d3, l3))
     body.push({ a: sp, b: el, ra: r1 * B, rb: r1 * 0.85 * B, k: 0.06 })
-    body.push({ a: el, b: wr, ra: r1 * 0.8 * B, rb: r2 * B, k: 0.05 })   // the forearm sags heavier toward its end
+    if (reach) {   // the forearm bends: it bellies down between elbow and wrist (a sag, not a straight run)
+      const mid = add(mul(add(el, wr), 0.5), [0, -0.06, 0])
+      body.push({ a: el, b: mid, ra: r1 * 0.8 * B, rb: r2 * 1.12 * B, k: 0.05 })
+      body.push({ a: mid, b: wr, ra: r2 * 1.12 * B, rb: r2 * 0.9 * B, k: 0.05 })
+      body.push({ a: add(mid, [0, -r2 * 0.6, 0]), b: add(mid, [0, -r2 * 1.6, 0.01]), ra: r2 * 0.7 * B, rb: r2 * 0.35, k: 0.04 })   // the sack's low lip
+      for (let i = 0; i < 6; i++) { const t = i / 5, p = i < 3 ? add(mul(el, 1 - t * 1.6), mul(mid, t * 1.6)) : add(mul(mid, 1 - (t - 0.5) * 2), mul(wr, (t - 0.5) * 2))
+        drips.push({ top: add(p, [0, -r2 * B * (i === 2 ? 1.5 : 0.85), 0]), dir: [0, -1, 0.04], len: 0.05 + 0.04 * ((i * 5) % 3), r: 0.009 }) }   // it drips all along the reach
+    } else body.push({ a: el, b: wr, ra: r1 * 0.8 * B, rb: r2 * B, k: 0.05 })   // the forearm sags heavier toward its end
     body.push({ a: wr, b: end, ra: r2 * 0.95 * B, rb: r3 * B, k: 0.05 })
     // where an end meets the ground it spreads in a smear (rooted, and the dragged arm)
     if (end[1] < 0.06) body.push({ a: [end[0], 0.01, end[2]], b: [end[0] + s * 0.05, 0.0, end[2] + (free ? -0.12 : 0.1)], ra: r3 * 1.2 * B, rb: r3 * 0.7, k: 0.05 })
@@ -147,6 +159,7 @@ function rawParts(v: ChampVariant, pose: ChampPose): ChampParts {
     const mv = (p: V): V => add(leanX(p, lean, 0.05, 0), [0, dy, lz])
     limbs = limbs.map(l => ({ ...l, a: mv(l.a), b: mv(l.b) }))
     for (const d of drips) { d.top = mv(d.top) }
+    const bodyN = limbs.length, dripN = drips.length
     // the column it tore out of: still standing in the leak, torn ragged at the top, sagging
     const [c0, c1] = S.column
     limbs.push({ a: [0, 0.34, -0.2], b: [0, 0.14, -0.2], ra: c0 * 0.8 * B, rb: (c0 + c1) * 0.5 * B, k: 0.1 })
@@ -156,6 +169,11 @@ function rawParts(v: ChampVariant, pose: ChampPose): ChampParts {
     for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2 + 0.4, r = c1 * (1.05 + 0.3 * Math.sin(i * 2.3))
       limbs.push({ a: [Math.cos(a) * c1 * 0.6, 0.06, Math.sin(a) * c1 * 0.6 - 0.2], b: [Math.cos(a) * r * 1.5, 0.0, Math.sin(a) * r * 1.5 - 0.2], ra: 0.045, rb: 0.02, k: 0.06 }) }
     for (const [x, z] of [[-0.03, 0.12], [0.06, 0.05]] as const) drips.push({ top: [x, 0.33, -0.2 + z], dir: [0, -1, 0], len: 0.07, r: 0.01 })
+    // M357 model s2: the game moves the body and leaves the column at the node, so it draws them apart. LOOSE = the torn-free body
+    // alone, its feet back over the origin; STUMP = the torn column alone, standing on the origin
+    const back = (p: V): V => [p[0], p[1], p[2] - lz], fwd = (p: V): V => [p[0], p[1], p[2] + 0.2]
+    if (pose === 'loose') return { limbs: limbs.slice(0, bodyN).map(l => ({ ...l, a: back(l.a), b: back(l.b) })), drips: drips.slice(0, dripN).map(d => ({ ...d, top: back(d.top) })), core: back(add(leanX(stoop(core), 0.2, 0.05, 0), [0, -0.04, 0.36])), head: back(mv(stoop(head))), height: 0 }
+    if (pose === 'stump') return { limbs: limbs.slice(bodyN).map(l => ({ ...l, a: fwd(l.a), b: fwd(l.b) })), drips: drips.slice(dripN).map(d => ({ ...d, top: fwd(d.top) })), core: [0, 0.2, 0], head: [0, 0.34, 0], height: 0 }
   }
   return { limbs, drips, core: free ? add(leanX(stoop(core), 0.2, 0.05, 0), [0, -0.04, 0.36]) : stoop(core), head: stoop(head), height: 0 }
 }
@@ -226,3 +244,49 @@ function build(P: ChampParts, h: number): THREE.BufferGeometry {
 
 /** triangles in one skin (the poly budget the bench and the test read) */
 export const championTris = (g: THREE.BufferGeometry): number => (g.index ? g.index.count : g.attributes.position.count) / 3
+
+/** BETA M357 model s2: where a VOLLEY's grey is FLUNG from (normalized, +z its front, the pose's own frame): the crown of drips
+ *  first, then the two arm ends, round-robin. Canon: grey flung off the arms or the crown, never spat (no mouth). Pure. */
+export function flingPoints(v: ChampVariant, pose: ChampPose): V[] {
+  const P = championParts(v, pose), crown = P.drips.filter(d => d.top[1] > P.head[1] - 0.06).sort((a, b) => b.top[1] - a.top[1])
+  const pick = (k: number) => crown[Math.floor(k * (crown.length - 1))].top
+  const ends = [...P.limbs].filter(l => l.b[1] > 0.2 && l.b[1] < 0.75 && Math.abs(l.b[0]) > CHAMP_VARIANTS[v].shoulder * 0.9).sort((a, b) => b.b[2] - a.b[2])
+  const left = ends.find(l => l.b[0] < 0), right = ends.find(l => l.b[0] > 0)
+  return [pick(0), left ? left.b : pick(0.3), pick(0.5), right ? right.b : pick(0.7), pick(1)]
+}
+
+// ── M357 model s2: THE SURFACE AND THE DRIVE (the game's body behind ?champ2=1) ──
+/** what drives the mantle's skin each frame (all 0 = it stands and sags). Normalized-frame metres. */
+export interface ChampDrive { t: number; shake: number; tear: number; gather: number; fling: number }
+export const champDrive = (): ChampDrive => ({ t: 0, shake: 0, tear: 0, gather: 0, fling: 0 })
+/** The champion's surface: THE SAME goop as every Hollow (hollow-goop.ts goopMaterial: near-black GOOP, wet, no emissive, the walker's
+ *  wet env of the ground under it, so its highlights borrow the ground's colour). Its own instance only because the skin is DRIVEN
+ *  (`drive` is read in the vertex stage: the rouse tremor, the tear, the volley's gather and fling). Hollow law: no emissive, ever; a hit
+ *  shows in the body (the drawn knock), never as a glow. */
+export function champMaterial(groundHex: string, borrow = true): THREE.MeshStandardMaterial {
+  const m = goopMaterial()
+  if (borrow) m.envMap = sharedGoop(groundHex, true, 'skin').envMap
+  const U = { uT: { value: 0 }, uShake: { value: 0 }, uTear: { value: 0 }, uGather: { value: 0 }, uFling: { value: 0 } }
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, U)
+    sh.vertexShader = 'uniform float uT, uShake, uTear, uGather, uFling;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      float hy = transformed.y, up = smoothstep(0.2, 1.0, hy);
+      transformed.xz *= 1.0 + 0.018 * sin(uT * 1.6 + hy * 3.0);                       // it breathes and sags, always losing itself
+      transformed.x += uShake * up * sin(uT * 53.0 + hy * 21.0);                       // the rouse tremor, worst at the top
+      transformed.z += uShake * up * cos(uT * 47.0 + hy * 17.0);
+      float waist = max(0.0, 1.0 - abs(hy - 0.33) * 5.0);                             // the TEAR: it heaves up out of its column,
+      transformed.y += uTear * 0.07 * smoothstep(0.2, 0.45, hy);                        // the waist drawn thin as it parts
+      transformed.xz *= 1.0 - 0.3 * uTear * waist;
+      float arm = smoothstep(0.16, 0.3, abs(transformed.x)), crown = smoothstep(0.72, 0.95, hy);
+      transformed.y += uGather * 0.07 * arm;                                            // the volley's tell: the grey gathers up the
+      transformed.z -= uGather * 0.05 * (arm + crown);                                  // arms and back into the crown
+      transformed.z += uFling * 0.09 * (arm + crown);                                   // and is FLUNG off them (no mouth)
+      transformed.xz += normalize(transformed.xz + 1e-4) * uFling * 0.04 * crown;`)
+  }
+  m.customProgramCacheKey = () => 'champ2-drive'
+  m.userData.drive = U
+  m.userData.setDrive = (d: ChampDrive) => { U.uT.value = d.t; U.uShake.value = d.shake; U.uTear.value = d.tear; U.uGather.value = d.gather; U.uFling.value = d.fling }
+  return m
+}
+/** sRGB-ish luminance of a material's base colour (the test's near-black bound) */
+export const champLuma = (m: THREE.MeshStandardMaterial): number => { const c = m.color.clone().convertLinearToSRGB(); return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b }

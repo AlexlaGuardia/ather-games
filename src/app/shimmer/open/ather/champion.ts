@@ -71,7 +71,7 @@ export const CHAMP_SCALE = CHAMP_BAR_HP / 150
 export const CHAMP = {
   // M245: the guns were re-numbered (gunplay.ts M245_DAMAGE / HEAD_MULT); a bar's hp was scaled by M245_CHAMP_SCALE (270); M245 s2: Alex set it, CHAMP_BAR_HP 500 (was 150)
   barHp: CHAMP_BAR_HP, bars: 3, radius: 1.0, height: 3.6,
-  headY: 3.15, headR: 0.55, bodyY: 1.7, bodyR: 1.0,
+  headY: 3.15, headR: 0.55, bodyY: 1.7, bodyR: 1.0, headZ: 0, bodyZ: 0,   // headZ/bodyZ (M357 model s2): metres along its facing (the old body stands straight)
   walk: 1.35, keepNear: 3.5, leash: 55, rise: 2.0, submerge: 3.2,
   // attacks: windup = the tell; then the act
   slam: { windup: 1.0, r: 5.5, damage: 24, act: 0.25 },
@@ -85,7 +85,10 @@ export const CHAMP = {
 }
 export const PANIC_MIN_WINDUP = 0.55
 /** M357 s1: the body the rounds hit (flag off: CHAMP's; ?champ2=1: the 2.75x one) and a bar's hp */
-export const champDims = (c: { champ2?: boolean }, ch?: { root?: 0 | 1 }) => (c.champ2 || ch?.root !== undefined ? CHAMP2 : CHAMP)   // M357 s2: a reworked one (root set: the host's word) is the big body on any page
+export const champDims = (c: { champ2?: boolean }, ch?: { root?: 0 | 1 }) => (c.champ2 || ch?.root !== undefined ? CHAMP2 : CHAMP)
+const CHAMP2_LOOSE = { ...CHAMP2, ...CHAMP2.loose }
+/** M357 model s2: the volumes the rounds hit: champDims, and torn free the mantle's head and chest stoop lower and further out */
+export const champHitDims = (c: { champ2?: boolean }, ch?: { root?: 0 | 1 }) => (ch?.root === 0 ? CHAMP2_LOOSE : champDims(c, ch))   // M357 s2: a reworked one (root set: the host's word) is the big body on any page
 export const barHpOf = (c: { champ2?: boolean }) => (c.champ2 ? CHAMP2.barHp : CHAMP.barHp)
 /** M357 s2: THIS champion's bar: a reworked one's grows with the keepers engaged (partyBar); flag off the old 500 */
 export const barOf = (c: { champ2?: boolean }, ch: { root?: 0 | 1; party?: number }) => (c.champ2 || ch.root !== undefined ? partyBar(ch.party ?? 1) : CHAMP.barHp)
@@ -370,13 +373,20 @@ function actStart(c: Combat, T: Terrain, ch: Champion, feet: { x: number; y: num
     for (const o of c.others ?? []) if (Math.hypot(o.x - ch.x, o.z - ch.z) < CHAMP.slam.r && Math.abs(o.y - ch.y) < 2.5 && sees(T, ch.x, ch.y + CHAMP.bodyY, ch.z, o.x, o.y + 0.9, o.z)) c.events.push({ kind: 'hurt-other', id: o.id, dmg: blow(c, CHAMP.slam.damage) })
   } else if (ch.attack === 'volley') throwVolley(c, ch)
 }
+/** M357 model s2: seconds a flung glob takes to ease from its fling point onto the fan's line (drawn only) */
+export const FLING_EASE = 0.35
 /** `ghost` (M156 s3): a guest draws the host's fan; what it hits is the host's to say */
 export function throwVolley(c: Combat, ch: Champion, ghost?: boolean) {
+    if (ch.root !== undefined) { lobVolley(c, ch, ghost, (CHAMP2 as { fling?: Record<string, [number, number, number][]> }).fling?.[ch.root ? 'rooted' : 'loose']); return }   // M357 s3: a reworked one LOBS a marked line (champ-moves.ts)
     const V = CHAMP.volley, y0 = ch.y + CHAMP.headY
+    // M357 model s2: the mantle FLINGS its grey off the crown of drips and the arms (no mouth): each glob is DRAWN leaving its own
+    // fling point and easing onto the old fan's line inside FLING_EASE s; the flight (and so what it hits) is the old volley's exactly
+    const F = ch.root !== undefined ? CHAMP2.fling[ch.root ? 'rooted' : 'loose'] : null, rx = ch.az, rz = -ch.ax   // its right, in the world
     for (let k = 0; k < V.n; k++) {
       const a = (k / (V.n - 1) - 0.5) * 2 * V.fan, ca = Math.cos(a), sa = Math.sin(a)
       const vx = (ch.ax * ca - ch.az * sa) * V.speed, vz = (ch.ax * sa + ch.az * ca) * V.speed
-      c.spits.push({ x: ch.x + ch.ax, y: y0, z: ch.z + ch.az, vx, vz, vy: 1.2, life: 3, dmg: V.damage, ...(ghost ? { ghost } : {}) })
+      const o = F?.[k % F.length], fling: [number, number, number] | undefined = o ? [rx * o[0] + ch.ax * (o[2] - 1), o[1] - CHAMP.headY, rz * o[0] + ch.az * (o[2] - 1)] : undefined
+      c.spits.push({ x: ch.x + ch.ax, y: y0, z: ch.z + ch.az, vx, vz, vy: 1.2, life: 3, dmg: V.damage, ...(ghost ? { ghost } : {}), ...(fling ? { fling } : {}) })
     }
 }
 
