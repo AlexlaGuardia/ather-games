@@ -11,14 +11,15 @@ import * as THREE from 'three'
 import { openNet, openPeers } from './open-mp'
 import { chordColour } from './chord'
 import { play } from './sfx'
-import { PING_KIND, encodePing, decodePing, canPing, pingAlpha, livePings, pingLabel, groundHit, putPing, allPings,
+import { PING_KIND, encodePing, decodePing, canPing, pingAlpha, livePings, pingLabel, groundHit, putPing, allPings, onCompass,
   clearPings, subscribePings, pingRev, setPingSender, pingAt, type Ping } from './party-ping'
 
 export const PING_KEY = 'KeyZ'
 const BEAM_H = 48
 const now = () => performance.now() / 1000
-/** the compass's marks for the standing pings (ather/page.tsx adds them to its own) */
-export const pingMarks = () => livePings(allPings(), now()).map(p => ({ x: p.x, z: p.z, color: chordColour(p.from), title: p.mine ? 'your ping' : `${p.name || 'a mate'}'s ping` }))
+/** the compass's marks for the standing pings near `me` (ather/page.tsx adds them to its own); M347 s2: only within
+ *  CHORD_COMPASS_RANGE_M, the fold map + minimap show all */
+export const pingMarks = (me: { x: number; z: number } | null) => livePings(allPings(), now()).filter(p => onCompass(p.x, p.z, me)).map(p => ({ x: p.x, z: p.z, color: chordColour(p.from), title: p.mine ? 'your ping' : `${p.name || 'a mate'}'s ping` }))
 
 const SHOWN = new Set<string>()
 if (typeof window !== 'undefined') (window as unknown as { __pings?: object }).__pings = {

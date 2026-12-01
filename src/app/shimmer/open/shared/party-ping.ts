@@ -42,6 +42,12 @@ export function pingAlpha(at: number, now: number): number {
 export function livePings(all: Iterable<Ping>, now: number): Ping[] {
   return [...all].filter(p => pingAlpha(p.at, now) > 0).sort((a, b) => b.at - a.at)
 }
+/** M347 s2 (Alex 12-01: "~70-80 m"): the COMPASS points only at chord points (pings; mates if they ever ride it) within this
+ *  many metres of you. The fold map and the minimap show every one; the compass is for what is near. */
+export const CHORD_COMPASS_RANGE_M = 75
+/** does a chord point at (x, z) earn a compass pip for a keeper at `me`? (no pose = no pip) */
+export const onCompass = (x: number, z: number, me: { x: number; z: number } | null | undefined, range = CHORD_COMPASS_RANGE_M) =>
+  !!me && Math.hypot(x - me.x, z - me.z) <= range
 /** the plate over a ping: whose it is and how far (whole metres) */
 export function pingLabel(p: Ping, me: { x: number; z: number } | null): string {
   const who = p.mine ? 'You' : p.name || 'A mate'

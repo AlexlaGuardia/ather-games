@@ -7,6 +7,8 @@
 //   4. A presses Z again under 2 s: refused (A's own ping keeps its age)
 //   5. the fade: ~8 s after the ping B holds nothing, draws nothing, the map pin is gone
 //   6. A opens the map and CLICKS a map point: within 2 s B holds a new ping near that point and pins it on B's open map
+//   8. (s2) the COMPASS range (CHORD_COMPASS_RANGE_M = 75): A clicks its map ~40 m from B -> B's compass shows a ping pip;
+//      A clicks ~120 m from B -> B holds the ping, NO compass pip, and B's fold map pins it (the map shows all)
 //   7. 0 page errors
 // Hooks READ only: __mp (status, zone, peers), __pings (live, shown); real key presses + a real click.
 //   npx tsx scripts/m347-ping-check.mts [--url https://ather.games] [--out docs/looks/m347-2026-12-01]
@@ -93,6 +95,43 @@ try {
   const pb2 = (await live(b)).find(q => q.from === idA)
   ok(got2 && !!mine2 && !!pb2 && Math.hypot(pb2.x - mine2.x, pb2.z - mine2.z) < 0.2, `6. B holds it + pins it on its map within 2 s (${((Date.now() - t1) / 1000).toFixed(2)} s)`)
   await b.screenshot({ path: `${out}/b-map-click.png` }); await a.screenshot({ path: `${out}/a-map-click.png` })
+  // 8 · s2: the compass shows chord points only within ~75 m; the map shows all
+  const pips = (p: Page) => p.evaluate(() => [...document.querySelectorAll('[data-hud="compass"] [title]')].filter(e => (e as HTMLElement).style.display !== 'none' && /ping$/.test((e as HTMLElement).title)).map(e => (e as HTMLElement).title)) as Promise<string[]>
+  if (await b.$('[data-ping-map]')) { await key(b, 'KeyM'); await poll(async () => !(await b.$('[data-ping-map]')), 5000) }
+  const clickAt = async (wx: number, wz: number) => {
+    const el = (await a.$('[data-ping-map]'))!, bb = (await el.boundingBox())!
+    const m = await el.evaluate(e => ({ x0: +(e as HTMLElement).dataset.x0!, z0: +(e as HTMLElement).dataset.z0!, span: +(e as HTMLElement).dataset.span! }))
+    const fx = (wx - m.x0) / m.span, fz = (wz - m.z0) / m.span
+    if (!(fx > 0.02 && fx < 0.98 && fz > 0.02 && fz < 0.98)) return false
+    await a.mouse.click(bb.x + bb.width * fx, bb.y + bb.height * fz); return true
+  }
+  const near = async (d: number) => {
+    const me = await mp(b, 'me') as { x: number; z: number } | null
+    if (!me) return { ok: false, dist: NaN }
+    for (const [dx, dz] of [[d, 0], [-d, 0], [0, d], [0, -d]]) {
+      if (await clickAt(me.x + dx, me.z + dz)) {
+        const got = await poll(async () => (await live(b)).some(q => q.from === idA && Math.abs(Math.hypot(q.x - me.x, q.z - me.z) - d) < 6), 3000, 100)
+        const q = (await live(b)).find(x => x.from === idA)
+        return { ok: got, dist: q ? Math.hypot(q.x - me.x, q.z - me.z) : NaN }
+      }
+    }
+    return { ok: false, dist: NaN }
+  }
+  await sleep(2200)   // A's rate limit
+  if (!(await a.$('[data-ping-map]'))) { await key(a, 'KeyM'); await poll(async () => !!(await a.$('[data-ping-map]')), 5000) }
+  const n40 = await near(40)
+  ok(n40.ok, `8. A pinged ~40 m from B (B holds it at ${n40.dist.toFixed(1)} m)`)
+  ok(await poll(async () => (await pips(b)).length > 0, 2000, 100), `8. B's compass shows a ping pip at ~40 m (${JSON.stringify(await pips(b))})`)
+  await b.screenshot({ path: `${out}/b-compass-40.png` })
+  await sleep(2200)
+  const n120 = await near(120)
+  ok(n120.ok, `8. A pinged ~120 m from B (B holds it at ${n120.dist.toFixed(1)} m)`)
+  let quiet = true; for (let k = 0; k < 8; k++) { if ((await pips(b)).length) quiet = false; await sleep(150) }
+  ok(n120.ok && quiet, `8. B's compass shows NO ping pip at ~120 m (${JSON.stringify(await pips(b))})`)
+  await b.screenshot({ path: `${out}/b-compass-120.png` })
+  await key(b, 'KeyM')
+  ok(await poll(async () => !!(await b.$(`[data-ping-pin="${idA}"]`)), 5000, 100), "8. but B's fold map pins the 120 m ping (the map shows all)")
+  await b.screenshot({ path: `${out}/b-map-120.png` })
   ok(errs.length === 0, `7. page errors: ${errs.length} ${errs.join(' | ')}`)
 } finally { await br.close() }
 console.log(fails ? `FAIL (${fails})` : 'PASS'); process.exit(fails ? 1 : 0)

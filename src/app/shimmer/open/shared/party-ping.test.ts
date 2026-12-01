@@ -1,6 +1,7 @@
 // BETA M347 s1: party pings, the pure half (party-ping.ts). Run: npx tsx src/app/shimmer/open/shared/party-ping.test.ts
 import { encodePing, decodePing, canPing, pingAlpha, livePings, pingLabel, groundHit, putPing, allPings, clearPings, pingRev,
-  PING_TTL_S, PING_FADE_S, PING_GAP_S, PING_REACH, PING_KIND, type Ping } from './party-ping'
+  PING_TTL_S, PING_FADE_S, PING_GAP_S, PING_REACH, PING_KIND, CHORD_COMPASS_RANGE_M, onCompass, type Ping } from './party-ping'
+import { PING_MAP_HINT } from './party-ping-map'
 import { ACTIONS, RESERVED } from './keymap'
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
@@ -47,6 +48,21 @@ ok(pingRev() > r0, 'the store bumps its rev')
 const pingKey = ACTIONS.find(a => /ping/.test(a.label))
 ok(!!pingKey && pingKey.code === 'KeyZ', 'the ping key is on the keymap: Z')
 ok(ACTIONS.filter(a => a.code === pingKey?.code).length === 1 && !RESERVED.has(pingKey!.code), 'no other action defaults to it')
+
+// M347 s2: the compass points only at chord points within CHORD_COMPASS_RANGE_M (Alex 12-01 "~70-80 m"); the map shows all
+ok(CHORD_COMPASS_RANGE_M >= 70 && CHORD_COMPASS_RANGE_M <= 80, `the compass range sits in Alex's 70-80 m (${CHORD_COMPASS_RANGE_M})`)
+const me0 = { x: 100, z: -50 }
+ok(onCompass(100 + 40, -50, me0), 'a ping 40 m off earns a compass pip')
+ok(onCompass(100, -50 + CHORD_COMPASS_RANGE_M, me0), 'one right at the range still does')
+ok(!onCompass(100, -50 + CHORD_COMPASS_RANGE_M + 0.5, me0), 'just past the range does not')
+ok(!onCompass(100 + 120 * Math.SQRT1_2, -50 - 120 * Math.SQRT1_2, me0), 'a ping 120 m off (diagonal) gets none')
+ok(!onCompass(0, 0, null), 'no pose, no pip')
+ok(onCompass(0, 0, { x: 0, z: 0 }), 'standing on it, a pip')
+
+// M347 s2 words (Alex 12-01, athernyx c33c2c9): the players' group is the CHORD; 'party' is the spirits' word, never for players
+ok(PING_MAP_HINT === 'Click the map to ping your chord · ', `the fold map line says chord ("${PING_MAP_HINT}")`)
+ok(pingKey?.label === 'ping a spot for your chord', `the Options key list says chord ("${pingKey?.label}")`)
+ok(!/party/i.test(PING_MAP_HINT + pingKey?.label + pingLabel(p('x', 1), null)), "no player-facing ping text says 'party'")
 
 if (fails) { console.log(`\n${fails} FAILED`); process.exit(1) }
 console.log('\nall party-ping checks pass')

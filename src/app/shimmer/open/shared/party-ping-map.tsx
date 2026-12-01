@@ -7,7 +7,7 @@ import { chordColour } from './chord'
 import { allPings, livePings, pingAlpha, pingAt, pingReady, pingRev, subscribePings } from './party-ping'
 
 const now = () => performance.now() / 1000
-export const PING_MAP_HINT = 'Click the map to ping your party · '
+export const PING_MAP_HINT = 'Click the map to ping your chord · '   // Alex 12-01 (athernyx c33c2c9): the players' group is the CHORD; 'party' is the spirits' word
 
 /** the map's own line, only while a party can hear a ping */
 export function PingHint() {
@@ -27,7 +27,7 @@ export function MapPings({ x0, z0, span }: { x0: number; z0: number; span: numbe
   const ready = pingReady()
   return (
     <>
-      {ready && <div data-ping-map onClick={e => {
+      {ready && <div data-ping-map data-x0={x0} data-z0={z0} data-span={span} onClick={e => {
         const r = e.currentTarget.getBoundingClientRect()
         if (!r.width || !r.height) return
         pingAt(x0 + ((e.clientX - r.left) / r.width) * span, z0 + ((e.clientY - r.top) / r.height) * span)

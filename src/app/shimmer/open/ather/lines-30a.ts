@@ -8,8 +8,9 @@ export const FULI_POWDER_BLURB = 'Fuli, ground ruby red, with a sharp little bit
 export const SHARD_SALT_BLURB = 'A Raw Mana Shard, ground to salt. Every kitchen recipe takes a pinch.'
 /** 3. Shelfsmoke Glaze (`potent_earth_infusion`) */
 export const SHELFSMOKE_GLAZE_BLURB = 'Dark gold, thick and smoky. A dish brushed with it carries Earth deep.'
-/** 5. Options > Quality sub-line; `tier` is shown only while Auto is picked (null = left out) */
-export const qualitySubLine = (tier: string | null) => `Auto picks for your machine${tier ? ` (now ${tier})` : ''}. High adds grass, more trees and a longer view.`
+/** 5. Options > Quality sub-line; `tier` is shown only while Auto is picked (null = left out). M310 12-01: second sentence =
+ *  lark batch 2026-12-01a item 1 MAIN (UNSIGNED draft, built per Magii; swap on sign). High no longer adds grass. */
+export const qualitySubLine = (tier: string | null) => `Auto picks for your machine${tier ? ` (now ${tier})` : ''}. High draws more trees and a longer view.`
 
 /** T1 the blank sigil */
 export const SIGIL_BLANK_BLURB = 'Blank, and waiting on a tune. Idris cuts the runes at the Enchant Temple.'

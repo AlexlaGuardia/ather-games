@@ -413,7 +413,7 @@ function AtherSliceGame() {
   const hudSize = useGameHudSize(isTouch)
   const poseRef = useRef<CompassPose>({ x: HOME_LANDING.x, z: HOME_LANDING.z, yaw: HOME_LANDING.yaw })
   const marksRef = useRef<CompassMark[]>([])
-  const compassMarks = useMemo(() => ({ get current() { const pm = pingMarks(); return pm.length ? [...marksRef.current, ...pm] : marksRef.current } }) as React.RefObject<readonly CompassMark[]>, [])   // M347 s1: + the party's pings
+  const compassMarks = useMemo(() => ({ get current() { const pm = pingMarks(poseRef.current); return pm.length ? [...marksRef.current, ...pm] : marksRef.current } }) as React.RefObject<readonly CompassMark[]>, [])   // M347 s1: + the party's pings
   const journal = useJournal()   // re-marks the compass when a journal waymark is toggled
   const vitalsRef = useRef<SkinVitals>({ hp: 100, hpMax: 100, shield: 0, shieldMax: 0, skin: true })   // M59: the shield drawn as the Mana Skin
   // ★ mana is real now: pruning from a distance spends it (forestry.ts › MANA_COST), it refills slowly (M78: 0.4/s, paused 3 s after any spend; shared/vitals-economy.ts)

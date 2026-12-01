@@ -26,7 +26,7 @@ export const ACTIONS: Action[] = [
   { code: 'KeyI', label: 'bag' }, { code: 'KeyJ', label: 'journal' }, { code: 'KeyP', label: 'character' }, { code: 'KeyU', label: 'skills' },
   { code: 'KeyQ', label: 'tactical cast (the bracelet)' }, { code: 'KeyX', label: 'signature cast (the glove)' },
   { code: 'KeyO', label: 'options' }, { code: 'KeyC', label: 'camera · linked plots' }, { code: 'KeyG', label: 'garage' },
-  { code: 'KeyZ', label: 'ping a spot for your party' },   // BETA M347 s1
+  { code: 'KeyZ', label: 'ping a spot for your chord' },   // BETA M347 s1 (s2: 'chord', Alex 12-01 athernyx c33c2c9)
 ]
 const DEFAULTS = new Set(ACTIONS.map(a => a.code))
 /** Keys that can never be bound (the browser's, menu navigation, the dev keys). */
