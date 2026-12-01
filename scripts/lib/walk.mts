@@ -17,3 +17,13 @@ export async function completeWalk(p: Page, o: { max?: number; closeAfter?: bool
   if (o.closeAfter && done.includes('W6') && !(await p.evaluate(() => !!document.querySelector('[data-walk]')))) { await p.keyboard.press('Escape'); await sleep(500) }
   return done
 }
+/** waitForFunction(fn) that also lets go while a walkthrough card is up (W11 PAUSES the fight, so a fight-state wait would hang under
+ *  it): the card is finished with its own key and the wait goes on. */
+export async function pastWalk(p: Page, fn: () => unknown, timeout = 90000): Promise<void> {
+  const until = Date.now() + timeout
+  for (;;) {
+    await p.waitForFunction(`(() => !!window.__walk?.()?.step || !!(${fn.toString()})())()`, { timeout: Math.max(1000, until - Date.now()) })
+    if (!(await p.evaluate(() => (window as any).__walk?.()?.step))) return
+    await completeWalk(p)
+  }
+}

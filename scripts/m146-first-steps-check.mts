@@ -9,7 +9,7 @@
 // Hooks: __ather (tp, gladeAt, travel, open, fall, combat), __journal / __chain / __glade (READ).
 import puppeteer, { type Page } from 'puppeteer-core'
 import { pickWilds } from './lib/glade-gate.mts'
-import { completeWalk } from './lib/walk.mts'   // M351 s3: past a walkthrough block with its own keys (the lock holds Esc)   // M172: E at the Glade's gate opens the fold map; the Wilds is a stop on it
+import { completeWalk, pastWalk } from './lib/walk.mts'   // M351 s3: past a walkthrough block with its own keys (the lock holds Esc)   // M172: E at the Glade's gate opens the fold map; the Wilds is a stop on it
 import { mkdirSync } from 'node:fs'
 import { GLADE_LINES } from '../src/app/shimmer/open/ather/glade-tutorial-lines'
 import { SETTLERS, SETTLEMENT, pickTarget } from '../src/app/shimmer/open/ather/first-settlement'
@@ -105,9 +105,9 @@ async function open(seed?: Record<string, unknown>, born = false) {
       await completeWalk(p) }
     }
     await breakIt()
-    await p.waitForFunction(() => { const ch = (window as any).__ather.combat().champ; return ch && ch.state !== 'submerge' }, { timeout: 90000 })
+    await pastWalk(p, () => { const ch = (window as any).__ather.combat().champ; return ch && ch.state !== 'submerge' })   // M351 s3: a W11 card (fight paused) is finished on the way
     await breakIt()
-    await p.waitForFunction(() => { const ch = (window as any).__ather.combat().champ; return ch && ch.state !== 'submerge' && ch.bar === 2 }, { timeout: 90000 })
+    await pastWalk(p, () => { const ch = (window as any).__ather.combat().champ; return ch && ch.state !== 'submerge' && ch.bar === 2 })
     await breakIt()
     ok(await poll(() => p.evaluate(() => !(window as any).__ather.combat().champ), 60000), 'the big one is down')
   }

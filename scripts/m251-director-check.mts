@@ -6,7 +6,7 @@
 //   npx tsx scripts/m251-newborn-walk.mts [--url https://ather.games] [--out docs/looks/m251-2026-11-28]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { pickWilds } from './lib/glade-gate.mts'
-import { completeWalk } from './lib/walk.mts'   // M351 s3: past a walkthrough block with its own keys (Alex 12-01: the lock holds Esc)
+import { completeWalk, pastWalk } from './lib/walk.mts'   // M351 s3: past a walkthrough block with its own keys (Alex 12-01: the lock holds Esc)
 import { dismissStartCard } from './lib/start-card.mts'
 import { mkdirSync, appendFileSync, writeFileSync } from 'node:fs'
 import { GLADE_LINES } from '../src/app/shimmer/open/ather/glade-tutorial-lines'
@@ -104,9 +104,9 @@ async function open(seed?: Record<string, unknown>, born = false, owner = false)
       await completeWalk(p) }
     }
     await breakIt()
-    await p.waitForFunction(() => { const ch = (window as any).__ather.combat().champ; return ch && ch.state !== 'submerge' }, { timeout: 90000 })
+    await pastWalk(p, () => { const ch = (window as any).__ather.combat().champ; return ch && ch.state !== 'submerge' })   // M351 s3: a W11 card (fight paused) is finished on the way
     await breakIt()
-    await p.waitForFunction(() => { const ch = (window as any).__ather.combat().champ; return ch && ch.state !== 'submerge' && ch.bar === 2 }, { timeout: 90000 })
+    await pastWalk(p, () => { const ch = (window as any).__ather.combat().champ; return ch && ch.state !== 'submerge' && ch.bar === 2 })
     await breakIt()
     ok(await poll(() => p.evaluate(() => !(window as any).__ather.combat().champ), 60000), 'the big one is down')
   }
