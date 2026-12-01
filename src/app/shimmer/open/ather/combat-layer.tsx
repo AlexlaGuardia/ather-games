@@ -24,7 +24,8 @@ import { liveSpirits, followIds } from './spirit-follow'
 import { runCast, stepFields, stepPieces, channelAim, type ChannelRun, type CastHit } from './combat-casts'
 import type { CastSpec } from '../../play3d/cast'
 import { touch } from '../shared/touch'
-import { wakeChampion, tellOf, CHAMP, champChunk, hurtChampion, thereAt, champRemote, allChamps, wakeBeside, dropChamp, type Champion } from './champion'
+import { wakeChampion, tellOf, CHAMP, champChunk, hurtChampion, thereAt, champRemote, allChamps, wakeBeside, dropChamp, champDims, barHpOf, type Champion } from './champion'
+import { CHAMP2, champ2On } from './champ2'   // BETA M357 s1: the reworked champion, ?champ2=1
 import { startCrumble } from './champ-crumble'
 import { InfectMask, CrumbleWrap, CrumbleBits, infectionProbe } from './champ-crumble-view'   // M252
 import { WAKE_R, STRAY_R, type WildsNode } from './nodes'
@@ -196,6 +197,7 @@ function WalkerBody({ c, id, world }: { c: React.MutableRefObject<Combat>; id: n
     if (clock.elapsedTime >= s.next) { s.next = clock.elapsedTime + 0.5; const k = ground(); if (k && k !== hex) setHex(k) }
     mat.envMapIntensity = drops.envMapIntensity = BORROW * borrowedSky(daylight(dayProgress()))
     g.current.position.set(h.x, h.y, h.z); g.current.rotation.y = h.yaw
+    g.current.scale.setScalar(h.shed ? CHAMP2.crawler.scale : 1)   // M357 s1: a champion's crawler (placeholder: a small walker)
     const tellTo = h.state === 'windup' ? 1 - h.t / SHAMBLER.windup : 0
     s.tell += (Math.max(0, Math.min(1, tellTo)) - s.tell) * (tellTo > s.tell ? 1 : e)   // the gather is read straight off the sim; the let-go eases
     s.fall += ((h.state === 'lunge' ? 1 : 0) - s.fall) * e
@@ -327,13 +329,17 @@ const MORE_SLOTS = [1, 2, 3]
 /** The node's champion: a shambler grown huge and heavy, a crown of drips, arms like dragged sacks. It sinks into the
  *  ooze between bars. Rears for a slam, leans in for a lunge, swells and brightens for a volley. */
 function ChampionBody({ c, slot = 0 }: { c: React.MutableRefObject<Combat>; slot?: number }) {   // slot (M348 s6): 0 = c.champ, k = c.champs[k-1]
-  const g = useRef<THREE.Group>(null), body = useRef<THREE.Mesh>(null)
+  const g = useRef<THREE.Group>(null), body = useRef<THREE.Mesh>(null), col = useRef<THREE.Mesh>(null), arms = useRef<THREE.Group>(null)
   const mat = useMemo(() => new THREE.MeshPhongMaterial({ color: '#26272a', emissive: '#6d6f73', specular: '#eef3f6', shininess: 80, flatShading: true }), [])
   useFrame(({ clock }) => {
     const h = slotOf(c.current, slot); if (!g.current) return
-    g.current.visible = !!h; if (!h) return
-    const t = clock.elapsedTime, S = CHAMP.height / 1.75
-    g.current.position.set(h.x, h.y - h.sink * CHAMP.height * 1.05, h.z)
+    g.current.visible = !!h
+    // M357 s1 (?champ2=1): its leak column, at the node: up to its waist while rooted, a stump it tore free of after (it stays)
+    if (col.current) { col.current.visible = !!h && h.root !== undefined; if (h && h.root !== undefined) { const ch = h.root ? 2.2 : 0.9; col.current.position.set(h.nx, h.y + ch / 2 - 0.4, h.nz); col.current.scale.set(1, ch, 1) } }
+    if (!h) return
+    const D = champDims(c.current), t = clock.elapsedTime, S = D.height / 1.75
+    g.current.position.set(h.x, h.y - h.sink * D.height * 1.05, h.z)
+    if (arms.current) arms.current.scale.set(1, h.root === undefined ? 1 : 1.7, 1)   // M357 s1: reopened arms, long and dragging (placeholder)
     g.current.rotation.y = h.yaw
     const p = h.state === 'windup' ? Math.min(1, 1 - h.t / 0.9) : 0
     const lean = h.state === 'windup' ? (h.attack === 'slam' ? -0.4 * p : h.attack === 'lunge' ? -0.25 : -0.1) : h.state === 'act' ? (h.attack === 'slam' ? 0.5 : h.attack === 'lunge' ? 0.6 : 0.1) : h.state === 'recover' ? 0.3 : 0.08
@@ -346,16 +352,21 @@ function ChampionBody({ c, slot = 0 }: { c: React.MutableRefObject<Combat>; slot
     mat.emissive.setRGB(0.43 + f + glow, 0.435 + f + glow, 0.45 + f + glow)
   })
   return (
+    <>
     <group ref={g} visible={false}>
       <mesh ref={body} position-y={0.85} material={mat}><capsuleGeometry args={[0.42, 0.75, 3, 8]} /></mesh>
       <mesh position-y={HEAD_Y} position-z={0.1} material={mat}><icosahedronGeometry args={[0.26, 1]} /></mesh>
       {[[-0.14, 0], [0.12, 0.06], [0, -0.13], [0.15, -0.1], [-0.1, 0.12]].map(([x, z], k) => (
         <mesh key={k} position={[x, HEAD_Y + 0.24, z + 0.08]} material={mat}><coneGeometry args={[0.05, 0.22 + (k % 2) * 0.1, 4]} /></mesh>
       ))}
-      <mesh position={[0.46, 0.9, 0.22]} rotation-x={-0.7} material={mat}><capsuleGeometry args={[0.15, 0.85, 2, 6]} /></mesh>
-      <mesh position={[-0.46, 0.9, 0.22]} rotation-x={-0.85} material={mat}><capsuleGeometry args={[0.15, 0.85, 2, 6]} /></mesh>
+      <group ref={arms} position-y={1.3}>
+        <mesh position={[0.46, -0.4, 0.22]} rotation-x={-0.7} material={mat}><capsuleGeometry args={[0.15, 0.85, 2, 6]} /></mesh>
+        <mesh position={[-0.46, -0.4, 0.22]} rotation-x={-0.85} material={mat}><capsuleGeometry args={[0.15, 0.85, 2, 6]} /></mesh>
+      </group>
       <mesh position-y={0.03} rotation-x={-Math.PI / 2}><circleGeometry args={[0.8, 12]} /><meshBasicMaterial color="#55585b" transparent opacity={0.55} /></mesh>
     </group>
+    <mesh ref={col} visible={false} material={mat}><cylinderGeometry args={[0.75, 1.1, 1, 10]} /></mesh>
+    </>
   )
 }
 
@@ -372,10 +383,12 @@ function Tells({ c, heightAt, slot = 0 }: { c: React.MutableRefObject<Combat>; h
     if (tl.kind === 'slam' && ring.current && fill.current) {
       ring.current.visible = fill.current.visible = true
       ring.current.position.set(tl.x, y, tl.z); fill.current.position.set(tl.x, y + 0.01, tl.z)
-      fill.current.scale.setScalar(Math.max(0.01, tl.p))
+      const rk = (tl.r ?? CHAMP.slam.r) / CHAMP.slam.r   // M357 s1: the tear's ring is bigger
+      ring.current.scale.setScalar(rk); fill.current.scale.setScalar(Math.max(0.01, tl.p) * rk)
     } else if (tl.kind === 'lunge' && strip.current) {
       strip.current.visible = true
       strip.current.position.set(tl.x, y, tl.z); strip.current.rotation.set(0, yaw, 0)
+      strip.current.scale.set((tl.width ?? CHAMP.lunge.width) / CHAMP.lunge.width, 1, ((tl.len ?? CHAMP.lunge.len) + 1.5) / (CHAMP.lunge.len + 1.5))   // M357 s1: the arm's reach / the longer lunge
       if (stripMat.current) stripMat.current.opacity = 0.25 + tl.p * 0.4
     } else if (tl.kind === 'volley' && fan.current) {
       fan.current.visible = true
@@ -597,6 +610,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
   const sfLog = useRef<{ id: string; kind: string; target?: number; amount: number; keeper: number | null }[]>([])
   const { camera, gl } = useThree()
   const c = useRef<Combat>(newCombat(Date.now() >>> 0))
+  useEffect(() => { if (champ2On(window.location.search)) c.current.champ2 = true }, [])   // BETA M357 s1 (default off)
   useEffect(() => { liveSolids.combat = c.current; return () => { if (liveSolids.combat === c.current) liveSolids.combat = null } }, [])
   useEffect(() => () => setAmmoFeed(null), [])
   // ── M28 SHARED FIGHTS (shared/fight-share.ts): in a party with someone here, one keeper (M156 s2: the party starter, party-host.ts) hosts the Hollows and relays a
@@ -1052,7 +1066,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
       const ch = offFight(C, feet) ? undefined : C.champs?.length ? nearestChamp(C, feet) : C.champ   // M156 s5: no bar for a fight a mate holds far off; M348 s6: the nearest of several
       onHud({ ...hud.current, ...skinOf(C), gun: C.gun.name, hp: k.hp, maxHp: k.maxHp, ammo: k.ammo, clip: C.gun.clip, reloading: k.reloading > 0, reloadable: canReload(C),
         firing: armedRef.current && !frozen.current && (held.current || trigger.current || touch.fire),   // raw input; morel.ts adds a wall-clock grace per round
-        champ: ch ? { bar: ch.bar, hp: ch.hp, barHp: CHAMP.barHp, bars: CHAMP.bars, open: ch.state !== 'rise' && ch.state !== 'submerge' && ch.state !== 'home' } : null,
+        champ: ch ? { bar: ch.bar, hp: ch.hp, barHp: barHpOf(C), bars: CHAMP.bars, open: ch.state !== 'rise' && ch.state !== 'submerge' && ch.state !== 'home' } : null,
         engaged: C.hollows.filter(h => h.hp > 0 && h.state !== 'wander' && Math.hypot(h.x - feet.x, h.z - feet.z) < ENGAGED_R).length })
       setAmmoFeed({ ammo: k.ammo, clip: C.gun.clip, reloading: k.reloading > 0, firing: armedRef.current && !frozen.current && (held.current || trigger.current || touch.fire) })
     }

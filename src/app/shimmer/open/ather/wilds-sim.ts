@@ -5,14 +5,17 @@
 import { newCombat, spawnHollow, stepCombat, fire, stepTrigger, heldGun, M151, BODY_Y, CRAWLER, crawlerScale, type Combat, type Terrain, type HollowKind } from './combat'
 import { newSpiritFight, stepSpirits, noteKeeper, healthOf, type SpiritFight } from '../shared/spirit-fight'
 import { RANGE_GUNS } from '../shared/gunplay'
-import { wakeChampion, champVulnerable, tellOf, CHAMP } from './champion'
+import { wakeChampion, champVulnerable, tellOf, windupOf, CHAMP } from './champion'
 
 export const FLAT: Terrain = { heightAt: () => 0, walkable: () => true }
-export interface FightResult { cleared: boolean; died: boolean; secs: number; taken: number; shots: number }
+export interface FightResult { cleared: boolean; died: boolean; secs: number; taken: number; shots: number
+  /** M357 s1 (championFight only): damage the champion itself did to the keeper (+ a duo mate), what its crawlers / adds did, the
+   *  mate's death, crawlers shed, and when it tore free (s; -1 = never; flag off it has no column) */
+  champHurt?: number; addHurt?: number; by?: Record<string, number>; mateDied?: boolean; crawlers?: number; freeAt?: number }
 
 const DT = 1 / 60, WALK = 4.2
 /** a newcomer's trigger finger and aim: ~4 taps/s, ~1.2 deg of their own error on top of the gun's hip cone */
-export const BOT = { tap: 0.25, aimErr: 0.021, strafe: 2.6, flip: 1.6, backOff: 5, timeout: 240 }
+export const BOT = { tap: 0.25, aimErr: 0.021, strafe: 2.6, flip: 1.6, backOff: 5, timeout: 240, react: 0.35 }   // react (M357 s1, champ2 only): s before a lunge's sidestep starts
 
 function botStep(c: Combat, feet: { x: number; y: number; z: number }, t: number, jit: () => number) {
   const ch = c.champ
@@ -39,20 +42,29 @@ function botStep(c: Combat, feet: { x: number; y: number; z: number }, t: number
   // where to go
   let mx = 0, mz = 0, sp = 0
   const tell = tellOf(ch)
-  if (tell && ch && Math.hypot(ch.x - feet.x, ch.z - feet.z) < 12) {
+  if (tell && ch && Math.hypot(ch.x - feet.x, ch.z - feet.z) < Math.max(12, (tell.len ?? 0) + 2)) {   // M357 s1: a longer tell strip is read from further off
     // out of the tell: away from the champion and off its line
     const ox = feet.x - ch.x, oz = feet.z - ch.z; mx = ox - tell.az * 3; mz = oz + tell.ax * 3; sp = WALK
+    // M357 s1 (?champ2=1 only, so the flag-off gates walk the old bot): a 14 m lunge strip is not outrun backwards: step OFF the line, to its nearer side
+    if (c.champ2 && tell.kind === 'lunge' && tell.p * windupOf(ch, 'lunge') >= BOT.react) {   // after a human's reaction (before it: the old back-off)
+      const sd = Math.sign(ox * tell.az - oz * tell.ax) || 1; mx = tell.az * sd; mz = -tell.ax * sd }
   } else if (near && near.shambler && near.d < BOT.backOff) { mx = feet.x - near.x; mz = feet.z - near.z; sp = WALK * 0.88 }
+  else if (SIM.style === 'kite' && ch && champVulnerable(ch)) {
+    // M357 s1: the Discord tester's fight: hold 13-17 m off the champion (outside its slam and its lunge) and strafe round it
+    const cd = Math.hypot(ch.x - feet.x, ch.z - feet.z), ox = (feet.x - ch.x) / (cd || 1), oz = (feet.z - ch.z) / (cd || 1), side = Math.floor(t / BOT.flip) % 2 ? 1 : -1
+    const radial = cd < 13 ? 1 : cd > 17 ? -1 : 0
+    mx = ox * radial * 2 - oz * side; mz = oz * radial * 2 + ox * side; sp = radial ? WALK : BOT.strafe
+  }
   else if (aimAt) { const side = Math.floor(t / BOT.flip) % 2 ? 1 : -1; mx = -(aimAt.z - feet.z) * side; mz = (aimAt.x - feet.x) * side; sp = BOT.strafe }
   // stay in the arena (a real keeper does not run off forever)
-  if (Math.hypot(feet.x, feet.z) > 26) { mx = -feet.x; mz = -feet.z; sp = WALK }
+  if (Math.hypot(feet.x, feet.z) > (SIM.style === 'kite' ? 45 : 26)) { mx = -feet.x; mz = -feet.z; sp = WALK }
   const ml = Math.hypot(mx, mz)
   if (ml > 0 && sp > 0) { feet.x += (mx / ml) * sp * DT; feet.z += (mz / ml) * sp * DT }
 }
 
 /** M127: walk each sim fight with a trio of following spirits (the fight brain as the scene drives it); off = the newcomer alone.
  *  `ran` = the trio's totals of every fight walked since it was last cleared. */
-export const SIM: { trio: boolean; gun?: string; pick?: (c: Combat, dist: number, dt: number) => void; ran: { keeper: number; spirits: number; fights: number; worst: number; hit: number; mend: number; slow: number; nothing: number; chases: number; chaseSecs: number; chaseMin: number } } =
+export const SIM: { trio: boolean; gun?: string; style?: 'newborn' | 'kite'; pick?: (c: Combat, dist: number, dt: number) => void; ran: { keeper: number; spirits: number; fights: number; worst: number; hit: number; mend: number; slow: number; nothing: number; chases: number; chaseSecs: number; chaseMin: number } } =
   { trio: false, ran: { keeper: 0, spirits: 0, fights: 0, worst: 0, hit: 0, mend: 0, slow: 0, nothing: 0, chases: 0, chaseSecs: 0, chaseMin: Infinity } }
 const simCombat = (seed: number) => { const c = newCombat(seed); if (SIM.gun) { const g = RANGE_GUNS.find(r => r.id === SIM.gun)!; c.gun = g; c.keeper.ammo = g.clip } return c }
 function makeTrio(seed: number) {
@@ -118,4 +130,72 @@ export function summarise(rs: FightResult[]): Summary {
   const won = rs.filter(r => r.cleared)
   const avg = (f: (r: FightResult) => number, xs: FightResult[]) => xs.length ? Math.round(xs.reduce((a, r) => a + f(r), 0) / xs.length * 10) / 10 : 0
   return { n: rs.length, cleared: won.length, died: rs.filter(r => r.died).length, secs: avg(r => r.secs, won), taken: avg(r => r.taken, rs) }
+}
+
+/** BETA M357 s1: the champion fight the rework is tuned on. `champ2` = the reworked champion (?champ2=1); `duo` = a second keeper
+ *  (a kiting bot with its own Repeater, its own clip, its hp from 'hurt-other'); `style` via SIM.style (newborn = the old bot,
+ *  kite = a tester holding 13-17 m off). `blows` = what the champion's own attacks did to the keeper (a frame where it acted),
+ *  the rest of `taken` is its volley's spits and its adds. Timeout 480 s (a 2-4 min fight must fit). */
+export function championDuel(seed: number, o: { champ2?: boolean; duo?: boolean; crawlers?: number; timeout?: number } = {}): FightResult {
+  const c = simCombat(seed), feet = { x: 0, y: 0, z: 16 }
+  if (o.champ2) c.champ2 = true
+  wakeChampion(c, FLAT, { id: 'sim:0', tile: 't', biome: 0, x: 0, z: 0, i: 0, j: 0 } as Parameters<typeof wakeChampion>[2])
+  if (o.crawlers) { c.drained = () => true; for (let i = 0; i < o.crawlers; i++) { const h = spawnHollow(c, FLAT, -10 + i * 1.2, -6, 'crawler'); h.state = 'chase' } }
+  const mate = o.duo ? { id: 'mate', x: 8, y: 0, z: 14, hp: c.keeper.maxHp, ammo: c.gun.clip, reloading: 0, sinceShot: 99, bloom: 0 } : null
+  if (mate) c.others = [mate]
+  let s = seed * 2654435761 >>> 0
+  const jit = () => { s = (s * 1664525 + 1013904223) >>> 0; return (s / 4294967296) * 2 - 1 }
+  let t = 0, taken = 0, shots = 0, blows = 0, crawlers = 0, freeAt = -1, mateDied = false
+  const by: Record<string, number> = {}
+  const T = o.timeout ?? 480, ch0 = c.champ!
+  const out = (cleared: boolean, died: boolean): FightResult => ({ cleared, died, secs: t, taken, shots, champHurt: blows, addHurt: taken - blows, by, mateDied, crawlers, freeAt })
+  while (t < T) {
+    const hp0 = c.keeper.hp, ch = c.champ, was = ch?.state, wasRoot = ch?.root, what = ch ? (ch.tearing ? 'tear' : ch.root && ch.attack === 'lunge' ? 'reach' : ch.attack ?? 'none') : 'none'
+    botStep(c, feet, t, jit)
+    if (mate && !mateDied) mateStep(c, mate, t, jit)
+    stepCombat(c, FLAT, feet, DT)
+    t += DT
+    const acted = !!ch && (was === 'act' || ch.state === 'act' || (was === 'windup' && ch.state !== 'windup'))
+    for (const e of c.events) {
+      if (e.kind === 'fired') shots++
+      if (e.kind === 'champ-shed' && e.crawler) crawlers++
+      if (e.kind === 'hurt-other' && mate && e.id === mate.id) { mate.hp -= e.dmg; if (mate.hp <= 0) { mateDied = true; c.others = undefined } }
+    }
+    if (wasRoot && ch0.root === 0 && freeAt < 0) freeAt = t
+    const lost = Math.max(0, hp0 - c.keeper.hp); taken += lost; if (acted) { blows += lost; if (lost) by[what] = (by[what] ?? 0) + lost }
+    if (c.keeper.hp <= 0) return out(false, true)
+    if (!c.champ && c.hollows.length === 0) return out(true, false)
+  }
+  return out(false, false)
+}
+/** the duo's second keeper: kites like SIM.style 'kite' on the far side, taps its own Repeater at the champion (else the nearest add) */
+function mateStep(c: Combat, m: { x: number; y: number; z: number; ammo: number; reloading: number; sinceShot: number; bloom: number }, t: number, jit: () => number) {
+  m.sinceShot += DT
+  if (m.reloading > 0) { m.reloading -= DT; if (m.reloading <= 0) { m.reloading = 0; m.ammo = c.gun.clip } }
+  const ch = c.champ
+  let near: { x: number; y: number; z: number; d: number } | null = null
+  for (const h of c.hollows) { const d = Math.hypot(h.x - m.x, h.z - m.z); if (!near || d < near.d) near = { x: h.x, y: h.y + BODY_Y, z: h.z, d } }
+  let at: { x: number; y: number; z: number } | null = near && near.d < 9 ? near : ch && champVulnerable(ch) ? { x: ch.x, y: ch.y + (c.champ2 ? 2.3 : CHAMP.bodyY), z: ch.z } : near
+  if (at && m.sinceShot >= BOT.tap) {
+    const eye = { x: m.x, y: m.y + 1.62, z: m.z }
+    let ax = at.x - eye.x, ay = at.y - eye.y, az = at.z - eye.z
+    const l = Math.hypot(ax, ay, az) || 1; ax = ax / l + jit() * BOT.aimErr; ay = ay / l + jit() * BOT.aimErr; az = az / l + jit() * BOT.aimErr
+    const l2 = Math.hypot(ax, ay, az), k = c.keeper, keep = { ammo: k.ammo, reloading: k.reloading, sinceShot: k.sinceShot, bloom: k.bloom }
+    Object.assign(k, { ammo: m.ammo, reloading: m.reloading, sinceShot: m.sinceShot, bloom: 0 })
+    fire(c, eye, { x: ax / l2, y: ay / l2, z: az / l2 })
+    m.ammo = k.ammo; m.reloading = k.reloading; m.sinceShot = k.sinceShot
+    Object.assign(k, keep)
+    c.events = c.events.filter(e => e.kind !== 'fired')   // the keeper's shot count stays the keeper's
+  }
+  let mx = 0, mz = 0, sp = 0
+  const tell = tellOf(ch)
+  if (near && near.d < BOT.backOff) { mx = m.x - near.x; mz = m.z - near.z; sp = WALK * 0.88 }
+  else if (ch) {
+    const cd = Math.hypot(ch.x - m.x, ch.z - m.z), ox = (m.x - ch.x) / (cd || 1), oz = (m.z - ch.z) / (cd || 1), side = Math.floor(t / BOT.flip) % 2 ? -1 : 1
+    if (tell && cd < Math.max(12, (tell.len ?? 0) + 2)) { mx = ox - tell.az * 3; mz = oz + tell.ax * 3; sp = WALK }
+    else { const radial = cd < 13 ? 1 : cd > 17 ? -1 : 0; mx = ox * radial * 2 - oz * side; mz = oz * radial * 2 + ox * side; sp = radial ? WALK : BOT.strafe }
+  }
+  if (Math.hypot(m.x, m.z) > 45) { mx = -m.x; mz = -m.z; sp = WALK }
+  const ml = Math.hypot(mx, mz)
+  if (ml > 0 && sp > 0) { m.x += (mx / ml) * sp * DT; m.z += (mz / ml) * sp * DT }
 }

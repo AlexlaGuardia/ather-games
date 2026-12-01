@@ -18,6 +18,7 @@ import { spawnHollow, hurtKeeper, structFree, sees, STEER_LOOK, type Combat, typ
 import { steer, type SteerMem } from './obstacles'
 import type { WildsNode } from './nodes'
 import { startCrumble } from './champ-crumble'
+import { CHAMP2, shedTakes, chunksOff, rouses, inStrip } from './champ2'
 
 export type Attack = 'slam' | 'lunge' | 'volley'
 export type ChampState = 'rise' | 'idle' | 'windup' | 'act' | 'recover' | 'submerge' | 'home'
@@ -33,6 +34,9 @@ export interface Champion {
   sink: number                                     // 0 = standing, 1 = under the ooze (draw only)
   sm?: SteerMem                                    // M117 s3: which way round a structure it committed to
   by?: string                                      // BETA M348 s4 (?bubbles=1): who runs it when not me (shared/zone-champ.ts)
+  // BETA M357 s1 (?champ2=1 only; unset flag off): 1 = still rooted in its leak column; damage taken rooted and seconds a keeper
+  // stood close (the rouse); the TEAR is under way (a slam's tell); damage banked toward the next chunk; seconds since it was hurt
+  root?: 0 | 1; roused?: number; nearS?: number; tearing?: boolean; shedAcc?: number; quietT?: number
 }
 /** is this champion somebody else's to run? (M348 s4: per champion under bubbles, by its zone's owner; else the whole sim's `remote`) */
 export const champRemote = (c: Combat, ch: Champion) => c.bubbles ? ch.by !== undefined : !!c.remote
@@ -76,6 +80,9 @@ export const CHAMP = {
   chunk: 30,                                       // grey matter for the kill
 }
 export const PANIC_MIN_WINDUP = 0.55
+/** M357 s1: the body the rounds hit (flag off: CHAMP's; ?champ2=1: the 2.75x one) and a bar's hp */
+export const champDims = (c: { champ2?: boolean }) => (c.champ2 ? CHAMP2 : CHAMP)
+export const barHpOf = (c: { champ2?: boolean }) => (c.champ2 ? CHAMP2.barHp : CHAMP.barHp)
 /** M251 s2 (Alex 11-28 07:5x): the FIRST champion, the first settlement's big one (M70), drops 100 grey matter so Greg's fold
  *  (garden-fold.ts FOLD_COST 100) is paid from it. The page names that node while First Steps waits on it (null = none). */
 export const FIRST_CHUNK = 100
@@ -94,9 +101,10 @@ export function wakeChampion(c: Combat, T: Terrain, n: WildsNode): Champion {
   const bar = (c.dormant?.[n.id] ?? 0) as 0 | 1 | 2   // a champion that went back under resumes on the bar it reached
   const ch: Champion = {
     nodeId: n.id, nx: n.x, nz: n.z, x: n.x, y: T.heightAt(n.x, n.z), z: n.z, yaw: 0,
-    bar, hp: c.dormantHp?.[n.id] ?? CHAMP.barHp, state: 'rise', t: CHAMP.rise, attack: null, queue: [], ax: 0, az: 1, hitDone: false, hitFlash: 0, sink: 1,
+    bar, hp: c.dormantHp?.[n.id] ?? barHpOf(c), state: 'rise', t: CHAMP.rise, attack: null, queue: [], ax: 0, az: 1, hitDone: false, hitFlash: 0, sink: 1,
   }
   if (c.dormantHp) delete c.dormantHp[n.id]
+  if (c.champ2) { ch.root = 1; ch.roused = 0; ch.nearS = 0; ch.shedAcc = 0; ch.quietT = 0 }   // M357 s1: it rises IN its column, rooted
   c.champ = ch
   c.events.push({ kind: 'champ-wake', nodeId: n.id })
   return ch
@@ -113,12 +121,15 @@ export function wakeBeside(c: Combat, T: Terrain, n: WildsNode): Champion {
 export const champVulnerable = (ch: Champion) => ch.state !== 'rise' && ch.state !== 'submerge' && ch.state !== 'home'
 
 export function windupOf(ch: Champion, a: Attack): number {
-  const w = CHAMP[a].windup
+  if (ch.tearing) return CHAMP2.tear.windup   // M357 s1: the tear is never shortened
+  const w = ch.root && a === 'lunge' ? CHAMP2.reach.windup : CHAMP[a].windup
   return ch.bar === 2 ? Math.max(PANIC_MIN_WINDUP, w * CHAMP.panicWindupScale) : w
 }
 
 /** The next string of attacks, by bar. */
 export function planCombo(c: Combat, ch: Champion, d: number): Attack[] {
+  // M357 s1 rooted: it cannot come to you, so it picks by reach: the slam ring close, the arm's line, else a volley
+  if (ch.root) return [d < CHAMP.slamRange ? 'slam' : d < CHAMP2.reach.len ? 'lunge' : 'volley']
   if (ch.bar === 0) return [d < CHAMP.slamRange ? 'slam' : 'lunge']
   if (ch.bar === 1) {
     const combos: Attack[][] = d < CHAMP.slamRange ? [['slam', 'lunge'], ['slam', 'volley']] : [['volley', 'lunge'], ['lunge', 'slam']]
@@ -149,7 +160,21 @@ export const thereAt = (c: Combat, ch: { x: number; z: number; nx: number; nz: n
 export function hurtChampion(c: Combat, T: Terrain, ch: Champion, dmg: number) {
   if (!champVulnerable(ch) || !(dmg > 0)) return
   ch.hp -= dmg; ch.hitFlash = 0.12
+  if (c.champ2) {   // M357 s1: chunks come off as it is hurt; rooted, the hurt counts toward the rouse
+    ch.quietT = 0
+    if (ch.root) ch.roused = (ch.roused ?? 0) + dmg
+    const [n, acc] = chunksOff(ch.shedAcc ?? 0, dmg); ch.shedAcc = acc
+    for (let k = 0; k < n; k++) shedChunk(c, T, ch)
+  }
   if (ch.hp > 0) return
+  if (c.champ2 && ch.bar < 2) {   // M357 s1: a break = chunks off and a stagger (rooted: it tears free), no submerge, no wave
+    for (let k = 0; k < CHAMP2.breakSheds; k++) shedChunk(c, T, ch)
+    c.events.push({ kind: 'champ-break', nodeId: ch.nodeId, bar: ch.bar })
+    ch.bar = (ch.bar + 1) as 0 | 1 | 2; ch.hp = CHAMP2.barHp
+    if (ch.root) startTear(c, ch)
+    else { ch.state = 'recover'; ch.t = CHAMP2.breakStagger; ch.attack = null; ch.queue = [] }
+    return
+  }
   if (ch.bar < 2) {
     // break: it sinks back into the ooze and the node answers with a wave
     const [ns, nf] = WAVES[ch.bar]
@@ -172,8 +197,27 @@ export function hurtChampion(c: Combat, T: Terrain, ch: Champion, dmg: number) {
   startCrumble(c, ch.nodeId, ch.nx, ch.nz)   // M252: its ground crumbles outward from the node, and the Hollows on it with it
 }
 
+/** M357 s1: a chunk knocked off lands beside it: a crawler (a small walker, its own) or, half the time or past the cap, inert */
+export function shedChunk(c: Combat, T: Terrain, ch: Champion) {
+  const a = rnd(c) * Math.PI * 2, r = CHAMP2.radius + CHAMP2.crawler.out
+  let x = ch.x + Math.cos(a) * r, z = ch.z + Math.sin(a) * r
+  if (!T.walkable(x, z)) { x = ch.x; z = ch.z }
+  const live = c.hollows.filter(h => h.shed === ch.nodeId && h.hp > 0).length
+  if (!shedTakes(rnd(c), live)) { c.events.push({ kind: 'champ-shed', nodeId: ch.nodeId, x, z }); return }
+  const h = spawnHollow(c, T, x, z, 'shambler')
+  h.shed = ch.nodeId; h.hp = h.maxHp = CHAMP2.crawler.hp; h.state = 'chase'
+  c.events.push({ kind: 'champ-shed', nodeId: ch.nodeId, x, z, crawler: h.id })
+}
+/** M357 s1: it rears to tear free of the column (a big slam's tell); when it lands it is free */
+function startTear(c: Combat, ch: Champion) {
+  ch.tearing = true; ch.queue = []
+  startAttack(c, ch, 'slam', ch.x + ch.ax, ch.z + ch.az)
+}
+
 /** M59: through the one hurt path (frame defence, then the Mana Skin, then health) */
 const hurt = (c: Combat, amount: number) => hurtKeeper(c, amount)
+/** M357 s1: the old three attacks hit softer on the reworked one (it hits far more often: it comes, it reaches) */
+const blow = (c: Combat, n: number) => (c.champ2 ? Math.round(n * CHAMP2.blow) : n)
 
 function startAttack(c: Combat, ch: Champion, a: Attack, fx: number, fz: number) {
   ch.attack = a; ch.state = 'windup'; ch.t = windupOf(ch, a); ch.hitDone = false; ch.hitO = undefined
@@ -200,10 +244,24 @@ export function stepChampion(c: Combat, T: Terrain, me: { x: number; y: number; 
   const alive = c.keeper.hp > 0 || !!c.others?.length
   ch.t -= dt; ch.hitFlash = Math.max(0, ch.hitFlash - dt)
   const dx = feet.x - ch.x, dz = feet.z - ch.z, d = Math.hypot(dx, dz), dMe = Math.hypot(me.x - ch.x, me.z - ch.z)
+  const c2 = !!c.champ2, walk = c2 && !ch.root ? CHAMP2.walk : CHAMP.walk
+  if (c2 && champVulnerable(ch)) {   // M357 s1: the column feeds it while rooted; torn free, it re-gathers (left alone, and its own crawlers)
+    ch.quietT = (ch.quietT ?? 0) + dt
+    if (ch.root) {
+      if (alive && d < CHAMP2.rouseNear) ch.nearS = (ch.nearS ?? 0) + dt
+      if (ch.quietT > 1) ch.hp = Math.min(CHAMP2.barHp, ch.hp + CHAMP2.feed * dt)
+      if (!ch.tearing && (ch.state === 'idle' || ch.state === 'recover') && rouses(ch.roused ?? 0, ch.nearS ?? 0)) startTear(c, ch)
+    } else {
+      if (ch.quietT > CHAMP2.regatherWait) ch.hp = Math.min(CHAMP2.barHp, ch.hp + CHAMP2.regather * dt)
+      const R = CHAMP2.radius + CHAMP2.absorbR
+      const back = c.hollows.filter(h => h.shed === ch.nodeId && h.hp > 0 && Math.hypot(h.x - ch.x, h.z - ch.z) < R)
+      if (back.length) { for (const h of back) ch.hp = Math.min(CHAMP2.barHp, ch.hp + h.hp); c.hollows = c.hollows.filter(h => !back.includes(h)) }
+    }
+  }
   const fromNode = Math.min(c.keeper.hp > 0 || !c.others?.length ? Math.hypot(me.x - ch.nx, me.z - ch.nz) : 1e9, ...(c.others ?? []).map(o => Math.hypot(o.x - ch.nx, o.z - ch.nz)))
   // leash: walk away and it goes home, healing the bar it was on (broken bars stay broken)
   if (ch.state !== 'home' && ch.state !== 'submerge' && ch.state !== 'rise' && (fromNode > CHAMP.leash || !alive)) {
-    ch.state = 'home'; ch.attack = null; ch.queue = []
+    ch.state = 'home'; ch.attack = null; ch.queue = []; ch.tearing = false   // M357 s1: a tear cut short by the leash never lands later
   }
   switch (ch.state) {
     case 'rise':
@@ -218,8 +276,9 @@ export function stepChampion(c: Combat, T: Terrain, me: { x: number; y: number; 
     }
     case 'home': {
       const hx = ch.nx - ch.x, hz = ch.nz - ch.z, hd = Math.hypot(hx, hz)
-      if (hd > 0.5) { ch.x += (hx / hd) * CHAMP.walk * 2 * dt; ch.z += (hz / hd) * CHAMP.walk * 2 * dt; ch.yaw = Math.atan2(hx, hz) }
-      ch.hp = Math.min(CHAMP.barHp, ch.hp + 40 * CHAMP_SCALE * dt)   // M245: the heal scales with the bar (M245 s2: CHAMP_SCALE)
+      if (hd > 0.5) { ch.x += (hx / hd) * walk * 2 * dt; ch.z += (hz / hd) * walk * 2 * dt; ch.yaw = Math.atan2(hx, hz) }
+      ch.hp = Math.min(barHpOf(c), ch.hp + 40 * CHAMP_SCALE * dt)   // M245: the heal scales with the bar (M245 s2: CHAMP_SCALE)
+      if (c2 && hd <= 0.5 && !ch.root) { ch.root = 1; ch.roused = 0; ch.nearS = 0 }   // M357 s1: home, it roots in its column again (the bar it reached stays)
       if (hd <= 0.5 && fromNode < CHAMP.leash - 10 && alive) { ch.state = 'idle'; ch.t = 0.5 }
       // home with nobody near: it sinks back under (prod 11-15: one stuck at home blocked every other node from waking,
       // since only one champion is up at a time). It remembers the bar it reached; broken bars stay broken.
@@ -228,12 +287,12 @@ export function stepChampion(c: Combat, T: Terrain, me: { x: number; y: number; 
     }
     case 'idle': {
       ch.yaw = Math.atan2(dx, dz)
-      if (d > CHAMP.keepNear) {
+      if (d > CHAMP.keepNear && !ch.root) {   // M357 s1: rooted, it does not walk
         // M117 s3: round a building, never through it
         const sfree = structFree(T, ch, CHAMP.radius, CHAMP.height)
         const v = sfree ? steer(sfree, ch.x, ch.z, dx, dz, STEER_LOOK + CHAMP.radius, (ch.sm ??= {}), dt) : { x: dx / d, z: dz / d }
         if (v) {
-          const nx = ch.x + v.x * CHAMP.walk * dt, nz = ch.z + v.z * CHAMP.walk * dt
+          const nx = ch.x + v.x * walk * dt, nz = ch.z + v.z * walk * dt
           if (T.walkable(nx, nz) && (!sfree || sfree(nx, nz))) { ch.x = nx; ch.z = nz }
         }
       }
@@ -246,17 +305,17 @@ export function stepChampion(c: Combat, T: Terrain, me: { x: number; y: number; 
       if (ch.t <= 0) { ch.state = 'act'; ch.t = CHAMP[ch.attack!].act; actStart(c, T, ch, me) }
       break
     case 'act':
-      if (ch.attack === 'lunge') {
-        const sp = CHAMP.lunge.len / CHAMP.lunge.act, nx = ch.x + ch.ax * sp * dt, nz = ch.z + ch.az * sp * dt
+      if (ch.attack === 'lunge' && !ch.root) {
+        const sp = (c2 ? CHAMP2.lungeLen : CHAMP.lunge.len) / CHAMP.lunge.act, nx = ch.x + ch.ax * sp * dt, nz = ch.z + ch.az * sp * dt
         const sfree = structFree(T, ch, CHAMP.radius, CHAMP.height)   // M117 s3: a lunge stops at a wall
         if (T.walkable(nx, nz) && (!sfree || sfree(nx, nz))) { ch.x = nx; ch.z = nz }
-        if (!ch.hitDone && dMe < CHAMP.radius + 0.6 * (c.keeper.hit ?? 1) && Math.abs(me.y - ch.y) < 2.5 && sees(T, ch.x, ch.y + CHAMP.bodyY, ch.z, me.x, me.y + 0.9, me.z)) { ch.hitDone = true; hurt(c, CHAMP.lunge.damage) }
-        for (const o of c.others ?? []) if (!ch.hitO?.includes(o.id) && Math.hypot(o.x - ch.x, o.z - ch.z) < CHAMP.radius + 0.6 && Math.abs(o.y - ch.y) < 2.5 && sees(T, ch.x, ch.y + CHAMP.bodyY, ch.z, o.x, o.y + 0.9, o.z)) { (ch.hitO ??= []).push(o.id); c.events.push({ kind: 'hurt-other', id: o.id, dmg: CHAMP.lunge.damage }) }
+        if (!ch.hitDone && dMe < champDims(c).radius + 0.6 * (c.keeper.hit ?? 1) && Math.abs(me.y - ch.y) < 2.5 && sees(T, ch.x, ch.y + CHAMP.bodyY, ch.z, me.x, me.y + 0.9, me.z)) { ch.hitDone = true; hurt(c, blow(c, CHAMP.lunge.damage)) }
+        for (const o of c.others ?? []) if (!ch.hitO?.includes(o.id) && Math.hypot(o.x - ch.x, o.z - ch.z) < champDims(c).radius + 0.6 && Math.abs(o.y - ch.y) < 2.5 && sees(T, ch.x, ch.y + CHAMP.bodyY, ch.z, o.x, o.y + 0.9, o.z)) { (ch.hitO ??= []).push(o.id); c.events.push({ kind: 'hurt-other', id: o.id, dmg: blow(c, CHAMP.lunge.damage) }) }
       }
       if (ch.t <= 0) {
         const next = ch.queue.shift()
         if (next) { startAttack(c, ch, next, feet.x, feet.z); ch.t += CHAMP.comboGap }
-        else { ch.attack = null; ch.state = 'recover'; ch.t = CHAMP.recover[ch.bar] }
+        else { ch.attack = null; ch.state = 'recover'; ch.t = (c2 ? CHAMP2.recover : CHAMP.recover)[ch.bar] }
       }
       break
     case 'recover':
@@ -267,11 +326,26 @@ export function stepChampion(c: Combat, T: Terrain, me: { x: number; y: number; 
 }
 
 function actStart(c: Combat, T: Terrain, ch: Champion, feet: { x: number; y: number; z: number }) {
+  if (ch.tearing) {   // M357 s1: it tears free: the ring lands, chunks come off, and it is loose
+    const R = CHAMP2.tear, D = CHAMP2.tear.damage
+    if (Math.hypot(feet.x - ch.x, feet.z - ch.z) < R.r && Math.abs(feet.y - ch.y) < 2.5) hurt(c, D)
+    for (const o of c.others ?? []) if (Math.hypot(o.x - ch.x, o.z - ch.z) < R.r && Math.abs(o.y - ch.y) < 2.5) c.events.push({ kind: 'hurt-other', id: o.id, dmg: D })
+    ch.tearing = false; ch.root = 0; ch.quietT = 0
+    for (let k = 0; k < CHAMP2.tearSheds; k++) shedChunk(c, T, ch)
+    c.events.push({ kind: 'champ-free', nodeId: ch.nodeId })
+    return
+  }
+  if (ch.attack === 'lunge' && ch.root) {   // M357 s1: rooted, the arm drags along the locked line from the column (the strip is its tell)
+    const A = CHAMP2.reach
+    if (inStrip(ch.x, ch.z, ch.ax, ch.az, A.len, A.width, feet.x, feet.z) && Math.abs(feet.y - ch.y) < 2.5) hurt(c, A.damage)
+    for (const o of c.others ?? []) if (inStrip(ch.x, ch.z, ch.ax, ch.az, A.len, A.width, o.x, o.z) && Math.abs(o.y - ch.y) < 2.5) c.events.push({ kind: 'hurt-other', id: o.id, dmg: A.damage })
+    return
+  }
   if (ch.attack === 'slam') {
     const d = Math.hypot(feet.x - ch.x, feet.z - ch.z)
     // M117 s3: a wall between takes the slam (cover is real)
-    if (d < CHAMP.slam.r && Math.abs(feet.y - ch.y) < 2.5 && sees(T, ch.x, ch.y + CHAMP.bodyY, ch.z, feet.x, feet.y + 0.9, feet.z)) hurt(c, CHAMP.slam.damage)
-    for (const o of c.others ?? []) if (Math.hypot(o.x - ch.x, o.z - ch.z) < CHAMP.slam.r && Math.abs(o.y - ch.y) < 2.5 && sees(T, ch.x, ch.y + CHAMP.bodyY, ch.z, o.x, o.y + 0.9, o.z)) c.events.push({ kind: 'hurt-other', id: o.id, dmg: CHAMP.slam.damage })
+    if (d < CHAMP.slam.r && Math.abs(feet.y - ch.y) < 2.5 && sees(T, ch.x, ch.y + CHAMP.bodyY, ch.z, feet.x, feet.y + 0.9, feet.z)) hurt(c, blow(c, CHAMP.slam.damage))
+    for (const o of c.others ?? []) if (Math.hypot(o.x - ch.x, o.z - ch.z) < CHAMP.slam.r && Math.abs(o.y - ch.y) < 2.5 && sees(T, ch.x, ch.y + CHAMP.bodyY, ch.z, o.x, o.y + 0.9, o.z)) c.events.push({ kind: 'hurt-other', id: o.id, dmg: blow(c, CHAMP.slam.damage) })
   } else if (ch.attack === 'volley') throwVolley(c, ch)
 }
 /** `ghost` (M156 s3): a guest draws the host's fan; what it hits is the host's to say */
@@ -285,9 +359,13 @@ export function throwVolley(c: Combat, ch: Champion, ghost?: boolean) {
 }
 
 /** Telegraphs for the scene: what is about to land, and how far through its tell. */
-export interface Tell { kind: Attack; x: number; z: number; ax: number; az: number; p: number }
+export interface Tell { kind: Attack; x: number; z: number; ax: number; az: number; p: number; r?: number; len?: number; width?: number }   // r/len/width (M357 s1, ?champ2=1): the tear's ring, the rooted arm's strip
 export function tellOf(ch: Champion | undefined): Tell | null {
   if (!ch || ch.state !== 'windup' || !ch.attack) return null
   const w = windupOf(ch, ch.attack)
-  return { kind: ch.attack, x: ch.x, z: ch.z, ax: ch.ax, az: ch.az, p: Math.min(1, 1 - ch.t / w) }
+  const t: Tell = { kind: ch.attack, x: ch.x, z: ch.z, ax: ch.ax, az: ch.az, p: Math.min(1, 1 - ch.t / w) }
+  if (ch.tearing) t.r = CHAMP2.tear.r
+  else if (ch.root && ch.attack === 'lunge') { t.len = CHAMP2.reach.len; t.width = CHAMP2.reach.width }
+  else if (ch.root === 0 && ch.attack === 'lunge') t.len = CHAMP2.lungeLen
+  return t
 }

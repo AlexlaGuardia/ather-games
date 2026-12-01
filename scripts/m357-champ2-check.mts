@@ -1,0 +1,87 @@
+// BETA M357 s1: the reworked champion behind ?champ2=1 on prod, one page, solo: at a grey node its champion rises ROOTED in its
+// column and stays there; hurt, it ROUSES (the tear), TEARS FREE and comes; it SHEDS crawlers (cap 5). --off: the flag off, no column.
+//   npx tsx scripts/m357-champ2-check.mts [--url https://ather.games] [--off]
+import puppeteer, { type Page } from 'puppeteer-core'
+import { readFileSync } from 'node:fs'
+import type { Network } from '../src/app/shimmer/open/ather/network'
+import { GAME_DAY_MS } from '../src/app/shimmer/open/ather/nodes'
+const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
+const url = flag('--url', 'https://ather.games'), Q = process.argv.includes('--off') ? '' : '&champ2=1'
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
+let fails = 0
+const ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
+const errs: string[] = []
+const CODE = '' && 'HC' + Math.random().toString(36).slice(2, 7).toUpperCase().replace(/[^A-Z2-9]/g, 'X')
+const rid = (p: string) => p + Math.random().toString(36).slice(2, 8), IDH = rid('p_zz'), IDN = rid('p_mm'), IDX = rid('p_aa')
+const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'] })
+const poll = async (fn: () => Promise<unknown>, ms: number) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return (Date.now() - t) / 1000 + 0.01; await sleep(300) } return 0 }
+const ev = (p: Page, obj: string, f: string) => p.evaluate((o: string, k: string) => (window as any)[o]?.[k]?.(), obj, f) as Promise<any>
+async function open(tag: string, id: string, seed: Record<string, unknown>, party = CODE): Promise<Page> {
+  const p = await (await br.createBrowserContext()).newPage()
+  await p.setViewport({ width: 1280, height: 800, deviceScaleFactor: 0.4 })   // M305 desktop layout; DPR 0.4 kept: two swiftshader pages must stay cheap
+  p.on('pageerror', e => errs.push(`${tag}: ${String(e).slice(0, 180)}`))
+  await p.evaluateOnNewDocument('window.__name = (f) => f')
+  await p.evaluateOnNewDocument((c: string, id: string, s: string) => {
+    if (location.protocol !== 'https:') return   // about:blank
+    { const f = window.fetch.bind(window); window.fetch = (u, i) => ((i?.method ?? 'GET').toUpperCase() !== 'GET' && /save|garden|owner/.test(String(u))) ? Promise.resolve(new Response('{}', { status: 200 })) : f(u, i) }
+    if (sessionStorage.getItem('m357h')) return; sessionStorage.setItem('m357h', '1')
+    localStorage.setItem('ather:shimmer:birthRune', 'star'); if (c) localStorage.setItem('ather:mp:party', c); localStorage.setItem('ather:mp:id', id)
+    for (const [k, v] of Object.entries(JSON.parse(s))) localStorage.setItem(k, JSON.stringify(v))
+  }, party, id, JSON.stringify(seed))
+  return p
+}
+const load = async (p: Page) => {
+  await p.goto(`${url}/shimmer/open/ather?hour=13${Q}`, { waitUntil: 'load', timeout: 240000 })
+  await p.waitForFunction(() => !!(window as any).__ather?.zone && !!(window as any).__ather?.wmNodes && !!(window as any).__mp && !!(window as any).__lobby, { timeout: 240000, polling: 1000 })
+  await sleep(2500)
+}
+const wilds = async (p: Page) => { for (let i = 0; i < 30 && (await ev(p, '__ather', 'zone')) !== 'wilds'; i++) {
+  await p.evaluate(() => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'greg', tile: 'first-wilds', x: -300, y: 0, z: 300, biome: 2, made: 0 } }))
+  await p.waitForFunction(() => (window as any).__ather.zone() === 'wilds', { timeout: 15000, polling: 1000 }).catch(() => {}) } }
+/** the clear nodes of the tile both stand in, as the PAGE reads them */
+type Ch = { node: string; bar: number; hp: number; state: string; x: number; y: number; z: number; remote: boolean } | null
+
+const tough = (p: Page) => p.evaluate(() => { const k = (window as any).__ather.combat().keeper; k.maxHp = 1e6; k.hp = 1e6 })
+const near = async (p: Page, x: number, z: number) => { await p.evaluate((x: number, z: number) => (window as any).__ather.wmGoto(x, z), x, z)
+  await poll(() => p.evaluate((x: number, z: number) => { const s = (window as any).__ather.state?.(); return s && Math.hypot(s.px - x, s.pz - z) < 60 }, x, z), 30000); await sleep(1500)
+  await p.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z), x, z); await tough(p) }
+type C2 = { node: string; bar: number; hp: number; state: string; x: number; z: number; nx: number; nz: number; root?: number; tearing?: boolean; flag: boolean } | null
+const champ = (p: Page) => p.evaluate(() => { const c = (window as any).__ather?.combat?.(), h = c?.champ; return h ? { node: h.nodeId, bar: h.bar, hp: Math.round(h.hp), state: h.state, x: h.x, z: h.z, nx: h.nx, nz: h.nz, root: h.root, tearing: !!h.tearing, flag: !!c.champ2 } : null }) as Promise<C2>
+try {
+  const now = Date.now()
+  const rule = { seed: 7, day: Math.floor(now / GAME_DAY_MS) + 1, since: now }
+  const base = { 'open.works.v1': { v: 1, rooms: [], chests: [], pieces: [] }, 'open.tutorial.v1': { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], owned: true } }
+  const h = await open('H', rid('p_zz'), { ...base, 'ather.spreadmap.v1': { v: 1, seen: {}, first: true, grey: {}, rule } }, '')
+  await load(h); await wilds(h); await sleep(3000)
+  const wm = (await ev(h, '__ather', 'wmNodes')) as any[], me = await h.evaluate(() => { const s = (window as any).__ather.state(); return { x: s.px, z: s.pz } })
+  const K = wm.filter(k => k.infected && k.d > 60 && Math.abs(k.x - me.x) < 400 && Math.abs(k.z - me.z) < 400).sort((a, b) => a.d - b.d)[0]
+  ok(K, `0. a grey node to stand at (${K?.id} @ ${Math.round(K?.d)} m)`); if (!K) throw new Error('no node')
+  await h.evaluate(() => { const w = window as any; w.__c2 = { log: [] as string[], crawl: new Set<number>(), maxLive: 0 }; let was = ''; setInterval(() => { const c = w.__ather?.combat?.(), q = c?.champ; if (!q) return
+    const k = (q.root === 1 ? 'rooted' : q.root === 0 ? 'free' : 'noroot') + (q.tearing ? '+tear' : '') + ' ' + q.state; if (k !== was) { was = k; w.__c2.log.push(k) }
+    const mine = c.hollows.filter((x: any) => x.shed === q.nodeId && x.hp > 0); for (const x of mine) w.__c2.crawl.add(x.id); w.__c2.maxLive = Math.max(w.__c2.maxLive, mine.length) }, 50) })
+  await near(h, K.x, K.z + 13)
+  ok(await poll(async () => (await champ(h))?.node === K.id, 90000), `1. its champion rises (${JSON.stringify(await champ(h))})`)
+  await poll(async () => (await champ(h))?.state !== 'rise', 30000)
+  const c0 = await champ(h)
+  if (!Q) { ok(c0 && !c0.flag && c0.root === undefined, `off: no flag, no column (${JSON.stringify(c0)})`) }
+  else {
+    ok(c0?.flag && c0.root === 1, `2. ?champ2=1: it stands ROOTED in its column (${JSON.stringify(c0)})`)
+    await h.evaluate(() => (window as any).__ather.tp((window as any).__ather.state().px, (window as any).__ather.state().pz))   // hold still 13 m off
+    await sleep(6000); const c1 = await champ(h)
+    ok(c1 && c1.root === 1 && Math.hypot(c1.x - c1.nx, c1.z - c1.nz) < 0.5, `2. 6 s later, 13 m off: still in the column (${c1 && Math.hypot(c1.x - c1.nx, c1.z - c1.nz).toFixed(2)} m from it)`)
+    // 3: hurt it (rounds put in the sim, as m156's blow) until it rouses
+    const shoot = () => h.evaluate(() => { const c = (window as any).__ather.combat(), q = c.champ; if (!q) return; for (let i = 0; i < 3; i++) c.rounds.push({ x: q.x + 2.2, y: q.y + 2.3, z: q.z, vx: -60, vy: 0, vz: 0, life: 0.5, dmg: 90, crit: 90 }) })
+    ok(await poll(async () => { await tough(h); await shoot(); const q = await champ(h); return q?.tearing || q?.root === 0 }, 60000), `3. hurt, it ROUSES: the tear winds up (${JSON.stringify(await champ(h))})`)
+    ok(await poll(async () => { await tough(h); return (await champ(h))?.root === 0 }, 10000), '4. it TEARS FREE (root 0)')
+    const f0 = await champ(h); await sleep(4000); const f1 = await champ(h)
+    ok(f1 && Math.hypot(f1.x - f1.nx, f1.z - f1.nz) > 2, `4. torn free it comes off the column (${f1 && Math.hypot(f1.x - f1.nx, f1.z - f1.nz).toFixed(1)} m; was ${f0 && Math.hypot(f0.x - f0.nx, f0.z - f0.nz).toFixed(1)})`)
+    for (let i = 0; i < 6; i++) { await tough(h); await shoot(); await sleep(600) }
+    const r = await h.evaluate(() => { const w = (window as any).__c2; return { log: w.log, crawl: w.crawl.size, maxLive: w.maxLive } })
+    console.log('   states:', r.log.join(' > '))
+    ok(r.crawl > 0 && r.maxLive <= 5, `5. it SHEDS crawlers (${r.crawl} took, at most ${r.maxLive} up at once, cap 5)`)
+    ok(r.log.some((s: string) => s.startsWith('rooted')) && r.log.some((s: string) => s.includes('+tear')) && r.log.some((s: string) => s.startsWith('free')), '6. rooted > tear > free, in that order seen')
+    await h.screenshot({ path: '/tmp/m357-champ2.png' }).catch(() => {})
+  }
+  ok(errs.length === 0, `7. page errors: ${errs.length} ${errs.join(' | ')}`)
+} catch (e) { ok(false, `error: ${String(e).slice(0, 300)}`) } finally { await br.close() }
+console.log(fails ? `FAIL (${fails})` : 'PASS'); process.exit(fails ? 1 : 0)

@@ -15,7 +15,8 @@
 
 import { canFire, spreadDeg, bloomAfterShot, bloomAfterRest, weaponDef, type WeaponDef } from '../../engine/weapons'
 import { RANGE_GUNS, M245_HOLLOW_SCALE, pairHand } from '../shared/gunplay'
-import { stepChampion, hitChampion, CHAMP, type Champion } from './champion'
+import { stepChampion, hitChampion, CHAMP, champDims, type Champion } from './champion'
+import { CHAMP2 } from './champ2'
 import { stepCrumbles, type Crumble } from './champ-crumble'
 import { easeRemote, NET_HIT_MAX } from '../shared/fight-share'   // M28: a non-host's Hollows ease to the host's snapshot
 import { ECON, payReload } from '../shared/vitals-economy'
@@ -62,6 +63,8 @@ export interface Hollow {
   /** M252: crumbling with its champion's ground (champ-crumble.ts): seconds into its dissolve (negative = the front not yet
    *  here). While set it stands still, is no target and does no harm. */
   crumble?: number
+  /** BETA M357 s1 (?champ2=1): a crawler shed by the champion of this node (champ2.ts; placeholder body = a small walker) */
+  shed?: string
 }
 /** M120: a pack's shared heading (where its members drift while nobody has noticed the keeper) */
 export interface Pack { wx: number; wz: number; t: number }
@@ -149,6 +152,7 @@ export const crawlerScale = (mass = 1) => CRAWLER.scaleBase * crawlerGrowth(mass
 export const crawlerGrowth = (mass = 1) => Math.min(CRAWLER.scaleMax, 1 + CRAWLER.scaleK * Math.log(Math.max(1, mass)))
 /** a walker's live tuning: the shambler's dials, or a crawler's scaled by its mass */
 export function walkerOf(h: Hollow) {
+  if (h.shed) { const K = CHAMP2.crawler; return { ...SHAMBLER, damage: SHAMBLER.damage * K.damage, chaseSpeed: SHAMBLER.chaseSpeed * K.speed } }   // M357 s1 (its body and reach stay a walker's: the hit volume is the placeholder's)
   if (h.kind !== 'crawler') return SHAMBLER
   const m = Math.max(1, h.mass ?? 1), s = crawlerScale(m), slow = Math.pow(m, -CRAWLER.speedExp)
   return { ...CRAWLER, wanderSpeed: CRAWLER.wanderSpeed * slow, chaseSpeed: CRAWLER.chaseSpeed * slow, damage: CRAWLER.damage * m,
@@ -201,6 +205,8 @@ export interface Combat {
   /** BETA M348 s3 (?bubbles=1, shared/zone-fight.ts): each Hollow is remote by ITS runner (`h.by`), not by `remote` (which then
    *  speaks for the champion only, still the one host's in s3). Unset = the old one-host path exactly. */
   bubbles?: boolean
+  /** BETA M357 s1 (?champ2=1, default off): the reworked champion (champ2.ts): rooted until roused, tears free, sheds crawlers */
+  champ2?: boolean
   /** #1651 (Alex 11-19: Hollows hunt guests too): the HOST's party mates here, by their synced spot. Each Hollow chases the
    *  NEAREST keeper (me or one of these); what reaches one of them is an event ('hurt-other'), never my hp. Unset = solo. */
   others?: { id: string; x: number; y: number; z: number }[]
@@ -261,6 +267,9 @@ export type CombatEvent =
   | { kind: 'down' }
   | { kind: 'champ-wake'; nodeId: string }
   | { kind: 'champ-break'; nodeId: string; bar: number }
+  /** BETA M357 s1 (?champ2=1): it tore free of its column; a chunk came off (`crawler` = it took, its Hollow id; else it died off) */
+  | { kind: 'champ-free'; nodeId: string }
+  | { kind: 'champ-shed'; nodeId: string; x: number; z: number; crawler?: number }
   /** M156 s3: `there` = the party mates present (host's word), `here` = was I (unset = alone, always) */
   | { kind: 'champ-down'; nodeId: string; x?: number; z?: number; there?: string[]; here?: boolean }
   /** BETA M348 s4 (?bubbles=1): the world host took a mate's outcome: clear this node in the ONE ledger (the page writes it, once) */
@@ -687,8 +696,9 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
     let onChamp = false   // M348 s6: every champion on the page (flag off: c.champ alone, as before)
     for (const ch of c.champs?.length ? [c.champ, ...c.champs] : [c.champ]) {
       if (ch && Math.hypot(ch.x - mx, ch.z - mz) < 4 + half) {
-        const head = segDist2(ox, oy, oz, r.x, r.y, r.z, ch.x, ch.y + CHAMP.headY, ch.z) < CHAMP.headR * CHAMP.headR
-        if (head || segDist2(ox, oy, oz, r.x, r.y, r.z, ch.x, ch.y + CHAMP.bodyY, ch.z) < CHAMP.bodyR * CHAMP.bodyR * 1.6) {
+        const D = champDims(c)   // M357 s1: ?champ2=1 = the 2.75x body
+        const head = segDist2(ox, oy, oz, r.x, r.y, r.z, ch.x, ch.y + D.headY, ch.z) < D.headR * D.headR
+        if (head || segDist2(ox, oy, oz, r.x, r.y, r.z, ch.x, ch.y + D.bodyY, ch.z) < D.bodyR * D.bodyR * 1.6) {
           r.life = 0; hitChampion(c, T, ch, head, r.dmg, r.crit); onChamp = true; break
         }
       }

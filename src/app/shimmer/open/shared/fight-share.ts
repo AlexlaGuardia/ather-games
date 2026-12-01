@@ -8,6 +8,9 @@
 // ★ PURE (no React, no three, no socket). Node test: fight-share.test.ts.
 import type { Combat, CombatEvent, Hollow, HollowKind, HollowState, Terrain } from '../ather/combat'
 import { CHAMP, CHAMP_ID, THERE_R, hurtChampion, thereAt, throwVolley, type Attack, type Champion, type ChampState } from '../ather/champion'
+import { CHAMP2 } from '../ather/champ2'
+/** a champion row's hp sanity cap: a bar of either champion (BETA M357 s1: ?champ2=1's bars are bigger) */
+const champHpMax = () => Math.max(CHAMP.barHp, CHAMP2.barHp)   // a function: champion.ts may not be initialised yet when this module is (import cycle)
 
 export const SNAP_KIND = 'fight.snap'
 export const SNAP_HZ = 10
@@ -145,7 +148,7 @@ export const encodeChamp = (ch: Champion): ChampRow => [ch.nodeId, r1(ch.nx), r1
 export function decodeChamp(v: unknown): ChampRow | null {
   if (!Array.isArray(v) || v.length !== 13 || typeof v[0] !== 'string' || v[0].length > 64 || v.slice(1).some(n => !Number.isFinite(n))) return null
   const [, , , , , , bar, hp, st, , at] = v as ChampRow
-  return [0, 1, 2].includes(bar) && hp > 0 && hp <= CHAMP.barHp && !!CSTATES[st] && (at === -1 || !!ATTACKS[at]) ? v as ChampRow : null
+  return [0, 1, 2].includes(bar) && hp > 0 && hp <= champHpMax() && !!CSTATES[st] && (at === -1 || !!ATTACKS[at]) ? v as ChampRow : null
 }
 /** A guest takes the host's champion; returns what the guest's page should hear (a bar broke). */
 export function applyChamp(c: Combat, T: Terrain, v: unknown, me: { x: number; z: number }): CombatEvent[] {
@@ -191,7 +194,7 @@ export function believeDown(s: Shown | null, from: string, v: unknown, me: { x: 
 export const encodeHand = (ch: Champion) => ({ n: ch.nodeId, b: ch.bar, h: Math.ceil(ch.hp) })
 export function takeHand(c: Combat, v: unknown, from: { x: number; z: number } | undefined, node: { id: string; x: number; z: number; quiet?: boolean } | undefined): boolean {
   const o = v as { n?: unknown; b?: unknown; h?: unknown } | null
-  if (!o || !node || node.quiet || o.n !== node.id || (o.b !== 0 && o.b !== 1 && o.b !== 2) || typeof o.h !== 'number' || !(o.h > 0) || o.h > CHAMP.barHp || !from || Math.hypot(from.x - node.x, from.z - node.z) > CHAMP_SEEN_R) return false
+  if (!o || !node || node.quiet || o.n !== node.id || (o.b !== 0 && o.b !== 1 && o.b !== 2) || typeof o.h !== 'number' || !(o.h > 0) || o.h > champHpMax() || !from || Math.hypot(from.x - node.x, from.z - node.z) > CHAMP_SEEN_R) return false
   if (c.champ && c.champ.nodeId !== node.id) return false
   ;(c.dormant ??= {})[node.id] = Math.max(c.dormant[node.id] ?? 0, o.b)
   if (c.champ) { if (c.champ.bar < o.b) { c.champ.bar = o.b; c.champ.hp = o.h } }
