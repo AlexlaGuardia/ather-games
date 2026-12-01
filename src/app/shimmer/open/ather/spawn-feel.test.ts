@@ -163,7 +163,7 @@ const V0 = viewOf(0, 0, 0)   // at the origin looking +z
   ok(/unpaid\([^\n]*HT\.n \|\| \(SPF\.s \? 1 : 0\)\)/.test(L), 'layer: page hears unpaid events under spawnfeel')
   ok(/!HT\.n && !SPF\.s && !C\.remote && !C\.champ/.test(L), 'layer: no champion wake under spawnfeel')
   ok(/stepSpawnFeel\(/.test(L) && /spawnFeelOf\(window\.location\.search\)/.test(L), 'layer: stepped, read from the url')
-  ok(/const view = S\.p\.seen \? /.test(L) && /stepSpawnFeel\(S, C, T, feet\.x, feet\.z, sfYaw, dt, undefined, view\)/.test(L) && /projectionMatrix, pc\.matrixWorldInverse/.test(L), 'layer: s2 passes the camera view (seen=0: none)') }
+  ok(/const view = \{ m: sfM\.elements/.test(L) && /stepSpawnFeel\(S, C, T, feet\.x, feet\.z, sfYaw, dt, undefined, view\)/.test(L) && /projectionMatrix, pc\.matrixWorldInverse/.test(L), 'layer: s2 passes the camera view every frame (seen=0 too: the log keeps the camera; the spot ignores it)') }
 
 console.log(`spawn-feel.test: ${pass} pass, ${fail} fail`)
 process.exit(fail ? 1 : 0)

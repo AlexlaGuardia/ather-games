@@ -827,10 +827,11 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
     popT.current -= dt
     if (SPF.s && !net.current.share) {   // BETA M363: the spawn-feel V, every frame, solo (a party runs the real rules)
       const S = SPF.s; noteFeet(S, feet.x, feet.z, Math.min(rawDt, 1)); camera.getWorldDirection(sfDir)
-      // M363 s2: what the camera sees this frame (seen=0: null = s1's spawns exactly). far = the fog's end (nothing drawn past it)
+      // M363 s2: what the camera sees this frame (seen=0: still passed, so each spawn logs its camera, but the spot is s1's exactly). far = the fog's end
       const pc = camera as THREE.PerspectiveCamera, sfYaw = Math.atan2(sfDir.x, sfDir.z)
-      const view = S.p.seen ? (sfM.multiplyMatrices(pc.projectionMatrix, pc.matrixWorldInverse), { m: sfM.elements, cx: camera.position.x, cy: camera.position.y, cz: camera.position.z,
-        halfH: Math.atan(Math.tan(pc.fov * Math.PI / 360) * pc.aspect), yaw: sfYaw, far: scene.fog instanceof THREE.Fog ? Math.min(scene.fog.far, pc.far) : pc.far }) : null
+      sfM.multiplyMatrices(pc.projectionMatrix, pc.matrixWorldInverse)
+      const view = { m: sfM.elements, cx: camera.position.x, cy: camera.position.y, cz: camera.position.z,
+        halfH: Math.atan(Math.tan(pc.fov * Math.PI / 360) * pc.aspect), yaw: sfYaw, far: scene.fog instanceof THREE.Fog ? Math.min(scene.fog.far, pc.far) : pc.far }
       if (settled.current > SETTLE) stepSpawnFeel(S, C, T, feet.x, feet.z, sfYaw, dt, undefined, view)
       if (S.p.god) holdKeeper(C)
       if ((SPF.shown -= dt) <= 0 && SPF.el) { SPF.shown = 0.25; SPF.el.textContent = spawnFeelReadout(S, C.hollows.length) }

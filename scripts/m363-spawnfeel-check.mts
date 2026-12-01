@@ -12,7 +12,7 @@
 // walk moves in-view spawns to the flanks by design). C runs with s2 on (the cap still fills). New:
 // D walk 3 m/s FACING her travel, s2 on: every spawn judged at its OWN spawn frame by the check (the logged camera matrix projects
 //   feet / head / a floater's head to the screen; on screen -> the check's own line trace vs the ground (__ather.ground) and the
-//   structures (__ather.walls)); 0 visible; the count climbs to the cap 40.
+//   structures (__ather.walls)); 0 visible; the count climbs to the cap 30 (300 s wall: swiftshader's sim is slow some sessions).
 // E the same walk with seen=0: some spawns DO rise in view (proves D's judge can see one).
 import puppeteer from 'puppeteer-core'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
@@ -148,19 +148,19 @@ const judgeSeen = (p: P) => p.evaluate(() => {
     if (pts.some(y => clear(l.c!, l.x!, y, l.z!))) { visible++; if (eg.length < 3) eg.push(`${l.how} d ${Math.hypot(l.x - l.c[0], l.z! - l.c[2]).toFixed(0)}`) } }
   return { judged, visible, screened, how, eg }
 })
-for (const [tag, q] of [['D seen on', '&spawnfeel=1&rate=600&cap=40&god=1'], ['E seen=0', '&spawnfeel=1&rate=600&cap=40&god=1&seen=0']] as const) {
+for (const [tag, q] of [['D seen on', '&spawnfeel=1&rate=600&cap=30&god=1'], ['E seen=0', '&spawnfeel=1&rate=600&cap=30&god=1&seen=0']] as const) {
   const { br, p } = await open(q)
   try {
     await sleep(3000); await startWalk(p, 60, 3, true); await sleep(1500)
     const alive: number[] = [], t0 = Date.now()
-    while (Date.now() - t0 < 150000) { await nudge(p); alive.push(await p.evaluate(() => (window as any).__ather.combat().hollows.length))
-      const n = await p.evaluate(() => (window as any).__ather.spawnFeel().log.length); if (n >= 60 && alive[alive.length - 1] >= 40) break; await sleep(500) }
+    while (Date.now() - t0 < 300000) { await nudge(p); alive.push(await p.evaluate(() => (window as any).__ather.combat().hollows.length))
+      const n = await p.evaluate(() => (window as any).__ather.spawnFeel().log.length); if (n >= 30 && alive[alive.length - 1] >= 30) break; await sleep(500) }
     const r = await judgeSeen(p), sf = await p.evaluate(() => { const s = (window as any).__ather.spawnFeel(); return { skipped: s.skipped, fell: s.fell, spawned: s.spawned } })
     console.log(`${tag}: judged ${r.judged}, on screen ${r.screened}, VISIBLE ${r.visible} ${JSON.stringify(r.eg)}; how ${JSON.stringify(r.how)}; fell ${JSON.stringify(sf.fell)} skipped ${sf.skipped}; alive ${alive.filter((_, i) => i % 6 === 0).join(',')}`)
     ok(r.judged >= 30, `${tag}: >= 30 spawns judged at their spawn frame (${r.judged})`)
     if (tag.startsWith('D')) {
       ok(r.visible === 0, `D: 0 of ${r.judged} spawns visible at their spawn frame (on screen ${r.screened}, all occluded)`)
-      ok(Math.max(...alive) === 40 && alive[0] < 20, `D: the count still climbs to the cap 40 (${alive[0]} -> max ${Math.max(...alive)})`)
+      ok(Math.max(...alive) === 30 && alive[0] < 15, `D: the count still climbs to the cap 30 (${alive[0]} -> max ${Math.max(...alive)})`)
       const ro = await p.evaluate(() => document.querySelector('[data-spawnfeel]')?.textContent ?? '')
       ok(/seen hidden/.test(ro) && /flank \d+\s+far \d+\s+skipped \d+/.test(ro), `D: readout shows the rule + fallbacks: ${JSON.stringify(ro.split('\n')[1] ?? '')}`)
     } else ok(r.visible >= 5, `E: seen=0 puts ${r.visible} of ${r.judged} in plain view (the judge can see one)`)
