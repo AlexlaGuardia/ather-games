@@ -53,6 +53,7 @@ const owners = (p: Page) => ev(p, '__zones', 'owners') as Promise<Record<string,
 const mine = (p: Page) => ev(p, '__zones', 'mine') as Promise<string[] | undefined>
 const show = async (p: Page) => JSON.stringify({ owners: await owners(p), mine: await mine(p), heard: await ev(p, '__zones', 'heard'), why: await ev(p, '__zones', 'why'), me: await p.evaluate(() => { const s = (window as any).__ather?.state?.(); return s ? [Math.round(s.px), Math.round(s.pz)] : null }) })
 // zone centres (200 m cells, tile 0 spans -500..500, so cell g spans g*200-500..+200): A in 1,3 (-200, 200); B in 3,3 (200, 200), 400 m off
+const same = (x?: Record<string, string>, y?: Record<string, string>) => !!x && !!y && JSON.stringify(Object.entries(x).sort()) === JSON.stringify(Object.entries(y).sort())
 const ZA = '1,3', ZB = '3,3', PA = { x: -200, z: 200 }, PB = { x: 200, z: 200 }
 try {
   const a = await open('A', IDA), b = await open('B', IDB)
@@ -70,7 +71,7 @@ try {
   await load(b, true); await wilds(b); await near(b, PB.x, PB.z)
   ok(await met(a, b, IDA, IDB), '1. B back, with the flag')
   console.log(`   frames: A ${await raf(a)} | B ${await raf(b)}`)
-  const agree = async () => { const oa = await owners(a), ob = await owners(b); return oa?.[ZA] === IDA && oa?.[ZB] === IDB && ob?.[ZA] === IDA && ob?.[ZB] === IDB && JSON.stringify(oa) === JSON.stringify(ob) && (await mine(a))?.join() === ZA && (await mine(b))?.join() === ZB }
+  const agree = async () => { const oa = await owners(a), ob = await owners(b); return oa?.[ZA] === IDA && oa?.[ZB] === IDB && ob?.[ZA] === IDA && ob?.[ZB] === IDB && same(oa, ob) && (await mine(a))?.join() === ZA && (await mine(b))?.join() === ZB }
   ok(await poll(agree, 30000), `1. A owns ${ZA}, B owns ${ZB}, both books agree (A ${await show(a)} / B ${await show(b)})`)
   ok((await ev(b, '__zones', 'heardFrom'))?.[IDA] > 0 && (await ev(a, '__zones', 'heardFrom'))?.[IDB] > 0, '1. each heard the other\'s claims on the relay')
   const logA0 = ((await ev(a, '__zones', 'log')) as any[]).filter(h => h.zone === ZA).length

@@ -786,7 +786,7 @@ export function CombatLayer({ T, locked, frozen, active, safe, onEvents, onHud, 
           const mates = settledMates(live.flatMap(id => { const p = id === n.self ? undefined : peer(id); return p ? [p] : [] }), Z.joined, at) ?? []
           const claim = tickBook(Z.book, n.self, [{ id: n.self, x: feet.x, z: feet.z }, ...mates.map(p => ({ id: p.id, x: p.x, z: p.z }))], partyOrder(), at)
           if (claim && N.share) { n.relay(ZONE_KIND, claim); Z.sent++ }
-        } catch (e) { Z.err = String(e).slice(0, 200) } else if (Z.on && (Object.keys(Z.book.owners).length || Z.joined.size)) { Z.book = newBook(); Z.joined.clear() }
+        } catch (e) { Z.err = String(e).slice(0, 200) } else if (!inWilds && Z.on && (Object.keys(Z.book.owners).length || Z.joined.size)) { Z.book = newBook(); Z.joined.clear() }   // out of the party's Wilds: a clean book (a settle wait after a fade keeps it)
       }
       N.mates = settledMates(C.remote ? undefined : C.others, N.joined, at)   // M156 s5: a mate counts once settled in the Wilds
       // a champion rises out of an infected node when a keeper comes close: mine alone, in a party the host's, for any of us near it
