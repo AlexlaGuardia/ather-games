@@ -54,11 +54,11 @@ export const TIER_LEVEL: Readonly<Record<number, number>> = { 1: 5, 2: 10, 3: 20
 /** the skill level a keeper needs to make tool `id` (0 = no gate) */
 export const levelNeed = (id: string) => TIER_LEVEL[TOOL_DEFS[id]?.tier ?? 0] ?? 0
 export const SKILL_LABEL: Record<FocusSkill, string> = { forestry: 'Forestry', prospecting: 'Prospecting' }
-/** M354: the locked line when `level` is short of tool `id`'s gate, else null. Reuses the Catalog's "Forestry N" hint (workshop.tsx
- *  WOOD_GATE card); words = plain label, for @lark. */
+/** M354: the locked line when `level` is short of tool `id`'s gate, else null. Text = lark batch 12-01c MAIN `Opens at {skill} {level}`
+ *  (athernyx bc6769e, UNSIGNED; focuses.test reads it off the canon file). */
 export function levelWhy(id: string, level: number): string | null {
   const need = levelNeed(id), skill = TOOL_DEFS[id]?.skillId as FocusSkill
-  return level >= need ? null : `${SKILL_LABEL[skill] ?? skill} ${need}`
+  return level >= need ? null : `Opens at ${SKILL_LABEL[skill] ?? skill} ${need}`
 }
 
 export type Make = { ok: true; works: Works; inv: Inv; tools: EquippedTools } | { ok: false; why: string }

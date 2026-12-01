@@ -1,7 +1,7 @@
 // BETA M354 (Alex 12-01): the skill's LEVEL unlocks crafting each focus tier: 5 = Goldwood, 10 = Shimmeroak, 20 = Starwillow
 // (focuses.ts TIER_LEVEL; a pruner reads Forestry, a spike Prospecting). On the live Ather page, real E at a raised Carpentry:
 // per keeper level 4 / 5 / 10 / 20 (SETUP stated, not played: open.skills.v1, a bag holding every recipe) the bench's Pruners
-// and Spikes tabs show exactly the tiers above the level as locked (data-locked, the "Forestry N" line, Make disabled); the level-4
+// and Spikes tabs show exactly the tiers above the level as locked (data-locked, the lark 12-01c "Opens at Forestry N" line, Make disabled); the level-4
 // keeper's Goldwood click makes nothing and spends nothing; the level-5 keeper makes the Goldwood Pruner, the level-20 keeper the
 // Starwillow Pruner and Spike.
 //   npx tsx scripts/m354-tool-tiers-check.mts [--url https://ather.games] [--out dir]
@@ -46,7 +46,7 @@ for (const level of [4, 5, 10, 20]) {
     const rs = await rows(tab, [...ids])
     rs.forEach((r, i) => {
       const want = level < NEED[i]
-      ok(want ? r.locked === 'level' && r.need === `${skill} ${NEED[i]}` && r.disabled : r.locked === null && r.need === null && !r.disabled, `L${level}: ${r.id} ${want ? `locked ("${skill} ${NEED[i]}", Make disabled)` : 'open'} [${JSON.stringify(r)}]`)
+      ok(want ? r.locked === 'level' && r.need === `Opens at ${skill} ${NEED[i]}` && r.disabled : r.locked === null && r.need === null && !r.disabled, `L${level}: ${r.id} ${want ? `locked ("Opens at ${skill} ${NEED[i]}", Make disabled)` : 'open'} [${JSON.stringify(r)}]`)
     })
     await p.screenshot({ path: `${out}/L${level}-${tab}.png` })
   }

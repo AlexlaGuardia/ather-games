@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from 'node:fs'
 // Run: npx tsx src/app/shimmer/open/ather/focuses.test.ts
 // Blades + spikes (ather/focuses.ts, BETA M17): the engine's ladder at its bench, the rungs (M136; costs per node are channel.test's),
 // the xpBonus, the bench's refusals at or below the tier in hand, and that nothing wears (M133).
@@ -69,11 +70,22 @@ for (const fam of ['blade', 'spike']) {
   ok(levelWhy(sh, 9) !== null && levelWhy(sh, 10) === null, `M354: ${sh} not locked at 9 / open at 10`)
   ok(levelWhy(st, 19) !== null && levelWhy(st, 20) === null, `M354: ${st} not locked at 19 / open at 20`)
 }
-ok(levelWhy('goldwood_blade', 1) === 'Forestry 5' && levelWhy('starwillow_spike', 12) === 'Prospecting 20', 'M354: the locked hint reads "<Skill> <level>" (the Catalog\'s pattern)')
+ok(levelWhy('goldwood_blade', 1) === 'Opens at Forestry 5' && levelWhy('starwillow_spike', 12) === 'Opens at Prospecting 20', 'M354: the locked hint reads lark 12-01c MAIN "Opens at <Skill> <level>"')
+{ // M354: lark batch 12-01c (athernyx bc6769e) MAIN, word for word off the canon file; SKIP where the canon is not on the machine
+  const C = '/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-01c.md'
+  if (existsSync(C)) {
+    const doc = readFileSync(C, 'utf8')
+    const main = /- \*\*MAIN:\*\* `([^`]+)`/.exec(doc)?.[1]
+    ok(main === 'Opens at {skill} {level}', `M354: canon 12-01c MAIN is the template [${main}]`)
+    ok(!!main && levelWhy('goldwood_blade', 4) === main.replace('{skill}', 'Forestry').replace('{level}', '5'), 'M354: Goldwood hint = canon MAIN filled')
+    ok(!!main && levelWhy('starwillow_spike', 19) === main.replace('{skill}', 'Prospecting').replace('{level}', '20'), 'M354: Starwillow Spike hint = canon MAIN filled')
+    ok(doc.includes('`Opens at Forestry 5`') && doc.includes('`Opens at Prospecting 20`'), 'M354: canon filled examples match')
+  }
+}
 const rich = bag(['goldwood_plank', 9], ['goldwood_bark', 9], ['shimmeroak_plank', 9], ['amber_sap', 9], ['starwillow_branch', 12], ['starwillow_sap', 9])
 const at = (lvl: number, id: string) => makeFocus(W, carp.id, rich, T0, id, lvl)
 const l4 = at(4, 'goldwood_blade')
-ok(!l4.ok && l4.why === 'Forestry 5', 'M354: a level-4 keeper made the Goldwood Pruner')
+ok(!l4.ok && l4.why === 'Opens at Forestry 5', 'M354: a level-4 keeper made the Goldwood Pruner')
 ok(at(5, 'goldwood_blade').ok && !at(5, 'shimmeroak_blade').ok, 'M354: level 5 opens Goldwood only')
 ok(at(10, 'shimmeroak_blade').ok && !at(10, 'starwillow_blade').ok, 'M354: level 10 opens Shimmeroak, not Starwillow')
 ok(at(20, 'starwillow_blade').ok, 'M354: level 20 opens Starwillow')
