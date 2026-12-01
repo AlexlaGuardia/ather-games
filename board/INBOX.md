@@ -327,3 +327,4 @@
 - 12-01 20:31 Alex: "multiplayer needs pings and we need a way to let them get spawns as well" (answers M156: party mates get spawns too, not host-only)
 - 12-01 02:1x (Alex, playtest): "found patches of that grass that we were testing near gregs waypoint in the wilds" (test grass left in the Wilds near Greg's waypoint?)
 - 12-01 00:xx (Alex): "the bigger problem to solve is the shared host state so the chord adopts the host world as their own while in this state the game should treat them as if they were host and get rid of that radius to host deal" -> row minted (multiplayer-chord)
+- 12-01 03:1x (Alex via Magii c33c2c9): players' group = the CHORD ('party' = spirits only). Chord markers on map + compass find each other, but the COMPASS shows only chord points within ~70-80 m (map shows all). -> M347 s2
