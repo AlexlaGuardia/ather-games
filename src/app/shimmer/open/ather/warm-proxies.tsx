@@ -10,6 +10,11 @@ import { useEffect, useMemo, useState } from 'react'
 import * as THREE from 'three'
 import { makeWalker } from './walker-body'
 import { goopMaterial, groundEnv, wetEnv, borrowedGround } from './hollow-goop'
+import { makeWaterMaterial, disposeWater } from '../shared/water-material'
+import { fallMaterials } from './wilds-scene'
+import { hazeMaterial } from './void-look'
+import { infectMaskMaterial } from './champ-crumble-view'
+import { P } from './palette'
 
 const UNDER = -400
 const one = (mat: THREE.Material, geo: THREE.BufferGeometry) => {
@@ -24,6 +29,7 @@ export function WarmProxies({ ms = 4000 }: { ms?: number }) {
     const goopSkin = goopMaterial(); goopSkin.envMap = wetEnv(borrowedGround('#9cc46a', 0))   // M163: a Walker is SKINNED, its env set before its first draw
     const tex = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); tex.needsUpdate = true
     const goopEnv = goopMaterial(); goopEnv.envMap = groundEnv(borrowedGround('#9cc46a', 0))   // the env a Hollow borrows on grass
+    const G = { h: [0, 0, 0, 0], nx: 2, nz: 2, x0: 0, z0: 0, cell: 1 }, fall = fallMaterials()
     return [
       new THREE.Mesh(geo, new THREE.MeshPhongMaterial({ flatShading: true })),   // node mound / champion
       one(new THREE.MeshPhongMaterial({ flatShading: true }), geo),           // instanced Phong
@@ -32,10 +38,22 @@ export function WarmProxies({ ms = 4000 }: { ms?: number }) {
       one(goopEnv, geo),                                                      // ... and with it (+ the PMREM programs)
       makeWalker(goopSkin).mesh,
       one(new THREE.MeshLambertMaterial({ map: tex }), geo),                  // instanced textured parts (settlement houses, 128 px maps) streaming in with tiles
+      // 12-01 (edesk prod, a loaded box): the STAGED tile pieces (staged-mount.tsx) can mount after the veil lifts when the 6 s
+      // cap runs out first, and each brought its program with it. Same factories as the real pieces, so the keys match:
+      new THREE.Mesh(geo, makeWaterMaterial({ color: P.water, opacity: 0.8, ground: G, alphaMap: tex, alphaTest: 0.5 })),   // WaterPlane over a pit
+      new THREE.Mesh(geo, makeWaterMaterial({ color: P.water, opacity: 0.8, ground: G })),   // Ponds
+      new THREE.Mesh(geo, fall.sheet), new THREE.Mesh(geo, fall.foam), new THREE.Points(geo, fall.spray),   // Waterfalls
+      new THREE.Mesh(geo, hazeMaterial()),                                    // VoidHaze (a shared singleton: never disposed here)
+      new THREE.Mesh(geo, infectMaskMaterial()),                              // a node's InfectMask (combat layer)
     ]
   }, [])
   // material.dispose() never frees its textures, so the borrowed env stays in groundEnv's cache; the programs stay pinned (ProgramKeeper)
-  useEffect(() => () => { for (const o of objs) { const m = (o as THREE.Mesh).material as THREE.MeshLambertMaterial; if (m.type === 'MeshLambertMaterial') m.map?.dispose(); m.dispose(); if (o instanceof THREE.SkinnedMesh) o.skeleton.dispose() } (objs[0] as THREE.Mesh).geometry.dispose() }, [objs])
+  useEffect(() => () => { for (const o of objs) {
+    const m = (o as THREE.Mesh).material as THREE.MeshLambertMaterial
+    if ((m as THREE.Material) === hazeMaterial()) continue
+    if (m.userData.water) { disposeWater(m); continue }
+    if (m.type === 'MeshLambertMaterial') m.map?.dispose(); m.dispose(); if (o instanceof THREE.SkinnedMesh) o.skeleton.dispose()
+  } (objs[0] as THREE.Mesh).geometry.dispose() }, [objs])
   // __noWarm: the A/B leg (scripts/arrival-programs-check.mts --nowarm) that leaves the proxies out, so the check proves they matter
   if (!on || (typeof window !== 'undefined' && (window as unknown as { __noWarm?: boolean }).__noWarm)) return null
   return <group position-y={UNDER}>{objs.map((o, k) => <primitive key={k} object={o} />)}</group>

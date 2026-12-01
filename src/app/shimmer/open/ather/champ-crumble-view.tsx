@@ -41,6 +41,10 @@ void main() {
 
 /** The infected mask round one node: a 2R grid draped on the ground. Shows while the node is not cleared, and while its
  *  crumble runs. */
+/** The mask's material. Exported for warm-proxies.tsx (M44: same shader source = same program). */
+export const infectMaskMaterial = () => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { uProg: { value: 0 }, uTime: { value: 0 } },
+  transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
+
 export function InfectMask({ n, T, c, cleared }: { n: WildsNode; T: Terrain; c: React.MutableRefObject<Combat>; cleared: (id: string) => boolean }) {
   const mesh = useRef<THREE.Mesh>(null)
   const geo = useMemo(() => {
@@ -51,8 +55,7 @@ export function InfectMask({ n, T, c, cleared }: { n: WildsNode; T: Terrain; c: 
     pos.needsUpdate = true; g.computeBoundingSphere()
     return g
   }, [n.x, n.z, T])
-  const mat = useMemo(() => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { uProg: { value: 0 }, uTime: { value: 0 } },
-    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), [])
+  const mat = useMemo(infectMaskMaterial, [])
   useEffect(() => () => { geo.dispose(); mat.dispose() }, [geo, mat])
   useFrame(({ clock }) => {
     const m = mesh.current; if (!m) return

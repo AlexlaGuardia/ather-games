@@ -384,11 +384,7 @@ function Waterfalls({ W }: { W: Wilds }) {
     const sprayGeo = new THREE.BufferGeometry(); sprayGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(parts.length * 3), 3))
     return { sheet, foam, sprayGeo, parts, count: S.length }
   }, [W])
-  const mats = useMemo(() => ({
-    sheet: new THREE.ShaderMaterial({ vertexShader: SHEET_VS, fragmentShader: SHEET_FS, uniforms: { uTime: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
-    foam: new THREE.ShaderMaterial({ vertexShader: FOAM_VS, fragmentShader: FOAM_FS, uniforms: { uTime: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
-    spray: new THREE.PointsMaterial({ color: '#f4f9ff', size: 0.35, transparent: true, opacity: 0.7, depthWrite: false }),
-  }), [])
+  const mats = useMemo(fallMaterials, [])
   useEffect(() => () => { built?.sheet.dispose(); built?.foam.dispose(); built?.sprayGeo.dispose() }, [built])
   useEffect(() => () => { mats.sheet.dispose(); mats.foam.dispose(); mats.spray.dispose() }, [mats])
   useEffect(() => {
@@ -412,6 +408,13 @@ function Waterfalls({ W }: { W: Wilds }) {
     </>
   )
 }
+
+/** A waterfall's three materials (sheet, landing foam, spray). Exported for warm-proxies.tsx (M44: same shader source = same program). */
+export const fallMaterials = () => ({
+  sheet: new THREE.ShaderMaterial({ vertexShader: SHEET_VS, fragmentShader: SHEET_FS, uniforms: { uTime: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+  foam: new THREE.ShaderMaterial({ vertexShader: FOAM_VS, fragmentShader: FOAM_FS, uniforms: { uTime: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+  spray: new THREE.PointsMaterial({ color: '#f4f9ff', size: 0.35, transparent: true, opacity: 0.7, depthWrite: false }),
+})
 
 /** Void v2: 0 on every cell the pit carve lowered out of DRY land (the sea plane must not show at the bottom of a pit dug below
  *  it), 255 elsewhere. Rows run +z to -z, as the plane's v does once it is laid flat (rotation-x -90deg). null = no pit. PURE. */
