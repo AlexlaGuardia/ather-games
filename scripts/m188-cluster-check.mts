@@ -10,7 +10,7 @@
 //      'All four seats are taken', no '+ inv'; the record refuses fir (the fifth) in every quarter
 //   7. B reloads: lands on the Green at the gate (M208 HOME_LANDING < 1.5 m) with the cluster round it (4 members)
 //   0 page errors. Cleanup: every test keeper takes back their corner.
-//   npx tsx scripts/m188-cluster-check.mts [--url https://ather.games] [--phone] [--out dir]
+//   npx tsx scripts/m188-cluster-check.mts [--url https://ather.games] [--out dir]   (desktop 1280x800 only, M305)
 // ⚠ Writes the LIVE accounts db (data/accounts.db) for the five test keepers only: run from the repo root, on the box.
 import puppeteer, { type Page } from 'puppeteer-core'
 import { readFileSync, mkdirSync } from 'node:fs'
@@ -25,13 +25,13 @@ import { CHORDSTONE, GATE_FACE, HOME_LANDING } from '../src/app/shimmer/open/ath
 import { wipeKeeperSaves } from './lib/keeper-save.mts'
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m188s3'), PHONE = false /* M305 desktop only: the --phone leg is retired */
+const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m188s3')
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const errs: string[] = [], fails: string[] = []
 const ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails.push(m) }
 const poll = async (fn: () => Promise<boolean>, ms = 60000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await sleep(700) } return false }
-const tag = PHONE ? 390 : 'desk'
+const tag = 'desk'
 
 // ── the five test keepers ──
 const NAMES = ['dummy_ash', 'dummy_birch', 'dummy_cedar', 'dummy_elder', 'dummy_fir']
@@ -59,7 +59,7 @@ const load = async (p: Page) => {
 }
 const open = async (who: { id: string; name: string }): Promise<Page> => {
   const p = await (await br.createBrowserContext()).newPage()
-  await p.setViewport(PHONE ? { width: 390, height: 844, deviceScaleFactor: 1 } : { width: 1280, height: 800 })
+  await p.setViewport({ width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(`${who.name}: ${String(e).slice(0, 180)}`))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.setCookie({ name: 'ather_session', value: mintSession(who.id, who.name), domain: new URL(url).hostname, path: '/', httpOnly: true })
@@ -82,7 +82,6 @@ const openStone = async (p: Page) => {
   await poll(async () => { await p.evaluate((s: typeof STAND) => (window as any).__ather.tp(s.x, s.z, s.yaw), STAND); await sleep(900); return (await p.evaluate(() => (window as any).__ather.near()?.kind)) === 'chordstone' }, 40000)
   await p.keyboard.press('KeyE')
   const up = await poll(async () => !!(await p.$('[data-panel="chordstone"]')), 8000)
-  if (up && PHONE) await p.evaluate(() => { const b = [...document.querySelectorAll<HTMLElement>('[data-panel="chordstone"] button')].find(x => (x.textContent ?? '').trim().toLowerCase() === 'cluster'); b?.click() })
   return up && poll(async () => !!(await p.$('[data-card="cluster"]')), 5000)
 }
 const card = (p: Page) => p.evaluate(() => {
