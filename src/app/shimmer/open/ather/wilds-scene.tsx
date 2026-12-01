@@ -2,7 +2,7 @@
 
 // The Wilds' scene: the biome-tinted tile, water, instanced trees and the waymark stones. Split out of page.tsx.
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type ReactElement } from 'react'
 import * as THREE from 'three'
 import { BIOME, type Wilds, type BiomeId, type Tree } from './wilds'
 import { TREE_KINDS, isPruned, regrowIn, subscribeForestry, forestryRev, crownOf, shakeOf, type TreeKind } from './forestry'
@@ -297,10 +297,12 @@ function TreeKindMesh({ trees, kind, focus, off, lod }: { trees: Tree[]; kind: T
     </>
   )
 }
-export function Trees({ W, focus, off }: { W: Pick<Wilds, 'trees'>; focus: Focus; off: { x: number; z: number } }) {
+/** `stagePri` (M44): each kind's mesh mounts as its own staged piece (one kind measured 76 ms in a single commit on edesk). */
+export function Trees({ W, focus, off, stagePri }: { W: Pick<Wilds, 'trees'>; focus: Focus; off: { x: number; z: number }; stagePri?: number }) {
   const byKind = useMemo(() => TREE_KINDS.map(k => [k, W.trees.filter(t => t.kind === k)] as const), [W])
+  const st = (key: string, el: ReactElement) => stagePri === undefined ? el : <Staged key={key} pri={stagePri}>{el}</Staged>
   // M272 shimmeroak: a modelled kind with a near radius draws twice: the model near, the old trunk + crown far
-  return <>{byKind.map(([k, ts]) => hasNodeModel(k) && nearROf(k) ? [<TreeKindMesh key={k} kind={k} trees={ts} focus={focus} off={off} lod="near" />, <TreeKindMesh key={`${k}-far`} kind={k} trees={ts} focus={focus} off={off} lod="far" />] : <TreeKindMesh key={k} kind={k} trees={ts} focus={focus} off={off} />)}</>
+  return <>{byKind.map(([k, ts]) => hasNodeModel(k) && nearROf(k) ? [st(k, <TreeKindMesh key={k} kind={k} trees={ts} focus={focus} off={off} lod="near" />), st(`${k}-far`, <TreeKindMesh key={`${k}-far`} kind={k} trees={ts} focus={focus} off={off} lod="far" />)] : st(k, <TreeKindMesh key={k} kind={k} trees={ts} focus={focus} off={off} />))}</>
 }
 
 /** A waymark in the world: a standing stone with Enchant's binding ring hovering over it. */
@@ -459,8 +461,8 @@ export function WildsScene({ W, waymarks, focus, off, infected }: { W: Wilds; wa
       <Staged pri={pri + 2}><WaterPlane W={W} /></Staged>
       <Staged pri={pri + 3}><Ponds W={W} /></Staged>
       <Staged pri={pri + 3}><Waterfalls W={W} /></Staged>
-      <Staged pri={pri}><Trees W={W} focus={focus} off={off} /></Staged>
-      <Staged pri={pri + 1}><Crystals W={W} focus={focus} off={off} /></Staged>
+      <Trees W={W} focus={focus} off={off} stagePri={pri} />
+      <Crystals W={W} focus={focus} off={off} stagePri={pri + 1} />
       {W.meta.name === GREG_WAYMARK.tile && <WaymarkStone w={greg} greg />}
       {waymarks.filter(w => w.tile === W.meta.name).map(w => <WaymarkStone key={w.id} w={w} dark={!!infected && !isLit(w, infected)} />)}
     </>

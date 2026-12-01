@@ -7,7 +7,8 @@
 // its foot and a few dull chips until it grows back.
 // One InstancedMesh per kind per tile, like the trees. Code-drawn filler: Alex judges the look.
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement } from 'react'
+import { Staged } from '../shared/staged-mount'   // M44
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -377,7 +378,9 @@ function useNear(all: Crystal[], focus?: Focus, off?: { x: number; z: number }):
   return laid.current?.all === all || !laid.current ? near : all   // a new tile list draws whole for the one frame before it is picked
 }
 
-export function Crystals({ W, focus, off }: { W: Pick<Wilds, 'crystals'> & { heightAt?: (x: number, z: number) => number }; focus?: Focus; off?: { x: number; z: number } }) {
+/** `stagePri` (M44): each mesh mounts as its own staged piece (shared/staged-mount.tsx), not all kinds in one commit. */
+export function Crystals({ W, focus, off, stagePri }: { W: Pick<Wilds, 'crystals'> & { heightAt?: (x: number, z: number) => number }; focus?: Focus; off?: { x: number; z: number }; stagePri?: number }) {
+  const st = (key: string, el: ReactElement) => stagePri === undefined ? el : <Staged key={key} pri={stagePri}>{el}</Staged>
   const cluster = useMemo(clusterGeometry, []), chips = useMemo(chipsGeometry, [])
   useEffect(() => () => { cluster.dispose(); chips.dispose() }, [cluster, chips])
   const hAt = useMemo(() => W.heightAt ? (x: number, z: number) => W.heightAt!(x, z) : undefined, [W])
@@ -393,11 +396,11 @@ export function Crystals({ W, focus, off }: { W: Pick<Wilds, 'crystals'> & { hei
   const nearRocks = useMemo(() => near.filter(c => !isSeep(c.kind) && !isStone(c.kind) && !isGemKind(c.kind)), [near])
   return (
     <>
-      <Feet nodes={rocks} draw={nearRocks} />
-      {gems.map(([k, ns]) => <GemMesh key={k} kind={k} nodes={ns} draw={nearBy.get(k) ?? NONE} />)}
-      {byKind.map(([k, ns]) => <KindMesh key={k} kind={k} nodes={ns} draw={nearBy.get(k) ?? NONE} cluster={cluster} chips={chips} />)}
-      {seeps.map(([k, ns]) => <SeepMesh key={k} kind={k} nodes={ns} draw={nearBy.get(k) ?? NONE} crack={crack} heightAt={hAt} />)}
-      <StoneMesh nodes={stones} draw={nearBy.get('stone') ?? NONE} />
+      {st('feet', <Feet nodes={rocks} draw={nearRocks} />)}
+      {gems.map(([k, ns]) => st('g' + k, <GemMesh key={k} kind={k} nodes={ns} draw={nearBy.get(k) ?? NONE} />))}
+      {byKind.map(([k, ns]) => st('k' + k, <KindMesh key={k} kind={k} nodes={ns} draw={nearBy.get(k) ?? NONE} cluster={cluster} chips={chips} />))}
+      {seeps.map(([k, ns]) => st('s' + k, <SeepMesh key={k} kind={k} nodes={ns} draw={nearBy.get(k) ?? NONE} crack={crack} heightAt={hAt} />))}
+      {st('stone', <StoneMesh nodes={stones} draw={nearBy.get('stone') ?? NONE} />)}
     </>
   )
 }
