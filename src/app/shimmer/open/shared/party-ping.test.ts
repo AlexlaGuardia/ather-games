@@ -1,0 +1,52 @@
+// BETA M347 s1: party pings, the pure half (party-ping.ts). Run: npx tsx src/app/shimmer/open/shared/party-ping.test.ts
+import { encodePing, decodePing, canPing, pingAlpha, livePings, pingLabel, groundHit, putPing, allPings, clearPings, pingRev,
+  PING_TTL_S, PING_FADE_S, PING_GAP_S, PING_REACH, PING_KIND, type Ping } from './party-ping'
+import { ACTIONS, RESERVED } from './keymap'
+let fails = 0
+const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
+
+ok(PING_KIND === 'chord.ping', 'rides the relay as chord.ping')
+const e = encodePing(12.345, -7.06)
+ok(e.x === 12.3 && e.z === -7.1, 'encode rounds to a decimetre')
+ok(JSON.stringify(decodePing(e)) === JSON.stringify(e), 'decode reads what encode wrote')
+ok(decodePing(null) === undefined && decodePing({ x: 'a', z: 1 }) === undefined && decodePing({ x: NaN, z: 1 }) === undefined, 'decode refuses junk')
+ok(decodePing({ x: PING_REACH + 1, z: 0 }) === undefined, 'decode refuses a point out of reach')
+
+ok(canPing(-Infinity, 0), 'a first ping goes')
+ok(!canPing(10, 10 + PING_GAP_S - 0.01), `a second ping inside ${PING_GAP_S} s is refused`)
+ok(canPing(10, 10 + PING_GAP_S), `after ${PING_GAP_S} s it goes`)
+
+ok(pingAlpha(0, 0) === 1 && pingAlpha(0, PING_TTL_S - PING_FADE_S) === 1, 'full until the fade starts')
+ok(Math.abs(pingAlpha(0, PING_TTL_S - PING_FADE_S / 2) - 0.5) < 1e-9, 'half way through the fade = half')
+ok(pingAlpha(0, PING_TTL_S) === 0, `gone at ${PING_TTL_S} s`)
+ok(PING_TTL_S >= 6 && PING_TTL_S <= 10, 'stands about 8 s (the brief)')
+
+const p = (from: string, at: number, x = 0, z = 0, mine = false): Ping => ({ from, name: from.toUpperCase(), x, z, at, mine })
+const live = livePings([p('a', 0), p('b', 5), p('c', -20)], 6)
+ok(live.map(q => q.from).join() === 'b,a', 'live = still standing, newest first')
+
+ok(pingLabel(p('b', 0, 30, 40), { x: 0, z: 0 }) === 'B · 50 m', 'plate = name · whole metres')
+ok(pingLabel(p('me', 0, 3, 4, true), { x: 0, z: 0 }) === 'You · 5 m', 'your own ping reads You')
+
+// the crosshair ray: flat ground at y=0, eye at 2 m looking 45° down along +x -> meets the ground 2 m ahead
+const flat = () => 0
+const h = groundHit({ x: 0, y: 2, z: 0 }, { x: 1, y: -1, z: 0 }, flat)
+ok(!!h && Math.abs(h.x - 2) < 0.02 && Math.abs(h.z) < 1e-9, 'a ray down at 45° meets flat ground where it should')
+ok(groundHit({ x: 0, y: 2, z: 0 }, { x: 1, y: 0.2, z: 0 }, flat) === null, 'a ray at the sky meets nothing')
+const hill = (x: number) => (x > 10 ? 5 : 0)
+const hh = groundHit({ x: 0, y: 2, z: 0 }, { x: 1, y: 0, z: 0 }, hill)
+ok(!!hh && hh.x > 10 && hh.x < 10.1, 'a level ray stops at a wall of ground')
+
+// the store: one ping per keeper
+clearPings(); const r0 = pingRev()
+putPing(p('a', 1, 1, 1)); putPing(p('a', 2, 9, 9)); putPing(p('b', 2))
+ok([...allPings()].length === 2 && [...allPings()].find(q => q.from === 'a')!.x === 9, 'a new ping replaces that keeper\'s old one')
+ok(pingRev() > r0, 'the store bumps its rev')
+
+// the key: on the keymap (Options lists it), on a key no other open-world action holds
+const pingKey = ACTIONS.find(a => /ping/.test(a.label))
+ok(!!pingKey && pingKey.code === 'KeyZ', 'the ping key is on the keymap: Z')
+ok(ACTIONS.filter(a => a.code === pingKey?.code).length === 1 && !RESERVED.has(pingKey!.code), 'no other action defaults to it')
+
+if (fails) { console.log(`\n${fails} FAILED`); process.exit(1) }
+console.log('\nall party-ping checks pass')

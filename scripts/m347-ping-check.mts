@@ -1,0 +1,87 @@
+// ── PARTY PINGS (BETA M347 s1, assets lane 12-01) ─────────────────────────────────────────────────────────────────────────
+// Two keepers in one party in the Wilds (held-gun-check's setup), 1280x800. PROD ONLY (the game socket is behind the tunnel). PASS =
+//   1. both live in the Wilds, each sees the other; B holds no ping
+//   2. A presses the ping key (real Z): within 2 s B holds A's ping, DRAWS it in the world (beam + ring) with a plate
+//      'name · N m'; the compass carries it
+//   3. B opens the fold map (real M): A's ping is a pin on it
+//   4. A presses Z again under 2 s: refused (A's own ping keeps its age)
+//   5. the fade: ~8 s after the ping B holds nothing, draws nothing, the map pin is gone
+//   6. A opens the map and CLICKS a map point: within 2 s B holds a new ping near that point and pins it on B's open map
+//   7. 0 page errors
+// Hooks READ only: __mp (status, zone, peers), __pings (live, shown); real key presses + a real click.
+//   npx tsx scripts/m347-ping-check.mts [--url https://ather.games] [--out docs/looks/m347-2026-12-01]
+import puppeteer, { type Page } from 'puppeteer-core'
+import { mkdirSync } from 'node:fs'
+const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
+const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m347-2026-12-01')
+mkdirSync(out, { recursive: true })
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
+let fails = 0
+const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
+const errs: string[] = []
+const CODE = 'pg' + Math.random().toString(36).slice(2, 8)
+const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+const poll = async (fn: () => Promise<boolean>, ms = 90000, every = 200) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await sleep(every) } return false }
+const mp = (p: Page, f: string) => p.evaluate((k: string) => (window as any).__mp?.[k]?.(), f)
+type P = { from: string; name: string; x: number; z: number; age: number; mine: boolean }
+const live = async (p: Page): Promise<P[]> => (await p.evaluate(() => (window as any).__pings?.live?.() ?? [])) as P[]
+const shown = async (p: Page): Promise<string[]> => (await p.evaluate(() => (window as any).__pings?.shown?.() ?? [])) as string[]
+async function open(tag: string): Promise<Page> {
+  const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
+  p.on('pageerror', e => errs.push(`${tag}: ${String(e).slice(0, 180)}`))
+  await p.evaluateOnNewDocument('window.__name = (f) => f')
+  await p.evaluateOnNewDocument((c: string) => { localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('ather:mp:party', c) }, CODE)
+  return p
+}
+async function toWilds(p: Page, tag: string) {
+  await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+  ok(await poll(async () => (await mp(p, 'status')) === 'live' && (await mp(p, 'zone')) === 'open:wilds', 240000, 300), `${tag}: live in the Wilds`)
+  await sleep(2000); await p.mouse.click(640, 400); await sleep(600)
+}
+const key = async (p: Page, code: string) => { await p.keyboard.down(code as any); await sleep(80); await p.keyboard.up(code as any) }
+try {
+  // 1
+  const a = await open('A'); await toWilds(a, 'A')
+  const b = await open('B'); await toWilds(b, 'B')
+  const idA = await a.evaluate(() => localStorage.getItem('ather:mp:id')), idB = await b.evaluate(() => localStorage.getItem('ather:mp:id'))
+  ok(await poll(async () => (((await mp(b, 'peers')) ?? []) as { id: string }[]).some(q => q.id === idA), 60000), '1. B sees A')
+  ok(await poll(async () => (((await mp(a, 'peers')) ?? []) as { id: string }[]).some(q => q.id === idB), 60000), '1. A sees B')
+  ok((await live(b)).length === 0, '1. B holds no ping yet')
+  // 2 · A pings with the key
+  const t0 = Date.now(); await key(a, 'KeyZ')
+  const mine = (await live(a)).find(q => q.mine)
+  ok(!!mine, `2. A holds its own ping (${mine ? `${mine.x}, ${mine.z}` : 'none'})`)
+  await sleep(300); await key(a, 'KeyZ')   // 4 · the rate limit: a second Z under 2 s is refused (A's ping keeps its age)
+  const again = (await live(a)).find(q => q.mine)
+  ok(!!again && again.age >= 0.3, `4. a second Z under 2 s is refused (A's ping age ${again?.age.toFixed(2)} s, not renewed)`)
+  const got = await poll(async () => (await live(b)).some(q => q.from === idA) && (await shown(b)).includes(idA!), 2000, 100)
+  const dt = (Date.now() - t0) / 1000
+  const pb = (await live(b)).find(q => q.from === idA)
+  ok(got, `2. B holds A's ping and draws it in the world within 2 s (${dt.toFixed(2)} s)`)
+  ok(!!pb && !!mine && Math.hypot(pb.x - mine.x, pb.z - mine.z) < 0.2, `2. at A's point (${pb?.x}, ${pb?.z})`)
+  const plate = await b.evaluate((id: string) => document.querySelector(`[data-ping-plate="${id}"]`)?.textContent ?? '', idA!)
+  ok(/ · \d+ m$/.test(plate), `2. B's plate reads name · distance ("${plate}")`)
+  await b.screenshot({ path: `${out}/b-world.png` }); await a.screenshot({ path: `${out}/a-world.png` })
+  // 3 · B's fold map
+  await key(b, 'KeyM')
+  ok(await poll(async () => !!(await b.$(`[data-ping-pin="${idA}"]`)), 3000, 100), "3. B's fold map pins A's ping")
+  await b.screenshot({ path: `${out}/b-map.png` })
+  // 5 · the fade
+  const gone = await poll(async () => (await live(b)).length === 0 && !(await shown(b)).length && !(await b.$('[data-ping-pin]')) && !(await b.$('[data-ping-plate]')), 12000, 250)
+  const life = (Date.now() - t0) / 1000
+  ok(gone && life > 6 && life < 11, `5. faded: gone from B's world + map after ${life.toFixed(1)} s`)
+  // 6 · A clicks its own fold map
+  await key(a, 'KeyM')
+  ok(await poll(async () => !!(await a.$('[data-ping-map]')), 5000), "6. A's fold map offers the ping click (in a party)")
+  ok(!!(await a.$('[data-ping-hint]')), '6. and says so')
+  const box = (await (await a.$('[data-ping-map]'))!.boundingBox())!
+  const t1 = Date.now(); await a.mouse.click(box.x + box.width * 0.62, box.y + box.height * 0.4)
+  const mine2 = (await live(a)).find(q => q.mine)
+  ok(!!mine2, `6. A's click made a ping (${mine2 ? `${mine2.x}, ${mine2.z}` : 'none'})`)
+  const got2 = await poll(async () => (await live(b)).some(q => q.from === idA) && !!(await b.$(`[data-ping-pin="${idA}"]`)), 2000, 100)
+  const pb2 = (await live(b)).find(q => q.from === idA)
+  ok(got2 && !!mine2 && !!pb2 && Math.hypot(pb2.x - mine2.x, pb2.z - mine2.z) < 0.2, `6. B holds it + pins it on its map within 2 s (${((Date.now() - t1) / 1000).toFixed(2)} s)`)
+  await b.screenshot({ path: `${out}/b-map-click.png` }); await a.screenshot({ path: `${out}/a-map-click.png` })
+  ok(errs.length === 0, `7. page errors: ${errs.length} ${errs.join(' | ')}`)
+} finally { await br.close() }
+console.log(fails ? `FAIL (${fails})` : 'PASS'); process.exit(fails ? 1 : 0)

@@ -20,6 +20,7 @@ import { HearthFrame, HearthButton, H } from '../../ui/hearth'
 import { PanZoomBox, PIN_KEEP } from '../../ui/pan-zoom-view'
 import { GRID, sqId, ringOf, canBuy, RING_PAGES, GRIMOIRE_SIZE, type Garden } from './plot'
 import { FriendDoor } from './brewing-card'   // M188 s4
+import { MapPings, PingHint } from '../shared/party-ping-map'   // M347 s1: party pings on the fold map
 
 export type Dest =
   | { kind: 'home' }
@@ -178,7 +179,7 @@ export function FoldMap({ view, travel, W, fog, waymarks, infected, here, inWild
       {(flipPulse || digGoal) && <style>{DIG_PULSE_CSS}</style>}
       <div style={{ padding: '26px 16px 14px', fontSize: 13 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, gap: 10 }}>
-          <div style={label}>{travel ? 'Click a stop to travel · ' : ''}Tab flips · Esc closes</div>
+          <div style={label}>{travel ? 'Click a stop to travel · ' : ''}<PingHint />Tab flips · Esc closes</div>
           <span data-flip-pulse={flipPulse || undefined} style={{ borderRadius: 999, animation: flipPulse ? 'dig-pulse 1.4s ease-in-out infinite' : undefined }}><HearthButton small onClick={onFlip}>Flip map</HearthButton></span>
         </div>
         {view === 'ather' ? (
@@ -193,6 +194,7 @@ export function FoldMap({ view, travel, W, fog, waymarks, infected, here, inWild
                 return (
                   <>
                     <AreaView world={area.world} regionsByTile={area.regionsByTile} cx={area.cx} cz={area.cz} fog={fog} tileOff={area.tileOff} waymarks={waymarks} />
+                    <MapPings x0={area.cx - span / 2} z0={area.cz - span / 2} span={span} />   {/* M347 s1: click pings (in a party); the party's pings */}
                     {[{ w: GREG_WAYMARK, col: '#e7c766', t: "Gregory's waymark" }, ...waymarks.map(w => ({ w, col: lit(w) ? '#6fd3c4' : '#5c6066', t: `Your waymark · ${BIOME_NAME[w.biome]}${lit(w) ? '' : ` · ${UNLIT_LABEL}`}` }))].map(({ w, col, t }) => {
                       const o = offOf(w.tile); if (!o || !inA(w.x + o.x, w.z + o.z)) return null
                       return <button key={w.id} title={t} onClick={() => go({ kind: 'waymark', w })} style={{ ...pin(col, 12), ...ap(w.x + o.x, w.z + o.z) }} />

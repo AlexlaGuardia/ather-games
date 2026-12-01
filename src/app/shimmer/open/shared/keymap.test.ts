@@ -10,14 +10,14 @@ const j = bind(none, 'Space', 'KeyF')
 ok(keyFor(j, 'Space') === 'KeyF' && translate(j, 'KeyF') === 'Space', 'F did not become jump')
 ok(keyFor(j, 'KeyF') === 'Space' && translate(j, 'Space') === 'KeyF', 'the swap did not put get-in on Space')
 // move use (E) to a free key Q: Q uses, E now does nothing (swallowed, not its old job)
-const q = bind(none, 'KeyE', 'KeyZ')
-ok(translate(q, 'KeyZ') === 'KeyE' && translate(q, 'KeyE') === null, `E was not silenced after moving use to Z (E → ${translate(q, 'KeyE')})`)
+const q = bind(none, 'KeyE', 'KeyN')   // M347: N, a free key (Z is the ping key now)
+ok(translate(q, 'KeyN') === 'KeyE' && translate(q, 'KeyE') === null, `E was not silenced after moving use to N (E → ${translate(q, 'KeyE')})`)
 // moving it back to E clears the rebind entirely
 ok(Object.keys(bind(q, 'KeyE', 'KeyE').bound).length === 0, 'binding a key back to its default left a record')
 // reserved keys cannot be bound
 ok([...RESERVED].every(r => bind(none, 'KeyE', r) === none), 'a reserved key (Esc, Tab, arrows) was bindable')
 // an unknown action is refused
-ok(bind(none, 'KeyZ', 'KeyZ') === none, 'an unknown action was bound')
+ok(bind(none, 'KeyN', 'KeyN') === none, 'an unknown action was bound')   // M347: N (Z is an action now)
 // every physical key drives at most one action, after any sequence of binds
 {
   let k = none; const keys = ['KeyZ', 'KeyF', 'Space', 'KeyE', 'KeyX', 'KeyW', 'KeyI', 'ShiftLeft']

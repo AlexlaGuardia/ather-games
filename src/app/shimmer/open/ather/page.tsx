@@ -295,6 +295,7 @@ import { ECON, potionCdLeft, potionWaitLine, RELOAD_DRY_LINE } from '../shared/v
 import { useSkinCharge, type SkinPool } from '../shared/use-skin-charge'
 import { SKIN_HOLDS } from '../shared/touch-controls'
 import { AtherMiniMap } from './minimap'
+import { PartyPings, pingMarks } from '../shared/party-ping-view'   // BETA M347 s1: party pings
 import type { SkinVitals } from '../../ui/hearth-hud'
 const aimDirV = new Vector3()   // M60: the camera's forward, reused every frame
 
@@ -411,6 +412,7 @@ function AtherSliceGame() {
   const hudSize = useGameHudSize(isTouch)
   const poseRef = useRef<CompassPose>({ x: HOME_LANDING.x, z: HOME_LANDING.z, yaw: HOME_LANDING.yaw })
   const marksRef = useRef<CompassMark[]>([])
+  const compassMarks = useMemo(() => ({ get current() { const pm = pingMarks(); return pm.length ? [...marksRef.current, ...pm] : marksRef.current } }) as React.RefObject<readonly CompassMark[]>, [])   // M347 s1: + the party's pings
   const journal = useJournal()   // re-marks the compass when a journal waymark is toggled
   const vitalsRef = useRef<SkinVitals>({ hp: 100, hpMax: 100, shield: 0, shieldMax: 0, skin: true })   // M59: the shield drawn as the Mana Skin
   // ★ mana is real now: pruning from a distance spends it (forestry.ts › MANA_COST), it refills slowly (M78: 0.4/s, paused 3 s after any spend; shared/vitals-economy.ts)
@@ -2258,6 +2260,7 @@ function AtherSliceGame() {
         {zone.kind === 'glade' && <><PlotScene owned={GLADE_OWNED} pages={0} linked lift={gladeMeshLift} gate={false} /><ClusterScene frame={gladeFrame(gladeLayer)} lift={gladeMeshLift} /><GladeCluster ground={ground} blocked={momoBlocked} marker={gregMark} /><GladeWater layer={gladeLayer} /><ZonePartsView parts={gladeParts} /><SceneryView items={gladeDecor} /></>}   {/* M67 s1a */}
         {zone.kind === 'glade' && <><GladeNodesView nodes={gladeOwnNodes} focus={poseRef} /><ForestryFX ww={gladeOwnNodes} aim={aimRef} fx={fxRef} ground={ground} /><ChannelFocus focus={focusRef} /><GatherTether ref={tetherRef} /><ProspectingFX ww={gladeOwnNodes} aim={cAimRef} fx={cFxRef} ground={ground} mineable={c => mineCheck(c.kind, c.id).ok} /><GroundLoot place="glade" keeper={lootKeeper} ground={ground} can={lootCan} /></>}   {/* M153 s1b */}
         {!!mpZone && <RemoteKeepers peers={mp.peers} me={() => poseRef.current} ground={ground} />}
+        {!!mpZone && !!party && !clusterRoom && <PartyPings key={party} ground={ground} me={() => poseRef.current} blocked={() => freezeUi.current} />}   {/* M347 s1 */}
         {!!mpZone && <RemoteSpirits peers={mp.peers} me={() => poseRef.current} ground={ground} />}   {/* M259 s1 */}
         {zone.kind === 'plot' && cover !== 'none' && <GroundCover cover={cover} ground={ground} skip={coverSkip} focus={poseRef} />}
         {zone.kind === 'wilds' && ww && <WildsBladeGrass ww={ww} net={net} focus={poseRef} />}   {/* BETA M285 */}
@@ -2312,7 +2315,7 @@ function AtherSliceGame() {
       </Canvas>
       <PerfGauge />
       {!building && <div style={{ position: 'absolute', left: '50%', top: '50%', width: 4, height: 4, margin: -2, borderRadius: 2, background: 'rgba(255,255,255,0.85)', boxShadow: '0 0 0 1px rgba(0,0,0,0.35)', pointerEvents: 'none' }} />}
-      <GameHud size={hudSize} pose={poseRef} marks={marksRef} vitals={vitalsRef} mana={manaRef} entries={hotbar} sel={litSlot(stance, inv)} onSelect={i => setStance(st => selectSlot(st, i, getInv()))} onEquip={i => setStance(st => equipSlot(st, i, getInv()))} tools={toolsRef} skills={skillsRef} casts={castHud}
+      <GameHud size={hudSize} pose={poseRef} marks={compassMarks} vitals={vitalsRef} mana={manaRef} entries={hotbar} sel={litSlot(stance, inv)} onSelect={i => setStance(st => selectSlot(st, i, getInv()))} onEquip={i => setStance(st => equipSlot(st, i, getInv()))} tools={toolsRef} skills={skillsRef} casts={castHud}
         // never dimmed in the Ather (Alex 11-17: 'the hotbar stays greyed out and doesnt highlight'): the plot uses the bar now
         // (Keepstones, furniture, bait), and HearthHotbar drops the selected slot's light while dimmed (selected = i === sel && !dimmed)
         dimmed={false} input={!panel && !fade && !optionsOpen && !building && !cutOn} fight={!!chud?.champ}

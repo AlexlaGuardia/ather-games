@@ -15,6 +15,8 @@ import { drawKeeper } from '../../ui/map-kit'
 import { screenHeading } from '../../voxel3d/map-heading'
 import type { Fog } from './explored'
 import type { Waymark } from './waymarks'
+import { chordColour } from '../shared/chord'   // M347 s1: party pings on the minimap
+import { allPings, livePings } from '../shared/party-ping'
 import { GATE, GREG, PLOT_R } from './plot'
 import { TILE_M, type WildsWorld } from './wilds-world'
 import { plotPlate, PLOT_MPP, plateRev, plateReady } from './plate'
@@ -102,8 +104,9 @@ export function AtherMiniMap({ size, zone, world, wrev, fog, tileOff, pose, waym
       id = requestAnimationFrame(tick)
       const p = pose.current; if (!p) return
       const key = `${zone},${Math.round(p.x * 2)},${Math.round(p.z * 2)},${Math.round(p.yaw * 30)},${ver.current},${owned.size},${clusterRef.current?.mates.length ?? 0},${questRef.current ? guides('wilds').markers.map(m => `${m.x | 0}:${m.z | 0}`).join() : ''}`
-      if (key === last) return
-      last = key
+      const pings = zone === 'wilds' ? livePings(allPings(), performance.now() / 1000) : []   // M347 s1
+      if (key + pings.map(q => `${q.from}${q.at}`).join() === last) return
+      last = key + pings.map(q => `${q.from}${q.at}`).join()
       const ctx = c.getContext('2d')!, S = c.width
       if (zone === 'wilds') {
         // every tile in view, placed by its centre (tiles meet exactly, so the picture is seamless)
@@ -119,6 +122,10 @@ export function AtherMiniMap({ size, zone, world, wrev, fog, tileOff, pose, waym
         if (questRef.current) for (const m of guides('wilds').markers) {
           const qx = (m.x - p.x) * kpx, qz = (m.z - p.z) * kpx, lim = S / 2 - 12, f = Math.min(1, lim / Math.max(Math.abs(qx), Math.abs(qz), 1))
           ctx.fillStyle = '#ff9a4a'; ctx.strokeStyle = '#1a1410'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(S / 2 + qx * f, S / 2 + qz * f, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
+        }
+        for (const m of pings) {   // M347 s1: the party's pings, held on the rim when off the map
+          const qx = (m.x - p.x) * kpx, qz = (m.z - p.z) * kpx, lim = S / 2 - 12, f = Math.min(1, lim / Math.max(Math.abs(qx), Math.abs(qz), 1))
+          ctx.fillStyle = chordColour(m.from); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(S / 2 + qx * f, S / 2 + qz * f, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
         }
       } else {
         // LINKED (Alex 11-15: "my plot is still centered"): the map frames the whole cluster, centred on the shared
