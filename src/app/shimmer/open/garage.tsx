@@ -10,6 +10,7 @@ import { DARTER_STOCK, tuneFromSpec, type CourserTune } from './courser'
 import { buildSpec, statBars, PART_LABEL, tierLabel, DIAL, STOCK_BUILD, type CourserBuild, type Slot, type Tier } from './courser-build'
 import { canBuy, TIER_PRICE, type Ledger } from './trade'
 import { DARTER_MODEL, type CourserModel } from './business/courser-lot'
+import { yardPartIcon } from './business/courser-yard'
 import { HearthFrame, H } from '../ui/hearth'
 
 // tier names + dial poles are canon (Magii 11-13); see courser-build.ts
@@ -87,10 +88,13 @@ export function GaragePanel({ open, onClose, build, setBuild, shop, fleet }: { o
               const can = shop ? canBuy(shop.ledger, slot, t) : { ok: true }
               const locked = !owned && !can.ok
               return (
-                <button key={t} disabled={locked} title={locked ? can.why : undefined}
+                <button key={t} data-part={`${slot}-${t}`} disabled={locked} title={locked ? can.why : undefined}
                   onClick={() => { if (!owned && shop) shop.buy(slot, t); setBuild({ ...build, [slot]: t }) }}
                   style={{ padding: '5px 0', borderRadius: 6, cursor: locked ? 'default' : 'pointer', font: '600 11px var(--font-game), system-ui', letterSpacing: '0.12em',
                     border: `1px solid ${on ? H.ember : H.rule}`, background: on ? 'rgba(200,100,42,0.14)' : 'rgba(255,250,235,0.5)', color: on ? H.emberLo : H.ink, opacity: locked ? 0.35 : 1 }}>
+                  {/* M344 s2: the yard's own part icon (stock = no part, no icon) */}
+                  {t > 0 && <img data-part-icon src={yardPartIcon(slot, t as 1 | 2 | 3)} alt="" width={22} height={22} style={{ display: 'block', margin: '0 auto 2px' }} />}
+                  {t === 0 && <div style={{ height: 24 }} />}
                   {tierLabel(slot, t)}
                   {!owned && <div style={{ fontSize: 9, opacity: 0.75, marginTop: 1 }}>{locked ? '🔒' : `${TIER_PRICE[t as 1 | 2 | 3]} M`}</div>}
                 </button>

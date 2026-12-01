@@ -1,7 +1,7 @@
 // THE COURSER LOTS (BETA M14 whole coursers; makes + models RULED 11-18): at Rune Hold's courser lot (Ashcombe) the real E opens
 // the lot with the Dray + the Tally; the Dray is bought (Marks drop by its price, the fleet owns it, still driving the Darter);
 // back in the courser, G opens the garage, the Dray is picked, and the live drive feel CHANGES (top speed) and the garage names it;
-// the map carries the lot's mark. The purse is seeded at the current LEDGER_SCALE (a fresh 1500 cannot afford a courser).
+// the map carries the lot's mark. M344 s2: the garage's 9 part buttons show the yard's part icons. The purse is seeded at the current LEDGER_SCALE (a fresh 1500 cannot afford a courser).
 //   npx tsx scripts/courserlot-check.mts [--url https://ather.games]
 import puppeteer from 'puppeteer-core'
 import { readFileSync, mkdirSync } from 'node:fs'
@@ -76,6 +76,9 @@ res.garagePanel = !!(await p.$('[data-panel="garage"]'))
 res.garage = await poll(async () => !!(await p.$('[data-panel="garage"] [data-courser="dray"]')), 15000)
 await p.evaluate(() => document.querySelector<HTMLElement>('[data-panel="garage"] [data-courser="dray"]')?.click()); await sleep(1500)
 res.garageTitle = await p.evaluate(() => (document.querySelector('[data-panel="garage"]')?.textContent ?? '').slice(0, 40))
+// M344 s2: every bought-tier button in the garage wears the yard's own loaded part icon; stock (tier 0) has none
+res.garageIcons = await p.evaluate(() => [...document.querySelectorAll('[data-panel="garage"] [data-part]')].map(b => { const i = b.querySelector('img[data-part-icon]') as HTMLImageElement | null; return i ? `${(b as HTMLElement).dataset.part}:${new URL(i.src).pathname}:${i.complete && i.naturalWidth > 0 ? 'ok' : 'broken'}` : `${(b as HTMLElement).dataset.part}:none` }))
+await p.screenshot({ path: `${out}/garage.png` })
 res.fleetAfterPick = await fleet()
 res.topDray = await top()
 await p.screenshot({ path: `${out}/dray.png` })
@@ -85,5 +88,7 @@ const fa = res.fleetAfterBuy as { owned: string[]; active: string } | null, fp =
 const pass = !!res.reach && !!res.panel && res.make === 'ashcombe' && (res.models as string[]).join() === 'dray,tally' && res.buy === true
   && res.marksAfter === SEED - DRAY.price && !!fa && fa.owned.includes('dray') && fa.active === 'darter' && res.again === true
   && !!res.hudInCar && !!res.garage && /Dray/.test(String(res.garageTitle)) && fp?.active === 'dray'
-  && (res.topDray as number) < (res.topDarter as number) - 2 && String(res.mapMarks ?? '').includes(KEY) && errs.length === 0
+  && (res.topDray as number) < (res.topDarter as number) - 2
+  && (res.garageIcons as string[]).length === 12 && (res.garageIcons as string[]).every(x => /^(core|trim|rune)-0:none$/.test(x) || /^(core|trim|rune)-([123]):\/open\/icons\/courser-\1-\2\.svg:ok$/.test(x))
+  && (res.garageIcons as string[]).filter(x => x.endsWith(':ok')).length === 9 && String(res.mapMarks ?? '').includes(KEY) && errs.length === 0
 await done(pass, pass ? 'PASS' : 'FAIL')
