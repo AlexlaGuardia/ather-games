@@ -36,6 +36,7 @@ const CANON = {
   W11card: 'Press "R" to draw your gun',   // canon 'Press "{key}" to draw your gun' with the default binding
   W11: 'R draws your gun, and the number beside it counts your rounds.',
   Fcard: 'Hold "F" for your mana skin',
+  F: 'F raises your mana skin while you hold it, and it takes the hits before you do.',   // lark bd0500a Morel MAIN, {key} = F by default
   W12card: 'Press "E" to reload', W12: 'Empty. Reload when you can.',
 }
 const overlay = (p: Page) => J(p, `/Click to (play|resume)/.test(document.body.innerText)`)
@@ -276,6 +277,7 @@ const clickSel = async (p: Page, sel: string) => { const h = await p.$(sel); if 
         await shot(p, 'f-mana-skin')
         await p.keyboard.down('KeyF'); await sleep(600); await p.keyboard.up('KeyF'); await sleep(600)
         ok(await walk(p) === null && (await tut(p))?.walk?.skin === 'done', 'F: F ends it, saved done')
+        ok(await poll(() => J(p, `window.__said.some(t => t.includes(${JSON.stringify(CANON.F)}))`), 4000), `F: Morel's line is said after, in the HUD (${JSON.stringify(await J(p, 'window.__said.slice(-3)'))})`)
       }
     }
     // W12: empty the clip (clicks fire)

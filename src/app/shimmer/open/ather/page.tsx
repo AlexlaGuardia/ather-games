@@ -159,7 +159,8 @@ import { gregMapCutscene, GREG_MAP_PANEL, GREG_MAP_CUTSCENE } from './greg-map-c
 import { useCutscene } from '../shared/cutscene-overlay'
 import { SCRIPT, cutsceneAt, currentBeat, guideHere, seedTutAt, type Ctx as TutCtx, type Target as TutTarget } from './tutorial-script'   // M251 s2: the tutorial director
 import { WalkLayer, useWalkStep } from './walk-layer'   // M351 s1: the guided walkthrough's lock-step (walkthrough.ts)
-import { walkNext, walkCalm, WALK_BLOCKS, type WalkBlockId } from './walkthrough'   // M351 s2: W6-W12's triggers
+import { walkNext, walkCalm, afterLine, WALK_BLOCKS, type WalkBlockId } from './walkthrough'   // M351 s2: W6-W12's triggers
+import { getKeymap, keyFor, keyName } from '../shared/keymap'   // M351: Morel's F line names the bound skin key
 import { setTutGuide, useTutGuide, tutGuide, markDrawn, TUT_OFF } from '../shared/tut-guide'
 import { getArrows, retireArrow, pinArrow } from '../shared/first-arrow'
 import { setBigOneNode } from './champion'
@@ -2485,7 +2486,7 @@ function AtherSliceGame() {
       <OpenSocial />   {/* M27: presence + invites + the Play together panel */}
       <BirthGate />
       <WalkLayer block={walkBlock} skill={risenSkill} ready={!panel && !tour && !cut.active() && !anyTalk} calm={fightCalm}
-        onEnd={(how, id) => { if (id === 'pack' || id === 'skills' || id === 'map') setPanel(null); const a = WALK_BLOCKS[id].sayAfter; if (how === 'done' && a) hudSay(a.line, 'morel') }} />   {/* M351 s1-s2 */}
+        onEnd={(how, id) => { if (id === 'pack' || id === 'skills' || id === 'map') setPanel(null); const a = afterLine(WALK_BLOCKS[id], c => keyName(keyFor(getKeymap(), c))); if (how === 'done' && a) hudSay(a, 'morel') }} />   {/* M351 s1-s2 */}
       {panel?.kind === 'pack' && <PackMenu tab={panel.tab} onTab={t => setPanel({ kind: 'pack', tab: t })} onClose={() => setPanel(null)} sel={litSlot(stance, inv)} isTouch={isTouch} />}
       {resuming && <LoadScreen side="ather" />}
       {merging && !resuming && <div data-cluster-merge style={{ position: 'absolute', inset: 0 }}><LoadScreen side="ather" /></div>}

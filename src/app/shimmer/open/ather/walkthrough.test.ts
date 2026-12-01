@@ -3,7 +3,7 @@
 // click is swallowed, Esc too (Alex 12-01: keep the lock); the last step saves the block done (Tut.walk); the director's 'walk' beat sits between
 // Greg's send and Bonn; the lines are lark batch 12-01d MAIN word for word (athernyx 8bb05b3, UNSIGNED; SKIP where canon is absent).
 import { existsSync, readFileSync } from 'node:fs'
-import { WALK_PACK, WALK_LINES, WALK_BLOCKS, WALK_IDS, decide, stepAfter, walkDone, markWalkDone, walkOwed, walkNext, walkCalm, walkGate, cardText, fightLastAt, WALK_CALM_S, type WalkInput, type WalkBlock, type WalkCtx } from './walkthrough'
+import { WALK_PACK, WALK_LINES, WALK_BLOCKS, WALK_IDS, decide, stepAfter, walkDone, markWalkDone, walkOwed, walkNext, walkCalm, walkGate, cardText, afterLine, fightLastAt, WALK_CALM_S, type WalkInput, type WalkBlock, type WalkCtx } from './walkthrough'
 import { MOREL_AMMO } from '../shared/morel-lines'
 import { GLADE_LINES } from './glade-tutorial-lines'
 import { freshTut, parseTut, type Tut } from './glade-tutorial'
@@ -110,6 +110,8 @@ ok(decide(MP, 1, key('KeyM')).to === 'block', 'W10: M again (close the map) is s
 onlyThese(GN, 0, ['KeyR'], [], 'W11')
 ok(decide(GN, 0, key('KeyR')).pass, 'W11: R reaches the page (it draws)')
 ok(GN.pausesFight === true && GN.sayAfter?.line === WALK_LINES.W11 && GN.sayAfter.speaker === 'Morel', 'W11 pauses the fight; Morel\'s line is said after R')
+ok(afterLine(WALK_BLOCKS.skin, c => c === 'KeyF' ? 'G' : '?') === WALK_LINES.F.replace('{key}', 'G') && WALK_BLOCKS.skin.sayAfter?.speaker === 'Morel', 'F: Morel says his line after the card, naming the BOUND skin key')
+ok(afterLine(GN, () => 'X') === WALK_LINES.W11 && afterLine(WALK_PACK, () => 'X') === null, 'afterLine: W11 has no {key}; a block with no sayAfter says nothing')
 ok(GN.steps[0].cardKey === 'KeyR' && cardText(GN.steps[0].card!, 'R') === 'Press "R" to draw your gun' && cardText(GN.steps[0].card!, 'G') === 'Press "G" to draw your gun', 'W11 card names the BOUND draw key')
 ok(!Object.values(WALK_BLOCKS).some(b => b.id !== 'gun' && b.pausesFight), 'only W11 pauses a fight')
 ok(Object.values(WALK_BLOCKS).every(b => b.steps.every(s => !s.card || (s.card.includes('{key}') && !!s.cardKey && s.keys.includes(s.cardKey)))), 'every card is data: a {key} template naming the bound key of the input that completes it')
@@ -198,6 +200,8 @@ if (existsSync(BATCH)) {
   ok(card('W11', 'Card MAIN') === WALK_LINES.W11card, `W11 card = canon (athernyx 8b1cc15: the bound draw key) [${card('W11', 'Card MAIN')}]`)
   ok(new RegExp('- \\*\\*MAIN:\\*\\* `([^`]+)`').exec(sec('Later'))?.[1] === cardText(WALK_LINES.Fcard, 'F'), `F card = canon [${new RegExp('- \\*\\*MAIN:\\*\\* `([^`]+)`').exec(sec('Later'))?.[1]}]`)
   ok(card('W12', 'Card MAIN') === cardText(WALK_LINES.W12card, 'E'), `W12 card = canon [${card('W12', 'Card MAIN')}]`)
+  const fMorel = /- \*\*Morel MAIN:\*\* MOREL: (.+)/.exec(sec('Later'))?.[1]?.trim()
+  ok(fMorel === WALK_LINES.F, `F Morel line = canon (lark bd0500a) [${fMorel}]`)
   ok(who('W12', 'MOREL') === WALK_LINES.W12, `W12 = canon (reused MOREL_AMMO.empty) [${who('W12', 'MOREL')}]`)
   ok(/TOOL_BEAT_LINES\.mouse/.test(sec('W6')), 'W6 folds M194 (canon says so)')
 }

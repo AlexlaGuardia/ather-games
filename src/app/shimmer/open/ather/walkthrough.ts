@@ -37,6 +37,9 @@ export interface WalkBlock { id: WalkBlockId; steps: readonly WalkStep[]; sayAft
   pausesFight?: boolean }
 /** the card as drawn: `{key}` -> the bound key's name */
 export const cardText = (card: string, keyName: string) => card.replace('{key}', keyName)
+/** Morel's line said after a block (HUD), `{key}` -> the bound key of the block's last step (the F line names the skin key) */
+export const afterLine = (b: WalkBlock, keyName: (code: string) => string): string | null =>
+  b.sayAfter ? cardText(b.sayAfter.line, keyName(b.steps[b.steps.length - 1]?.cardKey ?? '')) : null
 
 export const ADVANCE_KEYS = ['KeyE', 'Enter', 'Space'] as const
 export const WALK_LINES = {
@@ -56,6 +59,7 @@ export const WALK_LINES = {
   W11: 'R draws your gun, and the number beside it counts your rounds.',
   W12card: 'Press "{key}" to reload',
   Fcard: 'Hold "{key}" for your mana skin',   // the F card (lark 8b1cc15; F is a HOLD in the build: shared/use-skin-charge.ts)
+  F: '{key} raises your mana skin while you hold it, and it takes the hits before you do.',   // Morel after the F card (lark bd0500a, 12-01d MAIN, UNSIGNED)
   W12: MOREL_AMMO.empty,   // lark's reuse call: MAIN = the existing dry-clip line
 } as const
 
@@ -91,7 +95,7 @@ export const WALK_GUN: WalkBlock = { id: 'gun', pausesFight: true, sayAfter: { s
 ] }
 /** the F mana skin card (plan's 'later' list: first hit taken in the Wilds; Alex 12-01: on the NEXT hit after W11 is done, never
  *  stacked). Card only (no speaker line ruled); it keeps the no-lock-in-a-fight rule (shows once it is over). */
-export const WALK_SKIN: WalkBlock = { id: 'skin', steps: [
+export const WALK_SKIN: WalkBlock = { id: 'skin', sayAfter: { speaker: 'Morel', line: WALK_LINES.F }, steps: [
   { id: 'F1', card: WALK_LINES.Fcard, cardKey: 'KeyF', keys: ['KeyF'], pass: true, clicks: [] },
 ] }
 /** W12: the first dry clip. E reloads (the page gets it). */
