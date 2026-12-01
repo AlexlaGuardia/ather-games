@@ -49,6 +49,7 @@ import { toolPanel } from '../ather/tool-panel'
 import { ToolPanelView } from './tool-panel-view'
 import { useToolBeat } from '../ather/use-tool-beat'   // BETA M194: the tutorial points at the dial
 import { toolBeatLine } from '../ather/tool-beat'
+import { useWalkStep } from '../ather/walk-layer'   // M351 s2: W6 (Bonn's line) takes M194's prompt line while it is up
 import { usePadKind, usePadGlyph, setPadBrowsing } from './pad-bridge'
 import { ChordBars } from './chord-bars'   // BETA M188 s1: chordmates' health over your own
 import { createSkillSet, type SkillSet } from '../../engine/skills'
@@ -312,7 +313,8 @@ export function GameHud({ size, pose, marks, vitals, mana, tools, skills, entrie
   // M194: a newborn's first tool in hand = its dial glows + one line in the prompt slot, until a tool panel opens
   const hint = useToolBeat(T, OPEN_TOOL_FAMILIES, picked, mounted), padKind = usePadKind()
   // M233 s3b: the line keeps out while a menu/panel holds the input (at 390 it sat over the Clash result); the dial still glows
-  const allPrompts: readonly HudPromptLine[] = hint && !picked && input
+  const walkStep = useWalkStep()
+  const allPrompts: readonly HudPromptLine[] = hint && !picked && input && walkStep !== 'W6'
     ? [...prompts, { text: toolBeatLine(size === 'phone' ? 'touch' : padKind ? 'pad' : 'mouse'), data: { 'tool-beat': hint } }] : prompts
   const readouts = T.current && S.current ? OPEN_TOOL_FAMILIES.map(f => toolReadout(T.current!, S.current!, f, null)) : []
   const box = hudMapBox(size)

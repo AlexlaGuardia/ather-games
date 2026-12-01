@@ -3,8 +3,10 @@
 // click is swallowed; Esc ends the block; the last step saves the block done (Tut.walk); the director's 'walk' beat sits between
 // Greg's send and Bonn; the lines are lark batch 12-01d MAIN word for word (athernyx 8bb05b3, UNSIGNED; SKIP where canon is absent).
 import { existsSync, readFileSync } from 'node:fs'
-import { WALK_PACK, WALK_LINES, decide, stepAfter, walkDone, markWalkDone, type WalkInput } from './walkthrough'
-import { freshTut, parseTut } from './glade-tutorial'
+import { WALK_PACK, WALK_LINES, WALK_BLOCKS, WALK_IDS, decide, stepAfter, walkDone, markWalkDone, walkOwed, type WalkInput, type WalkBlock, type WalkCtx } from './walkthrough'
+import { MOREL_AMMO } from '../shared/morel-lines'
+import { GLADE_LINES } from './glade-tutorial-lines'
+import { freshTut, parseTut, type Tut } from './glade-tutorial'
 import { currentBeat, seedTutAt, SCRIPT } from './tutorial-script'
 
 let fails = 0, n = 0
@@ -75,5 +77,89 @@ if (existsSync(BATCH)) {
   ok(B.steps.every(s => !s.line || s.speaker === 'Morel'), 'every W1-W5 line is Morel\'s')
 } else console.log('SKIP canon lines: athernyx not on this machine')
 
+
+// ── M351 s2: W6-W12 ─────────────────────────────────────────────────────────────────────────────────────────────────────
+const ALL_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyI', 'KeyJ', 'KeyU', 'KeyM', 'KeyE', 'KeyR', 'KeyP', 'KeyQ', 'KeyF', 'Space', 'Enter', 'Digit1', 'Tab', 'KeyO', 'KeyH']
+const ALL_HITS = [null, 'advance', 'journal-tab', 'quest-line', 'tool-dial', 'skill-row', 'hollow-legend'] as const
+/** every key / click that registers at step i of block b: exactly `want` (and Esc ends) */
+function onlyThese(b: WalkBlock, i: number, wantKeys: string[], wantHits: (typeof ALL_HITS[number])[], tag: string) {
+  const keys = ALL_KEYS.filter(c => decide(b, i, key(c)).to === 'next'), hits = ALL_HITS.filter(h => decide(b, i, { kind: 'click', hit: h }).to === 'next')
+  ok(keys.join() === wantKeys.join(), `${tag}: only [${wantKeys}] keys register (got [${keys}])`)
+  ok(hits.join() === wantHits.join(), `${tag}: only [${wantHits}] clicks register (got [${hits}])`)
+  ok(decide(b, i, key('Escape')).to === 'end', `${tag}: Esc ends the block`)
+}
+const D = WALK_BLOCKS.dial, SK = WALK_BLOCKS.skills, MP = WALK_BLOCKS.map, GN = WALK_BLOCKS.gun, RL = WALK_BLOCKS.reload
+ok(WALK_IDS.join() === 'pack,dial,skills,map,gun,reload' && WALK_IDS.every(id => WALK_BLOCKS[id].id === id), 'six blocks, each under its own id')
+ok([D, SK, MP, GN, RL].map(b => b.steps.map(s => s.id).join('+')).join() === 'W6,W7+W8,W9+W10,W11+W11b,W12', 'W6-W12 in order, one block each')
+// W6: the pruner's dial only (the click lands on it: it opens the tool panel)
+onlyThese(D, 0, [], ['tool-dial'], 'W6')
+ok(decide(D, 0, { kind: 'click', hit: 'tool-dial' }).pass && D.steps[0].glow === 'tool-dial' && D.steps[0].speaker === 'Bonn', 'W6: the dial click reaches the dial; it glows; Bonn speaks')
+// W7 / W8
+onlyThese(SK, 0, ['KeyU'], [], 'W7')
+ok(decide(SK, 0, key('KeyU')).pass && SK.steps[0].card === 'Press U', 'W7: U reaches the page (it opens Skills); the card says Press U')
+onlyThese(SK, 1, ['KeyE', 'Space', 'Enter'], ['advance'], 'W8')
+ok(!decide(SK, 1, key('KeyE')).pass && SK.steps[1].glow === 'skill-row' && SK.steps[1].speaker === 'Morel', 'W8: E advances (consumed); the risen row glows; Morel')
+// W9 / W10
+onlyThese(MP, 0, ['KeyM'], [], 'W9')
+ok(decide(MP, 0, key('KeyM')).pass && MP.steps[0].card === 'Press M', 'W9: M reaches the page (it opens the map)')
+onlyThese(MP, 1, ['KeyE', 'Space', 'Enter'], ['advance'], 'W10')
+ok(MP.steps[1].glow === 'hollow-legend' && MP.steps[1].speaker === 'Chamomile', 'W10: the hollow ground lights; Chamomile')
+ok(!decide(MP, 1, key('KeyE')).pass, 'W10: E only advances (consumed: never an interact behind the map)')
+ok(decide(MP, 1, key('KeyM')).to === 'block', 'W10: M again (close the map) is swallowed')
+// W11
+onlyThese(GN, 0, ['KeyR'], [], 'W11')
+ok(decide(GN, 0, key('KeyR')).pass, 'W11: R reaches the page (it draws)')
+onlyThese(GN, 1, ['KeyE', 'Space', 'Enter'], ['advance'], 'W11b')
+ok(!decide(GN, 1, key('KeyE')).pass, 'W11b: E only advances Morel (never reaches the page as a reload / talk)')
+// W12
+onlyThese(RL, 0, ['KeyE'], [], 'W12')
+ok(decide(RL, 0, key('KeyE')).pass && stepAfter(RL, 0, decide(RL, 0, key('KeyE'))) === null, 'W12: E reaches the page (the reload) and ends the block')
+ok(RL.steps[0].line === MOREL_AMMO.empty, 'W12: reuses MOREL_AMMO.empty (lark reuse call)')
+// each block saved done, round trip
+const tAll = WALK_IDS.reduce((t, id) => markWalkDone(t, id), { ...freshTut(), greg: { welcome: true, moglins: true, spirits: true, wilds: true } })
+ok(WALK_IDS.every(id => walkDone(tAll, id)), 'every block saves done')
+const rt = parseTut(JSON.parse(JSON.stringify(tAll)))
+ok(WALK_IDS.every(id => rt?.walk?.[id] === 'done'), 'every block survives the save round trip')
+ok(parseTut(JSON.parse(JSON.stringify({ ...tAll, walk: { map: 'done', bogus: 'done' } })))?.walk?.pack === undefined, 'a save with only map done reads pack as owed (no bleed between ids)')
+ok(markWalkDone(t0, 'dial').dial === 'done', 'W6 done = the M194 tool beat done too (the dial stops glowing, Esc included)')
+
+// the triggers (walkOwed)
+const P: Tut = markWalkDone(t0, 'pack')   // a keeper who had W1-W5
+const c0: WalkCtx = { beat: 'bonn', zone: 'glade', risen: false, nearBig: false, handsFree: true, dry: false }
+const W = (t: Tut, c: Partial<WalkCtx>) => walkOwed(t, { ...c0, ...c })
+ok(W(t0, { beat: 'walk' }) === 'pack' && W(P, { beat: 'walk' }) === null, 'W1-W5: the director\'s walk beat, once')
+ok(W(P, {}) === null, 'nothing owed between triggers')
+ok(W({ ...P, gifts: ['pruner'] }, { beat: 'dial' }) === 'dial', 'W6: the director\'s dial beat (the pruner in its socket)')
+ok(W({ ...P, dial: 'done' }, { beat: 'dial' }) === null, 'W6: the dial already opened = not owed')
+ok(W(P, { beat: 'dial' }) === null, 'W6: a first tool that is not Bonn\'s pruner (the spike) keeps the plain M194 beat')
+ok(W(P, { risen: true }) === 'skills' && W(markWalkDone(P, 'skills'), { risen: true }) === null, 'W7: a skill rose, once')
+const inW: Tut = { ...P, m70: 'open' }
+ok(W(inW, { zone: 'wilds', beat: 'bigone' }) === 'map' && W(P, { zone: 'wilds', beat: 'chamomile' }) === null && W(inW, { zone: 'glade' }) === null, 'W9: in the Wilds after Chamomile\'s ask (not before, not in the Glade)')
+const mapped = markWalkDone(inW, 'map')
+ok(W(mapped, { zone: 'wilds', beat: 'bigone', nearBig: true }) === 'gun', 'W11: the big one in reach, hands free')
+ok(W(mapped, { zone: 'wilds', beat: 'bigone', nearBig: false }) === null && W(mapped, { zone: 'wilds', beat: 'bigone', nearBig: true, handsFree: false }) === null && W(mapped, { zone: 'wilds', beat: 'thanks', nearBig: true }) === null, 'W11: not out of reach, not with something in hand, not past the fight')
+ok(W(mapped, { zone: 'wilds', beat: 'bigone', dry: true, handsFree: false }) === 'reload' && W(markWalkDone(mapped, 'reload'), { zone: 'wilds', dry: true }) === null, 'W12: the first dry clip in the fight, once')
+ok(W({ ...mapped, m70: 'down' }, { zone: 'wilds', dry: true }) === null, 'W12: not once the fight is over')
+ok(W(inW, { zone: 'wilds', beat: 'bigone', dry: true, nearBig: true }) === 'reload', 'two due at once: the reload wins (a fight is on)')
+// old saves skip
+const old: Tut = { ...t0, gifts: ['pruner'], m70: 'open' }   // past W1-W5 without it (walk.pack absent)
+ok([W(old, { beat: 'dial' }), W(old, { risen: true }), W(old, { zone: 'wilds', beat: 'bigone', nearBig: true }), W(old, { zone: 'wilds', dry: true })].every(x => x === null), 'an old save past W1-W5 never gets W6-W12')
+ok(W({ ...P, fs: 'done' }, { risen: true }) === null && W({ ...P, live: false }, { risen: true }) === null, 'First Steps done / a legacy keeper: nothing')
+
+if (existsSync(BATCH)) {
+  const doc = readFileSync(BATCH, 'utf8')
+  const sec = (w: string) => doc.split(/\n### /).find(x => x.startsWith(`${w} `)) ?? ''
+  const who = (w: string, sp: string) => new RegExp(`- \\*\\*MAIN[^*]*:\\*\\* ${sp}: (.+)`).exec(sec(w))?.[1]?.trim()
+  const card = (w: string, k = 'MAIN') => new RegExp(`- \\*\\*${k}:\\*\\* \`([^\`]+)\``).exec(sec(w))?.[1]
+  ok(who('W6', 'BONN') === WALK_LINES.W6, `W6 = canon [${who('W6', 'BONN')}]`)
+  ok(card('W7') === WALK_LINES.W7 && card('W9') === WALK_LINES.W9, `W7 / W9 cards = canon [${card('W7')} / ${card('W9')}]`)
+  ok(who('W8', 'MOREL') === WALK_LINES.W8, `W8 = canon [${who('W8', 'MOREL')}]`)
+  ok(who('W10', 'CHAMOMILE') === WALK_LINES.W10 && GLADE_LINES['spread.map.first']?.text === WALK_LINES.W10, `W10 = canon = the SIGNED spread.map.first [${who('W10', 'CHAMOMILE')}]`)
+  ok(who('W11', 'MOREL') === WALK_LINES.W11, `W11 = canon [${who('W11', 'MOREL')}]`)
+  ok(card('W11', 'Card MAIN') === 'Hold R' && WALK_LINES.W11card === 'Press R', 'W11 card: canon says Hold R; the build says Press R (a hold STOWS, a tap draws; flagged for @lark)')
+  ok(card('W12', 'Card MAIN') === WALK_LINES.W12card, `W12 card = canon [${card('W12', 'Card MAIN')}]`)
+  ok(who('W12', 'MOREL') === WALK_LINES.W12, `W12 = canon (reused MOREL_AMMO.empty) [${who('W12', 'MOREL')}]`)
+  ok(/TOOL_BEAT_LINES\.mouse/.test(sec('W6')), 'W6 folds M194 (canon says so)')
+}
 console.log(`walkthrough: ${n - fails} pass, ${fails} fail`)
 if (fails) process.exit(1)

@@ -169,6 +169,9 @@ const tb = (k: K) => k.p.evaluate(() => (window as any).__tutBeat?.() ?? null) a
 // M350 (Alex 12-01): the '!' spot rides the compass too (its glare), so a bang / trail beat draws the compass with it (MEANING MOVED)
 const KIND_SET: Record<string, string> = { bang: 'bang,compass', trail: 'bang,compass,trail', arrow: 'arrow', dial: 'dial', none: '' }
 async function guide(k: K, tag: string, wantBeat: string | RegExp, settle = 1800) {
+  // M351 s2: a later walkthrough block (W7-W12: skills / map / gun / reload) that came up on the way is ended with Esc, as W1-W5 is
+  // at beat 6.5 (scripts/m351-walkthrough-check.mts walks them); the dial's W6 is left up: its click below is the dial beat's own
+  if (await k.p.evaluate(() => { const w = document.querySelector('[data-walk]')?.getAttribute('data-walk'); return !!w && w !== 'dial' })) { await k.p.keyboard.press('Escape'); await sleep(800) }
   let r = await tb(k)
   await poll(async () => { r = await tb(k); return !!r && (typeof wantBeat === 'string' ? r.beat === wantBeat : wantBeat.test(r.beat ?? '')) }, 12000)
   await sleep(settle); r = await tb(k)

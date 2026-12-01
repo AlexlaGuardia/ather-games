@@ -59,7 +59,7 @@ export interface Tut {
   dial?: 'done'
   /** M351 s1 (walkthrough.ts): the guided walkthrough's lock-step blocks done ('pack' = W1-W5). Absent = still owed (to a live
    *  tour keeper only: the director's 'walk' beat also passes once Bonn's pruner or talk is behind them). */
-  walk?: Partial<Record<'pack', 'done'>>
+  walk?: Partial<Record<'pack' | 'dial' | 'skills' | 'map' | 'gun' | 'reload', 'done'>>   // M351 s2: W6-W12's blocks
   /** M251 s2 (tutorial-script.ts beat 24): Greg has just folded the garden and the keeper has not stepped in yet ('owed'). Absent
    *  on every save from before it (and on every legacy keeper): their garden is never owed. */
   garden?: 'owed' | 'done'
@@ -156,6 +156,8 @@ export function gift(t: Tut, g: Gift): { t: Tut; fresh: boolean } {
 // worn tool (the signed tour hand-over, reused), then the first cut / break with it closes the quest. Order = the tour's (Bonn first).
 export type SkipGiver = 'bonn' | 'otto'
 export const SKIP_GIVERS: readonly SkipGiver[] = ['bonn', 'otto']
+/** M351 s2: the walkthrough's saved blocks (walkthrough.ts WALK_IDS; kept here so parseTut needs no import of it) */
+const WALK_KEYS = ['pack', 'dial', 'skills', 'map', 'gun', 'reload'] as const
 /** the skill each gift lights (rinsticks.ts sockets) */
 export const SKIP_SKILL: Readonly<Record<SkipGiver, 'forestry' | 'prospecting'>> = { bonn: 'forestry', otto: 'prospecting' }
 /** The quest is owed: a live keeper past the big one who never had this friend's tour gift talk, and has not tried the tool yet. */
@@ -217,7 +219,7 @@ export function parseTut(v: unknown): Tut | null {
     m70side: M70SIDES.includes(o.m70side as M70Side) ? o.m70side! : 'none',
     ...(o.fs === 'done' ? { fs: 'done' as const } : {}),
     ...(o.dial === 'done' ? { dial: 'done' as const } : {}),
-    ...(o.walk && typeof o.walk === 'object' && o.walk.pack === 'done' ? { walk: { pack: 'done' as const } } : {}),
+    ...(o.walk && typeof o.walk === 'object' && WALK_KEYS.some(k => o.walk![k] === 'done') ? { walk: Object.fromEntries(WALK_KEYS.filter(k => o.walk![k] === 'done').map(k => [k, 'done' as const])) } : {}),
     ...(o.garden === 'owed' || o.garden === 'done' ? { garden: o.garden } : {}),
     ...(o.bag === 'owed' || o.bag === 'done' ? { bag: o.bag } : {}),
     ...(o.bed === 'done' ? { bed: 'done' as const } : {}),

@@ -157,7 +157,8 @@ import { GregWildsMap } from './greg-wilds-map'   // M236: Greg's Wilds map
 import { gregMapCutscene, GREG_MAP_PANEL, GREG_MAP_CUTSCENE } from './greg-map-cutscene'   // M251 s3a: ...as a cutscene
 import { useCutscene } from '../shared/cutscene-overlay'
 import { SCRIPT, cutsceneAt, currentBeat, guideHere, seedTutAt, type Ctx as TutCtx, type Target as TutTarget } from './tutorial-script'   // M251 s2: the tutorial director
-import { WalkLayer } from './walk-layer'   // M351 s1: the guided walkthrough's lock-step (walkthrough.ts)
+import { WalkLayer, useWalkStep } from './walk-layer'   // M351 s1: the guided walkthrough's lock-step (walkthrough.ts)
+import { walkOwed, BIG_REACH_M, type WalkBlockId } from './walkthrough'   // M351 s2: W6-W12's triggers
 import { setTutGuide, useTutGuide, tutGuide, markDrawn, TUT_OFF } from '../shared/tut-guide'
 import { getArrows, retireArrow, pinArrow } from '../shared/first-arrow'
 import { setBigOneNode } from './champion'
@@ -901,7 +902,7 @@ function AtherSliceGame() {
   }, [zone.kind, ww, nodeOwner, infectedSet, allNodes, viewMap]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {   // M70 s2: spread.map.first, Chamomile's line the first time the spread map is opened with ground uncovered (once)
     if (panel?.kind !== 'map' || guestRef.current.still()) return   // M156 s2: not over another keeper's Wilds
-    const f = firstLook(smapRef.current); if (f.fire) { setSmap(f.m); hudSay(`Chamomile: ${firstLine()}`, 'info', 7) }
+    const f = firstLook(smapRef.current); if (f.fire) { setSmap(f.m); if (walkBlockRef.current !== 'map') hudSay(`Chamomile: ${firstLine()}`, 'info', 7) }   // M351 s2: W10 says it under the lock
   }, [panel?.kind]) // eslint-disable-line react-hooks/exhaustive-deps
   const hereOff = useMemo(() => { const t = ww?.byName.get(hereTile); return t ? { x: t.tx * TILE_M, z: t.ty * TILE_M } : { x: 0, z: 0 } }, [ww, hereTile])
   const groundRef = useRef<(x: number, z: number) => string | null>(() => null)
@@ -2096,6 +2097,31 @@ function AtherSliceGame() {
     tick(); const id = setInterval(tick, 500); addEventListener(TUT_EVENT, tick)
     return () => { clearInterval(id); removeEventListener(TUT_EVENT, tick); setTutGuide(TUT_OFF); setBigOneNode(null) }
   }, [allNodes])   // eslint-disable-line react-hooks/exhaustive-deps
+  // ── M351 s2: WHICH WALKTHROUGH BLOCK IS OWED (walkthrough.ts walkOwed, pure + tested). Twice a second, off the director's beat
+  // and the world: a skill that rose this session (W7, the row W8 lights), the big one in reach with nothing in hand (W11), a gun
+  // out on an empty clip (W12). The layer starts the block once the screen is free.
+  const [walkBlock, setWalkBlock] = useState<WalkBlockId | null>(null), [risenSkill, setRisenSkill] = useState<string | null>(null)
+  const walkBlockRef = useRef(walkBlock); walkBlockRef.current = walkBlock
+  const skillBase = useRef<Record<string, number> | null>(null)
+  useEffect(() => {
+    const tick = () => {
+      const k = openSkills() as unknown as Record<string, { level: number; xp: number }>, score = (id: string) => k[id].level * 1e9 + k[id].xp
+      if (!skillBase.current) skillBase.current = Object.fromEntries(Object.keys(k).map(id => [id, score(id)]))
+      const rose = Object.keys(k).find(id => score(id) > (skillBase.current![id] ?? 0)) ?? null
+      if (rose) setRisenSkill(r => r ?? rose)
+      const t = loadTut(), g = tutGuide(), zk = zoneRef.current, p = poseRef.current, c = chudRef.current
+      const big = t.m70node ? allNodes.find(n => n.id === t.m70node) : undefined
+      setWalkBlock(walkOwed(t, {
+        beat: g.on ? g.beat : null, zone: zk === 'glade' || zk === 'wilds' || zk === 'plot' ? zk : 'other', risen: !!rose,
+        nearBig: !!big && Math.hypot(big.x - p.x, big.z - p.z) < BIG_REACH_M, handsFree: stanceRef.current.kind === 'stowed',
+        dry: stanceRef.current.kind === 'weapon' && !!c && !c.reloading && c.ammo === 0,
+      }))
+    }
+    tick(); const id = setInterval(tick, 500); addEventListener(TUT_EVENT, tick)
+    return () => { clearInterval(id); removeEventListener(TUT_EVENT, tick) }
+  }, [allNodes])   // eslint-disable-line react-hooks/exhaustive-deps
+  const walkStep = useWalkStep()
+  const anyTalk = !!(talkNode ?? friendTalkNode ?? settlerTalkNode ?? tourNode)   // a talk up = the block waits for it to close
   // ?tut=debug (owner or dev only): the beat now, jump to a beat (the save as it stands when that beat begins), reset
   const isOwner = useIsOwner()
   const [tutDebug, setTutDebug] = useState(false)
@@ -2451,7 +2477,8 @@ function AtherSliceGame() {
       {optionsOpen && <OpenOptions onClose={() => setOptionsOpen(false)} inGarden={zone.kind === 'plot'} />}
       <OpenSocial />   {/* M27: presence + invites + the Play together panel */}
       <BirthGate />
-      <WalkLayer block={tg.on && tg.beat === 'walk' ? 'pack' : null} ready={!panel && !tour && !cut.active()} onEnd={() => setPanel(null)} />   {/* M351 s1 */}
+      <WalkLayer block={walkBlock} skill={risenSkill} ready={!panel && !tour && !cut.active() && !anyTalk}
+        onEnd={(_, id) => { if (id === 'pack' || id === 'skills' || id === 'map') setPanel(null) }} />   {/* M351 s1-s2 */}
       {panel?.kind === 'pack' && <PackMenu tab={panel.tab} onTab={t => setPanel({ kind: 'pack', tab: t })} onClose={() => setPanel(null)} sel={litSlot(stance, inv)} isTouch={isTouch} />}
       {resuming && <LoadScreen side="ather" />}
       {merging && !resuming && <div data-cluster-merge style={{ position: 'absolute', inset: 0 }}><LoadScreen side="ather" /></div>}
@@ -2476,10 +2503,10 @@ function AtherSliceGame() {
           </div>
         </div>
       )}
-      {!isLocked && !panel && !optionsOpen && !isTouch && !padKind && played && !building && (   /* M210 s1: not over the planning table's builder */
+      {!isLocked && !panel && !optionsOpen && !isTouch && !padKind && played && !building && !walkStep && (   /* M351 s2: never under a walkthrough lock */   /* M210 s1: not over the planning table's builder */
         <div style={{ position: 'absolute', left: '50%', top: '42%', transform: 'translateX(-50%)', padding: '7px 16px', borderRadius: 999, background: 'rgba(12,16,20,0.66)', color: '#f4efe2', font: '600 12px system-ui', letterSpacing: '0.16em', textTransform: 'uppercase', pointerEvents: 'none' }}>Click to resume</div>
       )}
-      {!isLocked && !panel && !isTouch && !padKind && !played && (
+      {!isLocked && !panel && !isTouch && !padKind && !played && !walkStep && (
         <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', pointerEvents: 'none' }}>
           <div style={{ padding: '18px 24px', borderRadius: 10, background: 'rgba(12,16,20,0.72)', color: '#eef3f6', font: '14px system-ui, sans-serif', lineHeight: 1.6, textAlign: 'center', maxWidth: 540 }}>
             <div style={{ font: '600 13px system-ui', letterSpacing: '0.18em', textTransform: 'uppercase', marginBottom: 6 }}>Ather · your plot and the Wilds</div>

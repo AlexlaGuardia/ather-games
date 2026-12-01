@@ -3,19 +3,22 @@
 // glow, at most one speaker line. Every other input is swallowed (walk-layer.tsx asks `decide` first, in the capture phase). The
 // last step unlocks and the block is saved done in the tutorial's own record (Tut.walk, open.tutorial.v1), never again.
 // Esc during a lock ENDS the block (unlocks, saved done): a stuck newborn is never trapped (hub call 12-01, Alex may overrule).
-// W6-W12 are DATA later: a new block here + its trigger in tutorial-script.ts.
+// M351 s2: W6-W12 = five more blocks (dial, skills, map, gun, reload), each with its trigger in walkOwed (the page feeds it the
+// world: the director's beat, the zone, a skill that just rose, the big one in reach, a dry clip). A later block is owed only to a
+// keeper who had the first one (walk.pack done): an old save already past a trigger never gets it.
 // ★ PURE. Lines = lark batch 12-01d MAIN (athernyx 8bb05b3, UNSIGNED; walkthrough.test reads them off the canon file).
 import type { Tut } from './glade-tutorial'
+import { MOREL_AMMO } from '../shared/morel-lines'
 
 /** a thing a step may point at / accept a click on; walk-layer.tsx maps each to its DOM selector */
-export type WalkTarget = 'advance' | 'journal-tab' | 'quest-line'
-export type WalkBlockId = 'pack'
+export type WalkTarget = 'advance' | 'journal-tab' | 'quest-line' | 'tool-dial' | 'skill-row' | 'hollow-legend'
+export type WalkBlockId = 'pack' | 'dial' | 'skills' | 'map' | 'gun' | 'reload'
 export interface WalkStep {
   /** the beat id from the plan (W1, W2 ...) */
   id: string
   /** a key card in the centre (functional UI) */
   card?: string
-  speaker?: 'Morel'
+  speaker?: 'Morel' | 'Bonn' | 'Chamomile'
   line?: string
   /** the ONE thing lit */
   glow?: WalkTarget
@@ -33,6 +36,17 @@ export const WALK_LINES = {
   W2: 'Your pack keeps what you pick up, and what you find out along the way.',
   W4: 'This is where you keep track of what you are doing.',
   W5: 'Follow a quest and a trail lights the way. Try the one that is here.',
+  W6: 'Click the glowing dial and you will see what your pruner is for.',   // Bonn; folds M194's TOOL_BEAT_LINES.mouse
+  W7: 'Press U',
+  W8: 'That one just rose. Work at a thing and its skill grows, and better tools open up.',
+  W9: 'Press M',
+  W10: 'See that on your map? Hollow ground. It creeps if nobody pushes it back.',   // Chamomile, SIGNED spread.map.first (reused)
+  // ⚠ lark's card MAIN is `Hold R`, but in the build a HOLD of R stows (shared/stance.ts holdR) and a TAP draws: the functional
+  //   label says what works. Flagged for @lark.
+  W11card: 'Press R',
+  W11: 'R draws your gun, and the number beside it counts your rounds.',
+  W12card: 'Press E',
+  W12: MOREL_AMMO.empty,   // lark's reuse call: MAIN = the existing dry-clip line
 } as const
 
 /** W1-W5 (Alex's own sequence): Greg's send -> Press I -> the pack (Morel) -> the Journal tab glows -> Morel -> follow the one quest. */
@@ -46,7 +60,30 @@ export const WALK_PACK: WalkBlock = {
     { id: 'W5', speaker: 'Morel', line: WALK_LINES.W5, glow: 'quest-line', keys: ADVANCE_KEYS, clicks: ['quest-line', 'advance'] },
   ],
 }
-export const WALK_BLOCKS: Readonly<Record<WalkBlockId, WalkBlock>> = { pack: WALK_PACK }
+/** W6 (folds M194): Bonn's pruner is in its socket; click its glowing dial (the click opens the tool panel, which clears M194). */
+export const WALK_DIAL: WalkBlock = { id: 'dial', steps: [
+  { id: 'W6', speaker: 'Bonn', line: WALK_LINES.W6, glow: 'tool-dial', keys: [], clicks: ['tool-dial'] },
+] }
+/** W7-W8: the first skill XP. Press U (the pack opens on Skills), then Morel over the row that rose. */
+export const WALK_SKILLS: WalkBlock = { id: 'skills', steps: [
+  { id: 'W7', card: WALK_LINES.W7, keys: ['KeyU'], pass: true, clicks: [] },
+  { id: 'W8', speaker: 'Morel', line: WALK_LINES.W8, glow: 'skill-row', keys: ADVANCE_KEYS, clicks: ['advance'] },
+] }
+/** W9-W10: in the Wilds after Chamomile's ask. Press M, then her signed line over the hollow ground's legend. */
+export const WALK_MAP: WalkBlock = { id: 'map', steps: [
+  { id: 'W9', card: WALK_LINES.W9, keys: ['KeyM'], pass: true, clicks: [] },
+  { id: 'W10', speaker: 'Chamomile', line: WALK_LINES.W10, glow: 'hollow-legend', keys: ADVANCE_KEYS, clicks: ['advance'] },
+] }
+/** W11: the big one in reach, nothing in hand. R draws (the page gets it), then Morel on the rounds. */
+export const WALK_GUN: WalkBlock = { id: 'gun', steps: [
+  { id: 'W11', card: WALK_LINES.W11card, keys: ['KeyR'], pass: true, clicks: [] },
+  { id: 'W11b', speaker: 'Morel', line: WALK_LINES.W11, keys: ADVANCE_KEYS, clicks: ['advance'] },
+] }
+/** W12: the first dry clip. E reloads (the page gets it). */
+export const WALK_RELOAD: WalkBlock = { id: 'reload', steps: [
+  { id: 'W12', card: WALK_LINES.W12card, speaker: 'Morel', line: WALK_LINES.W12, keys: ['KeyE'], pass: true, clicks: [] },
+] }
+export const WALK_BLOCKS: Readonly<Record<WalkBlockId, WalkBlock>> = { pack: WALK_PACK, dial: WALK_DIAL, skills: WALK_SKILLS, map: WALK_MAP, gun: WALK_GUN, reload: WALK_RELOAD }
 
 export type WalkInput = { kind: 'key'; code: string } | { kind: 'click'; hit: WalkTarget | null }
 /** what the lock does with one input at step `i`:
@@ -70,5 +107,37 @@ export const stepAfter = (block: WalkBlock, i: number, v: WalkVerdict): number |
 
 /** the block is saved done (same object when nothing changes) */
 export const walkDone = (t: Tut | null, id: WalkBlockId): boolean => !!t?.walk?.[id]
-export const markWalkDone = (t: Tut, id: WalkBlockId): Tut => (t.walk?.[id] === 'done' ? t : { ...t, walk: { ...t.walk, [id]: 'done' } })
-export const WALK_IDS: readonly WalkBlockId[] = ['pack']
+/** W6 folds M194: the dial block done = the tool beat done too (Esc included: the dial stops glowing) */
+export const markWalkDone = (t: Tut, id: WalkBlockId): Tut => (t.walk?.[id] === 'done' && (id !== 'dial' || t.dial === 'done') ? t
+  : { ...t, walk: { ...t.walk, [id]: 'done' }, ...(id === 'dial' ? { dial: 'done' as const } : {}) })
+export const WALK_IDS: readonly WalkBlockId[] = ['pack', 'dial', 'skills', 'map', 'gun', 'reload']
+
+/** What the page sees (twice a second): the director's beat, the zone, and the world facts the later triggers need. */
+export interface WalkCtx {
+  beat: string | null
+  zone: 'glade' | 'wilds' | 'plot' | 'other'
+  /** a skill's XP rose this session (W7) */
+  risen: boolean
+  /** within reach of the big one (W11) */
+  nearBig: boolean
+  /** nothing in hand (W11) */
+  handsFree: boolean
+  /** a gun out, its clip empty (W12) */
+  dry: boolean
+}
+/** The block owed NOW, or null. W1-W5 = the director's 'walk' beat. The rest only for a live keeper still in First Steps who had
+ *  W1-W5 (an old save past a trigger skips the block), each once. Order = which one wins when two are due at once. */
+export function walkOwed(t: Tut | null, c: WalkCtx): WalkBlockId | null {
+  if (!t || !t.live) return null
+  if (c.beat === 'walk') return walkDone(t, 'pack') ? null : 'pack'
+  if (t.fs === 'done' || !walkDone(t, 'pack')) return null
+  const owe = (id: WalkBlockId, when: boolean) => when && !walkDone(t, id)
+  if (owe('dial', c.beat === 'dial' && t.dial !== 'done' && t.gifts.includes('pruner'))) return 'dial'   // Bonn's pruner (not a spike first)
+  if (owe('reload', c.zone === 'wilds' && t.m70 === 'open' && c.dry)) return 'reload'
+  if (owe('gun', c.zone === 'wilds' && c.beat === 'bigone' && c.nearBig && c.handsFree)) return 'gun'
+  if (owe('map', c.zone === 'wilds' && t.m70 !== 'none')) return 'map'
+  if (owe('skills', c.risen)) return 'skills'
+  return null
+}
+/** within this many metres of the big one = "in reach" (W11): close enough to see it, before its fight starts */
+export const BIG_REACH_M = 45
