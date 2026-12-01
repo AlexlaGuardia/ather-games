@@ -48,16 +48,31 @@ export function ownedWhy(cur: EquippedTool | undefined, id: string): string | nu
   return want.tier === have.tier ? `You already have the ${have.name}.` : `Your ${have.name} is better.`
 }
 
+// ★ M354 (Alex 12-01): the skill's LEVEL unlocks crafting each tier: 5 = Goldwood, 10 = Shimmeroak, 20 = Starwillow. The gate is
+//   the focus's OWN skill (a pruner reads Forestry, a spike Prospecting). Keyed by the engine's tier, so both ladders share it.
+export const TIER_LEVEL: Readonly<Record<number, number>> = { 1: 5, 2: 10, 3: 20 }
+/** the skill level a keeper needs to make tool `id` (0 = no gate) */
+export const levelNeed = (id: string) => TIER_LEVEL[TOOL_DEFS[id]?.tier ?? 0] ?? 0
+export const SKILL_LABEL: Record<FocusSkill, string> = { forestry: 'Forestry', prospecting: 'Prospecting' }
+/** M354: the locked line when `level` is short of tool `id`'s gate, else null. Reuses the Catalog's "Forestry N" hint (workshop.tsx
+ *  WOOD_GATE card); words = plain label, for @lark. */
+export function levelWhy(id: string, level: number): string | null {
+  const need = levelNeed(id), skill = TOOL_DEFS[id]?.skillId as FocusSkill
+  return level >= need ? null : `${SKILL_LABEL[skill] ?? skill} ${need}`
+}
+
 export type Make = { ok: true; works: Works; inv: Inv; tools: EquippedTools } | { ok: false; why: string }
 /** Make + equip a focus at its bench: inputs from the room's store first, then the bag (like makeRinstick). Refused,
- *  spending nothing, at or below the tier in hand (ownedWhy). */
-export function makeFocus(w: Works, roomId: string, inv: Inv, tools: EquippedTools, id: string): Make {
+ *  spending nothing, at or below the tier in hand (ownedWhy), or below the tier's skill level (`level` = the focus's skill, M354). */
+export function makeFocus(w: Works, roomId: string, inv: Inv, tools: EquippedTools, id: string, level: number): Make {
   const def = TOOL_DEFS[id], r = w.rooms.find(x => x.id === roomId)
   const skill = def?.skillId as FocusSkill
   if (!def || def.basic || !(skill in FOCUSES) || !FOCUSES[skill].includes(id) || !r || r.kind !== BENCH[skill]) return { ok: false, why: '' }
   const cur = tools[skill]
   const owned = ownedWhy(cur, id)
   if (owned) return { ok: false, why: owned }
+  const locked = levelWhy(id, level)   // M354: the skill level unlocks the tier (spend path; the greyed Make is only a display)
+  if (locked) return { ok: false, why: locked }
   let stacks = roomStore(r).stacks.map(s => ({ ...s })), bag: Inv | null = inv
   for (const c of def.recipe) {
     const inStore = stacks.reduce((a, s) => a + (s.id === c.itemId ? s.n : 0), 0)

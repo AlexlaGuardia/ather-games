@@ -21,7 +21,7 @@ import { countOf, itemDef, give, makeBait, BAIT_FROM, baitYield, HOTBAR, SLOTS, 
 import { hudSay } from '../shared/hud-say'
 import { landContractsNow } from '../business/contracts'   // M115 s2: season-contract deliveries land in the bank
 import { GROUND_Y, squareAt, sqId, loadGarden, plotHeightAt, GREG } from './plot'
-import { forestryLevel } from './forestry'
+import { forestryLevel, openLevel } from './forestry'
 import { connectedPieces, extractBlueprint, fitsPad } from './plot-blueprint'
 import { LOT_W, LOT_D, GLADE_LOTS } from './moonwell-glade'
 import { slabsGeometry } from './roof-slabs'   // BETA M299
@@ -93,7 +93,7 @@ import { STATION_VOICE, stationSounds, type BenchSnap } from './station-sound'  
 import { play as sfx, statusOf as sfxStatus } from '../shared/sfx'
 import { BREW } from './alchemy'
 import { RINSTICKS, makeRinstick, loadTools, saveTools, rinstickName, easeOf } from './rinsticks'
-import { FOCUSES, BENCH, makeFocus, reachOf, focusName, type FocusSkill } from './focuses'
+import { FOCUSES, BENCH, makeFocus, reachOf, focusName, levelWhy, type FocusSkill } from './focuses'
 import { EDGE, EDGE_METALS, EDGE_TOOLS, FIT_METAL, EDGE_TEXT, canTakeEdge, edgeOn, edgeLeft, fitEdge, warnAt, type EdgeFamily, repairCost, repairEdge, repairAllPlan, repairAll, costText, REPAIR_TEXT } from './edges'   // M134 s1 + s2
 import { METAL_RING } from '../../ui/tool-stage'
 import { TOOL_DEFS } from '../../engine/tools'
@@ -2262,6 +2262,7 @@ function FocusList({ r, inv, skill }: { r: Room; inv: ReturnType<typeof useInv>;
   const [tools, setTools] = useState(() => loadTools())
   const cur = tools[skill]
   const fam = skill === 'forestry' ? 'Pruners' : 'Spikes', node = skill === 'forestry' ? 'tree' : 'crystal'
+  const lvl = openLevel(skill)   // M354: the skill's level unlocks each tier (focuses.ts TIER_LEVEL)
   return (
     <div data-focuses={skill}>
       <div style={lab}>{fam}</div>
@@ -2270,14 +2271,14 @@ function FocusList({ r, inv, skill }: { r: Room; inv: ReturnType<typeof useInv>;
       </div>
       <div style={{ display: 'grid', gap: 6 }}>
         {FOCUSES[skill].map(id => {
-          const d = TOOL_DEFS[id], have = d.recipe.every(c => benchCount(r, inv, c.itemId) >= c.count)
+          const d = TOOL_DEFS[id], have = d.recipe.every(c => benchCount(r, inv, c.itemId) >= c.count), locked = levelWhy(id, lvl)
           return (
-            <div key={id} data-focus={id} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div key={id} data-focus={id} data-locked={locked ? 'level' : undefined} style={{ display: 'flex', alignItems: 'center', gap: 10, opacity: locked ? 0.6 : 1 }}>
               <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, color: H.ink }}>
-                {d.name} <span style={{ color: H.inkSoft, fontSize: 12 }}>· {d.recipe.map(c => `${c.count} ${itemDef(c.itemId).name} (${benchCount(r, inv, c.itemId)})`).join(' + ')} · reaches tier {d.tier + 1} · XP ×{d.xpBonus}</span>
+                {d.name} <span style={{ color: H.inkSoft, fontSize: 12 }}>· {locked ? <b data-focus-need>{locked}</b> : null}{locked ? ' · ' : null}{d.recipe.map(c => `${c.count} ${itemDef(c.itemId).name} (${benchCount(r, inv, c.itemId)})`).join(' + ')} · reaches tier {d.tier + 1} · XP ×{d.xpBonus}</span>
               </span>
-              <HearthButton small disabled={!have} onClick={() => {
-                const m = makeFocus(getW(), r.id, getInv(), loadTools(), id)
+              <HearthButton small disabled={!have || !!locked} onClick={() => {
+                const m = makeFocus(getW(), r.id, getInv(), loadTools(), id, openLevel(skill))
                 if (!m.ok) { if (m.why) hudSay(m.why, 'info'); return }
                 setWorks(m.works); setInv(m.inv); saveTools(m.tools, true); setTools(m.tools); hudSay(`${d.name} · in hand when you work a ${node}.`, 'item')
               }}>Make</HearthButton>

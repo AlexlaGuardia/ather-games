@@ -1,7 +1,7 @@
 // Run: npx tsx src/app/shimmer/open/ather/focuses.test.ts
 // Blades + spikes (ather/focuses.ts, BETA M17): the engine's ladder at its bench, the rungs (M136; costs per node are channel.test's),
 // the xpBonus, the bench's refusals at or below the tier in hand, and that nothing wears (M133).
-import { FOCUSES, BENCH, rungOf, reachOf, bonusXp, makeFocus, ownedWhy, focusName } from './focuses'
+import { FOCUSES, BENCH, rungOf, reachOf, bonusXp, makeFocus, ownedWhy, focusName, levelNeed, levelWhy, TIER_LEVEL } from './focuses'
 import { TOOL_DEFS, ensureBasicTools, makeBasicTool } from '../../engine/tools'
 import { freshWorks, type Works, type Room } from './rooms'
 import { newInv, give, countOf, OPEN_ITEMS, type Inv } from '../shared/inventory'
@@ -28,25 +28,25 @@ const mason: Room = { id: 'stonemason-1', kind: 'stonemason', x: 9, z: 0, q: 0, 
 const W: Works = { ...freshWorks(), rooms: [carp, mason] }
 const T0 = ensureBasicTools({})
 ok(BENCH.forestry === 'carpentry' && BENCH.prospecting === 'carpentry', 'bench: M185 s1 (RULED c73ab4e) the spike shaft is wood, made at the carpenter')
-const m = makeFocus(W, carp.id, bag(['goldwood_plank', 4], ['goldwood_bark', 3]), T0, 'goldwood_blade')
+const m = makeFocus(W, carp.id, bag(['goldwood_plank', 4], ['goldwood_bark', 3]), T0, 'goldwood_blade', 99)
 ok(m.ok && m.tools.forestry?.toolId === 'goldwood_blade' && m.tools.forestry.usesRemaining === TOOL_DEFS.goldwood_blade.durability, 'make: no fresh Goldwood Blade equipped')
 ok(m.ok && countOf(m.inv, 'goldwood_plank') === 2 && countOf(m.inv, 'goldwood_bark') === 0 && !m.works.rooms[0].store?.length, 'make: not store-first (3 planks from the room, 2 from the bag)')
 ok(m.ok && m.tools.prospecting?.toolId === T0.prospecting?.toolId, 'make: a blade touched the spike slot')
-ok(!makeFocus(W, mason.id, bag(['goldwood_plank', 9], ['goldwood_bark', 9]), T0, 'goldwood_blade').ok, 'bench: a blade made at the Stonery')
-ok(!makeFocus(W, carp.id, bag(['goldwood_plank', 1]), T0, 'goldwood_blade').ok, 'make: short inputs not refused')
-ok(!makeFocus(W, mason.id, bag(['goldwood_plank', 9], ['raw_mana_shard', 9]), T0, 'goldwood_spike').ok, 'bench: a spike made at the Stonery (M185: the carpenter now)')
-const s = makeFocus(W, carp.id, bag(['goldwood_plank', 4], ['raw_mana_shard', 6]), T0, 'goldwood_spike')
+ok(!makeFocus(W, mason.id, bag(['goldwood_plank', 9], ['goldwood_bark', 9]), T0, 'goldwood_blade', 99).ok, 'bench: a blade made at the Stonery')
+ok(!makeFocus(W, carp.id, bag(['goldwood_plank', 1]), T0, 'goldwood_blade', 99).ok, 'make: short inputs not refused')
+ok(!makeFocus(W, mason.id, bag(['goldwood_plank', 9], ['raw_mana_shard', 9]), T0, 'goldwood_spike', 99).ok, 'bench: a spike made at the Stonery (M185: the carpenter now)')
+const s = makeFocus(W, carp.id, bag(['goldwood_plank', 4], ['raw_mana_shard', 6]), T0, 'goldwood_spike', 99)
 ok(s.ok && s.tools.prospecting?.toolId === 'goldwood_spike' && countOf(s.inv, 'raw_mana_shard') === 0 && countOf(s.inv, 'goldwood_plank') === 3, 'make: the Goldwood Spike at the carpenter (shaft + raw mana shards)')
 // M133: tools are permanent, so the bench refuses (spending nothing) a lower tier and the same one again; a higher one is made
 const full = bag(['goldwood_plank', 9], ['goldwood_bark', 9])
 const better = { ...T0, forestry: { toolId: 'shimmeroak_blade', usesRemaining: 4, xpBonus: 1.2 } }
-const down = makeFocus(W, carp.id, full, better, 'goldwood_blade')
+const down = makeFocus(W, carp.id, full, better, 'goldwood_blade', 99)
 ok(!down.ok && down.why === 'Your Shimmeroak Pruner is better.', 'M133: a lower tier is not plainly refused: ' + JSON.stringify(!down.ok && down.why))
-const same = makeFocus(W, carp.id, full, { ...T0, forestry: gold }, 'goldwood_blade')
+const same = makeFocus(W, carp.id, full, { ...T0, forestry: gold }, 'goldwood_blade', 99)
 ok(!same.ok && same.why === 'You already have the Goldwood Pruner.', 'M133: the same tier again is not refused as owned')
 ok(ownedWhy(gold, 'shimmeroak_blade') === null && ownedWhy(worn, 'goldwood_blade') === null && ownedWhy(undefined, 'goldwood_blade') === null, 'M133: an upgrade refused')
 const upIn = TOOL_DEFS.shimmeroak_blade.recipe.reduce<Inv>((a, c) => give(a, c.itemId, c.count).inv, newInv(16))
-ok(makeFocus(W, carp.id, upIn, { ...T0, forestry: gold }, 'shimmeroak_blade').ok, 'M133: the next tier up is not made over the one in hand')
+ok(makeFocus(W, carp.id, upIn, { ...T0, forestry: gold }, 'shimmeroak_blade', 99).ok, 'M133: the next tier up is not made over the one in hand')
 
 // BETA M69 (Magii 43fef80 #5): the forestry tool is a PRUNER. Ids stay *_blade so saves keep their tool (no migration);
 // every name a player reads says pruner, never blade.
@@ -59,6 +59,25 @@ ok(focusName(undefined, 'forestry') === 'Worn Pruner', 'M69: the empty forestry 
 const forestryItems = ITEMS.filter(i => FOCUSES.forestry.includes(i.id))
 ok(forestryItems.length === 3 && forestryItems.every(i => /Pruner/.test(i.name) && !/blade/i.test(i.name + ' ' + i.description)), 'M69: a pruner item still reads blade')
 ok(TAB_LABEL.blades === 'Pruners', 'M69: the Carpentry bench tab still says Blades')
+
+// M354 (Alex 12-01): the skill level unlocks crafting each tier, 5 = Goldwood, 10 = Shimmeroak, 20 = Starwillow (both families)
+ok(TIER_LEVEL[1] === 5 && TIER_LEVEL[2] === 10 && TIER_LEVEL[3] === 20, 'M354: tier levels are 5 / 10 / 20')
+for (const fam of ['blade', 'spike']) {
+  const [g, sh, st] = ['goldwood', 'shimmeroak', 'starwillow'].map(w => `${w}_${fam}`)
+  ok([g, sh, st].map(levelNeed).join() === '5,10,20', `M354: ${fam} level need not 5,10,20`)
+  ok(levelWhy(g, 4) !== null && levelWhy(g, 5) === null, `M354: ${g} not locked at 4 / open at 5`)
+  ok(levelWhy(sh, 9) !== null && levelWhy(sh, 10) === null, `M354: ${sh} not locked at 9 / open at 10`)
+  ok(levelWhy(st, 19) !== null && levelWhy(st, 20) === null, `M354: ${st} not locked at 19 / open at 20`)
+}
+ok(levelWhy('goldwood_blade', 1) === 'Forestry 5' && levelWhy('starwillow_spike', 12) === 'Prospecting 20', 'M354: the locked hint reads "<Skill> <level>" (the Catalog\'s pattern)')
+const rich = bag(['goldwood_plank', 9], ['goldwood_bark', 9], ['shimmeroak_plank', 9], ['amber_sap', 9], ['starwillow_branch', 12], ['starwillow_sap', 9])
+const at = (lvl: number, id: string) => makeFocus(W, carp.id, rich, T0, id, lvl)
+const l4 = at(4, 'goldwood_blade')
+ok(!l4.ok && l4.why === 'Forestry 5', 'M354: a level-4 keeper made the Goldwood Pruner')
+ok(at(5, 'goldwood_blade').ok && !at(5, 'shimmeroak_blade').ok, 'M354: level 5 opens Goldwood only')
+ok(at(10, 'shimmeroak_blade').ok && !at(10, 'starwillow_blade').ok, 'M354: level 10 opens Shimmeroak, not Starwillow')
+ok(at(20, 'starwillow_blade').ok, 'M354: level 20 opens Starwillow')
+ok(!l4.ok && countOf(rich, 'goldwood_plank') === 9, 'M354: a locked make spent something')
 
 console.log(`focuses: ${pass} pass, ${fails.length} fail`); for (const f of fails) console.log('  FAIL ' + f)
 process.exit(fails.length ? 1 : 0)

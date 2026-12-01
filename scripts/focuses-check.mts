@@ -3,7 +3,7 @@
 // Pruner AND with the Goldwood Pruner (M136: both rung 1), less with a Shimmeroak Pruner (better than needed); pruning it pays the blade's xpBonus on top of the tree's XP and wears
 // nothing (M133: tools are permanent): a save with the blade on its last use keeps it, whole; the bench refuses a second one and
 // spends nothing; no panel or HUD line counts uses. SETUP (stated, not played): the two rooms stand raised, the
-// bag holds the recipes, Forestry is level 4 (no gate since M136).
+// bag holds the recipes, Forestry + Prospecting are level 5 (M354: 5 unlocks crafting Goldwood; no node gate since M136).
 //   npx tsx scripts/focuses-check.mts [--url https://ather.games] [--out dir]
 import puppeteer from 'puppeteer-core'
 import { readFileSync, mkdirSync } from 'fs'
@@ -37,7 +37,7 @@ await p.evaluateOnNewDocument((rooms: Room[]) => {
   slots[8] = { id: 'goldwood_plank', n: 10 }; slots[9] = { id: 'goldwood_bark', n: 6 }; slots[10] = { id: 'raw_mana_shard', n: 8 }
   localStorage.setItem('open.inv.v1', JSON.stringify({ v: 1, slots, gifts: ['bait1'] }))
   localStorage.setItem('open.works.v1', JSON.stringify({ v: 1, rooms, chests: [], pieces: [] }))
-  localStorage.setItem('open.skills.v1', JSON.stringify([{ id: 'forestry', level: 4, xp: 0 }, { id: 'prospecting', level: 4, xp: 0 }]))
+  localStorage.setItem('open.skills.v1', JSON.stringify([{ id: 'forestry', level: 5, xp: 0 }, { id: 'prospecting', level: 5, xp: 0 }]))   // M354: level 5 unlocks the Goldwood tier (was 4)
   localStorage.removeItem('open.tools.v1'); localStorage.removeItem('open.pruned.v1')
 }, [carp, mason])
 const read = (k: string) => p.evaluate(key => JSON.parse(localStorage.getItem(key) ?? 'null'), k)
