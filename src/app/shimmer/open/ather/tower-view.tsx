@@ -1,0 +1,36 @@
+'use client'
+// M360 s1: the graybox tower drawn (tower.ts builds it). Every part is ONE instance of a unit cube, tinted by its kind:
+// one geometry, one flat-shaded material, one draw call for the whole tower (M361: render-bound).
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import * as THREE from 'three'
+import type { PartKind, Tower } from './tower'
+
+const TINT: Record<PartKind, string> = {
+  slab: '#8d8f94', shell: '#a6a8ad', pier: '#7c7f86', wall: '#9a9ca1', column: '#74777e', stair: '#b9b4a6', rail: '#c9c4b4', rubble: '#6d6a66',
+}
+
+export function TowerView({ tower }: { tower: Tower }) {
+  const ref = useRef<THREE.InstancedMesh>(null)
+  const geo = useMemo(() => { const g = new THREE.BoxGeometry(1, 1, 1); g.translate(0.5, 0.5, 0.5); return g }, [])
+  const mat = useMemo(() => new THREE.MeshLambertMaterial({ flatShading: true }), [])
+  useEffect(() => () => { geo.dispose(); mat.dispose() }, [geo, mat])
+  useLayoutEffect(() => {
+    const m = ref.current; if (!m) return
+    const o = new THREE.Object3D(), c = new THREE.Color()
+    tower.parts.forEach((p, i) => {
+      o.position.set(p.x0, p.y0, p.z0); o.scale.set(p.x1 - p.x0, p.y1 - p.y0, p.z1 - p.z0); o.updateMatrix()
+      m.setMatrixAt(i, o.matrix)
+      // a little per-floor shade so the storeys read apart in the graybox
+      c.set(TINT[p.kind]).multiplyScalar(0.92 + ((p.floor + 1) % 3) * 0.05); m.setColorAt(i, c)
+    })
+    m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true
+    m.computeBoundingSphere()
+  }, [tower])
+  // read-only probe (scripts/m360-tower-check.mts): what was drawn and how to walk it
+  useEffect(() => {
+    const w = window as unknown as { __tower?: unknown }
+    w.__tower = { seed: tower.seed, x0: tower.x0, z0: tower.z0, y: tower.y, w: tower.w, d: tower.d, floorH: tower.floorH, layouts: tower.layouts, roofY: tower.roofY, parts: tower.parts.length, drawn: () => ref.current?.count ?? 0, route: tower.route }
+    return () => { delete w.__tower }
+  }, [tower])
+  return <instancedMesh ref={ref} args={[geo, mat, tower.parts.length]} castShadow receiveShadow frustumCulled name="m360-tower" />
+}

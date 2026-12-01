@@ -98,6 +98,8 @@ import { ClusterPanel, useCluster } from './cluster-panel'
 import { clusterGained } from './cluster-poll'   // P1 11-30: a failed cluster poll is not a merge
 import { clusterGround, mateWalls, mateAt, inMiddle, onPath, onMeadow } from './cluster'
 import { WildsScene } from './wilds-scene'
+import { buildTower, pickTowerSite, towerFromUrl, withTower, TOWER_SEED, type Tower } from './tower'   // M360 s1: ?tower=1 graybox tower
+import { TowerView } from './tower-view'
 import { stageIdle } from '../shared/staged-mount'   // M44: the veil waits for staged pieces
 import { FogCull } from '../shared/fog-cull-group'   // M293 s5
 import { LingstonHall } from './lingston-hall'   // M228 s1: the Grand Exchange's trade hall (stand-in spot)
@@ -1092,7 +1094,16 @@ function AtherSliceGame() {
   useEffect(() => { (window as unknown as { __wildsScenery?: unknown }).__wildsScenery = () => ({ items: wildsScenery.map(p => ({ id: p.id, k: p.k, x: p.x, z: p.z, y: p.y, q: p.q, s: p.s })), boxes: wildsSceneryBoxes }) }, [wildsScenery, wildsSceneryBoxes])   // read-only probe (m85-scenery-check)
   const wildsDoors = useMemo(() => wildsZones.flatMap(z => { const u = zoneUse(z); return u ? [{ id: z.id, ...zoneDoor(z), u }] : [] }), [wildsZones])
   const wildsDoorsRef = useRef(wildsDoors); wildsDoorsRef.current = wildsDoors
-  const world = useMemo(() => zone.kind === 'plot' ? plotWorld : zone.kind === 'glade' ? gladeWorld : ww ? terrainWorld(withZoneParts(withPieces(ww.shape), [...zonePartBoxes(wildsParts), ...wildsSceneryBoxes])) : null, [zone, ww, plotWorld, gladeWorld, wildsParts, wildsSceneryBoxes])   // ww.shape reads the live tiles
+  // M360 s1: ?tower=1 stands ONE generated graybox tower near Greg's waymark (the Wilds arrival): its parts are the walker's solids
+  const [towerOn, setTowerOn] = useState(false)
+  useEffect(() => setTowerOn(towerFromUrl(location.search)), [])
+  const tower = useMemo<Tower | null>(() => {
+    if (!towerOn || zone.kind !== 'wilds' || !ww || !ww.byName.has(GREG_WAYMARK.tile)) return null
+    const o = ww.offsetOf(GREG_WAYMARK.tile), gx = o.x + GREG_WAYMARK.x, gz = o.z + GREG_WAYMARK.z
+    const busy = (x: number, z: number, r: number) => ww.treesNear(x, z, r).length + ww.shape.solids(x - r, -1e3, z - r, x + r, 1e3, z + r).length
+    return buildTower(TOWER_SEED, pickTowerSite(gx, gz, ww.heightAt, busy), ww.heightAt)
+  }, [towerOn, zone.kind, ww])
+  const world = useMemo(() => zone.kind === 'plot' ? plotWorld : zone.kind === 'glade' ? gladeWorld : ww ? terrainWorld(withTower(withZoneParts(withPieces(ww.shape), [...zonePartBoxes(wildsParts), ...wildsSceneryBoxes]), tower)) : null, [zone, ww, plotWorld, gladeWorld, wildsParts, wildsSceneryBoxes, tower])   // ww.shape reads the live tiles
   // ground cover preview (ground-cover.tsx, ?cover=): nothing on a path, the gate's pad or at Greg's feet
   const [cover, setCover] = useState<'none' | 'tufts' | 'meadow' | 'lush'>(COVER_DEFAULT)   // M272 s1: none
   useEffect(() => setCover(coverFromUrl()), [])
@@ -2347,6 +2358,7 @@ function AtherSliceGame() {
         {ww && <DeathPack active={zone.kind === 'wilds'} />}
         {zone.kind === 'wilds' && ww && held === 'waymark' && !panel && <WaymarkGhost pose={plantPose} height={ww.heightAt} verdict={(x, z) => plantVerdict({ x, z })} onWhy={setWmWhy} />}
         {zone.kind === 'wilds' && ww && <GroundLoot keeper={lootKeeper} ground={ground} can={lootCan} />}
+        {zone.kind === 'wilds' && tower && <TowerView tower={tower} />}   {/* M360 s1 */}
         {pillar && <BlackLight key={pillar.id} at={pillar} start={pillar.beam} onPlay={t => playBeam(pillar.id, t)} home={zone.kind === 'wilds' ? null : GREG_WAYMARK} keeper={zone.kind === 'wilds' ? pos : poseRef} now={clock} />}   {/* M235 s2: the lost zone's black light */}
         {zone.kind === 'wilds' && ww && <><CloudReefs layout={reefLayout} /><CloudDeck squares={deckLayout} size={TILE_M} y={WILDS_WATER_Y - 0.1} /><HorizonRing y={WILDS_WATER_Y} /></>}   {/* M24: the sea turns to cloud past the map */}
         {zone.kind === 'glade' && <><MoonwellPool ground={ground} stowed={() => stanceRef.current.kind === 'stowed'} /><GladeLots ground={gladeLand} /></>}   {/* M67 s1b-2: the Glade's backdrop in Greg's garden */}
