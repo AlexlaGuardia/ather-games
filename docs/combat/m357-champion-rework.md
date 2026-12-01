@@ -174,6 +174,15 @@ A duo is now **0.77x** the solo time (was 0.55x) and still clearly safer. Flag o
 New tests (8)-(10): the wire round trip (runner -> JSON -> a flag-off guest), junk, zone.snap lists, party scaling, home reset, the rouse
 line at duo size, the fair lunge tell, the tell helpers. 13 mutations, each confirmed applied, all red.
 
+### Fixed on the way (prod duo leg)
+A bar broken **during the tear's tell** restarted the tell, so a duo's burst could break bar after bar through it and kill the champion
+still rooted. The tell now runs on (`champ2.test` (3), mutation red).
+
+### Prod (edesk, flag on via `?champ2=1`)
+`m357-champ2-check` solo PASS (build f6afdf30). `--guest` (2 pages, one party) PASS on d03ceb94: the guest is shown it rooted with party 2
+(the runner's bar 2800), sees the tear, then free; the runner shed 9 crawlers and the guest marked all 9 small; 0 page errors.
+`--guest --bubbles` (zone owners) PASS the same way (8 shed, 8 marked). `m156-champ-check --alone` PASS (flag off). edesk load 9.6-13.3.
+
 ### Still open
 - Mixed flags in one party: a page **without** `?champ2=1` that is handed a reworked champion to run (bubbles hand-over) keeps it rooted
   but never rouses it (the rouse is gated on the page's flag). Every tester in a party should use the same URL until the flag flips.
