@@ -13,7 +13,7 @@ import puppeteer from 'puppeteer-core'
 import { readFileSync, existsSync, mkdirSync } from 'fs'
 import { parseWilds, BIOME, type WildsMeta } from '../src/app/shimmer/open/ather/wilds'
 import type { Zone, TreeKind } from '../src/app/shimmer/open/ather/forestry'
-import { TREE_DIAL } from '../src/app/shimmer/open/ather/gather-dials'
+import { TREE_DIAL, skillManaCost } from '../src/app/shimmer/open/ather/gather-dials'
 import { aimAt } from './lib/aim.mts'
 import { collect, lootOf } from './lib/loot.mts'
 import { startAnyway } from './lib/node-ask.mts'
@@ -160,7 +160,9 @@ try {
   await skipTo(pr + 100)
   ok(!!(await named(/prune the Starwillow[^\n]*/)) && await gather() === null, 'at its reset: fresh again (prune, no bar)')
   await setMana(20); await work('prune()'); const need3 = (await gather())?.need; await frame(); await workOut(60); const r3 = await rec(will.id)
-  ok(need3 !== undefined && Math.round(need3) === 300, `...the whole 300 mana again (the bar's need ${need3?.toFixed(2)})`)
+  // M353: the finished Starwillow paid Forestry XP, so the keeper may be a level up: the whole node = 300 at the keeper's level now
+  const lv3 = ((await ls('open.skills.v1')) as { id: string; level: number }[] | null)?.find(s => s.id === 'forestry')?.level ?? 1
+  ok(need3 !== undefined && Math.abs(need3 - skillManaCost(300, lv3)) < 0.01, `...the whole 300 mana again, at Forestry ${lv3} (the bar's need ${need3?.toFixed(2)}, want ${skillManaCost(300, lv3).toFixed(2)})`)
   ok(!!r3 && r3.p > 0.04 && r3.until > pr, 'the next cycle is touched and part worked')
   await skipTo(r3!.until + 100); await frame(); await sleep(500)
   ok(await gather() === null && !!(await named(/prune the Starwillow[^\n]*/)), 'at zero the unfinished progress is gone (prune, no bar)')
