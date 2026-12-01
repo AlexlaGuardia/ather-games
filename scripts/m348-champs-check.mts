@@ -147,12 +147,12 @@ try {
     if (p === q) continue
     const zp = (await zoneAtP(a, p.x, p.z)).split(',').map(Number), zq = (await zoneAtP(a, q.x, q.z)).split(',').map(Number)
     const d = Math.hypot(p.x - q.x, p.z - q.z)
-    if (d > 120 || Math.abs(zp[0] - zq[0]) + Math.abs(zp[1] - zq[1]) !== 1 || (best && best.d <= d)) continue
+    if (d > 180 || Math.abs(zp[0] - zq[0]) + Math.abs(zp[1] - zq[1]) !== 1 || (best && best.d <= d)) continue
     // the seam spot: on the shared edge, between the two nodes (A2 is within ZONE_MARGIN of both zones there)
     const S = zp[0] !== zq[0] ? { x: Math.max(zp[0], zq[0]) * 200 - 500, z: (p.z + q.z) / 2 } : { x: (p.x + q.x) / 2, z: Math.max(zp[1], zq[1]) * 200 - 500 }
     best = { K1: p, K3: q, S, d }
   }
-  ok(!!best, `6. two grey nodes in neighbouring zones within 120 m (${best ? `${best.K1.id} ${best.K3.id} ${Math.round(best.d)} m, seam ${Math.round(best.S.x)},${Math.round(best.S.z)}` : 'none'})`)
+  ok(!!best, `6. two grey nodes in neighbouring zones within 180 m (${best ? `${best.K1.id} ${best.K3.id} ${Math.round(best.d)} m, seam ${Math.round(best.S.x)},${Math.round(best.S.z)}` : 'none'})`)
   if (!best) throw new Error('no pair for leg 6')
   const { K1, K3, S } = best, Z1 = await zoneAtP(a, K1.x, K1.z), Z3 = await zoneAtP(a, K3.x, K3.z)
   await near(a, S.x, S.z)
@@ -167,6 +167,8 @@ try {
   const two = async () => { const l = await all(a); return l.length === 2 && l.every(x => x.by === null) && l.some(x => x.node === K1.id) && l.some(x => x.node === K3.id) }
   const up = await poll(two, 120000)
   ok(up > 0, `6. A2 runs BOTH champions at once (${K1.id}, ${K3.id}) in ${up.toFixed(1)} s (A2 all ${JSON.stringify(await all(a))})`)
+  { const dd = Math.hypot(K1.x - K3.x, K1.z - K3.z), f = Math.min(45, dd / 2) / dd   // B2 steps toward K1, still inside K3's 55 m leash
+    await b.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z), K3.x + (K1.x - K3.x) * f, K3.z + (K1.z - K3.z) * f); await tough(b) }
   ok(await poll(async () => { const l = await all(b); return l.some(x => x.node === K1.id && x.by === ID2.a) && l.some(x => x.node === K3.id && x.by === ID2.a) }, 30000), `6. B2 draws both as A2's (B2 all ${JSON.stringify(await all(b))})`)
   ok(await poll(async () => (await all(c)).some(x => x.node === K1.id && x.by === ID2.a), 30000), `6. C2 draws A2's ${K1.id} (C2 all ${JSON.stringify(await all(c))})`)
   // a hit from B2 on K3's champion (a round in B2's sim at the one it draws) lands on K3 in A2's sim; K1's hp unchanged
