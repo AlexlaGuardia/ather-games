@@ -50,11 +50,11 @@ await p.evaluateOnNewDocument((rooms: Room[], LEVEL: number) => {
 const read = (k: string) => p.evaluate(key => JSON.parse(localStorage.getItem(key) ?? 'null'), k)
 // DIAG (12-01 regress triage): every '+N Forestry' / walkthrough card the page ever drew, with its page time, so a missed line
 // reads as 'never drawn' vs 'drawn and gone before the read' (a 4 s toast under a loaded EliteDesk). Not part of PASS.
-await p.evaluateOnNewDocument(() => { const w = window as any; w.__seen = []; const t0 = performance.now()
-  const look = () => { const tx = document.body?.innerText ?? ''; const m = tx.match(/\+\d+ Forestry[^\n]*/); const wk = document.querySelector('[data-walk]')
-    const k = (m ? m[0] : '') + (wk ? ` walk=${wk.getAttribute('data-walk')}/${wk.getAttribute('data-walk-step')}` : '')
-    if (k && w.__seen[w.__seen.length - 1]?.k !== k) w.__seen.push({ k, t: Math.round(performance.now() - t0) }) }
-  addEventListener('DOMContentLoaded', () => new MutationObserver(look).observe(document.body, { subtree: true, childList: true, characterData: true })) })
+// (a string, not a function: tsx wraps named inner functions in __name, which does not exist in the page)
+await p.evaluateOnNewDocument(`window.__seen = []; addEventListener('DOMContentLoaded', () => new MutationObserver(() => {
+  const k = [...document.querySelectorAll('[data-say]')].map(e => e.textContent).join(' | ') + ([...document.querySelectorAll('[data-walk]')].map(e => ' walk=' + e.getAttribute('data-walk')).join(''))
+  const l = window.__seen[window.__seen.length - 1]; if (k && (!l || l.k !== k)) window.__seen.push({ k: k.slice(0, 160), t: Math.round(performance.now()) })
+}).observe(document.body, { subtree: true, childList: true, characterData: true }))`)
 const tools = () => p.evaluate(() => (window as any).__ather.tools())
 const frame = async () => { try { await p.screenshot({ path: `${out}/_f.png` }) } catch { /* slow frame */ } }
 const tp = async (x: number, z: number, yaw: number) => { await p.evaluate((a, b2, c) => (window as any).__ather.tp(a, b2, c), x, z, yaw); await sleep(1500); await frame(); await frame() }
@@ -111,7 +111,7 @@ const pruneOut = async (t: { x: number; z: number }) => {
 await pruneOut(oak)
 const base = NODE_DEFS.shimmeroak.xp, want = Math.round(base * 1.1)
 res.xpLine = ((await bodyText()).match(/\+(\d+) Forestry/) ?? [])[0] ?? ''
-res.diag = await p.evaluate(() => ({ seen: (window as any).__seen?.slice(-8), now: Math.round(performance.now()), skills: localStorage.getItem('open.skills.v1'), tut: Object.keys(localStorage).filter(k => k.includes('tutorial')).map(k => `${k}=${(localStorage.getItem(k) ?? '').slice(0, 300)}`) }))
+res.diag = await p.evaluate(() => ({ seen: (window as any).__seen?.slice(-10), now: Math.round(performance.now()), skills: localStorage.getItem('open.skills.v1'), tut: Object.keys(localStorage).filter(k => k.includes('tutorial')).map(k => `${k}=${(localStorage.getItem(k) ?? '').slice(0, 300)}`) }))
 res.usesAfter = (await tools()).forestry
 // 4. M133: a save whose blade stood on its last use: prune another Shimmeroak, the blade is still in hand, whole, nothing said
 await p.evaluate((bl: { toolId: string }) => { const t = JSON.parse(localStorage.getItem('open.tools.v1') ?? '{}'); localStorage.setItem('open.tools.v1', JSON.stringify({ ...t, forestry: { ...bl, usesRemaining: 1 } })); window.dispatchEvent(new Event('open:tools')) }, blade); await sleep(800)
