@@ -187,3 +187,21 @@ still rooted. The tell now runs on (`champ2.test` (3), mutation red).
 - Mixed flags in one party: a page **without** `?champ2=1` that is handed a reworked champion to run (bubbles hand-over) keeps it rooted
   but never rouses it (the rouse is gated on the page's flag). Every tester in a party should use the same URL until the flag flips.
 - The `rouse` sound and a re-gather VFX; the new model + crawler model (Alex's picks).
+
+## s3 (assets-M357s3, 2026-12-01): Alex's move notes: lobbed volley, swept lunge, knockback
+- **VOLLEY (?champ2=1)**: 9 globs flung UP off the arms / crown (fling points: CHAMP2.fling when the model hands them, else
+  champ-moves FLING_DEFAULT), each lobbed (own gravity 8 m/s2, climbs ~7 m) onto ONE LINE along its aim: 4 m out, every 2.1 m,
+  to 20.8 m. Flight exactly 3.0 s; splash r 1.5 m, 10 a splash (the line has no hole: neighbours overlap; one step off = 0).
+  Pattern = a line because it is the lunge strip's lesson again ("step off the line"): the newborn already learned it.
+  Marks: volley-marks.tsx (the tells' warm ring + filling disc), faint along the line through the windup, one per glob in the air.
+  Wire: the spots are a pure function of (x, z, ax, az), already on the champion row; a guest's ghost copy draws, never hurts.
+- **LUNGE (?champ2=1)**: hit = the capsule swept from last step's spot to this step's front (LUNGE_FRONT 1.5 m), keepers + mates.
+- **KNOCKBACK**: champion slam / tear / reach / lunge 1.4 m (?champ2=1); every Hollow melee blow 0.7 m, a gathered pooler
+  (mass >= 2) 0.9 m (?hollows2=1); cap 1.8 m per frame (strongest blow wins, no stacking). Delivered as a small hop through
+  launchKeeper (walls / ledges = the walker's own collision). Mates: `k` on the hurt row (encodeKick / decodeKick).
+- **Sim** (n=40, seeds 7001+13i; the bot reads a live mark after BOT.react 0.35 s and steps off the line, wilds-sim lobOn):
+  without reading the marks a newborn died 39/40 (the line is NOT survivable unread: the marks are the fight). With them:
+  splash 8 -> newborn solo died 5/40 (12.5%); splash 10 (shipped) -> 7/40 (17.5%, Alex's 15-25%); splash 12 -> 7/40.
+  champ2.test gates (shipped run, splash 8): kite solo 2/40 died 126 s, newborn solo 5/40 124 s, duos 96 s. All gates green.
+- Tests: champ-moves.test 43/0; 7 mutations red, each confirmed applied (point lunge test, no mob kick, lob direct-hit, n 5,
+  no slam shove, ghost splash hurts, spit gravity).
