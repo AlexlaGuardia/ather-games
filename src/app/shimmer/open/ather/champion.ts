@@ -377,7 +377,6 @@ function actStart(c: Combat, T: Terrain, ch: Champion, feet: { x: number; y: num
 export const FLING_EASE = 0.35
 /** `ghost` (M156 s3): a guest draws the host's fan; what it hits is the host's to say */
 export function throwVolley(c: Combat, ch: Champion, ghost?: boolean) {
-    if (ch.root !== undefined) { lobVolley(c, ch, ghost, (CHAMP2 as { fling?: Record<string, [number, number, number][]> }).fling?.[ch.root ? 'rooted' : 'loose']); return }   // M357 s3: a reworked one LOBS a marked line (champ-moves.ts)
     const V = CHAMP.volley, y0 = ch.y + CHAMP.headY
     // M357 model s2: the mantle FLINGS its grey off the crown of drips and the arms (no mouth): each glob is DRAWN leaving its own
     // fling point and easing onto the old fan's line inside FLING_EASE s; the flight (and so what it hits) is the old volley's exactly
