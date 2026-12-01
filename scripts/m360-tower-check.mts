@@ -62,7 +62,7 @@ ok(T.drawn === T.parts && T.parts > 100, `t1. every part drawn, one instanced me
 ok(dGreg < 150, `t1. it stands ${dGreg} m from Greg's waymark arrival`)
 const fGround = await frames(p, 4000)
 // the outside look: a camera held 75 m off on the arrival side, a little above the roof, looking at the tower's middle
-{ const ax = arrival.x - cx, az = arrival.z - cz, L = Math.hypot(ax, az) || 1, sx = cx + ax / L * 75 + 20, sz = cz + az / L * 75 - 20, sy = T.roofY + 8
+{ const ax = arrival.x - cx, az = arrival.z - cz, L = Math.hypot(ax, az) || 1, sx = cx + ax / L * 48 + 12, sz = cz + az / L * 48 - 12, sy = T.y + 14
   await p.evaluate((x: number, z: number, yaw: number, y: number) => { const a = (window as any).__ather; a.tp(x, z, yaw, y); a.pin(true) }, sx, sz, Math.atan2(-(cx - sx), -(cz - sz)), sy)
   await p.evaluate((pitch: number) => (window as any).__ather.look((window as any).__ather.yaw(), pitch), -Math.atan2(sy - (T.y + T.roofY) / 2 - 1.6, Math.hypot(cx - sx, cz - sz))); await sleep(4000)
   await hideCard(p); await p.screenshot({ path: `${out}/a-outside.png` })
@@ -84,9 +84,11 @@ await p.evaluate((R: { x: number; y: number; z: number }[]) => {
 await p.keyboard.down('KeyW')
 let shotMid = false
 const t0 = Date.now()
-while (Date.now() - t0 < 420000) {
+let lastK = 0, lastAt = Date.now()   // the cap is on PROGRESS (a waypoint per 150 s), not on the whole climb: a loaded edesk runs slow game time
+while (Date.now() - lastAt < 150000 && Date.now() - t0 < 1500000) {
   const c = await p.evaluate(() => (window as any).__climb)
   if (c.k >= R.length) break
+  if (c.k !== lastK) { lastK = c.k; lastAt = Date.now() }
   if (!shotMid && c.y > T.y + T.floorH * 2.5) { shotMid = true; await hideCard(p); await p.screenshot({ path: `${out}/b-stair.png` }) }
   if ((Date.now() - t0) % 20000 < 1000) await tough(p)
   await sleep(1000)
