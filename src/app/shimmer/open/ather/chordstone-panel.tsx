@@ -109,7 +109,7 @@ function ClusterCard({ c }: { c: Cl }) {
         </div>
       )}
       {signedIn && !inCluster && menu.invites.map(iv => (
-        <div key={iv.cluster_id + iv.quarter} className="mt-2 rounded-[10px] px-2.5 py-2" data-cluster-invite style={{ background: 'rgba(200,100,42,.12)', boxShadow: 'inset 0 0 0 1.5px #c8642a' }}>
+        <div key={iv.cluster_id + iv.quarter} className="mt-2 rounded-[10px] px-2.5 py-2" data-cluster-invite={iv.cluster_id} style={{ background: 'rgba(200,100,42,.12)', boxShadow: 'inset 0 0 0 1.5px #c8642a' }}>
           <div className="text-[12px] font-bold">{iv.keepers.join(', ')} asked you into their cluster{iv.waiting ? ` · ${iv.waiting} still to say yes` : ''}</div>
           <div className="flex gap-1.5 mt-1.5">
             <button data-cluster-join className={`${smallBtn} hk-fill-moss`} disabled={iv.waiting > 0} onClick={() => run('answer', { cluster_id: iv.cluster_id, quarter: iv.quarter, yes: true })}>Join</button>

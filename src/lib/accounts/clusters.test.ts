@@ -199,6 +199,23 @@ check('★ the garden left with the corner', !Object.values(C.mateGardens(alex))
   check('★ M262 s2 a yes to the expired ask seats nobody', !C.answerOffer(tb, cid2, 'nw', true, 0, 0).ok && C.getCluster(ta) === null && C.getCluster(tb) === null)
   check('M262 s2 the asker may ask again after it lapsed', C.startCluster(ta, 'ttl_b', true, 0, 0).ok)
   C.cancelAsk(ta)
+  // ★ M262 12-01: the invitee's card still holds the LAPSED ask when the asker asks again (her card re-reads every 8 s). The yes
+  // on the old card must fail and leave the NEW ask standing; the yes on the new one seats both. Nothing reads in between here,
+  // so the lapse is answerOffer's own expireAsks.
+  {
+    const old = C.startCluster(ta, 'ttl_b', true, 0, 0)
+    const oldId = old.ok ? old.value.cluster_id : ''
+    accountsDb().prepare('UPDATE cluster_offers SET created_at = ? WHERE cluster_id = ?').run(Date.now() - 11 * 60_000, oldId)
+    const lapsedYes = C.answerOffer(tb, oldId, 'nw', true, 0, 0)
+    check('★ M262 a yes on the lapsed card is refused and seats nobody', !lapsedYes.ok && C.getCluster(ta) === null && C.getCluster(tb) === null)
+    const again = C.startCluster(ta, 'ttl_b', true, 0, 0)
+    const newId = again.ok ? again.value.cluster_id : ''
+    check('★ M262 the re-ask is a NEW offer (another id): the old card cannot answer it', again.ok && newId !== oldId && !C.answerOffer(tb, oldId, 'nw', true, 0, 0).ok)
+    check('★ M262 ...and the new ask still stands after that refused yes', C.invitesFor(tb).length === 1 && C.invitesFor(tb)[0].cluster_id === newId && C.pendingAsks(ta).length === 1)
+    const yes = C.answerOffer(tb, newId, 'nw', true, 0, 0)
+    check('★ M262 the yes on the live invite seats both (asker ne, friend nw)', yes.ok && C.getCluster(ta)?.members.find(m => m.user_id === ta)?.quarter === 'ne' && C.getCluster(tb)?.members.find(m => m.user_id === tb)?.quarter === 'nw')
+    C.takeBackCorner(ta); C.takeBackCorner(tb)
+  }
   // a standing cluster's offer is not an ask: it does not lapse
   C.foldCluster(tc, 'ne', true, 0, 0); C.offerQuarter(tc, 'ttl_b', 'sw')
   const cc = C.getCluster(tc)!.cluster_id

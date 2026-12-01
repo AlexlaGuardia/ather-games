@@ -90,6 +90,14 @@ for (const k of [KA, KB]) {
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'] })
 const TUT = { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null, m70: 'none', m70node: null, m70side: 'none', folded: true }
 const shot = async (p: Page, n: string) => { try { await p.screenshot({ path: `${out}/390-${n}.png` }) } catch { /* slow frame */ } }
+// wait for the game after a reload that may itself reload once more: out of a cluster, cloud-sync adopts the server copy of the
+// save and reloads the page (cloud-sync.tsx adopt), which detaches the frame mid-wait. Retry the wait on THAT error only.
+const settled = async (p: Page, fn: () => boolean) => {
+  for (let i = 0; ; i++) {
+    try { await p.waitForFunction(fn, { timeout: 240000, polling: 1000 }); return }
+    catch (e) { if (i >= 3 || !/detached|context was destroyed|navigation/i.test(String(e))) throw e; await sleep(2000) }
+  }
+}
 const load = async (p: Page) => {
   await p.goto(`${url}/shimmer/open/ather?hour=14&mp=on&infect=1`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.travel && !!(window as any).__ather?.state && !!(window as any).__mp, { timeout: 240000, polling: 1000 })
@@ -148,6 +156,7 @@ const card = (p: Page) => p.evaluate(() => {
     members: [...c.querySelectorAll('[data-cluster-seat][data-seat-kind="member"]')].map(s => s.getAttribute('data-seat-name')),
     asked: c.querySelector('[data-cluster-asked]')?.getAttribute('data-cluster-asked') ?? null,
     invite: c.querySelector('[data-cluster-invite]')?.textContent ?? null,
+    inviteId: c.querySelector('[data-cluster-invite]')?.getAttribute('data-cluster-invite') ?? null,
     err: c.querySelector('[data-cluster-err]')?.textContent ?? null,
   }
 })
@@ -194,9 +203,20 @@ try {
   ok(!(await veil(A)) && !(await veil(B)), 'no load screen on a lapse')
   // 4 accept
   ok(await ask(A), 'A asks a third time')
-  ok(await waitCard(B, c => !!c.invite && c.invite.includes(KA.name), 20000), 'B sees the invite')
+  // B's card must hold THIS ask, not the one that lapsed at 3b: her card re-reads every 8 s, and a Join on the lapsed card answers a
+  // dead offer ('No such offer for you'). Pin it to the server's one live invite by id (data-cluster-invite = the cluster id).
+  ok(await poll(async () => C.invitesFor(KB.id).length === 1, 10000), 'the server holds the third ask for B')
+  const liveId = C.invitesFor(KB.id)[0]?.cluster_id
+  ok(await waitCard(B, c => !!c.invite && c.invite.includes(KA.name) && c.inviteId === liveId, 20000), `B sees the invite, the live one (${liveId})`)
+  // what B answers and what comes back (a red ★4 names its cause: a stale invite, a refused answer)
+  const answers: string[] = []
+  B.on('request', r => { if (r.method() === 'POST' && r.url().endsWith('/api/cluster')) answers.push(`> ${r.postData()}`) })
+  B.on('response', async r => { if (r.request().method() === 'POST' && r.url().endsWith('/api/cluster')) answers.push(`< ${r.status()} ${(await r.text().catch(() => '')).slice(0, 160)}`) })
+  console.log(`  (B's card before Join: ${JSON.stringify(await card(B))}; server: B's invites ${JSON.stringify(C.invitesFor(KB.id).map((i: any) => [i.cluster_id, i.quarter]))})`)
   const t0 = Date.now()
   ok(await click(B, '[data-cluster-join]'), 'B: Join')
+  await sleep(2500)
+  console.log(`  (B's answer: ${JSON.stringify(answers)}; B's card after: ${JSON.stringify(await card(B))})`)
   ok(await poll(async () => !!(await veil(B)), 10000, 200), `★ 4. B gets the load screen on the yes (${((await veil(B)) - t0) / 1000} s)`)
   await shot(B, 'c-merge-veil-b')
   ok(await poll(async () => !!(await veil(A)), 20000, 300), `★ 4. A gets the load screen too, no reload (${((await veil(A)) - t0) / 1000} s after B's yes)`)
@@ -276,7 +296,7 @@ try {
   ok(hasAll((await ledg(B)).clean, keepB) && (await ledg(B)).told === 4, `★ M161 LEAVE = EVERYTHING: B keeps the union + A's new clear + 4 clues (${JSON.stringify(await ledg(B))})`)
   await sleep(4000)   // the cloud save carries it (use-cloud-save) before the reload adopts the server copy
   await B.reload({ waitUntil: 'load', timeout: 240000 })
-  await B.waitForFunction(() => !!(window as any).__ather?.spread?.(), { timeout: 240000, polling: 1000 }); await B.bringToFront(); await dismissStartCard(B).catch(async e => ok(false, `B's start card after the M161 reload: ${String(e).slice(0, 120)} [${await cardWhy(B)}]`))
+  await settled(B, () => !!(window as any).__ather?.spread?.()); await B.bringToFront(); await dismissStartCard(B).catch(async e => ok(false, `B's start card after the M161 reload: ${String(e).slice(0, 120)} [${await cardWhy(B)}]`))
   ok(await poll(async () => hasAll((await ledg(B)).clean, keepB) && (await ledg(B)).told === 4, 20000, 1000), `★ M161 and after a reload, out of the cluster, it is still hers (${JSON.stringify(await ledg(B))})`)
   { const b = await ledg(B); ok(infIs(b, INF_LOST) && !b.clean?.includes('z61,61'), `★ M161 s2 LEAVE: B keeps the cluster's settlement state + the retake as of the leave, after a reload (${JSON.stringify(b)})`) }
   ok(hasAll((await ledg(A)).clean, keepB) && (await ledg(A)).told === 4, `A keeps all (${JSON.stringify(await ledg(A))})`)
