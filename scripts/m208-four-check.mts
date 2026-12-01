@@ -148,11 +148,12 @@ try {
     // lands a step beside ash: in fir's view (ash's pose as the room shows it) and in ash's view (fir as a peer)
     const side = async () => { const f = await at(P), a = await P.evaluate((id: string) => ((window as any).__mp.peers() as { id: string; tx: number; tz: number }[]).find(q => q.id === id) ?? null, idA)
       return { f, a: a ? { x: a.tx, z: a.tz } : null } }
-    const near2 = await poll(async () => { const { f, a } = await side(); return f.zone === 'plot' && !!a && Math.abs(dist(f, a) - MERGE_SIDE_STEP) < 0.6 }, 45000)
+    // swiftshader runs ~4 s a frame with four pages up: the veil + the seat take a while, and ash hears fir's new spot after it
+    const fid = await mpId(P)
+    const inAsh = async () => { const sa = await at(A), fp = await A.evaluate((id: string | null) => ((window as any).__mp.peers() as { id: string; tx: number; tz: number }[]).find(q => q.id === id) ?? null, fid); return fp ? dist(sa, { x: fp.tx, z: fp.tz }) : NaN }
+    const near2 = await poll(async () => { const { f, a } = await side(); return f.zone === 'plot' && !!a && Math.abs(dist(f, a) - MERGE_SIDE_STEP) < 0.6 && Math.abs((await inAsh()) - MERGE_SIDE_STEP) < 0.6 }, 120000)
     { const { f, a } = await side(); ok(near2, `3. ★ fir lands a step beside ash, in fir's view: ${a ? dist(f, a).toFixed(2) : 'ash unseen'} m (want ${MERGE_SIDE_STEP})`) }
-    { const fid = await mpId(P), sa = await at(A)
-      const fp = await A.evaluate((id: string | null) => ((window as any).__mp.peers() as { id: string; tx: number; tz: number }[]).find(q => q.id === id) ?? null, fid)
-      ok(!!fp && Math.abs(dist(sa, { x: fp!.tx, z: fp!.tz }) - MERGE_SIDE_STEP) < 0.6, `3. ★ ...and in ash's view: ${fp ? dist(sa, { x: fp.tx, z: fp.tz }).toFixed(2) : 'fir unseen'} m`) }
+    { const d = await inAsh(); ok(Math.abs(d - MERGE_SIDE_STEP) < 0.6, `3. ★ ...and in ash's view: ${Number.isNaN(d) ? 'fir unseen' : d.toFixed(2)} m`) }
     here.push({ who: 'fir', page: P, want: HOME_LANDING }) }
   // 3b · a FIFTH keeper on the chord code (fresh anon): the lobby is full, the visit is refused and says so
   const S = await open(null, 'fifth')
@@ -171,7 +172,7 @@ try {
   await sleep(3000)
   // 4 · nobody on anybody
   // each keeper's own walker, turned into the cluster's frame (its own quarter; fir visits = ash's frame)
-  const QOF: Record<string, Quarter> = { ash: 'sw', birch: 'ne', cedar: 'se', fir: 'sw' }
+  const QOF: Record<string, Quarter> = { ash: 'sw', dummy_birch: 'ne', dummy_cedar: 'se', fir: 'sw' }   // keyed by here[].who
   const pos = await Promise.all(here.map(async h => { const s = await at(h.page); return { who: h.who, ...toCluster({ x: s.x, z: s.z, yaw: s.yaw }, QOF[h.who]) } }))
   for (let i = 0; i < pos.length; i++) for (let j = i + 1; j < pos.length; j++) ok(dist(pos[i], pos[j]) >= 2, `4. ${pos[i].who} / ${pos[j].who}: ${dist(pos[i], pos[j]).toFixed(2)} m apart (own walkers)`)
   const peers = await A.evaluate(() => (window as any).__mp.peers() as { id: string; x: number; z: number }[])
