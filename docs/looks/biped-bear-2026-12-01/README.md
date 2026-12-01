@@ -27,7 +27,9 @@ athernyx `assets/stage3/sheets/biped-bear-s3-vs-locked.jpg`.
   TRACKS stands at its own rest height; s2's took any frame where any of 40 sole vertices touched, so at toe-off (ball still down, the
   tracked heel vertex lifted) it judged a lifted vertex as planted. Same 3 mm bound, same >= 8 frames; s2's three glbs pass it too.
 - Rough: Tidebvex's sculpt decimates with 23 pinched edges where mane cones meet (closed False; renders clean); a few thin dark lines on
-  Tidebrok's pauldron crystals; the gallery icons are still the four-leg renders.
+  Tidebrok's pauldron crystals.
+- Icons (M311 s3 follow-up): `tools/icons.py` = sheet 31's icon recipe (render_lum.py idle:0.1 three 2.0 .62, sheet.py crop, backdrop fill);
+  it reproduces the shipped four-leg icons pixel-exact (diff 0.0) from the 25f081e8 glbs, then writes the three upright ones; before|after `icons.png`.
 
 ## Rebuild (from tools/)
 ```
