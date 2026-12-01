@@ -92,10 +92,10 @@ try {
       const T = (r.root.matrixWorld.clone ? r.root.matrixWorld.clone().invert() : null)
       // M346: with `cycles`, keep sampling until the walk clip's OWN phase (rig.state().phase, 0..1) has advanced that many full cycles
       // (n = the minimum samples, 12 s the cap): a slow machine drew only half a stride in 14 x 70 ms (12-01: #188/#189 flaked once)
-      let acc = 0, prev: number | null = null; const t0 = Date.now()
-      for (let k = 0; k < n || (cycles > 0 && acc < cycles && Date.now() - t0 < 12000); k++) {
+      let acc = 0, prev: number | null = null; const t0 = Date.now(), bins = new Set<number>()   // + every 1/16 of the cycle seen (a hitch jumps the phase: its advance alone does not say it was covered)
+      for (let k = 0; k < n || (cycles > 0 && (acc < cycles || bins.size < 16) && Date.now() - t0 < 15000); k++) {
         await new Promise(res => setTimeout(res, gap));
-        if (cycles > 0) { const ph: number = r.state().phase; if (prev !== null) acc += ((ph - prev) % 1 + 1) % 1; prev = ph } r.root.updateMatrixWorld(true); const inv = r.root.matrixWorld.clone().invert(), bones: Record<string, number[]> = {}
+        if (cycles > 0) { const ph: number = r.state().phase; if (prev !== null) acc += ((ph - prev) % 1 + 1) % 1; prev = ph; bins.add(Math.min(15, Math.floor(ph * 16))) } r.root.updateMatrixWorld(true); const inv = r.root.matrixWorld.clone().invert(), bones: Record<string, number[]> = {}
         for (const b of r.bones) if (/^b_(leg_[lr]_paw|e0_head|head|lg_(fl|fr|hl|hr)_2)$/.test(b.name)) { const v = b.getWorldPosition(new (b.position.constructor)()).applyMatrix4(inv); bones[b.name] = [v.x, v.y, v.z] }
         let low = 9, blow = 9; const v = new (r.root.position.constructor)()
         for (const part of ['body', 'aura']) { const m = r.meshes[part]; if (!m) continue; const c = m.geometry.getAttribute('position').count; for (let i = 0; i < c; i++) { r.at(part, i, v); v.applyMatrix4(inv); if (v.y < low) low = v.y; if (part === 'body' && v.y < blow) blow = v.y } }
