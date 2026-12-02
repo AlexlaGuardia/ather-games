@@ -350,3 +350,4 @@
 - 12-02 10:4x Alex (Creative sculpting): fine bits don't load in even zoomed in; idea: in Fly mode, the further you zoom in, the higher the map resolution gets (zoom-driven detail).
 - 12-02 11:2x hub: /looks 404 on M359 emblems: looks/img route reads process.cwd() = the BUILT archive, so a look committed after the last coord build 404s until the next build. Fix (small): read docs/looks from the shared tree (/root/ather-games), path rules unchanged.
 - 12-02 12:0x Alex: went to the KINDLED MUG door in Ashfeld (driving) expecting the card room: door says 'closed for now', can't get in. Wants the Mug open with the card table inside (Lantern Well room behind it).
+- 12-02 12:1x hub: DONE /looks route reads the shared tree (28ea853d, build 98ea908c): post-build looks no longer 404 (prod proof 200 on a fresh image, traversal 400).
