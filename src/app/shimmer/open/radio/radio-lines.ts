@@ -36,11 +36,11 @@ export interface Studio {
   lines: LineSet
 }
 
-// Magii c064acb: HIGHSUN = a 4th studio (synth city-pop; act Cherry Overpass, name open), NO host yet: on the roster here, not on air
+// Magii c064acb: HIGHSUN = a 4th studio (synth city-pop; act Cherry Span, name open), NO host yet: on the roster here, not on air
 // until lark writes its host (a station with no host and no record yet would play nothing). Foxglove Works is the game SCORE: never
 // on a station.
 export const PENDING_STUDIOS: readonly { station: string; genre: string; roster: readonly string[] }[] = [
-  { station: 'Highsun', genre: 'synth city-pop', roster: ['Cherry Overpass'] },
+  { station: 'Highsun', genre: 'synth city-pop', roster: ['Cherry Span'] },
 ]
 export const STUDIOS: readonly Studio[] = [
   { id: 'lastdark', station: 'Lastdark', blurb: 'Soft folk for whoever is still up before first light.',
