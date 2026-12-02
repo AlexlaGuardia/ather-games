@@ -236,6 +236,7 @@ function DrawPile({ count, onClick, canDraw }: { count: number; onClick: () => v
       <button
         onClick={onClick}
         disabled={!canDraw || count === 0}
+        data-testid="magii-draw"
         className="relative group disabled:cursor-default"
       >
         {/* Stacked cards effect */}
@@ -372,7 +373,8 @@ function PlayerArea({
     : null
   const grouped = groupHand(player.hand)
   const activeSetTypes = [...new Set(grouped.map(g => g.setType).filter(Boolean))] as ('triad' | 'spectrum')[]
-  const cardSize = isMobile ? 'sm' : 'md'
+  // M368 s2: phones hold the full-size card too (the 56 px one was too small to read or tap); the fan overlaps more.
+  const cardSize = 'md'
   const handComplete = isDiscardPhase && canCallMagii(player)
 
   // Fanned hand: measure available width and overlap cards so they always fit.
@@ -401,12 +403,13 @@ function PlayerArea({
   }
 
   // Card footprint + per-card step (center-to-center). Negative margin = overlap.
-  const cardW = isMobile ? 56 : 96
+  const cardW = 96
   const n = grouped.length
   const maxStep = cardW + 8
-  const avail = fanW || (isMobile ? 340 : 600)
+  // phones: keep ~14 px each side for the fan's tilted outer corners (6 deg x 132 px tall)
+  const avail = (fanW || (isMobile ? 350 : 600)) - (isMobile ? 28 : 0)
   const fitStep = n > 1 ? (avail - cardW) / (n - 1) : maxStep
-  const minStep = Math.round(cardW * 0.36)
+  const minStep = Math.round(cardW * (isMobile ? 0.28 : 0.36))
   const step = Math.max(minStep, Math.min(maxStep, fitStep))
   const overlapMargin = Math.round(step - cardW)
   const roomy = step >= cardW * 0.7  // enough slack to separate element groups
@@ -416,7 +419,7 @@ function PlayerArea({
       {/* Discard pile + status area */}
       <div className="flex items-end gap-3 md:gap-6">
         {/* Your discard pile */}
-        <div className="flex flex-col items-center gap-1">
+        <div className="flex flex-col items-center gap-1" data-testid="magii-my-discard" data-count={player.discardPile.length}>
           <span className="text-[9px] text-text-faint/40 font-display">Discard</span>
           {discardTop ? (
             <Card card={discardTop} size="sm" />
@@ -437,7 +440,7 @@ function PlayerArea({
                 title={handComplete
                   ? 'Bank this hand and end the round'
                   : 'Your hand may be incomplete — calling wrong costs −50'}
-                className={`px-4 py-1.5 rounded-lg font-display font-bold text-sm transition-all
+                className={`px-5 py-3 md:px-4 md:py-1.5 rounded-lg font-display font-bold text-sm transition-all
                   ${handComplete
                     ? 'bg-gold text-black shadow-lg shadow-gold/30 hover:brightness-110 magii-glow'
                     : 'bg-black/30 border border-white/10 text-text-faint hover:border-gold/30 hover:text-text-dim'}`}
@@ -460,16 +463,21 @@ function PlayerArea({
         <div
           ref={fanRef}
           className="flex justify-center items-end w-full max-w-[660px] px-2"
-          style={{ paddingTop: cardSize === 'md' ? 24 : 16 }}
+          style={{ paddingTop: isMobile ? 30 : 24 }}
         >
           {grouped.map((g, i) => {
             const isSelected = selectedIdx === g.originalIdx
             return (
               <div
                 key={g.card.id}
+                data-testid="magii-hand-card"
                 className={`relative magii-card-enter group transition-all duration-150 ease-out
                   hover:z-20 hover:-translate-y-2 ${isSelected ? 'z-30 -translate-y-4 scale-[1.12]' : 'z-0'}`}
-                style={{ marginLeft: i === 0 ? 0 : overlapMargin + (g.groupBreak && roomy ? 6 : 0) }}
+                style={{
+                  marginLeft: i === 0 ? 0 : overlapMargin + (g.groupBreak && roomy ? 6 : 0),
+                  // M368 s2: a held fan on a phone, a few degrees per card from the middle (desktop stays flat)
+                  ...(isMobile && !isSelected && n > 1 ? { rotate: `${((i - (n - 1) / 2) * 1.5).toFixed(1)}deg`, transformOrigin: '50% 100%' } : {}),
+                }}
               >
                 {/* Set membership bar on the visible left edge */}
                 {g.setType && (

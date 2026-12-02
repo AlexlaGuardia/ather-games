@@ -176,7 +176,7 @@ function LanternWell({ onClose }: { onClose: () => void }) {
       <div ref={host} className="absolute inset-0" />
       {/* the /magii game plays over the tabletop: a frame tilted onto the table's plane */}
       <div className="pointer-events-none absolute inset-x-0 bottom-[3vh] flex justify-center" style={{ perspective: '1100px' }}>
-        <iframe src="/magii" title="Magii" data-testid="card-table-frame"
+        <iframe src="/magi" title="Magi" data-testid="card-table-frame"
           className="pointer-events-auto h-[60vh] w-[64vw] rounded-[28px] border border-violet-300/40 bg-transparent shadow-[0_0_80px_rgba(138,92,255,0.55)]"
           style={{ transform: 'rotateX(18deg)', transformOrigin: '50% 100%', opacity: 0.94 }} />
       </div>

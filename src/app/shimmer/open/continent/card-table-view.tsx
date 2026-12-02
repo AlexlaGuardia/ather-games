@@ -30,7 +30,7 @@ function MagiiFrame({ onClose }: { onClose: () => void }) {
         <button type="button" data-testid="card-table-leave" onClick={() => close.current()}
           className="rounded border border-amber-200/40 bg-black/60 px-3 py-1 text-sm text-amber-100 hover:bg-black/80">Leave (Esc)</button>
       </div>
-      <iframe ref={frame} src="/magii" title="Magii" data-testid="card-table-frame" className="w-full flex-1 border-0" />
+      <iframe ref={frame} src="/magi" title="Magi" data-testid="card-table-frame" className="w-full flex-1 border-0" />
     </div>
   )
 }

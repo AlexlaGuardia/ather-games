@@ -110,6 +110,13 @@ function phoneGate(req: NextRequest): NextResponse | null {
 }
 
 export function proxy(req: NextRequest) {
+  // M368 s2 (Alex 12-02): the card game is Magi (one i) and lives at /magi. The old /magii page
+  // URL answers a permanent redirect (same-origin, so Next writes a RELATIVE Location: proven on
+  // prod by the /room redirect below; a hand-built relative Location 500s the proxy). Exact path
+  // only: the /magii/*.webp art folder in public/ keeps its URLs.
+  if (req.nextUrl.pathname === "/magii") {
+    return NextResponse.redirect(new URL("/magi" + req.nextUrl.search, req.url), 308);
+  }
   const kind = classify(req.nextUrl.pathname);
   if (!kind) return phoneGate(req) ?? NextResponse.next();
 

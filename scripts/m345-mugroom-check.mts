@@ -106,7 +106,7 @@ try {
   ok(lit > 4, `the room is lit by the table (mean ${lit.toFixed(1)}/255)`)
   ok(room.fps > 20, `fps sane at 1280 (room ${room.fps.toFixed(1)}; same page, world behind)`)
   const game = await poll(async () => p.evaluate(() => { const f = document.querySelector('[data-testid="card-table-frame"]') as HTMLIFrameElement | null
-    const d = f?.contentDocument; return !!d && /Sit Down/.test(d.body?.innerText ?? '') && f!.contentWindow!.location.pathname === '/magii' }), 60000)
+    const d = f?.contentDocument; return !!d && /Sit Down/.test(d.body?.innerText ?? '') && f!.contentWindow!.location.pathname === '/magi' }), 60000)
   ok(game, 'the /magii game answers on the table (Sit Down)')
   await sleep(1500); await shot(p, 'e-room')
   // hide the game frame for one shot of the bare room

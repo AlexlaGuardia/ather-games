@@ -149,8 +149,8 @@ export const GAMES: GameEntry[] = [
   },
   {
     id: "magii",
-    title: "Magii",
-    href: "/magii",
+    title: "Magi",
+    href: "/magi",
     glyph: "❖",
     tier: "live",
     kind: "world",

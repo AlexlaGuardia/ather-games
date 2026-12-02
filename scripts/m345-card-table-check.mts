@@ -124,7 +124,7 @@ async function gameLeg() {
   await p.keyboard.press('KeyE')
   ok(await poll(async () => p.evaluate(() => !!document.querySelector('[data-panel="card-table"] iframe')), 20000), 'E opens the card table view over the world')
   const game = await poll(async () => p.evaluate(() => { const f = document.querySelector('[data-testid="card-table-frame"]') as HTMLIFrameElement | null
-    const d = f?.contentDocument; return !!d && /Sit Down/.test(d.body?.innerText ?? '') && (f!.contentWindow!.location.pathname === '/magii') }), 60000)
+    const d = f?.contentDocument; return !!d && /Sit Down/.test(d.body?.innerText ?? '') && (f!.contentWindow!.location.pathname === '/magi') }), 60000)
   ok(game, 'the frame is Magii (/magii) and its table answers: Sit Down')
   await sleep(1500); try { await p.screenshot({ path: `${out}/game-magii.png` }) } catch { /* slow frame */ }
   await p.click('[data-testid="card-table-leave"]')

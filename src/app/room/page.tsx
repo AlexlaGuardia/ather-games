@@ -24,7 +24,7 @@ const WALLS: Wall[] = [
   { id: "shimmer", label: "Shimmer", glyph: "❈", tagline: "the world", href: "/shimmer", accent: "#8b5cf6" },
   { id: "arcade", label: "The Arcade", glyph: "▦", tagline: "the cabinet", href: "/arcade/all", accent: "#d4a843" },
   { id: "desk", label: "Front Desk", glyph: "✦", tagline: "who you are", accent: "#00cccc" },
-  { id: "magii", label: "Kindled Mug", glyph: "❖", tagline: "the tavern", href: "/magii", accent: "#d4a843" },
+  { id: "magii", label: "Kindled Mug", glyph: "❖", tagline: "the tavern", href: "/magi", accent: "#d4a843" },
 ];
 
 const N = WALLS.length;

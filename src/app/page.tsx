@@ -28,7 +28,7 @@ const PLACES = [
     kind: "Tavern",
     blurb: "Pull up a bench by the fire. Cards, company, and whoever wanders in.",
     img: "/magii/tavern-bg.webp",
-    href: "/magii",
+    href: "/magi",
   },
   {
     name: "The Arcade",

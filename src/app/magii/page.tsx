@@ -448,8 +448,8 @@ export default function MagiiPage() {
   // --- Start Screen (tavern entrance) ---
   if (!gameState) {
     return (
-      <div className="min-h-[calc(100vh-80px)] flex items-center justify-center px-6">
-        <div className="magii-table rounded-2xl p-12 max-w-xl w-full text-center relative overflow-hidden">
+      <div className="min-h-[calc(100vh-80px)] flex items-center justify-center px-3 py-4 sm:px-6 sm:py-0">
+        <div className="magii-table rounded-2xl p-5 sm:p-12 max-w-xl w-full text-center relative overflow-hidden">
           {/* Table surface layers */}
           <div className="magii-table-circuits" />
           <div className="magii-table-nodes" />
@@ -457,7 +457,7 @@ export default function MagiiPage() {
           <div className="magii-table-edge" />
 
           <div className="relative z-10">
-            <h1 className="font-display text-5xl font-bold text-text mb-2 tracking-wide">Magii</h1>
+            <h1 className="font-display text-4xl sm:text-5xl font-bold text-text mb-2 tracking-wide">Magi</h1>
             <p className="text-text-dim text-sm mb-1">A tavern card game of sets and stakes.</p>
             <p className="text-text-faint text-xs mb-5 italic font-display">
               Four elements. Eight runes. Three spirits each. One winner.
@@ -468,7 +468,8 @@ export default function MagiiPage() {
             </p>
 
             {/* Collection picker — choose your deck, unlock more with Marks */}
-            <div className="grid grid-cols-3 gap-2 mb-6">
+            {/* M368 s2: one tile per row on a phone (three columns squeezed the words one per line) */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-6">
               {COLLECTIONS.map(entry => {
                 const isOwned = owned.includes(entry.id)
                 const isSelected = selectedId === entry.id
@@ -499,7 +500,7 @@ export default function MagiiPage() {
             </div>
 
             <button onClick={newGame}
-              className="px-10 py-3.5 rounded-lg bg-gold text-black font-display font-semibold text-lg hover:brightness-110 transition-all shadow-lg shadow-gold/30 magii-glow mb-2">
+              className="w-full sm:w-auto px-6 sm:px-10 py-3.5 rounded-lg bg-gold text-black font-display font-semibold text-lg hover:brightness-110 transition-all shadow-lg shadow-gold/30 magii-glow mb-2">
               Sit Down &middot; {getCollectionEntry(selectedId).collection.name}
             </button>
 
@@ -525,9 +526,9 @@ export default function MagiiPage() {
             )}
 
             {/* Reading the Cards — example card with guide */}
-            <div className="bg-black/20 rounded-xl p-5 border border-white/5 mb-4">
+            <div className="bg-black/20 rounded-xl p-4 sm:p-5 border border-white/5 mb-4">
               <p className="font-display font-semibold text-text text-sm mb-4">Reading the Cards</p>
-              <div className="flex items-center gap-6 justify-center">
+              <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-6 justify-center">
                 {/* Example card */}
                 <div className="shrink-0">
                   <Card card={exampleCard} size="lg" />
@@ -562,7 +563,7 @@ export default function MagiiPage() {
             </div>
 
             {/* How to Play */}
-            <div className="text-left bg-black/20 rounded-xl p-5 border border-white/5">
+            <div className="text-left bg-black/20 rounded-xl p-4 sm:p-5 border border-white/5">
               <p className="font-display font-semibold text-text text-sm mb-3">How to Play</p>
               <div className="space-y-1.5 text-[12px] text-text-dim leading-relaxed">
                 <p>You&apos;re dealt 8 cards. Build <strong className="text-text">3 sets of 3</strong>, then <strong className="text-text">call Magii</strong> to end the round.</p>
@@ -593,7 +594,7 @@ export default function MagiiPage() {
       <div className="flex items-center justify-between mb-2 md:mb-3 px-1">
         {/* hidden on mobile when the fixed "back to the room" pill occupies this corner */}
         <span className={`font-display text-sm text-text-faint tracking-widest uppercase ${roomDest ? 'hidden sm:inline' : ''}`}>
-          Magii <span className="text-text-faint/40 normal-case tracking-normal">
+          Magi <span className="text-text-faint/40 normal-case tracking-normal">
             {/* The deck is the TABLE's, so read it off the table and not off your own picker —
                 a guest at someone else's table is playing their collection. */}
             · {getCollectionEntry(netMode ? (table.collection ?? 'tavern') : selectedId).collection.name}
