@@ -7,6 +7,7 @@
 // 0 page errors. Shots: --out (default docs/looks/m350-2026-12-01). Harness = m145-m212-check.mts.
 //   npx tsx scripts/m350-tutorial-markers-check.mts [--url https://ather.games] [--out docs/looks/m350-2026-12-01]
 import puppeteer, { type Page } from 'puppeteer-core'
+import { completeWalk } from './lib/walk.mts'   // M351: the walkthrough's lock-step block (W1-W5) comes up after Greg's Beat 1
 import { pickWilds } from './lib/glade-gate.mts'   // M172: E at the Glade's gate opens the fold map; the Wilds is a stop on it
 import { mkdirSync } from 'node:fs'
 import { GLADE_LINES } from '../src/app/shimmer/open/ather/glade-tutorial-lines'
@@ -151,8 +152,11 @@ try {
   for (let n = 0; n < 6 && !t.greg.wilds; n++) { await k.greg([L('greg.b1.choice.c'), L('greg.b1.choice.a'), L('greg.b1.choice.b')]); t = await k.tut() }
   ok(t.greg.wilds, `2. Greg's Beat 1 heard to its end`)
   if (await p.evaluate(() => !!document.querySelector('[data-panel="options"]'))) { await p.keyboard.press('Escape'); await sleep(800) }
+  // M351 s1 (bd084db7): the walkthrough's W1-W5 block (beat 6.5 'walk', no pointer) runs first; complete it with its own keys (lib/walk.mts)
+  if (await poll(() => p.evaluate(() => !!document.querySelector('[data-walk]')), 8000)) await completeWalk(p, { closeAfter: true })
   let r = await tb(k)
-  ok(await poll(async () => { r = await tb(k); return !!r && r.beat !== 'wake' && r.kind === 'bang' && !!r.spot }, 15000), `2. the director moved on to a '!' beat (${JSON.stringify(r)})`)
+  // M351 s1: Bonn's beat is a TRAIL beat now (its head still carries the '!'); a bang or trail beat both draw the '!'
+  ok(await poll(async () => { r = await tb(k); return !!r && r.beat !== 'wake' && r.beat !== 'walk' && (r.kind === 'bang' || r.kind === 'trail') && !!r.spot }, 20000), `2. the director moved on to a '!' beat (${JSON.stringify(r)})`)
   b = await bang(k)
   ok(b?.on && r?.spot && d2(b, r.spot) < 0.5 && d2(b, g) > 4, `2. the '!' moved off Greg to beat ${r?.beat}'s target (${b?.x?.toFixed?.(1)},${b?.z?.toFixed?.(1)}; ${d2(b, g).toFixed(1)} m from Greg)`)
   // M350 s3 (Alex 12-01 21:57 /looks): the '!' is NOT drawn from far off (the next garden is ~224 m from Greg's); only the compass points
