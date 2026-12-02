@@ -1,0 +1,98 @@
+'use client'
+
+// M359 s2: the new Magii card face, behind ?cards2=1 (default OFF; &cardcoins=1 adds element coins).
+// Full-bleed C (Living Light) art, the ELEMENT as the big word in a black outline with no band behind it,
+// R1 rune chips top-left + bottom-right, optional B element coins top-right + bottom-left. No state word.
+
+import { useSyncExternalStore } from 'react'
+import { Card as CardType, ELEMENTS } from './lib/data'
+import { cardArt, chipSrc, emblemSrc, parseCards2, WORD_FILL, type Cards2Flags } from './lib/card-face2'
+import { getMagiiAudio } from './lib/audio'
+
+const OFF: Cards2Flags = { on: false, coins: false }
+let cached: { search: string; flags: Cards2Flags } | null = null
+function snapshot(): Cards2Flags {
+  const s = window.location.search
+  if (!cached || cached.search !== s) cached = { search: s, flags: parseCards2(s) }
+  return cached.flags
+}
+const noSubscribe = () => () => {}
+
+/** Reads ?cards2 / &cardcoins once the page is on the client (OFF during SSR, so hydration matches). */
+export function useCards2(): Cards2Flags {
+  return useSyncExternalStore(noSubscribe, snapshot, () => OFF)
+}
+
+type Size = 'sm' | 'md' | 'lg'
+const DIMS: Record<Size, { w: number; h: number; chip: number; coin: number; inset: number; word: number; stroke: number }> = {
+  sm: { w: 56, h: 76, chip: 15, coin: 11, inset: 2.5, word: 9, stroke: 2.2 },
+  md: { w: 96, h: 132, chip: 24, coin: 17, inset: 4, word: 15, stroke: 3.2 },
+  lg: { w: 160, h: 220, chip: 38, coin: 28, inset: 6, word: 25, stroke: 4.6 },
+}
+
+export function CardFace2({ card, selected, onClick, size = 'md', coins }: {
+  card: CardType
+  selected?: boolean
+  onClick?: () => void
+  size?: Size
+  coins: boolean
+}) {
+  const d = DIMS[size]
+  const color = ELEMENTS[card.element].color
+  const art = cardArt(card.spirit, card.element)
+  const chip = chipSrc(card.rune)
+  const coin = emblemSrc(card.element)
+  const word = card.element.toUpperCase()
+  const corner = (src: string, px: number, pos: React.CSSProperties, kind: 'chip' | 'coin') => (
+    <img src={src} alt="" aria-hidden data-m359={kind} draggable={false}
+      className="absolute pointer-events-none select-none"
+      style={{ width: px, height: px, filter: 'drop-shadow(0 1px 1.5px rgba(0,0,0,0.85))', ...pos }} />
+  )
+  return (
+    <button
+      onClick={onClick}
+      disabled={!onClick}
+      onMouseEnter={() => { if (onClick) getMagiiAudio().play('card-hover') }}
+      data-cards2={card.element}
+      data-rune={card.rune}
+      aria-label={`${card.element} ${card.rune} ${card.spirit}`}
+      className={`rounded-lg card-shadow transition-all duration-150 overflow-hidden relative shrink-0
+        ${selected ? 'scale-105 -translate-y-1' : ''}
+        ${onClick ? 'hover:-translate-y-0.5 hover:brightness-110 cursor-pointer' : ''}`}
+      style={{
+        width: d.w, height: d.h,
+        background: '#07060c',
+        border: `1.5px solid ${selected ? color : `${color}66`}`,
+        boxShadow: selected ? `0 4px 16px ${color}55, 0 0 12px ${color}30` : '0 2px 8px rgba(0,0,0,0.55)',
+      }}
+    >
+      {art ? (
+        <img src={art} alt="" aria-hidden draggable={false}
+          className="absolute inset-0 w-full h-full pointer-events-none select-none"
+          style={{ objectFit: 'cover' }} />
+      ) : (
+        // Placeholder until this creature's C art is made: the element's light + its seal, no creature.
+        <div aria-hidden data-m359="placeholder" className="absolute inset-0 flex items-center justify-center"
+          style={{ background: `radial-gradient(ellipse 70% 55% at 50% 42%, ${color}55 0%, ${color}18 45%, #07060c 80%)` }}>
+          <img src={coin} alt="" draggable={false} className="pointer-events-none select-none"
+            style={{ width: d.w * 0.46, height: d.w * 0.46, opacity: 0.4, marginTop: -d.h * 0.12 }} />
+        </div>
+      )}
+      {/* gold hairline frame */}
+      <div aria-hidden className="absolute pointer-events-none rounded-md"
+        style={{ inset: d.inset * 0.6, border: '1px solid rgba(212,168,67,0.55)' }} />
+      {/* ELEMENT word: black outline (stroke painted under the fill), no band behind it */}
+      <svg aria-hidden data-m359="word" className="absolute left-0 pointer-events-none"
+        width={d.w} height={d.word * 1.5} style={{ top: d.h * 0.66 }} viewBox={`0 0 ${d.w} ${d.word * 1.5}`}>
+        <text x={d.w / 2} y={d.word * 1.12} textAnchor="middle"
+          fontFamily="var(--font-display), Georgia, serif" fontWeight={700} fontSize={d.word}
+          letterSpacing={d.word * 0.08} fill={WORD_FILL[card.element]}
+          stroke="#000" strokeWidth={d.stroke} strokeLinejoin="round" paintOrder="stroke">{word}</text>
+      </svg>
+      {corner(chip, d.chip, { left: d.inset, top: d.inset }, 'chip')}
+      {corner(chip, d.chip, { right: d.inset, bottom: d.inset }, 'chip')}
+      {coins && corner(coin, d.coin, { right: d.inset + 1, top: d.inset + 1 }, 'coin')}
+      {coins && corner(coin, d.coin, { left: d.inset + 1, bottom: d.inset + 1 }, 'coin')}
+    </button>
+  )
+}

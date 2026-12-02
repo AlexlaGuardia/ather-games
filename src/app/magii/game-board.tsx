@@ -17,6 +17,7 @@ function useIsMobile() {
 import { GameState, Player, findBestSets, getAvailableDiscardPiles, canCallMagii } from './lib/engine'
 import { getMagiiAudio } from './lib/audio'
 import { getSpiritImage, getRuneImage } from './lib/card-art'
+import { CardFace2, useCards2 } from './card-face2'
 
 // --- Hand Sorting & Set Detection ---
 
@@ -85,6 +86,8 @@ export function Card({
   size?: 'sm' | 'md' | 'lg'
   faceDown?: boolean
 }) {
+  // M359 s2: ?cards2=1 swaps the face up card for the new face (default OFF = the old card, unchanged).
+  const cards2 = useCards2()
   const dimMap = { sm: 'w-14 h-[76px]', md: 'w-[96px] h-[132px]', lg: 'w-[160px] h-[220px]' }
   const dims = dimMap[size]
   const spiritSize = { sm: 52, md: 80, lg: 140 }[size]
@@ -140,6 +143,8 @@ export function Card({
       </div>
     )
   }
+
+  if (cards2.on) return <CardFace2 card={card} selected={selected} onClick={onClick} size={size} coins={cards2.coins} />
 
   const el = ELEMENTS[card.element]
   const spiritSrc = getSpiritImage(card.spirit, card.element)
