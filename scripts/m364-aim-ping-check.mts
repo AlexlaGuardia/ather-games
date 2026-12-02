@@ -8,7 +8,7 @@
 //      node, and DRAWS it (a [data-aim-ping] icon, kind node)
 //   4. B steps ~120 m off the node; A taps again (past the 2 s gap): B's store hears it (the relay), but B sees nothing: not in
 //      seen(), not drawn, no icon in the DOM
-//   5. A HOLDS F 2.5 s (past the gap): no new ping reaches B (the store rev holds), and A's skin rose (the hold's old job)
+//   5. A HOLDS F until the skin rises (past the gap): no new ping reaches B (the store rev holds), and A's skin rose (the hold's old job)
 //   6. 0 page errors
 // Hooks READ only: __mp, __pings (live, seen, shown, aim, rev), __skin.cur, __wildsNodes; moves with __ather.tp / look (lib/aim).
 //   npx tsx scripts/m364-aim-ping-check.mts [--url https://ather.games] [--out docs/looks/m364-2026-12-02]
@@ -100,10 +100,15 @@ try {
   await sleep(2500)
   const skin0 = await a.evaluate(() => (window as any).__skin?.cur?.() ?? -1) as number, mana0 = await a.evaluate(() => (window as any).__ather?.mana?.() ?? -1) as number
   const r5 = await rev(b), mineAt = (await pings(a, 'live')).find(q => q.mine)?.age ?? -1
-  await tapF(a, 2500); await sleep(1500)
+  // hold until the skin rises (the skin's 1 s stall runs on capped frame time: a slow edesk page needs far longer than 2.5 s wall)
+  await a.keyboard.down('KeyF'); const th = Date.now()
+  const heldOn = await a.evaluate(() => (window as any).__skin?.held?.() ?? null)
+  await poll(async () => ((await a.evaluate(() => (window as any).__skin?.cur?.() ?? -1)) as number) > skin0, 30000, 250)
+  await sleep(500); await a.keyboard.up('KeyF'); const heldS = (Date.now() - th) / 1000; await sleep(1500)
+  console.log(`   hold: ${heldS.toFixed(1)} s wall, __skin.held ${heldOn}`)
   const skin1 = await a.evaluate(() => (window as any).__skin?.cur?.() ?? -1) as number
   const mine5 = (await pings(a, 'live')).find(q => q.mine)
-  ok((await rev(b)) === r5 && (!mine5 || mine5.age > 2), `5. a 2.5 s hold sends no ping (B rev ${r5} -> ${await rev(b)}; A's own ping age ${mine5?.age.toFixed(1) ?? 'gone'}, was ${mineAt.toFixed(1)})`)
+  ok((await rev(b)) === r5 && (!mine5 || mine5.age > 2), `5. a hold sends no ping (B rev ${r5} -> ${await rev(b)}; A's own ping age ${mine5?.age.toFixed(1) ?? 'gone'}, was ${mineAt.toFixed(1)})`)
   ok(skin1 > skin0 || mana0 === 0, `5. the hold still charges the skin (${skin0.toFixed(1)} -> ${skin1.toFixed(1)}, mana ${mana0})`)
   // 6
   ok(errs.length === 0, `6. 0 page errors${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''}`)
