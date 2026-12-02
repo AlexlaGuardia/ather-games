@@ -114,8 +114,14 @@ ok(afterLine(WALK_BLOCKS.skin, c => c === 'KeyF' ? 'G' : '?') === WALK_LINES.F.r
 ok(afterLine(GN, () => 'X') === WALK_LINES.W11 && afterLine(WALK_PACK, () => 'X') === null, 'afterLine: W11 has no {key}; a block with no sayAfter says nothing')
 ok(GN.steps[0].cardKey === 'KeyR' && cardText(GN.steps[0].card!, 'R') === 'Press "R" to draw your gun' && cardText(GN.steps[0].card!, 'G') === 'Press "G" to draw your gun', 'W11 card names the BOUND draw key')
 ok(!Object.values(WALK_BLOCKS).some(b => b.id !== 'gun' && b.pausesFight), 'only W11 pauses a fight')
-ok(Object.values(WALK_BLOCKS).every(b => b.steps.every(s => !s.card || (s.card.includes('{key}') && !!s.cardKey && s.keys.includes(s.cardKey)))), 'every card is data: a {key} template naming the bound key of the input that completes it')
-{ const SK2 = WALK_BLOCKS.skin; ok(SK2.steps.length === 1 && SK2.steps[0].cardKey === 'KeyF' && cardText(SK2.steps[0].card!, 'F') === 'Hold "F" for your mana skin' && decide(SK2, 0, key('KeyF')).pass, 'F card: Hold {F}, F reaches the page') }
+ok(Object.values(WALK_BLOCKS).every(b => b.steps.every(s => !s.card || (s.card.includes('{key}') && !!s.cardKey && (s.keys.includes(s.cardKey) || !!s.passKeys?.includes(s.cardKey))))), 'every card is data: a {key} template naming the bound key of the input it asks for (completes it, or F: is held to full)')
+{ const SK2 = WALK_BLOCKS.skin; ok(SK2.steps.length === 1 && SK2.steps[0].cardKey === 'KeyF' && cardText(SK2.steps[0].card!, 'F') === 'Hold "F" for your mana skin' && decide(SK2, 0, key('KeyF')).pass, 'F card: Hold {F}, F reaches the page')
+  // Alex 12-02: the F card completes ONLY at FULL charge (use-skin-charge.ts SKIN_FULL_EVENT), never on the F press (a tap / short hold leaves it up)
+  const fv = decide(SK2, 0, key('KeyF')); ok(fv.to === 'block' && fv.pass && stepAfter(SK2, 0, fv) === 0, 'F card: an F press reaches the page but does NOT close the card')
+  const full = decide(SK2, 0, { kind: 'event', name: 'skin-full' }); ok(full.to === 'next' && full.pass && stepAfter(SK2, 0, full) === null, 'F card: the skin-full event closes it (block done)')
+  ok(decide(SK2, 0, key('KeyW')).to === 'block' && !decide(SK2, 0, key('KeyW')).pass, 'F card: any other key is still swallowed')
+  ok(decide(WALK_PACK, 0, { kind: 'event', name: 'skin-full' }).to === 'block' && decide(GN, 0, { kind: 'event', name: 'skin-full' }).to === 'block', 'skin-full completes nothing but the F card')
+  ok(Object.values(WALK_BLOCKS).every(b => b.steps.every(s => s.id === 'F1' || !s.events?.length)), 'only F1 waits on a game event') }
 // W12
 onlyThese(RL, 0, ['KeyE'], [], 'W12')
 ok(decide(RL, 0, key('KeyE')).pass && stepAfter(RL, 0, decide(RL, 0, key('KeyE'))) === null, 'W12: E reaches the page (the reload) and ends the block')

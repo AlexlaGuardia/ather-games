@@ -73,16 +73,21 @@ export function payReload(pool: { cur: number } | undefined, cost: number = ECON
 }
 export const RELOAD_DRY_LINE = 'Not enough mana to reload. Rest, or head home.'
 
-/** M80: one charge in progress. `heldFor` = seconds F has been down (0 = up). */
-export type SkinCharge = { heldFor: number }
+/** M80: one charge in progress. `heldFor` = seconds F has been down (0 = up). `full` = this hold has already reported FULL. */
+export type SkinCharge = { heldFor: number; full?: boolean }
 /** One tick of hold-F: nothing for `skinStall` s, then the skin climbs at `skinRate`, paid at `skinPerMana`, to the cap.
- *  Letting go resets the stall; an empty bar stops it (the spend shows as a spend, so the M78 refill pauses). */
-export function skinStep(ch: SkinCharge, held: boolean, dt: number, mana: { cur: number }, skin: { cur: number }, cap: number = ECON.skinCap): void {
-  if (!held) { ch.heldFor = 0; return }
+ *  Letting go resets the stall; an empty bar stops it (the spend shows as a spend, so the M78 refill pauses).
+ *  M351 (Alex 12-02): returns TRUE on the one tick a hold brings the skin to its cap: the 'fully charged' moment (the F card closes
+ *  on it and `mana-skin-full` plays). Once per hold: a hold that finds the skin already full reports it once the stall is over. */
+export function skinStep(ch: SkinCharge, held: boolean, dt: number, mana: { cur: number }, skin: { cur: number }, cap: number = ECON.skinCap): boolean {
+  if (!held) { ch.heldFor = 0; ch.full = false; return false }
   ch.heldFor += dt
   const filling = Math.min(dt, ch.heldFor - ECON.skinStall)
-  if (filling <= 0) return
-  const add = Math.min(ECON.skinRate * filling, cap - skin.cur, mana.cur * ECON.skinPerMana)
-  if (add <= 0) return
-  skin.cur += add; mana.cur = Math.max(0, mana.cur - add / ECON.skinPerMana)
+  if (filling <= 0) return false
+  const room = cap - skin.cur
+  const add = Math.min(ECON.skinRate * filling, room, mana.cur * ECON.skinPerMana)
+  if (add > 0) { skin.cur = add >= room ? cap : skin.cur + add; mana.cur = Math.max(0, mana.cur - add / ECON.skinPerMana) }
+  if (ch.full || skin.cur < cap) return false
+  ch.full = true
+  return true
 }

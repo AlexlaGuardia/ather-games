@@ -285,8 +285,17 @@ const clickSel = async (p: Page, sel: string) => { const h = await p.$(sel); if 
       if ((await walk(p)) === 'F1') {
         ok(await card(p) === CANON.Fcard, `F: "${await card(p)}"`)
         await shot(p, 'f-mana-skin')
-        await p.keyboard.down('KeyF'); await sleep(600); await p.keyboard.up('KeyF'); await sleep(600)
-        ok(await walk(p) === null && (await tut(p))?.walk?.skin === 'done', 'F: F ends it, saved done')
+        // Alex 12-02: the card completes ONLY when F is held until the skin is FULL (the full-charge cue); a tap / short hold leaves it
+        await p.evaluate(() => { const A = (window as any).__ather; A.setMana?.(100); const c = A.combat(); if (c?.skin) c.skin.cur = 0 })
+        await p.keyboard.down('KeyF'); await sleep(600); await p.keyboard.up('KeyF'); await sleep(1500)
+        ok(await walk(p) === 'F1', `F: a tap / short hold of F leaves the card up (${await walk(p)})`)
+        const asked0 = await p.evaluate(() => (window as any).__sfx?.asked?.()['mana-skin-full'] ?? 0)
+        await p.keyboard.down('KeyF')
+        const closed = await poll(async () => (await walk(p)) === null, 150000)   // game time: 1 s stall + 5 s fill (edesk ~3 fps, dt clamped 0.1)
+        const at = await p.evaluate(() => ({ skin: (window as any).__skin?.cur?.() ?? null, full: (window as any).__sfx?.asked?.()['mana-skin-full'] ?? 0 }))
+        await p.keyboard.up('KeyF'); await sleep(600)
+        ok(closed && (await tut(p))?.walk?.skin === 'done', `F: held to FULL closes it, saved done (${JSON.stringify(at)})`)
+        ok(at.skin !== null && at.skin >= 99.9 && at.full > asked0, `F: it closed at full charge, with the mana-skin-full cue asked (${JSON.stringify(at)}, before ${asked0})`)
         ok(await poll(() => J(p, `window.__said.some(t => t.includes(${JSON.stringify(CANON.F)}))`), 4000), `F: Morel's line is said after, in the HUD (${JSON.stringify(await J(p, 'window.__said.slice(-3)'))})`)
       }
     }

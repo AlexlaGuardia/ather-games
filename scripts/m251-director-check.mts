@@ -140,11 +140,17 @@ async function open(seed?: Record<string, unknown>, born = false, owner = false)
       else await poll(async () => !!(await p.evaluate(() => (window as any).__walk?.()?.step)), 30000)
     }
     if (await poll(fUp, 45000)) {
+      // Alex 12-02: the card closes ONLY at FULL charge (skinStep's full tick -> use-skin-charge SKIN_FULL_EVENT); a short hold leaves it
+      await p.evaluate(() => { const A = (window as any).__ather; A.setMana?.(100); const c = A.combat(); if (c?.skin) c.skin.cur = 0 })
+      await p.keyboard.down('KeyF'); await sleep(600); await p.keyboard.up('KeyF'); await sleep(1500)
+      ok(await fUp(), 'F card: a tap / short hold of F leaves the card up')
       await p.keyboard.down('KeyF'); await sleep(2500)
       const mid = await p.evaluate(() => ({ step: (window as any).__walk?.()?.step ?? null, held: !!(window as any).__skin?.held?.(), skin: (window as any).__skin?.cur?.() ?? null }))
+      const closed = await poll(async () => !(await fUp()), 150000)   // game time 1 s stall + 5 s fill; edesk ~3 fps with dt clamped 0.1
+      const end = await p.evaluate(() => ({ skin: (window as any).__skin?.cur?.() ?? null, full: (window as any).__sfx?.asked?.()['mana-skin-full'] ?? 0 }))
       await p.keyboard.up('KeyF'); await sleep(800)
-      ok(mid.step === null && (await tut())?.walk?.skin === 'done', `F card: a 2.5 s hold of F ends the skin step, saved done (${JSON.stringify(mid)})`)
       ok(mid.held, `F card: the hold reaches the mana skin through the lock (held ${mid.held}, skin ${mid.skin})`)
+      ok(closed && (await tut())?.walk?.skin === 'done' && end.skin !== null && end.skin >= 99.9 && end.full > 0, `F card: held to FULL ends the skin step, saved done, cue asked (${JSON.stringify(end)})`)
     } else console.log(`INFO F card: not owed this run (${JSON.stringify(await p.evaluate(() => { const c = (window as any).__ather.combat(); return { walk: (window as any).__walk?.() ?? null, hp: c.keeper.hp, skin: c.skin?.cur ?? null } }))} tut.walk ${JSON.stringify((await tut())?.walk ?? null)})`)
   }
   const at = async (id: string) => gladeKeepers().find(x => x.id === id) ?? ((await p.evaluate(() => (window as any).__glade?.folk ?? [])) as any[]).find(x => x.id.endsWith(`:${id}`))

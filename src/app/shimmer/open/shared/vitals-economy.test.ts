@@ -76,6 +76,21 @@ ok(potionCdLeft(100, 115) === 0, 'ready at 15 s')
   hold(0.1, false); const s0 = skin.cur; skin.cur = 20; hold(0.5); ok(skin.cur === 20, 'letting go resets the stall'); void s0
   const m2 = { cur: 1 }, k2 = { cur: 0 }, c2 = { heldFor: 0 }; for (let t = 0; t < 4; t += 0.05) skinStep(c2, true, 0.05, m2, k2)
   ok(near(k2.cur, 5) && m2.cur < 1e-9, `no mana = no more charge (skin ${k2.cur}, mana ${m2.cur})`) }
+// M351 (Alex 12-02): skinStep reports the ONE tick a hold brings the skin to FULL (the F card closes on it, mana-skin-full plays)
+{ const ch = { heldFor: 0 }, mana = { cur: 100 }, skin = { cur: 0 }; const fulls: number[] = []
+  for (let t = 0; t < 10; t += 0.05) if (skinStep(ch, true, 0.05, mana, skin)) fulls.push(t)
+  ok(fulls.length === 1 && skin.cur === ECON.skinCap, `full reported once, the skin exactly at cap (${fulls.length} reports, skin ${skin.cur})`)
+  ok(fulls[0] > ECON.skinStall + ECON.skinCap / ECON.skinRate - 0.2 && fulls[0] < ECON.skinStall + ECON.skinCap / ECON.skinRate + 0.2, `at stall + cap/rate (${fulls[0]?.toFixed(2)} s)`)
+  const c2 = { heldFor: 0 }, m2 = { cur: 100 }, k2 = { cur: 0 }; let any = false
+  for (let t = 0; t < 1.2; t += 0.05) any = skinStep(c2, true, 0.05, m2, k2) || any; for (let t = 0; t < 0.3; t += 0.05) any = skinStep(c2, false, 0.05, m2, k2) || any
+  ok(!any && k2.cur < ECON.skinCap, 'a tap / short hold never reports full')
+  const c3 = { heldFor: 0 }, m3 = { cur: 100 }, k3 = { cur: ECON.skinCap }; const r3: number[] = []
+  for (let t = 0; t < 3; t += 0.05) if (skinStep(c3, true, 0.05, m3, k3)) r3.push(t)
+  ok(r3.length === 1 && r3[0] >= ECON.skinStall - 0.06 && m3.cur === 100, `a hold that finds it already full reports once after the stall, spends nothing (${r3.map(x => x.toFixed(2))})`)
+  skinStep(c3, false, 0.05, m3, k3); let again = 0; for (let t = 0; t < 2; t += 0.05) if (skinStep(c3, true, 0.05, m3, k3)) again++
+  ok(again === 1, 'let go and hold again = a new hold, reported again')
+  const c4 = { heldFor: 0 }, m4 = { cur: 1 }, k4 = { cur: 0 }; let r4 = 0; for (let t = 0; t < 8; t += 0.05) if (skinStep(c4, true, 0.05, m4, k4)) r4++
+  ok(r4 === 0, 'mana runs out short of the cap = never full') }
 // M256: cap 100 for everyone, 120 with a Barrier birth rune
 ok(ECON.skinCap === 100 && skinCapFor(null) === 100 && skinCapFor('life') === 100 && skinCapFor('barrier') === 120, 'skin cap 100, Barrier-born 120')
 { const run = (cap: number) => { const ch = { heldFor: 0 }, m = { cur: 100 }, s = { cur: 0 }; for (let t = 0; t < 12; t += 0.05) skinStep(ch, true, 0.05, m, s, cap); return { s: s.cur, m: m.cur } }

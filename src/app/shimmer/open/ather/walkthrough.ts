@@ -14,6 +14,7 @@ import { MOREL_AMMO } from '../shared/morel-lines'
 
 /** a thing a step may point at / accept a click on; walk-layer.tsx maps each to its DOM selector */
 export type WalkTarget = 'advance' | 'journal-tab' | 'quest-line' | 'tool-dial' | 'skill-row' | 'hollow-legend'
+export type WalkEvent = 'skin-full'
 export type WalkBlockId = 'pack' | 'dial' | 'skills' | 'map' | 'gun' | 'reload' | 'skin'
 export interface WalkStep {
   /** the beat id from the plan (W1, W2 ...) */
@@ -29,6 +30,12 @@ export interface WalkStep {
   /** keys that complete the step. `pass` = the page still gets the key (I opens the pack itself); else it is consumed */
   keys: readonly string[]
   pass?: boolean
+  /** M351 (Alex 12-02): keys that reach the page WITHOUT completing the step (F charges the skin; a tap or a short hold of it
+   *  leaves the card up) */
+  passKeys?: readonly string[]
+  /** game events that complete the step (walk-layer.tsx maps each to its window event): 'skin-full' = a hold brought the Mana
+   *  Skin to FULL (shared/use-skin-charge.ts SKIN_FULL_EVENT) */
+  events?: readonly WalkEvent[]
   /** clicks that complete the step (the click itself still lands on its target) */
   clicks: readonly WalkTarget[]
 }
@@ -96,7 +103,8 @@ export const WALK_GUN: WalkBlock = { id: 'gun', pausesFight: true, sayAfter: { s
 /** the F mana skin card (plan's 'later' list: first hit taken in the Wilds; Alex 12-01: on the NEXT hit after W11 is done, never
  *  stacked). Card only (no speaker line ruled); it keeps the no-lock-in-a-fight rule (shows once it is over). */
 export const WALK_SKIN: WalkBlock = { id: 'skin', sayAfter: { speaker: 'Morel', line: WALK_LINES.F }, steps: [
-  { id: 'F1', card: WALK_LINES.Fcard, cardKey: 'KeyF', keys: ['KeyF'], pass: true, clicks: [] },
+  // Alex 12-02: the card completes ONLY at FULL charge (the full-charge cue), never on the F press: F reaches the page, a tap / short hold leaves the card up
+  { id: 'F1', card: WALK_LINES.Fcard, cardKey: 'KeyF', keys: [], passKeys: ['KeyF'], events: ['skin-full'], clicks: [] },
 ] }
 /** W12: the first dry clip. E reloads (the page gets it). */
 export const WALK_RELOAD: WalkBlock = { id: 'reload', steps: [
@@ -104,7 +112,7 @@ export const WALK_RELOAD: WalkBlock = { id: 'reload', steps: [
 ] }
 export const WALK_BLOCKS: Readonly<Record<WalkBlockId, WalkBlock>> = { pack: WALK_PACK, dial: WALK_DIAL, skills: WALK_SKILLS, map: WALK_MAP, gun: WALK_GUN, reload: WALK_RELOAD, skin: WALK_SKIN }
 
-export type WalkInput = { kind: 'key'; code: string } | { kind: 'click'; hit: WalkTarget | null }
+export type WalkInput = { kind: 'key'; code: string } | { kind: 'click'; hit: WalkTarget | null } | { kind: 'event'; name: WalkEvent }
 /** what the lock does with one input at step `i`:
  *  next = the step is done (`i + 1`, or the block is done when that runs off the end) · end = (unused since Alex 12-01 kept the lock: Esc is swallowed) ·
  *  block = swallowed. `pass` = the page / the clicked thing still gets the input. */
@@ -114,8 +122,9 @@ export function decide(block: WalkBlock, i: number, input: WalkInput): WalkVerdi
   if (!s) return { to: 'block', pass: true }   // no step (already over): the lock is not on
   if (input.kind === 'key') {
     if (s.keys.includes(input.code)) return { to: 'next', pass: !!s.pass }
-    return { to: 'block', pass: false }
+    return { to: 'block', pass: !!s.passKeys?.includes(input.code) }
   }
+  if (input.kind === 'event') return { to: s.events?.includes(input.name) ? 'next' : 'block', pass: true }   // an event is never swallowed
   if (input.hit && s.clicks.includes(input.hit)) return { to: 'next', pass: input.hit !== 'advance' }
   return { to: 'block', pass: false }
 }

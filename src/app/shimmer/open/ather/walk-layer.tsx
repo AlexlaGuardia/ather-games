@@ -9,6 +9,7 @@ import { cardText, decide, stepAfter, walkGate, markWalkDone, walkDone, WALK_BLO
 import { loadTut, saveTut } from './glade-tutorial'
 import { getKeymap, keyFor, keyName } from '../shared/keymap'
 import { MOREL_BUBBLE_AT } from '../shared/morel-bubble'
+import { SKIN_FULL_EVENT } from '../shared/use-skin-charge'
 
 const SEL: Record<WalkTarget, (o: { skill?: string | null }) => string> = {
   advance: () => '[data-walk-advance]',
@@ -65,9 +66,12 @@ export function WalkLayer({ block, ready, calm = true, onEnd, skill = null }: { 
       if (e.type === 'click') { apply({ kind: 'click', hit }, e); return }
       if (!hit) { e.preventDefault(); e.stopImmediatePropagation() }   // a press on anything else never starts (no pointer lock, no swing)
     }
+    // M351 (Alex 12-02): a step may complete on a game event, not a key (F1 = the skin reaches FULL, use-skin-charge.ts)
+    const full = (e: Event) => apply({ kind: 'event', name: 'skin-full' }, e)
     window.addEventListener('keydown', key, true)
+    window.addEventListener(SKIN_FULL_EVENT, full)
     POINTER.forEach(t => window.addEventListener(t, ptr, { capture: true, passive: false }))
-    return () => { window.removeEventListener('keydown', key, true); POINTER.forEach(t => window.removeEventListener(t, ptr, true)) }
+    return () => { window.removeEventListener('keydown', key, true); window.removeEventListener(SKIN_FULL_EVENT, full); POINTER.forEach(t => window.removeEventListener(t, ptr, true)) }
   }, [B, step])
   // the one glow
   const s = B && step !== null ? B.steps[step] : null
@@ -81,7 +85,7 @@ export function WalkLayer({ block, ready, calm = true, onEnd, skill = null }: { 
   useEffect(() => {
     (window as unknown as { __walk?: unknown }).__walk = () => ({ block: B?.id ?? null, step: s?.id ?? null, owed: block, calm,
       // the step's own way on (checks complete a block with it, never Esc: Alex 12-01 kept the lock)
-      need: s ? { key: s.keys[0] ?? null, click: s.clicks[0] ? SEL[s.clicks[0]]({ skill: skillRef.current }) : null } : null })
+      need: s ? { key: s.keys[0] ?? null, click: s.clicks[0] ? SEL[s.clicks[0]]({ skill: skillRef.current }) : null, hold: s.passKeys?.[0] ?? null, event: s.events?.[0] ?? null } : null })
     setNow(s?.id ?? null)
   })
   useEffect(() => () => setNow(null), [])

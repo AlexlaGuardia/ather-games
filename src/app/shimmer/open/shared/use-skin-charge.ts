@@ -9,8 +9,14 @@ import { skinCapFor, skinStep, type SkinCharge } from './vitals-economy'
 import { getBirth } from '../birth-gate'
 import { touch } from './touch'
 import { aimPing, isSkinTap } from './party-ping'
+import { play as sfx } from './sfx'
 
 export const SKIN_CODE = 'KeyF'
+/** M351 (Alex 12-02): the window event sent ONCE when a hold brings the skin to FULL (vitals-economy.ts skinStep's true tick).
+ *  It plays `mana-skin-full` (silent until Alex yays a take) and the walkthrough's F card (walk-layer.tsx) completes on it. */
+export const SKIN_FULL_EVENT = 'ather:skin-full'
+/** the one 'fully charged' moment: the cue + the event (pure of React, so a test can drive it) */
+export function skinFull(w: { dispatchEvent(e: Event): boolean } = window, cue: (id: string) => void = sfx) { cue('mana-skin-full'); w.dispatchEvent(new Event(SKIN_FULL_EVENT)) }
 /** `cap` = this keeper's skin cap (skinCapFor(birth rune)), kept fresh by the hook; combat reads it for the bar's size */
 export type SkinPool = { cur: number; cap?: number }
 type Vit = { shield: number; shieldMax: number }
@@ -42,7 +48,7 @@ export function useSkinCharge(o: {
       else if (!pad && padDownAt >= 0) { tap(padDownAt); padDownAt = -1 }
       const held = (scripted.current ?? (key.current || touch.held.has(SKIN_CODE))) && O.active()
       const cap = skinCapFor(getBirth()); O.skin.current.cap = cap
-      skinStep(ch, held, dt, O.mana.current, O.skin.current, cap)
+      if (skinStep(ch, held, dt, O.mana.current, O.skin.current, cap)) skinFull()
       if (O.vitals && (O.drawn?.() ?? true)) { const v = O.vitals.current, s = O.skin.current.cur; v.shield = s; v.shieldMax = s > 0 ? cap : 0 }
       raf = requestAnimationFrame(tick)
     }
