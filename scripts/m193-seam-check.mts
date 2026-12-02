@@ -6,24 +6,25 @@
 // dummy-m193-*, never a real account; writes data/accounts.db for them only and takes them back out): before M193 the three
 // mates' islands, drawn through a turned <group>, left 18 near-miss edges on their meadow seams.
 //   npx tsx scripts/m193-seam-check.mts [url=https://ather.games] [query=&ground=layers] [--cluster | --pair] [--dump] [--idpass=x,z,yaw,pitch,lift;...]
+// M193c (12-02): --sweep[=step] renders the ground alone from the jump arc's eyes over a grid of the garden (see below).
 // M193b (11-30): + an exact scanline sweep for N-S / E-W cracks and vertical steps (scanGaps), --pair = Alex's own cluster shape
 // (host ne + one mate nw), GARDEN_KEYS=<json> lays a keeper's real owned set + works in, --idpass draws the scene off the renderer
 // from a raised eye in flat per-mesh colours so a thin line lying on the ground names its mesh (thin-line analysis: by hand).
 import puppeteer from 'puppeteer-core'
 import { readFileSync } from 'node:fs'
 import { wipeKeeperSaves } from './lib/keeper-save.mts'
-if (!process.env.ATHER_SESSION_SECRET) { const m = readFileSync('.env', 'utf8').match(/^ATHER_SESSION_SECRET=(.*)$/m); if (m) process.env.ATHER_SESSION_SECRET = m[1].trim() }
-const { mintSession } = await import('../src/lib/accounts/session')
-const { upsertGoogleAccount, claimUsername, addFriend, acceptFriend, accountsDb } = await import('../src/lib/accounts/db')
-const C = await import('../src/lib/accounts/clusters')
 const PAIR = process.argv.includes('--pair'), CLUSTER = PAIR || process.argv.includes('--cluster')   // --pair = Alex's own shape (11-30): host ne + ONE mate nw
+// M193c (12-02): the accounts db + session secret only for a cluster run, so a lone-garden sweep runs on the EliteDesk too
+if (CLUSTER && !process.env.ATHER_SESSION_SECRET) { const m = readFileSync('.env', 'utf8').match(/^ATHER_SESSION_SECRET=(.*)$/m); if (m) process.env.ATHER_SESSION_SECRET = m[1].trim() }
+const { mintSession } = CLUSTER ? await import('../src/lib/accounts/session') : { mintSession: null as never }
+const ADB = CLUSTER ? await import('../src/lib/accounts/db') : null, C = CLUSTER ? await import('../src/lib/accounts/clusters') : null
 const NAMES = ['dummy_m193a', 'dummy_m193b', 'dummy_m193c', 'dummy_m193d']
-const K = NAMES.map(n => { const a = upsertGoogleAccount(`dummy-m193-${n}`, null, null); if (!a.username) { const c = claimUsername(a.user_id, n); if (!c.ok) throw new Error(`claim ${n}`) } return { id: a.user_id, name: n } })
-for (const a of K) for (const b of K) if (a.id < b.id) { const r = addFriend(a.id, b.name); if (r.ok || /already/i.test((r as { error?: string }).error ?? '')) acceptFriend(b.id, a.id) }
-wipeKeeperSaves(accountsDb(), ...K.map(k => k.id))
-const reset = () => { for (const k of K) { if (C.getCluster(k.id)) C.takeBackCorner(k.id) } for (const k of K) for (const o of C.offersFor(k.id)) C.answerOffer(k.id, o.cluster_id, o.quarter, false, 0, 0) }
+const K = !ADB ? NAMES.map(n => ({ id: n, name: n })) : NAMES.map(n => { const a = ADB.upsertGoogleAccount(`dummy-m193-${n}`, null, null); if (!a.username) { const c = ADB.claimUsername(a.user_id, n); if (!c.ok) throw new Error(`claim ${n}`) } return { id: a.user_id, name: n } })
+if (ADB) for (const a of K) for (const b of K) if (a.id < b.id) { const r = ADB.addFriend(a.id, b.name); if (r.ok || /already/i.test((r as { error?: string }).error ?? '')) ADB.acceptFriend(b.id, a.id) }
+if (ADB) wipeKeeperSaves(ADB.accountsDb(), ...K.map(k => k.id))
+const reset = () => { if (!C) return; for (const k of K) { if (C.getCluster(k.id)) C.takeBackCorner(k.id) } for (const k of K) for (const o of C.offersFor(k.id)) C.answerOffer(k.id, o.cluster_id, o.quarter, false, 0, 0) }
 reset()
-if (CLUSTER) { const [KH, ...KA] = K, SEAT = ['nw', 'sw', 'se'] as const, KM = PAIR ? KA.slice(0, 1) : KA
+if (CLUSTER && C) { const [KH, ...KA] = K, SEAT = ['nw', 'sw', 'se'] as const, KM = PAIR ? KA.slice(0, 1) : KA
   const f = C.foldCluster(KH.id, 'ne', true, 0, 0); if (!f.ok) throw new Error(`fold: ${f.error}`)
   KM.forEach((k, i) => { const q = SEAT[i], o = C.offerQuarter(KH.id, k.name, q); if (!o.ok) throw new Error(`offer ${o.error}`)
     for (const m of C.getCluster(KH.id)!.members) C.consentOffer(m.user_id, q)
@@ -32,7 +33,7 @@ const POS = process.argv.slice(2).filter(a => !a.startsWith('--'))
 const url = POS[0] ?? 'https://ather.games', q = POS[1] ?? '&ground=layers'
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const TUT = { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], b2: 'accepted', baitDay: null, m70: 'none', m70node: null, m70side: 'none', folded: true }
-const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const errs: string[] = []
 const p = await br.newPage()
 p.on('pageerror', e => errs.push(String(e).slice(0, 160)))
@@ -49,7 +50,7 @@ await p.evaluateOnNewDocument((tut: unknown, id: string | null, extra: Record<st
   for (const pre of ['', id ? `u:${id}:` : '']) localStorage.setItem(`${pre}ather.garden.v1`, JSON.stringify({ owned, grey: 0, pages: 9, layout: 3 }))
   if (extra) for (const pre of ['', id ? `u:${id}:` : '']) for (const [k, v] of Object.entries(extra)) localStorage.setItem(`${pre}${k}`, v as string)
 }, TUT, CLUSTER ? K[0].id : null, process.env.GARDEN_KEYS ? JSON.parse(readFileSync(process.env.GARDEN_KEYS, 'utf8')) : null)
-await p.goto(`${url}/shimmer/open/ather?hour=14${q}`, { waitUntil: 'load', timeout: 300000 })
+await p.goto(`${url}/shimmer/open/ather?hour=${process.env.HOUR ?? 14}${q}`, { waitUntil: 'load', timeout: 300000 })
 await p.waitForFunction(() => !!(window as any).__ather?.state && !!(window as any).__green, { timeout: 300000, polling: 1000 })
 await sleep(4000)
 const r = await p.evaluate(() => {
@@ -163,6 +164,67 @@ if (IDP) { const dir = process.env.SHOTS_DIR ?? '/tmp'; let k = 0
     const { writeFileSync } = await import('node:fs'), b = `${dir}/id-${k++}_${x}_${z}_${yaw}_${pitch}_${lift}`
     writeFileSync(`${b}-plain.png`, Buffer.from(res.plain.split(',')[1], 'base64')); writeFileSync(`${b}-id.png`, Buffer.from(res.id.split(',')[1], 'base64'))
     writeFileSync(`${b}-legend.json`, JSON.stringify(res.legend)); console.log('idpass', b) } }
+// --sweep[=step] M193c (Alex 12-02: 'one more crack, seen only at JUMP HEIGHT'): walk a grid over every non-meadow ground piece
+// (own island + mates) plus a ring of meadow round it, and from each spot draw the ground from the jump arc's eyes (LIFTS m over
+// the ground, default mid-arc 0.6, apex 1.24, 1.6, double-jump 2.2; 4 headings; level and looking down) straight off the renderer
+// with ONLY the ground meshes, clear = magenta. A crack = a magenta pixel with ground 1..3 px on BOTH sides (up/down or left/right),
+// i.e. background showing through a seam inside the ground's footprint. Frames with any are written to SHOTS_DIR as sweep-*.png.
+const SW = process.argv.find(a => a.startsWith('--sweep'))
+let sweep: { eyes: number; px: number; hits: { at: number[]; px: number; f: string }[] } | null = null
+if (SW) { const step = +(SW.split('=')[1] ?? 8), LIFTS = (process.env.LIFTS ?? '0.6,1.24,1.6,2.2').split(',').map(Number), dir = process.env.SHOTS_DIR ?? '/tmp'
+  await p.setViewport({ width: 1280, height: 800 }); await sleep(1500)
+  const pts = await p.evaluate((step: number, mut: number, only: string) => {
+    const pr = (window as any).__probe; let s: any = null, best = -1
+    for (const sc of pr.scenes) { let n = 0; sc.traverse(() => n++); if (n > best) { best = n; s = sc } }
+    const boxes: number[][] = []; let big = -1, bi = -1
+    s.traverse((o: any) => { if (!o.isMesh || !o.userData?.gladeGround || !o.visible) return; o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)
+      const a = (b.max.x - b.min.x) * (b.max.z - b.min.z); boxes.push([b.min.x, b.min.z, b.max.x, b.max.z]); if (a > big) { big = a; bi = boxes.length - 1 } })
+    // SWEEP_MUTATE=<m>: the mutation leg, the first non-meadow ground piece moved that far east in the live scene (a N-S crack on its west side)
+    if (mut) { let k = -1; s.traverse((o: any) => { if (o.isMesh && o.userData?.gladeGround && o.visible) { k++; if (k === (bi === 0 ? 1 : 0)) { o.position.x += mut; o.updateMatrixWorld(true) } } }) }
+    const isl = boxes.filter((_, i) => i !== bi), x0 = Math.min(...isl.map(b => b[0])) - 12, z0 = Math.min(...isl.map(b => b[1])) - 12, x1 = Math.max(...isl.map(b => b[2])) + 12, z1 = Math.max(...isl.map(b => b[3])) + 12
+    const out: number[][] = []; for (let x = x0; x <= x1; x += step) for (let z = z0; z <= z1; z += step) out.push([+x.toFixed(2), +z.toFixed(2)])
+    if (only) { const [ox, oz, r] = only.split(',').map(Number); out.splice(0, out.length, ...out.filter(([x, z]) => Math.hypot(x - ox, z - oz) <= r)) }
+    return { out, isl: isl.map(b => b.map(v => +v.toFixed(1))) }
+  }, step, +(process.env.SWEEP_MUTATE ?? 0), process.env.SWEEP_ONLY ?? '')
+  console.log(`sweep: ${pts.out.length} spots over islands ${JSON.stringify(pts.isl)} x lifts ${LIFTS} x 4 headings x 2 pitches`)
+  sweep = { eyes: 0, px: 0, hits: [] }
+  for (const [x, z] of pts.out) {
+    const res = await p.evaluate(async (x: number, z: number, LIFTS: number[]) => {
+      const pr = (window as any).__probe, r = pr.renderers[pr.renderers.length - 1]; let s: any = null, best = -1
+      for (const sc of pr.scenes) { let n = 0; sc.traverse(() => n++); if (n > best) { best = n; s = sc } }
+      const A = (window as any).__ather, g = A.ground(x, z); A.pin(false); A.tp(x, z, 0, g + 1.2); A.pin(true)
+      let cam: any = null; const orig = r.render; r.render = function (sc: any, c: any) { cam = c; return orig.call(this, sc, c) }
+      for (let i = 0; i < 40 && !cam; i++) await new Promise(f => setTimeout(f, 50)); r.render = orig
+      await new Promise(f => setTimeout(f, 300))
+      const hid: any[] = []; s.traverse((o: any) => { if (o.visible && (o.isMesh || o.isPoints || o.isLine || o.isSprite) && !o.userData?.gladeGround) { o.visible = false; hid.push(o) } })
+      let Basic: any = null, Col: any = null; s.traverse((o: any) => { if (!Basic && o.isMesh && o.material?.type === 'MeshBasicMaterial') Basic = o.material.constructor; if (!Col && o.material?.color) Col = o.material.color.constructor })
+      const swaps: [any, any][] = []; s.traverse((o: any) => { if (o.isMesh && o.userData?.gladeGround) { swaps.push([o, o.material]); o.material = new Basic({ color: 0x00ff00, fog: false, toneMapped: false, side: Array.isArray(o.material) ? 2 : o.material.side }) } })
+      const bg = s.background, fog = s.fog, tm = r.toneMapping, cs = r.outputColorSpace; s.background = null; s.fog = null; r.toneMapping = 0
+      const cc = r.getClearColor(new Col()), ca = r.getClearAlpha()
+      r.setClearColor(0xff00ff, 1)
+      const gl = r.getContext(), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, buf = new Uint8Array(W * H * 4), out: any[] = []; let eyes = 0
+      for (const lift of LIFTS) for (const yaw of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) for (const pitch of [-0.12, -0.45]) {
+        const c = cam.clone(); c.position.set(x, g + lift + 1.6, z); c.rotation.set(pitch, yaw, 0, 'YXZ'); c.updateMatrixWorld(true)
+        r.render(s, c); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, buf); eyes++
+        const M = (i: number) => buf[i * 4] > 16   // flat green ground: any red = background showing in that pixel (also a partial, anti-aliased one)
+        let n = 0; const P: number[] = []
+        for (let y = 3; y < H - 3; y++) for (let xx = 3; xx < W - 3; xx++) { const i = y * W + xx; if (!M(i)) continue
+          let up = 0, dn = 0, lf = 0, rt = 0
+          for (let d = 1; d <= 3; d++) { if (!up && !M(i + d * W)) up = d; if (!dn && !M(i - d * W)) dn = d; if (!lf && !M(i - d)) lf = d; if (!rt && !M(i + d)) rt = d }
+          // inside the ground, not a notch in the far silhouette: ground again 8 and 16 px further up the screen
+          if (((up && dn && up + dn <= 4) || (lf && rt && lf + rt <= 4)) && y + 16 < H && !M(i + 8 * W) && !M(i + 16 * W)) { n++; if (P.length < 8) P.push(xx, H - 1 - y) } }
+        if (n) out.push({ lift, yaw: +yaw.toFixed(2), pitch, n, P, png: n ? r.domElement.toDataURL('image/png') : null })
+      }
+      for (const o of hid) o.visible = true
+      for (const [o, m] of swaps) { o.material.dispose(); o.material = m }
+      s.background = bg; s.fog = fog; r.toneMapping = tm; r.outputColorSpace = cs; r.setClearColor(cc, ca)
+      return { eyes, out }
+    }, x, z, LIFTS)
+    sweep.eyes += res.eyes
+    for (const h of res.out) { sweep.px += h.n; const f = `${dir}/sweep-${x}_${z}_${h.lift}_${h.yaw}_${h.pitch}.png`
+      if (h.png && sweep.hits.length < 40) (await import('node:fs')).writeFileSync(f, Buffer.from(h.png.split(',')[1], 'base64'))
+      sweep.hits.push({ at: [x, z, h.lift, h.yaw, h.pitch], px: h.n, f }); console.log('  crack px', h.n, 'at', x, z, 'lift', h.lift, 'yaw', h.yaw, 'pitch', h.pitch, 'first', JSON.stringify(h.P), f) } }
+  console.log(`sweep: ${sweep.eyes} eyes, ${sweep.px} crack px in ${sweep.hits.length} frames`) }
 const fails: string[] = [], ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails.push(m) }
 ok(r.meshes.length === (PAIR ? 3 : CLUSTER ? 5 : 2), `ground meshes: own island + meadow${PAIR ? ' + 1 mate' : CLUSTER ? ' + 3 mates' : ''} (${r.meshes.length})`)
 ok(r.interiorUnshared === 0, `every ground edge with ground on both sides is shared bit-exactly (unshared ${r.interiorUnshared}, float near-misses ${r.nearMiss}; before M193: 18 on the mate seams)`)
@@ -170,8 +232,9 @@ ok(r.overlap === 0, `no two ground triangles overlap (${r.overlap})`)
 ok(scan.ns.length === 0, `no N-S crack: every x-scanline across the ground is covered with no gap between triangles (${scan.ns.length} lines; worst ${scan.ns[0] ? JSON.stringify(scan.ns[0]) : '-'})`)
 ok(scan.ew.length === 0, `no E-W crack (${scan.ew.length})`)
 ok(scan.steps.length === 0, `no vertical step where two ground triangles meet (${scan.steps.length}; worst ${scan.steps[0] ? JSON.stringify(scan.steps[0]) : '-'})`)
+if (sweep) ok(sweep.px === 0 && sweep.eyes > 0, `jump-height sweep: no background through the ground from ${sweep.eyes} eyes on the jump arc (${sweep.px} crack px in ${sweep.hits.length} frames${sweep.hits[0] ? '; first ' + JSON.stringify(sweep.hits[0].at) : ''})`)
 ok(errs.length === 0, `0 page errors (${errs.slice(0, 2).join(' | ')})`)
-wipeKeeperSaves(accountsDb(), ...K.map(k => k.id))
+if (ADB) wipeKeeperSaves(ADB.accountsDb(), ...K.map(k => k.id))
 await br.close()
 reset()
 console.log(fails.length ? `FAIL ${fails.length}` : 'ALL PASS')
