@@ -16,7 +16,7 @@ import { screenHeading } from '../../voxel3d/map-heading'
 import type { Fog } from './explored'
 import type { Waymark } from './waymarks'
 import { chordColour } from '../shared/chord'   // M347 s1: party pings on the minimap
-import { allPings, livePings } from '../shared/party-ping'
+import { seenPings } from '../shared/party-ping'
 import { liveMates } from '../shared/party-ping-view'   // M347 s3: chord mates on the minimap (all of them)
 import { GATE, GREG, PLOT_R } from './plot'
 import { TILE_M, type WildsWorld } from './wilds-world'
@@ -105,7 +105,7 @@ export function AtherMiniMap({ size, zone, world, wrev, fog, tileOff, pose, waym
       id = requestAnimationFrame(tick)
       const p = pose.current; if (!p) return
       const key = `${zone},${Math.round(p.x * 2)},${Math.round(p.z * 2)},${Math.round(p.yaw * 30)},${ver.current},${owned.size},${clusterRef.current?.mates.length ?? 0},${questRef.current ? guides('wilds').markers.map(m => `${m.x | 0}:${m.z | 0}`).join() : ''}`
-      const pings = zone === 'wilds' ? livePings(allPings(), performance.now() / 1000) : []   // M347 s1
+      const pings = zone === 'wilds' ? seenPings(performance.now() / 1000) : []   // M347 s1 (M364: aim pings within 90 m)
       const mates = zone === 'wilds' ? liveMates() : []   // M347 s3
       const k2 = key + pings.map(q => `${q.from}${q.at}`).join() + mates.map(m => `${m.id}${Math.round(m.x)},${Math.round(m.z)}`).join()
       if (k2 === last) return

@@ -21,6 +21,7 @@ import { noteCombat } from '../shared/idle-mode'
 import { noteHollowNear, SKIT } from '../shared/idle-skits'   // M126 s2
 import { newSpiritFight, setLiveFight, stepSpirits, healthOf, noteKeeper, FIGHT, type SpiritFight } from '../shared/spirit-fight'   // M127 s1
 import { liveSpirits, followIds } from './spirit-follow'
+import { setAimSource } from '../shared/party-ping'   // BETA M364 s1: Hollows are aim-ping targets
 import { runCast, stepFields, stepPieces, channelAim, type ChannelRun, type CastHit } from './combat-casts'
 import type { CastSpec } from '../../play3d/cast'
 import { touch } from '../shared/touch'
@@ -696,6 +697,9 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
       eye: () => ({ x: camera.position.x, y: camera.position.y, z: camera.position.z }),   // where a round starts (checks aim from here)
       champ: () => { const h = c.current.champ; return h ? { node: h.nodeId, bar: h.bar, hp: Math.ceil(h.hp), state: h.state, x: h.x, y: h.y, z: h.z, remote: !!c.current.remote } : null },   // M156 s3
       drops: () => c.current.drops.length, hp: () => Math.ceil(c.current.keeper.hp), others: () => (c.current.others ?? []).map(o => o.id) }   // checks' hook: READ only (#1651: hp, others)
+    // BETA M364 s1: a tap-ping (shared/party-ping.ts › aimPick) can land on a live Hollow: its body as an aim sphere, near the ray's start
+    setAimSource('hollows', (x, z, r) => c.current.hollows.filter(h => h.hp > 0 && Math.hypot(h.x - x, h.z - z) <= r)
+      .map(h => ({ kind: 'hollow' as const, x: h.x, y: h.kind === 'floater' ? h.y : h.y + 1.2, z: h.z, r: h.kind === 'floater' ? 0.7 : 0.9 })))
     const gz = window as unknown as { __zones?: unknown }, Z = zb.current
     const zones = { on: () => true, self: () => openNet()?.self ?? null, owners: () => ({ ...Z.book.owners }), mine: () => { const me = openNet()?.self; return me ? zonesOf(Z.book.owners, me) : [] },
       log: () => Z.book.log.slice(), heard: () => Object.fromEntries([...Z.book.heard].map(([k, v]) => [k, v.zones])), sent: () => Z.sent, heardFrom: () => Object.fromEntries(Z.heardN),
@@ -715,7 +719,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
     // world-flagsync checks' hook: READ only. The flags this page runs, its url's, and whose they are (url = its own, host = the host's word)
     const gf = window as unknown as { __flags?: unknown }
     gf.__flags = () => { const F = pf.current, N = net.current; return { ...F.eff, local: { ...F.local }, from: N.share && N.hostId && N.hostId !== openNet()?.self && F.heard.has(N.hostId) ? 'host' : 'url', hostId: N.hostId, said: F.said, heard: Object.fromEntries([...F.heard].map(([k, v]) => [k, encodeFlags(v).f])) } }
-    return () => { clearInterval(t); off?.(); delete g.__fight; delete gz.__zones; delete gf.__flags }
+    return () => { clearInterval(t); off?.(); delete g.__fight; delete gz.__zones; delete gf.__flags; setAimSource('hollows', null) }
   }, [])   // M33: leaving the Wilds, Morel's bubble has no gun to read   // the keeper's walker reads c.pieces as solids (dynamic-solids.ts)
   const [ids, setIds] = useState<{ id: number; kind: string }[]>([])
   // M34: what the goop borrows (read through a ref: bodies never re-render for it), last positions, dispersals in flight

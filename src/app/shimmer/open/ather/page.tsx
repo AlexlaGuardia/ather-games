@@ -306,6 +306,8 @@ import { useSkinCharge, type SkinPool } from '../shared/use-skin-charge'
 import { SKIN_HOLDS } from '../shared/touch-controls'
 import { AtherMiniMap } from './minimap'
 import { PartyPings, pingMarks } from '../shared/party-ping-view'   // BETA M347 s1: party pings
+import { setAimSource } from '../shared/party-ping'   // BETA M364 s1: aim pings land on gather nodes
+import { nodeAimBalls, spiritAimBalls } from './aim-sources'
 import type { SkinVitals } from '../../ui/hearth-hud'
 const aimDirV = new Vector3()   // M60: the camera's forward, reused every frame
 
@@ -1090,6 +1092,13 @@ function AtherSliceGame() {
   const wildsOwnNodes = useMemo(() => gladeNodes(wildsScenery, ww ? ww.heightAt : () => NaN, WILDS_NODE), [wildsScenery, ww])   // WILDS_NODE ids: the Wilds' own trees (timer, loot, zone), not the keeper's
   const wildsDecor = useMemo(() => wildsScenery.filter(p => !isNode(p)), [wildsScenery])
   const wildsTrees = useMemo(() => ww && { treesNear: (x: number, z: number, r: number) => { const a = ww.treesNear(x, z, r); return wildsOwnNodes.trees.length ? [...a, ...wildsOwnNodes.treesNear(x, z, r)] : a } }, [ww, wildsOwnNodes])
+  useEffect(() => {   // BETA M364 s1: the gather nodes (crystals + trees) a tap of the mana-skin key can ping, this zone's
+    const src = zone.kind === 'wilds' ? (ww && wildsTrees ? { c: ww, t: wildsTrees } : null) : zone.kind === 'glade' ? { c: gladeOwnNodes, t: gladeOwnNodes } : null
+    if (!src) return
+    setAimSource('nodes', (x, z, r) => nodeAimBalls(src.c.crystalsNear(x, z, r), src.t.treesNear(x, z, r)))
+    return () => setAimSource('nodes', null)
+  }, [zone.kind, ww, wildsTrees, gladeOwnNodes])
+  useEffect(() => { setAimSource('spirits', (x, z, r) => spiritAimBalls(liveSpirits().filter(sp => !followIds().includes(sp.id)), x, z, r)); return () => setAimSource('spirits', null) }, [])   // M364 s1: never your own followers (they stand in your sight line)
   useEffect(() => { setWildsPartBoxes([...zonePartBoxes(wildsParts), ...wildsSceneryBoxes]); return () => setWildsPartBoxes([]) }, [wildsParts, wildsSceneryBoxes])   // M117 s3
   useEffect(() => { (window as unknown as { __wildsScenery?: unknown }).__wildsScenery = () => ({ items: wildsScenery.map(p => ({ id: p.id, k: p.k, x: p.x, z: p.z, y: p.y, q: p.q, s: p.s })), boxes: wildsSceneryBoxes }) }, [wildsScenery, wildsSceneryBoxes])   // read-only probe (m85-scenery-check)
   const wildsDoors = useMemo(() => wildsZones.flatMap(z => { const u = zoneUse(z); return u ? [{ id: z.id, ...zoneDoor(z), u }] : [] }), [wildsZones])

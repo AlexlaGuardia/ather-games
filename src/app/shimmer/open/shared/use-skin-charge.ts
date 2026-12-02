@@ -2,10 +2,13 @@
 // M80 (Alex 11-22): HOLD F (both worlds) charges the keeper's own Mana Skin. The phone's SHIELD hold sends KeyF into
 // touch.held. The numbers are shared/vitals-economy.ts › ECON.skin*; the page owns the pool ({ cur }) so combat
 // (ather/combat.ts › Combat.skin) drains it with every blow and pops it at 0 like the M59 field skin.
+// BETA M364 s1 (Alex 12-01): a TAP of the same key (released within party-ping.ts › SKIN_TAP_MAX_S) pings what you aim at for
+// your chord (party-ping.ts › aimPing); a hold is the skin, unchanged (the skin only fills past ECON.skinStall = 1 s).
 import { useEffect, useRef, type MutableRefObject } from 'react'
 import { skinCapFor, skinStep, type SkinCharge } from './vitals-economy'
 import { getBirth } from '../birth-gate'
 import { touch } from './touch'
+import { aimPing, isSkinTap } from './party-ping'
 
 export const SKIN_CODE = 'KeyF'
 /** `cap` = this keeper's skin cap (skinCapFor(birth rune)), kept fresh by the hook; combat reads it for the bar's size */
@@ -25,13 +28,18 @@ export function useSkinCharge(o: {
   const key = useRef(false), scripted = useRef<boolean | null>(null)
   useEffect(() => {
     const ch: SkinCharge = { heldFor: 0 }
-    const down = (e: KeyboardEvent) => { if (e.code === SKIN_CODE) key.current = true }
-    const up = (e: KeyboardEvent) => { if (e.code === SKIN_CODE) key.current = false }
-    const blur = () => { key.current = false }
+    let downAt = -1, padDownAt = -1
+    const tap = (from: number) => { if (from >= 0 && isSkinTap((performance.now() - from) / 1000) && oRef.current.active()) aimPing() }
+    const down = (e: KeyboardEvent) => { if (e.code !== SKIN_CODE) return; if (!key.current && !e.repeat) downAt = performance.now(); key.current = true }
+    const up = (e: KeyboardEvent) => { if (e.code !== SKIN_CODE) return; key.current = false; tap(downAt); downAt = -1 }
+    const blur = () => { key.current = false; downAt = -1 }
     let raf = 0, last = performance.now()
     const tick = () => {
       const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now
       const O = oRef.current
+      const pad = touch.held.has(SKIN_CODE)   // M364: the pad's RB taps too (edge-read here; it never sends key events)
+      if (pad && padDownAt < 0) padDownAt = now
+      else if (!pad && padDownAt >= 0) { tap(padDownAt); padDownAt = -1 }
       const held = (scripted.current ?? (key.current || touch.held.has(SKIN_CODE))) && O.active()
       const cap = skinCapFor(getBirth()); O.skin.current.cap = cap
       skinStep(ch, held, dt, O.mana.current, O.skin.current, cap)

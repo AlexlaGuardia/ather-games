@@ -1,6 +1,9 @@
 // BETA M347 s1: party pings, the pure half (party-ping.ts). Run: npx tsx src/app/shimmer/open/shared/party-ping.test.ts
 import { encodePing, decodePing, canPing, pingAlpha, livePings, pingLabel, groundHit, putPing, allPings, clearPings, pingRev,
   PING_TTL_S, PING_FADE_S, PING_GAP_S, PING_REACH, PING_KIND, CHORD_COMPASS_RANGE_M, onCompass, chordMates, matesOnCompass, type Ping } from './party-ping'
+import { aimPick, raySphereT, pingInSight, AIM_PING_RANGE_M, isSkinTap, SKIN_TAP_MAX_S, setAimSource, aimBallsNear, seenPings, setPingViewer } from './party-ping'
+import { ECON } from './vitals-economy'
+import { nodeAimBalls, spiritAimBalls } from '../ather/aim-sources'
 import { PING_MAP_HINT } from './party-ping-map'
 import { ACTIONS, RESERVED } from './keymap'
 import { existsSync, readFileSync } from 'node:fs'
@@ -87,6 +90,55 @@ else {
   const [p5a, p5b, p5bFallback] = [row('P5a')[0], row('P5b')[0], row('P5b')[1]]
   ok(!!p5a && !!p5b && !!p5bFallback && src.every(s => s.includes(`p.mine ? '${p5a}' : \`\${p.name || '${p5bFallback.replace(/'s ping$/, '')}'}'s ping\``)) && p5b === "${name}'s ping",
     `P5 pin titles '${p5a}' / '${p5b}' (fallback '${p5bFallback}') in the map + the view`)
+}
+
+// ── BETA M364 s1: AIM PINGS (a tap of the mana-skin key pings what the crosshair is on; mates within 90 m see it) ──
+{
+  const enc = encodePing, dec = decodePing, lp = livePings, put = putPing, clr = clearPings
+  ok(AIM_PING_RANGE_M === 90, 'aim pings show within 90 m (Alex 12-01)')
+  const b = enc(1.04, 2, 'node')
+  ok(b.k === 'node' && dec(b)?.kind === 'node', 'the kind rides the relay body (k) and comes back')
+  ok(dec({ x: 1, z: 2, k: 'bogus' })?.kind === undefined && dec({ x: 1, z: 2, k: 'bogus' })?.x === 1, 'an unknown kind = a plain ping')
+  ok(!('k' in enc(1, 2)), 'an M347 ping carries no k (old pages unchanged)')
+  // the 90 m rule: a mate's aim ping hides past 90 m; your own always shows; an M347 ping keeps its rule (no range)
+  const ap = (from: string, x: number, mine = false): Ping => ({ from, name: from, x, z: 0, at: 0, mine, kind: 'node' })
+  const all = [ap('near', 89), ap('far', 91), ap('mine', 500, true), p('plain', 0, 500, 0)]
+  const seen = lp(all, 1, { x: 0, z: 0 }).map(q => q.from)
+  ok(seen.includes('near') && !seen.includes('far'), 'a mate 89 m off sees the aim ping, 91 m off does not')
+  ok(seen.includes('mine') && seen.includes('plain'), 'your own aim ping and an M347 ping show at any range')
+  ok(lp(all, 1).length === 4, 'no viewer given = every live ping (the probe + the old callers)')
+  ok(!pingInSight(ap('a', 0), null), 'no pose = no mate aim pings')
+  // tap vs hold: the skin only fills past skinStall, so a tap never buys skin and the tap window ends long before
+  ok(isSkinTap(0.05) && isSkinTap(SKIN_TAP_MAX_S) && !isSkinTap(SKIN_TAP_MAX_S + 0.01) && !isSkinTap(1.5), `a tap = released within ${SKIN_TAP_MAX_S} s; a hold never pings`)
+  ok(SKIN_TAP_MAX_S < ECON.skinStall / 2, `the tap window (${SKIN_TAP_MAX_S} s) sits well inside the skin's stall (${ECON.skinStall} s)`)
+  // the pick: nearest of spheres + ground; the ground hides what stands behind it
+  const flat = () => 0
+  ok(Math.abs(raySphereT({ x: 0, y: 1, z: 0 }, { x: 1, y: 0, z: 0 }, 10, 1, 0, 1) - 9) < 1e-9, 'ray meets a sphere at its near side')
+  ok(raySphereT({ x: 0, y: 1, z: 0 }, { x: -1, y: 0, z: 0 }, 10, 1, 0, 1) === Infinity, 'a sphere behind = a miss')
+  const eye = { x: 0, y: 3, z: 0 }, fwd = { x: 1, y: -0.05, z: 0 }
+  const node = { kind: 'node' as const, x: 20, y: 2, z: 0.3, r: 1 }, hol = { kind: 'hollow' as const, x: 30, y: 1.5, z: 0, r: 0.9 }
+  const h1 = aimPick(eye, fwd, [hol, node], flat)
+  ok(h1?.kind === 'node' && h1.x === 20 && h1.z === 0.3, `the nearer target wins, landing on its own x/z (${JSON.stringify(h1)})`)
+  const ridge = (x: number) => (x >= 30 && x <= 40 ? 5 : 0), behind = { ...node, x: 50, y: 0.5, z: 0 }
+  ok(aimPick(eye, fwd, [behind], flat)?.kind === 'node', 'control: with no ridge the target behind is hit')
+  const h2 = aimPick(eye, fwd, [behind], ridge)
+  ok(h2?.kind === 'ground' && Math.abs(h2.x - 30) < 0.2, `a ridge before a target hides it (${h2?.kind} at ${h2?.x.toFixed(1)})`)
+  ok(aimPick(eye, { x: 1, y: 0.2, z: 0 }, [], flat) === null, 'aiming at the sky with nothing in reach = no ping')
+  ok(aimPick(eye, fwd, [{ ...node, x: 20, z: 5 }], flat)?.kind === 'ground', 'a target off the ray is missed')
+  // sources: keyed, a remount replaces, null removes
+  setAimSource('t', () => [node]); setAimSource('t', () => [hol])
+  ok(aimBallsNear(0, 0, 100).length === 1 && aimBallsNear(0, 0, 100)[0].kind === 'hollow', 'a source re-set replaces, never stacks')
+  setAimSource('t', null); ok(aimBallsNear(0, 0, 100).length === 0, 'a source set null is gone')
+  // the store's seen view follows the registered viewer
+  clr(); put(ap('m1', 50)); setPingViewer(() => ({ x: 0, z: 0 }))
+  const t0 = 0.5
+  ok(seenPings(t0).length === 1, 'seenPings: a mate 50 m off is seen')
+  setPingViewer(() => ({ x: 141, z: 0 })); ok(seenPings(t0).length === 0, 'seenPings: 91 m off, gone')
+  setPingViewer(null); clr()
+  // nodes: a crystal + a tree become aim spheres standing on the node
+  const nb = nodeAimBalls([{ x: 5, z: 6, y: 1, kind: 'quartz' as never, s: 1, rot: 0, id: 'c' }], [{ x: 9, z: 9, y: 0, tall: 8, r: 2, kind: 'goldwood', id: 't' }])
+  ok(nb.length === 3 && nb.every(q => q.kind === 'node') && nb[0].x === 5 && nb[1].x === 9 && nb[2].z === 9, 'a crystal = 1 sphere, a tree = crown + trunk, all on the node')
+  ok(spiritAimBalls([{ x: 0, y: 0, z: 0, h: 1 }, { x: 50, y: 0, z: 0, h: 1 }], 0, 0, 10).length === 1, 'spirits: only those near')
 }
 
 if (fails) { console.log(`\n${fails} FAILED`); process.exit(1) }

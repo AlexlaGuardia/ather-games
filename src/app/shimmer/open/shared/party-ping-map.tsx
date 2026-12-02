@@ -5,7 +5,7 @@
 // mate in the map's area is a small dot in their chord colour (the compass shows only those within CHORD_COMPASS_RANGE_M).
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { chordColour } from './chord'
-import { allPings, livePings, pingAlpha, pingAt, pingReady, pingRev, subscribePings } from './party-ping'
+import { seenPings, pingAlpha, pingAt, pingReady, pingRev, subscribePings } from './party-ping'
 import { liveMates } from './party-ping-view'   // M347 s3: the chord mates show on the map (all of them; the compass only near)
 
 const now = () => performance.now() / 1000
@@ -20,7 +20,7 @@ export function PingHint() {
 export function MapPings({ x0, z0, span }: { x0: number; z0: number; span: number }) {
   const rev = useSyncExternalStore(subscribePings, pingRev, pingRev)
   const [tick, setTick] = useState(0)
-  const live = livePings(allPings(), now())
+  const live = seenPings(now())   // M364: a mate's aim ping only within 90 m
   const ready = pingReady()
   const mates = ready ? liveMates() : []
   useEffect(() => {
