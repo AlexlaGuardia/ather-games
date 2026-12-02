@@ -1,5 +1,5 @@
 // M360 s1: the graybox tower, walked by numbers. Run: npx tsx src/app/shimmer/open/ather/tower.test.ts
-import { buildTower, climbGraph, pickLayouts, towerRng, pickTowerSite, towerFromUrl, floorTag, TOWER_FLOORS, TOWER_LAYOUTS, TOWER_SLAB, type Tower, type TowerPart, type TowerPoint } from './tower'
+import { buildTower, climbGraph, towerSurvivors, SURVIVORS_PER_FLOOR, TOWER_CELL, pickLayouts, towerRng, pickTowerSite, towerFromUrl, floorTag, TOWER_FLOORS, TOWER_LAYOUTS, TOWER_SLAB, type Tower, type TowerPart, type TowerPoint } from './tower'
 import { terrainWorld, type Shape } from '../terrain-world'
 import { createLoco, tickLocomotion, type LocoState } from '../shared/locomotion'
 
@@ -107,6 +107,44 @@ ok(floorTag(0) === 'fight' && floorTag(3) === 'survivors' && floorTag(5) === 'su
   for (let j = 0; j < 5; j++) for (let i = t.nx - 4; i < t.nx; i++) t.blocked[2][i + j * t.nx] = 1
   const g = climbGraph(t)
   ok(g.reached < TOWER_FLOORS && g.perFloor[2] === false, `a walled landing on floor 2 was not seen by the walk graph (${g.reached} ${g.perFloor})`)
+}
+
+// ── M360 s4: the SURVIVORS graybox: the top 3 floors below the roof only, off the walk path, seen from it, the walk unchanged ──
+const segDist = (px: number, pz: number, a: TowerPoint, b: TowerPoint) => {
+  const dx = b.x - a.x, dz = b.z - a.z, L2 = dx * dx + dz * dz, u = L2 ? Math.max(0, Math.min(1, ((px - a.x) * dx + (pz - a.z) * dz) / L2)) : 0
+  return Math.hypot(px - (a.x + dx * u), pz - (a.z + dz * u))
+}
+for (const s of seeds) {
+  const t = buildTower(s, { x: 100, z: -40 }, slope), g = climbGraph(t), before = JSON.stringify(g.route)
+  const v = towerSurvivors(t, g)
+  ok(JSON.stringify(towerSurvivors(t)) === JSON.stringify(v), `${s}: survivors not deterministic`)
+  ok(JSON.stringify(climbGraph(t).route) === before && g.reached === TOWER_FLOORS, `${s}: placing survivors changed the walk`)
+  for (let n = 0; n <= TOWER_FLOORS; n++) {
+    const on = v.filter(x => x.floor === n)
+    if (t.tags[n] === 'survivors') ok(on.length === SURVIVORS_PER_FLOOR, `${s}: floor ${n} (survivors) has ${on.length} survivors`)
+    else ok(on.length === 0, `${s}: floor ${n} (${t.tags[n]}) has ${on.length} survivors`)
+  }
+  ok(new Set(v.map(x => x.id)).size === v.length, `${s}: duplicate survivor ids`)
+  for (const x of v) {
+    const i = Math.floor((x.x - t.x0) / TOWER_CELL), j = Math.floor((x.z - t.z0) / TOWER_CELL), k = i + j * t.nx
+    ok(g.free(x.floor, k) && Math.abs(x.y - t.floorY(x.floor)) < 1e-6, `${s}: ${x.id} does not stand on a free cell of its floor`)
+    ok(!g.paths[x.floor].includes(k), `${s}: ${x.id} stands on the walk path`)
+    // off the walked route by >= 4 m, on its own floor (the route's legs on that floor + the flight up from it)
+    const fy = t.floorY(x.floor), R = t.route
+    let near = Infinity
+    for (let q = 1; q < R.length; q++) if (Math.abs(R[q].y - fy) < 0.01 || Math.abs(R[q - 1].y - fy) < 0.01) near = Math.min(near, segDist(x.x, x.z, R[q - 1], R[q]))
+    ok(near >= 4, `${s}: ${x.id} is ${near.toFixed(1)} m from the walked route (< 4)`)
+    ok(near <= 20, `${s}: ${x.id} is ${near.toFixed(1)} m from the walked route (> 20: not readable from it)`)
+    // nothing but floor in its own body space (a Moglin ~1 m tall)
+    ok(!t.solids(x.x - 0.3, x.y + 0.1, x.z - 0.3, x.x + 0.3, x.y + 1.0, x.z + 0.3).length, `${s}: ${x.id} stands inside a part`)
+    for (const o of v) if (o !== x && o.floor === x.floor) ok(Math.hypot(o.x - x.x, o.z - x.z) >= 8 - 1e-6, `${s}: ${x.id} and ${o.id} stand ${Math.hypot(o.x - x.x, o.z - x.z).toFixed(1)} m apart`)
+  }
+}
+// mutation guard: tag floor 1 as a survivor floor and survivors follow the tag there (the placement reads the tags)
+{
+  const t = buildTower('m360-s1', { x: 0, z: 0 }); t.tags[1] = 'survivors'; t.tags[5] = 'fight'
+  const v = towerSurvivors(t)
+  ok(v.some(x => x.floor === 1) && !v.some(x => x.floor === 5), 'survivors did not follow the floor tags')
 }
 
 // ── pickLayouts / rng / flag ──

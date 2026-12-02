@@ -313,7 +313,11 @@ export function buildTower(seed: string, at: { x: number; z: number }, ground: (
  *  height), 4-way on a floor; each floor's stair joins its foot cell to its landing cell on the floor above. From the door it walks
  *  the SHORTEST way across each floor to that floor's stair, then up, to the roof's middle. `legs[n]` = metres walked on floor n
  *  (the offset-stair rule: it must cross the floor); `route` = the walker's waypoints (the corners of each leg + the flights). */
-export interface ClimbGraph { reached: number; perFloor: boolean[]; legs: number[]; route: TowerPoint[] }
+export interface ClimbGraph { reached: number; perFloor: boolean[]; legs: number[]; route: TowerPoint[]
+  /** M360 s4: floor n's walked cells (the leg from its landing to its stair, or to the roof's middle) */
+  paths: number[][]
+  /** M360 s4: floor n's cell test (a keeper can stand there) */
+  free: (n: number, k: number) => boolean }
 export function climbGraph(t: Tower): ClimbGraph {
   const { nx, nz, slab, blocked } = t, C = TOWER_CELL, N = nx * nz
   const cellOf = (x: number, z: number) => { const i = Math.floor((x - t.x0) / C), j = Math.floor((z - t.z0) / C); return i < 0 || j < 0 || i >= nx || j >= nz ? -1 : i + j * nx }
@@ -346,7 +350,7 @@ export function climbGraph(t: Tower): ClimbGraph {
     for (let k = b; k !== -1; k = from[k]) out.push(k)
     return out.reverse()
   }
-  const route: TowerPoint[] = [], legs: number[] = [], perFloor: boolean[] = []
+  const route: TowerPoint[] = [], legs: number[] = [], perFloor: boolean[] = [], paths: number[][] = []
   const corners = (n: number, cells: number[]) => {   // the leg's corner cells as waypoints
     const fy = t.floorY(n)
     cells.forEach((k, idx) => {
@@ -362,7 +366,7 @@ export function climbGraph(t: Tower): ClimbGraph {
     const cells = path(n, start, goal)
     perFloor.push(!!cells)
     if (!cells) break
-    legs.push((cells.length - 1) * C)
+    legs.push((cells.length - 1) * C); paths.push(cells)
     corners(n, cells)
     if (n === TOWER_FLOORS) break
     // the flight: onto the first step, up the lane, out onto the landing
@@ -370,10 +374,77 @@ export function climbGraph(t: Tower): ClimbGraph {
     route.push({ x, y: t.floorY(n), z: s.z0 - 0.6 }, { x, y: t.floorY(n), z: s.z0 + 0.4 }, { x, y: t.floorY(n + 1), z: s.z1 + 0.9 })
     start = land(n)
   }
-  return { reached, perFloor, legs, route }
+  return { reached, perFloor, legs, route, paths, free }
 }
 
-/** Where to stand the tower near a point: the flattest clear spot on a ring round it (deterministic). */
+/** M360 s4: the SURVIVORS graybox (Alex 12-01: the top 3 floors below the roof hold Moglin survivors). Per survivor floor, a few
+ *  spots in the rooms OFF the walk path: a cell a keeper can stand in, reached from the floor's walked leg, SURV_OFF cells
+ *  (6-14 m) away from it, seen from it (nothing solid between a walked cell at eye height and the spot), >= SURV_GAP cells apart.
+ *  Markers only (not solids): the walk graph is the same with them as without. Seeded off the tower's seed. */
+export interface TowerSurvivor { id: string; floor: number; x: number; y: number; z: number; yaw: number; off: number }
+export const SURVIVORS_PER_FLOOR = 3
+export const SURV_OFF: [number, number] = [3, 7]
+const SURV_GAP = 4
+/** metres a survivor stands clear of the walked line (route legs + flights touching its floor) */
+export const SURV_CLEAR = 4
+/** the shortest distance (m, across) from a point on floor n to the route's segments that touch that floor */
+export function offRoute(t: Tower, n: number, x: number, z: number): number {
+  const fy = t.floorY(n), R = t.route
+  let best = Infinity
+  for (let q = 1; q < R.length; q++) {
+    const a = R[q - 1], b = R[q]
+    if (Math.abs(a.y - fy) > 0.01 && Math.abs(b.y - fy) > 0.01) continue
+    const dx = b.x - a.x, dz = b.z - a.z, L2 = dx * dx + dz * dz, u = L2 ? Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / L2)) : 0
+    best = Math.min(best, Math.hypot(x - (a.x + dx * u), z - (a.z + dz * u)))
+  }
+  return best
+}
+export function towerSurvivors(t: Tower, g: ClimbGraph = climbGraph(t)): TowerSurvivor[] {
+  const { nx, nz } = t, C = TOWER_CELL, N = nx * nz, rnd = towerRng(t.seed + ':survivors'), out: TowerSurvivor[] = []
+  const ctr = (k: number) => ({ x: t.x0 + ((k % nx) + 0.5) * C, z: t.z0 + (Math.floor(k / nx) + 0.5) * C })
+  for (let n = 0; n < TOWER_FLOORS; n++) {
+    const walk = g.paths[n]
+    if (t.tags[n] !== 'survivors' || !walk?.length) continue
+    // cells (4-way over free cells) from the walked leg; -1 = not reached from it
+    const dist = new Int32Array(N).fill(-1), q: number[] = []
+    for (const k of walk) { dist[k] = 0; q.push(k) }
+    for (let h = 0; h < q.length; h++) {
+      const k = q[h], i = k % nx
+      for (const m of [i > 0 ? k - 1 : -1, i < nx - 1 ? k + 1 : -1, k - nx, k + nx]) if (m >= 0 && m < N && dist[m] < 0 && g.free(n, m)) { dist[m] = dist[k] + 1; q.push(m) }
+    }
+    const fy = t.floorY(n)
+    const clearLine = (a: { x: number; z: number }, b: { x: number; z: number }) => {
+      const L = Math.hypot(b.x - a.x, b.z - a.z), steps = Math.ceil(L / 0.5)
+      for (let s = 1; s < steps; s++) {
+        const u = s / steps, x = a.x + (b.x - a.x) * u, z = a.z + (b.z - a.z) * u, y = fy + 1.5 + (0.6 - 1.5) * u
+        if (t.solids(x - 0.1, y - 0.1, z - 0.1, x + 0.1, y + 0.1, z + 0.1).some(p => p.kind !== 'slab')) return false
+      }
+      return true
+    }
+    const cand: number[] = []
+    for (let k = 0; k < N; k++) if (dist[k] >= SURV_OFF[0] && dist[k] <= SURV_OFF[1]) cand.push(k)
+    for (let k = cand.length - 1; k > 0; k--) { const m = Math.floor(rnd() * (k + 1)); [cand[k], cand[m]] = [cand[m], cand[k]] }
+    const picked: number[] = []
+    for (const k of cand) {
+      if (picked.length >= SURVIVORS_PER_FLOOR) break
+      const i = k % nx, j = Math.floor(k / nx)
+      if (picked.some(o => Math.hypot((o % nx) - i, Math.floor(o / nx) - j) < SURV_GAP)) continue
+      const c = ctr(k)
+      // off the walked LINE too (the grid distance goes round walls: a spot behind a thin wall can stand a cell from the route)
+      if (offRoute(t, n, c.x, c.z) < SURV_CLEAR) continue
+      // seen from the walk: the nearest walked cells first
+      const near = walk.map(w => ({ w, d: Math.hypot((w % nx) - i, Math.floor(w / nx) - j) })).sort((a, b) => a.d - b.d).slice(0, 6)
+      const from = near.find(o => clearLine(ctr(o.w), c))
+      if (!from) continue
+      picked.push(k)
+      const f = ctr(from.w)
+      out.push({ id: `surv-${n}-${picked.length}`, floor: n, x: c.x, y: fy, z: c.z, yaw: Math.atan2(f.x - c.x, f.z - c.z), off: dist[k] })
+    }
+  }
+  return out
+}
+
+/** Where to stand the tower near a point:the flattest clear spot on a ring round it (deterministic). */
 export function pickTowerSite(cx: number, cz: number, ground: (x: number, z: number) => number, busy: (x: number, z: number, r: number) => number = () => 0, size = 52): { x: number; z: number } {
   let best = { x: cx + 60, z: cz - size / 2 }, bs = Infinity
   for (const r of [60, 80, 100]) for (let a = 0; a < 16; a++) {

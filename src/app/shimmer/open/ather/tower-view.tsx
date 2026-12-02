@@ -3,7 +3,8 @@
 // one geometry, one flat-shaded material, one draw call for the whole tower (M361: render-bound).
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { TOWER_FLOORS, type PartKind, type Tower } from './tower'
+import { TOWER_FLOORS, towerSurvivors, type PartKind, type Tower } from './tower'
+import { MoglinModel, furOf } from '../shared/moglin-model'   // M360 s4: the survivors graybox stands in the one Moglin body
 const WARM = new THREE.Color('#b39a78'), COLD = new THREE.Color('#7f8fa8')
 
 const TINT: Record<PartKind, string> = {
@@ -30,14 +31,31 @@ export function TowerView({ tower }: { tower: Tower }) {
     m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true
     m.computeBoundingSphere()
   }, [tower])
+  // M360 s4: the survivors (markers only, not solids: tower.ts towerSurvivors)
+  const survivors = useMemo(() => towerSurvivors(tower), [tower])
+  const survRef = useRef<THREE.Group>(null)
   // read-only probe (scripts/m360-tower-check.mts): what was drawn and how to walk it
   useEffect(() => {
     const w = window as unknown as { __tower?: unknown }
     w.__tower = { seed: tower.seed, x0: tower.x0, z0: tower.z0, y: tower.y, w: tower.w, d: tower.d, floorH: tower.floorH, layouts: tower.layouts, roofY: tower.roofY, parts: tower.parts.length, drawn: () => ref.current?.count ?? 0, route: tower.route,
       // M360 s3: each floor's stair (lane rect), the floors' surfaces and tags
       stairs: tower.stairs, floorYs: Array.from({ length: TOWER_FLOORS + 1 }, (_, n) => tower.floorY(n)), tags: tower.tags,
-      at: (x: number, y: number, z: number, r = 0.08) => tower.solids(x - r, y - r, z - r, x + r, y + r, z + r).map(p => `${p.kind}@${p.floor}`) }
+      at: (x: number, y: number, z: number, r = 0.08) => tower.solids(x - r, y - r, z - r, x + r, y + r, z + r).map(p => `${p.kind}@${p.floor}`),
+      // M360 s4: the survivors placed, how many stand in the scene, and a same-session A/B switch for the frame-time read
+      survivors, survivorsDrawn: () => survRef.current?.children.filter(c => c.visible).length ?? 0,
+      survivorsShow: (on: boolean) => { if (survRef.current) survRef.current.visible = on } }
     return () => { delete w.__tower }
   }, [tower])
-  return <instancedMesh ref={ref} args={[geo, mat, tower.parts.length]} castShadow receiveShadow frustumCulled name="m360-tower" />
+  return (
+    <>
+      <instancedMesh ref={ref} args={[geo, mat, tower.parts.length]} castShadow receiveShadow frustumCulled name="m360-tower" />
+      <group ref={survRef} name="m360-survivors">
+        {survivors.map((s, k) => (
+          <group key={s.id} position={[s.x, s.y, s.z]} rotation-y={s.yaw} userData={{ towerSurvivor: s.id }}>
+            <MoglinModel action="shy" tone={furOf(s.id)} seed={k * 1.3} />
+          </group>
+        ))}
+      </group>
+    </>
+  )
 }

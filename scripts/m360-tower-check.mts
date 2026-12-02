@@ -129,6 +129,47 @@ ok(S?.length === 6 && S.every((s, n) => n === 0 || Math.abs((s.x0 + s.x1) / 2 - 
   ok(!!best && best.d > 3 && best.y < FY[3] - 0.5 && best.at.some(k => k.endsWith('@2') || k.endsWith('@3')), `t6. the round flew ${best?.d.toFixed(1)} m across floor 2 and stopped on a floor-2 part [${best?.at.join(',')}]`)
   await p.evaluate(() => (window as any).__ather.tp((window as any).__ather.state().px, (window as any).__ather.state().pz))
 }
+// ── t7 (M360 s4): the SURVIVORS graybox. Moglin markers on the top 3 floors below the roof only, every one drawn, each >= 4 m off
+//   the walked route on its floor; a shot from each survivor floor's landing toward its survivors; frame time on floor 4 with the
+//   survivors drawn vs hidden (same session, same view: the hidden read IS the s3 scene) within 2 fps. t2's climb then runs with
+//   them standing (the walk is unchanged: they are not solids) ──
+if (only !== 'stair') {
+  const SV = (T.survivors ?? []) as { id: string; floor: number; x: number; y: number; z: number }[]
+  const per = Array.from({ length: 7 }, (_, n) => SV.filter(s => s.floor === n).length)
+  const tags = (T.tags ?? []) as string[]
+  console.log(`   survivors per floor 0..6: ${per.join(' / ')}  (tags ${tags.join('/')})`)
+  ok(SV.length > 0 && per.every((c, n) => (tags[n] === 'survivors' ? c >= 2 : c === 0)) && tags.filter(x => x === 'survivors').length === 3 && tags.slice(3, 6).every(x => x === 'survivors'), `t7. survivors stand on the top 3 floors below the roof only (${per.join('/')})`)
+  const drawn = await p.evaluate(() => (window as any).__tower.survivorsDrawn())
+  ok(drawn === SV.length, `t7. every survivor drawn (${drawn}/${SV.length})`)
+  const R = T.route as { x: number; y: number; z: number }[]
+  const off = SV.map(s => { let b = Infinity; const fy = FY[s.floor]
+    for (let q = 1; q < R.length; q++) { const a = R[q - 1], c = R[q]; if (Math.abs(a.y - fy) > 0.01 && Math.abs(c.y - fy) > 0.01) continue
+      const dx = c.x - a.x, dz = c.z - a.z, L2 = dx * dx + dz * dz, u = L2 ? Math.max(0, Math.min(1, ((s.x - a.x) * dx + (s.z - a.z) * dz) / L2)) : 0
+      b = Math.min(b, Math.hypot(s.x - (a.x + dx * u), s.z - (a.z + dz * u))) }
+    return b })
+  console.log(`   off the route (m): ${off.map(o => o.toFixed(1)).join(' ')}`)
+  ok(off.every(o => o >= 4 && o <= 20), `t7. every survivor stands off the walked route, 4..20 m (min ${Math.min(...off).toFixed(1)})`)
+  let fOn = { med: 0, p90: 0, calls: 0 }, fOff = { med: 0, p90: 0, calls: 0 }
+  for (const n of [3, 4, 5]) {
+    const land = R.find(q => Math.abs(q.y - FY[n]) < 0.01), mine = SV.filter(s => s.floor === n)
+    if (!land || !mine.length) continue
+    const mx = mine.reduce((a, s) => a + s.x, 0) / mine.length, mz = mine.reduce((a, s) => a + s.z, 0) / mine.length
+    const yaw = Math.atan2(-(mx - land.x), -(mz - land.z))
+    await p.evaluate((x: number, z: number, y: number, yw: number) => { const a = (window as any).__ather; a.tp(x, z, yw, y + 0.05); a.pin(true); a.look(yw, -0.12) }, land.x, land.z, land.y, yaw)
+    await tough(p); await sleep(3500)
+    await hideCard(p); await p.screenshot({ path: `${out}/e-survivors-f${n}.png` })
+    if (n === 4) {
+      fOn = await frames(p, 5000)
+      await p.evaluate(() => (window as any).__tower.survivorsShow(false)); await sleep(1500)
+      fOff = await frames(p, 5000)
+      await p.evaluate(() => (window as any).__tower.survivorsShow(true)); await sleep(500)
+    }
+  }
+  await p.evaluate(() => (window as any).__ather.pin(false))
+  const fps = (m: number) => (m > 0 ? 1000 / m : 0)
+  console.log(`   floor 4 frame time (same session, same view): survivors drawn ${fOn.med} ms med / ${fOn.p90} p90, ${fOn.calls} calls; hidden ${fOff.med} / ${fOff.p90}, ${fOff.calls} calls`)
+  ok(fOn.med > 0 && Math.abs(fps(fOn.med) - fps(fOff.med)) <= 2, `t7. fps with the survivors within 2 of without (${fps(fOn.med).toFixed(1)} vs ${fps(fOff.med).toFixed(1)})`)
+}
 if (only === 'stair') { await p.close(); ok(!errs.length, `t4. no page errors ${errs.length ? JSON.stringify(errs.slice(0, 4)) : ''}`); await br.close(); console.log(fails ? `${fails} FAIL` : 'ALL PASS'); process.exit(fails ? 1 : 0) }
 // t2: the climb on the real walker
 const R = T.route as { x: number; y: number; z: number }[]
