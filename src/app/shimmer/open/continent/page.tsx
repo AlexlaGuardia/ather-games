@@ -53,6 +53,7 @@ import { ShopPanel } from '../business/shop-panel'
 import { CardTableView } from './card-table-view'   // M345: a card table sits you down at Magii
 import { MugHall } from './mug-hall-view'   // M359: behind ?mugroom=1 the Kindled Mug's door opens into the hall
 import { mugDoorOpens } from './mug-hall'
+import { InteriorPause } from '../shared/interior-pause'   // M359 perf: the world sleeps under the Mug hall / the Lantern Well
 import { play as sfx } from '../shared/sfx'   // M339: start-card-tap
 import { DestinationMapPanel } from './destination-map-panel'
 import { shipGateFlag, shipGateOpen, shipGateOverride } from './destination-map'
@@ -1809,6 +1810,7 @@ function ContinentRideGame() {
     <div style={{ position: 'fixed', inset: 0, background: '#a9c6d6' }}>
       {R && (
         <Canvas camera={{ fov: FOV, near: 0.1, far: 2500 }} gl={{ antialias: true, powerPreference: 'high-performance' }} onCreated={({ gl }) => { canvasEl.current = gl.domElement; gl.debug.checkShaderErrors = process.env.NODE_ENV !== 'production' /* M44: no sync shader-log wait per link in prod */ }}>
+          <InteriorPause />
           <VoxelDayNight />
           <FogRig />
           <Terrain R={R} focus={focus} />

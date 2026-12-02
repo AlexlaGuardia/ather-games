@@ -7,6 +7,7 @@
 // NOT this slice: lobbies, links to other Mugs, NPC fill, a real buy-in (no Marks move).
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { useInterior } from '../shared/interior-mode'
 import { MUG_LABELS as L, MUG_SEATS, BUYIN_MIN, BUYIN_MAX, clampBuyIn, emptyQueue, joinQueue, leaveQueue, remainingMs, queueStarts, fillsLine, pulseAt } from './mug-queue'
 
 const MANA = 0x8a5cff, RIM = 0x7fe3ff, CONDUIT = 0xb48cff
@@ -93,6 +94,7 @@ export function MugTable({ onClose }: { onClose: () => void }) {
 /** the Lantern Well graybox: three.js primitives + emissive, no model art */
 function LanternWell({ onClose }: { onClose: () => void }) {
   const host = useRef<HTMLDivElement>(null)
+  useInterior('lantern-well')   // M359 perf: the world under the room sleeps (no sim, no draw)
   useEffect(() => {
     const el = host.current; if (!el) return
     const r = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true })   // graybox: lets a check read the canvas

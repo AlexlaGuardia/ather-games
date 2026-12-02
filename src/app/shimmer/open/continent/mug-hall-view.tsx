@@ -9,6 +9,7 @@
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { MugTable } from './mug-room'
+import { useInterior } from '../shared/interior-mode'
 import { MUG_LABELS as L } from './mug-queue'
 import { FRONT_SHOPS } from '../business/doors'
 import { fillerGeometry } from '../ather/scenery-filler'
@@ -25,6 +26,7 @@ export function MugHall({ onClose }: { onClose: () => void }) {
   const tableRef = useRef(table); tableRef.current = table
   const reachRef = useRef(reach); reachRef.current = reach
   const close = useRef(onClose); close.current = onClose
+  useInterior('mug-hall')   // M359 perf: the world under the hall sleeps (no sim, no draw) until you walk back out
 
   useEffect(() => {
     const el = host.current; if (!el) return
