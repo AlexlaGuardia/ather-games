@@ -37,7 +37,10 @@ export function outside(x: number, z: number, id: string): number {
   return Math.hypot(dx, dz)
 }
 
-export interface Member { id: string; x: number; z: number }
+export interface Member { id: string; x: number; z: number; y?: number }
+/** BETA M360 s2: where a member stands, as zones go (ground = zoneAt / outside; zone-roof.ts adds the tower roofs, their own zone kind) */
+export interface ZoneGeo { zoneOf: (m: Member) => string; outside: (m: Member, zone: string) => number }
+export const GROUND_GEO: ZoneGeo = { zoneOf: m => zoneAt(m.x, m.z).id, outside: (m, zone) => outside(m.x, m.z, zone) }
 /** zone id -> owner id */
 export type Owners = Readonly<Record<string, string>>
 export interface Handover { zone: string; from: string; to: string | null; why: 'left' | 'gone' | 'yield' }
@@ -53,15 +56,15 @@ export function rankOf(order: readonly string[]) {
 
 /** One look at the roster: who owns what now, and every zone that changed hands (for the layer to carry its fight over).
  *  `members` = everyone in the party's Wilds here (me included), settled; `order` = the lobby's order. */
-export function stepOwners(prev: Owners, members: readonly Member[], order: readonly string[]): { owners: Record<string, string>; handovers: Handover[] } {
+export function stepOwners(prev: Owners, members: readonly Member[], order: readonly string[], geo: ZoneGeo = GROUND_GEO): { owners: Record<string, string>; handovers: Handover[] } {
   const cmp = rankOf(order), byId = new Map(members.map(m => [m.id, m]))
   const inZone = new Map<string, string[]>()   // zone -> members standing in it (strictly)
-  for (const m of members) { const z = zoneAt(m.x, m.z).id; (inZone.get(z) ?? inZone.set(z, []).get(z)!).push(m.id) }
+  for (const m of members) { const z = geo.zoneOf(m); (inZone.get(z) ?? inZone.set(z, []).get(z)!).push(m.id) }
   const owners: Record<string, string> = {}, handovers: Handover[] = []
   // the owned zones: kept while the owner is here and within the margin; else handed to the best-ranked member in it
   for (const [zone, owner] of Object.entries(prev)) {
     const m = byId.get(owner)
-    if (m && outside(m.x, m.z, zone) <= ZONE_MARGIN) { owners[zone] = owner; continue }
+    if (m && geo.outside(m, zone) <= ZONE_MARGIN) { owners[zone] = owner; continue }
     const next = [...(inZone.get(zone) ?? [])].filter(id => id !== owner).sort(cmp)[0] ?? null
     handovers.push({ zone, from: owner, to: next, why: m ? 'left' : 'gone' })
     if (next) owners[zone] = next
@@ -79,14 +82,14 @@ export const ownerAt = (owners: Owners, x: number, z: number): string | null => 
 /** Claims heard on the relay (each owner says which zones it runs). Where one disagrees with my book, both of us claimed it in the
  *  same instant: the better rank keeps it, the other YIELDS (a handover, so the loser's fight goes to the winner). A claim from
  *  someone not here, or past the margin of the zone it names, is stale and ignored. */
-export function settleClaims(mine: Owners, heard: readonly { from: string; zones: readonly string[] }[], members: readonly Member[], order: readonly string[]): { owners: Record<string, string>; handovers: Handover[] } {
+export function settleClaims(mine: Owners, heard: readonly { from: string; zones: readonly string[] }[], members: readonly Member[], order: readonly string[], geo: ZoneGeo = GROUND_GEO): { owners: Record<string, string>; handovers: Handover[] } {
   const cmp = rankOf(order), byId = new Map(members.map(m => [m.id, m]))
   const owners: Record<string, string> = { ...mine }, handovers: Handover[] = []
   for (const { from, zones } of heard) {
     const m = byId.get(from)
     if (!m) continue
     for (const zone of zones) {
-      if (outside(m.x, m.z, zone) > ZONE_MARGIN) continue
+      if (geo.outside(m, zone) > ZONE_MARGIN) continue
       const cur = owners[zone]
       if (cur === from) continue
       if (cur === undefined || cmp(from, cur) < 0) {
@@ -131,12 +134,12 @@ export function hearClaim(b: Book, from: string, data: unknown, now: number) {
   b.heard.set(from, { zones: z as string[], at: now })
 }
 /** One frame of the book. `members` = the settled party here, me included. Returns the claim to send now, or null. */
-export function tickBook(b: Book, me: string, members: readonly Member[], order: readonly string[], now: number): { z: string[] } | null {
+export function tickBook(b: Book, me: string, members: readonly Member[], order: readonly string[], now: number, geo: ZoneGeo = GROUND_GEO): { z: string[] } | null {
   const here = new Set(members.map(m => m.id))
   for (const [id, c] of b.heard) if (id === me || !here.has(id) || now - c.at > CLAIM_STALE_MS) b.heard.delete(id)
-  const step = stepOwners(b.owners, members, order)
+  const step = stepOwners(b.owners, members, order, geo)
   const heard = [...b.heard].map(([from, c]) => ({ from, zones: c.zones }))
-  const settled = settleClaims(step.owners, heard, members, order)
+  const settled = settleClaims(step.owners, heard, members, order, geo)
   b.owners = settled.owners
   for (const h of [...step.handovers, ...settled.handovers]) b.log.push({ ...h, at: now })
   if (b.log.length > BOOK_LOG) b.log.splice(0, b.log.length - BOOK_LOG)

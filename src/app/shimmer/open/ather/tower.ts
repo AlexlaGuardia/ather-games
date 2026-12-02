@@ -165,9 +165,18 @@ export function buildTower(seed: string, at: { x: number; z: number }, ground: (
       } else add('slab', n, xa, sy0, za, xb, fy, zb)
     }
     if (n === TOWER_FLOORS) {
-      // the roof: a parapet round the edge where there is roof under it
-      for (let i = 0; i < nx; i++) { if (s[i]) add('shell', n, i * C, fy, 0, (i + 1) * C, fy + 1.2, 0.5); if (s[i + (nz - 1) * nx]) add('shell', n, i * C, fy, d - 0.5, (i + 1) * C, fy + 1.2, d) }
-      for (let j = 1; j < nz - 1; j++) { if (s[j * nx]) add('shell', n, 0, fy, j * C, 0.5, fy + 1.2, (j + 1) * C); if (s[nx - 1 + j * nx]) add('shell', n, w - 0.5, fy, j * C, w, fy + 1.2, (j + 1) * C) }
+      // the roof: a waist-high parapet round every edge of it (★ M360 s2: the rooftop arena is ENCLOSED: the outer faces AND every
+      // collapse break). Per roof cell, per open side: the x-facing pieces take the cell's whole depth, the z-facing ones stop short of
+      // them, so no two pieces overlap (no coplanar tops to z-fight; Alex 12-02 stair notes)
+      const open = (i: number, j: number) => i < 0 || j < 0 || i >= nx || j >= nz || !s[i + j * nx]
+      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) if (s[i + j * nx]) {
+        const L = open(i - 1, j), R = open(i + 1, j), a = i * C, b = (i + 1) * C
+        if (L) add('shell', n, a, fy, j * C, a + 0.5, fy + 1.2, (j + 1) * C)
+        if (R) add('shell', n, b - 0.5, fy, j * C, b, fy + 1.2, (j + 1) * C)
+        const u0 = L ? a + 0.5 : a, u1 = R ? b - 0.5 : b
+        if (open(i, j - 1)) add('shell', n, u0, fy, j * C, u1, fy + 1.2, j * C + 0.5)
+        if (open(i, j + 1)) add('shell', n, u0, fy, (j + 1) * C - 0.5, u1, fy + 1.2, (j + 1) * C)
+      }
       continue
     }
     const ceil = floorY(n + 1) - TOWER_SLAB, p = plans[n]
@@ -317,6 +326,12 @@ export function pickTowerSite(cx: number, cz: number, ground: (x: number, z: num
     if (score < bs) { bs = score; best = { x: mx - size / 2, z: mz - size / 2 } }
   }
   return best
+}
+
+/** M360 s2: the roof's stair hole (world rect, the rail round it included): no rooftop Hollow stands in it */
+export function roofHole(t: Tower): { x0: number; z0: number; x1: number; z1: number } {
+  const hole = (TOWER_FLOORS - 1) % 2 === 0 ? LANE_A : LANE_B
+  return { x0: t.x0 + Math.min(hole[0], 2.1) - 0.4, z0: t.z0 + RUN_Z0 - 0.4, x1: t.x0 + hole[1] + 0.4, z1: t.z0 + RUN_Z1 + 0.4 }
 }
 
 /** ?tower=1 (M360 s1): the graybox tower, off by default. */

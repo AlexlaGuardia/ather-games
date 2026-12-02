@@ -98,7 +98,8 @@ import { ClusterPanel, useCluster } from './cluster-panel'
 import { clusterGained } from './cluster-poll'   // P1 11-30: a failed cluster poll is not a merge
 import { clusterGround, mateWalls, mateAt, inMiddle, onPath, onMeadow } from './cluster'
 import { WildsScene } from './wilds-scene'
-import { buildTower, pickTowerSite, towerFromUrl, withTower, TOWER_SEED, type Tower } from './tower'   // M360 s1: ?tower=1 graybox tower
+import { buildTower, pickTowerSite, towerFromUrl, withTower, roofHole, TOWER_SEED, type Tower } from './tower'   // M360 s1: ?tower=1 graybox tower
+import { roofOf, roofTerrain, type RoofZone } from '../shared/zone-roof'   // M360 s2: its roof = its own Hollow zone
 import { TowerView } from './tower-view'
 import { stageIdle } from '../shared/staged-mount'   // M44: the veil waits for staged pieces
 import { FogCull } from '../shared/fog-cull-group'   // M293 s5
@@ -1112,6 +1113,9 @@ function AtherSliceGame() {
     const busy = (x: number, z: number, r: number) => ww.treesNear(x, z, r).length + ww.shape.solids(x - r, -1e3, z - r, x + r, 1e3, z + r).length
     return buildTower(TOWER_SEED, pickTowerSite(gx, gz, ww.heightAt, busy), ww.heightAt)
   }, [towerOn, zone.kind, ww])
+  // M360 s2: the roof is a zone of its own (first in holds it, M348); the fight stands its Hollows on it
+  const roofs = useMemo<RoofZone[]>(() => tower ? [roofOf(tower, roofHole(tower))] : [], [tower])
+  const fightTerrain = useMemo(() => terrain && roofs.length ? roofTerrain(terrain, roofs) : terrain, [terrain, roofs])
   const world = useMemo(() => zone.kind === 'plot' ? plotWorld : zone.kind === 'glade' ? gladeWorld : ww ? terrainWorld(withTower(withZoneParts(withPieces(ww.shape), [...zonePartBoxes(wildsParts), ...wildsSceneryBoxes]), tower)) : null, [zone, ww, plotWorld, gladeWorld, wildsParts, wildsSceneryBoxes, tower])   // ww.shape reads the live tiles
   // ground cover preview (ground-cover.tsx, ?cover=): nothing on a path, the gate's pad or at Greg's feet
   const [cover, setCover] = useState<'none' | 'tufts' | 'meadow' | 'lush'>(COVER_DEFAULT)   // M272 s1: none
@@ -2380,7 +2384,7 @@ function AtherSliceGame() {
         </FogCull>}
         {panel?.kind === 'hall' && ww && (() => { const a = attendantSpots()[panel.i]; return <TalkBubble at={[a.x, ww.heightAt(a.x, a.z) + 1.7, a.z]} name={HALL_TALK.name} line={HALL_TALK.hello} /> })()}
         {terrain && (
-          <CombatLayer spirits={spiritFight} T={terrain} locked={locked} frozen={frozen} active={zone.kind === 'wilds' && fade === 0}
+          <CombatLayer spirits={spiritFight} T={fightTerrain!} roofs={roofs} locked={locked} frozen={frozen} active={zone.kind === 'wilds' && fade === 0}
             groundAt={ww ? (x: number, z: number) => biomeGround(ww.biomeAt(x, z)) : undefined}
             paused={walkPause} safe={WILDS_SAFE} onEvents={onCombat} onHud={onCombatHud} reviveKey={reviveKey} armed={stance.kind === 'weapon' && !!held} gunId={stance.kind === 'weapon' ? held : null} reloadTick={reloadTick} mana={manaRef.current} skin={skinRef.current} nodes={fightNodes} ownerOf={groundOwner} casts={castQueue} onCast={onCast} eats={eatQueue} sight={sightRef} channel={castChannel} />
         )}

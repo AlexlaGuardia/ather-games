@@ -29,12 +29,12 @@ import { wakeChampion, tellOf, CHAMP, champChunk, hurtChampion, thereAt, champRe
 import { CHAMP2, tremorM, lungeFlash } from './champ2'   // BETA M357 s1: the reworked champion, ?champ2=1
 import { moundHidden } from './champion-body'   // BETA M357 ooze: the node rock sinks under the champion's pool
 import { startCrumble } from './champ-crumble'
-import { Champ2Bodies } from './champion-view'   // BETA M357 model s2: the mantle (C) behind ?champ2=1
 import { sendKick, encodeKick, decodeKick } from './champ-moves'   // BETA M357 s3: knockback to the walker / on the hurt row
 import { VolleyMarks } from './volley-marks'   // BETA M357 s3: where the champion's lobbed globs land
+import { formScale, lurchSwell } from './hollows2'   // BETA M358 s3: a fused brood's form + its lurch
 import { hollowTestN, newTestStats, noteSim, testTopUp, holdKeeper, pct, unpaid } from './hollow-test'   // BETA M361: ?hollowtest=N stress flag (off by default)
 import { spawnFeelOf, newSpawnFeel, noteFeet, stepSpawnFeel, readout as spawnFeelReadout, type SpawnFeelState } from './spawn-feel'   // BETA M363: ?spawnfeel=1 spawn-feel flag (off by default)
-import { formScale, lurchSwell } from './hollows2'   // BETA M358 s3: a fused brood's form + its lurch
+import { Champ2Bodies } from './champion-view'   // BETA M357 model s2: the mantle (C) behind ?champ2=1
 import { InfectMask, CrumbleWrap, CrumbleBits, infectionProbe } from './champ-crumble-view'   // M252
 import { WAKE_R, STRAY_R, type WildsNode } from './nodes'
 import { playShot, playEmpty, playReload } from '../shared/gun-sound'
@@ -45,6 +45,7 @@ import { openNet, openPeers } from '../shared/open-mp'
 import { partyHost, partyOrder } from '../shared/party-host'
 import { ZSNAP_KIND, ZHAND_KIND, ZSNAP_MAX, decodeRows, encodeRows, encodeZoneSnap, applyRows, settleRunners, inMyZones, withMine, hitsByRunner, enterBubbles, leaveBubbles, type ZRow, type ZHollow } from '../shared/zone-fight'   // BETA M348 s3: each zone owner runs its zones' Hollows (?bubbles=1)
 import { ZOUT_KIND, CHAMPS_MAX, hearChamp, stepChamps, wakeInMyZones, takeOutcome, newTomb, type Champs } from '../shared/zone-champ'   // BETA M348 s4: one champion per zone, outcomes to the world host
+import { roofGeo, roofFree, roofUnder, topUpRoof, dropFarRoof, withoutRoof, newRoofFill, roofMine, type RoofZone } from '../shared/zone-roof'   // M360 s2: the tower roof, its own zone (?tower=1)
 import { ZONE_KIND, BOOK_SETTLE_MS, BOOK_SETTLE_FRAMES, newBook, hearClaim, tickBook, zonesOf, zoneAt } from '../shared/zone-owner'   // BETA M348 s2: the zone book, ?bubbles=1, watch only
 import { FLAGS_KIND, localFlags, encodeFlags, decodeFlags, newFlagBox, tickFlags } from '../shared/party-flags'   // world-flagsync 12-01: a party fights under the host's flags
 import { CHAMP_ID, encodeChamp, DOWN_AGAIN, DOWN_KIND, HAND_KIND, HAND_MS, applyChamp, nodeToWake, offFight, settledMates, believeDown, champNetHit, encodeHand, shownOf, takeHand, type HitBudget, type Shown } from '../shared/fight-share'   // BETA M156 s3
@@ -574,7 +575,10 @@ const lastHand = (C: { events: { kind: string; hand?: 'left' | 'right' }[] }, n0
 }
 export interface SightLink { aiming: boolean; ads: boolean; firedAt: number; charge: number; hand?: 'left' | 'right' }   // M152 LIVE: hand = which Twin fired last (fp-gun kicks that one)
 
-export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents, onHud, reviveKey, nodes = [], ownerOf, armed = true, gunId, reloadTick = 0, casts, onCast, eats, sight, channel, groundAt, mana, skin, spirits = false }: {
+const NO_ROOFS: readonly RoofZone[] = []   // M360 s2
+export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents, onHud, reviveKey, nodes = [], ownerOf, armed = true, gunId, reloadTick = 0, casts, onCast, eats, sight, channel, groundAt, mana, skin, spirits = false, roofs = NO_ROOFS }: {
+  /** M360 s2 (?tower=1): the tower roofs, each its own zone in the book (shared/zone-roof.ts); [] = none */
+  roofs?: readonly RoofZone[]
   /** M127 s1: the keeper's following spirits may help in a fight (the one switch: useSpiritFight, every keeper since 11-24) */
   spirits?: boolean
   T: Terrain
@@ -714,7 +718,10 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
         all: allChamps(c.current).map(h => ({ node: h.nodeId, by: h.by ?? null, bar: h.bar, hp: Math.ceil(h.hp), state: h.state, x: Math.round(h.x), z: Math.round(h.z) })),   // M348 s6: every champion on the page
         champs: Object.fromEntries([...Z.champs].map(([k, v]) => [k, { node: v.row[0], bar: v.row[6], hp: v.row[7], hand: v.hand }])), chanded: Z.chanded, ctook: Z.ctook, outTaken: Z.outTaken.slice(), outSent: Z.outSent,
         tomb: [...Z.tomb.gone.keys()], ran: Z.tomb.ran ?? null,   // M348 s5: champions done here (an echo of these is never taken over)
-        hollows: (c.current.hollows as ZHollow[]).map(h => ({ id: h.id, by: h.by ?? null, home: h.home ?? null, hp: Math.ceil(h.hp), x: Math.round(h.x), z: Math.round(h.z) })) }) }
+        hollows: (c.current.hollows as ZHollow[]).map(h => ({ id: h.id, by: h.by ?? null, home: h.home ?? null, hp: Math.ceil(h.hp), x: Math.round(h.x), z: Math.round(h.z) })) }),
+      // M360 s2: the roofs here, who holds each (book), and the rooftop Hollows on this page (by = runner, null = me; y = drawn)
+      roofs: () => roofsRef.current.map(r => ({ id: r.id, y: r.y, x0: r.x0, z0: r.z0, x1: r.x1, z1: r.z1, owner: Z.book.owners[r.id] ?? null, mine: roofMine(c.current.hollows, r).length,
+        hollows: (c.current.hollows as ZHollow[]).filter(h => h.home === r.id && h.hp > 0).map(h => ({ id: h.id, kind: h.kind, by: h.by ?? null, hp: Math.ceil(h.hp), maxHp: h.maxHp, x: Math.round(h.x * 10) / 10, y: Math.round(h.y * 10) / 10, z: Math.round(h.z * 10) / 10 })) })) }
     zonesApi.current = zones; if (Z.on) gz.__zones = zones   // world-flagsync: (un)set again when the party's bubbles flag flips
     // world-flagsync checks' hook: READ only. The flags this page runs, its url's, and whose they are (url = its own, host = the host's word)
     const gf = window as unknown as { __flags?: unknown }
@@ -763,6 +770,8 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
   const carriedRef = useRef<string[]>([]); carriedRef.current = [loadout.primary, loadout.secondary].filter((x): x is string => !!x)
   const offSig = useRef('')   // M176: what the page was last told off the Wilds
   const ownerRef = useRef(ownerOf); ownerRef.current = ownerOf
+  const roofsRef = useRef(roofs); roofsRef.current = roofs
+  const roofFill = useRef(newRoofFill()).current   // M360 s2
   const spent = useRef(new Set<string>())   // cleared this visit: never re-woken before the page drops it
   // once the page's list has caught up (the cleared node dropped out, or the spread brought one back), forget the bridge
   useEffect(() => { spent.current.clear() }, [nodes])
@@ -949,7 +958,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
         if (inWilds && n && at - Z.arrive > BOOK_SETTLE_MS && Z.frames > BOOK_SETTLE_FRAMES) try {
           Z.ticks++
           const mates = settledMates(live.flatMap(id => { const p = id === n.self ? undefined : peer(id); return p ? [p] : [] }), Z.joined, at) ?? []
-          const claim = tickBook(Z.book, n.self, [{ id: n.self, x: feet.x, z: feet.z }, ...mates.map(p => ({ id: p.id, x: p.x, z: p.z }))], partyOrder(), at)
+          const claim = tickBook(Z.book, n.self, [{ id: n.self, x: feet.x, y: feet.y, z: feet.z }, ...mates.map(p => ({ id: p.id, x: p.x, y: p.y, z: p.z }))], partyOrder(), at, roofGeo(roofsRef.current))   // M360 s2: y = the roof zone
           if (claim && N.share) { n.relay(ZONE_KIND, claim); Z.sent++ }
           Z.live = true
         } catch (e) { Z.err = String(e).slice(0, 200) } else if (!inWilds && Z.on && (Object.keys(Z.book.owners).length || Z.joined.size)) { Z.book = newBook(); Z.joined.clear() }   // out of the party's Wilds: a clean book (a settle wait after a fade keeps it)
@@ -980,8 +989,18 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
       if (topUpDue(popT.current, settled.current)) { popT.current = 1.5
         if (HT.n && !net.current.share) { const t0 = performance.now(); holdKeeper(C); HT.spawned += testTopUp(C, T, feet.x, feet.z, HT.n); HT.popMs = performance.now() - t0 }   // BETA M361: keep N round me, solo
         else if (SPF.s && !net.current.share) { /* BETA M363: ?spawnfeel spawns per frame above (no strays, no cull) */ }
-        else if (C.bubbles && me) withMine(C, () => populate(C, T, feet.x, feet.z, C.champ ? 0 : near ? 11 : 7, safe, inMyZones(zb.current.book.owners, me, infested)))   // M348 s3: strays only in my zones, no mates
-        else populate(C, T, feet.x, feet.z, C.champ ? 0 : near ? 11 : 7, safe, infested, mates) }
+        else if (C.bubbles && me) withMine(C, () => withoutRoof(C, () => populate(C, T, feet.x, feet.z, C.champ ? 0 : near ? 11 : 7, safe, inMyZones(zb.current.book.owners, me, roofFree(roofsRef.current, infested)))))   // M348 s3: strays only in my zones, no mates (M360 s2: never on a roof)
+        else withoutRoof(C, () => populate(C, T, feet.x, feet.z, C.champ ? 0 : near ? 11 : 7, safe, roofFree(roofsRef.current, infested), mates)) }
+    }
+    // M360 s2: each roof's Hollows are its OWNER's (the zone book; first in holds it): I raise them while I hold it; alone (no party),
+    // holding = standing on it. A roof I no longer hold and walked far from lets its Hollows go.
+    if (roofsRef.current.length && !HT.n && !SPF.s && (C.bubbles || !C.remote)) {
+      const me = openNet()?.self, own = zb.current.book.owners, solo = !C.bubbles && !net.current.share
+      for (const r of roofsRef.current) {
+        const holding = C.bubbles ? !!me && own[r.id] === me : solo && !!roofUnder([r], feet.x, feet.y, feet.z)
+        if (holding && C.keeper.hp > 0 && settled.current > SETTLE) topUpRoof(roofFill, r, C.hollows, performance.now() / 1000, Math.random, (x, z, k) => spawnHollow(C, T, x, z, k))
+        if (C.bubbles || solo) C.hollows = dropFarRoof(C.hollows, r, holding, feet)
+      }
     }
     // a CHARGED gun (the Charred Rifle): the pull starts a short charge, the round leaves when it ends (still aimed by the eye)
     const charge = (C.gun as { charge?: number }).charge ?? 0
