@@ -37,7 +37,9 @@ eq(ITEMS.find(i => i.id === 'mana_infusion')?.description ?? '', L.FULI_POWDER_B
 ok(!ITEMS.some(i => /Feeds a spirit|Deep purple, lit/.test(i.description ?? '')), '1 the purple / feeds-a-spirit placeholder is gone')
 eq(L.SHARD_SALT_BLURB, main('2\\.'), '2 Shard Salt')
 eq(OPEN_ITEMS[SHARD_SALT]?.blurb, L.SHARD_SALT_BLURB, '2 the bag card')
-eq(L.SHELFSMOKE_GLAZE_BLURB, main('3\\.'), '3 Shelfsmoke Glaze')
+// item 3 superseded 12-02 by lark's MAIN line (athernyx 813f381, unsigned): pinned to shimmer-lines-batch-2026-12-02c.md, not 11-30a §3
+const B02C = '/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-02c.md'
+eq(L.SHELFSMOKE_GLAZE_BLURB, /\*\*MAIN:\*\* `([^`]+)`/.exec(existsSync(B02C) ? readFileSync(B02C, 'utf8') : '')?.[1], '3 Shelfsmoke Glaze (12-02c MAIN)')
 eq(ITEMS.find(i => i.id === 'potent_earth_infusion')?.description ?? '', L.SHELFSMOKE_GLAZE_BLURB, '3 potent_earth_infusion bag item')
 ok(!/Golden Glaze/.test(L.SHELFSMOKE_GLAZE_BLURB), '3 never "Golden Glaze, stronger"')
 

@@ -87,7 +87,9 @@ async function open(seed?: Record<string, unknown>, born = false, owner = false)
     return { ls: [] as string[], all: [] as string[] } }
   const kill = async (n: { x: number; z: number }) => {
     await p.evaluate((x, z) => (window as any).__ather.tp(x, z + 18, 0), n.x, n.z)
-    ok(await poll(() => p.evaluate(() => !!(window as any).__ather.combat().champ), 60000), 'its champion wakes')
+    // 12-02: 60 s timed out on the edesk (1201-150318: the wilds stream in slowly there); 150 s, and a miss says where it stood
+    const woke = await poll(async () => { return !!(await p.evaluate(() => !!(window as any).__ather.combat().champ)) }, 150000)
+    ok(woke, `its champion wakes${woke ? '' : ' (NEVER came in 150 s: keeper at ' + JSON.stringify(await p.evaluate(() => { const q = (window as any).__ather.state(); return { x: +q.px.toFixed(0), z: +q.pz.toFixed(0) } }).catch(() => null)) + ', node ' + Math.round(n.x) + ',' + Math.round(n.z) + ')'}`)
     await poll(() => p.evaluate(() => (window as any).__ather.combat().champ?.state !== 'rise'), 90000)
     const breakIt = async () => {
       await p.evaluate(() => { const c = (window as any).__ather.combat(); c.keeper.hp = c.keeper.maxHp; const ch = c.champ; ch.hp = 1; ch.state = 'recover'; ch.t = 30 })
@@ -169,6 +171,7 @@ const walkTo = async (k: K, id: string) => { const f = await k.at(id); if (!f) r
 // jump to 17, 18 (the gate goes STRAIGHT to the Wilds), 19-24; the big one drops 100 grey matter.
 //   OWNER_KEY=... npx tsx scripts/m251-director-check.mts [--url https://ather.games] [--part 1|1b|2|both]  (1 = Part B's order, the map runs to its end; 1b = the one-talk path, Esc skips the map)
 import { SCRIPT, guideHere } from '../src/app/shimmer/open/ather/tutorial-script'
+import { BANG_SHOW } from '../src/app/shimmer/open/shared/quest-bang'
 const part = flag('--part', 'both')
 const tb = (k: K) => k.p.evaluate(() => (window as any).__tutBeat?.() ?? null) as Promise<{ on: boolean; beat: string | null; n: number; kind: string; guides: string[] } | null>
 // M350 (Alex 12-01): the '!' spot rides the compass too (its glare), so a bang / trail beat draws the compass with it (MEANING MOVED)
@@ -181,6 +184,10 @@ async function guide(k: K, tag: string, wantBeat: string | RegExp, settle = 1800
   await poll(async () => { r = await tb(k); return !!r && (typeof wantBeat === 'string' ? r.beat === wantBeat : wantBeat.test(r.beat ?? '')) }, 12000)
   await sleep(settle); r = await tb(k)
   const z = await k.A('zone') as string, b = SCRIPT.find(x => x.id === r?.beat)
+  // 12-02: the markers are read once they HAVE drawn: a poll up to ~8 s for the set the beat's kind wants (a fixed settle read the '!' and
+  // the trail before they drew: 1201-152157, 1202-104921). The poll ends early; a set that never comes is still read and fails below.
+  const wantSet = (b ? guideHere(b, { zone: (z === 'glade' || z === 'wilds' || z === 'plot' ? z : 'other') as any, cutscene: false, mapSeen: true, arrowDone: true }, (await k.opts()).length > 0 || r?.beat === 'map').kind : 'none')
+  await poll(async () => { r = await tb(k); return [...(r?.guides ?? [])].sort().join(',') === KIND_SET[wantSet] }, 8000)
   const talking = (await k.opts()).length > 0 || r?.beat === 'map' || (await k.p.evaluate(() => !!((window as any).__ather?.panel?.() ?? document.querySelector('[data-cutscene]'))))   // a cutscene has the screen whichever beat is current
   const want = b ? guideHere(b, { zone: (z === 'glade' || z === 'wilds' || z === 'plot' ? z : 'other') as any, cutscene: false, mapSeen: true, arrowDone: true }, talking).kind : 'none'
   const got = [...(r?.guides ?? [])].sort().join(',')
@@ -188,6 +195,11 @@ async function guide(k: K, tag: string, wantBeat: string | RegExp, settle = 1800
   ok(!!r && (typeof wantBeat === 'string' ? r.beat === wantBeat : wantBeat.test(r.beat ?? '')), `${tag}: beat ${r?.n} ${r?.beat} (want ${wantBeat})`)
   ok(r?.kind === want && got === KIND_SET[want], `${tag}: guides drawn [${got}] = Part B's ${want} (director says ${r?.kind}, zone ${z})`)
   ok((j?.ids ?? []).every((id: string) => id === 'first-steps'), `${tag}: journal holds First Steps only [${j?.ids}]`)
+  // M350 s3: the '!' is DRAWN only within BANG_SHOW m (the probe's 'bang' = armed); assert what it shows at the player's distance
+  if (want === 'bang' || want === 'trail') {
+    const qb = await k.p.evaluate(() => (window as any).__questBang ?? null) as { on?: boolean; shown?: boolean; dist?: number } | null
+    ok(!!qb?.on && qb.shown === ((qb.dist ?? 1e9) < BANG_SHOW), `${tag}: the '!' ${qb?.shown ? 'shows' : 'is hidden'} at ${qb?.dist} m (shows only inside ${BANG_SHOW} m)`)
+  }
   await beat(k, tag, true)
 }
 const pickOpt = async (k: K, want: string[]) => { const o = await k.opts(); const w = want.find(x => o.includes(x)); await k.p.evaluate((l: string | null) => { const b = [...document.querySelectorAll<HTMLButtonElement>('[data-talk-option]')].find(e => !l || (e.textContent ?? '').includes(l)); b?.click() }, w ?? null); await sleep(700) }

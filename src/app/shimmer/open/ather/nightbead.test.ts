@@ -7,6 +7,7 @@
 import { DEWDROP, GRILLED, SUNFRUIT, FRUITS, HEARTH_JOBS } from './cooking'
 import { dishOf, feedDish, handFeedOf, isSpiritDish, SPIRIT_DISH_IDS, RAW_FRUIT_BOND } from './spirit-dishes'
 import { NIGHTBEAD_JAM, NIGHTBEAD_JAM_BERRIES, PRESERVES, preservesAt, preserveOf, recipeTake, SHARD_SALT, mealsOf } from './infusions'
+import { NIGHTBEAD_JAM_BLURB } from './lines-30c'
 import { nightbeadSpots, pickSpot, FORAGE_GIVES, NIGHTBEAD_PER_SQUARE, type IndexTile } from './forage'
 import { OPEN_ITEMS, ITEM_GROUP, newInv, give, countOf } from '../shared/inventory'
 import { POTTABLE_IDS } from './planter-box'
@@ -42,7 +43,7 @@ ok(!HEARTH_JOBS.some(j => j.out.id === NIGHTBEAD_JAM), 'not a hearth job (one st
 ok(SPIRIT_DISH_IDS.includes(NIGHTBEAD_JAM) && SPIRIT_DISH_IDS.includes(DEWDROP) && isSpiritDish(NIGHTBEAD_JAM), 'her panel lists the Jam + raw Nightbead')
 ok(handFeedOf(NIGHTBEAD_JAM, { kind: 'spirit' }) === NIGHTBEAD_JAM && handFeedOf(DEWDROP, { kind: 'spirit' }) === DEWDROP, 'E feeds the Jam / a Nightbead from the hand')
 ok(OPEN_ITEMS[NIGHTBEAD_JAM]?.name === 'Nightbead Jam' && ITEM_GROUP[NIGHTBEAD_JAM] === 'cooking' && PRESERVES.length === 1, 'a cooking bag item named Nightbead Jam')
-ok(/Cauldron Nook/.test(OPEN_ITEMS[NIGHTBEAD_JAM].blurb), 'its placeholder blurb names the station')
+ok(OPEN_ITEMS[NIGHTBEAD_JAM].blurb.startsWith(NIGHTBEAD_JAM_BLURB), 'its blurb is the signed 11-30c line (blurb + FEED)')
 
 // ── 3. old saves + feeding
 const sp: Species = 'axolotl', low = () => 0, D = 100
