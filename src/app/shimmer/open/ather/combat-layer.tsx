@@ -49,7 +49,7 @@ import { roofGeo, roofFree, roofUnder, topUpRoof, dropFarRoof, withoutRoof, newR
 import { roofBossId, isRoofBoss, roofBossSpot, stepRoofBoss, newRoofBossBook, type RoofStep } from '../shared/roof-boss'   // M360 s5: the rooftop boss graybox
 import { ZONE_KIND, BOOK_SETTLE_MS, BOOK_SETTLE_FRAMES, newBook, hearClaim, tickBook, zonesOf, zoneAt } from '../shared/zone-owner'   // BETA M348 s2: the zone book, ?bubbles=1, watch only
 import { FLAGS_KIND, localFlags, encodeFlags, decodeFlags, newFlagBox, tickFlags } from '../shared/party-flags'   // world-flagsync 12-01: a party fights under the host's flags
-import { CHAMP_ID, encodeChamp, DOWN_AGAIN, DOWN_KIND, HAND_KIND, HAND_MS, applyChamp, nodeToWake, offFight, settledMates, believeDown, champNetHit, encodeHand, shownOf, takeHand, type HitBudget, type Shown } from '../shared/fight-share'   // BETA M156 s3
+import { NET_HIT_MAX, CHAMP_ID, encodeChamp, DOWN_AGAIN, DOWN_KIND, HAND_KIND, HAND_MS, applyChamp, nodeToWake, offFight, settledMates, believeDown, champNetHit, encodeHand, shownOf, takeHand, type HitBudget, type Shown } from '../shared/fight-share'   // BETA M156 s3
 import { sharing, encodeSnap, applySnap, SNAP_KIND, SNAP_HZ, HIT_KIND, KILL_KIND, encodeHits, decodeHits, newDrops, decodeKills, layDrop, HURT_KIND, encodeHurt, decodeHurt, type Snap, type HitRow, type KillRow } from '../shared/fight-share'   // BETA M28 shared fights   // M33: Morel's bubble reads the gun straight from here
 import { goopMaterial, sharedGoop, groundEnv, releaseGroundEnvs, borrowedGround, greyAt, greyStep, BORROW } from './hollow-goop'
 import { sprout, poseSprout, lumpyGeometry, type SproutKind } from './hollow-body'   // M34: Alex's pick A, the rooted sprout (the Pooler)
@@ -727,7 +727,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
         phase: roofSteps.current[r.id]?.phase ?? null, boss: (() => { const h = allChamps(c.current).find(x => x.nodeId === roofBossId(r.id)); return h ? { by: h.by ?? null, bar: h.bar, hp: Math.ceil(h.hp), state: h.state, x: Math.round(h.x * 10) / 10, y: Math.round(h.y * 10) / 10, z: Math.round(h.z * 10) / 10 } : null })(),
         fell: spent.current.has(roofBossId(r.id)) })),
       // M360 s5 check hook: the rooftop wave I run cleared now (each through the net-hit kill path, as a round would)
-      roofClear: () => { let n = 0; for (const r of roofsRef.current) for (const h of roofMine(c.current.hollows, r)) { applyNetHit(c.current, h.id, 1e6); n++ } return n },
+      roofClear: () => { let n = 0; for (const r of roofsRef.current) for (const h of roofMine(c.current.hollows, r)) { for (let k = 0; k < 400 && h.hp > 0; k++) applyNetHit(c.current, h.id, NET_HIT_MAX); n++ } return n },   // one net-hit's worth at a time (a bigger one is refused)
       // the rooftop boss I run takes `dmg` through the one hurt path (as a round's damage lands); `fell`: its last bar, then down
       roofHurt: (dmg: number) => { const ch = allChamps(c.current).find(x => isRoofBoss(x.nodeId) && x.by === undefined); if (!ch) return null; hurtChampion(c.current, T, ch, dmg); return { bar: ch.bar, hp: Math.ceil(ch.hp), state: ch.state } },
       roofFell: () => { const ch = allChamps(c.current).find(x => isRoofBoss(x.nodeId) && x.by === undefined); if (!ch) return false; ch.state = 'idle'; ch.bar = 2; ch.hp = 1; hurtChampion(c.current, T, ch, 1e6); return true } }

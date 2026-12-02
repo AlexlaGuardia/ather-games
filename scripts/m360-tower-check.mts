@@ -99,7 +99,8 @@ async function bossCheck(T: { route: { x: number; y: number; z: number }[]; roof
   await a.evaluate(() => (window as any).__ather.look((window as any).__ather.yaw() + Math.PI, -0.2)); await sleep(1500)
   await hideCard(a); await a.screenshot({ path: `${out}/f-boss-A.png` }); await hideCard(b); await b.screenshot({ path: `${out}/g-boss-B.png` })
   const fUp = await frames(a, 5000)
-  const h0 = (await roof(a))!.boss!, hb0 = (await roof(b))!.boss!
+  const h0 = (await roof(a))?.boss, hb0 = (await roof(b))?.boss
+  if (!h0 || !hb0) { ok(false, 't8. no boss to fight: stop here'); await a.close(); await b.close(); return }
   const hit = await a.evaluate(() => (window as any).__zones.roofHurt(120))
   ok(!!hit && (hit.hp < h0.hp || hit.bar > h0.bar), `t8. it takes damage: hp ${h0.hp} -> ${hit?.hp} (bar ${h0.bar} -> ${hit?.bar})`)
   ok(await poll(async () => { const r = await roof(b); return r?.boss && (r.boss.hp < hb0.hp || r.boss.bar > hb0.bar) }, 10000), `t8. B's drawn bar moves with it (B ${hb0.hp} -> ${(await roof(b))?.boss?.hp})`)
