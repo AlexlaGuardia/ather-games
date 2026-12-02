@@ -83,7 +83,7 @@ export const POTION_DEFS: Record<string, PotionDef> = {
   // is set by ingredients — *weak → potent; potent = faster evolution* (`game/alchemy.md`); costs
   // and points are the build's. The earth brew plus two shelf slices (the trunk fungus is the
   // growth element's additive) grants TWO earth points where the plain brew grants one
-  // (`POTENT_INFUSION_BREWS`). Tier 3, above the four peers on purpose: it is not a fifth element,
+  // (M366: RETIRED, it pours one point now: `FAMILY_INFUSION_BREWS`). Tier 3, above the four peers on purpose: it is not a fifth element,
   // it is the same element poured harder. The other three get their potent form when their
   // additive exists; the map below is Partial so nothing pretends they do.
   potent_earth_infusion: {
@@ -199,14 +199,15 @@ export const INFUSION_BREWS: Record<Exclude<Element, 'base'>, string> = {
 }
 
 /**
- * The POTENT form of an element's infusion, where one exists (09-21). Partial on purpose: an
- * element without an additive in the world has no potent brew, and the grimoire's pour falls back
- * to the plain bottle. Points per bottle: `POTENT_POINTS`; the plain bottle is always one.
+ * ★ M366 (canon CANON_GAPS 'GRADES WIN', Alex 12-02, athernyx 5d417fe): THE POTENT TIER IS RETIRED. Potency is the GRADE now
+ * (open/ather/alchemy-set.ts + cooking.ts), so no bottle pours two points any more. The 11-30 potent row (Tidewater Glaze, Crackle
+ * Sauce, Ruby Simmer) was never built; **Shelfsmoke Glaze stays as a plain Earth condiment** in the Earth family: it carries
+ * Earth and pours ONE point, like Golden Glaze. Its save id stays `potent_earth_infusion` (an old bag holding one loads and
+ * pours as before, one point). Partial on purpose: a family condiment exists only where canon kept one.
  */
-export const POTENT_INFUSION_BREWS: Partial<Record<Exclude<Element, 'base'>, string>> = {
+export const FAMILY_INFUSION_BREWS: Partial<Record<Exclude<Element, 'base'>, string>> = {
   earth: 'potent_earth_infusion',
 }
-export const POTENT_POINTS = 2
 
 /**
  * The element an infusion brew grants, or null for an ordinary potion.
@@ -219,15 +220,14 @@ export function elementForInfusion(potionId: string): Exclude<Element, 'base'> |
   for (const [el, id] of Object.entries(INFUSION_BREWS) as [Exclude<Element, 'base'>, string][]) {
     if (id === potionId) return el
   }
-  for (const [el, id] of Object.entries(POTENT_INFUSION_BREWS) as [Exclude<Element, 'base'>, string][]) {
+  for (const [el, id] of Object.entries(FAMILY_INFUSION_BREWS) as [Exclude<Element, 'base'>, string][]) {
     if (id === potionId) return el
   }
   return null
 }
 
-/** Infusion points one bottle pours: 2 for a potent brew, 1 for the plain one, 0 for anything else. */
+/** Infusion points one bottle pours: 1 for any element condiment (M366: no potent tier), 0 for anything else. */
 export function infusionPointsOf(potionId: string): number {
-  if (Object.values(POTENT_INFUSION_BREWS).includes(potionId)) return POTENT_POINTS
   return elementForInfusion(potionId) ? 1 : 0
 }
 
@@ -272,8 +272,7 @@ export function applyInfusion(inv: Inventory, spirit: Spirit, potionId: string):
   if (countItem(inv, potionId) < 1) return { ok: false, reason: 'none-in-bag' }
   // ⚠ Asked BEFORE the bottle is spent — see the header. The two caps are distinguished here rather
   // than inside `addInfusion` because only the caller knows which element was aimed at.
-  // ★ A potent bottle pours EVERY point or none (09-21): a spirit with room for one earth point
-  // does not take half a potent brew and lose the rest — the caller pours the plain bottle instead.
+  // A bottle pours EVERY point or none (09-21; since M366 every bottle pours one).
   const points = infusionPointsOf(potionId)
   if (spirit.infusions[element] + points > MAX_INFUSIONS_PER_ELEMENT) return { ok: false, reason: 'element-full' }
   if (infusionTotal(spirit.infusions) + points > MAX_INFUSIONS_TOTAL) return { ok: false, reason: 'spirit-full' }

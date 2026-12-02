@@ -2,7 +2,7 @@
 // The cooking room's hearth + the Smokehouse (ather/cooking.ts, business/smokehouse.ts). Canon pins: the hearth ROASTS,
 // Shimmerscale is the one rinn that roasts (Glowfin / Moonkoi are spirit food, never a roast row), the Smokehouse sells
 // only the three farmed kinds, by the bundle, and nothing roasts a follower species.
-import { DISHES, MEATS, ROAST, SMOKEHOUSE_STOCK, isDish, HEARTH_JOBS, GRILLED, SPIRIT_MEAL, SPIRIT_MEAL_JOBS, WHEAT_GRADES, hearthRows, DEWDROP, FRUITS, isFruit, SUNFRUIT } from './cooking'
+import { DISHES, MEATS, ROAST, SMOKEHOUSE_STOCK, isDish, HEARTH_JOBS, GRILLED, SPIRIT_MEAL, SPIRIT_MEAL_JOBS, WHEAT_GRADES, hearthRows, DEWDROP, FRUITS, isFruit, SUNFRUIT, dishGradeId, GRADED_GRILL } from './cooking'
 import { GRADES } from './farming'
 import { dishOf } from './spirit-dishes'
 import { readFileSync } from 'node:fs'
@@ -75,8 +75,8 @@ ok(SMOKEHOUSE_STOCK.every(x => x.price >= 100 && x.price <= 2_000), 'stock: a pr
   ok(OPEN_ITEMS[SPIRIT_MEAL]?.name === 'Simple Spirit Meal' && ITEM_GROUP[SPIRIT_MEAL] === 'cooking' && isDish(SPIRIT_MEAL), 'meal: a cooking bag item named by canon, a dish')
   const d = dishOf(SPIRIT_MEAL)
   ok(!!d && d.steep.length === 0 && d.bond === DISHES[SPIRIT_MEAL].bond && !d.raw && d.bond > 1, 'meal: a spirit eats it for bond, no element (no Steep), more than raw fruit')
-  ok(SPIRIT_MEAL_JOBS.length === GRADES.length && SPIRIT_MEAL_JOBS.every((j, k) => HEARTH_JOBS.includes(j) && j.out.id === SPIRIT_MEAL && j.out.n === 1 && j.in.length === 3
-    && j.in[0].id === `crop:ather_wheat:${GRADES[k]}` && j.in[0].n === 2 && j.in[1].id === 'shimmerscale' && j.in[1].n === 1 && j.in[2].id === 'shard_salt' && j.in[2].n === 1), 'meal: one Cook row per wheat grade, 2 wheat + 1 Shimmerscale + 1 Shard Salt (last)')
+  ok(SPIRIT_MEAL_JOBS.length === GRADES.length && SPIRIT_MEAL_JOBS.every((j, k) => HEARTH_JOBS.includes(j) && j.out.id === dishGradeId(SPIRIT_MEAL, GRADES[k]) && j.out.n === 1 && j.in.length === 3
+    && j.in[0].id === `crop:ather_wheat:${GRADES[k]}` && j.in[0].n === 2 && j.in[1].id === 'shimmerscale' && j.in[1].n === 1 && j.in[2].id === 'shard_salt' && j.in[2].n === 1), 'meal: (M366: the meal AT the wheat grade) one Cook row per wheat grade, 2 wheat + 1 Shimmerscale + 1 Shard Salt (last)')
   ok(new Set(HEARTH_JOBS.map(j => j.id)).size === HEARTH_JOBS.length, 'hearth: job ids unique')
   // the cooking room takes the wheat into its store, and the hearth cooks it (store first, then the bag)
   ok(GRADES.every(g => roomAccepts('cooking', `crop:ather_wheat:${g}`)), 'meal: the cooking room store takes Ather Wheat of every grade')
@@ -84,15 +84,15 @@ ok(SMOKEHOUSE_STOCK.every(x => x.price >= 100 && x.price <= 2_000), 'stock: a pr
   let bag = give(give(give(newInv(12), 'crop:ather_wheat:B', 2).inv, 'shimmerscale', 1).inv, 'shard_salt', 1).inv
   const jB = SPIRIT_MEAL_JOBS.find(j => j.in[0].id === 'crop:ather_wheat:B')!
   const cooked = craftAt(w, 'ck', bag, jB)
-  ok(!!cooked && countOf(cooked.inv, SPIRIT_MEAL) === 1 && countOf(cooked.inv, 'crop:ather_wheat:B') === 0 && countOf(cooked.inv, 'shard_salt') === 0, 'meal: B wheat x2 + Shimmerscale + salt cooks one Simple Spirit Meal')
+  ok(!!cooked && countOf(cooked.inv, 'dish:simple_spirit_meal:B') === 1 && countOf(cooked.inv, SPIRIT_MEAL) === 0 && countOf(cooked.inv, 'crop:ather_wheat:B') === 0 && countOf(cooked.inv, 'shard_salt') === 0, 'meal: B wheat x2 + Shimmerscale + salt cooks one Simple Spirit Meal · B (M366)')
   bag = give(give(newInv(12), 'crop:ather_wheat:B', 2).inv, 'shimmerscale', 1).inv
   ok(craftAt(w, 'ck', bag, jB) === null, 'meal: no Shard Salt, no meal')
   // the hearth tab shows only the on-hand grades, or the D row once
   const have = (m: Record<string, number>) => (id: string) => m[id] ?? 0
-  const mealRows = (m: Record<string, number>) => hearthRows(have(m)).filter(j => j.out.id === SPIRIT_MEAL).map(j => j.in[0].id)
+  const mealRows = (m: Record<string, number>) => hearthRows(have(m)).filter(j => SPIRIT_MEAL_JOBS.includes(j)).map(j => j.in[0].id)
   ok(mealRows({}).join() === 'crop:ather_wheat:D', 'tab: no wheat = the D row, once')
   ok(mealRows({ 'crop:ather_wheat:A': 3, 'crop:ather_wheat:C': 1 }).join() === 'crop:ather_wheat:C,crop:ather_wheat:A', 'tab: the grades on hand, in grade order')
-  ok(hearthRows(have({})).length === HEARTH_JOBS.length - GRADES.length + 1, 'tab: every other hearth job still shows')
+  ok(hearthRows(have({})).length === HEARTH_JOBS.length - GRADES.length + 1 - GRADED_GRILL.length, 'tab: every other hearth job still shows')
   // the Dewdrop: a raw berry bag item, a dish ingredient, never fed raw, no element
   ok(DEWDROP === 'dewdrop' && OPEN_ITEMS[DEWDROP]?.name === 'Nightbead' && ITEM_GROUP[DEWDROP] === 'cooking', 'dewdrop: a cooking bag item, named Nightbead (save id dewdrop)')
   ok(/the Dewdrop BERRY is renamed \*\*Nightbead\*\*/.test(gaps), 'canon: Alex 11-30 renames the berry Nightbead')

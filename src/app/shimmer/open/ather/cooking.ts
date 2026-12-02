@@ -125,7 +125,7 @@ export const FILET: Readonly<Record<string, readonly { id: string; n: number }[]
   clickclaw: [{ id: 'clickclaw_meat', n: 1 }],
 }
 /** a hearth roast (a plain spirit dish, bond only). M234 s2: it no longer heals the keeper. */
-export const isDish = (id: string | null | undefined): id is string => !!id && id in DISHES
+export const isDish = (id: string | null | undefined): id is string => !!id && (id in DISHES || (id.startsWith('dish:') && (id.split(':')[1] in DISHES) && /^dish:[a-z_]+:[CBAS]$/.test(id)))   // M366: + a graded roast/meal
 
 /** The hearth's jobs: one in, one out, roasted. Shimmerscale is the only WHOLE rinn that roasts (canon: the tier-1 food rinn);
  *  M206: the Filet tab's fillets roast too. */
@@ -153,19 +153,77 @@ export const SPICED: readonly Job[] = ['mana', 'storm', 'earth'].map(spiced)
 /** M234 s2: the grill: the first dish and its variants (GRILLED) */
 export const GRILL: readonly Job[] = Object.entries(GRILLED).map(([id, d]) => ({ id: `grill-${id}`, label: 'Grill', in: d.in, out: { id, n: 1 } }))
 /** ★ M112 s4: the Simple Spirit Meal's hearth job. Ather Wheat is GRADED (crop:ather_wheat:D..S) and a hearth job takes exact
- *  ids (rooms.ts craftAt, station-queue.ts), so there is one row per wheat grade, all making the same meal (grade is worth and
- *  look, never power). The hearth tab shows only the grades on hand (hearthRows). Grades spelled out to keep this file
+ *  ids (rooms.ts craftAt, station-queue.ts), so there is one row per wheat grade, all making the meal AT THAT GRADE (M366: grade is
+ *  potency now). The hearth tab shows only the grades on hand (hearthRows). Grades spelled out to keep this file
  *  import-free (farming.ts GRADES; cooking.test checks they agree). */
 export const WHEAT_GRADES = ['D', 'C', 'B', 'A', 'S'] as const
 export const SPIRIT_MEAL = 'simple_spirit_meal'
-export const SPIRIT_MEAL_JOBS: readonly Job[] = WHEAT_GRADES.map(g => ({ id: `cook-${SPIRIT_MEAL}-${g}`, label: 'Cook', in: [{ id: `crop:ather_wheat:${g}`, n: 2 }, { id: 'shimmerscale', n: 1 }, SALT], out: { id: SPIRIT_MEAL, n: 1 } }))
+// ── ★ M366 GRADES IN THE KITCHEN (canon CANON_GAPS 'GRADES WIN', Alex 12-02, athernyx 5d417fe): tending earns a grade, grade =
+//   potency for potions AND cooking, and the dish carries its grade so the gain shows. Supersedes M112 s4's "grade is worth and
+//   look, never power" for the kitchen. The maths is Jin's (row M366), and it is the potion maths (alchemy-set.ts gradeFrom /
+//   POTENCY), so the two kitchens read one scale:
+//    · INPUT GRADE: a graded crop `crop:<c>:<G>`, a graded fruit `fruit:<f>:<G>` (planter-grade.ts) and a plain Wilds fruit
+//      (grade D) are GRADED inputs; meat, rinn, sauces and salt carry no grade.
+//    · DISH GRADE = the count-weighted mean score (D 1 .. S 5) of the graded inputs, rounded DOWN; nothing graded = D. Every
+//      recipe today has one graded kind, so its dish is that ingredient's grade.
+//    · EFFECT: bond x DISH_POTENCY[grade], rounded (D 1, C 1.15, B 1.3, A 1.5, S 1.75 = alchemy-set POTENCY). The Steep (the
+//      element slots) is not scaled: a slot is a whole meal of an element. Bond stays under the day cap (spirit-dishes.ts).
+//    · IDS: a D dish is the PLAIN dish id (old saves, shops and the camp's Cook unchanged); C..S = `dish:<dish>:<G>`, its bag name
+//      `<Dish> · <G>` (the potions' label shape).
+export const DISH_GRADES = WHEAT_GRADES
+export type DishGrade = typeof DISH_GRADES[number]
+export const DISH_POTENCY: Readonly<Record<DishGrade, number>> = { D: 1, C: 1.15, B: 1.3, A: 1.5, S: 1.75 }
+const isGrade = (g: string): g is DishGrade => (DISH_GRADES as readonly string[]).includes(g)
+/** the grade an INPUT carries (see the header), or null = an ungraded input */
+export function inputGrade(id: string): DishGrade | null {
+  if (FRUITS.includes(id)) return 'D'
+  const p = id.split(':')
+  return p.length === 3 && (p[0] === 'crop' || p[0] === 'fruit') && isGrade(p[2]) ? p[2] : null
+}
+/** THE FORMULA: a dish's grade from what went in (count-weighted mean score of the graded inputs, rounded down; none = D) */
+export function dishGrade(ins: readonly { id: string; n: number }[]): DishGrade {
+  let sum = 0, n = 0
+  for (const c of ins) { const g = inputGrade(c.id); if (g) { sum += (DISH_GRADES.indexOf(g) + 1) * c.n; n += c.n } }
+  return n ? DISH_GRADES[Math.max(0, Math.floor(sum / n) - 1)] : 'D'
+}
+/** the bag id of `dish` at grade `g` (D = the plain id) */
+export const dishGradeId = (dish: string, g: DishGrade): string => (g === 'D' ? dish : `dish:${dish}:${g}`)
+/** `dish:grilled_rinn_moonberry:A` -> { dish, grade: 'A' }; a plain dish id (DISHES / GRILLED) -> grade D; anything else null */
+export function parseDishGrade(id: string | null | undefined): { dish: string; grade: DishGrade } | null {
+  if (!id) return null
+  if (Object.prototype.hasOwnProperty.call(DISHES, id) || Object.prototype.hasOwnProperty.call(GRILLED, id)) return { dish: id, grade: 'D' }
+  const p = id.split(':')
+  if (p.length !== 3 || p[0] !== 'dish' || p[2] === 'D' || !isGrade(p[2])) return null
+  if (!Object.prototype.hasOwnProperty.call(DISHES, p[1]) && !Object.prototype.hasOwnProperty.call(GRILLED, p[1])) return null
+  return { dish: p[1], grade: p[2] }
+}
+/** a bond scaled by its grade (rounded, never below the D bond) */
+export const gradedBond = (bond: number, g: DishGrade) => Math.max(bond, Math.round(bond * DISH_POTENCY[g]))
+/** a graded fruit off a planter box (C..S; spelled as planter-grade.ts fruitGradeId, planter-grade.test checks they agree) */
+export const gradedFruitId = (fruit: string, g: DishGrade) => (g === 'D' ? fruit : `fruit:${fruit}:${g}`)
+export const SPIRIT_MEAL_JOBS: readonly Job[] = WHEAT_GRADES.map(g => {
+  const inn = [{ id: `crop:ather_wheat:${g}`, n: 2 }, { id: 'shimmerscale', n: 1 }, SALT]
+  return { id: `cook-${SPIRIT_MEAL}-${g}`, label: 'Cook', in: inn, out: { id: dishGradeId(SPIRIT_MEAL, dishGrade(inn)), n: 1 } }
+})
+/** M366: a graded fruit (C..S) grills like its base fruit, into the same dish at its grade: one row per fruit grill per grade
+ *  (job ids `grill-<dish>-<G>`; the D row is GRILL's own). */
+export const GRADED_GRILL: readonly Job[] = Object.entries(GRILLED).flatMap(([id, d]) => {
+  const k = d.in.findIndex(c => FRUITS.includes(c.id)); if (k < 0) return []
+  return DISH_GRADES.filter(g => g !== 'D').map(g => {
+    const inn = d.in.map((c, i) => (i === k ? { id: gradedFruitId(c.id, g), n: c.n } : c))
+    return { id: `grill-${id}-${g}`, label: 'Grill', in: inn, out: { id: dishGradeId(id, dishGrade(inn)), n: 1 } }
+  })
+})
 /** everything the hearth does */
-export const HEARTH_JOBS: readonly Job[] = [...ROAST, ...GRILL, ...SPICED, ...SPIRIT_MEAL_JOBS]
+export const HEARTH_JOBS: readonly Job[] = [...ROAST, ...GRILL, ...GRADED_GRILL, ...SPICED, ...SPIRIT_MEAL_JOBS]
+/** every graded (C..S) dish id the hearth can make, for the bag + her panel */
+export const GRADED_DISH_IDS: readonly string[] = [...new Set(HEARTH_JOBS.map(j => j.out.id).filter(id => id.startsWith('dish:')))]
 /** the hearth tab's rows: every job, but of the Spirit Meal's grade rows only those whose wheat is on hand (`have` = store +
- *  bag), or the D row when none is, so the recipe always shows once */
+ *  bag), or the D row when none is, so the recipe always shows once; M366: a graded fruit grill only while that grade is on hand */
 export function hearthRows(have: (id: string) => number): Job[] {
   const meal = SPIRIT_MEAL_JOBS.filter(j => have(j.in[0].id) > 0)
-  return [...ROAST, ...GRILL, ...SPICED, ...(meal.length ? meal : [SPIRIT_MEAL_JOBS[0]])]
+  const graded = GRADED_GRILL.filter(j => j.in.every(c => !c.id.startsWith('fruit:') || have(c.id) > 0))
+  return [...ROAST, ...GRILL, ...graded, ...SPICED, ...(meal.length ? meal : [SPIRIT_MEAL_JOBS[0]])]
 }
 
 /** The Smokehouse's counter: bundles, priced on the ladder's scale (economy/prices.ts: a contract run pays ~2-8k), so a

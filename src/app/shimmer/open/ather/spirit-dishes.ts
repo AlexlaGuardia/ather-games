@@ -14,7 +14,7 @@
 // ★ PURE: no React, no storage. Run: npx tsx src/app/shimmer/open/ather/spirit-dishes.test.ts
 import type { Species } from '../../spirits/spirit'
 import type { FormElement, StatOf } from '../../spirits/second-form-gate'
-import { DISHES, GRILLED, FRUITS, isFruit, DEWDROP } from './cooking'
+import { DISHES, GRILLED, FRUITS, isFruit, DEWDROP, parseDishGrade, gradedBond, GRADED_DISH_IDS, DISH_GRADES, gradedFruitId, type DishGrade } from './cooking'
 import { elementOfMeal, feedMeals, mealsOf, BAR_SLOTS, PRESERVES, preserveOf } from './infusions'
 import type { Pot } from './spirit-seeds'
 
@@ -33,17 +33,26 @@ export interface SpiritDish { steep: readonly FormElement[]; bond: number; raw?:
 /** what a bag item gives a spirit when fed, or null = not a spirit dish */
 export function dishOf(id: string | null | undefined): SpiritDish | null {
   if (!id) return null
-  if (Object.prototype.hasOwnProperty.call(DISHES, id)) return { steep: [], bond: DISHES[id].bond }
-  if (Object.prototype.hasOwnProperty.call(GRILLED, id)) return { steep: GRILLED[id].steep, bond: GRILLED[id].bond }
-  if (isFruit(id) || id === DEWDROP) return { steep: [], bond: RAW_FRUIT_BOND, raw: true }   // M261: a raw fruit; M112: + raw Nightbead (Magii #20554: "a little bond like any fruit")
+  // ★ M366: a graded dish (`dish:<dish>:<G>`) is its base dish with the bond scaled by grade (cooking.ts DISH_POTENCY)
+  const gd = parseDishGrade(id)
+  if (gd && Object.prototype.hasOwnProperty.call(DISHES, gd.dish)) return { steep: [], bond: gradedBond(DISHES[gd.dish].bond, gd.grade) }
+  if (gd && Object.prototype.hasOwnProperty.call(GRILLED, gd.dish)) return { steep: GRILLED[gd.dish].steep, bond: gradedBond(GRILLED[gd.dish].bond, gd.grade) }
+  if (isFruit(id) || id === DEWDROP) return { steep: [], bond: RAW_FRUIT_BOND, raw: true }
+  const gf = gradedFruitOf(id)   // M366: a graded fruit (C..S) feeds raw like its base fruit, its grade scaling the bond
+  if (gf) return { steep: [], bond: gradedBond(RAW_FRUIT_BOND, gf), raw: true }   // M261: a raw fruit; M112: + raw Nightbead (Magii #20554: "a little bond like any fruit")
   const jam = preserveOf(id)   // M112: Nightbead Jam (the Cauldron Nook): Mana + bond, a cooked dish
   if (jam) return { steep: jam.steep, bond: jam.bond }
   const el = elementOfMeal(id)
   return el ? { steep: [el], bond: MEAL_BOND } : null
 }
+/** M366: the grade of a graded fruit id `fruit:<fruit>:<G>` (C..S), else null */
+function gradedFruitOf(id: string): DishGrade | null {
+  const p = id.split(':')
+  return p.length === 3 && p[0] === 'fruit' && isFruit(p[1]) && p[2] !== 'D' && (DISH_GRADES as readonly string[]).includes(p[2]) ? p[2] as DishGrade : null
+}
 export const isSpiritDish = (id: string | null | undefined): id is string => !!dishOf(id)
 /** every spirit dish id, in the order her panel lists them: the grill, the meals, then the roasts */
-export const SPIRIT_DISH_IDS: readonly string[] = [...Object.keys(GRILLED), ...PRESERVES.map(m => m.id), ...['mana', 'storm', 'earth', 'water'].map(el => `${el}_meal`), ...Object.keys(DISHES), ...FRUITS, DEWDROP]
+export const SPIRIT_DISH_IDS: readonly string[] = [...Object.keys(GRILLED), ...PRESERVES.map(m => m.id), ...['mana', 'storm', 'earth', 'water'].map(el => `${el}_meal`), ...Object.keys(DISHES), ...GRADED_DISH_IDS, ...FRUITS, ...FRUITS.flatMap(f => DISH_GRADES.filter(g => g !== 'D').map(g => gradedFruitId(f, g))), DEWDROP]   // M366: + graded dishes + graded fruit
 
 /** M244: her lifetime meals eaten (Pot.mealsEaten; unset or bad = 0). Hidden: a future awakening feat's condition. */
 export const mealsEatenOf = (p: Pot | undefined) => Math.max(0, Math.floor(Number(p?.mealsEaten) || 0))

@@ -15,7 +15,7 @@ import { prunePlan } from './forestry'
 import { minePlan } from './prospecting'
 import { parseBook } from './grimoire-book'
 import { itemDef } from '../shared/inventory'
-import { SPICED, HEARTH_JOBS, ROAST, GRILL, SPIRIT_MEAL_JOBS, isDish } from './cooking'
+import { SPICED, HEARTH_JOBS, ROAST, GRILL, GRADED_GRILL, SPIRIT_MEAL_JOBS, isDish } from './cooking'
 import { SHARD_SALT, SALT_PER_SHARD, SALT_PER_RECIPE, SHARD_SALT_RECIPE, SPICE_MIXES, seasoningsAt, recipeTake } from './infusions'   // M312
 import { ALL_JOBS } from './station-queue'
 import { SECOND_FORM_BAR, GATE_STAT } from '../../spirits/second-form-gate'
@@ -230,7 +230,7 @@ ok(!/Infusion'|Pour /.test(src), 'no brewed-Infusion words left in the cooking f
   ok(def2(SHARD_SALT).name === 'Shard Salt' && def2(SHARD_SALT).blurb.length > 0, 'salt: a bag item with a (placeholder) line')
   // EVERY kitchen recipe lists it: the four infusions, the spice mixes, every hearth job (roast, grill, element meal)
   const every: { id: string; in: readonly { id: string; n: number }[] }[] = [...ELEMENTS.map(el => INFUSION[el]), ...SPICE_MIXES, ...HEARTH_JOBS]
-  ok(every.length === 4 + SPICE_MIXES.length + ROAST.length + GRILL.length + SPICED.length + SPIRIT_MEAL_JOBS.length && every.length >= 20, `salt: ${every.length} kitchen recipes counted`)
+  ok(every.length === 4 + SPICE_MIXES.length + ROAST.length + GRILL.length + GRADED_GRILL.length + SPICED.length + SPIRIT_MEAL_JOBS.length && every.length >= 20, `salt: ${every.length} kitchen recipes counted`)
   for (const r of every) ok(r.in.filter(c => c.id === SHARD_SALT).length === 1 && r.in.find(c => c.id === SHARD_SALT)!.n === SALT_PER_RECIPE, `salt: ${r.id} lists ${SALT_PER_RECIPE} Shard Salt`)
   for (const r of every) ok(r.in[0].id !== SHARD_SALT, `salt: ${r.id} keeps its main ingredient first (the stockpile reads in[0])`)
   // a recipe WITHOUT salt is refused: every infusion + spice mix, each with all else in hand

@@ -15,7 +15,7 @@ import { keeperKey } from '@/lib/keeper-local'
 import { FURNITURE, KEEPSTONES } from '../ather/furniture'
 import { ALBUMS, sorbzItem, sorbzLabel, sorbzBlurb } from './sorbz'   // BETA M333
 import { SEED_IDS, SEED_NAME, SEED_BLURB, seedIcon } from '../ather/seed-items'
-import { MEATS, DISHES, FILLETS, SCALES, SCALES_DEF, STAPLES, GRILLED, MOONBERRY, SUNFRUIT, STONEMELON, DEWDROP, SPIRIT_MEAL, NIGHTBEAD_BLURB, FEED } from '../ather/cooking'
+import { MEATS, DISHES, FILLETS, SCALES, SCALES_DEF, STAPLES, GRILLED, parseDishGrade, GRADED_DISH_IDS, MOONBERRY, SUNFRUIT, STONEMELON, DEWDROP, SPIRIT_MEAL, NIGHTBEAD_BLURB, FEED } from '../ather/cooking'
 import { ELEMENTS, INFUSION, LEGACY_SPICE, mealId, MEAL_UI, SPICE_MIXES, SHARD_SALT, PRESERVES } from '../ather/infusions'   // M204 + M207; M234 s2 spice mixes
 import { FULI_POWDER_BLURB, SHARD_SALT_BLURB, SIGIL_BLANK_BLURB } from '../ather/lines-30a'   // SIGNED batch 11-30a 1, 2, T1
 import { renameRetired } from '../ather/farming'   // M204 s3: retired crops
@@ -286,7 +286,15 @@ const fruitDef = (id: string): ItemDef | null => {
   return { name: `${base?.name ?? f.fruit} · ${f.grade}`, icon: base?.icon ?? '', stack: 99, kind: 'material', blurb: `Grown in a Planter Box. Grade ${f.grade}.` }
 }
 for (const id of GRADED_FRUIT_IDS) ITEM_GROUP[id] = 'cooking'
-export const itemDef = (id: string): ItemDef => OPEN_ITEMS[id] ?? gradedDef(id) ?? alcDef(id) ?? fruitDef(id) ?? { name: id.replace(/_/g, ' '), blurb: '', icon: '', stack: 99, kind: 'material' }
+// ★ M366 (canon 'GRADES WIN', Alex 12-02): a graded dish `dish:<dish>:<G>` (C..S; a D dish is the plain id), cooked from graded
+//    inputs (ather/cooking.ts dishGrade). Its base dish's icon + line, the grade in the name (the potions' '· G' label shape).
+const dishDef = (id: string): ItemDef | null => {
+  const d = id.startsWith('dish:') ? parseDishGrade(id) : null; if (!d) return null
+  const base = OPEN_ITEMS[d.dish]
+  return { name: `${base?.name ?? d.dish} · ${d.grade}`, icon: base?.icon ?? '', stack: 20, kind: 'material', blurb: base?.blurb ?? '' }
+}
+for (const id of GRADED_DISH_IDS) ITEM_GROUP[id] = 'cooking'
+export const itemDef = (id: string): ItemDef => OPEN_ITEMS[id] ?? gradedDef(id) ?? alcDef(id) ?? fruitDef(id) ?? dishDef(id) ?? { name: id.replace(/_/g, ' '), blurb: '', icon: '', stack: 99, kind: 'material' }
 
 export const HOTBAR = 8, BAG = 24, SLOTS = HOTBAR + BAG
 export type Stack = { id: string; n: number }
