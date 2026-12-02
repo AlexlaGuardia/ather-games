@@ -3,7 +3,7 @@
 // the newborn's pack fight in the offline sim (wilds-sim.ts) against the targets in docs/combat/m358-hollows-pass.md.
 import { newCombat, spawnHollow, spawnCrawler, stepCombat, groupPack, populate, walkerOf, asHollowKind, SHAMBLER, FLOATER, POOLER, type Combat, type Hollow, type HollowKind } from './combat'
 const walkerOfMass = (m: number) => walkerOf({ kind: 'pooler', mass: m } as Hollow)
-import { H2, hollows2On, h2Walker, h2Stray, h2EaseSink, sinkOf } from './hollows2'
+import { H2, HOLLOWS2_DEFAULT, hollows2On, h2Walker, h2Stray, h2EaseSink, sinkOf } from './hollows2'
 import { CHAMP2 } from './champ2'
 import { encodeSnap, applySnap, type NetHollow } from '../shared/fight-share'
 import { encodeRows, decodeRows, applyRows, type ZHollow } from '../shared/zone-fight'
@@ -13,8 +13,9 @@ const ok = (c: boolean, m: string) => { if (c) pass++; else { fail++; console.lo
 const DT = 1 / 60
 const on = (c: Combat) => { c.hollows2 = true; return c }
 
-// (1) the flag: only ?hollows2=1
-ok(hollows2On('?hollows2=1') && !hollows2On('') && !hollows2On('?hollows2=0') && !hollows2On('?champ2=1'), 'hollows2On reads ?hollows2=1 only')
+// (1) the flag: ON by default since 12-02 (Alex: on for every player); ?hollows2=0 turns it off for one page
+ok(HOLLOWS2_DEFAULT === true && hollows2On('') && hollows2On('?champ2=1') && hollows2On('?hollows2=2'), 'M358 flip 12-02: the shipped default is ON (bare url = the pass)')
+ok(hollows2On('?hollows2=1') && !hollows2On('?hollows2=0') && !hollows2On('', false) && hollows2On('?hollows2=1', false), '?hollows2=1 / =0 force it either way')
 
 // (2) THE SURGE: inside surgeR a chasing walker closes faster than the flag-off one (same seed, same start, 12 m out)
 {

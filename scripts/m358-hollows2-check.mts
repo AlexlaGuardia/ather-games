@@ -1,6 +1,6 @@
 // ── BETA M358 s1: THE HOLLOWS PASS ON THE LIVE PAGE (?hollows2=1) ──────────────────────────────────────────────────
-// A fresh profile (born in the Glade, out by the gate's E, m120's route), the Wilds with ?hollows2=1:
-//   0. the flag reached the fight (combat.hollows2 === true)
+// A fresh profile (born in the Glade, out by the gate's E, m120's route), the Wilds on a BARE url (M358 + M357 flipped ON for every keeper 12-02):
+//   0. the shipped default reached the fight (combat.hollows2 === true; __flags().local champ2 + hollows2 true with no param)
 //   1. packs are 4-6 strong with at most two flits (the strays as populate rings them)
 //   2. THE RISE: a walker on the keeper 30 m out sinks into the ground, then comes up 6.5-9 m from the keeper (sim, live frame loop)
 //   3. THE TELL CAP: five walkers round the keeper, never more than two winding up at once
@@ -9,8 +9,8 @@
 //   6. s2 THE BROOD: a wandering pooler 4 m from a brood mate that is on the keeper wakes with it
 //   8. s4 POOLERS NEVER FUSE; CRAWLERS (the champion's sheds) DO: three that bump = one stalker (mass 3, drawn as the walker body),
 //      three more = the final form (warden, mass 6), which drops a crawler every ~5 s as it moves (3-4 in 20 s sim; the page runs
-//      with ?champ2=1&hollows2=1, the done-check's flags)
-//   7. s2 THE RISE ON THE WIRE: two pages in a throwaway party (H hosts, both ?hollows2=1): H's walker sinks; N's copy of it goes
+//      bare: champ2 + hollows2 are the default since 12-02)
+//   7. s2 THE RISE ON THE WIRE: two pages in a throwaway party (H hosts, both bare urls): H's walker sinks; N's copy of it goes
 //      under its ground (y < -0.8) and stands again. Skip with --no-guest.
 //   4. 1280x800, 0 page errors. Run on the EliteDesk only (the Wilds): tools/edesk-check.sh scripts/m358-hollows2-check.mts
 //   npx tsx scripts/m358-hollows2-check.mts [--url https://ather.games] [--out dir]
@@ -35,7 +35,7 @@ try {
   const poll = async (fn: () => Promise<boolean>, ms = 10000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await sleep(300) } return false }
   const stt = () => p.evaluate(() => { const a = (window as any).__ather.state(); return { x: a.px, y: a.py, z: a.pz } }) as Promise<{ x: number; y: number; z: number }>
   // ── fresh profile: born in the Glade, out by the gate (node-check's route) ──
-  await p.goto(`${url}/shimmer/open/ather?hour=13&champ2=1&hollows2=1`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(2000)
   for (let t = 0; t < 90000 && !(await p.evaluate(() => (window as any).__ather.zone() === 'glade' || !!document.querySelector('[data-panel="birth"]') || !!document.querySelector('[data-creator-done]'))); t += 500) await sleep(500)
   if (await p.evaluate(() => !!document.querySelector('[data-panel="birth"]'))) {
@@ -79,7 +79,9 @@ try {
     if (f0) { const hl = Math.hypot(f0.x, f0.z) || 1; await aimAt(pg, f0.cx + (f0.x / hl) * 20, f0.cz + (f0.z / hl) * 20, 1.6).catch(() => {}) }
   }
   const C = (f: string) => p.evaluate(`(() => { const C = window.__ather.combat(); ${f} })()`) as Promise<any>
-  ok(await C('return C.hollows2 === true'), '0. ?hollows2=1 reached the fight (combat.hollows2)')
+  ok(await C('return C.hollows2 === true'), '0. the bare url\'s default (hollows2 on) reached the fight (combat.hollows2)')
+  { const lf = await p.evaluate(() => (window as any).__flags?.()?.local) as { champ2?: boolean; hollows2?: boolean } | undefined
+    ok(lf?.champ2 === true && lf?.hollows2 === true, `0. BARE url -> this page's own flags champ2 ${lf?.champ2} hollows2 ${lf?.hollows2} (want true: the 12-02 default)`) }
   // ── 1. packs ──
   const clear = () => C('C.hollows.length = 0; C.spits.length = 0; C.keeper.hp = C.keeper.maxHp; C.packs = {}')
   // ★ play-M358shots: s3's broods FUSE (3 bits -> 1 body), so a count of bodies (the old 'hollows.length >= 6' poll) no longer
@@ -253,7 +255,7 @@ try {
         localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('ather:mp:party', c); localStorage.setItem('ather:mp:id', id)
         for (const [k, v] of Object.entries(JSON.parse(s))) localStorage.setItem(k, JSON.stringify(v))
       }, CODE, id, JSON.stringify(base))
-      await q.goto(`${url}/shimmer/open/ather?hour=13&champ2=1&hollows2=1`, { waitUntil: 'load', timeout: 240000 })
+      await q.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
       await q.waitForFunction(() => !!(window as any).__ather?.zone && !!(window as any).__mp && !!(window as any).__lobby, { timeout: 240000, polling: 1000 })
       await sleep(2500)
       for (let i = 0; i < 30 && (await q.evaluate(() => (window as any).__ather.zone())) !== 'wilds'; i++) {

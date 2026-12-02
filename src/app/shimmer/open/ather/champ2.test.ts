@@ -3,12 +3,15 @@
 // (50% die off, a cap), re-gathers; and the sim gates the rework is tuned to (docs/combat/m357-champion-rework.md).
 import { newCombat, stepCombat, type Combat } from './combat'
 import { wakeChampion, hurtChampion, shedChunk, tellOf, champDims, barHpOf, barOf, partyUp, engagedOf, windupOf, CHAMP, PANIC_MIN_WINDUP, type Champion } from './champion'
-import { CHAMP2, shedTakes, chunksOff, rouses, inStrip, partyBar, partyCap, partyN, rouseFrac, tremorM, lungeFlash } from './champ2'
+import { CHAMP2, CHAMP2_DEFAULT, champ2On, shedTakes, chunksOff, rouses, inStrip, partyBar, partyCap, partyN, rouseFrac, tremorM, lungeFlash } from './champ2'
 import { encodeChamp, decodeChamp, rowInto, encodeSnap, applySnap, type ChampRow } from '../shared/fight-share'
 import { champRows } from '../shared/zone-champ'
 import { FLAT, SIM, championDuel, championFight, summarise } from './wilds-sim'
 let pass = 0, fail = 0
 const ok = (c: boolean, m: string) => { if (c) pass++; else { fail++; console.log('  x', m) } }
+// M357 flip 12-02 (Alex: on for every player): the shipped default is ON; ?champ2=0 = the old champion for one page
+ok(CHAMP2_DEFAULT === true && champ2On('') && champ2On('?hollows2=0') && champ2On('?champ2=yes'), 'bare url = the reworked champion')
+ok(champ2On('?champ2=1') && !champ2On('?champ2=0') && !champ2On('', false) && champ2On('?champ2=1', false), '?champ2=1 / =0 force it either way')
 const DT = 1 / 60
 const NODE = { id: 'n:1', tile: 't', biome: 0, x: 0, z: 0, i: 0, j: 0 } as Parameters<typeof wakeChampion>[2]
 const up = (flag = true, seed = 5) => { const c = newCombat(seed); if (flag) c.champ2 = true; const ch = wakeChampion(c, FLAT, NODE); return { c, ch } }

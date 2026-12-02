@@ -88,5 +88,11 @@ export function inStrip(x: number, z: number, ax: number, az: number, len: numbe
   return Math.abs(rx * az - rz * ax) <= width / 2
 }
 
-/** the flag: `?champ2=1` on the page (default OFF until Alex has felt it) */
-export const champ2On = (search: string) => new URLSearchParams(search).get('champ2') === '1'
+/** ★ M357: THE ONE SWITCH. true = the reworked champion for every keeper (bare url); `?champ2=0` = the old champion for one page
+ *  (m156-champ-check runs with it). FLIPPED ON 12-02 (Alex: on for every player). */
+export const CHAMP2_DEFAULT = true
+/** `?champ2=1` / `?champ2=0` force it either way; no param (or anything else) = CHAMP2_DEFAULT */
+export const champ2On = (search: string, def: boolean = CHAMP2_DEFAULT): boolean => {
+  const v = new URLSearchParams(search).get('champ2')
+  return v === '1' ? true : v === '0' ? false : def
+}

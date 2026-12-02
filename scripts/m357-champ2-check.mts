@@ -1,19 +1,20 @@
-// BETA M357 s1: the reworked champion behind ?champ2=1 on prod, one page, solo: at a grey node its champion rises ROOTED in its
+// BETA M357 s1: the reworked champion (DEFAULT ON since 12-02: a BARE url; --off loads ?champ2=0&hollows2=0) on prod, one page, solo: at a grey node its champion rises ROOTED in its
 // column and stays there; hurt, it ROUSES (the tear), TEARS FREE and comes; it SHEDS crawlers (cap 5). --off: the flag off, no column.
 //   npx tsx scripts/m357-champ2-check.mts [--url https://ather.games] [--off] [--bubbles] [--shots [--out dir] [--hours 13,23]]
-// world-flagsync 12-01 --guest --bare-guest: H loads ?champ2=1&hollows2=1 (+ --bubbles), G loads the BARE url: G must run the party's
+// world-flagsync 12-01 --guest --bare-guest: H loads the bare url (all on since 12-02), G loads ?champ2=0&hollows2=0&bubbles=0: G must run the party's
 //   (H's) flags (window.__flags), see the champion rooted > tear > free with its crawlers small, and see a Hollow sink and rise (g5).
 import puppeteer, { type Page } from 'puppeteer-core'
 import { readFileSync } from 'node:fs'
 import type { Network } from '../src/app/shimmer/open/ather/network'
 import { GAME_DAY_MS } from '../src/app/shimmer/open/ather/nodes'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), Q = (process.argv.includes('--off') ? '' : '&champ2=1') + (process.argv.includes('--bubbles') ? '&bubbles=1' : '')   // --bubbles: under M348's zone owners
+const OFF = process.argv.includes('--off')   // M357 flip 12-02: champ2 + hollows2 are the shipped default, so ON = a BARE url and OFF = ?champ2=0&hollows2=0
+const url = flag('--url', 'https://ather.games'), Q = (OFF ? '&champ2=0&hollows2=0' : '') + (process.argv.includes('--bubbles') ? '&bubbles=1' : '')   // --bubbles: under M348's zone owners (its default since 12-02 too)
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
 const ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
 const errs: string[] = []
-const BARE = process.argv.includes('--bare-guest'), QH = Q + (BARE ? '&hollows2=1' : '')   // world-flagsync: the host's url
+const BARE = process.argv.includes('--bare-guest'), QH = Q, QOFF = '&champ2=0&hollows2=0&bubbles=0'   // world-flagsync: the host's url; BARE: the guest's own url turns all three off
 const MOVES = process.argv.includes('--moves')   // M357 s3: volley / swept lunge / knockback
 const GUEST = process.argv.includes('--guest') || BARE   // M357 s2: a 2-page party: the runner's champion as the GUEST draws it
 const CODE = GUEST ? 'HC' + Math.random().toString(36).slice(2, 7).toUpperCase().replace(/[^A-Z2-9]/g, 'X') : ''
@@ -63,15 +64,15 @@ const logger = (p: Page) => p.evaluate(() => { const w = window as any; w.__c2 =
 async function guestLeg(base: Record<string, unknown>, rule: Record<string, unknown>) {
   const map = { 'ather.spreadmap.v1': { v: 1, seen: {}, first: true, grey: {}, rule } }
   const h = await open('H', IDH, { ...base, ...map }), g = await open('G', IDN, { ...base, ...map })
-  await load(h, QH); await wilds(h); await load(g, BARE ? '' : Q); await wilds(g); await sleep(3000)
+  await load(h, QH); await wilds(h); await load(g, BARE ? QOFF : Q); await wilds(g); await sleep(3000)
   const met = await poll(async () => (await ev(h, '__mp', 'peers'))?.some((q: any) => q.id === IDN) && (await ev(g, '__mp', 'peers'))?.some((q: any) => q.id === IDH), 90000)
   ok(met, 'g0. H and G in the Wilds, one party')
   if (BARE) {   // world-flagsync: the bare page runs the party starter's flags; the host runs its own url
     const fl = (p: Page) => p.evaluate(() => (window as any).__flags?.()) as Promise<any>
-    const want = { champ2: true, hollows2: true, bubbles: Q.includes('bubbles=1') }
+    const want = { champ2: true, hollows2: true, bubbles: !Q.includes('bubbles=0') }
     const on = (f: any) => f && f.champ2 === want.champ2 && f.hollows2 === want.hollows2 && f.bubbles === want.bubbles
-    ok(await poll(async () => on(await fl(g)) && (await fl(g)).from === 'host', 30000), `gF. the BARE guest runs the host's flags (${JSON.stringify(await fl(g))})`)
-    { const f = await fl(g); ok(f && !f.local.champ2 && !f.local.hollows2 && !f.local.bubbles, 'gF. ...while its own url has none') }
+    ok(await poll(async () => on(await fl(g)) && (await fl(g)).from === 'host', 30000), `gF. the all-off guest runs the host's flags (${JSON.stringify(await fl(g))})`)
+    { const f = await fl(g); ok(f && !f.local.champ2 && !f.local.hollows2 && !f.local.bubbles, 'gF. ...while its own url turns all three off') }
     { const f = await fl(h); ok(on(f) && f.from === 'url' && f.said > 0, `gF. the host runs its own url and said it (${JSON.stringify(f)})`) }
     ok(await g.evaluate(() => { const c = (window as any).__ather.combat(); return !!c.champ2 && !!c.hollows2 }), 'gF. the guest\'s fight has champ2 + hollows2 set')
   }
@@ -268,6 +269,8 @@ try {
   else {
   const h = await open('H', rid('p_zz'), { ...base, 'ather.spreadmap.v1': { v: 1, seen: {}, first: true, grey: {}, rule } }, '')
   await load(h); await wilds(h); await sleep(3000)
+  { const lf = await h.waitForFunction(() => (window as any).__flags?.()?.local, { timeout: 60000, polling: 500 }).then(x => x.jsonValue()).catch(() => null) as { champ2?: boolean; hollows2?: boolean } | null
+    ok(lf?.champ2 === !OFF && lf?.hollows2 === !OFF, `0F. ${OFF ? '?champ2=0&hollows2=0' : 'BARE url'} -> this page's own flags champ2 ${lf?.champ2} hollows2 ${lf?.hollows2} (want ${!OFF}: the M357/M358 shipped default)`) }
   const wm = (await ev(h, '__ather', 'wmNodes')) as any[], me = await h.evaluate(() => { const s = (window as any).__ather.state(); return { x: s.px, z: s.pz } })
   const K = wm.filter(k => k.infected && k.d > 60 && Math.abs(k.x - me.x) < 400 && Math.abs(k.z - me.z) < 400).sort((a, b) => a.d - b.d)[0]
   ok(K, `0. a grey node to stand at (${K?.id} @ ${Math.round(K?.d)} m)`); if (!K) throw new Error('no node')
@@ -278,9 +281,9 @@ try {
   ok(await poll(async () => (await champ(h))?.node === K.id, 90000), `1. its champion rises (${JSON.stringify(await champ(h))})`)
   await poll(async () => (await champ(h))?.state !== 'rise', 30000)
   const c0 = await champ(h)
-  if (!Q.includes('champ2')) { ok(c0 && !c0.flag && c0.root === undefined, `off: no flag, no column (${JSON.stringify(c0)})`) }
+  if (OFF) { ok(c0 && !c0.flag && c0.root === undefined, `off: no flag, no column (${JSON.stringify(c0)})`) }
   else {
-    ok(c0?.flag && c0.root === 1, `2. ?champ2=1: it stands ROOTED in its column (${JSON.stringify(c0)})`)
+    ok(c0?.flag && c0.root === 1, `2. champ2 (bare url): it stands ROOTED in its column (${JSON.stringify(c0)})`)
     await h.evaluate(() => (window as any).__ather.tp((window as any).__ather.state().px, (window as any).__ather.state().pz))   // hold still 13 m off
     await sleep(6000); const c1 = await champ(h)
     ok(c1 && c1.root === 1 && Math.hypot(c1.x - c1.nx, c1.z - c1.nz) < 0.5, `2. 6 s later, 13 m off: still in the column (${c1 && Math.hypot(c1.x - c1.nx, c1.z - c1.nz).toFixed(2)} m from it)`)

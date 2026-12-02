@@ -48,8 +48,9 @@ const load = async (p: Page, bubbles: boolean) => {
   // M348 flip 12-02: bubbles is the shipped default, so ON = a BARE url and OFF = ?bubbles=0
   await p.goto(`${url}/shimmer/open/ather?hour=13${bubbles ? '' : '&bubbles=0'}`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.zone && !!(window as any).__ather?.wmNodes && !!(window as any).__mp && !!(window as any).__lobby, { timeout: 240000, polling: 1000 })
-  const lf = await p.waitForFunction(() => (window as any).__flags?.()?.local, { timeout: 60000, polling: 500 }).then(h => h.jsonValue()).catch(() => null) as { bubbles?: boolean } | null
+  const lf = await p.waitForFunction(() => (window as any).__flags?.()?.local, { timeout: 60000, polling: 500 }).then(h => h.jsonValue()).catch(() => null) as { bubbles?: boolean; champ2?: boolean; hollows2?: boolean } | null
   ok(lf?.bubbles === bubbles, `flags: ${bubbles ? 'bare url' : '?bubbles=0'} -> this page's own bubbles flag ${lf?.bubbles} (want ${bubbles})`)
+  ok(lf?.champ2 === true && lf?.hollows2 === true, `flags: M357/M358 flip 12-02: the new champion + Hollows ride along by default (champ2 ${lf?.champ2} hollows2 ${lf?.hollows2})`)
   await sleep(2500)
   // two pages, both must keep their frame loop going (a page the browser takes for hidden throttles rAF to ~0: PATTERNS 'automation-layer-stops-the-subject')
   const cdp = await p.createCDPSession(); await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: true }).catch(() => {}); await cdp.send('Page.setWebLifecycleState', { state: 'active' }).catch(() => {})

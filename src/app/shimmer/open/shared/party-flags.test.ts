@@ -2,6 +2,8 @@
 // world-flagsync 12-01: a party fights under the HOST's flags (?champ2=1 / ?hollows2=1 / ?bubbles=1); solo, a page's own url.
 import { localFlags, encodeFlags, decodeFlags, partyFlags, flagsDue, sameFlags, newFlagBox, tickFlags, RESEND_MS, type FightFlags } from './party-flags'
 import { BUBBLES_DEFAULT } from './zone-owner'
+import { CHAMP2_DEFAULT } from '../ather/champ2'
+import { HOLLOWS2_DEFAULT } from '../ather/hollows2'
 let pass = 0, fail = 0
 const ok = (c: boolean, m: string) => { if (c) pass++; else { fail++; console.log('  x', m) } }
 const ALL: FightFlags = { champ2: true, hollows2: true, bubbles: true }
@@ -10,10 +12,11 @@ const NONE: FightFlags = { champ2: false, hollows2: false, bubbles: false }
 // (1) a url's flags
 {
   ok(sameFlags(localFlags('?champ2=1&hollows2=1&bubbles=1'), ALL), 'all three on')
-  ok(BUBBLES_DEFAULT === true && sameFlags(localFlags(''), { ...NONE, bubbles: true }), 'bare url = champ2/hollows2 off, bubbles ON (M348 shipped default, 12-02)')
-  ok(sameFlags(localFlags('?champ2=1'), { ...NONE, champ2: true, bubbles: true }), 'one flag alone (bubbles at its default, on)')
-  ok(sameFlags(localFlags('?bubbles=0'), NONE), '?bubbles=0 turns the default off')
-  ok(sameFlags(localFlags('?champ2=0&hollows2=2&bubbles=0'), NONE), 'anything but 1 is off')
+  ok(BUBBLES_DEFAULT === true && CHAMP2_DEFAULT === true && HOLLOWS2_DEFAULT === true && sameFlags(localFlags(''), ALL), 'bare url = all three ON (M348 + M357 + M358 shipped defaults, 12-02)')
+  ok(sameFlags(localFlags('?champ2=0'), { ...ALL, champ2: false }), 'one flag off alone (the others at their default, on)')
+  ok(sameFlags(localFlags('?bubbles=0'), { ...ALL, bubbles: false }), '?bubbles=0 turns only bubbles off')
+  ok(sameFlags(localFlags('?champ2=0&hollows2=0&bubbles=0'), NONE), '=0 on all three = the old fight (the flag-off control legs)')
+  ok(sameFlags(localFlags('?champ2=2&hollows2=x&bubbles=yes'), ALL), 'junk values fall back to the default (on)')
 }
 // (2) the wire: each combination round-trips; junk is no word
 {

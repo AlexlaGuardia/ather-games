@@ -1,4 +1,4 @@
-// ── BETA M358 s1: THE HOLLOWS PASS (?hollows2=1, default OFF) ───────────────────────────────────────────────────────────────
+// ── BETA M358 s1: THE HOLLOWS PASS (default ON since 12-02; ?hollows2=0 = off) ─────────────────────────────────────────────────────
 // Alex 12-01 after the Discord tester wave ('the fights are too easy'): a newborn with the default Repeater cleared a pack of
 // 3 walkers + a flit for 0.2 hp in the offline sim (docs/combat/m358-hollows-pass.md). Why: a walker closes at 2.1 m/s and a
 // keeper backing off goes 3.7, the whole pack arrives in single file down one line, and a flit spits at where the keeper IS
@@ -102,8 +102,14 @@ export function h2Roam(c: Combat, h: Hollow, rnd: () => number) {
  *  crawlers fuse, only under the pass, so a flag-off row is byte for byte what it was) */
 export const massOf = (h: Hollow) => h.kind === 'pooler' ? h.mass ?? 1 : (h.mass ?? 1) > 1 ? h.mass ?? 1 : 0
 
-/** `?hollows2=1` turns the pass on (no param / anything else = off) */
-export const hollows2On = (search: string) => new URLSearchParams(search).get('hollows2') === '1'
+/** ★ M358: THE ONE SWITCH. true = the Hollows pass for every keeper (bare url); `?hollows2=0` = the old Hollows for one page
+ *  (m156-champ-check runs with it). FLIPPED ON 12-02 (Alex: on for every player). */
+export const HOLLOWS2_DEFAULT = true
+/** `?hollows2=1` / `?hollows2=0` force it either way; no param (or anything else) = HOLLOWS2_DEFAULT */
+export const hollows2On = (search: string, def: boolean = HOLLOWS2_DEFAULT): boolean => {
+  const v = new URLSearchParams(search).get('hollows2')
+  return v === '1' ? true : v === '0' ? false : def
+}
 
 /** the walker dials under the pass (pooler dials scale the same way, so a pooled body keeps its size ratio). s2: a pooler
  *  (`pooler` set) springs `brood.reach` further and its blow reaches as far (its size ratio between masses is kept) */
