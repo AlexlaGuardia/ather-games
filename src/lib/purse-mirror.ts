@@ -11,6 +11,9 @@
 //   · a refused spend snaps back to the server's number (the server is the authority).
 //   · the first link pours the ledger's Marks once (source keeper:ledger); changes during that pour are sent after it.
 export const PURSE_SOURCE = 'keeper:ledger'
+/** M373: the SERVER credited the purse (an exchange Marks claim) and the ledger must take the new balance WITHOUT sending a
+ *  move (the Marks are already there). detail: { marks: number } = the purse right after the credit. useLedger listens. */
+export const PURSE_CREDITED_EVENT = 'ather:purse-credited'
 
 // M372: a credit over what the game can pay comes back `clamped` (the server landed less than asked). The mirror never
 // re-sends the difference: the reply's `marks` is the truth, and it is snapped to once nothing of ours is pending.
@@ -73,9 +76,12 @@ export class PurseMirror {
     this.snap(r.marks)
   }
 
-  /** another tab / the Magi table moved the purse: take its number when nothing of ours is pending */
-  refresh(marks: number) {
-    if (this.linked && !this.inflight && this.owed === 0) this.snap(marks)
+  /** another tab / the Magi table / the server itself (an exchange claim, M373) moved the purse: take its number when nothing
+   *  of ours is pending. Answers whether it was taken (false = busy: re-read the purse a little later). */
+  refresh(marks: number): boolean {
+    if (!this.linked || this.inflight || this.owed !== 0) return false
+    this.snap(marks)
+    return true
   }
 
   /** the page is going: hand over what was never sent (the caller beacons it) and forget it */

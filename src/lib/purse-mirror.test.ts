@@ -141,6 +141,18 @@ await t('M372: a clamp while more changes queue: the LAST reply is the truth, le
   assert.equal(w.local.get(), 750_300)
 })
 
-console.log(`purse-mirror: ${pass}/11 pass`)
+await t('M373: a server-side credit (exchange claim) is TAKEN by the ledger and never sent back as a move; busy says so', async () => {
+  const w = world(100, [PURSE_SOURCE]); w.setLedger(100)
+  await w.m.link({ marks: 100, migrated: [PURSE_SOURCE] }, w.local.get)
+  const posts = w.s.posts.length
+  w.s.marks += 900_001                                         // the exchange credited the purse itself
+  assert.equal(w.m.refresh(w.s.marks), true); assert.equal(w.local.get(), 900_101)
+  await w.tick(); assert.equal(w.s.posts.length, posts, 'no move is posted for a server credit')
+  w.holdOn(); w.local.set(900_111)                             // a move of ours in flight
+  assert.equal(w.m.refresh(w.s.marks + 5), false, 'busy: not taken (the hook re-reads later)')
+  await w.release(); assert.equal(w.local.get(), w.s.marks)
+})
+
+console.log(`purse-mirror: ${pass}/12 pass`)
 }
 main().catch(e => { console.error(e); process.exit(1) })

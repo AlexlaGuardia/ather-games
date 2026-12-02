@@ -10,7 +10,7 @@ import { GOODS, NEW_LEDGER, migrateLedger, crates, type Contract, type Ledger } 
 const KEY = 'ather:trade:trial-ledger'
 import { HearthFrame, H } from '../ui/hearth'
 import { gardenKey } from '@/lib/keeper-local'
-import { PurseMirror } from '@/lib/purse-mirror'
+import { PurseMirror, PURSE_CREDITED_EVENT } from '@/lib/purse-mirror'
 import { saveOwnerResolved, SAVE_OWNER_EVENT } from '@/lib/save-slot'
 const GOLD = '#d4a843'
 
@@ -73,8 +73,18 @@ export function useLedger(): [Ledger, (l: Ledger) => void] {
       const d = mi.drain(); if (!d) return
       try { navigator.sendBeacon('/api/purse', new Blob([JSON.stringify({ op: 'move', delta: d })], { type: 'application/json' })) } catch { /* lost with the page */ }
     }
-    window.addEventListener('focus', onFocus); window.addEventListener('online', onFocus); window.addEventListener('pagehide', onHide)
-    return () => { alive = false; clearInterval(wait); window.removeEventListener(SAVE_OWNER_EVENT, start); window.removeEventListener('focus', onFocus); window.removeEventListener('online', onFocus); window.removeEventListener('pagehide', onHide) }
+    // M373: the server credited the purse itself (an exchange Marks claim): take its number, never send it as a move. Busy (a move
+    // of ours in flight / owed) = re-read the purse a little later, a few times, so the claim shows once ours has landed.
+    const onCredited = (e: Event) => {
+      const m = Number((e as CustomEvent<{ marks?: number }>).detail?.marks)
+      if (!Number.isFinite(m) || !mi.linked) return
+      if (mi.refresh(m)) return
+      let tries = 0
+      const again = () => { if (!alive || ++tries > 5) return; void purseGet().then(p => { if (alive && p && !mi.refresh(p.marks)) setTimeout(again, 1200) }) }
+      setTimeout(again, 1200)
+    }
+    window.addEventListener('focus', onFocus); window.addEventListener('online', onFocus); window.addEventListener('pagehide', onHide); window.addEventListener(PURSE_CREDITED_EVENT, onCredited)
+    return () => { alive = false; clearInterval(wait); window.removeEventListener(SAVE_OWNER_EVENT, start); window.removeEventListener('focus', onFocus); window.removeEventListener('online', onFocus); window.removeEventListener('pagehide', onHide); window.removeEventListener(PURSE_CREDITED_EVENT, onCredited) }
   }, [snap])
   const set = useCallback((n: Ledger) => {
     const delta = n.marks - cur.current.marks

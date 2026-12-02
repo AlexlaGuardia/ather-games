@@ -13,6 +13,7 @@ import { buyDecor } from '../business/decor-shop'
 import { stockOf, FURNITURE } from './furniture'
 import { checkOrder, feeOf, searchBook, sortBook, EXCHANGE_FEE, NOT_GOODS, type BookRow, type Side } from './exchange-rules'
 import { CLAIM_MARKS, type Stats } from './exchange-market'
+import { PURSE_CREDITED_EVENT } from '@/lib/purse-mirror'
 
 /** every good a keeper can name at the counter (bag items of a skill group, never tools / guns / keepsakes) */
 const GOODS_IDS = Object.keys(OPEN_ITEMS).filter(id => ITEM_GROUP[id] && !NOT_GOODS.test(id))
@@ -44,7 +45,7 @@ export function ExchangeHallPanel({ ledger, setLedger, onClose, startTab = 'offe
     if (j.book) setBook(sortBook(j.book))
     if (j.claims) setClaims(j.claims)
     if (j.market) setMarket(j.market)
-    return r.ok ? { ok: true as const, order: j.order as BookRow & { fills?: { n: number; price: number }[] }, claimed: j.claimed as { item: string; n: number } | null } : { ok: false as const, error: String(j.error ?? 'No.') }
+    return r.ok ? { ok: true as const, order: j.order as BookRow & { fills?: { n: number; price: number }[] }, claimed: j.claimed as { item: string; n: number; marks?: number } | null } : { ok: false as const, error: String(j.error ?? 'No.') }
   }
   const place = async () => {
     if (!item || busy) return
@@ -86,7 +87,9 @@ export function ExchangeHallPanel({ ledger, setLedger, onClose, startTab = 'offe
     setBusy(false)
     if (!r.ok || !r.claimed) { setMsg(r.ok ? 'Nothing to claim.' : r.error); return }
     const got = r.claimed
-    if (got.item === CLAIM_MARKS) setLedger({ ...ledger, marks: ledger.marks + got.n }); else setInv(give(getInv(), got.item, got.n).inv)
+    // M373: Marks are credited to the purse ON THE SERVER with the claim; the ledger takes the purse's new number (no move sent)
+    if (got.item === CLAIM_MARKS) { if (typeof got.marks === 'number') window.dispatchEvent(new CustomEvent(PURSE_CREDITED_EVENT, { detail: { marks: got.marks } })) }
+    else setInv(give(getInv(), got.item, got.n).inv)
     setMsg(got.item === CLAIM_MARKS ? `Claimed ${got.n.toLocaleString('en-US')} Marks.` : `Claimed ${got.n} ${nameOf(got.item)}.`)
   }
   const claimRows = Object.entries(claims).filter(([, v]) => v > 0).sort(([a], [b]) => (a === CLAIM_MARKS ? -1 : b === CLAIM_MARKS ? 1 : a.localeCompare(b)))

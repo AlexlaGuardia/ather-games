@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { _openAt, upsertGoogleAccount, claimUsername, deleteAccount } from './db'
 import * as X from './exchange'
+import * as P from './purse'
 import { accountsDb } from './db'
 import { CLAIM_MARKS, CLERK_ID, CLERK_NAME, CLERK_ITEMS, CLERK_DEFAULT, SEED_PRICE, WEEK_MS, clerkQuote, medianPrice, readDial } from '@/app/shimmer/open/ather/exchange-market'
 import { checkOrder, feeOf, sortBook, searchBook, MAX_OPEN, EXCHANGE_FEE, type BookRow } from '@/app/shimmer/open/ather/exchange-rules'
@@ -129,6 +130,43 @@ X.setConfig('clerks', 'off')
 const off = X.tickClerks(T + 86_400_000 + 10, true)
 ok(off.removed > 0 && clerkRows().length === 0, 'the switch off: no clerk orders at all')
 ok(!X.placeOrder(CLERK_ID, { side: 'sell', item: 'blankstone', n: 1, price: 1 }).ok, 'nobody posts as a clerk through placeOrder')
+// ── M373: a Marks claim is credited to the PURSE on the server, in the claim's own transaction (never the client's capped move) ──
+{
+  const [sg, bh] = ['m373_seller', 'm373_buyer'].map(mk)
+  const price = 918_368, net = price - feeOf(1, price)          // a sale whose Marks pass MOVE_CREDIT_CAP (750k)
+  ok(net > P.MOVE_CREDIT_CAP && net === 900_001, `the test sale pays the seller past the move cap (${net})`)
+  P.move(bh, 0)
+  P.migrate(bh, 'keeper:test', 1_000_000)                        // the buyer's Marks (the client sets them aside on posting)
+  const anomaliesBefore = P.anomalies(sg).length
+  ok(X.placeOrder(sg, { side: 'sell', item: 'moonkoi', n: 1, price }, T + 50).ok && X.placeOrder(bh, { side: 'buy', item: 'moonkoi', n: 1, price }, T + 51).ok, 'list an item, buy it')
+  ok(X.listClaims(sg)[CLAIM_MARKS] === net, 'the sale waits in the seller\'s claim box')
+  const before = P.getPurse(sg).marks
+  const c1 = X.takeClaim(sg, CLAIM_MARKS)
+  ok(c1.ok && c1.value.n === net && c1.value.marks === before + net, `the claim lands in the purse IN FULL, unclamped (${c1.ok ? JSON.stringify(c1.value) : ''})`)
+  ok(P.getPurse(sg).marks === before + net, 'the purse reads the credit')
+  ok(P.anomalies(sg).length === anomaliesBefore, 'no purse_anomalies row for a claim (it is not a client move)')
+  const hourRows = Number((accountsDb().prepare('SELECT COUNT(*) AS c FROM purse_moves WHERE user_id = ?').get(sg) as { c: number }).c)
+  ok(hourRows === 0, 'a claim does not spend the hour budget of the client move')
+  const c2 = X.takeClaim(sg, CLAIM_MARKS)
+  ok(!c2.ok && P.getPurse(sg).marks === before + net, 'a second claim is refused and credits nothing')
+  ok(!X.takeClaim(bh, CLAIM_MARKS).ok && !X.takeClaim(sg, 'no_such_sale').ok, 'a claim with no sale behind it is refused')
+  const pb = P.getPurse(bh).marks
+  ok(X.takeClaim(bh, 'moonkoi').ok && P.getPurse(bh).marks === pb, 'a GOODS claim does not touch the purse')
+  // a partial Marks claim credits exactly what it took
+  X.placeOrder(sg, { side: 'sell', item: 'moonkoi', n: 1, price: 1000 }, T + 60); X.placeOrder(bh, { side: 'buy', item: 'moonkoi', n: 1, price: 1000 }, T + 61)
+  const m0 = P.getPurse(sg).marks, have = X.listClaims(sg)[CLAIM_MARKS]
+  const part = X.takeClaim(sg, CLAIM_MARKS, 300), rest = X.takeClaim(sg, CLAIM_MARKS)
+  ok(part.ok && rest.ok && part.value.n === 300 && rest.value.n === have - 300 && P.getPurse(sg).marks === m0 + have, 'a part claim then the rest: the purse gets the sale exactly once')
+  // a failure inside the transaction rolls the claim back too (all or nothing)
+  X.placeOrder(sg, { side: 'sell', item: 'moonkoi', n: 1, price: 500 }, T + 70); X.placeOrder(bh, { side: 'buy', item: 'moonkoi', n: 1, price: 500 }, T + 71)
+  const held = X.listClaims(sg)[CLAIM_MARKS], m1 = P.getPurse(sg).marks
+  accountsDb().exec('DROP TABLE purses')
+  let threw = false
+  try { X.takeClaim(sg, CLAIM_MARKS) } catch { threw = true }
+  ok(threw && X.listClaims(sg)[CLAIM_MARKS] === held, 'a purse that cannot be credited keeps the claim in the box (one transaction)')
+  accountsDb().exec('CREATE TABLE purses (user_id TEXT PRIMARY KEY, marks INTEGER NOT NULL DEFAULT 0 CHECK (marks >= 0), updated_at INTEGER NOT NULL)')
+  void m1
+}
 deleteAccount(e)
 ok(!Object.keys(X.listClaims(e)).length, "a deleted account's claims go with it")
 

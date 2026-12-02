@@ -14,6 +14,7 @@
 import { randomBytes } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import { accountsDb } from './db'
+import { purseReady, creditInTx } from './purse'
 import { checkOrder, feeOf, sortBook, type BookRow, type Side } from '@/app/shimmer/open/ather/exchange-rules'
 import { CLERK_ID, CLERK_NAME, CLERK_ITEMS, CLAIM_MARKS, isClerk, dayStart, readDial, clerkQuote, clerkRoom, guidePrice, statsOf, WEEK_MS, type ClerkDial, type Fill, type Stats } from '@/app/shimmer/open/ather/exchange-market'
 
@@ -60,8 +61,11 @@ export function listClaims(user_id: string): Record<string, number> {
   for (const r of accountsDb().prepare('SELECT item, n FROM exchange_claims WHERE user_id = ? AND n > 0').all(user_id) as unknown as { item: string; n: number }[]) out[r.item] = r.n
   return out
 }
-/** take up to n of one claim (all of it when n is missing). Answers what was taken, so the client adds it exactly once. */
-export function takeClaim(user_id: string, item: string, n?: number): Result<{ item: string; n: number }> {
+/** take up to n of one claim (all of it when n is missing). Answers what was taken. Goods: the client adds them to the bag
+ *  exactly once. MARKS (M373): credited to the account's purse HERE, in the same transaction that empties the claim row (so once,
+ *  and never through the client's capped move); the answer carries the purse's new balance as `marks` for the ledger to take. */
+export function takeClaim(user_id: string, item: string, n?: number): Result<{ item: string; n: number; marks?: number }> {
+  purseReady()
   return tx(d => {
     const r = d.prepare('SELECT n FROM exchange_claims WHERE user_id = ? AND item = ?').get(user_id, String(item)) as { n: number } | undefined
     const have = r ? Number(r.n) : 0
@@ -70,6 +74,7 @@ export function takeClaim(user_id: string, item: string, n?: number): Result<{ i
     const take = Math.min(have, want)
     if (take === have) d.prepare('DELETE FROM exchange_claims WHERE user_id = ? AND item = ?').run(user_id, String(item))
     else d.prepare('UPDATE exchange_claims SET n = n - ? WHERE user_id = ? AND item = ?').run(take, user_id, String(item))
+    if (String(item) === CLAIM_MARKS) return { ok: true as const, value: { item: CLAIM_MARKS, n: take, marks: creditInTx(d, user_id, take) } }
     return { ok: true as const, value: { item: String(item), n: take } }
   })
 }

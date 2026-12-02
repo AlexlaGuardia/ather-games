@@ -230,3 +230,16 @@ export function settle(user_id: string, table_id: unknown, won: unknown, score: 
     return { ok: true as const, value: { marks: bal(d, user_id), paid: pay, already: false } }
   })
 }
+
+// ── M373 EXCHANGE CLAIMS. A player-to-player sale's Marks are SERVER-KNOWN (lib/accounts/exchange.ts matched the fill and put
+// the seller's Marks in the claim box), so taking them is credited here by the exchange, inside the SAME transaction that empties
+// the claim row: once per claim, never through the client move (which M372 caps at MOVE_CREDIT_CAP, and which a big legit sale
+// would trip). Not capped, not counted against the hour budget, not an anomaly: the exchange is the authority for these Marks.
+/** make sure the purse tables exist before a caller opens its own transaction on accountsDb() */
+export function purseReady(): void { db() }
+/** credit `n` Marks inside the CALLER's open transaction (exchange claim). Answers the new balance. */
+export function creditInTx(d: DatabaseSync, user_id: string, n: number): number {
+  if (!Number.isInteger(n) || n < 1) throw new Error('creditInTx: a whole number of Marks above 0')
+  credit(d, user_id, n)
+  return bal(d, user_id)
+}
