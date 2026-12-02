@@ -62,11 +62,11 @@ try {
   ok(await p.evaluate(() => ['pa', 'pb', 'pc'].every(i => (window as any).__formation?.members.some((m: any) => m.id === i))), '1. and in the formation')
   // the in-page driver: mode 'fight' = keep 3 Hollows up and shoot the first; 'quiet' = none. Samples every 60 ms.
   await p.evaluate(() => {
-    const W = window as any, A = W.__ather, D = W.__m127 = { mode: 'quiet', maxD: 0, maxStep: 0, farAt: '', over: 0, off: 0, hits: 0, windups: 0, badWind: 0, kills: 0, samples: 0, fights: 0, log0: 0, worst: 0, nothing: 0, shots: 0, chaseS: 0, chaseMove: 0, chaseMin: 99, chaseMax: 0, chaseSt: {} as Record<string, number>, deadSeen: new Set<number>(), mine: new Set<number>() }
+    const W = window as any, A = W.__ather, D = W.__m127 = { mode: 'quiet', maxD: 0, maxStep: 0, farAt: '', over: 0, off: 0, hits: 0, windups: 0, badWind: 0, kills: 0, samples: 0, fights: 0, log0: 0, worst: 0, nothing: 0, shots: 0, chaseS: 0, chaseMove: 0, chaseMin: 99, chaseMax: 0, chaseSt: {} as Record<string, number>, gt: 0, deadSeen: new Set<number>(), mine: new Set<number>() }
     const prev: Record<string, any> = {}, st: Record<number, string> = {}; const chased: Record<string, any> = {}; let shotAt = 0, tgt = -1
     // hand-over jumps: her SPEED frame by frame (m moved / that frame's own time), so a slow frame is not read as a jump and a
     // real teleport is (the walk is capped at 9 m/s, spirit-trot FOLLOW.vMax)
-    let t0 = 0; const tick = (now: number) => { const dt = (now - t0) / 1000; t0 = now
+    let t0 = 0; const tick = (now: number) => { const dt = (now - t0) / 1000; t0 = now; if (dt > 0) D.gt += Math.min(dt, 1 / 20)   // GAME time: the combat frame's own cap (combat-layer dt)
       for (const s of W.__spiritFight?.().spirits ?? []) { const q = prev[s.id]; if (q && dt < 2) { const m = Math.hypot(s.x - q.x, s.z - q.z), v = m / Math.max(dt, 0.016); if (m > 0.3 && v > D.maxStep) D.maxStep = v }; prev[s.id] = s }
       requestAnimationFrame(tick) }
     requestAnimationFrame(tick)
@@ -99,18 +99,21 @@ try {
   const D = () => p.evaluate(() => { const d = { ...(window as any).__m127 }; delete d.deadSeen; delete d.mine; return d }) as Promise<any>
   const F = () => p.evaluate(() => JSON.parse(JSON.stringify((window as any).__spiritFight()))) as Promise<any>
   // the fight over (quiet mode): on a timeout say WHAT kept it on (12-02: one 60 s wait timed out with nothing logged)
-  const quiet = async (tag: string) => { if (await p.waitForFunction(() => !(window as any).__spiritFight().on, { timeout: 60000 }).then(() => true).catch(() => false)) return
+  const quiet = async (tag: string) => { if (await p.waitForFunction(() => !(window as any).__spiritFight().on, { timeout: 240000 }).then(() => true).catch(() => false)) return
     const why = await p.evaluate(async () => { const fr = await new Promise<number>(r => { let n = 0; const t0 = performance.now(); const f = () => { n++; if (performance.now() - t0 < 1000) requestAnimationFrame(f); else r(n) }; requestAnimationFrame(f) }); const A = (window as any).__ather, C = A.combat(), e = A.camAim(); return { fps: fr, vis: document.visibilityState, zone: A.zone(), walk: (window as any).__walk?.() ?? null, sf: (({ on, n, helps }: any) => ({ on, n, helps }))((window as any).__spiritFight()), hp: C.keeper.hp, champ: !!C.champ, hollows: C.hollows.map((h: any) => `${h.id}:${h.kind}/${h.state}@${Math.hypot(h.x - e.cx, h.z - e.cz).toFixed(1)}`).slice(0, 12) } })
     throw new Error(`${tag}: the fight never ended in 60 s ${JSON.stringify(why)}`) }
   for (let n = 0; n < 8; n++) {
     await p.evaluate(() => { (window as any).__m127.mode = 'fight' })
-    for (let i = 0; i < 25; i++) {
-      await sleep(1000); if (i === 8) try { await p.screenshot({ path: `${out}/fight-${n}.png` }) } catch { /* slow */ }
+    // 12-02: 25 s of GAME time, not wall: at 1280x800 swiftshader runs ~3 fps (game dt is capped at 1/20), so 25 wall-s was ~4 game-s
+    //  and a 3 s chase (game time) was cut off after a few frames (1202-110040: walked 0.2 m)
+    const g0 = (await D()).gt
+    for (let i = 0; i < 400; i++) {
+      await sleep(1000); const gs = (await D()).gt - g0; if (gs >= 25) break; if (i === 8) try { await p.screenshot({ path: `${out}/fight-${n}.png` }) } catch { /* slow */ }
       // the keeper walks: 1.5 s on foot now and then, and turns
       if (i % 5 === 2) { await p.keyboard.down('w'); await sleep(1500); await p.keyboard.up('w') }
-      const d = await D(); if (d.hits > 0 && d.nothing > 2 && d.chaseMove > 0.3 && i > 12) break
+      const d = await D(); if (d.hits > 0 && d.nothing > 2 && d.chaseMove > 0.3 && gs > 12) break
     }
-    const d = await D(); console.log(`  fight ${n + 1}: ${JSON.stringify(d)}`)
+    const d = await D(); console.log(`  fight ${n + 1} (${(d.gt - g0).toFixed(1)} game s): ${JSON.stringify(d)}`)
     if (d.hits > 0 && d.nothing > 0 && d.chaseMove > 0.3 && n >= 1) break
     await p.evaluate(() => { (window as any).__m127.mode = 'quiet' }); await quiet('2 between fights'); await sleep(500)
   }
@@ -123,10 +126,10 @@ try {
   ok(d.windups > 0 && d.badWind === 0, `2. every Hollow wind-up faced the keeper (${d.windups} seen, ${d.badWind} not)`)
   ok(f.seen.chases > 0 && d.chaseMove > 0.3, `2e. a Hollow chased a spirit (${f.seen.chases} chases, ${f.seen.chaseSecs?.toFixed(1)} s in all, furthest walked after her ${d.chaseMove.toFixed(1)} m)`)
   ok(f.seen.chases > 0 && f.seen.chaseMin > 1 && d.chaseMin > 1, `2e. no contact: the closest one got to her ${Number(f.seen.chaseMin).toFixed(2)} m (sampled ${d.chaseMin.toFixed(2)})`)
-  { const end = await p.waitForFunction(() => (window as any).__spiritFight().minds.every((m: any) => m.chase === null), { timeout: 30000, polling: 100 }).then(() => true).catch(() => false); ok(f.seen.chases > 0 && end, `2e. the chase ends (longest seen ${d.chaseMax.toFixed(1)} s on the wall clock, dial ${f.dials.chase} s of game time)`) }
+  { const end = await p.waitForFunction(() => (window as any).__spiritFight().minds.every((m: any) => m.chase === null), { timeout: 120000, polling: 100 }).then(() => true).catch(() => false); ok(f.seen.chases > 0 && end, `2e. the chase ends (longest seen ${d.chaseMax.toFixed(1)} s on the wall clock, dial ${f.dials.chase} s of game time)`) }
   // 2c. the keeper low (held at 35): a MEND comes (up to 3 fights: each is her choice)
   for (let n = 0; n < 3; n++) { await p.evaluate(() => { const w = (window as any).__m127; w.mode = 'fight'; w.low = true })
-    for (let i = 0; i < 25; i++) { await sleep(1000); if ((await F()).seen.mend > 0) break }
+    { const g0 = (await D()).gt; for (let i = 0; i < 400 && (await D()).gt - g0 < 25; i++) { await sleep(1000); if ((await F()).seen.mend > 0) break } }
     if ((await F()).seen.mend > 0) break
     await p.evaluate(() => { (window as any).__m127.mode = 'quiet' }); await quiet('2c between fights') }
   { const g = await F(); ok(g.seen.mend > 0, `2c. the keeper low: mended ${g.seen.mend} (slowed the crowd ${g.seen.slow})`) }
@@ -136,8 +139,8 @@ try {
   let off = { slots: 0, out: 0, max: 0, hits: 0 }
   for (let n = 0; n < 4 && !(off.slots > 0 && off.hits > 0); n++) {
     await p.evaluate(() => { const w = (window as any).__m127; w.mode = 'quiet'; w.low = false }); await quiet('2d before a fight')
-    off = await p.evaluate(async o => { const w = window as any, A = w.__ather; w.__m127.mode = 'fight'; const e = A.camAim(), h0 = w.__spiritFight().seen.hit
-      for (let i = 0; i < 450; i++) { await new Promise(r => setTimeout(r, 60)); const a = i * 0.05, kx = e.cx + Math.sin(a) * 3, kz = e.cz + (Math.cos(a) - 1) * 3; A.tp(kx, kz, 0)
+    off = await p.evaluate(async o => { const w = window as any, A = w.__ather; w.__m127.mode = 'fight'; const e = A.camAim(), h0 = w.__spiritFight().seen.hit, g0 = w.__m127.gt
+      for (let i = 0; i < 6000 && w.__m127.gt - g0 < 27; i++) { await new Promise(r => setTimeout(r, 60)); const a = (w.__m127.gt - g0) * 0.83, kx = e.cx + Math.sin(a) * 3, kz = e.cz + (Math.cos(a) - 1) * 3; A.tp(kx, kz, 0)
         const C = A.combat(); for (const h of C.hollows) { h.x = kx; h.z = kz - 10; h.y = A.ground(kx, kz - 10); h.state = 'stagger'; h.t = 1 }
         const f = w.__spiritFight(), k = A.camAim(); if (!f.on) continue
         o.slots += Object.keys(f.slots).length; for (const s of f.spirits) { const d = Math.hypot(s.x - k.cx, s.z - k.cz); o.max = Math.max(o.max, d); if (d > 10) o.out++ } }
@@ -148,19 +151,19 @@ try {
   // 2b. the tether: mid-fight the keeper is set down 14 m off: nobody acts until she is back
   const tb = await p.evaluate(async () => { const w = window as any, A = w.__ather; w.__m127.mode = 'fight'
     for (let i = 0; i < 100 && !w.__spiritFight().on; i++) await new Promise(r => setTimeout(r, 100))
-    const e = A.camAim(), r0 = w.__spiritFight().seen.returns; A.tp(e.cx + 14, e.cz, 0); let bad = 0, back = -1, far = 0
-    for (let i = 0; i < 200; i++) { await new Promise(r => setTimeout(r, 60)); const f = w.__spiritFight(), k = A.camAim()
+    const e = A.camAim(), r0 = w.__spiritFight().seen.returns; A.tp(e.cx + 14, e.cz, 0); let bad = 0, back = -1, far = 0; const g0 = w.__m127.gt
+    for (let i = 0; i < 6000 && w.__m127.gt - g0 < 12; i++) { await new Promise(r => setTimeout(r, 60)); const f = w.__spiritFight(), k = A.camAim()
       for (const s of f.spirits) { const d = Math.hypot(s.x - k.cx, s.z - k.cz); far = Math.max(far, d); if (d > 10.5 && f.slots[s.id]) bad++ }
-      if (back < 0 && i > 5 && f.spirits.every((s: any) => Math.hypot(s.x - k.cx, s.z - k.cz) < 6)) back = i }
+      if (back < 0 && w.__m127.gt - g0 > 0.3 && f.spirits.every((s: any) => Math.hypot(s.x - k.cx, s.z - k.cz) < 6)) back = w.__m127.gt - g0 }
     return { returns: w.__spiritFight().seen.returns - r0, bad, back, far } })
-  ok(tb.far > 10 && tb.returns >= 1 && tb.bad === 0 && tb.back > 0, `2b. past the tether they only come back (furthest ${tb.far.toFixed(1)} m, ${tb.returns} came back, ${tb.bad} fight spots out there, all within 6 m after ~${(tb.back * 0.06).toFixed(1)} s)`)
+  ok(tb.far > 10 && tb.returns >= 1 && tb.bad === 0 && tb.back > 0, `2b. past the tether they only come back (furthest ${tb.far.toFixed(1)} m, ${tb.returns} came back, ${tb.bad} fight spots out there, all within 6 m after ~${tb.back.toFixed(1)} game s)`)
   await p.evaluate(() => { (window as any).__m127.maxStep = 0 })   // the set-down's own catch-up run is not a hand-over
   // 4. the fight over: formation
   await p.evaluate(() => { (window as any).__m127.mode = 'quiet' })
-  const over = await p.waitForFunction(() => !(window as any).__spiritFight().on, { timeout: 60000 }).then(() => true).catch(() => false)
+  const over = await p.waitForFunction(() => !(window as any).__spiritFight().on, { timeout: 240000 }).then(() => true).catch(() => false)
   ok(over, '4. the Hollows gone, the fight ends')
   let gap: number[] = []
-  for (let i = 0; i < 30; i++) { await sleep(500); gap = await p.evaluate(() => { const w = window as any, fm = w.__formation; return w.__spiritFight().spirits.map((s: any) => Math.hypot(s.x - fm.slots[s.id].x, s.z - fm.slots[s.id].z)) }) as number[]; if (gap.length === 3 && gap.every(g => g < 0.8)) break }
+  for (let i = 0, g0 = (await D()).gt; i < 240 && (await D()).gt - g0 < 15; i++) { await sleep(500); gap = await p.evaluate(() => { const w = window as any, fm = w.__formation; return w.__spiritFight().spirits.map((s: any) => Math.hypot(s.x - fm.slots[s.id].x, s.z - fm.slots[s.id].z)) }) as number[]; if (gap.length === 3 && gap.every(g => g < 0.8)) break }
   const e = await F(); ok(Object.keys(e.slots).length === 0 && gap.length === 3 && gap.every(g => g < 0.8), `4. each back at her formation slot (${gap.map(g => g.toFixed(2)).join(', ')} m off)`)
   const z = await D(); ok(Math.max(step1, z.maxStep) < 13, `3. no jump on a hand-over (fastest frame ${step1.toFixed(1)} m/s into / in the fights, ${z.maxStep.toFixed(1)} m/s back to formation; a walk is capped at 9)`)
   try { await p.screenshot({ path: `${out}/after.png` }) } catch { /* slow */ }
