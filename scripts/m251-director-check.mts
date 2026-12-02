@@ -93,7 +93,7 @@ async function open(seed?: Record<string, unknown>, born = false, owner = false)
     await poll(() => p.evaluate(() => (window as any).__ather.combat().champ?.state !== 'rise'), 90000)
     const breakIt = async () => {
       await p.evaluate(() => { const c = (window as any).__ather.combat(); c.keeper.hp = c.keeper.maxHp; const ch = c.champ; ch.hp = 1; ch.state = 'recover'; ch.t = 30 })
-      for (let r = 0; r < 4; r++) {   // play-M351s3: a walkthrough card up (W11 PAUSES the fight): let go, complete it, go on
+      for (let r = 0; r < 4; r++) {   // play-M351s3: a walkthrough card up (W11 PAUSES the fight): let go, complete it, go on   // 12-02: 60 s -> 150 s (edesk 1202-121600 stopped here: the champion fight outran 60 s on the slow box)
       await p.waitForFunction(() => {
         const c = (window as any).__ather.combat(), ch = c.champ
         if ((window as any).__walk?.()?.step) return true
@@ -101,7 +101,7 @@ async function open(seed?: Record<string, unknown>, born = false, owner = false)
         c.keeper.hp = c.keeper.maxHp; c.keeper.sinceShot = 99; c.keeper.ammo = 12; c.keeper.reloading = 0; c.keeper.bloom = 0
         c.rounds.push({ x: ch.x, y: ch.y + 1.7, z: ch.z + 6, vx: 0, vy: 0, vz: -40, life: 1, dmg: 10, crit: 16 })
         return false
-      }, { timeout: 60000, polling: 400 })
+      }, { timeout: 150000, polling: 400 })
       if (!(await p.evaluate(() => (window as any).__walk?.()?.step))) break
       await completeWalk(p) }
     }
