@@ -108,6 +108,8 @@ ok(S?.length === 6 && S.every((s, n) => n === 0 || Math.abs((s.x0 + s.x1) / 2 - 
   const yaw = st.x - T.x0 < T.x0 + T.w - st.x ? -Math.PI / 2 : Math.PI / 2
   await p.evaluate((x: number, z: number, y: number, yw: number) => { const a = (window as any).__ather; a.tp(x, z, yw, y + 0.05); a.look(yw, -0.05) }, st.x, st.z, st.y, yaw)
   await tough(p); await sleep(2500)
+  await p.mouse.click(640, 300); await sleep(800)   // take the pointer lock (m151's way): a click fires only when locked
+  await p.evaluate((yw: number) => (window as any).__ather.look(yw, -0.05), yaw)
   for (let t = 0; t < 4 && (await ev(p, '__ather', 'stance'))?.kind === 'stowed'; t++) { await p.keyboard.down('KeyR'); await sleep(120); await p.keyboard.up('KeyR'); await sleep(900) }
   await sleep(800)
   await p.evaluate(() => { const w = window as any, seen = w.__m360r = new Map<object, { fx: number; fy: number; fz: number; x: number; y: number; z: number }>()
