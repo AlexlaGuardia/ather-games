@@ -80,7 +80,9 @@ async function leg(br: Browser, phone: boolean) {
     note: document.querySelector('[data-testid="play-desktop-note"]')?.textContent?.trim() ?? '',
   }))
   for (const s of [SIGNED_LINE, 'The card game', 'Work in progress', 'Try now']) ok(CANON_LINES.includes('`' + s + '`') && copy.text.includes(s), `${name}: Magi section shows signed '${s}'`)
-  ok(CANON_LINES.includes('`' + SIGNED_NOTE + '`') && copy.note === SIGNED_NOTE, `${name}: hero desktop note = signed '${copy.note}'`)
+  // the play-desktop-note wrapper holds the Try Magi button + the note pill
+  for (const s of ['Try Magi', SIGNED_NOTE]) ok(CANON_LINES.includes('`' + s + '`') && copy.note.includes(s), `${name}: hero phone block shows signed '${s}' ('${copy.note}')`)
+  ok(!copy.note.includes('Play on desktop'), `${name}: old 'Play on desktop' gone`)
   ok(magi.wip, `${name}: work-in-progress tag present`)
   ok(magi.n === 1 && magi.href === '/magi' && /try now/i.test(magi.label), `${name}: one TRY NOW (${magi.n}) -> ${magi.href} ('${magi.label}')`)
 
