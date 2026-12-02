@@ -79,8 +79,11 @@ try {
   ok(await p.evaluate(() => !document.querySelector('[data-testid="mug-rules-slide"]') && !!document.querySelector('[data-mug="queue"]')), 'Esc closes the slides, the panel stays')
   await p.click('[data-testid="mug-join"]')
   ok(await poll(async () => p.evaluate(() => document.querySelector('[data-testid="mug-leave"]')?.textContent === 'LEAVE'), 5000), 'JOIN swaps to LEAVE')
+  await sleep(700)   // the button's colour transition (150 ms) must settle before it is read
   const lb = await p.evaluate(() => getComputedStyle(document.querySelector('[data-testid="mug-leave"]')!).backgroundColor) as string
-  ok(jb !== lb && /rgb\(\d+, \d+, \d+\)/.test(jb), `the round button turns from green (${jb}) to red (${lb})`)
+  // green vs red by hue: rgb() -> g > r / r > g; lab()/oklab() -> the a axis is < 0 green, > 0 red (Tailwind v4 colours come back as lab/oklab)
+  const hue = (c: string) => { const v = (c.match(/-?[\d.]+/g) ?? []).map(Number); return /^rgb/.test(c) ? (v[0] > v[1] ? 'red' : v[1] > v[0] ? 'green' : '?') : /lab/.test(c) ? (v[1] > 0 ? 'red' : v[1] < 0 ? 'green' : '?') : '?' }
+  ok(hue(jb) === 'green' && hue(lb) === 'red', `the round button turns from green (${jb}) to red (${lb})`)
   const seated = await p.evaluate(() => [...document.querySelectorAll('[data-testid="mug-chair"]')].filter(c => (c as HTMLElement).dataset.seated === '1').length)
   ok(seated === 1, `you take a chair (${seated} seated)`)
   const t1 = await p.evaluate(() => document.querySelector('[data-testid="mug-timer"]')?.textContent ?? '') as string
