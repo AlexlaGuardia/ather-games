@@ -11,6 +11,15 @@ export function buildCatalog(defs: Readonly<Record<string, PieceDef>> = FURNITUR
   return BUILD_SUBS.map(sub => ({ sub, ids: order.filter(id => defs[id]?.build === sub) })).filter(g => g.ids.length > 0)
 }
 export const BUILD_PIECES: readonly string[] = buildCatalog().flatMap(g => g.ids)
+/** M210 s2 (Alex 11-26): the one catalog panel's tabs, Homes / Rooms / Exterior. Rooms = the table's rooms; every building
+ *  sub-category sits under Homes (the house itself) or Exterior (round it and outside: rails, fences, ramps, decks, foundations) */
+export const CAT_TABS = ['homes', 'rooms', 'exterior'] as const
+export type CatTab = typeof CAT_TABS[number]
+export const CAT_TAB_NAME: Record<CatTab, string> = { homes: 'Homes', rooms: 'Rooms', exterior: 'Exterior' }
+const OUTSIDE: ReadonlySet<BuildSub> = new Set<BuildSub>(['Railings + fences', 'Ramps + ladders', 'Foundations + decks'])
+export const subTab = (sub: BuildSub): 'homes' | 'exterior' => (OUTSIDE.has(sub) ? 'exterior' : 'homes')
+/** the catalog's drawing-tool cards (workshop.tsx Catalog): a railing and an open floor (patio / balcony) are Exterior */
+export const toolTab = (key: string): 'homes' | 'exterior' => (key === 'railing' || key === 'floor' ? 'exterior' : 'homes')
 
 /** a box of a piece: p = its middle (m, local, y up from the ground), s = its size, c = its colour */
 export interface PieceBox { p: readonly [number, number, number]; s: readonly [number, number, number]; c: string }

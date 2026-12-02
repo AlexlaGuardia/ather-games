@@ -131,10 +131,12 @@ export function HearthNote({ children }: { children: React.ReactNode }) {
 }
 
 // ── navigation ─────────────────────────────────────────────────────────────────────────────────
-export function HearthTabs({ tabs, active, onPick }: {
+export function HearthTabs({ tabs, active, onPick, dataAttr }: {
   tabs: { id: string; label: string; count?: number }[]
   active: string | null
   onPick: (id: string) => void
+  /** M210 s2: tag each tab button `<dataAttr>=<id>` (+ aria-pressed) so checks can find it */
+  dataAttr?: string
 }) {
   return (
     <>
@@ -143,7 +145,7 @@ export function HearthTabs({ tabs, active, onPick }: {
         {tabs.map(t => {
           const on = t.id === active
           return (
-            <button key={t.id} onClick={() => onPick(t.id)}
+            <button key={t.id} type="button" onClick={() => onPick(t.id)} {...(dataAttr ? { [dataAttr]: t.id, 'aria-pressed': on } : {})}
                     className="relative shrink-0 whitespace-nowrap px-2.5 pt-1.5 pb-2 rounded-t-[10px] text-[13px] font-bold transition-all min-h-[36px]"
                     style={on
                       ? { background: H.paperHi, color: H.ink, boxShadow: `0 -1px 3px rgba(58,39,22,.18), inset 0 -3px 0 ${H.ember}` }

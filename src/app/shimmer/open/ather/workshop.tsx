@@ -13,7 +13,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExtern
 import { getPrefs, setPrefs, subscribePrefs, nextSnap, nextStep, snapLabel, turnQ, DEFAULT_PREFS, anchorSnap, getAnchor, setAnchor, subscribeAnchor } from './build-prefs'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
-import { HearthFrame, HearthButton, Well, H, hearthDisplay } from '../../ui/hearth'
+import { HearthFrame, HearthButton, HearthTabs, Well, H, hearthDisplay } from '../../ui/hearth'
 import { getInv, setInv, useInv } from '../shared/bag'
 import { setCradle } from './sorbz-cradle'   // BETA M333
 import { ALBUMS, sorbzItem, sorbzLabel, albumOfItem, CRADLE_SET, CRADLE_CHANGE, CRADLE_TAKE_OUT, CRADLE_EMPTY, CRADLE_IDLE, cradleSetToast, CRADLE_OUT_TOAST } from '../shared/sorbz'
@@ -50,7 +50,7 @@ import { stairBoxes, landingRails, stairCellSet, toggleStair, dirOfYaw, type Sta
 import { deckRect, planDecks, deckBoxes, supported as deckSupported, builtDeckCells, DECK_T, type Decks } from './plot-decks'
 import { colBoxes, toggleCol, colAt, paintColumn, colColour, colStandsOn, parseCol, COL_T, type Cols, trimmedRect, COL_CAP } from './plot-cols'
 import { FURNITURE, REFINE, STONE_REFINE, BENCH_JOBS, KEEPSTONES, isPiece, ALC_LIVE, WOOD_COLOR, type Job } from './furniture'
-import { buildCatalog, buildBoxes, opens, pieceSpan, raised as upOnWalls, type PieceBox } from './build-catalog'   // M169
+import { buildCatalog, buildBoxes, opens, pieceSpan, raised as upOnWalls, subTab, toolTab, CAT_TABS, CAT_TAB_NAME, type CatTab, type PieceBox } from './build-catalog'   // M169
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'   // M169 s2: CutBody
 import { BuildIcon } from './build-icon'
 import { AlchemyPanel } from './alchemy-panel'
@@ -803,8 +803,15 @@ function WallGhost() {
 // every card. Tapping a lit card picks that tool and wood (the catalog IS the paint picker). Same rule as the 09-27 law:
 // a material is a LOOK, never power.
 const WOOD_GATE: Record<WallMat, number> = { goldwood: 1, shimmeroak: 4, dawnwood: 10, brick: 0, stucco: 0 }   // forestry.ts TREE_TIER gates
+// M210 s2 (Alex 11-26): ONE panel on E with Homes / Rooms / Exterior tabs (build-catalog.ts CAT_TABS) and the storey toggle in its
+// head. The last tab picked stays picked while the page lives. Every tab's cards stay in the DOM (`hidden` when not shown), so a card
+// is always findable; only the shown tab can be clicked.
+let catTabNow: CatTab = 'homes'
 function Catalog({ onPick, onRoom }: { onPick: () => void; onRoom?: (k: TablePick) => void }) {
-  const inv = useInv(), bank = useBank(), lvl = forestryLevel(), stored = useWorks().stored
+  const inv = useInv(), bank = useBank(), lvl = forestryLevel(), stored = useWorks().stored, w = useWorks(), lv = usePlanLevel()
+  const [tab, setTabS] = useState<CatTab>(() => (catTabNow === 'rooms' && !onRoom ? 'homes' : catTabNow))
+  const setTab = (t: CatTab) => { catTabNow = t; setTabS(t) }
+  const tabs = CAT_TABS.filter(t => t !== 'rooms' || !!onRoom).map(t => ({ id: t, label: CAT_TAB_NAME[t] }))
   const sd = (sub: string, n: number) => (n ? `${n} stored · ${sub}` : sub)   // M144: 'N stored' on the card (placeholder words, @lark)
   const breakDownKind = (k: string) => {   // M144: Break down = exactly the pre-M144 take-down refund, into the bag
     const w = currentWorks(), r = breakDown(w.stored, k, getInv(), w.wallCarry)
@@ -826,8 +833,18 @@ function Catalog({ onPick, onRoom }: { onPick: () => void; onRoom?: (k: TablePic
   )
   const kinds = Object.entries(stored ?? {}).filter(([, e]) => e.n > 0)
   return (
-    <div data-catalog style={{ display: 'grid', gap: 8, padding: '10px', borderRadius: 14, background: 'rgba(255,250,235,.9)', boxShadow: '0 2px 10px rgba(0,0,0,.25)', maxHeight: '52vh', overflowY: 'auto' }}>
-      {onRoom && <div data-cat-group="rooms" style={{ display: 'grid', gap: 5 }}>   {/* M210 s1: the table's rooms, here now the middle bar is gone */}
+    <div data-catalog data-tab={tab} style={{ display: 'grid', gap: 8, padding: '10px', borderRadius: 14, background: 'rgba(255,250,235,.9)', boxShadow: '0 2px 10px rgba(0,0,0,.25)', maxHeight: '52vh', overflowY: 'auto' }}>
+      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10, minWidth: 0 }}>
+        <div data-cat-tabs style={{ flex: 1, minWidth: 0 }}><HearthTabs tabs={tabs} active={tab} onPick={t => setTab(t as CatTab)} dataAttr="data-cat-tab" /></div>
+        <div data-cat-floor style={{ flex: '0 0 auto', display: 'flex', gap: 4, alignItems: 'center', paddingBottom: 4 }}>   {/* M210 s2: the storey toggle, in the panel (the same plan level as the left-edge switch) */}
+          <span style={{ font: '700 10px system-ui', letterSpacing: '.12em', textTransform: 'uppercase', color: H.ink, opacity: 0.7 }}>Floor</span>
+          {Array.from({ length: MAX_LEVELS }, (_, k) => (
+            <button key={k} type="button" data-floor={k} aria-pressed={lv === k} title={k < levelCount(w) ? `Floor ${k + 1}` : `Plan floor ${k + 1}`} onClick={() => setPlanLevel(k)}
+              style={{ width: 30, height: 28, borderRadius: 8, border: 0, cursor: 'pointer', font: '700 13px system-ui', background: lv === k ? H.ink : 'rgba(0,0,0,.08)', color: lv === k ? '#fff' : H.ink }}>{k + 1}</button>
+          ))}
+        </div>
+      </div>
+      {onRoom && <div data-cat-group="rooms" data-in-tab="rooms" hidden={tab !== 'rooms'} style={{ display: tab === 'rooms' ? 'grid' : 'none', gap: 5 }}>   {/* M210 s1: the table's rooms, here now the middle bar is gone */}
         <div style={{ font: '700 11px system-ui', letterSpacing: '.12em', textTransform: 'uppercase', color: H.ink, opacity: 0.7 }}>Rooms · tap one to see what it takes</div>
         <BuildStrip sel={null} onSel={onRoom} size={48} />
       </div>}
@@ -838,6 +855,7 @@ function Catalog({ onPick, onRoom }: { onPick: () => void; onRoom?: (k: TablePic
           <span data-act="break-down" data-key={k}><HearthButton small onClick={() => breakDownKind(k)}>Break down</HearthButton></span>
         </div>)}
       </div>}
+      <div data-in-tab="homes" hidden={tab !== 'homes'} style={{ display: tab === 'homes' ? 'grid' : 'none', gap: 8 }}>
       {(['walls', 'paint'] as const).map(t => (
         <div key={t} style={{ display: 'grid', gap: 5 }}>
           <div style={{ font: '700 11px system-ui', letterSpacing: '.12em', textTransform: 'uppercase', color: H.ink, opacity: 0.7 }}>{t === 'walls' ? 'Walls · drawn as a plan, built from the list' : 'Floors · a pattern, painted a whole room'}</div>
@@ -850,23 +868,26 @@ function Catalog({ onPick, onRoom }: { onPick: () => void; onRoom?: (k: TablePic
           </div>
         </div>
       ))}
+      </div>
+      {(['homes', 'exterior'] as const).map(tb => <div key={tb} data-in-tab={tb} hidden={tab !== tb} style={{ display: tab === tb ? 'grid' : 'none', gap: 8 }}>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
-        {card('door', 'Door', sd('Tap a wall · 2 m · keeps its wood', storedWhere(stored, k => k.startsWith('door:'))), true, () => pick('door'))}
-        {card('window', 'Window', sd('Tap a wall · a crystal pane (on the list)', storedWhere(stored, k => k.startsWith('window:'))), true, () => pick('window'))}
-        {card('railing', 'Railing', sd('Drag like a wall · 1 m high · a third the cost', storedWhere(stored, k => k.startsWith('rail:'))), true, () => pick('walls', undefined, undefined, true))}
-        {card('floor', 'Open floor', sd('Drag a patio, or a balcony upstairs', storedWhere(stored, k => k.startsWith('deck:'))), true, () => pick('floor'))}
-        {card('column', 'Column', sd('Tap a grid corner · in a wall material', storedWhere(stored, k => k.startsWith('col:'))), true, () => pick('column'))}
-        {card('stairs', 'Stairs', sd('Tap a cell · climbs one floor', storedWhere(stored, k => k.startsWith('stair:'))), true, () => pick('stairs'))}
+        {[card('door', 'Door', sd('Tap a wall · 2 m · keeps its wood', storedWhere(stored, k => k.startsWith('door:'))), true, () => pick('door')),
+        card('window', 'Window', sd('Tap a wall · a crystal pane (on the list)', storedWhere(stored, k => k.startsWith('window:'))), true, () => pick('window')),
+        card('railing', 'Railing', sd('Drag like a wall · 1 m high · a third the cost', storedWhere(stored, k => k.startsWith('rail:'))), true, () => pick('walls', undefined, undefined, true)),
+        card('floor', 'Open floor', sd('Drag a patio, or a balcony upstairs', storedWhere(stored, k => k.startsWith('deck:'))), true, () => pick('floor')),
+        card('column', 'Column', sd('Tap a grid corner · in a wall material', storedWhere(stored, k => k.startsWith('col:'))), true, () => pick('column')),
+        card('stairs', 'Stairs', sd('Tap a cell · climbs one floor', storedWhere(stored, k => k.startsWith('stair:'))), true, () => pick('stairs'))].filter(c => toolTab(String(c.key)) === tb)}
       </div>
       <div data-cat-group="pieces" style={{ display: 'grid', gap: 5 }}>
         <div style={{ font: '700 11px system-ui', letterSpacing: '.12em', textTransform: 'uppercase', color: H.ink, opacity: 0.7 }}>Slabs and panels · set anywhere, built from the list</div>
-        {buildCatalog().map(g => <div key={g.sub} data-build-sub={g.sub} style={{ display: 'grid', gap: 4 }}>
+        {buildCatalog().filter(g => subTab(g.sub) === tb).map(g => <div key={g.sub} data-build-sub={g.sub} style={{ display: 'grid', gap: 4 }}>
           <div style={{ font: '700 10.5px system-ui', color: H.ink, opacity: 0.6 }}>{g.sub}</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6 }}>
             {g.ids.map(id => card(`piece:${id}`, FURNITURE[id].name, sd(FURNITURE[id].recipe.map(c => `${haveFor(inv, bank, c.id)} / ${c.n} ${itemDef(c.id).name}`).join(' · '), storedCount(stored, `piece:${id}`)), true, () => pickPiece(id), undefined, <BuildIcon id={id} size={32} />))}
           </div>
         </div>)}
       </div>
+      </div>)}
     </div>
   )
 }

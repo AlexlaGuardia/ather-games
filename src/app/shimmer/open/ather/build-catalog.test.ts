@@ -1,6 +1,6 @@
 // BETA M169 s1: ONE building catalog for the garden's planning mode and Creative's Place palette.
 // Run: npx tsx src/app/shimmer/open/ather/build-catalog.test.ts
-import { BUILD_PIECES, buildCatalog, buildBoxes, pieceIcon } from './build-catalog'
+import { BUILD_PIECES, buildCatalog, buildBoxes, pieceIcon, subTab, toolTab, CAT_TABS } from './build-catalog'
 import { BUILD_SUBS, FURNITURE, FURNITURE_ORDER, PLAN_PIECES, isPlanned, type PieceDef } from './furniture'
 import { SCENERY, SCENERY_BY, SCENERY_GROUPS } from './scenery'
 let pass = 0; const fails: string[] = []
@@ -48,6 +48,14 @@ ok(pieceIcon('goldwood_stool').length === 0, 'furniture draws no building icon')
 // the 3D piece reads the same boxes (workshop.tsx PieceBody): a panel = wall + sill + cap, a wide goldwood slab = body + 5 seams
 ok(buildBoxes(FURNITURE.goldwood_panel)!.length === 3 && buildBoxes(FURNITURE.goldwood_slab_wide)!.length === 6 && buildBoxes(FURNITURE.stone_slab_wide)!.length === 3, 'box counts match the M98b look')
 ok(buildBoxes(FURNITURE.brick_panel)![0].c === '#a4573f', 'brick keeps its tint')
+
+// M210 s2: the one panel's tabs. Every sub-category lands under exactly one of Homes / Exterior; both hold pieces; Rooms is the table's rooms
+const tabbed = cat.map(g => [g.sub, subTab(g.sub)] as const)
+ok(tabbed.every(([, t]) => t === 'homes' || t === 'exterior'), 'every sub-category is Homes or Exterior')
+ok(same(tabbed.filter(([, t]) => t === 'exterior').map(([s]) => s), ['Railings + fences', 'Ramps + ladders', 'Foundations + decks']), `Exterior = rails/fences, ramps/ladders, foundations/decks (${tabbed.filter(([, t]) => t === 'exterior').map(([s]) => s)})`)
+ok(tabbed.some(([s, t]) => s === 'Walls' && t === 'homes') && tabbed.some(([s, t]) => s === 'Roofs + ceilings' && t === 'homes'), 'walls and roofs are Homes')
+ok(toolTab('railing') === 'exterior' && toolTab('floor') === 'exterior' && ['door', 'window', 'column', 'stairs', 'walls:goldwood', 'paint:plank'].every(k => toolTab(k) === 'homes'), 'tool cards: railing + open floor Exterior, the rest Homes')
+ok(same(CAT_TABS, ['homes', 'rooms', 'exterior']), 'three tabs, in Alex\'s order')
 
 console.log(`build-catalog: ${pass} pass, ${fails.length} fail`)
 if (fails.length) { for (const f of fails) console.log('  FAIL', f); process.exit(1) }

@@ -10,6 +10,7 @@
 // 3. his guns: the Armory's primary slot offers every range gun, the Twins among them
 //   npx tsx scripts/m276-rooms-account-check.mts [--url https://ather.games] [--alex .shimmer-backups/.../serberus-open-*.json] [--db data/accounts.db --uid u_...]
 import puppeteer from 'puppeteer-core'
+import { showTab } from './lib/plan-menu.mts'   // M210 s2: the Catalog's tabs
 import { mkdirSync, readFileSync } from 'fs'
 import { createHash } from 'crypto'
 import { execFileSync } from 'child_process'
@@ -110,7 +111,7 @@ for (const [i, s] of spots.entries()) {
 }
 ok(await rinnshops() === ROOMS_PER_KIND, `${ROOMS_PER_KIND} Rinnshops stand (${await rinnshops()})`)
 // the catalog strip carries each room's state (it closes when a card is picked, so read it first)
-await click('[data-act="wall-catalog"]'); await sleep(600)
+await click('[data-act="wall-catalog"]'); await sleep(600); await showTab(p, '[data-pick="rinnshop"]')   // M210 s2: rooms sit under the Rooms tab
 const strip = await p.evaluate(() => ({ r: document.querySelector('[data-pick="rinnshop"]')?.getAttribute('data-state'), f: document.querySelector('[data-pick="farm"]')?.getAttribute('data-state') }))
 await click('[data-pick="rinnshop"]'); await sleep(500)
 const card = await p.evaluate(() => ({ state: '', build: !!document.querySelector('[data-build-card="rinnshop"] [data-act="build"] button:not([disabled])'), text: document.querySelector('[data-build-card="rinnshop"]')?.textContent ?? '' }))

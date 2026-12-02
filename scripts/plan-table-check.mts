@@ -9,6 +9,7 @@
 // placing click are real inputs. --phone runs at 390×844 for the look. Screenshots to --out.
 //   npx tsx scripts/plan-table-check.mts [--url https://ather.games] [--out dir] [--phone [--w 360 --h 780]]
 import puppeteer from 'puppeteer-core'
+import { showTab } from './lib/plan-menu.mts'   // M210 s2: the Catalog's tabs
 import { mkdirSync } from 'fs'
 import { TABLE, ROOMS } from '../src/app/shimmer/open/ather/rooms'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
@@ -55,7 +56,7 @@ const enterBuilder = async () => { await p.keyboard.press('e'); await sleep(2500
 const openCat = async () => { if (!(await p.evaluate(() => !!document.querySelector('[data-catalog]')))) await click('[data-act="wall-catalog"]'); await sleep(700) }
 res.table = await enterBuilder(); await shot('plan-1-builder')
 // 1. the Rinnshop's card: the logs are counted from the Keepstone, and Build is lit
-await openCat(); await click('[data-catalog] [data-pick="rinnshop"]'); await sleep(600); await shot('plan-2-card')
+await openCat(); await showTab(p, '[data-pick="rinnshop"]'); await click('[data-catalog] [data-pick="rinnshop"]'); await sleep(600); await shot('plan-2-card')
 res.card = await p.evaluate(() => { const c = document.querySelector('[data-build-card="rinnshop"]'); const b = c?.querySelector<HTMLButtonElement>('[data-act="build"] button'); return { text: c?.textContent ?? '', lit: !!b && !b.disabled } })
 res.planFlies = await p.evaluate(() => (window as any).__build?.on() === true && !!document.querySelector('[data-build-bar]') && !document.pointerLockElement)
 // 3. Build from the Catalog card: the bank pays all of it

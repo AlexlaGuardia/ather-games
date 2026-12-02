@@ -5,8 +5,11 @@
 //  edge)  4 E (desktop) / Catalog (phone) opens the catalog, the table's rooms in it  5 a piece off her ground is refused  6 two
 //  catalog pieces planned on floor 1 and an upper floor on floor 2: drafts only, nothing paid  7 Back to the garden lands; reload
 //  keeps the plan; the table again shows the M138 card (Edit / Cancel plan / Build)  8 0 page errors
+// s2 (12-02): E = ONE panel with Homes / Rooms / Exterior tabs (each shows its own cards), the panel's storey toggle moves the floor the
+//  walls draw on (a run on floor 1, the same run on floor 2 lands in upper[0]), and a piece from Exterior lands in the plan + its bill
 //   npx tsx scripts/m210-table-check.mts [--url ...] [--out dir] [--only phone|desktop]
 import puppeteer from 'puppeteer-core'
+import { showTab } from './lib/plan-menu.mts'   // M210 s2: the Catalog's tabs
 import { mkdirSync } from 'fs'
 import * as THREE from 'three'
 import { TABLE, KEEP_CLEAR } from '../src/app/shimmer/open/ather/rooms'
@@ -14,7 +17,7 @@ import { STARTING_SQUARES, squareAt, sqId, GROUND_Y } from '../src/app/shimmer/o
 import { plotBounds } from '../src/app/shimmer/open/ather/plan-bounds'
 import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m210-s1-2026-11-28')
+const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m210-s2-2026-12-02')
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
@@ -72,7 +75,7 @@ async function run(PHONE: boolean) {
   const reblock = () => p.evaluate(() => document.querySelectorAll<HTMLElement>('[data-pe]').forEach(e => { e.style.pointerEvents = ''; delete e.dataset.pe }))
   const at = async (x: number, z: number) => { await settled(); const v = await view(), q = screenOf(v, x, z); await unblock(q.x, q.y); if (PHONE) await p.touchscreen.tap(q.x, q.y); else { await p.mouse.move(q.x, q.y); await sleep(500); await p.mouse.click(q.x, q.y) } await sleep(700); await reblock() }
   const openCat = async () => { if (await p.$('[data-catalog]')) return true; if (PHONE) await tapEl('[data-act="wall-catalog"]'); else await p.keyboard.press('e'); return poll(async () => !!(await p.$('[data-catalog]')), 3000) }
-  const pickCard = async (id: string) => { await openCat(); const r = await tapEl(`[data-cat="piece:${id}"]`); await sleep(900); return r }
+  const pickCard = async (id: string) => { await openCat(); await showTab(p, `[data-cat="piece:${id}"]`); const r = await tapEl(`[data-cat="piece:${id}"]`); await sleep(900); return r }
   const setAt = async (x: number, z: number) => { const n = (await planned()).length; for (let t = 0; t < 3 && (await planned()).length === n; t++) { await at(x, z); if (PHONE) { await tapEl('[data-act="place"]'); await sleep(800) } } return (await planned()).length === n + 1 }
   const stop = async () => { if (PHONE) await p.evaluate(() => { [...document.querySelectorAll<HTMLElement>('[data-placing] button')].find(b => /Cancel/.test(b.textContent ?? ''))?.click() }); else await p.keyboard.press('Escape'); await sleep(500) }
   const load = async () => {
@@ -143,6 +146,56 @@ async function run(PHONE: boolean) {
   ok(await toTable(), `7. ${N}: the table again`); await sleep(1500)
   ok(!!(await p.$('[data-act="edit-plan"]')) && !!(await p.$('[data-act="cancel-plan"]')) && !!(await p.$('[data-act="build-plan"]')), `7. ${N}: the plan's card is back (Edit / Cancel plan / Build)`)
   await shot(`${N}-7-reload-card`)
+
+  // ── s2: ONE panel, three tabs, a storey toggle in it ──
+  const vis = () => p.evaluate(() => {
+    const on = (e: Element) => (e as HTMLElement).offsetParent !== null
+    return { cats: [...document.querySelectorAll('[data-catalog] [data-cat]')].filter(on).map(e => e.getAttribute('data-cat')), rooms: [...document.querySelectorAll('[data-catalog] [data-pick]')].filter(on).length,
+      tab: document.querySelector('[data-catalog]')?.getAttribute('data-tab'), panels: document.querySelectorAll('[data-catalog]').length,
+      tabs: [...document.querySelectorAll('[data-catalog] [data-cat-tab]')].map(e => `${e.getAttribute('data-cat-tab')}=${e.textContent}`) }
+  })
+  ok(await openCat(), `s2. ${N}: E opens the catalog panel`)
+  let v0 = await vis()
+  ok(v0.panels === 1 && v0.tabs.join() === 'homes=Homes,rooms=Rooms,exterior=Exterior', `s2. ${N}: one panel (${v0.panels}), tabs ${v0.tabs.join(' / ')}`)
+  const seen: Record<string, Awaited<ReturnType<typeof vis>>> = {}
+  for (const t of ['homes', 'rooms', 'exterior']) { await tapEl(`[data-cat-tab="${t}"]`); await sleep(700); seen[t] = await vis(); await shot(`${N}-s2-tab-${t}`) }
+  const H_ = seen.homes, R_ = seen.rooms, X_ = seen.exterior
+  ok(H_.tab === 'homes' && H_.cats.includes('walls:goldwood') && H_.cats.includes('piece:goldwood_slab') && H_.cats.includes('door') && !H_.cats.includes('piece:fence') && !H_.cats.includes('railing') && H_.rooms === 0, `s2. ${N}: Homes shows walls, slabs, doors; no fence, railing or rooms (${H_.cats.length} cards)`)
+  ok(R_.tab === 'rooms' && R_.rooms > 0 && R_.cats.length === 0, `s2. ${N}: Rooms shows the rooms only (${R_.rooms} rooms, ${R_.cats.length} other cards)`)
+  ok(X_.tab === 'exterior' && X_.cats.includes('piece:fence') && X_.cats.includes('railing') && X_.cats.includes('floor') && !X_.cats.includes('walls:goldwood') && !X_.cats.includes('piece:goldwood_slab') && X_.rooms === 0, `s2. ${N}: Exterior shows fences, railing, open floor; no walls or slabs (${X_.cats.length} cards)`)
+  // the storey toggle: a wall run on floor 1, then the panel's floor 2 and the same run lands upstairs
+  const wallsOf = async () => { const w = await read(); return { g: Object.keys(w.walls ?? {}).length, up: Object.keys(w.upper?.[0]?.walls ?? {}).length } }
+  const drag = async (x0: number, z0: number, x1: number, z1: number) => {
+    await settled(); const v = await view(), a = screenOf(v, x0, z0), b = screenOf(v, x1, z1)
+    await unblock(a.x, a.y); await unblock(b.x, b.y); await p.mouse.move(a.x, a.y); await sleep(300); await p.mouse.down(); await sleep(200)
+    for (let k = 1; k <= 12; k++) { await p.mouse.move(a.x + (b.x - a.x) * k / 12, a.y + (b.y - a.y) * k / 12); await sleep(80) }
+    await sleep(400); await p.mouse.up(); await sleep(1200); await reblock()
+  }
+  const wz = spot.z + 5
+  await tapEl('[data-cat-tab="homes"]'); await sleep(500); await tapEl('[data-cat-floor] [data-floor="0"]'); await sleep(500)
+  await tapEl('[data-cat="walls:goldwood"]'); await sleep(900)
+  const w0 = await wallsOf(); await drag(spot.x - 2, wz, spot.x + 2, wz); const w1 = await wallsOf()
+  ok(w1.g > w0.g && w1.up === w0.up, `s2. ${N}: Homes > Walls on floor 1: a run drawn (ground walls ${w0.g} -> ${w1.g}, upstairs ${w1.up})`)
+  ok(await openCat(), `s2. ${N}: the panel again`)
+  await tapEl('[data-cat-floor] [data-floor="1"]'); await sleep(700)
+  const lvSet = await p.evaluate(() => ({ panel: document.querySelector('[data-cat-floor] [data-floor="1"]')?.getAttribute('aria-pressed'), side: document.querySelector('[data-floor-switch] [data-floor="1"]')?.getAttribute('aria-pressed') }))
+  ok(lvSet.panel === 'true' && lvSet.side === 'true', `s2. ${N}: the panel's storey toggle picks floor 2 (panel ${lvSet.panel}, side switch ${lvSet.side})`)
+  await shot(`${N}-s2-floor2`)
+  await tapEl('[data-cat="walls:goldwood"]'); await sleep(900)
+  await drag(spot.x - 2, wz, spot.x + 2, wz); const w2 = await wallsOf()
+  ok(w2.up > 0 && w2.g === w1.g, `s2. ${N}: the same run on floor 2 lands upstairs (upstairs walls ${w2.up}, ground still ${w2.g})`)
+  await p.keyboard.press('Escape'); await sleep(500); await shot(`${N}-s2-wall-floor2`)
+  ok(await p.evaluate(() => !!document.querySelector('[data-plan-bom] [data-bom-line="goldwood_plank"]')), `s2. ${N}: the walls are on the plan's bill (goldwood planks line)`)
+  // a piece from Exterior lands in the plan and its bill
+  const fenceAt = [[spot.x - 5, spot.z - 2], [spot.x + 5, spot.z - 2], [spot.x - 5, spot.z + 1]] as const
+  await pickCard('fence'); let fenced = false
+  for (const [fx, fz] of fenceAt) { if (await setAt(fx, fz)) { fenced = true; break } }
+  await stop()
+  const pl = await planned()
+  ok(fenced && pl.some(x => x.item === 'fence'), `s2. ${N}: Exterior > Fence planned (${pl.map(x => x.item).join(', ')})`)
+  ok(await p.evaluate(() => /Fence/.test(document.querySelector('[data-plan-bom] [data-bom-set]')?.textContent ?? '')), `s2. ${N}: the fence is on the plan's card (${await p.evaluate(() => document.querySelector('[data-plan-bom] [data-bom-set]')?.textContent ?? '')})`)
+  ok((await stood()).length === 0 && await inv() === inv0, `s2. ${N}: still drafts only, the bag untouched`)
+  await sleep(800); await shot(`${N}-s2-bom`)
   ok(errs.length === 0, `8. ${N}: 0 page errors${errs.length ? ': ' + errs.slice(0, 2).join(' | ') : ''}`)
   await p.close()
 }

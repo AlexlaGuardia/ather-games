@@ -11,6 +11,7 @@
 // D. an Erase DRAG along the wall still takes the run down (into the catalog's store)
 //   npx tsx scripts/m315-plan-menu-check.mts [--url https://ather.games] [--out dir]
 import puppeteer from 'puppeteer-core'
+import { showTab } from './lib/plan-menu.mts'   // M210 s2: the Catalog's tabs
 import { mkdirSync } from 'fs'
 import { TABLE, canPlace, ROOMS, type Works } from '../src/app/shimmer/open/ather/rooms'
 import { STARTING_SQUARES } from '../src/app/shimmer/open/ather/plot'
@@ -98,7 +99,7 @@ ok(want.every(k => cards.includes(k)), `A. the Catalog holds ${want.join(', ')} 
 ok(cards.some(c => c?.startsWith('walls:')) && cards.some(c => c?.startsWith('paint:')), 'A. walls and floor patterns stay in the Catalog')
 
 // B. a room placed from the Catalog, then erased
-const built = (await click('[data-catalog] [data-pick="rinnshop"]')) && (await click('[data-build-card="rinnshop"] [data-act="build"] button')); await sleep(1200)
+const built = (await showTab(p, '[data-pick="rinnshop"]')) && (await click('[data-catalog] [data-pick="rinnshop"]')) && (await click('[data-build-card="rinnshop"] [data-act="build"] button')); await sleep(1200)
 await view(S.x, S.z)
 let a = await aim(S); await p.mouse.click(a.x, a.y); await sleep(1500)
 const r1 = (await works()).rooms ?? []
