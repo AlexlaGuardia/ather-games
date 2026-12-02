@@ -358,3 +358,4 @@
 - 12-02 13:02 Alex: the MAGI ROAD: players queue to face off against others of their GRADE (ranked ladder; part of the Magi home screen).
 - 12-02 17:0x Alex (Magi match, phone): feel is close, do better. Player first needs their HAND: auto-sort into groups of three, stacked so you see half of the top card and a quarter of the other two (compact for the tiny phone screen). The card drawn/picked each round does NOT go straight to the hand (unless you call Magi to tally): it sits in a pending CHOICE SLOT; from there the player discards either a hand card or the choice card. Doodle coming (scale may need fixing to fit).
 - 12-02 17:1x Alex (garden): I can place multiple of the same room now, but the copies still act as ONE room. Want: a SHARED store, but each room its own beds and composter to farm.
+- 12-02 17:2x Alex (garden): the Moglin takes care of watering + replanting on ALL available farming rooms, "or pads we should say now" (naming: farm rooms -> pads?).
