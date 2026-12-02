@@ -34,7 +34,7 @@ P.getPurse(S.uid)
 const db = accountsDb()
 const reset = () => {
   for (const u of [S.uid, B.uid]) {
-    for (const t of ['purses', 'purse_moves', 'purse_anomalies', 'exchange_orders', 'exchange_claims']) db.prepare(`DELETE FROM ${t} WHERE user_id = ?`).run(u)
+    for (const t of ['purses', 'purse_moves', 'purse_anomalies', 'purse_migrations', 'exchange_orders', 'exchange_claims']) db.prepare(`DELETE FROM ${t} WHERE user_id = ?`).run(u)
     db.prepare('DELETE FROM exchange_fills WHERE buyer = ? OR seller = ?').run(u, u)   // a test fill must never feed the guide price
   }
 }
@@ -60,6 +60,11 @@ const moves = (u: string) => Number((db.prepare('SELECT COUNT(*) AS c FROM purse
 try {
   const s = await open(S), b = await open(B)
   ok(P.getPurse(S.uid).marks === 0 && P.getPurse(B.uid).marks === 0, 'reset: both test keepers\' purses are 0')
+  // M374/M375 setup: a buy debits the server purse and Marks wait for the keeper ledger's pour, so pour both test keepers' ledgers (0)
+  // and fund the buyer with exactly the price (the buy takes it all back to 0, so every purse assert below holds unchanged)
+  P.migrate(S.uid, 'keeper:ledger', 0)
+  P.migrate(B.uid, 'keeper:ledger', 0)
+  ok(P.migrate(B.uid, 'keeper:m373check', PRICE).ok && P.getPurse(B.uid).marks === PRICE, `setup: the buyer's purse is poured ${PRICE}`)
   // 1 · list + buy
   const ls = await x(s.p, { action: 'place', side: 'sell', item: ITEM, n: 1, price: PRICE })
   ok(ls.status === 200 && ls.j.order?.n === 1 && (ls.j.order?.fills ?? []).length === 0, `1. seller lists 1 ${ITEM} at ${PRICE}: ${ls.status}`)
