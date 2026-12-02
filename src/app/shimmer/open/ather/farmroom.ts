@@ -15,10 +15,10 @@
 //
 // PURE but for the guarded load/save. Time and randomness are injected.
 import { gardenKey } from '@/lib/keeper-local'
-import { newFarm, plant, liveCrop, harvest, compost, isArmed, growMs, parseGraded, seedId, CROPS, GRADES, DOSE_COST, CHARGE_CAP, COMPOST_PER_ITEM, type Farm, type Bed, type CropId, type Item } from './farming'
+import { newFarm, plant, liveCrop, harvest, compost, topUp, HOPPER_SLOTS, isArmed, growMs, parseGraded, seedId, CROPS, GRADES, DOSE_COST, CHARGE_CAP, COMPOST_PER_ITEM, type Farm, type Bed, type CropId, type Item } from './farming'
 import { putIn } from './garden-bank'
 import { roomStore, ROOM_STORE_SLOTS, type Works, type Room } from './rooms'
-import { take, type Inv } from '../shared/inventory'
+import { take, give, type Inv } from '../shared/inventory'
 
 export const BEDS = 6
 export interface FarmSave { v: 1; farm: Farm; starter: boolean; /** M377: the Farm room whose beds are `farm` (absent = an old save: the oldest Farm room) */ home?: string; /** M377: every other Farm room's own beds + composter, by room id */ rooms?: Record<string, Farm> }
@@ -29,7 +29,7 @@ export const STARTER: readonly Item[] = [{ id: seedId('goldleaf'), n: 3 }, { id:
 
 /** Doses banked in the composter (each armed harvest spends one). */
 export const dosesOf = (farm: Farm) => Math.floor(farm.charge / DOSE_COST)
-export { DOSE_COST, CHARGE_CAP, isArmed }
+export { DOSE_COST, CHARGE_CAP, HOPPER_SLOTS, isArmed }
 
 // ── M377: which beds, which store ──────────────────────────────────────────────────────────────────────────────────
 /** The plot's Farm rooms, oldest first (placedAt, then save order). */
@@ -154,7 +154,7 @@ export function harvestAt(sv: FarmSave, w: Works, roomId: string, bed: number, n
   if (c.refused.length) return { ok: false, why: 'The store and the composter are both full. Take something out of the store first.' }
   const fed = overflow.reduce((a, o) => a + o.n, 0)
   const crop = h.crops[0]
-  let farm = c.farm, stacks = store.stacks, replanted = false
+  let farm = topUp(c.farm), stacks = store.stacks, replanted = false   // M379: the spent dose is refilled from the hopper (after the overflow, so a harvest is never refused for it)
   if (replant && held) {
     const seed = seedId(held.crop, held.grade), k = stacks.findIndex(s => s.id === seed)
     const p = k >= 0 ? plant(farm, bed, seed, now) : null
@@ -175,6 +175,36 @@ export function feedAt(sv: FarmSave, w: Pick<Works, 'rooms'>, roomId: string, in
   const slots = inv.slots.map((x, i) => (i !== at ? x : s.n - fed > 0 ? { id: s.id, n: s.n - fed } : null))
   return { sv: withFarm(sv, w, roomId, c.farm), inv: { ...inv, slots }, fed }
 }
+// ── M379: the composter's HOPPER (Alex 12-02). Three slots per Herb Pad (each pad its own, in its Farm body), items left there
+//    feed the composter as its charge is spent (farming.ts topUp). Anything the composter eats goes in; DEADFALL from the
+//    Woodwork Pad's store is its intended fuel (hauled by hand: Alex 12-02, hauling stays manual). Taking the pad down pays
+//    the hopper back like the store (workshop.tsx passes hopperOf to rooms.ts takeDownRoom: bag, then bank, all or nothing).
+/** What this pad's hopper holds (a copy). */
+export const hopperOf = (sv: FarmSave, w: Pick<Works, 'rooms'>, roomId: string): Item[] => (farmFor(sv, w, roomId).hopper ?? []).map(s => ({ ...s }))
+/** Leave n of the bag slot's item in the hopper. If the composter has room it eats at once (`fed`); the rest waits in the
+ *  hopper's slots; what does not fit stays in the bag. `moved` = how many left the bag. */
+export function toHopper(sv: FarmSave, w: Pick<Works, 'rooms'>, roomId: string, inv: Inv, at: number, n: number): { sv: FarmSave; inv: Inv; moved: number; fed: number } {
+  const s = inv.slots[at]
+  if (!s) return { sv, inv, moved: 0, fed: 0 }
+  const want = Math.max(0, Math.min(Math.floor(n), s.n))
+  const farm = farmFor(sv, w, roomId)
+  const p = putIn({ v: 1, stacks: farm.hopper ?? [] }, HOPPER_SLOTS, s.id, want), moved = want - p.left
+  if (!moved) return { sv, inv, moved: 0, fed: 0 }
+  const next = topUp({ ...farm, hopper: p.bank.stacks })
+  const slots = inv.slots.map((x, i) => (i !== at ? x : s.n - moved > 0 ? { id: s.id, n: s.n - moved } : null))
+  return { sv: withFarm(sv, w, roomId, next), inv: { ...inv, slots }, moved, fed: next.charge - farm.charge }
+}
+/** Take hopper slot k back to the bag, as much as the bag holds (the rest stays in the slot). */
+export function fromHopper(sv: FarmSave, w: Pick<Works, 'rooms'>, roomId: string, inv: Inv, k: number): { sv: FarmSave; inv: Inv; moved: number } {
+  const farm = farmFor(sv, w, roomId), h = farm.hopper ?? [], s = h[k]
+  if (!s) return { sv, inv, moved: 0 }
+  const g = give(inv, s.id, s.n), moved = s.n - g.left
+  if (!moved) return { sv, inv, moved: 0 }
+  const rest = h.flatMap((x, i) => (i !== k ? [x] : g.left > 0 ? [{ id: x.id, n: g.left }] : []))
+  const { hopper: _h, ...base } = farm; void _h
+  return { sv: withFarm(sv, w, roomId, rest.length ? { ...base, hopper: rest } : base), inv: g.inv, moved }
+}
+
 /** The most the composter would still eat. */
 export const roomLeft = (farm: Farm) => Math.max(0, Math.floor((CHARGE_CAP - farm.charge) / COMPOST_PER_ITEM))
 
@@ -199,7 +229,9 @@ function adoptBody(f: Farm): Farm {
   const bedsIn = f.beds.map(b => (b && typeof b === 'object' && typeof (b as Bed).crop === 'string' ? { ...(b as Bed), crop: liveCrop((b as Bed).crop) as CropId } : b))
   const beds = Array.from({ length: BEDS }, (_, i) => (okBed(bedsIn[i]) ? { crop: bedsIn[i]!.crop as CropId, grade: bedsIn[i]!.grade, plantedAt: bedsIn[i]!.plantedAt, watered: !!bedsIn[i]!.watered } : null))
   const charge = Number.isFinite(f.charge) ? Math.max(0, Math.min(CHARGE_CAP, Math.floor(f.charge as number))) : 0
-  return { beds, charge }
+  // M379: the hopper (absent in every save from before it = empty). Junk stacks are dropped alone; then it feeds what it can.
+  const hopper = Array.isArray(f.hopper) ? f.hopper.filter(x => x && typeof x.id === 'string' && x.id && Number.isFinite(x.n) && x.n >= 1).slice(0, HOPPER_SLOTS).map(x => ({ id: x.id, n: Math.floor(x.n) })) : []
+  return hopper.length ? topUp({ beds, charge, hopper }) : { beds, charge }
 }
 export function adoptFarm(raw: unknown): FarmSave {
   const v = raw as Partial<FarmSave> | null, f = v?.farm

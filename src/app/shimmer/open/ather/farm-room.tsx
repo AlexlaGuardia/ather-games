@@ -15,7 +15,7 @@ import { hudSay } from '../shared/hud-say'
 import { perkBonus } from '../shared/companion'   // M273 s2: Tuberfind, the Farming Mana'mal's passive
 import { CROPS, phaseOf, parseGraded, growMs, water as waterBed, CHARGE_CAP, DOSE_COST, type Bed, type CropId } from './farming'
 import { plumbingOf, capacityOf, wholeOf, msToNext, settle, stale, draw, freshWater, loadWater, saveWater, type WaterSave } from './water'
-import { loadFarmSave, saveFarmSave, freshFarmSave, plantAt, harvestAt, feedAt, seedsReach, dosesOf, roomLeft, msLeft, isArmed, BEDS, farmFor, withFarm, storeRoomOf, poolFarmStores, type FarmSave } from './farmroom'
+import { loadFarmSave, saveFarmSave, freshFarmSave, plantAt, harvestAt, feedAt, seedsReach, dosesOf, roomLeft, msLeft, isArmed, BEDS, HOPPER_SLOTS, toHopper, fromHopper, farmFor, withFarm, storeRoomOf, poolFarmStores, type FarmSave } from './farmroom'
 import { roomStore, ROOM_STORE_SLOTS, ROOM_KEEPS, stockRoomFromBag, takeFromRoom, toWorld, ROOMS, type Room, type Works, type StoreMove } from './rooms'
 import { GROUND_Y } from './plot'
 import { useWideLayout, wideSingle } from './wide-panel'
@@ -127,10 +127,24 @@ export function FarmPanel({ room, works, setWorks, onClose }: { room: Room; work
     setFarm(m.sv); setInv(m.inv); hudSay(`${m.fed} into the composter.`, 'item', 3)
     if (!m.inv.slots[sel]) setSel(null); setCount(1)
   }
+  // M379 (Alex 12-02): leave the picked stack in this pad's hopper; it feeds the composter as its charge is spent
+  const leaveIn = () => {
+    if (sel === null) return
+    const m = toHopper(currentFarm(), works, r.id, getInv(), sel, getInv().slots[sel]?.n ?? 0)
+    if (!m.moved) { hudSay('The hopper is full.', 'info'); return }
+    setFarm(m.sv); setInv(m.inv); hudSay(m.fed ? `${m.moved} left in the hopper · ${m.fed} went straight into the composter.` : `${m.moved} left in the hopper.`, 'item', 3)
+    if (!m.inv.slots[sel]) setSel(null); setCount(1)
+  }
+  const takeBack = (k: number) => {
+    const m = fromHopper(currentFarm(), works, r.id, getInv(), k)
+    if (!m.moved) { hudSay('Your bag is full.', 'info'); return }
+    setFarm(m.sv); setInv(m.inv)
+  }
+  const hopper = farm.hopper ?? []
   return (
     // M199 (Alex 11-26): wide before it scrolls. Desktop / landscape: the store and the composter on the LEFT, the beds on the RIGHT
     <HearthFrame title={ROOMS.farm.name} maxWidth={lay.wide ? wideSingle(lay.vw) : 560} onClose={onClose} fixed dataPanel="farm" bodyClass={lay.wide ? '!max-h-[calc(100vh_-_96px)]' : ''}>
-      <div data-farm-root style={{ padding: '26px 16px 14px', display: 'grid', gap: lay.wide ? '12px 18px' : 12, alignItems: 'start', ...(lay.wide ? { gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 3fr)', gridTemplateAreas: '"store beds" "compost beds"' } : {}) }}>
+      <div data-farm-root style={{ padding: '26px 16px 14px', display: 'grid', gap: lay.wide ? '12px 18px' : 12, alignItems: 'start', ...(lay.wide ? { gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 3fr)', gridTemplateAreas: '"store beds" "compost beds" "hopper beds"' } : {}) }}>
         <div data-wide-col="beds" style={lay.wide ? { gridArea: 'beds' } : undefined}>
           <div style={lab}>The beds</div>
           <div style={{ fontSize: 12.5, color: H.inkSoft, margin: '4px 0 8px' }}>Plant a seed, wait, harvest. A crop comes up the grade of its seed, and two seeds come back. A watered bed grows in three quarters of the time.</div>
@@ -203,8 +217,18 @@ export function FarmPanel({ room, works, setWorks, onClose }: { room: Room; work
               <HearthButton small onClick={() => setCount(c => Math.min(Math.max(1, maxPut), c + 1))}>+</HearthButton>
               <span data-act="put-all"><HearthButton small onClick={() => setCount(Math.max(1, maxPut))}>All of this stack</HearthButton></span>
               <span data-act="put-in"><HearthButton small primary disabled={maxPut < 1} onClick={putIn}>Put in</HearthButton></span>
+              <span data-act="hopper-in"><HearthButton small onClick={leaveIn}>Leave in the hopper</HearthButton></span>
             </div>
           )}
+        </div>
+
+        {/* M379 (Alex 12-02): the composter's HOPPER, this pad's own: three slots that feed it as it is used */}
+        <div style={lay.wide ? { gridArea: 'hopper' } : undefined} data-hopper data-hopper-n={hopper.reduce((a, s) => a + s.n, 0)}>
+          <div style={lab}>The hopper · {hopper.length} / {HOPPER_SLOTS}</div>
+          <div style={{ fontSize: 12.5, color: H.inkSoft, margin: '4px 0 6px' }}>Leave things here and the composter takes them as it is used. Pick from your bag above, then Leave in the hopper. Click a slot to take it back.</div>
+          <div style={{ display: 'flex', gap: 6 }}>
+            {Array.from({ length: HOPPER_SLOTS }, (_, k) => <Cell key={k} s={hopper[k] ?? null} data-hopper-slot={k} data-hopper-item={hopper[k]?.id ?? ''} onClick={() => takeBack(k)} />)}
+          </div>
         </div>
 
         <div data-room-store="farm" data-wide-col="store" style={lay.wide ? { gridArea: 'store' } : undefined}>

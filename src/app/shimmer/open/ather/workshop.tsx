@@ -87,7 +87,7 @@ import { loadRuns, saveRuns, returnRun } from './alchemy-runs'
 import { FILET, hearthRows } from './cooking'   // M204: + the spiced meals; M206: the Filet tab
 import { FarmPanel, FarmInterior, FarmCrate, currentFarm, setFarm, currentWater, settleWater, farmNow } from './farm-room'
 import { plumbingOf, spillIfRemoved } from './water'
-import { grantStarter, plantsIn, dropFarmRoom, downAskLine } from './farmroom'
+import { grantStarter, plantsIn, dropFarmRoom, downAskLine, hopperOf } from './farmroom'
 import { loadTut, farmStarterOn } from './glade-tutorial'   // M68 s3b: no starter packet for live tutorial keepers
 import { STATION_VOICE, stationSounds, type BenchSnap } from './station-sound'   // M99: bench working sounds
 import { play as sfx, statusOf as sfxStatus } from '../shared/sfx'
@@ -485,7 +485,7 @@ function eraseAt(x: number, z: number, owned: ReadonlySet<string>) {
 /** Take a room down (rooms.ts takeDownRoom); a Farm room's beds + composter go with it (M377 s3: the plants are lost, no refund). */
 function takeDownRoomNow(id: string) {
   const w = currentWorks(), t = w.rooms.find(x => x.id === id); if (!t) return
-  const name = eraseName(w, { kind: 'room', id }), r = takeDownRoom(w, id, getInv(), getB(), bankCap(chestsStanding(w)))
+  const name = eraseName(w, { kind: 'room', id }), r = takeDownRoom(w, id, getInv(), getB(), bankCap(chestsStanding(w)), t.kind === 'farm' ? hopperOf(currentFarm(), w, id) : [])   // M379: its hopper comes back too
   if (!r) { hudSay(roomRefused(name), 'info'); return }
   if (t.kind === 'farm') setFarm(dropFarmRoom(currentFarm(), w, id))
   setInv(r.inv); if (r.bank && r.banked) setBank(r.bank); setWorks(r.works)

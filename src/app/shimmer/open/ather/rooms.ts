@@ -658,10 +658,11 @@ export function retireRooms(w: Works, b: Bank, cap: number, kind: RoomKind): { w
 /** BETA M315: the builder's Erase takes ONE room down: its cost, its store and its finished goods come back. The bag first (the
  *  Pick up rule), what the bag cannot hold into the garden bank (retireRooms' rule); ALL OR NOTHING: if bag and bank together
  *  cannot take every stack, nothing moves and the room stands (null), so a full bag never eats a keeper's things. */
-export function takeDownRoom(w: Works, id: string, inv: Inv, b: Bank | null, cap: number): { works: Works; inv: Inv; bank: Bank | null; back: { id: string; n: number }[]; banked: number } | null {
+export function takeDownRoom(w: Works, id: string, inv: Inv, b: Bank | null, cap: number, extra: readonly { id: string; n: number }[] = []): { works: Works; inv: Inv; bank: Bank | null; back: { id: string; n: number }[]; banked: number } | null {
   const r = w.rooms.find(x => x.id === id)
   if (!r || !ROOMS[r.kind]) return null
-  const back = [...ROOMS[r.kind].cost, ...(r.store ?? []), ...(r.out ?? [])].filter(x => x.n > 0).map(x => ({ id: x.id, n: x.n }))
+  // `extra` (M379): what else the room holds outside works, paid back the same way (a Herb Pad's composter hopper, farmroom.ts hopperOf)
+  const back = [...ROOMS[r.kind].cost, ...(r.store ?? []), ...(r.out ?? []), ...extra].filter(x => x.n > 0).map(x => ({ id: x.id, n: x.n }))
   let bag = inv, bank = b, banked = 0
   for (const x of back) {
     const g = give(bag, x.id, x.n); bag = g.inv

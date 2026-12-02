@@ -59,6 +59,7 @@ export const SEED_UPGRADE_RATE = 0.45     // per seed, independent: a coin flip,
 export const COMPOST_PER_ITEM = 1         // every item is worth the same: the composter does not judge
 export const DOSE_COST = 10               // ten items buy one armed harvest
 export const CHARGE_CAP = 50              // five doses banked: a cap keeps it a rhythm, not a hoard
+export const HOPPER_SLOTS = 3             // M379 (Alex 12-02): three slots you leave items in; they feed the composter as it is used
 export const PHASE_AT: readonly number[] = Object.freeze([0, 0.25, 0.5, 1]) // canon's 4 phases
 
 // ── ids ────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -77,7 +78,7 @@ const upGrade = (g: Grade): Grade => GRADES[Math.min(GRADES.indexOf(g) + 1, GRAD
 
 // ── the farm ───────────────────────────────────────────────────────────────────────────────────────────────────
 export interface Bed { crop: CropId; grade: Grade; plantedAt: number; watered: boolean }
-export interface Farm { beds: (Bed | null)[]; charge: number }
+export interface Farm { beds: (Bed | null)[]; charge: number; /** M379: the composter's HOPPER, up to HOPPER_SLOTS stacks left to feed it as it is used (absent = empty; old saves have none) */ hopper?: Item[] }
 export type Refused = { ok: false; why: string }
 export type Item = { id: string; n: number }
 
@@ -148,4 +149,24 @@ export function compost(farm: Farm, items: Item[]): { farm: Farm; refused: Item[
     if (n - eat > 0) refused.push({ id: it.id, n: n - eat })
   }
   return { farm: { ...farm, charge }, refused }
+}
+
+/** M379 (Alex 12-02: "the composter would have three slots to leave items to automatically feed in as it's used"): move what
+ *  the HOPPER holds into the composter, first slot first, as far as its charge has room (only what it eats; the rest waits in
+ *  the hopper). The charge only ever drops at a harvest, so calling this after every harvest (and on load and on a deposit)
+ *  keeps the hopper feeding it across any stretch of time, away included: no clock of its own. Same farm back = no change. */
+export function topUp(farm: Farm): Farm {
+  const h = farm.hopper
+  if (!h?.length) return farm
+  let room = Math.max(0, Math.floor((CHARGE_CAP - farm.charge) / COMPOST_PER_ITEM))
+  if (!room) return farm
+  let charge = farm.charge
+  const left: Item[] = []
+  for (const s of h) {
+    const eat = Math.min(Math.max(0, Math.floor(s.n)), room)
+    room -= eat; charge += eat * COMPOST_PER_ITEM
+    if (s.n - eat > 0) left.push({ id: s.id, n: s.n - eat })
+  }
+  const { hopper: _h, ...rest } = farm; void _h
+  return left.length ? { ...rest, charge, hopper: left } : { ...rest, charge }
 }
