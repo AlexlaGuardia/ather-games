@@ -3,7 +3,7 @@
 //   1. the spike dial holds the Goldwood Spike (the old Mana Spike's tier), stage 1, NO ring (Alex 11-26: steps 1-3 tint only)
 //   2. the hotbar's old crystals read Aqual / Dinloid / Fuli / Rhyloid (nothing lost, nothing named Violet/Storm/Earth/Water)
 //   3. the spike panel lists the four gems with the Goldwood numbers: Aqual + Dinloid 12 mana ok, Fuli + Rhyloid 300 slow
-//   4. (desktop, unless --no-wilds) in the Wilds: an Aqual node's prompt says "Aqual (12 mana)", a Fuli node's "Fuli (300
+//   4. (desktop, unless --no-wilds) in the Wilds: an Aqual node's prompt names the Aqual, a Fuli node's the Fuli, no cost on either (M352 12-01; was "Aqual (12 mana)" / "Fuli (300
 //      mana)"; working the Aqual with the Goldwood spike finishes and pays an Aqual into the bag
 //   npx tsx scripts/m185-gems-check.mts [--url https://ather.games] [--no-wilds] [--phone-only]
 import puppeteer, { type Page } from 'puppeteer-core'
@@ -130,7 +130,10 @@ for (const [vp, w, h] of (phoneOnly ? [['phone', 390, 844]] : deskOnly ? [['desk
       }
       ok(aimed?.id === P.id && aimed.kind === kind, `wilds: aimed at the ${name} node (${JSON.stringify(aimed)})`)
       const prompt = await p.evaluate(() => document.body.innerText)
-      ok(new RegExp(`${name} \\(${mana} mana\\)`).test(prompt), `wilds: the prompt says "${name} (${mana} mana)" (${(prompt.match(new RegExp(`[^\\n]*${name}[^\\n]*`)) ?? [''])[0].slice(0, 90)})`)
+      // M352 (Alex 12-01, 9a398ae6): the node prompt no longer says its cost (the name line is red/yellow/white by mana, m352-node-eff-check);
+      // the gem's NAME on the prompt is what this row proves, its Goldwood number (${mana}) stays asserted on the spike panel (3.)
+      const pl = (prompt.match(new RegExp(`[^\\n]*prospect the ${name}\\b[^\\n]*`)) ?? [''])[0].slice(0, 90)   // the prompt line itself
+      ok(pl !== '' && !/\(\d+ mana\)/.test(pl), `wilds: the prompt names the ${name} and no cost (M352) (${pl}; Goldwood ${mana} mana on the panel)`)
       ok(!/Violet Crystal|Storm Crystal|Earth Crystal|Water Crystal/.test(prompt), `wilds: no old crystal name on screen near the ${name}`)
       if (kind === 'water') {
         const t0 = Date.now()
