@@ -121,6 +121,16 @@ async function open(seed?: Record<string, unknown>, born = false, owner = false)
     await back(2)
     await breakIt()
     ok(await poll(() => p.evaluate(() => !(window as any).__ather.combat().champ), 60000), 'the big one is down')
+    // 12-02 play-skinstep (M351 x M364): the F card ('Hold "F" for your mana skin') comes up once the fight is calm, if a hit owed
+    // it. A player HOLDS F the way the card says (2.5 s, past M364's 0.25 s tap window and the skin's 1 s stall): the step ends and the
+    // hold reaches the skin through the lock (the step passes its key on).
+    if (await poll(() => p.evaluate(() => (window as any).__walk?.()?.step === 'F1'), 20000)) {
+      await p.keyboard.down('KeyF'); await sleep(2500)
+      const mid = await p.evaluate(() => ({ step: (window as any).__walk?.()?.step ?? null, held: !!(window as any).__skin?.held?.(), skin: (window as any).__skin?.cur?.() ?? null }))
+      await p.keyboard.up('KeyF'); await sleep(800)
+      ok(mid.step === null && (await tut())?.walk?.skin === 'done', `F card: a 2.5 s hold of F ends the skin step, saved done (${JSON.stringify(mid)})`)
+      ok(mid.held, `F card: the hold reaches the mana skin through the lock (held ${mid.held}, skin ${mid.skin})`)
+    } else console.log(`INFO F card: not owed this run (${JSON.stringify(await p.evaluate(() => (window as any).__walk?.() ?? null))})`)
   }
   const at = async (id: string) => gladeKeepers().find(x => x.id === id) ?? ((await p.evaluate(() => (window as any).__glade?.folk ?? [])) as any[]).find(x => x.id.endsWith(`:${id}`))
   const friend = async (id: string) => {
