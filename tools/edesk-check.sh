@@ -10,9 +10,21 @@
 # OWNER_KEY (Alex 11-24): owner checks get it from /home/ajin/.config/ather-games/owner.env on the EliteDesk (mode 600,
 # ajin only, outside the repo; copied over ssh stdin, verified by hash). Never put it in the repo, a command line or a log.
 # EDESK_TIMEOUT=<s> raises the 1800 s cap for a long check (11-21: the M9 30-min heap run). Exit code = the check's. The desktop must be powered on; if ssh fails, run the check here as before (one browser at a time).
+{
 set -uo pipefail
 [ $# -ge 1 ] || { sed -n 2,8p "$0"; exit 2; }
 script="$1"; shift
+# ONE EDESK RUN AT A TIME, ENFORCED (12-02): the edesk is ~3 fps, so concurrent runs make every one flaky. The run takes an exclusive
+# flock (fd 8, under coord.sh's $COORD_DIR) held until exit/kill. Waiters print ONE line then block; EDESK_LOCK_WAIT=<s> (default 3600)
+# is how long they wait before giving up (exit 98). The lock file holds the holder's lane/pid/script/start time.
+COORD_DIR="${COORD_DIR:-/root/ather-games/.coord}"; mkdir -p "$COORD_DIR"
+edesk_lock="$COORD_DIR/edesk-run.lock"
+exec 8>>"$edesk_lock"
+if ! flock -n 8; then
+  echo "edesk: waiting on lock held by $(head -n1 "$edesk_lock" 2>/dev/null || echo unknown)" >&2
+  flock -w "${EDESK_LOCK_WAIT:-3600}" 8 || { echo "edesk: gave up after ${EDESK_LOCK_WAIT:-3600}s waiting on lock held by $(head -n1 "$edesk_lock" 2>/dev/null || echo unknown); retry later (EDESK_LOCK_WAIT=<s> to wait longer)" >&2; exit 98; }
+fi
+printf '%s\n' "${COORD_WIN:-nolane} pid=$$ script=edesk-check.sh $script started=$(date -u +%FT%TZ)" > "$edesk_lock"
 name=$(basename "$script" .mts)
 args=""
 for a in "$@"; do args+=" $(printf '%q' "$a")"; done
@@ -21,3 +33,4 @@ for a in "$@"; do args+=" $(printf '%q' "$a")"; done
 # mid-run (11-19 night: a phone loop and a desktop glade-check). Pass --out <dir> to put a check's screenshots elsewhere.
 run="$name-${COORD_WIN:-nolane}-$(date -u +%m%d-%H%M%S)-$$"
 /root/cortex/scripts/elitedesk "su - ajin -c 'cd /home/ajin/ather-games && { [ -f tools/edesk-prepull.sh ] && bash tools/edesk-prepull.sh; true; } && git pull -q --ff-only && mkdir -p /home/ajin/edesk-out/$run && cd /home/ajin/ather-games && { set -a; [ -r /home/ajin/.config/ather-games/owner.env ] && . /home/ajin/.config/ather-games/owner.env; set +a; true; } && timeout ${EDESK_TIMEOUT:-1800} npx tsx $script$args > /home/ajin/edesk-out/$run/log.txt 2>&1; rc=\$?; ln -sfn $run /home/ajin/edesk-out/$name-latest; cat /home/ajin/edesk-out/$run/log.txt; echo EDESK_RUN=$run; echo EDESK_EXIT=\$rc'" 2>&1 | tr -d '\000' | tee /dev/stderr | grep -o 'EDESK_EXIT=[0-9]*' | tail -1 | { IFS== read -r _ rc; exit "${rc:-99}"; }
+exit $?; }
