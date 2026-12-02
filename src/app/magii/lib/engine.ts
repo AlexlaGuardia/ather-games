@@ -272,7 +272,8 @@ function isSpectrum(a: Card, b: Card, c: Card): boolean {
   return a.spirit !== b.spirit && b.spirit !== c.spirit && a.spirit !== c.spirit
 }
 
-function classifySet(a: Card, b: Card, c: Card): ValidSet | null {
+// M376: exported so the phone hand can group cards by the same set rule (presentation only).
+export function classifySet(a: Card, b: Card, c: Card): ValidSet | null {
   if (isTriad(a, b, c)) return { type: 'triad', cards: [a, b, c], points: 40 }
   if (isSpectrum(a, b, c)) return { type: 'spectrum', cards: [a, b, c], points: 25 }
   return null

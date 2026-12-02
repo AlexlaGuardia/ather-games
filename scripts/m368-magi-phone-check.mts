@@ -58,7 +58,8 @@ try {
   // 2. sit down
   const sat = await p.evaluate(() => { const b = [...document.querySelectorAll('button')].find(x => /Sit Down/.test(x.textContent ?? '')); b?.scrollIntoView({ block: 'center' }); return !!b })
   if (sat) { const b = (await p.$$('button')); for (const el of b) { if (/Sit Down/.test(await el.evaluate(e => e.textContent ?? ''))) { phone ? await el.tap() : await el.click(); break } } }
-  const board = await p.waitForFunction(() => /Your Hand/i.test(document.body.innerText), { timeout: 30000 }).then(() => true, () => false)
+  // M376: the phone table has no 'Your Hand' caption; its own testid stands in
+  const board = await p.waitForFunction(() => /Your Hand/i.test(document.body.innerText) || !!document.querySelector('[data-testid="m376-phone-table"]'), { timeout: 30000 }).then(() => true, () => false)
   ok(sat && board, 'Sit Down opens the board')
   await new Promise(r => setTimeout(r, 1500))
   await shot(p, 'b-board')
@@ -66,10 +67,12 @@ try {
   // 3. my turn: tap the deck, then tap a card twice (lift, discard)
   const myTurn = await p.waitForFunction(() => { const b = document.querySelector('[data-testid="magii-draw"]') as HTMLButtonElement | null; return !!b && !b.disabled }, { timeout: 90000 }).then(() => true, () => false)
   ok(myTurn, 'my turn comes round (deck tappable)')
-  const before = await count(p, '[data-testid="magii-hand-card"]')
+  // M376: on a phone the drawn card waits in the PENDING slot, so count hand + pending
+  const HELD = '[data-testid="magii-hand-card"],[data-testid="magii-pending-card"]'
+  const before = await count(p, HELD)
   if (myTurn) await press(p, '[data-testid="magii-draw"]')
-  const drew = await p.waitForFunction((n: number) => document.querySelectorAll('[data-testid="magii-hand-card"]').length === n + 1, { timeout: 10000 }, before).then(() => true, () => false)
-  ok(drew, `tap the deck draws a card (hand ${before} -> ${await count(p, '[data-testid="magii-hand-card"]')})`)
+  const drew = await p.waitForFunction((n: number) => document.querySelectorAll('[data-testid="magii-hand-card"],[data-testid="magii-pending-card"]').length === n + 1, { timeout: 10000 }, before).then(() => true, () => false)
+  ok(drew, `tap the deck draws a card (hand ${before} -> ${await count(p, HELD)})`)
   const geo = await p.evaluate(() => {
     const r = [...document.querySelectorAll('[data-testid="magii-hand-card"]')].map(e => e.getBoundingClientRect())
     const call = [...document.querySelectorAll('button')].find(b => /^Call /.test(b.textContent ?? ''))?.getBoundingClientRect()

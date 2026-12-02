@@ -637,7 +637,7 @@ export default function MagiiPage() {
       {roomDest && (
         <a
           href={roomDest}
-          className="fixed top-4 left-4 z-50 flex items-center gap-2 rounded-md border border-[#d4a843]/30 bg-[#12121e]/80 backdrop-blur px-3 py-2 text-[11px] uppercase tracking-[0.2em] text-[#d4a843]/80 transition hover:text-[#d4a843] hover:border-[#d4a843]/60"
+          className="fixed top-4 left-4 z-50 hidden md:flex items-center gap-2 rounded-md border border-[#d4a843]/30 bg-[#12121e]/80 backdrop-blur px-3 py-2 text-[11px] uppercase tracking-[0.2em] text-[#d4a843]/80 transition hover:text-[#d4a843] hover:border-[#d4a843]/60"
         >
           ‹ back to the room
         </a>
@@ -692,6 +692,23 @@ export default function MagiiPage() {
         npcAction={npcAction}
         turnFlashKey={turnFlashKey}
         seat={mySeat ?? 0}
+        playerName={myName}
+        phoneMenu={(
+          // M376: on a phone the header lives behind the table's menu button
+          <>
+            <span className="font-display text-text-dim">
+              Magi <span className="text-text-faint/60">· {getCollectionEntry(netMode ? (table.collection ?? 'tavern') : selectedId).collection.name}</span>
+            </span>
+            <span className="font-display text-[#d4a843]/80">⬡ {wallet.marks} {wallet.real ? 'Marks' : 'play coins'}</span>
+            {netMode && (
+              <span className={`font-display text-[11px] ${table.connected ? 'text-emerald-400/70' : 'text-red-400/70'}`}>
+                {table.connected ? `${table.roster.filter(r => r.occupied).length}/4 seated` : 'reconnecting…'}
+              </span>
+            )}
+            {roomDest && <a href={roomDest} className="text-[#d4a843]/80">‹ back to the room</a>}
+            <button data-closes onClick={leaveTable} className="text-left text-text-faint hover:text-text-dim">Leave Table</button>
+          </>
+        )}
       />
     </div>
   )

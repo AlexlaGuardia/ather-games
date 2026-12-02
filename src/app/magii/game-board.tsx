@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useRef, useSyncExternalStore } from 'react'
+import { useState, useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react'
 import { Card as CardType, Element, ELEMENTS } from './lib/data'
 
 function useIsMobile() {
@@ -18,6 +18,7 @@ import { GameState, Player, findBestSets, getAvailableDiscardPiles, canCallMagii
 import { getMagiiAudio } from './lib/audio'
 import { getSpiritImage, getRuneImage } from './lib/card-art'
 import { CardBack2, BACK_DIMS, CardFace2, useCards2 } from './card-face2'
+import { PhoneTable } from './phone-table'
 
 // --- Hand Sorting & Set Detection ---
 
@@ -680,7 +681,7 @@ function VolumeControl() {
 
 export function GameBoard({
   state, onDrawDeck, onDrawDiscard, onDiscard, onCallMagii,
-  npcProcessing, npcAction, turnFlashKey, seat = 0,
+  npcProcessing, npcAction, turnFlashKey, seat = 0, playerName = 'You', phoneMenu,
 }: {
   state: GameState
   onDrawDeck: () => void
@@ -694,7 +695,12 @@ export function GameBoard({
    *  be looking at your own hand — so the table is ROTATED around you rather than the layout
    *  changing. Everything below is expressed relative to this. */
   seat?: number
+  /** M376: the phone table shows your name top-left and these items behind its menu button. */
+  playerName?: string
+  phoneMenu?: ReactNode
 }) {
+  // M376: phones get their own table (Alex 12-02 doodle); the desktop layout below is unchanged.
+  const isMobile = useIsMobile()
   const human = state.players[seat]
   const isPlayerTurn = state.currentPlayer === seat && state.phase === 'playing'
   const isDrawPhase = isPlayerTurn && state.turnPhase === 'draw'
@@ -706,6 +712,14 @@ export function GameBoard({
 
   // Which opponent discard piles can be taken from
   const availableDiscards = isDrawPhase ? getAvailableDiscardPiles(state, seat) : []
+
+  if (isMobile) {
+    return (
+      <PhoneTable state={state} seat={seat} onDrawDeck={onDrawDeck} onDrawDiscard={onDrawDiscard} onDiscard={onDiscard}
+        onCallMagii={onCallMagii} npcProcessing={!!npcProcessing} npcAction={npcAction} turnFlashKey={turnFlashKey}
+        playerName={playerName} menu={<>{phoneMenu}<VolumeControl /></>} />
+    )
+  }
 
   return (
     <div className="magii-table relative rounded-2xl overflow-hidden min-h-[calc(100dvh-5rem)] md:min-h-[720px] flex flex-col">
