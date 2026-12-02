@@ -69,6 +69,7 @@ await p.goto(`${url}/shimmer/open/ather?hour=14`, { waitUntil: 'load', timeout: 
 await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500); await hideCard()
 
 // 1. B: its own (empty) beds + composter, the shared store
+console.log('leg 1-4')
 res.openB = await openPanel(B); await sleep(1200)
 res.b0 = await panel(); await shot('m377-1-B-before')
 res.panelText = await p.evaluate(() => (document.querySelector('[data-panel="farm"]') as HTMLElement | null)?.innerText ?? '')
@@ -87,6 +88,7 @@ res.save = { home: sv?.home, aBeds: sv?.farm?.beds?.map((b: { crop: string } | n
 res.stores = Object.fromEntries((w?.rooms ?? []).map((r: Room) => [r.id, r.store ?? []]))
 
 // 5. REPLANT (M377 s2): a second fresh keeper with a farmer Moglin
+console.log('leg 5')
 const B2: Room = { ...B, store: undefined }, A2: Room = { ...A, store: [{ id: SG, n: 1 }] }
 p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
 p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
@@ -112,6 +114,7 @@ await shot('m377-5-B-replanted')
 const sv2 = await read('open.farm.v1'), w2 = await read('open.works.v1')
 res.replant = { bed: sv2?.rooms?.[B2.id]?.beds?.[0] ?? null, store: (w2?.rooms ?? []).find((r: Room) => r.id === A2.id)?.store ?? [] }
 // 6. TAKE DOWN (M377 s3) + the pad names (M378): a third fresh keeper
+console.log('leg 6')
 const A3: Room = { ...A, store: undefined }, B3: Room = { ...B, store: undefined }
 p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
 p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
