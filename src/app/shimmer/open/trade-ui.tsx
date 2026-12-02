@@ -37,6 +37,12 @@ async function purseGet(): Promise<{ marks: number; migrated: string[] } | null>
   try { const r = await fetch('/api/purse', { cache: 'no-store' }); return r.ok ? ((await r.json()) as { marks: number; migrated: string[] }) : null } catch { return null }
 }
 
+// M375: the exchange refuses a Marks buy / Marks claim until this keeper's ledger has poured into the purse (else the pour that
+// lands later would count those Marks again). The panel awaits the pour here first: the mounted useLedger links (pours) now and
+// answers whether it is linked. false = signed out / offline / no ledger mounted (the server then answers for itself).
+let linkNow: (() => Promise<boolean>) | null = null
+export function awaitPursePour(): Promise<boolean> { return linkNow ? linkNow() : Promise.resolve(false) }
+
 export function useLedger(): [Ledger, (l: Ledger) => void] {
   const [l, setL] = useState<Ledger>(NEW_LEDGER)
   const cur = useRef<Ledger>(NEW_LEDGER)
@@ -66,6 +72,11 @@ export function useLedger(): [Ledger, (l: Ledger) => void] {
       if (alive && p) await mi.link(p, () => cur.current.marks)   // signed out / offline: the trial ledger as before
       booting = false
     }
+    const myLink = async () => {
+      for (let i = 0; i < 12 && alive; i++) { if (mi.linked) return true; await boot(); if (mi.linked) return true; await new Promise(r => setTimeout(r, 250)) }
+      return mi.linked
+    }
+    linkNow = myLink
     start()
     window.addEventListener(SAVE_OWNER_EVENT, start)
     const onFocus = () => { if (!mi.linked) { void boot(); return } void purseGet().then(p => { if (alive && p) mi.refresh(p.marks) }) }
@@ -84,7 +95,7 @@ export function useLedger(): [Ledger, (l: Ledger) => void] {
       setTimeout(again, 1200)
     }
     window.addEventListener('focus', onFocus); window.addEventListener('online', onFocus); window.addEventListener('pagehide', onHide); window.addEventListener(PURSE_CREDITED_EVENT, onCredited)
-    return () => { alive = false; clearInterval(wait); window.removeEventListener(SAVE_OWNER_EVENT, start); window.removeEventListener('focus', onFocus); window.removeEventListener('online', onFocus); window.removeEventListener('pagehide', onHide); window.removeEventListener(PURSE_CREDITED_EVENT, onCredited) }
+    return () => { alive = false; if (linkNow === myLink) linkNow = null; clearInterval(wait); window.removeEventListener(SAVE_OWNER_EVENT, start); window.removeEventListener('focus', onFocus); window.removeEventListener('online', onFocus); window.removeEventListener('pagehide', onHide); window.removeEventListener(PURSE_CREDITED_EVENT, onCredited) }
   }, [snap])
   const set = useCallback((n: Ledger) => {
     const delta = n.marks - cur.current.marks

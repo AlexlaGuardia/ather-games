@@ -62,6 +62,7 @@ try {
   const b = await open(B)
   // 1 · fund
   const pour = P.migrate(B.uid, 'keeper:m374check', START)
+  P.migrate(B.uid, 'keeper:ledger', 0)   // M375: the exchange's Marks wait for the keeper ledger's pour; this keeper's ledger poured 0
   const a0 = anomalies()   // the test pour itself (over POUR_LOG_AT) is logged; only rows after it count
   ok(pour.ok && await purse(b.p) === START, `1. the test keeper's purse reads ${START.toLocaleString('en-US')}`)
   // 2 · the buy takes its Marks on the server

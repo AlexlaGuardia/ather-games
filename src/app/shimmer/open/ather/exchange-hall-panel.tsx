@@ -14,6 +14,7 @@ import { stockOf, FURNITURE } from './furniture'
 import { checkOrder, feeOf, searchBook, sortBook, EXCHANGE_FEE, NOT_GOODS, type BookRow, type Side } from './exchange-rules'
 import { CLAIM_MARKS, type Stats } from './exchange-market'
 import { PURSE_CREDITED_EVENT } from '@/lib/purse-mirror'
+import { awaitPursePour } from '../trade-ui'
 
 /** every good a keeper can name at the counter (bag items of a skill group, never tools / guns / keepsakes) */
 const GOODS_IDS = Object.keys(OPEN_ITEMS).filter(id => ITEM_GROUP[id] && !NOT_GOODS.test(id))
@@ -57,6 +58,7 @@ export function ExchangeHallPanel({ ledger, setLedger, onClose, startTab = 'offe
     if (o.side === 'sell') { const next = take(getInv(), o.item, o.n); if (!next) { setMsg(`You have ${countOf(getInv(), o.item)} ${nameOf(o.item)}.`); return } setInv(next) }
     else if (ledger.marks < total) { setMsg(`That holds ${total.toLocaleString('en-US')} Marks. You have ${ledger.marks.toLocaleString('en-US')}.`); return }
     setBusy(true)
+    if (o.side === 'buy') await awaitPursePour()   // M375: the server takes a buy's Marks only once this ledger has poured
     const r = await post({ action: 'place', ...o }).catch(() => ({ ok: false as const, error: 'The counter did not answer.' }))
     setBusy(false)
     if (!r.ok) {
@@ -87,6 +89,7 @@ export function ExchangeHallPanel({ ledger, setLedger, onClose, startTab = 'offe
     const n = id === CLAIM_MARKS ? have : have - give(getInv(), id, have).left
     if (n < 1) { setMsg('Clear room in your bag first.'); return }
     setBusy(true)
+    if (id === CLAIM_MARKS) await awaitPursePour()   // M375: same for a Marks claim
     const r = await post({ action: 'claim', item: id, n }).catch(() => ({ ok: false as const, error: 'The counter did not answer.' }))
     setBusy(false)
     if (!r.ok || !r.claimed) { setMsg(r.ok ? 'Nothing to claim.' : r.error); return }

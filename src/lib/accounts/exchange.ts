@@ -15,7 +15,9 @@
 import { randomBytes } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import { accountsDb } from './db'
-import { purseReady, creditInTx, debitInTx, balanceInTx } from './purse'
+import { purseReady, creditInTx, debitInTx, balanceInTx, ledgerPouredInTx } from './purse'
+/** M375: refused until the keeper's ledger has poured into the purse (the client pours on load, then retries) */
+export const NOT_POURED = 'Your Marks are still settling. Try again in a moment.'
 import { checkOrder, feeOf, sortBook, type BookRow, type Side } from '@/app/shimmer/open/ather/exchange-rules'
 import { CLERK_ID, CLERK_NAME, CLERK_ITEMS, CLAIM_MARKS, isClerk, dayStart, readDial, clerkQuote, clerkRoom, guidePrice, statsOf, WEEK_MS, type ClerkDial, type Fill, type Stats } from '@/app/shimmer/open/ather/exchange-market'
 
@@ -68,6 +70,7 @@ export function listClaims(user_id: string): Record<string, number> {
 export function takeClaim(user_id: string, item: string, n?: number): Result<{ item: string; n: number; marks?: number }> {
   purseReady()
   return tx(d => {
+    if (String(item) === CLAIM_MARKS && !ledgerPouredInTx(d, user_id)) return { ok: false as const, error: NOT_POURED }
     const r = d.prepare('SELECT n FROM exchange_claims WHERE user_id = ? AND item = ?').get(user_id, String(item)) as { n: number } | undefined
     const have = r ? Number(r.n) : 0
     const want = n === undefined ? have : Math.floor(Number(n))
@@ -141,6 +144,7 @@ export function placeOrder(user_id: string, o: Record<string, unknown>, now = Da
   return tx(d => {
     let marks: number | undefined
     if (c.order.side === 'buy') {
+      if (!ledgerPouredInTx(d, user_id)) return { ok: false as const, error: NOT_POURED }
       const total = c.order.n * c.order.price
       const m = debitInTx(d, user_id, total)
       if (m === null) return { ok: false as const, error: `That holds ${total.toLocaleString('en-US')} Marks. You have ${balanceInTx(d, user_id).toLocaleString('en-US')}.` }

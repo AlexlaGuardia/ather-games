@@ -251,5 +251,13 @@ export function debitInTx(d: DatabaseSync, user_id: string, n: number): number |
   if (!Number.isInteger(n) || n < 1) throw new Error('debitInTx: a whole number of Marks above 0')
   return debit(d, user_id, n) ? bal(d, user_id) : null
 }
+// ── M375 THE POUR GATE. A keeper's local ledger pours into the purse ONCE, on a later load (source keeper:ledger, lib/purse-mirror.ts).
+// Until it has, the exchange's server-side Marks (a buy's debit, a Marks claim's credit) would land beside a ledger that still pours
+// its whole local balance afterwards, so the exchange refuses those two until the pour is recorded.
+export const LEDGER_POUR_SOURCE = 'keeper:ledger'
+/** has this account's keeper ledger poured (read inside the caller's transaction)? */
+export function ledgerPouredInTx(d: DatabaseSync, user_id: string): boolean {
+  return !!d.prepare('SELECT 1 FROM purse_migrations WHERE user_id = ? AND source = ?').get(user_id, LEDGER_POUR_SOURCE)
+}
 /** the purse balance read inside the caller's transaction */
 export function balanceInTx(d: DatabaseSync, user_id: string): number { return bal(d, user_id) }

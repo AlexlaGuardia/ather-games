@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { _openAt, upsertGoogleAccount, claimUsername, deleteAccount } from './db'
 import * as X from './exchange'
 import * as P from './purse'
+import { PURSE_SOURCE } from '../purse-mirror'
 import { accountsDb } from './db'
 import { CLAIM_MARKS, CLERK_ID, CLERK_NAME, CLERK_ITEMS, CLERK_DEFAULT, SEED_PRICE, WEEK_MS, clerkQuote, medianPrice, readDial } from '@/app/shimmer/open/ather/exchange-market'
 import { checkOrder, feeOf, sortBook, searchBook, MAX_OPEN, EXCHANGE_FEE, type BookRow } from '@/app/shimmer/open/ather/exchange-rules'
@@ -39,7 +40,7 @@ ok(attendantSpots().length === 3 && onLingston(LINGSTON.x, LINGSTON.z) && !onLin
 const path = join(tmpdir(), `exchange-${process.pid}.db`)
 _openAt(path)
 // M374: a buy order's Marks come out of the server purse, so every test keeper starts with a funded purse (POUR_CAP)
-const mk = (name: string, fund = P.POUR_CAP) => { const a = upsertGoogleAccount(`g-${name}`, null, null); claimUsername(a.user_id, name); if (fund > 0) P.migrate(a.user_id, 'keeper:fund', fund); return a.user_id }
+const mk = (name: string, fund = P.POUR_CAP) => { const a = upsertGoogleAccount(`g-${name}`, null, null); claimUsername(a.user_id, name); P.migrate(a.user_id, P.LEDGER_POUR_SOURCE, fund); return a.user_id }   // M375: a test keeper's ledger has poured (its fund)
 const [a, b] = ['seller_a', 'buyer_b'].map(n0 => mk(n0))
 const p1 = X.placeOrder(a, { side: 'sell', item: 'moonkoi', n: 3, price: 40 }, 1000)
 const p2 = X.placeOrder(b, { side: 'buy', item: 'goldwood_plank', n: 20, price: 6 }, 2000)
@@ -214,6 +215,36 @@ ok(!X.placeOrder(CLERK_ID, { side: 'sell', item: 'blankstone', n: 1, price: 1 })
   ok(threw && P.getPurse(bx).marks === pre2 && mine().length === 1, 'a cancel whose refund cannot land keeps the order on the book (one transaction)')
   const fin = X.cancelOrder(bx, keep.ok ? keep.value.order_id : '')
   ok(fin.ok && fin.value.marks === pre2 + 10_000, 'and cancels cleanly once it can')
+}
+// ── M375: the exchange's server-side Marks wait for the keeper's ledger pour (keeper:ledger), so a ledger poured AFTER a buy/claim
+// cannot count the same Marks twice ──
+{
+  ok(P.LEDGER_POUR_SOURCE === PURSE_SOURCE, 'the gate reads the very source the client mirror pours under')
+  const ua = upsertGoogleAccount('g-m375_unpoured', null, null); claimUsername(ua.user_id, 'm375_unpoured')
+  const u = ua.user_id, sv = mk('m375_seller')
+  P.migrate(u, 'magi:local', 500)                                   // Marks in the purse from ELSEWHERE (the old Magi purse), no ledger pour
+  const pre = P.getPurse(u).marks
+  const nb = X.placeOrder(u, { side: 'buy', item: 'pearlshell', n: 1, price: 100 }, T + 300)
+  ok(!nb.ok && nb.error === X.NOT_POURED, `an unpoured keeper's buy is refused (${!nb.ok ? nb.error : 'placed'})`)
+  ok(P.getPurse(u).marks === pre && !X.listBook(u).some(r => r.mine), 'and nothing changed: no debit, no order on the book')
+  // a sell is not gated (its proceeds wait in the claim box), and its Marks claim is
+  X.placeOrder(sv, { side: 'buy', item: 'm375_reed', n: 2, price: 50 }, T + 301)
+  const us = X.placeOrder(u, { side: 'sell', item: 'm375_reed', n: 2, price: 50 }, T + 302)
+  ok(us.ok && us.value.fills.length === 1, 'an unpoured keeper can still sell (no purse Marks move)')
+  const owed = X.listClaims(u)[CLAIM_MARKS] ?? 0
+  const nc = X.takeClaim(u, CLAIM_MARKS)
+  ok(!nc.ok && nc.error === X.NOT_POURED && X.listClaims(u)[CLAIM_MARKS] === owed && owed > 0 && P.getPurse(u).marks === pre, `an unpoured keeper's Marks claim is refused and stays in the box (${owed})`)
+  // the pour lands (once), then both open
+  const p1 = P.migrate(u, P.LEDGER_POUR_SOURCE, 1000)
+  ok(p1.ok && p1.value.added === 1000 && P.getPurse(u).marks === pre + 1000, 'the ledger pours')
+  const yc = X.takeClaim(u, CLAIM_MARKS)
+  ok(yc.ok && yc.value.marks === pre + 1000 + owed && !X.listClaims(u)[CLAIM_MARKS], 'once poured, the Marks claim credits the purse')
+  const yb = X.placeOrder(u, { side: 'buy', item: 'pearlshell', n: 1, price: 100 }, T + 303)
+  ok(yb.ok && yb.value.marks === pre + 1000 + owed - 100, 'once poured, a buy debits the purse')
+  const p2 = P.migrate(u, P.LEDGER_POUR_SOURCE, 1000)
+  ok(p2.ok && p2.value.already && p2.value.added === 0 && P.getPurse(u).marks === pre + 1000 + owed - 100, 'and the pour stays once: a second pour adds nothing')
+  ok(X.takeClaim(sv, 'm375_reed').ok, 'goods claims are not gated (only Marks)')
+  for (const r of X.listBook(u).filter(r0 => r0.mine)) X.cancelOrder(u, r.order_id)
 }
 deleteAccount(e)
 ok(!Object.keys(X.listClaims(e)).length, "a deleted account's claims go with it")
