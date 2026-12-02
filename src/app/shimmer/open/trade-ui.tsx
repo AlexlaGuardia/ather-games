@@ -11,6 +11,7 @@ const KEY = 'ather:trade:trial-ledger'
 import { HearthFrame, H } from '../ui/hearth'
 import { gardenKey } from '@/lib/keeper-local'
 import { PurseMirror } from '@/lib/purse-mirror'
+import { saveOwnerResolved, SAVE_OWNER_EVENT } from '@/lib/save-slot'
 const GOLD = '#d4a843'
 
 /** The ledger as saved right now (for a caller that runs before useLedger's load effect lands: the tycoon's catch-up). */
@@ -46,23 +47,34 @@ export function useLedger(): [Ledger, (l: Ledger) => void] {
   useEffect(() => {
     let alive = true
     const mi = mirror.current!
-    try { const raw = localStorage.getItem(gardenKey(KEY)); if (raw) { const v = migrateLedger(JSON.parse(raw)); cur.current = v; setL(v) } /* scales a pre-ladder purse up once (trade.ts) */ } catch { /* fresh */ }
+    // ★ s3b: WHOSE ledger waits for the save owner (lib/save-slot.ts). /ather mounts this before the owner is known, and
+    // gardenKey() then names the ANONYMOUS ledger: s3 poured that one (the new-keeper 1500) as the keeper's, once and for
+    // good, and the real ledger never reached the purse (m368-purse-check 7a caught it on prod with a test keeper).
+    let started = false
+    const start = () => {
+      if (started || !alive || !saveOwnerResolved()) return
+      started = true; clearInterval(wait)
+      try { const raw = localStorage.getItem(gardenKey(KEY)); if (raw) { const v = migrateLedger(JSON.parse(raw)); cur.current = v; setL(v) } /* scales a pre-ladder purse up once (trade.ts) */ } catch { /* fresh */ }
+      void boot()
+    }
+    const wait = setInterval(start, 250)
     let booting = false
     const boot = async () => {
-      if (mi.linked || booting) return
+      if (!started || mi.linked || booting) return
       booting = true
       const p = await purseGet()
       if (alive && p) await mi.link(p, () => cur.current.marks)   // signed out / offline: the trial ledger as before
       booting = false
     }
-    void boot()
+    start()
+    window.addEventListener(SAVE_OWNER_EVENT, start)
     const onFocus = () => { if (!mi.linked) { void boot(); return } void purseGet().then(p => { if (alive && p) mi.refresh(p.marks) }) }
     const onHide = () => {
       const d = mi.drain(); if (!d) return
       try { navigator.sendBeacon('/api/purse', new Blob([JSON.stringify({ op: 'move', delta: d })], { type: 'application/json' })) } catch { /* lost with the page */ }
     }
     window.addEventListener('focus', onFocus); window.addEventListener('online', onFocus); window.addEventListener('pagehide', onHide)
-    return () => { alive = false; window.removeEventListener('focus', onFocus); window.removeEventListener('online', onFocus); window.removeEventListener('pagehide', onHide) }
+    return () => { alive = false; clearInterval(wait); window.removeEventListener(SAVE_OWNER_EVENT, start); window.removeEventListener('focus', onFocus); window.removeEventListener('online', onFocus); window.removeEventListener('pagehide', onHide) }
   }, [snap])
   const set = useCallback((n: Ledger) => {
     const delta = n.marks - cur.current.marks
