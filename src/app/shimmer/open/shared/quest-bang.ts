@@ -8,11 +8,15 @@ import type { JournalEntry, Zone } from './journal'
 
 /** metres over the target's ground: clears Greg's head (~1.8 m) and a friend's */
 export const BANG_Y = 2.75
-/** the '!' grows with distance so it still reads across the Glade: scale 1 within ~14 m, up to BANG_MAX_SCALE.
- *  M350 (12-01 testers lost): the cap was 3 (42 m), but the next friend's garden is ~225 m from Greg's, where a 3x '!' is a few
- *  pixels lost in the fog. Cap 18 = it keeps its 14 m look out to ~250 m (the cluster's span); it also ignores the fog (quest-bang.tsx). */
-export const BANG_NEAR = 14, BANG_MAX_SCALE = 18
+/** the '!' grows a little with distance: scale 1 within ~14 m, up to BANG_MAX_SCALE (3) at its show range. */
+export const BANG_NEAR = 14, BANG_MAX_SCALE = 3
 export const bangScale = (dist: number) => Math.min(BANG_MAX_SCALE, Math.max(1, dist / BANG_NEAR))
+/** M350 s3 (Alex 12-01 21:57 /looks: "the exclamation mark shouldn't be visible from there.. once the player gets closer (50m) the
+ *  mark appears over the target's head"): the '!' shows ONLY within BANG_SHOW m of the keeper. It fades in over the last BANG_FADE m
+ *  at the edge (no pop). From further off the compass's one glaring First Steps mark still points the way (journal.ts hold.mark).
+ *  Undoes the s2 far-grow (cap 18 + no fog, read across ~225 m). 1 = full, 0 = hidden. */
+export const BANG_SHOW = 50, BANG_FADE = 8
+export const bangAlpha = (dist: number) => Math.min(1, Math.max(0, (BANG_SHOW - dist) / BANG_FADE))
 
 export function bangSpot(entries: readonly JournalEntry[], zone: Zone): { x: number; z: number } | null {
   const e = entries.find(x => x.id === FIRST_STEPS_ID && !x.struck)

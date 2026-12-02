@@ -1,7 +1,7 @@
 // Run: npx tsx src/app/shimmer/open/shared/quest-bang.test.ts
 // BETA M212: the tutorial '!' stands over the CURRENT First Steps target in this zone, one at a time, moves with the step, none after.
 import { readFileSync } from 'fs'
-import { bangSpot, bangScale, BANG_MAX_SCALE } from './quest-bang'
+import { bangSpot, bangScale, bangAlpha, BANG_MAX_SCALE, BANG_SHOW, BANG_FADE } from './quest-bang'
 import { firstStepsEntries, type FirstStepsWorld } from '../ather/first-steps'
 import { freshTut, legacyTut } from '../ather/glade-tutorial'
 let pass = 0, fail = 0
@@ -29,10 +29,16 @@ ok(bangSpot([{ id: 'errand', title: 'x', note: '', where: { zone: 'glade', x: 1,
 ok(bangScale(0) === 1 && bangScale(10) === 1, 'near: scale 1')
 ok(bangScale(28) > 1.9 && bangScale(28) < 2.1, 'mid: grows with distance')
 ok(bangScale(1e4) === BANG_MAX_SCALE, 'far: capped')
-// M350: it still reads from Greg's garden to the next friend's (~225 m): the same look as at 14 m, and it ignores the fog
-ok(bangScale(225) > 15 && BANG_MAX_SCALE <= 20, `across the cluster (225 m): ${bangScale(225).toFixed(1)}x, cap ${BANG_MAX_SCALE}`)
+// M350 s3 (Alex 12-01 21:57): the '!' shows only within 50 m of the keeper, fading in at the edge; from further off only the compass points
+ok(BANG_MAX_SCALE === 3, `s2's far-grow undone: cap 3 (${BANG_MAX_SCALE})`)
+ok(bangAlpha(224) === 0 && bangAlpha(60) === 0 && bangAlpha(50) === 0, "far (the next garden, ~224 m; 60 m; 50 m): hidden")
+ok(bangAlpha(0) === 1 && bangAlpha(30) === 1 && bangAlpha(42) === 1, 'within 42 m: full')
+ok(bangAlpha(46) > 0.4 && bangAlpha(46) < 0.6, `fades in over the last ${BANG_FADE} m, no pop (46 m: ${bangAlpha(46)})`)
+{ let mono = true; for (let d = 0; d < 80; d += 0.5) if (bangAlpha(d + 0.5) > bangAlpha(d)) mono = false
+  ok(mono && BANG_SHOW === 50, 'never brighter further off; edge at 50 m') }
 const qb = readFileSync(new URL('../quest-bang.tsx', import.meta.url), 'utf8')
-ok((qb.match(/fog: false/g) ?? []).length === 2, 'the far "!" is not fogged (both materials)')
+ok(!qb.includes('fog: false') && (qb.match(/transparent: true/g) ?? []).length === 2, 'fog as ever (s2 fog-off undone); both materials can fade')
+ok(/o\.visible = a > 0/.test(qb) && /mats\.face\.opacity = a; mats\.rim\.opacity = a/.test(qb), 'the world "!" draws only while bangAlpha > 0, at that opacity')
 // it sits WITH the glare + trail: QuestGuide draws it, and keeps its own trail
 const qg = readFileSync(new URL('../quest-guide.tsx', import.meta.url), 'utf8')
 ok(qg.includes('<QuestBang zone={zone} ground={ground} />') && qg.includes('<instancedMesh ref={dots}'), 'QuestGuide draws the "!" next to the trail')

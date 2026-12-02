@@ -2,6 +2,8 @@
 // mark them"). A FRESH keeper born on prod at desktop 1280x800: at beat 1 (wake) the 3D '!' (window.__questBang) stands over Greg AND
 // the compass carries ONE glaring mark (the quest glare, [data-hud=compass] [data-glare]) titled First Steps that points at him;
 // complete the step (Greg's Beat 1, to its end) -> the director's beat moves on (bonn) and the '!' + the compass mark move with it.
+// M350 s3 (Alex 12-01 21:57): the '!' is DRAWN only within 50 m of the keeper (__questBang.shown); from the next garden (~224 m) it is
+// armed but hidden and only the compass points; walk in to 35 m -> drawn, full, over the target, compass still on it.
 // 0 page errors. Shots: --out (default docs/looks/m350-2026-12-01). Harness = m145-m212-check.mts.
 //   npx tsx scripts/m350-tutorial-markers-check.mts [--url https://ather.games] [--out docs/looks/m350-2026-12-01]
 import puppeteer, { type Page } from 'puppeteer-core'
@@ -21,7 +23,7 @@ import { hasStick } from '../src/app/shimmer/open/ather/rinquest'
 import { gladeNodes } from '../src/app/shimmer/open/ather/glade-nodes'
 import { parseGladeLayer } from '../src/app/shimmer/open/ather/glade-layer'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m350-2026-12-01')
+const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m350-s3-2026-12-02')
 let desk = true
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms)), L = (id: string) => GLADE_LINES[id].text
@@ -134,6 +136,7 @@ try {
   ok(await poll(async () => (await bang(k))?.on === true, 10000), `1. the '!' is up (${JSON.stringify(await bang(k))})`)
   let b = await bang(k)
   ok(b?.zone === 'glade' && d2(b, g) < 3, `1. the '!' stands over Greg (${b?.x?.toFixed?.(1)},${b?.z?.toFixed?.(1)}; Greg ${g.x.toFixed(1)},${g.z.toFixed(1)})`)
+  ok(b?.dist > 50 ? b?.shown === false : b?.dist <= 42 ? b?.shown === true && b?.alpha === 1 : true, `1. s3 rule: shown only within 50 m (${b?.dist} m, shown ${b?.shown}, alpha ${b?.alpha})`)
   await face(k, g)
   let c: { title: string; rel: number; bright: number }[] = []
   ok(await poll(async () => { c = await glare(k); return c.length === 1 && c[0].title === FIRST_STEPS_TITLE && Math.abs(c[0].rel) < 12 }, 8000), `1. the compass marks Greg: one glare "${FIRST_STEPS_TITLE}" at the notch (${JSON.stringify(c)})`)
@@ -152,13 +155,25 @@ try {
   ok(await poll(async () => { r = await tb(k); return !!r && r.beat !== 'wake' && r.kind === 'bang' && !!r.spot }, 15000), `2. the director moved on to a '!' beat (${JSON.stringify(r)})`)
   b = await bang(k)
   ok(b?.on && r?.spot && d2(b, r.spot) < 0.5 && d2(b, g) > 4, `2. the '!' moved off Greg to beat ${r?.beat}'s target (${b?.x?.toFixed?.(1)},${b?.z?.toFixed?.(1)}; ${d2(b, g).toFixed(1)} m from Greg)`)
-  { const me = await p.evaluate(() => { const q = (window as any).__ather.state(); return { x: q.px, z: q.pz } }), far = d2(me, b)
-    ok(!b?.on || far < 60 || b.scale >= Math.min(18, far / 14) - 0.5, `2. seen from ${far.toFixed(0)} m the '!' keeps its near look (scale ${b?.scale?.toFixed?.(1)}; M350 cap 18)`) }
+  // M350 s3 (Alex 12-01 21:57 /looks): the '!' is NOT drawn from far off (the next garden is ~224 m from Greg's); only the compass points
+  const me2 = await p.evaluate(() => { const q = (window as any).__ather.state(); return { x: q.px, z: q.pz } }), far2 = d2(me2, b)
+  ok(far2 > 60, `2. the next target is far off (${far2.toFixed(0)} m; the leg needs > 60 m)`)
+  await sleep(600); b = await bang(k)
+  ok(b?.on && b?.shown === false && b?.alpha === 0, `2. from ${far2.toFixed(0)} m the '!' is armed but NOT drawn (shown ${b?.shown}, alpha ${b?.alpha}, dist ${b?.dist})`)
   if (r?.beat === 'bonn') { const bn = await k.at('bonn'); ok(bn && d2(b, bn) < 3, `2. beat bonn: the '!' stands over Bonn (${bn?.x?.toFixed?.(1)},${bn?.z?.toFixed?.(1)})`) }
   if (b?.on) {
     await face(k, b)
     ok(await poll(async () => { c = await glare(k); return c.length === 1 && c[0].title === FIRST_STEPS_TITLE && Math.abs(c[0].rel) < 12 }, 8000), `2. the compass mark moved with it: one glare at the notch facing the new '!' (${JSON.stringify(c)})`)
-    await unveil(k); await sleep(400); await p.screenshot({ path: `${out}/2-next-${r?.beat}.png` })
+    await unveil(k); await sleep(400); await p.screenshot({ path: `${out}/2-next-${r?.beat}-far.png` })
+    // walk in to 35 m of it (on the line from here): the '!' is drawn over the target's head, full, and the compass still points
+    const me = await p.evaluate(() => { const q = (window as any).__ather.state(); return { x: q.px, z: q.pz } }), dd = d2(me, b)
+    const nx = b.x + (me.x - b.x) / dd * 35, nz = b.z + (me.z - b.z) / dd * 35
+    await k.A('gladeAt', nx, nz, Math.atan2(-(b.x - nx), -(b.z - nz))); await sleep(1500); await face(k, b)
+    let bn: any = null
+    ok(await poll(async () => { bn = await bang(k); return bn?.on && bn?.shown === true && bn?.alpha === 1 }, 8000), `3. within 50 m (${bn?.dist} m) the '!' is drawn, full (shown ${bn?.shown}, alpha ${bn?.alpha}, scale ${bn?.scale})`)
+    ok(bn && d2(bn, r!.spot) < 0.5, `3. ...over the same target (${bn?.x?.toFixed?.(1)},${bn?.z?.toFixed?.(1)})`)
+    ok(await poll(async () => { c = await glare(k); return c.length === 1 && c[0].title === FIRST_STEPS_TITLE && Math.abs(c[0].rel) < 12 }, 8000), `3. the compass mark is still there near (${JSON.stringify(c)})`)
+    await unveil(k); await sleep(400); await p.screenshot({ path: `${out}/3-near-${r?.beat}.png` })
   }
   ok(errs.length === 0, `page errors: ${errs.length} ${errs.slice(0, 3).join(' | ')}`)
 } finally { await br.close() }
