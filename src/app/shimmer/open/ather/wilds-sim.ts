@@ -5,6 +5,7 @@
 import { newCombat, spawnHollow, spawnCrawler, stepCombat, fire, stepTrigger, heldGun, M151, BODY_Y, POOLER, poolerScale, type Combat, type Terrain, type HollowKind } from './combat'
 import { newSpiritFight, stepSpirits, noteKeeper, healthOf, type SpiritFight } from '../shared/spirit-fight'
 import { RANGE_GUNS } from '../shared/gunplay'
+import { newRoots, spawnRootwalker } from './rootwalkers'   // BETA M131 s1
 import { wakeChampion, champVulnerable, tellOf, windupOf, CHAMP, champHitDims, type Champion } from './champion'
 /** M357 model s2: where a keeper aims at a champion = its drawn chest (the mantle's hangs forward of its feet; flag off the old body) */
 const chestOf = (c: { champ2?: boolean }, ch: Champion) => { const D = champHitDims(c, ch); return { x: ch.x + Math.sin(ch.yaw) * D.bodyZ, y: ch.y + D.bodyY, z: ch.z + Math.cos(ch.yaw) * D.bodyZ } }
@@ -152,6 +153,17 @@ export function broodFight(seed: number, n: number, wait: number, flag: boolean)
   const big = c.hollows.reduce((b, h) => Math.max(b, h.mass ?? 1), 0), form = c.hollows.find(h => (h.mass ?? 1) === big)?.form ?? 'crawler'
   const res = run(c, feet, () => { count(); return c.hollows.length === 0 }, seed)
   return { ...res, mass: big, form, drops }
+}
+
+/** BETA M131 s1 (?rootwalkers=1): `n` Rootwalkers already on the keeper, ~12 m out (a raid of 1-2, or a brush with a horde's edge):
+ *  the newborn bot fights them (it reads them as walkers: shoots the nearest, backs off inside 5 m). Slams and snatches as built. */
+export function rootFight(seed: number, n: number): FightResult & { slams: number; snatches: number; pulled: number } {
+  const c = simCombat(seed), feet = { x: 0, y: 0, z: 0 }
+  c.roots = newRoots()   // far off ring 1's edge (> wakeR): no horde spawns, only these
+  for (let i = 0; i < n; i++) { const a = 0.4 + i * 0.6, h = spawnRootwalker(c, FLAT, Math.cos(a) * 12, Math.sin(a) * 12, 0); h.state = 'chase' }
+  let pulled = 0
+  const r = run(c, feet, () => { for (const e of c.events) if (e.kind === 'root-snatch' && e.hit) pulled++; return c.hollows.length === 0 }, seed)
+  return { ...r, slams: c.roots.slams, snatches: c.roots.snatches, pulled }
 }
 
 /** The first-settlement champion (Lamps Out's node fight): three bars, two waves, the adds included. */

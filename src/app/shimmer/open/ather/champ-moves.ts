@@ -83,7 +83,11 @@ export const kickSpeed = (m: number) => Math.min(KNOCK.max, Math.max(0, m)) / (2
 /** metres a launch at `v` carries (the inverse of kickSpeed) */
 export const kickMetres = (v: number) => v * (2 * KNOCK.up / GRAV + 1 / FRICTION)
 
-export interface Kick { x: number; z: number; m: number }
+export interface Kick { x: number; z: number; m: number
+  /** BETA M131 s1: a PULL (a Rootwalker's snatch): `m` m toward it, past the shove cap (its own speed, pullSpeed); it wins over any shove that frame */
+  pull?: boolean }
+/** BETA M131 s1: launch speed for a pull of `m` m (kickSpeed's curve, capped at 3.5 m, not KNOCK.max) */
+export const pullSpeed = (m: number) => Math.min(3.5, Math.max(0, m)) / (2 * KNOCK.up / GRAV + 1 / FRICTION)
 /** a shove of `m` metres on the keeper at (px, pz), AWAY from (fx, fz); standing right on it, along (dx, dz) (its aim) */
 export function kickFrom(fx: number, fz: number, px: number, pz: number, m: number, dx = 0, dz = 1): Kick {
   let x = px - fx, z = pz - fz, l = Math.hypot(x, z)
@@ -92,6 +96,7 @@ export function kickFrom(fx: number, fz: number, px: number, pz: number, m: numb
 }
 /** several blows in one frame: the strongest one, never past the cap (a shove never stacks into a launch) */
 export function addKick(prev: Kick | undefined, k: Kick): Kick {
+  if (k.pull) return k; if (prev?.pull) return prev   // BETA M131 s1: a snatch's pull is never capped or out-shoved
   const m = Math.min(KNOCK.max, k.m)
   return prev && prev.m >= m ? prev : { x: k.x, z: k.z, m }
 }

@@ -25,6 +25,7 @@ import { stepFlit, flitHit, type FlitStep } from './flit-pose'
 import { bodyBlocked, segmentHit, lineOfSight, steer, type Structures, type SteerMem } from './obstacles'
 import { pickPunchTarget, hollowOutcome, pushDir, FIST_DMG, PUSH_HOLLOW_M, type BoopOutcome } from '../shared/boop'   // M232: the bare fist
 import { kickFrom, addKick, mobKnock, type Kick } from './champ-moves'   // BETA M357 s3: knockback (?hollows2=1 / ?champ2=1)
+import { ROOT, stepRootwalker, stepHordes, type RootMem, type RootState } from './rootwalkers'   // BETA M131 s1 (?rootwalkers=1): the ring mob
 
 export interface Terrain {
   heightAt: (x: number, z: number) => number
@@ -87,6 +88,8 @@ export interface Hollow {
   rises?: number; lone?: boolean; sink?: number; nsink?: number
   /** BETA M357 s1 (?champ2=1): a crawler shed by the champion of this node (champ2.ts; placeholder body = a small walker) */
   shed?: string
+  /** BETA M131 s1 (?rootwalkers=1): a ROOTWALKER (rootwalkers.ts), a walker body with its own mind: its horde, role, the attack it winds up */
+  root?: RootMem
 }
 /** M120: a pack's shared heading (where its members drift while nobody has noticed the keeper) */
 export interface Pack { wx: number; wz: number; t: number }
@@ -188,12 +191,13 @@ export function walkerOf(h: Hollow) {
     lungeRange: POOLER.lungeRange * s, hitReach: POOLER.hitReach * s, radius: POOLER.radius * s, stagger: POOLER.stagger / m }
 }
 /** what a body counts for against populate's target (a pooler: its mass) */
-export const weightOf = (h: Hollow) => h.kind === 'pooler' ? Math.max(1, h.mass ?? 1) : 1
+export const weightOf = (h: Hollow) => h.root ? ROOT.weight : h.kind === 'pooler' ? Math.max(1, h.mass ?? 1) : 1
 /** grey matter a dispersed Hollow leaves */
-const dropOf = (c: Combat, h: Hollow) => (h.kind === 'floater' ? 2 : h.kind === 'pooler' ? Math.min(8, Math.max(1, h.mass ?? 1)) : 1) + Math.floor(rnd(c) * 3)
+const dropOf = (c: Combat, h: Hollow) => (h.root ? ROOT.drop : h.kind === 'floater' ? 2 : h.kind === 'pooler' ? Math.min(8, Math.max(1, h.mass ?? 1)) : 1) + Math.floor(rnd(c) * 3)
 /** BETA M361: a dead Hollow's grey matter, where it fell. Under ?hollowtest (`c.noPay`) none: a stress test pays nothing.
  *  `amount` is still worked out by the caller, so the sim (and its rnd) runs the same with the flag on or off. */
 export function dropGrey(c: Combat, T: Terrain, h: Hollow, amount: number) {
+  if (h.root && c.roots) c.roots.settled++   // BETA M131 s1: a Rootwalker settles back into plain ground (the view's dispersal) and leaves its grey matter
   if (!c.noPay) c.drops.push({ id: c.nextId++, x: h.x, y: T.heightAt(h.x, h.z), z: h.z, amount, age: 0 })
 }
 export const HEAD_Y = 1.55, HEAD_R = 0.26, BODY_Y = 0.85, BODY_R = 0.44
@@ -292,6 +296,8 @@ export interface Combat {
   merges?: number
   /** M120: the packs, by id (a pack with no member left is dropped on the next step) */
   packs?: Record<number, Pack>
+  /** BETA M131 s1 (?rootwalkers=1, default off): the hordes on ring 1's edge + counts the checks read. Unset = no Rootwalkers */
+  roots?: RootState
 }
 export type CombatEvent =
   | { kind: 'hit'; id: number; head: boolean; killed: boolean }
@@ -322,6 +328,10 @@ export type CombatEvent =
   | { kind: 'merge'; id: number; gone: number; mass: number; x: number; z: number }
   /** M252: a Hollow crumbled away with its champion's ground (its grey matter is in drops) */
   | { kind: 'crumbled'; id: number; x: number; y: number; z: number }
+  /** BETA M131 s1: a Rootwalker's root slam came down along (ax, az) from (x, z) (`hit` = it reached my keeper); its snatch reached out; a horde sent raiders inward */
+  | { kind: 'root-slam'; id: number; x: number; z: number; ax: number; az: number; hit: boolean }
+  | { kind: 'root-snatch'; id: number; x: number; z: number; hit: boolean }
+  | { kind: 'root-raid'; horde: number; n: number }
 
 export function newCombat(seed = 1, gunId = 'repeater'): Combat {
   const gun: WeaponDef = RANGE_GUNS.find(g => g.id === gunId) ?? weaponDef(gunId)!
@@ -426,10 +436,10 @@ export function applyNetHit(c: Combat, id: number, dmg: number) {
   const h = c.hollows.find(o => o.id === id)
   if (!h || h.hp <= 0 || !(dmg > 0) || dmg > NET_HIT_MAX) return
   h.hp -= dmg * (fxOn(h, 'vulnerable') ? FX.vulnerableMult : 1); h.hitFlash = 0.12
-  if (h.state !== 'lunge' && h.state !== 'charge' && !(c.hollows2 && h2Flinch(c, h) < 1 && h.state === 'windup')) { h.state = 'stagger'; h.t = (h.kind === 'floater' ? SHAMBLER.stagger : walkerOf(h).stagger) * (c.hollows2 ? h2Flinch(c, h) : 1) }
+  if (!h.root && h.state !== 'lunge' && h.state !== 'charge' && !(c.hollows2 && h2Flinch(c, h) < 1 && h.state === 'windup')) { h.state = 'stagger'; h.t = (h.kind === 'floater' ? SHAMBLER.stagger : walkerOf(h).stagger) * (c.hollows2 ? h2Flinch(c, h) : 1) }
 }
 
-const bodyR = (h: Hollow) => h.form ? SHAMBLER.radius * formScale(h) : h.kind === 'pooler' ? POOLER.radius * poolerGrowth(h.mass) : SHAMBLER.radius   // M122: pooling touch keeps M120's size
+const bodyR = (h: Hollow) => h.root ? ROOT.radius : h.form ? SHAMBLER.radius * formScale(h) : h.kind === 'pooler' ? POOLER.radius * poolerGrowth(h.mass) : SHAMBLER.radius   // M122: pooling touch keeps M120's size
 /** M120 s2: pool every touching pair of poolers standing on drained ground. One pass, so a chain of three pools over two steps. */
 export function mergePoolers(c: Combat, T: Terrain) {
   if (!c.drained) return   // BETA M358 s4: the s3 pooler fuse (any ground, forms) is retired: poolers pool only as M120 made them
@@ -531,7 +541,7 @@ export function populate(c: Combat, T: Terrain, kx: number, kz: number, target: 
 function topUp(c: Combat, T: Terrain, kx: number, kz: number, target: number, near: Hollow[], safe?: { x: number; z: number; r: number }, infested?: (x: number, z: number) => boolean) {
   const may = (x: number, z: number) => T.walkable(x, z) && Number.isFinite(T.heightAt(x, z)) && !(safe && Math.hypot(x - safe.x, z - safe.z) < safe.r)
     && !(infested && !infested(x, z))   // cleared ground stays quiet (nodes.ts › ownerOf)
-  let have = near.reduce((a, h) => a + weightOf(h), 0)   // M120 s2: a pooled pooler counts by its mass
+  let have = near.reduce((a, h) => a + (h.root ? 0 : weightOf(h)), 0)   // M120 s2: a pooled pooler counts by its mass
   for (let tries = 0; have < target && tries < 24; tries++) {
     const a = rnd(c) * Math.PI * 2, r = 55 + rnd(c) * 45
     const x = kx + Math.cos(a) * r, z = kz + Math.sin(a) * r
@@ -615,7 +625,7 @@ export function punchHollow(c: Combat, T: Terrain, feet: { x: number; y: number;
   h.hitFlash = 0.12
   if (remoteH(c, h)) { (c.netHits ??= []).push({ id: h.id, dmg: FIST_DMG, head: false }); c.events.push({ kind: 'hit', id: h.id, head: false, killed: false }); return { id: h.id, outcome } }
   h.hp -= FIST_DMG
-  if (h.state !== 'lunge' && h.state !== 'charge' && !(c.hollows2 && h2Flinch(c, h) < 1 && h.state === 'windup')) { h.state = 'stagger'; h.t = (h.kind === 'floater' ? SHAMBLER.stagger : walkerOf(h).stagger) * (c.hollows2 ? h2Flinch(c, h) : 1) }
+  if (!h.root && h.state !== 'lunge' && h.state !== 'charge' && !(c.hollows2 && h2Flinch(c, h) < 1 && h.state === 'windup')) { h.state = 'stagger'; h.t = (h.kind === 'floater' ? SHAMBLER.stagger : walkerOf(h).stagger) * (c.hollows2 ? h2Flinch(c, h) : 1) }
   if (outcome === 'push') {
     const d = pushDir({ x: feet.x, z: feet.z, yaw }, h), m = PUSH_HOLLOW_M / weightOf(h)
     const nx = h.x + d.x * m, nz = h.z + d.z * m, sfree = structFree(T, h, h.kind === 'pooler' ? POOLER.radius : SHAMBLER.radius)
@@ -809,7 +819,7 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
         if (segDist2(ox, oy, oz, r.x, r.y, r.z, h.x, h.y + POOLER.bodyY * sc, h.z) < br * br * 1.3) { best = { h, head: false }; break }
         continue
       }
-      const fs = h.form ? formScale(h) : 1   // BETA M358 s3: a formed body is hit where its (scaled) walker body is drawn
+      const fs = h.form ? formScale(h) : h.root ? ROOT.scale : 1   // BETA M358 s3: a formed body is hit where its (scaled) walker body is drawn
       if (segDist2(ox, oy, oz, r.x, r.y, r.z, h.x, h.y + HEAD_Y * fs, h.z) < HEAD_R * HEAD_R * fs * fs) { best = { h, head: true }; break }
       if (segDist2(ox, oy, oz, r.x, r.y, r.z, h.x, h.y + BODY_Y * fs, h.z) < BODY_R * BODY_R * BODY_FIT * fs * fs || segDist2(ox, oy, oz, r.x, r.y, r.z, h.x, h.y + LEG_Y * fs, h.z) < LEG_R * LEG_R * fs * fs) best = { h, head: false }
     }
@@ -824,7 +834,7 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
       const h = best.h
       const mult = (fxOn(h, 'vulnerable') ? FX.vulnerableMult : 1) * ((k.ampUntil ?? 0) > (c.clock ?? 0) ? AMP_MULT : 1)
       h.hp -= (best.head ? r.crit : r.dmg) * mult; h.hitFlash = 0.12; r.life = 0
-      if (h.state !== 'lunge' && h.state !== 'charge' && !(c.hollows2 && h2Flinch(c, h) < 1 && h.state === 'windup')) { h.state = 'stagger'; h.t = (h.kind === 'floater' ? SHAMBLER.stagger : walkerOf(h).stagger) * (c.hollows2 ? h2Flinch(c, h) : 1) }
+      if (!h.root && h.state !== 'lunge' && h.state !== 'charge' && !(c.hollows2 && h2Flinch(c, h) < 1 && h.state === 'windup')) { h.state = 'stagger'; h.t = (h.kind === 'floater' ? SHAMBLER.stagger : walkerOf(h).stagger) * (c.hollows2 ? h2Flinch(c, h) : 1) }
       shoveBody(c, T, h, r)
       const killed = h.hp <= 0
       c.events.push({ kind: 'hit', id: h.id, head: best.head, killed })
@@ -845,6 +855,7 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
   // hollows
   if (c.hollows2) h2Track(c, feet, dt)   // M358 s1: the keeper's velocity (a flit leads it)
   if (c.bubbles || !c.remote) stepPacks(c, T, dt)
+  if (c.roots && (c.bubbles || !c.remote)) stepHordes(c, T, feet, dt)   // BETA M131 s1: the ring's hordes (spawn by the keeper, drift, raid)
   // M120: a pack with one member on the keeper (chasing, winding up, spitting) has ALL its members on them
   const roused = new Set<number>()
   for (const h of c.hollows) if (h.pack && h.state !== 'wander') roused.add(h.pack)
@@ -854,7 +865,7 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
     if (h.crumble !== undefined && !rem) continue   // M252: crumbling with its champion's ground (stepCrumbles)
     if (rem) { easeRemote(h, dt); h.y = T.heightAt(h.x, h.z) + (h.kind === 'floater' ? FLOATER.hover : 0) - h2EaseSink(h, dt); continue }   // M28: the host's word
     if (h.hold) { h.hold = Math.max(0, h.hold - dt); continue }   // M291: hit-stop (a 30-60 ms hold; the keeper is never held)
-    if (c.hollows2 && h2Rise(c, h, feet.x, feet.z, Math.hypot(feet.x - h.x, feet.z - h.z), T.heightAt, (x, z) => T.walkable(x, z) && Number.isFinite(T.heightAt(x, z)) && solidTop(c, x, z) === null && !holdsBorder(c, h, x, z), dt, () => rnd(c))) continue   // M358 s1: sinking / rising
+    if (c.hollows2 && !h.root && h2Rise(c, h, feet.x, feet.z, Math.hypot(feet.x - h.x, feet.z - h.z), T.heightAt, (x, z) => T.walkable(x, z) && Number.isFinite(T.heightAt(x, z)) && solidTop(c, x, z) === null && !holdsBorder(c, h, x, z), dt, () => rnd(c))) continue   // M358 s1: sinking / rising
     if (h.fx) {
       for (const key in h.fx) { const kk = key as HollowFx; h.fx[kk] = Math.max(0, (h.fx[kk] ?? 0) - dt) }
       if (fxOn(h, 'burning')) h.hp -= FX.burnDps * dt
@@ -868,6 +879,7 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
       let best = alive ? Math.hypot(tgt.x - h.x, tgt.z - h.z) : Infinity
       for (const o of c.others) { const od = Math.hypot(o.x - h.x, o.z - h.z); if (od < best) { best = od; tgt = o; ty = o.y; alive = true } }
     }
+    if (h.root) { if (!held) stepRootwalker(c, T, h, feet, tgt, alive, fxOn(h, 'slowed') ? dt * FX.slowMult : dt); continue }   // BETA M131 s1: its own mind (rootwalkers.ts)
     const dx = tgt.x - h.x, dz = tgt.z - h.z, d = Math.hypot(dx, dz)
     if (h.kind === 'floater') {
       // a held, blinded or disarmed floater hangs where it is and spits nothing; a slowed one does all of it at half pace

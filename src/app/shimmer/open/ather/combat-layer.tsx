@@ -59,6 +59,8 @@ import { borrowedSky } from '../../voxel3d/sky-env'
 import { takePunch, noteBoop } from '../shared/boop'   // M232
 import { FogCull } from '../shared/fog-cull-group'   // M293 s5
 import { dripsGeometry } from './node-mound-parts'
+import { rootwalkersOn, newRoots, ROOT, offEdge, ringPoint, ringAngle } from './rootwalkers'   // BETA M131 s1 (?rootwalkers=1): the ring mob
+import { RootwalkerBody } from './rootwalker-view'
 import { dayProgress, daylight } from '../../engine/day-cycle'
 
 export interface CombatHud {
@@ -639,6 +641,16 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
   const pf = useRef(newFlagBox(localFlags(typeof window !== 'undefined' ? window.location.search : '')))
   useEffect(() => { if (pf.current.eff.champ2) c.current.champ2 = true }, [])   // BETA M357 s1 (default off)
   useEffect(() => { liveSolids.combat = c.current; return () => { if (liveSolids.combat === c.current) liveSolids.combat = null } }, [])
+  useEffect(() => {   // BETA M131 s1: ?rootwalkers=1 (default off for everyone): the hordes on ring 1's edge. Solo graybox: the url's word only
+    if (!rootwalkersOn(window.location.search)) return
+    c.current.roots = newRoots()
+    const g = window as unknown as { __ather?: Record<string, unknown> }
+    g.__ather = { ...(g.__ather ?? {}), roots: () => { const C = c.current, R = C.roots; if (!R) return null
+      return { on: true, ring: { ...ROOT.ring }, hordes: R.hordes.map(hd => ({ id: hd.id, ang: hd.ang, dir: hd.dir, at: ringPoint(hd.ang), n: C.hollows.filter(h => h.root?.horde === hd.id).length })),
+        bodies: C.hollows.filter(h => h.root).map(h => ({ id: h.id, x: +h.x.toFixed(1), z: +h.z.toFixed(1), hp: Math.ceil(h.hp), state: h.state, role: h.root!.role, act: h.root!.act ?? null, off: +offEdge(h.x, h.z).toFixed(1) })),
+        slams: R.slams, snatches: R.snatches, settled: R.settled, raids: R.raids, spawned: R.spawned, immuneUntil: R.immuneUntil, clock: C.clock ?? 0,
+        edgeNear: (x: number, z: number) => ringPoint(ringAngle(x, z)) } } }
+  }, [])
   useEffect(() => { c.current.hollows2 = pf.current.eff.hollows2 }, [])   // BETA M358 s1: the Hollows pass (?hollows2=1, off by default)
   const HT = useRef(newTestStats(0)).current   // BETA M361: ?hollowtest=N (0 = off: every hook below reads HT.n first)
   useEffect(() => { HT.n = hollowTestN(window.location.search); if (!HT.n) return
@@ -1148,7 +1160,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
       for (const h of C.hollows) { now.set(h.id, h.state); if ((h.state === 'windup' || h.state === 'charge') && was.get(h.id) !== h.state) sfx('hollow-windup', { at: { x: h.x, y: h.y + 0.8, z: h.z } }) }
       lastState.current = now }
     // keep the list of drawn bodies in step with the sim
-    if (C.hollows.length !== ids.length || C.hollows.some((h, i) => h.id !== ids[i].id || (h.form ?? h.kind) !== ids[i].kind)) setIds(C.hollows.map(h => ({ id: h.id, kind: h.form ?? h.kind })))   // M358 s3: a brood that formed is redrawn as its body
+    if (C.hollows.length !== ids.length || C.hollows.some((h, i) => h.id !== ids[i].id || (h.root ? 'root' : h.form ?? h.kind) !== ids[i].kind)) setIds(C.hollows.map(h => ({ id: h.id, kind: h.root ? 'root' : h.form ?? h.kind })))   // M358 s3: a brood that formed is redrawn as its body
     const sm = spitsMesh.current
     if (sm) {
       const n = Math.min(C.spits.length, 32)
@@ -1209,7 +1221,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
       <Tells c={c} heightAt={T.heightAt} />
       <VolleyMarks c={c} heightAt={T.heightAt} />{/* M357 s3 */}
       {bubOn && MORE_SLOTS.map(k => <Tells key={'tl' + k} c={c} heightAt={T.heightAt} slot={k} />)}{/* M348 s6 */}
-      <FogCull>{ids.map(h => <CrumbleWrap key={h.id} c={c} id={h.id}>{h.kind === 'floater' ? <FlitBody c={c} id={h.id} world={goopWorld} /> : h.kind === 'shambler' || h.kind === 'stalker' || h.kind === 'warden' ? <WalkerBody c={c} id={h.id} world={goopWorld} /> : <SproutBody c={c} id={h.id} kind={h.kind as SproutKind} world={goopWorld} />}</CrumbleWrap>)}</FogCull>
+      <FogCull>{ids.map(h => <CrumbleWrap key={h.id} c={c} id={h.id}>{h.kind === 'root' ? <RootwalkerBody c={c} id={h.id} /> : h.kind === 'floater' ? <FlitBody c={c} id={h.id} world={goopWorld} /> : h.kind === 'shambler' || h.kind === 'stalker' || h.kind === 'warden' ? <WalkerBody c={c} id={h.id} world={goopWorld} /> : <SproutBody c={c} id={h.id} kind={h.kind as SproutKind} world={goopWorld} />}</CrumbleWrap>)}</FogCull>
       <Dispersals list={dispersals} />
       <instancedMesh ref={spitsMesh} args={[undefined, undefined, 32]} frustumCulled={false}>
         <icosahedronGeometry args={[0.3, 0]} /><meshPhongMaterial color="#3a3c40" emissive="#8a8d92" specular="#ffffff" shininess={90} flatShading />

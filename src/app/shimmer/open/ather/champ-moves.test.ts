@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs'
 import { newCombat, stepCombat, spawnHollow, type Combat } from './combat'
 import { wakeChampion, throwVolley, CHAMP, type Champion } from './champion'
-import { VOLLEY2, KNOCK, LUNGE_FRONT, volleyMarks, lobVel, segDist, sweptTouch, kickFrom, addKick, mobKnock, kickSpeed, kickMetres, encodeKick, decodeKick, sendKick, takeKick } from './champ-moves'
+import { VOLLEY2, KNOCK, LUNGE_FRONT, volleyMarks, lobVel, segDist, sweptTouch, kickFrom, addKick, mobKnock, kickSpeed, pullSpeed, kickMetres, encodeKick, decodeKick, sendKick, takeKick } from './champ-moves'
 import { FLAT } from './wilds-sim'
 import { GRAVITY, GROUND_FRICTION } from '../shared/locomotion'
 let pass = 0, fail = 0
@@ -109,7 +109,8 @@ const aimAt = (ch: Champion, x: number, z: number) => { const l = Math.hypot(x -
   ok(decodeKick({ k: [1, 0, 50] })!.m === KNOCK.max, 'a huge one from the wire is capped')
   sendKick({ x: 1, z: 0, m: 1 }); ok(takeKick()?.m === 1 && takeKick() === null, 'the walker takes a kick once')
   const walker = readFileSync('src/app/shimmer/open/ather/walker.tsx', 'utf8'), layer = readFileSync('src/app/shimmer/open/ather/combat-layer.tsx', 'utf8')
-  ok(/takeKick\(\)[\s\S]{0,200}launchKeeper\(lc, kb\.x, kb\.z, kickSpeed\(kb\.m\), KNOCK\.up\)/.test(walker), 'the walker shoves itself (its own collision)')
+  ok(/takeKick\(\)[\s\S]{0,200}launchKeeper\(lc, kb\.x, kb\.z, kb\.pull \? pullSpeed\(kb\.m\) : kickSpeed\(kb\.m\), KNOCK\.up\)/.test(walker), 'the walker shoves itself (its own collision; M131 s1: a snatch\'s pull at pullSpeed)')
+  ok(addKick({ x: 1, z: 0, m: 1.8 }, { x: 0, z: 1, m: 3, pull: true }).m === 3 && addKick({ x: 0, z: 1, m: 3, pull: true }, { x: 1, z: 0, m: 1.8 }).pull === true && pullSpeed(3) > kickSpeed(3), 'M131 s1: a pull is never capped or out-shoved')
   ok(/stepCombat\(C, T, feet, dt\)\n\s*if \(C\.kick\) \{ sendKick\(C\.kick\); C\.kick = undefined \}/.test(layer), 'the layer hands my shove to the walker')
   ok(/relay\(HURT_KIND, \{ \.\.\.encodeHurt\(e\.dmg\), \.\.\.encodeKick\(e\.k\) \}/.test(layer) && /decodeKick\(m\.data\); if \(kk\) sendKick\(kk\)/.test(layer), 'a mate\'s shove rides the hurt row both ways')
   ok(/<VolleyMarks c=\{c\}/.test(layer), 'the landing marks are drawn')
