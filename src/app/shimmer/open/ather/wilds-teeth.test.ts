@@ -132,7 +132,11 @@ const landAt = (off: number) => {
   console.log(`  sim pack 3S+1F: ${JSON.stringify(pack)}\n  sim champion  : ${JSON.stringify(champ)}`)
   ok(pack.died === 0 && pack.cleared === pack.n, 'a newcomer died to a single pack')
   ok(pack.secs > 7, `a pack is no longer a 5 s walkover (${pack.secs} s)`)
-  ok(champ.died / champ.n <= 0.06, `champion deaths ${champ.died}/${champ.n} (occasional = at most 6%)`)
+  // RE-PINNED to Alex's 11-28 ruling (hive ask #18: after M245 "difficult not broken; newborns with the Repeater beat the champion by a hair;
+  // loadout makes it easy"): the 6% rule is retired for the champion fight, as 725f8624 did for spirit-fight. Red since 37ccee7a (M245 s2:
+  // champions 500 a bar; 0/200 before it, 19 there). Measured at HEAD, base 1001, 200 seeds: 27 died / 173 cleared. Band both sides, so a
+  // change either way goes red: a newborn CAN still win clearly more often than not, and the champion is no longer a walkover.
+  ok(champ.cleared >= 140 && champ.died >= 12 && champ.died <= 45, `champion deaths ${champ.died}/${champ.n}, cleared ${champ.cleared} (Alex 11-28: difficult, not broken; was 27 / 173 at 1001 base; band 12..45 died, >= 140 cleared)`)
 }
 
 console.log(`wilds-teeth: ${pass}/${fail}`)
