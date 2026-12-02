@@ -125,11 +125,18 @@ async function open(seed?: Record<string, unknown>, born = false, owner = false)
     // it. A player HOLDS F the way the card says (2.5 s, past M364's 0.25 s tap window and the skin's 1 s stall): the step ends and the
     // hold reaches the skin through the lock (the step passes its key on).
     // a run where the keeper took no hit after W11 owes no F card: one floater spit at the keeper (its own hurt path) is the next hit
+    // (run 1202-125617: with the fight's hits all healed, the FIRST hit is W11's, so its R card is finished, then one more hit for F)
     const fUp = () => p.evaluate(() => (window as any).__walk?.()?.step === 'F1')
-    if (!(await poll(fUp, 6000)) && !(await p.evaluate(() => (window as any).__walk?.()?.owed))) await p.evaluate(() => {
+    const spit = () => p.evaluate(() => {
       const c = (window as any).__ather.combat(), s = (window as any).__ather.state(), y0 = s.py ?? s.y ?? 0
       for (let i = -4; i <= 4; i++) c.spits.push({ x: c.keeper.at.x, y: y0 + i * 0.5, z: c.keeper.at.z, vx: 0, vy: 0, vz: 0, life: 0.3, dmg: 4 })
     })
+    for (let k = 0; k < 3 && !(await poll(fUp, 6000)); k++) {
+      const w = await p.evaluate(() => (window as any).__walk?.() ?? null) as any
+      if (w?.step) await completeWalk(p)
+      else if (!w?.owed) await spit()
+      else await poll(async () => !!(await p.evaluate(() => (window as any).__walk?.()?.step)), 30000)
+    }
     if (await poll(fUp, 45000)) {
       await p.keyboard.down('KeyF'); await sleep(2500)
       const mid = await p.evaluate(() => ({ step: (window as any).__walk?.()?.step ?? null, held: !!(window as any).__skin?.held?.(), skin: (window as any).__skin?.cur?.() ?? null }))
