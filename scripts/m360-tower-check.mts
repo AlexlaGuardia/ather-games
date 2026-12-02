@@ -3,13 +3,19 @@
 // PASS = t1 ?tower=1 in the Wilds: __tower is up, every part drawn as one instanced mesh, the tower stands within 150 m of Greg's
 //   waymark; t2 the keeper walks it on the REAL walker (W held, the yaw steered at the route's waypoints): door -> six storeys of
 //   ramp stairs -> the roof, and stands on the roof's surface; t3 the same page with no flag: no tower; t4 no page errors.
+// ★ M360 s3 (Alex 12-02 stair notes): t2 also asserts the climb CROSSES every floor (the stairs are offset: metres walked on each
+//   floor's surface >= 60% of the footprint width, and no two consecutive flights within half the width of each other); t5 the
+//   flicker shot UNDER a flight (floor 0, looking up at floor 1's stair: two frames 1 s apart + an 8-step 2 cm creep, pixel flip
+//   <= 0.004, the ground-check method); t6 a shot fired on floor 2 flies across the floor and stops on a floor-2 part (it used to
+//   stop at once: the roof plane read as the ground). `--only stair` = t1 + t5 + t6 (no climb), for a before/after reading.
 // SETUP (stated): the keeper's health is set high (Hollows may wander by); the steering only turns the view, the body is the
 //   game's own (keys + tickLocomotion + the page's world). Shots: docs/looks/m360-2026-12-01/.
 //   npx tsx scripts/m360-tower-check.mts [--url https://ather.games]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m360-2026-12-01')
+const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m360-2026-12-01'), only = flag('--only', '')
+import sharp from 'sharp'
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
@@ -67,14 +73,66 @@ const fGround = await frames(p, 4000)
   await p.evaluate((pitch: number) => (window as any).__ather.look((window as any).__ather.yaw(), pitch), -Math.atan2(sy - (T.y + T.roofY) / 2 - 1.6, Math.hypot(cx - sx, cz - sz))); await sleep(4000)
   await hideCard(p); await p.screenshot({ path: `${out}/a-outside.png` })
   await p.evaluate(() => (window as any).__ather.pin(false)) }
+// ── t5: the flicker shot UNDER a flight (Alex 12-02: the stair underside z-fought). Floor 0, under floor 1's stair, looking up ──
+const S = T.stairs as { floor: number; core: string; x0: number; x1: number; z0: number; z1: number }[], FY = T.floorYs as number[]
+console.log(`   stairs: ${S.map(s => `${s.floor}${s.core}@${Math.round(s.x0 - T.x0)}`).join(' ')}  tags: ${T.tags?.join('/')}`)
+ok(S?.length === 6 && S.every((s, n) => n === 0 || Math.abs((s.x0 + s.x1) / 2 - (S[n - 1].x0 + S[n - 1].x1) / 2) >= T.w / 2), 't5. the drawn stairs are offset: each flight at least half the width from the one below')
+{
+  const W = 1280 * 0.5, H = 800 * 0.5
+  const grab = async () => { await hideCard(p); return sharp(await p.screenshot({ type: 'png' })).removeAlpha().raw().toBuffer({ resolveWithObject: true }) }
+  const diff = (a: Buffer, b: Buffer, w: number, h: number) => { let n = 0, hit = 0
+    for (let y = Math.floor(h * 0.1); y < Math.floor(h * 0.9); y++) for (let x = Math.floor(w * 0.2); x < Math.floor(w * 0.8); x++) { const i = (y * w + x) * 3; n++
+      if (Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])) > 20) hit++ }
+    return hit / n }
+  const s1 = S[1], ux = (s1.x0 + s1.x1) / 2, uz = (s1.z0 + s1.z1) / 2
+  const at = async (x: number, z: number) => { await p.evaluate((x: number, z: number, y: number) => { const a = (window as any).__ather; a.tp(x, z, Math.PI / 2, y); a.pin(true); a.look(Math.PI / 2, 1.25) }, x, z, FY[0]) }
+  await at(ux, uz); await sleep(4000)
+  const a = await grab(); await sleep(1000); const b = await grab()
+  const still = diff(a.data, b.data, a.info.width, a.info.height)
+  await p.screenshot({ path: `${out}/d-under-stair.png` })
+  let prev = b, flips = 0
+  for (let k = 1; k <= 8; k++) { await at(ux, uz + 0.02 * k); await sleep(350); const f = await grab(); flips += diff(prev.data, f.data, f.info.width, f.info.height); prev = f }
+  const flip = flips / 8
+  console.log(`   under floor 1's stair (${ux.toFixed(1)}, ${FY[0].toFixed(1)}, ${uz.toFixed(1)}) looking up: still ${still.toFixed(5)}, creep flip ${flip.toFixed(5)} (${W}x${H} shot)`)
+  ok(still <= 0.004 && flip <= 0.004, `t5. no flicker under the flight: 1 s apart ${still.toFixed(5)}, 2 cm creep ${flip.toFixed(5)} (<= 0.004)`)
+  await p.evaluate(() => (window as any).__ather.pin(false))
+}
+// ── t6: a shot on floor 2 flies across the floor and stops on a floor-2 part, not at once on the roof plane ──
+{
+  const R0 = (T.route as { x: number; y: number; z: number }[]).filter(q => Math.abs(q.y - FY[2]) < 0.01)
+  const st = R0[Math.floor(R0.length / 2)] ?? R0[0]
+  // aim toward the far side of the footprint along x (the longer run from here)
+  const yaw = st.x - T.x0 < T.x0 + T.w - st.x ? -Math.PI / 2 : Math.PI / 2
+  await p.evaluate((x: number, z: number, y: number, yw: number) => { const a = (window as any).__ather; a.tp(x, z, yw, y + 0.05); a.look(yw, -0.05) }, st.x, st.z, st.y, yaw)
+  await tough(p); await sleep(2500)
+  for (let t = 0; t < 4 && (await ev(p, '__ather', 'stance'))?.kind === 'stowed'; t++) { await p.keyboard.down('KeyR'); await sleep(120); await p.keyboard.up('KeyR'); await sleep(900) }
+  await sleep(800)
+  await p.evaluate(() => { const w = window as any, seen = w.__m360r = new Map<object, { fx: number; fy: number; fz: number; x: number; y: number; z: number }>()
+    const f = () => { for (const r of w.__ather.combat().rounds) { const o = seen.get(r) ?? { fx: r.from?.x ?? r.x, fy: r.from?.y ?? r.y, fz: r.from?.z ?? r.z, x: r.x, y: r.y, z: r.z }; o.x = r.x; o.y = r.y; o.z = r.z; seen.set(r, o) } if (w.__m360rOn) requestAnimationFrame(f) }
+    w.__m360rOn = true; requestAnimationFrame(f) })
+  const who = await p.evaluate(() => { const s = (window as any).__ather.state(); return { x: s.px, y: s.py, z: s.pz, stance: (window as any).__ather.stance?.()?.kind } })
+  await p.mouse.down(); await sleep(250); await p.mouse.up(); await sleep(2000)
+  const rs = await p.evaluate(() => { const w = window as any; w.__m360rOn = false; return [...w.__m360r.values()].map((o: any) => ({ ...o, d: Math.hypot(o.x - o.fx, o.z - o.fz), at: w.__tower.at(o.x, o.y, o.z, 0.12) })) }) as { x: number; y: number; z: number; fy: number; d: number; at: string[] }[]
+  const best = rs.sort((a, b) => b.d - a.d)[0]
+  console.log(`   floor 2 shot from (${who.x.toFixed(1)}, ${who.y.toFixed(1)}, ${who.z.toFixed(1)}) stance ${who.stance}: ${rs.length} rounds; furthest ${best ? `${best.d.toFixed(1)} m to (${best.x.toFixed(1)}, ${best.y.toFixed(1)}, ${best.z.toFixed(1)}) on [${best.at.join(',')}]` : 'none'}`)
+  ok(Math.abs(who.y - FY[2]) < 0.3, `t6. the keeper stands on floor 2 (y ${who.y.toFixed(2)}, floor ${FY[2].toFixed(2)})`)
+  ok(!!best && best.d > 3 && best.y < FY[3] - 0.5 && best.at.some(k => k.endsWith('@2') || k.endsWith('@3')), `t6. the round flew ${best?.d.toFixed(1)} m across floor 2 and stopped on a floor-2 part [${best?.at.join(',')}]`)
+  await p.evaluate(() => (window as any).__ather.tp((window as any).__ather.state().px, (window as any).__ather.state().pz))
+}
+if (only === 'stair') { await p.close(); ok(!errs.length, `t4. no page errors ${errs.length ? JSON.stringify(errs.slice(0, 4)) : ''}`); await br.close(); console.log(fails ? `${fails} FAIL` : 'ALL PASS'); process.exit(fails ? 1 : 0) }
 // t2: the climb on the real walker
 const R = T.route as { x: number; y: number; z: number }[]
 await p.evaluate((x: number, z: number, y: number) => (window as any).__ather.tp(x, z, 0, y), R[0].x, R[0].z, R[0].y + 0.2)
 await tough(p); await sleep(1500)
 await p.evaluate((R: { x: number; y: number; z: number }[]) => {
-  const w = window as any, c = w.__climb = { k: 1, y: 0, best: 0, log: [] as string[] }
+  const w = window as any, c = w.__climb = { k: 1, y: 0, best: 0, log: [] as string[], walked: [0, 0, 0, 0, 0, 0, 0], last: null as null | { x: number; z: number } }
+  const T = w.__tower, FY = T.floorYs as number[]
   w.__climbTimer = setInterval(() => {
     const s = w.__ather.state(); c.y = s.py; c.best = Math.max(c.best, s.py)
+    // M360 s3: metres walked on each floor's SURFACE (not on a flight): the offset stairs make you cross it
+    const n = FY.findIndex((fy: number) => Math.abs(s.py - fy) < 0.25)
+    if (n >= 0 && c.last && s.px > T.x0 && s.px < T.x0 + T.w && s.pz > T.z0 && s.pz < T.z0 + T.d) c.walked[n] += Math.hypot(s.px - c.last.x, s.pz - c.last.z)
+    c.last = { x: s.px, z: s.pz }
     const q = R[c.k]; if (!q) return
     if (Math.hypot(q.x - s.px, q.z - s.pz) < 0.9 && Math.abs(s.py - q.y) < 1.5) { c.k++; c.log.push(`${c.k - 1}@${s.py.toFixed(1)}`) }
     const n = R[c.k] ?? q
@@ -96,6 +154,8 @@ while (Date.now() - lastAt < 150000 && Date.now() - t0 < 1500000) {
 await p.keyboard.up('KeyW')
 const C = await p.evaluate(() => { const w = window as any; clearInterval(w.__climbTimer); const s = w.__ather.state(); return { ...w.__climb, py: s.py, px: s.px, pz: s.pz, grounded: s.grounded } })
 console.log(`   climb log: ${C.log.join(' ')}`)
+console.log(`   walked per floor (m): ${C.walked.map((m: number) => m.toFixed(1)).join(' / ')}  (footprint ${T.w} m)`)
+for (let n = 0; n < 6; n++) ok(C.walked[n] >= 0.6 * T.w, `t2. floor ${n} crossed on the way up: ${C.walked[n].toFixed(1)} m on its surface (>= ${0.6 * T.w})`)
 ok(C.k >= R.length, `t2. the keeper walked the route to its end (${C.k}/${R.length}) in ${Math.round((Date.now() - t0) / 1000)} s`)
 ok(Math.abs(C.py - T.roofY) < 0.3, `t2. and stands on the roof (y ${C.py.toFixed(2)}, roof ${T.roofY.toFixed(2)}, ${Math.round(C.py - T.y)} m above the ground floor)`)
 await sleep(1500)

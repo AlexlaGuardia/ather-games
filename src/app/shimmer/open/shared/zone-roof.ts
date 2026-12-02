@@ -39,10 +39,39 @@ export interface RoofZone {
   /** roof[i + j*nx]: that cell has roof */
   roof: Uint8Array
   hole: { x0: number; z0: number; x1: number; z1: number }
+  /** M360 s3: the tower's parts in a box (tower.ts solids): rays fired inside it meet its floors and walls, not the roof plane */
+  solids?: (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => readonly SolidBox[]
 }
+export interface SolidBox { x0: number; y0: number; z0: number; x1: number; y1: number; z1: number }
 /** the roof of a generated tower (tower.ts) */
-export function roofOf(t: { x0: number; z0: number; w: number; d: number; nx: number; nz: number; roofY: number; slab: Uint8Array[] }, hole: RoofZone['hole'], k = 0): RoofZone {
-  return { id: roofId(k), x0: t.x0, z0: t.z0, x1: t.x0 + t.w, z1: t.z0 + t.d, y: t.roofY, cell: t.w / t.nx, nx: t.nx, nz: t.nz, roof: t.slab[t.slab.length - 1], hole }
+export function roofOf(t: { x0: number; z0: number; w: number; d: number; nx: number; nz: number; roofY: number; slab: Uint8Array[]; solids?: RoofZone['solids'] }, hole: RoofZone['hole'], k = 0): RoofZone {
+  return { id: roofId(k), x0: t.x0, z0: t.z0, x1: t.x0 + t.w, z1: t.z0 + t.d, y: t.roofY, cell: t.w / t.nx, nx: t.nx, nz: t.nz, roof: t.slab[t.slab.length - 1], hole, solids: t.solids }
+}
+/** where along a→b (0..1) the segment enters box `q` (a start inside it = 0), or null */
+export function segEnter(q: SolidBox, ax: number, ay: number, az: number, bx: number, by: number, bz: number): number | null {
+  let t0 = 0, t1 = 1
+  const A = [ax, ay, az], D = [bx - ax, by - ay, bz - az], lo = [q.x0, q.y0, q.z0], hi = [q.x1, q.y1, q.z1]
+  for (let k = 0; k < 3; k++) {
+    if (Math.abs(D[k]) < 1e-9) { if (A[k] <= lo[k] || A[k] >= hi[k]) return null; continue }
+    let u = (lo[k] - A[k]) / D[k], v = (hi[k] - A[k]) / D[k]
+    if (u > v) [u, v] = [v, u]
+    t0 = Math.max(t0, u); t1 = Math.min(t1, v)
+    if (t0 >= t1) return null
+  }
+  return t0
+}
+/** the first tower part a→b enters (0..1, nudged a hair short of the face), or null */
+export function roofRaySolid(roofs: readonly RoofZone[], ax: number, ay: number, az: number, bx: number, by: number, bz: number): number | null {
+  let best: number | null = null
+  for (const r of roofs) {
+    if (!r.solids) continue
+    if (Math.max(ax, bx) < r.x0 - 1 || Math.min(ax, bx) > r.x1 + 1 || Math.max(az, bz) < r.z0 - 1 || Math.min(az, bz) > r.z1 + 1) continue
+    for (const q of r.solids(Math.min(ax, bx), Math.min(ay, by), Math.min(az, bz), Math.max(ax, bx), Math.max(ay, by), Math.max(az, bz))) {
+      const t = segEnter(q, ax, ay, az, bx, by, bz)
+      if (t !== null && (best === null || t < best)) best = t
+    }
+  }
+  return best === null ? null : Math.max(0, best - 1e-4)
 }
 
 export const inSquare = (r: RoofZone, x: number, z: number, pad = 0) => x >= r.x0 - pad && x <= r.x1 + pad && z >= r.z0 - pad && z <= r.z1 + pad
@@ -84,6 +113,13 @@ export function roofTerrain(T: Terrain, roofs: readonly RoofZone[]): Terrain {
     ...T,
     heightAt: (x, z) => { for (const r of roofs) if (roofCell(r, x, z)) return r.y; return T.heightAt(x, z) },
     walkable: (x, z) => { for (const r of roofs) if (inSquare(r, x, z, 0.5)) return roofWalk(r, x, z); return T.walkable(x, z) },
+    // ★ M360 s3: a RAY (a round, a spit, a cast's aim) over the footprint meets the land and the tower's own parts, never the roof
+    // plane: fired inside a floor it flies to that floor's wall / target (it used to stop at once: under the roof = underground)
+    rayGround: T.rayGround ?? T.heightAt,
+    raySolid: (ax, ay, az, bx, by, bz) => {
+      const a = T.raySolid?.(ax, ay, az, bx, by, bz) ?? null, b = roofRaySolid(roofs, ax, ay, az, bx, by, bz)
+      return a === null ? b : b === null ? a : Math.min(a, b)
+    },
   }
 }
 /** a ground stray spot test with the footprints taken out (wraps the page's `infested`) */

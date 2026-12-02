@@ -1,5 +1,5 @@
 // M360 s1: the graybox tower, walked by numbers. Run: npx tsx src/app/shimmer/open/ather/tower.test.ts
-import { buildTower, climbGraph, pickLayouts, towerRng, pickTowerSite, towerFromUrl, TOWER_FLOORS, TOWER_LAYOUTS, type Tower, type TowerPoint } from './tower'
+import { buildTower, climbGraph, pickLayouts, towerRng, pickTowerSite, towerFromUrl, floorTag, TOWER_FLOORS, TOWER_LAYOUTS, TOWER_SLAB, type Tower, type TowerPart, type TowerPoint } from './tower'
 import { terrainWorld, type Shape } from '../terrain-world'
 import { createLoco, tickLocomotion, type LocoState } from '../shared/locomotion'
 
@@ -40,10 +40,71 @@ for (const s of seeds) {
     ok(solid / all < 0.35, `${s}: floor ${n}'s far face is ${Math.round(solid / all * 100)}% wall at eye height`)
   }
 }
-// the graph sees a blocked stair foot: mutate one tower (wall the core landing on floor 2) and the climb must stop there
+// ── ★ M360 s3 (Alex 12-02): NO RUNNING STRAIGHT UP. The stairs are offset floor to floor: the door -> roof path crosses every floor ──
+/** same-facing faces sharing a plane and overlapping (area > 0): the z-fight shape (Alex 12-02: the stair underside flickered) */
+function coplanarFights(t: Tower): string[] {
+  const out: string[] = [], E = 1e-6
+  const ax = [['x0', 'x1'], ['y0', 'y1'], ['z0', 'z1']] as const
+  t.parts.forEach((a, ia) => {
+    for (const b of t.solids(a.x0 - 0.01, a.y0 - 0.01, a.z0 - 0.01, a.x1 + 0.01, a.y1 + 0.01, a.z1 + 0.01)) {
+      const ib = t.parts.indexOf(b); if (ib <= ia) continue
+      for (let k = 0; k < 3; k++) for (const side of [0, 1] as const) {
+        const f = ax[k][side]
+        if (Math.abs(a[f] - b[f]) > E) continue
+        const qs = [0, 1, 2].filter(q => q !== k), lo = qs.map(q => Math.max(a[ax[q][0]], b[ax[q][0]])), hi = qs.map(q => Math.min(a[ax[q][1]], b[ax[q][1]]))
+        if (!(hi[0] - lo[0] > E && hi[1] - lo[1] > E)) continue
+        // buried = the side both faces look out to is solid (another part) over the whole overlap: nothing can see either face
+        const out1 = a[f] + (side ? 0.01 : -0.01), I = 1e-3
+        const buried = [[lo[0] + I, lo[1] + I], [hi[0] - I, lo[1] + I], [lo[0] + I, hi[1] - I], [hi[0] - I, hi[1] - I], [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2]].every(([u, v]) => {
+          const pt = [0, 0, 0]; pt[k] = out1; pt[qs[0]] = u; pt[qs[1]] = v
+          return t.solids(pt[0], pt[1], pt[2], pt[0], pt[1], pt[2]).some(q => pt[0] > q.x0 && pt[0] < q.x1 && pt[1] > q.y0 && pt[1] < q.y1 && pt[2] > q.z0 && pt[2] < q.z1)
+        })
+        if (!buried && out.length < 6) out.push(`${a.kind}@${a.floor} / ${b.kind}@${b.floor} share the ${f} plane ${a[f].toFixed(2)}`)
+      }
+    }
+  })
+  return out
+}
+const pointIn = (p: TowerPart, x: number, z: number) => x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1
+for (const s of seeds) {
+  const t = buildTower(s, { x: 0, z: 0 }), g = climbGraph(t)
+  // (1) each floor's leg (landing -> the next flight's foot) is a real crossing: at least 60% of the footprint's width walked
+  for (let n = 0; n < TOWER_FLOORS; n++) ok((g.legs[n] ?? 0) >= 0.6 * t.w, `${s}: floor ${n}'s leg is ${g.legs[n]} m (< ${0.6 * t.w}): the stairs do not make you cross it`)
+  // (2) consecutive flights are far apart, and no two consecutive slabs share a hole: no shaft runs more than one storey
+  for (let n = 0; n + 1 < TOWER_FLOORS; n++) {
+    const a = t.stairs[n], b = t.stairs[n + 1]
+    ok(Math.abs((a.x0 + a.x1) / 2 - (b.x0 + b.x1) / 2) >= t.w / 2, `${s}: floors ${n} and ${n + 1} climb within ${Math.abs(a.x0 - b.x0)} m of each other`)
+    ok(a.x1 <= b.x0 || b.x1 <= a.x0, `${s}: the holes in slabs ${n + 1} and ${n + 2} overlap (a shaft)`)
+  }
+  // (3) every flight spans exactly ONE storey: from inside its floor's slab to the next floor's surface, never higher
+  for (const p of t.parts) if (p.kind === 'stair' && p.floor >= 0)
+    ok(p.y0 >= t.floorY(p.floor) - TOWER_SLAB && p.y1 <= t.floorY(p.floor + 1) + 1e-6, `${s}: a step of floor ${p.floor} runs ${p.y0.toFixed(1)}..${p.y1.toFixed(1)}`)
+  // (4) the climb's route really is that path: each flight's foot is reached only after the leg on its floor
+  const onFloor = (n: number) => g.route.filter(q => Math.abs(q.y - t.floorY(n)) < 1e-6)
+  for (let n = 1; n < TOWER_FLOORS; n++) {
+    const pts = onFloor(n), xs = pts.map(q => q.x)
+    ok(Math.max(...xs) - Math.min(...xs) >= t.w / 2, `${s}: the route on floor ${n} spans only ${(Math.max(...xs) - Math.min(...xs)).toFixed(1)} m across`)
+  }
+  // (5) ★ no z-fight: no two same-facing faces share a plane (the stair underside sat on the slab's bottom plane)
+  const fights = coplanarFights(t)
+  ok(!fights.length, `${s}: coplanar same-facing faces: ${fights.join('; ')}`)
+  // no step's underside is on a slab's underside or on another flight's surface
+  for (const p of t.parts) if (p.kind === 'stair' && p.floor >= 0) ok(!t.parts.some(q => q !== p && (q.kind === 'slab' || q.kind === 'stair') && Math.abs(q.y0 - p.y0) < 1e-6 && pointIn(q, (p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2)), `${s}: a step's underside shares a plane`)
+  // (6) the floor tags (Alex 12-01): the top 3 floors = survivors, the roof = the boss arena, the rest fights
+  ok(t.tags.length === TOWER_FLOORS + 1 && t.tags[TOWER_FLOORS] === 'boss' && t.tags.slice(TOWER_FLOORS - 3, TOWER_FLOORS).every(x => x === 'survivors') && t.tags.slice(0, TOWER_FLOORS - 3).every(x => x === 'fight'), `${s}: tags ${t.tags}`)
+}
+ok(floorTag(0) === 'fight' && floorTag(3) === 'survivors' && floorTag(5) === 'survivors' && floorTag(6) === 'boss', 'floorTag')
+// mutation guard on (5): put one step's bottom back on the slab's bottom plane (the shipped bug) and the scan must see it
+{
+  const t = buildTower('m360-s1', { x: 0, z: 0 }), st = t.parts.find(p => p.kind === 'stair' && p.floor === 2)!
+  st.y0 = t.floorY(2) - TOWER_SLAB
+  ok(coplanarFights(t).length > 0, 'a step on the slab\'s bottom plane was not seen by the z-fight scan')
+}
+
+// the graph sees a blocked stair foot: mutate one tower (wall floor 2's stair foot, core E) and the climb must stop there
 {
   const t = buildTower('m360-s1', { x: 0, z: 0 })
-  for (let j = 0; j < 4; j++) for (let i = 0; i < 6; i++) t.blocked[2][i + j * t.nx] = 1
+  for (let j = 0; j < 5; j++) for (let i = t.nx - 4; i < t.nx; i++) t.blocked[2][i + j * t.nx] = 1
   const g = climbGraph(t)
   ok(g.reached < TOWER_FLOORS && g.perFloor[2] === false, `a walled landing on floor 2 was not seen by the walk graph (${g.reached} ${g.perFloor})`)
 }

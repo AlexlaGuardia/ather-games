@@ -7,9 +7,16 @@
 // ★ PURE (no three, no react). The parts ARE the collision (terrain-world Box) and the render (tower-view.tsx instances
 // one unit cube per part: one draw call, M361 says we are render-bound).
 //
-// THE STAIR CORE (aligned on every floor): two 3 m lanes side by side, a full-height divider between them. An even floor
-// climbs lane A toward +z, an odd floor lane B toward -z (a switchback), so each floor's stair lands on the next floor
-// beside the foot of that floor's stair. A floor's slab has a hole over the lane the stair below it came up.
+// ★ THE STAIRS ARE OFFSET FLOOR TO FLOOR (M360 s3, Alex 12-02: no running straight up to the boss): two stair cores, one on
+// each side of the footprint (W by the door, E across). The ground floor climbs in E, then W, E, W ... so every flight lands
+// across the floor from the next one's foot: you cross each floor (through its fight) to climb on, and no shaft runs more than
+// one storey (consecutive slabs never share a hole). A floor's slab has a hole over the lane the stair below it came up.
+// ★ NO Z-FIGHT (Alex 12-02, the stair underside flickered): a step's bottom sat on the slab's BOTTOM plane (coplanar, both facing
+// down). Now every part standing on a slab starts INSIDE it (fy - TOWER_SLAB/2), the steps are inset off the hole's edges, and the
+// rails never overlap: no two same-facing faces share a plane anywhere (tower.test asserts it over every pair of parts).
+//
+// FLOOR TAGS (Alex 12-01 design, graybox only): the top 3 floors = SURVIVORS (Moglins, helpable; nothing built yet), the roof =
+// the BOSS arena (s2's rooftop zone; the boss itself is a later slice).
 
 import type { Box, Shape } from '../terrain-world'
 
@@ -22,6 +29,12 @@ export type TowerLayout = typeof TOWER_LAYOUTS[number]
 export type PartKind = 'slab' | 'shell' | 'pier' | 'wall' | 'column' | 'stair' | 'rail' | 'rubble'
 export interface TowerPart extends Box { kind: PartKind; floor: number }
 export interface TowerPoint { x: number; y: number; z: number }
+/** what a floor is FOR (Alex 12-01): placeholders until the survivors / the boss are built */
+export type FloorTag = 'fight' | 'survivors' | 'boss'
+export const SURVIVOR_FLOORS = 3
+export const floorTag = (n: number): FloorTag => (n >= TOWER_FLOORS ? 'boss' : n >= TOWER_FLOORS - SURVIVOR_FLOORS ? 'survivors' : 'fight')
+/** a floor's stair: footprint-world rect of its lane and the floor it climbs from */
+export interface TowerStair { floor: number; core: 'W' | 'E'; x0: number; x1: number; z0: number; z1: number }
 export interface Tower {
   seed: string
   /** world corner (min x, min z) of the footprint, and the ground floor's walking surface */
@@ -29,6 +42,10 @@ export interface Tower {
   w: number; d: number; nx: number; nz: number
   floorH: number
   layouts: TowerLayout[]                   // one per floor, ground first
+  /** floor n's tag (0..TOWER_FLOORS, the last = the roof) */
+  tags: FloorTag[]
+  /** floor n's stair (n < TOWER_FLOORS) */
+  stairs: TowerStair[]
   parts: TowerPart[]
   /** slab[n][i + j*nx]: floor n (0..TOWER_FLOORS, the last = the roof) has floor in that cell */
   slab: Uint8Array[]
@@ -43,13 +60,19 @@ export interface Tower {
   solids: (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => TowerPart[]
 }
 
-// ── the core, in footprint metres (x across, z in from the door face) ──
-const LANE_A: [number, number] = [2.5, 5.5], DIVIDER: [number, number] = [5.5, 6], LANE_B: [number, number] = [6, 9]
-const RUN_Z0 = 7, RUN_Z1 = 25                // a stair's 18 m run
-const LAND_LO: [number, number] = [4, RUN_Z0], LAND_HI: [number, number] = [RUN_Z1, 28]
+// ── the cores, in footprint metres (x across, z in from the door face) ──
+const LANE_W: [number, number] = [2.5, 5.5]
+const laneE = (w: number): [number, number] => [w - 5.5, w - 2.5]
+/** floor n climbs in core E when n is even (the ground floor: across from the door), W when odd */
+export const stairCore = (n: number): 'W' | 'E' => (n % 2 === 0 ? 'E' : 'W')
+const laneOf = (n: number, w: number) => (stairCore(n) === 'W' ? LANE_W : laneE(w))
+const RUN_Z0 = 7, RUN_Z1 = 25                // a stair's 18 m run, both cores climb toward +z
+const STAIR_INSET = 0.1                      // the steps stand this far in from the hole's edges (no shared plane)
+const SEAT = TOWER_SLAB / 2                  // a part standing on a slab starts this far INSIDE it (no shared plane)
+const RAIL_T = 0.4, RAIL_H = 1.1
 const DOOR_X: [number, number] = [3, 9]
-/** cells kept clear of layout walls on every floor: the core, its landings and the walk in from the door */
-const reserved = (i: number, j: number) => i >= 1 && i <= 4 && j >= 0 && j <= 14
+/** cells kept clear of layout walls / voids / the collapse on every floor: both cores, their landings, the walk in from the door */
+const reserved = (i: number, j: number, nx: number) => ((i >= 1 && i <= 4) || (i >= nx - 5 && i <= nx - 2)) && j >= 0 && j <= 14
 
 // ── seeded rng ──
 function hashSeed(s: string): number {
@@ -76,7 +99,7 @@ interface Plan { void: Uint8Array; wall: Uint8Array; column: Uint8Array; rubble:
 function planOf(kind: TowerLayout, nx: number, nz: number, rnd: () => number): Plan {
   const N = nx * nz, p: Plan = { void: new Uint8Array(N), wall: new Uint8Array(N), column: new Uint8Array(N), rubble: new Uint8Array(N), collapse: new Uint8Array(N) }
   const cx = nx / 2, cz = nz / 2
-  const set = (a: Uint8Array, i: number, j: number) => { if (i >= 1 && j >= 1 && i < nx - 1 && j < nz - 1 && !reserved(i, j)) a[i + j * nx] = 1 }
+  const set = (a: Uint8Array, i: number, j: number) => { if (i >= 1 && j >= 1 && i < nx - 1 && j < nz - 1 && !reserved(i, j, nx)) a[i + j * nx] = 1 }
   if (kind === 'atrium') {
     // ATRIUM HALL: a big square well in the middle, columns on a 4-cell grid round it
     const h = 4 + Math.floor(rnd() * 2)
@@ -94,12 +117,13 @@ function planOf(kind: TowerLayout, nx: number, nz: number, rnd: () => number): P
     for (let j = 1; j < Math.floor(cz - h + 0.5); j++) if (j !== 2 && j !== 3) set(p.wall, mi + 2, j)          // near arm
     for (let i = 1; i < Math.floor(cx - h + 0.5); i++) if (i !== 2 && i !== 3) set(p.wall, i, r0)                  // west arm
   } else {
-    // HALF COLLAPSED, OPEN TO SKY: the far diagonal half of the slab is gone (and every floor above it: generate() carries
-    // it up), rubble heaped along the break
-    const cut = (nx + nz) / 2 + 1 + Math.floor(rnd() * 3)
+    // HALF COLLAPSED, OPEN TO SKY: the far part of the slab is gone on a slant (and every floor above it: generate() carries
+    // it up), rubble heaped along the break. M360 s3: the break runs across the far side in two steps (the cores, near side, stand),
+    // whole rows at a time: a 1-cell gap with roof on both sides is never made (a rooftop Hollow's ROOF_EDGE corners would miss it)
+    const cut = Math.floor(nz * 0.6) + Math.floor(rnd() * 3)
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-      if (reserved(i, j)) continue
-      const d = i + j - cut
+      if (reserved(i, j, nx)) continue
+      const d = j - cut - (i < cx ? 1 : 0)
       if (d > 0) p.collapse[i + j * nx] = 1
       else if (d > -3 && rnd() < 0.45) set(p.rubble, i, j)
     }
@@ -147,7 +171,15 @@ export function buildTower(seed: string, at: { x: number; z: number }, ground: (
     slab.push(s); blocked.push(b)
   }
   const rise = (n: number) => floorH / Math.ceil(floorH / STEP_MAX_RISE)
-  const holeLane = (n: number) => (n > 0 ? ((n - 1) % 2 === 0 ? LANE_A : LANE_B) : null)   // the lane the stair below came up
+  const holeLane = (n: number) => (n > 0 ? laneOf(n - 1, w) : null)   // the lane the stair below came up
+  // a rail round a hole's open sides: both long sides (the full run, plus the low end's depth) and the low end between them, so no
+  // two rails overlap (no coplanar tops); they stand ON the slab (seated into it, a rail's hole-side face would share the slab edge's
+  // plane, facing the same way)
+  const rails = (n: number, fy: number, hole: [number, number]) => {
+    add('rail', n, hole[0] - RAIL_T, fy, RUN_Z0 - RAIL_T, hole[0], fy + RAIL_H, RUN_Z1)
+    add('rail', n, hole[1], fy, RUN_Z0 - RAIL_T, hole[1] + RAIL_T, fy + RAIL_H, RUN_Z1)
+    add('rail', n, hole[0], fy, RUN_Z0 - RAIL_T, hole[1], fy + RAIL_H, RUN_Z0)
+  }
   for (let n = 0; n <= TOWER_FLOORS; n++) {
     const fy = floorY(n), sy0 = n === 0 ? Math.min(y - 1.5, low - 1) : fy - TOWER_SLAB
     // the slab, less the stair hole (cut as its own rectangle so the merge stays simple)
@@ -183,9 +215,9 @@ export function buildTower(seed: string, at: { x: number; z: number }, ground: (
     // interior blocks: walls and columns full height, rubble low
     for (let k = 0; k < N; k++) if (blocked[n][k]) {
       const i = k % nx, j = Math.floor(k / nx)
-      if (p.column[k]) add('column', n, i * C + 0.5, fy, j * C + 0.5, i * C + 1.5, ceil, j * C + 1.5)
-      else if (p.wall[k]) add('wall', n, i * C + 0.6, fy, j * C + 0.6, i * C + 1.4, ceil, j * C + 1.4)
-      else add('rubble', n, i * C + 0.2, fy, j * C + 0.2, i * C + 1.8, fy + 0.8 + rnd() * 1.4, j * C + 1.8)
+      if (p.column[k]) add('column', n, i * C + 0.5, fy - SEAT, j * C + 0.5, i * C + 1.5, ceil, j * C + 1.5)
+      else if (p.wall[k]) add('wall', n, i * C + 0.6, fy - SEAT, j * C + 0.6, i * C + 1.4, ceil, j * C + 1.4)
+      else add('rubble', n, i * C + 0.2, fy - SEAT, j * C + 0.2, i * C + 1.8, fy + 0.8 + rnd() * 1.4, j * C + 1.8)
     }
     // ★ the shell: sill, piers every 3 cells, lintel. Big window gaps between. Over a collapsed cell: sill + stub pier only.
     const shellRun = (face: 'n' | 's' | 'w' | 'e') => {
@@ -194,7 +226,13 @@ export function buildTower(seed: string, at: { x: number; z: number }, ground: (
         const i = face === 'n' || face === 's' ? c : face === 'w' ? 0 : nx - 1, j = face === 'w' || face === 'e' ? c : face === 'n' ? 0 : nz - 1
         const broken = !s[i + j * nx]
         const a = c * C, b = (c + 1) * C
+        // ★ M360 s3: the corners belong to the n / s runs; a w / e run stops short of their depth there (the corner piers overlapped:
+        // same-facing faces on one plane = z-fight)
+        const ns = face === 'n' || face === 's', cd = (cc: number) => (cc % 3 === 0 ? 0.9 : 0.5), cornerC = face === 'w' ? 0 : nx - 1
+        const lo = !ns && c === 0 ? cd(cornerC) : -Infinity, hi = !ns && c === along - 1 ? d - cd(cornerC) : Infinity
         const box = (y0: number, y1: number, u0 = a, u1 = b) => {
+          u0 = Math.max(u0, lo); u1 = Math.min(u1, hi)
+          if (u1 <= u0) return
           if (face === 'n') add('shell', n, u0, y0, 0, u1, y1, 0.5)
           else if (face === 's') add('shell', n, u0, y0, d - 0.5, u1, y1, d)
           else if (face === 'w') add('shell', n, 0, y0, u0, 0.5, y1, u1)
@@ -203,7 +241,7 @@ export function buildTower(seed: string, at: { x: number; z: number }, ground: (
         const door = n === 0 && face === 'n' && a >= DOOR_X[0] - 1 && b <= DOOR_X[1] + 1
         if (door) { box(fy + 4.5, ceil); continue }
         if (c % 3 === 0) {   // a pier
-          const pier = (y1: number) => { if (face === 'n' || face === 's') add('pier', n, a, fy, face === 'n' ? 0 : d - 0.9, a + 1, y1, face === 'n' ? 0.9 : d); else add('pier', n, face === 'w' ? 0 : w - 0.9, fy, a, face === 'w' ? 0.9 : w, y1, a + 1) }
+          const pier = (y1: number) => { if (face === 'n' || face === 's') add('pier', n, a, fy, face === 'n' ? 0 : d - 0.9, a + 1, y1, face === 'n' ? 0.9 : d); else if (Math.min(a + 1, hi) > Math.max(a, lo)) add('pier', n, face === 'w' ? 0 : w - 0.9, fy, Math.max(a, lo), face === 'w' ? 0.9 : w, y1, Math.min(a + 1, hi)) }
           pier(broken ? fy + 2.5 + rnd() * 2 : ceil)
           if (!broken) box(ceil - 1.5, ceil, a + 1, b)
           box(fy, fy + 1, a + 1, b)
@@ -214,23 +252,17 @@ export function buildTower(seed: string, at: { x: number; z: number }, ground: (
       }
     }
     shellRun('n'); shellRun('s'); shellRun('w'); shellRun('e')
-    // ★ the stair: an even floor climbs lane A toward +z, an odd floor lane B toward -z
-    const lane = n % 2 === 0 ? LANE_A : LANE_B, r = rise(n), steps = Math.round(floorH / r), run = (RUN_Z1 - RUN_Z0) / steps
+    // ★ the stair: this floor's core (E on even floors, W on odd), one lane climbing toward +z. Its steps stand SEAT down inside
+    // this floor's slab (never on its bottom plane: the old flicker) and STAIR_INSET in from the hole they rise through
+    const lane = laneOf(n, w), r = rise(n), steps = Math.round(floorH / r), run = (RUN_Z1 - RUN_Z0) / steps
     for (let k = 1; k <= steps; k++) {
-      const za = n % 2 === 0 ? RUN_Z0 + (k - 1) * run : RUN_Z1 - k * run
-      add('stair', n, lane[0], fy - TOWER_SLAB, za, lane[1], fy + k * r, za + run)
+      const za = RUN_Z0 + (k - 1) * run
+      add('stair', n, lane[0] + STAIR_INSET, fy - SEAT, za, lane[1] - STAIR_INSET, fy + k * r, za + run)
     }
-    // the divider between the lanes, full height; a rail round this floor's hole (its open sides)
-    add('wall', n, DIVIDER[0], fy, RUN_Z0, DIVIDER[1], ceil, RUN_Z1)
-    if (hole) {
-      if (hole === LANE_A) { add('rail', n, 2.1, fy, RUN_Z0, LANE_A[0], fy + 1.1, RUN_Z1); add('rail', n, LANE_A[0], fy, RUN_Z0 - 0.4, LANE_A[1], fy + 1.1, RUN_Z0) }
-      else { add('rail', n, LANE_B[1], fy, RUN_Z0, LANE_B[1] + 0.4, fy + 1.1, RUN_Z1); add('rail', n, LANE_B[0], fy, RUN_Z1, LANE_B[1], fy + 1.1, RUN_Z1 + 0.4) }
-    }
+    if (hole) rails(n, fy, hole)
   }
   // the roof's own hole rail
-  { const n = TOWER_FLOORS, fy = floorY(n), hole = holeLane(n)!
-    if (hole === LANE_A) { add('rail', n, 2.1, fy, RUN_Z0, LANE_A[0], fy + 1.1, RUN_Z1); add('rail', n, LANE_A[0], fy, RUN_Z0 - 0.4, LANE_A[1], fy + 1.1, RUN_Z0) }
-    else { add('rail', n, LANE_B[1], fy, RUN_Z0, LANE_B[1] + 0.4, fy + 1.1, RUN_Z1); add('rail', n, LANE_B[0], fy, RUN_Z1, LANE_B[1], fy + 1.1, RUN_Z1 + 0.4) } }
+  rails(TOWER_FLOORS, floorY(TOWER_FLOORS), holeLane(TOWER_FLOORS)!)
   // the way in: steps down from the door to the land in front of it
   const doorMid = (DOOR_X[0] + DOOR_X[1]) / 2
   let zOut = 0
@@ -241,20 +273,9 @@ export function buildTower(seed: string, at: { x: number; z: number }, ground: (
     add('stair', -1, DOOR_X[0], Math.min(g, hy) - 1.5, -zOut - 0.6, DOOR_X[1], hy, -zOut)
     zOut += 0.6
   }
-  // the route: door, core landing, then each floor's lane foot -> lane top -> landing, to the roof's middle
-  const P = (x: number, yy: number, z: number): TowerPoint => ({ x: at.x + x, y: yy, z: at.z + z })
-  const route: TowerPoint[] = [P(doorMid, ground(at.x + doorMid, at.z - zOut - 2), -zOut - 2), P(doorMid, y, 1), P(4, y, 5)]
-  const aMid = (LANE_A[0] + LANE_A[1]) / 2, bMid = (LANE_B[0] + LANE_B[1]) / 2
-  for (let n = 0; n < TOWER_FLOORS; n++) {
-    if (n % 2 === 0) route.push(P(aMid, floorY(n), RUN_Z0 + 0.4), P(aMid, floorY(n + 1), RUN_Z1 + 1.2), P(bMid, floorY(n + 1), RUN_Z1 + 1.6))
-    else route.push(P(bMid, floorY(n), RUN_Z1 - 0.4), P(bMid, floorY(n + 1), RUN_Z0 - 1.2), P(aMid, floorY(n + 1), RUN_Z0 - 1.6))
-  }
   const roofY = floorY(TOWER_FLOORS)
-  // the roof's middle (or the nearest roof cell to it, if the collapse took the middle)
-  { const rs = slab[TOWER_FLOORS]; let best = -1, bd = Infinity
-    for (let k = 0; k < N; k++) if (rs[k]) { const i = k % nx, j = Math.floor(k / nx), dd = Math.hypot(i + 0.5 - nx / 2, j + 0.5 - nz / 2); if (dd < bd && !reserved(i, j)) { bd = dd; best = k } }
-    const i = best % nx, j = Math.floor(best / nx)
-    route.push(P(12, roofY, route[route.length - 1].z - at.z), P((i + 0.5) * C, roofY, (j + 0.5) * C)) }
+  const stairs: TowerStair[] = Array.from({ length: TOWER_FLOORS }, (_, n) => { const l = laneOf(n, w); return { floor: n, core: stairCore(n), x0: at.x + l[0], x1: at.x + l[1], z0: at.z + RUN_Z0, z1: at.z + RUN_Z1 } })
+  const tags = Array.from({ length: TOWER_FLOORS + 1 }, (_, n) => floorTag(n))
   // the walker's query: an 8 m bucket grid over the footprint
   const B = 8, bx = Math.ceil((w + 40) / B), bz = Math.ceil((d + 40) / B), ox = at.x - 20, oz = at.z - 20
   const buckets: number[][] = Array.from({ length: bx * bz }, () => [])
@@ -278,40 +299,78 @@ export function buildTower(seed: string, at: { x: number; z: number }, ground: (
         }
     return out
   }
-  return { seed, x0: at.x, z0: at.z, y, w, d, nx, nz, floorH, layouts, parts, slab, blocked, floorY, route, door: route[1], roofY, solids }
+  const t: Tower = { seed, x0: at.x, z0: at.z, y, w, d, nx, nz, floorH, layouts, tags, stairs, parts, slab, blocked, floorY, route: [], door: { x: 0, y, z: 0 }, roofY, solids }
+  // ★ the route = the walk graph's own path (M360 s3): door -> across floor 0 to its stair (core E) -> up -> across floor 1 to core W
+  // ... -> the roof's middle. Each floor's leg follows the graph's cells, so it goes round the voids, walls and rails
+  const P = (x: number, yy: number, z: number): TowerPoint => ({ x: at.x + x, y: yy, z: at.z + z })
+  const g = climbGraph(t)
+  t.route = [P(doorMid, ground(at.x + doorMid, at.z - zOut - 2), -zOut - 2), P(doorMid, y, 1), ...g.route]
+  t.door = t.route[1]
+  return t
 }
 
-/** The walk graph: floor cells you can stand in, 4-way on a floor, plus each floor's stair from its foot cell to its
- *  landing cell on the floor above. Returns the highest floor reached from the door (TOWER_FLOORS = the roof). */
-export function climbGraph(t: Tower): { reached: number; perFloor: boolean[] } {
-  const { nx, nz, slab, blocked } = t, C = TOWER_CELL
-  const cellOf = (x: number, z: number) => Math.floor((x - t.x0) / C) + Math.floor((z - t.z0) / C) * nx
-  const free = (n: number, k: number) => k >= 0 && k < nx * nz && slab[n][k] && !blocked[n][k] && !inHole(n, k)
-  const inHole = (n: number, k: number) => {   // the cells fully inside this floor's stair hole are no floor
+/** The walk graph (M360 s3): the floor cells a keeper can stand in (slab under, not in a stair hole, nothing but floor at body
+ *  height), 4-way on a floor; each floor's stair joins its foot cell to its landing cell on the floor above. From the door it walks
+ *  the SHORTEST way across each floor to that floor's stair, then up, to the roof's middle. `legs[n]` = metres walked on floor n
+ *  (the offset-stair rule: it must cross the floor); `route` = the walker's waypoints (the corners of each leg + the flights). */
+export interface ClimbGraph { reached: number; perFloor: boolean[]; legs: number[]; route: TowerPoint[] }
+export function climbGraph(t: Tower): ClimbGraph {
+  const { nx, nz, slab, blocked } = t, C = TOWER_CELL, N = nx * nz
+  const cellOf = (x: number, z: number) => { const i = Math.floor((x - t.x0) / C), j = Math.floor((z - t.z0) / C); return i < 0 || j < 0 || i >= nx || j >= nz ? -1 : i + j * nx }
+  const ctr = (k: number) => ({ x: t.x0 + ((k % nx) + 0.5) * C, z: t.z0 + (Math.floor(k / nx) + 0.5) * C })
+  const inHole = (n: number, k: number) => {   // a cell whose middle is over this floor's stair hole is no floor
     if (n === 0) return false
-    const lane = (n - 1) % 2 === 0 ? LANE_A : LANE_B, i = k % nx, j = Math.floor(k / nx)
-    return (i + 0.5) * C > lane[0] && (i + 0.5) * C < lane[1] && (j + 0.5) * C > RUN_Z0 && (j + 0.5) * C < RUN_Z1
+    const h = t.stairs[n - 1], c = ctr(k)
+    return c.x > h.x0 && c.x < h.x1 && c.z > h.z0 && c.z < h.z1
   }
-  const aMid = (LANE_A[0] + LANE_A[1]) / 2 + t.x0, bMid = (LANE_B[0] + LANE_B[1]) / 2 + t.x0
-  const foot = (n: number) => (n % 2 === 0 ? cellOf(aMid, t.z0 + RUN_Z0 - 1) : cellOf(bMid, t.z0 + RUN_Z1 + 1))
-  const land = (n: number) => (n % 2 === 0 ? cellOf(aMid, t.z0 + RUN_Z1 + 1) : cellOf(bMid, t.z0 + RUN_Z0 - 1))   // on floor n+1
+  const clear = (n: number, k: number) => { const c = ctr(k), fy = t.floorY(n), H = 0.45; return !t.solids(c.x - H, fy + 0.4, c.z - H, c.x + H, fy + 1.8, c.z + H).some(b => b.kind !== 'slab') }
+  const free = (n: number, k: number) => k >= 0 && k < N && !!slab[n][k] && !blocked[n][k] && !inHole(n, k) && clear(n, k)
+  const mid = (s: TowerStair) => (s.x0 + s.x1) / 2
+  const foot = (n: number) => cellOf(mid(t.stairs[n]), t.stairs[n].z0 - 1.5)
+  const land = (n: number) => cellOf(mid(t.stairs[n]), t.stairs[n].z1 + 1.5)   // on floor n+1
+  // the roof's middle: the free roof cell nearest the footprint's middle
+  const roofMid = () => { let best = -1, bd = Infinity
+    for (let k = 0; k < N; k++) { const i = k % nx, j = Math.floor(k / nx), dd = Math.hypot(i + 0.5 - nx / 2, j + 0.5 - nz / 2); if (dd < bd && free(TOWER_FLOORS, k)) { bd = dd; best = k } }
+    return best }
+  /** the shortest 4-way path a -> b on floor n (cells), or null */
+  const path = (n: number, a: number, b: number): number[] | null => {
+    if (b < 0) return null
+    const from = new Int32Array(N).fill(-2), q = [a]; from[a] = -1
+    for (let h = 0; h < q.length; h++) {
+      const k = q[h]; if (k === b) break
+      const i = k % nx
+      for (const m of [i > 0 ? k - 1 : -1, i < nx - 1 ? k + 1 : -1, k - nx, k + nx]) if (m >= 0 && m < N && from[m] === -2 && free(n, m)) { from[m] = k; q.push(m) }
+    }
+    if (from[b] === -2) return null
+    const out: number[] = []
+    for (let k = b; k !== -1; k = from[k]) out.push(k)
+    return out.reverse()
+  }
+  const route: TowerPoint[] = [], legs: number[] = [], perFloor: boolean[] = []
+  const corners = (n: number, cells: number[]) => {   // the leg's corner cells as waypoints
+    const fy = t.floorY(n)
+    cells.forEach((k, idx) => {
+      const prev = cells[idx - 1], next = cells[idx + 1]
+      if (prev === undefined || next === undefined || next - k !== k - prev) { const c = ctr(k); route.push({ x: c.x, y: fy, z: c.z }) }
+    })
+  }
   let start = cellOf(t.x0 + (DOOR_X[0] + DOOR_X[1]) / 2, t.z0 + 1), reached = -1
-  const perFloor: boolean[] = []
   for (let n = 0; n <= TOWER_FLOORS; n++) {
     if (!free(n, start)) { perFloor.push(false); break }
     reached = n
-    if (n === TOWER_FLOORS) { perFloor.push(true); break }
-    const seen = new Uint8Array(nx * nz), q = [start]; seen[start] = 1
-    while (q.length) {
-      const k = q.pop()!, i = k % nx
-      for (const m of [i > 0 ? k - 1 : -1, i < nx - 1 ? k + 1 : -1, k - nx, k + nx]) if (free(n, m) && !seen[m]) { seen[m] = 1; q.push(m) }
-    }
-    const ok = !!seen[foot(n)]
-    perFloor.push(ok)
-    if (!ok) break
+    const goal = n === TOWER_FLOORS ? roofMid() : foot(n)
+    const cells = path(n, start, goal)
+    perFloor.push(!!cells)
+    if (!cells) break
+    legs.push((cells.length - 1) * C)
+    corners(n, cells)
+    if (n === TOWER_FLOORS) break
+    // the flight: onto the first step, up the lane, out onto the landing
+    const s = t.stairs[n], x = mid(s)
+    route.push({ x, y: t.floorY(n), z: s.z0 - 0.6 }, { x, y: t.floorY(n), z: s.z0 + 0.4 }, { x, y: t.floorY(n + 1), z: s.z1 + 0.9 })
     start = land(n)
   }
-  return { reached, perFloor }
+  return { reached, perFloor, legs, route }
 }
 
 /** Where to stand the tower near a point: the flattest clear spot on a ring round it (deterministic). */
@@ -330,8 +389,8 @@ export function pickTowerSite(cx: number, cz: number, ground: (x: number, z: num
 
 /** M360 s2: the roof's stair hole (world rect, the rail round it included): no rooftop Hollow stands in it */
 export function roofHole(t: Tower): { x0: number; z0: number; x1: number; z1: number } {
-  const hole = (TOWER_FLOORS - 1) % 2 === 0 ? LANE_A : LANE_B
-  return { x0: t.x0 + Math.min(hole[0], 2.1) - 0.4, z0: t.z0 + RUN_Z0 - 0.4, x1: t.x0 + hole[1] + 0.4, z1: t.z0 + RUN_Z1 + 0.4 }
+  const h = t.stairs[TOWER_FLOORS - 1]
+  return { x0: h.x0 - RAIL_T - 0.4, z0: h.z0 - RAIL_T, x1: h.x1 + RAIL_T + 0.4, z1: h.z1 + 0.4 }
 }
 
 /** ?tower=1 (M360 s1): the graybox tower, off by default. */

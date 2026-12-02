@@ -4,7 +4,8 @@ import { roofOf, roofGeo, roofTerrain, roofWalk, roofCell, roofUnder, roofFree, 
 import { GROUND_GEO, newBook, tickBook, hearClaim, zoneAt, stepOwners } from './zone-owner'
 import { encodeRows, decodeRows, applyRows, settleRunners, enterBubbles, type ZHollow } from './zone-fight'
 import { buildTower, roofHole, TOWER_SEED, TOWER_FLOORS } from '../ather/tower'
-import { newCombat, spawnHollow, populate, stepCombat, type Terrain } from '../ather/combat'
+import { newCombat, spawnHollow, populate, stepCombat, groundEntry, type Terrain } from '../ather/combat'
+import { aimPoint } from '../ather/combat-casts'
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
 
@@ -145,6 +146,32 @@ ok(roofTerrain(flat, []) === flat, 'no roofs = the land as it was')
   ok(tk.took.length === ROOF_HOLLOWS && (B.hollows as ZHollow[]).every(h => h.by === undefined), `B runs them now (took ${tk.took.length})`)
   const half = (B.hollows as ZHollow[]).find(h => h.id === A.hollows[2].id)
   ok(!!half && half.hp === A.hollows[2].hp, `hp kept across the hand (${half?.hp} = ${A.hollows[2].hp})`)
+}
+
+// ── ★ M360 s3: a ray fired INSIDE a floor meets that floor's walls / slabs, never the roof plane (it used to stop at once) ──
+{
+  const fy = t.floorY(2) + 1.6, z = t.z0 + t.d / 2 + 0.3
+  // floor 2, eye height, straight across the footprint toward +x from just inside the W shell
+  const ax = t.x0 + 1.5, bx = t.x0 + t.w + 10
+  const e = groundEntry(T, ax, fy, z, bx, fy, z)
+  const hitX = e === null ? null : ax + (bx - ax) * e
+  ok(e !== null && e > 0.02, `a round across floor 2 flies on (entry ${e?.toFixed(3)}, at x ${hitX?.toFixed(1)}; the roof plane is ${(r.y - fy).toFixed(1)} m above it)`)
+  ok(hitX !== null && hitX > ax + 0.5 && hitX <= t.x0 + t.w + 1e-6, `and stops at a part of the tower (x ${hitX?.toFixed(1)} in ${t.x0}..${t.x0 + t.w})`)
+  { // the hit point touches a part: a box within a hair of it
+    const hx = hitX ?? 0, near = t.solids(hx - 0.01, fy - 0.01, z - 0.01, hx + 0.02, fy + 0.01, z + 0.01)
+    ok(near.length > 0, `the stop is on a tower part (${near.map(b => b.kind).join(',')})`) }
+  // mutation-shaped guard: with the roof terrain's ray fields taken away (the shipped bug), the same round stops at its start
+  const bug: Terrain = { heightAt: T.heightAt, walkable: T.walkable }
+  ok(groundEntry(bug, ax, fy, z, bx, fy, z) === 0, 'without the ray fields the round dies at once (the bug the fields fix)')
+  // up into the ceiling: a ray from floor 2 straight up stops at slab 3's underside, not at the roof
+  const cx = t.x0 + t.w / 2, cz = t.z0 + 4   // near band, over slab everywhere
+  const up = groundEntry(T, cx, fy, cz, cx, fy + 100, cz)
+  ok(up !== null && Math.abs(fy + 100 * up - (t.floorY(3) - 0.5)) < 0.05, `a shot straight up meets the ceiling (y ${up === null ? null : (fy + 100 * up).toFixed(2)}, slab 3 under ${t.floorY(3) - 0.5})`)
+  // a cast's aim on floor 2 lands on floor 2 (looking down ahead), not on the roof
+  const ap = aimPoint(T, { x: cx, y: fy, z: cz }, { x: 0.6, y: -0.8, z: 0 }, 20)
+  ok(Math.abs(ap.y - t.floorY(2)) < 0.1, `a cast aimed down on floor 2 meets floor 2 (y ${ap.y.toFixed(2)}, floor ${t.floorY(2)})`)
+  // off the footprint nothing changed: the ray's ground is the land
+  ok(groundEntry(T, r.x1 + 5, 1, mid.z, r.x1 + 40, 1, mid.z) === null && groundEntry(T, r.x1 + 5, 1, mid.z, r.x1 + 40, -1, mid.z) !== null, 'off the footprint: the land, as before')
 }
 
 console.log(fails ? `\n${fails} FAILED` : '\nALL PASS')

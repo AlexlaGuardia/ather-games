@@ -32,6 +32,11 @@ export interface Terrain {
   walkable: (x: number, z: number) => boolean
   /** M117 s3: the structures (buildings, solid placed pieces) a Hollow steers round and a shot stops on (obstacles.ts). Unset = none. */
   structures?: Structures
+  /** BETA M360 s3: the ground a RAY meets, where it differs from heightAt (a tower's footprint: Hollows stand on the roof, a round
+   *  fired inside a floor flies over the land, its floors and walls are raySolid's). Unset = heightAt. */
+  rayGround?: (x: number, z: number) => number
+  /** BETA M360 s3: where along a→b (0..1) the segment first enters a solid (a tower's slabs, walls, stairs), or null */
+  raySolid?: (ax: number, ay: number, az: number, bx: number, by: number, bz: number) => number | null
 }
 
 /** M120 s2: 'pooler' = the MERGING Hollow (a build word; its in-world name is @lark's). Low, plated, many-legged. */
@@ -730,15 +735,17 @@ export function throughGround(T: Terrain, ax: number, ay: number, az: number, bx
  *  is found on throughGround's RAY_STEP march, then bisected against the sample before it (to ~1/256 of a march step), so a
  *  round can be tested against what stands in front of that point before the ground stops it. */
 export function groundEntry(T: Terrain, ax: number, ay: number, az: number, bx: number, by: number, bz: number): number | null {
-  const L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(L / RAY_STEP))
-  const under = (t: number) => ay + (by - ay) * t < T.heightAt(ax + (bx - ax) * t, az + (bz - az) * t)
+  const L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(L / RAY_STEP)), H = T.rayGround ?? T.heightAt
+  const under = (t: number) => ay + (by - ay) * t < H(ax + (bx - ax) * t, az + (bz - az) * t)
+  const solid = T.raySolid ? T.raySolid(ax, ay, az, bx, by, bz) : null   // M360 s3: a tower's floor / wall in the way
   for (let k = 1; k <= n; k++) {
+    if (solid !== null && solid <= (k - 1) / n) return solid
     if (!under(k / n)) continue
     let lo = (k - 1) / n, hi = k / n
     for (let i = 0; i < 8; i++) { const m = (lo + hi) / 2; if (under(m)) hi = m; else lo = m }
-    return lo
+    return solid !== null ? Math.min(solid, lo) : lo
   }
-  return null
+  return solid
 }
 
 /** Closest approach of segment a→b to point p, squared. */

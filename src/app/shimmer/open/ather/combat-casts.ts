@@ -77,17 +77,24 @@ export function firstOnRay(c: Combat, T: Terrain, eye: V3, dir: V3, range: numbe
     if (!best || t < best.t) best = { h, t }
   }
   if (best) {   // the ground in between hides it
-    for (let s = 0.5; s < best.t; s += 0.5) if (eye.y + dir.y * s < T.heightAt(eye.x + dir.x * s, eye.z + dir.z * s)) return null
+    const H = T.rayGround ?? T.heightAt   // M360 s3: inside a tower the ray's ground is the land, its floors and walls are raySolid's
+    for (let s = 0.5; s < best.t; s += 0.5) if (eye.y + dir.y * s < H(eye.x + dir.x * s, eye.z + dir.z * s)) return null
+    if (T.raySolid && T.raySolid(eye.x, eye.y, eye.z, eye.x + dir.x * best.t, eye.y + dir.y * best.t, eye.z + dir.z * best.t) !== null) return null
   }
   return best
 }
 
 /** Where the aim meets the ground, no further than `range` (or the point at `range` above it). */
 export function aimPoint(T: Terrain, eye: V3, dir: V3, range: number): V3 {
+  // M360 s3: inside a tower the aim meets the floor / wall you're by (raySolid), not the roof plane over the footprint
+  const solid = T.raySolid ? T.raySolid(eye.x, eye.y, eye.z, eye.x + dir.x * range, eye.y + dir.y * range, eye.z + dir.z * range) : null
+  const H = T.rayGround ?? T.heightAt
   for (let s = 0.5; s <= range; s += 0.5) {
-    const x = eye.x + dir.x * s, z = eye.z + dir.z * s, y = eye.y + dir.y * s, g = T.heightAt(x, z)
+    if (solid !== null && solid * range <= s) { const q = solid * range; return { x: eye.x + dir.x * q, y: eye.y + dir.y * q, z: eye.z + dir.z * q } }
+    const x = eye.x + dir.x * s, z = eye.z + dir.z * s, y = eye.y + dir.y * s, g = H(x, z)
     if (y <= g) return { x, y: g, z }
   }
+  if (solid !== null) { const q = solid * range; return { x: eye.x + dir.x * q, y: eye.y + dir.y * q, z: eye.z + dir.z * q } }
   const x = eye.x + dir.x * range, z = eye.z + dir.z * range
   return { x, y: T.heightAt(x, z), z }
 }
