@@ -17,12 +17,22 @@ export const UI2_DIR = '/open/ui2'
 export const UI2_FRAME = { src: `${UI2_DIR}/frame.webp`, slice: 72, border: 36 } as const
 export const UI2_SLOT = { empty: `${UI2_DIR}/slot-empty.webp`, hover: `${UI2_DIR}/slot-hover.webp`, selected: `${UI2_DIR}/slot-selected.webp` } as const
 export const UI2_PLAQUE = `${UI2_DIR}/plaque.webp`
-/** The four items whose icons s2 redid. Every other item keeps its icon (the rest of the set is the next slice). */
+/** The redone icons: s2's four + s4's eight (the rest of the pilot bag: the waymark, the three other element gems, the four
+ *  condiments), each re-rendered off the item's own code-drawn svg. Every other item keeps its icon until its slice. */
 export const UI2_ICONS: Readonly<Record<string, string>> = {
   raw_mana_shard: `${UI2_DIR}/icon-shard.webp`,
   earth_crystal: `${UI2_DIR}/icon-dinloid.webp`,
   golden_tonic: `${UI2_DIR}/icon-glaze.webp`,
   kael_invite: `${UI2_DIR}/icon-note.webp`,
+  // M362 s4 (tools/art/m362/kit_render.py icon <state>)
+  waymark: `${UI2_DIR}/icon-waymark.webp`,
+  water_crystal: `${UI2_DIR}/icon-aqual.webp`,
+  violet_crystal: `${UI2_DIR}/icon-fuli.webp`,
+  storm_crystal: `${UI2_DIR}/icon-rhyloid.webp`,
+  fuli_powder: `${UI2_DIR}/icon-fulipowder.webp`,
+  aqual_sauce: `${UI2_DIR}/icon-aqualsauce.webp`,
+  storm_broth: `${UI2_DIR}/icon-stormbroth.webp`,
+  shard_salt: `${UI2_DIR}/icon-shardsalt.webp`,
 }
 /** The icon to show for an item: the kit's when the flag is on and the kit has one, else the item's own. */
 export const ui2Icon = (id: string, own: string, kit: boolean): string => (kit && UI2_ICONS[id]) || own

@@ -1,4 +1,4 @@
-// ── M362 s3 (desktop 1280x800): the PACK (Bag tab) reskin behind ?ui2=1.
+// ── M362 s3+s4 (desktop 1280x800): the PACK (Bag tab) reskin behind ?ui2=1.
 // Fresh browser context (never Alex's save), a bag holding the four kit items + others, garden at 14:00.
 // OFF: today's pack, untouched (no kit frame, no kit slot, the old plaque colour). ON: the frame's border-image is the kit
 // frame and the image loads, the slot tiles hover + select, the "Bag" title is gold with a glow, the four redone icons show.
@@ -55,6 +55,7 @@ const look = (p: any) => p.evaluate(() => {
     kitSlots: pan.querySelectorAll('.ui2-slot').length, slots: pan.querySelectorAll('[data-slot]').length,
     title: cs ? { color: cs.color, shadow: cs.textShadow } : null,
     imgs: [...pan.querySelectorAll('img')].map(i => (i as HTMLImageElement).getAttribute('src') ?? ''),
+    slotImgs: [...pan.querySelectorAll('[data-slot] img')].map(i => (i as HTMLImageElement).getAttribute('src') ?? ''),
     label: (() => { const l = pan.querySelector('[data-ui2-label]') as HTMLElement | null; return l ? getComputedStyle(l).textShadow : '' })() }
 })
 const bgOf = (p: any, at: number) => p.evaluate((at: number) => getComputedStyle(document.querySelector(`[data-panel="pack-bag"] [data-slot="${at}"]`) as HTMLElement).backgroundImage, at) as Promise<string>
@@ -68,6 +69,8 @@ try {
     ok(l.frame === '' && l.kitSlots === 0 && l.slots === 32, `off: no kit frame, no kit slot, 32 slots (${l.kitSlots}/${l.slots})`)
     ok(!!l.title && l.title.color === 'rgb(246, 228, 194)', `off: the old plaque title colour (${l.title?.color})`)
     ok(!l.imgs.some(s => s.includes('/open/ui2/')), 'off: no kit icon')
+    // M362 s4: flag off, every bag item shows its own (old) icon
+    ok(l.slotImgs.length === IDS.length + 1 && l.slotImgs.every(s => s.startsWith('/open/icons/')), `off: all ${l.slotImgs.length} bag item icons are today's /open/icons/ (${l.slotImgs.filter(s => !s.startsWith('/open/icons/')).join(',') || 'none other'})`)
     await shot(p, 'off-screen'); await shot(p, 'off-panel', '[data-panel="pack-bag"]')
     r.off = await fps(p, 6000); console.log(`  READING off: Bag open fps ${r.off.toFixed(1)}`)
     await p.close()
@@ -86,6 +89,12 @@ try {
     ok(/rgba\(255, 200, 96/.test(l.label), 'on: section labels carry the gold glow')
     const kitIcons = ['icon-shard', 'icon-dinloid', 'icon-glaze', 'icon-note'].filter(k => l.imgs.some(s => s.includes(k)))
     ok(kitIcons.length === 4, `on: the four redone icons show (${kitIcons.join(',')})`)
+    // M362 s4: every bag item (the 11 + the waymark) resolves to a kit icon, none to an old path, and each image decoded
+    const old = l.slotImgs.filter(s => !s.startsWith('/open/ui2/icon-'))
+    ok(l.slotImgs.length === IDS.length + 1 && old.length === 0, `on: all ${l.slotImgs.length} bag item icons are kit icons (old: ${old.join(',') || 'none'})`)
+    ok(new Set(l.slotImgs).size === l.slotImgs.length, `on: ${new Set(l.slotImgs).size} distinct kit icons`)
+    const bad = await p.evaluate(() => [...document.querySelectorAll('[data-panel="pack-bag"] [data-slot] img')].filter(i => !(i as HTMLImageElement).complete || (i as HTMLImageElement).naturalWidth !== 96).map(i => i.getAttribute('src')))
+    ok(bad.length === 0, `on: every kit icon loaded at 96 px (${bad.join(',') || 'all'})`)
     // slot states: empty, hover, selected (an empty bag slot for hover, the shard for select)
     const emptyAt = 31, shardAt = 1
     ok(/slot-empty\.webp/.test(await bgOf(p, emptyAt)), 'on: an empty slot = slot-empty tile')

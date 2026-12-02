@@ -18,8 +18,16 @@ for (const id of Object.keys(UI2_ICONS)) {
   ok(ui2Icon(id, 'own.svg', true) === UI2_ICONS[id], `${id} kit icon with flag`)
   ok(ui2Icon(id, 'own.svg', false) === 'own.svg', `${id} own icon without flag`)
 }
-ok(Object.keys(UI2_ICONS).length === 4, 'four redone icons')
-ok(ui2Icon('waymark', '/open/icons/waymark.svg', true) === '/open/icons/waymark.svg', 'an item outside the kit keeps its icon')
+ok(Object.keys(UI2_ICONS).length === 12, 'twelve redone icons (s2 four + s4 eight)')
+ok(ui2Icon('repeater', '/open/icons/repeater.svg', true) === '/open/icons/repeater.svg', 'an item outside the kit keeps its icon')
+// M362 s4: every item in the pilot bag (scripts/m362-pack-ui2-check.mts IDS + the waymark) has a kit icon, and each one
+// replaces a real own icon (an svg in public/), so the flag-off pack shows today's
+const PILOT_BAG = ['waymark', 'raw_mana_shard', 'water_crystal', 'earth_crystal', 'violet_crystal', 'storm_crystal', 'fuli_powder', 'golden_tonic', 'aqual_sauce', 'kael_invite', 'storm_broth', 'shard_salt']
+for (const id of PILOT_BAG) {
+  ok(ui2Icon(id, itemDef(id).icon, true).startsWith('/open/ui2/'), `${id}: kit icon in the pilot bag`)
+  ok(existsSync(`public${itemDef(id).icon}`) && ui2Icon(id, itemDef(id).icon, false) === itemDef(id).icon, `${id}: flag off = its own icon`)
+}
+ok(new Set(Object.values(UI2_ICONS)).size === Object.keys(UI2_ICONS).length, 'no two items share a kit icon')
 // every kit file the code names is in public/
 const files = [UI2_FRAME.src, UI2_PLAQUE, ...Object.values(UI2_SLOT), ...Object.values(UI2_ICONS)]
 for (const f of files) ok(existsSync(`public${f}`), `public${f} exists`)

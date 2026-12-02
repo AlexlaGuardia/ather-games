@@ -363,6 +363,97 @@ elif PART == 'icon':
         bpy.ops.mesh.primitive_cylinder_add(radius=0.075, depth=0.03, location=(0.27, -0.2, 0.06), vertices=24)
         w = bpy.context.object; w.rotation_euler = (0, math.radians(-14), 0); w.data.materials.append(wax)
         bv = w.modifiers.new('b', 'BEVEL'); bv.width = 0.012; bv.segments = 3
+    # ── M362 s4: the rest of the pilot bag, off each item's own code-drawn icon (public/open/icons/<id>.svg): same
+    #    shapes + colours, re-rendered in the kit style (ink outline, crystals and glows lit from within).
+    elif I in ('aqual', 'fuli', 'rhyloid'):
+        # the three element gems on their bases (svg: Aqual pearl on pale sandstone, Fuli ruby one big point, Rhyloid packed pale blue on dark rock)
+        if I == 'aqual':
+            g = glass('aq', '#f4eef6', '#ffd6ea', 0.9); stone_base(0.42, '#d2c2a4')
+            g2 = glass('aq2', '#dceaff', '#bcd8ff', 1.0)
+            shard((0.0, 0, -0.05), 0.15, 0.48, (0, 4, 0), g); shard((-0.2, 0.04, -0.08), 0.12, 0.36, (0, -30, 8), g2)
+            shard((0.21, -0.02, -0.08), 0.12, 0.34, (0, 30, -6), g2); shard((-0.36, 0.0, -0.12), 0.08, 0.18, (0, -50, 0), g)
+            shard((0.37, 0.0, -0.12), 0.08, 0.16, (0, 50, 0), g)
+        elif I == 'fuli':
+            g = glass('fu', '#b8142a', '#ff2236', 0.9); stone_base(0.42, '#7a6448')
+            shard((0.02, 0, -0.06), 0.22, 0.62, (0, 4, 0), g)
+            shard((-0.26, 0.04, -0.12), 0.1, 0.16, (0, -30, 10), g); shard((0.28, -0.02, -0.12), 0.09, 0.14, (0, 32, -5), g)
+        else:
+            g = glass('rh', '#7fb2ee', '#ffb54a', 0.3); stone_base(0.42, '#3e3a36')
+            for (x, r, h, t) in ((-0.17, 0.11, 0.42, -12), (0.0, 0.13, 0.56, 2), (0.16, 0.11, 0.46, 14), (-0.29, 0.08, 0.24, -28), (0.29, 0.08, 0.22, 30)):
+                shard((x, 0.0, -0.07), r, h, (0, t, 0), g)
+    elif I in ('fulipowder', 'shardsalt'):
+        # a heap in a shallow clay dish (svg: fuli-powder = ruby, glowing a little; shard-salt = cloudy white, only glints)
+        clay, _, N, L, b = mat('dish'); b.inputs['Base Color'].default_value = hexc('#8a5432'); b.inputs['Roughness'].default_value = 0.8
+        bpy.ops.mesh.primitive_cylinder_add(radius=0.44, depth=0.12, location=(0, 0, -0.18), vertices=48)
+        d = bpy.context.object; d.data.materials.append(clay)
+        bv = d.modifiers.new('b', 'BEVEL'); bv.width = 0.03; bv.segments = 3; bpy.ops.object.shade_smooth()
+        if I == 'fulipowder':
+            hm, _, N2, L2, b2 = mat('pow'); b2.inputs['Base Color'].default_value = hexc('#d42234'); b2.inputs['Roughness'].default_value = 0.95
+            b2.inputs['Emission Color'].default_value = hexc('#ff2a3a'); b2.inputs['Emission Strength'].default_value = 0.25
+        else:
+            hm, _, N2, L2, b2 = mat('salt'); b2.inputs['Base Color'].default_value = hexc('#e4e6ee'); b2.inputs['Roughness'].default_value = 0.6
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=0.36, location=(0, 0, -0.12), segments=32, ring_count=16)
+        h = bpy.context.object; h.scale = (1.0, 1.0, 0.62); h.data.materials.append(hm); bpy.ops.object.shade_smooth()
+        tex = bpy.data.textures.new('heapn', 'CLOUDS'); tex.noise_scale = 0.08
+        dm = h.modifiers.new('grain', 'DISPLACE'); dm.texture = tex; dm.strength = 0.07
+        if I == 'shardsalt':
+            g = glass('glint', '#f4f6ff', '#e6ecff', 0.8)
+            for (x, y, z) in ((-0.14, -0.16, 0.0), (0.1, -0.2, -0.02), (0.02, -0.06, 0.08), (-0.2, 0.02, 0.02), (0.2, -0.04, 0.0)):
+                bpy.ops.mesh.primitive_cube_add(size=0.045, location=(x, y, z), rotation=[math.radians(random.uniform(0, 90)) for _ in range(3)])
+                bpy.context.object.data.materials.append(g)
+    elif I in ('aqualsauce', 'stormbroth'):
+        # a clay pot holding the infusion (svg: aqual-sauce = pearl-white blushed pink; storm-broth = pale-blue broth, a spark, steam)
+        clay, _, N, L, b = mat('pot'); b.inputs['Base Color'].default_value = hexc('#b8794a'); b.inputs['Roughness'].default_value = 0.8
+        prof = [(0.0, -0.34), (0.24, -0.34), (0.36, -0.2), (0.38, 0.0), (0.33, 0.14), (0.3, 0.18), (0.33, 0.22), (0.3, 0.24)]
+        bm = bmesh.new(); seg = 32; rings = []
+        for (r, z) in prof:
+            rings.append([bm.verts.new((r * math.cos(2 * math.pi * k / seg), r * math.sin(2 * math.pi * k / seg), z)) for k in range(seg)])
+        for a, bb in zip(rings, rings[1:]):
+            for k in range(seg):
+                bm.faces.new((a[k], a[(k + 1) % seg], bb[(k + 1) % seg], bb[k]))
+        me = bpy.data.meshes.new('pot'); bm.to_mesh(me); pot = bpy.data.objects.new('pot', me); sc.collection.objects.link(pot)
+        me.materials.append(clay)
+        for p in me.polygons: p.use_smooth = True
+        if I == 'aqualsauce':
+            lm, _, N2, L2, b2 = mat('sauce'); b2.inputs['Base Color'].default_value = hexc('#f6eef4'); b2.inputs['Roughness'].default_value = 0.2
+            b2.inputs['Emission Color'].default_value = hexc('#ffd6ea'); b2.inputs['Emission Strength'].default_value = 0.35
+        else:
+            lm, _, N2, L2, b2 = mat('broth'); b2.inputs['Base Color'].default_value = hexc('#5aa6ec'); b2.inputs['Roughness'].default_value = 0.6
+            b2.inputs['Emission Color'].default_value = hexc('#6fb4f0'); b2.inputs['Emission Strength'].default_value = 0.5
+        bpy.ops.mesh.primitive_cylinder_add(radius=0.3, depth=0.02, location=(0, 0, 0.2), vertices=32)
+        bpy.context.object.data.materials.append(lm)
+        if I == 'aqualsauce':
+            # a thick sauce: a soft dome standing a little proud of the rim, with a blue drip down the pot
+            bpy.ops.mesh.primitive_uv_sphere_add(radius=0.29, location=(0, 0, 0.2), segments=32, ring_count=16)
+            dm_ = bpy.context.object; dm_.scale = (1, 1, 0.28); dm_.data.materials.append(lm); bpy.ops.object.shade_smooth()
+            bl, _, N3, L3, b3 = mat('blush'); b3.inputs['Base Color'].default_value = hexc('#bcd8ff'); b3.inputs['Emission Color'].default_value = hexc('#bcd8ff'); b3.inputs['Emission Strength'].default_value = 0.4
+            bpy.ops.mesh.primitive_uv_sphere_add(radius=0.04, location=(-0.1, -0.31, 0.15))
+            t = bpy.context.object; t.scale = (0.9, 0.7, 2.0); t.data.materials.append(bl); bpy.ops.object.shade_smooth()
+        else:
+            # the spark over the broth (amber, lit from within) + two wisps of steam
+            sp = glass('spark', '#ffd27a', '#ffb54a', 3.0)
+            # a four-point spark standing over the broth, facing the camera
+            for rz in (0, 90):
+                bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=0.05, depth=0.34, location=(0.0, -0.02, 0.46), rotation=(0, math.radians(rz), 0))
+                c = bpy.context.object; c.scale = (1, 0.4, 1); c.data.materials.append(sp)
+    elif I == 'waymark':
+        # a small standing stone with a lit teal rune (svg waymark: the map's waymark teal)
+        sm, _, N, L, b = mat('wstone'); b.inputs['Base Color'].default_value = hexc('#8f8a80'); b.inputs['Roughness'].default_value = 0.85
+        bm = bmesh.new()
+        prof = [(-0.2, -0.36), (0.2, -0.36), (0.22, 0.24), (0.11, 0.44), (-0.11, 0.44), (-0.22, 0.24)]
+        front = [bm.verts.new((x, -0.09, z)) for (x, z) in prof]; back = [bm.verts.new((x, 0.09, z)) for (x, z) in prof]
+        bm.faces.new(front[::-1]); bm.faces.new(back)
+        for i in range(len(prof)):
+            j = (i + 1) % len(prof); bm.faces.new((front[i], front[j], back[j], back[i]))
+        me = bpy.data.meshes.new('wm'); bm.to_mesh(me); o = bpy.data.objects.new('wm', me); sc.collection.objects.link(o); me.materials.append(sm)
+        bv = o.modifiers.new('b', 'BEVEL'); bv.width = 0.03; bv.segments = 2
+        stone_base(0.34, '#6f6a60')
+        rune, _, N2, L2, b2 = mat('rune'); b2.inputs['Base Color'].default_value = hexc('#bff3ea')
+        b2.inputs['Emission Color'].default_value = hexc('#6fd3c4'); b2.inputs['Emission Strength'].default_value = 4.0
+        for (loc, sz, rz) in (((0, -0.1, 0.06), (0.04, 0.01, 0.42), 0), ((-0.07, -0.1, 0.14), (0.18, 0.01, 0.034), 35), ((0.07, -0.1, 0.14), (0.18, 0.01, 0.034), -35),
+                              ((-0.07, -0.1, -0.03), (0.17, 0.01, 0.034), -30), ((0.07, -0.1, -0.03), (0.17, 0.01, 0.034), 30)):
+            bpy.ops.mesh.primitive_cube_add(size=1, location=loc); c = bpy.context.object; c.scale = sz; c.rotation_euler = (0, math.radians(rz), 0)
+            c.data.materials.append(rune)
     # 3/4 view for objects, near top-down for the note
     if I == 'note':
         cam = ortho_cam(1.25, loc=(0, -2.4, 4.4), rot=(math.radians(28), 0, 0))
