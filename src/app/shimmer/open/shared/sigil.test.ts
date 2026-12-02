@@ -151,9 +151,11 @@ if (existsSync(MD)) {
     ok(!!r && r.state === c[2], `${id}: state ${c[2]}`)
     if (!r) continue
     for (let i = 0; i < 3; i++) {
-      const want = c[3 + i].replace(/^\*\*(.+?)\*\*.*$/, '$1')
-      // a dropped cell (Alex 12-02: Heat) must still BE that cell in canon, and the game must not carry it
-      if (i === 2 && DROPPED_CANON_EFFECTS[id]) ok(want === DROPPED_CANON_EFFECTS[id] && r.effects[2] === undefined, `${id}: canon ${want} dropped`)
+      const struck = /^~~/.test(c[3 + i])   // Magii e5d21f6 (12-02): canon strikes a dropped cell through (~~**Heat**: ...~~)
+      const want = c[3 + i].replace(/^~~/, '').replace(/^\*\*(.+?)\*\*.*$/, '$1')
+      // a dropped cell (Alex 12-02: Heat) must still BE that cell in canon, struck through there, and the game must not carry it
+      if (i === 2 && DROPPED_CANON_EFFECTS[id]) ok(struck && want === DROPPED_CANON_EFFECTS[id] && r.effects[2] === undefined, `${id}: canon ${want} dropped (struck ${struck})`)
+      else if (struck) ok(false, `${id}: canon strikes effect ${i} (${want}) but the game carries it; add it to DROPPED_CANON_EFFECTS`)
       else ok(r.effects[i]?.label === want, `${id}: effect ${i} label "${r.effects[i]?.label}"`)
     }
   }
