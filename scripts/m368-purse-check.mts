@@ -8,7 +8,7 @@
 //   4. spent down to 30: a 50 buy-in is ★ REFUSED (note shown, purse 30); a 10 buy-in ★ DEBITS (purse 20, the table row on the server)
 //   5. that table won (score 50) -> ★ credited 10+15+40 = 65 -> 85; a second settle pays 0  (★ winner credited once)
 //   6. signed out: the purse reads PLAY COINS, never Marks.   0 page errors.
-//   7. IN WORLD (M368 s3b; a second test keeper dummy_purse_w, purse reset): /ather pours the keeper ledger (seeded 5000) ONCE;
+//   7. IN WORLD (M368 s3b; a second test keeper dummy_purse_w, purse reset): /ather pours the keeper's own ledger ONCE (seeded 5000 on a first run; the cloud save keeps it after);
 //      reload pours nothing; the continent's ?tune=1 ] earns 100,000 in world; buying the Rune Hold mine (the tycoon, through
 //      the page's own setLedger) spends; ★ the tycoon's away-catch-up (lastMin set back 60 min) earns on load BEFORE the purse
 //      answers and still reaches the server (s3 dropped it); /magi shows the same Marks; a last reload changes nothing; 0 errors.
@@ -138,19 +138,26 @@ await wp.evaluate((kk: string, u: string) => {
 }, key, uid2)
 reset2()
 await ather()
-ok(await settled(n => n === 5000) && pours() === 1, `7a. ★ /ather pours the keeper ledger ONCE: server ${srv()}, local ${await localMarks()}, pours ${pours()}`)
+const pourAmt = () => (accountsDb().prepare("SELECT amount FROM purse_migrations WHERE user_id = ? AND source = 'keeper:ledger'").get(uid2) as { amount: number } | undefined)?.amount ?? null
+// (the keeper's save is cloud-kept: a later run's ledger comes back from the server save, so the pour is "the keeper's own ledger", not 5000)
+ok(await settled() && pours() === 1 && pourAmt() === srv(), `7a. ★ /ather pours the keeper's OWN ledger ONCE: poured ${pourAmt()}, server ${srv()}, local ${await localMarks()}, pours ${pours()}`)
 await wp.screenshot({ path: `${out}/e-ather-poured.png` })
+const afterPour = srv()
 console.log(`   at ${wp.url()}`)
-await wp.reload({ waitUntil: 'load', timeout: 240000 }); await sleep(8000); console.log(`   at ${wp.url()}`)
-ok(pours() === 1 && srv() === 5000 && (await localMarks()) === 5000, `7b. ★ reload: no second pour, no double count (server ${srv()}, local ${await localMarks()}, pours ${pours()})`)
+await wp.reload({ waitUntil: 'load', timeout: 240000 }); await sleep(8000)
+ok(await settled(n => n === afterPour) && pours() === 1 && srv() === afterPour, `7b. ★ reload: no second pour, no double count (server ${srv()}, local ${await localMarks()}, pours ${pours()})`)
 // c · earn in world: the continent's ?tune=1 ] (+100,000), through the page's setLedger
 await continent('&tune=1')
 await wp.keyboard.press('KeyW'); await sleep(500); await wp.keyboard.press('BracketRight')
-ok(await settled(n => n >= 105000), `7c. ★ earned 100,000 in world -> server ${srv()} = local ${await localMarks()}`)
+ok(await settled(n => n >= afterPour + 100000), `7c. ★ earned 100,000 in world -> server ${srv()} = local ${await localMarks()}`)
 const beforeBuy = srv()
 // d · spend in world: buy the Rune Hold mine (the tycoon's buy, the page's ledger)
+if (await wp.evaluate((id: string) => !!(window as any).__tycoon.t?.owned?.some((o: { lotId: string }) => o.lotId === id), mine.lot.id)) {   // a later run: sell it back first (an earn)
+  await wp.evaluate((id: string) => (window as any).__tycoon.sell(id), mine.lot.id); ok(await settled(), `7d. sold the mine back first -> server ${srv()} = local ${await localMarks()}`)
+}
+const preBuy = srv()
 const bought = await wp.evaluate((id: string) => (window as any).__tycoon.buy(id, 'mine', 0), mine.lot.id) as { ok: boolean; why?: string }
-ok(bought.ok && await settled(n => n === beforeBuy - COST), `7d. ★ spent ${COST} on the mine in world -> server ${srv()} = local ${await localMarks()} (${bought.why ?? 'bought'})`)
+ok(bought.ok && await settled(n => n === preBuy - COST), `7d. ★ spent ${COST} on the mine in world -> server ${srv()} = local ${await localMarks()} (${bought.why ?? 'bought'})`)
 await wp.screenshot({ path: `${out}/f-continent-spent.png` })
 // e · the away-catch-up: set the tycoon back 60 min, reload; it pays on the first commit, before the purse answers
 const tkey = await wp.evaluate(() => Object.keys(localStorage).filter(k => k.endsWith('open.tycoon.v1')).sort((x, y) => y.length - x.length)[0] ?? null)
