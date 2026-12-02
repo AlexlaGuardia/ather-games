@@ -253,7 +253,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
         const store: Edits = { ...b.draft.tiles }; for (const [t, m] of Object.entries(b.draft.water)) store[wkey(t)] = { ...m }; for (const [t, m] of Object.entries(b.draft.falls)) store[fkey(t)] = { ...m }
         if (b.draft.voids) store[VOIDS_KEY] = { ...b.draft.voids }; if (b.draft.nodes) store[NODES_KEY] = { ...b.draft.nodes }
         if (b.draft.props) store[PROPS_KEY] = propsToStore(b.draft.props)
-        edits.current = store; setZones(b.draft.zones ?? [])
+        edits.current = store; epoch.current++; setZones(b.draft.zones ?? [])
         setTiles([{ name: T.name, tx: 0, ty: 0, land: 1 }])
         setStatus(''); setReady(true); setRev(r => r + 1)
       }).catch(err => setStatus(`failed to load: ${String(err)}`))
@@ -272,7 +272,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
         const store: Edits = { ...b.draft.tiles }; for (const [t, m] of Object.entries(b.draft.water)) store[wkey(t)] = { ...m }; for (const [t, m] of Object.entries(b.draft.falls)) store[fkey(t)] = { ...m }
         if (b.draft.voids) store[VOIDS_KEY] = { ...b.draft.voids }; if (b.draft.nodes) store[NODES_KEY] = { ...b.draft.nodes }
         if (b.draft.props) store[PROPS_KEY] = propsToStore(b.draft.props)
-        edits.current = store; setZones(b.draft.zones ?? [])
+        edits.current = store; epoch.current++; setZones(b.draft.zones ?? [])
         const first = [...list].sort((a, c) => Math.hypot(a.tx, a.ty) - Math.hypot(c.tx, c.ty) || c.land - a.land)[0]
         setTiles(list)
         if (first) setTile(first.name)
@@ -293,7 +293,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
       const store: Edits = { ...layer.edits }; for (const [t, m] of Object.entries(layer.water)) store[wkey(t)] = { ...m }; for (const [t, m] of Object.entries(layer.falls)) store[fkey(t)] = { ...m }
       if (b.draft.voids) store[VOIDS_KEY] = { ...b.draft.voids }; if (b.draft.nodes) store[NODES_KEY] = { ...b.draft.nodes }
         if (b.draft.props) store[PROPS_KEY] = propsToStore(b.draft.props)
-      edits.current = store; setZones(b.draft.zones ?? []); setZoneNet(nw ?? null)
+      edits.current = store; epoch.current++; setZones(b.draft.zones ?? []); setZoneNet(nw ?? null)
       setBaseNet(nw ?? null); setSettles(b.draft.settlements ?? [], false)   // M237
       setTiles(idx.tiles.filter(t => t.land > 0.02).map(t => ({ name: t.name, tx: t.tx, ty: t.ty, land: t.land })).sort((a, b) => a.ty - b.ty || a.tx - b.tx))
       setStatus('')
@@ -473,7 +473,10 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
   const redraw = useCallback(() => { if (!raf.current) raf.current = requestAnimationFrame(() => { raf.current = 0; draw() }) }, [draw])
 
   const allKeys = () => [...bases.current.keys()].flatMap(n => [n, wkey(n), fkey(n)]).concat(VOIDS_KEY, NODES_KEY)
-  const markDirty = (names: string[]) => { if (!names.length) return; for (const n of names) dirtyRef.current.add(n); setDirty([...dirtyRef.current]) }
+  // M365 A: Fly rebuilds a tile only when its own count moves (every markDirty names the keys it changed); a load moves them all (epoch)
+  const touchN = useRef(new Map<string, number>()), epoch = useRef(0)
+  const tileRev = useCallback((n: string) => epoch.current * 1e6 + (touchN.current.get(n) ?? 0), [])
+  const markDirty = (names: string[]) => { if (!names.length) return; for (const n of names) { dirtyRef.current.add(n); touchN.current.set(n, (touchN.current.get(n) ?? 0) + 1) } setDirty([...dirtyRef.current]) }
 
   // ── the brush ──
   const applyAt = useCallback((x: number, z: number, target?: number) => {
@@ -634,7 +637,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
     if (L.props) store[PROPS_KEY] = propsToStore(L.props)
     setSettles(L.settlements ?? [], false); setSelSettle(null)
     if (dash) dashCourse.load(L.course)   // M260 s1
-    edits.current = store; setZones(L.zones ?? []); setSelZone(null); hist.current = new EditHistory(); dirtyRef.current.clear(); setDirty([]); setRev(r => r + 1)
+    edits.current = store; epoch.current++; setZones(L.zones ?? []); setSelZone(null); hist.current = new EditHistory(); dirtyRef.current.clear(); setDirty([]); setRev(r => r + 1)
   }
   const save = useCallback(async (auto = false): Promise<boolean> => {
     const names = [...dirtyRef.current]; if (!names.length) return true
@@ -863,7 +866,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
           )}
           {/* the 3x3 ring only: bases caches every tile opened this session (builder-fly-check saw 18 meshes after two tiles) */}
           <BuilderFly tiles={[...bases.current.entries()].filter(([, b]) => Math.abs(b.tx - B.tx) <= 1 && Math.abs(b.ty - B.ty) <= 1).map(([name, b]): FlyTile => ({ name, ox: b.ox, oz: b.oz, nx: b.meta.nx, nz: b.meta.nz, cell: b.meta.cell, sizeX: b.meta.sizeX, sizeZ: b.meta.sizeZ, h: b.h, waterY: b.meta.waterY, voidV: b.voidV, noSea: solo, full: solo, sand: dash }))}
-            deltas={n => (dashSwim && n === DASH_LAYER_TILE ? dashSwim.ground ?? undefined : edits.current[n])} rev={rev + swimN.current * 100000} heightAt={heightAt} radius={radius} focus={glade ? GLADE_FOCUS : { x: B.ox, z: B.oz }}
+            deltas={n => (dashSwim && n === DASH_LAYER_TILE ? dashSwim.ground ?? undefined : edits.current[n])} rev={rev + swimN.current * 100000} tileRev={tileRev} heightAt={heightAt} radius={radius} focus={glade ? GLADE_FOCUS : { x: B.ox, z: B.oz }}
             onBegin={beginAt} onMove={moveAt} onEnd={endStroke} lockLook={lockLook} onLock={setLocked} overlay={flyOv} parts={flyParts} pool={glade}
             place={canPlace ? place.api : undefined} placing={placing} fixed={glade}
             dashWater={dash ? { ground: edits.current[DASH_LAYER_TILE] ?? null, water: (edits.current[wkey(DASH_LAYER_TILE)] as WaterMap | undefined) ?? null } : undefined}

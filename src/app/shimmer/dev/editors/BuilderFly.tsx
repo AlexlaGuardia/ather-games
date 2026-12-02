@@ -27,6 +27,7 @@ import { GLADE_LAYER_TILE } from '../../world/glade-builder'
 import { WATER_PREFIX, type WaterMap } from '../../open/ather/wilds-edits'
 import { DashWater } from '../../open/ather/dash-water-view'   // M260 s3
 import { dashSandAt } from '../../world/dash-builder'
+import { flyStride, strideGrid } from './fly-detail'   // M365 A
 import { isPlace } from '../../world/builder-props'
 import { PlaceLayer, GladeFixed, useCentre, aimed, type PlaceApi } from './place-mode'   // M153 s1a
 import { zonePartBoxes, type ZonePart } from '../../open/ather/zone-parts'
@@ -48,6 +49,9 @@ interface Props {
   /** the draft's height deltas per tile (dm), read live each rev */
   deltas: (name: string) => Record<string, number> | undefined
   rev: number
+  /** M365 A: a counter per tile that moves when that tile's edits change (a brush tick, an undo, a load); only those tiles rebuild.
+   *  Absent = every tile rebuilds on `rev` (the old way) */
+  tileRev?: (name: string) => number
   heightAt: (x: number, z: number) => number
   radius: number
   focus: { x: number; z: number }
@@ -79,14 +83,30 @@ const lin = (c: number) => { c = Math.min(1, c); return c < 0.04045 ? c * 0.0773
 // M319: the Fly view's sky + fog (nearer: distance reads as haze, like the game's 380-1300 m but scaled to flying height) + key light
 export const FLY_SKY = '#86aed0', FLY_FOG: [number, number] = [420, 2200]
 const FLY_KEY: [number, number, number] = [-Math.cos(35 * Math.PI / 180) * Math.SQRT1_2 * 1000, Math.sin(35 * Math.PI / 180) * 1000, -Math.cos(35 * Math.PI / 180) * Math.SQRT1_2 * 1000]
-export const FLY_STRIDE = 2   // draw every 2nd grid vertex (8 m): 9 tiles x 126^2 verts; the brush still edits the full 4 m grid
+// M365 A: far tiles draw every 2nd grid vertex (8 m on the Wilds), tiles near the camera every vertex (fly-detail.ts)
+export { FLY_STRIDE } from './fly-detail'
+/** M365 A: the A/B hook (__builderFly.nearDetail(false)) turns near detail off; the per-tile rebuild count a check reads */
+const DETAIL = { near: true, rebuilds: {} as Record<string, number> }
 
 const KEYMAP: Record<string, keyof Keys> = { KeyW: 'f', KeyS: 'b', KeyA: 'l', KeyD: 'r', Space: 'up', KeyC: 'down', ShiftLeft: 'fast', ShiftRight: 'fast' }
 const typing = (e: Event) => { const el = e.target as HTMLElement | null; return !!el && (el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA') }
 
-function TileMesh({ t, deltas, rev, onDown, onMoveP, grid }: { grid: boolean; t: FlyTile; deltas: Props['deltas']; rev: number; onDown: (e: ThreeEvent<PointerEvent>) => void; onMoveP: (e: ThreeEvent<PointerEvent>) => void }) {
-  const stride = t.full ? 1 : FLY_STRIDE
-  const cols = Math.floor((t.nx - 1) / stride) + 1, rows = Math.floor((t.nz - 1) / stride) + 1
+function TileMesh({ t, deltas, rev, tileRev, heightAt, onDown, onMoveP, grid }: { grid: boolean; t: FlyTile; deltas: Props['deltas']; rev: number; tileRev?: Props['tileRev']; heightAt: Props['heightAt']; onDown: (e: ThreeEvent<PointerEvent>) => void; onMoveP: (e: ThreeEvent<PointerEvent>) => void }) {
+  // M365 A: near the camera every vertex is drawn (stride 1), far tiles every 2nd; checked 4x a second, with hysteresis (fly-detail.ts)
+  const { camera } = useThree()
+  const [stride, setStride] = useState(() => flyStride(t, camera.position.x, camera.position.z, camera.position.y - heightAt(camera.position.x, camera.position.z), undefined, DETAIL.near))
+  const since = useRef(0)
+  useFrame((_, dt) => {
+    since.current += dt; if (since.current < 0.25) return
+    since.current = 0
+    const c = camera.position, s = flyStride(t, c.x, c.z, c.y - heightAt(c.x, c.z), stride, DETAIL.near)
+    if (s !== stride) setStride(s)
+  })
+  const { cols, rows } = strideGrid(t.nx, t.nz, stride)
+  // M365 A: rebuild the heights only when THIS tile's edits changed (tileRev), not on every brush tick of every tile. The parent hands
+  // a fresh `t` and `deltas` each render, so the geometry keys on the tile's own data and `deltas` is read through a ref.
+  const dRef = useRef(deltas); dRef.current = deltas
+  const edited = tileRev ? `${tileRev(t.name)}:${t.full ? rev : ''}` : `${rev}`   // a full tile (Dash swim pools) also follows rev
   const geo = useMemo(() => {
     const g = new THREE.BufferGeometry()
     const pos = new Float32Array(cols * rows * 3), col = new Float32Array(cols * rows * 3), idx: number[] = []
@@ -103,7 +123,7 @@ function TileMesh({ t, deltas, rev, onDown, onMoveP, grid }: { grid: boolean; t:
     }
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(idx)
     return g
-  }, [t, cols, rows, stride])
+  }, [t.h, t.voidV, t.full, t.nx, t.nz, t.ox, t.oz, t.cell, t.sizeX, t.sizeZ, cols, rows, stride])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => geo.dispose(), [geo])
   // M319: the G overlay's lines (LineSegments, not meshes: the scene() mesh counts are unchanged), rebuilt with the heights
   const lines = useMemo(() => ({ grid: new THREE.BufferGeometry(), contour: new THREE.BufferGeometry(), major: new THREE.BufferGeometry() }), [geo])
@@ -111,7 +131,8 @@ function TileMesh({ t, deltas, rev, onDown, onMoveP, grid }: { grid: boolean; t:
   // heights + colours from the base + the draft's deltas, every rev (a brush tick)
   useEffect(() => {
     const pos = geo.getAttribute('position') as THREE.BufferAttribute, col = geo.getAttribute('color') as THREE.BufferAttribute
-    const P = pos.array as Float32Array, C = col.array as Float32Array, E = deltas(t.name)
+    DETAIL.rebuilds[t.name] = (DETAIL.rebuilds[t.name] ?? 0) + 1
+    const P = pos.array as Float32Array, C = col.array as Float32Array, E = dRef.current(t.name)
     for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
       const v = j * cols + i, k = Math.min(t.nz - 1, j * stride) * t.nx + Math.min(t.nx - 1, i * stride)
       const y = t.h[k] + (E?.[k] ?? 0) / 10
@@ -130,16 +151,16 @@ function TileMesh({ t, deltas, rev, onDown, onMoveP, grid }: { grid: boolean; t:
       C[v * 3] = lin(r * tint); C[v * 3 + 1] = lin(g * tint); C[v * 3 + 2] = lin(b * tint)
     }
     col.needsUpdate = true
-  }, [geo, rev, t, deltas, cols, rows, stride])
+  }, [geo, edited])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!grid) return
     const P = (geo.getAttribute('position') as THREE.BufferAttribute).array as Float32Array, V = t.voidV
     const kk = (ii: number, jj: number) => Math.min(t.nz - 1, jj * stride) * t.nx + Math.min(t.nx - 1, ii * stride)
     const L = groundLines(P, cols, rows, t.waterY, V ? (i, j) => !!(V[kk(i, j)] || V[kk(i + 1, j)] || V[kk(i, j + 1)] || V[kk(i + 1, j + 1)]) : undefined)
     for (const key of ['grid', 'contour', 'major'] as const) { lines[key].setAttribute('position', new THREE.BufferAttribute(L[key], 3)); lines[key].computeBoundingSphere() }
-  }, [grid, geo, lines, rev, t, deltas, cols, rows, stride])
+  }, [grid, geo, lines, edited])   // eslint-disable-line react-hooks/exhaustive-deps
   return <>
-    <mesh geometry={geo} onPointerDown={onDown} onPointerMove={onMoveP} userData={{ terrain: true }}><meshLambertMaterial vertexColors polygonOffset polygonOffsetFactor={1} polygonOffsetUnits={1} /></mesh>
+    <mesh geometry={geo} onPointerDown={onDown} onPointerMove={onMoveP} userData={{ terrain: true, tile: t.name, stride }}><meshLambertMaterial vertexColors polygonOffset polygonOffsetFactor={1} polygonOffsetUnits={1} /></mesh>
     {grid && <>
       <lineSegments geometry={lines.grid} userData={{ groundLines: 'grid' }} renderOrder={1}><lineBasicMaterial color="#ffffff" transparent opacity={0.28} depthWrite={false} /></lineSegments>
       <lineSegments geometry={lines.contour} userData={{ groundLines: 'contour' }} renderOrder={1}><lineBasicMaterial color="#3a2f1e" transparent opacity={0.45} depthWrite={false} /></lineSegments>
@@ -429,6 +450,13 @@ export default function BuilderFly(p: Props) {
         return n
       },
       toggleGrid: () => setGrid(g => !g),
+      /** M365 A: each drawn tile's stride + vertex count, the height rebuilds per tile so far; nearDetail(false) = the old stride 2 everywhere */
+      detail: () => {
+        const tiles: { name: string; stride: number; verts: number }[] = []
+        sceneRef.current?.traverse(o => { if (o.userData?.terrain) tiles.push({ name: o.userData.tile, stride: o.userData.stride, verts: (o as THREE.Mesh).geometry.getAttribute('position').count }) })
+        return { near: DETAIL.near, tiles, rebuilds: { ...DETAIL.rebuilds } }
+      },
+      nearDetail: (on: boolean) => { DETAIL.near = on },
       setCam: (c: Partial<Cam>) => { if (camRef.current) camRef.current = { ...camRef.current, ...c } },
       top: () => { if (camRef.current) camRef.current = toggleTop(camRef.current, pr.current.heightAt) },
     }
@@ -458,7 +486,7 @@ export default function BuilderFly(p: Props) {
       <Lock camRef={camRef} hover={hover} painting={painting} pr={pr} setLocked={setLocked} walkRef={walkRef} />
       <WalkTest camRef={camRef} walkRef={walkRef} setWalking={setWalking} heightAt={p.heightAt} place={p.place} solids={solids} glade={!!p.fixed} />
       <CostProbe sample={cost} />
-      {p.tiles.map(t => <TileMesh key={t.name} t={t} deltas={p.deltas} rev={p.rev} onDown={onDown} onMoveP={onMoveP} grid={grid} />)}
+      {p.tiles.map(t => <TileMesh key={t.name} t={t} deltas={p.deltas} rev={p.rev} tileRev={p.tileRev} heightAt={p.heightAt} onDown={onDown} onMoveP={onMoveP} grid={grid} />)}
       {/* the Glade (tiles with void) has no sea: its islands float in the cloud */}
       {p.tiles.length > 0 && !p.tiles.some(t => t.noSea) && <mesh rotation={[-Math.PI / 2, 0, 0]} position={[p.focus.x, waterY, p.focus.z]}><planeGeometry args={[3200, 3200]} /><meshLambertMaterial color="#3d6f99" transparent opacity={0.75} /></mesh>}
       {p.pool && <PoolWater heightAt={p.heightAt} rev={p.rev} />}
