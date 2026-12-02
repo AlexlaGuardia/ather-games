@@ -29,6 +29,7 @@ if (CLUSTER && C) { const [KH, ...KA] = K, SEAT = ['nw', 'sw', 'se'] as const, K
   KM.forEach((k, i) => { const q = SEAT[i], o = C.offerQuarter(KH.id, k.name, q); if (!o.ok) throw new Error(`offer ${o.error}`)
     for (const m of C.getCluster(KH.id)!.members) C.consentOffer(m.user_id, q)
     const y = C.answerOffer(k.id, f.value.cluster_id, q, true, 0, 0); if (!y.ok) throw new Error(`answer ${y.error}`) }) }
+for (const [f, e] of [['--only=', 'SWEEP_ONLY'], ['--lifts=', 'LIFTS'], ['--hour=', 'HOUR']]) { const a = process.argv.find(x => x.startsWith(f)); if (a) process.env[e] = a.slice(f.length) }   // as args too (edesk-check passes no env)
 const POS = process.argv.slice(2).filter(a => !a.startsWith('--'))
 const url = POS[0] ?? 'https://ather.games', q = POS[1] ?? '&ground=layers'
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -170,7 +171,6 @@ if (IDP) { const dir = process.env.SHOTS_DIR ?? '/tmp'; let k = 0
 // with ONLY the ground meshes, clear = magenta. A crack = a magenta pixel with ground 1..3 px on BOTH sides (up/down or left/right),
 // i.e. background showing through a seam inside the ground's footprint. Frames with any are written to SHOTS_DIR as sweep-*.png.
 const SW = process.argv.find(a => a.startsWith('--sweep'))
-for (const [f, e] of [['--only=', 'SWEEP_ONLY'], ['--lifts=', 'LIFTS']]) { const a = process.argv.find(x => x.startsWith(f)); if (a) process.env[e] = a.slice(f.length) }   // as args too (edesk-check passes no env)
 let sweep: { eyes: number; px: number; hits: { at: number[]; px: number; f: string }[] } | null = null
 if (SW) { const step = +(SW.split('=')[1] ?? 8), LIFTS = (process.env.LIFTS ?? '0.6,1.24,1.6,2.2').split(',').map(Number), dir = process.env.SHOTS_DIR ?? '/tmp'
   await p.setViewport({ width: 1280, height: 800 }); await sleep(1500)
