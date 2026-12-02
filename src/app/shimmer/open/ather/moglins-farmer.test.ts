@@ -33,15 +33,15 @@ const fullTanks = (w: Works, at: number): WaterSave => settle(settle(freshWater(
 {
   const w = works(1, 1), water = fullTanks(w, T0)
   ok(wholeOf(water, plumbingOf(w.pieces), T0) === 12, 'setup: tap + tank full = 12')
-  const t = tick(village(farmer(1)), w, T0 + 20 * 60_000, { farm: sixBeds(), water })
+  const t = tick(village(farmer(1)), w, T0 + 20 * 60_000, { farms: { 'farm-1': sixBeds() }, water })
   ok(t.tended === 1, `fair farmer, 20 min: 1 bed (got ${t.tended})`)
-  ok(t.grounds!.farm.beds.filter(b => b?.watered).length === 1 && t.grounds!.farm.beds[0]!.watered, 'bed 1 watered first')
+  ok(t.grounds!.farms['farm-1'].beds.filter(b => b?.watered).length === 1 && t.grounds!.farms['farm-1'].beds[0]!.watered, 'bed 1 watered first')
   ok(Math.abs(t.village.moglins[0].acc! - (3.8 / 3 - 1)) < 1e-9, 'acc spent by exactly the one tend (3.8/3 - 1 left)')
 }
 // 2. a rare farmer (5.8 an hour) for 80 min = 7.73 tends: 6 beds (all there are), 6 water; the 7th tend has nothing to water and banks nothing
 {
   const w = works(1, 1), water = fullTanks(w, T0)
-  const t = tick(village(farmer(5)), w, T0 + 80 * 60_000, { farm: sixBeds(), water })
+  const t = tick(village(farmer(5)), w, T0 + 80 * 60_000, { farms: { 'farm-1': sixBeds() }, water })
   ok(t.tended === 6, `rare farmer, 80 min, 6 beds: 6 (got ${t.tended})`)
   ok(t.village.moglins[0].acc === 0, 'nothing left to water: no debt banked')
   // water: 12 at T0 + the tap's fill (40 an hour), capped 12, minus 6 at the end = 6
@@ -50,14 +50,14 @@ const fullTanks = (w: Works, at: number): WaterSave => settle(settle(freshWater(
 // 3. no tap: nothing watered, nothing banked
 {
   const w = works(0, 2)
-  const t = tick(village(farmer(5)), w, T0 + H, { farm: sixBeds(), water: freshWater(T0) })
+  const t = tick(village(farmer(5)), w, T0 + H, { farms: { 'farm-1': sixBeds() }, water: freshWater(T0) })
   ok(t.tended === 0 && t.village.moglins[0].acc === 0, 'no tap: 0 watered, 0 banked')
-  ok(t.grounds!.farm.beds.every(b => !b?.watered), 'no tap: beds untouched')
+  ok(t.grounds!.farms['farm-1'].beds.every(b => !b?.watered), 'no tap: beds untouched')
 }
 // 4. dry tanks: a tap set just now (0 water) waters nothing
 {
   const w = works(1, 0), water = settle(freshWater(T0 + H), plumbingOf(w.pieces), T0 + H)
-  const t = tick(village(farmer(5)), w, T0 + H, { farm: sixBeds(), water })
+  const t = tick(village(farmer(5)), w, T0 + H, { farms: { 'farm-1': sixBeds() }, water })
   ok(t.tended === 0, 'dry tanks: 0 watered')
 }
 // 5. a ready bed is not watered; an empty bed is not watered; a watered bed is not watered twice
@@ -66,8 +66,8 @@ const fullTanks = (w: Works, at: number): WaterSave => settle(settle(freshWater(
   let f = newFarm(6)
   const g = plant(f, 0, seedId('goldleaf'), T0 - H); if (g.ok) f = g.farm          // ready (5 min crop, an hour ago)
   const r = plant(f, 3, seedId('stormgrass'), T0); if (r.ok) f = r.farm            // growing (M204 s3: the old earth herb retired)
-  const t = tick(village(farmer(5)), w, T0 + 12 * 60_000, { farm: f, water })
-  ok(t.tended === 1 && t.grounds!.farm.beds[3]!.watered && !t.grounds!.farm.beds[0]!.watered, 'only the growing bed is watered')
+  const t = tick(village(farmer(5)), w, T0 + 12 * 60_000, { farms: { 'farm-1': f }, water })
+  ok(t.tended === 1 && t.grounds!.farms['farm-1'].beds[3]!.watered && !t.grounds!.farms['farm-1'].beds[0]!.watered, 'only the growing bed is watered')
   const t2 = tick(t.village, w, T0 + 40 * 60_000, t.grounds)
   ok(t2.tended === 0, 'a watered bed is never watered twice')
 }
@@ -75,7 +75,7 @@ const fullTanks = (w: Works, at: number): WaterSave => settle(settle(freshWater(
 {
   const t = tick(village(farmer(5)), works(1, 1), T0 + H)
   ok(t.tended === 0 && t.grounds === undefined, 'no grounds: nothing tended')
-  const t2 = tick(village(farmer(5, null)), works(1, 1), T0 + H, { farm: sixBeds(), water: fullTanks(works(1, 1), T0) })
+  const t2 = tick(village(farmer(5, null)), works(1, 1), T0 + H, { farms: { 'farm-1': sixBeds() }, water: fullTanks(works(1, 1), T0) })
   ok(t2.tended === 0, 'a farmer with no room tends nothing')
 }
 // 7. the duty line names the rate and keeps planting/harvest the keeper's

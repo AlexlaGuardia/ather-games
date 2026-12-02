@@ -82,6 +82,7 @@ if (typeof window !== 'undefined') (window as unknown as { __sorbz?: unknown }).
 import { WorkshopScene, WorkshopPanel, PlacingBar, BuildBar, usePlacingKeys, isPlacing, holdFromHand, useWorks, workWalls, workPrompt, currentWorks, currentBank, setWorks, openShut } from './workshop'
 import { bankCount } from './garden-bank'
 import { currentFarm, setFarm, currentWater, setWater, farmNow } from './farm-room'
+import { farmsByRoom, withFarms } from './farmroom'
 import { BuildPointer, stepBuildCam, useBuildMode, useBuildKeys, isBuilding, exitBuild } from './build-mode'
 import { tick as villageTick, loadVillage, saveVillage } from './moglins'
 import { workPickables, type WorkNear } from './rooms'
@@ -449,10 +450,11 @@ function AtherSliceGame() {
     if (!v.moglins.some(m => m.room)) { saveVillage({ ...v, lastTick: Date.now() }); return {} }
     // the farm's own clock (farm-room.tsx › farmNow; equals Date.now() but for a check's skew), so a farmer tends on the
     // same time the beds grow on
-    const t = villageTick(v, currentWorks(), farmNow(), { farm: currentFarm().farm, water: currentWater() })
+    const w0 = currentWorks(), farms0 = farmsByRoom(currentFarm(), w0)   // M377: each Farm room's own beds
+    const t = villageTick(v, w0, farmNow(), { farms: farms0, water: currentWater() })
     saveVillage(t.village)
     if (Object.keys(t.made).length) setWorks(t.works)
-    if (t.tended && t.grounds) { setFarm({ ...currentFarm(), farm: t.grounds.farm }); setWater(t.grounds.water) }
+    if (t.tended && t.grounds) { setFarm(withFarms(currentFarm(), w0, farms0, t.grounds.farms)); setWater(t.grounds.water) }
     // one 'while you were away' line with the stations' catch-up (away-report.ts joins both reports)
     if (say && Object.keys(t.made).length) reportAway(t.made)
     return t.made

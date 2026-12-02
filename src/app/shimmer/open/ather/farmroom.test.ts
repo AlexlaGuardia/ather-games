@@ -51,11 +51,11 @@ if (p.ok) {
 // feed: any item, capped; the rest stays in the bag
 let bag = give(newInv(0), 'goldwood_log', 12).inv
 const at = bag.slots.findIndex(s => s?.id === 'goldwood_log')
-const f1 = feedAt(freshFarmSave(), bag, at, 12)
+const f1 = feedAt(freshFarmSave(), W(), room.id, bag, at, 12)
 ok(f1.fed === 12 && f1.sv.farm.charge === 12 && countOf(f1.inv, 'goldwood_log') === 0 && dosesOf(f1.sv.farm) === 1 && isArmed(f1.sv.farm), 'feed: 12 logs, one dose, armed')
-const f2 = feedAt({ ...freshFarmSave(), farm: { ...freshFarmSave().farm, charge: CHARGE_CAP - 5 } }, bag, at, 12)
+const f2 = feedAt({ ...freshFarmSave(), farm: { ...freshFarmSave().farm, charge: CHARGE_CAP - 5 } }, W(), room.id, bag, at, 12)
 ok(f2.fed === 5 && countOf(f2.inv, 'goldwood_log') === 7, 'feed: capped, the rest stays in the bag')
-ok(feedAt(freshFarmSave(), bag, 20, 3).fed === 0, 'feed: empty slot')
+ok(feedAt(freshFarmSave(), W(), room.id, bag, 20, 3).fed === 0, 'feed: empty slot')
 
 // armed harvest: seeds come back upgraded
 const armed = { ...f1.sv, farm: { ...f1.sv.farm, beds: f1.sv.farm.beds.map((b, i) => (i === 0 ? { crop: 'goldleaf' as const, grade: 'D' as const, plantedAt: T0, watered: false } : b)) } }

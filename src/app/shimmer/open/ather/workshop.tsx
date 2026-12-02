@@ -1255,10 +1255,12 @@ export function RoomMesh({ r, lift = 0 }: { r: Room; lift?: number }) {
         <mesh position={[cx, GROUND_Y + WALL_H + 0.7, cz]}><boxGeometry args={[sx * 0.6, 0.9, sz * 0.6]} /><meshLambertMaterial color={ROOF} /></mesh>
       </>}
       <Bench r={r} x={b.x} z={b.z} />
-      {r.kind === 'farm' && <FarmInterior r={r} />}
+      {r.kind === 'farm' && <FarmRoomInterior r={r} />}
     </group>
   )
 }
+/** M377: a Farm room's beds are its OWN (farmroom.ts › farmFor), so the interior reads the plot's rooms to know which. */
+function FarmRoomInterior({ r }: { r: Room }) { const w = useWorks(); return <FarmInterior r={r} works={w} /> }
 function Bench({ r, x, z }: { r: Room; x: number; z: number }) {
   return (
     <group position={[x, GROUND_Y, z]} rotation-y={-r.q * Math.PI / 2}>

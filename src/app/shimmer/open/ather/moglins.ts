@@ -126,8 +126,9 @@ export const MAX_TICK_MS = 12 * 3_600_000
  *  between neighbours, never labour): only while a carpenter keeps that room. */
 const setStore = (w: Works, id: string, stacks: Room['store']): Works => ({ ...w, rooms: w.rooms.map(r => (r.id === id ? { ...r, store: stacks } : r)) })
 
-/** What the farmer tends: the Farm's beds and the tap's water. Passed in and handed back (both live in their own saves). */
-export interface Grounds { farm: Farm; water: WaterSave }
+/** What the farmer tends: each Farm room's OWN beds (M377: by room id, farmroom.ts › farmsByRoom) and the tap's water.
+ *  Passed in and handed back (both live in their own saves); a farmer waters only the beds of the room it keeps. */
+export interface Grounds { farms: Record<string, Farm>; water: WaterSave }
 /** The next bed a farmer waters: growing, not yet watered (lowest bed first). -1 = none. */
 export const bedToTend = (farm: Farm, now: number) => farm.beds.findIndex(b => !!b && !b.watered && phaseOf(b, now, isArmed(farm)) < 3)
 
@@ -144,17 +145,21 @@ export function tick(v: Village, w: Works, now = Date.now(), grounds?: Grounds, 
     let n = Math.floor(acc)
     if (n <= 0) return { ...m, acc }
     if (m.profession === 'farmer' && r.kind === 'farm') {
-      if (!g) return { ...m, acc: 0 }
+      // M377 (Alex 12-02): a farmer tends EVERY Farm room on the plot, not only the one it keeps: round the rooms in turn
+      // (its own first), one bed each, so no copy waits for another to be all watered.
+      const ids = g ? [r.id, ...Object.keys(g.farms).filter(id => id !== r.id)].filter(id => !!g!.farms[id]) : []
+      if (!g || !ids.length) return { ...m, acc: 0 }
       const pl = plumbingOf(works.pieces)
-      let did = 0
-      while (did < n) {
-        const i = bedToTend(g.farm, now)
-        if (i < 0) break
+      let did = 0, k = 0, idle = 0
+      while (did < n && idle < ids.length) {
+        const id = ids[k % ids.length]; k++
+        const i = bedToTend(g.farms[id], now)
+        if (i < 0) { idle++; continue }
         const d = draw(g.water, pl, now)
         if (!d.ok) break
-        const f = waterBed(g.farm, i, now)
-        if (!f.ok) break
-        g = { farm: f.farm, water: d.sv }; did++
+        const f = waterBed(g.farms[id], i, now)
+        if (!f.ok) { idle++; continue }
+        g = { farms: { ...g.farms, [id]: f.farm }, water: d.sv }; did++; idle = 0
       }
       tended += did
       return { ...m, acc: did === n ? acc - n : 0 }   // nothing left to water, or dry tanks: no debt banked

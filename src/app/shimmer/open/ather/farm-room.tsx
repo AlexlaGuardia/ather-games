@@ -15,7 +15,7 @@ import { hudSay } from '../shared/hud-say'
 import { perkBonus } from '../shared/companion'   // M273 s2: Tuberfind, the Farming Mana'mal's passive
 import { CROPS, phaseOf, parseGraded, growMs, water as waterBed, CHARGE_CAP, DOSE_COST, type Bed, type CropId } from './farming'
 import { plumbingOf, capacityOf, wholeOf, msToNext, settle, stale, draw, freshWater, loadWater, saveWater, type WaterSave } from './water'
-import { loadFarmSave, saveFarmSave, freshFarmSave, plantAt, harvestAt, feedAt, seedsReach, dosesOf, roomLeft, msLeft, isArmed, BEDS, type FarmSave } from './farmroom'
+import { loadFarmSave, saveFarmSave, freshFarmSave, plantAt, harvestAt, feedAt, seedsReach, dosesOf, roomLeft, msLeft, isArmed, BEDS, farmFor, withFarm, storeRoomOf, poolFarmStores, type FarmSave } from './farmroom'
 import { roomStore, ROOM_STORE_SLOTS, ROOM_KEEPS, stockRoomFromBag, takeFromRoom, toWorld, ROOMS, type Room, type Works, type StoreMove } from './rooms'
 import { GROUND_Y } from './plot'
 import { useWideLayout, wideSingle } from './wide-panel'
@@ -23,7 +23,7 @@ import { isVisiting, visitFarm, visitWater, subscribeVisit } from './plot-visit'
 import { adoptFarm } from './farmroom'
 import { adoptWater } from './water'
 
-// ── the store (one farm per garden) ───────────────────────────────────────────────────────────────────────────
+// ── the store (one farm save per garden; M377: each Farm room its own beds inside it, farmroom.ts › farmFor) ───────────────────────────────────────────────────────────────────────────
 let sv: FarmSave | null = null
 const SERVER = freshFarmSave()
 const subs = new Set<() => void>()
@@ -42,7 +42,7 @@ export const useFarm = () => useSyncExternalStore(f => { subs.add(f); return () 
 
 let skew = 0
 export const farmNow = () => Date.now() + skew
-if (typeof window !== 'undefined') (window as unknown as { __farm: unknown }).__farm = { skew: (ms: number) => { skew += ms; subs.forEach(f => f()) }, now: () => farmNow(), beds: () => getF().farm.beds.map(b => b?.crop ?? null) }
+if (typeof window !== 'undefined') (window as unknown as { __farm: unknown }).__farm = { skew: (ms: number) => { skew += ms; subs.forEach(f => f()) }, now: () => farmNow(), beds: () => getF().farm.beds.map(b => b?.crop ?? null), save: () => getF() }
 const useNow = (everyMs: number) => { const [n, set] = useState(farmNow); useEffect(() => { const t = setInterval(() => set(farmNow()), everyMs); return () => clearInterval(t) }, [everyMs]); return n }
 
 // ── the water store (one per garden). Same clock as the farm, so __farm.skew fills the tanks too. ─────────────────
@@ -90,10 +90,13 @@ export function FarmPanel({ room, works, setWorks, onClose }: { room: Room; work
   const r = works.rooms.find(x => x.id === room.id) ?? room
   const pl = plumbingOf(works.pieces), cap = capacityOf(pl), have = wholeOf(wsave, pl, now), next = msToNext(wsave, pl, now)
   useEffect(() => { settleWater(works.pieces) }, [works.pieces])
-  const { farm } = save, armed = isArmed(farm), doses = dosesOf(farm)
+  const farm = farmFor(save, works, r.id), armed = isArmed(farm), doses = dosesOf(farm)   // M377: THIS room's beds + composter
+  // M377: the store is ONE for every Farm room (it lives on the oldest); a copy's own store from before pours into it on open
+  const hold = storeRoomOf(works, r.id) ?? r
+  useEffect(() => { if (isVisiting()) return; const p = poolFarmStores(works); if (p) setWorks(p) }, [works, setWorks])
   const [pick, setPick] = useState<number | null>(null)
   const [sel, setSel] = useState<number | null>(null), [count, setCount] = useState(1)
-  const store = roomStore(r)
+  const store = roomStore(hold), leftHere = hold.id !== r.id ? roomStore(r).stacks : []
   const seeds = seedsReach(works, r.id, inv)
   const selStack = sel !== null ? inv.slots[sel] : null
   const maxPut = selStack ? Math.min(selStack.n, roomLeft(farm)) : 0
@@ -110,15 +113,15 @@ export function FarmPanel({ room, works, setWorks, onClose }: { room: Room; work
     setFarm(m.sv); setWorks(m.works); hudSay(m.say, 'item', 4)
   }
   const doWater = (i: number) => {
-    const t = farmNow(), f = waterBed(currentFarm().farm, i, t)
+    const t = farmNow(), f = waterBed(farmFor(currentFarm(), works, r.id), i, t)
     if (!f.ok) { hudSay(f.why === 'already watered' ? 'Already watered.' : 'Nothing to water.', 'info'); return }
     const d = draw(currentWater(), plumbingOf(works.pieces), t)
     if (!d.ok) { hudSay(d.why, 'info'); return }
-    setWater(d.sv); setFarm({ ...currentFarm(), farm: f.farm }); hudSay(`Bed ${i + 1} watered.`, 'item', 2)
+    setWater(d.sv); setFarm(withFarm(currentFarm(), works, r.id, f.farm)); hudSay(`Bed ${i + 1} watered.`, 'item', 2)
   }
   const putIn = () => {
     if (sel === null) return
-    const m = feedAt(currentFarm(), getInv(), sel, count)
+    const m = feedAt(currentFarm(), works, r.id, getInv(), sel, count)
     if (!m.fed) { hudSay(roomLeft(farm) ? 'Nothing to put in.' : 'The composter is full.', 'info'); return }
     setFarm(m.sv); setInv(m.inv); hudSay(`${m.fed} into the composter.`, 'item', 3)
     if (!m.inv.slots[sel]) setSel(null); setCount(1)
@@ -206,11 +209,15 @@ export function FarmPanel({ room, works, setWorks, onClose }: { room: Room; work
         <div data-room-store="farm" data-wide-col="store" style={lay.wide ? { gridArea: 'store' } : undefined}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <div style={{ ...lab, flex: 1 }}>The store · {store.stacks.length} / {ROOM_STORE_SLOTS} · keeps {ROOM_KEEPS.farm}</div>
-            <span data-act="stock-room"><HearthButton small onClick={() => apply(stockRoomFromBag(works, r.id, getInv(), { hotbar: true }))}>Stock from the bag</HearthButton></span>
+            <span data-act="stock-room"><HearthButton small onClick={() => apply(stockRoomFromBag(works, hold.id, getInv(), { hotbar: true }))}>Stock from the bag</HearthButton></span>
           </div>
           {store.stacks.length ? (
-            <div style={{ ...grid, marginTop: 6 }}>{store.stacks.map((st, k) => <Cell key={k} s={st} data-room-slot={k} onClick={() => apply(takeFromRoom(works, r.id, k, getInv()))} />)}</div>
+            <div style={{ ...grid, marginTop: 6 }}>{store.stacks.map((st, k) => <Cell key={k} s={st} data-room-slot={k} onClick={() => apply(takeFromRoom(works, hold.id, k, getInv()))} />)}</div>
           ) : <div style={{ fontSize: 12.5, color: H.inkFaint, marginTop: 6 }}>Empty. Harvest lands here; click a stack to take it to your bag.</div>}
+          {leftHere.length > 0 && <div data-room-left style={{ marginTop: 8 }}>   {/* M377: a copy's old store that the shared one had no room for */}
+            <div style={lab}>Left in this room</div>
+            <div style={{ ...grid, marginTop: 6 }}>{leftHere.map((st, k) => <Cell key={k} s={st} data-room-left-slot={k} onClick={() => apply(takeFromRoom(works, r.id, k, getInv()))} />)}</div>
+          </div>}
         </div>
       </div>
     </HearthFrame>
@@ -271,9 +278,9 @@ function Composter({ armed, fill }: { armed: boolean; fill: number }) {
 
 /** The farm room's furnishing: beds + composter + the seed crate at the standing spot. Mounted inside the room's own group
  *  (workshop.tsx › RoomMesh), so it sits in the room's local frame and turns with it. */
-export function FarmInterior({ r }: { r: Room }) {
+export function FarmInterior({ r, works }: { r: Room; works: Pick<Works, 'rooms'> }) {
   const save = useFarm(), now = useNow(2000)
-  const { farm } = save, armed = isArmed(farm)
+  const farm = farmFor(save, works, r.id), armed = isArmed(farm)   // M377: this room's own beds
   const c = toWorld(r, 0, 0)
   return (
     <group position={[c.x, GROUND_Y, c.z]} rotation-y={-r.q * Math.PI / 2}>
