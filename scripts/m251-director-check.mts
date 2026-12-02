@@ -198,6 +198,27 @@ async function talk(k: K, want: string[], mark: (l: string, i: number) => string
   return ls
 }
 const walkTo = async (k: K, id: string) => { const f = await k.at(id); if (!f) return false; const x = f.x + Math.sin(f.yaw) * 1.8, z = f.z + Math.cos(f.yaw) * 1.8, yaw = Math.atan2(-(f.x - x), -(f.z - z)); await k.A('gladeAt', x, z, yaw); await sleep(1500); await k.A('look', yaw, gladeKeepers().some(x => x.id === id) ? -0.15 : -0.55); await sleep(1200); return true }
+// 12-02 (1202-130245/131034/132027: E at Bonn / Hazel opened no talk 3 times, beat stuck at 7 / 10): walk up and press E the way a
+// player does. A walkthrough card that came up on the way (a block starts whenever the screen is free) holds every key but its own, E
+// included: the player reads its card and does what it says, so the check finishes it with its own input first (completeWalk), and says
+// so. An E that still opens nothing is logged with what the page had up (walk / prompt / panel / pointer lock / focus) and a shot.
+async function talkAt(k: K, id: string): Promise<boolean> {
+  const { p } = k
+  await walkTo(k, id)
+  for (let tr = 0; tr < 3; tr++) {
+    const w = await p.evaluate(() => (window as any).__walk?.() ?? null) as { block: string | null; step: string | null } | null
+    if (w?.step) { const d = await completeWalk(p, { closeAfter: true }); console.log(`INFO ${id}: walkthrough ${w.block} ${w.step} was up before E (it holds E): finished with its own input [${d.join(',')}]`) }
+    await p.keyboard.press('KeyE')
+    if (await poll(async () => (await k.opts()).length > 0, 5000)) return true
+    const diag = await p.evaluate(() => ({ walk: (window as any).__walk?.() ?? null, prompt: (document.querySelector('[data-hud="prompt"]') as HTMLElement | null)?.innerText ?? null,
+      panel: (window as any).__ather?.panel?.() ?? null, lock: !!document.pointerLockElement, focus: document.activeElement?.tagName ?? null, vis: document.visibilityState,
+      cut: !!document.querySelector('[data-cutscene]'), talkEl: !!document.querySelector('[data-talk-option]') }))
+    console.log(`INFO ${id}: E #${tr + 1} opened no talk: ${JSON.stringify(diag)}`)
+    await p.screenshot({ path: `${out}/p${PART}-noTalk-${id}-${tr + 1}.png` }).catch(() => {})
+    await walkTo(k, id)
+  }
+  return false
+}
 
 // ── BETA M251 s2 THE TUTORIAL DIRECTOR on prod: at each beat exactly ONE guide drew, and it is Part B's (window.__tutBeat: each guide
 // reports itself when it draws: bang / trail / arrow / dial / diamond / compass / pin). A trail beat = the trail + the '!' at its head
@@ -311,16 +332,15 @@ try {
     // ends it with Esc (the hub's rule: Esc during a lock ends the block) and goes on to Bonn
     if (await poll(() => p.evaluate(() => !!document.querySelector('[data-walk]')), 6000)) await completeWalk(p)   // W1-W5 with their own keys (the lock holds Esc)
     await guide(k, '07-bonn', 'bonn', 1500)
-    await walkTo(k, 'bonn'); let saw9 = false
-    for (let tr = 0; tr < 3; tr++) { await p.keyboard.press('KeyE'); if (await poll(async () => (await k.opts()).length > 0, 5000)) { for (let i = 0; i < 20 && (await k.opts()).length; i++) { await pickOpt(k, []); if (!saw9 && (await k.tut())?.gifts?.includes('pruner') && (await k.opts()).length) { saw9 = true; await guide(k, '09-bonn-rest (in his talk, pruner given)', /^(dial|bonn-rest)$/, 400) } } break } await walkTo(k, 'bonn') }
+    let saw9 = false
+    if (await talkAt(k, 'bonn')) for (let i = 0; i < 20 && (await k.opts()).length; i++) { await pickOpt(k, []); if (!saw9 && (await k.tut())?.gifts?.includes('pruner') && (await k.opts()).length) { saw9 = true; await guide(k, '09-bonn-rest (in his talk, pruner given)', /^(dial|bonn-rest)$/, 400) } }
     ok(saw9, 'beats 8-9: the pruner is given inside Bonn\'s talk (no pointer while it has the screen)')
     await p.keyboard.press('Escape'); await sleep(900)
     await guide(k, '08-dial', 'dial'); reached = 'dial'
     await p.evaluate(() => (document.querySelector('[data-dial-hint="1"]') as HTMLElement | null)?.click()); await sleep(1200); await p.keyboard.press('Escape'); await sleep(900)
     for (const s of ['hazel', 'otto']) {
       await guide(k, `tour-${s}`, `tour-${s}`)
-      await walkTo(k, s)
-      for (let tr = 0; tr < 3; tr++) { await p.keyboard.press('KeyE'); if (await poll(async () => (await k.opts()).length > 0, 5000)) { for (let i = 0; i < 20 && (await k.opts()).length; i++) await pickOpt(k, []); break } await walkTo(k, s) }
+      if (await talkAt(k, s)) for (let i = 0; i < 20 && (await k.opts()).length; i++) await pickOpt(k, [])
       await p.keyboard.press('Escape'); await sleep(900); reached = `tour-${s}`
     }
     await guide(k, 'tour-sax', 'tour-sax')
