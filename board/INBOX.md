@@ -346,3 +346,5 @@
 - 12-01 18:28 Alex (M363 playtest): spawning good as is + caveat: never spawn IN VIEW of the player. Open clear path = no mob pops out of nowhere; around the corner waiting is fine.
 - 12-01 18:36 Alex: soon 'the ather' = a collection of massive cities, biomes as the borders, fragments of the old biomes in small spots (parks etc). (M360 direction; Alex confirmed: the WILDS, matches canon.) Spawn note: dense cities = natural cover for M363 no-spawn-in-view; the open-ground fallback is for biome borders.
 - 12-01 19:08 Alex: bubbles works as needed (M348 go). Tower rooftops = own Hollow zone, first in = host (M360). NEW M364 aim pings on mana-skin TAP, chord-visible within 90 m.
+- 12-02 10:4x Alex (M193): still one more crack in the garden, only visible at jump height, can't screenshot it.
+- 12-02 10:4x Alex (Creative sculpting): fine bits don't load in even zoomed in; idea: in Fly mode, the further you zoom in, the higher the map resolution gets (zoom-driven detail).
