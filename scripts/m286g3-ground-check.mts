@@ -55,6 +55,17 @@ async function greenness(buf: Buffer) {
   return g / (data.length / info.channels)
 }
 const lawnYaw: Record<string, number> = {}
+/** the greenest 480x300 window of a frame (the lawn crop: off the keeper, off the path); scored on the s2 frame, used for every leg */
+async function lawnCrop(f: string) {
+  let best = { left: 400, top: 380, width: 480, height: 300 }, bestG = -1
+  for (const left of [40, 360, 640]) for (const top of [110, 280, 450]) {
+    const c = { left, top, width: 480, height: 300 }
+    const { data, info } = await sharp(f).extract(c).raw().toBuffer({ resolveWithObject: true })
+    let g = 0; for (let i = 0; i < data.length; i += info.channels) if (data[i + 1] > data[i] + 18 && data[i + 1] > data[i + 2] + 18) g++
+    if (g > bestG) { bestG = g; best = c }
+  }
+  return best
+}
 /** s3b: frame the LAWN, not the path: try 8 yaws looking down, keep the greenest; picked once (s2 leg), reused by every leg */
 async function frameLawn(p: Page, zone: string, yaw0: number) {
   if (lawnYaw[zone] != null) return lawnYaw[zone]
@@ -144,7 +155,7 @@ async function sheet() {
   }
   // the 1:1 lawn crop (2.7x the cell): the grass itself at the game camera
   const crops: Record<string, string> = {}
-  for (const z of ZONES) for (const l of LEGS) { const f = `${out}/${z}-close-${l}.jpg`; if (existsSync(f)) crops[`${z}-${l}`] = `data:image/jpeg;base64,${(await sharp(f).extract({ left: 400, top: 380, width: W, height: H }).jpeg({ quality: 88 }).toBuffer()).toString('base64')}` }
+  for (const z of ZONES) for (const l of LEGS) { const f = `${out}/${z}-close-${l}.jpg`, ref = `${out}/${z}-close-1.jpg`; if (existsSync(f)) crops[`${z}-${l}`] = `data:image/jpeg;base64,${(await sharp(f).extract(await lawnCrop(existsSync(ref) ? ref : f)).jpeg({ quality: 88 }).toBuffer()).toString('base64')}` }
   for (const z of ZONES) {
     html += `<tr><td style="padding:4px 8px;writing-mode:vertical-rl;transform:rotate(180deg)">${z} lawn 1:1</td>`
     for (const l of LEGS) html += `<td style="padding:2px"><div style="width:${W}px;height:${H}px;background:#000">${crops[`${z}-${l}`] ? `<img src="${crops[`${z}-${l}`]}" width=${W} height=${H}>` : 'missing'}</div></td>`
@@ -166,7 +177,7 @@ for (const z of ZONES) {
     if (l !== '1') ok(flick[`${z}-${l}`] != null && flick[`${z}-${l}`] <= flick[`${z}-1`] + 1.5, `${z} ${l}: still-camera flicker ${flick[`${z}-${l}`]?.toFixed(2)} vs s2 ${flick[`${z}-1`]?.toFixed(2)} (<= +1.5)`)
   }
 }
-for (const l of ['A', 'B', 'C']) { try { ok(await groundDiff(`${out}/garden-close-1.jpg`, `${out}/garden-close-${l}.jpg`, { left: 20, top: 330, width: 300, height: 250 }) > 1, `garden: ${l} differs on screen from s2 (close frame, lawn)`) } catch { ok(false, `garden ${l} frames missing`) } }
+for (const l of ['A', 'B', 'C']) { try { ok(await groundDiff(`${out}/garden-close-1.jpg`, `${out}/garden-close-${l}.jpg`, await lawnCrop(`${out}/garden-close-1.jpg`)) > 1, `garden: ${l} differs on screen from s2 (close frame, lawn)`) } catch { ok(false, `garden ${l} frames missing`) } }
 ok(errs.length === 0, `0 page errors (${errs.length}) ${errs.slice(0, 3).join(' | ')}`)
 ok(shaderErrs.length === 0, `0 shader errors (${shaderErrs.length}) ${shaderErrs.slice(0, 3).join(' | ')}`)
 await br.close()
