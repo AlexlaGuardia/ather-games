@@ -90,6 +90,11 @@ ok(want.reloadTime < rep.reloadTime && Math.abs(want.reloadPay! - ECON.reloadMan
   await p.keyboard.down('KeyR'); await wait(80); await p.keyboard.up('KeyR'); await wait(1200)
   ok(await poll(async () => (await S()).kind === 'weapon' && (await p.evaluate(() => (window as any).__ather.combat().gun.id)) === 'repeater'), 'drawn: the Repeater is out')
   const s1 = await S()
+  // M93 s6: speedMult() is the page's LIVE lc.speedMult (no re-derivation). Stowed = STOWED_SPEED x frame; a gun out = 1 x frame
+  // x the sigil's moveMult, so Breeze (+10%) makes the keeper FASTER with the gun out than the same gun with no sigil (frame x 1),
+  // still under hands-free (the stowed bonus is the larger, by design).
+  const frame = s0.mult / STOWED_SPEED
+  ok(s1.mult > frame + 1e-6, `walker: drawn with Breeze ${s1.mult.toFixed(4)} beats drawn with no sigil ${frame.toFixed(4)}`)
   ok(s0.kind === 'stowed' && Math.abs(s1.mult / s0.mult - mv / STOWED_SPEED) < 1e-9, `walker: stowed ${s0.mult.toFixed(4)} -> drawn ${s1.mult.toFixed(4)} (ratio ${(s1.mult / s0.mult).toFixed(4)}, want ${(mv / STOWED_SPEED).toFixed(4)})`)
   await p.close()
 }
@@ -97,11 +102,14 @@ ok(want.reloadTime < rep.reloadTime && Math.abs(want.reloadPay! - ECON.reloadMan
 // ── (B) the Temple: re-cut with a new blank ──
 {
   let inv = newInv(); inv = give(inv, 'sigil_blank', 1).inv; inv = give(inv, letterItem('stone'), 1).inv
-  const p: Page = await br.newPage()
+  // M93 s6: seed BEFORE any page script, in a fresh context (as A/C do). The old seed wrote the bag from a loaded /ather page and
+  // that page's own bag save landed after it, so the Temple saw no Stone letter and no blank: no pick, no cut (leg B, 11-23 on).
+  const p: Page = await (await br.createBrowserContext()).newPage()
   p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
-  await p.goto(`${URL}/shimmer/open/ather`, { waitUntil: 'load', timeout: 240000 })
-  await p.evaluate((invJson, loJson) => { localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('open.inv.v1', invJson); localStorage.setItem('open.loadout.v1', loJson); localStorage.removeItem('ather:trade:trial-ledger'); localStorage.setItem('open.idris.met', '1') }, JSON.stringify(inv), JSON.stringify(LO))
-  await p.setViewport({ width: 960, height: 640 })
+  await p.evaluateOnNewDocument('window.__name = (f) => f')
+  await p.evaluateOnNewDocument((invJson: string, loJson: string) => { if (sessionStorage.getItem('s4b')) return; sessionStorage.setItem('s4b', '1')
+    localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('open.inv.v1', invJson); localStorage.setItem('open.loadout.v1', loJson); localStorage.removeItem('ather:trade:trial-ledger'); localStorage.setItem('open.idris.met', '1') }, JSON.stringify(inv), JSON.stringify(LO))
+  await p.setViewport({ width: 1280, height: 800 })
   await p.goto(`${URL}/shimmer/open/continent?hour=12`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__drive?.state && !!(window as any).__market, { timeout: 240000 }); await wait(2000)
   await p.keyboard.press('KeyW'); await wait(500)
@@ -130,15 +138,22 @@ const openIdris = async () => {
   const startMarks = await marks()
   await openIdris()
   ok(JSON.stringify(await sigil()) === '["star","life"]', 'the Repeater arrives with [star, life]')
+  const had = { blank: await bagHas('sigil_blank'), stone: await bagHas(letterItem('stone')) }
+  ok(had.blank === 1 && had.stone === 1, `the bag arrives with 1 blank + 1 Stone letter (${had.blank}, ${had.stone})`)
   ok(await click('[data-idris-recut]'), 'New sigil pressed'); await wait(400)
   ok(!!(await p.$('[data-idris-recut="on"]')) && !!(await p.$('[data-idris-recut-note]')), 're-cut on: the warning shows')
-  ok(await click('[data-idris-letter="stone"]'), 'pick Stone'); await wait(300)
+  const pickedStone = await click('[data-idris-letter="stone"]')
+  ok(pickedStone, `pick Stone (letters shown: ${await p.evaluate(() => [...document.querySelectorAll<HTMLButtonElement>('[data-idris-letter]')].map(b => b.dataset.idrisLetter + (b.disabled ? '(off)' : '')).join(',') || 'none')})`); await wait(300)
   ok(await click('[data-idris-cut]'), 'Cut it'); await wait(400)
   ok(await p.evaluate(() => (document.querySelector('[data-idris-confirm]')?.textContent ?? '').includes('replaces the old sigil')), 'confirm names the replacement')
   await p.screenshot({ path: `/tmp/m93s4-${++shot}.png` })
   ok(await click('[data-idris-do]'), 'confirmed'); await wait(1200)
   ok(JSON.stringify(await sigil()) === '["stone"]', `re-cut: the sigil is now ${JSON.stringify(await sigil())}`)
-  ok((await bagHas('sigil_blank')) === 0 && (await bagHas(letterItem('stone'))) === 0 && (await bagHas(letterItem('star'))) === 0, 'the blank + Stone spent, the old letters not returned')
+  // M93 s6: SPENT means it was there and the cut took it: the bag held 1 of each before, the sigil changed, now 0 (a bag that never
+  // had them read 0 too, which let this pass with no cut at all)
+  const now = { blank: await bagHas('sigil_blank'), stone: await bagHas(letterItem('stone')), star: await bagHas(letterItem('star')), life: await bagHas(letterItem('life')) }
+  ok(pickedStone && had.blank === 1 && had.stone === 1 && JSON.stringify(await sigil()) === '["stone"]' && now.blank === 0 && now.stone === 0 && now.star === 0 && now.life === 0,
+    `the blank + Stone spent (${had.blank}->${now.blank}, ${had.stone}->${now.stone}), the old letters not returned (star ${now.star}, life ${now.life})`)
   ok((await marks()) === startMarks - SIGIL_CUT_FEE, `one fee (${startMarks} -> ${await marks()})`)
   await p.screenshot({ path: `/tmp/m93s4-${++shot}.png` })
 }

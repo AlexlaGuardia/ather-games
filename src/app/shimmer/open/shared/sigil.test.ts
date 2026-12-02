@@ -2,7 +2,7 @@
 // tags; same state refused; cap 3; the Charred Rifle has no socket; birth rune on the 1st cut halves reload mana, on the 2nd not; damage untouched.
 //   npx tsx src/app/shimmer/open/shared/sigil.test.ts
 import { existsSync, readFileSync } from 'fs'
-import { RUNES, STAT_OF, LOWER_IS_BETTER, SIGIL_CAP, SIGIL_DIALS, blankSigil, canCut, cut, sigilEffects, statLevels, statMult, reloadManaWith, sigilSlots, tuneGun, type Sigil, type TunedStat } from './sigil'
+import { RUNES, DROPPED_CANON_EFFECTS, STAT_OF, LOWER_IS_BETTER, SIGIL_CAP, SIGIL_DIALS, blankSigil, canCut, cut, sigilEffects, statLevels, statMult, reloadManaWith, sigilSlots, tuneGun, type Sigil, type TunedStat } from './sigil'
 import { RANGE_GUNS } from './gunplay'
 import { ECON } from './vitals-economy'
 
@@ -15,17 +15,22 @@ const sig = (...runes: string[]): Sigil => ({ gunId: 'backbone', runes })
 const cutAll = (...ids: string[]) => ids.reduce((s, id) => cut(s, id), blankSigil('backbone'))
 
 // field -> stat, and whether bigger is "more"
-const FIELDS: [keyof typeof G | 'moveMult' | 'heatMult', TunedStat][] = [
+const FIELDS: [keyof typeof G | 'moveMult', TunedStat][] = [
   ['projSpeed', 'velocity'], ['projLife', 'range'], ['kickPitch', 'recoil'], ['kickYaw', 'recoil'],
   ['hipSpread', 'spread'], ['adsSpread', 'spread'], ['bloomPerShot', 'spread'], ['bloomMax', 'spread'],
-  ['adsMove', 'handling'], ['reloadTime', 'reloadSpeed'], ['fireCd', 'fireRate'], ['moveMult', 'mobility'], ['heatMult', 'heat'],
+  ['adsMove', 'handling'], ['reloadTime', 'reloadSpeed'], ['fireCd', 'fireRate'], ['moveMult', 'mobility'],
 ]
 const STATS = new Set(FIELDS.map(f => f[1]))
 
 // ── the table is the shape canon says ──
 ok(RUNES.length === 20 && new Set(RUNES.map(r => r.id)).size === 20, '20 distinct runes')
 ok(SIGIL_CAP === 3, 'cap 3')
-for (const r of RUNES) ok(r.effects[0].polarity === 1 && r.effects[1].polarity === 1 && r.effects[2].polarity === -1, `${r.id}: two + then one -`)
+for (const r of RUNES) ok(r.effects[0].polarity === 1 && r.effects[1].polarity === 1 && (DROPPED_CANON_EFFECTS[r.id] ? r.effects.length === 2 : r.effects.length === 3 && r.effects[2]!.polarity === -1), `${r.id}: two + then one - (Star/Freeze: two +, Heat dropped)`)
+// ── M93 s6: Heat is gone (Alex 12-02: no gun heat model). No stat, no effect, no returned field, no rune carries it ──
+ok(!Object.values(STAT_OF).includes('heat' as never) && !('heat' in SIGIL_DIALS.step), 'heat: no tuned stat, no dial')
+ok(RUNES.every(r => r.effects.every(e => (e.key as string) !== 'heat' && !/heat/i.test(e.label))), 'heat: no rune effect')
+ok(!('heatMult' in tuneGun(G, sig('star', 'barrier'))) && !('heatMult' in tuneGun(G, sig('freeze'))), 'heat: tuneGun returns no heatMult')
+ok(JSON.stringify(sigilEffects(cutAll('star'))) === JSON.stringify({ burn: 1, tracerGlow: 1 }) && JSON.stringify(sigilEffects(cutAll('freeze'))) === JSON.stringify({ chill: 1, hardRounds: 1 }), 'Star/Freeze: only their two positives')
 // every rune on its own: each stat effect moves its fields the right way; everything else is untouched; tags show
 for (const r of RUNES) {
   const s = cutAll(r.id)
@@ -34,7 +39,7 @@ for (const r of RUNES) {
   const lvl = new Map<TunedStat, number>()
   for (const e of r.effects) { const st = STAT_OF[e.key]; if (st) lvl.set(st, (lvl.get(st) ?? 0) + e.polarity) }
   for (const [f, st] of FIELDS) {
-    const before = f === 'moveMult' || f === 'heatMult' ? 1 : (G as any)[f] as number
+    const before = f === 'moveMult' ? 1 : (G as any)[f] as number
     const after = (t as any)[f] as number
     const l = lvl.get(st) ?? 0
     if (l === 0) ok(near(after, before), `${r.id}: ${String(f)} untouched`)
@@ -64,7 +69,6 @@ ok([...new Set(Object.values(STAT_OF))].every(s => STATS.has(s as TunedStat) || 
   ok(tuneGun(G, sig('lightning')).hipSpread > G.hipSpread && tuneGun(G, sig('vapor')).hipSpread > G.hipSpread, 'Lightning/Vapor: shot wanders (wider)')
   ok(tuneGun(G, sig('metalergy')).moveMult < 1 && tuneGun(G, sig('breeze')).moveMult > 1, 'Metalergy slows you; Breeze speeds you')
   ok(tuneGun(G, sig('metalergy')).kickPitch < G.kickPitch, 'Metalergy: recoil control = less kick')
-  ok(tuneGun(G, sig('star')).heatMult > 1 && tuneGun(G, sig('freeze')).heatMult > 1, 'Star/Freeze: runs hotter')
   ok(tuneGun(G, sig('life')).reloadTime < G.reloadTime && tuneGun(G, sig('gem')).reloadTime > G.reloadTime, 'Life reloads faster; Gem slower')
   ok(tuneGun(G, sig('barrier')).fireCd > G.fireCd, 'Barrier: slower cycle')
   ok(tuneGun(G, sig('barrier')).kickPitch < G.kickPitch, 'Barrier: less kick')
@@ -74,7 +78,7 @@ ok([...new Set(Object.values(STAT_OF))].every(s => STATS.has(s as TunedStat) || 
 // a tag-only rune's gun is otherwise identical
 {
   const s = cutAll('illuminate'), t = tuneGun(G, s)
-  ok(JSON.stringify({ ...t, moveMult: 0, heatMult: 0 }) === JSON.stringify({ ...G, moveMult: 0, heatMult: 0, reloadMana: G.reloadMana }), 'Illuminate (all tags) leaves every number alone')
+  ok(JSON.stringify({ ...t, moveMult: 0 }) === JSON.stringify({ ...G, moveMult: 0, reloadMana: G.reloadMana }), 'Illuminate (all tags) leaves every number alone')
   ok(sigilEffects(s).mark === 1 && sigilEffects(s).clearSight === 1 && sigilEffects(s).stealth === -1, 'Illuminate tags: mark+ clearSight+ stealth-')
   ok(sigilEffects(cutAll('gem')).sigilHold === 1 && near(tuneGun(G, cutAll('gem')).projSpeed, G.projSpeed), 'Gem sigilHold is a tag; nothing else multiplied')
   ok(sigilEffects(cutAll('fluid', 'dust')).stoppingPower === -1 && sigilEffects(cutAll('fluid', 'dust')).blind === 1, 'tags sum across runes')
@@ -146,7 +150,12 @@ if (existsSync(MD)) {
     const c = row.split('|').map(x => x.trim()), id = c[1].replace(/\*/g, '').toLowerCase(), r = RUNES.find(x => x.id === id)
     ok(!!r && r.state === c[2], `${id}: state ${c[2]}`)
     if (!r) continue
-    for (let i = 0; i < 3; i++) ok(r.effects[i].label === c[3 + i].replace(/^\*\*(.+?)\*\*.*$/, '$1'), `${id}: effect ${i} label "${r.effects[i].label}"`)
+    for (let i = 0; i < 3; i++) {
+      const want = c[3 + i].replace(/^\*\*(.+?)\*\*.*$/, '$1')
+      // a dropped cell (Alex 12-02: Heat) must still BE that cell in canon, and the game must not carry it
+      if (i === 2 && DROPPED_CANON_EFFECTS[id]) ok(want === DROPPED_CANON_EFFECTS[id] && r.effects[2] === undefined, `${id}: canon ${want} dropped`)
+      else ok(r.effects[i]?.label === want, `${id}: effect ${i} label "${r.effects[i]?.label}"`)
+    }
   }
 }
 

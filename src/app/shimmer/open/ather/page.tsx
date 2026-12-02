@@ -722,6 +722,7 @@ function AtherSliceGame() {
     return !bodyBlocked(wildsStructures, x, y, z, 0.35)
   }
   const sinkRef = useRef<((lc: Loco, dt: number) => void) | null>(null)
+  const speedLive = useRef(1)   // M93 s6: the walker's lc.speedMult as last set (the speedMult probe reads it, never a re-derivation)
   const fallSt = useRef<FallState | null>(null), voidDark = useRef<HTMLDivElement | null>(null)
   const setDark = (d: number) => { const el = voidDark.current; if (el) el.style.opacity = String(d) }
   /** the arrival's veil is up (arrive() set it this frame): hand the body back, lift the black under the veil */
@@ -1227,6 +1228,7 @@ function AtherSliceGame() {
     lc.speedMult = (stanceRef.current.kind === 'stowed' ? STOWED_SPEED : 1) * frameStats(getLook()).speed   // hands free, a little quicker on foot; M29 frame (Small +5%)
       * heldGunMove(stanceRef.current)   // M93 s5: the drawn gun's sigil mobility
       * (performance.now() < surge.current.until ? surge.current.mult : 1)      // a surge cast (Static Burst)
+    speedLive.current = lc.speedMult
     if (impulse.current) {   // an impulse cast (Quickform): up, keeping the run
       const sp = impulse.current; impulse.current = null
       lc.vy = Math.max(lc.vy, sp.impulseUp || 8); lc.airborne = true
@@ -1403,7 +1405,7 @@ function AtherSliceGame() {
       forageAge: (ms = FORAGE_REGROW_MS) => { const pk = getPicks(); setPicks(Object.fromEntries(Object.entries(pk).map(([k, v]) => [k, v - ms]))) },
       spread: () => spreadRef.current, skipDays, ownerAt: (x: number, z: number) => nodeOwner?.(x, z),
       chan: () => (chanRef.current ? { id: chanRef.current.w.id, done: chanRef.current.w.p, of: 1 } : null), gather: () => gatherView(), tether: () => tetherRef.current?.now() ?? null, prune: () => pruneAimed(), aim: () => aimRef.current.tree?.id ?? null, mine: () => mineAimed(), crystal: () => { const c = cAimRef.current.crystal; return c ? { id: c.id, kind: c.kind, x: c.x, y: c.y, z: c.z } : null }, mana: () => manaRef.current.cur,
-      stance: () => stanceRef.current, speedMult: () => (stanceRef.current.kind === 'stowed' ? STOWED_SPEED : 1) * frameStats(getLook()).speed * heldGunMove(stanceRef.current),
+      stance: () => stanceRef.current, speedMult: () => speedLive.current,
       village: () => loadVillage(), villageTick: () => runVillage(false), fennelAt: () => fennelRef.current,
       eat: () => eatHeld(), hp: () => vitalsRef.current.hp, drink: () => drinkHeld(), buffs: () => buffsRef.current, flow: () => flowMult(buffsRef.current), tools: () => toolsRef.current, setMana: (n: number) => { manaRef.current.cur = n },
       rin: () => rinApi.current?.view() ?? null, cast: () => castOrAnswer(), hold: (h: boolean | 'track') => { reelHold.current = h === 'track' ? (r: Reel) => (r.zone - r.bob) * 6 + (r.zoneV - r.bobV) * 1.6 > 0 : h },

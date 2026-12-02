@@ -218,8 +218,7 @@ function Section({ id, title, last, children }: { id: string; title: string; las
 
 /** M93 s4: what each tuned stat is called on the card, and whether the walker / guns act on it yet */
 const TUNED_LABEL: Record<TunedStat, string> = { velocity: 'Velocity', range: 'Range', recoil: 'Recoil', spread: 'Spread', handling: 'Handling',
-  reloadSpeed: 'Reload time', fireRate: 'Shot gap', manaCost: 'Reload mana', mobility: 'Mobility', heat: 'Heat' }
-const NOT_IN_PLAY: ReadonlySet<TunedStat> = new Set<TunedStat>(['heat'])   // M93 s5: mobility is in play (held-gun-move.ts); no gun heats yet
+  reloadSpeed: 'Reload time', fireRate: 'Shot gap', manaCost: 'Reload mana', mobility: 'Mobility' }   // M93 s6: Heat dropped (Alex 12-02), so every tuned stat is in play
 
 /** M66 Armory: a small stats window for a worn gun, every number off its RANGE_GUNS row (range = speed x life), tuned by its
  *  fitted sigil (M93 s4, gun-sigil.ts armedGun: the same tuning the gun fires with). */
@@ -256,8 +255,7 @@ function GunStats({ id }: { id: string }) {
           <div className="flex flex-wrap gap-x-3 gap-y-0.5 mt-0.5 text-[12px] tabular-nums">
             {tuned.map(([k, v]) => {
               const m = statMult(k, v), pct = Math.round((m - 1) * 100)
-              return <span key={k} data-tuned={k} data-mult={m.toFixed(3)} style={{ color: v > 0 ? H.moss : H.rust, opacity: NOT_IN_PLAY.has(k) ? 0.55 : 1 }}
-                title={NOT_IN_PLAY.has(k) ? 'not in play yet' : undefined}>{TUNED_LABEL[k]} {pct > 0 ? '+' : ''}{pct}%{NOT_IN_PLAY.has(k) ? ' (soon)' : ''}</span>
+              return <span key={k} data-tuned={k} data-mult={m.toFixed(3)} style={{ color: v > 0 ? H.moss : H.rust }}>{TUNED_LABEL[k]} {pct > 0 ? '+' : ''}{pct}%</span>
             })}
           </div>
         </div>

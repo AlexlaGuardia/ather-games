@@ -4,7 +4,7 @@
 // object), so every gun without a sigil plays exactly as before.
 // ⚠ Applied: velocity, range, recoil, spread, handling (ADS move), reload time, fire rate, reload mana, and (s5) mobility:
 //   gunMoveMult below = the drawn gun's moveMult, multiplied into the walker's speedMult while a gun is out (ather + continent
-//   pages). NOT applied: heat (heatMult: no gun in the game has a heat model, so nothing can read it). The Armory says so.
+//   pages). Heat was dropped from the table (Alex 12-02, M93 s6: no gun has a heat model).
 // ★ RELOAD MANA: the open world charges the flat M78 dial (vitals-economy ECON.reloadMana) for every gun; a range gun row's own
 //   `reloadMana` is play3d's number and is NOT what a reload here costs (vitals-economy says so). So the sigil tunes the DIAL,
 //   and the result rides a separate field, `reloadPay`, which payReload's callers read. The row's reloadMana is left alone.

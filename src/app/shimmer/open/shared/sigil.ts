@@ -15,15 +15,15 @@ export const sigilSlots = (gunId: string): number => (SIGILLESS_GUNS.includes(gu
 // ── the dials (Jin's dials, NOT canon) ───────────────────────────────────────────────────────────────────────────
 export interface SigilDials { /** per level, multiplicative */ step: Record<TunedStat, number>; /** multiplier floor */ min: number; /** multiplier ceiling */ max: number }
 export const SIGIL_DIALS: SigilDials = {
-  step: { velocity: 0.1, range: 0.1, recoil: 0.1, spread: 0.1, handling: 0.1, reloadSpeed: 0.1, fireRate: 0.1, manaCost: 0.1, mobility: 0.1, heat: 0.1 },
+  step: { velocity: 0.1, range: 0.1, recoil: 0.1, spread: 0.1, handling: 0.1, reloadSpeed: 0.1, fireRate: 0.1, manaCost: 0.1, mobility: 0.1 },
   min: 0.5, max: 1.6,
 }
 
 // ── effects ──────────────────────────────────────────────────────────────────────────────────────────────────────
-/** the 10 effects that move a number today (the calibration). recoil + recoilControl share `recoil`; weight + mobility share `mobility`. */
-export type TunedStat = 'velocity' | 'range' | 'recoil' | 'spread' | 'handling' | 'reloadSpeed' | 'fireRate' | 'manaCost' | 'mobility' | 'heat'
+/** the 9 effects that move a number today (the calibration). recoil + recoilControl share `recoil`; weight + mobility share `mobility`. */
+export type TunedStat = 'velocity' | 'range' | 'recoil' | 'spread' | 'handling' | 'reloadSpeed' | 'fireRate' | 'manaCost' | 'mobility'
 export type EffectKey =
-  | 'penetration' | 'velocity' | 'recoil' | 'recoilControl' | 'steadyWhenHit' | 'fireRate' | 'burn' | 'tracerGlow' | 'heat'
+  | 'penetration' | 'velocity' | 'recoil' | 'recoilControl' | 'steadyWhenHit' | 'fireRate' | 'burn' | 'tracerGlow'
   | 'reloadSpeed' | 'sustain' | 'handling' | 'manaCost' | 'range' | 'chain' | 'overload' | 'spread' | 'knockback'
   | 'structureDamage' | 'guidance' | 'mobility' | 'chargeShot' | 'speedAfterKill' | 'mark' | 'clearSight' | 'stealth'
   | 'stoppingPower' | 'durability' | 'precision' | 'sigilHold' | 'melt' | 'lingeringGround' | 'blind' | 'wear'
@@ -43,21 +43,23 @@ export const STAT_OF: Partial<Record<EffectKey, TunedStat>> = {
   manaCost: 'manaCost',          // reload mana (gun.reloadMana, else ECON.reloadMana)
   mobility: 'mobility',          // returned `moveMult` (no field)
   weight: 'mobility',            // - = slower with it out, same moveMult
-  heat: 'heat',                  // returned `heatMult` (RangeGun has no heat field)
 }
-/** for these a GOOD level shrinks the number (less kick, tighter cone, faster reload, shorter cooldown, cheaper reload, cooler) */
-export const LOWER_IS_BETTER: ReadonlySet<TunedStat> = new Set<TunedStat>(['recoil', 'spread', 'reloadSpeed', 'fireRate', 'manaCost', 'heat'])
+/** for these a GOOD level shrinks the number (less kick, tighter cone, faster reload, shorter cooldown, cheaper reload) */
+export const LOWER_IS_BETTER: ReadonlySet<TunedStat> = new Set<TunedStat>(['recoil', 'spread', 'reloadSpeed', 'fireRate', 'manaCost'])
 
 export interface RuneEffect { key: EffectKey; label: string; polarity: 1 | -1 }
-export interface RuneDef { id: string; state: string; effects: [RuneEffect, RuneEffect, RuneEffect] }
+export interface RuneDef { id: string; state: string; effects: readonly [RuneEffect, RuneEffect] | readonly [RuneEffect, RuneEffect, RuneEffect] }
+/** canon table cells the game does NOT carry, rune id -> the canon label. Alex 12-02 (M93 s6): no gun has a heat model, so Heat
+ *  is dropped from the sigil table; Star and Freeze keep their two positives and have no negative. Nothing replaces it. */
+export const DROPPED_CANON_EFFECTS: Readonly<Record<string, string>> = { star: 'Heat', freeze: 'Heat' }
 const up = (key: EffectKey, label: string): RuneEffect => ({ key, label, polarity: 1 })
 const dn = (key: EffectKey, label: string): RuneEffect => ({ key, label, polarity: -1 })
 
-/** the 20 runes, exactly the canon table: two positives then the negative. Rune ids = the birth store's ids (play3d/birth/runes.data.ts). */
+/** the 20 runes, the canon table: two positives then the negative (less DROPPED_CANON_EFFECTS). Rune ids = the birth store's ids (play3d/birth/runes.data.ts). */
 export const RUNES: readonly RuneDef[] = [
   { id: 'manalic', state: 'Solid', effects: [up('penetration', 'Penetration (FMJ)'), up('velocity', 'Velocity'), dn('recoil', 'Recoil')] },
   { id: 'barrier', state: 'Compact', effects: [up('recoilControl', 'Recoil control'), up('steadyWhenHit', 'Steady when hit'), dn('fireRate', 'Fire rate')] },
-  { id: 'star', state: 'Ignite', effects: [up('burn', 'Burn'), up('tracerGlow', 'Tracer glow'), dn('heat', 'Heat')] },
+  { id: 'star', state: 'Ignite', effects: [up('burn', 'Burn'), up('tracerGlow', 'Tracer glow')] },
   { id: 'life', state: 'Flow', effects: [up('reloadSpeed', 'Reload speed'), up('sustain', 'Sustain'), dn('velocity', 'Velocity')] },
   { id: 'enchant', state: 'Bind', effects: [up('handling', 'Handling'), up('manaCost', 'Mana cost'), dn('range', 'Range')] },
   { id: 'lightning', state: 'Expanding', effects: [up('chain', 'Chain'), up('overload', 'Overload'), dn('spread', 'Spread')] },
@@ -70,7 +72,7 @@ export const RUNES: readonly RuneDef[] = [
   { id: 'magma', state: 'Ignite', effects: [up('melt', 'Melt'), up('lingeringGround', 'Lingering ground'), dn('velocity', 'Velocity')] },
   { id: 'dust', state: 'Scatter', effects: [up('blind', 'Blind'), up('wear', 'Wear'), dn('range', 'Range')] },
   { id: 'metalergy', state: 'Bind', effects: [up('selfRepair', 'Self-repair'), up('recoilControl', 'Recoil control'), dn('weight', 'Weight')] },
-  { id: 'freeze', state: 'Solid', effects: [up('chill', 'Chill'), up('hardRounds', 'Hard rounds'), dn('heat', 'Heat')] },
+  { id: 'freeze', state: 'Solid', effects: [up('chill', 'Chill'), up('hardRounds', 'Hard rounds')] },
   { id: 'hydro', state: 'Compact', effects: [up('velocity', 'Velocity'), up('knock', 'Knock'), dn('manaCost', 'Mana cost')] },
   { id: 'mist', state: 'Expanding', effects: [up('suppressed', 'Suppressed'), up('cover', 'Cover'), dn('range', 'Range')] },
   { id: 'fluid', state: 'Flow', effects: [up('adaptive', 'Adaptive'), up('reloadSpeed', 'Reload speed'), dn('stoppingPower', 'Stopping power')] },
@@ -138,7 +140,7 @@ export interface TunableGun {
   hipSpread: number; adsSpread: number; bloomPerShot: number; bloomMax: number
   adsMove: number; reloadTime: number; fireCd: number; reloadMana?: number
 }
-export type Tuned<G extends TunableGun> = G & { moveMult: number; heatMult: number; reloadMana: number }
+export type Tuned<G extends TunableGun> = G & { moveMult: number; reloadMana: number }
 
 export function tuneGun<G extends TunableGun>(base: G, sigil: Sigil, birthRune?: string | null, d: SigilDials = SIGIL_DIALS): Tuned<G> {
   const L = sigilSlots(sigil.gunId) < 1 ? {} : statLevels(sigil)   // a socketless gun is never tuned
@@ -160,6 +162,5 @@ export function tuneGun<G extends TunableGun>(base: G, sigil: Sigil, birthRune?:
     fireCd: base.fireCd * m('fireRate'),
     reloadMana: sigiled ? reloadManaWith(sigil, birthRune, cost) : cost,
     moveMult: m('mobility'),
-    heatMult: m('heat'),
   }
 }
