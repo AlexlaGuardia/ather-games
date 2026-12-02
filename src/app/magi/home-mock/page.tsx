@@ -8,8 +8,11 @@
 //   remembers the last mode (the mode chip).
 // Canon used word for word: the Kindled Mug, the regulars (MUG_REGULARS, rune-hold.md), Travelers Path, the eight badge
 // names (BADGES; the check reads CANON_GAPS for them), Marks. OPEN canon shown as visible placeholders: stakes band names
-// ('Stakes I'), milestone names ('Milestone N'), tavern names/count ('Tavern (locked)'). Every other word is an @lark
+// ('{stakes}'), milestone names ('Milestone N'), tavern names/count ('Locked tavern'). Every other word is an @lark
 // PLACEHOLDER (MOCK_COPY). Numbers (level 3, pass tier, unlock levels, Marks per milestone) are ours, mock values.
+// s1c (world, 12-02): MOCK_COPY = lark's batch 2026-12-02g MAIN picks (athernyx 374eab6, UNSIGNED: Alex signs), word for
+// word; the check reads that file. HOLD: `player` stays 'Player' (Magi is played from both sides, Alex rules it), not H1's
+// 'Keeper'. Stakes/tavern names stay tokens; milestones stay numbered.
 import Link from 'next/link'
 import { CardFace2, CardBack2 } from '../../magii/card-face2'
 import { ELEMENTS, type Card, type Element } from '../../magii/lib/data'
@@ -39,14 +42,15 @@ const MOCK_COPY = {
   packets: 'Packets',
   packetOpen: 'Open',
   packetEmpty: 'Empty',
-  stakes: (n: string) => `Stakes ${n}`,
+  stakes: '{stakes}', // band names + count OPEN canon: the token itself (12-02g H20/X3)
   milestone: (n: number) => `Milestone ${n}`,
   badge: 'Badge',
   leaderboard: 'Season leaderboard',
   you: 'You',
   favourite: 'Favourite',
-  tavernLocked: 'Tavern (locked)',
+  tavernLocked: 'Locked tavern',
   tabs: ['Packets', 'Deck', 'Play', 'Path', 'Taverns'] as const,
+  noScore: 'No score yet',
 }
 /** Travelers Path badges, every 20th milestone, lowest to highest: canon CANON_GAPS (RULED 2026-12-02), word for word. */
 const BADGES = ['Consolation Pastry', 'Bronze', 'Silver', 'Aqual', 'Dinloid', 'Fuli', 'Rhyloid', 'Magi Master'] as const
@@ -328,18 +332,18 @@ function TravelersPath() {
         </div>
       )}
       <div data-testid="stakes-chip" className="text-center text-[11px]" style={{ color: dim }}>
-        {MOCK_COPY.stakes('I')} · {MOCK_COPY.stakes('II')} · {MOCK_COPY.stakes('III')} …
+        {MOCK_COPY.stakes} · {MOCK_COPY.stakes} · {MOCK_COPY.stakes} …
       </div>
       <section data-testid="leaderboard" className="px-3 py-2" style={panel}>
         <div className="text-xs font-bold mb-1" style={{ color: cream }}>{MOCK_COPY.leaderboard} · {MOCK_COPY.season(1)}</div>
         {[1, 2, 3, 4, 5].map(r => (
           <div key={r} data-rank={r} className="flex items-center gap-2 text-[12px] py-0.5" style={{ color: dim, borderTop: r > 1 ? '1px solid rgba(255,255,255,0.06)' : undefined }}>
             <span className="w-6 font-bold tabular-nums" style={{ color: GOLD }}>#{r}</span>
-            <span className="flex-1">—</span><span className="tabular-nums">—</span>
+            <span className="flex-1">{MOCK_COPY.noScore}</span><span className="tabular-nums" />
           </div>
         ))}
         <div data-rank="you" className="flex items-center gap-2 text-[12px] py-0.5 mt-1 rounded px-1" style={{ color: cream, background: 'rgba(212,168,67,0.12)' }}>
-          <span className="w-6 font-bold">—</span><span className="flex-1">{MOCK_COPY.you}</span><span>{MOCK_COPY.locked}</span>
+          <span className="w-6 font-bold" /><span className="flex-1">{MOCK_COPY.you}</span><span>{MOCK_COPY.locked}</span>
         </div>
       </section>
     </section>
@@ -356,7 +360,7 @@ function Taverns() {
           <span className="text-sm font-bold" style={{ color: cream }}>{MUG} ▾</span>
         </summary>
         <div className="mt-2 flex flex-col gap-1 text-sm">
-          <span style={{ color: GOLD }}>★ {MUG}</span>
+          <span style={{ color: GOLD }}><span aria-label={MOCK_COPY.favourite} role="img">★</span> {MUG}</span>
           {LOCKED_TAVERN_LEVELS.map(l => <span key={l} style={{ color: dim }}>{MOCK_COPY.tavernLocked}</span>)}
         </div>
       </details>
@@ -366,7 +370,7 @@ function Taverns() {
           <span className="block text-sm font-bold" style={{ color: cream }}>{MUG}</span>
           <span className="block text-[11px]" style={{ color: GOLD }}>{MOCK_COPY.purse}</span>
         </span>
-        <span className="text-lg" style={{ color: GOLD }}>★</span>
+        <span className="text-lg" style={{ color: GOLD }} aria-label={MOCK_COPY.favourite} role="img">★</span>
       </div>
       {LOCKED_TAVERN_LEVELS.map(l => (
         <div key={l} data-tavern={`locked-${l}`} data-locked="true" className="flex items-center gap-3 px-3 py-3" style={{ ...panel, opacity: 0.6 }}>
