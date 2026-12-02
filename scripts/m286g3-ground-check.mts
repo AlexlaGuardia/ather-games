@@ -1,6 +1,8 @@
 // ── BETA M286 s3: GROUND2 tuft-SHAPE concepts on PROD: ?ground2=1 (s2, reference) vs ?ground2=A|B|C, same session ─────────────
 // Alex 12-02: the s2 tufts read as green LEAVES laid flat. s3 = three shape directions (A fine fanned blades, B short dark-root
 // strokes, C mixed heights + seed heads); clumps + light re-rendered, empty + stones = s2's; mix, green, shader unchanged.
+// s3b (bold A/B/C, same flags): lawn framing = of 8 yaws the one whose close frame is greenest, picked on the s2 leg and
+// reused by A/B/C (same camera for every column); the sheet carries a 1:1 lawn crop row per zone (2.7x the cell).
 // Each leg loads its own strip (asserted by URL); per leg the same-page fps A/B (mix uniform off/on) + still-camera flicker.
 // (adapted from m286g2-ground-check.mts, whose header follows)
 // Alex 12-02 picked B (clumps) + a MIX of four grass tiles (clumps / empty / light / stones) blended by a per-zone weight map
@@ -20,7 +22,7 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'fs'
 import { dismissStartCard } from './lib/start-card.mts'
 import { wildsAt } from './lib/wilds-tp.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', '/tmp/m286g3-ground'), gl = flag('--gl', 'd3d12')
+const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', '/tmp/m286g3b-ground'), gl = flag('--gl', 'd3d12')
 const B64 = flag('--b64', '0') === '1', VW = 1280, VH = 800
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -46,7 +48,28 @@ async function groundDiff(a: string, b: string, crop = { left: 200, top: 430, wi
   let s = 0; for (let i = 0; i < x.length; i++) s += Math.abs(x[i] - y[i]); return s / x.length
 }
 
+/** fraction of lawn-green pixels (G well above R and B) in the frame's centre-lower ground band, HUD corners excluded */
+async function greenness(buf: Buffer) {
+  const { data, info } = await sharp(buf).extract({ left: 200, top: 300, width: 880, height: 380 }).raw().toBuffer({ resolveWithObject: true })
+  let g = 0; for (let i = 0; i < data.length; i += info.channels) if (data[i + 1] > data[i] + 18 && data[i + 1] > data[i + 2] + 18) g++
+  return g / (data.length / info.channels)
+}
+const lawnYaw: Record<string, number> = {}
+/** s3b: frame the LAWN, not the path: try 8 yaws looking down, keep the greenest; picked once (s2 leg), reused by every leg */
+async function frameLawn(p: Page, zone: string, yaw0: number) {
+  if (lawnYaw[zone] != null) return lawnYaw[zone]
+  let best = yaw0, bestG = -1
+  for (let k = 0; k < 8; k++) {
+    const y = yaw0 + k * Math.PI / 4
+    await p.evaluate((y: number) => (window as any).__ather.look?.(y, -0.6), y); await sleep(1200)
+    const g = await greenness(Buffer.from(await p.screenshot({ type: 'png' })))
+    if (g > bestG) { bestG = g; best = y }
+  }
+  console.log(`  READING ${zone}: lawn yaw ${best.toFixed(2)} (green ${(bestG * 100).toFixed(0)}% of the ground band)`)
+  return (lawnYaw[zone] = best)
+}
 async function spot(p: Page, leg: string, zone: string, yaw: number | null) {
+  yaw = await frameLawn(p, zone, yaw ?? await p.evaluate(() => (window as any).__ather.state().yaw) as number)
   const look = (pitch: number) => p.evaluate((y: number | null, pt: number) => { const a = (window as any).__ather; a.look?.(y ?? a.state().yaw, pt) }, yaw, pitch)
   await look(-0.6); await sleep(2500)
   await p.screenshot({ path: `${out}/${zone}-close-${leg}.jpg`, type: 'jpeg', quality: 88 })
@@ -94,7 +117,7 @@ async function run(leg: string) {
     ok(await until(() => p.evaluate(() => (window as any).__ather.zone() === 'glade'), 120000), `${leg}: in the Glade`)
     await sleep(6000)
     // the Glade lawn, away from the central path (s1's spot was mostly path)
-    await p.evaluate(() => { const a = (window as any).__ather, gx = -212, gz = 212, sx = gx + 9, sz = gz + 7; a.gladeAt(sx, sz, Math.atan2(sx - gx, sz - gz)) })
+    await p.evaluate(() => { const a = (window as any).__ather, gx = -212, gz = 212, sx = gx + 15, sz = gz + 12; a.gladeAt(sx, sz, Math.atan2(sx - gx, sz - gz) + Math.PI) })
     await sleep(3000)
     await spot(p, leg, 'glade', null)
     await wildsAt(p, MEADOW.x, MEADOW.z, { yaw: 0.6, pin: true, log: false })
@@ -106,12 +129,12 @@ async function run(leg: string) {
   await p.close()
 }
 
-const NAME: Record<string, string> = { '1': 's2 TODAY (?ground2=1, leaf tufts)', A: 'A: fine blades fanned (?ground2=A)', B: 'B: short strokes, dark roots (?ground2=B)', C: 'C: mixed heights + seed heads (?ground2=C)' }
+const NAME: Record<string, string> = { '1': 's2 TODAY (?ground2=1, leaf tufts)', A: 'A bold: wide blades fanned (?ground2=A)', B: 'B bold: fat strokes, dark roots (?ground2=B)', C: 'C bold: mixed heights + seed heads (?ground2=C)' }
 async function sheet() {
   const cell = (f: string) => existsSync(`${out}/${f}`) ? `data:image/jpeg;base64,${readFileSync(`${out}/${f}`).toString('base64')}` : ''
   const tile = (f: string) => existsSync(f) ? `data:image/png;base64,${readFileSync(f).toString('base64')}` : ''
-  const W = 480, H = 300, T = 'docs/looks/m286-ground3-2026-12-02/tiles'
-  let html = `<html><body style="margin:0;background:#15120f;color:#eee;font:15px system-ui"><div style="padding:8px 10px;font-size:19px">M286 s3: grass tuft SHAPES (same mix, green, blending) on ${url.replace(/^https?:\/\//, '')} (${gl}, 1280x800, hour 11). Left column = s2 today; try ?ground2=A, B, C.</div><table style="border-collapse:collapse"><tr><td></td>`
+  const W = 480, H = 300, T = 'docs/looks/m286-ground3b-2026-12-02/tiles'
+  let html = `<html><body style="margin:0;background:#15120f;color:#eee;font:15px system-ui"><div style="padding:8px 10px;font-size:19px">M286 s3b: BOLD grass tufts (same three shapes, same mix + green; A/B/C take less vertex tint) on ${url.replace(/^https?:\/\//, '')} (${gl}, 1280x800, hour 11). Left column = s2 today; try ?ground2=A, B, C.</div><table style="border-collapse:collapse"><tr><td></td>`
   for (const l of LEGS) html += `<td style="text-align:center;padding:4px">${NAME[l]}<br><img src="${tile(`${T}/${l}-clumps.png`)}" width=150 height=150> <img src="${tile(`${T}/${l}-light.png`)}" width=150 height=150><br><span style="opacity:.7">clumps · light tile (4 m)</span></td>`
   html += '</tr>'
   for (const z of ZONES) for (const d of ['close', 'mid']) {
@@ -119,9 +142,17 @@ async function sheet() {
     for (const l of LEGS) { const s = cell(`${z}-${d}-${l}.jpg`); html += `<td style="padding:2px"><div style="width:${W}px;height:${H}px;background:#000">${s ? `<img src="${s}" width=${W} height=${H}>` : 'missing'}</div></td>` }
     html += '</tr>'
   }
+  // the 1:1 lawn crop (2.7x the cell): the grass itself at the game camera
+  const crops: Record<string, string> = {}
+  for (const z of ZONES) for (const l of LEGS) { const f = `${out}/${z}-close-${l}.jpg`; if (existsSync(f)) crops[`${z}-${l}`] = `data:image/jpeg;base64,${(await sharp(f).extract({ left: 400, top: 380, width: W, height: H }).jpeg({ quality: 88 }).toBuffer()).toString('base64')}` }
+  for (const z of ZONES) {
+    html += `<tr><td style="padding:4px 8px;writing-mode:vertical-rl;transform:rotate(180deg)">${z} lawn 1:1</td>`
+    for (const l of LEGS) html += `<td style="padding:2px"><div style="width:${W}px;height:${H}px;background:#000">${crops[`${z}-${l}`] ? `<img src="${crops[`${z}-${l}`]}" width=${W} height=${H}>` : 'missing'}</div></td>`
+    html += '</tr>'
+  }
   html += '</table></body></html>'
   const p = await (await br.createBrowserContext()).newPage()
-  await p.setViewport({ width: 60 + 4 * (W + 4), height: 300 + 6 * (H + 4) })
+  await p.setViewport({ width: 60 + 4 * (W + 4), height: 300 + 9 * (H + 4) })
   await p.setContent(html, { waitUntil: 'load' })
   await p.screenshot({ path: `${out}/sheet.jpg`, type: 'jpeg', quality: 82, fullPage: true })
   await p.close()

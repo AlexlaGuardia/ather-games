@@ -18,7 +18,7 @@ import { useSyncExternalStore } from 'react'
 import * as THREE from 'three'
 import { paintFor, TOP } from '../../voxel3d/tex/tiles'
 import { MAT } from '../../voxel/depth'
-import { defaultGrass2Weights, dominantShare, grass2Url, WMAP_RES, WMAP_M } from './ground2-weights'
+import { defaultGrass2Weights, dominantShare, grass2Tint, grass2Url, WMAP_RES, WMAP_M } from './ground2-weights'
 
 export type Look = 'flat' | 'toon' | 'tiles'
 export const LOOKS: Look[] = ['flat', 'toon', 'tiles']
@@ -84,6 +84,8 @@ function groundTiles() {
 // M286 s3: ?ground2=A|B|C picks a tuft-SHAPE concept strip instead (grass2Url); ?ground2=1 stays the s2 strip.
 export const GRASS2_URL = typeof window !== 'undefined' ? (() => { try { return grass2Url(new URLSearchParams(location.search).get('ground2')) } catch { return null } })() : null
 export const GROUND2 = !!GRASS2_URL
+/** M286 s3b: the vertex-tint share on grass2 texels (A/B/C 0.3, s2 0.7) */
+const GRASS2_TINT = typeof window !== 'undefined' ? (() => { try { return grass2Tint(new URLSearchParams(location.search).get('ground2')) } catch { return 0.7 } })() : 0.7
 export const GRASS2_TILE_M = 4
 const G2_PX = 1024
 export class GroundWeightMap {
@@ -107,6 +109,7 @@ const G2U = {
   uGrass2: { value: null as THREE.DataArrayTexture | null },
   uG2On: { value: 0 },
   uG2TileM: { value: GRASS2_TILE_M },
+  uG2Tint: { value: GRASS2_TINT },
   uWMap: { value: null as THREE.DataTexture | null },
   uWRect: { value: new THREE.Vector4(0, 0, WMAP_M, WMAP_M) },
 }
@@ -138,10 +141,11 @@ function loadGrass2() {
   }
   img.src = GRASS2_URL ?? ''
 }
-const G2_DECL = '\nuniform highp sampler2DArray uGrass2;\nuniform float uG2On;\nuniform float uG2TileM;\nuniform sampler2D uWMap;\nuniform vec4 uWRect;\n' +
+const G2_DECL = '\nuniform highp sampler2DArray uGrass2;\nuniform float uG2On;\nuniform float uG2TileM;\nuniform float uG2Tint;\nuniform sampler2D uWMap;\nuniform vec4 uWRect;\n' +
   'vec2 g2r(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }\n'
 // runs inside F_TILE's block (p, gn, L, t in scope); swaps `t` for the weighted mix of the four grass variants
 const G2_BODY = [
+  '  float g2Tint = uTint;',
   '  if (uG2On > 0.5 && L == 0 && abs(gn.y) > 0.5) {',
   '    vec2 wp = vWPos.xz;',
   '    vec4 w = texture(uWMap, (wp - uWRect.xy) / uWRect.zw);',
@@ -165,7 +169,7 @@ const G2_BODY = [
   '    if (w.y > 0.03) { vec2 q = g2r(q0, 0.61) + vec2(0.37, 0.71); acc += textureGrad(uGrass2, vec3(q, 1.0), g2r(gx, 0.61), g2r(gy, 0.61)) * w.y; }',
   '    if (w.z > 0.03) { vec2 q = g2r(q0, 1.93) + vec2(0.13, 0.52); acc += textureGrad(uGrass2, vec3(q, 2.0), g2r(gx, 1.93), g2r(gy, 1.93)) * w.z; }',
   '    if (w.w > 0.03) { vec2 q = g2r(q0, 2.71) + vec2(0.83, 0.29); acc += textureGrad(uGrass2, vec3(q, 3.0), g2r(gx, 2.71), g2r(gy, 2.71)) * w.w; }',
-  '    t = acc / max(acc.a, 1e-4);',
+  '    t = acc / max(acc.a, 1e-4); g2Tint = uG2Tint;',
   '  }',
 ].join('\n')
 
@@ -197,6 +201,8 @@ const F_TILE = [
 ].join('\n')
 /** the line in F_TILE after which ground2 swaps the grass sample */
 const G2_AT = '  vec4 t = textureGrad(uTiles, vec3(f, float(L)), dFdx(p), dFdy(p));'
+/** M286 s3b: the tint mix line; ground2 swaps its uTint for g2Tint (grass2 texels only) */
+const G2_MIX = '  diffuseColor.rgb = mix(t.rgb, tinted, uTint);'
 const F_LIGHT = [
   'vec3 directIrr = reflectedLight.directDiffuse;',
   '#if NUM_DIR_LIGHTS > 0',
@@ -237,7 +243,7 @@ export function groundMaterial(l: Look): THREE.MeshLambertMaterial {
       s.vertexShader = s.vertexShader.replace('#include <common>', V_DECL).replace('#include <project_vertex>', V_BODY)
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', g2 ? F_DECL + G2_DECL : F_DECL)
-        .replace('#include <color_fragment>', g2 ? F_TILE.replace(G2_AT, G2_AT + '\n' + G2_BODY) : F_TILE)
+        .replace('#include <color_fragment>', g2 ? F_TILE.replace(G2_AT, G2_AT + '\n' + G2_BODY).replace(G2_MIX, G2_MIX.replace('uTint', 'g2Tint')) : F_TILE)
         .replace('vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;', F_LIGHT)
     }
     m.customProgramCacheKey = () => `ground-${l}${GROUND2 && l === 'tiles' ? '-g2' : ''}`

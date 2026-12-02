@@ -4,10 +4,15 @@ grass mean (sRGB 79,156,58 = paintFor(MAT.TOPSOIL) mean), so the four blend with
   python3 grass2_compose.py RENDERDIR OUTDIR
   -> OUTDIR/grass2-{clumps,empty,light,stones}.png (1024, for the sheet) + public/open/ground2/grass2.webp (the 4 stacked, ship)
 M286 s3: python3 grass2_compose.py RENDERDIR OUTDIR A|B|C  -> public/open/ground2/grass2-{a,b,c}.webp: the clumps + light tiles
-re-composed from that shape's renders; empty + stones are the s2 layers, copied out of grass2.webp unchanged."""
+re-composed from that shape's renders; empty + stones are the s2 layers, copied out of grass2.webp unchanged.
+M286 s3b (bold): for A|B|C the ground under each tuft gets a soft dark halo (blurred alpha, ~6 cm) and the tile's deviation from
+its mean is stretched x CONTRAST, so tufts survive the mips at game distance; the mean is still pinned to 79,156,58.
+Prints `mip3 sd` = luminance sd at 128 px (the tile as the game camera samples it): s2 clumps 27.6, s3 A/B/C ~12."""
 import os, sys
 import numpy as np
 from PIL import Image
+from scipy.ndimage import gaussian_filter
+HALO, CONTRAST = float(os.environ.get('HALO', '0.55')), float(os.environ.get('CONTRAST', '1.5'))
 
 R, OUT = sys.argv[1], sys.argv[2]; os.makedirs(OUT, exist_ok=True)
 SHAPE = sys.argv[3] if len(sys.argv) > 3 else None
@@ -44,12 +49,16 @@ for li, v in enumerate(VARIANTS):
     if os.path.exists(p):
         im = np.asarray(Image.open(p).convert('RGBA'), np.float32) / 255   # straight alpha from Blender's PNG
         rgb = lin(im[..., :3] * 255); al = im[..., 3:4]
+        if SHAPE:   # s3b: a soft dark halo round every tuft (wraps: the tile is periodic)
+            a = a * (1 - HALO * np.clip(gaussian_filter(al[..., 0], 14, mode='wrap') * 1.6, 0, 1))[..., None]
         a = rgb * al + a * (1 - al)                                          # shadow-catcher shadows are black at low alpha
     t = srgb(a)
     t = t * (TARGET / t.reshape(-1, 3).mean(0))                            # the shared mean
+    if SHAPE: t = TARGET + (t - TARGET) * CONTRAST; t = t.clip(0, 255); t = t * (TARGET / t.reshape(-1, 3).mean(0))
     t = t.clip(0, 255).astype(np.uint8); out_tiles.append(t)
     Image.fromarray(t).save(f'{OUT}/grass2-{v}.png', optimize=True)
-    print(v, 'mean', t.reshape(-1, 3).mean(0).round(1), 'lum sd', (t @ [0.2126, 0.7152, 0.0722]).std().round(1))
+    L = (t @ [0.2126, 0.7152, 0.0722]).astype(np.float32); m3 = L.reshape(128, 8, 128, 8).mean((1, 3)).std()
+    print(v, 'mean', t.reshape(-1, 3).mean(0).round(1), 'lum sd', L.std().round(1), 'mip3 sd', m3.round(1))
 strip = np.concatenate(out_tiles, 0)
 os.makedirs(ship, exist_ok=True)
 dst = f'{ship}/grass2-{SHAPE.lower()}.webp' if SHAPE else f'{ship}/grass2.webp'

@@ -13,6 +13,12 @@ export function grass2Url(param: string | null | undefined): string | null {
   const s = (param ?? '').toUpperCase()
   return s === 'A' || s === 'B' || s === 'C' ? `/open/ground2/grass2-${s.toLowerCase()}.webp` : null
 }
+/** M286 s3b: how much of the ground's vertex tint the grass2 texel takes (F_TILE mixes 0.7 everywhere). A/B/C take less, so
+ * the bold tuft contrast is not washed into the vertex colour; ?ground2=1 (s2) keeps 0.7 exactly. */
+export function grass2Tint(param: string | null | undefined): number {
+  const s = (param ?? '').toUpperCase()
+  return s === 'A' || s === 'B' || s === 'C' ? 0.3 : 0.7
+}
 export type Grass2Variant = typeof GRASS2_VARIANTS[number]
 /** Default map: 128 texels over 128 m (1 texel a metre), repeating. */
 export const WMAP_RES = 128
