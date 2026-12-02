@@ -36,8 +36,7 @@ async function fpsFor(p: Page, ms: number) {
   return p.evaluate((ms: number) => new Promise<number>(res => { let n = 0; const t0 = performance.now(); const f = () => { n++; if (performance.now() - t0 < ms) requestAnimationFrame(f); else res(n * 1000 / (performance.now() - t0)) }; requestAnimationFrame(f) }), ms)
 }
 /** mean abs difference of the lower (ground) half between two jpgs, HUD corners excluded */
-async function groundDiff(a: string, b: string) {
-  const crop = { left: 200, top: 430, width: 880, height: 230 }
+async function groundDiff(a: string, b: string, crop = { left: 200, top: 430, width: 880, height: 230 }) {
   const [x, y] = await Promise.all([a, b].map(f => sharp(f).extract(crop).raw().toBuffer()))
   let s = 0; for (let i = 0; i < x.length; i++) s += Math.abs(x[i] - y[i]); return s / x.length
 }
@@ -128,7 +127,7 @@ for (const z of ZONES) {
   const A = ab[z]; ok(!!A && A[1] >= A[0] - 3, `${z}: same-page fps mix on ${A?.[1]?.toFixed(1)} vs off ${A?.[0]?.toFixed(1)} (drop <= 3)`)
   ok(fa != null && fb != null && fb <= fa + 1.5, `${z}: still-camera flicker on ${fb?.toFixed(2)} vs off ${fa?.toFixed(2)} (<= +1.5)`)
 }
-try { ok(await groundDiff(`${out}/garden-mid-off.jpg`, `${out}/garden-mid-on.jpg`) > 2, 'garden: the mix is on screen (mid frame differs from today)') } catch { ok(false, 'garden frames missing') }
+try { ok(await groundDiff(`${out}/garden-mid-off.jpg`, `${out}/garden-mid-on.jpg`, { left: 20, top: 330, width: 300, height: 250 }) > 2, 'garden: the mix is on screen (mid frame, the lawn left of the path, differs from today)') } catch { ok(false, 'garden frames missing') }
 ok(errs.length === 0, `0 page errors (${errs.length}) ${errs.slice(0, 3).join(' | ')}`)
 ok(shaderErrs.length === 0, `0 shader errors (${shaderErrs.length}) ${shaderErrs.slice(0, 3).join(' | ')}`)
 await br.close()
