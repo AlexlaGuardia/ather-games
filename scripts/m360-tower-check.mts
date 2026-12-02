@@ -74,7 +74,10 @@ const fGround = await frames(p, 4000)
   await hideCard(p); await p.screenshot({ path: `${out}/a-outside.png` })
   await p.evaluate(() => (window as any).__ather.pin(false)) }
 // ── t5: the flicker shot UNDER a flight (Alex 12-02: the stair underside z-fought). Floor 0, under floor 1's stair, looking up ──
-const S = T.stairs as { floor: number; core: string; x0: number; x1: number; z0: number; z1: number }[], FY = T.floorYs as number[]
+// (a build before s3 drew no `stairs` / `floorYs`: its floor 1 flight was lane B, x 6..9, z 7..25; read it so a before-run measures)
+const S = (T.stairs ?? []) as { floor: number; core: string; x0: number; x1: number; z0: number; z1: number }[]
+const FY = (T.floorYs ?? Array.from({ length: 7 }, (_, n) => T.y + n * T.floorH)) as number[]
+const S1 = S[1] ?? { floor: 1, core: 'B', x0: T.x0 + 6, x1: T.x0 + 9, z0: T.z0 + 7, z1: T.z0 + 25 }
 console.log(`   stairs: ${S.map(s => `${s.floor}${s.core}@${Math.round(s.x0 - T.x0)}`).join(' ')}  tags: ${T.tags?.join('/')}`)
 ok(S?.length === 6 && S.every((s, n) => n === 0 || Math.abs((s.x0 + s.x1) / 2 - (S[n - 1].x0 + S[n - 1].x1) / 2) >= T.w / 2), 't5. the drawn stairs are offset: each flight at least half the width from the one below')
 {
@@ -84,7 +87,7 @@ ok(S?.length === 6 && S.every((s, n) => n === 0 || Math.abs((s.x0 + s.x1) / 2 - 
     for (let y = Math.floor(h * 0.1); y < Math.floor(h * 0.9); y++) for (let x = Math.floor(w * 0.2); x < Math.floor(w * 0.8); x++) { const i = (y * w + x) * 3; n++
       if (Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])) > 20) hit++ }
     return hit / n }
-  const s1 = S[1], ux = (s1.x0 + s1.x1) / 2, uz = (s1.z0 + s1.z1) / 2
+  const s1 = S1, ux = (s1.x0 + s1.x1) / 2, uz = (s1.z0 + s1.z1) / 2
   const at = async (x: number, z: number) => { await p.evaluate((x: number, z: number, y: number) => { const a = (window as any).__ather; a.tp(x, z, Math.PI / 2, y); a.pin(true); a.look(Math.PI / 2, 1.25) }, x, z, FY[0]) }
   await at(ux, uz); await sleep(4000)
   const a = await grab(); await sleep(1000); const b = await grab()
@@ -112,7 +115,7 @@ ok(S?.length === 6 && S.every((s, n) => n === 0 || Math.abs((s.x0 + s.x1) / 2 - 
     w.__m360rOn = true; requestAnimationFrame(f) })
   const who = await p.evaluate(() => { const s = (window as any).__ather.state(); return { x: s.px, y: s.py, z: s.pz, stance: (window as any).__ather.stance?.()?.kind } })
   await p.mouse.down(); await sleep(250); await p.mouse.up(); await sleep(2000)
-  const rs = await p.evaluate(() => { const w = window as any; w.__m360rOn = false; return [...w.__m360r.values()].map((o: any) => ({ ...o, d: Math.hypot(o.x - o.fx, o.z - o.fz), at: w.__tower.at(o.x, o.y, o.z, 0.12) })) }) as { x: number; y: number; z: number; fy: number; d: number; at: string[] }[]
+  const rs = await p.evaluate(() => { const w = window as any; w.__m360rOn = false; return [...w.__m360r.values()].map((o: any) => ({ ...o, d: Math.hypot(o.x - o.fx, o.z - o.fz), at: w.__tower.at?.(o.x, o.y, o.z, 0.12) ?? [] })) }) as { x: number; y: number; z: number; fy: number; d: number; at: string[] }[]
   const best = rs.sort((a, b) => b.d - a.d)[0]
   console.log(`   floor 2 shot from (${who.x.toFixed(1)}, ${who.y.toFixed(1)}, ${who.z.toFixed(1)}) stance ${who.stance}: ${rs.length} rounds; furthest ${best ? `${best.d.toFixed(1)} m to (${best.x.toFixed(1)}, ${best.y.toFixed(1)}, ${best.z.toFixed(1)}) on [${best.at.join(',')}]` : 'none'}`)
   ok(Math.abs(who.y - FY[2]) < 0.3, `t6. the keeper stands on floor 2 (y ${who.y.toFixed(2)}, floor ${FY[2].toFixed(2)})`)
