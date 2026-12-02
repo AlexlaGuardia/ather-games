@@ -65,7 +65,7 @@ export default function SoundsPage() {
 
   const counts = areaCounts(rows)
   const shown = filterRows(rows, fStatus, fArea)
-  const { needed, pending, nay, approved } = sections(shown)
+  const { batch, fresh, needed, pending, nay, approved } = sections(shown)
   const NEEDED_CAP = 120   // the inventory is hundreds of rows: render a window, the filter narrows it
   const [more, setMore] = useState(false)
   const th: CSSProperties = { textAlign: 'right', padding: '3px 6px', fontWeight: 600 }
@@ -111,6 +111,15 @@ export default function SoundsPage() {
       <h1 style={{ fontSize: 18, margin: '0 0 4px' }}>Game sounds</h1>
       <p style={{ fontSize: 12, color: '#8b8598', margin: '0 0 12px' }}>Play to hear it. Only a YAY sound plays in the game; a vote is live at the next deploy. Several takes: Pick the one the game plays (pick several = random among them).</p>
       <div data-said style={{ position: 'sticky', top: 0, background: '#13111c', padding: '6px 0', fontSize: 12, minHeight: 18, zIndex: 1 }}>{said}</div>
+
+      {fresh.length > 0 && <section data-section="new" data-batch={batch} style={{ border: `2px solid ${COLOR.needed}`, borderRadius: 12, padding: 10, marginBottom: 16 }}>
+        <h2 style={{ ...h2, marginTop: 0 }}>NEW {batch} · <span data-count>{fresh.length}</span></h2>
+        <div style={{ fontSize: 12, color: '#8b8598', marginBottom: 8 }}>Fresh takes to run through. A vote moves a row out of this group.</div>
+        {fresh.map(r => card(r, <>
+          <button data-yay style={{ ...btn, borderColor: COLOR.yay }} onClick={() => vote(r.id, 'yay')}>YAY</button>
+          <button data-nay style={{ ...btn, borderColor: COLOR.nay }} onClick={() => vote(r.id, 'nay')}>NAY</button>
+        </>))}
+      </section>}
 
       <section data-section="counts">
         <h2 style={h2}>Inventory by area</h2>

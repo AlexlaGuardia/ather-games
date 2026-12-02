@@ -2,8 +2,14 @@
 // Remove / Try again; APPROVED (yay) folds into a collapsed list at the bottom. Pure, so the page and the route share it.
 type Voted = { id: string; status: string }   // string, not the union: the route reads raw JSON rows
 
-export function sections<T extends Voted>(rows: T[]) {
-  return { needed: rows.filter(r => r.status === 'needed'), pending: rows.filter(r => r.status === 'proposed'), nay: rows.filter(r => r.status === 'nay'), approved: rows.filter(r => r.status === 'yay') }
+// 12-02 (Alex: "so I can go through and yay or nay it"): the NEWEST batch's pending rows (row.batch, e.g. '12-02') sit in their own
+// group at the very top, 'NEW <batch>', and leave the Pending list (each row lands in exactly one section). Voted = it leaves NEW.
+type Batched = Voted & { batch?: string }
+/** the newest batch any pending row carries ('' = none). Batches are 'MM-DD' strings, so the string max is the newest (one year) */
+export const newestBatch = (rows: Batched[]): string => rows.filter(r => r.status === 'proposed' && r.batch).reduce((m, r) => (r.batch! > m ? r.batch! : m), '')
+export function sections<T extends Batched>(rows: T[]) {
+  const nb = newestBatch(rows), isNew = (r: T) => !!nb && r.status === 'proposed' && r.batch === nb
+  return { batch: nb, fresh: rows.filter(isNew), needed: rows.filter(r => r.status === 'needed'), pending: rows.filter(r => r.status === 'proposed' && !isNew(r)), nay: rows.filter(r => r.status === 'nay'), approved: rows.filter(r => r.status === 'yay') }
 }
 
 /** REMOVE drops a NAY'd row from sounds.json (the game falls back to silent: play() only sounds a yay row). Only a nay row:

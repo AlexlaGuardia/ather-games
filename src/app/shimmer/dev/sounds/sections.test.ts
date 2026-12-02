@@ -31,5 +31,17 @@ ok(by('guns').needed === 2 && by('guns').total === 2 && by('ui').needed === 1 &&
 ok(cn[cn.length - 1].area === 'TOTAL' && cn[cn.length - 1].total === inv.length && cn[cn.length - 1].needed === 3, 'TOTAL row last, sums every area')
 ok(sections(inv).needed.length === 3, 'sections() has a needed list')
 ok(filterRows(inv, 'needed', 'guns').length === 2 && filterRows(inv, '', 'ui').length === 4 && filterRows(inv, 'yay', '').length === 2 && filterRows(inv, '', '').length === inv.length, 'filter by status and area')
+// 12-02: the newest batch's pending rows sit in NEW <batch> at the top and leave Pending; an older batch or a voted row does not
+{ type B = R & { batch?: string }
+  const br: B[] = [{ id: 'n1', status: 'proposed', area: 'combat', batch: '12-02' }, { id: 'o1', status: 'proposed', area: 'ui', batch: '11-30' },
+    { id: 'p1', status: 'proposed', area: 'ui' }, { id: 'v1', status: 'yay', area: 'ui', batch: '12-02' }, { id: 'n2', status: 'proposed', area: 'guns', batch: '12-02' }]
+  const t = sections(br)
+  ok(t.batch === '12-02' && t.fresh.map(r => r.id).join() === 'n1,n2', 'NEW = the newest batch, pending rows only: ' + t.fresh.map(r => r.id))
+  ok(t.pending.map(r => r.id).join() === 'o1,p1', 'an older batch / unbatched row stays in Pending: ' + t.pending.map(r => r.id))
+  ok(t.fresh.length + t.pending.length + t.needed.length + t.nay.length + t.approved.length === br.length, 'every row in exactly one section (with NEW)')
+  ok(sections(rows).fresh.length === 0 && sections(rows).batch === '', 'no batch = no NEW group') }
+// the real registry: the 12-02 run-through group holds mana-skin-full
+{ const reg = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '../../open/shared/sounds.json'), 'utf8')) as (R & { batch?: string })[]
+  const t = sections(reg); ok(t.batch >= '12-02' && t.fresh.some(r => r.id === 'mana-skin-full') || reg.find(r => r.id === 'mana-skin-full')?.status !== 'proposed', 'registry: mana-skin-full is in the NEW group while unvoted') }
 console.log(`sounds sections: ${pass} pass, ${fails.length} fail`); for (const f of fails) console.log('  FAIL ' + f)
 process.exit(fails.length ? 1 : 0)
