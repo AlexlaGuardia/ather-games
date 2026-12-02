@@ -160,7 +160,7 @@ const aim = async (t: { x: number; z: number }) => {   // m315-plan-menu-check's
 const eraseRoom = async (r: Room) => { await view(r.x, r.z); const a = await aim({ x: r.x + 1, z: r.z - 1 }); await sleep(500); const t = await target(); await p.mouse.click(a.x, a.y); await sleep(1500); return t }
 res.logs0 = await logs3()
 await p.evaluate((x, z) => (window as any).__ather.tp(x, z, Math.PI / 4), TABLE.x + 1.6, TABLE.z + 1.6); await sleep(1500)
-await p.keyboard.press('e'); await sleep(1500)
+for (let t = 0; t < 3 && !(await p.$('[data-act="wall-catalog"]')); t++) { await p.keyboard.down('e'); await sleep(1200); await p.keyboard.up('e'); await sleep(2000) }   // the same E hold the bench legs use
 res.table = await p.evaluate(() => !!document.querySelector('[data-act="wall-catalog"]'))
 await click('[data-act="wall-catalog"]'); await sleep(600); await showTab(p, '[data-cat-group="rooms"]'); await sleep(400)
 res.catText = await p.evaluate(() => (document.querySelector('[data-catalog]') as HTMLElement | null)?.textContent ?? '')
