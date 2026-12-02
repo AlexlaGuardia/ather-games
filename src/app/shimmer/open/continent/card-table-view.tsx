@@ -3,9 +3,17 @@
 // card game that already lives at /magii (party netplay, the regulars fill the empty chairs). It opens OVER the world in a frame, so the
 // keeper stays where they stood: Leave (or Esc) gets up again. The page's deed (MAGII_DEED) holds the pointer free and the keeper still,
 // as a shop's panel does.
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { MugTable } from './mug-room'
+import { mugRoomOn } from './mug-queue'
 
+/** M345 s2 / M359: behind ?mugroom=1 the table opens the Kindled Mug queue panel + the Lantern Well room (mug-room.tsx); off, Magii in a frame */
 export function CardTableView({ onClose }: { onClose: () => void }) {
+  const [mug] = useState(() => typeof window !== 'undefined' && mugRoomOn(window.location.search))
+  return mug ? <MugTable onClose={onClose} /> : <MagiiFrame onClose={onClose} />
+}
+
+function MagiiFrame({ onClose }: { onClose: () => void }) {
   const frame = useRef<HTMLIFrameElement>(null)
   const close = useRef(onClose); close.current = onClose
   useEffect(() => {

@@ -37,8 +37,12 @@ export function nyxTestPropsAt(x: number, z: number): Prop[] {
   return NYX_TEST_KINDS.map((k, i) => ({ id: `pt${i}`, k, x: x + (i % 2) * 6 - 3, z: z + Math.floor(i / 2) * 6 - 3, q: 0, s: 1 }))
 }
 function nyxTestProps(R: Region): Prop[] {
-  if (process.env.NODE_ENV === 'production' || typeof window === 'undefined' || R.meta.name !== NYX_REGION) return []
-  const q = new URLSearchParams(window.location.search), v = q.get('nyxtestprops'), reg = q.get('nyxtestregister'), sta = q.get('nyxteststation'), cards = q.get('nyxtestcards')
+  if (typeof window === 'undefined' || R.meta.name !== NYX_REGION) return []
+  const q = new URLSearchParams(window.location.search)
+  // M345 s2: with the ?mugroom=1 preview on, prod too may stand ONE local card table (?nyxtestcards=x,z, this page only, nothing saved),
+  // so the Lantern Well can be proved on prod before Alex publishes a table. Every other hook stays dev only.
+  if (process.env.NODE_ENV === 'production') { const c = q.get('mugroom') === '1' ? q.get('nyxtestcards') : null, [px, pz] = (c ?? '').split(',').map(Number), pt = c ? nyxTestCardTable(px, pz) : null; return pt ? [pt] : [] }
+  const v = q.get('nyxtestprops'), reg = q.get('nyxtestregister'), sta = q.get('nyxteststation'), cards = q.get('nyxtestcards')
   const [x, z] = (v ?? '').split(',').map(Number), out = v && Number.isFinite(x) && Number.isFinite(z) ? nyxTestPropsAt(x, z) : []
   // M335: ?nyxtestregister=x,z,<shop id> stands ONE cash register there, its shop picked (the role is the kind's)
   const [rx, rz, shop] = (reg ?? '').split(','), r = nyxTestRegister(Number(rx), Number(rz), shop)
