@@ -157,7 +157,8 @@ try {
   let r = await tb(k)
   // M351 s1: Bonn's beat is a TRAIL beat now (its head still carries the '!'); a bang or trail beat both draw the '!'
   ok(await poll(async () => { r = await tb(k); return !!r && r.beat !== 'wake' && r.beat !== 'walk' && (r.kind === 'bang' || r.kind === 'trail') && !!r.spot }, 20000), `2. the director moved on to a '!' beat (${JSON.stringify(r)})`)
-  b = await bang(k)
+  await poll(async () => { b = await bang(k); return !!b?.on && !!r?.spot && d2(b, r.spot) < 0.5 }, 10000)   // the '!' follows on its next frame
+  if (!b?.on) console.log('  (no bang yet:', JSON.stringify(await p.evaluate(() => ({ tb: (window as any).__tutBeat?.(), qb: (window as any).__questBang, vis: document.visibilityState, panel: document.querySelector('[data-panel]')?.getAttribute('data-panel') ?? null, walk: (window as any).__walk?.()?.step ?? null }))), ')')
   ok(b?.on && r?.spot && d2(b, r.spot) < 0.5 && d2(b, g) > 4, `2. the '!' moved off Greg to beat ${r?.beat}'s target (${b?.x?.toFixed?.(1)},${b?.z?.toFixed?.(1)}; ${d2(b, g).toFixed(1)} m from Greg)`)
   // M350 s3 (Alex 12-01 21:57 /looks): the '!' is NOT drawn from far off (the next garden is ~224 m from Greg's); only the compass points
   const me2 = await p.evaluate(() => { const q = (window as any).__ather.state(); return { x: q.px, z: q.pz } }), far2 = d2(me2, b)
