@@ -353,3 +353,4 @@
 - 12-02 12:1x hub: DONE /looks route reads the shared tree (28ea853d, build 98ea908c): post-build looks no longer 404 (prod proof 200 on a fresh image, traversal 400).
 - 12-02 09:3x Alex: REMIND TONIGHT: retune the Lance in the gun bench.
 - 12-02 09:29 Alex: Magii card game as a PHONE game tied to Ather: phone match vs players from either side, sign-in so Marks link, collect cards in packs, build a deck, unlock new tables + underground taverns. Keep the 4th agent on this track.
+- 12-02 12:55 Alex: LANDING PAGE next: main hero = Ather; scroll down and Magi takes the lead, showcasing the game with a TRY NOW button into our work-in-progress /magi, made public to make this easier (Magi = the phone game).
