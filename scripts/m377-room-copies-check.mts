@@ -22,6 +22,7 @@ import { benchOf, ROOMS, TABLE, type Room } from '../src/app/shimmer/open/ather/
 import { seedId } from '../src/app/shimmer/open/ather/farming'
 import { aimAt } from './lib/aim.mts'
 import { showTab } from './lib/plan-menu.mts'
+import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m377')
 mkdirSync(out, { recursive: true })
@@ -73,6 +74,7 @@ console.log('leg 1-4')
 res.openB = await openPanel(B); await sleep(1200)
 res.b0 = await panel(); await shot('m377-1-B-before')
 res.panelText = await p.evaluate(() => (document.querySelector('[data-panel="farm"]') as HTMLElement | null)?.innerText ?? '')
+res.panelPads = (res.panelText as string).replace(/Rune Hold's Smithy/g, '')   // Rune Hold's Smithy = the TOWN shop that sells the tap, not a pad
 // 2. plant Ather Wheat on B's bed 2 from the shared store, 12 logs into B's composter
 await click('[data-panel="farm"] [data-bed="1"] button'); await sleep(400)
 res.plantB = await click(`[data-plant-seed="${SW}"] button`); await sleep(600)
@@ -129,7 +131,7 @@ await p.evaluateOnNewDocument((a: Room, b: Room, sg: string) => {
   localStorage.setItem('open.farm.v1', JSON.stringify({ v: 1, farm: { beds: growing, charge: 0 }, starter: true, home: a.id, rooms: { [b.id]: { beds: empty, charge: 0 } } }))
 }, A3, B3, SG)
 await p.goto(`${url}/shimmer/open/ather?hour=14&home=1`, { waitUntil: 'load', timeout: 180000 })
-await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500); await hideCard()
+await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500); await dismissStartCard(p)
 const logs3 = async () => (((await read('open.inv.v1'))?.slots ?? []) as ({ id: string; n: number } | null)[]).reduce((t, x) => t + (x?.id === 'goldwood_log' ? x.n : 0), 0)
 const rooms3 = async () => (((await read('open.works.v1'))?.rooms ?? []) as Room[]).map(r => r.id)
 const tool = () => p.evaluate(() => (window as any).__build?.tool?.())
@@ -192,7 +194,7 @@ const checks: [boolean, string][] = [
   [(res.replant as any).bed?.crop === 'goldleaf' && (res.replant as any).bed?.grade === 'D', 'replant: the save holds the replanted bed on B'],
   [n((res.replant as any).store, SG) === 2 && n((res.replant as any).store, 'crop:goldleaf:D') === 1, `replant: the seed came from the shared store (1 + 2 - 1 = 2, got ${n((res.replant as any).store, SG)})`],
   ...(['Farm', 'Cooking room', 'Carpentry room', 'Rinnshop', 'Smithy', 'Stonery'] as const).flatMap(old => [
-    [!new RegExp(`\\b${old}\\b`).test(res.panelText as string), `M378: the Herb Pad panel does not say '${old}'`] as [boolean, string],
+    [!new RegExp(`\\b${old}\\b`).test(res.panelPads as string), `M378: the Herb Pad panel does not say '${old}' (Rune Hold's Smithy, the town shop, aside)`] as [boolean, string],
     [!new RegExp(`\\b${old}\\b`).test(res.catText as string), `M378: the build catalog does not say '${old}'`] as [boolean, string]]),
   [/Herb Pad/.test(res.panelText as string), `M378: the panel is titled Herb Pad (got ${(res.panelText as string).slice(0, 40)})`],
   [['Herb Pad', 'Hearth Pad', 'Woodwork Pad', 'Rinn Pad', 'Smith Pad', 'Stone Pad'].every(x => (res.catText as string).includes(x)), 'M378: the catalog lists the six pads'],
