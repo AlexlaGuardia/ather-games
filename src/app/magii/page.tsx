@@ -2,7 +2,9 @@
 
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { useCloudSave } from '@/lib/use-cloud-save'
-import { useWallet } from '@/lib/use-wallet'
+import { usePurse } from '@/lib/use-purse'
+import { addMarks } from '@/lib/wallet'
+import { STAKES, payout } from '@/lib/purse-rules'
 import { useParty } from '@/lib/party'
 import { useAccount } from '@/lib/accounts/use-account'
 import { rememberSeed } from './lib/seed-history'
@@ -19,11 +21,10 @@ import type { Card as CardType } from './lib/data'
 import { COLLECTIONS, getCollectionEntry } from './lib/data'
 import { saveOwnerResolved, SAVE_OWNER_EVENT } from '@/lib/save-slot'
 
-// The card game is the Marks FAUCET (canon: Marks = the Mug's coin). No ante, no
-// double-down — one flat prize: win → 10 + 30% of your score; everyone else leaves
-// with 10. You never lose Marks at the table; the arcade games are where they're spent.
-const PRIZE_FLOOR = 10        // consolation — everyone leaves the table with at least this
-const PRIZE_SCORE_RATE = 0.3  // winner's bonus = this × their winning score
+// The card game pays from ONE purse (M368 s3): signed in, the server purse the keeper's ledger also mirrors (lib/use-purse,
+// lib/accounts/purse.ts); the server checks the buy-in and pays each table once. The prize rule is lib/purse-rules.ts:
+// every seat leaves with 10, the winner adds 30% of their score and the pot (4 × the buy-in). A free table (buy-in 0)
+// is the old faucet. Signed out: local PLAY COINS, never called Marks.
 const WELCOME_STAKE = 100     // one-time bankroll for brand-new players
 
 export default function MagiiPage() {
@@ -40,7 +41,6 @@ export default function MagiiPage() {
   const prevPhase = useRef<string | null>(null)
   const prevTurn = useRef<number | null>(null)
   const { load, save, submitScore, isSignedIn } = useCloudSave('magii')
-  const wallet = useWallet()
   const statsRef = useRef({ wins: 0, losses: 0, highScore: 0, totalScore: 0, gamesPlayed: 0, seeded: false, ownedCollections: ['tavern'] as string[] })
   // Owned + selected collection drive the start-screen picker. Tavern is always owned.
   const [owned, setOwned] = useState<string[]>(['tavern'])
@@ -48,6 +48,15 @@ export default function MagiiPage() {
   const loadedRef = useRef(false)
   const seededRef = useRef(false)
   const [statsReady, setStatsReady] = useState(false)
+  const statsReadyRef = useRef(false)
+  useEffect(() => { statsReadyRef.current = statsReady }, [statsReady])
+  // the purse boots once the card save has answered (its `seeded` flag decides the one-time welcome stake)
+  const seededProbe = useCallback(() => (statsReadyRef.current ? !!statsRef.current.seeded : null), [])
+  const wallet = usePurse(WELCOME_STAKE, seededProbe)
+  const [stake, setStake] = useState(0)
+  const [buyInNote, setBuyInNote] = useState(false)
+  const tableIdRef = useRef<string | null>(null)
+  const stakeRef = useRef(0)
   // came in through the spatial Room hub → offer a walk-back affordance
   const [roomDest, setRoomDest] = useState<string | null>(null)
 
@@ -181,14 +190,34 @@ export default function MagiiPage() {
   useEffect(() => {
     if (wallet.loading || !statsReady || seededRef.current) return
     seededRef.current = true
+    if (wallet.real) {
+      // the server purse took the stake (or the old local purse) through its once-only 'magi:local' door
+      if (!statsRef.current.seeded) { statsRef.current.seeded = true; if (isSignedIn) save({ ...statsRef.current }) }
+      return
+    }
     if (wallet.marks === 0 && !statsRef.current.seeded) {
       statsRef.current.seeded = true
-      wallet.earn(WELCOME_STAKE)
+      addMarks(WELCOME_STAKE)
       if (isSignedIn) save({ ...statsRef.current })
     }
-  }, [wallet.loading, statsReady, wallet.marks, wallet, isSignedIn, save])
+  }, [wallet.loading, wallet.real, statsReady, wallet.marks, isSignedIn, save])
 
-  function newGame() {
+  async function newGame() {
+    // the buy-in first (solo): the purse says yes or no before a card is dealt
+    if (!party.party) {
+      const entry0 = getCollectionEntry(owned.includes(selectedId) ? selectedId : 'tavern')
+      const pre = startPlaying(initGame(entry0.collection))
+      const id = `solo-${String(pre.seed).replace(/[^A-Za-z0-9]/g, '').slice(0, 40)}-${Date.now().toString(36)}`
+      if (!(await wallet.buyIn(id, stake))) { setBuyInNote(true); getMagiiAudio().play('button-click'); return }
+      setBuyInNote(false)
+      tableIdRef.current = id; stakeRef.current = stake
+      dealSolo(entry0, pre)
+      return
+    }
+    dealSolo(null, null)
+  }
+
+  function dealSolo(entryIn: ReturnType<typeof getCollectionEntry> | null, preState: GameState | null) {
     const audio = getMagiiAudio()
     audio.init()
     audio.play('game-start')
@@ -204,9 +233,9 @@ export default function MagiiPage() {
       return
     }
 
-    const entry = getCollectionEntry(owned.includes(selectedId) ? selectedId : 'tavern')
-    // no stakes step — deal and play straight through to the flat prize
-    const state = startPlaying(initGame(entry.collection))
+    const entry = entryIn ?? getCollectionEntry(owned.includes(selectedId) ? selectedId : 'tavern')
+    // the buy-in was taken in newGame; deal and play straight through
+    const state = preState ?? startPlaying(initGame(entry.collection))
     // Remember the seed so this exact table can be dealt again from a bug report. Expires
     // after a week — see lib/seed-history.
     rememberSeed(state.seed, entry.collection.name)
@@ -222,7 +251,7 @@ export default function MagiiPage() {
       table.dealAgain()
       return
     }
-    newGame()
+    void newGame()
   }
 
   /** Leave the table. Networked: stand up so the chair goes back to a regular. */
@@ -234,9 +263,9 @@ export default function MagiiPage() {
   }
 
   // Spend Marks to unlock a collection, then select it. No-op if already owned or too poor.
-  function unlockCollection(id: string, cost: number) {
+  async function unlockCollection(id: string, cost: number) {
     if (owned.includes(id)) { setSelectedId(id); return }
-    if (!wallet.spend(cost)) { getMagiiAudio().play('button-click'); return }
+    if (!(await wallet.spend(cost))) { getMagiiAudio().play('button-click'); return }
     getMagiiAudio().play('double-down')
     const next = [...owned, id]
     setOwned(next)
@@ -338,7 +367,7 @@ export default function MagiiPage() {
       // Discard phase — bank a complete hand, or throw the weakest card and keep going.
       if (shouldCallMagii(gameState.players[pid], difficulty, gameState)) {
         getMagiiAudio().play('magii-call')
-        setNpcAction(`${gameState.players[pid].name} called Magii!`)
+        setNpcAction(`${gameState.players[pid].name} called Magi!`)
         setTimeout(() => setNpcAction(''), 2500)
         play({ kind: 'call' }, callMagii(gameState, pid))
         return
@@ -364,7 +393,7 @@ export default function MagiiPage() {
     const who = gameState.players[last.seat]?.name ?? 'Someone'
     const said = last.move.kind === 'draw-deck' ? 'drew from deck'
       : last.move.kind === 'draw-discard' ? 'took a discard'
-      : last.move.kind === 'call' ? 'called Magii!'
+      : last.move.kind === 'call' ? 'called Magi!'
       : 'discarded'
     setNpcAction(`${who} ${said}`)
     const t = setTimeout(() => setNpcAction(''), 1800)
@@ -398,11 +427,18 @@ export default function MagiiPage() {
       else stats.losses++
       if (playerScore > stats.highScore) stats.highScore = playerScore
 
-      // Flat prize — the faucet. Win → 10 + 30% of your score; everyone else → 10.
-      // No forfeit: you always leave the table richer (marks are spent at the arcade).
-      const prize = won ? Math.round(PRIZE_FLOOR + PRIZE_SCORE_RATE * playerScore) : PRIZE_FLOOR
-      setMarksDelta(prize)
-      wallet.earn(prize)
+      // The purse pays (lib/purse-rules.ts): the server once per table when signed in, play coins otherwise.
+      // A party table is a free table (buy-in 0), seated here so it has a row to settle.
+      void (async () => {
+        let id = tableIdRef.current, st = stakeRef.current
+        if (netMode || !id) {
+          id = `party-${String(tableCode ?? 'x').replace(/[^A-Za-z0-9]/g, '')}-${table.gen}-${Date.now().toString(36)}`; st = 0
+          await wallet.buyIn(id, 0)
+        }
+        tableIdRef.current = null
+        const paid = await wallet.settle(id, won, playerScore, payout(st, won, playerScore))
+        setMarksDelta(paid)
+      })()
 
       if (isSignedIn) {
         save({ ...stats })
@@ -410,7 +446,7 @@ export default function MagiiPage() {
       }
     }
     prevPhase.current = gameState.phase
-  }, [gameState?.phase, gameState?.winner, mySeat, isSignedIn, save, submitScore, wallet])
+  }, [gameState?.phase, gameState?.winner, mySeat, isSignedIn, save, submitScore, wallet, netMode, tableCode, table.gen])
 
   // Example card for the start screen guide
   const exampleCard: CardType = {
@@ -464,7 +500,7 @@ export default function MagiiPage() {
             </p>
 
             <p className="text-[11px] text-[#d4a843]/60 font-display mb-3">
-              ⬡ {wallet.marks} Marks in your purse
+              {wallet.real ? <>⬡ {wallet.marks} Marks in your purse</> : <>⬡ {wallet.marks} play coins · sign in to play for Marks</>}
             </p>
 
             {/* Collection picker — choose your deck, unlock more with Marks */}
@@ -499,7 +535,23 @@ export default function MagiiPage() {
               })}
             </div>
 
-            <button onClick={newGame}
+            {/* M368 s3: the buy-in (solo). Winner takes the pot; every chair matches it. */}
+            {!party.party && (
+              <div className="flex items-center justify-center gap-1.5 mb-3" data-magi-stakes>
+                <span className="text-[10px] font-display text-text-faint/60 mr-1">Buy-in</span>
+                {STAKES.map(s0 => (
+                  <button key={s0} onClick={() => setStake(s0)} data-stake={s0}
+                    className={`px-2.5 py-1 rounded font-display text-[11px] border ${stake === s0 ? 'border-gold text-[#d4a843] bg-gold/10' : 'border-white/10 text-text-faint'}`}>
+                    {s0 === 0 ? 'Free' : `⬡ ${s0}`}
+                  </button>
+                ))}
+              </div>
+            )}
+            {buyInNote && (
+              <p className="text-[11px] text-red-400/70 font-display mb-2" data-buyin-refused>Not enough for that buy-in.</p>
+            )}
+
+            <button onClick={() => { void newGame() }}
               className="w-full sm:w-auto px-6 sm:px-10 py-3.5 rounded-lg bg-gold text-black font-display font-semibold text-lg hover:brightness-110 transition-all shadow-lg shadow-gold/30 magii-glow mb-2">
               Sit Down &middot; {getCollectionEntry(selectedId).collection.name}
             </button>
@@ -607,8 +659,8 @@ export default function MagiiPage() {
               {table.connected ? `${table.roster.filter(r => r.occupied).length}/4 seated` : 'reconnecting…'}
             </span>
           )}
-          <span className="font-display text-xs text-[#d4a843]/80" title="Your Marks purse">
-            ⬡ {wallet.marks} <span className="text-[#d4a843]/40">Marks</span>
+          <span className="font-display text-xs text-[#d4a843]/80" title={wallet.real ? 'Your Marks purse' : 'Play coins (sign in to play for Marks)'} data-magi-purse={wallet.real ? 'marks' : 'play'}>
+            ⬡ {wallet.marks} <span className="text-[#d4a843]/40">{wallet.real ? 'Marks' : 'play coins'}</span>
           </span>
           <button onClick={leaveTable}
             className="text-[10px] text-text-faint/40 hover:text-text-dim transition-colors">
@@ -623,6 +675,7 @@ export default function MagiiPage() {
           onPlayAgain={playAgain}
           marksDelta={marksDelta}
           walletBalance={wallet.marks}
+          unit={wallet.real ? 'Marks' : 'play coins'}
           seat={mySeat ?? 0}
         />
       )}

@@ -1,10 +1,10 @@
 'use client'
 
 // The trade v1 UI (ECONOMY.md): the Ather Trading Co.'s board at a town, the objective line, the purse.
-// ⚠ A TRIAL ledger, kept in this browser only: test runs must not leak coin into the account's real Marks purse.
-// Joining the real purse is a deliberate later step (it touches the live save), not a side effect of driving.
+// The ledger's Marks JOINED the account's one purse in M368 s3 (see useLedger): signed in, `marks` mirrors the server.
+// Signed out it is still a trial ledger kept in this browser only.
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { GOODS, NEW_LEDGER, migrateLedger, crates, type Contract, type Ledger } from './trade'
 
 const KEY = 'ather:trade:trial-ledger'
@@ -18,10 +18,48 @@ export function readSavedLedger(): Ledger {
   return NEW_LEDGER
 }
 
+// ── M368 s3: THE ONE PURSE. Signed in, the ledger's `marks` is a MIRROR of the account's server purse (/api/purse,
+// lib/accounts/purse.ts), the same Marks the Magi table plays with. Boot: this ledger's Marks pour into the purse ONCE
+// (source 'keeper:ledger', refused a second time by the server), then the mirror takes the server's number. Every change
+// to `marks` after that is sent as a move (earn or spend); a refused spend or a drift snaps the mirror back to the server.
+// Signed out (401) / offline: the ledger stays the browser's own trial ledger, as before.
+const PURSE_SOURCE = 'keeper:ledger'
+async function pursePost(body: Record<string, unknown>): Promise<{ ok: boolean; marks: number | null }> {
+  try {
+    const r = await fetch('/api/purse', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    const j = (await r.json().catch(() => ({}))) as { marks?: unknown }
+    return { ok: r.ok, marks: typeof j.marks === 'number' ? j.marks : null }
+  } catch { return { ok: false, marks: null } }
+}
+
 export function useLedger(): [Ledger, (l: Ledger) => void] {
   const [l, setL] = useState<Ledger>(NEW_LEDGER)
-  useEffect(() => { try { const raw = localStorage.getItem(gardenKey(KEY)); if (raw) setL(migrateLedger(JSON.parse(raw)))   /* scales a pre-ladder purse up once (trade.ts) */ } catch { /* fresh */ } }, [])
-  const set = useCallback((n: Ledger) => { setL(n); try { localStorage.setItem(gardenKey(KEY), JSON.stringify(n)) } catch { /* not remembered */ } }, [])
+  const cur = useRef<Ledger>(NEW_LEDGER)
+  const linked = useRef(false)
+  const write = useCallback((n: Ledger) => { cur.current = n; setL(n); try { localStorage.setItem(gardenKey(KEY), JSON.stringify(n)) } catch { /* not remembered */ } }, [])
+  const snap = useCallback((m: number) => { if (cur.current.marks !== m) write({ ...cur.current, marks: m }) }, [write])
+  useEffect(() => {
+    let alive = true
+    try { const raw = localStorage.getItem(gardenKey(KEY)); if (raw) { const v = migrateLedger(JSON.parse(raw)); cur.current = v; setL(v) } /* scales a pre-ladder purse up once (trade.ts) */ } catch { /* fresh */ }
+    void (async () => {
+      let r: Response | null = null
+      try { r = await fetch('/api/purse', { cache: 'no-store' }) } catch { r = null }
+      if (!alive || !r || !r.ok) return                         // signed out / offline: the trial ledger as before
+      const p = (await r.json()) as { marks: number; migrated: string[] }
+      let m: number | null = p.marks
+      if (!p.migrated.includes(PURSE_SOURCE)) m = (await pursePost({ op: 'migrate', source: PURSE_SOURCE, amount: Math.max(0, Math.floor(cur.current.marks)) })).marks
+      if (!alive || m === null) return
+      linked.current = true
+      snap(m)
+    })()
+    return () => { alive = false }
+  }, [snap])
+  const set = useCallback((n: Ledger) => {
+    const delta = Math.round(n.marks - cur.current.marks)
+    write(n)
+    if (!linked.current || delta === 0) return
+    void pursePost({ op: 'move', delta }).then(r => { if (r.marks !== null && (!r.ok || r.marks !== cur.current.marks)) snap(r.marks) })
+  }, [write, snap])
   return [l, set]
 }
 

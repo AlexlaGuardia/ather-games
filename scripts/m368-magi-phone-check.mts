@@ -43,7 +43,7 @@ try {
   await new Promise(r => setTimeout(r, 1500))
   const lob = await p.evaluate(() => {
     const t = document.body.innerText
-    const tiles = [...document.querySelectorAll('button')].filter(b => /Tavern Standard|Wildwood|Aeterna Court/.test(b.textContent ?? '') && !/Sit Down/.test(b.textContent ?? ''))
+    const tiles = [...document.querySelectorAll('button')].filter(b => /Tavern Standard|Wildwood|Lantern Court/.test(b.textContent ?? '') && !/Sit Down/.test(b.textContent ?? ''))
       .map(b => { const r = b.getBoundingClientRect(); return { w: Math.round(r.width), top: Math.round(r.top), right: Math.round(r.right) } })
     return { desk: /not compatible|desktop only/i.test(t), h1: document.querySelector('h1')?.textContent ?? '', title: document.title, tiles, sw: document.documentElement.scrollWidth }
   })

@@ -445,7 +445,7 @@ function PlayerArea({
                     ? 'bg-gold text-black shadow-lg shadow-gold/30 hover:brightness-110 magii-glow'
                     : 'bg-black/30 border border-white/10 text-text-faint hover:border-gold/30 hover:text-text-dim'}`}
               >
-                Call Magii
+                Call Magi
               </button>
               <span className="text-[10px] text-text-faint/50 font-display">
                 {handComplete ? 'complete — or push for more' : 'or discard a card'}
@@ -538,8 +538,8 @@ function GameLog({ log }: { log: string[] }) {
 
 // --- Game Over Overlay ---
 
-export function GameOverOverlay({ state, onPlayAgain, marksDelta, walletBalance, seat = 0 }: {
-  state: GameState; onPlayAgain: () => void; marksDelta?: number; walletBalance?: number
+export function GameOverOverlay({ state, onPlayAgain, marksDelta, walletBalance, seat = 0, unit = 'Marks' }: {
+  state: GameState; onPlayAgain: () => void; marksDelta?: number; walletBalance?: number; unit?: string
   /** Which chair is the reader's. Everyone at a networked table is `isHuman`, so the seat
    *  index is the only thing that can answer "did I win" — asking `isHuman` would show
    *  Victory! to all four players at once. */
@@ -595,7 +595,7 @@ export function GameOverOverlay({ state, onPlayAgain, marksDelta, walletBalance,
         {marksDelta !== undefined && (
           <div className="mt-4 text-center">
             <span className={`font-display text-sm ${marksDelta >= 0 ? 'text-[#d4a843]' : 'text-red-400/80'}`}>
-              {marksDelta >= 0 ? `+${marksDelta}` : marksDelta} Marks
+              {marksDelta >= 0 ? `+${marksDelta}` : marksDelta} {unit}
             </span>
             {walletBalance !== undefined && (
               <span className="text-text-faint/40 text-[10px] ml-2">⬡ {walletBalance} in purse</span>

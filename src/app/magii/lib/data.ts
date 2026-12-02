@@ -68,9 +68,9 @@ export const WILDWOOD: Collection = {
   ],
 }
 
-// Aeterna Court — celestial, refined, the old machine's own deck.
+// Lantern Court (was Aeterna Court; Alex ruling, athernyx 9e525d1; id unchanged) — celestial, refined, the old machine's own deck.
 export const AETERNA_COURT: Collection = {
-  name: 'Aeterna Court',
+  name: 'Lantern Court',
   runes: [
     // Mana
     { element: 'Mana',  rune: 'Manalic',    spirits: ['owl', 'fox', 'bat'] },

@@ -201,7 +201,7 @@ export function callMagii(state: GameState, playerId: number): GameState {
     // False call — penalty
     const next = structuredClone(state)
     next.scores[playerId] = -50
-    next.log = [...next.log, `${player.name} calls Magii on an incomplete hand. −50 penalty!`]
+    next.log = [...next.log, `${player.name} calls Magi on an incomplete hand. −50 penalty!`]
     return endGame(next, playerId === 0 ? findHighestNPC(next) : 0, false)
   }
   return endGame(state, playerId)
@@ -249,7 +249,7 @@ function endGame(state: GameState, callerId: number | null, announceCall = true)
 
   if (callerId !== null && announceCall) {
     const cName = next.players[callerId].name
-    next.log = [...next.log, `${cName === 'You' ? 'You call' : `${cName} calls`} Magii and take the round!`]
+    next.log = [...next.log, `${cName === 'You' ? 'You call' : `${cName} calls`} Magi and take the round!`]
   } else if (callerId === null) {
     next.log = [...next.log, 'The deck is empty. Most points wins.']
   }
