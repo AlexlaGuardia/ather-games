@@ -13,6 +13,7 @@ import { LoadScreen } from '../shared/load-screen'
 import { frameStats } from '../shared/keeper-look'
 import { getLook } from '../shared/look-store'
 import { OwnerReady } from '../shared/owner-ready'
+import { tuneAllowed } from '../shared/tune-gate'
 import { GateRings } from '../shared/gate-rings'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useMenuLock } from '../shared/menu-lock'
@@ -1390,12 +1391,13 @@ function ContinentRideGame() {
       setInv(inv); putRepair(n); hudSay(REPAIR_LABEL.charged, 'info', 6); return }
     hudSay(act === 'empty' ? REPAIR_LABEL.empty : REPAIR_LABEL.notReady, 'info', 5)
   }, [shipOverride])
-  // ?tune=1: ] gives 100k Marks, to try the businesses without grinding contracts (the Ather's ?tune=1 convention)
+  // ?tune=1: ] gives 100k Marks, to try the businesses without grinding contracts (the Ather's ?tune=1 convention).
+  // OWNER ONLY (shared/tune-gate.ts): since M368 s3 these Marks land in the real server purse.
   useEffect(() => {
-    if (!new URLSearchParams(location.search).has('tune')) return
+    if (!tuneAllowed(location.search, isOwner)) return
     const k = (e: KeyboardEvent) => { if (e.code === 'BracketRight') { setLedger({ ...ledgerRef.current, marks: ledgerRef.current.marks + 100_000 }); hudSay('tune · +100,000 Marks', 'info') } }
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k)
-  }, [setLedger])
+  }, [setLedger, isOwner])
   // the continent's garage is REAL: a part you have not bought does not fit, whatever the test track remembers
   const eff = useMemo(() => ({ ...build, core: Math.min(build.core, ledger.owned.core) as Tier, trim: Math.min(build.trim, ledger.owned.trim) as Tier, rune: Math.min(build.rune, ledger.owned.rune) as Tier }), [build, ledger.owned])
   // the courser driven (M14 lots): a bought model's own feel, with the parts bought at the yard stacked on it

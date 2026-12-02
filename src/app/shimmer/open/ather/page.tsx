@@ -16,6 +16,7 @@
 
 import { shopName } from '../business/gun-shop'   // M152 s2: the gun pill reads the shop's name casing
 import { OwnerReady } from '../shared/owner-ready'
+import { tuneAsked, tuneAllowed } from '../shared/tune-gate'
 import { PerfGauge, PerfGaugeProbe } from '../shared/perf-gauge'   // M283: the owner's perf gauge (Backquote)
 import { LoadScreen } from '../shared/load-screen'
 import { loadMeter, hintFor, TILE_BYTES } from '../shared/load-progress'   // M187
@@ -478,11 +479,11 @@ function AtherSliceGame() {
   const [spread, setSpread] = useState<SpreadState | null>(null)
   const spreadRef = useRef<SpreadState | null>(null); spreadRef.current = spread
   // tuning (Alex 11-15: feel the raw spread before any brakes): ?tune=1 → ] skips a game day; skew is kept so a reload stays put
-  const [tune, setTune] = useState(false)
+  const [tuneAsk, setTuneAsk] = useState(false)   // the URL asked; `tune` (below, beside isOwner) is the owner-gated answer
   const skew = useRef(0)
   const clock = () => Date.now() + skew.current
 
-  useEffect(() => { setWaymarks(loadWaymarks()); setGarden(loadGarden()); setFog(loadFog()); skew.current = loadSkew(); setTune(new URLSearchParams(location.search).get('tune') === '1') }, [])
+  useEffect(() => { setWaymarks(loadWaymarks()); setGarden(loadGarden()); setFog(loadFog()); skew.current = loadSkew(); setTuneAsk(tuneAsked(location.search)) }, [])
   // the Hallway's city doors: the ones the keeper has unlocked by visiting (hub's continent/pitstops.ts)
   useEffect(() => {
     fetch('/open/continent.json').then(r => r.json()).then(m => setPitstops(pitstopsUnlocked(m.places as PlaceLike[])))
@@ -2160,6 +2161,7 @@ function AtherSliceGame() {
   const anyTalk = !!(talkNode ?? friendTalkNode ?? settlerTalkNode ?? tourNode)   // a talk up = the block waits for it to close
   // ?tut=debug (owner or dev only): the beat now, jump to a beat (the save as it stands when that beat begins), reset
   const isOwner = useIsOwner()
+  const tune = tuneAsk && tuneAllowed('?tune=1', isOwner)   // ?tune=1 is the OWNER's (shared/tune-gate.ts): ] / [ change the keeper's world
   const [tutDebug, setTutDebug] = useState(false)
   useEffect(() => { setTutDebug(new URLSearchParams(location.search).get('tut') === 'debug') }, [])
   const tutJump = (id: string) => {
