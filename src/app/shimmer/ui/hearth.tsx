@@ -61,7 +61,9 @@ export function HearthX({ onClick }: { onClick: () => void }) {
  * card never exceeds the screen minus a 16px gutter each side, so a phone gets the whole width.
  * With `backdrop={false}` it is only the card, for a host that already owns placement.
  */
-export function HearthFrame({ title, maxWidth = 520, onClose, dataPanel, children, backdrop = true, bodyClass = '', className = '', footer, backdropClass = '', head, fixed, closable = true }: {
+export function HearthFrame({ title, maxWidth = 520, onClose, dataPanel, children, backdrop = true, bodyClass = '', className = '', footer, backdropClass = '', head, fixed, closable = true, kit }: {
+  /** M362 s3 (?ui2=1): the pre-rendered kit frame (9-slice border-image), kit plaque, gold-glow title. See open/shared/ui2.ts. */
+  kit?: { frame: string; plaque: string; title: React.CSSProperties }
   /** Pinned under the scroll body, on the parchment — never scrolls away (the keeper frame's hint). */
   footer?: React.ReactNode
   /** Pinned ABOVE the scroll body (a tab rail that must not scroll). */
@@ -87,14 +89,18 @@ export function HearthFrame({ title, maxWidth = 520, onClose, dataPanel, childre
          className={`hearth-root hearth-open relative ${HEARTH_FONT_VARS} ${className}`}
          style={{ width: `min(${maxWidth}px, calc(100vw - 32px))`, ...hearthBody }}>
       {closable && <HearthX onClick={onClose} />}
-      <div className="rounded-[18px] p-[13px]"
-           style={{ background: WOOD, boxShadow: '0 18px 40px rgba(20,10,4,.55), 0 4px 10px rgba(20,10,4,.4), inset 0 1px 0 rgba(255,210,160,.35), inset 0 -2px 0 rgba(0,0,0,.35)' }}>
-        {title && <div className="absolute left-1/2 -translate-x-1/2 -top-4 z-20 px-6 h-9 rounded-full flex items-center whitespace-nowrap"
+      <div className={kit ? kit.frame : 'rounded-[18px] p-[13px]'} data-kit-frame={kit ? '' : undefined}
+           style={kit ? undefined : { background: WOOD, boxShadow: '0 18px 40px rgba(20,10,4,.55), 0 4px 10px rgba(20,10,4,.4), inset 0 1px 0 rgba(255,210,160,.35), inset 0 -2px 0 rgba(0,0,0,.35)' }}>
+        {title && kit && <div data-kit-plaque className="absolute left-1/2 -translate-x-1/2 -top-5 z-20 h-[46px] w-[150px] flex items-center justify-center whitespace-nowrap"
+             style={{ background: `url(${kit.plaque}) center / 100% 100% no-repeat` }}>
+          <span data-kit-title className="text-[21px] font-semibold" style={{ ...hearthDisplay, ...kit.title }}>{title}</span>
+        </div>}
+        {title && !kit && <div className="absolute left-1/2 -translate-x-1/2 -top-4 z-20 px-6 h-9 rounded-full flex items-center whitespace-nowrap"
              style={{ background: PLAQUE, boxShadow: '0 4px 8px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,215,170,.4), inset 0 -2px 2px rgba(0,0,0,.35)' }}>
           <span className="text-[19px] font-semibold" style={{ ...hearthDisplay, color: '#f6e4c2', textShadow: '0 1px 0 rgba(0,0,0,.5)' }}>{title}</span>
         </div>}
-        <div className="rounded-[10px] overflow-hidden"
-             style={{ background: PAPER, boxShadow: 'inset 0 2px 6px rgba(58,39,22,.45), inset 0 0 0 1px rgba(58,39,22,.35)' }}>
+        <div className={kit ? 'px-3 pb-1' : 'rounded-[10px] overflow-hidden'}
+             style={kit ? undefined : { background: PAPER, boxShadow: 'inset 0 2px 6px rgba(58,39,22,.45), inset 0 0 0 1px rgba(58,39,22,.35)' }}>
           {head && <div className="px-4 pt-6" style={{ color: H.ink }}>{head}</div>}
           <div className={`max-h-[78vh] overflow-y-auto hearth-scroll ${bodyClass}`} style={{ color: H.ink }}>
             {children}

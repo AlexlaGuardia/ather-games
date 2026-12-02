@@ -17,6 +17,8 @@ import { SkillsBody } from './skills-panel'
 import { setOptionsOpen } from './options'
 import { loadWorks, noBankDoor } from './ather/rooms'
 import { BANK_DOOR_HINT } from './ather/bank-door'
+import { ui2On, UI2_PLAQUE, GOLD, GOLD_GLOW, GOLD_INK_GLOW } from './shared/ui2'   // M362 s3: the kit, ?ui2=1
+import './shared/ui2.css'
 
 export type PackTab = 'journal' | 'bag' | 'character' | 'skills'
 // skills (BETA M64, 11-22): a fourth tab, read-only, U opens it
@@ -62,6 +64,8 @@ export function PackMenu({ tab, onTab, onClose, sel, isTouch }: {
   tab: PackTab; onTab: (t: PackTab) => void; onClose: () => void; sel: number; isTouch?: boolean
 }) {
   const at = PACK_TABS.indexOf(tab)
+  // M362 s3: ?ui2=1 reskins the BAG tab only (the kit frame, gold on the details); every other tab is today's
+  const kit = tab === 'bag' && ui2On()
   useMountSound('bag-open', 'bag-close')   // M339: the pack is the bag (I), whichever tab it opens on
   const tabWas = useRef(tab)
   useEffect(() => { if (tab !== tabWas.current && tab === 'journal') sfx('journal-page'); tabWas.current = tab }, [tab])   // M339
@@ -79,7 +83,7 @@ export function PackMenu({ tab, onTab, onClose, sel, isTouch }: {
       style={{ background: 'rgba(214,191,149,.45)', boxShadow: `inset 0 0 0 1px ${H.rule}` }}>
       <span className="text-[14px]" style={{ color: H.inkSoft }}>{dir === 'left' ? '‹' : '›'}</span>
       <TabIcon tab={t} size={22} />
-      <span className="text-[12px] font-bold hidden sm:inline" style={{ color: H.inkSoft }}>{NAME[t]}</span>
+      <span className="text-[12px] font-bold hidden sm:inline" style={kit ? { color: GOLD.ink, textShadow: GOLD_INK_GLOW } : { color: H.inkSoft }}>{NAME[t]}</span>
     </button>
   )
   const head = (
@@ -89,7 +93,7 @@ export function PackMenu({ tab, onTab, onClose, sel, isTouch }: {
         {PACK_TABS.map(t => (
           <button key={t} type="button" onClick={() => onTab(t)} aria-label={NAME[t]} data-pack-tab={t}
             className="rounded-full grid place-items-center transition-all"
-            style={{ width: t === tab ? 34 : 26, height: t === tab ? 34 : 26, opacity: t === tab ? 1 : 0.45, background: t === tab ? H.paperHi : 'transparent', boxShadow: t === tab ? `0 0 0 2px ${H.ember}` : undefined }}>
+            style={{ width: t === tab ? 34 : 26, height: t === tab ? 34 : 26, opacity: t === tab ? 1 : 0.45, background: t === tab ? H.paperHi : 'transparent', boxShadow: t === tab ? (kit ? `0 0 0 2px ${GOLD.mid}, 0 0 6px rgba(255,186,72,.6)` : `0 0 0 2px ${H.ember}`) : undefined }}>
             <TabIcon tab={t} size={t === tab ? 24 : 18} />
           </button>
         ))}
@@ -103,9 +107,10 @@ export function PackMenu({ tab, onTab, onClose, sel, isTouch }: {
   const noDoor = tab === 'bag' && noBankDoor(loadWorks())
   const hint = tab === 'bag' ? (noDoor ? BANK_DOOR_HINT : bagHint(isTouch)) : tab === 'journal' ? (isTouch ? 'Tap a line to open it.' : 'Click a line to open it') : tab === 'skills' ? 'Each skill, its level, xp to the next.' : (isTouch ? 'Tap a slot to change it.' : 'Click a slot to change what you carry')
   return (
-    <HearthFrame title={NAME[tab]} maxWidth={tab === 'bag' ? 560 : 520} onClose={onClose} fixed dataPanel={`pack-${tab}`} head={head} bodyClass={tab === 'character' ? 'snap-y snap-mandatory' : ''}
+    <HearthFrame title={NAME[tab]} maxWidth={tab === 'bag' ? 560 : 520} onClose={onClose} fixed dataPanel={`pack-${tab}`} head={head}
+      kit={kit ? { frame: 'ui2-frame', plaque: UI2_PLAQUE, title: { color: GOLD.hi, textShadow: GOLD_GLOW } } : undefined} bodyClass={tab === 'character' ? 'snap-y snap-mandatory' : ''}
       footer={<span className="text-[12px]" style={hearthDisplay} {...(noDoor ? { 'data-bank-door-hint': '' } : {})}>{hint}{isTouch ? '' : ' · ← → switch tabs · I J P U'}</span>}>
-      {tab === 'bag' ? <BagBody sel={sel} /> : tab === 'journal' ? <JournalBody /> : tab === 'skills' ? <SkillsBody /> : <CharacterBody />}
+      {tab === 'bag' ? <BagBody sel={sel} kit={kit} /> : tab === 'journal' ? <JournalBody /> : tab === 'skills' ? <SkillsBody /> : <CharacterBody />}
     </HearthFrame>
   )
 }

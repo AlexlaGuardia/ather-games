@@ -17,6 +17,7 @@ import { KAEL_PAGE_TEXT } from './kael-page-lines'
 import { chainRead, chainReadPage } from './opening-chain-store'
 import { gardenKey } from '@/lib/keeper-local'
 import { play as sfx } from './sfx'   // M339: the bag's own sounds
+import { ui2Icon, GOLD, GOLD_INK_GLOW } from './ui2'   // M362 s3: the pack kit (?ui2=1)
 
 // ── the store ────────────────────────────────────────────────────────────────────────────────────────────────
 let inv: Inv | null = null
@@ -55,11 +56,26 @@ export function hotbarEntries(i: Inv, count: Record<string, number> = {}): (Hotb
 export const heldItem = (i: Inv, sel: number) => i.slots[sel]?.id ?? null
 
 // ── the menu ─────────────────────────────────────────────────────────────────────────────────────────────────
-function Slot({ i, at, sel, picked, onPick, onQuick, onSplit, onDrop }: {
-  i: Inv; at: number; sel?: boolean; picked: boolean
+function Slot({ i, at, sel, picked, onPick, onQuick, onSplit, onDrop, kit }: {
+  i: Inv; at: number; sel?: boolean; picked: boolean; kit?: boolean
   onPick: (at: number) => void; onQuick: (at: number) => void; onSplit: (at: number) => void; onDrop: (from: number, to: number) => void
 }) {
   const s = i.slots[at], d = s ? itemDef(s.id) : null
+  const icon = s && d ? ui2Icon(s.id, d.icon, !!kit) : ''
+  if (kit) return (
+    // M362 s3: the kit tile (ui2.css: empty / :hover / selected = the gold-lit rim), the same handlers as below
+    <button type="button" data-slot={at} data-sfx-own data-ui2-state={picked || sel ? 'selected' : 'empty'} title={d ? `${d.name}${s!.n > 1 ? ` × ${s!.n}` : ''}` : 'empty'}
+      draggable={!!s} onDragStart={e => e.dataTransfer.setData('text/slot', String(at))}
+      onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); const f = Number(e.dataTransfer.getData('text/slot')); if (Number.isFinite(f)) onDrop(f, at) }}
+      onClick={e => (e.shiftKey ? onQuick(at) : onPick(at))}
+      onContextMenu={e => { e.preventDefault(); onSplit(at) }}
+      className="ui2-slot relative grid place-items-center transition-transform active:scale-95"
+      style={{ width: 54, height: 54, transform: picked ? 'translateY(-4px)' : undefined }}>
+      {icon ? <img src={icon} alt="" width={38} height={38} draggable={false} /> : s ? <span className="text-[11px] font-bold" style={{ color: H.inkSoft }}>{d!.name.slice(0, 3)}</span> : null}
+      {s && s.n > 1 && <span className="absolute bottom-0.5 right-1.5 text-[12px] font-extrabold tabular-nums" style={{ color: '#fff3d6', textShadow: '0 0 2px #2a1708, 0 1px 1px #2a1708' }}>{s.n}</span>}
+      {at < HOTBAR && <span className="absolute top-0.5 left-1.5 text-[10px] font-bold" style={{ color: H.inkSoft }}>{at + 1}</span>}
+    </button>
+  )
   return (
     <button type="button" data-slot={at} data-sfx-own title={d ? `${d.name}${s!.n > 1 ? ` × ${s!.n}` : ''}` : 'empty'}
       draggable={!!s} onDragStart={e => e.dataTransfer.setData('text/slot', String(at))}
@@ -75,6 +91,11 @@ function Slot({ i, at, sel, picked, onPick, onQuick, onSplit, onDrop }: {
   )
 }
 
+/** The section label; gold ink with a faint warm halo under the ?ui2=1 kit (M362 s3). */
+const Label = ({ kit, children }: { kit?: boolean; children: React.ReactNode }) => kit
+  ? <div data-ui2-label className="mb-2 text-[13px] font-bold" style={{ color: GOLD.ink, textShadow: GOLD_INK_GLOW }}>{children}</div>
+  : <HearthLabel>{children}</HearthLabel>
+
 /** The bag's footer hint, shared by the standalone menu and the pack's Bag tab. */
 export const bagHint = (isTouch?: boolean) => isTouch ? 'Tap to pick up, tap again to place.' : 'Click to pick up, click to place · Shift-click: hotbar ↔ bag · Right-click: split'
 
@@ -88,7 +109,7 @@ export function BagMenu({ sel, onClose, isTouch }: { sel: number; onClose: () =>
 }
 
 /** The bag's contents without a frame: the pack (shared/pack.tsx) shows it as its Bag tab. */
-export function BagBody({ sel }: { sel: number }) {
+export function BagBody({ sel, kit }: { sel: number; kit?: boolean }) {
   const i = useInv()
   const [picked, setPicked] = useState<number | null>(null)
   const [look, setLook] = useState<number | null>(null)
@@ -98,7 +119,7 @@ export function BagBody({ sel }: { sel: number }) {
     if (picked === null) { if (i.slots[at]) { setPicked(at); setLook(at); sfx('bag-item-pick') } else setLook(null); return }
     setInv(move(i, picked, at)); setPicked(null); setLook(at); sfx('bag-item-drop')
   }
-  const common = { i, onPick: pick, onQuick: (at: number) => { setInv(quickMove(i, at)); setPicked(null); sfx('bag-item-drop') }, onSplit: (at: number) => { setInv(split(i, at)); setPicked(null); sfx('bag-item-drop') }, onDrop: (f: number, t: number) => { setInv(move(i, f, t)); setPicked(null); sfx('bag-item-drop') } }
+  const common = { i, kit, onPick: pick, onQuick: (at: number) => { setInv(quickMove(i, at)); setPicked(null); sfx('bag-item-drop') }, onSplit: (at: number) => { setInv(split(i, at)); setPicked(null); sfx('bag-item-drop') }, onDrop: (f: number, t: number) => { setInv(move(i, f, t)); setPicked(null); sfx('bag-item-drop') } }
   const shown = look !== null ? i.slots[look] : i.slots[sel]
   const d = shown ? itemDef(shown.id) : null
   const noteOpen = note && shown?.id === KAEL_INVITE
@@ -106,18 +127,18 @@ export function BagBody({ sel }: { sel: number }) {
   return (
     <>
       <div className="px-4 pt-7 pb-3">
-        <HearthLabel>Hotbar · 1–8</HearthLabel>
+        <Label kit={kit}>Hotbar · 1–8</Label>
         <div className="grid grid-cols-8 gap-1.5 mt-1.5 justify-items-center">
           {[...Array(HOTBAR).keys()].map(at => <Slot key={at} at={at} sel={at === sel} picked={picked === at} {...common} />)}
         </div>
-        <div className="mt-4"><HearthLabel>Bag</HearthLabel></div>
+        <div className="mt-4"><Label kit={kit}>Bag</Label></div>
         <div className="grid grid-cols-8 gap-1.5 mt-1.5 justify-items-center">
           {[...Array(BAG).keys()].map(k => <Slot key={k} at={k + HOTBAR} picked={picked === k + HOTBAR} {...common} />)}
         </div>
         <div className="mt-4 rounded-[12px] px-3 py-2.5 flex items-center gap-3 min-h-[64px]" style={{ background: 'rgba(255,250,235,.45)', boxShadow: `inset 0 0 0 1px ${H.rule}` }}>
           {shown && d ? (
             <>
-              <Well size={44}>{d.icon ? <img src={d.icon} alt="" width={30} height={30} /> : null}</Well>
+              <Well size={44}>{ui2Icon(shown.id, d.icon, !!kit) ? <img src={ui2Icon(shown.id, d.icon, !!kit)} alt="" width={30} height={30} /> : null}</Well>
               <div className="min-w-0">
                 <div className="text-[16px] font-semibold" style={{ ...hearthDisplay, color: H.ink }}>{d.name}{shown.n > 1 ? <span style={{ color: H.inkSoft }}> × {shown.n}</span> : null}</div>
                 <div className="text-[12.5px] leading-snug" style={{ color: H.inkSoft }}>{d.blurb}</div>

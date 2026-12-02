@@ -1,0 +1,8 @@
+/* M362 s3: the pack kit, behind ?ui2=1 (shared/ui2.ts). Plain background swaps and one text-shadow per label:
+   no filter, no per-slot blur, so the UHD 630 pays nothing it did not pay before. */
+.ui2-slot { background: url(/open/ui2/slot-empty.webp) center / 100% 100% no-repeat; border-radius: 9px }
+.ui2-slot:hover { background-image: url(/open/ui2/slot-hover.webp) }
+.ui2-slot[data-ui2-state="selected"] { background-image: url(/open/ui2/slot-selected.webp);
+  box-shadow: 0 0 0 2px #e9b13a, 0 0 7px rgba(255,186,72,.7) }
+.ui2-frame { border-style: solid; border-width: 36px; border-image: url(/open/ui2/frame.webp) 72 fill / 36px / 0 stretch;
+  box-shadow: 0 18px 40px rgba(20,10,4,.55), 0 4px 10px rgba(20,10,4,.4) }
