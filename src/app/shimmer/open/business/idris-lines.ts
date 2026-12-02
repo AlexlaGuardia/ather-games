@@ -29,14 +29,14 @@ export const IDRIS_SCENES = {
 /** choice labels (lark) */
 export const IDRIS_CHOICES = { pick: 'Pick runes', notYet: 'Not yet', cut: 'Cut it', wait: 'Wait' }
 
-/** ⚠ UNSIGNED: lark batch 2026-12-02e (athernyx 8064916, CANON/game/shimmer-lines-batch-2026-12-02e.md), MAIN word for word.
- *  Kept apart from IDRIS_LINES (the SIGNED set the signed-lines test diffs); idris-recut-line.test reads it off the batch file.
- *  When Alex signs, move it into IDRIS_LINES and the signed file. */
-export const IDRIS_LINES_UNSIGNED: Partial<Record<IdrisLineId, string>> = {
+/** SIGNED by Alex 12-02 (athernyx 03c93a0): lark batch 2026-12-02e (CANON/game/shimmer-lines-batch-2026-12-02e.md), MAIN word
+ *  for word. Its own map because it lives in a different signed file from IDRIS_LINES (idris-signed-lines.test diffs that file);
+ *  idris-recut-line.test diffs this one against the batch file and checks the file says SIGNED. */
+export const IDRIS_LINES_02E: Partial<Record<IdrisLineId, string>> = {
   'idris.recut': "Then I start over. A new blank, and what's cut in the old one is gone.",
 }
 
-export const idrisLine = (id: IdrisLineId): string => IDRIS_LINES[id] ?? IDRIS_LINES_UNSIGNED[id] ?? id
+export const idrisLine = (id: IdrisLineId): string => IDRIS_LINES[id] ?? IDRIS_LINES_02E[id] ?? id
 
 /** Which Idris lines the talk box shows. Re-cut on (a gun with a cut sigil, *New sigil* pressed) puts idris.recut in place of
  *  idris.greet.repeat and the bark (batch 12-02e); the status line is already null while re-cutting. */
