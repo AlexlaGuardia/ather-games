@@ -257,20 +257,27 @@ const clickSel = async (p: Page, sel: string) => { const h = await p.$(sel); if 
       await hurtOnce(); await sleep(600)
       let locked = 0; for (let i = 0; i < 8; i++) { if ((await walk(p)) !== null) locked++; await sleep(500) }
       ok(locked === 0, `F: a later hit mid-fight: no lock while the fight is on (${locked}/8 samples locked)`)
+      // 12-02 (port of m251's a30217d5): M357's champ2 is the DEFAULT since 2c0af3f0. Its body is up at bodyY 3.0 (rooted) / 2.65 (torn
+      // free), forward of its feet, so a round at feet + 1.7 m passed UNDER it; and a bar break is a stagger, not a submerge. Each round
+      // starts INSIDE the body, hp is held at 1 until the bar it was on breaks, the wait ends on a bar change / submerge / champion gone.
       const breakIt = async () => {
-        await p.evaluate(() => { const c = (window as any).__ather.combat(); c.keeper.hp = c.keeper.maxHp; const ch = c.champ; ch.hp = 1; ch.state = 'recover'; ch.t = 30 })
-        await p.waitForFunction(() => {
+        await p.evaluate(() => { const c = (window as any).__ather.combat(); c.keeper.hp = c.keeper.maxHp })
+        const bar0 = await p.evaluate(() => (window as any).__ather.combat().champ?.bar ?? -1)
+        await p.waitForFunction((b0: number) => {
           const c = (window as any).__ather.combat(), ch = c.champ
-          if (!ch || ch.state === 'submerge') return true
+          if (!ch || ch.state === 'submerge' || ch.bar !== b0) return true
           c.keeper.hp = c.keeper.maxHp; c.keeper.sinceShot = 99; c.keeper.ammo = 12; c.keeper.reloading = 0; c.keeper.bloom = 0
-          c.rounds.push({ x: ch.x, y: ch.y + 1.7, z: ch.z + 6, vx: 0, vy: 0, vz: -40, life: 1, dmg: 10, crit: 16 })
+          if (ch.state !== 'rise' && ch.state !== 'home') { ch.hp = Math.min(ch.hp, 1); if (!ch.tearing && ch.state !== 'recover') { ch.state = 'recover'; ch.t = 30 } }
+          const big = ch.root !== undefined, by = !big ? 1.7 : ch.root === 0 ? 2.65 : 3.0, bz = !big ? 0 : ch.root === 0 ? 1.25 : 0.75
+          const x = ch.x + Math.sin(ch.yaw) * bz, z = ch.z + Math.cos(ch.yaw) * bz
+          c.rounds.push({ x, y: ch.y + by, z: z + 0.3, vx: 0, vy: 0, vz: -2, life: 1, dmg: 10, crit: 16 })
           return false
-        }, { timeout: 60000, polling: 400 })
+        }, { timeout: 150000, polling: 400 }, bar0).catch(async (e) => { console.log('  breakIt stuck:', JSON.stringify(await p.evaluate(() => { const c = (window as any).__ather.combat(), ch = c.champ; return { champ: ch && { state: ch.state, hp: ch.hp, bar: ch.bar, t: ch.t, root: ch.root, tearing: ch.tearing }, walk: (window as any).__walk?.() ?? null, keeperHp: c.keeper?.hp } }).catch(() => null))); throw e })
       }
+      /** hittable again (or gone): the old champion rises out of its submerge; the reworked one only staggers */
+      const back = (bar: number) => p.waitForFunction((b: number) => { const ch = (window as any).__ather.combat().champ; return !ch || (ch.bar === b && ch.state !== 'submerge' && ch.state !== 'rise') }, { timeout: 90000 }, bar)
       try {
-        await breakIt()
-        await p.waitForFunction(() => { const ch = (window as any).__ather.combat().champ; return ch && ch.state !== 'submerge' }, { timeout: 90000 }); await breakIt()
-        await p.waitForFunction(() => { const ch = (window as any).__ather.combat().champ; return ch && ch.state !== 'submerge' && ch.bar === 2 }, { timeout: 90000 }); await breakIt()
+        await breakIt(); await back(1); await breakIt(); await back(2); await breakIt()
       } catch (e) { console.log(`INFO F leg: breaking the champion: ${String(e).slice(0, 120)}`) }
       ok(await poll(() => p.evaluate(() => !(window as any).__ather.combat().champ), 60000), 'F: the big one is down (the fight is over)')
       ok(await poll(async () => (await walk(p)) === 'F1', 30000), `F: the mana skin card shows once the fight is over (${await walk(p)})`)
