@@ -74,14 +74,19 @@ const res: { name: string; still: number; flip: number }[] = []
   const place = async (x: number, z: number, yaw: number, pitch: number) => { await p.evaluate((a: number, b: number, c: number, d: number) => { const g = (window as any).__ather; g.combat?.().hollows && (g.combat().hollows.length = 0); g.tp(a, b, c); g.look(c, d) }, x, z, yaw, pitch) }
   // the closed Glade first, then travel to each path merge in the Wilds by waymark (network-shot's way)
   res.push(await measure(p, { name: 'ather-glade-path', x: GLADE_GREEN.x + 5, z: GLADE_GREEN.z + GLADE_GREEN.r + 8, tx: GLADE_GREEN.x, tz: GLADE_GREEN.z + GLADE_GREEN.r, d: 8 }, place))
-  for (const [name, x, z] of [['ather-shared-a', -5400, -1840], ['ather-shared-b', -5370, -2325]] as const) {
+  // ather-shared-b RE-AIMED 12-02 (world-champflip): it stood on a hillside at (-5370,-2325) looking along the flat 10 m view, so the
+  // horizon sat on the window's top row (a 1 px sky line) and the 2 cm creep across the slope moved the eye: ~0.0096 of clean edge
+  // motion, not z-fight (masks docs/looks/m58-nyx-2026-12-02/shared-b-*). Now: flat ground on the same shared stretch (ground within
+  // 14 m spans 0.7 m, no side slope at the eye), seen from 6 m (pitch -15.8 deg: the far horizon is ~7 deg above the window's top row).
+  // Picked offline from the tiles + network-s1 (raw ground; terrain angle along the view vs the window's top row). The limit is unchanged.
+  for (const [name, x, z, d] of [['ather-shared-a', -5400, -1840, 10], ['ather-shared-b', -5149, -2690, 6]] as const) {
     const t = tiles.find(t => t.tx === Math.floor((x + 500) / 1000) && t.ty === Math.floor((z + 500) / 1000))
     if (!t) { errs.push(`no tile for ${name}`); continue }
     await p.evaluate((w: any) => (window as any).__ather.travel({ kind: 'waymark', w }), { id: 'gc', tile: t.name, x: x + 10 - t.tx * 1000, y: 0, z: z + 10 - t.ty * 1000, biome: 2, made: 0 })
     await sleep(9000)
     if (!(await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'wilds', { timeout: 180000 }).then(() => true, () => false))) { errs.push(`${name}: never reached the Wilds`); continue }
     await sleep(3000)
-    res.push(await measure(p, { name, x: x + 10, z: z + 10, tx: x, tz: z, d: 10 }, place))
+    res.push(await measure(p, { name, x: x + 10, z: z + 10, tx: x, tz: z, d }, place))
   }
   await p.close()
 }
