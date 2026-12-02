@@ -78,7 +78,7 @@ try {
   ok(await poll(holdA, 45000), `r1. A on the roof first: A holds the roof zone and runs the rooftop set (A ${await rsum(a)})`)
   { const ra = await roof(a), st = await a.evaluate(() => (window as any).__ather.state())
     ok(Math.abs(st.py - T.roofY) < 0.6, `r1. A stands on the roof (y ${st.py.toFixed(1)} / roof ${T.roofY.toFixed(1)})`)
-    ok(!!ra && ra.hollows.filter(h => !h.by).every(h => h.y >= T.roofY - 0.05 && h.x > T.x0 && h.x < T.x0 + T.w && h.z > T.z0 && h.z < T.z0 + T.d), `r1. every rooftop Hollow stands on the roof (${ra?.hollows.map(h => h.kind[0] + '@' + h.y).join(' ')})`) }
+    ok(!!ra && ra.hollows.filter(h => !h.by).every(h => h.y >= T.roofY - 1.5 && h.x > T.x0 && h.x < T.x0 + T.w && h.z > T.z0 && h.z < T.z0 + T.d), `r1. every rooftop Hollow stands on the roof (y >= roof - 1.5: a hollows2 Hollow sinks into its ground and rises; ${ra?.hollows.map(h => h.kind[0] + '@' + h.y).join(' ')})`) }
   // r2: B arrives
   await b.evaluate((x: number, z: number, y: number) => (window as any).__ather.tp(x + 3, z + 1, 0, y), top.x, top.z, T.roofY + 0.3); await tough(b)
   const same = async () => { const ra = await roof(a), rb = await roof(b); if (!ra || !rb) return false
@@ -103,6 +103,11 @@ try {
     ok(JSON.stringify(now) === JSON.stringify(before), `r3. the same ${before.length} Hollows (ids kept)`)
     ok(!!hh && hh.hp === hurt?.hp, `r3. the hurt one keeps its hp: ${hh?.hp} (was ${hurt?.hp})`)
     ok(((await ev(b, '__zones', 'log')) as any[]).some(h => h.zone === rb?.id && h.from === IDA && h.to === IDB && h.why === 'left'), "r3. B's book logs the roof handed from A to B (left)") }
+  { // and A (down at the door) runs none of them any more: it draws B's, the same ids (no second copy)
+    const aSide = async () => { const ra = await roof(a); if (!ra) return false; const ia = ra.hollows.map(h => h.id).sort(); return ra.mine === 0 && ra.hollows.every(h => h.by === IDB) && JSON.stringify(ia) === JSON.stringify(before) }
+    const t = await poll(aSide, 20000), ra = await roof(a)
+    ok(t > 0, `r3. A runs none of the roof's now and draws B's ${before.length} (in ${t.toFixed(1)} s; A ${await rsum(a)} ids ${ra?.hollows.map(h => h.id % 100000).join(',')} / before ${before.map(i => i % 100000).join(',')})`)
+    await sleep(4000); ok(await aSide(), 'r3. and it holds 4 s on') }
   // r5: no flag
   await a.close(); await b.close()
   const n = await open('N', rid('p_nn'))
