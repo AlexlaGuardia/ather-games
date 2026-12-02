@@ -23,7 +23,8 @@ ok(score(S({ sinceHelp: 0 })).nothing > score(S({ sinceHelp: 20 })).nothing + 0.
 
 // (2) tether, stand, budget, join odds
 ok(FIGHT.tether === 10, "Alex's 10 m")
-ok(!tethered(9.9, false) && tethered(10.1, false) && tethered(8, true) && !tethered(5.9, true), 'past 10 m she comes back, to 6 m, before anything else')
+ok(FIGHT.recall < FIGHT.tether && FIGHT.recall > FIGHT.stand && Math.abs(FIGHT.recall - (FIGHT.tether - 2 * 6.5 / 20)) < 1e-9, `turned back at ${FIGHT.recall.toFixed(2)} m: short of the 10 m limit by two capped frames of a running keeper, past where she ever picks to stand`)
+ok(!tethered(FIGHT.recall - 0.01, false) && tethered(FIGHT.recall + 0.01, false) && tethered(9.9, false) && tethered(8, true) && !tethered(5.9, true), 'past recall she comes back, to 6 m, before anything else')
 for (const d of [1, 5, 12, 40]) for (const l of [-1, 0, 1]) { const p = workSpot(feet, { x: 0, z: -d }, l); ok(Math.hypot(p.x, p.z) <= FIGHT.stand + 1e-9, `workSpot ${d}/${l} never past ${FIGHT.stand} m of the keeper`) }
 ok(mayDeal(0, 100, 12) && !mayDeal(0, 100, 12.1) && !mayDeal(0, 0, 1), 'the damage budget is a part of the KEEPER\'s own')
 { let n = 0; for (let i = 0; i < 4000; i++) if (joins('pa', i, 5)) n++; ok(Math.abs(n / 4000 - FIGHT.join) < 0.03, `join odds ${n / 4000} (dial ${FIGHT.join})`)
@@ -78,6 +79,27 @@ function fight(o: Opt = {}) {
   let drew = 0, far = 0
   for (let seed = 1; seed <= 6; seed++) { const at = [0, 1, 2].map(() => ({ x: 0, z: 2 })); fight({ seed, secs: 30, pos: (i, F) => { const s = F.slots.get('p' + i) ?? { x: i - 1, z: 2 }, p = at[i], d = Math.hypot(s.x - p.x, s.z - p.z), m = Math.min(d, 6 * DT); if (d > 0) { p.x += (s.x - p.x) / d * m; p.z += (s.z - p.z) / d * m } if (F.slots.has('p' + i)) drew++; far = Math.max(far, Math.hypot(p.x, p.z)); return { ...p } } }) }
   ok(drew > 0 && far <= FIGHT.tether, `a fight moves her slot (${drew} frames) and she stays within 10 m (${far.toFixed(1)})`)
+}
+// (4a) M127 leg 2 (12-02, edesk 1202-141216: 10.07 m): the keeper RUNS off at top speed (RUN_SPEED, frames at the 1/20 s cap) and a
+//      spirit stands planted on her fight spot until the brain turns her back (the worst case: she does not follow the spot at
+//      all), then walks back at FOLLOW.vMax 9 m/s. Order as on the page: the brain reads, her walk answers, the keeper moves.
+//      She is never 10 m off. (With recall at the old 10 m she reached 10.3.)
+{
+  let worst = 0, recalls = 0
+  for (let seed = 1; seed <= 6; seed++) for (const dir of [-1, 1]) {
+    const C = newCombat(9), F = newSpiritFight(seed), A = spawnHollow(C, FLAT, 0, -8); A.hp = A.maxHp = 1e4; A.state = 'stagger'; A.t = 99
+    const k = { x: 0, y: 0, z: 0 }, at = [0, 1, 2].map(i => ({ x: i - 1, z: -8.9 * dir })), D = 1 / 20, V = 6.5
+    for (let t = 0; t < 4; t += D) {
+      A.x = k.x; A.z = k.z - 8; A.state = 'stagger'; A.t = 99
+      const who: Helper[] = at.map((p, i) => ({ id: 'p' + i, ...p }))
+      stepSpirits(F, C, k, { ...k, y: 1.62 }, { x: 0, y: -1, z: 0 }, who, D)
+      at.forEach((p, i) => { const m = F.minds.get('p' + i); if (!m?.coming) return; if (t > 0) recalls++
+        const d = Math.hypot(k.x - p.x, k.z - p.z), s = Math.min(d - 1.7, 9 * D); if (s > 0) { p.x += (k.x - p.x) / d * s; p.z += (k.z - p.z) / d * s } })
+      k.z += dir * V * D
+      for (const p of at) worst = Math.max(worst, Math.hypot(k.x - p.x, k.z - p.z))
+    }
+  }
+  ok(recalls > 0 && worst < FIGHT.tether, `a keeper running off at top speed never carries her past ${FIGHT.tether} m (furthest ${worst.toFixed(2)} m, ${recalls} turn-backs)`)
 }
 // (4b) M127 2b (12-02): the keeper JUMPS 14 m mid-fight (a set-down, an M357 shove): no fight spot outlives the step that sees him
 //      there. Every slot is within the tether of F.at, and F.at is the feet that step was given.

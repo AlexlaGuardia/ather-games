@@ -5,7 +5,7 @@
 // CANON (RULED athernyx 4b74557): every spirit CHOOSES, every fight, whether she joins (she may just keep near); a Hollow can
 // not touch, wound, drain or grey a spirit; since 8921742 (s1b) it MAY chase one and be drawn off by her; her help is her OWN act (no command, no button). s2 = per-species moves + temperament, s3 = learnset, s4 = tuning.
 //
-//  · TETHER: past FIGHT.tether m from the keeper she only comes back (to FIGHT.back m) before she does anything else.
+//  · TETHER: past FIGHT.recall m (short of the FIGHT.tether limit) she only comes back (to FIGHT.back m) before she does anything else.
 //  · SHARED TARGET: the Hollow the keeper last hit (FIGHT.targetHold s), else the one they aim at. No target = no HIT.
 //  · BRAIN: every FIGHT.think s she scores HIT / MEND / SLOW / nothing and does the best. Nothing wins often.
 //  · PACING: her own cooldown, a rest after choosing nothing, and ONE help budget for the trio per fight. Their damage never
@@ -16,14 +16,21 @@
 //  · Off duty (no fight, not joining, nothing to walk to) fightSlot is null and M126's formation owns her place: a fight only
 //    MOVES THE SLOT the same walk is already on, so neither hand-over jumps.
 import { M245_HOLLOW_SCALE } from './gunplay'
+import { RUN_SPEED } from './locomotion'
 import { fxOn, LURE_STOP, type Combat, type Hollow } from '../ather/combat'
 
 export type Act = 'hit' | 'mend' | 'slow'
 export type V = { x: number; z: number }
 
 /** THE DIALS (Jin's, start low) */
+/** the longest combat frame (combat-layer caps dt at 1/20 s) */
+export const FRAME_CAP = 1 / 20
 export const FIGHT = {
-  tether: 10, back: 6,          // m: Alex's 10; past it she comes back to within `back` first
+  tether: 10, back: 6,          // m: Alex's 10, a LIMIT she never passes; she comes back to within `back` first
+  // M127 leg 2 (12-02, edesk 1202-141216: 10.07 m): she is turned back at `recall`, BEFORE the tether, so a keeper walking off
+  // never carries her over it. Margin = two capped frames of the keeper at his top speed: the step the brain first reads her
+  // past `recall`, and the one before her walk answers it. Derived, not fitted: 10 - 2 * 6.5 / 20 = 9.35 m.
+  recall: 10 - 2 * RUN_SPEED * FRAME_CAP,
   stand: 9,                     // m: the furthest from the keeper she ever picks to stand
   reach: 6, off: 2.2,           // m: how far her HIT carries (short, so she steps up to it); how far off the Hollow she stops
   engageR: 25, quiet: 5,        // a Hollow on the keeper inside engageR = a fight; this many s of none = over
@@ -71,8 +78,8 @@ export const joins = (id: string, fight: number, seed: number) => roll01(id, fig
 /** may `dmg` more be dealt by the trio? (the hard cap: never past `share` of the keeper's own damage this fight) */
 export const mayDeal = (spiritDealt: number, keeperDealt: number, dmg: number) => spiritDealt + dmg <= FIGHT.share * keeperDealt + 1e-9
 
-/** past the tether = come back; then stay coming back until within `back` */
-export const tethered = (d: number, coming: boolean) => d > FIGHT.tether || (coming && d > FIGHT.back)
+/** past `recall` (short of the tether) = come back; then stay coming back until within `back` */
+export const tethered = (d: number, coming: boolean) => d > FIGHT.recall || (coming && d > FIGHT.back)
 
 /** where she stands to work on `t`: `off` short of it on the keeper's side, fanned by `lane`, never past `stand` m from the keeper */
 export function workSpot(k: V, t: V, lane: number): V & { face: number } {
