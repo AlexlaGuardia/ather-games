@@ -85,7 +85,7 @@ ok(ZONE_MARGIN > 25 && ZONE_MARGIN < 40, `margin ${ZONE_MARGIN} m: past a stride
 // ── s2: the live book (two clients, one relay) ──
 ok(bubblesOn('?bubbles=1', false) && !bubblesOn('', false) && !bubblesOn('?bubbles=0', false) && !bubblesOn('?x=1', false), 'bubbles, default off: on only with ?bubbles=1')
 ok(bubblesOn('', true) && bubblesOn('?x=1', true) && bubblesOn('?bubbles=1', true) && !bubblesOn('?bubbles=0', true), 'bubbles, default on (the staged flip): on unless ?bubbles=0')
-ok(BUBBLES_DEFAULT === false && bubblesOn('') === BUBBLES_DEFAULT, 'M348 s5: the shipped default is OFF until Alex plays ?bubbles=1 with a friend (flip = BUBBLES_DEFAULT in zone-owner.ts)')
+ok(BUBBLES_DEFAULT === true && bubblesOn('') === true && bubblesOn('?x=1') === true && !bubblesOn('?bubbles=0'), 'M348 flip 12-02: the shipped default is ON (bare url = bubbles); ?bubbles=0 turns it off for one page')
 ok(ZONE_KIND === 'zone.claim', 'claim kind')
 {
   const ord = ['A', 'B'], a = newBook(), b = newBook()

@@ -19,6 +19,9 @@ import { GAME_DAY_MS } from '../src/app/shimmer/open/ather/nodes'
 import { INFECT_CLUE } from '../src/app/shimmer/open/ather/infect-lines'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), owner = process.argv.includes('--owner'), alone = process.argv.includes('--alone')
+/** M348 flip 12-02: bubbles is the shipped default; this check is the FLAG-OFF control (the old one-host radius path), so every page
+ *  loads with ?bubbles=0 unless --bare is given */
+const bare = process.argv.includes('--bare'), Q = bare ? '' : '&bubbles=0'
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
 const ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
@@ -44,8 +47,10 @@ async function open(tag: string, id: string, seed: Record<string, unknown>, part
   return p
 }
 const load = async (p: Page) => {
-  await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/ather?hour=13${Q}`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__ather?.zone && !!(window as any).__ather?.wmNodes && !!(window as any).__mp && !!(window as any).__lobby, { timeout: 240000, polling: 1000 })
+  if (!bare) { const lf = await p.waitForFunction(() => (window as any).__flags?.()?.local, { timeout: 60000, polling: 500 }).then(h => h.jsonValue()).catch(() => null) as { bubbles?: boolean } | null
+    ok(lf?.bubbles === false, `flags: ?bubbles=0 -> this page's own bubbles flag ${lf?.bubbles} (want false: the radius path)`) }
   await sleep(2500)
 }
 const wilds = async (p: Page) => { for (let i = 0; i < 30 && (await ev(p, '__ather', 'zone')) !== 'wilds'; i++) {

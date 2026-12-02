@@ -10,8 +10,9 @@ const NONE: FightFlags = { champ2: false, hollows2: false, bubbles: false }
 // (1) a url's flags
 {
   ok(sameFlags(localFlags('?champ2=1&hollows2=1&bubbles=1'), ALL), 'all three on')
-  ok(sameFlags(localFlags(''), { ...NONE, bubbles: BUBBLES_DEFAULT }), 'bare url = off (bubbles = its default)')
-  ok(sameFlags(localFlags('?champ2=1'), { ...NONE, champ2: true, bubbles: BUBBLES_DEFAULT }), 'one flag alone')
+  ok(BUBBLES_DEFAULT === true && sameFlags(localFlags(''), { ...NONE, bubbles: true }), 'bare url = champ2/hollows2 off, bubbles ON (M348 shipped default, 12-02)')
+  ok(sameFlags(localFlags('?champ2=1'), { ...NONE, champ2: true, bubbles: true }), 'one flag alone (bubbles at its default, on)')
+  ok(sameFlags(localFlags('?bubbles=0'), NONE), '?bubbles=0 turns the default off')
   ok(sameFlags(localFlags('?champ2=0&hollows2=2&bubbles=0'), NONE), 'anything but 1 is off')
 }
 // (2) the wire: each combination round-trips; junk is no word

@@ -108,8 +108,9 @@ export const CLAIM_EVERY_MS = 1000, CLAIM_STALE_MS = 3500, BOOK_LOG = 40
 /** the book starts once I have stood in the Wilds this long (wall clock) and this many frames: an arrival's first frames hold the last spot */
 export const BOOK_SETTLE_MS = 1500, BOOK_SETTLE_FRAMES = 5
 /** ★ M348 s5: THE ONE SWITCH. false = host bubbles only with `?bubbles=1` (the old one-host radius paths run); true = bubbles for every
- *  party in the Wilds, `?bubbles=0` turns them off for one page. Flipping the default is this one line (hub, after Alex plays it). */
-export const BUBBLES_DEFAULT = false
+ *  party in the Wilds, `?bubbles=0` turns them off for one page (the old radius paths: m156-champ-check runs with it).
+ *  FLIPPED ON 12-02 (Alex GO after the 12-01 2-profile playtest). */
+export const BUBBLES_DEFAULT = true
 /** `?bubbles=1` / `?bubbles=0` force it either way; no param = BUBBLES_DEFAULT */
 export const bubblesOn = (search: string, def: boolean = BUBBLES_DEFAULT): boolean => {
   const v = new URLSearchParams(search).get('bubbles')
