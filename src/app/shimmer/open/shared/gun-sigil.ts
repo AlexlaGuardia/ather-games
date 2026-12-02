@@ -2,13 +2,15 @@
 // business/idris.ts); this is the one place the game turns it into the gun it fires: sigil.ts tuneGun over the gun's row, with
 // the keeper's birth rune (a matching FIRST rune halves the reload's mana, canon). An untuned gun is returned as-is (same
 // object), so every gun without a sigil plays exactly as before.
-// ⚠ Applied: velocity, range, recoil, spread, handling (ADS move), reload time, fire rate, reload mana. NOT applied yet:
-//   mobility (moveMult: the walker does not read a held gun's weight) and heat (heatMult: no gun heats). The Armory says so.
+// ⚠ Applied: velocity, range, recoil, spread, handling (ADS move), reload time, fire rate, reload mana, and (s5) mobility:
+//   gunMoveMult below = the drawn gun's moveMult, multiplied into the walker's speedMult while a gun is out (ather + continent
+//   pages). NOT applied: heat (heatMult: no gun in the game has a heat model, so nothing can read it). The Armory says so.
 // ★ RELOAD MANA: the open world charges the flat M78 dial (vitals-economy ECON.reloadMana) for every gun; a range gun row's own
 //   `reloadMana` is play3d's number and is NOT what a reload here costs (vitals-economy says so). So the sigil tunes the DIAL,
 //   and the result rides a separate field, `reloadPay`, which payReload's callers read. The row's reloadMana is left alone.
 import { sigilSlots, tuneGun, type Sigil, type TunableGun } from './sigil'
 import { ECON } from './vitals-economy'
+import { RANGE_GUNS } from './gunplay'
 import type { Loadout } from './loadout'
 
 /** a gun with its sigil's reload cost (open-world mana); absent = the M78 dial */
@@ -36,3 +38,18 @@ export function armedGun<G extends { id: string }>(g: G, l: Loadout, birthRune?:
 export const reloadPayOf = (g: object): number => (g as Armed).reloadPay ?? ECON.reloadMana
 /** a short key that changes when the gun's sigil or the birth rune changes (for effect deps) */
 export const sigilKey = (l: Loadout, gunId: string, birthRune?: string | null) => `${gunId}:${sigilOf(l, gunId).runes.join('.')}:${birthRune ?? ''}`
+
+/** M93 s5: the drawn gun's sigil MOBILITY (sigil.ts moveMult, the canon table's Mobility / Weight effects): the keeper's
+ *  ground-speed multiplier while this gun is out. 1 = no gun, an engine weapon, no socket, no sigil, or no mobility rune.
+ *  The pages call it every frame, so the last answer is kept per sigilKey (a new cut or a new gun re-reads). */
+let moveMemo = { key: '', mult: 1 }
+export function gunMoveMult(l: Loadout, gunId: string | null | undefined, birthRune?: string | null): number {
+  if (!gunId) return 1
+  const key = sigilKey(l, gunId, birthRune)
+  if (moveMemo.key === key) return moveMemo.mult
+  const row = RANGE_GUNS.find(x => x.id === gunId)
+  const g = row ? armedGun(row, l, birthRune) as { moveMult?: number } : null
+  const mult = typeof g?.moveMult === 'number' && Number.isFinite(g.moveMult) ? g.moveMult : 1
+  moveMemo = { key, mult }
+  return mult
+}

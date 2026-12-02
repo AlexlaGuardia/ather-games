@@ -257,6 +257,7 @@ import { flipPulse, runeHoldPulse } from '../shared/opening-chain'
 import { CloudReefs, CloudDeck, HorizonRing } from '../shared/cloud-edge'
 import { wildsReefPuffs, deckSquares } from './edge-clouds'
 import { STOWED, STOWED_SPEED, HOLD_MS, tapR, holdR, selectSlot, equipSlot, heldOf, litSlot, settle, weapons, type Stance } from '../shared/stance'
+import { heldGunMove } from '../shared/held-gun-move'   // M93 s5: a sigil's mobility while a gun is out
 import { ensureBasicTools, type EquippedTools } from '../../engine/tools'
 import type { SkillSet } from '../../engine/skills'
 import { PackMenu, PACK_KEYS, type PackTab } from '../pack'
@@ -1224,6 +1225,7 @@ function AtherSliceGame() {
       setOpenXpMult(Math.max(buffOn(b, 'starlight', t) ? STARLIGHT_XP : 1, buffOn(b, 'wisdom', t) ? WISDOM_XP : 1))   // the stronger of the two, never stacked
       for (const k of Object.keys(b) as BuffId[]) if (!buffOn(b, k, t)) { const nb = { ...b }; delete nb[k]; buffsRef.current = nb; saveBuffs(nb); hudSay(`${BUFF_NAME[k]} fades.`, 'info') } }
     lc.speedMult = (stanceRef.current.kind === 'stowed' ? STOWED_SPEED : 1) * frameStats(getLook()).speed   // hands free, a little quicker on foot; M29 frame (Small +5%)
+      * heldGunMove(stanceRef.current)   // M93 s5: the drawn gun's sigil mobility
       * (performance.now() < surge.current.until ? surge.current.mult : 1)      // a surge cast (Static Burst)
     if (impulse.current) {   // an impulse cast (Quickform): up, keeping the run
       const sp = impulse.current; impulse.current = null
@@ -1401,7 +1403,7 @@ function AtherSliceGame() {
       forageAge: (ms = FORAGE_REGROW_MS) => { const pk = getPicks(); setPicks(Object.fromEntries(Object.entries(pk).map(([k, v]) => [k, v - ms]))) },
       spread: () => spreadRef.current, skipDays, ownerAt: (x: number, z: number) => nodeOwner?.(x, z),
       chan: () => (chanRef.current ? { id: chanRef.current.w.id, done: chanRef.current.w.p, of: 1 } : null), gather: () => gatherView(), tether: () => tetherRef.current?.now() ?? null, prune: () => pruneAimed(), aim: () => aimRef.current.tree?.id ?? null, mine: () => mineAimed(), crystal: () => { const c = cAimRef.current.crystal; return c ? { id: c.id, kind: c.kind, x: c.x, y: c.y, z: c.z } : null }, mana: () => manaRef.current.cur,
-      stance: () => stanceRef.current, speedMult: () => (stanceRef.current.kind === 'stowed' ? STOWED_SPEED : 1) * frameStats(getLook()).speed,
+      stance: () => stanceRef.current, speedMult: () => (stanceRef.current.kind === 'stowed' ? STOWED_SPEED : 1) * frameStats(getLook()).speed * heldGunMove(stanceRef.current),
       village: () => loadVillage(), villageTick: () => runVillage(false), fennelAt: () => fennelRef.current,
       eat: () => eatHeld(), hp: () => vitalsRef.current.hp, drink: () => drinkHeld(), buffs: () => buffsRef.current, flow: () => flowMult(buffsRef.current), tools: () => toolsRef.current, setMana: (n: number) => { manaRef.current.cur = n },
       rin: () => rinApi.current?.view() ?? null, cast: () => castOrAnswer(), hold: (h: boolean | 'track') => { reelHold.current = h === 'track' ? (r: Reel) => (r.zone - r.bob) * 6 + (r.zoneV - r.bobV) * 1.6 > 0 : h },

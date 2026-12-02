@@ -16,7 +16,7 @@ import { rhythmDefaultsFor } from './shared/fp-gun'
 import { useLoadout, setLoadout, equip, gunsFor, vesselsFor, type OwnedVessel } from './shared/loadout'
 import { play as sfx } from './shared/sfx'   // M339: bag-equip
 import { fittedSight, fitSight, ownedSights, sightName } from './shared/gun-fit'   // M81 s2
-import { armedGun, sigilOf, reloadPayOf } from './shared/gun-sigil'   // M93 s4: the Armory shows the sigil-tuned gun
+import { armedGun, sigilOf, reloadPayOf, gunMoveMult } from './shared/gun-sigil'   // M93 s4: the Armory shows the sigil-tuned gun
 import { statLevels, statMult, type TunedStat } from './shared/sigil'
 import { KIT_SIGHTS } from './shared/gun-kit'
 import { opticOf, OPTICS } from './shared/optics'
@@ -219,7 +219,7 @@ function Section({ id, title, last, children }: { id: string; title: string; las
 /** M93 s4: what each tuned stat is called on the card, and whether the walker / guns act on it yet */
 const TUNED_LABEL: Record<TunedStat, string> = { velocity: 'Velocity', range: 'Range', recoil: 'Recoil', spread: 'Spread', handling: 'Handling',
   reloadSpeed: 'Reload time', fireRate: 'Shot gap', manaCost: 'Reload mana', mobility: 'Mobility', heat: 'Heat' }
-const NOT_IN_PLAY: ReadonlySet<TunedStat> = new Set<TunedStat>(['mobility', 'heat'])
+const NOT_IN_PLAY: ReadonlySet<TunedStat> = new Set<TunedStat>(['heat'])   // M93 s5: mobility is in play (held-gun-move.ts); no gun heats yet
 
 /** M66 Armory: a small stats window for a worn gun, every number off its RANGE_GUNS row (range = speed x life), tuned by its
  *  fitted sigil (M93 s4, gun-sigil.ts armedGun: the same tuning the gun fires with). */
@@ -248,7 +248,7 @@ function GunStats({ id }: { id: string }) {
         </div>
       ))}
       {sig.runes.length > 0 && (
-        <div className="col-span-3 pt-1 mt-0.5" data-stat-sigil={sig.runes.join(',')} data-reload-mana={mana} style={{ borderTop: `1px solid ${H.rule}` }}>
+        <div className="col-span-3 pt-1 mt-0.5" data-stat-sigil={sig.runes.join(',')} data-reload-mana={mana} data-move-mult={gunMoveMult(l, id, birth)} style={{ borderTop: `1px solid ${H.rule}` }}>
           <div className="text-[10.5px] font-bold uppercase tracking-[.12em]" style={{ color: H.inkFaint }}>
             Sigil · {sig.runes.map(r => RUNES.find(x => x.id === r)?.name ?? r).join(' · ')}
             <span className="ml-2 normal-case tracking-normal font-semibold tabular-nums" style={{ color: H.ink }}>{+mana.toFixed(1)} mana a reload{birth && sig.runes[0] === birth ? ' (your rune first)' : ''}</span>

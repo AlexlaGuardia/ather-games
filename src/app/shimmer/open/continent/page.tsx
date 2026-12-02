@@ -22,6 +22,7 @@ import { veyraDue, veyraOpen, veyraOptions, veyraPick, shipRepair, type VeyraTal
 import { VEYRA_UNIT1, VEYRA_PICK, VEYRA_NAME } from '../shared/veyra-lines'
 import { inKaelYard } from './kael-yard'
 import { STOWED, STOWED_SPEED, HOLD_MS, tapR, holdR, selectSlot, equipSlot, heldOf, litSlot, settle, weapons, type Stance } from '../shared/stance'
+import { heldGunMove } from '../shared/held-gun-move'   // M93 s5: a sigil's mobility while a gun is out
 import { itemDef, giveHousing, take, countOf } from '../shared/inventory'
 import { PackMenu, PACK_KEYS, type PackTab } from '../pack'
 import { QuestGuide } from '../quest-guide'
@@ -1091,6 +1092,7 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
       let mx = fwx * f + rtx * r, mz = fwz * f + rtz * r
       const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml }
       lc.speedMult = (continentStance.current.kind === 'stowed' ? STOWED_SPEED : 1) * frameStats(getLook()).speed   // hands free, a little quicker; M29 frame
+        * heldGunMove(continentStance.current)   // M93 s5: the drawn gun's sigil mobility
         * (performance.now() < castFx.surge.current.until ? castFx.surge.current.mult : 1)   // a surge cast (Static Burst)
       if (castFx.impulse.current) {   // an impulse cast (Quickform): up, keeping the run (same as the Ather's walker)
         const sp = castFx.impulse.current; castFx.impulse.current = null

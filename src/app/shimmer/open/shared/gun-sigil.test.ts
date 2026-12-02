@@ -1,6 +1,6 @@
 // A fitted sigil tunes the gun in hand (BETA M93 s4). Run: npx tsx src/app/shimmer/open/shared/gun-sigil.test.ts
-import { armedGun, sigilOf, sigilKey, reloadPayOf } from './gun-sigil'
-import { tuneGun } from './sigil'
+import { armedGun, sigilOf, sigilKey, reloadPayOf, gunMoveMult } from './gun-sigil'
+import { tuneGun, statMult, SIGIL_DIALS } from './sigil'
 import { RANGE_GUNS, holdGun, reloadGun } from './gunplay'
 import { ECON, payReload } from './vitals-economy'
 import { newLoadout, type Loadout } from './loadout'
@@ -37,6 +37,25 @@ ok(Math.abs(mine.reloadPay! * 2 - theirs.reloadPay!) < 1e-9 && theirs.reloadPay 
 }
 ok(sigilKey(L({ repeater: { sigil: ['star'] } }), 'repeater', 'life') !== sigilKey(L({ repeater: { sigil: ['star', 'life'] } }), 'repeater', 'life'), 'sigilKey changes on a new cut')
 ok(sigilOf(L({ repeater: { sigil: 'x' as unknown as string[] } }), 'repeater').runes.length === 0, 'corrupt sigil reads empty')
+
+// M93 s5: MOBILITY reaches the walker (gunMoveMult = the drawn gun's moveMult, multiplied into speedMult while a gun is out)
+{
+  const step = SIGIL_DIALS.step.mobility
+  const up = gunMoveMult(L({ repeater: { sigil: ['breeze'] } }), 'repeater')        // Breeze: +Mobility (canon table)
+  const dn = gunMoveMult(L({ repeater: { sigil: ['metalergy'] } }), 'repeater')     // Metalergy: -Weight (= mobility)
+  ok(Math.abs(up - statMult('mobility', 1)) < 1e-9 && up > 1 && Math.abs(up - (1 + step)) < 1e-9, `breeze: the keeper moves ${up}x with the gun out`)
+  ok(Math.abs(dn - statMult('mobility', -1)) < 1e-9 && dn < 1, `metalergy (weight): the keeper moves ${dn}x with the gun out`)
+  ok(gunMoveMult(L({ repeater: { sigil: ['breeze', 'metalergy'] } }), 'repeater') === 1, 'breeze + metalergy cancel: 1x')
+  ok(gunMoveMult(L({ repeater: { sigil: ['manalic', 'life'] } }), 'repeater') === 1, 'no mobility rune: 1x')
+  ok(gunMoveMult(L(undefined), 'repeater') === 1, 'no sigil: 1x')
+  ok(gunMoveMult(L({ repeater: { sigil: ['breeze'] } }), null) === 1, 'no gun drawn: 1x')
+  ok(gunMoveMult(L({ 'charred-rifle': { sigil: ['breeze'] } }), 'charred-rifle') === 1, 'Charred Rifle (no socket): 1x')
+  ok(gunMoveMult(L({ repeater: { sigil: ['breeze'] } }), 'not-a-gun') === 1, 'an unknown / engine weapon: 1x')
+  ok((armedGun(rep, L({ repeater: { sigil: ['breeze'] } })) as { moveMult?: number }).moveMult === up, 'the Armory (armedGun) and the walker read the same moveMult')
+  // the memo follows a new cut
+  const a = gunMoveMult(L({ repeater: { sigil: ['breeze'] } }), 'repeater'), b = gunMoveMult(L({ repeater: { sigil: ['metalergy'] } }), 'repeater')
+  ok(a !== b, 'a new cut re-reads the mobility (memo keyed on the sigil)')
+}
 
 console.log(`gun-sigil: ${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

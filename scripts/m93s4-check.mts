@@ -15,6 +15,8 @@ import { SIGIL_CUT_FEE } from '../src/app/shimmer/open/business/idris'
 import { RANGE_GUNS } from '../src/app/shimmer/open/shared/gunplay'
 import { armedGun } from '../src/app/shimmer/open/shared/gun-sigil'
 import { ECON } from '../src/app/shimmer/open/shared/vitals-economy'
+import { gunMoveMult } from '../src/app/shimmer/open/shared/gun-sigil'
+import { STOWED_SPEED } from '../src/app/shimmer/open/shared/stance'
 const meta = JSON.parse(readFileSync('public/open/continent.json', 'utf8')) as RegionMeta
 const raw = gunzipSync(readFileSync('public/open/continent.bin.gz'))
 const R = makeRegion(meta, new Int16Array(raw.buffer, raw.byteOffset, raw.byteLength / 2))
@@ -60,6 +62,35 @@ ok(want.reloadTime < rep.reloadTime && Math.abs(want.reloadPay! - ECON.reloadMan
   await p.keyboard.down('KeyR'); await wait(80); await p.keyboard.up('KeyR'); await wait(600)
   const after = await p.evaluate(() => (window as any).__ather.combat().mana.cur)
   ok(Math.abs(spent.before - after - want.reloadPay!) < 1e-6, `a reload spent ${(spent.before - after).toFixed(3)} mana (want ${want.reloadPay})`)
+  await p.close()
+}
+
+// ── (C) M93 s5: MOBILITY. A Repeater with [breeze] (+Mobility): the Armory shows it in play and the walker's speed with the gun
+//    drawn is the sigil's moveMult (stowed = STOWED_SPEED; drawn = moveMult; same frame stats both sides, so the ratio is exact) ──
+{
+  const LOM = { ...LO, fit: { repeater: { sigil: ['breeze'] } } }, mv = gunMoveMult(LOM as never, 'repeater', 'star')
+  ok(mv > 1, `expected mobility: Breeze -> moveMult ${mv}`)
+  const p: Page = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 760 })
+  p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
+  await p.evaluateOnNewDocument('window.__name = (f) => f')
+  await p.evaluateOnNewDocument((lo: string) => { if (sessionStorage.getItem('s5')) return; sessionStorage.setItem('s5', '1'); localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('open.loadout.v1', lo) }, JSON.stringify(LOM))
+  await p.goto(`${URL}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
+  await p.waitForFunction(() => (window as any).__ather?.zone?.() === 'wilds' && !!(window as any).__ather?.combat, { timeout: 240000 }); await wait(4000)
+  await p.keyboard.press('KeyP'); await wait(1500)
+  const card = await p.evaluate(() => { const e = document.querySelector<HTMLElement>('[data-gun-stats="repeater"]'); if (!e) return null
+    const m = e.querySelector<HTMLElement>('[data-tuned="mobility"]')
+    return { move: Number(e.querySelector('[data-stat-sigil]')?.getAttribute('data-move-mult')), mob: m?.textContent ?? null, mult: Number(m?.dataset.mult) } })
+  ok(card?.move === mv, `Armory: move mult ${card?.move} (want ${mv})`)
+  ok(!!card?.mob && !card.mob.includes('soon') && Math.abs(card.mult - mv) < 1e-3, `Armory: mobility listed in play (${card?.mob})`)
+  await p.screenshot({ path: `/tmp/m93s4-${++shot}.png` })
+  await p.keyboard.press('KeyP'); await wait(900)
+  await p.mouse.click(640, 380); await wait(800)
+  const S = () => p.evaluate(() => { const a = (window as any).__ather; return { kind: a.stance().kind as string, mult: a.speedMult() as number } })
+  const s0 = await S()
+  await p.keyboard.down('KeyR'); await wait(80); await p.keyboard.up('KeyR'); await wait(1200)
+  ok(await poll(async () => (await S()).kind === 'weapon' && (await p.evaluate(() => (window as any).__ather.combat().gun.id)) === 'repeater'), 'drawn: the Repeater is out')
+  const s1 = await S()
+  ok(s0.kind === 'stowed' && Math.abs(s1.mult / s0.mult - mv / STOWED_SPEED) < 1e-9, `walker: stowed ${s0.mult.toFixed(4)} -> drawn ${s1.mult.toFixed(4)} (ratio ${(s1.mult / s0.mult).toFixed(4)}, want ${(mv / STOWED_SPEED).toFixed(4)})`)
   await p.close()
 }
 
