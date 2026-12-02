@@ -93,13 +93,17 @@ export const roofFree = (roofs: readonly RoofZone[], base?: (x: number, z: numbe
 type RH = Hollow & { home?: string; by?: string }
 /** the rooftop Hollows I run on this roof */
 export const roofMine = (hs: readonly Hollow[], r: RoofZone) => (hs as RH[]).filter(h => h.home === r.id && h.by === undefined && h.hp > 0)
+/** every rooftop Hollow on this page, whoever runs it (a set being handed to me is still its old runner's for a frame or two) */
+export const roofAll = (hs: readonly Hollow[], r: RoofZone) => (hs as RH[]).filter(h => h.home === r.id && h.hp > 0)
 
 export interface RoofFill { filled: Set<string>; at: Map<string, number> }
 export const newRoofFill = (): RoofFill => ({ filled: new Set(), at: new Map() })
 /** The roof owner's top-up: the whole set the first time this client holds the roof, then one per ROOF_REFILL_S. `spawn` makes a
  *  Hollow at a spot (combat.ts spawnHollow); each is homed to the roof. Returns how many rose. */
 export function topUpRoof(f: RoofFill, r: RoofZone, hs: readonly Hollow[], now: number, rnd: () => number, spawn: (x: number, z: number, kind: HollowKind) => Hollow): number {
-  const have = roofMine(hs, r).length
+  // ★ counted over EVERY runner: the new holder's book flips before the old holder's set arrives by hand (prod 12-02: B raised a
+  // second set of 8 beside the 8 handed to it)
+  const have = roofAll(hs, r).length
   if (have >= ROOF_HOLLOWS) return 0
   const first = !f.filled.has(r.id)
   if (!first && now - (f.at.get(r.id) ?? -Infinity) < ROOF_REFILL_S) return 0
