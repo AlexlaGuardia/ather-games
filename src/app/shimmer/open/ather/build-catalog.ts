@@ -15,7 +15,7 @@ export const BUILD_PIECES: readonly string[] = buildCatalog().flatMap(g => g.ids
  *  sub-category sits under Homes (the house itself) or Exterior (round it and outside: rails, fences, ramps, decks, foundations) */
 export const CAT_TABS = ['homes', 'rooms', 'exterior'] as const
 export type CatTab = typeof CAT_TABS[number]
-export const CAT_TAB_NAME: Record<CatTab, string> = { homes: 'Homes', rooms: 'Rooms', exterior: 'Exterior' }
+export const CAT_TAB_NAME: Record<CatTab, string> = { homes: 'Homes', rooms: 'Pads', exterior: 'Exterior' }
 const OUTSIDE: ReadonlySet<BuildSub> = new Set<BuildSub>(['Railings + fences', 'Ramps + ladders', 'Foundations + decks'])
 export const subTab = (sub: BuildSub): 'homes' | 'exterior' => (OUTSIDE.has(sub) ? 'exterior' : 'homes')
 /** the catalog's drawing-tool cards (workshop.tsx Catalog): a railing and an open floor (patio / balcony) are Exterior */

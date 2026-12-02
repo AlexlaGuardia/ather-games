@@ -49,19 +49,21 @@ export interface RoomDef {
 }
 // Costs are goldwood logs only on purpose: it is the one material a new keeper can gather (Forestry 1), and a room
 // that asks for something you cannot reach yet is a locked door, not a choice. Tune with play.
+// M378 (Alex, Magii athernyx 97c814e): EVERY ROOM IS A PAD on screen: Herb / Hearth / Woodwork / Rinn / Smith / Stone Pad.
+// Display names only: kinds, ids, save keys stay (save compatibility). The Alchemy room is not one of the six (no ruling yet).
 export const ROOMS: Readonly<Record<RoomKind, RoomDef>> = {
-  rinnshop:   { name: 'Rinnshop',   blurb: 'Rinsticks are built here, bait is cut and catches readied for the hearth.', w: 8, d: 6, cost: [{ id: 'goldwood_log', n: 16 }], raiseMs: 90_000, open: true },
-  farm:       { name: 'Farm', blurb: 'Soil beds for crops, and a composter that eats what you give it and what the farm cannot hold.', w: 8, d: 6, cost: [{ id: 'goldwood_log', n: 18 }], raiseMs: 100_000, open: true },
-  cooking:    { name: 'Cooking room', blurb: 'A hearth that roasts your catch and the meat you bring home from the Smokehouse.', w: 8, d: 6, cost: [{ id: 'goldwood_log', n: 20 }], raiseMs: 120_000, open: true },
+  rinnshop:   { name: 'Rinn Pad',   blurb: 'Rinsticks are built here, bait is cut and catches readied for the hearth.', w: 8, d: 6, cost: [{ id: 'goldwood_log', n: 16 }], raiseMs: 90_000, open: true },
+  farm:       { name: 'Herb Pad', blurb: 'Soil beds for crops, and a composter that eats what you give it and what the pad cannot hold.', w: 8, d: 6, cost: [{ id: 'goldwood_log', n: 18 }], raiseMs: 100_000, open: true },
+  cooking:    { name: 'Hearth Pad', blurb: 'A hearth that roasts your catch and the meat you bring home from the Smokehouse.', w: 8, d: 6, cost: [{ id: 'goldwood_log', n: 20 }], raiseMs: 120_000, open: true },
   // M57 (Alex 11-20): alchemy is a FURNITURE SET (alchemy-set.ts), not a room. Closes when the set goes live; a room already
   // raised is taken down and paid back by retireRooms (workshop.tsx runs it once on load while ALC_LIVE).
   alchemy:    { name: 'Alchemy room', blurb: 'A cauldron that boils crystals, shards and saps into potions.', w: 8, d: 6, cost: [{ id: 'goldwood_log', n: 24 }], raiseMs: 120_000, open: !ALC_LIVE },
   // OPEN M134 s1 (Alex 11-24): its bench fits metal edges / tips (edges.ts). Blurb = PLACEHOLDER for @lark.
-  smith:      { name: 'Smithy',     blurb: 'Fits metal edges to your Starwillow Pruner and Spike. The metal comes from the continent.', w: 8, d: 7, cost: [{ id: 'goldwood_log', n: 24 }], raiseMs: 150_000, open: true },
-  carpentry:  { name: 'Carpentry room', blurb: 'Saw logs, strip bark, tap sap, and make furniture for your plot.', w: 8, d: 6, cost: [{ id: 'goldwood_log', n: 20 }], raiseMs: 120_000, open: true },
+  smith:      { name: 'Smith Pad',     blurb: 'Fits metal edges to your Starwillow Pruner and Spike. The metal comes from the continent.', w: 8, d: 7, cost: [{ id: 'goldwood_log', n: 24 }], raiseMs: 150_000, open: true },
+  carpentry:  { name: 'Woodwork Pad', blurb: 'Saw logs, strip bark, tap sap, and make furniture for your plot.', w: 8, d: 6, cost: [{ id: 'goldwood_log', n: 20 }], raiseMs: 120_000, open: true },
   // OPEN 11-18 (BETA M17): its bench binds Spikes (ather/focuses.ts, Magii 5626aaf); its own stonework comes later. The blurb is a
   // PLACEHOLDER for @lark (promises only what the bench does).
-  stonemason: { name: 'Stonery',    blurb: 'Spikes are made here. Stone is cut into bricks and crystal into panes.', w: 8, d: 7, cost: [{ id: 'goldwood_log', n: 24 }], raiseMs: 150_000, open: true },
+  stonemason: { name: 'Stone Pad',    blurb: 'Spikes are made here. Stone is cut into bricks and crystal into panes.', w: 8, d: 7, cost: [{ id: 'goldwood_log', n: 24 }], raiseMs: 150_000, open: true },
 }
 export const ROOM_ORDER: readonly RoomKind[] = ['rinnshop', 'farm', 'cooking', 'alchemy', 'smith', 'carpentry', 'stonemason']
 

@@ -129,7 +129,7 @@ export function FarmPanel({ room, works, setWorks, onClose }: { room: Room; work
   }
   return (
     // M199 (Alex 11-26): wide before it scrolls. Desktop / landscape: the store and the composter on the LEFT, the beds on the RIGHT
-    <HearthFrame title="Farm" maxWidth={lay.wide ? wideSingle(lay.vw) : 560} onClose={onClose} fixed dataPanel="farm" bodyClass={lay.wide ? '!max-h-[calc(100vh_-_96px)]' : ''}>
+    <HearthFrame title={ROOMS.farm.name} maxWidth={lay.wide ? wideSingle(lay.vw) : 560} onClose={onClose} fixed dataPanel="farm" bodyClass={lay.wide ? '!max-h-[calc(100vh_-_96px)]' : ''}>
       <div data-farm-root style={{ padding: '26px 16px 14px', display: 'grid', gap: lay.wide ? '12px 18px' : 12, alignItems: 'start', ...(lay.wide ? { gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 3fr)', gridTemplateAreas: '"store beds" "compost beds"' } : {}) }}>
         <div data-wide-col="beds" style={lay.wide ? { gridArea: 'beds' } : undefined}>
           <div style={lab}>The beds</div>
@@ -186,7 +186,7 @@ export function FarmPanel({ room, works, setWorks, onClose }: { room: Room; work
             <div style={{ ...lab, flex: 1 }}>The composter</div>
             <span data-armed-label style={{ fontSize: 12, fontWeight: 800, color: armed ? '#3f8a3a' : H.inkSoft }}>{armed ? 'Armed' : 'Not armed'}</span>
           </div>
-          <div style={{ fontSize: 12.5, color: H.inkSoft, margin: '4px 0 6px' }}>It eats anything you put in, and whatever the farm cannot hold. Armed, beds grow a little faster, give a little more, and most seeds come back a grade up. Each harvest spends a dose ({DOSE_COST} items).</div>
+          <div style={{ fontSize: 12.5, color: H.inkSoft, margin: '4px 0 6px' }}>It eats anything you put in, and whatever the pad cannot hold. Armed, beds grow a little faster, give a little more, and most seeds come back a grade up. Each harvest spends a dose ({DOSE_COST} items).</div>
           <div style={{ height: 12, borderRadius: 6, background: 'rgba(0,0,0,.14)', overflow: 'hidden', boxShadow: `inset 0 0 0 1px ${H.rule}` }}>
             <div style={{ height: '100%', width: `${(farm.charge / CHARGE_CAP) * 100}%`, background: armed ? '#7bc65a' : '#b98d5a' }} />
           </div>
@@ -216,7 +216,7 @@ export function FarmPanel({ room, works, setWorks, onClose }: { room: Room; work
             <div style={{ ...grid, marginTop: 6 }}>{store.stacks.map((st, k) => <Cell key={k} s={st} data-room-slot={k} onClick={() => apply(takeFromRoom(works, hold.id, k, getInv()))} />)}</div>
           ) : <div style={{ fontSize: 12.5, color: H.inkFaint, marginTop: 6 }}>Empty. Harvest lands here; click a stack to take it to your bag.</div>}
           {leftHere.length > 0 && <div data-room-left style={{ marginTop: 8 }}>   {/* M377: a copy's old store that the shared one had no room for */}
-            <div style={lab}>Left in this room</div>
+            <div style={lab}>Left on this pad</div>
             <div style={{ ...grid, marginTop: 6 }}>{leftHere.map((st, k) => <Cell key={k} s={st} data-room-left-slot={k} onClick={() => apply(takeFromRoom(works, r.id, k, getInv()))} />)}</div>
           </div>}
         </div>

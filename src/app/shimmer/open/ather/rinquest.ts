@@ -30,15 +30,15 @@ export interface QuestStep { id: string; title: string; note: string; button?: s
 // lark, athernyx 112926e, SIGNED by Alex 11-19 (CANON/game/first-rinstick-script.md); slots the script has no line for keep their placeholder.
 // Step notes = the script's step logs (step 4's log also covers the 'catch' step). Titles + the 'catch' note: still placeholder.
 export const RINQUEST_STEPS: readonly QuestStep[] = [
-  { id: 'meet', title: 'Meet Fennel at your Rinnshop', note: 'Fennel says a rinn may give you a stick. Sit at the Moonwell at dusk with no tool.', do: { kind: 'talk', who: 'fennel' } },
+  { id: 'meet', title: 'Meet Fennel at your Rinn Pad', note: 'Fennel says a rinn may give you a stick. Sit at the Moonwell at dusk with no tool.', do: { kind: 'talk', who: 'fennel' } },
   { id: 'dusk', title: 'Sit by the Moonwell at dusk', note: 'Sit still at the Moonwell water at dusk. Hold nothing.', do: { kind: 'wait', at: 'moonwell', phase: 'dusk', stillS: 12 } },
   { id: 'scale', title: 'Take the shed scale', note: 'A rinn left a shed scale on the bank. Take it to the Rinnshop bench.', do: { kind: 'pickup', item: SHED_SCALE } },
-  { id: 'bind', title: 'Bind the scale at your Rinnshop', note: 'Bind the scale into a rinstick at the bench. Bring Fennel your first catch.', button: 'Bind the scale', do: { kind: 'bench', at: 'rinnshop', takes: SHED_SCALE, grants: true } },
-  { id: 'catch', title: 'Bring Fennel your first catch', note: 'Rin a catch with your new rinstick and bring it to Fennel at your Rinnshop.', do: { kind: 'talk', who: 'fennel', needs: 'catch' } },
+  { id: 'bind', title: 'Bind the scale at your Rinn Pad', note: 'Bind the scale into a rinstick at the bench. Bring Fennel your first catch.', button: 'Bind the scale', do: { kind: 'bench', at: 'rinnshop', takes: SHED_SCALE, grants: true } },
+  { id: 'catch', title: 'Bring Fennel your first catch', note: 'Rin a catch with your new rinstick and bring it to Fennel at your Rinn Pad.', do: { kind: 'talk', who: 'fennel', needs: 'catch' } },
 ]
 export const RINQUEST_LINES = {  // lark, SIGNED by Alex 11-19 (noShop/started/inQuest/done: no script line, still placeholder)
-  noShop: 'You have no rinstick. Build a Rinnshop on your plot to earn your first.',
-  started: 'Your Rinnshop stands. Someone has come to see it.',
+  noShop: 'You have no rinstick. Build a Rinn Pad on your plot to earn your first.',
+  started: 'Your Rinn Pad stands. Someone has come to see it.',
   inQuest: 'You have no rinstick yet. See your journal.',
   waitHeld: 'Put it away. Come with empty hands.',
   waitTime: 'Not yet. Wait for the light to go.',
@@ -46,7 +46,7 @@ export const RINQUEST_LINES = {  // lark, SIGNED by Alex 11-19 (noShop/started/i
   surfaced: 'A ripple, a flash of scale, and then only the water again. On the bank, where it touched the stones, something small is shining.',
   picked: 'A shed scale. It was left for you.',
   got: 'First rinstick made. Go and ask something of the water.',
-  done: 'Fennel takes your first catch. The Rinnshop is yours to work.',
+  done: 'Fennel takes your first catch. The Rinn Pad is yours to work.',
 }
 
 export const fresh = (): RinQuest => ({ v: 1, state: 'none', step: 0 })

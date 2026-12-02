@@ -61,6 +61,27 @@ export function withFarms(sv: FarmSave, w: Pick<Works, 'rooms'>, before: Record<
   for (const [id, f] of Object.entries(after)) if (f !== before[id]) out = withFarm(out, w, id, f)
   return out
 }
+/** M377 s3 (Alex 12-02: "they sacrifice the plant, with maybe a warning in case they missed it"): how many of this Farm room's
+ *  beds have something in them (growing or ready). >0 = taking the room down asks first; 0 (empty beds, or not a Farm room) = no ask. */
+export function plantsIn(sv: FarmSave, w: Pick<Works, 'rooms'>, roomId: string): number {
+  const r = w.rooms.find(x => x.id === roomId)
+  if (!r || r.kind !== 'farm') return 0
+  return farmFor(sv, w, roomId).beds.reduce((n, b) => n + (b ? 1 : 0), 0)
+}
+/** M377 s3: the ask's words (functional label, @lark). */
+export const downAskLine = (name: string, n: number) => n === 1
+  ? `1 bed in the ${name} still has a plant in it. Take it down and the plant is lost.`
+  : `${n} beds in the ${name} still have plants in them. Take it down and the plants are lost.`
+/** M377 s3: a Farm room is taken down: its beds + composter go with it (the plants are lost, no refund, by design), so they can
+ *  never turn up on another room. `w` = the works BEFORE the room comes down (homeOf reads it). Any other room: sv unchanged. */
+export function dropFarmRoom(sv: FarmSave, w: Pick<Works, 'rooms'>, roomId: string): FarmSave {
+  const r = w.rooms.find(x => x.id === roomId)
+  if (!r || r.kind !== 'farm') return sv
+  if (sv.rooms?.[roomId]) { const { [roomId]: _gone, ...rest } = sv.rooms; void _gone; const { rooms: _r, ...base } = sv; void _r; return Object.keys(rest).length ? { ...base, rooms: rest } : base }
+  if (roomId !== homeOf(sv, w)) return sv
+  const { home: _h, ...base } = sv; void _h
+  return { ...base, farm: newFarm(BEDS) }
+}
 /** The room that holds the Farm's ONE shared store: the oldest Farm room. Any other kind keeps its own store. */
 export function storeRoomOf(w: Pick<Works, 'rooms'>, roomId: string): Room | null {
   const r = w.rooms.find(x => x.id === roomId)

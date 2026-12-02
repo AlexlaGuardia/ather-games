@@ -101,7 +101,7 @@ export const edgeXp = (t: EquippedTool | undefined) => { const m = edgeOn(t); re
 /** words (placeholders, @lark) */
 export const EDGE_TEXT = {
   warn: (m: EdgeMetal, n: number) => `Your ${EDGE[m].name} edge is wearing thin: ${n} ${n === 1 ? 'use' : 'uses'} left.`,
-  broke: (m: EdgeMetal) => `Your ${EDGE[m].name} edge broke away. Fit a new one at the Smithy.`,
+  broke: (m: EdgeMetal) => `Your ${EDGE[m].name} edge broke away. Fit a new one at the Smith Pad.`,
   fitted: (m: EdgeMetal) => `${EDGE[m].name} edge fitted.`,
 }
 // ── s2: REPAIR + REPAIR ALL ──

@@ -16,8 +16,8 @@ export const PROSPECTING_LINE = {
 /** `used` = the skill has earned any xp (level above 1 or xp above 0). Struck lines stay as a record, like the errand. */
 /** M22: a keeper without a rinstick yet is pointed at the Rinnshop instead (placeholder copy until @lark). */
 export const RINNSHOP_LINE = {
-  title: 'Build a Rinnshop',
-  note: 'Your first rinstick is earned at a Rinnshop. Raise one on your plot from the planning table.',
+  title: 'Build a Rinn Pad',
+  note: 'Your first rinstick is earned at a Rinn Pad. Raise one on your plot from the planning table.',
 }
 export function skillPointerEntries(used: { rinning: boolean; prospecting: boolean }, stick = true): JournalEntry[] {
   return [

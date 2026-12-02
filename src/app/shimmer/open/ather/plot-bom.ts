@@ -102,7 +102,7 @@ export function paneFor(from: Walls, to: Walls, k: string, inv: Inv, bank?: Bank
   if (!a || !b || a.draft) return { inv, bank: bank ?? null }
   if (a.kind !== 'window' && b.kind === 'window') {
     const pay = payCost([{ id: CRYSTAL_PANE, n: AMOUNTS.panePerWindow }], inv, bank)
-    return pay ?? { why: `A Crystal Pane is needed: cut one at your Stonery (${haveFor(inv, bank, CRYSTAL_PANE)} on hand).` }
+    return pay ?? { why: `A Crystal Pane is needed: cut one at your Stone Pad (${haveFor(inv, bank, CRYSTAL_PANE)} on hand).` }
   }
   if (a.kind === 'window' && b.kind !== 'window') {
     const g = give(inv, CRYSTAL_PANE, AMOUNTS.panePerWindow); return g.left ? { why: 'Your bag is full: no room for the pane.' } : { inv: g.inv, bank: bank ?? null }

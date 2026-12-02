@@ -11,12 +11,17 @@
 //   5. (s2) REPLANT, on a SECOND fresh keeper: a farmer Moglin keeps A; B's bed 1 is a ready Goldleaf (D); the shared store
 //      holds 1 Goldleaf seed. Harvest it in B's panel: the bed is planted again with Goldleaf D right away, and the store
 //      holds 1 + 2 back - 1 = 2 seeds (old: the bed empty, 3 seeds).
+//   6. (s3 + M378) TAKE DOWN, on a THIRD fresh keeper: two Farm rooms, A with a growing bed, B empty. The Herb Pad panel and the
+//      build catalog name none of the six old room names (Farm / Cooking room / Carpentry room / Rinnshop / Smithy / Stonery).
+//      Plan mode, Erase: B (empty beds) comes down at once, no ask. A (a plant growing) asks first: Keep it = A still stands
+//      with its plant; Take it down = A gone, its beds gone from the save (the plant is lost), its logs back in the bag.
 //   npx tsx scripts/m377-room-copies-check.mts [--url https://ather.games] [--out dir]
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'fs'
-import { benchOf, ROOMS, type Room } from '../src/app/shimmer/open/ather/rooms'
+import { benchOf, ROOMS, TABLE, type Room } from '../src/app/shimmer/open/ather/rooms'
 import { seedId } from '../src/app/shimmer/open/ather/farming'
 import { aimAt } from './lib/aim.mts'
+import { showTab } from './lib/plan-menu.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m377')
 mkdirSync(out, { recursive: true })
@@ -66,6 +71,7 @@ await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 18000
 // 1. B: its own (empty) beds + composter, the shared store
 res.openB = await openPanel(B); await sleep(1200)
 res.b0 = await panel(); await shot('m377-1-B-before')
+res.panelText = await p.evaluate(() => (document.querySelector('[data-panel="farm"]') as HTMLElement | null)?.innerText ?? '')
 // 2. plant Ather Wheat on B's bed 2 from the shared store, 12 logs into B's composter
 await click('[data-panel="farm"] [data-bed="1"] button'); await sleep(400)
 res.plantB = await click(`[data-plant-seed="${SW}"] button`); await sleep(600)
@@ -105,6 +111,63 @@ res.r1 = await p.evaluate(() => { const e = document.querySelector('[data-panel=
 await shot('m377-5-B-replanted')
 const sv2 = await read('open.farm.v1'), w2 = await read('open.works.v1')
 res.replant = { bed: sv2?.rooms?.[B2.id]?.beds?.[0] ?? null, store: (w2?.rooms ?? []).find((r: Room) => r.id === A2.id)?.store ?? [] }
+// 6. TAKE DOWN (M377 s3) + the pad names (M378): a third fresh keeper
+const A3: Room = { ...A, store: undefined }, B3: Room = { ...B, store: undefined }
+p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
+p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
+await p.evaluateOnNewDocument('window.__name = (f) => f')
+await p.evaluateOnNewDocument((a: Room, b: Room, sg: string) => {
+  if (sessionStorage.getItem('m377t')) return; sessionStorage.setItem('m377t', '1')
+  localStorage.setItem('ather:shimmer:birthRune', 'star')
+  const slots: unknown[] = Array(32).fill(null); slots[0] = { id: 'repeater', n: 1 }
+  localStorage.setItem('open.inv.v1', JSON.stringify({ v: 1, slots, gifts: ['bait1'] }))
+  localStorage.setItem('open.works.v1', JSON.stringify({ v: 1, rooms: [b, a], chests: [], pieces: [] }))
+  const empty = [null, null, null, null, null, null], growing = [{ crop: sg.split(':')[1], grade: 'D', plantedAt: Date.now(), watered: false }, null, null, null, null, null]
+  localStorage.setItem('open.farm.v1', JSON.stringify({ v: 1, farm: { beds: growing, charge: 0 }, starter: true, home: a.id, rooms: { [b.id]: { beds: empty, charge: 0 } } }))
+}, A3, B3, SG)
+await p.goto(`${url}/shimmer/open/ather?hour=14&home=1`, { waitUntil: 'load', timeout: 180000 })
+await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500); await hideCard()
+const logs3 = async () => (((await read('open.inv.v1'))?.slots ?? []) as ({ id: string; n: number } | null)[]).reduce((t, x) => t + (x?.id === 'goldwood_log' ? x.n : 0), 0)
+const rooms3 = async () => (((await read('open.works.v1'))?.rooms ?? []) as Room[]).map(r => r.id)
+const tool = () => p.evaluate(() => (window as any).__build?.tool?.())
+const target = () => p.evaluate(() => document.querySelector('[data-build-hint]')?.getAttribute('data-erase-target') ?? null)
+const ask = () => p.evaluate(() => { const e = document.querySelector<HTMLElement>('[data-down-ask]'); return e ? { id: e.getAttribute('data-down-ask'), text: e.innerText } : null })
+const view = async (x: number, z: number) => { await p.evaluate((a, b) => (window as any).__build.to(a, b), x, z); await sleep(2500) }
+const aim = async (t: { x: number; z: number }) => {   // m315-plan-menu-check's pointer fit: screen -> ground, three probes a step
+  const vw = await p.evaluate(() => [innerWidth, innerHeight]) as number[]
+  const at = async (gx: number, gy: number) => { await p.mouse.move(gx, gy); await sleep(150); return p.evaluate(() => (window as any).__build.point()) as Promise<{ x: number; z: number } | null> }
+  let cx = vw[0] / 2, cy = vw[1] / 2 + 60, best = { x: cx, y: cy, d: Infinity }
+  for (let it = 0; it < 6; it++) {
+    const q0 = await at(cx, cy), qx = await at(cx + 30, cy), qy = await at(cx, cy + 30)
+    if (!q0 || !qx || !qy) { cy -= 40; continue }
+    const d0 = Math.hypot(q0.x - t.x, q0.z - t.z); if (d0 < best.d) best = { x: cx, y: cy, d: d0 }
+    if (d0 < 0.15) break
+    const a = (qx.x - q0.x) / 30, b = (qy.x - q0.x) / 30, c = (qx.z - q0.z) / 30, d = (qy.z - q0.z) / 30, det = a * d - b * c
+    if (Math.abs(det) < 1e-9) break
+    const ex = t.x - q0.x, ez = t.z - q0.z
+    cx = Math.max(20, Math.min(vw[0] - 20, cx + (d * ex - b * ez) / det)); cy = Math.max(200, Math.min(vw[1] - 120, cy + (-c * ex + a * ez) / det))
+  }
+  await p.mouse.move(best.x - 3, best.y); await sleep(200); await p.mouse.move(best.x, best.y); await sleep(600)
+  return best
+}
+const eraseRoom = async (r: Room) => { await view(r.x, r.z); const a = await aim({ x: r.x + 1, z: r.z - 1 }); await sleep(500); const t = await target(); await p.mouse.click(a.x, a.y); await sleep(1500); return t }
+res.logs0 = await logs3()
+await p.evaluate((x, z) => (window as any).__ather.tp(x, z, Math.PI / 4), TABLE.x + 1.6, TABLE.z + 1.6); await sleep(1500)
+await p.keyboard.press('e'); await sleep(1500)
+res.table = await p.evaluate(() => !!document.querySelector('[data-act="wall-catalog"]'))
+await click('[data-act="wall-catalog"]'); await sleep(600); await showTab(p, '[data-cat-group="rooms"]'); await sleep(400)
+res.catText = await p.evaluate(() => (document.querySelector('[data-catalog]') as HTMLElement | null)?.textContent ?? '')
+await shot('m377-6-catalog-pads')
+await click('[data-act="wall-catalog"]'); await sleep(400)
+res.eraseOn = (await click('[data-wall-tools] [data-tool="erase"]')) && (await tool()) === 'erase'
+res.tB = await eraseRoom(B3); res.askB = await ask(); res.roomsB = await rooms3()
+res.tA = await eraseRoom(A3); res.askA = await ask(); await shot('m377-7-A-ask')
+res.keep = await click('[data-down-ask-keep]'); await sleep(800)
+res.afterKeep = { rooms: await rooms3(), ask: await ask(), bed: (await read('open.farm.v1'))?.farm?.beds?.[0]?.crop ?? null }
+res.tA2 = await eraseRoom(A3); res.askA2 = await ask()
+res.go = await click('[data-down-ask-go]'); await sleep(1500); await shot('m377-8-A-down')
+const sv3 = await read('open.farm.v1')
+res.afterGo = { rooms: await rooms3(), ask: await ask(), plants: [sv3?.farm?.beds ?? [], ...Object.values(sv3?.rooms ?? {}).map((f: any) => f?.beds ?? [])].flat().filter(Boolean).length, logs: await logs3() }
 res.errs = errs
 console.log(JSON.stringify(res, null, 1))
 const b0 = res.b0 as any, b1 = res.b1 as any, a1 = res.a1 as any, s = res.save as any, st = res.stores as Record<string, { id: string; n: number }[]>
@@ -125,9 +188,21 @@ const checks: [boolean, string][] = [
   [res.harvest === true && (res.r1 as any).plant === 'goldleaf' && (res.r1 as any).grade === 'D' && (res.r1 as any).phase !== '3', `replant: harvested bed 1 is planted again, same seed (got ${JSON.stringify(res.r1)})`],
   [(res.replant as any).bed?.crop === 'goldleaf' && (res.replant as any).bed?.grade === 'D', 'replant: the save holds the replanted bed on B'],
   [n((res.replant as any).store, SG) === 2 && n((res.replant as any).store, 'crop:goldleaf:D') === 1, `replant: the seed came from the shared store (1 + 2 - 1 = 2, got ${n((res.replant as any).store, SG)})`],
+  ...(['Farm', 'Cooking room', 'Carpentry room', 'Rinnshop', 'Smithy', 'Stonery'] as const).flatMap(old => [
+    [!new RegExp(`\\b${old}\\b`).test(res.panelText as string), `M378: the Herb Pad panel does not say '${old}'`] as [boolean, string],
+    [!new RegExp(`\\b${old}\\b`).test(res.catText as string), `M378: the build catalog does not say '${old}'`] as [boolean, string]]),
+  [/Herb Pad/.test(res.panelText as string), `M378: the panel is titled Herb Pad (got ${(res.panelText as string).slice(0, 40)})`],
+  [['Herb Pad', 'Hearth Pad', 'Woodwork Pad', 'Rinn Pad', 'Smith Pad', 'Stone Pad'].every(x => (res.catText as string).includes(x)), 'M378: the catalog lists the six pads'],
+  [res.table === true && res.eraseOn === true, `take down: plan table + Erase on (${res.table} / ${res.eraseOn})`],
+  [res.tB === 'room' && res.askB === null && !(res.roomsB as string[]).includes(B3.id), `take down: B (empty beds) comes down at once, no ask (target ${res.tB}, ask ${JSON.stringify(res.askB)}, rooms ${res.roomsB})`],
+  [res.tA === 'room' && (res.askA as any)?.id === A3.id && /plant/.test((res.askA as any)?.text ?? ''), `take down: A (a plant growing) ASKS first (${JSON.stringify(res.askA)})`],
+  [res.keep === true && (res.afterKeep as any).rooms.includes(A3.id) && (res.afterKeep as any).ask === null && (res.afterKeep as any).bed === 'goldleaf', `take down: Keep it = A stands, its plant too (${JSON.stringify(res.afterKeep)})`],
+  [(res.askA2 as any)?.id === A3.id && res.go === true && !(res.afterGo as any).rooms.includes(A3.id) && (res.afterGo as any).ask === null, `take down: Take it down = A gone (${JSON.stringify(res.afterGo)})`],
+  [(res.afterGo as any).plants === 0, `take down: the plant is lost, no bed holds it (${(res.afterGo as any).plants})`],
+  [(res.afterGo as any).logs === (res.logs0 as number) + 2 * ROOMS.farm.cost[0].n, `take down: both rooms' logs back in the bag (${res.logs0} -> ${(res.afterGo as any).logs})`],
   [errs.length === 0, '0 page errors'],
 ]
 for (const [c, m] of checks) console.log(`${c ? 'PASS' : 'FAIL'} ${m}`)
 const pass = checks.every(c => c[0])
-console.log(pass ? 'ALL PASS: two Farm rooms = two farms (own beds + composter), one shared store, old save on the original room; the farmer Moglin replants a harvested bed from the store' : 'FAIL')
+console.log(pass ? 'ALL PASS: two Farm rooms = two farms (own beds + composter), one shared store, old save on the original room; the farmer Moglin replants a harvested bed from the store; taking down a growing Herb Pad asks first; no old room names' : 'FAIL')
 await br.close(); process.exit(pass ? 0 : 1)

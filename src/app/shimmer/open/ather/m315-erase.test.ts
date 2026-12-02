@@ -20,7 +20,7 @@ const tR = eraseTargetAt(pl.works, 0, P.x + 1, P.z + 1)
 ok(tR?.kind === 'room' && tR.id === room.id, `a tap on the room's floor aims at the room (${JSON.stringify(tR)})`)
 const fb = footprint('rinnshop', room.x, room.z, room.q), eb = tR && eraseBox(pl.works, 0, tR)
 ok(!!eb && eb.x0 === fb.x0 && eb.x1 === fb.x1 && eb.z0 === fb.z0 && eb.z1 === fb.z1, 'the red box is the room footprint')
-ok(!!tR && eraseName(pl.works, tR) === 'Rinnshop', 'named by its room')
+ok(!!tR && eraseName(pl.works, tR) === 'Rinn Pad', 'named by its pad (M378)')
 ok(eraseTargetAt(pl.works, 0, P.x + 30, P.z + 30) === null, 'nothing there = null')
 ok(eraseTargetAt(pl.works, 1, P.x + 1, P.z + 1) === null, 'upstairs never aims at a ground room')
 

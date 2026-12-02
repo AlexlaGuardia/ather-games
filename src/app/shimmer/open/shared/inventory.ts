@@ -91,7 +91,7 @@ for (const id of Object.keys(RINNING)) ITEM_GROUP[id] = 'rinning'
 Object.assign(OPEN_ITEMS, RINNING)
 // BETA M22 (canon rework 4½): the shed scale a rinn leaves on the Moonwell bank, bound at the Rinnshop into the first
 // rinstick. One of a kind, never a catch (no rinning group: it must not count as 'the first catch'). Blurb = @lark placeholder.
-OPEN_ITEMS.shed_scale = { name: 'Shed Scale', blurb: 'Left on the Moonwell bank by a rinn. Bind it at your Rinnshop.', icon: '', stack: 1, kind: 'material' }
+OPEN_ITEMS.shed_scale = { name: 'Shed Scale', blurb: 'Left on the Moonwell bank by a rinn. Bind it at your Rinn Pad.', icon: '', stack: 1, kind: 'material' }
 /** a landed rinn of either side (bait is not a catch) */
 export const isCatch = (id: string) => ITEM_GROUP[id] === 'rinning' && id !== 'bait'
 // ── Prospecting in the Wilds (ather/prospecting.ts): canon's crystal ladder (game/shimmer-skilling.md › Skill 3; the
@@ -121,8 +121,8 @@ OPEN_ITEMS.stone_brick = { name: 'Stone Brick', blurb: 'A blankstone, cut square
 // BETA M134 s1: the Smithy's two metals. ★ M223 (RULED athernyx e3c310e, 11-27): MANA-GROWN Ather metals (glossary.md: "A
 // mana-grown metal, purple / gold"), mined from the seams the owner paints (ather/prospecting.ts METAL_KINDS); Spine/Valkara
 // retired, the Co. no longer sells them. Fitted as an edge / tip at the Smithy (ather/edges.ts). No group. Blurbs = PLACEHOLDERS for @lark.
-OPEN_ITEMS.venium = { name: 'Venium', blurb: 'A mana-grown metal, purple. The Smithy fits it as an edge.', icon: '/open/icons/venium.svg', stack: 99, kind: 'material' }
-OPEN_ITEMS.eurleen = { name: 'Eurleen', blurb: 'A mana-grown metal, gold. The Smithy fits it as an edge.', icon: '/open/icons/eurleen.svg', stack: 99, kind: 'material' }
+OPEN_ITEMS.venium = { name: 'Venium', blurb: 'A mana-grown metal, purple. The Smith Pad fits it as an edge.', icon: '/open/icons/venium.svg', stack: 99, kind: 'material' }
+OPEN_ITEMS.eurleen = { name: 'Eurleen', blurb: 'A mana-grown metal, gold. The Smith Pad fits it as an edge.', icon: '/open/icons/eurleen.svg', stack: 99, kind: 'material' }
 OPEN_ITEMS.crystal_pane = { name: 'Crystal Pane', blurb: 'A shard of crystal cut flat and clear, for a window.', icon: '/open/icons/crystal-pane.svg', stack: 99, kind: 'material' }
 OPEN_ITEMS.stucco = { name: 'Stucco', blurb: 'Blankstone ground and mixed to a plaster. Walls are rendered with it, and it takes any colour.', icon: '/open/icons/stucco.svg', stack: 99, kind: 'material' }
 ITEM_GROUP.stone_brick = 'prospecting'; ITEM_GROUP.crystal_pane = 'prospecting'; ITEM_GROUP.stucco = 'prospecting'
@@ -264,7 +264,7 @@ const gradedDef = (id: string): ItemDef | null => {
   const g = parseGraded(id); if (!g) return null
   const c = CROPS[g.crop], seed = g.kind === 'seed'
   return { name: seed ? `${c.name} seed · ${g.grade}` : `${c.name} · ${g.grade}`, icon: `/open/icons/${seed ? 'seed' : 'crop'}-${g.crop.replace(/_/g, '-')}.svg`, stack: 99, kind: 'material',
-    blurb: seed ? `Plant it in a bed at your Farm. Grade ${g.grade}: the crop comes up the same grade.` : `Grown in your Farm. Grade ${g.grade}.` }
+    blurb: seed ? `Plant it in a bed at your Herb Pad. Grade ${g.grade}: the crop comes up the same grade.` : `Grown in your Herb Pad. Grade ${g.grade}.` }
 }
 for (const c of Object.keys(CROPS) as (keyof typeof CROPS)[]) for (const g of GRADES) { ITEM_GROUP[seedId(c, g)] = 'farming'; ITEM_GROUP[cropId(c, g)] = 'farming' }
 // M57 ALCHEMY (ather/alchemy-set.ts): a step's product `alc:<id>[:<grade>]` and a bottle `potion:<id>:<grade>` are ids too.

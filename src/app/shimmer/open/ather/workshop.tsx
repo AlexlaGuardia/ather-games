@@ -87,7 +87,7 @@ import { loadRuns, saveRuns, returnRun } from './alchemy-runs'
 import { FILET, hearthRows } from './cooking'   // M204: + the spiced meals; M206: the Filet tab
 import { FarmPanel, FarmInterior, FarmCrate, currentFarm, setFarm, currentWater, settleWater, farmNow } from './farm-room'
 import { plumbingOf, spillIfRemoved } from './water'
-import { grantStarter } from './farmroom'
+import { grantStarter, plantsIn, dropFarmRoom, downAskLine } from './farmroom'
 import { loadTut, farmStarterOn } from './glade-tutorial'   // M68 s3b: no starter packet for live tutorial keepers
 import { STATION_VOICE, stationSounds, type BenchSnap } from './station-sound'   // M99: bench working sounds
 import { play as sfx, statusOf as sfxStatus } from '../shared/sfx'
@@ -476,12 +476,42 @@ function eraseAt(x: number, z: number, owned: ReadonlySet<string>) {
     case 'piece': if (planEdit) { hudSay(EDIT_ONLY, 'info'); return } liftPlaced(t.id); return
     case 'room': {
       if (planEdit) { hudSay(EDIT_ONLY, 'info'); return }
-      const name = eraseName(w, t), r = takeDownRoom(w, t.id, getInv(), getB(), bankCap(chestsStanding(w)))
-      if (!r) { hudSay(roomRefused(name), 'info'); return }
-      setInv(r.inv); if (r.bank && r.banked) setBank(r.bank); setWorks(r.works)
-      hudSay(r.banked ? roomDownBanked(name) : `${name} taken down. Its logs and everything in it are in your bag.`, 'item', 4)
+      const name = eraseName(w, t), n = plantsIn(currentFarm(), w, t.id)
+      if (n > 0) { setDownAsk({ id: t.id, name, n }); return }   // M377 s3: plants in its beds: ask first (DownAsk)
+      takeDownRoomNow(t.id)
     }
   }
+}
+/** Take a room down (rooms.ts takeDownRoom); a Farm room's beds + composter go with it (M377 s3: the plants are lost, no refund). */
+function takeDownRoomNow(id: string) {
+  const w = currentWorks(), t = w.rooms.find(x => x.id === id); if (!t) return
+  const name = eraseName(w, { kind: 'room', id }), r = takeDownRoom(w, id, getInv(), getB(), bankCap(chestsStanding(w)))
+  if (!r) { hudSay(roomRefused(name), 'info'); return }
+  if (t.kind === 'farm') setFarm(dropFarmRoom(currentFarm(), w, id))
+  setInv(r.inv); if (r.bank && r.banked) setBank(r.bank); setWorks(r.works)
+  hudSay(r.banked ? roomDownBanked(name) : `${name} taken down. Its logs and everything in it are in your bag.`, 'item', 4)
+}
+/** M377 s3 (Alex 12-02: "they sacrifice the plant, with maybe a warning in case they missed it"): Erase on a Farm room with
+ *  something in its beds asks first. Take it down = the room comes down, its plants are lost; Keep it = nothing changes. */
+let downAsk: { id: string; name: string; n: number } | null = null
+const daSubs = new Set<() => void>()
+const setDownAsk = (a: typeof downAsk) => { downAsk = a; daSubs.forEach(f => f()) }
+const useDownAsk = () => useSyncExternalStore(f => { daSubs.add(f); return () => { daSubs.delete(f) } }, () => downAsk, () => null)
+function DownAsk() {
+  const a = useDownAsk(), tool = useBuildTool()
+  useEffect(() => { if (a && tool !== 'erase') setDownAsk(null) }, [a, tool])
+  useEffect(() => () => setDownAsk(null), [])
+  if (!a) return null
+  const btn = { border: 0, borderRadius: 10, padding: '8px 16px', cursor: 'pointer', fontWeight: 700, fontSize: 13 } as const
+  return (
+    <div data-down-ask={a.id} role="alertdialog" aria-label={`Take down ${a.name}?`} style={{ justifySelf: 'center', background: 'rgba(40,24,14,.94)', color: '#fff', borderRadius: 14, padding: '12px 16px', display: 'grid', gap: 10, maxWidth: 420, boxShadow: '0 2px 12px rgba(0,0,0,.4)' }}>
+      <div style={{ fontSize: 13.5, lineHeight: 1.35 }}>{downAskLine(a.name, a.n)}</div>
+      <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+        <button type="button" data-down-ask-keep onClick={() => setDownAsk(null)} style={{ ...btn, background: '#5b4a3a', color: '#fff' }}>Keep it</button>
+        <button type="button" data-down-ask-go onClick={() => { const id = a.id; setDownAsk(null); takeDownRoomNow(id) }} style={{ ...btn, background: '#c0502f', color: '#fff' }}>Take it down</button>
+      </div>
+    </div>
+  )
 }
 /** BuildBar registers this while the Walls / Erase tool is on */
 function wallDrawHandler(owned: () => ReadonlySet<string>, erase: boolean) {
@@ -845,7 +875,7 @@ function Catalog({ onPick, onRoom }: { onPick: () => void; onRoom?: (k: TablePic
         </div>
       </div>
       {onRoom && <div data-cat-group="rooms" data-in-tab="rooms" hidden={tab !== 'rooms'} style={{ display: tab === 'rooms' ? 'grid' : 'none', gap: 5 }}>   {/* M210 s1: the table's rooms, here now the middle bar is gone */}
-        <div style={{ font: '700 11px system-ui', letterSpacing: '.12em', textTransform: 'uppercase', color: H.ink, opacity: 0.7 }}>Rooms · tap one to see what it takes</div>
+        <div style={{ font: '700 11px system-ui', letterSpacing: '.12em', textTransform: 'uppercase', color: H.ink, opacity: 0.7 }}>Pads · tap one to see what it takes</div>
         <BuildStrip sel={null} onSel={onRoom} size={48} />
       </div>}
       {kinds.length > 0 && <div data-cat-group="stored" style={{ display: 'grid', gap: 5 }}>
@@ -862,7 +892,7 @@ function Catalog({ onPick, onRoom }: { onPick: () => void; onRoom?: (k: TablePic
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
             {t === 'walls' ? WALL_MAT_ORDER.map(m => {
               const have = countOf(inv, WALL_MATS[m].item), open = lvl >= WOOD_GATE[m] || have > 0
-              const sub = !isWood(m) ? `${have} ${itemDef(WALL_MATS[m].item).name}${paintable(m) ? ' · any colour' : ' · set colour'}` : open ? `${have} planks · set colour` : `Forestry ${WOOD_GATE[m]} · saw at your Carpentry`
+              const sub = !isWood(m) ? `${have} ${itemDef(WALL_MATS[m].item).name}${paintable(m) ? ' · any colour' : ' · set colour'}` : open ? `${have} planks · set colour` : `Forestry ${WOOD_GATE[m]} · saw at your Woodwork Pad`
               return card(`walls:${m}`, WALL_MATS[m].name, sd(sub, storedCount(stored, `wall:${m}`)), true, () => pick('walls', m), WALL_MATS[m].color)   // a plan needs no materials to draw: the list is paid at Build
             }) : FLOOR_PAT_ORDER.map(f => card(`paint:${f}`, FLOOR_PATS[f].name, sd(`${countOf(inv, FLOOR_PATS[f].item)} ${itemDef(FLOOR_PATS[f].item).name} · any colour`, storedCount(stored, `deck:${f}`)), true, () => pick('paint', undefined, f), FLOOR_PATS[f].color))}
           </div>
@@ -1744,7 +1774,7 @@ export function TablePanel({ owned, onClose }: { owned: ReadonlySet<string>; onC
           </button>
           <BuildStrip sel={sel} onSel={k => setSel(s => (s === k ? null : k))} />
         </div>
-        {sel ? <BuildCard k={sel} onBuilt={onClose} /> : <div style={{ fontSize: 12.5, color: H.inkSoft }}>Tap a room to see what it takes. Plan flies you over your ground. Building takes from your Keepstone first.</div>}
+        {sel ? <BuildCard k={sel} onBuilt={onClose} /> : <div style={{ fontSize: 12.5, color: H.inkSoft }}>Tap a pad to see what it takes. Plan flies you over your ground. Building takes from your Keepstone first.</div>}
         {/* M45: furniture and found Keepstones are set from the HAND now (hold one from the hotbar, E sets it); the table keeps rooms + plans */}
       </div>
     </HearthFrame>
@@ -1851,7 +1881,7 @@ function PlanBom({ slim = false }: { slim?: boolean }) {
       ))}
       {bom.stored > 0 && <div data-bom-stored={bom.stored} style={{ fontSize: 11.5, color: H.inkSoft }}>{bom.stored} piece{bom.stored === 1 ? '' : 's'} from the store (nothing to pay for {bom.stored === 1 ? 'it' : 'them'})</div>}
       {bom.set.length > 0 && <div data-bom-set style={{ fontSize: 11.5, color: H.inkSoft }}>{bom.set.map(c => `${c.n} x ${FURNITURE[c.id].name}`).join(' · ')}</div>}
-      <div style={{ fontSize: 11.5, color: H.inkSoft }}>{edit ? 'Editing: Erase takes planned pieces out, the other tools add.' : bom.ok ? 'Everything is here.' : 'Planks: Carpentry. Bricks and panes: Stonery.'}</div>
+      <div style={{ fontSize: 11.5, color: H.inkSoft }}>{edit ? 'Editing: Erase takes planned pieces out, the other tools add.' : bom.ok ? 'Everything is here.' : 'Planks: Woodwork Pad. Bricks and panes: Stone Pad.'}</div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         {ask && planned ? askRow : <>{planActs}<span style={{ flex: 1 }} />
         <span data-act="build-plan"><HearthButton primary disabled={!bom.ok} onClick={build}>Build</HearthButton></span></>}
@@ -1910,6 +1940,7 @@ export function BuildBar({ owned }: { owned: ReadonlySet<string> }) {
       {cat && <Catalog onPick={() => setCat(false)} onRoom={k => { setBuildTool('look'); setCat(false); setSel(k) }} />}
       <WallTools owned={ownedRef} cat={cat} onCat={() => { setSel(null); setCat(c => !c) }} />
       {tool === 'blueprint' && <BlueprintBar />}
+      <DownAsk />
       {sel && <BuildCard k={sel} onBuilt={() => setSel(null)} />}
       {!p && !sel && <div data-build-hint data-erase-target={tool === 'erase' ? aim?.kind ?? '' : undefined} style={{ justifySelf: 'center', fontSize: 11.5, color: '#fff', textShadow: '0 1px 2px rgba(0,0,0,.6)', pointerEvents: 'none' }}>{tool === 'walls' ? `Drag along the grid to draw ${rail ? 'a railing (1 m, a third the cost)' : 'a plan'} · it costs nothing until you Build · ${touchy ? 'two fingers move the view' : 'right-drag or WASD moves the view'}` : tool === 'erase' ? (aim ? `Erase: ${aim.name} · click to take it away` : ERASE_IDLE_HINT) : tool === 'floor' ? `Drag a rectangle of open floor in the picked pattern: a patio on the ground, a balcony upstairs (held by a wall, column or room under it, 1 m past at most) · drag from floor already down to take it up` : tool === 'column' ? 'Tap a grid corner for a column (pick its material) · tap a column to take it away' : tool === 'stairs' ? `Tap a cell: stairs climb one floor, away from you (${touchy ? 'turn the view' : 'Q / Z turns the view'} to turn them) · tap stairs to take them away` : tool === 'door' ? 'Tap a wall for a 2 m doorway · tap a door to fill it in' : tool === 'window' ? 'Tap a wall for a window · tap it again to fill it in' : tool === 'paint' ? `Pick a pattern and a colour, then tap a floor (the whole room) or a stucco wall · ${touchy ? 'long-press' : 'right-click'} paints everything connected. Wood and brick keep their own colour` : <>Pick something to build{touchy ? '' : ' · drag to move · wheel to zoom · WASD · Q Z turn'}</>}</div>}
     </div>
@@ -2023,7 +2054,7 @@ function BenchPanel({ room, onClose }: { room: Room; onClose: () => void }) {
         return (
           <div>
             <div style={lab}>Filet</div>
-            <div style={{ fontSize: 12.5, color: H.inkSoft, margin: '4px 0 8px' }}>Prepare a catch for the hearth. Shimmerscale gives its scales too, for the Crusher. From the room's store first, then your bag.</div>
+            <div style={{ fontSize: 12.5, color: H.inkSoft, margin: '4px 0 8px' }}>Prepare a catch for the hearth. Shimmerscale gives its scales too, for the Crusher. From the pad's store first, then your bag.</div>
             {fish.length ? (
               <div style={{ display: 'grid', gap: 6 }}>
                 {fish.map(id => (
@@ -2041,7 +2072,7 @@ function BenchPanel({ room, onClose }: { room: Room; onClose: () => void }) {
       case 'bait': return (
         <div>
           <div style={lab}>Bait · {countOf(inv, 'bait')} in the bag</div>
-          <div style={{ fontSize: 12.5, color: H.inkSoft, margin: '4px 0 8px' }}>An offering the rinn come to, one per cast. Cut from the room's store first, then your bag.</div>
+          <div style={{ fontSize: 12.5, color: H.inkSoft, margin: '4px 0 8px' }}>An offering the rinn come to, one per cast. Cut from the pad's store first, then your bag.</div>
           {foods.length ? (
             <div style={{ display: 'grid', gap: 6 }}>
               {foods.map(id => (
@@ -2208,7 +2239,7 @@ function WorkView({ r }: { r: Room }) {
         </div>
       )}
       {!fj && stock.length > 0 && (
-        <div style={{ fontSize: 12, color: H.inkSoft }}>{who.moglin ? `${who.moglin.name} keeps ${RESERVE} of each raw material for you and refines the rest into a stack of ${OUT_CAP} of each product.` : `A Moglin keeping this room refines whatever is above ${RESERVE} of each raw material into a stack of ${OUT_CAP} of each product.`}</div>
+        <div style={{ fontSize: 12, color: H.inkSoft }}>{who.moglin ? `${who.moglin.name} keeps ${RESERVE} of each raw material for you and refines the rest into a stack of ${OUT_CAP} of each product.` : `A Moglin keeping this pad refines whatever is above ${RESERVE} of each raw material into a stack of ${OUT_CAP} of each product.`}</div>
       )}
       {who.moglin && liveStock.length > 0 && (
         <div data-stockpile style={{ display: 'grid', gap: 4 }}>
@@ -2221,7 +2252,7 @@ function WorkView({ r }: { r: Room }) {
         </div>
       )}
       <div data-work-status={status} style={{ fontSize: 12, color: status === 'idle' ? '#9a5f10' : H.inkSoft, fontWeight: status === 'idle' ? 700 : 400 }}>
-        {status === 'idle' ? (who.moglin ? 'Idle: every product has its stack, or nothing is left above the reserve.' : fj ? 'Paused: the store has no inputs for it.' : 'Idle.') : who.speed > 0 ? (who.moglin ? `${who.moglin.name} is working` : 'You are working it (while this panel is open)') : 'No one is working it. Keep this panel open, or put a Moglin on the room.'}
+        {status === 'idle' ? (who.moglin ? 'Idle: every product has its stack, or nothing is left above the reserve.' : fj ? 'Paused: the store has no inputs for it.' : 'Idle.') : who.speed > 0 ? (who.moglin ? `${who.moglin.name} is working` : 'You are working it (while this panel is open)') : 'No one is working it. Keep this panel open, or put a Moglin on the pad.'}
       </div>
       <div>
         <div style={lab}>Done · up to {OUT_CAP} of an item</div>
@@ -2408,7 +2439,7 @@ function MoglinDuty({ r }: { r: Room }) {
   const cardFor = (m: Village['moglins'][number]) => card === m.id
     ? <div data-moglin-card-for={m.id} style={{ marginTop: 6, maxWidth: 340 }}><MoglinCard card={recordCard(m)} id={m.id} phone={phone} /></div> : null
   const put = (id: string, room: string | null) => {
-    const nv = assign(loadVillage(), getW(), id, room); if (!nv) { hudSay('Their trade does not suit this room.', 'info'); return }
+    const nv = assign(loadVillage(), getW(), id, room); if (!nv) { hudSay('Their trade does not suit this pad.', 'info'); return }
     saveVillage(nv); setV(nv); touchWork(r.id)
   }
   // M65 s2: the SCORES (0-10) of the skills THIS room reads (its craft + idle-yield skill, once when they are the same)
@@ -2417,7 +2448,7 @@ function MoglinDuty({ r }: { r: Room }) {
   if (!here && !fits.length && !v.moglins.length) return null
   return (
     <div data-moglin-duty={r.kind}>
-      <div style={lab}>Who keeps this room</div>
+      <div style={lab}>Who keeps this pad</div>
       {here ? (
         <div data-moglin-here={here.id} style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 6 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -2615,7 +2646,7 @@ function PiecePanel({ id, owned, onClose }: { id: string; owned: ReadonlySet<str
         {isPlanterBox(p.item) && <SaplingBoxSection pieceId={id} bank={PLANTER_BANK} />}{/* M113 s1: a sapling grows in the box (decor) */}
         {isPlanterBox(p.item) && <div data-planter-count style={{ fontSize: 12.5, color: H.inkSoft, fontWeight: 600 }}>{PLANTER_UI.count(planterBoxesStanding(getW()), planterBoxCap(getW()))}</div>}{/* M241 s2: the cap shows */}
         {isPlanterBox(p.item) && <div data-planter-hint style={{ fontSize: 12.5, color: H.ink, fontWeight: 600 }}>
-          {planterBoxHint(FURNITURE.spirit_planter.name, `${FURNITURE.spirit_planter.recipe.map(c => `${c.n} ${itemDef(c.id).name}`).join(' + ')}, made at your Carpentry.`)}
+          {planterBoxHint(FURNITURE.spirit_planter.name, `${FURNITURE.spirit_planter.recipe.map(c => `${c.n} ${itemDef(c.id).name}`).join(' + ')}, made at your Woodwork Pad.`)}
         </div>}
         {spill > 0 && <div data-spill={spill} style={{ fontSize: 12.5, color: '#9a4a2a', fontWeight: 600 }}>Picking this up pours away {spill} water.</div>}
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>

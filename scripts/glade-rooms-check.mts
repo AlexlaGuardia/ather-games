@@ -90,7 +90,7 @@ const same = async (phone: boolean, label: string, walk: string[] = []) => {
     const a = await pos(), b = await go('KeyW', () => false), v = (q: any) => { const c = Math.cos(r.yaw), sn = Math.sin(r.yaw); return (q.x - r.x) * sn + (q.z - r.z) * c }
     ok(!inRect(r, a.x, a.z) && inRect(r, b.x, b.z) && v(b) > 0 && v(b) < D - BENCH_IN - 0.35, `${label}: walked onto ${k} and its ${k === 'room:cooking' ? 'hearth' : 'bench'} stops the keeper (${v(a).toFixed(1)} -> ${v(b).toFixed(1)}, bench at ${(D - BENCH_IN).toFixed(1)})`)
     ok(typeof b.y !== 'number' || Math.abs(b.y - p.y) < 2.2, `${label}: at ${b.y?.toFixed?.(2)}, the floor at ${p.y.toFixed(2)} (land ${land(b.x, b.z).toFixed(2)})`)
-    ok(!(await g.evaluate(() => /Press E|Carpentry|Stonery|Rinnshop|Cooking room/.test(document.body.innerText))), `${label}: nothing to open at it`)
+    ok(!(await g.evaluate(() => /Press E|Carpentry|Stonery|Rinnshop|Cooking room|Woodwork Pad|Stone Pad|Rinn Pad|Hearth Pad/.test(document.body.innerText))), `${label}: nothing to open at it`)
     await g.screenshot({ path: `${out}/${label.replace(/\W+/g, '-')}-${k.slice(5)}.png` })
     const c = await go('KeyS', q => !inRect(r, q.x, q.z, 0.3)); ok(!inRect(r, c.x, c.z), `${label}: and back off it (${v(c).toFixed(1)})`)
   }
@@ -141,7 +141,7 @@ try {
       const r = await o.evaluate(() => (window as W).__terrain.publish('no')); await sleep(1500); const st = await o.evaluate(() => (window as W).__terrain.status()); ok(r === false && why.test(st), `6. ${n} refused: ${st}`)
       await o.evaluate(() => (window as W).__terrain.undo()); await sleep(900)
     }
-    await refuse(-122.5, 110.5, /Rinnshop is in the Moonwell/, 'the pool'); await refuse(spots[0].x + 3, spots[0].z, /stands in (Rinnshop|Carpentry room)/, 'another room'); await refuse(350, 350, /Rinnshop is in the void/, 'the void')
+    await refuse(-122.5, 110.5, /Rinnshop is in the Moonwell/, 'the pool'); await refuse(spots[0].x + 3, spots[0].z, /stands in (Rinn Pad|Woodwork Pad)/, 'another room'); await refuse(350, 350, /Rinnshop is in the void/, 'the void')
     if (LOOP) {
       const s = await store(o); ok(s.v === before.v && hash(s.live) === h0.live, '7. live unchanged: players see nothing yet')
       await o.evaluate(() => (window as W).__terrain.publish('rooms')); await sleep(1500); const s2 = await store(o)

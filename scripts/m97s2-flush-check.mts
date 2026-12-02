@@ -89,11 +89,11 @@ built = (await openCard('rinnshop')) && (await click('[data-build-card="rinnshop
 await p.evaluate((x, z) => (window as any).__build.to(x, z), OVER.x, OVER.z); await sleep(2500)   // centre on it: the first run's view stopped short (aim 0.98 m off)
 a = await aim(OVER); await shot('m97s2-2-aim-overlap')
 await p.mouse.click(a.x, a.y); await sleep(700)
-const said = await hudHas('That overlaps your Rinnshop')
+const said = await hudHas('That overlaps your Rinn Pad')   // M378
 await shot('m97s2-3-overlap-refused')
 const r2 = await rooms()
 ok(!!built && a.d < 0.5 && r2.length === 2, `the overlapping Rinnshop at (${OVER.x}, ${OVER.z}) is refused (aim off ${a.d.toFixed(2)} m; rooms still ${r2.length})`)
-ok(said, `the refusal reads "That overlaps your Rinnshop."${said ? '' : ' (not seen in the HUD)'}`)
+ok(said, `the refusal reads "That overlaps your Rinn Pad."${said ? '' : ' (not seen in the HUD)'}`)
 await p.keyboard.press('Escape'); await sleep(600)
 ok(errs.length === 0, `0 page errors${errs.length ? ': ' + errs.join(' | ') : ''}`)
 await br.close()

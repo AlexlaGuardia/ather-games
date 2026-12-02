@@ -70,7 +70,7 @@ const fitAt = async (metal: 'venium' | 'eurleen', shot: string) => {
   return { panel, tab, fit, on }
 }
 await load()
-res.smithyCard = await p.evaluate(() => document.body.innerText.includes('Smithy'))
+res.smithyCard = await p.evaluate(() => document.body.innerText.includes('Smith Pad'))   // M378: the Smithy reads as the Smith Pad
 // 1. Fit Venium
 res.fitVenium = await fitAt('venium', 'a-fit-venium.png')
 const t1 = await tools(); res.tools1 = t1.forestry

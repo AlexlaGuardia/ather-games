@@ -74,7 +74,7 @@ ok(reach(good, /Yarrow/).length === 0, `Yarrow's door at Alex's spot is reached 
 ok(reach(good, /Sax/).length === 0, `Sax still passes: ${good}`)
 // one square past each growth ring, held by nobody
 const far = check([stone(oR.B.x, oR.B.z), ...yarrow(tR.B.x, tR.B.z), ...sax])
-ok(reach(far, /Stonery/).length === 1, `a Stonery past Otto's new edge is still refused: ${far}`)
+ok(reach(far, /Stone Pad/).length === 1, `a Stone Pad (M378) past Otto's new edge is still refused: ${far}`)
 ok(reach(far, /Yarrow/).length === 1, `a Yarrow house past Tess's new edge is still refused: ${far}`)
 
 console.log(`${n - bad}/${n} m198-glade-friend-ground${bad ? ' FAIL' : ''}`); process.exit(bad ? 1 : 0)

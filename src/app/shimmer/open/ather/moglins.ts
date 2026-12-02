@@ -203,9 +203,9 @@ export const farmerAtWork = (v: Pick<Village, 'moglins'>, w: Pick<Works, 'rooms'
 export function dutyLine(m: MoglinRecord, kind: RoomKind): string {
   if (m.profession === 'carpenter' && kind === 'carpentry') return `Brings in deadfall, about ${Math.round(PER_HOUR(scoreIn(m, kind, 'yield')))} an hour.`
   if (m.profession === 'farmer' && kind === 'farm') return `Waters your growing beds, up to ${Math.round(PER_HOUR(scoreIn(m, kind, 'yield')))} an hour. Replants what you harvest, from the store. Harvesting is yours.`
-  if (m.profession === 'smith' && kind === 'smith') return `Trades for deadfall from the carpentry room and burns it to charcoal, about ${Math.round(PER_HOUR(scoreIn(m, kind, 'yield')))} an hour.`
-  if (stockJobs(kind).length && WORKS_IN[m.profession].includes(kind)) return `Works the room's stockpile from its store: keeps ${RESERVE} of each raw for you, makes up to ${OUT_CAP} of each product. Stock it and there is always something on.`
-  return 'Keeps the room. Their trade has no work here yet.'
+  if (m.profession === 'smith' && kind === 'smith') return `Trades for deadfall from the Woodwork Pad and burns it to charcoal, about ${Math.round(PER_HOUR(scoreIn(m, kind, 'yield')))} an hour.`
+  if (stockJobs(kind).length && WORKS_IN[m.profession].includes(kind)) return `Works the pad's stockpile from its store: keeps ${RESERVE} of each raw for you, makes up to ${OUT_CAP} of each product. Stock it and there is always something on.`
+  return 'Keeps the pad. Their trade has no work here yet.'
 }
 
 // ── save: garden-tied, registered in GARDEN_KEY_SPECS ─────────────────────────────────────────────────────────

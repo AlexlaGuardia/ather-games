@@ -74,7 +74,9 @@ for (let q = 0; q < 4; q++) {
   const back = toWorld(rr, 0, ROOMS.rinnshop.d / 2), sideP = toWorld(rr, ROOMS.rinnshop.w / 2, 0), frontEdge = toWorld(rr, ROOMS.rinnshop.w / 2 - 0.5, -ROOMS.rinnshop.d / 2)
   ok(inWall(back.x, back.z) && inWall(sideP.x, sideP.z) && inWall(frontEdge.x, frontEdge.z), `turn ${q}: a wall is missing (back, side or front beside the door)`)
 }
-ok(ROOM_ORDER.length === 7 && ROOM_ORDER.every(k => k in ROOMS) && ROOMS.rinnshop.open && ROOMS.farm.open && ROOMS.farm.name === 'Farm', 'rooms: the seven canon rooms (the Farm joined 11-18) are not all on the table, or the Rinnshop / Farm is shut')
+ok(ROOM_ORDER.length === 7 && ROOM_ORDER.every(k => k in ROOMS) && ROOMS.rinnshop.open && ROOMS.farm.open && ROOMS.farm.name === 'Herb Pad', 'rooms: the seven canon rooms (the Farm joined 11-18) are not all on the table, or the Rinnshop / Farm is shut')
+// M378 (Alex, Magii athernyx 97c814e): every room reads as a PAD on screen; no old name left in the six
+ok(ROOMS.farm.name === 'Herb Pad' && ROOMS.cooking.name === 'Hearth Pad' && ROOMS.carpentry.name === 'Woodwork Pad' && ROOMS.rinnshop.name === 'Rinn Pad' && ROOMS.smith.name === 'Smith Pad' && ROOMS.stonemason.name === 'Stone Pad', 'M378: the six pad names')
 ok(roomAccepts('farm', 'seed:goldleaf:D') && roomAccepts('farm', 'crop:starbloom:C') && !roomAccepts('farm', 'goldwood_log'), 'rooms: the farm keeps seeds and crops only')
 
 // ── chests: the starter stands from the first minute; more are placed on held ground, never in a wall/door/bench ──

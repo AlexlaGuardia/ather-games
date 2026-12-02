@@ -73,45 +73,45 @@ for (let x = -150; x <= -60 && spots.length < 4; x += 5) for (let z = 110; z <= 
 ok(spots.length === 4, `four stand (${spots.map(s => `${s.x},${s.z}`).join(' ')})`)
 const s0 = spots[0], no = (add: Prop[], why: RegExp, m: string) => { const r = problems(add); ok(r.length === 1 && why.test(r[0]), `${m}: ${r.join(' | ')}`) }
 const bench = fromRect(roomPad(s0)!, 0, ROOM_SIZE.carpentry.d / 2 - BENCH_IN), at = (u: number, v: number) => fromRect(roomPad(s0)!, u, v)
-no([{ ...s0, x: 350, z: 350 }], /^Carpentry room is in the void$/, 'void')
-no([{ ...s0, x: -122.5, z: 110.5 }], /Carpentry room is in the Moonwell/, 'pool')
+no([{ ...s0, x: 350, z: 350 }], /^Woodwork Pad is in the void$/, 'void')
+no([{ ...s0, x: -122.5, z: 110.5 }], /Woodwork Pad is in the Moonwell/, 'pool')
 { const j = gladeJetty(); no([{ ...s0, x: (j.x0 + j.x1) / 2, z: (j.z0 + j.z1) / 2 }], /in the Moonwell/, 'jetty') }
-{ const h = gladeHome(); no([{ ...s0, x: h.x, z: h.z }], /Carpentry room (stands in Greg's home|is on a slope)/, 'home') }
+{ const h = gladeHome(); no([{ ...s0, x: h.x, z: h.z }], /Woodwork Pad (stands in Greg's home|is on a slope)/, 'home') }
 { const j = gladeJetty(), hit: string[] = []; for (const e of [[j.x0, j.z0, j.x0 - j.x1, j.z0 - j.z1], [j.x1, j.z1, j.x1 - j.x0, j.z1 - j.z0]]) for (let m = 2; m < 4.4; m += 0.2) { const k = Math.hypot(e[2], e[3]), x = e[0] + e[2] / k * m, z = e[1] + e[3] / k * m, p = roomPad({ ...s0, x, z })!; if (!rectPoints(p).some(q => pondDepthIn(q.x, q.z) > 0)) hit.push(`${rectsOverlap(p, { x: (j.x0 + j.x1) / 2, z: (j.z0 + j.z1) / 2, yaw: Math.atan2(j.x1 - j.x0, j.z1 - j.z0), w: j.w, d: Math.hypot(j.x1 - j.x0, j.z1 - j.z0) })}:${/in the Moonwell/.test(problems([{ ...s0, x, z }]).join())}`) }
   console.log('  jetty end, dry:', hit.join(' ') || 'never'); ok(hit.every(h => h === 'true:true' || h === 'false:false'), 'the jetty, over dry ground') }
-{ const p = at(-3, -1.5), r = problems(putPlace([s0], 'jars', { x: p.x, z: p.z, q: 0 })); ok(r.some(q => /(Yarrow's jars stands in Carpentry room|Carpentry room stands in Yarrow's jars)/.test(q)), `the crate on its floor: ${r}`) }
+{ const p = at(-3, -1.5), r = problems(putPlace([s0], 'jars', { x: p.x, z: p.z, q: 0 })); ok(r.some(q => /(Yarrow's jars stands in Woodwork Pad|Woodwork Pad stands in Yarrow's jars)/.test(q)), `the crate on its floor: ${r}`) }
 // M209: either side may say it. Glade v17 (e721152c) MOVED Yarrow's house, and a moved place is asked before a room, so the pair now
 // reads "Yarrow's house stands in Carpentry room" (said once per pair); the refusal is the same.
-{ const c = yarrowCrate()!.crate, r = problems([{ ...s0, x: c.x, z: c.z }]); ok(r.some(q => /(Carpentry room stands in Yarrow's (house|jars)|Yarrow's (house|jars) stands in Carpentry room)/.test(q)), `the crate: ${r}`) }
-no([s0, { ...R('cooking', s0.x + 5, s0.z, 0, 'pq2') }], /Carpentry room stands in Cooking room/, 'two rooms, said once')
+{ const c = yarrowCrate()!.crate, r = problems([{ ...s0, x: c.x, z: c.z }]); ok(r.some(q => /(Woodwork Pad stands in Yarrow's (house|jars)|Yarrow's (house|jars) stands in Woodwork Pad)/.test(q)), `the crate: ${r}`) }
+no([s0, { ...R('cooking', s0.x + 5, s0.z, 0, 'pq2') }], /Woodwork Pad stands in Hearth Pad/, 'two rooms, said once')
 ok(!problems([s0, R('cooking', s0.x + 8, s0.z, 0, 'pq2')]).some(q => /stands in/.test(q)), 'edge to edge is fine')
-{ const H = putPlace([s0], 'home', { x: s0.x, z: s0.z - 1, q: 0 }), r = problems(H); ok(r.some(q => /Greg's home stands in Carpentry room/.test(q)), `a house moved onto a room: ${r}`) }
+{ const H = putPlace([s0], 'home', { x: s0.x, z: s0.z - 1, q: 0 }), r = problems(H); ok(r.some(q => /Greg's home stands in Woodwork Pad/.test(q)), `a house moved onto a room: ${r}`) }
 { // a steep place and wet ones, found on the live land
   let st: Prop | null = null, g: string[] = []; for (let x = -190; x <= 60 && !st; x += 4) for (let z = 60; z <= 220 && !st; z += 4) { const v = padLevel({ x, z, yaw: 0, w: 8, d: 6 }, land); if (v.top - v.low > PAD_FALL && v.top - v.low < 6) { const r = problems([{ ...s0, x, z }]); if (/slope/.test(r.join())) { st = { ...s0, x, z }; g = r } } }
   ok(!!st && g.length === 1 && /is on a slope \(the ground falls [\d.]+ m under it, 1\.5 at most\)/.test(g[0]), `slope: ${g}`)
 }
-{ const tall = { ...L([]), edits: live.edits }, r = (setGladePeople(base), placeProblems({ ...tall, props: [...base, R('rinnshop', GLADE_GATE.x, GLADE_GATE.z)] }, gladePlaces(), nb)); ok(/Rinnshop is (in the gate|on a slope)/.test(r.join()), `gate: ${r}`) }
+{ const tall = { ...L([]), edits: live.edits }, r = (setGladePeople(base), placeProblems({ ...tall, props: [...base, R('rinnshop', GLADE_GATE.x, GLADE_GATE.z)] }, gladePlaces(), nb)); ok(/Rinn Pad is (in the gate|on a slope)/.test(r.join()), `gate: ${r}`) }
 // something solid in its furniture; a chair on its floor is fine
-no([s0, { id: 'pq3', k: 'filler:rock-large', ...bench, q: 0, s: 1 }], /Carpentry room stands in a solid piece/, 'a rock in the bench')
+no([s0, { id: 'pq3', k: 'filler:rock-large', ...bench, q: 0, s: 1 }], /Woodwork Pad stands in a solid piece/, 'a rock in the bench')
 ok(problems([s0, { id: 'pq3', k: 'filler:rock-large', ...at(-3, -1.5), q: 0, s: 1 }]).length === 0, 'a solid piece on its floor is not in its way')
-ok(problems([s0, { id: 'pq3', k: 'filler:rock-large', ...at(0, 0.2), q: 0, s: 1 }]).some(q => /Carpentry room has a bench nobody can stand at/.test(q)), 'a rock in front of the bench')
-ok(problems([s0, { id: 'pq3', k: 'filler:sign', ...at(0, 0.6), q: 0, s: 1 }]).some(q => /Carpentry room has a bench nobody can stand at/.test(q)), 'a sign at the bench')
+ok(problems([s0, { id: 'pq3', k: 'filler:rock-large', ...at(0, 0.2), q: 0, s: 1 }]).some(q => /Woodwork Pad has a bench nobody can stand at/.test(q)), 'a rock in front of the bench')
+ok(problems([s0, { id: 'pq3', k: 'filler:sign', ...at(0, 0.6), q: 0, s: 1 }]).some(q => /Woodwork Pad has a bench nobody can stand at/.test(q)), 'a sign at the bench')
 { const ring: Prop[] = []; for (let s = -7; s <= 7; s += 2) for (const [x, z, q] of [[s, -7, 0], [s, 7, 0], [-7, s, 1], [7, s, 1]]) ring.push({ id: `pr${ring.length}`, k: 'filler:fence', x: s0.x + x, z: s0.z + z, q, s: 2 })
-  ok(problems([s0, ...ring]).some(q => /Carpentry room cannot be reached on foot/.test(q)), 'fenced in') }
+  ok(problems([s0, ...ring]).some(q => /Woodwork Pad cannot be reached on foot/.test(q)), 'fenced in') }
 // M183: a room is a pad (Alex 11-25: his Carpentry room floored in wide slabs, walls and tables round it, refused 'stands in a solid piece')
 { const D = ROOM_SIZE.carpentry.d / 2, spot = at(0, D - BENCH_IN - 1.2), pc = (k: string, p: { x: number; z: number }, i: number, sc = 1): Prop => ({ id: `pm${i}`, k: `piece:${k}`, x: p.x, z: p.z, q: 0, s: sc })
   const floor: Prop[] = []; for (let u = -3; u <= 3; u += 2) for (let v = -2; v <= 2; v += 2) floor.push(pc('stone_slab_wide', at(u, v), floor.length))
   ok(floor.length === 12 && problems([s0, ...floor]).length === 0, `slabs over the whole floor, under the bench and the use spot: ${problems([s0, ...floor])}`)
   ok(problems([s0, pc('stone_slab_wide', bench, 0, SCALE_MAX)]).length === 0, 'the thickest slab the builder can scale lies under the bench')
   ok(problems([s0, ...floor, pc('goldwood_table', at(-2.5, -1.5), 20), pc('goldwood_table', at(2.5, -1.5), 21)]).length === 0, 'tables on the floor')
-  no([s0, pc('goldwood_table', bench, 20)], /^Carpentry room stands in a solid piece$/, 'a table in the bench')
-  no([s0, ...floor, pc('goldwood_table', bench, 20)], /^Carpentry room stands in a solid piece$/, 'a table in the bench, on the slabs')
-  no([s0, ...floor, pc('goldwood_table', spot, 20)], /^Carpentry room has a bench nobody can stand at$/, 'a table on the use spot, on the slabs')
+  no([s0, pc('goldwood_table', bench, 20)], /^Woodwork Pad stands in a solid piece$/, 'a table in the bench')
+  no([s0, ...floor, pc('goldwood_table', bench, 20)], /^Woodwork Pad stands in a solid piece$/, 'a table in the bench, on the slabs')
+  no([s0, ...floor, pc('goldwood_table', spot, 20)], /^Woodwork Pad has a bench nobody can stand at$/, 'a table on the use spot, on the slabs')
   ok(FLOOR_UNDER >= Math.max(...Object.values(FURNITURE).filter(f => f.slab && !f.shape).map(f => f.h)) * SCALE_MAX && FLOOR_UNDER < Math.min(...sceneryBoxes(sceneryPlaced([s0], () => 3)).map(b => b.y1 - b.y0 - 0.5)) / 2, `FLOOR_UNDER ${FLOOR_UNDER}: the thickest floor, well under the bench`)
   // a room turned off the square (Alex's is at 45 degrees): its bench's boxes are a chain, fatter than the bench; it still publishes
   for (const q of [0.5, 1.5, 0.25]) { const t = { ...s0, q }, ta = (u: number, v: number) => fromRect(roomPad(t)!, u, v)
     ok(problems([t]).length === 0, `turned ${q}: publishes (${problems([t])})`)
-    no([t, pc('goldwood_table', ta(0, D - BENCH_IN - 1.4), 20)], /^Carpentry room (has a bench nobody can stand at|stands in a solid piece)$/, `turned ${q}: a table on its use spot`) }
+    no([t, pc('goldwood_table', ta(0, D - BENCH_IN - 1.4), 20)], /^Woodwork Pad (has a bench nobody can stand at|stands in a solid piece)$/, `turned ${q}: a table on its use spot`) }
 }
 // a person in its bench is people's own line; on its floor they stand
 { const ps = (x: number, z: number) => [{ who: 'greg', name: 'Gregory', x, z }]; ok(peopleProblems(L([s0]), ps(bench.x, bench.z)).join() === 'Gregory is inside something solid' && peopleProblems(L([s0]), ps(at(2, -1).x, at(2, -1).z)).length === 0, 'a person in the bench; on the floor') }

@@ -234,7 +234,7 @@ function SmokehousePanel({ ledger, setLedger, onClose }: { ledger: Ledger; setLe
     setLedger(r.s.ledger); setInv(r.s.inv); const t = `${d.name} × ${b.n * r.done} · in your bag.`; setMsg(t); hudSay(t, 'item')
   }
   return <ShopGrid title={shop.name} dataPanel="shop-panel" dataShop="smokehouse" keeper={shop.line ? { name: '', line: shop.line } : null}
-    intro="Take it home through the gate and roast it at the hearth in your cooking room." money={marks} purse={ledger.marks} buy={items} onBuy={buy} msg={msg} onClose={onClose} />
+    intro="Take it home through the gate and roast it at the hearth on your Hearth Pad." money={marks} purse={ledger.marks} buy={items} onBuy={buy} msg={msg} onClose={onClose} />
 }
 
 /** THE SHIPYARD (hub, Alex 11-18): Kael's chest hands over the keeper's first weapons, once: the Charred Rifle (primary) and

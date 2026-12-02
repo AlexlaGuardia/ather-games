@@ -112,12 +112,12 @@ export const GRILLED: Readonly<Record<string, GrillDef>> = {
  *   Glowfin + Moonkoi are SPIRIT food, raw (cuisine.md 09-15): never fileted. A fillet's use: it ROASTS at the hearth.
  *  Neutral UI words, for @lark. */
 export const FILLETS: Readonly<Record<string, FoodDef>> = {
-  shimmerscale_fillet: { name: 'Shimmerscale Fillet', blurb: 'Cut at the Rinnshop. Roast it at the hearth.' },
-  ribboneel_fillet: { name: 'Ribboneel Fillet', blurb: 'Cut at the Rinnshop. Roast it at the hearth.' },
-  clickclaw_meat: { name: 'Clickclaw Meat', blurb: 'Picked from the shell at the Rinnshop. Roast it at the hearth.' },
+  shimmerscale_fillet: { name: 'Shimmerscale Fillet', blurb: 'Cut at the Rinn Pad. Roast it at the hearth.' },
+  ribboneel_fillet: { name: 'Ribboneel Fillet', blurb: 'Cut at the Rinn Pad. Roast it at the hearth.' },
+  clickclaw_meat: { name: 'Clickclaw Meat', blurb: 'Picked from the shell at the Rinn Pad. Roast it at the hearth.' },
 }
 export const SCALES = 'shimmerscale_scales'
-export const SCALES_DEF: FoodDef = { name: 'Shimmerscale Scales', blurb: 'Scraped at the Rinnshop. Grind them at the Crusher with an Aqual into Aqual Sauce.' }
+export const SCALES_DEF: FoodDef = { name: 'Shimmerscale Scales', blurb: 'Scraped at the Rinn Pad. Grind them at the Crusher with an Aqual into Aqual Sauce.' }
 /** what one rinn is fileted into (in bag order). A rinn not here has no Filet row. */
 export const FILET: Readonly<Record<string, readonly { id: string; n: number }[]>> = {
   shimmerscale: [{ id: 'shimmerscale_fillet', n: 1 }, { id: SCALES, n: 1 }],
