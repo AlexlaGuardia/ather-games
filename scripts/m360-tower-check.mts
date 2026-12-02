@@ -130,8 +130,8 @@ await p.evaluate((R: { x: number; y: number; z: number }[]) => {
   w.__climbTimer = setInterval(() => {
     const s = w.__ather.state(); c.y = s.py; c.best = Math.max(c.best, s.py)
     // M360 s3: metres walked on each floor's SURFACE (not on a flight): the offset stairs make you cross it
-    const n = FY.findIndex((fy: number) => Math.abs(s.py - fy) < 0.25)
-    if (n >= 0 && c.last && s.px > T.x0 && s.px < T.x0 + T.w && s.pz > T.z0 && s.pz < T.z0 + T.d) c.walked[n] += Math.hypot(s.px - c.last.x, s.pz - c.last.z)
+    const fl = FY.findIndex((fy: number) => Math.abs(s.py - fy) < 0.25)
+    if (fl >= 0 && c.last && s.px > T.x0 && s.px < T.x0 + T.w && s.pz > T.z0 && s.pz < T.z0 + T.d) c.walked[fl] += Math.hypot(s.px - c.last.x, s.pz - c.last.z)
     c.last = { x: s.px, z: s.pz }
     const q = R[c.k]; if (!q) return
     if (Math.hypot(q.x - s.px, q.z - s.pz) < 0.9 && Math.abs(s.py - q.y) < 1.5) { c.k++; c.log.push(`${c.k - 1}@${s.py.toFixed(1)}`) }
