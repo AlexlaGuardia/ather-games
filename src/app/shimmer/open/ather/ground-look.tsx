@@ -129,37 +129,42 @@ function loadGrass2() {
     const data = new Uint8Array(g.getImageData(0, 0, G2_PX, G2_PX * 4).data.buffer)   // rows stacked = layers stacked
     const tex = new THREE.DataArrayTexture(data, G2_PX, G2_PX, 4)
     tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.generateMipmaps = true; tex.anisotropy = 4; tex.needsUpdate = true
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.generateMipmaps = true; tex.anisotropy = 2; tex.needsUpdate = true
     G2U.uGrass2.value = tex; G2U.uG2On.value = 1
     // read by scripts/m286g2-ground-check.mts: the strip landed and which variants lead the active map
-    ;(window as unknown as { __ground2?: unknown }).__ground2 = { loaded: true, layers: tex.image.depth, px: tex.image.width, shares: dominantShare(groundWeightMap().data) }
+    ;(window as unknown as { __ground2?: unknown }).__ground2 = { loaded: true, layers: tex.image.depth, px: tex.image.width, shares: dominantShare(groundWeightMap().data),
+      /** same-page A/B for the check: the mix off (today's grass) without a reload */ on: (v: boolean) => { G2U.uG2On.value = v ? 1 : 0 } }
   }
   img.src = GRASS2_URL
 }
 const G2_DECL = '\nuniform highp sampler2DArray uGrass2;\nuniform float uG2On;\nuniform float uG2TileM;\nuniform sampler2D uWMap;\nuniform vec4 uWRect;\n' +
-  'float g2h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\n' +
-  'float g2n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(g2h(i), g2h(i + vec2(1.0, 0.0)), f.x), mix(g2h(i + vec2(0.0, 1.0)), g2h(i + vec2(1.0)), f.x), f.y); }\n' +
   'vec2 g2r(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }\n'
 // runs inside F_TILE's block (p, gn, L, t in scope); swaps `t` for the weighted mix of the four grass variants
 const G2_BODY = [
   '  if (uG2On > 0.5 && L == 0 && abs(gn.y) > 0.5) {',
   '    vec2 wp = vWPos.xz;',
   '    vec4 w = texture(uWMap, (wp - uWRect.xy) / uWRect.zw);',
-  // a ~3 m wobble pushes the bilinear edges into organic ones, then a power sharpens the cross-fade (less mud)
-  '    float nz = g2n(wp * 0.33) + 0.5 * g2n(wp * 0.9) - 0.75;',
+  // the noise is the weight map itself read on two other scales (two fetches, cheaper than hashed value noise):
+  // a ~3 m wobble pushes the bilinear edges into organic ones, then a cube sharpens the cross-fade (less mud)
+  '    vec4 nzA = texture(uWMap, wp * 0.0251 + vec2(0.31, 0.77)), nzB = texture(uWMap, wp * 0.0713 + vec2(0.62, 0.13));',
+  '    float nz = (nzA.x - nzA.y) + 0.5 * (nzB.z - nzB.x);',
   '    w = max(w + vec4(nz, -nz, 0.6 * nz, -0.4 * nz) * 0.45, 0.0);',
   '    w = w * w * w; w /= max(dot(w, vec4(1.0)), 1e-4);',
-  // each variant on its own turned + offset lattice, so no two repeat together
-  '    vec2 q0 = wp / uG2TileM, q1 = g2r(q0, 0.61) + vec2(0.37, 0.71), q2 = g2r(q0, 1.93) + vec2(0.13, 0.52), q3 = g2r(q0, 2.71) + vec2(0.83, 0.29);',
-  '    vec2 q0b = g2r(q0, 1.17) * 0.93 + vec2(0.5, 0.21);',
-  '    vec4 c0 = textureGrad(uGrass2, vec3(q0, 0.0), dFdx(q0), dFdy(q0));',
-  // the clumps tile also blends with itself on a second lattice (stochastic: breaks its 4 m repeat)
-  '    vec4 c0b = textureGrad(uGrass2, vec3(q0b, 0.0), dFdx(q0b), dFdy(q0b));',
-  '    c0 = mix(c0, c0b, smoothstep(0.35, 0.65, g2n(wp * 0.21 + 7.3)));',
-  '    vec4 c1 = textureGrad(uGrass2, vec3(q1, 1.0), dFdx(q1), dFdy(q1));',
-  '    vec4 c2 = textureGrad(uGrass2, vec3(q2, 2.0), dFdx(q2), dFdy(q2));',
-  '    vec4 c3 = textureGrad(uGrass2, vec3(q3, 3.0), dFdx(q3), dFdy(q3));',
-  '    t = c0 * w.x + c1 * w.y + c2 * w.z + c3 * w.w;',
+  // each variant on its own turned + offset lattice, so no two repeat together; a variant under 3% is not sampled
+  '    vec2 q0 = wp / uG2TileM, gx = dFdx(q0), gy = dFdy(q0);',
+  '    vec4 acc = vec4(0.0);',
+  '    if (w.x > 0.03) {',
+  '      vec2 qb = g2r(q0, 1.17) * 0.93 + vec2(0.5, 0.21);',
+  // the clumps also blend with themselves on a second lattice (stochastic: breaks the 4 m repeat)
+  '      float sb = smoothstep(0.3, 0.7, nzA.z);',
+  '      vec4 c0 = sb < 0.99 ? textureGrad(uGrass2, vec3(q0, 0.0), gx, gy) : vec4(0.0);',
+  '      if (sb > 0.01) c0 = mix(c0, textureGrad(uGrass2, vec3(qb, 0.0), g2r(gx, 1.17) * 0.93, g2r(gy, 1.17) * 0.93), sb);',
+  '      acc += c0 * w.x;',
+  '    }',
+  '    if (w.y > 0.03) { vec2 q = g2r(q0, 0.61) + vec2(0.37, 0.71); acc += textureGrad(uGrass2, vec3(q, 1.0), g2r(gx, 0.61), g2r(gy, 0.61)) * w.y; }',
+  '    if (w.z > 0.03) { vec2 q = g2r(q0, 1.93) + vec2(0.13, 0.52); acc += textureGrad(uGrass2, vec3(q, 2.0), g2r(gx, 1.93), g2r(gy, 1.93)) * w.z; }',
+  '    if (w.w > 0.03) { vec2 q = g2r(q0, 2.71) + vec2(0.83, 0.29); acc += textureGrad(uGrass2, vec3(q, 3.0), g2r(gx, 2.71), g2r(gy, 2.71)) * w.w; }',
+  '    t = acc / max(acc.a, 1e-4);',
   '  }',
 ].join('\n')
 

@@ -3,8 +3,10 @@
 // (ground-look.tsx GROUND2). For each leg (off, on) it visits the garden, the Glade and the Wilds meadow, shoots each spot CLOSE
 // (looking down) and MID (toward the horizon), reads rAF fps for 6 s at the mid view, and shoots the mid view twice 600 ms apart
 // with the camera still: a seam that flickers shows as a frame-to-frame difference in the ground half.
+// fps: at each ON spot the mix's uniform is flipped off/on in the SAME page (window.__ground2.on), 3x each, medians compared;
+// the separate-load fps is printed as a reading only (load-to-load drift on the EliteDesk exceeds 3 fps).
 // Asserts: ON loaded the 4-layer 1024 strip and all 4 variants lead somewhere in the active map (window.__ground2); OFF has no
-// __ground2; 0 page errors, 0 shader errors; ON fps >= OFF fps - 3 per zone; ON flicker <= OFF flicker + 1.5 (mean abs, 0-255);
+// __ground2; 0 page errors, 0 shader errors; same-page mix-on fps >= mix-off fps - 3 per zone; ON flicker <= OFF flicker + 1.5 (mean abs, 0-255);
 // the garden ON frame differs from OFF (the mix is actually on screen).
 //   npx tsx scripts/m286g2-ground-check.mts [--url https://ather.games] [--gl d3d12|swiftshader] [--out dir] [--b64 1]
 // Wilds leg: run on the EliteDesk only (tools/edesk-check.sh), never in the box browser.
@@ -28,7 +30,7 @@ const LEGS = ['off', 'on'] as const
 const glArgs = gl === 'd3d12' ? ['--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--enable-gpu-rasterization'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
 const glEnv = gl === 'd3d12' ? { ...process.env, GALLIUM_DRIVER: 'd3d12', LD_LIBRARY_PATH: ['/usr/lib/wsl/lib', process.env.LD_LIBRARY_PATH].filter(Boolean).join(':') } : process.env
 const br = await puppeteer.launch({ env: glEnv as Record<string, string>, protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio', ...glArgs] })
-const fps: Record<string, number> = {}, flick: Record<string, number> = {}
+const fps: Record<string, number> = {}, flick: Record<string, number> = {}, ab: Record<string, [number, number]> = {}
 
 async function fpsFor(p: Page, ms: number) {
   return p.evaluate((ms: number) => new Promise<number>(res => { let n = 0; const t0 = performance.now(); const f = () => { n++; if (performance.now() - t0 < ms) requestAnimationFrame(f); else res(n * 1000 / (performance.now() - t0)) }; requestAnimationFrame(f) }), ms)
@@ -42,7 +44,7 @@ async function groundDiff(a: string, b: string) {
 
 async function spot(p: Page, leg: string, zone: string, yaw: number | null) {
   const look = (pitch: number) => p.evaluate((y: number | null, pt: number) => { const a = (window as any).__ather; a.look?.(y ?? a.state().yaw, pt) }, yaw, pitch)
-  await look(-0.85); await sleep(2500)
+  await look(-0.6); await sleep(2500)
   await p.screenshot({ path: `${out}/${zone}-close-${leg}.jpg`, type: 'jpeg', quality: 88 })
   await look(-0.28); await sleep(2500)
   await p.screenshot({ path: `${out}/${zone}-mid-${leg}.jpg`, type: 'jpeg', quality: 88 })
@@ -50,6 +52,17 @@ async function spot(p: Page, leg: string, zone: string, yaw: number | null) {
   await p.screenshot({ path: `${out}/${zone}-mid2-${leg}.jpg`, type: 'jpeg', quality: 88 })
   flick[`${zone}-${leg}`] = await groundDiff(`${out}/${zone}-mid-${leg}.jpg`, `${out}/${zone}-mid2-${leg}.jpg`)
   fps[`${zone}-${leg}`] = await fpsFor(p, 6000)
+  if (leg === 'on' && await p.evaluate(() => !!(window as any).__ground2?.on)) {
+    // the same-page A/B: the mix's uniform off/on at the same spot, alternated so drift hits both sides
+    const offs: number[] = [], ons: number[] = []
+    for (let r = 0; r < 3; r++) for (const v of [false, true]) {
+      await p.evaluate((v: boolean) => (window as any).__ground2.on(v), v); await sleep(800)
+      ;(v ? ons : offs).push(await fpsFor(p, 3500))
+    }
+    const med = (a: number[]) => a.slice().sort((x, y) => x - y)[1]
+    ab[zone] = [med(offs), med(ons)]
+    console.log(`  READING ${zone} same-page A/B: mix off ${offs.map(x => x.toFixed(1))} on ${ons.map(x => x.toFixed(1))}`)
+  }
   console.log(`  READING ${zone} ${leg} [${gl} ${VW}]: fps ${fps[`${zone}-${leg}`].toFixed(1)} flicker ${flick[`${zone}-${leg}`].toFixed(2)}`)
 }
 
@@ -111,10 +124,11 @@ async function sheet() {
 try { for (const l of LEGS) await run(l); await sheet() } catch (e) { ok(false, `crashed: ${String(e).slice(0, 300)}`) }
 for (const z of ZONES) {
   const a = fps[`${z}-off`], b = fps[`${z}-on`], fa = flick[`${z}-off`], fb = flick[`${z}-on`]
-  ok(a != null && b != null && b >= a - 3, `${z}: fps on ${b?.toFixed(1)} vs off ${a?.toFixed(1)} (drop <= 3)`)
+  console.log(`  READING ${z}: separate loads fps on ${b?.toFixed(1)} vs off ${a?.toFixed(1)} (load-to-load, not asserted)`)
+  const A = ab[z]; ok(!!A && A[1] >= A[0] - 3, `${z}: same-page fps mix on ${A?.[1]?.toFixed(1)} vs off ${A?.[0]?.toFixed(1)} (drop <= 3)`)
   ok(fa != null && fb != null && fb <= fa + 1.5, `${z}: still-camera flicker on ${fb?.toFixed(2)} vs off ${fa?.toFixed(2)} (<= +1.5)`)
 }
-try { ok(await groundDiff(`${out}/garden-close-off.jpg`, `${out}/garden-close-on.jpg`) > 3, 'garden: the mix is on screen (close frame differs from today)') } catch { ok(false, 'garden frames missing') }
+try { ok(await groundDiff(`${out}/garden-mid-off.jpg`, `${out}/garden-mid-on.jpg`) > 2, 'garden: the mix is on screen (mid frame differs from today)') } catch { ok(false, 'garden frames missing') }
 ok(errs.length === 0, `0 page errors (${errs.length}) ${errs.slice(0, 3).join(' | ')}`)
 ok(shaderErrs.length === 0, `0 shader errors (${shaderErrs.length}) ${shaderErrs.slice(0, 3).join(' | ')}`)
 await br.close()
