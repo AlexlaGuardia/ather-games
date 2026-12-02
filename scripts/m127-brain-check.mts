@@ -62,7 +62,7 @@ try {
   ok(await p.evaluate(() => ['pa', 'pb', 'pc'].every(i => (window as any).__formation?.members.some((m: any) => m.id === i))), '1. and in the formation')
   // the in-page driver: mode 'fight' = keep 3 Hollows up and shoot the first; 'quiet' = none. Samples every 60 ms.
   await p.evaluate(() => {
-    const W = window as any, A = W.__ather, D = W.__m127 = { mode: 'quiet', maxD: 0, maxStep: 0, farAt: '', over: 0, off: 0, hits: 0, windups: 0, badWind: 0, kills: 0, samples: 0, fights: 0, log0: 0, worst: 0, nothing: 0, shots: 0, chaseS: 0, chaseMove: 0, chaseMin: 99, chaseMax: 0, chaseSt: {} as Record<string, number>, gt: 0, deadSeen: new Set<number>(), mine: new Set<number>() }
+    const W = window as any, A = W.__ather, D = W.__m127 = { mode: 'quiet', maxD: 0, maxStep: 0, farAt: '', over: 0, off: 0, hits: 0, windups: 0, badWind: 0, kills: 0, samples: 0, fights: 0, log0: 0, worst: 0, nothing: 0, shots: 0, chaseS: 0, chaseMove: 0, chaseMin: 99, chaseMax: 0, chaseSt: {} as Record<string, number>, gt: 0, farWhy: null as any, track: {} as Record<string, number[]>, deadSeen: new Set<number>(), mine: new Set<number>() }
     const prev: Record<string, any> = {}, st: Record<number, string> = {}; const chased: Record<string, any> = {}; let shotAt = 0, tgt = -1
     // hand-over jumps: her SPEED frame by frame (m moved / that frame's own time), so a slow frame is not read as a jump and a
     // real teleport is (the walk is capped at 9 m/s, spirit-trot FOLLOW.vMax)
@@ -83,7 +83,10 @@ try {
       }
       const b = F.spirits
       for (const s of b) {
-        const d = Math.hypot(s.x - k.x, s.z - k.z); if (F.on && d > D.maxD) { D.maxD = d; D.farAt = s.id }
+        const d = Math.hypot(s.x - k.x, s.z - k.z); if (F.on && d > D.maxD) { D.maxD = d; D.farAt = s.id
+          // 12-02 (leg 2 at 10.44 m with recall 9.35): WHAT she was doing at the furthest sample, and where the brain last saw the keeper
+          const m = F.minds.find((x: any) => x.id === s.id), sl = F.slots[s.id]; D.farWhy = { d: +d.toFixed(2), dAt: +Math.hypot(s.x - F.at.x, s.z - F.at.z).toFixed(2), atOff: +Math.hypot(F.at.x - k.x, F.at.z - k.z).toFixed(2), m, slot: sl ? +Math.hypot(sl.x - F.at.x, sl.z - F.at.z).toFixed(2) : null, gt: +D.gt.toFixed(2), prev: (D.track[s.id] ?? []).slice() } }
+        const tr = (D.track[s.id] ??= []); tr.push(+d.toFixed(2)); if (tr.length > 12) tr.shift()
       }
       if (F.spiritDealt > F.dials.share * F.keeperDealt + 1e-6) D.over++
       if (F.keeperDealt > 0) D.worst = Math.max(D.worst, F.spiritDealt / F.keeperDealt)
@@ -119,6 +122,7 @@ try {
   }
   const d = await D(), f = await F()
   console.log(`  brain ${JSON.stringify({ ...f, spirits: undefined, dials: undefined })}`)
+  console.log(`  2 furthest: ${d.farAt} ${JSON.stringify(d.farWhy)}`)
   ok(d.maxD > 0 && d.maxD <= 10, `2. through the fights every spirit within 10 m of the keeper (furthest ${d.maxD.toFixed(2)} m, ${d.samples} samples)`)
   ok(d.hits > 0, `2. at least one HIT (${d.hits}; dealt ${f.seen.dealt})`); ok(d.off === 0 && f.seen.onTarget === d.hits, `2. every HIT on the Hollow the keeper is on (${d.off} off it)`)
   ok(d.nothing > 0, `2. 'nothing' was an answer (${d.nothing} times; helps ${f.seen.hit + f.seen.mend + f.seen.slow})`)
