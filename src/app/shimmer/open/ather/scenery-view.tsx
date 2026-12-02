@@ -24,6 +24,7 @@ import { SCENERY_BY, type PlacedProp, type SceneryKind } from './scenery'
 import { fillerGeometry, fillerMaterial, tiltMatrix } from './scenery-filler'
 import { decorTreeGeometry } from './decor-trees'
 import { hasNodeModel, nodeTreeGeometry, nodeScale } from './node-trees'   // M272: a tree node with a built model
+import { isGemKind, nodeGemGeometry, nodeGemMaterial } from './node-gems'   // M272: a gem node, its built model (as the game draws it)
 import { isSeep, type CrystalKind } from './prospecting'
 
 interface Part { geometry: THREE.BufferGeometry; material: THREE.Material }
@@ -86,6 +87,7 @@ function bakeCrystal(kind: CrystalKind): Part[] {
 /** s1b: a node's body in Fly, standing still: wilds-scene's trunk and crown, crystal-nodes' cluster and foot */
 function bakeNode(kind: string): Part[] {
   if (isSeep(kind)) return [{ geometry: seepTentGeometry(kind).clone().scale(NODE_CRYSTAL_S, NODE_CRYSTAL_S, NODE_CRYSTAL_S), material: new THREE.MeshLambertMaterial({ color: SEEP_LOOK.rib, emissive: SEEP_LOOK.ribGlow, emissiveIntensity: 0.3, flatShading: true }) }]   // M355: a placed mana seep, the Wilds' tent
+  if (isGemKind(kind)) { const g = nodeGemGeometry(kind).clone().scale(NODE_CRYSTAL_S, NODE_CRYSTAL_S, NODE_CRYSTAL_S).translate(0, -0.06, 0); g.setAttribute('aDep', new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count), 1)); return [{ geometry: g, material: nodeGemMaterial(kind) }] }   // M272: a placed gem = crystal-nodes' GemMesh, standing full (aDep 0); was the old crystal cluster
   if (!isTreeKind(kind)) { const ps = bakeCrystal(kind as CrystalKind); ps.forEach((p, i) => { p.geometry.translate(0, i ? -0.05 : -0.08, 0); p.geometry.scale(NODE_CRYSTAL_S, NODE_CRYSTAL_S * (!i && (kind === 'ather' || kind === 'pure') ? 1.15 : 1), NODE_CRYSTAL_S) }); return ps }
   if (hasNodeModel(kind)) { const gs = nodeScale(kind, nodeTree(kind)), g = nodeTreeGeometry(kind).clone().scale(gs.sx, gs.sy, gs.sx); g.deleteAttribute('aCut'); return [{ geometry: g, material: fillerMaterial() }] }   // M272: the full state, standing
   const L = TREE_LOOK[kind], c = crownOf({ ...nodeTree(kind), y: 0, kind }), trunk = new THREE.CylinderGeometry(0.24, 0.32, 1, 6)
