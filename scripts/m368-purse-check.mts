@@ -114,7 +114,7 @@ await g.screenshot({ path: `${out}/d-guest.png` })
 const a2 = upsertGoogleAccount('dummy-m368-purse-world', null, null)
 if (!a2.username) { const c = claimUsername(a2.user_id, 'dummy_purse_w'); if (!c.ok) throw new Error(`claim w: ${JSON.stringify(c)}`) }
 const uid2 = a2.user_id, W = { uid: uid2, name: 'dummy_purse_w' }
-const reset2 = () => { for (const t of ['purses', 'purse_migrations', 'purse_tables']) accountsDb().prepare(`DELETE FROM ${t} WHERE user_id = ?`).run(uid2) }
+const reset2 = () => { for (const t of ['purses', 'purse_migrations', 'purse_tables', 'purse_moves', 'purse_anomalies']) accountsDb().prepare(`DELETE FROM ${t} WHERE user_id = ?`).run(uid2) }
 const pours = () => (accountsDb().prepare("SELECT COUNT(*) AS n FROM purse_migrations WHERE user_id = ? AND source = 'keeper:ledger'").get(uid2) as { n: number }).n
 const srv = () => P.getPurse(uid2).marks
 reset2()

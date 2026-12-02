@@ -26,11 +26,11 @@ export function readSavedLedger(): Ledger {
 // to `marks` is sent as a move (earn or spend) through lib/purse-mirror.ts (s3b: one move in flight, changes made before
 // the purse answered are kept and sent, a lost move is retried, unsent Marks go out by beacon at page hide).
 // Signed out (401) / offline: the ledger stays the browser's own trial ledger, as before.
-async function pursePost(body: Record<string, unknown>): Promise<{ ok: boolean; marks: number | null }> {
+async function pursePost(body: Record<string, unknown>): Promise<{ ok: boolean; marks: number | null; clamped?: boolean }> {
   try {
     const r = await fetch('/api/purse', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
-    const j = (await r.json().catch(() => ({}))) as { marks?: unknown }
-    return { ok: r.ok, marks: typeof j.marks === 'number' ? j.marks : null }
+    const j = (await r.json().catch(() => ({}))) as { marks?: unknown; clamped?: unknown }
+    return { ok: r.ok, marks: typeof j.marks === 'number' ? j.marks : null, clamped: j.clamped === true }
   } catch { return { ok: false, marks: null } }
 }
 async function purseGet(): Promise<{ marks: number; migrated: string[] } | null> {

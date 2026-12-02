@@ -19,10 +19,28 @@ export type Result<T> = { ok: true; value: T } | { ok: false; error: string }
 import { PRIZE_FLOOR, PRIZE_SCORE_RATE, SCORE_CAP, TABLE_SEATS, STAKES, payout } from '../purse-rules'
 export { PRIZE_FLOOR, PRIZE_SCORE_RATE, SCORE_CAP, TABLE_SEATS, STAKES, payout }
 
-/** largest single keeper move the server will take in one call (a runaway / overflow guard, not an economy rule) */
+/** largest |delta| a keeper move may NAME (a malformed-body guard; what is CREDITED is bounded far lower, below) */
 export const MAX_MOVE = 10_000_000
 /** the old browser Magi purse pours in at most this (a faucet of tens per hand; a once-only door, still bounded) */
 export const MAGI_LOCAL_CAP = 100_000
+
+// ── M372 PURSE HARDENING. The open-world ledger is client-authoritative, so /api/purse op:'move' used to credit whatever the
+// client named (<= MAX_MOVE): one fetch minted Marks that are staked against OTHER players at Magi tables. Credits are now
+// bounded by what the game can really pay (measured 12-02 from the game code, numbers in board/rows/M372.md):
+//   · largest legit single credit = the tycoon's away catch-up at its cap: 8 h (MAX_CATCHUP_MIN) x 1,092 Marks/min (best
+//     5-building set, all tier 2: 3 mines + smithy + manalic shop) = 524,160. Next: a tier-2 manalic shop sold back 108,000;
+//     trade contracts / Corkhouse / clash prizes are tens of thousands at most. Magi winnings settle via settle(), not here.
+//   · realistic max earn in an hour = one away catch-up (524k) + steady tycoon 65,520/h + contracts/sales: ~0.7M.
+// Over-cap credits are CLAMPED (the reply says `clamped`, the mirror snaps to the server number) and written to
+// purse_anomalies. Debits stay uncapped (balance-checked). The OWNER (ather_owner cookie, checked in the route) bypasses.
+/** largest credit one move may land (the away catch-up 524,160 + headroom for the mirror summing changes into one move) */
+export const MOVE_CREDIT_CAP = 750_000
+/** rolling hour: the NET of an account's moves (credits minus debits) may not pass this (~2x the realistic hour) */
+export const HOUR_CREDIT_BUDGET = 1_500_000
+export const HOUR_MS = 3_600_000
+/** the one-time keeper ledger pour lands at most this; a pour above POUR_LOG_AT is logged (never refused) */
+export const POUR_CAP = 3_000_000
+export const POUR_LOG_AT = 500_000
 
 let _ready: DatabaseSync | null = null
 function db(): DatabaseSync {
@@ -49,6 +67,20 @@ function db(): DatabaseSync {
       paid INTEGER NOT NULL DEFAULT 0,
       at INTEGER NOT NULL,
       PRIMARY KEY (user_id, table_id)
+    );
+    CREATE TABLE IF NOT EXISTS purse_moves (
+      user_id TEXT NOT NULL,
+      at INTEGER NOT NULL,
+      n INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS purse_moves_user_at ON purse_moves (user_id, at);
+    CREATE TABLE IF NOT EXISTS purse_anomalies (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id TEXT NOT NULL,
+      amount INTEGER NOT NULL,
+      credited INTEGER NOT NULL,
+      source TEXT NOT NULL,
+      at INTEGER NOT NULL
     );`)
   _ready = d
   return d
@@ -97,27 +129,66 @@ export function legalSource(s: unknown): s is string {
 }
 
 /** Pour a local balance in, ONCE per source. A repeat answers the purse unchanged with `already: true`. */
-export function migrate(user_id: string, source: string, amount: unknown): Result<{ marks: number; added: number; already: boolean }> {
+export function migrate(user_id: string, source: string, amount: unknown): Result<{ marks: number; added: number; already: boolean; clamped: boolean }> {
   if (!legalSource(source)) return { ok: false, error: 'Unknown source.' }
-  const n = whole(amount)
-  if (n === null || n < 0 || n > (source === 'magi:local' ? MAGI_LOCAL_CAP : MAX_MOVE)) return { ok: false, error: 'Amount must be a whole number of Marks.' }
+  const asked = whole(amount)
+  if (asked === null || asked < 0 || asked > MAX_MOVE) return { ok: false, error: 'Amount must be a whole number of Marks.' }
+  // M372: a pour is once-only already; it is also CLAMPED to its cap (not refused: the keeper keeps the capped part), and a
+  // big one is logged to purse_anomalies so a minted ledger shows up.
+  const cap = source === 'magi:local' ? MAGI_LOCAL_CAP : POUR_CAP
+  const n = Math.min(asked, cap)
   return tx(d => {
     const r = d.prepare('INSERT OR IGNORE INTO purse_migrations (user_id, source, amount, at) VALUES (?, ?, ?, ?)').run(user_id, source, n, Date.now())
-    if (Number(r.changes) !== 1) { ensure(d, user_id); return { ok: true as const, value: { marks: bal(d, user_id), added: 0, already: true } } }
+    if (Number(r.changes) !== 1) { ensure(d, user_id); return { ok: true as const, value: { marks: bal(d, user_id), added: 0, already: true, clamped: false } } }
     credit(d, user_id, n)
-    return { ok: true as const, value: { marks: bal(d, user_id), added: n, already: false } }
+    if (n < asked || asked > POUR_LOG_AT) anomaly(d, user_id, asked, n, `pour:${source}`, Date.now())
+    return { ok: true as const, value: { marks: bal(d, user_id), added: n, already: false, clamped: n < asked } }
   })
 }
 
-/** A keeper's move (the open world earns or spends): +n earns, -n spends if covered. */
-export function move(user_id: string, delta: unknown): Result<{ marks: number }> {
+function anomaly(d: DatabaseSync, user_id: string, amount: number, credited: number, source: string, at: number) {
+  d.prepare('INSERT INTO purse_anomalies (user_id, amount, credited, source, at) VALUES (?, ?, ?, ?, ?)').run(user_id, amount, credited, source, at)
+}
+
+export interface Anomaly { user_id: string; amount: number; credited: number; source: string; at: number }
+/** the logged over-cap credits / big pours, newest first (owner tooling + tests) */
+export function anomalies(user_id?: string, limit = 50): Anomaly[] {
+  const d = db()
+  const rows = user_id
+    ? d.prepare('SELECT user_id, amount, credited, source, at FROM purse_anomalies WHERE user_id = ? ORDER BY id DESC LIMIT ?').all(user_id, limit)
+    : d.prepare('SELECT user_id, amount, credited, source, at FROM purse_anomalies ORDER BY id DESC LIMIT ?').all(limit)
+  return (rows as unknown as Anomaly[]).map(r => ({ ...r, amount: Number(r.amount), credited: Number(r.credited), at: Number(r.at) }))
+}
+
+/** the net of this account's moves in the last hour (credits minus debits) */
+function hourNet(d: DatabaseSync, user_id: string, now: number): number {
+  d.prepare('DELETE FROM purse_moves WHERE user_id = ? AND at <= ?').run(user_id, now - HOUR_MS)
+  const r = d.prepare('SELECT COALESCE(SUM(n), 0) AS s FROM purse_moves WHERE user_id = ? AND at > ?').get(user_id, now - HOUR_MS) as { s: number }
+  return Number(r.s)
+}
+
+export interface MoveOpts { owner?: boolean; now?: number }
+
+/** A keeper's move (the open world earns or spends): +n earns (clamped to MOVE_CREDIT_CAP and the hour's budget, unless
+ *  the owner), -n spends if covered. `credited` = what actually landed; `clamped` = less than asked (logged). */
+export function move(user_id: string, delta: unknown, opts: MoveOpts = {}): Result<{ marks: number; credited: number; clamped: boolean }> {
   const n = whole(delta)
   if (n === null || Math.abs(n) > MAX_MOVE) return { ok: false, error: 'Delta must be a whole number of Marks.' }
+  const now = opts.now ?? Date.now()
   return tx(d => {
-    if (n > 0) credit(d, user_id, n)
-    else if (n < 0 && !debit(d, user_id, -n)) return { ok: false as const, error: 'Not enough Marks.' }
+    let credited = 0
+    if (n > 0) {
+      credited = n
+      if (!opts.owner) {
+        const room = Math.max(0, HOUR_CREDIT_BUDGET - hourNet(d, user_id, now))
+        credited = Math.min(n, MOVE_CREDIT_CAP, room)
+        if (credited < n) anomaly(d, user_id, n, credited, n > MOVE_CREDIT_CAP ? 'move:cap' : 'move:hour', now)
+      }
+      if (credited > 0) credit(d, user_id, credited)
+    } else if (n < 0 && !debit(d, user_id, -n)) return { ok: false as const, error: 'Not enough Marks.' }
+    if (!opts.owner && n !== 0) d.prepare('INSERT INTO purse_moves (user_id, at, n) VALUES (?, ?, ?)').run(user_id, now, n > 0 ? credited : n)
     ensure(d, user_id)
-    return { ok: true as const, value: { marks: bal(d, user_id) } }
+    return { ok: true as const, value: { marks: bal(d, user_id), credited, clamped: credited < Math.max(0, n) } }
   })
 }
 

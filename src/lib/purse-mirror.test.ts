@@ -7,7 +7,7 @@ import { PurseMirror, PURSE_SOURCE, type PursePost } from './purse-mirror'
 let pass = 0
 const t = async (name: string, fn: () => Promise<void> | void) => { await fn(); pass++; console.log(`✓ ${name}`) }
 
-function world(start = 0, migrated: string[] = []) {
+function world(start = 0, migrated: string[] = [], cap = Infinity) {
   const s = { marks: start, migrated: [...migrated], posts: [] as Record<string, unknown>[] }
   let held: (() => void)[] = []
   let hold = false, lose = 0
@@ -18,8 +18,9 @@ function world(start = 0, migrated: string[] = []) {
     }
     const d = Number(b.delta)
     if (d < 0 && s.marks + d < 0) return { ok: false, marks: s.marks }
-    s.marks += d
-    return { ok: true, marks: s.marks }
+    const got = d > 0 ? Math.min(d, cap) : d                   // M372: the server clamps a credit over its cap
+    s.marks += got
+    return { ok: true, marks: s.marks, clamped: got < d }
   }
   const post: PursePost = b => {
     s.posts.push(b)
@@ -119,6 +120,27 @@ await t('signed out / unlinked: nothing is posted, drain gives 0', async () => {
   assert.equal(w.s.posts.length, 0); assert.equal(w.m.drain(), 0)
 })
 
-console.log(`purse-mirror: ${pass}/9 pass`)
+await t('M372: a CLAMPED earn snaps the ledger to the server number and is never re-sent', async () => {
+  const w = world(100, [PURSE_SOURCE], 750_000); w.setLedger(100)
+  await w.m.link({ marks: 100, migrated: [PURSE_SOURCE] }, w.local.get)
+  w.local.set(100 + 5_000_000); await w.tick(); await w.tick()
+  assert.equal(w.s.marks, 100 + 750_000, 'the server landed only the cap')
+  assert.equal(w.local.get(), 100 + 750_000, 'the ledger shows what the server holds, not the minted 5M')
+  assert.equal(w.s.posts.filter(p => p.op === 'move').length, 1, 'the clamped remainder is not re-sent')
+  assert.equal(w.m.owed, 0)
+})
+
+await t('M372: a clamp while more changes queue: the LAST reply is the truth, legit changes still land', async () => {
+  const w = world(0, [PURSE_SOURCE], 750_000); w.setLedger(0)
+  await w.m.link({ marks: 0, migrated: [PURSE_SOURCE] }, w.local.get)
+  w.holdOn()
+  w.local.set(2_000_000); await w.tick()                     // over the cap, in flight
+  w.local.set(2_000_000 + 300); await w.tick()               // a legit earn queues meanwhile
+  await w.release(); await w.release()
+  assert.equal(w.s.marks, 750_000 + 300)
+  assert.equal(w.local.get(), 750_300)
+})
+
+console.log(`purse-mirror: ${pass}/11 pass`)
 }
 main().catch(e => { console.error(e); process.exit(1) })

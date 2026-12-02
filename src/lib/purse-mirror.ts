@@ -12,7 +12,9 @@
 //   · the first link pours the ledger's Marks once (source keeper:ledger); changes during that pour are sent after it.
 export const PURSE_SOURCE = 'keeper:ledger'
 
-export type PursePost = (body: Record<string, unknown>) => Promise<{ ok: boolean; marks: number | null }>
+// M372: a credit over what the game can pay comes back `clamped` (the server landed less than asked). The mirror never
+// re-sends the difference: the reply's `marks` is the truth, and it is snapped to once nothing of ours is pending.
+export type PursePost = (body: Record<string, unknown>) => Promise<{ ok: boolean; marks: number | null; clamped?: boolean }>
 
 export class PurseMirror {
   linked = false

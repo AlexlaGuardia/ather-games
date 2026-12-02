@@ -7,13 +7,17 @@ import { getPurse, migrate, move, spend, buyIn, settle } from '@/lib/accounts/pu
 // Signed out = 401, and the client keeps its local play-money purse (never called Marks).
 //   GET                                   → { marks, migrated }
 //   POST { op: 'migrate', source, amount } → pour a local balance in once per source
-//   POST { op: 'move', delta }              → the keeper's ledger earned / spent (open world)
+//   POST { op: 'move', delta }              → the keeper's ledger earned / spent (open world); a credit is CLAMPED to what the
+//                                             game can pay (M372: per move + rolling hour, owner exempt) → { marks, credited, clamped }
 //   POST { op: 'spend', amount }            → a Magi collection unlock
 //   POST { op: 'buyin', table, stake }      → sit down at a Magi table (balance checked here)
 //   POST { op: 'settle', table, won, score } → the table ended; paid once
 
 const NOSTORE = { 'cache-control': 'no-store' }
 const auth = (req: NextRequest) => readSessionToken(req.cookies.get(SESSION_COOKIE)?.value)?.user_id ?? null
+// M372: the OWNER (the httpOnly ather_owner cookie = OWNER_KEY, the same server check as /api/owner) bypasses the move caps,
+// so ?tune=1 ] still grants. Never a client flag.
+const isOwner = (req: NextRequest) => { const c = req.cookies.get('ather_owner')?.value; return !!c && !!process.env.OWNER_KEY && c === process.env.OWNER_KEY }
 
 export function GET(req: NextRequest) {
   const userId = auth(req)
@@ -29,7 +33,7 @@ export async function POST(req: NextRequest) {
   if (!b || typeof b !== 'object') return NextResponse.json({ error: 'Body must be JSON' }, { status: 400 })
   const r =
     b.op === 'migrate' ? migrate(userId, String(b.source ?? ''), b.amount)
-    : b.op === 'move' ? move(userId, b.delta)
+    : b.op === 'move' ? move(userId, b.delta, { owner: isOwner(req) })
     : b.op === 'spend' ? spend(userId, b.amount)
     : b.op === 'buyin' ? buyIn(userId, b.table, b.stake)
     : b.op === 'settle' ? settle(userId, b.table, b.won, b.score)
