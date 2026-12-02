@@ -101,7 +101,7 @@ async function open(seed?: Record<string, unknown>, born = false, owner = false)
         c.keeper.hp = c.keeper.maxHp; c.keeper.sinceShot = 99; c.keeper.ammo = 12; c.keeper.reloading = 0; c.keeper.bloom = 0
         c.rounds.push({ x: ch.x, y: ch.y + 1.7, z: ch.z + 6, vx: 0, vy: 0, vz: -40, life: 1, dmg: 10, crit: 16 })
         return false
-      }, { timeout: 150000, polling: 400 })
+      }, { timeout: 150000, polling: 400 }).catch(async (e) => { console.log('  breakIt stuck:', JSON.stringify(await p.evaluate(() => { const c = (window as any).__ather.combat(), ch = c.champ; return { champ: ch && { state: ch.state, hp: ch.hp, bar: ch.bar, t: ch.t }, walk: (window as any).__walk?.() ?? null, keeperHp: c.keeper?.hp, rounds: c.rounds?.length } }).catch(() => null))); throw e })
       if (!(await p.evaluate(() => (window as any).__walk?.()?.step))) break
       await completeWalk(p) }
     }
