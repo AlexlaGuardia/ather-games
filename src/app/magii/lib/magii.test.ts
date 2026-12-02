@@ -14,6 +14,7 @@
 // eats or clones a card is invisible in a normal game right up until someone holds a set
 // that cannot exist.
 
+import * as fs from 'fs'
 import { makeRng, newSeed } from './rng'
 import { shuffle, buildDeck, TAVERN_STANDARD, WILDWOOD } from './data'
 import {
@@ -160,6 +161,13 @@ console.log('seating')
   check('an unseated call still deals the solo table', initGame(TAVERN_STANDARD, 'SEATS').players[0].name === 'You')
   check('the default table is you and the three regulars',
     soloSeats().map(s => s.name).join() === ['You', ...NPC_NAMES].join())
+  {
+    // canon world/rune-hold.md (RULED 2026-07-30): the regulars are Renna, Dorik, Brenn, Mabry; 'Sable' is retired
+    const cp = '/root/athernyx/CANON/world/rune-hold.md'
+    const canon = fs.existsSync(cp) ? fs.readFileSync(cp, 'utf8') : null
+    check('the NPC chairs carry canon regulars, never the retired build-name Sable',
+      !NPC_NAMES.includes('Sable') && NPC_NAMES.length === 3 && (canon === null || NPC_NAMES.every(n => canon.includes(`**${n}**`))))
+  }
 
   // Re-labelling is how a drop or a join is handled mid-hand: the hand belongs to the SEAT,
   // so not one card may move.

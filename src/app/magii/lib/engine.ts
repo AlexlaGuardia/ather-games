@@ -38,7 +38,10 @@ export interface GameState {
   seed: string
 }
 
-export const NPC_NAMES = ['Renna', 'Dorik', 'Sable']
+/** the Kindled Mug's four regulars (canon world/rune-hold.md, RULED 2026-07-30: Renna, Dorik, Brenn, Mabry; 'Sable' was a
+ *  build-only name, retired for Brenn). A Magii table seats four, so the three NPC chairs beside you take the first three. */
+export const MUG_REGULARS = ['Renna', 'Dorik', 'Brenn', 'Mabry'] as const
+export const NPC_NAMES: string[] = MUG_REGULARS.slice(0, 3)
 
 /**
  * Who is in each chair. `isHuman` already existed on Player, which is what makes the NPC
