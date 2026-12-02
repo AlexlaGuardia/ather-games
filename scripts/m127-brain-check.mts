@@ -67,7 +67,7 @@ try {
     // hand-over jumps: her SPEED frame by frame (m moved / that frame's own time), so a slow frame is not read as a jump and a
     // real teleport is (the walk is capped at 9 m/s, spirit-trot FOLLOW.vMax)
     let t0 = 0; const tick = (now: number) => { const dt = (now - t0) / 1000; t0 = now; if (dt > 0) D.gt += Math.min(dt, 1 / 20)   // GAME time: the combat frame's own cap (combat-layer dt)
-      for (const s of W.__spiritFight?.().spirits ?? []) { const q = prev[s.id]; if (q && dt < 2) { const m = Math.hypot(s.x - q.x, s.z - q.z), v = m / Math.max(dt, 0.016); if (m > 0.3 && v > D.maxStep) D.maxStep = v }; prev[s.id] = s }
+      for (const s of W.__spiritFight?.().spirits ?? []) { const q = prev[s.id]; if (q && dt < 2) { const m = Math.hypot(s.x - q.x, s.z - q.z), v = m / Math.max(dt, 0.016); if (m > 0.3 && v > D.maxStep) { D.maxStep = v; D.stepAt = `${s.id} ${m.toFixed(2)} m in ${(dt * 1000).toFixed(0)} ms, fight ${W.__spiritFight?.().on}, chase ${JSON.stringify(W.__spiritFight?.().minds.find((x: any) => x.id === s.id)?.chase ?? null)}` } }; prev[s.id] = s }
       requestAnimationFrame(tick) }
     requestAnimationFrame(tick)
     setInterval(() => {
@@ -147,7 +147,7 @@ try {
       o.hits = w.__spiritFight().seen.hit - h0; return o }, off)
   }
   ok(off.slots > 0 && off.hits > 0 && off.out === 0, `2d. a walking keeper, a Hollow 10 m off: they go to it and HIT (${off.slots} slot samples, ${off.hits} HITs in the last), furthest ${off.max.toFixed(1)} m, ${off.out} past 10`)
-  const step1 = (await D()).maxStep
+  const { maxStep: step1, stepAt: step1At } = await D()
   // 2b. the tether: mid-fight the keeper is set down 14 m off: nobody acts until she is back
   const tb = await p.evaluate(async () => { const w = window as any, A = w.__ather; w.__m127.mode = 'fight'
     for (let i = 0; i < 100 && !w.__spiritFight().on; i++) await new Promise(r => setTimeout(r, 100))
@@ -165,7 +165,7 @@ try {
   let gap: number[] = []
   for (let i = 0, g0 = (await D()).gt; i < 240 && (await D()).gt - g0 < 15; i++) { await sleep(500); gap = await p.evaluate(() => { const w = window as any, fm = w.__formation; return w.__spiritFight().spirits.map((s: any) => Math.hypot(s.x - fm.slots[s.id].x, s.z - fm.slots[s.id].z)) }) as number[]; if (gap.length === 3 && gap.every(g => g < 0.8)) break }
   const e = await F(); ok(Object.keys(e.slots).length === 0 && gap.length === 3 && gap.every(g => g < 0.8), `4. each back at her formation slot (${gap.map(g => g.toFixed(2)).join(', ')} m off)`)
-  const z = await D(); ok(Math.max(step1, z.maxStep) < 13, `3. no jump on a hand-over (fastest frame ${step1.toFixed(1)} m/s into / in the fights, ${z.maxStep.toFixed(1)} m/s back to formation; a walk is capped at 9)`)
+  const z = await D(); ok(Math.max(step1, z.maxStep) < 13, `3. no jump on a hand-over (fastest frame ${step1.toFixed(1)} m/s [${step1At}] into / in the fights, ${z.maxStep.toFixed(1)} m/s back to formation; a walk is capped at 9)`)
   try { await p.screenshot({ path: `${out}/after.png` }) } catch { /* slow */ }
   // 5. one more kill, beside a seeded spirit HIT's path: exactly one xp per kill
   const xp = () => p.evaluate(() => { const s = JSON.parse(localStorage.getItem('ather.spiritStats.v1') ?? '{}'); return ['pa', 'pb', 'pc'].map(i => [s[i]?.xp ?? 0, s[i]?.grown ?? 0]) }) as Promise<number[][]>
