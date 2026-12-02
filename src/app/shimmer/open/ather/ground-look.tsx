@@ -18,6 +18,7 @@ import { useSyncExternalStore } from 'react'
 import * as THREE from 'three'
 import { paintFor, TOP } from '../../voxel3d/tex/tiles'
 import { MAT } from '../../voxel/depth'
+import { defaultGrass2Weights, dominantShare, WMAP_RES, WMAP_M } from './ground2-weights'
 
 export type Look = 'flat' | 'toon' | 'tiles'
 export const LOOKS: Look[] = ['flat', 'toon', 'tiles']
@@ -72,6 +73,96 @@ function groundTiles() {
   return tiles
 }
 
+// ── M286 s2: GROUND2, the grass MIX (?ground2=1, default OFF for everyone) ───────────────────────────────────
+// Alex 12-02 picked B (stylised clumps) and asked for a MIX of four grass tiles that fit together: clumps, empty (just
+// the green), light (sparse tufts), stones. All four are Blender renders on ONE base green at today's grass mean
+// (tools/art/m286/grass2_{render,compose}.py), shipped as one 1024x4096 webp strip = a 4-layer array texture.
+// Which variant shows where is a per-zone RGBA WEIGHT MAP in world space (R clumps, G empty, B light, A stones),
+// read by the shader with linear filtering + a noise wobble, so transitions are soft and never square; it repeats
+// over a zone (the default fill is periodic). M367's Creative brush writes into `GroundWeightMap.data` + `markDirty()`.
+// Only the grass layer's TOP faces change; path / loam / stone / cliff skirts keep today's tiles.
+export const GROUND2 = typeof window !== 'undefined' && (() => { try { return new URLSearchParams(location.search).get('ground2') === '1' } catch { return false } })()
+export const GRASS2_TILE_M = 4
+export const GRASS2_URL = '/open/ground2/grass2.webp'
+const G2_PX = 1024
+export class GroundWeightMap {
+  readonly tex: THREE.DataTexture
+  constructor(readonly zone: string, readonly data: Uint8Array, readonly res = WMAP_RES, readonly sizeM = WMAP_M, readonly originX = 0, readonly originZ = 0) {
+    this.tex = new THREE.DataTexture(data, res, res, THREE.RGBAFormat)
+    this.tex.magFilter = this.tex.minFilter = THREE.LinearFilter
+    this.tex.wrapS = this.tex.wrapT = THREE.RepeatWrapping; this.tex.needsUpdate = true
+  }
+  /** after writing `data` (the M367 brush): re-upload */
+  markDirty() { this.tex.needsUpdate = true }
+}
+const wmaps = new Map<string, GroundWeightMap>()
+export function groundWeightMap(zone = 'default'): GroundWeightMap {
+  let m = wmaps.get(zone)
+  if (!m) { m = new GroundWeightMap(zone, defaultGrass2Weights()); wmaps.set(zone, m) }
+  return m
+}
+// one uniform set, shared by every compiled ground program: a swap of `.value` reaches them all
+const G2U = {
+  uGrass2: { value: null as THREE.DataArrayTexture | null },
+  uG2On: { value: 0 },
+  uG2TileM: { value: GRASS2_TILE_M },
+  uWMap: { value: null as THREE.DataTexture | null },
+  uWRect: { value: new THREE.Vector4(0, 0, WMAP_M, WMAP_M) },
+}
+/** The zone whose weight map the ground reads (M367 calls this on zone change; 'default' until then). */
+export function activateGroundZone(zone = 'default') {
+  const m = groundWeightMap(zone)
+  G2U.uWMap.value = m.tex; G2U.uWRect.value.set(m.originX, m.originZ, m.sizeM, m.sizeM)
+}
+let g2Loading = false
+function loadGrass2() {
+  if (g2Loading || typeof window === 'undefined') return
+  g2Loading = true
+  activateGroundZone()
+  // placeholder until the strip lands (uG2On stays 0, so today's grass shows meanwhile)
+  G2U.uGrass2.value = new THREE.DataArrayTexture(new Uint8Array([79, 156, 58, 255]), 1, 1, 1)
+  const img = new Image()
+  img.onload = () => {
+    const c = document.createElement('canvas'); c.width = G2_PX; c.height = G2_PX * 4
+    const g = c.getContext('2d', { willReadFrequently: true }); if (!g) return
+    g.drawImage(img, 0, 0, G2_PX, G2_PX * 4)
+    const data = new Uint8Array(g.getImageData(0, 0, G2_PX, G2_PX * 4).data.buffer)   // rows stacked = layers stacked
+    const tex = new THREE.DataArrayTexture(data, G2_PX, G2_PX, 4)
+    tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.generateMipmaps = true; tex.anisotropy = 4; tex.needsUpdate = true
+    G2U.uGrass2.value = tex; G2U.uG2On.value = 1
+    // read by scripts/m286g2-ground-check.mts: the strip landed and which variants lead the active map
+    ;(window as unknown as { __ground2?: unknown }).__ground2 = { loaded: true, layers: tex.image.depth, px: tex.image.width, shares: dominantShare(groundWeightMap().data) }
+  }
+  img.src = GRASS2_URL
+}
+const G2_DECL = '\nuniform highp sampler2DArray uGrass2;\nuniform float uG2On;\nuniform float uG2TileM;\nuniform sampler2D uWMap;\nuniform vec4 uWRect;\n' +
+  'float g2h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\n' +
+  'float g2n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(g2h(i), g2h(i + vec2(1.0, 0.0)), f.x), mix(g2h(i + vec2(0.0, 1.0)), g2h(i + vec2(1.0)), f.x), f.y); }\n' +
+  'vec2 g2r(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }\n'
+// runs inside F_TILE's block (p, gn, L, t in scope); swaps `t` for the weighted mix of the four grass variants
+const G2_BODY = [
+  '  if (uG2On > 0.5 && L == 0 && abs(gn.y) > 0.5) {',
+  '    vec2 wp = vWPos.xz;',
+  '    vec4 w = texture(uWMap, (wp - uWRect.xy) / uWRect.zw);',
+  // a ~3 m wobble pushes the bilinear edges into organic ones, then a power sharpens the cross-fade (less mud)
+  '    float nz = g2n(wp * 0.33) + 0.5 * g2n(wp * 0.9) - 0.75;',
+  '    w = max(w + vec4(nz, -nz, 0.6 * nz, -0.4 * nz) * 0.45, 0.0);',
+  '    w = w * w * w; w /= max(dot(w, vec4(1.0)), 1e-4);',
+  // each variant on its own turned + offset lattice, so no two repeat together
+  '    vec2 q0 = wp / uG2TileM, q1 = g2r(q0, 0.61) + vec2(0.37, 0.71), q2 = g2r(q0, 1.93) + vec2(0.13, 0.52), q3 = g2r(q0, 2.71) + vec2(0.83, 0.29);',
+  '    vec2 q0b = g2r(q0, 1.17) * 0.93 + vec2(0.5, 0.21);',
+  '    vec4 c0 = textureGrad(uGrass2, vec3(q0, 0.0), dFdx(q0), dFdy(q0));',
+  // the clumps tile also blends with itself on a second lattice (stochastic: breaks its 4 m repeat)
+  '    vec4 c0b = textureGrad(uGrass2, vec3(q0b, 0.0), dFdx(q0b), dFdy(q0b));',
+  '    c0 = mix(c0, c0b, smoothstep(0.35, 0.65, g2n(wp * 0.21 + 7.3)));',
+  '    vec4 c1 = textureGrad(uGrass2, vec3(q1, 1.0), dFdx(q1), dFdy(q1));',
+  '    vec4 c2 = textureGrad(uGrass2, vec3(q2, 2.0), dFdx(q2), dFdy(q2));',
+  '    vec4 c3 = textureGrad(uGrass2, vec3(q3, 3.0), dFdx(q3), dFdy(q3));',
+  '    t = c0 * w.x + c1 * w.y + c2 * w.z + c3 * w.w;',
+  '  }',
+].join('\n')
+
 // ── the material ─────────────────────────────────────────────────────────────────────────────────────────────
 // ⚠ No backticks inside the GLSL (a stray one ships a program that fails to link and draws nothing, light-glsl.ts).
 const V_DECL = '#include <common>\nattribute float aLayer;\nflat varying float vLayer;\nvarying vec3 vWPos;\n'
@@ -98,6 +189,8 @@ const F_TILE = [
   '  diffuseColor.rgb = mix(t.rgb, tinted, uTint);',
   '}',
 ].join('\n')
+/** the line in F_TILE after which ground2 swaps the grass sample */
+const G2_AT = '  vec4 t = textureGrad(uTiles, vec3(f, float(L)), dFdx(p), dFdy(p));'
 const F_LIGHT = [
   'vec3 directIrr = reflectedLight.directDiffuse;',
   '#if NUM_DIR_LIGHTS > 0',
@@ -133,13 +226,15 @@ export function groundMaterial(l: Look): THREE.MeshLambertMaterial {
       s.uniforms.uTileM = { value: TILE_M }
       s.uniforms.uTint = { value: 0.7 }
       s.uniforms.uMean = { value: T.mean }
+      const g2 = GROUND2 && l === 'tiles'
+      if (g2) { loadGrass2(); Object.assign(s.uniforms, G2U) }
       s.vertexShader = s.vertexShader.replace('#include <common>', V_DECL).replace('#include <project_vertex>', V_BODY)
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', F_DECL)
-        .replace('#include <color_fragment>', F_TILE)
+        .replace('#include <common>', g2 ? F_DECL + G2_DECL : F_DECL)
+        .replace('#include <color_fragment>', g2 ? F_TILE.replace(G2_AT, G2_AT + '\n' + G2_BODY) : F_TILE)
         .replace('vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;', F_LIGHT)
     }
-    m.customProgramCacheKey = () => `ground-${l}`
+    m.customProgramCacheKey = () => `ground-${l}${GROUND2 && l === 'tiles' ? '-g2' : ''}`
   }
   mats.set(l, m)
   return m
