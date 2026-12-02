@@ -345,3 +345,4 @@
 - 12-01 17:0x Alex: a tester asked 'how can I get my UI to look like it's not AI generated'. Alex idea: concept art for each menu piece -> 3D models -> swap for today's basic shapes. Hub: pre-render to 2D (picaso: model -> render -> 9-slice frames + icon sheet), pilot ONE panel first.
 - 12-01 18:28 Alex (M363 playtest): spawning good as is + caveat: never spawn IN VIEW of the player. Open clear path = no mob pops out of nowhere; around the corner waiting is fine.
 - 12-01 18:36 Alex: soon 'the ather' = a collection of massive cities, biomes as the borders, fragments of the old biomes in small spots (parks etc). (M360 direction; Alex confirmed: the WILDS, matches canon.) Spawn note: dense cities = natural cover for M363 no-spawn-in-view; the open-ground fallback is for biome borders.
+- 12-01 19:08 Alex: bubbles works as needed (M348 go). Tower rooftops = own Hollow zone, first in = host (M360). NEW M364 aim pings on mana-skin TAP, chord-visible within 90 m.
