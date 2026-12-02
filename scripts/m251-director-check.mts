@@ -197,7 +197,13 @@ async function talk(k: K, want: string[], mark: (l: string, i: number) => string
   }
   return ls
 }
-const walkTo = async (k: K, id: string) => { const f = await k.at(id); if (!f) return false; const x = f.x + Math.sin(f.yaw) * 1.8, z = f.z + Math.cos(f.yaw) * 1.8, yaw = Math.atan2(-(f.x - x), -(f.z - z)); await k.A('gladeAt', x, z, yaw); await sleep(1500); await k.A('look', yaw, gladeKeepers().some(x => x.id === id) ? -0.15 : -0.55); await sleep(1200); return true }
+// 12-02 (1202-133234 + 134133 probes: the E reached the page's key handler with near() = the friend, and opened nothing): 'gladeAt' is
+// an ARRIVAL (page.tsx arrive(): the veil goes up, the zone remounts, the veil lifts when the new zone has warmed, up to 6 s), and the
+// page ignores every key under the veil (`if (fade) return`), and drops a second arrive() while one is still veiled. On a slow edesk the
+// veil outlasted the old fixed 1.5 + 1.2 s settle, so each E went in under it. A player walks up and never has a veil there: the
+// check waits for the veil to lift (before the jump too, so the jump is not dropped) before it reads or presses anything.
+const veilDown = (k: K, ms = 12000) => poll(() => k.p.evaluate(() => { const v = document.querySelector('[data-veil="fade"]') as HTMLElement | null; return !v || Number(v.style.opacity || 0) === 0 }), ms)
+const walkTo = async (k: K, id: string) => { const f = await k.at(id); if (!f) return false; const x = f.x + Math.sin(f.yaw) * 1.8, z = f.z + Math.cos(f.yaw) * 1.8, yaw = Math.atan2(-(f.x - x), -(f.z - z)); await veilDown(k); await k.A('gladeAt', x, z, yaw); await sleep(600); if (!(await veilDown(k))) console.log(`INFO walkTo ${id}: the arrival veil was still up after 12 s`); await sleep(900); await k.A('look', yaw, gladeKeepers().some(x => x.id === id) ? -0.15 : -0.55); await sleep(1200); return true }
 // 12-02 (1202-130245/131034/132027: E at Bonn / Hazel opened no talk 3 times, beat stuck at 7 / 10): walk up and press E the way a
 // player does. A walkthrough card that came up on the way (a block starts whenever the screen is free) holds every key but its own, E
 // included: the player reads its card and does what it says, so the check finishes it with its own input first (completeWalk), and says
@@ -208,7 +214,7 @@ async function talkAt(k: K, id: string): Promise<boolean> {
   // where an E goes: document capture (past every window capture listener) and window bubble (the page's own key handler)
   await p.evaluate(() => { const w = window as any; if (w.__eProbe) return; w.__eProbe = { doc: 0, bub: 0, def: 0 }
     document.addEventListener('keydown', e => { if (e.code === 'KeyE') w.__eProbe.doc++ }, true)
-    window.addEventListener('keydown', e => { if (e.code === 'KeyE') { w.__eProbe.bub++; if (e.defaultPrevented) w.__eProbe.def++ } }) })
+    window.addEventListener('keydown', e => { if (e.code === 'KeyE') { w.__eProbe.bub++; if (e.defaultPrevented) w.__eProbe.def++; w.__eProbe.veilAtE = (document.querySelector('[data-veil="fade"]') as HTMLElement | null)?.style.opacity ?? null } }) })
   for (let tr = 0; tr < 3; tr++) {
     const w = await p.evaluate(() => (window as any).__walk?.() ?? null) as { block: string | null; step: string | null } | null
     if (w?.step) { const d = await completeWalk(p, { closeAfter: true }); console.log(`INFO ${id}: walkthrough ${w.block} ${w.step} was up before E (it holds E): finished with its own input [${d.join(',')}]`) }
