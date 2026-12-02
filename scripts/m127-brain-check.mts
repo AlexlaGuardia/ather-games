@@ -100,7 +100,7 @@ try {
   const F = () => p.evaluate(() => JSON.parse(JSON.stringify((window as any).__spiritFight()))) as Promise<any>
   // the fight over (quiet mode): on a timeout say WHAT kept it on (12-02: one 60 s wait timed out with nothing logged)
   const quiet = async (tag: string) => { if (await p.waitForFunction(() => !(window as any).__spiritFight().on, { timeout: 60000 }).then(() => true).catch(() => false)) return
-    const why = await p.evaluate(() => { const A = (window as any).__ather, C = A.combat(), e = A.camAim(); return { hp: C.keeper.hp, champ: !!C.champ, hollows: C.hollows.map((h: any) => `${h.id}:${h.kind}/${h.state}@${Math.hypot(h.x - e.cx, h.z - e.cz).toFixed(1)}`).slice(0, 12) } })
+    const why = await p.evaluate(async () => { const fr = await new Promise<number>(r => { let n = 0; const t0 = performance.now(); const f = () => { n++; if (performance.now() - t0 < 1000) requestAnimationFrame(f); else r(n) }; requestAnimationFrame(f) }); const A = (window as any).__ather, C = A.combat(), e = A.camAim(); return { fps: fr, vis: document.visibilityState, zone: A.zone(), walk: (window as any).__walk?.() ?? null, sf: (({ on, n, helps }: any) => ({ on, n, helps }))((window as any).__spiritFight()), hp: C.keeper.hp, champ: !!C.champ, hollows: C.hollows.map((h: any) => `${h.id}:${h.kind}/${h.state}@${Math.hypot(h.x - e.cx, h.z - e.cz).toFixed(1)}`).slice(0, 12) } })
     throw new Error(`${tag}: the fight never ended in 60 s ${JSON.stringify(why)}`) }
   for (let n = 0; n < 8; n++) {
     await p.evaluate(() => { (window as any).__m127.mode = 'fight' })
