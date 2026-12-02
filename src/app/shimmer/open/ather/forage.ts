@@ -14,6 +14,7 @@ import { GAME_DAY_MS } from './nodes'
 import { MOONBERRY, SUNFRUIT, STONEMELON, DEWDROP } from './cooking'
 import type { Zone } from './forestry'
 import { cropId, seedId } from './farming'
+import { ARRIVAL } from './relief'
 
 // ★ BETA M261 (Alex 11-28, world/cuisine.md › THE WILDS FRUIT ROSTER, locked): the four Wilds fruits by their ruled ground.
 //   Ground -> this season's zones (zone borders + which zone reads as which ground = Jin's, shimmer-geography.md):
@@ -24,7 +25,7 @@ import { cropId, seedId } from './farming'
 //   · STONEMELON highland         -> Wooded Trails (the Spine's foothills: the build's highland, as infusions.ts reads it for
 //     Stormgrass "unbroken sky"). A code-drawn melon patch (forage-view.tsx).
 //   · GREENSCALE: the Tensacia's fruit (forestry.ts, M135), with its logs where Alex places a Tensacia; not a forage spot.
-export type ForageKind = 'moonberry' | 'firewort' | 'sunfruit' | 'stonemelon' | 'nightbead'
+export type ForageKind = 'moonberry' | 'firewort' | 'sunfruit' | 'stonemelon' | 'nightbead' | 'starbloom'
 export interface ForageSpot { id: string; kind: ForageKind; x: number; z: number }
 export type Picks = Readonly<Record<string, number>>
 
@@ -35,6 +36,7 @@ export const FORAGE_GIVES: Readonly<Record<ForageKind, readonly { id: string; n:
   sunfruit: [{ id: SUNFRUIT, n: 2 }],
   stonemelon: [{ id: STONEMELON, n: 1 }],
   nightbead: [{ id: DEWDROP, n: 2 }],   // M112: the save id stays `dewdrop`
+  starbloom: [{ id: seedId('starbloom'), n: 1 }],   // M366 s2: the wild flower gives its SEED (the Farm grows the bloom)
 }
 /** How long a picked spot takes to grow back (one game day). */
 export const FORAGE_REGROW_MS = GAME_DAY_MS
@@ -72,6 +74,16 @@ const NODE_M = 200, TILE_M = 1000, HALF = TILE_M / 2
 /** how far into the Scald from the shared edge Firewort grows (m) */
 export const FIREWORT_BAND = 40
 const GREEN: readonly Zone[] = ['meadows', 'thicket', 'springs', 'trails']
+// ★ M366 s2 WILD STARBLOOM (Magii RULED-AFK athernyx 4d14800, CANON_GAPS 'Starbloom's seed source': "a wild Starbloom met in
+//   the DEEP Wilds" gives its seed; tier 3 = Rare = deep wilderness, alchemy.md:210; ground, rarity + chance = Jin's).
+//   DEEP = a square whose centre is STARBLOOM_DEEP_M or more from Greg's arrival waymark (relief.ts ARRIVAL): two tiles out,
+//   the far bands of the map. Ground = the green squares (meadows, thicket, springs, trails), never the Scald or caverns.
+//   Each deep green square grows ONE Starbloom with STARBLOOM_CHANCE (seeded, so the same squares every visit): ~60 across
+//   the whole season map. Regrows like every wild spot (FORAGE_REGROW_MS). A pick gives seed:starbloom:D only.
+export const STARBLOOM_DEEP_M = 2000, STARBLOOM_CHANCE = 0.12
+export const STARBLOOM_ZONES: readonly Zone[] = GREEN
+/** is a square centred at (x, z) deep Wilds (far enough from the arrival waymark)? */
+export const isDeepWilds = (x: number, z: number) => Math.hypot(x - ARRIVAL.x, z - ARRIVAL.z) >= STARBLOOM_DEEP_M
 
 /** a small seeded hash -> [0, 1) */
 function h01(s: string, k: number): number {
@@ -96,6 +108,8 @@ export function wildSpots(tiles: readonly IndexTile[], all: readonly IndexTile[]
       out.push({ id: `fu:${base}:${k}`, kind: 'sunfruit', x: x0 + 20 + h01(base, 40 + 2 * k) * (NODE_M - 40), z: z0 + 20 + h01(base, 41 + 2 * k) * (NODE_M - 40) })
     if (HIGHLAND.includes(zone)) for (let k = 0; k < STONEMELON_PER_SQUARE; k++)   // M261
       out.push({ id: `fx:${base}:${k}`, kind: 'stonemelon', x: x0 + 20 + h01(base, 60 + 2 * k) * (NODE_M - 40), z: z0 + 20 + h01(base, 61 + 2 * k) * (NODE_M - 40) })
+    if (STARBLOOM_ZONES.includes(zone) && isDeepWilds(x0 + NODE_M / 2, z0 + NODE_M / 2) && h01(base, 80) < STARBLOOM_CHANCE)   // M366 s2
+      out.push({ id: `fs:${base}:0`, kind: 'starbloom', x: x0 + 20 + h01(base, 81) * (NODE_M - 40), z: z0 + 20 + h01(base, 82) * (NODE_M - 40) })
     if (zone !== 'arid') continue
     // the Scald's edge: each side that meets a green square grows a band of Firewort just inside the Scald
     const gi = t.tx * 5 + n.i, gj = t.ty * 5 + n.j

@@ -278,7 +278,7 @@ import { MoonwellPool } from './moonwell-quest'
 import { frameStats } from '../shared/keeper-look'
 import { getLook } from '../shared/look-store'
 import { rungOf, bonusXp } from './focuses'
-import { isPotion, drink, buffOn, loadBuffs, saveBuffs, BUFF_NAME, STARLIGHT_XP, WISDOM_XP, OPEN_FLOW_MULT, type Buffs, type BuffId } from './alchemy'
+import { isPotion, drink, buffOn, loadBuffs, saveBuffs, BUFF_NAME, STARLIGHT_XP, WISDOM_XP, flowMult, type Buffs, type BuffId } from './alchemy'
 import { BAIT, rollRinn, type Rinn } from './rinning'
 import { RinningFX, type RinningApi } from '../shared/rinning-fx'
 import type { Reel } from '../shared/reel'
@@ -1779,7 +1779,7 @@ function AtherSliceGame() {
   // ── the keeper's hands (open/shared/open-hands.tsx): stepped from the walker's onTick, after the camera moved ─────────
   const zoneRef = useRef(zone.kind); zoneRef.current = zone.kind; zoneRef0.current = zone.kind
   // Q / X + mana refill + the cast chips: ONE shared hook (shared/use-casts.ts), the same on the continent
-  const { castSlot, gate: castGate, gateStep, closeGate, channel: castChannel, castQueue, castHud, surge, impulse, handsCastAt } = useCasts({ manaRef, vitalsRef, fightHere: () => zoneRef.current === 'wilds', flow: () => (buffOn(buffsRef.current, 'ather_flow') ? OPEN_FLOW_MULT : 1), gateHere: () => true })
+  const { castSlot, gate: castGate, gateStep, closeGate, channel: castChannel, castQueue, castHud, surge, impulse, handsCastAt } = useCasts({ manaRef, vitalsRef, fightHere: () => zoneRef.current === 'wilds', flow: () => flowMult(buffsRef.current), gateHere: () => true })
   // M80: hold F charges the keeper's own skin, anywhere on foot; the combat layer draws it in the Wilds, this hook elsewhere
   useSkinCharge({ mana: manaRef, skin: skinRef, active: () => !frozen.current, vitals: vitalsRef, drawn: () => zoneRef.current !== 'wilds' })
   gateStepRef.current = gateStep

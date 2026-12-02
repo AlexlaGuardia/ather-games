@@ -32,7 +32,7 @@ export function pickForage(s: ForageSpot, now = Date.now()): { id: string; n: nu
   return got
 }
 /** the prompt over an unpicked spot (SIGNED batch 11-30a T6: kept as built) */
-const FORAGE_NAME: Readonly<Record<ForageSpot['kind'], string>> = { moonberry: 'Moonberry', firewort: 'Firewort', sunfruit: 'Sunfruit', stonemelon: 'Stonemelon', nightbead: 'Nightbead' }   // M112: + Nightbead (prompt placeholder, @lark)
+const FORAGE_NAME: Readonly<Record<ForageSpot['kind'], string>> = { moonberry: 'Moonberry', firewort: 'Firewort', sunfruit: 'Sunfruit', stonemelon: 'Stonemelon', nightbead: 'Nightbead', starbloom: 'Starbloom' }   // M112: + Nightbead (prompt placeholder, @lark); M366 s2: + Starbloom
 export const foragePrompt = (s: ForageSpot) => `E · pick ${FORAGE_NAME[s.kind]}`
 /** the woodland bushes as scenery pieces (the model draws them; never solid) */
 export const bushProps = (spots: readonly ForageSpot[]): Prop[] =>
@@ -76,6 +76,23 @@ function NightbeadPatch({ picked }: { picked: boolean }) {
     </group>)
 }
 
+/** ★ M366 s2: A WILD STARBLOOM (canon shimmer-skilling.md:398 'Luminescent flower that glows faintly'), code-built in the same
+ *  house style: a few slim leaves and, unpicked, a five-petal pale-gold flower on a short stem with a soft emissive glow. Picked =
+ *  the leaves stay, the flower is gone until it grows back. Placeholder look (Alex judges later). */
+const SB_LEAF: readonly (readonly [number, number])[] = [[0.0, 0.5], [2.1, 0.45], [4.2, 0.55]]
+function StarbloomFlower({ picked }: { picked: boolean }) {
+  return (
+    <group>
+      {SB_LEAF.map(([yaw, len], i) => <mesh key={`l${i}`} position={[Math.cos(yaw) * len * 0.4, 0.05, Math.sin(yaw) * len * 0.4]} rotation={[0, -yaw, 0]} scale={[len, 0.12, 0.22]}><sphereGeometry args={[0.5, 6, 3]} /><meshLambertMaterial color="#4f7a3a" emissive="#10200a" /></mesh>)}
+      {!picked && <>
+        <mesh position={[0, 0.22, 0]}><cylinderGeometry args={[0.015, 0.02, 0.44, 4]} /><meshLambertMaterial color="#5a8a42" /></mesh>
+        {[0, 1, 2, 3, 4].map(i => { const a = i * 1.2566
+          return <mesh key={`p${i}`} position={[Math.cos(a) * 0.09, 0.45, Math.sin(a) * 0.09]} rotation={[0, -a, 0.5]} scale={[1, 0.25, 0.55]}><sphereGeometry args={[0.1, 6, 4]} /><meshLambertMaterial color="#fff2a8" emissive="#a8902a" /></mesh> })}
+        <mesh position={[0, 0.47, 0]}><sphereGeometry args={[0.045, 6, 5]} /><meshBasicMaterial color="#fffbe0" /></mesh>
+      </>}
+    </group>)
+}
+
 /** Berries on the unpicked bushes, Firewort clumps (or stubs) — only the spots within `r` m of the keeper. */
 export function ForageView({ spots, ground, focus, r = 70 }: { spots: readonly ForageSpot[]; ground: (x: number, z: number) => number; focus: React.MutableRefObject<{ x: number; z: number }>; r?: number }) {
   const p = usePicks(), now = useNow(5000), [tick, setTick] = useState(0)
@@ -88,6 +105,7 @@ export function ForageView({ spots, ground, focus, r = 70 }: { spots: readonly F
         const picked = isPicked(p, s.id, now)
         if (s.kind === 'stonemelon') return <group key={s.id} position={[s.x, y, s.z]} userData={{ forage: s.id, picked }}><StonemelonPatch picked={picked} /></group>   // M261
         if (s.kind === 'nightbead') return <group key={s.id} position={[s.x, y, s.z]} rotation={[0, (s.x * 1.7 + s.z) % 6.28, 0]} userData={{ forage: s.id, picked }}><NightbeadPatch picked={picked} /></group>   // M112
+        if (s.kind === 'starbloom') return <group key={s.id} position={[s.x, y, s.z]} userData={{ forage: s.id, picked }}><StarbloomFlower picked={picked} /></group>   // M366 s2
         if (s.kind === 'sunfruit') return picked ? null : (   // M261: the golden fruit on a wild sunfruit bush
           <group key={s.id} position={[s.x, y, s.z]} userData={{ forage: s.id }}>
             {SUN.map(([x, yy, z], i) => <mesh key={i} position={[x, yy, z]}><sphereGeometry args={[0.09, 7, 6]} /><meshLambertMaterial color="#f0c94a" emissive="#8a5f10" /></mesh>)}

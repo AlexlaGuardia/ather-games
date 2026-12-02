@@ -37,7 +37,9 @@ export interface Potion {
   /** how many bottles the last step pours */
   makes: number
   /** the effect at potency 1 (grade D); potency scales it */
-  effect: { heal: number } | { mana: number } | { xp: number; ms: number }
+  effect: { heal: number } | { mana: number } | { xp: number; ms: number } | { regen: number; ms: number }
+  /** M366 s2: the Alchemy level a keeper needs to take any of its steps (none = open to all) */
+  level?: number
 }
 
 /** The things a chain makes on the way (each is graded like a crop: `alc:<id>:<grade>`). */
@@ -78,14 +80,32 @@ export const ALC_POTIONS: Readonly<Record<string, Potion>> = {
       { at: 'desk', in: [{ id: 'alc:core_dust', n: 1 }, { id: 'alc:starwillow_extract', n: 1 }, { id: 'crop:goldleaf', n: 1 }], out: 'wisdom', ms: 8 * S },
     ],
   },
+  // ★ M366 s2 THE STARWELL ELIXIR (Alex 12-02, glossary + shimmer-skilling.md:655: Pure Mana Core x1 + Starbloom x1 + Starwillow
+  //   Sap x1, the high-tier mana potion; the starter keeps 'Mana Elixir'). One step at the Mana Elixir's last station (the
+  //   Desk), Alchemy 7. Effect = MANA REGEN x(1 + 0.5 x potency) for 5 min (D x1.5 .. S x1.875, STARWELL_REGEN); the grade is
+  //   the Starbloom's (the only graded input). The bottle's id stays `potion:starwell:<G>`. Blurb = placeholder (@lark).
+  starwell: {
+    name: 'Starwell Elixir', blurb: 'Starbloom, a pure mana core and starwillow sap. Your mana comes back faster for a while.', makes: 1, level: 7,
+    effect: { regen: 0.5, ms: 5 * 60 * S },
+    steps: [
+      { at: 'desk', in: [{ id: 'pure_mana_core', n: 1 }, { id: 'crop:starbloom', n: 1 }, { id: 'starwillow_sap', n: 1 }], out: 'starwell', ms: 12 * S },
+    ],
+  },
 }
 export const ALC_POTION_ORDER = Object.keys(ALC_POTIONS)
+/** M366 s2: why a keeper at Alchemy `lvl` cannot brew `potion` yet (null = they can). Placeholder text, @lark. */
+export function levelLock(potion: string, lvl: number): string | null {
+  const need = ALC_POTIONS[potion]?.level
+  return need && lvl < need ? `Needs Alchemy ${need}` : null
+}
 
 // ── grades and potency ──────────────────────────────────────────────────────────────────────────────────────────────
 /** D = 1 ... S = 5 */
 export const gradeScore = (g: Grade) => GRADES.indexOf(g) + 1
 /** What potency a grade gives: D ×1, C ×1.15, B ×1.3, A ×1.5, S ×1.75 (felt at every rung, S not doubling the bottle). */
 export const POTENCY: Readonly<Record<Grade, number>> = { D: 1, C: 1.15, B: 1.3, A: 1.5, S: 1.75 }
+/** M366 s2: the Starwell Elixir's mana-regen multiplier at a grade: 1 + 0.5 x potency (D 1.5, C 1.575, B 1.65, A 1.75, S 1.875). */
+export const STARWELL_REGEN = (g: Grade) => 1 + ((ALC_POTIONS.starwell.effect as { regen: number }).regen) * POTENCY[g]
 
 /** The grade an id carries (`crop:goldleaf:B`, `alc:x:A`, `potion:x:S`), or null for a plain bag id. */
 export function gradeOf(id: string): Grade | null {
@@ -123,12 +143,13 @@ export function alcName(id: string): string | null {
 }
 
 /** What a bottle does at its grade. */
-export function effectOf(id: string): { heal: number } | { mana: number } | { xp: number; ms: number } | null {
+export function effectOf(id: string): { heal: number } | { mana: number } | { xp: number; ms: number } | { regen: number; ms: number } | null {
   if (!isAlcPotion(id)) return null
   const p = ALC_POTIONS[id.split(':')[1]], m = POTENCY[gradeOf(id)!]
   const e = p.effect
   if ('heal' in e) return { heal: draughtHeal(gradeOf(id)!, 100) }   // M78: a chunk of max HP by grade (D 25% .. S 75%), shown at the base 100 HP; drink() scales by the keeper's real max
   if ('mana' in e) return { mana: Math.round(e.mana * m) }
+  if ('regen' in e) return { regen: STARWELL_REGEN(gradeOf(id)!), ms: e.ms }   // M366 s2: potency lifts the flow, the span stays 5 min
   // the XP boost's strength is fixed (one Wisdom buff, alchemy.ts) and potency makes it LAST longer: a D runs 8 min, an S 14
   return { xp: e.xp, ms: Math.round(e.ms * m) }
 }

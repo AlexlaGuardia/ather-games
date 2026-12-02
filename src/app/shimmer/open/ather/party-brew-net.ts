@@ -11,7 +11,8 @@ import { selfPlayerId } from '../../play3d/multiplayer'
 import { getInv, setInv } from '../shared/bag'
 import { give, take, itemDef, type Inv } from '../shared/inventory'
 import { hudSay } from '../shared/hud-say'
-import { ALC_POTIONS, type Have } from './alchemy-set'
+import { ALC_POTIONS, levelLock, type Have } from './alchemy-set'
+import { openLevel } from './forestry'
 import { boonAt } from './alchemist-boon'
 import { loadVillage } from './moglins'
 import { currentVisit, isVisiting, subscribeVisit, type Visit } from './plot-visit'
@@ -67,6 +68,7 @@ export function openPartyBrew(potion: string): boolean {
   if (isVisiting()) return false
   const cur = loadHost()
   if (cur && !cur.poured) { hudSay('A brewing is already going on your plot.', 'info', 4); return false }
+  const lock = levelLock(potion, openLevel('alchemy')); if (lock) { hudSay(lock, 'info', 4); return false }   // M366 s2: the host's level opens it
   const b = openBrewing(selfPlayerId(), potion); if (!b) return false
   setHost(b); hudSay(`A brewing of ${ALC_POTIONS[potion].name} is open. Your chord can take the steps at the stations.`, 'info', 5); return true
 }

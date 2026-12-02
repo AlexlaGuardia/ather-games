@@ -15,10 +15,15 @@
 //   so the copy cannot drift silently (PATTERNS: never trust a hand-kept mirror; make it a checked one).
 import type { Job } from './furniture'
 import { keeperKey } from '@/lib/keeper-local'
-import { isAlcPotion, effectOf, alcName, gradeOf } from './alchemy-set'
+import { isAlcPotion, effectOf, alcName, gradeOf, STARWELL_REGEN } from './alchemy-set'
+import { GRADES, type Grade } from './farming'
 import { ECON, draughtHeal } from '../shared/vitals-economy'
 
-export type BuffId = 'starlight' | 'ather_flow' | 'wisdom'
+// M366 s2: a Starwell Elixir's buff is kept PER GRADE (`starwell_<G>`, its strength is the grade's): the save stays a flat
+// id -> until map, and drinking one clears any other grade's (a second bottle refreshes, it never stacks).
+export type StarwellBuff = `starwell_${Grade}`
+export type BuffId = 'starlight' | 'ather_flow' | 'wisdom' | StarwellBuff
+export const starwellBuff = (g: Grade): StarwellBuff => `starwell_${g}`
 export interface PotionRow {
   name: string
   blurb: string
@@ -28,7 +33,7 @@ export interface PotionRow {
   /** instant mana */
   mana?: number
   /** a timed buff */
-  buff?: { id: Exclude<BuffId, 'wisdom'>; ms: number }   // the engine's buffs (BUFF_DEFS); Wisdom is the alchemy set's own
+  buff?: { id: Exclude<BuffId, 'wisdom' | StarwellBuff>; ms: number }   // the engine's buffs (BUFF_DEFS); Wisdom is the alchemy set's own
 }
 export const STARLIGHT_XP = 1.5
 /** M57: the alchemy set's XP potion (alchemy-set.ts › wisdom): +25%, its grade sets how long */
@@ -50,7 +55,10 @@ export const POTIONS: Readonly<Record<string, PotionRow>> = {
     recipe: [{ id: 'ather_crystal', n: 1 }, { id: 'crystallized_sap', n: 2 }, { id: 'pure_mana_core', n: 3 }], makes: 1, buff: { id: 'ather_flow', ms: 10 * 60_000 },
   },
 }
-export const BUFF_NAME: Readonly<Record<BuffId, string>> = { starlight: 'Starlight', ather_flow: 'Ather Flow', wisdom: 'Wisdom' }
+export const BUFF_NAME: Readonly<Record<BuffId, string>> = {
+  starlight: 'Starlight', ather_flow: 'Ather Flow', wisdom: 'Wisdom',
+  starwell_D: 'Starwell', starwell_C: 'Starwell', starwell_B: 'Starwell', starwell_A: 'Starwell', starwell_S: 'Starwell',   // M366 s2 (placeholder, @lark)
+}
 export const isPotion = (id: string | null | undefined): id is string => !!id && (id in POTIONS || isAlcPotion(id))
 
 /** The cauldron's jobs, in the order a keeper reaches them. */
@@ -63,6 +71,14 @@ export const buffOn = (b: Buffs, id: BuffId, now = Date.now()) => buffLeft(b, id
 /** Drinking a buff potion sets its clock to a fresh span; a second bottle refreshes, it never stacks. */
 export const withBuff = (b: Buffs, id: BuffId, ms: number, now = Date.now()): Buffs => ({ ...b, [id]: now + ms })
 
+/** M366 s2: the mana-regen multiplier the buffs give now: the stronger of Ather Flow and a Starwell, never stacked (the XP
+ *  buffs' rule, page.tsx). 1 = no buff. The page hands this to the cast hook's refill (use-casts.ts flow). */
+export function flowMult(b: Buffs, now = Date.now()): number {
+  let m = buffOn(b, 'ather_flow', now) ? OPEN_FLOW_MULT : 1
+  for (const g of GRADES) if (buffOn(b, starwellBuff(g), now)) m = Math.max(m, STARWELL_REGEN(g))
+  return m
+}
+
 export type Drink = { ok: true; mana?: number; heal?: number; buffs: Buffs; line: string } | { ok: false; why: string }
 /** What drinking `id` does now. Refuses a tonic at a full bar (it would be wasted). The page spends the bottle on ok. */
 /** `hpMax` = the keeper's max health (a Health Salve heals a share of it, M78). */
@@ -74,6 +90,10 @@ export function drink(id: string, mana: { cur: number; max: number }, buffs: Buf
       return { ok: true, mana: Math.min(mana.max, mana.cur + e.mana), buffs, line: `${name} · +${Math.round(Math.min(e.mana, mana.max - mana.cur))} mana` }
     }
     if ('heal' in e) { const h = draughtHeal(gradeOf(id)!, hpMax); return { ok: true, heal: h, buffs, line: `${name} · +${h}` } }   // the page checks the Wilds + health first
+    if ('regen' in e) {   // M366 s2: Starwell, mana regen x(1 + 0.5 x potency) for 5 min; a fresh bottle replaces any running grade
+      const nb: Buffs = { ...buffs }; for (const g of GRADES) delete nb[starwellBuff(g)]
+      return { ok: true, buffs: withBuff(nb, starwellBuff(gradeOf(id)!), e.ms, now), line: `${name} · mana flows ×${e.regen.toFixed(2).replace(/0$/, '')} for ${Math.round(e.ms / 60_000)} min` }
+    }
     return { ok: true, buffs: withBuff(buffs, 'wisdom', e.ms, now), line: `${name} · Wisdom for ${Math.round(e.ms / 60_000)} min` }
   }
   const p = POTIONS[id]

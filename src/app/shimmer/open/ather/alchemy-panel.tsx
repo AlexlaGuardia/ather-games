@@ -10,7 +10,8 @@ import { give, take, itemDef, type Inv } from '../shared/inventory'
 import { hudSay } from '../shared/hud-say'
 import { preserveMadeToast } from './lines-30c'   // SIGNED 11-30c 2b
 import { useWideLayout, wideSingle } from './wide-panel'   // M199
-import { ALC_STATIONS, ALC_POTIONS, ALC_POTION_ORDER, INTERMEDIATES, stepsAt, chainOf, pickFor, gradeFrom, gradeOrNull, fills, type AlcStation, type Have } from './alchemy-set'
+import { ALC_STATIONS, ALC_POTIONS, ALC_POTION_ORDER, INTERMEDIATES, stepsAt, chainOf, pickFor, gradeFrom, gradeOrNull, fills, levelLock, type AlcStation, type Have } from './alchemy-set'
+import { openLevel } from './forestry'   // M366 s2: the Starwell Elixir's Alchemy 7 gate
 import { loadRuns, saveRuns, startRun, collectRun, runFrac, runLeft, type Runs } from './alchemy-runs'
 import { extraBottles } from './alchemist-boon'
 import { perkBonus } from '../shared/companion'   // M273 s2: Sporebloom, the Alchemy Mana'mal's passive
@@ -67,6 +68,7 @@ export function AlchemyPanel({ pid, station, onClose, footer, boon }: { pid: str
   }, [run, now, runs, pid, boon])
 
   const start = (potion: string, k: number) => {
+    if (levelLock(potion, openLevel('alchemy'))) return   // M366 s2
     const s = startRun(loadRuns(), pid, potion, k, haveOf(getInv()), Date.now()); if (!s) return
     let bag: Inv | null = getInv()
     for (const x of s.spend) { bag = bag && take(bag, x.id, x.n) }
@@ -103,13 +105,14 @@ export function AlchemyPanel({ pid, station, onClose, footer, boon }: { pid: str
   const work = <>
         <div style={{ display: 'grid', gap: 8 }}>
           {steps.map(({ potion, k, step }) => {
-            const p = ALC_POTIONS[potion], last = k === p.steps.length - 1, pick = pickFor(step, have)
+            const p = ALC_POTIONS[potion], last = k === p.steps.length - 1, lock = levelLock(potion, openLevel('alchemy')), pick = lock ? null : pickFor(step, have)   // M366 s2: a level gate
             const outName = last ? `${p.name} × ${p.makes}` : INTERMEDIATES[step.out]
             return (
               <div key={`${potion}:${k}`} data-alc-step={`${potion}:${k}`} data-can={pick ? 1 : 0} style={{ display: 'grid', gap: 4, padding: '8px 10px', borderRadius: 12, background: 'rgba(58,39,22,.06)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <div style={{ fontSize: 13.5, fontWeight: 700, color: H.ink }}>{outName}</div>
                   <div style={{ fontSize: 11, color: H.inkSoft }}>for the {p.name}</div>
+                  {lock && <div data-alc-lock={potion} style={{ fontSize: 11, fontWeight: 700, color: '#a0522d' }}>{lock}</div>}
                   <span data-act="alc-start" style={{ marginLeft: 'auto' }}>
                     <HearthButton small primary disabled={!pick || !!run} onClick={() => start(potion, k)}>{def.verb}</HearthButton>
                   </span>

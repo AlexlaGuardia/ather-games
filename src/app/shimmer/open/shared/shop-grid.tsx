@@ -23,7 +23,7 @@ import { isAlcPotion, effectOf } from '../ather/alchemy-set'
 export function effectLine(itemId: string): string | undefined {
   const e = isAlcPotion(itemId) ? effectOf(itemId) : null
   if (!e) return undefined
-  return 'heal' in e ? `Heals ${e.heal}.` : 'mana' in e ? `Restores ${e.mana} mana.` : `Gathering XP +${Math.round(e.xp * 100)}% for ${Math.round(e.ms / 60_000)} min.`
+  return 'heal' in e ? `Heals ${e.heal}.` : 'mana' in e ? `Restores ${e.mana} mana.` : 'regen' in e ? `Mana comes back ×${e.regen} as fast for ${Math.round(e.ms / 60_000)} min.` : `Gathering XP +${Math.round(e.xp * 100)}% for ${Math.round(e.ms / 60_000)} min.`
 }
 
 export interface ShopItem {

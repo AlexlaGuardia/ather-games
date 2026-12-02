@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Potion bag icons: code-drawn SVGs (32x32) in public/open/icons/, in the waymark.svg idiom.
 
-Run: python3 tools/art/potion_icons.py   (rewrites the 3 files)
+Run: python3 tools/art/potion_icons.py   (rewrites every file in ICONS)
 
 The open world's brews (src/app/shimmer/open/ather/alchemy.ts): a stoppered clay-and-glass bottle, cord at the neck (no metal),
 the brew lit from within (the LIGHT LAW: fluid mana glows). Colours follow each brew's buff in engine/potion-effects.ts
@@ -41,6 +41,8 @@ ICONS = {
     'potion-health': ('Health Draught: golden dew and rinnscale dust; it heals.', bottle('#e0574a', '#ffb070', 'round')),
     'potion-mana': ('Mana Draught: shard dust steeped with dewdrop gel; mana back.', bottle('#4a7fe0', '#8fb8ff', 'flask')),
     'potion-wisdom': ('Starlight Tincture: gathering XP lifted.', bottle('#b8a4ff', '#c8b8ff', 'tall')),
+    # M366 s2 the Starwell Elixir (canon glossary: 'Deep blue, swirling with light'): the potion style tinted DEEP blue, a pale glow.
+    'potion-starwell': ('Starwell Elixir: starbloom, a pure core and starwillow sap; mana flows back faster.', bottle('#1f3a9e', '#9fb8ff', 'round')),
 }
 
 if __name__ == '__main__':

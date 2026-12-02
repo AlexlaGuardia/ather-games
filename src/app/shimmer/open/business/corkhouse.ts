@@ -6,7 +6,7 @@ import { ALC_POTIONS, POTENCY, gradeOf, isAlcPotion } from '../ather/alchemy-set
 import { take, type Inv } from '../shared/inventory'
 import type { Ledger } from '../trade'
 
-export const CORK_BASE: Readonly<Record<string, number>> = { health: 60, mana: 60, wisdom: 90 }
+export const CORK_BASE: Readonly<Record<string, number>> = { health: 60, mana: 60, wisdom: 90, starwell: 150 }   // M366 s2: Starwell = the high tier (Alchemy 7, a deep-Wilds bloom)
 /** what the Corkhouse pays for ONE bottle of this id, or null when it is not a bottle it buys */
 export function corkPrice(id: string): number | null {
   if (!isAlcPotion(id)) return null
