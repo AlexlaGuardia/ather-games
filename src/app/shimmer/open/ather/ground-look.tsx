@@ -18,7 +18,7 @@ import { useSyncExternalStore } from 'react'
 import * as THREE from 'three'
 import { paintFor, TOP } from '../../voxel3d/tex/tiles'
 import { MAT } from '../../voxel/depth'
-import { defaultGrass2Weights, dominantShare, WMAP_RES, WMAP_M } from './ground2-weights'
+import { defaultGrass2Weights, dominantShare, grass2Url, WMAP_RES, WMAP_M } from './ground2-weights'
 
 export type Look = 'flat' | 'toon' | 'tiles'
 export const LOOKS: Look[] = ['flat', 'toon', 'tiles']
@@ -81,9 +81,10 @@ function groundTiles() {
 // read by the shader with linear filtering + a noise wobble, so transitions are soft and never square; it repeats
 // over a zone (the default fill is periodic). M367's Creative brush writes into `GroundWeightMap.data` + `markDirty()`.
 // Only the grass layer's TOP faces change; path / loam / stone / cliff skirts keep today's tiles.
-export const GROUND2 = typeof window !== 'undefined' && (() => { try { return new URLSearchParams(location.search).get('ground2') === '1' } catch { return false } })()
+// M286 s3: ?ground2=A|B|C picks a tuft-SHAPE concept strip instead (grass2Url); ?ground2=1 stays the s2 strip.
+export const GRASS2_URL = typeof window !== 'undefined' ? (() => { try { return grass2Url(new URLSearchParams(location.search).get('ground2')) } catch { return null } })() : null
+export const GROUND2 = !!GRASS2_URL
 export const GRASS2_TILE_M = 4
-export const GRASS2_URL = '/open/ground2/grass2.webp'
 const G2_PX = 1024
 export class GroundWeightMap {
   readonly tex: THREE.DataTexture
@@ -132,10 +133,10 @@ function loadGrass2() {
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.generateMipmaps = true; tex.anisotropy = 2; tex.needsUpdate = true
     G2U.uGrass2.value = tex; G2U.uG2On.value = 1
     // read by scripts/m286g2-ground-check.mts: the strip landed and which variants lead the active map
-    ;(window as unknown as { __ground2?: unknown }).__ground2 = { loaded: true, layers: tex.image.depth, px: tex.image.width, shares: dominantShare(groundWeightMap().data),
+    ;(window as unknown as { __ground2?: unknown }).__ground2 = { loaded: true, url: GRASS2_URL, layers: tex.image.depth, px: tex.image.width, shares: dominantShare(groundWeightMap().data),
       /** same-page A/B for the check: the mix off (today's grass) without a reload */ on: (v: boolean) => { G2U.uG2On.value = v ? 1 : 0 } }
   }
-  img.src = GRASS2_URL
+  img.src = GRASS2_URL ?? ''
 }
 const G2_DECL = '\nuniform highp sampler2DArray uGrass2;\nuniform float uG2On;\nuniform float uG2TileM;\nuniform sampler2D uWMap;\nuniform vec4 uWRect;\n' +
   'vec2 g2r(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }\n'

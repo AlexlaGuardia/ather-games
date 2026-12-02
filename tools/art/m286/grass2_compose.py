@@ -2,12 +2,17 @@
 The base is a periodic (FFT-filtered) grain, so it wraps; each finished tile is then scaled to the SAME mean colour, today's
 grass mean (sRGB 79,156,58 = paintFor(MAT.TOPSOIL) mean), so the four blend without a value or hue jump.
   python3 grass2_compose.py RENDERDIR OUTDIR
-  -> OUTDIR/grass2-{clumps,empty,light,stones}.png (1024, for the sheet) + public/open/ground2/grass2.webp (the 4 stacked, ship)"""
+  -> OUTDIR/grass2-{clumps,empty,light,stones}.png (1024, for the sheet) + public/open/ground2/grass2.webp (the 4 stacked, ship)
+M286 s3: python3 grass2_compose.py RENDERDIR OUTDIR A|B|C  -> public/open/ground2/grass2-{a,b,c}.webp: the clumps + light tiles
+re-composed from that shape's renders; empty + stones are the s2 layers, copied out of grass2.webp unchanged."""
 import os, sys
 import numpy as np
 from PIL import Image
 
 R, OUT = sys.argv[1], sys.argv[2]; os.makedirs(OUT, exist_ok=True)
+SHAPE = sys.argv[3] if len(sys.argv) > 3 else None
+ship = '/root/ather-games/public/open/ground2'
+s2 = np.asarray(Image.open(f'{ship}/grass2.webp').convert('RGB')) if SHAPE else None
 N = 1024
 VARIANTS = ['clumps', 'empty', 'light', 'stones']   # layer order in the shipped strip = weight-map channel order (R G B A)
 TARGET = np.array([79, 156, 58], np.float32)
@@ -30,7 +35,10 @@ def lin(a): a = a / 255; return np.where(a <= 0.04045, a / 12.92, ((a + 0.055) /
 def srgb(a): return np.where(a <= 0.0031308, a * 12.92, 1.055 * np.power(np.maximum(a, 0), 1 / 2.4) - 0.055) * 255
 
 out_tiles = []
-for v in VARIANTS:
+for li, v in enumerate(VARIANTS):
+    if SHAPE and v in ('empty', 'stones'):   # s3: unchanged from s2
+        t = s2[li * N:(li + 1) * N].copy(); out_tiles.append(t)
+        Image.fromarray(t).save(f'{OUT}/grass2-{v}.png', optimize=True); print(v, 'from s2'); continue
     a = lin(base)
     p = f'{R}/{v}.png'
     if os.path.exists(p):
@@ -43,6 +51,8 @@ for v in VARIANTS:
     Image.fromarray(t).save(f'{OUT}/grass2-{v}.png', optimize=True)
     print(v, 'mean', t.reshape(-1, 3).mean(0).round(1), 'lum sd', (t @ [0.2126, 0.7152, 0.0722]).std().round(1))
 strip = np.concatenate(out_tiles, 0)
-ship = '/root/ather-games/public/open/ground2'; os.makedirs(ship, exist_ok=True)
-Image.fromarray(strip).save(f'{ship}/grass2.webp', quality=86, method=6)
-print('strip', os.path.getsize(f'{ship}/grass2.webp') // 1024, 'KB')
+os.makedirs(ship, exist_ok=True)
+dst = f'{ship}/grass2-{SHAPE.lower()}.webp' if SHAPE else f'{ship}/grass2.webp'
+Q = int(os.environ.get('Q', '86'))
+Image.fromarray(strip).save(dst, quality=Q, method=6)
+print('strip', dst, os.path.getsize(dst) // 1024, 'KB', 'q', Q)

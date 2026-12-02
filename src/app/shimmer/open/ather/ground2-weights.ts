@@ -5,6 +5,14 @@
 // map tiles onto itself with no seam wherever a zone is larger than the map. M367's Creative brush writes into the same bytes.
 
 export const GRASS2_VARIANTS = ['clumps', 'empty', 'light', 'stones'] as const
+/** M286 s3 (Alex 12-02: the s2 tufts read as flat LEAVES): three tuft-SHAPE concepts, same mix / green / shader.
+ * ?ground2=1 = the s2 strip (leaf tufts); ?ground2=A|B|C = A fine fanned blades, B short dark-root strokes, C mixed heights +
+ * seed heads (clumps + light re-rendered, empty + stones = s2's). Anything else = off. */
+export function grass2Url(param: string | null | undefined): string | null {
+  if (param === '1') return '/open/ground2/grass2.webp'
+  const s = (param ?? '').toUpperCase()
+  return s === 'A' || s === 'B' || s === 'C' ? `/open/ground2/grass2-${s.toLowerCase()}.webp` : null
+}
 export type Grass2Variant = typeof GRASS2_VARIANTS[number]
 /** Default map: 128 texels over 128 m (1 texel a metre), repeating. */
 export const WMAP_RES = 128

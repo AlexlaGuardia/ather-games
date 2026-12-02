@@ -2,7 +2,7 @@
 // rare, deterministic, and it WRAPS (the shader repeats it over any zone, so an edge mismatch would be a straight seam).
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { defaultGrass2Weights, dominantShare, periodicNoise, WMAP_RES } from './ground2-weights'
+import { defaultGrass2Weights, dominantShare, grass2Url, periodicNoise, WMAP_RES } from './ground2-weights'
 let pass = 0, fail = 0
 const ok = (c: boolean, m: string) => { if (c) pass++; else { fail++; console.log('  FAIL', m) } }
 
@@ -37,6 +37,17 @@ ok(inner < 80, `transitions soft: largest 1 m step ${inner}/255`)
   const at = /const G2_AT = '([^']+)'/.exec(src)?.[1]
   ok(!!at && src.split(at).length - 1 === 2, 'G2_AT is one F_TILE line, verbatim')
   ok(/GROUND2 && l === 'tiles' \? '-g2'/.test(src), 'flag on compiles its own program (cache key)')
+}
+// M286 s3: the flag value picks the strip; the default (no param / anything else) stays OFF, '1' stays s2's strip
+{
+  ok(grass2Url(null) === null && grass2Url('') === null && grass2Url('0') === null && grass2Url('D') === null, 'no / unknown flag = off')
+  ok(grass2Url('1') === '/open/ground2/grass2.webp', "'1' = the s2 strip")
+  ok(grass2Url('A') === '/open/ground2/grass2-a.webp' && grass2Url('b') === '/open/ground2/grass2-b.webp' && grass2Url('C') === '/open/ground2/grass2-c.webp', 'A/B/C = their concept strips')
+  const pub = join(__dirname, '../../../../../public')
+  for (const f of ['grass2', 'grass2-a', 'grass2-b', 'grass2-c']) {
+    let sz = 0; try { sz = readFileSync(join(pub, `open/ground2/${f}.webp`)).length } catch { /* missing */ }
+    ok(sz > 50_000 && sz <= 280_000, `${f}.webp shipped within s2's budget (${sz} B)`)
+  }
 }
 console.log(`ground2-weights: ${pass} pass, ${fail} fail`)
 if (fail) process.exit(1)

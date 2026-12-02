@@ -2,12 +2,18 @@
 (every clump / stone is placed in the unit tile and copied at the 8 wrap offsets; the ortho camera sees exactly one tile).
 Objects only, over a shadow catcher with a transparent film: grass2_compose.py lays them on ONE shared base green, so the
 four tiles share colour + value and blend into each other.
-  /opt/blender/blender -b -P grass2_render.py -- OUTDIR VARIANT   (VARIANT = clumps | empty | light | stones)"""
+  /opt/blender/blender -b -P grass2_render.py -- OUTDIR VARIANT [SHAPE]   (VARIANT = clumps | empty | light | stones)
+M286 s3 (Alex 12-02: the s2 tufts read as green LEAVES laid flat): SHAPE picks the tuft shape, everything else stays.
+  leaf = s2 (default) · A = fine pointed blades fanning up from a tight base, sheared obliquely so blade LENGTH shows
+  B = short dense strokes, dark roots + light tips · C = mixed blade heights + a few seed heads
+The oblique shear (y += z * SHEAR) keeps the ground 1:1 under the ortho camera, so tiles stay seamless."""
 import sys, math, random
 import bpy
 
 argv = sys.argv[sys.argv.index('--') + 1:]
 OUT, VAR = argv[0], argv[1]
+SHAPE = argv[2] if len(argv) > 2 else 'leaf'
+SHEAR = {'leaf': 0.0, 'A': 0.55, 'B': 0.3, 'C': 0.5}[SHAPE]
 rng = random.Random({'clumps': 286, 'empty': 1, 'light': 2862, 'stones': 28620}[VAR])
 S = lambda c: tuple(((v / 255) / 12.92 if v / 255 <= 0.04045 else ((v / 255 + 0.055) / 1.055) ** 2.4) for v in c)  # sRGB -> linear
 
@@ -42,6 +48,52 @@ def emit(vs, fs, cs, mi):
     for f in fs: faces.append(tuple(i + o for i in f)); mats.append(mi)
 
 DARK, TIP = (34, 84, 26), (156, 210, 84)
+def blade(bx, by, a, lean, curl, L, wd, segs, dark, tip, hue, gamma=0.85):
+    """one tapered blade: rises from (bx, by) toward angle a, leaning `lean` from vertical, curling `curl` more at the tip"""
+    dx, dy = math.cos(a), math.sin(a); px, py = -dy, dx
+    vs, cs = [], []
+    for s in range(segs + 1):
+        t = s / segs; ln = lean + t * curl
+        r = L * t; x = bx + dx * math.sin(ln) * r; y = by + dy * math.sin(ln) * r; z = math.cos(ln) * r * 0.9
+        hw = wd * (1 - t) ** 0.8 * 0.5
+        c = tuple(min(1, (d + (tt - d) * t ** gamma) / 255 * (1 + hue * (1 if i == 0 else -0.5))) for i, (d, tt) in enumerate(zip(dark, tip)))
+        c = S(tuple(v * 255 for v in c)) + (1,)
+        vs += [(x + px * hw, y + py * hw + z * SHEAR, z), (x - px * hw, y - py * hw + z * SHEAR, z)]; cs += [c, c]
+    emit(vs, [(2 * s, 2 * s + 1, 2 * s + 3, 2 * s + 2) for s in range(segs)], cs, 0)
+
+def seed_head(bx, by, a, lean, L, hue):
+    """C: a thin straw stalk with a small oval head at the top"""
+    blade(bx, by, a, lean, 0.15, L, 0.006, 4, (60, 92, 30), (176, 172, 96), hue)
+    t = math.sin(lean + 0.15); hx, hy, hz = bx + math.cos(a) * t * L, by + math.sin(a) * t * L, math.cos(lean + 0.15) * L * 0.9
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=8, ring_count=5, radius=1)
+    o = bpy.context.object; me = o.data; vs, cs = [], []
+    for v in me.vertices:
+        x, y, z = v.co.x * 0.006, v.co.y * 0.006, v.co.z * 0.016
+        xr, zr = x * math.cos(lean) + z * math.sin(lean), -x * math.sin(lean) + z * math.cos(lean)
+        x2, y2 = xr * math.cos(a) - y * math.sin(a), xr * math.sin(a) + y * math.cos(a)
+        vs.append((hx + x2, hy + y2 + (hz + zr) * SHEAR, hz + zr)); cs.append(S((196, 184, 112)) + (1,))
+    fs = [tuple(p.vertices) for p in me.polygons]; bpy.data.objects.remove(o); emit(vs, fs, cs, 0)
+
+def tuft(cx, cy, size, blades):
+    """s3 shapes: grass that reads as GRASS from above-ish, not leaves"""
+    hue = rng.uniform(-0.06, 0.06)
+    for k in range(blades):
+        a = k / blades * math.tau + rng.uniform(-0.4, 0.4)
+        if SHAPE == 'A':   # fine pointed blades fanning from a tight base
+            rr = size * rng.uniform(0, 0.08); ba = rng.uniform(0, math.tau)
+            blade(cx + math.cos(ba) * rr, cy + math.sin(ba) * rr, a, math.radians(rng.uniform(10, 42)), 0.4,
+                  size * rng.uniform(0.75, 1.15), size * rng.uniform(0.07, 0.1), 5, (30, 74, 22), (150, 206, 80), hue)
+        elif SHAPE == 'B':  # short dense strokes: very dark root, bright tip
+            rr = size * rng.uniform(0, 0.35); ba = rng.uniform(0, math.tau)
+            blade(cx + math.cos(ba) * rr, cy + math.sin(ba) * rr, a, math.radians(rng.uniform(15, 40)), 0.25,
+                  size * rng.uniform(0.4, 0.6), size * rng.uniform(0.08, 0.12), 3, (18, 52, 16), (172, 222, 96), hue, 0.6)
+        else:               # C: mixed heights, a few long ones + seed heads
+            rr = size * rng.uniform(0, 0.12); ba = rng.uniform(0, math.tau); long_ = rng.random() < 0.25
+            blade(cx + math.cos(ba) * rr, cy + math.sin(ba) * rr, a, math.radians(rng.uniform(8, 45)), 0.35,
+                  size * (rng.uniform(1.0, 1.5) if long_ else rng.uniform(0.35, 0.7)), size * rng.uniform(0.06, 0.09), 5, (30, 76, 22), (146, 200, 78), hue)
+    if SHAPE == 'C' and rng.random() < 0.3:
+        for _ in range(rng.randint(1, 2)): seed_head(cx, cy, rng.uniform(0, math.tau), math.radians(rng.uniform(15, 35)), size * rng.uniform(1.2, 1.6), hue)
+
 def clump(cx, cy, size, blades):
     hue = rng.uniform(-0.06, 0.06)
     for k in range(blades):
@@ -90,9 +142,17 @@ def scatter(n, mind):
 
 items = []
 if VAR == 'clumps':
-    for p in scatter(58, 0.1): items.append(('c', p, rng.uniform(0.075, 0.105), rng.randint(16, 22)))
+    if SHAPE == 'leaf':
+        for p in scatter(58, 0.1): items.append(('c', p, rng.uniform(0.075, 0.105), rng.randint(16, 22)))
+    elif SHAPE == 'B':   # more, smaller, denser
+        for p in scatter(110, 0.07): items.append(('t', p, rng.uniform(0.04, 0.06), rng.randint(26, 36)))
+    else:
+        for p in scatter(70, 0.09): items.append(('t', p, rng.uniform(0.05, 0.075), rng.randint(22, 30)))
 elif VAR == 'light':
-    for p in scatter(18, 0.18): items.append(('c', p, rng.uniform(0.05, 0.07), rng.randint(10, 14)))
+    if SHAPE == 'leaf':
+        for p in scatter(18, 0.18): items.append(('c', p, rng.uniform(0.05, 0.07), rng.randint(10, 14)))
+    else:
+        for p in scatter(22, 0.16): items.append(('t', p, rng.uniform(0.035, 0.05), rng.randint(12, 18)))
 elif VAR == 'stones':
     for p in scatter(5, 0.3):
         items.append(('s', p, rng.uniform(0.04, 0.06)))
@@ -103,7 +163,10 @@ for ox in (-1, 0, 1):
         for it in items:
             x, y = it[1][0] + ox, it[1][1] + oy
             if -0.15 < x < 1.15 and -0.15 < y < 1.15:
-                (clump(x, y, it[2], it[3]) if it[0] == 'c' else stone(x, y, it[2]))
+                st = rng.getstate()   # s3: each wrap copy of an item is built from the same draws, so the copies match exactly
+                if SHAPE != 'leaf': rng.seed(int(it[1][0] * 1e6) * 1000003 + int(it[1][1] * 1e6) + ord(SHAPE) * 7919 + len(VAR))
+                (clump(x, y, it[2], it[3]) if it[0] == 'c' else tuft(x, y, it[2], it[3]) if it[0] == 't' else stone(x, y, it[2]))
+                rng.setstate(st)
 
 if verts:
     me = bpy.data.meshes.new('g'); me.from_pydata(verts, [], faces); me.update()
