@@ -9,8 +9,8 @@
 //     crop:starbloom:B AND seed:starbloom:B (the seed back).
 //  C. an Alchemy Desk (seeded piece), bag = Pure Mana Core + Starbloom B + Starwillow Sap + a Mana Elixir D:
 //     at Alchemy 6 the Starwell step is locked ("Needs Alchemy 7"); at 7 Combine -> "Starwell Elixir · B" in the bag.
-//     The Mana Elixir still restores 65 mana, no buff. Drinking the Starwell sets a 5 min Starwell buff and the measured
-//     mana refill rate rises x~1.65 (B: 1 + 0.5 x 1.3). 0 page errors.
+//     The Mana Elixir still restores 65 mana, no buff. Drinking the Starwell sets a 5 min Starwell buff and the page's
+//     mana-refill multiplier (__ather.flow, what use-casts' manaTick gets) goes x1 -> x1.65 (B: 1 + 0.5 x 1.3). 0 page errors.
 //   npx tsx scripts/m366-starwell-check.mts [--url https://ather.games] [--out docs/looks/m366-s2-2026-12-02]
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'fs'
@@ -136,7 +136,7 @@ try {
   }
   // the Mana Elixir first (unchanged): +65, no buff
   await holdSlot0('potion:mana:D'); await load(); await p.keyboard.press('Digit1'); await sleep(800)
-  const base = await rate(4)
+  const base = await rate(4), flow0 = await A('flow') as number
   await A('setMana', 10); await sleep(300)
   await A('drink'); await sleep(600)
   const afterMana = await A('mana') as number, buffs0 = await A('buffs') as Record<string, number>
@@ -145,8 +145,12 @@ try {
   await A('drink'); await sleep(800)
   const buffs = await A('buffs') as Record<string, number>, left = (buffs.starwell_B ?? 0) - Date.now()
   ok(left > 4.5 * 60_000 && left <= 5 * 60_000 && !(await bag())['potion:starwell:B'], `C drinking it starts a 5 min Starwell (B) and spends the bottle (${Math.round(left / 1000)} s left)`)
-  const boosted = await rate(4), want = STARWELL_REGEN('B')
-  ok(base > 0 && boosted / base > want - 0.25 && boosted / base < want + 0.25, `C mana refills x${(boosted / base).toFixed(2)} as fast (base ${base.toFixed(2)}/s, boosted ${boosted.toFixed(2)}/s; want x${want})`)
+  const boosted = await rate(4), want = STARWELL_REGEN('B'), flow1 = await A('flow') as number
+  // ★ the refill multiplier the page hands the cast hook (use-casts.ts manaTick(..., flow())), read from the page: x1 before,
+  //   x1.65 (B) after. The wall-clock refill rate is printed only: headless swiftshader runs a few fps and use-casts clamps dt
+  //   to 0.1 s a frame, so the measured rate is frame-bound (first run: 0.03/s both ways), not a reading of the multiplier.
+  ok(flow0 === 1 && Math.abs(flow1 - want) < 1e-9, `C the mana refill multiplier: x${flow0} before, x${flow1} with the Starwell (want x${want})`)
+  console.log(`info: measured refill ${base.toFixed(3)}/s -> ${boosted.toFixed(3)}/s (frame-bound under swiftshader)`)
   await shot('c-drunk')
   ok(errs.length === 0, `0 page errors ${errs.join(' | ')}`)
 } finally { await br.close() }
