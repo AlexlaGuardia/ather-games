@@ -355,7 +355,6 @@
   "licence": "CC0 (Kenney audio packs); ElevenLabs Creator plan (commercial)",
   "vol": 0.5,
   "picks": [
-   "/sfx/kenney/cloth1.ogg",
    "/sfx/kenney/cloth2.ogg",
    "/sfx/kenney/cloth3.ogg",
    "/sfx/kenney/cloth4.ogg"
@@ -793,7 +792,10 @@
    "/sfx/el/step-sand-el-1.mp3"
   ],
   "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)",
-  "vol": 0.5
+  "vol": 0.5,
+  "picks": [
+   "/sfx/el/step-sand-el-1.mp3"
+  ]
  },
  {
   "id": "step-snow",
@@ -809,7 +811,10 @@
    "/sfx/el/step-snow-el-1.mp3"
   ],
   "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)",
-  "vol": 0.5
+  "vol": 0.5,
+  "picks": [
+   "/sfx/kenney/step-snow-k-2.ogg"
+  ]
  },
  {
   "id": "step-water-shallow",
@@ -825,7 +830,10 @@
    "/sfx/sonniss/step-water-shallow-s-1.ogg",
    "/sfx/sonniss/step-water-shallow-s-2.ogg"
   ],
-  "vol": 0.5
+  "vol": 0.5,
+  "picks": [
+   "/sfx/el/step-water-shallow-el-1.mp3"
+  ]
  },
  {
   "id": "step-water-deep",
@@ -857,7 +865,10 @@
    "/sfx/sonniss/water-enter-s-1.ogg",
    "/sfx/sonniss/water-enter-s-2.ogg"
   ],
-  "vol": 0.5
+  "vol": 0.5,
+  "picks": [
+   "/sfx/el/water-enter-el-1.mp3"
+  ]
  },
  {
   "id": "water-exit",
@@ -873,7 +884,10 @@
    "/sfx/sonniss/water-exit-s-1.ogg",
    "/sfx/sonniss/water-exit-s-2.ogg"
   ],
-  "vol": 0.5
+  "vol": 0.5,
+  "picks": [
+   "/sfx/el/water-exit-el-1.mp3"
+  ]
  },
  {
   "id": "land-water",
@@ -889,7 +903,10 @@
    "/sfx/sonniss/land-water-s-1.ogg",
    "/sfx/sonniss/land-water-s-2.ogg"
   ],
-  "vol": 0.5
+  "vol": 0.5,
+  "picks": [
+   "/sfx/el/land-water-el-1.mp3"
+  ]
  },
  {
   "id": "land-hard",
@@ -921,7 +938,10 @@
    "/sfx/sonniss/jump-water-s-1.ogg",
    "/sfx/sonniss/jump-water-s-2.ogg"
   ],
-  "vol": 0.5
+  "vol": 0.5,
+  "picks": [
+   "/sfx/sonniss/jump-water-s-1.ogg"
+  ]
  },
  {
   "id": "sprint-step",
@@ -937,7 +957,10 @@
    "/sfx/el/sprint-step-el-1.mp3"
   ],
   "licence": "CC0 (Kenney: RPG Audio); ElevenLabs Creator plan (commercial)",
-  "vol": 0.5
+  "vol": 0.5,
+  "picks": [
+   "/sfx/el/sprint-step-el-1.mp3"
+  ]
  },
  {
   "id": "sprint-breath",
@@ -968,12 +991,15 @@
    "/sfx/el/sprint-start-el-1.mp3"
   ],
   "licence": "CC0 (Kenney: RPG Audio); ElevenLabs Creator plan (commercial)",
-  "vol": 0.5
+  "vol": 0.5,
+  "picks": [
+   "/sfx/el/sprint-start-el-1.mp3"
+  ]
  },
  {
   "id": "slide-stop",
   "area": "movement",
-  "status": "nay",
+  "status": "yay",
   "note": "M337: Kenney CC0 takes (Impact Sounds, RPG Audio) | M337: ElevenLabs take 1 (0.6s).. theres a bad one mixed in here a xylopone or something",
   "desc": "Slide ends: scuff to a halt",
   "source": "cc0",
@@ -984,7 +1010,10 @@
    "/sfx/el/slide-stop-el-1.mp3"
   ],
   "licence": "CC0 (Kenney: Impact Sounds, RPG Audio); ElevenLabs Creator plan (commercial)",
-  "vol": 0.5
+  "vol": 0.5,
+  "picks": [
+   "/sfx/kenney/slide-stop-k-1.ogg"
+  ]
  },
  {
   "id": "stumble",
@@ -1000,7 +1029,10 @@
    "/sfx/el/stumble-el-1.mp3"
   ],
   "licence": "CC0 (Kenney: Impact Sounds, RPG Audio); ElevenLabs Creator plan (commercial)",
-  "vol": 0.5
+  "vol": 0.5,
+  "picks": [
+   "/sfx/kenney/stumble-k-2.ogg"
+  ]
  },
  {
   "id": "step-grass-sprint",
@@ -1016,7 +1048,10 @@
    "/sfx/el/step-grass-sprint-el-1.mp3"
   ],
   "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)",
-  "vol": 0.5
+  "vol": 0.5,
+  "picks": [
+   "/sfx/el/step-grass-sprint-el-1.mp3"
+  ]
  },
  {
   "id": "step-stone-sprint",
@@ -1032,7 +1067,10 @@
    "/sfx/el/step-stone-sprint-el-1.mp3"
   ],
   "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)",
-  "vol": 0.5
+  "vol": 0.5,
+  "picks": [
+   "/sfx/el/step-stone-sprint-el-1.mp3"
+  ]
  },
  {
   "id": "step-wood-sprint",
@@ -1048,7 +1086,10 @@
    "/sfx/el/step-wood-sprint-el-1.mp3"
   ],
   "licence": "CC0 (Kenney: Impact Sounds); ElevenLabs Creator plan (commercial)",
-  "vol": 0.5
+  "vol": 0.5,
+  "picks": [
+   "/sfx/el/step-wood-sprint-el-1.mp3"
+  ]
  },
  {
   "id": "gun-repeater-fire",
