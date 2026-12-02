@@ -214,7 +214,10 @@ if (SW) { const step = +(SW.split('=')[1] ?? 8), LIFTS = (process.env.LIFTS ?? '
           for (let d = 1; d <= 3; d++) { if (!up && !M(i + d * W)) up = d; if (!dn && !M(i - d * W)) dn = d; if (!lf && !M(i - d)) lf = d; if (!rt && !M(i + d)) rt = d }
           // inside the ground, not a notch in the far silhouette: ground again 8 and 16 px further up the screen
           if (((up && dn && up + dn <= 4) || (lf && rt && lf + rt <= 4)) && y + 16 < H && !M(i + 8 * W) && !M(i + 16 * W)) { n++; if (P.length < 8) P.push(xx, H - 1 - y) } }
-        if (n) out.push({ lift, yaw: +yaw.toFixed(2), pitch, n, P, png: n ? r.domElement.toDataURL('image/png') : null })
+        // where it lies: the ray through the first hit pixel, marched to the ground (A.ground) = the world spot of the hole
+        const wp: number[] = []; for (let h = 0; h < Math.min(P.length, 8); h += 2) { const V = c.position.constructor, d = new V((P[h] + 0.5) / W * 2 - 1, -((P[h + 1] + 0.5) / H * 2 - 1), 0.5).unproject(c).sub(c.position).normalize()
+          for (let t = 0.5; t < 400; t += 0.05) { const px = c.position.x + d.x * t, py = c.position.y + d.y * t, pz = c.position.z + d.z * t; if (py <= A.ground(px, pz)) { wp.push(+px.toFixed(2), +py.toFixed(2), +pz.toFixed(2)); break } } }
+        if (n) out.push({ lift, yaw: +yaw.toFixed(2), pitch, n, P, wp, png: n ? r.domElement.toDataURL('image/png') : null })
       }
       for (const o of hid) o.visible = true
       for (const [o, m] of swaps) { o.material.dispose(); o.material = m }
@@ -224,7 +227,7 @@ if (SW) { const step = +(SW.split('=')[1] ?? 8), LIFTS = (process.env.LIFTS ?? '
     sweep.eyes += res.eyes
     for (const h of res.out) { sweep.px += h.n; const f = `${dir}/sweep-${x}_${z}_${h.lift}_${h.yaw}_${h.pitch}.png`
       if (h.png && sweep.hits.length < 40) (await import('node:fs')).writeFileSync(f, Buffer.from(h.png.split(',')[1], 'base64'))
-      sweep.hits.push({ at: [x, z, h.lift, h.yaw, h.pitch], px: h.n, f }); console.log('  crack px', h.n, 'at', x, z, 'lift', h.lift, 'yaw', h.yaw, 'pitch', h.pitch, 'first', JSON.stringify(h.P), f) } }
+      sweep.hits.push({ at: [x, z, h.lift, h.yaw, h.pitch], px: h.n, f }); console.log('  crack px', h.n, 'world', JSON.stringify(h.wp), 'at', x, z, 'lift', h.lift, 'yaw', h.yaw, 'pitch', h.pitch, 'first', JSON.stringify(h.P), f) } }
   console.log(`sweep: ${sweep.eyes} eyes, ${sweep.px} crack px in ${sweep.hits.length} frames`) }
 const fails: string[] = [], ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails.push(m) }
 ok(r.meshes.length === (PAIR ? 3 : CLUSTER ? 5 : 2), `ground meshes: own island + meadow${PAIR ? ' + 1 mate' : CLUSTER ? ' + 3 mates' : ''} (${r.meshes.length})`)
