@@ -108,6 +108,17 @@ const r = await p.evaluate(() => {
   return { overlap, ov, meshes, tris: tris.length, exactBoundary, interiorUnshared: cracks.length, nearMiss, cracks, all: tris }
 })
 const TR = r.all as number[][]; delete (r as any).all
+// --near=x,z,r: every ground triangle (skirts too) with a vertex within r m of x,z, f32 world, to read a hole the sweep located
+const NR = process.argv.find(a => a.startsWith('--near='))
+if (NR) { const [nx, nz, rr] = NR.slice(7).split(',').map(Number)
+  console.log('NEAR', JSON.stringify(await p.evaluate((nx: number, nz: number, rr: number) => {
+    const pr = (window as any).__probe; let s: any = null, best = -1
+    for (const sc of pr.scenes) { let n = 0; sc.traverse(() => n++); if (n > best) { best = n; s = sc } }
+    const out: any[] = []; s.traverse((o: any) => { if (!o.isMesh || !o.userData?.gladeGround || !o.visible) return
+      const pos = o.geometry.attributes.position, idx = o.geometry.index, n = idx ? idx.count : pos.count
+      for (let k = 0; k < n; k += 3) { const v = [0, 1, 2].map(j => { const i = idx ? idx.getX(k + j) : k + j; return [pos.getX(i), pos.getY(i), pos.getZ(i)] })
+        if (v.some(q => Math.hypot(q[0] - nx, q[2] - nz) <= rr)) out.push([o.id, ...v.flat().map(x => Math.fround(x))]) } })
+    return out }, nx, nz, rr))) }
 if (process.argv.includes('--dump')) console.log('DUMP', JSON.stringify(await p.evaluate(() => {
   const pr = (window as any).__probe; let s: any = null, best = -1
   for (const sc of pr.scenes) { let n = 0; sc.traverse(() => n++); if (n > best) { best = n; s = sc } }
