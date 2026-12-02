@@ -77,7 +77,9 @@ export function inFrame(v: SpawnView, x: number, y: number, z: number, margin = 
   const nx = (m[0] * x + m[4] * y + m[8] * z + m[12]) / w, ny = (m[1] * x + m[5] * y + m[9] * z + m[13]) / w, nz = (m[2] * x + m[6] * y + m[10] * z + m[14]) / w
   return Math.abs(nx) <= 1 + margin && Math.abs(ny) <= 1 + margin && nz <= 1
 }
-/** Does the land's relief stand between a and b? (march ~0.75 m steps; the ends' first/last metre are skipped: the eye's own
+/** a crest must stand this far over the sightline to hide (a graze is not cover: a march between samples might miss it) */
+export const RELIEF_COVER = 0.3
+/** Does the land's relief stand between a and b (by RELIEF_COVER)? (march ~0.75 m steps; the ends' first/last metre are skipped: the eye's own
  *  ground and the body's own footing are not a wall) */
 export function reliefBlocks(heightAt: (x: number, z: number) => number, ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean {
   const L = Math.hypot(bx - ax, bz - az), n = Math.max(2, Math.ceil(L / 0.75))
@@ -85,7 +87,7 @@ export function reliefBlocks(heightAt: (x: number, z: number) => number, ax: num
     const t = i / n, d = t * L
     if (d < 1 || L - d < 1) continue
     const x = ax + (bx - ax) * t, z = az + (bz - az) * t, g = heightAt(x, z)
-    if (Number.isFinite(g) && g > ay + (by - ay) * t) return true
+    if (Number.isFinite(g) && g > ay + (by - ay) * t + RELIEF_COVER) return true
   }
   return false
 }

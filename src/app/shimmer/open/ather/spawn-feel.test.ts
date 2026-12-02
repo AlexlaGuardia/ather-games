@@ -112,6 +112,8 @@ const V0 = viewOf(0, 0, 0)   // at the origin looking +z
   const HILL = { heightAt: (_x: number, z: number) => z > 12 && z < 18 ? 6 : 0, walkable: () => true } as unknown as Terrain
   ok(!seenAt(V0, HILL, 0, 30) && reliefBlocks(HILL.heightAt, 0, 1.6, 0, 0, 0.2, 30), 'behind a hill = not seen (the relief is a wall)')
   ok(!reliefBlocks(FLAT.heightAt, 0, 1.6, 0, 0, 0.2, 30), 'flat ground blocks nothing')
+  { const graze = (_x: number, z: number) => z > 14 && z < 15 ? 1.0 + 0.15 : 0   // the eye-to-feet line is ~1.0 m high at z 14.5
+    ok(!reliefBlocks(graze, 0, 1.6, 0, 0, 0.2, 30) && reliefBlocks((x, z) => graze(x, z) + 0.4, 0, 1.6, 0, 0, 0.2, 30), 'a crest grazing the sightline is not cover; 0.3 m over it is') }
   // a floater's head is high: a 2.2 m wall hides a shambler, a floater's head shows over it
   const MID = { ...FLAT, structures: () => [{ x0: -30, x1: 30, y0: 0, y1: 2.2, z0: 10, z1: 12 }] } as unknown as Terrain
   ok(!seenAt(V0, MID, 0, 30) && seenAt(V0, MID, 0, 30, FLOATER.hover), 'hover: a floater head over a mid wall is seen, a shambler is not')
