@@ -17,7 +17,7 @@ mkdirSync(out, { recursive: true })
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
-const br = await puppeteer.launch({ protocolTimeout: 600000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio'] })
+const br = await puppeteer.launch({ protocolTimeout: 1500000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio'] })
 const errs: string[] = []
 const nums: Record<string, number | string> = {}
 try {
@@ -259,22 +259,36 @@ try {
         await run(0.3, '({ throttle: 1, steer: 0, handbrake: false })')
         await kp.evaluate(() => (window as any).__drive.rushFill(1))
         await kp.screenshot({ path: `${out}/rush-full.png` })
-        const s1 = await run(1.2, '({ throttle: 1, steer: 0, handbrake: false, rush: true })')
-        const mid = await meterEl()
-        await kp.screenshot({ path: `${out}/rush-burn.png` })
-        const s2 = await run(6, '({ throttle: 1, steer: 0, handbrake: false, rush: false })')
-        const s = [...s1, ...s2.map(q => ({ ...q, t: q.t + s1[s1.length - 1].t }))]
+        // ONE continuous run in GAME time (M326 play-M326rush 12-02): Shift held for the first 36 frames (1.2 s), then let go.
+        // The old leg split it in two runs with a meterEl + screenshot between them, but the game's own rAF loop keeps
+        // stepping the virtual clock while the page is idle, so every frame of that gap burned meter UNSAMPLED (a ~3 fps
+        // edesk screenshot = ~6 frames: the burn read 2.80 s for a 3.00 s burst)
+        await kp.evaluate(() => { (window as any).__k = 0 })
+        const s = await run(7.2, '((globalThis.__k = (globalThis.__k || 0) + 1), { throttle: 1, steer: 0, handbrake: false, rush: globalThis.__k <= 36 })')
         const dtF = s[1].t - s[0].t, burnT = s.filter(q => q.rb).length * dtF
         const iPk = s.reduce((b, q, i) => (q.fwd > s[b].fwd ? i : b), 0), peak = s[iPk].fwd
         const lastBurn = s.map(q => q.rb).lastIndexOf(true), endT = lastBurn >= 0 ? s[lastBurn].t : 0
         const after = s.find(q => q.t >= endT + 3) ?? s[s.length - 1]
         nums.rushStart = +s[0].fwd.toFixed(2); nums.rushPeakMph = +mph(peak); nums.rushBurnT = +burnT.toFixed(2); nums.rushAfter3sMph = +mph(after.fwd)
-        console.log(`  rush: start ${mph(s[0].fwd)} mph, peak ${mph(peak)} mph at ${s[iPk].t.toFixed(2)} s, burned ${burnT.toFixed(2)} s, 3 s after ${mph(after.fwd)} mph; HUD punch mid-burn ${mid?.on}`)
+        console.log(`  rush: start ${mph(s[0].fwd)} mph, peak ${mph(peak)} mph at ${s[iPk].t.toFixed(2)} s, burned ${burnT.toFixed(2)} s, 3 s after ${mph(after.fwd)} mph`)
         ok(peak > top * 1.06, `Rush lifts speed above stock vmax: peak ${mph(peak)} mph > ${mph(top)} x 1.06`)
         ok(Math.abs(burnT - dl.rushTime) < 0.2, `the burst lasts the set time: ${burnT.toFixed(2)} s (rushTime ${dl.rushTime})`)
         ok(after.fwd < peak - 2, `then returns: ${mph(after.fwd)} mph 3 s after < peak ${mph(peak)}`)
+        // empties: the meter the frame the burn ends (not 4 s later, when a hop or a slide off the straight may have
+        // charged it again, which is Rush working as designed)
+        const endS = lastBurn >= 0 ? s[lastBurn + 1] : undefined
+        const tail = s.slice(lastBurn + 1)
+        nums.rushMeterAtEnd = endS?.rm ?? 'never'; nums.rushMeterRunEnd = +(s[s.length - 1].rm ?? -1).toFixed(3)
+        console.log(`  rush: meter ${endS?.rm} the frame the burn ends; ${(s[s.length - 1].rm ?? 0).toFixed(3)} at run end (${tail.filter(q => q.drift).length} drift frames, max ${Math.max(...tail.map(q => q.y)).toFixed(1)} m y after)`)
+        ok(!!endS && endS.rb === false && endS.rm === 0, `the burst empties the meter: ${endS?.rm} the frame it ends (at ${endS?.t.toFixed(2)} s)`)
+        // the HUD punch: a second burst from full, read mid-burn (its timing is not measured, so a slow screenshot is fine)
+        await tp(road.ax, road.az, road.yaw, top)
+        await kp.evaluate(() => (window as any).__drive.rushFill(1))
+        await run(1.2, '({ throttle: 1, steer: 0, handbrake: false, rush: true })')
+        const mid = await meterEl()
+        await kp.screenshot({ path: `${out}/rush-burn.png` })
+        await run(0.1, '({ throttle: 0, steer: 0, handbrake: false, rush: false })')
         ok(!!mid && mid.on > 0.5, `HUD punch while burning (${mid?.on}; drives FOV + streaks)`)
-        ok((s[s.length - 1].rm ?? 1) === 0, 'the burst empties the meter')
       }
       // R3 off road costs top speed: 4 s full throttle from stock top on the straight vs on the flat off road
       if (road && off) {
