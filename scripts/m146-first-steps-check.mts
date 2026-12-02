@@ -100,23 +100,28 @@ async function open(seed?: Record<string, unknown>, born = false) {
     ok(await poll(() => p.evaluate(() => !!(window as any).__ather.combat().champ), 60000), 'its champion wakes')
     await poll(() => p.evaluate(() => (window as any).__ather.combat().champ?.state !== 'rise'), 90000)
     const breakIt = async () => {
-      await p.evaluate(() => { const c = (window as any).__ather.combat(); c.keeper.hp = c.keeper.maxHp; const ch = c.champ; ch.hp = 1; ch.state = 'recover'; ch.t = 30 })
-      for (let r = 0; r < 4; r++) {   // play-M351s3: W11 (first damage) PAUSES the fight under its card: let go, complete it, go on
-      await p.waitForFunction(() => {
+      const bar0 = await p.evaluate(() => (window as any).__ather.combat().champ?.bar ?? -1)
+      for (let r = 0; r < 4; r++) {   // play-M351s3: a walkthrough card up (W11 PAUSES the fight): let go, complete it, go on
+      await p.waitForFunction((b0: number) => {
         const c = (window as any).__ather.combat(), ch = c.champ
         if ((window as any).__walk?.()?.step) return true
-        if (!ch || ch.state === 'submerge') return true
+        if (!ch || ch.state === 'submerge' || ch.bar !== b0) return true
         c.keeper.hp = c.keeper.maxHp; c.keeper.sinceShot = 99; c.keeper.ammo = 12; c.keeper.reloading = 0; c.keeper.bloom = 0
-        c.rounds.push({ x: ch.x, y: ch.y + 1.7, z: ch.z + 6, vx: 0, vy: 0, vz: -40, life: 1, dmg: 10, crit: 16 })
+        if (ch.state !== 'rise' && ch.state !== 'home') { ch.hp = Math.min(ch.hp, 1); if (!ch.tearing && ch.state !== 'recover') { ch.state = 'recover'; ch.t = 30 } }
+        const big = ch.root !== undefined, by = !big ? 1.7 : ch.root === 0 ? 2.65 : 3.0, bz = !big ? 0 : ch.root === 0 ? 1.25 : 0.75
+        const x = ch.x + Math.sin(ch.yaw) * bz, z = ch.z + Math.cos(ch.yaw) * bz
+        c.rounds.push({ x, y: ch.y + by, z: z + 0.3, vx: 0, vy: 0, vz: -2, life: 1, dmg: 10, crit: 16 })
         return false
-      }, { timeout: 60000, polling: 400 })
+      }, { timeout: 150000, polling: 400 }, bar0).catch(async (e) => { console.log('  breakIt stuck:', JSON.stringify(await p.evaluate(() => { const c = (window as any).__ather.combat(), ch = c.champ; return { champ: ch && { state: ch.state, hp: ch.hp, bar: ch.bar, t: ch.t, root: ch.root, tearing: ch.tearing }, walk: (window as any).__walk?.() ?? null, keeperHp: c.keeper?.hp, rounds: c.rounds?.length } }).catch(() => null))); throw e })
       if (!(await p.evaluate(() => (window as any).__walk?.()?.step))) break
       await completeWalk(p) }
     }
+    /** hittable again (or gone): the old champion rises out of its submerge; the reworked one only staggers */
+    const back = (bar: number) => pastWalk(p, new Function(`const ch = window.__ather.combat().champ; return !ch || (ch.bar === ${bar} && ch.state !== 'submerge' && ch.state !== 'rise')`) as () => unknown)
     await breakIt()
-    await pastWalk(p, () => { const ch = (window as any).__ather.combat().champ; return ch && ch.state !== 'submerge' })   // M351 s3: a W11 card (fight paused) is finished on the way
+    await back(1)
     await breakIt()
-    await pastWalk(p, () => { const ch = (window as any).__ather.combat().champ; return ch && ch.state !== 'submerge' && ch.bar === 2 })
+    await back(2)
     await breakIt()
     ok(await poll(() => p.evaluate(() => !(window as any).__ather.combat().champ), 60000), 'the big one is down')
   }
