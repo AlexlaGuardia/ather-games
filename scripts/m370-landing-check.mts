@@ -11,7 +11,10 @@
 //   7. tapping TRY NOW lands on /magi, and /magi answers 200. 0 page errors throughout.
 //   npx tsx scripts/m370-landing-check.mts [--url https://ather.games] [--out docs/looks/m370-2026-12-02] [--tag after]
 import puppeteer, { type Page, type Browser } from 'puppeteer-core'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
+const CANON_LINES = readFileSync('/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-02f.md', 'utf8')
+const SIGNED_LINE = 'A tavern game of spirit cards. Plays right on your phone.'
+const SIGNED_NOTE = 'The world needs a desktop'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, '')
 const out = flag('--out', 'docs/looks/m370-2026-12-02'); mkdirSync(out, { recursive: true })
@@ -71,6 +74,13 @@ async function leg(br: Browser, phone: boolean) {
     }
   })
   ok(magi.title === 'Magi', `${name}: Magi section headline = '${magi.title}'`)
+  // signed copy (Alex 12-02, athernyx lines-batch 12-02f MAIN), word for word against the canon file
+  const copy = await p.evaluate(() => ({
+    text: (document.querySelector('[data-testid="magi-section"]') as HTMLElement | null)?.textContent ?? '',
+    note: document.querySelector('[data-testid="play-desktop-note"]')?.textContent?.trim() ?? '',
+  }))
+  for (const s of [SIGNED_LINE, 'The card game', 'Work in progress', 'Try now']) ok(CANON_LINES.includes('`' + s + '`') && copy.text.includes(s), `${name}: Magi section shows signed '${s}'`)
+  ok(CANON_LINES.includes('`' + SIGNED_NOTE + '`') && copy.note === SIGNED_NOTE, `${name}: hero desktop note = signed '${copy.note}'`)
   ok(magi.wip, `${name}: work-in-progress tag present`)
   ok(magi.n === 1 && magi.href === '/magi' && /try now/i.test(magi.label), `${name}: one TRY NOW (${magi.n}) -> ${magi.href} ('${magi.label}')`)
 

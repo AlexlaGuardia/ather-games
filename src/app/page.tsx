@@ -53,15 +53,15 @@ const DEVLOG = [
 // touch-only device the hero swaps Play for a desktop note and points at Magi; same signal as the M305 card
 // (a coarse primary pointer and NO fine pointer anywhere = touch-only), as a CSS media query so there is no flash and no
 // client JS. A browser that reports no pointer at all (headless, some remote desktops) keeps Play.
-// @lark DRAFT: every visible line in MAGI_COPY and the two hero labels below are plain placeholders until @lark signs them.
+// SIGNED by Alex 2026-12-02 (athernyx CANON/game/shimmer-lines-batch-2026-12-02f.md, MAIN column): MAGI_COPY + the two hero labels.
 const MAGI_HREF = "/magi";
 const MAGI_COPY = {
   kicker: "The card game",
-  line: "Quick hands of spirit cards. Plays right on your phone.",
+  line: "A tavern game of spirit cards. Plays right on your phone.",
   wip: "Work in progress",
   cta: "Try now",
 };
-const PHONE_PLAY_NOTE = "Play on desktop";
+const PHONE_PLAY_NOTE = "The world needs a desktop";
 const PHONE_TRY_MAGI = "Try Magi";
 // A fanned hand, centre card last so it sits on top. [art, rotation deg, x offset as a fraction of a card width]
 const MAGI_HAND: [string, number, number][] = [
