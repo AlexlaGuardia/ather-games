@@ -117,9 +117,14 @@ ok(S?.length === 6 && S.every((s, n) => n === 0 || Math.abs((s.x0 + s.x1) / 2 - 
     w.__m360rOn = true; requestAnimationFrame(f) })
   const who = await p.evaluate(() => { const s = (window as any).__ather.state(); return { x: s.px, y: s.py, z: s.pz, stance: (window as any).__ather.stance?.()?.kind } })
   await p.mouse.down(); await sleep(250); await p.mouse.up(); await sleep(2000)
-  const rs = await p.evaluate(() => { const w = window as any; w.__m360rOn = false; return [...w.__m360r.values()].map((o: any) => ({ ...o, d: Math.hypot(o.x - o.fx, o.z - o.fz), at: w.__tower.at?.(o.x, o.y, o.z, 0.12) ?? [] })) }) as { x: number; y: number; z: number; fy: number; d: number; at: string[] }[]
+  const rs = await p.evaluate(() => { const w = window as any; w.__m360rOn = false; return [...w.__m360r.values()].map((o: any) => {
+    // its last seen spot is a frame before it stopped (a round moves metres a frame): march on along its line to the part it met
+    const L = Math.hypot(o.x - o.fx, o.y - o.fy, o.z - o.fz) || 1, ux = (o.x - o.fx) / L, uy = (o.y - o.fy) / L, uz = (o.z - o.fz) / L
+    let at: string[] = [], ahead = 0
+    for (let s = 0; s <= 8 && !at.length; s += 0.05) { at = w.__tower.at?.(o.x + ux * s, o.y + uy * s, o.z + uz * s, 0.02) ?? []; ahead = s }
+    return { ...o, d: Math.hypot(o.x - o.fx, o.z - o.fz), at, ahead } }) }) as { x: number; y: number; z: number; fy: number; d: number; at: string[]; ahead: number }[]
   const best = rs.sort((a, b) => b.d - a.d)[0]
-  console.log(`   floor 2 shot from (${who.x.toFixed(1)}, ${who.y.toFixed(1)}, ${who.z.toFixed(1)}) stance ${who.stance}: ${rs.length} rounds; furthest ${best ? `${best.d.toFixed(1)} m to (${best.x.toFixed(1)}, ${best.y.toFixed(1)}, ${best.z.toFixed(1)}) on [${best.at.join(',')}]` : 'none'}`)
+  console.log(`   floor 2 shot from (${who.x.toFixed(1)}, ${who.y.toFixed(1)}, ${who.z.toFixed(1)}) stance ${who.stance}: ${rs.length} rounds; furthest ${best ? `${best.d.toFixed(1)} m to (${best.x.toFixed(1)}, ${best.y.toFixed(1)}, ${best.z.toFixed(1)}) ; the next part on its line ${best.ahead.toFixed(2)} m on: [${best.at.join(',')}]` : 'none'}`)
   ok(Math.abs(who.y - FY[2]) < 0.3, `t6. the keeper stands on floor 2 (y ${who.y.toFixed(2)}, floor ${FY[2].toFixed(2)})`)
   ok(!!best && best.d > 3 && best.y < FY[3] - 0.5 && best.at.some(k => k.endsWith('@2') || k.endsWith('@3')), `t6. the round flew ${best?.d.toFixed(1)} m across floor 2 and stopped on a floor-2 part [${best?.at.join(',')}]`)
   await p.evaluate(() => (window as any).__ather.tp((window as any).__ather.state().px, (window as any).__ather.state().pz))
