@@ -59,7 +59,7 @@ ok(want.reloadTime < rep.reloadTime && Math.abs(want.reloadPay! - ECON.reloadMan
   // a reload spends exactly reloadPay from the keeper's bar
   const spent = await p.evaluate(() => { const c = (window as any).__ather.combat(); c.keeper.ammo = 0; c.keeper.reloading = 0; const m = c.mana; const before = m.cur; c.events.length = 0
     const host = (window as any).__ather; return { before, has: typeof host.reloadNow === 'function' } })
-  await p.keyboard.down('KeyR'); await wait(80); await p.keyboard.up('KeyR'); await wait(600)
+  await p.keyboard.down('KeyE'); await wait(100); await p.keyboard.up('KeyE'); await wait(600)   // M176 (ef995b63): E reloads, R is the stance's
   const after = await p.evaluate(() => (window as any).__ather.combat().mana.cur)
   ok(Math.abs(spent.before - after - want.reloadPay!) < 1e-6, `a reload spent ${(spent.before - after).toFixed(3)} mana (want ${want.reloadPay})`)
   await p.close()
@@ -124,6 +124,7 @@ const openIdris = async () => {
   await goTo()
   ok(await poll(async () => (await answers()).includes(DOOR_ASK.idris), 15000), `the Temple's answers carry Idris: ${(await answers()).join(' / ')}`)
   await answer(DOOR_ASK.idris)
+  await answer('…')   // 89c91694: Idony's reply bubble (DOOR_REPLY.idris) stands between the ask and Idris's panel
   ok(await poll(async () => !!(await p.$('[data-panel="idris-panel"]')), 15000), "Idris's counter opens")
 }
   const startMarks = await marks()
