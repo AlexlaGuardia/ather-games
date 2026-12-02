@@ -626,7 +626,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
     const f = sf.current = newSpiritFight(Date.now() >>> 0); setLiveFight(f)
     const g = window as unknown as { __spiritFight?: unknown }
     g.__spiritFight = () => ({ on: f.on, n: f.n, helps: f.helps, keeperDealt: f.keeperDealt, spiritDealt: f.spiritDealt, target: f.target, seen: { ...f.seen }, dials: { ...FIGHT },
-      minds: [...f.minds].map(([id, m]) => ({ id, joined: m.joined, want: m.want, goal: m.goal, coming: m.coming, chase: m.chase ? m.chase.id : null })), slots: Object.fromEntries(f.slots),
+      minds: [...f.minds].map(([id, m]) => ({ id, joined: m.joined, want: m.want, goal: m.goal, coming: m.coming, chase: m.chase ? m.chase.id : null })), slots: Object.fromEntries(f.slots), t: f.t, at: { ...f.at },
       spirits: liveSpirits().map(s => ({ id: s.id, x: s.x, y: s.y, z: s.z })), log: [...sfLog.current] })   // checks' hook: READ only
     return () => { sf.current = null; c.current.lures = undefined; setLiveFight(null); delete g.__spiritFight }
   }, [spirits])

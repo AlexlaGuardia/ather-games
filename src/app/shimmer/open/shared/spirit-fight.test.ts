@@ -79,6 +79,33 @@ function fight(o: Opt = {}) {
   for (let seed = 1; seed <= 6; seed++) { const at = [0, 1, 2].map(() => ({ x: 0, z: 2 })); fight({ seed, secs: 30, pos: (i, F) => { const s = F.slots.get('p' + i) ?? { x: i - 1, z: 2 }, p = at[i], d = Math.hypot(s.x - p.x, s.z - p.z), m = Math.min(d, 6 * DT); if (d > 0) { p.x += (s.x - p.x) / d * m; p.z += (s.z - p.z) / d * m } if (F.slots.has('p' + i)) drew++; far = Math.max(far, Math.hypot(p.x, p.z)); return { ...p } } }) }
   ok(drew > 0 && far <= FIGHT.tether, `a fight moves her slot (${drew} frames) and she stays within 10 m (${far.toFixed(1)})`)
 }
+// (4b) M127 2b (12-02): the keeper JUMPS 14 m mid-fight (a set-down, an M357 shove): no fight spot outlives the step that sees him
+//      there. Every slot is within the tether of F.at, and F.at is the feet that step was given.
+{
+  let slotted = 0, staleAfter = 0, offAt = 0, atBad = 0, jumps = 0
+  for (let seed = 1; seed <= 8; seed++) {
+    const C = newCombat(9), F = newSpiritFight(seed), A = spawnHollow(C, FLAT, 0, -8); A.hp = A.maxHp = 1e4
+    const at = [0, 1, 2].map(i => ({ x: i - 1, z: -2 })), k = { x: 0, y: 0, z: 0 }; let hitNext = 0.3, jumped = false
+    for (let t = 0; t < 24; t += DT) {
+      A.x = 0; A.z = -8; A.state = 'stagger'; A.t = 9
+      if (!jumped && t > 4 && F.slots.size > 0) { k.x -= 12; k.z -= 8; jumped = true; jumps++ }   // set down 14 m off mid-fight, while someone holds a spot: the
+        // Hollow is 12 m off him now (inside hitRange, so a held HIT goal would live on), the spots by it are ~12 m off
+      const who: Helper[] = at.map((p, i) => ({ id: 'p' + i, ...p }))
+      const before = healthOf(C), had = F.slots.size
+      stepSpirits(F, C, k, { x: k.x, y: 1.62, z: k.z }, { x: 0, y: 0, z: -1 }, who, DT)
+      if (F.at.x !== k.x || F.at.z !== k.z) atBad++
+      for (const w of who) { const s = F.slots.get(w.id); if (!s) continue; slotted++
+        const d = Math.hypot(w.x - k.x, w.z - k.z); if (d > FIGHT.tether) { if (jumped && had) staleAfter++; offAt++ } }
+      if (t >= hitNext) { hitNext += 0.4; C.rounds.push({ x: A.x, y: 0.85, z: A.z + 1, vx: 0, vy: 0, vz: -40, life: 1, dmg: 10, crit: 10 }) }
+      stepCombat(C, FLAT, k, DT); noteKeeper(F, C, before)
+      // they walk at 6 m/s: to the slot, else to the formation beside the keeper
+      at.forEach((p, i) => { const s = F.slots.get('p' + i) ?? { x: k.x + i - 1, z: k.z + 2 }, d = Math.hypot(s.x - p.x, s.z - p.z), m = Math.min(d, 6 * DT); if (d > 0) { p.x += (s.x - p.x) / d * m; p.z += (s.z - p.z) / d * m } })
+    }
+  }
+  ok(jumps >= 4 && slotted > 0, `the keeper jumped mid-fight with a spot held (${jumps} fights, ${slotted} slot frames)`)
+  ok(offAt === 0 && staleAfter === 0, `no fight spot for a spirit past ${FIGHT.tether} m of the keeper the step saw (${offAt}; ${staleAfter} right after a jump)`)
+  ok(atBad === 0, `F.at is the feet the step was given (${atBad} off)`)
+}
 // (5) not joining = just near; MEND heals; SLOW slows; the fight ends and the formation has her
 {
   let seed = 0; for (let s = 1; s < 5000 && !seed; s++) if (![0, 1, 2].some(i => joins('p' + i, 1, s))) seed = s

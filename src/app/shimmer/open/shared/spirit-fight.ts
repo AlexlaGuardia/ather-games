@@ -112,11 +112,13 @@ export type SpiritFight = {
   seed: number; n: number; on: boolean; quiet: number; t: number; lastHelp: number; helps: number
   keeperDealt: number; spiritDealt: number; frameDealt: number; hp: number
   target: number | null; targetT: number; minds: Map<string, Mind>; slots: Map<string, V & { face: number }>
+  /** where the keeper stood on the last step: every slot is within FIGHT.tether of THIS (the slots are rebuilt each step) */
+  at: V
   /** totals since the page opened (checks read them): what was chosen, how far from the keeper anyone got after settling */
   seen: { hit: number; mend: number; slow: number; nothing: number; onTarget: number; fights: number; joined: number; stayed: number; dealt: number; returns: number; chases: number; chaseSecs: number; chaseMin: number }
 }
 export const newSpiritFight = (seed: number): SpiritFight => ({ seed, n: 0, on: false, quiet: 0, t: 0, lastHelp: -99, helps: 0, keeperDealt: 0, spiritDealt: 0, frameDealt: 0, hp: -1,
-  target: null, targetT: -99, minds: new Map(), slots: new Map(),
+  target: null, targetT: -99, minds: new Map(), slots: new Map(), at: { x: 0, z: 0 },
   seen: { hit: 0, mend: 0, slow: 0, nothing: 0, onTarget: 0, fights: 0, joined: 0, stayed: 0, dealt: 0, returns: 0, chases: 0, chaseSecs: 0, chaseMin: Infinity } })
 
 const dist = (a: V, b: V) => Math.hypot(a.x - b.x, a.z - b.z)
@@ -156,7 +158,7 @@ export function sharedTarget(F: SpiritFight, C: Combat, eye: { x: number; y: num
  *  lands: a Hollow taken to 0 is swept by the next stepCombat with ONE kill event + ONE drop, like any other. */
 export function stepSpirits(F: SpiritFight, C: Combat, feet: { x: number; y: number; z: number }, eye: { x: number; y: number; z: number }, aim: { x: number; y: number; z: number }, spirits: readonly Helper[], dt: number): Done[] {
   const D = FIGHT, out: Done[] = [], k = C.keeper
-  F.t += dt; F.slots.clear(); C.lures = undefined
+  F.t += dt; F.slots.clear(); F.at = { x: feet.x, z: feet.z }; C.lures = undefined
   const lures = new Map<number, V>()
   const hurt = F.hp >= 0 && k.hp < F.hp - 1e-6; F.hp = k.hp
   const engaged = C.hollows.filter(h => h.hp > 0 && ENGAGED(h) && dist(h, feet) < D.engageR)

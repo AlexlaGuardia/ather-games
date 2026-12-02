@@ -149,14 +149,22 @@ try {
   ok(off.slots > 0 && off.hits > 0 && off.out === 0, `2d. a walking keeper, a Hollow 10 m off: they go to it and HIT (${off.slots} slot samples, ${off.hits} HITs in the last), furthest ${off.max.toFixed(1)} m, ${off.out} past 10`)
   const { maxStep: step1, stepAt: step1At } = await D()
   // 2b. the tether: mid-fight the keeper is set down 14 m off: nobody acts until she is back
+  //  12-02 (1202-134103 red, 8 samples): the hook is read between frames (60 ms polls, ~3 fps here), so right after the set-down
+  //  the camera is already 14 m off while the slots are still the last step's. A slot is judged against the keeper THAT STEP saw
+  //  (f.at); a spot past 10.5 m of the LIVE keeper is a fail too once the brain has seen him there (f.at within 1 m of him).
   const tb = await p.evaluate(async () => { const w = window as any, A = w.__ather; w.__m127.mode = 'fight'
     for (let i = 0; i < 100 && !w.__spiritFight().on; i++) await new Promise(r => setTimeout(r, 100))
-    const e = A.camAim(), r0 = w.__spiritFight().seen.returns; A.tp(e.cx + 14, e.cz, 0); let bad = 0, back = -1, far = 0; const g0 = w.__m127.gt
+    const e = A.camAim(), r0 = w.__spiritFight().seen.returns; A.tp(e.cx + 14, e.cz, 0); let bad = 0, back = -1, far = 0, stale = 0, seenK = 0, worst = 0; const g0 = w.__m127.gt
     for (let i = 0; i < 6000 && w.__m127.gt - g0 < 12; i++) { await new Promise(r => setTimeout(r, 60)); const f = w.__spiritFight(), k = A.camAim()
-      for (const s of f.spirits) { const d = Math.hypot(s.x - k.cx, s.z - k.cz); far = Math.max(far, d); if (d > 10.5 && f.slots[s.id]) bad++ }
+      const knows = !!f.at && Math.hypot(f.at.x - k.cx, f.at.z - k.cz) < 1; if (knows) seenK++
+      for (const s of f.spirits) { const d = Math.hypot(s.x - k.cx, s.z - k.cz); far = Math.max(far, d); if (!f.slots[s.id]) continue
+        const da = f.at ? Math.hypot(s.x - f.at.x, s.z - f.at.z) : d; worst = Math.max(worst, Math.min(d, da))
+        if (da > 10.5 || (d > 10.5 && knows)) bad++; else if (d > 10.5) stale++ }
       if (back < 0 && w.__m127.gt - g0 > 0.3 && f.spirits.every((s: any) => Math.hypot(s.x - k.cx, s.z - k.cz) < 6)) back = w.__m127.gt - g0 }
-    return { returns: w.__spiritFight().seen.returns - r0, bad, back, far } })
-  ok(tb.far > 10 && tb.returns >= 1 && tb.bad === 0 && tb.back > 0, `2b. past the tether they only come back (furthest ${tb.far.toFixed(1)} m, ${tb.returns} came back, ${tb.bad} fight spots out there, all within 6 m after ~${tb.back.toFixed(1)} game s)`)
+    return { returns: w.__spiritFight().seen.returns - r0, bad, back, far, stale, seenK, worst } })
+  console.log(`  2b readings: ${JSON.stringify(tb)}`)
+  ok(tb.seenK > 0, `2b. the brain saw the keeper where he was set down (${tb.seenK} samples)`)
+  ok(tb.far > 10 && tb.returns >= 1 && tb.bad === 0 && tb.back > 0, `2b. past the tether they only come back (furthest ${tb.far.toFixed(1)} m, ${tb.returns} came back, ${tb.bad} fight spots out there, ${tb.stale} read before the brain's next step, all within 6 m after ~${tb.back.toFixed(1)} game s)`)
   await p.evaluate(() => { (window as any).__m127.maxStep = 0 })   // the set-down's own catch-up run is not a hand-over
   // 4. the fight over: formation
   await p.evaluate(() => { (window as any).__m127.mode = 'quiet' })
