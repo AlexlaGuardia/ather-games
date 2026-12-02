@@ -117,8 +117,12 @@ export function plantAt(sv: FarmSave, w: Works, inv: Inv, roomId: string, bed: n
 /** Harvest a ready bed. Crops and the seeds that come back go into the room's store; what does not fit goes to the composter;
  *  if the composter is full too, the harvest is refused (the bed stays ready). */
 /** `perk` (M273 s2): the Farming Mana'mal's passive fired (Tuberfind, its label): one more crop, named in the line. */
-export function harvestAt(sv: FarmSave, w: Works, roomId: string, bed: number, now: number, rand: () => number, perk: string | null = null): { ok: true; sv: FarmSave; works: Works; say: string } | { ok: false; why: string } {
+/** `replant` (M377 s2, Alex 12-02: "the moglin will take care of the watering and replanting"): a farmer Moglin is at work
+ *  on the plot (moglins.ts › farmerAtWork), so right after the harvest it plants the bed again with the SAME seed (crop AND
+ *  grade) it held, one taken from the shared store. No such seed in the store = the bed stays empty: never a free seed. */
+export function harvestAt(sv: FarmSave, w: Works, roomId: string, bed: number, now: number, rand: () => number, perk: string | null = null, replant = false): { ok: true; sv: FarmSave; works: Works; say: string; replanted?: boolean } | { ok: false; why: string } {
   if (!storeOf(w, roomId)) return { ok: false, why: 'No farm here.' }
+  const held = farmFor(sv, w, roomId).beds[bed]
   const h0 = harvest(farmFor(sv, w, roomId), bed, now, rand)
   if (!h0.ok) return { ok: false, why: h0.why === 'not ready' ? 'Not ready yet.' : 'Nothing to harvest.' }
   const h = perk ? { ...h0, crops: h0.crops.map((c, i) => (i === 0 ? { ...c, n: c.n + 1 } : c)) } : h0
@@ -129,8 +133,14 @@ export function harvestAt(sv: FarmSave, w: Works, roomId: string, bed: number, n
   if (c.refused.length) return { ok: false, why: 'The store and the composter are both full. Take something out of the store first.' }
   const fed = overflow.reduce((a, o) => a + o.n, 0)
   const crop = h.crops[0]
-  const say = `${perk ? `${perk}! ` : ''}${crop.n} ${crop.id.split(':')[1].replace(/_/g, ' ')} harvested${h.spentDose ? ' · the composter spent a dose' : ''}${fed ? ` · ${fed} went into the composter` : ''}`
-  return { ok: true, sv: withFarm(sv, w, roomId, c.farm), works: withStore(w, roomId, store.stacks), say }
+  let farm = c.farm, stacks = store.stacks, replanted = false
+  if (replant && held) {
+    const seed = seedId(held.crop, held.grade), k = stacks.findIndex(s => s.id === seed)
+    const p = k >= 0 ? plant(farm, bed, seed, now) : null
+    if (p?.ok) { farm = p.farm; stacks = stacks.flatMap((s, i) => (i !== k ? [s] : s.n > 1 ? [{ ...s, n: s.n - 1 }] : [])); replanted = true }
+  }
+  const say = `${perk ? `${perk}! ` : ''}${crop.n} ${crop.id.split(':')[1].replace(/_/g, ' ')} harvested${h.spentDose ? ' · the composter spent a dose' : ''}${fed ? ` · ${fed} went into the composter` : ''}${replanted ? ' · the Moglin replanted the bed' : ''}`
+  return { ok: true, sv: withFarm(sv, w, roomId, farm), works: withStore(w, roomId, stacks), say, ...(replanted ? { replanted } : {}) }
 }
 
 /** Put n of the bag slot's item into the composter (any item). It eats up to its cap; the rest stays in the bag. */

@@ -11,8 +11,9 @@
 // skill. Idle CARPENTER = DEADFALL (fallen tier-1 Goldwood only); idle SMITH gathers nothing, it burns deadfall into
 // CHARCOAL, the deadfall reaching it by room-to-room TRADE. Grades come in CATEGORIES that set how well a Moglin does its
 // trade (crafting speed, gathering yield, and the like). Jin's: categories, scale, rates, caps, which rooms pair.
-// THE FARMER (play 11-18, hub-approved build call): a farmer in the Farm TENDS, never plants or harvests (the beds stay the
-// keeper's skill). Its work is WATERING growing beds from the water tap's tanks (ather/water.ts; no free water, the fold
+// THE FARMER (play 11-18, hub-approved build call): a farmer in the Farm TENDS, never harvests (the harvest stays the
+// keeper's). M377 s2 (Alex 12-02): it REPLANTS what the keeper harvests, the same seed from the shared store (farmroom.ts ›
+// harvestAt; no seed there = the bed stays empty). Its timed work is WATERING growing beds from the water tap's tanks (ather/water.ts; no free water, the fold
 // holds none), as often as its YIELD grade says. No bed to water, or dry tanks = nothing banked.
 //
 // ★ PURE: no React, no DOM except the guarded load/save. Registered in GARDEN_KEY_SPECS (the village is the garden's).
@@ -193,10 +194,15 @@ export function tick(v: Village, w: Works, now = Date.now(), grounds?: Grounds, 
   return { village: { ...v, moglins, lastTick: now }, works, made, grounds: g, tended }
 }
 
+/** M377 s2: a farmer is at work on the plot (keeps a finished Farm room), so it replants what the keeper harvests in ANY
+ *  Farm room (farmroom.ts › harvestAt `replant`). */
+export const farmerAtWork = (v: Pick<Village, 'moglins'>, w: Pick<Works, 'rooms'>, now: number): boolean =>
+  v.moglins.some(m => m.profession === 'farmer' && !!m.room && w.rooms.some(r => r.id === m.room && r.kind === 'farm' && now >= r.doneAt))
+
 /** What a Moglin does in a room, in a line (the bench panel). */
 export function dutyLine(m: MoglinRecord, kind: RoomKind): string {
   if (m.profession === 'carpenter' && kind === 'carpentry') return `Brings in deadfall, about ${Math.round(PER_HOUR(scoreIn(m, kind, 'yield')))} an hour.`
-  if (m.profession === 'farmer' && kind === 'farm') return `Waters your growing beds, up to ${Math.round(PER_HOUR(scoreIn(m, kind, 'yield')))} an hour. Planting and harvesting are yours.`
+  if (m.profession === 'farmer' && kind === 'farm') return `Waters your growing beds, up to ${Math.round(PER_HOUR(scoreIn(m, kind, 'yield')))} an hour. Replants what you harvest, from the store. Harvesting is yours.`
   if (m.profession === 'smith' && kind === 'smith') return `Trades for deadfall from the carpentry room and burns it to charcoal, about ${Math.round(PER_HOUR(scoreIn(m, kind, 'yield')))} an hour.`
   if (stockJobs(kind).length && WORKS_IN[m.profession].includes(kind)) return `Works the room's stockpile from its store: keeps ${RESERVE} of each raw for you, makes up to ${OUT_CAP} of each product. Stock it and there is always something on.`
   return 'Keeps the room. Their trade has no work here yet.'

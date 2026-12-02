@@ -22,6 +22,7 @@ import { useWideLayout, wideSingle } from './wide-panel'
 import { isVisiting, visitFarm, visitWater, subscribeVisit } from './plot-visit'
 import { adoptFarm } from './farmroom'
 import { adoptWater } from './water'
+import { farmerAtWork, loadVillage } from './moglins'   // M377 s2
 
 // ── the store (one farm save per garden; M377: each Farm room its own beds inside it, farmroom.ts › farmFor) ───────────────────────────────────────────────────────────────────────────
 let sv: FarmSave | null = null
@@ -108,7 +109,7 @@ export function FarmPanel({ room, works, setWorks, onClose }: { room: Room; work
     setFarm(m.sv); setWorks(m.works); setInv(m.inv); setPick(null)
   }
   const doHarvest = (i: number) => {
-    const m = harvestAt(currentFarm(), works, r.id, i, farmNow(), Math.random, perkBonus('farming'))
+    const m = harvestAt(currentFarm(), works, r.id, i, farmNow(), Math.random, perkBonus('farming'), !isVisiting() && farmerAtWork(loadVillage(), works, Date.now()))   // M377 s2: the farmer replants
     if (!m.ok) { hudSay(m.why, 'info'); return }
     setFarm(m.sv); setWorks(m.works); hudSay(m.say, 'item', 4)
   }

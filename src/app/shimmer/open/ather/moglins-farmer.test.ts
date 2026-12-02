@@ -78,8 +78,8 @@ const fullTanks = (w: Works, at: number): WaterSave => settle(settle(freshWater(
   const t2 = tick(village(farmer(5, null)), works(1, 1), T0 + H, { farms: { 'farm-1': sixBeds() }, water: fullTanks(works(1, 1), T0) })
   ok(t2.tended === 0, 'a farmer with no room tends nothing')
 }
-// 7. the duty line names the rate and keeps planting/harvest the keeper's
-ok(/6 an hour/.test(dutyLine(farmer(5), 'farm')) && /harvesting are yours/.test(dutyLine(farmer(5), 'farm')), 'duty line: rate + the beds stay yours')
+// 7. the duty line names the rate, the replant (M377 s2) and keeps the harvest the keeper's
+ok(/6 an hour/.test(dutyLine(farmer(5), 'farm')) && /Replants what you harvest/.test(dutyLine(farmer(5), 'farm')) && /Harvesting is yours/.test(dutyLine(farmer(5), 'farm')), 'duty line: rate + replants + the harvest stays yours')
 
 console.log(`moglins-farmer: ${pass}/${fails.length}`)
 if (fails.length) { for (const f of fails) console.log('  FAIL ' + f); process.exit(1) }
