@@ -16,6 +16,7 @@
 //   m156's blow); leg 3's hurt is set on A's sim. Flag-off control: m156-champ-check --alone.
 //   npx tsx scripts/m348-champs-check.mts [--url https://ather.games]
 import puppeteer, { type Page } from 'puppeteer-core'
+import { CHAMP2 } from '../src/app/shimmer/open/ather/champ2'   // M357 flip: the re-gather rate leg 3 allows for
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games')
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -116,14 +117,20 @@ if (!ONLY6) try {
   ok((await fz(a))?.champ?.node === K1.id, '2. A\'s own champion (K1) still up through it')
 
   // 3: A's champion hurt; A closes; C takes it over through the book (three members: not the solo path)
-  await a.evaluate(() => { const h = (window as any).__ather.combat().champ; h.bar = 1; h.hp = 300 })
-  ok(await poll(async () => { const fc = await fz(c); return fc?.champ?.by === IDA && fc.champ.hp === 300 && fc.champ.bar === 1 }, 15000), `3. C draws A's at bar 1, hp 300 (C ${await cs(c)})`)
-  await a.evaluate(() => { const h = (window as any).__ather.combat().champ; h.bar = 1; h.hp = 300 })
+  // M357 flip 12-02: the new champion (champ2, default) RE-GATHERS hp within its bar once unhit (CHAMP2.regatherWait, then
+  // CHAMP2.regather hp/s), so 'unchanged' became 'carried': A holds it quiet (quietT), C must draw bar 1 at 300..300+regrowth, and
+  // after the take-over C's run must keep that bar and hp (+ regrowth), never a fresh bar (the old assert pinned exactly 300).
+  const grow = (s: number) => CHAMP2.regather * s + 1
+  await a.evaluate(() => { const h = (window as any).__ather.combat().champ; h.bar = 1; h.hp = 300; h.quietT = -1e6 })
+  ok(await poll(async () => { const fc = await fz(c); return fc?.champ?.by === IDA && fc.champ.bar === 1 && fc.champ.hp >= 300 && fc.champ.hp <= 300 + grow(1) }, 15000), `3. C draws A's at bar 1, hp 300 (+ <= ${grow(1)} re-gathered) (C ${await cs(c)})`)
+  await a.evaluate(() => { const h = (window as any).__ather.combat().champ; h.bar = 1; h.hp = 300; h.quietT = -1e6 })
+  const hp0 = (await fz(c))?.champ?.hp ?? 300, t0 = Date.now()
   await a.close()
   const took = await poll(async () => { const fc = await fz(c); return fc?.on && fc.champ?.node === K1.id && fc.champ.by === null && fc.ctook > 0 }, 40000)
   const fc3 = await fz(c)
   ok(took > 0, `3. A gone: C runs ${K1.id}'s champion in ${took.toFixed(1)} s, a book take-over (ctook ${fc3?.ctook}, bubbles still on: ${fc3?.on}) (C ${await cs(c)})`)
-  ok(fc3?.champ?.hp === 300 && fc3.champ.bar === 1, `3. its hp and bar unchanged: hp ${fc3?.champ?.hp} bar ${fc3?.champ?.bar} (was 300, 1)`)
+  { const lim = Math.max(hp0, 300) + grow((Date.now() - t0) / 1000)
+    ok(fc3?.champ?.bar === 1 && fc3.champ.hp >= 300 && fc3.champ.hp <= lim, `3. its hp and bar carried: hp ${fc3?.champ?.hp} bar ${fc3?.champ?.bar} (was 300 / drawn ${hp0}, 1; <= ${Math.round(lim)} with re-gather)`) }
   ok(((await ev(c, '__zones', 'log')) as any[]).some(h => h.zone === Z1 && h.from === IDA && h.to === IDC), `3. C's book logs ${Z1} handed A -> C`)
 
   // 5 (M348 s5): the echo never re-raises: C's champion (taken from A) sinks home on C; then A's hand word (as relayed late, inside 12 s)
