@@ -205,6 +205,10 @@ const walkTo = async (k: K, id: string) => { const f = await k.at(id); if (!f) r
 async function talkAt(k: K, id: string): Promise<boolean> {
   const { p } = k
   await walkTo(k, id)
+  // where an E goes: document capture (past every window capture listener) and window bubble (the page's own key handler)
+  await p.evaluate(() => { const w = window as any; if (w.__eProbe) return; w.__eProbe = { doc: 0, bub: 0, def: 0 }
+    document.addEventListener('keydown', e => { if (e.code === 'KeyE') w.__eProbe.doc++ }, true)
+    window.addEventListener('keydown', e => { if (e.code === 'KeyE') { w.__eProbe.bub++; if (e.defaultPrevented) w.__eProbe.def++ } }) })
   for (let tr = 0; tr < 3; tr++) {
     const w = await p.evaluate(() => (window as any).__walk?.() ?? null) as { block: string | null; step: string | null } | null
     if (w?.step) { const d = await completeWalk(p, { closeAfter: true }); console.log(`INFO ${id}: walkthrough ${w.block} ${w.step} was up before E (it holds E): finished with its own input [${d.join(',')}]`) }
@@ -212,7 +216,8 @@ async function talkAt(k: K, id: string): Promise<boolean> {
     if (await poll(async () => (await k.opts()).length > 0, 5000)) return true
     const diag = await p.evaluate(() => ({ walk: (window as any).__walk?.() ?? null, prompt: (document.querySelector('[data-hud="prompt"]') as HTMLElement | null)?.innerText ?? null,
       panel: (window as any).__ather?.panel?.() ?? null, lock: !!document.pointerLockElement, focus: document.activeElement?.tagName ?? null, vis: document.visibilityState,
-      cut: !!document.querySelector('[data-cutscene]'), talkEl: !!document.querySelector('[data-talk-option]') }))
+      cut: !!document.querySelector('[data-cutscene]'), talkEl: !!document.querySelector('[data-talk-option]'), probe: (window as any).__eProbe,
+      near: (() => { const n = (window as any).__ather?.near?.(); return n ? { kind: n.kind, id: n.id ?? n.f ?? null } : null })(), st: (() => { try { const q = (window as any).__ather.state(); return { held: q.held ?? null, stance: q.stance ?? null } } catch { return null } })() }))
     console.log(`INFO ${id}: E #${tr + 1} opened no talk: ${JSON.stringify(diag)}`)
     await p.screenshot({ path: `${out}/p${PART}-noTalk-${id}-${tr + 1}.png` }).catch(() => {})
     await walkTo(k, id)
