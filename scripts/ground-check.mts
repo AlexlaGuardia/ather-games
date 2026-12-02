@@ -13,14 +13,17 @@
 // M67 s1b-3 (12-01): the Glade's path + green left the Wilds in s1b-2 (glade-lots-view.tsx, zone 'glade', GLADE_GREEN in the
 //   Glade's own coords): ather-glade-path is now measured IN the closed Glade (travel { kind: 'glade' }), same spot geometry;
 //   the two shared-path spots are still the Wilds' (travel by waymark, each leg must land in the Wilds).
-//   npx tsx scripts/ground-check.mts [--url https://ather.games] [--ground legacy|layers] [--max 0.004] [--out dir]
+// 12-02 (world-M58nyx): Nyx roads are ribbons by DEFAULT (Alex 12-02); the Nyx leg asserts the page drew what --roads asks
+//   (window.__nyxRoads, continent/page.tsx): no flag = 'ribbon', --roads legacy = 'legacy'. --dump <spot> writes that spot's
+//   creep frames + a mask of the flipped pixels (red) so a flip can be SEEN: z-fight (on an overlay edge) vs a moving thing.
+//   npx tsx scripts/ground-check.mts [--url https://ather.games] [--ground legacy|layers] [--roads ribbon|legacy] [--max 0.004] [--out dir] [--dump name]
 import puppeteer from 'puppeteer-core'
 import sharp from 'sharp'
 import { mkdirSync, readFileSync } from 'fs'
 import { GLADE_GREEN } from '../src/app/shimmer/open/ather/moonwell'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), ground = flag('--ground', 'layers'), MAX = Number(flag('--max', '0.004'))
-const out = flag('--out', `/tmp/ground-${ground}`)
+const out = flag('--out', `/tmp/ground-${ground}`), roads = flag('--roads', ''), DUMP = flag('--dump', '')
 mkdirSync(out, { recursive: true })
 const tiles = JSON.parse(readFileSync('public/open/wilds/tiles.json', 'utf8')).tiles as { name: string; tx: number; ty: number }[]
 const W = 1100, H = 680, STEPS = 8, STEP = 0.02
@@ -30,12 +33,12 @@ const errs: string[] = []
 const hideCard = (p: any) => p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => { const t = d.textContent ?? ''; return t.includes('Click to play') || (t.includes('THE DARTER') && t.includes('Press any key')) }); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' }).catch(() => {})
 const grab = async (p: any) => { await hideCard(p); const png = await p.screenshot({ type: 'png' }); return sharp(png).removeAlpha().raw().toBuffer() }
 const grass = (r: number, g: number, b: number) => g > r + 12 && g > b + 12
-const diff = (a: Buffer, b: Buffer) => {
+const diff = (a: Buffer, b: Buffer, mask?: Buffer) => {
   let n = 0, hit = 0
   for (let y = Math.floor(H * 0.4); y < Math.floor(H * 0.9); y++) for (let x = Math.floor(W * 0.25); x < Math.floor(W * 0.75); x++) {
     const i = (y * W + x) * 3; n++
     if (grass(a[i], a[i + 1], a[i + 2]) || grass(b[i], b[i + 1], b[i + 2])) continue
-    if (Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])) > 20) hit++
+    if (Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])) > 20) { hit++; if (mask) { mask[i] = 255; mask[i + 1] = 0; mask[i + 2] = 0 } }
   }
   return hit / n
 }
@@ -51,7 +54,11 @@ async function measure(p: any, s: Spot, place: (x: number, z: number, yaw: numbe
   const still = diff(a, b)
   await p.screenshot({ path: `${out}/${s.name}.png` })
   let prev = b, flips = 0
-  for (let k = 1; k <= STEPS; k++) { await at(sx + px * STEP * k, sz + pz * STEP * k); await sleep(350); const f = await grab(p); flips += diff(prev, f); prev = f }
+  for (let k = 1; k <= STEPS; k++) {
+    await at(sx + px * STEP * k, sz + pz * STEP * k); await sleep(350); const f = await grab(p); flips += diff(prev, f)
+    if (DUMP === s.name) { const m = Buffer.from(f); diff(prev, f, m); await sharp(m, { raw: { width: W, height: H, channels: 3 } }).png().toFile(`${out}/${s.name}-k${k}.png`) }
+    prev = f
+  }
   return { name: s.name, still: +still.toFixed(5), flip: +(flips / STEPS).toFixed(5) }
 }
 const res: { name: string; still: number; flip: number }[] = []
@@ -83,8 +90,11 @@ const res: { name: string; still: number; flip: number }[] = []
   const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: W, height: H })
   p.on('pageerror', e => errs.push(`nyx: ${String(e).slice(0, 200)}`))
   await p.evaluateOnNewDocument(() => localStorage.setItem('ather:shimmer:birthRune', 'star'))
-  await p.goto(`${url}/shimmer/open/continent?hour=14&ground=${ground}`, { waitUntil: 'load', timeout: 240000 })
+  await p.goto(`${url}/shimmer/open/continent?hour=14&ground=${ground}${roads ? `&roads=${roads}` : ''}`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction(() => !!(window as any).__drive?.footTp, { timeout: 240000 }); await sleep(4000)
+  const drew = await p.evaluate(() => (window as any).__nyxRoads), want = roads === 'legacy' ? 'legacy' : 'ribbon'
+  if (drew !== want) errs.push(`nyx roads drew ${drew}, want ${want}`)
+  console.log(`nyx roads: ${drew}`)
   const js = await p.evaluate(async () => (await (await fetch('/open/continent.json')).json()).network.junctions as { id: string; x: number; z: number; r: number; arms: { ang: number }[] }[])
   const place = async (x: number, z: number, yaw: number, pitch: number) => { await p.evaluate((a: number, b: number, c: number, d: number) => (window as any).__drive.footTp(a, b, c, d), x, z, yaw, pitch) }
   for (const id of ['j22', 'j16', 'j4']) {

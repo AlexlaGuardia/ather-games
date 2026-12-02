@@ -111,7 +111,7 @@ function facadeMaterial() {
 }
 
 // M58 (2): lanes as continuous RIBBONS, three passes widest first (road-ribbon.ts): the sidewalk, the kerb strip, the
-// surface. OPT-IN ?roads=ribbon until Alex looks; the old per-lane strips below stay the default.
+// surface. DEFAULT since 12-02 (Alex); ?roads=legacy = the old per-lane strips below.
 const RIBBONS = ribbonsOn()
 const LANE_KERB = 0.3, LANE_WALK = 1.3
 const RIBBON_PASSES: readonly { layer: GroundLayer; col: string }[] = [

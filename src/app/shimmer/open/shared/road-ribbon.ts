@@ -14,8 +14,8 @@
 //   SURFACE paints over the main road's kerb across its mouth, and the main road's surface paints over the side road's end.
 //   Overlaps inside one pass are one colour on a layer that does not write depth, so they cannot show (or flicker).
 //
-// ⚖ NYX: OPT-IN until Alex looks (`?roads=ribbon`, ribbonsOn). ATHER: DEFAULT since 11-23 (atherRibbonsOn; `?roads=legacy` =
-//   the old strips). Either way the ribbon meshes force the layer table ON
+// ⚖ DEFAULT on both sides: ATHER since 11-23 (atherRibbonsOn), NYX since 12-02 (ribbonsOn; Alex 12-02). `?roads=legacy` =
+//   the old strips on either side. Either way the ribbon meshes force the layer table ON
 //   for the ribbon meshes (the kerb trick needs the fixed draw order), whatever ?ground says.
 
 export type P2 = readonly [number, number, ...number[]]   // extra coordinates (a lane's height) are ignored
@@ -24,8 +24,8 @@ export const MITRE_MAX_TURN = Math.PI / 6
 /** Disc polygon sides. */
 export const DISC_SEG = 12
 
-const DEFAULT_ON = false
-/** NYX side (continent roads, town lanes): opt-in `?roads=ribbon`, still waiting on Alex's phone check with ?ground=layers. */
+export const DEFAULT_ON = true
+/** NYX side (continent roads, town lanes): ribbons are the DEFAULT (Alex 12-02, M58); `?roads=legacy` keeps the old strips. */
 export function ribbonsOn(search = typeof location === 'undefined' ? '' : location.search): boolean {
   const q = new URLSearchParams(search).get('roads')
   return q === 'ribbon' ? true : q === 'legacy' ? false : DEFAULT_ON

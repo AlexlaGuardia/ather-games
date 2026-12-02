@@ -334,13 +334,14 @@ function Roads({ R }: { R: Region }) {
   )
 }
 
-// ── M58 (2) ROAD RIBBONS (opt-in ?roads=ribbon until Alex looks; road-ribbon.ts). Each road is one continuous ribbon from
+// ── M58 (2) ROAD RIBBONS (DEFAULT since 12-02, Alex; ?roads=legacy = the old strips; road-ribbon.ts). Each road is one continuous ribbon from
 // its densified centre line, run all the way into its junctions (the end caps fill the corners; pads still paint over
 // squares and roundabouts). Two passes: an edge strip a little wider, then the surface, so where a smaller road meets a
 // bigger one the bigger one's surface covers the smaller's edge across the mouth. The old drawer skipped centre-line points
 // another road already covered and stopped short of every pad, which is where its gaps came from; a ribbon needs neither,
 // because overlaps inside one layer cannot show (no depth write, one colour) and the kinds draw in a fixed width order. ──
 const ROAD_RIBBONS = ribbonsOn()
+if (typeof window !== 'undefined') (window as unknown as { __nyxRoads?: string }).__nyxRoads = ROAD_RIBBONS ? 'ribbon' : 'legacy'   // checks read what was drawn
 const ROAD_EDGE = 0.5
 const KIND_RANK: Record<RegionRoad['kind'], number> = { trail: 0, pass: 1, road: 2, paved: 3 }   // wider kinds paint over narrower
 const shade = (hex: string, f: number) => { const c = new THREE.Color(hex); c.multiplyScalar(f); return `#${c.getHexString()}` }
