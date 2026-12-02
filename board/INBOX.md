@@ -355,3 +355,4 @@
 - 12-02 09:29 Alex: Magii card game as a PHONE game tied to Ather: phone match vs players from either side, sign-in so Marks link, collect cards in packs, build a deck, unlock new tables + underground taverns. Keep the 4th agent on this track.
 - 12-02 12:55 Alex: LANDING PAGE next: main hero = Ather; scroll down and Magi takes the lead, showcasing the game with a TRY NOW button into our work-in-progress /magi, made public to make this easier (Magi = the phone game).
 - 12-02 13:00 Alex: Magi needs its OWN landing (the phone home screen). Take inspiration from Clash Royale (one of his favorite phone games) for STYLE + LAYOUT; the way it feels and plays is all us. Ping him when M370 is ready to judge.
+- 12-02 13:02 Alex: the MAGI ROAD: players queue to face off against others of their GRADE (ranked ladder; part of the Magi home screen).
