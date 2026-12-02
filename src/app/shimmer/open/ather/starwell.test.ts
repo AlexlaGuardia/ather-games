@@ -14,11 +14,12 @@ let pass = 0, fail = 0
 const ok = (c: unknown, m: string) => { if (c) pass++; else { fail++; console.log('  FAIL', m) } }
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-9
 
-// ── the formula: regen x(1 + 0.5 x potency), 5 min ───────────────────────────────────────────────────────────────────
-for (const g of GRADES) ok(near(STARWELL_REGEN(g), 1 + 0.5 * POTENCY[g]), `regen at ${g} = 1 + 0.5 x ${POTENCY[g]}`)
-ok(near(STARWELL_REGEN('D'), 1.5) && near(STARWELL_REGEN('S'), 1.875), 'D x1.5, S x1.875')
+// ── the formula: regen x(1 + potency), 5 min ───────────────────────────────────────────────────────────────────
+for (const g of GRADES) ok(near(STARWELL_REGEN(g), 1 + POTENCY[g]), `regen at ${g} = 1 + ${POTENCY[g]}`)
+ok(near(STARWELL_REGEN('D'), 2) && near(STARWELL_REGEN('C'), 2.15) && near(STARWELL_REGEN('A'), 2.5) && near(STARWELL_REGEN('S'), 2.75), 'D x2.0, C x2.15, A x2.5, S x2.75')
+ok(GRADES.every(g => STARWELL_REGEN(g) >= OPEN_FLOW_MULT), 'Starwell D >= Ather Flow x2: it wins at every grade')
 const eB = effectOf(potionId('starwell', 'B'))
-ok(!!eB && 'regen' in eB && near(eB.regen, 1.65) && eB.ms === 5 * 60_000, `a B bottle: x1.65 for 5 min (${JSON.stringify(eB)})`)
+ok(!!eB && 'regen' in eB && near(eB.regen, 2.3) && eB.ms === 5 * 60_000, `a B bottle: x2.3 for 5 min (${JSON.stringify(eB)})`)
 
 // ── the recipe ───────────────────────────────────────────────────────────────────────────────────────────────────────
 const sw = ALC_POTIONS.starwell
@@ -40,12 +41,22 @@ ok(alcName(potionId('starwell', 'A')) === 'Starwell Elixir · A' && itemDef(poti
 ok(itemDef(potionId('starwell', 'D')).icon === '/open/icons/potion-starwell.svg' && existsSync('public/open/icons/potion-starwell.svg'), 'its icon exists')
 ok(/#1f3a9e/.test(readFileSync('public/open/icons/potion-starwell.svg', 'utf8')), 'the icon is the deep-blue tint')
 
+// ── the words: lark 12-02d (athernyx 71bcfc9, unsigned), read from the canon file ────────────────────────────────────────
+const C = '/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-02d.md'
+if (existsSync(C)) {
+  const doc = readFileSync(C, 'utf8'), main = (k: string) => new RegExp('`(' + k + '[^`]*)`').exec(doc)?.[1]
+  ok(ALC_POTIONS.starwell.blurb === main('Deep blue'), 'blurb = lark 12-02d')
+  ok(doc.includes('`Opens at {skill} {level}`') && levelLock('starwell', 6) === 'Opens at Alchemy 7', 'locked step = Opens at Alchemy 7')
+  const dd = drink(potionId('starwell', 'D'), { cur: 10, max: 100 }, {}, 0)
+  ok(doc.includes('`Mana flows x{N} for {T} min`') && dd.ok && dd.line === 'Starwell Elixir · D · Mana flows x2 for 5 min' || dd.ok && dd.line.endsWith('Mana flows x2 for 5 min'), 'drink line = Mana flows x2 for 5 min')
+}
+
 // ── drink: the buff, the regen, refresh-not-stack, Mana Elixir unchanged ──────────────────────────────────────────────
 const t0 = 1_000_000, mana = { cur: 10, max: 100 }
 const d = drink(potionId('starwell', 'A'), mana, {}, t0)
 ok(d.ok && d.mana === undefined && d.buffs[starwellBuff('A')] === t0 + 5 * 60_000, 'drinking starts a 5 min Starwell (no instant mana)')
 const b1 = d.ok ? d.buffs : {}
-ok(near(flowMult(b1, t0 + 1000), 1.75) && flowMult(b1, t0 + 5 * 60_000 + 1) === 1, 'mana regen x1.75 (A) while it runs, x1 after')
+ok(near(flowMult(b1, t0 + 1000), 2.5) && flowMult(b1, t0 + 5 * 60_000 + 1) === 1, 'mana regen x2.5 (A) while it runs, x1 after')
 ok(flowMult({}, t0) === 1, 'no buff, no change')
 ok(d.ok && drink(potionId('starwell', 'S'), { cur: 100, max: 100 }, {}, t0).ok, 'drinkable at a full bar (it is a flow, not a refill)')
 const d2 = drink(potionId('starwell', 'D'), mana, b1, t0 + 60_000)

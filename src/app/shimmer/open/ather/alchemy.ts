@@ -90,9 +90,9 @@ export function drink(id: string, mana: { cur: number; max: number }, buffs: Buf
       return { ok: true, mana: Math.min(mana.max, mana.cur + e.mana), buffs, line: `${name} · +${Math.round(Math.min(e.mana, mana.max - mana.cur))} mana` }
     }
     if ('heal' in e) { const h = draughtHeal(gradeOf(id)!, hpMax); return { ok: true, heal: h, buffs, line: `${name} · +${h}` } }   // the page checks the Wilds + health first
-    if ('regen' in e) {   // M366 s2: Starwell, mana regen x(1 + 0.5 x potency) for 5 min; a fresh bottle replaces any running grade
+    if ('regen' in e) {   // M366 s2: Starwell, mana regen x(1 + potency) for 5 min; a fresh bottle replaces any running grade
       const nb: Buffs = { ...buffs }; for (const g of GRADES) delete nb[starwellBuff(g)]
-      return { ok: true, buffs: withBuff(nb, starwellBuff(gradeOf(id)!), e.ms, now), line: `${name} · mana flows ×${e.regen.toFixed(2).replace(/0$/, '')} for ${Math.round(e.ms / 60_000)} min` }
+      return { ok: true, buffs: withBuff(nb, starwellBuff(gradeOf(id)!), e.ms, now), line: `${name} · Mana flows x${+e.regen.toFixed(2)} for ${Math.round(e.ms / 60_000)} min` }
     }
     return { ok: true, buffs: withBuff(buffs, 'wisdom', e.ms, now), line: `${name} · Wisdom for ${Math.round(e.ms / 60_000)} min` }
   }

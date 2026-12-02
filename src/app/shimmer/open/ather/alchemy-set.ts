@@ -82,11 +82,11 @@ export const ALC_POTIONS: Readonly<Record<string, Potion>> = {
   },
   // ★ M366 s2 THE STARWELL ELIXIR (Alex 12-02, glossary + shimmer-skilling.md:655: Pure Mana Core x1 + Starbloom x1 + Starwillow
   //   Sap x1, the high-tier mana potion; the starter keeps 'Mana Elixir'). One step at the Mana Elixir's last station (the
-  //   Desk), Alchemy 7. Effect = MANA REGEN x(1 + 0.5 x potency) for 5 min (D x1.5 .. S x1.875, STARWELL_REGEN); the grade is
+  //   Desk), Alchemy 7. Effect = MANA REGEN x(1 + potency) for 5 min (D x2.0 .. S x2.75, STARWELL_REGEN); the grade is
   //   the Starbloom's (the only graded input). The bottle's id stays `potion:starwell:<G>`. Blurb = placeholder (@lark).
   starwell: {
-    name: 'Starwell Elixir', blurb: 'Starbloom, a pure mana core and starwillow sap. Your mana comes back faster for a while.', makes: 1, level: 7,
-    effect: { regen: 0.5, ms: 5 * 60 * S },
+    name: 'Starwell Elixir', blurb: 'Deep blue, and swirling with light. Your mana comes back faster.', makes: 1, level: 7,
+    effect: { regen: 1, ms: 5 * 60 * S },
     steps: [
       { at: 'desk', in: [{ id: 'pure_mana_core', n: 1 }, { id: 'crop:starbloom', n: 1 }, { id: 'starwillow_sap', n: 1 }], out: 'starwell', ms: 12 * S },
     ],
@@ -96,7 +96,7 @@ export const ALC_POTION_ORDER = Object.keys(ALC_POTIONS)
 /** M366 s2: why a keeper at Alchemy `lvl` cannot brew `potion` yet (null = they can). Placeholder text, @lark. */
 export function levelLock(potion: string, lvl: number): string | null {
   const need = ALC_POTIONS[potion]?.level
-  return need && lvl < need ? `Needs Alchemy ${need}` : null
+  return need && lvl < need ? `Opens at Alchemy ${need}` : null
 }
 
 // ── grades and potency ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -104,7 +104,7 @@ export function levelLock(potion: string, lvl: number): string | null {
 export const gradeScore = (g: Grade) => GRADES.indexOf(g) + 1
 /** What potency a grade gives: D ×1, C ×1.15, B ×1.3, A ×1.5, S ×1.75 (felt at every rung, S not doubling the bottle). */
 export const POTENCY: Readonly<Record<Grade, number>> = { D: 1, C: 1.15, B: 1.3, A: 1.5, S: 1.75 }
-/** M366 s2: the Starwell Elixir's mana-regen multiplier at a grade: 1 + 0.5 x potency (D 1.5, C 1.575, B 1.65, A 1.75, S 1.875). */
+/** M366 s2: the Starwell Elixir's mana-regen multiplier at a grade: 1 + potency (D 2.0, C 2.15, B 2.3, A 2.5, S 2.75). */
 export const STARWELL_REGEN = (g: Grade) => 1 + ((ALC_POTIONS.starwell.effect as { regen: number }).regen) * POTENCY[g]
 
 /** The grade an id carries (`crop:goldleaf:B`, `alc:x:A`, `potion:x:S`), or null for a plain bag id. */

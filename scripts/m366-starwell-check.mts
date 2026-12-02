@@ -8,9 +8,9 @@
 //  B. a Farm (seeded room) + seed:starbloom:B in the bag: Plant -> the farm clock moves 45 min -> Harvest: the store holds
 //     crop:starbloom:B AND seed:starbloom:B (the seed back).
 //  C. an Alchemy Desk (seeded piece), bag = Pure Mana Core + Starbloom B + Starwillow Sap + a Mana Elixir D:
-//     at Alchemy 6 the Starwell step is locked ("Needs Alchemy 7"); at 7 Combine -> "Starwell Elixir · B" in the bag.
+//     at Alchemy 6 the Starwell step is locked ("Opens at Alchemy 7"); at 7 Combine -> "Starwell Elixir · B" in the bag.
 //     The Mana Elixir still restores 65 mana, no buff. Drinking the Starwell sets a 5 min Starwell buff and the page's
-//     mana-refill multiplier (__ather.flow, what use-casts' manaTick gets) goes x1 -> x1.65 (B: 1 + 0.5 x 1.3). 0 page errors.
+//     mana-refill multiplier (__ather.flow, what use-casts' manaTick gets) goes x1 -> x2.3 (B: 1 + 1.3). 0 page errors.
 //   npx tsx scripts/m366-starwell-check.mts [--url https://ather.games] [--out docs/looks/m366-s2-2026-12-02]
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'fs'
@@ -105,7 +105,7 @@ try {
   }
   ok(await openDesk() === 'desk', 'C the Alchemy Desk opens')
   const lock6 = await p.evaluate(() => ({ lock: document.querySelector('[data-alc-lock="starwell"]')?.textContent ?? null, can: document.querySelector('[data-alc-step="starwell:0"]')?.getAttribute('data-can') ?? null }))
-  ok(lock6.lock === 'Needs Alchemy 7' && lock6.can === '0', `C at Alchemy 6 the Starwell step is locked (${JSON.stringify(lock6)})`)
+  ok(lock6.lock === 'Opens at Alchemy 7' && lock6.can === '0', `C at Alchemy 6 the Starwell step is locked (${JSON.stringify(lock6)})`)
   await shot('c-locked')
   await p.keyboard.press('Escape'); await sleep(400)
   await p.evaluate(() => localStorage.setItem('open.skills.v1', JSON.stringify([{ id: 'alchemy', level: 7, xp: 0 }])))
