@@ -51,6 +51,8 @@ import { DRIVE_DIALS, driveDialsFrom, wallSlide, railScrubFor, lerpPose, camClip
 import { useTycoon } from '../business/use-tycoon'
 import { ShopPanel } from '../business/shop-panel'
 import { CardTableView } from './card-table-view'   // M345: a card table sits you down at Magii
+import { MugHall } from './mug-hall-view'   // M359: behind ?mugroom=1 the Kindled Mug's door opens into the hall
+import { mugDoorOpens } from './mug-hall'
 import { play as sfx } from '../shared/sfx'   // M339: start-card-tap
 import { DestinationMapPanel } from './destination-map-panel'
 import { shipGateFlag, shipGateOpen, shipGateOverride } from './destination-map'
@@ -1367,6 +1369,7 @@ function ContinentRideGame() {
   // M108 s1: repair stage 1 (the cell housing at Hollis's manatech shop, shared/ship-repair.ts) rides the SAME owner-only flag
   // until the side-quest part lands: no flag/owner = no shop door, no ledger line. Inside it, M73's ship-repair flag gates the order.
   const manatechOn = shipFlag && isOwner
+  const [mugHallOn] = useState(() => typeof window !== 'undefined' && mugDoorOpens('front:kindled-mug', window.location.search))   // M359
   const hideDoor = useCallback((k: string) => (k === 'front:manatech' && !manatechOn) || (k === STATION_DOOR && !!station), [manatechOn, station])   // M336: one station: the piece
   const repair = useRepair(), chainNow = useChain()
   const shards = countOf(useInv(), RAW_SHARD)   // M108 s3: the first charge's shards (traded from a Digger in the Ather)
@@ -1878,7 +1881,8 @@ function ContinentRideGame() {
       {deed === 'idony' && <IdonyPanel ledger={ledger} setLedger={setLedger} onClose={() => { setDeed(null); setTalk(null) }} onBack={talk ? () => setDeed(null) : undefined}
         onBeat={b => { setDeed(null); setTalk(t => (t ? { ...t, beat: { ...b, at: 0 } } : t)) }} />}
       {deed === 'idris' && <IdrisPanel ledger={ledger} setLedger={setLedger} onClose={() => { setDeed(null); setTalk(null) }} onBack={talk ? () => setDeed(null) : undefined} />}
-      {deed?.startsWith('front:') && !board && <ShopPanel id={deed.slice(6)} ledger={ledger} setLedger={setLedger} onClose={() => setDeed(null)} isTouch={isTouch} />}
+      {deed === 'front:kindled-mug' && mugHallOn && <MugHall onClose={() => setDeed(null)} />}   {/* M359: the Kindled Mug, open (?mugroom=1) */}
+      {deed?.startsWith('front:') && !board && !(deed === 'front:kindled-mug' && mugHallOn) && <ShopPanel id={deed.slice(6)} ledger={ledger} setLedger={setLedger} onClose={() => setDeed(null)} isTouch={isTouch} />}
       {deed === MAGII_DEED && <CardTableView onClose={() => setDeed(null)} />}   {/* M345: a placed card table: Magii over the world */}
       {deed?.startsWith('zone:') && <ShopPanel id={deed.slice(5)} ledger={ledger} setLedger={setLedger} onClose={() => setDeed(null)} isTouch={isTouch} />}   {/* M114 s3: a Shop zone's storefront panel */}
       {deed?.startsWith('supplier:') && <SupplierPanel kind={deed.slice(9)} name={supplierName || 'Supplier'} ledger={ledger} setLedger={setLedger} onClose={() => setDeed(null)} />}   {/* M205 s1 */}
