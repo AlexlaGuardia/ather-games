@@ -12,12 +12,13 @@ export function InteriorPause() {
   useEffect(() => {
     const allowed = interiorPauseAllowed(window.location.search)
     let saved: number | null = null
-    const apply = () => { saved = syncPause(get() as unknown as PausableRoot, allowed && interiorOn(), saved) }
+    // the world's canvas is hidden too while paused (its last frame would only be composited under the opaque interior)
+    const apply = () => { saved = syncPause(get() as unknown as PausableRoot, allowed && interiorOn(), saved); get().gl.domElement.style.visibility = saved !== null ? 'hidden' : '' }
     apply()
     const un = subscribeInterior(apply)
     ;(window as unknown as { __interior?: unknown }).__interior = { on: () => interiorOn(), paused: () => saved !== null, tags: interiorTags, frames: () => frames.current, allowed }
     return () => {
-      un(); saved = syncPause(get() as unknown as PausableRoot, false, saved)
+      un(); saved = syncPause(get() as unknown as PausableRoot, false, saved); get().gl.domElement.style.visibility = ''
       delete (window as unknown as { __interior?: unknown }).__interior
     }
   }, [get])
