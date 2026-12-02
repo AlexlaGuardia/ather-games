@@ -1,4 +1,7 @@
-// ── BETA M359 s2: the new Magii card face (?cards2=1, &cardcoins=1) on PROD, 1280x800 desktop ──────────────────────────
+// ── BETA M359 s2+s3: the new Magii card face (?cards2=1, &cardcoins=1) on PROD, 1280x800 desktop ───────────────────────
+// s3 (Alex 12-02): the ELEMENT nameplate is GONE (the old "outlined ELEMENT word" asserts moved: now 0 words on the face),
+// every dealt face has C art (0 placeholders; the art map covers all 3 decks and every webp answers on prod), and the
+// BACK is a big cursive M (draw pile + opponents' mini cards). Flag off: old cards, old backs, no cursive M.
 // Legs: off (/magii), on (/magii?cards2=1), coins (/magii?cards2=1&cardcoins=1). Each leg sits down (Tavern deck, NPCs), waits
 // for the dealt hand, then asserts per card in hand:
 //   on/coins: the card is the new face (data-cards2), an outlined ELEMENT word (svg text = the card's element, black stroke,
@@ -10,6 +13,8 @@
 import puppeteer, { type Page } from 'puppeteer-core'
 import sharp from 'sharp'
 import { mkdirSync, readFileSync } from 'fs'
+import { COLLECTIONS } from '../src/app/magii/lib/data'
+import { C_ART, artKey } from '../src/app/magii/lib/card-face2'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', '/tmp/m359-cards2')
 const B64 = flag('--b64', '0') === '1'
@@ -20,6 +25,21 @@ const ok = (c: boolean, m: string) => { if (c) { pass++; console.log('  ok  ', m
 const br = await puppeteer.launch({ protocolTimeout: 180000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser',
   args: ['--no-sandbox', '--disable-dev-shm-usage', '--mute-audio'] })
 const shots: string[] = []
+
+// s3 art map: every spirit x element any of the 3 decks can deal has C art, and each file answers on prod (a webp).
+{
+  const keys = new Set<string>()
+  for (const c of COLLECTIONS) for (const slot of c.collection.runes) for (const sp of slot.spirits) keys.add(artKey(sp, slot.element))
+  const missing = [...keys].filter(k => !C_ART.has(k))
+  ok(COLLECTIONS.length === 3 && keys.size === 28 && missing.length === 0, `art map complete: ${keys.size} faces over ${COLLECTIONS.length} decks, missing [${missing.join(' ')}]`)
+  const bad: string[] = []
+  for (const k of keys) {
+    const r = await fetch(`${url}/magii/c/${k}.webp`)
+    const b = Buffer.from(await r.arrayBuffer())
+    if (!r.ok || b.length < 1000 || b.subarray(8, 12).toString() !== 'WEBP') bad.push(`${k}:${r.status}/${b.length}`)
+  }
+  ok(bad.length === 0, `all ${keys.size} C art webps served by prod${bad.length ? ' BAD ' + bad.join(' ') : ''}`)
+}
 
 async function leg(name: 'off' | 'on' | 'coins', q: string) {
   console.log(`\n== ${name}: ${url}/magii${q}`)
@@ -49,13 +69,12 @@ async function leg(name: 'off' | 'on' | 'coins', q: string) {
       newFaces: document.querySelectorAll('button[data-cards2]').length,
       oldArt: hand.filter(b => b.querySelector('img[src*="/magii/spirits/"]')).length,
       cards: hand.map(b => {
-        const word = b.querySelector('svg[data-m359="word"] text')
         const chips = [...b.querySelectorAll('img[data-m359="chip"]')] as HTMLImageElement[]
         const coins = [...b.querySelectorAll('img[data-m359="coin"]')] as HTMLImageElement[]
         return {
           el: b.getAttribute('data-cards2'), rune: b.getAttribute('data-rune'),
-          word: word?.textContent ?? null, stroke: word?.getAttribute('stroke') ?? null,
-          paint: word?.getAttribute('paint-order') ?? null,
+          spirit: (b.getAttribute('aria-label') ?? '').split(' ').pop() ?? '',
+          word: !!b.querySelector('svg[data-m359="word"], svg text'),
           text: (b.textContent ?? '').trim(),
           chips: chips.length, chipsOk: chips.every(i => loaded(i) && /\/open\/icons\/chip-[a-z]+\.svg$/.test(i.src)),
           coins: coins.length, coinsOk: coins.every(i => loaded(i) && /\/open\/icons\/emblem-[a-z]+\.svg$/.test(i.src)),
@@ -63,20 +82,30 @@ async function leg(name: 'off' | 'on' | 'coins', q: string) {
           art: (b.querySelector('img[src*="/magii/c/"]') as HTMLImageElement | null)?.src.split('/').pop() ?? (b.querySelector('[data-m359="placeholder"]') ? 'placeholder' : null),
         }
       }),
+      // card backs on the page: draw pile + opponents' mini cards (cards2 = cursive M svg)
+      backs: document.querySelectorAll('[data-m359="back"]').length,
+      cursiveM: [...document.querySelectorAll('[data-m359="back"] svg[data-m359="cursive-m"] path')]
+        .filter(p => (p.getAttribute('d') ?? '').length > 1000 && (p as SVGPathElement).getBBox().width > 0).length,
+      pileM: (() => {
+        const sv = [...document.querySelectorAll('[data-m359="back"] svg[data-m359="cursive-m"]')].map(e => e.getBoundingClientRect())
+        return sv.length ? Math.max(...sv.map(r => r.width)) : 0
+      })(),
     }
   })
-  console.log(`  hand ${r.handN}, new faces on page ${r.newFaces}, old-art cards in hand ${r.oldArt}`)
+  console.log(`  hand ${r.handN}, new faces on page ${r.newFaces}, old-art cards in hand ${r.oldArt}, backs ${r.backs} (cursive M ${r.cursiveM}, widest ${r.pileM.toFixed(0)} px)`)
   ok(r.handN >= 7, `${name}: a hand is dealt (${r.handN} cards)`)
   if (name === 'off') {
     ok(r.newFaces === 0, `off: 0 new faces on the page (${r.newFaces})`)
     ok(r.oldArt === r.handN, `off: every hand card is the old card (${r.oldArt}/${r.handN})`)
+    ok(r.backs === 0 && r.cursiveM === 0, `off: old backs, no cursive M (${r.backs}/${r.cursiveM})`)
   } else {
-    for (const c of r.cards) console.log(`    ${c.el} ${c.rune}: word=${c.word} chips=${c.chips} coins=${c.coins} art=${c.art}`)
+    for (const c of r.cards) console.log(`    ${c.el} ${c.rune}: word=${c.word} text="${c.text}" chips=${c.chips} coins=${c.coins} art=${c.art}`)
     const all = (f: (c: typeof r.cards[0]) => boolean) => r.cards.length > 0 && r.cards.every(f)
     ok(all(c => !!c.el), `${name}: every hand card is the new face`)
-    ok(all(c => !!c.el && c.word === c.el.toUpperCase()), `${name}: every card shows its ELEMENT word`)
-    ok(all(c => c.stroke === '#000' && c.paint === 'stroke'), `${name}: the word is in a black outline`)
-    ok(all(c => c.text === c.word), `${name}: no state/rune word on the card (only text = element)`)
+    ok(all(c => !c.word && c.text === ''), `${name}: s3 no ELEMENT nameplate, no words at all on the face`)
+    ok(all(c => !!c.art && c.art !== 'placeholder' && c.art === `${c.spirit}_${c.el!.toLowerCase()}.webp`), `${name}: s3 every dealt card has its own C art (0 placeholders)`)
+    ok(r.backs >= 2 && r.cursiveM === r.backs, `${name}: s3 card backs carry the cursive M (${r.cursiveM}/${r.backs})`)
+    ok(r.pileM >= 50, `${name}: s3 the draw pile's M is big (${r.pileM.toFixed(0)} px of a 72 px card)`)
     ok(all(c => c.chips === 2 && c.chipsOk), `${name}: 2 rune chips per card, loaded`)
     ok(all(c => !c.flux), `${name}: no old flux-dev art`)
     if (name === 'coins') ok(all(c => c.coins === 2 && c.coinsOk), 'coins: 2 element coins per card, loaded')

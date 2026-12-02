@@ -17,7 +17,7 @@ function useIsMobile() {
 import { GameState, Player, findBestSets, getAvailableDiscardPiles, canCallMagii } from './lib/engine'
 import { getMagiiAudio } from './lib/audio'
 import { getSpiritImage, getRuneImage } from './lib/card-art'
-import { CardFace2, useCards2 } from './card-face2'
+import { CardBack2, BACK_DIMS, CardFace2, useCards2 } from './card-face2'
 
 // --- Hand Sorting & Set Detection ---
 
@@ -95,6 +95,7 @@ export function Card({
   const runeSizeBtm = { sm: 16, md: 25, lg: 38 }[size]
   const pad = { sm: 'p-1.5', md: 'p-1.5', lg: 'p-2.5' }[size]
 
+  if ((faceDown || !card) && cards2.on) return <CardBack2 {...BACK_DIMS[size]} radius={6} className="card-shadow" />
   if (faceDown || !card) {
     const mSize = { sm: 20, md: 32, lg: 44 }[size]
     const orbSize = { sm: 10, md: 16, lg: 24 }[size]
@@ -229,6 +230,7 @@ const ELEMENT_ORBS = [
 ]
 
 function DrawPile({ count, onClick, canDraw }: { count: number; onClick: () => void; canDraw: boolean }) {
+  const cards2 = useCards2()
   return (
     <div className="flex flex-col items-center gap-1.5">
       <button
@@ -239,6 +241,12 @@ function DrawPile({ count, onClick, canDraw }: { count: number; onClick: () => v
         {/* Stacked cards effect */}
         <div className="absolute top-0.5 left-0.5 w-[72px] h-[100px] rounded-md bg-[#0d0b14] border border-[#1e1a2e]" />
         <div className="absolute top-[3px] left-[3px] w-[72px] h-[100px] rounded-md bg-[#100e18] border border-[#1e1a2e]" />
+        {cards2.on ? (
+          // M359 s3: the cards2 back (cursive M) on the draw pile, the count under the M
+          <CardBack2 w={72} h={100} className={canDraw ? 'group-hover:brightness-125 transition' : ''}>
+            <span className="absolute inset-x-0 bottom-1.5 text-center text-[10px] text-text-faint">{count}</span>
+          </CardBack2>
+        ) : (
         <div className={`relative w-[72px] h-[100px] rounded-md border border-[#2a2540] flex flex-col items-center justify-center
           ${canDraw ? 'group-hover:border-gold/40 transition-colors' : ''}`}
           style={{ background: 'radial-gradient(ellipse at center, #1a1628 0%, #0e0c18 70%)' }}>
@@ -271,6 +279,7 @@ function DrawPile({ count, onClick, canDraw }: { count: number; onClick: () => v
           </div>
           <span className="text-[10px] text-text-faint mt-0.5">{count}</span>
         </div>
+        )}
       </button>
       {canDraw && (
         <span className="text-[9px] text-text-faint/60">Draw</span>
@@ -289,6 +298,7 @@ function OpponentSeat({
   canTakeDiscard: boolean
   onTakeDiscard: () => void
 }) {
+  const cards2 = useCards2()
   const discardTop = player.discardPile.length > 0
     ? player.discardPile[player.discardPile.length - 1]
     : null
@@ -315,7 +325,7 @@ function OpponentSeat({
 
       {/* Hand — face-down cards (desktop) */}
       <div className="hidden md:flex gap-[3px]">
-        {player.hand.map((_, i) => (
+        {player.hand.map((_, i) => cards2.on ? <CardBack2 key={i} w={22} h={32} radius={3} /> : (
           <div key={i} className="w-[22px] h-[32px] rounded-[3px] border border-[#2a2540] flex items-center justify-center"
             style={{ background: 'radial-gradient(ellipse at center, #1a1628, #0e0c18)' }}>
             <span className="text-gold/20 text-[6px] font-display font-bold">M</span>

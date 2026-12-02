@@ -6,7 +6,7 @@
 import { existsSync, readFileSync } from 'fs'
 import { join } from 'path'
 import { COLLECTIONS, type Element } from './data'
-import { C_ART, cardArt, chipSrc, emblemSrc, parseCards2, artKey } from './card-face2'
+import { C_ART, cardArt, chipSrc, emblemSrc, parseCards2, artKey, CURSIVE_M } from './card-face2'
 
 const PUB = join(__dirname, '../../../../public')
 const ICONS = join(__dirname, '../../../../docs/looks/m359-emblems-2026-12-02/icons')
@@ -44,7 +44,20 @@ for (const k of C_ART) {
   ok(p !== null && !p.includes('/magii/spirits'), `C art ${k} is not old flux-dev art`)
   ok(keys.has(k), `C art ${k} is a card in some deck`)
 }
-ok(cardArt('frog', 'Water') === null, 'missing art -> placeholder (null), no fallback')
+ok(cardArt('frog', 'Mana') === null, 'missing art -> placeholder (null), no fallback')
+// s3: the art map is COMPLETE: every spirit x element a deck can deal has C art, so a dealt hand never shows a placeholder
+for (const k of keys) ok(C_ART.has(k), `s3: deck face ${k} has C art`)
+ok(C_ART.size === keys.size, `s3: C art = exactly the dealt faces (${C_ART.size} vs ${keys.size})`)
+// s3 back: the baked cursive M path (Great Vibes OFL glyph) is one closed path inside its viewBox
+{
+  const [vx, vy, vw, vh] = CURSIVE_M.viewBox.split(' ').map(Number)
+  const nums = CURSIVE_M.d.match(/-?\d+/g)!.map(Number)
+  // x y pairs (H takes one x: drop those first); y is flipped because the path is drawn with scale(1,-1)
+  const pairs = [...CURSIVE_M.d.replace(/H-?\d+/g, '').matchAll(/(-?\d+) (-?\d+)/g)].map(m => [Number(m[1]), -Number(m[2])])
+  const xs = pairs.map(q => q[0]), ys = pairs.map(q => q[1])
+  ok(CURSIVE_M.d.startsWith('M') && CURSIVE_M.d.trim().endsWith('Z') && nums.length > 200, 'cursive M: one closed glyph path')
+  ok(Math.min(...xs) >= vx && Math.max(...xs) <= vx + vw && Math.min(...ys) >= vy && Math.max(...ys) <= vy + vh, 'cursive M inside its viewBox')
+}
 
 ok(!parseCards2('').on, 'flag default OFF')
 ok(!parseCards2('?cards2=0').on, 'cards2=0 OFF')
