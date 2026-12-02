@@ -129,7 +129,8 @@ async function open(seed?: Record<string, unknown>, born = false, owner = false)
     const fUp = () => p.evaluate(() => (window as any).__walk?.()?.step === 'F1')
     const spit = () => p.evaluate(() => {
       const c = (window as any).__ather.combat(), s = (window as any).__ather.state(), y0 = s.py ?? s.y ?? 0
-      for (let i = -4; i <= 4; i++) c.spits.push({ x: c.keeper.at.x, y: y0 + i * 0.5, z: c.keeper.at.z, vx: 0, vy: 0, vz: 0, life: 0.3, dmg: 4 })
+      if (c.skin) c.skin.cur = 0   // run 1202-130245: a skin up takes the hit whole (no 'hurt', no card)
+      for (let i = -4; i <= 4; i++) c.spits.push({ x: c.keeper.at.x, y: y0 + i * 0.5, z: c.keeper.at.z, vx: 0, vy: 0, vz: 0, life: 0.3, dmg: 6 })
     })
     for (let k = 0; k < 3 && !(await poll(fUp, 6000)); k++) {
       const w = await p.evaluate(() => (window as any).__walk?.() ?? null) as any
@@ -143,7 +144,7 @@ async function open(seed?: Record<string, unknown>, born = false, owner = false)
       await p.keyboard.up('KeyF'); await sleep(800)
       ok(mid.step === null && (await tut())?.walk?.skin === 'done', `F card: a 2.5 s hold of F ends the skin step, saved done (${JSON.stringify(mid)})`)
       ok(mid.held, `F card: the hold reaches the mana skin through the lock (held ${mid.held}, skin ${mid.skin})`)
-    } else console.log(`INFO F card: not owed this run (${JSON.stringify(await p.evaluate(() => (window as any).__walk?.() ?? null))})`)
+    } else console.log(`INFO F card: not owed this run (${JSON.stringify(await p.evaluate(() => { const c = (window as any).__ather.combat(); return { walk: (window as any).__walk?.() ?? null, hp: c.keeper.hp, skin: c.skin?.cur ?? null } }))} tut.walk ${JSON.stringify((await tut())?.walk ?? null)})`)
   }
   const at = async (id: string) => gladeKeepers().find(x => x.id === id) ?? ((await p.evaluate(() => (window as any).__glade?.folk ?? [])) as any[]).find(x => x.id.endsWith(`:${id}`))
   const friend = async (id: string) => {
