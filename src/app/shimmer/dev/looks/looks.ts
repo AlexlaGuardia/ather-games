@@ -3,9 +3,13 @@
 // plain or single-quoted scalars) and board/reviews.json (Alex's verdicts; the HUB applies them to the rows, this page never
 // edits a row). ★ Both live in the SHARED TREE (process.cwd() = /root/ather-games on prod), read at request time, not bundled.
 import { readdir, readFile } from 'fs/promises'
+import { existsSync } from 'fs'
 import { join, normalize, extname } from 'path'
 
-export const BOARD = () => join(process.cwd(), 'board')
+/** The shared tree. Prod's cwd is the built ARCHIVE (frozen at the last build), so a look/row committed after it would 404:
+ *  read from LOOKS_ROOT (default /root/ather-games when it exists), falling back to cwd for dev. */
+export const TREE = () => process.env.ATHER_TREE || (existsSync('/root/ather-games/docs/looks') ? '/root/ather-games' : process.cwd())
+export const BOARD = () => join(TREE(), 'board')
 export const REVIEWS = () => join(BOARD(), 'reviews.json')
 export const VERDICTS = ['keep', 'fix', 'later', 'kill'] as const
 export type Verdict = (typeof VERDICTS)[number]
