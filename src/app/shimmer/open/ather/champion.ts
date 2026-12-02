@@ -109,6 +109,8 @@ export function partyUp(ch: Champion, n: number) {
 export const FIRST_CHUNK = 100
 let bigOneNode: string | null = null
 export const setBigOneNode = (id: string | null) => { bigOneNode = id }
+/** M360 s5: shared/roof-boss.ts ROOF_BOSS_PREFIX (kept here as a literal: champion.ts imports nothing of shared/; roof-boss.test asserts they agree) */
+export const ROOF_BOSS = 'roofboss:'
 export const champChunk = (nodeId: string) => (bigOneNode !== null && nodeId === bigOneNode ? FIRST_CHUNK : CHAMP.chunk)
 /** The waves a break summons: [shamblers, floaters], ringed round the node. */
 export const WAVES: [number, number][] = [[4, 0], [4, 2]]
@@ -212,7 +214,7 @@ export function hurtChampion(c: Combat, T: Terrain, ch: Champion, dmg: number) {
     ch.bar = (ch.bar + 1) as 0 | 1 | 2; ch.hp = CHAMP.barHp
     return
   }
-  c.drops.push({ id: c.nextId++, x: ch.x, y: T.heightAt(ch.x, ch.z), z: ch.z, amount: champChunk(ch.nodeId), age: 0 })
+  if (!ch.nodeId.startsWith(ROOF_BOSS)) c.drops.push({ id: c.nextId++, x: ch.x, y: T.heightAt(ch.x, ch.z), z: ch.z, amount: champChunk(ch.nodeId), age: 0 })   // M360 s5: the rooftop boss stand-in drops none (no ruling)
   const there = (c.others ?? []).filter(o => thereAt(c, ch, o)).map(o => o.id), me = c.keeper.at
   c.events.push({ kind: 'champ-down', nodeId: ch.nodeId, x: ch.x, z: ch.z, ...(c.others ? { there, here: !me || thereAt(c, ch, me) } : {}) })
   dropChamp(c, ch)   // M348 s6: this one (flag off: c.champ = undefined, as before)

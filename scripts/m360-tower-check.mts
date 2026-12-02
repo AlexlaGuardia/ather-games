@@ -10,7 +10,12 @@
 //   stop at once: the roof plane read as the ground). `--only stair` = t1 + t5 + t6 (no climb), for a before/after reading.
 // SETUP (stated): the keeper's health is set high (Hollows may wander by); the steering only turns the view, the body is the
 //   game's own (keys + tickLocomotion + the page's world). Shots: docs/looks/m360-2026-12-01/.
-//   npx tsx scripts/m360-tower-check.mts [--url https://ather.games]
+// ★ M360 s5: t8 the ROOFTOP BOSS graybox (two throwaway keepers in one throwaway party, bubbles = the shipped default): A on the
+//   roof first holds it and raises the wave; B on the roof draws it; the wave cleared (A's hook: each through the net-hit kill path)
+//   -> ONE boss rises on the roof, run by A, B draws the SAME one; it takes damage (A's hook, the one hurt path) and B's drawn bar
+//   moves; it falls: gone on both, no drop, roof DONE (no respawn, no second wave, 12 s on); both off the roof = the zone resets,
+//   A back up raises a fresh wave; fps with the boss up vs down, same view (swiftshader: relative only). `--only boss` = t1 + t8.
+//   npx tsx scripts/m360-tower-check.mts [--url https://ather.games] [--only stair|boss]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
@@ -25,9 +30,9 @@ const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: pro
 const poll = async (fn: () => Promise<unknown>, ms: number) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return (Date.now() - t) / 1000 + 0.01; await sleep(300) } return 0 }
 const ev = (p: Page, obj: string, f: string) => p.evaluate((o: string, k: string) => (window as any)[o]?.[k]?.(), obj, f) as Promise<any>
 const base = { 'open.tutorial.v1': { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], owned: true } }
-async function open(tag: string): Promise<Page> {
+async function open(tag: string, party?: { code: string; id: string }): Promise<Page> {
   const p = await (await br.createBrowserContext()).newPage()
-  await p.setViewport({ width: 1280, height: 800, deviceScaleFactor: 0.5 })
+  await p.setViewport({ width: 1280, height: 800, deviceScaleFactor: party ? 0.4 : 0.5 })
   p.on('pageerror', e => errs.push(`${tag}: ${String(e).slice(0, 180)}`))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   await p.evaluateOnNewDocument((s: string) => {
@@ -35,8 +40,8 @@ async function open(tag: string): Promise<Page> {
     { const f = window.fetch.bind(window); window.fetch = (u, i) => ((i?.method ?? 'GET').toUpperCase() !== 'GET' && /save|garden|owner/.test(String(u))) ? Promise.resolve(new Response('{}', { status: 200 })) : f(u, i) }
     if (sessionStorage.getItem('m360')) return; sessionStorage.setItem('m360', '1')
     localStorage.setItem('ather:shimmer:birthRune', 'star')
-    for (const [k, v] of Object.entries(JSON.parse(s))) localStorage.setItem(k, JSON.stringify(v))
-  }, JSON.stringify(base))
+    for (const [k, v] of Object.entries(JSON.parse(s))) localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v))
+  }, JSON.stringify(party ? { ...base, 'ather:mp:party': party.code, 'ather:mp:id': party.id } : base))
   return p
 }
 const load = async (p: Page, q: string) => {
@@ -61,6 +66,62 @@ await load(p, '&tower=1'); await wilds(p); await sleep(3000)
 const T = await poll(() => p.evaluate(() => !!(window as any).__tower), 60000) ? await p.evaluate(() => { const t = (window as any).__tower; return { ...t, drawn: t.drawn() } }) : null
 ok(T, 't1. ?tower=1 in the Wilds: the tower is up')
 if (!T) { console.log('errors:', errs); await br.close(); process.exit(1) }
+
+// ── t8 (M360 s5): the ROOFTOP BOSS graybox, two keepers in one party ──
+async function bossCheck(T: { route: { x: number; y: number; z: number }[]; roofY: number }) {
+  const CODE = 'RB' + Math.random().toString(36).slice(2, 7).toUpperCase().replace(/[^A-Z2-9]/g, 'X')
+  const rid = (q: string) => q + Math.random().toString(36).slice(2, 8), IDA = rid('p_aa'), IDB = rid('p_bb')
+  const a = await open('A', { code: CODE, id: IDA }), b = await open('B', { code: CODE, id: IDB })
+  await load(a, '&tower=1'); await wilds(a); await load(b, '&tower=1'); await wilds(b)
+  ok(await poll(async () => (await ev(a, '__mp', 'peers'))?.some((q: any) => q.id === IDB) && (await ev(b, '__mp', 'peers'))?.some((q: any) => q.id === IDA), 90000), 't8. A and B together in the Wilds')
+  ok(await poll(() => a.evaluate(() => !!(window as any).__tower && !!(window as any).__zones), 60000) && await poll(() => b.evaluate(() => !!(window as any).__tower && !!(window as any).__zones), 60000), 't8. both pages stand the tower, bubbles on')
+  for (const q of [a, b]) { const cdp = await q.createCDPSession(); await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: true }).catch(() => {}); await cdp.send('Page.setWebLifecycleState', { state: 'active' }).catch(() => {}) }
+  type RB = { by: string | null; bar: number; hp: number; state: string; x: number; y: number; z: number }
+  type RZ = { id: string; owner: string | null; mine: number; hollows: { id: number; by: string | null }[]; phase: string | null; boss: RB | null; fell: boolean }
+  const roof = async (q: Page) => ((await ev(q, '__zones', 'roofs')) as RZ[] | undefined)?.[0]
+  const sum = async (q: Page) => { const r = await roof(q); return r ? `${r.phase} owner ${r.owner?.slice(0, 7)} mine ${r.mine} n ${r.hollows.length} boss ${r.boss ? `${r.boss.by?.slice(0, 7) ?? 'me'} b${r.boss.bar} hp${r.boss.hp} ${r.boss.state}` : '-'}` : 'no roof' }
+  const top = T.route[T.route.length - 1], door = T.route[0]
+  const up = (q: Page, dx: number) => q.evaluate((x: number, z: number, y: number) => (window as any).__ather.tp(x, z, 0, y), top.x + dx, top.z, T.roofY + 0.3)
+  const down = (q: Page) => q.evaluate((x: number, z: number, y: number) => (window as any).__ather.tp(x, z, 0, y), door.x, door.z, door.y + 0.5)
+  await tough(a); await tough(b)
+  await up(a, 0); await tough(a)
+  ok(await poll(async () => { const r = await roof(a); return r?.owner === IDA && r.mine === 8 && r.phase === 'wave' && !r.boss }, 45000), `t8. A on the roof first: holds it, raises the wave, no boss yet (A ${await sum(a)})`)
+  await up(b, 3); await tough(b)
+  ok(await poll(async () => { const r = await roof(b); return r?.owner === IDA && r.mine === 0 && r.hollows.length === 8 && !r.boss }, 40000), `t8. B on the roof draws A's wave, no boss (B ${await sum(b)})`)
+  await sleep(10000)
+  { const r = await roof(a); ok(!r?.boss && r?.mine === 8, `t8. no boss while the wave stands, 10 s on (A ${await sum(a)})`) }
+  const cleared = await a.evaluate(() => (window as any).__zones.roofClear())
+  const tw = await poll(async () => { const ra = await roof(a), rb = await roof(b); return ra?.boss && ra.boss.by === null && rb?.boss && rb.boss.by === IDA }, 30000)
+  ok(cleared === 8 && tw > 0, `t8. the wave cleared (${cleared} killed): ONE boss rises, A runs it, B draws it, in ${tw.toFixed(1)} s (A ${await sum(a)} / B ${await sum(b)})`)
+  { const ra = await roof(a), rb = await roof(b), all = await a.evaluate(() => (window as any).__zones.fight().all.filter((h: any) => String(h.node).startsWith('roofboss:')).length)
+    ok(all === 1 && !!ra?.boss && !!rb?.boss && Math.hypot(ra.boss.x - rb.boss.x, ra.boss.z - rb.boss.z) < 3 && Math.abs(ra.boss.y - T.roofY) < 1, `t8. the same boss on both pages, on the roof (A ${ra?.boss?.x},${ra?.boss?.y},${ra?.boss?.z} / B ${rb?.boss?.x},${rb?.boss?.y},${rb?.boss?.z}; roof y ${T.roofY.toFixed(1)}; ${all} on A's page)`) }
+  ok(await poll(async () => { const r = await roof(a); return r?.boss && !['rise', 'submerge', 'home'].includes(r.boss.state) }, 20000), `t8. it has risen (A ${await sum(a)})`)
+  await a.evaluate(() => (window as any).__ather.look((window as any).__ather.yaw() + Math.PI, -0.2)); await sleep(1500)
+  await hideCard(a); await a.screenshot({ path: `${out}/f-boss-A.png` }); await hideCard(b); await b.screenshot({ path: `${out}/g-boss-B.png` })
+  const fUp = await frames(a, 5000)
+  const h0 = (await roof(a))!.boss!, hb0 = (await roof(b))!.boss!
+  const hit = await a.evaluate(() => (window as any).__zones.roofHurt(120))
+  ok(!!hit && (hit.hp < h0.hp || hit.bar > h0.bar), `t8. it takes damage: hp ${h0.hp} -> ${hit?.hp} (bar ${h0.bar} -> ${hit?.bar})`)
+  ok(await poll(async () => { const r = await roof(b); return r?.boss && (r.boss.hp < hb0.hp || r.boss.bar > hb0.bar) }, 10000), `t8. B's drawn bar moves with it (B ${hb0.hp} -> ${(await roof(b))?.boss?.hp})`)
+  ok(await poll(async () => { const r = await roof(a); return r?.boss && !['rise', 'submerge', 'home'].includes(r.boss.state) }, 20000), 't8. open to rounds again')
+  const drops0 = await a.evaluate(() => (window as any).__ather.combat().drops.length)
+  ok(await a.evaluate(() => (window as any).__zones.roofFell()), 't8. it falls (its last bar, the one hurt path)')
+  const tf = await poll(async () => { const ra = await roof(a), rb = await roof(b); return !ra?.boss && !rb?.boss && ra?.phase === 'done' && rb?.phase === 'done' }, 20000)
+  ok(tf > 0, `t8. gone on both pages, the roof DONE on both, in ${tf.toFixed(1)} s (A ${await sum(a)} / B ${await sum(b)})`)
+  ok((await a.evaluate(() => (window as any).__ather.combat().drops.length)) <= drops0, `t8. it drops nothing (drops ${drops0} -> ${await a.evaluate(() => (window as any).__ather.combat().drops.length)})`)
+  await sleep(1500); const fDown = await frames(a, 5000)
+  const fps = (m: number) => (m > 0 ? 1000 / m : 0)
+  console.log(`   roof frame time, same view (swiftshader): boss up ${fUp.med} ms med / ${fUp.p90} p90, ${fUp.calls} calls; down ${fDown.med} / ${fDown.p90}, ${fDown.calls} calls`)
+  ok(fUp.med > 0 && Math.abs(fps(fUp.med) - fps(fDown.med)) <= 2, `t8. fps with the boss within 2 of without (${fps(fUp.med).toFixed(1)} vs ${fps(fDown.med).toFixed(1)})`)
+  await sleep(12000)
+  { const ra = await roof(a), rb = await roof(b); ok(!ra?.boss && !rb?.boss && ra?.phase === 'done' && ra?.mine === 0 && ra.hollows.length === 0, `t8. 12 s on: no respawn, no second wave (A ${await sum(a)} / B ${await sum(b)})`) }
+  await down(a); await down(b); await tough(a); await tough(b)
+  ok(await poll(async () => { const ra = await roof(a); return ra?.owner === null && ra.phase === 'wave' && !ra.fell }, 30000), `t8. both off the roof: nobody holds it, the zone resets (A ${await sum(a)})`)
+  await up(a, 0); await tough(a)
+  ok(await poll(async () => { const r = await roof(a); return r?.owner === IDA && r.mine === 8 && !r.boss }, 45000), `t8. A back up: a fresh wave (A ${await sum(a)})`)
+  await a.close(); await b.close()
+}
+if (only === 'boss') { await p.close(); await bossCheck(T); ok(!errs.length, `t4. no page errors ${errs.length ? JSON.stringify(errs.slice(0, 4)) : ''}`); await br.close(); console.log(fails ? `${fails} FAIL` : 'ALL PASS'); process.exit(fails ? 1 : 0) }
 const arrival = await p.evaluate(() => { const s = (window as any).__ather.state(); return { x: s.px, z: s.pz } })
 const cx = T.x0 + T.w / 2, cz = T.z0 + T.d / 2, dGreg = Math.round(Math.hypot(cx - arrival.x, cz - arrival.z))
 console.log(`   seed ${T.seed} ${T.w}x${T.d} m, storey ${T.floorH} m, layouts ${T.layouts.join('/')}, ${T.parts} parts, roof y ${T.roofY.toFixed(1)}`)
@@ -220,6 +281,7 @@ const q = await open('N')
 await load(q, ''); await wilds(q); await sleep(6000)
 ok((await q.evaluate(() => (window as any).__ather.zone())) === 'wilds' && !(await q.evaluate(() => !!(window as any).__tower)), 't3. no flag: in the Wilds, no tower')
 await q.close()
+await bossCheck(T)
 ok(!errs.length, `t4. no page errors ${errs.length ? JSON.stringify(errs.slice(0, 4)) : ''}`)
 await br.close()
 console.log(fails ? `${fails} FAIL` : 'ALL PASS')

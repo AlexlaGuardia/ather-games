@@ -14,6 +14,7 @@ import { allChamps, addChamp, dropChamp, type Champion } from '../ather/champion
 import { decodeChamp, encodeChamp, nodeToWake, rowInto, CHAMP_SEEN_R, type ChampRow } from './fight-share'
 import { zoneAt, type Owners } from './zone-owner'
 import { infectedPlace } from '../ather/infect-id'
+import { isRoofBoss, roofOfBoss } from './roof-boss'   // M360 s5
 
 export const ZOUT_KIND = 'zone.outcome'
 /** a runner's champion is drawn from its word this recent */
@@ -37,8 +38,9 @@ export const CHAMPS_MAX = 6
 /** what each runner last said of its champions (`row` = the first, `rows` = all of them: M348 s6, one per zone it owns) */
 export interface HeardChamp { row: ChampRow; rows: ChampRow[]; at: number; hand: boolean }
 export type Champs = Map<string, HeardChamp>
-const zoneOfRow = (r: ChampRow) => zoneAt(r[1], r[2]).id
-export const champZone = (ch: { nx: number; nz: number }) => zoneAt(ch.nx, ch.nz).id
+// M360 s5: the rooftop boss (roof-boss.ts) is the ROOF zone's, wherever its node stands
+const zoneOfRow = (r: ChampRow) => isRoofBoss(r[0]) ? roofOfBoss(r[0]) : zoneAt(r[1], r[2]).id
+export const champZone = (ch: { nx: number; nz: number; nodeId?: string }) => isRoofBoss(ch.nodeId) ? roofOfBoss(ch.nodeId!) : zoneAt(ch.nx, ch.nz).id
 /** the rows of a word: one row (s4's `c`) or a list of them (s6's `cs`) */
 export function champRows(v: unknown): ChampRow[] {
   const one = decodeChamp(v)

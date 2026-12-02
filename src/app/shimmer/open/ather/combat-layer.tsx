@@ -45,7 +45,8 @@ import { openNet, openPeers } from '../shared/open-mp'
 import { partyHost, partyOrder } from '../shared/party-host'
 import { ZSNAP_KIND, ZHAND_KIND, ZSNAP_MAX, decodeRows, encodeRows, encodeZoneSnap, applyRows, settleRunners, inMyZones, withMine, hitsByRunner, enterBubbles, leaveBubbles, type ZRow, type ZHollow } from '../shared/zone-fight'   // BETA M348 s3: each zone owner runs its zones' Hollows (?bubbles=1)
 import { ZOUT_KIND, CHAMPS_MAX, hearChamp, stepChamps, wakeInMyZones, takeOutcome, newTomb, type Champs } from '../shared/zone-champ'   // BETA M348 s4: one champion per zone, outcomes to the world host
-import { roofGeo, roofFree, roofUnder, topUpRoof, dropFarRoof, withoutRoof, newRoofFill, roofMine, type RoofZone } from '../shared/zone-roof'   // M360 s2: the tower roof, its own zone (?tower=1)
+import { roofGeo, roofFree, roofUnder, topUpRoof, dropFarRoof, withoutRoof, newRoofFill, roofMine, roofAll, type RoofZone } from '../shared/zone-roof'   // M360 s2: the tower roof, its own zone (?tower=1)
+import { roofBossId, isRoofBoss, roofBossSpot, stepRoofBoss, newRoofBossBook, type RoofStep } from '../shared/roof-boss'   // M360 s5: the rooftop boss graybox
 import { ZONE_KIND, BOOK_SETTLE_MS, BOOK_SETTLE_FRAMES, newBook, hearClaim, tickBook, zonesOf, zoneAt } from '../shared/zone-owner'   // BETA M348 s2: the zone book, ?bubbles=1, watch only
 import { FLAGS_KIND, localFlags, encodeFlags, decodeFlags, newFlagBox, tickFlags } from '../shared/party-flags'   // world-flagsync 12-01: a party fights under the host's flags
 import { CHAMP_ID, encodeChamp, DOWN_AGAIN, DOWN_KIND, HAND_KIND, HAND_MS, applyChamp, nodeToWake, offFight, settledMates, believeDown, champNetHit, encodeHand, shownOf, takeHand, type HitBudget, type Shown } from '../shared/fight-share'   // BETA M156 s3
@@ -721,7 +722,15 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
         hollows: (c.current.hollows as ZHollow[]).map(h => ({ id: h.id, by: h.by ?? null, home: h.home ?? null, hp: Math.ceil(h.hp), x: Math.round(h.x), z: Math.round(h.z) })) }),
       // M360 s2: the roofs here, who holds each (book), and the rooftop Hollows on this page (by = runner, null = me; y = drawn)
       roofs: () => roofsRef.current.map(r => ({ id: r.id, y: r.y, x0: r.x0, z0: r.z0, x1: r.x1, z1: r.z1, owner: Z.book.owners[r.id] ?? null, mine: roofMine(c.current.hollows, r).length,
-        hollows: (c.current.hollows as ZHollow[]).filter(h => h.home === r.id && h.hp > 0).map(h => ({ id: h.id, kind: h.kind, by: h.by ?? null, hp: Math.ceil(h.hp), maxHp: h.maxHp, x: Math.round(h.x * 10) / 10, y: Math.round(h.y * 10) / 10, z: Math.round(h.z * 10) / 10 })) })) }
+        hollows: (c.current.hollows as ZHollow[]).filter(h => h.home === r.id && h.hp > 0).map(h => ({ id: h.id, kind: h.kind, by: h.by ?? null, hp: Math.ceil(h.hp), maxHp: h.maxHp, x: Math.round(h.x * 10) / 10, y: Math.round(h.y * 10) / 10, z: Math.round(h.z * 10) / 10 })),
+        // M360 s5: the rooftop boss: its phase here, and the boss on this page (by = its runner, null = me)
+        phase: roofSteps.current[r.id]?.phase ?? null, boss: (() => { const h = allChamps(c.current).find(x => x.nodeId === roofBossId(r.id)); return h ? { by: h.by ?? null, bar: h.bar, hp: Math.ceil(h.hp), state: h.state, x: Math.round(h.x * 10) / 10, y: Math.round(h.y * 10) / 10, z: Math.round(h.z * 10) / 10 } : null })(),
+        fell: spent.current.has(roofBossId(r.id)) })),
+      // M360 s5 check hook: the rooftop wave I run cleared now (each through the net-hit kill path, as a round would)
+      roofClear: () => { let n = 0; for (const r of roofsRef.current) for (const h of roofMine(c.current.hollows, r)) { applyNetHit(c.current, h.id, 1e6); n++ } return n },
+      // the rooftop boss I run takes `dmg` through the one hurt path (as a round's damage lands); `fell`: its last bar, then down
+      roofHurt: (dmg: number) => { const ch = allChamps(c.current).find(x => isRoofBoss(x.nodeId) && x.by === undefined); if (!ch) return null; hurtChampion(c.current, T, ch, dmg); return { bar: ch.bar, hp: Math.ceil(ch.hp), state: ch.state } },
+      roofFell: () => { const ch = allChamps(c.current).find(x => isRoofBoss(x.nodeId) && x.by === undefined); if (!ch) return false; ch.state = 'idle'; ch.bar = 2; ch.hp = 1; hurtChampion(c.current, T, ch, 1e6); return true } }
     zonesApi.current = zones; if (Z.on) gz.__zones = zones   // world-flagsync: (un)set again when the party's bubbles flag flips
     // world-flagsync checks' hook: READ only. The flags this page runs, its url's, and whose they are (url = its own, host = the host's word)
     const gf = window as unknown as { __flags?: unknown }
@@ -772,6 +781,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
   const ownerRef = useRef(ownerOf); ownerRef.current = ownerOf
   const roofsRef = useRef(roofs); roofsRef.current = roofs
   const roofFill = useRef(newRoofFill()).current   // M360 s2
+  const roofBoss = useRef(newRoofBossBook()).current, roofSteps = useRef<Record<string, RoofStep>>({})   // M360 s5
   const spent = useRef(new Set<string>())   // cleared this visit: never re-woken before the page drops it
   // once the page's list has caught up (the cleared node dropped out, or the spread brought one back), forget the bridge
   useEffect(() => { spent.current.clear() }, [nodes])
@@ -941,7 +951,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
       for (const d of N.inDowns) {
         const node = believeDown(N.shown, d.from, d.data, feet, at); if (!node) continue
         N.shown = { ...N.shown!, done: true, key: (d.data as { k: number }).k }; C.champ = undefined
-        C.drops.push({ id: C.nextId++, x: N.shown.x, y: T.heightAt(N.shown.x, N.shown.z), z: N.shown.z, amount: champChunk(node), age: 0 })   // each keeper's own, as alone (M251 s2: the big one's 100)
+        if (!isRoofBoss(node)) C.drops.push({ id: C.nextId++, x: N.shown.x, y: T.heightAt(N.shown.x, N.shown.z), z: N.shown.z, amount: champChunk(node), age: 0 })   // M360 s5: drops none   // each keeper's own, as alone (M251 s2: the big one's 100)
         if (N.host) N.seen.add(C.nextId - 1)
         heard.push({ kind: 'champ-down', nodeId: node, here: true })
         { const k = nodesRef.current.find(x => x.id === node); if (k) startCrumble(C, node, k.x, k.z, !C.remote) }   // M252: its ground crumbles here too
@@ -998,7 +1008,17 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
       const me = openNet()?.self, own = zb.current.book.owners, solo = !C.bubbles && !net.current.share
       for (const r of roofsRef.current) {
         const holding = C.bubbles ? !!me && own[r.id] === me : solo && !!roofUnder([r], feet.x, feet.y, feet.z)
-        if (holding && C.keeper.hp > 0 && settled.current > SETTLE) topUpRoof(roofFill, r, C.hollows, performance.now() / 1000, Math.random, (x, z, k) => spawnHollow(C, T, x, z, k))
+        // M360 s5: wave -> boss -> done (roof-boss.ts): the wave is the first fill (no refills), cleared = none left, then ONE boss
+        const bid = roofBossId(r.id), alive = roofAll(C.hollows, r).length, up = allChamps(C).some(x => x.nodeId === bid)
+        if (!holding && alive) roofFill.filled.add(r.id)   // its holder raised the wave: a hand-over to me does not raise a second
+        const rs = stepRoofBoss(roofBoss, r.id, { holding, held: C.bubbles ? !!own[r.id] : holding, raised: roofFill.filled.has(r.id), alive, up, fell: spent.current.has(bid) })
+        roofSteps.current[r.id] = rs
+        if (rs.reset) { roofFill.filled.delete(r.id); spent.current.delete(bid); if (C.dormant) delete C.dormant[bid]; if (C.dormantHp) delete C.dormantHp[bid] }
+        if (rs.raise && C.keeper.hp > 0 && settled.current > SETTLE) topUpRoof(roofFill, r, C.hollows, performance.now() / 1000, Math.random, (x, z, k) => spawnHollow(C, T, x, z, k), false)
+        if (rs.wake && C.keeper.hp > 0 && settled.current > SETTLE && (C.bubbles || !C.champ)) {
+          const sp = roofBossSpot(r), node = { id: bid, tile: 'tower', biome: 0, x: sp.x, z: sp.z, i: 0, j: 0 } as unknown as Parameters<typeof wakeChampion>[2]
+          if (C.bubbles) wakeBeside(C, T, node); else wakeChampion(C, T, node)
+        }
         if (C.bubbles || solo) C.hollows = dropFarRoof(C.hollows, r, holding, feet)
       }
     }
@@ -1111,13 +1131,14 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
           const fall = { n: e.nodeId, k: Math.floor(Math.random() * 2 ** 31) }
           for (const to of e.there ?? []) { openNet()?.relay(DOWN_KIND, fall, to); for (const d of DOWN_AGAIN) net.current.again.push({ at: performance.now() + d, to, data: fall }) }   // M156 s3
           { const N = net.current, n = openNet()   // M348 s4: MY kill (not a fall believed), and I am not the world host: tell it, so the ONE ledger clears the node
-            if (C.bubbles && e.x !== undefined && !N.host && N.hostId && n) { const o = { n: e.nodeId, k: fall.k }; n.relay(ZOUT_KIND, o, N.hostId); for (const d of DOWN_AGAIN) N.again.push({ at: performance.now() + d, to: N.hostId, data: { kind: ZOUT_KIND, d: o } }); zb.current.outSent++ } }
+            if (C.bubbles && e.x !== undefined && !isRoofBoss(e.nodeId) && !N.host && N.hostId && n) { const o = { n: e.nodeId, k: fall.k }; n.relay(ZOUT_KIND, o, N.hostId); for (const d of DOWN_AGAIN) N.again.push({ at: performance.now() + d, to: N.hostId, data: { kind: ZOUT_KIND, d: o } }); zb.current.outSent++ } }
           // M252: its ground crumbles outward (champ-crumble.ts, started by the sim): the Hollows inside INFECT_R crumble with it,
           // each leaving grey matter; those outside are not touched (was: everything on its ground melted at once, no drops)
         }
       }
       // M156 s5: a host far from the fight a mate raised hears none of its rising or breaking (its fall says `here` already)
-      onEvents(unpaid(offFight(C, feet) ? C.events.filter(e => e.kind !== 'champ-wake' && e.kind !== 'champ-break') : C.events, HT.n || (SPF.s ? 1 : 0)))   // M361: no kill credit under ?hollowtest (M363: nor ?spawnfeel)
+      const pageEvs = C.events.filter(e => !((e.kind === 'champ-down' || e.kind === 'champ-wake' || e.kind === 'champ-break') && isRoofBoss(e.nodeId)))   // M360 s5: the rooftop boss writes no ledger, says no line, pays nothing
+      onEvents(unpaid(offFight(C, feet) ? pageEvs.filter(e => e.kind !== 'champ-wake' && e.kind !== 'champ-break') : pageEvs, HT.n || (SPF.s ? 1 : 0)))   // M361: no kill credit under ?hollowtest (M363: nor ?spawnfeel)
     }
     // M34: where each Hollow last stood (the sim drops a dead one at once; its dispersal plays from here)
     lastAt.current.clear(); for (const h of C.hollows) lastAt.current.set(h.id, { x: h.x, y: h.y, z: h.z })
