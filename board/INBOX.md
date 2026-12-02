@@ -352,3 +352,4 @@
 - 12-02 12:0x Alex: went to the KINDLED MUG door in Ashfeld (driving) expecting the card room: door says 'closed for now', can't get in. Wants the Mug open with the card table inside (Lantern Well room behind it).
 - 12-02 12:1x hub: DONE /looks route reads the shared tree (28ea853d, build 98ea908c): post-build looks no longer 404 (prod proof 200 on a fresh image, traversal 400).
 - 12-02 09:3x Alex: REMIND TONIGHT: retune the Lance in the gun bench.
+- 12-02 09:29 Alex: Magii card game as a PHONE game tied to Ather: phone match vs players from either side, sign-in so Marks link, collect cards in packs, build a deck, unlock new tables + underground taverns. Keep the 4th agent on this track.
