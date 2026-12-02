@@ -7,6 +7,7 @@
 import puppeteer, { type Page } from 'puppeteer-core'
 import { pickWilds } from './lib/glade-gate.mts'
 import { completeWalk, pastWalk } from './lib/walk.mts'   // M351 s3: past a walkthrough block with its own keys (Alex 12-01: the lock holds Esc)
+import { veilDown } from './lib/veil.mts'
 import { dismissStartCard } from './lib/start-card.mts'
 import { mkdirSync, appendFileSync, writeFileSync } from 'node:fs'
 import { GLADE_LINES } from '../src/app/shimmer/open/ather/glade-tutorial-lines'
@@ -202,8 +203,8 @@ async function talk(k: K, want: string[], mark: (l: string, i: number) => string
 // page ignores every key under the veil (`if (fade) return`), and drops a second arrive() while one is still veiled. On a slow edesk the
 // veil outlasted the old fixed 1.5 + 1.2 s settle, so each E went in under it. A player walks up and never has a veil there: the
 // check waits for the veil to lift (before the jump too, so the jump is not dropped) before it reads or presses anything.
-const veilDown = (k: K, ms = 12000) => poll(() => k.p.evaluate(() => { const v = document.querySelector('[data-veil="fade"]') as HTMLElement | null; return !v || Number(v.style.opacity || 0) === 0 }), ms)
-const walkTo = async (k: K, id: string) => { const f = await k.at(id); if (!f) return false; const x = f.x + Math.sin(f.yaw) * 1.8, z = f.z + Math.cos(f.yaw) * 1.8, yaw = Math.atan2(-(f.x - x), -(f.z - z)); await veilDown(k); await k.A('gladeAt', x, z, yaw); await sleep(600); if (!(await veilDown(k))) console.log(`INFO walkTo ${id}: the arrival veil was still up after 12 s`); await sleep(900); await k.A('look', yaw, gladeKeepers().some(x => x.id === id) ? -0.15 : -0.55); await sleep(1200); return true }
+const veilDownK = (k: K, ms = 12000) => veilDown(k.p, ms)   // shared wait: scripts/lib/veil.mts
+const walkTo = async (k: K, id: string) => { const f = await k.at(id); if (!f) return false; const x = f.x + Math.sin(f.yaw) * 1.8, z = f.z + Math.cos(f.yaw) * 1.8, yaw = Math.atan2(-(f.x - x), -(f.z - z)); await veilDownK(k); await k.A('gladeAt', x, z, yaw); await sleep(600); if (!(await veilDownK(k))) console.log(`INFO walkTo ${id}: the arrival veil was still up after 12 s`); await sleep(900); await k.A('look', yaw, gladeKeepers().some(x => x.id === id) ? -0.15 : -0.55); await sleep(1200); return true }
 // 12-02 (1202-130245/131034/132027: E at Bonn / Hazel opened no talk 3 times, beat stuck at 7 / 10): walk up and press E the way a
 // player does. A walkthrough card that came up on the way (a block starts whenever the screen is free) holds every key but its own, E
 // included: the player reads its card and does what it says, so the check finishes it with its own input first (completeWalk), and says

@@ -8,6 +8,7 @@
 // C a MID-TUTORIAL save (the old any-order flow, Otto + Tess heard) continues: Bonn, Hazel, Fennel, Greg. C2 the old flow, all four heard: Greg.   D an OLD save: byte-identical, errand as before, no First Steps.
 // Hooks: __ather (tp, gladeAt, travel, open, fall, combat), __journal / __chain / __glade (READ).
 import puppeteer, { type Page } from 'puppeteer-core'
+import { veilDown, gladeAtVeil } from './lib/veil.mts'   // gladeAt = a full arrival (veil <= 6 s, keys ignored): wait it out, never a fixed settle
 import { pickWilds } from './lib/glade-gate.mts'
 import { completeWalk, pastWalk } from './lib/walk.mts'   // M351 s3: past a walkthrough block with its own keys (the lock holds Esc)   // M172: E at the Glade's gate opens the fold map; the Wilds is a stop on it
 import { mkdirSync } from 'node:fs'
@@ -86,7 +87,7 @@ async function open(seed?: Record<string, unknown>, born = false) {
   // edesk 162024 leg B: right after the early death the set-down could land after the check's gladeAt (no gate prompt, E into nothing):
   // stand at the gate again until its prompt is up (the newborn's prompt is 'E · the gate', no fold map since M251 s2; m251 beat 18)
   const gate = async () => { const g = { x: -212, z: 212 }, sx = g.x + 2.4, sz = g.z - 0.4
-    for (let t = 0; t < 4; t++) { await A('gladeAt', sx, sz, Math.atan2(-(g.x - sx), -(g.z - sz))); if (await poll(() => p.evaluate(() => /E · the gate/.test(document.body.innerText)), 8000)) break; console.log(`  (gate try ${t}: no gate prompt; ${JSON.stringify(await p.evaluate(() => { const s = (window as any).__ather?.state?.(); return { zone: (window as any).__ather?.zone?.(), x: s?.px, z: s?.pz } }))})`) }
+    for (let t = 0; t < 4; t++) { await veilDown(p); await A('gladeAt', sx, sz, Math.atan2(-(g.x - sx), -(g.z - sz))); if (await poll(() => p.evaluate(() => /E · the gate/.test(document.body.innerText)), 8000)) break; console.log(`  (gate try ${t}: no gate prompt; ${JSON.stringify(await p.evaluate(() => { const s = (window as any).__ather?.state?.(); return { zone: (window as any).__ather?.zone?.(), x: s?.px, z: s?.pz } }))})`) }
     await endWalk(); await p.keyboard.press('KeyE')
     // the newborn's gate goes STRAIGHT to the Wilds now (no fold map: m251 beat 18 asserts it); an older path still opens the map
     if (await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="fold-map"]')), 6000)) await pickWilds(p)
@@ -126,7 +127,7 @@ async function open(seed?: Record<string, unknown>, born = false) {
       const f = await at(id), t0 = parseTut(await tut())!, q0 = await p.evaluate(() => (window as any).__rinquest?.quest?.() ?? null) as any
       if (!f) { await sleep(1500); continue }
       const x = f.x + Math.sin(f.yaw) * 1.8, z = f.z + Math.cos(f.yaw) * 1.8, yaw = Math.atan2(-(f.x - x), -(f.z - z))
-      await A('gladeAt', x, z, yaw); await sleep(1500); await A('look', yaw, gladeKeepers().some(x => x.id === id) ? -0.15 : -0.55); await sleep(1200)
+      await gladeAtVeil(p, A, x, z, yaw, 1500); await A('look', yaw, gladeKeepers().some(x => x.id === id) ? -0.15 : -0.55); await sleep(1200)
       await endWalk(); await p.keyboard.press('KeyE'); if (await poll(async () => (await opts()).length > 0, 5000)) { const r = await read(); await p.keyboard.press('Escape'); await sleep(300); const t = await tut(), want = id === 'fennel' ? fennelScript(fennelStart(t0, !!q0 && hasStick(q0), 0)) : friendStart(t0, id as Talker, nodeBeside(id as Talker, f, nodes)).script
         if (t?.heard.includes(id) || t?.met?.includes(id)) { ok(r.ls.join('|') === want.map(L).join('|'), `${id}: the signed lines in order (${r.ls.length}/${want.length})${r.ls.join('|') === want.map(L).join('|') ? '' : ' ' + r.ls.join(' | ')}`); return true }
         console.log(`  (friend ${id} try ${k}: talked [${r.ls.join(' | ').slice(0, 300)}], heard ${t?.heard} met ${t?.met})`) }

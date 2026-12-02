@@ -5,6 +5,7 @@
 // every channel at 0%: the 11-28 m72-skip-quests "stall"). 0 page errors.
 //   npx tsx scripts/m72-map-stone-check.mts [--url https://ather.games] [--out docs/looks/m72-2026-11-28/map-stone]
 import puppeteer, { type Page } from 'puppeteer-core'
+import { veilDown, gladeAtVeil } from './lib/veil.mts'   // gladeAt = a full arrival (veil <= 6 s, keys ignored): wait it out, never a fixed settle
 import { dismissStartCard } from './lib/start-card.mts'
 import { aimAt } from './lib/aim.mts'
 import { mkdirSync } from 'node:fs'
@@ -42,7 +43,7 @@ try {
   const menu = () => p.evaluate(() => !!document.querySelector('[data-panel="options"]')) as Promise<boolean>
   const close = async () => { if ((await opts()).length || await A('panel')) await p.keyboard.press('Escape'); await sleep(900) }   // never an Esc with nothing open
   const frame = () => p.evaluate('new Promise(r => { let k = 3; (function t() { if (--k <= 0) r(0); else requestAnimationFrame(t) })() })')
-  const walkTo = async (id: string) => { const f = gladeKeepers().find(x => x.id === id) ?? ((await p.evaluate(() => (window as any).__glade?.folk ?? [])) as any[]).find(x => x.id.endsWith(`:${id}`)); if (!f) return false; const x = f.x + Math.sin(f.yaw) * 1.8, z = f.z + Math.cos(f.yaw) * 1.8, yaw = Math.atan2(-(f.x - x), -(f.z - z)); await A('gladeAt', x, z, yaw); await sleep(1500); await A('look', yaw, gladeKeepers().some(x => x.id === id) ? -0.15 : -0.55); await sleep(1200); return true }
+  const walkTo = async (id: string) => { const f = gladeKeepers().find(x => x.id === id) ?? ((await p.evaluate(() => (window as any).__glade?.folk ?? [])) as any[]).find(x => x.id.endsWith(`:${id}`)); if (!f) return false; const x = f.x + Math.sin(f.yaw) * 1.8, z = f.z + Math.cos(f.yaw) * 1.8, yaw = Math.atan2(-(f.x - x), -(f.z - z)); await gladeAtVeil(p, A, x, z, yaw, 1500); await A('look', yaw, gladeKeepers().some(x => x.id === id) ? -0.15 : -0.55); await sleep(1200); return true }
   const talkTo = async (id: string) => { for (let tr = 0; tr < 3; tr++) { await walkTo(id); await p.keyboard.press('KeyE'); if (await poll(async () => (await opts()).length > 0, 5000)) { for (let i = 0; i < 20 && (await opts()).length; i++) await pick(); break } } await close() }
   // ── born ──
   await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
@@ -76,7 +77,7 @@ try {
   const aimed = async () => ((await A('crystal')) as { id: string } | null)?.id === stone.id
   let on = false
   for (let k = 0; k < 4 && !on; k++) {
-    await A('setMana', 100); await A('gladeAt', stone.x, stone.z + 4.5, 0); await sleep(2500)
+    await A('setMana', 100); await gladeAtVeil(p, A, stone.x, stone.z + 4.5, 0, 2500)
     for (let i = 0; i < 12 && !(await aimed()); i++) { await aimAt(p, stone.x, stone.z, 0.5); await frame(); await sleep(300) }
     if (!(await aimed())) continue
     await A('mine'); on = await poll(async () => !!(await A('chan')), 6000)

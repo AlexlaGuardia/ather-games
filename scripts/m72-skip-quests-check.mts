@@ -6,6 +6,7 @@
 //   4. Otto: the same with the spike and a stone; then the director moves on to home; both tools held; 0 page errors
 //   npx tsx scripts/m72-skip-quests-check.mts [--url https://ather.games] [--out docs/looks/m72-2026-11-28]
 import puppeteer, { type Page } from 'puppeteer-core'
+import { veilDown, gladeAtVeil } from './lib/veil.mts'   // gladeAt = a full arrival (veil <= 6 s, keys ignored): wait it out, never a fixed settle
 import { mkdirSync } from 'node:fs'
 import { dismissStartCard } from './lib/start-card.mts'
 import { aimAt } from './lib/aim.mts'
@@ -65,7 +66,7 @@ try {
   ok(await zone('glade', 60000), 'born in the Glade'); await sleep(2500); reached = 'born'
   const t0 = await tut(); ok(t0?.live && !t0.greg.welcome && t0.gifts.length === 0, `a fresh newborn (gifts [${t0?.gifts}])`)
   // ── straight to the gate (no Greg, no tour) ──
-  { const gt = { x: -212, z: 212 }, sx = gt.x + 2.4, sz = gt.z - 0.4; await A('gladeAt', sx, sz, Math.atan2(-(gt.x - sx), -(gt.z - sz)))
+  { const gt = { x: -212, z: 212 }, sx = gt.x + 2.4, sz = gt.z - 0.4; await veilDown(p); await A('gladeAt', sx, sz, Math.atan2(-(gt.x - sx), -(gt.z - sz)))
     await poll(() => p.evaluate(() => /E · the gate/.test(document.body.innerText)), 15000); await p.keyboard.press('KeyE') }
   ok(await zone('wilds'), 'straight through the gate: the Wilds'); await poll(() => p.evaluate(() => (window as any).__settlement?.()?.y != null), 60000); await sleep(2500); reached = 'wilds'
   // ── the big one, unasked (the M146 B path) ──
@@ -100,7 +101,7 @@ try {
   ok(j1.some(e => e.id === 'tool-bonn' && e.note === L('quest.b1.skip.bonn')) && j1.some(e => e.id === 'tool-otto' && e.note === L('quest.b1.skip.otto')), `the two quests appear in the journal, signed steps (${j1.map(e => `${e.id}:${e.title}`).join(' | ')})`)
   await oneGuide('01-tool-bonn', 'tool-bonn'); reached = 'tool-bonn'
   // ── Bonn ──
-  const walkTo = async (id: string) => { const f = gladeKeepers().find(x => x.id === id)!; const x = f.x + Math.sin(f.yaw) * 1.8, z = f.z + Math.cos(f.yaw) * 1.8, yaw = Math.atan2(-(f.x - x), -(f.z - z)); await A('gladeAt', x, z, yaw); await sleep(1500); await A('look', yaw, -0.15); await sleep(1200) }
+  const walkTo = async (id: string) => { const f = gladeKeepers().find(x => x.id === id)!; const x = f.x + Math.sin(f.yaw) * 1.8, z = f.z + Math.cos(f.yaw) * 1.8, yaw = Math.atan2(-(f.x - x), -(f.z - z)); await gladeAtVeil(p, A, x, z, yaw, 1500); await A('look', yaw, -0.15); await sleep(1200) }
   const talkTo = async (id: string) => {
     for (let tr = 0; tr < 4; tr++) { await walkTo(id); await p.keyboard.press('KeyE'); if (await poll(async () => (await opts()).length > 0, 5000)) break }
     const ls: string[] = [], sc: string[] = []
@@ -116,7 +117,7 @@ try {
     const menu = () => p.evaluate(() => !!document.querySelector('[data-panel="options"]')) as Promise<boolean>
     ok(!(await menu()), `${f}: no Options menu over the work`)
     for (let k = 0; k < 4 && !on; k++) {
-      await A('setMana', 100); await A('gladeAt', n.x, n.z + 4.5, 0); await sleep(2500)
+      await A('setMana', 100); await gladeAtVeil(p, A, n.x, n.z + 4.5, 0, 2500)
       for (let i = 0; i < 12 && !(await aimed()); i++) { await aimAt(p, n.x, n.z, h); await frame(); await sleep(300) }
       if (!(await aimed())) continue
       await A(node === 'tree' ? 'prune' : 'mine')

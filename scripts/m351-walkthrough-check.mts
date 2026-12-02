@@ -12,6 +12,7 @@
 // Lines = lark batch 12-01d MAIN (athernyx 8bb05b3), literals HERE so prod is read against canon, not against the build.
 //   npx tsx scripts/m351-walkthrough-check.mts [--url https://ather.games] [--out docs/looks/m351-2026-12-01]
 import puppeteer, { type Page } from 'puppeteer-core'
+import { veilDown, gladeAtVeil } from './lib/veil.mts'   // gladeAt = a full arrival (veil <= 6 s, keys ignored): wait it out, never a fixed settle
 import { completeWalk } from './lib/walk.mts'   // M351 s3: past a walkthrough block with its own keys (the lock holds Esc)
 import { mkdirSync } from 'node:fs'
 import { seedTutAt } from '../src/app/shimmer/open/ather/tutorial-script'
@@ -194,7 +195,7 @@ const clickSel = async (p: Page, sel: string) => { const h = await p.$(sel); if 
   const g = { x: -212, z: 212 }, sx = g.x + 2.4, sz = g.z - 0.4
   // edesk 165x (and m146 162024): the page's own set-down on load can land after this gladeAt (no gate prompt, E into nothing):
   // stand at the gate again until its prompt is up
-  for (let t = 0; t < 4; t++) { await A('gladeAt', sx, sz, Math.atan2(-(g.x - sx), -(g.z - sz))); await sleep(1500); if (await poll(() => p.evaluate(() => /E · the gate/.test(document.body.innerText)), 8000)) break
+  for (let t = 0; t < 4; t++) { await gladeAtVeil(p, A, sx, sz, Math.atan2(-(g.x - sx), -(g.z - sz)), 1500); if (await poll(() => p.evaluate(() => /E · the gate/.test(document.body.innerText)), 8000)) break
     console.log(`INFO gate try ${t}: no gate prompt (${JSON.stringify(await p.evaluate(() => { const s = (window as any).__ather.state(); return { x: s?.px, z: s?.pz } }))})`) }
   await p.keyboard.press('KeyE'); await gateToWilds(p)
   ok(await poll(async () => (await A('zone')) === 'wilds', 180000), `W9-W12 leg: through the gate into the Wilds (${await A('zone')})`)
