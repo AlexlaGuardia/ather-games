@@ -118,6 +118,7 @@ res.replant = { bed: sv2?.rooms?.[B2.id]?.beds?.[0] ?? null, store: (w2?.rooms ?
 // 6. TAKE DOWN (M377 s3) + the pad names (M378): a third fresh keeper
 console.log('leg 6')
 const A3: Room = { ...A, store: undefined }, B3: Room = { ...B, store: undefined }
+for (const old of await br.pages()) await old.close().catch(() => {})   // one tab: pointer lock wants the focused page
 p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
 p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
 await p.evaluateOnNewDocument('window.__name = (f) => f')
@@ -131,6 +132,7 @@ await p.evaluateOnNewDocument((a: Room, b: Room, sg: string) => {
   localStorage.setItem('open.farm.v1', JSON.stringify({ v: 1, farm: { beds: growing, charge: 0 }, starter: true, home: a.id, rooms: { [b.id]: { beds: empty, charge: 0 } } }))
 }, A3, B3, SG)
 await p.goto(`${url}/shimmer/open/ather?hour=14&home=1`, { waitUntil: 'load', timeout: 180000 })
+await p.bringToFront()
 await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 180000 }); await sleep(2500); await dismissStartCard(p)
 const logs3 = async () => (((await read('open.inv.v1'))?.slots ?? []) as ({ id: string; n: number } | null)[]).reduce((t, x) => t + (x?.id === 'goldwood_log' ? x.n : 0), 0)
 const rooms3 = async () => (((await read('open.works.v1'))?.rooms ?? []) as Room[]).map(r => r.id)
