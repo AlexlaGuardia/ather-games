@@ -1,6 +1,7 @@
 // ── HOST BUBBLES s2: THE ZONE BOOK, LIVE AND INERT (BETA M348 s2, world / Jin, 12-01) ─────────────────────────────────────────
 // PROD ONLY, EliteDesk (it renders the Wilds). Two throwaway browsers in one throwaway party (A started it, B next); nothing of Alex's.
-// PASS = 0 flag OFF on B: B has no book and A (on) hears no zone claim from B; 1 both on, A and B 400 m apart: each owns its own
+// PASS = 0 (rewritten 12-02: since world-flagsync2 a party runs the HOST's flags) B ?bubbles=0 in on-host A's party: B's own flag is
+//   off but it runs A's (on, from 'host'), so B keeps a book and A hears B's claims (flag-off fights: m156-champ-check, all pages ?bubbles=0); 1 both on, A and B 400 m apart: each owns its own
 //   zone and the two books agree; 2 B walks into A's zone: A keeps it (first in wins), B's old zone empties, in both books, and A's
 //   zone never changed hands; 3 A's tab closes: B takes A's zone within a few seconds; 4 no page errors.
 // s3 (BETA M348 s3, each zone owner runs its zones' Hollows): 1f A and B (580 m apart, B > 450 m from the party starter A) each RUN
@@ -73,9 +74,11 @@ try {
   ok(await met(a, b, IDA, IDB), '0. A and B together in the Wilds')
   ok((await ev(a, '__zones', 'self')) === IDA, `0. A's book is on, its id is its socket id (${await ev(a, '__zones', 'self')})`)
   await sleep(10000)
-  ok(!(await b.evaluate(() => !!(window as any).__zones)), '0. flag OFF on B: B keeps no book (no __zones)')
+  const fb0 = await b.evaluate(() => (window as any).__flags?.()) as { bubbles?: boolean; from?: string; local?: { bubbles?: boolean } } | undefined
+  ok(fb0?.local?.bubbles === false && fb0?.bubbles === true && fb0?.from === 'host', `0. B ?bubbles=0 runs the host's flag: own ${fb0?.local?.bubbles}, runs ${fb0?.bubbles} from ${fb0?.from} (want false / true / host)`)
+  ok(await b.evaluate(() => !!(window as any).__zones), '0. so B keeps a book (__zones), the host\'s bubbles')
   const fromB0 = (await ev(a, '__zones', 'heardFrom'))?.[IDB] ?? 0
-  ok(fromB0 === 0, `0. flag OFF on B: A heard ${fromB0} zone claims from B in 10 s (want 0)`)
+  ok(fromB0 > 0, `0. A heard ${fromB0} zone claims from B in 10 s (want > 0: B follows the host)`)
   ok((await ev(a, '__zones', 'sent')) > 0, `0. control: A (on) did send its claims (${await ev(a, '__zones', 'sent')})`)
 
   // 1: B on too
