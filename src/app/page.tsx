@@ -22,14 +22,8 @@ const NAV = [
   { label: "Places", href: "#places" },
 ];
 
+// M370 (Alex 12-02): the Kindled Mug card (href /magi) came off: the MAGI section right under the hero is the way in now.
 const PLACES = [
-  {
-    name: "The Kindled Mug",
-    kind: "Tavern",
-    blurb: "Pull up a bench by the fire. Cards, company, and whoever wanders in.",
-    img: "/magii/tavern-bg.webp",
-    href: "/magi",
-  },
   {
     name: "The Arcade",
     kind: "Cabinets",
@@ -53,6 +47,97 @@ const DEVLOG = [
   { date: "2026-11-14", tag: "World", title: "Drive the whole continent: roads, bridges, ferries, and a tunnel through the spine" },
   { date: "2026-11-13", tag: "World", title: "The open world begins: a first hillside to walk" },
 ];
+
+// M370 (Alex 12-02): scroll past the Ather hero and MAGI (the card game, public work in progress, plays on phones) takes
+// the lead. Real card art only (public/magii/c, the M359 Living Light faces). Ather itself is desktop only (M305), so on a
+// touch-only device the hero swaps Play for a desktop note and points at Magi; same signal as the M305 card
+// (a coarse primary pointer and NO fine pointer anywhere = touch-only), as a CSS media query so there is no flash and no
+// client JS. A browser that reports no pointer at all (headless, some remote desktops) keeps Play.
+// @lark DRAFT: every visible line in MAGI_COPY and the two hero labels below are plain placeholders until @lark signs them.
+const MAGI_HREF = "/magi";
+const MAGI_COPY = {
+  kicker: "The card game",
+  line: "Quick hands of spirit cards. Plays right on your phone.",
+  wip: "Work in progress",
+  cta: "Try now",
+};
+const PHONE_PLAY_NOTE = "Play on desktop";
+const PHONE_TRY_MAGI = "Try Magi";
+// A fanned hand, centre card last so it sits on top. [art, rotation deg, x offset as a fraction of a card width]
+const MAGI_HAND: [string, number, number][] = [
+  ["/magii/c/owl_storm.webp", -18, -1.15],
+  ["/magii/c/axolotl_water.webp", 18, 1.15],
+  ["/magii/c/hummingbird_mana.webp", -9, -0.58],
+  ["/magii/c/turtle_earth.webp", 9, 0.58],
+  ["/magii/c/fox_mana.webp", 0, 0],
+];
+
+function MagiHand() {
+  return (
+    <div className="relative mx-auto h-[140px] w-full max-w-[340px] sm:h-[280px] sm:max-w-[520px]" aria-hidden>
+      {MAGI_HAND.map(([src, rot, x], i) => (
+        <div
+          key={src}
+          className="absolute top-2 left-1/2 aspect-[3/4] w-[84px] overflow-hidden rounded-lg border shadow-[0_10px_30px_rgba(0,0,0,0.6)] sm:top-4 sm:w-[180px] sm:rounded-xl"
+          style={{
+            borderColor: `${GOLD}88`,
+            transform: `translateX(calc(-50% + ${x * 100}%)) rotate(${rot}deg)`,
+            transformOrigin: "50% 120%",
+            zIndex: i,
+          }}
+        >
+          <Image src={src} alt="" fill sizes="(min-width:640px) 180px, 84px" className="object-cover" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function MagiSection() {
+  return (
+    <section data-testid="magi-section" id="magi" className="relative scroll-mt-8 overflow-hidden border-y" style={{ borderColor: `${GOLD}33` }}>
+      <Image src="/magii/tavern-bg.webp" alt="" fill sizes="100vw" className="object-cover opacity-30" />
+      <div className="absolute inset-0 bg-gradient-to-b from-[#05060e] via-[#05060e]/60 to-[#05060e]" />
+      <div className="relative mx-auto grid max-w-6xl items-center gap-6 px-4 py-12 sm:grid-cols-2 sm:gap-x-10 sm:gap-y-8 sm:py-20">
+        <div className="text-center sm:text-left">
+          <div className="flex items-center justify-center gap-3 sm:justify-start">
+            <p className="font-[family-name:var(--font-game)] text-xs font-semibold tracking-[0.3em] uppercase" style={{ color: GOLD }}>
+              {MAGI_COPY.kicker}
+            </p>
+            <span
+              data-testid="magi-wip"
+              className="font-[family-name:var(--font-game)] rounded-full border px-2.5 py-0.5 text-[10px] font-semibold tracking-[0.18em] text-text/70 uppercase"
+              style={{ borderColor: `${GOLD}55` }}
+            >
+              {MAGI_COPY.wip}
+            </span>
+          </div>
+          <h2 className="font-display mt-3 text-6xl leading-none font-semibold sm:text-8xl" style={{ color: GOLD }}>Magi</h2>
+          <p className="mx-auto mt-4 max-w-md text-lg text-text/80 sm:mx-0 sm:text-xl">{MAGI_COPY.line}</p>
+        </div>
+        <div className="sm:col-start-2 sm:row-span-2 sm:row-start-1">
+          <MagiHand />
+        </div>
+        <div className="text-center sm:col-start-1 sm:row-start-2 sm:self-start sm:text-left">
+          <MagiTry />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function MagiTry() {
+  return (
+    <Link
+      href={MAGI_HREF}
+      data-testid="magi-try"
+      className="font-[family-name:var(--font-game)] inline-block rounded-md px-10 py-4 text-lg font-bold tracking-[0.25em] text-[#05060e] uppercase shadow-[0_0_40px_rgba(212,168,67,0.4)] transition hover:brightness-110"
+      style={{ background: GOLD }}
+    >
+      {MAGI_COPY.cta}
+    </Link>
+  );
+}
 
 function BookstoreIcon() {
   return (
@@ -98,7 +183,7 @@ export default function Home() {
       </header>
 
       {/* ── hero ── */}
-      <section className="relative flex min-h-[88svh] items-end overflow-hidden">
+      <section data-testid="hero" className="relative flex min-h-[88svh] items-end overflow-hidden">
         {/* Key art: the home plot, a cloud-walled floating island under the Core (out of frame above; it pours down, it
             is never a disc in the sky). tools/art/gen_landing.py, flux-1.1-pro-ultra (commercial), built to canon. */}
         <Image src="/open/landing-hero.webp" alt="" fill priority sizes="100vw" className="object-cover object-[78%_40%] sm:object-[60%_40%]" />
@@ -115,16 +200,33 @@ export default function Home() {
             The world is just beginning. Come see it first.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-3">
+            {/* desktop (any fine pointer): Play into the world. Touch-only: a desktop note + the phone path, Magi. */}
+            <span data-testid="play-desktop-note" className="hidden flex-wrap items-center gap-3 [@media(pointer:coarse)_and_(not_(any-pointer:fine))]:flex">
+              <a
+                href="#magi"
+                className="font-[family-name:var(--font-game)] rounded-md px-8 py-4 text-base font-bold tracking-[0.2em] text-[#05060e] uppercase shadow-[0_0_40px_rgba(212,168,67,0.35)]"
+                style={{ background: GOLD }}
+              >
+                {PHONE_TRY_MAGI}
+              </a>
+              <span
+                className="font-[family-name:var(--font-game)] rounded-md border px-5 py-4 text-sm font-semibold tracking-[0.2em] text-text/60 uppercase"
+                style={{ borderColor: `${GOLD}33` }}
+              >
+                {PHONE_PLAY_NOTE}
+              </span>
+            </span>
             <Link
               href={PLAY_HREF}
-              className="font-[family-name:var(--font-game)] rounded-md px-8 py-4 text-base font-bold tracking-[0.2em] text-[#05060e] uppercase shadow-[0_0_40px_rgba(212,168,67,0.35)] transition hover:brightness-110"
+              data-testid="hero-play"
+              className="[@media(pointer:coarse)_and_(not_(any-pointer:fine))]:hidden font-[family-name:var(--font-game)] rounded-md px-8 py-4 text-base font-bold tracking-[0.2em] text-[#05060e] uppercase shadow-[0_0_40px_rgba(212,168,67,0.35)] transition hover:brightness-110"
               style={{ background: GOLD }}
             >
               Play free
             </Link>
             <Link
               href="#devlog"
-              className="font-[family-name:var(--font-game)] rounded-md border px-6 py-4 text-sm font-semibold tracking-[0.2em] text-text/80 uppercase transition hover:text-text"
+              className="[@media(pointer:coarse)_and_(not_(any-pointer:fine))]:hidden font-[family-name:var(--font-game)] rounded-md border px-6 py-4 text-sm font-semibold tracking-[0.2em] text-text/80 uppercase transition hover:text-text"
               style={{ borderColor: `${GOLD}55` }}
             >
               What&apos;s new
@@ -137,11 +239,14 @@ export default function Home() {
         </div>
       </section>
 
+      {/* ── Magi: leads the scroll (M370) ── */}
+      <MagiSection />
+
       {/* ── places inside the world ── */}
       <section id="places" className="mx-auto max-w-6xl scroll-mt-8 px-4 py-16">
         <h2 className="font-[family-name:var(--font-game)] text-xs font-semibold tracking-[0.3em] text-text/50 uppercase">Inside the world</h2>
         <p className="font-display mt-2 text-3xl sm:text-4xl">Places you&apos;ll find</p>
-        <div className="mt-8 grid gap-4 sm:grid-cols-3">
+        <div className="mt-8 grid gap-4 sm:grid-cols-2">
           {PLACES.map((p) => {
             const body = (
               <>
