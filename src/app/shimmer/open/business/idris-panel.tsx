@@ -17,7 +17,7 @@ import type { Ledger } from '../trade'
 import { SIGIL_ITEM } from './gun-shop'
 import { letterItem } from './letters'
 import { idrisCanCut, idrisCut, canPickNext, lettersHeld, sigilOf, sigilGuns, whyText, SIGIL_CUT_FEE } from './idris'
-import { idrisLine, IDRIS_BARKS, IDRIS_SCENES, IDRIS_CHOICES, type IdrisLineId } from './idris-lines'
+import { idrisLine, idrisTalk, IDRIS_BARKS, IDRIS_SCENES, IDRIS_CHOICES, type IdrisLineId } from './idris-lines'
 
 const MET_KEY = 'open.idris.met'
 const runeName = (id: string) => RUNES.find(r => r.id === id)?.name ?? id
@@ -57,6 +57,7 @@ export function IdrisPanel({ ledger, setLedger, onClose, onBack }: { ledger: Led
   const needsBlank = !!sigil && sigil.runes.length === 0
   // lark's branch: no blank for a first cut, or a blank and no letters, or the offer
   const status: IdrisLineId | null = !gun || free === 0 || recut ? null : needsBlank && countOf(inv, SIGIL_ITEM) < 1 ? 'idris.noblank' : held.length === 0 ? 'idris.norunes' : needsBlank ? 'idris.offer' : null
+  const talk = idrisTalk({ done, first, recut, status })
   const check = gun && picks.length ? idrisCanCut(loadout, inv, ledger.marks, gun, picks, recut) : null
   const switchGun = (g: string) => { setPick(g); setPicks([]); setDone(false); setMsg(null); setRecut(false) }
   const toggleRecut = () => { setRecut(r => !r); setPicks([]); setDone(false); setMsg(null) }
@@ -95,11 +96,9 @@ export function IdrisPanel({ ledger, setLedger, onClose, onBack }: { ledger: Led
           </div>
         )}
         <div className="mb-3" data-idris-talk>
-          {done ? <><Scene text={IDRIS_SCENES.done} /><Say id="idris.done" /></>
-            : first ? <><Scene text={IDRIS_SCENES.first} /><Say id="idris.greet.first.1" /><Say id="idris.greet.first.2" /><Say id="idris.greet.first.3" /></>
-            : <Say id="idris.greet.repeat" />}
-          {!done && status && <Say id={status} />}
-          {!done && !first && !status && <p className="text-[12.5px] italic mt-1" style={{ ...hearthDisplay, color: H.inkSoft }} data-idris-bark={bark}>Idris: {idrisLine(bark)}</p>}
+          {done ? <Scene text={IDRIS_SCENES.done} /> : first ? <Scene text={IDRIS_SCENES.first} /> : null}
+          {talk.lines.map(id => <Say key={id} id={id} />)}
+          {talk.bark && <p className="text-[12.5px] italic mt-1" style={{ ...hearthDisplay, color: H.inkSoft }} data-idris-bark={bark}>Idris: {idrisLine(bark)}</p>}
         </div>
         {!gun ? <p className="text-[14px]" style={{ ...hearthDisplay, color: H.inkSoft }} data-idris-empty>No gun that takes a sigil.</p> : (
           <>

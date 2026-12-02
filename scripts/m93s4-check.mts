@@ -12,6 +12,7 @@ import { letterItem } from '../src/app/shimmer/open/business/letters'
 import { newInv, give } from '../src/app/shimmer/open/shared/inventory'
 import { DOOR_ASK } from '../src/app/shimmer/open/continent/door-talk'
 import { SIGIL_CUT_FEE } from '../src/app/shimmer/open/business/idris'
+import { IDRIS_LINES_UNSIGNED } from '../src/app/shimmer/open/business/idris-lines'
 import { RANGE_GUNS } from '../src/app/shimmer/open/shared/gunplay'
 import { armedGun } from '../src/app/shimmer/open/shared/gun-sigil'
 import { ECON } from '../src/app/shimmer/open/shared/vitals-economy'
@@ -142,6 +143,9 @@ const openIdris = async () => {
   ok(had.blank === 1 && had.stone === 1, `the bag arrives with 1 blank + 1 Stone letter (${had.blank}, ${had.stone})`)
   ok(await click('[data-idris-recut]'), 'New sigil pressed'); await wait(400)
   ok(!!(await p.$('[data-idris-recut="on"]')) && !!(await p.$('[data-idris-recut-note]')), 're-cut on: the warning shows')
+  // lark batch 12-02e (UNSIGNED): Idris says idris.recut in place of greet.repeat + the bark while re-cut is on
+  const say = await p.evaluate(() => ({ recut: document.querySelector('[data-idris-line="idris.recut"]')?.textContent ?? '', repeat: !!document.querySelector('[data-idris-line="idris.greet.repeat"]'), bark: !!document.querySelector('[data-idris-bark]') }))
+  ok(say.recut.includes(IDRIS_LINES_UNSIGNED['idris.recut']!) && !say.repeat && !say.bark, `re-cut on: Idris says the re-cut line, no repeat greet / bark (${JSON.stringify(say)})`)
   const pickedStone = await click('[data-idris-letter="stone"]')
   ok(pickedStone, `pick Stone (letters shown: ${await p.evaluate(() => [...document.querySelectorAll<HTMLButtonElement>('[data-idris-letter]')].map(b => b.dataset.idrisLetter + (b.disabled ? '(off)' : '')).join(',') || 'none')})`); await wait(300)
   ok(await click('[data-idris-cut]'), 'Cut it'); await wait(400)

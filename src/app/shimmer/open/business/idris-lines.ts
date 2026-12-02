@@ -6,6 +6,7 @@ export type IdrisLineId =
   | 'idris.greet.first.1' | 'idris.greet.first.2' | 'idris.greet.first.3' | 'idris.greet.repeat'
   | 'idris.offer' | 'idris.noblank' | 'idris.norunes' | 'idris.confirm' | 'idris.done'
   | 'idris.bark.1' | 'idris.bark.2' | 'idris.bark.3'
+  | 'idris.recut'
 
 export const IDRIS_LINES: Partial<Record<IdrisLineId, string>> = {
   'idris.greet.first.1': "Idony's at the other bench. I'm her twin. Idris.",
@@ -28,5 +29,22 @@ export const IDRIS_SCENES = {
 /** choice labels (lark) */
 export const IDRIS_CHOICES = { pick: 'Pick runes', notYet: 'Not yet', cut: 'Cut it', wait: 'Wait' }
 
-export const idrisLine = (id: IdrisLineId): string => IDRIS_LINES[id] ?? id
+/** ⚠ UNSIGNED: lark batch 2026-12-02e (athernyx 8064916, CANON/game/shimmer-lines-batch-2026-12-02e.md), MAIN word for word.
+ *  Kept apart from IDRIS_LINES (the SIGNED set the signed-lines test diffs); idris-recut-line.test reads it off the batch file.
+ *  When Alex signs, move it into IDRIS_LINES and the signed file. */
+export const IDRIS_LINES_UNSIGNED: Partial<Record<IdrisLineId, string>> = {
+  'idris.recut': "Then I start over. A new blank, and what's cut in the old one is gone.",
+}
+
+export const idrisLine = (id: IdrisLineId): string => IDRIS_LINES[id] ?? IDRIS_LINES_UNSIGNED[id] ?? id
+
+/** Which Idris lines the talk box shows. Re-cut on (a gun with a cut sigil, *New sigil* pressed) puts idris.recut in place of
+ *  idris.greet.repeat and the bark (batch 12-02e); the status line is already null while re-cutting. */
+export function idrisTalk(o: { done: boolean; first: boolean; recut: boolean; status: IdrisLineId | null }): { lines: IdrisLineId[]; bark: boolean } {
+  if (o.done) return { lines: ['idris.done'], bark: false }
+  const lines: IdrisLineId[] = o.first ? ['idris.greet.first.1', 'idris.greet.first.2', 'idris.greet.first.3'] : o.recut ? [] : ['idris.greet.repeat']
+  if (o.recut) lines.push('idris.recut')
+  else if (o.status) lines.push(o.status)
+  return { lines, bark: !o.first && !o.recut && !o.status }
+}
 export const IDRIS_BARKS: IdrisLineId[] = ['idris.bark.1', 'idris.bark.2', 'idris.bark.3']
