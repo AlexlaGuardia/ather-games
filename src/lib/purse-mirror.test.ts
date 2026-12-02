@@ -1,0 +1,124 @@
+// purse-mirror.ts (BETA M368 s3b): the keeper ledger's hold on the one server purse.  Run: npx tsx src/lib/purse-mirror.test.ts
+// A fake server with the real move rules (never below zero, migrate once per source) and a network that can hold a reply
+// or lose a request, so every race is played in a fixed order.
+import assert from 'node:assert/strict'
+import { PurseMirror, PURSE_SOURCE, type PursePost } from './purse-mirror'
+
+let pass = 0
+const t = async (name: string, fn: () => Promise<void> | void) => { await fn(); pass++; console.log(`✓ ${name}`) }
+
+function world(start = 0, migrated: string[] = []) {
+  const s = { marks: start, migrated: [...migrated], posts: [] as Record<string, unknown>[] }
+  let held: (() => void)[] = []
+  let hold = false, lose = 0
+  const apply = (b: Record<string, unknown>) => {
+    if (b.op === 'migrate') {
+      if (!s.migrated.includes(String(b.source))) { s.migrated.push(String(b.source)); s.marks += Number(b.amount) }
+      return { ok: true, marks: s.marks }
+    }
+    const d = Number(b.delta)
+    if (d < 0 && s.marks + d < 0) return { ok: false, marks: s.marks }
+    s.marks += d
+    return { ok: true, marks: s.marks }
+  }
+  const post: PursePost = b => {
+    s.posts.push(b)
+    if (lose > 0) { lose--; return Promise.resolve({ ok: false, marks: null }) }
+    if (!hold) return Promise.resolve(apply(b))
+    return new Promise(res => held.push(() => res(apply(b))))
+  }
+  let ledger = 0
+  const retries: (() => void)[] = []
+  const m = new PurseMirror(post, v => { ledger = v }, fn => retries.push(fn))
+  const local = { get: () => ledger, set: (v: number) => { const d = v - ledger; ledger = v; m.change(d) } }
+  const tick = () => new Promise(r => setTimeout(r, 0))
+  return {
+    s, m, local, retries, tick,
+    holdOn: () => { hold = true }, release: async () => { const h = held; held = []; hold = false; h.forEach(f => f()); for (let i = 0; i < 6; i++) await tick() },
+    loseNext: (n: number) => { lose = n },
+    setLedger: (v: number) => { ledger = v },
+  }
+}
+
+async function main() {
+await t('first link pours the ledger once (keeper:ledger) and mirrors the server', async () => {
+  const w = world(240); w.setLedger(1500)
+  assert.equal(await w.m.link({ marks: 240, migrated: [] }, w.local.get), true)
+  assert.equal(w.s.marks, 1740); assert.equal(w.local.get(), 1740); assert.ok(w.s.migrated.includes(PURSE_SOURCE))
+})
+
+await t('★ a change BEFORE the purse answered is sent, not overwritten (the tycoon away-catch-up on reload)', async () => {
+  const w = world(1000, [PURSE_SOURCE]); w.setLedger(1000)
+  w.local.set(1250)                                           // businesses paid 250 while away, before GET answered
+  await w.m.link({ marks: 1000, migrated: [PURSE_SOURCE] }, w.local.get)
+  assert.equal(w.s.marks, 1250, 'server got the 250'); assert.equal(w.local.get(), 1250)
+})
+
+await t('★ a change before the FIRST pour is inside the pour, not sent again', async () => {
+  const w = world(0); w.setLedger(1000)
+  w.local.set(1250)
+  await w.m.link({ marks: 0, migrated: [] }, w.local.get)
+  assert.equal(w.s.marks, 1250); assert.equal(w.local.get(), 1250)
+})
+
+await t('★ a change during the first pour is sent after it, not lost and not counted twice', async () => {
+  const w = world(0); w.setLedger(500)
+  w.holdOn()
+  const linking = w.m.link({ marks: 0, migrated: [] }, w.local.get)
+  w.local.set(560)                                            // earned 60 while the pour was on the wire
+  await w.release(); await linking; await w.release()
+  assert.equal(w.s.marks, 560); assert.equal(w.local.get(), 560)
+})
+
+await t('★ a stale reply never rolls back a newer change (one move in flight, the last reply snaps)', async () => {
+  const w = world(100, [PURSE_SOURCE]); w.setLedger(100)
+  await w.m.link({ marks: 100, migrated: [PURSE_SOURCE] }, w.local.get)
+  w.holdOn()
+  w.local.set(110)                                            // move +10 in flight
+  w.local.set(115)                                            // +5 owed meanwhile
+  assert.equal(w.s.posts.filter(p => p.op === 'move').length, 1, 'only one move on the wire')
+  await w.release()
+  assert.equal(w.local.get(), 115, 'the ledger never read the stale 110')
+  w.local.set(w.local.get() + 5)                              // a caller adding to what it sees
+  await w.release()
+  assert.equal(w.s.marks, 120); assert.equal(w.local.get(), 120)
+})
+
+await t('★ a move the network lost is owed and retried once, never doubled', async () => {
+  const w = world(100, [PURSE_SOURCE]); w.setLedger(100)
+  await w.m.link({ marks: 100, migrated: [PURSE_SOURCE] }, w.local.get)
+  w.loseNext(1)
+  w.local.set(130); await w.tick()
+  assert.equal(w.s.marks, 100); assert.equal(w.m.owed, 30); assert.equal(w.retries.length, 1)
+  w.retries.shift()!(); await w.tick(); await w.tick()
+  assert.equal(w.s.marks, 130); assert.equal(w.m.owed, 0); assert.equal(w.local.get(), 130)
+})
+
+await t('★ a refused spend snaps back to the server', async () => {
+  const w = world(30, [PURSE_SOURCE]); w.setLedger(80)        // the local copy thinks 80 (another tab spent)
+  await w.m.link({ marks: 30, migrated: [PURSE_SOURCE] }, w.local.get)
+  assert.equal(w.local.get(), 30)
+  w.setLedger(100)                                            // stale view again; spends 60 the server cannot cover
+  w.local.set(40); await w.tick(); await w.tick()
+  assert.equal(w.s.marks, 30); assert.equal(w.local.get(), 30)
+})
+
+await t('refresh takes the server number only when nothing is pending; drain hands over the unsent sum once', async () => {
+  const w = world(50, [PURSE_SOURCE]); w.setLedger(50)
+  await w.m.link({ marks: 50, migrated: [PURSE_SOURCE] }, w.local.get)
+  w.m.refresh(70); assert.equal(w.local.get(), 70)           // the Magi table paid out in another tab
+  w.loseNext(PurseMirror.MAX_RETRIES + 1)
+  w.local.set(90); await w.tick()
+  w.m.refresh(70); assert.equal(w.local.get(), 90, 'a pending change is not overwritten')
+  assert.equal(w.m.drain(), 20); assert.equal(w.m.drain(), 0)
+})
+
+await t('signed out / unlinked: nothing is posted, drain gives 0', async () => {
+  const w = world(0)
+  w.local.set(999); await w.tick()
+  assert.equal(w.s.posts.length, 0); assert.equal(w.m.drain(), 0)
+})
+
+console.log(`purse-mirror: ${pass}/9 pass`)
+}
+main().catch(e => { console.error(e); process.exit(1) })

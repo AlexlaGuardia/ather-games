@@ -607,7 +607,7 @@ export default function MagiiPage() {
                     </p>
                   </div>
                   <div className="pt-2 border-t border-white/5 text-[11px] text-text-faint">
-                    <p>Match 3 cards to form sets and call Magii.</p>
+                    <p>Match 3 cards to form sets and call Magi.</p>
                     <p className="mt-1">Same spirit &times; 3 = <strong className="text-[#d4a843]">Triad</strong> (40 pts)</p>
                   </div>
                 </div>
@@ -618,7 +618,7 @@ export default function MagiiPage() {
             <div className="text-left bg-black/20 rounded-xl p-4 sm:p-5 border border-white/5">
               <p className="font-display font-semibold text-text text-sm mb-3">How to Play</p>
               <div className="space-y-1.5 text-[12px] text-text-dim leading-relaxed">
-                <p>You&apos;re dealt 8 cards. Build <strong className="text-text">3 sets of 3</strong>, then <strong className="text-text">call Magii</strong> to end the round.</p>
+                <p>You&apos;re dealt 8 cards. Build <strong className="text-text">3 sets of 3</strong>, then <strong className="text-text">call Magi</strong> to end the round.</p>
                 <p><strong className="text-text">Triad</strong> (40 pts) &mdash; 3 identical cards (same rune &amp; spirit)</p>
                 <p><strong className="text-text">Spectrum</strong> (25 pts) &mdash; same rune, all 3 different spirits</p>
                 <p className="pt-1 text-text-faint">Each turn: draw from the deck or an opponent&apos;s discard, then discard one &mdash; or <strong className="text-text">call</strong> when your hand is complete.</p>

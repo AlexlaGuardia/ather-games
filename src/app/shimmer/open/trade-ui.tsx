@@ -10,6 +10,7 @@ import { GOODS, NEW_LEDGER, migrateLedger, crates, type Contract, type Ledger } 
 const KEY = 'ather:trade:trial-ledger'
 import { HearthFrame, H } from '../ui/hearth'
 import { gardenKey } from '@/lib/keeper-local'
+import { PurseMirror } from '@/lib/purse-mirror'
 const GOLD = '#d4a843'
 
 /** The ledger as saved right now (for a caller that runs before useLedger's load effect lands: the tycoon's catch-up). */
@@ -21,9 +22,9 @@ export function readSavedLedger(): Ledger {
 // ── M368 s3: THE ONE PURSE. Signed in, the ledger's `marks` is a MIRROR of the account's server purse (/api/purse,
 // lib/accounts/purse.ts), the same Marks the Magi table plays with. Boot: this ledger's Marks pour into the purse ONCE
 // (source 'keeper:ledger', refused a second time by the server), then the mirror takes the server's number. Every change
-// to `marks` after that is sent as a move (earn or spend); a refused spend or a drift snaps the mirror back to the server.
+// to `marks` is sent as a move (earn or spend) through lib/purse-mirror.ts (s3b: one move in flight, changes made before
+// the purse answered are kept and sent, a lost move is retried, unsent Marks go out by beacon at page hide).
 // Signed out (401) / offline: the ledger stays the browser's own trial ledger, as before.
-const PURSE_SOURCE = 'keeper:ledger'
 async function pursePost(body: Record<string, unknown>): Promise<{ ok: boolean; marks: number | null }> {
   try {
     const r = await fetch('/api/purse', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
@@ -31,38 +32,45 @@ async function pursePost(body: Record<string, unknown>): Promise<{ ok: boolean; 
     return { ok: r.ok, marks: typeof j.marks === 'number' ? j.marks : null }
   } catch { return { ok: false, marks: null } }
 }
+async function purseGet(): Promise<{ marks: number; migrated: string[] } | null> {
+  try { const r = await fetch('/api/purse', { cache: 'no-store' }); return r.ok ? ((await r.json()) as { marks: number; migrated: string[] }) : null } catch { return null }
+}
 
 export function useLedger(): [Ledger, (l: Ledger) => void] {
   const [l, setL] = useState<Ledger>(NEW_LEDGER)
   const cur = useRef<Ledger>(NEW_LEDGER)
-  const linked = useRef(false)
   const write = useCallback((n: Ledger) => { cur.current = n; setL(n); try { localStorage.setItem(gardenKey(KEY), JSON.stringify(n)) } catch { /* not remembered */ } }, [])
   const snap = useCallback((m: number) => { if (cur.current.marks !== m) write({ ...cur.current, marks: m }) }, [write])
+  const mirror = useRef<PurseMirror | null>(null)
+  if (!mirror.current) mirror.current = new PurseMirror(pursePost, m => snap(m))
   useEffect(() => {
     let alive = true
+    const mi = mirror.current!
     try { const raw = localStorage.getItem(gardenKey(KEY)); if (raw) { const v = migrateLedger(JSON.parse(raw)); cur.current = v; setL(v) } /* scales a pre-ladder purse up once (trade.ts) */ } catch { /* fresh */ }
-    void (async () => {
-      let r: Response | null = null
-      try { r = await fetch('/api/purse', { cache: 'no-store' }) } catch { r = null }
-      if (!alive || !r || !r.ok) return                         // signed out / offline: the trial ledger as before
-      const p = (await r.json()) as { marks: number; migrated: string[] }
-      let m: number | null = p.marks
-      if (!p.migrated.includes(PURSE_SOURCE)) m = (await pursePost({ op: 'migrate', source: PURSE_SOURCE, amount: Math.max(0, Math.floor(cur.current.marks)) })).marks
-      if (!alive || m === null) return
-      linked.current = true
-      snap(m)
-    })()
-    return () => { alive = false }
+    let booting = false
+    const boot = async () => {
+      if (mi.linked || booting) return
+      booting = true
+      const p = await purseGet()
+      if (alive && p) await mi.link(p, () => cur.current.marks)   // signed out / offline: the trial ledger as before
+      booting = false
+    }
+    void boot()
+    const onFocus = () => { if (!mi.linked) { void boot(); return } void purseGet().then(p => { if (alive && p) mi.refresh(p.marks) }) }
+    const onHide = () => {
+      const d = mi.drain(); if (!d) return
+      try { navigator.sendBeacon('/api/purse', new Blob([JSON.stringify({ op: 'move', delta: d })], { type: 'application/json' })) } catch { /* lost with the page */ }
+    }
+    window.addEventListener('focus', onFocus); window.addEventListener('online', onFocus); window.addEventListener('pagehide', onHide)
+    return () => { alive = false; window.removeEventListener('focus', onFocus); window.removeEventListener('online', onFocus); window.removeEventListener('pagehide', onHide) }
   }, [snap])
   const set = useCallback((n: Ledger) => {
-    const delta = Math.round(n.marks - cur.current.marks)
+    const delta = n.marks - cur.current.marks
     write(n)
-    if (!linked.current || delta === 0) return
-    void pursePost({ op: 'move', delta }).then(r => { if (r.marks !== null && (!r.ok || r.marks !== cur.current.marks)) snap(r.marks) })
-  }, [write, snap])
+    mirror.current!.change(delta)
+  }, [write])
   return [l, set]
 }
-
 
 export function BoardPanel({ town, contracts, ledger, capacity, onAccept, onAbandon, onClose, msg, clerk }: {
   town: string; contracts: Contract[]; ledger: Ledger; capacity: number
