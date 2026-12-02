@@ -15,6 +15,7 @@ import * as THREE from 'three'
 import { TABLE, KEEP_CLEAR } from '../src/app/shimmer/open/ather/rooms'
 import { STARTING_SQUARES, squareAt, sqId, GROUND_Y } from '../src/app/shimmer/open/ather/plot'
 import { plotBounds } from '../src/app/shimmer/open/ather/plan-bounds'
+import { levelBase } from '../src/app/shimmer/open/ather/plot-floors'
 import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m210-s2-2026-12-02')
@@ -165,8 +166,8 @@ async function run(PHONE: boolean) {
   ok(X_.tab === 'exterior' && X_.cats.includes('piece:fence') && X_.cats.includes('railing') && X_.cats.includes('floor') && !X_.cats.includes('walls:goldwood') && !X_.cats.includes('piece:goldwood_slab') && X_.rooms === 0, `s2. ${N}: Exterior shows fences, railing, open floor; no walls or slabs (${X_.cats.length} cards)`)
   // the storey toggle: a wall run on floor 1, then the panel's floor 2 and the same run lands upstairs
   const wallsOf = async () => { const w = await read(); return { g: Object.keys(w.walls ?? {}).length, up: Object.keys(w.upper?.[0]?.walls ?? {}).length } }
-  const drag = async (x0: number, z0: number, x1: number, z1: number) => {
-    await settled(); const v = await view(), a = screenOf(v, x0, z0), b = screenOf(v, x1, z1)
+  const drag = async (x0: number, z0: number, x1: number, z1: number, wy = 0) => {   // wy: the drawing plane (an upper floor's is levelBase up)
+    await settled(); const v = await view(), a = screenOf(v, x0, z0, wy), b = screenOf(v, x1, z1, wy)
     await unblock(a.x, a.y); await unblock(b.x, b.y); await p.mouse.move(a.x, a.y); await sleep(300); await p.mouse.down(); await sleep(200)
     for (let k = 1; k <= 12; k++) { await p.mouse.move(a.x + (b.x - a.x) * k / 12, a.y + (b.y - a.y) * k / 12); await sleep(80) }
     await sleep(400); await p.mouse.up(); await sleep(1200); await reblock()
@@ -182,9 +183,9 @@ async function run(PHONE: boolean) {
   ok(lvSet.panel === 'true' && lvSet.side === 'true', `s2. ${N}: the panel's storey toggle picks floor 2 (panel ${lvSet.panel}, side switch ${lvSet.side})`)
   await shot(`${N}-s2-floor2`)
   await tapEl('[data-cat="walls:goldwood"]'); await sleep(900)
-  await drag(spot.x - 2, wz, spot.x + 2, wz); const w2 = await wallsOf()
+  await drag(spot.x - 2, wz, spot.x + 2, wz, levelBase(1)); const w2 = await wallsOf()
   ok(w2.up > 0 && w2.g === w1.g, `s2. ${N}: the same run on floor 2 lands upstairs (upstairs walls ${w2.up}, ground still ${w2.g})`)
-  await p.keyboard.press('Escape'); await sleep(500); await shot(`${N}-s2-wall-floor2`)
+  await tapEl('[data-act="tool-on"]'); await sleep(600); await shot(`${N}-s2-wall-floor2`)   // put the Walls tool down (Esc would land)
   ok(await p.evaluate(() => !!document.querySelector('[data-plan-bom] [data-bom-line="goldwood_plank"]')), `s2. ${N}: the walls are on the plan's bill (goldwood planks line)`)
   // a piece from Exterior lands in the plan and its bill
   const fenceAt = [[spot.x - 5, spot.z - 2], [spot.x + 5, spot.z - 2], [spot.x - 5, spot.z + 1]] as const
