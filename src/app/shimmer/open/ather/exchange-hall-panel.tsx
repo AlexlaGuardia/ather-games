@@ -1,8 +1,8 @@
 'use client'
 // ── THE EXCHANGE PANEL at Lingston's counter (BETA M228 s1). An attendant opens it: CURRENT OFFERS (the one shared book), SEARCH
 // an item, YOUR ORDERS, and a form to place a buy or a sell order. Goods only (exchange-rules.ts). The book is the server's
-// (/api/exchange); the goods / Marks an order holds come out of the keeper's own save when it is posted and go back when it is
-// cancelled. M228b: crossing orders FILL on the server; what a fill pays waits in the CLAIM tab until taken. The form presets to
+// (/api/exchange); the goods a sell holds come out of the keeper's own save when it is posted and go back when it is cancelled
+// (a buy's Marks: out of and back into the server purse, M374). M228b: crossing orders FILL on the server; what a fill pays waits in the CLAIM tab until taken. The form presets to
 // the item's GUIDE price with its 7-day stats under it (ather/exchange-market.ts). Labels: plain functional words, for @lark.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { HearthFrame, H } from '../../ui/hearth'
@@ -45,23 +45,25 @@ export function ExchangeHallPanel({ ledger, setLedger, onClose, startTab = 'offe
     if (j.book) setBook(sortBook(j.book))
     if (j.claims) setClaims(j.claims)
     if (j.market) setMarket(j.market)
-    return r.ok ? { ok: true as const, order: j.order as BookRow & { fills?: { n: number; price: number }[] }, claimed: j.claimed as { item: string; n: number; marks?: number } | null } : { ok: false as const, error: String(j.error ?? 'No.') }
+    return r.ok ? { ok: true as const, order: j.order as BookRow & { fills?: { n: number; price: number }[]; marks?: number }, claimed: j.claimed as { item: string; n: number; marks?: number } | null } : { ok: false as const, error: String(j.error ?? 'No.') }
   }
   const place = async () => {
     if (!item || busy) return
     const c = checkOrder({ side, item, n: Number(n), price: Number(price) }, (book ?? []).filter(r => r.mine).length)
     if (!c.ok) { setMsg(c.error); return }
     const o = c.order, total = o.n * o.price
-    // the order's goods / Marks leave the save first (a refusal hands them straight back)
+    // a sell's goods leave the save first (a refusal hands them straight back). M374: a buy's Marks are taken from the purse ON THE
+    // SERVER with the order (refused there when short); the ledger only takes the purse's new number, no move is sent.
     if (o.side === 'sell') { const next = take(getInv(), o.item, o.n); if (!next) { setMsg(`You have ${countOf(getInv(), o.item)} ${nameOf(o.item)}.`); return } setInv(next) }
-    else { if (ledger.marks < total) { setMsg(`That holds ${total.toLocaleString('en-US')} Marks. You have ${ledger.marks.toLocaleString('en-US')}.`); return } setLedger({ ...ledger, marks: ledger.marks - total }) }
+    else if (ledger.marks < total) { setMsg(`That holds ${total.toLocaleString('en-US')} Marks. You have ${ledger.marks.toLocaleString('en-US')}.`); return }
     setBusy(true)
     const r = await post({ action: 'place', ...o }).catch(() => ({ ok: false as const, error: 'The counter did not answer.' }))
     setBusy(false)
     if (!r.ok) {
-      if (o.side === 'sell') setInv(give(getInv(), o.item, o.n).inv); else setLedger({ ...ledger })
+      if (o.side === 'sell') setInv(give(getInv(), o.item, o.n).inv)
       setMsg(r.error); return
     }
+    if (typeof r.order.marks === 'number') window.dispatchEvent(new CustomEvent(PURSE_CREDITED_EVENT, { detail: { marks: r.order.marks } }))
     const filled = (r.order.fills ?? []).reduce((s, f) => s + f.n, 0)
     if (filled > 0) { setMsg(`${filled} of ${o.n} ${nameOf(o.item)} traded at once. Collect it under Claim.${r.order.n > 0 ? ` ${r.order.n} still on the book.` : ''}`); setTab('claim'); return }
     setMsg(o.side === 'sell' ? `Sell order placed: ${o.n} ${nameOf(o.item)} at ${o.price} each.` : `Buy order placed: ${o.n} ${nameOf(o.item)} at ${o.price} each. ${total.toLocaleString('en-US')} Marks held.`)
@@ -74,7 +76,9 @@ export function ExchangeHallPanel({ ledger, setLedger, onClose, startTab = 'offe
     const r = await post({ action: 'cancel', order_id: row.order_id }).catch(() => ({ ok: false as const, error: 'The counter did not answer.' }))
     setBusy(false)
     if (!r.ok) { setMsg(r.error); return }
-    if (r.order.side === 'sell') setInv(give(getInv(), r.order.item, r.order.n).inv); else setLedger({ ...ledger, marks: ledger.marks + r.order.n * r.order.price })
+    // M374: a buy's held Marks went back to the purse ON THE SERVER with the cancel (uncapped); the ledger takes the new number
+    if (r.order.side === 'sell') setInv(give(getInv(), r.order.item, r.order.n).inv)
+    else if (typeof r.order.marks === 'number') window.dispatchEvent(new CustomEvent(PURSE_CREDITED_EVENT, { detail: { marks: r.order.marks } }))
     setMsg(`Order cancelled: ${r.order.n} ${nameOf(r.order.item)} back to you.`)
   }
   // the claim box: Marks straight to the purse, goods as many as the bag has room for

@@ -6,7 +6,8 @@
 // M228b ORDERS FILL: a posted order is matched at once against the other side of its item (the RESTING order's price, best price
 // first then oldest first, partial fills fine, never against the keeper's own orders), all in ONE transaction. What a fill pays
 // goes to the keeper's CLAIM BOX (exchange_claims): the buyer's goods (plus any Marks a buy held above the price it filled at),
-// the seller's Marks less the 2% fee. The goods / Marks an open order holds still sit aside in the keeper's own save, as in s1.
+// the seller's Marks less the 2% fee. The goods an open SELL holds still sit aside in the keeper's own save, as in s1; the Marks an
+// open BUY holds sit in no purse (M374: debited from the server purse on posting, credited back on cancel, both here).
 // The ATHER TRADING CO. CLERKS (CLERK_ID) keep small buys and sells on the basic goods (tickClerks); their side of a fill is made
 // from nothing and goes nowhere, so what they BUY is capped per day (clerkRoom) and the switch (exchange_config 'clerks' or env
 // EXCHANGE_CLERKS=off) winds them down to no orders at all.
@@ -14,7 +15,7 @@
 import { randomBytes } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import { accountsDb } from './db'
-import { purseReady, creditInTx } from './purse'
+import { purseReady, creditInTx, debitInTx, balanceInTx } from './purse'
 import { checkOrder, feeOf, sortBook, type BookRow, type Side } from '@/app/shimmer/open/ather/exchange-rules'
 import { CLERK_ID, CLERK_NAME, CLERK_ITEMS, CLAIM_MARKS, isClerk, dayStart, readDial, clerkQuote, clerkRoom, guidePrice, statsOf, WEEK_MS, type ClerkDial, type Fill, type Stats } from '@/app/shimmer/open/ather/exchange-market'
 
@@ -128,28 +129,44 @@ function insertOrder(d: DatabaseSync, user_id: string, side: Side, item: string,
   return id
 }
 
-/** post an order and fill what crosses. The caller's client has already set the goods (sell) or the Marks (buy) aside. Answers
- *  the order as it rests after matching (n 0 = filled whole) and the fills it made. */
-export function placeOrder(user_id: string, o: Record<string, unknown>, now = Date.now()): Result<BookRow & { fills: FillOut[] }> {
+/** post an order and fill what crosses. SELL: the caller's client has already set the goods aside. BUY (M374): the Marks it holds
+ *  (n x price) come out of the account's PURSE here, in the same transaction that posts it; a short purse refuses the order and
+ *  changes nothing. Answers the order as it rests after matching (n 0 = filled whole), the fills it made, and for a buy the
+ *  purse's new balance as `marks` (the ledger takes it; no client move). */
+export function placeOrder(user_id: string, o: Record<string, unknown>, now = Date.now()): Result<BookRow & { fills: FillOut[]; marks?: number }> {
   if (isClerk(user_id)) return { ok: false, error: 'No.' }
   const c = checkOrder(o, openCount(user_id))
   if (!c.ok) return c
+  purseReady()
   return tx(d => {
+    let marks: number | undefined
+    if (c.order.side === 'buy') {
+      const total = c.order.n * c.order.price
+      const m = debitInTx(d, user_id, total)
+      if (m === null) return { ok: false as const, error: `That holds ${total.toLocaleString('en-US')} Marks. You have ${balanceInTx(d, user_id).toLocaleString('en-US')}.` }
+      marks = m
+    }
     const id = insertOrder(d, user_id, c.order.side, c.order.item, c.order.n, c.order.price, now)
     const fills = matchOrder(d, id, now, clerkDial())
     const r = d.prepare(`${SELECT} WHERE o.order_id = ?`).get(id) as unknown as Row | undefined
     const left = r ? view(r, user_id) : { order_id: id, side: c.order.side, item: c.order.item, n: 0, price: c.order.price, who: '', mine: true, at: now }
-    return { ok: true as const, value: { ...left, fills } }
+    return { ok: true as const, value: { ...left, fills, ...(marks === undefined ? {} : { marks }) } }
   })
 }
 
-/** cancel your own order. Answers the order that went (what is LEFT of it), so the client hands its goods / Marks back once. */
-export function cancelOrder(user_id: string, order_id: string): Result<BookRow> {
-  const r = accountsDb().prepare(`${SELECT} WHERE o.order_id = ?`).get(String(order_id)) as unknown as Row | undefined
-  if (!r || r.user_id !== user_id) return { ok: false, error: 'No such order of yours.' }
-  const del = accountsDb().prepare('DELETE FROM exchange_orders WHERE order_id = ? AND user_id = ?').run(r.order_id, user_id)
-  if (Number(del.changes) !== 1) return { ok: false, error: 'No such order of yours.' }
-  return { ok: true, value: view(r, user_id) }
+/** cancel your own order. Answers the order that went (what is LEFT of it). SELL: the client hands its goods back once. BUY (M374):
+ *  what is left of it (n x price, the Marks it still holds) goes back to the PURSE here, in the transaction that takes it off the
+ *  book (once, uncapped), and the answer carries the purse's new balance as `marks`. */
+export function cancelOrder(user_id: string, order_id: string): Result<BookRow & { marks?: number }> {
+  purseReady()
+  return tx(d => {
+    const r = d.prepare(`${SELECT} WHERE o.order_id = ?`).get(String(order_id)) as unknown as Row | undefined
+    if (!r || r.user_id !== user_id) return { ok: false as const, error: 'No such order of yours.' }
+    const del = d.prepare('DELETE FROM exchange_orders WHERE order_id = ? AND user_id = ?').run(r.order_id, user_id)
+    if (Number(del.changes) !== 1) return { ok: false as const, error: 'No such order of yours.' }
+    const held = r.side === 'buy' ? Number(r.n) * Number(r.price) : 0
+    return { ok: true as const, value: { ...view(r, user_id), ...(held > 0 ? { marks: creditInTx(d, user_id, held) } : {}) } }
+  })
 }
 
 // ── the guide price + stats ──

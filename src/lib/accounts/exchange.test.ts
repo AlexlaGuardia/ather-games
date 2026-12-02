@@ -38,8 +38,9 @@ ok(attendantSpots().length === 3 && onLingston(LINGSTON.x, LINGSTON.z) && !onLin
 // ── the book ──
 const path = join(tmpdir(), `exchange-${process.pid}.db`)
 _openAt(path)
-const mk = (name: string) => { const a = upsertGoogleAccount(`g-${name}`, null, null); claimUsername(a.user_id, name); return a.user_id }
-const [a, b] = ['seller_a', 'buyer_b'].map(mk)
+// M374: a buy order's Marks come out of the server purse, so every test keeper starts with a funded purse (POUR_CAP)
+const mk = (name: string, fund = P.POUR_CAP) => { const a = upsertGoogleAccount(`g-${name}`, null, null); claimUsername(a.user_id, name); if (fund > 0) P.migrate(a.user_id, 'keeper:fund', fund); return a.user_id }
+const [a, b] = ['seller_a', 'buyer_b'].map(n0 => mk(n0))
 const p1 = X.placeOrder(a, { side: 'sell', item: 'moonkoi', n: 3, price: 40 }, 1000)
 const p2 = X.placeOrder(b, { side: 'buy', item: 'goldwood_plank', n: 20, price: 6 }, 2000)
 ok(p1.ok && p2.ok, 'two keepers post a sell and a buy')
@@ -58,7 +59,7 @@ ok(X.listBook(null).length === 1, "a deleted account's orders leave the book")
 
 // ── M228b: orders FILL, the claim box, the guide price + stats, the Co. clerks ──
 const T = Date.UTC(2026, 10, 27, 12)
-const [c, e, f] = ['fill_c', 'fill_e', 'fill_f'].map(mk)
+const [c, e, f] = ['fill_c', 'fill_e', 'fill_f'].map(n0 => mk(n0))
 const cs = X.placeOrder(c, { side: 'sell', item: 'moonkoi', n: 10, price: 30 }, T)
 const db1 = X.placeOrder(e, { side: 'buy', item: 'moonkoi', n: 4, price: 35 }, T + 1)
 ok(cs.ok && cs.value.fills.length === 0 && cs.value.n === 10, 'a sell with nothing across rests whole')
@@ -132,11 +133,10 @@ ok(off.removed > 0 && clerkRows().length === 0, 'the switch off: no clerk orders
 ok(!X.placeOrder(CLERK_ID, { side: 'sell', item: 'blankstone', n: 1, price: 1 }).ok, 'nobody posts as a clerk through placeOrder')
 // ── M373: a Marks claim is credited to the PURSE on the server, in the claim's own transaction (never the client's capped move) ──
 {
-  const [sg, bh] = ['m373_seller', 'm373_buyer'].map(mk)
+  const [sg, bh] = ['m373_seller', 'm373_buyer'].map(n0 => mk(n0))
   const price = 918_368, net = price - feeOf(1, price)          // a sale whose Marks pass MOVE_CREDIT_CAP (750k)
   ok(net > P.MOVE_CREDIT_CAP && net === 900_001, `the test sale pays the seller past the move cap (${net})`)
   P.move(bh, 0)
-  P.migrate(bh, 'keeper:test', 1_000_000)                        // the buyer's Marks (the client sets them aside on posting)
   const anomaliesBefore = P.anomalies(sg).length
   ok(X.placeOrder(sg, { side: 'sell', item: 'moonkoi', n: 1, price }, T + 50).ok && X.placeOrder(bh, { side: 'buy', item: 'moonkoi', n: 1, price }, T + 51).ok, 'list an item, buy it')
   ok(X.listClaims(sg)[CLAIM_MARKS] === net, 'the sale waits in the seller\'s claim box')
@@ -166,6 +166,54 @@ ok(!X.placeOrder(CLERK_ID, { side: 'sell', item: 'blankstone', n: 1, price: 1 })
   ok(threw && X.listClaims(sg)[CLAIM_MARKS] === held, 'a purse that cannot be credited keeps the claim in the box (one transaction)')
   accountsDb().exec('CREATE TABLE purses (user_id TEXT PRIMARY KEY, marks INTEGER NOT NULL DEFAULT 0 CHECK (marks >= 0), updated_at INTEGER NOT NULL)')
   void m1
+}
+// ── M374: a BUY order's Marks are held by the SERVER: debited from the purse with the order, credited back with the cancel ──
+{
+  const [bx, sx] = [mk('m374_buyer', 0), mk('m374_seller')]
+  P.migrate(bx, 'keeper:m374', 1_000_000)
+  const movesOf = (u: string) => Number((accountsDb().prepare('SELECT COUNT(*) AS c FROM purse_moves WHERE user_id = ?').get(u) as { c: number }).c)
+  const mine = () => X.listBook(bx).filter(r => r.mine)
+  const big = X.placeOrder(bx, { side: 'buy', item: 'pearlshell', n: 900, price: 1000 }, T + 200)
+  ok(big.ok && big.value.n === 900 && big.value.marks === 100_000 && P.getPurse(bx).marks === 100_000, `a 900k buy takes 900k from the purse, ONCE, with the order (${big.ok ? big.value.marks : (big as { error: string }).error})`)
+  const short = X.placeOrder(bx, { side: 'buy', item: 'pearlshell', n: 200, price: 1000 }, T + 201)
+  ok(!short.ok && P.getPurse(bx).marks === 100_000 && mine().length === 1, 'a buy the purse cannot cover is refused and changes nothing')
+  ok(!short.ok && /200,000 Marks/.test(short.error) && /100,000/.test(short.error), `the refusal names what it holds and what you have (${!short.ok ? short.error : ''})`)
+  const sl = X.placeOrder(sx, { side: 'sell', item: 'glowfin', n: 1, price: 5 }, T + 202)
+  ok(sl.ok && sl.value.marks === undefined && P.getPurse(sx).marks === P.POUR_CAP, 'a SELL order does not touch the purse')
+  const an0 = P.anomalies(bx).length
+  const cx = X.cancelOrder(bx, big.ok ? big.value.order_id : '')
+  ok(cx.ok && cx.value.n === 900 && cx.value.marks === 1_000_000 && P.getPurse(bx).marks === 1_000_000, `cancelling the 900k buy hands back ALL 900k, unclamped (${cx.ok ? cx.value.marks : ''})`)
+  ok(P.anomalies(bx).length === an0 && movesOf(bx) === 0, 'not an anomaly, no purse_moves row (no hour budget spent)')
+  ok(!X.cancelOrder(bx, big.ok ? big.value.order_id : '').ok && P.getPurse(bx).marks === 1_000_000, 'a second cancel is refused and refunds nothing')
+  ok(!X.cancelOrder(sx, (X.placeOrder(bx, { side: 'buy', item: 'pearlshell', n: 1, price: 7 }, T + 203) as { value: { order_id: string } }).value.order_id).ok && P.getPurse(bx).marks === 1_000_000 - 7 && P.getPurse(sx).marks === P.POUR_CAP, "nobody cancels (or is refunded for) another keeper's buy")
+  const sc2 = X.cancelOrder(sx, sl.ok ? sl.value.order_id : '')
+  ok(sc2.ok && sc2.value.marks === undefined && P.getPurse(sx).marks === P.POUR_CAP, 'cancelling a SELL refunds no Marks')
+  for (const r of mine()) X.cancelOrder(bx, r.order_id)
+  ok(P.getPurse(bx).marks === 1_000_000, 'every cancel squares the purse')
+  // partial fill: the filled part pays the seller, the part above the fill price waits in the claim box, the REMAINDER comes back on cancel
+  X.placeOrder(sx, { side: 'sell', item: 'pearlshell', n: 300, price: 800 }, T + 210)
+  const pb2 = X.placeOrder(bx, { side: 'buy', item: 'pearlshell', n: 500, price: 1000 }, T + 211)
+  ok(pb2.ok && pb2.value.n === 200 && pb2.value.marks === 500_000, `a 500 buy fills 300 and rests 200; the purse paid 500k once (${pb2.ok ? JSON.stringify({ n: pb2.value.n, m: pb2.value.marks }) : ''})`)
+  ok(X.listClaims(bx)[CLAIM_MARKS] === 300 * 200 && X.listClaims(bx).pearlshell === 300, 'the filled part: goods + the 200/each held above the fill price wait in the claim box')
+  const rest = X.cancelOrder(bx, pb2.ok ? pb2.value.order_id : '')
+  ok(rest.ok && rest.value.n === 200 && rest.value.marks === 700_000, `cancelling the rest hands back only the 200 x 1000 still held (${rest.ok ? rest.value.marks : ''})`)
+  ok(P.getPurse(bx).marks + X.listClaims(bx)[CLAIM_MARKS] + 300 * 800 === 1_000_000, 'nothing made, nothing lost: purse + claim + what was paid = the 1M it started with')
+  // all or nothing: a failure inside either transaction leaves the purse (and the book) as they were
+  accountsDb().exec("CREATE TEMP TRIGGER m374_no_order BEFORE INSERT ON exchange_orders BEGIN SELECT RAISE(ABORT, 'm374'); END")
+  const pre = P.getPurse(bx).marks
+  let threw = false
+  try { X.placeOrder(bx, { side: 'buy', item: 'pearlshell', n: 10, price: 1000 }, T + 220) } catch { threw = true }
+  accountsDb().exec('DROP TRIGGER m374_no_order')
+  ok(threw && P.getPurse(bx).marks === pre && mine().length === 0, 'an order that cannot be posted rolls its debit back (purse untouched)')
+  const keep = X.placeOrder(bx, { side: 'buy', item: 'pearlshell', n: 10, price: 1000 }, T + 221)
+  const pre2 = P.getPurse(bx).marks
+  accountsDb().exec("CREATE TEMP TRIGGER m374_no_credit BEFORE UPDATE ON purses BEGIN SELECT RAISE(ABORT, 'm374'); END")
+  threw = false
+  try { X.cancelOrder(bx, keep.ok ? keep.value.order_id : '') } catch { threw = true }
+  accountsDb().exec('DROP TRIGGER m374_no_credit')
+  ok(threw && P.getPurse(bx).marks === pre2 && mine().length === 1, 'a cancel whose refund cannot land keeps the order on the book (one transaction)')
+  const fin = X.cancelOrder(bx, keep.ok ? keep.value.order_id : '')
+  ok(fin.ok && fin.value.marks === pre2 + 10_000, 'and cancels cleanly once it can')
 }
 deleteAccount(e)
 ok(!Object.keys(X.listClaims(e)).length, "a deleted account's claims go with it")

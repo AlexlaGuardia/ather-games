@@ -243,3 +243,13 @@ export function creditInTx(d: DatabaseSync, user_id: string, n: number): number 
   credit(d, user_id, n)
   return bal(d, user_id)
 }
+// ── M374 BUY ORDERS. A buy order's Marks are held by the SERVER: debited here, in the transaction that posts the order (refused when
+// the purse is short), and handed back by creditInTx in the transaction that cancels it. The client never moves them, so a big
+// buy's refund cannot be clamped by the client move's cap. Like a claim: not capped, no purse_moves row, not an anomaly.
+/** debit `n` Marks inside the CALLER's open transaction (a buy order posted). Answers the new balance, or null = short (nothing changed). */
+export function debitInTx(d: DatabaseSync, user_id: string, n: number): number | null {
+  if (!Number.isInteger(n) || n < 1) throw new Error('debitInTx: a whole number of Marks above 0')
+  return debit(d, user_id, n) ? bal(d, user_id) : null
+}
+/** the purse balance read inside the caller's transaction */
+export function balanceInTx(d: DatabaseSync, user_id: string): number { return bal(d, user_id) }
