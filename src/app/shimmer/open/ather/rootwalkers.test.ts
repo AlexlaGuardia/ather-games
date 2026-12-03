@@ -275,9 +275,11 @@ const slamAt = (side: number) => {
       if (i < 2) { h.state = 'windup'; h.t = 0.2 + rr01(seed * 17 + i) * 0.9; h.root!.act = 'slam'; h.root!.ax = -h.x / r; h.root!.az = -h.z / r } else if (i < 4) { h.state = 'recover'; h.t = rr01(seed * 19 + i) * 1.5 } else h.state = 'chase' }
     const ro = spawnRootwalker(c, FLAT, 9, 0, 0, 0, 0, 'horde', 'roller'); ro.state = 'chase'
     let first = -1, curls = 0
-    for (let t = 0; t < 40; t += DT) { stepCombat(c, FLAT, feet, DT); c.keeper.hp = c.keeper.maxHp; for (const e of c.events) if (e.kind === 'root-curl' && e.id === ro.id) { curls++; if (first < 0) first = t } }
+    for (let t = 0; t < 75; t += DT) { stepCombat(c, FLAT, feet, DT); c.keeper.hp = c.keeper.maxHp; for (const e of c.events) if (e.kind === 'root-curl' && e.id === ro.id) { curls++; if (first < 0) first = t } }
     if (first < 0) never++; else worst = Math.max(worst, first)
-    if (curls > 2) again++   // a pinned keeper is burst on each roll: rollAt = +30 s, so at most 2 curls in 40 s
+    // a pinned keeper is burst on each roll: rollAt = +30 s, so 2-3 curls in 75 s. Fewer = it came back ready inside its slam stop
+    // (2.2 m) and never left (live 131024: a roller with sawRoll, 0 rolls in 240 wall s)
+    if (curls > 3 || curls < 2) again++
   }
   ok(never === 0 && worst <= 0.5, `s2c: a ready roller in its band beside 5 plains mid-slam curls at once every seed (60; ${never} never, worst first curl ${worst.toFixed(2)} s, cap 0.5)`)
   // inside its band (4 m off a pinned keeper, ready): it steps back out to its band and curls; it does not stand and slam
@@ -290,7 +292,7 @@ const slamAt = (side: number) => {
     if (curl && !slam) band++
   }
   ok(band === 20, `s2c: a ready roller 4 m off backs out to its ${ROOT.roller.min}-${ROOT.roller.max} m band and curls, no slam (${band}/20)`)
-  ok(again === 0, `s2c: its roll is still once per ${ROOT.roller.rally.every} s after a burst (${again} seeds over)`)
+  ok(again === 0, `s2c: after a burst it rolls again once its ${ROOT.roller.rally.every} s are up, never sooner (2-3 curls in 75 s; ${again} seeds off)`)
 }
 
 // (10d) s2c HORDES AVOID VOID STRETCHES (hub call 12-03; prod survey: 3.9 km of the 76 km rim, 69 stretches, is over the fall lip

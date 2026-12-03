@@ -58,9 +58,10 @@ export const ROOT = {
   // s2b: the variants. VINE: a softer body that stands off and drains (1 hp every `tick` s per linked keeper, `heal` of it back to the
   // vine); `relink` s before a broken link may form again. ROLLER: `curl` s wind-up, rolls `speed` m/s up to `dist` m, hits inside `hitR`
   // m of the keeper; a miss uncurls and may roll again in `again` s; a hit bursts and rallies every Rootwalker within `r` m (itself too)
-  // s2c: while its roll is ready it keeps to min..max (backs out from inside min); a keeper within `near` m (on top of it) gets slams
+  // s2c: while its roll is ready it keeps to min..max (backs out from inside min); even from on top of the keeper:
+  // any slam-range exemption strands it (a burst leaves it 1.3 m off, a slam 2.2 m: it came back ready there and slammed for ever)
   vine: { hp: 200, link: 10, hold: 7, tick: 0.5, heal: 0.75, relink: 1.5 },
-  roller: { hp: 200, curl: 0.8, near: 2.5, min: 5, max: 16, speed: 8, dist: 20, hitR: 1.3, turn: 0.8, damage: 10, again: 8, rally: { r: 12, mult: 1.15, secs: 10, every: 30 } },
+  roller: { hp: 200, curl: 0.8, min: 5, max: 16, speed: 8, dist: 20, hitR: 1.3, turn: 0.8, damage: 10, again: 8, rally: { r: 12, mult: 1.15, secs: 10, every: 30 } },
   mix: { vine: [1, 2] as [number, number], roller: [1, 2] as [number, number] },   // per horde (the rest are plain)
 } as const
 
@@ -298,7 +299,7 @@ export function stepRootwalker(c: Combat, T: Terrain, h: Hollow, feet: { x: numb
       const winding = c.hollows.filter(o => o.root && o.state === 'windup' && o.root.act !== 'roll').length
       // s2b ROLLER: in roll range and off cooldown, it curls (the creak) along a line locked now
       const Ro = ROOT.roller
-      if (m.v === 'roller' && now >= (m.rollAt ?? -1e9) && d > Ro.near) {
+      if (m.v === 'roller' && now >= (m.rollAt ?? -1e9)) {
         if (d >= Ro.min && d <= Ro.max) {
           if (!c.hollows.some(o => o !== h && o.root?.act === 'roll' && (o.state === 'windup' || o.state === 'charge'))) {
             h.state = 'windup'; h.t = Ro.curl; m.act = 'roll'; m.ax = dx / (d || 1); m.az = dz / (d || 1); h.yaw = Math.atan2(dx, dz)
