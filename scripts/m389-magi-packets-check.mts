@@ -61,7 +61,7 @@ const lastLog = () => JSON.parse((accountsDb().prepare('SELECT cards FROM magi_p
 await p.goto(`${url}/magi`, { waitUntil: 'networkidle2', timeout: 90000 })
 ok(await shows(SEED), `the lobby shows ${SEED} Marks: "${await purseText()}"`)
 const odds = await p.$eval('[data-magi-odds]', e => e.textContent ?? '').catch(() => '')
-ok(/Shimmer \d/.test(odds) && /Gleam \d/.test(odds) && /plain \d/.test(odds), `★ odds line on the packet before buying: "${odds}"`)
+ok(/shimmer card \d/.test(odds) && /gleam card \d/.test(odds) && /plain \d/.test(odds) && !odds.startsWith('Odds: Odds'), `★ odds line on the packet before buying: "${odds}"`)
 const price = await p.$eval('[data-packet-price]', e => e.getAttribute('data-packet-price')).catch(() => null)
 ok(price === String(PACKET.price), `price shown = ${price}`)
 const tile = await p.$('[data-magi-packets]')
