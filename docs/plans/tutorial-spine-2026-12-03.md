@@ -10,9 +10,9 @@
 2. **Walk to Kael's shipyard** (quest trail, no Courser yet). Kael is away. MAILBOX holds the charred rifle, the Courser
    keys and Kael's NOTE (the keeper learns Kael is missing). Broken ship highlighted -> back to Veyra. Mailbox = reusable feature.
 3. **Drive the Courser back to the station** (driving taught in play). Veyra: a manatech smith may help -> the Rune Hold
-   gate/pitstop; map opens and uncovers Galehaven.
+   gate/pitstop; map opens and uncovers Gale Haven.
 4. **Rune Hold gate -> Greg's Glade** (Greg's side RESCAFFOLDED). THE SPLIT: main line = "take care" -> Greg's garden gate
-   on to Galehaven; or ask "what is this place?" -> the Ather, settlements overrun -> spirits + Moglin choices -> meet
+   on to Gale Haven; or ask "what is this place?" -> the Ather, settlements overrun -> spirits + Moglin choices -> meet
    Bonn and the others. Each Moglin teaches ONE station, at a pad beside them.
 5. **After Otto:** Greg sends the keeper to clear the first zone's CHAMPION in Brightstead: find the tower, climb, defeat.
 6. **Greg folds the keeper's own garden**: planning table, grimoire tablet, spirit planters.
