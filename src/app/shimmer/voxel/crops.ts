@@ -160,10 +160,10 @@ export const CROP_DEFS: Record<string, CropDef> = {
     yields: [{ itemId: 'stormgrass_blade', count: 2, chance: 1.0 }],
   },
   rootvine: {
-    id: 'rootvine', name: 'Rootvine', tier: 2,
+    id: 'rootvine', name: 'Goldleaf', tier: 2,   // M204 s3b2: stored id kept for old beds; shown name + yield are canon's Goldleaf
     minFarmingLevel: 6, manaCost: 6, plantXp: 14, xpGrant: 60, growthMs: 16 * 60 * 1000,
     seedItemId: 'seed_rootvine', yieldBonusPerLevel: 0.03,
-    yields: [{ itemId: 'rootvine_coil', count: 2, chance: 1.0 }],
+    yields: [{ itemId: 'goldleaf', count: 2, chance: 1.0 }],
   },
   tidepetal: {
     id: 'tidepetal', name: 'Tidepetal', tier: 2,

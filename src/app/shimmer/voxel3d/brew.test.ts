@@ -139,7 +139,8 @@ const full = () => 0
   // ★ THE FOUR HERBS, BY NAME. This is the assert that would have caught the ruling being applied
   // to three of them, or to the wrong item ids — the recipes name these four strings and nothing
   // else in the chain checks that a block actually drops them.
-  const herbs = ['violetbloom_petal', 'stormgrass_blade', 'rootvine_coil', 'tidepetal_bloom']
+  // M204 s3b2: the earth recipe names goldleaf since canon 9a9e254 (alchemy.ts), and the woodland herb now drops it.
+  const herbs = ['violetbloom_petal', 'stormgrass_blade', 'goldleaf', 'tidepetal_bloom']
   ok(herbs.every(inWorld), 'all four element herbs are obtainable in the Wilds (ruled 2026-08-18)')
   ok(['violet_crystal', 'storm_crystal', 'earth_crystal', 'water_crystal', 'amber_sap'].every(inWorld),
     'and the crystals and the sap they brew with were already here')

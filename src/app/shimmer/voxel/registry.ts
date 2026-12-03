@@ -473,7 +473,8 @@ export const BLOCKS: BlockDef[] = [
   // world's own story, not a contradiction of it.
   { noSlab: true, material: MAT.VIOLETBLOOM, name: 'Violetbloom', hardness: 0.05, skill: null, minTier: 0, drops: [{ itemId: 'violetbloom_petal', count: 1 }], fastSkill: 'farming', placeable: true },
   { noSlab: true, material: MAT.STORMGRASS, name: 'Stormgrass', hardness: 0.05, skill: null, minTier: 0, drops: [{ itemId: 'stormgrass_blade', count: 1 }], fastSkill: 'farming', placeable: true },
-  { noSlab: true, material: MAT.ROOTVINE, name: 'Rootvine', hardness: 0.05, skill: null, minTier: 0, drops: [{ itemId: 'rootvine_coil', count: 1 }], fastSkill: 'farming', placeable: true },
+  // M204 s3b2: the material id stays (worlds + saves store it); the SHOWN name and the drop are canon's earth herb (athernyx 9a9e254).
+  { noSlab: true, material: MAT.ROOTVINE, name: 'Goldleaf', hardness: 0.05, skill: null, minTier: 0, drops: [{ itemId: 'goldleaf', count: 1 }], fastSkill: 'farming', placeable: true },
   { noSlab: true, material: MAT.TIDEPETAL, name: 'Tidepetal', hardness: 0.05, skill: null, minTier: 0, drops: [{ itemId: 'tidepetal_bloom', count: 1 }], fastSkill: 'farming', placeable: true },
 
   // ── ★ THE TWO WILD FRUIT BUSHES (2026-09-15) — the fruit canon adopted on 08-22 ──────────────

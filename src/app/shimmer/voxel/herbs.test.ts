@@ -18,6 +18,8 @@ import { generatedAt } from './column'
 import { AIR } from './section'
 import { DEFAULT_DEPTH } from './depth'
 import { BLOCKS } from './registry'
+import { CROP_DEFS } from './crops'
+import { ITEMS } from '../sprites/items'
 
 const SEED = 1337
 let pass = 0
@@ -166,7 +168,7 @@ const GROUNDS: BiomeId[] = ['basin', 'shore', 'river', 'greyfield', 'crag', 'hig
   const want: Record<number, string> = {
     [MAT.VIOLETBLOOM]: 'violetbloom_petal',
     [MAT.STORMGRASS]: 'stormgrass_blade',
-    [MAT.ROOTVINE]: 'rootvine_coil',
+    [MAT.ROOTVINE]: 'goldleaf',   // M204 s3b2: the recipe names goldleaf for earth now (alchemy.ts, canon 9a9e254); the material id stays
     [MAT.TIDEPETAL]: 'tidepetal_bloom',
   }
   for (const [mat, item] of Object.entries(want)) {
@@ -194,7 +196,7 @@ const GROUNDS: BiomeId[] = ['basin', 'shore', 'river', 'greyfield', 'crag', 'hig
     }
   }
   for (const [mat, name] of [[MAT.VIOLETBLOOM, 'Violetbloom'], [MAT.STORMGRASS, 'Stormgrass'],
-                             [MAT.ROOTVINE, 'Rootvine'], [MAT.TIDEPETAL, 'Tidepetal']] as const) {
+                             [MAT.ROOTVINE, 'Goldleaf (woodland)'], [MAT.TIDEPETAL, 'Tidepetal']] as const) {
     ok(seen.has(mat), `★ ${name} actually grows somewhere in the real world, not just in the table`)
   }
 }
@@ -258,6 +260,21 @@ const GROUNDS: BiomeId[] = ['basin', 'shore', 'river', 'greyfield', 'crag', 'hig
   ok(rim > 0, `★ Violetbloom grows on the dry rim of a basin (${rim} found) — it did not lose its ground`)
 }
 
+// ── 11. M204 s3b2: no player-shown name says the retired earth herb ─────────────────────────────
+// Canon athernyx 9a9e254 retired it (Goldleaf replaces it). Its stored ids stay so old worlds and saves
+// load; only what a keeper READS must be canon's word. Names only: ids are allowed to keep the old word.
+{
+  const shown = [
+    ...BLOCKS.map(b => `block ${b.name}`),
+    ...Object.values(CROP_DEFS).map(c => `crop ${c.name}`),
+    ...ITEMS.flatMap(i => [`item ${i.name}`, `item desc ${i.description ?? ''}`]),
+  ]
+  const bad = shown.filter(s => /rootvine/i.test(s))
+  ok(bad.length === 0, `★ no shown block/crop/item name or description says the retired herb (${bad.join(' · ') || 'none'})`)
+  ok(BLOCKS.find(b => b.material === MAT.ROOTVINE)?.name === 'Goldleaf', 'the woodland herb shows as Goldleaf')
+}
+
 console.log(`element herbs: ${pass} passed, ${fails.length} failed`)
 for (const f of fails) console.log('  ✗ ' + f)
 process.exit(fails.length ? 1 : 0)
+

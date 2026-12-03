@@ -358,7 +358,7 @@ export const ITEMS: ItemDef[] = [
   // reach than another, or the market quietly picks every spirit's evolution path.
   { id: 'seed_violetbloom', name: 'Violetbloom Seed', type: 'crop_seed', rarity: 'uncommon', description: 'Dusty violet seed. Hums faintly between your fingers.', stackable: true, maxStack: 20, sellPrice: 10, buyPrice: 25, tradeable: true },
   { id: 'seed_stormgrass', name: 'Stormgrass Seed', type: 'crop_seed', rarity: 'uncommon', description: 'Tiny blue-tipped seed. The air tastes sharp around it.', stackable: true, maxStack: 20, sellPrice: 10, buyPrice: 25, tradeable: true },
-  { id: 'seed_rootvine', name: 'Rootvine Cutting', type: 'crop_seed', rarity: 'uncommon', description: 'A stubborn brown cutting. Heavier than it looks.', stackable: true, maxStack: 20, sellPrice: 10, buyPrice: 25, tradeable: true },
+  { id: 'seed_rootvine', name: 'Goldleaf Seed', type: 'crop_seed', rarity: 'uncommon', description: 'A pinch of tiny gold-flecked seed. It will take in anything.', stackable: true, maxStack: 20, sellPrice: 10, buyPrice: 25, tradeable: true },
   { id: 'seed_tidepetal', name: 'Tidepetal Seed', type: 'crop_seed', rarity: 'uncommon', description: 'Smooth teal seed, always faintly damp.', stackable: true, maxStack: 20, sellPrice: 10, buyPrice: 25, tradeable: true },
   // --- Crop Harvest Items (produced by farming) ---
   { id: 'shimmerwheat_grain', name: 'Shimmerwheat Grain', type: 'resource', rarity: 'common', description: 'Warm golden grain with mild mana resonance.', stackable: true, maxStack: 50, sellPrice: 4, tradeable: true },
@@ -376,7 +376,7 @@ export const ITEMS: ItemDef[] = [
   // Descriptions are canon's own words from shimmer-skilling.md's tier-2 table.
   { id: 'violetbloom_petal', name: 'Violetbloom Petal', type: 'resource', rarity: 'uncommon', description: 'Deep purple petals that hum when touched. Mana element aligned.', stackable: true, maxStack: 50, sellPrice: 14, tradeable: true },
   { id: 'stormgrass_blade', name: 'Stormgrass Blade', type: 'resource', rarity: 'uncommon', description: 'Blue-tipped blades that crackle faintly in still air.', stackable: true, maxStack: 50, sellPrice: 14, tradeable: true },
-  { id: 'rootvine_coil', name: 'Rootvine Coil', type: 'resource', rarity: 'uncommon', description: 'Dense brown vine that anchors deep. Heavy to harvest.', stackable: true, maxStack: 50, sellPrice: 14, tradeable: true },
+  { id: 'rootvine_coil', name: 'Goldleaf', type: 'resource', rarity: 'uncommon', description: 'Hardy golden herb, grows anywhere. The bread and butter of alchemy.', stackable: true, maxStack: 50, sellPrice: 14, tradeable: true },
   { id: 'tidepetal_bloom', name: 'Tidepetal Bloom', type: 'resource', rarity: 'uncommon', description: 'Teal flower always beaded with moisture. Cool to the touch.', stackable: true, maxStack: 50, sellPrice: 14, tradeable: true },
   // --- Crop Potions (brewed from farmed ingredients) ---
   { id: 'harvest_brew', name: 'Harvest Brew', type: 'consumable', rarity: 'common', description: 'Hearty grain brew. Restores a steady flow of mana.', stackable: true, maxStack: 5, sellPrice: 10, tradeable: true, effect: { stat: 'mana', amount: 25 } },
