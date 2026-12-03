@@ -14,6 +14,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { markBornWithoutStick } from './ather/rinsticks'
 import { KeeperCreator } from './keeper-creator'
+import { BirthKit } from './birth-kit'   // M407: the kit pick, after the look
 import { refreshLook } from './shared/look-store'
 import BirthScreen from '../play3d/birth/BirthScreen'
 import { loadRuneInventory } from '../play3d/rune-inventory'
@@ -50,6 +51,7 @@ function BirthGateInner() {
   const [closing, setClosing] = useState<number | null>(null)
   // BETA M29: rune -> LOOK -> born. The creator holds the gate open after the rune; Looks good (or Random + Looks good) closes it
   const [creating, setCreating] = useState(false), wantLook = useRef(false)
+  const [kit, setKit] = useState(false)   // M407: rune -> LOOK -> KIT (the starting tactical + glove word) -> born
   useEffect(() => { setMounted(true) }, [])
   // a keeper born in another tab, or on the voxel side, closes the gate here too
   useEffect(() => { const s = (e: StorageEvent) => { if (e.key?.endsWith('birthRune')) refreshBirth() }; window.addEventListener('storage', s); return () => window.removeEventListener('storage', s) }, [])
@@ -69,7 +71,8 @@ function BirthGateInner() {
     window.addEventListener(SAVE_OWNER_EVENT, on)
     return () => window.removeEventListener(SAVE_OWNER_EVENT, on)
   }, [])
-  if (creating) return <div data-panel="birth-look" onKeyDownCapture={e => e.stopPropagation()}><ReleaseLock /><KeeperCreator first onDone={() => setCreating(false)} /></div>
+  if (kit && b) return <div data-panel="birth-kit-gate" onKeyDownCapture={e => e.stopPropagation()}><ReleaseLock /><BirthKit birth={b} onDone={() => setKit(false)} /></div>
+  if (creating) return <div data-panel="birth-look" onKeyDownCapture={e => e.stopPropagation()}><ReleaseLock /><KeeperCreator first onDone={() => { setCreating(false); setKit(true) }} /></div>
   if (!mounted || !owner || (b && closing === null)) return null
   return (
     <div data-panel="birth" onKeyDownCapture={e => e.stopPropagation()}>

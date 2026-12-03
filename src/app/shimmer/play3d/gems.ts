@@ -48,6 +48,7 @@
 import { ALL_BANDS, LANE_FOR_KIND, laneRunes, type SlotKind } from './cast'
 import { moveById, type KeeperMove } from './keeper-moves'
 import { keeperKey } from '@/lib/keeper-local'
+import { loadBirthPick } from './birth-pick'
 
 export const GEMS_KEY = 'ather:shimmer:gems'
 export const VESSELS_KEY = 'ather:shimmer:vessels'
@@ -78,10 +79,13 @@ export interface Letters { bag: GemStock; vessels: Vessels }
 
 export const EMPTY_LETTERS: Letters = { bag: {}, vessels: { bracelet: [], focus: [] } }
 
-/** Held in the body: a move written in the birth rune alone, a birth-exclusive trait, any passive. */
-export function isBodyHeld(m: KeeperMove, birth: string | null): boolean {
+/** Held in the body: a move written in the birth rune alone, a birth-exclusive trait, any passive.
+ *  ★ M407: or the tactical the keeper PICKED at creation (birth-pick.ts), even another rune of the element. `pick`
+ *  defaults to the stored pick; with none recorded (an old save) the birth-rune word alone is held, as before. */
+export function isBodyHeld(m: KeeperMove, birth: string | null, pick: string | null = loadBirthPick(birth)): boolean {
   if (m.tier === 'passive' || m.tier === 'trait') return true
   if (m.birthExclusive) return true
+  if (pick && m.tier === 'tactical') return m.id === pick   // the pick replaces the one-rune TACTICAL only; an ultimate is untouched
   return m.runes.length === 1 && m.runes[0] === birth
 }
 

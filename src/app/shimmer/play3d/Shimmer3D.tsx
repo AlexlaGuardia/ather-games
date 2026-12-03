@@ -134,7 +134,7 @@ import { useCloudSave } from '@/lib/use-cloud-save'
 import { useWallet } from '@/lib/use-wallet'
 import { addMarks } from '@/lib/wallet'
 import { keeperBook, saveBook } from './book'
-import { gregWord, gregGemsInHand, imbueGregBracelet, gloveErrand, imbueGregGlove, markGloveAsked, markGloveStones, breachOwesGloveStones } from './vessels'
+import { GREG_BRACELET_RETIRED, gregWord, gregGemsInHand, imbueGregBracelet, gloveErrand, imbueGregGlove, markGloveAsked, markGloveStones, breachOwesGloveStones } from './vessels'
 import { PassagePanel } from './PassagePanel'
 import { PassageScene } from './PassageScene'
 import { RuneHoldScene } from './RuneHoldScene'
@@ -7344,7 +7344,8 @@ export default function Shimmer3D() {
       // A keeper who met him before the errand existed gets it the next time they speak to him.
       const inv = runeInvRef.current
       const word = gregWord('bracelet')
-      const pair = word && gregGemsInHand() && !flagsRef.current[GREG_PAIR_FLAG] ? errandFill(GREG_PAIR_LINES, inv.birth, word, 'Gregory') : null
+      const pair = !GREG_BRACELET_RETIRED && word && gregGemsInHand() && !flagsRef.current[GREG_PAIR_FLAG] ?   // M407: retired
+        errandFill(GREG_PAIR_LINES, inv.birth, word, 'Gregory') : null
       const handOff = () => { if (pair) { flagsRef.current[GREG_PAIR_FLAG] = true; persist(); setBanner(`✦ An Unfinished Bracelet · ${ERRAND_OBJECTIVE}`) } }
       if (!hasSpirit) {
         const intro = [...GREG_INTRO_LINES, GREG_NUDGE]

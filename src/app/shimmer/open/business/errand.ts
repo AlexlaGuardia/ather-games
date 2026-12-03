@@ -26,10 +26,17 @@ export function birthSeat(birth: string | null): Seat | null {
 }
 
 export type Stage = 'none' | 'greg' | 'smith' | 'temple' | 'done'
-export function stageOf(birth: string | null, inv: Inv, loadout: Loadout, given: boolean): Stage {
+/** ★ M407 (RULED Alex 12-03, athernyx 11541a1 + a371c10): GREG'S BRACELET IS RETIRED. The keeper trained at the Station and
+ *  arrives ready; creation picks the kit (play3d/birth-pick.ts). The first errand (Greg's gems → the runesmith → Idony at the
+ *  Enchant Temple) and Morel's errand hints are GATED OFF here, not deleted: with this on, a keeper whose bracelet has no word
+ *  reads stage 'none' (no gems, no journal line, no hints, no Greg send-off); one whose bracelet has a word still reads
+ *  'done' (its struck journal line, Rune Hold's door). Flip to false to bring the errand back. */
+export const BRACELET_ERRAND_RETIRED = true
+export function stageOf(birth: string | null, inv: Inv, loadout: Loadout, given: boolean, retired = BRACELET_ERRAND_RETIRED): Stage {
   if (!birth) return 'none'
   const bracelet = loadout.vessels.find(v => v.id === 'starter-bracelet')
   if (!bracelet || bracelet.word !== null) return 'done'
+  if (retired) return 'none'
   if (!given) return 'greg'
   return countOf(inv, letterItem(birth)) > 0 ? 'temple' : 'smith'
 }

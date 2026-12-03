@@ -76,7 +76,7 @@ import { coTalk, boardLine, refusalLine, paidLine, byeLine, loadCoSeen, saveCoSe
 import type { Beat } from '../business/errand-lines'
 import type { Seat } from '../business/letters'
 import { useFirstSteps } from '../ather/use-first-steps'
-import { stageOf, errandEntries, birthSeat, gemsGiven } from '../business/errand'
+import { stageOf, errandEntries, birthSeat, gemsGiven, BRACELET_ERRAND_RETIRED } from '../business/errand'
 import { allOffers } from '../business/market'
 import { deedsTold, markDeedsTold, deedPointerEntries, TOLD_RADIUS } from '../business/deed-pointer'
 import { doorByKey, type Door } from '../business/doors'
@@ -1621,7 +1621,8 @@ function ContinentRideGame() {
     const st = standOf(d)
     setTalk({ key, name: st.name, at: headOf(st), face: faceOf(st), ...(key === 'front:trade-co' ? co : {}) })
   }, [R])
-  const bracelet = !errLoadout.vessels.some(x => x.id === 'starter-bracelet' && x.word === null)
+  // M407: with the first errand retired nobody waits on Idony's bench, so she is never hushed for it
+  const bracelet = BRACELET_ERRAND_RETIRED || !errLoadout.vessels.some(x => x.id === 'starter-bracelet' && x.word === null)
   const talkNode = useMemo(() => {
     if (!talk) return null
     const acts = { open: (k: string) => { setTalk(t => (t ? { ...t, beat: undefined, asked: undefined } : t)); setDeed(k) }, bye: () => setTalk(null),

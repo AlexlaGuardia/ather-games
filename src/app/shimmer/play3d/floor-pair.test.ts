@@ -1,3 +1,5 @@
+// ★ M407 (RULED 12-03): Greg's bracelet is RETIRED (vessels.ts › GREG_BRACELET_RETIRED); its 17 words stay as history and as the
+// floor fallback's table, so these asserts now guard that table, not a hand-over a keeper meets. The retirement is birth-pick.test.ts § E.
 /**
  * GREG'S PAIR, per birth rune — THE BIRTH LETTER COMES FIRST (ruled 2026-09-28, /magii + Alex).
  * Both vessels are cut for a word that begins with the birth rune; the birth letter glows from day one; the

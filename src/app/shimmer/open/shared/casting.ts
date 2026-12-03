@@ -12,6 +12,7 @@ import { castForMove, eligibleMoves, NO_CAST, type CastSpec } from '../../play3d
 import { KEEPER_MOVES } from '../../play3d/keeper-moves'
 import { keeperBook } from '../../play3d/book'
 import { isBodyHeld } from '../../play3d/gems'
+import { loadBirthPick } from '../../play3d/birth-pick'
 import type { Loadout } from './loadout'
 
 export type CastSlot = 'tactical' | 'signature'
@@ -29,9 +30,12 @@ export function moveOfWord(word: string | null): string | null {
   return m?.id ?? null
 }
 
-export function birthTactical(birth: string | null): string | null {
+/** The tactical a blank bracelet casts: the one the keeper PICKED at creation (M407, play3d/birth-pick.ts), else (an old
+ *  save, no pick) their own one-rune tactical. */
+export function birthTactical(birth: string | null, pick: string | null = loadBirthPick(birth)): string | null {
   if (!birth) return null
-  return eligibleMoves([birth], birth, 'tactical', keeperBook([birth])).find(m => isBodyHeld(m, birth))?.id ?? null
+  if (pick) return pick
+  return eligibleMoves([birth], birth, 'tactical', keeperBook([birth])).find(m => isBodyHeld(m, birth, null))?.id ?? null
 }
 
 /** The move each key holds now. */

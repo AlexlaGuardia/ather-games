@@ -409,6 +409,7 @@ function fakeStore(initial: Record<string, string>) {
 const OWNERS: Record<string, string> = {
   'ather.forage.v1': 'open/ather/forage.ts',
   'ather:shimmer:birthRune': 'play3d/rune-inventory.ts', 'ather:shimmer:runes': 'play3d/rune-inventory.ts',
+  'ather:shimmer:birthMove': 'play3d/birth-pick.ts',   // M407
   'ather:shimmer:side': 'engine/front-door.ts',
   'ather:shimmer:book': 'play3d/book.ts', 'ather:shimmer:loadout': 'play3d/loadout.ts',
   'ather:shimmer:gems': 'play3d/gems.ts', 'ather:shimmer:vessels': 'play3d/gems.ts',

@@ -13,6 +13,10 @@
 // there, once, and the build's row carries canon's name verbatim — the canon gate checks that too, but
 // this file is where the next reader of "born holding nothing" will look.
 
+// ★ M407 (RULED 12-03, athernyx 11541a1): the keeper is now born holding the tactical they PICK at creation (birth-pick.ts),
+// which may be another rune of the element. This file's meaning narrowed with it: it guards the NO-PICK default (an old save,
+// or a keeper who left before the kit), which is still the keeper's own one-rune word. The pick is guarded in birth-pick.test.ts.
+
 import { readFileSync } from 'node:fs'
 import { noComments } from '../testing/guard'
 import { RUNES, runesOf, ELEMENTS } from './birth/runes.data'

@@ -179,6 +179,10 @@ export function floorCandidates(kind: Vessel, birth: string | null): KeeperMove[
  * `design-briefs/shimmer-casting-vessels.md`). The word per birth is CANON; a pick here beats the derived
  * default, and must still pass `isFloorWord` (floor-pair.test asserts every row does).
  */
+// ★ M407 (RULED Alex 12-03, athernyx 11541a1 + a371c10): GREG'S BRACELET IS RETIRED, with its 17 words above (kept as
+// history, and as the floor-pair fallback's table). The keeper arrives ready; creation picks the kit (birth-pick.ts). The
+// voxel world's hand-over (Shimmer3D greg:pair) reads this flag and never fires; the open world's is business/errand.ts.
+export const GREG_BRACELET_RETIRED = true
 export const GREG_BRACELET_PICK: Readonly<Partial<Record<string, string>>> = {
   manalic: 'emberglass', star: 'emberglass',
   barrier: 'living-architecture', life: 'mending-thread', enchant: 'mending-thread',

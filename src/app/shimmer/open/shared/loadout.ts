@@ -94,6 +94,13 @@ export function claimKaelsArms(l: Loadout): { ok: boolean; loadout: Loadout } {
   return { ok: true, loadout: out }
 }
 
+/** M407 (birth-kit.tsx): the ultimate picked at creation is written on the starter glove, only while its seat is blank. Pure. */
+export function gloveWith(l: Loadout, m: { id: string; name: string } | undefined): Loadout {
+  const g = l.vessels.find(v => v.id === 'starter-glove')
+  if (!m || !g || g.word !== null) return l
+  return { ...l, vessels: l.vessels.map(v => (v.id === g.id ? { ...v, word: m.id, label: `${m.name} glove` } : v)) }
+}
+
 /** Add a bought vessel. Refuses past the carry cap; the new one is not worn until the keeper wears it. */
 export function addVessel(l: Loadout, v: Omit<OwnedVessel, 'id'>): { ok: boolean; loadout: Loadout } {
   if (l.vessels.filter(x => x.kind === v.kind).length >= MAX_PER_KIND) return { ok: false, loadout: l }
