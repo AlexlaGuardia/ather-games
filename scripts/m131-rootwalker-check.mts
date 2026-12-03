@@ -122,7 +122,11 @@ try {
     { const v = (await R()).bodies.find((b: any) => b.v === 'vine'); if (v) { await p.evaluate((x, z) => (window as any).__ather.tp(x, z), v.x + I.x * 6, v.z + I.z * 6); await poll(async () => !!(await R()).bodies.find((b: any) => b.id === v.id)?.link, 30000); await aimAt(p, v.x, v.z, 1.2).catch(() => {}); await shot('m131-vine-link.png') } }
     const roll = await p.evaluate((rid, ix, iz) => new Promise<any>(res => {
       const A = (window as any).__ather, C = A.combat(), R = C.roots, w0 = performance.now(), b0 = R.bursts, r0 = R.rolls
-      const r = C.hollows.find((h: any) => h.id === rid); if (!r) return res({ why: 'roller gone' })
+      // a roller READY to roll (its rollAt passed): one that already burst (e.g. on the keeper during the vine leg) waits rally.every
+      // (30 sim s, ~5 wall min on the edesk's swiftshader) before it rolls again, past this leg's wall cap
+      const now0 = C.clock ?? 0, all = C.hollows.filter((h: any) => h.root?.v === 'roller' && h.hp > 0)
+      const r = all.find((h: any) => (h.root.rollAt ?? -1e9) <= now0) ?? all.sort((a: any, b: any) => (a.root.rollAt ?? -1e9) - (b.root.rollAt ?? -1e9))[0] ?? C.hollows.find((h: any) => h.id === rid)
+      if (!r) return res({ why: 'roller gone' })
       const fx = r.x + ix * 9, fz = r.z + iz * 9; A.tp(fx, fz)
       let shot = false
       const iv = setInterval(() => {
@@ -130,7 +134,7 @@ try {
         if (r.state === 'charge' && !shot) shot = true
         if (R.bursts > b0 || performance.now() - w0 > 240000) {
           clearInterval(iv)
-          res({ rolls: R.rolls - r0, bursts: R.bursts - b0, rallies: R.rallies, rallied: R.rallied, ralliedNow: C.hollows.filter((h: any) => h.root && (h.root.rally ?? 0) > (C.clock ?? 0)).length, sawRoll: shot })
+          res({ id: r.id, ready: (r.root.rollAt ?? -1e9) <= now0, rolls: R.rolls - r0, bursts: R.bursts - b0, rallies: R.rallies, rallied: R.rallied, ralliedNow: C.hollows.filter((h: any) => h.root && (h.root.rally ?? 0) > (C.clock ?? 0)).length, sawRoll: shot })
         }
       }, 30)
     }), rs[0]?.id ?? -1, I.x, I.z)
