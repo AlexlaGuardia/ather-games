@@ -1,10 +1,10 @@
 // BETA M381 (Alex 12-03): THE STORE COUNTER + CART, on prod at 1280x800 desktop. EliteDesk only (it renders the Wilds):
 //   tools/edesk-check.sh scripts/m381-cart-check.mts [--url ...] [--out ...]
 // A FRESH keeper (no owner key), dewls seeded, at the Burrfolk camp (-300,170), stall 0:
-//   C1 the card has a counter (◀ n ▶, typed, Max) and Add to cart, and NO Buy 1 / Buy 5 / Sell all buttons anywhere in the grid
+//   C1 the card has a counter (◀ n ▶, typed, Max) and Add to basket, and NO Buy 1 / Buy 5 / Sell all buttons anywhere in the grid
 //   C2 a typed 9999 clamps to MAX, and MAX = what the dewls cover (the bag has room) · C3 Max sets the counter to MAX
-//   K1 2 wares × qty in the cart: two lines, the total = Σ price × n · K2 a line pushed over budget: Checkout refuses, NOTHING moves
-//   K3 the line back: Checkout moves exactly the dewls and both wares into the bag; the cart empties.
+//   K1 2 wares × qty in the cart: two lines, the total = Σ price × n · K2 a line pushed over budget: Pay refuses, NOTHING moves
+//   K3 the line back: Pay moves exactly the dewls and both wares into the bag; the cart empties.
 // Then the Nyx: Rune Hold's Smokehouse (a framed Marks shop, the same one grid): S1 no 1/5/All buttons, S2 an over-budget cart
 //   refuses with the purse and bag untouched, S3 two bundles × qty check out exactly. Z 0 page errors.
 // RED before M381: no [data-qty-counter] / [data-cart-add] (the card had Buy 1 / Buy 5), so C1 fails.
@@ -90,7 +90,7 @@ try {
   const G = '[data-camp-stall-grid]'
   ok(await tile(G, KA), `C0. picked ${KA}`); await sleep(400)
   const c0 = await counter(G)
-  ok(!!c0 && !!(await p.$(`${G} [data-cart-add]`)) && !!(await p.$(`${G} [data-qty-max-btn]`)) && !!(await p.$(`${G} [data-qty-dec]`)) && !!(await p.$(`${G} [data-qty-inc]`)), `C1. the card has ◀ n ▶, Max and Add to cart (${JSON.stringify(c0)})`)
+  ok(!!c0 && !!(await p.$(`${G} [data-cart-add]`)) && !!(await p.$(`${G} [data-qty-max-btn]`)) && !!(await p.$(`${G} [data-qty-dec]`)) && !!(await p.$(`${G} [data-qty-inc]`)), `C1. the card has ◀ n ▶, Max and Add to basket (${JSON.stringify(c0)})`)
   { const old = await oldButtons(G); ok(old.length === 0, `C1b. no Buy 1 / Buy 5 / Sell all at the stall (${JSON.stringify(old)})`) }
   const affordA = Math.floor(DEWLS / PA.price)
   await typeQty(G, 9999); await sleep(300)
@@ -111,11 +111,11 @@ try {
   const d0 = await countIn('dewl'), a0 = await countIn(PA.product.id), b0 = await countIn(PB.product.id)
   ok(await arrow(G, `[data-cart-line="${KB}"] [data-qty-inc]`), 'K2a. the cart line ▶ (over budget)'); await sleep(300)
   { const c = await cartState(G); ok(c?.total === total + PB.price && c.total > DEWLS, `K2b. the cart is over the purse (${JSON.stringify(c)}, purse ${DEWLS})`) }
-  ok(await btn(G, '[data-checkout] button'), 'K2c. Checkout pressed'); await sleep(800)
+  ok(await btn(G, '[data-checkout] button'), 'K2c. Pay pressed'); await sleep(800)
   { const m = await msg(G), d = await countIn('dewl'), a = await countIn(PA.product.id), b = await countIn(PB.product.id)
     ok(m.startsWith('Nothing bought.') && d === d0 && a === a0 && b === b0 && (await cartState(G))?.n === 2, `K2. over budget refused, NOTHING moved (msg "${m}", dewls ${d0}->${d}, ${a0}->${a}, ${b0}->${b})`) }
   await arrow(G, `[data-cart-line="${KB}"] [data-qty-dec]`); await sleep(300)
-  ok(await btn(G, '[data-checkout] button'), 'K3a. Checkout pressed'); await sleep(300)
+  ok(await btn(G, '[data-checkout] button'), 'K3a. Pay pressed'); await sleep(300)
   ok(await poll(async () => (await countIn('dewl')) === d0 - total && (await countIn(PA.product.id)) === a0 + QA * PA.product.n && (await countIn(PB.product.id)) === b0 + QB * PB.product.n, 8000),
     `K3. checkout moved exactly ${total} dewls -> ${QA * PA.product.n} ${PA.product.id} + ${QB * PB.product.n} ${PB.product.id} (dewls ${await countIn('dewl')})`)
   ok((await cartState(G))?.n === 0, 'K4. the cart is empty after checkout')

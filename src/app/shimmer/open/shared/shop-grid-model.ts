@@ -88,14 +88,14 @@ export interface CartEngine<S> {
 export const boughtLine = (cart: readonly CartLine[], nameOf: (id: string) => string, times = false, tail = ' · in your bag.') =>
   `${cart.map(l => `${nameOf(l.id)}${times || l.n > 1 ? ` × ${l.n}` : ''}`).join(', ')}${tail}`
 
-/** M381 store labels: plain UI placeholders owed to @lark */
+/** M381 store labels: SIGNED lark batch 12-03b (athernyx 7cc3b68, MAIN: S1-S7; Max/Total/Nothing bought unchanged) */
 export const CART_LABEL = {
-  add: 'Add to cart',
-  checkout: 'Checkout',
+  add: 'Add to basket',
+  checkout: 'Pay',
   max: 'Max',
-  cart: 'Cart',
+  cart: 'Basket',
   total: 'Total',
-  remove: 'Remove',
+  remove: 'Put back',
   nothing: (why: string) => `Nothing bought. ${why}`.trim(),
 } as const
 

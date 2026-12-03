@@ -1,7 +1,8 @@
 // BETA M381 (Alex 12-03): the store counter + cart, and dewls stacking to 999. Run: npx tsx src/app/shimmer/open/shared/shop-cart.test.ts
 // Pins: the counter clamps 1..max; MAX = min(afford, room, stock); checkout is ALL OR NOTHING (a refusal mid-cart returns the
 // untouched start state, on the real camp-stall rule too); dewls stack to 999 and nothing else moved with them.
-import { clampQty, maxQty, addToCart, setLineQty, removeLine, cartTotal, checkoutCart, roomFor, boughtLine, QTY_CAP, type Step } from './shop-grid-model'
+import { clampQty, maxQty, addToCart, setLineQty, removeLine, cartTotal, checkoutCart, roomFor, boughtLine, QTY_CAP, CART_LABEL, type Step } from './shop-grid-model'
+import { existsSync } from 'node:fs'
 import { newInv, give, countOf, itemDef, OPEN_ITEMS, type Inv } from './inventory'
 import { DEWL } from '../ather/dewl'
 import { readFileSync } from 'node:fs'
@@ -81,13 +82,25 @@ ok(Object.entries(OPEN_ITEMS).filter(([id, d]) => id !== DEWL && d.stack === 999
 {
   const grid = readFileSync('src/app/shimmer/open/shared/shop-grid.tsx', 'utf8')
   ok(!/buyN\(|data-shop-buy|sellAll|onBuy/.test(grid), 'the grid draws no Buy n / Sell all buttons and takes no onBuy')
-  ok(/<QtyCounter/.test(grid) && /data-cart-add/.test(grid) && /data-checkout/.test(grid), 'the grid draws the counter, Add to cart and Checkout')
+  ok(/<QtyCounter/.test(grid) && /data-cart-add/.test(grid) && /data-checkout/.test(grid), 'the grid draws the counter, Add to basket and Pay (data hooks)')
   for (const f of ['business/shop-panel.tsx', 'business/supplier-panel.tsx', 'ather/use-folk-talk.tsx']) {
     const src = readFileSync(`src/app/shimmer/open/${f}`, 'utf8'), uses = src.split('<ShopGrid ').length - 1
     const buyers = (src.match(/<ShopGrid [^\n]*?(?:\n[^\n]*?){0,2}buy=\{/g) ?? []).length
     ok(!/<ShopGrid[^>]*onBuy=/.test(src) && !/repeatStep/.test(src), `${f}: no onBuy / no ×n repeat left`)
     ok(uses > 0 && (src.match(/ cart=\{cart\}/g) ?? []).length >= buyers, `${f}: every buying grid gets the cart (${uses} grids, ${buyers} buy)`)
   } }
+
+
+// ── SIGNED labels (lark 12-03b MAIN, athernyx 7cc3b68): read the canon file, the build must carry its words ──
+{
+  const f = '/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-03b.md'
+  if (existsSync(f)) {
+    const rows = new Map<string, string>()
+    for (const l of readFileSync(f, 'utf8').split('\n')) { const m = l.match(/^\| (S[1-7]) \|[^|]*\| `([^`]+)` \|/); if (m) rows.set(m[1], m[2]) }
+    ok(rows.get('S1') === CART_LABEL.add && rows.get('S2') === CART_LABEL.checkout && rows.get('S3') === CART_LABEL.max && rows.get('S4') === CART_LABEL.cart
+      && rows.get('S5') === CART_LABEL.total && rows.get('S6') === CART_LABEL.remove && rows.get('S7') === CART_LABEL.nothing('{why}'), `CART_LABEL = the signed S1-S7 MAIN strings (${[...rows.values()].join(' | ')})`)
+  } else console.log('(canon file absent here: label pin skipped)')
+}
 
 console.log(`shop-cart: ${passes} pass, ${fails} fail`)
 if (fails) process.exit(1)

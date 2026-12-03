@@ -13,7 +13,7 @@
 // BETA M381 (Alex 12-03): Buy 1 / Buy 5 / Sell all are gone. The card holds ONE counter (◀ n ▶, typed, Max) and Add to cart; the
 // cart under the grid lists its lines (qty editable, remove), the total in the shop's currency, and one Checkout that is all or
 // nothing (shop-grid-model.ts checkoutCart: every unit through the shop's own step on one state; a refusal moves nothing). A Sell
-// tab uses the same counter, then Sell n. Labels Add to cart / Checkout / Max / Cart / Total: placeholders owed to @lark (CART_LABEL).
+// tab uses the same counter, then Sell n. Labels Add to basket / Pay / Max / Basket / Total / Put back: SIGNED lark 12-03b (CART_LABEL).
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { play as sfx } from './sfx'
 import { tradeSound } from './ui-sounds'   // M339: shop-buy / shop-sell / shop-deny
