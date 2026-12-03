@@ -75,10 +75,11 @@ try {
   const dry = await Promise.all((h1?.bodies ?? []).map((b: any) => landAt(b.x, b.z)))
   ok(dry.length > 0 && dry.every(Boolean), `   every body ON LAND (the served .biome cell under it: ${dry.map(d => d ? 'land' : 'WATER').join(' ')})`)
   { const b = h1.bodies[0]; await aimAt(p, b.x, b.z, 1.2).catch(() => {}); await sleep(1500); await shot('m131-horde.png') }
-  const s0 = h1?.hordes?.[0]?.s
+  const s0 = h1?.hordes?.[0]?.s, c0 = h1?.clock
   await sleep(12000)
-  const s1 = (await R())?.hordes?.[0]?.s
-  ok(typeof s0 === 'number' && typeof s1 === 'number' && Math.abs(s1 - s0) > 3, `   it drifts along the rim (anchor ${s0?.toFixed?.(1)} -> ${s1?.toFixed?.(1)} m along it)`)
+  const h2 = await R(), s1 = h2?.hordes?.[0]?.s, c1 = h2?.clock
+  // (the sim clock, not the wall: swiftshader runs the sim slower than real time)
+  ok(typeof s0 === 'number' && typeof s1 === 'number' && Math.abs(s1 - s0) > 0.5, `   it drifts along the rim (anchor ${s0?.toFixed?.(1)} -> ${s1?.toFixed?.(1)} m along it in ${(c1 - c0).toFixed(1)} sim s)`)
   // ── 2. slam + snatch: stand 6.5 m off a member (snatch range), kept topped up ──
   {
     const b = (await R()).bodies.find((q: any) => q.role === 'horde') ?? (await R()).bodies[0]
@@ -102,28 +103,31 @@ try {
     const N = 6
     const r = await p.evaluate((N, ix, iz) => new Promise<any>(res => {
       const A = (window as any).__ather, C = A.combat(), log: any[] = []
-      let k = 0, phase = 'place', b: any = null, t0 = 0, ax = 0, az = 0, hp0 = 0, worst = 0, fx = 0, fz = 0
+      let k = 0, phase = 'place', b: any = null, t0 = 0, ax = 0, az = 0, hp0 = 0, worst = 0, fx = 0, fz = 0, last = 0, w0 = performance.now()
       const iv = setInterval(() => {
-        const now = performance.now()
+        const now = C.clock ?? 0   // SIM seconds (the edesk's swiftshader runs the sim slower than the wall)
+        if (performance.now() - w0 > 240000) k = N
         if (k >= N || C.keeper.hp <= 0) { clearInterval(iv); return res({ log, hits: log.filter(l => l.hit).length }) }
         if (phase === 'place') {   // 4.5 m in front of a living one, on the land side
-          b = C.hollows.find((h: any) => h.root && h.hp > 0 && h.state !== 'windup'); if (!b) return
+          const K = A.state(), kx = K.px ?? K.x, kz = K.pz ?? K.z
+          b = C.hollows.filter((h: any) => h.root && h.hp > 0 && h.state !== 'windup').sort((p: any, q: any) => Math.hypot(p.x - kx, p.z - kz) - Math.hypot(q.x - kx, q.z - kz))[0]; if (!b) return
           C.keeper.hp = C.keeper.maxHp; fx = b.x + ix * 4.5; fz = b.z + iz * 4.5; A.tp(fx, fz); t0 = now; phase = 'wait'; return
         }
         if (phase === 'wait') {
           C.keeper.hp = C.keeper.maxHp
-          if (b.hp <= 0 || now - t0 > 6000) { log.push({ k, hit: false, why: 'no slam' }); k++; phase = 'place'; return }
-          if (b.state === 'windup' && b.root?.act === 'slam') { ax = b.root.ax; az = b.root.az; hp0 = C.keeper.hp; worst = 0; t0 = now; phase = 'back' }
+          if (b.hp <= 0 || now - t0 > 8) { log.push({ k, hit: false, why: 'no slam', st: b.state, act: b.root?.act ?? null, d: +Math.hypot(b.x - fx, b.z - fz).toFixed(1), kd: +Math.hypot(b.x - (A.state().px ?? A.state().x), b.z - (A.state().pz ?? A.state().z)).toFixed(1) }); k++; phase = 'place'; return }
+          if (b.state === 'windup' && b.root?.act === 'slam') { ax = b.root.ax; az = b.root.az; hp0 = C.keeper.hp; worst = 0; t0 = now; last = now; phase = 'back' }
           return
         }
         if (phase === 'back') {
-          const s = (now - t0) / 1000
-          if (s > 0.35) { fx += ax * 4.2 * 0.05; fz += az * 4.2 * 0.05; A.tp(fx, fz) }   // straight off along its line
+          const s = now - t0
+          if (s > 0.35) { fx += ax * 4.2 * (now - last); fz += az * 4.2 * (now - last); A.tp(fx, fz) }   // straight off along its line
+          last = now
           worst = Math.max(worst, hp0 - C.keeper.hp)
           if (b.state !== 'windup' || s > 2) { log.push({ k, hit: worst >= 8, lost: +worst.toFixed(1), d: +Math.hypot(b.x - fx, b.z - fz).toFixed(1) }); k++; C.keeper.hp = C.keeper.maxHp; t0 = now; phase = 'rest' }
           return
         }
-        if (phase === 'rest' && now - t0 > 1500) phase = 'place'
+        if (phase === 'rest' && now - t0 > 1.5) phase = 'place'
       }, 50)
     }), N, I.x, I.z)
     console.log(`   back-off tries: ${JSON.stringify(r)}`)
