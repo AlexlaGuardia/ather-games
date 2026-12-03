@@ -72,6 +72,9 @@ export interface Tut {
   /** M282 s4 (glade-greg-talk.ts greg.bed): Greg's spirit bed, handed once after the seed bag. 'done' = handed (never again).
    *  Absent = not yet: owed to a live keeper whose seed bag is done (bedOwed), so a keeper who picked before s4 still gets it. */
   bed?: 'done'
+  /** M403 s1 (map-unlock.ts): the fold map's places opened by the tutorial spine's acts, in story order. ABSENT = a keeper of the
+   *  old tutorial (their list reads the old flags; a garden opens it all); present (even {}) = the spine's strict order. */
+  mapOpen?: Partial<Record<'brightstead' | 'friends' | 'lingston', 'open'>>
 }
 export const freshTut = (): Tut => ({ v: 1, live: true, greg: { welcome: false, moglins: false, spirits: false, wilds: false }, heard: [], gifts: [], b2: 'none', baitDay: null, m70: 'none', m70node: null, m70side: 'none', folded: false })
 /** What an older save becomes: the whole tutorial done, every gift counted as given (they already hold their tools). */
@@ -202,6 +205,7 @@ export const jarFull = (t: Tut, day: number) => t.baitDay !== day
 
 // ── save (garden-tied, registered in GARDEN_KEY_SPECS) ─────────────────────────────────────────────────────────────
 export const TUT_KEY = 'open.tutorial.v1'
+const MAP_OPEN_KEYS = ['brightstead', 'friends', 'lingston'] as const
 const bool = (x: unknown) => x === true
 export function parseTut(v: unknown): Tut | null {
   const o = v as Partial<Tut> | null
@@ -223,6 +227,7 @@ export function parseTut(v: unknown): Tut | null {
     ...(o.garden === 'owed' || o.garden === 'done' ? { garden: o.garden } : {}),
     ...(o.bag === 'owed' || o.bag === 'done' ? { bag: o.bag } : {}),
     ...(o.bed === 'done' ? { bed: 'done' as const } : {}),
+    ...(o.mapOpen && typeof o.mapOpen === 'object' ? { mapOpen: Object.fromEntries(MAP_OPEN_KEYS.filter(k => o.mapOpen![k] === 'open').map(k => [k, 'open' as const])) } : {}),   // M403 s1
     ...(o.skip && typeof o.skip === 'object' && SKIP_GIVERS.some(g => o.skip![g] === 'done') ? { skip: Object.fromEntries(SKIP_GIVERS.filter(g => o.skip![g] === 'done').map(g => [g, 'done' as const])) } : {}),
     folded: o.folded !== false,   // M71: only an explicit false (a post-M71 newborn) is unfolded; a save without the field had its garden
     ...(Array.isArray(o.met) ? { met: [...new Set(o.met.filter((g): g is Guide => GUIDES.includes(g)))] } : {}),

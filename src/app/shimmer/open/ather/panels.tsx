@@ -16,13 +16,14 @@ import { BIOME_NAME } from './wilds'
 import { cellOrigin, FOG_CELL, walkedShare, isRevealed, type Fog } from './explored'
 import { drawCloud, ATHER_CLOUD } from '../../ui/map-kit'
 import type { Pitstop } from '../continent/pitstops'
-import { HearthFrame, HearthButton, H } from '../../ui/hearth'
+import { HearthFrame, H } from '../../ui/hearth'
 import { PanZoomBox, PIN_KEEP } from '../../ui/pan-zoom-view'
 import { MapIcon, MapIconLegend } from '../../ui/map-icons'   // M397: one icon family + the click-to-filter legend
 import type { MapIconKind } from '../../ui/map-filter'
 import { GRID, sqId, ringOf, canBuy, RING_PAGES, GRIMOIRE_SIZE, type Garden } from './plot'
 import { FriendDoor } from './brewing-card'   // M188 s4
 import { MapPings, PingHint } from '../shared/party-ping-map'   // M347 s1: party pings on the fold map
+import { ALL_OPEN, type MapUnlock } from './map-unlock'   // M403 s1
 
 export type Dest =
   | { kind: 'home' }
@@ -144,7 +145,9 @@ function areaKinds(area: { cx: number; cz: number }, inWilds: boolean, quest?: r
 // BETA M73: The Dig's pulse (the flip button, then Rune Hold's door): an ember ring that breathes
 const DIG_PULSE_CSS = '@keyframes dig-pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,154,74,0)}50%{box-shadow:0 0 0 4px rgba(255,154,74,.55),0 0 14px rgba(255,154,74,.7)}}'
 
-export function FoldMap({ view, travel, W, fog, waymarks, infected, here, inWilds, onTravel, tile, pitstops, nodes = [], regions = [], onClose, onFlip, area, goal, flipPulse, digGoal, quest, lost, hasPlot = true }: {
+export function FoldMap({ view, travel, W, fog, waymarks, infected, here, inWilds, onTravel, tile, pitstops, nodes = [], regions = [], onClose, onFlip, area, goal, flipPulse, digGoal, quest, lost, hasPlot = true, unlock = ALL_OPEN }: {
+  /** M403 s1 (map-unlock.ts): the toggle shows once the keeper has visited Greg; the Stops list opens in story order */
+  unlock?: MapUnlock
   /** BETA M384 s1 (?lostgrounds=1): the season's lost grounds, pinned in world coords (labels UNSIGNED placeholders) */
   lost?: readonly { id: string; x: number; z: number; label: string }[]
   /** M156: false = Greg has not folded this keeper's garden yet, so there is no plot to stop at */
@@ -186,6 +189,13 @@ export function FoldMap({ view, travel, W, fog, waymarks, infected, here, inWild
       <span style={{ flex: 1 }}>{name}<br /><span style={{ opacity: 0.55, fontSize: 11 }}>{sub}</span></span>
     </button>
   )
+  /** M403 s1: a place on the list with no door of its own yet (Brightstead, Lingston: their act slices make them travel) */
+  const place = (id: string, name: string, sub?: string) => (
+    <div key={id} data-map-place={id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 8px', borderRadius: 6, border: `1px dashed ${H.rule}`, background: 'rgba(255,250,235,0.35)', color: H.ink, fontWeight: 600 }}>
+      <span style={{ width: 9, height: 9, borderRadius: 9, background: '#c9b37a', flex: 'none' }} />
+      <span style={{ flex: 1 }}>{name}{sub && <><br /><span style={{ opacity: 0.55, fontSize: 11 }}>{sub}</span></>}</span>
+    </div>
+  )
   // M100: on a phone the stops list goes under the map, so the map gets the whole width to pan + pinch in
   const holdOpen = pitstops.some(p => p.id === LANDING.id)   // M181: a newborn's map has no doors until Rune Hold's unlocks (map-doors.ts)
   const cols = typeof window !== 'undefined' && window.innerWidth < 560 ? 'minmax(0,1fr)' : 'minmax(0,1fr) 200px'
@@ -194,8 +204,14 @@ export function FoldMap({ view, travel, W, fog, waymarks, infected, here, inWild
       {(flipPulse || digGoal) && <style>{DIG_PULSE_CSS}</style>}
       <div style={{ padding: '26px 16px 14px', fontSize: 13 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, gap: 10 }}>
-          <div style={label}>{travel ? 'Click a stop to travel · ' : ''}<PingHint />Tab flips · Esc closes</div>
-          <span data-flip-pulse={flipPulse || undefined} style={{ borderRadius: 999, animation: flipPulse ? 'dig-pulse 1.4s ease-in-out infinite' : undefined }}><HearthButton small onClick={onFlip}>Flip map</HearthButton></span>
+          <div style={label}>{travel ? 'Click a stop to travel · ' : ''}<PingHint />{unlock.toggle ? 'Tab flips · ' : ''}Esc closes</div>
+          {/* M403 s1 (Alex 12-03): the toggle is BIGGER and only there once the keeper has visited Greg */}
+          {unlock.toggle && <span data-flip-pulse={flipPulse || undefined} data-map-toggle style={{ borderRadius: 999, animation: flipPulse ? 'dig-pulse 1.4s ease-in-out infinite' : undefined }}>
+            <button type="button" onClick={onFlip} className="h-11 px-6 rounded-full font-extrabold whitespace-nowrap hover:-translate-y-px active:translate-y-[2px] transition-transform"
+              style={{ fontSize: 16, letterSpacing: '0.04em', background: 'linear-gradient(180deg, #f6ead2, #e7d5b2)', color: H.ink, border: `1.5px solid ${H.rule}`, boxShadow: '0 3px 0 #b99a6c, 0 4px 8px rgba(74,45,24,.25), inset 0 1px 0 #fffaf0' }}>
+              Flip map
+            </button>
+          </span>}
         </div>
         {view === 'ather' ? (
           <div style={{ display: 'grid', gridTemplateColumns: cols, gap: 14 }}>
@@ -245,18 +261,23 @@ export function FoldMap({ view, travel, W, fog, waymarks, infected, here, inWild
             </PanZoomBox>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <div style={label}>Stops</div>
-              {hasPlot && stop('Your plot', 'home', { kind: 'home' }, '#f2d88a')}
-              {quest?.some(q => q.zone === 'glade')
+              {/* M403 s1 (Alex 12-03): the places open in story order (map-unlock.ts): Glade -> Brightstead -> your garden -> friends -> Lingston */}
+              <div data-map-place="glade" style={{ display: 'contents' }}>{quest?.some(q => q.zone === 'glade')
                 ? <div data-quest-stop style={{ borderRadius: 6, boxShadow: '0 0 0 2px #ff9a4a' }}>{stop('Moonwell Glade', "Gregory's garden", { kind: 'glade' }, '#ff9a4a')}</div>
-                : stop('Moonwell Glade', "Gregory's garden", { kind: 'glade' }, '#9fd27a')}
-              <FriendDoor onGo={onClose} />   {/* M188 s4: the door under the Glade: friends online to visit, a brewing host's garden */}
-              {stop("Gregory's waymark", 'the Wilds · meadow', { kind: 'waymark', w: GREG_WAYMARK }, '#e7c766')}
+                : stop('Moonwell Glade', "Gregory's garden", { kind: 'glade' }, '#9fd27a')}</div>
+              {unlock.places.has('brightstead') && <>
+                {place('brightstead', 'Brightstead', 'the Spirit Meadows')}
+                {stop("Gregory's waymark", 'the Wilds · meadow', { kind: 'waymark', w: GREG_WAYMARK }, '#e7c766')}
+              </>}
+              {unlock.places.has('garden') && hasPlot && <div data-map-place="garden" style={{ display: 'contents' }}>{stop('Your plot', 'home', { kind: 'home' }, '#f2d88a')}</div>}
+              {unlock.places.has('friends') && <div data-map-place="friends" style={{ display: 'contents' }}><FriendDoor onGo={onClose} /></div>}   {/* M188 s4: friends online to visit, a brewing host's garden */}
+              {unlock.places.has('lingston') && place('lingston', 'Lingston')}
               {area && <MapIconLegend kinds={areaKinds(area, inWilds, quest, lost)} />}
               {regions.length > 1 && (
                 <SpreadLegend />
               )}
-              {waymarks.map((w, k) => { const on = lit(w); return stop(`Waymark ${k + 1}`, `the Wilds · ${BIOME_NAME[w.biome]}${on ? '' : ` · ${UNLIT_LABEL}`}`, { kind: 'waymark', w }, on ? '#6fd3c4' : '#5c6066', { 'data-waymark-stop': w.id, 'data-lit': on ? '1' : '0' }) })}
-              <div style={{ opacity: 0.6, fontSize: 11, marginTop: 6 }}>{waymarks.length} / {MAX_WAYMARKS} waymarks. {PLANT_HINT}</div>
+              {unlock.places.has('brightstead') && waymarks.map((w, k) => { const on = lit(w); return stop(`Waymark ${k + 1}`, `the Wilds · ${BIOME_NAME[w.biome]}${on ? '' : ` · ${UNLIT_LABEL}`}`, { kind: 'waymark', w }, on ? '#6fd3c4' : '#5c6066', { 'data-waymark-stop': w.id, 'data-lit': on ? '1' : '0' }) })}
+              {unlock.places.has('brightstead') && <div style={{ opacity: 0.6, fontSize: 11, marginTop: 6 }}>{waymarks.length} / {MAX_WAYMARKS} waymarks. {PLANT_HINT}</div>}
               {fog && W && (() => { const c = tileCentreWorld(W.meta); return <div style={{ opacity: 0.6, fontSize: 11 }}>Walked: {Math.round(walkedShare(fog, c.x - sx / 2, c.z - sz / 2, c.x + sx / 2, c.z + sz / 2) * 100)}% of this country</div> })()}
             </div>
           </div>

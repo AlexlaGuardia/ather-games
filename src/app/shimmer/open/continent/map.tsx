@@ -274,7 +274,9 @@ export function ContinentMiniMap({ map, track, onExpand, box: boxIn }: { map: Co
 }
 
 // ── the map, opened (M) ─────────────────────────────────────────────────────────────────────────────────────
-export function ContinentMap({ map, track, onClose }: { map: ContinentMapState; track: React.RefObject<Track>; onClose: () => void }) {
+export function ContinentMap({ map, track, onClose, atherTab = true }: { map: ContinentMapState; track: React.RefObject<Track>; onClose: () => void
+  /** M403 s1 (map-unlock.ts): the Ather tab (the toggle) only once the keeper has visited Greg */
+  atherTab?: boolean }) {
   const base = useRef<HTMLCanvasElement>(null), marks = useRef<HTMLCanvasElement>(null)
   const [side, setSide] = useState<'nyx' | 'ather'>('nyx')
   // M100 (Alex 11-23): drag pans, wheel / pinch zooms about the pointer. The view is applied in the DRAW, not as a CSS
@@ -428,7 +430,7 @@ export function ContinentMap({ map, track, onClose }: { map: ContinentMapState; 
     // ★ The Carved Hearth frame with the red close (Alex 11-15: every menu), around the same parchment map
     <HearthFrame title="The map" maxWidth={1400} onClose={onClose} fixed dataPanel="continent-map" backdropClass="z-[120]">
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, padding: '24px 12px 12px' }}>
-        <div style={{ display: 'flex', gap: 6 }} onClick={e => e.stopPropagation()}>
+        {atherTab && <div data-map-toggle style={{ display: 'flex', gap: 6 }} onClick={e => e.stopPropagation()}>
           <button type="button" style={{ ...tab(side === 'nyx'), cursor: 'pointer' }} onClick={() => setSide('nyx')}>Athernyx</button>
           <button type="button" style={{ ...tab(side === 'ather'), cursor: 'pointer' }} onClick={() => setSide('ather')}
             title="The other state of this same land: what you have walked in the Wilds. You cross at Rune Hold's gate.">The Ather</button>
@@ -438,7 +440,7 @@ export function ContinentMap({ map, track, onClose }: { map: ContinentMapState; 
             <button type="button" style={{ ...tab(true), cursor: 'pointer', marginLeft: 10, borderColor: H.sky, background: 'rgba(79,118,144,0.14)', color: H.sky }}
               onClick={() => { window.location.href = '/shimmer/open/ather' }} title="Drop a gate-rune where you stand and step through to your plot's threshold.">Step home · your plot</button>
           )}
-        </div>
+        </div>}
         {/* M100: the frame's border lives on the pan box (its clientWidth = the canvas's), so the view's px are the canvas's */}
         <div ref={pz.ref} data-panzoom data-view={viewAttr(view)} style={{ position: 'relative', overflow: 'hidden', touchAction: 'none', cursor: view.k > 1 ? 'grab' : undefined, borderRadius: 8,
           border: '3px solid #5a3d22', boxShadow: '0 0 0 1px #c9a86a55, 0 18px 50px rgba(0,0,0,0.6)' }}>

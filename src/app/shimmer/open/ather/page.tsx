@@ -100,7 +100,7 @@ import { ClusterPanel, useCluster } from './cluster-panel'
 import { clusterGained } from './cluster-poll'   // P1 11-30: a failed cluster poll is not a merge
 import { clusterGround, mateWalls, mateAt, inMiddle, onPath, onMeadow } from './cluster'
 import { WildsScene } from './wilds-scene'
-import { buildTower, pickTowerSite, towerFromUrl, withTower, roofHole, TOWER_SEED, type Tower } from './tower'   // M360 s1: ?tower=1 graybox tower
+import { buildTower, pickTowerSite, towerFromUrl, withTower, roofHole, towerSeedFromUrl, type Tower } from './tower'   // M360 s1: ?tower=1 graybox tower (s8: &tseed= another seed)
 import { roofOf, roofTerrain, type RoofZone } from '../shared/zone-roof'   // M360 s2: its roof = its own Hollow zone
 import { TowerView } from './tower-view'
 import { buildCity, cityFromUrl, cityTerrain, withCity, cityFootprint, cityKeepOut, type City } from './city'   // M360 s6: the graybox city round the tower (s7: its ground grows no Wilds tree)
@@ -128,6 +128,7 @@ import { armArrow } from '../shared/first-arrow'   // BETA M145: the first-time 
 import { useSpiritsDev } from './spirit-model'   // M123: Greg's grimoire hand-over for a legacy keeper (every keeper since s2)
 import { loadTut, saveTut, freshTut, TUT_EVENT, gift as tutGift, allHeard, tessPacket, type Tut, type Gift as TutGift } from './glade-tutorial'
 import { gardenOpen, foldOffered, foldNode, buyPick, FOLD_TEXT, type FoldStep } from './garden-fold'   // M71 s1: Greg folds the first garden
+import { mapUnlock, mapToggleOpen } from './map-unlock'   // M403 s1: the fold map's toggle + places open in story order
 import { friendStart, friendNode, nodeBeside, guideTalks, isGuideId, FRIEND_NAME, moglinPrompt, GARDEN_FRIENDS, type FriendCursor, type GardenFriend, type Talker } from './glade-friend-talk'   // M68 s3a
 import { line as gladeLine } from './glade-tutorial-lines'
 import { endFirstSteps, peekFirstSteps, skipTried } from './glade-tutorial'   // M72: skipTried = the skip path's tool quests' try step
@@ -519,7 +520,7 @@ function AtherSliceGame() {
       // M360 s7: ?tower=1 with its city: the site is read on the trees as they first stood (s6's pick), then the city's ground
       // keeps out every Wilds tree / crystal / stone and the tiles under it parse again. No flag = nothing here runs.
       if (towerFromUrl(location.search) && cityFromUrl(location.search) && w.byName.has(GREG_WAYMARK.tile)) {
-        const site = towerSiteOf(w), fp = cityFootprint(buildTower(TOWER_SEED, site, w.heightAt))
+        const site = towerSiteOf(w), fp = cityFootprint(buildTower(towerSeedFromUrl(location.search), site, w.heightAt))
         towerSite.current = site; w.keepOut = cityKeepOut(w.keepOut, fp)
         const a = tileOf(fp.x0, fp.z0), b = tileOf(fp.x1, fp.z1)
         for (let ty = a.ty; ty <= b.ty; ty++) for (let tx = a.tx; tx <= b.tx; tx++) { const e = w.at(tx, ty); if (e) w.loaded.delete(e.name) }
@@ -1165,7 +1166,7 @@ function AtherSliceGame() {
   useEffect(() => setTowerOn(towerFromUrl(location.search)), [])
   const tower = useMemo<Tower | null>(() => {
     if (!towerOn || zone.kind !== 'wilds' || !ww || !ww.byName.has(GREG_WAYMARK.tile)) return null
-    return buildTower(TOWER_SEED, towerSite.current ?? towerSiteOf(ww), ww.heightAt)   // M360 s7: the site picked before the city cleared its trees
+    return buildTower(towerSeedFromUrl(location.search), towerSite.current ?? towerSiteOf(ww), ww.heightAt)   // M360 s7: the site picked before the city cleared its trees
   }, [towerOn, zone.kind, ww])
   // M360 s6: the graybox CITY round the tower (?tower=1; &city=0 = the tower alone): a street maze of 1-3 storey blocks, Greg's
   // arrival and busy land kept open, the first gate the one nearest the arrival
@@ -1174,7 +1175,7 @@ function AtherSliceGame() {
     const o = ww.offsetOf(GREG_WAYMARK.tile), gx = o.x + GREG_WAYMARK.x, gz = o.z + GREG_WAYMARK.z
     // ★ solids() may return boxes that only share a bucket with the query (the Shape contract): count only the ones that touch the lot
     const busy = (x: number, z: number, r: number) => ww.treesNear(x, z, r).length + ww.shape.solids(x - r, -1e3, z - r, x + r, 1e3, z + r).filter(b => b.x0 < x + r && b.x1 > x - r && b.z0 < z + r && b.z1 > z - r && b.y1 - b.y0 < 300).length
-    return buildCity(TOWER_SEED, tower, ww.heightAt, { busy, clear: [{ x: gx, z: gz, r: 24 }], from: { x: gx, z: gz } })
+    return buildCity(tower.seed, tower, ww.heightAt, { busy, clear: [{ x: gx, z: gz, r: 24 }], from: { x: gx, z: gz } })
   }, [tower, ww])
   // ★ BETA M384 s1 (?lostgrounds=1): THE LOST GROUNDS, five abandoned carnival sites laid out by the SEASON (lost-grounds.ts: the
   // design's spot rules on the real Wilds data, never hard-coded; Magii 1a7e0d8: they share the cities' fate). A ruin stands once
@@ -2325,7 +2326,7 @@ function AtherSliceGame() {
     const key = (e: KeyboardEvent) => {
       if (e.code === 'Escape' && panel) { setPanel(null); return }
       if (e.code === 'Escape' && tourRef.current) { setTour(null); return }   // M32: Esc skips Greg's tour, walking or talking
-      if (e.code === 'Tab' && panel?.kind === 'map') { e.preventDefault(); setPanel({ ...panel, view: panel.view === 'ather' ? 'athernyx' : 'ather' }); return }
+      if (e.code === 'Tab' && panel?.kind === 'map') { e.preventDefault(); if (mapToggleOpen(loadTut(), isOwner)) setPanel({ ...panel, view: panel.view === 'ather' ? 'athernyx' : 'ather' }); return }
       if (e.code === 'KeyM') { setPanel(p => p ? null : { kind: 'map', view: 'ather', travel: false }); return }
       // third person is a TEST VIEW, not part of the game (Alex 11-18: "the game is meant to be played in 1st person"): only
       // under ?tune=1, to check the doll other keepers will see. Driving / emote pull-backs are their own thing, later.
@@ -2417,7 +2418,7 @@ function AtherSliceGame() {
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  }, [panel, fade, zone, waymarks, ww, goHome, tune, skipDays, allNodes, plantHere, liftWaymark, castSlot, errandToHold, eatHeld, drinkHeld])
+  }, [panel, fade, zone, waymarks, ww, goHome, tune, skipDays, allNodes, plantHere, liftWaymark, castSlot, errandToHold, eatHeld, drinkHeld, isOwner])
 
   const zoneName = zone.kind === 'plot' ? 'Your plot' : zone.kind === 'glade' ? GLADE_ZONE_NAME : 'The Wilds'
   // Phone taps: only what applies here and now, each the key this page already handles.
@@ -2595,7 +2596,7 @@ function AtherSliceGame() {
       })()}
       {panel?.kind === 'map' && (
         <FoldMap view={panel.view} travel={panel.travel} W={W} fog={fog} waymarks={waymarks} infected={infectedSet} here={{ x: pos.current.x - hereOff.x, z: pos.current.z - hereOff.z }}
-          inWilds={zone.kind === 'wilds'} onTravel={gladeTravel} hasPlot={gardenOpen(loadTut())} tile={hereTile} pitstops={mapDoors(pitstops, runeHoldOpen({ errand: errandStage, chain, cityDoors: pitstops.length - 1 }))}
+          inWilds={zone.kind === 'wilds'} onTravel={gladeTravel} hasPlot={gardenOpen(loadTut())} unlock={mapUnlock(loadTut(), isOwner)} tile={hereTile} pitstops={mapDoors(pitstops, runeHoldOpen({ errand: errandStage, chain, cityDoors: pitstops.length - 1 }))}
           nodes={allNodes.filter(n => n.tile === hereTile && infectedSet.has(n.id)).map(n => ({ ...n, x: n.x - hereOff.x, z: n.z - hereOff.z }))} regions={regions}
           area={ww ? { world: ww, regionsByTile, cx: hereOff.x, cz: hereOff.z, tileOff, nodes: nodes.filter(n => Math.abs(n.x - hereOff.x) < 1600 && Math.abs(n.z - hereOff.z) < 1600), here: { x: pos.current.x, z: pos.current.z, yaw: poseRef.current.yaw } } : undefined}
           onClose={() => setPanel(null)} quest={fsOn ? mapSpots(loadTut(), fsWorld.current()) : undefined} lost={lostSites.map(g => ({ id: g.id, x: g.x, z: g.z, label: lostGroundLabel(g.n) }))}

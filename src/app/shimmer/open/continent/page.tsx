@@ -48,6 +48,7 @@ import { MarketView, DeedCard } from '../business/market-view'
 import { ShipyardPlots, parkedCourserSpot, type DeedYardState, type CarLink } from './shipyard-plot'
 import { inShipyardPlot } from '../business/shipyards'
 import { useIsOwner } from '@/app/_components/useIsOwner'
+import { peekMapUnlock } from '../ather/map-unlock'   // M403 s1: the map's Ather tab waits for Greg
 import { extraGround, extraCarGround, carPush, aabbToOBox, allCarBoxes } from '../foot-extras'
 import { DRIVE_DIALS, driveDialsFrom, wallSlide, railScrubFor, lerpPose, camClipT, nfsChaseShape, nfsLeanTarget, chaseAngle, speedFx, newRush, tickRush, rushPunch, rushDrive } from '../drive-feel'
 import { useTycoon } from '../business/use-tycoon'
@@ -1904,7 +1905,7 @@ function ContinentRideGame() {
       )}
       {vesselShop && <VesselShop ledger={ledger} setLedger={setLedger} onClose={() => setVesselShop(false)} isTouch={isTouch} />}
       {pack && <PackMenu tab={pack} onTab={setPack} onClose={() => setPack(null)} sel={slot} isTouch={isTouch} />}
-      {mapState && showMap && <ContinentMap map={mapState} track={track} onClose={() => setShowMap(false)} />}
+      {mapState && showMap && <ContinentMap map={mapState} track={track} onClose={() => setShowMap(false)} atherTab={peekMapUnlock(isOwner).toggle} />}
       <GaragePanel open={garage} onClose={() => setGarage(false)} build={eff} setBuild={setBuild}
         fleet={{ owned: fleet.owned.map(modelById), active: courser, pick: (id: string) => { const f = pickCourser(getFleet(), id); if (f) { setFleet(f); flash(`Driving the ${modelById(id).name}`) } } }}
         shop={{ ledger, buy: (slot: Slot, t: Tier) => { const r = buy(ledger, slot, t); if (r.ok) setLedger(r.ledger); else flash(r.why ?? 'Not yet') } }} />
