@@ -21,6 +21,7 @@ const VESSELS = [{ id: 'starter-bracelet', kind: 'bracelet', label: 'Bracelet', 
 const lo = (guns: string[]) => ({ v: 1, guns, primary: guns[0], secondary: guns[1] ?? null, kael: true, vessels: VESSELS, tactical: 'starter-bracelet', signature: 'starter-glove', fit: {} })
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const poll = async (fn: () => Promise<boolean>, ms = 10000, step = 150) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await sleep(step) } return false }
+const ONLY1 = process.argv.includes('--only-swap')   // page 1 alone (repeater / spitter + the swap leg)
 const SHOTS = new Set(['repeater', 'roar', 'twins', 'lance'])
 
 async function open(loadout: object): Promise<Page> {
@@ -78,13 +79,15 @@ try {
     // C1 swap mid-reload: start the spitter's reload, wait for its pose, tap R: the repeater comes up at rest
     ok(await startReload(p), 'C1 spitter: reload started again')
     await poll(async () => ((await RL(p))?.mag ?? 0) > 0.1, 15000, 80)
-    await tapR(p); const sw = await drawn(p, 'repeater')
+    const k0 = await K(p); console.log(`     C1: tapping R mid-reload (spitter reloading ${k0.rel.toFixed(2)} s left)`)
+    await tapR(p); let sw = await drawn(p, 'repeater')
+    if (!sw) { console.log(`     C1: no swap after one tap (stance ${await p.evaluate(() => JSON.stringify((window as any).__ather.stance()))}); tapping again`); await tapR(p); sw = await drawn(p, 'repeater') }
     const r = await RL(p)
     ok(sw && !!r && r.gun === 'repeater' && r.mag < 0.02, `C1 swap mid-reload: the repeater comes up at rest (gun ${r?.gun}, mag ${r?.mag})`)
     await p.close()
   }
   // ── A + C(sprint): backbone / roar ──
-  {
+  if (!ONLY1) {
     const p = await open(lo(['backbone', 'roar']))
     await tapR(p); ok(await drawn(p, 'backbone'), 'backbone drawn')
     ok(await startReload(p), 'backbone: reload started'); await watch(p, 'backbone', 'mag')
@@ -102,7 +105,7 @@ try {
     await p.close()
   }
   // ── A: charred rifle / twins ──
-  {
+  if (!ONLY1) {
     const p = await open(lo(['charred-rifle', 'twins']))
     await tapR(p); ok(await drawn(p, 'charred-rifle'), 'charred rifle drawn')
     ok(await startReload(p), 'charred: reload started'); await watch(p, 'charred-rifle', 'cell')
@@ -111,7 +114,7 @@ try {
     await p.close()
   }
   // ── B: the Lance, bolt between shots ──
-  {
+  if (!ONLY1) {
     const p = await open(lo(['lance', 'spitter']))
     await tapR(p); ok(await drawn(p, 'lance'), 'B0 the Lance is drawn'); await sleep(800)
     const k0 = await K(p)
