@@ -1,5 +1,6 @@
 // party-brew.ts: a brewing's claims, dependency order, the curve, the split and the per-hand boon roll.
-import { openBrewing, join, claim, openSteps, pool, pourReady, pour, yieldMult, totalBottles, contribution, busy, MAX_HANDS, adoptBrewing, hostClaim, stepViews, isClaim, isGrant, isPour, owe, acked, adoptOwed, isAck, takePour, OWED_MAX, type Brewing } from './party-brew'
+import { openBrewing, join, claim, openSteps, pool, pourReady, pour, yieldMult, totalBottles, contribution, busy, MAX_HANDS, adoptBrewing, hostClaim, stepViews, isClaim, isGrant, isPour, owe, acked, adoptOwed, isAck, takePour, OWED_MAX, planOf, seatOf, type Brewing } from './party-brew'
+import { SEAT_HOLD_MS } from '@/lib/accounts/brewing-rules'
 import { ALC_POTIONS, potionId } from './alchemy-set'
 let pass = 0, fail = 0
 const ok = (c: boolean, m: string) => { if (c) pass++; else { fail++; console.log('  FAIL', m) } }
@@ -104,6 +105,39 @@ for (let n = 1; n <= MAX_HANDS; n++) ok(totalBottles(H.makes, n) >= n, `every ha
   ok(isClaim({ k: 1, have: {} }) && !isClaim({ k: 'a', have: {} }) && !isClaim({ k: 1 }), 'claim shape')
   ok(isGrant({ k: 0, spend: [{ id: 'a', n: 1 }] }) && !isGrant({ k: 0, spend: [{ id: 'a', n: 0 }] }), 'grant shape')
   ok(isPour({ bottle: 'p', n: 2, extra: 0 }) && !isPour({ bottle: 'p', n: 0, extra: 0 }) && !isPour({ bottle: 'p', n: 99, extra: 0 }), 'pour shape (1..30 bottles)')
+}
+
+// ── BETA M188 s5: a SCHEDULED brewing: the seats keepers took on the Chordstone are its seat plan ──
+{ const at = 10 * 60_000, plan = planOf([{ step: 1, name: 'pally' }, { step: 2, name: null }], at, at - 60_000)
+  ok(plan.until === at + SEAT_HOLD_MS && plan.seats[1] === 'pally' && plan.seats[2] === null && !(0 in plan.seats), 'planOf: seats by step, held from the time')
+  let b = openBrewing('host', 'health', plan)!
+  const why = (r: ReturnType<typeof hostClaim>) => ('why' in r ? r.why : '')
+  const t = at
+  ok(why(hostClaim(b, 'g9', 0, scale, t, 'stranger')).includes('host keeps'), 'a step the host did not open stays the host\'s')
+  ok(why(hostClaim(b, 'g9', 1, crops, t, 'stranger')).includes('kept for pally'), 'a taken seat waits for its keeper')
+  ok(why(hostClaim(b, 'g9', 1, crops, t)).includes('kept for pally'), 'a hand with no name is not the keeper')
+  ok(!hostClaim(b, 'g9', 1, crops, t, 'stranger').hasOwnProperty('b') && !b.hands.includes('g9'), 'a refused hand is not joined')
+  const r1 = hostClaim(b, 'gP', 1, crops, t, 'pally')
+  ok(!('why' in r1) && r1.b.hands.includes('gP'), 'the keeper takes their own seat')
+  b = (r1 as { b: Brewing }).b
+  ok(!('why' in hostClaim(b, 'host', 0, scale, t)), 'the host takes its own step')
+  // an open seat nobody took: any hand (walk-ups welcome)
+  const b2 = (hostClaim(b, 'host', 0, scale, t) as { b: Brewing }).b
+  const tStill = t + T(1)
+  ok(openSteps(b2, tStill).includes(2) && !('why' in hostClaim(b2, 'g9', 2, {}, tStill, 'stranger')), 'an opened seat nobody took: any hand')
+  // the hold ends: everything opens to every hand (a keeper who does not come never stalls the brewing)
+  const late = plan.until
+  ok(!('why' in hostClaim(openBrewing('host', 'health', plan)!, 'g9', 1, crops, late, 'stranger')), 'after the hold a kept seat is any hand\'s')
+  ok(!('why' in hostClaim(openBrewing('host', 'health', plan)!, 'g9', 0, scale, late, 'stranger')), 'after the hold the host\'s step is any hand\'s')
+  ok(seatOf(openBrewing('host', 'health')!, 0, 0).kind === 'any', 'an open (unscheduled) brewing has no seats: any hand any step')
+  // the panel says who a step is kept for
+  const v = stepViews(openBrewing('host', 'health', plan)!, t)
+  ok(v[0].seat?.kind === 'host' && v[1].seat?.kind === 'kept' && (v[1].seat as { name: string }).name === 'pally' && !v[2].seat, `the panel: host's / kept for pally / open (${JSON.stringify(v.map(x => x.seat))})`)
+  ok(!stepViews(openBrewing('host', 'health', plan)!, late)[1].seat, 'the panel drops the seat once the hold ends')
+  // the plan rides the relay; junk plans refused
+  const ob = openBrewing('host', 'health', plan)!
+  ok(JSON.stringify(adoptBrewing(JSON.parse(JSON.stringify(ob)))) === JSON.stringify(ob), 'a seat plan survives the relay round trip')
+  ok(adoptBrewing({ ...ob, plan: { seats: { 9: 'x' }, until: 1 } }) === null && adoptBrewing({ ...ob, plan: { seats: { 1: 5 }, until: 1 } }) === null && adoptBrewing({ ...ob, plan: { seats: {}, until: 'x' } }) === null, 'junk seat plans refused')
 }
 
 // ── a hand away at the pour keeps its bottles ──

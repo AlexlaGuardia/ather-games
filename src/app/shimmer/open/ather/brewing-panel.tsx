@@ -5,8 +5,11 @@
 import { useEffect, useState } from 'react'
 import { HearthFrame, HearthButton, H } from '../../ui/hearth'
 import { ALC_STATIONS, ALC_POTIONS, INTERMEDIATES, type AlcStation } from './alchemy-set'
-import { stepViews, MAX_HANDS, totalBottles } from './party-brew'
-import { useBrewing, brewNow, brewSelf, claimStep, closePartyBrew, isPending } from './party-brew-net'
+import { stepViews, MAX_HANDS, totalBottles, type Seat } from './party-brew'
+import { useBrewing, brewNow, brewSelf, claimStep, closePartyBrew, isPending, startScheduledBrewing, startedScheduled } from './party-brew-net'
+import { useAccount } from '@/lib/accounts/use-account'
+import { useBrewSession } from '../shared/brewing-net'
+import { whenLabel } from '@/lib/accounts/brewing-rules'
 import { isVisiting, currentVisit } from './plot-visit'
 import { openPeers } from '../shared/open-mp'
 
@@ -14,8 +17,30 @@ const peerName = (id: string) => openPeers().current?.get(id)?.name || 'a friend
 
 const secs = (ms: number) => `${Math.ceil(ms / 1000)}s`
 
+// M188 s5: a scheduled brewing keeps each taken seat for its keeper (and the steps the host did not open for the host) a while
+const mayTake = (s: Seat | undefined, myName: string | null, guest: boolean) => !s || s.kind === 'any' || (s.kind === 'host' ? !guest : s.name === myName)
+const seatWord = (s: Seat, myName: string | null, guest: boolean) =>
+  s.kind === 'host' ? (guest ? 'the host\'s step' : 'your step') : s.kind === 'any' ? 'open' : s.name === myName ? 'your seat' : `kept for ${s.name}`
+
+/** M188 s5: at the HOST's Alchemy Desk, the brewing it scheduled on the Chordstone, once it can start (its door window on). */
+export function ScheduledBrewStart({ onStarted }: { onStarted: () => void }) {
+  const s = useBrewSession(!isVisiting())
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 5000); return () => clearInterval(t) }, [])
+  if (!s || isVisiting() || startedScheduled() === s.brewing_id || !ALC_POTIONS[s.potion]) return null
+  const p = ALC_POTIONS[s.potion]
+  const taken = s.seats.filter(x => x.name).map(x => `${x.name} (${p.steps[x.step] ? ALC_STATIONS[p.steps[x.step].at].name : '?'})`)
+  return (
+    <div data-brew-scheduled={s.brewing_id} style={{ display: 'grid', gap: 6, padding: '8px 10px', borderRadius: 12, background: 'rgba(201,168,255,.14)', fontSize: 12.5, color: H.ink }}>
+      <div><b>Your brewing of {p.name}</b> · {s.at > now ? `starts ${whenLabel(s.at, now)}` : 'due now'}</div>
+      <div style={{ color: H.inkSoft }}>{taken.length ? `Seats kept for: ${taken.join(', ')}.` : 'Nobody has taken a seat yet.'}</div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><span data-act="brew-start-scheduled"><HearthButton small primary onClick={() => { if (startScheduledBrewing(s)) onStarted() }}>Start the brewing</HearthButton></span></div>
+    </div>
+  )
+}
+
 export function BrewingPanel({ station, onClose, nameOf = peerName }: { station: AlcStation; onClose: () => void; nameOf?: (id: string) => string }) {
-  const b = useBrewing(), guest = isVisiting(), me = brewSelf()
+  const b = useBrewing(), guest = isVisiting(), me = brewSelf(), myName = useAccount().session?.username ?? null
   const [now, setNow] = useState(brewNow)
   useEffect(() => { const t = setInterval(() => setNow(brewNow()), 250); return () => clearInterval(t) }, [])
   const who = (id?: string) => (!id ? '' : id === me ? 'you' : nameOf(id))
@@ -43,9 +68,10 @@ export function BrewingPanel({ station, onClose, nameOf = peerName }: { station:
                     <span style={{ marginLeft: 'auto', fontSize: 12, color: H.inkSoft, textAlign: 'right', flexShrink: 0, maxWidth: '45%' }}>
                       {v.state === 'done' && `done by ${who(v.by)}`}
                       {v.state === 'running' && `${who(v.by)} · ${secs(v.left!)}`}
+                      {v.seat && v.state !== 'open' && <span data-brew-seat={v.seat.kind}>{seatWord(v.seat, myName, guest)} · </span>}
                       {v.state === 'waiting' && 'after an earlier step'}
-                      {v.state === 'open' && !here && 'open'}
-                      {v.state === 'open' && here && !b.poured && (
+                      {v.state === 'open' && (!here || !mayTake(v.seat, myName, guest)) && (v.seat ? <span data-brew-seat={v.seat.kind}>{seatWord(v.seat, myName, guest)}</span> : 'open')}
+                      {v.state === 'open' && here && mayTake(v.seat, myName, guest) && !b.poured && (
                         <span data-act="brew-take"><HearthButton small primary disabled={isPending(v.k)} onClick={() => claimStep(v.k)}>{isPending(v.k) ? 'Asking…' : ALC_STATIONS[st.at].verb}</HearthButton></span>
                       )}
                     </span>

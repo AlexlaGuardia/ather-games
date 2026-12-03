@@ -11,7 +11,7 @@
 import { randomBytes } from 'node:crypto'
 import { accountsDb, areFriends } from './db'
 import { ALC_POTIONS } from '@/app/shimmer/open/ather/alchemy-set'
-import { BREW_HOST_MAX, BREW_LEAD_MAX_MS, BREW_LEAD_MIN_MS, cleanSeats, doorOpen, rsvpLive } from './brewing-rules'
+import { BREW_HOST_MAX, BREW_LEAD_MAX_MS, BREW_LEAD_MIN_MS, BREW_START_LATE_MS, cleanSeats, doorOpen, rsvpLive, sessionOpen } from './brewing-rules'
 
 export interface BrewSeat { step: number; user_id: string | null; name: string | null }
 export interface BrewingView {
@@ -129,9 +129,18 @@ export function postDoor(host_id: string, id: string, code: unknown, look: unkno
   return { ok: true, value: true }
 }
 
-/** Housekeeping: brewings past their time (with their seats) are dropped. Called on reads; cheap. */
+/** Housekeeping: brewings past their start window (with their seats) are dropped. Called on reads; cheap. Past `at` a brewing is
+ *  already gone from every list and RSVP (those read `at > now`); only its HOST still reads it, to start the session (s5). */
 export function sweepBrewings(now = Date.now()): void {
-  const d = accountsDb()
-  d.prepare('DELETE FROM brewing_seats WHERE brewing_id IN (SELECT brewing_id FROM brewings WHERE at <= ?)').run(now)
-  d.prepare('DELETE FROM brewings WHERE at <= ?').run(now)
+  const d = accountsDb(), cut = now - BREW_START_LATE_MS
+  d.prepare('DELETE FROM brewing_seats WHERE brewing_id IN (SELECT brewing_id FROM brewings WHERE at <= ?)').run(cut)
+  d.prepare('DELETE FROM brewings WHERE at <= ?').run(cut)
+}
+
+/** s5: the brewing this HOST can start now (its door window to BREW_START_LATE_MS past its time), soonest first, with the
+ *  seats as they stood at the scheduled time (taking a seat closes at `at`). Null = none. Only the host reads this. */
+export function brewSession(host_id: string, now = Date.now()): BrewingView | null {
+  const rows = accountsDb().prepare(`${SELECT} WHERE b.host_id = ? ORDER BY b.at ASC`).all(host_id) as unknown as Row[]
+  const r = rows.find(x => sessionOpen(x.at, now))
+  return r ? view(r, host_id) : null
 }

@@ -11,6 +11,21 @@ import type { BrewingView, Rsvp } from '@/lib/accounts/brewings'
 export type { BrewingView, Rsvp }
 export interface BrewState { brewings: BrewingView[]; rsvps: Rsvp[]; now: number; loaded: boolean }
 
+/** M188 s5: the scheduled brewing THIS keeper can start now at their Alchemy Desk (brewings.ts › brewSession), or null. */
+export function useBrewSession(active: boolean, pollMs = 15_000): BrewingView | null {
+  const [s, setS] = useState<BrewingView | null>(null)
+  useEffect(() => {
+    if (!active) return
+    let stop = false
+    const tick = async () => {
+      try { const r = await fetch('/api/brewing', { cache: 'no-store' }); const b = await r.json() as { session?: BrewingView | null }; if (!stop) setS(b.session ?? null) } catch { /* next tick */ }
+    }
+    tick(); const id = setInterval(tick, pollMs)
+    return () => { stop = true; clearInterval(id) }
+  }, [active, pollMs])
+  return s
+}
+
 export function useBrewings(active: boolean, pollMs = 8000) {
   const [s, setS] = useState<BrewState>({ brewings: [], rsvps: [], now: Date.now(), loaded: false })
   const [busy, setBusy] = useState<string | null>(null)

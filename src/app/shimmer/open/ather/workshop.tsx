@@ -78,7 +78,7 @@ import { plotFootprints, footDist, footBlocked, bodyRadius, playSize, type Foot,
 import { GROWN } from '../../sprites/creature-size'
 import type { Species } from '../../spirits/spirit'
 import type { SpiritNav } from './spirit-trot'
-import { BrewingPanel } from './brewing-panel'
+import { BrewingPanel, ScheduledBrewStart } from './brewing-panel'
 import { useBrewing, openPartyBrew } from './party-brew-net'
 import { ALC_POTIONS as BREW_POTIONS, ALC_POTION_ORDER as BREW_ORDER } from './alchemy-set'
 import { openNet } from '../shared/open-mp'
@@ -2625,6 +2625,7 @@ function PiecePanel({ id, owned, onClose }: { id: string; owned: ReadonlySet<str
   if (f.alc) return (
     <AlchemyPanel pid={id} station={f.alc} onClose={onClose} boon={boonHere} footer={<>
       {f.alc === 'desk' && <AlchemistAtSet deskId={id} />}
+      {f.alc === 'desk' && <ScheduledBrewStart onStarted={onClose} />}{/* M188 s5: start the brewing scheduled on the Chordstone */}
       {f.alc === 'desk' && openNet()?.party && (
         <div data-brew-open style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', fontSize: 12 }}>
           <span style={{ fontWeight: 700 }}>Brew with your party:</span>

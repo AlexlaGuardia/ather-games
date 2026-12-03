@@ -9,6 +9,9 @@
 //   4. Inside the door window A's client posts its door; B's fold map: the door under the Glade lists A's garden with the
 //      potion icon; Visit -> B walks onto A's plot (the visit pill)
 //   5. After the scheduled time: B's RSVP is gone (record + card), the door no longer lists A's garden
+//   6. s5 THE SESSION: A's /api/brewing offers the session (B in seat 1); A starts it (the Desk's call); its brewing carries the
+//      seat plan; B (visiting) mirrors it; B asking for step 0 (not opened) is refused 'host keeps'; B asking for its own seat
+//      passes the seat (only its bag decides). After the time A can still start it (BREW_START_LATE_MS).
 //   0 page errors. Cleanup: every brewing the test keepers host goes, the friendship comes back.
 //   npx tsx scripts/m188-brew-check.mts [--url https://ather.games] [--phone] [--out dir]
 // ⚠ Writes the LIVE accounts db (data/accounts.db) for the test keepers only: run from the repo root, on the box.
@@ -25,6 +28,7 @@ const BW = await import('../src/lib/accounts/brewings')
 const { removeFriend, accountsDb } = await import('../src/lib/accounts/db')
 import { CHORDSTONE, GATE_FACE, HOME_LANDING } from '../src/app/shimmer/open/ather/plot'
 import { wipeKeeperSaves } from './lib/keeper-save.mts'
+import { SEAT_HOLD_MS } from '../src/lib/accounts/brewing-rules'
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m188s4'), PHONE = false /* M305 desktop only: the --phone leg is retired */
@@ -92,7 +96,7 @@ const hosted = () => (accountsDb().prepare(`SELECT brewing_id FROM brewings WHER
 const wipe = () => { for (const k of K) for (const b of BW.listBrewings(k.id)) if (b.mine) BW.cancelBrewing(k.id, b.brewing_id); for (const id of hosted()) accountsDb().prepare('DELETE FROM brewings WHERE brewing_id = ?').run(id) }
 wipe()
 const [KA, KB] = K
-const api = async (who: { id: string; name: string }) => (await fetch(`${url}/api/brewing`, { headers: { cookie: `ather_session=${mintSession(who.id, who.name)}` } })).json() as Promise<{ brewings: { brewing_id: string }[]; rsvps: { brewing: { brewing_id: string } }[] }>
+const api = async (who: { id: string; name: string }) => (await fetch(`${url}/api/brewing`, { headers: { cookie: `ather_session=${mintSession(who.id, who.name)}` } })).json() as Promise<{ brewings: { brewing_id: string }[]; rsvps: { brewing: { brewing_id: string } }[]; session: { brewing_id: string; potion: string; at: number; seats: { step: number; name: string | null }[] } | null }>
 let unfriended = false
 try {
   const A = await open(KA), B = await open(KB)
@@ -150,12 +154,29 @@ try {
   await click(B, `[data-door-visit="${bid}"]`)
   ok(await poll(async () => /Visiting dummy_ash/.test(await text(B, '[data-visit-pill]')), 60000), `★ Visit: B walks onto A's plot ("${await text(B, '[data-visit-pill]')}")`)
   await sleep(3000); await shot(B, 'g-visiting')
+  // 6 (s5) THE SESSION ITSELF: A starts the brewing it scheduled; the seats taken on the Chordstone are its seat plan
+  const sess = (await api(KA)).session
+  ok(sess?.brewing_id === bid && sess.seats.find(x => x.step === 1)?.name === KB.name && sess.seats.find(x => x.step === 2)?.name === null,
+    `★ s5: A's /api/brewing offers the session to start, ${KB.name} in seat 1, seat 2 free (${JSON.stringify(sess?.seats)})`)
+  ok(!(await api(KB)).session, 's5: only the host is offered the session')
+  ok(await A.evaluate((x: unknown) => (window as any).__brew.startScheduled(x), sess), 's5: A starts the scheduled brewing (the Desk button\'s call)')
+  const plan = await A.evaluate(() => (window as any).__brew.shown()?.plan)
+  ok(plan?.id === bid && plan.seats['1'] === KB.name && plan.seats['2'] === null && !('0' in plan.seats) && plan.until >= (sess?.at ?? 0) + SEAT_HOLD_MS - 2000,
+    `★ s5: A's brewing carries the seat plan (${JSON.stringify(plan)})`)
+  ok(await poll(async () => (await B.evaluate(() => (window as any).__brew.shown()?.plan?.seats?.['1'])) === KB.name, 20000), `★ s5: ${KB.name} (visiting) mirrors it: step 1 kept for them`)
+  await B.evaluate(() => (window as any).__brew.claim(0))
+  ok(await poll(async () => /host keeps/.test(await B.evaluate(() => (window as any).__brew.net().lastWhy)), 20000),
+    `★ s5: B asks for step 0 (the host did not open it): "${await B.evaluate(() => (window as any).__brew.net().lastWhy)}"`)
+  await B.evaluate(() => (window as any).__brew.claim(1))
+  ok(await poll(async () => { const w = await B.evaluate(() => (window as any).__brew.net().lastWhy) as string; const by = await A.evaluate(() => (window as any).__brew.shown()?.runs?.['1']?.by); return /short of/.test(w) || !!by }, 20000),
+    `★ s5: B asks for its own seat (step 1): the seat lets it by, only its bag decides ("${await B.evaluate(() => (window as any).__brew.net().lastWhy)}")`)
   // 5 expiry
   const at = mine[0]?.at ?? Date.now()
   console.log(`  … waiting ${Math.max(0, Math.round((at - Date.now()) / 1000))} s for the scheduled time`)
   while (Date.now() < at + 3000) await sleep(5000)
   const after = await api(KB)
   ok(!after.rsvps.some(r => r.brewing.brewing_id === bid) && !after.brewings.some(b => b.brewing_id === bid), "★ after the time: B's RSVP is gone and the brewing is off the list")
+  ok((await api(KA)).session?.brewing_id === bid, 's5: past its time the host can still start it (the start window), seats as they stood')
   await B.keyboard.press('Escape'); await sleep(500)
   ok(await openStone(B), "B: the Chordstone again")
   ok(await poll(async () => !(await B.$(`[data-brew-rsvp="${bid}"]`)) && !(await B.$(`[data-brew-row="${bid}"]`)), 15000), "B's card: no RSVP, no listing")

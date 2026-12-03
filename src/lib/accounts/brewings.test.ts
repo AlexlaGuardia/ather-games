@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { _openAt, upsertGoogleAccount, claimUsername, addFriend, acceptFriend, deleteAccount, accountsDb } from './db'
 import * as B from './brewings'
-import { BREW_DOOR_MS, BREW_HOST_MAX, cleanSeats, doorOpen, rsvpLive, whenLabel } from './brewing-rules'
+import { BREW_DOOR_MS, BREW_HOST_MAX, BREW_START_LATE_MS, SEAT_HOLD_MS, cleanSeats, doorOpen, holdUntil, rsvpLive, sessionOpen, whenLabel } from './brewing-rules'
 
 let failures = 0, passes = 0
 const check = (label: string, ok: boolean, detail = '') => { if (ok) passes++; else { failures++; console.log(`  FAIL  ${label}${detail ? ` — ${detail}` : ''}`) } }
@@ -68,6 +68,19 @@ check('the door is not shown in the listing', !JSON.stringify(B.listBrewings(pal
 check('RSVP gone at the time', B.myRsvps(pal, T0 + 30 * MIN).length === 0)
 check('cannot sit once started', !B.takeSeat(pal2, pid, 1, T0 + 30 * MIN).ok)
 check('listing drops a started brewing', !B.listBrewings(pal, T0 + 30 * MIN).some(b => b.brewing_id === pid))
+
+// s5: the session. The HOST can start it from its door window to BREW_START_LATE_MS past its time, seats as they stood.
+check('s5: no session before the door window', B.brewSession(host, T0 + 30 * MIN - BREW_DOOR_MS - 1) === null)
+{ const s = B.brewSession(host, T0 + 30 * MIN - 5 * MIN)
+  check('s5: session in the door window = the soonest brewing', s?.brewing_id === pid) }
+B.sweepBrewings(T0 + 30 * MIN + 10 * MIN)
+{ const s = B.brewSession(host, T0 + 30 * MIN + 10 * MIN)
+  check('s5: past its time the host still starts it, seats kept (the sweep waits)', s?.brewing_id === pid && s.seats.find(x => x.step === 1)?.name === 'pally' && s.seats.find(x => x.step === 2)?.name === 'strange',
+    JSON.stringify(s?.seats)) }
+check('s5: only the host reads the session', B.brewSession(pal, T0 + 30 * MIN + 10 * MIN) === null)
+check('s5: the next brewing once its start window ends', B.brewSession(host, T0 + 30 * MIN + BREW_START_LATE_MS)?.brewing_id === vid)
+check('s5: rules: hold from the time when started early, from the start when late', holdUntil(T0, T0 - 5 * MIN) === T0 + SEAT_HOLD_MS && holdUntil(T0, T0 + 7 * MIN) === T0 + 7 * MIN + SEAT_HOLD_MS)
+check('s5: rules: startable in the door window, not before', sessionOpen(T0, T0 - BREW_DOOR_MS) && !sessionOpen(T0, T0 - BREW_DOOR_MS - 1) && !sessionOpen(T0, T0 + BREW_START_LATE_MS))
 
 // leaving / cancel / limits
 check('give the seat back', B.leaveSeat(stranger, pid).ok && !B.leaveSeat(stranger, pid).ok)

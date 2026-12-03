@@ -41,3 +41,15 @@ export function cleanSeats(x: unknown, steps: number): number[] | null {
   }
   return [...out].sort((a, b) => a - b)
 }
+
+// ── s5: THE SESSION ITSELF. The host starts the scheduled brewing at their Alchemy Desk (canon 09-16: the host starts the
+// recipe); the seats keepers took become the party brewing's seat plan (party-brew.ts › SeatPlan).
+/** the host may start a scheduled brewing from its door window until this long after its time; the record is kept that long */
+export const BREW_START_LATE_MS = 30 * 60_000
+/** a taken seat stays its keeper's (and an unopened step the host's) until this long after the start; then any hand may take
+ *  any open step, so a keeper who does not come never stalls the brewing (it gives MORE, never ONLY) */
+export const SEAT_HOLD_MS = 5 * 60_000
+/** the host can start this brewing now */
+export const sessionOpen = (at: number, now: number) => now >= at - BREW_DOOR_MS && now < at + BREW_START_LATE_MS
+/** the seat plan holds until here (started early = held from the scheduled time; started late = from the start) */
+export const holdUntil = (at: number, started: number) => Math.max(at, started) + SEAT_HOLD_MS

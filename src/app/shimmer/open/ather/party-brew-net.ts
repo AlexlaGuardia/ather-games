@@ -16,7 +16,8 @@ import { openLevel } from './forestry'
 import { boonAt } from './alchemist-boon'
 import { loadVillage } from './moglins'
 import { currentVisit, isVisiting, subscribeVisit, type Visit } from './plot-visit'
-import { openBrewing, adoptBrewing, hostClaim, pourReady, pour, isClaim, isGrant, isPour, PB_STATE, PB_CLAIM, PB_GRANT, PB_DENY, PB_POUR, PB_ACK, STATE_MS, owe, acked, adoptOwed, isAck, takePour, type Brewing, type OwedBook } from './party-brew'
+import { openPeers } from '../shared/open-mp'
+import { openBrewing, planOf, adoptBrewing, hostClaim, pourReady, pour, isClaim, isGrant, isPour, PB_STATE, PB_CLAIM, PB_GRANT, PB_DENY, PB_POUR, PB_ACK, STATE_MS, owe, acked, adoptOwed, isAck, takePour, type Brewing, type OwedBook, type SeatPlan } from './party-brew'
 import type { Works } from './rooms'
 
 type Relay = (kind: string, data: unknown, to?: string) => boolean
@@ -63,16 +64,24 @@ export const brewSelf = () => selfPlayerId()
 let send: Relay | null = null
 const pending = new Set<number>()   // guest: steps asked for and not answered yet
 
-/** HOST: open a brewing of `potion` at your Desk (one at a time; a poured one is replaced). */
-export function openPartyBrew(potion: string): boolean {
+/** HOST: open a brewing of `potion` at your Desk (one at a time; a poured one is replaced). `plan` = a scheduled brewing's
+ *  seats (M188 s5, startScheduledBrewing). */
+export function openPartyBrew(potion: string, plan?: SeatPlan): boolean {
   if (isVisiting()) return false
   const cur = loadHost()
   if (cur && !cur.poured) { hudSay('A brewing is already going on your plot.', 'info', 4); return false }
   const lock = levelLock(potion, openLevel('alchemy')); if (lock) { hudSay(lock, 'info', 4); return false }   // M366 s2: the host's level opens it
-  const b = openBrewing(selfPlayerId(), potion); if (!b) return false
+  const b = openBrewing(selfPlayerId(), potion, plan); if (!b) return false
   setHost(b); hudSay(`A brewing of ${ALC_POTIONS[potion].name} is open. Your chord can take the steps at the stations.`, 'info', 5); return true
 }
 /** HOST: close a brewing nobody has started a step on (nothing to give back) */
+/** M188 s5, HOST: start the brewing it scheduled on the Chordstone: the seats keepers took are kept for them (party-brew.ts ›
+ *  SeatPlan). `s` = the record /api/brewing's `session` gave (its door window to BREW_START_LATE_MS past its time). */
+export function startScheduledBrewing(s: { brewing_id: string; potion: string; at: number; seats: readonly { step: number; name: string | null }[] }): boolean {
+  return openPartyBrew(s.potion, planOf(s.seats, s.at, Date.now(), s.brewing_id))
+}
+/** the scheduled brewing this host already started (so the Desk does not offer it twice) */
+export const startedScheduled = (): string | null => (isVisiting() ? null : loadHost()?.plan?.id ?? null)
 export function closePartyBrew(): boolean {
   const b = loadHost(); if (!b || isVisiting() || Object.keys(b.runs).length) return false
   setHost(null); return true
@@ -92,7 +101,7 @@ export function claimStep(k: number): void {
 }
 export const isPending = (k: number) => pending.has(k)
 
-const probe = { claims: 0, grants: 0, denies: 0, pours: 0, gotBottles: 0, states: 0, owedSent: 0, acks: 0 }
+const probe = { claims: 0, grants: 0, denies: 0, pours: 0, gotBottles: 0, states: 0, owedSent: 0, acks: 0, lastWhy: '' }
 
 // ── the hook ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 export function usePartyBrew(o: { relay: Relay; onRelay: OnRelay; hosting: boolean; visit: Visit | null; guests: string[]; works: () => Works }) {
@@ -111,7 +120,7 @@ export function usePartyBrew(o: { relay: Relay; onRelay: OnRelay; hosting: boole
       if (m.kind !== PB_CLAIM || !isClaim(m.data)) return
       const b = loadHost(); probe.claims++
       if (!b) { o.relay(PB_DENY, { k: m.data.k, why: 'No brewing is open here.' }, m.from); return }
-      const r = hostClaim(b, m.from, m.data.k, m.data.have, Date.now())
+      const r = hostClaim(b, m.from, m.data.k, m.data.have, Date.now(), openPeers().current?.get(m.from)?.name || undefined)   // M188 s5: a kept seat knows its keeper by name
       if ('why' in r) { probe.denies++; o.relay(PB_DENY, { k: m.data.k, why: r.why }, m.from); return }
       probe.grants++; setHost(r.b)
       o.relay(PB_GRANT, { k: m.data.k, spend: r.spend }, m.from)
@@ -158,7 +167,7 @@ export function usePartyBrew(o: { relay: Relay; onRelay: OnRelay; hosting: boole
       } else if (m.kind === PB_DENY) {
         const d = m.data as { k?: number; why?: string }
         if (typeof d?.k === 'number') pending.delete(d.k)
-        if (typeof d?.why === 'string') hudSay(d.why.slice(0, 120), 'info', 4)
+        if (typeof d?.why === 'string') { probe.lastWhy = d.why.slice(0, 120); hudSay(d.why.slice(0, 120), 'info', 4) }
         emit()
       } else if (m.kind === PB_POUR && isPour(m.data)) {
         const pid = (m.data as { pid?: unknown }).pid
@@ -175,6 +184,7 @@ export function usePartyBrew(o: { relay: Relay; onRelay: OnRelay; hosting: boole
   }, [host, o.onRelay])
 
   if (typeof window !== 'undefined') (window as unknown as { __brew?: unknown }).__brew = {
-    shown: () => shownBrewing(), now: () => brewNow(), owed: () => loadOwed(), self: () => selfPlayerId(), net: () => ({ ...probe }), pending: () => [...pending],
+    shown: () => shownBrewing(), now: () => brewNow(), claim: (k: number) => claimStep(k), startScheduled: (s: Parameters<typeof startScheduledBrewing>[0]) => startScheduledBrewing(s),   // M188 s5 check hooks (the same calls the panel + Desk make)
+    owed: () => loadOwed(), self: () => selfPlayerId(), net: () => ({ ...probe }), pending: () => [...pending],
   }
 }

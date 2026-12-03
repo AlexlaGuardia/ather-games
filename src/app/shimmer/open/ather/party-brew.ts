@@ -16,6 +16,7 @@
 //   · the alchemist boon (alchemist-boon.ts) rolls ONCE PER HAND at the pour; each hit is one more bottle for that hand.
 // Run: npx tsx src/app/shimmer/open/ather/party-brew.test.ts
 import { ALC_POTIONS, pickFor, stepMakes, type Have } from './alchemy-set'
+import { holdUntil } from '@/lib/accounts/brewing-rules'
 
 export interface StepRun { by: string; spent: { id: string; n: number }[]; start: number; ms: number }
 export interface Brewing {
@@ -27,15 +28,45 @@ export interface Brewing {
   runs: Record<number, StepRun>
   /** set once the pour has been paid out */
   poured?: boolean
+  /** BETA M188 s5: a SCHEDULED brewing's seat plan (absent = an open brewing, any hand any step) */
+  plan?: SeatPlan
 }
+/** M188 s5: the seats keepers took on the Chordstone, carried into the brewing the host starts. `seats`: step -> the keeper
+ *  (account name) whose RSVP holds it, or null (opened for sign-up, nobody took it: any hand may). A step NOT in `seats` stays
+ *  the host's. The whole plan holds until `until` (host clock, brewing-rules.ts › holdUntil); after it any hand takes any open
+ *  step, so a keeper who does not come never stalls the brewing (it gives MORE, never ONLY). */
+export interface SeatPlan { seats: Record<number, string | null>; until: number; /** the Chordstone record it came from */ id?: string }
 
 export const MAX_HANDS = 6
 const isAlc = (id: string) => id.startsWith('alc:')
 
 /** The host opens a brewing at their Desk with a potion they know. */
-export function openBrewing(host: string, potion: string): Brewing | null {
+export function openBrewing(host: string, potion: string, plan?: SeatPlan): Brewing | null {
   if (!ALC_POTIONS[potion]) return null
-  return { host, potion, hands: [host], runs: {} }
+  return { host, potion, hands: [host], runs: {}, ...(plan ? { plan } : {}) }
+}
+
+/** M188 s5: who step `k` is kept for right now: 'any' hand, the 'host' only, or the keeper named in `name`. */
+export type Seat = { kind: 'any' } | { kind: 'host' } | { kind: 'kept'; name: string }
+export function seatOf(b: Brewing, k: number, now: number): Seat {
+  const p = b.plan
+  if (!p || now >= p.until) return { kind: 'any' }
+  if (!Object.prototype.hasOwnProperty.call(p.seats, k)) return { kind: 'host' }
+  const name = p.seats[k]
+  return name ? { kind: 'kept', name } : { kind: 'any' }
+}
+/** The seat plan of a scheduled brewing (the Chordstone record's seats) started at `started`, both on the host's clock. */
+export function planOf(seats: readonly { step: number; name: string | null }[], at: number, started: number, id?: string): SeatPlan {
+  const out: Record<number, string | null> = {}
+  for (const s of seats) out[s.step] = s.name
+  return { seats: out, until: holdUntil(at, started), ...(id ? { id } : {}) }
+}
+/** Why hand `who` (account name `name`) may not take step `k` under the seat plan, or null when it may. */
+export function seatWhy(b: Brewing, who: string, name: string | undefined, k: number, now: number): string | null {
+  const s = seatOf(b, k, now)
+  if (s.kind === 'host') return who === b.host ? null : 'The host keeps that step for now.'
+  if (s.kind === 'kept') return name && name === s.name ? null : `That step is kept for ${s.name} a little longer.`
+  return null
 }
 export function join(b: Brewing, who: string): Brewing {
   if (b.hands.includes(who) || b.hands.length >= MAX_HANDS || b.poured) return b
@@ -134,7 +165,20 @@ export function adoptBrewing(x: unknown): Brewing | null {
     if (!Number.isInteger(i) || !steps[i] || !r || typeof r.by !== 'string' || !okSpent(r.spent) || !Number.isFinite(r.start) || !Number.isFinite(r.ms)) return null
     runs[i] = { by: r.by, spent: r.spent, start: r.start, ms: r.ms }
   }
-  return { host: b.host, potion: b.potion, hands: [...b.hands], runs, ...(b.poured ? { poured: true } : {}) }
+  let plan: SeatPlan | undefined
+  if (b.plan !== undefined) {
+    const p = b.plan as Partial<SeatPlan> | null
+    if (!p || typeof p !== 'object' || !Number.isFinite(p.until) || !p.seats || typeof p.seats !== 'object') return null
+    const seats: Record<number, string | null> = {}
+    for (const [k, v] of Object.entries(p.seats)) {
+      const i = Number(k)
+      if (!Number.isInteger(i) || !steps[i] || !(v === null || (typeof v === 'string' && v.length <= 36))) return null
+      seats[i] = v
+    }
+    if (p.id !== undefined && (typeof p.id !== 'string' || p.id.length > 40)) return null
+    plan = { seats, until: p.until as number, ...(p.id ? { id: p.id } : {}) }
+  }
+  return { host: b.host, potion: b.potion, hands: [...b.hands], runs, ...(b.poured ? { poured: true } : {}), ...(plan ? { plan } : {}) }
 }
 export const isClaim = (x: unknown): x is { k: number; have: Have } =>
   !!x && typeof x === 'object' && Number.isInteger((x as { k?: unknown }).k) && !!(x as { have?: unknown }).have && typeof (x as { have: unknown }).have === 'object'
@@ -145,25 +189,28 @@ export const isPour = (x: unknown): x is { bottle: string; n: number; extra: num
     && Number.isInteger((x as { extra?: unknown }).extra)
 
 /** The host's answer to a claim, pure: the brewing after (the hand joined if new) and what the hand spends, or why not. */
-export function hostClaim(b: Brewing, who: string, k: number, have: Have, now: number): { b: Brewing; spend: { id: string; n: number }[] } | { why: string } {
+export function hostClaim(b: Brewing, who: string, k: number, have: Have, now: number, name?: string): { b: Brewing; spend: { id: string; n: number }[] } | { why: string } {
   if (b.poured) return { why: 'This brewing has poured.' }
+  if (b.runs[k]) return { why: 'Someone has that step.' }
+  const seat = seatWhy(b, who, name, k, now)   // M188 s5: a kept seat waits for its keeper (checked before joining: a refused hand is not added)
+  if (seat) return { why: seat }
   const j = join(b, who)
   if (!j.hands.includes(who)) return { why: 'This brewing is full.' }
   if (busy(j, who, now)) return { why: 'You are already working a step.' }
-  if (j.runs[k]) return { why: 'Someone has that step.' }
   if (!openSteps(j, now).includes(k)) return { why: 'That step needs an earlier one finished first.' }
   const c = claim(j, who, k, have, now)
   return c ?? { why: 'You are short of what that step takes.' }
 }
 
 /** What the panel draws for one step: who has it, how far along, or whether it is open to take. */
-export type StepView = { k: number; state: 'done' | 'running' | 'open' | 'waiting'; by?: string; frac?: number; left?: number }
+export type StepView = { k: number; state: 'done' | 'running' | 'open' | 'waiting'; by?: string; frac?: number; left?: number; seat?: Seat }
 export function stepViews(b: Brewing, now: number): StepView[] {
   const open = new Set(openSteps(b, now))
   return ALC_POTIONS[b.potion].steps.map((_, k) => {
     const r = b.runs[k]
     if (r) { const left = Math.max(0, r.start + r.ms - now); return left ? { k, state: 'running', by: r.by, left, frac: r.ms ? 1 - left / r.ms : 1 } : { k, state: 'done', by: r.by } }
-    return { k, state: open.has(k) ? 'open' : 'waiting' }
+    const seat = seatOf(b, k, now)   // M188 s5: an untaken step shows who it is kept for
+    return { k, state: open.has(k) ? 'open' : 'waiting', ...(seat.kind === 'any' ? {} : { seat }) }
   })
 }
 

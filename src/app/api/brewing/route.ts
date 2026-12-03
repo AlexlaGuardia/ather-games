@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { readSessionToken, SESSION_COOKIE } from '@/lib/accounts/session'
-import { hostBrewing, cancelBrewing, listBrewings, takeSeat, leaveSeat, myRsvps, postDoor, sweepBrewings } from '@/lib/accounts/brewings'
+import { hostBrewing, cancelBrewing, listBrewings, takeSeat, leaveSeat, myRsvps, postDoor, sweepBrewings, brewSession } from '@/lib/accounts/brewings'
 
 // BETA M188 s4: brewings posted to the Chordstone (lib/accounts/brewings.ts). Same rule as /api/cluster: WHO YOU ARE comes
 // from the session cookie; the body only names the brewing and the step. Signed out = nothing listed, nothing to do.
@@ -10,11 +10,11 @@ function me(req: NextRequest): string | null {
 }
 const noStore = { headers: { 'cache-control': 'no-store' } }
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status })
-const state = (user_id: string) => { const now = Date.now(); sweepBrewings(now); return { brewings: listBrewings(user_id, now), rsvps: myRsvps(user_id, now), now } }
+const state = (user_id: string) => { const now = Date.now(); sweepBrewings(now); return { brewings: listBrewings(user_id, now), rsvps: myRsvps(user_id, now), session: brewSession(user_id, now), now } }
 
 export function GET(req: NextRequest) {
   const user_id = me(req)
-  if (!user_id) return NextResponse.json({ brewings: [], rsvps: [], now: Date.now() }, noStore)
+  if (!user_id) return NextResponse.json({ brewings: [], rsvps: [], session: null, now: Date.now() }, noStore)
   return NextResponse.json(state(user_id), noStore)
 }
 
