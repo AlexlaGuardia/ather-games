@@ -77,13 +77,6 @@ export default function MagiiPage() {
   const [tutEnd, setTutEnd] = useState(false)
   const tutModeRef = useRef(false)
   const [tutOffer, setTutOffer] = useState(false)
-  const [isPhone, setIsPhone] = useState(false)
-  useEffect(() => {
-    const mq = window.matchMedia('(max-width: 767px)')
-    const up = () => setIsPhone(mq.matches)
-    up(); mq.addEventListener('change', up)
-    return () => mq.removeEventListener('change', up)
-  }, [])
   // came in through the spatial Room hub → offer a walk-back affordance
   const [roomDest, setRoomDest] = useState<string | null>(null)
 
@@ -514,10 +507,10 @@ export default function MagiiPage() {
     if (currentTutorialStep(tut)?.id === 'watch') tutAct({ type: 'turn-back' })
   })
 
-  // M401: first visit (phone, not a party, never done) = the offer card; `?learn=1` starts the lesson straight away
+  // M401: first visit (phone or desktop since s5, not a party, never done) = the offer card; `?learn=1` starts the lesson straight away
   const offerCheckedRef = useRef(false)
   useEffect(() => {
-    if (offerCheckedRef.current || !statsReady || !isPhone || gameState) return
+    if (offerCheckedRef.current || !statsReady || gameState) return
     offerCheckedRef.current = true
     if (new URLSearchParams(window.location.search).get('learn') === '1' && !party.party) { startTutorial(); return }
     let store: Storage | null = null
@@ -741,8 +734,8 @@ export default function MagiiPage() {
             <div className="text-left bg-black/20 rounded-xl p-4 sm:p-5 border border-white/5">
               <div className="flex items-center justify-between mb-3">
                 <p className="font-display font-semibold text-text text-sm">How to Play</p>
-                {/* M401: replay the lesson any time (phone; the desktop board's lesson is a later slice) */}
-                {isPhone && !party.party && (
+                {/* M401: replay the lesson any time (phone table + desktop board since s5) */}
+                {!party.party && (
                   <button data-testid="magi-tut-learn" onClick={startTutorial}
                     className="px-3 py-1 rounded-md border border-gold/40 text-[#d4a843] font-display text-[11px]">
                     {TUTORIAL_COPY['lobby.learn']}

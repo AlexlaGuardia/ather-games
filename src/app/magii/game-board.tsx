@@ -246,9 +246,11 @@ function DrawPile({ count, onClick, canDraw }: { count: number; onClick: () => v
 // --- Opponent Seat (across the table) ---
 
 function OpponentSeat({
-  player, isActive, canTakeDiscard, onTakeDiscard,
+  player, seatIdx, isActive, canTakeDiscard, onTakeDiscard,
 }: {
   player: Player
+  /** M401 s5: the chair's index, so the tutorial coach can light one regular's pile (same testid as the phone) */
+  seatIdx: number
   isActive: boolean
   canTakeDiscard: boolean
   onTakeDiscard: () => void
@@ -291,7 +293,7 @@ function OpponentSeat({
       <span className="md:hidden text-[9px] text-text-faint/40 font-display">{player.hand.length} cards</span>
 
       {/* Discard pile — clickable during draw phase */}
-      <div className="flex flex-col items-center gap-1">
+      <div className="flex flex-col items-center gap-1" data-testid="m376-seat-discard" data-seat={seatIdx}>
         <span className="text-[8px] text-text-faint/40 font-display">Discard</span>
         {discardTop ? (
           <Card
@@ -356,6 +358,8 @@ function PlayerArea({
   const cardW = 96, cardH = 132, STEP_Y = 8
   const lay = layoutHand(melds, cardW)
   const slotOf = new Map(lay.slots.map((sl, n) => [sl.i, { ...sl, n }]))
+  // M401 s5: each card knows its set (the coach lights the Triad's cards; the 3 px bar alone is too thin to ring)
+  const meldOf = new Map(melds.stacks.flatMap(g => g.idx.map(i => [i, g.set ?? ''] as const)))
 
   return (
     <div className="flex flex-col items-center gap-2 md:gap-4 w-full">
@@ -397,6 +401,7 @@ function PlayerArea({
           {isDiscardPhase && (
             <>
               <button
+                data-testid="m376-call"
                 onClick={onCallMagii}
                 title={handComplete
                   ? 'Bank this hand and end the round'
@@ -444,6 +449,7 @@ function PlayerArea({
                 data-idx={sl.i}
                 data-card={card.id}
                 data-depth={sl.depth}
+                data-meld={meldOf.get(sl.i) ?? ''}
                 className={`absolute magii-card-enter transition-all duration-150 ease-out
                   hover:-translate-y-2 ${isSelected ? '-translate-y-4 scale-[1.12]' : ''}`}
                 style={{ left: sl.x, top: sl.depth * STEP_Y, zIndex: isSelected ? 40 : 10 + slotOf.get(sl.i)!.n }}
@@ -736,6 +742,7 @@ export function GameBoard({
             <OpponentSeat
               key={i}
               player={state.players[i]}
+              seatIdx={i}
               isActive={state.currentPlayer === i && state.phase === 'playing'}
               canTakeDiscard={availableDiscards.includes(i)}
               onTakeDiscard={() => onDrawDiscard(i)}

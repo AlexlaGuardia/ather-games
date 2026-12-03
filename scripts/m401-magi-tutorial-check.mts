@@ -1,18 +1,21 @@
 // BETA M401 s3: the Magi tutorial on the phone (390), signed OUT, fresh storage each leg. Nothing is written server-side.
+// M401 s5: the same asserts on the 1280x800 desktop board (--leg phone|desktop|both, default both). Desktop maps the
+//   phone's stack taps onto the desktop hand's cards (data-meld); the phone-only 'stack fanned out' assert becomes
+//   'the Triad's 3 cards are lit' there (the desktop hand is already spread: there is no fan).
 //   A. fresh /magi: ★ the OFFER card (signed words); the lobby Triad / How to Play lines = the signed text
 //   B. Learn: the 8 steps, each ★ shows its signed hint, ★ a wrong tap does nothing (step + hand unchanged), ★ the right
 //      tap advances; the regulars' lap is scripted; the hand ends calling Magi for ★ 90; Done -> the ★ end card
 //   C. the end card -> lobby with Free picked, ★ purse unchanged, no Marks line on the tally; reload -> ★ no offer
 //   D. the lobby Learn button ★ replays; Skip mid-lesson -> lobby, still no offer
 //   E. a second fresh storage: Skip on the offer -> ★ done, reload -> no offer        0 page errors.
-//   npx tsx scripts/m401-magi-tutorial-check.mts [--url https://ather.games] [--out dir]
+//   npx tsx scripts/m401-magi-tutorial-check.mts [--url https://ather.games] [--out dir] [--leg phone|desktop|both]
 import puppeteer, { type Page, type BrowserContext } from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
 import { TUTORIAL_HINTS, TUTORIAL_COPY, TUTORIAL_STEPS, TUTORIAL_DRAW_ID, TUTORIAL_TAKE_ID, TUTORIAL_SCORE } from '../src/app/magii/lib/tutorial'
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
-const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m401-tutorial-390')
-mkdirSync(out, { recursive: true })
+const url = flag('--url', 'https://ather.games'), outBase = flag('--out', '/tmp/m401-tutorial'), legArg = flag('--leg', 'both')
+const LEGS = legArg === 'both' ? ['phone', 'desktop'] as const : [legArg as 'phone' | 'desktop']
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 const errs: string[] = [], fails: string[] = []
 const ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails.push(m) }
@@ -21,20 +24,25 @@ const UA_PHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWe
 const hintOf = (id: string) => TUTORIAL_HINTS[TUTORIAL_STEPS.find(s => s.id === id)!.hint]
 
 const br = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', protocolTimeout: 300000, args: ['--no-sandbox', '--disable-dev-shm-usage'] })
+let DESK = false, out = ''
 async function fresh(): Promise<{ ctx: BrowserContext; p: Page }> {
   const ctx = await br.createBrowserContext()
   const p = await ctx.newPage()
-  await p.setUserAgent(UA_PHONE)
-  await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 })
+  if (DESK) await p.setViewport({ width: 1280, height: 800 })
+  else {
+    await p.setUserAgent(UA_PHONE)
+    await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 })
+  }
   p.on('pageerror', e => errs.push(String(e)))
   return { ctx, p }
 }
-const tap = async (p: Page, sel: string) => { const el = await p.waitForSelector(sel, { visible: true, timeout: 15000 }); await el!.tap() }
+const tap = async (p: Page, sel: string) => { const el = await p.waitForSelector(sel, { visible: true, timeout: 15000 }); if (DESK) await el!.click(); else await el!.tap() }
 const has = (p: Page, sel: string) => p.$(sel).then(e => !!e)
 /** tap a point of `sel` a finger can actually reach (stacked cards overlap: the centre of one may be its neighbour) */
 const tapIn = async (p: Page, sel: string) => {
   await p.waitForSelector(sel, { timeout: 15000 })   // not `visible`: a stack's wrapper is a zero-height box
-  const pt = await p.evaluate((sel: string) => {
+  const pt = await p.evaluate((sel: string, desk: boolean) => {
+    if (desk) document.querySelector(sel)?.scrollIntoView({ block: 'center' })   // the desktop hand sits below the fold
     for (const el of Array.from(document.querySelectorAll(sel))) {
       const b = el.getBoundingClientRect()
       for (let fy = 0.15; fy < 0.95; fy += 0.2) for (let fx = 0.1; fx < 0.95; fx += 0.1) {
@@ -44,9 +52,9 @@ const tapIn = async (p: Page, sel: string) => {
       }
     }
     return null
-  }, sel)
+  }, sel, DESK)
   if (!pt) throw new Error(`no reachable point on ${sel}`)
-  await p.touchscreen.tap(pt.x, pt.y)
+  if (DESK) await p.mouse.click(pt.x, pt.y); else await p.touchscreen.tap(pt.x, pt.y)
 }
 const stepNow = (p: Page) => p.$eval('[data-testid="magi-coach-hint"]', e => e.getAttribute('data-step')).catch(() => null)
 const hintText = (p: Page) => p.$eval('[data-testid="magi-coach-hint"] p', e => e.textContent ?? '').catch(() => '')
@@ -74,6 +82,25 @@ const atStep = async (p: Page, id: string, label: string, ms = 20000) => {
   return got
 }
 
+for (const leg of LEGS) {
+DESK = leg === 'desktop'
+out = `${outBase}-${DESK ? 1280 : 390}`
+mkdirSync(out, { recursive: true })
+console.log(`\n── leg: ${leg} (${DESK ? '1280x800' : '390x844'}) ──`)
+/** the phone table's selectors, or the desktop board's for the same thing */
+const S = DESK ? {
+  table: '[data-testid="m387-hand"]',
+  triad: '[data-testid="m387-hand"] [data-testid="magii-hand-card"][data-meld="triad"]',
+  spectrum: '[data-testid="m387-hand"] [data-testid="magii-hand-card"][data-meld="spectrum"]',
+  loose: '[data-testid="m387-hand"] [data-testid="magii-hand-card"]',
+  handCard: '[data-testid="m387-hand"] [data-testid="magii-hand-card"]',
+} : {
+  table: '[data-testid="m376-phone-table"]',
+  triad: '[data-testid="m376-group"][data-set="triad"]',
+  spectrum: '[data-testid="m376-group"][data-set="spectrum"]',
+  loose: '[data-testid="m387-loose"]',
+  handCard: '[data-testid="m376-hand"] [data-testid="magii-hand-card"]',
+}
 // ── A + B + C: one fresh player, Learn, the whole lesson ──
 {
   const { ctx, p } = await fresh()
@@ -92,7 +119,7 @@ const atStep = async (p: Page, id: string, label: string, ms = 20000) => {
   const purse0 = await purseText(p)
 
   await tap(p, '[data-testid="magi-tut-offer-learn"]')
-  ok(await poll(() => has(p, '[data-testid="m376-phone-table"]')), 'Learn -> the phone table')
+  ok(await poll(() => has(p, S.table)), `Learn -> the ${DESK ? 'desktop board' : 'phone table'}`)
 
   // 1 cards
   await atStep(p, 'cards', '1')
@@ -100,28 +127,29 @@ const atStep = async (p: Page, id: string, label: string, ms = 20000) => {
   await tap(p, '[data-testid="magii-draw"]').catch(() => {})            // wrong: the deck
   await sleep(600)
   ok((await stepNow(p)) === 'cards' && (await pending(p)) === null && (await handLen(p)) === 8, '★ wrong tap (deck) on step 1: nothing happens')
-  await tapIn(p, '[data-testid="m376-group"][data-set="triad"]')
+  await tapIn(p, S.triad)
   // 2 sets
   await atStep(p, 'sets', '2')
-  ok(await has(p, '[data-testid="m376-group"][data-set="triad"][data-fanned="1"]'), 'the Triad stack fanned out')
+  if (DESK) ok((await p.$$(S.triad)).length === 3, "the Triad's 3 cards are lit (desktop: the hand is already spread)")
+  else ok(await has(p, '[data-testid="m376-group"][data-set="triad"][data-fanned="1"]'), 'the Triad stack fanned out')
   await p.screenshot({ path: `${out}/b2-sets.png` })
-  await tapIn(p, '[data-testid="m376-group"][data-set="spectrum"]').catch(() => {})  // wrong: not Next
+  await tapIn(p, S.spectrum).catch(() => {})  // wrong: not Next
   await sleep(500)
   ok((await stepNow(p)) === 'sets', '★ wrong tap (a stack) on step 2: still step 2')
   await tap(p, '[data-testid="magi-coach-next"]')
   // 3 draw
   await atStep(p, 'draw', '3')
   await p.screenshot({ path: `${out}/b3-draw.png` })
-  await tapIn(p, '[data-testid="m387-loose"]').catch(() => {})   // wrong: a hand card
+  await tapIn(p, S.loose).catch(() => {})   // wrong: a hand card
   await sleep(500)
   ok((await stepNow(p)) === 'draw' && (await pending(p)) === null, '★ wrong tap (hand card) on step 3: no draw')
   await tap(p, '[data-testid="magii-draw"]')
   // 4 discard
   await atStep(p, 'discard', '4')
   ok((await pending(p)) === TUTORIAL_DRAW_ID, `the drawn card waits in the slot: ${await pending(p)}`)
-  await tapIn(p, '[data-testid="m376-group"][data-set="triad"]').catch(() => {})  // wrong
+  await tapIn(p, S.triad).catch(() => {})  // wrong
   await sleep(300)
-  await tapIn(p, '[data-testid="m376-group"][data-set="triad"]').catch(() => {})  // wrong x2 (= would confirm)
+  await tapIn(p, S.triad).catch(() => {})  // wrong x2 (= would confirm)
   await sleep(500)
   ok((await stepNow(p)) === 'discard' && (await handLen(p)) === 8 && (await pending(p)) === TUTORIAL_DRAW_ID && (await myDiscards(p)) === 0, '★ wrong taps (a Triad card twice) on step 4: nothing discarded (8 + the pending card, your pile empty)')
   await tapIn(p, '[data-testid="magii-pending-card"]')
@@ -133,17 +161,17 @@ const atStep = async (p: Page, id: string, label: string, ms = 20000) => {
   await atStep(p, 'take', '6', 30000)
   const seat1Top = await p.$eval('[data-testid="m376-seat-discard"][data-seat="1"]', e => e.querySelector('[data-card]')?.getAttribute('data-card') ?? (e as HTMLElement).innerText).catch(() => '')
   await p.screenshot({ path: `${out}/b6-take.png` })
-  await tap(p, '[data-testid="m376-seat-discard"][data-seat="2"] > div:last-child').catch(() => {})   // wrong: another seat
+  await tap(p, '[data-testid="m376-seat-discard"][data-seat="2"] > :last-child').catch(() => {})   // wrong: another seat
   await sleep(500)
   ok((await stepNow(p)) === 'take' && (await pending(p)) === null, `★ wrong tap (seat 2's pile) on step 6: nothing taken (${seat1Top || 'seat 1 pile'})`)
-  await tapIn(p, '[data-testid="m376-seat-discard"][data-seat="1"] > div:last-child')
+  await tapIn(p, '[data-testid="m376-seat-discard"][data-seat="1"] > :last-child')
   // 7 call
   await atStep(p, 'call', '7')
   ok((await pending(p)) === TUTORIAL_TAKE_ID, `seat 1's Mist axolotl taken: ${await pending(p)}`)
   await p.screenshot({ path: `${out}/b7-call.png` })
-  await tapIn(p, '[data-testid="m376-hand"] [data-testid="magii-hand-card"]').catch(() => {})   // wrong: a hand card
+  await tapIn(p, S.handCard).catch(() => {})   // wrong: a hand card
   await sleep(300)
-  await tapIn(p, '[data-testid="m376-hand"] [data-testid="magii-hand-card"]').catch(() => {})   // wrong: a hand card
+  await tapIn(p, S.handCard).catch(() => {})   // wrong: a hand card
   await sleep(500)
   ok((await stepNow(p)) === 'call' && (await handLen(p)) === 8 && (await pending(p)) === TUTORIAL_TAKE_ID && (await myDiscards(p)) === 1, '★ wrong taps (a hand card twice) on step 7: no discard (8 + the pending card, your pile 1)')
   await tap(p, '[data-testid="m376-call"]')
@@ -178,7 +206,7 @@ const atStep = async (p: Page, id: string, label: string, ms = 20000) => {
   await p.$eval('[data-testid="magi-tut-learn"]', e => e.scrollIntoView({ block: 'center' })).catch(() => {})
   await tap(p, '[data-testid="magi-tut-learn"]')
   await atStep(p, 'cards', 'replay 1')
-  await tapIn(p, '[data-testid="m376-group"][data-set="triad"]')
+  await tapIn(p, S.triad)
   await tap(p, '[data-testid="magi-coach-next"]')
   await atStep(p, 'draw', 'replay 3')
   await p.screenshot({ path: `${out}/d-replay.png` })
@@ -199,15 +227,16 @@ const atStep = async (p: Page, id: string, label: string, ms = 20000) => {
   await tap(p, '[data-testid="magi-tut-offer-skip"]')
   ok(await poll(async () => !(await has(p, '[data-testid="magi-tut-offer"]'))), 'Skip closes it')
   ok(await p.evaluate(() => localStorage.getItem('ather:magi:tutorial')) === 'done', '★ Skip counts as done')
-  ok(!(await has(p, '[data-testid="m376-phone-table"]')), 'Skip on the offer deals nothing')
+  ok(!(await has(p, S.table)), 'Skip on the offer deals nothing')
   await p.reload({ waitUntil: 'networkidle2', timeout: 90000 })
   await sleep(5000)
   ok(!(await has(p, '[data-testid="magi-tut-offer"]')), '★ reload after Skip: no offer')
   await p.screenshot({ path: `${out}/e-after-skip.png` })
   await ctx.close()
 }
+}
 
 ok(errs.length === 0, `0 page errors${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''}`)
 await br.close()
-console.log(`\n${fails.length ? 'FAIL' : 'PASS'} ${fails.length} failed  (shots: ${out})`)
+console.log(`\n${fails.length ? 'FAIL' : 'PASS'} ${fails.length} failed  legs: ${LEGS.join('+')}  (shots: ${outBase}-390 / -1280)`)
 process.exit(fails.length ? 1 : 0)

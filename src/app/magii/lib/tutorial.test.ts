@@ -88,6 +88,9 @@ const WRONG: TutorialAction[] = [
 {
   check('8 steps, in plan order', TUTORIAL_STEPS.map(s => s.id).join() === 'cards,sets,draw,discard,watch,take,call,tally')
   check('every step has a hint text and a target', TUTORIAL_STEPS.every(s => !!TUTORIAL_HINTS[s.hint] && s.targets.length > 0))
+  // M401 s5: the desktop board's group bar takes no tap, so the set steps also light the desktop hand's cards
+  const desk = (id: string, set: string) => TUTORIAL_STEPS.find(s => s.id === id)!.targets.some(t => t.includes('magii-hand-card') && t.includes(`data-meld="${set}"`))
+  check('desktop: cards lights the Triad cards; sets lights Triad + Spectrum cards', desk('cards', 'triad') && desk('sets', 'triad') && desk('sets', 'spectrum'))
   let p: TutorialProgress = TUTORIAL_START
   RIGHT.forEach((a, i) => {
     // every OTHER action is ignored at this step (same object back)

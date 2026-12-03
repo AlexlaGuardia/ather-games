@@ -153,9 +153,13 @@ export interface TutorialStep {
   hint: string
 }
 
+/** M401 s5: the desktop board (game-board.tsx) marks each hand card with its set; its m376-group is a 3 px colour bar
+ *  that takes no tap, so the Triad / Spectrum steps light the cards themselves there. Absent on the phone table. */
+const DESK_MELD = (set: 'triad' | 'spectrum') => `[data-testid="m387-hand"] [data-testid="magii-hand-card"][data-meld="${set}"]`
+
 export const TUTORIAL_STEPS: readonly TutorialStep[] = [
-  { id: 'cards', targets: ['[data-testid="m376-group"][data-set="triad"]'], expect: { type: 'fan' }, hint: 'magi.tutorial.cards' },
-  { id: 'sets', targets: ['[data-testid="m376-group"][data-set="triad"]', '[data-testid="m376-group"][data-set="spectrum"]'], expect: { type: 'next' }, hint: 'magi.tutorial.sets' },
+  { id: 'cards', targets: ['[data-testid="m376-group"][data-set="triad"]', DESK_MELD('triad')], expect: { type: 'fan' }, hint: 'magi.tutorial.cards' },
+  { id: 'sets', targets: ['[data-testid="m376-group"][data-set="triad"]', '[data-testid="m376-group"][data-set="spectrum"]', DESK_MELD('triad'), DESK_MELD('spectrum')], expect: { type: 'next' }, hint: 'magi.tutorial.sets' },
   { id: 'draw', targets: ['[data-testid="magii-draw"]'], expect: { type: 'draw-deck' }, hint: 'magi.tutorial.draw' },
   { id: 'discard', targets: ['[data-testid="magii-pending-card"]', '[data-testid="m388-discard"]'], expect: { type: 'discard', cardId: TUTORIAL_DRAW_ID }, hint: 'magi.tutorial.discard' },
   { id: 'watch', targets: ['[data-testid="m376-seat-discard"]'], expect: { type: 'turn-back' }, hint: 'magi.tutorial.watch' },
