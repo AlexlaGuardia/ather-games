@@ -46,7 +46,7 @@ export function usePanZoom(maxK = MAX_K, glide = false) {
     const frame = (now: number) => {
       raf = 0
       const a = anim.current; if (!a) return
-      const dt = Math.min(0.05, Math.max(0.001, (now - (lastT || now - 16)) / 1000)); lastT = now
+      const dt = Math.min(0.3, Math.max(0.001, (now - (lastT || now - 16)) / 1000)); lastT = now   // ★ wall-clock: a map over a heavy scene (few frames) still lands on time
       const [w, h] = size()
       if (a.kind === 'zoom') { const v = glideZoom(vref.current.k, a.tk, dt, a.px, a.py, a.cx, a.cy, w, h, maxK); put(v); if (v.k === a.tk) anim.current = null }
       else if (a.kind === 'to') { const v = glideTo(vref.current, a.t, dt); put(v); if (v === a.t) anim.current = null }
