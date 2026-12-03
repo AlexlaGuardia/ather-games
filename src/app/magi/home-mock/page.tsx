@@ -10,9 +10,9 @@
 // names (BADGES; the check reads CANON_GAPS for them), Marks. OPEN canon shown as visible placeholders: stakes band names
 // ('{stakes}'), milestone names ('Milestone N'), tavern names/count ('Locked tavern'). Every other word is an @lark
 // PLACEHOLDER (MOCK_COPY). Numbers (level 3, pass tier, unlock levels, Marks per milestone) are ours, mock values.
-// s1c (world, 12-02): MOCK_COPY = lark's batch 2026-12-02g MAIN picks (athernyx 374eab6, UNSIGNED: Alex signs), word for
-// word; the check reads that file. HOLD: `player` stays 'Player' (Magi is played from both sides, Alex rules it), not H1's
-// 'Keeper'. Stakes/tavern names stay tokens; milestones stay numbered.
+// s1c (world, 12-02): MOCK_COPY = lark's batch 2026-12-02g MAIN picks, word for word; the check reads that file.
+// SIGNED by Alex 12-03 (athernyx 6df610d): H1 `player` = 'Player' (the shipyard is the player's home; 'Keeper' only in the
+// garden), H7 `season` = 'Season {n}'. home-mock-copy.test.ts pins both. Stakes/tavern names stay tokens; milestones stay numbered.
 import Link from 'next/link'
 import { CardFace2, CardBack2 } from '../../magii/card-face2'
 import { ELEMENTS, type Card, type Element } from '../../magii/lib/data'

@@ -15,7 +15,15 @@ const ok = (c: unknown, m: string) => { if (c) pass++; else { fail++; console.lo
 const canon = readFileSync('/root/athernyx/CANON/game/shimmer-quest-glade-tutorial.md', 'utf8')
 ok(canon.includes(`the whole opening quest is titled **${FIRST_STEPS_TITLE}**`), 'the title is canon\'s, word for word')
 const batch = readFileSync('/root/athernyx/CANON/game/shimmer-lines-batch-2026-11-25a.md', 'utf8')
-for (const s of ['greg', ...TOUR]) ok(batch.includes(`| **${line(`quest.b1.step.${s}`)}** |`), `quest.b1.step.${s} is the batch's Main`)
+// M378: batch 12-03a (SIGNED 12-03) re-cut the hazel/sax/yarrow/fennel steps to the Pads: those read its NEW column (last cell
+// of the id's row); greg's step stays 11-25a's Main.
+const batch03 = readFileSync('/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-03a.md', 'utf8')
+const recut = (s: string) => batch03.split('\n').find(l => l.includes(`\`quest.b1.step.${s}\``))
+for (const s of ['greg', ...TOUR]) {
+  const r = recut(s)
+  ok(r ? r.trimEnd().endsWith(`| ${line(`quest.b1.step.${s}`)} |`) : batch.includes(`| **${line(`quest.b1.step.${s}`)}** |`), `quest.b1.step.${s} is the ${r ? '12-03a NEW' : "batch's Main"}`)
+}
+ok(['hazel', 'sax', 'yarrow', 'fennel'].every(s => recut(s)), 'the four tour steps are re-cut rows in 12-03a')
 for (const id of ['quest.b1.done', 'quest.b2.step', 'quest.m70.step', 'quest.m70.done', 'quest.m70.after']) ok(canon.includes(line(id)), `${id} is canon's line`)
 
 const w: FirstStepsWorld = { greg: { x: 1, z: 1 }, gate: { x: 2, z: 2 }, stone: { x: 3, z: 3 }, stops: { bonn: { x: 11, z: 0 }, hazel: { x: 12, z: 0 }, otto: { x: 13, z: 0 }, sax: { x: 14, z: 0 }, tess: { x: 15, z: 0 }, yarrow: { x: 16, z: 0 }, mallow: { x: 17, z: 0 }, fennel: { x: 18, z: 0 } }, bigone: { x: 50, z: 60 } }

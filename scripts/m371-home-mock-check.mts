@@ -10,7 +10,7 @@
 //   4. taverns: favourites dropdown, the Mug open, >= 1 locked row.
 //   5. every view: never the old rank word ('grade') nor 'Magi Road'; no horizontal scroll; every <img> loaded; 0 page errors.
 //   6. (s1c) every MOCK_COPY label = lark's batch CANON/game/shimmer-lines-batch-2026-12-02g.md MAIN column, word for word
-//      (READ from the file, not copied; UNSIGNED, Alex signs). HOLD: the player name stays 'Player', not H1 MAIN. No em dash.
+//      (READ from the file, not copied; SIGNED by Alex 12-03, athernyx 6df610d: H1 = 'Player', H7 = 'Season {n}'). No em dash.
 //   7. one 1280x800 desktop sanity shot of home (renders, 0 errors).
 //   Shots: <out>/home.png, road.png, road-top.png, taverns.png, desktop.png
 //   npx tsx scripts/m371-home-mock-check.mts [--url https://ather.games] [--out docs/looks/m371-2026-12-02b]
@@ -34,7 +34,8 @@ const LINES = readFileSync(`${CANON}/game/shimmer-lines-batch-2026-12-02g.md`, '
 const MAIN: Record<string, string[]> = {}
 for (const l of LINES.split('\n')) {
   const c = l.split('|').map(x => x.trim()); const id = c[1]
-  if (/^[HX]\d+$/.test(id ?? '')) MAIN[id] = [...(c[3] ?? '').matchAll(/`([^`]+)`/g)].map(m => m[1])
+  // SIGNED 12-03: a struck ~~old~~ value is not MAIN (H1 ~~Keeper~~ -> Player); drop struck spans before reading.
+  if (/^[HX]\d+$/.test(id ?? '')) MAIN[id] = [...(c[3] ?? '').replace(/~~[^~]*~~/g, '').matchAll(/`([^`]+)`/g)].map(m => m[1])
 }
 const M = (id: string, fill: Record<string, string | number> = {}) => {
   const v = MAIN[id]?.[0]; if (v === undefined) throw new Error(`canon label ${id} missing from 12-02g`)
@@ -111,7 +112,8 @@ try {
   ok(v.tabNames.join(',') === 'Packets,Deck,Play,Path,Taverns' && v.pathTabLock, `home: tabs ${v.tabNames.join(',')}, Path tab locked ${v.pathTabLock}`)
   // 6. labels = 12-02g MAIN, word for word
   const L = (c: boolean, id: string, got: unknown) => ok(c, `label ${id}: ${JSON.stringify(got)}`)
-  L(v.player === 'Player' && v.player !== M('H1'), 'H1 HOLD (Player, not ' + M('H1') + ')', v.player)
+  L(v.player === M('H1') && M('H1') === 'Player', 'H1 (signed 12-03: Player)', v.player)
+  L(M('H7', { n: 1 }) === 'Season 1' && v.passLines[0] === 'Season 1', 'H7 (signed 12-03: Season {n})', v.passLines[0])
   L(v.marksAria.endsWith(` ${M('H2')}`), 'H2', v.marksAria)
   L(v.level === M('H3', { n: 3 }), 'H3', v.level)
   L(v.passLines.join('|') === [M('H7', { n: 1 }), M('H5'), M('H6', { n: 7 })].join('|'), 'H7/H5/H6', v.passLines)
