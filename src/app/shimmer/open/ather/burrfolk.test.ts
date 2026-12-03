@@ -108,7 +108,7 @@ ok(calls.filter(c => c.startsWith('buy:')).length === b.stock.length && !calls.i
   ok(CAMP_POSTS.length === campStalls().length && CAMP_POSTS.every(p => isCampPost(p.id)), 'one post per camp stall')
   for (const [k, p] of CAMP_POSTS.entries()) {
     const cb = burrfolkOf(p, 1)!
-    ok(!!cb && isBurr(cb.id) && cb.name === BURR_KIND && cb.stock.length === 3 && cb.stock.join() === CAMP_STOCK[k].join(), `camp stall ${k}: a Burrfolk with three rows`)   // M112 s4: + a third row each
+    ok(!!cb && isBurr(cb.id) && cb.name === BURR_KIND && cb.stock.length === 4 && cb.stock.slice(0, 3).join() === CAMP_STOCK[k].join(), `camp stall ${k}: a Burrfolk with three standing rows + the graded pick`)   // M112 s4: + a third row each; s3 graded: + a 4th (burr-grades.test.ts)
     ok(folkOf(p, 1).length === 0, `camp stall ${k}: no folk (never a settlement)`)
     const sp = stallSpot(p), c = campStalls()[k]
     ok(Math.hypot(sp.x - c.x, sp.z - c.z) < 0.01 && Math.abs(sp.yaw - c.yaw) < 1e-9, `camp stall ${k}: the talk stands where the stall is drawn`)
@@ -136,7 +136,7 @@ ok(calls.filter(c => c.startsWith('buy:')).length === b.stock.length && !calls.i
   const cx = { folk: [], home: [], trust: freshTrust(), have: () => 0, room: 0, burr: cb }
   ok(folkTalk(cx, { fid: cb.id, screen: 'hello' }, acts).line === BURRFOLK_BARKS.greet, 'camp hello = signed greet')
   ok(folkTalk({ ...cx, burrNew: true }, { fid: cb.id, screen: 'hello' }, acts).line === BURRFOLK_BARKS.newstock, 'new stock: hello = signed newstock bark')
-  ok(folkTalk({ ...cx, burrNew: true }, { fid: cb.id, screen: 'stall' }, acts).options.filter(o => o.label.includes(' · ')).length === 3, 'camp stall screen: three wares')   // M112 s4
+  ok(folkTalk({ ...cx, burrNew: true }, { fid: cb.id, screen: 'stall' }, acts).options.filter(o => o.label.includes(' · ')).length === 4, 'camp stall screen: four wares')   // M112 s4; s3 graded: + the graded pick
   // newstock: never on a first sight, only when the stock differs from what was seen at that stall
   ok(!isNewStock({}, cb), 'first sight is not new')
   const seen = sawStock({}, cb); ok(seen[cb.home] === stockSig(cb.stock) && !isNewStock(seen, cb), 'same stock: not new')

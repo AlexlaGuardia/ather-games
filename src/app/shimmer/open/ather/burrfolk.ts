@@ -34,7 +34,19 @@ export const WARES = {
   cook:       { trade: 'Cook', product: { id: 'simple_spirit_meal', n: 1 }, price: 30 },
   wellminder: { trade: 'Well-minder', product: { id: 'dewdrop', n: 1 }, price: 15 },
   brewer:     { trade: 'Brewer', product: { id: potionId('mana', 'D'), n: 1 }, price: 50 },
+  // M112 s3 graded stock (canon 'GRADES WIN', M366): the C and B grades of the camp's three graded trades, priced by gradePrice
+  // (+30% a grade, nearest 5: D 50 / C 65 / B 80, meal 30 / 40 / 50). A and S are never sold: the best grades stay crafted.
+  apothecary_c: { trade: 'Apothecary', product: { id: potionId('health', 'C'), n: 1 }, price: 65 },
+  apothecary_b: { trade: 'Apothecary', product: { id: potionId('health', 'B'), n: 1 }, price: 80 },
+  brewer_c:     { trade: 'Brewer', product: { id: potionId('mana', 'C'), n: 1 }, price: 65 },
+  brewer_b:     { trade: 'Brewer', product: { id: potionId('mana', 'B'), n: 1 }, price: 80 },
+  cook_c:       { trade: 'Cook', product: { id: 'dish:simple_spirit_meal:C', n: 1 }, price: 40 },
+  cook_b:       { trade: 'Cook', product: { id: 'dish:simple_spirit_meal:B', n: 1 }, price: 50 },
 } as const
+/** the grades a stall sells (A and S stay crafted: power is the keeper's choice, not a purchase) */
+export const SOLD_GRADES = ['D', 'C', 'B'] as const
+/** a graded ware's price: +30% a grade over the plain (D) price, to the nearest 5 dewls, never past Alex's 100 */
+export const gradePrice = (base: number, g: (typeof SOLD_GRADES)[number]) => Math.min(100, Math.round(base * (1 + 0.3 * SOLD_GRADES.indexOf(g)) / 5) * 5)
 export type WareKey = keyof typeof WARES
 export type WareRow = (typeof WARES)[WareKey]
 /** the settlement's own trade, by what lies around it (woods = timber, rock = stone, shore = the water, meadow = the orchards) */
@@ -68,16 +80,23 @@ export function freeNames(season: number): string[] { return seasonRoster(season
 /** what each camp stall sells (Jin's): the camp's own find first. M112 s4: s3's two rows kept as they were (Alex 11-30) and a
  *  third row each: the Brewer's Mana Elixir, the Well-minder's Dewdrop, the Cook's Simple Spirit Meal. */
 export const CAMP_STOCK: readonly (readonly WareKey[])[] = [['apothecary', 'saptapper', 'brewer'], ['rinner', 'carpenter', 'wellminder'], ['digger', 'apothecary', 'cook']]
+/** M112 s3 graded stock: each camp stall's FOURTH row is a graded pick that turns over on the stock tick (one game day, the
+ *  nodes' GAME_DAY_MS). The stalls stand 2 apart in this ring, so on any tick the three show three different picks, and every
+ *  pick comes round in a full turn. Read off the wall clock, so every device sees the same stall at the same time. */
+export const GRADED_PICKS: readonly WareKey[] = ['apothecary_c', 'apothecary_b', 'brewer_c', 'brewer_b', 'cook_c', 'cook_b']
+export const STOCK_TICK_MS = 64 * 60 * 1000   // = nodes.ts GAME_DAY_MS (burr-grades.test.ts pins it; not imported: nodes pulls the Wilds)
+export const stockTick = (now: number) => Math.floor(now / STOCK_TICK_MS)
+export const campStock = (k: number, tick: number): WareKey[] => [...CAMP_STOCK[k], GRADED_PICKS[(((tick + 2 * k) % GRADED_PICKS.length) + GRADED_PICKS.length) % GRADED_PICKS.length]]
 const CAMP_ID = /^burr-camp-(\d)$/
 export const isCampPost = (id: string | undefined) => !!id && CAMP_ID.test(id)
 export const CAMP_POSTS: readonly Settlement[] = campStalls().map((c, k) => ({ id: `burr-camp-${k}`, name: CAMP_LABEL, x: c.x, z: c.z, biome: 'meadow' as const }))
 
 /** The Burrfolk keeping the stall in a settlement this season (none in the Glade: Gleaner is s2). Same on every device. */
-export function burrfolkOf(s: Settlement, season: number, folk: readonly Folk[] = folkOf(s, season)): Burrfolk | null {
+export function burrfolkOf(s: Settlement, season: number, folk: readonly Folk[] = folkOf(s, season), now: number = Date.now()): Burrfolk | null {
   if (s.id === GLADE_ID) return null
   const ck = CAMP_ID.exec(s.id)
   // camp keepers go by their kind's name: the season's free names already belong to the settlement stalls and added folk
-  if (ck) return { id: `burr:camp:${ck[1]}`, name: BURR_KIND, home: s.id, stock: [...CAMP_STOCK[Number(ck[1])]] }
+  if (ck) return { id: `burr:camp:${ck[1]}`, name: BURR_KIND, home: s.id, stock: campStock(Number(ck[1]), stockTick(now)) }   // s3: + the graded pick of this tick
   if (s.id === GLEANER_POST.id) return gleanerOf()   // s2: Gleaner (owner-only post until M70 ships: gleaner.ts)
   const idx = Number(/-(\d+)$/.exec(s.id)?.[1] ?? 0), free = freeNames(season)
   // a season whose folk use nearly the whole pool leaves fewer free names than stalls: those stall-keepers go by their kind's

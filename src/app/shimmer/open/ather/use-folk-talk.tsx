@@ -19,7 +19,7 @@ import { builtFolkSpots } from './settlement-lots'   // M39 s3: where a Moglin i
 import { keeperNow } from './network-scene'
 import { MOGLIN_HEIGHT } from '../shared/moglin-model'
 import { diggerTrade, DIGGER_LABEL } from './digger-trade'
-import { burrfolkOf, stallSpot, buyWare, isBurr, BURR_LABEL, BURRFOLK_BARKS, loadSeen, saveSeen, isNewStock, sawStock, WARES, type WareKey } from './burrfolk'
+import { burrfolkOf, stallSpot, buyWare, isBurr, BURR_LABEL, BURRFOLK_BARKS, loadSeen, saveSeen, isNewStock, sawStock, WARES, stockTick, STOCK_TICK_MS, type WareKey } from './burrfolk'
 import { ShopGrid, effectLine } from '../shared/shop-grid'   // M316: the one shop panel
 import { itemDef } from '../shared/inventory'
 import { dewls, DEWL } from './dewl'
@@ -40,7 +40,8 @@ export function useFolkTalk(s: Settlement | null, ground: (x: number, z: number)
   const [st, setSt] = useState<FolkTalkState | null>(null)
   const [burrNew, setBurrNew] = useState(false)   // M112 s3: this visit's stall stock is new to this keeper
   const folk = useMemo(() => s ? folkOf(s, SEASON) : [], [s])
-  const burr = useMemo(() => s ? burrfolkOf(s, SEASON, folk) : null, [s, folk])   // M112: the settlement's stall (never one of folk)
+  const tick = stockTick(Date.now())   // M112 s3: the camp's graded pick turns over on the stock tick (one game day)
+  const burr = useMemo(() => s ? burrfolkOf(s, SEASON, folk, tick * STOCK_TICK_MS) : null, [s, folk, tick])   // M112: the settlement's stall (never one of folk)
   useEffect(() => {   // a new conversation: re-read the garden, start with the first Moglin still at home
     if (!s) { setSt(null); return }
     const v = loadVillage(), t = loadTrust(); setVillage(v); setTrust(t)
