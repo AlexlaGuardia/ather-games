@@ -1,0 +1,296 @@
+{
+ "M36": {
+  "verdict": "keep",
+  "at": "2026-12-02T21:39:11.192Z"
+ },
+ "M44": {
+  "verdict": "keep",
+  "at": "2026-12-01T20:29:07.354Z"
+ },
+ "M48": {
+  "verdict": "keep",
+  "at": "2026-12-01T00:03:45.635Z"
+ },
+ "M49": {
+  "verdict": "fix",
+  "note": "no worries ill mark the locations for each ship yard",
+  "at": "2026-12-01T00:04:44.168Z"
+ },
+ "M58": {
+  "verdict": "keep",
+  "at": "2026-12-01T00:06:15.613Z"
+ },
+ "M85": {
+  "verdict": "keep",
+  "at": "2026-12-02T21:21:45.264Z"
+ },
+ "M105": {
+  "verdict": "keep",
+  "at": "2026-12-02T21:21:50.401Z"
+ },
+ "M114": {
+  "verdict": "keep",
+  "at": "2026-12-02T21:22:10.400Z"
+ },
+ "M116": {
+  "verdict": "fix",
+  "note": "right we settled this already and the player selects the eyes and mouth",
+  "at": "2026-11-30T23:56:59.125Z"
+ },
+ "M122": {
+  "verdict": "keep",
+  "at": "2026-11-30T23:58:07.903Z"
+ },
+ "M127": {
+  "verdict": "keep",
+  "at": "2026-11-30T23:55:22.292Z"
+ },
+ "M130": {
+  "verdict": "keep",
+  "at": "2026-12-02T21:23:30.180Z"
+ },
+ "M131": {
+  "verdict": "keep",
+  "at": "2026-12-03T10:28:24.370Z"
+ },
+ "M132": {
+  "verdict": "keep",
+  "at": "2026-12-02T21:27:14.722Z"
+ },
+ "M156": {
+  "verdict": "fix",
+  "note": "hmm so how can we make it so the world isnt exclusive to the host? like if they share the wilds in a cluster would this be the case..?",
+  "at": "2026-12-01T00:03:29.357Z"
+ },
+ "M162": {
+  "verdict": "keep",
+  "at": "2026-11-30T23:58:35.016Z"
+ },
+ "M172": {
+  "verdict": "keep",
+  "at": "2026-12-02T21:41:21.483Z"
+ },
+ "M180": {
+  "verdict": "keep",
+  "at": "2026-12-02T21:41:34.777Z"
+ },
+ "M193": {
+  "verdict": "keep",
+  "at": "2026-12-02T21:41:03.707Z"
+ },
+ "M210": {
+  "verdict": "keep",
+  "at": "2026-12-02T21:22:22.279Z"
+ },
+ "M229": {
+  "verdict": "keep",
+  "at": "2026-12-02T10:05:56.103Z"
+ },
+ "M236": {
+  "verdict": "keep",
+  "at": "2026-12-02T21:27:27.961Z"
+ },
+ "M241": {
+  "verdict": "keep",
+  "at": "2026-12-03T10:28:33.328Z"
+ },
+ "M242": {
+  "verdict": "keep",
+  "at": "2026-12-02T10:05:59.717Z"
+ },
+ "M244": {
+  "verdict": "keep",
+  "at": "2026-12-01T00:00:38.084Z"
+ },
+ "M250": {
+  "verdict": "keep",
+  "at": "2026-11-30T23:58:41.531Z"
+ },
+ "M259": {
+  "verdict": "keep",
+  "at": "2026-12-01T00:01:53.319Z"
+ },
+ "M262": {
+  "verdict": "keep",
+  "at": "2026-12-02T21:27:19.458Z"
+ },
+ "M266": {
+  "verdict": "keep",
+  "at": "2026-12-02T21:23:35.422Z"
+ },
+ "M268": {
+  "verdict": "keep",
+  "at": "2026-12-02T21:23:38.093Z"
+ },
+ "M272": {
+  "verdict": "keep",
+  "at": "2026-12-02T00:14:46.049Z"
+ },
+ "M274": {
+  "verdict": "keep",
+  "at": "2026-11-30T23:58:45.598Z"
+ },
+ "M280": {
+  "verdict": "fix",
+  "note": "we are taking this one to the drawing board.. we are adding it to the swimming manamals rework to do it together",
+  "at": "2026-12-01T00:00:05.550Z"
+ },
+ "M284": {
+  "verdict": "kill",
+  "at": "2026-11-30T23:36:53.878Z"
+ },
+ "M286": {
+  "verdict": "keep",
+  "at": "2026-11-30T23:52:42.336Z"
+ },
+ "M288": {
+  "verdict": "keep",
+  "at": "2026-11-30T23:37:28.032Z"
+ },
+ "M294": {
+  "verdict": "keep",
+  "at": "2026-12-01T00:00:27.621Z"
+ },
+ "M299": {
+  "verdict": "keep",
+  "at": "2026-11-30T23:37:54.826Z"
+ },
+ "M301": {
+  "verdict": "keep",
+  "at": "2026-11-30T23:54:16.993Z"
+ },
+ "M311": {
+  "verdict": "fix",
+  "note": "the top and bottom set look like they are malformed",
+  "at": "2026-12-01T00:01:47.225Z"
+ },
+ "M313": {
+  "verdict": "keep",
+  "at": "2026-11-30T23:53:27.936Z"
+ },
+ "M317": {
+  "verdict": "keep",
+  "at": "2026-12-02T10:05:37.459Z"
+ },
+ "M327": {
+  "verdict": "keep",
+  "at": "2026-12-02T10:05:45.857Z"
+ },
+ "M334": {
+  "verdict": "keep",
+  "at": "2026-12-03T10:35:55.322Z"
+ },
+ "M335": {
+  "verdict": "keep",
+  "at": "2026-11-30T23:54:57.227Z"
+ },
+ "M341": {
+  "verdict": "keep",
+  "at": "2026-12-02T21:21:56.636Z"
+ },
+ "M342": {
+  "verdict": "keep",
+  "at": "2026-12-01T21:58:57.484Z"
+ },
+ "M344": {
+  "verdict": "keep",
+  "at": "2026-12-01T10:41:57.612Z"
+ },
+ "M345": {
+  "verdict": "fix",
+  "note": "so im thinking clicking on the table opens a panel and ques the table for a game.. on the panel it will have four chairs and the buttons: a  big round green \"join\" that swaps to red \"leave\" and a yellowish how to play in the lower left for game rules slides.. the table itself id like to make a 3d room where the table is the focus and all the players can be seen seated in their seats.. the view is from the players perspective but i dont want a regular table we should have something that feels like mana tech and the music is like a futuristic vibe so id like to match it throughout the room as well got any ideas?\n",
+  "at": "2026-12-01T20:37:26.068Z"
+ },
+ "M347": {
+  "verdict": "keep",
+  "at": "2026-12-02T10:01:42.927Z"
+ },
+ "M348": {
+  "verdict": "keep",
+  "at": "2026-12-02T00:14:40.724Z"
+ },
+ "M350": {
+  "verdict": "fix",
+  "note": "the exclamation mark shouldnt be visible from there.. once the player gets closer (50m) the mark apears over the targets head",
+  "at": "2026-12-01T21:57:34.649Z"
+ },
+ "M351": {
+  "verdict": "keep",
+  "at": "2026-12-01T21:57:44.092Z"
+ },
+ "M352": {
+  "verdict": "keep",
+  "at": "2026-12-02T10:01:50.267Z"
+ },
+ "M357": {
+  "verdict": "keep",
+  "at": "2026-12-01T20:37:32.245Z"
+ },
+ "M358": {
+  "verdict": "keep",
+  "at": "2026-12-02T10:01:17.344Z"
+ },
+ "M359": {
+  "verdict": "fix",
+  "note": "so i like C, but the runes on the cornersid imagine we improve those and swap the element and State so the big word is the element and the state i think we might keep those for the magic graph, we can remove it from the cards.. on the marks for the game im thinking a purse where everyone puts in 50-50000 marks and the winner takes all.. the tables can be arranged so theres dif lobbies to choose from that link to other kindled mugs and a table reserved for the player.. once the player sits a timer should count down like 5 min to fill the table to give others time to find your table.. for the private tble the player can just hit \"play\" and npcs fill the lobby\n",
+  "at": "2026-12-02T10:19:00.036Z"
+ },
+ "M360": {
+  "verdict": "keep",
+  "at": "2026-12-02T21:41:45.024Z"
+ },
+ "M361": {
+  "verdict": "keep",
+  "at": "2026-12-02T21:21:22.889Z"
+ },
+ "M362": {
+  "verdict": "keep",
+  "at": "2026-12-02T10:05:23.068Z"
+ },
+ "M363": {
+  "verdict": "keep",
+  "at": "2026-12-02T21:23:55.233Z"
+ },
+ "M364": {
+  "verdict": "keep",
+  "at": "2026-12-02T21:27:23.123Z"
+ },
+ "M365": {
+  "verdict": "keep",
+  "at": "2026-12-02T21:22:25.873Z"
+ },
+ "M368": {
+  "verdict": "keep",
+  "at": "2026-12-02T21:22:37.551Z"
+ },
+ "M369": {
+  "verdict": "fix",
+  "note": "yes the guns have alot of fine tuning like this and when running the gun should have like a down facing position up against the player.. or the reloading animations.. plus the lance needs to be changed to a 1bullet clip to get that bolt action feel",
+  "at": "2026-12-02T21:27:10.899Z"
+ },
+ "M370": {
+  "verdict": "keep",
+  "at": "2026-12-02T21:40:39.703Z"
+ },
+ "M371": {
+  "verdict": "keep",
+  "at": "2026-12-02T21:23:22.269Z"
+ },
+ "M376": {
+  "verdict": "fix",
+  "note": "yea this looks good but lets remove the translucent effect from the cards so they look solid and when a group is selected all three should fan out so the player can easily see all cards tapping away from the cards reverts or tapping another group rotates the effect.. what do you think?",
+  "at": "2026-12-03T10:28:11.547Z"
+ },
+ "M377": {
+  "verdict": "keep",
+  "at": "2026-12-03T10:35:58.044Z"
+ },
+ "M378": {
+  "verdict": "keep",
+  "at": "2026-12-03T10:36:04.928Z"
+ },
+ "M379": {
+  "verdict": "keep",
+  "at": "2026-12-03T10:36:13.855Z"
+ }
+}
