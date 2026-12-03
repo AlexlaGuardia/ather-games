@@ -1127,7 +1127,8 @@ function AtherSliceGame() {
   const city = useMemo<City | null>(() => {
     if (!tower || !ww || !cityFromUrl(location.search)) return null
     const o = ww.offsetOf(GREG_WAYMARK.tile), gx = o.x + GREG_WAYMARK.x, gz = o.z + GREG_WAYMARK.z
-    const busy = (x: number, z: number, r: number) => ww.treesNear(x, z, r).length + ww.shape.solids(x - r, -1e3, z - r, x + r, 1e3, z + r).length
+    // ★ solids() may return boxes that only share a bucket with the query (the Shape contract): count only the ones that touch the lot
+    const busy = (x: number, z: number, r: number) => ww.treesNear(x, z, r).length + ww.shape.solids(x - r, -1e3, z - r, x + r, 1e3, z + r).filter(b => b.x0 < x + r && b.x1 > x - r && b.z0 < z + r && b.z1 > z - r && b.y1 - b.y0 < 300).length
     return buildCity(TOWER_SEED, tower, ww.heightAt, { busy, clear: [{ x: gx, z: gz, r: 24 }], from: { x: gx, z: gz } })
   }, [tower, ww])
   // M360 s2: the roof is a zone of its own (first in holds it, M348); the fight stands its Hollows on it
