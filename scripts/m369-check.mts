@@ -2,7 +2,7 @@
 //   A. HANDLING (option B): a Repeater cut [enchant] (Handling +): the walker's live speedMult in the sights / at the hip = the
 //      sigil's armed.adsMove / row.adsMove (> 1); the same Repeater with NO sigil: in the sights = at the hip (x1, zero change).
 //   B. RUN POSE: holding W to a sprint drops the gun to the low ready (__fpGun.run() > 0.9; look shot); right-click (aim) while still
-//      sprinting snaps it up (< 0.1 within ~0.25 s); stopping eases it back to 0.
+//      sprinting snaps it up (< 0.1 within 1.2 s wall: one or two frames at the edesk's ~3 fps); stopping eases it back to 0.
 //   C. LANCE BOLT ACTION: the drawn Lance's clip is 1; a click fires ONE round and starts the reload at once (ammo 0, reloading);
 //      a second click mid-bolt fires nothing; after the bolt cycle ammo is 1 and the next click fires again.
 //   D. 0 page errors.
@@ -72,7 +72,7 @@ try {
       await p.screenshot({ path: `${out}/m369-run-pose.jpg`, type: 'jpeg', quality: 82 })
       await p.mouse.down({ button: 'right' })
       const t0 = Date.now(); const up = await poll(async () => (await run(p)) < 0.1, 2000, 40); const ms = Date.now() - t0
-      ok(up && ms < 600, `B2 aim mid-sprint: back up (run ${(await run(p)).toFixed(2)} after ${ms} ms)`)
+      ok(up && ms < 1200, `B2 aim mid-sprint: back up (run ${(await run(p)).toFixed(2)} after ${ms} ms)`)
       await p.screenshot({ path: `${out}/m369-run-aim.jpg`, type: 'jpeg', quality: 82 })
       await p.mouse.up({ button: 'right' })
       await poll(async () => (await run(p)) > 0.9, 3000, 100)
@@ -98,7 +98,7 @@ try {
     ok(k1.ammo === 0 && k1.rel > 0, `C3 the bolt cycle starts at once (ammo ${k1.ammo}, reloading ${k1.rel.toFixed(2)} s)`)
     await sleep(400); await p.mouse.down(); await sleep(60); await p.mouse.up(); await sleep(300)
     ok((await K()).shots === k1.shots, 'C4 a pull mid-bolt fires nothing')
-    ok(await poll(async () => (await K()).ammo === 1, (lance.reloadTime + 2) * 1000, 100), `C5 the bolt done: ammo 1 (reload ${lance.reloadTime} s)`)
+    ok(await poll(async () => (await K()).ammo === 1, 40000, 100), `C5 the bolt done: ammo 1 (reload ${lance.reloadTime} s game time; the edesk's ~3 fps caps dt, so up to 40 s wall)`)
     const k2 = await K(); await p.mouse.down(); await sleep(60); await p.mouse.up()
     ok(await poll(async () => (await K()).shots === k2.shots + 1, 3000, 50), 'C6 and the next click fires again')
     await p.close()
