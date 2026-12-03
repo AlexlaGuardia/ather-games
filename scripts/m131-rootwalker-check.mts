@@ -78,7 +78,8 @@ try {
   ok(dry.length > 0 && dry.every(Boolean), `   every body ON LAND (the served .biome cell under it: ${dry.map(d => d ? 'land' : 'WATER').join(' ')})`)
   { const b = h1.bodies[0]; await aimAt(p, b.x, b.z, 1.2).catch(() => {}); await sleep(1500); await shot('m131-horde.png') }
   const s0 = h1?.hordes?.[0]?.s, c0 = h1?.clock
-  await sleep(12000)
+  await p.evaluate(() => { (window as any).__ather.combat().__m131 = 1 })
+  for (let i = 0; i < 6; i++) { await sleep(2000); console.log('   (drift) ' + JSON.stringify(await p.evaluate(() => { const A = (window as any).__ather, C = A.combat(), r = A.roots?.(); return { same: C.__m131 === 1, clock: +(C.clock ?? 0).toFixed(1), hp: C.keeper.hp, zone: A.zone?.(), hordes: r?.hordes?.length, bodies: r?.bodies?.map((b: any) => `${b.v ?? 'p'}:${b.hp}:${b.state}`).join(',') } }))) }
   const h2 = await R(), s1 = h2?.hordes?.[0]?.s, c1 = h2?.clock
   // (the sim clock, not the wall: swiftshader runs the sim slower than real time)
   ok(typeof s0 === 'number' && typeof s1 === 'number' && Math.abs(s1 - s0) > 0.5, `   it drifts along the rim (anchor ${s0?.toFixed?.(1)} -> ${s1?.toFixed?.(1)} m along it in ${(c1 - c0).toFixed(1)} sim s)`)
@@ -204,7 +205,7 @@ try {
     await shot('m131-flag-off.png')
   }
   ok(errs.length === 0, `5. 0 page errors${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''}`)
-} catch (e) { console.log('✗ threw', String(e).slice(0, 400)); fails++ }
+} catch (e) { console.log('✗ threw', String(e).slice(0, 400), '| page errors:', errs.slice(0, 5).join(' | ')); fails++ }
 finally { await br.close() }
 console.log(fails ? `FAIL ${fails}` : 'ALL PASS')
 process.exit(fails ? 1 : 0)
