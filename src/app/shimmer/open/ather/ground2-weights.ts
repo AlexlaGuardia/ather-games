@@ -65,3 +65,28 @@ export function dominantShare(w: Uint8Array): number[] {
   for (let t = 0; t < n; t++) { let best = 0; for (let k = 1; k < 4; k++) if (w[t * 4 + k] > w[t * 4 + best]) best = k; c[best]++ }
   return c.map(x => x / n)
 }
+
+// ── M286 s4a (Alex 12-03 RESET: ground must be the quietest thing on screen): CALM GROUND, ?ground2=calm ──────────────
+/** ?ground2=calm (case-free) = the calm ground; anything else leaves it off (today's tiles, or the s2/s3 strips). */
+export function groundCalm(param: string | null | undefined): boolean {
+  return (param ?? '').toLowerCase() === 'calm'
+}
+/** The calm ground's only texture: res x res RGBA of periodic value noise, LOW frequency only (a few lattice cells per
+ * channel, smoothstepped, so bilinear sampling never shows an edge). R + G = two macro fields (colour patches), B = a mid
+ * field, A = the finest (still soft) field. The shader reads each channel on its own turned world scale, so nothing repeats
+ * together. 64 px RGBA = 16 KB (+ mips ~21 KB). */
+export const CALM_RES = 64
+export const CALM_CELLS = [4, 4, 6, 8] as const
+export function calmNoise(res = CALM_RES, seed = 4286): Uint8Array {
+  const out = new Uint8Array(res * res * 4)
+  for (let j = 0; j < res; j++) for (let i = 0; i < res; i++) {
+    const u = i / res, v = j / res, o = (j * res + i) * 4
+    for (let k = 0; k < 4; k++) {
+      const c = CALM_CELLS[k]
+      // one octave + a quarter of the next, renormalised to fill 0..255 evenly enough
+      const n = periodicNoise(u, v, c, seed + k * 101) * 0.8 + periodicNoise(u, v, c * 2, seed + k * 211) * 0.2
+      out[o + k] = Math.max(0, Math.min(255, Math.round(n * 255)))
+    }
+  }
+  return out
+}

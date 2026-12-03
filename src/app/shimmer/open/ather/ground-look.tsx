@@ -18,7 +18,7 @@ import { useSyncExternalStore } from 'react'
 import * as THREE from 'three'
 import { paintFor, TOP } from '../../voxel3d/tex/tiles'
 import { MAT } from '../../voxel/depth'
-import { defaultGrass2Weights, dominantShare, grass2Tint, grass2Url, WMAP_RES, WMAP_M } from './ground2-weights'
+import { calmNoise, CALM_RES, defaultGrass2Weights, dominantShare, groundCalm, grass2Tint, grass2Url, WMAP_RES, WMAP_M } from './ground2-weights'
 
 export type Look = 'flat' | 'toon' | 'tiles'
 export const LOOKS: Look[] = ['flat', 'toon', 'tiles']
@@ -173,6 +173,57 @@ const G2_BODY = [
   '  }',
 ].join('\n')
 
+// ── M286 s4a: CALM GROUND (?ground2=calm, default OFF for everyone; Alex 12-03 RESET) ──────────────────────────────
+// The ground must be the quietest thing on screen. Texture only, no blades. On TOP faces the tile's pixel pattern goes:
+// grass / loam / soil take no tile detail at all; path / stone / sand keep a BLURRED tile (3 mips down) at half contrast.
+// The base colour is the same mean the live look lands on (0.3 tile mean + 0.7 vertex colour), so each biome keeps its
+// colour; on it go (1) two MACRO noise fields (~15-25 m patches) that nudge hue between three close greens (warm / base /
+// cool) and brightness a few percent, (2) two soft mid fields (~4-9 m) at low amplitude, all read from ONE 64 px noise
+// texture on turned world scales (no tile lattice, so no visible repeat), and (3) a gentle tone change with distance
+// (desaturate + cool a little past ~30 m). Cliff skirts keep today's tiles. Docs: docs/looks/m286-calm-2026-12-03/notes.md.
+export const GROUND_CALM = typeof window !== 'undefined' ? (() => { try { return groundCalm(new URLSearchParams(location.search).get('ground2')) } catch { return false } })() : false
+const CU = {
+  uCalm: { value: 1 },
+  uCalmNoise: { value: null as THREE.DataTexture | null },
+}
+function calmTexture() {
+  if (CU.uCalmNoise.value) return
+  const tex = new THREE.DataTexture(calmNoise(), CALM_RES, CALM_RES, THREE.RGBAFormat)
+  tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.needsUpdate = true
+  CU.uCalmNoise.value = tex
+  if (typeof window !== 'undefined') (window as unknown as { __groundCalm?: unknown }).__groundCalm = { px: CALM_RES, bytes: CALM_RES * CALM_RES * 4,
+    /** same-page A/B for the check: calm off (today's tiles) without a reload */ on: (v: boolean) => { CU.uCalm.value = v ? 1 : 0 } }
+}
+const CALM_DECL = '\nuniform float uCalm;\nuniform sampler2D uCalmNoise;\n' +
+  'vec2 cr(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }\n'
+// replaces F_TILE's mix line (p, f, gn, L, t, tinted, W in scope)
+const CALM_MIX = [
+  '  if (uCalm > 0.5 && abs(gn.y) > 0.5) {',
+  '    vec2 wp = vWPos.xz;',
+  '    vec3 base = mix(uMean[L], diffuseColor.rgb, uTint);',
+  // grass (0), loam (1), soil (5): no tile detail; path / stone / sand: the tile 3 mips down at half contrast
+  '    float det = 1.0;',
+  '    if (L >= 2 && L <= 4) { vec4 tb = textureGrad(uTiles, vec3(f, float(L)), dFdx(p) * 8.0, dFdy(p) * 8.0); det = mix(1.0, dot(tb.rgb, W) / max(dot(uMean[L], W), 1e-3), 0.5); }',
+  '    float m1 = texture(uCalmNoise, wp / 97.0).r;',
+  '    float m2 = texture(uCalmNoise, cr(wp, 0.83) / 61.0 + vec2(0.37, 0.11)).g;',
+  '    float d1 = texture(uCalmNoise, cr(wp, 2.11) / 37.0 + vec2(0.71, 0.53)).b;',
+  '    float d2 = texture(uCalmNoise, cr(wp, 1.37) / 29.0 + vec2(0.19, 0.83)).a;',
+  // hue: three close greens (warm-yellow / base / cool); grass takes the full nudge, the rest a third of it
+  '    float hk = L == 0 ? 1.0 : 0.35;',
+  '    float h = smoothstep(0.2, 0.8, m1);',
+  '    vec3 hue = mix(vec3(1.05, 1.01, 0.88), vec3(0.95, 1.0, 1.06), h);',
+  '    vec3 col = base * mix(vec3(1.0), hue, hk);',
+  // brightness: macro +-6%, mid +-3% (no high frequency)
+  '    col *= 1.0 + (m2 - 0.5) * 0.12 + ((d1 - 0.5) * 0.6 + (d2 - 0.5) * 0.4) * 0.06;',
+  '    col *= det;',
+  // distance: a gentle tone change past ~30 m (desaturate a quarter, a touch cooler)
+  '    float fd = smoothstep(30.0, 140.0, distance(vWPos, cameraPosition)) * 0.25;',
+  '    col = mix(col, vec3(dot(col, W)) * vec3(0.97, 1.0, 1.05), fd);',
+  '    diffuseColor.rgb = col;',
+  '  } else {',
+].join('\n')   // + today's mix line (G2_MIX) + '}' at the splice
+
 // ── the material ─────────────────────────────────────────────────────────────────────────────────────────────
 // ⚠ No backticks inside the GLSL (a stray one ships a program that fails to link and draws nothing, light-glsl.ts).
 const V_DECL = '#include <common>\nattribute float aLayer;\nflat varying float vLayer;\nvarying vec3 vWPos;\n'
@@ -240,13 +291,15 @@ export function groundMaterial(l: Look): THREE.MeshLambertMaterial {
       s.uniforms.uMean = { value: T.mean }
       const g2 = GROUND2 && l === 'tiles'
       if (g2) { loadGrass2(); Object.assign(s.uniforms, G2U) }
+      const calm = GROUND_CALM && l === 'tiles'
+      if (calm) { calmTexture(); Object.assign(s.uniforms, CU) }
       s.vertexShader = s.vertexShader.replace('#include <common>', V_DECL).replace('#include <project_vertex>', V_BODY)
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', g2 ? F_DECL + G2_DECL : F_DECL)
-        .replace('#include <color_fragment>', g2 ? F_TILE.replace(G2_AT, G2_AT + '\n' + G2_BODY).replace(G2_MIX, G2_MIX.replace('uTint', 'g2Tint')) : F_TILE)
+        .replace('#include <common>', g2 ? F_DECL + G2_DECL : calm ? F_DECL + CALM_DECL : F_DECL)
+        .replace('#include <color_fragment>', g2 ? F_TILE.replace(G2_AT, G2_AT + '\n' + G2_BODY).replace(G2_MIX, G2_MIX.replace('uTint', 'g2Tint')) : calm ? F_TILE.replace(G2_MIX, CALM_MIX + '\n' + G2_MIX + '\n  }') : F_TILE)
         .replace('vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;', F_LIGHT)
     }
-    m.customProgramCacheKey = () => `ground-${l}${GROUND2 && l === 'tiles' ? '-g2' : ''}`
+    m.customProgramCacheKey = () => `ground-${l}${GROUND2 && l === 'tiles' ? '-g2' : GROUND_CALM && l === 'tiles' ? '-calm' : ''}`
   }
   mats.set(l, m)
   return m
