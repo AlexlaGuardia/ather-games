@@ -1,5 +1,6 @@
 // Magi deck GRID rule (BETA M390 s2) — run: npx tsx src/app/magii/lib/deck-grid.test.ts
-import { GRID, STARTER_GRID, clearSlot, emptyGrid, filled, gridErrors, gridFromCards, gridToCards, ownsFrom, place, placeError, rowRune, slotElement, type Grid } from './deck-grid'
+import { readFileSync } from 'node:fs'
+import { DECK_LINES, GRID, STARTER_GRID, clearSlot, emptyGrid, filled, gridErrors, gridFromCards, gridToCards, ownsFrom, place, placeError, rowRune, slotElement, type Grid } from './deck-grid'
 import { STARTER, deckSize } from './deck'
 import { buildDeckFromList } from './deck'
 import { makeRng } from './rng'
@@ -61,6 +62,17 @@ ok(gridErrors('x', none).length > 0 && gridErrors(null, none).length > 0, 'junk 
 // an s1 saved list maps back to a grid when it fits
 ok(JSON.stringify(gridToCards(gridFromCards(STARTER)!)) === JSON.stringify(STARTER), 's1 starter list -> grid')
 ok(gridFromCards([{ id: STARTER[0].id, n: 96 }]) === null, 'an s1 list that does not fit -> null')
+
+// SIGNED lines word for word (athernyx 0b505e0)
+{
+  const canon = readFileSync('/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-03g.md', 'utf8')
+  const row = (id: string) => canon.split('\n').find(l => l.startsWith(`| \`${id}\``))?.split('|').map(c => c.trim()) ?? []
+  ok(row('deck.err.notsaved')[4] === DECK_LINES.notSaved, `★ signed: ${DECK_LINES.notSaved}`)
+  ok(row('deck.err.total')[4] === DECK_LINES.total(0, 0).replace('0 cards', '{size} cards').replace('has 0', 'has {n}'), `★ signed: ${row('deck.err.total')[4]}`)
+  ok(row('deck.err.unknown')[4] === DECK_LINES.unknown, `★ signed: ${DECK_LINES.unknown}`)
+  ok(row('deck.build')[4] === 'Build a deck', 'signed: Build a deck')
+  ok(gridErrors(breakAt(5, null), none)[0] === 'A deck is 24 cards. This one has 23.', 'the empty-slot error is the signed total line')
+}
 
 console.log(failures ? `\n${failures} FAILED, ${passes} passed` : `\nALL PASS (${passes})`)
 if (failures) process.exit(1)

@@ -22,6 +22,14 @@ import { DECK, HOUSE_IDS, canonical, type DeckLine } from './deck'
 export const ELEMENT_ORDER: readonly Element[] = ['Mana', 'Storm', 'Earth', 'Water']
 export const GRID = { rows: 2, cols: 3, perElement: 6, slots: 24, copies: DECK.maxCopies } as const
 
+/** SIGNED player-read lines (athernyx 0b505e0, CANON/game/shimmer-lines-batch-2026-12-03g.md MAIN), word for word.
+ *  deck-grid.test.ts reads the canon file. The grid's own refusal lines below (row / element / owned) are placeholders for @lark. */
+export const DECK_LINES = {
+  notSaved: 'The deck did not save. Try again.',
+  total: (size: number, n: number) => `A deck is ${size} cards. This one has ${n}.`,
+  unknown: 'That card is not in the pool.',
+} as const
+
 export interface GridSlot { id: string; finish: Finish }
 export type Grid = (GridSlot | null)[]
 
@@ -50,7 +58,7 @@ export function ownsFrom(collection: readonly { id: string; finish: string; n: n
 /** why `slot` may NOT go into grid slot i (null = it may). Ignores what slot i holds now. */
 export function placeError(grid: Grid, i: number, slot: GridSlot, owns?: Owns): string | null {
   const p = poolCard(slot.id)
-  if (!p) return `Unknown card ${String(slot.id)}.`
+  if (!p) return DECK_LINES.unknown
   if (!FINISHES.includes(slot.finish)) return `Unknown finish ${String(slot.finish)}.`
   if (owns && !owns(slot.id, slot.finish)) return `You do not own ${slot.id} (${slot.finish}).`
   const el = slotElement(i)
@@ -70,12 +78,15 @@ export const filled = (grid: Grid) => grid.filter(Boolean).length
 
 /** every reason a grid is not a saveable deck (empty = legal). Never trusts the shape it is given. */
 export function gridErrors(grid: unknown, owns: Owns): string[] {
-  if (!Array.isArray(grid) || grid.length !== GRID.slots) return [`A deck is ${GRID.slots} slots.`]
-  const errs: string[] = []
+  if (!Array.isArray(grid)) return [DECK_LINES.notSaved]
+  if (grid.length !== GRID.slots) return [DECK_LINES.total(GRID.slots, grid.length)]
+  const empty = grid.filter(s => !s).length
+  const errs: string[] = empty ? [DECK_LINES.total(GRID.slots, GRID.slots - empty)] : []
   const built: Grid = emptyGrid()
   for (let i = 0; i < GRID.slots; i++) {
     const s = grid[i] as Record<string, unknown> | null
-    if (!s || typeof s !== 'object') { errs.push(`Slot ${i + 1} is empty.`); continue }
+    if (!s) continue
+    if (typeof s !== 'object') { errs.push(`Slot ${i + 1}: bad card.`); continue }
     if (Object.keys(s).some(k => k !== 'id' && k !== 'finish')) { errs.push(`Slot ${i + 1}: unknown field.`); continue }
     const slot = { id: s.id, finish: s.finish } as GridSlot
     if (typeof slot.id !== 'string' || typeof slot.finish !== 'string') { errs.push(`Slot ${i + 1}: bad card.`); continue }

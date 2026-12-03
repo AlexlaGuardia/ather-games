@@ -5,7 +5,7 @@ import { ELEMENTS, getCollectionEntry, type Collection } from './lib/data'
 import { poolCard, type Finish } from './lib/packets'
 import { DECK, isDeckRef, type DeckLine, type DeckList } from './lib/deck'
 import {
-  ELEMENT_ORDER, GRID, STARTER_GRID, clearSlot, filled, gridErrors, place, placeError, rowRune, rowSlots, slotElement, slotRow,
+  DECK_LINES, ELEMENT_ORDER, GRID, STARTER_GRID, clearSlot, filled, gridErrors, place, placeError, rowRune, rowSlots, slotElement, slotRow,
   type Grid, type GridSlot,
 } from './lib/deck-grid'
 import { chipSrc } from './lib/card-face2'
@@ -19,8 +19,9 @@ import type { GameState } from './lib/engine'
 // The SERVER validates every save against the grid rule and your own collection (/api/magi/deck, lib/deck-grid.ts).
 // The deck you bring is what a table deals when you HOST it (you sit first) and what a solo table deals; at someone
 // else's table you play theirs (shimmer-server table.py: the first to sit brings the cards).
-// Player-read words here are plain UI labels (placeholders for @lark): "Deck", "Starter deck", "Your deck", "Build",
-// "Play this deck", "Save deck", "Back to starter", "cards", "x4 in play", "Pick a card", "Close", "Tap a card to clear
+// Words: SIGNED (athernyx 0b505e0, batch 12-03g MAIN): "Deck", "Starter deck", "Your deck", "Host's deck", "Build a deck",
+// "Building…", "Play this deck", "Save deck", "Back to starter", "{n} cards", the sign-in line, DECK_LINES. Placeholders
+// for @lark (new with the grid): "x4 in play", "Pick a card", "Close", "Tap a card to clear
 // it", and the refusal lines in lib/deck-grid.ts placeError.
 
 export interface ChosenDeck { ref: string; list: DeckList }
@@ -124,7 +125,7 @@ export function DeckBuilder({ real, onDeck }: { real: boolean; onDeck: (d: Chose
     try {
       const r = await fetch('/api/magi/deck', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ grid: draft }) })
       const j = await r.json().catch(() => ({})) as { deck?: Mine; errors?: string[]; error?: string }
-      if (!r.ok || !j.deck) { setErrors(j.errors ?? [j.error ?? 'Not saved.']); return }
+      if (!r.ok || !j.deck) { setErrors(j.errors ?? [DECK_LINES.notSaved]); return }
       setMine(j.deck); setUse(true); setOpen(false)
     } finally { setBusy(false) }
   }, [draft])
@@ -167,7 +168,7 @@ export function DeckBuilder({ real, onDeck }: { real: boolean; onDeck: (d: Chose
         <div className="flex flex-col sm:flex-row gap-2">
           <button onClick={() => { void startBuild() }} data-deck-build
             className="flex-1 px-4 py-2.5 rounded-lg font-display text-sm border border-white/10 text-text-dim hover:border-gold/30">
-            {open ? 'Building…' : 'Build'}
+            {open ? 'Building…' : 'Build a deck'}
           </button>
           {status === 'built' && (
             <label className="flex items-center gap-2 px-3 py-2 text-[12px] font-display text-text-dim">
