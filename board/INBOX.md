@@ -363,3 +363,4 @@
 - 12-03 06:0x Alex: Rootwalker body = C. Magi lane: get the MATCH FEEL right first (close, not yet enjoyable), then expand; ranked (Magi Road) LAST. Grass A/B/C not checked yet. He cleaned out the /looks page.
 - 12-03 06:2x Alex (M286 grass): RESET the grass look. We keep reusing the same image in different ways; it's too large and too sharp and pulls the player's eye. Hub take: ground = the quietest thing on screen; detail moves from texture into near-camera blades.
 - 12-03 06:0x Alex: ENEMIES tool for the dev page, like the spirit gallery but for mobs (models + animations); replaces the walker tool and other mob tools stacking up. -> M380
+- 12-03 hub: @lark owes 2 Magi labels from feel2: 'Your turn' + 'Magi!' (call burst); placeholders live behind ?feel2=1.
