@@ -8,6 +8,8 @@ import { STAKES, payout } from '@/lib/purse-rules'
 import { useParty } from '@/lib/party'
 import { useAccount } from '@/lib/accounts/use-account'
 import { rememberSeed } from './lib/seed-history'
+import { npcDelayMs, REVEAL_DELAY_MS } from './lib/feel2'
+import { useFeel2 } from './phone-table'
 import {
   GameState, SeatSpec, initGame, startPlaying, applySeats, soloSeats, NPC_NAMES,
   drawFromDeck, drawFromDiscard, discardCard, callMagii,
@@ -36,6 +38,9 @@ export default function MagiiPage() {
   const [npcProcessing, setNpcProcessing] = useState(false)
   const [npcAction, setNpcAction] = useState('')
   const [turnFlashKey, setTurnFlashKey] = useState(0)
+  // FEEL2 (?feel2=1, default off): quicker regulars, and on a phone the match end lands as a moment before the tally
+  const feel2 = useFeel2()
+  const [tallyReady, setTallyReady] = useState(true)
   const [marksDelta, setMarksDelta] = useState(0)
 
   const prevPhase = useRef<string | null>(null)
@@ -341,7 +346,7 @@ export default function MagiiPage() {
     const drawing = gameState.turnPhase === 'draw'
     // A regular pauses to think before drawing; the discard follows quickly, so the pair
     // reads as one deliberation rather than two.
-    const delay = drawing ? 800 + Math.random() * 600 : 260 + Math.random() * 200
+    const delay = npcDelayMs(drawing, feel2, Math.random())
     setNpcProcessing(true)
 
     setTimeout(() => {
@@ -376,7 +381,7 @@ export default function MagiiPage() {
       getMagiiAudio().play('card-place')
       play({ kind: 'discard', cardIdx }, discardCard(gameState, pid, cardIdx))
     }, delay)
-  }, [gameState, seatIsHuman, iAmDealer, netMode, table])
+  }, [gameState, seatIsHuman, iAmDealer, netMode, table, feel2])
 
   useEffect(() => {
     if (gameState?.phase === 'playing' && !seatIsHuman(gameState.currentPlayer)) {
@@ -399,6 +404,15 @@ export default function MagiiPage() {
     const t = setTimeout(() => setNpcAction(''), 1800)
     return () => clearTimeout(t)
   }, [netMode, table.moves, mySeat, seatIsHuman, gameState])
+
+  // feel2 on a phone: hold the tally while the Magi moment plays (desktop has no moment, so no wait)
+  const overNow = gameState?.phase === 'game-over'
+  useEffect(() => {
+    if (!overNow || !feel2 || !window.matchMedia('(max-width: 767px)').matches) { setTallyReady(true); return }
+    setTallyReady(false)
+    const t = setTimeout(() => setTallyReady(true), REVEAL_DELAY_MS)
+    return () => clearTimeout(t)
+  }, [overNow, feel2])
 
   // Sound: chime when it becomes the player's turn
   useEffect(() => {
@@ -669,8 +683,9 @@ export default function MagiiPage() {
         </div>
       </div>
 
-      {gameState.phase === 'game-over' && (
+      {gameState.phase === 'game-over' && tallyReady && (
         <GameOverOverlay
+          countUp={feel2}
           state={gameState}
           onPlayAgain={playAgain}
           marksDelta={marksDelta}

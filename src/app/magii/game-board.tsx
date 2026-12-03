@@ -19,6 +19,7 @@ import { getMagiiAudio } from './lib/audio'
 import { getSpiritImage, getRuneImage } from './lib/card-art'
 import { CardBack2, BACK_DIMS, CardFace2, useCards2 } from './card-face2'
 import { PhoneTable } from './phone-table'
+import { tallyAt } from './lib/feel2'
 
 // --- Hand Sorting & Set Detection ---
 
@@ -539,8 +540,10 @@ function GameLog({ log }: { log: string[] }) {
 
 // --- Game Over Overlay ---
 
-export function GameOverOverlay({ state, onPlayAgain, marksDelta, walletBalance, seat = 0, unit = 'Marks' }: {
+export function GameOverOverlay({ state, onPlayAgain, marksDelta, walletBalance, seat = 0, unit = 'Marks', countUp = false }: {
   state: GameState; onPlayAgain: () => void; marksDelta?: number; walletBalance?: number; unit?: string
+  /** feel2: the scores count up row by row and the winner's row lands last with a pop. */
+  countUp?: boolean
   /** Which chair is the reader's. Everyone at a networked table is `isHuman`, so the seat
    *  index is the only thing that can answer "did I win" — asking `isHuman` would show
    *  Victory! to all four players at once. */
@@ -551,6 +554,17 @@ export function GameOverOverlay({ state, onPlayAgain, marksDelta, walletBalance,
   const caller = state.calledBy !== null ? state.players[state.calledBy] : null
   const falseCallerIdx = state.scores.findIndex(s => s === -50)
   const falseCaller = falseCallerIdx >= 0 ? state.players[falseCallerIdx] : null
+  const [t, setT] = useState(countUp ? 0 : 1e9)
+  useEffect(() => {
+    if (!countUp) return
+    const t0 = performance.now()
+    let raf = 0
+    const step = () => { const e = performance.now() - t0; setT(e); if (e < 2000) raf = requestAnimationFrame(step) }
+    raf = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(raf)
+  }, [countUp])
+  const rowStart = (i: number) => 250 + i * 180
+  const settled = t >= rowStart(3) + 700
 
   return (
     <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 px-4 magii-game-over">
@@ -567,8 +581,9 @@ export function GameOverOverlay({ state, onPlayAgain, marksDelta, walletBalance,
         </p>
         <div className="space-y-2">
           {state.players.map((p, i) => (
-            <div key={i} className={`flex items-center justify-between px-4 py-2.5 rounded-lg
-              ${i === state.winner ? 'bg-gold/10 border border-gold/25' : 'bg-black/20 border border-white/5'}`}>
+            <div key={i} data-testid="magi-tally-row" className={`flex items-center justify-between px-4 py-2.5 rounded-lg transition-all duration-300
+              ${i === state.winner && settled ? 'bg-gold/10 border border-gold/25' : 'bg-black/20 border border-white/5'}
+              ${countUp && i === state.winner && settled ? 'scale-[1.04] shadow-lg shadow-gold/20' : ''}`}>
               <div>
                 <span className="font-display font-semibold text-text text-sm">{p.name}</span>
                 {p.doubled && <span className="text-gold text-[10px] ml-2">2x</span>}
@@ -587,7 +602,7 @@ export function GameOverOverlay({ state, onPlayAgain, marksDelta, walletBalance,
                   </div>
                 )}
                 <span className="font-display font-bold text-lg" style={{ color: i === state.winner ? '#d4a843' : undefined }}>
-                  {state.scores[i]}
+                  {countUp ? tallyAt(state.scores[i], t, rowStart(i), 700) : state.scores[i]}
                 </span>
               </div>
             </div>

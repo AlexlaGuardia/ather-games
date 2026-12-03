@@ -13,12 +13,73 @@
 //     each group stepped so the front card shows whole and the two behind show a strip each,
 //     running off the bottom edge.
 
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 import type { GameState, Player } from './lib/engine'
 import { canCallMagii, getAvailableDiscardPiles } from './lib/engine'
 import { groupHandInThrees } from './lib/hand-groups'
 import { Card } from './game-board'
 import { CardBack2, useCards2 } from './card-face2'
+import { parseFeel2, pendingSource, buzz } from './lib/feel2'
+
+// ── FEEL2 (Alex 12-03, behind ?feel2=1; default OFF = the table exactly as before) ─────────────────────────────
+// card motion (draw flips into PENDING, a taken discard flies in from its seat, discards fly to the pile and land,
+// the pending card slides into the hand), spring lift on pick, a your-turn pop, the acting seat lit, a short buzz on
+// Android, and the Magi call landing as a moment before the tally.
+let f2Cache: { search: string; on: boolean } | null = null
+const f2Snap = () => {
+  const s = window.location.search
+  if (!f2Cache || f2Cache.search !== s) f2Cache = { search: s, on: parseFeel2(s) }
+  return f2Cache.on
+}
+const noSub = () => () => {}
+/** ?feel2=1 once on the client (OFF during SSR so hydration matches). */
+export function useFeel2(): boolean { return useSyncExternalStore(noSub, f2Snap, () => false) }
+
+type Pt = { x: number; y: number }
+const centre = (el: Element | null): Pt | null => {
+  if (!el) return null
+  const r = el.getBoundingClientRect()
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+}
+const EASE_OUT = 'cubic-bezier(.2,.8,.2,1)'
+
+/** Plays one entrance when `k` changes (or on mount): flies from `from` (a screen point), or flips over, or drops in
+ *  by a fixed offset. Off (`on` false) it is a plain wrapper. WAAPI on an inner div so it never fights the parent's
+ *  own transform (selection lift, rotated side seats). */
+function FlyIn({ on, k, from, flip, drop, children }: {
+  on: boolean; k: string; from?: Pt | null; flip?: boolean; drop?: Pt; children: ReactNode
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!on || !el || typeof el.animate !== 'function') return
+    const me = centre(el)
+    let frames: Keyframe[] | null = null
+    if (from && me) {
+      const dx = from.x - me.x, dy = from.y - me.y
+      frames = [
+        { transform: `translate(${dx}px,${dy}px) scale(.92) rotate(${dx > 0 ? 8 : -8}deg)`, opacity: 0.85 },
+        { transform: 'translate(0,0) scale(1.1) rotate(0deg)', opacity: 1, offset: 0.72 },
+        { transform: 'none', opacity: 1 },
+      ]
+    } else if (flip) {
+      frames = [
+        { transform: 'perspective(500px) rotateY(90deg) scale(.86)', filter: 'brightness(1.8)' },
+        { transform: 'perspective(500px) rotateY(0deg) scale(1.1)', filter: 'brightness(1.25)', offset: 0.65 },
+        { transform: 'none', filter: 'none' },
+      ]
+    } else if (drop) {
+      frames = [
+        { transform: `translate(${drop.x}px,${drop.y}px) scale(1.15)`, opacity: 0 },
+        { transform: 'translate(0,0) scale(1.06)', opacity: 1, offset: 0.7 },
+        { transform: 'none', opacity: 1 },
+      ]
+    }
+    if (frames) el.animate(frames, { duration: from ? 340 : 300, easing: EASE_OUT })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [on, k])
+  return <div ref={ref} data-f2-k={on ? k : undefined}>{children}</div>
+}
 
 const MD_W = 96, MD_H = 132
 const SET_COLORS = { triad: '#d4a843', spectrum: '#8b5cf6' }
@@ -49,9 +110,9 @@ function DeckBack({ w }: { w: number }) {
 }
 
 /** One other player's discard spot. `turn` = degrees (the side seats lie landscape). */
-function SeatDiscard({ player, seatIdx, active, canTake, onTake, turn, w, style, where }: {
+function SeatDiscard({ player, seatIdx, active, canTake, onTake, turn, w, style, where, feel2 }: {
   player: Player; seatIdx: number; active: boolean; canTake: boolean; onTake: () => void
-  turn: number; w: number; style: CSSProperties; where: 'left' | 'top' | 'right'
+  turn: number; w: number; style: CSSProperties; where: 'left' | 'top' | 'right'; feel2: boolean
 }) {
   const top = player.discardPile.at(-1) ?? null
   const h = Math.round(MD_H * w / MD_W)
@@ -60,17 +121,21 @@ function SeatDiscard({ player, seatIdx, active, canTake, onTake, turn, w, style,
   return (
     <div className="absolute flex flex-col items-center gap-1" style={style} data-testid="m376-seat-discard" data-where={where} data-seat={seatIdx}>
       <div className={`px-2 py-0.5 rounded-full text-[10px] font-display font-semibold whitespace-nowrap
-        ${active ? 'bg-gold/15 text-gold border border-gold/30' : 'bg-black/30 text-text-dim border border-white/5'}`}>
+        ${active ? 'bg-gold/15 text-gold border border-gold/30' : 'bg-black/30 text-text-dim border border-white/5'}
+        ${feel2 ? 'transition-all duration-200' : ''} ${feel2 && active ? 'f2-seat-active scale-110' : ''}`}>
         {player.isHuman && <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400/80 mr-1 align-middle" />}
         {player.name}
         {player.doubled && <span className="text-gold text-[9px] ml-1">2x</span>}
         <span className="text-text-faint/50 ml-1">{player.hand.length}</span>
+        {feel2 && active && <span className="f2-dots ml-1" data-testid="f2-thinking"><i /><i /><i /></span>}
       </div>
       <div style={{ width: boxW, height: boxH, position: 'relative' }}
         className={canTake ? 'rounded-md ring-2 ring-gold/60 magii-glow' : ''}>
         <div style={{ position: 'absolute', left: (boxW - w) / 2, top: (boxH - h) / 2, transform: turn ? `rotate(${turn}deg)` : undefined }}>
           {top ? (
-            <ScaledCard w={w}><Card card={top} size="md" onClick={canTake ? onTake : undefined} selected={canTake} /></ScaledCard>
+            <FlyIn on={feel2} k={top.id} drop={{ x: 0, y: turn ? 46 : -46 }}>
+              <ScaledCard w={w}><Card card={top} size="md" onClick={canTake ? onTake : undefined} selected={canTake} /></ScaledCard>
+            </FlyIn>
           ) : (
             <div className="rounded-md border border-dashed border-white/10" style={{ width: w, height: h }} />
           )}
@@ -103,11 +168,35 @@ export function PhoneTable({
   const handIdx = useMemo(() => me.hand.map((_, i) => i).filter(i => i !== pendingIdx), [me.hand, pendingIdx])
   const groups = useMemo(() => groupHandInThrees(me.hand, handIdx), [me.hand, handIdx])
 
+  const feel2 = useFeel2()
   const [sel, setSel] = useState<number | null>(null)
   useEffect(() => { setSel(null) }, [me.hand.length, isDiscardPhase])
+  // feel2: where the discarded card left from (it flies to your pile), and the pending card that joins the hand
+  const discardFrom = useRef<Pt | null>(null)
+  const joinFrom = useRef<{ id: string; pt: Pt | null } | null>(null)
   const tapCard = (i: number) => {
-    if (isDiscardPhase && sel === i) { onDiscard(i); setSel(null) } else setSel(p => (p === i ? null : i))
+    if (isDiscardPhase && sel === i) {
+      if (feel2) {
+        const q = (x: string) => document.querySelector(x)
+        discardFrom.current = centre(i === pendingIdx ? q('[data-testid="magii-pending-card"]') : q(`[data-testid="magii-hand-card"][data-idx="${i}"]`))
+        joinFrom.current = i !== pendingIdx && pendCard ? { id: pendCard.id, pt: centre(q('[data-testid="magii-pending-card"]')) } : null
+        buzz(14)
+      }
+      onDiscard(i); setSel(null)
+    } else {
+      if (feel2) buzz(6)
+      setSel(p => (p === i ? null : i))
+    }
   }
+  // feel2: each seat's discard top as of the last render, so a card that just reached PENDING knows which seat it left
+  const tops = state.players.map(p => p.discardPile.at(-1)?.id ?? null)
+  const prevTops = useRef<(string | null)[]>(tops)
+  useEffect(() => { prevTops.current = tops })
+  useEffect(() => { if (feel2 && turnFlashKey) buzz(10) }, [feel2, turnFlashKey])
+  // the fly-from points are one-shot: spent by the entrance they were taken for, so a later change (a regular taking
+  // your discard back off the pile) does not fly from a stale spot
+  useEffect(() => { discardFrom.current = null }, [me.discardPile.length])
+  useEffect(() => { joinFrom.current = null }, [me.hand.length, pendingIdx])
 
   const [menuOpen, setMenuOpen] = useState(false)
   const [vw, setVw] = useState(390)
@@ -130,9 +219,14 @@ export function PhoneTable({
 
   const DISC_W = 64, PEND_W = 74
   const pendCard = pendingIdx !== null ? me.hand[pendingIdx] : null
+  // feel2: a taken discard flies in from its seat; a deck draw flips over in place
+  const pendSrc = feel2 && pendCard ? pendingSource(prevTops.current, pendCard.id, seat) : null
+  const pendFrom = pendSrc !== null && typeof document !== 'undefined'
+    ? centre(document.querySelector(`[data-testid="m376-seat-discard"][data-seat="${pendSrc}"] > div:last-child`)) : null
 
   return (
-    <div className="magii-table fixed inset-0 z-40 overflow-hidden" data-testid="m376-phone-table">
+    <div className="magii-table fixed inset-0 z-40 overflow-hidden" data-testid="m376-phone-table" data-feel2={feel2 ? '1' : undefined}>
+      {feel2 && <style>{F2_CSS}</style>}
       <div className="magii-table-circuits" />
       <div className="magii-table-nodes" />
       <div className="magii-table-rune" />
@@ -140,6 +234,12 @@ export function PhoneTable({
       {turnFlashKey !== undefined && turnFlashKey > 0 && (
         <div key={turnFlashKey} className="absolute inset-0 pointer-events-none magii-your-turn z-30" />
       )}
+      {feel2 && turnFlashKey !== undefined && turnFlashKey > 0 && state.phase === 'playing' && (
+        <div key={`yt${turnFlashKey}`} className="absolute left-1/2 top-[46%] z-30 pointer-events-none f2-your-turn" data-testid="f2-your-turn">
+          <span className="px-5 py-2 rounded-full bg-black/70 border border-gold/50 text-gold font-display font-bold text-base whitespace-nowrap">Your turn</span>
+        </div>
+      )}
+      {feel2 && state.phase === 'game-over' && <MagiMoment state={state} seat={seat} />}
 
       {/* top-left: you */}
       <div className="absolute left-3 top-2 z-20 flex flex-col items-start gap-1" data-testid="m376-me">
@@ -183,7 +283,7 @@ export function PhoneTable({
       ].map(o => (
         <SeatDiscard key={o.s} player={state.players[o.s]} seatIdx={o.s} where={o.where} turn={o.turn} w={DISC_W} style={o.style}
           active={state.currentPlayer === o.s && state.phase === 'playing'}
-          canTake={availableDiscards.includes(o.s)} onTake={() => onDrawDiscard(o.s)} />
+          canTake={availableDiscards.includes(o.s)} onTake={() => { if (feel2) buzz(8); onDrawDiscard(o.s) }} feel2={feel2} />
       ))}
 
       {/* your discard, centre-low */}
@@ -191,7 +291,11 @@ export function PhoneTable({
         style={{ left: '50%', transform: 'translateX(-50%)', bottom: HAND_H + 150 }}>
         <span className="text-[9px] text-text-faint/50 font-display">Your discard</span>
         {me.discardPile.length ? (
-          <ScaledCard w={DISC_W}><Card card={me.discardPile.at(-1)!} size="md" /></ScaledCard>
+          <FlyIn on={feel2} k={me.discardPile.at(-1)!.id} from={discardFrom.current}>
+            <div key={feel2 ? me.discardPile.at(-1)!.id : undefined} className={feel2 ? 'f2-land rounded-md' : undefined}>
+              <ScaledCard w={DISC_W}><Card card={me.discardPile.at(-1)!} size="md" /></ScaledCard>
+            </div>
+          </FlyIn>
         ) : (
           <div className="rounded-md border border-dashed border-white/10" style={{ width: DISC_W, height: Math.round(MD_H * DISC_W / MD_W) }} />
         )}
@@ -204,8 +308,10 @@ export function PhoneTable({
         </span>
         {pendCard ? (
           <div data-testid="magii-pending-card" data-card={pendCard.id}
-            className={`relative transition-transform duration-150 ${sel === pendingIdx ? '-translate-y-3' : ''}`}>
-            <ScaledCard w={PEND_W}><Card card={pendCard} size="md" selected={sel === pendingIdx} onClick={() => tapCard(pendingIdx!)} /></ScaledCard>
+            className={`relative ${feel2 ? 'f2-spring' : 'transition-transform duration-150'} ${sel === pendingIdx ? (feel2 ? '-translate-y-4 scale-105' : '-translate-y-3') : ''}`}>
+            <FlyIn on={feel2} k={pendCard.id} flip={pendFrom === null} from={pendFrom}>
+              <ScaledCard w={PEND_W}><Card card={pendCard} size="md" selected={sel === pendingIdx} onClick={() => tapCard(pendingIdx!)} /></ScaledCard>
+            </FlyIn>
             {sel === pendingIdx && (
               <span className="absolute -top-5 left-1/2 -translate-x-1/2 text-[9px] font-display text-gold bg-black/70 px-1.5 py-0.5 rounded whitespace-nowrap pointer-events-none">tap to discard</span>
             )}
@@ -226,7 +332,7 @@ export function PhoneTable({
         )}
         {isDiscardPhase && (
           <>
-            <button onClick={onCallMagii} data-testid="m376-call"
+            <button onClick={() => { if (feel2) buzz([20, 30, 20]); onCallMagii() }} data-testid="m376-call"
               className={`px-5 py-3 rounded-lg font-display font-bold text-sm
                 ${handComplete ? 'bg-gold text-black shadow-lg shadow-gold/30 magii-glow' : 'bg-black/40 border border-white/10 text-text-faint'}`}>
               Call Magi
@@ -255,9 +361,12 @@ export function PhoneTable({
                 const back = g.idx.length - 1 - k // 0 = front card
                 return (
                   <div key={me.hand[i].id} data-testid="magii-hand-card" data-idx={i} data-card={me.hand[i].id}
-                    className="absolute transition-transform duration-150"
-                    style={{ left: left0 + k * strip, top: back * STEP_Y, zIndex: isSel ? 40 : 10 + k, transform: isSel ? 'translateY(-26px)' : undefined }}>
-                    <ScaledCard w={CARD_W}><Card card={me.hand[i]} size="md" selected={isSel} onClick={() => tapCard(i)} /></ScaledCard>
+                    className={feel2 ? 'absolute f2-spring f2-slide' : 'absolute transition-transform duration-150'}
+                    style={{ left: left0 + k * strip, top: back * STEP_Y, zIndex: isSel ? 40 : 10 + k,
+                      transform: isSel ? (feel2 ? 'translateY(-32px) scale(1.07)' : 'translateY(-26px)') : undefined }}>
+                    <FlyIn on={feel2} k={me.hand[i].id} from={joinFrom.current?.id === me.hand[i].id ? joinFrom.current.pt : null}>
+                      <ScaledCard w={CARD_W}><Card card={me.hand[i]} size="md" selected={isSel} onClick={() => tapCard(i)} /></ScaledCard>
+                    </FlyIn>
                     {isSel && isDiscardPhase && (
                       <span className="absolute -top-5 left-1/2 -translate-x-1/2 text-[9px] font-display text-gold bg-black/70 px-1.5 py-0.5 rounded whitespace-nowrap pointer-events-none">tap to discard</span>
                     )}
@@ -268,6 +377,50 @@ export function PhoneTable({
           )
         })}
       </div>
+    </div>
+  )
+}
+
+// feel2 keyframes, scoped to the phone table (mounted only with ?feel2=1)
+const F2_CSS = `
+.f2-spring { transition: transform 240ms cubic-bezier(.34,1.56,.64,1); }
+.f2-slide { transition: transform 240ms cubic-bezier(.34,1.56,.64,1), left 260ms cubic-bezier(.2,.8,.2,1), top 260ms cubic-bezier(.2,.8,.2,1); }
+[data-feel2] [data-testid="magii-hand-card"] button:active, [data-feel2] [data-testid="magii-pending-card"] button:active { transform: scale(.96); }
+.f2-land { animation: f2-ring 620ms ease-out 260ms both; }
+@keyframes f2-ring { 0% { box-shadow: 0 0 0 0 rgba(212,168,67,.0); } 25% { box-shadow: 0 0 0 3px rgba(212,168,67,.75), 0 0 22px rgba(212,168,67,.45); } 100% { box-shadow: 0 0 0 0 rgba(212,168,67,0); } }
+.f2-seat-active { box-shadow: 0 0 14px rgba(212,168,67,.45); }
+.f2-dots { display: inline-flex; gap: 2px; vertical-align: middle; }
+.f2-dots i { width: 3px; height: 3px; border-radius: 50%; background: currentColor; animation: f2-dot 900ms ease-in-out infinite; }
+.f2-dots i:nth-child(2) { animation-delay: 150ms; } .f2-dots i:nth-child(3) { animation-delay: 300ms; }
+@keyframes f2-dot { 0%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-2px); } }
+.f2-your-turn { animation: f2-yt 1100ms cubic-bezier(.2,.8,.2,1) both; }
+@keyframes f2-yt { 0% { opacity: 0; transform: translate(-50%, 10px) scale(.7); } 18% { opacity: 1; transform: translate(-50%, 0) scale(1.08); } 30% { transform: translate(-50%, 0) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -12px) scale(1); } }
+.f2-magi { animation: f2-magi-bg 1500ms ease-out both; }
+@keyframes f2-magi-bg { 0% { background: rgba(0,0,0,0); } 20% { background: radial-gradient(circle at 50% 45%, rgba(212,168,67,.35), rgba(0,0,0,.55) 60%); } 100% { background: radial-gradient(circle at 50% 45%, rgba(212,168,67,.12), rgba(0,0,0,.7) 60%); } }
+.f2-magi-word { animation: f2-magi-word 1500ms cubic-bezier(.2,.8,.2,1) both; }
+@keyframes f2-magi-word { 0% { opacity: 0; transform: scale(2.2); letter-spacing: .4em; } 22% { opacity: 1; transform: scale(.95); letter-spacing: .08em; } 32% { transform: scale(1.04); } 42%, 100% { opacity: 1; transform: scale(1); letter-spacing: .08em; } }
+.f2-magi-ring { animation: f2-magi-ring 1100ms ease-out both; }
+@keyframes f2-magi-ring { 0% { opacity: .9; transform: translate(-50%,-50%) scale(.2); } 100% { opacity: 0; transform: translate(-50%,-50%) scale(2.4); } }
+`
+
+/** feel2: the match ends as a moment (who called, or the deck ran out) before the tally comes up. Uses the overlay's
+ *  own words ("called Magi!" is the toast's, "The deck ran out" the tally's). */
+function MagiMoment({ state, seat }: { state: GameState; seat: number }) {
+  useEffect(() => { buzz([25, 40, 25]) }, [])
+  const falseIdx = state.scores.findIndex(s => s === -50)
+  const who = state.calledBy ?? (falseIdx >= 0 ? falseIdx : null)
+  const name = who === null ? null : who === seat ? 'You' : state.players[who].name
+  return (
+    <div className="absolute inset-0 z-40 pointer-events-none f2-magi flex flex-col items-center justify-center" data-testid="f2-magi-moment">
+      <div className="absolute left-1/2 top-1/2 w-[260px] h-[260px] rounded-full border-2 border-gold/70 f2-magi-ring" />
+      {name ? (
+        <>
+          <span className="font-display font-bold text-gold text-6xl f2-magi-word" style={{ textShadow: '0 0 24px rgba(212,168,67,.6)' }}>Magi!</span>
+          <span className="mt-3 font-display text-text text-base f2-magi-word">{name} called Magi!</span>
+        </>
+      ) : (
+        <span className="font-display font-bold text-text text-2xl f2-magi-word">The deck ran out</span>
+      )}
     </div>
   )
 }
