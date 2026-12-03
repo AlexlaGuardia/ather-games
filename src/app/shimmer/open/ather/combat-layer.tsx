@@ -15,7 +15,8 @@ import { armedGun, sigilKey } from '../shared/gun-sigil'   // M93 s4: the fitted
 import { useLoadout } from '../shared/loadout'
 import { useBirth } from '../birth-gate'
 import { weaponDef } from '../../engine/weapons'
-import { newCombat, stepCombat, punchHollow, applyNetHit, remoteH, takeNetHurts, skinOf, fire, reload, populate, revive, spawnHollow, spawnCrawler, SETTLE, topUpDue, HEAD_Y, fxOn, SHAMBLER, FLOATER, POOLER, poolerScale, type Combat, type Terrain, type CombatEvent, type Hollow, type HollowKind, stepTrigger, dropBurst, swapGun, stepAway, canReload, heldGun, M151 } from './combat'
+import { newCombat, stepCombat, punchHollow, applyNetHit, remoteH, takeNetHurts, skinOf, fire, reload, populate, revive, spawnHollow, spawnCrawler, SETTLE, topUpDue, HEAD_Y, fxOn, SHAMBLER, FLOATER, POOLER, poolerScale, type Combat, type Terrain, type CombatEvent, type Hollow, type HollowKind, stepTrigger, dropBurst, swapGun, stepAway, canReload, heldGun, M151, groupPack } from './combat'
+import { nestRaise, type LostGround } from './lost-grounds'   // BETA M384 s1
 import { live as liveSolids } from './dynamic-solids'
 import { noteCombat } from '../shared/idle-mode'
 import { noteHollowNear, SKIT } from '../shared/idle-skits'   // M126 s2
@@ -581,7 +582,10 @@ const lastHand = (C: { events: { kind: string; hand?: 'left' | 'right' }[] }, n0
 export interface SightLink { aiming: boolean; ads: boolean; firedAt: number; charge: number; hand?: 'left' | 'right'; reload?: { gun: string; left: number; total: number } }   // M369 s2: reload = the drawn gun's reload running (fp-gun's reload pose)   // M152 LIVE: hand = which Twin fired last (fp-gun kicks that one)
 
 const NO_ROOFS: readonly RoofZone[] = []   // M360 s2
-export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents, onHud, reviveKey, nodes = [], ownerOf, armed = true, gunId, reloadTick = 0, casts, onCast, eats, sight, channel, groundAt, mana, skin, spirits = false, roofs = NO_ROOFS }: {
+const NO_NESTS: readonly LostGround[] = []   // M384 s1
+export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents, onHud, reviveKey, nodes = [], ownerOf, armed = true, gunId, reloadTick = 0, casts, onCast, eats, sight, channel, groundAt, mana, skin, spirits = false, roofs = NO_ROOFS, nests = NO_NESTS }: {
+  /** BETA M384 s1 (?lostgrounds=1): the lost grounds that nest Hollows (lost-grounds.ts nestRaise: a pack once per visit) */
+  nests?: readonly LostGround[]
   /** M360 s2 (?tower=1): the tower roofs, each its own zone in the book (shared/zone-roof.ts); [] = none */
   roofs?: readonly RoofZone[]
   /** M127 s1: the keeper's following spirits may help in a fight (the one switch: useSpiritFight, every keeper since 11-24) */
@@ -795,6 +799,8 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
   const offSig = useRef('')   // M176: what the page was last told off the Wilds
   const ownerRef = useRef(ownerOf); ownerRef.current = ownerOf
   const roofsRef = useRef(roofs); roofsRef.current = roofs
+  const nestsRef = useRef(nests); nestsRef.current = nests   // M384 s1
+  const nestRaised = useRef(new Set<string>())
   const roofFill = useRef(newRoofFill()).current   // M360 s2
   const roofBoss = useRef(newRoofBossBook()).current, roofSteps = useRef<Record<string, RoofStep>>({})   // M360 s5
   const spent = useRef(new Set<string>())   // cleared this visit: never re-woken before the page drops it
@@ -1017,6 +1023,15 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
         else if (SPF.s && !net.current.share) { /* BETA M363: ?spawnfeel spawns per frame above (no strays, no cull) */ }
         else if (C.bubbles && me) withMine(C, () => withoutRoof(C, () => populate(C, T, feet.x, feet.z, C.champ ? 0 : near ? 11 : 7, safe, inMyZones(zb.current.book.owners, me, roofFree(roofsRef.current, infested)))))   // M348 s3: strays only in my zones, no mates (M360 s2: never on a roof)
         else withoutRoof(C, () => populate(C, T, feet.x, feet.z, C.champ ? 0 : near ? 11 : 7, safe, roofFree(roofsRef.current, infested), mates)) }
+    }
+    // BETA M384 s1: a lost ground's nest raises its pack (the existing Wilds Hollows, one pack) once per visit; mine alone, or the host's
+    if (nestsRef.current.length && !HT.n && !SPF.s && (C.bubbles || !C.remote) && C.keeper.hp > 0 && settled.current > SETTLE) {
+      const near = (x: number, z: number, r: number) => C.hollows.filter(h => h.hp > 0 && Math.hypot(h.x - x, h.z - z) < r).length
+      const spots = nestRaise(nestsRef.current, nestRaised.current, feet, near, Math.random).filter(p => T.walkable(p.x, p.z) && Number.isFinite(T.heightAt(p.x, p.z)))
+      if (spots.length) {
+        const raise = () => groupPack(C, spots.map((p, k) => spawnHollow(C, T, p.x, p.z, k === 0 ? 'floater' : 'shambler').id))
+        if (C.bubbles) withMine(C, raise); else raise()
+      }
     }
     // M360 s2: each roof's Hollows are its OWNER's (the zone book; first in holds it): I raise them while I hold it; alone (no party),
     // holding = standing on it. A roof I no longer hold and walked far from lets its Hollows go.

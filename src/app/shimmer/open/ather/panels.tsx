@@ -131,7 +131,9 @@ export function SpreadLegend({ style }: { style?: React.CSSProperties }) {
 // BETA M73: The Dig's pulse (the flip button, then Rune Hold's door): an ember ring that breathes
 const DIG_PULSE_CSS = '@keyframes dig-pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,154,74,0)}50%{box-shadow:0 0 0 4px rgba(255,154,74,.55),0 0 14px rgba(255,154,74,.7)}}'
 
-export function FoldMap({ view, travel, W, fog, waymarks, infected, here, inWilds, onTravel, tile, pitstops, nodes = [], regions = [], onClose, onFlip, area, goal, flipPulse, digGoal, quest, hasPlot = true }: {
+export function FoldMap({ view, travel, W, fog, waymarks, infected, here, inWilds, onTravel, tile, pitstops, nodes = [], regions = [], onClose, onFlip, area, goal, flipPulse, digGoal, quest, lost, hasPlot = true }: {
+  /** BETA M384 s1 (?lostgrounds=1): the season's lost grounds, pinned in world coords (labels UNSIGNED placeholders) */
+  lost?: readonly { id: string; x: number; z: number; label: string }[]
   /** M156: false = Greg has not folded this keeper's garden yet, so there is no plot to stop at */
   hasPlot?: boolean
   /** M146: First Steps' current step: its Wilds spots are pinned, and a step in the Glade lights the Glade's stop */
@@ -200,6 +202,7 @@ export function FoldMap({ view, travel, W, fog, waymarks, infected, here, inWild
                       return <button key={w.id} title={t} onClick={() => go({ kind: 'waymark', w })} style={{ ...pin(col, 12), ...ap(w.x + o.x, w.z + o.z) }} />
                     })}
                     {(quest ?? []).filter(q => q.zone === 'wilds' && inA(q.x, q.z)).map((q, k) => <div key={`q${k}`} data-quest-pin style={{ ...pin('#ff9a4a', 16), pointerEvents: 'none', ...ap(q.x, q.z) }} />)}
+                    {(lost ?? []).filter(g => inA(g.x, g.z)).map(g => <div key={g.id} title={g.label} data-lost-pin={g.id} style={{ ...pin('#9a8f86', 12), borderRadius: 2, pointerEvents: 'auto', cursor: 'default', ...ap(g.x, g.z) }} />)}
                     {/* no node blots: the player tracks the champion (Alex 11-18); the section tint shows infected ground */}
                     {inWilds && <div style={{ ...pin('#ffffff', 8), cursor: 'default', ...ap(area.here.x, area.here.z) }} />}
                   </>

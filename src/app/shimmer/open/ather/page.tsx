@@ -105,10 +105,13 @@ import { roofOf, roofTerrain, type RoofZone } from '../shared/zone-roof'   // M3
 import { TowerView } from './tower-view'
 import { buildCity, cityFromUrl, cityTerrain, withCity, cityFootprint, cityKeepOut, type City } from './city'   // M360 s6: the graybox city round the tower (s7: its ground grows no Wilds tree)
 import { CityView } from './city-view'
+import { pickLostGrounds, buildLostRuin, withLostGrounds, lostGroundsFromUrl, lostAtHub, lostGroundLabel, wakeRide, wakeAngle, awake, WAKE_MANA, type LostGround as LostSite, type LostRuin, type Wake } from './lost-grounds'   // M384 s1: ?lostgrounds=1
+import { LostGroundsView } from './lost-grounds-view'
+import { WILDS_RIM } from './wilds-rim'
 import { stageIdle } from '../shared/staged-mount'   // M44: the veil waits for staged pieces
 import { FogCull } from '../shared/fog-cull-group'   // M293 s5
 import { LingstonHall } from './lingston-hall'   // M228 s1: the Grand Exchange's trade hall (stand-in spot)
-import { LINGSTON, LINGSTON_NAME, EXCHANGE_NAME, attendantAt, attendantSpots, onLingston, keptPoints } from './lingston'
+import { LINGSTON, LINGSTON_NAME, EXCHANGE_NAME, attendantAt, attendantSpots, onLingston, keptPoints, ATC } from './lingston'
 import { ExchangeHallPanel } from './exchange-hall-panel'
 import { HALL_TALK, counterName } from './exchange-hall-lines'
 import { FoldMap, GregPanel, LANDING, type Dest } from './panels'
@@ -1146,10 +1149,46 @@ function AtherSliceGame() {
     const busy = (x: number, z: number, r: number) => ww.treesNear(x, z, r).length + ww.shape.solids(x - r, -1e3, z - r, x + r, 1e3, z + r).filter(b => b.x0 < x + r && b.x1 > x - r && b.z0 < z + r && b.z1 > z - r && b.y1 - b.y0 < 300).length
     return buildCity(TOWER_SEED, tower, ww.heightAt, { busy, clear: [{ x: gx, z: gz, r: 24 }], from: { x: gx, z: gz } })
   }, [tower, ww])
+  // ★ BETA M384 s1 (?lostgrounds=1): THE LOST GROUNDS, five abandoned carnival sites laid out by the SEASON (lost-grounds.ts: the
+  // design's spot rules on the real Wilds data, never hard-coded; Magii 1a7e0d8: they share the cities' fate). A ruin stands once
+  // its tile is loaded (heightAt is -Infinity off the loaded land) and is then kept; the two far ones nest Hollows.
+  const [lostOn, setLostOn] = useState(false)
+  useEffect(() => setLostOn(lostGroundsFromUrl(location.search)), [])
+  const lostSites = useMemo<LostSite[]>(() => {
+    if (!lostOn || !ww || !net || !ww.byName.has(GREG_WAYMARK.tile)) return []
+    const o = ww.offsetOf(GREG_WAYMARK.tile), site = towerSite.current
+    return pickLostGrounds(net.season, { tiles: ww.index.tiles, paths: net.paths, settlements: net.settlements, rim: WILDS_RIM, lingston: { x: ATC.x, z: ATC.z },
+      greg: { x: o.x + GREG_WAYMARK.x, z: o.z + GREG_WAYMARK.z }, cities: site ? [site] : [] })
+  }, [lostOn, ww, net])
+  const lostCache = useRef(new Map<string, LostRuin>())
+  const lostNow = useMemo(() => { if (!ww || !net) return [] as LostRuin[]
+    for (const g of lostSites) if (!lostCache.current.has(g.id) && Number.isFinite(ww.heightAt(g.x, g.z))) lostCache.current.set(g.id, buildLostRuin(net.season, g, ww.heightAt))
+    return lostSites.flatMap(g => lostCache.current.get(g.id) ?? [])
+  }, [lostSites, ww, net, wrev])   // eslint-disable-line react-hooks/exhaustive-deps
+  const lostSig = lostNow.map(r => r.site.id).join()
+  const lostRuins = useMemo(() => lostNow, [lostSig])   // eslint-disable-line react-hooks/exhaustive-deps
+  const lostSitesRef = useRef(lostSites); lostSitesRef.current = lostSites
+  const [lostWakes, setLostWakes] = useState<Record<string, Wake>>({})
+  const lostWakesRef = useRef(lostWakes); lostWakesRef.current = lostWakes
+  const lostClock = useCallback(() => performance.now() / 1000, [])
+  const lostNests = useMemo(() => lostSites.filter(g => g.nest), [lostSites])
+  useEffect(() => {   // read-only probe (scripts/m384-lost-grounds-check.mts): the season's sites and each ride's turn
+    const w = window as unknown as { __lostSites?: unknown }
+    if (!lostOn) return
+    w.__lostSites = () => ({ season: net?.season ?? null, sites: lostSitesRef.current.map(g => ({ ...g, label: lostGroundLabel(g.n) })),
+      wake: (id: string) => { const k = lostWakesRef.current[id], t = lostClock(); return { angle: k ? wakeAngle(k, t) : 0, awake: awake(k, t) } } })
+    return () => { delete w.__lostSites }
+  }, [lostOn, net, lostClock])
+  const wakeLost = useCallback((g: LostSite) => {   // E at a hub: the keeper's mana briefly wakes the dead cell (no reward)
+    const r = wakeRide(lostWakesRef.current[g.id], lostClock(), manaRef.current.cur)
+    if (!r.ok) { hudSay(r.why === 'mana' ? 'Out of mana.' : `${lostGroundLabel(g.n)} · the ride is turning.`, 'info', 3); return }
+    manaRef.current.cur -= r.cost
+    setLostWakes(w => ({ ...w, [g.id]: r.wake }))
+  }, [lostClock])   // eslint-disable-line react-hooks/exhaustive-deps
   // M360 s2: the roof is a zone of its own (first in holds it, M348); the fight stands its Hollows on it
   const roofs = useMemo<RoofZone[]>(() => tower ? [roofOf(tower, roofHole(tower))] : [], [tower])
   const fightTerrain = useMemo(() => { const t = terrain && roofs.length ? roofTerrain(terrain, roofs) : terrain; return t && city ? cityTerrain(t, city) : t }, [terrain, roofs, city])   // M360 s6: no Hollow in a building, a shot stops on its walls
-  const world = useMemo(() => zone.kind === 'plot' ? plotWorld : zone.kind === 'glade' ? gladeWorld : ww ? terrainWorld(withCity(withTower(withZoneParts(withPieces(ww.shape), [...zonePartBoxes(wildsParts), ...wildsSceneryBoxes]), tower), city)) : null, [zone, ww, plotWorld, gladeWorld, wildsParts, wildsSceneryBoxes, tower, city])   // ww.shape reads the live tiles
+  const world = useMemo(() => zone.kind === 'plot' ? plotWorld : zone.kind === 'glade' ? gladeWorld : ww ? terrainWorld(withLostGrounds(withCity(withTower(withZoneParts(withPieces(ww.shape), [...zonePartBoxes(wildsParts), ...wildsSceneryBoxes]), tower), city), lostRuins)) : null, [zone, ww, plotWorld, gladeWorld, wildsParts, wildsSceneryBoxes, tower, city, lostRuins])   // ww.shape reads the live tiles
   // ground cover preview (ground-cover.tsx, ?cover=): nothing on a path, the gate's pad or at Greg's feet
   const [cover, setCover] = useState<'none' | 'tufts' | 'meadow' | 'lush'>(COVER_DEFAULT)   // M272 s1: none
   useEffect(() => setCover(coverFromUrl()), [])
@@ -1353,6 +1392,7 @@ function AtherSliceGame() {
         : n?.kind === 'zone' ? zonePrompt(n.u)   // M114 s2
         : n?.kind === 'forage' ? foragePrompt(n.s)   // M241
         : atFairDoor(lc.px, lc.pz) ? `E · the Thistledown Fair · ${tentLabel(atFairDoor(lc.px, lc.pz)!)}`   // M233
+        : zone.kind === 'wilds' && lostAtHub(lostSitesRef.current, lc.px, lc.pz) ? `E · ${lostGroundLabel(lostAtHub(lostSitesRef.current, lc.px, lc.pz)!.n)} · feed the cell (${WAKE_MANA} mana)`   // M384 s1 (UNSIGNED, @lark)
         : zone.kind === 'wilds' && attendantAt(lc.px, lc.pz) >= 0 ? `E · ${counterName(attendantAt(lc.px, lc.pz))}`   // M228 s1; M383: Benji by name
         : rinPrompt() ?? (cAimRef.current.crystal && cAimRef.current.dist < aimRef.current.dist ? crystalPrompt() : treePrompt())
       setPrompt(p); setPromptEff(p && nodeLineRef.current?.text === p ? nodeLineRef.current.eff : null)   // M352: a node's own line only
@@ -2285,6 +2325,7 @@ function AtherSliceGame() {
         if (tent.contest === 'clash' && tent.level && netRef.current) { setPanel({ kind: 'clash', tier: tent.level, tent: tentsOf(netRef.current).filter(t => t.contest === 'clash').indexOf(tent) }); return }   // M233 s3
         hudSay(`${FAIR_NAME} · ${tentLabel(tent)} · the troupe is still pitching. The season's games, contests and market open soon.`, 'info', 6); return
       }
+      if (e.code === 'KeyE' && !n && zone.kind === 'wilds' && lostAtHub(lostSitesRef.current, pos.current.x, pos.current.z)) { wakeLost(lostAtHub(lostSitesRef.current, pos.current.x, pos.current.z)!); return }   // M384 s1
       if (e.code === 'KeyE' && !n && zone.kind === 'wilds' && attendantAt(pos.current.x, pos.current.z) >= 0) { setPanel({ kind: 'hall', i: attendantAt(pos.current.x, pos.current.z) }); return }   // M228 s1
       if (e.code === 'KeyE' && n) {
         if (n.kind === 'greg') openGreg()
@@ -2414,6 +2455,7 @@ function AtherSliceGame() {
         {zone.kind === 'wilds' && ww && <GroundLoot keeper={lootKeeper} ground={ground} can={lootCan} />}
         {zone.kind === 'wilds' && tower && <TowerView tower={tower} />}   {/* M360 s1 */}
         {zone.kind === 'wilds' && city && <CityView city={city} />}   {/* M360 s6 */}
+        {zone.kind === 'wilds' && lostRuins.length > 0 && <LostGroundsView ruins={lostRuins} wakes={lostWakes} now={lostClock} />}   {/* M384 s1 */}
         {pillar && <BlackLight key={pillar.id} at={pillar} start={pillar.beam} onPlay={t => playBeam(pillar.id, t)} home={zone.kind === 'wilds' ? null : GREG_WAYMARK} keeper={zone.kind === 'wilds' ? pos : poseRef} now={clock} />}   {/* M235 s2: the lost zone's black light */}
         {zone.kind === 'wilds' && ww && <><CloudReefs layout={reefLayout} /><CloudDeck squares={deckLayout} size={TILE_M} y={WILDS_WATER_Y - 0.1} /><HorizonRing y={WILDS_WATER_Y} /></>}   {/* M24: the sea turns to cloud past the map */}
         {zone.kind === 'glade' && <><MoonwellPool ground={ground} stowed={() => stanceRef.current.kind === 'stowed'} /><GladeLots ground={gladeLand} /></>}   {/* M67 s1b-2: the Glade's backdrop in Greg's garden */}
@@ -2426,7 +2468,7 @@ function AtherSliceGame() {
         </FogCull>}
         {panel?.kind === 'hall' && ww && (() => { const a = attendantSpots()[panel.i]; return <TalkBubble at={[a.x, ww.heightAt(a.x, a.z) + 1.7, a.z]} name={counterName(panel.i)} line={HALL_TALK.hello} /> })()}
         {terrain && (
-          <CombatLayer spirits={spiritFight} T={fightTerrain!} roofs={roofs} locked={locked} frozen={frozen} active={zone.kind === 'wilds' && fade === 0}
+          <CombatLayer spirits={spiritFight} T={fightTerrain!} roofs={roofs} nests={lostNests} locked={locked} frozen={frozen} active={zone.kind === 'wilds' && fade === 0}
             groundAt={ww ? (x: number, z: number) => biomeGround(ww.biomeAt(x, z)) : undefined}
             paused={walkPause} safe={WILDS_SAFE} onEvents={onCombat} onHud={onCombatHud} reviveKey={reviveKey} armed={stance.kind === 'weapon' && !!held} gunId={stance.kind === 'weapon' ? held : null} reloadTick={reloadTick} mana={manaRef.current} skin={skinRef.current} nodes={fightNodes} ownerOf={groundOwner} casts={castQueue} onCast={onCast} eats={eatQueue} sight={sightRef} channel={castChannel} />
         )}
@@ -2509,7 +2551,7 @@ function AtherSliceGame() {
           inWilds={zone.kind === 'wilds'} onTravel={gladeTravel} hasPlot={gardenOpen(loadTut())} tile={hereTile} pitstops={mapDoors(pitstops, runeHoldOpen({ errand: errandStage, chain, cityDoors: pitstops.length - 1 }))}
           nodes={allNodes.filter(n => n.tile === hereTile && infectedSet.has(n.id)).map(n => ({ ...n, x: n.x - hereOff.x, z: n.z - hereOff.z }))} regions={regions}
           area={ww ? { world: ww, regionsByTile, cx: hereOff.x, cz: hereOff.z, tileOff, nodes: nodes.filter(n => Math.abs(n.x - hereOff.x) < 1600 && Math.abs(n.z - hereOff.z) < 1600), here: { x: pos.current.x, z: pos.current.z } } : undefined}
-          onClose={() => setPanel(null)} quest={fsOn ? mapSpots(loadTut(), fsWorld.current()) : undefined}
+          onClose={() => setPanel(null)} quest={fsOn ? mapSpots(loadTut(), fsWorld.current()) : undefined} lost={lostSites.map(g => ({ id: g.id, x: g.x, z: g.z, label: lostGroundLabel(g.n) }))}
           goal={errandToHold || runeHoldPulse(chain, fsOn) ? LANDING.id : undefined} flipPulse={flipPulse(chain, fsOn)} digGoal={runeHoldPulse(chain, fsOn) && !errandToHold} onFlip={() => setPanel(p => p?.kind === 'map' ? { ...p, view: p.view === 'ather' ? 'athernyx' : 'ather' } : p)} />
       )}
       {folkTalk.node && <TalkChoices node={folkTalk.node} phone={hudSize === 'phone'} />}
