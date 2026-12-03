@@ -82,15 +82,21 @@ try {
         return { fanned: g.getAttribute('data-fanned') === '1', whole }
       }))
       const front = (gi: number) => `[data-testid="m376-group"]:nth-child(${gi + 1}) [data-testid="magii-hand-card"]:last-child button`
+      // M387 s1b: tap the top card's OWN visible part (its left quarter): its centre sits on the edge of the next stack's
+      // back card, and el.tap() at the centre landed on the next group (fan legs now run on nearly every deal and caught it)
+      const tapGroup = async (gi: number) => {
+        const b = await (await p.$(front(gi)))?.boundingBox()
+        if (b) await p.touchscreen.tap(b.x + b.width * 0.25, b.y + b.height * 0.4)
+      }
       // M387 s1b: sets AND partial groups stack, so a deal holds >=1 group ~100% and >=2 ~85% (hand-stacks.test); each fan leg runs when its group exists
       const nGroups = (await fanState()).length
       if (nGroups >= 1) {
-        await tapSel(p, front(0)); await sleep(450)
+        await tapGroup(0); await sleep(450)
         const f1 = await fanState()
         ok(f1[0]?.fanned && f1[0]?.whole && f1.slice(1).every(g => !g.fanned), `tap group 1 -> it fans, every card >=70% shown (${JSON.stringify(f1)})`)
         await shot(p, 'fan-1')
         if (nGroups >= 2) {
-          await tapSel(p, front(1)); await sleep(450)
+          await tapGroup(1); await sleep(450)
           const f2s = await fanState()
           ok(!f2s[0]?.fanned && f2s[1]?.fanned && f2s[1]?.whole, `tap group 2 -> the fan moves there (${JSON.stringify(f2s)})`)
           await shot(p, 'fan-2')
