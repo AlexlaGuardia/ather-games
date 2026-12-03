@@ -102,7 +102,9 @@ export function towerRng(seed: string) {
 export function pickLayouts(rnd: () => number, n: number): TowerLayout[] {
   const bag: TowerLayout[] = [...TOWER_LAYOUTS]
   for (let k = bag.length - 1; k > 0; k--) { const m = Math.floor(rnd() * (k + 1)); [bag[k], bag[m]] = [bag[m], bag[k]] }
-  const take = (ok: readonly TowerLayout[]) => { const k = bag.findIndex(l => ok.includes(l)); return bag.splice(k, 1)[0] }
+  // each pick is a seeded draw among the eligible ones left (12-03: taking the bag's first left the 3 ruined layouts, never eligible for
+  // the ground or the survivor floors, on floor 1 in 85% of towers)
+  const take = (ok: readonly TowerLayout[]) => { const ks = bag.flatMap((l, k) => (ok.includes(l) ? [k] : [])); return bag.splice(ks[Math.floor(rnd() * ks.length)], 1)[0] }
   const out: TowerLayout[] = new Array(n)
   out[0] = take(GROUND_LAYOUTS)
   for (let f = Math.max(1, n - SURVIVOR_FLOORS); f < n; f++) out[f] = take(SURVIVOR_LAYOUTS)

@@ -28,6 +28,9 @@ ok(TOWER_LAYOUTS.length === 12 && new Set(TOWER_LAYOUTS).size === 12, 'twelve la
 for (let f = TOWER_FLOORS_MIN; f <= TOWER_FLOORS_MAX; f++) ok(seeds.some(s => T(s).floors === f), `no tower of ${f} floors`)
 ok(new Set(seeds.map(s => `${T(s).w}x${T(s).d}`)).size >= 6, 'footprints barely vary')
 ok(new Set(seeds.map(s => T(s).pier)).size === 2, 'the shell rhythm never varies')
+// each floor slot draws among its eligible layouts (12-03: a first-in-bag pick put the 3 ruined layouts on floor 1 in 85% of towers)
+{ const f1 = seeds.map(s => T(s).layouts[1]), ruined = f1.filter(l => l === 'collapsed' || l === 'broken' || l === 'slot').length
+  ok(new Set(f1).size >= 8 && ruined <= 0.6 * seeds.length, `floor 1 barely varies (${new Set(f1).size} layouts, ${ruined}/${seeds.length} ruined)`) }
 // the URL seed (a look at the generator): a plain seed passes, junk falls back to the shipped tower
 ok(towerSeedFromUrl('?tower=1&tseed=s8-3') === 's8-3' && towerSeedFromUrl('?tower=1') === TOWER_SEED && towerSeedFromUrl('?tseed=<x>') === TOWER_SEED, 'the tseed param')
 

@@ -9,7 +9,9 @@ import { aimPoint } from '../ather/combat-casts'
 let fails = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
 
-const t = buildTower(TOWER_SEED, { x: 100, z: -60 }, () => 0)
+// M360 s8: seeds stack different floors; the roof suite takes the first seed with a COLLAPSE (its roof has inner break edges to fence)
+const SEED = [TOWER_SEED, ...Array.from({ length: 50 }, (_, k) => `s8-${k}`)].find(s => buildTower(s, { x: 0, z: 0 }).layouts.includes('collapsed'))!
+const t = buildTower(SEED, { x: 100, z: -60 }, () => 0)
 const r = roofOf(t, roofHole(t))
 ok(isRoofId(r.id) && /^-?\d+,-?\d+$/.test(r.id) && r.id.split(',').map(Number)[0] === ROOF_GI, `the roof's zone id ${r.id} is numeric like a ground zone's (claim word + snap home column carry it)`)
 ok(r.y === t.roofY && r.roof === t.slab[t.floors], 'the roof zone is the tower roof (its y, its slab)')
