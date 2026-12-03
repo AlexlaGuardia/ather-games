@@ -217,7 +217,8 @@ if (only === '' || only === 'city') {
 // ── t5: the flicker shot UNDER a flight (Alex 12-02: the stair underside z-fought). Floor 0, under floor 1's stair, looking up ──
 // (a build before s3 drew no `stairs` / `floorYs`: its floor 1 flight was lane B, x 6..9, z 7..25; read it so a before-run measures)
 const S = (T.stairs ?? []) as { floor: number; core: string; x0: number; x1: number; z0: number; z1: number }[]
-const FY = (T.floorYs ?? Array.from({ length: 7 }, (_, n) => T.y + n * T.floorH)) as number[]
+const NF: number = T.floors ?? 6   // M360 s8: 5-7 floors by seed
+const FY = (T.floorYs ?? Array.from({ length: NF + 1 }, (_, n) => T.y + n * T.floorH)) as number[]
 const S1 = S[1] ?? { floor: 1, core: 'B', x0: T.x0 + 6, x1: T.x0 + 9, z0: T.z0 + 7, z1: T.z0 + 25 }
 console.log(`   stairs: ${S.map(s => `${s.floor}${s.core}@${Math.round(s.x0 - T.x0)}`).join(' ')}  tags: ${T.tags?.join('/')}`)
 ok(S?.length === 6 && S.every((s, n) => n === 0 || Math.abs((s.x0 + s.x1) / 2 - (S[n - 1].x0 + S[n - 1].x1) / 2) >= T.w / 2), 't5. the drawn stairs are offset: each flight at least half the width from the one below')
@@ -276,10 +277,10 @@ ok(S?.length === 6 && S.every((s, n) => n === 0 || Math.abs((s.x0 + s.x1) / 2 - 
 //   them standing (the walk is unchanged: they are not solids) ──
 if (only !== 'stair') {
   const SV = (T.survivors ?? []) as { id: string; floor: number; x: number; y: number; z: number }[]
-  const per = Array.from({ length: 7 }, (_, n) => SV.filter(s => s.floor === n).length)
+  const per = Array.from({ length: NF + 1 }, (_, n) => SV.filter(s => s.floor === n).length)
   const tags = (T.tags ?? []) as string[]
-  console.log(`   survivors per floor 0..6: ${per.join(' / ')}  (tags ${tags.join('/')})`)
-  ok(SV.length > 0 && per.every((c, n) => (tags[n] === 'survivors' ? c >= 2 : c === 0)) && tags.filter(x => x === 'survivors').length === 3 && tags.slice(3, 6).every(x => x === 'survivors'), `t7. survivors stand on the top 3 floors below the roof only (${per.join('/')})`)
+  console.log(`   survivors per floor 0..${NF}: ${per.join(' / ')}  (tags ${tags.join('/')})`)
+  ok(SV.length > 0 && per.every((c, n) => (tags[n] === 'survivors' ? c >= 2 : c === 0)) && tags.filter(x => x === 'survivors').length === 3 && tags.slice(NF - 3, NF).every(x => x === 'survivors'), `t7. survivors stand on the top 3 floors below the roof only (${per.join('/')})`)
   const drawn = await p.evaluate(() => (window as any).__tower.survivorsDrawn())
   ok(drawn === SV.length, `t7. every survivor drawn (${drawn}/${SV.length})`)
   const R = T.route as { x: number; y: number; z: number }[]
@@ -347,7 +348,7 @@ await p.keyboard.up('KeyW')
 const C = await p.evaluate(() => { const w = window as any; clearInterval(w.__climbTimer); const s = w.__ather.state(); return { ...w.__climb, py: s.py, px: s.px, pz: s.pz, grounded: s.grounded } })
 console.log(`   climb log: ${C.log.join(' ')}`)
 console.log(`   walked per floor (m): ${C.walked.map((m: number) => m.toFixed(1)).join(' / ')}  (footprint ${T.w} m)`)
-for (let n = 0; n < 6; n++) ok(C.walked[n] >= 0.6 * T.w, `t2. floor ${n} crossed on the way up: ${C.walked[n].toFixed(1)} m on its surface (>= ${0.6 * T.w})`)
+for (let n = 0; n < (T.floors ?? 6); n++) ok(C.walked[n] >= 0.6 * T.w, `t2. floor ${n} crossed on the way up: ${C.walked[n].toFixed(1)} m on its surface (>= ${0.6 * T.w})`)
 ok(C.k >= R.length, `t2. the keeper walked the route to its end (${C.k}/${R.length}) in ${Math.round((Date.now() - t0) / 1000)} s`)
 ok(Math.abs(C.py - T.roofY) < 0.3, `t2. and stands on the roof (y ${C.py.toFixed(2)}, roof ${T.roofY.toFixed(2)}, ${Math.round(C.py - T.y)} m above the ground floor)`)
 await sleep(1500)
