@@ -16,7 +16,7 @@ import { STONE, hallParts } from './lingston-parts'   // M293 s5
 import { mergeStatic, staticMaterial } from '../shared/static-merge'
 import { LINGSTON, SQUARE_HALF, HALL, COUNTER, ATTENDANT_X, ATTENDANT_Z, DAIS, CLOCKTOWER, EXCHANGE_NAME, toWorld, frontageLots, ATC, KEPT_GOLD, BENJI_X, atcWorld, keptLanterns, clockHands } from './lingston'
 import { GreenDressing } from './green-view'   // M383 s1: the ATC's Green = a keeper's centre Green, gold-kerbed
-import { FolkModel, folkLook } from '../shared/folk-model'   // M383 s1: Benji's STAND-IN body (no Benji model yet)
+import { BenjiModel } from '../shared/benji-model'   // M385 s2: Benji built as a keeper (his LOCKED look), replaces the M383 folk stand-in
 import { IDLE_COUNTER } from '../shared/npc-idle'   // M229 s2
 
 const WOOD = '#6b4a30'   // M293 s5: STONE / STONE_DK / ROOF moved to lingston-parts.ts with the merged hall
@@ -179,9 +179,9 @@ export function LingstonHall({ ground }: { ground: (x: number, z: number) => num
             <MoglinModel action="idle" garb="apron" tone={furOf(ATTENDANT_IDS[i])} seed={i * 3 + 1} idle={IDLE_COUNTER} />
           </group>
         ))}
-        {/* M383 s1: BENJI at his counter (counter spot BENJI, lingston.ts). ★ STAND-IN body: the folk builder under his id */}
+        {/* M383 s1: BENJI at his counter (counter spot BENJI, lingston.ts). M385 s2: his keeper-built model (benji-model.tsx) */}
         <group position={[BENJI_X, daisY, ATTENDANT_Z]} userData={{ attendant: ATTENDANT_X.length, benji: true }}>
-          <FolkModel look={folkLook('benji')} idle={IDLE_COUNTER} seed={7} />
+          <BenjiModel idle={IDLE_COUNTER} seed={7} />
         </group>
         {/* M383 s1: the clock runs: its hands on the tower's face (the face itself is in the merged tower) */}
         <group position={[CLOCKTOWER.x, ty + CLOCKTOWER.h - 2, CLOCKTOWER.z + CLOCKTOWER.w / 2 + 0.03]}><ClockHands /></group>
