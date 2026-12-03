@@ -11,7 +11,8 @@
 //     the deck (tap to draw).
 //   - your hand along the bottom as melds (M387, lib/hand-groups sortHandIntoSets): every complete set
 //     (the game's own set rule) is a stack of three, half its top card and a quarter of each card under it
-//     showing; the loose cards follow, half of each showing; the last card shows whole. Runs off the bottom edge.
+//     showing; then (s1b) every partial group (2+ cards of one element + rune, not a set yet) stacks the same
+//     way; the true singles follow, half of each showing; the last card shows whole. Runs off the bottom edge.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 import type { GameState, Player } from './lib/engine'

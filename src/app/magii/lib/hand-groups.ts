@@ -82,7 +82,8 @@ export function groupHandInThrees(hand: Card[], only?: number[]): HandGroup[] {
 // Presentation only: indices are the engine's, the hand it holds is untouched.
 
 export interface HandSort {
-  /** complete sets, best points first; each idx list back card first, top card last */
+  /** complete sets (set: 'triad' | 'spectrum'), best points first, THEN partial groups (set: null: two or more cards
+   *  of one element + rune, not yet a set), bigger first; each idx list back card first, top card last */
   stacks: HandGroup[]
   /** the rest, in display order */
   loose: number[]
@@ -95,9 +96,23 @@ export function sortHandIntoSets(hand: Card[], only?: number[]): HandSort {
     .sort((a, b) => b.points - a.points)
     .map(s => ({ idx: [...s.idx].sort((a, b) => hand[a].spirit.localeCompare(hand[b].spirit) || a - b), set: s.type }))
   const used = new Set(stacks.flatMap(g => g.idx))
-  const loose = pool.filter(i => !used.has(i)).sort((a, b) =>
-    keyOf(hand[a]).localeCompare(keyOf(hand[b])) || hand[a].spirit.localeCompare(hand[b].spirit) || a - b)
-  return { stacks, loose }
+  // M387 s1b (Alex 12-03): PARTIAL groups stack too, so the hand stays compact. Both set rules need the same element
+  // + rune, so the cards left over that share both are the ones that can still become a set (a pair, or a near-set
+  // like owl owl fox): each such bucket of two or more is a stack (set: null), bigger first; true singles stay loose.
+  const bySpirit = (a: number, b: number) => hand[a].spirit.localeCompare(hand[b].spirit) || a - b
+  const buckets = new Map<string, number[]>()
+  for (const i of pool) {
+    if (used.has(i)) continue
+    const k = keyOf(hand[i])
+    buckets.set(k, [...(buckets.get(k) ?? []), i])
+  }
+  const partials: HandGroup[] = [...buckets.entries()]
+    .filter(([, b]) => b.length >= 2)
+    .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]))
+    .map(([, b]) => ({ idx: [...b].sort(bySpirit), set: null }))
+  for (const g of partials) for (const i of g.idx) used.add(i)
+  const loose = pool.filter(i => !used.has(i)).sort((a, b) => keyOf(hand[a]).localeCompare(keyOf(hand[b])) || bySpirit(a, b))
+  return { stacks: [...stacks, ...partials], loose }
 }
 
 /** how much of a card shows: a buried card in a stack shows a quarter, a stack's top card and a loose card half */

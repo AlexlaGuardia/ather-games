@@ -82,7 +82,7 @@ try {
         return { fanned: g.getAttribute('data-fanned') === '1', whole }
       }))
       const front = (gi: number) => `[data-testid="m376-group"]:nth-child(${gi + 1}) [data-testid="magii-hand-card"]:last-child button`
-      // M387: groups are complete sets only now, so a deal may hold none (~81%) or one; each fan leg runs when its group exists
+      // M387 s1b: sets AND partial groups stack, so a deal holds >=1 group ~100% and >=2 ~85% (hand-stacks.test); each fan leg runs when its group exists
       const nGroups = (await fanState()).length
       if (nGroups >= 1) {
         await tapSel(p, front(0)); await sleep(450)
@@ -94,11 +94,11 @@ try {
           const f2s = await fanState()
           ok(!f2s[0]?.fanned && f2s[1]?.fanned && f2s[1]?.whole, `tap group 2 -> the fan moves there (${JSON.stringify(f2s)})`)
           await shot(p, 'fan-2')
-        } else console.log('SKIP tap group 2 (one set stack this deal)')
+        } else console.log('SKIP tap group 2 (one stack this deal)')
         await p.touchscreen.tap(195, 330); await sleep(450)
         const f3 = await fanState()
         ok(f3.every(g => !g.fanned), `tap away -> the fan folds back (${JSON.stringify(f3)})`)
-      } else console.log('SKIP fan legs (no set stack this deal; scripts/m387-magi-hand-groups-check.mts re-deals for one)')
+      } else console.log('SKIP fan legs (no stack this deal)')
       const solid = await p.$eval('[data-testid="magii-hand-card"] .f2-solid > div > *', e => getComputedStyle(e).backgroundColor).catch(() => 'none')
       ok(solid === 'rgb(12, 10, 22)', `hand cards solid (background ${solid})`)
     }

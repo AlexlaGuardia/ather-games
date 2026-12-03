@@ -22,7 +22,7 @@ import { PhoneTable } from './phone-table'
 import { sortHandIntoSets, layoutHand } from './lib/hand-groups'
 import { tallyAt } from './lib/feel2'
 
-// --- Hand sorting: lib/hand-groups sortHandIntoSets (M387: set stacks, then the loose cards) ---
+// --- Hand sorting: lib/hand-groups sortHandIntoSets (M387: set stacks, then partial-group stacks (s1b), then true singles) ---
 
 const SET_COLORS = {
   triad: '#d4a843',
@@ -395,10 +395,11 @@ function PlayerArea({
           Your Hand ({player.hand.length})
         </span>
         <div className="relative" data-testid="m387-hand" style={{ width: lay.width, height: cardH + 2 * STEP_Y, marginTop: 24 }}>
-          {melds.stacks.map((g, gi) => g.set && (
-            <div key={`bar${gi}`} data-testid="m376-group" data-size={g.idx.length} data-set={g.set}
+          {/* a set's colour bar; a partial group (M387 s1b, set null) gets the marker but no bar */}
+          {melds.stacks.map((g, gi) => (
+            <div key={`bar${gi}`} data-testid="m376-group" data-size={g.idx.length} data-set={g.set ?? ''}
               className="absolute h-[3px] rounded-full pointer-events-none"
-              style={{ left: slotOf.get(g.idx[0])!.x, width: slotOf.get(g.idx[2])!.x - slotOf.get(g.idx[0])!.x + cardW, top: -7, background: SET_COLORS[g.set], opacity: 0.85 }} />
+              style={{ left: slotOf.get(g.idx[0])!.x, width: slotOf.get(g.idx[g.idx.length - 1])!.x - slotOf.get(g.idx[0])!.x + cardW, top: -7, background: g.set ? SET_COLORS[g.set] : 'transparent', opacity: 0.85 }} />
           ))}
           {lay.slots.map(sl => {
             const isSelected = selectedIdx === sl.i

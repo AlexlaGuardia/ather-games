@@ -1,8 +1,10 @@
 // ── M387 MAGI MATCH FEEL 1: the hand as melds (2026-12-03, Jin magi lane) ──────────────────────────────────────────
 // Alex 12-02/12-03 'close, not yet enjoyable': the hand auto-sorts into stacks of three (complete sets, the game's own
 // set rule), each stack showing HALF its top card and a QUARTER of each card under it; loose cards after, half each.
+// s1b (Alex 12-03 11:5x): PARTIAL groups (pairs / near-sets: 2+ cards of one element + rune) stack the same way, after
+// the complete sets; only true singles stay loose.
 //   phone   (box, 390x844 iPhone, touch) · desktop (edesk, 1280x800, mouse)
-//   sit down (re-deal until the hand holds a stack: ~19% of deals) · stacks of 3 with the 1/4 1/4 1/2 overlap measured
+//   sit down (re-deal until the hand holds a full set AND a partial group: ~17% of deals) · stacks of 3 with the 1/4 1/4 1/2 overlap measured
 //   from bounding boxes · every card has a tappable spot that hits it · draw, then discard a BURIED card from inside a
 //   stack (tap, tap) · no sideways scroll · 0 page errors
 // Solo table: nothing is saved but the local purse of this fresh browser; no Marks are spent.
@@ -20,7 +22,7 @@ let fail = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} [${leg}] ${m}`); if (!c) fail++ }
 const W = phone ? 390 : 1280
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
-const shot = async (p: Page, n: string) => { const f = `${out}/${leg}-${n}.png`; await p.screenshot({ path: f }); console.log(`shot ${f}`) }
+const shot = async (p: Page, n: string) => { const f = `${out}/s1b-${leg}-${n}.png`; await p.screenshot({ path: f }); console.log(`shot ${f}`) }
 const tapAt = async (p: Page, x: number, y: number) => { if (phone) await p.touchscreen.tap(x, y); else await p.mouse.click(x, y) }
 
 type Slot = { id: string; depth: number; l: number; t: number; w: number; vis: number; last: boolean }
@@ -66,24 +68,34 @@ try {
     if (!myTurn) continue
     await sleep(900)
     hand = await readHand(p)
-    if (hand.some(c => c.depth === 2)) break
+    const kinds = await p.$$eval('[data-testid="m376-group"]', e => e.map(g => g.getAttribute('data-set') ? 'S' : 'P').join(''))
+    if (kinds.includes('S') && kinds.includes('P')) break
   }
-  ok(hand.some(c => c.depth === 2), `a dealt hand with a stack (after ${deals + 1} deal${deals ? 's' : ''})`)
+  const kinds = await p.$$eval('[data-testid="m376-group"]', e => e.map(g => g.getAttribute('data-set') ? 'S' : 'P').join(''))
+  ok(kinds.includes('S') && kinds.includes('P'), `a dealt hand with a full set and a partial group (${kinds}, after ${deals + 1} deal${deals ? 's' : ''})`)
   await shot(p, 'a-dealt')
 
-  // 2. the stacks: 3 cards each, 1/4 + 1/4 + 1/2 shown; loose cards 1/2; the last card whole
+  // 2. the stacks: full sets (3 cards) first, then partial groups (2+); buried 1/4, top + loose 1/2; the last card whole
   const groups = await p.$$eval('[data-testid="m376-group"]', e => e.map(g => `${g.getAttribute('data-size')}:${g.getAttribute('data-set')}`))
-  const nStacks = hand.filter(c => c.depth === 2).length
-  ok(groups.length === nStacks && groups.every(g => /^3:(triad|spectrum)$/.test(g)), `every group is a set of three (${groups.join(' ') || 'none'}, ${nStacks} stacks)`)
+  // stacks read off the screen: each run of depths k..1,0 (k > 0) left to right is one stack of k+1 cards
+  const runs: number[] = []
+  hand.forEach((c, k) => { if (c.depth > 0 && (k === 0 || hand[k - 1].depth === 0)) runs.push(c.depth + 1) })
+  ok(groups.length === runs.length && groups.every((g, k) => Number(g.split(':')[0]) === runs[k]) &&
+    groups.every(g => /^(3:(triad|spectrum)|[2-9]:)$/.test(g)),
+    `groups on screen match the markers: sets of three or partials of 2+ (${groups.join(' ')}; stack sizes on screen ${runs.join(',')})`)
+  ok(/^S+P+$/.test(kinds), `full sets first, then partial groups (${kinds})`)
   const cw = hand[0]?.w ?? 0
   const near = (v: number, want: number) => Math.abs(v - want) <= 1.5
   const bad = hand.filter(c => !(c.last ? near(c.vis, cw) : near(c.vis, cw * (c.depth > 0 ? 0.25 : 0.5))))
   ok(hand.length === 8 || hand.length === 9, `hand of ${hand.length}`)
   ok(cw >= (phone ? 60 : 90) && bad.length === 0,
     `overlap: card ${Math.round(cw)} px, shown ${hand.map(c => `${c.depth}:${Math.round(c.vis)}`).join(' ')} (depth:px; 2/1 = 1/4, 0 = 1/2, last whole)`)
-  // order: every stack's three cards side by side (2,1,0), all stacks before the first loose card
+  // order: every stack's cards side by side (k..1,0), all stacks before the loose cards (at most as many loose as stacks
+  // leave: the loose ones are true singles, so the hand is far more compact than s1)
   const depths = hand.map(c => c.depth).join('')
-  ok(/^(210)*0*$/.test(depths), `stacks first, then loose (depth run ${depths})`)
+  const nLoose = hand.length - runs.reduce((a, b) => a + b, 0)
+  const want = runs.map(n => [...Array(n)].map((_, k) => n - 1 - k).join('')).join('') + '0'.repeat(nLoose)
+  ok(depths === want && runs.length > 0, `stacks first, then ${nLoose} loose (depth run ${depths})`)
   // every card has a spot that taps it
   const unreachable: string[] = []
   for (const c of hand) if (!(await hitPoint(p, c.id))) unreachable.push(c.id)
@@ -102,7 +114,7 @@ try {
   await p.waitForFunction(() => !!document.querySelector('[data-testid="magii-pending-card"]') || document.querySelectorAll('[data-testid="magii-hand-card"]').length === 9, { timeout: 10000 }).catch(() => {})
   await sleep(700)
   const h1 = await readHand(p)
-  const buried = h1.find(c => c.depth === 2)
+  const buried = h1.find(c => c.depth === 2) ?? h1.find(c => c.depth === 1)
   ok(!!buried, `after the draw a stack is still there (depths ${h1.map(c => c.depth).join('')})`)
   if (buried) {
     const pt1 = await hitPoint(p, buried.id)

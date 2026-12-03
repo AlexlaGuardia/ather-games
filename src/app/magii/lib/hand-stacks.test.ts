@@ -1,4 +1,4 @@
-// M387: the hand as melds (complete sets stacked, the rest loose). run: npx tsx src/app/magii/lib/hand-stacks.test.ts
+// M387: the hand as melds (complete sets stacked, then partial groups stacked (s1b), true singles loose). run: npx tsx src/app/magii/lib/hand-stacks.test.ts
 import { sortHandIntoSets, layoutHand, handUnits, SHOW_BURIED, SHOW_TOP } from './hand-groups'
 import { initGame, classifySet } from './engine'
 import type { Card, Element } from './data'
@@ -19,7 +19,7 @@ const C = (element: Element, rune: string, spirit: string): Card => ({ id: `c${n
   check('3 stacks', s.stacks.length === 3 && s.loose.length === 0, JSON.stringify(s))
   check('triads first', s.stacks.map(g => g.set).join() === 'triad,triad,spectrum', JSON.stringify(s))
 }
-// 2. one set + near misses: the set stacked, the other five loose, pairs side by side
+// 2. one set + near misses (M387 s1b): the set stacked first, then each pair stacked (partial groups), then the single
 {
   const h = [
     C('Earth', 'Stone', 'turtle'), C('Mana', 'Barrier', 'owl'), C('Earth', 'Stone', 'turtle'),
@@ -27,11 +27,21 @@ const C = (element: Element, rune: string, spirit: string): Card => ({ id: `c${n
     C('Water', 'Tide', 'axolotl'), C('Storm', 'Gale', 'bat'),
   ]
   const s = sortHandIntoSets(h)
-  check('one stack, the owl triad', s.stacks.length === 1 && s.stacks[0].set === 'triad' && s.stacks[0].idx.every(i => h[i].spirit === 'owl'), JSON.stringify(s))
-  check('five loose', s.loose.length === 5, JSON.stringify(s))
-  const adj = (a: number, b: number) => Math.abs(s.loose.indexOf(a) - s.loose.indexOf(b)) === 1
-  check('turtle pair adjacent', adj(0, 2), JSON.stringify(s.loose))
-  check('tide pair adjacent', adj(5, 6), JSON.stringify(s.loose))
+  check('owl triad first', s.stacks[0]?.set === 'triad' && s.stacks[0].idx.every(i => h[i].spirit === 'owl'), JSON.stringify(s))
+  check('then the two pairs, partial', s.stacks.length === 3 && s.stacks.slice(1).every(g => g.set === null && g.idx.length === 2), JSON.stringify(s))
+  check('turtle pair stacked', s.stacks[1]?.idx.sort().join() === '0,2', JSON.stringify(s))
+  check('tide pair stacked', s.stacks[2]?.idx.sort().join() === '5,6', JSON.stringify(s))
+  check('one true single loose', s.loose.join() === '7', JSON.stringify(s.loose))
+  const { slots } = layoutHand(s, 80)
+  check('partial geometry: buried 1/4, top 1/2', slots.map(x => x.visible).join() === '20,20,40,20,40,20,40,80', slots.map(x => x.visible).join())
+}
+// 2b. a near-set that is not a set (owl owl fox: no triad, no spectrum) stacks whole, bigger partials first
+{
+  const h = [C('Water', 'Tide', 'frog'), C('Storm', 'Gale', 'owl'), C('Earth', 'Stone', 'fox'), C('Storm', 'Gale', 'owl'),
+    C('Water', 'Tide', 'frog'), C('Storm', 'Gale', 'fox')]
+  const s = sortHandIntoSets(h)
+  check('near-set of 3 first, then the pair', s.stacks.map(g => `${g.idx.length}:${g.set}`).join() === '3:null,2:null', JSON.stringify(s))
+  check('fox single loose', s.loose.join() === '2', JSON.stringify(s))
 }
 // 3. no sets: everything loose
 {
@@ -53,6 +63,7 @@ const C = (element: Element, rune: string, spirit: string): Card => ({ id: `c${n
 }
 // 5. property: every dealt hand (8 and 9 cards): a partition, every stack a true set of three, loose holds no set the
 //    stacks could have taken greedily, and an 8-card hand fits a 390 phone at 82 px cards
+let dealt = 0, fan1 = 0, fan2 = 0, withSet = 0
 for (let sd = 0; sd < 400; sd++) {
   const st = initGame(undefined, `m387-${sd}`)
   for (const p of st.players) {
@@ -60,7 +71,15 @@ for (let sd = 0; sd < 400; sd++) {
     const s = sortHandIntoSets(hand)
     const got = [...s.stacks.flatMap(g => g.idx), ...s.loose].sort((a, b) => a - b)
     check(`seed ${sd}: partition`, got.join() === hand.map((_, i) => i).join(), got.join())
-    check(`seed ${sd}: stacks are sets of 3`, s.stacks.every(g => g.idx.length === 3 && classifySet(hand[g.idx[0]], hand[g.idx[1]], hand[g.idx[2]])?.type === g.set))
+    check(`seed ${sd}: set stacks are true sets of 3`, s.stacks.filter(g => g.set).every(g => g.idx.length === 3 && classifySet(hand[g.idx[0]], hand[g.idx[1]], hand[g.idx[2]])?.type === g.set))
+    // s1b: set stacks first, then partial groups (2+ cards of one element + rune, not a set), no two loose cards alike
+    const kind = s.stacks.map(g => (g.set ? 'S' : 'P')).join('')
+    check(`seed ${sd}: sets before partials`, /^S*P*$/.test(kind), kind)
+    check(`seed ${sd}: partials belong together`, s.stacks.filter(g => !g.set).every(g => g.idx.length >= 2 &&
+      g.idx.every(i => hand[i].element === hand[g.idx[0]].element && hand[i].rune === hand[g.idx[0]].rune)), JSON.stringify(s))
+    const lk = s.loose.map(i => `${hand[i].element}|${hand[i].rune}`)
+    check(`seed ${sd}: loose are true singles`, new Set(lk).size === lk.length, lk.join())
+    if (hand.length === 8) { dealt++; if (s.stacks.length >= 1) fan1++; if (s.stacks.length >= 2) fan2++; if (s.stacks.some(g => g.set)) withSet++ }
     let leftover = false
     const L = s.loose
     for (let a = 0; a < L.length; a++) for (let b = a + 1; b < L.length; b++) for (let c = b + 1; c < L.length; c++)
@@ -70,5 +89,6 @@ for (let sd = 0; sd < 400; sd++) {
     check(`seed ${sd}: fits`, handUnits(s) <= (hand.length === 8 ? 4.5 : 5) && (hand.length > 8 || handUnits(s) * 82 <= 390 - 16), `${handUnits(s)}`)
   }
 }
+console.log(`8-card deals: ${dealt}; >=1 stack ${fan1} (${Math.round(100 * fan1 / dealt)}%), >=2 stacks ${fan2} (${Math.round(100 * fan2 / dealt)}%), a full set ${withSet} (${Math.round(100 * withSet / dealt)}%)`)
 console.log(fail ? `FAIL ${fail}` : 'PASS hand-stacks')
 process.exit(fail ? 1 : 0)
