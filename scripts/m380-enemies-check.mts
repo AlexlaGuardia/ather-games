@@ -60,7 +60,7 @@ try {
   const w = await p.evaluate(() => ({ href: location.href, mob: (window as W).__enemies.mob, act: (window as W).__enemies.act }))
   ok(/\/shimmer\/dev\/enemies\?/.test(w.href) && w.mob === 'walker' && w.act === 'walk', `/shimmer/dev/walker?act=walk -> ${w.href.replace(url, '')} (mob ${w.mob}, act ${w.act})`)
   await open('/shimmer/dev/champion?v=B&time=night')
-  await sleep(1500)
+  await p.waitForFunction(() => ((window as W).__enemies.seen.drawn.look ?? 0) > 0, { timeout: 60000 }).catch(() => {})
   const c = await p.evaluate(() => ({ href: location.href, mob: (window as W).__enemies.mob, look: !!document.querySelector('[data-look="B"].border-amber-300\\/70'), drawn: (window as W).__enemies.seen.drawn.look ?? 0 }))
   ok(/\/shimmer\/dev\/enemies\?/.test(c.href) && c.mob === 'champion' && c.look && c.drawn > 0, `/shimmer/dev/champion?v=B -> ${c.href.replace(url, '')} (mob ${c.mob}, look bench B ${c.look}, drawn ${c.drawn})`)
   await p.screenshot({ path: `${out}/champion-bench-B.png` })

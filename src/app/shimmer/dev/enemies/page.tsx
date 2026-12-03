@@ -88,7 +88,7 @@ function SproutMob({ c, ground }: { c: Ref<Combat>; ground: string }) {
 /** the old champion bench's A / B / C looks (champion-body.ts), static, beside the keeper (?v=) */
 function ChampLook({ v, free, ground, kh }: { v: ChampVariant; free: boolean; ground: string; kh: number }) {
   const geo = useMemo(() => championGeometry(v, free ? 'free' : 'rooted'), [v, free])
-  useEffect(() => { SEEN.drawn.look = (SEEN.drawn.look ?? 0) + 1 }, [geo])
+  useFrame(() => { SEEN.drawn.look = (SEEN.drawn.look ?? 0) + 1 })
   return <group scale={CHAMP_VARIANTS[v].keepers * kh}><mesh geometry={geo} material={sharedGoop(ground)} dispose={null} /></group>
 }
 
@@ -109,7 +109,8 @@ function Director({ c, mob, act, pooler, onAlive }: { c: Ref<Combat>; mob: Mob; 
       onAlive(alive)
     }
     const h = C.hollows[0]
-    SEEN.state = mob.id === 'champion' ? `${C.champ?.state}:${C.champ?.root}:${C.champ?.attack ?? ''}` : h ? `${h.state}:${h.root?.act ?? ''}` : 'gone'
+    SEEN.state = mob.id === 'champion' ? `${C.champ?.state}:${C.champ?.root}:${C.champ?.attack ?? ''}${(C.champ?.rouseP ?? 0) > 0.3 ? ':rousing' : ''}`
+      : h ? `${h.state}:${h.root?.act ?? ''}${h.root?.link ? ':linked' : ''}${h.flit && h.flit.zip > 0.5 ? ':zip' : ''}` : 'gone'
     SEEN.phase = i; SEEN.act = act; SEEN.mob = mob.id
   })
   return null
