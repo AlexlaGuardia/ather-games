@@ -1,7 +1,7 @@
 // ather/greg-tour.ts: the tour visits the Moonwell, each of the five at home IN GREG'S GARDEN (Magii fba7186; M67 s1b-2: the
 // closed Glade, where only Fennel lives in his garden and the waymark stayed in the Wilds), then the keeper's planning table; every Glade leg keeps out of the pool and Greg's house; the glove word is the ruled 09-28 column and never
 // overwrites an earned word (944ad1d).
-import { tourStops, tourLeg, gregFree, GREG_R, giveGloveWord, gloveWordFor, POOL_KEEP, TABLE_STOP, TABLE_KEEPER, TOUR_ASK, TOUR_NEXT, TOUR_SKIP, TOUR_DONE } from './greg-tour'
+import { tourStops, tourLeg, gregFree, GREG_R, giveGloveWord, GREG_GLOVE_LINE_RETIRED, gloveWordFor, POOL_KEEP, TABLE_STOP, TABLE_KEEPER, TOUR_ASK, TOUR_NEXT, TOUR_SKIP, TOUR_DONE } from './greg-tour'
 import { segClear, type Pt } from '../shared/folk-path'
 import { MOONWELL, fromShore } from './moonwell'
 import { gladeHome, HOME_R } from './glade-home'
@@ -59,13 +59,15 @@ ok(new Set([TOUR_ASK, TOUR_NEXT, TOUR_SKIP, TOUR_DONE]).size === 4, 'the four an
 // the glove word: the ruled column for every birth, lit only into an EMPTY starter glove
 for (const b of Object.keys(GREG_GLOVE_PICK)) ok(gloveWordFor(b)?.id === GREG_GLOVE_PICK[b], `${b}: the glove word is the ruled column (${gloveWordFor(b)?.name})`)
 ok(gloveWordFor(null) === null && gloveWordFor('nope') === null, 'no birth / unknown birth: no word')
-{ const l = newLoadout(), r = giveGloveWord(l, 'star')
+{ const l = newLoadout(), r = giveGloveWord(l, 'star', false)
   const g = r?.loadout.vessels.find(v => v.id === 'starter-glove')
   ok(!!r && g?.word === 'firestorm' && r.name === 'Firestorm' && g.label === 'Firestorm glove', 'Star: the starter glove lights Firestorm')
   ok(r!.loadout.vessels.find(v => v.id === 'starter-bracelet')?.word === null, 'the bracelet is untouched (its word is the first errand)')
-  ok(giveGloveWord(r!.loadout, 'star') === null, 'given once: a second ask does nothing')
+  ok(giveGloveWord(r!.loadout, 'star', false) === null, 'given once: a second ask does nothing')
   const earned = { ...l, vessels: l.vessels.map(v => v.id === 'starter-glove' ? { ...v, word: 'gate' } : v) }
-  ok(giveGloveWord(earned, 'star') === null, 'an earned word in the glove is never overwritten') }
+  ok(giveGloveWord(earned, 'star', false) === null, 'an earned word in the glove is never overwritten') }
+// M407 s2 (Magii #22227): the tour-end glove line is RETIRED, the keeper arrives kitted: by default the tour's end lights nothing
+ok(GREG_GLOVE_LINE_RETIRED && giveGloveWord(newLoadout(), 'star') === null, '★ M407: retired: the tour end no longer lights an empty glove (the kit picked it)')
 
 // M117 s2: with the live Glade's blueprint houses standing (world/house-blueprints, as prod serves them), not only the blockouts
 for (const id of ['fennel', 'hazel', 'mallow', 'sax', 'yarrow']) { const bp = parseHouse(JSON.parse(readFileSync(`world/house-blueprints/glade-${id}.json`, 'utf8'))); if (bp) setGladeBlueprint(id, bp) }

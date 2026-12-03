@@ -80,6 +80,10 @@ export function tourLeg(from: Pt, i: number, stops: readonly TourStop[] = tourSt
   return routeAround(gregFree, from, to) ?? aroundPath(from, to, { x: MOONWELL.x, z: MOONWELL.z }, POOL_KEEP)
 }
 
+/** ★ M407 s2 (Magii #22227, 12-03): Greg's tour-end glove line is RETIRED: the keeper arrives kitted (the birth kit picks the
+ *  glove word, open/birth-kit.tsx). Gated like the bracelet errand (business/errand.ts › BRACELET_ERRAND_RETIRED), never deleted:
+ *  flip to false and the tour's end lights an empty glove again. Nothing waits on it (endTour goes on to the talk either way). */
+export const GREG_GLOVE_LINE_RETIRED = true
 /** the first glove word for this birth (the ruled 09-28 column), and its display name */
 export function gloveWordFor(birth: string | null): { id: string; name: string } | null {
   const id = birth ? GREG_GLOVE_PICK[birth] : undefined
@@ -88,7 +92,8 @@ export function gloveWordFor(birth: string | null): { id: string; name: string }
 }
 /** Greg lights the starter glove with the birth's word, ONLY while its seat is empty (an earned word is never overwritten).
  *  null = nothing to do (no birth, no glove, or it already holds a word). */
-export function giveGloveWord(l: Loadout, birth: string | null): { loadout: Loadout; name: string } | null {
+export function giveGloveWord(l: Loadout, birth: string | null, retired = GREG_GLOVE_LINE_RETIRED): { loadout: Loadout; name: string } | null {
+  if (retired) return null
   const w = gloveWordFor(birth), g = l.vessels.find(v => v.id === 'starter-glove')
   if (!w || !g || g.word !== null) return null
   return { loadout: { ...l, vessels: l.vessels.map(v => (v.id === g.id ? { ...v, word: w.id, label: `${w.name} glove` } : v)) }, name: w.name }
