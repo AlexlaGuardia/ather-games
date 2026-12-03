@@ -147,7 +147,7 @@ try {
   const got = await bagNow()
   ok(want.dewl === 5 && want.a === 1 && want.b === 1 && want.elixir === 1 && want.dewdrop === 1 && want.meal === 1 && JSON.stringify(got) === JSON.stringify(want), `R1. reload keeps the bag (${JSON.stringify(want)} -> ${JSON.stringify(got)})`)
   const seen = await p.evaluate(base => { const k = Object.keys(localStorage).find(x => x.endsWith(base)); return k ? localStorage.getItem(k) : null }, SEEN_KEY)
-  ok(!!seen && JSON.parse(seen)[S1.id] === CAMP_STOCK[1].join(','), `R2. stall 1's stock is now seen (${seen})`)
+  ok(!!seen && String(JSON.parse(seen)[S1.id]).startsWith(CAMP_STOCK[1].join(',') + ','), `R2. stall 1's stock is now seen: its 3 standing rows + the tick's graded pick, M112 s3 grades (${seen})`)
   ok(errs.length === 0, `Z. page errors: ${errs.length} ${errs.slice(0, 3).join(' | ')}`)
 } finally { await br.close() }
 console.log(fails ? `FAIL (${fails})` : 'PASS'); process.exit(fails ? 1 : 0)
