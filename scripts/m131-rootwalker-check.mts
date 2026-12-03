@@ -139,13 +139,16 @@ try {
       const reset = (r.root.rollAt ?? -1e9) > now0
       if (reset) { r.root.rollAt = now0; r.root.rallyAt = now0 }
       const fx = r.x + ix * 9, fz = r.z + iz * 9; A.tp(fx, fz)
-      let shot = false
+      let shot = false, lastT = 0
+      const trace: any[] = [], c0 = C.clock ?? 0   // s2c diag: the roller's state every ~5 wall s (131024: sawRoll but 0 rolls in 240 s)
       const iv = setInterval(() => {
+        if (performance.now() - lastT > 5000) { lastT = performance.now(); const cl = C.clock ?? 0
+          trace.push({ t: +(cl - c0).toFixed(1), st: r.state, act: r.root.act ?? '', d: +Math.hypot(r.x - fx, r.z - fz).toFixed(1), ra: +((r.root.rollAt ?? -1e9) - cl).toFixed(1), hp: Math.round(r.hp), rolls: R.rolls - r0, o: C.hollows.filter((h: any) => h.root?.v === 'roller' && h !== r).map((h: any) => `${h.state}/${h.root.act ?? ''}`).join(',') }) }
         C.keeper.hp = C.keeper.maxHp; A.tp(fx, fz)
         if (r.state === 'charge' && !shot) shot = true
         if (R.bursts > b0 || performance.now() - w0 > 240000) {
           clearInterval(iv)
-          res({ id: r.id, reset, rolls: R.rolls - r0, bursts: R.bursts - b0, rallies: R.rallies, rallied: R.rallied, ralliedNow: C.hollows.filter((h: any) => h.root && (h.root.rally ?? 0) > (C.clock ?? 0)).length, sawRoll: shot })
+          res({ trace, id: r.id, reset, rolls: R.rolls - r0, bursts: R.bursts - b0, rallies: R.rallies, rallied: R.rallied, ralliedNow: C.hollows.filter((h: any) => h.root && (h.root.rally ?? 0) > (C.clock ?? 0)).length, sawRoll: shot })
         }
       }, 30)
     }), rs[0]?.id ?? -1, I.x, I.z)
