@@ -7,6 +7,8 @@ import * as P from './purse'
 import * as C from './magi-collection'
 import * as D from './magi-decks'
 import { STARTER, HOUSE_IDS, deckSize } from '../../app/magii/lib/deck'
+import { STARTER_GRID, ELEMENT_ORDER, ownsFrom, rowRune, type Grid, type GridSlot } from '../../app/magii/lib/deck-grid'
+import { POOL, poolCard } from '../../app/magii/lib/packets'
 import { makeRng } from '../../app/magii/lib/rng'
 
 let failures = 0, passes = 0
@@ -22,38 +24,59 @@ const s0 = D.getMyDeck(A)
 ok(s0.starter && s0.ref === null && deckSize(s0.cards) === 96, '★ no saved deck = the starter (96)')
 
 // open packets until A owns a non-house card
-P.migrate(A, 'magi:local', 2000)
-let wild: string | null = null
-for (let i = 0; i < 30 && !wild; i++) {
+P.migrate(A, 'magi:local', 4000)
+let wild: { id: string; finish: string } | null = null
+for (let i = 0; i < 60 && !wild; i++) {
   C.openPacket(A, makeRng(`m390-${i}`))
-  wild = C.getCollection(A).cards.find(c => !HOUSE_IDS.has(c.id))?.id ?? null
+  wild = C.getCollection(A).cards.find(c => !HOUSE_IDS.has(c.id)) ?? null
 }
 ok(!!wild, 'A owns a non-house card')
-const n = Math.min(4, C.getCollection(A).cards.filter(c => c.id === wild).reduce((s, c) => s + c.n, 0))
-const deck = [...STARTER.slice(1), { id: STARTER[0].id, n: 4 - n }, { id: wild!, n }].filter(c => c.n > 0)
+// put the wild card's rune row in place of the house row of its element (row 0 or 1, whichever rune it differs from)
+const w = poolCard(wild!.id)!
+const ei = ELEMENT_ORDER.indexOf(w.element)
+const ownsA = ownsFrom(C.getCollection(A).cards)
+const grid: Grid = STARTER_GRID.slice()
+const rowOf = (r: number) => ei * 6 + r * 3
+const row = rowRune(grid, ei * 2) === w.rune ? 0 : 1
+for (let c = 0; c < 3; c++) grid[rowOf(row) + c] = null
+grid[rowOf(row)] = { id: wild!.id, finish: wild!.finish as GridSlot['finish'] }
+// fill the rest of the row from what A owns of that rune; else fall back to a 1-card test of refusal only
+const mates = POOL.filter(p => p.element === w.element && p.rune === w.rune && p.id !== wild!.id)
+let full = true
+mates.forEach((m, k) => {
+  const f = (['plain', 'gleam', 'shimmer'] as const).find(f => ownsA(m.id, f))
+  if (f) grid[rowOf(row) + 1 + k] = { id: m.id, finish: f }; else full = false
+})
+const other = rowRune(grid, ei * 2 + (1 - row))
+if (other === w.rune) full = false
 
-// B (owns nothing) cannot save A's deck: the server checks B's own collection
-const rb = D.saveDeck(B, deck)
-ok(!rb.ok && D.getMyDeck(B).starter, '★ a deck with cards you do not own is refused, nothing saved')
-// forged count: one more than owned
-const forged = deck.map(c => c.id === wild ? { ...c, n: n + 1 } : c.id === STARTER[1].id ? { ...c, n: 3 } : c)
+// B (owns nothing) cannot save A's grid: the server checks B's own collection
+const rb = D.saveDeck(B, grid)
+ok(!rb.ok && D.getMyDeck(B).starter, '★ a grid with cards you do not own is refused, nothing saved')
+// forged finish: a shimmer of a house card nobody owns
+const forged = STARTER_GRID.slice(); forged[0] = { ...forged[0]!, finish: 'shimmer' }
 const rf = D.saveDeck(A, forged)
-ok(!rf.ok && rf.errors.some(e => e.includes('you own') || e.includes('at most')), `★ forged count refused: ${!rf.ok && rf.errors[0]}`)
-ok(D.getMyDeck(A).starter, 'refused save left the starter')
+ok(!rf.ok && rf.errors.some(e => e.includes('do not own')), `★ forged finish refused: ${!rf.ok && rf.errors[0]}`)
+ok(D.getMyDeck(A).starter && D.getMyDeck(A).grid?.length === 24, 'refused save left the starter (with its grid)')
 
-// legal save
-const ra = D.saveDeck(A, deck)
-ok(ra.ok && /^deck_[a-z0-9]{12}$/.test(ra.value.ref), '★ a legal deck saves under a ref')
+// a legal save: the starter grid always; A's own grid when its packets made a full row
+const legal = full ? grid : STARTER_GRID
+const ra = D.saveDeck(A, legal)
+ok(ra.ok && /^deck_[a-z0-9]{12}$/.test(ra.value.ref), '★ a legal grid saves under a ref')
 const mine = D.getMyDeck(A)
-ok(!mine.starter && mine.ref === (ra.ok ? ra.value.ref : '') && mine.cards.some(c => c.id === wild), '★ reload keeps it')
+ok(!mine.starter && mine.ref === (ra.ok ? ra.value.ref : '') && JSON.stringify(mine.grid) === JSON.stringify(legal), '★ reload keeps the grid')
+ok(deckSize(mine.cards) === 96 && mine.cards.length === 24 && mine.cards.every(c => c.n === 4), '★ the saved play deck = 24 x4 = 96')
+if (full) ok(mine.cards.some(c => c.id === wild!.id && c.n === 4), '★ a packet card owned once plays x4')
 ok(JSON.stringify(D.getDeckByRef(mine.ref!)) === JSON.stringify(mine.cards), 'the ref serves the same snapshot to any seat')
 
 // a second save makes a NEW ref; the old snapshot still deals for a table already using it
-const ra2 = D.saveDeck(A, STARTER)
+const ra2 = D.saveDeck(A, STARTER_GRID)
 ok(ra2.ok && ra2.value.ref !== mine.ref && D.getDeckByRef(mine.ref!) !== null, 'snapshots are immutable: a re-save mints a new ref')
+ok(!D.saveDeck(A, STARTER).ok, 'the s1 card-list shape is refused now (grid only)')
 D.resetDeck(A)
 ok(D.getMyDeck(A).starter, 'reset = back to the starter')
 ok(D.getDeckByRef('deck_zzzzzzzzzzzz') === null && D.getDeckByRef("x' OR 1=1") === null, 'unknown / junk ref = null')
+ok(D.ownedFinishes(B).length === 24 && D.ownedFinishes(A).length > 24, 'owned list: house 24 + packet cards')
 
 try { accountsDb().close() } catch { /* */ }
 try { unlinkSync(path) } catch { /* */ }

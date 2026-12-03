@@ -7,7 +7,8 @@
 import { randomInt } from 'node:crypto'
 import { accountsDb } from './db'
 import { getCollection } from './magi-collection'
-import { STARTER, canonical, deckErrors, isDeckRef, ownedCounts, type DeckLine } from '../../app/magii/lib/deck'
+import { STARTER, isDeckRef, ownedCounts, type DeckLine } from '../../app/magii/lib/deck'
+import { STARTER_GRID, gridErrors, gridFromCards, gridToCards, ownsFrom, type Grid, type GridSlot } from '../../app/magii/lib/deck-grid'
 
 export type Result<T> = { ok: true; value: T } | { ok: false; errors: string[] }
 
@@ -27,6 +28,9 @@ function db() {
       user_id TEXT PRIMARY KEY,
       ref TEXT NOT NULL
     );`)
+  // s2: the slot grid the deck was built in (the cards a table deals are derived from it, each x4)
+  const cols = d.prepare('PRAGMA table_info(magi_decks)').all() as unknown as { name: string }[]
+  if (!cols.some(c => c.name === 'grid')) d.exec('ALTER TABLE magi_decks ADD COLUMN grid TEXT')
   _ready = d
   return d
 }
@@ -34,36 +38,46 @@ function db() {
 const A36 = 'abcdefghijklmnopqrstuvwxyz0123456789'
 const newRef = () => 'deck_' + Array.from({ length: 12 }, () => A36[randomInt(0, A36.length)]).join('')
 
-export interface MyDeck { ref: string | null; cards: DeckLine[]; starter: boolean }
+/** grid = the slot grid (s2); null only for an s1 list that does not fit a grid (it still deals as saved) */
+export interface MyDeck { ref: string | null; cards: DeckLine[]; grid: Grid | null; starter: boolean }
 
 /** the account's deck: its saved one, or the starter */
 export function getMyDeck(user_id: string): MyDeck {
   const d = db()
-  const row = d.prepare('SELECT d.ref AS ref, d.cards AS cards FROM magi_deck_current c JOIN magi_decks d ON d.ref = c.ref WHERE c.user_id = ?')
-    .get(user_id) as { ref: string; cards: string } | undefined
-  if (!row) return { ref: null, cards: [...STARTER], starter: true }
-  return { ref: row.ref, cards: JSON.parse(row.cards) as DeckLine[], starter: false }
+  const row = d.prepare('SELECT d.ref AS ref, d.cards AS cards, d.grid AS grid FROM magi_deck_current c JOIN magi_decks d ON d.ref = c.ref WHERE c.user_id = ?')
+    .get(user_id) as { ref: string; cards: string; grid: string | null } | undefined
+  if (!row) return { ref: null, cards: [...STARTER], grid: STARTER_GRID.slice(), starter: true }
+  const cards = JSON.parse(row.cards) as DeckLine[]
+  return { ref: row.ref, cards, grid: row.grid ? (JSON.parse(row.grid) as Grid) : gridFromCards(cards), starter: false }
 }
 
-/** the cards each pool card may appear in this account's deck */
+/** the cards each pool card may appear in this account's deck (s1 counts; kept for the s1 tests) */
 export function deckAllowance(user_id: string): Map<string, number> {
   return ownedCounts(getCollection(user_id).cards)
 }
 
-/** save a deck: refused (nothing written) unless it is legal against the account's OWN collection */
-export function saveDeck(user_id: string, cards: unknown): Result<{ ref: string; cards: DeckLine[] }> {
+/** every (card, finish) this account may put in a slot: the house deck plain + its collection */
+export function ownedFinishes(user_id: string): GridSlot[] {
+  const out: GridSlot[] = STARTER.map(c => ({ id: c.id, finish: 'plain' as const }))
+  for (const c of getCollection(user_id).cards) if (c.n > 0 && !out.some(o => o.id === c.id && o.finish === c.finish)) out.push({ id: c.id, finish: c.finish })
+  return out
+}
+
+/** save a deck GRID: refused (nothing written) unless it is legal against the account's OWN collection (deck-grid.ts) */
+export function saveDeck(user_id: string, grid: unknown): Result<{ ref: string; cards: DeckLine[]; grid: Grid }> {
   const d = db()
-  const errors = deckErrors(cards, deckAllowance(user_id))
+  const errors = gridErrors(grid, ownsFrom(getCollection(user_id).cards))
   if (errors.length) return { ok: false, errors }
-  const list = canonical(cards as DeckLine[])
+  const g = (grid as GridSlot[]).map(s => ({ id: s.id, finish: s.finish }))
+  const list = gridToCards(g)
   const ref = newRef()
   d.exec('BEGIN IMMEDIATE')
   try {
-    d.prepare('INSERT INTO magi_decks (ref, user_id, cards, at) VALUES (?, ?, ?, ?)').run(ref, user_id, JSON.stringify(list), Date.now())
+    d.prepare('INSERT INTO magi_decks (ref, user_id, cards, at, grid) VALUES (?, ?, ?, ?, ?)').run(ref, user_id, JSON.stringify(list), Date.now(), JSON.stringify(g))
     d.prepare('INSERT INTO magi_deck_current (user_id, ref) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET ref = excluded.ref').run(user_id, ref)
     d.exec('COMMIT')
   } catch (e) { d.exec('ROLLBACK'); throw e }
-  return { ok: true, value: { ref, cards: list } }
+  return { ok: true, value: { ref, cards: list, grid: g } }
 }
 
 /** back to the starter (the saved snapshots stay, for tables already dealt from them) */
