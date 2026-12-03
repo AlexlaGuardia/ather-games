@@ -1396,6 +1396,9 @@ function AtherSliceGame() {
       gladeAt: (x: number, z: number, yaw: number) => { if (zone.kind === 'glade') arrive({ kind: 'glade' }, { x, z, yaw }) },
       zoneDoors: () => zoneRef0.current === 'wilds' ? wildsDoorsRef.current : gladeDoorsRef.current, near: () => near.current, panel: () => panelRef.current?.kind ?? null,   // read-only probes (M114 s2 zone-tags-check): the tagged zones' E points, what E would act on
       falling: () => (fallSt.current ? { t: fallSt.current.t, done: fallSt.current.done } : null),   // read-only probe (void-fall-check): the fall into a void
+      // read-only probe (M131 s2b fix): the void weight under (x, z) (cloud voids + the lost zones, M235) and the fall lip, so a check
+      // never stands a keeper where the game drops her into the fog (12-03: the rim spot by Greg's waymark went lost, she fell home)
+      voidAt: (x: number, z: number) => ({ w: voidsRef.current?.weight(x, z) ?? 0, lip: FALL_LIP }),
       wildsLoaded: () => [...(wwRef.current?.loaded.keys() ?? [])],   // read-only probe (M9 wilds-release-check): the parsed Wilds tiles held now
       open: (k: 'gate' | 'greg' | 'athernyx') => { if (k === 'greg') openGreg(); else setPanel({ kind: 'map', view: k === 'athernyx' ? 'athernyx' : 'ather', travel: true }) },
       travel: (d: Dest) => travel(d),

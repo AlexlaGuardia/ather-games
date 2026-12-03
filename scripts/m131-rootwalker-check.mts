@@ -1,6 +1,8 @@
 // ── BETA M131 s1 + s2a: ROOTWALKERS GRAYBOX ON THE LIVE PAGE (?rootwalkers=1; default OFF for everyone) ───────────────────────────
 // A fresh profile (born in the Glade), then the Wilds at ring 1's edge nearest Greg's waymark (lib/wilds-tp.mts, the game's own travel):
 //   0. s2a: the served bundle carries the MEASURED rim (wilds-rim.ts: 1355 points, ~76 km), not s1's r 3500 m circle
+//   0b. (M131 s2b fix) the stand: the rim nearest Greg's waymark walked on to a stretch CLEAR of the void (cloud voids + lost zones;
+//      scripts/lib/rim-stand.mts), and the keeper still stands there after the drift (never fell into the fog and home)
 //   1. with ?rootwalkers=1: a horde wakes ON the edge (every body within 8 m of the rim) and ON LAND (each body's cell read from the
 //      served tile's .biome, not water), 6-9 strong, drifting (its anchor moves along the rim)
 //   1b. s2a: a keeper who backs STRAIGHT off each slam (0.35 s after its wind-up starts, at walking pace 4.2 m/s) takes >= 1 in N
@@ -15,16 +17,18 @@ import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
 import { wildsAt } from './lib/wilds-tp.mts'
 import { aimAt } from './lib/aim.mts'
+import { pickSrc, recheckSrc } from './lib/rim-stand.mts'   // M131 s2b fix
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m131')
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
+const errs: string[] = []
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
 const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 try {
   const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
-  const errs: string[] = []; p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
+  p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
   await p.evaluateOnNewDocument('window.__name = (f) => f')
   const poll = async (fn: () => Promise<boolean>, ms = 10000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await sleep(400) } return false }
   const shot = async (name: string) => {
@@ -58,9 +62,12 @@ try {
   console.log(`   ring: ${JSON.stringify(ring)}`)
   ok(ring?.rimN === 1355 && Math.abs((ring?.rimLen ?? 0) - 75972) < 5 && ring?.r1 === undefined, `0. s2a: the measured rim is served (${ring?.rimN} points, ${((ring?.rimLen ?? 0) / 1000).toFixed(1)} km)`)
   const gx = -300, gz = 300
-  const E = await p.evaluate((x, z) => { const r = (window as any).__ather.roots(); const e = r.edgeNear(x, z); return { e, I: r.inward(e.x, e.z) } }, gx, gz)
-  const I = E.I, sx = E.e.x + I.x * 40, sz = E.e.z + I.z * 40
-  console.log(`   the rim nearest Greg's waymark: (${E.e.x.toFixed(0)}, ${E.e.z.toFixed(0)}) s ${E.e.s.toFixed(0)}, inward (${I.x.toFixed(2)}, ${I.z.toFixed(2)}); keeper 40 m in`)
+  // M131 s2b fix (12-03): the rim nearest Greg's waymark, walked on until the whole stretch is off the void (cloud voids + LOST zones,
+  // which grow as the spread runs: that spot went lost between 10:32 and 11:04 and the keeper fell home, 786 m off the horde)
+  const E = await p.evaluate(pickSrc(gx, gz)) as any
+  ok(!!E.pick, `0. a rim stretch clear of the void (cloud voids + lost zones) found ${E.pick ? `${E.pick.tried} pick(s) out from Greg's waymark's rim point (s ${E.e.s.toFixed(0)} -> ${E.pick.s.toFixed(0)})` : E.noProbe ? '(no __ather.voidAt probe on this build)' : 'NONE'}`)
+  const at0 = E.pick?.at ?? E.e, I = E.I, sx = at0.x + I.x * 40, sz = at0.z + I.z * 40
+  console.log(`   the rim stand: (${at0.x.toFixed(0)}, ${at0.z.toFixed(0)}), inward (${I.x.toFixed(2)}, ${I.z.toFixed(2)}); keeper 40 m in`)
   const bio = new Map<string, Uint8Array>()
   const landAt = async (x: number, z: number) => { const tx = Math.floor((x + 500) / 1000), ty = Math.floor((z + 500) / 1000), name = tx === 0 && ty === 0 ? 'first-wilds' : `w${tx}_${ty}`
     if (!bio.has(name)) { const r = await fetch(`${url}/open/wilds/${name}.biome`); bio.set(name, r.ok ? new Uint8Array(await r.arrayBuffer()) : new Uint8Array(0)) }
@@ -68,6 +75,10 @@ try {
     const i = Math.floor((x - tx * 1000 + 500) / 4), j = Math.floor((z - ty * 1000 + 500) / 4); return b[j * 250 + i] !== 0 }
   const at = await wildsAt(p, sx, sz)
   console.log(`   at the edge: ${JSON.stringify(at)}`)
+  if (E.pick) {   // the lost zones are read off the tiles held: with the stand's tiles in now, the stretch must still be clear
+    const again = await p.evaluate(recheckSrc(E.pick.s))
+    ok(again === true, '   with its tiles in, the stretch is still clear of the void')
+  }
   // ── 1. the horde ──
   ok(await poll(async () => ((await R())?.hordes?.length ?? 0) >= 1, 60000), '1. a horde woke by the keeper')
   const h1 = await R(); const n1 = h1?.bodies?.length ?? 0, offs = (h1?.bodies ?? []).map((b: any) => b.off)
@@ -80,6 +91,8 @@ try {
   const s0 = h1?.hordes?.[0]?.s, c0 = h1?.clock
   await p.evaluate(() => { (window as any).__ather.combat().__m131 = 1 })
   for (let i = 0; i < 6; i++) { await sleep(2000); console.log('   (drift) ' + JSON.stringify(await p.evaluate(() => { const A = (window as any).__ather, C = A.combat(), r = A.roots?.(); const K = A.state(); return { same: C.__m131 === 1, kx: Math.round(K.px ?? K.x), kz: Math.round(K.pz ?? K.z), n: C.hollows.length, clock: +(C.clock ?? 0).toFixed(1), hp: C.keeper.hp, zone: A.zone?.(), hordes: r?.hordes?.length, bodies: r?.bodies?.map((b: any) => `${b.v ?? 'p'}:${b.hp}:${b.state}`).join(',') } }))) }
+  { const K = await p.evaluate(() => { const S = (window as any).__ather.state(); return { x: S.px ?? S.x, z: S.pz ?? S.z, fall: (window as any).__ather.falling?.() } })
+    ok(Math.hypot(K.x - sx, K.z - sz) < 10, `   the keeper still stands at the rim (${Math.hypot(K.x - sx, K.z - sz).toFixed(1)} m off: never fell into the fog and home)`) }
   const h2 = await R(), s1 = h2?.hordes?.[0]?.s, c1 = h2?.clock
   // (the sim clock, not the wall: swiftshader runs the sim slower than real time)
   ok(typeof s0 === 'number' && typeof s1 === 'number' && Math.abs(s1 - s0) > 0.5, `   it drifts along the rim (anchor ${s0?.toFixed?.(1)} -> ${s1?.toFixed?.(1)} m along it in ${(c1 - c0).toFixed(1)} sim s)`)

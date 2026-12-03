@@ -9,6 +9,7 @@
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
 import { wildsAt } from './lib/wilds-tp.mts'
+import { pickSrc, recheckSrc } from './lib/rim-stand.mts'   // M131 s2b fix
 import { aimAt } from './lib/aim.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m131-model')
@@ -53,9 +54,12 @@ try {
   console.log(`   ring: ${JSON.stringify(ring)}`)
   ok(ring?.rimN === 1355 && Math.abs((ring?.rimLen ?? 0) - 75972) < 5 && ring?.r1 === undefined, `0. s2a: the measured rim is served (${ring?.rimN} points, ${((ring?.rimLen ?? 0) / 1000).toFixed(1)} km)`)
   const gx = -300, gz = 300
-  const E = await p.evaluate((x, z) => { const r = (window as any).__ather.roots(); const e = r.edgeNear(x, z); return { e, I: r.inward(e.x, e.z) } }, gx, gz)
-  const I = E.I, sx = E.e.x + I.x * 40, sz = E.e.z + I.z * 40
-  console.log(`   the rim nearest Greg's waymark: (${E.e.x.toFixed(0)}, ${E.e.z.toFixed(0)}) s ${E.e.s.toFixed(0)}, inward (${I.x.toFixed(2)}, ${I.z.toFixed(2)}); keeper 40 m in`)
+  // M131 s2b fix (12-03): walked on from the rim nearest Greg's waymark to a stretch clear of the void (cloud voids + LOST zones: that
+  // spot went lost by 11:04 and the keeper fell home, 786 m off, so the strays' cull dropped the horde mid-check; scripts/lib/rim-stand.mts)
+  const E = await p.evaluate(pickSrc(gx, gz)) as any
+  ok(!!E.pick, `0. a rim stretch clear of the void found ${E.pick ? `(s ${E.e.s.toFixed(0)} -> ${E.pick.s.toFixed(0)}, ${E.pick.tried} pick(s))` : E.noProbe ? '(no __ather.voidAt on this build)' : 'NONE'}`)
+  const at0 = E.pick?.at ?? E.e, I = E.I, sx = at0.x + I.x * 40, sz = at0.z + I.z * 40
+  console.log(`   the rim stand: (${at0.x.toFixed(0)}, ${at0.z.toFixed(0)}), inward (${I.x.toFixed(2)}, ${I.z.toFixed(2)}); keeper 40 m in`)
   const bio = new Map<string, Uint8Array>()
   const landAt = async (x: number, z: number) => { const tx = Math.floor((x + 500) / 1000), ty = Math.floor((z + 500) / 1000), name = tx === 0 && ty === 0 ? 'first-wilds' : `w${tx}_${ty}`
     if (!bio.has(name)) { const r = await fetch(`${url}/open/wilds/${name}.biome`); bio.set(name, r.ok ? new Uint8Array(await r.arrayBuffer()) : new Uint8Array(0)) }
@@ -63,6 +67,7 @@ try {
     const i = Math.floor((x - tx * 1000 + 500) / 4), j = Math.floor((z - ty * 1000 + 500) / 4); return b[j * 250 + i] !== 0 }
   const at = await wildsAt(p, sx, sz)
   console.log(`   at the edge: ${JSON.stringify(at)}`)
+  if (E.pick) ok((await p.evaluate(recheckSrc(E.pick.s))) === true, '   with its tiles in, the stretch is still clear of the void')
   const M = () => p.evaluate(() => (window as any).__rootModel?.() ?? null) as Promise<any>
   ok(await poll(async () => ((await R())?.bodies?.length ?? 0) >= 6, 60000), '1. a horde woke by the keeper (6+)')
   ok(await poll(async () => (await M())?.load === 'ok', 60000), `1. the model loaded (${JSON.stringify(await M())})`)
