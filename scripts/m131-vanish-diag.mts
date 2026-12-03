@@ -36,9 +36,9 @@ try {
     let gone = false
     for (let i = 0; i < secs; i++) {
       await sleep(1000)
-      const s = await p.evaluate(() => { const A = (window as any).__ather, C = A.combat?.(), K = A.state(), r = A.roots?.()
+      const s = await p.evaluate(() => { const A = (window as any).__ather, C = A.combat?.(), S = A.state(), K = { x: S.px ?? S.x, z: S.pz ?? S.z }, r = A.roots?.(), rb = (C?.hollows ?? []).filter((h: any) => h.root)
         return { kx: Math.round(K.x), kz: Math.round(K.z), zone: A.zone?.(), clock: +(C?.clock ?? 0).toFixed(1), n: C?.hollows?.length, roots: (C?.hollows ?? []).filter((h: any) => h.root).length,
-          near: (C?.hollows ?? []).filter((h: any) => Math.hypot(h.x - K.x, h.z - K.z) < 130).length, hordes: r?.hordes?.length ?? null, trav: (window as any).__trav?.length ?? 0 } })
+          near: (C?.hollows ?? []).filter((h: any) => Math.hypot(h.x - K.x, h.z - K.z) < 130).length, hordes: r?.hordes?.length ?? null, rootD: rb.length ? Math.round(Math.min(...rb.map((h: any) => Math.hypot(h.x - K.x, h.z - K.z)))) : null, strayAt: (C?.hollows ?? []).filter((h: any) => !h.root).slice(0, 2).map((h: any) => `${Math.round(h.x)},${Math.round(h.z)}`).join(' '), trav: (window as any).__trav?.length ?? 0 } })
       console.log('   ' + JSON.stringify(s))
       if (qs && s.roots === 0 && i > 2) gone = true
     }
