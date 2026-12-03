@@ -5,11 +5,10 @@ let fail = 0
 const check = (m: string, c: boolean, d = '') => { if (!c) { fail++; console.log(`FAIL ${m} ${d}`) } }
 
 // flag: default OFF
-check('no flag = on (default)', parseFeel2('') === true)
+check('no flag = off', parseFeel2('') === false)
 check('feel2=1 = on', parseFeel2('?feel2=1') === true)
 check('feel2=0 = off', parseFeel2('?feel2=0') === false)
-check('feel2=off/false = off', parseFeel2('?feel2=off') === false && parseFeel2('?feel2=false') === false)
-check('other params leave it on', parseFeel2('?cards2=1') === true)
+check('other params keep it off', parseFeel2('?cards2=1') === false)
 
 // pace: feel1 unchanged; feel2 quicker on both moves, at both ends of the random range
 for (const r of [0, 0.5, 0.999]) {

@@ -21,7 +21,7 @@ import { Card } from './game-board'
 import { CardBack2, useCards2 } from './card-face2'
 import { parseFeel2, pendingSource, buzz } from './lib/feel2'
 
-// ── FEEL2 (Alex 12-03, DEFAULT ON since M376; ?feel2=0 = the table exactly as before) ─────────────────────────────
+// ── FEEL2 (Alex 12-03, behind ?feel2=1; default OFF = the table exactly as before) ─────────────────────────────
 // card motion (draw flips into PENDING, a taken discard flies in from its seat, discards fly to the pile and land,
 // the pending card slides into the hand), spring lift on pick, a your-turn pop, the acting seat lit, a short buzz on
 // Android, and the Magi call landing as a moment before the tally.
@@ -32,7 +32,7 @@ const f2Snap = () => {
   return f2Cache.on
 }
 const noSub = () => () => {}
-/** feel2 once on the client (on unless ?feel2=0) (OFF during SSR so hydration matches). */
+/** ?feel2=1 once on the client (OFF during SSR so hydration matches). */
 export function useFeel2(): boolean { return useSyncExternalStore(noSub, f2Snap, () => false) }
 
 type Pt = { x: number; y: number }
