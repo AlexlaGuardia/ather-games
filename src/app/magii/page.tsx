@@ -38,7 +38,7 @@ export default function MagiiPage() {
   const [npcProcessing, setNpcProcessing] = useState(false)
   const [npcAction, setNpcAction] = useState('')
   const [turnFlashKey, setTurnFlashKey] = useState(0)
-  // FEEL2 (?feel2=1, default off): quicker regulars, and on a phone the match end lands as a moment before the tally
+  // FEEL2 (default on; ?feel2=0 = off): quicker regulars, and on a phone the match end lands as a moment before the tally
   const feel2 = useFeel2()
   const [tallyReady, setTallyReady] = useState(true)
   const [marksDelta, setMarksDelta] = useState(0)

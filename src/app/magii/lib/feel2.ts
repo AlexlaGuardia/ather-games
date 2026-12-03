@@ -1,10 +1,10 @@
-// Magi FEEL2 (Alex 12-03 "the feel is close but still needs work"): behind ?feel2=1, default OFF = the table as it was.
+// Magi FEEL2 (Alex 12-03 "the feel is close but still needs work"): DEFAULT ON since M376 (Alex 12-03); ?feel2=0 = the old table.
 // Pure helpers only (the phone table + page read these); no rule change, the engine is untouched.
 
-/** ?feel2=1 (or true/on) turns the feel pass on. */
+/** On by default; ?feel2=0 (or false/off) turns the feel pass off. */
 export function parseFeel2(search: string): boolean {
   const v = new URLSearchParams(search).get('feel2')
-  return v === '1' || v === 'true' || v === 'on'
+  return !(v === '0' || v === 'false' || v === 'off')
 }
 
 /** How long a regular "thinks" before a move. feel1 = the old pace (draw 800-1400, discard 260-460 ms);
