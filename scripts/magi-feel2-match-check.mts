@@ -84,9 +84,23 @@ try {
       const front = (gi: number) => `[data-testid="m376-group"]:nth-child(${gi + 1}) [data-testid="magii-hand-card"]:last-child button`
       // M387 s1b: tap the top card's OWN visible part (its left quarter): its centre sits on the edge of the next stack's
       // back card, and el.tap() at the centre landed on the next group (fan legs now run on nearly every deal and caught it)
+      // and with a group fanned, the next stack is partly under the raised fan: tap the first spot where the top card is the
+      // topmost element (what a thumb sees), none = the group is unreachable and the leg fails
       const tapGroup = async (gi: number) => {
-        const b = await (await p.$(front(gi)))?.boundingBox()
-        if (b) await p.touchscreen.tap(b.x + b.width * 0.25, b.y + b.height * 0.4)
+        const pt = await p.evaluate((sel: string) => {
+          const el = document.querySelector(sel)
+          if (!el) return null
+          const r = el.getBoundingClientRect()
+          for (const fy of [0.4, 0.6, 0.8, 0.9]) for (let x = r.left + 3; x < r.right - 2; x += 3) {
+            const y = r.top + r.height * fy
+            if (y > innerHeight - 2 || x < 0 || x > innerWidth - 1) continue
+            const hit = document.elementFromPoint(x, y)
+            if (hit && el.contains(hit)) return { x: Math.round(x), y: Math.round(y) }
+          }
+          return null
+        }, front(gi))
+        if (pt) await p.touchscreen.tap(pt.x, pt.y)
+        else console.log(`no visible spot on group ${gi + 1}'s top card`)
       }
       // M387 s1b: sets AND partial groups stack, so a deal holds >=1 group ~100% and >=2 ~85% (hand-stacks.test); each fan leg runs when its group exists
       const nGroups = (await fanState()).length
