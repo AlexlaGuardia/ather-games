@@ -6,9 +6,10 @@
 import { newCombat, spawnHollow, spawnCrawler, stepCombat, walkerOf, SHAMBLER, FLOATER, POOLER, type Combat, type Terrain, type Hollow, type HollowKind, type HollowState } from '../../open/ather/combat'
 import { H2, formOf, type H2Form } from '../../open/ather/hollows2'
 import { CHAMP2 } from '../../open/ather/champ2'
-import { CHAMP, wakeChampion, windupOf, type Champion, type Attack, type ChampState } from '../../open/ather/champion'
+import { CHAMP, wakeChampion, windupOf, dropChamp, type Champion, type Attack, type ChampState } from '../../open/ather/champion'
 import { ROOT, newRoots, spawnRootwalker, type RootKind } from '../../open/ather/rootwalkers'
 import type { WildsNode } from '../../open/ather/nodes'
+import { startCrumble, stepCrumbles, maskProg, CRUMBLE } from '../../open/ather/champ-crumble'
 
 export type MobId = 'walker' | 'flit' | 'pooler' | 'crawler' | 'stalker' | 'warden' | 'champion' | 'rootwalker' | 'vine' | 'roller'
 export type BodyKind = 'walker' | 'flit' | 'sprout' | 'champion' | 'root' | 'vine' | 'roller'
@@ -111,7 +112,7 @@ export function phasesOf(id: MobId, act: string, pooler = 1): Phase[] {
       case 'slam': case 'lunge': case 'volley': { const a = act as Attack
         return [{ s: 'windup', d: w(a, 0), attack: a, root: 0 }, { s: 'act', d: CHAMP[a].act, attack: a, root: 0 }, { s: 'recover', d: CHAMP2.recover[0], root: 0 }, { s: 'idle', d: 0.5, root: 0 }] }
       case 'hit': return [{ s: 'idle', d: 0.9, root: 0, flash: true }]
-      case 'death': return [{ s: 'idle', d: 0.6, root: 0, flash: true }, { s: 'idle', d: 2.6, root: 0, gone: true }]   // the last blow, then down (the page plays its bloom)
+      case 'death': return [{ s: 'idle', d: 0.6, root: 0, flash: true }, { s: 'idle', d: CRUMBLE.maskT + 1, root: 0, gone: true }]   // the last blow, then down: its ground crumbles away (M380 s3: the whole M252 crumble, then a beat)
       default: return [{ s: 'idle', d: HOLD, root: 1 }]
     }
   }
@@ -179,5 +180,23 @@ export function applyPhase(c: Combat, id: MobId, p: Phase, left: number, fresh: 
   }
   return !p.gone
 }
+// ── M380 s3: how each mob dies in the game. The champion's is NOT a bloom: champion.ts drops it and starts its ground's crumble
+// (M252 champ-crumble.ts startCrumble); the layer draws the mask crumbling outward (champ-crumble-view InfectMask). The gallery runs
+// the same two calls on its one-mob Combat.
+export type Death = 'disperse' | 'settle' | 'crumble'
+export const deathOf = (id: MobId): Death => id === 'champion' ? 'crumble' : id === 'rootwalker' || id === 'vine' || id === 'roller' ? 'settle' : 'disperse'
+/** the champion falls as champion.ts lets it: out of the sim, and its ground starts to crumble from its node. Returns false if a crumble
+ *  already runs there (startCrumble is once per node; the page clears the last one when the act loops back). */
+export function fallChampion(c: Combat): boolean {
+  const ch = c.champ; dropChamp(c, ch)
+  const before = c.crumbles?.length ?? 0
+  startCrumble(c, ch?.nodeId ?? NODE.id, ch?.nx ?? NODE.x, ch?.nz ?? NODE.z)
+  return (c.crumbles?.length ?? 0) > before
+}
+/** steps the game's crumbles (stepCrumbles) on the flat stage */
+export const stepDeath = (c: Combat, dt: number) => stepCrumbles(c, FLAT, dt)
+/** the gallery's node's crumble, 0 (whole) to 1 (gone); null = none running */
+export const crumbleProg = (c: Combat) => { const cr = c.crumbles?.find(k => k.nodeId === NODE.id); return cr ? maskProg(cr) : null }
+
 /** the walker-family dials an act's tell reads (WalkerBody: tell = 1 - t / SHAMBLER.windup; a pooler's own) */
 export const windupFor = (h: Hollow) => h.kind === 'pooler' ? POOLER.windup : SHAMBLER.windup

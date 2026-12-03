@@ -1,6 +1,6 @@
 // BETA M380: THE ENEMIES GALLERY on prod (owner, on the box: /shimmer/dev is owner-gated). 1280x800 desktop.
 //   the list = the game's registry (enemies.ts MOBS, itself held to the game's kind unions by enemies.test.ts), each mob draws, every act
-//   button changes the state the body reads (M380 s2: Death plays the mob's own death, the frame fits the mob's bounds), the stats panel = statsOf (the game's tables), the old bench urls redirect, 0 errors.
+//   button changes the state the body reads (M380 s2: Death plays the mob's own death, the frame fits the mob's bounds; s3: the champion's is the M252 ground crumble), the stats panel = statsOf (the game's tables), the old bench urls redirect, 0 errors.
 //   OWNER_KEY=.. npx tsx scripts/m380-enemies-check.mts [--url ..] [--out ..] [--look docs/looks/m380-2026-12-03/gallery.jpg]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'fs'
@@ -49,12 +49,26 @@ try {
     const base = await states(m.acts[0].id)
     for (const a of m.acts.slice(1)) {
       const d0 = a.id === 'death' ? await p.evaluate(() => ({ n: (window as W).__enemies.seen.deaths, sag: (window as W).__enemies.dispersed().sagFrames, settles: (window as W).__rootModel?.()?.settles ?? 0 })) as W : null
+      const c0 = a.id === 'death' && m.id === 'champion' ? await p.evaluate(() => (window as W).__enemies.crumble()) as W : null
       const got = await states(a.id), novel = [...got].filter(s => !base.has(s))
       ok(novel.length > 0, `${m.id}/${a.id}: state changes (${[...got].join(', ')}) vs ${m.acts[0].id} (${[...base].join(', ')})`)
       if (d0) {   // M380 s2: the Death act plays the mob's OWN death: a Dispersal drawn (combat-layer's), or a Rootwalker settled
         const d1 = await p.evaluate(() => ({ n: (window as W).__enemies.seen.deaths, sag: (window as W).__enemies.dispersed().sagFrames, settles: (window as W).__rootModel?.()?.settles ?? 0 })) as W
-        ok(d1.n > d0.n && (m.body === 'root' ? d1.settles > d0.settles : d1.sag > d0.sag) && got.has(m.id === 'champion' ? 'undefined:undefined:' : 'gone'),
+        ok(d1.n > d0.n && (m.body === 'root' ? d1.settles > d0.settles : m.id === 'champion' ? true : d1.sag > d0.sag) &&   // s3: the champion's own death is the crumble (asserted below), not a bloom got.has(m.id === 'champion' ? 'undefined:undefined:' : 'gone'),
           `${m.id}/death: died on screen (deaths ${d0.n}->${d1.n}, ${m.body === 'root' ? `settles ${d0.settles}->${d1.settles}` : `dispersal sag frames ${d0.sag}->${d1.sag}`}, gone ${got.has(m.id === 'champion' ? 'undefined:undefined:' : 'gone')})`)
+      }
+      if (c0) {   // M380 s3: the champion's death is the game's M252 ground crumble: the InfectMask drawn crumbling 0 -> 1, frames advancing
+        const progs: number[] = []; let shot = false
+        await p.click('[data-act="rooted"]'); await sleep(600); await p.click('[data-act="death"]')
+        for (let k = 0; k < 40; k++) { await sleep(120); const pr = await p.evaluate(() => (window as W).__enemies.crumble().prog) as number | null
+          if (pr !== null) progs.push(pr)
+          if (!shot && pr !== null && pr > 0.3 && look) { shot = true; const f = look.replace(/\.jpe?g$/, '-champion-crumble.jpg'); await p.screenshot({ path: f as `${string}.jpeg`, type: 'jpeg', quality: 62 }); console.log('look ->', f) } }
+        const c1 = await p.evaluate(() => (window as W).__enemies.crumble()) as W
+        const rising = progs.length >= 4 && progs.slice(1).filter((x, i) => x > progs[i]).length >= 3
+        ok(c1.maskMidFrames > c0.maskMidFrames && c1.maskProgMax > 0.5 && rising,
+          `champion/death: the ground crumble (InfectMask) drawn: mid-crumble frames ${c0.maskMidFrames}->${c1.maskMidFrames}, mask frames ${c0.maskFrames}->${c1.maskFrames}, max prog drawn ${c1.maskProgMax.toFixed(2)}, ${progs.length} samples ${progs.slice(0, 10).map(x => x.toFixed(2)).join(' ')}..`)
+        const dis = await p.evaluate(() => (window as W).__enemies.dispersed().sagFrames) as number; await sleep(1500)
+        ok(await p.evaluate(() => (window as W).__enemies.dispersed().sagFrames) === dis, `champion/death: no Hollow bloom stands in for it (sag frames steady at ${dis})`)
       }
     }
   }

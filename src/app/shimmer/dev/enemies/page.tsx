@@ -13,13 +13,14 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
-import { MOBS, mobOf, spawnMob, statsOf, phasesOf, phaseAt, applyPhase, WALK_R, type Mob } from './enemies'
+import { MOBS, mobOf, spawnMob, statsOf, phasesOf, phaseAt, applyPhase, WALK_R, NODE, FLAT, deathOf, fallChampion, stepDeath, crumbleProg, type Mob } from './enemies'
 import type { Combat } from '../../open/ather/combat'
 import { WalkerBody, FlitBody, SproutBody, Dispersals, DISPERSE_SEEN, type GoopWorld, type Dispersal } from '../../open/ather/combat-layer'   // M380 s2: the game's own Hollow bodies + their death
 import { sharedGoop } from '../../open/ather/hollow-goop'
 import { RootwalkerBody, RootSettles } from '../../open/ather/rootwalker-body'
 import { VineBody, RollerBody } from '../../open/ather/rootwalker-variants'
 import { Champ2Bodies } from '../../open/ather/champion-view'
+import { InfectMask, CrumbleBits, CRUMBLE_SEEN } from '../../open/ather/champ-crumble-view'   // M380 s3: the champion's real death, the M252 ground crumble
 import { championGeometry, CHAMP_VARIANTS, type ChampVariant } from '../../open/ather/champion-body'
 import { buildKeeper, poseKeeper } from '../../open/shared/keeper-figure'
 import { DEFAULT_LOOK } from '../../open/shared/keeper-look'
@@ -51,16 +52,18 @@ function Director({ c, mob, act, pooler, ground, dispersals, onAlive }: { c: Ref
     const C = c.current, g = gone.current
     if (g && !p.gone) {   // back for the next go
       if (g.h && !C.hollows.length) { g.h.x = 0; g.h.z = 0; g.h.hp = g.h.maxHp; C.hollows.push(g.h) }
-      if (g.ch && !C.champ) C.champ = g.ch
+      if (g.ch && !C.champ) { C.champ = g.ch; C.crumbles = [] }   // its ground whole again for the next go
       gone.current = null
     }
     const alive = applyPhase(C, mob.id, p, left, fresh, Math.min(dt, 0.05), KEEPER_AT)
     if (!alive && !gone.current) {
-      const h0 = C.hollows[0], ch = C.champ, at = ch ?? h0
-      if (at && !h0?.root) { dispersals.current.push({ x: at.x, y: at.y, z: at.z, at: performance.now() / 1000, colour: ground }); SEEN.deaths++ }
-      if (h0?.root && C.roots) { C.roots.settled++; SEEN.deaths++ }
+      const h0 = C.hollows[0], ch = C.champ, how = deathOf(mob.id)
+      if (how === 'crumble') { if (ch && fallChampion(C)) SEEN.deaths++ }   // M380 s3: champion.ts's fall: dropChamp + startCrumble (no bloom)
+      else if (how === 'disperse' && h0) { dispersals.current.push({ x: h0.x, y: h0.y, z: h0.z, at: performance.now() / 1000, colour: ground }); SEEN.deaths++ }
+      else if (how === 'settle' && h0 && C.roots) { C.roots.settled++; SEEN.deaths++ }
       gone.current = { h: h0, ch }; C.hollows.length = 0; if (ch) C.champ = undefined
     }
+    stepDeath(C, Math.min(dt, 0.05))   // the game's stepCrumbles: the fallen champion's ground crumbling
     if (alive !== s.alive) { s.alive = alive; onAlive(alive) }
     const h = C.hollows[0]
     SEEN.state = mob.id === 'champion' ? `${C.champ?.state}:${C.champ?.root}:${C.champ?.attack ?? ''}${(C.champ?.rouseP ?? 0) > 0.3 ? ':rousing' : ''}`
@@ -163,7 +166,7 @@ function Gallery({ q }: { q: URLSearchParams }) {
   const kh = useMemo(() => buildKeeper(DEFAULT_LOOK).height, [])
   useEffect(() => {
     const u = new URL(window.location.href); u.searchParams.set('mob', mob.id); u.searchParams.set('act', act); window.history.replaceState(null, '', u)
-    ;(window as unknown as { __enemies?: unknown }).__enemies = { count: MOBS.length, ids: MOBS.map(m => m.id), mob: mob.id, act, acts: mob.acts.map(a => a.id), stats, seen: SEEN, dispersed: () => ({ ...DISPERSE_SEEN }), frame: () => (window as unknown as { __enemiesFrame?: () => unknown }).__enemiesFrame?.(),
+    ;(window as unknown as { __enemies?: unknown }).__enemies = { count: MOBS.length, ids: MOBS.map(m => m.id), mob: mob.id, act, acts: mob.acts.map(a => a.id), stats, seen: SEEN, dispersed: () => ({ ...DISPERSE_SEEN }), crumble: () => ({ ...CRUMBLE_SEEN, prog: crumbleProg(c.current) }), frame: () => (window as unknown as { __enemiesFrame?: () => unknown }).__enemiesFrame?.(),
       gl: () => (window as unknown as { __enemiesGl?: () => unknown }).__enemiesGl?.() }
   }, [mob, act, stats])
   const pick = (m: Mob) => { setMob(m); setAct(m.acts[0].id); setLook(null) }
@@ -202,6 +205,8 @@ function Gallery({ q }: { q: URLSearchParams }) {
             </group>
             {mob.body === 'root' && <RootSettles />}
             <Dispersals list={dispersals} />
+            {/* M380 s3: the champion's infected ground (combat-layer mounts one per node), outside the framed group: it is 60 m wide */}
+            {mob.body === 'champion' && !showLook && <><InfectMask n={NODE} T={FLAT} c={c} cleared={() => !c.current.champ} /><CrumbleBits c={c} /></>}
           </group>
           <Keeper show={keeper} />
           <Framer mobRef={mobRef} eye={eye} fitKey={`${mob.id}|${pooler}|${look ?? ''}|${turn}|${gen}`} kh={kh} />

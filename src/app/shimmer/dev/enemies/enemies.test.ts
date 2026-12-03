@@ -3,7 +3,8 @@
 // RootKind) + the two that are no kind (crawler, champion): a mob added to the game and not to the gallery goes red here.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { MOBS, ROSTER_SOURCES, spawnMob, statsOf, phasesOf, phaseAt, applyPhase, FLAT } from './enemies'
+import { MOBS, ROSTER_SOURCES, spawnMob, statsOf, phasesOf, phaseAt, applyPhase, FLAT, deathOf, fallChampion, stepDeath, crumbleProg } from './enemies'
+import { CRUMBLE } from '../../open/ather/champ-crumble'
 import { SHAMBLER, FLOATER, POOLER } from '../../open/ather/combat'
 import { ROOT } from '../../open/ather/rootwalkers'
 import { CHAMP2 } from '../../open/ather/champ2'
@@ -68,6 +69,22 @@ for (const m of MOBS) {
 }
 // the gallery draws the Hollows with the GAME's own components (combat-layer exports), not copies posed off the factories
 const PAGE = readFileSync(join(process.cwd(), 'src/app/shimmer/dev/enemies/page.tsx'), 'utf8'), LAYER = readFileSync(join(ATHER, 'combat-layer.tsx'), 'utf8')
+// M380 s3: the CHAMPION's death is the game's M252 ground crumble (champion.ts: dropChamp + startCrumble), not a Hollow's bloom:
+// it leaves the sim, its node's crumble starts, stepping it (stepCrumbles) takes the mask 0 -> 1 through mid frames, and the act's
+// gone phase lasts the whole crumble. The page feeds the Dispersals only for a 'disperse' death and mounts the game's InfectMask.
+{
+  ok(deathOf('champion') === 'crumble' && deathOf('walker') === 'disperse' && deathOf('rootwalker') === 'settle', `deathOf: champion ${deathOf('champion')}, walker ${deathOf('walker')}, rootwalker ${deathOf('rootwalker')}`)
+  const c = spawnMob('champion')
+  ok(crumbleProg(c) === null && fallChampion(c) && !c.champ && c.crumbles?.length === 1 && crumbleProg(c) === 0, `champion/death: falls out of the sim and its ground's crumble starts (champ ${!!c.champ}, crumbles ${c.crumbles?.length}, prog ${crumbleProg(c)})`)
+  const progs: number[] = []
+  for (let k = 0; k < Math.ceil(CRUMBLE.maskT * 20) + 2; k++) { stepDeath(c, 0.05); progs.push(crumbleProg(c) ?? -1) }
+  const mid = progs.filter(x => x > 0.1 && x < 0.9).length
+  ok(progs.every((x, i) => i === 0 || x >= progs[i - 1]) && mid >= 20 && progs[progs.length - 1] === 1, `champion/death: the crumble climbs 0 -> 1 (${mid} mid steps, end ${progs[progs.length - 1]})`)
+  const P = phasesOf('champion', 'death'), g = P.find(p => p.gone)
+  ok(!!g && g.d >= CRUMBLE.maskT, `champion/death: the gone phase (${g?.d}s) holds the whole crumble (${CRUMBLE.maskT}s)`)
+  ok(/\bInfectMask\b/.test(PAGE) && /<InfectMask\b/.test(PAGE) && /from '\.\.\/\.\.\/open\/ather\/champ-crumble-view'/.test(PAGE), 'the gallery draws the game\'s InfectMask (champ-crumble-view), not a copy')
+  ok(/how === 'disperse'[^\n]*dispersals\.current\.push/.test(PAGE), 'the page blooms only a disperse death (the champion no longer blooms)')
+}
 const fromLayer = /import \{([^}]*)\} from '\.\.\/\.\.\/open\/ather\/combat-layer'/.exec(PAGE)?.[1] ?? ''
 for (const k of ['WalkerBody', 'FlitBody', 'SproutBody', 'Dispersals']) {
   ok(new RegExp(`\\bexport function ${k}\\(`).test(LAYER), `combat-layer.tsx does not export ${k}`)
