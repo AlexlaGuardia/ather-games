@@ -32,6 +32,8 @@ const store: Record<string, string> = {}
 const wipe = () => { for (const k of Object.keys(store)) delete store[k] }
 const births = ELEMENTS.flatMap(e => runesOf(e.id).map(r => r.id))
 const TAC = ALL_BANDS.indexOf('tactical')
+// the six ultimates the M406 s2 ruling moved onto one birth state's column (keeper-moves.ts § M406 s2 RE-LETTER)
+const M406_RELETTERED = new Set(['healing-grove', 'cordon', 'vein-puppet', 'cyclone-cage', 'living-fortress', 'monsoon-veil'])
 
 // ── A. the cut, for every birth rune on the carousel ──────────────────────────────────────────────────
 ok(births.length === 17 && births.every(b => !!GREG_BRACELET_PICK[b] && !!GREG_GLOVE_PICK[b]), `★★ every one of the 17 births has a ruled bracelet AND glove word`)
@@ -50,8 +52,18 @@ for (const b of births) {
       .map(m => lettersOf(m, b).length).filter(n => n >= 2)
     // the bracelet's word is RULED per birth (the 17, athernyx 8432ebf); the glove's is the smallest signature
     if (kind === 'bracelet') ok(w === GREG_BRACELET_PICK[b], `★★ ${b}: the bracelet is cut for the ruled word (${w} vs ${GREG_BRACELET_PICK[b]})`)
-    // the glove's word is RULED too (09-28, a450b4a), and every one is still the smallest birth-first signature
-    else ok(w === GREG_GLOVE_PICK[b] && seats.length === Math.min(...sizes), `★★ ${b}: the glove is cut for the ruled word, the smallest birth-first signature (${w}, ${seats.length})`)
+    // the glove's word is RULED too (09-28, a450b4a). ★ M407 s2: a keeper now PICKS the glove word at creation (birth-pick.ts),
+    // so this table cuts only an old (no-pick) save's glove, and it stays READ, never derived: a re-lettered move must not
+    // silently swap a keeper's glove. It was the smallest birth-first signature when ruled; the M406 s2 re-letter
+    // (athernyx 03ac262) made some 2-rune ultimates smaller than it. Those, and ONLY those, may undercut the ruled word:
+    // any other smaller word showing up is a new move that changes the meaning of the ruling, and fails here.
+    else {
+      ok(w === GREG_GLOVE_PICK[b], `★★ ${b}: the glove is cut for the ruled word (${w} vs ${GREG_GLOVE_PICK[b]})`)
+      const under = KEEPER_MOVES.filter(m => m.tier === band && !m.birthExclusive && m.runes.includes(b) && m.runes.every(r => on.has(r)))
+        .filter(m => { const n = lettersOf(m, b).length; return n >= 2 && n < seats.length }).map(m => m.id)
+      ok(under.every(id => M406_RELETTERED.has(id)), `★★ ${b}: only an M406 s2 re-lettered move undercuts the ruled glove word (${w}, ${seats.length}; smaller: ${under.join(',') || 'none'})`)
+      ok(seats.length <= Math.min(...sizes.filter(n => n >= 2), 99) + 1, `★ ${b}: the ruled glove word is at most one letter over the smallest signature (${w}, ${seats.length} vs ${Math.min(...sizes)})`)
+    }
     ok(floorVessel(kind, b).gems.length === seats.length, `${b}: the ${kind} arrives with its letters grown in`)
     ok(isFloorWord(kind, b, w), `${b}: the cut passes its own floor test`)
   }
