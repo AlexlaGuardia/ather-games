@@ -134,6 +134,10 @@ try {
       const now0 = C.clock ?? 0, all = C.hollows.filter((h: any) => h.root?.v === 'roller' && h.hp > 0)
       const r = all.find((h: any) => (h.root.rollAt ?? -1e9) <= now0) ?? all.sort((a: any, b: any) => (a.root.rollAt ?? -1e9) - (b.root.rollAt ?? -1e9))[0] ?? C.hollows.find((h: any) => h.id === rid)
       if (!r) return res({ why: 'roller gone' })
+      // s2c: no roller ready (prod 124805: the horde's one roller had burst on the keeper in the vine leg, so its next roll and rally
+      // wait 30 sim s, ~5 wall min here): the harness clears ITS cooldowns, as it tops the keeper's hp (the 30 s gate is the unit sim's)
+      const reset = (r.root.rollAt ?? -1e9) > now0
+      if (reset) { r.root.rollAt = now0; r.root.rallyAt = now0 }
       const fx = r.x + ix * 9, fz = r.z + iz * 9; A.tp(fx, fz)
       let shot = false
       const iv = setInterval(() => {
@@ -141,7 +145,7 @@ try {
         if (r.state === 'charge' && !shot) shot = true
         if (R.bursts > b0 || performance.now() - w0 > 240000) {
           clearInterval(iv)
-          res({ id: r.id, ready: (r.root.rollAt ?? -1e9) <= now0, rolls: R.rolls - r0, bursts: R.bursts - b0, rallies: R.rallies, rallied: R.rallied, ralliedNow: C.hollows.filter((h: any) => h.root && (h.root.rally ?? 0) > (C.clock ?? 0)).length, sawRoll: shot })
+          res({ id: r.id, reset, rolls: R.rolls - r0, bursts: R.bursts - b0, rallies: R.rallies, rallied: R.rallied, ralliedNow: C.hollows.filter((h: any) => h.root && (h.root.rally ?? 0) > (C.clock ?? 0)).length, sawRoll: shot })
         }
       }, 30)
     }), rs[0]?.id ?? -1, I.x, I.z)
