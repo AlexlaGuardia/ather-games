@@ -62,6 +62,9 @@ const ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`)
     // 4. LEVEL: the walker's ground over the Green (r 60) and the square's dry ground
     const G: number[] = [], S: number[] = []
     for (let i = -ATC_HALF; i <= ATC_HALF; i += 15) for (let j = -ATC_HALF; j <= ATC_HALF; j += 15) { const w = atcWorld(i, j), y = await A('ground', w.x, w.z); if (typeof y !== 'number' || !Number.isFinite(y)) continue; S.push(y); if (Math.hypot(i, j) <= 60) G.push(y) }
+    const offPts: string[] = []
+    for (let i = -60; i <= 60; i += 15) for (let j = -60; j <= 60; j += 15) { if (Math.hypot(i, j) > 60) continue; const w = atcWorld(i, j), y = await A('ground', w.x, w.z), raw = await A('voidAt', w.x, w.z); if (typeof y === 'number' && Math.abs(y - ATC_LEVEL_Y) > 0.02) offPts.push(`${i},${j}:${y.toFixed(2)} void ${JSON.stringify(raw)}`) }
+    if (offPts.length) console.log('  off-level on the Green:', offPts.join(' | '))
     const g0 = Math.min(...G), g1 = Math.max(...G), flat = S.filter(y => Math.abs(y - ATC_LEVEL_Y) < 0.3).length
     ok(G.length > 40 && g1 - g0 < 0.05 && Math.abs(g0 - ATC_LEVEL_Y) < 0.05, `4. the Green's footprint is dead level at ${ATC_LEVEL_Y} m (${G.length} pts, ${g0.toFixed(2)}..${g1.toFixed(2)})`)
     ok(S.length > 300 && flat / S.length > 0.75, `5. the square's ground sits at its level (${flat}/${S.length} points within 0.3 m; the rest = the stream bank at its back)`)
