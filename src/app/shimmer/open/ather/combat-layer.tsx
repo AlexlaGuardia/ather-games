@@ -60,7 +60,7 @@ import { takePunch, noteBoop } from '../shared/boop'   // M232
 import { FogCull } from '../shared/fog-cull-group'   // M293 s5
 import { dripsGeometry } from './node-mound-parts'
 import { rootwalkersOn, newRoots, ROOT, offEdge, rimAt, rimNear, inward as rimInward, RIM } from './rootwalkers'   // BETA M131 s1 (?rootwalkers=1): the ring mob
-import { RootwalkerBody } from './rootwalker-view'
+import { RootwalkerBody, RootSettles } from './rootwalker-body'   // BETA M131 s2: body C's model (the graybox stays its fallback)
 import { dayProgress, daylight } from '../../engine/day-cycle'
 
 export interface CombatHud {
@@ -1222,6 +1222,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
       <VolleyMarks c={c} heightAt={T.heightAt} />{/* M357 s3 */}
       {bubOn && MORE_SLOTS.map(k => <Tells key={'tl' + k} c={c} heightAt={T.heightAt} slot={k} />)}{/* M348 s6 */}
       <FogCull>{ids.map(h => <CrumbleWrap key={h.id} c={c} id={h.id}>{h.kind === 'root' ? <RootwalkerBody c={c} id={h.id} /> : h.kind === 'floater' ? <FlitBody c={c} id={h.id} world={goopWorld} /> : h.kind === 'shambler' || h.kind === 'stalker' || h.kind === 'warden' ? <WalkerBody c={c} id={h.id} world={goopWorld} /> : <SproutBody c={c} id={h.id} kind={h.kind as SproutKind} world={goopWorld} />}</CrumbleWrap>)}</FogCull>
+      {c.current.roots && <RootSettles />}
       <Dispersals list={dispersals} />
       <instancedMesh ref={spitsMesh} args={[undefined, undefined, 32]} frustumCulled={false}>
         <icosahedronGeometry args={[0.3, 0]} /><meshPhongMaterial color="#3a3c40" emissive="#8a8d92" specular="#ffffff" shininess={90} flatShading />
