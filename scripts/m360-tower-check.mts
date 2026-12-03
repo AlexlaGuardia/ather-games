@@ -15,7 +15,8 @@
 //   -> ONE boss rises on the roof, run by A, B draws the SAME one; it takes damage (A's hook, the one hurt path) and B's drawn bar
 //   moves; it falls: gone on both, no drop, roof DONE (no respawn, no second wave, 12 s on); both off the roof = the zone resets,
 //   A back up raises a fresh wave; fps with the boss up vs down, same view (swiftshader: relative only). `--only boss` = t1 + t8.
-//   npx tsx scripts/m360-tower-check.mts [--url https://ather.games] [--only stair|boss]
+// ★ M360 s6: t9 the graybox CITY round the tower (see the block). `--only city` = t1 + t9.
+//   npx tsx scripts/m360-tower-check.mts [--url https://ather.games] [--only stair|boss|city]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
@@ -129,6 +130,65 @@ console.log(`   seed ${T.seed} ${T.w}x${T.d} m, storey ${T.floorH} m, layouts ${
 ok(T.drawn === T.parts && T.parts > 100, `t1. every part drawn, one instanced mesh (${T.drawn}/${T.parts})`)
 ok(dGreg < 150, `t1. it stands ${dGreg} m from Greg's waymark arrival`)
 const fGround = await frames(p, 4000)
+// ── t9 (M360 s6): the graybox CITY round the tower. A street maze of 1-3 storey blocks (enterable shells + filler), one instanced
+//   mesh; the keeper walks on the REAL walker from the gate nearest the arrival along the streets to the tower's door, then into one
+//   enterable building's ground storey; shots from above and from the street. `--only city` = t1 + t9 ──
+async function walkPath(R: { x: number; y: number; z: number }[], tag: string, capMs = 900000) {
+  await p.evaluate((x: number, z: number, y: number) => (window as any).__ather.tp(x, z, 0, y), R[0].x, R[0].z, R[0].y + 0.3)
+  await tough(p); await sleep(2000)
+  await p.evaluate((R: { x: number; y: number; z: number }[]) => {
+    const w = window as any, c = w.__walk = { k: 1, log: [] as string[] }
+    w.__walkTimer = setInterval(() => {
+      const s = w.__ather.state(), q = R[c.k]; if (!q) return
+      if (Math.hypot(q.x - s.px, q.z - s.pz) < 0.9 && Math.abs(s.py - q.y) < 1.5) { c.k++; c.log.push(`${c.k - 1}@${s.py.toFixed(1)}`) }
+      const n = R[c.k] ?? q
+      w.__ather.look(Math.atan2(-(n.x - s.px), -(n.z - s.pz)), -0.15)
+    }, 33)
+  }, R)
+  await p.keyboard.down('KeyW')
+  const t0 = Date.now(); let lastK = 0, lastAt = Date.now()
+  while (Date.now() - lastAt < 150000 && Date.now() - t0 < capMs) {
+    const c = await p.evaluate(() => (window as any).__walk)
+    if (c.k >= R.length) break
+    if (c.k !== lastK) { lastK = c.k; lastAt = Date.now() }
+    if ((Date.now() - t0) % 20000 < 1000) await tough(p)
+    await sleep(1000)
+  }
+  await p.keyboard.up('KeyW')
+  const C = await p.evaluate(() => { const w = window as any; clearInterval(w.__walkTimer); const s = w.__ather.state(); return { ...w.__walk, px: s.px, py: s.py, pz: s.pz } })
+  console.log(`   ${tag} walk log: ${C.log.join(' ')}`)
+  return { ...C, secs: Math.round((Date.now() - t0) / 1000) }
+}
+if (only === '' || only === 'city') {
+  const CY = await poll(() => p.evaluate(() => !!(window as any).__city), 30000) ? await p.evaluate(() => { const c = (window as any).__city; return { ...c, drawn: c.drawn() } }) : null
+  ok(CY, 't9. ?tower=1 stands the city round the tower')
+  if (CY) {
+    console.log(`   city ${CY.nx}x${CY.nz} cells, ${CY.streets} street cells, ${CY.buildings} buildings (${CY.enterable} enterable; storeys 1/2/3 = ${CY.storeys.join('/')}), ${CY.parts} parts, ${CY.gates} gates`)
+    ok(CY.drawn === CY.parts && CY.parts > 100, `t9. every city part drawn, one instanced mesh (${CY.drawn}/${CY.parts})`)
+    ok(CY.buildings > 60 && CY.enterable > 0 && CY.enterable < CY.buildings && CY.storeys.every((n: number) => n > 0), `t9. 1-3 storey blocks, enterable and filler (${CY.enterable}/${CY.buildings})`)
+    // the look: from above the first gate, looking at the tower
+    { const g = CY.route[0], sy = T.y + 38
+      await p.evaluate((x: number, z: number, yaw: number, y: number) => { const a = (window as any).__ather; a.tp(x, z, yaw, y); a.pin(true) }, g.x, g.z, Math.atan2(-(cx - g.x), -(cz - g.z)), sy)
+      await p.evaluate((pitch: number) => (window as any).__ather.look((window as any).__ather.yaw(), pitch), -Math.atan2(sy - T.y, Math.hypot(cx - g.x, cz - g.z))); await sleep(4000)
+      await hideCard(p); await p.screenshot({ path: `${out}/f-city-above.png` })
+      await p.evaluate(() => (window as any).__ather.pin(false)) }
+    const fCity = await frames(p, 4000)
+    console.log(`   frame time over the city (swiftshader): ${fCity.med} ms med / ${fCity.p90} p90, ${fCity.calls} calls (arrival had the tower only)`)
+    const R = CY.route as { x: number; y: number; z: number }[]
+    const W = await walkPath(R, 'gate -> tower')
+    const end = R[R.length - 1]
+    ok(W.k >= R.length && Math.hypot(W.px - end.x, W.pz - end.z) < 1.5, `t9. the keeper walked the streets from the gate to the tower's door (${W.k}/${R.length} waypoints, ${W.secs} s)`)
+    await hideCard(p); await p.screenshot({ path: `${out}/g-city-door.png` })
+    if (CY.visit) {
+      const B = CY.visit.building, V = await walkPath(CY.visit.route, `into building ${B.id}`, 400000)
+      const inside = V.px > B.x0 && V.px < B.x1 && V.pz > B.z0 && V.pz < B.z1
+      ok(V.k >= CY.visit.route.length && inside && Math.abs(V.py - B.y) < 0.3, `t9. and into building ${B.id}'s ground storey (at ${V.px.toFixed(1)}, ${V.py.toFixed(2)}, ${V.pz.toFixed(1)}; floor ${B.y}, ${B.storeys} storeys)`)
+      await p.evaluate(() => (window as any).__ather.look((window as any).__ather.yaw() + Math.PI, -0.05)); await sleep(2500)
+      await hideCard(p); await p.screenshot({ path: `${out}/h-city-inside.png` })
+    } else ok(false, 't9. no enterable building on the route')
+  }
+  if (only === 'city') { await p.close(); ok(!errs.length, `t4. no page errors ${errs.length ? JSON.stringify(errs.slice(0, 4)) : ''}`); await br.close(); console.log(fails ? `${fails} FAIL` : 'ALL PASS'); process.exit(fails ? 1 : 0) }
+}
 // the outside look: a camera held 75 m off on the arrival side, a little above the roof, looking at the tower's middle
 { const ax = arrival.x - cx, az = arrival.z - cz, L = Math.hypot(ax, az) || 1, sx = cx + ax / L * 48 + 12, sz = cz + az / L * 48 - 12, sy = T.y + 14
   await p.evaluate((x: number, z: number, yaw: number, y: number) => { const a = (window as any).__ather; a.tp(x, z, yaw, y); a.pin(true) }, sx, sz, Math.atan2(-(cx - sx), -(cz - sz)), sy)
@@ -280,7 +340,7 @@ await p.close()
 // t3: no flag, no tower
 const q = await open('N')
 await load(q, ''); await wilds(q); await sleep(6000)
-ok((await q.evaluate(() => (window as any).__ather.zone())) === 'wilds' && !(await q.evaluate(() => !!(window as any).__tower)), 't3. no flag: in the Wilds, no tower')
+ok((await q.evaluate(() => (window as any).__ather.zone())) === 'wilds' && !(await q.evaluate(() => !!(window as any).__tower || !!(window as any).__city)), 't3. no flag: in the Wilds, no tower, no city')
 await q.close()
 await bossCheck(T)
 ok(!errs.length, `t4. no page errors ${errs.length ? JSON.stringify(errs.slice(0, 4)) : ''}`)
