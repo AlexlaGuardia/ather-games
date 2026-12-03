@@ -16,6 +16,7 @@
 import puppeteer, { type Page } from 'puppeteer-core'
 import { OPT, LOOK_KEY, FRAME_STATS } from '../src/app/shimmer/open/shared/keeper-look'
 import { blowCost } from '../src/app/shimmer/open/ather/combat'
+import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games')
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -63,7 +64,7 @@ const LARGE = OPT.frame.indexOf('Large'), LONG = OPT.hairStyle.indexOf('Long')
 ok(!(await p.evaluate(() => !!document.querySelector('[data-creator-row="ears"], [data-creator-row="head"]'))), '1. M300: no Ears / Head row (the keeper keeps the canon Pointed ears by default)')
 ok(await pick(p, 'size', LARGE) && await pick(p, 'hair', LONG) && await p.evaluate(() => { const b = document.querySelector<HTMLElement>('[data-creator-colour="scarf"] [data-opt="3"]'); b?.click(); return !!b }), '1. pick Size Large, Long hair, scarf colour 4')
 ok((await pressed(p, 'size')) === LARGE && (await p.evaluate(() => document.querySelector('[data-frame-note]')?.textContent ?? '')).includes('defence'), '1. ...the frame note says what Large does')
-await p.evaluate(() => (document.querySelector('[data-creator-done]') as HTMLElement | null)?.click())
+await p.evaluate(() => (document.querySelector('[data-creator-done]') as HTMLElement | null)?.click()).then(() => passBirthKit(p, 0))
 ok(await poll(async () => !(await creatorUp(p)) && !(await p.evaluate(() => !!document.querySelector('[data-panel="birth"]'))), 20000), '1. Looks good closes the gate')
 const s1 = await saved(p)
 ok(s1?.frame === LARGE && s1?.hairStyle === LONG && s1?.scarf === 3, `1. ...and the look is saved per keeper (${JSON.stringify(s1)})`)
@@ -79,7 +80,7 @@ const before = await p.evaluate(() => [...document.querySelectorAll('[data-creat
 for (let i = 0; i < 3; i++) { await p.evaluate(() => (document.querySelector('[data-creator-random]') as HTMLElement | null)?.click()); await sleep(400) }
 const after = await p.evaluate(() => [...document.querySelectorAll('[data-creator-row] [aria-pressed="true"]')].map(e => e.getAttribute('data-opt')).join(','))
 ok(after !== before && (await pressed(p, 'size')) === LARGE, `2. Random rolls the look and never the frame (${before} -> ${after})`)
-await p.evaluate(() => (document.querySelector('[data-creator-done]') as HTMLElement | null)?.click()); await sleep(800)
+await p.evaluate(() => (document.querySelector('[data-creator-done]') as HTMLElement | null)?.click()).then(() => passBirthKit(p, 0)); await sleep(800)
 ok((await saved(p))?.frame === LARGE, '2. ...saved, frame still Large')
 // ── slice 2: the POV mittens + FRAME in play (still Large, now hands colour 3) ──
 const A = (f: string, ...a: unknown[]) => p.evaluate((f, a) => (window as any).__ather[f](...a), f, a)
@@ -111,7 +112,7 @@ const fit = await q.evaluate(() => {
   return { done: !!d && d.bottom <= innerHeight + 1 && d.top >= 0 && d.right <= innerWidth + 1, wide: document.documentElement.scrollWidth <= innerWidth + 1, canvas: !!document.querySelector('[data-panel="keeper-creator"] canvas') }
 })
 ok(fit.done && fit.wide && fit.canvas, `4. phone 390: Looks good on screen, no sideways scroll, preview there (${JSON.stringify(fit)})`)
-await q.evaluate(() => (document.querySelector('[data-creator-done]') as HTMLElement | null)?.click())
+await q.evaluate(() => (document.querySelector('[data-creator-done]') as HTMLElement | null)?.click()).then(() => passBirthKit(q, 0))
 ok(await poll(async () => !(await creatorUp(q)), 15000) && (await saved(q))?.frame === 1, '3. Looks good at once: the gate closes with the default look saved (never stuck)')
 await q.close()
 

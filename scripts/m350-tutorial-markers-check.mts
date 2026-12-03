@@ -24,6 +24,7 @@ import { fennelStart, fennelScript } from '../src/app/shimmer/open/ather/glade-f
 import { hasStick } from '../src/app/shimmer/open/ather/rinquest'
 import { gladeNodes } from '../src/app/shimmer/open/ather/glade-nodes'
 import { parseGladeLayer } from '../src/app/shimmer/open/ather/glade-layer'
+import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m350-s3-2026-12-02')
 let desk = true
@@ -64,7 +65,7 @@ async function open(seed?: Record<string, unknown>, born = false) {
     await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 })
     await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="birth"]')), 90000)
     for (let k = 0; k < 3 && !(await p.$('[data-creator-done]')); k++) { await p.evaluate(() => { let b: HTMLElement | null = null; for (const e of document.querySelectorAll<HTMLElement>('button, a, [role="button"]')) if (/^BE BORN/i.test((e.innerText ?? '').trim())) b = e; b?.click() }); await poll(() => p.evaluate(() => !!document.querySelector('[data-creator-done]')), 30000) }
-    await (await p.$('[data-creator-done]'))?.click()
+    await (await p.$('[data-creator-done]'))?.click().then(() => passBirthKit(p))
     ok(await zone('glade', 60000), 'born in the Glade'); await sleep(2500)
     const s = await p.evaluate(() => { const q = (window as any).__ather.state(); return { x: q.px, z: q.pz, yaw: q.yaw as number } }), nb = gladeNewbornSpot(), off = Math.hypot(s.x - nb.x, s.z - nb.z)
     ok(off < 1, `born on the newborn spot (${off.toFixed(2)} m off; ${nb.x.toFixed(1)}, ${nb.z.toFixed(1)})`)

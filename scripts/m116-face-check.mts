@@ -2,6 +2,7 @@
 //   npx tsx scripts/m116-face-check.mts [--url https://ather.games]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { OPT, LOOK_KEY, FRAME_STATS } from '../src/app/shimmer/open/shared/keeper-look'
+import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games')
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -51,7 +52,7 @@ const STRONG = OPT.face.indexOf('Strong')
 ok(await pick(p, 'face', STRONG) && (await pressed(p, 'face')) === STRONG, 'pick Strong')
 const fits = await p.evaluate(() => { const r = document.querySelector('[data-creator-row="face"]')!.getBoundingClientRect(); return r.right <= innerWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1 })
 ok(fits, 'the Face row fits 390 with no sideways scroll')
-await p.evaluate(() => (document.querySelector('[data-creator-done]') as HTMLElement | null)?.click())
+await p.evaluate(() => (document.querySelector('[data-creator-done]') as HTMLElement | null)?.click()).then(() => passBirthKit(p, 0))
 ok(await poll(async () => !(await creatorUp(p)), 20000), 'Looks good closes the creator')
 ok((await saved(p))?.face === STRONG, `saved per keeper: face ${(await saved(p))?.face}`)
 await p.reload({ waitUntil: 'load', timeout: 240000 }); await sleep(6000)

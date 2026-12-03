@@ -18,6 +18,7 @@ import { mkdirSync } from 'node:fs'
 import { wildsAt } from './lib/wilds-tp.mts'
 import { aimAt } from './lib/aim.mts'
 import { pickSrc, recheckSrc } from './lib/rim-stand.mts'   // M131 s2b fix
+import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m131')
 mkdirSync(out, { recursive: true })
@@ -47,12 +48,12 @@ try {
       return best && { x: best.x + best.width / 2, y: best.y + best.height / 2 } })
     if (box) await p.mouse.click(box.x, box.y)
   }
-  for (let t = 0; t < 45000 && !(await p.evaluate(() => (window as any).__ather.zone() === 'glade')); t += 500) { await p.evaluate(() => document.querySelector<HTMLElement>('[data-creator-done]')?.click()); await sleep(500) }
+  for (let t = 0; t < 45000 && !(await p.evaluate(() => (window as any).__ather.zone() === 'glade')); t += 500) { await p.evaluate(() => document.querySelector<HTMLElement>('[data-creator-done]')?.click()).then(() => passBirthKit(p, 0)); await sleep(500) }
   await p.waitForFunction(() => (window as any).__ather.zone() === 'glade', { timeout: 60000 })
   // the creator ("Who are you?") opens BORN_HOLD_MS (2.8 s) AFTER the Glade is already the zone, so the loop above leaves before it
   // and every shot sat under it: wait for it, then the real Looks good tap (glade-cluster-check's way), and see it gone
   if (await poll(() => p.evaluate(() => !!document.querySelector('[data-creator-done]')), 20000)) {
-    const done = await p.$('[data-creator-done]'); if (done) await done.click()
+    const done = await p.$('[data-creator-done]'); if (done) await done.click().then(() => passBirthKit(p))
     ok(await poll(() => p.evaluate(() => !document.querySelector('[data-creator-done]') && !document.querySelector('[data-panel="birth-look"]')), 15000), '0. Looks good closed the creator ("Who are you?")')
   } else console.log('   (no creator showed: a born profile)')
   // ring 1's edge nearest Greg's waymark, a point 40 m inside it (the horde wakes within 110 m of the edge and spawns 55 m along it)

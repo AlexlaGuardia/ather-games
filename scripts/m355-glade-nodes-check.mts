@@ -11,6 +11,7 @@ import { mkdirSync } from 'node:fs'
 import { aimAt } from './lib/aim.mts'
 import puppeteer, { type Page } from 'puppeteer-core'
 import { NODELESS, CRYSTAL_KINDS, CRYSTAL_NAME, type CrystalKind } from '../src/app/shimmer/open/ather/prospecting'
+import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '')
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -57,7 +58,7 @@ try {
   ok(await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="birth"]')), 90000), '2. the birth gate shows')
   ok(await tapText(p, /^BE BORN/), '2. tapped BE BORN')
   ok(await poll(() => p.evaluate(() => !!document.querySelector('[data-creator-done]')), 45000), '2. the creator follows the birth')
-  const done = await p.$('[data-creator-done]'); if (done) await done.click()
+  const done = await p.$('[data-creator-done]'); if (done) await done.click().then(() => passBirthKit(p))
   ok(await poll(async () => (await A(p, 'zone')) === 'glade', 60000), `2. the newborn is in the Glade (zone ${await A(p, 'zone')})`)
   ok(await poll(() => p.evaluate(() => Array.isArray((window as any).__gatherNodes?.kinds)), 60000), '2. the Glade draws its nodes (__gatherNodes.kinds)')
   const drawn = await p.evaluate(() => (window as any).__gatherNodes?.kinds ?? []) as string[]

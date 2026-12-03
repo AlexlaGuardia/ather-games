@@ -67,7 +67,7 @@ async function open(seed?: Record<string, unknown>, born = false, owner = false)
     await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 })
     await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="birth"]')), 90000)
     for (let k = 0; k < 3 && !(await p.$('[data-creator-done]')); k++) { await p.evaluate(() => { let b: HTMLElement | null = null; for (const e of document.querySelectorAll<HTMLElement>('button, a, [role="button"]')) if (/^BE BORN/i.test((e.innerText ?? '').trim())) b = e; b?.click() }); await poll(() => p.evaluate(() => !!document.querySelector('[data-creator-done]')), 30000) }
-    await (await p.$('[data-creator-done]'))?.click()
+    await (await p.$('[data-creator-done]'))?.click().then(() => passBirthKit(p))
     await sleep(1500); try { await dismissStartCard(p) } catch (e) { console.log('start card:', String(e).slice(0, 120)) }
     ok(await zone('glade', 60000), 'born in the Glade'); await sleep(2500)
     const s = await p.evaluate(() => { const q = (window as any).__ather.state(); return { x: q.px, z: q.pz, yaw: q.yaw as number } }), nb = gladeNewbornSpot(), off = Math.hypot(s.x - nb.x, s.z - nb.z)
@@ -245,6 +245,7 @@ async function talkAt(k: K, id: string): Promise<boolean> {
 //   OWNER_KEY=... npx tsx scripts/m251-director-check.mts [--url https://ather.games] [--part 1|1b|2|both]  (1 = Part B's order, the map runs to its end; 1b = the one-talk path, Esc skips the map)
 import { SCRIPT, guideHere } from '../src/app/shimmer/open/ather/tutorial-script'
 import { BANG_SHOW } from '../src/app/shimmer/open/shared/quest-bang'
+import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
 const part = flag('--part', 'both')
 const tb = (k: K) => k.p.evaluate(() => (window as any).__tutBeat?.() ?? null) as Promise<{ on: boolean; beat: string | null; n: number; kind: string; guides: string[] } | null>
 // M350 (Alex 12-01): the '!' spot rides the compass too (its glare), so a bang / trail beat draws the compass with it (MEANING MOVED)

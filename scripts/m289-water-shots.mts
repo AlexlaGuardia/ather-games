@@ -16,6 +16,7 @@ import { dismissStartCard } from './lib/start-card.mts'
 import { wildsAt } from './lib/wilds-tp.mts'
 import { parseGladeLayer, gladePonds } from '../src/app/shimmer/open/ather/glade-layer'
 import { GLADE_CELL, GLADE_SIZE, GLADE_TILE_CENTER } from '../src/app/shimmer/world/glade-builder'
+import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), gl = flag('--gl', 'd3d12')
 const VW = Number(flag('--vw', '390')), out = flag('--out', '/tmp/m289-water'); mkdirSync(out, { recursive: true })
@@ -203,7 +204,7 @@ try {
   ok(await until(() => p.evaluate(() => !!document.querySelector('[data-panel="birth"]')), 120000), 'fresh profile: the birth gate')
   await tapText(p, /^BE BORN/)
   ok(await until(() => p.evaluate(() => !!document.querySelector('[data-creator-done]')), 60000), 'the creator')
-  await (await p.$('[data-creator-done]'))?.click()
+  await (await p.$('[data-creator-done]'))?.click().then(() => passBirthKit(p))
   await sleep(1500); await dismissStartCard(p, 30000).catch(() => false)
   ok(await until(async () => (await A('zone')) === 'glade', 90000), 'born in the Glade')
   const runs: [string, number][] = [['off', 13], ...HOURS.map(h => ['high', h] as [string, number])]

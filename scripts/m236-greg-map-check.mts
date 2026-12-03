@@ -18,6 +18,7 @@ import { mkdirSync } from 'node:fs'
 import { GLADE_LINES } from '../src/app/shimmer/open/ather/glade-tutorial-lines'
 import { ANSWERS } from '../src/app/shimmer/open/ather/greg-talk'
 import { dismissStartCard } from './lib/start-card.mts'
+import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), DESK = true /* M305 desktop only (was process.argv.includes('--desk')) */, out = flag('--out', '/tmp/m236')
@@ -63,8 +64,8 @@ try {
   try { await dismissStartCard(p, 8000) } catch { /* the desktop card needs pointer lock (headless refuses); it sits under the panels */ }
   await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="birth"]')), 90000)
   for (let k = 0; k < 3 && !(await p.$('[data-creator-done]')); k++) { await p.evaluate(() => { let b: HTMLElement | null = null; for (const e of document.querySelectorAll<HTMLElement>('button, a, [role="button"]')) if (/^BE BORN/i.test((e.innerText ?? '').trim())) b = e; b?.click() }); await poll(() => p.evaluate(() => !!document.querySelector('[data-creator-done]')), 30000) }
-  await (await p.$('[data-creator-done]'))?.click(); await sleep(500)
-  await (await p.$('[data-creator-done]'))?.click()
+  await (await p.$('[data-creator-done]'))?.click().then(() => passBirthKit(p)); await sleep(500)
+  await (await p.$('[data-creator-done]'))?.click().then(() => passBirthKit(p))
   ok(await poll(async () => (await A('zone')) === 'glade', 60000), `born in the Glade (${await A('zone')})`)
   try { await dismissStartCard(p, 5000) } catch { /* as above */ }
   const seenNow = async () => { const s = JSON.parse(await store('ather.spreadmap.v1') ?? 'null'); return s ? Object.keys(s.seen ?? {}).length : 0 }

@@ -7,6 +7,7 @@ import puppeteer, { type Page } from 'puppeteer-core'
 import { readFileSync } from 'node:fs'
 import type { Network } from '../src/app/shimmer/open/ather/network'
 import { GAME_DAY_MS } from '../src/app/shimmer/open/ather/nodes'
+import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const OFF = process.argv.includes('--off')   // M357 flip 12-02: champ2 + hollows2 are the shipped default, so ON = a BARE url and OFF = ?champ2=0&hollows2=0
 const url = flag('--url', 'https://ather.games'), Q = (OFF ? '&champ2=0&hollows2=0' : '') + (process.argv.includes('--bubbles') ? '&bubbles=1' : '')   // --bubbles: under M348's zone owners (its default since 12-02 too)
@@ -189,7 +190,7 @@ async function shotsLeg(base: Record<string, unknown>, rule: Record<string, unkn
     await sleep(2500)
     // the creator opens a beat AFTER the zone is up (m358 47045f56): the real Looks good tap, and see it gone
     if (await poll(() => h.evaluate(() => !!document.querySelector('[data-creator-done]')), 12000)) {
-      const done = await h.$('[data-creator-done]'); if (done) await done.click()
+      const done = await h.$('[data-creator-done]'); if (done) await done.click().then(() => passBirthKit(h))
       ok(await poll(() => h.evaluate(() => !document.querySelector('[data-creator-done]') && !document.querySelector('[data-panel="birth-look"]')), 15000), `s${hr}. Looks good closed the creator`)
     } else console.log(`   (h${hr}: no creator showed)`)
     await wilds(h); await sleep(3000)

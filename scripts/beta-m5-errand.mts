@@ -28,6 +28,7 @@ import { GLADE_GATE } from '../src/app/shimmer/open/ather/glade-cluster'   // M6
 import { GREG_WAYMARK } from '../src/app/shimmer/open/ather/waymarks'   // the Wilds' arrival stone: still in the Wilds, no longer next to Greg
 import { aimAt } from './lib/aim.mts'   // M60: E acts only on what the crosshair is on
 import { ANSWERS } from '../src/app/shimmer/open/ather/greg-talk'   // the labels lark writes; a reword never stales the check
+import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m5')
 mkdirSync(out, { recursive: true })
@@ -98,7 +99,7 @@ sees.gate = await text()
 res.born = await tapText(/^BE BORN/); await sleep(6000)
 if (!res.born) await fail('BE BORN', 'tap not found')
 // M29 (11-19): the keeper creator ('Who are you?') follows the birth; a stranger takes the default with a real tap on Looks good
-for (let i = 0; i < 20; i++) { if (await clickSel('[data-creator-done]')) { await sleep(2500); break } await sleep(500) }
+for (let i = 0; i < 20; i++) { if (await clickSel('[data-creator-done]')) { await sleep(2500); await passBirthKit(p); break } await sleep(500) }
 res.creatorPassed = !(await p.$('[data-creator-done]'))
 if (!res.creatorPassed) await fail('creator', 'Looks good did not close the creator')
 const c = await p.$('canvas'); const bx = await c?.boundingBox(); if (bx) await p.mouse.click(bx.x + bx.width / 2, bx.y + bx.height / 2); await sleep(1500)

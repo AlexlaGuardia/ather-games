@@ -14,6 +14,7 @@
 //   OWNER_KEY=... npx tsx scripts/m216-bench-sync-check.mts [--url https://ather.games] [--tag after]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'fs'
+import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), tag = flag('--tag', 'after')
 const KEY = process.env.OWNER_KEY, DIR = 'docs/looks/m216-s2b-2026-11-27'
@@ -142,7 +143,7 @@ try {
   // the row's OWN chips only (the Scarf row nests a colour row of [data-opt] swatches inside it)
   for (const [k, v] of [['gender', 1], ['scarf', 3], ['belt', 4]] as const) { await q.evaluate((k: string, v: number) => (document.querySelector(`[data-creator-row="${k}"] > div:not([data-creator-colour]) > [data-opt="${v}"]`) as HTMLElement).click(), k, v); await sleep(800) }
   await q.screenshot({ path: `${DIR}/creator-body.png`, clip: { x: 0, y: 0, width: 390, height: 420 } })
-  await q.evaluate(() => (document.querySelector('[data-creator-done]') as HTMLElement | null)?.click()); await sleep(1500)
+  await q.evaluate(() => (document.querySelector('[data-creator-done]') as HTMLElement | null)?.click()).then(() => passBirthKit(q, 0)); await sleep(1500)
   const look = await q.evaluate(() => JSON.parse(localStorage.getItem('open.look.v1') ?? 'null'))
   ok(look?.head === 0 && look?.torso === 1 && look?.scarfStyle === 3 && look?.belt === 4, `creator: the save keeps gender (Female = torso 1) / scarf shape / belt, head stays Classic (${look?.head} / ${look?.torso} / ${look?.scarfStyle} / ${look?.belt})`)
 } catch (e) { ok(false, `creator crashed: ${String(e).slice(0, 300)}`) }

@@ -16,6 +16,7 @@ import { SETTLEMENT } from '../src/app/shimmer/open/ather/first-settlement'
 import { ZONE_NAME } from '../src/app/shimmer/open/ather/forestry'
 import { SETTLERS } from '../src/app/shimmer/open/ather/first-settlement'
 import { INV_KEY } from '../src/app/shimmer/open/shared/inventory'
+import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', '/tmp/m70s2')
@@ -89,7 +90,7 @@ try {
   ok(await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="birth"]')), 90000), '1. fresh profile: the birth gate')
   await tapText(/^BE BORN/)
   ok(await poll(() => p.evaluate(() => !!document.querySelector('[data-creator-done]')), 45000), '1. the creator')
-  await (await p.$('[data-creator-done]'))?.click()
+  await (await p.$('[data-creator-done]'))?.click().then(() => passBirthKit(p))
   ok(await poll(async () => (await A('zone')) === 'glade', 60000), `1. born in the Glade (zone ${await A('zone')})`)
   const gate = { x: -212, z: 212 }, sx = gate.x + 2.4, sz = gate.z - 0.4
   await A('gladeAt', sx, sz, Math.atan2(-(gate.x - sx), -(gate.z - sz)))

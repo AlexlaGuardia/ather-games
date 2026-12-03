@@ -17,6 +17,7 @@ import { GAME_DAY_MS as D } from '../src/app/shimmer/open/ather/nodes'
 import { STARTING_SQUARES } from '../src/app/shimmer/open/ather/plot'
 import { LAYOUT } from '../src/app/shimmer/open/ather/garden-snapshot'
 import { GREG_WAYMARK } from '../src/app/shimmer/open/ather/waymarks'
+import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', '/tmp/m121')
@@ -62,7 +63,7 @@ try {
     await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="birth"]')), 90000)
     await tap('^BE BORN')
     await poll(() => p.evaluate(() => !!document.querySelector('[data-creator-done]')), 45000)
-    await (await p.$('[data-creator-done]'))?.click()
+    await (await p.$('[data-creator-done]'))?.click().then(() => passBirthKit(p))
     ok(await poll(async () => (await A('zone')) === 'glade', 60000), `A. fresh: born in the Glade (${await A('zone')})`)
     const gate = { x: -212, z: 212 }, sx = gate.x + 2.4, sz = gate.z - 0.4
     await A('gladeAt', sx, sz, Math.atan2(-(gate.x - sx), -(gate.z - sz)))

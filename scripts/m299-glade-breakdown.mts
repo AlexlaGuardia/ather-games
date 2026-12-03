@@ -6,6 +6,7 @@
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync, writeFileSync } from 'fs'
 import { dismissStartCard } from './lib/start-card.mts'
+import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), gl = flag('--gl', 'swiftshader'), secs = Number(flag('--secs', '8'))
 const VW = Number(flag('--vw', '390')), TOP = Number(flag('--top', '25')), out = flag('--out', '/tmp/m299-breakdown'); mkdirSync(out, { recursive: true })
@@ -45,7 +46,7 @@ try {
   ok(await until(() => p.evaluate(() => !!document.querySelector('[data-panel="birth"]')), 120000), 'fresh profile: the birth gate')
   await tapText(p, /^BE BORN/)
   ok(await until(() => p.evaluate(() => !!document.querySelector('[data-creator-done]')), 60000), 'the creator')
-  await (await p.$('[data-creator-done]'))?.click()
+  await (await p.$('[data-creator-done]'))?.click().then(() => passBirthKit(p))
   await sleep(1500); await dismissStartCard(p, 30000).catch(() => false)
   ok(await until(async () => (await A('zone')) === 'glade', 90000), 'born in the Glade')
   await sleep(4000)

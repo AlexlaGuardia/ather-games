@@ -15,6 +15,7 @@ import { ANSWERS } from '../src/app/shimmer/open/ather/greg-talk'
 import { TOUR_ASK } from '../src/app/shimmer/open/ather/greg-tour'
 import { STARTING_SQUARES, ringOf, GRID, sqId } from '../src/app/shimmer/open/ather/plot'
 import { LAYOUT } from '../src/app/shimmer/open/ather/garden-snapshot'
+import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', '/tmp/m71')
@@ -64,7 +65,7 @@ try {
     ok(await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="birth"]')), 90000), 'A. fresh profile: the birth gate')
     await tapText(p, /^BE BORN/)
     ok(await poll(() => p.evaluate(() => !!document.querySelector('[data-creator-done]')), 45000), 'A. the creator')
-    await (await p.$('[data-creator-done]'))?.click()
+    await (await p.$('[data-creator-done]'))?.click().then(() => passBirthKit(p))
     ok(await zoneIs('glade', 60000), `A. born in the Glade (zone ${await A('zone')})`)
     await sleep(3000)
     let g = await greg(); await closeTalk()   // the first E writes the tutorial save

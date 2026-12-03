@@ -14,6 +14,7 @@
 //   EliteDesk: tools/edesk-check.sh scripts/beta-audit-continent.mts
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
+import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/beta-cont')
 const phase = flag('--phase', 'all') // drive | foot | all
@@ -66,7 +67,7 @@ const clickText = async (re: RegExp) => {
 }
 // birth gate (fresh profile), then the keeper creator's Looks good (M29), both by mouse
 await clickText(/^BE BORN/); await sleep(6000)
-for (let i = 0; i < 20; i++) { const c = await p.evaluate(() => { const e = document.querySelector('[data-creator-done]'); const r = e?.getBoundingClientRect(); return r && r.width ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null }); if (c) { await p.mouse.click(c.x, c.y); await sleep(2500); break } await sleep(500) }
+for (let i = 0; i < 20; i++) { const c = await p.evaluate(() => { const e = document.querySelector('[data-creator-done]'); const r = e?.getBoundingClientRect(); return r && r.width ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null }); if (c) { await p.mouse.click(c.x, c.y); await sleep(2500); await passBirthKit(p); break } await sleep(500) }
 ok(await D(), 'window.__drive is up (the continent loaded on desktop, not a not-compatible screen)')
 // desktop start card: "Press any key to drive" (the phone card said "Tap to drive"); a key dismisses it
 const cardUp = () => p.evaluate(() => [...document.querySelectorAll<HTMLElement>('div')].some(e => e.children.length === 0 && /^Press any key to drive$/i.test((e.innerText ?? '').trim())))

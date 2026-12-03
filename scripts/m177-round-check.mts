@@ -8,6 +8,7 @@
 //   npx tsx scripts/m177-round-check.mts [--desk] [--shots after] [--url https://ather.games] [--out dir]
 import puppeteer from 'puppeteer-core'
 import { pickWilds } from './lib/glade-gate.mts'
+import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const desk = true /* M305 desktop only (was process.argv.includes('--desk')) */, shots = flag('--shots', '')
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp')
@@ -32,14 +33,14 @@ try {
       return best && { x: best.x + best.width / 2, y: best.y + best.height / 2 } })
     if (box) await p.mouse.click(box.x, box.y)
   }
-  for (let t = 0; t < 45000 && !(await p.evaluate(() => (window as any).__ather.zone() === 'glade')); t += 500) { await p.evaluate(() => document.querySelector<HTMLElement>('[data-creator-done]')?.click()); await sleep(500) }
+  for (let t = 0; t < 45000 && !(await p.evaluate(() => (window as any).__ather.zone() === 'glade')); t += 500) { await p.evaluate(() => document.querySelector<HTMLElement>('[data-creator-done]')?.click()).then(() => passBirthKit(p, 0)); await sleep(500) }
   await p.waitForFunction(() => (window as any).__ather.zone() === 'glade', { timeout: 60000 })
   { const gate = { x: -212, z: 212 }, sx = gate.x + 2.4, sz = gate.z - 0.4
     await p.evaluate((x, z, y) => (window as any).__ather.gladeAt(x, z, y), sx, sz, Math.atan2(-(gate.x - sx), -(gate.z - sz)))
     await p.waitForFunction(() => /the gate \(fold map\)/.test(document.body.innerText), { timeout: 15000 }).catch(() => {})
     // 11-25: the creator ('Who are you?') can come up late, over the gate or the travel: close it, and try the gate again
     for (let t = 0; t < 8 && !(await p.evaluate(() => (window as any).__ather.zone() === 'wilds')); t++) {
-      await p.evaluate(() => document.querySelector<HTMLElement>('[data-creator-done]')?.click()); await sleep(800)
+      await p.evaluate(() => document.querySelector<HTMLElement>('[data-creator-done]')?.click()).then(() => passBirthKit(p, 0)); await sleep(800)
       if (await p.$('[data-panel="fold-map"]')) await pickWilds(p).catch(() => false)
       else { await p.evaluate((x, z, y) => (window as any).__ather.gladeAt(x, z, y), sx, sz, Math.atan2(-(gate.x - sx), -(gate.z - sz))); await sleep(1500); await p.keyboard.press('KeyE') }
       await sleep(3000)

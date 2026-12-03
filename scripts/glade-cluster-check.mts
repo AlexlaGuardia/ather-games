@@ -20,6 +20,7 @@
 import { mkdirSync } from 'node:fs'
 import puppeteer, { type Page } from 'puppeteer-core'
 import { pickWilds, stopsOf } from './lib/glade-gate.mts'
+import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), phone = false /* M305 desktop only: the --phone leg is retired */, out = flag('--out', '')
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -56,7 +57,7 @@ try {
   ok(await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="birth"]')), 90000), '1. the birth gate shows')
   ok(await tapText(p, /^BE BORN/), '1. tapped BE BORN')
   ok(await poll(() => p.evaluate(() => !!document.querySelector('[data-creator-done]')), 45000), '1. the creator follows the birth')
-  const done = await p.$('[data-creator-done]'); if (done) { if (phone) await done.tap(); else await done.click() }
+  const done = await p.$('[data-creator-done]'); if (done) { if (phone) await done.tap().then(() => passBirthKit(p)); else await done.click().then(() => passBirthKit(p)) }
   ok(await poll(() => p.evaluate(() => !document.querySelector('[data-creator-done]')), 15000), '1. Looks good closes the creator')
   // 2 · the first frame: the closed Glade, in Greg's garden, facing him
   ok(await poll(async () => (await A(p, 'zone')) === 'glade', 60000), `2. first frame is the closed Glade (zone ${await A(p, 'zone')})`)

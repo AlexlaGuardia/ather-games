@@ -18,6 +18,7 @@ import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
 import { gateToWilds, GATE_PROMPT } from './lib/glade-gate.mts'
 import { aimAt } from './lib/aim.mts'
+import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
 // M172: E at the Glade's gate opens the fold map; the Wilds is a stop on it
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp')
@@ -45,12 +46,12 @@ try {
       return best && { x: best.x + best.width / 2, y: best.y + best.height / 2 } })
     if (box) await p.mouse.click(box.x, box.y)
   }
-  for (let t = 0; t < 45000 && !(await p.evaluate(() => (window as any).__ather.zone() === 'glade')); t += 500) { await p.evaluate(() => document.querySelector<HTMLElement>('[data-creator-done]')?.click()); await sleep(500) }
+  for (let t = 0; t < 45000 && !(await p.evaluate(() => (window as any).__ather.zone() === 'glade')); t += 500) { await p.evaluate(() => document.querySelector<HTMLElement>('[data-creator-done]')?.click()).then(() => passBirthKit(p, 0)); await sleep(500) }
   await p.waitForFunction(() => (window as any).__ather.zone() === 'glade', { timeout: 60000 })
   // the creator ("Who are you?") opens BORN_HOLD_MS (2.8 s) AFTER the Glade is already the zone, so the loop above leaves before it
   // and every shot sat under it: wait for it, then the real Looks good tap (glade-cluster-check's way), and see it gone
   if (await poll(() => p.evaluate(() => !!document.querySelector('[data-creator-done]')), 20000)) {
-    const done = await p.$('[data-creator-done]'); if (done) await done.click()
+    const done = await p.$('[data-creator-done]'); if (done) await done.click().then(() => passBirthKit(p))
     ok(await poll(() => p.evaluate(() => !document.querySelector('[data-creator-done]') && !document.querySelector('[data-panel="birth-look"]')), 15000), '0. Looks good closed the creator ("Who are you?")')
   } else console.log('   (no creator showed: a born profile)')
   { const gate = { x: -212, z: 212 }, sx = gate.x + 2.4, sz = gate.z - 0.4

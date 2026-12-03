@@ -16,6 +16,7 @@ import { readFileSync, mkdirSync } from 'node:fs'
 import { GATE } from '../src/app/shimmer/open/ather/plot'
 import { parseWilds, BIOME, type WildsMeta } from '../src/app/shimmer/open/ather/wilds'
 import { aimAt } from './lib/aim.mts'
+import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m6a'), phone = false /* M305 desktop only: the --phone leg is retired */
 mkdirSync(out, { recursive: true })
@@ -74,7 +75,7 @@ await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 24000
 seen.gate = await text(); await shot('1-gate')
 res.born = await tapText(/^BE BORN/); await sleep(6000)
 // M29 (11-19): the keeper creator ('Who are you?') follows the birth; a stranger takes the default with a real tap on Looks good
-for (let i = 0; i < 20; i++) { const b = await p.$('[data-creator-done]'); if (b) { if (phone) await b.click(); else await b.click(); await sleep(2500); break } await sleep(500) }
+for (let i = 0; i < 20; i++) { const b = await p.$('[data-creator-done]'); if (b) { if (phone) await b.click().then(() => passBirthKit(p)); else await b.click().then(() => passBirthKit(p)); await sleep(2500); break } await sleep(500) }
 res.creatorPassed = !(await p.$('[data-creator-done]'))
 seen.afterBorn = await text(); await shot('2-born')
 // 2 · the welcome card (what a stranger is told before moving)

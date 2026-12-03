@@ -7,6 +7,7 @@
 //   5. cost: draw calls and frame ms with six up against none   6. stills   7. 0 page errors
 //   npx tsx scripts/m163-walker-check.mts [--phone] [--cost] [--url https://ather.games] [--out dir]     (--cost: part 5 only, the before / after leg)
 import puppeteer from 'puppeteer-core'
+import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const phone = false /* M305 desktop only: the --phone leg is retired */, costOnly = process.argv.includes('--cost')
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp')
@@ -25,7 +26,7 @@ try {
   await p.goto(`${url}/shimmer/open/ather?hour=13&waymark=greg`, { waitUntil: 'load', timeout: 240000 })
   ok(await poll(() => p.evaluate(() => (window as any).__ather?.zone?.() === 'wilds' && !!(window as any).__ather.combat?.()), 240000), 'in the Wilds')
   await sleep(3000); await (phone ? p.touchscreen.tap(195, 420) : p.mouse.click(550, 380)); await sleep(1000)
-  await poll(async () => p.evaluate(() => { const b = document.querySelector<HTMLElement>('[data-creator-done]'); b?.click(); return !b }), 8000)
+  await poll(async () => p.evaluate(() => { const b = document.querySelector<HTMLElement>('[data-creator-done]'); b?.click(); return !b }), 8000); await passBirthKit(p, 3000)
   const C = (f: string) => p.evaluate(`(() => { const A = window.__ather, C = A.combat(); ${f} })()`) as Promise<any>
   const frames = (n: number) => p.evaluate((k: number) => new Promise<void>(r => { let i = 0; const f = () => { if (++i >= k) r(); else requestAnimationFrame(f) }; requestAnimationFrame(f) }), n)
   { const a = await stt(); await p.evaluate((x, z) => (window as any).__ather.tp(x, z), a.x + 70, a.z + 10); await sleep(6000) }

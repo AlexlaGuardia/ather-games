@@ -3,6 +3,7 @@
 // Then the same spot on a BARE url (no flag): no root body. npx tsx scripts/m131-vanish-diag.mts [--url ..] [--q rootmodel=0]
 import puppeteer from 'puppeteer-core'
 import { wildsAt } from './lib/wilds-tp.mts'
+import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), q = flag('--q', '')
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -31,7 +32,7 @@ try {
         if (box) await p.mouse.click(box.x, box.y)
       }
       await p.waitForFunction(() => (window as any).__ather.zone() === 'glade', { timeout: 90000 })
-      for (let t = 0; t < 20000; t += 500) { const d = await p.$('[data-creator-done]'); if (d) { await d.click(); break } await sleep(500) }
+      for (let t = 0; t < 20000; t += 500) { const d = await p.$('[data-creator-done]'); if (d) { await d.click().then(() => passBirthKit(p)); break } await sleep(500) }
       await sleep(2000)
     }
     const at = await wildsAt(p, -307.83, -427.31)

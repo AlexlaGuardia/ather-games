@@ -6,6 +6,7 @@
 // ⚠ swiftshader runs the sim slowly: poll state, never trust a fixed sleep.
 import puppeteer from 'puppeteer-core'
 import { pickWilds } from './lib/glade-gate.mts'   // M172: E at the Glade's gate opens the fold map; the Wilds is a stop on it
+import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const out = flag('--out', '/tmp')
@@ -33,7 +34,7 @@ if (await p.evaluate(() => !!document.querySelector('[data-panel="birth"]'))) { 
     return best && { x: best.x + best.width / 2, y: best.y + best.height / 2 } })
   if (box) await p.mouse.click(box.x, box.y)
 }
-for (let t = 0; t < 45000 && !(await p.evaluate(() => (window as any).__ather.zone() === 'glade')); t += 500) { await p.evaluate(() => document.querySelector<HTMLElement>('[data-creator-done]')?.click()); await sleep0(500) }
+for (let t = 0; t < 45000 && !(await p.evaluate(() => (window as any).__ather.zone() === 'glade')); t += 500) { await p.evaluate(() => document.querySelector<HTMLElement>('[data-creator-done]')?.click()).then(() => passBirthKit(p, 0)); await sleep0(500) }
 console.log('born: zone', await p.evaluate(() => (window as any).__ather.zone()))
 await p.waitForFunction(() => (window as any).__ather.zone() === 'glade', { timeout: 60000 })
 { const gate = { x: -212, z: 212 }, sx = gate.x + 2.4, sz = gate.z - 0.4

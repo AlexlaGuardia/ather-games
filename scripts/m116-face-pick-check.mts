@@ -11,6 +11,7 @@ import { mkdirSync } from 'fs'
 import { createHash } from 'crypto'
 import { LOOK_KEY, OPT } from '../src/app/shimmer/open/shared/keeper-look'
 import { dismissStartCard } from './lib/start-card.mts'
+import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), DIR = 'docs/looks/m116-2026-12-01'
 mkdirSync(DIR, { recursive: true })
@@ -59,7 +60,7 @@ await p.screenshot({ path: `${DIR}/b-creator-picked.png` })
 const cv = await p.$('[data-panel="keeper-creator"] canvas'); if (cv) await cv.screenshot({ path: `${DIR}/c-preview-picked.png` })
 
 // ── 3: save, reload, in game, reopen ──
-await p.evaluate(() => (document.querySelector('[data-creator-done]') as HTMLElement | null)?.click())
+await p.evaluate(() => (document.querySelector('[data-creator-done]') as HTMLElement | null)?.click()).then(() => passBirthKit(p, 0))
 ok(await poll(async () => !(await creatorUp(p)), 15000), '3. Looks good closes the creator')
 const s1 = await saved(p)
 ok(!!s1 && s1.eyes === EYES && s1.mouth === MOUTH && s1.head === 0 && s1.face === 0, `3. saved: eyes ${s1?.eyes}, mouth ${s1?.mouth}, head ${s1?.head}, face ${s1?.face}`)

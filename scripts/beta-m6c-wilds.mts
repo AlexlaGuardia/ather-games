@@ -14,6 +14,7 @@ import { doorsCached } from '../src/app/shimmer/open/business/doors'
 import { shopDoorPoint } from '../src/app/shimmer/open/towns/shop-door'
 import { GATE } from '../src/app/shimmer/open/ather/plot'
 import { aimAt } from './lib/aim.mts'
+import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m6c')
 mkdirSync(out, { recursive: true })
@@ -67,7 +68,7 @@ for (let i = 0; i < 4 && !res.born; i++) {
 }
 if (!res.born) await done(false, 'FAIL: BE BORN never saved a birth rune')
 await poll(async () => !!(await p.$('[data-creator-done]')), 20000)
-await p.evaluate(() => document.querySelector<HTMLElement>('[data-creator-done]')?.click()); await sleep(2500)
+await p.evaluate(() => document.querySelector<HTMLElement>('[data-creator-done]')?.click()).then(() => passBirthKit(p, 0)); await sleep(2500)
 res.loadoutAtBirth = await loadout()
 // 2 · Kael's chest: continent, tp to the shipyard door (allowed), real E + chest click
 await p.goto(`${url}/shimmer/open/continent?hour=12`, { waitUntil: 'load', timeout: 240000 })

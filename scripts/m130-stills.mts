@@ -2,6 +2,7 @@
 // npx tsx scripts/m130-stills.mts [--url U] --out DIR --tag before|after
 import puppeteer from 'puppeteer-core'
 import { GREG_WAYMARK } from '../src/app/shimmer/open/ather/waymarks'
+import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const URL = flag('--url', 'https://ather.games'), OUT = flag('--out', '/tmp'), TAG = flag('--tag', 'after')
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -16,7 +17,7 @@ try {
   for (let i = 0; i < 30 && (await p.evaluate(() => (window as any).__ather.zone())) !== 'wilds'; i++) { await p.evaluate(w => (window as any).__ather.travel({ kind: 'waymark', w }), GREG_WAYMARK as any); await wait(4000) }
   await wait(6000)
   await p.evaluate((x: number, z: number) => (window as any).__ather.tp(x, z), GREG_WAYMARK.x + 70, GREG_WAYMARK.z + 10); await wait(25000)   // the ground paints in late on swiftshader
-  await p.evaluate(() => { const b = document.querySelector<HTMLElement>('[data-creator-done]') ?? [...document.querySelectorAll('button')].find(q => /^looks good$/i.test(q.innerText.trim())); b?.click() }); await wait(2000)
+  await p.evaluate(() => { const b = document.querySelector<HTMLElement>('[data-creator-done]') ?? [...document.querySelectorAll('button')].find(q => /^looks good$/i.test(q.innerText.trim())); b?.click() }); await wait(2000); await passBirthKit(p)
   await p.evaluate(() => { const A = (window as any).__ather; const t = () => { const C = A.combat?.(), h = (window as any).__pin; if (C) { C.hollows = C.hollows.filter((q: any) => q === h?.h); C.spits.length = 0; C.keeper.hp = C.keeper.maxHp; if (h) { Object.assign(h.h, { x: h.x, y: h.y, z: h.z, yaw: h.yaw, state: 'recover', t: 0.6, hitFlash: 0 }) } } requestAnimationFrame(t) }; t() })
   await p.addStyleTag({ content: 'body * { visibility: hidden !important } canvas { visibility: visible !important }' })   // the HUD covers a pooler
   for (const [kind, d] of [['shambler', 5], ['floater', 4], ['pooler', 6]] as const) {

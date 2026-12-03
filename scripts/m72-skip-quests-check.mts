@@ -17,6 +17,7 @@ import { setGladePeople } from '../src/app/shimmer/open/ather/glade-people'
 import { SKIP_SCRIPT } from '../src/app/shimmer/open/ather/glade-friend-talk'
 import { gladeNodes } from '../src/app/shimmer/open/ather/glade-nodes'
 import { parseGladeLayer } from '../src/app/shimmer/open/ather/glade-layer'
+import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m72-2026-11-28')
 mkdirSync(out, { recursive: true })
@@ -61,7 +62,7 @@ try {
   await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 })
   await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="birth"]')), 90000)
   for (let k = 0; k < 3 && !(await p.$('[data-creator-done]')); k++) { await p.evaluate(() => { let b: HTMLElement | null = null; for (const e of document.querySelectorAll<HTMLElement>('button, a, [role="button"]')) if (/^BE BORN/i.test((e.innerText ?? '').trim())) b = e; b?.click() }); await poll(() => p.evaluate(() => !!document.querySelector('[data-creator-done]')), 30000) }
-  await (await p.$('[data-creator-done]'))?.click()
+  await (await p.$('[data-creator-done]'))?.click().then(() => passBirthKit(p))
   await sleep(1500); try { await dismissStartCard(p) } catch (e) { console.log('start card:', String(e).slice(0, 120)) }
   ok(await zone('glade', 60000), 'born in the Glade'); await sleep(2500); reached = 'born'
   const t0 = await tut(); ok(t0?.live && !t0.greg.welcome && t0.gifts.length === 0, `a fresh newborn (gifts [${t0?.gifts}])`)

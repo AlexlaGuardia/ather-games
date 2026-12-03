@@ -13,6 +13,7 @@ import { mkdirSync } from 'fs'
 import { createHash } from 'crypto'
 import { CREATOR_ROWS, LOOK_KEY } from '../src/app/shimmer/open/shared/keeper-look'
 import { dismissStartCard } from './lib/start-card.mts'
+import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), KEY = process.env.OWNER_KEY, DIR = 'docs/looks/m300-2026-11-29'
 mkdirSync(DIR, { recursive: true })
@@ -81,7 +82,7 @@ await p.evaluate(() => { const el = document.querySelector('[data-creator-row="b
 await p.screenshot({ path: `${DIR}/b-creator-picked-390.png` })
 const fit = await p.evaluate(() => ({ wide: document.documentElement.scrollWidth <= innerWidth + 1, done: (() => { const d = document.querySelector('[data-creator-done]')?.closest('button')?.getBoundingClientRect(); return !!d && d.bottom <= innerHeight + 1 })() }))
 ok(fit.wide && fit.done, `1. phone 390: no sideways scroll, Looks good on screen (${JSON.stringify(fit)})`)
-await p.evaluate(() => (document.querySelector('[data-creator-done]') as HTMLElement | null)?.click())
+await p.evaluate(() => (document.querySelector('[data-creator-done]') as HTMLElement | null)?.click()).then(() => passBirthKit(p, 0))
 ok(await poll(async () => !(await creatorUp(p)), 15000), '3. Looks good closes the creator')
 const s1 = await saved(p)
 ok(!!s1 && s1.frame === 2 && s1.torso === 1 && s1.hairStyle === 5 && s1.eyes === 3 && s1.mouth === 4 && s1.scarfStyle === 3 && s1.belt === 2 && s1.skin === 4 && s1.head === 0, `3. saved per keeper (${JSON.stringify(s1)})`)
@@ -96,13 +97,13 @@ await p.evaluate(() => (document.querySelector('[data-change-look]') as HTMLElem
 ok(await poll(() => creatorUp(p), 10000), '3. Change look opens the creator')
 const re = await Promise.all(WANT.map(r => pressed(p, r)))
 ok(JSON.stringify(re) === JSON.stringify(WANT.map(r => picks[r])), `3. ...on the saved picks (${re})`)
-await p.evaluate(() => (document.querySelector('[data-creator-done]') as HTMLElement | null)?.click()); await sleep(600)
+await p.evaluate(() => (document.querySelector('[data-creator-done]') as HTMLElement | null)?.click()).then(() => passBirthKit(p, 0)); await sleep(600)
 await p.close()
 
 // ── 4: an existing keeper with old options ──
 const q = await fresh()
 await born(q, '4')
-await q.evaluate(() => (document.querySelector('[data-creator-done]') as HTMLElement | null)?.click()); await sleep(800)
+await q.evaluate(() => (document.querySelector('[data-creator-done]') as HTMLElement | null)?.click()).then(() => passBirthKit(q, 0)); await sleep(800)
 const OLD = { v: 1, frame: 0, torso: 5, skin: 3, hairStyle: 6, hair: 4, eyes: 6, brows: 2, mouth: 3, ears: 0, topColor: 3, accent: 2, scarf: 4, face: 3, head: 7, scarfStyle: 2, belt: 4 }
 await q.evaluate((k: string, v: string) => localStorage.setItem(k, v), LOOK_KEY, JSON.stringify(OLD))
 await q.reload({ waitUntil: 'load', timeout: 240000 }); await sleep(6000)
@@ -114,7 +115,7 @@ await q.evaluate(() => (document.querySelector('[data-change-look]') as HTMLElem
 ok(await poll(() => creatorUp(q), 10000), '4. Change look opens for the old keeper')
 ok((await pressed(q, 'gender')) === 1 && (await pressed(q, 'size')) === 0 && (await pressed(q, 'belt')) === 4, '4. ...showing its Size, Gender (female), Belt')
 await sleep(1200); await q.screenshot({ path: `${DIR}/c-old-keeper-390.png` })
-await q.evaluate(() => (document.querySelector('[data-creator-done]') as HTMLElement | null)?.click()); await sleep(800)
+await q.evaluate(() => (document.querySelector('[data-creator-done]') as HTMLElement | null)?.click()).then(() => passBirthKit(q, 0)); await sleep(800)
 ok(JSON.stringify(await saved(q)) === JSON.stringify(OLD), '4. Looks good without a pick keeps every old field (looks the same)')
 await q.close()
 

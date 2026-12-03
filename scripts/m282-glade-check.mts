@@ -13,6 +13,7 @@ import { dismissStartCard } from './lib/start-card.mts'
 import { FOLD_TEXT } from '../src/app/shimmer/open/ather/garden-fold'
 import { ANSWERS } from '../src/app/shimmer/open/ather/greg-talk'
 import { GLADE_LINES } from '../src/app/shimmer/open/ather/glade-tutorial-lines'
+import { passBirthKit } from './lib/birth-kit.mts'   // M407: the kit after the look
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', 'docs/looks/m282-2026-11-29')
@@ -60,7 +61,7 @@ try {
   ok(await poll(() => p.evaluate(() => !!document.querySelector('[data-panel="birth"]')), 90000), 'fresh profile: the birth gate')
   await tapText(p, /^BE BORN/)
   ok(await poll(() => p.evaluate(() => !!document.querySelector('[data-creator-done]')), 45000), 'the creator')
-  await (await p.$('[data-creator-done]'))?.click()
+  await (await p.$('[data-creator-done]'))?.click().then(() => passBirthKit(p))
   await sleep(1500); try { await dismissStartCard(p) } catch (e) { console.log('start card:', String(e).slice(0, 120)) }
   ok(await poll(async () => (await A('zone')) === 'glade', 60000), `born in the Glade (zone ${await A('zone')})`)
   await sleep(3000)
