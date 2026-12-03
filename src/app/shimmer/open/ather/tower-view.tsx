@@ -3,12 +3,13 @@
 // one geometry, one flat-shaded material, one draw call for the whole tower (M361: render-bound).
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { TOWER_FLOORS, towerSurvivors, type PartKind, type Tower } from './tower'
+import { towerSurvivors, type PartKind, type Tower } from './tower'
 import { MoglinModel, furOf } from '../shared/moglin-model'   // M360 s4: the survivors graybox stands in the one Moglin body
 const WARM = new THREE.Color('#b39a78'), COLD = new THREE.Color('#7f8fa8')
 
 const TINT: Record<PartKind, string> = {
   slab: '#8d8f94', shell: '#a6a8ad', pier: '#7c7f86', wall: '#9a9ca1', column: '#74777e', stair: '#b9b4a6', rail: '#c9c4b4', rubble: '#6d6a66',
+  machine: '#857b6e', stall: '#a8987c',   // M360 s8 kit: vats, counters
 }
 
 export function TowerView({ tower }: { tower: Tower }) {
@@ -25,7 +26,7 @@ export function TowerView({ tower }: { tower: Tower }) {
       // a little per-floor shade so the storeys read apart in the graybox
       c.set(TINT[p.kind]).multiplyScalar(0.92 + ((p.floor + 1) % 3) * 0.05)
       // M360 s3 placeholder markers (graybox): the SURVIVOR floors' slabs a warm grey, the BOSS roof's a cold one (tower.ts floorTag)
-      if (p.kind === 'slab' && p.floor >= 0 && p.floor <= TOWER_FLOORS) { const tag = tower.tags[p.floor]; if (tag === 'survivors') c.lerp(WARM, 0.35); else if (tag === 'boss') c.lerp(COLD, 0.3) }
+      if (p.kind === 'slab' && p.floor >= 0 && p.floor <= tower.floors) { const tag = tower.tags[p.floor]; if (tag === 'survivors') c.lerp(WARM, 0.35); else if (tag === 'boss') c.lerp(COLD, 0.3) }
       m.setColorAt(i, c)
     })
     m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true
@@ -37,9 +38,9 @@ export function TowerView({ tower }: { tower: Tower }) {
   // read-only probe (scripts/m360-tower-check.mts): what was drawn and how to walk it
   useEffect(() => {
     const w = window as unknown as { __tower?: unknown }
-    w.__tower = { seed: tower.seed, x0: tower.x0, z0: tower.z0, y: tower.y, w: tower.w, d: tower.d, floorH: tower.floorH, layouts: tower.layouts, roofY: tower.roofY, parts: tower.parts.length, drawn: () => ref.current?.count ?? 0, route: tower.route,
+    w.__tower = { seed: tower.seed, x0: tower.x0, z0: tower.z0, y: tower.y, w: tower.w, d: tower.d, floorH: tower.floorH, floors: tower.floors, pier: tower.pier, layouts: tower.layouts, roofY: tower.roofY, parts: tower.parts.length, drawn: () => ref.current?.count ?? 0, route: tower.route,
       // M360 s3: each floor's stair (lane rect), the floors' surfaces and tags
-      stairs: tower.stairs, floorYs: Array.from({ length: TOWER_FLOORS + 1 }, (_, n) => tower.floorY(n)), tags: tower.tags,
+      stairs: tower.stairs, floorYs: Array.from({ length: tower.floors + 1 }, (_, n) => tower.floorY(n)), tags: tower.tags,
       at: (x: number, y: number, z: number, r = 0.08) => tower.solids(x - r, y - r, z - r, x + r, y + r, z + r).map(p => `${p.kind}@${p.floor}`),
       // M360 s4: the survivors placed, how many stand in the scene, and a same-session A/B switch for the frame-time read
       survivors, survivorsDrawn: () => survRef.current?.children.filter(c => c.visible).length ?? 0,

@@ -3,7 +3,7 @@ import { roofOf, roofGeo, roofTerrain, roofWalk, roofCell, roofUnder, roofFree, 
   ROOF_HOLLOWS, ROOF_KINDS, ROOF_REFILL_S, ROOF_EDGE, ROOF_GI, ROOF_DROP_R } from './zone-roof'
 import { GROUND_GEO, newBook, tickBook, hearClaim, zoneAt, stepOwners } from './zone-owner'
 import { encodeRows, decodeRows, applyRows, settleRunners, enterBubbles, type ZHollow } from './zone-fight'
-import { buildTower, roofHole, TOWER_SEED, TOWER_FLOORS } from '../ather/tower'
+import { buildTower, roofHole, TOWER_SEED } from '../ather/tower'
 import { newCombat, spawnHollow, populate, stepCombat, groundEntry, type Terrain } from '../ather/combat'
 import { aimPoint } from '../ather/combat-casts'
 let fails = 0
@@ -12,7 +12,7 @@ const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`)
 const t = buildTower(TOWER_SEED, { x: 100, z: -60 }, () => 0)
 const r = roofOf(t, roofHole(t))
 ok(isRoofId(r.id) && /^-?\d+,-?\d+$/.test(r.id) && r.id.split(',').map(Number)[0] === ROOF_GI, `the roof's zone id ${r.id} is numeric like a ground zone's (claim word + snap home column carry it)`)
-ok(r.y === t.roofY && r.roof === t.slab[TOWER_FLOORS], 'the roof zone is the tower roof (its y, its slab)')
+ok(r.y === t.roofY && r.roof === t.slab[t.floors], 'the roof zone is the tower roof (its y, its slab)')
 // a roof spot to stand on: the walk route's last point (the roof's middle)
 const mid = t.route[t.route.length - 1]
 ok(roofCell(r, mid.x, mid.z) && roofWalk(r, mid.x, mid.z), 'the roof\'s middle is roof, and a Hollow may stand there')
@@ -90,7 +90,7 @@ ok(roofTerrain(flat, []) === flat, 'no roofs = the land as it was')
 }
 
 { // and no two roof parapet pieces overlap (overlapping blocks = coplanar tops that z-fight)
-  const ps = t.parts.filter(p => p.floor === TOWER_FLOORS && p.kind === 'shell')
+  const ps = t.parts.filter(p => p.floor === t.floors && p.kind === 'shell')
   let lap = 0
   for (let a = 0; a < ps.length; a++) for (let b = a + 1; b < ps.length; b++) { const p = ps[a], q = ps[b]
     if (Math.min(p.x1, q.x1) - Math.max(p.x0, q.x0) > 1e-6 && Math.min(p.z1, q.z1) - Math.max(p.z0, q.z0) > 1e-6 && Math.min(p.y1, q.y1) - Math.max(p.y0, q.y0) > 1e-6) lap++ }
@@ -150,7 +150,8 @@ ok(roofTerrain(flat, []) === flat, 'no roofs = the land as it was')
 
 // ── ★ M360 s3: a ray fired INSIDE a floor meets that floor's walls / slabs, never the roof plane (it used to stop at once) ──
 {
-  const fy = t.floorY(2) + 1.6, z = t.z0 + t.d / 2 + 0.3
+  // M360 s8: aimed down a PIER row (every t.pier cells a pier stands on both faces): a window row lets the round out (floor 2's layout is seeded)
+  const fy = t.floorY(2) + 1.6, z = t.z0 + 3 * t.pier * 2 + 0.5
   // floor 2, eye height, straight across the footprint toward +x from just inside the W shell
   const ax = t.x0 + 1.5, bx = t.x0 + t.w + 10
   const e = groundEntry(T, ax, fy, z, bx, fy, z)

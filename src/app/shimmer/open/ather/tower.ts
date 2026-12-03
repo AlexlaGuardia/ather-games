@@ -1,8 +1,8 @@
 // ── M360 s1: THE GRAYBOX TOWER (Alex GO 12-01; TOWER PLAN on board row M360) ───────────────────────────────────────────
 // A tower is GENERATED whole from a seed, never modelled: a KIT of big blocks (slabs, shell walls with huge window gaps,
 // piers, interior walls, columns, rubble, ramp-stair steps) stacked from GRID FLOOR LAYOUTS. Same seed = same tower.
-// s1 is the graybox only: 6 floors drawn from 3 of the 12 planned layouts, flat-shaded blocks, no Hollows / survivors /
-// boss / art / text. Precedent: cavern.ts (carved from a 2D plan, and its test walks it).
+// s1 was the graybox only (6 floors, 3 layouts); s8 made it the GENERATOR (5-7 floors of the 12 layouts, below). Flat-shaded graybox, no art /
+// text; the Hollows, survivors and boss are their own slices. Precedent: cavern.ts (carved from a 2D plan, and its test walks it).
 //
 // ★ PURE (no three, no react). The parts ARE the collision (terrain-world Box) and the render (tower-view.tsx instances
 // one unit cube per part: one draw call, M361 says we are render-bound).
@@ -21,18 +21,26 @@
 import type { Box, Shape } from '../terrain-world'
 
 export const TOWER_CELL = 2                 // the layout grid, metres
-export const TOWER_FLOORS = 6               // storeys walked (the roof is a 7th slab on top)
+// ★ M360 s8 (Alex 12-03, tutorial spine M402: the champion tower = THE GENERATOR): a seed picks the floor count (5-7 storeys walked,
+// the roof one more slab on top), the footprint (44-56 m a side), the shell's window rhythm and a stack of DIFFERENT layouts from
+// the 12. Every count below reads `t.floors`, never a constant.
+export const TOWER_FLOORS_MIN = 5, TOWER_FLOORS_MAX = 7
 export const TOWER_SLAB = 0.5
 export const STEP_MAX_RISE = 0.3            // well under the walker's 0.5 m step
-export const TOWER_LAYOUTS = ['atrium', 'ring', 'collapsed'] as const
+/** the 12 floor layouts (internal ids, never shown to a player) */
+export const TOWER_LAYOUTS = ['atrium', 'ring', 'collapsed', 'machine', 'market', 'corridor', 'colonnade', 'cross', 'wells', 'slot', 'maze', 'broken'] as const
 export type TowerLayout = typeof TOWER_LAYOUTS[number]
-export type PartKind = 'slab' | 'shell' | 'pier' | 'wall' | 'column' | 'stair' | 'rail' | 'rubble'
+/** a ground floor never takes the collapse or the broken floor (the way in stays whole) */
+export const GROUND_LAYOUTS: readonly TowerLayout[] = ['atrium', 'ring', 'machine', 'market', 'corridor', 'colonnade', 'cross', 'maze']
+/** the survivor floors (the top 3 below the roof) take a layout with rooms off the walk (Moglins stand in them) */
+export const SURVIVOR_LAYOUTS: readonly TowerLayout[] = ['atrium', 'ring', 'market', 'corridor', 'colonnade', 'cross', 'wells', 'maze', 'machine']
+export type PartKind = 'slab' | 'shell' | 'pier' | 'wall' | 'column' | 'stair' | 'rail' | 'rubble' | 'machine' | 'stall'
 export interface TowerPart extends Box { kind: PartKind; floor: number }
 export interface TowerPoint { x: number; y: number; z: number }
 /** what a floor is FOR (Alex 12-01): placeholders until the survivors / the boss are built */
 export type FloorTag = 'fight' | 'survivors' | 'boss'
 export const SURVIVOR_FLOORS = 3
-export const floorTag = (n: number): FloorTag => (n >= TOWER_FLOORS ? 'boss' : n >= TOWER_FLOORS - SURVIVOR_FLOORS ? 'survivors' : 'fight')
+export const floorTag = (n: number, floors: number): FloorTag => (n >= floors ? 'boss' : n >= floors - SURVIVOR_FLOORS ? 'survivors' : 'fight')
 /** a floor's stair: footprint-world rect of its lane and the floor it climbs from */
 export interface TowerStair { floor: number; core: 'W' | 'E'; x0: number; x1: number; z0: number; z1: number }
 export interface Tower {
@@ -41,13 +49,17 @@ export interface Tower {
   x0: number; z0: number; y: number
   w: number; d: number; nx: number; nz: number
   floorH: number
+  /** storeys walked (M360 s8: 5-7 by seed); the roof is slab[floors] */
+  floors: number
+  /** the shell's pier rhythm (a pier every `pier` cells: 3 or 4) */
+  pier: number
   layouts: TowerLayout[]                   // one per floor, ground first
-  /** floor n's tag (0..TOWER_FLOORS, the last = the roof) */
+  /** floor n's tag (0..floors, the last = the roof) */
   tags: FloorTag[]
-  /** floor n's stair (n < TOWER_FLOORS) */
+  /** floor n's stair (n < floors) */
   stairs: TowerStair[]
   parts: TowerPart[]
-  /** slab[n][i + j*nx]: floor n (0..TOWER_FLOORS, the last = the roof) has floor in that cell */
+  /** slab[n][i + j*nx]: floor n (0..floors, the last = the roof) has floor in that cell */
   slab: Uint8Array[]
   /** blocked[n][cell]: a wall / column / rubble stands in that cell on floor n */
   blocked: Uint8Array[]
@@ -85,21 +97,32 @@ export function towerRng(seed: string) {
   return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
 }
 
-/** The floors' layouts: the ground is never the collapsed one, and all three show somewhere in the stack. */
-export function pickLayouts(rnd: () => number, n = TOWER_FLOORS): TowerLayout[] {
-  const ground: TowerLayout = rnd() < 0.5 ? 'atrium' : 'ring'
-  const rest: TowerLayout[] = [...TOWER_LAYOUTS]
-  while (rest.length < n - 1) rest.push(TOWER_LAYOUTS[Math.floor(rnd() * TOWER_LAYOUTS.length)])
-  for (let k = rest.length - 1; k > 0; k--) { const m = Math.floor(rnd() * (k + 1)); [rest[k], rest[m]] = [rest[m], rest[k]] }
-  return [ground, ...rest.slice(0, n - 1)]
+/** The floors' layouts (M360 s8): `n` DIFFERENT layouts from the 12, shuffled by the seed. The ground takes one of GROUND_LAYOUTS,
+ *  the top 3 (the survivor floors) take SURVIVOR_LAYOUTS, the fight floors between take what is left. */
+export function pickLayouts(rnd: () => number, n: number): TowerLayout[] {
+  const bag: TowerLayout[] = [...TOWER_LAYOUTS]
+  for (let k = bag.length - 1; k > 0; k--) { const m = Math.floor(rnd() * (k + 1)); [bag[k], bag[m]] = [bag[m], bag[k]] }
+  const take = (ok: readonly TowerLayout[]) => { const k = bag.findIndex(l => ok.includes(l)); return bag.splice(k, 1)[0] }
+  const out: TowerLayout[] = new Array(n)
+  out[0] = take(GROUND_LAYOUTS)
+  for (let f = Math.max(1, n - SURVIVOR_FLOORS); f < n; f++) out[f] = take(SURVIVOR_LAYOUTS)
+  for (let f = 1; f < n - SURVIVOR_FLOORS; f++) out[f] = take(TOWER_LAYOUTS)
+  return out
 }
 
-/** One layout as a grid: void = no slab (n >= 1 only), wall = a full-height block, rubble = a low block. */
-interface Plan { void: Uint8Array; wall: Uint8Array; column: Uint8Array; rubble: Uint8Array; collapse: Uint8Array }
+/** One layout as a grid: void = no slab (n >= 1 only), wall = a full-height partition, rubble = a low heap, machine = a tall vat
+ *  block (Moglin cloud-processing works, graybox), stall = a waist-high counter. */
+interface Plan { void: Uint8Array; wall: Uint8Array; column: Uint8Array; rubble: Uint8Array; collapse: Uint8Array; machine: Uint8Array; stall: Uint8Array }
 function planOf(kind: TowerLayout, nx: number, nz: number, rnd: () => number): Plan {
-  const N = nx * nz, p: Plan = { void: new Uint8Array(N), wall: new Uint8Array(N), column: new Uint8Array(N), rubble: new Uint8Array(N), collapse: new Uint8Array(N) }
+  const N = nx * nz, p: Plan = { void: new Uint8Array(N), wall: new Uint8Array(N), column: new Uint8Array(N), rubble: new Uint8Array(N), collapse: new Uint8Array(N), machine: new Uint8Array(N), stall: new Uint8Array(N) }
   const cx = nx / 2, cz = nz / 2
   const set = (a: Uint8Array, i: number, j: number) => { if (i >= 1 && j >= 1 && i < nx - 1 && j < nz - 1 && !reserved(i, j, nx)) a[i + j * nx] = 1 }
+  const ri = (a: number, b: number) => a + Math.floor(rnd() * (b - a + 1))
+  /** a straight partition from (i0,j0) to (i1,j1) (one axis), with a 2-cell door at a seeded spot along it */
+  const partition = (i0: number, j0: number, i1: number, j1: number) => {
+    const L = Math.max(i1 - i0, j1 - j0), door = L > 4 ? ri(1, L - 3) : -9
+    for (let t = 0; t <= L; t++) if (t !== door && t !== door + 1) set(p.wall, i0 + (i1 > i0 ? t : 0), j0 + (j1 > j0 ? t : 0))
+  }
   if (kind === 'atrium') {
     // ATRIUM HALL: a big square well in the middle, columns on a 4-cell grid round it
     const h = 4 + Math.floor(rnd() * 2)
@@ -116,7 +139,7 @@ function planOf(kind: TowerLayout, nx: number, nz: number, rnd: () => number): P
     for (let i = Math.ceil(cx + h - 0.5); i < nx - 1; i++) if (i < nx - 4 || i > nx - 3) set(p.wall, i, mj)   // east arm
     for (let j = 1; j < Math.floor(cz - h + 0.5); j++) if (j !== 2 && j !== 3) set(p.wall, mi + 2, j)          // near arm
     for (let i = 1; i < Math.floor(cx - h + 0.5); i++) if (i !== 2 && i !== 3) set(p.wall, i, r0)                  // west arm
-  } else {
+  } else if (kind === 'collapsed') {
     // HALF COLLAPSED, OPEN TO SKY: the far part of the slab is gone on a slant (and every floor above it: generate() carries
     // it up), rubble heaped along the break. M360 s3: the break runs across the far side in two steps (the cores, near side, stand),
     // whole rows at a time: a 1-cell gap with roof on both sides is never made (a rooftop Hollow's ROOF_EDGE corners would miss it)
@@ -127,7 +150,66 @@ function planOf(kind: TowerLayout, nx: number, nz: number, rnd: () => number): P
       if (d > 0) p.collapse[i + j * nx] = 1
       else if (d > -3 && rnd() < 0.45) set(p.rubble, i, j)
     }
+  } else if (kind === 'machine') {
+    // MACHINE / VAT FLOOR: 2x2-cell vats on a 4-cell pitch, 2-cell aisles between, a few vats missing
+    const o = ri(0, 1)
+    for (let b = 0; b * 4 + 1 + o < nz - 2; b++) for (let a = 0; a * 4 + 1 + o < nx - 2; a++) {
+      if (rnd() < 0.2) continue
+      const i = a * 4 + 2 + o, j = b * 4 + 2 + o
+      for (const [di, dj] of [[0, 0], [1, 0], [0, 1], [1, 1]]) set(p.machine, i + di, j + dj)
+    }
+  } else if (kind === 'market') {
+    // MARKET FLOOR: rows of waist-high counters across the floor, 4-cell runs with 2-cell gaps, aisles between the rows
+    const o = ri(0, 2)
+    for (let j = 2 + o; j < nz - 2; j += 4) for (let i = 1; i < nx - 1; i++) if ((i + j) % 6 >= 2) set(p.stall, i, j)
+  } else if (kind === 'corridor') {
+    // CORRIDOR + ROOMS: two long walls make a 2-cell hall across the floor; rooms either side, each with its own door onto it
+    const jA = Math.floor(nz * 0.45) + ri(-1, 1), jB = jA + 3, step = ri(5, 7)
+    const xs: number[] = []
+    for (let i = 5; i < nx - 5; i += step) xs.push(i)
+    xs.push(nx - 5)
+    for (let k = 0; k + 1 < xs.length; k++) { partition(xs[k], jA, xs[k + 1], jA); partition(xs[k], jB, xs[k + 1], jB) }
+    for (const i of xs.slice(1, -1)) { for (let j = 1; j < jA; j++) set(p.wall, i, j); for (let j = jB + 1; j < nz - 1; j++) set(p.wall, i, j) }
+  } else if (kind === 'colonnade') {
+    // COLONNADE: a forest of columns on a 3-cell grid, a clear nave down the middle
+    const o = ri(0, 2), mi = Math.floor(cx)
+    for (let j = 1; j < nz - 1; j++) for (let i = 1; i < nx - 1; i++) if ((i + o) % 3 === 0 && (j + o) % 3 === 0 && Math.abs(i - mi) > 1) set(p.column, i, j)
+  } else if (kind === 'cross') {
+    // CROSS HALLS: two partitions cross in the middle, four quarters, a door in each arm
+    const mi = Math.floor(cx) + ri(-2, 2), mj = Math.floor(cz) + ri(-1, 2)
+    partition(1, mj, mi - 1, mj); partition(mi + 1, mj, nx - 2, mj); partition(mi, 1, mi, mj - 1); partition(mi, mj + 1, mi, nz - 2)
+    set(p.wall, mi, mj)
+  } else if (kind === 'wells') {
+    // TWIN LIGHT WELLS: two square voids side by side, columns between
+    const h = ri(2, 3), wz = cz + ri(0, 2)
+    for (const wx of [cx - nx / 4 + 0.5, cx + nx / 4 - 0.5]) for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++)
+      if (Math.abs(i + 0.5 - wx) < h && Math.abs(j + 0.5 - wz) < h) set(p.void, i, j)
+    for (let j = 2; j < nz - 2; j += 4) set(p.column, Math.floor(cx), j)
+  } else if (kind === 'slot') {
+    // THE SLOT: a long chasm splits the floor front to back, two bridges over it (one in the near half: the way across)
+    const mi = Math.floor(cx) + ri(-1, 1), b1 = ri(3, 8), b2 = ri(Math.floor(nz * 0.6), nz - 5)
+    for (let j = 2; j < nz - 2; j++) if (j < b1 || j > b1 + 1) if (j < b2 || j > b2 + 1) for (let i = mi - 1; i <= mi + 1; i++) set(p.void, i, j)
+  } else if (kind === 'maze') {
+    // ROOM WARREN: partitions on a 4-cell grid, each segment standing or not by the seed (posts at the corners)
+    const o = ri(0, 1)
+    for (let j = 4 + o; j < nz - 2; j += 4) for (let i = 4 + o; i < nx - 2; i += 4) {
+      set(p.wall, i, j)
+      if (rnd() < 0.55) for (let t = 1; t < 4; t++) set(p.wall, i + t, j)
+      if (rnd() < 0.55) for (let t = 1; t < 4; t++) set(p.wall, i, j + t)
+    }
+  } else {
+    // BROKEN FLOOR: holes punched through the slab, rubble heaped round them
+    const holes = ri(5, 8)
+    for (let h = 0; h < holes; h++) {
+      const i = ri(5, nx - 7), j = ri(3, nz - 5), s = ri(1, 2)
+      for (let dj = -1; dj <= s; dj++) for (let di = -1; di <= s; di++) {
+        if (di >= 0 && dj >= 0 && di < s && dj < s) set(p.void, i + di, j + dj)
+        else if (rnd() < 0.3) set(p.rubble, i + di, j + dj)
+      }
+    }
+    for (let k = 0; k < N; k++) if (p.void[k]) p.rubble[k] = 0
   }
+  // (every layout leaves the near side's two cores joined: tower.test walks 50 seeds door to roof; 500 seeds checked 12-03)
   return p
 }
 
@@ -147,10 +229,12 @@ function rects(a: Uint8Array, nx: number, nz: number): [number, number, number, 
 /** Build the tower. `at`: the footprint's world corner; `ground`: the land (the ground floor sits on its highest point). */
 export function buildTower(seed: string, at: { x: number; z: number }, ground: (x: number, z: number) => number = () => 0): Tower {
   const rnd = towerRng(seed)
-  const nx = 22 + 2 * Math.floor(rnd() * 3), nz = 22 + 2 * Math.floor(rnd() * 3), C = TOWER_CELL
+  const nx = 22 + 2 * Math.floor(rnd() * 4), nz = 22 + 2 * Math.floor(rnd() * 4), C = TOWER_CELL
   const w = nx * C, d = nz * C
   const floorH = Math.round((8 + rnd() * 2) * 10) / 10
-  const layouts = pickLayouts(rnd)
+  const F = TOWER_FLOORS_MIN + Math.floor(rnd() * (TOWER_FLOORS_MAX - TOWER_FLOORS_MIN + 1))
+  const PIER = rnd() < 0.5 ? 3 : 4             // the shell's pier rhythm
+  const layouts = pickLayouts(rnd, F)
   let top = -Infinity, low = Infinity
   for (let z = 0; z <= d; z += 4) for (let x = 0; x <= w; x += 4) { const g = ground(at.x + x, at.z + z); top = Math.max(top, g); low = Math.min(low, g) }
   const y = Math.round((top + 0.4) * 10) / 10
@@ -161,12 +245,12 @@ export function buildTower(seed: string, at: { x: number; z: number }, ground: (
   const plans = layouts.map(k => planOf(k, nx, nz, rnd))
   const slab: Uint8Array[] = [], blocked: Uint8Array[] = []
   const collapse = new Uint8Array(N)
-  for (let n = 0; n <= TOWER_FLOORS; n++) {
+  for (let n = 0; n <= F; n++) {
     const p = plans[n] as Plan | undefined, s = new Uint8Array(N).fill(1), b = new Uint8Array(N)
     if (p && n > 0) for (let k = 0; k < N; k++) if (p.collapse[k]) collapse[k] = 1
     for (let k = 0; k < N; k++) {
       if (n > 0 && (collapse[k] || p?.void[k])) s[k] = 0
-      if (p && s[k] && (p.wall[k] || p.column[k] || p.rubble[k])) b[k] = 1
+      if (p && s[k] && (p.wall[k] || p.column[k] || p.rubble[k] || p.machine[k] || p.stall[k])) b[k] = 1
     }
     slab.push(s); blocked.push(b)
   }
@@ -180,7 +264,7 @@ export function buildTower(seed: string, at: { x: number; z: number }, ground: (
     add('rail', n, hole[1], fy, RUN_Z0 - RAIL_T, hole[1] + RAIL_T, fy + RAIL_H, RUN_Z1)
     add('rail', n, hole[0], fy, RUN_Z0 - RAIL_T, hole[1], fy + RAIL_H, RUN_Z0)
   }
-  for (let n = 0; n <= TOWER_FLOORS; n++) {
+  for (let n = 0; n <= F; n++) {
     const fy = floorY(n), sy0 = n === 0 ? Math.min(y - 1.5, low - 1) : fy - TOWER_SLAB
     // the slab, less the stair hole (cut as its own rectangle so the merge stays simple)
     const hole = holeLane(n)
@@ -196,7 +280,7 @@ export function buildTower(seed: string, at: { x: number; z: number }, ground: (
         if (zb > RUN_Z1) add('slab', n, hx0, sy0, RUN_Z1, hx1, fy, zb)
       } else add('slab', n, xa, sy0, za, xb, fy, zb)
     }
-    if (n === TOWER_FLOORS) {
+    if (n === F) {
       // the roof: a waist-high parapet round every edge of it (★ M360 s2: the rooftop arena is ENCLOSED: the outer faces AND every
       // collapse break). Per roof cell, per open side: the x-facing pieces take the cell's whole depth, the z-facing ones stop short of
       // them, so no two pieces overlap (no coplanar tops to z-fight; Alex 12-02 stair notes)
@@ -213,12 +297,19 @@ export function buildTower(seed: string, at: { x: number; z: number }, ground: (
     }
     const ceil = floorY(n + 1) - TOWER_SLAB, p = plans[n]
     // interior blocks: walls and columns full height, rubble low
+    // ★ M360 s8: a wall cell reaches to the cell edge toward each wall neighbour (a partition is one closed run, no post gaps); two
+    // neighbours meet edge to edge (opposite faces), so no same-facing faces share a plane
+    const isWall = (i: number, j: number) => i >= 0 && j >= 0 && i < nx && j < nz && !!blocked[n][i + j * nx] && !!p.wall[i + j * nx]
     for (let k = 0; k < N; k++) if (blocked[n][k]) {
       const i = k % nx, j = Math.floor(k / nx)
       if (p.column[k]) add('column', n, i * C + 0.5, fy - SEAT, j * C + 0.5, i * C + 1.5, ceil, j * C + 1.5)
-      else if (p.wall[k]) add('wall', n, i * C + 0.6, fy - SEAT, j * C + 0.6, i * C + 1.4, ceil, j * C + 1.4)
-      else add('rubble', n, i * C + 0.2, fy - SEAT, j * C + 0.2, i * C + 1.8, fy + 0.8 + rnd() * 1.4, j * C + 1.8)
+      else if (p.wall[k]) add('wall', n, isWall(i - 1, j) ? i * C : i * C + 0.6, fy - SEAT, isWall(i, j - 1) ? j * C : j * C + 0.6, isWall(i + 1, j) ? (i + 1) * C : i * C + 1.4, ceil, isWall(i, j + 1) ? (j + 1) * C : j * C + 1.4)
+      else if (p.rubble[k]) add('rubble', n, i * C + 0.2, fy - SEAT, j * C + 0.2, i * C + 1.8, fy + 0.8 + rnd() * 1.4, j * C + 1.8)
     }
+    // the vats (one block per merged run, 3-5.5 m tall) and the counters (waist high)
+    const live = (a: Uint8Array) => { const o = new Uint8Array(N); for (let k = 0; k < N; k++) if (a[k] && blocked[n][k]) o[k] = 1; return o }
+    for (const [i0, j0, i1, j1] of rects(live(p.machine), nx, nz)) add('machine', n, i0 * C + 0.3, fy - SEAT, j0 * C + 0.3, i1 * C - 0.3, Math.min(ceil - 1, fy + 3 + Math.round(rnd() * 25) / 10), j1 * C - 0.3)
+    for (const [i0, j0, i1, j1] of rects(live(p.stall), nx, nz)) add('stall', n, i0 * C + 0.2, fy - SEAT, j0 * C + 0.5, i1 * C - 0.2, fy + 1.1, j1 * C - 0.5)
     // ★ the shell: sill, piers every 3 cells, lintel. Big window gaps between. Over a collapsed cell: sill + stub pier only.
     const shellRun = (face: 'n' | 's' | 'w' | 'e') => {
       const along = face === 'n' || face === 's' ? nx : nz
@@ -228,7 +319,7 @@ export function buildTower(seed: string, at: { x: number; z: number }, ground: (
         const a = c * C, b = (c + 1) * C
         // ★ M360 s3: the corners belong to the n / s runs; a w / e run stops short of their depth there (the corner piers overlapped:
         // same-facing faces on one plane = z-fight)
-        const ns = face === 'n' || face === 's', cd = (cc: number) => (cc % 3 === 0 ? 0.9 : 0.5), cornerC = face === 'w' ? 0 : nx - 1
+        const ns = face === 'n' || face === 's', cd = (cc: number) => (cc % PIER === 0 ? 0.9 : 0.5), cornerC = face === 'w' ? 0 : nx - 1
         const lo = !ns && c === 0 ? cd(cornerC) : -Infinity, hi = !ns && c === along - 1 ? d - cd(cornerC) : Infinity
         const box = (y0: number, y1: number, u0 = a, u1 = b) => {
           u0 = Math.max(u0, lo); u1 = Math.min(u1, hi)
@@ -240,7 +331,7 @@ export function buildTower(seed: string, at: { x: number; z: number }, ground: (
         }
         const door = n === 0 && face === 'n' && a >= DOOR_X[0] - 1 && b <= DOOR_X[1] + 1
         if (door) { box(fy + 4.5, ceil); continue }
-        if (c % 3 === 0) {   // a pier
+        if (c % PIER === 0) {   // a pier
           const pier = (y1: number) => { if (face === 'n' || face === 's') add('pier', n, a, fy, face === 'n' ? 0 : d - 0.9, a + 1, y1, face === 'n' ? 0.9 : d); else if (Math.min(a + 1, hi) > Math.max(a, lo)) add('pier', n, face === 'w' ? 0 : w - 0.9, fy, Math.max(a, lo), face === 'w' ? 0.9 : w, y1, Math.min(a + 1, hi)) }
           pier(broken ? fy + 2.5 + rnd() * 2 : ceil)
           if (!broken) box(ceil - 1.5, ceil, a + 1, b)
@@ -262,7 +353,7 @@ export function buildTower(seed: string, at: { x: number; z: number }, ground: (
     if (hole) rails(n, fy, hole)
   }
   // the roof's own hole rail
-  rails(TOWER_FLOORS, floorY(TOWER_FLOORS), holeLane(TOWER_FLOORS)!)
+  rails(F, floorY(F), holeLane(F)!)
   // the way in: steps down from the door to the land in front of it
   const doorMid = (DOOR_X[0] + DOOR_X[1]) / 2
   let zOut = 0
@@ -273,9 +364,9 @@ export function buildTower(seed: string, at: { x: number; z: number }, ground: (
     add('stair', -1, DOOR_X[0], Math.min(g, hy) - 1.5, -zOut - 0.6, DOOR_X[1], hy, -zOut)
     zOut += 0.6
   }
-  const roofY = floorY(TOWER_FLOORS)
-  const stairs: TowerStair[] = Array.from({ length: TOWER_FLOORS }, (_, n) => { const l = laneOf(n, w); return { floor: n, core: stairCore(n), x0: at.x + l[0], x1: at.x + l[1], z0: at.z + RUN_Z0, z1: at.z + RUN_Z1 } })
-  const tags = Array.from({ length: TOWER_FLOORS + 1 }, (_, n) => floorTag(n))
+  const roofY = floorY(F)
+  const stairs: TowerStair[] = Array.from({ length: F }, (_, n) => { const l = laneOf(n, w); return { floor: n, core: stairCore(n), x0: at.x + l[0], x1: at.x + l[1], z0: at.z + RUN_Z0, z1: at.z + RUN_Z1 } })
+  const tags = Array.from({ length: F + 1 }, (_, n) => floorTag(n, F))
   // the walker's query: an 8 m bucket grid over the footprint
   const B = 8, bx = Math.ceil((w + 40) / B), bz = Math.ceil((d + 40) / B), ox = at.x - 20, oz = at.z - 20
   const buckets: number[][] = Array.from({ length: bx * bz }, () => [])
@@ -299,7 +390,7 @@ export function buildTower(seed: string, at: { x: number; z: number }, ground: (
         }
     return out
   }
-  const t: Tower = { seed, x0: at.x, z0: at.z, y, w, d, nx, nz, floorH, layouts, tags, stairs, parts, slab, blocked, floorY, route: [], door: { x: 0, y, z: 0 }, roofY, solids }
+  const t: Tower = { seed, x0: at.x, z0: at.z, y, w, d, nx, nz, floorH, floors: F, pier: PIER, layouts, tags, stairs, parts, slab, blocked, floorY, route: [], door: { x: 0, y, z: 0 }, roofY, solids }
   // ★ the route = the walk graph's own path (M360 s3): door -> across floor 0 to its stair (core E) -> up -> across floor 1 to core W
   // ... -> the roof's middle. Each floor's leg follows the graph's cells, so it goes round the voids, walls and rails
   const P = (x: number, yy: number, z: number): TowerPoint => ({ x: at.x + x, y: yy, z: at.z + z })
@@ -334,7 +425,7 @@ export function climbGraph(t: Tower): ClimbGraph {
   const land = (n: number) => cellOf(mid(t.stairs[n]), t.stairs[n].z1 + 1.5)   // on floor n+1
   // the roof's middle: the free roof cell nearest the footprint's middle
   const roofMid = () => { let best = -1, bd = Infinity
-    for (let k = 0; k < N; k++) { const i = k % nx, j = Math.floor(k / nx), dd = Math.hypot(i + 0.5 - nx / 2, j + 0.5 - nz / 2); if (dd < bd && free(TOWER_FLOORS, k)) { bd = dd; best = k } }
+    for (let k = 0; k < N; k++) { const i = k % nx, j = Math.floor(k / nx), dd = Math.hypot(i + 0.5 - nx / 2, j + 0.5 - nz / 2); if (dd < bd && free(t.floors, k)) { bd = dd; best = k } }
     return best }
   /** the shortest 4-way path a -> b on floor n (cells), or null */
   const path = (n: number, a: number, b: number): number[] | null => {
@@ -359,16 +450,16 @@ export function climbGraph(t: Tower): ClimbGraph {
     })
   }
   let start = cellOf(t.x0 + (DOOR_X[0] + DOOR_X[1]) / 2, t.z0 + 1), reached = -1
-  for (let n = 0; n <= TOWER_FLOORS; n++) {
+  for (let n = 0; n <= t.floors; n++) {
     if (!free(n, start)) { perFloor.push(false); break }
     reached = n
-    const goal = n === TOWER_FLOORS ? roofMid() : foot(n)
+    const goal = n === t.floors ? roofMid() : foot(n)
     const cells = path(n, start, goal)
     perFloor.push(!!cells)
     if (!cells) break
     legs.push((cells.length - 1) * C); paths.push(cells)
     corners(n, cells)
-    if (n === TOWER_FLOORS) break
+    if (n === t.floors) break
     // the flight: onto the first step, up the lane, out onto the landing
     const s = t.stairs[n], x = mid(s)
     route.push({ x, y: t.floorY(n), z: s.z0 - 0.6 }, { x, y: t.floorY(n), z: s.z0 + 0.4 }, { x, y: t.floorY(n + 1), z: s.z1 + 0.9 })
@@ -402,7 +493,7 @@ export function offRoute(t: Tower, n: number, x: number, z: number): number {
 export function towerSurvivors(t: Tower, g: ClimbGraph = climbGraph(t)): TowerSurvivor[] {
   const { nx, nz } = t, C = TOWER_CELL, N = nx * nz, rnd = towerRng(t.seed + ':survivors'), out: TowerSurvivor[] = []
   const ctr = (k: number) => ({ x: t.x0 + ((k % nx) + 0.5) * C, z: t.z0 + (Math.floor(k / nx) + 0.5) * C })
-  for (let n = 0; n < TOWER_FLOORS; n++) {
+  for (let n = 0; n < t.floors; n++) {
     const walk = g.paths[n]
     if (t.tags[n] !== 'survivors' || !walk?.length) continue
     // cells (4-way over free cells) from the walked leg; -1 = not reached from it
@@ -460,13 +551,15 @@ export function pickTowerSite(cx: number, cz: number, ground: (x: number, z: num
 
 /** M360 s2: the roof's stair hole (world rect, the rail round it included): no rooftop Hollow stands in it */
 export function roofHole(t: Tower): { x0: number; z0: number; x1: number; z1: number } {
-  const h = t.stairs[TOWER_FLOORS - 1]
+  const h = t.stairs[t.floors - 1]
   return { x0: h.x0 - RAIL_T - 0.4, z0: h.z0 - RAIL_T, x1: h.x1 + RAIL_T + 0.4, z1: h.z1 + 0.4 }
 }
 
 /** ?tower=1 (M360 s1): the graybox tower, off by default. */
 export const towerFromUrl = (search: string) => new URLSearchParams(search).get('tower') === '1'
 export const TOWER_SEED = 'm360-s1'
+/** M360 s8: `&tseed=<seed>` stands another tower (a look at the generator); otherwise TOWER_SEED. Seeds are short [a-z0-9-]. */
+export const towerSeedFromUrl = (search: string) => { const s = new URLSearchParams(search).get('tseed'); return s && /^[a-z0-9-]{1,24}$/i.test(s) ? s : TOWER_SEED }
 
 /** The walker's shape with the tower's parts added to its solids (null = the shape as it was). */
 export function withTower<S extends Shape>(shape: S, t: Tower | null): S {

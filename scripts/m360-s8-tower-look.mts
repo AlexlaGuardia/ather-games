@@ -1,0 +1,80 @@
+// ── M360 s8: THE TOWER GENERATOR, a look at 3 seeds (world / Jin, 12-03) ─────────────────────────────────────────────
+// PASS = for each seed, ?tower=1&city=0&tseed=<seed> in the Wilds stands THAT seed's tower (__tower.seed), every part drawn, its
+// floor count 5-7 and one layout per floor, all different; and the three towers differ (floor count / layouts / footprint).
+// Shots per seed: the outside from the front-left corner (pinned in the air, mid height) + inside floor 1 from its landing.
+// Sheet: docs/looks/m360-s8-2026-12-03/sheet.jpg (3 rows: seed, outside | inside). Non-owner: run on the EliteDesk.
+//   npx tsx scripts/m360-s8-tower-look.mts [--url https://ather.games] [--seeds m360-s1,s8-1,s8-2]
+import puppeteer, { type Page } from 'puppeteer-core'
+import { mkdirSync } from 'node:fs'
+import sharp from 'sharp'
+const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
+const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m360-s8-2026-12-03'), seeds = flag('--seeds', 'm360-s1,s8-1,s8-2').split(',')
+mkdirSync(out, { recursive: true })
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
+let fails = 0
+const ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
+const errs: string[] = []
+const br = await puppeteer.launch({ protocolTimeout: 300000, executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'] })
+const poll = async (fn: () => Promise<unknown>, ms: number) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await sleep(300) } return false }
+const base = { 'open.tutorial.v1': { v: 1, live: false, greg: { welcome: true, moglins: true, spirits: true, wilds: true }, heard: ['otto', 'tess', 'bonn', 'fennel'], gifts: ['grimoire', 'spike', 'pruner', 'seeds', 'bait', 'rinquest'], owned: true } }
+async function open(tag: string): Promise<Page> {
+  const p = await (await br.createBrowserContext()).newPage()
+  await p.setViewport({ width: 1280, height: 800, deviceScaleFactor: 0.5 })
+  p.on('pageerror', e => errs.push(`${tag}: ${String(e).slice(0, 180)}`))
+  await p.evaluateOnNewDocument('window.__name = (f) => f')
+  await p.evaluateOnNewDocument((s: string) => {
+    if (location.protocol !== 'https:') return
+    { const f = window.fetch.bind(window); window.fetch = (u, i) => ((i?.method ?? 'GET').toUpperCase() !== 'GET' && /save|garden|owner/.test(String(u))) ? Promise.resolve(new Response('{}', { status: 200 })) : f(u, i) }
+    if (sessionStorage.getItem('m360')) return; sessionStorage.setItem('m360', '1')
+    localStorage.setItem('ather:shimmer:birthRune', 'star')
+    for (const [k, v] of Object.entries(JSON.parse(s))) localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v))
+  }, JSON.stringify(base))
+  return p
+}
+const hideCard = (p: Page) => p.evaluate(() => { const hits = [...document.querySelectorAll('div')].filter(d => (d.textContent ?? '').includes('Click to play')); for (const d of hits.filter(d => !hits.some(o => o !== d && d.contains(o)))) (d as HTMLElement).style.visibility = 'hidden' }).catch(() => {})
+const pinAt = (p: Page, x: number, y: number, z: number, tx: number, ty: number, tz: number) => p.evaluate((x: number, y: number, z: number, tx: number, ty: number, tz: number) => {
+  const a = (window as any).__ather, yaw = Math.atan2(-(tx - x), -(tz - z))
+  a.tp(x, z, yaw, y); a.pin(true); a.look(yaw, Math.atan2(ty - y, Math.hypot(tx - x, tz - z)))
+}, x, y, z, tx, ty, tz)
+
+type TW = { seed: string; x0: number; z0: number; y: number; w: number; d: number; floors: number; layouts: string[]; parts: number; drawn: number; roofY: number; floorYs: number[]; route: { x: number; y: number; z: number }[] }
+const seen: TW[] = [], tiles: Buffer[] = []
+for (const seed of seeds) {
+  const p = await open(seed)
+  await p.goto(`${url}/shimmer/open/ather?hour=13&tower=1&city=0&tseed=${seed}`, { waitUntil: 'load', timeout: 240000 })
+  await p.waitForFunction(() => !!(window as any).__ather?.zone && !!(window as any).__ather?.wmNodes, { timeout: 240000, polling: 1000 })
+  await sleep(2500)
+  for (let i = 0; i < 30 && (await p.evaluate(() => (window as any).__ather.zone())) !== 'wilds'; i++) {
+    await p.evaluate(() => (window as any).__ather.travel({ kind: 'waymark', w: { id: 'greg', tile: 'first-wilds', x: -300, y: 0, z: 300, biome: 2, made: 0 } }))
+    await p.waitForFunction(() => (window as any).__ather.zone() === 'wilds', { timeout: 15000, polling: 1000 }).catch(() => {})
+  }
+  const up = await poll(() => p.evaluate((s: string) => (window as any).__tower?.seed === s, seed), 90000)
+  ok(up, `${seed}: ?tseed=${seed} stands that seed's tower`)
+  if (!up) { await p.close(); continue }
+  await sleep(3000)
+  const T = await p.evaluate(() => { const t = (window as any).__tower; return { ...t, drawn: t.drawn() } }) as TW
+  seen.push(T)
+  console.log(`   ${seed}: ${T.w}x${T.d} m, ${T.floors} floors, ${T.layouts.join('/')}, ${T.parts} parts, roof ${(T.roofY - T.y).toFixed(1)} m up`)
+  ok(T.drawn === T.parts && T.parts > 500, `${seed}: every part drawn (${T.drawn}/${T.parts})`)
+  ok(T.floors >= 5 && T.floors <= 7 && T.layouts.length === T.floors && new Set(T.layouts).size === T.floors, `${seed}: ${T.floors} floors, each its own layout`)
+  // outside: from the front-left corner, 1.5x its height out, pinned at 40% of its height, looking at its middle
+  const cx = T.x0 + T.w / 2, cz = T.z0 + T.d / 2, H = T.roofY - T.y, D = Math.max(70, H * 1.5)
+  await pinAt(p, cx - D * 0.55, T.y + H * 0.4, cz - D * 0.83, cx, T.y + H * 0.45, cz); await sleep(4000)
+  await hideCard(p); const a = `${out}/${seed}-outside.png`; await p.screenshot({ path: a })
+  // inside floor 1: from its landing (the first route point on floor 1), looking across the floor's middle
+  const L = T.route.find(q => Math.abs(q.y - T.floorYs[1]) < 0.01)!
+  await pinAt(p, L.x, L.y + 1.6, L.z, cx, L.y + 1.2, cz + T.d * 0.1); await sleep(3500)
+  await hideCard(p); const b = `${out}/${seed}-floor1.png`; await p.screenshot({ path: b })
+  for (const f of [a, b]) tiles.push(await sharp(f).resize(640, 400).toBuffer())
+  await p.close()
+}
+ok(seen.length === seeds.length && new Set(seen.map(t => `${t.floors}|${t.layouts.join('/')}|${t.w}x${t.d}`)).size === seen.length, `the ${seen.length} towers differ (${seen.map(t => `${t.floors}F ${t.w}x${t.d}`).join(', ')})`)
+ok(!errs.length, `no page errors ${errs.length ? JSON.stringify(errs.slice(0, 4)) : ''}`)
+if (tiles.length === seeds.length * 2) {
+  await sharp({ create: { width: 1280, height: 400 * seeds.length, channels: 3, background: '#111' } })
+    .composite(tiles.map((t, i) => ({ input: t, left: (i % 2) * 640, top: Math.floor(i / 2) * 400 }))).jpeg({ quality: 82 }).toFile(`${out}/sheet.jpg`)
+  console.log(`   sheet: ${out}/sheet.jpg`)
+}
+await br.close()
+console.log(fails ? `${fails} FAIL` : 'ALL PASS')
+process.exit(fails ? 1 : 0)
