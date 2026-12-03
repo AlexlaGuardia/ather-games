@@ -32,6 +32,7 @@ import { isPlace } from '../../world/builder-props'
 import { PlaceLayer, GladeFixed, useCentre, aimed, type PlaceApi } from './place-mode'   // M153 s1a
 import { zonePartBoxes, type ZonePart } from '../../open/ather/zone-parts'
 import { WalkTest, CostProbe, CostMeter } from './walk-test-view'   // M87: walk test + cost meter
+import { ScaleAvatar } from './scale-avatar'   // M400: the keeper standing on the ground, a size reference (click to move)
 import type { Sample } from './cost-meter'
 import type { Walk } from './walk-test'
 
@@ -400,7 +401,7 @@ export default function BuilderFly(p: Props) {
       /** every mesh in the scene by geometry kind: terrain tiles, the sea plane, the brush ring, and anything else (want none) */
       scene: () => {
         const n = { tiles: 0, sea: 0, ring: 0, other: [] as string[], parts: 0, partMeshes: 0 }, sceneryGroups: (THREE.Object3D | undefined)[] = [], skip = new Set<THREE.Object3D>()
-        for (const g of ['place-layer', 'glade-fixed', 'glade-places']) sceneryGroups.push(sceneRef.current?.getObjectByName(g))   // M153: pieces + fixed ghosts are not terrain
+        for (const g of ['place-layer', 'glade-fixed', 'glade-places', 'scale-avatar']) sceneryGroups.push(sceneRef.current?.getObjectByName(g))   // M153: pieces + fixed ghosts are not terrain
         const inParts = new Set<THREE.Object3D>()   // M84 s3: the zone builds are the owner's own parts, not nodes: counted apart
         for (const g of sceneryGroups) g?.traverse(o => skip.add(o))
         sceneRef.current?.getObjectByName('zone-parts')?.traverse(o => { inParts.add(o); if (o.userData?.zonePart) n.parts++ })
@@ -497,6 +498,7 @@ export default function BuilderFly(p: Props) {
       {p.fixed && <GladeDraft place={p.place} deltas={p.deltas} rev={p.rev} heightAt={p.heightAt} />}
       {p.overlay && <OverlayLayer overlay={p.overlay} heightAt={p.heightAt} rev={p.rev} />}
       {p.parts && <ZonePartsView parts={p.parts} />}
+      <ScaleAvatar heightAt={p.heightAt} focus={p.focus} waterY={p.tiles.some(t => t.noSea) ? undefined : waterY} />{/* M400 */}
     </Canvas>
     <CostMeter sample={cost} walking={walking} />
     <button type="button" data-testid="fly-grid" onPointerDown={e => e.preventDefault()} onClick={() => setGrid(g => !g)} title="the ground grid (32 m) and contour lines (10 m)" className={`absolute right-3 bottom-3 z-10 rounded border px-2 py-1 font-mono text-[11px] ${grid ? 'border-amber-300/70 bg-amber-300/20 text-amber-100' : 'border-white/20 bg-black/50 text-white/70'}`}>Grid (G)</button>
