@@ -106,12 +106,23 @@ try {
   }
   // a kill: it settles where it fell (a settling copy drawn ~1.6 s)
   { const s0 = (await M())
+    // s2c: when each settle pose is DRAWN (wall ms), sampled in-page: the settle's length is SETTLE_S (1.6 s) of wall time, so the
+    // number of poses drawn is that length x the frame rate (prod 120329: 5 drawn at ~439 ms a frame on the edesk's swiftshader)
+    await p.evaluate(() => { const w = window as any, t: number[] = []; let n = w.__rootModel?.().seen.settle ?? 0; w.__settleTs = t
+      w.__settleIv = setInterval(() => { const m = w.__rootModel?.().seen.settle ?? 0; for (; n < m; n++) t.push(performance.now()) }, 15) })
     const k = await p.evaluate(() => { const C = (window as any).__ather.combat(), h = C.hollows.find((q: any) => q.root && !q.root.v); if (!h) return null; h.hp = 0; return { x: h.x, z: h.z } })
     console.log(`   kill: ${JSON.stringify(k)} bodies ${(await R())?.bodies?.length}`)
     if (k) { await sleep(250); await aimAt(p, k.x, k.z, 0.4, 2).catch(() => {}); await sleep(250); await shot('m131-model-settle.png') }
     await poll(async () => (await M()).settles > s0.settles, 10000); console.log(`   gone: ${JSON.stringify((await M()).gone)}`)
     ok(await poll(async () => (await M()).settles > s0.settles, 10000), `2. SETTLE: the beaten one settles (${(await M()).settles - s0.settles} settling)`)
-    ok(await poll(async () => (await M()).seen.settle > s0.seen.settle + 5, 10000), `   settle poses drawn (${(await M()).seen.settle - s0.seen.settle})`)
+    await sleep(2500)   // past SETTLE_S (1.6 s) + a frame: the settle has played out
+    const st = await p.evaluate(() => { const w = window as any; clearInterval(w.__settleIv); const t: number[] = w.__settleTs ?? []; return { n: t.length, span: t.length ? Math.round(t[t.length - 1] - t[0]) : 0, gaps: t.slice(1).map((v, i) => Math.round(v - t[i])) } })
+    const gap = st.gaps.length ? st.gaps.reduce((a: number, b: number) => a + b, 0) / st.gaps.length : 0
+    console.log(`   settle drawn: ${JSON.stringify(st)} (mean frame ${gap.toFixed(0)} ms)`)
+    // s2c (assert MOVED, named): was 'settle poses drawn > 5', a FRAME count, i.e. the edesk's fps x 1.6 s (it read 5 at ~439 ms a
+    // frame with the settle playing in full). Now: the settle is drawn ACROSS its length (first to last pose >= SETTLE_S less two
+    // frames: a cut-short settle fails) and at least 3 poses
+    ok(st.n >= 3 && st.span >= 1600 - 2 * gap, `   settle plays its full length: ${st.n} poses drawn over ${st.span} ms (SETTLE_S 1600 ms, frame ${gap.toFixed(0)} ms)`)
   }
   // ── 3. the graybox on the same spot, same session (?rootmodel=0) ──
   { const here = await p.evaluate(() => { const A = (window as any).__ather, K = A.state(); return { x: K.px ?? K.x, z: K.pz ?? K.z } })

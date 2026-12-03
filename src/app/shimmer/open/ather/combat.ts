@@ -38,6 +38,9 @@ export interface Terrain {
   rayGround?: (x: number, z: number) => number
   /** BETA M360 s3: where along a→b (0..1) the segment first enters a solid (a tower's slabs, walls, stairs), or null */
   raySolid?: (ax: number, ay: number, az: number, bx: number, by: number, bz: number) => number | null
+  /** BETA M131 s2c: void ground (M41 cloud voids, M235 lost zones) a Rootwalker never stands on, wakes on, drifts along or raids
+   *  through (the page's own stand rule: weight >= FALL_LIP / 2). Unset = no void */
+  voidAt?: (x: number, z: number) => boolean
 }
 
 /** M120 s2: 'pooler' = the MERGING Hollow (a build word; its in-world name is @lark's). Low, plated, many-legged. */
@@ -616,7 +619,7 @@ function shoveBody(c: Combat, T: Terrain, h: Hollow, r: Round) {
   const l = Math.hypot(r.vx, r.vz); if (l < 1e-6) return
   const left = SHOVE_MAX - (c.shoved?.get(h.id) ?? 0), m = Math.min(r.shove / weightOf(h), left); if (m <= 0) return
   const nx = h.x + r.vx / l * m, nz = h.z + r.vz / l * m, sfree = structFree(T, h, h.kind === 'pooler' ? POOLER.radius : SHAMBLER.radius)
-  if (!T.walkable(nx, nz) || solidTop(c, nx, nz) !== null || (sfree && !sfree(nx, nz)) || holdsBorder(c, h, nx, nz)) return
+  if (!T.walkable(nx, nz) || solidTop(c, nx, nz) !== null || (sfree && !sfree(nx, nz)) || holdsBorder(c, h, nx, nz) || (h.root && T.voidAt?.(nx, nz))) return
   h.x = nx; h.z = nz; (c.shoved ??= new Map()).set(h.id, SHOVE_MAX - left + m)
 }
 
@@ -993,8 +996,9 @@ export function stepCombat(c: Combat, T: Terrain, feet: { x: number; y: number; 
     const A = c.hollows[a], B = c.hollows[b], dx = B.x - A.x, dz = B.z - A.z, d = Math.hypot(dx, dz), min = bodyR(A) + bodyR(B)
     if (d > 0.001 && d < min) {
       const p = (min - d) / 2 / d, ax = A.x - dx * p, az = A.z - dz * p, bx = B.x + dx * p, bz = B.z + dz * p
-      if (!holdsBorder(c, A, ax, az)) { A.x = ax; A.z = az }   // a crowd held at the border is not shoved over it
-      if (!holdsBorder(c, B, bx, bz)) { B.x = bx; B.z = bz }
+      // a crowd held at the border is not shoved over it (M131 s2c: nor a Rootwalker over the void)
+      if (!holdsBorder(c, A, ax, az) && !(A.root && T.voidAt?.(ax, az))) { A.x = ax; A.z = az }
+      if (!holdsBorder(c, B, bx, bz) && !(B.root && T.voidAt?.(bx, bz))) { B.x = bx; B.z = bz }
     }
   }
 

@@ -745,7 +745,8 @@ function AtherSliceGame() {
   }, [arrive])
 
   // ── combat in the Wilds ──
-  const terrain = useMemo<Terrain | null>(() => ww ? { heightAt: ww.heightAt, walkable: (x, z) => ww.walkable(x, z), structures: wildsStructures } : null, [ww])
+  // M131 s2c: voidAt = the page's own stand rule (a Rootwalker never stands, wakes, drifts or raids over the void / a lost zone)
+  const terrain = useMemo<Terrain | null>(() => ww ? { heightAt: ww.heightAt, walkable: (x, z) => ww.walkable(x, z), structures: wildsStructures, voidAt: (x, z) => (voidsRef.current?.weight(x, z) ?? 0) >= FALL_LIP / 2 } : null, [ww])
   // THE NODE MAP (nodes.ts: one node per land subsection) and THE SPREAD (spread.ts: Alex's raw numbers, no brakes).
   // The world catches up on load (the clock ran while you were away), then ticks live every 20 s.
   // every node on the continent, from the tile index (placed at export by the same placeNodes), in world coords: the

@@ -3,12 +3,13 @@
 // and its 3 s grab immunity + the gap before a slam, the horde's drift along ring 1's edge, the peel-off inward, barely knocked back,
 // a kill = grey matter, flag off = none, and the newborn's fight (wilds-sim) under its death cap.
 import { newCombat, stepCombat, weightOf, SHAMBLER, type Combat, type CombatEvent } from './combat'
-import { ROOT, ROOTWALKERS_DEFAULT, rootwalkersOn, rootChoice, onSlamLine, newRoots, spawnRootwalker, spawnHorde, rimAt, rimNear, inward, makeRim, RIM, offEdge, grabImmune, burstRally, rallied, type Rim } from './rootwalkers'
+import { ROOT, ROOTWALKERS_DEFAULT, rootwalkersOn, rootChoice, onSlamLine, newRoots, spawnRootwalker, spawnHorde, rimAt, rimNear, inward, makeRim, RIM, offEdge, grabImmune, burstRally, rallied, inwardAt, rimVoid, type Rim } from './rootwalkers'
 import { readFileSync } from 'fs'
 import { FLAT, rootFight } from './wilds-sim'
 let pass = 0, fail = 0
 const ok = (c: boolean, m: string) => { if (c) pass++; else { fail++; console.log('  x', m) } }
 const DT = 1 / 60
+const rr01 = (n: number) => { const x = Math.sin(n * 12.9898) * 43758.5453; return x - Math.floor(x) }
 const st = (h: { state: string }) => h.state   // a read the sim moves under tsc's narrowing
 const on = (seed = 1) => { const c = newCombat(seed); c.roots = newRoots(); return c }
 const run = (c: Combat, feet: { x: number; y: number; z: number }, secs: number, each?: (evs: CombatEvent[]) => void) => { for (let t = 0; t < secs; t += DT) { stepCombat(c, FLAT, feet, DT); c.keeper.hp = Math.max(c.keeper.hp, 1); each?.(c.events) } }
@@ -260,6 +261,82 @@ const slamAt = (side: number) => {
     if (nv >= ROOT.mix.vine[0] && nv <= ROOT.mix.vine[1] && nr >= ROOT.mix.roller[0] && nr <= ROOT.mix.roller[1] && ms.length - nv - nr >= 2 && !ms[0].root!.v) ok16++
   }
   ok(ok16 === 20, `20 hordes: each has 1-2 vines, 1-2 rollers, the rest plain (${ok16}/20; ${seen.vine} vines, ${seen.roller} rollers, ${seen.plain} plain)`)
+}
+
+// (10c) s2c: a roller is NOT starved in a mixed horde (prod 121003: 5 plains slamming a pinned keeper held both wind-up slots, and the
+// roller walked in to slam range, under its 5 m roll band, never curling in 240 wall s). Its curl is its own clock: it curls within
+// a few s every seed, and holds its roll band while ready; after a burst it waits rally.every before the next roll
+{ let worst = 0, never = 0, again = 0
+  for (let seed = 1; seed <= 60; seed++) {
+    const c = on(100 + seed), feet = { x: 0, y: 0, z: 0 }
+    // the plains are mid-fight: two already wind up a slam (random time left), the rest recover or close in, as on prod
+    for (let i = 0; i < 5; i++) { const a = rr01(seed * 7 + i) * Math.PI * 2, r = 3 + rr01(seed * 13 + i) * 2, h = spawnRootwalker(c, FLAT, Math.cos(a) * r, Math.sin(a) * r, 0)
+      h.yaw = Math.atan2(-h.x, -h.z)
+      if (i < 2) { h.state = 'windup'; h.t = 0.2 + rr01(seed * 17 + i) * 0.9; h.root!.act = 'slam'; h.root!.ax = -h.x / r; h.root!.az = -h.z / r } else if (i < 4) { h.state = 'recover'; h.t = rr01(seed * 19 + i) * 1.5 } else h.state = 'chase' }
+    const ro = spawnRootwalker(c, FLAT, 9, 0, 0, 0, 0, 'horde', 'roller'); ro.state = 'chase'
+    let first = -1, curls = 0
+    for (let t = 0; t < 40; t += DT) { stepCombat(c, FLAT, feet, DT); c.keeper.hp = c.keeper.maxHp; for (const e of c.events) if (e.kind === 'root-curl' && e.id === ro.id) { curls++; if (first < 0) first = t } }
+    if (first < 0) never++; else worst = Math.max(worst, first)
+    if (curls > 2) again++   // a pinned keeper is burst on each roll: rollAt = +30 s, so at most 2 curls in 40 s
+  }
+  ok(never === 0 && worst <= 0.5, `s2c: a ready roller in its band beside 5 plains mid-slam curls at once every seed (60; ${never} never, worst first curl ${worst.toFixed(2)} s, cap 0.5)`)
+  // inside its band (4 m off a pinned keeper, ready): it steps back out to its band and curls; it does not stand and slam
+  let band = 0
+  for (let seed = 1; seed <= 20; seed++) {
+    const c = on(300 + seed), feet = { x: 0, y: 0, z: 0 }, a = rr01(seed * 23) * Math.PI * 2
+    const ro = spawnRootwalker(c, FLAT, Math.cos(a) * 4, Math.sin(a) * 4, 0, 0, 0, 'horde', 'roller'); ro.state = 'chase'
+    let curl = false, slam = false
+    for (let t = 0; t < 4 && !curl && !slam; t += DT) { stepCombat(c, FLAT, feet, DT); c.keeper.hp = c.keeper.maxHp; for (const e of c.events) { if (e.kind === 'root-curl') curl = true; if (e.kind === 'root-slam' || e.kind === 'root-snatch') slam = true } }
+    if (curl && !slam) band++
+  }
+  ok(band === 20, `s2c: a ready roller 4 m off backs out to its ${ROOT.roller.min}-${ROOT.roller.max} m band and curls, no slam (${band}/20)`)
+  ok(again === 0, `s2c: its roll is still once per ${ROOT.roller.rally.every} s after a burst (${again} seeds over)`)
+}
+
+// (10d) s2c HORDES AVOID VOID STRETCHES (hub call 12-03; prod survey: 3.9 km of the 76 km rim, 69 stretches, is over the fall lip
+// within 40 m inland). A synthetic void on the real rim: a 200 m stretch in every km (20%, harsher than prod's 5%), 30 m discs set
+// 0..40 m in. A keeper walks the rim 20 m in from every 500 m (she may walk over the void: keepers fall on their own); the hordes
+// that wake, drift, chase and raid round her never put a body over the void
+{
+  const discs: { x: number; z: number }[] = [], cell = new Map<string, { x: number; z: number }[]>(), DR = 30
+  for (let km = 0; km * 1000 < RIM.len; km++) for (let sc = km * 1000 + 400; sc <= km * 1000 + 600; sc += 40) for (const k of [5, 35]) {
+    const P = rimAt(sc), I = inwardAt(sc), d = { x: P.x + I.x * k, z: P.z + I.z * k }; discs.push(d)
+    const key = `${Math.floor(d.x / 100)},${Math.floor(d.z / 100)}`; (cell.get(key) ?? cell.set(key, []).get(key)!).push(d)
+  }
+  const voidAt = (x: number, z: number) => { const cx = Math.floor(x / 100), cz = Math.floor(z / 100)
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const d of cell.get(`${cx + i},${cz + j}`) ?? []) if ((d.x - x) ** 2 + (d.z - z) ** 2 < DR * DR) return true
+    return false }
+  const VT = { ...FLAT, voidAt }
+  let samples = 0, over = 0, near = 0, hordes = 0, raids = 0, keeperOver = 0, firstOver = ''
+  for (let s0 = 0, i = 0; s0 < RIM.len; s0 += 500, i++) {
+    const c = on(500 + i)
+    for (let t = 0; t < 60; t += DT) {
+      const sk = s0 + 0.8 * t, P = rimAt(sk), I = inwardAt(sk), feet = { x: P.x + I.x * 20, y: 0, z: P.z + I.z * 20 }
+      if (voidAt(feet.x, feet.z)) keeperOver++
+      stepCombat(c, VT, feet, DT); c.keeper.hp = c.keeper.maxHp
+      if (Math.round(t / DT) % 15) continue
+      for (const h of c.hollows) if (h.root && h.hp > 0) {
+        samples++
+        if (voidAt(h.x, h.z)) { over++; if (!firstOver) firstOver = `s0 ${s0} t ${t.toFixed(1)} (${h.x.toFixed(0)}, ${h.z.toFixed(0)}) ${h.state} ${h.root.role}` }
+        if (discs.some(d => (d.x - h.x) ** 2 + (d.z - h.z) ** 2 < (DR + 25) ** 2)) near++
+      }
+    }
+    hordes += c.roots!.hordes.length ? 1 : 0; raids += c.roots!.raids
+  }
+  console.log(`  s2c void: ${discs.length} discs, ${samples} body samples, ${near} within 25 m of the void, ${over} over it; keeper over it ${keeperOver} steps; ${hordes} hordes awake, ${raids} raids`)
+  ok(over === 0, `s2c: 0 horde bodies over the void across every spawn point (${over}/${samples}${firstOver ? '; first ' + firstOver : ''})`)
+  ok(hordes >= 100 && near > 1000 && keeperOver > 0 && raids > 0, `s2c: the case is live: hordes woke (${hordes}), bodies came within 25 m of it (${near}), the keeper walked over it (${keeperOver}), raids went (${raids})`)
+  // a keeper who walks onto the void with a crowd on her (chasing, slamming, rolling, pressed together): no body follows her over
+  { let o2 = 0, n2 = 0
+    for (let seed = 1; seed <= 20; seed++) {
+      const c = on(700 + seed), HV = { ...FLAT, voidAt: (_x: number, z: number) => z > 0 }, feet = { x: 0, y: 0, z: 2 }
+      for (let i = 0; i < 9; i++) spawnRootwalker(c, HV, -4 + i, -1.5 - rr01(seed * 31 + i) * 4, 0, 0, 0, 'horde', i === 3 ? 'roller' : i === 6 ? 'vine' : undefined).state = 'chase'
+      for (let t = 0; t < 20; t += DT) { feet.x = Math.sin(t) * 3; stepCombat(c, HV, feet, DT); c.keeper.hp = c.keeper.maxHp; for (const h of c.hollows) if (h.root) { n2++; if (h.z > 0) o2++ } }
+    }
+    ok(o2 === 0, `s2c: a crowd of 9 on a keeper standing 2 m over the void never crosses its edge (${o2}/${n2} body steps over)`)
+  }
+  // the rim pieces: a stretch with no voidAt is never void; the synthetic stretch is, and the wake skips past it
+  ok(!rimVoid(FLAT, 450) && rimVoid(VT, 500) && !rimVoid(VT, 1000 + 850), 'rimVoid: off with no field, on over a stretch, off past it')
 }
 
 // (11) THE NEWBORN'S FIGHT (wilds-sim's newcomer bot, default Repeater): a raid of 2 and a horde's edge of 3 on the keeper
