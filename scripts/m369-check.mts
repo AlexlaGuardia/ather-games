@@ -99,9 +99,10 @@ try {
     await p.waitForFunction(() => !!(window as any).__drive?.stance && !!(window as any).__range, { timeout: 240000 }); await sleep(3000)
     await p.mouse.click(640, 400).catch(() => {}); await sleep(400)
     await p.keyboard.press('KeyE'); await sleep(2500)   // out of the courser: the stance (and the walker) run on foot
-    const rack = await p.evaluate(() => { const r = (window as any).__range.shop().racks.find((x: { slate: string }) => x.slate === 'REACHER'); return r ? { x: r.x as number, z: r.z as number } : null })
-    ok(!!rack, `E0 the gun shop's Reacher rack (${JSON.stringify(rack)})`)
-    if (rack) await p.evaluate((r) => (window as any).__drive.footTp(r.x + 0.6, r.z + 0.6, 0), rack)
+    // stand in the middle of the racks (the shop room): off its floor the range puts a rack gun straight back
+    const rack = await p.evaluate(() => { const rs = (window as any).__range.shop().racks as { x: number; z: number }[]; return rs.length ? { x: rs.reduce((a, r) => a + r.x, 0) / rs.length, z: rs.reduce((a, r) => a + r.z, 0) / rs.length } : null })
+    ok(!!rack, `E0 the gun shop's racks, centre ${JSON.stringify(rack)}`)
+    if (rack) await p.evaluate((r) => (window as any).__drive.footTp(r.x, r.z, 0), rack)
     await sleep(3000)
     const W = () => p.evaluate(() => { const d = (window as any).__drive; return { kind: d.stance().kind as string, mode: d.foot().mode as string, mult: d.speedMult() as number } })
     const c0 = await W()
@@ -112,7 +113,8 @@ try {
     ok(Math.abs(c1.mult / c0.mult - rep.hipMove) < 1e-6, `E3 continent: drawn Repeater x${(c1.mult / c0.mult).toFixed(4)} = hipMove ${rep.hipMove}`)
     await p.evaluate(() => (window as any).__range.take('REACHER'))
     ok(await poll(async () => (await p.evaluate(() => (window as any).__range.state().held)) === 'lance', 5000), 'E4 the rack Lance in hand')
-    await sleep(1500); const c2 = await W()
+    await sleep(1500); const c2 = await W(), held = await p.evaluate(() => (window as any).__range.state().held)
+    ok(held === 'lance', `E4b the rack Lance stays in hand in the shop (${held})`)
     ok(Math.abs(c2.mult / c0.mult - lance.hipMove) < 1e-6, `E5 continent: rack Lance at the hip x${(c2.mult / c0.mult).toFixed(4)} = hipMove ${lance.hipMove}`)
     await p.evaluate(() => (window as any).__range.aim(true))
     const sights = await poll(async () => (await p.evaluate(() => (window as any).__range.ads() as number)) > 0.95, 8000)
