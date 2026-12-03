@@ -66,7 +66,7 @@ export function Mailbox({ R, focus, enabled, open, isOwner, onOpen, onReach, onW
     <group position={[at.x, at.y, at.z]} rotation={[0, at.ry, 0]}>
       <mesh position={[0, 0.55, 0]}><boxGeometry args={[0.12, 1.1, 0.12]} /><meshLambertMaterial color="#5b4630" /></mesh>
       <mesh position={[0, 1.22, 0]}><boxGeometry args={[0.36, 0.3, 0.52]} /><meshLambertMaterial color="#3f5a6b" /></mesh>
-      <mesh position={[0, 1.38, 0]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.18, 0.18, 0.52, 12, 1, false, 0, Math.PI]} /><meshLambertMaterial color="#3f5a6b" /></mesh>
+      <mesh position={[0, 1.37, 0]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.18, 0.18, 0.52, 12, 1, false, Math.PI / 2, Math.PI]} /><meshLambertMaterial color="#3f5a6b" /></mesh>
       {/* the flag: up while mail waits, down when the box is empty */}
       <group position={[0.2, 1.25, 0.1]} rotation={[waiting ? 0 : Math.PI / 2, 0, 0]}>
         <mesh position={[0, 0.18, 0]}><boxGeometry args={[0.03, 0.36, 0.03]} /><meshLambertMaterial color="#8a2f22" /></mesh>
