@@ -85,7 +85,7 @@ export function PacketsPanel({ marks, real, onMarks }: { marks: number; real: bo
         <p className="font-display font-semibold text-text text-sm">Packet</p>
         <span className="text-[11px] font-display text-[#d4a843]" data-packet-price={PACKET.price}>⬡ {PACKET.price} · {PACKET.cards} cards</span>
       </div>
-      <p className="text-[10px] text-text-faint leading-snug mb-3" data-magi-odds>Odds: {oddsLine()}</p>
+      <p className="text-[10px] text-text-faint leading-snug mb-3" data-magi-odds>{oddsLine()}</p>
       <div className="flex flex-col sm:flex-row gap-2">
         <button onClick={() => { void open() }} disabled={!real || busy || !canAfford} data-magi-packet-open
           className={`flex-1 px-4 py-2.5 rounded-lg font-display font-semibold text-sm border ${real && canAfford ? 'bg-gold/90 text-black border-gold hover:brightness-110' : 'bg-black/30 text-text-faint border-white/10 cursor-not-allowed'}`}>

@@ -60,8 +60,12 @@ export function rollPacket(rng: Rng): Pulled[] {
 }
 
 const pct = (p: number) => `${Math.round(p * 1000) / 10}%`
-/** the odds line shown on the packet BEFORE buying (store rule: loot odds visible pre-purchase). Plain UI label (@lark). */
+/** the odds line shown on the packet BEFORE buying (store rule: loot odds visible pre-purchase). SIGNED canon text, word for
+ *  word: athernyx CANON/game/shimmer-lines-batch-2026-12-03f.md › packet.odds, the ALT (Alex 12-03; the panel drops its
+ *  own 'Odds:' prefix). packets.test.ts reads the canon file. */
+export const ODDS_TEMPLATE = 'Odds: {cards} cards per packet, any of the {pool} equally likely. Each card is plain {plain}, a gleam card {gleam}, a shimmer card {shimmer}.'
 export function oddsLine(): string {
   const plain = 1 - PACKET.odds.gleam - PACKET.odds.shimmer
-  return `${PACKET.cards} cards from all ${POOL.length}, each equally likely. Every card: Shimmer ${pct(PACKET.odds.shimmer)} · Gleam ${pct(PACKET.odds.gleam)} · plain ${pct(plain)}`
+  return ODDS_TEMPLATE.replace('{cards}', String(PACKET.cards)).replace('{pool}', String(POOL.length))
+    .replace('{plain}', pct(plain)).replace('{gleam}', pct(PACKET.odds.gleam)).replace('{shimmer}', pct(PACKET.odds.shimmer))
 }

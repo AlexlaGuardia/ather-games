@@ -1,5 +1,6 @@
 // Magi packets roll + odds (BETA M389 s1) — run: npx tsx src/app/magii/lib/packets.test.ts
-import { PACKET, POOL, rollPacket, finishFor, oddsLine, poolCard } from './packets'
+import { PACKET, POOL, rollPacket, finishFor, oddsLine, poolCard, ODDS_TEMPLATE } from './packets'
+import { readFileSync } from 'node:fs'
 import { COLLECTIONS } from './data'
 import { makeRng } from './rng'
 
@@ -37,9 +38,17 @@ ok(near(count.plain, 1 - PACKET.odds.gleam - PACKET.odds.shimmer, 0.008), `plain
 const each = cards / POOL.length
 ok(hits.size === POOL.length && [...hits.values()].every(h => h > each * 0.85 && h < each * 1.15), 'every pool card equally likely (±15%)')
 
+// SIGNED canon: the template is the packet.odds ALT cell, word for word (Alex 12-03, athernyx b87dc70)
+{
+  const canon = readFileSync('/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-03f.md', 'utf8')
+  const row = canon.split('\n').find(l => l.startsWith('| `packet.odds`'))!
+  const alt = row.split('|').map(c => c.trim()).filter(Boolean).pop()
+  ok(alt === ODDS_TEMPLATE, `odds template = the signed ALT word for word: ${alt}`)
+  ok(/SIGNED by Alex/.test(canon.split('\n')[0]) && /packet\.odds takes the ALT/.test(canon.split('\n')[0]), 'the canon file is signed with the ALT for packet.odds')
+}
 // the odds line names the real numbers
 const line = oddsLine()
-ok(line.includes('Shimmer 1%') && line.includes('Gleam 6%') && line.includes('plain 93%')
+ok(line.includes('shimmer card 1%') && line.includes('a gleam card 6%') && line.includes('plain 93%')
   && PACKET.odds.gleam === 0.06 && PACKET.odds.shimmer === 0.01 && line.includes(`${POOL.length}`), `odds line: ${line}`)
 
 console.log(failures ? `\n${failures} FAILED, ${passes} passed` : `\nALL PASS (${passes})`)
