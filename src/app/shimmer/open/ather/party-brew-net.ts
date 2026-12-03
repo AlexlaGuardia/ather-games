@@ -95,7 +95,7 @@ export function claimStep(k: number): void {
   }
   const b = loadHost(); if (!b) return
   const r = hostClaim(b, selfPlayerId(), k, haveOfInv(getInv()), Date.now())
-  if ('why' in r) { hudSay(r.why, 'info', 4); return }
+  if ('why' in r) { probe.lastWhy = r.why.slice(0, 120); hudSay(r.why, 'info', 4); return }   // the host's own refusal shows in the probe too (m188-brew-check)
   if (!spendFromBag(r.spend)) { hudSay('You are short of what that step takes.', 'info', 4); return }
   setHost(r.b)
 }

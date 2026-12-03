@@ -10,6 +10,7 @@ import { useBrewing, brewNow, brewSelf, claimStep, closePartyBrew, isPending, st
 import { useAccount } from '@/lib/accounts/use-account'
 import { useBrewSession } from '../shared/brewing-net'
 import { whenLabel } from '@/lib/accounts/brewing-rules'
+import { brewLine } from './brew-session-lines'
 import { isVisiting, currentVisit } from './plot-visit'
 import { openPeers } from '../shared/open-mp'
 
@@ -20,7 +21,7 @@ const secs = (ms: number) => `${Math.ceil(ms / 1000)}s`
 // M188 s5: a scheduled brewing keeps each taken seat for its keeper (and the steps the host did not open for the host) a while
 const mayTake = (s: Seat | undefined, myName: string | null, guest: boolean) => !s || s.kind === 'any' || (s.kind === 'host' ? !guest : s.name === myName)
 const seatWord = (s: Seat, myName: string | null, guest: boolean) =>
-  s.kind === 'host' ? (guest ? 'the host\'s step' : 'your step') : s.kind === 'any' ? 'open' : s.name === myName ? 'your seat' : `kept for ${s.name}`
+  s.kind === 'host' ? brewLine(guest ? 'seat.hostGuest' : 'seat.hostMine') : s.kind === 'any' ? brewLine('seat.open') : s.name === myName ? brewLine('seat.mine') : brewLine('seat.kept', { name: s.name })
 
 /** M188 s5: at the HOST's Alchemy Desk, the brewing it scheduled on the Chordstone, once it can start (its door window on). */
 export function ScheduledBrewStart({ onStarted }: { onStarted: () => void }) {
@@ -32,9 +33,9 @@ export function ScheduledBrewStart({ onStarted }: { onStarted: () => void }) {
   const taken = s.seats.filter(x => x.name).map(x => `${x.name} (${p.steps[x.step] ? ALC_STATIONS[p.steps[x.step].at].name : '?'})`)
   return (
     <div data-brew-scheduled={s.brewing_id} style={{ display: 'grid', gap: 6, padding: '8px 10px', borderRadius: 12, background: 'rgba(201,168,255,.14)', fontSize: 12.5, color: H.ink }}>
-      <div><b>Your brewing of {p.name}</b> · {s.at > now ? `starts ${whenLabel(s.at, now)}` : 'due now'}</div>
-      <div style={{ color: H.inkSoft }}>{taken.length ? `Seats kept for: ${taken.join(', ')}.` : 'Nobody has taken a seat yet.'}</div>
-      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><span data-act="brew-start-scheduled"><HearthButton small primary onClick={() => { if (startScheduledBrewing(s)) onStarted() }}>Start the brewing</HearthButton></span></div>
+      <div><b>{brewLine('card.title', { potion: p.name })}</b> · {s.at > now ? brewLine('card.when', { when: whenLabel(s.at, now) }) : brewLine('card.due')}</div>
+      <div style={{ color: H.inkSoft }}>{taken.length ? brewLine('card.seats', { seats: taken.join(', ') }) : brewLine('card.empty')}</div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><span data-act="brew-start-scheduled"><HearthButton small primary onClick={() => { if (startScheduledBrewing(s)) onStarted() }}>{brewLine('card.start')}</HearthButton></span></div>
     </div>
   )
 }
@@ -70,7 +71,7 @@ export function BrewingPanel({ station, onClose, nameOf = peerName }: { station:
                       {v.state === 'running' && `${who(v.by)} · ${secs(v.left!)}`}
                       {v.seat && v.state !== 'open' && <span data-brew-seat={v.seat.kind}>{seatWord(v.seat, myName, guest)} · </span>}
                       {v.state === 'waiting' && 'after an earlier step'}
-                      {v.state === 'open' && (!here || !mayTake(v.seat, myName, guest)) && (v.seat ? <span data-brew-seat={v.seat.kind}>{seatWord(v.seat, myName, guest)}</span> : 'open')}
+                      {v.state === 'open' && (!here || !mayTake(v.seat, myName, guest)) && (v.seat ? <span data-brew-seat={v.seat.kind}>{seatWord(v.seat, myName, guest)}</span> : brewLine('seat.open'))}
                       {v.state === 'open' && here && mayTake(v.seat, myName, guest) && !b.poured && (
                         <span data-act="brew-take"><HearthButton small primary disabled={isPending(v.k)} onClick={() => claimStep(v.k)}>{isPending(v.k) ? 'Asking…' : ALC_STATIONS[st.at].verb}</HearthButton></span>
                       )}

@@ -165,8 +165,13 @@ try {
     `★ s5: A's brewing carries the seat plan (${JSON.stringify(plan)})`)
   ok(await poll(async () => (await B.evaluate(() => (window as any).__brew.shown()?.plan?.seats?.['1'])) === KB.name, 20000), `★ s5: ${KB.name} (visiting) mirrors it: step 1 kept for them`)
   await B.evaluate(() => (window as any).__brew.claim(0))
-  ok(await poll(async () => /host keeps/.test(await B.evaluate(() => (window as any).__brew.net().lastWhy)), 20000),
+  ok(await poll(async () => (await B.evaluate(() => (window as any).__brew.net().lastWhy)) === 'The host keeps that step for now.', 20000),
     `★ s5: B asks for step 0 (the host did not open it): "${await B.evaluate(() => (window as any).__brew.net().lastWhy)}"`)
+  // M188 s5 labels (SIGNED 12-03d, 'saved' everywhere): the host asks for B's seat and is refused in the signed words
+  await A.evaluate(() => (window as any).__brew.claim(1))
+  const savedWhy = `That step is saved for ${KB.name} a little longer.`
+  ok(await poll(async () => (await A.evaluate(() => (window as any).__brew.net().lastWhy)) === savedWhy, 10000),
+    `★ s5 labels: A asks for ${KB.name}'s seat (step 1): "${await A.evaluate(() => (window as any).__brew.net().lastWhy)}" (want "${savedWhy}")`)
   await B.evaluate(() => (window as any).__brew.claim(1))
   ok(await poll(async () => { const w = await B.evaluate(() => (window as any).__brew.net().lastWhy) as string; const by = await A.evaluate(() => (window as any).__brew.shown()?.runs?.['1']?.by); return /short of/.test(w) || !!by }, 20000),
     `★ s5: B asks for its own seat (step 1): the seat lets it by, only its bag decides ("${await B.evaluate(() => (window as any).__brew.net().lastWhy)}")`)

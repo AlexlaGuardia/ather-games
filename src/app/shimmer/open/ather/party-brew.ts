@@ -17,6 +17,7 @@
 // Run: npx tsx src/app/shimmer/open/ather/party-brew.test.ts
 import { ALC_POTIONS, pickFor, stepMakes, type Have } from './alchemy-set'
 import { holdUntil } from '@/lib/accounts/brewing-rules'
+import { brewLine } from './brew-session-lines'
 
 export interface StepRun { by: string; spent: { id: string; n: number }[]; start: number; ms: number }
 export interface Brewing {
@@ -64,8 +65,8 @@ export function planOf(seats: readonly { step: number; name: string | null }[], 
 /** Why hand `who` (account name `name`) may not take step `k` under the seat plan, or null when it may. */
 export function seatWhy(b: Brewing, who: string, name: string | undefined, k: number, now: number): string | null {
   const s = seatOf(b, k, now)
-  if (s.kind === 'host') return who === b.host ? null : 'The host keeps that step for now.'
-  if (s.kind === 'kept') return name && name === s.name ? null : `That step is kept for ${s.name} a little longer.`
+  if (s.kind === 'host') return who === b.host ? null : brewLine('refuse.host')
+  if (s.kind === 'kept') return name && name === s.name ? null : brewLine('refuse.kept', { name: s.name })
   return null
 }
 export function join(b: Brewing, who: string): Brewing {

@@ -114,8 +114,8 @@ for (let n = 1; n <= MAX_HANDS; n++) ok(totalBottles(H.makes, n) >= n, `every ha
   const why = (r: ReturnType<typeof hostClaim>) => ('why' in r ? r.why : '')
   const t = at
   ok(why(hostClaim(b, 'g9', 0, scale, t, 'stranger')).includes('host keeps'), 'a step the host did not open stays the host\'s')
-  ok(why(hostClaim(b, 'g9', 1, crops, t, 'stranger')).includes('kept for pally'), 'a taken seat waits for its keeper')
-  ok(why(hostClaim(b, 'g9', 1, crops, t)).includes('kept for pally'), 'a hand with no name is not the keeper')
+  ok(why(hostClaim(b, 'g9', 1, crops, t, 'stranger')).includes('saved for pally'), 'a taken seat waits for its keeper')
+  ok(why(hostClaim(b, 'g9', 1, crops, t)).includes('saved for pally'), 'a hand with no name is not the keeper')
   ok(!hostClaim(b, 'g9', 1, crops, t, 'stranger').hasOwnProperty('b') && !b.hands.includes('g9'), 'a refused hand is not joined')
   const r1 = hostClaim(b, 'gP', 1, crops, t, 'pally')
   ok(!('why' in r1) && r1.b.hands.includes('gP'), 'the keeper takes their own seat')
