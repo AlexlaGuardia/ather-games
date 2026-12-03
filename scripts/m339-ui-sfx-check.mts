@@ -18,6 +18,7 @@ import { gunzipSync } from 'node:zlib'
 import { makeRegion, type RegionMeta } from '../src/app/shimmer/open/region'
 import { cachedPlan } from '../src/app/shimmer/open/foot-solids'
 import { shopDoorPoint } from '../src/app/shimmer/open/towns/shop-door'
+import { cartBuy } from './lib/shop-cart.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), leg = flag('--leg', 'all')
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -98,7 +99,7 @@ try {
     ok(await k.heard('shop-open', () => p.keyboard.press('KeyE'), 15000), 'E: shop-open')
     await sleep(1000)
     const tiles = await p.evaluate(() => [...document.querySelectorAll('[data-shop-tile]')].map(e => e.getAttribute('data-shop-tile')!))
-    const buyTile = async (id: string) => { await k.click(`[data-shop-tile="${id}"]`); await sleep(400); return k.click('[data-shop-card] [data-shop-buy="1"] button') }
+    const buyTile = async (id: string) => { await k.click(`[data-shop-tile="${id}"]`); await sleep(400); return cartBuy(p) }
     const first = tiles.includes('iron_lantern') ? 'iron_lantern' : tiles[0]
     const d0 = await k.n('shop-deny')
     ok(await k.heard('shop-buy', () => buyTile(first)), `a buy (${first}) with room: shop-buy`)

@@ -10,6 +10,7 @@ import { doorsCached } from '../src/app/shimmer/open/business/doors'
 import { shopDoorPoint } from '../src/app/shimmer/open/towns/shop-door'
 import { TIER_PRICE } from '../src/app/shimmer/open/trade'
 import { LEDGER_SCALE } from '../src/app/shimmer/open/economy/prices'
+import { cartBuy } from './lib/shop-cart.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/courseryard')
 mkdirSync(out, { recursive: true })
@@ -49,7 +50,7 @@ res.icons = await p.evaluate(() => [...document.querySelectorAll('[data-panel="c
 res.marksBefore = (await ledger()).marks
 // M342: the yard is the one shop grid now: the part is a tile, its Buy is on the side card
 await p.evaluate(() => document.querySelector<HTMLElement>('[data-panel="courser-yard"] [data-shop-tile="core-1"]')?.click()); await sleep(500)
-res.buy = await p.evaluate(() => { const bt = document.querySelector<HTMLButtonElement>('[data-shop-card="core-1"] [data-shop-buy="1"] button'); if (!bt || bt.disabled) return false; bt.click(); return true })
+res.buy = await cartBuy(p)
 await sleep(1000)
 const l = await ledger(); res.marksAfter = l.marks; res.owned = l.owned
 res.core1 = await p.evaluate(() => (document.querySelector('[data-part="core-1"]') as HTMLElement | null)?.dataset.state)

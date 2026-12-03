@@ -1,4 +1,4 @@
-// BETA M112 s2: Gleaner + the Burrfolk camp on prod at 390x844. npx tsx scripts/m112-gleaner-check.mts [--url ...] [--out ...]
+// BETA M112 s2: Gleaner + the Burrfolk camp on prod at 1280x800 (desktop). npx tsx scripts/m112-gleaner-check.mts [--url ...] [--out ...]
 // Canon: shimmer-folds-settlements.md › THE BURRFOLK; lines batch 11-23b › D1-D4 (SIGNED), pinned below AS TEXT.
 // Magii #16993: players meet Gleaner only when M70 ships; until then the post is OWNER-ONLY. Two contexts:
 //   P (player) · C the camp is drawn + named · PP1 Gleaner at the post (M70 s1 moved it from owner-only to the first settlement)
@@ -12,6 +12,7 @@ import { ASK } from '../src/app/shimmer/open/ather/folk-talk'
 import type { Network, Settlement } from '../src/app/shimmer/open/ather/network'
 import { INV_KEY } from '../src/app/shimmer/open/shared/inventory'
 import { NEW_LEDGER } from '../src/app/shimmer/open/trade'
+import { cartBuy } from './lib/shop-cart.mts'
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', '/tmp/m112')
@@ -57,7 +58,7 @@ try {
   const pick = (label: string) => p.evaluate(l => { const b = [...document.querySelectorAll<HTMLButtonElement>('[data-talk-option]')].find(e => (e.textContent ?? '').replace(/^›/, '').replace(/short$/i, '').trim() === l); b?.click(); return !!b }, label)
   const wareTiles = () => p.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-camp-stall-grid] [data-shop-tile]')].map(e => e.dataset.shopTile ?? '')) as Promise<string[]>
   const buyTile = async (k: string) => { if (!(await p.evaluate(id => { const t = document.querySelector<HTMLElement>(`[data-camp-stall-grid] [data-shop-tile="${id}"]`); t?.click(); return !!t }, k))) return false
-    await sleep(400); return p.evaluate(() => { const b = document.querySelector<HTMLButtonElement>('[data-camp-stall-grid] [data-shop-card] [data-shop-buy="1"] button'); if (!b || b.disabled) return false; b.click(); return true }) }   // M316: tile -> card -> Buy x1
+    await sleep(400); return cartBuy(p, '[data-camp-stall-grid]') }   // M316: tile -> card -> Buy x1
   const stalls = () => p.evaluate(() => (window as any).__folk?.stalls?.() ?? {}) as Promise<Record<string, { id: string; name: string; x: number; z: number }>>
   async function enterWilds(s: Settlement) {
     await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
@@ -85,7 +86,7 @@ try {
   await enterWilds(CAMP)
   ok(await poll(async () => (await camp())?.drawn != null, 30000), `${W}C1. the Burrfolk camp is drawn at ${BURR_CAMP.x},${BURR_CAMP.z} (${JSON.stringify(await camp())})`)
   ok(await hudHas('Burrfolk camp', 15000), `${W}C2. walking in names it: "Burrfolk camp"`)
-  await p.screenshot({ path: `${out}/camp-${W}-390.png` })
+  await p.screenshot({ path: `${out}/camp-${W}-1280.png` })
   // ── P · Gleaner's post: owner-only until M70 (Magii #16993) ──
   await p.evaluate((x, z) => (window as any).__ather.tp(x, z), POST.x, POST.z); await sleep(4000)
   const postOn = await poll(async () => (await p.evaluate(() => (window as any).__folk?.gleanerPost?.())) === true, owner ? 20000 : 6000)
@@ -110,7 +111,7 @@ try {
     ok(await poll(async () => (await countIn('dewl')) === w1 - row.price && (await countIn(row.product.id)) === p1 + row.product.n, 8000), `OB4. exactly ${row.price} dewls -> ${row.product.n} ${row.product.id}`)
     ok((await marks()) === m0, 'OB5. no Marks change')
     ok(await poll(async () => (await bubble())?.line === SIGNED.camp, 6000), `OD1. the POINTER plays after the first purchase: signed D3 (${(await bubble())?.line})`)
-    await p.screenshot({ path: `${out}/gleaner-camp-390.png` })
+    await p.screenshot({ path: `${out}/gleaner-camp-1280.png` })
     ok(await pick(ASK.bye), 'OL1. goodbye')
     ok(await hudHas(SIGNED.campRepeat), `OL2. leave bark = signed camp.repeat`)
   }

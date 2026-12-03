@@ -19,6 +19,7 @@ import { doorsCached } from '../src/app/shimmer/open/business/doors'
 import { shopDoorPoint } from '../src/app/shimmer/open/towns/shop-door'
 import { SMOKEHOUSE_STOCK } from '../src/app/shimmer/open/ather/cooking'
 import { aimAt } from './lib/aim.mts'
+import { cartBuy } from './lib/shop-cart.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/cooking')
 mkdirSync(out, { recursive: true })
@@ -105,7 +106,7 @@ await p.evaluate((x, z, y) => (window as any).__drive.footTp(x, z, y, -0.08), at
 res.reach = await poll(async () => await p.evaluate(() => (window as any).__market.reach()) === door.key)
 await p.keyboard.press('KeyE')
 res.shop = await poll(async () => !!(await p.$('[data-panel="shop-panel"] [data-shop="smokehouse"]')), 15000); await shot('cc-3-smokehouse')
-await click('[data-shop-tile="tuskroot_cut"]'); await sleep(400); await click('[data-shop-card] [data-shop-buy="1"] button')   // M316: tile -> card -> Buy ×1; await sleep(700)
+await click('[data-shop-tile="tuskroot_cut"]'); await sleep(400); await cartBuy(p); await sleep(700)   // M381: tile -> card -> Add to cart + Checkout
 res.afterBuy = { marks: (await read('ather:trade:trial-ledger'))?.marks, bag: await bag() }; await shot('cc-4-bought')
 res.errs = errs
 console.log(JSON.stringify(res))

@@ -14,6 +14,7 @@ import { BURR_CAMP } from '../src/app/shimmer/open/ather/gleaner'
 import { ASK } from '../src/app/shimmer/open/ather/folk-talk'
 import type { Settlement } from '../src/app/shimmer/open/ather/network'
 import { INV_KEY } from '../src/app/shimmer/open/shared/inventory'
+import { cartBuy } from './lib/shop-cart.mts'
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', '/tmp/m112s3g')
@@ -52,7 +53,7 @@ try {
   // M316: the stall's wares are the one shop grid inside the talk: a tile opens its card, Buy ×1 is one buyWare
   const wareTiles = () => p.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-camp-stall-grid] [data-shop-tile]')].map(e => e.dataset.shopTile ?? '')) as Promise<string[]>
   const buyTile = async (k: string) => { if (!(await p.evaluate(id => { const t = document.querySelector<HTMLElement>(`[data-camp-stall-grid] [data-shop-tile="${id}"]`); t?.click(); return !!t }, k))) return false
-    await sleep(400); return p.evaluate(() => { const b = document.querySelector<HTMLButtonElement>('[data-camp-stall-grid] [data-shop-card] [data-shop-buy="1"] button'); if (!b || b.disabled) return false; b.click(); return true }) }
+    await sleep(400); return cartBuy(p, '[data-camp-stall-grid]') }
   const camp = () => p.evaluate(() => (window as any).__folk?.camp?.() ?? null) as Promise<{ drawn: number | null } | null>
   async function enterWilds(s: { x: number; z: number }) {
     await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })

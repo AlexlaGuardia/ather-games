@@ -10,6 +10,7 @@ import { gunzipSync } from 'node:zlib'
 import { makeRegion, type RegionMeta } from '../src/app/shimmer/open/region'
 import { doorsCached } from '../src/app/shimmer/open/business/doors'
 import { shopDoorPoint } from '../src/app/shimmer/open/towns/shop-door'
+import { cartBuy } from './lib/shop-cart.mts'
 import { corkPrice } from '../src/app/shimmer/open/business/corkhouse'
 import { potionId } from '../src/app/shimmer/open/ather/alchemy-set'
 import { SMOKEHOUSE_STOCK } from '../src/app/shimmer/open/ather/cooking'
@@ -73,16 +74,16 @@ try {
   const card = await p.evaluate(() => ({ name: document.querySelector('[data-card-name]')?.textContent ?? '', line: document.querySelector('[data-card-line]')?.textContent ?? '' }))
   ok(!!card.name && !!card.line, `2. card: name + its line (${JSON.stringify(card)})`)
   const b0 = (await bag())[CHEAP.id] ?? 0
-  ok(await click('[data-shop-card] [data-shop-buy="1"] button'), '2. Buy ×1')
+  ok(await cartBuy(p), '2. Add to cart ×1 + Checkout')
   ok(await poll(async () => (await marks()) === M - CHEAP.price && ((await bag())[CHEAP.id] ?? 0) === b0 + CHEAP.n, 8000), `2. ×1: -${CHEAP.price} Marks, +${CHEAP.n} ${CHEAP.id} (marks ${await marks()}, bag ${(await bag())[CHEAP.id]})`)
-  ok(await click('[data-shop-card] [data-shop-buy="5"] button'), '2. Buy ×5')
+  ok(await cartBuy(p, '', 5), '2. counter 5, Add to cart + Checkout')
   ok(await poll(async () => (await marks()) === M - 6 * CHEAP.price && ((await bag())[CHEAP.id] ?? 0) === b0 + 6 * CHEAP.n, 8000), `2. ×5: -${5 * CHEAP.price} Marks, +${5 * CHEAP.n} (marks ${await marks()}, bag ${(await bag())[CHEAP.id]})`)
   // 3 · the dearest tile is out of reach now: grey, "need N Marks more", no buy
   const left = M - 6 * CHEAP.price, need = DEAR.price - left
   const dear = await p.evaluate((id: string) => { const e = document.querySelector<HTMLElement>(`[data-shop-tile="${id}"]`); return e ? { short: Number(e.dataset.short), text: e.querySelector('[data-tile-price]')?.textContent ?? '' } : null }, DEAR.id)
   ok(dear?.short === need && dear.text === `${need.toLocaleString()} Marks short`, `3. the ${DEAR.id} tile reads "${need} Marks short" (${JSON.stringify(dear)})`)
   await click(`[data-shop-tile="${DEAR.id}"]`); await sleep(500)
-  ok(await p.evaluate(() => !!document.querySelector<HTMLButtonElement>('[data-shop-card] [data-shop-buy="1"] button')?.disabled), '3. its Buy ×1 is disabled')
+  ok(await p.evaluate(() => !!document.querySelector<HTMLButtonElement>('[data-shop-card] [data-cart-add] button')?.disabled), '3. its Add to cart is disabled')
   await p.screenshot({ path: `${out}/3-need-more-1280.png` })
   // 4 · a reload keeps the bag and the purse
   const want = { marks: await marks(), n: (await bag())[CHEAP.id] }

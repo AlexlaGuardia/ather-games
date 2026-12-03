@@ -1,4 +1,4 @@
-// BETA M112 s1: the Burrfolk (trader Moglins) on prod at 390x844. npx tsx scripts/m112-burrfolk-check.mts [--url ...] [--out ...]
+// BETA M112 s1: the Burrfolk (trader Moglins) on prod at 1280x800 (desktop). npx tsx scripts/m112-burrfolk-check.mts [--url ...] [--out ...]
 // Canon: CANON/game/shimmer-folds-settlements.md › THE BURRFOLK (RULED 11-23): a stall in every settlement, never follows,
 // dewls only (M159; no Marks, no swaps), wares by the settlement's trade. Barks: batch 11-23b › D5 + 11-25b (SIGNED), pinned below AS TEXT.
 //   S · a Burrfolk stall is drawn in 2+ settlements (window.__folk.stalls()), keeper = the generated name
@@ -14,6 +14,7 @@ import { ASK } from '../src/app/shimmer/open/ather/folk-talk'
 import type { Network, Settlement } from '../src/app/shimmer/open/ather/network'
 import { INV_KEY, itemDef } from '../src/app/shimmer/open/shared/inventory'
 import { NEW_LEDGER } from '../src/app/shimmer/open/trade'
+import { cartBuy } from './lib/shop-cart.mts'
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', '/tmp/m112')
@@ -55,7 +56,7 @@ try {
   const pick = (label: string) => p.evaluate(l => { const b = [...document.querySelectorAll<HTMLButtonElement>('[data-talk-option]')].find(e => (e.textContent ?? '').replace(/^›/, '').replace(/short$/i, '').trim() === l); b?.click(); return !!b }, label)
   const wareTiles = () => p.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-camp-stall-grid] [data-shop-tile]')].map(e => e.dataset.shopTile ?? '')) as Promise<string[]>
   const buyTile = async (k: string) => { if (!(await p.evaluate(id => { const t = document.querySelector<HTMLElement>(`[data-camp-stall-grid] [data-shop-tile="${id}"]`); t?.click(); return !!t }, k))) return false
-    await sleep(400); return p.evaluate(() => { const b = document.querySelector<HTMLButtonElement>('[data-camp-stall-grid] [data-shop-card] [data-shop-buy="1"] button'); if (!b || b.disabled) return false; b.click(); return true }) }   // M316: tile -> card -> Buy x1
+    await sleep(400); return cartBuy(p, '[data-camp-stall-grid]') }   // M316: tile -> card -> Buy x1
   const stalls = () => p.evaluate(() => (window as any).__folk?.stalls?.() ?? {}) as Promise<Record<string, { id: string; name: string; x: number; z: number }>>
   async function enterWilds(s: Settlement) {
     await p.goto(`${url}/shimmer/open/ather?hour=13`, { waitUntil: 'load', timeout: 240000 })
@@ -95,7 +96,7 @@ try {
   ok(await p.evaluate(() => (window as any).__folkTalk?.on) === bA.id, 'G3. the talk is on the Burrfolk (__folkTalk.on)')
   const o0 = await opts()
   ok(!o0.includes(ASK.room) && !o0.includes(ASK.needs) && o0.includes(BURR_LABEL.look), `G4. no "${ASK.room}" (never follows), "${BURR_LABEL.look}" offered (${JSON.stringify(o0)})`)
-  await p.screenshot({ path: `${out}/stall-greet-390.png` })
+  await p.screenshot({ path: `${out}/stall-greet-1280.png` })
 
   // ── B · the barter ──
   ok(await pick(BURR_LABEL.look), 'B1. picked "Have a look"'); await sleep(900)
@@ -113,7 +114,7 @@ try {
   const m0 = await marks(), v0 = await village(), raw0 = await bagRaw()
   { const bought = await buyTile(key); await sleep(1200); const t = await tileInfo()
     ok(!bought && t?.short === 1 && t.text === '1 dewl short' && (await bagRaw()) === raw0, `B5/B6. REFUSED: Buy x1 is off, the tile reads "1 dewl short", the bag byte-identical (${JSON.stringify(t)})`) }
-  await p.screenshot({ path: `${out}/stall-refused-390.png` })
+  await p.screenshot({ path: `${out}/stall-refused-1280.png` })
   // no room: refused
   ok(await again([{ id: 'dewl', n: row.price + 1 }], true), 'B7. back with a full bag')
   const rawF = await bagRaw(); await buyTile(key); await sleep(1200)
@@ -125,7 +126,7 @@ try {
   ok(await hudHas(BURR_LABEL.done(key)), `B11. HUD "${BURR_LABEL.done(key)}"`)
   ok((await marks()) === m0 && m0 === 500, `B12. no Marks change (${m0} -> ${await marks()})`)
   ok((await village()) === v0, 'B13. no Moglin moved (the garden village unchanged)')
-  await p.screenshot({ path: `${out}/stall-bought-390.png` })
+  await p.screenshot({ path: `${out}/stall-bought-1280.png` })
 
   // ── L · leaving ──
   ok(await pick(ASK.bye), 'L1. picked goodbye')

@@ -13,6 +13,7 @@ import { shopDoorPoint } from '../src/app/shimmer/open/towns/shop-door'
 import { heldUse, placesFromHand } from '../src/app/shimmer/open/ather/held-use'
 import { buyDecor } from '../src/app/shimmer/open/business/decor-shop'
 import { FURNITURE } from '../src/app/shimmer/open/ather/furniture'
+import { cartBuy } from './lib/shop-cart.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/decor')
 mkdirSync(out, { recursive: true })
@@ -52,7 +53,7 @@ const visit = async (town: string, id: string) => {
 }
 // 1. Rune Hold's Smithy: an Iron Lantern
 res.smithy = await visit('rune-hold', 'smithy'); await shot('dc-1-smithy')
-res.boughtLantern = await (await click('[data-shop-tile="iron_lantern"]'), await wait(400), await click('[data-shop-card] [data-shop-buy="1"] button'))   /* M316: tile -> card */; await wait(700)
+res.boughtLantern = await (await click('[data-shop-tile="iron_lantern"]'), await wait(400), await cartBuy(p))   /* M381: tile -> card -> Add to cart + Checkout */; await wait(700)
 res.afterSmithy = { marks: (await read('ather:trade:trial-ledger'))?.marks, bag: await bag() }; await shot('dc-2-bought')
 await p.keyboard.press('Escape'); await wait(600)
 // 2. the Co.'s decor stock: M228 moved the Citadel's Grand Exchange to Lingston (a Wilds hall; the Citadel has no such door), and its
