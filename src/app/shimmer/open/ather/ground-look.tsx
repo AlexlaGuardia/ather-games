@@ -177,8 +177,8 @@ const G2_BODY = [
 // The ground must be the quietest thing on screen. Texture only, no blades. On TOP faces the tile's pixel pattern goes:
 // grass / loam / soil take no tile detail at all; path / stone / sand keep a BLURRED tile (3 mips down) at half contrast.
 // The base colour is the same mean the live look lands on (0.3 tile mean + 0.7 vertex colour), so each biome keeps its
-// colour; on it go (1) two MACRO noise fields (~15-25 m patches) that nudge hue between three close greens (warm / base /
-// cool) and brightness a few percent, (2) two soft mid fields (~4-9 m) at low amplitude, all read from ONE 64 px noise
+// colour; on it go (1) two MACRO noise fields (~6-12 m patches) that nudge hue between three close greens (warm / base /
+// cool) and brightness +-11%, (2) two soft mid fields (~2-4 m) at +-4.5%, all read from ONE 64 px noise
 // texture on turned world scales (no tile lattice, so no visible repeat), and (3) a gentle tone change with distance
 // (desaturate + cool a little past ~30 m). Cliff skirts keep today's tiles. Docs: docs/looks/m286-calm-2026-12-03/notes.md.
 export const GROUND_CALM = typeof window !== 'undefined' ? (() => { try { return groundCalm(new URLSearchParams(location.search).get('ground2')) } catch { return false } })() : false
@@ -205,17 +205,17 @@ const CALM_MIX = [
   // grass (0), loam (1), soil (5): no tile detail; path / stone / sand: the tile 3 mips down at half contrast
   '    float det = 1.0;',
   '    if (L >= 2 && L <= 4) { vec4 tb = textureGrad(uTiles, vec3(f, float(L)), dFdx(p) * 8.0, dFdy(p) * 8.0); det = mix(1.0, dot(tb.rgb, W) / max(dot(uMean[L], W), 1e-3), 0.5); }',
-  '    float m1 = texture(uCalmNoise, wp / 97.0).r;',
-  '    float m2 = texture(uCalmNoise, cr(wp, 0.83) / 61.0 + vec2(0.37, 0.11)).g;',
-  '    float d1 = texture(uCalmNoise, cr(wp, 2.11) / 37.0 + vec2(0.71, 0.53)).b;',
-  '    float d2 = texture(uCalmNoise, cr(wp, 1.37) / 29.0 + vec2(0.19, 0.83)).a;',
+  '    float m1 = texture(uCalmNoise, wp / 53.0).r;',
+  '    float m2 = texture(uCalmNoise, cr(wp, 0.83) / 31.0 + vec2(0.37, 0.11)).g;',
+  '    float d1 = texture(uCalmNoise, cr(wp, 2.11) / 17.0 + vec2(0.71, 0.53)).b;',
+  '    float d2 = texture(uCalmNoise, cr(wp, 1.37) / 11.0 + vec2(0.19, 0.83)).a;',
   // hue: three close greens (warm-yellow / base / cool); grass takes the full nudge, the rest a third of it
   '    float hk = L == 0 ? 1.0 : 0.35;',
-  '    float h = smoothstep(0.2, 0.8, m1);',
-  '    vec3 hue = mix(vec3(1.05, 1.01, 0.88), vec3(0.95, 1.0, 1.06), h);',
+  '    float h = smoothstep(0.25, 0.75, m1);',
+  '    vec3 hue = mix(vec3(1.10, 1.03, 0.80), vec3(0.90, 1.0, 1.10), h);',
   '    vec3 col = base * mix(vec3(1.0), hue, hk);',
   // brightness: macro +-6%, mid +-3% (no high frequency)
-  '    col *= 1.0 + (m2 - 0.5) * 0.12 + ((d1 - 0.5) * 0.6 + (d2 - 0.5) * 0.4) * 0.06;',
+  '    col *= 1.0 + (m2 - 0.5) * 0.22 + ((d1 - 0.5) * 0.6 + (d2 - 0.5) * 0.4) * 0.09;',
   '    col *= det;',
   // distance: a gentle tone change past ~30 m (desaturate a quarter, a touch cooler)
   '    float fd = smoothstep(30.0, 140.0, distance(vWPos, cameraPosition)) * 0.25;',
