@@ -52,8 +52,9 @@ ok(!!l2 && l2.includes('Wren') && !l2.includes('{KEEPER}') && (REMEMBER.again as
 ok(rememberLine('s1-3:cress', 1, null, T0, 'Wren') === null, 'first visit: null')
 ok(rememberLine('s1-3:cress', 3, T0 - H, T0, 'Wren') === rememberLine('s1-3:cress', 3, T0 - H, T0, 'Wren'), 'fixed for a Moglin + visit')
 
-// ── the placeholders: every slot names the keeper, unsigned until Alex signs ──
-ok(SIGNED === false, 'SIGNED=false: placeholders, owed to @lark')
+// ── the signed set (12-03c): every slot names the keeper; the verbatim check is signed-lines-m158.test.ts ──
+ok(SIGNED === true, 'SIGNED=true: lark batch 12-03c, signed by Alex')
+ok(Object.values(REMEMBER).every(p => p.length === 6), 'six lines per pool')
 ok(Object.values(REMEMBER).every(p => p.length > 0 && p.every(l => l.includes('{KEEPER}') && !l.includes('—'))), 'every line says {KEEPER}, no em dash')
 
 // ── the key: a GARDEN key (every keeper of the plot, so two keepers are each remembered), never a keeper key ──
