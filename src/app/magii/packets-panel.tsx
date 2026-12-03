@@ -143,7 +143,7 @@ export function PacketsPanel({ marks, real, onMarks }: { marks: number; real: bo
   )
 }
 
-const FINISH_CSS = `
+export const FINISH_CSS = `
 .magi-flip { position: relative; width: 96px; height: 132px; transform-style: preserve-3d; transition: transform 520ms cubic-bezier(.2,.8,.3,1.2); }
 .magi-flip-on { transform: rotateY(180deg); }
 .magi-flip-back, .magi-flip-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
