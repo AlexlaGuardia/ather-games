@@ -99,7 +99,7 @@ try {
     await tapSel(p, '[data-testid="magii-draw"]')
     if (film) { for (const ms of [0, 60, 140, 300]) { await freezeAt(p, ms); await shot(p, `t-draw-${String(ms).padStart(3, '0')}`) } await thaw(p) }
     await p.waitForSelector('[data-testid="magii-pending-card"]', { timeout: 10000 }).catch(() => {})
-    await sleep(film ? 400 : 120)
+    await sleep(film ? 400 : 350) // feel2's draw flip is 300 ms; mid-flip the card is edge-on and cannot be tapped
     const complete = await p.$eval('[data-testid="m376-call"]', e => e.className.includes('bg-gold')).catch(() => false)
     if (complete) {
       await tapSel(p, '[data-testid="m376-call"]'); called = true
