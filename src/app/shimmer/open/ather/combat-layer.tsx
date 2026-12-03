@@ -157,7 +157,7 @@ function Sheds({ c, id, mat, top, floor = 0 }: { c: React.MutableRefObject<Comba
  *  has its own body below (FlitBody). */
 /** M120 s2: the scale each pooler's body was last DRAWN at, by id (checks read it: __ather.drawnScale) */
 const DRAWN_SCALE = new Map<number, number>()
-function SproutBody({ c, id, kind, world }: { c: React.MutableRefObject<Combat>; id: number; kind: SproutKind; world: React.MutableRefObject<GoopWorld> }) {
+export function SproutBody({ c, id, kind, world }: { c: React.MutableRefObject<Combat>; id: number; kind: SproutKind; world: React.MutableRefObject<GoopWorld> }) {
   const g = useRef<THREE.Group>(null), im = useRef<THREE.InstancedMesh>(null), puddle = useRef<THREE.MeshBasicMaterial>(null)
   const mat = useGoop(c, id, world)
   const S = useMemo(() => sprout(kind), [kind])
@@ -196,7 +196,7 @@ export function walkerProbe(id: number) {
   return { tris: geoTris(w.mesh.geometry), bones: w.mesh.skeleton.bones.length, shared: w.mesh.geometry === walkerGeometry(), colour: '#' + m.color.getHexString(), emissive: m.emissive.getHex(), env: !!m.envMap, rough: m.roughness, tell: w.tell, fall: w.fall, drawn: w.drawn, sy: w.mesh.skeleton.bones[0].scale.y }
 }
 /** One Walker (the shambler): walker-body.ts's skin, posed from the sim's state exactly as the sprout was. Look only. */
-function WalkerBody({ c, id, world }: { c: React.MutableRefObject<Combat>; id: number; world: React.MutableRefObject<GoopWorld> }) {
+export function WalkerBody({ c, id, world }: { c: React.MutableRefObject<Combat>; id: number; world: React.MutableRefObject<GoopWorld> }) {
   const g = useRef<THREE.Group>(null), puddle = useRef<THREE.MeshBasicMaterial>(null)
   const ground = () => { const h = c.current.hollows.find(k => k.id === id), W = world.current; return h ? borrowedGround(W.groundAt(h.x, h.z), greyStep(greyAt(h.x, h.z, W.nodes))) : null }
   const [hex, setHex] = useState(() => ground() ?? GRASS)
@@ -244,7 +244,7 @@ export function flitProbe(id: number) {
 }
 /** One Flit (the floater): flit-body.ts's lumps as ONE instanced mesh, one geometry for all of them and one material per ground
  *  colour. Look only: the pose is the sim's (Hollow.flit, flit-pose.ts), the one a round is tested against. */
-function FlitBody({ c, id, world }: { c: React.MutableRefObject<Combat>; id: number; world: React.MutableRefObject<GoopWorld> }) {
+export function FlitBody({ c, id, world }: { c: React.MutableRefObject<Combat>; id: number; world: React.MutableRefObject<GoopWorld> }) {
   const g = useRef<THREE.Group>(null), im = useRef<THREE.InstancedMesh>(null)
   const ground = () => { const h = c.current.hollows.find(k => k.id === id), W = world.current; return h ? borrowedGround(W.groundAt(h.x, h.z), greyStep(greyAt(h.x, h.z, W.nodes))) : null }
   const [hex, setHex] = useState(() => ground() ?? GRASS)
@@ -281,7 +281,7 @@ const DISPERSE_T = 2.2
 const WHITE = new THREE.Color('#ffffff')
 /** what the dispersals actually DREW (frames with a sag, the brightest ring): a 1-2 fps box shoots slower than a death lasts */
 export const DISPERSE_SEEN = { sagFrames: 0, ringPeak: 0 }
-function Dispersals({ list }: { list: React.MutableRefObject<Dispersal[]> }) {
+export function Dispersals({ list }: { list: React.MutableRefObject<Dispersal[]> }) {
   const goop = useMemo(() => goopMaterial(), [])
   const pool = useRef<{ g: THREE.Group | null; sag: THREE.Mesh | null; ring: THREE.Mesh | null }[]>(Array.from({ length: 6 }, () => ({ g: null, sag: null, ring: null })))
   useEffect(() => () => goop.dispose(), [goop])

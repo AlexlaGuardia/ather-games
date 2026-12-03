@@ -24,18 +24,20 @@ const OTHERS = ['crawler', 'champion'] as const
 export const ROSTER_SOURCES = { hollow: BY_HOLLOW, form: BY_FORM, root: BY_ROOT, others: OTHERS }
 
 const A = (id: string, label: string): Act => ({ id, label })
-const WALKER_ACTS = [A('idle', 'Idle'), A('walk', 'Walk'), A('lunge', 'Lunge'), A('hit', 'Hit')]
+/** M380 s2: the death act (Hollows disperse, the champion goes down, a Rootwalker settles; vine / roller have none in the game yet) */
+const DEATH = A('death', 'Death')
+const WALKER_ACTS = [A('idle', 'Idle'), A('walk', 'Walk'), A('lunge', 'Lunge'), A('hit', 'Hit'), DEATH]
 export const MOBS: Mob[] = [
   { id: BY_HOLLOW.shambler, label: 'Walker', group: 'Hollows', body: 'walker', code: "HollowKind 'shambler'", acts: WALKER_ACTS },
-  { id: BY_HOLLOW.floater, label: 'Flit', group: 'Hollows', body: 'flit', code: "HollowKind 'floater'", acts: [A('idle', 'Hover'), A('zip', 'Zip'), A('spit', 'Spit'), A('hit', 'Hit')] },
+  { id: BY_HOLLOW.floater, label: 'Flit', group: 'Hollows', body: 'flit', code: "HollowKind 'floater'", acts: [A('idle', 'Hover'), A('zip', 'Zip'), A('spit', 'Spit'), A('hit', 'Hit'), DEATH] },
   { id: BY_HOLLOW.pooler, label: 'Pooler', group: 'Hollows', body: 'sprout', code: "HollowKind 'pooler'", acts: WALKER_ACTS },
   { id: 'crawler', label: 'Crawler', group: 'Champion brood', body: 'walker', code: "a walker with `shed` (champ2.ts)", acts: WALKER_ACTS },
   { id: BY_FORM.stalker, label: 'Stalker', group: 'Champion brood', body: 'walker', code: "H2Form 'stalker' (crawlers fused)", acts: WALKER_ACTS },
   { id: BY_FORM.warden, label: 'Warden', group: 'Champion brood', body: 'walker', code: "H2Form 'warden' (final form)", acts: WALKER_ACTS },
   { id: 'champion', label: 'Champion', group: 'Champion brood', body: 'champion', code: 'champion.ts + champ2.ts (the mantle)',
-    acts: [A('rooted', 'Rooted'), A('rouse', 'Rouse'), A('tear', 'Tear free'), A('reach', 'Reach'), A('free', 'Torn free'), A('slam', 'Slam'), A('lunge', 'Lunge'), A('volley', 'Volley'), A('hit', 'Hit')] },
+    acts: [A('rooted', 'Rooted'), A('rouse', 'Rouse'), A('tear', 'Tear free'), A('reach', 'Reach'), A('free', 'Torn free'), A('slam', 'Slam'), A('lunge', 'Lunge'), A('volley', 'Volley'), A('hit', 'Hit'), DEATH] },
   { id: BY_ROOT.plain, label: 'Rootwalker', group: 'Rootwalkers', body: 'root', code: 'rootwalkers.ts (body C)', flag: '?rootwalkers=1',
-    acts: [A('idle', 'Idle'), A('walk', 'Walk'), A('slam', 'Slam'), A('snatch', 'Snatch'), A('settle', 'Settle')] },
+    acts: [A('idle', 'Idle'), A('walk', 'Walk'), A('slam', 'Slam'), A('snatch', 'Snatch'), DEATH] },
   { id: BY_ROOT.vine, label: 'Vine', group: 'Rootwalkers', body: 'vine', code: "RootKind 'vine' (graybox)", flag: '?rootwalkers=1', acts: [A('idle', 'Idle'), A('walk', 'Walk'), A('link', 'Link')] },
   { id: BY_ROOT.roller, label: 'Roller', group: 'Rootwalkers', body: 'roller', code: "RootKind 'roller' (graybox)", flag: '?rootwalkers=1', acts: [A('idle', 'Idle'), A('walk', 'Walk'), A('curl', 'Curl'), A('roll', 'Roll'), A('burst', 'Burst')] },
 ]
@@ -109,6 +111,7 @@ export function phasesOf(id: MobId, act: string, pooler = 1): Phase[] {
       case 'slam': case 'lunge': case 'volley': { const a = act as Attack
         return [{ s: 'windup', d: w(a, 0), attack: a, root: 0 }, { s: 'act', d: CHAMP[a].act, attack: a, root: 0 }, { s: 'recover', d: CHAMP2.recover[0], root: 0 }, { s: 'idle', d: 0.5, root: 0 }] }
       case 'hit': return [{ s: 'idle', d: 0.9, root: 0, flash: true }]
+      case 'death': return [{ s: 'idle', d: 0.6, root: 0, flash: true }, { s: 'idle', d: 2.6, root: 0, gone: true }]   // the last blow, then down (the page plays its bloom)
       default: return [{ s: 'idle', d: HOLD, root: 1 }]
     }
   }
@@ -116,13 +119,14 @@ export function phasesOf(id: MobId, act: string, pooler = 1): Phase[] {
     case 'zip': return [{ s: 'wander', d: FLOATER.zipTime, zip: true, move: FLOATER.zipSpeed * 0.35 }, { s: 'wander', d: FLOATER.zipPause }]
     case 'spit': return [{ s: 'charge', d: FLOATER.charge, tell: true }, { s: 'recover', d: FLOATER.recover * 0.5 }]
     case 'hit': return [{ s: 'stagger', d: 0.9, flash: true }]
+    case 'death': return [{ s: 'stagger', d: 0.35, flash: true }, { s: 'wander', d: 2.6, gone: true }]   // the killing hit, then the Dispersal
     default: return [{ s: 'wander', d: HOLD }]
   }
   if (id === 'rootwalker' || id === 'vine' || id === 'roller') switch (act) {
     case 'walk': return [{ s: 'chase', d: HOLD, move: ROOT.chase }]
     case 'slam': return [{ s: 'windup', d: ROOT.slam.windup, attack: 'slam' }, { s: 'recover', d: ROOT.slam.recover, attack: 'slam' }, { s: 'wander', d: 0.6 }]
     case 'snatch': return [{ s: 'windup', d: ROOT.snatch.windup, attack: 'snatch' }, { s: 'recover', d: 1.0, attack: 'snatch' }, { s: 'wander', d: 0.6 }]
-    case 'settle': return [{ s: 'wander', d: 0.4 }, { s: 'wander', d: 2.4, gone: true }]
+    case 'death': return [{ s: 'wander', d: 0.4 }, { s: 'wander', d: 2.4, gone: true }]   // beaten: it settles where it fell (RootSettles)
     case 'link': return [{ s: 'wander', d: HOLD, link: true }]
     case 'curl': return [{ s: 'windup', d: ROOT.roller.curl, attack: 'roll' }, { s: 'windup', d: 1.0, attack: 'roll' }]
     case 'roll': return [{ s: 'charge', d: HOLD, attack: 'roll', move: ROOT.roller.speed * 0.4 }]
@@ -134,6 +138,7 @@ export function phasesOf(id: MobId, act: string, pooler = 1): Phase[] {
     case 'walk': return [{ s: 'chase', d: HOLD, move: W.chaseSpeed }]
     case 'lunge': return [{ s: 'windup', d: W.windup, tell: true }, { s: 'lunge', d: W.lungeTime }, { s: 'recover', d: W.recover }, { s: 'wander', d: 0.5 }]
     case 'hit': return [{ s: 'stagger', d: Math.max(0.3, W.stagger), flash: true }, { s: 'wander', d: 0.9 }]
+    case 'death': return [{ s: 'stagger', d: 0.35, flash: true }, { s: 'wander', d: 2.6, gone: true }]   // the killing hit, then the Dispersal
     default: return [{ s: 'wander', d: HOLD }]
   }
 }
@@ -148,11 +153,12 @@ export const WALK_R = 2.2   // a walking act goes round a circle this wide (so i
 export function applyPhase(c: Combat, id: MobId, p: Phase, left: number, fresh: boolean, dt: number, keeper: { x: number; z: number }): boolean {
   c.clock = (c.clock ?? 0) + dt
   if (id === 'champion') {
-    const ch = c.champ!; ch.state = p.s as ChampState; ch.t = left; ch.attack = (p.attack as Attack) ?? null; ch.tearing = !!p.tearing
+    const ch = c.champ; if (!ch) return !p.gone   // taken out by the page for a death (it puts it back)
+    ch.state = p.s as ChampState; ch.t = left; ch.attack = (p.attack as Attack) ?? null; ch.tearing = !!p.tearing
     ch.root = p.root ?? 1; ch.rouseP = p.rouse ? Math.min(1, 1 - left / 2.5) : 0; ch.ax = 0; ch.az = 1
     if (fresh && p.flash) ch.hitFlash = 0.15
     ch.hitFlash = Math.max(0, ch.hitFlash - dt)
-    return true
+    return !p.gone
   }
   const h = c.hollows[0]; if (!h) return false
   h.state = p.s as HollowState; h.t = left

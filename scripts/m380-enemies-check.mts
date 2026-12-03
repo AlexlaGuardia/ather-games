@@ -1,6 +1,6 @@
 // BETA M380: THE ENEMIES GALLERY on prod (owner, on the box: /shimmer/dev is owner-gated). 1280x800 desktop.
 //   the list = the game's registry (enemies.ts MOBS, itself held to the game's kind unions by enemies.test.ts), each mob draws, every act
-//   button changes the state the body reads, the stats panel = statsOf (the game's tables), the old bench urls redirect, 0 errors.
+//   button changes the state the body reads (M380 s2: Death plays the mob's own death, the frame fits the mob's bounds), the stats panel = statsOf (the game's tables), the old bench urls redirect, 0 errors.
 //   OWNER_KEY=.. npx tsx scripts/m380-enemies-check.mts [--url ..] [--out ..] [--look docs/looks/m380-2026-12-03/gallery.jpg]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'fs'
@@ -35,6 +35,9 @@ try {
     const extra = m.body === 'root' ? await p.evaluate(() => (window as W).__rootModel?.()) as W : null
     ok(gl.calls >= 2 && gl.tris > 2, `${m.id}: draws (calls ${gl.calls}, tris ${gl.tris})${extra ? ` rootwalker model ${extra.load}, live ${extra.live}` : ''}`)
     if (extra) ok(extra.load === 'ok' && extra.live >= 1, `${m.id}: body C model loaded and drawn`)
+    // M380 s2: auto-framed by the drawn bounds: the keeper stands clear of the mob, and both fit the view
+    const fr = await p.evaluate(() => (window as W).__enemies.frame()) as W
+    ok(!!fr && fr.fits > 0 && fr.outside && fr.mobIn && fr.keeperIn, `${m.id}: framed by its bounds (r ${fr?.r?.toFixed(2)} h ${fr?.h?.toFixed(2)}, keeper x ${fr?.keeperX?.toFixed(2)} outside ${fr?.outside}, mob in view ${fr?.mobIn}, keeper in view ${fr?.keeperIn}, fits ${fr?.fits})`)
     const st = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-stat]')].map(e => [(e as HTMLElement).dataset.stat, e.textContent])))
     const want = statsOf(m.id)
     ok(JSON.stringify(st) === JSON.stringify(want), `${m.id}: stats = the tables (hp ${st.hp} · ${st.speed} · ${st.damage} · ${st.drops})`)
@@ -45,15 +48,21 @@ try {
     }
     const base = await states(m.acts[0].id)
     for (const a of m.acts.slice(1)) {
+      const d0 = a.id === 'death' ? await p.evaluate(() => ({ n: (window as W).__enemies.seen.deaths, sag: (window as W).__enemies.dispersed().sagFrames, settles: (window as W).__rootModel?.()?.settles ?? 0 })) as W : null
       const got = await states(a.id), novel = [...got].filter(s => !base.has(s))
       ok(novel.length > 0, `${m.id}/${a.id}: state changes (${[...got].join(', ')}) vs ${m.acts[0].id} (${[...base].join(', ')})`)
-      if (look && m.id === 'rootwalker' && a.id === 'slam') {
-        await p.evaluate(() => { const b = [...document.querySelectorAll('[data-controls] button')].find(x => x.textContent === 'Keeper') as HTMLElement; b.click() })
-        await p.click('[data-act="slam"]'); await sleep(900); mkdirSync(dirname(look), { recursive: true })
-        await p.screenshot({ path: look as `${string}.jpeg`, type: 'jpeg', quality: 62 }); console.log('look ->', look)
-        await p.evaluate(() => { const b = [...document.querySelectorAll('[data-controls] button')].find(x => x.textContent === 'Keeper') as HTMLElement; b.click() })
+      if (d0) {   // M380 s2: the Death act plays the mob's OWN death: a Dispersal drawn (combat-layer's), or a Rootwalker settled
+        const d1 = await p.evaluate(() => ({ n: (window as W).__enemies.seen.deaths, sag: (window as W).__enemies.dispersed().sagFrames, settles: (window as W).__rootModel?.()?.settles ?? 0 })) as W
+        ok(d1.n > d0.n && (m.body === 'root' ? d1.settles > d0.settles : d1.sag > d0.sag) && got.has(m.id === 'champion' ? 'undefined:undefined:' : 'gone'),
+          `${m.id}/death: died on screen (deaths ${d0.n}->${d1.n}, ${m.body === 'root' ? `settles ${d0.settles}->${d1.settles}` : `dispersal sag frames ${d0.sag}->${d1.sag}`}, gone ${got.has(m.id === 'champion' ? 'undefined:undefined:' : 'gone')})`)
       }
     }
+  }
+  for (const m of MOBS) ok(m.acts.some(a => a.id === 'death') === !['vine', 'roller'].includes(m.id), `${m.id}: ${m.acts.some(a => a.id === 'death') ? 'has a Death act' : 'no death in the game, no Death act'}`)
+  if (look) {   // the champion, keeper on, framed by its bounds (Alex's nit: the keeper stood too close to the camera on big mobs)
+    await p.evaluate(() => { const b = [...document.querySelectorAll('[data-controls] button')].find(x => x.textContent === 'Keeper') as HTMLElement; b.click() })
+    await p.click('[data-mob="champion"]'); await sleep(4000); mkdirSync(dirname(look), { recursive: true })
+    await p.screenshot({ path: look as `${string}.jpeg`, type: 'jpeg', quality: 62 }); console.log('look ->', look)
   }
   // the old benches redirect here with their mob (and their controls) selected
   await open('/shimmer/dev/walker?act=walk')
