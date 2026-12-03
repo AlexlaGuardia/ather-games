@@ -217,20 +217,13 @@ export const DEV_PAGES: DevPage[] = [
     keywords: ['gun', 'rail', 'sight', 'scope', 'backbone', 'charred', 'blockout', 'm81', 'model'],
   },
   {
-    path: '/shimmer/dev/walker',
-    title: 'The Walker Bench',
-    blurb: 'The Walker Hollow in its locked look, front, side and back, at rest, in its wind-up, its lunge and its step.',
+    // M380 (12-03): the Walker Bench (/walker) and the Champion Bench (/champion) folded in here; their urls redirect (next.config.ts)
+    path: '/shimmer/dev/enemies',
+    title: 'Enemies gallery',
+    blurb: 'Every mob the game spawns, drawn by its own body: play each act (walk, attacks, hit, settle), orbit it, read its stats off the game tables.',
     group: 'glass',
     era: 'live',
-    keywords: ['walker', 'hollow', 'shambler', 'look', 'goop'],
-  },
-  {
-    path: '/shimmer/dev/champion',
-    title: 'The Champion Bench',
-    blurb: 'The reworked Hollow champion (M357), three silhouettes beside a keeper: rooted in its column or torn free, day or night.',
-    group: 'glass',
-    era: 'live',
-    keywords: ['champion', 'hollow', 'boss', 'look', 'goop', 'm357'],
+    keywords: ['enemies', 'enemy', 'mob', 'mobs', 'walker', 'hollow', 'shambler', 'flit', 'pooler', 'crawler', 'stalker', 'warden', 'champion', 'boss', 'rootwalker', 'vine', 'roller', 'goop', 'm380'],
   },
   {
     // M214: KEPT. The live Options > dev panel links here, and BirthScreen writes the live keeper's

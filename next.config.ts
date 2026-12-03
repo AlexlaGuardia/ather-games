@@ -35,6 +35,13 @@ const nextConfig: NextConfig = {
       { source: "/listen/:path*", destination: "http://localhost:3100/listen/:path*" },
     ];
   },
+  // M380: the old mob benches folded into the enemies gallery (their query rides along: ?act= / ?v= / ?time= ...)
+  async redirects() {
+    return [
+      { source: "/shimmer/dev/walker", destination: "/shimmer/dev/enemies?mob=walker", permanent: false },
+      { source: "/shimmer/dev/champion", destination: "/shimmer/dev/enemies?mob=champion", permanent: false },
+    ];
+  },
   async headers() {
     return [
       {

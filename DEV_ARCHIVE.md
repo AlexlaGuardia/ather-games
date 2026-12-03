@@ -12,7 +12,7 @@ git checkout <sha> -- <dir>
 
 `src/app/shimmer/dev/dev-pages.test.ts` reads this table: a listed route that ships again, or gets re-registered, goes red.
 
-## Routes (30)
+## Routes (32)
 
 | route | last sha | last edit | files | what it was |
 |---|---|---|---|---|
@@ -46,6 +46,8 @@ git checkout <sha> -- <dir>
 | `/shimmer/dev/hud-mock` | `f50ea57b` | 2026-11-22 | `src/app/shimmer/dev/hud-mock` | HUD mock (voxel). |
 | `/shimmer/arena` | `1555ca2f` | 2026-09-02 | `src/app/shimmer/arena` | Keeper's Arena cold-play harness. components/ArenaBattle.tsx stays (play3d/voxel3d mount it). |
 | `/shimmer/voxel3d/tex` | `a70e9508` | 2026-09-09 | `src/app/shimmer/voxel3d/tex/page.tsx + layout.tsx + TexSpike.tsx + TileStrip.tsx` | Block texture spike route. The rest of voxel3d/tex stays: the live HUD draws item icons through tex/item-icon.ts. |
+| `/shimmer/dev/walker` | `f04f7ab3` | 2026-11-29 | `src/app/shimmer/dev/walker` | The Walker Bench (M163). Folded into /shimmer/dev/enemies (M380): the url redirects there with the walker selected (next.config.ts). |
+| `/shimmer/dev/champion` | `6008ffed` | 2026-12-01 | `src/app/shimmer/dev/champion` | The Champion Bench (M357 A/B/C). Folded into /shimmer/dev/enemies (M380): the url redirects there with the champion selected and ?v= opens its look bench. |
 
 ## Hub editor tabs (18)
 
