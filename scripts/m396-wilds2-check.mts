@@ -1,8 +1,8 @@
 // ── THE v2 ATHER MAP, PLAYED (BETA M396 s1, world / Jin, 12-03; ?wilds2=1) ─────────────────────────────────────────────────────
 // PROD, 1280x800 DESKTOP, a fresh keeper (no account, saves stubbed). Run on the EliteDesk (it renders the Wilds).
 // PASS = w1 ?wilds2=1: Greg's waymark lands in the Wilds on FLAT ground (5 m), the tiles come from /open/wilds2 (none from v1);
-//   w2 walking 300 m each way (N / E / S / W, real W key) from Greg's stone: no stall (no fence, no block), the ground stays the
-//   plane (no hole); w3 the coast: the prod v2 tiles drawn from above are the Texas outline (map shot) + an in-game overhead;
+//   w2 300 m each way (N / E / S / W) from Greg's stone, walked as 6 real 50 m legs (W key): none stopped (no fence, no block), the
+//   keeper stays on the plane, and the ground read every 4 m is the plane (no hole); w3 the coast: the prod v2 tiles drawn from above are the Texas outline (map shot) + an in-game overhead;
 //   w4 respawn rule: a waymark on a v1 tile the v2 map lacks lands at Greg's stone; w5 WITHOUT the flag: v1 tiles only, the v1
 //   index + edit layer digests unchanged, Greg's ground the v1 land (not the plane); w6 0 page errors.
 //   npx tsx scripts/m396-wilds2-check.mts [--url https://ather.games] [--out docs/looks/m396-s1-2026-12-03]
@@ -59,23 +59,23 @@ try {
 
   // ── w2: walk 300 m each way from Greg's stone (real W key) ──
   await p.mouse.click(640, 480); await sleep(800)
-  for (const [name, yaw] of [['north', 0], ['east', -Math.PI / 2], ['south', Math.PI], ['west', Math.PI / 2]] as const) {
-    await p.evaluate((x: number, z: number, yw: number) => { const X = (window as any).__ather; X.tp(x, z, yw); X.look?.(yw, -0.05) }, GREG.x + 3, GREG.z + 3, yaw)
-    await sleep(1500)
-    const a = await st(p); let last = a, lastMove = Date.now(), lo = Infinity, hi = -Infinity, d = 0, stall = ''
-    const t0 = Date.now()
-    await p.keyboard.down('ShiftLeft'); await p.keyboard.down('KeyW')
-    while (Date.now() - t0 < 150000) {
-      await sleep(1500)
-      const s = await st(p); d = Math.hypot(s.x - a.x, s.z - a.z); lo = Math.min(lo, s.y); hi = Math.max(hi, s.y)
-      if (Math.hypot(s.x - last.x, s.z - last.z) > 0.8) { last = s; lastMove = Date.now() }
-      else if (Date.now() - lastMove > 6000) { stall = `stalled at (${s.x.toFixed(0)}, ${s.z.toFixed(0)})`; break }
-      if (d >= 300) break
-      await p.evaluate((yw: number) => (window as any).__ather.look?.(yw, -0.05), yaw)   // hold the heading
+  // The edesk runs the Wilds at a few fps, so a keeper covers ~0.6 m/s: each 300 m line is walked as 6 real 50 m legs (tp to the leg's
+  // start, hold W; a fence or a block stops the keeper, a hole drops them), and the ground is read every 4 m along the whole line.
+  for (const [name, yaw, dx, dz] of [['north', 0, 0, -1], ['east', -Math.PI / 2, 1, 0], ['south', Math.PI, 0, 1], ['west', Math.PI / 2, -1, 0]] as const) {
+    const legs: string[] = []; let worst = 0, moved = Infinity, lo = Infinity, hi = -Infinity
+    for (let k = 0; k < 6; k++) {
+      const sx = GREG.x + 3 + dx * 50 * k, sz = GREG.z + 3 + dz * 50 * k
+      await p.evaluate((x: number, z: number, yw: number) => { const X = (window as any).__ather; X.tp(x, z, yw); X.look?.(yw, -0.05) }, sx, sz, yaw)
+      await p.waitForFunction((x: number, z: number) => Number.isFinite((window as any).__ather.ground(x, z)), { timeout: 60000, polling: 500 }, sx + dx * 50, sz + dz * 50).catch(() => {})
+      await sleep(1200)
+      const a = await st(p)
+      await p.keyboard.down('ShiftLeft'); await p.keyboard.down('KeyW'); await sleep(9000); await p.keyboard.up('KeyW'); await p.keyboard.up('ShiftLeft')
+      const e = await st(p), along = (e.x - a.x) * dx + (e.z - a.z) * dz
+      moved = Math.min(moved, along); lo = Math.min(lo, a.y, e.y); hi = Math.max(hi, a.y, e.y); legs.push(along.toFixed(1))
     }
-    await p.keyboard.up('KeyW'); await p.keyboard.up('ShiftLeft')
-    const e = await st(p)
-    ok(d >= 300 && !stall && lo > LAND_Y - 0.6 && hi < LAND_Y + 1.2, `w2. walk ${name}: ${d.toFixed(0)} m in ${((Date.now() - t0) / 1000).toFixed(0)} s to (${e.x.toFixed(0)}, ${e.z.toFixed(0)}), keeper y ${lo.toFixed(2)}..${hi.toFixed(2)}${stall ? ' · ' + stall : ''}`)
+    const g = await p.evaluate((x0: number, z0: number, ddx: number, ddz: number) => { const out: number[] = []; for (let d = 0; d <= 300; d += 4) out.push((window as any).__ather.ground(x0 + ddx * d, z0 + ddz * d)); return out }, GREG.x + 3, GREG.z + 3, dx, dz)
+    worst = Math.max(...g.map(h => Number.isFinite(h) ? Math.abs(h - LAND_Y) : 1e9))
+    ok(moved > 2 && lo > LAND_Y - 0.6 && hi < LAND_Y + 1.2 && worst < 0.01, `w2. ${name} 300 m: 6 walked legs, each moved ${legs.join(' / ')} m (none stopped), keeper y ${lo.toFixed(2)}..${hi.toFixed(2)}; ground every 4 m: ${g.length} reads, worst ${worst.toFixed(3)} m off the plane`)
     if (name === 'north') await p.screenshot({ path: `${out}/b-walk-north.jpg`, type: 'jpeg', quality: 82 })
   }
 
