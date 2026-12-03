@@ -72,7 +72,7 @@ try {
   await enterWilds(PICKS[0])
   for (const [i, s] of PICKS.entries()) {
     const b = burrfolkOf(s, net.season, folkOf(s, net.season))!, t = settlementTrade(s), bonus = TRADE_BONUS[t]
-    if (i > 0) await p.keyboard.press('Escape').then(() => sleep(800))
+    if (i > 0) { await pick('See you soon.'); await poll(async () => !(await p.$('[data-talk-choices]')), 10000); await sleep(1500) }   // ASK.bye closes the first stall's talk
     ok(await toStall(s), `${s.name}: E at the stall opens the talk`)
     ok(await pick(BURR_LABEL.look), `${s.name}: Have a look`); await sleep(1000)
     const shown = await wareTiles()
