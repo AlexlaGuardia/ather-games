@@ -23,11 +23,31 @@ export const ELEMENT_ORDER: readonly Element[] = ['Mana', 'Storm', 'Earth', 'Wat
 export const GRID = { rows: 2, cols: 3, perElement: 6, slots: 24, copies: DECK.maxCopies } as const
 
 /** SIGNED player-read lines (athernyx 0b505e0, CANON/game/shimmer-lines-batch-2026-12-03g.md MAIN), word for word.
- *  deck-grid.test.ts reads the canon file. The grid's own refusal lines below (row / element / owned) are placeholders for @lark. */
+ *  deck-grid.test.ts reads the canon file. (deck.err.owned / deck.err.max RETIRED by batch 12-03h: the grid has no copy counts.) */
 export const DECK_LINES = {
   notSaved: 'The deck did not save. Try again.',
   total: (size: number, n: number) => `A deck is ${size} cards. This one has ${n}.`,
   unknown: 'That card is not in the pool.',
+} as const
+
+/** a card's player-read name: `{rune} · {Spirit}` (as the card row shows it), never the raw id */
+export const cardName = (id: string): string => { const p = poolCard(id); return p ? `${p.rune} · ${p.spirit.charAt(0).toUpperCase()}${p.spirit.slice(1)}` : id }
+
+/** SIGNED grid lines (athernyx f1240c9, CANON/game/shimmer-lines-batch-2026-12-03h.md MAIN), word for word.
+ *  deck-grid.test.ts reads the canon file. `finish` is plain, gleam or shimmer (the Finish ids ARE those words). */
+export const GRID_LINES = {
+  copies: (n: number) => `4 of each in play = ${n}`,
+  pick: 'Pick a card',
+  close: 'Close',
+  hint: 'Tap a card to clear it.',
+  rune: (rune: string) => `This row takes only ${rune}.`,
+  runeTaken: (rune: string) => `${rune} already has a row here.`,
+  element: (el: string) => `${el} slots take ${el} cards.`,
+  dupe: 'That card is already in the deck.',
+  owned: (card: string, finish: string) => `You do not have the ${finish} ${card}.`,
+  finish: 'That finish is not in the game.',
+  slot: (n: number, why: string) => `Slot ${n}. ${why}`,
+  badCard: (n: number) => `Slot ${n} does not hold a card.`,
 } as const
 
 export interface GridSlot { id: string; finish: Finish }
@@ -59,16 +79,16 @@ export function ownsFrom(collection: readonly { id: string; finish: string; n: n
 export function placeError(grid: Grid, i: number, slot: GridSlot, owns?: Owns): string | null {
   const p = poolCard(slot.id)
   if (!p) return DECK_LINES.unknown
-  if (!FINISHES.includes(slot.finish)) return `Unknown finish ${String(slot.finish)}.`
-  if (owns && !owns(slot.id, slot.finish)) return `You do not own ${slot.id} (${slot.finish}).`
+  if (!FINISHES.includes(slot.finish)) return GRID_LINES.finish
+  if (owns && !owns(slot.id, slot.finish)) return GRID_LINES.owned(cardName(slot.id), slot.finish)
   const el = slotElement(i)
-  if (p.element !== el) return `${el} slots take ${el} cards.`
+  if (p.element !== el) return GRID_LINES.element(el)
   const g = grid.slice(); g[i] = null
   const row = slotRow(i)
   const lock = rowRune(g, row)
-  if (lock && lock !== p.rune) return `This row takes only ${lock}.`
-  if (!lock && rowRune(g, siblingRow(row)) === p.rune) return `${p.rune} already has a row.`
-  if (g.some(s => s?.id === slot.id)) return 'That card is already in the deck.'
+  if (lock && lock !== p.rune) return GRID_LINES.rune(lock)
+  if (!lock && rowRune(g, siblingRow(row)) === p.rune) return GRID_LINES.runeTaken(p.rune)
+  if (g.some(s => s?.id === slot.id)) return GRID_LINES.dupe
   return null
 }
 
@@ -86,12 +106,12 @@ export function gridErrors(grid: unknown, owns: Owns): string[] {
   for (let i = 0; i < GRID.slots; i++) {
     const s = grid[i] as Record<string, unknown> | null
     if (!s) continue
-    if (typeof s !== 'object') { errs.push(`Slot ${i + 1}: bad card.`); continue }
-    if (Object.keys(s).some(k => k !== 'id' && k !== 'finish')) { errs.push(`Slot ${i + 1}: unknown field.`); continue }
+    if (typeof s !== 'object') { errs.push(GRID_LINES.badCard(i + 1)); continue }
+    if (Object.keys(s).some(k => k !== 'id' && k !== 'finish')) { errs.push(GRID_LINES.badCard(i + 1)); continue }
     const slot = { id: s.id, finish: s.finish } as GridSlot
-    if (typeof slot.id !== 'string' || typeof slot.finish !== 'string') { errs.push(`Slot ${i + 1}: bad card.`); continue }
+    if (typeof slot.id !== 'string' || typeof slot.finish !== 'string') { errs.push(GRID_LINES.badCard(i + 1)); continue }
     const e = placeError(built, i, slot, owns)
-    if (e) { errs.push(`Slot ${i + 1}: ${e}`); continue }
+    if (e) { errs.push(GRID_LINES.slot(i + 1, e)); continue }
     built[i] = slot
   }
   return errs

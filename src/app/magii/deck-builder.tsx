@@ -5,7 +5,7 @@ import { ELEMENTS, getCollectionEntry, type Collection } from './lib/data'
 import { poolCard, type Finish } from './lib/packets'
 import { DECK, isDeckRef, type DeckLine, type DeckList } from './lib/deck'
 import {
-  DECK_LINES, ELEMENT_ORDER, GRID, STARTER_GRID, clearSlot, filled, gridErrors, place, placeError, rowRune, rowSlots, slotElement, slotRow,
+  DECK_LINES, ELEMENT_ORDER, GRID, GRID_LINES, cardName, STARTER_GRID, clearSlot, filled, gridErrors, place, placeError, rowRune, rowSlots, slotElement, slotRow,
   type Grid, type GridSlot,
 } from './lib/deck-grid'
 import { chipSrc } from './lib/card-face2'
@@ -20,9 +20,8 @@ import type { GameState } from './lib/engine'
 // The deck you bring is what a table deals when you HOST it (you sit first) and what a solo table deals; at someone
 // else's table you play theirs (shimmer-server table.py: the first to sit brings the cards).
 // Words: SIGNED (athernyx 0b505e0, batch 12-03g MAIN): "Deck", "Starter deck", "Your deck", "Host's deck", "Build a deck",
-// "Building…", "Play this deck", "Save deck", "Back to starter", "{n} cards", the sign-in line, DECK_LINES. Placeholders
-// for @lark (new with the grid): "x4 in play", "Pick a card", "Close", "Tap a card to clear
-// it", and the refusal lines in lib/deck-grid.ts placeError.
+// "Building…", "Play this deck", "Save deck", "Back to starter", "{n} cards", the sign-in line, DECK_LINES. The grid's
+// words (counter, picker, hint, refusals) = GRID_LINES, SIGNED (athernyx f1240c9, batch 12-03h MAIN).
 
 export interface ChosenDeck { ref: string; list: DeckList }
 
@@ -184,7 +183,7 @@ export function DeckBuilder({ real, onDeck }: { real: boolean; onDeck: (d: Chose
           <div className="sticky top-0 z-10 bg-[#120d08]/95 py-2 flex items-center justify-between gap-2">
             <span className="font-display text-sm" data-deck-count>
               <span className={count === GRID.slots ? 'text-emerald-400' : 'text-[#d4a843]'}>{count} / {GRID.slots}</span>
-              <span className="text-[10px] text-text-faint ml-1.5">x{GRID.copies} in play = {count * GRID.copies}</span>
+              <span className="text-[10px] text-text-faint ml-1.5" data-deck-copies>{GRID_LINES.copies(count * GRID.copies)}</span>
             </span>
             <div className="flex gap-2">
               <button onClick={() => { void toStarter() }} disabled={busy} data-deck-starter
@@ -194,7 +193,7 @@ export function DeckBuilder({ real, onDeck }: { real: boolean; onDeck: (d: Chose
             </div>
           </div>
           {errors.length > 0 && <p className="text-[11px] text-red-400/70 font-display mb-2" data-deck-error>{errors[0]}</p>}
-          <p className="text-[10px] text-text-faint/70 font-display mb-2">Tap a card to clear it.</p>
+          <p className="text-[10px] text-text-faint/70 font-display mb-2">{GRID_LINES.hint}</p>
           {ELEMENT_ORDER.map((el, e) => (
             <div key={el} className="mb-3 rounded-lg p-2 border" style={{ borderColor: `${ELEMENTS[el].color}40`, background: `${ELEMENTS[el].color}0d` }}
               data-deck-panel={el}>
@@ -223,7 +222,7 @@ export function DeckBuilder({ real, onDeck }: { real: boolean; onDeck: (d: Chose
                                   ? <img src={chipSrc(rune)} alt="" aria-hidden className="w-6 h-6 opacity-30" draggable={false} />
                                   : <span className="text-lg text-text-faint/50">+</span>}
                               </div>}
-                          <button onClick={() => tapSlot(i)} aria-label={s ? `Clear ${s.id}` : `Pick a card for slot ${i + 1}`}
+                          <button onClick={() => tapSlot(i)} aria-label={s ? `Clear ${cardName(s.id)}` : `Pick a card for slot ${i + 1}`}
                             className="absolute inset-0 z-[1] rounded-md" data-deck-slot-tap />
                         </div>
                       )
@@ -241,9 +240,9 @@ export function DeckBuilder({ real, onDeck }: { real: boolean; onDeck: (d: Chose
           data-deck-picker data-picker-slot={picking} data-picker-element={slotElement(picking)}>
           <div className="max-w-xl mx-auto">
             <div className="flex items-center justify-between mb-2">
-              <p className="font-display text-sm text-text">Pick a card <span className="text-text-faint text-[11px]">· {slotElement(picking)}{rowRune(draft, slotRow(picking)) ? ` · ${rowRune(draft, slotRow(picking))}` : ''}</span></p>
+              <p className="font-display text-sm text-text">{GRID_LINES.pick} <span className="text-text-faint text-[11px]">· {slotElement(picking)}{rowRune(draft, slotRow(picking)) ? ` · ${rowRune(draft, slotRow(picking))}` : ''}</span></p>
               <button onClick={() => { setPicking(null); setRefused(null) }} data-deck-picker-close
-                className="px-3 py-1 rounded border border-white/10 text-[11px] font-display text-text-dim">Close</button>
+                className="px-3 py-1 rounded border border-white/10 text-[11px] font-display text-text-dim">{GRID_LINES.close}</button>
             </div>
             {refused && <p className="text-[11px] text-red-400/80 font-display mb-2" data-deck-refused>{refused}</p>}
             {candidates.map(({ rune, cards }) => (
@@ -258,7 +257,7 @@ export function DeckBuilder({ real, onDeck }: { real: boolean; onDeck: (d: Chose
                       <div key={`${c.id}|${c.finish}`} className={`relative ${why ? 'opacity-30' : ''}`}
                         data-deck-cand={c.id} data-cand-finish={c.finish} data-cand-ok={why ? 0 : 1} data-cand-why={why ?? ''}>
                         <FinishCard id={c.id} finish={c.finish} size="sm" k={`p${c.finish}`} />
-                        <button onClick={() => pick(c)} aria-label={`${c.id} ${c.finish}`} className="absolute inset-0 z-[1] rounded-md" data-deck-cand-tap />
+                        <button onClick={() => pick(c)} aria-label={`${cardName(c.id)} ${c.finish}`} className="absolute inset-0 z-[1] rounded-md" data-deck-cand-tap />
                       </div>
                     )
                   })}

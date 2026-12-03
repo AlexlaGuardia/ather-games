@@ -106,7 +106,8 @@ ok((await attr('[data-deck-slot="0"]', 'data-slot-filled')) === '0' && (await at
 await click('[data-deck-slot="0"] [data-deck-slot-tap]')
 ok(await poll(async () => (await attr('[data-deck-picker]', 'data-picker-slot')) === '0'), 'tap the empty slot: the picker opens')
 const why = await attr(`[data-deck-cand="${LIFE[1]}"][data-cand-finish="plain"]`, 'data-cand-why')
-ok((await attr(`[data-deck-cand="${LIFE[1]}"][data-cand-finish="plain"]`, 'data-cand-ok')) === '0' && /Barrier/.test(why ?? ''), `a wrong-rune card is marked refused (${why})`)
+ok((await attr(`[data-deck-cand="${LIFE[1]}"][data-cand-finish="plain"]`, 'data-cand-ok')) === '0' && why === 'This row takes only Barrier.', `a wrong-rune card is marked refused with the SIGNED line (${why})`)
+ok((await p.$eval('[data-deck-picker] p', e => e.textContent ?? '')).startsWith('Pick a card'), 'picker heading = signed Pick a card')
 await click(`[data-deck-cand="${LIFE[1]}"][data-cand-finish="plain"] [data-deck-cand-tap]`)
 ok(await poll(async () => !!(await p.$('[data-deck-refused]'))) && (await attr('[data-deck-slot="0"]', 'data-slot-filled')) === '0', '★ a wrong-rune card is REFUSED in a locked row (slot stays empty)')
 await p.screenshot({ path: `${out}/c-refused.png` })
@@ -126,6 +127,7 @@ await click(`[data-deck-cand="${LIFE[0]}"][data-cand-finish="plain"] [data-deck-
 await click('[data-deck-slot="2"] [data-deck-slot-tap]')
 await click(`[data-deck-cand="${LIFE[2]}"][data-cand-finish="gleam"] [data-deck-cand-tap]`)
 ok((await attr('[data-deck-grid]', 'data-deck-filled')) === '24' && (await attr('[data-deck-grid]', 'data-deck-legal')) === '1', '24 / 24, legal')
+ok((await p.$eval('[data-deck-copies]', e => e.textContent)) === '4 of each in play = 96', `★ counter = SIGNED "4 of each in play = 96" (${await p.$eval('[data-deck-copies]', e => e.textContent)})`)
 await (await p.$('[data-deck-panel="Mana"]'))!.evaluate(e => e.scrollIntoView({ block: 'start' }))
 await sleep(600)
 await p.screenshot({ path: `${out}/d-grid-built.png` })
@@ -150,9 +152,17 @@ const bad: [string, unknown][] = [
   ['old card-list shape', { cards: saved.cards }],
   ['25 slots', { grid: [...G, G[0]] }],
 ]
+// the SIGNED server lines (batch 12-03h MAIN), as the server really sends them: words, never raw ids
+const signed: Record<string, string> = {
+  'wrong rune in a locked row': 'Slot 5. This row takes only Enchant.',
+  'duplicate card': 'Slot 2. That card is already in the deck.',
+  'unowned finish (shimmer)': 'Slot 1. You do not have the shimmer Life · Fox.',
+  'empty slot (23)': 'A deck is 24 cards. This one has 23.',
+}
 for (const [name, body] of bad) {
   const r = await api(body)
   ok(r.status === 400 && D.getMyDeck(uid).ref === saved.ref, `★ ${name} refused ${r.status}: ${JSON.stringify(r.j.errors?.[0] ?? r.j.error)}`)
+  if (signed[name]) ok(r.j.errors?.[0] === signed[name], `  signed line: ${signed[name]}`)
 }
 
 // 4. reload keeps it
