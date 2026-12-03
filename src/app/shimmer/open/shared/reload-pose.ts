@@ -56,11 +56,11 @@ const KEYS: Readonly<Record<ReloadStyle, readonly Key[]>> = {
   // the Roar: muzzle down to the breech, two shells fed by the left hand, then up and shut with a jolt
   shells: [
     { u: 0 },
-    { u: 0.15, pitch: -0.5, roll: 0.2, dy: -0.03, dz: 0.03 },
-    { u: 0.27, pitch: -0.52, roll: 0.22, dy: -0.03, dz: 0.03, lx: 0.03, ly: -0.1, lz: 0.08 },  // shell one from the belt
-    { u: 0.4, pitch: -0.5, roll: 0.2, dy: -0.03, dz: 0.03, lx: 0.01, ly: 0.01, lz: 0.09 },     // in
-    { u: 0.53, pitch: -0.52, roll: 0.22, dy: -0.03, dz: 0.03, lx: 0.03, ly: -0.1, lz: 0.08 },  // shell two
-    { u: 0.66, pitch: -0.5, roll: 0.2, dy: -0.03, dz: 0.03, lx: 0.01, ly: 0.01, lz: 0.09 },    // in
+    { u: 0.15, pitch: -0.3, roll: 0.2, dy: -0.07, dz: 0.05 },
+    { u: 0.27, pitch: -0.32, roll: 0.22, dy: -0.07, dz: 0.05, lx: 0.03, ly: -0.1, lz: 0.08 },  // shell one from the belt
+    { u: 0.4, pitch: -0.3, roll: 0.2, dy: -0.07, dz: 0.05, lx: 0.01, ly: 0.01, lz: 0.09 },     // in
+    { u: 0.53, pitch: -0.32, roll: 0.22, dy: -0.07, dz: 0.05, lx: 0.03, ly: -0.1, lz: 0.08 },  // shell two
+    { u: 0.66, pitch: -0.3, roll: 0.2, dy: -0.07, dz: 0.05, lx: 0.01, ly: 0.01, lz: 0.09 },    // in
     { u: 0.8, pitch: 0.1, roll: 0.04, dy: 0.006 },                                             // snapped shut
     { u: 0.9, pitch: 0.03 },
     { u: 1 },
@@ -68,11 +68,11 @@ const KEYS: Readonly<Record<ReloadStyle, readonly Key[]>> = {
   // the Twins: both sawn-offs break muzzle-down, the hands drop low and come back up (fresh shells), then flick shut
   break: [
     { u: 0 },
-    { u: 0.12, brk: -0.95, dy: -0.02, dz: 0.02 },
-    { u: 0.24, brk: -1.0, dy: -0.04, dz: 0.03, pitch: -0.12 },
-    { u: 0.45, brk: -1.0, dy: -0.07, dz: 0.04, pitch: -0.2 },                                  // low: the spent shells out, fresh in
-    { u: 0.66, brk: -1.0, dy: -0.035, dz: 0.03, pitch: -0.1 },
-    { u: 0.8, brk: 0.08, dy: -0.01, pitch: 0.06 },                                            // the flick shut
+    { u: 0.12, brk: -0.75, dy: 0.01, dz: 0.02, pitch: 0.1 },
+    { u: 0.24, brk: -0.8, dy: 0.02, dz: 0.03, pitch: 0.16 },                                    // raised so the open breeches show
+    { u: 0.45, brk: -0.8, dy: 0.005, dz: 0.04, pitch: 0.12 },                                  // the spent shells out, fresh in
+    { u: 0.66, brk: -0.8, dy: 0.015, dz: 0.03, pitch: 0.14 },
+    { u: 0.8, brk: 0.08, dy: 0.004, pitch: 0.06 },                                            // the flick shut
     { u: 0.9, brk: 0, pitch: 0.02 },
     { u: 1 },
   ],

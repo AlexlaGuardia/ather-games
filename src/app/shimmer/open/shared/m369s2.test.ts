@@ -43,9 +43,9 @@ ok(styleOf('lance') === 'bolt' && styleOf('roar') === 'shells' && styleOf('twins
 { const tr = reloadTrack(row('lance')), back = sampleReload(tr, tr.length * 0.46), up = sampleReload(tr, tr.length * 0.3)
   ok(back.rz > 0.07 && up.ry > 0.03 && Math.abs(back.lx) + Math.abs(back.ly) + Math.abs(back.lz) === 0, 'bolt: the RIGHT hand lifts and draws the bolt back, the left holds') }
 { const tr = reloadTrack(row('twins')), low = sampleReload(tr, tr.length * 0.45)
-  ok(low.brk < -0.9, 'twins: both barrels broken muzzle-down') }
+  ok(low.brk < -0.7 && low.pitch > 0, 'twins: both barrels broken muzzle-down, lifted into view') }
 { const tr = reloadTrack(row('roar')), p = sampleReload(tr, tr.length * 0.3)
-  ok(p.pitch < -0.4, 'roar: muzzle down to the breech') }
+  ok(p.pitch < -0.25 && p.dy < -0.05, 'roar: muzzle down to the breech, held low (out of the middle of the screen)') }
 
 // ── the Lance's bolt between shots: a shot leaves the clip empty, the reload (= the bolt) runs its 2.45 s on the bolt track ───
 { const g = holdGun(row('lance')), out: Round[] = []
