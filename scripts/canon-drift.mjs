@@ -625,7 +625,7 @@ function canonRetiredVocabulary() {
       legacy: ['open/ather/farming.ts', 'open/ather/infusions.test.ts',
         'voxel/crops.ts', 'voxel/registry.ts', 'voxel/depth.ts', 'voxel/flora.ts', 'voxel/character.ts', 'voxel/herbs.test.ts',
         'voxel3d/brew.ts', 'voxel3d/planted-feed.ts', 'voxel3d/attrs.ts', 'voxel3d/flora-mesh.ts',
-        'voxel3d/brew.test.ts', 'voxel3d/station.test.ts', 'sprites/items.ts'] },
+        'voxel3d/station.test.ts', 'sprites/items.ts'] },
     rune:     { mode: 'review', why: 'retired only as a thing BOUGHT — a crafted/gifted rune is canon' },
   }
   if (!retired.length) {
