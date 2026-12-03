@@ -117,8 +117,9 @@ try {
   await p.screenshot({ path: `${out}/stall-refused-1280.png` })
   // no room: refused
   ok(await again([{ id: 'dewl', n: row.price + 1 }], true), 'B7. back with a full bag')
-  const rawF = await bagRaw(); await buyTile(key); await sleep(1200)
-  ok(await hudHas(BURR_LABEL.full(key)) && (await bagRaw()) === rawF, `B8. REFUSED: "${BURR_LABEL.full(key)}", the bag byte-identical`)
+  const rawF = await bagRaw(); const boughtF = await buyTile(key); await sleep(1200)
+  // M381: the basket refuses BEFORE adding (MAX = room in the bag = 0, so Add to basket is off); the old HUD "bag is full" line is not reachable through the cart
+  ok(!boughtF && (await p.evaluate(() => !!document.querySelector('[data-camp-stall-grid] [data-shop-card] [data-cart-add] button:disabled'))) && (await bagRaw()) === rawF, 'B8. REFUSED: full bag -> Add to basket is off, nothing in the basket, the bag byte-identical')
   // the exact balance
   ok(await again([{ id: 'dewl', n: row.price }], false), 'B9. back with the exact balance')
   const p1 = await countIn(row.product.id); await buyTile(key); await sleep(1200)

@@ -8,7 +8,7 @@
 // RED before: the stall has three tiles and no graded row (G1).
 import puppeteer, { type Page } from 'puppeteer-core'
 import { readFileSync, mkdirSync } from 'node:fs'
-import { CAMP_POSTS, CAMP_STOCK, stallSpot, WARES, BURR_LABEL, BURR_SEEN_KEY, campStock, stockTick, STOCK_TICK_MS, type WareKey } from '../src/app/shimmer/open/ather/burrfolk'
+import { CAMP_POSTS, CAMP_STOCK, stallSpot, WARES, BURR_LABEL, BURR_SEEN_KEY, campStock, withShelf, stockTick, STOCK_TICK_MS, type WareKey } from '../src/app/shimmer/open/ather/burrfolk'
 import { itemDef } from '../src/app/shimmer/open/shared/inventory'
 import { BURR_CAMP } from '../src/app/shimmer/open/ather/gleaner'
 import { ASK } from '../src/app/shimmer/open/ather/folk-talk'
@@ -119,7 +119,7 @@ try {
     ok(g?.line === SIGNED.newstock, `K2. new stock: the signed newstock bark (${JSON.stringify(g)})`)
     ok(await pick(BURR_LABEL.look), 'K2b. "Have a look"'); await sleep(900)
     const t = await wareTiles()
-    ok(t.length === 4 && t.includes(pickK) && pickK !== campStock(0, tick0)[3], `K3. the graded row turned over to ${pickK} (${JSON.stringify(t)})`)
+    ok(t.length === withShelf(campStock(0, tick1)).length && t.includes(pickK) && pickK !== campStock(0, tick0)[3], `K3. the graded row turned over to ${pickK} (${JSON.stringify(t)})`)
     await p.screenshot({ path: `${out}/graded-stall-next-tick-1280.png` })
     const d0 = await countIn('dewl'), i0 = await countIn(w.product.id)
     ok(await buyTile(pickK), `K4a. Buy ${pickK}`); await sleep(1200)
