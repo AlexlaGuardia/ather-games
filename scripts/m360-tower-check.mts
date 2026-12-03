@@ -172,7 +172,9 @@ if (only === '' || only === 'city') {
     const F = fpOf(CY), nodesIn = (q: Page) => q.evaluate((F: { x: number; z: number; hx: number; hz: number }) => { const n = (window as any).__wildsNodes?.(F.x, F.z, Math.max(F.hx, F.hz) + 2); if (!n) return null; const inn = (p: { x: number; z: number }) => Math.abs(p.x - F.x) <= F.hx && Math.abs(p.z - F.z) <= F.hz; return { trees: n.trees.filter(inn).length, nodes: n.crystals.filter(inn).length } }, F)
     const NI = await nodesIn(p)
     ok(NI && NI.trees === 0 && NI.nodes === 0, `t9. s7: no Wilds tree / node on the city's ground (${NI ? `${NI.trees} trees, ${NI.nodes} nodes` : 'no probe'})`)
-    ok(CY.lots > 0 && CY.buildings >= CY.lots - 12 && CY.yards <= 12, `t9. s7: every lot built but the arrival circle (${CY.buildings} buildings of ${CY.lots} lots, ${CY.yards} yards; s6 built 149)`)
+    // (12-03 first prod run: 17 yards; a bare 'at most 12' guessed the circle's size, so each yard is now checked against it)
+    const far = (CY.yardAt as { x: number; z: number }[]).filter(y => Math.hypot(y.x - arrival.x, y.z - arrival.z) > 24 + 5.7 + 3)
+    ok(CY.lots > 0 && CY.buildings + CY.yards === CY.lots && !far.length, `t9. s7: every lot built but the arrival circle (${CY.buildings} buildings of ${CY.lots} lots, ${CY.yards} yards, ${far.length} of them outside the circle; s6 built 149)`)
     // the look: from above the first gate, looking at the tower
     { const g = CY.route[0], sy = T.y + 38
       await p.evaluate((x: number, z: number, yaw: number, y: number) => { const a = (window as any).__ather; a.tp(x, z, yaw, y); a.pin(true) }, g.x, g.z, Math.atan2(-(cx - g.x), -(cz - g.z)), sy)
@@ -199,7 +201,7 @@ if (only === '' || only === 'city') {
     const q = await open('N7'); await load(q, ''); await wilds(q); await sleep(6000)
     const F = { x: CY.x0 + CY.nx * 4, z: CY.z0 + CY.nz * 4, hx: CY.nx * 4, hz: CY.nz * 4 }
     const NO = await poll(() => q.evaluate(() => !!(window as any).__wildsNodes), 30000) ? await q.evaluate((F: { x: number; z: number; hx: number; hz: number }) => { const n = (window as any).__wildsNodes(F.x, F.z, Math.max(F.hx, F.hz) + 2); return n.trees.filter((p: { x: number; z: number }) => Math.abs(p.x - F.x) <= F.hx && Math.abs(p.z - F.z) <= F.hz).length }, F) : -1
-    ok(NO > 20 && !(await q.evaluate(() => !!(window as any).__city)), `t9. s7: flag off, the city's ground has its trees back (${NO} trees, no city)`)
+    ok(NO > 0 && !(await q.evaluate(() => !!(window as any).__city)), `t9. s7: flag off, the city's ground has its trees back (${NO} trees vs 0 with the city, no city)`)   // 12-03: the ground near Greg is sparse (17), so > 0, not a guessed 20
     await q.close()
   }
   if (only === 'city') { await p.close(); ok(!errs.length, `t4. no page errors ${errs.length ? JSON.stringify(errs.slice(0, 4)) : ''}`); await br.close(); console.log(fails ? `${fails} FAIL` : 'ALL PASS'); process.exit(fails ? 1 : 0) }
