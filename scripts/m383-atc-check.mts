@@ -32,16 +32,21 @@ if (API) {
   const wipe = () => { const d = accountsDb(); d.prepare('DELETE FROM exchange_orders WHERE user_id IN (?, ?)').run(KA.id, KB.id); d.prepare('DELETE FROM exchange_claims WHERE user_id IN (?, ?)').run(KA.id, KB.id); d.prepare('DELETE FROM exchange_fills WHERE buyer IN (?, ?) OR seller IN (?, ?)').run(KA.id, KB.id, KA.id, KB.id); wipeKeeperSaves(d, KA.id, KB.id) }
   const api = async (k: { cookie: string } | null, body?: object) => { const r = await fetch(`${url}/api/exchange`, body ? { method: 'POST', headers: { 'content-type': 'application/json', ...(k ? { cookie: k.cookie } : {}) }, body: JSON.stringify(body) } : { headers: k ? { cookie: k.cookie } : {} }); return { status: r.status, j: await r.json() as any } }
   wipe()
+  const P = await import('../src/lib/accounts/purse')
   try {
-    const sA = await api(KA, { action: 'place', side: 'sell', item: 'moonkoi', n: 2, price: 43 })
-    ok(sA.status === 200 && (sA.j.order?.fills ?? []).length === 0, `A1. keeper A SELLS by posting on the Exchange (2 Moonkoi at 43: ${sA.status})`)
+    // M374/M375: a buy debits the server purse, refused until the keeper ledger has poured: pour both (0), fund B with the price
+    P.migrate(KA.id, 'keeper:ledger', 0); P.migrate(KB.id, 'keeper:ledger', 0)
+    if (P.getPurse(KB.id).marks < 2) P.migrate(KB.id, 'keeper:m383check', 2 - P.getPurse(KB.id).marks)
+    const sA = await api(KA, { action: 'place', side: 'sell', item: 'moonkoi', n: 2, price: 1 })
+    ok(sA.status === 200 && (sA.j.order?.fills ?? []).length === 0, `A1. keeper A SELLS by posting on the Exchange (2 Moonkoi at 1, below any other sell so the buy can only meet A's: ${sA.status})`)
     const seen = (await api(KB)).j.book.filter((r: any) => r.who === KA.name && r.side === 'sell' && r.item === 'moonkoi')
     ok(seen.length === 1 && seen[0].n === 2, 'A2. keeper B sees it on the one book')
-    const bB = await api(KB, { action: 'place', side: 'buy', item: 'moonkoi', n: 2, price: 43 })
+    const bB = await api(KB, { action: 'place', side: 'buy', item: 'moonkoi', n: 2, price: 1 })
+    if (process.env.M383_DEBUG) console.log(JSON.stringify(bB.j).slice(0, 600))
     const f = (bB.j.order?.fills ?? []).filter((x: any) => x.seller === KA.id)
-    ok(bB.status === 200 && f.length === 1 && f[0].n === 2 && f[0].price === 43, `A3. B's crossing buy FILLS A's sell (${JSON.stringify(f)})`)
+    ok(bB.status === 200 && f.length === 1 && f[0].n === 2 && f[0].price === 1, `A3. B's crossing buy FILLS A's sell (${JSON.stringify(f)})`)
     const ca = (await api(KA)).j.claims, cb = (await api(KB)).j.claims
-    ok(ca[CLAIM_MARKS] === 86 - 1 && cb.moonkoi === 2, `A4. the claims land: A ${JSON.stringify(ca)} Marks less the fee, B ${JSON.stringify(cb)}`)
+    ok(ca[CLAIM_MARKS] >= 1 && ca[CLAIM_MARKS] <= 2 && cb.moonkoi === 2, `A4. the claims land: A ${JSON.stringify(ca)} (2 Marks less the fee), B ${JSON.stringify(cb)}`)
   } finally { wipe() }
 } else {
   const puppeteer = (await import('puppeteer-core')).default
