@@ -79,7 +79,7 @@ try {
   { const b = h1.bodies[0]; await aimAt(p, b.x, b.z, 1.2).catch(() => {}); await sleep(1500); await shot('m131-horde.png') }
   const s0 = h1?.hordes?.[0]?.s, c0 = h1?.clock
   await p.evaluate(() => { (window as any).__ather.combat().__m131 = 1 })
-  for (let i = 0; i < 6; i++) { await sleep(2000); console.log('   (drift) ' + JSON.stringify(await p.evaluate(() => { const A = (window as any).__ather, C = A.combat(), r = A.roots?.(); return { same: C.__m131 === 1, clock: +(C.clock ?? 0).toFixed(1), hp: C.keeper.hp, zone: A.zone?.(), hordes: r?.hordes?.length, bodies: r?.bodies?.map((b: any) => `${b.v ?? 'p'}:${b.hp}:${b.state}`).join(',') } }))) }
+  for (let i = 0; i < 6; i++) { await sleep(2000); console.log('   (drift) ' + JSON.stringify(await p.evaluate(() => { const A = (window as any).__ather, C = A.combat(), r = A.roots?.(); const K = A.state(); return { same: C.__m131 === 1, kx: Math.round(K.px ?? K.x), kz: Math.round(K.pz ?? K.z), n: C.hollows.length, clock: +(C.clock ?? 0).toFixed(1), hp: C.keeper.hp, zone: A.zone?.(), hordes: r?.hordes?.length, bodies: r?.bodies?.map((b: any) => `${b.v ?? 'p'}:${b.hp}:${b.state}`).join(',') } }))) }
   const h2 = await R(), s1 = h2?.hordes?.[0]?.s, c1 = h2?.clock
   // (the sim clock, not the wall: swiftshader runs the sim slower than real time)
   ok(typeof s0 === 'number' && typeof s1 === 'number' && Math.abs(s1 - s0) > 0.5, `   it drifts along the rim (anchor ${s0?.toFixed?.(1)} -> ${s1?.toFixed?.(1)} m along it in ${(c1 - c0).toFixed(1)} sim s)`)
