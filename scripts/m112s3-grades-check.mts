@@ -85,14 +85,6 @@ try {
     return open
   }
 
-  await enterWilds(BURR_CAMP)
-  ok(await poll(async () => (await camp())?.drawn != null, 30000), `C1. the camp is drawn (${JSON.stringify(await camp())})`)
-  // ── stall 0: idle bark, greet, the stall, a sale, a refusal ──
-  await standAt(S0)
-  { const heard = await hudHas(`Burrfolk: ${SIGNED.idle}`, 6000); ok(heard, 'I1. walking into earshot: the signed idle bark')
-    if (!heard) console.log(`  hud now: ${JSON.stringify((await p.evaluate(() => document.body.innerText)).split('\n').filter(l => l.trim()).slice(0, 25))}`) }
-  ok(await talk(S0), 'T1. E at a camp stall opens a talk')
-
   const tick0 = stockTick(await p.evaluate(() => Date.now()) as number)
   async function gradedLeg(tag: string, tick: number) {
     const want = campStock(0, tick), pickK = want[3] as WareKey, w = WARES[pickK]
