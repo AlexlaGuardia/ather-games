@@ -128,6 +128,35 @@ export function dressBenji(k: KeeperBody) {
     put(h, SPH, C.skin, [m.position.x - s * sx * 0.78, m.position.y - sy * 0.25, m.position.z + sz * 0.55], [sx * 0.24, sy * 0.3, sz * 0.3], undefined, false)   // the thumb
     put(h, new THREE.CylinderGeometry(1, 0.8, 1, 14, 1, true), C.glove, [m.position.x, m.position.y + sy * 0.85, m.position.z], [sx * 1.02, sy * 0.4, sz * 1.02], undefined, false)   // the cuff
   }
+  // M385 s4 ARMS (LOCKED: shirt sleeves under the closed waistcoat, rolled at the elbow, bare forearms down into the gloves).
+  // The keeper rig floats its hands (no arms), so the gloves hung in the air beside him. Two pieces per arm so the idle bob
+  // never tears them: the SLEEVE rides the body (shoulder, under the cap, to a rolled cuff at the elbow), the FOREARM rides the
+  // hand (from inside that rolled cuff down into the glove's cuff), so the hand drags its own forearm and the overlap hides the join.
+  const UP = new THREE.Vector3(0, 1, 0)
+  const limb = (host: THREE.Object3D, a: THREE.Vector3, b: THREE.Vector3, rA: number, rB: number, color: string, name: string) => {
+    const d = b.clone().sub(a), len = d.length()
+    const m = put(host, new THREE.CylinderGeometry(rB, rA, len, 12), color, [(a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2], [1, 1, 1])
+    m.quaternion.setFromUnitVectors(UP, d.normalize()); (host.children[host.children.length - 1] as THREE.Mesh).quaternion.copy(m.quaternion); m.name = name
+    return m
+  }
+  const arms: Record<string, { shoulder: number[]; elbow: number[]; wrist: number[] }> = {}
+  for (const name of ['hand-l', 'hand-r'] as const) {
+    const h = g.getObjectByName(name); if (!h) continue
+    const s = name === 'hand-l' ? 1 : -1, side = name.slice(-1), sy = (h.children[0] as THREE.Mesh).scale.y
+    const [sx0, sy0, sz0] = at(0.86, s * Math.PI / 2, 0.82)
+    const S = new THREE.Vector3(sx0, sy0, sz0 - 0.01)                    // the shoulder, inside the torso's side (the cap covers it)
+    const W = h.position.clone().add(new THREE.Vector3(0, sy * 0.9, 0))  // the glove cuff's mouth, in the body's (= figure's) frame
+    const E = S.clone().lerp(W, 0.5).add(new THREE.Vector3(s * 0.015, 0, 0.01))
+    const sleeve = limb(body, S, E, 0.05, 0.047, C.shirt, `sleeve-${side}`)
+    const roll = put(body, new THREE.CylinderGeometry(0.056, 0.056, 0.04, 12), C.shirt, [E.x, E.y, E.z], [1, 1, 1]); roll.quaternion.copy(sleeve.quaternion)
+    ;(body.children[body.children.length - 1] as THREE.Mesh).quaternion.copy(sleeve.quaternion); roll.name = `roll-${side}`
+    // the forearm in the hand's own frame (the hand group carries no rotation or scale: a plain offset)
+    const Eh = E.clone().add(S.clone().sub(E).normalize().multiplyScalar(0.03)).sub(h.position), Wh = W.clone().sub(h.position)
+    limb(h, Eh, Wh, 0.04, 0.034, C.skin, `forearm-${side}`)
+    const r3 = (v: THREE.Vector3) => [v.x, v.y, v.z].map(n => Math.round(n * 1000) / 1000)
+    arms[side] = { shoulder: r3(S), elbow: r3(E), wrist: r3(W) }
+  }
+  g.userData.benjiArms = arms
   // TALL LACED BOOTS: a shaft up from each foot, a turned cuff at the top, lace crosses down the front (LOCKED)
   for (const name of ['foot-l', 'foot-r'] as const) {
     const f = g.getObjectByName(name); if (!f) continue

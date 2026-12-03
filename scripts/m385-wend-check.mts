@@ -51,6 +51,9 @@ const ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`)
     const bj: any = await p.evaluate(() => (window as any).__benji ?? null)
     ok(bj?.keeper === true, `3. Benji is the KEEPER-BUILT model, not the folk stand-in (${JSON.stringify(bj)})`)
     ok(typeof bj?.strixenX === 'number' && bj.strixenX > 0, `4. Strixen rides his LEFT shoulder (x ${bj?.strixenX})`)
+    // M385 s4: his ARMS (sleeve shoulder -> elbow, forearm elbow -> glove) are on the deployed model, both sides, spanning down to the glove
+    const arm = (k: 'l' | 'r') => { const a = bj?.arms?.[k]; return !!a && a.shoulder[1] > a.elbow[1] && a.elbow[1] > a.wrist[1] && a.shoulder[1] - a.wrist[1] > 0.3 && Math.sign(a.wrist[0]) === (k === 'l' ? 1 : -1) }
+    ok(arm('l') && arm('r'), `4b. Benji's arms span shoulder to glove, both sides (${JSON.stringify(bj?.arms)})`)
     const front = toWorld(BENJI_X, COUNTER.z + 1.5), ahead = toWorld(BENJI_X, COUNTER.z - 2)
     await tp(front, ahead)
     let prompt = ''

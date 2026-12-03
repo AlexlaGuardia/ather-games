@@ -47,6 +47,24 @@ ok(owlColours.has(BENJI_COLOR.owl.toLowerCase()), 'Strixen is drawn')
 // every toon piece shares ONE ramp (the keeper's), so the merge folds them into the keeper's own draws
 const ramps = new Set<string>(); g.traverse(o => { const m = (o as THREE.Mesh).material as THREE.MeshToonMaterial; if (m?.isMeshToonMaterial) ramps.add(m.gradientMap?.uuid ?? 'none') })
 ok(ramps.size === 1 && !ramps.has('none'), `one toon ramp (${ramps.size})`)
+// M385 s4: ARMS (LOCKED: shirt sleeves + bare forearms into the gloves). Measured off the real meshes in the figure's frame:
+// each sleeve starts at the torso's shoulder, each forearm ends inside its glove's cuff, and sleeve + forearm meet at the elbow
+g.updateMatrixWorld(true)
+const torsoBox = new THREE.Box3().setFromObject(g.getObjectByName('body')!.children[0])
+for (const side of ['l', 'r'] as const) {
+  const sl = g.getObjectByName(`sleeve-${side}`), fa = g.getObjectByName(`forearm-${side}`), hd = g.getObjectByName(`hand-${side}`)!
+  ok(!!sl && sl.parent?.name === 'body' && (sl as THREE.Mesh).isMesh, `sleeve-${side} on the body`)
+  ok(!!fa && fa.parent === hd, `forearm-${side} rides hand-${side} (so the bob never tears it)`)
+  if (!sl || !fa) continue
+  ok(((sl as THREE.Mesh).material as THREE.MeshToonMaterial).color.getHexString() === BENJI_COLOR.shirt.slice(1).toLowerCase(), `sleeve-${side} is the shirt`)
+  const sb = new THREE.Box3().setFromObject(sl), fb = new THREE.Box3().setFromObject(fa), glove = new THREE.Box3().setFromObject(hd.children[0])
+  const s = side === 'l' ? 1 : -1, edge = s > 0 ? torsoBox.max.x : -torsoBox.min.x, slIn = s > 0 ? sb.min.x : -sb.max.x
+  ok(sb.max.y > torsoBox.min.y + (torsoBox.max.y - torsoBox.min.y) * 0.8 && slIn < edge, `sleeve-${side} starts at the shoulder (top ${sb.max.y.toFixed(3)}, inner ${slIn.toFixed(3)} < torso edge ${edge.toFixed(3)})`)
+  ok(fb.min.y < glove.max.y && fb.min.y > glove.min.y, `forearm-${side} reaches into the glove (bottom ${fb.min.y.toFixed(3)} in ${glove.min.y.toFixed(3)}..${glove.max.y.toFixed(3)})`)
+  ok(fb.max.y > sb.min.y, `sleeve-${side} and forearm-${side} meet at the elbow (forearm top ${fb.max.y.toFixed(3)} > sleeve bottom ${sb.min.y.toFixed(3)})`)
+  ok(sb.max.y - fb.min.y > 0.3, `the arm spans shoulder to glove (${(sb.max.y - fb.min.y).toFixed(3)} m)`)
+}
+ok(!!g.userData.benjiArms?.l && !!g.userData.benjiArms?.r, 'arm probe recorded')
 // the rig: merge, then pose moves the hands
 mergeKeeper(k)
 let meshes = 0; g.traverse(o => { if ((o as THREE.Mesh).isMesh) meshes++ })

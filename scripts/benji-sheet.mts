@@ -34,7 +34,7 @@ try {
     const cell = (x: number, y: number, w: number, h: number, s: any, cam: any, bg = '#d9cdb3') => { s.background = new THREE.Color(bg); cam.aspect = w / h; cam.updateProjectionMatrix(); r.setViewport(x + OX, H - y - h, w, h); r.setScissor(x + OX, H - y - h, w, h); r.render(s, cam) }
     // ── row 1: the turnaround ──
     const hgt = k0.height, views: [string, number][] = [['Front', 0], ['3/4', -0.7], ['Side (his left, Strixen)', -Math.PI / 2], ['Back', Math.PI]]
-    label(16, 10, 'BENJI, grown (M385 s2): the keeper model matched to the LOCKED front', `left: the LOCKED art (Alex 12-03) · Strixen on his LEFT shoulder · keeper rig: buildKeeper + mergeKeeper, ${draws} meshes after merge · height ${hgt.toFixed(2)} m`, 18)
+    label(16, 10, 'BENJI, grown (M385 s2 + s4 arms): the keeper model matched to the LOCKED front', `left: the LOCKED art (Alex 12-03) · Strixen on his LEFT shoulder · keeper rig: buildKeeper + mergeKeeper, ${draws} meshes after merge · height ${hgt.toFixed(2)} m`, 18)
     views.forEach(([name, yaw], i) => {
       const s = new THREE.Scene(); light(s); const k = benji(); k.group.rotation.y = yaw; s.add(k.group)
       const gr = new THREE.Mesh(new THREE.CircleGeometry(0.6, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#c4b696' })); s.add(gr)

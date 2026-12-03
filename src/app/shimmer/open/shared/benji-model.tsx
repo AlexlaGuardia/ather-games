@@ -18,7 +18,9 @@ export function BenjiModel({ seed = 0, idle }: { seed?: number; idle?: IdleSpec 
   useEffect(() => {
     // read-only probe (scripts/m385-benji-check.mts): the keeper-built Benji is on screen, and which shoulder Strixen rides
     const owl = body.group.getObjectByName('strixen')
-    ;(window as unknown as { __benji?: unknown }).__benji = { keeper: true, height: Math.round(body.height * 1000) / 1000, strixenX: owl ? Math.round(owl.position.x * 1000) / 1000 : null }
+    ;(window as unknown as { __benji?: unknown }).__benji = { keeper: true, height: Math.round(body.height * 1000) / 1000, strixenX: owl ? Math.round(owl.position.x * 1000) / 1000 : null,
+      // M385 s4: his arms (sleeve on the body, forearm on each hand), shoulder / elbow / wrist in his own frame
+      arms: body.group.userData.benjiArms ?? null }
     return () => { disposeMergedKeeper(body.group); body.group.clear(); delete (window as unknown as { __benji?: unknown }).__benji }
   }, [body])
   const face = useNpcFace('benji', false, idle ?? null, seed)
