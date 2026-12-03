@@ -20,7 +20,7 @@ import { tradeSound } from './ui-sounds'   // M339: shop-buy / shop-sell / shop-
 import { getInv } from './bag'
 import { HearthFrame, H, hearthDisplay, HearthButton, HearthTabs, Well, HearthBadge } from '../../ui/hearth'
 import { itemDef } from './inventory'
-import { shortBy, needLabel, SHOP_LABEL, CART_LABEL, affordable, maxQty, roomFor, clampQty, addToCart, setLineQty, removeLine, cartTotal, checkoutCart, type CartEngine, type CartLine, QTY_CAP } from './shop-grid-model'
+import { shortBy, needLabel, SHOP_LABEL, CART_LABEL, affordable, maxQty, roomFor, clampQty, addToCart, setLineQty, removeLine, cartTotal, checkoutCart, WHY_LABEL, whyToast, coinWord, type CartEngine, type CartLine, QTY_CAP } from './shop-grid-model'
 import { QtyCounter } from './qty-counter'
 import { isAlcPotion, effectOf } from '../ather/alchemy-set'
 
@@ -105,11 +105,16 @@ export function ShopGrid<S>({ title, dataPanel, dataShop, keeper, intro, money, 
   const buyMax = useMemo(() => (tab === 'buy' ? maxOf(it) : 0), [tab, it?.id, lines, purse, invNow])   // eslint-disable-line react-hooks/exhaustive-deps
   const add = () => { if (!it || buyMax < 1) return; setLines(addToCart(lines, it.id, clampQty(qty, buyMax))); setCartMsg(null); setQty(1) }
   const checkout = () => {
-    if (!engine || !lines.length) return
+    if (!engine) return
+    if (!lines.length) { setCartMsg(CART_LABEL.nothing(WHY_LABEL.empty)); return }
     trade.current = { kind: 'buy', purse, inv: getInv() }
     const r = checkoutCart(engine.start(), lines, engine.step)
     if (r.ok) { engine.commit(r.s, lines); setLines([]); setCartMsg(null) }
-    else { const name = buy?.find(i => i.id === r.at)?.name; setCartMsg(CART_LABEL.nothing(`${name ? `${name}: ` : ''}${r.why}`)) }
+    else {
+      const name = buy?.find(i => i.id === r.at)?.name ?? ''
+      const upto = lines.slice(0, lines.findIndex(l => l.id === r.at) + 1)
+      setCartMsg(CART_LABEL.nothing(whyToast(r.why, { coin: coinWord(money), name, over: cartTotal(upto, priceOf) > purse })))
+    }
     setTick(x => x + 1)
   }
   const msg = cartMsg ?? shopMsg

@@ -25,6 +25,10 @@ const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag(
 mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
+// W1 (signed lark 12-03b MAIN, read from the canon file): 'Not enough {coin} for the {name}.' after 'Nothing bought. '
+const W1 = (() => { const t = readFileSync('/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-03b.md', 'utf8').split('\n').map(l => l.match(/^\| W1 \|[^|]*\| `([^`]+)` \|/)).find(Boolean)
+  if (!t) throw new Error('W1 row missing in the canon file'); return t[1] })()
+const w1ok = (m: string, coin: string) => { const [a, b] = W1.replace('{coin}', coin).split('{name}'), pre = `Nothing bought. ${a}`; return m.startsWith(pre) && m.endsWith(b) && m.length > pre.length + b.length && !m.slice(pre.length, m.length - b.length).includes(':') }
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
 const tiles = (JSON.parse(readFileSync('public/open/wilds/tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number }[] }).tiles
 const S0 = CAMP_POSTS[0], KA = CAMP_STOCK[0][0], KB = CAMP_STOCK[0][2]
@@ -113,7 +117,7 @@ try {
   { const c = await cartState(G); ok(c?.total === total + PB.price && c.total > DEWLS, `K2b. the cart is over the purse (${JSON.stringify(c)}, purse ${DEWLS})`) }
   ok(await btn(G, '[data-checkout] button'), 'K2c. Pay pressed'); await sleep(800)
   { const m = await msg(G), d = await countIn('dewl'), a = await countIn(PA.product.id), b = await countIn(PB.product.id)
-    ok(m.startsWith('Nothing bought.') && d === d0 && a === a0 && b === b0 && (await cartState(G))?.n === 2, `K2. over budget refused, NOTHING moved (msg "${m}", dewls ${d0}->${d}, ${a0}->${a}, ${b0}->${b})`) }
+    ok(w1ok(m, 'dewls') && d === d0 && a === a0 && b === b0 && (await cartState(G))?.n === 2, `K2. over budget refused, NOTHING moved (msg "${m}", dewls ${d0}->${d}, ${a0}->${a}, ${b0}->${b})`) }
   await arrow(G, `[data-cart-line="${KB}"] [data-qty-dec]`); await sleep(300)
   ok(await btn(G, '[data-checkout] button'), 'K3a. Pay pressed'); await sleep(300)
   ok(await poll(async () => (await countIn('dewl')) === d0 - total && (await countIn(PA.product.id)) === a0 + QA * PA.product.n && (await countIn(PB.product.id)) === b0 + QB * PB.product.n, 8000),
@@ -140,7 +144,7 @@ try {
   const m0 = await marks(), sa0 = await countIn(SA.id), sb0 = await countIn(SB.id)
   await arrow(H, `[data-cart-line="${SA.id}"] [data-qty-inc]`); await sleep(300)
   await btn(H, '[data-checkout] button'); await sleep(800)
-  { const m = await msg(H); ok(m.startsWith('Nothing bought.') && (await marks()) === m0 && (await countIn(SA.id)) === sa0 && (await countIn(SB.id)) === sb0, `S2. over-budget cart refused, purse + bag untouched ("${m}", marks ${m0}->${await marks()})`) }
+  { const m = await msg(H); ok(w1ok(m, 'Marks') && (await marks()) === m0 && (await countIn(SA.id)) === sa0 && (await countIn(SB.id)) === sb0, `S2. over-budget cart refused, purse + bag untouched ("${m}", marks ${m0}->${await marks()})`) }
   await arrow(H, `[data-cart-line="${SA.id}"] [data-qty-dec]`); await sleep(300)
   await btn(H, '[data-checkout] button')
   ok(await poll(async () => (await marks()) === m0 - SA.price * 2 - SB.price && (await countIn(SA.id)) === sa0 + 2 * SA.n && (await countIn(SB.id)) === sb0 + SB.n, 8000),

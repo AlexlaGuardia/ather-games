@@ -1,7 +1,7 @@
 // BETA M381 (Alex 12-03): the store counter + cart, and dewls stacking to 999. Run: npx tsx src/app/shimmer/open/shared/shop-cart.test.ts
 // Pins: the counter clamps 1..max; MAX = min(afford, room, stock); checkout is ALL OR NOTHING (a refusal mid-cart returns the
 // untouched start state, on the real camp-stall rule too); dewls stack to 999 and nothing else moved with them.
-import { clampQty, maxQty, addToCart, setLineQty, removeLine, cartTotal, checkoutCart, roomFor, boughtLine, QTY_CAP, CART_LABEL, type Step } from './shop-grid-model'
+import { clampQty, maxQty, addToCart, setLineQty, removeLine, cartTotal, checkoutCart, roomFor, WHY_LABEL, whyToast, coinWord, boughtLine, QTY_CAP, CART_LABEL, type Step } from './shop-grid-model'
 import { existsSync } from 'node:fs'
 import { newInv, give, countOf, itemDef, OPEN_ITEMS, type Inv } from './inventory'
 import { DEWL } from '../ather/dewl'
@@ -100,6 +100,27 @@ ok(Object.entries(OPEN_ITEMS).filter(([id, d]) => id !== DEWL && d.stack === 999
     ok(rows.get('S1') === CART_LABEL.add && rows.get('S2') === CART_LABEL.checkout && rows.get('S3') === CART_LABEL.max && rows.get('S4') === CART_LABEL.cart
       && rows.get('S5') === CART_LABEL.total && rows.get('S6') === CART_LABEL.remove && rows.get('S7') === CART_LABEL.nothing('{why}'), `CART_LABEL = the signed S1-S7 MAIN strings (${[...rows.values()].join(' | ')})`)
   } else console.log('(canon file absent here: label pin skipped)')
+}
+
+// ── S7 why-variants W1-W4 (M381): each trigger maps onto its signed row, at the one place ──
+const dw = (n: number) => `${n} ${n === 1 ? 'dewl' : 'dewls'}`, mk = (n: number) => `${n.toLocaleString()} Marks`
+ok(coinWord(dw) === 'dewls' && coinWord(mk) === 'Marks', `coin word from the shop's own formatter (${coinWord(dw)}, ${coinWord(mk)})`)
+ok(whyToast('Not enough on hand.', { coin: 'dewls', name: 'Salve', over: true }) === 'Not enough dewls for the Salve.', 'W1: purse short (dewls)')
+ok(whyToast('It costs 90 Marks. You have 3.', { coin: 'Marks', name: 'Spike', over: true }) === 'Not enough Marks for the Spike.', 'W1: purse short (Marks, the shop rule words dropped)')
+ok(whyToast('Your bag is full. Make room for the Salve.', { coin: 'dewls', name: 'Salve', over: false }) === 'Your bag is full.', 'W2: burrfolk full')
+ok(whyToast('No room in the bag for the bundle.', { coin: 'Marks', name: 'B', over: false }) === 'Your bag is full.', 'W2: no room in the bag')
+ok(whyToast('No room in the bag.', { coin: 'Marks', name: 'B', over: true }) === 'Your bag is full.', 'W2 wins over a short purse')
+ok(whyToast('Not sold here.', { coin: 'Marks', name: 'B', over: false }) === 'Not sold here.', 'W3: not sold here')
+ok(whyToast('Already yours.', { coin: 'Marks', name: 'B', over: false }) === 'Already yours.', 'an unmapped reason keeps the shop words')
+ok(WHY_LABEL.empty === 'The basket is empty.', 'W4 string')
+{
+  const f = '/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-03b.md'
+  if (existsSync(f)) {
+    const w = new Map<string, string>()
+    for (const l of readFileSync(f, 'utf8').split('\n')) { const m = l.match(/^\| (W[1-4]) \|[^|]*\| `([^`]+)`[^|]*\|/); if (m) w.set(m[1], m[2]) }
+    ok(w.size === 4 && w.get('W1') === 'Not enough {coin} for the {name}.' && WHY_LABEL.short('{coin}', '{name}') === w.get('W1'), 'W1 = canon MAIN')
+    ok(w.get('W2') === WHY_LABEL.full && w.get('W3') === WHY_LABEL.notSold && w.get('W4') === WHY_LABEL.empty, 'W2-W4 = canon MAIN')
+  }
 }
 
 console.log(`shop-cart: ${passes} pass, ${fails} fail`)

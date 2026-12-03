@@ -99,6 +99,26 @@ export const CART_LABEL = {
   nothing: (why: string) => `Nothing bought. ${why}`.trim(),
 } as const
 
+/** M381 S7 why-variants W1-W4: SIGNED lark batch 12-03b MAIN. {coin} = the shop's currency word, {name} = the first item that refused. */
+export const WHY_LABEL = {
+  short: (coin: string, name: string) => `Not enough ${coin} for the ${name}.`,
+  full: 'Your bag is full.',
+  notSold: 'Not sold here.',
+  empty: 'The basket is empty.',
+} as const
+
+/** the shop's currency word from its own formatter ("2 Marks" -> "Marks", "2 dewls" -> "dewls") */
+export const coinWord = (money: (n: number) => string): string => money(2).replace(/[\d.,\s]+/g, ' ').trim()
+
+/** ONE place that maps any shop's own refusal onto W1-W3 (W4 = empty cart, no refusal). `over` = the cart's cost up to and including the
+ *  refused line is past the purse. A reason that is none of them (Already yours., a contract clash) keeps the shop's own words. */
+export function whyToast(why: string, o: { coin: string; name: string; over: boolean }): string {
+  if (/\broom\b|\bfull\b/i.test(why)) return WHY_LABEL.full
+  if (why.trim() === WHY_LABEL.notSold) return WHY_LABEL.notSold
+  if (o.over && o.name) return WHY_LABEL.short(o.coin, o.name)
+  return why
+}
+
 /** the shop labels: SIGNED lark batch 11-30c (S3-S5, S7, S8, S10); the rest kept */
 export const SHOP_LABEL = {
   buy: 'Buy',
