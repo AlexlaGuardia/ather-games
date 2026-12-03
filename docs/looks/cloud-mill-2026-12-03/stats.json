@@ -1,0 +1,54 @@
+{
+ "A": {
+  "tower_top_m": 39.5,
+  "mill_tris": 3994,
+  "mill_net_tris_wireframe": 2860,
+  "shed_tris": 494,
+  "materials": [
+   "cloth",
+   "cord",
+   "crete",
+   "crete_dk",
+   "net",
+   "shingle",
+   "wood",
+   "wood_dk"
+  ],
+  "keeper_m": 1.713
+ },
+ "B": {
+  "tower_top_m": 37.0,
+  "mill_tris": 5594,
+  "mill_net_tris_wireframe": 4768,
+  "shed_tris": 554,
+  "materials": [
+   "cloth",
+   "cord",
+   "crete",
+   "crete_dk",
+   "glass",
+   "net",
+   "shingle",
+   "wood",
+   "wood_dk"
+  ],
+  "keeper_m": 1.713
+ },
+ "C": {
+  "tower_top_m": 31.0,
+  "mill_tris": 5972,
+  "mill_net_tris_wireframe": 5608,
+  "shed_tris": 1082,
+  "materials": [
+   "cloth",
+   "cord",
+   "crete",
+   "crete_dk",
+   "net",
+   "shingle",
+   "wood",
+   "wood_dk"
+  ],
+  "keeper_m": 1.713
+ }
+}
