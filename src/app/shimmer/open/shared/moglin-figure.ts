@@ -337,3 +337,11 @@ export function plainMoglinFigure(tone: { fur: string; light: string }): MoglinF
   if (!f) { f = build({ fur: tone.fur, light: tone.light, eye: PLAIN_EYE }, bare(tone.light)); plainMade.set(key, f) }
   return f
 }
+
+// ── BETA M385 s3: a Moglin with a look of its own OUTSIDE the Glade (Wend, wend-look.ts) builds on this same body and kit ─────
+/** a look: its girth, leg swing, what its paws hold (or a fixed paw pose), its clothes on the body, what it wears on the head */
+export type MoglinLookSpec = Look
+/** the body every look shares, built with the bench's dials; colours = its coat + eyes */
+export const buildMoglinLook = (C: { fur: string; light: string; eye: string }, L: MoglinLookSpec): MoglinFigure => build(C, L)
+/** the kit the Glade's looks are dressed with: the head surface S(yaw, lat, lift), the torso helpers, the stock shapes */
+export const MOGLIN_KIT = { S, at, slice, grow, cloth, stitch, toggle, tassel, lock, ball, bow, ROUND, NUB, BALL, ZS, INK, HC, headEye: () => ({ EA: 0.47 + dz.eyeGap, EB: 0.03 + dz.eyeLift, K: dz.eye }) } as const

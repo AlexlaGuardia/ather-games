@@ -14,12 +14,15 @@ import { tradeBuilding, setSettlementBoxes } from './settlement-lots'
 import type { Box } from '../terrain-world'
 import { STONE, hallParts } from './lingston-parts'   // M293 s5
 import { mergeStatic, staticMaterial } from '../shared/static-merge'
-import { LINGSTON, SQUARE_HALF, HALL, COUNTER, ATTENDANT_X, ATTENDANT_Z, DAIS, CLOCKTOWER, EXCHANGE_NAME, toWorld, frontageLots, ATC, KEPT_GOLD, BENJI_X, atcWorld, keptLanterns, clockHands } from './lingston'
+import { LINGSTON, SQUARE_HALF, HALL, COUNTER, ATTENDANT_X, ATTENDANT_Z, DAIS, CLOCKTOWER, EXCHANGE_NAME, toWorld, frontageLots, ATC, KEPT_GOLD, BENJI_X, WEND_X, WEND_Z, atcWorld, keptLanterns, clockHands } from './lingston'
 import { GreenDressing } from './green-view'   // M383 s1: the ATC's Green = a keeper's centre Green, gold-kerbed
 import { BenjiModel } from '../shared/benji-model'   // M385 s2: Benji built as a keeper (his LOCKED look), replaces the M383 folk stand-in
+import { WendModel } from '../shared/wend-model'   // M385 s3: Wend beside Benji at the counter (design-briefs/wend.md)
 import { IDLE_COUNTER } from '../shared/npc-idle'   // M229 s2
 
 const WOOD = '#6b4a30'   // M293 s5: STONE / STONE_DK / ROOF moved to lingston-parts.ts with the merged hall
+/** M385 s3: Wend's life at the counter: small side steps only, so his paws stay on it and he never crowds Benji */
+const WEND_IDLE = { ...IDLE_COUNTER, r: 0.18 }
 /** the attendants' ids (nameless; only their fur tone hashes off these) */
 export const ATTENDANT_IDS = ['lingston-attendant-0', 'lingston-attendant-1', 'lingston-attendant-2'] as const
 
@@ -143,14 +146,20 @@ export function LingstonHall({ ground }: { ground: (x: number, z: number) => num
     // M383 s1 check probe (READ only): what of the ATC stands in the scene: the Green, the framed spiral, the lanterns, Benji, the clock's hands
     const atc = () => {
       let green = false, lanterns = 0, benji = false, kerb = 0, minute: number | null = null
+      let bj: THREE.Object3D | null = null, wd: THREE.Object3D | null = null   // M385 s3: Wend beside Benji
       scene.traverse(o => {
+        if (o.userData?.benji) bj = o
+        if (o.userData?.wend) wd = o
         if (o.userData?.atcGreen) green = true
         if (typeof o.userData?.keptLanterns === 'number') lanterns = o.userData.keptLanterns
         if (o.userData?.benji) benji = true
         if (o.userData?.lingstonClock) minute = (o.children[1] as THREE.Object3D | undefined)?.rotation.z ?? null
         if (o.userData?.green && o.parent?.userData?.atcGreen) kerb = o.children.length
       })
-      return { green, kerb, lanterns, benji, minute }
+      const wp = (wd as THREE.Object3D | null)?.localToWorld(new THREE.Vector3(0, 0.6, 0)), bp = (bj as THREE.Object3D | null)?.localToWorld(new THREE.Vector3(0, 0.6, 0))
+      const ndc = wp?.clone().project(camera)
+      const wend = wp ? { onScreen: !!ndc && Math.abs(ndc.x) <= 1 && Math.abs(ndc.y) <= 1 && ndc.z < 1, ndc: ndc ? [+ndc.x.toFixed(3), +ndc.y.toFixed(3)] : null, fromBenji: bp ? +wp.distanceTo(bp).toFixed(3) : null } : null
+      return { green, kerb, lanterns, benji, minute, wend }
     }
     g.__ather = { ...(g.__ather ?? {}), lingstonSight: sight, lingstonAtc: atc }
     return () => { if (g.__ather?.lingstonSight === sight) { delete g.__ather!.lingstonSight; delete g.__ather!.lingstonAtc } }
@@ -182,6 +191,10 @@ export function LingstonHall({ ground }: { ground: (x: number, z: number) => num
         {/* M383 s1: BENJI at his counter (counter spot BENJI, lingston.ts). M385 s2: his keeper-built model (benji-model.tsx) */}
         <group position={[BENJI_X, daisY, ATTENDANT_Z]} userData={{ attendant: ATTENDANT_X.length, benji: true }}>
           <BenjiModel idle={IDLE_COUNTER} seed={7} />
+        </group>
+        {/* M385 s3: WEND beside him, paws on the counter (not a counter spot: E reaches Benji as before) */}
+        <group position={[WEND_X, daisY, WEND_Z]} userData={{ wend: true }}>
+          <WendModel idle={WEND_IDLE} seed={11} />
         </group>
         {/* M383 s1: the clock runs: its hands on the tower's face (the face itself is in the merged tower) */}
         <group position={[CLOCKTOWER.x, ty + CLOCKTOWER.h - 2, CLOCKTOWER.z + CLOCKTOWER.w / 2 + 0.03]}><ClockHands /></group>

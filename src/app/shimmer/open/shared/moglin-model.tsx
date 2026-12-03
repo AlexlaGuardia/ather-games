@@ -88,12 +88,14 @@ export const moglinBlink = (t: number, seed: number) => ((t + seed) % 3.7) < 0.1
  *  moglinSkinned; the M293 s2 trick), same poses. Garb props (cloth, leather, wood: never metal) ride the joints as ordinary
  *  meshes. M303 s1: the joint dials (head / ear / limb size, ear spread, neck, leg length) scale and turn the joint groups each
  *  frame; the skinned meshes follow their bones, so the triangle count never moves. */
-export function MoglinModel({ action = 'idle', garb = 'none', tone = FUR_TONES[0], speed = 1, seed = 0, figure, faceKey = 'moglin', look, idle }: {
+export function MoglinModel({ action = 'idle', garb = 'none', tone = FUR_TONES[0], speed = 1, seed = 0, figure, faceKey = 'moglin', look, idle, lean = 0, tip = 0 }: {
   action?: MoglinAction; garb?: MoglinGarb; tone?: (typeof FUR_TONES)[number]; speed?: number; seed?: number
   /** a named Moglin's figure (moglin-look-model.tsx); else the plain one in `tone` */
   figure?: MoglinFigure; faceKey?: string; look?: string
   /** M229 s2: stood at a post by its placer: idle life there (npc-idle.ts) */
   idle?: IdleSpec
+  /** M385 s3 (Wend at the counter): a standing lean forward (rad, the body's pitch) and a head tipped to one side (rad) */
+  lean?: number; tip?: number
 }) {
   const f = figure ?? plainMoglinFigure(tone), m = figureMats()
   const j = useRef<Partial<Record<MoglinJoint | 'eyes', THREE.Object3D | null>>>({})
@@ -102,8 +104,8 @@ export function MoglinModel({ action = 'idle', garb = 'none', tone = FUR_TONES[0
   const d = moglinDials(), dial = useRef(d); dial.current = d   // M303 s1: read each render (the bench swaps them live)
   useFrame((_, dt) => {
     const t = (t0.current += Math.min(0.05, dt) * speed), act = face.moving() ? 'waddle' : action, p = holdPose(moglinPose(act, t), f.holds, act), o = j.current, D = dial.current
-    if (o.body) { o.body.rotation.z = p.roll; o.body.position.y = p.bob + legLift(D) }
-    if (o.head) { o.head.rotation.x = p.headPitch; o.head.rotation.z = p.headRoll; o.head.position.y = f.joints.head.at[1] + D.headLift; o.head.scale.setScalar(D.head); face.head(o.head) }
+    if (o.body) { o.body.rotation.z = p.roll; o.body.rotation.x = lean; o.body.position.y = p.bob + legLift(D) }
+    if (o.head) { o.head.rotation.x = p.headPitch; o.head.rotation.z = p.headRoll + tip; o.head.position.y = f.joints.head.at[1] + D.headLift; o.head.scale.setScalar(D.head); face.head(o.head) }
     if (o.earL) { o.earL.rotation.z = earTurn(D, -1, p.earDroop); o.earL.scale.setScalar(D.ear) }
     if (o.earR) { o.earR.rotation.z = earTurn(D, 1, p.earDroop); o.earR.scale.setScalar(D.ear) }
     if (o.armL) { o.armL.rotation.set(p.aL[0], 0, -p.aL[1]); o.armL.scale.set(D.armW, D.armLen, D.armW) }

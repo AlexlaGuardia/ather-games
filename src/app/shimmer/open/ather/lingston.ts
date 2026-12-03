@@ -70,6 +70,9 @@ export const ATTENDANT_X: readonly number[] = [-4.4, -2.2, 3.3]
  *  no Benji model exists yet; he is drawn with the folk (Alkin NPC) builder under his own id. */
 export const BENJI = ATTENDANTS, BENJI_X = 0.55
 export const ATTENDANT_Z = -3.1
+/** M385 s3: WEND beside Benji (CANON design-briefs/wend.md): on Strixen's side of him, close in to the counter so his paws rest on
+ *  its top (the slab's back edge is COUNTER.z - (d + 0.3) / 2 = -2.2). Not a counter spot: E still reaches Benji / the attendants. */
+export const WEND_X = 1.75, WEND_Z = -2.28
 /** the stopped clocktower (a placeholder: a stone tower with a face whose hands do not move) */
 export const CLOCKTOWER = { x: 12, z: -10, w: 3.4, h: 15 } as const
 /** the kit houses (the settlement trade-house blueprints) on the square's edges, each turned to face the square's centre */
