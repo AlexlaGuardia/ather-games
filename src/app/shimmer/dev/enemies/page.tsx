@@ -63,7 +63,7 @@ function Director({ c, mob, act, pooler, ground, dispersals, onAlive }: { c: Ref
       else if (how === 'settle' && h0 && C.roots) { C.roots.settled++; SEEN.deaths++ }
       gone.current = { h: h0, ch }; C.hollows.length = 0; if (ch) C.champ = undefined
     }
-    stepDeath(C, Math.min(dt, 0.05))   // the game's stepCrumbles: the fallen champion's ground crumbling
+    stepDeath(C, Math.min(dt, 0.25))   // the game's stepCrumbles: the fallen champion's ground crumbling (on the wall clock like the act's phases, so a slow box still sees it through)
     if (alive !== s.alive) { s.alive = alive; onAlive(alive) }
     const h = C.hollows[0]
     SEEN.state = mob.id === 'champion' ? `${C.champ?.state}:${C.champ?.root}:${C.champ?.attack ?? ''}${(C.champ?.rouseP ?? 0) > 0.3 ? ':rousing' : ''}`
