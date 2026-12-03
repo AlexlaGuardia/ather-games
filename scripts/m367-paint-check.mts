@@ -52,8 +52,10 @@ async function openEditor() {
 }
 const T = (p: Page, f: string, ...a: unknown[]) => p.evaluate((f, a) => { const t = (window as any).__terrain; const v = t[f]; return typeof v === 'function' ? v(...a) : v }, f, a) as Promise<any>
 const tileRect = (p: Page) => p.evaluate(() => {
-  const c = [...document.querySelectorAll('canvas')].find(c => c.width === c.height && c.width > 200 && c.width < 300) as HTMLCanvasElement | undefined; if (!c) return null
-  const r = c.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height } }) as Promise<{ x: number; y: number; w: number; h: number } | null>
+  // the tile view: the biggest visible square-ish canvas (its pixel size varies by map: the wilds2 tiles are not the Wilds' 251)
+  const cs = [...document.querySelectorAll('canvas')].map(c => ({ c, r: c.getBoundingClientRect() })).filter(o => o.r.width > 200 && Math.abs(o.r.width - o.r.height) < o.r.width * 0.1 && !o.c.closest('[data-testid="overview-wrap"]'))
+  cs.sort((a, b) => b.r.width * b.r.height - a.r.width * a.r.height); const o = cs[0]; if (!o) return null
+  return { x: o.r.left, y: o.r.top, w: o.r.width, h: o.r.height, px: o.c.width } }) as Promise<{ x: number; y: number; w: number; h: number; px: number } | null>
 async function drag(p: Page, r: { x: number; y: number; w: number; h: number }, a: [number, number], b: [number, number]) {
   await p.mouse.move(r.x + a[0] * r.w, r.y + a[1] * r.h); await p.mouse.down()
   for (let k = 1; k <= 12; k++) { await p.mouse.move(r.x + (a[0] + (b[0] - a[0]) * k / 12) * r.w, r.y + (a[1] + (b[1] - a[1]) * k / 12) * r.h); await sleep(60) }
@@ -64,13 +66,16 @@ const click = (p: Page, id: string) => p.evaluate((id: string) => { const b = do
 try {
   // ── A. the brush in the World Builder (wilds2) ──
   let ed = await openEditor()
+  // the editor remembers its last view (Fly + mouse-look): the check paints on the 2D tile map, like a mouse on the Map view
+  const toMap = async (p: Page) => { await p.evaluate(() => { const b = [...document.querySelectorAll('button')].find(b => /^Map \(top-down\)/.test(b.textContent ?? '')); b?.click() }); await sleep(2500) }
+  await toMap(ed)
   ok((await T(ed, 'map')) === 'wilds2' || /Ather v2/.test(await ed.evaluate(() => document.body.innerText)), `A. the builder opens the 'wilds2' map (tile ${await T(ed, 'tile')})`)
   const c0 = await T(ed, 'paintCells') as Record<string, number>
   ok(await click(ed, 'brush-paint'), 'A. the Paint tool is on the tool bar and usable on wilds2')
   await sleep(400)
   ok(await click(ed, 'paint-mode-terrain') && await click(ed, 'paint-sand'), 'A. Terrain mode, Sand')
   ok(!!(await ed.$('[data-testid="paint-panel"]')), 'A. the paint panel shows (Terrain / Paths, types, Eraser, Spray)')
-  const r = await tileRect(ed); ok(!!r, `A. the tile view canvas ${r ? `${r.w.toFixed(0)}x${r.h.toFixed(0)}` : 'missing'}`)
+  const r = await tileRect(ed); ok(!!r && r.w > 200, `A. the tile view canvas ${r ? `${r.w.toFixed(0)}x${r.h.toFixed(0)} css, ${r.px} px` : 'missing'}`)
   if (!r) throw new Error('no tile canvas')
   await ed.screenshot({ path: `${out}/a-before.png` })
   await drag(ed, r, [0.40, 0.45], [0.60, 0.45])
@@ -102,8 +107,13 @@ try {
   await ed.close(); ed = await openEditor()
   const back = await T(ed, 'paintCells') as Record<string, number>
   ok(JSON.stringify(Object.entries(back).sort()) === JSON.stringify(Object.entries(now).sort()), `A. RELOAD: the editor comes back with the same ${Object.keys(back).length} cells`)
-  await click(ed, 'brush-paint'); await sleep(800)
+  await toMap(ed); await click(ed, 'brush-paint'); await sleep(800)
   await ed.screenshot({ path: `${out}/d-reloaded.png` })
+  // the same cells in Fly (the look: flat colour cells over the plain Fly terrain)
+  await ed.evaluate(() => { const b = [...document.querySelectorAll('button')].find(b => /^Fly \(3D\)/.test(b.textContent ?? '')); b?.click() }); await sleep(8000)
+  const fp = await ed.evaluate(() => (window as any).__flyPaint ?? null)
+  ok(!!fp && fp.cells === Object.keys(back).length, `A. Fly draws the paint cells (${fp?.cells ?? 'none'})`)
+  await ed.screenshot({ path: `${out}/e-fly.png` })
   await ed.close()
 
   // ── B. the comic ground reads a paint layer (a fresh keeper's garden, same-page A/B) ──
@@ -120,13 +130,14 @@ try {
   await sleep(8000)
   const yaw = await kp.evaluate(() => (window as any).__ather.state().yaw + Math.PI) as number
   await kp.evaluate((y: number) => (window as any).__ather.look?.(y, -0.5), yaw); await sleep(2500)
+  await dismissStartCard(kp, 10000).catch(() => false)
   ok(await kp.evaluate(() => typeof (window as any).__groundComic?.paint === 'function'), 'B. the comic ground is on (?ground2=comic) with its paint hook')
   const meanLow = async (tag: string) => {
-    await sleep(2500); const b64 = await kp.screenshot({ encoding: 'base64', type: 'png', path: `${out}/e-garden-${tag}.png` }) as string
+    await sleep(2500); const f = `${out}/e-garden-${tag}.png`; await kp.screenshot({ type: 'png', path: f as `${string}.png` }); const b64 = readFileSync(f).toString('base64')
     return kp.evaluate(async (b: string) => {
       const im = new Image(); im.src = 'data:image/png;base64,' + b; await im.decode()
       const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d')!; g.drawImage(im, 0, 0)
-      const d = g.getImageData(Math.round(im.width * 0.3), Math.round(im.height * 0.7), Math.round(im.width * 0.4), Math.round(im.height * 0.2)).data
+      const d = g.getImageData(Math.round(im.width * 0.1), Math.round(im.height * 0.3), Math.round(im.width * 0.8), Math.round(im.height * 0.25))   /* the ground band: above the keeper's held piece, below the HUD */.data
       let r = 0, gg = 0, bb = 0; for (let k = 0; k < d.length; k += 4) { r += d[k]; gg += d[k + 1]; bb += d[k + 2] } const n = d.length / 4
       return [r / n, gg / n, bb / n] }, b64) as Promise<number[]>
   }
