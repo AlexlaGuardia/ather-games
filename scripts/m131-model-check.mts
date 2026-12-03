@@ -76,7 +76,7 @@ try {
     ok(await p.evaluate(() => (window as any).__ather.zone()) === 'wilds' && ((await R())?.bodies?.length ?? 0) > 0, '   (the keeper still in the Wilds by the horde)') }
   const frames = (secs: number) => p.evaluate((secs) => new Promise<any>(res => { const ts: number[] = []; let last = performance.now(); const t0 = last
     const f = () => { const n = performance.now(); ts.push(n - last); last = n; if (n - t0 < secs * 1000) requestAnimationFrame(f); else { ts.sort((a, b) => a - b); const m = (window as any).__rootModel?.()
-      res({ n: ts.length, avg: +(ts.reduce((a, b) => a + b, 0) / ts.length).toFixed(1), p50: +ts[Math.floor(ts.length / 2)].toFixed(1), p95: +ts[Math.floor(ts.length * 0.95)].toFixed(1), calls: m?.calls, tris: m?.frameTris, live: m?.live, onScreen: (window as any).__ather.roots().bodies.length }) } }
+      res({ n: ts.length, avg: +(ts.reduce((a, b) => a + b, 0) / ts.length).toFixed(1), p50: +ts[Math.floor(ts.length / 2)].toFixed(1), p95: +ts[Math.floor(ts.length * 0.95)].toFixed(1), calls: m?.calls, tris: m?.frameTris, live: m?.live, poseMs: m?.poseMs != null ? +m.poseMs.toFixed(3) : null, onScreen: (window as any).__ather.roots().bodies.length }) } }
     requestAnimationFrame(f) }), secs)
   await p.evaluate(() => { const C = (window as any).__ather.combat(); (window as any).__keepUp = setInterval(() => { C.keeper.hp = C.keeper.maxHp }, 100) })
   await look(); const w0 = (await M()).seen.walk; await sleep(4000)
@@ -102,7 +102,9 @@ try {
   // a kill: it settles where it fell (a settling copy drawn ~1.6 s)
   { const s0 = (await M())
     const k = await p.evaluate(() => { const C = (window as any).__ather.combat(), h = C.hollows.find((q: any) => q.root && !q.root.v); if (!h) return null; h.hp = 0; return { x: h.x, z: h.z } })
+    console.log(`   kill: ${JSON.stringify(k)} bodies ${(await R())?.bodies?.length}`)
     if (k) { await sleep(250); await aimAt(p, k.x, k.z, 0.4, 2).catch(() => {}); await sleep(250); await shot('m131-model-settle.png') }
+    await poll(async () => (await M()).settles > s0.settles, 10000); console.log(`   gone: ${JSON.stringify((await M()).gone)}`)
     ok(await poll(async () => (await M()).settles > s0.settles, 10000), `2. SETTLE: the beaten one settles (${(await M()).settles - s0.settles} settling)`)
     ok(await poll(async () => (await M()).seen.settle > s0.seen.settle + 5, 10000), `   settle poses drawn (${(await M()).seen.settle - s0.seen.settle})`)
   }
@@ -118,8 +120,12 @@ try {
     const fGray = await frames(12)
     console.log(`   frame time, GRAYBOX horde: ${JSON.stringify(fGray)}`)
     await shot('m131-graybox-horde.png')
+    console.log(`   pose work (CPU, all model bodies): ${fModel.poseMs} ms/frame`)
     console.log(`   A/B: model avg ${fModel.avg} ms p95 ${fModel.p95} (calls ${fModel.calls}, tris ${fModel.tris}, ${fModel.onScreen} bodies) vs graybox avg ${fGray.avg} ms p95 ${fGray.p95} (calls ${fGray.calls}, tris ${fGray.tris}, ${fGray.onScreen} bodies)`)
-    ok(fModel.avg - fGray.avg < 5, `3. frame time: the model ${(fModel.avg - fGray.avg).toFixed(1)} ms vs the graybox (< 5 ms worse)`)
+    // swiftshader frame time swings 2x between page loads (11-29 note): the steady asserts are draw calls + tris + the model's own CPU work
+    ok(fModel.calls <= fGray.calls + 2 && fModel.tris <= fGray.tris * 1.1, `3. draw calls ${fModel.calls} vs ${fGray.calls}, tris ${fModel.tris} vs ${fGray.tris} (model not heavier)`)
+    ok(fModel.poseMs != null && fModel.poseMs < 2, `   the model's pose work ${fModel.poseMs} ms/frame for ${fModel.live} bodies (< 2 ms)`)
+    console.log(`   frame time (reported, not asserted): model ${fModel.avg} ms vs graybox ${fGray.avg} ms (${(fModel.avg - fGray.avg).toFixed(1)})`)
     void here
   }
   // ── 4. flag off ──

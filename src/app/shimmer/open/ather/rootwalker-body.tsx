@@ -32,7 +32,8 @@ const M = () => mat ??= new THREE.MeshStandardMaterial({ vertexColors: true, rou
 
 /** the beaten ones settling where they fell (the body unmounts the frame the sim drops it) */
 const settles: { x: number; y: number; z: number; yaw: number; at: number }[] = []
-const SEEN = { live: 0, made: 0, settles: 0, calls: 0, tris: 0 }
+const SEEN = { live: 0, made: 0, settles: 0, calls: 0, tris: 0, /** ms of pose work (all bodies) per frame, smoothed */ poseMs: 0, gone: null as null | Record<string, unknown> }
+let poseAcc = 0
 /** ?rootmodel=0: the s1 graybox, for a same-session A/B against the model (a check's frame-time leg) */
 const modelOff = () => typeof window !== 'undefined' && /[?&]rootmodel=0\b/.test(window.location.search)
 if (typeof window !== 'undefined') (window as unknown as { __rootModel?: () => unknown }).__rootModel = () => ({ off: modelOff(), load: load.state, err: load.err ?? null, ...SEEN, tris: ROOT_RIG.tris, frameTris: SEEN.tris, seen: { ...ROOT_POSE_SEEN } })
@@ -54,6 +55,7 @@ function RootwalkerModel({ c, id, geo }: { c: React.MutableRefObject<Combat>; id
     return () => {
       SEEN.live--; stripGeo.dispose(); stripMat.dispose(); rig.mesh.skeleton.dispose()
       const C = c.current, l = last.current   // gone from the sim with one more settled than it last saw: it was beaten here
+      SEEN.gone = { id, inSim: C.hollows.some(h => h.id === id), settled: C.roots?.settled ?? null, saw: l.settled, x: l.x }
       if (!C.hollows.some(h => h.id === id) && (C.roots?.settled ?? 0) > l.settled && Number.isFinite(l.x)) {
         settles.push({ x: l.x, y: l.y, z: l.z, yaw: l.yaw, at: performance.now() / 1000 }); if (settles.length > SETTLE_CAP) settles.shift(); SEEN.settles++
       }
@@ -67,10 +69,12 @@ function RootwalkerModel({ c, id, geo }: { c: React.MutableRefObject<Combat>; id
     l.x = h.x; l.y = h.y; l.z = h.z; l.yaw = h.yaw; l.settled = c.current.roots?.settled ?? 0
     G.position.set(h.x, h.y, h.z); G.rotation.y = h.yaw
     const a0 = h.root?.act, act = a0 === 'slam' || a0 === 'snatch' ? a0 : undefined, wind = act === 'snatch' ? ROOT.snatch.windup : ROOT.slam.windup
+    const p0 = performance.now()
     poseRoot(rig, {
       t: now + id * 0.7, speed: h.state === 'windup' || h.state === 'recover' ? 0 : l.speed, act: h.state === 'windup' || h.state === 'recover' ? act : undefined,
       windup: h.state === 'windup' ? 1 - Math.max(0, h.t) / wind : undefined, strike: h.state === 'recover' ? now - l.since : undefined,
     })
+    poseAcc += performance.now() - p0
     const S = strip.current, slamUp = act === 'slam' && h.state === 'windup' ? 1 - Math.max(0, h.t) / ROOT.slam.windup : 0
     if (S) { S.visible = act === 'slam' && (h.state === 'windup' || h.state === 'recover'); S.rotation.y = Math.atan2(h.root?.ax ?? 0, h.root?.az ?? 1) - h.yaw; stripMat.opacity = h.state === 'recover' ? 0.15 : 0.15 + 0.45 * slamUp }
   })
@@ -87,7 +91,7 @@ export function RootSettles() {
   const L = useRootGeo(), pool = useRef<RootRig[]>([]), grp = useRef<THREE.Group>(null)
   useEffect(() => () => { for (const r of pool.current) r.mesh.skeleton.dispose(); pool.current = [] }, [L.geo])
   useFrame(({ gl }) => {
-    SEEN.calls = gl.info.render.calls; SEEN.tris = gl.info.render.triangles   // the last frame's (a check reads them beside the graybox's)
+    SEEN.calls = gl.info.render.calls; SEEN.tris = gl.info.render.triangles; SEEN.poseMs += (poseAcc - SEEN.poseMs) * 0.1; poseAcc = 0   // the last frame's (a check reads them beside the graybox's)
     const G = grp.current; if (!G || L.state !== 'ok' || !L.geo) return
     const now = performance.now() / 1000
     while (settles.length && now - settles[0].at > SETTLE_S) settles.shift()
