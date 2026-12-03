@@ -54,19 +54,23 @@ export function gunMoveMult(l: Loadout, gunId: string | null | undefined, birthR
   return mult
 }
 
-/** M369 (BETA M369 option B, Alex 12-02 "yes"): the drawn gun's sigil HANDLING in the open world. While the keeper is in the sights the
- *  walker's speed is multiplied by armed.adsMove / row.adsMove: the Handling rune's own change to the aimed move (x1.10 Enchant,
- *  x0.909 Stone), and EXACTLY 1 for a gun with no sigil, no Handling rune, no socket, or an engine weapon (zero change for an untuned
- *  gun: the open world never slowed an aimed gun by its row's adsMove, and B keeps that). Memoised per sigilKey like gunMoveMult. */
-let adsMemo = { key: '', mult: 1 }
-export function gunAdsHandling(l: Loadout, gunId: string | null | undefined, birthRune?: string | null): number {
+/** M369 option A (Alex 12-03 11:4x, the play3d math, replaces B): the drawn gun's walk multiplier. At the hip = the gun's hipMove
+ *  (12-30% slower), in the sights = its adsMove (42-72% slower), read off the ARMED gun so a sigil's Handling rune moves the aimed
+ *  number exactly as tuneGun does in play3d's table (adsMove x the handling mult; hipMove is not a tuned stat). 1 = no gun or an
+ *  engine weapon with no range row. The open-world pages multiply it into lc.speedMult every frame (after the sigil's mobility,
+ *  heldGunMove); memoised per sigilKey + aim. */
+let walkMemo = { key: '', mult: 1 }
+export function gunWalkMult(l: Loadout, gunId: string | null | undefined, aiming: boolean, birthRune?: string | null): number {
   if (!gunId) return 1
-  const key = sigilKey(l, gunId, birthRune)
-  if (adsMemo.key === key) return adsMemo.mult
+  const key = `${sigilKey(l, gunId, birthRune)}:${aiming ? 'ads' : 'hip'}`
+  if (walkMemo.key === key) return walkMemo.mult
   const row = RANGE_GUNS.find(x => x.id === gunId)
-  const g = row ? armedGun(row, l, birthRune) as { adsMove?: number } : null
-  const r = row && typeof g?.adsMove === 'number' && row.adsMove > 0 ? g.adsMove / row.adsMove : 1
-  const mult = Number.isFinite(r) && r > 0 ? r : 1
-  adsMemo = { key, mult }
+  const mult = row ? rowWalkMult(armedGun(row, l, birthRune), aiming) : 1
+  walkMemo = { key, mult }
   return mult
+}
+/** the play3d rule on one gun row (a range rack gun, an armed gun): aiming ? adsMove : hipMove; a missing / bad number = 1 */
+export function rowWalkMult(g: { hipMove?: number; adsMove?: number }, aiming: boolean): number {
+  const v = aiming ? g.adsMove : g.hipMove
+  return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 1
 }

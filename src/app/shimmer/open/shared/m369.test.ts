@@ -1,9 +1,9 @@
-// BETA M369 (Alex 12-02 21:27Z on play-M369's handling report): (1) option B: the sigil's HANDLING reaches the open-world walker while
-// aiming (x armed.adsMove / row.adsMove, composed after heldGunMove; 1 for an untuned gun); (2) the RUN POSE state machine (sprint =
+// BETA M369 (Alex 12-02 21:27Z on play-M369's handling report; 12-03 11:4x picked A): (1) option A, the play3d math: a drawn gun
+// moves the walker x its hipMove, in the sights x its adsMove (the ARMED gun: a Handling rune moves the aimed number); (2) the RUN POSE state machine (sprint =
 // low ready, aim / a fresh round cancels it); (3) the LANCE is a bolt action: a 1-round clip, every shot followed by its reload.
 // Run: npx tsx src/app/shimmer/open/shared/m369.test.ts
 import { readFileSync } from 'node:fs'
-import { gunAdsHandling, armedGun, reloadPayOf, gunMoveMult } from './gun-sigil'
+import { gunWalkMult, rowWalkMult, armedGun, reloadPayOf, gunMoveMult } from './gun-sigil'
 import { RANGE_GUNS, M265_STATS, M369_BOLT, holdGun, stepGun, firedGun, type Round } from './gunplay'
 import { ECON } from './vitals-economy'
 import { newLoadout, type Loadout } from './loadout'
@@ -17,28 +17,38 @@ const near = (a: number, b: number, e = 1e-9) => Math.abs(a - b) < e
 const L = (fit: Loadout['fit']): Loadout => ({ ...newLoadout(), guns: ['repeater', 'lance'], fit })
 const row = (id: string) => RANGE_GUNS.find(g => g.id === id)!
 
-// ── (1) B: Handling in the open world ──────────────────────────────────────────────────────────────────────────────────────
-for (const id of ['repeater', 'spitter', 'backbone', 'roar', 'lance', 'twins']) {
-  ok(gunAdsHandling(L(undefined), id) === 1, `${id}: no sigil, aimed speed x1 (zero change for an untuned gun)`)
-  ok(gunAdsHandling(L({ [id]: { sigil: ['manalic'] } }), id) === 1, `${id}: a sigil with no Handling rune, x1`)
+// ── (1) A: the play3d math (Alex 12-03 11:4x, replaces B) ─────────────────────────────────────────────────────────────────
+// drawn = x hipMove (x0.70-0.88: 12-30% slower), in the sights = x adsMove (x0.42-0.72: 28-58% slower), off the ARMED gun: a Handling rune moves the aimed number
+for (const g of RANGE_GUNS) {
+  ok(gunWalkMult(L(undefined), g.id, false) === g.hipMove && gunWalkMult(L(undefined), g.id, true) === g.adsMove, `${g.id}: no sigil, hip x${g.hipMove} / sights x${g.adsMove} (the row, as play3d)`)
+  ok(g.hipMove >= 0.70 - 1e-9 && g.hipMove <= 0.88 + 1e-9, `${g.id}: hip ${(100 - g.hipMove * 100).toFixed(0)}% slower (12-30%)`)
+  ok(g.adsMove >= 0.42 - 1e-9 && g.adsMove <= 0.72 + 1e-9 && g.adsMove < g.hipMove, `${g.id}: sights x${g.adsMove} (x0.42-0.72, ${(100 - g.adsMove * 100).toFixed(0)}% slower), under the hip`)
 }
-ok(gunAdsHandling(L({ 'charred-rifle': { sigil: ['enchant'] } }), 'charred-rifle') === 1, 'Charred Rifle: never tuned, x1')
-ok(gunAdsHandling(L({}), null) === 1 && gunAdsHandling(L({}), 'no-such-gun') === 1, 'no gun / an engine weapon: x1')
-const ench = gunAdsHandling(L({ repeater: { sigil: ['enchant'] } }), 'repeater'), stone = gunAdsHandling(L({ repeater: { sigil: ['stone'] } }), 'repeater')
-ok(ench > 1.05 && ench < 1.15, `Enchant (Handling +): aimed faster, x${ench.toFixed(3)}`)
-ok(stone < 0.95 && stone > 0.85, `Stone (Handling -): aimed slower, x${stone.toFixed(3)}`)
-{ const a = armedGun(row('repeater'), L({ repeater: { sigil: ['enchant'] } })) as { adsMove: number }; ok(near(ench, a.adsMove / row('repeater').adsMove), 'the ratio IS armed.adsMove / row.adsMove') }
-ok(gunMoveMult(L({ repeater: { sigil: ['enchant'] } }), 'repeater') === 1, 'Handling is not mobility: heldGunMove stays x1 for an Enchant cut')
-// composed with mobility (Breeze) in the page's order: stance x heldGunMove x heldGunAds
-{ const l = L({ repeater: { sigil: ['breeze', 'enchant'] } }), mob = gunMoveMult(l, 'repeater'), h = gunAdsHandling(l, 'repeater')
-  ok(mob > 1 && h > 1 && near(1 * mob * h, mob * h), `mobility x handling compose (x${mob.toFixed(3)} x${h.toFixed(3)})`) }
-// held-gun-move.ts pulls the page stores (birth-gate -> fonts), so its one line is read as source: aiming AND a drawn gun, else x1
-ok(/aiming && st\.kind === 'weapon' \? gunAdsHandling\(getLoadout\(\), heldOf\(st, getInv\(\)\), getBirth\(\)\) : 1/.test(readFileSync(new URL('./held-gun-move.ts', import.meta.url), 'utf8')), 'heldGunAds: x1 unless in the sights with a gun drawn')
-// the wiring: both open-world walkers compose it after heldGunMove, off the sights
-{ const src = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8')
+ok(gunWalkMult(L(undefined), 'repeater', false) === 0.88 && gunWalkMult(L(undefined), 'lance', true) === 0.42, 'the ends: Repeater hip x0.88, Lance sights x0.42')
+ok(gunWalkMult(L({}), null, true) === 1 && gunWalkMult(L({}), 'no-such-gun', true) === 1, 'no gun / an engine weapon: x1')
+for (const id of ['repeater', 'spitter', 'backbone', 'roar', 'lance', 'twins']) {
+  const r = row(id), l = L({ [id]: { sigil: ['manalic'] } })
+  ok(gunWalkMult(l, id, true) === r.adsMove && gunWalkMult(l, id, false) === r.hipMove, `${id}: a sigil with no Handling rune leaves both`)
+}
+ok(gunWalkMult(L({ 'charred-rifle': { sigil: ['enchant'] } }), 'charred-rifle', true) === row('charred-rifle').adsMove, 'Charred Rifle: never tuned, its row')
+{ const r = row('repeater'), le = L({ repeater: { sigil: ['enchant'] } }), ls = L({ repeater: { sigil: ['stone'] } })
+  const e = gunWalkMult(le, 'repeater', true), st = gunWalkMult(ls, 'repeater', true)
+  ok(e / r.adsMove > 1.05 && e / r.adsMove < 1.15, `Enchant (Handling +): sights x${e.toFixed(4)} > row x${r.adsMove}`)
+  ok(st / r.adsMove < 0.95 && st / r.adsMove > 0.85, `Stone (Handling -): sights x${st.toFixed(4)} < row x${r.adsMove}`)
+  ok(near(e, (armedGun(r, le) as { adsMove: number }).adsMove), 'the sights number IS the armed gun\'s adsMove (tuneGun, the play3d table)')
+  ok(gunWalkMult(le, 'repeater', false) === r.hipMove && gunWalkMult(ls, 'repeater', false) === r.hipMove, 'Handling is the aimed stat: the hip stays the row\'s hipMove')
+  ok(gunMoveMult(le, 'repeater') === 1, 'Handling is not mobility: heldGunMove stays x1 for an Enchant cut') }
+ok(rowWalkMult({ hipMove: 0.8, adsMove: 0.5 }, false) === 0.8 && rowWalkMult({ hipMove: 0.8, adsMove: 0.5 }, true) === 0.5, 'a rack gun row: hip / sights')
+ok(rowWalkMult({}, true) === 1 && rowWalkMult({ adsMove: NaN }, true) === 1 && rowWalkMult({ adsMove: 0 }, true) === 1, 'a bad row number: x1')
+// the walker factor (held-gun-move.ts pulls the page stores, birth-gate -> fonts, so its rule is read as source)
+{ const src = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8'), hg = src('./held-gun-move.ts')
+  ok(/rack \? STOWED_SPEED \* rowWalkMult\(rack, aiming\)/.test(hg), 'heldGunWalk: a rack gun = STOWED_SPEED x its row')
+  ok(/st\.kind === 'weapon' \? STOWED_SPEED \* gunWalkMult\(getLoadout\(\), heldOf\(st, getInv\(\)\), aiming, getBirth\(\)\)/.test(hg), 'heldGunWalk: a drawn gun = the hands-free baseline x hip / sights')
+  ok(/st\.kind === 'stowed' \? STOWED_SPEED : 1/.test(hg), 'heldGunWalk: hands free = STOWED_SPEED, an item x1 (as before)')
   const ather = src('../ather/page.tsx'), cont = src('../continent/page.tsx')
-  ok(/\* heldGunMove\(stanceRef\.current\)[^\n]*\n\s*\* heldGunAds\(stanceRef\.current, sightRef\.current\.ads\)/.test(ather), 'ather walker: x heldGunAds(stance, in the sights) right after heldGunMove')
-  ok(/\* heldGunMove\(continentStance\.current\)[^\n]*\n\s*\* heldGunAds\(continentStance\.current, rangeAds\(\)\)/.test(cont), 'continent walker: x heldGunAds(stance, rangeAds()) right after heldGunMove')
+  ok(/lc\.speedMult = heldGunWalk\(stanceRef\.current, sightRef\.current\.ads\) \* frameStats/.test(ather) && /\n\s*\* heldGunMove\(stanceRef\.current\)/.test(ather), 'ather walker: heldGunWalk(stance, in the sights) x frame x mobility')
+  ok(/lc\.speedMult = heldGunWalk\(continentStance\.current, rangeAds\(\), rangeGun\(\)\) \* frameStats/.test(cont) && /\n\s*\* heldGunMove\(continentStance\.current\)/.test(cont), 'continent walker: heldGunWalk(stance, range sights, the rack gun) x frame x mobility')
+  ok(!/heldGunAds/.test(ather + cont + hg), 'option B is gone (no heldGunAds)')
   ok(/runAt: runAtFor\(speedLive\.current\)/.test(ather), 'ather: the held gun gets the sprint line (run pose)') }
 
 // ── (2) the run pose ───────────────────────────────────────────────────────────────────────────────────────────────────

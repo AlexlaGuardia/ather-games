@@ -263,8 +263,8 @@ import { useOpeningChain, useChain, chainDeath, chainGateOpen, chainFlip } from 
 import { flipPulse, runeHoldPulse } from '../shared/opening-chain'
 import { CloudReefs, CloudDeck, HorizonRing } from '../shared/cloud-edge'
 import { wildsReefPuffs, deckSquares } from './edge-clouds'
-import { STOWED, STOWED_SPEED, HOLD_MS, tapR, holdR, selectSlot, equipSlot, heldOf, litSlot, settle, weapons, type Stance } from '../shared/stance'
-import { heldGunMove, heldGunAds } from '../shared/held-gun-move'   // M93 s5: a sigil's mobility while a gun is out; M369: its Handling in the sights
+import { STOWED, HOLD_MS, tapR, holdR, selectSlot, equipSlot, heldOf, litSlot, settle, weapons, type Stance } from '../shared/stance'
+import { heldGunMove, heldGunWalk } from '../shared/held-gun-move'   // M93 s5: a sigil's mobility while a gun is out; M369: its Handling in the sights
 import { runAtFor } from '../shared/run-pose'   // M369: the held gun's low ready while sprinting
 import { ensureBasicTools, type EquippedTools } from '../../engine/tools'
 import type { SkillSet } from '../../engine/skills'
@@ -1295,9 +1295,8 @@ function AtherSliceGame() {
     { const b = buffsRef.current, t = Date.now()   // a potion buff that has run out says so, once, and leaves the save
       setOpenXpMult(Math.max(buffOn(b, 'starlight', t) ? STARLIGHT_XP : 1, buffOn(b, 'wisdom', t) ? WISDOM_XP : 1))   // the stronger of the two, never stacked
       for (const k of Object.keys(b) as BuffId[]) if (!buffOn(b, k, t)) { const nb = { ...b }; delete nb[k]; buffsRef.current = nb; saveBuffs(nb); hudSay(`${BUFF_NAME[k]} fades.`, 'info') } }
-    lc.speedMult = (stanceRef.current.kind === 'stowed' ? STOWED_SPEED : 1) * frameStats(getLook()).speed   // hands free, a little quicker on foot; M29 frame (Small +5%)
+    lc.speedMult = heldGunWalk(stanceRef.current, sightRef.current.ads) * frameStats(getLook()).speed   // M369 (A): hands free = STOWED_SPEED; a gun x its hipMove, in the sights x its adsMove (play3d); M29 frame (Small +5%)
       * heldGunMove(stanceRef.current)   // M93 s5: the drawn gun's sigil mobility
-      * heldGunAds(stanceRef.current, sightRef.current.ads)   // M369 (B): in the sights, the sigil's Handling (armed / row adsMove; 1 untuned)
       * (performance.now() < surge.current.until ? surge.current.mult : 1)      // a surge cast (Static Burst)
     speedLive.current = lc.speedMult
     if (impulse.current) {   // an impulse cast (Quickform): up, keeping the run

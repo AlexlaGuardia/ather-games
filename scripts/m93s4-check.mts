@@ -94,9 +94,11 @@ ok(want.reloadTime < rep.reloadTime && Math.abs(want.reloadPay! - ECON.reloadMan
   // M93 s6: speedMult() is the page's LIVE lc.speedMult (no re-derivation). Stowed = STOWED_SPEED x frame; a gun out = 1 x frame
   // x the sigil's moveMult, so Breeze (+10%) makes the keeper FASTER with the gun out than the same gun with no sigil (frame x 1),
   // still under hands-free (the stowed bonus is the larger, by design).
-  const frame = s0.mult / STOWED_SPEED
-  ok(s1.mult > frame + 1e-6, `walker: drawn with Breeze ${s1.mult.toFixed(4)} beats drawn with no sigil ${frame.toFixed(4)}`)
-  ok(s0.kind === 'stowed' && Math.abs(s1.mult / s0.mult - mv / STOWED_SPEED) < 1e-9, `walker: stowed ${s0.mult.toFixed(4)} -> drawn ${s1.mult.toFixed(4)} (ratio ${(s1.mult / s0.mult).toFixed(4)}, want ${(mv / STOWED_SPEED).toFixed(4)})`)
+  // M369 A (Alex 12-03, the play3d math): a drawn gun is the hands-free baseline x its hipMove, so drawn / stowed = hipMove x moveMult
+  // (was mv / STOWED_SPEED under the old 'drawn = 1' rule). Breeze still beats the same gun with no sigil (baseline x hipMove).
+  const hip = RANGE_GUNS.find(g => g.id === 'repeater')!.hipMove
+  ok(s1.mult > s0.mult * hip + 1e-6, `walker: drawn with Breeze ${s1.mult.toFixed(4)} beats drawn with no sigil ${(s0.mult * hip).toFixed(4)}`)
+  ok(s0.kind === 'stowed' && Math.abs(s1.mult / s0.mult - mv * hip) < 1e-9, `walker: stowed ${s0.mult.toFixed(4)} -> drawn ${s1.mult.toFixed(4)} (ratio ${(s1.mult / s0.mult).toFixed(4)}, want ${(mv * hip).toFixed(4)} = moveMult x hipMove)`)
   await p.close()
 }
 

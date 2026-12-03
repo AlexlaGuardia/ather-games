@@ -1,6 +1,9 @@
 // Check (BETA M369, Alex 12-02 21:27Z): on prod, the Ather's Wilds at 1280x800, fresh anonymous contexts, real keys / mouse.
-//   A. HANDLING (option B): a Repeater cut [enchant] (Handling +): the walker's live speedMult in the sights / at the hip = the
-//      sigil's armed.adsMove / row.adsMove (> 1); the same Repeater with NO sigil: in the sights = at the hip (x1, zero change).
+//   A. OPTION A (Alex 12-03 11:4x, the play3d math; replaced B): against the hands-free walker (stowed, the baseline), a drawn
+//      Repeater moves x its hipMove (0.88) and in the sights x its adsMove (0.60); cut [enchant] (Handling +) the sights number is
+//      the ARMED adsMove (x1.10 the row's, as play3d's sigil table), the hip unchanged.
+//   E. CONTINENT: on foot in the Passage gun shop, a drawn Repeater = baseline x 0.88; a rack Lance in hand = baseline x its
+//      hipMove (0.70), and aimed (the range's sights) x its adsMove (0.42).
 //   B. RUN POSE: holding W to a sprint drops the gun to the low ready (__fpGun.run() > 0.9; look shot); right-click (aim) while still
 //      sprinting snaps it up (< 0.1 within 1.2 s wall: one or two frames at the edesk's ~3 fps); stopping eases it back to 0.
 //   C. LANCE BOLT ACTION: the drawn Lance's clip is 1; a click fires ONE round and starts the reload at once (ammo 0, reloading);
@@ -10,7 +13,7 @@
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
 import { RANGE_GUNS } from '../src/app/shimmer/open/shared/gunplay'
-import { gunAdsHandling } from '../src/app/shimmer/open/shared/gun-sigil'
+import { gunWalkMult } from '../src/app/shimmer/open/shared/gun-sigil'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m369')
 mkdirSync(out, { recursive: true })
@@ -42,25 +45,27 @@ const ads = (p: Page) => p.evaluate(() => (window as any).__fpGun.ads() as numbe
 const run = (p: Page) => p.evaluate(() => { const g = (window as any).__fpGun; return typeof g.run === 'function' ? g.run() as number : NaN })
 
 try {
-  // ── A. Handling ──
+  // ── A. option A: hip x hipMove, sights x adsMove, Handling moves the sights ──
   const rep = RANGE_GUNS.find(g => g.id === 'repeater')!
-  const want = gunAdsHandling(lo(['repeater'], { repeater: { sigil: ['enchant'] } }) as never, 'repeater', 'star')
-  ok(want > 1.05, `expected: Enchant Handling x${want.toFixed(4)} in the sights (row adsMove ${rep.adsMove})`)
+  const want = { enchant: gunWalkMult(lo(['repeater'], { repeater: { sigil: ['enchant'] } }) as never, 'repeater', true, 'star'), none: rep.adsMove }
+  ok(want.enchant / rep.adsMove > 1.05, `expected: Enchant sights x${want.enchant.toFixed(4)} (row adsMove ${rep.adsMove}, hipMove ${rep.hipMove})`)
   const ratios: Record<string, number> = {}
   for (const [tag, fit] of [['enchant', { repeater: { sigil: ['enchant'] } }], ['none', {}]] as const) {
     const p = await open(lo(['repeater'], fit))
+    const st0 = await p.evaluate(() => (window as any).__ather.stance().kind as string), base = await speed(p)
+    ok(st0 === 'stowed', `${tag}: hands free first (${st0}, speedMult ${base.toFixed(4)})`)
     ok(await draw(p, 'repeater'), `${tag}: the Repeater is drawn`)
     await sleep(600); const hip = await speed(p)
     await p.mouse.down({ button: 'right' })
     const inSights = await poll(async () => (await ads(p)) > 0.95, 5000); await sleep(300)
     const aimed = await speed(p), a = await ads(p)
     await p.mouse.up({ button: 'right' })
-    ratios[tag] = aimed / hip
+    ratios[tag] = aimed / base
     ok(inSights, `${tag}: in the sights (ads ${a.toFixed(2)})`)
-    console.log(`     ${tag}: speedMult hip ${hip.toFixed(4)} -> sights ${aimed.toFixed(4)} (x${ratios[tag].toFixed(4)})`)
-    if (tag === 'enchant') ok(Math.abs(ratios[tag] - want) < 1e-6, `A1 enchant: aimed walker x${ratios[tag].toFixed(4)} = the sigil's Handling x${want.toFixed(4)}`)
-    else {
-      ok(Math.abs(ratios[tag] - 1) < 1e-9, `A2 no sigil: aimed walker x${ratios[tag].toFixed(4)} (zero change)`)
+    console.log(`     ${tag}: speedMult hands free ${base.toFixed(4)} -> hip ${hip.toFixed(4)} (x${(hip / base).toFixed(4)}) -> sights ${aimed.toFixed(4)} (x${ratios[tag].toFixed(4)})`)
+    ok(Math.abs(hip / base - rep.hipMove) < 1e-6, `A1 ${tag}: drawn at the hip x${(hip / base).toFixed(4)} = hipMove ${rep.hipMove} (${Math.round(100 - 100 * hip / base)}% slower)`)
+    ok(Math.abs(ratios[tag] - want[tag]) < 1e-6, `A2 ${tag}: in the sights x${ratios[tag].toFixed(4)} = adsMove x${want[tag].toFixed(4)} (${Math.round(100 - 100 * ratios[tag])}% slower)`)
+    if (tag === 'none') {
       // ── B. the run pose (same page, no sigil) ──
       await sleep(600)
       ok((await run(p)) === 0, `B0 standing: the normal hold (run ${await run(p)})`)
@@ -81,7 +86,42 @@ try {
     }
     await p.close()
   }
-  ok(Math.abs(ratios.enchant - ratios.none) > 0.05, `A3 the Handling rune changes the aimed walker: x${ratios.enchant?.toFixed(4)} vs x${ratios.none?.toFixed(4)}`)
+  ok(ratios.enchant - ratios.none > 0.03, `A3 the Handling rune moves the aimed walker: x${ratios.enchant?.toFixed(4)} vs x${ratios.none?.toFixed(4)}`)
+
+  // ── E. the continent walker (on foot in the Passage gun shop) ──
+  {
+    const lance = RANGE_GUNS.find(g => g.id === 'lance')!
+    const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
+    p.on('pageerror', e => errs.push(String(e).slice(0, 200)))
+    await p.evaluateOnNewDocument('window.__name = (f) => f')
+    await p.evaluateOnNewDocument((l: string) => { if (sessionStorage.getItem('m369c')) return; sessionStorage.setItem('m369c', '1'); localStorage.setItem('ather:shimmer:birthRune', 'star'); localStorage.setItem('open.loadout.v1', l) }, JSON.stringify(lo(['repeater'])))
+    await p.goto(`${url}/shimmer/open/continent?hour=14`, { waitUntil: 'load', timeout: 240000 })
+    await p.waitForFunction(() => !!(window as any).__drive?.stance && !!(window as any).__range, { timeout: 240000 }); await sleep(3000)
+    await p.mouse.click(640, 400).catch(() => {}); await sleep(400)
+    await p.keyboard.press('KeyE'); await sleep(2500)   // out of the courser: the stance (and the walker) run on foot
+    const rack = await p.evaluate(() => { const r = (window as any).__range.shop().racks.find((x: { slate: string }) => x.slate === 'REACHER'); return r ? { x: r.x as number, z: r.z as number } : null })
+    ok(!!rack, `E0 the gun shop's Reacher rack (${JSON.stringify(rack)})`)
+    if (rack) await p.evaluate((r) => (window as any).__drive.footTp(r.x + 0.6, r.z + 0.6, 0), rack)
+    await sleep(3000)
+    const W = () => p.evaluate(() => { const d = (window as any).__drive; return { kind: d.stance().kind as string, mode: d.foot().mode as string, mult: d.speedMult() as number } })
+    const c0 = await W()
+    ok(c0.kind === 'stowed' && c0.mode === 'foot' && c0.mult > 0, `E1 on foot, hands free: speedMult ${c0.mult?.toFixed(4)} (${c0.mode}, ${c0.kind})`)
+    await p.keyboard.down('KeyR'); await sleep(80); await p.keyboard.up('KeyR')
+    ok(await poll(async () => (await W()).kind === 'weapon', 8000), 'E2 the Repeater is drawn')
+    await sleep(1500); const c1 = await W()
+    ok(Math.abs(c1.mult / c0.mult - rep.hipMove) < 1e-6, `E3 continent: drawn Repeater x${(c1.mult / c0.mult).toFixed(4)} = hipMove ${rep.hipMove}`)
+    await p.evaluate(() => (window as any).__range.take('REACHER'))
+    ok(await poll(async () => (await p.evaluate(() => (window as any).__range.state().held)) === 'lance', 5000), 'E4 the rack Lance in hand')
+    await sleep(1500); const c2 = await W()
+    ok(Math.abs(c2.mult / c0.mult - lance.hipMove) < 1e-6, `E5 continent: rack Lance at the hip x${(c2.mult / c0.mult).toFixed(4)} = hipMove ${lance.hipMove}`)
+    await p.evaluate(() => (window as any).__range.aim(true))
+    const sights = await poll(async () => (await p.evaluate(() => (window as any).__range.ads() as number)) > 0.95, 8000)
+    await sleep(1500); const c3 = await W()
+    ok(sights && Math.abs(c3.mult / c0.mult - lance.adsMove) < 1e-6, `E6 continent: rack Lance in the sights x${(c3.mult / c0.mult).toFixed(4)} = adsMove ${lance.adsMove}`)
+    await p.screenshot({ path: `${out}/m369-continent-sights.jpg`, type: 'jpeg', quality: 82 })
+    await p.evaluate(() => (window as any).__range.aim(false))
+    await p.close()
+  }
 
   // ── C. the Lance ──
   {
