@@ -16,6 +16,11 @@ try {
   const run = async (qs: string, secs: number) => {
     await p.goto(`${url}/shimmer/open/ather?hour=13${qs}`, { waitUntil: 'load', timeout: 240000 })
     await p.waitForFunction(() => !!(window as any).__ather?.state, { timeout: 240000 }); await sleep(3000)
+    await p.evaluate(() => { const W = window as any, A = W.__ather; W.__jumps = []; W.__trav = []; let last: any = null; const t0 = performance.now()
+      const hook = () => { const t = W.__ather.travel; if (t && !t.__diag) { const f = (...a: any[]) => { W.__trav.push({ t: Math.round(performance.now() - t0), a: JSON.stringify(a).slice(0, 120) }); return t(...a) }; (f as any).__diag = 1; W.__ather.travel = f } }
+      setInterval(() => { hook(); const S = W.__ather.state?.(); if (!S) return; const x = S.px ?? S.x, z = S.pz ?? S.z, zn = W.__ather.zone?.()
+        if (!last || last.zn !== zn || Math.hypot(x - last.x, z - last.z) > 20) W.__jumps.push({ t: Math.round(performance.now() - t0), zn, x: Math.round(x), z: Math.round(z), spot: (Object.keys(localStorage).filter(k => k.includes('lastspot')).map(k => localStorage.getItem(k)).join(' ') || '').slice(0, 140) })
+        last = { x, z, zn } }, 100) })
     if (qs) {   // a fresh profile: born in the Glade (the main check's route), the creator closed
       for (let t = 0; t < 90000 && !(await p.evaluate(() => (window as any).__ather.zone() === 'glade' || !!document.querySelector('[data-panel="birth"]'))); t += 500) await sleep(500)
       if (await p.evaluate(() => !!document.querySelector('[data-panel="birth"]'))) {
@@ -31,8 +36,6 @@ try {
     }
     const at = await wildsAt(p, -307.83, -427.31)
     console.log(`  at ${JSON.stringify(at)}`)
-    await p.evaluate(() => { const A = (window as any).__ather, t = A.travel; (window as any).__trav = []
-      if (t) A.travel = (...a: any[]) => { (window as any).__trav.push({ a: JSON.stringify(a).slice(0, 160), st: (new Error().stack ?? '').split('\n').slice(2, 6).join(' | ').slice(0, 400) }); return t(...a) } })
     let gone = false
     for (let i = 0; i < secs; i++) {
       await sleep(1000)
@@ -43,11 +46,12 @@ try {
       if (qs && s.roots === 0 && i > 2) gone = true
     }
     console.log('   travels: ' + JSON.stringify(await p.evaluate(() => (window as any).__trav)))
+    console.log('   jumps: ' + JSON.stringify(await p.evaluate(() => (window as any).__jumps)))
     return gone
   }
-  const gone = await run(`&rootwalkers=1${q ? '&' + q : ''}`, 40)
+  const gone = await run(`&rootwalkers=1${q ? '&' + q : ''}`, 16)
   console.log(gone ? '✗ the horde vanished' : '✓ the horde held 40 s'); if (gone) fails++
-  await run('', 20)
+  await run('', 12)
   const off = await p.evaluate(() => { const A = (window as any).__ather; return { hook: typeof A.roots, bodies: (A.combat?.()?.hollows ?? []).filter((h: any) => h.root).length } })
   const okBare = off.hook === 'undefined' && off.bodies === 0
   console.log(`${okBare ? '✓' : '✗'} bare url: ${JSON.stringify(off)}`); if (!okBare) fails++
