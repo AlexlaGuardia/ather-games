@@ -144,6 +144,16 @@ export function reliefMask(x: number, z: number, rawH: number, waterY: number, c
   return m * (1 - Math.min(1, n / 6))
 }
 
+/** M383 s2: a kept square's level ground eases back to the land outside its edge across a blend as wide as the gap needs, at
+ *  most LEVEL_BANK rise per run (a gentle lawn slope, never the paths' 1-in-2 bank), LEVEL_MIN..LEVEL_MAX m (network.ts
+ *  roadField.level answers out to lingston.ts KEPT_FADE = LEVEL_MAX; relief.test asserts they agree). */
+export const LEVEL_BANK = 0.3, LEVEL_MIN = 40, LEVEL_MAX = 90
+/** 0..1: how much a kept square's level holds a point `d` m outside its edge (<= 0 = on it) where the land stands `gap` m off it */
+export function levelHold(d: number, gap: number): number {
+  if (d <= 0) return 1
+  const w = Math.min(LEVEL_MAX, Math.max(LEVEL_MIN, Math.abs(gap) / LEVEL_BANK))
+  return d >= w ? 0 : 1 - smooth(d / w)
+}
 /** the bank beside a sculpted path: rise over run (verge width = height gap / BANK) */
 export const BANK = 0.5, VERGE_MIN = 3, PATH_EDGE = 0.6, ROAD_REACH = 70
 
@@ -179,12 +189,18 @@ function relieveBase(x: number, z: number, rawH: number, waterY: number, clear?:
     if (m > 0) m *= 1 - roads.flat(x, z)
     let land = m > 0 ? rawH + reliefRaw(x, z) * m : rawH
     if (land < waterY + 1 && rawH > waterY + 1) land = waterY + 1
+    // M383 s2: a KEPT garden's square (Lingston, the ATC) is laid LEVEL at its y, easing back to the land across KEPT_FADE m
+    // outside its edge. Low ground by water keeps its bank (the hold eases off with the raw height), so no pond is filled.
+    // On the square the level wins over the road sculpt too: the ribbon drapes on the level, and the road meets it in the fade.
+    const lv = roads.level(x, z), hold = lv ? levelHold(lv.d, land - lv.y) * ramp(waterY + 1, waterY + 5.5, rawH) : 0
+    if (lv && hold > 0) land += (lv.y - land) * hold
     // then meet the nearest path: its own height underfoot, a verge back to the land as wide as the gap needs
     const r = roads.near(x, z, ROAD_REACH)
-    if (!r) return land
+    if (!r || hold >= 1) return land
     const edge = r.hw + PATH_EDGE, gap = land - r.y, verge = Math.max(VERGE_MIN, Math.abs(gap) / BANK)
     if (r.d >= edge + verge) return land
-    return r.y + gap * smooth(Math.max(0, Math.min(1, (r.d - edge) / verge)))
+    const met = r.y + gap * smooth(Math.max(0, Math.min(1, (r.d - edge) / verge)))
+    return met + (land - met) * hold
   }
   const m = reliefMask(x, z, rawH, waterY, clear)
   if (m <= 0) return rawH

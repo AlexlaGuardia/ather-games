@@ -21,6 +21,28 @@ export const LINGSTON = LINGSTON_STANDIN
 /** M383 (Alex 12-03 "the center green just in a 300m grid"): Lingston's ground is a 300 m square (a keeper's plot: 15 x 20 m,
  *  plot.ts GRID x SQ) round the Green, kept through the season purge. */
 export const ATC_HALF = 150
+/** M383 s2 THE KEPT GROUND (the purge-safe gardens' bounds; today only Lingston's square). One list feeds: keptPoints (the spread /
+ *  neglect exemptions, below), the Fair's no-go ground (network.ts pickTents / ownerTentSpot) and the LEVEL ground (network.ts
+ *  roadField.level -> relief.ts). y = the level the square's dry ground is laid at: the median of the raw land over the square
+ *  (atc-ground.test.ts measures it off the tiles; the roads through it run at 5.5..7 m). */
+export const ATC_LEVEL_Y = 6
+export const KEPT_SQUARES: readonly { x: number; z: number; yaw: number; half: number; y: number }[] = [{ x: ATC.x, z: ATC.z, yaw: ATC.yaw, half: ATC_HALF, y: ATC_LEVEL_Y }]
+/** how far outside the square's edge the level ground may blend back to the land: relief.ts widens the blend with the height
+ *  gap (LEVEL_BANK) from 40 m up to this (soft: no cliff, the roads meet) */
+export const KEPT_FADE = 90
+/** signed distance from (x, z) to the nearest kept square's edge (<= 0 = on it), and that square */
+export function keptEdge(x: number, z: number): { d: number; sq: (typeof KEPT_SQUARES)[number] } | null {
+  let best: { d: number; sq: (typeof KEPT_SQUARES)[number] } | null = null
+  for (const sq of KEPT_SQUARES) {
+    const dx = x - sq.x, dz = z - sq.z, c = Math.cos(sq.yaw), s = Math.sin(sq.yaw)
+    const u = Math.abs(dx * c - dz * s) - sq.half, v = Math.abs(dx * s + dz * c) - sq.half
+    const d = Math.hypot(Math.max(u, 0), Math.max(v, 0)) + Math.min(Math.max(u, v), 0)
+    if (!best || d < best.d) best = { d, sq }
+  }
+  return best
+}
+/** within `margin` metres of a kept square (or on it) */
+export const inKeptGround = (x: number, z: number, margin = 0) => { const e = keptEdge(x, z); return !!e && e.d < margin }
 /** the Green in its own frame: the keeper Green's language (green-view.tsx): kerb ring with four path gaps, four lamps, a landing */
 export const ATC_GREEN = { kerbR: 11, lampR: 8, landing: 5 } as const
 /** the purge-safe tells: the Green's kerb is GOLD and a ring of lanterns stands round the 300 m edge, lit at every hour */
@@ -105,7 +127,7 @@ export function keptLanterns(): { x: number; z: number }[] {
  *  to rollSections' exempt set and neglect's `never`): the Green and the four corners of the 300 m square, so a square that
  *  straddles a zone edge keeps every zone it touches. */
 export function keptPoints(): { x: number; z: number }[] {
-  return [atcWorld(0, 0), ...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => atcWorld(a * ATC_HALF, b * ATC_HALF))]
+  return KEPT_SQUARES.flatMap(sq => [toWorld(0, 0, sq), ...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => toWorld(a * sq.half, b * sq.half, sq))])
 }
 /** M383 "the clocktower RUNS" (Magii 583a95c: Otto mended it): the hands keep the open world's day (nodes.ts GAME_DAY_MS = one
  *  day). A 12-hour dial: the hour hand turns twice a day, the minute hand 24 times. Angles in radians, clockwise from 12. */

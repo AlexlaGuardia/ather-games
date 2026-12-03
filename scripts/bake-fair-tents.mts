@@ -4,11 +4,13 @@
 // byte of it, and adds `tents` (network.ts pickTents, season-seeded): the first big top stays where it stood, the rest of
 // TENT_PLAN (per-contest counts + each Clash tent's difficulty) pitch along the paths at least TENT_SPACING apart. Same ground test as the first big top (flat dry meadow, r 28 m).
 //
-//   npx tsx scripts/bake-fair-tents.mts [--season 1] [--dry]
+//   npx tsx scripts/bake-fair-tents.mts [--season 1] [--dry] [--evict]
+// --evict (BETA M383 s2): keep the season's baked tents and move ONLY those on (or too near) a kept garden's square
+// (lingston.ts KEPT_SQUARES, Lingston = the ATC) to a free season spot (network.ts evictKeptTents): contest, level, numbering stay.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { pickTents, TENT_PLAN, type Network } from '../src/app/shimmer/open/ather/network'
+import { pickTents, evictKeptTents, TENT_PLAN, type Network } from '../src/app/shimmer/open/ather/network'
 
 const DIR = join(dirname(fileURLToPath(import.meta.url)), '../public/open/wilds')
 const argv = process.argv.slice(2)
@@ -57,7 +59,9 @@ function siteOk(x: number, z: number, r = 28): boolean {
 const file = join(DIR, `network-s${SEASON}.json`)
 const raw = readFileSync(file, 'utf8')
 const net = JSON.parse(raw) as Network
-const tents = pickTents(net, siteOk)
+const EVICT = argv.includes('--evict')
+const tents = EVICT ? evictKeptTents(net, net.tents ?? [], siteOk) : pickTents(net, siteOk)
+if (!tents) { console.error('FAIL: no free spot for an evicted tent; nothing written'); process.exit(1) }
 console.log(`season ${SEASON}: ${tents.length} tents`)
 for (const t of tents) console.log(`  ${(t.contest + (t.level ? ' ' + t.level : '')).padEnd(16)} (${t.x}, ${t.z}) on ${t.path}`)
 if (tents.length < TENT_PLAN.length) { console.error(`FAIL: ${tents.length} of ${TENT_PLAN.length} tents placed; nothing written`); process.exit(1) }

@@ -7,7 +7,7 @@
 //
 // ★ PURE apart from `loadNetwork` (fetch).
 
-import { LINGSTON_CLEAR, LINGSTON_CLEARING } from './lingston'
+import { LINGSTON_CLEAR, LINGSTON_CLEARING, inKeptGround, keptEdge, KEPT_FADE } from './lingston'
 import { GLADE } from './moonwell-glade'
 import { applySettlementEdits, type SettlementEdits } from './settlement-edits'   // M237
 import { ensureEdits, settlementEditsLive } from './wilds-edits'
@@ -236,6 +236,9 @@ export interface RoadField {
   flat(x: number, z: number): number
   /** the level pads (settlement lots) whose blend can reach (x, z): signed distance outside the pad + apron (<= 0 = on it) and its height */
   pads(x: number, z: number): { d: number; y: number }[]
+  /** M383 s2: a kept garden's LEVEL ground (lingston.ts KEPT_SQUARES): its level y and the signed distance outside its
+   *  square (<= 0 = on it). Null = no kept square within KEPT_FADE (relief.ts eases the level back to the land across it). */
+  level(x: number, z: number): { y: number; d: number } | null
 }
 /** a lot pad's size (settlement-lots LOT_W x LOT_D; a test asserts they agree) and the apron levelled round it */
 export const PAD_W = 13.5, PAD_D = 8.5, PAD_APRON = 4.5, PAD_REACH = 20
@@ -285,7 +288,13 @@ export function roadField(n: Network, reach = 70): RoadField | null {
     flat(x, z) {
       let f = 0
       for (const c of discs) { const d = Math.hypot(c.x - x, c.z - z) - c.r; if (d < DISC_FADE) f = Math.max(f, d <= 0 ? 1 : 1 - d / DISC_FADE) }
+      const k = keptEdge(x, z)   // M383 s2: the kept square takes no relief either
+      if (k && k.d < DISC_FADE) f = Math.max(f, k.d <= 0 ? 1 : 1 - k.d / DISC_FADE)
       return f * f * (3 - 2 * f)
+    },
+    level(x, z) {
+      const k = keptEdge(x, z)
+      return k && k.d < KEPT_FADE ? { y: k.sq.y, d: k.d } : null
     },
   }
 }
@@ -295,23 +304,13 @@ export function roadField(n: Network, reach = 70): RoadField | null {
 // stone, widened to 0.9..3.6 km for room); the first big top stays where it stood, and each other tent is at least
 // TENT_SPACING from every tent and clear of settlements, so the tents spread along the network. Season-seeded.
 export const TENT_SPACING = 450, TENT_SETTLEMENT_GAP = 160
+/** M383 s2: a tent keeps this far off a KEPT garden's square (lingston.ts KEPT_SQUARES, Lingston = the ATC): its own flat ground
+ *  and the HUD's "at the Fair" reach both stay off the square, so at Benji's counter the HUD names Lingston */
+export const TENT_KEPT_GAP = Math.max(FAIR_CLEAR, FAIR_R)
 const GREG_STONE = { x: -300, z: 300 }
 export function pickTents(n: Pick<Network, 'paths' | 'settlements' | 'fair' | 'season'>, siteOk: (x: number, z: number) => boolean, plan: readonly Pick<Tent, 'contest' | 'level'>[] = TENT_PLAN): Tent[] {
-  let seed = ((n.season * 2246822519) ^ 0x9e3779b9) >>> 0
-  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296 }
-  const spots: Fair[] = []
-  for (const p of n.paths) for (let k = 3; k < p.pts.length - 3; k += 4) {
-    const [x, z] = p.pts[k], d = Math.hypot(x - GREG_STONE.x, z - GREG_STONE.z)
-    if (d < 900 || d > 3600) continue
-    const [x1, z1] = p.pts[k + 1], tx = x1 - x, tz = z1 - z, l = Math.hypot(tx, tz) || 1
-    for (const side of [1, -1]) {
-      const cx = Math.round(x + (-tz / l) * 38 * side), cz = Math.round(z + (tx / l) * 38 * side)
-      if (n.settlements.some(s => Math.hypot(s.x - cx, s.z - cz) < TENT_SETTLEMENT_GAP)) continue
-      if (siteOk(cx, cz)) spots.push({ x: cx, z: cz, yaw: Math.atan2(x - cx, z - cz), path: `${p.a}-${p.b}` })
-    }
-  }
-  for (let k = spots.length - 1; k > 0; k--) { const r = Math.floor(rnd() * (k + 1)); [spots[k], spots[r]] = [spots[r], spots[k]] }
-  const chosen: Fair[] = n.fair ? [n.fair] : []
+  const rnd = seasonRnd(n.season), spots = tentSpots(n, siteOk, rnd)
+  const chosen: Fair[] = n.fair && !inKeptGround(n.fair.x, n.fair.z, TENT_KEPT_GAP) ? [n.fair] : []
   for (const s of spots) {
     if (chosen.length >= plan.length) break
     if (chosen.every(c => Math.hypot(c.x - s.x, c.z - s.z) >= TENT_SPACING)) chosen.push(s)
@@ -320,6 +319,43 @@ export function pickTents(n: Pick<Network, 'paths' | 'settlements' | 'fair' | 's
   const slots = plan.map(x => ({ ...x }))
   for (let k = slots.length - 1; k > 0; k--) { const r = Math.floor(rnd() * (k + 1)); [slots[k], slots[r]] = [slots[r], slots[k]] }
   return chosen.map((f, i) => ({ ...f, ...slots[i] }))
+}
+const seasonRnd = (season: number) => {
+  let seed = ((season * 2246822519) ^ 0x9e3779b9) >>> 0
+  return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296 }
+}
+/** every tent spot on the network this season, season-shuffled: a flat meadow 38 m off a path, 0.9..3.6 km from Greg's stone,
+ *  clear of settlements and of the kept gardens' squares */
+function tentSpots(n: Pick<Network, 'paths' | 'settlements'>, siteOk: (x: number, z: number) => boolean, rnd: () => number): Fair[] {
+  const spots: Fair[] = []
+  for (const p of n.paths) for (let k = 3; k < p.pts.length - 3; k += 4) {
+    const [x, z] = p.pts[k], d = Math.hypot(x - GREG_STONE.x, z - GREG_STONE.z)
+    if (d < 900 || d > 3600) continue
+    const [x1, z1] = p.pts[k + 1], tx = x1 - x, tz = z1 - z, l = Math.hypot(tx, tz) || 1
+    for (const side of [1, -1]) {
+      const cx = Math.round(x + (-tz / l) * 38 * side), cz = Math.round(z + (tx / l) * 38 * side)
+      if (n.settlements.some(s => Math.hypot(s.x - cx, s.z - cz) < TENT_SETTLEMENT_GAP)) continue
+      if (inKeptGround(cx, cz, TENT_KEPT_GAP)) continue
+      if (siteOk(cx, cz)) spots.push({ x: cx, z: cz, yaw: Math.atan2(x - cx, z - cz), path: `${p.a}-${p.b}` })
+    }
+  }
+  for (let k = spots.length - 1; k > 0; k--) { const r = Math.floor(rnd() * (k + 1)); [spots[k], spots[r]] = [spots[r], spots[k]] }
+  return spots
+}
+/** M383 s2: a season ALREADY baked keeps every tent that stands clear of the kept gardens; only a tent on (or too near) a kept
+ *  square moves, to the first season spot that keeps TENT_SPACING from every other tent. It keeps its contest, level and
+ *  number, so a Clash tent's line-up and prize stay its own. Null = no room left (the bake refuses to write). */
+export function evictKeptTents(n: Pick<Network, 'paths' | 'settlements' | 'season'>, tents: readonly Tent[], siteOk: (x: number, z: number) => boolean): Tent[] | null {
+  const out = tents.map(t => ({ ...t }))
+  const bad = out.map((t, i) => (inKeptGround(t.x, t.z, TENT_KEPT_GAP) ? i : -1)).filter(i => i >= 0)
+  if (!bad.length) return out
+  const spots = tentSpots(n, siteOk, seasonRnd(n.season))
+  for (const i of bad) {
+    const s = spots.find(p => out.every((t, k) => k === i || bad.includes(k) && k > i || Math.hypot(t.x - p.x, t.z - p.z) >= TENT_SPACING))
+    if (!s) return null
+    out[i] = { ...out[i], x: s.x, z: s.z, yaw: s.yaw, path: s.path }
+  }
+  return out
 }
 
 // ── M237 s2: THE FAIR PITCHES BESIDE IT (Magii d2e2dca: the tents are the Thistledown troupe's; the owner's Event tent on a
@@ -344,6 +380,7 @@ export function ownerTentSpot(n: Network, s: Settlement, others: readonly Fair[]
       if (n.settlements.some(o => o.id !== s.id && Math.hypot(o.x - x, o.z - z) < SETTLEMENT_CLEAR + FAIR_CLEAR)) continue
       if (others.some(t => Math.hypot(t.x - x, t.z - z) < FAIR_CLEAR * 2)) continue
       if (Math.hypot(LINGSTON_CLEARING.x - x, LINGSTON_CLEARING.z - z) < LINGSTON_CLEAR + FAIR_CLEAR) continue
+      if (inKeptGround(x, z, TENT_KEPT_GAP)) continue   // M383 s2: never on a kept garden's square
       if (!siteOk(x, z)) continue
       const score = Math.min(pd, 60)
       if (score > bestD) { bestD = score; best = { x, z, yaw: Math.atan2(s.x - x, s.z - z), path: `owner:${s.id}` } }
