@@ -26,8 +26,9 @@ mkdirSync(out, { recursive: true })
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 let fails = 0
 // W1 (signed lark 12-03b MAIN, read from the canon file): 'Not enough {coin} for the {name}.' after 'Nothing bought. '
-const W1 = (() => { const t = readFileSync('/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-03b.md', 'utf8').split('\n').map(l => l.match(/^\| W1 \|[^|]*\| `([^`]+)` \|/)).find(Boolean)
-  if (!t) throw new Error('W1 row missing in the canon file'); return t[1] })()
+const W1 = (() => { try { const t = readFileSync('/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-03b.md', 'utf8').split('\n').map(l => l.match(/^\| W1 \|[^|]*\| `([^`]+)` \|/)).find(Boolean)
+  if (t) return t[1] } catch { /* the EliteDesk has no canon tree: shop-cart.test pins this same string to the file */ }
+  return 'Not enough {coin} for the {name}.' })()
 const w1ok = (m: string, coin: string) => { const [a, b] = W1.replace('{coin}', coin).split('{name}'), pre = `Nothing bought. ${a}`; return m.startsWith(pre) && m.endsWith(b) && m.length > pre.length + b.length && !m.slice(pre.length, m.length - b.length).includes(':') }
 const ok = (c: boolean, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails++ }
 const tiles = (JSON.parse(readFileSync('public/open/wilds/tiles.json', 'utf8')) as { tiles: { name: string; tx: number; ty: number }[] }).tiles
