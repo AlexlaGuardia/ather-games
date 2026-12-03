@@ -368,3 +368,4 @@
 - 12-03 07:1x Alex: stalls stay BUY-ONLY for now; players SELL at the ATC (Ather Trading Co). The ATC should become a UNIQUE VERSION OF A GARDEN with BENJI as its keeper, keeping it safe from the purge.
 - 12-03 07:5x Alex (M383): spot 2; the ATC = a Green on a 300 m grid (not the cluster); THE ATC IS THE EXCHANGE (no NPC buy-back).
 - 12-03 08:0x Alex: make the (Thistledown) FAIR a SECOND UNIQUE GARDEN, like a carnival (cf. Lingston = the ATC garden, M383).
+- 12-03 08:5x Alex (M384 carnival): the fair grounds = PLOTS connected to the CENTER, which has the THREE TENTS for the default CLASH / DASH / SMASH events; plus RESERVED AREAS for SPECIAL EVENTS that ROTATE WEEKLY with tougher challenges, to keep it looking fresh. Magi feel2 -> DEFAULT.
