@@ -33,7 +33,7 @@ export function CityView({ city }: { city: City }) {
     const b = city.buildings
     w.__city = { seed: city.seed, x0: city.x0, z0: city.z0, nx: city.nx, nz: city.nz, parts: city.parts.length, drawn: () => ref.current?.count ?? 0,
       buildings: b.length, enterable: b.filter(q => q.enter).length, storeys: [1, 2, 3].map(n => b.filter(q => q.storeys === n).length),
-      streets: city.cells.filter(c => c === 'street').length, gates: city.gates.length, route: city.route,
+      streets: city.cells.filter(c => c === 'street').length, lots: city.cells.filter(c => c === 'lot' || c === 'yard').length, yards: city.cells.filter(c => c === 'yard').length, gates: city.gates.length, route: city.route,
       visit: city.visit && { ...city.visit, building: b[city.visit.b] },
       at: (x: number, y: number, z: number, r = 0.08) => city.solids(x - r, y - r, z - r, x + r, y + r, z + r).map(p => `${p.kind}#${p.b}`) }
     return () => { delete w.__city }

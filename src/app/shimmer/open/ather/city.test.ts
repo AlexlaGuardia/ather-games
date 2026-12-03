@@ -1,5 +1,10 @@
 // M360 s6: the graybox city round the tower, walked by numbers. Run: npx tsx src/app/shimmer/open/ather/city.test.ts
-import { buildCity, cityPath, cityTerrain, cityFromUrl, buildingAt, CITY_CELL, CITY_STOREY, type City, type CityPart } from './city'
+import { buildCity, cityPath, cityTerrain, cityFromUrl, buildingAt, cityFootprint, cityKeepOut, cityGrid, CITY_CELL, CITY_STOREY, type City, type CityPart } from './city'
+import { readFileSync } from 'node:fs'
+import { parseWilds, type WildsMeta } from './wilds'
+import { makeVoids, type IndexLike } from './wilds-voids'
+import { withGlade, clearing, roadField, type Network } from './network'
+import { makeWorld, zonesOf } from './wilds-world'
 import { buildTower, type Tower, type TowerPoint } from './tower'
 import { terrainWorld, type Shape } from '../terrain-world'
 import { createLoco, tickLocomotion, type LocoState } from '../shared/locomotion'
@@ -142,6 +147,52 @@ for (const [gname, g] of [['flat', flat], ['slope', slope]] as const) for (const
 // ── cityPath / flag ──
 ok(cityPath({ nx: 3, nz: 1 }, 0, 2, () => true)?.length === 3 && cityPath({ nx: 3, nz: 1 }, 0, 2, k => k !== 1) === null, 'cityPath')
 ok(cityFromUrl('?tower=1') && !cityFromUrl('?tower=1&city=0'), 'the city flag')
+
+// ── M360 s7: the city's ground grows no Wilds tree / crystal / stone, so every lot builds. On a REAL tile through the game's
+// parse (the M84 keep-out path, wilds-zone-clear.test.ts): a tower stood on the tile's densest trees ──
+{
+  const idx = JSON.parse(readFileSync('public/open/wilds/tiles.json', 'utf8'))
+  const net = withGlade(JSON.parse(readFileSync('public/open/wilds/network-s1.json', 'utf8')) as Network)
+  const w = makeWorld(idx), clear = clearing(net), roads = roadField(net), voids = makeVoids(idx as IndexLike, net)
+  const name = (idx.tiles as { name: string }[]).some(q => q.name === 'w1_0') ? 'w1_0' : 'first-wilds'
+  const tl = (idx.tiles as { name: string; tx: number; ty: number }[]).find(q => q.name === name)!, ox = tl.tx * 1000, oz = tl.ty * 1000
+  const meta = JSON.parse(readFileSync(`public/open/wilds/${name}.json`, 'utf8')) as WildsMeta
+  const dm = new Int16Array(readFileSync(`public/open/wilds/${name}.bin`).buffer.slice(0)), bio = new Uint8Array(readFileSync(`public/open/wilds/${name}.biome`))
+  const parse = (ko?: (x: number, z: number) => boolean) => parseWilds(meta, dm, bio, zonesOf(w, name), clear, true, roads, voids, null, null, null, null, ko)
+  const A = parse()
+  let best = { x: 0, z: 0, n: -1 }
+  for (let gz = -380; gz <= 380; gz += 40) for (let gx = -380; gx <= 380; gx += 40) { const n = A.trees.filter(q => Math.abs(q.x - gx) < 80 && Math.abs(q.z - gz) < 80).length; if (n > best.n) best = { x: gx, z: gz, n } }
+  const ground = (x: number, z: number) => Math.abs(x - ox) < 499 && Math.abs(z - oz) < 499 ? A.heightAt(x - ox, z - oz) : NaN
+  const t = buildTower('m360-s1', { x: best.x + ox - 26, z: best.z + oz - 24 }, ground)
+  const fp = cityFootprint(t), g = cityGrid(t)
+  ok(fp.x0 < g.x0 && fp.z0 < g.z0 && fp.x1 > g.x0 + g.nx * CITY_CELL && fp.z1 > g.z0 + g.nz * CITY_CELL, 's7: the footprint does not cover the whole city grid')
+  const inFp = (q: { x: number; z: number }) => q.x + ox >= fp.x0 && q.x + ox <= fp.x1 && q.z + oz >= fp.z0 && q.z + oz <= fp.z1
+  const nIn = A.trees.filter(inFp).length + A.crystals.filter(inFp).length
+  ok(A.trees.filter(inFp).length >= 20, `s7: the plain parse stands ${A.trees.filter(inFp).length} trees on the city's ground (the case is real)`)
+  // ON: none inside, everything outside exactly as before (same id, same spot)
+  const B = parse(cityKeepOut(undefined, fp))
+  ok(!B.trees.some(inFp) && !B.crystals.some(inFp), `s7: city on, ${B.trees.filter(inFp).length} trees + ${B.crystals.filter(inFp).length} nodes still stand inside the footprint (of ${nIn})`)
+  const key = (q: { id: string; x: number; z: number }) => `${q.id}@${q.x.toFixed(3)},${q.z.toFixed(3)}`
+  const outA = [...A.trees, ...A.crystals].filter(q => !inFp(q)).map(key).sort().join('|'), outB = [...B.trees, ...B.crystals].map(key).sort().join('|')
+  ok(outA === outB, 's7: city on moved / renumbered a tree or node outside the footprint')
+  ok(A.h.every((v, k) => v === B.h[k]), 's7: city on changed the land')
+  // the walker's trunks lose them too (the tile's own solids)
+  ok(!B.shape.solids(fp.x0 - ox, -1e3, fp.z0 - oz, fp.x1 - ox, 1e3, fp.z1 - oz).some(b => b.y1 - b.y0 < 300 && b.x0 + ox > fp.x0 && b.x1 + ox < fp.x1 && b.z0 + oz > fp.z0 && b.z1 + oz < fp.z1), 's7: a trunk box still stands in the footprint')
+  // OFF: the keep-out handed back untouched (the same function) and the parse byte for byte the plain one
+  const base = (x: number, z: number) => x < -1e9 && z < -1e9
+  ok(cityKeepOut(base, null) === base && cityKeepOut(undefined, null) === undefined, 's7: city off still wraps the keep-out')
+  const sigW = (W: typeof A) => JSON.stringify([W.trees, W.crystals]) + Buffer.from(W.h.buffer).toString('base64')
+  ok(sigW(parse(cityKeepOut(undefined, null))) === sigW(A), 's7: city off, the parse is not the plain one byte for byte')
+  ok(cityKeepOut(() => true, fp)!(fp.x1 + 50, fp.z1 + 50), 's7: the city dropped the zones\' own keep-out')
+  // every lot builds: busy as the page counts it (trees + trunks touching the lot)
+  const busyOf = (W: typeof A) => (x: number, z: number, r: number) => W.trees.filter(q => Math.abs(q.x + ox - x) < r && Math.abs(q.z + oz - z) < r).length
+    + W.shape.solids(x - r - ox, -1e3, z - r - oz, x + r - ox, 1e3, z + r - oz).filter(b => b.x0 + ox < x + r && b.x1 + ox > x - r && b.z0 + oz < z + r && b.z1 + oz > z - r && b.y1 - b.y0 < 300).length
+  const before = buildCity('m360-s1', t, ground, { busy: busyOf(A) }), after = buildCity('m360-s1', t, ground, { busy: busyOf(B) })
+  const lotsOf = (c: City) => c.cells.filter(k => k === 'lot' || k === 'yard').length, yardsOf = (c: City) => c.cells.filter(k => k === 'yard').length
+  console.log(`  s7 on ${name}: ${nIn} trees+nodes in the footprint; lots ${lotsOf(after)}: built before ${before.buildings.length}, after ${after.buildings.length}`)
+  ok(yardsOf(before) >= 10, `s7: the forest kept only ${yardsOf(before)} lots open before (the case is real)`)
+  ok(yardsOf(after) === 0 && after.buildings.length === lotsOf(after), `s7: city on, ${yardsOf(after)} lots still stand open (${after.buildings.length}/${lotsOf(after)})`)
+}
 
 if (MUT) console.log(`(mutation ${MUT})`)
 console.log(`city: ${pass} pass, ${fails.length} fail`)

@@ -47,6 +47,31 @@ export interface City {
   solids: (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => CityPart[]
 }
 
+/** the city's grid round a tower: odd cell counts, CITY_RING cells past the footprint each side */
+export function cityGrid(t: Pick<Tower, 'x0' | 'z0' | 'w' | 'd'>): { x0: number; z0: number; nx: number; nz: number } {
+  let nx = Math.ceil(t.w / CITY_CELL) + 2 * CITY_RING, nz = Math.ceil(t.d / CITY_CELL) + 2 * CITY_RING
+  if (nx % 2 === 0) nx++
+  if (nz % 2 === 0) nz++
+  return { x0: t.x0 - CITY_RING * CITY_CELL, z0: t.z0 - CITY_RING * CITY_CELL, nx, nz }
+}
+
+// ── M360 s7 (Alex 12-03: "clear the trees in the city and fill every lot"): the city's ground grows no Wilds tree, crystal or
+// stone. It rides the Wilds' parse-time keep-out (wilds-world `keepOut`, the M84 zone rule: ids still counted, so nothing outside
+// renumbers and a prune saved inside finds its id again when the city goes), so the scene, the walker's trunks, treesNear and the
+// forage spots all lose them together. Off (no city) = the keep-out handed back untouched, the very same function. ──
+/** the city's footprint (world rect) + a crown's margin, so no tree outside leans into an edge lot */
+export const CITY_KEEP_MARGIN = 5
+export function cityFootprint(t: Pick<Tower, 'x0' | 'z0' | 'w' | 'd'>): { x0: number; z0: number; x1: number; z1: number } {
+  const g = cityGrid(t), m = CITY_KEEP_MARGIN
+  return { x0: g.x0 - m, z0: g.z0 - m, x1: g.x0 + g.nx * CITY_CELL + m, z1: g.z0 + g.nz * CITY_CELL + m }
+}
+/** the Wilds keep-out with the city's footprint added (null footprint = `base` itself) */
+export function cityKeepOut(base: ((x: number, z: number) => boolean) | undefined, fp: { x0: number; z0: number; x1: number; z1: number } | null): ((x: number, z: number) => boolean) | undefined {
+  if (!fp) return base
+  const inFp = (x: number, z: number) => x >= fp.x0 && x <= fp.x1 && z >= fp.z0 && z <= fp.z1
+  return base ? (x, z) => inFp(x, z) || base(x, z) : inFp
+}
+
 const SIDES = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] } as const
 type Side = keyof typeof SIDES
 
@@ -54,10 +79,7 @@ type Side = keyof typeof SIDES
  *  (the first gate is the edge street cell nearest it). */
 export function buildCity(seed: string, t: Tower, ground: (x: number, z: number) => number, opts: { busy?: (x: number, z: number, r: number) => number; clear?: { x: number; z: number; r: number }[]; from?: { x: number; z: number } } = {}): City {
   const rnd = towerRng(seed + ':city'), C = CITY_CELL
-  let nx = Math.ceil(t.w / C) + 2 * CITY_RING, nz = Math.ceil(t.d / C) + 2 * CITY_RING
-  if (nx % 2 === 0) nx++
-  if (nz % 2 === 0) nz++
-  const X0 = t.x0 - CITY_RING * C, Z0 = t.z0 - CITY_RING * C, N = nx * nz
+  const { nx, nz, x0: X0, z0: Z0 } = cityGrid(t), N = nx * nz
   const rect = (k: number) => { const i = k % nx, j = Math.floor(k / nx); return { x0: X0 + i * C, z0: Z0 + j * C, x1: X0 + (i + 1) * C, z1: Z0 + (j + 1) * C } }
   const ctr = (k: number) => { const r = rect(k); return { x: (r.x0 + r.x1) / 2, z: (r.z0 + r.z1) / 2 } }
   const over = (k: number, x0: number, z0: number, x1: number, z1: number) => { const r = rect(k); return r.x0 < x1 && r.x1 > x0 && r.z0 < z1 && r.z1 > z0 }

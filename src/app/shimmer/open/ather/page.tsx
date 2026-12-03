@@ -103,7 +103,7 @@ import { WildsScene } from './wilds-scene'
 import { buildTower, pickTowerSite, towerFromUrl, withTower, roofHole, TOWER_SEED, type Tower } from './tower'   // M360 s1: ?tower=1 graybox tower
 import { roofOf, roofTerrain, type RoofZone } from '../shared/zone-roof'   // M360 s2: its roof = its own Hollow zone
 import { TowerView } from './tower-view'
-import { buildCity, cityFromUrl, cityTerrain, withCity, type City } from './city'   // M360 s6: the graybox city round the tower
+import { buildCity, cityFromUrl, cityTerrain, withCity, cityFootprint, cityKeepOut, type City } from './city'   // M360 s6: the graybox city round the tower (s7: its ground grows no Wilds tree)
 import { CityView } from './city-view'
 import { stageIdle } from '../shared/staged-mount'   // M44: the veil waits for staged pieces
 import { FogCull } from '../shared/fog-cull-group'   // M293 s5
@@ -367,6 +367,12 @@ function GuestsPill({ guests, onSend }: { guests: { id: string; name: string }[]
   )
 }
 export default function AtherSlice() { return <OwnerReady><AtherSliceGame /></OwnerReady> }
+/** M360 s1: the tower's site near Greg's waymark (the Wilds arrival), off the busy land (s7: read once, before the city clears it) */
+function towerSiteOf(ww: WildsWorld): { x: number; z: number } {
+  const o = ww.offsetOf(GREG_WAYMARK.tile), gx = o.x + GREG_WAYMARK.x, gz = o.z + GREG_WAYMARK.z
+  const busy = (x: number, z: number, r: number) => ww.treesNear(x, z, r).length + ww.shape.solids(x - r, -1e3, z - r, x + r, 1e3, z + r).length
+  return pickTowerSite(gx, gz, ww.heightAt, busy)
+}
 function AtherSliceGame() {
   const locked = useRef(false), frozen = useRef(false)
   const [isLocked, setLocked] = useState(false)
@@ -382,6 +388,7 @@ function AtherSliceGame() {
   // THE WILDS, STREAMED (wilds-world.ts, Alex 11-15): `ww` is the whole continent's Wilds as one ground, its tiles
   // loading round you; `W` is the tile you stand in (the fold map, its borders). One space: first-wilds local = world.
   const [ww, setWw] = useState<WildsWorld | null>(null)
+  const towerSite = useRef<{ x: number; z: number } | null>(null)   // M360 s7: ?tower=1's site, read before the city's trees went
   // M24 the sea turns to cloud past the map: reef layout off the tile INDEX (not what is loaded), so it never flickers as tiles stream
   const reefLayout = useCallback((cx: number, cz: number) => (ww ? wildsReefPuffs(cx, cz, (tx, ty) => ww.at(tx, ty)?.land ?? 0, WILDS_WATER_Y, TILE_M) : []), [ww])
   const deckLayout = useCallback((cx: number, cz: number) => (ww ? deckSquares(cx, cz, (tx, ty) => !!ww.at(tx, ty), TILE_M) : []), [ww])
@@ -501,7 +508,17 @@ function AtherSliceGame() {
       await ensureEdits()   // M104: the live layer BEFORE the voids (its void brush cells are applied over the generated field)
       w.keepOut = zoneKeepOut(zoneClearRects(publishedZones(zonesJsonLive())))   // M84 11-30: a published zone's ground grows no tree / node
       w.voids = voidsRef.current = baseVoids.current = makeVoids(idx, nw ?? null, [], voidEditsLive())   // M41: the cloud voids between zones, carved as each tile parses
-      await stream(w, GREG_WAYMARK.x, GREG_WAYMARK.z); setWw(w); setWrev(w.rev)
+      await stream(w, GREG_WAYMARK.x, GREG_WAYMARK.z)
+      // M360 s7: ?tower=1 with its city: the site is read on the trees as they first stood (s6's pick), then the city's ground
+      // keeps out every Wilds tree / crystal / stone and the tiles under it parse again. No flag = nothing here runs.
+      if (towerFromUrl(location.search) && cityFromUrl(location.search) && w.byName.has(GREG_WAYMARK.tile)) {
+        const site = towerSiteOf(w), fp = cityFootprint(buildTower(TOWER_SEED, site, w.heightAt))
+        towerSite.current = site; w.keepOut = cityKeepOut(w.keepOut, fp)
+        const a = tileOf(fp.x0, fp.z0), b = tileOf(fp.x1, fp.z1)
+        for (let ty = a.ty; ty <= b.ty; ty++) for (let tx = a.tx; tx <= b.tx; tx++) { const e = w.at(tx, ty); if (e) w.loaded.delete(e.name) }
+        await stream(w, GREG_WAYMARK.x, GREG_WAYMARK.z)
+      }
+      setWw(w); setWrev(w.rev)
     })
       .catch(e => setToast(`The Wilds would not load: ${e.message}`))
   }, [])
@@ -1118,9 +1135,7 @@ function AtherSliceGame() {
   useEffect(() => setTowerOn(towerFromUrl(location.search)), [])
   const tower = useMemo<Tower | null>(() => {
     if (!towerOn || zone.kind !== 'wilds' || !ww || !ww.byName.has(GREG_WAYMARK.tile)) return null
-    const o = ww.offsetOf(GREG_WAYMARK.tile), gx = o.x + GREG_WAYMARK.x, gz = o.z + GREG_WAYMARK.z
-    const busy = (x: number, z: number, r: number) => ww.treesNear(x, z, r).length + ww.shape.solids(x - r, -1e3, z - r, x + r, 1e3, z + r).length
-    return buildTower(TOWER_SEED, pickTowerSite(gx, gz, ww.heightAt, busy), ww.heightAt)
+    return buildTower(TOWER_SEED, towerSite.current ?? towerSiteOf(ww), ww.heightAt)   // M360 s7: the site picked before the city cleared its trees
   }, [towerOn, zone.kind, ww])
   // M360 s6: the graybox CITY round the tower (?tower=1; &city=0 = the tower alone): a street maze of 1-3 storey blocks, Greg's
   // arrival and busy land kept open, the first gate the one nearest the arrival
