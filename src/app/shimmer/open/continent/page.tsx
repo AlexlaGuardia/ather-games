@@ -112,6 +112,7 @@ import { DarterModel, DriftFx, RoadPosts, SpeedStreaks, SpeedBlur, chaseShape, s
 import { applyPublishedNyxLayer } from './nyx-layer'   // M83 s3: the World Builder's published continent edits
 import { NyxZones } from './nyx-zones'   // M84 s3b + M114 s3: published zone builds + tags on the continent
 import { PropPois } from './prop-pois'
+import { Mailbox, MailboxPanel, MAIL_DEED } from './mailbox'   // M405 s1: the mailbox at Kael's yard
 import { theStation, stationDoor, stationLanding, STATION_DOOR, MAGII_DEED } from '../../world/prop-roles'   // M336 s2: the Travelers Station piece
 import { setStationPitstop } from './pitstops'   // M335: placed pieces with a role (a cash register) are E points
 import { sceneryPlaced, sceneryBoxes } from '../ather/scenery'   // M330: scenery placed on Nyx in the World Builder (drawn + solid)
@@ -1341,6 +1342,7 @@ function ContinentRideGame() {
   const [nyxZones, setNyxZones] = useState<Zone[]>([])
   const [zoneReach, setZoneReach] = useState<string | null>(null)
   const [poiReach, setPoiReach] = useState<string | null>(null)   // M335: the E chip's word at a placed register
+  const [mailReach, setMailReach] = useState(false)   // M405: at the mailbox
   const nyxParts = useMemo<ZonePart[]>(() => R && nyxZones.length ? zoneParts(nyxZones, (x, z) => R.groundAt(x, z)) : [], [R, nyxZones])
   // M330: the pieces placed on Nyx (World Builder Place mode): on the region's ground, drawn, and the solid ones block the walker
   const [nyxProps, setNyxProps] = useState<Prop[]>([])
@@ -1523,7 +1525,8 @@ function ContinentRideGame() {
   const yardActRef = useRef(yardState.action); yardActRef.current = yardState.action
   const deedReachRef = useRef(deedReach); deedReachRef.current = deedReach
   const poiReachRef = useRef(poiReach); poiReachRef.current = poiReach   // M335
-  ctl.current.eTaken = () => (!footRef.current && !!ferryRef.current) || (footRef.current && (!!yardActRef.current || !!deedReachRef.current || !!poiReachRef.current))
+  const mailReachRef = useRef(mailReach); mailReachRef.current = mailReach   // M405
+  ctl.current.eTaken = () => (!footRef.current && !!ferryRef.current) || (footRef.current && (!!yardActRef.current || !!deedReachRef.current || !!poiReachRef.current || mailReachRef.current))
   const ledgerRef = useRef(ledger); ledgerRef.current = ledger
   const takeFerry = useCallback(() => {
     const f = ferryRef.current; if (!f || ferrying) return
@@ -1846,6 +1849,8 @@ function ContinentRideGame() {
           {nyxScenery.length > 0 && <SceneryView items={nyxScenery} drawR={NYX_SCENERY_R} />}   {/* M330: past the fog not drawn */}
           {nyxScenery.length > 0 && <PropPois items={nyxScenery} open={deed} onOpen={k => (k === STATION_DOOR ? openDoor(k) : setDeed(k))} onReach={u => setPoiReach(u?.chip ?? null)} onWalkOff={() => setDeed(null)}
             enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} />}   {/* M335: a register opens its shop */}
+          <Mailbox R={R} focus={focus} isOwner={isOwner} open={deed} onOpen={setDeed} onReach={setMailReach} onWalkOff={() => setDeed(null)}
+            enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} />   {/* M405 s1 */}
           <MarketView R={R} focus={focus} owned={tycoon.t?.owned ?? []} enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} onOpen={openDoor} onReach={setDeedReach} open={deed} onWalkOff={() => setDeed(null)} hide={hideDoor} />
           <ShipyardPlots R={R} focus={focus} track={track} held={hud.foot ? heldOf(stance, inv) : null} onState={setYardState} owned={ledger.shipyards} ownAll={isOwner && ownAllFlag} car={carLink} shipGate={shipOn} onShip={onShip}
             enabled={!!hud.foot && !deed && !talk && !showMap && !garage && !bagOpen && !vesselShop && !optionsOpen && !pack} />
@@ -1897,8 +1902,9 @@ function ContinentRideGame() {
       {deed === MAGII_DEED && <CardTableView onClose={() => setDeed(null)} />}   {/* M345: a placed card table: Magii over the world */}
       {deed?.startsWith('zone:') && <ShopPanel id={deed.slice(5)} ledger={ledger} setLedger={setLedger} onClose={() => setDeed(null)} isTouch={isTouch} />}   {/* M114 s3: a Shop zone's storefront panel */}
       {deed?.startsWith('supplier:') && <SupplierPanel kind={deed.slice(9)} name={supplierName || 'Supplier'} ledger={ledger} setLedger={setLedger} onClose={() => setDeed(null)} />}   {/* M205 s1 */}
+      {deed === MAIL_DEED && <MailboxPanel onClose={() => setDeed(null)} />}   {/* M405 s1 */}
       {deed === 'ship:franky' && shipGate && R && <DestinationMapPanel places={R.meta.places} onClose={() => setDeed(null)} />}
-      {deed && deed !== 'idony' && deed !== 'idris' && !deed.startsWith('front:') && !deed.startsWith('smith:') && !deed.startsWith('ship:') && R && tycoon.t && (
+      {deed && deed !== 'idony' && deed !== 'idris' && !deed.startsWith('front:') && !deed.startsWith('smith:') && !deed.startsWith('ship:') && deed !== MAIL_DEED && R && tycoon.t && (
         <DeedCard R={R} lotId={deed} t={tycoon.t} marks={ledger.marks} onClose={() => setDeed(null)}
           onBuy={o => { const r = tycoon.buy(o.lot.id, o.kind, o.lot.tier); if (r.ok) hudSay(`${o.name} is yours · −${o.price.toLocaleString()} Marks`, 'item'); return r }}
           onSell={o => { const r = tycoon.sell(o.lot.id); if (r.ok) { hudSay(`${o.name} sold · +${(r.refund ?? 0).toLocaleString()} Marks`, 'item'); setDeed(null) } return r }} />
