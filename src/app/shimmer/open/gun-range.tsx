@@ -50,6 +50,8 @@ export const rangeHolds = () => !!hudState.gun
  *  whip (scaled by the zoom, the standard "same feel at every zoom" trick). */
 export const rangeFov = (base: number) => (adsT > 0.001 ? base + (adsFov - base) * adsT : null)
 export const rangeLookScale = (base: number) => (adsT > 0.001 ? (base + (adsFov - base) * adsT) / base : 1)
+/** M369: in the range's sights (the same line the cone tightens at); the continent's walker reads it for the sigil's Handling */
+export const rangeAds = () => adsT > 0.6
 /** The phone's aim button code (a held touch key, same mechanism as jump/slide). */
 export const AIM_CODE = 'GunAim'
 /** Sights per class: how far each zooms. The Lance is the scope; the Roar barely zooms at all. */

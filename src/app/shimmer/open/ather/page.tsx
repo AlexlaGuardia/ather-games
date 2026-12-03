@@ -259,7 +259,8 @@ import { flipPulse, runeHoldPulse } from '../shared/opening-chain'
 import { CloudReefs, CloudDeck, HorizonRing } from '../shared/cloud-edge'
 import { wildsReefPuffs, deckSquares } from './edge-clouds'
 import { STOWED, STOWED_SPEED, HOLD_MS, tapR, holdR, selectSlot, equipSlot, heldOf, litSlot, settle, weapons, type Stance } from '../shared/stance'
-import { heldGunMove } from '../shared/held-gun-move'   // M93 s5: a sigil's mobility while a gun is out
+import { heldGunMove, heldGunAds } from '../shared/held-gun-move'   // M93 s5: a sigil's mobility while a gun is out; M369: its Handling in the sights
+import { runAtFor } from '../shared/run-pose'   // M369: the held gun's low ready while sprinting
 import { ensureBasicTools, type EquippedTools } from '../../engine/tools'
 import type { SkillSet } from '../../engine/skills'
 import { PackMenu, PACK_KEYS, type PackTab } from '../pack'
@@ -1210,7 +1211,7 @@ function AtherSliceGame() {
       { // the held gun: out only with a gun drawn, first person, nothing owning the screen
         const sg = sightRef.current, gun = stanceRef.current.kind === 'weapon' && !third && !frozen.current && !isBuilding() ? RANGE_GUNS.find(g => g.id === h) ?? null : null
         if (!gun) sg.aiming = false
-        gunApi.current?.step({ gun, aiming: sg.aiming, speed, firedAt: sg.firedAt, hand: sg.hand, reloading: !!chudRef.current?.reloading, charging: sg.charge, now }, dt)
+        gunApi.current?.step({ gun, aiming: sg.aiming, speed, firedAt: sg.firedAt, hand: sg.hand, reloading: !!chudRef.current?.reloading, charging: sg.charge, now, runAt: runAtFor(speedLive.current) }, dt)
         sg.ads = fpGunAds().t > ADS_TIGHT
       }
       // the doll: where the keeper stands, facing where the camera looks (the doll faces +z, the lens looks down -z)
@@ -1230,6 +1231,7 @@ function AtherSliceGame() {
       for (const k of Object.keys(b) as BuffId[]) if (!buffOn(b, k, t)) { const nb = { ...b }; delete nb[k]; buffsRef.current = nb; saveBuffs(nb); hudSay(`${BUFF_NAME[k]} fades.`, 'info') } }
     lc.speedMult = (stanceRef.current.kind === 'stowed' ? STOWED_SPEED : 1) * frameStats(getLook()).speed   // hands free, a little quicker on foot; M29 frame (Small +5%)
       * heldGunMove(stanceRef.current)   // M93 s5: the drawn gun's sigil mobility
+      * heldGunAds(stanceRef.current, sightRef.current.ads)   // M369 (B): in the sights, the sigil's Handling (armed / row adsMove; 1 untuned)
       * (performance.now() < surge.current.until ? surge.current.mult : 1)      // a surge cast (Static Burst)
     speedLive.current = lc.speedMult
     if (impulse.current) {   // an impulse cast (Quickform): up, keeping the run

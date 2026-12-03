@@ -31,7 +31,7 @@ export function armedGun<G extends { id: string }>(g: G, l: Loadout, birthRune?:
   const s = sigilOf(l, g.id)
   if (sigilSlots(g.id) < 1 || !s.runes.length || !tunable(g)) return g
   const own = (g as { reloadMana?: number }).reloadMana
-  const t = tuneGun({ ...(g as G & TunableGun), reloadMana: ECON.reloadMana }, s, birthRune)
+  const t = tuneGun({ ...(g as G & TunableGun), reloadMana: reloadPayOf(g) }, s, birthRune)   // M369: a bolt action's row carries its own reloadPay
   return { ...t, reloadMana: own, reloadPay: t.reloadMana } as G & Armed
 }
 /** what one reload of this (armed) gun costs in open-world mana */
@@ -51,5 +51,22 @@ export function gunMoveMult(l: Loadout, gunId: string | null | undefined, birthR
   const g = row ? armedGun(row, l, birthRune) as { moveMult?: number } : null
   const mult = typeof g?.moveMult === 'number' && Number.isFinite(g.moveMult) ? g.moveMult : 1
   moveMemo = { key, mult }
+  return mult
+}
+
+/** M369 (BETA M369 option B, Alex 12-02 "yes"): the drawn gun's sigil HANDLING in the open world. While the keeper is in the sights the
+ *  walker's speed is multiplied by armed.adsMove / row.adsMove: the Handling rune's own change to the aimed move (x1.10 Enchant,
+ *  x0.909 Stone), and EXACTLY 1 for a gun with no sigil, no Handling rune, no socket, or an engine weapon (zero change for an untuned
+ *  gun: the open world never slowed an aimed gun by its row's adsMove, and B keeps that). Memoised per sigilKey like gunMoveMult. */
+let adsMemo = { key: '', mult: 1 }
+export function gunAdsHandling(l: Loadout, gunId: string | null | undefined, birthRune?: string | null): number {
+  if (!gunId) return 1
+  const key = sigilKey(l, gunId, birthRune)
+  if (adsMemo.key === key) return adsMemo.mult
+  const row = RANGE_GUNS.find(x => x.id === gunId)
+  const g = row ? armedGun(row, l, birthRune) as { adsMove?: number } : null
+  const r = row && typeof g?.adsMove === 'number' && row.adsMove > 0 ? g.adsMove / row.adsMove : 1
+  const mult = Number.isFinite(r) && r > 0 ? r : 1
+  adsMemo = { key, mult }
   return mult
 }

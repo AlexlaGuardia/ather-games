@@ -23,7 +23,7 @@ import { veyraDue, veyraOpen, veyraOptions, veyraPick, shipRepair, type VeyraTal
 import { VEYRA_UNIT1, VEYRA_PICK, VEYRA_NAME } from '../shared/veyra-lines'
 import { inKaelYard } from './kael-yard'
 import { STOWED, STOWED_SPEED, HOLD_MS, tapR, holdR, selectSlot, equipSlot, heldOf, litSlot, settle, weapons, type Stance } from '../shared/stance'
-import { heldGunMove } from '../shared/held-gun-move'   // M93 s5: a sigil's mobility while a gun is out
+import { heldGunMove, heldGunAds } from '../shared/held-gun-move'   // M93 s5: a sigil's mobility while a gun is out; M369: its Handling in the sights
 import { itemDef, giveHousing, take, countOf } from '../shared/inventory'
 import { PackMenu, PACK_KEYS, type PackTab } from '../pack'
 import { QuestGuide } from '../quest-guide'
@@ -104,7 +104,7 @@ import { buildSpec, type Slot, type Tier } from '../courser-build'
 import { buildCavern, caveRoomAt, type Cavern } from '../cavern'
 import { CavernView } from '../cavern-view'
 import { GROUND, useGroundMaterial, cycleLook, LookChip } from '../ather/ground-look'
-import { GunRange, useGunHud, rangeHolds, rangeFov, rangeLookScale, AIM_CODE } from '../gun-range'
+import { GunRange, useGunHud, rangeHolds, rangeFov, rangeLookScale, rangeAds, AIM_CODE } from '../gun-range'
 import { footWorld, tickFoot, exitSpot, canEnter, stepOut, EXIT_MAX_SPEED } from '../on-foot'
 import { eyeY, WALK_SPEED, SPEED_CAP, type LocoState } from '../shared/locomotion'
 import { DarterModel, DriftFx, RoadPosts, SpeedStreaks, SpeedBlur, chaseShape, speedRumble } from '../darter-view'
@@ -1094,6 +1094,7 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
       const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml }
       lc.speedMult = (continentStance.current.kind === 'stowed' ? STOWED_SPEED : 1) * frameStats(getLook()).speed   // hands free, a little quicker; M29 frame
         * heldGunMove(continentStance.current)   // M93 s5: the drawn gun's sigil mobility
+        * heldGunAds(continentStance.current, rangeAds())   // M369 (B): in the sights (the continent aims only on a shop range), the sigil's Handling
         * (performance.now() < castFx.surge.current.until ? castFx.surge.current.mult : 1)   // a surge cast (Static Burst)
       if (castFx.impulse.current) {   // an impulse cast (Quickform): up, keeping the run (same as the Ather's walker)
         const sp = castFx.impulse.current; castFx.impulse.current = null

@@ -23,7 +23,7 @@ for (const id of ['repeater', 'roar', 'lance']) for (const fps of [20, 30, 60, 1
 for (const id of ['repeater', 'roar', 'lance']) {
   const g = gun(id), c = mk(id), at = drive(c, g.clip * g.fireCd + g.reloadTime + 0.5, 1 / 60, () => true), gap = at[g.clip] - at[g.clip - 1]
   ok(gap >= g.reloadTime - 1e-6 && gap < g.reloadTime + 0.1 && c.mana!.cur < 1000, `${id}: held through the reload (${gap?.toFixed(2)} s), paid`)
-  const r = mk(id); drive(r, 0.05, 1 / 60, () => true); const n = r.keeper.ammo; reload(r); ok(drive(r, g.reloadTime - 0.1, 1 / 60, () => true).length === 0 && r.keeper.ammo === n, `${id}: a reload stops it`); ok(drive(r, 0.5, 1 / 60, () => true).length >= 1 && r.keeper.reloading <= 0, `${id}: and it resumes`)
+  const r = mk(id); drive(r, 0.05, 1 / 60, () => true); const n = r.keeper.ammo; reload(r); ok(drive(r, g.reloadTime - 0.1, 1 / 60, () => true).length === 0 && r.keeper.ammo === n, `${id}: a reload stops it`); ok(drive(r, 0.5, 1 / 60, () => true).length >= 1 && (r.keeper.reloading <= 0 || g.clip === 1), `${id}: and it resumes`)   // M369: a bolt action (clip 1) is back in its bolt cycle after the round it resumed with
 }
 // the Roar
 { const c = mk('roar'), rs = (fire(c, eye, aim), c.rounds); ok(rs.length === 8 && c.keeper.ammo === 5, `a Roar shell = ${rs.length} pellets, one round`); ok(new Set(rs.map(r => r.vx)).size > 1, 'spread') }

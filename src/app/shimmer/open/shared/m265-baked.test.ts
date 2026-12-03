@@ -4,7 +4,7 @@
 //   open:gun-tune.v2's rhythm (FIRE_INTERVAL / BURST_*) -> the fired gun's fireCd / burstGap. (The hold keys: fp-gun.test.)
 // Run: npx tsx src/app/shimmer/open/shared/m265-baked.test.ts
 import { readFileSync } from 'node:fs'
-import { firedGun, RANGE_GUNS } from './gunplay'
+import { firedGun, RANGE_GUNS, M369_BOLT } from './gunplay'
 import { BENCH_GUNS, BENCH_ONLY_GUNS, benchGun } from './gun-bench'
 import { BUILD_BAKED, BUILD_ZERO, bakedBuild, builtModel, BENCH_KITS, type BenchKitId } from './gun-build'
 import { TWINS_GUN } from './twins-sim'
@@ -20,7 +20,11 @@ const gun = (id: string) => firedGun(BENCH_GUNS.find(g => g.id === id)!)
 for (const [id, s] of Object.entries(stats)) {
   const g = gun(id)
   ok(benchGun(g, {}) === g, `${id}: the bench with no moves = the gun as fired`)
-  for (const [k, v] of Object.entries(s)) ok(near((g as unknown as Record<string, number>)[k], v), `${id}: ${k} ${(g as unknown as Record<string, number>)[k]} = Alex's ${v}`)
+  for (const [k, v] of Object.entries(s)) {
+    // M369 (Alex 12-02): a bolt-action gun's clip is its bolt's (1), and the bench clip it had is kept as `was` (its reload's mana share)
+    if (k === 'clip' && M369_BOLT[id]) { ok(g.clip === M369_BOLT[id].clip && M369_BOLT[id].was === v, `${id}: bolt action clip ${g.clip} (bench ${v} kept as was)`); continue }
+    ok(near((g as unknown as Record<string, number>)[k], v), `${id}: ${k} ${(g as unknown as Record<string, number>)[k]} = Alex's ${v}`)
+  }
 }
 // a faster round keeps the gun's reach (the bench's rule): reach as fired = the row's reach before M265 (speed x life)
 ok(near(gun('lance').projSpeed * gun('lance').projLife, 129.6) && near(gun('backbone').projSpeed * gun('backbone').projLife, 92), 'reach kept (Lance 129.6 m, Backbone 92 m)')

@@ -38,6 +38,7 @@ import { RIGHT_PARTS, twinMuzzles, placeTwins, twinsAt, twinsAimBlend, twinRunes
 import { sigilOf } from './gun-sigil'
 import { builtModel, gameBuild } from './gun-build'
 import { isLiveFamily, liveModel, oldGuns, isFamilyModel } from './live-guns'   // M150 s6: the six family models live
+import { RUN_POSE, stepRunPose } from './run-pose'   // M369: the low ready while sprinting
 
 // ── the tune (metres / radians, the viewmodel's own frame: the camera's) ──
 // ★ TUNABLE LIKE THE HANDS (Alex 11-18: "a similar dev tool for the guns like we made for the hands so I can tweak it later"):
@@ -287,6 +288,7 @@ export interface FpGunInput {
   reloading: boolean      // drops you out of the sights
   charging?: number       // 0..1, a charged gun's build (the Charred Rifle): mana running, so the mark flares
   look?: SightLook        // override the owner's cut (tests); by default the keeper's own (sight-looks.ts) or the plain default
+  runAt?: number          // M369: the sprint line (run-pose runAtFor); above it the gun drops to the low ready. Unset = never
   now: number             // ms
 }
 export interface FpGunApi { step: (i: FpGunInput, dt: number) => void }
@@ -319,7 +321,7 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
   }, [])
   const keeperLook = useLook()
   useEffect(() => { const c = OPT.accent[keeperLook.accent]; tintMittens(rig.R, c); tintMittens(rig.L, c) }, [keeperLook.accent, rig])   // M29: the keeper's mittens hold the gun
-  const st = useRef({ phase: 0, kick: 0, punch: 0, lastFired: -Infinity, kickL: 0, kickR: 0, atL: -Infinity, atR: -Infinity })
+  const st = useRef({ phase: 0, kick: 0, punch: 0, lastFired: -Infinity, kickL: 0, kickR: 0, atL: -Infinity, atR: -Infinity, run: 0 })
   const markTex = useRef<{ key: string; tex: THREE.CanvasTexture | null }>({ key: '', tex: null })
   // M149: the prism's eyepiece. The scene once more through a narrow camera into a small texture, drawn inside the sight's own glass.
   // Built on first use, so a keeper with no prism never pays for it; nothing in the game carries one yet.
@@ -362,7 +364,7 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
     step: (i, dt) => {
       rig.gem.emissiveIntensity = 0.4 + 2.2 * gemGlow(performance.now() / 1000)
       const d = Math.min(dt, 0.1), s = st.current
-      if (!i.gun) { adsT = Math.max(0, adsT - d / VM.ADS_OUT); optic = null; glow = 0; publish(); rig.root.visible = false; return }
+      if (!i.gun) { adsT = Math.max(0, adsT - d / VM.ADS_OUT); s.run = 0; optic = null; glow = 0; publish(); rig.root.visible = false; return }
       selectGunTune(i.gun.id)   // this gun's own tune (per gun since 11-19)
       const m = modelOf(i.gun), o = opticIn(m, i.gun)
       // (re)build when the gun changes
@@ -423,6 +425,14 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
         VM.HIP_Y + (a[1] - VM.HIP_Y) * e + Math.abs(Math.sin(s.phase)) * bob - dip * 0.012 * (1 - 0.6 * e),
         VM.HIP_Z + (a[2] - VM.HIP_Z) * e + (s.kick * VM.KICK_Z + s.punch * 0.03) * (1 - 0.6 * e))
       rig.held.rotation.set((s.kick * VM.KICK_PITCH + s.punch * 0.05) * (1 - 0.5 * e), 0, 0)
+      // M369: the RUN POSE. Sprinting drops the gun to a low ready against the body (muzzle down and across); aiming or a fresh round
+      // snaps it up (run-pose.ts). Smoothstepped, and faded out by the sights so ADS always wins.
+      s.run = i.runAt === undefined ? 0 : stepRunPose(s.run, { speed: i.speed, runAt: i.runAt, aiming: i.aiming, firedAgoMs: i.now - i.firedAt }, d)
+      const rp = s.run * s.run * (3 - 2 * s.run) * (1 - e)
+      if (rp > 0) {
+        rig.held.position.x += RUN_POSE.DX * rp; rig.held.position.y += RUN_POSE.DY * rp; rig.held.position.z += RUN_POSE.DZ * rp
+        rig.held.rotation.set(rig.held.rotation.x + RUN_POSE.PITCH * rp, RUN_POSE.YAW * rp, RUN_POSE.ROLL * rp)
+      }
       rig.root.position.copy(camera.position); rig.root.quaternion.copy(camera.quaternion)   // this frame's camera
       if (m.lens) drawLens(m, o)
       rig.root.visible = !throughScope(o, adsT)   // the scope ring takes the screen; the model gives way
@@ -431,7 +441,7 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
   useEffect(() => { loadGunTune() }, [])   // this browser's tune from /shimmer/dev/guns
   useEffect(() => {
     ;(window as unknown as { __fpGun?: unknown }).__fpGun = { ads: () => adsT, optic: () => optic?.id ?? null, shown: () => rig.root.visible, key: () => rig.key, mark: () => (look ? `${look.mark}:${look.tint}` : null), glow: () => glow, kick: () => st.current.punch, hands: () => firedHands.join(''), model: () => { let tris = 0, draws = 0; rig.model?.traverse(x => { if (x instanceof THREE.Mesh && x.visible) { draws++; tris += (x.geometry.index ? x.geometry.index.count : x.geometry.attributes.position.count) / 3 } })
-      return lastModel && rig.root.visible !== undefined ? { family: isFamilyModel(lastModel), old: oldGuns(), parts: lastModel.parts.length, tris: Math.round(tris), draws } : null }, twins: () => { const tw = rig.model?.userData.twins as Record<'left' | 'right', { flash: THREE.Mesh }> | undefined; if (!tw) return null; const scr = (o: THREE.Object3D) => { const v = new THREE.Vector3(); o.getWorldPosition(v); v.project(camera); return [Math.round(v.x * 1e3) / 1e3, Math.round(v.y * 1e3) / 1e3] }; const op = (o: THREE.Mesh) => Math.round((o.material as THREE.MeshBasicMaterial).opacity * 100) / 100; return { kick: { left: st.current.kickL, right: st.current.kickR }, at: { left: st.current.atL, right: st.current.atR }, flash: { left: op(tw.left.flash), right: op(tw.right.flash) }, muzzle: { left: scr(tw.left.flash), right: scr(tw.right.flash) }, rigKick: st.current.kick } },   /* M269 */ twinsRunes: () => twinRunes(sigilOf(getLoadout(), 'twins').runes),   /* M152 s2: the pair's one core, rune 1 left, rune 2 right */ aimStep: () => twinsAimBlend(adsT), lens: () => lensCost.current, ...(process.env.NODE_ENV !== 'production' ? { preview: previewGunModel, info: () => ({ ...gl.info.render }) } : {}), pos: () => rig.held.position.toArray(), aim: () => { const v = new THREE.Vector3(0, lastSight.y, lastSight.z); rig.model?.localToWorld(v); v.project(camera); return [v.x, v.y] }, post: () => { if (!lastPost || !rig.model) return null; const v = new THREE.Vector3(0, lastPost[0], lastPost[1]); rig.model.localToWorld(v); v.project(camera); return [v.x, v.y] }, irons: () => isIrons(optic?.id), vm: () => ({ S: VM.S, HAND: VM.HAND, HIP_Z: VM.HIP_Z }) }   // M190: the hold in use (read only)
+      return lastModel && rig.root.visible !== undefined ? { family: isFamilyModel(lastModel), old: oldGuns(), parts: lastModel.parts.length, tris: Math.round(tris), draws } : null }, twins: () => { const tw = rig.model?.userData.twins as Record<'left' | 'right', { flash: THREE.Mesh }> | undefined; if (!tw) return null; const scr = (o: THREE.Object3D) => { const v = new THREE.Vector3(); o.getWorldPosition(v); v.project(camera); return [Math.round(v.x * 1e3) / 1e3, Math.round(v.y * 1e3) / 1e3] }; const op = (o: THREE.Mesh) => Math.round((o.material as THREE.MeshBasicMaterial).opacity * 100) / 100; return { kick: { left: st.current.kickL, right: st.current.kickR }, at: { left: st.current.atL, right: st.current.atR }, flash: { left: op(tw.left.flash), right: op(tw.right.flash) }, muzzle: { left: scr(tw.left.flash), right: scr(tw.right.flash) }, rigKick: st.current.kick } },   /* M269 */ twinsRunes: () => twinRunes(sigilOf(getLoadout(), 'twins').runes),   /* M152 s2: the pair's one core, rune 1 left, rune 2 right */ aimStep: () => twinsAimBlend(adsT), run: () => st.current.run,   /* M369: the run pose, 0 up .. 1 low ready */ lens: () => lensCost.current, ...(process.env.NODE_ENV !== 'production' ? { preview: previewGunModel, info: () => ({ ...gl.info.render }) } : {}), pos: () => rig.held.position.toArray(), aim: () => { const v = new THREE.Vector3(0, lastSight.y, lastSight.z); rig.model?.localToWorld(v); v.project(camera); return [v.x, v.y] }, post: () => { if (!lastPost || !rig.model) return null; const v = new THREE.Vector3(0, lastPost[0], lastPost[1]); rig.model.localToWorld(v); v.project(camera); return [v.x, v.y] }, irons: () => isIrons(optic?.id), vm: () => ({ S: VM.S, HAND: VM.HAND, HIP_Z: VM.HIP_Z }) }   // M190: the hold in use (read only)
     return () => {
       adsT = 0; optic = null; publish()
       rig.root.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose() })

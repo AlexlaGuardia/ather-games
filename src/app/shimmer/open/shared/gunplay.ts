@@ -107,6 +107,16 @@ const reDamage = (g: RangeGun): RangeGun => {   // M265: the Backbone's row carr
   const d = M245_DAMAGE[g.id]
   return d ? { ...g, damage: d, crit: headOf(g.id, d) } : g
 }
+/** M369 (Alex 12-02 21:27Z: "the lance needs to be changed to a 1-bullet clip to get that bolt action feel"): a BOLT ACTION gun holds
+ *  ONE round, so every shot is followed by its reload = the bolt cycle (the engine's own auto-reload on an empty clip). ONLY the clip
+ *  moves: damage, range, round speed, fire interval and reload time stay Alex's M265 bench values (he retunes the Lance on the bench).
+ *  `was` = the clip the bench gave it: a bolt cycle pays that share of a reload's mana (reloadPay), so a round costs what it did. */
+export const M369_BOLT: Readonly<Record<string, { clip: number; was: number }>> = { lance: { clip: 1, was: 6 } }
+/** M369: a row with its bolt action (same object when the gun is not one). reloadPay = ECON.reloadMana x clip / was. */
+export function boltAction(g: RangeGun): RangeGun {
+  const b = M369_BOLT[g.id]
+  return b ? { ...g, clip: b.clip, reloadPay: (ECON.reloadMana * b.clip) / b.was } as RangeGun : g
+}
 /** M245: what non-gun damage on a Hollow (the fist, casts, a spirit's hit, burning) is scaled by to keep its hits-to-kill: the shambler's
  *  and floater's hp factor (150/45 = 100/30 = 10/3). */
 export const M245_HOLLOW_SCALE = 10 / 3
@@ -181,7 +191,7 @@ export const RANGE_GUNS: RangeGun[] = ([
     converge: 60, headR: 0.09, trailR: 0.07, hipMove: 0.85, adsMove: 0.55,
     burst: 1, burstGap: 0, pellets: 1, shove: 0.2, color: '#6b4a2f', charge: 0.35, noSigil: true },
   TWINS_ROW,   // M152 LIVE (Alex 11-29)
-] as RangeGun[]).map(quicken).map(reDamage).map(m265Bake)
+] as RangeGun[]).map(quicken).map(reDamage).map(m265Bake).map(boltAction)
 /** M245 / M265: what the Backbone's ROW carries a round so the baked rhythm fires BACKBONE_DAMAGE (M265: 4 a burst, row cycle 0.72 s, baked 0.81 s) */
 export const BACKBONE_ROW_DAMAGE = RANGE_GUNS.find(g => g.id === 'backbone')!.damage
 /** M245: the factor champion bar hp (and a champion's wave adds, its heal, the guest-hit caps) is scaled by: the DEFAULT gun's
