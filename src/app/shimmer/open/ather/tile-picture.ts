@@ -18,6 +18,8 @@ export type Region = { id: string; poly: { x: number; z: number }[]; state: Area
 let mapSettlements: readonly { x: number; z: number }[] = [], settleRev = 0
 export function setMapSettlements(s: readonly { x: number; z: number }[]) { if (s.length !== mapSettlements.length) { mapSettlements = s; settleRev++ } }
 export const mapSettlementsRev = () => settleRev
+/** M397: the fold map pins each settlement with the map icon family (ui/map-icons.tsx), World coords */
+export const getMapSettlements = () => mapSettlements
 export function composeTilePicture(c: HTMLCanvasElement, W: Wilds, o: {
   px: number; regions: Region[]; fog: Fog | null; tileOff: { x: number; z: number }; ox: number; oz: number; waymarks: Waymark[]
   /** M44 part 3 (minimap): don't build a missing plate now; draw a plain ground and let the caller recompose when plateRev bumps */

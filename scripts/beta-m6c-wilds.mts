@@ -91,7 +91,7 @@ await p.evaluate((g: { x: number; z: number }) => (window as any).__ather.tp(g.x
 for (let i = 0; i < 20 && (await A<string>('zone')) !== 'wilds'; i++) {
   await p.keyboard.press('KeyE'); await sleep(1500)
   // the fold map's stop is a BUTTON titled "Gregory's waymark" (beta-m5-errand's lookup); a text tap could land on its label
-  res.travelTapped = (await p.evaluate(() => { const b = document.querySelector<HTMLButtonElement>('button[title="Gregory\'s waymark"]'); b?.click(); return !!b })) || res.travelTapped
+  res.travelTapped = (await p.evaluate(() => { const b = document.querySelector<HTMLButtonElement>('button[title="Gregory\'s waymark"], button[aria-label="Gregory\'s waymark"]'); b?.click(); return !!b })) || res.travelTapped
   for (let k = 0; k < 6; k++) await tick(2); await sleep(2500)
 }
 res.zone = await A<string>('zone')

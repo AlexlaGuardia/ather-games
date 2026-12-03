@@ -7,6 +7,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { chordColour } from './chord'
 import { seenPings, pingAlpha, pingAt, pingReady, pingRev, subscribePings } from './party-ping'
 import { liveMates } from './party-ping-view'   // M347 s3: the chord mates show on the map (all of them; the compass only near)
+import { MapIcon } from '../../ui/map-icons'   // M397
 
 const now = () => performance.now() / 1000
 export const PING_MAP_HINT = 'Click the map to ping your chord · '   // Alex 12-01 (athernyx c33c2c9): the players' group is the CHORD; 'party' is the spirits' word
@@ -45,15 +46,10 @@ export function MapPings({ x0, z0, span }: { x0: number; z0: number; span: numbe
           }} />
         )
       })}
-      {mates.filter(m => m.x >= x0 && m.x <= x0 + span && m.z >= z0 && m.z <= z0 + span).map(m => {
-        const col = chordColour(m.id)
-        return (
-          <div key={`mate:${m.id}`} data-mate-pin={m.id} title={m.name || 'a mate'} style={{
-            position: 'absolute', left: `${((m.x - x0) / span) * 100}%`, top: `${((m.z - z0) / span) * 100}%`, width: 10, height: 10, margin: -5,
-            borderRadius: 10, background: col, border: '2px solid #fff', boxShadow: '0 0 0 1px rgba(0,0,0,0.5)', pointerEvents: 'none',
-          }} />
-        )
-      })}
+      {mates.filter(m => m.x >= x0 && m.x <= x0 + span && m.z >= z0 && m.z <= z0 + span).map(m => (   // M397: the map icon family (hover = their name)
+        <MapIcon key={`mate:${m.id}`} kind="mate" fill={chordColour(m.id)} tip={m.name || 'a mate'} label={m.name || undefined} data={{ 'data-mate-pin': m.id }}
+          at={{ left: `${((m.x - x0) / span) * 100}%`, top: `${((m.z - z0) / span) * 100}%` }} />
+      ))}
     </>
   )
 }

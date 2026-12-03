@@ -14,7 +14,8 @@ import type { HudSize } from '../../ui/hud-flag'
 import { drawKeeper } from '../../ui/map-kit'
 import { screenHeading } from '../../voxel3d/map-heading'
 import type { Fog } from './explored'
-import type { Waymark } from './waymarks'
+import { GREG_WAYMARK, type Waymark } from './waymarks'
+import { nearestMark, drawRim } from './minimap-rim'   // M397: compass rim + nearest waymark/gate
 import { chordColour } from '../shared/chord'   // M347 s1: party pings on the minimap
 import { seenPings } from '../shared/party-ping'
 import { liveMates } from '../shared/party-ping-view'   // M347 s3: chord mates on the minimap (all of them)
@@ -71,6 +72,7 @@ export function AtherMiniMap({ size, zone, world, wrev, fog, tileOff, pose, waym
   const ver = useRef(0)
   const questRef = useRef(quest); questRef.current = quest
   const clusterRef = useRef(cluster); clusterRef.current = cluster
+  const wmRef = useRef(waymarks); wmRef.current = waymarks   // M397: the nearest-waymark readout
 
   // compose each loaded tile's picture whenever what it shows changes: its plate, its node borders, the fog over it
   // (the fog is one continent grid; `tileOff` is the anchor tile's centre in continent coords), its waymarks
@@ -104,13 +106,20 @@ export function AtherMiniMap({ size, zone, world, wrev, fog, tileOff, pose, waym
     const tick = () => {
       id = requestAnimationFrame(tick)
       const p = pose.current; if (!p) return
-      const key = `${zone},${Math.round(p.x * 2)},${Math.round(p.z * 2)},${Math.round(p.yaw * 30)},${ver.current},${owned.size},${clusterRef.current?.mates.length ?? 0},${questRef.current ? guides('wilds').markers.map(m => `${m.x | 0}:${m.z | 0}`).join() : ''}`
+      const key = `${wmRef.current.length},${zone},${Math.round(p.x * 2)},${Math.round(p.z * 2)},${Math.round(p.yaw * 30)},${ver.current},${owned.size},${clusterRef.current?.mates.length ?? 0},${questRef.current ? guides('wilds').markers.map(m => `${m.x | 0}:${m.z | 0}`).join() : ''}`
       const pings = zone === 'wilds' ? seenPings(performance.now() / 1000) : []   // M347 s1 (M364: aim pings within 90 m)
       const mates = zone === 'wilds' ? liveMates() : []   // M347 s3
       const k2 = key + pings.map(q => `${q.from}${q.at}`).join() + mates.map(m => `${m.id}${Math.round(m.x)},${Math.round(m.z)}`).join()
       if (k2 === last) return
       last = k2
       const ctx = c.getContext('2d')!, S = c.width
+      // M397: the nearest waymark (Wilds: Gregory's + yours) or the gate (plot), for the rim's readout
+      const marks = zone === 'wilds'
+        ? [GREG_WAYMARK, ...wmRef.current].filter(w => world.byName.has(w.tile)).map(w => { const o = world.offsetOf(w.tile); return { x: w.x + o.x, z: w.z + o.z } })
+        : [{ x: GATE.x, z: GATE.z }]
+      const near = nearestMark(p, marks)
+      c.dataset.miniNear = near ? String(Math.round(near.d)) : ''
+      c.dataset.miniRim = 'NESW'
       if (zone === 'wilds') {
         // every tile in view, placed by its centre (tiles meet exactly, so the picture is seamless)
         ctx.fillStyle = '#080614'; ctx.fillRect(0, 0, S, S)
@@ -162,8 +171,9 @@ export function AtherMiniMap({ size, zone, world, wrev, fog, tileOff, pose, waym
         const dot = (x: number, z: number, col: string, r = 6) => { ctx.fillStyle = col; ctx.strokeStyle = '#1a1410'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(X(x), Z(z), r, 0, Math.PI * 2); ctx.fill(); ctx.stroke() }
         dot(GATE.x, GATE.z, '#e7c766', linked ? 3.5 : 6); dot(GREG.x, GREG.z, '#c9a27a', linked ? 3.5 : 6)
         // the keeper where they stand (the map no longer follows you while it frames the cluster)
-        if (linked) { drawKeeper(ctx, X(p.x), Z(p.z), screenHeading(-Math.sin(p.yaw), -Math.cos(p.yaw)), 5); return }
+        if (linked) { drawRim(ctx, S, near, zone); drawKeeper(ctx, X(p.x), Z(p.z), screenHeading(-Math.sin(p.yaw), -Math.cos(p.yaw)), 5); return }
       }
+      drawRim(ctx, S, near, zone)
       drawKeeper(ctx, S / 2, S / 2, screenHeading(-Math.sin(p.yaw), -Math.cos(p.yaw)), 6)
     }
     id = requestAnimationFrame(tick)

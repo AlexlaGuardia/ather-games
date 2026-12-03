@@ -1,5 +1,5 @@
 // BETA M100: the map's pan + zoom view math. Run: npx tsx src/app/shimmer/ui/pan-zoom.test.ts
-import { HOME, MAX_K, clampView, zoomAt, panBy, wheelFactor, toView, fromView, isHome } from './pan-zoom'
+import { HOME, MAX_K, clampView, zoomAt, panBy, wheelFactor, toView, fromView, isHome, glideZoom, glideTo, centreOn, flingVelocity, coastStep, DBL_MIN_K, COAST_MIN_FLING, type View } from './pan-zoom'
 let pass = 0
 const fails: string[] = []
 const ok = (c: boolean, m: string) => { if (c) pass++; else fails.push(m) }
@@ -40,6 +40,38 @@ ok(zoomAt({ k: 5, x: -100, y: -100 }, 10, 0, 0, W, H).k === MAX_K, 'clamp: zoom 
 ok(wheelFactor(100) < 1 && wheelFactor(-100) > 1, 'wheel: direction is backwards')
 ok(near(wheelFactor(3, 1), wheelFactor(99)), 'wheel: line-mode deltas not scaled')
 
+// ── M397: the glide ────────────────────────────────────────────────────────────────────────────────────────
+{
+  // an eased zoom holds the content point under the cursor EVERY frame, and lands exactly on the target
+  let v: View = HOME; const px = 300, py = 200, [cx, cy] = fromView(v, px, py), tk = 2.4
+  let held = true
+  for (let i = 0; i < 60; i++) { v = glideZoom(v.k, tk, 1 / 60, px, py, cx, cy, W, H); const [ax, ay] = fromView(v, px, py); if (!near(ax, cx, 1e-6) || !near(ay, cy, 1e-6)) held = false }
+  ok(held, 'glide: the point under the cursor drifted mid-glide')
+  ok(v.k === tk, `glide: did not land on the target zoom in 1 s (${v.k})`)
+  const one = glideZoom(1, tk, 1 / 60, px, py, cx, cy, W, H)
+  ok(one.k > 1 && one.k < tk, `glide: the first frame jumped instead of easing (${one.k})`)
+}
+{
+  // centreOn: the content point ends at the box centre, zoomed in to DBL_MIN_K from a whole map
+  const c = centreOn(HOME, 260, 180, W, H), [ax, ay] = fromView(c, W / 2, H / 2)
+  ok(c.k === DBL_MIN_K && near(ax, 260) && near(ay, 180), `centre: (260,180) not at the centre (${ax},${ay} k=${c.k})`)
+  ok(centreOn({ k: 4, x: -900, y: -600 }, 400, 300, W, H).k === 4, 'centre: a deeper zoom was pulled back to DBL_MIN_K')
+  let v: View = HOME; for (let i = 0; i < 60; i++) v = glideTo(v, c, 1 / 60)
+  ok(JSON.stringify(v) === JSON.stringify(c), 'centre: glideTo did not land exactly')
+}
+{
+  // fling: a slow careful drag throws nothing, a fast one coasts, a rest before release throws nothing
+  const slow: [number, number, number][] = [[0, 0, 0], [16, 4, 0], [32, 8, 0], [48, 12, 0]]
+  ok(flingVelocity(slow, 50)[0] === 0, 'fling: a 250 px/s drag coasted')
+  const fast: [number, number, number][] = [[0, 0, 0], [16, 20, 0], [32, 40, 0], [48, 60, 0]]
+  ok(flingVelocity(fast, 50)[0] > COAST_MIN_FLING, 'fling: a 1250 px/s drag did not coast')
+  ok(flingVelocity(fast, 200)[0] === 0, 'fling: a pointer that rested 150 ms still threw')
+  let v: View = { k: 3, x: -800, y: -600 }, vx = 1200, vy = 0, n = 0
+  for (; n < 200 && (vx || vy); n++) [v, vx, vy] = coastStep(v, vx, vy, 1 / 60, W, H)
+  ok(n < 60 && v.x > -800 && v.x < -800 + 400, `coast: light inertia should stop within a second and drift under 400 px (${n} frames, x ${v.x})`)
+  const [e, ex] = coastStep({ k: 2, x: 0, y: -10 }, 900, 0, 1 / 60, W, H)
+  ok(e.x === 0 && ex === 0, 'coast: kept pushing into the edge')
+}
 console.log(`pan-zoom: ${pass} pass, ${fails.length} fail`)
 for (const f of fails) console.log('  ✗ ' + f)
 if (fails.length) process.exit(1)

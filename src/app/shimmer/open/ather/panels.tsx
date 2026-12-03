@@ -8,7 +8,7 @@ import { useEffect, useRef } from 'react'
 import { useMountSound } from '../shared/ui-sounds'   // M339
 import { tileCentreWorld, type Wilds } from './wilds'
 import { atherPlate } from './plate'
-import { composeTilePicture, mapSettlementsRev, type Region } from './tile-picture'
+import { composeTilePicture, mapSettlementsRev, getMapSettlements, type Region } from './tile-picture'
 import { AREA_STATES, STATE_LOOK, STATE_WORD } from './spread-map'   // M70 s2, M121 s2
 import { TILE_M, type WildsWorld } from './wilds-world'
 import { GREG_WAYMARK, MAX_WAYMARKS, isLit, UNLIT_LABEL, PLANT_HINT, type Waymark } from './waymarks'
@@ -18,6 +18,8 @@ import { drawCloud, ATHER_CLOUD } from '../../ui/map-kit'
 import type { Pitstop } from '../continent/pitstops'
 import { HearthFrame, HearthButton, H } from '../../ui/hearth'
 import { PanZoomBox, PIN_KEEP } from '../../ui/pan-zoom-view'
+import { MapIcon, MapIconLegend } from '../../ui/map-icons'   // M397: one icon family + the click-to-filter legend
+import type { MapIconKind } from '../../ui/map-filter'
 import { GRID, sqId, ringOf, canBuy, RING_PAGES, GRIMOIRE_SIZE, type Garden } from './plot'
 import { FriendDoor } from './brewing-card'   // M188 s4
 import { MapPings, PingHint } from '../shared/party-ping-map'   // M347 s1: party pings on the fold map
@@ -128,6 +130,17 @@ export function SpreadLegend({ style }: { style?: React.CSSProperties }) {
   )
 }
 
+/** M397: the icon kinds this Ather map shows, for its legend (gates / shops / nodes join when the map carries them, M399) */
+function areaKinds(area: { cx: number; cz: number }, inWilds: boolean, quest?: readonly { zone: string }[], lost?: readonly unknown[]): MapIconKind[] {
+  const span = 3 * TILE_M, inA = (x: number, z: number) => Math.abs(x - area.cx) < span / 2 && Math.abs(z - area.cz) < span / 2
+  const k: MapIconKind[] = ['waymark', 'mate']
+  if (inWilds) k.push('player')
+  if (getMapSettlements().some(st => inA(st.x, st.z))) k.push('settlement')
+  if (quest?.some(q => q.zone === 'wilds')) k.push('quest')
+  if (lost?.length) k.push('lost')
+  return k
+}
+
 // BETA M73: The Dig's pulse (the flip button, then Rune Hold's door): an ember ring that breathes
 const DIG_PULSE_CSS = '@keyframes dig-pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,154,74,0)}50%{box-shadow:0 0 0 4px rgba(255,154,74,.55),0 0 14px rgba(255,154,74,.7)}}'
 
@@ -156,7 +169,7 @@ export function FoldMap({ view, travel, W, fog, waymarks, infected, here, inWild
   /** THE STREAMED WILDS (Alex 11-15): show your tile and its neighbours (3 km round the centre of your tile) instead
    *  of the one tile. Positions in WORLD coords; the single-tile props above are then unused for the picture. */
   area?: { world: WildsWorld; regionsByTile: Map<string, Region[]>; cx: number; cz: number; tileOff: { x: number; z: number }
-    nodes: { id: string; x: number; z: number }[]; here: { x: number; z: number } }
+    nodes: { id: string; x: number; z: number }[]; here: { x: number; z: number; /** M397: the player's facing (the arrow turns) */ yaw?: number } }
 }) {
   useMountSound('map-open', 'map-close')   // M339 (ather/page.tsx skips the generic panel sound for 'map')
   const sx = W?.meta.sizeX ?? 1000, sz = W?.meta.sizeZ ?? 1000
@@ -187,7 +200,7 @@ export function FoldMap({ view, travel, W, fog, waymarks, infected, here, inWild
         {view === 'ather' ? (
           <div style={{ display: 'grid', gridTemplateColumns: cols, gap: 14 }}>
             {/* M100 (Alex 11-23): drag pans, wheel / pinch zooms about the pointer, Reset view brings the whole map back */}
-            <PanZoomBox key="ather" style={{ position: 'relative', aspectRatio: '1', width: 'min(100%, calc(92vh - 120px))', justifySelf: 'center', borderRadius: 8, background: '#334' }}>
+            <PanZoomBox key="ather" glide style={{ position: 'relative', aspectRatio: '1', width: 'min(100%, calc(92vh - 120px))', justifySelf: 'center', borderRadius: 8, background: '#334' }}>
               {area ? (() => {
                 // 3 km round your tile's centre: every pin in world coords
                 const span = 3 * TILE_M, ap = (x: number, z: number) => ({ left: `${((x - area.cx + span / 2) / span) * 100}%`, top: `${((z - area.cz + span / 2) / span) * 100}%` })
@@ -197,14 +210,16 @@ export function FoldMap({ view, travel, W, fog, waymarks, infected, here, inWild
                   <>
                     <AreaView world={area.world} regionsByTile={area.regionsByTile} cx={area.cx} cz={area.cz} fog={fog} tileOff={area.tileOff} waymarks={waymarks} />
                     <MapPings x0={area.cx - span / 2} z0={area.cz - span / 2} span={span} />   {/* M347 s1: click pings (in a party); the party's pings */}
-                    {[{ w: GREG_WAYMARK, col: '#e7c766', t: "Gregory's waymark" }, ...waymarks.map(w => ({ w, col: lit(w) ? '#6fd3c4' : '#5c6066', t: `Your waymark · ${BIOME_NAME[w.biome]}${lit(w) ? '' : ` · ${UNLIT_LABEL}`}` }))].map(({ w, col, t }) => {
+                    {/* M397: ONE icon family (ui/map-icons.tsx): hover tooltips, labels fade in with zoom, the legend filters a kind */}
+                    {[{ w: GREG_WAYMARK, col: '#e7c766', t: "Gregory's waymark", l: "Gregory's waymark" }, ...waymarks.map((w, k) => ({ w, col: lit(w) ? '#6fd3c4' : '#5c6066', t: `Your waymark · ${BIOME_NAME[w.biome]}${lit(w) ? '' : ` · ${UNLIT_LABEL}`}`, l: `Waymark ${k + 1}` }))].map(({ w, col, t, l }) => {
                       const o = offOf(w.tile); if (!o || !inA(w.x + o.x, w.z + o.z)) return null
-                      return <button key={w.id} title={t} onClick={() => go({ kind: 'waymark', w })} style={{ ...pin(col, 12), ...ap(w.x + o.x, w.z + o.z) }} />
+                      return <MapIcon key={w.id} kind="waymark" fill={col} tip={t} label={l} onClick={() => go({ kind: 'waymark', w })} at={ap(w.x + o.x, w.z + o.z)} />
                     })}
-                    {(quest ?? []).filter(q => q.zone === 'wilds' && inA(q.x, q.z)).map((q, k) => <div key={`q${k}`} data-quest-pin style={{ ...pin('#ff9a4a', 16), pointerEvents: 'none', ...ap(q.x, q.z) }} />)}
-                    {(lost ?? []).filter(g => inA(g.x, g.z)).map(g => <div key={g.id} title={g.label} data-lost-pin={g.id} style={{ ...pin('#9a8f86', 12), borderRadius: 2, pointerEvents: 'auto', cursor: 'default', ...ap(g.x, g.z) }} />)}
+                    {getMapSettlements().filter(st => inA(st.x, st.z)).map((st, k) => <MapIcon key={`st${k}`} kind="settlement" tip="Settlement" at={ap(st.x, st.z)} />)}
+                    {(quest ?? []).filter(q => q.zone === 'wilds' && inA(q.x, q.z)).map((q, k) => <MapIcon key={`q${k}`} kind="quest" tip="Your next step" label="Your step" data={{ 'data-quest-pin': '' }} at={ap(q.x, q.z)} />)}
+                    {(lost ?? []).filter(g => inA(g.x, g.z)).map(g => <MapIcon key={g.id} kind="lost" tip={g.label} label={g.label} data={{ 'data-lost-pin': g.id }} at={ap(g.x, g.z)} />)}
                     {/* no node blots: the player tracks the champion (Alex 11-18); the section tint shows infected ground */}
-                    {inWilds && <div style={{ ...pin('#ffffff', 8), cursor: 'default', ...ap(area.here.x, area.here.z) }} />}
+                    {inWilds && <MapIcon kind="player" tip="You are here" yaw={area.here.yaw} data={{ 'data-map-player': '' }} at={ap(area.here.x, area.here.z)} />}
                   </>
                 )
               })() : (<>
@@ -236,6 +251,7 @@ export function FoldMap({ view, travel, W, fog, waymarks, infected, here, inWild
                 : stop('Moonwell Glade', "Gregory's garden", { kind: 'glade' }, '#9fd27a')}
               <FriendDoor onGo={onClose} />   {/* M188 s4: the door under the Glade: friends online to visit, a brewing host's garden */}
               {stop("Gregory's waymark", 'the Wilds · meadow', { kind: 'waymark', w: GREG_WAYMARK }, '#e7c766')}
+              {area && <MapIconLegend kinds={areaKinds(area, inWilds, quest, lost)} />}
               {regions.length > 1 && (
                 <SpreadLegend />
               )}
@@ -246,7 +262,7 @@ export function FoldMap({ view, travel, W, fog, waymarks, infected, here, inWild
           </div>
         ) : (
           <div>
-            <PanZoomBox key="athernyx" style={{ borderRadius: 8 }}>
+            <PanZoomBox key="athernyx" glide style={{ borderRadius: 8 }}>
               <img src="/open/wilds/continent-relief.jpg" alt="" draggable={false} style={{ width: '100%', display: 'block' }} />
               <div title="Your Wilds stand here" style={{ position: 'absolute', left: `${(src.x0 / 1168) * 100}%`, top: `${(src.y0 / 784) * 100}%`, width: `${((src.x1 - src.x0) / 1168) * 100}%`, height: `${((src.y1 - src.y0) / 784) * 100}%`, border: '2px solid #6fd3c4', boxShadow: '0 0 0 2px rgba(0,0,0,0.5)', pointerEvents: 'none' }} />
               {pitstops.map(p => (
