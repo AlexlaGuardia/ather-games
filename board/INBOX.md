@@ -362,3 +362,4 @@
 - 12-02 18:1x Alex (herb pad): new composter panel in the Herb Pad: THREE SLOTS to leave items that AUTO-FEED in as the composter's charge is used. The carpentry Moglin's DEADFALL is the perfect fuel for it: a happy accident, make it a THING and lock it so nobody changes it by accident.
 - 12-03 06:0x Alex: Rootwalker body = C. Magi lane: get the MATCH FEEL right first (close, not yet enjoyable), then expand; ranked (Magi Road) LAST. Grass A/B/C not checked yet. He cleaned out the /looks page.
 - 12-03 06:2x Alex (M286 grass): RESET the grass look. We keep reusing the same image in different ways; it's too large and too sharp and pulls the player's eye. Hub take: ground = the quietest thing on screen; detail moves from texture into near-camera blades.
+- 12-03 06:0x Alex: ENEMIES tool for the dev page, like the spirit gallery but for mobs (models + animations); replaces the walker tool and other mob tools stacking up. -> M380
