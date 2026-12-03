@@ -111,9 +111,9 @@ ok(short === 0, `every season the Fair still finds its whole plan (${short} shor
   let lo = Infinity, hi = -Infinity, n = 0, glo = Infinity, ghi = -Infinity
   for (let i = -ATC_HALF; i <= ATC_HALF; i += 5) for (let j = -ATC_HALF; j <= ATC_HALF; j += 5) {
     const w = atcWorld(i, j), q = at(w.x, w.z)
+    if (Math.hypot(i, j) <= 60) { glo = Math.min(glo, q.h); ghi = Math.max(ghi, q.h) }   // the Green: EVERY point (prod 12-03 read 5.80 behind it)
     if (q.raw < q.waterY + 5) continue
     n++; lo = Math.min(lo, q.h); hi = Math.max(hi, q.h)
-    if (Math.hypot(i, j) <= 60) { glo = Math.min(glo, q.h); ghi = Math.max(ghi, q.h) }
   }
   ok(n > 2000, `most of the square is dry ground (${n} samples)`)
   ok(hi - lo <= 0.3, `the square's dry ground is level (range ${(hi - lo).toFixed(2)} m, want <= 0.3)`)

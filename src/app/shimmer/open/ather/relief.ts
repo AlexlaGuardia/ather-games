@@ -192,7 +192,7 @@ function relieveBase(x: number, z: number, rawH: number, waterY: number, clear?:
     // M383 s2: a KEPT garden's square (Lingston, the ATC) is laid LEVEL at its y, easing back to the land across KEPT_FADE m
     // outside its edge. Low ground by water keeps its bank (the hold eases off with the raw height), so no pond is filled.
     // On the square the level wins over the road sculpt too: the ribbon drapes on the level, and the road meets it in the fade.
-    const lv = roads.level(x, z), hold = lv ? levelHold(lv.d, land - lv.y) * ramp(waterY + 1, waterY + 5.5, rawH) : 0
+    const lv = roads.level(x, z), hold = lv ? levelHold(lv.d, land - lv.y) * ramp(waterY + 1, waterY + 4, rawH) : 0
     if (lv && hold > 0) land += (lv.y - land) * hold
     // then meet the nearest path: its own height underfoot, a verge back to the land as wide as the gap needs
     const r = roads.near(x, z, ROAD_REACH)
