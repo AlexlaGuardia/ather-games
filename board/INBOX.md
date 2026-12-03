@@ -370,3 +370,4 @@
 - 12-03 08:0x Alex: make the (Thistledown) FAIR a SECOND UNIQUE GARDEN, like a carnival (cf. Lingston = the ATC garden, M383).
 - 12-03 08:5x Alex (M384 carnival): the fair grounds = PLOTS connected to the CENTER, which has the THREE TENTS for the default CLASH / DASH / SMASH events; plus RESERVED AREAS for SPECIAL EVENTS that ROTATE WEEKLY with tougher challenges, to keep it looking fresh. Magi feel2 -> DEFAULT.
 - 12-03 09:42 Alex: tested Magi, sees only the layout, no cards or anything else (suspect M376 feel2 default 610a2a51, live today)
+- 12-03 10:49 Alex: courser driving isn't right: accelerate = RIGHT TRIGGER (controller, analog) and SPACE (keyboard), so players can feather the gas for cleaner drifts
