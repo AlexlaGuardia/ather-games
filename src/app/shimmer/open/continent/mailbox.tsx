@@ -25,10 +25,11 @@ const WALK_OFF = 6
 export const MAIL_PROMPT = 'E · Mailbox'
 
 /** where the box stands: just inside Kael's gate, on its right */
-export function mailboxSpot(R: Region): { x: number; z: number; y: number; ry: number } | null {
+export function mailboxSpot(R: Region): { x: number; z: number; y: number; ry: number; stand: { x: number; z: number; yaw: number } } | null {
   const s = shipyardSites(R).find(q => q.key === KAEL_SHIPYARD); if (!s) return null
-  const f = s.plot.frame, p = plotToWorld(f, PLOT_GATE_W / 2 + 2, -PLOT / 2 + 1.5)
-  return { x: p.x, z: p.z, y: s.plot.floor, ry: plotRotY(f) }
+  const f = s.plot.frame, lx = PLOT_GATE_W / 2 + 2, lz = -PLOT / 2 + 1.5, p = plotToWorld(f, lx, lz), q = plotToWorld(f, lx, lz + 1.8)
+  // stand: in front of it on the yard side (the probe's walk-up point), facing it (yaw 0 looks -z)
+  return { x: p.x, z: p.z, y: s.plot.floor, ry: plotRotY(f), stand: { x: q.x, z: q.z, yaw: Math.atan2(-(p.x - q.x), -(p.z - q.z)) } }
 }
 
 export function Mailbox({ R, focus, enabled, open, isOwner, onOpen, onReach, onWalkOff }: {
@@ -57,7 +58,7 @@ export function Mailbox({ R, focus, enabled, open, isOwner, onOpen, onReach, onW
     const c = focus.current; if (!at || !c) return
     const d = Math.hypot(c.x - at.x, c.z - at.z)
     if (opened.current && d > WALK_OFF) { opened.current = false; if (openRef.current === MAIL_DEED) onWalkOff() }
-    const hit = enabledRef.current && d < MAIL_REACH
+    const hit = enabledRef.current && d < MAIL_REACH && Math.abs(c.y - at.y) < 1.2   // on the yard floor: outside, below the retaining wall, is not in reach
     if (hit !== reach.current) { reach.current = hit; onReach(hit); if (hit) hudSay(MAIL_PROMPT, 'item') }
   })
   if (!at) return null

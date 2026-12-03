@@ -39,11 +39,17 @@ async function keeper(tag: string) {
 }
 
 async function walkUp(p: Page, tag: string) {
-  const at = await p.evaluate(() => (window as W).__mailbox.at()) as { x: number; z: number }
+  const at = await p.evaluate(() => (window as W).__mailbox.at()) as { x: number; z: number; stand: { x: number; z: number; yaw: number } }
   ok(await poll(async () => ((await box(p)) ?? []).length === 2, 20000), `${tag}: owner debug delivered 2 entries (${JSON.stringify(await box(p))})`)
-  await p.evaluate((x: number, z: number) => (window as W).__drive.footTp(x + 1.4, z + 1.4, 0, -0.2), at.x, at.z)
+  // outside the fence, below the retaining wall, flat-close: NOT in reach (the wall is between)
+  await p.evaluate((x: number, z: number) => (window as W).__drive.footTp(x + 1.5, z + 1.5, 0, -0.2), at.x, at.z); await sleep(2500)   // 12-03 probe: 3 m below the yard floor
+  const below = await p.evaluate(() => { const f = (window as W).__drive.foot(); return { py: f.py, reach: (window as W).__mailbox.reach() } }) as { py: number; reach: boolean }
+  const floor = (await p.evaluate(() => (window as W).__mailbox.at().y)) as number
+  ok(floor - below.py > 1.2 && !below.reach, `${tag}: 2 m away but outside, below the yard wall (feet ${below.py?.toFixed(1)}, floor ${floor.toFixed(1)}): not in reach`)
+  await p.evaluate((s: { x: number; z: number; yaw: number }) => (window as W).__drive.footTp(s.x, s.z, s.yaw, -0.3), at.stand)   // in the yard, facing the box
   ok(await poll(async () => p.evaluate(() => (window as W).__mailbox.reach() === true), 20000), `${tag}: walking up puts the mailbox in reach (at ${Math.round(at.x)}, ${Math.round(at.z)})`)
   ok(await p.evaluate(() => document.body.innerText.includes('E · Mailbox')), `${tag}: the prompt reads 'E · Mailbox'`)
+  await sleep(1500); try { await p.screenshot({ path: `${out}/${tag.toLowerCase()}-0-box.png` }) } catch { /* slow frame */ }
   await p.keyboard.press('KeyE')
   ok(await poll(async () => p.evaluate(() => document.querySelectorAll('[data-panel="mailbox"] [data-mail]').length === 2), 15000), `${tag}: E opens the mailbox panel listing both`)
   return at
