@@ -22,6 +22,8 @@ export interface Purse {
   buyIn: (table: string, stake: number) => Promise<boolean>
   /** the table ended: the server pays once. Answers what was paid. */
   settle: (table: string, won: boolean, score: number, guestPrize: number) => Promise<number>
+  /** M389: a server route that moved the purse itself (a packet bought) hands back the new balance */
+  sync: (marks: number) => void
 }
 
 async function post(body: Record<string, unknown>): Promise<{ ok: boolean; j: Record<string, unknown> }> {
@@ -90,5 +92,7 @@ export function usePurse(welcomeStake: number, cardSaveSeeded: () => boolean | n
     return r.ok ? Number(r.j.paid ?? 0) : 0
   }, [])
 
-  return { marks, loading, real, spend, buyIn, settle }
+  const sync = useCallback((m: number) => { if (realRef.current && Number.isFinite(m)) setM(m) }, [])
+
+  return { marks, loading, real, spend, buyIn, settle, sync }
 }

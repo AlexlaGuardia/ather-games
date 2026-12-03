@@ -19,6 +19,7 @@ import { chooseDrawAction, chooseDiscardAction, shouldCallMagii, getNPCDifficult
 import { getMagiiAudio, type SoundName } from './lib/audio'
 import { getHubAudio } from '@/lib/hub-audio'
 import { GameBoard, GameOverOverlay, Card } from './game-board'
+import { PacketsPanel } from './packets-panel'
 import type { Card as CardType } from './lib/data'
 import { COLLECTIONS, getCollectionEntry } from './lib/data'
 import { saveOwnerResolved, SAVE_OWNER_EVENT } from '@/lib/save-slot'
@@ -590,6 +591,9 @@ export default function MagiiPage() {
                 That table has all four chairs taken.
               </p>
             )}
+
+            {/* M389 s1: packets (the server rolls) + the collection */}
+            <PacketsPanel marks={wallet.marks} real={wallet.real} onMarks={wallet.sync} />
 
             {/* Reading the Cards — example card with guide */}
             <div className="bg-black/20 rounded-xl p-4 sm:p-5 border border-white/5 mb-4">
