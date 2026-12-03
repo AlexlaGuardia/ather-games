@@ -11,6 +11,7 @@
 //   npx tsx scripts/m388-magi-choice-slot-check.mts [--leg phone|desktop] [--url https://ather.games] [--out docs/looks/m388-2026-12-03]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync, existsSync } from 'fs'
+import { skipMagiTutorial } from './lib/magi-tutorial.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m388-2026-12-03')
 const leg = flag('--leg', 'phone'), phone = leg === 'phone'
@@ -53,6 +54,7 @@ const draw = async (p: Page) => {
 
 try {
   const p = await br.newPage()
+  await skipMagiTutorial(p)  // M401: past the first-visit lesson offer
   const errs: string[] = []
   p.on('pageerror', e => errs.push(String(e)))
   await p.evaluateOnNewDocument('self.__name = (f) => f')

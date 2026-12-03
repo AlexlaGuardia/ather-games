@@ -20,6 +20,12 @@ import { getMagiiAudio, type SoundName } from './lib/audio'
 import { getHubAudio } from '@/lib/hub-audio'
 import { GameBoard, GameOverOverlay, Card } from './game-board'
 import { PacketsPanel } from './packets-panel'
+import { DeckBuilder, useTableDeck, deckName, markDeal, type ChosenDeck } from './deck-builder'
+import {
+  tutorialDeal, tutorialStep, currentTutorialStep, markTutorialDone, shouldOfferTutorial, TUTORIAL_START, TUTORIAL_NPC_MOVES,
+  TUTORIAL_COPY, type TutorialProgress, type TutorialAction,
+} from './lib/tutorial'
+import { TutorialCoach, TutorialEndCard, TutorialOfferCard } from './tutorial-coach'
 import type { Card as CardType } from './lib/data'
 import { COLLECTIONS, getCollectionEntry } from './lib/data'
 import { saveOwnerResolved, SAVE_OWNER_EVENT } from '@/lib/save-slot'
@@ -47,10 +53,12 @@ export default function MagiiPage() {
   const prevPhase = useRef<string | null>(null)
   const prevTurn = useRef<number | null>(null)
   const { load, save, submitScore, isSignedIn } = useCloudSave('magii')
-  const statsRef = useRef({ wins: 0, losses: 0, highScore: 0, totalScore: 0, gamesPlayed: 0, seeded: false, ownedCollections: ['tavern'] as string[] })
+  const statsRef = useRef({ wins: 0, losses: 0, highScore: 0, totalScore: 0, gamesPlayed: 0, seeded: false, ownedCollections: ['tavern'] as string[], tutorialDone: false })
   // Owned + selected collection drive the start-screen picker. Tavern is always owned.
   const [owned, setOwned] = useState<string[]>(['tavern'])
   const [selectedId, setSelectedId] = useState('tavern')
+  // M390: the deck you bring (your built deck, or null = the picker's collection); the host's is what a table deals
+  const [myDeck, setMyDeck] = useState<ChosenDeck | null>(null)
   const loadedRef = useRef(false)
   const seededRef = useRef(false)
   const [statsReady, setStatsReady] = useState(false)
@@ -63,6 +71,19 @@ export default function MagiiPage() {
   const [buyInNote, setBuyInNote] = useState(false)
   const tableIdRef = useRef<string | null>(null)
   const stakeRef = useRef(0)
+
+  // ── M401 s3: the tutorial (phone). Free: no buy-in, no settle, no stats. Scripted regulars, the real engine. ──
+  const [tut, setTut] = useState<TutorialProgress | null>(null)
+  const [tutEnd, setTutEnd] = useState(false)
+  const tutModeRef = useRef(false)
+  const [tutOffer, setTutOffer] = useState(false)
+  const [isPhone, setIsPhone] = useState(false)
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 767px)')
+    const up = () => setIsPhone(mq.matches)
+    up(); mq.addEventListener('change', up)
+    return () => mq.removeEventListener('change', up)
+  }, [])
   // came in through the spatial Room hub → offer a walk-back affordance
   const [roomDest, setRoomDest] = useState<string | null>(null)
 
@@ -80,7 +101,8 @@ export default function MagiiPage() {
   const { session } = useAccount()
   const myName = session?.username || 'Traveler'
   const [tableCode, setTableCode] = useState<string | null>(null)
-  const table = useTable(tableCode, myName, session?.user_id ?? null, selectedId)
+  const table = useTable(tableCode, myName, session?.user_id ?? null, myDeck?.ref ?? selectedId)
+  const tableDeck = useTableDeck(tableCode !== null ? table.collection : null)
   const netMode = tableCode !== null
   const mySeat = netMode ? table.seat : 0
 
@@ -101,22 +123,22 @@ export default function MagiiPage() {
   const [net, setNet] = useState<{ gen: number; applied: number; state: GameState } | null>(null)
 
   useEffect(() => {
-    if (!netMode || table.seat === null || !table.seed || !table.collection) return
-    const entry = getCollectionEntry(table.collection)
+    if (!netMode || table.seat === null || !table.seed || !tableDeck) return
     setNet(prev => {
       let base = prev
       if (!base || base.gen !== table.gen) {
         // A fresh deal, or the first sight of this table. Note the seats passed here are
         // only labels: the deal is a function of (collection, seed) alone, so everyone
         // builds the identical deck no matter what they call each other.
-        base = { gen: table.gen, applied: 0, state: startPlaying(initGame(entry.collection, table.seed!, seats)) }
+        base = { gen: table.gen, applied: 0, state: startPlaying(initGame(tableDeck, table.seed!, seats)) }
+        markDeal(base.state, table.collection!)
       }
       if (base.applied >= table.moves.length) return base
       let s = base.state
       for (let i = base.applied; i < table.moves.length; i++) s = reduceMove(s, table.moves[i])
       return { gen: table.gen, applied: table.moves.length, state: s }
     })
-  }, [netMode, table.seat, table.seed, table.collection, table.gen, table.moves, seats])
+  }, [netMode, table.seat, table.seed, tableDeck, table.gen, table.moves, seats])
 
   // Names are cosmetic and deliberately not part of the deal, so they are stamped on at
   // render time. That keeps the canonical replayed state above independent of who happened
@@ -133,8 +155,8 @@ export default function MagiiPage() {
     if (!netMode || !table.seed || !table.collection) return
     if (seedNotedRef.current === table.seed) return
     seedNotedRef.current = table.seed
-    rememberSeed(table.seed, getCollectionEntry(table.collection).collection.name)
-  }, [netMode, table.seed, table.collection])
+    rememberSeed(table.seed, deckName(table.collection, myDeck?.ref))
+  }, [netMode, table.seed, table.collection, myDeck?.ref])
 
   // Sitting down at a table that is already full is a real answer, not an error to retry:
   // four chairs is the design. Drop back to the start screen and say so.
@@ -212,7 +234,8 @@ export default function MagiiPage() {
     // the buy-in first (solo): the purse says yes or no before a card is dealt
     if (!party.party) {
       const entry0 = getCollectionEntry(owned.includes(selectedId) ? selectedId : 'tavern')
-      const pre = startPlaying(initGame(entry0.collection))
+      const pre = startPlaying(initGame(myDeck?.list ?? entry0.collection))
+      markDeal(pre, myDeck?.ref ?? entry0.id)
       const id = `solo-${String(pre.seed).replace(/[^A-Za-z0-9]/g, '').slice(0, 40)}-${Date.now().toString(36)}`
       if (!(await wallet.buyIn(id, stake))) { setBuyInNote(true); getMagiiAudio().play('button-click'); return }
       setBuyInNote(false)
@@ -266,6 +289,51 @@ export default function MagiiPage() {
     setTableCode(null)
     setNet(null)
     setSoloState(null)
+    tutModeRef.current = false
+    setTut(null)
+    setTutEnd(false)
+  }
+
+  // ── M401: the tutorial table ──
+  function startTutorial() {
+    if (party.party) return            // never at a party table (Alex 12-03)
+    const audio = getMagiiAudio()
+    audio.init()
+    audio.play('game-start')
+    setTutOffer(false)
+    setNpcProcessing(false)
+    setMarksDelta(0)
+    tableIdRef.current = null; stakeRef.current = 0
+    tutModeRef.current = true
+    npcStepRef.current = ''
+    setTut(TUTORIAL_START)
+    setTutEnd(false)
+    setSoloState(tutorialDeal())
+  }
+  /** finished or skipped: never offered again (signed out: the browser flag; signed in: the card save too) */
+  function markTutDone() {
+    try { markTutorialDone(window.localStorage) } catch { /* private mode */ }
+    statsRef.current.tutorialDone = true
+    if (isSignedIn) save({ ...statsRef.current })
+  }
+  function skipTutorial() {
+    markTutDone()
+    setTutOffer(false)
+    if (tutModeRef.current) leaveTable()
+  }
+  /** the end card's button: back to the lobby with Free picked */
+  function endTutorial() {
+    leaveTable()
+    setStake(0)
+  }
+  /** Feed a player action to the step machine. false = not this step's action (the move must not happen). */
+  function tutAct(a: TutorialAction): boolean {
+    if (!tutModeRef.current || !tut) return true
+    const next = tutorialStep(tut, a)
+    if (next === tut) return false
+    setTut(next)
+    if (next.done && !next.skipped) { markTutDone(); setTutEnd(true) }
+    return true
   }
 
   // Spend Marks to unlock a collection, then select it. No-op if already owned or too poor.
@@ -297,12 +365,16 @@ export default function MagiiPage() {
     setSoloState(reduceMove(gameState, { seq: 0, seat: seatNow, move }))
   }, [gameState, mySeat, npcProcessing, netMode, table])
 
-  const handleDrawDeck = () => submit({ kind: 'draw-deck' }, 'draw', 'card-draw')
-  const handleDrawDiscard = (targetId: number) => submit({ kind: 'draw-discard', targetId }, 'draw', 'card-draw')
-  const handleDiscard = (cardIdx: number) => submit({ kind: 'discard', cardIdx }, 'discard', 'card-place')
+  // M401: at the tutorial table a move happens only when it is the step's move (tutAct says no to anything else)
+  const handleDrawDeck = () => { if (tutAct({ type: 'draw-deck' })) submit({ kind: 'draw-deck' }, 'draw', 'card-draw') }
+  const handleDrawDiscard = (targetId: number) => { if (tutAct({ type: 'take', seat: targetId })) submit({ kind: 'draw-discard', targetId }, 'draw', 'card-draw') }
+  const handleDiscard = (cardIdx: number) => {
+    const id = gameState && mySeat !== null ? gameState.players[mySeat].hand[cardIdx]?.id : undefined
+    if (tutAct({ type: 'discard', cardId: id ?? '' })) submit({ kind: 'discard', cardIdx }, 'discard', 'card-place')
+  }
   // Call Magii. Valid hand → score it. Invalid → −50 penalty, decided by the engine on
   // every machine identically, so a bad call is not something the relay has to police.
-  const handleCallMagii = () => submit({ kind: 'call' }, 'discard', 'magii-call')
+  const handleCallMagii = () => { if (tutAct({ type: 'call' })) submit({ kind: 'call' }, 'discard', 'magii-call') }
 
   // Is the chair whose turn it is being played by a person?
   const seatIsHuman = useCallback(
@@ -350,6 +422,9 @@ export default function MagiiPage() {
     const delay = npcDelayMs(drawing, feel2, Math.random())
     setNpcProcessing(true)
 
+    // M401: the tutorial's regulars play their scripted lap (lib/tutorial TUTORIAL_NPC_MOVES): draw from the deck, throw
+    // the named card. Same one-move-per-step shape as the AI below, so the table reads the same.
+    const scripted = tutModeRef.current ? TUTORIAL_NPC_MOVES.find(m => m.seat === pid) : undefined
     setTimeout(() => {
       // The relay is the only path a move takes to a networked table — a regular's included.
       const play = (move: TableMove, applied: GameState) => {
@@ -359,7 +434,7 @@ export default function MagiiPage() {
       }
 
       if (drawing) {
-        const action = chooseDrawAction(pid, gameState, difficulty)
+        const action = scripted ? { type: 'draw-deck' as const, targetId: undefined } : chooseDrawAction(pid, gameState, difficulty)
         const move: TableMove = action.type === 'draw-deck'
           ? { kind: 'draw-deck' }
           : { kind: 'draw-discard', targetId: action.targetId! }
@@ -371,7 +446,15 @@ export default function MagiiPage() {
       }
 
       // Discard phase — bank a complete hand, or throw the weakest card and keep going.
-      if (shouldCallMagii(gameState.players[pid], difficulty, gameState)) {
+      if (scripted) {
+        const idx = gameState.players[pid].hand.findIndex(c => c.id === scripted.discardId)
+        if (idx >= 0) {
+          getMagiiAudio().play('card-place')
+          play({ kind: 'discard', cardIdx: idx }, discardCard(gameState, pid, idx))
+          return
+        }
+      }
+      if (!tutModeRef.current && shouldCallMagii(gameState.players[pid], difficulty, gameState)) {
         getMagiiAudio().play('magii-call')
         setNpcAction(`${gameState.players[pid].name} called Magi!`)
         setTimeout(() => setNpcAction(''), 2500)
@@ -425,6 +508,23 @@ export default function MagiiPage() {
     prevTurn.current = gameState.currentPlayer
   }, [gameState?.currentPlayer, gameState?.phase, mySeat])
 
+  // M401: the lap ends on you = the Watch step's event
+  useEffect(() => {
+    if (!tut || !gameState || gameState.phase !== 'playing' || gameState.currentPlayer !== 0) return
+    if (currentTutorialStep(tut)?.id === 'watch') tutAct({ type: 'turn-back' })
+  })
+
+  // M401: first visit (phone, not a party, never done) = the offer card; `?learn=1` starts the lesson straight away
+  const offerCheckedRef = useRef(false)
+  useEffect(() => {
+    if (offerCheckedRef.current || !statsReady || !isPhone || gameState) return
+    offerCheckedRef.current = true
+    if (new URLSearchParams(window.location.search).get('learn') === '1' && !party.party) { startTutorial(); return }
+    let store: Storage | null = null
+    try { store = window.localStorage } catch { /* private mode */ }
+    if (shouldOfferTutorial({ storage: store, savedDone: !!statsRef.current.tutorialDone, party: !!party.party })) setTutOffer(true)
+  })
+
   // Sound + cloud save on game over.
   // Every seat scores itself: at a networked table all four are real players, so "did I win"
   // and "what did I score" are questions about MY chair, not about seat 0.
@@ -432,6 +532,8 @@ export default function MagiiPage() {
     if (!gameState || mySeat === null) return
     if (gameState.phase === 'game-over' && prevPhase.current !== 'game-over') {
       getMagiiAudio().play(gameState.winner === mySeat ? 'victory' : 'defeat')
+      // M401: the tutorial hand is free: no stats, no purse, no leaderboard
+      if (tutModeRef.current) { prevPhase.current = gameState.phase; return }
 
       const stats = statsRef.current
       const playerScore = gameState.scores[mySeat]
@@ -500,6 +602,7 @@ export default function MagiiPage() {
   if (!gameState) {
     return (
       <div className="min-h-[calc(100vh-80px)] flex items-center justify-center px-3 py-4 sm:px-6 sm:py-0">
+        {tutOffer && !party.party && <TutorialOfferCard onLearn={startTutorial} onSkip={skipTutorial} />}
         <div className="magii-table rounded-2xl p-5 sm:p-12 max-w-xl w-full text-center relative overflow-hidden">
           {/* Table surface layers */}
           <div className="magii-table-circuits" />
@@ -568,7 +671,7 @@ export default function MagiiPage() {
 
             <button onClick={() => { void newGame() }}
               className="w-full sm:w-auto px-6 sm:px-10 py-3.5 rounded-lg bg-gold text-black font-display font-semibold text-lg hover:brightness-110 transition-all shadow-lg shadow-gold/30 magii-glow mb-2">
-              Sit Down &middot; {getCollectionEntry(selectedId).collection.name}
+              Sit Down &middot; {myDeck ? deckName(myDeck.ref, myDeck.ref) : getCollectionEntry(selectedId).collection.name}
             </button>
 
             {/* The party is already here — it came from the world, or from an invite link.
@@ -594,6 +697,8 @@ export default function MagiiPage() {
 
             {/* M389 s1: packets (the server rolls) + the collection */}
             <PacketsPanel marks={wallet.marks} real={wallet.real} onMarks={wallet.sync} />
+            {/* M390 s1: the deck builder (the server validates every save) */}
+            <DeckBuilder real={wallet.real} onDeck={setMyDeck} />
 
             {/* Reading the Cards — example card with guide */}
             <div className="bg-black/20 rounded-xl p-4 sm:p-5 border border-white/5 mb-4">
@@ -626,7 +731,7 @@ export default function MagiiPage() {
                   </div>
                   <div className="pt-2 border-t border-white/5 text-[11px] text-text-faint">
                     <p>Match 3 cards to form sets and call Magi.</p>
-                    <p className="mt-1">Same spirit &times; 3 = <strong className="text-[#d4a843]">Triad</strong> (40 pts)</p>
+                    <p className="mt-1"><strong className="text-[#d4a843]">Triad</strong> (40 pts): 3 cards, same element, rune and spirit</p>
                   </div>
                 </div>
               </div>
@@ -634,11 +739,20 @@ export default function MagiiPage() {
 
             {/* How to Play */}
             <div className="text-left bg-black/20 rounded-xl p-4 sm:p-5 border border-white/5">
-              <p className="font-display font-semibold text-text text-sm mb-3">How to Play</p>
+              <div className="flex items-center justify-between mb-3">
+                <p className="font-display font-semibold text-text text-sm">How to Play</p>
+                {/* M401: replay the lesson any time (phone; the desktop board's lesson is a later slice) */}
+                {isPhone && !party.party && (
+                  <button data-testid="magi-tut-learn" onClick={startTutorial}
+                    className="px-3 py-1 rounded-md border border-gold/40 text-[#d4a843] font-display text-[11px]">
+                    {TUTORIAL_COPY['lobby.learn']}
+                  </button>
+                )}
+              </div>
               <div className="space-y-1.5 text-[12px] text-text-dim leading-relaxed">
                 <p>You&apos;re dealt 8 cards. Build <strong className="text-text">3 sets of 3</strong>, then <strong className="text-text">call Magi</strong> to end the round.</p>
-                <p><strong className="text-text">Triad</strong> (40 pts) &mdash; 3 identical cards (same rune &amp; spirit)</p>
-                <p><strong className="text-text">Spectrum</strong> (25 pts) &mdash; same rune, all 3 different spirits</p>
+                <p><strong className="text-text">Triad</strong> (40 pts) &mdash; 3 identical cards (same element, rune and spirit)</p>
+                <p><strong className="text-text">Spectrum</strong> (25 pts) &mdash; same element and rune, 3 different spirits</p>
                 <p className="pt-1 text-text-faint">Each turn: draw from the deck or an opponent&apos;s discard, then discard one &mdash; or <strong className="text-text">call</strong> when your hand is complete.</p>
                 <p className="text-text-faint">A complete hand is yours to bank &mdash; or push for high-scoring Triads. But call on an <strong className="text-text">incomplete</strong> hand and it&apos;s &minus;50.</p>
               </div>
@@ -667,7 +781,7 @@ export default function MagiiPage() {
           Magi <span className="text-text-faint/40 normal-case tracking-normal">
             {/* The deck is the TABLE's, so read it off the table and not off your own picker —
                 a guest at someone else's table is playing their collection. */}
-            · {getCollectionEntry(netMode ? (table.collection ?? 'tavern') : selectedId).collection.name}
+            · {(netMode ? deckName(table.collection, myDeck?.ref) : myDeck ? 'Your deck' : getCollectionEntry(selectedId).collection.name)}
           </span>
         </span>
         <div className="flex items-center gap-4">
@@ -692,12 +806,24 @@ export default function MagiiPage() {
           countUp={feel2}
           state={gameState}
           onPlayAgain={playAgain}
-          marksDelta={marksDelta}
+          marksDelta={tut ? undefined : marksDelta}
           walletBalance={wallet.marks}
           unit={wallet.real ? 'Marks' : 'play coins'}
           seat={mySeat ?? 0}
         />
       )}
+
+      {/* M401: the coach over the tutorial table, then the end card */}
+      {tut && !tut.done && (
+        <TutorialCoach
+          step={currentTutorialStep(tut)}
+          onTargetTap={() => { if (currentTutorialStep(tut)?.id === 'cards') tutAct({ type: 'fan' }) }}
+          onNext={() => tutAct({ type: 'next' })}
+          onDone={() => tutAct({ type: 'finish' })}
+          onSkip={skipTutorial}
+        />
+      )}
+      {tutEnd && <TutorialEndCard onPlay={endTutorial} />}
 
       {/* Networked, "waiting" means any chair but yours is acting — a friend deliberating looks
           the same from here as a regular thinking. */}
@@ -716,7 +842,7 @@ export default function MagiiPage() {
           // M376: on a phone the header lives behind the table's menu button
           <>
             <span className="font-display text-text-dim">
-              Magi <span className="text-text-faint/60">· {getCollectionEntry(netMode ? (table.collection ?? 'tavern') : selectedId).collection.name}</span>
+              Magi <span className="text-text-faint/60">· {(netMode ? deckName(table.collection, myDeck?.ref) : myDeck ? 'Your deck' : getCollectionEntry(selectedId).collection.name)}</span>
             </span>
             <span className="font-display text-[#d4a843]/80">⬡ {wallet.marks} {wallet.real ? 'Marks' : 'play coins'}</span>
             {netMode && (

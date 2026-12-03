@@ -1,0 +1,213 @@
+// BETA M401 s3: the Magi tutorial on the phone (390), signed OUT, fresh storage each leg. Nothing is written server-side.
+//   A. fresh /magi: ★ the OFFER card (signed words); the lobby Triad / How to Play lines = the signed text
+//   B. Learn: the 8 steps, each ★ shows its signed hint, ★ a wrong tap does nothing (step + hand unchanged), ★ the right
+//      tap advances; the regulars' lap is scripted; the hand ends calling Magi for ★ 90; Done -> the ★ end card
+//   C. the end card -> lobby with Free picked, ★ purse unchanged, no Marks line on the tally; reload -> ★ no offer
+//   D. the lobby Learn button ★ replays; Skip mid-lesson -> lobby, still no offer
+//   E. a second fresh storage: Skip on the offer -> ★ done, reload -> no offer        0 page errors.
+//   npx tsx scripts/m401-magi-tutorial-check.mts [--url https://ather.games] [--out dir]
+import puppeteer, { type Page, type BrowserContext } from 'puppeteer-core'
+import { mkdirSync } from 'node:fs'
+import { TUTORIAL_HINTS, TUTORIAL_COPY, TUTORIAL_STEPS, TUTORIAL_DRAW_ID, TUTORIAL_TAKE_ID, TUTORIAL_SCORE } from '../src/app/magii/lib/tutorial'
+
+const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
+const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m401-tutorial-390')
+mkdirSync(out, { recursive: true })
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
+const errs: string[] = [], fails: string[] = []
+const ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails.push(m) }
+const poll = async (fn: () => Promise<boolean>, ms = 20000, step = 250) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await sleep(step) } return false }
+const UA_PHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1'
+const hintOf = (id: string) => TUTORIAL_HINTS[TUTORIAL_STEPS.find(s => s.id === id)!.hint]
+
+const br = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', protocolTimeout: 300000, args: ['--no-sandbox', '--disable-dev-shm-usage'] })
+async function fresh(): Promise<{ ctx: BrowserContext; p: Page }> {
+  const ctx = await br.createBrowserContext()
+  const p = await ctx.newPage()
+  await p.setUserAgent(UA_PHONE)
+  await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 })
+  p.on('pageerror', e => errs.push(String(e)))
+  return { ctx, p }
+}
+const tap = async (p: Page, sel: string) => { const el = await p.waitForSelector(sel, { visible: true, timeout: 15000 }); await el!.tap() }
+const has = (p: Page, sel: string) => p.$(sel).then(e => !!e)
+/** tap a point of `sel` a finger can actually reach (stacked cards overlap: the centre of one may be its neighbour) */
+const tapIn = async (p: Page, sel: string) => {
+  await p.waitForSelector(sel, { timeout: 15000 })   // not `visible`: a stack's wrapper is a zero-height box
+  const pt = await p.evaluate((sel: string) => {
+    for (const el of Array.from(document.querySelectorAll(sel))) {
+      const b = el.getBoundingClientRect()
+      for (let fy = 0.15; fy < 0.95; fy += 0.2) for (let fx = 0.1; fx < 0.95; fx += 0.1) {
+        const x = b.left + b.width * fx, y = b.top + b.height * fy
+        const hit = document.elementFromPoint(x, y)
+        if (hit && hit.closest(sel) && y < window.innerHeight - 2) return { x, y }
+      }
+    }
+    return null
+  }, sel)
+  if (!pt) throw new Error(`no reachable point on ${sel}`)
+  await p.touchscreen.tap(pt.x, pt.y)
+}
+const stepNow = (p: Page) => p.$eval('[data-testid="magi-coach-hint"]', e => e.getAttribute('data-step')).catch(() => null)
+const hintText = (p: Page) => p.$eval('[data-testid="magi-coach-hint"] p', e => e.textContent ?? '').catch(() => '')
+const handLen = (p: Page) => p.$$eval('[data-testid="magii-hand-card"]', es => es.length)
+const myDiscards = (p: Page) => p.$eval('[data-testid="magii-my-discard"]', e => Number(e.getAttribute('data-count'))).catch(() => -1)
+const pending = (p: Page) => p.$eval('[data-testid="magii-pending-card"]', e => e.getAttribute('data-card')).catch(() => null)
+const purseText = (p: Page) => p.evaluate(() => [...document.querySelectorAll('p')].map(e => e.textContent ?? '').find(t => /in your purse|play coins/.test(t)) ?? '')
+const bodyFlat = (p: Page) => p.evaluate(() => document.body.innerText.replace(/\s+/g, ' '))
+const atStep = async (p: Page, id: string, label: string, ms = 20000) => {
+  const got = await poll(async () => (await stepNow(p)) === id, ms)
+  const txt = await hintText(p)
+  ok(got && txt === hintOf(id), `step ${label} '${id}' shows its signed hint: "${txt}"`)
+  if (got) {   // the ring is on this step's target (not the last step's)
+    const aimed = () => p.evaluate((id: string, targets: string[]) => {
+      const ring = document.querySelector('[data-testid="magi-coach-ring"]')?.getBoundingClientRect()
+      const el = targets.map(t => document.querySelector(t)).find(Boolean)
+      const kids = el ? [el, ...Array.from(el.querySelectorAll('*'))].map(e => e.getBoundingClientRect()).filter(b => b.width > 2 && b.height > 2) : []
+      if (!ring || !kids.length) return false
+      const cx = kids.reduce((a, b) => a + b.left + b.width / 2, 0) / kids.length, cy = kids.reduce((a, b) => a + b.top + b.height / 2, 0) / kids.length
+      return cx >= ring.left && cx <= ring.right && cy >= ring.top && cy <= ring.bottom && (id === 'watch' || ring.width < window.innerWidth * 0.9)
+    }, id, [...TUTORIAL_STEPS.find(s => s.id === id)!.targets])
+    const aim = await poll(aimed, 3000, 150)   // the tally slides in; the ring follows within a beat
+    ok(aim, `step ${label}: the lit ring sits on the step's target`)
+  }
+  return got
+}
+
+// ── A + B + C: one fresh player, Learn, the whole lesson ──
+{
+  const { ctx, p } = await fresh()
+  await p.goto(`${url}/magi`, { waitUntil: 'networkidle2', timeout: 90000 })
+  ok(await poll(() => has(p, '[data-testid="magi-tut-offer"]')), '★ A fresh visit shows the offer card')
+  const offer = await p.$eval('[data-testid="magi-tut-offer"]', e => (e as HTMLElement).innerText.replace(/\s+/g, ' ')).catch(() => '')
+  ok(offer.includes(TUTORIAL_COPY['offer.title']) && offer.includes(TUTORIAL_COPY['offer.body']) && offer.includes(TUTORIAL_COPY['offer.learn']) && offer.includes(TUTORIAL_COPY['offer.skip']),
+    `offer card = signed words: "${offer}"`)
+  await p.screenshot({ path: `${out}/a-offer.png` })
+  const lobby = await bodyFlat(p)
+  ok(lobby.includes('Triad (40 pts): 3 cards, same element, rune and spirit'), '★ lobby Triad line = signed lobby.triad')
+  ok(lobby.includes('Triad (40 pts) — 3 identical cards (same element, rune and spirit)') && lobby.includes('Spectrum (25 pts) — same element and rune, 3 different spirits'),
+    'How to Play Triad + Spectrum lines = signed')
+  ok(!lobby.includes('Same spirit × 3'), 'the old Triad line is gone')
+  await sleep(2500)   // the one-time welcome stake lands
+  const purse0 = await purseText(p)
+
+  await tap(p, '[data-testid="magi-tut-offer-learn"]')
+  ok(await poll(() => has(p, '[data-testid="m376-phone-table"]')), 'Learn -> the phone table')
+
+  // 1 cards
+  await atStep(p, 'cards', '1')
+  await p.screenshot({ path: `${out}/b1-cards.png` })
+  await tap(p, '[data-testid="magii-draw"]').catch(() => {})            // wrong: the deck
+  await sleep(600)
+  ok((await stepNow(p)) === 'cards' && (await pending(p)) === null && (await handLen(p)) === 8, '★ wrong tap (deck) on step 1: nothing happens')
+  await tapIn(p, '[data-testid="m376-group"][data-set="triad"]')
+  // 2 sets
+  await atStep(p, 'sets', '2')
+  ok(await has(p, '[data-testid="m376-group"][data-set="triad"][data-fanned="1"]'), 'the Triad stack fanned out')
+  await p.screenshot({ path: `${out}/b2-sets.png` })
+  await tapIn(p, '[data-testid="m376-group"][data-set="spectrum"]').catch(() => {})  // wrong: not Next
+  await sleep(500)
+  ok((await stepNow(p)) === 'sets', '★ wrong tap (a stack) on step 2: still step 2')
+  await tap(p, '[data-testid="magi-coach-next"]')
+  // 3 draw
+  await atStep(p, 'draw', '3')
+  await p.screenshot({ path: `${out}/b3-draw.png` })
+  await tapIn(p, '[data-testid="m387-loose"]').catch(() => {})   // wrong: a hand card
+  await sleep(500)
+  ok((await stepNow(p)) === 'draw' && (await pending(p)) === null, '★ wrong tap (hand card) on step 3: no draw')
+  await tap(p, '[data-testid="magii-draw"]')
+  // 4 discard
+  await atStep(p, 'discard', '4')
+  ok((await pending(p)) === TUTORIAL_DRAW_ID, `the drawn card waits in the slot: ${await pending(p)}`)
+  await tapIn(p, '[data-testid="m376-group"][data-set="triad"]').catch(() => {})  // wrong
+  await sleep(300)
+  await tapIn(p, '[data-testid="m376-group"][data-set="triad"]').catch(() => {})  // wrong x2 (= would confirm)
+  await sleep(500)
+  ok((await stepNow(p)) === 'discard' && (await handLen(p)) === 8 && (await pending(p)) === TUTORIAL_DRAW_ID && (await myDiscards(p)) === 0, '★ wrong taps (a Triad card twice) on step 4: nothing discarded (8 + the pending card, your pile empty)')
+  await tapIn(p, '[data-testid="magii-pending-card"]')
+  await p.screenshot({ path: `${out}/b4-discard.png` })
+  await tap(p, '[data-testid="m388-discard"]')
+  // 5 watch -> 6 take
+  await atStep(p, 'watch', '5')
+  await p.screenshot({ path: `${out}/b5-watch.png` })
+  await atStep(p, 'take', '6', 30000)
+  const seat1Top = await p.$eval('[data-testid="m376-seat-discard"][data-seat="1"]', e => e.querySelector('[data-card]')?.getAttribute('data-card') ?? (e as HTMLElement).innerText).catch(() => '')
+  await p.screenshot({ path: `${out}/b6-take.png` })
+  await tap(p, '[data-testid="m376-seat-discard"][data-seat="2"] > div:last-child').catch(() => {})   // wrong: another seat
+  await sleep(500)
+  ok((await stepNow(p)) === 'take' && (await pending(p)) === null, `★ wrong tap (seat 2's pile) on step 6: nothing taken (${seat1Top || 'seat 1 pile'})`)
+  await tapIn(p, '[data-testid="m376-seat-discard"][data-seat="1"] > div:last-child')
+  // 7 call
+  await atStep(p, 'call', '7')
+  ok((await pending(p)) === TUTORIAL_TAKE_ID, `seat 1's Mist axolotl taken: ${await pending(p)}`)
+  await p.screenshot({ path: `${out}/b7-call.png` })
+  await tapIn(p, '[data-testid="m376-hand"] [data-testid="magii-hand-card"]').catch(() => {})   // wrong: a hand card
+  await sleep(300)
+  await tapIn(p, '[data-testid="m376-hand"] [data-testid="magii-hand-card"]').catch(() => {})   // wrong: a hand card
+  await sleep(500)
+  ok((await stepNow(p)) === 'call' && (await handLen(p)) === 8 && (await pending(p)) === TUTORIAL_TAKE_ID && (await myDiscards(p)) === 1, '★ wrong taps (a hand card twice) on step 7: no discard (8 + the pending card, your pile 1)')
+  await tap(p, '[data-testid="m376-call"]')
+  // 8 tally
+  await atStep(p, 'tally', '8', 15000)
+  const row0 = async () => p.$eval('[data-testid="magi-tally-row"]', e => (e as HTMLElement).innerText.replace(/\s+/g, ' ')).catch(() => '')
+  ok(await poll(async () => new RegExp(`\\b${TUTORIAL_SCORE}$`).test((await row0()).trim()), 8000), `★ your tally row ends on ${TUTORIAL_SCORE}: "${await row0()}"`)
+  const overlay = await p.$eval('.magii-game-over', e => (e as HTMLElement).innerText.replace(/\s+/g, ' ')).catch(() => '')
+  ok(overlay.includes('Victory!') && !/[+-]\d+ (play coins|Marks)/.test(overlay), `Victory, and no purse line on a free lesson: "${overlay.slice(0, 120)}"`)
+  await p.screenshot({ path: `${out}/b8-tally.png` })
+  await tap(p, '.magii-game-over button').catch(() => {})    // wrong: Play Again
+  await sleep(600)
+  ok((await stepNow(p)) === 'tally' && (await has(p, '.magii-game-over')), '★ wrong tap (Play Again) on step 8: still the tally')
+  await tap(p, '[data-testid="magi-coach-done"]')
+  ok(await poll(() => has(p, '[data-testid="magi-tut-end"]')), '★ Done -> the end card')
+  const end = await p.$eval('[data-testid="magi-tut-end"]', e => (e as HTMLElement).innerText.replace(/\s+/g, ' ')).catch(() => '')
+  ok(end.includes(TUTORIAL_COPY['end.title']) && end.includes(TUTORIAL_COPY['end.body']) && end.includes(TUTORIAL_COPY['end.button']), `end card = signed words: "${end}"`)
+  await p.screenshot({ path: `${out}/c-end.png` })
+  await tap(p, '[data-testid="magi-tut-end-play"]')
+  ok(await poll(() => has(p, '[data-magi-stakes]')), 'end card -> the lobby')
+  const free = await p.$eval('[data-stake="0"]', e => e.className).catch(() => '')
+  ok(/border-gold\b/.test(free), 'Free is the picked buy-in')
+  await sleep(1500)
+  const purse1 = await purseText(p)
+  ok(purse0 !== '' && purse1 === purse0, `★ purse unchanged: "${purse0}" -> "${purse1}"`)
+  ok(await p.evaluate(() => localStorage.getItem('ather:magi:tutorial')) === 'done', 'done flag stored')
+  await p.reload({ waitUntil: 'networkidle2', timeout: 90000 })
+  await sleep(5000)
+  ok(!(await has(p, '[data-testid="magi-tut-offer"]')), '★ reload after finishing: no offer')
+
+  // D. Learn replays; Skip mid-lesson
+  await p.$eval('[data-testid="magi-tut-learn"]', e => e.scrollIntoView({ block: 'center' })).catch(() => {})
+  await tap(p, '[data-testid="magi-tut-learn"]')
+  await atStep(p, 'cards', 'replay 1')
+  await tapIn(p, '[data-testid="m376-group"][data-set="triad"]')
+  await tap(p, '[data-testid="magi-coach-next"]')
+  await atStep(p, 'draw', 'replay 3')
+  await p.screenshot({ path: `${out}/d-replay.png` })
+  await tap(p, '[data-testid="magi-coach-skip"]')
+  ok(await poll(() => has(p, '[data-magi-stakes]')), '★ Skip mid-lesson -> the lobby')
+  ok((await purseText(p)) === purse0, 'purse still unchanged after the replay')
+  await p.reload({ waitUntil: 'networkidle2', timeout: 90000 })
+  await sleep(5000)
+  ok(!(await has(p, '[data-testid="magi-tut-offer"]')), 'reload: still no offer')
+  await ctx.close()
+}
+
+// ── E: Skip on the offer ──
+{
+  const { ctx, p } = await fresh()
+  await p.goto(`${url}/magi`, { waitUntil: 'networkidle2', timeout: 90000 })
+  ok(await poll(() => has(p, '[data-testid="magi-tut-offer"]')), 'second fresh storage: the offer again')
+  await tap(p, '[data-testid="magi-tut-offer-skip"]')
+  ok(await poll(async () => !(await has(p, '[data-testid="magi-tut-offer"]'))), 'Skip closes it')
+  ok(await p.evaluate(() => localStorage.getItem('ather:magi:tutorial')) === 'done', '★ Skip counts as done')
+  ok(!(await has(p, '[data-testid="m376-phone-table"]')), 'Skip on the offer deals nothing')
+  await p.reload({ waitUntil: 'networkidle2', timeout: 90000 })
+  await sleep(5000)
+  ok(!(await has(p, '[data-testid="magi-tut-offer"]')), '★ reload after Skip: no offer')
+  await p.screenshot({ path: `${out}/e-after-skip.png` })
+  await ctx.close()
+}
+
+ok(errs.length === 0, `0 page errors${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''}`)
+await br.close()
+console.log(`\n${fails.length ? 'FAIL' : 'PASS'} ${fails.length} failed  (shots: ${out})`)
+process.exit(fails.length ? 1 : 0)

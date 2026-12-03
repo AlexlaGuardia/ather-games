@@ -9,6 +9,7 @@
 //   npx tsx scripts/m376-phone-hand-check.mts [--url https://ather.games] [--out docs/looks/m376-2026-12-02] [--tag after]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync, existsSync } from 'fs'
+import { skipMagiTutorial } from './lib/magi-tutorial.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m376-2026-12-02'), tag = flag('--tag', 'after')
 mkdirSync(out, { recursive: true })
@@ -27,6 +28,7 @@ const tapSel = async (p: Page, sel: string) => { const el = await p.$(sel); if (
 const waitMyTurn = (p: Page) => p.waitForFunction(() => { const b = document.querySelector('[data-testid="magii-draw"]') as HTMLButtonElement | null; return !!b && !b.disabled }, { timeout: 120000 }).then(() => true, () => false)
 try {
   const p = await br.newPage()
+  await skipMagiTutorial(p)  // M401: past the first-visit lesson offer
   const errs: string[] = []
   p.on('pageerror', e => errs.push(String(e)))
   await p.evaluateOnNewDocument('self.__name = (f) => f') // tsx keepNames wraps named fns in __name

@@ -11,6 +11,7 @@
 //   npx tsx scripts/m387-magi-hand-groups-check.mts [--leg phone|desktop] [--url https://ather.games] [--out docs/looks/m387-2026-12-03]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync, existsSync } from 'fs'
+import { skipMagiTutorial } from './lib/magi-tutorial.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m387-2026-12-03')
 const leg = flag('--leg', 'phone'), phone = leg === 'phone'
@@ -50,6 +51,7 @@ const hitPoint = (p: Page, id: string) => p.evaluate((id: string) => {
 
 try {
   const p = await br.newPage()
+  await skipMagiTutorial(p)  // M401: past the first-visit lesson offer
   const errs: string[] = []
   p.on('pageerror', e => errs.push(String(e)))
   if (phone) { await p.setUserAgent(UA_PHONE); await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }) }

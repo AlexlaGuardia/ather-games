@@ -11,6 +11,7 @@
 // ⚠ Writes the LIVE accounts db (data/accounts.db) for the test keeper only: run from the repo root, on the box.
 import puppeteer, { type Page } from 'puppeteer-core'
 import { readFileSync, mkdirSync } from 'node:fs'
+import { skipMagiTutorial } from './lib/magi-tutorial.mts'
 if (!process.env.ATHER_SESSION_SECRET) {
   const m = readFileSync('.env', 'utf8').match(/^ATHER_SESSION_SECRET=(.*)$/m)
   if (m) process.env.ATHER_SESSION_SECRET = m[1].trim()
@@ -44,6 +45,7 @@ const br = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/usr/
 const host = new URL(url).hostname
 const ctx = await br.createBrowserContext()
 const p: Page = await ctx.newPage()
+await skipMagiTutorial(p)  // M401: past the first-visit lesson offer
 if (phone) { await p.setUserAgent(UA_PHONE); await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }) }
 else await p.setViewport({ width: 1280, height: 800 })
 p.on('pageerror', e => errs.push(String(e)))

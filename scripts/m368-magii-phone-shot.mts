@@ -5,6 +5,7 @@
 //   npx tsx scripts/m368-magii-phone-shot.mts [--url https://ather.games] [--out docs/looks/m368-2026-12-02]
 import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'fs'
+import { skipMagiTutorial } from './lib/magi-tutorial.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/m368-2026-12-02')
 mkdirSync(out, { recursive: true })
@@ -14,6 +15,7 @@ let fail = 0
 const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}`); if (!c) fail++ }
 try {
   const p = await br.newPage()
+  await skipMagiTutorial(p)  // M401: past the first-visit lesson offer
   await p.setUserAgent(UA)
   await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 })
   const res = await p.goto(`${url}/magii`, { waitUntil: 'networkidle2', timeout: 90000 })

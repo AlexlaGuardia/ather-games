@@ -1,7 +1,7 @@
 // M401 s2: the Magi tutorial ENGINE, pure (no React, no DOM, no storage of its own).
 // Plan: docs/plans/m401-magi-tutorial-plan.md. Alex ruled 12-03: first-visit Learn/Skip card + a lobby Learn button,
 // the three regulars play SCRIPTED moves (their AI reads Math.random, so no seed repeats them), plain hint bubbles
-// (text = placeholders for @lark), minimum lesson, free (no Marks, no stats), Skip on every step counts as done.
+// (text SIGNED 12-03, lark batch 12-03e), minimum lesson, free (no Marks, no stats), Skip on every step counts as done.
 //
 // What lives here:
 //   tutorialDeal()          the fixed table: real Tavern Standard cards, fixed hands, fixed deck order, already playing
@@ -161,20 +161,40 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
   { id: 'watch', targets: ['[data-testid="m376-seat-discard"]'], expect: { type: 'turn-back' }, hint: 'magi.tutorial.watch' },
   { id: 'take', targets: [`[data-testid="m376-seat-discard"][data-seat="${TUTORIAL_TAKE_SEAT}"]`], expect: { type: 'take', seat: TUTORIAL_TAKE_SEAT }, hint: 'magi.tutorial.take' },
   { id: 'call', targets: ['[data-testid="m376-call"]'], expect: { type: 'call' }, hint: 'magi.tutorial.call' },
-  { id: 'tally', targets: ['[data-testid="magi-tally-row"]'], expect: { type: 'finish' }, hint: 'magi.tutorial.tally' },
+  { id: 'tally', targets: ['[data-testid="magi-tally-row"]:first-child'], expect: { type: 'finish' }, hint: 'magi.tutorial.tally' },
 ]
 
-/** PLACEHOLDER hint text (owed to @lark, asked via Magii 12-03): plain, no names, no lore. s6 replaces these. */
+/** The hint bubbles, SIGNED (Alex 12-03, athernyx CANON/game/shimmer-lines-batch-2026-12-03e.md, MAIN column, hint.1..8;
+ *  hint.6 + hint.8 as amended at signing). Word for word: tutorial.test.ts pins every line against the canon file. */
 export const TUTORIAL_HINTS: Readonly<Record<string, string>> = {
-  'magi.tutorial.cards': 'Colour is the element. The mark is the rune. The creature is the spirit.',
-  'magi.tutorial.sets': 'Three of one element and rune make a set. Three alike: 40. Three different creatures: 25.',
-  'magi.tutorial.draw': 'Your turn. Draw one card.',
-  'magi.tutorial.discard': 'It does not fit. Tap it, then Discard.',
-  'magi.tutorial.watch': 'Each player draws and discards in turn.',
-  'magi.tutorial.take': 'That card finishes your pair. Take it.',
-  'magi.tutorial.call': 'Three sets. Call Magi to win.',
-  'magi.tutorial.tally': '40 + 25 + 25. Call with a wrong hand and it costs 50.',
+  'magi.tutorial.cards': 'Tap a stack to spread it out. Border color is the element, the corner mark is the rune, the creature is the spirit.',
+  'magi.tutorial.sets': 'A set is three cards of one element and rune. All alike is a Triad worth 40, all different spirits a Spectrum worth 25.',
+  'magi.tutorial.draw': 'Your turn. Tap the deck to draw a card.',
+  'magi.tutorial.discard': 'It does not help your hand. Tap it, then tap Discard.',
+  'magi.tutorial.watch': 'The regulars take their turns. Each one draws a card and discards a card.',
+  'magi.tutorial.take': 'Your turn. That lit discard turns your pair into a set, so tap it to take it.',
+  'magi.tutorial.call': 'Three sets in nine cards. Call Magi!',
+  'magi.tutorial.tally': '40 and 25 and 25 makes 90. Call too early and you lose the round and 50.',
 }
+
+/** The tutorial's chrome, SIGNED (same batch, MAIN column; key = the batch's id). */
+export const TUTORIAL_COPY = {
+  'offer.title': 'Learn to play Magi?',
+  'offer.body': 'One quick hand with the regulars. It costs nothing.',
+  'offer.learn': 'Learn',
+  'offer.skip': 'Skip',
+  'lobby.learn': 'Learn',
+  'hint.next': 'Next',
+  'hint.done': 'Done',
+  'end.title': 'Ready for a real hand?',
+  'end.body': 'Pick a buy-in and sit down. Free costs nothing, and your winnings go in your purse.',
+  'end.button': 'Play a real hand',
+} as const
+
+/** the batch id of each step's hint (hint.1 .. hint.8), for the canon pin */
+export const TUTORIAL_HINT_IDS: Readonly<Record<string, string>> = Object.fromEntries(
+  TUTORIAL_STEPS.map((s, i) => [s.hint, `hint.${i + 1}`]),
+)
 
 export interface TutorialProgress {
   /** index into TUTORIAL_STEPS; equals TUTORIAL_STEPS.length once finished */

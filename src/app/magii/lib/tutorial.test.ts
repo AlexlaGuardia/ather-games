@@ -3,12 +3,13 @@
 import {
   tutorialDeal, tutorialNpcTurn, tutorialStep, currentTutorialStep, tutorialDone, markTutorialDone, shouldOfferTutorial,
   TUTORIAL_STEPS, TUTORIAL_START, TUTORIAL_HINTS, TUTORIAL_NPC_MOVES, TUTORIAL_HAND_IDS, TUTORIAL_DRAW_ID,
-  TUTORIAL_TAKE_ID, TUTORIAL_TAKE_SEAT, TUTORIAL_SCORE, TUTORIAL_KEY,
+  TUTORIAL_TAKE_ID, TUTORIAL_TAKE_SEAT, TUTORIAL_SCORE, TUTORIAL_KEY, TUTORIAL_COPY, TUTORIAL_HINT_IDS,
   type TutorialAction, type TutorialProgress, type FlagStorage,
 } from './tutorial'
 import { drawFromDeck, drawFromDiscard, discardCard, callMagii, canCallMagii, findBestSets, scoreHand, type GameState } from './engine'
 import { sortHandIntoSets } from './hand-groups'
 import { buildDeck, TAVERN_STANDARD } from './data'
+import { readFileSync } from 'node:fs'
 
 let fail = 0
 const check = (m: string, c: boolean, d = '') => { if (!c) { fail++; console.log(`FAIL ${m} ${d}`) } }
@@ -129,6 +130,30 @@ function mem(): FlagStorage & { m: Map<string, string> } {
   const boom: FlagStorage = { getItem: () => { throw new Error('x') }, setItem: () => { throw new Error('x') } }
   check('throwing storage reads not-done and does not throw', !tutorialDone(boom) && (markTutorialDone(boom), true))
   check('no storage = not done', !tutorialDone(null) && (markTutorialDone(null), true))
+}
+
+// 6. M401 s3: every word on screen is the SIGNED batch, MAIN column, word for word (canon file read, not copied)
+{
+  const canon = readFileSync('/root/athernyx/CANON/game/shimmer-lines-batch-2026-12-03e.md', 'utf-8')
+  check('canon batch is signed', /^\*\*SIGNED by Alex 2026-12-03/.test(canon))
+  /** MAIN cell of a `| \`id\` | where | placeholder | MAIN | ALT |` row */
+  const main = (id: string): string | null => {
+    const row = canon.split('\n').find(l => l.startsWith(`| \`${id}\` |`))
+    return row ? row.split('|').map(c => c.trim())[4] ?? null : null
+  }
+  for (const s of TUTORIAL_STEPS) {
+    const id = TUTORIAL_HINT_IDS[s.hint]
+    check(`${s.id}: hint = signed ${id}`, !!id && main(id) === TUTORIAL_HINTS[s.hint], `${main(id)} vs ${TUTORIAL_HINTS[s.hint]}`)
+  }
+  for (const [id, text] of Object.entries(TUTORIAL_COPY)) check(`chrome ${id} = signed`, main(id) === text, `${main(id)} vs ${text}`)
+  // the lobby rules lines (page.tsx renders them with &mdash; / strong tags; compare the text)
+  const page = readFileSync(new URL('../page.tsx', import.meta.url), 'utf-8')
+  const flat = page.replace(/<[^>]+>/g, '').replace(/&mdash;/g, '—').replace(/&times;/g, '×').replace(/\s+/g, ' ')
+  for (const id of ['lobby.triad', 'lobby.howto.triad', 'lobby.howto.spectrum']) {
+    const want = main(id)
+    check(`page shows signed ${id}`, !!want && flat.includes(want!), String(want))
+  }
+  check('old Triad line gone', !flat.includes('Same spirit × 3'))
 }
 
 if (fail) { console.log(`\n${fail} FAILED`); process.exit(1) }

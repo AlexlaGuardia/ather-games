@@ -9,6 +9,7 @@
 //   npx tsx scripts/magi-feel2-match-check.mts [--url https://ather.games] [--off] [--out docs/looks/magi-feel-2026-12-03] [--tag after]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync, existsSync } from 'fs'
+import { skipMagiTutorial } from './lib/magi-tutorial.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/magi-feel-2026-12-03')
 const feel2 = !process.argv.includes('--off') // M376: feel2 is the default; --off = ?feel2=0, the old match
@@ -38,6 +39,7 @@ const thaw = (p: Page) => p.evaluate(() => { const w = window as unknown as { __
 const isOver = (p: Page) => p.evaluate(() => /Play Again/.test(document.body.innerText))
 try {
   const p = await br.newPage()
+  await skipMagiTutorial(p)  // M401: past the first-visit lesson offer
   const errs: string[] = []
   p.on('pageerror', e => errs.push(String(e)))
   await p.evaluateOnNewDocument('self.__name = (f) => f') // tsx keepNames wraps named fns in __name
