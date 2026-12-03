@@ -85,10 +85,10 @@ const MD_W = 96, MD_H = 132
 const SET_COLORS = { triad: '#d4a843', spectrum: '#8b5cf6' }
 
 /** An md card face drawn at `w` px wide (keeps the card's own art + layout, just scaled). */
-function ScaledCard({ w, children }: { w: number; children: ReactNode }) {
+function ScaledCard({ w, children, solid }: { w: number; children: ReactNode; solid?: boolean }) {
   const k = w / MD_W
   return (
-    <div style={{ width: w, height: Math.round(MD_H * k), position: 'relative' }}>
+    <div className={solid ? 'f2-solid' : undefined} style={{ width: w, height: Math.round(MD_H * k), position: 'relative' }}>
       <div style={{ position: 'absolute', left: 0, top: 0, transform: `scale(${k})`, transformOrigin: '0 0' }}>{children}</div>
     </div>
   )
@@ -134,7 +134,7 @@ function SeatDiscard({ player, seatIdx, active, canTake, onTake, turn, w, style,
         <div style={{ position: 'absolute', left: (boxW - w) / 2, top: (boxH - h) / 2, transform: turn ? `rotate(${turn}deg)` : undefined }}>
           {top ? (
             <FlyIn on={feel2} k={top.id} drop={{ x: 0, y: turn ? 46 : -46 }}>
-              <ScaledCard w={w}><Card card={top} size="md" onClick={canTake ? onTake : undefined} selected={canTake} /></ScaledCard>
+              <ScaledCard w={w} solid={feel2}><Card card={top} size="md" onClick={canTake ? onTake : undefined} selected={canTake} /></ScaledCard>
             </FlyIn>
           ) : (
             <div className="rounded-md border border-dashed border-white/10" style={{ width: w, height: h }} />
@@ -171,6 +171,10 @@ export function PhoneTable({
   const feel2 = useFeel2()
   const [sel, setSel] = useState<number | null>(null)
   useEffect(() => { setSel(null) }, [me.hand.length, isDiscardPhase])
+  // feel2 (Alex 12-03 M376 verdict): tapping a group FANS its cards out so all of them show; tapping away reverts,
+  // tapping another group moves the fan there. Held as a card id (group indices shift as the hand changes).
+  const [fanId, setFanId] = useState<string | null>(null)
+  useEffect(() => { setFanId(null) }, [me.hand.length])
   // feel2: where the discarded card left from (it flies to your pile), and the pending card that joins the hand
   const discardFrom = useRef<Pt | null>(null)
   const joinFrom = useRef<{ id: string; pt: Pt | null } | null>(null)
@@ -184,7 +188,10 @@ export function PhoneTable({
       }
       onDiscard(i); setSel(null)
     } else {
-      if (feel2) buzz(6)
+      if (feel2) {
+        buzz(6)
+        setFanId(i === pendingIdx ? null : me.hand[i].id)
+      }
       setSel(p => (p === i ? null : i))
     }
   }
@@ -225,7 +232,12 @@ export function PhoneTable({
     ? centre(document.querySelector(`[data-testid="m376-seat-discard"][data-seat="${pendSrc}"] > div:last-child`)) : null
 
   return (
-    <div className="magii-table fixed inset-0 z-40 overflow-hidden" data-testid="m376-phone-table" data-feel2={feel2 ? '1' : undefined}>
+    <div className="magii-table fixed inset-0 z-40 overflow-hidden" data-testid="m376-phone-table" data-feel2={feel2 ? '1' : undefined}
+      onClick={feel2 ? e => {
+        // tap away from the cards = the fan folds back and nothing stays picked
+        if ((e.target as HTMLElement).closest('[data-testid="magii-hand-card"],[data-testid="magii-pending-card"]')) return
+        setFanId(null); setSel(null)
+      } : undefined}>
       {feel2 && <style>{F2_CSS}</style>}
       <div className="magii-table-circuits" />
       <div className="magii-table-nodes" />
@@ -293,7 +305,7 @@ export function PhoneTable({
         {me.discardPile.length ? (
           <FlyIn on={feel2} k={me.discardPile.at(-1)!.id} from={discardFrom.current}>
             <div key={feel2 ? me.discardPile.at(-1)!.id : undefined} className={feel2 ? 'f2-land rounded-md' : undefined}>
-              <ScaledCard w={DISC_W}><Card card={me.discardPile.at(-1)!} size="md" /></ScaledCard>
+              <ScaledCard w={DISC_W} solid={feel2}><Card card={me.discardPile.at(-1)!} size="md" /></ScaledCard>
             </div>
           </FlyIn>
         ) : (
@@ -310,7 +322,7 @@ export function PhoneTable({
           <div data-testid="magii-pending-card" data-card={pendCard.id}
             className={`relative ${feel2 ? 'f2-spring' : 'transition-transform duration-150'} ${sel === pendingIdx ? (feel2 ? '-translate-y-4 scale-105' : '-translate-y-3') : ''}`}>
             <FlyIn on={feel2} k={pendCard.id} flip={pendFrom === null} from={pendFrom}>
-              <ScaledCard w={PEND_W}><Card card={pendCard} size="md" selected={sel === pendingIdx} onClick={() => tapCard(pendingIdx!)} /></ScaledCard>
+              <ScaledCard w={PEND_W} solid={feel2}><Card card={pendCard} size="md" selected={sel === pendingIdx} onClick={() => tapCard(pendingIdx!)} /></ScaledCard>
             </FlyIn>
             {sel === pendingIdx && (
               <span className="absolute -top-5 left-1/2 -translate-x-1/2 text-[9px] font-display text-gold bg-black/70 px-1.5 py-0.5 rounded whitespace-nowrap pointer-events-none">tap to discard</span>
@@ -349,9 +361,16 @@ export function PhoneTable({
       <div className="absolute inset-x-0 bottom-0 z-20" style={{ height: HAND_H }} data-testid="m376-hand">
         {groups.map((g, gi) => {
           const left0 = x0
-          x0 += CARD_W + (g.idx.length - 1) * strip + GAP
+          const gw = CARD_W + (g.idx.length - 1) * strip
+          x0 += gw + GAP
+          // the fanned group: spread so ~3/4 of every card shows (art + both runes), over the group's centre (kept on
+          // screen), raised + a slight arc. Not fully apart on purpose: a wider fan would cover the next group, and
+          // tapping another group must still reach it.
+          const fanned = feel2 && fanId !== null && g.idx.some(i => me.hand[i].id === fanId)
+          const FAN_STEP = Math.round(CARD_W * 0.74), fanW = CARD_W + (g.idx.length - 1) * FAN_STEP
+          const fan0 = Math.max(4, Math.min(vw - 4 - fanW, Math.round(left0 + gw / 2 - fanW / 2)))
           return (
-            <div key={gi} data-testid="m376-group" data-size={g.idx.length} data-set={g.set ?? ''}>
+            <div key={gi} data-testid="m376-group" data-size={g.idx.length} data-set={g.set ?? ''} data-fanned={fanned ? '1' : undefined}>
               {g.set && (
                 <div className="absolute h-[3px] rounded-full pointer-events-none"
                   style={{ left: left0, width: CARD_W + (g.idx.length - 1) * strip, top: -6, background: SET_COLORS[g.set], opacity: 0.85 }} />
@@ -362,10 +381,13 @@ export function PhoneTable({
                 return (
                   <div key={me.hand[i].id} data-testid="magii-hand-card" data-idx={i} data-card={me.hand[i].id}
                     className={feel2 ? 'absolute f2-spring f2-slide' : 'absolute transition-transform duration-150'}
-                    style={{ left: left0 + k * strip, top: back * STEP_Y, zIndex: isSel ? 40 : 10 + k,
+                    style={fanned ? {
+                      left: fan0 + k * FAN_STEP, top: -40, zIndex: 50 + k,
+                      transform: `translateY(${isSel ? -18 : 0}px) rotate(${(k - (g.idx.length - 1) / 2) * 4}deg) scale(${isSel ? 1.07 : 1})`,
+                    } : { left: left0 + k * strip, top: back * STEP_Y, zIndex: isSel ? 40 : 10 + k,
                       transform: isSel ? (feel2 ? 'translateY(-32px) scale(1.07)' : 'translateY(-26px)') : undefined }}>
                     <FlyIn on={feel2} k={me.hand[i].id} from={joinFrom.current?.id === me.hand[i].id ? joinFrom.current.pt : null}>
-                      <ScaledCard w={CARD_W}><Card card={me.hand[i]} size="md" selected={isSel} onClick={() => tapCard(i)} /></ScaledCard>
+                      <ScaledCard w={CARD_W} solid={feel2}><Card card={me.hand[i]} size="md" selected={isSel} onClick={() => tapCard(i)} /></ScaledCard>
                     </FlyIn>
                     {isSel && isDiscardPhase && (
                       <span className="absolute -top-5 left-1/2 -translate-x-1/2 text-[9px] font-display text-gold bg-black/70 px-1.5 py-0.5 rounded whitespace-nowrap pointer-events-none">tap to discard</span>
@@ -383,6 +405,8 @@ export function PhoneTable({
 
 // feel2 keyframes, scoped to the phone table (mounted only with ?feel2=1)
 const F2_CSS = `
+.f2-solid > div > * { background-color: #0c0a16 !important; }
+.f2-solid img { opacity: 1 !important; }
 .f2-spring { transition: transform 240ms cubic-bezier(.34,1.56,.64,1); }
 .f2-slide { transition: transform 240ms cubic-bezier(.34,1.56,.64,1), left 260ms cubic-bezier(.2,.8,.2,1), top 260ms cubic-bezier(.2,.8,.2,1); }
 [data-feel2] [data-testid="magii-hand-card"] button:active, [data-feel2] [data-testid="magii-pending-card"] button:active { transform: scale(.96); }
