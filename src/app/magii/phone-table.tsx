@@ -9,14 +9,14 @@
 //     9th card, which the engine always pushes last), not in your hand. Tap a hand card or the
 //     pending card twice to discard it; Call Magi tallies all nine. Before you draw, the slot is
 //     the deck (tap to draw).
-//   - your hand along the bottom in groups of three (lib/hand-groups, the game's own set rule),
-//     each group stepped so the front card shows whole and the two behind show a strip each,
-//     running off the bottom edge.
+//   - your hand along the bottom as melds (M387, lib/hand-groups sortHandIntoSets): every complete set
+//     (the game's own set rule) is a stack of three, half its top card and a quarter of each card under it
+//     showing; the loose cards follow, half of each showing; the last card shows whole. Runs off the bottom edge.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 import type { GameState, Player } from './lib/engine'
 import { canCallMagii, getAvailableDiscardPiles } from './lib/engine'
-import { groupHandInThrees } from './lib/hand-groups'
+import { sortHandIntoSets, layoutHand, handUnits } from './lib/hand-groups'
 import { Card } from './game-board'
 import { CardBack2, useCards2 } from './card-face2'
 import { parseFeel2, pendingSource, buzz } from './lib/feel2'
@@ -166,7 +166,8 @@ export function PhoneTable({
   // the drawn / picked card is the 9th, which the engine always pushes last
   const pendingIdx = isDiscardPhase && me.hand.length === 9 ? 8 : null
   const handIdx = useMemo(() => me.hand.map((_, i) => i).filter(i => i !== pendingIdx), [me.hand, pendingIdx])
-  const groups = useMemo(() => groupHandInThrees(me.hand, handIdx), [me.hand, handIdx])
+  const melds = useMemo(() => sortHandIntoSets(me.hand, handIdx), [me.hand, handIdx])
+  const groups = melds.stacks
 
   const feel2 = useFeel2()
   const [sel, setSel] = useState<number | null>(null)
@@ -213,15 +214,14 @@ export function PhoneTable({
     return () => window.removeEventListener('resize', up)
   }, [])
 
-  // hand geometry: every group = a front card + a strip of each card behind it
-  const CARD_W = 82
-  const PAD = 8, GAP = 8
-  const behind = groups.reduce((s, g) => s + g.idx.length - 1, 0)
-  const free = vw - 2 * PAD - groups.length * CARD_W - (groups.length - 1) * GAP
-  const strip = Math.max(12, Math.min(Math.round(CARD_W * 0.32), behind ? Math.floor(free / behind) : 0))
-  const STEP_Y = 9  // each card behind sits a little lower, like the doodle
-  const handW = groups.reduce((s, g) => s + CARD_W + (g.idx.length - 1) * strip, 0) + (groups.length - 1) * GAP
-  let x0 = Math.round((vw - handW) / 2)
+  // hand geometry (M387): stacks then loose cards, each card over the one before; sized to fit the width
+  const PAD = 8
+  const units = handUnits(melds)
+  const CARD_W = Math.min(82, units ? Math.floor((vw - 2 * PAD) / units) : 82)
+  const STEP_Y = 7  // each card under a stack's top sits a little lower, so a stack reads as a stack
+  const lay = layoutHand(melds, CARD_W)
+  const x0 = Math.round((vw - lay.width) / 2)
+  const slotOf = new Map(lay.slots.map((sl, n) => [sl.i, { ...sl, n }]))
   const HAND_H = 104 // visible height of the hand band; the cards run ~20 px off the bottom
 
   const DISC_W = 64, PEND_W = 74
@@ -230,6 +230,25 @@ export function PhoneTable({
   const pendSrc = feel2 && pendCard ? pendingSource(prevTops.current, pendCard.id, seat) : null
   const pendFrom = pendSrc !== null && typeof document !== 'undefined'
     ? centre(document.querySelector(`[data-testid="m376-seat-discard"][data-seat="${pendSrc}"] > div:last-child`)) : null
+
+  // one hand card: at its meld slot, or at the fan position the group gives it
+  const handCard = (i: number, fan: CSSProperties | null) => {
+    const isSel = sel === i
+    const sl = slotOf.get(i)!
+    return (
+      <div key={me.hand[i].id} data-testid="magii-hand-card" data-idx={i} data-card={me.hand[i].id} data-depth={sl.depth}
+        className={feel2 ? 'absolute f2-spring f2-slide' : 'absolute transition-transform duration-150'}
+        style={fan ?? { left: x0 + sl.x, top: sl.depth * STEP_Y, zIndex: isSel ? 40 : 10 + sl.n,
+          transform: isSel ? (feel2 ? 'translateY(-32px) scale(1.07)' : 'translateY(-26px)') : undefined }}>
+        <FlyIn on={feel2} k={me.hand[i].id} from={joinFrom.current?.id === me.hand[i].id ? joinFrom.current.pt : null}>
+          <ScaledCard w={CARD_W} solid={feel2}><Card card={me.hand[i]} size="md" selected={isSel} onClick={() => tapCard(i)} /></ScaledCard>
+        </FlyIn>
+        {isSel && isDiscardPhase && (
+          <span className="absolute -top-5 left-1/2 -translate-x-1/2 text-[9px] font-display text-gold bg-black/70 px-1.5 py-0.5 rounded whitespace-nowrap pointer-events-none">tap to discard</span>
+        )}
+      </div>
+    )
+  }
 
   return (
     <div className="magii-table fixed inset-0 z-40 overflow-hidden" data-testid="m376-phone-table" data-feel2={feel2 ? '1' : undefined}
@@ -357,12 +376,12 @@ export function PhoneTable({
         {npcProcessing && <span className="text-[11px] text-text-faint/50 font-display">waiting…</span>}
       </div>
 
-      {/* your hand, groups of three along the bottom */}
+      {/* your hand: set stacks, then the loose cards (M387) */}
       <div className="absolute inset-x-0 bottom-0 z-20" style={{ height: HAND_H }} data-testid="m376-hand">
         {groups.map((g, gi) => {
-          const left0 = x0
-          const gw = CARD_W + (g.idx.length - 1) * strip
-          x0 += gw + GAP
+          const first = slotOf.get(g.idx[0])!, last = slotOf.get(g.idx[g.idx.length - 1])!
+          const left0 = x0 + first.x
+          const gw = last.x - first.x + CARD_W
           // the fanned group: spread so ~3/4 of every card shows (art + both runes), over the group's centre (kept on
           // screen), raised + a slight arc. Not fully apart on purpose: a wider fan would cover the next group, and
           // tapping another group must still reach it.
@@ -373,31 +392,18 @@ export function PhoneTable({
             <div key={gi} data-testid="m376-group" data-size={g.idx.length} data-set={g.set ?? ''} data-fanned={fanned ? '1' : undefined}>
               {g.set && (
                 <div className="absolute h-[3px] rounded-full pointer-events-none"
-                  style={{ left: left0, width: CARD_W + (g.idx.length - 1) * strip, top: -6, background: SET_COLORS[g.set], opacity: 0.85 }} />
+                  style={{ left: left0, width: gw, top: -6, background: SET_COLORS[g.set], opacity: 0.85 }} />
               )}
-              {g.idx.map((i, k) => {
-                const isSel = sel === i
-                const back = g.idx.length - 1 - k // 0 = front card
-                return (
-                  <div key={me.hand[i].id} data-testid="magii-hand-card" data-idx={i} data-card={me.hand[i].id}
-                    className={feel2 ? 'absolute f2-spring f2-slide' : 'absolute transition-transform duration-150'}
-                    style={fanned ? {
-                      left: fan0 + k * FAN_STEP, top: -40, zIndex: 50 + k,
-                      transform: `translateY(${isSel ? -18 : 0}px) rotate(${(k - (g.idx.length - 1) / 2) * 4}deg) scale(${isSel ? 1.07 : 1})`,
-                    } : { left: left0 + k * strip, top: back * STEP_Y, zIndex: isSel ? 40 : 10 + k,
-                      transform: isSel ? (feel2 ? 'translateY(-32px) scale(1.07)' : 'translateY(-26px)') : undefined }}>
-                    <FlyIn on={feel2} k={me.hand[i].id} from={joinFrom.current?.id === me.hand[i].id ? joinFrom.current.pt : null}>
-                      <ScaledCard w={CARD_W} solid={feel2}><Card card={me.hand[i]} size="md" selected={isSel} onClick={() => tapCard(i)} /></ScaledCard>
-                    </FlyIn>
-                    {isSel && isDiscardPhase && (
-                      <span className="absolute -top-5 left-1/2 -translate-x-1/2 text-[9px] font-display text-gold bg-black/70 px-1.5 py-0.5 rounded whitespace-nowrap pointer-events-none">tap to discard</span>
-                    )}
-                  </div>
-                )
-              })}
+              {g.idx.map((i, k) => handCard(i, fanned ? {
+                left: fan0 + k * FAN_STEP, top: -40, zIndex: 50 + k,
+                transform: `translateY(${sel === i ? -18 : 0}px) rotate(${(k - (g.idx.length - 1) / 2) * 4}deg) scale(${sel === i ? 1.07 : 1})`,
+              } : null))}
             </div>
           )
         })}
+        {melds.loose.length > 0 && (
+          <div data-testid="m387-loose">{melds.loose.map(i => handCard(i, null))}</div>
+        )}
       </div>
     </div>
   )

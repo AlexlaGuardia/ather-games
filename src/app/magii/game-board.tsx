@@ -1,7 +1,7 @@
 'use client'
 
-import { useState, useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react'
-import { Card as CardType, Element, ELEMENTS } from './lib/data'
+import { useState, useEffect, useSyncExternalStore, type ReactNode } from 'react'
+import { Card as CardType, ELEMENTS } from './lib/data'
 
 function useIsMobile() {
   const [mobile, setMobile] = useState(false)
@@ -19,58 +19,10 @@ import { getMagiiAudio } from './lib/audio'
 import { getSpiritImage, getRuneImage } from './lib/card-art'
 import { CardBack2, BACK_DIMS, CardFace2, useCards2 } from './card-face2'
 import { PhoneTable } from './phone-table'
+import { sortHandIntoSets, layoutHand } from './lib/hand-groups'
 import { tallyAt } from './lib/feel2'
 
-// --- Hand Sorting & Set Detection ---
-
-const ELEMENT_ORDER: Element[] = ['Mana', 'Storm', 'Earth', 'Water']
-
-interface GroupedCard {
-  card: CardType
-  originalIdx: number
-  groupBreak: boolean
-  setType: 'triad' | 'spectrum' | null
-}
-
-function groupHand(hand: CardType[]): GroupedCard[] {
-  const indexed = hand.map((card, i) => ({ card, originalIdx: i }))
-  indexed.sort((a, b) => {
-    const ei = ELEMENT_ORDER.indexOf(a.card.element) - ELEMENT_ORDER.indexOf(b.card.element)
-    if (ei !== 0) return ei
-    return a.card.rune.localeCompare(b.card.rune)
-  })
-
-  // Detect sets across all cards in hand
-  const inSet = new Map<string, 'triad' | 'spectrum'>()
-  for (let i = 0; i < hand.length; i++) {
-    for (let j = i + 1; j < hand.length; j++) {
-      for (let k = j + 1; k < hand.length; k++) {
-        const a = hand[i], b = hand[j], c = hand[k]
-        // Triad: identical cards (same element, rune, spirit)
-        if (a.element === b.element && b.element === c.element &&
-            a.rune === b.rune && b.rune === c.rune &&
-            a.spirit === b.spirit && b.spirit === c.spirit) {
-          ;[a, b, c].forEach(card => inSet.set(card.id, 'triad'))
-        }
-        // Spectrum: same element+rune, 3 different spirits
-        else if (a.element === b.element && b.element === c.element &&
-                 a.rune === b.rune && b.rune === c.rune &&
-                 a.spirit !== b.spirit && b.spirit !== c.spirit && a.spirit !== c.spirit) {
-          ;[a, b, c].forEach(card => {
-            if (!inSet.has(card.id)) inSet.set(card.id, 'spectrum')
-          })
-        }
-      }
-    }
-  }
-
-  return indexed.map((entry, i) => ({
-    card: entry.card,
-    originalIdx: entry.originalIdx,
-    groupBreak: i > 0 && indexed[i - 1].card.element !== entry.card.element,
-    setType: inSet.get(entry.card.id) ?? null,
-  }))
-}
+// --- Hand sorting: lib/hand-groups sortHandIntoSets (M387: set stacks, then the loose cards) ---
 
 const SET_COLORS = {
   triad: '#d4a843',
@@ -369,28 +321,14 @@ function PlayerArea({
   onCallMagii: () => void
   npcProcessing: boolean
 }) {
-  const isMobile = useIsMobile()
   const discardTop = player.discardPile.length > 0
     ? player.discardPile[player.discardPile.length - 1]
     : null
-  const grouped = groupHand(player.hand)
-  const activeSetTypes = [...new Set(grouped.map(g => g.setType).filter(Boolean))] as ('triad' | 'spectrum')[]
+  const melds = sortHandIntoSets(player.hand)
+  const activeSetTypes = [...new Set(melds.stacks.map(g => g.set).filter(Boolean))] as ('triad' | 'spectrum')[]
   // M368 s2: phones hold the full-size card too (the 56 px one was too small to read or tap); the fan overlaps more.
   const cardSize = 'md'
   const handComplete = isDiscardPhase && canCallMagii(player)
-
-  // Fanned hand: measure available width and overlap cards so they always fit.
-  const fanRef = useRef<HTMLDivElement>(null)
-  const [fanW, setFanW] = useState(0)
-  useEffect(() => {
-    const el = fanRef.current
-    if (!el) return
-    const update = () => setFanW(el.clientWidth)
-    update()
-    const ro = new ResizeObserver(update)
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [])
 
   // Tap-to-lift, tap-again-to-discard (works on touch + mouse).
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null)
@@ -404,17 +342,11 @@ function PlayerArea({
     }
   }
 
-  // Card footprint + per-card step (center-to-center). Negative margin = overlap.
-  const cardW = 96
-  const n = grouped.length
-  const maxStep = cardW + 8
-  // phones: keep ~14 px each side for the fan's tilted outer corners (6 deg x 132 px tall)
-  const avail = (fanW || (isMobile ? 350 : 600)) - (isMobile ? 28 : 0)
-  const fitStep = n > 1 ? (avail - cardW) / (n - 1) : maxStep
-  const minStep = Math.round(cardW * (isMobile ? 0.28 : 0.36))
-  const step = Math.max(minStep, Math.min(maxStep, fitStep))
-  const overlapMargin = Math.round(step - cardW)
-  const roomy = step >= cardW * 0.7  // enough slack to separate element groups
+  // M387: the hand as melds, each card over the one before (a stack shows a quarter, a quarter, a half of its top
+  // card; a loose card a half; the last card whole). Same layout as the phone table, at the full card size.
+  const cardW = 96, cardH = 132, STEP_Y = 8
+  const lay = layoutHand(melds, cardW)
+  const slotOf = new Map(lay.slots.map((sl, n) => [sl.i, { ...sl, n }]))
 
   return (
     <div className="flex flex-col items-center gap-2 md:gap-4 w-full">
@@ -462,38 +394,31 @@ function PlayerArea({
         <span className="text-[9px] text-text-faint/30 font-display tracking-widest uppercase">
           Your Hand ({player.hand.length})
         </span>
-        <div
-          ref={fanRef}
-          className="flex justify-center items-end w-full max-w-[660px] px-2"
-          style={{ paddingTop: isMobile ? 30 : 24 }}
-        >
-          {grouped.map((g, i) => {
-            const isSelected = selectedIdx === g.originalIdx
+        <div className="relative" data-testid="m387-hand" style={{ width: lay.width, height: cardH + 2 * STEP_Y, marginTop: 24 }}>
+          {melds.stacks.map((g, gi) => g.set && (
+            <div key={`bar${gi}`} data-testid="m376-group" data-size={g.idx.length} data-set={g.set}
+              className="absolute h-[3px] rounded-full pointer-events-none"
+              style={{ left: slotOf.get(g.idx[0])!.x, width: slotOf.get(g.idx[2])!.x - slotOf.get(g.idx[0])!.x + cardW, top: -7, background: SET_COLORS[g.set], opacity: 0.85 }} />
+          ))}
+          {lay.slots.map(sl => {
+            const isSelected = selectedIdx === sl.i
+            const card = player.hand[sl.i]
             return (
               <div
-                key={g.card.id}
+                key={card.id}
                 data-testid="magii-hand-card"
-                className={`relative magii-card-enter group transition-all duration-150 ease-out
-                  hover:z-20 hover:-translate-y-2 ${isSelected ? 'z-30 -translate-y-4 scale-[1.12]' : 'z-0'}`}
-                style={{
-                  marginLeft: i === 0 ? 0 : overlapMargin + (g.groupBreak && roomy ? 6 : 0),
-                  // M368 s2: a held fan on a phone, a few degrees per card from the middle (desktop stays flat)
-                  ...(isMobile && !isSelected && n > 1 ? { rotate: `${((i - (n - 1) / 2) * 1.5).toFixed(1)}deg`, transformOrigin: '50% 100%' } : {}),
-                }}
+                data-idx={sl.i}
+                data-card={card.id}
+                data-depth={sl.depth}
+                className={`absolute magii-card-enter transition-all duration-150 ease-out
+                  hover:-translate-y-2 ${isSelected ? '-translate-y-4 scale-[1.12]' : ''}`}
+                style={{ left: sl.x, top: sl.depth * STEP_Y, zIndex: isSelected ? 40 : 10 + slotOf.get(sl.i)!.n }}
               >
-                {/* Set membership bar on the visible left edge */}
-                {g.setType && (
-                  <div
-                    className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-full z-[1] pointer-events-none"
-                    style={{ backgroundColor: SET_COLORS[g.setType], opacity: 0.85 }}
-                    title={g.setType}
-                  />
-                )}
                 <Card
-                  card={g.card}
+                  card={card}
                   size={cardSize}
                   selected={isSelected}
-                  onClick={() => handleCardClick(g.originalIdx)}
+                  onClick={() => handleCardClick(sl.i)}
                 />
                 {/* Two-step discard hint on the lifted card */}
                 {isSelected && isDiscardPhase && (

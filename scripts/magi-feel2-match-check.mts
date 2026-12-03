@@ -82,17 +82,23 @@ try {
         return { fanned: g.getAttribute('data-fanned') === '1', whole }
       }))
       const front = (gi: number) => `[data-testid="m376-group"]:nth-child(${gi + 1}) [data-testid="magii-hand-card"]:last-child button`
-      await tapSel(p, front(0)); await sleep(450)
-      const f1 = await fanState()
-      ok(f1[0]?.fanned && f1[0]?.whole && f1.slice(1).every(g => !g.fanned), `tap group 1 -> it fans, every card >=70% shown (${JSON.stringify(f1)})`)
-      await shot(p, 'fan-1')
-      await tapSel(p, front(1)); await sleep(450)
-      const f2s = await fanState()
-      ok(!f2s[0]?.fanned && f2s[1]?.fanned && f2s[1]?.whole, `tap group 2 -> the fan moves there (${JSON.stringify(f2s)})`)
-      await shot(p, 'fan-2')
-      await p.touchscreen.tap(195, 330); await sleep(450)
-      const f3 = await fanState()
-      ok(f3.every(g => !g.fanned), `tap away -> the fan folds back (${JSON.stringify(f3)})`)
+      // M387: groups are complete sets only now, so a deal may hold none (~81%) or one; each fan leg runs when its group exists
+      const nGroups = (await fanState()).length
+      if (nGroups >= 1) {
+        await tapSel(p, front(0)); await sleep(450)
+        const f1 = await fanState()
+        ok(f1[0]?.fanned && f1[0]?.whole && f1.slice(1).every(g => !g.fanned), `tap group 1 -> it fans, every card >=70% shown (${JSON.stringify(f1)})`)
+        await shot(p, 'fan-1')
+        if (nGroups >= 2) {
+          await tapSel(p, front(1)); await sleep(450)
+          const f2s = await fanState()
+          ok(!f2s[0]?.fanned && f2s[1]?.fanned && f2s[1]?.whole, `tap group 2 -> the fan moves there (${JSON.stringify(f2s)})`)
+          await shot(p, 'fan-2')
+        } else console.log('SKIP tap group 2 (one set stack this deal)')
+        await p.touchscreen.tap(195, 330); await sleep(450)
+        const f3 = await fanState()
+        ok(f3.every(g => !g.fanned), `tap away -> the fan folds back (${JSON.stringify(f3)})`)
+      } else console.log('SKIP fan legs (no set stack this deal; scripts/m387-magi-hand-groups-check.mts re-deals for one)')
       const solid = await p.$eval('[data-testid="magii-hand-card"] .f2-solid > div > *', e => getComputedStyle(e).backgroundColor).catch(() => 'none')
       ok(solid === 'rgb(12, 10, 22)', `hand cards solid (background ${solid})`)
     }

@@ -74,3 +74,73 @@ export function groupHandInThrees(hand: Card[], only?: number[]): HandGroup[] {
   open.sort((a, b) => b.length - a.length)
   return [...groups, ...open.map(idx => ({ idx, set: null }))]
 }
+
+// ---------------------------------------------------------------------------------------------
+// M387 (Alex 12-02/12-03 'close, not yet enjoyable'): the hand as MELDS. Only complete sets (the
+// engine's own classifySet: Triad / Spectrum) become a stack of three; every other card is loose,
+// after the stacks, sorted by element + rune + spirit so cards that could still meet sit together.
+// Presentation only: indices are the engine's, the hand it holds is untouched.
+
+export interface HandSort {
+  /** complete sets, best points first; each idx list back card first, top card last */
+  stacks: HandGroup[]
+  /** the rest, in display order */
+  loose: number[]
+}
+
+export function sortHandIntoSets(hand: Card[], only?: number[]): HandSort {
+  const pool = only ?? hand.map((_, i) => i)
+  const found = bestSets(hand, pool)
+  const stacks: HandGroup[] = found.sets
+    .sort((a, b) => b.points - a.points)
+    .map(s => ({ idx: [...s.idx].sort((a, b) => hand[a].spirit.localeCompare(hand[b].spirit) || a - b), set: s.type }))
+  const used = new Set(stacks.flatMap(g => g.idx))
+  const loose = pool.filter(i => !used.has(i)).sort((a, b) =>
+    keyOf(hand[a]).localeCompare(keyOf(hand[b])) || hand[a].spirit.localeCompare(hand[b].spirit) || a - b)
+  return { stacks, loose }
+}
+
+/** how much of a card shows: a buried card in a stack shows a quarter, a stack's top card and a loose card half */
+export const SHOW_BURIED = 0.25
+export const SHOW_TOP = 0.5
+
+export interface HandSlot {
+  /** engine hand index */
+  i: number
+  /** left edge, px from the hand's left */
+  x: number
+  /** stack number, or null for a loose card */
+  stack: number | null
+  /** 0 = the stack's top card (or a loose card), 1 = just under it, 2 = the back card */
+  depth: number
+  /** px of this card left uncovered by the next one (the last card shows whole) */
+  visible: number
+}
+
+/** the hand's width in card widths (to fit a card size to the screen) */
+export function handUnits(sort: HandSort): number {
+  const n = sort.stacks.reduce((s, g) => s + g.idx.length, 0) + sort.loose.length
+  if (n === 0) return 0
+  let u = 0
+  for (const g of sort.stacks) u += (g.idx.length - 1) * SHOW_BURIED + SHOW_TOP
+  u += sort.loose.length * SHOW_TOP
+  return u - SHOW_TOP + 1 // the last card shows whole
+}
+
+/** left to right, each card over the one before it: stacks, then the loose cards */
+export function layoutHand(sort: HandSort, cardW: number): { slots: HandSlot[]; width: number } {
+  const seq: { i: number; stack: number | null; depth: number; show: number }[] = []
+  sort.stacks.forEach((g, s) => g.idx.forEach((i, k) => {
+    const depth = g.idx.length - 1 - k
+    seq.push({ i, stack: s, depth, show: depth === 0 ? SHOW_TOP : SHOW_BURIED })
+  }))
+  for (const i of sort.loose) seq.push({ i, stack: null, depth: 0, show: SHOW_TOP })
+  let x = 0
+  const slots = seq.map((c, n) => {
+    const visible = n === seq.length - 1 ? cardW : Math.round(cardW * c.show)
+    const slot = { i: c.i, x, stack: c.stack, depth: c.depth, visible }
+    x += visible
+    return slot
+  })
+  return { slots, width: x }
+}

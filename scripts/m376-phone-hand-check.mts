@@ -3,7 +3,7 @@
 //   · the phone table is up · draw -> the card sits in PENDING, the hand is unchanged (same 8 cards)
 //   · tap pending twice -> it goes to my discard, hand unchanged
 //   · next turn: draw, tap a hand card twice -> that card is discarded and the pending card joins the hand, in a group
-//   · the hand shows groups of three (3+3+2) · the pending slot, the four discards, you, the menu and Call Magi do not
+//   · the hand's groups are stacks of three (M387: complete sets only) · the pending slot, the four discards, you, the menu and Call Magi do not
 //     overlap, the pending slot sits above the hand · no sideways scroll · 0 page errors
 // Solo table (no party): nothing is saved but the local purse; no Marks are spent.
 //   npx tsx scripts/m376-phone-hand-check.mts [--url https://ather.games] [--out docs/looks/m376-2026-12-02] [--tag after]
@@ -80,7 +80,8 @@ try {
   ok(hits.length === 0, `no overlaps among pending / discards / you / menu / call (${hits.join(' ') || 'none'})`)
   ok(!!n.pending && n.pending.b <= geo.handTop, `pending slot sits above the hand (pending bottom ${Math.round(n.pending?.b ?? -1)}, hand top ${Math.round(geo.handTop)})`)
   ok(Object.values(n).every(v => !v || (v.l >= 0 && v.r <= W && v.t >= 0)), 'every table piece inside the screen')
-  ok(geo.groups.join() === '3,3,2', `hand in groups of three (${geo.groups.join('+')})`)
+  // M387: only complete sets are stacked (stacks of 3); the rest of the hand is loose
+  ok(geo.groups.every(n => n === 3), `hand groups are stacks of three (${geo.groups.join('+') || 'no sets this deal'})`)
   ok(geo.handL >= 0 && geo.handR <= W, `hand inside the screen sideways (x ${Math.round(geo.handL)}..${Math.round(geo.handR)})`)
   ok(geo.sw <= W + 1, `no sideways scroll (scrollWidth ${geo.sw})`)
   await shot(p, 'b-pending')
@@ -101,8 +102,8 @@ try {
   await p.waitForSelector('[data-testid="magii-pending-card"]', { timeout: 10000 }).catch(() => {})
   const pid2 = await pendingId(p)
   ok(!!pid2 && (await handIds(p)).join() === h3.join(), `draw again -> pending ${pid2}, hand unchanged`)
-  // the FRONT card of the first group (the one shown whole)
-  const front = await p.$$eval('[data-testid="m376-group"]', gs => { const c = gs[0]?.querySelectorAll('[data-testid="magii-hand-card"]'); return c?.[c.length - 1]?.getAttribute('data-card') ?? null })
+  // M387: the rightmost hand card (the one shown whole)
+  const front = await p.$$eval('[data-testid="magii-hand-card"]', cs => [...cs].sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left).at(-1)?.getAttribute('data-card') ?? null)
   const sel = `[data-testid="magii-hand-card"][data-card="${front}"] button`
   await tapSel(p, sel)
   await sleep(350)
@@ -111,11 +112,12 @@ try {
   await p.waitForFunction(() => !document.querySelector('[data-testid="magii-pending-card"]'), { timeout: 8000 }).catch(() => {})
   await sleep(600)
   const h4 = await handIds(p)
-  const inGroup = await p.evaluate((id: string | null) => !!document.querySelector(`[data-testid="m376-group"] [data-card="${id}"]`), pid2)
+  // M387: only complete sets are stacked now; the joined card is in the hand, stacked or loose
+  const inGroup = await p.evaluate((id: string | null) => !!document.querySelector(`[data-testid="m376-hand"] [data-testid="magii-hand-card"][data-card="${id}"]`), pid2)
   ok(h4.length === 8 && !!front && !h4.includes(front) && !!pid2 && h4.includes(pid2), `discard a hand card -> it leaves (${front}), pending joins the hand (${h4.length} cards)`)
-  ok(inGroup, 'the joined card sits in one of the groups')
-  const groups2 = await p.$$eval('[data-testid="m376-group"]', e => e.map(g => g.getAttribute('data-size')).join(','))
-  ok(groups2 === '3,3,2', `still groups of three after the join (${groups2})`)
+  ok(inGroup, 'the joined card sits in the hand')
+  const groups2 = await p.$$eval('[data-testid="m376-group"]', e => e.map(g => `${g.getAttribute('data-size')}:${g.getAttribute('data-set')}`).join(','))
+  ok(groups2.split(',').filter(Boolean).every(g => /^3:(triad|spectrum)$/.test(g)), `every group is still a set of three after the join (${groups2 || 'no sets'})`)
   await shot(p, 'e-joined')
   ok(errs.length === 0, `0 page errors${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''}`)
 } finally { await br.close() }
