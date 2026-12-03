@@ -178,7 +178,9 @@ if (only === '' || only === 'city') {
     // the look: from above the first gate, looking at the tower
     { const g = CY.route[0], sy = T.y + 38
       await p.evaluate((x: number, z: number, yaw: number, y: number) => { const a = (window as any).__ather; a.tp(x, z, yaw, y); a.pin(true) }, g.x, g.z, Math.atan2(-(cx - g.x), -(cz - g.z)), sy)
-      await p.evaluate((pitch: number) => (window as any).__ather.look((window as any).__ather.yaw(), pitch), -Math.atan2(sy - T.y, Math.hypot(cx - g.x, cz - g.z))); await sleep(4000)
+      // s7: look() takes the walker's yaw convention (walkPath steers by it); reading __ather.yaw() back gave the camera's, which
+      // faced AWAY from the tower (the s6 look showed the meadow outside the gate)
+      await p.evaluate((yaw: number, pitch: number) => (window as any).__ather.look(yaw, pitch), Math.atan2(-(cx - g.x), -(cz - g.z)), -Math.atan2(sy - T.y, Math.hypot(cx - g.x, cz - g.z))); await sleep(4000)
       await hideCard(p); await p.screenshot({ path: `${out}/f-city-above.png` })
       await p.evaluate(() => (window as any).__ather.pin(false)) }
     const fCity = await frames(p, 4000)
