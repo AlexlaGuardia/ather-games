@@ -219,11 +219,21 @@ export function buildCity(seed: string, t: Tower, ground: (x: number, z: number)
     path.forEach((k, idx) => { const a = path[idx - 1], b = path[idx + 1]; if (a === undefined || b === undefined || b - k !== k - a) city.route.push(P(k)) })
     city.route.push({ x: doorFront.x, y: doorFront.y, z: doorFront.z })
     // the visit: the enterable building whose doorway opens on the route's street nearest the gate
+    // the visit: the enterable building whose doorway opens on the route's street nearest the gate; none on it = the one whose
+    // doorway is the fewest street cells from the route's end (the walk goes on from the tower's door front along the streets)
     const onPath = new Map(path.map((k, idx) => [k, idx]))
-    const cand = buildings.filter(b => b.enter && onPath.has(b.door!.street)).sort((a, b) => onPath.get(a.door!.street)! - onPath.get(b.door!.street)!)[0]
+    let cand = buildings.filter(b => b.enter && onPath.has(b.door!.street)).sort((a, b) => onPath.get(a.door!.street)! - onPath.get(b.door!.street)!)[0]
+    let lead: number[] = []
+    if (!cand) {
+      let best: number[] | null = null
+      for (const b of buildings) if (b.enter) { const q = cityPath(city, goal, b.door!.street, walkable); if (q && (!best || q.length < best.length)) { best = q; cand = b } }
+      lead = best ?? []
+    }
     if (cand) {
       const d = cand.door!, [dx, dz] = SIDES[d.side], c = ctr(d.street), outD = d.steps * STEP_RUN + 1
+      const leadPts = lead.slice(0, -1).filter((k, idx) => { const a = lead[idx - 1], b = lead[idx + 1]; return a === undefined || b === undefined || b - k !== k - a }).map(k => { const q = ctr(k); return { x: q.x, y: ground(q.x, q.z), z: q.z } })
       city.visit = { b: cand.id, route: [
+        ...leadPts,
         { x: c.x, y: ground(c.x, c.z), z: c.z },
         { x: d.x + dx * outD, y: ground(d.x + dx * outD, d.z + dz * outD), z: d.z + dz * outD },
         { x: d.x - dx * 1.2, y: cand.y, z: d.z - dz * 1.2 },
