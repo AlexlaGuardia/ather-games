@@ -327,8 +327,9 @@ export function Ponds({ W }: { W: Wilds }) {
   }, [W])
   useEffect(() => () => geo?.dispose(), [geo])
   useEffect(() => {   // M408 probe: the painted ponds drawn per tile (wet cells + the highest level), for the game and Fly checks alike
-    const g = window as unknown as { __wildsPonds?: Record<string, { cells: number; top: number | null }> }, c = W.ponds ?? []
-    g.__wildsPonds = { ...(g.__wildsPonds ?? {}), [W.meta.name]: { cells: geo ? c.length : 0, top: geo && c.length ? c.reduce((m, q) => Math.max(m, q.y), -Infinity) : null } }
+    const g = window as unknown as { __wildsPonds?: Record<string, { cells: number; levels: Record<string, number> }> }, c = geo ? W.ponds ?? [] : [], levels: Record<string, number> = {}
+    for (const q of c) levels[q.y.toFixed(1)] = (levels[q.y.toFixed(1)] ?? 0) + 1   // wet cells per water level (m)
+    g.__wildsPonds = { ...(g.__wildsPonds ?? {}), [W.meta.name]: { cells: c.length, levels } }
     return () => { if (g.__wildsPonds) delete g.__wildsPonds[W.meta.name] }
   }, [W, geo])
   const mat = useWaterMaterial(() => W.ponds?.length ? wildsWaterOpts(W) : { color: P.water, opacity: 0.8 }, [W])   // M289: foam from the tile's own heightfield

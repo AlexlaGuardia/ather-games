@@ -56,7 +56,7 @@ p.on('pageerror', e => errs.push('editor: ' + String(e).slice(0, 200)))
 await p.evaluateOnNewDocument('window.__name = (f) => f')
 const T = (f: string, ...a: unknown[]) => p.evaluate((f, a) => { const t = (window as any).__terrain; const v = t[f]; return typeof v === 'function' ? v(...a) : v }, f, a) as Promise<any>
 const F = (f: string, ...a: unknown[]) => p.evaluate((f, a) => { const t = (window as any).__builderFly; const v = t[f]; return typeof v === 'function' ? v(...a) : v }, f, a) as Promise<any>
-let tile = '', P = { x: 0, z: 0 }, level = NaN, waterY = 0
+let tile = '', P = { x: 0, z: 0 }, level = NaN, waterY = 0, flyCells = 0
 try {
   const r = await p.goto(`${url}/shimmer/dev?mode=builder&map=wilds2`, { waitUntil: 'load', timeout: 240000 })
   await p.waitForFunction('window.__terrain?.ready === true && window.__terrain?.map === "wilds2"', { timeout: 300000, polling: 500 })
@@ -122,10 +122,11 @@ try {
 
   // ── C. Fly draws it, the game's own Ponds piece ──
   await until(async () => ((await F('wildsWater') as Record<string, { ponds: number }>)[tile]?.ponds ?? 0) > 0, 15000)
-  const ww = (await F('wildsWater') as Record<string, { ponds: number; pondY: number | null; meshes: number }>)[tile]
-  const gp = await p.evaluate((t: string) => (window as any).__wildsPonds?.[t] ?? null, tile) as { cells: number; top: number | null } | null
-  ok(!!ww && ww.ponds > 0 && ww.pondY !== null && Math.abs(ww.pondY - level) < 1e-6, `Fly draws the pond: ${ww?.ponds} wet cells at ${ww?.pondY} m (${ww?.meshes} water meshes on the tile)`)
-  ok(!!gp && gp.cells > 0 && gp.top !== null && Math.abs(gp.top - level) < 1e-6, `... with the game's own Ponds sheet: ${JSON.stringify(gp)}`)
+  const ww = (await F('wildsWater') as Record<string, { ponds: number; levels: Record<string, number>; meshes: number }>)[tile]
+  const gp = await p.evaluate((t: string) => (window as any).__wildsPonds?.[t] ?? null, tile) as { cells: number; levels: Record<string, number> } | null
+  flyCells = ww?.levels?.[level.toFixed(1)] ?? 0
+  ok(flyCells > 0, `Fly draws the pond: ${flyCells} wet cells at ${level} m (the tile's water by level: ${JSON.stringify(ww?.levels)}; ${ww?.meshes} water meshes)`)
+  ok((gp?.levels?.[level.toFixed(1)] ?? 0) === flyCells, `... with the game's own Ponds sheet: ${JSON.stringify(gp)}`)
   await F('setCam', { x: P.x, z: P.z + 70, y: level + 30, pitch: -0.42, yaw: 0, top: false }); await sleep(2500)
   await p.screenshot({ path: `${out}/fly-pond.jpg`, type: 'jpeg', quality: 88 })
   await p.click('[data-testid="view-2d"]'); await sleep(2500)
@@ -165,8 +166,10 @@ if (sb?.layer && tile && Number.isFinite(level)) {
     await sleep(6000); await dismissStartCard(g).catch(() => false)
     for (let i = 0; i < 4 && await g.evaluate(() => /Resume[\s\S]{0,40}Tooltips/.test(document.body.innerText)); i++) { await g.keyboard.press('Escape'); await sleep(600) }
     const got = await until(async () => ((await g.evaluate((t: string) => (window as any).__wildsPonds?.[t]?.cells ?? 0, tile)) as number) > 0, 120000)
-    const gp = await g.evaluate((t: string) => (window as any).__wildsPonds?.[t] ?? null, tile) as { cells: number; top: number | null } | null
-    ok(served1 > 0 && got && !!gp && gp.top !== null && Math.abs(gp.top - level) < 1e-6, `the game draws the pond on ${tile} at the same level: ${JSON.stringify(gp)} (layer served ${served1}x)`)
+    const gp = await g.evaluate((t: string) => (window as any).__wildsPonds?.[t] ?? null, tile) as { cells: number; levels: Record<string, number> } | null
+    const gc = gp?.levels?.[level.toFixed(1)] ?? 0
+    ok(served1 > 0 && got && gc > 0, `the game draws the pond on ${tile} at the same level ${level} m: ${gc} wet cells (${JSON.stringify(gp)}; layer served ${served1}x)`)
+    ok(gc === flyCells, `the game's pond == Fly's pond, cell for cell count (${gc} vs ${flyCells})`)
     const s = await g.evaluate(() => (window as any).__ather.state()) as { x?: number; z?: number; px?: number; pz?: number }
     const kx = s.px ?? s.x ?? GREG.x, kz = s.pz ?? s.z ?? GREG.z
     await g.evaluate((y: number) => { const a = (window as any).__ather; a.look?.(y, -0.32) }, face(kx, kz, P.x, P.z)); await sleep(4000)
