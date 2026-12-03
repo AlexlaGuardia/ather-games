@@ -2,6 +2,7 @@
 // Draw 1 card → have 9 → call Magii or discard 1 → back to 8
 
 import { Card, buildDeck, Collection, TAVERN_STANDARD } from './data'
+import { buildDeckFromList, type DeckList } from './deck'
 import { makeRng, newSeed } from './rng'
 
 export interface Player {
@@ -78,11 +79,12 @@ export function soloSeats(): SeatSpec[] {
  * who each label the chairs from their own point of view still hold identical cards.
  */
 export function initGame(
-  collection: Collection = TAVERN_STANDARD,
+  collection: Collection | DeckList = TAVERN_STANDARD,
   seed: string = newSeed(),
   seats: SeatSpec[] = soloSeats(),
 ): GameState {
-  const deck = buildDeck(collection, makeRng(seed))
+  // M390: a built deck (DeckList, lib/deck.ts) deals the same way: seed + the same list = the same table anywhere
+  const deck = 'runes' in collection ? buildDeck(collection, makeRng(seed)) : buildDeckFromList(collection.cards, makeRng(seed))
   const players: Player[] = seats.slice(0, 4).map(s => ({
     name: s.name,
     hand: [] as Card[],
