@@ -88,7 +88,7 @@ export function Card({
   size?: 'sm' | 'md' | 'lg'
   faceDown?: boolean
 }) {
-  // M359 s2: ?cards2=1 swaps the face up card for the new face (default OFF = the old card, unchanged).
+  // M359 s2: the new face (DEFAULT ON since Alex 12-03; ?cards2=0 = the old card, unchanged).
   const cards2 = useCards2()
   const dimMap = { sm: 'w-14 h-[76px]', md: 'w-[96px] h-[132px]', lg: 'w-[160px] h-[220px]' }
   const dims = dimMap[size]

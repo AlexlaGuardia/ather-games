@@ -1,6 +1,6 @@
 'use client'
 
-// M359 s2: the new Magii card face, behind ?cards2=1 (default OFF; &cardcoins=1 adds element coins).
+// M359 s2: the new Magii card face, DEFAULT ON since Alex 12-03 (?cards2=0 = the old faces; &cardcoins=1 adds element coins).
 // Full-bleed C (Living Light) art, R1 rune chips top-left + bottom-right, optional B element coins top-right + bottom-left.
 // s3 (Alex 12-02): NO words on the face (the ELEMENT nameplate came off: the chips already say it, and the centred word
 // was clipped in the overlapped hand). CardBack2 = the back: the old back's colours + a big cursive M.
@@ -10,7 +10,8 @@ import { Card as CardType, ELEMENTS } from './lib/data'
 import { cardArt, chipSrc, emblemSrc, parseCards2, CURSIVE_M, type Cards2Flags } from './lib/card-face2'
 import { getMagiiAudio } from './lib/audio'
 
-const OFF: Cards2Flags = { on: false, coins: false }
+// SSR + hydration render the default (new face, no coins), so a plain visitor never flashes the old card.
+const DEFAULT: Cards2Flags = { on: true, coins: false }
 let cached: { search: string; flags: Cards2Flags } | null = null
 function snapshot(): Cards2Flags {
   const s = window.location.search
@@ -19,9 +20,9 @@ function snapshot(): Cards2Flags {
 }
 const noSubscribe = () => () => {}
 
-/** Reads ?cards2 / &cardcoins once the page is on the client (OFF during SSR, so hydration matches). */
+/** Reads ?cards2 / &cardcoins once the page is on the client (the default during SSR, so hydration matches). */
 export function useCards2(): Cards2Flags {
-  return useSyncExternalStore(noSubscribe, snapshot, () => OFF)
+  return useSyncExternalStore(noSubscribe, snapshot, () => DEFAULT)
 }
 
 type Size = 'sm' | 'md' | 'lg'

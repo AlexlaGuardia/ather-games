@@ -59,11 +59,14 @@ ok(C_ART.size === keys.size, `s3: C art = exactly the dealt faces (${C_ART.size}
   ok(Math.min(...xs) >= vx && Math.max(...xs) <= vx + vw && Math.min(...ys) >= vy && Math.max(...ys) <= vy + vh, 'cursive M inside its viewBox')
 }
 
-ok(!parseCards2('').on, 'flag default OFF')
+ok(parseCards2('').on && !parseCards2('').coins, 'flag default ON (Alex 12-03), no coins')
+ok(parseCards2('?feel2=1').on, 'other params leave it on')
+ok(!parseCards2('?cards2=false').on && !parseCards2('?cards2=off').on, 'cards2=false/off OFF')
 ok(!parseCards2('?cards2=0').on, 'cards2=0 OFF')
 ok(parseCards2('?cards2=1').on && !parseCards2('?cards2=1').coins, 'cards2=1 on, runes-only corners by default')
 ok(parseCards2('?cards2=1&cardcoins=1').coins, 'cardcoins=1 adds coins')
-ok(!parseCards2('?cardcoins=1').coins, 'cardcoins alone does nothing')
+ok(parseCards2('?cardcoins=1').coins, 'cardcoins=1 alone adds coins (the face is on by default)')
+ok(!parseCards2('?cards2=0&cardcoins=1').coins, 'cards2=0 + cardcoins: old faces, no coins')
 
 const missing = [...keys].filter(k => !C_ART.has(k)).sort()
 console.log(`art: ${keys.size} spirit x element faces across ${COLLECTIONS.length} decks, ${C_ART.size} have C art, ${missing.length} missing: ${missing.join(' ')}`)

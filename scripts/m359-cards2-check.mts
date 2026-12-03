@@ -2,7 +2,8 @@
 // s3 (Alex 12-02): the ELEMENT nameplate is GONE (the old "outlined ELEMENT word" asserts moved: now 0 words on the face),
 // every dealt face has C art (0 placeholders; the art map covers all 3 decks and every webp answers on prod), and the
 // BACK is a big cursive M (draw pile + opponents' mini cards). Flag off: old cards, old backs, no cursive M.
-// Legs: off (/magii), on (/magii?cards2=1), coins (/magii?cards2=1&cardcoins=1). Each leg sits down (Tavern deck, NPCs), waits
+// 12-03 (Alex): cards2 is the DEFAULT. Legs: default (/magii, no flag = new faces), on (/magii?cards2=1),
+// coins (/magii?cards2=1&cardcoins=1), off (/magii?cards2=0 = the old faces). Each leg sits down (Tavern deck, NPCs), waits
 // for the dealt hand, then asserts per card in hand:
 //   on/coins: the card is the new face (data-cards2), an outlined ELEMENT word (svg text = the card's element, black stroke,
 //             no band), 2 rune chips (/open/icons/chip-*.svg, loaded), no state word (the card's only text is the element);
@@ -109,7 +110,7 @@ async function leg(name: 'off' | 'on' | 'coins', q: string) {
     ok(all(c => c.chips === 2 && c.chipsOk), `${name}: 2 rune chips per card, loaded`)
     ok(all(c => !c.flux), `${name}: no old flux-dev art`)
     if (name === 'coins') ok(all(c => c.coins === 2 && c.coinsOk), 'coins: 2 element coins per card, loaded')
-    else ok(all(c => c.coins === 0), 'on: runes-only corners (0 coins)')
+    else ok(all(c => c.coins === 0), `${name}: runes-only corners (0 coins)`)
   }
   ok(errs.length === 0, `${name}: 0 page errors${errs.length ? ' ' + errs.slice(0, 3).join(' | ') : ''}`)
   const f = `${name}-table.png`; await p.screenshot({ path: `${out}/${f}` }); shots.push(f)
@@ -130,9 +131,10 @@ async function leg(name: 'off' | 'on' | 'coins', q: string) {
   await p.close()
 }
 
-await leg('off', '')
+await leg('default', '')
 await leg('on', '?cards2=1')
 await leg('coins', '?cards2=1&cardcoins=1')
+await leg('off', '?cards2=0')
 await br.close()
 if (B64) for (const f of shots) { try { console.log(`B64_BEGIN ${f}\n${readFileSync(`${out}/${f}`).toString('base64')}\nB64_END`) } catch { /* missing */ } }
 console.log(`\n${fails.length ? 'FAIL' : 'PASS'} m359-cards2: ${pass} ok, ${fails.length} fail${fails.length ? '\n  ' + fails.join('\n  ') : ''}`)

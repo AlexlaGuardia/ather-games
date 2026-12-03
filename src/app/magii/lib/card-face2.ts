@@ -1,4 +1,4 @@
-// M359 s2: the new Magii card face (behind ?cards2=1, default OFF). Pure data + flag parsing so a
+// M359 s2: the new Magii card face (DEFAULT ON since Alex 12-03; ?cards2=0 = the old faces). Pure data + flag parsing so a
 // tsx test can hold it; the component lives in ../card-face2.tsx.
 //
 // Art = direction C (Living Light): flux-KONTEXT-PRO restyles of the locked canon base forms
@@ -56,9 +56,11 @@ export const CURSIVE_M = {
 
 export interface Cards2Flags { on: boolean; coins: boolean }
 
-/** ?cards2=1 turns the new face on; &cardcoins=1 adds the element coins in the other two corners. */
+/** The new face is ON by default (Alex 12-03); ?cards2=0 (or false/off) = the old faces.
+ *  &cardcoins=1 (opt-in) adds the element coins in the other two corners. */
 export function parseCards2(search: string): Cards2Flags {
   const q = new URLSearchParams(search)
-  const on = q.get('cards2') === '1'
+  const v = q.get('cards2')
+  const on = !(v === '0' || v === 'false' || v === 'off')
   return { on, coins: on && q.get('cardcoins') === '1' }
 }
