@@ -74,7 +74,7 @@ try {
     const paw = (a: any) => new THREE.Vector3(0, -0.17, 0).applyMatrix4(a.matrixWorld)
     const pL = paw(wc.J.armL), pR = paw(wc.J.armR), top = C.h + 0.1, back = C.z - (C.d + 0.3) / 2
     const cam = new THREE.PerspectiveCamera(36, 1, 0.1, 80); cam.position.set(1.3, 1.65, 2.2); cam.lookAt(1.15, 1.0, LING.ATTENDANT_Z + 0.4)
-    cell(2, 510, 636, 450, s, cam, '#b9d2e2'); label(12, 516, 'At the ATC counter (mock: counter, dais, Benji + Wend at their game spots)', `Wend at x ${LING.WEND_X}, z ${LING.WEND_Z} · paws ${(pL.y - top).toFixed(3)} m over the top · Benji's floating gloves: this renderer only`, 14)
+    cell(2, 510, 636, 450, s, cam, '#b9d2e2'); label(12, 516, 'At the ATC counter (mock: counter, dais, Benji + Wend at their game spots)', `Wend at x ${LING.WEND_X}, z ${LING.WEND_Z} · paws ${(pL.y - top).toFixed(3)} m over the top · Benji's sleeves are missing (gloves float) in game too: a separate Benji defect`, 14)
     // the close-up: spectacles, tufts, pencil
     const s2 = new THREE.Scene(); light(s2); const kc = wend(); kc.g.rotation.y = 0.55; s2.add(kc.g); s2.updateMatrixWorld(true)
     const hc = new THREE.Vector3(0, 0.2, 0).applyMatrix4(kc.J.head.matrixWorld)
