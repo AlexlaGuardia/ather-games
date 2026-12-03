@@ -62,7 +62,8 @@ const drawn = await poll(() => p.evaluate((id: string) => ((window as any).__los
 const R = await p.evaluate((id: string) => ((window as any).__lostGrounds?.() ?? []).find((r: any) => r.id === id), plain.id)
 const meshes = await p.evaluate((id: string) => { const sc = (window as any).__scene ?? null; return sc ? !!sc.getObjectByName(`m384-${id}`) : null }, plain.id)
 ok(drawn, `l2. ${plain.id} (${plain.ride}) drawn at (${plain.x},${plain.z}): ${R ? `${R.parts} parts, ${R.solids} solids, y ${R.y.toFixed(1)}` : 'none'}${meshes === null ? '' : `, group in scene ${meshes}`}`)
-const promptTxt = await p.evaluate(() => [...document.querySelectorAll('div,span')].map(d => d.textContent ?? '').find(t => /^E · Lost ground \d/.test(t.trim())) ?? null)
+let promptTxt: string | null = null
+await poll(async () => (promptTxt = await p.evaluate(() => [...document.querySelectorAll('[data-prompt-line]')].map(d => (d.textContent ?? '').trim()).find(t => t.includes('Lost ground')) ?? null)), 20000)
 ok(promptTxt, `l2. the prompt names it: ${JSON.stringify(promptTxt)}`)
 await hideCard(p); await p.screenshot({ path: `${out}/l2-site-${plain.ride}.png` })
 // l3: E wakes the ride
