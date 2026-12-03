@@ -103,7 +103,7 @@ import { useFleet, getFleet, setFleet } from '../shared/fleet'
 import { buildSpec, type Slot, type Tier } from '../courser-build'
 import { buildCavern, caveRoomAt, type Cavern } from '../cavern'
 import { CavernView } from '../cavern-view'
-import { GROUND, useGroundMaterial, cycleLook, LookChip } from '../ather/ground-look'
+import { GROUND, useGroundMaterial, cycleLook, LookChip, setGroundPaint } from '../ather/ground-look'
 import { GunRange, useGunHud, rangeHolds, rangeFov, rangeLookScale, rangeAds, rangeGun, AIM_CODE } from '../gun-range'
 import { footWorld, tickFoot, exitSpot, canEnter, stepOut, EXIT_MAX_SPEED } from '../on-foot'
 import { eyeY, WALK_SPEED, SPEED_CAP, type LocoState } from '../shared/locomotion'
@@ -1801,7 +1801,8 @@ function ContinentRideGame() {
     const name = new URLSearchParams(window.location.search).get('region') ?? 'continent'
     loadRegion(name).then(async r => {
       // M83 s3: the World Builder's published edits go into the height grid before anything reads it (continent/nyx-layer.ts)
-      const { moved, zones, props } = await applyPublishedNyxLayer(r)
+      const { moved, zones, props, gpaint } = await applyPublishedNyxLayer(r)
+      setGroundPaint(gpaint)   // M367 s2: the continent's comic-ground paint (comic ground only; a no-op otherwise)
       ;(window as unknown as { __nyxLayer?: number }).__nyxLayer = moved
       setNyxZones(zones); setNyxProps(props)   // M330   // M84 s3b (M317 s2: the concert venue is one of them, published through the World Builder)
       // the rinning boat to Veradyn's isles joins the network's ferries (towns/veradyn.ts); the exported map stays as is

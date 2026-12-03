@@ -58,9 +58,9 @@ ok(greenPublishedProps(null).length === 0 && greenPublishedProps({ v: 1 }).lengt
 const rd = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8')
 ok(/greenPublishedProps/.test(rd('../open/green-edits/route.ts')) && /green: join\(ROOT, 'src\/app\/shimmer\/world\/green-edits\.json'\)/.test(rd('../save-builder/route.ts')), 'GET /shimmer/open/green-edits serves the cleaned pieces of the live layer the store publishes')
 const ed = rd('../dev/editors/TerrainEditor.tsx')
-ok(/setMap\(isBuilderMap\(q\) \? q : 'wilds'\)/.test(ed), "editor: ?map=green opens the Green (was falling back to the Wilds)")
-ok(/green \? 'green' : (nyx \? 'nyx' : )?'wilds', green \? greenRefusal : (nyx \? nyxRefusal : )?undefined\)/.test(ed) && /if \(green && opts\.current\.brush !== 'place'\) return/.test(ed), 'editor: the Green palette + its refusal; no sculpt on the Green')
+ok(/setMap\(isBuilderMap\(q\) \? q : /.test(ed), "editor: ?map=green opens the Green (was falling back to the Wilds)")
+ok(/green \? 'green' : (nyx \? 'nyx' : )?'wilds', green \? greenRefusal : (nyx \? nyxRefusal : )?undefined\)/.test(ed) && /if \(green && opts\.current\.brush !== 'place' && opts\.current\.brush !== 'paint'\) return/.test(ed), 'editor: the Green palette + its refusal; no sculpt on the Green (M367 s2: Place + Paint only)')
 const page = rd('../open/ather/page.tsx')
-ok(/useGreenProps\(zone\.kind === 'plot'\)/.test(page) && /sceneryBoxes\(greenScenery\)/.test(page) && /zone\.kind === 'plot' && greenScenery\.length > 0 && <SceneryView items=\{greenScenery\} \/>/.test(page), 'page: home draws the Green pieces and the walker is blocked by the solid ones')
+ok(/useGreenLayer\(zone\.kind === 'plot'\)/.test(page) && /sceneryBoxes\(greenScenery\)/.test(page) && /zone\.kind === 'plot' && greenScenery\.length > 0 && <SceneryView items=\{greenScenery\} \/>/.test(page), 'page: home draws the Green pieces and the walker is blocked by the solid ones')
 
 console.log(fails ? `\n${fails} FAILED` : '\nall pass'); process.exit(fails ? 1 : 0)

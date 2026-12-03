@@ -12,6 +12,7 @@ import type { Zone } from '../../world/builder-zones'
 import { nyxPublishedProps } from '../ather/scenery'
 import type { Prop } from '../../world/builder-props'
 import { CARD_TABLE_KIND, REGISTER_KIND, SHOP_ROLE, STATION_KIND } from '../../world/prop-roles'
+import { cleanGroundPaint, type GroundPaint } from '../ather/ground-paint'   // M367 s2
 
 /** M330: the published layer's placed scenery (the World Builder's Place mode on Nyx), cleaned; [] when none. Pure. */
 export const nyxLayerProps = (j: unknown): Prop[] => nyxPublishedProps((j as { props?: unknown } | null)?.props)
@@ -20,15 +21,17 @@ export const nyxLayerProps = (j: unknown): Prop[] => nyxPublishedProps((j as { p
  *  `moved` = how many vertices moved (0 = nothing published, or not the continent). M84 s3b: `zones` = the published building
  *  zones with a build or a tag (zone-parts.ts publishedZones; continent/nyx-zones.tsx reads them), [] when none.
  *  M330: `props` = the placed scenery (nyxLayerProps); the page stands them on the ground, draws them and blocks the walker. */
-export async function applyPublishedNyxLayer(R: Region): Promise<{ moved: number; zones: Zone[]; props: Prop[] }> {
-  if (R.meta.name !== NYX_REGION) return { moved: 0, zones: [], props: [] }
+export async function applyPublishedNyxLayer(R: Region): Promise<{ moved: number; zones: Zone[]; props: Prop[]; gpaint: GroundPaint | null }> {
+  if (R.meta.name !== NYX_REGION) return { moved: 0, zones: [], props: [], gpaint: null }
   try {
     const r = await fetch('/shimmer/open/nyx-edits', { cache: 'no-store' })
-    if (!r.ok) return { moved: 0, zones: [], props: [] }
+    if (!r.ok) return { moved: 0, zones: [], props: [], gpaint: null }
     const j = await r.json()
-    return { moved: applyNyxLayer(R.meta, R.h, cleanEdits(j)), zones: publishedZones(j), props: [...nyxLayerProps(j), ...nyxTestProps(R)] }
-  } catch { return { moved: 0, zones: [], props: nyxTestProps(R) } }
+    return { moved: applyNyxLayer(R.meta, R.h, cleanEdits(j)), zones: publishedZones(j), props: [...nyxLayerProps(j), ...nyxTestProps(R)], gpaint: nyxLayerPaint(j) }
+  } catch { return { moved: 0, zones: [], props: nyxTestProps(R), gpaint: null } }
 }
+/** M367 s2: the published layer's comic-ground paint (the World Builder's Paint brush on Nyx; world cells, the continent's own frame), null = none. Pure. */
+export const nyxLayerPaint = (j: unknown): GroundPaint | null => { const gp = cleanGroundPaint(j); return Object.keys(gp).length ? gp : null }
 
 /** M330 test hook, DEV SERVER ONLY (never in a production build): ?nyxtestprops=x,z stands a fixed set of pieces round (x, z), so a
  *  local check proves the continent draws + blocks placed scenery without a publish. Ids `p…` (a real layer's own shape). */

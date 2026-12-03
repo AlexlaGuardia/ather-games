@@ -57,7 +57,7 @@ import { stationRefusal } from '../../world/prop-roles'   // M336
 import { townRadius } from '../../open/towns/plan'
 import { loadGladeBlueprints } from '../../open/ather/glade-lots-view'
 import { ZoneBuilder } from './ZoneBuilder'   // M84 s2: build on a zone
-import { toolUsable, toolTitle, historyRows, HISTORY_SHORT } from './builder-layout'   // M324: the layout's rules
+import { toolUsable, toolTitle, historyRows, HISTORY_SHORT, paintOn } from './builder-layout'   // M324: the layout's rules
 import { FURNITURE } from '../../open/ather/furniture'
 import { quad } from '../../open/ather/build-prefs'
 import { applySettlementEdits, addSettlementEdit, moveSettlementEdit, removeSettlementEdit, patchEdit, removedIds, type SettlementEdits, type EditedSettlement } from '../../open/ather/settlement-edits'   // M237
@@ -150,6 +150,7 @@ export default function TerrainEditor() {
 function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => void }) {
   const glade = map === 'glade', nyx = map === 'nyx', dash = map === 'dash', green = map === 'green'
   const WBASE = map === 'wilds2' ? WILDS2_BASE : WILDS_BASE   // M396 s1: the tiled maps' root (the v2 map = public/open/wilds2; every Wilds path below reads it)
+  const canPaint = paintOn({ green, solo: glade || dash || green, nyx, dash })   // M367 s2: Paint on every comic-ground map (not the Dash floor)
   const solo = glade || dash || green, SOLO = dash ? DASH_LAYER_TILE : green ? GREEN_LAYER_TILE : GLADE_LAYER_TILE   // M260 s1: the one-virtual-tile maps (the Glade, the Dash floor; M272 s1b the home Green)
   const [status, setStatus] = useState(glade ? 'sampling the Glade…' : dash ? 'laying the Dash floor…' : green ? 'sampling the Green…' : nyx ? 'loading the continent…' : 'loading the Wilds index…')
   const [tiles, setTiles] = useState<{ name: string; tx: number; ty: number; land: number }[]>([])
@@ -522,15 +523,15 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
     } else if (o.brush === 'nodes') {   // M86: node zones (the Wilds only)
       if (solo || nyx) return
       markDirty(mergeEdits(edits.current, { [NODES_KEY]: paintNodeZones(x, z, o.radius, o.nzType === 'erase' ? null : zoneCode(o.nzType, o.nzStep)) }))
-    } else if (o.brush === 'paint') {   // M367 s1: the comic-ground paint (the Wilds maps); the toggle picks the ONE layer it writes
-      if (solo || nyx) return
+    } else if (o.brush === 'paint') {   // M367 s1: the comic-ground paint; the toggle picks the ONE layer it writes (s2: every comic-ground map)
+      if (!canPaint) return
       markDirty(mergeEdits(edits.current, { [GPAINT_KEY]: paintGround(edits.current[GPAINT_KEY], x, z, o.radius, o.gpMode, gpCodeOf(o.gpMode, o.gpType, o.gpPath), o.gpDensity) }))
     } else if (o.brush !== 'falls' && o.brush !== 'zone' && o.brush !== 'place' && o.brush !== 'settle' && o.brush !== 'spray') {
       const d = applyBrush(heightAt, brushTiles(), edits.current, { kind: o.brush, x, z, r: o.radius, s: o.strength, target })
       markDirty(mergeEdits(edits.current, d))
     }
     redraw()
-  }, [heightAt, brushTiles, redraw, glade, nyx])
+  }, [heightAt, brushTiles, redraw, glade, nyx, canPaint])
 
   // M104: rebuild the void field when the void cells changed (never mid-stroke: rev only moves on stroke end / undo / load)
   useEffect(() => {
@@ -559,7 +560,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
   const beginAt = (px: number, pz: number) => {
     const p = { x: px, z: pz }
     if (!ready) return
-    if (green && opts.current.brush !== 'place') return   // M272 s1b: the Green is scenery only (the game reads its pieces, never a sculpt)
+    if (green && opts.current.brush !== 'place' && opts.current.brush !== 'paint') return   // M272 s1b: the Green is scenery only (the game reads its pieces, never a sculpt); M367 s2: + its comic-ground paint
     if (opts.current.brush === 'settle') return   // M237: the settlement markers take their own clicks (settlements-tool.tsx)
     if (opts.current.brush === 'place') return   // M153: Place mode's clicks are its own (place-mode.tsx)
     if (opts.current.brush === 'spray') { if (dash) dashCourse.begin(p.x, p.z); return }   // M260 s1: the spray can (dash-spray.tsx)
@@ -830,7 +831,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
       nodeCells: () => ({ ...(edits.current[NODES_KEY] ?? {}) }),
       /** M367 s1: the Paint brush at tile-local (lx, lz): mode terrain (code 1..7, 0 = eraser) or path (1, 0 = eraser), one undo step */
       paintStroke: (lx: number, lz: number, r: number, mode: GpMode, code: number, density = 1) => {
-        const b = B(); if (!b || solo || nyx) return false
+        const b = B(); if (!b || !canPaint) return false
         hist.current.begin(edits.current, allKeys())
         markDirty(mergeEdits(edits.current, { [GPAINT_KEY]: paintGround(edits.current[GPAINT_KEY], b.ox + lx, b.oz + lz, r, mode, code, density) }))
         hist.current.commit(); setRev(v => v + 1); return true
@@ -909,7 +910,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
             place={canPlace ? place.api : undefined} placing={placing} fixed={glade}
             dashWater={dash ? { ground: edits.current[DASH_LAYER_TILE] ?? null, water: (edits.current[wkey(DASH_LAYER_TILE)] as WaterMap | undefined) ?? null } : undefined}
             dashSwim={dashSwim ? { ground: dashSwim.ground, pool: dashSwim.pool } : undefined}
-            gpaint={!solo && !nyx && edits.current[GPAINT_KEY] ? { cells: edits.current[GPAINT_KEY], rev: tileRev(GPAINT_KEY), rgb: gpRgb } : undefined} />
+            gpaint={canPaint && edits.current[GPAINT_KEY] ? { cells: edits.current[GPAINT_KEY], rev: tileRev(GPAINT_KEY), rgb: gpRgb } : undefined} />
           {placing && <PlaceHud place={place} locked={locked} count={pieceCount(propList)} status={status} />}
           {!full && !placing && <div className="absolute left-2 bottom-2 rounded bg-black/60 px-2 py-1 text-[11px] font-mono text-white/75 tabular-nums pointer-events-none" data-testid="fly-hud">
             {TOOL_KEY[brush]} · strength {strength.toFixed(2)} m/tick (- =) · radius {radius} m ([ ]){lockLook ? (locked ? ' · Esc frees the mouse' : ' · click to lock the mouse') : ''}
@@ -981,7 +982,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
           </div>
           <details className="mt-1" data-testid="key-hints"><summary className="text-[11px] text-white/45 cursor-pointer select-none">Keys</summary><div className="text-[11px] font-mono text-white/45 mt-1">{keyHint}</div></details>
         </div>
-        {green ? <div className="text-xs text-white/55" data-testid="green-map-note"><div className="text-[10px] uppercase tracking-[0.18em] text-white/40 mb-1">Map</div>Home Green: the square round the gate every keeper lands on, {GREEN_SIZE} m. Scenery only (Fly, then P): Publish = every keeper's Green. Nothing can stand on the gate, the Chordstone, a lamp or a landing spot.</div>
+        {green ? <div className="text-xs text-white/55" data-testid="green-map-note"><div className="text-[10px] uppercase tracking-[0.18em] text-white/40 mb-1">Map</div>Home Green: the square round the gate every keeper lands on, {GREEN_SIZE} m. Scenery (Fly, then P) and the Paint brush: Publish = every keeper's Green. Nothing can stand on the gate, the Chordstone, a lamp or a landing spot.</div>
         : dash ? <div className="text-xs text-white/55" data-testid="dash-map-note"><div className="text-[10px] uppercase tracking-[0.18em] text-white/40 mb-1">Map</div>Dash course: the tent floor, {DASH_SIZE} m square. Sculpt it with any brush, mark the course with the Spray can, test it with Play, Publish = the race.</div>
         : glade ? <div className="text-xs text-white/55"><div className="text-[10px] uppercase tracking-[0.18em] text-white/40 mb-1">Map</div>Moonwell Glade: Greg's garden, the three friends' gardens, the Green and the paths. Off the islands is void (you sculpt the land the Glade has).</div> : <div>
           <div className="text-[10px] uppercase tracking-[0.18em] text-white/40 mb-1">Tile</div>
@@ -1009,7 +1010,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
             </div>
             <div className="text-[11px] text-white/45">{voidMode === -1 ? 'erase: the crust holds there, Settle ground you can walk (a cooled neck). Green = erased.' : 'paint: the crust is gone, a void like the generated ones (never on a path, a settlement or the Glade). Red = painted.'} The ground updates when you let go. Publish refuses if a zone would be cut off from Moonwell.</div>
           </div>}
-          {brush === 'paint' && !solo && !nyx && <div className="flex flex-col gap-1 mt-2" data-testid="paint-panel">
+          {brush === 'paint' && canPaint && <div className="flex flex-col gap-1 mt-2" data-testid="paint-panel">
             <div className="flex gap-1">
               {(['terrain', 'path'] as const).map(m => <button key={m} className={`${btn} ${gpMode === m ? on : off}`} onClick={() => setGpMode(m)} data-testid={`paint-mode-${m}`}>{m === 'terrain' ? 'Terrain' : 'Paths'}</button>)}
             </div>

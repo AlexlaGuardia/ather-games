@@ -7,10 +7,15 @@ export type LayoutTool = 'raise' | 'lower' | 'flatten' | 'smooth' | 'water' | 'd
 
 export interface MapKind { green: boolean; solo: boolean; nyx: boolean; dash: boolean }
 
+/** M367 s2: the maps the Paint brush works on = every map whose game ground is the shared ground material (ground-look.tsx, the comic
+ *  ground): the Wilds, Ather v2, Moonwell Glade, Nyx and the Home Green. NOT the Dash course: its floor is its own sand mesh (dash-view). */
+export const paintOn = (m: MapKind): boolean => !m.dash
+
 /** the same rule the brush buttons used before M324: the Green is scenery only; Void / Nodes / Settlements are Wilds tools */
 export function toolUsable(t: LayoutTool, m: MapKind): boolean {
+  if (t === 'paint') return paintOn(m)   // M367 s2: Paint on every map whose ground is the comic ground (the Green too)
   if (m.green) return false
-  if ((t === 'void' || t === 'nodes' || t === 'settle' || t === 'paint') && (m.solo || m.nyx)) return false   // M367 s1: Paint = the Wilds maps
+  if ((t === 'void' || t === 'nodes' || t === 'settle') && (m.solo || m.nyx)) return false
   if (t === 'spray' && !m.dash) return false
   return true
 }

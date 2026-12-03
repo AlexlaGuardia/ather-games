@@ -12,6 +12,7 @@ import { plotHeightAt, GATE, CHORDSTONE, GATE_TRUNKS, GATE_TRUNK_R, GREEN_LAMPS 
 import { QUARTER_SPOTS, FREE_SPOTS } from '../open/ather/green-landing'
 import { cleanProps, type Prop } from './builder-props'
 import { SCENERY_BY, placeableOn } from '../open/ather/scenery'
+import { cleanGroundPaint, GP_CELL, type GroundPaint } from '../open/ather/ground-paint'   // M367 s2
 
 export const GREEN_LAYER_TILE = 'green'
 export const GREEN_CELL = 2
@@ -77,4 +78,14 @@ export function greenRefusal(p: Pick<Prop, 'k' | 's' | 'x' | 'z'>): string | nul
  *  one on a keep-out or off the tile (a hand-edited file is simply not drawn there) */
 export function greenPublishedProps(raw: unknown): Prop[] {
   return cleanProps(raw).filter(p => placeableOn('green', p.k) && onGreenTile(p) && !greenKeepOut(p))
+}
+/** M367 s2: the PUBLISHED Green's comic-ground paint (the World Builder's Paint brush on map 'green'), cleaned, only the cells whose
+ *  centre lies on the Green's tile (a hand-edited cell anywhere else is simply not sent: the plot round it is not this layer's) */
+export function greenPublishedPaint(raw: unknown): GroundPaint {
+  const x0 = GREEN_TILE_CENTER.x - GREEN_SIZE / 2, z0 = GREEN_TILE_CENTER.z - GREEN_SIZE / 2, out: GroundPaint = {}
+  for (const [k, v] of Object.entries(cleanGroundPaint(raw))) {
+    const u = k.indexOf('_'), cx = (+k.slice(0, u) + 0.5) * GP_CELL, cz = (+k.slice(u + 1) + 0.5) * GP_CELL
+    if (cx >= x0 && cx <= x0 + GREEN_SIZE && cz >= z0 && cz <= z0 + GREEN_SIZE) out[k] = v
+  }
+  return out
 }

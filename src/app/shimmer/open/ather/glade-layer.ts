@@ -14,6 +14,7 @@ import { mateAt, type Frame } from './cluster'
 import { MOONWELL } from './moonwell'
 import { poolEdge, POOL_SEGS, POOL_Y } from './moonwell-water'
 import { cleanEdits, cleanWaters, ponds, type PondCell, type TileEdits, type WaterMap } from './wilds-edits'
+import { cleanGroundPaint, type GroundPaint } from './ground-paint'   // M367 s2
 import { publishedZones } from './zone-parts'
 import { cleanProps, type Prop } from '../../world/builder-props'
 import { gladePeopleAnswered, setGladePeople } from './glade-people'
@@ -22,14 +23,14 @@ import type { Zone } from '../../world/builder-zones'
 import { gladeDeltaAt, sampleGladeBase, GLADE_BRUSH_TILE, GLADE_LAYER_TILE, GLADE_N, GLADE_CELL, GLADE_SIZE, GLADE_TILE_CENTER } from '../../world/glade-builder'
 
 /** M84 s3: `zones` = the published building zones that have a build (zone-parts.ts draws them, with collision); absent = none */
-export interface GladeLayer { edits: TileEdits | null; water: WaterMap | null; zones?: Zone[]; /** M153 s1a: the published scenery (scenery.ts), absent = none */ props?: Prop[] }
+export interface GladeLayer { edits: TileEdits | null; water: WaterMap | null; zones?: Zone[]; /** M153 s1a: the published scenery (scenery.ts), absent = none */ props?: Prop[]; /** M367 s2: the comic-ground paint (ground-paint.ts, world cells), absent = none */ gpaint?: GroundPaint }
 export const NO_GLADE_LAYER: GladeLayer = { edits: null, water: null }
-export const gladeLayerEmpty = (l: GladeLayer) => !l.edits && !l.water && !l.zones?.length && !l.props?.length
+export const gladeLayerEmpty = (l: GladeLayer) => !l.edits && !l.water && !l.zones?.length && !l.props?.length && !l.gpaint
 
 /** the layer out of the route's JSON (same shape as the Wilds layer, one tile named 'glade'); junk = no layer */
 export function parseGladeLayer(j: unknown): GladeLayer {
-  const e = cleanEdits(j)[GLADE_LAYER_TILE], w = cleanWaters(j)[GLADE_LAYER_TILE], z = publishedZones(j), p = cleanProps(j)
-  return { edits: e && Object.keys(e).length ? e : null, water: w && Object.keys(w).length ? w : null, ...(z.length ? { zones: z } : {}), ...(p.length ? { props: p } : {}) }
+  const e = cleanEdits(j)[GLADE_LAYER_TILE], w = cleanWaters(j)[GLADE_LAYER_TILE], z = publishedZones(j), p = cleanProps(j), gp = cleanGroundPaint(j)
+  return { edits: e && Object.keys(e).length ? e : null, water: w && Object.keys(w).length ? w : null, ...(z.length ? { zones: z } : {}), ...(p.length ? { props: p } : {}), ...(Object.keys(gp).length ? { gpaint: gp } : {}) }
 }
 
 export async function fetchGladeLayer(): Promise<GladeLayer> {

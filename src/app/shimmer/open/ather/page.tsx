@@ -148,7 +148,7 @@ import { ZonePartsView } from './zone-parts-view'
 import { sceneryPlaced, sceneryBoxes, wildsPublishedProps } from './scenery'   // M153 s1a: the Glade's published scenery (drawn + solid); M85 s1 the Wilds'
 import { SceneryView } from './scenery-view'
 import { drawR, drawMul } from './draw-range'   // M293; M310 s2: the tier's ring + fog reach, read live
-import { useGreenProps } from './green-layer-view'   // M272 s1b: the home Green's published scenery (Creative map 'green')
+import { useGreenLayer } from './green-layer-view'   // M272 s1b: the home Green's published scenery (Creative map 'green'); M367 s2 + its paint
 import { isNode } from '../../world/builder-props'
 import { gladeNodes, WILDS_NODE } from './glade-nodes'   // M153 s1b: the Glade's tutorial nodes
 import { wildSpots, shoreSpots, placedSpots, nightbeadSpots, NIGHTBEAD_CANOPY, FORAGE_REGROW_MS, type ForageSpot } from './forage'   // M241: wild Moonberry + Firewort; M261: + Sunfruit, Stonemelon, shore Moonberry
@@ -513,7 +513,6 @@ function AtherSliceGame() {
       const w = makeWorld(idx); if (nw) { w.clear = clearing(nw); w.roads = roadField(nw); setNet(nw); netRef.current = nw }
       if (w.clear && carnivalFromUrl(location.search)) { const base = w.clear; w.clear = (x, z) => base(x, z) || onCarnivalGround(x, z) }   // M384 carnival s1: no tree on the fair's ground
       await ensureEdits()   // M104: the live layer BEFORE the voids (its void brush cells are applied over the generated field)
-      setGroundPaint(groundPaintLive())   // M367 s1: the map's comic-ground paint (comic ground only; a no-op otherwise)
       w.keepOut = zoneKeepOut(zoneClearRects(publishedZones(zonesJsonLive())))   // M84 11-30: a published zone's ground grows no tree / node
       w.voids = voidsRef.current = baseVoids.current = makeVoids(idx, nw ?? null, [], voidEditsLive())   // M41: the cloud voids between zones, carved as each tile parses
       await stream(w, GREG_WAYMARK.x, GREG_WAYMARK.z)
@@ -579,13 +578,22 @@ function AtherSliceGame() {
   const worksRef = useRef(works); worksRef.current = works
   usePlacingKeys(owned)
   // M272 s1b: the Green's placed pieces (Alex's decor): drawn on the ground the keeper walks there; a solid one (a tree's trunk) blocks
-  const greenProps = useGreenProps(zone.kind === 'plot')
+  const greenLayer = useGreenLayer(zone.kind === 'plot'), greenProps = greenLayer.props
   const greenScenery = useMemo(() => sceneryPlaced(greenProps, (x, z) => Math.max(plotHeightAt(x, z), clusterGround(cl.frame, x, z))), [greenProps, cl.frame])
   const plotWorld = useMemo(() => terrainWorld(withLifts(cl.frame.linked
     ? plotShape(owned, [...mistWalls(owned), ...mateWalls(cl.frame), ...workWalls(works), ...sceneryBoxes(greenScenery)], (x, z) => clusterGround(cl.frame, x, z))
     : plotShape(owned, [...mistWalls(owned), ...workWalls(works), ...sceneryBoxes(greenScenery)]))), [owned, cl.frame, works, greenScenery])
   useEffect(() => { setGardenGround(zone.kind === 'plot' ? { owned, works, walls: workWalls(works), frame: cl.frame } : null); return () => setGardenGround(null) }, [zone.kind, owned, works, cl.frame])   // M126
   const gladeLayer = useGladeLayer(zone.kind === 'glade')   // M83 s2b: refetched on each Glade entry, so a publish shows next visit
+  // M367 s2: the comic ground wears the paint of the map you stand on (one paint at a time, world cells): home = the Green's layer, the
+  // Glade = its layer, the Wilds = the live Wilds layer once it has loaded. Comic ground only; a no-op otherwise (setGroundPaint).
+  useEffect(() => {
+    if (zone.kind === 'plot') { setGroundPaint(greenLayer.gpaint); return }
+    if (zone.kind === 'glade') { setGroundPaint(gladeLayer.gpaint); return }
+    let live = true
+    void ensureEdits().then(() => { if (live) setGroundPaint(groundPaintLive()) })
+    return () => { live = false }
+  }, [zone.kind, greenLayer, gladeLayer])
   const gladeLand = useMemo(() => gladeLayerGround(gladeLayer.edits), [gladeLayer]), gladeZoneGround = useMemo(() => padGround(gladeLayer.props, gladeLand), [gladeLayer, gladeLand])   // M153 s1c-2: the land; what stands also stands on a moved house's pad
   const gladeMeshLift = useMemo(() => gladeLift(gladeLayer.edits), [gladeLayer])
   const gladeParts = useMemo(() => zoneParts(gladeLayer.zones ?? [], gladeLand), [gladeLayer, gladeLand])   // M84 s3
