@@ -1,0 +1,10 @@
+{
+ "tile": "first-wilds",
+ "level": 5,
+ "at": {
+  "x": -230,
+  "z": 300
+ },
+ "sculpt": 26,
+ "water": 48
+}
