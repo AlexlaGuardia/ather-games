@@ -1,0 +1,26 @@
+{
+ "name": "w-1_-1",
+ "cell": 4.0,
+ "nx": 251,
+ "nz": 251,
+ "sizeX": 1000.0,
+ "sizeZ": 1000.0,
+ "waterY": 0.0,
+ "source": {
+  "x0": 670,
+  "y0": 320,
+  "x1": 770,
+  "y1": 420,
+  "mPerPx": 10.0
+ },
+ "biomes": {
+  "water": 0,
+  "shore": 0,
+  "meadow": 62500,
+  "woods": 0,
+  "rock": 0
+ },
+ "tx": -1,
+ "ty": -1,
+ "note": "M396 s1 wilds2: the Spirit Meadows as a flat Texas-shaped plane (tools/worldmap/wilds2/texas.py); Alex sculpts it."
+}

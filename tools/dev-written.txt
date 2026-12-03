@@ -24,6 +24,7 @@ data     src/app/shimmer/save-builder/route.ts     src/app/shimmer/world/wilds-e
 data     src/app/shimmer/save-builder/route.ts     src/app/shimmer/world/glade-edits.json
 data     src/app/shimmer/save-builder/route.ts     src/app/shimmer/world/nyx-edits.json
 data     src/app/shimmer/save-builder/route.ts     src/app/shimmer/world/dash-edits.json
+data     src/app/shimmer/save-builder/route.ts     src/app/shimmer/world/wilds2-edits.json   # M396 s1: the v2 Ather map's live layer
 data     src/app/shimmer/save-builder/route.ts     src/app/shimmer/world/builder/
 data     src/app/shimmer/save-heights/route.ts         src/app/shimmer/world/heightmaps.json
 data     src/app/shimmer/save-movement-style/route.ts  src/app/shimmer/data/movement-styles.json

@@ -1,6 +1,6 @@
 // BETA M83 p1 s1a: THE WORLD BUILDER STORE's IO (the plan is pure: world/builder.ts). Owner only: the proxy 403s /shimmer/save-*
 // for every method, GET included, so a draft is never readable by the public.
-//   GET  ?map=wilds|glade|nyx|dash|green                   -> { draft, draftAt, live, index, state }
+//   GET  ?map=wilds|glade|nyx|dash|green|wilds2                  -> { draft, draftAt, live, index, state }
 //   POST { map, action: 'draft', layer }   -> autosave / Save: REPLACES the draft (data/builder/<map>/draft.json, runtime, never built)
 //   POST { map, action: 'publish', note? } -> the draft becomes a new version + the live layer (M104: 409 if its voids seal a zone)
 //   POST { map, action: 'rollback', v }    -> version v becomes a new version + the live layer + the draft
@@ -23,6 +23,7 @@ const LIVE: Record<BuilderMap, string> = {
   nyx: join(ROOT, 'src/app/shimmer/world/nyx-edits.json'),       // M83 s3: read by GET /shimmer/open/nyx-edits (continent/nyx-layer.ts applies it)
   dash: join(ROOT, 'src/app/shimmer/world/dash-edits.json'),     // M247 s1: the Dash tent's course (`course`); s2's race reads it
   green: join(ROOT, 'src/app/shimmer/world/green-edits.json'),   // M272 s1b: the home Green's scenery, read by GET /shimmer/open/green-edits
+  wilds2: join(ROOT, 'src/app/shimmer/world/wilds2-edits.json'), // M396 s1: the v2 Ather map, read by GET /shimmer/open/wilds-edits?map=wilds2 (?wilds2=1 in the game)
 }
 const draftPath = (m: BuilderMap) => join(ROOT, 'data/builder', m, 'draft.json')
 const versionsDir = (m: BuilderMap) => join(ROOT, 'src/app/shimmer/world/builder', m)

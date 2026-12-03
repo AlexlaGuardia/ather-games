@@ -11,7 +11,7 @@
 
 /** decoded sizes of the files that come without a Content-Length (public/open, 11-26); a missing one is HINT_DEFAULT */
 export const HINT: Record<string, number> = {
-  '/open/continent.json': 692973, '/open/continent.bin.gz': 2577643, '/open/wilds/tiles.json': 75464,
+  '/open/continent.json': 692973, '/open/continent.bin.gz': 2577643, '/open/wilds/tiles.json': 75464, '/open/wilds2/tiles.json': 1265,
 }
 export const HINT_DEFAULT = 64 * 1024
 /** one Wilds tile = its .json (~0.4 KB) + .bin (126 002) + .biome (62 500) */

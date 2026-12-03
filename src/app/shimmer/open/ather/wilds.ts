@@ -12,6 +12,7 @@ import { crystalFor, idRoll, stoneChain, type CrystalKind } from './prospecting'
 import type { Box, Shape } from '../terrain-world'
 import { VOIDED_W, type VoidField } from './wilds-voids'
 import { relieve, outcropsIn, outcropRoll } from './relief'
+import { wildsRelief } from './wilds-base'   // M396 s1: the v2 plane parses without the M16 relief
 import { addEdits, ponds as pondsOf, fallSheets, fallLines, type TileEdits, type WaterMap, type PondCell, type FallMap, type Sheet } from './wilds-edits'
 import type { RoadField } from './network'
 import { NZ_CELL, NZ_NONE, nzCell, nzKey, zoneOf, slotLive, SLOTS_MAX, isKindZone, type NodeZones } from './node-zones'   // BETA M86 (+ M223 kind zones)
@@ -339,7 +340,7 @@ export async function loadWilds(name: string, base = '/open/wilds', zoneAt?: (i:
     meteredFetch(`${base}/${name}.bin`, 'wilds').then(r => { if (!r.ok) throw new Error(`wilds ${name}.bin ${r.status}`); return r.arrayBuffer() }),
     meteredFetch(`${base}/${name}.biome`, 'wilds').then(r => { if (!r.ok) throw new Error(`wilds ${name}.biome ${r.status}`); return r.arrayBuffer() }),
   ])
-  return parseWildsSliced([meta, new Int16Array(bin), new Uint8Array(bio), zoneAt, clear, true, roads, voids, edits, water, falls, nodeZones, keepOut])
+  return parseWildsSliced([meta, new Int16Array(bin), new Uint8Array(bio), zoneAt, clear, wildsRelief(base), roads, voids, edits, water, falls, nodeZones, keepOut])
 }
 
 /** The tile's centre in CONTINENT world coordinates (continent.json: origin at the centre, 10 m per source px).

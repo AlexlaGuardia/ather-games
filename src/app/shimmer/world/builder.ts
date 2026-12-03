@@ -24,7 +24,7 @@ import { cleanNodeZones, nodeZonesCanon, type NodeZones } from '../open/ather/no
 import { cleanSettlementEdits, settlementEditsCanon, type SettlementEdits } from '../open/ather/settlement-edits'   // M237
 import { cleanCourse, courseCanon, type DashCourse } from '../open/ather/dash-course'   // M247: the Dash course (map 'dash')
 
-export const BUILDER_MAPS = ['wilds', 'glade', 'nyx', 'dash', 'green'] as const   // M247 s1: 'dash' = the Dash tent's floor (its layer carries only `course`); M272 s1b: 'green' = the home Green (scenery only, green-builder.ts)
+export const BUILDER_MAPS = ['wilds', 'glade', 'nyx', 'dash', 'green', 'wilds2'] as const   // M396 s1: 'wilds2' = the v2 Ather map (public/open/wilds2, the Texas plane), its own draft/versions/live layer (world/wilds2-edits.json), starting empty   // M247 s1: 'dash' = the Dash tent's floor (its layer carries only `course`); M272 s1b: 'green' = the home Green (scenery only, green-builder.ts)
 //   // s2a the Glade (world/glade-builder.ts: one virtual tile), s3 the Nyx continent (world/nyx-builder.ts: virtual 1 km tiles)
 export type BuilderMap = typeof BUILDER_MAPS[number]
 export const isBuilderMap = (m: unknown): m is BuilderMap => typeof m === 'string' && (BUILDER_MAPS as readonly string[]).includes(m)

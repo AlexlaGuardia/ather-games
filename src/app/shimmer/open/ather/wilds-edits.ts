@@ -12,6 +12,7 @@
 import { cleanNodeZones, type NodeZones } from './node-zones'   // M86
 import { cleanVoids, type VoidEdits } from './void-edits'
 import { cleanSettlementEdits, type SettlementEdits } from './settlement-edits'   // M237
+import { wildsEditsUrl } from './wilds-base'   // M396 s1
 
 export type TileEdits = Record<string, number>          // vertex k -> delta (dm)
 export type Edits = Record<string, TileEdits>           // tile name -> its edits
@@ -337,7 +338,7 @@ export const settlementEditsLive = (): SettlementEdits => SETTLES
 export interface Layer { edits: Edits; water: Record<string, WaterMap>; falls: Record<string, FallMap>; voids: VoidEdits; zones?: unknown; props?: unknown; nodes?: NodeZones; settlements?: SettlementEdits }
 export async function fetchLayer(): Promise<Layer> {
   try {
-    const r = await fetch('/shimmer/open/wilds-edits', { cache: 'no-store' })
+    const r = await fetch(wildsEditsUrl(), { cache: 'no-store' })   // M396 s1: ?wilds2=1 reads the v2 map's own layer
     if (!r.ok) return { edits: {}, water: {}, falls: {}, voids: {} }
     const j = await r.json(); return { edits: cleanEdits(j), water: cleanWaters(j), falls: cleanFallss(j), voids: cleanVoids(j), zones: (j as { zones?: unknown } | null)?.zones ?? null, props: (j as { props?: unknown } | null)?.props ?? null, nodes: cleanNodeZones(j), settlements: cleanSettlementEdits(j) }
   } catch { return { edits: {}, water: {}, falls: {}, voids: {} } }   // no layer = the exported land, exactly
