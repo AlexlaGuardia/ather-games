@@ -181,6 +181,16 @@ export const TUTORIAL_HINTS: Readonly<Record<string, string>> = {
   'magi.tutorial.tally': '40 and 25 and 25 makes 90. Call too early and you lose the round and 50.',
 }
 
+/** Desktop variants (>= 768 px, the desktop board: the hand is already spread, nothing to tap open), SIGNED (Alex 12-03,
+ *  athernyx 917eaad, same batch file, key `<hint.N>.desktop`). A step without one shows its phone line everywhere. */
+export const TUTORIAL_HINTS_DESKTOP: Readonly<Record<string, string>> = {
+  'magi.tutorial.cards': 'Here is your hand. Border color is the element, the corner mark is the rune, the creature is the spirit.',
+}
+/** the min width (px) at which the desktop variant shows */
+export const TUTORIAL_DESKTOP_MIN = 768
+export const tutorialHint = (hint: string, desktop: boolean): string =>
+  (desktop && TUTORIAL_HINTS_DESKTOP[hint]) || TUTORIAL_HINTS[hint]
+
 /** The tutorial's chrome, SIGNED (same batch, MAIN column; key = the batch's id). */
 export const TUTORIAL_COPY = {
   'offer.title': 'Learn to play Magi?',

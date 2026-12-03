@@ -11,7 +11,7 @@
 //   npx tsx scripts/m401-magi-tutorial-check.mts [--url https://ather.games] [--out dir] [--leg phone|desktop|both]
 import puppeteer, { type Page, type BrowserContext } from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
-import { TUTORIAL_HINTS, TUTORIAL_COPY, TUTORIAL_STEPS, TUTORIAL_DRAW_ID, TUTORIAL_TAKE_ID, TUTORIAL_SCORE } from '../src/app/magii/lib/tutorial'
+import { TUTORIAL_HINTS, TUTORIAL_HINTS_DESKTOP, tutorialHint, TUTORIAL_COPY, TUTORIAL_STEPS, TUTORIAL_DRAW_ID, TUTORIAL_TAKE_ID, TUTORIAL_SCORE } from '../src/app/magii/lib/tutorial'
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), outBase = flag('--out', '/tmp/m401-tutorial'), legArg = flag('--leg', 'both')
@@ -21,7 +21,8 @@ const errs: string[] = [], fails: string[] = []
 const ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fails.push(m) }
 const poll = async (fn: () => Promise<boolean>, ms = 20000, step = 250) => { const t = Date.now(); while (Date.now() - t < ms) { if (await fn().catch(() => false)) return true; await sleep(step) } return false }
 const UA_PHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1'
-const hintOf = (id: string) => TUTORIAL_HINTS[TUTORIAL_STEPS.find(s => s.id === id)!.hint]
+// the desktop leg expects a step's SIGNED desktop line where it has one (hint.1.desktop, athernyx 917eaad)
+const hintOf = (id: string) => tutorialHint(TUTORIAL_STEPS.find(s => s.id === id)!.hint, DESK)
 
 const br = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', protocolTimeout: 300000, args: ['--no-sandbox', '--disable-dev-shm-usage'] })
 let DESK = false, out = ''
@@ -67,6 +68,7 @@ const atStep = async (p: Page, id: string, label: string, ms = 20000) => {
   const got = await poll(async () => (await stepNow(p)) === id, ms)
   const txt = await hintText(p)
   ok(got && txt === hintOf(id), `step ${label} '${id}' shows its signed hint: "${txt}"`)
+  if (id === 'cards') ok(txt === (DESK ? TUTORIAL_HINTS_DESKTOP['magi.tutorial.cards'] : TUTORIAL_HINTS['magi.tutorial.cards']), `★ step 1 shows the ${DESK ? 'DESKTOP (hint.1.desktop)' : 'phone (hint.1)'} line`)
   if (got) {   // the ring is on this step's target (not the last step's)
     const aimed = () => p.evaluate((id: string, targets: string[]) => {
       const ring = document.querySelector('[data-testid="magi-coach-ring"]')?.getBoundingClientRect()

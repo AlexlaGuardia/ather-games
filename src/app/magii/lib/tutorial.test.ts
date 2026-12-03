@@ -2,7 +2,7 @@
 // Replays the whole scripted lesson through the REAL engine and asserts the rules themselves score it 90.
 import {
   tutorialDeal, tutorialNpcTurn, tutorialStep, currentTutorialStep, tutorialDone, markTutorialDone, shouldOfferTutorial,
-  TUTORIAL_STEPS, TUTORIAL_START, TUTORIAL_HINTS, TUTORIAL_NPC_MOVES, TUTORIAL_HAND_IDS, TUTORIAL_DRAW_ID,
+  TUTORIAL_STEPS, TUTORIAL_START, TUTORIAL_HINTS, TUTORIAL_HINTS_DESKTOP, tutorialHint, TUTORIAL_NPC_MOVES, TUTORIAL_HAND_IDS, TUTORIAL_DRAW_ID,
   TUTORIAL_TAKE_ID, TUTORIAL_TAKE_SEAT, TUTORIAL_SCORE, TUTORIAL_KEY, TUTORIAL_COPY, TUTORIAL_HINT_IDS,
   type TutorialAction, type TutorialProgress, type FlagStorage,
 } from './tutorial'
@@ -148,6 +148,13 @@ function mem(): FlagStorage & { m: Map<string, string> } {
     const id = TUTORIAL_HINT_IDS[s.hint]
     check(`${s.id}: hint = signed ${id}`, !!id && main(id) === TUTORIAL_HINTS[s.hint], `${main(id)} vs ${TUTORIAL_HINTS[s.hint]}`)
   }
+  // desktop variants (athernyx 917eaad): `<hint.N>.desktop`, MAIN is column 3 of that 3-column table
+  const mainDesk = (id: string): string | null => canon.split('\n').find(l => l.startsWith(`| \`${id}\` |`))?.split('|').map(c => c.trim())[3] ?? null
+  check('hint.1.desktop = signed', mainDesk('hint.1.desktop') === TUTORIAL_HINTS_DESKTOP['magi.tutorial.cards'], String(mainDesk('hint.1.desktop')))
+  for (const k of Object.keys(TUTORIAL_HINTS_DESKTOP)) check(`desktop ${k} = signed`, mainDesk(`${TUTORIAL_HINT_IDS[k]}.desktop`) === TUTORIAL_HINTS_DESKTOP[k])
+  check('desktop shows the desktop line', tutorialHint('magi.tutorial.cards', true) === TUTORIAL_HINTS_DESKTOP['magi.tutorial.cards'])
+  check('phone keeps its line', tutorialHint('magi.tutorial.cards', false) === TUTORIAL_HINTS['magi.tutorial.cards'])
+  check('a step without a desktop line shows its phone line on desktop', tutorialHint('magi.tutorial.draw', true) === TUTORIAL_HINTS['magi.tutorial.draw'])
   for (const [id, text] of Object.entries(TUTORIAL_COPY)) check(`chrome ${id} = signed`, main(id) === text, `${main(id)} vs ${text}`)
   // the lobby rules lines (page.tsx renders them with &mdash; / strong tags; compare the text)
   const page = readFileSync(new URL('../page.tsx', import.meta.url), 'utf-8')

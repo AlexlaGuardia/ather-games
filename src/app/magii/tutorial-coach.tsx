@@ -6,7 +6,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { TUTORIAL_COPY, TUTORIAL_HINTS, type TutorialStep } from './lib/tutorial'
+import { TUTORIAL_COPY, TUTORIAL_DESKTOP_MIN, tutorialHint, type TutorialStep } from './lib/tutorial'
 
 type Rect = { left: number; top: number; right: number; bottom: number }
 
@@ -42,6 +42,14 @@ export function TutorialCoach({ step, onTargetTap, onNext, onDone, onSkip }: {
   onSkip: () => void
 }) {
   const [rect, setRect] = useState<Rect | null>(null)
+  // the desktop board (>= 768 px) shows a step's signed desktop line where it has one (hint.1.desktop)
+  const [desktop, setDesktop] = useState(false)
+  useEffect(() => {
+    const mq = window.matchMedia(`(min-width: ${TUTORIAL_DESKTOP_MIN}px)`)
+    const on = () => setDesktop(mq.matches)
+    on(); mq.addEventListener('change', on)
+    return () => mq.removeEventListener('change', on)
+  }, [])
   const stepRef = useRef(step)
   stepRef.current = step
   const tapRef = useRef(onTargetTap)
@@ -115,7 +123,7 @@ export function TutorialCoach({ step, onTargetTap, onNext, onDone, onSkip }: {
         <div data-magi-coach data-testid="magi-coach-hint" data-step={step.id}
           className="fixed z-[61] left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-[340px] rounded-xl bg-[#13111d]/95 border border-gold/40 px-4 py-3 shadow-lg shadow-black/50"
           style={bubblePos}>
-          <p className="text-[13px] leading-snug text-text font-display">{TUTORIAL_HINTS[step.hint]}</p>
+          <p className="text-[13px] leading-snug text-text font-display">{tutorialHint(step.hint, desktop)}</p>
           {step.expect.type === 'next' && (
             <button data-testid="magi-coach-next" onClick={onNext}
               className="mt-2 px-4 py-1.5 rounded-lg bg-gold text-black font-display font-semibold text-[13px]">
