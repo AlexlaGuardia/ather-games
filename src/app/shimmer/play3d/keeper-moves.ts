@@ -354,8 +354,10 @@ export const KEEPER_MOVES: KeeperMove[] = [
   { id: 'cordon', name: 'Cordon', tier: 'ultimate', runes: ['metalergy', 'illuminate'],
     effect: 'Walls of bound light on every side; all metal within still locks to the caster. Containment, not a kill.', collar: 'opens' },
   { id: 'grey-arena', name: 'Grey Arena', tier: 'ultimate', runes: ['barrier'],
-    effect: 'A dome that DRAINS the mana of everyone inside, feeding the caster. A self-refueling trap.',
-    needs: 'manatech — a drain-engine' },
+    // M407 s3: the game's dome (ruled athernyx b4c76b7); line SIGNED (athernyx 2900a91, shimmer-lines-batch-2026-12-03j.md
+    // 'Added at signing' grey-arena). The book line (mana drained, feeding the caster) stays the books'. No `needs`: built in play.
+    // collar 'opens': it softens foes for guns, it does not command a body.
+    effect: 'A grey dome. Everything inside it slows and softens. Your side stands untouched.', collar: 'opens' },
   { id: 'healing-stream', name: 'Healing Stream', tier: 'ultimate', runes: ['fluid', 'life'],
     effect: 'Water carrying restoration, guided through the body. Masters split one stream and mend a line of people at once.', collar: 'no-contest' },
   { id: 'vein-puppet', name: 'Vein Puppet', tier: 'ultimate', runes: ['enchant', 'metalergy'],

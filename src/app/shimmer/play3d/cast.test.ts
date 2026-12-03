@@ -150,8 +150,11 @@ const chk = (n: string, c: boolean, x = '') => { c ? ok++ : (bad++, console.erro
     ['rooted', 'disarmed'].every((k) => castForMove('shackle').statuses.includes(k as never)))
   chk('Cordon is stone AND the metal lock in one cast',
     castForMove('cordon').shape === 'ring' && castForMove('cordon').statuses.includes('disarmed' as never))
-  chk('Grey Arena stays unbuilt for a CANON reason, not a build one',
-    castForMove('grey-arena').archetype === 'unbuilt' && /manatech/.test(castForMove('grey-arena').why ?? ''))
+  // M407 s3 (RULED athernyx b4c76b7): the canon reason (manatech) is answered for the GAME by the ruling: the dome drains armour + speed,
+  // not mana. Was "stays unbuilt for a CANON reason"; its meaning moved with the ruling. Details: open/ather/grey-arena.test.ts.
+  chk('Grey Arena is the ruled dome: a holding status cloud that slows + softens and drains a foe keeper\'s regen',
+    castForMove('grey-arena').archetype === 'status' && castForMove('grey-arena').holds && castForMove('grey-arena').drainsRegen &&
+    castForMove('grey-arena').statuses.includes('slowed' as never) && castForMove('grey-arena').statuses.includes('vulnerable' as never))
 }
 
 // 4b. the three systems, headless

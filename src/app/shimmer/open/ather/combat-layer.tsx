@@ -446,15 +446,21 @@ type LiveFx = CastHit & { at: number; from: { x: number; y: number; z: number };
 const CAST_COLOUR: Record<string, string> = { terrain: '#b8b8c0', field: '#ffd9a0', status: '#9fd8ff', projectile: '#fff0b8', restore: '#9be59b', infusion: '#ffcf7a' }
 /** The placed fields (combat-casts.ts › stepFields): a faint disc and a ring on the ground for as long as each lasts. */
 function FieldDiscs({ c }: { c: React.MutableRefObject<Combat> }) {
-  const discs = useRef<(THREE.Mesh | null)[]>([]), rings = useRef<(THREE.Mesh | null)[]>([])
+  const discs = useRef<(THREE.Mesh | null)[]>([]), rings = useRef<(THREE.Mesh | null)[]>([]), domes = useRef<(THREE.Mesh | null)[]>([])
   useFrame(() => {
     const fs = c.current.fields ?? [], now = c.current.clock ?? 0
     for (let i = 0; i < 4; i++) {
       const f = fs[fs.length - 1 - i], d = discs.current[i], r = rings.current[i]
       if (d) d.visible = !!f
       if (r) r.visible = !!f
+      const dm = domes.current[i]
+      if (dm) dm.visible = !!f?.dome
       if (!f) continue
       const fade = Math.min(1, (f.until - now) / 0.8), pulse = 0.85 + 0.15 * Math.sin(now * 4)
+      if (dm && f.dome) {   // M407 s3 GREY ARENA: a grey translucent dome over the ring, as wide as the cloud (no pulse: it stands)
+        dm.position.set(f.x, f.y, f.z); dm.scale.set(f.r, f.r * 0.7, f.r)
+        ;(dm.material as THREE.MeshBasicMaterial).opacity = 0.22 * fade
+      }
       for (const [m, op, lift] of [[d, 0.18, 0.06], [r, 0.8, 0.09]] as const) {
         if (!m) continue
         m.position.set(f.x, f.y + lift, f.z); m.scale.set(f.r * pulse, f.r * pulse, f.r * pulse)
@@ -468,6 +474,7 @@ function FieldDiscs({ c }: { c: React.MutableRefObject<Combat> }) {
         <group key={i}>
           <mesh ref={el => { discs.current[i] = el }} rotation-x={-Math.PI / 2} visible={false}><circleGeometry args={[1, 32]} /><meshBasicMaterial transparent depthWrite={false} side={THREE.DoubleSide} /></mesh>
           <mesh ref={el => { rings.current[i] = el }} rotation-x={-Math.PI / 2} visible={false}><ringGeometry args={[0.92, 1, 40]} /><meshBasicMaterial transparent depthWrite={false} side={THREE.DoubleSide} /></mesh>
+          <mesh ref={el => { domes.current[i] = el }} visible={false}><sphereGeometry args={[1, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2]} /><meshBasicMaterial color="#a9a9b2" transparent depthWrite={false} side={THREE.DoubleSide} /></mesh>
         </group>
       ))}
     </>

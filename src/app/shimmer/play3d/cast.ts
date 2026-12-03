@@ -238,6 +238,11 @@ export interface CastSpec {
   // ── MOVE-JOBS PASS 2, STEP 10 (09-29): info + stealth ─────────────────────────────────────────────────
   /** status cloud / field: a keeper inside it cannot be seen by foes OUTSIDE it (they lose track, as if blinded) */
   hides: boolean
+  /** status + linger (M407 s3, Grey Arena): the cloud HOLDS its statuses only on foes standing INSIDE it, each frame; a foe
+   *  that walks out is back to normal at once. The open world keeps it placed for areaSecs (a grey dome, combat-casts.ts). */
+  holds: boolean
+  /** status + linger (M407 s3): a FOE keeper standing inside refills no mana (PvP). The caster's side is never touched. */
+  drainsRegen: boolean
   /** veil: seconds a false keeper stands beside you, drawing every foe's aim */
   decoySecs: number
   /** veil: how far off the decoy stands, in world units (canon: "three feet from where you stand") */
@@ -342,6 +347,7 @@ const BASE: Omit<CastSpec, 'moveId' | 'label' | 'tier' | 'archetype'> = {
   cloakBurn: 0, cloakRebuild: 0,
   sustainDrain: 0,
   shieldStrip: 0,
+  holds: false, drainsRegen: false,
 }
 
 /** per-move build spec, keyed by keeper-moves id. Numbers are Jin's and free to tune. */
@@ -696,7 +702,13 @@ const BUILDS: Record<string, Build> = {
   // Cordon is the one move that is BOTH systems at once — canon writes stone AND the metal lock in a
   // single sentence, so the dispatcher applies a terrain cast's `statuses` too when it carries any.
   cordon:    { archetype: 'terrain', manaCost: 45, cooldownMs: 25000, castRange: 10, areaSize: 4, areaSecs: 8, shape: 'ring', shapeHeight: 3, statuses: ['disarmed'] },
-  'grey-arena': { archetype: 'unbuilt', why: 'canon requires manatech (a drain-engine) the player has no access to' },
+  // ✅ BUILT 2026-12-03 (M407 s3, RULED athernyx b4c76b7, Alex live): the book's drain-engine (mana drained to feed the caster)
+  // stays the books' version; the GAME's dome drains armour and speed. Inside the grey ring, for ~10 s: foes are slowed and
+  // vulnerable (Hollows slow and take more damage), a foe keeper caught inside refills no mana; the caster's side is untouched.
+  // Existing blocks only: a lingering status cloud (Shatterfield's `vulnerable`, Squall's `slowed`) that HOLDS while you stand in
+  // it (`holds`: leave and it lapses) + `drainsRegen`. Size off Monsoon Veil (7) and Shatterfield (6); price off Shatterfield.
+  'grey-arena': { archetype: 'status', manaCost: 44, cooldownMs: 24000, castRange: 8, areaSize: 7, areaSecs: 10,
+                  statuses: ['slowed', 'vulnerable'], linger: true, holds: true, drainsRegen: true },
   // ✅ BUILT 2026-09-28 (hub). The reason it stood unbuilt was one precise missing thing, *"nothing feeds
   // ABSORBED damage back into the pool"*, and that is now `field-effects.ts` › `absorbWardAt`: a WARD
   // field (a shell on the BODY, not cover, so the keeper's own shots leave it) that banks every blow it

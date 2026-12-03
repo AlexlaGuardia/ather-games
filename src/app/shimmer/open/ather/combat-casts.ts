@@ -99,7 +99,8 @@ export function aimPoint(T: Terrain, eye: V3, dir: V3, range: number): V3 {
   return { x, y: T.heightAt(x, z), z }
 }
 
-export function runCast(c: Combat, T: Terrain, eye: V3, dir: V3, spec: CastSpec): CastHit | null {
+/** `side` (M407 s3): whose cast this is, carried on a placed cloud so it never touches the caster's own side ('me' = the local keeper). */
+export function runCast(c: Combat, T: Terrain, eye: V3, dir: V3, spec: CastSpec, side?: string): CastHit | null {
   const statuses = [...spec.statuses, ...spec.splashStatuses, ...spec.landStatuses]
   const secs = Math.max(spec.areaSecs, spec.splashSecs, spec.landSecs, 1)
   switch (spec.archetype) {
@@ -140,6 +141,15 @@ export function runCast(c: Combat, T: Terrain, eye: V3, dir: V3, spec: CastSpec)
       const p = aimPoint(T, eye, dir, Math.max(spec.castRange, 2))
       const r = Math.max(MIN_AREA_M, spec.areaSize) / 2
       let hit = 0
+      if (spec.holds) {   // M407 s3 GREY ARENA: the cloud stays placed and HOLDS its statuses on whoever is inside (stepFields), never after
+        const now = c.clock ?? 0
+        const f: CombatField = { id: c.nextId++, moveId: spec.moveId, x: p.x, y: p.y, z: p.z, r, until: now + spec.areaSecs, nextTick: now,
+          dps: 0, hps: 0, cage: false, stopsShots: false, colour: '#a9a9b2', fx: statuses.filter(k => HOLLOW_FX.has(k)) as HollowFx[],
+          dome: true, side: side ?? 'me', drainsRegen: spec.drainsRegen }
+        c.fields = [...(c.fields ?? []), f]
+        holdFx(c, f)
+        return { kind: 'area', ...p, r, hit: c.hollows.filter(h => h.hp > 0 && inField(f, h)).length }
+      }
       for (const h of c.hollows) if (h.hp > 0 && Math.hypot(h.x - p.x, h.z - p.z) <= r + 0.5 && layStatuses(h, statuses, secs)) hit++
       return { kind: 'area', ...p, r, hit }
     }
@@ -190,6 +200,26 @@ export function channelTick(run: ChannelRun, dt: number, mana: number, holding: 
 export const channelAim = (T: Terrain, eye: V3, dir: V3, range = 12) => aimPoint(T, eye, dir, range)
 
 export const MAX_PIECES = 6
+
+// ── M407 s3 GREY ARENA (RULED athernyx b4c76b7) ─────────────────────────────────────────────────────────────────────────
+/** a held status lasts this long past the last frame it was laid: one frame's worth plus slack, so leaving the dome is leaving it */
+export const HOLD_S = 0.15
+const inField = (f: CombatField, h: { x: number; z: number }) => Math.hypot(h.x - f.x, h.z - f.z) <= f.r + 0.5
+/** Lay a holding cloud's statuses on every Hollow inside it, for HOLD_S (never shortening a longer status from another cast).
+ *  No hit flash: a body standing in the grey is not struck each frame. */
+function holdFx(c: Combat, f: CombatField) {
+  for (const h of c.hollows) {
+    if (h.hp <= 0 || !inField(f, h)) continue
+    h.fx = h.fx ?? {}
+    for (const k of f.fx ?? []) h.fx[k] = Math.max(h.fx[k] ?? 0, HOLD_S)
+  }
+}
+/** The mana-refill multiplier for a keeper of `side` standing at `at`: 0 inside a live drainsRegen cloud cast by ANOTHER side (PvP),
+ *  1 otherwise. The caster's own side (caster + party, one side id) is never drained. Pure; a host multiplies its manaTick flow by it. */
+export function regenMultAt(fields: readonly CombatField[] | undefined, at: { x: number; z: number }, side: string, now: number): number {
+  for (const f of fields ?? []) if (f.drainsRegen && f.until > now && (f.side ?? 'me') !== side && Math.hypot(at.x - f.x, at.z - f.z) <= f.r) return 0
+  return 1
+}
 /** Only a ring or block has an inside (a ring's radius / a block's side). */
 const shapeInside = (shape: string, at: { x: number; z: number }, size: number, h: { x: number; z: number }) =>
   (shape === 'ring' || shape === 'block') && Math.hypot(h.x - at.x, h.z - at.z) <= (shape === 'ring' ? size : size / 2 + 0.5)
@@ -207,6 +237,7 @@ export function stepFields(c: Combat, T: Terrain, feet: { x: number; z: number }
   const now = c.clock ?? 0
   for (const f of fs) {
     if (f.stopsShots) c.spits = c.spits.filter(s => Math.hypot(s.x - f.x, s.z - f.z) > f.r)
+    if (f.fx?.length && f.until > now) holdFx(c, f)   // M407 s3: held every frame, so walking out ends it at once
     if (now < f.nextTick) continue
     f.nextTick += FIELD_TICK_MS / 1000
     if (f.nextTick < now) f.nextTick = now + FIELD_TICK_MS / 1000   // a stalled tab does not burst-apply

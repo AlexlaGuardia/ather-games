@@ -216,6 +216,9 @@ export interface CombatField {
   /** M59 MANA SKIN (name ruled athernyx ae322a9): the field's shell (spec.fieldHp: Threshold 20, Overpressure 60). While the
    *  keeper stands inside, every blow drains it before health (hurtKeeper). At 0 it POPS once and the field is gone. */
   shell?: number; shellMax?: number; popped?: boolean
+  /** M407 s3 GREY ARENA (a `holds` status cloud): these statuses are HELD on every Hollow inside, each frame, and lapse at once when
+   *  it walks out (stepFields). `dome` = drawn as a grey dome. `side` = whose it is; `drainsRegen` = a foe keeper inside refills no mana. */
+  fx?: HollowFx[]; dome?: boolean; side?: string; drainsRegen?: boolean
 }
 /** A raised terrain piece (terrain casts): grid cells (1 m, the engine's rounding), each `base` to `base + rise` m tall, until `until`. The numbers are castForMove's. */
 export interface CombatPiece {
