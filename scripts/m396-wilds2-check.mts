@@ -9,7 +9,6 @@
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-import { PNG } from 'pngjs'
 import { writeFileSync } from 'node:fs'   // the map shot is drawn from the prod tiles
 import { dismissStartCard } from './lib/start-card.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
@@ -83,22 +82,25 @@ try {
   // ── w3: the coast. (a) the prod v2 tiles drawn from above: the Texas outline; (b) an in-game overhead over Greg ──
   const idx = await (await fetch(`${url}/open/wilds2/tiles.json`)).json() as { tiles: { name: string; tx: number; ty: number }[] }
   const txs = idx.tiles.map(t => t.tx), tys = idx.tiles.map(t => t.ty), tx0 = Math.min(...txs), ty0 = Math.min(...tys)
-  const W = (Math.max(...txs) - tx0 + 1) * 250, H = (Math.max(...tys) - ty0 + 1) * 250, img = new PNG({ width: W, height: H })
-  for (let k = 0; k < W * H; k++) { img.data[k * 4] = 40; img.data[k * 4 + 1] = 80; img.data[k * 4 + 2] = 140; img.data[k * 4 + 3] = 255 }
-  let land = 0
-  for (const t of idx.tiles) {
-    const b = new Uint8Array(await (await fetch(`${url}/open/wilds2/${t.name}.biome`)).arrayBuffer())
-    for (let j = 0; j < 250; j++) for (let i = 0; i < 250; i++) {
-      const v = b[j * 250 + i], k = ((t.ty - ty0) * 250 + j) * W + (t.tx - tx0) * 250 + i
-      if (v === 0) continue; land++
-      const c = v === 1 ? [222, 206, 150] : [120, 190, 90]; img.data[k * 4] = c[0]; img.data[k * 4 + 1] = c[1]; img.data[k * 4 + 2] = c[2]
+  // drawn in the page (a canvas), from the same prod files the game streams
+  const drawn = await p.evaluate(async (T: { name: string; tx: number; ty: number }[], tx0: number, ty0: number, W: number, H: number, pins: number[][]) => {
+    const c = document.createElement('canvas'); c.width = W; c.height = H
+    const g = c.getContext('2d')!, im = g.createImageData(W, H); let land = 0
+    for (let k = 0; k < W * H; k++) { im.data[k * 4] = 40; im.data[k * 4 + 1] = 80; im.data[k * 4 + 2] = 140; im.data[k * 4 + 3] = 255 }
+    for (const t of T) {
+      const b = new Uint8Array(await (await fetch(`/open/wilds2/${t.name}.biome`)).arrayBuffer())
+      for (let j = 0; j < 250; j++) for (let i = 0; i < 250; i++) {
+        const v = b[j * 250 + i], k = ((t.ty - ty0) * 250 + j) * W + (t.tx - tx0) * 250 + i
+        if (v === 0) continue; land++
+        const col = v === 1 ? [222, 206, 150] : [120, 190, 90]; im.data[k * 4] = col[0]; im.data[k * 4 + 1] = col[1]; im.data[k * 4 + 2] = col[2]
+      }
     }
-  }
-  for (const [x, z] of [[GREG.x, GREG.z], [-75, 140], [-1700, -1260], [450, -950]]) {   // Greg, the Glade, Lingston, Brightstead's site
-    const cx = Math.round((x - (tx0 * 1000 - 500)) / 4), cz = Math.round((z - (ty0 * 1000 - 500)) / 4)
-    for (let dz = -6; dz <= 6; dz++) for (let dx = -6; dx <= 6; dx++) if (dx * dx + dz * dz <= 36) { const k = (cz + dz) * W + cx + dx; img.data[k * 4] = 230; img.data[k * 4 + 1] = 50; img.data[k * 4 + 2] = 50 }
-  }
-  writeFileSync(`${out}/c-coast-map.png`, PNG.sync.write(img))
+    g.putImageData(im, 0, 0); g.fillStyle = '#e63232'
+    for (const [x, z] of pins) { g.beginPath(); g.arc((x - (tx0 * 1000 - 500)) / 4, (z - (ty0 * 1000 - 500)) / 4, 7, 0, Math.PI * 2); g.fill() }
+    return { land, url: c.toDataURL('image/png') }
+  }, idx.tiles, tx0, ty0, (Math.max(...txs) - tx0 + 1) * 250, (Math.max(...tys) - ty0 + 1) * 250, [[GREG.x, GREG.z], [-75, 140], [-1700, -1260], [450, -950]])
+  writeFileSync(`${out}/c-coast-map.png`, Buffer.from(drawn.url.split(',')[1], 'base64'))
+  const land = drawn.land
   const km2 = land * 16 / 1e6
   ok(Math.abs(km2 - 8) < 0.5 && idx.tiles.length >= 9, `w3. prod /open/wilds2: ${idx.tiles.length} tiles, land ${km2.toFixed(2)} km2 (map shot c-coast-map.png: the Texas outline, red = Greg, Glade, Lingston, Brightstead)`)
   await p.evaluate((x: number, z: number) => { const X = (window as any).__ather; X.tp(x, z, 0, 260); X.pin?.(true); X.look?.(0, -1.45) }, GREG.x + 150, GREG.z - 100)
