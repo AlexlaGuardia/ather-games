@@ -5,7 +5,7 @@
 // for their birth rune (play3d/birth-pick.ts). Later moves are prizes, never offered here.
 // ★ Never a gate a new keeper can get stuck in (hub 11-19): both rows start on a pick (the keeper's own one-rune word, the
 // pool's first ultimate), so Ready always works.
-// ⚠ WORDS: the title, row labels and button are PLACEHOLDERS for @lark (KIT_TEXT). Move names + effects are the registry's.
+// WORDS: the title, row labels and button are lark 12-03j SIGNED (KIT_TEXT). Move names + effects are the registry's.
 import { useState } from 'react'
 import { HearthFrame, HearthButton, H, hearthDisplay } from '../ui/hearth'
 import { creationOptions, saveBirthPick, type PickKind } from '../play3d/birth-pick'
@@ -13,11 +13,11 @@ import { getLoadout, setLoadout, gloveWith } from './shared/loadout'
 import { play as sfx } from './shared/sfx'
 import type { KeeperMove } from '../play3d/keeper-moves'
 
-/** ⚠ @lark placeholders (M407), plain functional labels */
+/** lark 12-03j SIGNED (athernyx 2900a91, CANON/game/shimmer-lines-batch-2026-12-03j.md § B, MAIN), word for word */
 export const KIT_TEXT = {
   title: 'Your moves',
-  tactical: 'Tactical · Q · held in your body',
-  signature: 'Signature · X · on your glove',
+  tactical: 'Tactical · Q · carried in your body',
+  signature: 'Signature · X · worn on your glove',
   ready: 'Ready',
 } as const
 

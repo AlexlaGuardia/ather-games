@@ -47,13 +47,17 @@ export const MOVE_CARD: Record<string, string> = {
   'gate': 'Bind two points into one and step through. Utility, not damage. The founded craft.',
   'healing-grove': 'A living sanctuary grown and tended. Everyone within is steadily restored.',
   // M406 s2: the six re-lettered ultimates read the ruled moves.md block (2026-12-03) word for word; @lark owes a pass
-  'cordon': 'Walls of bound light on every side. All metal within still locks to the caster. Containment, not a kill.',
-  'vein-puppet': 'Control through the iron in the blood. Still forbidden.',
+  // lark 12-03j SIGNED (athernyx 2900a91, CANON/game/shimmer-lines-batch-2026-12-03j.md § A, MAIN), word for word: cordon, vein-puppet,
+  // cyclone-cage (confirmed), monsoon-veil, living-fortress (new card), grey-arena ('Added at signing').
+  'cordon': 'Walls of bound light on every side. All metal within locks to the caster. Containment, not a kill.',
+  'vein-puppet': 'Control through the iron in the blood. Forbidden.',
   'firestorm': 'Burn wedded to chaos: a surgical inferno that takes one side of a street and leaves the other untouched.',
   'cyclone-cage': 'A fire tornado with sides. Shredding and burning within, unreachable from without.',
   'pillar-tomb': 'Pure Stone depth, no combination: pillars from below, walls from the sides, ceiling above. Sealed on all six faces.',
   'overpressure': "A shell over the keeper and everyone near them that mends itself out of what it stops. Impact is banked into the crystalline layer and paid back out as shell. Its cost is Gem's own law: one flaw and it shatters.",
-  'monsoon-veil': 'A storm fog that hides allies and strikes enemies inside it.',
+  'monsoon-veil': 'A storm fog that hides your allies and strikes the enemies inside it.',
+  'living-fortress': 'Crystal walls raised in seconds, humming with protective mana. Not a shield, a building.',
+  'grey-arena': 'A grey dome. Everything inside it slows and softens. Your side stands untouched.',
   'vaporscreen': "One mage's water flashed to steam by another's fire: a rolling screen that breaks line of sight.",
 }
 export const moveCardLine = (id: string, effect: string) => MOVE_CARD[id] ?? effect
