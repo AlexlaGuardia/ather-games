@@ -99,7 +99,7 @@ try {
     const { want, pickK, w } = await gradedLeg('G', tick0)
     ok(await pick(BURR_LABEL.look), 'G0b. "Have a look"'); await sleep(900)
     const t = await wareTiles()
-    ok(t.length === 4 && want.every(k => t.includes(k)), `G1. stall 0 = three standing rows + graded ${pickK} (${JSON.stringify(t)} vs ${JSON.stringify(want)})`)
+    ok(t.length === withShelf(want).length && want.every(k => t.includes(k)), `G1. stall 0 = three standing rows + graded ${pickK} (${JSON.stringify(t)} vs ${JSON.stringify(want)})`)
     const price = await p.evaluate(id => document.querySelector(`[data-camp-stall-grid] [data-shop-tile="${id}"] [data-tile-price]`)?.textContent ?? '', pickK)
     ok(price.includes(String(w.price)), `G2. ${itemDef(w.product.id).name} priced ${w.price} dewls (tile: ${price})`)
     await p.screenshot({ path: `${out}/graded-stall-1280.png` })
