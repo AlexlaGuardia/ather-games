@@ -28,7 +28,7 @@ import { CYCLE_MS } from '../voxel/clock'
 import { countItem, removeItems, type Inventory } from '../engine/inventory'
 import { RUNES } from './birth/runes.data'
 import { laneRunes } from './cast'
-import { KEEPER_MOVES, type KeeperMove } from './keeper-moves'
+import { KEEPER_MOVES, LIVE_KEEPER_MOVES, type KeeperMove } from './keeper-moves'
 import { TRADE_POOL, canRead, hasLearned, learn, tradeable, type Book } from './scroll-market'
 import { lettersOf, sellStones, STONE_SELL, VESSELS, type Letters, type Vessel } from './gems'
 import { grantVessel, seatCapOf, BAND_FOR_VESSEL, type VesselTier } from './vessels'
@@ -112,7 +112,7 @@ export function takeLesson(book: Book, owned: readonly string[], move: KeeperMov
 }
 
 /** every move a teacher could ever give — the rack's pool, restated as a guard-readable fact */
-export const TEACHABLE: readonly KeeperMove[] = KEEPER_MOVES.filter(tradeable)
+export const TEACHABLE: readonly KeeperMove[] = LIVE_KEEPER_MOVES.filter(tradeable)   // M406: never a shelved word
 
 // ══════════════════════════════════════════════════════════════════════════════════════════════
 // ⚠⚠ THE NAMES ARE `vesselRack*`, AND THE PREFIX IS LOAD-BEARING — THERE ARE TWO RACKS IN THIS SHOP.

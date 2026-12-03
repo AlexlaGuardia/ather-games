@@ -433,6 +433,31 @@ export const KEEPER_MOVES: KeeperMove[] = [
     needs: 'a second mage supplying the other rune' },
 ]
 
+// ── ★ THE VESSEL SHELF (M406, Alex 2026-12-03: "too many moves too soon") ─────────────────────────
+// Live TACTICALS = 17, one single-rune word per birth rune. Live ULTIMATES = the 12 on-lane ones (every
+// rune of the move in the birth rune's STATE). Everything below is SHELVED: HIDDEN, never deleted. The
+// registry above stays whole (it is canon's transcription and the canon gate reads it); the shelf only
+// decides what the game OFFERS: the move book's pages, learnable moves, the scroll rack, the teacher, the
+// Passage vessel rack, Gregory's starter and the word a found vessel is cut for.
+// ★ UN-SHELVING A MOVE = DELETE ITS ONE LINE HERE. Nothing else lists it.
+// ⚠ A SAVE THAT ALREADY HOLDS A SHELVED MOVE KEEPS IT CASTABLE (learned stays learned): the shelf is about
+// what is offered next, and a vessel on a keeper's wrist is CUT for its word, so swapping the word would
+// silently recut gear the keeper owns. `moveById` still resolves every id.
+export const SHELVED_MOVES: ReadonlySet<string> = new Set([
+  // tacticals (29): every two-rune word, plus the second single-rune word on Star and the Static one
+  'static-burst', 'flame-infusion',
+  'living-architecture', 'flash-freeze', 'fog-bank', 'drowning-grasp', 'glacial-path', 'lava-stride',
+  'flashpoint', 'forge-fist', 'heat-mirage', 'volcano-spike', 'ember-trail', 'crystal-barrage',
+  'grindstone', 'dust-lung', 'quake-step', 'shard-grenade', 'sandstorm-veil', 'overcharge', 'updraft',
+  'thunder-step', 'bolt-snipe', 'static-field', 'pressure-drop',
+  'emberglass', 'mending-thread', 'wind-shear', 'riptide',
+  // ultimates (7): the cross-state ones, FOR NOW (a Magii re-letter ruling brings six back; Flame Barrage stays)
+  'flame-barrage', 'healing-grove', 'cordon', 'vein-puppet', 'cyclone-cage', 'living-fortress', 'monsoon-veil',
+])
+export const isShelved = (id: string): boolean => SHELVED_MOVES.has(id)
+/** every move the game may OFFER (book pages, racks, teachers, drops). The registry minus the shelf. */
+export const LIVE_KEEPER_MOVES: readonly KeeperMove[] = KEEPER_MOVES.filter((m) => !SHELVED_MOVES.has(m.id))
+
 // ── Derived indexes (never hand-maintained) ────────────────────────────────────
 
 const RUNE_BY_ID = new Map<RuneId, Rune>(RUNES.map((r) => [r.id, r]))
@@ -445,9 +470,9 @@ const RUNE_BY_ID = new Map<RuneId, Rune>(RUNES.map((r) => [r.id, r]))
 const MOVE_BY_ID = new Map<string, KeeperMove>(KEEPER_MOVES.map((m) => [m.id, m]))
 export function moveById(id: string): KeeperMove | undefined { return MOVE_BY_ID.get(id) }
 
-/** Every registered move that names this rune. THE BOOK PAGE. Derived by inversion. */
+/** Every LIVE registered move that names this rune. THE BOOK PAGE. Derived by inversion (shelf hidden, M406). */
 export function movesForRune(runeId: RuneId): KeeperMove[] {
-  return KEEPER_MOVES.filter((m) => m.runes.includes(runeId))
+  return LIVE_KEEPER_MOVES.filter((m) => m.runes.includes(runeId))
 }
 
 /** The full book index: rune id → its moves. Includes runes with an empty list (see CANON_GAPS). */
@@ -456,7 +481,8 @@ export const MOVES_BY_RUNE: Record<RuneId, KeeperMove[]> = Object.fromEntries(
 )
 
 /** Runes that currently have NO registered keeper move — the coverage gap, surfaced not hidden. */
-export const RUNES_WITHOUT_MOVES: RuneId[] = RUNES.filter((r) => MOVES_BY_RUNE[r.id].length === 0).map((r) => r.id)
+// ⚠ Counted over the REGISTRY, not the shelf: this is canon's coverage, and a shelved move is still written.
+export const RUNES_WITHOUT_MOVES: RuneId[] = RUNES.filter((r) => !KEEPER_MOVES.some((m) => m.runes.includes(r.id))).map((r) => r.id)
 
 // ── Lanes: element row + state column ──────────────────────────────────────────
 //
@@ -506,7 +532,7 @@ export function knownMoves(owned: RuneId[]): KeeperMove[] {
 export function learnableMoves(owned: RuneId[]): KeeperMove[] {
   const reach = new Set(reachableRunes(owned))
   const known = new Set(knownMoves(owned).map((m) => m.id))
-  return KEEPER_MOVES.filter(
+  return LIVE_KEEPER_MOVES.filter(
     (m) => m.runes.length > 0 && !known.has(m.id) && m.runes.every((r) => reach.has(r)),
   )
 }

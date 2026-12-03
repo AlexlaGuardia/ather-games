@@ -42,7 +42,7 @@
  */
 import { keeperKey } from '@/lib/keeper-local'
 import { MAT } from '../voxel/depth'
-import { KEEPER_MOVES, type KeeperMove } from './keeper-moves'
+import { LIVE_KEEPER_MOVES, type KeeperMove } from './keeper-moves'
 import { ALL_BANDS, LANE_FOR_KIND, laneRunes } from './cast'
 import { lettersOf, VESSELS, type Vessel } from './gems'
 import { rawLoadout } from './loadout'
@@ -112,7 +112,7 @@ export function wordPool(kind: Vessel, tier: VesselTier, birth: string | null): 
   const band = ALL_BANDS[BAND_FOR_VESSEL[kind]]
   const lane = band ? LANE_FOR_KIND[band] : null
   const onIt = lane ? laneRunes(birth, lane) : new Set<string>()
-  return KEEPER_MOVES.filter(m => {
+  return LIVE_KEEPER_MOVES.filter(m => {   // M406: a found vessel is never cut for a shelved word
     if (m.tier !== band) return false
     if (m.birthExclusive && m.birthExclusive !== birth) return false
     const n = lettersOf(m, birth).length

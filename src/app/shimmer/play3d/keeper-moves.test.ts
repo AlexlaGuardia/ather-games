@@ -14,7 +14,7 @@
 import { castForMove } from './cast'
 import { RUNES } from './birth/runes.data'
 import {
-  KEEPER_MOVES, MOVES_BY_RUNE, RUNES_WITHOUT_MOVES,
+  KEEPER_MOVES, MOVES_BY_RUNE, RUNES_WITHOUT_MOVES, isShelved,
   lanesFor, reachableRunes, knownMoves, learnableMoves,
 } from './keeper-moves'
 
@@ -41,11 +41,14 @@ const runeIds = new Set(RUNES.map((r) => r.id))
 
 // 2. the index is derived, not hand-kept
 {
+  // M406 (the vessel shelf): the book indexes LIVE moves only. A shelved move is under NO rune; a live one
+  // is under exactly its runes. (Was: every registry move under its runes; the meaning moved with the shelf.)
   for (const m of KEEPER_MOVES) {
+    const listedUnder = RUNES.filter((r) => MOVES_BY_RUNE[r.id].some((x) => x.id === m.id)).map((r) => r.id)
+    if (isShelved(m.id)) { chk(`${m.name} (shelved) is on no book page`, listedUnder.length === 0, listedUnder.join()); continue }
     for (const r of m.runes) {
       chk(`${m.name} indexed under ${r}`, MOVES_BY_RUNE[r].some((x) => x.id === m.id))
     }
-    const listedUnder = RUNES.filter((r) => MOVES_BY_RUNE[r.id].some((x) => x.id === m.id)).map((r) => r.id)
     chk(`${m.name} appears under exactly its runes`,
       listedUnder.length === m.runes.length, `${listedUnder.join()} vs ${m.runes.join()}`)
   }
@@ -106,7 +109,9 @@ const runeIds = new Set(RUNES.map((r) => r.id))
   // tacticals so that *"every keeper-reachable rune owns at least one move written in that rune
   // alone"*, and Quickform is Manalic's. The pin is replaced by the stronger claim rather than
   // deleted: what mattered was never Manalic, it was that **no keeper opens their book on nothing.**
-  const emptyPage = RUNES.filter((r) => MOVES_BY_RUNE[r.id]?.length ? false : true).map((r) => r.name)
+  // M406: over the BIRTHABLE runes. Since the shelf, Dust and Vapor (lost state, never born) have only
+  // shelved words, so their live page is empty; nobody can be born to open it.
+  const emptyPage = RUNES.filter((r) => !r.lostState && !MOVES_BY_RUNE[r.id]?.length).map((r) => r.name)
   chk('★ every rune owns at least one move written in that rune alone', emptyPage.length === 0, emptyPage.join())
 }
 

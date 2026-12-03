@@ -44,7 +44,7 @@
 // So each cycle deals independently from the whole pool: what leaves WILL return. The oracle
 // asserts it over a year of cycles rather than trusting the shuffle.
 
-import { KEEPER_MOVES, knownMoves, type KeeperMove } from './keeper-moves'
+import { KEEPER_MOVES, LIVE_KEEPER_MOVES, knownMoves, type KeeperMove } from './keeper-moves'
 import { CYCLE_MS } from '../engine/day-cycle'
 
 /** What a keeper has actually learned — move ids, order irrelevant. The new half of the model. */
@@ -90,7 +90,7 @@ export function tradeable(m: KeeperMove): boolean {
 }
 
 /** Every scroll that could ever appear down here. Pool, not rack. */
-export const TRADE_POOL: readonly KeeperMove[] = KEEPER_MOVES.filter(tradeable)
+export const TRADE_POOL: readonly KeeperMove[] = LIVE_KEEPER_MOVES.filter(tradeable)   // M406: the shelf is never stocked
 
 // ── price ───────────────────────────────────────────────────────────────────────────────────────
 // Build-side by canon's own boundary note. The shape says something true rather than being a

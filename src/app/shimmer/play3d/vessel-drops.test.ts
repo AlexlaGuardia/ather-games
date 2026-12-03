@@ -14,7 +14,7 @@ import {
 import { loadStowed, isFloor, grantVessel, MAX_PER_KIND, seatCapOf, BAND_FOR_VESSEL, VESSEL_NOUN } from './vessels'
 import { lettersOf, isBodyHeld, VESSELS } from './gems'
 import { ALL_BANDS, LANE_FOR_KIND, laneRunes } from './cast'
-import { KEEPER_MOVES } from './keeper-moves'
+import { KEEPER_MOVES, LIVE_KEEPER_MOVES } from './keeper-moves'
 import { ELEMENTS, runesOf } from './birth/runes.data'
 import { setBirthRune, grantRune, saveRuneInventory, EMPTY_INVENTORY } from './rune-inventory'
 import { MAT } from '../voxel/depth'
@@ -69,12 +69,14 @@ ok(KEEPER_KEYS.includes(TRIALS_KEY), 'the trial ledger key is registered per kee
   let pick: { birth: string; ready: string; stretch: string } | null = null
   for (const e of ELEMENTS) for (const r of runesOf(e.id)) {
     const lane = laneRunes(r.id, 'element')
-    const pool = KEEPER_MOVES.filter(m => m.tier === 'tactical' && !isBodyHeld(m, r.id) && !m.birthExclusive && m.runes.every(x => lane.has(x)))
+    // M406: over the LIVE words (the shelf took every two-rune tactical), so a stretch word is a one-letter
+    // word in a rune the keeper does not hold yet. Same claim: "some of which they grow into".
+    const pool = LIVE_KEEPER_MOVES.filter(m => m.tier === 'tactical' && !isBodyHeld(m, r.id) && !m.birthExclusive && m.runes.every(x => lane.has(x)))
     const ready = pool.find(m => m.runes.length === 1)
-    const stretch = pool.find(m => m.runes.length === 2 && ready && !m.runes.includes(ready.runes[0]!))
+    const stretch = pool.find(m => ready && m.id !== ready.id && !m.runes.includes(ready.runes[0]!))
     if (ready && stretch) { pick = { birth: r.id, ready: ready.id, stretch: stretch.id }; break }
   }
-  ok(!!pick, `fixture: a birth with a ready one-letter word and a stretch two-letter word on its element lane (${pick ? `${pick.birth}: ${pick.ready} / ${pick.stretch}` : 'none'})`)
+  ok(!!pick, `fixture: a birth with a ready one-letter word and a stretch word on its element lane (${pick ? `${pick.birth}: ${pick.ready} / ${pick.stretch}` : 'none'})`)
   if (pick) {
     const { birth, ready, stretch } = pick
     const readyRune = KEEPER_MOVES.find(m => m.id === ready)!.runes[0]!
