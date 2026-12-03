@@ -18,7 +18,7 @@ import { gunzipSync } from 'node:zlib'
 import { makeRegion, type RegionMeta } from '../src/app/shimmer/open/region'
 import { cachedPlan } from '../src/app/shimmer/open/foot-solids'
 import { shopDoorPoint } from '../src/app/shimmer/open/towns/shop-door'
-import { cartBuy } from './lib/shop-cart.mts'
+import { cartBuy, cartAdd, cartCheckout } from './lib/shop-cart.mts'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), leg = flag('--leg', 'all')
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
@@ -101,12 +101,21 @@ try {
     const tiles = await p.evaluate(() => [...document.querySelectorAll('[data-shop-tile]')].map(e => e.getAttribute('data-shop-tile')!))
     const buyTile = async (id: string) => { await k.click(`[data-shop-tile="${id}"]`); await sleep(400); return cartBuy(p) }
     const first = tiles.includes('iron_lantern') ? 'iron_lantern' : tiles[0]
+    // M381: the basket refuses a full bag in two places: Add to basket goes off at MAX 0 (silent), and a line pushed past the room is
+    // refused at Pay (shop-deny, nothing moves). One free slot is left in this bag: put the dearest-room ware in, push its line up, Pay.
+    const pushed = async (id: string) => { await k.click(`[data-shop-tile="${id}"]`); await sleep(400)
+      if (!(await cartAdd(p))) return false
+      for (let i = 0; i < 40; i++) { await p.evaluate(() => { const b = document.querySelector<HTMLButtonElement>('[data-cart-line] [data-qty-inc]'); if (b && !b.disabled) { b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); b.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })) } }); await sleep(60) }
+      return cartCheckout(p) }
+    const b0 = await k.n('shop-buy')
+    let denied = false
+    for (const id of tiles) { if (await k.heard('shop-deny', () => pushed(id), 9000)) { denied = (await k.n('shop-buy')) === b0; break }
+      await p.evaluate(() => document.querySelector<HTMLButtonElement>('[data-cart-remove]')?.click()); await sleep(200) }
+    ok(denied, 'a basket the bag cannot hold: shop-deny at Pay (and no shop-buy)')
+    await p.evaluate(() => document.querySelector<HTMLButtonElement>('[data-cart-remove]')?.click()); await sleep(300)
     const d0 = await k.n('shop-deny')
     ok(await k.heard('shop-buy', () => buyTile(first)), `a buy (${first}) with room: shop-buy`)
     ok((await k.n('shop-deny')) === d0, '  ...and not shop-deny')
-    let denied = false
-    for (const id of [...tiles.filter(t => t !== first), first]) { const b0 = await k.n('shop-buy'); if (await k.heard('shop-deny', () => buyTile(id), 3000)) { denied = (await k.n('shop-buy')) === b0; break } }
-    ok(denied, 'a buy with the bag full: shop-deny (and no shop-buy)')
     console.log('A played:', JSON.stringify(await k.P()))
     ok(errs.length === 0, `A: 0 page errors${errs.length ? ': ' + errs.join(' | ') : ''}`)
     await p.close()
