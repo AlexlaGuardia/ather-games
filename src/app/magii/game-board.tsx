@@ -19,7 +19,7 @@ import { getMagiiAudio } from './lib/audio'
 import { getSpiritImage, getRuneImage } from './lib/card-art'
 import { CardBack2, BACK_DIMS, CardFace2, useCards2 } from './card-face2'
 import { PhoneTable } from './phone-table'
-import { sortHandIntoSets, layoutHand } from './lib/hand-groups'
+import { sortHandIntoSets, layoutHand, choiceSlotIdx, handIdxWithoutChoice } from './lib/hand-groups'
 import { tallyAt } from './lib/feel2'
 
 // --- Hand sorting: lib/hand-groups sortHandIntoSets (M387: set stacks, then partial-group stacks (s1b), then true singles) ---
@@ -324,19 +324,28 @@ function PlayerArea({
   const discardTop = player.discardPile.length > 0
     ? player.discardPile[player.discardPile.length - 1]
     : null
-  const melds = sortHandIntoSets(player.hand)
+  // M388 (Alex 12-03): the drawn / picked card (the engine pushes it 9th) waits in the CHOICE SLOT, centred between
+  // the table pile and the hand; it is not in the hand until you discard a hand card instead of it.
+  const pendingIdx = choiceSlotIdx(player.hand.length, isDiscardPhase)
+  const handIdx = handIdxWithoutChoice(player.hand.length, pendingIdx)
+  const pendCard = pendingIdx !== null ? player.hand[pendingIdx] : null
+  const melds = sortHandIntoSets(player.hand, handIdx)
   const activeSetTypes = [...new Set(melds.stacks.map(g => g.set).filter(Boolean))] as ('triad' | 'spectrum')[]
   // M368 s2: phones hold the full-size card too (the 56 px one was too small to read or tap); the fan overlaps more.
   const cardSize = 'md'
   const handComplete = isDiscardPhase && canCallMagii(player)
 
-  // Tap-to-lift, tap-again-to-discard (works on touch + mouse).
+  // Tap-to-lift, tap-again (or the Discard button) to discard (works on touch + mouse).
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null)
   useEffect(() => { setSelectedIdx(null) }, [player.hand.length, isDiscardPhase])
+  const confirmDiscard = (originalIdx: number) => {
+    if (!isDiscardPhase) return
+    onDiscard(originalIdx)
+    setSelectedIdx(null)
+  }
   const handleCardClick = (originalIdx: number) => {
     if (isDiscardPhase && selectedIdx === originalIdx) {
-      onDiscard(originalIdx)
-      setSelectedIdx(null)
+      confirmDiscard(originalIdx)
     } else {
       setSelectedIdx(prev => (prev === originalIdx ? null : originalIdx))
     }
@@ -351,9 +360,9 @@ function PlayerArea({
   return (
     <div className="flex flex-col items-center gap-2 md:gap-4 w-full">
       {/* Discard pile + status area */}
-      <div className="flex items-end gap-3 md:gap-6">
+      <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-3 md:gap-6 w-full">
         {/* Your discard pile */}
-        <div className="flex flex-col items-center gap-1" data-testid="magii-my-discard" data-count={player.discardPile.length}>
+        <div className="flex flex-col items-center gap-1 justify-self-end" data-testid="magii-my-discard" data-count={player.discardPile.length}>
           <span className="text-[9px] text-text-faint/40 font-display">Discard</span>
           {discardTop ? (
             <Card card={discardTop} size="sm" />
@@ -362,8 +371,26 @@ function PlayerArea({
           )}
         </div>
 
-        {/* Turn prompts + Call Magii */}
-        <div className="flex flex-col items-center gap-1.5 min-w-[80px] md:min-w-[140px]">
+        {/* M388 choice slot: centred, the space held even when empty so the hand does not jump on a draw */}
+        <div className="flex flex-col items-center gap-1" data-testid="m376-pending-slot" style={{ width: cardW, minHeight: cardH + 18 }}>
+          <span className="text-[9px] text-gold/60 font-display tracking-wider uppercase">{pendCard ? 'Pending' : '\u00a0'}</span>
+          {pendCard ? (
+            <div data-testid="magii-pending-card" data-card={pendCard.id}
+              className={`relative magii-card-enter transition-all duration-150 ease-out ${selectedIdx === pendingIdx ? '-translate-y-3 scale-[1.08]' : 'hover:-translate-y-1'}`}>
+              <Card card={pendCard} size={cardSize} selected={selectedIdx === pendingIdx} onClick={() => handleCardClick(pendingIdx!)} />
+              {selectedIdx === pendingIdx && (
+                <div className="absolute -top-5 left-1/2 -translate-x-1/2 z-40 pointer-events-none whitespace-nowrap">
+                  <span className="text-[9px] font-display text-gold bg-black/70 px-1.5 py-0.5 rounded">tap to discard</span>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="rounded-md border border-dashed border-white/5" style={{ width: cardW, height: cardH }} />
+          )}
+        </div>
+
+        {/* Turn prompts + Call Magii (+ M388 Discard) */}
+        <div className="flex flex-col items-center gap-1.5 min-w-[80px] md:min-w-[140px] justify-self-start">
           {isDrawPhase && !npcProcessing && (
             <span className="text-[11px] text-gold/60 font-display animate-pulse">Draw a card...</span>
           )}
@@ -381,6 +408,12 @@ function PlayerArea({
               >
                 Call Magi
               </button>
+              {selectedIdx !== null && (
+                <button data-testid="m388-discard" onClick={() => confirmDiscard(selectedIdx)}
+                  className="px-5 py-2 md:px-4 md:py-1.5 rounded-lg font-display font-bold text-sm bg-black/50 border border-gold/50 text-gold hover:brightness-110">
+                  Discard
+                </button>
+              )}
               <span className="text-[10px] text-text-faint/50 font-display">
                 {handComplete ? 'complete — or push for more' : 'or discard a card'}
               </span>
@@ -392,7 +425,7 @@ function PlayerArea({
       {/* Your Hand — fanned, overlapping, lifts on hover/tap */}
       <div className="flex flex-col items-center gap-1.5 w-full">
         <span className="text-[9px] text-text-faint/30 font-display tracking-widest uppercase">
-          Your Hand ({player.hand.length})
+          Your Hand ({handIdx.length})
         </span>
         <div className="relative" data-testid="m387-hand" style={{ width: lay.width, height: cardH + 2 * STEP_Y, marginTop: 24 }}>
           {/* a set's colour bar; a partial group (M387 s1b, set null) gets the marker but no bar */}

@@ -159,3 +159,14 @@ export function layoutHand(sort: HandSort, cardW: number): { slots: HandSlot[]; 
   })
   return { slots, width: x }
 }
+
+/** M388 CHOICE SLOT: the hand index of the card waiting in the slot (the drawn / picked card, which the engine always
+ *  pushes 9th), or null when nothing waits (not your discard phase, or the hand is not 9). */
+export function choiceSlotIdx(handLen: number, isDiscardPhase: boolean): number | null {
+  return isDiscardPhase && handLen === 9 ? 8 : null
+}
+
+/** M388: the hand indices that show IN the hand (every card but the one in the choice slot). */
+export function handIdxWithoutChoice(handLen: number, choice: number | null): number[] {
+  return [...Array(handLen).keys()].filter(i => i !== choice)
+}

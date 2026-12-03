@@ -5,10 +5,10 @@
 //   - your name + an avatar card top-left, a menu button top-right
 //   - the three other discards around the table: across at the top, the two sides drawn landscape
 //   - your discard in the middle, low
-//   - the PENDING slot lower-left: the card you drew / picked waits there (engine-wise it is the
-//     9th card, which the engine always pushes last), not in your hand. Tap a hand card or the
-//     pending card twice to discard it; Call Magi tallies all nine. Before you draw, the slot is
-//     the deck (tap to draw).
+//   - the CHOICE (pending) slot, M388: centred above the hand, below your pile: the card you drew / picked
+//     waits there (engine-wise it is the 9th card, which the engine always pushes last), not in your hand.
+//     One tap lifts a card; a second tap or the Discard button discards it; Call Magi tallies all nine.
+//     The deck sits lower-left (tap to draw).
 //   - your hand along the bottom as melds (M387, lib/hand-groups sortHandIntoSets): every complete set
 //     (the game's own set rule) is a stack of three, half its top card and a quarter of each card under it
 //     showing; then (s1b) every partial group (2+ cards of one element + rune, not a set yet) stacks the same
@@ -17,7 +17,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 import type { GameState, Player } from './lib/engine'
 import { canCallMagii, getAvailableDiscardPiles } from './lib/engine'
-import { sortHandIntoSets, layoutHand, handUnits } from './lib/hand-groups'
+import { sortHandIntoSets, layoutHand, handUnits, choiceSlotIdx, handIdxWithoutChoice } from './lib/hand-groups'
 import { Card } from './game-board'
 import { CardBack2, useCards2 } from './card-face2'
 import { parseFeel2, pendingSource, buzz } from './lib/feel2'
@@ -165,8 +165,8 @@ export function PhoneTable({
   const [leftS, acrossS, rightS] = [1, 2, 3].map(k => (seat + k) % 4)
 
   // the drawn / picked card is the 9th, which the engine always pushes last
-  const pendingIdx = isDiscardPhase && me.hand.length === 9 ? 8 : null
-  const handIdx = useMemo(() => me.hand.map((_, i) => i).filter(i => i !== pendingIdx), [me.hand, pendingIdx])
+  const pendingIdx = choiceSlotIdx(me.hand.length, isDiscardPhase)
+  const handIdx = useMemo(() => handIdxWithoutChoice(me.hand.length, pendingIdx), [me.hand.length, pendingIdx])
   const melds = useMemo(() => sortHandIntoSets(me.hand, handIdx), [me.hand, handIdx])
   const groups = melds.stacks
 
@@ -180,16 +180,20 @@ export function PhoneTable({
   // feel2: where the discarded card left from (it flies to your pile), and the pending card that joins the hand
   const discardFrom = useRef<Pt | null>(null)
   const joinFrom = useRef<{ id: string; pt: Pt | null } | null>(null)
+  // M388 (Alex 12-03): one tap only SELECTS (lifts); the second tap on the same card, or the Discard button, confirms.
+  const confirmDiscard = (i: number) => {
+    if (!isDiscardPhase) return
+    if (feel2) {
+      const q = (x: string) => document.querySelector(x)
+      discardFrom.current = centre(i === pendingIdx ? q('[data-testid="magii-pending-card"]') : q(`[data-testid="magii-hand-card"][data-idx="${i}"]`))
+      joinFrom.current = i !== pendingIdx && pendCard ? { id: pendCard.id, pt: centre(q('[data-testid="magii-pending-card"]')) } : null
+      buzz(14)
+    }
+    onDiscard(i); setSel(null)
+  }
   const tapCard = (i: number) => {
-    if (isDiscardPhase && sel === i) {
-      if (feel2) {
-        const q = (x: string) => document.querySelector(x)
-        discardFrom.current = centre(i === pendingIdx ? q('[data-testid="magii-pending-card"]') : q(`[data-testid="magii-hand-card"][data-idx="${i}"]`))
-        joinFrom.current = i !== pendingIdx && pendCard ? { id: pendCard.id, pt: centre(q('[data-testid="magii-pending-card"]')) } : null
-        buzz(14)
-      }
-      onDiscard(i); setSel(null)
-    } else {
+    if (isDiscardPhase && sel === i) confirmDiscard(i)
+    else {
       if (feel2) {
         buzz(6)
         setFanId(i === pendingIdx ? null : me.hand[i].id)
@@ -225,7 +229,8 @@ export function PhoneTable({
   const slotOf = new Map(lay.slots.map((sl, n) => [sl.i, { ...sl, n }]))
   const HAND_H = 104 // visible height of the hand band; the cards run ~20 px off the bottom
 
-  const DISC_W = 64, PEND_W = 74
+  const DISC_W = 64, PEND_W = 74, DECK_W = 64
+  const PEND_LIFT = 34 // the choice slot's gap above the hand band: clears a lifted hand card's top half
   const pendCard = pendingIdx !== null ? me.hand[pendingIdx] : null
   // feel2: a taken discard flies in from its seat; a deck draw flips over in place
   const pendSrc = feel2 && pendCard ? pendingSource(prevTops.current, pendCard.id, seat) : null
@@ -255,7 +260,7 @@ export function PhoneTable({
     <div className="magii-table fixed inset-0 z-40 overflow-hidden" data-testid="m376-phone-table" data-feel2={feel2 ? '1' : undefined}
       onClick={feel2 ? e => {
         // tap away from the cards = the fan folds back and nothing stays picked
-        if ((e.target as HTMLElement).closest('[data-testid="magii-hand-card"],[data-testid="magii-pending-card"]')) return
+        if ((e.target as HTMLElement).closest('[data-testid="magii-hand-card"],[data-testid="magii-pending-card"],[data-testid="m388-discard"]')) return
         setFanId(null); setSel(null)
       } : undefined}>
       {feel2 && <style>{F2_CSS}</style>}
@@ -320,7 +325,7 @@ export function PhoneTable({
 
       {/* your discard, centre-low */}
       <div className="absolute flex flex-col items-center gap-1" data-testid="magii-my-discard" data-count={me.discardPile.length}
-        style={{ left: '50%', transform: 'translateX(-50%)', bottom: HAND_H + 150 }}>
+        style={{ left: '50%', transform: 'translateX(-50%)', bottom: HAND_H + PEND_LIFT + 136 }}>
         <span className="text-[9px] text-text-faint/50 font-display">Your discard</span>
         {me.discardPile.length ? (
           <FlyIn on={feel2} k={me.discardPile.at(-1)!.id} from={discardFrom.current}>
@@ -333,14 +338,24 @@ export function PhoneTable({
         )}
       </div>
 
-      {/* PENDING: the drawn card waits here; before you draw it is the deck */}
-      <div className="absolute flex flex-col items-start gap-1 z-10" data-testid="m376-pending-slot" style={{ left: 14, bottom: HAND_H + 22 }}>
-        <span className="text-[9px] text-text-faint/60 font-display tracking-wider uppercase">
-          {pendCard ? 'Pending' : isDrawPhase ? 'Draw' : 'Deck'}
-        </span>
-        {pendCard ? (
+      {/* the deck, lower-left: tap to draw */}
+      <div className="absolute flex flex-col items-start gap-1 z-10" data-testid="m388-deck" style={{ left: 14, bottom: HAND_H + 22 }}>
+        <span className="text-[9px] text-text-faint/60 font-display tracking-wider uppercase">{isDrawPhase ? 'Draw' : 'Deck'}</span>
+        <button data-testid="magii-draw" onClick={onDrawDeck} disabled={!isDrawPhase || state.deck.length === 0}
+          className={`relative rounded-md ${isDrawPhase ? 'ring-2 ring-gold/60 magii-glow' : 'opacity-60'}`}>
+          <DeckBack w={DECK_W} />
+          <span className="absolute inset-x-0 bottom-1 text-center text-[10px] text-text-faint">{state.deck.length}</span>
+        </button>
+      </div>
+
+      {/* M388 CHOICE SLOT (Alex 12-03): the drawn / picked card waits here, floating above the hand, centred between the
+          hand and your pile; it is not in the hand until you discard a hand card instead of it */}
+      {pendCard && (
+        <div className="absolute flex flex-col items-center gap-1 z-10" data-testid="m376-pending-slot"
+          style={{ left: '50%', transform: 'translateX(-50%)', bottom: HAND_H + PEND_LIFT }}>
+          <span className="text-[9px] text-gold/70 font-display tracking-wider uppercase">Pending</span>
           <div data-testid="magii-pending-card" data-card={pendCard.id}
-            className={`relative ${feel2 ? 'f2-spring' : 'transition-transform duration-150'} ${sel === pendingIdx ? (feel2 ? '-translate-y-4 scale-105' : '-translate-y-3') : ''}`}>
+            className={`relative ${feel2 ? 'f2-spring' : 'transition-transform duration-150'} ${sel === pendingIdx ? (feel2 ? '-translate-y-3 scale-105' : '-translate-y-2') : ''}`}>
             <FlyIn on={feel2} k={pendCard.id} flip={pendFrom === null} from={pendFrom}>
               <ScaledCard w={PEND_W} solid={feel2}><Card card={pendCard} size="md" selected={sel === pendingIdx} onClick={() => tapCard(pendingIdx!)} /></ScaledCard>
             </FlyIn>
@@ -348,16 +363,10 @@ export function PhoneTable({
               <span className="absolute -top-5 left-1/2 -translate-x-1/2 text-[9px] font-display text-gold bg-black/70 px-1.5 py-0.5 rounded whitespace-nowrap pointer-events-none">tap to discard</span>
             )}
           </div>
-        ) : (
-          <button data-testid="magii-draw" onClick={onDrawDeck} disabled={!isDrawPhase || state.deck.length === 0}
-            className={`relative rounded-md ${isDrawPhase ? 'ring-2 ring-gold/60 magii-glow' : 'opacity-60'}`}>
-            <DeckBack w={PEND_W} />
-            <span className="absolute inset-x-0 bottom-1 text-center text-[10px] text-text-faint">{state.deck.length}</span>
-          </button>
-        )}
-      </div>
+        </div>
+      )}
 
-      {/* prompts + Call Magi, right of the pending slot */}
+      {/* prompts + Call Magi + Discard, lower-right */}
       <div className="absolute right-3 z-10 flex flex-col items-end gap-1" style={{ bottom: HAND_H + 34 }}>
         {isDrawPhase && !npcProcessing && (
           <span className="text-[12px] text-gold/70 font-display animate-pulse">Draw, or take a lit discard</span>
@@ -369,6 +378,12 @@ export function PhoneTable({
                 ${handComplete ? 'bg-gold text-black shadow-lg shadow-gold/30 magii-glow' : 'bg-black/40 border border-white/10 text-text-faint'}`}>
               Call Magi
             </button>
+            {sel !== null && (
+              <button data-testid="m388-discard" onClick={() => confirmDiscard(sel)}
+                className="px-5 py-2 rounded-lg font-display font-bold text-sm bg-black/60 border border-gold/50 text-gold">
+                Discard
+              </button>
+            )}
             <span className="text-[10px] text-text-faint/60 font-display">
               {handComplete ? 'complete, or push for more' : 'or discard a card'}
             </span>
