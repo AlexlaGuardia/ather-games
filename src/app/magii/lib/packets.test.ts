@@ -39,7 +39,8 @@ ok(hits.size === POOL.length && [...hits.values()].every(h => h > each * 0.85 &&
 
 // the odds line names the real numbers
 const line = oddsLine()
-ok(line.includes('Shimmer 2%') && line.includes('Gleam 10%') && line.includes('plain 88%') && line.includes(`${POOL.length}`), `odds line: ${line}`)
+ok(line.includes('Shimmer 1%') && line.includes('Gleam 6%') && line.includes('plain 93%')
+  && PACKET.odds.gleam === 0.06 && PACKET.odds.shimmer === 0.01 && line.includes(`${POOL.length}`), `odds line: ${line}`)
 
 console.log(failures ? `\n${failures} FAILED, ${passes} passed` : `\nALL PASS (${passes})`)
 process.exit(failures ? 1 : 0)

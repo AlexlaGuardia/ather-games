@@ -7,7 +7,7 @@
 //
 // ★ PACKET is the ONE config: price, cards per packet, finish odds. Placeholder numbers (build call, Alex to tune):
 //   price 25 Marks sits between a free table (every seat leaves with 10) and the 50 buy-in, so two or three free tables
-//   buy one packet; 5 cards; per card gleam 1 in 10, shimmer 1 in 50.
+//   buy one packet; 5 cards; per card gleam 6%, shimmer 1% (Alex 12-03 'rarer variants'; was 10% / 2%).
 // Run: npx tsx src/app/magii/lib/packets.test.ts
 import { COLLECTIONS, type Element } from './data'
 import type { Rng } from './rng'
@@ -21,7 +21,7 @@ export const PACKET = {
   /** cards in one packet */
   cards: 5,
   /** chance per card of each special finish; plain is the rest */
-  odds: { gleam: 0.10, shimmer: 0.02 },
+  odds: { gleam: 0.06, shimmer: 0.01 },
 } as const
 
 export interface PoolCard { id: string; element: Element; rune: string; spirit: string }
