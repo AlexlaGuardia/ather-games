@@ -93,9 +93,11 @@ const isCheck = (n: string) => n.startsWith('check:')
 
 /** ox, oz = the tile's centre in world coords (a Wilds tile: tx/ty * TILE_M; the Glade's tile: its own centre). `voidV` (Glade):
  *  vertices that are NOT ground: heightAt answers NaN there, so the brush skips them, and Fly drops their triangles. */
-interface Base { meta: WildsMeta; tx: number; ty: number; ox: number; oz: number; h: Float32Array; voided?: Uint8Array; voidV?: Uint8Array }
+interface Base { meta: WildsMeta; tx: number; ty: number; ox: number; oz: number; h: Float32Array; voided?: Uint8Array; voidV?: Uint8Array; voidDrop?: Float32Array }
 // M260 s3: the Water brush, said plainly on the dash map (Alex 11-29: "i cant work out the water terrain tool")
 const DASH_WATER_HINT = `Click inside a dug hollow to fill it to the rim. On open sand, drag to paint a pool. The water stands ${DASH_POOL_DEPTH} m over the sand where you first click; lower ground fills deeper, higher ground stays dry (pale blue). New pool starts a new level. It shows in Fly, the test run and the race. Undo takes it back.`
+// M408 (Alex 12-03 "an elevated pond ... nothing in fly"): the Water brush on the other maps, said plainly (owner-only editor text, M367 ruling)
+const WATER_HINT = 'Pick, then click the rim to set the level (or your first click sets ground + 1 m). Brush inside a carved hollow: it fills wherever the level stands above the ground; higher ground stays dry. It shows in Fly and in the game. New pool starts a new level. A pond edge over lower water falls by itself.'
 const waterTag = (lv: number, h: number) => lv > h ? `water ${lv.toFixed(1)} m · ${(lv - h).toFixed(1)} m deep` : `water ${lv.toFixed(1)} m · dry here`
 type Tool = Brush | 'water' | 'dry' | 'falls' | 'void' | 'zone' | 'place' | 'nodes' | 'settle' | 'spray' | 'paint'
 const TOOLS: Tool[] = [...BRUSHES, 'water', 'dry', 'falls', 'void', 'zone', 'nodes', 'settle', 'spray', 'paint']   // M260 s1: 'spray' = the Dash course's can (dash map only)
@@ -356,7 +358,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
     Promise.all(need.map(async n => {
       const W = await loadWilds(n, WBASE, zonesOf(W0, n), W0.clear, W0.roads, W0.voids, null)
       const t = W0.byName.get(n)!
-      bases.current.set(n, { meta: W.meta, tx: t.tx, ty: t.ty, ox: t.tx * TILE_M, oz: t.ty * TILE_M, h: W.h, voided: W.voided })
+      bases.current.set(n, { meta: W.meta, tx: t.tx, ty: t.ty, ox: t.tx * TILE_M, oz: t.ty * TILE_M, h: W.h, voided: W.voided, voidDrop: W.voidDrop })   // M408: + the pit depth (Fly darkens the cliff, masks the sea)
     })).then(() => { if (!dead) { setStatus(''); setReady(true); setRev(r => r + 1) } })
       .catch(err => { if (!dead) setStatus(`parse failed: ${String(err)}`) })
     return () => { dead = true }
@@ -904,7 +906,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
             </div>
           )}
           {/* the 3x3 ring only: bases caches every tile opened this session (builder-fly-check saw 18 meshes after two tiles) */}
-          <BuilderFly tiles={[...bases.current.entries()].filter(([, b]) => Math.abs(b.tx - B.tx) <= 1 && Math.abs(b.ty - B.ty) <= 1).map(([name, b]): FlyTile => ({ name, ox: b.ox, oz: b.oz, nx: b.meta.nx, nz: b.meta.nz, cell: b.meta.cell, sizeX: b.meta.sizeX, sizeZ: b.meta.sizeZ, h: b.h, waterY: b.meta.waterY, voidV: b.voidV, noSea: solo, full: solo, sand: dash }))}
+          <BuilderFly tiles={[...bases.current.entries()].filter(([, b]) => Math.abs(b.tx - B.tx) <= 1 && Math.abs(b.ty - B.ty) <= 1).map(([name, b]): FlyTile => ({ name, ox: b.ox, oz: b.oz, nx: b.meta.nx, nz: b.meta.nz, cell: b.meta.cell, sizeX: b.meta.sizeX, sizeZ: b.meta.sizeZ, h: b.h, waterY: b.meta.waterY, voidV: b.voidV, noSea: solo, full: solo, sand: dash, wilds: !solo && !nyx, voidDrop: b.voidDrop, voided: b.voided }))}
             deltas={n => (dashSwim && n === DASH_LAYER_TILE ? dashSwim.ground ?? undefined : edits.current[n])} rev={rev + swimN.current * 100000} tileRev={tileRev} heightAt={heightAt} radius={radius} focus={glade ? GLADE_FOCUS : { x: B.ox, z: B.oz }}
             onBegin={beginAt} onMove={moveAt} onEnd={endStroke} lockLook={lockLook} onLock={setLocked} overlay={flyOv} parts={flyParts} pool={glade}
             place={canPlace ? place.api : undefined} placing={placing} fixed={glade}
@@ -1044,7 +1046,8 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
           {brush === 'flatten' && <div className="text-[11px] text-white/45 mt-1">levels to the height under your first click</div>}
           {brush === 'zone' && <div className="text-[11px] text-white/45 mt-1" data-testid="zone-hint">drag a building zone: the ground inside levels to the height under your first click, the edge blends over {ZONE_BLEND_M} m. Click a zone to tag or delete it. Delete puts the ground back (undo does not reach past a zone). {zones.length} zone{zones.length === 1 ? '' : 's'} on this map.</div>}
           {dash && brush === 'water' && <div className="text-[11px] text-sky-200/80 mt-1" data-testid="water-hint">{DASH_WATER_HINT}</div>}
-          {(brush === 'water' || brush === 'dry') && !(dash && brush === 'water') && <div className="text-[11px] text-white/45 mt-1">{brush === 'water' ? 'paints water at the level below; it fills wherever the level stands above the ground (carve a bowl, paint = a lake). A pond edge over lower water falls by itself.' : 'removes painted water and waterfall lines under the brush'}</div>}
+          {!dash && brush === 'water' && <div className="text-[11px] text-sky-200/80 mt-1" data-testid="water-hint">{WATER_HINT}</div>}
+          {brush === 'dry' && <div className="text-[11px] text-white/45 mt-1">removes painted water and waterfall lines under the brush</div>}
           {brush === 'falls' && <div className="text-[11px] text-white/45 mt-1">drag along a cliff edge: water springs out of it and falls to the lower side, onto painted water if there is some</div>}
           {brush === 'falls' && <label className="flex flex-col gap-1 mt-2"><span className="text-[10px] uppercase tracking-[0.18em] text-white/40">Fall width <span className="tabular-nums text-white/80 normal-case tracking-normal">{fallW.toFixed(1)}</span></span><input type="range" min={0.4} max={6} step={0.1} value={fallW} onChange={e => setFallW(+e.target.value)} /></label>}
         </div>

@@ -32,6 +32,9 @@ import { isPlace } from '../../world/builder-props'
 import { PlaceLayer, GladeFixed, useCentre, aimed, type PlaceApi } from './place-mode'   // M153 s1a
 import { zonePartBoxes, type ZonePart } from '../../open/ather/zone-parts'
 import { WalkTest, CostProbe, CostMeter } from './walk-test-view'   // M87: walk test + cost meter
+import { FlyWildsWater } from './fly-wilds-water'   // M408: the Wilds maps' water + voids, the game's own meshes
+import { VOID_FLOOR, CLIFF_BLACK } from '../../open/ather/void-look'
+import { FALLS_PREFIX } from '../../open/ather/wilds-edits'
 import { ScaleAvatar } from './scale-avatar'   // M400: the keeper standing on the ground, a size reference (click to move)
 import type { Sample } from './cost-meter'
 import type { Walk } from './walk-test'
@@ -44,7 +47,10 @@ export interface FlyTile { name: string; ox: number; oz: number; nx: number; nz:
   /** M260 s3 (the Dash floor): coloured as the old course page's sand, not the altitude ramp */
   sand?: boolean
   /** M157 (the Glade, one tile): every 4 m vertex on the game's own triangles, so Fly draws exactly the ground the keeper walks */
-  full?: boolean }
+  full?: boolean
+  /** M408 (the Wilds maps): draw the tile's water as the game does (masked sea, painted ponds, falls, void haze: fly-wilds-water.tsx)
+   *  instead of the one flat sea plane; `voidDrop` / `voided` = the game parse's void pit, so its cliff goes dark the game's way */
+  wilds?: boolean; voidDrop?: Float32Array; voided?: Uint8Array }
 interface Props {
   tiles: FlyTile[]
   /** the draft's height deltas per tile (dm), read live each rev */
@@ -126,7 +132,7 @@ function TileMesh({ t, deltas, rev, tileRev, heightAt, onDown, onMoveP, grid }: 
     }
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(idx)
     return g
-  }, [t.h, t.voidV, t.full, t.nx, t.nz, t.ox, t.oz, t.cell, t.sizeX, t.sizeZ, cols, rows, stride])   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [t.h, t.voidV, t.voidDrop, t.full, t.nx, t.nz, t.ox, t.oz, t.cell, t.sizeX, t.sizeZ, cols, rows, stride])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => geo.dispose(), [geo])
   // M319: the G overlay's lines (LineSegments, not meshes: the scene() mesh counts are unchanged), rebuilt with the heights
   const lines = useMemo(() => ({ grid: new THREE.BufferGeometry(), contour: new THREE.BufferGeometry(), major: new THREE.BufferGeometry() }), [geo])
@@ -149,6 +155,8 @@ function TileMesh({ t, deltas, rev, tileRev, heightAt, onDown, onMoveP, grid }: 
       const v = j * cols + i, k = Math.min(t.nz - 1, j * stride) * t.nx + Math.min(t.nx - 1, i * stride), y = P[v * 3 + 1]
       const [r, g, b] = t.sand ? dashSandAt(y, 1) : y < t.waterY ? [0.30, 0.48, 0.66] : ramp(y - t.waterY)   // M260 s3: the Dash floor is sand
       const tint = (E?.[k] ? 1.12 : 1) * (y < t.waterY ? 1 : slopeShade(N[v * 3], N[v * 3 + 1], N[v * 3 + 2]))   // edited ground reads a touch brighter, like the 2D view's tint
+      const dk = t.voidDrop ? Math.min(1, t.voidDrop[k] / CLIFF_BLACK) : 0   // M408: a void pit's cliff fades to black with depth (wilds-scene chunkGeometry)
+      if (dk > 0) { const f = Math.sqrt(dk); C[v * 3] = lin(r * tint) * (1 - f) + VOID_FLOOR.r * f; C[v * 3 + 1] = lin(g * tint) * (1 - f) + VOID_FLOOR.g * f; C[v * 3 + 2] = lin(b * tint) * (1 - f) + VOID_FLOOR.b * f; continue }
       // M83 s1c: the ramp is sRGB (the 2D canvas paints it raw); three treats vertex colours as LINEAR and re-encodes on output,
       // so raw values came out washed (pale hills, near-white peaks). Decode once here.
       C[v * 3] = lin(r * tint); C[v * 3 + 1] = lin(g * tint); C[v * 3 + 2] = lin(b * tint)
@@ -425,7 +433,7 @@ export default function BuilderFly(p: Props) {
       /** every mesh in the scene by geometry kind: terrain tiles, the sea plane, the brush ring, and anything else (want none) */
       scene: () => {
         const n = { tiles: 0, sea: 0, ring: 0, other: [] as string[], parts: 0, partMeshes: 0 }, sceneryGroups: (THREE.Object3D | undefined)[] = [], skip = new Set<THREE.Object3D>()
-        for (const g of ['place-layer', 'glade-fixed', 'glade-places', 'scale-avatar']) sceneryGroups.push(sceneRef.current?.getObjectByName(g))   // M153: pieces + fixed ghosts are not terrain
+        for (const g of ['place-layer', 'glade-fixed', 'glade-places', 'scale-avatar', 'fly-wilds-water']) sceneryGroups.push(sceneRef.current?.getObjectByName(g))   // M408: the Wilds water counts apart (wildsWater())   // M153: pieces + fixed ghosts are not terrain
         const inParts = new Set<THREE.Object3D>()   // M84 s3: the zone builds are the owner's own parts, not nodes: counted apart
         for (const g of sceneryGroups) g?.traverse(o => skip.add(o))
         sceneRef.current?.getObjectByName('zone-parts')?.traverse(o => { inParts.add(o); if (o.userData?.zonePart) n.parts++ })
@@ -437,6 +445,7 @@ export default function BuilderFly(p: Props) {
           const t = (o as THREE.Mesh).geometry?.type
           if (t === 'BufferGeometry') n.tiles++; else if (t === 'PlaneGeometry') n.sea++; else if (t === 'RingGeometry') n.ring++; else n.other.push(t ?? o.type)
         })
+        if (sceneRef.current?.getObjectByName('fly-wilds-water')) n.sea++   // M408: the Wilds maps' sea = each tile's masked plane (one sea)
         return n
       },
       /** M157: the drawn terrain under a world point (a ray down), and whether the Moonwell's water is drawn */
@@ -449,6 +458,8 @@ export default function BuilderFly(p: Props) {
       fixed: () => { let meshes = 0; const folk: string[] = []; sceneRef.current?.getObjectByName('glade-fixed')?.traverse(o => { if ((o as THREE.Mesh).isMesh) meshes++ }); sceneRef.current?.getObjectByName('glade-people')?.traverse(o => { if (o.userData?.fixedFolk) folk.push(o.userData.fixedFolk as string) }); const mo = sceneRef.current?.getObjectByName('fly-momo'), v = mo && new THREE.Vector3(); let mm = 0; mo?.traverse(o => { if ((o as THREE.Mesh).isMesh) mm++ }); return { folk, meshes, momo: mo && v ? { x: mo.getWorldPosition(v).x, y: v.y, z: v.z, yaw: mo.rotation.y, meshes: mm } : null } },
       /** M160: the draft's painted water cells and the valley's trees as drawn */
       draft: () => { let water = 0, trees = 0; sceneRef.current?.traverse(o => { if (o.userData?.gladeWater) water = ((o as THREE.Mesh).geometry.index?.count ?? 0) / 6; if (o.userData?.meadowGhosts) trees = (o as THREE.InstancedMesh).count }); return { water, trees } },
+      /** M408: the Wilds maps' water as drawn, per tile: sea planes, pond cells + their top level, pond meshes, waterfall meshes */
+      wildsWater: () => { const out: Record<string, { ponds: number; pondY: number | null; meshes: number }> = {}; sceneRef.current?.getObjectByName('fly-wilds-water')?.traverse(o => { if (typeof o.userData?.flyWildsWater === 'string') { let meshes = 0; o.traverse(c => { if ((c as THREE.Mesh).isMesh) meshes++ }); out[o.userData.flyWildsWater] = { ponds: o.userData.ponds, pondY: o.userData.pondY, meshes } } }); return out },
       /** M260 s3: the Dash floor's pools as drawn (wet cells) */
       dashWater: () => { let n = 0; sceneRef.current?.traverse(o => { if (typeof o.userData?.dashWater === 'number') n += o.userData.dashWater }); return n },
       /** M260 s4 */ dashSwim: () => { let n = 0; sceneRef.current?.traverse(o => { if (typeof o.userData?.dashSwim === 'number') n += o.userData.dashSwim }); return n },
@@ -513,7 +524,10 @@ export default function BuilderFly(p: Props) {
       <CostProbe sample={cost} />
       {p.tiles.map(t => <TileMesh key={t.name} t={t} deltas={p.deltas} rev={p.rev} tileRev={p.tileRev} heightAt={p.heightAt} onDown={onDown} onMoveP={onMoveP} grid={grid} />)}
       {/* the Glade (tiles with void) has no sea: its islands float in the cloud */}
-      {p.tiles.length > 0 && !p.tiles.some(t => t.noSea) && <mesh rotation={[-Math.PI / 2, 0, 0]} position={[p.focus.x, waterY, p.focus.z]}><planeGeometry args={[3200, 3200]} /><meshLambertMaterial color="#3d6f99" transparent opacity={0.75} /></mesh>}
+      {p.tiles.some(t => t.wilds) && <group name="fly-wilds-water">{p.tiles.filter(t => t.wilds).map(t => { const tr = p.tileRev
+        return <FlyWildsWater key={t.name} t={t} E={p.deltas(t.name)} water={p.deltas(WATER_PREFIX + t.name)} falls={p.deltas(FALLS_PREFIX + t.name)}
+          wRev={tr ? `${tr(t.name)}:${tr(WATER_PREFIX + t.name)}:${tr(FALLS_PREFIX + t.name)}` : `${p.rev}`} /> })}</group>}
+      {p.tiles.length > 0 && !p.tiles.some(t => t.noSea || t.wilds) && <mesh rotation={[-Math.PI / 2, 0, 0]} position={[p.focus.x, waterY, p.focus.z]}><planeGeometry args={[3200, 3200]} /><meshLambertMaterial color="#3d6f99" transparent opacity={0.75} /></mesh>}
       {p.pool && <PoolWater heightAt={p.heightAt} rev={p.rev} />}
       {p.dashWater && <DashWater ground={p.dashWater.ground} water={p.dashWater.water} rev={p.rev} />}
       {p.dashSwim && <DashWater ground={p.dashSwim.ground} water={p.dashSwim.pool} rev={p.rev} tag="dashSwim" />}

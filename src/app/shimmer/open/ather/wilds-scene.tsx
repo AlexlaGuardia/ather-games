@@ -318,14 +318,19 @@ export function WaymarkStone({ w, greg, dark }: { w: Waymark; greg?: boolean; da
   )
 }
 
-/** M62 s2: the owner's painted water (wilds-edits, parse › ponds): one flat sheet over the wet cells at each cell's own level (welded strips), a
+/** (exported for Fly, M408: the builder draws a draft's ponds with this same piece) M62 s2: the owner's painted water (wilds-edits, parse › ponds): one flat sheet over the wet cells at each cell's own level (welded strips), a
  *  single mesh per tile, the sea's look. Rebuilt only when the tile re-parses (a new Wilds object). */
-function Ponds({ W }: { W: Wilds }) {
+export function Ponds({ W }: { W: Wilds }) {
   const geo = useMemo(() => {
     const cells = W.ponds; if (!cells?.length) return null
     return pondSheet(cells, wildsPondGrid(W.meta))   // M293: welded strips (pond-sheet.ts), the same coverage as one quad per cell
   }, [W])
   useEffect(() => () => geo?.dispose(), [geo])
+  useEffect(() => {   // M408 probe: the painted ponds drawn per tile (wet cells + the highest level), for the game and Fly checks alike
+    const g = window as unknown as { __wildsPonds?: Record<string, { cells: number; top: number | null }> }, c = W.ponds ?? []
+    g.__wildsPonds = { ...(g.__wildsPonds ?? {}), [W.meta.name]: { cells: geo ? c.length : 0, top: geo && c.length ? c.reduce((m, q) => Math.max(m, q.y), -Infinity) : null } }
+    return () => { if (g.__wildsPonds) delete g.__wildsPonds[W.meta.name] }
+  }, [W, geo])
   const mat = useWaterMaterial(() => W.ponds?.length ? wildsWaterOpts(W) : { color: P.water, opacity: 0.8 }, [W])   // M289: foam from the tile's own heightfield
   if (!geo) return null
   return <mesh geometry={geo} material={mat} />
@@ -354,7 +359,7 @@ void main() {
   float ring = smoothstep(1.0, 0.75, d) * (0.55 + 0.3 * sin(uTime * 3.0 - d * 9.0));
   gl_FragColor = vec4(vec3(0.96, 0.98, 1.0), ring * 0.8);
 }`
-function Waterfalls({ W }: { W: Wilds }) {
+export function Waterfalls({ W }: { W: Wilds }) {
   const built = useMemo(() => {
     const S = W.sheets; if (!S?.length) return null
     const sp: number[] = [], suv: number[] = [], sl: number[] = [], si: number[] = []
@@ -432,7 +437,7 @@ export function waterMask(W: Wilds): Uint8Array | null {
   return m
 }
 /** The tile's sea plane; masked over a pit (waterMask) by an alphaMap + alphaTest, still one quad and one draw. */
-function WaterPlane({ W }: { W: Wilds }) {
+export function WaterPlane({ W }: { W: Wilds }) {
   const tex = useMemo(() => {
     const m = waterMask(W); if (!m) return null
     const t = new THREE.DataTexture(m, W.meta.nx - 1, W.meta.nz - 1, THREE.RGBAFormat)
