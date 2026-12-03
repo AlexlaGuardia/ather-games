@@ -735,10 +735,13 @@ const BUILDS: Record<string, Build> = {
   // "Not a shield, A BUILDING... the answer to 'protect everyone'" — so a RING, not a block: walls with
   // an inside, because a solid lump protects nobody. The longest-lived cast in the book.
   'living-fortress': { archetype: 'terrain', manaCost: 48, cooldownMs: 30000, castRange: 7, areaSize: 5, areaSecs: 60, shape: 'ring', shapeHeight: 4 },
-  // The green answer to Cyclone Cage's teeth. Registered though no keeper can reach it: canon needs
-  // Vapor, a Scatter rune the birth screen does not offer — the emptiness IS the canon (runes.data.ts).
-  // MOVE-JOBS PASS 2 (Alex ✓): the healing fog also HIDES whoever stands in it from foes outside
-  'monsoon-veil': { archetype: 'field', manaCost: 46, cooldownMs: 26000, castRange: 8, areaSize: 7, areaSecs: 16, fieldHps: 16, fieldStopsShots: false, hides: true },
+  // ★ M406 s2 (ruled 2026-12-03, Mist + Lightning): NO LONGER A HEALER. "A storm fog that hides allies and strikes
+  // enemies inside it." Built from existing blocks, no new system: a lingering status cloud (Hush's `hides`: a keeper
+  // inside is lost to foes OUTSIDE it) + Stormbank's `landStatuses` (the lightning lands once on every foe inside:
+  // staggered) + a lingering `vulnerable` on foes inside (struck: they take more gun damage while in the storm).
+  // No damage of its own: casts amp guns, they do not out-damage them. Sound keeps `move-monsoon-veil-*` (same id).
+  'monsoon-veil': { archetype: 'status', manaCost: 46, cooldownMs: 26000, castRange: 8, areaSize: 7, areaSecs: 12, statuses: ['vulnerable'], linger: true, hides: true,
+                    landStatuses: ['staggered'], landSecs: 1.2 },
   // ── the birth-first pass (09-28): numbers are Jin's, each off its nearest cousin ──
   // MOVE-JOBS PASS 2 (Magii ruled 09-28, "the burn gets out"): a shard shatters at the aim; for 6s, rounds shot through
   // the spot carry the burn and set what they hit Burning (3s). The spot itself hurts nobody.

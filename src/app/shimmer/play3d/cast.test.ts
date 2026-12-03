@@ -531,16 +531,21 @@ const chk = (n: string, c: boolean, x = '') => { c ? ok++ : (bad++, console.erro
   const bandOf = (k: string) => ALL_BANDS.indexOf(k as never)
   const TAC = bandOf('tactical'), ULT = bandOf('ultimate')
   chk('the fixture found both bands it seats into', TAC >= 0 && ULT >= 0)
+  // ★ M406 s2 (moves.md re-letter 2026-12-03): Healing Grove is Life + Fluid now (was Life + Barrier). The cross-hatch
+  // subject is unchanged (a 2nd rune opens a word neither reaches alone); its example moves to the new letters, and
+  // the seating consequence flips ON PURPOSE: Fluid is Flow, Life's own state lane, so a Life-born keeper now seats it.
   chk('Life alone does not reach Healing Grove', !knownMoves(['life']).some((m) => m.id === 'healing-grove'))
-  chk('★ the cross-hatch still opens: Life + Barrier makes Healing Grove KNOWN',
-    knownMoves(['life', 'barrier']).some((m) => m.id === 'healing-grove'))
+  chk('★ the cross-hatch still opens: Life + Fluid makes Healing Grove KNOWN',
+    knownMoves(['life', 'fluid']).some((m) => m.id === 'healing-grove'))
+  chk('★ M406 s2: a Life-born keeper with Fluid CAN seat Healing Grove (both letters are Flow, the state lane)',
+    canSlotFor(['life', 'fluid'], ULT, 'healing-grove', ALL))
   // And what the Lane Law then decides about it. Life is mana/Flow, so:
   //   · signature ← the Flow STATE lane {life, breeze, fluid}. Healing Grove needs Barrier (Compact),
   //     so a Life-born keeper cannot SEAT it — canon's scarcity, working.
   //   · tactical ← the mana ELEMENT lane {manalic, barrier, star, life, enchant}. Living Architecture
   //     is life + barrier, both mana, so the SAME second rune does open a seat — in the other band.
   // Asserting only the refusal would read as "the cross-hatch gives you nothing", which is false.
-  chk('a Life-born keeper cannot seat Healing Grove — signature comes from the STATE lane',
+  chk('a Life-born keeper with only Barrier cannot reach Healing Grove at all now (old letters)',
     !defaultFor(['life', 'barrier'], ALL).includes('healing-grove') &&
     !canSlotFor(['life', 'barrier'], ULT, 'healing-grove', ALL))
   chk('★ but the same 2nd rune DOES open a tactical — Living Architecture is all-mana',

@@ -57,9 +57,11 @@ const runeIds = new Set(RUNES.map((r) => r.id))
 
 // 3. multi-rune moves are AND, not OR — the runeword compatibility rule
 {
-  chk('Cordon: not known from Stone alone', !knownMoves(['stone']).some((m) => m.id === 'cordon'))
+  // M406 s2 (moves.md re-letter 2026-12-03): Cordon is Metalergy + Illuminate now (was Stone + Metalergy). Same AND rule.
+  chk('Cordon: not known from Illuminate alone', !knownMoves(['illuminate']).some((m) => m.id === 'cordon'))
   chk('Cordon: not known from Metalergy alone', !knownMoves(['metalergy']).some((m) => m.id === 'cordon'))
-  chk('Cordon: known with both', knownMoves(['stone', 'metalergy']).some((m) => m.id === 'cordon'))
+  chk('Cordon: known with both', knownMoves(['metalergy', 'illuminate']).some((m) => m.id === 'cordon'))
+  chk('Cordon: the OLD letters no longer reach it', !knownMoves(['stone', 'metalergy']).some((m) => m.id === 'cordon'))
   chk('Bind Mastery needs all three Bind runes',
     !knownMoves(['enchant', 'metalergy']).some((m) => m.id === 'bind-mastery') &&
     knownMoves(['enchant', 'metalergy', 'illuminate']).some((m) => m.id === 'bind-mastery'))
@@ -127,8 +129,13 @@ const runeIds = new Set(RUNES.map((r) => r.id))
 // claim about every rune anyone adds later, and the direction the failure comes from is the useful
 // one: a new rune with no move fails here instead of shipping as a blank page.
 {
-  chk('★★ no rune is move-less any more — the empty-page problem is closed',
-    RUNES_WITHOUT_MOVES.length === 0, RUNES_WITHOUT_MOVES.join())
+  // ★ M406 s2 (2026-12-03): canon RE-LETTERED Monsoon Veil to Mist + Lightning and retired its Vapor footnote, so
+  // Vapor (a lost-state Scatter rune nobody is born with) holds no registered move by RULING, not by drift. The
+  // rule this assert carries is still "no keeper opens their book on nothing": every rune a keeper can be BORN
+  // with has a move; Vapor is pinned by name so the next move-less rune fails here instead of joining it quietly.
+  chk('★★ no birthable rune is move-less — the empty-page problem stays closed',
+    RUNES_WITHOUT_MOVES.filter((id) => !RUNES.find((r) => r.id === id)?.lostState).length === 0, RUNES_WITHOUT_MOVES.join())
+  chk('Vapor alone is move-less, by the 12-03 re-letter (pinned)', JSON.stringify(RUNES_WITHOUT_MOVES) === JSON.stringify(['vapor']), RUNES_WITHOUT_MOVES.join())
 
   // ⚠ THE POINT THIS PIN MAKES, AND IT IS NOT THE SAME AS THE ONE ABOVE: a rune having a book page is
   // not a rune having an ULTIMATE. Freeze and Fluid both reached none before this pass; Freeze now

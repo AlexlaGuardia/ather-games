@@ -346,21 +346,24 @@ export const KEEPER_MOVES: KeeperMove[] = [
   // this one.
   { id: 'gate', name: 'Gate', tier: 'ultimate', runes: ['enchant', 'illuminate', 'metalergy'],
     effect: 'Bind two points into one and step through. Utility, not damage — the founded craft.', collar: 'no-contest' },
-  { id: 'healing-grove', name: 'Healing Grove', tier: 'ultimate', runes: ['life', 'barrier'],
+  // ── ★ M406 s2 RE-LETTER (Alex in the Magii seat 2026-12-03, athernyx 03ac262, moves.md § Ultimates block): six
+  // ultimates moved onto ONE birth state's column so every state lane holds 3. Ids unchanged, so a save that holds
+  // one keeps it (and a vessel cut for the old word still resolves by id). Each move kept one rune it already had.
+  { id: 'healing-grove', name: 'Healing Grove', tier: 'ultimate', runes: ['life', 'fluid'],
     effect: 'A living sanctuary grown and tended — everyone within is steadily restored.', collar: 'no-contest' },
-  { id: 'cordon', name: 'Cordon', tier: 'ultimate', runes: ['stone', 'metalergy'],
-    effect: 'Seal an area entirely — stone rises on every side and all metal locks to the caster. Containment, not a kill.', collar: 'opens' },
+  { id: 'cordon', name: 'Cordon', tier: 'ultimate', runes: ['metalergy', 'illuminate'],
+    effect: 'Walls of bound light on every side; all metal within still locks to the caster. Containment, not a kill.', collar: 'opens' },
   { id: 'grey-arena', name: 'Grey Arena', tier: 'ultimate', runes: ['barrier'],
     effect: 'A dome that DRAINS the mana of everyone inside, feeding the caster. A self-refueling trap.',
     needs: 'manatech — a drain-engine' },
   { id: 'healing-stream', name: 'Healing Stream', tier: 'ultimate', runes: ['fluid', 'life'],
     effect: 'Water carrying restoration, guided through the body. Masters split one stream and mend a line of people at once.', collar: 'no-contest' },
-  { id: 'vein-puppet', name: 'Vein Puppet', tier: 'ultimate', runes: ['fluid', 'enchant'],
-    effect: 'Water bound to a body through a link — not healing, CONTROL: their blood answers to you. Forbidden.', collar: 'control' },
+  { id: 'vein-puppet', name: 'Vein Puppet', tier: 'ultimate', runes: ['enchant', 'metalergy'],
+    effect: 'Control through the iron in the blood. Not healing, CONTROL: their blood answers to you. Still forbidden.', collar: 'control' },
   { id: 'firestorm', name: 'Firestorm', tier: 'ultimate', runes: ['star', 'tempest'],
     effect: 'Burn wedded to chaos — a surgical inferno that takes one side of a street and leaves the other untouched.', collar: 'cruelty' },
-  { id: 'cyclone-cage', name: 'Cyclone Cage', tier: 'ultimate', runes: ['breeze', 'tempest'],
-    effect: 'Controlled wind walling in violent wind — shredding within, unreachable from without. Containment in a different element.', collar: 'cruelty' },
+  { id: 'cyclone-cage', name: 'Cyclone Cage', tier: 'ultimate', runes: ['tempest', 'star'],
+    effect: 'A fire tornado with sides. Shredding and burning within, unreachable from without.', collar: 'cruelty' },
   { id: 'pillar-tomb', name: 'Pillar Tomb', tier: 'ultimate', runes: ['stone'],
     effect: 'Pure Stone depth, no combination — pillars from below, walls from the sides, ceiling above. Sealed on all six faces.',
     // ── ★★ REFUSED, AND CANON RATIFIED IT WITH A BETTER REASON THAN MINE (2026-08-16, `c772036`) ──
@@ -377,8 +380,8 @@ export const KEEPER_MOVES: KeeperMove[] = [
     // present in the world, a tomb removes them from it. The move cannot produce the outcome canon
     // requires, so it fails before tone is even reached.
     collar: 'cruelty' },
-  { id: 'living-fortress', name: 'Living Fortress', tier: 'ultimate', runes: ['stone', 'metalergy', 'barrier'],
-    effect: 'Stone walls on a bonded metal frame, humming with protective mana. Not a shield, A BUILDING, and good against siege.',
+  { id: 'living-fortress', name: 'Living Fortress', tier: 'ultimate', runes: ['barrier', 'gem'],
+    effect: 'Crystal walls humming with protective mana. Still a building, not a shield, and good against siege.',
     // A building. It shelters; it never enters the contest — the same standing as a heal, and a
     // legitimate part of winning rather than the thing that opens a collar.
     collar: 'no-contest' },
@@ -395,8 +398,10 @@ export const KEEPER_MOVES: KeeperMove[] = [
   { id: 'overpressure', name: 'Overpressure', tier: 'ultimate', runes: ['barrier', 'gem', 'hydro'],
     effect: 'A shell over the keeper and everyone near them that mends itself out of what it stops — impact is banked into the crystalline layer and paid back out as shell. Its cost is Gem\'s own law: one flaw and it shatters.',
     collar: 'no-contest' },
-  { id: 'monsoon-veil', name: 'Monsoon Veil', tier: 'ultimate', runes: ['mist', 'vapor', 'life'],
-    effect: 'Expanding fog saturated with moisture and carrying Life — wounds close, fatigue lifts, poison purges. A battlefield hospital.', collar: 'no-contest' },
+  // M406 s2: NO LONGER A HEALER (ruled 2026-12-03). It strikes foes inside, so it enters the contest: `opens`, by
+  // Stormbank's precedent (fog + lightning chaining through bodies clears the three tells; nothing is sealed or burnt).
+  { id: 'monsoon-veil', name: 'Monsoon Veil', tier: 'ultimate', runes: ['mist', 'lightning'],
+    effect: 'A storm fog that hides allies and strikes enemies inside it.', collar: 'opens' },
 
   // ── ★ THE BIRTH-FIRST PASS (Magii + Alex, 2026-09-28, athernyx a2e2843) ─────────────────────────
   // Greg's pair carries the birth rune as its FIRST letter (THE BIRTH LETTER COMES FIRST), and 13 lanes
@@ -451,8 +456,8 @@ export const SHELVED_MOVES: ReadonlySet<string> = new Set([
   'grindstone', 'dust-lung', 'quake-step', 'shard-grenade', 'sandstorm-veil', 'overcharge', 'updraft',
   'thunder-step', 'bolt-snipe', 'static-field', 'pressure-drop',
   'emberglass', 'mending-thread', 'wind-shear', 'riptide',
-  // ultimates (7): the cross-state ones, FOR NOW (a Magii re-letter ruling brings six back; Flame Barrage stays)
-  'flame-barrage', 'healing-grove', 'cordon', 'vein-puppet', 'cyclone-cage', 'living-fortress', 'monsoon-veil',
+  // ultimates (1): Flame Barrage, shelved by ruling (moves.md 2026-12-03). The other six came back RE-LETTERED (M406 s2).
+  'flame-barrage',
 ])
 export const isShelved = (id: string): boolean => SHELVED_MOVES.has(id)
 /** every move the game may OFFER (book pages, racks, teachers, drops). The registry minus the shelf. */

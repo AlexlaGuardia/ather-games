@@ -147,7 +147,10 @@ ok(p3.includes("kinds: [], color: STATUS_TABLE[pending.statuses[0]].color, apply
 const hu = castForMove('hush'), mv = castForMove('monsoon-veil'), hm = castForMove('heat-mirage'), wm = castForMove('waymark')
 const sb = castForMove('stormbank'), fbr = castForMove('flame-barrage'), ex = castForMove('exhale')
 ok(hu.hides && hu.linger && hu.castRange <= 2, '★ Hush: a hiding cloud laid on you')
-ok(mv.hides && mv.fieldHps > 0, 'Monsoon Veil heals AND hides whoever stands in it')
+// M406 s2 (moves.md 2026-12-03, Mist + Lightning): NO LONGER A HEALER. A storm fog that hides allies and strikes enemies inside.
+ok(mv.hides && mv.linger && mv.archetype === 'status' && mv.fieldHps === 0 && mv.fieldShps === 0 && mv.heal === 0, '★ Monsoon Veil: a hiding storm fog, and it heals nobody')
+ok(mv.landStatuses.includes('staggered') && mv.landSecs > 0 && mv.statuses.includes('vulnerable') && mv.damage === 0 && mv.fieldDps === 0,
+  'Monsoon Veil strikes foes inside: staggered as it lands, vulnerable while inside, no damage of its own')
 ok(hm.archetype === 'veil' && hm.decoySecs === 4 && hm.decoyOffset > 0.9 && hm.decoyOffset < 2.5, 'Heat Mirage: a false you, about three feet off, for 4s')
 ok(wm.trap && wm.trapKeep && wm.statuses[0] === 'revealed' && wm.trapMax === 3, 'Waymark: a mark that is never spent; whoever passes it shows')
 ok(sb.linger && sb.statuses.includes('blinded') && sb.statuses.includes('revealed') && sb.landStatuses[0] === 'disarmed' && sb.fieldDps === 0, 'Stormbank: one-way fog; its lightning jams weapons once, as it lands')

@@ -46,13 +46,14 @@ export const MOVE_CARD: Record<string, string> = {
   'flame-barrage': 'A volley of fire that independently tracks and curves mid-flight, a burning flock.',
   'gate': 'Bind two points into one and step through. Utility, not damage. The founded craft.',
   'healing-grove': 'A living sanctuary grown and tended. Everyone within is steadily restored.',
-  'cordon': 'Seal an area entirely: stone rises on every side and all metal locks to the caster. Containment, not a kill.',
-  'vein-puppet': 'Water bound to a body through a link. Not healing, CONTROL: their blood answers to you. Forbidden.',
+  // M406 s2: the six re-lettered ultimates read the ruled moves.md block (2026-12-03) word for word; @lark owes a pass
+  'cordon': 'Walls of bound light on every side. All metal within still locks to the caster. Containment, not a kill.',
+  'vein-puppet': 'Control through the iron in the blood. Still forbidden.',
   'firestorm': 'Burn wedded to chaos: a surgical inferno that takes one side of a street and leaves the other untouched.',
-  'cyclone-cage': 'Controlled wind walling in violent wind: shredding within, unreachable from without. Containment in a different element.',
+  'cyclone-cage': 'A fire tornado with sides. Shredding and burning within, unreachable from without.',
   'pillar-tomb': 'Pure Stone depth, no combination: pillars from below, walls from the sides, ceiling above. Sealed on all six faces.',
   'overpressure': "A shell over the keeper and everyone near them that mends itself out of what it stops. Impact is banked into the crystalline layer and paid back out as shell. Its cost is Gem's own law: one flaw and it shatters.",
-  'monsoon-veil': 'Expanding fog saturated with moisture and carrying Life: wounds close, fatigue lifts, poison purges. A battlefield hospital.',
+  'monsoon-veil': 'A storm fog that hides allies and strikes enemies inside it.',
   'vaporscreen': "One mage's water flashed to steam by another's fire: a rolling screen that breaks line of sight.",
 }
 export const moveCardLine = (id: string, effect: string) => MOVE_CARD[id] ?? effect

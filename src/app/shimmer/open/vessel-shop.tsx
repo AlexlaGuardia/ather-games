@@ -18,7 +18,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { HearthFrame, H, hearthDisplay, Well, HearthButton } from '../ui/hearth'
 import { baselineShelf, fitOf, type ShelfItem, type Fit } from './shared/vessel-shelf'
-import { RUNES } from '../play3d/birth/runes.data'
+import { RUNES, ELEMENTS, runesOf } from '../play3d/birth/runes.data'
+import { wordPool } from '../play3d/vessel-drops'
 import { useBirth } from './birth-gate'
 import type { Cavern } from './cavern'
 import { caveRoomAt } from './cavern'
@@ -149,6 +150,14 @@ export function VesselCounter({ cave, onOpen, enabled }: { cave: Cavern; onOpen:
   }, [onOpen, enabled])
   // probe for scripted checks: where the counter stands
   useEffect(() => { (window as unknown as { __vesselCounter?: () => unknown }).__vesselCounter = () => counter }, [counter])
+  // M406 s2 probe: every word a vessel of each kind can be cut for (all birthable runes, all tiers), off the live shelf
+  useEffect(() => {
+    (window as unknown as { __vesselWords?: () => unknown }).__vesselWords = () => Object.fromEntries((['bracelet', 'focus'] as const).map((k) => {
+      const s = new Set<string>()
+      for (const e of ELEMENTS) for (const r of runesOf(e.id)) for (const t of [0, 1, 2, 3] as const) for (const m of wordPool(k, t, r.id)) s.add(m.id)
+      return [k, [...s].sort()]
+    }))
+  }, [])
   useFrame(() => {
     if (!counter) return
     const p = camera.position

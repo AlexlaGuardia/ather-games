@@ -800,6 +800,15 @@ function canonKeeperMoves() {
     const runes = RUNE_NAMES.filter((r) => new RegExp(`\\b${r}\\b`).test(m[2])).map((r) => r.toLowerCase())
     out.set(norm(m[1]), { runes })
   }
+  // ★ RE-LETTER RULINGS (moves.md § Ultimates, 2026-12-03, M406): a blockquote line `> - **Name = Rune + Rune**`
+  // SUPERSEDES that move's table row (canon: "These letters supersede the rows below (kept as history)").
+  // Only overrides a move the table already registered, so a stray bold line cannot mint a move.
+  for (const line of txt.split('\n')) {
+    const m = line.match(/^>\s*-\s*\*\*(.+?)\s*=\s*(.+?)\*\*/)
+    if (!m || !out.has(norm(m[1]))) continue
+    const runes = RUNE_NAMES.filter((r) => new RegExp(`\\b${r}\\b`).test(m[2])).map((r) => r.toLowerCase())
+    if (runes.length) out.set(norm(m[1]), { runes })
+  }
   return out
 }
 
