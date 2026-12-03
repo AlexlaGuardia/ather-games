@@ -1212,7 +1212,7 @@ function AtherSliceGame() {
       { // the held gun: out only with a gun drawn, first person, nothing owning the screen
         const sg = sightRef.current, gun = stanceRef.current.kind === 'weapon' && !third && !frozen.current && !isBuilding() ? RANGE_GUNS.find(g => g.id === h) ?? null : null
         if (!gun) sg.aiming = false
-        gunApi.current?.step({ gun, aiming: sg.aiming, speed, firedAt: sg.firedAt, hand: sg.hand, reloading: !!chudRef.current?.reloading, charging: sg.charge, now, runAt: runAtFor(speedLive.current) }, dt)
+        gunApi.current?.step({ gun, aiming: sg.aiming, speed, firedAt: sg.firedAt, hand: sg.hand, reloading: !!chudRef.current?.reloading, charging: sg.charge, now, runAt: runAtFor(speedLive.current), reload: sg.reload }, dt)
         sg.ads = fpGunAds().t > ADS_TIGHT
       }
       // the doll: where the keeper stands, facing where the camera looks (the doll faces +z, the lens looks down -z)

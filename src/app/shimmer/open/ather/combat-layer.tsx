@@ -578,7 +578,7 @@ const lastHand = (C: { events: { kind: string; hand?: 'left' | 'right' }[] }, n0
   for (let i = C.events.length - 1; i >= n0; i--) { const e = C.events[i]; if (e.kind === 'fired') return e.hand }
   return undefined
 }
-export interface SightLink { aiming: boolean; ads: boolean; firedAt: number; charge: number; hand?: 'left' | 'right' }   // M152 LIVE: hand = which Twin fired last (fp-gun kicks that one)
+export interface SightLink { aiming: boolean; ads: boolean; firedAt: number; charge: number; hand?: 'left' | 'right'; reload?: { gun: string; left: number; total: number } }   // M369 s2: reload = the drawn gun's reload running (fp-gun's reload pose)   // M152 LIVE: hand = which Twin fired last (fp-gun kicks that one)
 
 const NO_ROOFS: readonly RoofZone[] = []   // M360 s2
 export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents, onHud, reviveKey, nodes = [], ownerOf, armed = true, gunId, reloadTick = 0, casts, onCast, eats, sight, channel, groundAt, mana, skin, spirits = false, roofs = NO_ROOFS }: {
@@ -851,6 +851,7 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
     // M176: the guns not in hand, in every zone (real time: the dial is seconds, not frames). Off the Wilds nothing else steps a
     // reload or tells the page about one.
     stepAway(C, Math.min(rawDt, 1), armedRef.current, carriedRef.current, !active)
+    if (sight) sight.current.reload = { gun: C.gun.id, left: Math.max(0, C.keeper.reloading), total: C.gun.reloadTime }   // M369 s2: fp-gun's reload pose (every zone)
     if (!active) {
       const k = C.keeper, sig = `${C.gun.id}|${k.ammo}|${k.reloading > 0}|${canReload(C)}`
       if (sig !== offSig.current) { offSig.current = sig; onHud({ ...hud.current, ...skinOf(C), gun: C.gun.name, hp: k.hp, maxHp: k.maxHp, ammo: k.ammo, clip: C.gun.clip, reloading: k.reloading > 0, reloadable: canReload(C), champ: null }) }

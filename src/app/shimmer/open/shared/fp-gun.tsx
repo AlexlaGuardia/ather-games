@@ -39,6 +39,7 @@ import { sigilOf } from './gun-sigil'
 import { builtModel, gameBuild } from './gun-build'
 import { isLiveFamily, liveModel, oldGuns, isFamilyModel } from './live-guns'   // M150 s6: the six family models live
 import { RUN_POSE, stepRunPose } from './run-pose'   // M369: the low ready while sprinting
+import { REST as RELOAD_REST, newReloadState, stepReload, appliedReload, styleOf, poseMag, type ReloadLink, type ReloadPose } from './reload-pose'   // M369 s2
 
 // ── the tune (metres / radians, the viewmodel's own frame: the camera's) ──
 // ★ TUNABLE LIKE THE HANDS (Alex 11-18: "a similar dev tool for the guns like we made for the hands so I can tweak it later"):
@@ -289,6 +290,7 @@ export interface FpGunInput {
   charging?: number       // 0..1, a charged gun's build (the Charred Rifle): mana running, so the mark flares
   look?: SightLook        // override the owner's cut (tests); by default the keeper's own (sight-looks.ts) or the plain default
   runAt?: number          // M369: the sprint line (run-pose runAtFor); above it the gun drops to the low ready. Unset = never
+  reload?: ReloadLink | null   // M369 s2: the reload running (combat layer: its gun, seconds left of total); the gun plays its reload pose
   now: number             // ms
 }
 export interface FpGunApi { step: (i: FpGunInput, dt: number) => void }
@@ -322,6 +324,7 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
   const keeperLook = useLook()
   useEffect(() => { const c = OPT.accent[keeperLook.accent]; tintMittens(rig.R, c); tintMittens(rig.L, c) }, [keeperLook.accent, rig])   // M29: the keeper's mittens hold the gun
   const st = useRef({ phase: 0, kick: 0, punch: 0, lastFired: -Infinity, kickL: 0, kickR: 0, atL: -Infinity, atR: -Infinity, run: 0 })
+  const rl = useRef(newReloadState()), rlOut = useRef<ReloadPose>({ ...RELOAD_REST })   // M369 s2: the reload pose
   const markTex = useRef<{ key: string; tex: THREE.CanvasTexture | null }>({ key: '', tex: null })
   // M149: the prism's eyepiece. The scene once more through a narrow camera into a small texture, drawn inside the sight's own glass.
   // Built on first use, so a keeper with no prism never pays for it; nothing in the game carries one yet.
@@ -364,7 +367,7 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
     step: (i, dt) => {
       rig.gem.emissiveIntensity = 0.4 + 2.2 * gemGlow(performance.now() / 1000)
       const d = Math.min(dt, 0.1), s = st.current
-      if (!i.gun) { adsT = Math.max(0, adsT - d / VM.ADS_OUT); s.run = 0; optic = null; glow = 0; publish(); rig.root.visible = false; return }
+      if (!i.gun) { adsT = Math.max(0, adsT - d / VM.ADS_OUT); s.run = 0; stepReload(rl.current, '', null, d); rlOut.current = { ...RELOAD_REST }; optic = null; glow = 0; publish(); rig.root.visible = false; return }
       selectGunTune(i.gun.id)   // this gun's own tune (per gun since 11-19)
       const m = modelOf(i.gun), o = opticIn(m, i.gun)
       // (re)build when the gun changes
@@ -401,11 +404,12 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
       s.kick *= Math.exp(-VM.KICK_DECAY * d); s.kickL *= Math.exp(-VM.KICK_DECAY * d); s.kickR *= Math.exp(-VM.KICK_DECAY * d)
       if (tw) for (const [side, k, at, glove] of [['left', s.kickL, s.atL, rig.L], ['right', s.kickR, s.atR, rig.R]] as const) {
         // back and up about that gun's own grip (model units: the group is scaled by VM.S), its glove riding with it
-        const t = tw[side], a = k * VM.KICK_PITCH, p = t.pivot, kz = k * VM.KICK_Z / VM.S, ca = Math.cos(a), sa = Math.sin(a)
+        const t = tw[side], a = k * VM.KICK_PITCH + rlOut.current.brk * (side === 'left' ? 1 : 0.92), p = t.pivot, kz = k * VM.KICK_Z / VM.S, ca = Math.cos(a), sa = Math.sin(a)
         t.g.rotation.set(a, 0, 0)
         t.g.position.set(0, p[1] - (p[1] * ca - p[2] * sa), p[2] - (p[1] * sa + p[2] * ca) + kz)
         ;(t.flash.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 1 - (i.now - at) / 70)
         glove.position.z += k * VM.KICK_Z; glove.rotation.x += a
+        if (rlOut.current.brk) { const gy = glove.position.y - p[1] * VM.S, gz = glove.position.z - p[2] * VM.S, cb = Math.cos(rlOut.current.brk), sb = Math.sin(rlOut.current.brk); glove.position.y = p[1] * VM.S + gy * cb - gz * sb; glove.position.z = p[2] * VM.S + gy * sb + gz * cb }   // M369 s2: the glove rides the break
       }
       // M148: a burst gun's rounds 0.09 s apart read as one shove on a slow spring, so each round also snaps (gone before the next),
       // and just before it is ready the gun comes home with a small dip: the beat a player times the next burst on
@@ -433,6 +437,16 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
         rig.held.position.x += RUN_POSE.DX * rp; rig.held.position.y += RUN_POSE.DY * rp; rig.held.position.z += RUN_POSE.DZ * rp
         rig.held.rotation.set(rig.held.rotation.x + RUN_POSE.PITCH * rp, RUN_POSE.YAW * rp, RUN_POSE.ROLL * rp)
       }
+      // M369 s2: the RELOAD POSE (reload-pose.ts): the gun's own reload track at the combat layer's progress, eased home on a swap or an
+      // early stop, and faded under the run pose (a sprint hands the gun to the low ready). Applied after the kick so a round never
+      // fights it; the Twins' break rides their own groups next frame (rlOut).
+      stepReload(rl.current, i.gun.id, i.reload, d)
+      const rlp = appliedReload(rl.current, rp); rlOut.current = rlp
+      if (rl.current.w > 0) {
+        rig.held.position.x += rlp.dx; rig.held.position.y += rlp.dy; rig.held.position.z += rlp.dz
+        rig.held.rotation.set(rig.held.rotation.x + rlp.pitch, rig.held.rotation.y + rlp.yaw, rig.held.rotation.z + rlp.roll)
+        if (!tw) { rig.L.position.x += rlp.lx; rig.L.position.y += rlp.ly; rig.L.position.z += rlp.lz; rig.R.position.x += rlp.rx; rig.R.position.y += rlp.ry; rig.R.position.z += rlp.rz }
+      }
       rig.root.position.copy(camera.position); rig.root.quaternion.copy(camera.quaternion)   // this frame's camera
       if (m.lens) drawLens(m, o)
       rig.root.visible = !throughScope(o, adsT)   // the scope ring takes the screen; the model gives way
@@ -441,7 +455,7 @@ export const FpGun = forwardRef<FpGunApi>(function FpGun(_, ref) {
   useEffect(() => { loadGunTune() }, [])   // this browser's tune from /shimmer/dev/guns
   useEffect(() => {
     ;(window as unknown as { __fpGun?: unknown }).__fpGun = { ads: () => adsT, optic: () => optic?.id ?? null, shown: () => rig.root.visible, key: () => rig.key, mark: () => (look ? `${look.mark}:${look.tint}` : null), glow: () => glow, kick: () => st.current.punch, hands: () => firedHands.join(''), model: () => { let tris = 0, draws = 0; rig.model?.traverse(x => { if (x instanceof THREE.Mesh && x.visible) { draws++; tris += (x.geometry.index ? x.geometry.index.count : x.geometry.attributes.position.count) / 3 } })
-      return lastModel && rig.root.visible !== undefined ? { family: isFamilyModel(lastModel), old: oldGuns(), parts: lastModel.parts.length, tris: Math.round(tris), draws } : null }, twins: () => { const tw = rig.model?.userData.twins as Record<'left' | 'right', { flash: THREE.Mesh }> | undefined; if (!tw) return null; const scr = (o: THREE.Object3D) => { const v = new THREE.Vector3(); o.getWorldPosition(v); v.project(camera); return [Math.round(v.x * 1e3) / 1e3, Math.round(v.y * 1e3) / 1e3] }; const op = (o: THREE.Mesh) => Math.round((o.material as THREE.MeshBasicMaterial).opacity * 100) / 100; return { kick: { left: st.current.kickL, right: st.current.kickR }, at: { left: st.current.atL, right: st.current.atR }, flash: { left: op(tw.left.flash), right: op(tw.right.flash) }, muzzle: { left: scr(tw.left.flash), right: scr(tw.right.flash) }, rigKick: st.current.kick } },   /* M269 */ twinsRunes: () => twinRunes(sigilOf(getLoadout(), 'twins').runes),   /* M152 s2: the pair's one core, rune 1 left, rune 2 right */ aimStep: () => twinsAimBlend(adsT), run: () => st.current.run,   /* M369: the run pose, 0 up .. 1 low ready */ lens: () => lensCost.current, ...(process.env.NODE_ENV !== 'production' ? { preview: previewGunModel, info: () => ({ ...gl.info.render }) } : {}), pos: () => rig.held.position.toArray(), aim: () => { const v = new THREE.Vector3(0, lastSight.y, lastSight.z); rig.model?.localToWorld(v); v.project(camera); return [v.x, v.y] }, post: () => { if (!lastPost || !rig.model) return null; const v = new THREE.Vector3(0, lastPost[0], lastPost[1]); rig.model.localToWorld(v); v.project(camera); return [v.x, v.y] }, irons: () => isIrons(optic?.id), vm: () => ({ S: VM.S, HAND: VM.HAND, HIP_Z: VM.HIP_Z }) }   // M190: the hold in use (read only)
+      return lastModel && rig.root.visible !== undefined ? { family: isFamilyModel(lastModel), old: oldGuns(), parts: lastModel.parts.length, tris: Math.round(tris), draws } : null }, twins: () => { const tw = rig.model?.userData.twins as Record<'left' | 'right', { flash: THREE.Mesh }> | undefined; if (!tw) return null; const scr = (o: THREE.Object3D) => { const v = new THREE.Vector3(); o.getWorldPosition(v); v.project(camera); return [Math.round(v.x * 1e3) / 1e3, Math.round(v.y * 1e3) / 1e3] }; const op = (o: THREE.Mesh) => Math.round((o.material as THREE.MeshBasicMaterial).opacity * 100) / 100; return { kick: { left: st.current.kickL, right: st.current.kickR }, at: { left: st.current.atL, right: st.current.atR }, flash: { left: op(tw.left.flash), right: op(tw.right.flash) }, muzzle: { left: scr(tw.left.flash), right: scr(tw.right.flash) }, rigKick: st.current.kick } },   /* M269 */ twinsRunes: () => twinRunes(sigilOf(getLoadout(), 'twins').runes),   /* M152 s2: the pair's one core, rune 1 left, rune 2 right */ aimStep: () => twinsAimBlend(adsT), run: () => st.current.run,   /* M369: the run pose, 0 up .. 1 low ready */ reload: () => ({ gun: rl.current.gun, style: rl.current.gun ? styleOf(rl.current.gun) : null, u: Math.round(rl.current.u * 1e3) / 1e3, w: Math.round(rl.current.w * 1e3) / 1e3, mag: Math.round(poseMag(rlOut.current) * 1e4) / 1e4, held: rig.held.rotation.toArray().slice(0, 3), L: rig.L.position.toArray(), R: rig.R.position.toArray() }),   /* M369 s2: the reload pose */ lens: () => lensCost.current, ...(process.env.NODE_ENV !== 'production' ? { preview: previewGunModel, info: () => ({ ...gl.info.render }) } : {}), pos: () => rig.held.position.toArray(), aim: () => { const v = new THREE.Vector3(0, lastSight.y, lastSight.z); rig.model?.localToWorld(v); v.project(camera); return [v.x, v.y] }, post: () => { if (!lastPost || !rig.model) return null; const v = new THREE.Vector3(0, lastPost[0], lastPost[1]); rig.model.localToWorld(v); v.project(camera); return [v.x, v.y] }, irons: () => isIrons(optic?.id), vm: () => ({ S: VM.S, HAND: VM.HAND, HIP_Z: VM.HIP_Z }) }   // M190: the hold in use (read only)
     return () => {
       adsT = 0; optic = null; publish()
       rig.root.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose() })
