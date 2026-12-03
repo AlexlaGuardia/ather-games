@@ -1,10 +1,12 @@
-// BETA M390 s1: the Magi DECK BUILDER, played on prod with a SIGNED-IN test keeper (dummy_decks: a `dummy-m390-*` google
-// sub, never a real Google id, never Alex's account). Each run resets that keeper's purse, cards and decks.
+// BETA M390 s1 + s2 (SLOT GRID): the Magi DECK BUILDER, played on prod with a SIGNED-IN test keeper (dummy_decks: a
+// `dummy-m390-*` google sub, never a real Google id, never Alex's account). Each run resets that keeper's purse, cards, decks.
 //   1. EMPTY collection: the deck tile says starter, and ★ a table deals the starter (96, the house deck)
-//   2. grant 3 copies of a non-house card (2 plain + 1 gleam), reload, Build: −3 of a house card, +3 of it, ★ Save at 96
-//   3. a FORGED save (4 copies when you own 3; a 95-card deck; an unknown card) is ★ refused 400, the saved deck unchanged
-//   4. reload: ★ the built deck is kept (server)
-//   5. Sit Down: ★ the table deals FROM THE SAVED DECK (3 of the card, 1 of the trimmed one, 96)    0 page errors.
+//   2. grant the Wildwood Life row; Build: ★ 4 element panels x 6 slots with card art; clear a slot, ★ a wrong-rune card is
+//      refused in the locked row; clear the row, ★ it unlocks; ★ placing a Life card locks it to Life; fill, ★ Save at 24
+//   3. ★ an illegal grid (each rule: empty slot, wrong rune, duplicate, two rows one rune, wrong element, unowned finish,
+//      unowned card, extra field, s1 shape, 25 slots) is refused 400, the saved deck unchanged
+//   4. reload: ★ the built grid is kept (server)
+//   5. Sit Down: ★ the table deals FROM THE SAVED DECK: 24 cards x4 = 96    0 page errors.
 //   npx tsx scripts/m390-magi-deck-check.mts [--phone] [--url https://ather.games] [--out dir]
 // ⚠ Writes the LIVE accounts db (data/accounts.db) for the test keeper only: run from the repo root, on the box.
 import puppeteer, { type Page } from 'puppeteer-core'
@@ -19,8 +21,7 @@ const { upsertGoogleAccount, claimUsername, accountsDb } = await import('../src/
 const P = await import('../src/lib/accounts/purse')
 const C = await import('../src/lib/accounts/magi-collection')
 const D = await import('../src/lib/accounts/magi-decks')
-const { STARTER, HOUSE_IDS } = await import('../src/app/magii/lib/deck')
-const { POOL } = await import('../src/app/magii/lib/packets')
+const { HOUSE_IDS } = await import('../src/app/magii/lib/deck')
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const phone = process.argv.includes('--phone')
@@ -40,8 +41,6 @@ for (const t of ['purses', 'purse_migrations', 'purse_tables', 'magi_cards', 'ma
 P.migrate(uid, 'magi:local', 10)
 ok(C.getCollection(uid).total === 0 && D.getMyDeck(uid).starter, 'reset: no cards, starter deck')
 
-const WILD = POOL.find(c => !HOUSE_IDS.has(c.id))!.id
-const TRIM = STARTER[0].id
 
 const br = await puppeteer.launch({ executablePath: process.env.CHROME ?? '/usr/bin/chromium-browser', protocolTimeout: 300000, args: ['--no-sandbox', '--disable-dev-shm-usage'] })
 const host = new URL(url).hostname
@@ -81,47 +80,94 @@ ok(d0 && d0.size === 96 && d0.from === 'tavern' && Object.keys(d0.counts).every(
 await sleep(800)
 await p.screenshot({ path: `${out}/b-starter-table.png` })
 
-// 2. own 3 of a non-house card, build, save
+// 2. own the Wildwood Life row (fox plain + gleam, firefly plain, owl gleam), build it into the grid, save
+const LIFE = ['mana-life-firefly', 'mana-life-fox', 'mana-life-owl']
 const ins = accountsDb().prepare('INSERT INTO magi_cards (user_id, card_id, finish, n) VALUES (?, ?, ?, ?)')
-ins.run(uid, WILD, 'plain', 2); ins.run(uid, WILD, 'gleam', 1)
+ins.run(uid, LIFE[0], 'plain', 1); ins.run(uid, LIFE[1], 'plain', 1); ins.run(uid, LIFE[1], 'gleam', 1); ins.run(uid, LIFE[2], 'gleam', 1)
 await p.goto(`${url}/magi`, { waitUntil: 'networkidle2', timeout: 90000 })
 await click('[data-deck-build]')
-ok(await poll(async () => !!(await p.$(`[data-deck-row="${WILD}"]`))), `the builder lists the owned card ${WILD}`)
-ok((await attr(`[data-deck-row="${WILD}"]`, 'data-max')) === '3', `★ owned count respected: max ${await attr(`[data-deck-row="${WILD}"]`, 'data-max')} (2 plain + 1 gleam)`)
-for (let i = 0; i < 3; i++) await click(`[data-deck-row="${TRIM}"] [data-deck-minus]`)
-ok((await attr('[data-deck-editor]', 'data-deck-total')) === '93' && (await p.$eval('[data-deck-save]', e => (e as HTMLButtonElement).disabled)), '93 cards: Save is off')
-for (let i = 0; i < 4; i++) await click(`[data-deck-row="${WILD}"] [data-deck-plus]`).catch(() => {})
-ok((await attr(`[data-deck-row="${WILD}"]`, 'data-n')) === '3', `+ stops at what you own (${await attr(`[data-deck-row="${WILD}"]`, 'data-n')})`)
-ok((await attr('[data-deck-editor]', 'data-deck-total')) === '96', 'the count reaches 96')
-await (await p.$(`[data-deck-row="${WILD}"]`))!.evaluate(e => e.scrollIntoView({ block: 'center' }))
-await sleep(300)
-await p.screenshot({ path: `${out}/c-builder.png` })
+ok(await poll(async () => !!(await p.$('[data-deck-grid]'))), 'the builder opens as a grid')
+const shape = await p.evaluate(() => ({
+  panels: [...document.querySelectorAll('[data-deck-panel]')].map(e => e.getAttribute('data-deck-panel')).join(','),
+  slots: document.querySelectorAll('[data-deck-slot]').length,
+  art: [...document.querySelectorAll('[data-deck-slot] img')].filter(i => (i as HTMLImageElement).src.includes('/magii/c/')).length,
+}))
+await poll(async () => p.evaluate(() => [...document.querySelectorAll('[data-deck-slot] img')].every(i => (i as HTMLImageElement).complete)), 8000)
+const artLoaded = await p.evaluate(() => [...document.querySelectorAll('[data-deck-slot] img')].filter(i => (i as HTMLImageElement).src.includes('/magii/c/') && (i as HTMLImageElement).naturalWidth > 0).length)
+ok(shape.panels === 'Mana,Storm,Earth,Water' && shape.slots === 24, `★ grid: 4 element panels x 6 slots (${shape.panels}; ${shape.slots} slots)`)
+ok(shape.art === 24 && artLoaded === 24, `★ every slot shows card art (${shape.art} art, ${artLoaded} loaded)`)
+ok((await attr('[data-deck-grid]', 'data-deck-filled')) === '24' && (await attr('[data-deck-gridrow="0"]', 'data-row-rune')) === 'Barrier', 'starter fills 24; Mana row 1 = Barrier')
+await (await p.$('[data-deck-panel="Mana"]'))!.evaluate(e => e.scrollIntoView({ block: 'start' }))
+await sleep(400)
+await p.screenshot({ path: `${out}/b-grid-starter.png` })
+// clear slot 0: the row stays locked to Barrier; a Life card is refused there
+await click('[data-deck-slot="0"] [data-deck-slot-tap]')
+ok((await attr('[data-deck-slot="0"]', 'data-slot-filled')) === '0' && (await attr('[data-deck-gridrow="0"]', 'data-row-rune')) === 'Barrier', 'tap a filled slot clears it; the row keeps its rune')
+await click('[data-deck-slot="0"] [data-deck-slot-tap]')
+ok(await poll(async () => (await attr('[data-deck-picker]', 'data-picker-slot')) === '0'), 'tap the empty slot: the picker opens')
+const why = await attr(`[data-deck-cand="${LIFE[1]}"][data-cand-finish="plain"]`, 'data-cand-why')
+ok((await attr(`[data-deck-cand="${LIFE[1]}"][data-cand-finish="plain"]`, 'data-cand-ok')) === '0' && /Barrier/.test(why ?? ''), `a wrong-rune card is marked refused (${why})`)
+await click(`[data-deck-cand="${LIFE[1]}"][data-cand-finish="plain"] [data-deck-cand-tap]`)
+ok(await poll(async () => !!(await p.$('[data-deck-refused]'))) && (await attr('[data-deck-slot="0"]', 'data-slot-filled')) === '0', '★ a wrong-rune card is REFUSED in a locked row (slot stays empty)')
+await p.screenshot({ path: `${out}/c-refused.png` })
+await click('[data-deck-picker-close]')
+// clear the rest of the row: it unlocks
+await click('[data-deck-slot="1"] [data-deck-slot-tap]'); await click('[data-deck-slot="2"] [data-deck-slot-tap]')
+ok((await attr('[data-deck-gridrow="0"]', 'data-row-rune')) === '' && (await attr('[data-deck-grid]', 'data-deck-filled')) === '21', '★ clearing the row unlocks it (21 / 24)')
+ok(await p.$eval('[data-deck-save]', e => (e as HTMLButtonElement).disabled), 'at 21 Save is off')
+// place Life fox (gleam): the row locks to Life; a Barrier card is now refused
+await click('[data-deck-slot="0"] [data-deck-slot-tap]')
+await click(`[data-deck-cand="${LIFE[1]}"][data-cand-finish="gleam"] [data-deck-cand-tap]`)
+ok((await attr('[data-deck-slot="0"]', 'data-slot-id')) === LIFE[1] && (await attr('[data-deck-slot="0"]', 'data-slot-finish')) === 'gleam' && (await attr('[data-deck-gridrow="0"]', 'data-row-rune')) === 'Life', '★ placing a card locks its row to its rune (Life, gleam fills the slot)')
+await click('[data-deck-slot="1"] [data-deck-slot-tap]')
+ok((await attr('[data-deck-cand="mana-barrier-owl"]', 'data-cand-ok')) === '0', 'now a Barrier card is refused in the Life row')
+ok((await attr('[data-deck-cand="mana-life-fox"]', 'data-cand-ok')) === '0', 'the same card twice is refused')
+await click(`[data-deck-cand="${LIFE[0]}"][data-cand-finish="plain"] [data-deck-cand-tap]`)
+await click('[data-deck-slot="2"] [data-deck-slot-tap]')
+await click(`[data-deck-cand="${LIFE[2]}"][data-cand-finish="gleam"] [data-deck-cand-tap]`)
+ok((await attr('[data-deck-grid]', 'data-deck-filled')) === '24' && (await attr('[data-deck-grid]', 'data-deck-legal')) === '1', '24 / 24, legal')
+await (await p.$('[data-deck-panel="Mana"]'))!.evaluate(e => e.scrollIntoView({ block: 'start' }))
+await sleep(600)
+await p.screenshot({ path: `${out}/d-grid-built.png` })
 await click('[data-deck-save]')
 ok(await poll(async () => (await attr('[data-magi-deck]', 'data-deck-status')) === 'built'), 'saved: the tile says built')
 const saved = D.getMyDeck(uid)
-ok(!saved.starter && saved.cards.find(c => c.id === WILD)?.n === 3 && saved.cards.find(c => c.id === TRIM)?.n === 1, `★ the server holds the built deck (${saved.ref})`)
+ok(!saved.starter && saved.cards.length === 24 && saved.cards.every(c => c.n === 4) && LIFE.every(id => saved.cards.some(c => c.id === id)) && saved.grid?.[0]?.finish === 'gleam',
+  `★ saved at 24: the server holds 24 cards x4 with the Life row + its finishes (${saved.ref})`)
 
-// 3. forged saves refused
-const legal = saved.cards
-const f1 = await api({ cards: legal.map(c => c.id === WILD ? { ...c, n: 4 } : c.id === STARTER[1].id ? { ...c, n: 3 } : c) })
-ok(f1.status === 400 && D.getMyDeck(uid).ref === saved.ref, `★ forged count (4 owned 3) refused ${f1.status}: ${JSON.stringify(f1.j.errors ?? f1.j)}`)
-const f2 = await api({ cards: legal.map(c => c.id === STARTER[1].id ? { ...c, n: 3 } : c) })
-ok(f2.status === 400 && D.getMyDeck(uid).ref === saved.ref, `★ a 95-card deck refused ${f2.status}`)
-const f3 = await api({ cards: [...legal, { id: 'void-nothing-cat', n: 1 }] })
-ok(f3.status === 400 && D.getMyDeck(uid).ref === saved.ref, `★ an unknown card refused ${f3.status}`)
-const f4 = await api({ cards: legal, ref: 'deck_aaaaaaaaaaaa' })
-ok(f4.status === 400, `an extra field refused ${f4.status}`)
+// 3. forged / illegal grids refused (each grid rule)
+const G = saved.grid!
+const mut = (f: (g: unknown[]) => void) => { const g = JSON.parse(JSON.stringify(G)) as unknown[]; f(g); return g }
+const bad: [string, unknown][] = [
+  ['empty slot (23)', { grid: mut(g => { g[5] = null }) }],
+  ['wrong rune in a locked row', { grid: mut(g => { g[4] = { id: 'mana-barrier-owl', finish: 'plain' } }) }],
+  ['duplicate card', { grid: mut(g => { g[1] = g[0] }) }],
+  ['two rows of one element on one rune', { grid: mut(g => { g[9] = g[6]; g[10] = g[7]; g[11] = g[8] }) }],
+  ['wrong element', { grid: mut(g => { g[6] = { id: 'mana-enchant-fox', finish: 'plain' } }) }],
+  ['unowned finish (shimmer)', { grid: mut(g => { g[0] = { id: LIFE[1], finish: 'shimmer' } }) }],
+  ['unowned card', { grid: mut(g => { g[18] = { id: 'water-hydro-axolotl', finish: 'plain' }; g[19] = { id: 'water-hydro-frog', finish: 'plain' }; g[20] = { id: 'water-hydro-waterbear', finish: 'plain' } }) }],
+  ['extra field', { grid: G, ref: 'deck_aaaaaaaaaaaa' }],
+  ['old card-list shape', { cards: saved.cards }],
+  ['25 slots', { grid: [...G, G[0]] }],
+]
+for (const [name, body] of bad) {
+  const r = await api(body)
+  ok(r.status === 400 && D.getMyDeck(uid).ref === saved.ref, `★ ${name} refused ${r.status}: ${JSON.stringify(r.j.errors?.[0] ?? r.j.error)}`)
+}
 
 // 4. reload keeps it
 await p.reload({ waitUntil: 'networkidle2' })
 ok(await poll(async () => (await attr('[data-magi-deck]', 'data-deck-status')) === 'built' && (await attr('[data-magi-deck]', 'data-deck-ref')) === saved.ref), `★ reload keeps the deck (${await attr('[data-magi-deck]', 'data-deck-ref')})`)
+await click('[data-deck-build]')
+ok(await poll(async () => (await attr('[data-deck-slot="0"]', 'data-slot-id')) === LIFE[1] && (await attr('[data-deck-slot="0"]', 'data-slot-finish')) === 'gleam'), '★ reload: the grid comes back as built (Life fox gleam in slot 1)')
+await click('[data-deck-build]').catch(() => {})
 await (await p.$('[data-magi-deck]'))!.evaluate(e => e.scrollIntoView({ block: 'center' }))
-await sleep(300)
-await p.screenshot({ path: `${out}/d-built-tile.png` })
 
-// 5. the table deals the saved deck
+// 5. the table deals the saved deck: 96 = each of the 24 x4
 const d1 = await sitDown()
-ok(d1 && d1.from === saved.ref && d1.size === 96 && d1.counts[WILD] === 3 && d1.counts[TRIM] === 1, `★ the table deals the saved deck (${d1?.from}: ${WILD} x${d1?.counts[WILD]}, ${TRIM} x${d1?.counts[TRIM]}, ${d1?.size})`)
+const cnt = d1 ? Object.entries(d1.counts) : []
+ok(d1 && d1.from === saved.ref && d1.size === 96 && cnt.length === 24 && cnt.every(([, n]) => n === 4) && LIFE.every(id => d1.counts[id] === 4) && !d1.counts['mana-barrier-turtle'],
+  `★ the table deals the saved deck x4 (${d1?.from}: ${cnt.length} cards, ${d1?.size}, ${LIFE[1]} x${d1?.counts[LIFE[1]]})`)
 await sleep(800)
 await p.screenshot({ path: `${out}/e-built-table.png` })
 const sideways = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
