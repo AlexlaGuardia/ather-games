@@ -26,5 +26,11 @@ ok(line('quest.b1.step.hazel') === "Visit Hazel's Woodwork Pad.", 'Hazel quest s
 // No re-cut line still names an old room word or carries a dash.
 for (const r of rows) ok(!/Carpentry|Stonery|Rinnshop|Cooking room|kitchen|—/.test(GLADE_LINES[r.id]?.text ?? ''), `${r.id}: no old room word / em dash`)
 
+// Row 13 (athernyx 4963443, added after signing, same one-noun swap): Fennel's first-rinstick page 0, use-rinquest.ts.
+{ const r13 = src.split('\n').find(l => /^\| 13 \|/.test(l)) ?? ''
+  ok(/\| A Rinn Pad! Look at the shelves\. Now all it needs is a stick\./.test(r13), 'canon row 13 NEW = A Rinn Pad!')
+  const rq = readFileSync('src/app/shimmer/open/ather/use-rinquest.ts', 'utf-8')
+  ok(rq.includes(`"A Rinn Pad! Look at the shelves. Now all it needs is a stick. Here's the trouble. No stick, no catch. No catch, no stick. Unless one gives itself."`), 'use-rinquest ships the row 13 line exactly')
+  ok(!rq.includes('A Rinnshop!'), 'use-rinquest no longer says A Rinnshop!') }
 console.log(`${pass} pass, ${fail} fail`)
 if (fail) process.exit(1)

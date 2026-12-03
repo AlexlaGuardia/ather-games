@@ -62,7 +62,7 @@ export function fennelTalk(quest: RinQuest, page: number, inv: Inv, acts: { goto
   const d = currentStep(quest)?.do
   const bye = { label: fennelBye, pick: acts.close }
   if (d?.kind === 'talk' && !d.needs) {
-    if (page === 0) return { line: "A Rinnshop! Look at the shelves. Now all it needs is a stick. Here's the trouble. No stick, no catch. No catch, no stick. Unless one gives itself.", options: [{ label: 'How does one give itself?', pick: () => acts.goto(1) }, bye] }
+    if (page === 0) return { line: "A Rinn Pad! Look at the shelves. Now all it needs is a stick. Here's the trouble. No stick, no catch. No catch, no stick. Unless one gives itself.", options: [{ label: 'How does one give itself?', pick: () => acts.goto(1) }, bye] }
     if (page === 1) return { line: 'Sit by the Moonwell when the light goes. Bring nothing. Sit still and be easy company.', options: [{ label: 'Anything I should bring?', pick: () => acts.goto(2) }, bye] }
     return { line: "Only your patience. Dusk, at the water. I'll keep the pot warm.", options: [{ label: "I'll go at dusk.", pick: () => { questEvent({ kind: 'talk', who: 'fennel', hasCatch: false }); acts.close() } }] }
   }
