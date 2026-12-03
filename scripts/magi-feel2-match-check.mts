@@ -4,14 +4,14 @@
 // Measures the tempo: how long I wait from my discard to my next turn (the dead time while the three regulars play),
 // counts my turns, and records frame strips of one turn (draw + discard, each frozen at 0/60/140/300 ms into the move's
 // own animations; same for both flags) for the before/after look.
-// PASS = the match reaches game over, 0 page errors, (with --feel2) the feel2 layer is on (data-feel2="1").
+// PASS = the match reaches game over, 0 page errors, (default) the feel2 layer is on (data-feel2="1"); with --off it is the OLD match (?feel2=0, no data-feel2) (data-feel2="1").
 // Solo table: nothing is saved but the local purse; no Marks are spent.
-//   npx tsx scripts/magi-feel2-match-check.mts [--url https://ather.games] [--feel2] [--out docs/looks/magi-feel-2026-12-03] [--tag after]
+//   npx tsx scripts/magi-feel2-match-check.mts [--url https://ather.games] [--off] [--out docs/looks/magi-feel-2026-12-03] [--tag after]
 import puppeteer, { type Page } from 'puppeteer-core'
 import { mkdirSync, existsSync } from 'fs'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', 'docs/looks/magi-feel-2026-12-03')
-const feel2 = process.argv.includes('--feel2')
+const feel2 = !process.argv.includes('--off') // M376: feel2 is the default; --off = ?feel2=0, the old match
 const tag = flag('--tag', feel2 ? 'feel2' : 'feel1')
 mkdirSync(out, { recursive: true })
 const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1'
@@ -43,7 +43,7 @@ try {
   await p.evaluateOnNewDocument('self.__name = (f) => f') // tsx keepNames wraps named fns in __name
   await p.setUserAgent(UA)
   await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 })
-  await p.goto(`${url}/magi${feel2 ? '?feel2=1' : ''}`, { waitUntil: 'networkidle2', timeout: 90000 })
+  await p.goto(`${url}/magi${feel2 ? '' : '?feel2=0'}`, { waitUntil: 'networkidle2', timeout: 90000 })
   await p.waitForFunction(() => /Sit Down/.test(document.body.innerText), { timeout: 30000 }).catch(() => {})
   await sleep(1200)
   for (const el of await p.$$('button')) {
