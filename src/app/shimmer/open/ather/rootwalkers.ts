@@ -8,7 +8,14 @@
 //   SLAM   a root slam along a vertical line ~5 m ahead (the line is locked at the wind-up: a sidestep beats it, the wind-up reads).
 //   SNATCH a keeper just out of slam reach is pulled 3 m in by a root arm; then a readable gap before any slam; after a snatch the
 //          keeper cannot be grabbed again for 3 s (the anti chain-lock).
-// Variants (VINE, ROLLER, BLOOM) are s2. Bodies are graybox (rootwalker-view.tsx); the assets lane makes the models.
+// s2b VARIANTS (the 12-01 brief + Magii #21325), mixed a few into each horde (BLOOM is a later slice):
+//   VINE   links every keeper within `link` m and drains them slowly; the drain heals the vine a little; the link BREAKS past `link` m
+//          (walk away, or kill it). It does not slam or snatch: it closes to `hold` m and stands, linked.
+//   ROLLER curls into a bramble ball (a creak), rolls at the keeper along a LOCKED line (a sidestep beats it), bursts on a hit (seed
+//          scatter) and rallies the Rootwalkers near it: +`mult` speed for `secs` s, once per `every` s each. No name on screen
+//          (its name is lark's): 'roller' is a code word only. On cooldown it fights like the rest (slam / snatch). The rolling ball
+//          turns toward the keeper at most `turn` rad/s: a steady strafe is run down, a late sharp sidestep (close in) still beats it.
+// Bodies are graybox (rootwalker-view.tsx; the variants' in rootwalker-variants.tsx); the assets lane makes the models.
 // ★ WHERE ring 1's edge is (s2a, Magii RULED-AFK athernyx e85e3c1): rings are concentric on the Wilds middle, RING 1 = the
 // OUTERMOST band at the map's own edge, and the Rootwalkers walk it at the RIM. So the edge is the land's own rim, MEASURED from the
 // tiles (tools/worldmap/wilds_rim.py -> wilds-rim.ts: the main landmass's outer shore, 16 m inland, a closed polygon), not a circle:
@@ -45,13 +52,28 @@ export const ROOT = {
   drop: 2,            // grey matter: 2 + 0..2 (a walker leaves 1 + 0..2)
   horde: { min: 6, max: 9, spread: 5, wakeR: 110, ahead: 55, cooldown: 25, raidEvery: [20, 35] as [number, number], raidN: [1, 2] as [number, number], raidDist: 70 },
   ring: { cx: -1970, cz: -880 },   // the Wilds middle (the land's centroid, measured -1964, -882): the rings are concentric on it
+  // s2b: the variants. VINE: a softer body that stands off and drains (1 hp every `tick` s per linked keeper, `heal` of it back to the
+  // vine); `relink` s before a broken link may form again. ROLLER: `curl` s wind-up, rolls `speed` m/s up to `dist` m, hits inside `hitR`
+  // m of the keeper; a miss uncurls and may roll again in `again` s; a hit bursts and rallies every Rootwalker within `r` m (itself too)
+  vine: { hp: 200, link: 10, hold: 7, tick: 0.5, heal: 0.75, relink: 1.5 },
+  roller: { hp: 200, curl: 0.8, min: 5, max: 16, speed: 8, dist: 20, hitR: 1.3, turn: 0.8, damage: 10, again: 8, rally: { r: 12, mult: 1.15, secs: 10, every: 30 } },
+  mix: { vine: [1, 2] as [number, number], roller: [1, 2] as [number, number] },   // per horde (the rest are plain)
 } as const
 
 export type RootRole = 'horde' | 'raid'
-export interface RootMem { horde: number; role: RootRole; sx: number; sz: number; act?: 'slam' | 'snatch'; ax?: number; az?: number; rx?: number; rz?: number }
+/** s2b: a variant (unset = a plain Rootwalker). Code words only, never on screen */
+export type RootKind = 'vine' | 'roller'
+export interface RootMem { horde: number; role: RootRole; sx: number; sz: number; act?: 'slam' | 'snatch' | 'roll'; ax?: number; az?: number; rx?: number; rz?: number
+  v?: RootKind
+  /** VINE: linked to my keeper now (+ where they stand, for the view); a new link may form from `relinkAt`; drain clock */
+  link?: boolean; lx?: number; ly?: number; lz?: number; relinkAt?: number; tick?: number
+  /** ROLLER: may roll from `rollAt`, may rally from `rallyAt` (c.clock). Any Rootwalker: rallied (faster) until `rally` */
+  rollAt?: number; rallyAt?: number; rally?: number }
 export interface Horde { id: number; /** metres along the rim (rimAt) */ s: number; dir: 1 | -1; raidT: number }
-export interface RootState { hordes: Horde[]; immuneUntil: number; slamHoldUntil: number; cooldownUntil: number; slams: number; snatches: number; settled: number; raids: number; spawned: number }
-export const newRoots = (): RootState => ({ hordes: [], immuneUntil: -1e9, slamHoldUntil: -1e9, cooldownUntil: -1e9, slams: 0, snatches: 0, settled: 0, raids: 0, spawned: 0 })
+export interface RootState { hordes: Horde[]; immuneUntil: number; slamHoldUntil: number; cooldownUntil: number; slams: number; snatches: number; settled: number; raids: number; spawned: number
+  /** s2b counts: links formed / broken by distance, hp drained (all keepers), rolls, bursts (a roll that hit), rallies (bursts that rallied), bodies rallied */
+  links: number; breaks: number; drained: number; rolls: number; bursts: number; rallies: number; rallied: number }
+export const newRoots = (): RootState => ({ hordes: [], immuneUntil: -1e9, slamHoldUntil: -1e9, cooldownUntil: -1e9, slams: 0, snatches: 0, settled: 0, raids: 0, spawned: 0, links: 0, breaks: 0, drained: 0, rolls: 0, bursts: 0, rallies: 0, rallied: 0 })
 
 // ── the rim (ring 1's edge) ──
 /** a closed polygon walked by arc length: vertex k at (x[k], z[k]), s[k] metres along from vertex 0, `len` the whole way round;
@@ -110,10 +132,48 @@ export function onSlamLine(x: number, z: number, ax: number, az: number, px: num
 export const grabImmune = (c: Combat) => (c.clock ?? 0) < (c.roots?.immuneUntil ?? -1e9)
 
 // ── spawning ──
-export function spawnRootwalker(c: Combat, T: Terrain, x: number, z: number, horde: number, sx = 0, sz = 0, role: RootRole = 'horde'): Hollow {
+export function spawnRootwalker(c: Combat, T: Terrain, x: number, z: number, horde: number, sx = 0, sz = 0, role: RootRole = 'horde', v?: RootKind): Hollow {
   const h = spawnHollow(c, T, x, z, 'shambler')
-  h.hp = h.maxHp = ROOT.hp; h.root = { horde, role, sx, sz }; h.state = 'wander'; h.t = 0
+  h.hp = h.maxHp = v ? ROOT[v].hp : ROOT.hp; h.root = { horde, role, sx, sz, ...(v ? { v } : {}) }; h.state = 'wander'; h.t = 0
   return h
+}
+/** s2b: is this Rootwalker rallied now (a roller's burst near it), and its pace multiplier */
+export const rallied = (c: Combat, h: Hollow) => (h.root?.rally ?? -1e9) > (c.clock ?? 0)
+const paceOf = (c: Combat, h: Hollow) => rallied(c, h) ? ROOT.roller.rally.mult : 1
+/** s2b: a roller's burst: every Rootwalker within `r` m is rallied for `secs` s, if this roller's rally is off cooldown. Returns how many */
+export function burstRally(c: Combat, h: Hollow): number {
+  const R = (c.roots ??= newRoots()), now = c.clock ?? 0, Y = ROOT.roller.rally, m = h.root!
+  if (now < (m.rallyAt ?? -1e9)) return 0
+  m.rallyAt = now + Y.every
+  let n = 0
+  for (const o of c.hollows) if (o.root && o.hp > 0 && Math.hypot(o.x - h.x, o.z - h.z) <= Y.r) { o.root.rally = now + Y.secs; n++ }
+  R.rallies++; R.rallied += n
+  return n
+}
+/** s2b: a vine's links, once a step: my keeper (and each party mate) within `link` m is drained 1 hp a `tick`; past `link` m my
+ *  keeper's link breaks (and may not re-form for `relink` s). The drain heals the vine `heal` hp a point. */
+function stepVine(c: Combat, T: Terrain, h: Hollow, feet: { x: number; y: number; z: number }, dt: number) {
+  const m = h.root!, R = c.roots!, now = c.clock ?? 0, V = ROOT.vine, k = c.keeper
+  const dMe = Math.hypot(feet.x - h.x, feet.z - h.z), canMe = k.hp > 0 && dMe <= V.link && Math.abs(feet.y - h.y) < 4
+  if (m.link && !canMe) {
+    m.link = false; m.relinkAt = now + V.relink
+    if (dMe > V.link) R.breaks++
+    c.events.push({ kind: 'root-vine', id: h.id, on: false, broke: dMe > V.link })
+  } else if (!m.link && canMe && now >= (m.relinkAt ?? -1e9) && sees(T, h.x, h.y + BODY_Y, h.z, feet.x, feet.y + 0.9, feet.z)) {
+    m.link = true; R.links++
+    c.events.push({ kind: 'root-vine', id: h.id, on: true, broke: false })
+  }
+  if (m.link) { m.lx = feet.x; m.ly = feet.y; m.lz = feet.z }
+  const mates = c.others?.filter(o => Math.hypot(o.x - h.x, o.z - h.z) <= V.link) ?? []
+  if (!m.link && !mates.length) { m.tick = 0; return }
+  m.tick = (m.tick ?? 0) + dt
+  if (m.tick < V.tick) return
+  m.tick -= V.tick
+  let n = 0
+  if (m.link) { hurtKeeper(c, 1); n++ }
+  for (const o of mates) { c.events.push({ kind: 'hurt-other', id: o.id, dmg: 1 }); n++ }
+  R.drained += n
+  h.hp = Math.min(h.maxHp ?? ROOT.vine.hp, h.hp + n * V.heal)
 }
 const rr = (c: Combat) => { c.seed = (c.seed * 1664525 + 1013904223) >>> 0; return c.seed / 4294967296 }
 /** a horde on ring 1's edge near the keeper (`ahead` m along the edge, the walkable side), members in a loose clump round it */
@@ -124,12 +184,15 @@ export function spawnHorde(c: Combat, T: Terrain, kx: number, kz: number): Horde
     const s = s0 + sg * H.ahead, P = rimAt(s)
     if (!may(P.x, P.z)) continue
     const hd: Horde = { id: c.nextId++, s, dir: (rr(c) < 0.5 ? 1 : -1), raidT: H.raidEvery[0] + rr(c) * (H.raidEvery[1] - H.raidEvery[0]) }
-    const want = H.min + Math.floor(rr(c) * (H.max - H.min + 1))
+    const want = H.min + Math.floor(rr(c) * (H.max - H.min + 1)), X = ROOT.mix
+    // s2b: a few variants mixed in (never the anchor's own slot 0, so the horde's middle is a plain one)
+    const nv = X.vine[0] + Math.floor(rr(c) * (X.vine[1] - X.vine[0] + 1)), nr = X.roller[0] + Math.floor(rr(c) * (X.roller[1] - X.roller[0] + 1))
+    const kindAt = (i: number): RootKind | undefined => i >= 1 && i <= nv ? 'vine' : i > nv && i <= nv + nr ? 'roller' : undefined
     let n = 0
     for (let t = 0; n < want && t < want * 5; t++) {
       const ma = rr(c) * Math.PI * 2, mr = n ? 1.5 + rr(c) * H.spread : 0, sx = Math.cos(ma) * mr, sz = Math.sin(ma) * mr
       if (!may(P.x + sx, P.z + sz)) continue
-      spawnRootwalker(c, T, P.x + sx, P.z + sz, hd.id, sx, sz); n++
+      spawnRootwalker(c, T, P.x + sx, P.z + sz, hd.id, sx, sz, 'horde', kindAt(n)); n++
     }
     if (!n) continue
     R.hordes.push(hd); R.spawned += n
@@ -174,13 +237,14 @@ export function stepHordes(c: Combat, T: Terrain, feet: { x: number; z: number }
  *  hunt. Moves the body itself (the shamble, its steering) and lands its blows. */
 export function stepRootwalker(c: Combat, T: Terrain, h: Hollow, feet: { x: number; y: number; z: number }, tgt: { x: number; y: number; z: number; id?: string }, alive: boolean, dt: number) {
   const m = h.root!, R = (c.roots ??= newRoots()), now = c.clock ?? 0, k = c.keeper, mine = tgt.id === undefined
-  const dx = tgt.x - h.x, dz = tgt.z - h.z, d = Math.hypot(dx, dz)
+  const dx = tgt.x - h.x, dz = tgt.z - h.z, d = Math.hypot(dx, dz), p = paceOf(c, h)
   let mx = 0, mz = 0, speed = 0
+  if (m.v === 'vine') stepVine(c, T, h, feet, dt)
   switch (h.state) {
     case 'wander': {
       if (alive && d < ROOT.notice) { h.state = 'chase'; break }
       if (m.role === 'raid' && m.rx !== undefined && m.rz !== undefined) {
-        mx = m.rx - h.x; mz = m.rz - h.z; speed = ROOT.drift
+        mx = m.rx - h.x; mz = m.rz - h.z; speed = ROOT.drift * p
         if (Math.hypot(mx, mz) < 2) { m.role = 'horde'; m.rx = m.rz = undefined }   // the raid walked its length: it rejoins its horde
         break
       }
@@ -188,16 +252,24 @@ export function stepRootwalker(c: Combat, T: Terrain, h: Hollow, feet: { x: numb
       if (!hd) break
       const P = rimAt(hd.s), sx = P.x + m.sx, sz = P.z + m.sz, far = Math.hypot(sx - h.x, sz - h.z)
       if (far < 0.6) break
-      mx = sx - h.x; mz = sz - h.z; speed = ROOT.drift * (far > 3 ? ROOT.catchUp : 1)
+      mx = sx - h.x; mz = sz - h.z; speed = ROOT.drift * (far > 3 ? ROOT.catchUp : 1) * p
       break
     }
     case 'chase': {
       if (!alive || d > ROOT.forget) { h.state = 'wander'; break }
+      // s2b VINE: no blows; it closes to `hold` m and stands there, linked (stepVine drains)
+      if (m.v === 'vine') { if (d > ROOT.vine.hold) { mx = dx; mz = dz; speed = ROOT.chase * p } else h.yaw = Math.atan2(dx, dz); break }
       const winding = c.hollows.filter(o => o.root && (o.state === 'windup')).length
+      // s2b ROLLER: in roll range and off cooldown, it curls (the creak) along a line locked now
+      const Ro = ROOT.roller
+      if (m.v === 'roller' && winding < ROOT.maxWinding && now >= (m.rollAt ?? -1e9) && d >= Ro.min && d <= Ro.max) {
+        h.state = 'windup'; h.t = Ro.curl; m.act = 'roll'; m.ax = dx / (d || 1); m.az = dz / (d || 1); h.yaw = Math.atan2(dx, dz)
+        c.events.push({ kind: 'root-curl', id: h.id }); break
+      }
       const act = winding < ROOT.maxWinding ? rootChoice(d, !mine || grabImmune(c)) : null
       if (act === 'slam' && now >= R.slamHoldUntil) { h.state = 'windup'; h.t = ROOT.slam.windup; m.act = 'slam'; m.ax = dx / (d || 1); m.az = dz / (d || 1); h.yaw = Math.atan2(dx, dz); break }
       if (act === 'snatch') { h.state = 'windup'; h.t = ROOT.snatch.windup; m.act = 'snatch'; m.ax = dx / (d || 1); m.az = dz / (d || 1); h.yaw = Math.atan2(dx, dz); break }
-      if (d > ROOT.slam.start * 0.8) { mx = dx; mz = dz; speed = ROOT.chase }   // close in (held during the gap after a snatch: it stands and waits)
+      if (d > ROOT.slam.start * 0.8) { mx = dx; mz = dz; speed = ROOT.chase * p }   // close in (held during the gap after a snatch: it stands and waits)
       else h.yaw = Math.atan2(dx, dz)
       break
     }
@@ -206,8 +278,13 @@ export function stepRootwalker(c: Combat, T: Terrain, h: Hollow, feet: { x: numb
         // s2a: a slam's wind-up creeps, then lunges, ALONG its locked line (never nearer than `stop` behind the keeper on it)
         if (m.act === 'slam') {
           const S = ROOT.slam, ax = m.ax ?? 0, az = m.az ?? 1, along = dx * ax + dz * az
-          if (along > S.stop) { mx = ax; mz = az; speed = Math.min(h.t <= S.lunge ? S.lungeV : S.creep, (along - S.stop) / dt) }
+          if (along > S.stop) { mx = ax; mz = az; speed = Math.min(h.t <= S.lunge ? S.lungeV : S.creep * p, (along - S.stop) / dt) }
         }
+        break
+      }
+      if (m.act === 'roll') {   // s2b: the curl is done: it rolls along its locked line
+        R.rolls++; c.events.push({ kind: 'root-roll', id: h.id, x: h.x, z: h.z, ax: m.ax ?? 0, az: m.az ?? 1 })
+        h.state = 'charge'; h.t = ROOT.roller.dist / ROOT.roller.speed
         break
       }
       if (m.act === 'slam') {
@@ -235,7 +312,33 @@ export function stepRootwalker(c: Combat, T: Terrain, h: Hollow, feet: { x: numb
       }
       m.act = undefined
       break
-    case 'recover': case 'stagger': case 'lunge': case 'charge':
+    case 'charge':
+      if (m.act === 'roll') {   // s2b ROLLER rolling: bursts on the first keeper inside hitR; a miss (its length run out, or blocked) uncurls
+        const Ro = ROOT.roller, ax = m.ax ?? 0, az = m.az ?? 1
+        const meIn = mine && k.hp > 0 && Math.hypot(feet.x - h.x, feet.z - h.z) <= Ro.hitR * (k.hit ?? 1) && Math.abs(feet.y - h.y) < 1.8
+        const mate = c.others?.find(o => Math.hypot(o.x - h.x, o.z - h.z) <= Ro.hitR && Math.abs(o.y - h.y) < 1.8)
+        if (meIn || mate) {
+          if (meIn) { hurtKeeper(c, Ro.damage); c.kick = { x: ax, z: az, m: KNOCK.mob } }
+          if (mate) c.events.push({ kind: 'hurt-other', id: mate.id, dmg: Ro.damage })
+          const n = burstRally(c, h)
+          R.bursts++; c.events.push({ kind: 'root-burst', id: h.id, x: h.x, z: h.z, hit: true, rallied: n })
+          m.act = undefined; m.rollAt = now + Ro.rally.every; h.state = 'recover'; h.t = 1.2
+          break
+        }
+        if (h.t <= 0) { m.act = undefined; m.rollAt = now + Ro.again; h.state = 'recover'; h.t = 0.8; break }
+        // it turns toward the keeper ahead of it, at most `turn` rad/s (a keeper already behind it is passed: no turning back)
+        if (alive && dx * ax + dz * az > 0) {
+          const want = Math.atan2(dx, dz), cur = Math.atan2(ax, az), da = Math.atan2(Math.sin(want - cur), Math.cos(want - cur)), na = cur + Math.max(-Ro.turn * dt, Math.min(Ro.turn * dt, da))
+          m.ax = Math.sin(na); m.az = Math.cos(na); h.yaw = na
+        }
+        mx = m.ax ?? ax; mz = m.az ?? az; speed = Ro.speed   // (moved below, as every body)
+        const nx = h.x + mx * speed * dt, nz = h.z + mz * speed * dt
+        if (!(T.walkable(nx, nz) && Number.isFinite(T.heightAt(nx, nz)))) h.t = 0   // blocked (water, a cliff): the roll ends next step
+        break
+      }
+      if (h.t <= 0) h.state = alive && d < ROOT.forget ? 'chase' : 'wander'
+      break
+    case 'recover': case 'stagger': case 'lunge':
       if (h.t <= 0) h.state = alive && d < ROOT.forget ? 'chase' : 'wander'
       break
   }
@@ -244,7 +347,7 @@ export function stepRootwalker(c: Combat, T: Terrain, h: Hollow, feet: { x: numb
     const sfree = structFree(T, h, ROOT.radius)
     const out = solidTop(c, h.x, h.z) !== null, free = (x: number, z: number) => T.walkable(x, z) && Number.isFinite(T.heightAt(x, z)) && (out || solidTop(c, x, z) === null) && (!sfree || sfree(x, z))
     if (free(nx, nz)) { h.x = nx; h.z = nz } else if (free(nx, h.z)) h.x = nx; else if (free(h.x, nz)) h.z = nz
-    if (h.state !== 'windup') h.yaw = Math.atan2(mx, mz)   // a wind-up keeps facing its locked line
+    if (h.state !== 'windup' && h.state !== 'charge') h.yaw = Math.atan2(mx, mz)   // a wind-up (and a roll) keeps facing its locked line
   }
   h.y = T.heightAt(h.x, h.z)
 }

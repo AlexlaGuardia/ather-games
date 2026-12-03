@@ -3,7 +3,7 @@
 // and its 3 s grab immunity + the gap before a slam, the horde's drift along ring 1's edge, the peel-off inward, barely knocked back,
 // a kill = grey matter, flag off = none, and the newborn's fight (wilds-sim) under its death cap.
 import { newCombat, stepCombat, weightOf, SHAMBLER, type Combat, type CombatEvent } from './combat'
-import { ROOT, ROOTWALKERS_DEFAULT, rootwalkersOn, rootChoice, onSlamLine, newRoots, spawnRootwalker, spawnHorde, rimAt, rimNear, inward, makeRim, RIM, offEdge, grabImmune, type Rim } from './rootwalkers'
+import { ROOT, ROOTWALKERS_DEFAULT, rootwalkersOn, rootChoice, onSlamLine, newRoots, spawnRootwalker, spawnHorde, rimAt, rimNear, inward, makeRim, RIM, offEdge, grabImmune, burstRally, rallied, type Rim } from './rootwalkers'
 import { readFileSync } from 'fs'
 import { FLAT, rootFight } from './wilds-sim'
 let pass = 0, fail = 0
@@ -175,6 +175,93 @@ const slamAt = (side: number) => {
   ok(!sprint.hit, 'a keeper already walking off at the tell (no reaction lag, from the edge of reach) still gets clear: one is outwalkable')
 }
 
+
+// (14) s2b VINE: links my keeper inside 10 m, drains slowly, the drain heals it a little; never slams or snatches; the link BREAKS past
+// 10 m (and the drain stops); it re-forms when the keeper comes back (after its relink pause)
+{
+  const c = on(20), v = spawnRootwalker(c, FLAT, 0, 8, 0, 0, 0, 'horde', 'vine'); v.state = 'chase'; v.hp = 100
+  const feet = { x: 0, y: 0, z: 0 }, evs: CombatEvent[] = [], step = () => { stepCombat(c, FLAT, feet, DT); evs.push(...c.events) }
+  ok(v.maxHp === ROOT.vine.hp && ROOT.vine.hp < ROOT.hp, `a vine is a softer body (${v.maxHp} hp)`)
+  step()
+  ok(!!v.root!.link && c.roots!.links === 1 && evs.some(e => e.kind === 'root-vine' && e.on && e.id === v.id), 'inside 10 m: linked at once')
+  const hp0 = c.keeper.hp, vh0 = v.hp
+  for (let t = 0; t < 3; t += DT) step()
+  const lost = hp0 - c.keeper.hp, healed = v.hp - vh0, want = 3 / ROOT.vine.tick
+  ok(lost >= want - 1 && lost <= want + 1, `a slow drain: -${lost} hp in 3 s (1 a ${ROOT.vine.tick} s)`)
+  ok(healed > 0 && Math.abs(healed - lost * ROOT.vine.heal) < 1e-6, `the drain heals the vine a little: +${healed.toFixed(2)} hp`)
+  ok(c.roots!.slams === 0 && c.roots!.snatches === 0 && Math.hypot(v.x, v.z) >= ROOT.vine.hold - 0.3, `it stands off at ${Math.hypot(v.x, v.z).toFixed(1)} m: no slam, no snatch`)
+  // walk away (a keeper's 4.2 m/s; it follows at 1.35): the link breaks past 10 m
+  let brokeAt = -1, hpBreak = 0
+  for (let t = 0; t < 4 && brokeAt < 0; t += DT) { feet.z -= 4.2 * DT; step(); if (evs.some(e => e.kind === 'root-vine' && !e.on)) { brokeAt = Math.hypot(v.x - feet.x, v.z - feet.z); hpBreak = c.keeper.hp } }
+  const breakT = c.clock!
+  const be = evs.find(e => e.kind === 'root-vine' && !e.on) as Extract<CombatEvent, { kind: 'root-vine' }> | undefined
+  ok(!!be && be.broke && c.roots!.breaks === 1 && !v.root!.link, `past 10 m the link BREAKS (at ${brokeAt.toFixed(2)} m)`)
+  ok(brokeAt > ROOT.vine.link - ROOT.chase * DT * 1.5 && brokeAt < ROOT.vine.link + 0.3, `(right at its reach, not before: ${brokeAt.toFixed(2)} m, read after its own step closer)`)
+  { const h1 = c.keeper.hp; for (let t = 0; t < 1; t += DT) { feet.z -= 4.2 * DT; step() } ok(c.keeper.hp === h1 && h1 === hpBreak, 'and the drain stops with it') }
+  // come back inside: it may not re-link inside its pause, it does after
+  feet.x = v.x; feet.z = v.z - 6
+  while (c.clock! - breakT < ROOT.vine.relink - 0.1) { step(); feet.x = v.x; feet.z = v.z - 6 }
+  const early = c.roots!.links
+  for (let t = 0; t < 1; t += DT) { step(); feet.x = v.x; feet.z = v.z - 6 }
+  ok(early === 1 && c.roots!.links === 2 && !!v.root!.link, `back inside: re-linked after its ${ROOT.vine.relink} s pause (${early} -> ${c.roots!.links})`)
+  // party: a mate inside 10 m is drained too (their side applies it)
+  const d = on(21), w = spawnRootwalker(d, FLAT, 0, 8, 0, 0, 0, 'horde', 'vine'); w.state = 'recover'; w.t = 99
+  d.others = [{ id: 'mate', x: 3, y: 0, z: 6 }]
+  let mate = 0; for (let t = 0; t < 2; t += DT) { stepCombat(d, FLAT, { x: 0, y: 0, z: -40 }, DT); for (const e of d.events) if (e.kind === 'hurt-other' && e.id === 'mate') mate += e.dmg }
+  ok(mate >= 3 && mate <= 5 && !w.root!.link, `every keeper within 10 m: a party mate drained ${mate} in 2 s (mine, 48 m off, not linked)`)
+}
+
+// (15) s2b ROLLER: curls (a creak), rolls along a LOCKED line, bursts on a hit and rallies the Rootwalkers near it (+15% for 10 s);
+// a sidestep in the curl beats it; its rally comes once per 30 s
+{
+  const c = on(22), r = spawnRootwalker(c, FLAT, 0, 10, 0, 0, 0, 'horde', 'roller'); r.state = 'chase'
+  const b = spawnRootwalker(c, FLAT, 6, 6, 0); b.state = 'recover'; b.t = 99   // a plain one nearby, standing (8.5 m from the keeper)
+  const far = spawnRootwalker(c, FLAT, 40, 40, 0); far.state = 'recover'; far.t = 99
+  const feet = { x: 0, y: 0, z: 0 }, evs: CombatEvent[] = [], hp0 = c.keeper.hp
+  for (let t = 0; t < 4 && !evs.some(e => e.kind === 'root-burst'); t += DT) { stepCombat(c, FLAT, feet, DT); evs.push(...c.events) }
+  const curl = evs.findIndex(e => e.kind === 'root-curl'), roll = evs.findIndex(e => e.kind === 'root-roll'), bu = evs.find(e => e.kind === 'root-burst') as Extract<CombatEvent, { kind: 'root-burst' }> | undefined
+  ok(curl >= 0 && roll > curl && !!bu && bu.hit, 'it curls, rolls, and bursts on the keeper')
+  ok(hp0 - c.keeper.hp >= ROOT.roller.damage - 1, `the burst hurts: -${hp0 - c.keeper.hp} hp`)
+  ok(bu!.rallied === 2 && rallied(c, r) && rallied(c, b) && !rallied(c, far), `it rallies the Rootwalkers near it (${bu?.rallied}: itself + the one 8 m off; not the one 50 m off)`)
+  ok(c.roots!.slams === 0 && c.roots!.snatches === 0, '(the roll came first: no slam, no snatch)')
+  // the rally: +15% pace, ends after 10 s
+  const pace = (rally: boolean) => { const d = on(23), h = spawnRootwalker(d, FLAT, 0, 14, 0); h.state = 'chase'; if (rally) h.root!.rally = 1e9
+    for (let t = 0; t < 1; t += DT) stepCombat(d, FLAT, { x: 0, y: 0, z: 0 }, DT); return 14 - h.z }
+  const p0 = pace(false), p1 = pace(true)
+  ok(Math.abs(p1 / p0 - ROOT.roller.rally.mult) < 0.02 && ROOT.roller.rally.mult >= 1.1 && ROOT.roller.rally.mult <= 1.2, `rallied it closes ${(p1 / p0 * 100 - 100).toFixed(1)}% faster (10-20%)`)
+  const until = b.root!.rally!
+  ok(Math.abs(until - c.clock! - ROOT.roller.rally.secs) < 0.05, `for ${ROOT.roller.rally.secs} s`)
+  c.clock = until + 0.01; ok(!rallied(c, b), 'then it wears off')
+  // once per 30 s each
+  const d = on(24), q = spawnRootwalker(d, FLAT, 0, 0, 0, 0, 0, 'horde', 'roller'), o = spawnRootwalker(d, FLAT, 3, 0, 0)
+  d.clock = 100; const n1 = burstRally(d, q); d.clock = 100 + ROOT.roller.rally.every - 0.5; const n2 = burstRally(d, q); d.clock = 100 + ROOT.roller.rally.every + 0.01; const n3 = burstRally(d, q)
+  ok(n1 === 2 && n2 === 0 && n3 === 2 && rallied(d, o), `a roller's rally: ${n1}, again inside 30 s ${n2}, after ${n3}`)
+  void o
+  // a sidestep in the curl: the roll misses (no burst), it uncurls and may roll again in `again` s
+  const e = on(25), s2 = spawnRootwalker(e, FLAT, 0, 10, 0, 0, 0, 'horde', 'roller'); s2.state = 'chase'
+  const f2 = { x: 0, y: 0, z: 0 }, ev2: CombatEvent[] = []
+  let missAt = -1
+  for (let t = 0; t < 5 && missAt < 0; t += DT) {
+    if (st(s2) === 'charge' && Math.hypot(s2.x - f2.x, s2.z - f2.z) < 4) f2.x += 4.2 * DT   // a late sidestep, close in, at a keeper's walk
+    stepCombat(e, FLAT, f2, DT); ev2.push(...e.events)
+    if (ev2.some(x => x.kind === 'root-roll') && st(s2) === 'recover') missAt = e.clock!
+  }
+  ok(missAt > 0 && !ev2.some(x => x.kind === 'root-burst') && e.roots!.bursts === 0, 'a late sidestep (inside 4 m of the ball): it rolls by, no burst (it turns too slowly)')
+  ok(Math.abs(s2.root!.rollAt! - missAt - ROOT.roller.again) < 0.05, `it may roll again ${ROOT.roller.again} s later`)
+}
+
+// (16) s2b: a few variants mixed into every horde (a plain one at its middle)
+{
+  let ok16 = 0; const seen = { vine: 0, roller: 0, plain: 0 }
+  for (let sd = 30; sd < 50; sd++) {
+    const c = on(sd), E = rimAt(sd * 1000), hd = spawnHorde(c, FLAT, E.x, E.z); if (!hd) continue
+    const ms = c.hollows.filter(h => h.root?.horde === hd.id), nv = ms.filter(h => h.root!.v === 'vine').length, nr = ms.filter(h => h.root!.v === 'roller').length
+    seen.vine += nv; seen.roller += nr; seen.plain += ms.length - nv - nr
+    if (nv >= ROOT.mix.vine[0] && nv <= ROOT.mix.vine[1] && nr >= ROOT.mix.roller[0] && nr <= ROOT.mix.roller[1] && ms.length - nv - nr >= 2 && !ms[0].root!.v) ok16++
+  }
+  ok(ok16 === 20, `20 hordes: each has 1-2 vines, 1-2 rollers, the rest plain (${ok16}/20; ${seen.vine} vines, ${seen.roller} rollers, ${seen.plain} plain)`)
+}
+
 // (11) THE NEWBORN'S FIGHT (wilds-sim's newcomer bot, default Repeater): a raid of 2 and a horde's edge of 3 on the keeper
 {
   const N = 60, sum = (n: number) => { let died = 0, taken = 0, cleared = 0, slams = 0, snatches = 0, pulled = 0
@@ -192,6 +279,16 @@ const slamAt = (side: number) => {
   ok(two.taken >= 3 && two.pulled >= N, `but it reaches the keeper: ${two.taken.toFixed(1)} hp a raid, ${two.pulled} pulls`)
   ok(three.taken >= 12, `s2a: a crowd of 3 lands slams on the newborn now (${three.taken.toFixed(1)} hp a fight; s1: 9, no slam landed)`)
   ok(three.snatches > 0 && three.pulled > 0 && three.slams > 0, `slams (${three.slams}) and snatches (${three.snatches}) both fire against the newborn`)
+  // s2b: with the variants mixed in (a raid of a plain one + a roller; a horde edge of plain, vine, roller): same caps
+  const mix = (n: number, kinds: ('vine' | 'roller' | undefined)[]) => { let died = 0, taken = 0, drained = 0, bursts = 0, rallied = 0
+    for (let s = 1; s <= N; s++) { const r = rootFight(s, n, kinds); if (r.died) died++; taken += r.taken; drained += r.drained; bursts += r.bursts; rallied += r.rallied }
+    return { died, taken: taken / N, drained, bursts, rallied } }
+  const m2 = mix(2, [undefined, 'roller']), m3 = mix(3, [undefined, 'vine', 'roller'])
+  console.log(`  s2b raid of 2 (plain + roller), ${N}: died ${m2.died} taken ${m2.taken.toFixed(1)} bursts ${m2.bursts} rallied ${m2.rallied}`)
+  console.log(`  s2b horde edge of 3 (plain + vine + roller), ${N}: died ${m3.died} taken ${m3.taken.toFixed(1)} drained ${m3.drained} bursts ${m3.bursts} rallied ${m3.rallied}`)
+  ok(m2.died <= N * 0.1, `s2b mixed raid of 2: deaths ${m2.died}/${N} (<= 10%)`)
+  ok(m3.died <= N * 0.2, `s2b mixed horde edge of 3: deaths ${m3.died}/${N} (<= 20%)`)
+  ok(m3.drained > 0 && m3.bursts + m2.bursts > 0, `the variants act on the newborn (drained ${m3.drained}, bursts ${m2.bursts + m3.bursts})`)
 }
 
 console.log(`rootwalkers: ${pass} pass, ${fail} fail`)

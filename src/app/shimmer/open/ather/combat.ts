@@ -332,6 +332,12 @@ export type CombatEvent =
   | { kind: 'root-slam'; id: number; x: number; z: number; ax: number; az: number; hit: boolean }
   | { kind: 'root-snatch'; id: number; x: number; z: number; hit: boolean }
   | { kind: 'root-raid'; horde: number; n: number }
+  /** BETA M131 s2b: a vine's link to my keeper formed / ended (`broke` = they walked past its reach); a roller curled (the creak),
+   *  rolled along (ax, az), burst on a hit (the seed scatter; `rallied` = Rootwalkers sped up, 0 when its rally is cooling) */
+  | { kind: 'root-vine'; id: number; on: boolean; broke: boolean }
+  | { kind: 'root-curl'; id: number }
+  | { kind: 'root-roll'; id: number; x: number; z: number; ax: number; az: number }
+  | { kind: 'root-burst'; id: number; x: number; z: number; hit: boolean; rallied: number }
 
 export function newCombat(seed = 1, gunId = 'repeater'): Combat {
   const gun: WeaponDef = RANGE_GUNS.find(g => g.id === gunId) ?? weaponDef(gunId)!

@@ -4,8 +4,10 @@
 //   1. with ?rootwalkers=1: a horde wakes ON the edge (every body within 8 m of the rim) and ON LAND (each body's cell read from the
 //      served tile's .biome, not water), 6-9 strong, drifting (its anchor moves along the rim)
 //   1b. s2a: a keeper who backs STRAIGHT off each slam (0.35 s after its wind-up starts, at walking pace 4.2 m/s) takes >= 1 in N
+//   1c. s2b VARIANTS: the horde carries >= 1 VINE and >= 1 ROLLER; a vine links a keeper 6 m off and drains (its counter), and the
+//      link BREAKS when the keeper is put 14 m off; a roller curls, rolls, BURSTS on the keeper and RALLIES (a body's rally timer > 0)
 //   2. the keeper stands by it: SLAM and SNATCH both fire (the sim's counters + events), the keeper kept topped up
-//   3. a kill (a body's hp to 0, the sim's own kill path) leaves grey matter where it stood and counts as settled
+//   3. a kill (a variant's hp to 0 when there is one, the sim's own kill path) leaves grey matter where it stood and counts as settled
 //   4. a BARE url on the same spot: no Rootwalker (no roots hook, no root body) after 20 s
 //   5. 1280x800, 0 page errors. Run on the EliteDesk only (the Wilds): tools/edesk-check.sh scripts/m131-rootwalker-check.mts
 //   npx tsx scripts/m131-rootwalker-check.mts [--url https://ather.games] [--out dir]
@@ -80,6 +82,49 @@ try {
   const h2 = await R(), s1 = h2?.hordes?.[0]?.s, c1 = h2?.clock
   // (the sim clock, not the wall: swiftshader runs the sim slower than real time)
   ok(typeof s0 === 'number' && typeof s1 === 'number' && Math.abs(s1 - s0) > 0.5, `   it drifts along the rim (anchor ${s0?.toFixed?.(1)} -> ${s1?.toFixed?.(1)} m along it in ${(c1 - c0).toFixed(1)} sim s)`)
+
+  // ── 1c. s2b: the variants in the horde: a vine's link drains + breaks past 10 m; a roller's burst rallies ──
+  {
+    const hb = (await R()).bodies, vs = hb.filter((b: any) => b.v === 'vine'), rs = hb.filter((b: any) => b.v === 'roller')
+    console.log(`   variants: ${vs.length} vine, ${rs.length} roller, ${hb.length - vs.length - rs.length} plain`)
+    ok(vs.length >= 1 && rs.length >= 1, `1c. s2b: the horde has a VINE (${vs.length}) and a ROLLER (${rs.length}) mixed in`)
+    const vine = await p.evaluate((vid, ix, iz) => new Promise<any>(res => {
+      const A = (window as any).__ather, C = A.combat(), R = C.roots, w0 = performance.now(), out: any = { links0: R.links, breaks0: R.breaks, drained0: R.drained }
+      let phase = 'near', t0 = C.clock ?? 0
+      const iv = setInterval(() => {
+        const v = C.hollows.find((h: any) => h.id === vid), now = C.clock ?? 0
+        if (!v || performance.now() - w0 > 240000) { clearInterval(iv); return res({ ...out, why: v ? 'wall cap' : 'vine gone' }) }
+        if (C.keeper.hp < C.keeper.maxHp * 0.5) C.keeper.hp = C.keeper.maxHp
+        if (phase === 'near') { A.tp(v.x + ix * 6, v.z + iz * 6); if (v.root.link) { out.linkedAt = +(now - t0).toFixed(2); out.lx = v.root.lx; phase = 'drain'; t0 = now } else if (now - t0 > 10) { clearInterval(iv); return res({ ...out, why: 'no link' }) } return }
+        if (phase === 'drain') { A.tp(v.x + ix * 6, v.z + iz * 6); if (now - t0 > 2) { out.drained = R.drained - out.drained0; out.linkHeld = !!v.root.link; phase = 'far'; t0 = now } return }
+        if (phase === 'far') { A.tp(v.x + ix * 14, v.z + iz * 14); if (!v.root.link && R.breaks > out.breaks0) { out.broke = true; out.breakD = 14; out.drainedAfter = R.drained; phase = 'after'; t0 = now } else if (now - t0 > 6) { clearInterval(iv); return res({ ...out, why: 'no break' }) } return }
+        if (phase === 'after') { A.tp(v.x + ix * 14, v.z + iz * 14); if (now - t0 > 1.5) { clearInterval(iv); out.drainAfter = R.drained - out.drainedAfter; res(out) } }
+      }, 50)
+    }), vs[0]?.id ?? -1, I.x, I.z)
+    console.log(`   vine: ${JSON.stringify(vine)}`)
+    ok(vine.linkedAt !== undefined && vine.drained >= 2, `   a vine 6 m off LINKS the keeper and drains (${vine.drained} hp in 2 sim s)`)
+    ok(!!vine.broke && vine.drainAfter === 0, `   put 14 m off, the link BREAKS (breaks +1) and the drain stops (${vine.drainAfter} after)`)
+    // a look: the keeper 6 m off a vine, linked
+    { const v = (await R()).bodies.find((b: any) => b.v === 'vine'); if (v) { await p.evaluate((x, z) => (window as any).__ather.tp(x, z), v.x + I.x * 6, v.z + I.z * 6); await poll(async () => !!(await R()).bodies.find((b: any) => b.id === v.id)?.link, 30000); await aimAt(p, v.x, v.z, 1.2).catch(() => {}); await shot('m131-vine-link.png') } }
+    const roll = await p.evaluate((rid, ix, iz) => new Promise<any>(res => {
+      const A = (window as any).__ather, C = A.combat(), R = C.roots, w0 = performance.now(), b0 = R.bursts, r0 = R.rolls
+      const r = C.hollows.find((h: any) => h.id === rid); if (!r) return res({ why: 'roller gone' })
+      const fx = r.x + ix * 9, fz = r.z + iz * 9; A.tp(fx, fz)
+      let shot = false
+      const iv = setInterval(() => {
+        C.keeper.hp = C.keeper.maxHp; A.tp(fx, fz)
+        if (r.state === 'charge' && !shot) shot = true
+        if (R.bursts > b0 || performance.now() - w0 > 240000) {
+          clearInterval(iv)
+          res({ rolls: R.rolls - r0, bursts: R.bursts - b0, rallies: R.rallies, rallied: R.rallied, ralliedNow: C.hollows.filter((h: any) => h.root && (h.root.rally ?? 0) > (C.clock ?? 0)).length, sawRoll: shot })
+        }
+      }, 30)
+    }), rs[0]?.id ?? -1, I.x, I.z)
+    console.log(`   roller: ${JSON.stringify(roll)}`)
+    ok(roll.rolls >= 1 && roll.bursts >= 1, `   a roller curls, ROLLS (${roll.rolls}) and BURSTS on the keeper (${roll.bursts})`)
+    ok(roll.ralliedNow >= 1 && roll.rallied >= 1, `   its burst RALLIES the Rootwalkers near it (${roll.ralliedNow} rallied now)`)
+    { const q = (await R()).bodies.find((b: any) => b.v === 'roller'); if (q) { await aimAt(p, q.x, q.z, 1.2).catch(() => {}); await shot('m131-roller-burst.png') } }
+  }
   // ── 2. slam + snatch: stand 6.5 m off a member (snatch range), kept topped up ──
   {
     const b = (await R()).bodies.find((q: any) => q.role === 'horde') ?? (await R()).bodies[0]
@@ -136,15 +181,15 @@ try {
   // ── 3. a kill leaves grey matter ──
   {
     const r = await p.evaluate(() => new Promise<any>(res => {
-      const C = (window as any).__ather.combat(), h = C.hollows.find((q: any) => q.root), d0 = C.drops.length, s0 = C.roots.settled
+      const C = (window as any).__ather.combat(), h = C.hollows.find((q: any) => q.root?.v) ?? C.hollows.find((q: any) => q.root), d0 = C.drops.length, s0 = C.roots.settled
       if (!h) return res(null)
       const at = { x: h.x, z: h.z }; h.hp = 0
       const t0 = performance.now(), iv = setInterval(() => { C.keeper.hp = C.keeper.maxHp
         if (C.roots.settled > s0 || performance.now() - t0 > 20000) { clearInterval(iv); const d = C.drops.slice(d0).find((q: any) => Math.hypot(q.x - at.x, q.z - at.z) < 1.5)
-          res({ settled: C.roots.settled - s0, drop: d ? { amount: d.amount, x: +d.x.toFixed(1), z: +d.z.toFixed(1) } : null, gone: !C.hollows.includes(h), drops: C.drops.length - d0 }) } }, 50)
+          res({ v: h.root?.v ?? null, settled: C.roots.settled - s0, drop: d ? { amount: d.amount, x: +d.x.toFixed(1), z: +d.z.toFixed(1) } : null, gone: !C.hollows.includes(h), drops: C.drops.length - d0 }) } }, 50)
     }))
     console.log(`   kill: ${JSON.stringify(r)}`)
-    ok(!!r && r.settled === 1 && r.gone, '3. a Rootwalker beaten: settled and gone')
+    ok(!!r && r.settled === 1 && r.gone, `3. a Rootwalker beaten (${r?.v ?? 'plain'}): settled and gone`)
     ok(!!r?.drop && r.drop.amount >= 2, `   left grey matter where it stood (x${r?.drop?.amount})`)
   }
   // ── 4. flag off on the same spot ──
