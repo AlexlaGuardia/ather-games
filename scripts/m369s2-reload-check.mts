@@ -82,6 +82,7 @@ try {
     const k0 = await K(p); console.log(`     C1: tapping R mid-reload (spitter reloading ${k0.rel.toFixed(2)} s left)`)
     await tapR(p); let sw = await drawn(p, 'repeater')
     if (!sw) { console.log(`     C1: no swap after one tap (stance ${await p.evaluate(() => JSON.stringify((window as any).__ather.stance()))}); tapping again`); await tapR(p); sw = await drawn(p, 'repeater') }
+    await poll(async () => (await RL(p))?.gun === 'repeater', 4000, 80)   // the fp-gun steps its pose on its own frame: at the edesk's ~3 fps the stance can lead it by one
     const r = await RL(p)
     ok(sw && !!r && r.gun === 'repeater' && r.mag < 0.02, `C1 swap mid-reload: the repeater comes up at rest (gun ${r?.gun}, mag ${r?.mag})`)
     await p.close()
