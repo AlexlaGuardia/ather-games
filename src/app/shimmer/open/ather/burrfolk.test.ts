@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { CAMP_POSTS, CAMP_STOCK, isCampPost, idleDue, EARSHOT, EARSHOT_OUT, isNewStock, sawStock, parseSeen, stockSig } from './burrfolk'
 import { campStalls } from './gleaner'
-import { burrfolkOf, buyWare, BURR_KIND, WARES, BURRFOLK_BARKS, BURR_LABEL, BURR_RESERVED, stallSpot, stallStock, isBurr, BIOME_STALL, PROFESSION_STALL, type WareKey } from './burrfolk'
+import { burrfolkOf, buyWare, BURR_KIND, WARES, BURRFOLK_BARKS, BURR_LABEL, BURR_RESERVED, stallSpot, stallStock, isBurr, TRADE_BONUS, SHELF, withShelf, type WareKey } from './burrfolk'
 import { folkOf, CANON_POOL } from './settlement-folk'
 import { folkSpots } from './folk-spots'
 import { folkTalk, ASK, type FolkTalkActs, type FolkTalkState } from './folk-talk'
@@ -33,7 +33,11 @@ ok(/THE BURRFOLK[^\n]*RULED 2026-11-23/.test(spec), 'canon: the Burrfolk are rul
 const gaps = readFileSync('/root/athernyx/CANON/CANON_GAPS.md', 'utf8')
 const RENAMED: Record<string, string> = /Mana Tonic = the Mana Elixir.*The Brewer sells the \*\*Mana Elixir\*\*/.test(gaps) ? { 'Mana Tonic': 'Mana Elixir' } : {}
 ok(RENAMED['Mana Tonic'] === 'Mana Elixir', 'canon: the ruling makes the Brewer\'s Mana Tonic the Mana Elixir')
+// M382 (RULED ca55677): a trade's BONUS wares (TRADE_BONUS) are Jin's, not its canon product; every other row still is.
+const BONUS_ONLY = new Set<string>(Object.values(TRADE_BONUS).flat().filter(k => !['carpenter', 'rinner', 'saptapper', 'digger', 'cook', 'wellminder', 'brewer_b', 'apothecary_b', 'cook_c'].includes(k)))
+ok(BONUS_ONLY.size === 9, `M382: nine bonus-only rows (${[...BONUS_ONLY].join()})`)
 for (const [k, r] of Object.entries(WARES)) {
+  if (BONUS_ONLY.has(k)) continue   // m382-rest-stop.test.ts pins these (a real item of that trade's table)
   const row = new RegExp(`\\|\\s*\\*\\*${r.trade}\\*\\*\\s*\\|\\s*([^|]+?)\\s*\\|\\s*([^|]+?)\\s*\\|`).exec(spec)
   const out = row?.[2] && (RENAMED[row[2]] ?? row[2])
   ok(!!row && itemDef(r.product.id).name.split(' · ')[0] === out,   // M112 s3: a graded ware's name carries its grade
@@ -108,7 +112,7 @@ ok(calls.filter(c => c.startsWith('buy:')).length === b.stock.length && !calls.i
   ok(CAMP_POSTS.length === campStalls().length && CAMP_POSTS.every(p => isCampPost(p.id)), 'one post per camp stall')
   for (const [k, p] of CAMP_POSTS.entries()) {
     const cb = burrfolkOf(p, 1)!
-    ok(!!cb && isBurr(cb.id) && cb.name === BURR_KIND && cb.stock.length === 4 && cb.stock.slice(0, 3).join() === CAMP_STOCK[k].join(), `camp stall ${k}: a Burrfolk with three standing rows + the graded pick`)   // M112 s4: + a third row each; s3 graded: + a 4th (burr-grades.test.ts)
+    ok(!!cb && isBurr(cb.id) && cb.name === BURR_KIND && cb.stock.slice(0, 4).join() === withShelf(cb.stock.slice(0, 4)).slice(0, 4).join() && cb.stock.slice(0, 3).join() === CAMP_STOCK[k].join() && cb.stock.join() === withShelf(cb.stock.slice(0, 4)).join(), `camp stall ${k}: a Burrfolk with three standing rows + the graded pick + the M382 shelf`)   // M112 s4: + a third row each; s3 graded: + a 4th (burr-grades.test.ts)
     ok(folkOf(p, 1).length === 0, `camp stall ${k}: no folk (never a settlement)`)
     const sp = stallSpot(p), c = campStalls()[k]
     ok(Math.hypot(sp.x - c.x, sp.z - c.z) < 0.01 && Math.abs(sp.yaw - c.yaw) < 1e-9, `camp stall ${k}: the talk stands where the stall is drawn`)
@@ -119,7 +123,9 @@ ok(calls.filter(c => c.startsWith('buy:')).length === b.stock.length && !calls.i
   ok(CAMP_STOCK.map(r => r.slice(0, 2).join()).join('|') === 'apothecary,saptapper|rinner,carpenter|digger,apothecary', 's4: the s3 rows are kept as they were')
   ok(['cook', 'wellminder', 'brewer'].every(k => CAMP_STOCK.flat().filter(x => x === k).length === 1), 's4: the camp sells the Spirit Meal, the Dewdrop and the Mana Elixir, once each')
   ok(WARES.cook.product.id === 'simple_spirit_meal' && WARES.wellminder.product.id === 'dewdrop' && WARES.brewer.product.id === 'potion:mana:D' && itemDef(WARES.brewer.product.id).name === 'Mana Elixir · D', 's4: the three products are the real bag items')
-  ok(!Object.values(BIOME_STALL).some(k => ['cook', 'wellminder', 'brewer'].includes(k)) && !Object.values(PROFESSION_STALL).some(k => ['cook', 'wellminder', 'brewer'].includes(k as string)), 's4: camp only (no settlement stall gains them)')
+  // M382 (RULED ca55677) moved this assert's meaning: s4's 'camp only' ended with the rest stop; the Cook and Well-minder's wares
+  // now sell at a settlement of that trade, the Mana Elixir sits on every stall's shelf (m382-rest-stop.test.ts).
+  ok(TRADE_BONUS.cook.includes('cook') && TRADE_BONUS.wellminder.includes('wellminder') && SHELF.includes('brewer'), 'M382: the s4 wares now sell at their trade\'s settlements + the shelf')
   for (const k of ['cook', 'wellminder', 'brewer'] as WareKey[]) {
     const rich = give(newInv(12), DEWL, 200).inv, b = buyWare(rich, k)
     ok(b.ok && countOf(b.inv, DEWL) === 200 - WARES[k].price && countOf(b.inv, WARES[k].product.id) === 1, `s4: ${k} sells one for ${WARES[k].price} dewls`)
@@ -136,7 +142,7 @@ ok(calls.filter(c => c.startsWith('buy:')).length === b.stock.length && !calls.i
   const cx = { folk: [], home: [], trust: freshTrust(), have: () => 0, room: 0, burr: cb }
   ok(folkTalk(cx, { fid: cb.id, screen: 'hello' }, acts).line === BURRFOLK_BARKS.greet, 'camp hello = signed greet')
   ok(folkTalk({ ...cx, burrNew: true }, { fid: cb.id, screen: 'hello' }, acts).line === BURRFOLK_BARKS.newstock, 'new stock: hello = signed newstock bark')
-  ok(folkTalk({ ...cx, burrNew: true }, { fid: cb.id, screen: 'stall' }, acts).options.filter(o => o.label.includes(' · ')).length === 4, 'camp stall screen: four wares')   // M112 s4; s3 graded: + the graded pick
+  ok(folkTalk({ ...cx, burrNew: true }, { fid: cb.id, screen: 'stall' }, acts).options.filter(o => o.label.includes(' · ')).length === cb.stock.length && cb.stock.length >= 4, 'camp stall screen: a ware per row (the four + the M382 shelf)')   // M112 s4; s3 graded: + the graded pick
   // newstock: never on a first sight, only when the stock differs from what was seen at that stall
   ok(!isNewStock({}, cb), 'first sight is not new')
   const seen = sawStock({}, cb); ok(seen[cb.home] === stockSig(cb.stock) && !isNewStock(seen, cb), 'same stock: not new')

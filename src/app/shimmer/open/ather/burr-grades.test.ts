@@ -34,7 +34,7 @@ const T0 = 1_800_000_000_000
 for (const [k, p] of CAMP_POSTS.entries()) {
   const a = burrfolkOf(p, 1, [], T0)!, a2 = burrfolkOf(p, 2, [], T0 + 1000)!, b = burrfolkOf(p, 1, [], T0 + STOCK_TICK_MS)!
   ok(a.stock.slice(0, 3).join() === CAMP_STOCK[k].join(), `camp stall ${k}: its three standing rows stay`)
-  ok(a.stock.length === 4 && GRADED_PICKS.includes(a.stock[3]), `camp stall ${k}: opens with a graded row (${a.stock[3]})`)
+  ok(a.stock.length >= 4 && GRADED_PICKS.includes(a.stock[3]), `camp stall ${k}: opens with a graded row (${a.stock[3]})`)
   ok(a.stock.join() === a2.stock.join(), `camp stall ${k}: same stock inside one tick, any season (every device sees one stall)`)
   ok(a.stock.join() !== b.stock.join(), `camp stall ${k}: the next tick brings new stock`)
   ok(isNewStock(sawStock({}, a), b) && !isNewStock(sawStock({}, a), a2), `camp stall ${k}: the newstock bark fires after a tick, not before`)

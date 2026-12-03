@@ -18,6 +18,7 @@ import { DEWL, dewls } from './dewl'
 import { GLEANER_POST, gleanerOf, campStalls, CAMP_LABEL } from './gleaner'
 import { potionId } from './alchemy-set'
 import { keeperKey } from '@/lib/keeper-local'
+import { rngOf } from './moglin-skills'
 
 /** Canon's trades table (shimmer-folds-settlements.md › Trades), the rows whose goods are plain bag items, each with its PRICE in
  *  dewls (Alex 11-25: 15 to 100, cheapest 15). M112 s3: the Apothecary's Health Salve, graded (grade D, the plain one), sold
@@ -42,6 +43,18 @@ export const WARES = {
   brewer_b:     { trade: 'Brewer', product: { id: potionId('mana', 'B'), n: 1 }, price: 80 },
   cook_c:       { trade: 'Cook', product: { id: 'dish:simple_spirit_meal:C', n: 1 }, price: 40 },
   cook_b:       { trade: 'Cook', product: { id: 'dish:simple_spirit_meal:B', n: 1 }, price: 50 },
+  // ★ M382 THE REST STOP (RULED athernyx ca55677, shimmer-folds-settlements.md › THE REST STOP): a few BONUS wares by the
+  //   settlement's trade beside its canon product (Jin's: which, and prices). Each is a real bag item that sits on the trade's
+  //   own chain (its want, its tool, its neighbour), priced on the same 15..100 dewl scale. Ather Crystal stays unsold (M281 s2).
+  carpenter_branch: { trade: 'Carpenter', product: { id: 'starwillow_branch', n: 1 }, price: 20 },
+  stonery_brick:    { trade: 'Stonery', product: { id: 'stone_brick', n: 1 }, price: 20 },
+  stonery_shard:    { trade: 'Stonery', product: { id: 'raw_mana_shard', n: 1 }, price: 20 },
+  apothecary_scale: { trade: 'Apothecary', product: { id: 'shimmerscale', n: 1 }, price: 15 },
+  wellminder_seed:  { trade: 'Well-minder', product: { id: 'seed:dewdrop_vine:D', n: 1 }, price: 15 },
+  rinner_scale:     { trade: 'Rinner', product: { id: 'shimmerscale', n: 1 }, price: 15 },
+  saptapper_sap:    { trade: 'Sap-tapper', product: { id: 'starwillow_sap', n: 1 }, price: 25 },
+  brewer_shard:     { trade: 'Brewer', product: { id: 'raw_mana_shard', n: 1 }, price: 20 },
+  digger_stone:     { trade: 'Digger', product: { id: 'blankstone', n: 1 }, price: 15 },
 } as const
 /** the grades a stall sells (A and S stay crafted: power is the keeper's choice, not a purchase) */
 export const SOLD_GRADES = ['D', 'C', 'B'] as const
@@ -49,11 +62,8 @@ export const SOLD_GRADES = ['D', 'C', 'B'] as const
 export const gradePrice = (base: number, g: (typeof SOLD_GRADES)[number]) => Math.min(100, Math.round(base * (1 + 0.3 * SOLD_GRADES.indexOf(g)) / 5) * 5)
 export type WareKey = keyof typeof WARES
 export type WareRow = (typeof WARES)[WareKey]
-/** the settlement's own trade, by what lies around it (woods = timber, rock = stone, shore = the water, meadow = the orchards) */
-export const BIOME_STALL: Readonly<Record<SettlementBiome, WareKey>> = { woods: 'carpenter', rock: 'digger', shore: 'rinner', meadow: 'saptapper' }
-/** ...then the trades its folk work, read off canon's table */
+/** the trades a settlement's folk work, read off canon's table (one row of them joins the stall: stallStock) */
 export const PROFESSION_STALL: Partial<Record<Profession, WareKey>> = { carpenter: 'carpenter', rinnshop: 'rinner', digger: 'digger' }
-export const STALL_ROWS = 2
 /** canon: reserved, never generated (the first settlement's four + Gleaner, the first settlement's Burrfolk) */
 export const BURR_RESERVED = RESERVED_NAMES
 
@@ -62,12 +72,45 @@ export interface Burrfolk { id: string; name: string; home: string; stock: WareK
 export const BURR_KIND = 'Burrfolk'
 export const isBurr = (id: string | undefined) => !!id && id.startsWith('burr:')
 
-/** What the stall sells: the settlement's own trade first, then its folk's, two rows. Uses ALL the season's folk (not who is
- *  still home), so a recruit never changes the stall. */
+// ── ★ M382 THE REST STOP (RULED athernyx ca55677): every stall = the settlement trade's BONUS wares + the STANDING SHELF ──────
+/** canon's nine trades (shimmer-folds-settlements.md › Trades); a settlement's type IS its trade */
+export const TRADES = ['carpenter', 'stonery', 'apothecary', 'cook', 'wellminder', 'rinner', 'saptapper', 'brewer', 'digger'] as const
+export type TradeKey = (typeof TRADES)[number]
+/** the standing shelf: the basic potions that keep a keeper going, the same at every stall (D and C; B stays a trade's bonus) */
+export const SHELF: readonly WareKey[] = ['apothecary', 'apothecary_c', 'brewer', 'brewer_c']
+/** each trade's bonus wares (Jin's): its canon product first where a stall may sell it, then one or two off its own chain */
+export const TRADE_BONUS: Readonly<Record<TradeKey, readonly WareKey[]>> = {
+  carpenter:  ['carpenter', 'carpenter_branch'],
+  stonery:    ['stonery_brick', 'stonery_shard'],          // its product, Ather Crystal, drops only from a large seep (M281 s2)
+  apothecary: ['apothecary_b', 'apothecary_scale'],        // the salve's D and C are on the shelf; the B is the Apothecary's
+  cook:       ['cook', 'cook_c'],
+  wellminder: ['wellminder', 'wellminder_seed'],
+  rinner:     ['rinner', 'rinner_scale'],
+  saptapper:  ['saptapper', 'saptapper_sap'],
+  brewer:     ['brewer_b', 'brewer_shard'],                // the elixir's D and C are on the shelf; the B is the Brewer's
+  digger:     ['digger', 'digger_stone'],
+}
+/** which trades a settlement of each biome may keep (its biome's own first; the rest by what lies around it). Every trade
+ *  belongs to one biome, so all nine turn up across a season's settlements. */
+export const BIOME_TRADES: Readonly<Record<SettlementBiome, readonly TradeKey[]>> = {
+  woods: ['carpenter', 'saptapper'], rock: ['digger', 'stonery'], shore: ['rinner', 'wellminder'], meadow: ['saptapper', 'cook', 'apothecary', 'brewer'],
+}
+/** The settlement's trade (= its type): one of its biome's trades, drawn on the settlement's own seeded stream, so the same
+ *  settlement has the same trade on every device and no Moglin's season draw moved. */
+export function settlementTrade(s: Settlement): TradeKey {
+  const opts = BIOME_TRADES[s.biome ?? 'meadow']
+  return opts[Math.floor(rngOf(`trade:${s.id}`)() * opts.length) % opts.length]
+}
+/** stock + the standing shelf, each ware once, in order (a stall never lists a ware twice) */
+export const withShelf = (stock: readonly WareKey[]): WareKey[] => [...new Set([...stock, ...SHELF])]
+
+/** What the stall sells: its trade's bonus wares, then the standing shelf, then (M112 s1) one row from its folk's trades
+ *  (canon 11-25: wares = settlement type + the Moglins who live there). Uses ALL the season's folk (not who is still home),
+ *  so a recruit never changes the stall. */
 export function stallStock(s: Settlement, folk: readonly Folk[]): WareKey[] {
-  const out: WareKey[] = [BIOME_STALL[s.biome ?? 'meadow']]
-  for (const f of folk) { const k = PROFESSION_STALL[f.profession]; if (k && !out.includes(k)) out.push(k) }
-  return out.slice(0, STALL_ROWS)
+  const out = withShelf(TRADE_BONUS[settlementTrade(s)])
+  for (const f of folk) { const k = PROFESSION_STALL[f.profession]; if (k && !out.includes(k)) { out.push(k); break } }
+  return out
 }
 
 /** The season's free names: every slot of the season's name order no Moglin of any settlement holds, minus the reserved names
@@ -96,8 +139,8 @@ export function burrfolkOf(s: Settlement, season: number, folk: readonly Folk[] 
   if (s.id === GLADE_ID) return null
   const ck = CAMP_ID.exec(s.id)
   // camp keepers go by their kind's name: the season's free names already belong to the settlement stalls and added folk
-  if (ck) return { id: `burr:camp:${ck[1]}`, name: BURR_KIND, home: s.id, stock: campStock(Number(ck[1]), stockTick(now)) }   // s3: + the graded pick of this tick
-  if (s.id === GLEANER_POST.id) return gleanerOf()   // s2: Gleaner (owner-only post until M70 ships: gleaner.ts)
+  if (ck) return { id: `burr:camp:${ck[1]}`, name: BURR_KIND, home: s.id, stock: withShelf(campStock(Number(ck[1]), stockTick(now))) }   // s3: + the graded pick of this tick; M382: + the shelf
+  if (s.id === GLEANER_POST.id) { const g = gleanerOf(); return { ...g, stock: withShelf(g.stock) } }   // s2: Gleaner (owner-only post until M70 ships: gleaner.ts); M382: + the shelf
   const idx = Number(/-(\d+)$/.exec(s.id)?.[1] ?? 0), free = freeNames(season)
   // a season whose folk use nearly the whole pool leaves fewer free names than stalls: those stall-keepers go by their kind's
   // name (canon's word) rather than share a living speaker's (canon: two living speakers never share a name). Pool = Magii's.
