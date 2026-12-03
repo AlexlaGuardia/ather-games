@@ -32,12 +32,14 @@ const M = () => mat ??= new THREE.MeshStandardMaterial({ vertexColors: true, rou
 
 /** the beaten ones settling where they fell (the body unmounts the frame the sim drops it) */
 const settles: { x: number; y: number; z: number; yaw: number; at: number }[] = []
-const SEEN = { live: 0, made: 0, settles: 0 }
-if (typeof window !== 'undefined') (window as unknown as { __rootModel?: () => unknown }).__rootModel = () => ({ load: load.state, err: load.err ?? null, tris: ROOT_RIG.tris, ...SEEN, seen: { ...ROOT_POSE_SEEN } })
+const SEEN = { live: 0, made: 0, settles: 0, calls: 0, tris: 0 }
+/** ?rootmodel=0: the s1 graybox, for a same-session A/B against the model (a check's frame-time leg) */
+const modelOff = () => typeof window !== 'undefined' && /[?&]rootmodel=0\b/.test(window.location.search)
+if (typeof window !== 'undefined') (window as unknown as { __rootModel?: () => unknown }).__rootModel = () => ({ off: modelOff(), load: load.state, err: load.err ?? null, ...SEEN, tris: ROOT_RIG.tris, frameTris: SEEN.tris, seen: { ...ROOT_POSE_SEEN } })
 
 export function RootwalkerBody({ c, id }: { c: React.MutableRefObject<Combat>; id: number }) {
   const L = useRootGeo()
-  if (L.state !== 'ok' || !L.geo) return <RootwalkerGraybox c={c} id={id} />
+  if (L.state !== 'ok' || !L.geo || modelOff()) return <RootwalkerGraybox c={c} id={id} />
   return <RootwalkerModel c={c} id={id} geo={L.geo} />
 }
 
@@ -84,7 +86,8 @@ function RootwalkerModel({ c, id, geo }: { c: React.MutableRefObject<Combat>; id
 export function RootSettles() {
   const L = useRootGeo(), pool = useRef<RootRig[]>([]), grp = useRef<THREE.Group>(null)
   useEffect(() => () => { for (const r of pool.current) r.mesh.skeleton.dispose(); pool.current = [] }, [L.geo])
-  useFrame(() => {
+  useFrame(({ gl }) => {
+    SEEN.calls = gl.info.render.calls; SEEN.tris = gl.info.render.triangles   // the last frame's (a check reads them beside the graybox's)
     const G = grp.current; if (!G || L.state !== 'ok' || !L.geo) return
     const now = performance.now() / 1000
     while (settles.length && now - settles[0].at > SETTLE_S) settles.shift()
