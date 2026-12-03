@@ -137,8 +137,8 @@ async function walkPath(R: { x: number; y: number; z: number }[], tag: string, c
   await p.evaluate((x: number, z: number, y: number) => (window as any).__ather.tp(x, z, 0, y), R[0].x, R[0].z, R[0].y + 0.3)
   await tough(p); await sleep(2000)
   await p.evaluate((R: { x: number; y: number; z: number }[]) => {
-    const w = window as any, c = w.__walk = { k: 1, log: [] as string[] }
-    w.__walkTimer = setInterval(() => {
+    const w = window as any, c = w.__m360walk = { k: 1, log: [] as string[] }
+    w.__m360walkTimer = setInterval(() => {
       const s = w.__ather.state(), q = R[c.k]; if (!q) return
       if (Math.hypot(q.x - s.px, q.z - s.pz) < 0.9 && Math.abs(s.py - q.y) < 1.5) { c.k++; c.log.push(`${c.k - 1}@${s.py.toFixed(1)}`) }
       const n = R[c.k] ?? q
@@ -148,14 +148,14 @@ async function walkPath(R: { x: number; y: number; z: number }[], tag: string, c
   await p.keyboard.down('KeyW')
   const t0 = Date.now(); let lastK = 0, lastAt = Date.now()
   while (Date.now() - lastAt < 150000 && Date.now() - t0 < capMs) {
-    const c = await p.evaluate(() => (window as any).__walk)
+    const c = await p.evaluate(() => (window as any).__m360walk)
     if (c.k >= R.length) break
     if (c.k !== lastK) { lastK = c.k; lastAt = Date.now() }
     if ((Date.now() - t0) % 20000 < 1000) await tough(p)
     await sleep(1000)
   }
   await p.keyboard.up('KeyW')
-  const C = await p.evaluate(() => { const w = window as any; clearInterval(w.__walkTimer); const s = w.__ather.state(); return { ...w.__walk, px: s.px, py: s.py, pz: s.pz } })
+  const C = await p.evaluate(() => { const w = window as any; clearInterval(w.__m360walkTimer); const s = w.__ather.state(); return { ...w.__m360walk, px: s.px, py: s.py, pz: s.pz } })
   console.log(`   ${tag} walk log: ${C.log.join(' ')}`)
   return { ...C, secs: Math.round((Date.now() - t0) / 1000) }
 }
