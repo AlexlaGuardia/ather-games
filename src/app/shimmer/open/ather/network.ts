@@ -7,7 +7,7 @@
 //
 // ★ PURE apart from `loadNetwork` (fetch).
 
-import { LINGSTON, LINGSTON_CLEAR } from './lingston'
+import { LINGSTON_CLEAR, LINGSTON_CLEARING } from './lingston'
 import { GLADE } from './moonwell-glade'
 import { applySettlementEdits, type SettlementEdits } from './settlement-edits'   // M237
 import { ensureEdits, settlementEditsLive } from './wilds-edits'
@@ -220,7 +220,7 @@ export function clearing(n: Network): (x: number, z: number) => boolean {
   }
   for (const s of n.settlements) disc(s.x, s.z, SETTLEMENT_CLEAR)
   for (const t of tentsOf(n)) disc(t.x, t.z, FAIR_CLEAR)
-  disc(LINGSTON.x, LINGSTON.z, LINGSTON_CLEAR)   // M228: Lingston's square (stand-in spot, lingston.ts)
+  disc(LINGSTON_CLEARING.x, LINGSTON_CLEARING.z, LINGSTON_CLEAR)   // M228: Lingston's square; M383: + the ATC's Green in front of it
   return (x, z) => mask.has(key(Math.floor(x / C), Math.floor(z / C)))
 }
 
@@ -343,7 +343,7 @@ export function ownerTentSpot(n: Network, s: Settlement, others: readonly Fair[]
       if (pd < OWNER_TENT_PATH_GAP) continue
       if (n.settlements.some(o => o.id !== s.id && Math.hypot(o.x - x, o.z - z) < SETTLEMENT_CLEAR + FAIR_CLEAR)) continue
       if (others.some(t => Math.hypot(t.x - x, t.z - z) < FAIR_CLEAR * 2)) continue
-      if (Math.hypot(LINGSTON.x - x, LINGSTON.z - z) < LINGSTON_CLEAR + FAIR_CLEAR) continue
+      if (Math.hypot(LINGSTON_CLEARING.x - x, LINGSTON_CLEARING.z - z) < LINGSTON_CLEAR + FAIR_CLEAR) continue
       if (!siteOk(x, z)) continue
       const score = Math.min(pd, 60)
       if (score > bestD) { bestD = score; best = { x, z, yaw: Math.atan2(s.x - x, s.z - z), path: `owner:${s.id}` } }

@@ -106,9 +106,9 @@ import { TowerView } from './tower-view'
 import { stageIdle } from '../shared/staged-mount'   // M44: the veil waits for staged pieces
 import { FogCull } from '../shared/fog-cull-group'   // M293 s5
 import { LingstonHall } from './lingston-hall'   // M228 s1: the Grand Exchange's trade hall (stand-in spot)
-import { LINGSTON, LINGSTON_NAME, EXCHANGE_NAME, attendantAt, attendantSpots, onLingston } from './lingston'
+import { LINGSTON, LINGSTON_NAME, EXCHANGE_NAME, attendantAt, attendantSpots, onLingston, keptPoints } from './lingston'
 import { ExchangeHallPanel } from './exchange-hall-panel'
-import { HALL_TALK } from './exchange-hall-lines'
+import { HALL_TALK, counterName } from './exchange-hall-lines'
 import { FoldMap, GregPanel, LANDING, type Dest } from './panels'
 import { gregTalk } from './greg-talk'
 import { tutStart, tutNode, grimoireGift, pedestalOwed, grimoireOwed, GRIMOIRE_AT, handGrimoire, seedPicked, SEEDS_REACT, bedGiven, type TutCursor } from './glade-greg-talk'   // M68 s2 (+ M123 s1 pedestalOwed; M282 s3 the seed bag, s4 the spirit bed)
@@ -780,14 +780,14 @@ function AtherSliceGame() {
     else hudSay(NEGLECT_LINES.back, 'info', 6)
   }
   const catchUp = useCallback((cur: SpreadState) => {
-    const now = clock(), settled = new Set([SETTLEMENT, ...(netRef.current?.settlements ?? []), ...(zoneRef0.current === 'wilds' ? [pos.current] : [])].map(k => ownerAt(k.x, k.z)).filter((k): k is string => !!k))   // M235: never the zone the keeper stands in
+    const now = clock(), settled = new Set([SETTLEMENT, ...(netRef.current?.settlements ?? []), ...(zoneRef0.current === 'wilds' ? [pos.current] : []), ...keptPoints()].map(k => ownerAt(k.x, k.z)).filter((k): k is string => !!k))   // M235: never the zone the keeper stands in; M383: never Lingston's (kept)
     const r = netRef.current ? rollSections(smapRef.current, cur.clean, settled, now) : { m: smapRef.current, clean: cur.clean, turned: [] as string[] }   // no network read = no roll (it could not know the settlements)
     // M235 s2 NEGLECT HAS TEETH (neglect.ts): after the slight return, an infected zone left alone threatens a cleared neighbour,
     // and one not answered in time is lost for the season. The page's first read warns only (an old save / a long absence).
     const nw = netRef.current, w0 = wwRef.current, wayAt = (w: Waymark) => { const o = w0?.byName.has(w.tile) ? w0.offsetOf(w.tile) : null; return o ? { x: w.x + o.x, z: w.z + o.z } : null }
     const zs = (ps: ({ x: number; z: number } | null)[]) => new Set(ps.map(k => (k ? ownerAt(k.x, k.z) : null)).filter((k): k is string => !!k))
     const g = nw && w0 && !guestRef.current.still() ? neglect(r.m, { now, season: nw.season, clean: r.clean, neighbours: id => zoneNeighbours(id, k => fused.members.has(k)), onLoad: neglectFirst.current,
-      standing: zs(zoneRef0.current === 'wilds' ? [pos.current] : []), never: zs([SETTLEMENT, wayAt(GREG_WAYMARK)]), home: zs([...nw.settlements, ...wayRef.current.map(wayAt)]) }) : null
+      standing: zs(zoneRef0.current === 'wilds' ? [pos.current] : []), never: zs([SETTLEMENT, wayAt(GREG_WAYMARK), ...keptPoints()]),   /* M383: Lingston is kept */ home: zs([...nw.settlements, ...wayRef.current.map(wayAt)]) }) : null
     if (g) { neglectFirst.current = false; for (const e of g.events) sayNeglect(e) }
     const m1 = g?.m ?? r.m, clean1 = g?.clean ?? r.clean
     setSmap(m1)
@@ -1324,7 +1324,7 @@ function AtherSliceGame() {
         : n?.kind === 'zone' ? zonePrompt(n.u)   // M114 s2
         : n?.kind === 'forage' ? foragePrompt(n.s)   // M241
         : atFairDoor(lc.px, lc.pz) ? `E · the Thistledown Fair · ${tentLabel(atFairDoor(lc.px, lc.pz)!)}`   // M233
-        : zone.kind === 'wilds' && attendantAt(lc.px, lc.pz) >= 0 ? `E · ${HALL_TALK.name}`   // M228 s1
+        : zone.kind === 'wilds' && attendantAt(lc.px, lc.pz) >= 0 ? `E · ${counterName(attendantAt(lc.px, lc.pz))}`   // M228 s1; M383: Benji by name
         : rinPrompt() ?? (cAimRef.current.crystal && cAimRef.current.dist < aimRef.current.dist ? crystalPrompt() : treePrompt())
       setPrompt(p); setPromptEff(p && nodeLineRef.current?.text === p ? nodeLineRef.current.eff : null)   // M352: a node's own line only
       let where = 'your plot'
@@ -1399,6 +1399,7 @@ function AtherSliceGame() {
       // read-only probe (M131 s2b fix): the void weight under (x, z) (cloud voids + the lost zones, M235) and the fall lip, so a check
       // never stands a keeper where the game drops her into the fog (12-03: the rim spot by Greg's waymark went lost, she fell home)
       voidAt: (x: number, z: number) => ({ w: voidsRef.current?.weight(x, z) ?? 0, lip: FALL_LIP }),
+      marks: () => marksRef.current.map(m => ({ x: m.x, z: m.z, title: m.title })),   // read-only probe (M383 atc-check): the compass + map marks
       wildsLoaded: () => [...(wwRef.current?.loaded.keys() ?? [])],   // read-only probe (M9 wilds-release-check): the parsed Wilds tiles held now
       open: (k: 'gate' | 'greg' | 'athernyx') => { if (k === 'greg') openGreg(); else setPanel({ kind: 'map', view: k === 'athernyx' ? 'athernyx' : 'ather', travel: true }) },
       travel: (d: Dest) => travel(d),
@@ -2393,7 +2394,7 @@ function AtherSliceGame() {
         {net && tentsOf(net).map((t, i) => ww.tileAtPoint(t.x, t.z) && <BigTop key={i} fair={t} sign={tentLabel(t)} y={ww.heightAt(t.x, t.z)} />)}{/* M233: every tent */}
         {ww.tileAtPoint(LINGSTON.x, LINGSTON.z) && <LingstonHall ground={hallGround} />}   {/* M228 s1 */}
         </FogCull>}
-        {panel?.kind === 'hall' && ww && (() => { const a = attendantSpots()[panel.i]; return <TalkBubble at={[a.x, ww.heightAt(a.x, a.z) + 1.7, a.z]} name={HALL_TALK.name} line={HALL_TALK.hello} /> })()}
+        {panel?.kind === 'hall' && ww && (() => { const a = attendantSpots()[panel.i]; return <TalkBubble at={[a.x, ww.heightAt(a.x, a.z) + 1.7, a.z]} name={counterName(panel.i)} line={HALL_TALK.hello} /> })()}
         {terrain && (
           <CombatLayer spirits={spiritFight} T={fightTerrain!} roofs={roofs} locked={locked} frozen={frozen} active={zone.kind === 'wilds' && fade === 0}
             groundAt={ww ? (x: number, z: number) => biomeGround(ww.biomeAt(x, z)) : undefined}

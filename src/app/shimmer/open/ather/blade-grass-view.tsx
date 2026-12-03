@@ -11,7 +11,7 @@ import * as THREE from 'three'
 import { BLADE_IDX, BLADE_POS, FADE0, FADE1, MAX_BLADES, RELAY, SOIL, TRAIL_LIFE, TRAIL_N, TRAIL_STEP, govern, grassDensity, tierGrassMode, layBlades, newGov, pushTrail, soilFor, startDensity } from './blade-grass'
 import { BIOME } from './wilds'
 import { pathDistance, tentsOf, PATH_HALF, SETTLEMENT_CLEAR, FAIR_CLEAR, type Network } from './network'
-import { LINGSTON, LINGSTON_CLEAR } from './lingston'
+import { LINGSTON_CLEARING, LINGSTON_CLEAR } from './lingston'
 import { SETTLEMENT } from './first-settlement'
 import { settlementSolids } from './settlement-lots'
 import { tileOf, zonesOf, type WildsWorld } from './wilds-world'
@@ -180,7 +180,7 @@ export function WildsBladeGrass({ ww, net, focus }: { ww: WildsWorld; net: Netwo
   const density = typeof window === 'undefined' ? null : grassDensity(location.search)
   const soil = useMemo(() => {
     const zoneFns = new Map<string, (i: number, j: number) => Zone>()
-    const discs: [number, number, number][] = [[SETTLEMENT.x, SETTLEMENT.z, SETTLEMENT.r + 3], [LINGSTON.x, LINGSTON.z, LINGSTON_CLEAR]]
+    const discs: [number, number, number][] = [[SETTLEMENT.x, SETTLEMENT.z, SETTLEMENT.r + 3], [LINGSTON_CLEARING.x, LINGSTON_CLEARING.z, LINGSTON_CLEAR]]
     if (net) {
       for (const st of net.settlements) discs.push([st.x, st.z, SETTLEMENT_CLEAR])
       for (const t of tentsOf(net)) discs.push([t.x, t.z, FAIR_CLEAR])

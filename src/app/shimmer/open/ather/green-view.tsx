@@ -52,12 +52,15 @@ function Trunk({ dir }: { dir: 1 | -1 }) {
   )
 }
 
-export function GreenDressing() {
+/** M383 s1: `at` lays the same Green out elsewhere (Lingston's, lingston-hall.tsx): its own frame (ground y + yaw), a kerb colour
+ *  (the kept garden's gold) and no plot probe. Without it: the keeper's own Green at the plot's gate, as before. */
+export function GreenDressing({ at, kerb = KERB }: { at?: { x: number; y: number; z: number; yaw: number }; kerb?: string } = {}) {
   useEffect(() => {
+    if (at) return
     const w = window as unknown as { __green?: unknown }
     w.__green = { landing: { x: HOME_LANDING.x, z: HOME_LANDING.z, yaw: HOME_LANDING.yaw }, gate: GATE, trunks: GATE_TRUNKS.length, lamps: GREEN_LAMPS.length }
     return () => { delete w.__green }
-  }, [])
+  }, [at])
   const spiral = useMemo(spiralGeo, [])
   useEffect(() => () => spiral.dispose(), [spiral])
   const stones = useMemo(kerbStones, [])
@@ -65,7 +68,7 @@ export function GreenDressing() {
   useFrame((_, dt) => { if (turn.current) turn.current.rotation.z -= dt * 0.35 })
   const lamps = [45, 135, 225, 315].map(a => (a * Math.PI) / 180)
   return (
-    <group position={[GATE.x, GROUND_Y - 0.4, GATE.z]} rotation-y={GATE_FACE} userData={{ green: true }}>
+    <group position={at ? [at.x, at.y - 0.4, at.z] : [GATE.x, GROUND_Y - 0.4, GATE.z]} rotation-y={at ? at.yaw : GATE_FACE} userData={{ green: true }}>
       <Trunk dir={-1} />
       <Trunk dir={1} />
       {/* the fused crown over the ring */}
@@ -79,7 +82,7 @@ export function GreenDressing() {
       {/* the kerb round the gate's ground, open where the paths come in */}
       {stones.map(({ a, s }, k) => (
         <mesh key={k} position={[Math.cos(a) * KERB_R, 0.45, Math.sin(a) * KERB_R]} rotation-y={a * 3.1} scale={[s, 0.45, s]}>
-          <dodecahedronGeometry args={[0.38, 0]} /><meshLambertMaterial color={KERB} flatShading />
+          <dodecahedronGeometry args={[0.38, 0]} /><meshLambertMaterial color={kerb} flatShading />
         </mesh>
       ))}
       {/* four low lamp posts between the paths */}
