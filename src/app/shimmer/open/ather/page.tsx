@@ -100,7 +100,7 @@ import { ClusterPanel, useCluster } from './cluster-panel'
 import { clusterGained } from './cluster-poll'   // P1 11-30: a failed cluster poll is not a merge
 import { clusterGround, mateWalls, mateAt, inMiddle, onPath, onMeadow } from './cluster'
 import { WildsScene } from './wilds-scene'
-import { buildTower, pickTowerSite, towerFromUrl, withTower, roofHole, towerSeedFromUrl, type Tower } from './tower'   // M360 s1: ?tower=1 graybox tower (s8: &tseed= another seed)
+import { buildTower, pickTowerSite, towerFromUrl, withTower, roofHole, TOWER_SEED, type Tower } from './tower'   // M360 s1: ?tower=1 graybox tower
 import { roofOf, roofTerrain, type RoofZone } from '../shared/zone-roof'   // M360 s2: its roof = its own Hollow zone
 import { TowerView } from './tower-view'
 import { buildCity, cityFromUrl, cityTerrain, withCity, cityFootprint, cityKeepOut, type City } from './city'   // M360 s6: the graybox city round the tower (s7: its ground grows no Wilds tree)
@@ -520,7 +520,7 @@ function AtherSliceGame() {
       // M360 s7: ?tower=1 with its city: the site is read on the trees as they first stood (s6's pick), then the city's ground
       // keeps out every Wilds tree / crystal / stone and the tiles under it parse again. No flag = nothing here runs.
       if (towerFromUrl(location.search) && cityFromUrl(location.search) && w.byName.has(GREG_WAYMARK.tile)) {
-        const site = towerSiteOf(w), fp = cityFootprint(buildTower(towerSeedFromUrl(location.search), site, w.heightAt))
+        const site = towerSiteOf(w), fp = cityFootprint(buildTower(TOWER_SEED, site, w.heightAt))
         towerSite.current = site; w.keepOut = cityKeepOut(w.keepOut, fp)
         const a = tileOf(fp.x0, fp.z0), b = tileOf(fp.x1, fp.z1)
         for (let ty = a.ty; ty <= b.ty; ty++) for (let tx = a.tx; tx <= b.tx; tx++) { const e = w.at(tx, ty); if (e) w.loaded.delete(e.name) }
@@ -1166,7 +1166,7 @@ function AtherSliceGame() {
   useEffect(() => setTowerOn(towerFromUrl(location.search)), [])
   const tower = useMemo<Tower | null>(() => {
     if (!towerOn || zone.kind !== 'wilds' || !ww || !ww.byName.has(GREG_WAYMARK.tile)) return null
-    return buildTower(towerSeedFromUrl(location.search), towerSite.current ?? towerSiteOf(ww), ww.heightAt)   // M360 s7: the site picked before the city cleared its trees
+    return buildTower(TOWER_SEED, towerSite.current ?? towerSiteOf(ww), ww.heightAt)   // M360 s7: the site picked before the city cleared its trees
   }, [towerOn, zone.kind, ww])
   // M360 s6: the graybox CITY round the tower (?tower=1; &city=0 = the tower alone): a street maze of 1-3 storey blocks, Greg's
   // arrival and busy land kept open, the first gate the one nearest the arrival
@@ -1175,7 +1175,7 @@ function AtherSliceGame() {
     const o = ww.offsetOf(GREG_WAYMARK.tile), gx = o.x + GREG_WAYMARK.x, gz = o.z + GREG_WAYMARK.z
     // ★ solids() may return boxes that only share a bucket with the query (the Shape contract): count only the ones that touch the lot
     const busy = (x: number, z: number, r: number) => ww.treesNear(x, z, r).length + ww.shape.solids(x - r, -1e3, z - r, x + r, 1e3, z + r).filter(b => b.x0 < x + r && b.x1 > x - r && b.z0 < z + r && b.z1 > z - r && b.y1 - b.y0 < 300).length
-    return buildCity(tower.seed, tower, ww.heightAt, { busy, clear: [{ x: gx, z: gz, r: 24 }], from: { x: gx, z: gz } })
+    return buildCity(TOWER_SEED, tower, ww.heightAt, { busy, clear: [{ x: gx, z: gz, r: 24 }], from: { x: gx, z: gz } })
   }, [tower, ww])
   // ★ BETA M384 s1 (?lostgrounds=1): THE LOST GROUNDS, five abandoned carnival sites laid out by the SEASON (lost-grounds.ts: the
   // design's spot rules on the real Wilds data, never hard-coded; Magii 1a7e0d8: they share the cities' fate). A ruin stands once
