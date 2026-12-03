@@ -114,7 +114,10 @@ for (const [id, def] of Object.entries(PROSPECTING)) def.icon = `/open/icons/${i
 for (const id of Object.keys(PROSPECTING)) ITEM_GROUP[id] = 'prospecting'
 Object.assign(OPEN_ITEMS, PROSPECTING)
 // DEWLS (M159, ather/dewl.ts): what Burrfolk stalls take. NO ITEM_GROUP on purpose: no room keeps it, no bench takes it, no grade.
-OPEN_ITEMS[DEWL] = { name: 'Dewl', blurb: DEWL_FIRST, icon: '/open/icons/dewl.svg', stack: 99, kind: 'material' }
+// M381 (Alex 12-03): "a stack should be 999 so it doesn't take too much space in the inventory". DEWLS ONLY: every other item keeps
+// its own stack. Raising a cap never touches a saved stack (each slot already holds <= 99).
+export const DEWL_STACK = 999
+OPEN_ITEMS[DEWL] = { name: 'Dewl', blurb: DEWL_FIRST, icon: '/open/icons/dewl.svg', stack: DEWL_STACK, kind: 'material' }
 // BUILDING PARTS (M37 slice 4, Alex 11-20: "planks and bricks that can be processed at a room"): refined at the Stonery from
 //    blankstone and a raw mana shard (ather/furniture.ts STONE_REFINE), spent by a house plan (ather/plot-bom.ts). Plain words.
 OPEN_ITEMS.stone_brick = { name: 'Stone Brick', blurb: 'A blankstone, cut square. Houses are laid from them.', icon: '/open/icons/stone-brick.svg', stack: 99, kind: 'material' }

@@ -13,7 +13,7 @@ import { itemDef } from '../shared/inventory'
 import { getInv, setInv, useInv } from '../shared/bag'
 import { supplierKind, buyLot } from './suppliers'
 import { ShopGrid, type ShopItem } from '../shared/shop-grid'   // M316: the one shop panel
-import { repeatStep } from '../shared/shop-grid-model'
+import { boughtLine, type CartEngine } from '../shared/shop-grid-model'   // M381
 import { DELIVERIES, contractPrice, contractView, openContract, bulkPrice, signContract, loadContracts, saveContracts, seasonOn, DAY_MS, type ContractBook } from './contracts'
 
 /** "in 3 days" / "tomorrow" / "today" (plain UI label) */
@@ -32,14 +32,14 @@ export function SupplierPanel({ kind, name, ledger, setLedger, onClose }: {
   // M316: the lots are the one shop grid's tiles (the bulk price under each, the lot size on the badge); ×n = n ordinary buyLot calls
   const lots: ShopItem[] = k.lots.map(l => { const d = itemDef(l.id), have = inv.slots.reduce((a, x) => a + (x?.id === l.id ? x.n : 0), 0)
     return { id: l.id, itemId: l.id, name: d.name, line: have ? `${d.blurb} ${have} in the bag.` : d.blurb, price: bulkPrice(l, book, kind, now), badge: l.n, attrs: { lot: l.id } } })
-  const buy = (id: string, n: number) => {
-    const l = k.lots.find(x => x.id === id)!, d = itemDef(id)
-    const r = repeatStep({ ledger, inv: getInv() }, n, s => { const x = buyLot(s.ledger, s.inv, kind, id, bulkPrice(l, loadContracts(), kind, Date.now())); return x.ok ? { ok: true, s: { ledger: x.ledger, inv: x.inv } } : { ok: false, why: x.why } })
-    if (!r.done) { setMsg(r.why); return }
-    setLedger(r.s.ledger); setInv(r.s.inv); const t = `${d.name} × ${l.n * r.done} · in your bag.`; setMsg(t); hudSay(t, 'item')
+  const cart: CartEngine<{ ledger: Ledger; inv: ReturnType<typeof getInv> }> = {   // M381: each lot one ordinary buyLot, the whole cart or nothing
+    start: () => ({ ledger, inv: getInv() }),
+    step: id => s => { const l = k.lots.find(x => x.id === id); if (!l) return { ok: false, why: '' }
+      const x = buyLot(s.ledger, s.inv, kind, id, bulkPrice(l, loadContracts(), kind, Date.now())); return x.ok ? { ok: true, s: { ledger: x.ledger, inv: x.inv } } : { ok: false, why: x.why } },
+    commit: (s, lines) => { setLedger(s.ledger); setInv(s.inv); const t = boughtLine(lines.map(l => ({ id: l.id, n: l.n * (k.lots.find(x => x.id === l.id)?.n ?? 1) })), x => itemDef(x).name, true); setMsg(t); hudSay(t, 'item') },
   }
   return (
-    <ShopGrid title={name} dataPanel="supplier-panel" dataShop={`supplier:${kind}`} money={n => `${n.toLocaleString()} Marks`} purse={ledger.marks} buy={lots} onBuy={buy} msg={msg} onClose={onClose}
+    <ShopGrid title={name} dataPanel="supplier-panel" dataShop={`supplier:${kind}`} money={n => `${n.toLocaleString()} Marks`} purse={ledger.marks} buy={lots} cart={cart} msg={msg} onClose={onClose}
       intro={<span data-supplier={kind}>Bought in bulk. It goes in your bag.{perk ? <span data-contract-perk> Contract running: 20% off bulk here.</span> : null}</span>} after={<div data-supplier-after>
         <div className="mt-4 text-[13px] font-semibold" style={{ ...hearthDisplay, color: H.ink }}>Season contract</div>
         <p className="text-[12.5px]" style={{ color: H.inkSoft }}>Paid once. A lot every week for 90 days, to your garden bank. 20% off bulk here while it runs.</p>

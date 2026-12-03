@@ -29,7 +29,7 @@ import { buyBundle } from './smokehouse'
 import { bottlesIn, sellBottles } from './corkhouse'
 import { SMOKEHOUSE_STOCK } from '../ather/cooking'
 import { ShopGrid, effectLine, type ShopItem } from '../shared/shop-grid'   // M316: the one shop panel
-import { repeatStep } from '../shared/shop-grid-model'
+import { boughtLine, type CartEngine, type CartLine } from '../shared/shop-grid-model'   // M381: every shop checks out a cart, all or nothing
 import { useLoadout, setLoadout, getLoadout, claimKaelsArms } from '../shared/loadout'   // M179: the rack names the gun's class (either slot takes any gun)
 import { buyGun, buySigil, shopName, GUN_PRICES, SIGIL_PRICE, SIGIL_ITEM, buySight, stockOf as gunStockOf, shopGunsOf, SIGHT_PRICES } from './gun-shop'   // furniture has its own stockOf
 import { ownedSights, sightName, fittedSight, fitSight, unfitSight } from '../shared/gun-fit'   // M81 s3a; M178 s2: fit / take off at the counter
@@ -175,13 +175,13 @@ function DecorShop({ id, ledger, setLedger, onClose }: { id: string; ledger: Led
     const f = FURNITURE[pid], have = countIn(inv, pid)
     return { id: pid, itemId: pid, name: f.name, line: f.blurb, price: f.sold!.price, badge: have || undefined, attrs: { 'decor-item': pid } }
   })
-  const buy = (pid: string, n: number) => {   // M316: ×n = n ordinary buys through buyDecor, stopping at the first refusal
-    const f = FURNITURE[pid], r = repeatStep({ ledger, inv: getInv() }, n, s => { const b = buyDecor(s.ledger, s.inv, pid, id); return b.ok ? { ok: true, s: { ledger: b.ledger, inv: b.inv } } : { ok: false, why: b.why } })
-    if (!r.done) { setMsg(r.why); return }
-    setLedger(r.s.ledger); setInv(r.s.inv); const t = `${f.name}${r.done > 1 ? ` × ${r.done}` : ''} · in your bag.`; setMsg(t); hudSay(t, 'item')
+  const cart: CartEngine<LI> = {   // M381: each unit one ordinary buyDecor, the whole cart or nothing
+    start: () => ({ ledger, inv: getInv() }),
+    step: pid => s => { const b = buyDecor(s.ledger, s.inv, pid, id); return b.ok ? { ok: true, s: { ledger: b.ledger, inv: b.inv } } : { ok: false, why: b.why } },
+    commit: (s, lines) => { setLedger(s.ledger); setInv(s.inv); const t = boughtLine(lines, x => FURNITURE[x].name); setMsg(t); hudSay(t, 'item') },
   }
   return <ShopGrid title={shop.name} dataPanel="shop-panel" dataShop={id} keeper={shop.line ? { name: '', line: shop.line } : null}
-    intro="Pieces for your plot. Set them from the planning table at home." money={marks} purse={ledger.marks} buy={items} onBuy={buy} msg={msg} onClose={onClose} />
+    intro="Pieces for your plot. Set them from the planning table at home." money={marks} purse={ledger.marks} buy={items} cart={cart} msg={msg} onClose={onClose} />
 }
 
 /** THE SORBZ STALL (BETA M333; canon 105786e: sold in the Nyx, for Marks, at the concerts): the three acts' Sorbz (one album each) and
@@ -191,18 +191,17 @@ function SorbzStall({ ledger, setLedger, onClose }: { ledger: Ledger; setLedger:
   const [msg, setMsg] = useState<string | null>(null)
   const orbs: ShopItem[] = ALBUMS.map(a => { const id = sorbzItem(a.id), have = countIn(inv, id); return { id, itemId: id, name: sorbzLabel(a.title), line: sorbzBlurb(a.title, a.actName), price: SORBZ_PRICE, badge: have || undefined, attrs: { 'sorbz-item': a.id } } })
   const cradles: ShopItem[] = stockOf(SORBZ_STALL).map(pid => { const f = FURNITURE[pid], have = countIn(inv, pid); return { id: pid, itemId: pid, name: f.name, line: f.blurb, price: f.sold!.price, badge: have || undefined, attrs: { 'decor-item': pid } } })
-  const buy = (pid: string, n: number) => {
-    const a = ALBUMS.find(x => sorbzItem(x.id) === pid)
-    if (a) {
-      const r = repeatStep({ ledger, inv: getInv() }, n, s => { const b = buySorbz(s.ledger.marks, s.inv, a.id); return b.ok ? { ok: true, s: { ledger: { ...s.ledger, marks: b.marks }, inv: b.inv } } : { ok: false, why: b.why } })
-      if (!r.done) { setMsg(r.why); return }
-      setLedger(r.s.ledger); setInv(r.s.inv); const t = sorbzBoughtToast(a.title); setMsg(t); hudSay(t, 'item', 4); return
-    }
-    const f = FURNITURE[pid], r = repeatStep({ ledger, inv: getInv() }, n, s => { const b = buyDecor(s.ledger, s.inv, pid, SORBZ_STALL); return b.ok ? { ok: true, s: { ledger: b.ledger, inv: b.inv } } : { ok: false, why: b.why } })
-    if (!r.done) { setMsg(r.why); return }
-    setLedger(r.s.ledger); setInv(r.s.inv); const t = `${f.name}${r.done > 1 ? ` × ${r.done}` : ''} · in your bag.`; setMsg(t); hudSay(t, 'item')
+  const albumOf = (pid: string) => ALBUMS.find(x => sorbzItem(x.id) === pid)
+  const cart: CartEngine<LI> = {   // M381: a Sorbz through buySorbz, a Cradle through buyDecor; the whole cart or nothing
+    start: () => ({ ledger, inv: getInv() }),
+    step: pid => s => { const a = albumOf(pid)
+      if (a) { const b = buySorbz(s.ledger.marks, s.inv, a.id); return b.ok ? { ok: true, s: { ledger: { ...s.ledger, marks: b.marks }, inv: b.inv } } : { ok: false, why: b.why } }
+      const b = buyDecor(s.ledger, s.inv, pid, SORBZ_STALL); return b.ok ? { ok: true, s: { ledger: b.ledger, inv: b.inv } } : { ok: false, why: b.why } },
+    commit: (s, lines) => { setLedger(s.ledger); setInv(s.inv); const a = lines.length === 1 ? albumOf(lines[0].id) : undefined
+      if (a) { const t = sorbzBoughtToast(a.title); setMsg(t); hudSay(t, 'item', 4); return }
+      const t = boughtLine(lines, x => { const al = albumOf(x); return al ? sorbzLabel(al.title) : FURNITURE[x].name }); setMsg(t); hudSay(t, 'item') },
   }
-  return <ShopGrid title={shop.name} dataPanel="shop-panel" dataShop="sorbz" money={marks} purse={ledger.marks} buy={[...orbs, ...cradles]} onBuy={buy} msg={msg} onClose={onClose} />
+  return <ShopGrid title={shop.name} dataPanel="shop-panel" dataShop="sorbz" money={marks} purse={ledger.marks} buy={[...orbs, ...cradles]} cart={cart} msg={msg} onClose={onClose} />
 }
 /** THE SMOKEHOUSE (RULED 11-17, world/cuisine.md): farmed meat by the bundle, for roasting at the keeper's Ather hearth (the
  *  cooking room). Stock + prices: ather/cooking.ts › SMOKEHOUSE_STOCK. */
@@ -227,14 +226,13 @@ function SmokehousePanel({ ledger, setLedger, onClose }: { ledger: Ledger; setLe
   const shop = FRONT_SHOPS.smokehouse
   const [msg, setMsg] = useState<string | null>(null)
   const items: ShopItem[] = SMOKEHOUSE_STOCK.map(b => { const d = itemDef(b.id); return { id: b.id, itemId: b.id, name: d.name, line: d.blurb, price: b.price, badge: b.n, attrs: { bundle: b.id } } })
-  const buy = (id: string, n: number) => {
-    const b = SMOKEHOUSE_STOCK.find(x => x.id === id)!, d = itemDef(id)
-    const r = repeatStep({ ledger, inv: getInv() }, n, s => { const x = buyBundle(s.ledger, s.inv, id); return x.ok ? { ok: true, s: { ledger: x.ledger, inv: x.inv } } : { ok: false, why: x.why } })
-    if (!r.done) { setMsg(r.why); return }
-    setLedger(r.s.ledger); setInv(r.s.inv); const t = `${d.name} × ${b.n * r.done} · in your bag.`; setMsg(t); hudSay(t, 'item')
+  const cart: CartEngine<LI> = {   // M381: each bundle one ordinary buyBundle, the whole cart or nothing
+    start: () => ({ ledger, inv: getInv() }),
+    step: id => s => { const x = buyBundle(s.ledger, s.inv, id); return x.ok ? { ok: true, s: { ledger: x.ledger, inv: x.inv } } : { ok: false, why: x.why } },
+    commit: (s, lines) => { setLedger(s.ledger); setInv(s.inv); const t = boughtLine(lines.map(l => ({ id: l.id, n: l.n * (SMOKEHOUSE_STOCK.find(x => x.id === l.id)?.n ?? 1) })), x => itemDef(x).name, true); setMsg(t); hudSay(t, 'item') },
   }
   return <ShopGrid title={shop.name} dataPanel="shop-panel" dataShop="smokehouse" keeper={shop.line ? { name: '', line: shop.line } : null}
-    intro="Take it home through the gate and roast it at the hearth on your Hearth Pad." money={marks} purse={ledger.marks} buy={items} onBuy={buy} msg={msg} onClose={onClose} />
+    intro="Take it home through the gate and roast it at the hearth on your Hearth Pad." money={marks} purse={ledger.marks} buy={items} cart={cart} msg={msg} onClose={onClose} />
 }
 
 /** THE SHIPYARD (hub, Alex 11-18): Kael's chest hands over the keeper's first weapons, once: the Charred Rifle (primary) and
@@ -284,26 +282,34 @@ function GunShopPanel({ town, ledger, setLedger, onClose }: { town: string; ledg
       }}>{on ? 'Take off' : 'Fit'}</HearthButton></span> : undefined }
   })
   const sigil: ShopItem = { id: SIGIL_ITEM, itemId: SIGIL_ITEM, name: 'Unattuned sigil', line: itemDef(SIGIL_ITEM).blurb, price: SIGIL_PRICE, attrs: { 'sigil-row': '' } }
-  const buy = (id: string, n: number) => {
-    if (id === SIGIL_ITEM) {
-      const r = repeatStep({ ledger, inv: getInv() }, n, s => { const x = buySigil(s.ledger, s.inv); return x.ok ? { ok: true, s: { ledger: x.ledger, inv: x.inv } } : { ok: false, why: x.why ?? '' } })
-      if (!r.done) { setMsg(r.why); return }
-      setLedger(r.s.ledger); setInv(r.s.inv); const t = `Unattuned sigil${r.done > 1 ? ` × ${r.done}` : ''} · in your bag.`; setMsg(t); hudSay(t, 'item'); return
-    }
-    if (id.startsWith('sight:')) {
-      const row = gunStockOf(town).sights.find(x => `sight:${x.gun}:${x.sight}` === id); if (!row) return
-      const { gun, sight } = row, r = buySight(getLoadout(), ledger, town, gun, sight)
-      if (r.ok) { setLedger(r.ledger); setLoadout(r.loadout); const t = `${sightName(sight)} bought · fit it in your Character tab`; setMsg(t); hudSay(t, 'item') } else setMsg(r.why ?? null)
-      return
-    }
-    const g = shopGunsOf(town).find(x => x.id === id); if (!g) return
-    const r = buyGun(getLoadout(), ledger, g.id)
-    if (r.ok) { setLedger(r.ledger); setLoadout(r.loadout); const t = `${shopName(g.name)} bought · it is in your Character tab`; setMsg(t); hudSay(t, 'item') } else setMsg(r.why ?? null)
+  type GS = LI & { loadout: ReturnType<typeof getLoadout> }
+  const gunNameOf = (id: string) => { if (id === SIGIL_ITEM) return 'Unattuned sigil'
+    const row = gunStockOf(town).sights.find(x => `sight:${x.gun}:${x.sight}` === id); if (row) return sightName(row.sight)
+    const g = shopGunsOf(town).find(x => x.id === id); return g ? shopName(g.name) : id }
+  const cart: CartEngine<GS> = {   // M381: sigils through buySigil, sights through buySight, guns through buyGun; the whole cart or nothing
+    start: () => ({ ledger, inv: getInv(), loadout: getLoadout() }),
+    step: id => s => {
+      if (id === SIGIL_ITEM) { const x = buySigil(s.ledger, s.inv); return x.ok ? { ok: true, s: { ...s, ledger: x.ledger, inv: x.inv } } : { ok: false, why: x.why ?? '' } }
+      const row = gunStockOf(town).sights.find(x => `sight:${x.gun}:${x.sight}` === id)
+      if (row) { const r = buySight(s.loadout, s.ledger, town, row.gun, row.sight); return r.ok ? { ok: true, s: { ...s, ledger: r.ledger, loadout: r.loadout } } : { ok: false, why: r.why ?? '' } }
+      const g = shopGunsOf(town).find(x => x.id === id); if (!g) return { ok: false, why: '' }
+      const r = buyGun(s.loadout, s.ledger, g.id); return r.ok ? { ok: true, s: { ...s, ledger: r.ledger, loadout: r.loadout } } : { ok: false, why: r.why ?? '' }
+    },
+    commit: (s, lines) => {
+      setLedger(s.ledger); setInv(s.inv); setLoadout(s.loadout)
+      const only = lines.length === 1 ? lines[0].id : null
+      const t = only && only.startsWith('sight:') ? `${gunNameOf(only)} bought · fit it in your Character tab`
+        : only && only !== SIGIL_ITEM ? `${gunNameOf(only)} bought · it is in your Character tab`
+        : boughtLine(lines, gunNameOf)
+      setMsg(t); hudSay(t, 'item')
+    },
   }
-  return <ShopGrid title={FRONT_SHOPS.gunshop.name} dataPanel="gun-shop" dataShop="gunshop" money={marks} purse={ledger.marks} buy={[...guns, ...sights, sigil]} onBuy={buy} msg={msg} onClose={onClose} />
+  return <ShopGrid title={FRONT_SHOPS.gunshop.name} dataPanel="gun-shop" dataShop="gunshop" money={marks} purse={ledger.marks} buy={[...guns, ...sights, sigil]} cart={cart} msg={msg} onClose={onClose} />
 }
 
 const marks = (n: number) => `${n.toLocaleString()} Marks`
+/** a cart's state at a bag counter: the ledger and the bag, threaded together (M381) */
+type LI = { ledger: Ledger; inv: ReturnType<typeof getInv> }
 const countIn = (inv: { slots: ({ id: string; n: number } | null)[] }, id: string) => inv.slots.reduce((a, x) => a + (x?.id === id ? x.n : 0), 0)
 
 /** THE COURSER YARD (BETA M14, Magii RULED 11-18): the courser trade's town shop. The garage's three part ladders, at the garage's
@@ -320,14 +326,15 @@ function CourserYardPanel({ ledger, setLedger, onClose }: { ledger: Ledger; setL
     status: r.state === 'owned' ? 'Yours' : r.state === 'later' ? 'Not yet' : undefined,
     attrs: { part: `${r.slot}-${r.tier}`, state: r.state },
   }))
-  const buy = (id: string) => {
-    const r = rows.find(x => `${x.slot}-${x.tier}` === id); if (!r) return
-    const b = buyPart(ledger, r.slot, r.tier)
-    if (b.ok) { setLedger(b.ledger); const t = `${r.name} bought · fit it in the garage (G while driving)`; setMsg(t); hudSay(t, 'item') } else setMsg(b.why ?? null)
+  const cart: CartEngine<Ledger> = {   // M381: each part one buyPart, the whole cart or nothing
+    start: () => ledger,
+    step: id => s => { const r = rows.find(x => `${x.slot}-${x.tier}` === id); if (!r) return { ok: false, why: '' }
+      const b = buyPart(s, r.slot, r.tier); return b.ok ? { ok: true, s: b.ledger } : { ok: false, why: b.why ?? '' } },
+    commit: (s, lines) => { setLedger(s); const t = `${boughtLine(lines, id => rows.find(x => `${x.slot}-${x.tier}` === id)?.name ?? id, false, '')} bought · fit it in the garage (G while driving)`; setMsg(t); hudSay(t, 'item') },
   }
   return <ShopGrid title={FRONT_SHOPS.courseryard.name} dataPanel="courser-yard" dataShop="courseryard" money={marks} purse={ledger.marks}
     intro={<span className="tabular-nums" data-deeds={ledger.deeds}>{ledger.deeds} deeds</span>}
-    buy={items} onBuy={buy} msg={msg ?? rows.find(r => r.state === 'later' && r.tier === 1)?.why ?? null} onClose={onClose} />
+    buy={items} cart={cart} msg={msg ?? rows.find(r => r.state === 'later' && r.tier === 1)?.why ?? null} onClose={onClose} />
 }
 
 /** a courser's tile icon: its own body + cabin colours, the swatch the lot always drew (no courser art yet) */
@@ -349,12 +356,12 @@ function CourserLotPanel({ town, ledger, setLedger, onClose }: { town: string; l
     status: fleet.owned.includes(m.id) ? 'Yours' : undefined,
     attrs: { model: m.id },
   }))
-  const buy = (id: string) => {
-    const m = models.find(x => x.id === id); if (!m) return
-    const r = buyCourser(getFleet(), ledger, m.id)
-    if (r.ok) { setLedger(r.ledger); setFleet(r.fleet); const t = `${m.name} is yours · pick it in the garage (G while driving)`; setMsg(t); hudSay(t, 'item') } else setMsg(r.why ?? null)
+  const cart: CartEngine<{ ledger: Ledger; fleet: ReturnType<typeof getFleet> }> = {   // M381: each courser one buyCourser, the whole cart or nothing
+    start: () => ({ ledger, fleet: getFleet() }),
+    step: id => s => { const r = buyCourser(s.fleet, s.ledger, id); return r.ok ? { ok: true, s: { ledger: r.ledger, fleet: r.fleet } } : { ok: false, why: r.why ?? '' } },
+    commit: (s, lines) => { setLedger(s.ledger); setFleet(s.fleet); const t = `${boughtLine(lines, id => models.find(x => x.id === id)?.name ?? id, false, '')} ${lines.length > 1 ? 'are' : 'is'} yours · pick it in the garage (G while driving)`; setMsg(t); hudSay(t, 'item') },
   }
   return <ShopGrid title={FRONT_SHOPS.courserlot.name} dataPanel="courser-lot" dataShop="courserlot" money={marks} purse={ledger.marks}
     intro={<span style={hearthDisplay} data-make={make.id}><b style={{ color: H.ink }}>{make.name}</b> · {make.feel}</span>}
-    buy={items} onBuy={buy} msg={msg} onClose={onClose} />
+    buy={items} cart={cart} msg={msg} onClose={onClose} />
 }

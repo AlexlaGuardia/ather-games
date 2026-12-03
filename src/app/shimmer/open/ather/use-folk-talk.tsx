@@ -21,7 +21,8 @@ import { MOGLIN_HEIGHT } from '../shared/moglin-model'
 import { diggerTrade, DIGGER_LABEL } from './digger-trade'
 import { burrfolkOf, stallSpot, buyWare, isBurr, BURR_LABEL, BURRFOLK_BARKS, loadSeen, saveSeen, isNewStock, sawStock, WARES, stockTick, STOCK_TICK_MS, type WareKey } from './burrfolk'
 import { ShopGrid, effectLine } from '../shared/shop-grid'   // M316: the one shop panel
-import { itemDef } from '../shared/inventory'
+import type { CartEngine } from '../shared/shop-grid-model'   // M381: the stall's cart
+import { itemDef, type Inv } from '../shared/inventory'
 import { dewls, DEWL } from './dewl'
 import { H } from '../../ui/hearth'
 import type { InfectTalk } from './use-infection'
@@ -105,10 +106,19 @@ export function useFolkTalk(s: Settlement | null, ground: (x: number, z: number)
       },
     })
     // M316: the stall's wares are the one shop grid (icons, the price under each), riding as the talk's panel; the ware answers
-    // leave the list (Back / Leave stay). Each unit is one buyWare, as before; ×5 stops at the first refusal.
+    // leave the list (Back / Leave stay). M381: the wares go in a cart; Checkout runs each unit through buyWare on one bag and moves
+    // the whole cart or nothing (a refusal says why, signed BURR_LABEL.short / .full). No coin moves; dewls leave the bag.
     if (burr && st.fid === burr.id && st.screen === 'stall' && !stopped) {
       const swaps = new Set(burr.stock.map(k => BURR_LABEL.swap(k)))
-      return { ...n, options: n.options.filter(o => !swaps.has(o.label)), panel: <CampStallGrid stock={burr.stock} onBuy={(k, times) => { for (let i = 0; i < times; i++) if (!buyOne(k)) break }} /> }
+      const cart: CartEngine<Inv> = {
+        start: () => getInv(),
+        step: k => bag => { const r = buyWare(bag, k as WareKey); return r.ok ? { ok: true, s: r.inv } : { ok: false, why: r.why === 'short' ? BURR_LABEL.short(k as WareKey) : BURR_LABEL.full(k as WareKey) } },
+        commit: (bag, lines) => {
+          setInv(bag); for (const l of lines) hudSay(BURR_LABEL.done(l.id as WareKey), 'item', 4)
+          if (isGleaner(burr.id)) { const l = afterBuy(gleanerMem); if (l) setSt({ fid: burr.id, screen: 'said', line: l, rep: st.rep, alt: st.alt }) }   // D3: the first purchase tells of the camp
+        },
+      }
+      return { ...n, options: n.options.filter(o => !swaps.has(o.label)), panel: <CampStallGrid stock={burr.stock} cart={cart} /> }
     }
     // M46: the card rides on the node as a HUD panel above the answers (TalkChoices draws it; page.tsx needs no change)
     return n.card ? { ...n, panel: <MoglinCard card={n.card} id={st.fid} phone={phone} /> } : n
@@ -140,13 +150,13 @@ export function useFolkTalk(s: Settlement | null, ground: (x: number, z: number)
 
 /** M316: a Burrfolk stall's wares in the one shop grid, drawn bare on a paper card inside the talk (the bubble above carries the
  *  keeper's name and the signed stall bark). Prices are dewls in the bag (WARES); no buy-back at a stall, so no Sell tab. */
-function CampStallGrid({ stock, onBuy }: { stock: readonly WareKey[]; onBuy: (k: WareKey, n: number) => void }) {
+function CampStallGrid({ stock, cart }: { stock: readonly WareKey[]; cart: CartEngine<Inv> }) {
   const inv = useInv(), purse = countOf(inv, DEWL)
   const items = stock.map(k => { const w = WARES[k], d = itemDef(w.product.id)
     return { id: k, itemId: w.product.id, name: d.name, line: d.blurb, effect: effectLine(w.product.id), price: w.price, badge: w.product.n, attrs: { ware: k } } })
   return (
     <div data-camp-stall-grid onClick={e => e.stopPropagation()} style={{ background: 'linear-gradient(180deg, #f7eedb, #e6d3ae)', borderRadius: 12, padding: 10, color: H.ink, boxShadow: '0 6px 16px rgba(0,0,0,.4)' }}>
-      <ShopGrid dataShop="camp-stall" money={dewls} purse={purse} buy={items} onBuy={(k, n) => onBuy(k as WareKey, n)} />
+      <ShopGrid dataShop="camp-stall" money={dewls} purse={purse} buy={items} cart={cart} />
     </div>
   )
 }

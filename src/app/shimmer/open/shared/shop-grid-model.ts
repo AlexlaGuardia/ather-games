@@ -28,6 +28,77 @@ export function repeatStep<S>(s: S, n: number, step: Step<S>): { s: S; done: num
   return { s: cur, done, why: null }
 }
 
+// ── BETA M381 (Alex 12-03): "a simple counter with arrows so the player can just choose, maybe a max option, adding it to a cart
+// like a real store." The counter replaces Buy 1 / Buy 5 / Sell all; the cart checks out ALL OR NOTHING: every line runs through the
+// shop's own step on one threaded state, and if any unit is refused the state is thrown away (nothing bought, a line says why).
+
+/** the most a counter can ever read: one full dewl stack (M381) */
+export const QTY_CAP = 999
+
+/** a counter's value, clamped to 1..max (max < 1 = nothing can be had: 0). Typed junk reads as 1. */
+export function clampQty(n: number, max: number): number {
+  const m = Math.min(QTY_CAP, Math.floor(max))
+  if (!(m >= 1)) return 0
+  const v = Number.isFinite(n) ? Math.floor(n) : 1
+  return Math.max(1, Math.min(m, v))
+}
+
+/** MAX = what the purse covers, what the bag holds and what the shop has: the least of the three (each Infinity when it does not bind) */
+export const maxQty = (afford: number, room: number, stock = Infinity) => Math.max(0, Math.min(QTY_CAP, afford, room, stock))
+
+export interface CartLine { id: string; n: number }
+/** add n of id: one line per item (a second add tops the line up) */
+export function addToCart(cart: readonly CartLine[], id: string, n: number): CartLine[] {
+  if (n < 1) return [...cart]
+  return cart.some(l => l.id === id) ? cart.map(l => (l.id === id ? { ...l, n: l.n + n } : l)) : [...cart, { id, n }]
+}
+/** set a line's quantity (0 or less removes it) */
+export const setLineQty = (cart: readonly CartLine[], id: string, n: number): CartLine[] => (n < 1 ? cart.filter(l => l.id !== id) : cart.map(l => (l.id === id ? { ...l, n } : l)))
+export const removeLine = (cart: readonly CartLine[], id: string): CartLine[] => cart.filter(l => l.id !== id)
+export const cartTotal = (cart: readonly CartLine[], priceOf: (id: string) => number) => cart.reduce((a, l) => a + priceOf(l.id) * l.n, 0)
+
+/** Checkout: every unit of every line through the shop's own step, on ONE threaded state. All or nothing: a refusal anywhere returns
+ *  the untouched start state, the line it stopped on and the shop's own reason. Pure. */
+export function checkoutCart<S>(s: S, cart: readonly CartLine[], step: (id: string) => Step<S>):
+  { ok: true; s: S } | { ok: false; s: S; at: string; why: string } {
+  let cur = s
+  for (const l of cart) {
+    const r = repeatStep(cur, l.n, step(l.id))
+    if (r.done < l.n) return { ok: false, s, at: l.id, why: r.why ?? '' }
+    cur = r.s
+  }
+  return { ok: true, s: cur }
+}
+
+/** how many more of id the shop's own step allows on top of the cart (purse + bag room + one-of-a-kind, all as the shop rules them) */
+export function roomFor<S>(s: S, cart: readonly CartLine[], id: string, step: (id: string) => Step<S>, cap = QTY_CAP): number {
+  const after = checkoutCart(s, cart, step)
+  if (!after.ok) return 0
+  return repeatStep(after.s, cap, step(id)).done
+}
+
+/** the shop's checkout engine: its state now, its own one-unit step, and what to do with the state once a whole cart went through */
+export interface CartEngine<S> {
+  start: () => S
+  step: (id: string) => Step<S>
+  commit: (s: S, cart: readonly CartLine[]) => void
+}
+
+/** what a checked-out cart says: "Name × n, Name · in your bag." (× n always when `times`, e.g. a bundle's units) */
+export const boughtLine = (cart: readonly CartLine[], nameOf: (id: string) => string, times = false, tail = ' · in your bag.') =>
+  `${cart.map(l => `${nameOf(l.id)}${times || l.n > 1 ? ` × ${l.n}` : ''}`).join(', ')}${tail}`
+
+/** M381 store labels: plain UI placeholders owed to @lark */
+export const CART_LABEL = {
+  add: 'Add to cart',
+  checkout: 'Checkout',
+  max: 'Max',
+  cart: 'Cart',
+  total: 'Total',
+  remove: 'Remove',
+  nothing: (why: string) => `Nothing bought. ${why}`.trim(),
+} as const
+
 /** the shop labels: SIGNED lark batch 11-30c (S3-S5, S7, S8, S10); the rest kept */
 export const SHOP_LABEL = {
   buy: 'Buy',

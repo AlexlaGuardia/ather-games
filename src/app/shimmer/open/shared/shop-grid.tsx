@@ -8,15 +8,20 @@
 //   · a tile the purse cannot reach greys and reads "N short" (no toast);
 //   · BUY / SELL tabs, Sell only where the shop already buys back (no new economy);
 //   · the purse in the header; the keeper's name + line across the top when the shop has one.
-// Every buy still runs the shop's own rule (onBuy), so prices, bags and saves are exactly the old ones. Rules: shop-grid-model.ts.
+// Every buy still runs the shop's own rule (its cart engine's step), so prices, bags and saves are exactly the old ones. Rules: shop-grid-model.ts.
 // New labels (Buy, Sell, "N short", Buy ×5...) are placeholders owed to @lark (SHOP_LABEL).
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+// BETA M381 (Alex 12-03): Buy 1 / Buy 5 / Sell all are gone. The card holds ONE counter (◀ n ▶, typed, Max) and Add to cart; the
+// cart under the grid lists its lines (qty editable, remove), the total in the shop's currency, and one Checkout that is all or
+// nothing (shop-grid-model.ts checkoutCart: every unit through the shop's own step on one state; a refusal moves nothing). A Sell
+// tab uses the same counter, then Sell n. Labels Add to cart / Checkout / Max / Cart / Total: placeholders owed to @lark (CART_LABEL).
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { play as sfx } from './sfx'
 import { tradeSound } from './ui-sounds'   // M339: shop-buy / shop-sell / shop-deny
 import { getInv } from './bag'
 import { HearthFrame, H, hearthDisplay, HearthButton, HearthTabs, Well, HearthBadge } from '../../ui/hearth'
 import { itemDef } from './inventory'
-import { shortBy, needLabel, SHOP_LABEL } from './shop-grid-model'
+import { shortBy, needLabel, SHOP_LABEL, CART_LABEL, affordable, maxQty, roomFor, clampQty, addToCart, setLineQty, removeLine, cartTotal, checkoutCart, type CartEngine, type CartLine, QTY_CAP } from './shop-grid-model'
+import { QtyCounter } from './qty-counter'
 import { isAlcPotion, effectOf } from '../ather/alchemy-set'
 
 /** what an item does, from its own data (the bag card's existing wording, inventory.ts alcDef); none = undefined */
@@ -52,7 +57,7 @@ export interface ShopItem {
   extra?: ReactNode
 }
 
-export function ShopGrid({ title, dataPanel, dataShop, keeper, intro, money, purse, buy, onBuy, sell, onSell, msg, after, onClose, startTab }: {
+export function ShopGrid<S>({ title, dataPanel, dataShop, keeper, intro, money, purse, buy, cart: engine, sell, onSell, msg: shopMsg, after, onClose, startTab }: {
   title?: string; dataPanel?: string; dataShop?: string
   keeper?: { name: string; line: string } | null
   intro?: ReactNode
@@ -60,7 +65,8 @@ export function ShopGrid({ title, dataPanel, dataShop, keeper, intro, money, pur
   money: (n: number) => string
   purse: number
   buy?: ShopItem[]
-  onBuy?: (id: string, n: number) => void
+  /** M381: the shop's checkout engine (its state, its own one-unit buy step, its commit). Every buy goes through the cart. */
+  cart?: CartEngine<S>
   /** undefined = this shop buys nothing back: no Sell tab */
   sell?: ShopItem[]
   onSell?: (id: string, n: number) => void
@@ -82,6 +88,31 @@ export function ShopGrid({ title, dataPanel, dataShop, keeper, intro, money, pur
   const [tick, setTick] = useState(0)
   useEffect(() => { const t = trade.current; if (!t) return; trade.current = null; sfx(tradeSound(t.kind, t.purse !== purse || t.inv !== getInv())) }, [tick])   // eslint-disable-line react-hooks/exhaustive-deps
   const press = (kind: 'buy' | 'sell', f?: (id: string, n: number) => void) => f && ((id: string, n: number) => { trade.current = { kind, purse, inv: getInv() }; f(id, n); setTick(x => x + 1) })
+  // M381: the cart, the counter, MAX
+  const [lines, setLines] = useState<CartLine[]>([])
+  const [qty, setQty] = useState(1)
+  const [cartMsg, setCartMsg] = useState<string | null>(null)
+  useEffect(() => { setQty(1) }, [pick, tab])
+  const priceOf = (id: string) => buy?.find(i => i.id === id)?.price ?? 0
+  const total = cartTotal(lines, priceOf)
+  const invNow = getInv()
+  // MAX for the picked tile = what MORE fits on top of the cart: the purse left, the bag room left (the shop's own step), the stock left
+  const maxOf = (x: ShopItem | null): number => {
+    if (!x || x.status || !engine) return 0
+    const inCart = lines.find(l => l.id === x.id)?.n ?? 0
+    return maxQty(affordable(x.price, purse - total, Infinity), roomFor(engine.start(), lines, x.id, engine.step), (x.max ?? Infinity) - inCart)
+  }
+  const buyMax = useMemo(() => (tab === 'buy' ? maxOf(it) : 0), [tab, it?.id, lines, purse, invNow])   // eslint-disable-line react-hooks/exhaustive-deps
+  const add = () => { if (!it || buyMax < 1) return; setLines(addToCart(lines, it.id, clampQty(qty, buyMax))); setCartMsg(null); setQty(1) }
+  const checkout = () => {
+    if (!engine || !lines.length) return
+    trade.current = { kind: 'buy', purse, inv: getInv() }
+    const r = checkoutCart(engine.start(), lines, engine.step)
+    if (r.ok) { engine.commit(r.s, lines); setLines([]); setCartMsg(null) }
+    else { const name = buy?.find(i => i.id === r.at)?.name; setCartMsg(CART_LABEL.nothing(`${name ? `${name}: ` : ''}${r.why}`)) }
+    setTick(x => x + 1)
+  }
+  const msg = cartMsg ?? shopMsg
   const bare = !onClose
   const purseText = money(Math.floor(purse))
   const body = (
@@ -123,10 +154,12 @@ export function ShopGrid({ title, dataPanel, dataShop, keeper, intro, money, pur
           })}
         </div>
         <div className={bare ? '' : 'w-[200px] shrink-0'} data-shop-card={it?.id ?? ''}>
-          {it ? <Card x={it} tab={tab} purse={purse} money={money} onBuy={press('buy', onBuy)} onSell={press('sell', onSell)} />
+          {it ? <Card x={it} tab={tab} purse={purse - (tab === 'buy' ? total : 0)} money={money} qty={qty} setQty={setQty} max={tab === 'buy' ? buyMax : (it.badge ?? 0)} onAdd={add} onSell={press('sell', onSell)} />
             : <div className="rounded-[12px] px-3 py-6 text-[13px] italic text-center" style={{ border: '1.5px dashed rgba(58,39,22,.25)', color: H.inkFaint }}>{SHOP_LABEL.pick}</div>}
         </div>
       </div>
+      {tab === 'buy' && engine && <Cart lines={lines} items={buy ?? []} money={money} total={total} purse={purse} bare={bare}
+        onQty={(id, n) => { setLines(setLineQty(lines, id, n)); setCartMsg(null) }} onRemove={id => { setLines(removeLine(lines, id)); setCartMsg(null) }} onCheckout={checkout} />}
       {after}
       <div className="mt-2 min-h-[18px] text-[12.5px]" style={{ color: H.inkSoft }} data-shop-msg>{msg ?? ''}</div>
     </div>
@@ -143,8 +176,8 @@ function ItemWell({ x, size, dim }: { x: ShopItem; size: number; dim?: boolean }
   return <Well itemId={x.itemId ?? x.id} size={size} dim={dim} />
 }
 
-function Card({ x, tab, purse, money, onBuy, onSell }: { x: ShopItem; tab: string; purse: number; money: (n: number) => string; onBuy?: (id: string, n: number) => void; onSell?: (id: string, n: number) => void }) {
-  const short1 = shortBy(x.price, purse), short5 = shortBy(x.price * 5, purse), have = x.badge ?? 0
+function Card({ x, tab, purse, money, qty, setQty, max, onAdd, onSell }: { x: ShopItem; tab: string; purse: number; money: (n: number) => string; qty: number; setQty: (n: number) => void; max: number; onAdd: () => void; onSell?: (id: string, n: number) => void }) {
+  const short1 = shortBy(x.price, purse), have = x.badge ?? 0, n = clampQty(qty, max)
   return (
     <div key={x.id} className="hearth-card rounded-[12px] px-3 py-3 flex flex-col items-center gap-1.5 text-center"
          style={{ background: 'linear-gradient(180deg, #fffaf0, #f6ead2)', boxShadow: '0 6px 14px rgba(58,39,22,.22), 0 1px 2px rgba(58,39,22,.25)' }}>
@@ -154,17 +187,48 @@ function Card({ x, tab, purse, money, onBuy, onSell }: { x: ShopItem; tab: strin
       {x.effect && <div className="text-[12.5px] font-semibold" style={{ color: H.moss }} data-card-effect>{x.effect}</div>}
       <div className="text-[13px] tabular-nums font-bold" style={{ color: H.emberLo }}>{money(x.price)}{tab === 'sell' ? ` · ${SHOP_LABEL.inBag(have)}` : ''}</div>
       {tab === 'buy' && (x.status
-        ? <span data-shop-buy="1" data-buy={x.id}><HearthButton small disabled onClick={() => {}}>{x.status}</HearthButton></span>
-        : <div className="flex flex-wrap justify-center gap-1.5 mt-0.5">
-            <span data-shop-buy="1" data-sfx-own data-buy={x.id} data-price={x.price}><HearthButton small primary disabled={short1 > 0} onClick={() => onBuy?.(x.id, 1)}>{SHOP_LABEL.buyN(1)}</HearthButton></span>
-            {x.max !== 1 && <span data-shop-buy="5" data-sfx-own><HearthButton small disabled={short5 > 0} onClick={() => onBuy?.(x.id, 5)}>{SHOP_LABEL.buyN(5)}</HearthButton></span>}
+        ? <span data-shop-status={x.id} data-buy={x.id}><HearthButton small disabled onClick={() => {}}>{x.status}</HearthButton></span>
+        : <div className="flex flex-col items-center gap-1.5 mt-0.5" data-buy={x.id} data-price={x.price}>
+            {x.max !== 1 && <QtyCounter n={n} max={max} onChange={setQty} withMax data="buy" />}
+            <span data-cart-add={x.id} data-sfx-own><HearthButton small primary disabled={max < 1} onClick={onAdd}>{`${CART_LABEL.add}${n > 1 ? ` · ${money(x.price * n)}` : ''}`}</HearthButton></span>
           </div>)}
-      {tab === 'buy' && !x.status && short1 > 0 && <div className="text-[12px] font-semibold" style={{ color: H.rust }} data-card-short={short1}>{needLabel(short1, money)}</div>}
-      {tab === 'sell' && <div className="flex flex-wrap justify-center gap-1.5 mt-0.5">
-        <span data-shop-sell="1" data-sfx-own><HearthButton small primary disabled={have < 1} onClick={() => onSell?.(x.id, 1)}>{SHOP_LABEL.sellN(1)}</HearthButton></span>
-        {have > 1 && <span data-shop-sell="all" data-sfx-own><HearthButton small onClick={() => onSell?.(x.id, have)}>{`${SHOP_LABEL.sellAll} · ${money(x.price * have)}`}</HearthButton></span>}
+      {tab === 'buy' && !x.status && max < 1 && short1 > 0 && <div className="text-[12px] font-semibold" style={{ color: H.rust }} data-card-short={short1}>{needLabel(short1, money)}</div>}
+      {tab === 'sell' && <div className="flex flex-col items-center gap-1.5 mt-0.5">
+        {have > 1 && <QtyCounter n={n} max={have} onChange={setQty} withMax data="sell" />}
+        <span data-shop-sell={n} data-sfx-own><HearthButton small primary disabled={have < 1} onClick={() => onSell?.(x.id, Math.max(1, n))}>{`${SHOP_LABEL.sellN(Math.max(1, n))} · ${money(x.price * Math.max(1, n))}`}</HearthButton></span>
       </div>}
       {x.extra}
+    </div>
+  )
+}
+
+/** M381: the cart under the grid: a line per item (its counter + its total + remove), the cart total, one Checkout (all or nothing) */
+function Cart({ lines, items, money, total, purse, bare, onQty, onRemove, onCheckout }: {
+  lines: CartLine[]; items: ShopItem[]; money: (n: number) => string; total: number; purse: number; bare: boolean
+  onQty: (id: string, n: number) => void; onRemove: (id: string) => void; onCheckout: () => void
+}) {
+  if (!lines.length) return <div className="mt-2 text-[12px] italic" style={{ color: H.inkFaint }} data-cart="0">{`${CART_LABEL.cart} · 0`}</div>
+  const over = shortBy(total, purse)
+  return (
+    <div className="mt-2 rounded-[12px] px-2.5 py-2" data-cart={lines.length} data-cart-total={total}
+         style={{ background: 'rgba(58,39,22,.06)', boxShadow: 'inset 0 0 0 1.5px rgba(58,39,22,.15)' }}>
+      <div className="text-[12px] font-bold mb-1" style={{ ...hearthDisplay, color: H.ink }}>{CART_LABEL.cart}</div>
+      {lines.map(l => { const x = items.find(i => i.id === l.id); if (!x) return null
+        return (
+          <div key={l.id} className="flex items-center gap-2 py-0.5" data-cart-line={l.id} data-cart-n={l.n}>
+            <ItemWell x={x} size={bare ? 26 : 30} />
+            <span className="min-w-0 flex-1 text-[12.5px] font-semibold truncate text-left" style={{ color: H.ink }}>{x.name}</span>
+            {x.max === 1 ? <span className="text-[12.5px] tabular-nums" style={{ color: H.ink }}>1</span>
+              : <QtyCounter n={l.n} max={x.max ?? QTY_CAP} onChange={n => onQty(l.id, n)} data="line" />}
+            <span className="w-[74px] text-right text-[12.5px] tabular-nums font-bold" style={{ color: H.emberLo }}>{money(x.price * l.n)}</span>
+            <button type="button" aria-label={CART_LABEL.remove} title={CART_LABEL.remove} data-cart-remove={l.id} onClick={() => onRemove(l.id)}
+                    style={{ border: 0, background: 'none', cursor: 'pointer', color: H.rust, font: '700 14px system-ui', width: 20 }}>×</button>
+          </div>
+        ) })}
+      <div className="flex items-center gap-2 mt-1.5 pt-1.5" style={{ borderTop: '1px solid rgba(58,39,22,.15)' }}>
+        <span className="flex-1 text-[13px] font-bold tabular-nums" style={{ color: over ? H.rust : H.ink }} data-cart-sum={total}>{`${CART_LABEL.total} · ${money(total)}`}{over ? ` · ${needLabel(over, money)}` : ''}</span>
+        <span data-checkout data-sfx-own><HearthButton small primary onClick={onCheckout}>{CART_LABEL.checkout}</HearthButton></span>
+      </div>
     </div>
   )
 }
