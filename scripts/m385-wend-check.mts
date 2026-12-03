@@ -1,11 +1,12 @@
 // M385 s3 prod check: WEND stands beside Benji at the ATC counter (wend-model.tsx, design-briefs/wend.md): his Moglin figure is
-// mounted, on screen at the counter, apart from Benji (no overlap), and the counter's E still reads "E · Benji"; Benji's own s2
+// mounted, on screen at the counter, apart from Benji (no overlap), and the counter's E reads "E · Benji" at Benji; M385 s5: "E · Wend" at Wend, whose E opens the same Co. book; Benji's own s2
 // points hold (keeper-built, Strixen on his left); 0 page errors. 1280x800.
 //   BROWSER, renders the Wilds: run it on the EliteDesk (tools/edesk-check.sh scripts/m385-wend-check.mts), never on the box.
 //   npx tsx scripts/m385-wend-check.mts [--url https://ather.games] [--out /tmp/m385w]
 import { mkdirSync } from 'fs'
 import { ATC, COUNTER, BENJI, BENJI_X, WEND_X, toWorld, atcWorld } from '../src/app/shimmer/open/ather/lingston'
 import { tileOf, TILE_M } from '../src/app/shimmer/open/ather/wilds-world'
+import { HALL_TALK } from '../src/app/shimmer/open/ather/exchange-hall-lines'
 
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), out = flag('--out', '/tmp/m385w')
@@ -58,7 +59,7 @@ const ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`)
     await tp(front, ahead)
     let prompt = ''
     for (let i = 0; i < 20 && !/E · Benji/.test(prompt); i++) { await sleep(500); prompt = await p.evaluate(() => document.body.innerText) }
-    ok(/E · Benji/.test(prompt), '5. at his counter the prompt reads "E · Benji"')
+    ok(/E · Benji/.test(prompt) && !/E · Wend/.test(prompt), '5. at his counter the prompt reads "E · Benji" (and never "E · Wend" with it)')
     const sight = (await A('lingstonSight')) ?? []
     const bs = sight.find((s: any) => s.i === BENJI)
     ok(bs?.head?.onScreen, `6. Benji is on screen at the counter (${JSON.stringify(bs?.head)})`)
@@ -73,12 +74,22 @@ const ok = (c: unknown, m: string) => { console.log(`${c ? '✓' : '✗'} ${m}`)
     const bs2 = ((await A('lingstonSight')) ?? []).find((s: any) => s.i === BENJI)
     ok(bs2?.head?.onScreen && bs2?.head?.clear, `11. Benji's head stays clear with Wend beside him (${JSON.stringify(bs2?.head)})`)
     await p.screenshot({ path: `${out}/a-benji-wend.jpg`, type: 'jpeg', quality: 82 })
-    // in front of Wend, the counter still speaks to Benji (Wend is not a counter spot; no new prompt)
+    // M385 s5 (12 rewritten: Wend IS a counter spot now): in front of Wend the prompt names him, never Benji with him, and E opens
+    // the SAME Co. panel Benji opens (the hall talk -> Enter -> the Exchange book)
     await tp(toWorld(WEND_X, COUNTER.z + 1.4), toWorld(WEND_X, COUNTER.z - 2), -0.06)
     let pw = ''
-    for (let i = 0; i < 20 && !/E · /.test(pw); i++) { await sleep(500); pw = await p.evaluate(() => document.body.innerText) }
-    ok(!/E · Wend/.test(pw), '12. no Wend prompt (no player text added)')
+    for (let i = 0; i < 20 && !/E · Wend/.test(pw); i++) { await sleep(500); pw = await p.evaluate(() => document.body.innerText) }
+    ok(/E · Wend/.test(pw) && !/E · Benji/.test(pw), '12. at Wend the prompt reads "E · Wend" (and never "E · Benji" with it)')
     await p.screenshot({ path: `${out}/b-wend-close.jpg`, type: 'jpeg', quality: 82 })
+    await p.keyboard.press('KeyE'); await sleep(1500)
+    const bubble = await p.evaluate(() => document.querySelector('[data-talk-bubble]')?.textContent ?? '')
+    ok(/Wend/.test(bubble) && bubble.includes(HALL_TALK.hello), `12b. E at Wend: Wend greets with the counter's own line (bubble: "${bubble.slice(0, 70)}")`)
+    await p.screenshot({ path: `${out}/c-wend-talk.jpg`, type: 'jpeg', quality: 82 })
+    await p.keyboard.press('Enter'); await sleep(2500)
+    let xp = false
+    for (let i = 0; i < 20 && !xp; i++) { xp = !!(await p.$('[data-panel="exchange"]')); if (!xp) await sleep(500) }
+    ok(xp, '12c. ...and opens the same Ather Trading Co. book (the Exchange panel)')
+    await p.screenshot({ path: `${out}/d-wend-book.jpg`, type: 'jpeg', quality: 82 })
     ok(errs.length === 0, `7. no page errors (${errs.slice(0, 2).join(' | ')})`)
   } finally { await br.close() }
 }

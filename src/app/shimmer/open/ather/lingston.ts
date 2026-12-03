@@ -71,16 +71,17 @@ export const ATTENDANT_X: readonly number[] = [-4.4, -2.2, 3.3]
 export const BENJI = ATTENDANTS, BENJI_X = 0.55
 export const ATTENDANT_Z = -3.1
 /** M385 s3: WEND beside Benji (CANON design-briefs/wend.md): on Strixen's side of him, close in to the counter so his paws rest on
- *  its top (the slab's back edge is COUNTER.z - (d + 0.3) / 2 = -2.2). Not a counter spot: E still reaches Benji / the attendants. */
-export const WEND_X = 1.75, WEND_Z = -2.28
+ *  its top (the slab's back edge is COUNTER.z - (d + 0.3) / 2 = -2.2). M385 s5: he IS counter spot WEND (index 4): attendantAt() picks
+ *  him when the keeper stands nearer him than Benji, the prompt names him and E opens the same Co. panel (he is its warm face, glossary). */
+export const WEND_X = 1.75, WEND_Z = -2.28, WEND = ATTENDANTS + 1
 /** the stopped clocktower (a placeholder: a stone tower with a face whose hands do not move) */
 export const CLOCKTOWER = { x: 12, z: -10, w: 3.4, h: 15 } as const
 /** the kit houses (the settlement trade-house blueprints) on the square's edges, each turned to face the square's centre */
 export const FRONTAGE: readonly { profession: 'carpenter' | 'stonemason' | 'jeweler'; x: number; z: number }[] = [
   { profession: 'carpenter', x: -16, z: 4 }, { profession: 'stonemason', x: 16, z: 4 }, { profession: 'jeweler', x: -11, z: -16 },
 ]
-/** every spot behind the counter: the three attendants, then Benji (index BENJI) */
-export const COUNTER_X: readonly number[] = [...ATTENDANT_X, BENJI_X]
+/** every spot behind the counter: the three attendants, then Benji (index BENJI), then Wend (index WEND) */
+export const COUNTER_X: readonly number[] = [...ATTENDANT_X, BENJI_X, WEND_X]
 /** how near the counter a keeper must stand to speak to an attendant */
 export const TALK_R = 3.4
 
@@ -100,7 +101,7 @@ export const onLingston = (wx: number, wz: number) => inATC(wx, wz)
 export function inATC(wx: number, wz: number): boolean { const p = toLocal(wx, wz, ATC); return Math.abs(p.x) <= ATC_HALF && Math.abs(p.z) <= ATC_HALF }
 /** each attendant's world spot + the yaw that faces the keeper's side of the counter */
 export function attendantSpots(): { i: number; x: number; z: number; yaw: number }[] {
-  return COUNTER_X.map((lx, i) => ({ i, ...toWorld(lx, ATTENDANT_Z), yaw: LINGSTON.yaw }))
+  return COUNTER_X.map((lx, i) => ({ i, ...toWorld(lx, i === WEND ? WEND_Z : ATTENDANT_Z), yaw: LINGSTON.yaw }))
 }
 /** the attendant a keeper at (wx, wz) can speak to: in front of the counter (the keeper's side), within TALK_R. -1 = none */
 export function attendantAt(wx: number, wz: number): number {

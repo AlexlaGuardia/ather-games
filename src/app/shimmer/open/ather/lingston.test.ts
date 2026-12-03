@@ -1,6 +1,6 @@
 // lingston.ts (BETA M383 s1: Lingston = the ATC's garden at spot 2). Run: npx tsx src/app/shimmer/open/ather/lingston.test.ts
 import { readFileSync } from 'node:fs'
-import { ATC, ATC_HALF, LINGSTON, SQUARE_HALF, LINGSTON_CLEARING, COUNTER, ATTENDANT_Z, BENJI, BENJI_X, COUNTER_X, ATTENDANTS, inATC, onLingston, attendantAt, attendantSpots, toWorld, toLocal, keptLanterns, keptPoints, clockHands, atcWorld, frontageLots, CLOCKTOWER } from './lingston'
+import { ATC, ATC_HALF, LINGSTON, SQUARE_HALF, LINGSTON_CLEARING, COUNTER, ATTENDANT_Z, BENJI, BENJI_X, WEND, WEND_X, WEND_Z, COUNTER_X, ATTENDANTS, inATC, onLingston, attendantAt, attendantSpots, toWorld, toLocal, keptLanterns, keptPoints, clockHands, atcWorld, frontageLots, CLOCKTOWER } from './lingston'
 import { counterName, HALL_TALK } from './exchange-hall-lines'
 import { rollSections, startRule, freshMap } from './spread-map'
 import { GAME_DAY_MS } from './nodes'
@@ -46,8 +46,19 @@ for (const [n, p] of [['tower', toWorld(CLOCKTOWER.x, CLOCKTOWER.z)], ...frontag
 ok(d(atcWorld(0, 11), LINGSTON_CLEARING) < LINGSTON_CLEARING.r - 3 && d(atcWorld(11, 0), LINGSTON_CLEARING) < LINGSTON_CLEARING.r - 3, "the Green's kerb is inside the tree clearing")
 
 // 4. BENJI AT HIS COUNTER, AND THE COUNTER OPENS THE EXCHANGE (page: E at attendantAt >= 0 -> the hall talk -> the Exchange)
-ok(BENJI === ATTENDANTS && COUNTER_X.length === ATTENDANTS + 1 && COUNTER_X[BENJI] === BENJI_X, 'Benji is counter spot 3, after the three attendants')
-const xs = [...COUNTER_X].sort((a, b) => a - b); ok(xs.every((x, i) => i === 0 || x - xs[i - 1] > 1.6) && xs.every(x => Math.abs(x) < COUNTER.half - 0.6), 'the four stand apart, all behind the counter')
+ok(BENJI === ATTENDANTS && COUNTER_X[BENJI] === BENJI_X, 'Benji is counter spot 3, after the three attendants')
+// M385 s5: Wend joined as spot 4 (he stands 1.2 m off Benji by design, so the 1.6 m spacing is asserted on the other four only)
+ok(WEND === ATTENDANTS + 1 && COUNTER_X.length === ATTENDANTS + 2 && COUNTER_X[WEND] === WEND_X, 'Wend is counter spot 4, after Benji')
+const xs = COUNTER_X.slice(0, WEND).sort((a, b) => a - b); ok(xs.every((x, i) => i === 0 || x - xs[i - 1] > 1.6) && COUNTER_X.every(x => Math.abs(x) < COUNTER.half - 0.6), 'the four stand apart, all five behind the counter')
+{
+  const atWend = toWorld(WEND_X, COUNTER.z + 1.4)
+  ok(attendantAt(atWend.x, atWend.z) === WEND, `E in front of Wend speaks to Wend (${attendantAt(atWend.x, atWend.z)})`)
+  ok(counterName(WEND) === 'Wend', 'the prompt names Wend')
+  // nearer Benji -> Benji, nearer Wend -> Wend, never both: the switch sits at the midpoint between them
+  const mid = (BENJI_X + WEND_X) / 2, a = toWorld(mid - 0.1, COUNTER.z + 1), b = toWorld(mid + 0.1, COUNTER.z + 1)
+  ok(attendantAt(a.x, a.z) === BENJI && attendantAt(b.x, b.z) === WEND, 'the prompt flips Benji -> Wend at the midpoint')
+  const ws = attendantSpots()[WEND], wl = toLocal(ws.x, ws.z); ok(Math.abs(wl.x - WEND_X) < 1e-9 && Math.abs(wl.z - WEND_Z) < 1e-9, "Wend's talk bubble stands at his spot")
+}
 const atBenji = toWorld(BENJI_X, COUNTER.z + 1.4)
 ok(attendantAt(atBenji.x, atBenji.z) === BENJI, `E in front of Benji speaks to Benji (${attendantAt(atBenji.x, atBenji.z)})`)
 ok(counterName(BENJI) === 'Benji' && counterName(0) === HALL_TALK.name, 'the prompt names Benji; the attendants keep their plate')
