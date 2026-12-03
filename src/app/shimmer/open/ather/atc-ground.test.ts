@@ -12,6 +12,7 @@ import { roadField, clearing, withGlade, pickTents, evictKeptTents, ownerTentSpo
 import { ATC, ATC_HALF, ATC_LEVEL_Y, KEPT_FADE, BENJI, attendantSpots, atcWorld, toLocal, onLingston } from './lingston'
 import { MAX_WALK_GRADIENT } from '../terrain-world'
 import { LEVEL_MAX } from './relief'
+import { makeVoids } from './wilds-voids'
 let pass = 0
 const fails: string[] = []
 const ok = (c: boolean, m: string) => { if (c) pass++; else fails.push(m) }
@@ -74,10 +75,19 @@ ok(short === 0, `every season the Fair still finds its whole plan (${short} shor
   ok(bad === 0, `owner tents beside settlements round the square's edge never pitch on its ground (${bad} of ${tried})`)
 }
 
+// 1e. no cloud void (a zone border's pit) is carved on the square: it straddles a zone edge (prod 12-03: the Green read -26 m)
+{
+  const vf = makeVoids(JSON.parse(readFileSync(`${B}/tiles.json`, 'utf8')), net)
+  let worstW = 0
+  for (let i = -ATC_HALF; i <= ATC_HALF; i += 4) for (let j = -ATC_HALF; j <= ATC_HALF; j += 4) { const w = atcWorld(i, j); worstW = Math.max(worstW, vf.weight(w.x, w.z)) }
+  ok(worstW === 0, `no void is carved anywhere on the square (max weight ${worstW.toFixed(2)})`)
+}
+
 // 2. LEVEL: the real tiles, the season's road field (the same parse the page streams)
 {
   const idx = JSON.parse(readFileSync(`${B}/tiles.json`, 'utf8'))
   const roads = roadField(net), clear = clearing(net)
+  const voids = makeVoids(idx, net)   // the cloud voids the page carves, as it carves them
   const unlevelled = roads ? { ...roads, level: () => null } : null   // the same field with no kept ground: the land as it was
   const cache = new Map<string, { W: Wilds; R: Wilds; O: Wilds; waterY: number }>()
   const at = (x: number, z: number) => {
@@ -86,7 +96,7 @@ ok(short === 0, `every season the Fair still finds its whole plan (${short} shor
       const t = idx.tiles.find((e: { tx: number; ty: number }) => e.tx === tx && e.ty === ty)
       const meta = { ...JSON.parse(readFileSync(`${B}/${t.name}.json`, 'utf8')), tx, ty }
       const dm = new Int16Array(readFileSync(`${B}/${t.name}.bin`).buffer.slice(0)), bio = new Uint8Array(readFileSync(`${B}/${t.name}.biome`))
-      cache.set(k, { W: parseWilds(meta, dm, bio, (() => 'meadows') as never, clear, true, roads), R: parseWilds(meta, dm, bio, (() => 'meadows') as never, undefined, false), O: parseWilds(meta, dm, bio, (() => 'meadows') as never, clear, true, unlevelled), waterY: meta.waterY })
+      cache.set(k, { W: parseWilds(meta, dm, bio, (() => 'meadows') as never, clear, true, roads, voids), R: parseWilds(meta, dm, bio, (() => 'meadows') as never, undefined, false), O: parseWilds(meta, dm, bio, (() => 'meadows') as never, clear, true, unlevelled), waterY: meta.waterY })
     }
     const c = cache.get(k)!, lx = x - tx * TILE_M, lz = z - ty * TILE_M
     return { h: c.W.heightAt(lx, lz), raw: c.R.heightAt(lx, lz), old: c.O.heightAt(lx, lz), waterY: c.waterY }
@@ -115,6 +125,7 @@ ok(short === 0, `every season the Fair still finds its whole plan (${short} shor
   for (let i = -R; i <= R; i += 4) for (let j = -R; j <= R; j += 4) {
     const a = atcWorld(i, j), b = atcWorld(i + 4, j), c = atcWorld(i, j + 4), qa = at(a.x, a.z), qb = at(b.x, b.z), qc = at(c.x, c.z)
     if (qa.raw < qa.waterY + 1) continue
+    if ([a, b, c].some(q => voids.weight(q.x, q.z) > 0)) continue   // a zone border's void past the square: its lip is a drop on purpose
     if ([qa, qb, qc].every(q => Math.abs(q.h - q.old) < 0.05)) continue   // untouched ground
     moved++
     const g = Math.max(Math.abs(qb.h - qa.h), Math.abs(qc.h - qa.h)) / 4

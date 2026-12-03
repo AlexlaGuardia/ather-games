@@ -16,6 +16,7 @@
 import { wildsFrontDist, ARRIVAL } from './relief'
 import { SETTLEMENT_CLEAR, FAIR_CLEAR, pathDistance, tentsOf, type Network } from './network'
 import { voidOverrides, type VoidEdits } from './void-edits'
+import { keptEdge } from './lingston'   // M383 s2: a kept garden's square (Lingston) is never voided
 
 export const SQ = 200                 // the zone grid's square, metres
 export const VOID_HALF = 12           // half the void's width: the keeper cannot stand within this of a border (24 m across)
@@ -163,6 +164,7 @@ export function makeVoids(index: IndexLike, net: Network | null, extra: readonly
   const free = (x: number, z: number): number => {
     let f = ramp(wildsFrontDist(x, z), PROTECT.glade)   // M67 s1b-2: the Glade's OLD Wilds footprint (relief.ts)
     if (f > 0) f = Math.min(f, ramp(Math.hypot(x - ARRIVAL.x, z - ARRIVAL.z), PROTECT.arrival))
+    if (f > 0) { const k = keptEdge(x, z); if (k) f = Math.min(f, ramp(k.d, PROTECT.settle)) }   // M383 s2: the kept square + its edge
     for (const e of extra) { if (f <= 0) return 0; f = Math.min(f, ramp(Math.hypot(x - e.x, z - e.z), PROTECT.arrival)) }
     if (f > 0 && net) {
       for (const s of net.settlements) f = Math.min(f, ramp(Math.hypot(x - s.x, z - s.z) - SETTLEMENT_CLEAR, PROTECT.settle))
