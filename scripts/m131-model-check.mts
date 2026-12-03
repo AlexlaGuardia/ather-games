@@ -66,12 +66,14 @@ try {
   const M = () => p.evaluate(() => (window as any).__rootModel?.() ?? null) as Promise<any>
   ok(await poll(async () => ((await R())?.bodies?.length ?? 0) >= 6, 60000), '1. a horde woke by the keeper (6+)')
   ok(await poll(async () => (await M())?.load === 'ok', 60000), `1. the model loaded (${JSON.stringify(await M())})`)
-  const m1 = await M(), nb = (await R()).bodies.length
+  const m1 = await M(), nb = (await R()).bodies.filter((q: any) => !q.v).length   // the variants (vine, roller) are play's own bodies
   ok(m1?.tris === 5000, `   body C: ${m1?.tris} tris (<= 5000)`)
-  ok(m1?.live >= Math.min(6, nb) && m1?.live <= 12, `   the horde drawn as the model: ${m1?.live} model bodies for ${nb} Rootwalkers`)
+  ok(await poll(async () => (await M()).live === (await R()).bodies.filter((q: any) => !q.v).length, 15000), `   the horde drawn as the model: ${(await M()).live} model bodies for ${nb} base Rootwalkers (variants are play's)`)
   // a view of the horde: the keeper 9 m inside the edge from its middle, looking at it
   const mid = async () => { const b = (await R()).bodies; return { x: b.reduce((a: number, q: any) => a + q.x, 0) / b.length, z: b.reduce((a: number, q: any) => a + q.z, 0) / b.length } }
-  const look = async () => { const c = await mid(); await p.evaluate((x, z) => (window as any).__ather.tp(x, z), c.x + 11 * I.x, c.z + 11 * I.z); await sleep(800); await aimAt(p, c.x, c.z, 1.2).catch(() => {}) }
+  // the keeper 9 m inside the edge from ONE body (a tp to the horde's middle can land on unloaded ground and fall home); look at the middle
+  const look = async () => { const c = await mid(), b = (await R()).bodies[0]; await p.evaluate((x, z) => (window as any).__ather.tp(x, z), b.x + 9 * I.x, b.z + 9 * I.z); await sleep(800); await aimAt(p, c.x, c.z, 1.2).catch(() => {})
+    ok(await p.evaluate(() => (window as any).__ather.zone()) === 'wilds' && ((await R())?.bodies?.length ?? 0) > 0, '   (the keeper still in the Wilds by the horde)') }
   const frames = (secs: number) => p.evaluate((secs) => new Promise<any>(res => { const ts: number[] = []; let last = performance.now(); const t0 = last
     const f = () => { const n = performance.now(); ts.push(n - last); last = n; if (n - t0 < secs * 1000) requestAnimationFrame(f); else { ts.sort((a, b) => a - b); const m = (window as any).__rootModel?.()
       res({ n: ts.length, avg: +(ts.reduce((a, b) => a + b, 0) / ts.length).toFixed(1), p50: +ts[Math.floor(ts.length / 2)].toFixed(1), p95: +ts[Math.floor(ts.length * 0.95)].toFixed(1), calls: m?.calls, tris: m?.frameTris, live: m?.live, onScreen: (window as any).__ather.roots().bodies.length }) } }
