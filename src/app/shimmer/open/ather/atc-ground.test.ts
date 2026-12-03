@@ -1,15 +1,16 @@
 // Run: npx tsx src/app/shimmer/open/ather/atc-ground.test.ts
-// BETA M383 s2: LINGSTON'S 300 m SQUARE (the ATC's kept garden) is the Fair's no-go ground and is LEVEL.
-//   (1) no Thistledown Fair tent pitches inside the square or near enough that its ground / HUD reach it: not in this season's
-//       bake, not in any season pickTents rolls, not beside a settlement the owner asks a tent for; and the Fair still finds
-//       every tent of its plan each season. At Benji's counter the HUD names Lingston, not the Fair.
-//   (2) on the real tiles, with the season's road field, the square's dry ground sits flat (the Green's footprint dead level),
-//       its edge blends back to the land with no cliff, and the road through it keeps a walkable grade.
+// BETA M383 s2: LINGSTON'S 300 m SQUARE (the ATC's kept garden) is LEVEL, never voided, and the HUD names it.
+//   (1) on the square (Benji's counter included) the HUD names Lingston, never the Fair (Magii df89e8c, Alex 12-03: the Fair
+//       settles as a carnival INSIDE Lingston, so its tents may stand there; the place is still Lingston). No zone border's void
+//       is carved on the square.
+//   (2) on the real tiles, with the season's road field and the page's voids, the square's dry ground sits flat (the Green's
+//       footprint dead level at every point), its edge blends back to the land with no cliff, and the road through it keeps a
+//       walkable grade.
 import { readFileSync } from 'node:fs'
 import { parseWilds, type Wilds } from './wilds'
 import { tileOf, TILE_M } from './wilds-world'
-import { roadField, clearing, withGlade, pickTents, evictKeptTents, ownerTentSpot, nearFair, tentsOf, TENT_PLAN, FAIR_CLEAR, FAIR_R, type Network, type Settlement } from './network'
-import { ATC, ATC_HALF, ATC_LEVEL_Y, KEPT_FADE, BENJI, attendantSpots, atcWorld, toLocal, onLingston } from './lingston'
+import { roadField, clearing, withGlade, nearFair, tentsOf, type Network } from './network'
+import { ATC_HALF, ATC_LEVEL_Y, KEPT_FADE, BENJI, attendantSpots, atcWorld, toLocal, onLingston, ATC } from './lingston'
 import { MAX_WALK_GRADIENT } from '../terrain-world'
 import { LEVEL_MAX } from './relief'
 import { makeVoids } from './wilds-voids'
@@ -17,63 +18,18 @@ let pass = 0
 const fails: string[] = []
 const ok = (c: boolean, m: string) => { if (c) pass++; else fails.push(m) }
 
-// the square's ground as a tent sees it: the square itself, grown by a tent's own ground (its flat disc + the HUD's reach)
-const MARGIN = Math.max(FAIR_CLEAR, FAIR_R)
 const intoSquare = (x: number, z: number) => { const p = toLocal(x, z, ATC); return Math.max(Math.abs(p.x), Math.abs(p.z)) - ATC_HALF }
-const clearOf = (x: number, z: number) => intoSquare(x, z) >= MARGIN
 
 const B = 'public/open/wilds'
 const net = withGlade(JSON.parse(readFileSync(`${B}/network-s1.json`, 'utf8')) as Network)
 
-// 1a. this season's bake
-const baked = tentsOf(net)
-ok(baked.length === TENT_PLAN.length, `season 1 has its whole plan (${baked.length} of ${TENT_PLAN.length} tents)`)
-for (const t of baked) ok(clearOf(t.x, t.z), `season 1 ${t.contest}${t.level ? ' ' + t.level : ''} tent stands clear of Lingston's square (${intoSquare(t.x, t.z).toFixed(0)} m out, want >= ${MARGIN})`)
+ok(tentsOf(net).some(t => intoSquare(t.x, t.z) < 0), "this season's bake has a tent on the square (so the HUD assert below bites)")
 // 1b. at Benji's counter (and anywhere on the square) the HUD names Lingston, never the Fair
 const benji = attendantSpots()[BENJI]
 ok(onLingston(benji.x, benji.z) && !nearFair(net, benji.x, benji.z), "at Benji's counter the HUD names Lingston, not the Fair")
 let fairy = 0
 for (let i = -ATC_HALF; i <= ATC_HALF; i += 10) for (let j = -ATC_HALF; j <= ATC_HALF; j += 10) { const w = atcWorld(i, j); if (nearFair(net, w.x, w.z)) fairy++ }
 ok(fairy === 0, `no point of the square reads as the Fair (${fairy})`)
-
-// 1c. every season pickTents rolls (the same paths, a fresh seed each season; ground test open so only the rule decides)
-let worst = Infinity, short = 0
-for (let season = 1; season <= 200; season++) {
-  for (const fair of [null, net.fair]) {
-    const tents = pickTents({ ...net, season, fair }, () => true)
-    if (tents.length < TENT_PLAN.length) short++
-    for (const t of tents) worst = Math.min(worst, intoSquare(t.x, t.z))
-  }
-}
-ok(worst >= MARGIN, `over 200 seasons x 2 first-big-top cases no tent pitches in the square's ground (closest ${worst.toFixed(0)} m, want >= ${MARGIN})`)
-ok(short === 0, `every season the Fair still finds its whole plan (${short} short)`)
-// a first big top baked INSIDE the square is not kept there
-{
-  const inside = { x: ATC.x, z: ATC.z, yaw: 0, path: 'x' }
-  const tents = pickTents({ ...net, season: 7, fair: inside }, () => true)
-  ok(tents.length === TENT_PLAN.length && tents.every(t => clearOf(t.x, t.z)), 'a first big top baked inside the square moves out (the plan stays whole)')
-}
-// 1c'. a season already baked: only the tent on the square moves; the rest stay put, and it keeps its contest + level
-{
-  const inside = { ...baked[0], x: ATC.x + 20, z: ATC.z - 10 }
-  const others = baked.slice(1).filter(t => clearOf(t.x, t.z))
-  const ev = evictKeptTents(net, [inside, ...others], () => true)
-  ok(!!ev && ev.length === others.length + 1 && clearOf(ev[0].x, ev[0].z) && ev[0].contest === inside.contest && (ev[0].level ?? null) === (inside.level ?? null), 'an evicted tent moves off the square keeping its contest + level')
-  ok(!!ev && ev.slice(1).every((t, i) => t.x === others[i].x && t.z === others[i].z), 'every tent clear of the square stays where it was baked')
-  ok(!!ev && ev.every((t, i) => ev.every((u, k) => k === i || Math.hypot(t.x - u.x, t.z - u.z) >= 450)), 'the moved tent keeps the troupe spacing')
-}
-// 1d. the owner's "the Fair pitches beside it" tent, for settlements all round the square's edge, the ground test only taking
-// spots on the square's side (so only the kept-ground rule can keep the tent off it)
-{
-  let bad = 0, tried = 0
-  for (let k = 0; k < 16; k++) for (const out of [20, 60]) {
-    const a = (k / 16) * Math.PI * 2, r = ATC_HALF + out, w = atcWorld(Math.sin(a) * r, Math.cos(a) * r)
-    const s = { id: `edge-${k}-${out}`, x: w.x, z: w.z } as Settlement, mine = intoSquare(w.x, w.z)
-    const spot = ownerTentSpot({ ...net, paths: [], settlements: [s] }, s, [], (x, z) => intoSquare(x, z) < mine)
-    tried++; if (spot && !clearOf(spot.x, spot.z)) bad++
-  }
-  ok(bad === 0, `owner tents beside settlements round the square's edge never pitch on its ground (${bad} of ${tried})`)
-}
 
 // 1e. no cloud void (a zone border's pit) is carved on the square: it straddles a zone edge (prod 12-03: the Green read -26 m)
 {
