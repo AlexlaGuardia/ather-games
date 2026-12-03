@@ -78,6 +78,8 @@ interface Props {
   dashWater?: { ground: Record<string, number> | null; water: WaterMap | null }
   /** M260 s4: each swim stretch's own pool (dash-track swimPools): the carved floor + its water cells */
   dashSwim?: { ground: Record<string, number> | null; pool: WaterMap | null }
+  /** M367 s1: the comic-ground paint cells (ground-paint.ts) + a count that moves when they change; drawn as flat colour cells */
+  gpaint?: { cells: Record<string, number>; rev: number; rgb: (v: number) => [number, number, number] }
 }
 // sRGB -> linear (three's own SRGBToLinear is not exported from the package root at runtime, though the types say it is)
 const lin = (c: number) => { c = Math.min(1, c); return c < 0.04045 ? c * 0.0773993808 : Math.pow(c * 0.9478672986 + 0.0521327014, 2.4) }
@@ -371,6 +373,28 @@ function OverlayLayer({ overlay, heightAt, rev }: { overlay: Overlay; heightAt: 
   return <primitive object={group} />
 }
 
+// M367 s1: the Paint brush's cells, one flat 2 m quad each just over the ground (instanced; never takes a click: the brush ray and
+// the M400 scale avatar see the terrain under it). Capped so a huge layer cannot stall the view.
+const PAINT_MAX = 60_000, PAINT_CELL = 2
+const paintQuad = (() => { const g = new THREE.PlaneGeometry(PAINT_CELL, PAINT_CELL); g.rotateX(-Math.PI / 2); return g })()
+function PaintCells({ cells, rev, rgb, heightAt }: { cells: Record<string, number>; rev: number; rgb: (v: number) => [number, number, number]; heightAt: Props['heightAt'] }) {
+  const mesh = useMemo(() => {
+    const ks = Object.keys(cells), n = Math.min(PAINT_MAX, ks.length); if (!n) return null
+    const m = new THREE.InstancedMesh(paintQuad, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), n)
+    const M = new THREE.Matrix4(), C = new THREE.Color()
+    for (let q = 0; q < n; q++) {
+      const k = ks[q], u = k.indexOf('_'), x = (+k.slice(0, u) + 0.5) * PAINT_CELL, z = (+k.slice(u + 1) + 0.5) * PAINT_CELL
+      M.makeTranslation(x, heightAt(x, z) + 0.25, z); m.setMatrixAt(q, M)
+      const [r, g, b] = rgb(cells[k]); m.setColorAt(q, C.setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace))
+    }
+    m.raycast = () => {}; m.frustumCulled = false; m.renderOrder = 2
+    if (typeof window !== 'undefined') (window as unknown as { __flyPaint?: unknown }).__flyPaint = { cells: n, rev }
+    return m
+  }, [cells, rev, rgb, heightAt])   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { if (mesh) { (mesh.material as THREE.Material).dispose(); mesh.dispose() } }, [mesh])
+  return mesh ? <primitive object={mesh} /> : null
+}
+
 export default function BuilderFly(p: Props) {
   const camRef = useRef<Cam | null>(null)
   const hover = useRef<{ x: number; z: number } | null>(null)
@@ -493,6 +517,7 @@ export default function BuilderFly(p: Props) {
       {p.pool && <PoolWater heightAt={p.heightAt} rev={p.rev} />}
       {p.dashWater && <DashWater ground={p.dashWater.ground} water={p.dashWater.water} rev={p.rev} />}
       {p.dashSwim && <DashWater ground={p.dashSwim.ground} water={p.dashSwim.pool} rev={p.rev} tag="dashSwim" />}
+      {p.gpaint && <PaintCells cells={p.gpaint.cells} rev={p.gpaint.rev} rgb={p.gpaint.rgb} heightAt={p.heightAt} />}
       {!p.placing && !walking && <Cursor at={hover} radius={p.radius} heightAt={p.heightAt} />}
       {p.place && <PlaceLayer api={p.place} active={!!p.placing} heightAt={p.heightAt} rev={p.rev} label={labelTex} solids={solids} />}
       {p.fixed && <GladeDraft place={p.place} deltas={p.deltas} rev={p.rev} heightAt={p.heightAt} />}

@@ -36,7 +36,7 @@ ok(/KDENS\[6\] = float\[6\]\(' \+ COMIC_DENS/.test(src) && /KCELL\[6\] = float\[
 const body = src.slice(src.indexOf('const COMIC_MIX'), src.indexOf("].join('\\n')", src.indexOf('const COMIC_MIX')))
 ok(body.length > 500 && !/`/.test(body), 'no backticks in the comic GLSL')
 ok(!/textureGrad\(uTiles|texture\(uTiles/.test(body), 'flat fill: comic samples no tile pixels')
-ok(/h1 < KDENS\[L\] \* uComicDens/.test(body), 'a mark only on a hashed share of cells')
+ok(/h1 < KDENS\[gpL\] \* uComicDens/.test(body), 'a mark only on a hashed share of cells')   // M367 s1: L -> gpL (the painted layer, = L where unpainted)
 ok(/smoothstep\(0\.03, 0\.06, pxM\)/.test(body), 'marks fade out far off (no shimmer)')
 
 console.log(`m286-comic.test: ${pass} pass, ${fail} fail`)

@@ -88,7 +88,7 @@ import { tick as villageTick, loadVillage, saveVillage } from './moglins'
 import { workPickables, type WorkNear } from './rooms'
 import { callNearest, withLifts } from './lift'
 import { ClusterScene } from './cluster-scene'
-import { cycleLook, LookChip } from './ground-look'
+import { cycleLook, LookChip, setGroundPaint } from './ground-look'
 import { GroundCover, coverFromUrl, COVER_DEFAULT } from './ground-cover'
 import { WildsBladeGrass } from './blade-grass-view'   // BETA M285: the blade-grass test patch (owner preview)
 import { coverClear } from './cover-clear'
@@ -197,7 +197,7 @@ import { mapDoors, runeHoldOpen } from './map-doors'   // M181: Rune Hold's door
 import { tileCentreWorld, BIOME, BIOME_NAME, type Wilds, type Tree, type Crystal } from './wilds'
 import { loadIndex, makeWorld, stream, releaseTo, tileOf, zonesOf, wanted, TILE_M, WILDS_RELEASE_MS, type WildsWorld } from './wilds-world'
 import { makeVoids, FALL_LIP, type VoidField } from './wilds-voids'
-import { ensureEdits, voidEditsLive, zonesJsonLive, propsJsonLive } from './wilds-edits'   // M104: the void brush layer
+import { ensureEdits, voidEditsLive, zonesJsonLive, propsJsonLive, groundPaintLive } from './wilds-edits'   // M104: the void brush layer
 import { startFall, stepFall, type FallState } from './void-fall'
 import { loadNetwork, clearing, roadField, settlementAt, nearFair, SEASON, tentAtDoor, tentsOf, tentLabel, FAIR_NAME, CONTEST_LABEL, type Network, type Settlement, type ClashLevel } from './network'
 import { SmashPanel } from './smash-panel'   // M233 s1
@@ -513,6 +513,7 @@ function AtherSliceGame() {
       const w = makeWorld(idx); if (nw) { w.clear = clearing(nw); w.roads = roadField(nw); setNet(nw); netRef.current = nw }
       if (w.clear && carnivalFromUrl(location.search)) { const base = w.clear; w.clear = (x, z) => base(x, z) || onCarnivalGround(x, z) }   // M384 carnival s1: no tree on the fair's ground
       await ensureEdits()   // M104: the live layer BEFORE the voids (its void brush cells are applied over the generated field)
+      setGroundPaint(groundPaintLive())   // M367 s1: the map's comic-ground paint (comic ground only; a no-op otherwise)
       w.keepOut = zoneKeepOut(zoneClearRects(publishedZones(zonesJsonLive())))   // M84 11-30: a published zone's ground grows no tree / node
       w.voids = voidsRef.current = baseVoids.current = makeVoids(idx, nw ?? null, [], voidEditsLive())   // M41: the cloud voids between zones, carved as each tile parses
       await stream(w, GREG_WAYMARK.x, GREG_WAYMARK.z)

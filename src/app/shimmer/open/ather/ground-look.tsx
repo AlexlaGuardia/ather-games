@@ -18,6 +18,7 @@ import { useSyncExternalStore } from 'react'
 import * as THREE from 'three'
 import { paintFor, TOP } from '../../voxel3d/tex/tiles'
 import { MAT } from '../../voxel/depth'
+import { groundPaintTexture, type GroundPaint } from './ground-paint'   // M367 s1
 import { calmNoise, CALM_RES, COMIC_CELL_M, COMIC_DENS, comicDensity, defaultGrass2Weights, dominantShare, groundCalm, groundComic, grass2Tint, grass2Url, WMAP_RES, WMAP_M } from './ground2-weights'
 
 export type Look = 'flat' | 'toon' | 'tiles'
@@ -242,14 +243,39 @@ const KU = {
   uComic: { value: 1 },
   uComicMode: { value: Math.max(0, COMIC_MODE) },
   uComicDens: { value: COMIC_DENS_Q },
+  // M367 s1: the World Builder's paint layer (ground-paint.ts): R = terrain code, G = path code, one texel a GP_CELL cell
+  uGP: { value: null as THREE.DataTexture | null },
+  uGPOn: { value: 0 },
+  uGPRect: { value: new THREE.Vector4(0, 0, 1, 1) },
+}
+let GP_EMPTY: THREE.DataTexture | null = null
+/** M367 s1: the map's comic-ground paint (the published layer's `gpaint`). Comic ground only: with the comic ground off this does
+ *  nothing (the default ground's program and uniforms never see it). Returns the cells it holds. */
+export function setGroundPaint(m: GroundPaint | null | undefined): number {
+  if (!GROUND_COMIC || typeof window === 'undefined') return 0
+  GP_EMPTY ??= new THREE.DataTexture(new Uint8Array(4), 1, 1, THREE.RGBAFormat)
+  const t = m ? groundPaintTexture(m) : null
+  const old = KU.uGP.value
+  if (!t) { KU.uGP.value = GP_EMPTY; KU.uGPOn.value = 0 }
+  else {
+    const tex = new THREE.DataTexture(t.data, t.w, t.h, THREE.RGBAFormat)
+    tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true
+    KU.uGP.value = tex; KU.uGPOn.value = 1; KU.uGPRect.value.set(t.x0, t.z0, t.w * t.cell, t.h * t.cell)
+  }
+  if (old && old !== GP_EMPTY && old !== KU.uGP.value) old.dispose()
+  const n = m ? Object.keys(m).length : 0
+  ;(window as unknown as { __groundPaint?: unknown }).__groundPaint = { cells: n, on: KU.uGPOn.value, rect: KU.uGPRect.value.toArray() }
+  return n
 }
 function comicSetup() {
   calmTexture()
+  if (!KU.uGP.value) setGroundPaint(null)   // M367 s1: a 1x1 empty paint until a layer lands
   if (typeof window !== 'undefined') (window as unknown as { __groundComic?: unknown }).__groundComic = { mode: COMIC_MODE, dens: COMIC_DENS_Q, noiseBytes: CALM_RES * CALM_RES * 4,
-    /** same-page A/B for the check: comic off (today's tiles) without a reload */ on: (v: boolean) => { KU.uComic.value = v ? 1 : 0 } }
+    /** same-page A/B for the check: comic off (today's tiles) without a reload */ on: (v: boolean) => { KU.uComic.value = v ? 1 : 0 },
+    /** M367 s1: hand the ground a paint layer on this page (the check's garden A/B; the game uses the live layer) */ paint: (m: GroundPaint | null) => setGroundPaint(m) }
 }
 const glf = (v: number) => (Number.isInteger(v) ? v.toFixed(1) : String(v))
-const COMIC_DECL = '\nuniform float uComic;\nuniform float uComicMode;\nuniform float uComicDens;\nuniform sampler2D uCalmNoise;\n' +
+const COMIC_DECL = '\nuniform float uComic;\nuniform float uComicMode;\nuniform float uComicDens;\nuniform sampler2D uCalmNoise;\nuniform sampler2D uGP;\nuniform float uGPOn;\nuniform vec4 uGPRect;\n' +
   'vec2 cr(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }\n' +
   'float kh(vec2 c) { vec3 p3 = fract(vec3(c.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }\n' +
   'float kseg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h); }\n' +
@@ -259,24 +285,37 @@ const COMIC_DECL = '\nuniform float uComic;\nuniform float uComicMode;\nuniform 
 const COMIC_MIX = [
   '  if (uComic > 0.5 && abs(gn.y) > 0.5) {',
   '    vec2 wp = vWPos.xz;',
-  '    vec3 base = mix(uMean[L], diffuseColor.rgb, uTint);',
+  // M367 s1: a painted cell wears the painted ground (paths over terrain); L is shadowed for the rest of the block
+  '    int gpL = L; float gpBand = -1.0;',
+  '    if (uGPOn > 0.5) {',
+  '      vec2 guv = (wp - uGPRect.xy) / uGPRect.zw;',
+  '      if (guv.x >= 0.0 && guv.y >= 0.0 && guv.x < 1.0 && guv.y < 1.0) {',
+  '        vec4 gq = texture(uGP, guv) * 255.0;',
+  '        int tc = int(gq.r + 0.5), pc = int(gq.g + 0.5);',
+  '        if (pc > 0) gpL = 2;',
+  '        else if (tc > 0 && tc <= 3) { gpL = 0; gpBand = float(tc); }',
+  '        else if (tc == 4) gpL = 1; else if (tc == 5) gpL = 5; else if (tc == 6) gpL = 4; else if (tc == 7) gpL = 3;',
+  '      }',
+  '    }',
+  '    vec3 base = gpL == L ? mix(uMean[L], diffuseColor.rgb, uTint) : uMean[gpL];',
   // flat cel bands: one macro field, three steps, a hard edge anti-aliased over a pixel
   '    float m = texture(uCalmNoise, wp / 47.0).r * 0.7 + texture(uCalmNoise, cr(wp, 0.83) / 26.0 + vec2(0.37, 0.11)).g * 0.3;',
   '    float ea = fwidth(m) * 0.75 + 1e-4;',
   '    float bLo = smoothstep(0.43 - ea, 0.43 + ea, m), bHi = smoothstep(0.6 - ea, 0.6 + ea, m);',
-  '    float hk = L == 0 ? 1.0 : 0.45;',
+  '    if (gpBand > 0.0) { bLo = gpBand < 2.5 ? 1.0 : 0.0; bHi = gpBand < 1.5 ? 1.0 : 0.0; }',   // painted band: 1 light, 2 mid, 3 dark
+  '    float hk = gpL == 0 ? 1.0 : 0.45;',
   '    vec3 band = mix(vec3(0.9, 0.93, 0.97), mix(vec3(1.0), vec3(1.07, 1.06, 0.92), bHi), bLo);',
   '    vec3 col = base * mix(vec3(1.0), band, hk);',
   // ink marks: one per cell at most, a share of cells only
-  '    float cs = KCELL[L];',
+  '    float cs = KCELL[gpL];',
   '    vec2 cg = wp / cs, ci = floor(cg), lc = fract(cg) - 0.5;',
   '    float h1 = kh(ci), h2 = kh(ci + 17.3), h3 = kh(ci + 41.9), h4 = kh(ci + 73.1);',
   '    float pxM = max(sqrt(length(dFdx(wp)) * length(dFdy(wp))), 1e-4);',   // metres per pixel here (geometric mean: a grazing view does not kill the marks)
-  '    if (h1 < KDENS[L] * uComicDens && pxM < 0.06) {',
-  '      float sc = (L == 0 ? 1.8 : 1.25) * (0.8 + 0.4 * fract(h1 * 131.7));',
+  '    if (h1 < KDENS[gpL] * uComicDens && pxM < 0.06) {',
+  '      float sc = (gpL == 0 ? 1.8 : 1.25) * (0.8 + 0.4 * fract(h1 * 131.7));',
   '      vec2 q = cr((lc - (vec2(h2, h3) - 0.5) * 0.36) * cs, h4 * 6.2832) / sc;',   // the mark frame, metres
   '      float d = 1e3, w = 0.014;',
-  '      if (L == 0) {',
+  '      if (gpL == 0) {',
   '        float r = fract(h2 * 7.31);',
   '        int kind = uComicMode < 0.5 ? (r < 0.45 ? 0 : r < 0.8 ? 1 : 2) : uComicMode < 1.5 ? 0 : (r < 0.65 ? 1 : 2);',
   '        if (kind == 0) {',   // hatch ticks: three short parallel slants
@@ -288,13 +327,13 @@ const COMIC_MIX = [
   '        } else {',   // two dots
   '          d = min(length(q - vec2(-0.05, 0.0)), length(q - vec2(0.06, 0.04))) - 0.012;',
   '        }',
-  '      } else if (L == 2) {',   // path: a pebble outline (+ a smaller one sometimes)
+  '      } else if (gpL == 2) {',   // path: a pebble outline (+ a smaller one sometimes)
   '        d = abs(length(q * vec2(1.0, 1.35)) - 0.09);',
   '        if (h3 > 0.5) d = min(d, abs(length((q - vec2(0.17, 0.07)) * vec2(1.25, 1.0)) - 0.045));',
-  '      } else if (L == 3) {',   // stone: a crack
+  '      } else if (gpL == 3) {',   // stone: a crack
   '        vec2 k = vec2(0.0, 0.02);',
   '        d = min(min(kseg(q, vec2(-0.16, -0.05), k), kseg(q, k, vec2(0.14, -0.03))), kseg(q, k, vec2(0.05, 0.13)));',
-  '      } else if (L == 4) {',   // sand: three dots
+  '      } else if (gpL == 4) {',   // sand: three dots
   '        d = min(min(length(q - vec2(-0.07, 0.0)), length(q - vec2(0.03, 0.05))), length(q - vec2(0.08, -0.04))) - 0.006;',
   '      } else {',   // loam / soil: a dash and a short one
   '        d = min(kseg(q, vec2(-0.12, 0.0), vec2(0.09, 0.02)), kseg(q, vec2(0.0, -0.07), vec2(0.07, -0.06)));',

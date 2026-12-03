@@ -18,6 +18,7 @@ import { WILDS_BASE, WILDS2_BASE, wilds2FromUrl } from '../../open/ather/wilds-b
 import { loadNetwork, clearing, roadField, routeSettlementDraft } from '../../open/ather/network'
 import { makeVoids, type IndexLike } from '../../open/ather/wilds-voids'
 import { paintVoids, cellKey, cellOf, VCELL, type VoidEdits } from '../../open/ather/void-edits'
+import { paintGround, gpCell, gpKey, terrainOf, pathOf, GP_CELL, GP_TERRAIN, type GpMode, type GpTerrain, type GroundPaint } from '../../open/ather/ground-paint'   // M367 s1
 import { paintNodeZones, zoneCode, zoneOf, nzCell, nzKey, NZ_CELL, NZ_STEPS, FOREST_PER_CELL, CRYSTAL_PER_CELL, KIND_PER_CELL, NODE_KIND_ZONES, isKindZone, type NodeZoneType, type NodeKindZone } from '../../open/ather/node-zones'   // M86
 import type { Network } from '../../open/ather/network'
 import { applyBrush, mergeEdits, EditHistory, BRUSHES, paintWater, foldWater, WATER_PREFIX, FALLS_PREFIX, addFall, removeFallsNear, fallLines, fallSheets, ponds, type Brush, type Edits, type BrushTile, type WaterMap } from '../../open/ather/wilds-edits'
@@ -96,9 +97,9 @@ interface Base { meta: WildsMeta; tx: number; ty: number; ox: number; oz: number
 // M260 s3: the Water brush, said plainly on the dash map (Alex 11-29: "i cant work out the water terrain tool")
 const DASH_WATER_HINT = `Click inside a dug hollow to fill it to the rim. On open sand, drag to paint a pool. The water stands ${DASH_POOL_DEPTH} m over the sand where you first click; lower ground fills deeper, higher ground stays dry (pale blue). New pool starts a new level. It shows in Fly, the test run and the race. Undo takes it back.`
 const waterTag = (lv: number, h: number) => lv > h ? `water ${lv.toFixed(1)} m · ${(lv - h).toFixed(1)} m deep` : `water ${lv.toFixed(1)} m · dry here`
-type Tool = Brush | 'water' | 'dry' | 'falls' | 'void' | 'zone' | 'place' | 'nodes' | 'settle' | 'spray'
-const TOOLS: Tool[] = [...BRUSHES, 'water', 'dry', 'falls', 'void', 'zone', 'nodes', 'settle', 'spray']   // M260 s1: 'spray' = the Dash course's can (dash map only)
-const TOOL_KEY: Record<Tool, string> = { raise: 'Raise', lower: 'Lower', flatten: 'Flatten', smooth: 'Smooth', water: 'Water', dry: 'Dry', falls: 'Falls', void: 'Void', zone: 'Zone', place: 'Place', nodes: 'Nodes', settle: 'Settlements', spray: 'Spray can' }
+type Tool = Brush | 'water' | 'dry' | 'falls' | 'void' | 'zone' | 'place' | 'nodes' | 'settle' | 'spray' | 'paint'
+const TOOLS: Tool[] = [...BRUSHES, 'water', 'dry', 'falls', 'void', 'zone', 'nodes', 'settle', 'spray', 'paint']   // M260 s1: 'spray' = the Dash course's can (dash map only)
+const TOOL_KEY: Record<Tool, string> = { raise: 'Raise', lower: 'Lower', flatten: 'Flatten', smooth: 'Smooth', water: 'Water', dry: 'Dry', falls: 'Falls', void: 'Void', zone: 'Zone', place: 'Place', nodes: 'Nodes', settle: 'Settlements', spray: 'Spray can', paint: 'Paint' }
 // M84 s1: the building zones live beside the edits; a change marks this key dirty so autosave / Save send them
 const ZONES_KEY = 'zones/'
 // M104: the void brush's cells live in the same store under one key (not a tile name: '/' never passes TILE_NAME), so one undo
@@ -115,6 +116,16 @@ const KIND_ZONE: Record<NodeKindZone, { label: string; node: string; rgb: string
 }
 // M86: the node zones' cells (node-zones.ts) live in the same store under one key, like the void brush; the layer carries them as `nodes`
 const NODES_KEY = 'nodes/'
+// M367 s1: the comic-ground paint (ground-paint.ts) in the same store, like the node zones; the layer carries it as `gpaint`
+const GPAINT_KEY = 'gpaint/'
+// plain functional labels (owner-only UI; listed for @lark in the M367 report)
+const GP_LABEL: Record<GpTerrain, string> = { light: 'Meadow light', mid: 'Meadow mid', dark: 'Meadow dark', loam: 'Loam', soil: 'Soil', sand: 'Sand', stone: 'Stone' }
+const GP_RGB: Record<GpTerrain, string> = { light: '150,215,95', mid: '95,170,70', dark: '50,115,50', loam: '140,110,70', soil: '105,75,50', sand: '225,205,140', stone: '150,150,160' }
+const GP_PATH_RGB = '235,170,60'
+/** M367 s1: the colour a painted cell shows in Fly (path over terrain) */
+const gpRgb = (v: number): [number, number, number] => (pathOf(v) ? GP_PATH_RGB : GP_RGB[GP_TERRAIN[terrainOf(v) - 1]] ?? '255,0,255').split(',').map(Number) as [number, number, number]
+/** the code a dab writes: terrain 1..7 / path 1, the eraser 0 (only in the mode's own layer) */
+const gpCodeOf = (mode: GpMode, t: GpTerrain | 'erase', p: 'path' | 'erase') => mode === 'terrain' ? (t === 'erase' ? 0 : GP_TERRAIN.indexOf(t) + 1) : (p === 'erase' ? 0 : 1)
 // M237: the settlement edits (settlement-edits.ts) are a list beside the store, like the zones; a change marks this key dirty
 const SETTLES_KEY = 'settlements/'
 const COURSE_KEY = 'course/'   // M260 s1: the dirty-set name of the Dash course (the layer's `course`)
@@ -151,6 +162,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
   const [picking, setPicking] = useState(false)
   const [fallW, setFallW] = useState(1.5)
   const [nzType, setNzType] = useState<NodeZoneType | 'erase'>('none'), [nzStep, setNzStep] = useState(2)   // M86: the node-zone brush
+  const [gpMode, setGpMode] = useState<GpMode>('terrain'), [gpType, setGpType] = useState<GpTerrain | 'erase'>('light'), [gpPath, setGpPath] = useState<'path' | 'erase'>('path'), [gpDensity, setGpDensity] = useState(0.6)   // M367 s1: the Paint brush
   const [voidMode, setVoidMode] = useState<-1 | 1>(-1)   // M104: the void brush erases (-1, the crust holds) or paints (1)
   const line = useRef<[number, number][] | null>(null)   // the waterfall line being drawn (tile-local)
   const [radius, setRadius] = useState(dash ? 5 : 16)   // M260 s3: a 16 m brush paints a third of the 90 m Dash floor in one dab
@@ -226,7 +238,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
   const dashSwim = useMemo(() => { swimN.current++; return dash ? swimPools(dashCourse.course, (edits.current[DASH_LAYER_TILE] as Record<string, number> | undefined) ?? null, null) : null }, [dash, dashCourse.course, rev])   // eslint-disable-line react-hooks/exhaustive-deps
   const canvas = useRef<HTMLCanvasElement>(null)
   const paint = useRef<{ x: number; z: number; target?: number; timer: number } | null>(null)
-  const opts = useRef({ brush, radius, strength, level, picking, fallW, voidMode, nzType, nzStep }); opts.current = { brush, radius, strength, level, picking, fallW, voidMode, nzType, nzStep }
+  const opts = useRef({ brush, radius, strength, level, picking, fallW, voidMode, nzType, nzStep, gpMode, gpType, gpPath, gpDensity }); opts.current = { brush, radius, strength, level, picking, fallW, voidMode, nzType, nzStep, gpMode, gpType, gpPath, gpDensity }
   const tileRef = useRef(tile); tileRef.current = tile
   // M83 overview: the Wilds' tiles nobody has opened yet are drawn from their raw exported heights (the .bin the parse reads,
   // fetched once, shared with the browser cache), with the void field's carve; an opened tile draws from its parsed base
@@ -253,7 +265,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
         if (dash) dashCourse.load(b.draft.course)
         setSnapB(b); setSavedAt(b.draftAt)
         const store: Edits = { ...b.draft.tiles }; for (const [t, m] of Object.entries(b.draft.water)) store[wkey(t)] = { ...m }; for (const [t, m] of Object.entries(b.draft.falls)) store[fkey(t)] = { ...m }
-        if (b.draft.voids) store[VOIDS_KEY] = { ...b.draft.voids }; if (b.draft.nodes) store[NODES_KEY] = { ...b.draft.nodes }
+        if (b.draft.voids) store[VOIDS_KEY] = { ...b.draft.voids }; if (b.draft.nodes) store[NODES_KEY] = { ...b.draft.nodes }; if (b.draft.gpaint) store[GPAINT_KEY] = { ...b.draft.gpaint }
         if (b.draft.props) store[PROPS_KEY] = propsToStore(b.draft.props)
         edits.current = store; epoch.current++; setZones(b.draft.zones ?? [])
         setTiles([{ name: T.name, tx: 0, ty: 0, land: 1 }])
@@ -272,7 +284,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
         gridRef.current = { byName, at: (tx, ty) => byName.get(`nyx_${tx}_${ty}`) }
         setSnapB(b); setSavedAt(b.draftAt)
         const store: Edits = { ...b.draft.tiles }; for (const [t, m] of Object.entries(b.draft.water)) store[wkey(t)] = { ...m }; for (const [t, m] of Object.entries(b.draft.falls)) store[fkey(t)] = { ...m }
-        if (b.draft.voids) store[VOIDS_KEY] = { ...b.draft.voids }; if (b.draft.nodes) store[NODES_KEY] = { ...b.draft.nodes }
+        if (b.draft.voids) store[VOIDS_KEY] = { ...b.draft.voids }; if (b.draft.nodes) store[NODES_KEY] = { ...b.draft.nodes }; if (b.draft.gpaint) store[GPAINT_KEY] = { ...b.draft.gpaint }
         if (b.draft.props) store[PROPS_KEY] = propsToStore(b.draft.props)
         edits.current = store; epoch.current++; setZones(b.draft.zones ?? [])
         const first = [...list].sort((a, c) => Math.hypot(a.tx, a.ty) - Math.hypot(c.tx, c.ty) || c.land - a.land)[0]
@@ -293,7 +305,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
       setOvData(wildsOverlay(nw ?? null, w.voids.crossings))
       worldRef.current = w; gridRef.current = w
       const store: Edits = { ...layer.edits }; for (const [t, m] of Object.entries(layer.water)) store[wkey(t)] = { ...m }; for (const [t, m] of Object.entries(layer.falls)) store[fkey(t)] = { ...m }
-      if (b.draft.voids) store[VOIDS_KEY] = { ...b.draft.voids }; if (b.draft.nodes) store[NODES_KEY] = { ...b.draft.nodes }
+      if (b.draft.voids) store[VOIDS_KEY] = { ...b.draft.voids }; if (b.draft.nodes) store[NODES_KEY] = { ...b.draft.nodes }; if (b.draft.gpaint) store[GPAINT_KEY] = { ...b.draft.gpaint }
         if (b.draft.props) store[PROPS_KEY] = propsToStore(b.draft.props)
       edits.current = store; epoch.current++; setZones(b.draft.zones ?? []); setZoneNet(nw ?? null)
       setBaseNet(nw ?? null); setSettles(b.draft.settlements ?? [], false)   // M237
@@ -461,6 +473,17 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
         ctx.fillRect((i * NZ_CELL - x0) / cell, (j * NZ_CELL - z0) / cell, s, s)
       }
     }
+    // M367 s1: the comic-ground paint on this tile (terrain = its colour, path = amber on top)
+    const GPm = edits.current[GPAINT_KEY] as GroundPaint | undefined
+    if (GPm && (showEdits || opts.current.brush === 'paint')) {
+      const x0 = B.ox - B.meta.sizeX / 2, z0 = B.oz - B.meta.sizeZ / 2, s = GP_CELL / cell
+      for (let j = gpCell(z0); j <= gpCell(z0 + B.meta.sizeZ); j++) for (let i = gpCell(x0); i <= gpCell(x0 + B.meta.sizeX); i++) {
+        const v = GPm[gpKey(i, j)]; if (!v) continue
+        const t = terrainOf(v), pa = pathOf(v)
+        ctx.fillStyle = pa ? `rgba(${GP_PATH_RGB},0.85)` : `rgba(${GP_RGB[GP_TERRAIN[t - 1]]},0.8)`
+        ctx.fillRect((i * GP_CELL - x0) / cell, (j * GP_CELL - z0) / cell, Math.max(1, s), Math.max(1, s))
+      }
+    }
     // falls: every sheet the game will draw (auto from the ponds + the drawn lines), white; drawn lines get their points
     const hAtL = (x: number, z: number) => { const fx = Math.min(nx - 1.001, Math.max(0, (x + B.meta.sizeX / 2) / cell)), fz = Math.min(nz - 1.001, Math.max(0, (z + B.meta.sizeZ / 2) / cell)), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j; return (H[j * nx + i] * (1 - u) + H[j * nx + i + 1] * u) * (1 - v) + (H[(j + 1) * nx + i] * (1 - u) + H[(j + 1) * nx + i + 1] * u) * v }
     const lines = fallLines(edits.current[fkey(tileRef.current)]), sheets = fallSheets(B.meta, H, hAtL, ponds(B.meta, H, Wm).cells, lines)
@@ -474,7 +497,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
   const raf = useRef(0)
   const redraw = useCallback(() => { if (!raf.current) raf.current = requestAnimationFrame(() => { raf.current = 0; draw() }) }, [draw])
 
-  const allKeys = () => [...bases.current.keys()].flatMap(n => [n, wkey(n), fkey(n)]).concat(VOIDS_KEY, NODES_KEY)
+  const allKeys = () => [...bases.current.keys()].flatMap(n => [n, wkey(n), fkey(n)]).concat(VOIDS_KEY, NODES_KEY, GPAINT_KEY)
   // M365 A: Fly rebuilds a tile only when its own count moves (every markDirty names the keys it changed); a load moves them all (epoch)
   const touchN = useRef(new Map<string, number>()), epoch = useRef(0)
   const tileRev = useCallback((n: string) => epoch.current * 1e6 + (touchN.current.get(n) ?? 0), [])
@@ -499,6 +522,9 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
     } else if (o.brush === 'nodes') {   // M86: node zones (the Wilds only)
       if (solo || nyx) return
       markDirty(mergeEdits(edits.current, { [NODES_KEY]: paintNodeZones(x, z, o.radius, o.nzType === 'erase' ? null : zoneCode(o.nzType, o.nzStep)) }))
+    } else if (o.brush === 'paint') {   // M367 s1: the comic-ground paint (the Wilds maps); the toggle picks the ONE layer it writes
+      if (solo || nyx) return
+      markDirty(mergeEdits(edits.current, { [GPAINT_KEY]: paintGround(edits.current[GPAINT_KEY], x, z, o.radius, o.gpMode, gpCodeOf(o.gpMode, o.gpType, o.gpPath), o.gpDensity) }))
     } else if (o.brush !== 'falls' && o.brush !== 'zone' && o.brush !== 'place' && o.brush !== 'settle' && o.brush !== 'spray') {
       const d = applyBrush(heightAt, brushTiles(), edits.current, { kind: o.brush, x, z, r: o.radius, s: o.strength, target })
       markDirty(mergeEdits(edits.current, d))
@@ -625,7 +651,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
     const L: Layer = { v: 1, tiles: {}, water: {}, falls: {} }
     for (const [k, m] of Object.entries(edits.current)) {
       if (!Object.keys(m).length) continue
-      if (k === VOIDS_KEY) L.voids = m; else if (k === NODES_KEY) L.nodes = m; else if (k === PROPS_KEY) L.props = propsOfStore(m); else if (k.startsWith(WATER_PREFIX)) L.water[tileOfKey(k)] = m; else if (k.startsWith(FALLS_PREFIX)) L.falls[tileOfKey(k)] = m; else L.tiles[k] = m
+      if (k === VOIDS_KEY) L.voids = m; else if (k === NODES_KEY) L.nodes = m; else if (k === GPAINT_KEY) L.gpaint = m; else if (k === PROPS_KEY) L.props = propsOfStore(m); else if (k.startsWith(WATER_PREFIX)) L.water[tileOfKey(k)] = m; else if (k.startsWith(FALLS_PREFIX)) L.falls[tileOfKey(k)] = m; else L.tiles[k] = m
     }
     if (zonesRef.current.length) L.zones = zonesRef.current
     if (settlesRef.current.length) L.settlements = settlesRef.current   // M237
@@ -636,6 +662,7 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
     const store: Edits = { ...L.tiles }; for (const [t, m] of Object.entries(L.water)) store[wkey(t)] = { ...m }; for (const [t, m] of Object.entries(L.falls)) store[fkey(t)] = { ...m }
     if (L.voids) store[VOIDS_KEY] = { ...L.voids }
     if (L.nodes) store[NODES_KEY] = { ...L.nodes }
+    if (L.gpaint) store[GPAINT_KEY] = { ...L.gpaint }
     if (L.props) store[PROPS_KEY] = propsToStore(L.props)
     setSettles(L.settlements ?? [], false); setSelSettle(null)
     if (dash) dashCourse.load(L.course)   // M260 s1
@@ -801,6 +828,15 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
         hist.current.commit(); setRev(v => v + 1); return true
       },
       nodeCells: () => ({ ...(edits.current[NODES_KEY] ?? {}) }),
+      /** M367 s1: the Paint brush at tile-local (lx, lz): mode terrain (code 1..7, 0 = eraser) or path (1, 0 = eraser), one undo step */
+      paintStroke: (lx: number, lz: number, r: number, mode: GpMode, code: number, density = 1) => {
+        const b = B(); if (!b || solo || nyx) return false
+        hist.current.begin(edits.current, allKeys())
+        markDirty(mergeEdits(edits.current, { [GPAINT_KEY]: paintGround(edits.current[GPAINT_KEY], b.ox + lx, b.oz + lz, r, mode, code, density) }))
+        hist.current.commit(); setRev(v => v + 1); return true
+      },
+      paintCells: () => ({ ...(edits.current[GPAINT_KEY] ?? {}) }),
+      paintOpts: () => ({ mode: opts.current.gpMode, type: opts.current.gpType, path: opts.current.gpPath, density: opts.current.gpDensity }),
       /** M237: the settlements as the draft makes them (bake + edits), and the raw edits */
       settlements: () => settleListRef.current.map(q => ({ ...q })), settleEdits: () => settlesRef.current.map(q => ({ ...q })), selSettle: () => selSettleRef.current,
       voidRev, status: () => status,
@@ -872,7 +908,8 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
             onBegin={beginAt} onMove={moveAt} onEnd={endStroke} lockLook={lockLook} onLock={setLocked} overlay={flyOv} parts={flyParts} pool={glade}
             place={canPlace ? place.api : undefined} placing={placing} fixed={glade}
             dashWater={dash ? { ground: edits.current[DASH_LAYER_TILE] ?? null, water: (edits.current[wkey(DASH_LAYER_TILE)] as WaterMap | undefined) ?? null } : undefined}
-            dashSwim={dashSwim ? { ground: dashSwim.ground, pool: dashSwim.pool } : undefined} />
+            dashSwim={dashSwim ? { ground: dashSwim.ground, pool: dashSwim.pool } : undefined}
+            gpaint={!solo && !nyx && edits.current[GPAINT_KEY] ? { cells: edits.current[GPAINT_KEY], rev: tileRev(GPAINT_KEY), rgb: gpRgb } : undefined} />
           {placing && <PlaceHud place={place} locked={locked} count={pieceCount(propList)} status={status} />}
           {!full && !placing && <div className="absolute left-2 bottom-2 rounded bg-black/60 px-2 py-1 text-[11px] font-mono text-white/75 tabular-nums pointer-events-none" data-testid="fly-hud">
             {TOOL_KEY[brush]} · strength {strength.toFixed(2)} m/tick (- =) · radius {radius} m ([ ]){lockLook ? (locked ? ' · Esc frees the mouse' : ' · click to lock the mouse') : ''}
@@ -971,6 +1008,18 @@ function MapEditor({ map, onMap }: { map: BuilderMap; onMap: (m: BuilderMap) => 
               <span className="text-[11px] text-white/35 self-center">V toggles</span>
             </div>
             <div className="text-[11px] text-white/45">{voidMode === -1 ? 'erase: the crust holds there, Settle ground you can walk (a cooled neck). Green = erased.' : 'paint: the crust is gone, a void like the generated ones (never on a path, a settlement or the Glade). Red = painted.'} The ground updates when you let go. Publish refuses if a zone would be cut off from Moonwell.</div>
+          </div>}
+          {brush === 'paint' && !solo && !nyx && <div className="flex flex-col gap-1 mt-2" data-testid="paint-panel">
+            <div className="flex gap-1">
+              {(['terrain', 'path'] as const).map(m => <button key={m} className={`${btn} ${gpMode === m ? on : off}`} onClick={() => setGpMode(m)} data-testid={`paint-mode-${m}`}>{m === 'terrain' ? 'Terrain' : 'Paths'}</button>)}
+            </div>
+            {gpMode === 'terrain' ? <div className="flex flex-wrap gap-1" data-testid="paint-types">
+              {[...GP_TERRAIN, 'erase' as const].map(t => <button key={t} className={`${btn} ${gpType === t ? on : off}`} onClick={() => setGpType(t)} data-testid={`paint-${t}`}>{t !== 'erase' && <span className="inline-block w-2 h-2 rounded-sm mr-1 align-middle" style={{ background: `rgb(${GP_RGB[t]})` }} />}{t === 'erase' ? 'Eraser' : GP_LABEL[t]}</button>)}
+            </div> : <div className="flex flex-wrap gap-1" data-testid="paint-paths">
+              {(['path', 'erase'] as const).map(t => <button key={t} className={`${btn} ${gpPath === t ? on : off}`} onClick={() => setGpPath(t)} data-testid={`paint-path-${t}`}>{t === 'path' && <span className="inline-block w-2 h-2 rounded-sm mr-1 align-middle" style={{ background: `rgb(${GP_PATH_RGB})` }} />}{t === 'path' ? 'Path' : 'Eraser'}</button>)}
+            </div>}
+            <label className="flex items-center gap-2 text-[11px] text-white/55">Spray <input type="range" min={0.1} max={1} step={0.05} value={gpDensity} onChange={e => setGpDensity(+e.target.value)} data-testid="paint-density" /> {Math.round(gpDensity * 100)}%</label>
+            <div className="text-[11px] text-white/45">{gpMode === 'terrain' ? 'Terrain paints which ground a spot wears; paths stay as they are.' : 'Paths paints the path layer; the ground under it stays as it is.'} Eraser = back to the map's own ground. Shows in the game with the comic ground on, after Publish.</div>
           </div>}
           {brush === 'nodes' && !solo && !nyx && <div className="flex flex-col gap-1 mt-2" data-testid="nodes-panel">
             <div className="flex flex-wrap gap-1">

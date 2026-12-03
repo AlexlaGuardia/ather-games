@@ -3,14 +3,14 @@
 //   - the tooltip on every tool (what it does + its key)
 //   - the history list: the last HISTORY_SHORT published versions unless "show all"
 
-export type LayoutTool = 'raise' | 'lower' | 'flatten' | 'smooth' | 'water' | 'dry' | 'falls' | 'void' | 'zone' | 'place' | 'nodes' | 'settle' | 'spray'
+export type LayoutTool = 'raise' | 'lower' | 'flatten' | 'smooth' | 'water' | 'dry' | 'falls' | 'void' | 'zone' | 'place' | 'nodes' | 'settle' | 'spray' | 'paint'
 
 export interface MapKind { green: boolean; solo: boolean; nyx: boolean; dash: boolean }
 
 /** the same rule the brush buttons used before M324: the Green is scenery only; Void / Nodes / Settlements are Wilds tools */
 export function toolUsable(t: LayoutTool, m: MapKind): boolean {
   if (m.green) return false
-  if ((t === 'void' || t === 'nodes' || t === 'settle') && (m.solo || m.nyx)) return false
+  if ((t === 'void' || t === 'nodes' || t === 'settle' || t === 'paint') && (m.solo || m.nyx)) return false   // M367 s1: Paint = the Wilds maps
   if (t === 'spray' && !m.dash) return false
   return true
 }
@@ -35,6 +35,7 @@ export const TOOL_TIP: Record<LayoutTool, string> = {
   nodes: 'Nodes: paints where trees, crystals and seams grow',
   settle: 'Settlements: add, move or remove settlements',
   spray: 'Spray can: marks the course line',
+  paint: 'Paint: sprays the comic ground (Terrain or Paths)',
 }
 
 /** the tooltip a tool button carries: what it does, its key, and why it is off on this map */
