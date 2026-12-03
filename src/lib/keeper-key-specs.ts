@@ -94,6 +94,7 @@ export const GARDEN_KEY_SPECS: readonly { base: string; worldTied: boolean }[] =
   { base: 'open.co-office.v1',       worldTied: false },  // the Co. clerk's greeting was heard + visit count (business/co-lines.ts)  // BETA M6d: the deeds journal line was told (business/deed-pointer.ts)
   { base: 'open.village.v1',          worldTied: false },  // the garden village's Moglins (ather/moglins.ts)
   { base: 'open.trust.v1',            worldTied: false },  // recruiting: goods brought to each settlement Moglin (ather/settlement-folk.ts)
+  { base: 'open.folkMemory.v1',       worldTied: false },  // M158: each settlement's memory of the keepers who visit: per keeper id, visits + last (ather/folk-memory.ts)
   { base: 'open.farm.v1',            worldTied: false },  // the Farm room's beds + composter charge (ather/farmroom.ts)
   { base: 'open.water.v1',           worldTied: false },  // the water tap's tanks: level + when (ather/water.ts)
   { base: 'open.bank.v1',             worldTied: false },  // the garden bank (ather/garden-bank.ts): every keeper on the account

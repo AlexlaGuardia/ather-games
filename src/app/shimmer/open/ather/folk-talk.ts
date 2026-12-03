@@ -46,7 +46,9 @@ export interface FolkTalkCtx { folk: Folk[]; home: Folk[]; trust: Trust; have: (
   /** M128 s2: what this settler says in place of the hello (infect-tell.ts: a clue, the thanks), one line a screen */
   infect?: { lines: readonly string[] } | null
   /** M128 s2: the one talked to is a refugee standing here: the lines above, and goodbye */
-  refugee?: boolean }
+  refugee?: boolean
+  /** M158: this Moglin's remembered greeting on a return visit (folk-memory.ts › rememberLine, the name filled), or null */
+  greet?: (f: Folk) => string | null }
 /** M46: a talk node may carry the Moglin's card (the HUD draws it above the answers); `scene` = a stage direction over the line */
 export type FolkTalkNode = TalkNode & { card?: CardView; scene?: string }
 export const isGladeYarrow = (fid: string) => isGlade(fid) && fid.split(':').pop() === 'yarrow'
@@ -124,10 +126,13 @@ export function folkTalk(c: FolkTalkCtx, st: FolkTalkState, act0: FolkTalkActs):
   if (st.screen === 'hello' && isGladeYarrow(f.id) && c.yarrow?.canTeach) return folkTalk(c, { fid: f.id, screen: 'teach', step: 0 }, act)
   const base = gladeHello(f.id, !!st.alt) ?? f.dream
   const hello = isGladeYarrow(f.id) ? yarrowHello(st.rep ?? (st.alt ? 1 : 0), !!c.yarrow?.hasCatch, base) : base
+  // M158: the FIRST hello this visit (helloFor's rep 0) opens with the remembered greeting; Back / a repeat / the card say the dream
+  // alone. Not at the Glade (its five have their own signed hello + repeat lines).
+  const greet = st.rep === 0 && !isGlade(f.home) ? c.greet?.(f) ?? null : null
   const inspect = { label: ASK.inspect, pick: () => act.go({ fid: f.id, screen: 'card', alt: st.alt }) }
   if (st.screen === 'card') return { line: hello, card: cardOf(f, c.trust, c.homeName ?? f.home), options: [{ label: ASK.back, pick: () => act.go({ fid: f.id, screen: 'hello', alt: st.alt }) }, bye] }
   const trade = f.profession === 'digger' && act.trade ? [{ label: DIGGER_LABEL.trade, pick: () => act.trade!(f) }] : []   // M108 s3
-  return { line: said ? said[beat] : hello, options: [...trade, ...(f.employed && !ok && !c.stopped ? [{ label: ASK.needs, pick: () => act.go({ fid: f.id, screen: 'needs' }) }] : []), askRoom, inspect, ...(next ? [next] : []), bye] }
+  return { line: said ? said[beat] : greet ? `${greet} ${hello}` : hello, options: [...trade, ...(f.employed && !ok && !c.stopped ? [{ label: ASK.needs, pick: () => act.go({ fid: f.id, screen: 'needs' }) }] : []), askRoom, inspect, ...(next ? [next] : []), bye] }
 }
 
 /** M112: the Burrfolk's stall. Greet (signed bark), "Have a look" opens the stall (signed stall bark + one sale per stock row).
