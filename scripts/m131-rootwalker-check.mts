@@ -1,6 +1,9 @@
-// ── BETA M131 s1: ROOTWALKERS GRAYBOX ON THE LIVE PAGE (?rootwalkers=1; default OFF for everyone) ──────────────────────────────────
+// ── BETA M131 s1 + s2a: ROOTWALKERS GRAYBOX ON THE LIVE PAGE (?rootwalkers=1; default OFF for everyone) ───────────────────────────
 // A fresh profile (born in the Glade), then the Wilds at ring 1's edge nearest Greg's waymark (lib/wilds-tp.mts, the game's own travel):
-//   1. with ?rootwalkers=1: a horde wakes ON the edge (every body within 8 m of it), 6-9 strong, drifting (its anchor moves)
+//   0. s2a: the served bundle carries the MEASURED rim (wilds-rim.ts: 1355 points, ~76 km), not s1's r 3500 m circle
+//   1. with ?rootwalkers=1: a horde wakes ON the edge (every body within 8 m of the rim) and ON LAND (each body's cell read from the
+//      served tile's .biome, not water), 6-9 strong, drifting (its anchor moves along the rim)
+//   1b. s2a: a keeper who backs STRAIGHT off each slam (0.35 s after its wind-up starts, at walking pace 4.2 m/s) takes >= 1 in N
 //   2. the keeper stands by it: SLAM and SNATCH both fire (the sim's counters + events), the keeper kept topped up
 //   3. a kill (a body's hp to 0, the sim's own kill path) leaves grey matter where it stood and counts as settled
 //   4. a BARE url on the same spot: no Rootwalker (no roots hook, no root body) after 20 s
@@ -49,9 +52,18 @@ try {
   // ring 1's edge nearest Greg's waymark, a point 40 m inside it (the horde wakes within 110 m of the edge and spawns 55 m along it)
   const r0 = await poll(async () => !!(await R()), 30000)
   ok(r0, '0. ?rootwalkers=1: the roots hook is live (combat.roots set)')
-  const ring = (await R())?.ring ?? { cx: -1970, cz: -880, r1: 3500 }
-  const gx = -300, gz = 300, a = Math.atan2(gz - ring.cz, gx - ring.cx), rin = ring.r1 - 40
-  const sx = ring.cx + Math.cos(a) * rin, sz = ring.cz + Math.sin(a) * rin
+  const ring = (await R())?.ring
+  console.log(`   ring: ${JSON.stringify(ring)}`)
+  ok(ring?.rimN === 1355 && Math.abs((ring?.rimLen ?? 0) - 75972) < 5 && ring?.r1 === undefined, `0. s2a: the measured rim is served (${ring?.rimN} points, ${((ring?.rimLen ?? 0) / 1000).toFixed(1)} km)`)
+  const gx = -300, gz = 300
+  const E = await p.evaluate((x, z) => { const r = (window as any).__ather.roots(); const e = r.edgeNear(x, z); return { e, I: r.inward(e.x, e.z) } }, gx, gz)
+  const I = E.I, sx = E.e.x + I.x * 40, sz = E.e.z + I.z * 40
+  console.log(`   the rim nearest Greg's waymark: (${E.e.x.toFixed(0)}, ${E.e.z.toFixed(0)}) s ${E.e.s.toFixed(0)}, inward (${I.x.toFixed(2)}, ${I.z.toFixed(2)}); keeper 40 m in`)
+  const bio = new Map<string, Uint8Array>()
+  const landAt = async (x: number, z: number) => { const tx = Math.floor((x + 500) / 1000), ty = Math.floor((z + 500) / 1000), name = tx === 0 && ty === 0 ? 'first-wilds' : `w${tx}_${ty}`
+    if (!bio.has(name)) { const r = await fetch(`${url}/open/wilds/${name}.biome`); bio.set(name, r.ok ? new Uint8Array(await r.arrayBuffer()) : new Uint8Array(0)) }
+    const b = bio.get(name)!; if (b.length !== 62500) return false
+    const i = Math.floor((x - tx * 1000 + 500) / 4), j = Math.floor((z - ty * 1000 + 500) / 4); return b[j * 250 + i] !== 0 }
   const at = await wildsAt(p, sx, sz)
   console.log(`   at the edge: ${JSON.stringify(at)}`)
   // ── 1. the horde ──
@@ -59,16 +71,18 @@ try {
   const h1 = await R(); const n1 = h1?.bodies?.length ?? 0, offs = (h1?.bodies ?? []).map((b: any) => b.off)
   console.log(`   horde: ${n1} bodies, off the edge ${offs.join(' ')} m, hordes ${JSON.stringify(h1?.hordes)}`)
   ok(n1 >= 6 && n1 <= 9, `   ${n1} strong (6-9)`)
-  ok(offs.length > 0 && offs.every((o: number) => o < 8), '   every body on ring 1\'s edge (< 8 m off it)')
+  ok(offs.length > 0 && offs.every((o: number) => o < 8), '   every body on ring 1\'s edge (< 8 m off the measured rim)')
+  const dry = await Promise.all((h1?.bodies ?? []).map((b: any) => landAt(b.x, b.z)))
+  ok(dry.length > 0 && dry.every(Boolean), `   every body ON LAND (the served .biome cell under it: ${dry.map(d => d ? 'land' : 'WATER').join(' ')})`)
   { const b = h1.bodies[0]; await aimAt(p, b.x, b.z, 1.2).catch(() => {}); await sleep(1500); await shot('m131-horde.png') }
-  const ang0 = h1?.hordes?.[0]?.ang
+  const s0 = h1?.hordes?.[0]?.s
   await sleep(12000)
-  const ang1 = (await R())?.hordes?.[0]?.ang
-  ok(typeof ang0 === 'number' && typeof ang1 === 'number' && ang1 !== ang0, `   it drifts along the edge (anchor ${ang0?.toFixed?.(5)} -> ${ang1?.toFixed?.(5)} rad)`)
+  const s1 = (await R())?.hordes?.[0]?.s
+  ok(typeof s0 === 'number' && typeof s1 === 'number' && Math.abs(s1 - s0) > 3, `   it drifts along the rim (anchor ${s0?.toFixed?.(1)} -> ${s1?.toFixed?.(1)} m along it)`)
   // ── 2. slam + snatch: stand 6.5 m off a member (snatch range), kept topped up ──
   {
     const b = (await R()).bodies.find((q: any) => q.role === 'horde') ?? (await R()).bodies[0]
-    const kx = b.x + 6.5 * Math.cos(a), kz = b.z + 6.5 * Math.sin(a)   // on the inside of the edge
+    const kx = b.x + 6.5 * I.x, kz = b.z + 6.5 * I.z   // on the inside of the edge
     await p.evaluate((x, z) => (window as any).__ather.tp(x, z), kx, kz)
     const s0 = await R()
     const got = await p.evaluate(() => new Promise<any>(res => {
@@ -82,6 +96,38 @@ try {
     ok(got.slams >= 1, `   SLAM fired (${got.slams})`)
     const w = (await R()).bodies.find((q: any) => q.state === 'windup') ?? (await R()).bodies[0]
     if (w) { await aimAt(p, w.x, w.z, 1.2).catch(() => {}); await shot('m131-attack.png') }
+  }
+  // ── 1b. s2a: back straight off each slam (a human's 0.35 s, then walking pace along its line) ──
+  {
+    const N = 6
+    const r = await p.evaluate((N, ix, iz) => new Promise<any>(res => {
+      const A = (window as any).__ather, C = A.combat(), log: any[] = []
+      let k = 0, phase = 'place', b: any = null, t0 = 0, ax = 0, az = 0, hp0 = 0, worst = 0, fx = 0, fz = 0
+      const iv = setInterval(() => {
+        const now = performance.now()
+        if (k >= N || C.keeper.hp <= 0) { clearInterval(iv); return res({ log, hits: log.filter(l => l.hit).length }) }
+        if (phase === 'place') {   // 4.5 m in front of a living one, on the land side
+          b = C.hollows.find((h: any) => h.root && h.hp > 0 && h.state !== 'windup'); if (!b) return
+          C.keeper.hp = C.keeper.maxHp; fx = b.x + ix * 4.5; fz = b.z + iz * 4.5; A.tp(fx, fz); t0 = now; phase = 'wait'; return
+        }
+        if (phase === 'wait') {
+          C.keeper.hp = C.keeper.maxHp
+          if (b.hp <= 0 || now - t0 > 6000) { log.push({ k, hit: false, why: 'no slam' }); k++; phase = 'place'; return }
+          if (b.state === 'windup' && b.root?.act === 'slam') { ax = b.root.ax; az = b.root.az; hp0 = C.keeper.hp; worst = 0; t0 = now; phase = 'back' }
+          return
+        }
+        if (phase === 'back') {
+          const s = (now - t0) / 1000
+          if (s > 0.35) { fx += ax * 4.2 * 0.05; fz += az * 4.2 * 0.05; A.tp(fx, fz) }   // straight off along its line
+          worst = Math.max(worst, hp0 - C.keeper.hp)
+          if (b.state !== 'windup' || s > 2) { log.push({ k, hit: worst >= 8, lost: +worst.toFixed(1), d: +Math.hypot(b.x - fx, b.z - fz).toFixed(1) }); k++; C.keeper.hp = C.keeper.maxHp; t0 = now; phase = 'rest' }
+          return
+        }
+        if (phase === 'rest' && now - t0 > 1500) phase = 'place'
+      }, 50)
+    }), N, I.x, I.z)
+    console.log(`   back-off tries: ${JSON.stringify(r)}`)
+    ok(r.hits >= 1, `1b. s2a: backing straight off a slam, ${r.hits}/${N} caught (>= 1)`)
   }
   // ── 3. a kill leaves grey matter ──
   {

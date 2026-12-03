@@ -9,14 +9,18 @@
 //   SNATCH a keeper just out of slam reach is pulled 3 m in by a root arm; then a readable gap before any slam; after a snatch the
 //          keeper cannot be grabbed again for 3 s (the anti chain-lock).
 // Variants (VINE, ROLLER, BLOOM) are s2. Bodies are graybox (rootwalker-view.tsx); the assets lane makes the models.
-// ★ BUILD CALLS (ours, not canon): every number below; and WHERE "ring 1's edge" is. The season ring is not built yet (canon
-// ather-story §2.1: the grey closes from the map's edges ring by ring), so s1 places ring 1's inner edge as a circle round the
-// Wilds' land centre (`ROOT.ring`). When the season ring lands this reads its edge instead.
+// ★ WHERE ring 1's edge is (s2a, Magii RULED-AFK athernyx e85e3c1): rings are concentric on the Wilds middle, RING 1 = the
+// OUTERMOST band at the map's own edge, and the Rootwalkers walk it at the RIM. So the edge is the land's own rim, MEASURED from the
+// tiles (tools/worldmap/wilds_rim.py -> wilds-rim.ts: the main landmass's outer shore, 16 m inland, a closed polygon), not a circle:
+// s1's r 3500 m circle stood in the sea on most of its length (the rim runs 0.8-6.2 km from the middle). A horde's place on it is
+// an ARC LENGTH `s` (metres along the rim), so it drifts at its real ground speed round bays and capes alike.
+// ★ BUILD CALLS (ours, not canon): every number below.
 //
 // A Rootwalker is a Hollow body (combat.ts) marked `root`: rounds, kills, grey matter drops, the crowd push and the view list are
 // the existing ones. This file is its mind (stepRootwalker) and the hordes' (stepHordes). ★ PURE: no react, no three.
 import { spawnHollow, hurtKeeper, structFree, sees, solidTop, BODY_Y, type Combat, type Hollow, type Terrain } from './combat'
 import { KNOCK, type Kick } from './champ-moves'
+import { WILDS_RIM } from './wilds-rim'
 
 export const ROOTWALKERS_DEFAULT = false
 /** the flag: ?rootwalkers=1 turns them on for this page (default off for everyone in s1) */
@@ -32,26 +36,63 @@ export const ROOT = {
   catchUp: 1.6,       // a straggler's pace off its slot (x drift)
   notice: 15, forget: 28,
   maxWinding: 2,      // at most this many wind up at once (each tell readable)
-  slam: { reach: 5, start: 4.8, halfW: 0.85, windup: 1.1, recover: 1.5, damage: 16 },
+  // s2a: `start` 4.8 -> 5.8: a newborn bot backs off to 5 m and held every slam unstarted (60 fights, 0 slams); the lunge carries it
+  // s2a: in the wind-up it CREEPS along its locked line (chase pace), then LUNGES the last `lunge` s at `lungeV` m/s, never closer
+  // than `stop` m behind the keeper on the line: a newborn who only backs straight off (after a human's reaction) is still caught;
+  // a sidestep still beats it (the line never turns)
+  slam: { reach: 5, start: 5.8, halfW: 0.85, windup: 1.1, recover: 1.5, damage: 16, creep: 1.35, lunge: 0.35, lungeV: 7, stop: 2.2 },
   snatch: { max: 8.5, windup: 0.8, pull: 3, damage: 3, after: 0.6, gap: 0.4, immune: 3 },   // gap: no slam wind-up starts for this long after a pull (then the 1.1 s wind-up itself)
   drop: 2,            // grey matter: 2 + 0..2 (a walker leaves 1 + 0..2)
   horde: { min: 6, max: 9, spread: 5, wakeR: 110, ahead: 55, cooldown: 25, raidEvery: [20, 35] as [number, number], raidN: [1, 2] as [number, number], raidDist: 70 },
-  ring: { cx: -1970, cz: -880, r1: 3500 },   // ring 1's inner edge (see the header: a build call until the season ring exists)
+  ring: { cx: -1970, cz: -880 },   // the Wilds middle (the land's centroid, measured -1964, -882): the rings are concentric on it
 } as const
 
 export type RootRole = 'horde' | 'raid'
 export interface RootMem { horde: number; role: RootRole; sx: number; sz: number; act?: 'slam' | 'snatch'; ax?: number; az?: number; rx?: number; rz?: number }
-export interface Horde { id: number; ang: number; dir: 1 | -1; raidT: number }
+export interface Horde { id: number; /** metres along the rim (rimAt) */ s: number; dir: 1 | -1; raidT: number }
 export interface RootState { hordes: Horde[]; immuneUntil: number; slamHoldUntil: number; cooldownUntil: number; slams: number; snatches: number; settled: number; raids: number; spawned: number }
 export const newRoots = (): RootState => ({ hordes: [], immuneUntil: -1e9, slamHoldUntil: -1e9, cooldownUntil: -1e9, slams: 0, snatches: 0, settled: 0, raids: 0, spawned: 0 })
 
-// ── the ring ──
-export const ringPoint = (ang: number, r: number = ROOT.ring.r1) => ({ x: ROOT.ring.cx + Math.cos(ang) * r, z: ROOT.ring.cz + Math.sin(ang) * r })
-export const ringAngle = (x: number, z: number) => Math.atan2(z - ROOT.ring.cz, x - ROOT.ring.cx)
+// ── the rim (ring 1's edge) ──
+/** a closed polygon walked by arc length: vertex k at (x[k], z[k]), s[k] metres along from vertex 0, `len` the whole way round;
+ *  `side` = +1 when the land lies left of the walking direction (the polygon's turn), so the inward normal is side * (-tz, tx) */
+export interface Rim { x: Float64Array; z: Float64Array; s: Float64Array; len: number; side: 1 | -1 }
+export function makeRim(flat: readonly number[]): Rim {
+  const n = flat.length >> 1, x = new Float64Array(n), z = new Float64Array(n), s = new Float64Array(n + 1)
+  let area = 0
+  for (let k = 0; k < n; k++) { x[k] = flat[2 * k]; z[k] = flat[2 * k + 1] }
+  for (let k = 0; k < n; k++) { const j = (k + 1) % n; s[k + 1] = s[k] + Math.hypot(x[j] - x[k], z[j] - z[k]); area += x[k] * z[j] - x[j] * z[k] }
+  return { x, z, s, len: s[n], side: area > 0 ? 1 : -1 }
+}
+export const RIM = makeRim(WILDS_RIM)
+const wrap = (s: number, L: number) => ((s % L) + L) % L
+/** the rim point `s` metres along it (wraps both ways) */
+export function rimAt(s: number, R: Rim = RIM) {
+  const n = R.x.length, t = wrap(s, R.len)
+  let lo = 0, hi = n   // the last vertex with R.s[k] <= t
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (R.s[m] <= t) lo = m; else hi = m }
+  const j = (lo + 1) % n, seg = R.s[lo + 1] - R.s[lo] || 1, f = (t - R.s[lo]) / seg
+  return { x: R.x[lo] + (R.x[j] - R.x[lo]) * f, z: R.z[lo] + (R.z[j] - R.z[lo]) * f }
+}
+/** the nearest rim point to (x, z): its arc length `s`, the distance `d`, and the point */
+export function rimNear(x: number, z: number, R: Rim = RIM) {
+  const n = R.x.length
+  let best = Infinity, bs = 0, bx = 0, bz = 0
+  for (let k = 0; k < n; k++) {
+    const j = (k + 1) % n, ax = R.x[k], az = R.z[k], ex = R.x[j] - ax, ez = R.z[j] - az, l2 = ex * ex + ez * ez || 1
+    const f = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / l2)), px = ax + ex * f, pz = az + ez * f, d2 = (x - px) ** 2 + (z - pz) ** 2
+    if (d2 < best) { best = d2; bs = R.s[k] + (R.s[k + 1] - R.s[k]) * f; bx = px; bz = pz }
+  }
+  return { s: bs, d: Math.sqrt(best), x: bx, z: bz }
+}
 /** metres from (x, z) to ring 1's edge (either side) */
-export const offEdge = (x: number, z: number) => Math.abs(Math.hypot(x - ROOT.ring.cx, z - ROOT.ring.cz) - ROOT.ring.r1)
-/** the unit vector pointing INWARD (toward the heart) at (x, z) */
-export function inward(x: number, z: number) { const dx = ROOT.ring.cx - x, dz = ROOT.ring.cz - z, l = Math.hypot(dx, dz) || 1; return { x: dx / l, z: dz / l } }
+export const offEdge = (x: number, z: number) => rimNear(x, z).d
+/** the unit vector pointing INWARD (onto the land, away from the rim) at (x, z): the rim's own normal there, its tangent taken over
+ *  a 60 m chord so a crinkle in the shore does not swing it */
+export function inward(x: number, z: number, R: Rim = RIM) {
+  const s = rimNear(x, z, R).s, a = rimAt(s - 30, R), b = rimAt(s + 30, R), tx = b.x - a.x, tz = b.z - a.z, l = Math.hypot(tx, tz) || 1
+  return { x: R.side * -tz / l, z: R.side * tx / l }
+}
 
 // ── the choice ──
 /** what a Rootwalker does at `d` m from its keeper: SLAM inside `start` (the line then lands), SNATCH just out of slam reach (and not
@@ -77,12 +118,12 @@ export function spawnRootwalker(c: Combat, T: Terrain, x: number, z: number, hor
 const rr = (c: Combat) => { c.seed = (c.seed * 1664525 + 1013904223) >>> 0; return c.seed / 4294967296 }
 /** a horde on ring 1's edge near the keeper (`ahead` m along the edge, the walkable side), members in a loose clump round it */
 export function spawnHorde(c: Combat, T: Terrain, kx: number, kz: number): Horde | null {
-  const R = (c.roots ??= newRoots()), H = ROOT.horde, a0 = ringAngle(kx, kz), step = H.ahead / ROOT.ring.r1
+  const R = (c.roots ??= newRoots()), H = ROOT.horde, s0 = rimNear(kx, kz).s
   const may = (x: number, z: number) => T.walkable(x, z) && Number.isFinite(T.heightAt(x, z))
-  for (const s of rr(c) < 0.5 ? [1, -1] : [-1, 1]) {
-    const ang = a0 + s * step, P = ringPoint(ang)
+  for (const sg of rr(c) < 0.5 ? [1, -1] : [-1, 1]) {
+    const s = s0 + sg * H.ahead, P = rimAt(s)
     if (!may(P.x, P.z)) continue
-    const hd: Horde = { id: c.nextId++, ang, dir: (rr(c) < 0.5 ? 1 : -1), raidT: H.raidEvery[0] + rr(c) * (H.raidEvery[1] - H.raidEvery[0]) }
+    const hd: Horde = { id: c.nextId++, s, dir: (rr(c) < 0.5 ? 1 : -1), raidT: H.raidEvery[0] + rr(c) * (H.raidEvery[1] - H.raidEvery[0]) }
     const want = H.min + Math.floor(rr(c) * (H.max - H.min + 1))
     let n = 0
     for (let t = 0; n < want && t < want * 5; t++) {
@@ -110,10 +151,10 @@ export function stepHordes(c: Combat, T: Terrain, feet: { x: number; z: number }
     const ms = c.hollows.filter(h => h.root?.horde === hd.id && h.hp > 0)
     // the anchor drifts along the edge only as fast as its members keep up; it turns back at water / unloaded ground
     const behind = ms.filter(h => h.root!.role === 'horde' && h.state === 'wander')
-    const P = ringPoint(hd.ang), lag = behind.length ? behind.reduce((a, h) => a + Math.hypot(P.x + h.root!.sx - h.x, P.z + h.root!.sz - h.z), 0) / behind.length : 0
+    const P = rimAt(hd.s), lag = behind.length ? behind.reduce((a, h) => a + Math.hypot(P.x + h.root!.sx - h.x, P.z + h.root!.sz - h.z), 0) / behind.length : 0
     if (lag < 4) {
-      const na = hd.ang + hd.dir * ROOT.drift * dt / ROOT.ring.r1, N = ringPoint(na + hd.dir * 6 / ROOT.ring.r1)
-      if (T.walkable(N.x, N.z) && Number.isFinite(T.heightAt(N.x, N.z))) hd.ang = na; else hd.dir = (hd.dir === 1 ? -1 : 1)
+      const ns = hd.s + hd.dir * ROOT.drift * dt, N = rimAt(ns + hd.dir * 6)
+      if (T.walkable(N.x, N.z) && Number.isFinite(T.heightAt(N.x, N.z))) hd.s = wrap(ns, RIM.len); else hd.dir = (hd.dir === 1 ? -1 : 1)
     }
     // raids: every raidEvery s, 1-2 wandering members leave the horde and walk inward
     hd.raidT -= dt
@@ -145,7 +186,7 @@ export function stepRootwalker(c: Combat, T: Terrain, h: Hollow, feet: { x: numb
       }
       const hd = R.hordes.find(o => o.id === m.horde)
       if (!hd) break
-      const P = ringPoint(hd.ang), sx = P.x + m.sx, sz = P.z + m.sz, far = Math.hypot(sx - h.x, sz - h.z)
+      const P = rimAt(hd.s), sx = P.x + m.sx, sz = P.z + m.sz, far = Math.hypot(sx - h.x, sz - h.z)
       if (far < 0.6) break
       mx = sx - h.x; mz = sz - h.z; speed = ROOT.drift * (far > 3 ? ROOT.catchUp : 1)
       break
@@ -161,7 +202,14 @@ export function stepRootwalker(c: Combat, T: Terrain, h: Hollow, feet: { x: numb
       break
     }
     case 'windup':
-      if (h.t > 0) break
+      if (h.t > 0) {
+        // s2a: a slam's wind-up creeps, then lunges, ALONG its locked line (never nearer than `stop` behind the keeper on it)
+        if (m.act === 'slam') {
+          const S = ROOT.slam, ax = m.ax ?? 0, az = m.az ?? 1, along = dx * ax + dz * az
+          if (along > S.stop) { mx = ax; mz = az; speed = Math.min(h.t <= S.lunge ? S.lungeV : S.creep, (along - S.stop) / dt) }
+        }
+        break
+      }
       if (m.act === 'slam') {
         const ax = m.ax ?? 0, az = m.az ?? 1
         let hit = false
@@ -196,7 +244,7 @@ export function stepRootwalker(c: Combat, T: Terrain, h: Hollow, feet: { x: numb
     const sfree = structFree(T, h, ROOT.radius)
     const out = solidTop(c, h.x, h.z) !== null, free = (x: number, z: number) => T.walkable(x, z) && Number.isFinite(T.heightAt(x, z)) && (out || solidTop(c, x, z) === null) && (!sfree || sfree(x, z))
     if (free(nx, nz)) { h.x = nx; h.z = nz } else if (free(nx, h.z)) h.x = nx; else if (free(h.x, nz)) h.z = nz
-    h.yaw = Math.atan2(mx, mz)
+    if (h.state !== 'windup') h.yaw = Math.atan2(mx, mz)   // a wind-up keeps facing its locked line
   }
   h.y = T.heightAt(h.x, h.z)
 }

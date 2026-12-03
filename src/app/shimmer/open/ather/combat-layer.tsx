@@ -59,7 +59,7 @@ import { borrowedSky } from '../../voxel3d/sky-env'
 import { takePunch, noteBoop } from '../shared/boop'   // M232
 import { FogCull } from '../shared/fog-cull-group'   // M293 s5
 import { dripsGeometry } from './node-mound-parts'
-import { rootwalkersOn, newRoots, ROOT, offEdge, ringPoint, ringAngle } from './rootwalkers'   // BETA M131 s1 (?rootwalkers=1): the ring mob
+import { rootwalkersOn, newRoots, ROOT, offEdge, rimAt, rimNear, inward as rimInward, RIM } from './rootwalkers'   // BETA M131 s1 (?rootwalkers=1): the ring mob
 import { RootwalkerBody } from './rootwalker-view'
 import { dayProgress, daylight } from '../../engine/day-cycle'
 
@@ -646,10 +646,10 @@ export function CombatLayer({ T, locked, frozen, paused, active, safe, onEvents,
     c.current.roots = newRoots()
     const g = window as unknown as { __ather?: Record<string, unknown> }
     g.__ather = { ...(g.__ather ?? {}), roots: () => { const C = c.current, R = C.roots; if (!R) return null
-      return { on: true, ring: { ...ROOT.ring }, hordes: R.hordes.map(hd => ({ id: hd.id, ang: hd.ang, dir: hd.dir, at: ringPoint(hd.ang), n: C.hollows.filter(h => h.root?.horde === hd.id).length })),
+      return { on: true, ring: { ...ROOT.ring, rimLen: RIM.len, rimN: RIM.x.length }, hordes: R.hordes.map(hd => ({ id: hd.id, s: hd.s, dir: hd.dir, at: rimAt(hd.s), n: C.hollows.filter(h => h.root?.horde === hd.id).length })),
         bodies: C.hollows.filter(h => h.root).map(h => ({ id: h.id, x: +h.x.toFixed(1), z: +h.z.toFixed(1), hp: Math.ceil(h.hp), state: h.state, role: h.root!.role, act: h.root!.act ?? null, off: +offEdge(h.x, h.z).toFixed(1) })),
         slams: R.slams, snatches: R.snatches, settled: R.settled, raids: R.raids, spawned: R.spawned, immuneUntil: R.immuneUntil, clock: C.clock ?? 0,
-        edgeNear: (x: number, z: number) => ringPoint(ringAngle(x, z)) } } }
+        edgeNear: (x: number, z: number) => rimNear(x, z), rimAt: (s: number) => rimAt(s), inward: (x: number, z: number) => rimInward(x, z) } } }   // M131 s2a: the measured rim
   }, [])
   useEffect(() => { c.current.hollows2 = pf.current.eff.hollows2 }, [])   // BETA M358 s1: the Hollows pass (?hollows2=1, off by default)
   const HT = useRef(newTestStats(0)).current   // BETA M361: ?hollowtest=N (0 = off: every hook below reads HT.n first)
