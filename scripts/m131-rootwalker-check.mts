@@ -102,7 +102,11 @@ try {
     const hb = (await R()).bodies, vs = hb.filter((b: any) => b.v === 'vine'), rs = hb.filter((b: any) => b.v === 'roller')
     console.log(`   variants: ${vs.length} vine, ${rs.length} roller, ${hb.length - vs.length - rs.length} plain`)
     ok(vs.length >= 1 && rs.length >= 1, `1c. s2b: the horde has a VINE (${vs.length}) and a ROLLER (${rs.length}) mixed in`)
-    const vine = await p.evaluate((vid, ix, iz) => new Promise<any>(res => {
+    // each vine in turn until one links: a vine whose keeper spot 6 m in sits > 4 m above / below it or out of its sight never links
+    // (stepVine's own rule), and the rim's banks put one of a horde's vines there now and then (12-03 run 2: 'no link' 10 sim s)
+    let vine: any = null
+    for (const vid of [...vs.map((v: any) => v.id), -1].slice(0, Math.max(1, vs.length))) {
+    vine = await p.evaluate((vid, ix, iz) => new Promise<any>(res => {
       const A = (window as any).__ather, C = A.combat(), R = C.roots, w0 = performance.now(), out: any = { links0: R.links, breaks0: R.breaks, drained0: R.drained }
       let phase = 'near', t0 = C.clock ?? 0
       const iv = setInterval(() => {
@@ -114,7 +118,10 @@ try {
         if (phase === 'far') { A.tp(v.x + ix * 14, v.z + iz * 14); if (!v.root.link && R.breaks > out.breaks0) { out.broke = true; out.breakD = 14; out.drainedAfter = R.drained; phase = 'after'; t0 = now } else if (now - t0 > 6) { clearInterval(iv); return res({ ...out, why: 'no break' }) } return }
         if (phase === 'after') { A.tp(v.x + ix * 14, v.z + iz * 14); if (now - t0 > 1.5) { clearInterval(iv); out.drainAfter = R.drained - out.drainedAfter; res(out) } }
       }, 50)
-    }), vs[0]?.id ?? -1, I.x, I.z)
+    }), vid, I.x, I.z)
+    if (vine.why === 'no link') { const w = await p.evaluate((id) => { const A = (window as any).__ather, C = A.combat(), v = C.hollows.find((h: any) => h.id === id), S = A.state(); return v ? { dy: +((S.py ?? S.y) - v.y).toFixed(1), d: +Math.hypot((S.px ?? S.x) - v.x, (S.pz ?? S.z) - v.z).toFixed(1), st: v.state } : null }, vid); console.log(`   (vine ${vid} never linked: ${JSON.stringify(w)}; next vine)`) }
+    else break
+    }
     console.log(`   vine: ${JSON.stringify(vine)}`)
     ok(vine.linkedAt !== undefined && vine.drained >= 2, `   a vine 6 m off LINKS the keeper and drains (${vine.drained} hp in 2 sim s)`)
     ok(!!vine.broke && vine.drainAfter === 0, `   put 14 m off, the link BREAKS (breaks +1) and the drain stops (${vine.drainAfter} after)`)
