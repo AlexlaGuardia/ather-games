@@ -6,6 +6,7 @@
 //   3. the OWNER (ather_owner cookie) +100,000 is not capped, then is taken back
 //   4. 0 page errors (the /api/purse page + /magi signed in)
 import puppeteer, { type Page } from 'puppeteer-core'
+import { skipMagiTutorial } from './lib/magi-tutorial.mts'  // M401 s5: the lesson offer now shows on desktop too
 import { readFileSync } from 'node:fs'
 import { BIZ_KINDS, MAX_OWNED, MAX_CATCHUP_MIN, rateOf, type BizKind } from '../src/app/shimmer/open/economy/tycoon'
 
@@ -71,6 +72,7 @@ try {
   ok(ob.status === 200 && ob.j.marks === 0 && P.getPurse(uid).marks === 0, `3. and is taken back -> ${ob.j.marks}`)
   // 4 · a real page, signed in
   const mp = await ctx.newPage(); mp.on('pageerror', e => errs.push(String(e).slice(0, 200)))
+  await skipMagiTutorial(mp)  // M401 s5: past the first-visit lesson offer (desktop too)
   await mp.setViewport({ width: 1280, height: 800 })
   await mp.goto(`${url}/magi`, { waitUntil: 'networkidle2', timeout: 90000 })
   await new Promise(r => setTimeout(r, 3000))

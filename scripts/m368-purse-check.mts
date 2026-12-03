@@ -15,6 +15,7 @@
 //   npx tsx scripts/m368-purse-check.mts [--url https://ather.games] [--out dir]
 // ⚠ Writes the LIVE accounts db (data/accounts.db) for the test keeper only: run from the repo root, on the box.
 import puppeteer, { type Page } from 'puppeteer-core'
+import { skipMagiTutorial } from './lib/magi-tutorial.mts'  // M401 s5: the lesson offer now shows on desktop too
 import { readFileSync, mkdirSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { makeRegion, type RegionMeta } from '../src/app/shimmer/open/region'
@@ -48,6 +49,7 @@ const host = new URL(url).hostname
 const open = async (signedIn: boolean, seedLocal: number | null, who = { uid: '', name: 'dummy_purse' }): Promise<Page> => {
   const ctx = await br.createBrowserContext()
   const p = await ctx.newPage()
+  await skipMagiTutorial(p)  // M401 s5: past the first-visit lesson offer (desktop too)
   await p.setViewport({ width: 1280, height: 800 })
   p.on('pageerror', e => errs.push(String(e)))
   if (signedIn) await p.setCookie({ name: 'ather_session', value: mintSession(who.uid || uid, who.name), domain: host, path: '/', httpOnly: true })

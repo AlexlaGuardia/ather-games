@@ -6,6 +6,7 @@
 // Flag off is the old M345 check (scripts/m345-card-table-check.mts --leg builder).
 //   npx tsx scripts/m345-mugroom-check.mts [--url https://ather.games] [--gl d3d12|swiftshader] [--out dir] [--b64 1]
 import puppeteer from 'puppeteer-core'
+import { skipMagiTutorial } from './lib/magi-tutorial.mts'  // M401 s5: the lesson offer now shows on desktop too
 import { readFileSync, mkdirSync } from 'node:fs'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games').replace(/\/$/, ''), out = flag('--out', '/tmp/m345-mugroom'), gl = flag('--gl', 'd3d12'), B64 = flag('--b64', '0') === '1'
@@ -27,6 +28,7 @@ try {
   const rh = cont.places.find(p => p.id === 'rune-hold')!
   const open = async (q: string, tag: string) => {
     const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
+    await skipMagiTutorial(p)  // M401 s5: past the first-visit lesson offer (desktop too)
     p.on('pageerror', e => errs.push(`${tag}: ${String(e).slice(0, 200)}`)); await p.evaluateOnNewDocument('window.__name = (f) => f')
     await p.evaluateOnNewDocument(() => { try { localStorage.setItem('ather:shimmer:birthRune', 'star') } catch { /* */ } })
     await p.goto(`${url}/shimmer/open/continent?hour=13${q}`, { waitUntil: 'load', timeout: 300000 })

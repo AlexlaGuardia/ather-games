@@ -7,6 +7,7 @@
 //   npx tsx scripts/m345-card-table-check.mts --leg builder [--url https://ather.games]
 //   npx tsx scripts/m345-card-table-check.mts --leg game --url http://localhost:<lane port>
 import puppeteer, { type Page } from 'puppeteer-core'
+import { skipMagiTutorial } from './lib/magi-tutorial.mts'  // M401 s5: the lesson offer now shows on desktop too
 import { readFileSync, mkdirSync, existsSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
@@ -84,6 +85,7 @@ async function gameLeg() {
   const rh = cont.places.find(p => p.id === 'rune-hold')!
   const open = async (q: string, tag: string) => {
     const p = await (await br.createBrowserContext()).newPage(); await p.setViewport({ width: 1280, height: 800 })
+    await skipMagiTutorial(p)  // M401 s5: past the first-visit lesson offer (desktop too)
     p.on('pageerror', e => errs.push(`${tag}: ${String(e).slice(0, 200)}`)); await p.evaluateOnNewDocument('window.__name = (f) => f')
     await p.evaluateOnNewDocument(() => { try { localStorage.setItem('ather:shimmer:birthRune', 'star') } catch { /* */ } })
     await p.goto(`${url}/shimmer/open/continent?hour=13${q}`, { waitUntil: 'load', timeout: 300000 })

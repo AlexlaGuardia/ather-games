@@ -9,6 +9,7 @@
 //   6. ★ the pour stays once: a second pour adds nothing
 //   7. 0 page errors (signed-in /magi)
 import puppeteer, { type Page, type BrowserContext } from 'puppeteer-core'
+import { skipMagiTutorial } from './lib/magi-tutorial.mts'  // M401 s5: the lesson offer now shows on desktop too
 import { readFileSync } from 'node:fs'
 
 if (!process.env.ATHER_SESSION_SECRET) {
@@ -87,6 +88,7 @@ try {
   ok(p2.status === 200 && p2.j.already === true && p2.j.added === 0 && (await purse(b.p)).marks === base + POUR - PRICE + OWED, `6. ★ a second pour adds nothing: ${JSON.stringify(p2.j)}`)
   // 7 · a real page
   const mp = await b.ctx.newPage(); mp.on('pageerror', e => errs.push(String(e).slice(0, 200)))
+  await skipMagiTutorial(mp)  // M401 s5: past the first-visit lesson offer (desktop too)
   await mp.setViewport({ width: 1280, height: 800 })
   await mp.goto(`${url}/magi`, { waitUntil: 'networkidle2', timeout: 90000 })
   await new Promise(r => setTimeout(r, 3000))

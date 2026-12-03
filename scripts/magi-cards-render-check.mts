@@ -4,6 +4,7 @@
 // PASS = >= 7 hand cards visible, draw deck visible, 0 page errors. Desktop 1280x800 by default, --phone = 390x844.
 //   npx tsx scripts/magi-cards-render-check.mts [--url https://ather.games] [--q '?feel2=0'] [--phone] [--shot path]
 import puppeteer from 'puppeteer-core'
+import { skipMagiTutorial } from './lib/magi-tutorial.mts'  // M401 s5: the lesson offer now shows on desktop too
 import { existsSync, readFileSync } from 'fs'
 const flag = (n: string, d: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d }
 const url = flag('--url', 'https://ather.games'), q = flag('--q', ''), shotPath = flag('--shot', '')
@@ -15,6 +16,7 @@ const ok = (c: boolean, m: string) => { console.log(`${c ? 'PASS' : 'FAIL'} ${m}
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 try {
   const p = await br.newPage()
+  await skipMagiTutorial(p)  // M401 s5: past the first-visit lesson offer (desktop too)
   const errs: string[] = [], cons: string[] = []
   p.on('pageerror', e => errs.push(String(e)))
   p.on('console', m => { if (m.type() === 'error') cons.push(m.text()) })

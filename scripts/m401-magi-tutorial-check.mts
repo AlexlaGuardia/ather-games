@@ -78,6 +78,17 @@ const atStep = async (p: Page, id: string, label: string, ms = 20000) => {
     }, id, [...TUTORIAL_STEPS.find(s => s.id === id)!.targets])
     const aim = await poll(aimed, 3000, 150)   // the tally slides in; the ring follows within a beat
     ok(aim, `step ${label}: the lit ring sits on the step's target`)
+    if (id === 'take') {   // M401 s5: and ONLY on seat 1's pile (not still spanning every pile from 'watch')
+      const tight = await poll(() => p.evaluate(() => {
+        const ring = document.querySelector('[data-testid="magi-coach-ring"]')?.getBoundingClientRect()
+        const b = document.querySelector('[data-testid="m376-seat-discard"][data-seat="2"]')?.getBoundingClientRect()
+        if (!ring || !b) return false
+        const cx = b.left + b.width / 2, cy = b.top + b.height / 2
+        return !(cx >= ring.left && cx <= ring.right && cy >= ring.top && cy <= ring.bottom)
+      }), 3000, 150)
+      ok(tight, `step ${label}: the ring lights seat 1's pile only (seat 2's pile is outside it)`)
+    }
+    await sleep(350)   // the ring's 150 ms slide settles before any shot
   }
   return got
 }

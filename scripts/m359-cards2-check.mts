@@ -12,6 +12,7 @@
 // Plus 0 page errors per leg. Shots: hand at the real table size (DPR 1) + a 4x crop of the first cards (chip legibility).
 //   npx tsx scripts/m359-cards2-check.mts [--url https://ather.games] [--out dir] [--b64 1]
 import puppeteer, { type Page } from 'puppeteer-core'
+import { skipMagiTutorial } from './lib/magi-tutorial.mts'  // M401 s5: the lesson offer now shows on desktop too
 import sharp from 'sharp'
 import { mkdirSync, readFileSync } from 'fs'
 import { COLLECTIONS } from '../src/app/magii/lib/data'
@@ -45,6 +46,7 @@ const shots: string[] = []
 async function leg(name: 'off' | 'on' | 'coins', q: string) {
   console.log(`\n== ${name}: ${url}/magii${q}`)
   const p: Page = await br.newPage()
+  await skipMagiTutorial(p)  // M401 s5: past the first-visit lesson offer (desktop too)
   await p.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 })
   await p.evaluateOnNewDocument('globalThis.__name = (f) => f') // tsx/esbuild keepNames helper inside evaluate()
   const errs: string[] = []
