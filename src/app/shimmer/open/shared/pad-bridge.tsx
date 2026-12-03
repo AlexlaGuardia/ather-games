@@ -11,6 +11,7 @@ import { PAD, type PadButton } from '@/lib/input/actions'
 import { padName, hintFor } from '@/lib/input/hints'
 import { touch, TOUCH_LOOK_SENS } from './touch'
 import { newPadState, padStep, releaseAll, padActed, padPrompt, PAD_HINTS, PAD_MENU_HINTS, SOUND_OFF_NOTE, type PadEffect, type PadState, type PadCtx } from './pad'
+import { padPedals, PAD_DRIVE_HINTS, PAD_DRIVE_ACTION_HINTS } from './drive-input'   // M386: the triggers are the courser's pedals
 import { audio, audioState } from './gun-sound'
 import { play as sfx } from './sfx'   // M339: menu-move
 
@@ -170,7 +171,8 @@ function apply(e: PadEffect) {
   }
 }
 
-export function PadBridge({ menuOpen }: { menuOpen: boolean }) {
+/** `driving` (M386): a courser is being driven, so the legend names the pedals, not the walker's buttons. */
+export function PadBridge({ menuOpen, driving = false }: { menuOpen: boolean; driving?: boolean }) {
   const menu = useRef(menuOpen); menu.current = menuOpen
   const kind = usePadKind()
   useEffect(() => {
@@ -194,6 +196,8 @@ export function PadBridge({ menuOpen }: { menuOpen: boolean }) {
       const pad = poll()
       if (ver !== mapVer) { ver = mapVer; map = loadBindings() }
       if (pad) setSeen(pad.kind)
+      // M386: the triggers' travel, every sample (a courser reads it as gas / brake; on foot nothing does)
+      { const p = padPedals(pad, menu.current || !!capture); touch.pedal.gas = p.gas; touch.pedal.brake = p.brake; touch.pedal.on = p.on }
       if (capture) {
         for (const e of releaseAll(s)) apply(e)
         const b = pad && (Object.keys(PAD) as PadButton[]).find(x => pad.pressed.has(x))
@@ -222,13 +226,13 @@ export function PadBridge({ menuOpen }: { menuOpen: boolean }) {
     const GESTURES = ['pointerdown', 'keydown', 'touchend', 'wheel'] as const
     for (const g of GESTURES) window.addEventListener(g, gesture, { capture: true, passive: true })
     window.addEventListener('mousemove', moved, { capture: true, passive: true })
-    const blur = () => { for (const e of releaseAll(s)) apply(e); resetEdges() }
+    const blur = () => { for (const e of releaseAll(s)) apply(e); resetEdges(); touch.pedal.gas = 0; touch.pedal.brake = 0 }
     const wake = () => { map = loadBindings() }     // a pad plugged in (or rebinds saved in voxel3d's panel): re-read the map
     window.addEventListener('blur', blur); window.addEventListener('gamepadconnected', wake)
     ;(window as unknown as { __pad?: unknown }).__pad = { kind: () => activeKind, held: () => [...s.down.values()], menu: () => menu.current, map: () => map,
       ctx: () => ({ ...ctx }), cursor: () => ({ x: cur.x, y: cur.y, on: cur.on }), ringed: () => ringed()?.textContent?.slice(0, 40) ?? null }   // M232 probes   // read-only probe (m186-pad-check)
     return () => {
-      clearInterval(id); blur(); setActive(null); ring(null); cursorOff()
+      clearInterval(id); blur(); touch.pedal.on = false; setActive(null); ring(null); cursorOff()
       for (const g of GESTURES) window.removeEventListener(g, gesture, { capture: true })
       window.removeEventListener('mousemove', moved, { capture: true })
       window.removeEventListener('blur', blur); window.removeEventListener('gamepadconnected', wake)
@@ -238,6 +242,8 @@ export function PadBridge({ menuOpen }: { menuOpen: boolean }) {
   if (!kind) return null
   const binds = loadBindings()
   const hints = menuOpen ? PAD_MENU_HINTS.map(h => ({ key: h.b, glyph: padName(h.b, kind), label: h.label }))
+    : driving ? [...PAD_DRIVE_HINTS.map(h => ({ key: h.b, glyph: padName(h.b, kind), label: h.label })),
+      ...PAD_DRIVE_ACTION_HINTS.map(h => ({ key: h.id, glyph: hintFor(binds, h.id, 'pad', kind), label: h.label })).filter(h => h.glyph)]
     : PAD_HINTS.map(h => ({ key: h.id, glyph: hintFor(binds, h.id, 'pad', kind), label: h.label })).filter(h => h.glyph)
   const touchy = typeof window !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 0)
   return (

@@ -37,6 +37,9 @@ export interface PadSample {
   lx: number; ly: number
   /** Right stick, deadzoned — the look axis. */
   rx: number; ry: number
+  /** M386: the triggers' TRAVEL, 0..1 (button.value on a standard pad; a digital trigger reads 0 or 1). Optional so a
+   *  hand-built sample (tests, voxel3d) needs none; absent = read the button's down state. */
+  lt?: number; rt?: number
   kind: PadKind
 }
 
@@ -91,7 +94,8 @@ export function poll(): PadSample | null {
 
   const [lx, ly] = deadzone(g.axes[0] ?? 0, g.axes[1] ?? 0)
   const [rx, ry] = deadzone(g.axes[2] ?? 0, g.axes[3] ?? 0)
-  return { down, pressed, lx, ly, rx, ry, kind: kindOf(g.id) }
+  const travel = (i: number) => { const v = g.buttons[i]?.value; return Number.isFinite(v) ? Math.max(0, Math.min(1, v as number)) : (g.buttons[i]?.pressed ? 1 : 0) }
+  return { down, pressed, lx, ly, rx, ry, lt: travel(PAD.LT), rt: travel(PAD.RT), kind: kindOf(g.id) }
 }
 
 /** Reset edge state — call when the window loses focus, or a held button survives the blur. */

@@ -126,6 +126,7 @@ import type { Zone } from '../../world/builder-zones'
 import type { Box } from '../terrain-world'
 import { TUNNEL_H, TUNNEL_WALK, boreAt, tunnelWall, bridgeRail, drivable, ferryLanding, guardrails, loadRegion, roadRail, nearPad, nearestRoad, roadside, routeBetween, type Region, type RegionJunction, type RegionRoad } from '../region'
 import { touch, TOUCH_LOOK_SENS, isTouchOnly } from '../shared/touch'
+import { courserControls } from '../shared/drive-input'   // M386: keys + pad triggers -> the courser's input
 import { PadBridge, usePadGlyph, padPrompt } from '../shared/pad-bridge'   // BETA M186: the controller (s2: prompts name its button)
 import { TouchControls, PHONE_ROW_TOP, SKIN_HOLDS, type TouchAction } from '../shared/touch-controls'
 import { useMorelHints } from '../shared/morel-hints'   // BETA M33 S2: Morel's stuck hints on the errand
@@ -1029,11 +1030,13 @@ function Driver({ R, cave, onHud, focus, tuneRef, ctl, track, castFx, talkFocus,
   useFrame((_, frameDt) => {
     const k = keys.current, sc = scripted.current, onFoot = mode.current === 'foot'
     // on foot the keys are the walker's: the parked courser gets no throttle and its handbrake on
-    // a phone's left stick (shared/touch.ts) adds in: up = throttle, down = brake/reverse, sideways = steer, analog
+    // a phone's left stick (shared/touch.ts) adds in: up = throttle, down = brake/reverse, sideways = steer, analog.
+    // M386: a PAD's left stick only steers; its triggers are the pedals (RT gas, LT brake then reverse, both analog)
     const clamp1 = (v: number) => Math.max(-1, Math.min(1, v))
-    const throttle = onFoot ? 0 : sc?.throttle ?? clamp1((k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0) + touch.move.y)
-    const steer = onFoot ? 0 : sc?.steer ?? clamp1((k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0) + touch.move.x)
-    const handbrake = onFoot ? true : sc?.handbrake ?? (k.has('Space') || touch.held.has('Space'))
+    const hands = courserControls({ keys: k, move: touch.move, held: touch.held, pedals: touch.pedal })
+    const throttle = onFoot ? 0 : sc?.throttle ?? hands.throttle
+    const steer = onFoot ? 0 : sc?.steer ?? hands.steer
+    const handbrake = onFoot ? true : sc?.handbrake ?? hands.handbrake
 
     acc.current = Math.min(acc.current + frameDt, 0.1)
     let c = car.current
@@ -1862,7 +1865,7 @@ function ContinentRideGame() {
           holds={hud.foot ? (gunHud.holding ? [{ code: AIM_CODE, label: 'aim' }, { code: 'ShiftLeft', label: 'slide' }, { code: 'Space', label: 'jump' }, { code: 'KeyF', label: 'shield' }] : SKIN_HOLDS) : [{ code: 'Space', label: 'drift' }]}
           stickHint={hud.foot ? 'thumb here to move' : 'thumb here to drive'} row={{ side: 'left', top: hudSize === 'phone' ? PHONE_ROW_TOP : hud.foot ? 48 : 148 }} />
       )}
-      {started && <PadBridge menuOpen={showMap || garage || !!board || bagOpen || vesselShop || !!deed || optionsOpen || !!talk} />}
+      {started && <PadBridge menuOpen={showMap || garage || !!board || bagOpen || vesselShop || !!deed || optionsOpen || !!talk} driving={!hud.foot} />}
       {started && <RadioHud />}
       {started && <GameHud size={hudSize} pose={track as React.RefObject<CompassPose>} marks={questMarksRef} vitals={vitalsRef} mana={manaRef} casts={casts.castHud} entries={gunHud.holding ? gunHud.entries : hotbarEntries(inv)} sel={slot} onSelect={setSlot} onEquip={gunHud.holding ? undefined : (i: number) => setStance(st => equipSlot(st, i, getInv()))}
         dimmed={!hud.foot} input={!!hud.foot && !showMap && !garage && !board && !bagOpen && !vesselShop && !deed && !optionsOpen}
@@ -1953,7 +1956,7 @@ function ContinentRideGame() {
           <div style={{ padding: '18px 24px', borderRadius: 10, background: 'rgba(12,16,20,0.72)', color: '#eef3f6', font: '14px system-ui, sans-serif', lineHeight: 1.65, textAlign: 'center', maxWidth: 460 }}>
             <div style={{ font: '600 13px system-ui', letterSpacing: '0.18em', textTransform: 'uppercase', marginBottom: 6 }}>The Darter · Ashfeld</div>
             You start on the road out of Ashfeld. It runs down to Millbrook on the river; the trunk south ends at Rune Hold under the Spine.
-            {isTouch ? <div style={{ marginTop: 8 }}>Left thumb drives: push up for throttle, down to brake, sideways to steer. Hold drift for the handbrake. On foot, drag on the right to look.</div> : <div style={{ marginTop: 8 }}>W / ↑ throttle · S / ↓ brake · A D steer · Space handbrake · C camera · R back to the road · G garage · F get out / in (on foot: mouse look, Space jump, Shift slide, R draw / swap, hold R to stow, 1-8 hold an item) · M map</div>}
+            {isTouch ? <div style={{ marginTop: 8 }}>Left thumb drives: push up for throttle, down to brake, sideways to steer. Hold drift for the handbrake. On foot, drag on the right to look.</div> : <div style={{ marginTop: 8 }}>W / ↑ throttle · S / ↓ brake, then reverse · A D steer · Space handbrake · C camera · R back to the road · G garage · E get out / in · Controller: left stick steers · RT gas (squeeze gently to feather) · LT brake, then reverse · A drift · Y back to the road (on foot: mouse look, Space jump, Shift slide, R draw / swap, hold R to stow, 1-8 hold an item) · M map</div>}
             <div style={{ marginTop: 8, fontWeight: 600 }}>{isTouch ? 'Tap to drive' : 'Press any key to drive'}</div>
           </div>
         </div>

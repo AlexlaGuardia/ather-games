@@ -16,6 +16,8 @@ export const touch = {
   held: new Set<string>(),
   fire: false,
   aim: false,
+  /** M386: the pad's triggers as a courser's pedals (shared/drive-input.ts; pad-bridge writes it every sample) */
+  pedal: { gas: 0, brake: 0, on: false },
 }
 
 /** Radians per dragged pixel. The mouse is 0.0022 per count; a thumb covers far less ground, so it turns more. */
@@ -35,4 +37,5 @@ export function pressKey(code: string) {
 
 export function resetTouch() {
   touch.move.x = 0; touch.move.y = 0; touch.look.dx = 0; touch.look.dy = 0; touch.held.clear(); touch.fire = false; touch.aim = false
+  touch.pedal.gas = 0; touch.pedal.brake = 0; touch.pedal.on = false
 }

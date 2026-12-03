@@ -12,6 +12,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { VoxelDayNight } from '../shared/day-night'
+import { touch } from '../shared/touch'
+import { courserControls } from '../shared/drive-input'   // M386
+import { PadBridge } from '../shared/pad-bridge'   // M386: the controller drives the test track too
 import { createCourser, tickCourser, bodySpeeds, slipAngle, type Courser, type CourserInput, type CourserTune } from '../courser'
 import { GaragePanel, useCourserBuild } from '../garage'
 import { modelById } from '../business/courser-lot'
@@ -192,9 +195,11 @@ function Driver({ onHud, tuneRef }: { onHud: (h: DriveHud) => void; tuneRef: Rea
   useFrame((_, frameDt) => {
     const k = keys.current
     const sc = scripted.current
-    const throttle = sc?.throttle ?? ((k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0))
-    const steer = sc?.steer ?? ((k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0))
-    const handbrake = sc?.handbrake ?? k.has('Space')
+    // M386: keys + the pad (left stick steers, RT gas / LT brake then reverse, both analog; A drift) through one function
+    const hands = courserControls({ keys: k, move: touch.move, held: touch.held, pedals: touch.pedal })
+    const throttle = sc?.throttle ?? hands.throttle
+    const steer = sc?.steer ?? hands.steer
+    const handbrake = sc?.handbrake ?? hands.handbrake
 
     // fixed-step sim: the same 1/120 the tests run
     acc.current = Math.min(acc.current + frameDt, 0.1)
@@ -322,6 +327,7 @@ export default function DriveSlice() {
       </Canvas>
       <SpeedStreaks frac={hud.frac} />
       <GaragePanel open={garage} onClose={() => setGarage(false)} build={build} setBuild={setBuild} />
+      <PadBridge menuOpen={garage} driving />
 
       {/* speedo */}
       <div style={{ position: 'absolute', right: 20, bottom: 18, textAlign: 'right', color: '#f4efe2', pointerEvents: 'none', textShadow: '0 2px 8px rgba(0,0,0,0.55)' }}>
@@ -342,8 +348,9 @@ export default function DriveSlice() {
             <div style={{ font: '600 13px system-ui', letterSpacing: '0.18em', textTransform: 'uppercase', marginBottom: 6 }}>The Darter · test track</div>
             W / ↑ throttle · S / ↓ brake, reverse · A D / ← → steer<br />
             Space handbrake (drift) · C camera · R reset · G garage
+            <div style={{ fontSize: 12, marginTop: 6 }}>Controller: left stick steers · RT gas (squeeze gently to feather) · LT brake, then reverse · A drift · Y reset</div>
             <div style={{ opacity: 0.7, fontSize: 12, marginTop: 6 }}>Ahead: the jump. South straight: the whoops. Infield: slalom + skidpad. East: the hill.</div>
-            <div style={{ marginTop: 8, fontWeight: 600 }}>Press any key to drive</div>
+            <div style={{ marginTop: 8, fontWeight: 600 }}>Press any key (or a button) to drive</div>
           </div>
         </div>
       )}
