@@ -18,7 +18,7 @@ import { useSyncExternalStore } from 'react'
 import * as THREE from 'three'
 import { paintFor, TOP } from '../../voxel3d/tex/tiles'
 import { MAT } from '../../voxel/depth'
-import { calmNoise, CALM_RES, defaultGrass2Weights, dominantShare, groundCalm, grass2Tint, grass2Url, WMAP_RES, WMAP_M } from './ground2-weights'
+import { calmNoise, CALM_RES, COMIC_CELL_M, COMIC_DENS, comicDensity, defaultGrass2Weights, dominantShare, groundCalm, groundComic, grass2Tint, grass2Url, WMAP_RES, WMAP_M } from './ground2-weights'
 
 export type Look = 'flat' | 'toon' | 'tiles'
 export const LOOKS: Look[] = ['flat', 'toon', 'tiles']
@@ -224,6 +224,90 @@ const CALM_MIX = [
   '  } else {',
 ].join('\n')   // + today's mix line (G2_MIX) + '}' at the splice
 
+// ── M286 s5: COMIC GROUND (?ground2=comic|comicA|comicB, default OFF for everyone; Alex 12-03 ~14:2x) ──────────────────
+// "my issue was with the blades but what if we went for a comic book look instead of realism ... very minimal on how much we
+// put on each tile". Flat cel fill + a FEW ink marks, nothing else. On TOP faces of every ground layer:
+//   (1) the base colour = the live mean (0.3 tile mean + 0.7 vertex colour), NO tile pixels at all (flat fill);
+//   (2) three flat colour BANDS (shade / base / light) cut from one world-space macro field (~10-15 m patches, the calm 64 px
+//       noise) with a hard, anti-aliased edge: cel shapes, not a gradient;
+//   (3) sparse INK MARKS from a world-space cell scatter (no texture, no lattice repeat): one mark at most per ~1.5 m cell,
+//       ~10-20% of cells (COMIC_DENS), jittered + turned per cell. Grass: hatch ticks (A) / tiny V tufts + dots (B) / both
+//       (comic); path: pebble outlines; stone: a crack; loam / soil: a dash; sand: dots. Thin, dark-cool, half opacity, and
+//       they FADE OUT once a line would be thinner than ~a pixel (no far shimmer). ?gmarks=<0..3> scales the count.
+// Cliff skirts keep today's tiles. Cost: no new texture (reuses calm's 16 KB noise), a few hashes + <= 3 segment SDFs.
+const COMIC_MODE = typeof window !== 'undefined' ? (() => { try { return groundComic(new URLSearchParams(location.search).get('ground2')) } catch { return -1 } })() : -1
+export const GROUND_COMIC = COMIC_MODE >= 0
+const COMIC_DENS_Q = typeof window !== 'undefined' ? (() => { try { return comicDensity(new URLSearchParams(location.search).get('gmarks')) } catch { return 1 } })() : 1
+const KU = {
+  uComic: { value: 1 },
+  uComicMode: { value: Math.max(0, COMIC_MODE) },
+  uComicDens: { value: COMIC_DENS_Q },
+}
+function comicSetup() {
+  calmTexture()
+  if (typeof window !== 'undefined') (window as unknown as { __groundComic?: unknown }).__groundComic = { mode: COMIC_MODE, dens: COMIC_DENS_Q, noiseBytes: CALM_RES * CALM_RES * 4,
+    /** same-page A/B for the check: comic off (today's tiles) without a reload */ on: (v: boolean) => { KU.uComic.value = v ? 1 : 0 } }
+}
+const glf = (v: number) => (Number.isInteger(v) ? v.toFixed(1) : String(v))
+const COMIC_DECL = '\nuniform float uComic;\nuniform float uComicMode;\nuniform float uComicDens;\nuniform sampler2D uCalmNoise;\n' +
+  'vec2 cr(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }\n' +
+  'float kh(vec2 c) { vec3 p3 = fract(vec3(c.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }\n' +
+  'float kseg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h); }\n' +
+  'const float KDENS[6] = float[6](' + COMIC_DENS.map(glf).join(', ') + ');\n' +
+  'const float KCELL[6] = float[6](' + COMIC_CELL_M.map(glf).join(', ') + ');\n'
+// replaces F_TILE's mix line (p, f, gn, L, t, tinted, W in scope)
+const COMIC_MIX = [
+  '  if (uComic > 0.5 && abs(gn.y) > 0.5) {',
+  '    vec2 wp = vWPos.xz;',
+  '    vec3 base = mix(uMean[L], diffuseColor.rgb, uTint);',
+  // flat cel bands: one macro field, three steps, a hard edge anti-aliased over a pixel
+  '    float m = texture(uCalmNoise, wp / 47.0).r * 0.7 + texture(uCalmNoise, cr(wp, 0.83) / 26.0 + vec2(0.37, 0.11)).g * 0.3;',
+  '    float ea = fwidth(m) * 0.75 + 1e-4;',
+  '    float bLo = smoothstep(0.43 - ea, 0.43 + ea, m), bHi = smoothstep(0.6 - ea, 0.6 + ea, m);',
+  '    float hk = L == 0 ? 1.0 : 0.45;',
+  '    vec3 band = mix(vec3(0.9, 0.93, 0.97), mix(vec3(1.0), vec3(1.07, 1.06, 0.92), bHi), bLo);',
+  '    vec3 col = base * mix(vec3(1.0), band, hk);',
+  // ink marks: one per cell at most, a share of cells only
+  '    float cs = KCELL[L];',
+  '    vec2 cg = wp / cs, ci = floor(cg), lc = fract(cg) - 0.5;',
+  '    float h1 = kh(ci), h2 = kh(ci + 17.3), h3 = kh(ci + 41.9), h4 = kh(ci + 73.1);',
+  '    float pxM = max(sqrt(length(dFdx(wp)) * length(dFdy(wp))), 1e-4);',   // metres per pixel here (geometric mean: a grazing view does not kill the marks)
+  '    if (h1 < KDENS[L] * uComicDens && pxM < 0.06) {',
+  '      float sc = (L == 0 ? 1.8 : 1.25) * (0.8 + 0.4 * fract(h1 * 131.7));',
+  '      vec2 q = cr((lc - (vec2(h2, h3) - 0.5) * 0.36) * cs, h4 * 6.2832) / sc;',   // the mark frame, metres
+  '      float d = 1e3, w = 0.014;',
+  '      if (L == 0) {',
+  '        float r = fract(h2 * 7.31);',
+  '        int kind = uComicMode < 0.5 ? (r < 0.45 ? 0 : r < 0.8 ? 1 : 2) : uComicMode < 1.5 ? 0 : (r < 0.65 ? 1 : 2);',
+  '        if (kind == 0) {',   // hatch ticks: three short parallel slants
+  '          d = min(kseg(q, vec2(-0.105, -0.07), vec2(-0.065, 0.08)), kseg(q, vec2(-0.03, -0.1), vec2(0.01, 0.1)));',
+  '          d = min(d, kseg(q, vec2(0.045, -0.08), vec2(0.08, 0.06)));',
+  '        } else if (kind == 1) {',   // a tiny V tuft: three strokes from one root
+  '          vec2 o = vec2(0.0, -0.08);',
+  '          d = min(min(kseg(q, o, vec2(-0.08, 0.07)), kseg(q, o, vec2(0.005, 0.12))), kseg(q, o, vec2(0.085, 0.06)));',
+  '        } else {',   // two dots
+  '          d = min(length(q - vec2(-0.05, 0.0)), length(q - vec2(0.06, 0.04))) - 0.012;',
+  '        }',
+  '      } else if (L == 2) {',   // path: a pebble outline (+ a smaller one sometimes)
+  '        d = abs(length(q * vec2(1.0, 1.35)) - 0.09);',
+  '        if (h3 > 0.5) d = min(d, abs(length((q - vec2(0.17, 0.07)) * vec2(1.25, 1.0)) - 0.045));',
+  '      } else if (L == 3) {',   // stone: a crack
+  '        vec2 k = vec2(0.0, 0.02);',
+  '        d = min(min(kseg(q, vec2(-0.16, -0.05), k), kseg(q, k, vec2(0.14, -0.03))), kseg(q, k, vec2(0.05, 0.13)));',
+  '      } else if (L == 4) {',   // sand: three dots
+  '        d = min(min(length(q - vec2(-0.07, 0.0)), length(q - vec2(0.03, 0.05))), length(q - vec2(0.08, -0.04))) - 0.006;',
+  '      } else {',   // loam / soil: a dash and a short one
+  '        d = min(kseg(q, vec2(-0.12, 0.0), vec2(0.09, 0.02)), kseg(q, vec2(0.0, -0.07), vec2(0.07, -0.06)));',
+  '      }',
+  '      float pm = pxM / sc;',
+  '      float cov = 1.0 - smoothstep(w - pm * 0.6, w + pm * 0.6, d);',
+  '      cov *= clamp(w * 2.4 / pm, 0.0, 1.0) * (1.0 - smoothstep(0.03, 0.06, pxM));',   // fade once thinner than ~a pixel
+  '      col = mix(col, col * vec3(0.36, 0.4, 0.45), cov * 0.7);',
+  '    }',
+  '    diffuseColor.rgb = col;',
+  '  } else {',
+].join('\n')   // + today's mix line (G2_MIX) + '}' at the splice
+
 // ── the material ─────────────────────────────────────────────────────────────────────────────────────────────
 // ⚠ No backticks inside the GLSL (a stray one ships a program that fails to link and draws nothing, light-glsl.ts).
 const V_DECL = '#include <common>\nattribute float aLayer;\nflat varying float vLayer;\nvarying vec3 vWPos;\n'
@@ -293,13 +377,15 @@ export function groundMaterial(l: Look): THREE.MeshLambertMaterial {
       if (g2) { loadGrass2(); Object.assign(s.uniforms, G2U) }
       const calm = GROUND_CALM && l === 'tiles'
       if (calm) { calmTexture(); Object.assign(s.uniforms, CU) }
+      const comic = GROUND_COMIC && l === 'tiles'
+      if (comic) { comicSetup(); Object.assign(s.uniforms, KU, { uCalmNoise: CU.uCalmNoise }) }
       s.vertexShader = s.vertexShader.replace('#include <common>', V_DECL).replace('#include <project_vertex>', V_BODY)
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', g2 ? F_DECL + G2_DECL : calm ? F_DECL + CALM_DECL : F_DECL)
-        .replace('#include <color_fragment>', g2 ? F_TILE.replace(G2_AT, G2_AT + '\n' + G2_BODY).replace(G2_MIX, G2_MIX.replace('uTint', 'g2Tint')) : calm ? F_TILE.replace(G2_MIX, CALM_MIX + '\n' + G2_MIX + '\n  }') : F_TILE)
+        .replace('#include <common>', g2 ? F_DECL + G2_DECL : calm ? F_DECL + CALM_DECL : comic ? F_DECL + COMIC_DECL : F_DECL)
+        .replace('#include <color_fragment>', g2 ? F_TILE.replace(G2_AT, G2_AT + '\n' + G2_BODY).replace(G2_MIX, G2_MIX.replace('uTint', 'g2Tint')) : calm ? F_TILE.replace(G2_MIX, CALM_MIX + '\n' + G2_MIX + '\n  }') : comic ? F_TILE.replace(G2_MIX, COMIC_MIX + '\n' + G2_MIX + '\n  }') : F_TILE)
         .replace('vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;', F_LIGHT)
     }
-    m.customProgramCacheKey = () => `ground-${l}${GROUND2 && l === 'tiles' ? '-g2' : GROUND_CALM && l === 'tiles' ? '-calm' : ''}`
+    m.customProgramCacheKey = () => `ground-${l}${GROUND2 && l === 'tiles' ? '-g2' : GROUND_CALM && l === 'tiles' ? '-calm' : GROUND_COMIC && l === 'tiles' ? '-comic' : ''}`
   }
   mats.set(l, m)
   return m

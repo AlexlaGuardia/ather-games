@@ -90,3 +90,21 @@ export function calmNoise(res = CALM_RES, seed = 4286): Uint8Array {
   }
   return out
 }
+
+// ── M286 s5 (Alex 12-03 ~14:2x: "what if we went for a comic book look instead of realism ... very minimal on each tile") ──
+/** ?ground2=comic | comicA | comicB (case-free): 0 = the mix (hatch ticks + V tufts + dots), 1 = A hatch ticks only,
+ * 2 = B V tufts + dots only. Anything else = -1 (off: today's tiles, calm, or the s2/s3 strips). */
+export function groundComic(param: string | null | undefined): -1 | 0 | 1 | 2 {
+  const s = (param ?? '').toLowerCase()
+  return s === 'comic' ? 0 : s === 'comica' ? 1 : s === 'comicb' ? 2 : -1
+}
+/** ?gmarks=<x>: the ink-mark density multiplier for the look sheet's "how many marks?" (default 1, clamped 0..3). */
+export function comicDensity(param: string | null | undefined): number {
+  const v = param == null || param === '' ? NaN : Number(param)
+  return Number.isFinite(v) ? Math.max(0, Math.min(3, v)) : 1
+}
+/** Share of ground cells that carry one ink mark, per ground layer (grass, loam, path, stone, sand, soil), at density 1.
+ * Kept in step with COMIC_MIX in ground-look.tsx (the test reads both). Most cells stay flat colour. */
+export const COMIC_DENS = [0.16, 0.1, 0.2, 0.14, 0.1, 0.1] as const
+/** Cell size (m) per layer: grass 1.7, path 1.3, the rest 1.5. One mark at most per cell. */
+export const COMIC_CELL_M = [1.7, 1.5, 1.3, 1.5, 1.5, 1.5] as const

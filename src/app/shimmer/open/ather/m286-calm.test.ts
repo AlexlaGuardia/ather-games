@@ -39,7 +39,7 @@ for (let k = 0; k < 4; k++) {
 const src = readFileSync(join(__dirname, 'ground-look.tsx'), 'utf8')
 ok(/const calm = GROUND_CALM && l === 'tiles'/.test(src), 'calm only on the tiles look behind GROUND_CALM')
 ok(/'-calm'/.test(src), 'calm compiles its own program (cache key)')
-ok(/calm \? F_TILE\.replace\(G2_MIX, CALM_MIX \+ '\\n' \+ G2_MIX \+ '\\n  }'\) : F_TILE/.test(src), 'calm swaps only the mix line; default path is F_TILE unchanged')
+ok(/calm \? F_TILE\.replace\(G2_MIX, CALM_MIX \+ '\\n' \+ G2_MIX \+ '\\n  }'\) : (comic \? F_TILE\.replace\(G2_MIX, COMIC_MIX \+ '\\n' \+ G2_MIX \+ '\\n  }'\) : )?F_TILE/.test(src), 'calm swaps only the mix line; default path is F_TILE unchanged')
 ok(/if \(L >= 2 && L <= 4\)/.test(src), 'only path / stone / sand keep (blurred) tile detail')
 ok(!/`/.test(src.slice(src.indexOf('const CALM_MIX'), src.indexOf("].join('\\n')", src.indexOf('const CALM_MIX')))), 'no backticks in the calm GLSL')
 
