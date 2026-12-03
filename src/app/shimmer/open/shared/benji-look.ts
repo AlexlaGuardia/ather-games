@@ -1,14 +1,17 @@
 // BENJI, GROWN (M385 s1, from M383): the ATC's keeper at the Lingston counter, BUILT AS A KEEPER the way Bonn / Otto / Tess
 // are (friend-looks.ts: a Look + dials + a KeeperDress, then buildKeeper; mergeKeeper + poseKeeper work on him unchanged, so
 // he idles and talks like every keeper). CANON design-briefs/benji.md (Magii a355eb3): the book look (spirit-tales-refs/
-// benji-canon.png) aged to mid-late 20s like grown Bonn. ★ LOOK NOT LOCKED until Alex yays the sheet
-// (docs/looks/benji-2026-12-03/sheet.jpg); NOT WIRED: nothing in the game imports this file yet.
+// benji-canon.png) aged to mid-late 20s like grown Bonn. ★ LOOK LOCKED 2026-12-03 (Alex, Magii seat): athernyx
+// assets/concept-1672/benji/benji-1672-LOCKED.png (the FRONT is the reference; the 'side' is really a 3/4; the back view puts
+// Strixen on the wrong shoulder). M385 s2 matched this file to it: see docs/looks/benji-2026-12-03/sheet-v2.jpg.
 //
-// What the KeeperDress already carries: dark eyes, spiky black hair, pointed ears, the dark purple scarf (worn long), the
-// pale shirt (the torso), leather gloves (the mitten hands), brown boots (the feet), the belt. What dressBenji() adds on the
-// built figure, every piece placed off the torso the dials already sized (so the dials move them with it): the leather
-// WAISTCOAT open at the front, the SHOULDER GUARD on his left, OLIVE TROUSERS below the belt, the fingertips out of the
-// FINGERLESS gloves + the ARM WRAP, a LEDGER + an appraiser's LOUPE on the belt, and STRIXEN on his right shoulder.
+// What the KeeperDress already carries: dark eyes, spiky black hair, pointed ears, the dark purple scarf (bunched at the neck,
+// both tails down his RIGHT front), the pale shirt (the torso), leather gloves (the mitten hands), brown boots (the feet), the
+// belt. What dressBenji() adds on the built figure, every piece placed off the torso the dials already sized: the fitted
+// leather WAISTCOAT buttoned down the front with a chest pocket on his left, the SHOULDER CAP on his right, a CROSS-STRAP
+// (left shoulder to right hip) with a round brass fitting, the shirt tail under the belt, OLIVE TROUSERS below the belt, a
+// heavy POUCH on his left hip + a brass ring on a short strap, the fingertips out of the FINGERLESS gloves with a flared cuff,
+// tall LACED BOOTS with a turned cuff, and STRIXEN (white, lavender wings, gold eyes) on his LEFT shoulder.
 // ★ Strixen is never collared, tethered or jessed (the collar broke in Benji #2): the owl is a body with nothing round it.
 import * as THREE from 'three'
 import { DEFAULT_LOOK, type Look } from './keeper-look'
@@ -17,22 +20,24 @@ import { TORSO_SHAPES, TORSO_STARTS, BELT } from './keeper-bodies'
 import { buildKeeper, EAR, type KeeperBody, type KeeperDress } from './keeper-figure'
 
 export const BENJI_COLOR = {
-  skin: '#e2b48c', hair: '#17141a', iris: '#3a2a22', shirt: '#e6dcc2', scarf: '#5a2a6e',
-  vest: '#7a4a26', vestEdge: '#5a3418', guard: '#8a5630', trouser: '#6b6a3a', boot: '#6e4326', glove: '#6a4226', wrap: '#9a7a52',
-  belt: '#4e3019', brass: '#c9a24a', ledger: '#5b3a22', page: '#efe6cf',
-  owl: '#c9c7d9', owlBelly: '#e3e1ea', owlWing: '#a4a2bd', owlDisc: '#eeedf3', owlEye: '#b9c3c6', owlBeak: '#6a5a4c', owlMark: '#f1ead2',
+  // sampled off the LOCKED front (benji-1672-LOCKED.png), then set a step darker where the toon ramp lifts them
+  skin: '#f0bd94', hair: '#18191e', iris: '#3a2a22', shirt: '#e8dec2', scarf: '#4f2f5c',
+  vest: '#9a5016', vestEdge: '#6e3610', guard: '#8e4a14', trouser: '#6a683c', boot: '#7a3a10', bootCuff: '#52260f', glove: '#7a3d14',
+  belt: '#462c20', brass: '#c9a24a', pouch: '#814720',
+  owl: '#f4f2ef', owlBelly: '#ffffff', owlWing: '#a383bd', owlDisc: '#ffffff', owlEye: '#e0a92a', owlBeak: '#4a3a2e', owlMark: '#d9cce6',
 } as const
 
 const C = BENJI_COLOR
 export const BENJI = {
   sex: 'M' as const,
-  // frame Medium (average height, lean: torsoW below 1), torso A male, head B male (the wedge eyes + half-smile = the book's
-  // level, watchful look), scarf Long Tail (worn longer), belt Level buckle, ears Pointed (Alkin)
-  look: { ...DEFAULT_LOOK, ears: 1, frame: 1, torso: 0, head: 3, scarfStyle: 1, belt: 0 } as Look,
+  // frame Medium (average height, lean: torsoW below 1), torso A male, head B male (the wedge eyes + half-smile = the locked
+  // level, watchful look), scarf Twin Tails (knot + both tails on his RIGHT front, as locked), belt Level buckle, ears Pointed (Alkin)
+  look: { ...DEFAULT_LOOK, ears: 1, frame: 1, torso: 0, head: 3, scarfStyle: 5, belt: 0 } as Look,
   dress: { skin: C.skin, hair: C.hair, iris: C.iris, top: C.shirt, hand: C.glove, foot: C.boot, belt: C.belt, scarf: C.scarf, hairStyle: 'Spiky' } as KeeperDress,
-  dials: { torsoW: 0.92, torsoD: 0.95 } as Partial<Proportions>,
-  notes: ['pointed ear tips', 'spiky messy black hair', 'dark eyes', 'dark purple scarf, the one strong colour', 'leather waistcoat',
-    'shoulder guard on one side', 'fingerless gloves + arm wrap', 'olive trousers', 'ledger + loupe on the belt', 'Strixen on the shoulder, never collared'],
+  // the LOCKED face is older, sharper, rugged: a touch longer head, a tapered chin, smaller eyes; a touch more leg for the tall boots
+  dials: { torsoW: 0.92, torsoD: 0.95, headH: 1.02, headW: 0.97, jaw: 0.3, chin: 0.05, eye: 0.85, legs: 1.06 } as Partial<Proportions>,
+  notes: ['pointed ear tips', 'spiky messy black hair', 'older, sharper face', 'dark purple scarf, tails on his right', 'fitted leather waistcoat, buttoned',
+    'shoulder cap + cross-strap, brass fitting', 'heavy pouch belt + brass ring', 'fingerless gloves', 'olive trousers, tall laced boots', 'Strixen on his LEFT shoulder, never collared'],
 }
 export const benjiProportions = (): Proportions => ({ ...proportionsFor(BENJI.look), ...TORSO_STARTS[BENJI.look.torso], ...BENJI.dials })
 
@@ -78,51 +83,67 @@ export function dressBenji(k: KeeperBody) {
   // OLIVE TROUSERS: the torso below the belt, a hair proud of it (the floating-limb rig has no legs: the trousers are its hips)
   const beltY = BELT.at
   put(body, new THREE.LatheGeometry(slice(0, beltY + 0.01, 1.025), 24), C.trouser, [0, base, 0], [tw, TB, td])
-  // the WAISTCOAT: belt to the shoulders, open down the front (the shirt shows in the gap), a darker edge down both fronts
-  const gap = 0.36, vTop = 0.86
+  // the WAISTCOAT (LOCKED: fitted, closed, brass buttons down the front): belt to the shoulders, a seam a hair open at the front,
+  // a darker edge down both fronts, the buttons on his right front's edge, a CHEST POCKET on his left with a brass stud
+  const gap = 0.05, vTop = 0.86
   put(body, new THREE.LatheGeometry(slice(beltY - 0.02, vTop, 1.05), 24, gap, Math.PI * 2 - gap * 2), C.vest, [0, base, 0], [tw, TB, td], undefined, false)
   for (const s of [-1, 1]) {
     const pts = Array.from({ length: 9 }, (_, i) => { const y = beltY - 0.02 + (vTop - beltY + 0.02) * i / 8, [x, yy, z] = at(y, s * gap, 1.06); return new THREE.Vector3(x, yy, z) })
-    put(body, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 10, 0.012, 6), C.vestEdge, [0, 0, 0], [1, 1, 1], undefined, false)
-    for (const y of [0.42, 0.56]) put(body, SPH, C.brass, at(y, s * (gap + 0.18), 1.08), [0.011, 0.011, 0.007], undefined, false)   // two buttons a side
+    put(body, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 10, 0.01, 6), C.vestEdge, [0, 0, 0], [1, 1, 1], undefined, false)
   }
-  // the SHOULDER GUARD on his LEFT (+x, the book's side): a leather cap over the shoulder, a brass stud
-  const gy = 0.9, [gx, gyw, gz] = at(gy, Math.PI / 2, 0.92)
-  put(body, new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.42), C.guard, [gx * 0.95, gyw, gz], [0.11, 0.075, 0.1], [0, 0, -1.05])
+  for (const y of [0.3, 0.42, 0.54, 0.66]) put(body, SPH, C.brass, at(y, -0.11, 1.08), [0.011, 0.011, 0.007], undefined, false)   // the buttons
+  { const a = 0.5, [x, y, z] = at(0.64, a, 1.08)
+    put(body, BOX, C.vest, [x, y, z], [0.085, 0.075, 0.012], [0, a, 0])                                                          // the pocket
+    put(body, BOX, C.vestEdge, [x, y + 0.03, z + Math.cos(a) * 0.006], [0.09, 0.022, 0.008], [0, a, 0], false)                     // its flap
+    put(body, SPH, C.brass, [x, y + 0.022, z + Math.cos(a) * 0.012], [0.008, 0.008, 0.005], undefined, false) }
+  // the SHIRT TAIL: the pale shirt hanging out under the belt at the front (LOCKED), over the trousers
+  { const [x, , z] = at(beltY - 0.06, -0.05, 1.07); put(body, BOX, C.shirt, [x, base + TB * (beltY - 0.06), z], [0.13, TB * 0.12, 0.012], [0.12, -0.05, 0]) }
+  // the SHOULDER CAP on his RIGHT (-x; the left one is under Strixen): a leather cap over the shoulder, a brass stud
+  const gy = 0.9, [gx, gyw, gz] = at(gy, -Math.PI / 2, 0.92)
+  put(body, new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.42), C.guard, [gx * 0.95, gyw, gz], [0.11, 0.075, 0.1], [0, 0, 1.05])
   put(body, SPH, C.brass, [gx * 1.22, gyw - 0.005, gz + 0.03], [0.012, 0.012, 0.012], undefined, false)
-  // a CROSS-STRAP from the guard down to the right hip, a buckle on it
-  { const pts = [0, 0.25, 0.5, 0.75, 1].map(t => { const y = 0.86 - t * (0.86 - beltY - 0.04), a = (1 - t) * 0.9 - t * 0.75, [x, yy, z] = at(y, a, 1.1); return new THREE.Vector3(x, yy, z) })
-    put(body, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 12, 0.014, 6), C.belt, [0, 0, 0], [1, 1, 1], undefined, false)
-    const b = at(0.62, 0.25, 1.13); put(body, BOX, C.brass, b, [0.03, 0.026, 0.006], [0, 0.25, 0.5], false) }
+  // the CROSS-STRAP from his LEFT shoulder down to his RIGHT hip, a round brass fitting high on the chest
+  { const sp = (t: number) => { const y = 0.86 - t * (0.86 - beltY - 0.04), a = (1 - t) * 0.9 - t * 0.75, [x, yy, z] = at(y, a, 1.1); return new THREE.Vector3(x, yy, z) }
+    put(body, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([0, 0.25, 0.5, 0.75, 1].map(sp)), 12, 0.016, 6), C.belt, [0, 0, 0], [1, 1, 1], undefined, false)
+    const f = sp(0.3), fa = 0.9 * 0.7 - 0.3 * 0.75
+    put(body, RING, C.brass, [f.x + Math.sin(fa) * 0.008, f.y, f.z + Math.cos(fa) * 0.008], [0.022, 0.022, 0.03], [0, fa, 0], false)
+    put(body, SPH, C.brass, [f.x + Math.sin(fa) * 0.01, f.y, f.z + Math.cos(fa) * 0.01], [0.013, 0.013, 0.006], [0, fa, 0], false) }
 
-  // the LEDGER (his left hip, a small bound book) + the LOUPE (his right hip, a brass ring with a lens, on a short cord)
+  // the HEAVY POUCH on his left hip (+x) + a BRASS RING on a short strap at his left front (LOCKED; no ledger drawn)
   const belt = body.getObjectByName('belt')
   const by = belt ? belt.position.y : base + TB * beltY
-  { const a = 0.62, [x, , z] = at(beltY, a, 1.2)
-    put(body, BOX, C.ledger, [x, by - 0.075, z], [0.075, 0.1, 0.03], [0, a, 0])
-    put(body, BOX, C.page, [x, by - 0.026, z - Math.cos(a) * 0.002], [0.066, 0.006, 0.024], [0, a, 0], false)   // the pages' top edge
-    put(body, BOX, C.belt, [x, by - 0.06, z + Math.cos(a) * 0.018], [0.08, 0.012, 0.005], [0, a, 0], false) }
-  { const a = -0.55, [x, , z] = at(beltY, a, 1.18)
-    put(body, new THREE.CylinderGeometry(1, 1, 1, 10), C.belt, [x, by - 0.035, z], [0.004, 0.05, 0.004], undefined, false)
-    put(body, RING, C.brass, [x, by - 0.075, z + 0.004], [0.022, 0.022, 0.03], [0, a, 0])
-    put(body, new THREE.CircleGeometry(1, 14), '#cfe3e6', [x + Math.sin(a) * 0.006, by - 0.075, z + Math.cos(a) * 0.006], [0.018, 0.018, 1], [0, a, 0], false) }
+  { const a = 0.95, [x, , z] = at(beltY, a, 1.18)
+    put(body, BOX, C.pouch, [x, by - 0.06, z], [0.075, 0.1, 0.045], [0, a, 0])
+    put(body, BOX, C.belt, [x + Math.sin(a) * 0.004, by - 0.022, z + Math.cos(a) * 0.004], [0.08, 0.035, 0.045], [0, a, 0], false)   // its flap
+    put(body, SPH, C.brass, [x + Math.sin(a) * 0.025, by - 0.03, z + Math.cos(a) * 0.025], [0.008, 0.008, 0.005], undefined, false) }
+  { const a = 0.42, [x, , z] = at(beltY, a, 1.16)
+    put(body, BOX, C.belt, [x, by - 0.045, z], [0.016, 0.07, 0.006], [0, a, 0], false)
+    put(body, RING, C.brass, [x, by - 0.09, z + 0.004], [0.018, 0.022, 0.03], [0, a, 0]) }
 
-  // FINGERLESS GLOVES + the ARM WRAP: bare fingertips out of each mitten's lower front, a wrapped band at the wrist
+  // FINGERLESS GLOVES: bare fingertips out of each mitten's lower front, a flared leather cuff at the wrist (bare forearm above)
   for (const name of ['hand-l', 'hand-r'] as const) {
     const h = g.getObjectByName(name); if (!h) continue
     const m = h.children[0] as THREE.Mesh, sx = m.scale.x, sy = m.scale.y, sz = m.scale.z, s = name === 'hand-l' ? 1 : -1
     for (const k of [-1, 0, 1]) put(h, SPH, C.skin, [m.position.x + k * sx * 0.38 - s * sx * 0.1, m.position.y - sy * 0.78, m.position.z + sz * 0.45], [sx * 0.24, sy * 0.24, sz * 0.3], undefined, false)
     put(h, SPH, C.skin, [m.position.x - s * sx * 0.78, m.position.y - sy * 0.25, m.position.z + sz * 0.55], [sx * 0.24, sy * 0.3, sz * 0.3], undefined, false)   // the thumb
-    put(h, RING, C.wrap, [m.position.x, m.position.y + sy * 0.72, m.position.z], [sx * 0.86, sz * 0.86, sy * 0.9], [Math.PI / 2, 0, 0], false)
-    put(h, RING, C.wrap, [m.position.x, m.position.y + sy * 0.92, m.position.z], [sx * 0.72, sz * 0.72, sy * 0.7], [Math.PI / 2, 0, 0.3], false)
+    put(h, new THREE.CylinderGeometry(1, 0.8, 1, 14, 1, true), C.glove, [m.position.x, m.position.y + sy * 0.85, m.position.z], [sx * 1.02, sy * 0.4, sz * 1.02], undefined, false)   // the cuff
+  }
+  // TALL LACED BOOTS: a shaft up from each foot, a turned cuff at the top, lace crosses down the front (LOCKED)
+  for (const name of ['foot-l', 'foot-r'] as const) {
+    const f = g.getObjectByName(name); if (!f) continue
+    const m = f.children[0] as THREE.Mesh, fx = m.position.x, fy = m.position.y, fz = m.position.z - 0.02, SH = 0.2
+    put(f, new THREE.CylinderGeometry(0.052, 0.06, SH, 14), C.boot, [fx, fy + SH / 2, fz], [1, 1, 1])
+    put(f, new THREE.CylinderGeometry(0.066, 0.06, 0.05, 14), C.bootCuff, [fx, fy + SH - 0.01, fz], [1, 1, 1])
+    for (let i = 0; i < 4; i++) put(f, BOX, C.belt, [fx, fy + 0.04 + i * 0.035, fz + 0.056], [0.04, 0.006, 0.004], [0, 0, i % 2 ? 0.5 : -0.5], false)
   }
 
-  // STRIXEN on his RIGHT shoulder (-x): a full-grown Athowl, as strixen-canon.png (pale lavender-grey, ear tufts, the eye mark
-  // on the brow, big dark eyes in pale discs, a dusky beak), perched by choice: talons on the shoulder, nothing round its neck
+  // STRIXEN on his LEFT shoulder (+x, LOCKED; the locked back view has it wrong): a full-grown Athowl as locked (white, lavender
+  // wings + tufts, gold eyes in white discs, a dark beak; the eye mark on the brow from strixen-canon.png), perched by choice:
+  // talons on the shoulder, nothing round its neck
   const owl = new THREE.Group(); owl.name = 'strixen'
   // out past the head's edge (a keeper's head is wider than his shoulders), talons on the scarf's shoulder, a touch behind
   const head = g.getObjectByName('head')!, headR = 0.575 * 0.5 * head.scale.x, [, oy] = at(0.97, 0, 1)
-  owl.position.set(-(headR + 0.085), oy - 0.03, -0.04); owl.rotation.y = 0.25; owl.userData.strixen = { collar: false }; body.add(owl)
+  owl.position.set(headR + 0.085, oy - 0.03, -0.04); owl.rotation.y = -0.25; owl.userData.strixen = { collar: false }; body.add(owl)
   const O = 0.115   // the owl's body radius
   put(owl, SPH, C.owl, [0, O * 1.05, 0], [O, O * 1.12, O * 0.92])                                  // the body
   put(owl, SPH, C.owlBelly, [0, O * 0.95, O * 0.42], [O * 0.72, O * 0.85, O * 0.55], undefined, false)
@@ -130,7 +151,7 @@ export function dressBenji(k: KeeperBody) {
   const hy = O * 2.25, HR = O * 0.95
   put(owl, SPH, C.owl, [0, hy, 0], [HR * 1.05, HR * 0.9, HR * 0.92])                                // the head
   for (const s of [-1, 1]) {
-    put(owl, EAR, C.owl, [s * HR * 0.72, hy + HR * 0.75, -HR * 0.05], [HR * 0.42, HR * 0.85, HR * 0.24], [0, 0, -s * 0.65])   // the ear tufts
+    put(owl, EAR, C.owlWing, [s * HR * 0.72, hy + HR * 0.75, -HR * 0.05], [HR * 0.42, HR * 0.85, HR * 0.24], [0, 0, -s * 0.65])   // the ear tufts
     put(owl, SPH, C.owlDisc, [s * HR * 0.42, hy - HR * 0.05, HR * 0.62], [HR * 0.42, HR * 0.42, HR * 0.24], undefined, false)
     put(owl, SPH, C.owlEye, [s * HR * 0.42, hy - HR * 0.05, HR * 0.74], [HR * 0.27, HR * 0.27, HR * 0.14], undefined, false)
     put(owl, SPH, '#141214', [s * HR * 0.42, hy - HR * 0.05, HR * 0.8], [HR * 0.2, HR * 0.2, HR * 0.12], undefined, false)

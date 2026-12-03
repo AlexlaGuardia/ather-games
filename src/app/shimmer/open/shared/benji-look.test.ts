@@ -1,9 +1,10 @@
-// M385 s1: npx tsx src/app/shimmer/open/shared/benji-look.test.ts
+// M385 s1 + s2 (matched to the LOCKED front, athernyx assets/concept-1672/benji/benji-1672-LOCKED.png): npx tsx src/app/shimmer/open/shared/benji-look.test.ts
 // Benji is a KEEPER (built like Bonn / Otto / Tess): the brief's points are on the figure (design-briefs/benji.md), Strixen sits
 // on his shoulder with NOTHING round its neck, every piece shares the keeper's own materials, and the keeper merge + pose run on him.
 import * as THREE from 'three'
 import { BENJI, BENJI_COLOR, buildBenji } from './benji-look'
 import { OPT } from './keeper-look'
+import { SCARF_STYLES } from './keeper-bodies'
 import { cartoonHead } from './keeper-heads'
 import { mergeKeeper, KEEPER_MOVERS } from './keeper-merge'
 import { poseKeeper } from './keeper-figure'
@@ -28,13 +29,20 @@ g.traverse(o => { const m = (o as THREE.Mesh).material as THREE.MeshToonMaterial
 const owl = g.getObjectByName('strixen')
 ok(!!owl && owl.parent?.name === 'body', 'Strixen rides the body')
 owl?.traverse(o => { const m = (o as THREE.Mesh).material as THREE.MeshToonMaterial; if (m?.isMeshToonMaterial) owlColours.add('#' + m.color.getHexString()) })
-ok(owl !== undefined && owl.position.x < 0, 'Strixen on his RIGHT shoulder (-x)')
+// LOCKED (Alex 12-03): Strixen rides his LEFT shoulder (+x: a keeper faces +z, his left hand is hand-l at +x); s1 had him on the right
+const handL = g.getObjectByName('hand-l')!
+ok(owl !== undefined && owl.position.x > 0 && Math.sign(owl.position.x) === Math.sign(handL.position.x), `Strixen on his LEFT shoulder (+x, x=${owl?.position.x.toFixed(3)})`)
+// the scarf knot + tails hang on his RIGHT front (Twin Tails, knot -1), away from the owl
+ok(SCARF_STYLES[BENJI.look.scarfStyle].knot === -1, 'scarf knot on his right')
+// Strixen as locked: white body, lavender wings, GOLD eyes
+ok(hsl(BENJI_COLOR.owl).l > 0.9, 'Strixen white'); { const w = hsl(BENJI_COLOR.owlWing); ok(w.h > 0.7 && w.h < 0.85, 'lavender wings') }
+{ const e = hsl(BENJI_COLOR.owlEye); ok(e.h > 0.08 && e.h < 0.16 && e.s > 0.5, 'gold eyes') }
 // never collared: no ring / torus geometry anywhere on the owl except the brow mark (above its eyes)
 let rings = 0, ringLow = 0
 owl?.traverse(o => { const mesh = o as THREE.Mesh; if (mesh.geometry?.type === 'TorusGeometry') { rings++; if (mesh.position.y < 0.2) ringLow++ } })
 ok(rings === 1 && ringLow === 0, `no collar on Strixen (rings ${rings}, low ${ringLow})`)
 ok(g.userData.benji?.collar === false, 'the figure says collar:false')
-for (const c of ['vest', 'guard', 'trouser', 'ledger', 'brass', 'wrap'] as const) ok(colours.has(BENJI_COLOR[c].toLowerCase()), `${c} is on the figure`)
+for (const c of ['vest', 'guard', 'trouser', 'pouch', 'brass', 'glove', 'boot', 'bootCuff', 'shirt'] as const) ok(colours.has(BENJI_COLOR[c].toLowerCase()), `${c} is on the figure`)
 ok(owlColours.has(BENJI_COLOR.owl.toLowerCase()), 'Strixen is drawn')
 // every toon piece shares ONE ramp (the keeper's), so the merge folds them into the keeper's own draws
 const ramps = new Set<string>(); g.traverse(o => { const m = (o as THREE.Mesh).material as THREE.MeshToonMaterial; if (m?.isMeshToonMaterial) ramps.add(m.gradientMap?.uuid ?? 'none') })
