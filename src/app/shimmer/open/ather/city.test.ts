@@ -72,7 +72,9 @@ for (const [gname, g] of [['flat', flat], ['slope', slope]] as const) for (const
   const deg = streets.reduce((a, k) => a + nb(k), 0) / streets.length
   if (process.env.CITY_STATS) console.log(tag, 'dead', dead, 'deg', deg.toFixed(2), 'share', share.toFixed(2))
   ok(dead >= 3 && deg <= 2.4, `${tag}: ${dead} dead ends, ${deg.toFixed(2)} street neighbours a street (not a maze)`)
-  ok(share >= 0.35 && share <= 0.7, `${tag}: streets are ${Math.round(share * 100)}% of the city`)
+  // s7b (Alex 12-03 'denser'): two lots back to back between streets, streets ~40% of the city (s6's step-2 maze: ~50%)
+  ok(share >= 0.3 && share <= 0.44, `${tag}: streets are ${Math.round(share * 100)}% of the city (denser: at most 44%)`)
+  ok(c.buildings.filter(b => b.storeys >= 2).length >= c.buildings.length * 0.7, `${tag}: under 70% of the blocks are 2-3 storeys`)
   // ── the buildings: 1-3 storeys, both kinds, one per lot ──
   const lots = cells.filter(x => x === 'lot').length
   ok(c.buildings.length === lots && lots > 60, `${tag}: ${c.buildings.length} buildings for ${lots} lots`)

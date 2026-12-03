@@ -47,11 +47,16 @@ export interface City {
   solids: (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => CityPart[]
 }
 
-/** the city's grid round a tower: odd cell counts, CITY_RING cells past the footprint each side */
+// ── M360 s7b (Alex 12-03: "denser"): the maze's nodes every 3 cells, not 2, so between two streets stand TWO lots (back to back,
+// a block) instead of one, streets ~1/3 of the city instead of ~1/2; taller blocks (most 2-3 storeys). ──
+export const MAZE_STEP = 3
+const LOOP_P = 0.04
+/** the city's grid round a tower: cell counts a multiple of MAZE_STEP, CITY_RING cells past the footprint each side */
 export function cityGrid(t: Pick<Tower, 'x0' | 'z0' | 'w' | 'd'>): { x0: number; z0: number; nx: number; nz: number } {
   let nx = Math.ceil(t.w / CITY_CELL) + 2 * CITY_RING, nz = Math.ceil(t.d / CITY_CELL) + 2 * CITY_RING
-  if (nx % 2 === 0) nx++
-  if (nz % 2 === 0) nz++
+  // s7b: the maze's nodes sit every MAZE_STEP cells (1, 4, 7, ...), never on the edge row: round up to a multiple of it
+  while (nx % MAZE_STEP) nx++
+  while (nz % MAZE_STEP) nz++
   return { x0: t.x0 - CITY_RING * CITY_CELL, z0: t.z0 - CITY_RING * CITY_CELL, nx, nz }
 }
 
@@ -94,34 +99,38 @@ export function buildCity(seed: string, t: Tower, ground: (x: number, z: number)
   for (let k = 0; k < N; k++) if (cells[k] !== 'tower' && over(k, t.x0 + 2, doorFront.z - C, t.x0 + 10, t.z0)) forced[k] = 1
   // ★ the maze: nodes on the odd cells (never the edge row), a depth-first carve from a seeded node; the cell between two linked
   // nodes is street too
-  const node = (i: number, j: number) => i % 2 === 1 && j % 2 === 1 && i > 0 && j > 0 && i < nx - 1 && j < nz - 1 && cells[i + j * nx] !== 'tower'
+  const node = (i: number, j: number) => i % MAZE_STEP === 1 && j % MAZE_STEP === 1 && i > 0 && j > 0 && i < nx - 1 && j < nz - 1 && cells[i + j * nx] !== 'tower'
   const nodes: number[] = []
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) if (node(i, j)) nodes.push(i + j * nx)
   const seen = new Uint8Array(N)
   const street = new Uint8Array(N)
+  const S = MAZE_STEP, DIRS = Object.values(SIDES) as readonly (readonly [number, number])[]
+  // the cells between node (i, j) and the next one along (di, dj); null = a tower cell in the way
+  const link = (i: number, j: number, di: number, dj: number) => { const o: number[] = []; for (let q = 1; q < S; q++) { const m = i + q * di + (j + q * dj) * nx; if (cells[m] === 'tower') return null; o.push(m) } return o }
   const stack = [nodes[Math.floor(rnd() * nodes.length)]]
   seen[stack[0]] = 1; street[stack[0]] = 1
   while (stack.length) {
     const k = stack[stack.length - 1], i = k % nx, j = Math.floor(k / nx)
-    const next = (Object.values(SIDES) as readonly (readonly [number, number])[]).map(([di, dj]) => [i + 2 * di, j + 2 * dj, i + di, j + dj]).filter(([a, b]) => node(a, b) && !seen[a + b * nx])
+    const next = DIRS.map(([di, dj]) => [i + S * di, j + S * dj, di, dj]).filter(([a, b, di, dj]) => node(a, b) && !seen[a + b * nx] && link(i, j, di, dj))
     if (!next.length) { stack.pop(); continue }
-    const [a, b, mi, mj] = next[Math.floor(rnd() * next.length)]
-    seen[a + b * nx] = 1; street[a + b * nx] = 1; street[mi + mj * nx] = 1
+    const [a, b, di, dj] = next[Math.floor(rnd() * next.length)]
+    seen[a + b * nx] = 1; street[a + b * nx] = 1; for (const m of link(i, j, di, dj)!) street[m] = 1
     stack.push(a + b * nx)
   }
   // a node the tower cut off from the carve (none on a sane footprint) still gets the ring road through `forced`
   for (const k of nodes) if (!seen[k]) street[k] = 1
   for (let k = 0; k < N; k++) if (forced[k]) street[k] = 1
-  // loops: a few lots between two streets in a line open up (a maze you can circle, not one long corridor)
-  for (let j = 1; j < nz - 1; j++) for (let i = 1; i < nx - 1; i++) {
-    const k = i + j * nx
-    if (street[k] || cells[k] === 'tower') continue
-    const h = street[k - 1] && street[k + 1], v = street[k - nx] && street[k + nx]
-    if ((h || v) && !(h && v) && rnd() < 0.05) street[k] = 1
+  // loops: a few unlinked node pairs open up (a maze you can circle, not one long corridor)
+  for (const k of nodes) {
+    const i = k % nx, j = Math.floor(k / nx)
+    for (const [di, dj] of [[1, 0], [0, 1]] as const) {
+      const l = node(i + S * di, j + S * dj) ? link(i, j, di, dj) : null
+      if (l && !l.every(m => street[m]) && rnd() < LOOP_P) for (const m of l) street[m] = 1
+    }
   }
   // the gates: one per side of the edge, opposite a node row/column (so it meets the maze); the one nearest the arrival first
   const gates: number[] = []
-  const odd = (n: number) => { const o: number[] = []; for (let q = 1; q < n - 1; q += 2) o.push(q); return o }
+  const odd = (n: number) => { const o: number[] = []; for (let q = 1; q < n - 1; q += MAZE_STEP) o.push(q); return o }
   const pickOdd = (n: number) => { const o = odd(n); return o[Math.floor(rnd() * o.length)] }
   for (const side of ['n', 's', 'w', 'e'] as Side[]) {
     const k = side === 'n' ? pickOdd(nx) : side === 's' ? pickOdd(nx) + (nz - 1) * nx : side === 'w' ? pickOdd(nz) * nx : pickOdd(nz) * nx + nx - 1
@@ -130,6 +139,26 @@ export function buildCity(seed: string, t: Tower, ground: (x: number, z: number)
   if (opts.from) {
     const f = opts.from
     gates.sort((a, b) => Math.hypot(ctr(a).x - f.x, ctr(a).z - f.z) - Math.hypot(ctr(b).x - f.x, ctr(b).z - f.z))
+  }
+  // ONE network: a street piece the maze never reached (the ring road on a step-3 lattice can miss every node) is joined to the
+  // rest by the shortest run of cells through the lots
+  for (let guard = 0; guard < 16; guard++) {
+    const comp = new Int32Array(N).fill(-1); let nc = 0
+    for (let k = 0; k < N; k++) if (street[k] && cells[k] !== 'tower' && comp[k] < 0) {
+      const q = [k]; comp[k] = nc
+      for (let h = 0; h < q.length; h++) { const c = q[h], i = c % nx; for (const m of [i > 0 ? c - 1 : -1, i < nx - 1 ? c + 1 : -1, c - nx, c + nx]) if (m >= 0 && m < N && street[m] && cells[m] !== 'tower' && comp[m] < 0) { comp[m] = nc; q.push(m) } }
+      nc++
+    }
+    if (nc <= 1) break
+    // BFS from the smallest piece's cells over non-tower cells to any street of another piece
+    const size = new Int32Array(nc); for (let k = 0; k < N; k++) if (comp[k] >= 0) size[comp[k]]++
+    let small = 0; for (let c = 1; c < nc; c++) if (size[c] < size[small]) small = c
+    const from = new Int32Array(N).fill(-2), q: number[] = []
+    for (let k = 0; k < N; k++) if (comp[k] === small) { from[k] = -1; q.push(k) }
+    let hit = -1
+    for (let h = 0; h < q.length && hit < 0; h++) { const c = q[h], i = c % nx; for (const m of [i > 0 ? c - 1 : -1, i < nx - 1 ? c + 1 : -1, c - nx, c + nx]) if (m >= 0 && m < N && from[m] === -2 && cells[m] !== 'tower') { from[m] = c; if (comp[m] >= 0 && comp[m] !== small) { hit = m; break } q.push(m) } }
+    if (hit < 0) break
+    for (let k = from[hit]; k >= 0 && comp[k] !== small; k = from[k]) street[k] = 1
   }
   for (let k = 0; k < N; k++) if (cells[k] !== 'tower' && street[k]) cells[k] = 'street'
   // yards: busy land (a tree, a placed thing) and the clear circles (Greg's arrival) keep their lot open
@@ -160,7 +189,7 @@ export function buildCity(seed: string, t: Tower, ground: (x: number, z: number)
     let hi = -Infinity, lo = Infinity
     for (let z = z0; z <= z1 + 1e-6; z += (z1 - z0) / 4) for (let x = x0; x <= x1 + 1e-6; x += (x1 - x0) / 4) { const g = ground(x, z); hi = Math.max(hi, g); lo = Math.min(lo, g) }
     const y = Math.round((hi + 0.15) * 20) / 20, base = Math.min(y - 1.5, lo - 1)
-    const u = rnd(), storeys = u < 0.4 ? 1 : u < 0.75 ? 2 : 3
+    const u = rnd(), storeys = u < 0.2 ? 1 : u < 0.55 ? 2 : 3   // s7b: taller (was 40/35/25)
     const b = buildings.length
     const bd: CityBuilding = { id: b, i: k % nx, j: Math.floor(k / nx), x0, z0, x1, z1, y, storeys, enter: false }
     buildings.push(bd)
