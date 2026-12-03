@@ -365,3 +365,4 @@
 - 12-03 06:0x Alex: ENEMIES tool for the dev page, like the spirit gallery but for mobs (models + animations); replaces the walker tool and other mob tools stacking up. -> M380
 - 12-03 hub: @lark owes 2 Magi labels from feel2: 'Your turn' + 'Magi!' (call burst); placeholders live behind ?feel2=1.
 - 12-03 07:0x Alex (M112): prices look good. NEW: in each Moglin greybox settlement a little REST STOP: a Moglin supplies a DEFAULT potion list to keep players going + a few BONUS items depending on the settlement type. DEWLS stack to 999 (99 is too small, takes inventory space). Kill the 1/5/10/All multiple choice: a simple COUNTER with arrows (+ maybe MAX), added to a CART like a real store.
+- 12-03 07:1x Alex: stalls stay BUY-ONLY for now; players SELL at the ATC (Ather Trading Co). The ATC should become a UNIQUE VERSION OF A GARDEN with BENJI as its keeper, keeping it safe from the purge.
