@@ -360,3 +360,4 @@
 - 12-02 17:1x Alex (garden): I can place multiple of the same room now, but the copies still act as ONE room. Want: a SHARED store, but each room its own beds and composter to farm.
 - 12-02 17:2x Alex (garden): the Moglin takes care of watering + replanting on ALL available farming rooms, "or pads we should say now" (naming: farm rooms -> pads?).
 - 12-02 18:1x Alex (herb pad): new composter panel in the Herb Pad: THREE SLOTS to leave items that AUTO-FEED in as the composter's charge is used. The carpentry Moglin's DEADFALL is the perfect fuel for it: a happy accident, make it a THING and lock it so nobody changes it by accident.
+- 12-03 06:0x Alex: Rootwalker body = C. Magi lane: get the MATCH FEEL right first (close, not yet enjoyable), then expand; ranked (Magi Road) LAST. Grass A/B/C not checked yet. He cleaned out the /looks page.
