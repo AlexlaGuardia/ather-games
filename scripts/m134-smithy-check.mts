@@ -116,7 +116,7 @@ const fv = res.fitVenium as { panel: boolean; tab: boolean; fit: boolean; on: st
 const r1 = res.ring1 as { strokes: string[] }, r2 = res.ring2 as typeof r1, r3 = res.ring3 as typeof r1, r4 = res.ring4 as typeof r1
 const checks: [string, boolean][] = [
   ['Smithy panel + Edges tab + Fit Venium', fv.panel && fv.tab && fv.fit && fv.on === 'venium'],
-  ['Venium edge saved full', t1.forestry?.edge?.on === 'venium' && t1.forestry.edge.left.venium === edgeMaxAt('venium', 10)]   // M417: seeded Forestry 10 = the +10% milestone (33),
+  ['Venium edge saved full', t1.forestry?.edge?.on === 'venium' && t1.forestry.edge.left.venium === edgeMaxAt('venium', 10)],   // M417: seeded Forestry 10 = the +10% milestone (33)
   [`${FIT_METAL} Venium spent`, res.veniumLeftInBag === 6 - FIT_METAL],
   ['purple ring on the dial', r1.strokes.includes(METAL_RING.venium)],
   ['prune 1 warns', (res.prune1 as { text: string }).text.includes(`wearing thin: ${warnAt('venium')} uses left`) && res.left1 === warnAt('venium')],
