@@ -82,7 +82,12 @@ try {
     const g = course.gates
     await tp(g[0].x, g[0].z, Math.atan2(-course.fx, -course.fz));
     ok(await poll(async () => !!(await p.evaluate(() => (window as any).__course.run())), 6000), 'standing in the start gate starts the clock')
-    for (let i = 1; i < g.length - 1; i++) { await tp(g[i].x, g[i].z, Math.atan2(-course.fx, -course.fz)); await sleep(700) }
+    // the box/EliteDesk renders the continent at a few fps: wait for the course's own frame to tick each gate
+    const nextIs = () => p.evaluate(() => (window as any).__course.run()?.next ?? -1)
+    for (let i = 1; i < g.length - 1; i++) {
+      await tp(g[i].x, g[i].z, Math.atan2(-course.fx, -course.fz))
+      if (!(await poll(async () => (await nextIs()) > i, 10000))) console.log(`  gate ${g[i].id} not ticked (next ${await nextIs()})`)
+    }
     for (let k = 0; k < shots; k++) await p.evaluate((id: number) => (window as any).__course.shoot(id), k)
     await sleep(300)
     const r = await p.evaluate(() => (window as any).__course.run())
