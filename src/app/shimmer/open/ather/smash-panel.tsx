@@ -9,8 +9,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { H } from '../../ui/hearth'
 import { FairSignup } from './fair-signup'
-import { spiritFormName } from '../../spirits/spirit'
 import { speciesOf, gameDay } from './spirit-seeds'
+import { potFormName } from './spirit-awaken'
 import { useBook } from './spirit-panels'
 import { partyIds, subscribeParty } from './spirit-party'
 import { loadStats } from './spirit-stats'
@@ -29,7 +29,7 @@ export function SmashPanel({ onClose }: { onClose: () => void }) {
   const party = useSyncExternalStore(subscribeParty, partyIds, () => NONE)
   const spirits = useMemo(() => party.flatMap(id => {
     const pot = book.pots[id], sp = pot?.bloomed ? speciesOf(pot.seed) : null
-    return sp ? [{ id, sp, element: pot.element, name: spiritFormName(sp, pot.element), bonded: bondedOf(pot, gameDay(Date.now())), known: knownOf(pot, sp) }] : []
+    return sp ? [{ id, sp, element: pot.element, name: potFormName(sp, pot), bonded: bondedOf(pot, gameDay(Date.now())), known: knownOf(pot, sp) }] : []
   }), [party, book])
   const [pick, setPick] = useState<string | null>(null)
   const [board, setBoard] = useState<SmashBoard | null>(null)

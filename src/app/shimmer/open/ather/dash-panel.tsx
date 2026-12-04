@@ -10,6 +10,7 @@ import { FairSignup, type Entrant } from './fair-signup'
 import { spiritFormName, type Element, type Species } from '../../spirits/spirit'
 import { LAUNCHED_SPECIES } from '../../engine/spirit-index'
 import { speciesOf } from './spirit-seeds'
+import { potFormName } from './spirit-awaken'
 import { useBook } from './spirit-panels'
 import { partyIds, subscribeParty } from './spirit-party'
 import { loadStats, statValue } from './spirit-stats'
@@ -30,7 +31,7 @@ export function DashPanel({ onClose }: { onClose: () => void }) {
   const party = useSyncExternalStore(subscribeParty, partyIds, () => NONE)
   const spirits = useMemo(() => party.flatMap(id => {
     const pot = book.pots[id], sp = pot?.bloomed ? speciesOf(pot.seed) : null
-    return sp ? [{ id, sp, element: (pot.element ?? 'base') as Element, name: spiritFormName(sp, pot.element) }] : []
+    return sp ? [{ id, sp, element: (pot.element ?? 'base') as Element, name: potFormName(sp, pot) }] : []
   }), [party, book])
   const [pick, setPick] = useState<string | null>(null)
   const [board, setBoard] = useState<DashBoard | null>(null)

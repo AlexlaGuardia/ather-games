@@ -8,8 +8,9 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { H } from '../../ui/hearth'
 import { FairSignup, type Entrant } from './fair-signup'
-import { spiritFormName, type Element } from '../../spirits/spirit'
+import { type Element } from '../../spirits/spirit'
 import { speciesOf } from './spirit-seeds'
+import { potFormName } from './spirit-awaken'
 import { useBook } from './spirit-panels'
 import { partyIds, subscribeParty } from './spirit-party'
 import { ClashRing, type RingEntrant } from './clash-ring'   // M233 v2a
@@ -32,7 +33,7 @@ export function ClashPanel({ tier, tent, ledger, setLedger, onClose }: { tier: C
   const party = useSyncExternalStore(subscribeParty, partyIds, () => NONE)
   const spirits = useMemo(() => party.flatMap(id => {
     const pot = book.pots[id], sp = pot?.bloomed ? speciesOf(pot.seed) : null
-    return sp ? [{ id, sp, element: (pot.element ?? 'base') as Element, name: spiritFormName(sp, pot.element) }] : []
+    return sp ? [{ id, sp, element: (pot.element ?? 'base') as Element, name: potFormName(sp, pot) }] : []
   }), [party, book])
   const open = CLASH_OPEN[tier]
   const lineup = useMemo(() => clashLineup(CLASH_SEASON, tent, tier), [tent, tier])

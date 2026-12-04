@@ -3,6 +3,7 @@ import { TRAIN, TRAIN_STATS, gainFor, isTrainStat, parseRec, statValue, withFigh
 import { mayUse, withAssign, parseAssign } from './train-assign'
 import { SPECIES_BASE, expNeed, grownStat } from './spirit-growth'
 import { spiritFormName } from '../../spirits/spirit'
+import { potFormName } from './spirit-awaken'
 import { readFileSync } from 'node:fs'
 const near = (x: number, y: number) => Math.abs(x - y) < 1e-9
 const tenth = (v: number) => Math.round(v * 10) / 10
@@ -151,7 +152,11 @@ ok(GARDEN_KEY_SPECS.some(k => k.base === 'ather.spiritStats.v1'), 'the stat reco
   ok(spiritFormName('fox', 'earth') === 'Vulnore' && spiritFormName('fox', 'mana') === 'Vulnara', 'an evolved Vulnyx goes by her form (Vulnore / Vulnara)')
   ok(spiritFormName('fox') === 'Vulnyx' && spiritFormName('fox', 'base') === 'Vulnyx' && spiritFormName('fox', null) === 'Vulnyx', 'no element / base = her base name')
   const roster = readFileSync(new URL('./spirit-roster.tsx', import.meta.url), 'utf8')
-  ok(/spiritFormName\(sp, pot\.element\)/.test(roster) && !/SPECIES_NAMES\[sp\]/.test(roster), 'the roster names each spirit through spiritFormName(sp, pot.element)')
+  // M203 s4: the name now comes through potFormName (awakened > second > base); spiritFormName still feeds it
+  ok(/potFormName\(sp, pot\)/.test(roster) && !/SPECIES_NAMES\[sp\]/.test(roster), 'the roster names each spirit through potFormName(sp, pot)')
+  ok(potFormName('fox', { element: 'earth', awakened: 'champion' }) === 'Orethar', 'an awakened Vulnore (Champion) goes by her awakened name, Orethar')
+  ok(potFormName('fox', { element: 'earth' }) === 'Vulnore' && potFormName('fox', {}) === 'Vulnyx' && potFormName('fox', undefined) === 'Vulnyx', 'second form + base unchanged')
+  for (const f of ['smash-panel.tsx', 'clash-panel.tsx', 'dash-panel.tsx']) ok(/potFormName\(sp, pot\)/.test(readFileSync(new URL(`./${f}`, import.meta.url), 'utf8')), `${f} names a keeper's spirit through potFormName`)
 }
 
 if (fails.length) { console.error(`spirit-stats: ${pass} pass, ${fails.length} FAIL`); for (const f of fails) console.error('  ✗ ' + f); process.exit(1) }

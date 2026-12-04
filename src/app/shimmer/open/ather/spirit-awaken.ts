@@ -15,7 +15,7 @@
 // to turn on), Tidari + Lepnix too (redo) and so does every unmodelled line. The owner still sees all and drives them from her panel's owner dev block
 // (spirit-talk.tsx AwakenDev). Numbers = the hub's (Jin's), not canon.
 // ★ PURE: no React, no storage. Run: npx tsx src/app/shimmer/open/ather/spirit-awaken.test.ts
-import { AWAKENED_BRANCHES, AWAKENED_NAMES, SECOND_FORM_NAMES, type AwakenedBranch, type Species } from '../../spirits/spirit'
+import { AWAKENED_BRANCHES, AWAKENED_NAMES, SECOND_FORM_NAMES, spiritFormName, type AwakenedBranch, type Species } from '../../spirits/spirit'
 import { formBar, type FormElement, type GateStat, type StatOf } from '../../spirits/second-form-gate'
 import { mealCounts, mealsOf } from './infusions'
 import { bondOf, mealsEatenOf, BOND_MAX } from './spirit-dishes'
@@ -67,6 +67,9 @@ export const awakenedName = (sp: Species, p: Pick<Pot, 'element'> | undefined, b
   const line = lineOf(sp, p)
   return line ? AWAKENED_NAMES[line]?.[b] ?? null : null
 }
+/** M203 s4: a keeper's spirit's NAME as she is now: awakened name > second-form name > species name (roster + fair panels) */
+export const potFormName = (sp: Species, p: Pick<Pot, 'element' | 'awakened'> | undefined): string =>
+  (p?.awakened ? awakenedName(sp, p, p.awakened) : null) ?? spiritFormName(sp, p?.element)
 export const pureNeed = (line: string | null) => (line && PURE_NEED[line]) || PURE_NEED_DEFAULT
 export const featOf = (line: string | null, b: AwakenedBranch): Feat | null => (line ? AWAKEN_FEATS[`${line}:${b}`] ?? null : null)
 
