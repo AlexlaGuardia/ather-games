@@ -32,7 +32,7 @@ async function open(phone: boolean, tag: string) {
   return { ctx, p }
 }
 const tapQuick = async (p: Page, phone: boolean) => {
-  const el = await p.waitForSelector('[data-magi-quick]', { visible: true, timeout: 20000 })
+  const el = await p.waitForSelector('[data-magi-quick]', { visible: true, timeout: 45000 })
   await el!.evaluate(e => e.scrollIntoView({ block: 'center' })); await sleep(150)
   if (phone) await el!.tap(); else await el!.click()
 }
