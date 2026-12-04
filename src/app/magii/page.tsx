@@ -16,6 +16,8 @@ import {
 } from './lib/engine'
 import { useTable, reduceMove, tableSeats, type TableMove } from './lib/table'
 import { useQuickMatch } from './lib/quick-client'
+import { TavernsPanel } from './taverns-panel'
+import { tavernSeat, tavernLabel, type Tavern } from '@/lib/magi-taverns'
 import { chooseDrawAction, chooseDiscardAction, shouldCallMagii, getNPCDifficulty } from './lib/npc'
 import { getMagiiAudio, type SoundName } from './lib/audio'
 import { getHubAudio } from '@/lib/hub-audio'
@@ -72,6 +74,10 @@ export default function MagiiPage() {
   const [buyInNote, setBuyInNote] = useState(false)
   const tableIdRef = useRef<string | null>(null)
   const stakeRef = useRef(0)
+  // M392: the tavern this solo table sits in (null = the main table); Play Again stays in the room
+  const [tavernAt, setTavernAt] = useState<Tavern | null>(null)
+  const [tavernNote, setTavernNote] = useState<string | null>(null)
+  const [tavernBusy, setTavernBusy] = useState(false)
 
   // ── M401 s3: the tutorial (phone). Free: no buy-in, no settle, no stats. Scripted regulars, the real engine. ──
   const [tut, setTut] = useState<TutorialProgress | null>(null)
@@ -235,7 +241,25 @@ export default function MagiiPage() {
     }
   }, [wallet.loading, wallet.real, statsReady, wallet.marks, isSignedIn, save])
 
+  /** M392: sit at a tavern's table. The rule (found? that stake?) is lib/magi-taverns.ts; the server purse checks it again. */
+  async function sitTavern(tavernId: string, st: number, games: number) {
+    setTavernNote(null)
+    const entry0 = getCollectionEntry(owned.includes(selectedId) ? selectedId : 'tavern')
+    const pre = startPlaying(initGame(myDeck?.list ?? entry0.collection))
+    const seat = tavernSeat(tavernId, games, st, `${String(pre.seed).slice(0, 30)}${Date.now().toString(36)}`)
+    if (!seat.ok) { setTavernNote(seat.error); getMagiiAudio().play('button-click'); return }
+    setTavernBusy(true)
+    const paid = await wallet.buyIn(seat.tableId, st)
+    setTavernBusy(false)
+    if (!paid) { setTavernNote('Not enough for that buy-in.'); getMagiiAudio().play('button-click'); return }
+    markDeal(pre, myDeck?.ref ?? entry0.id)
+    tableIdRef.current = seat.tableId; stakeRef.current = st
+    setTavernAt(seat.tavern)
+    dealSolo(entry0, pre)
+  }
+
   async function newGame() {
+    setTavernAt(null)
     // the buy-in first (solo): the purse says yes or no before a card is dealt
     if (!party.party) {
       const entry0 = getCollectionEntry(owned.includes(selectedId) ? selectedId : 'tavern')
@@ -285,6 +309,7 @@ export default function MagiiPage() {
       table.dealAgain()
       return
     }
+    if (tavernAt) { void sitTavern(tavernAt.id, stakeRef.current, Number.MAX_SAFE_INTEGER); return }
     void newGame()
   }
 
@@ -295,6 +320,7 @@ export default function MagiiPage() {
     setTableCode(null)
     setNet(null)
     setSoloState(null)
+    setTavernAt(null)
     tutModeRef.current = false
     setTut(null)
     setTutEnd(false)
@@ -620,7 +646,7 @@ export default function MagiiPage() {
           <div className="relative z-10">
             <p className="font-display text-lg text-text mb-1">Pulling up a chair…</p>
             <p className="text-text-faint text-[11px] font-display tracking-widest uppercase mb-5">
-              party {tableCode}
+              Table {tableCode}
             </p>
             <button onClick={leaveTable}
               className="text-[11px] text-text-faint/50 hover:text-text-dim transition-colors font-display">
@@ -739,6 +765,12 @@ export default function MagiiPage() {
               </p>
             )}
 
+            {/* M392 s1: the taverns (found by playing; each its own table + buy-ins) */}
+            {!party.party && (
+              <TavernsPanel real={wallet.real} localGames={statsRef.current.gamesPlayed} busy={tavernBusy} refusal={tavernNote}
+                onSit={(id, st, g) => { void sitTavern(id, st, g) }} />
+            )}
+
             {/* M389 s1: packets (the server rolls) + the collection */}
             <PacketsPanel marks={wallet.marks} real={wallet.real} onMarks={wallet.sync} />
             {/* M390 s1: the deck builder (the server validates every save) */}
@@ -827,11 +859,14 @@ export default function MagiiPage() {
                 a guest at someone else's table is playing their collection. */}
             · {(netMode ? deckName(table.collection, myDeck?.ref) : myDeck ? 'Your deck' : getCollectionEntry(selectedId).collection.name)}
           </span>
+          {tavernAt && !netMode && (
+            <span className="normal-case tracking-normal text-[#d4a843]/70" data-magi-tavern-at={tavernAt.id}> · {tavernLabel(tavernAt)}</span>
+          )}
         </span>
         <div className="flex items-center gap-4">
           {netMode && (
             <span className={`font-display text-[10px] tracking-widest uppercase ${table.connected ? 'text-emerald-400/70' : 'text-red-400/70'}`}
-              title={table.connected ? `party ${tableCode}` : 'reconnecting to the table'}>
+              title={table.connected ? `Table ${tableCode}` : 'reconnecting to the table'}>
               {table.connected ? `${table.roster.filter(r => r.occupied).length}/4 seated` : 'reconnecting…'}
             </span>
           )}

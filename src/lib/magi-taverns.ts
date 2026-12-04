@@ -1,0 +1,91 @@
+// ── MAGI TAVERNS (BETA M392 s1, plan s7 in docs/plans/m368-magii-phone-plan.md). PURE: shared by the server purse
+// (lib/accounts/purse.ts refuses a buy-in at a tavern still hidden) and the lobby (app/magii/taverns-panel.tsx), so both
+// unlock by one rule.
+//
+// Canon (athernyx CANON_GAPS, Alex 12-03): one Magi tavern in every Nyx town, the Citadel too; each a hidden gem found ONLY
+// by playing Magi; certain first: Gale Haven, Michivile, Ashfeld. Ashfeld's = THE FALLEN CAP (RULED 12-03). The other
+// taverns' NAMES are not ruled yet ("one at a time"): those rows carry name: null + placeholder: true and the lobby shows the
+// plain functional label "<town> tavern" until Magii names them. Never put an invented name here.
+//
+// The UNLOCK = games finished at any Magi table (the simplest progress signal that already exists): signed in, the server
+// counts the account's SETTLED purse_tables rows (a table paid once at its end; the tutorial never settles); signed out, the
+// card save's gamesPlayed. Build call, Alex to tune the thresholds + stakes.
+import { STAKES } from './purse-rules'
+
+export interface Tavern {
+  id: string
+  /** canon town (spelling from athernyx world/locations.md) */
+  town: string
+  /** canon tavern name, or null while Magii has not named it */
+  name: string | null
+  /** true = the shown name is a functional placeholder (owed to Magii / @lark) */
+  placeholder: boolean
+  /** games finished before the tavern is found */
+  unlockGames: number
+  /** the buy-ins its table takes (each one of purse-rules STAKES) */
+  stakes: readonly number[]
+  /** tables in the room (s1: one) */
+  tables: number
+  /** the room's colour on the lobby tile */
+  accent: string
+}
+
+export const TAVERNS: readonly Tavern[] = [
+  { id: 'fallen-cap', town: 'Ashfeld', name: 'The Fallen Cap', placeholder: false, unlockGames: 0, stakes: [0, 10], tables: 1, accent: '#c98a4b' },
+  // PLACEHOLDER: the Gale Haven tavern's name is owed (Magii, one at a time)
+  { id: 'gale-haven', town: 'Gale Haven', name: null, placeholder: true, unlockGames: 5, stakes: [10, 50], tables: 1, accent: '#6fa8c9' },
+  // PLACEHOLDER: the Michivile tavern's name is owed (Magii, one at a time)
+  { id: 'michivile', town: 'Michivile', name: null, placeholder: true, unlockGames: 15, stakes: [50, 100], tables: 1, accent: '#9b7fd1' },
+]
+
+export const TAVERN_TABLE_PREFIX = 'tav-'
+
+export function getTavern(id: unknown): Tavern | null {
+  return TAVERNS.find(t => t.id === id) ?? null
+}
+
+/** what the lobby shows: the canon name, else the plain "<town> tavern" label */
+export function tavernLabel(t: Tavern): string {
+  return t.name ?? `${t.town} tavern`
+}
+
+export interface TavernView extends Tavern { label: string; open: boolean; gamesLeft: number }
+
+/** the unlock rule, the ONE place: found once `games` reach the tavern's count */
+export function found(t: Tavern, games: number): boolean {
+  return Math.max(0, Math.floor(Number(games) || 0)) >= t.unlockGames
+}
+
+/** every tavern with its state for a player who has finished `games` games */
+export function tavernsFor(games: number): TavernView[] {
+  const g = Math.max(0, Math.floor(Number(games) || 0))
+  return TAVERNS.map(t => ({ ...t, label: tavernLabel(t), open: found(t, g), gamesLeft: Math.max(0, t.unlockGames - g) }))
+}
+
+/** the refusal for a tavern still hidden (player-facing, @lark placeholder) */
+export function lockedLine(t: Tavern, games: number): string {
+  const left = Math.max(0, t.unlockGames - Math.max(0, Math.floor(Number(games) || 0)))
+  return `${tavernLabel(t)} is still hidden. Finish ${left} more ${left === 1 ? 'game' : 'games'} of Magi to find it.`
+}
+
+export type SeatResult = { ok: true; tableId: string; tavern: Tavern } | { ok: false; error: string }
+
+/** Sit down at a tavern's table: the ONE routing + unlock rule. `nonce` makes the table id (unique per hand). */
+export function tavernSeat(id: unknown, games: number, stake: unknown, nonce: string): SeatResult {
+  const t = getTavern(id)
+  if (!t) return { ok: false, error: 'No such tavern.' }
+  const g = Math.max(0, Math.floor(Number(games) || 0))
+  if (!found(t, g)) return { ok: false, error: lockedLine(t, g) }
+  const s = Number(stake)
+  if (!t.stakes.includes(s) || !(STAKES as readonly number[]).includes(s)) return { ok: false, error: `${tavernLabel(t)} does not take that buy-in.` }
+  const n = String(nonce).replace(/[^A-Za-z0-9]/g, '').slice(0, 40) || 'x'
+  return { ok: true, tableId: `${TAVERN_TABLE_PREFIX}${t.id}-${n}`, tavern: t }
+}
+
+/** which tavern a purse table id belongs to (null = not a tavern table) */
+export function tavernOfTable(tableId: unknown): Tavern | null {
+  if (typeof tableId !== 'string' || !tableId.startsWith(TAVERN_TABLE_PREFIX)) return null
+  const rest = tableId.slice(TAVERN_TABLE_PREFIX.length)
+  // longest id first so a future 'x' never shadows 'x-y'
+  return [...TAVERNS].sort((a, b) => b.id.length - a.id.length).find(t => rest.startsWith(`${t.id}-`)) ?? null
+}

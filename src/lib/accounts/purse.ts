@@ -13,6 +13,7 @@
 // Run: npx tsx src/lib/accounts/purse.test.ts
 import type { DatabaseSync } from 'node:sqlite'
 import { accountsDb } from './db'
+import { TAVERN_TABLE_PREFIX, tavernOfTable, tavernSeat } from '../magi-taverns'
 
 export type Result<T> = { ok: true; value: T } | { ok: false; error: string }
 
@@ -206,6 +207,13 @@ export function buyIn(user_id: string, table_id: unknown, stake: unknown): Resul
   if (!legalTable(table_id)) return { ok: false, error: 'Bad table.' }
   const s = whole(stake)
   if (s === null || !(STAKES as readonly number[]).includes(s)) return { ok: false, error: 'That buy-in is not offered.' }
+  // M392: a tavern table (tav-<tavern>-...) seats only once that tavern is found (lib/magi-taverns.ts, the one rule)
+  if (table_id.startsWith(TAVERN_TABLE_PREFIX)) {
+    const t = tavernOfTable(table_id)
+    if (!t) return { ok: false, error: 'No such tavern.' }
+    const seat = tavernSeat(t.id, gamesFinished(user_id), s, 'x')
+    if (!seat.ok) return { ok: false, error: seat.error }
+  }
   return tx(d => {
     const have = d.prepare('SELECT 1 FROM purse_tables WHERE user_id = ? AND table_id = ?').get(user_id, table_id)
     if (have) return { ok: false as const, error: 'Already seated at that table.' }
@@ -214,6 +222,12 @@ export function buyIn(user_id: string, table_id: unknown, stake: unknown): Resul
     ensure(d, user_id)
     return { ok: true as const, value: { marks: bal(d, user_id), stake: s } }
   })
+}
+
+/** M392: games finished at any Magi table = the account's SETTLED table rows (the tavern unlock's progress signal). */
+export function gamesFinished(user_id: string): number {
+  const r = db().prepare('SELECT COUNT(*) AS n FROM purse_tables WHERE user_id = ? AND settled = 1').get(user_id) as { n: number } | undefined
+  return Number(r?.n ?? 0)
 }
 
 /** The table ends: paid ONCE. A second settle answers the purse with `paid: 0, already: true`. */
