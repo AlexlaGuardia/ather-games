@@ -53,8 +53,10 @@ def build(out, tris=2500):
     import trimesh, subprocess, tempfile
     lo, hi, h = V3(-.9512, -.46, -.92), V3(.9512, 1.20, .56), .0058     # redo: room for the grown wings and the long tails
     V, F = B.surface(lambda P: (lambda d: np.where(np.abs(d) < .0007, .0007, d))(B.field(P)), lo, hi, h); m = trimesh.Trimesh(V, F, process=False); ps = m.split(only_watertight=False); print('raw', len(F), 'parts', [len(p.faces) for p in ps])
-    k = max(ps, key=lambda c: len(c.faces)); print('euler', k.euler_number); T_ = tempfile.mkdtemp(); np.savez(T_ + '/i.npz', v=B.warp(k.vertices), f=k.faces)
-    subprocess.run([os.environ.get('BLENDER', '/opt/blender/blender'), '-b', '-P', os.path.join(HERE, 'dec.py'), '--', T_ + '/i.npz', T_ + '/o.npz', str(tris)], stdout=subprocess.DEVNULL, check=True); d = np.load(T_ + '/o.npz'); t = trimesh.Trimesh(B.warp(d['v'], True), d['f'], process=False)
+    k = max(ps, key=lambda c: len(c.faces)); print('euler', k.euler_number)
+    with tempfile.TemporaryDirectory() as T_:   # M412: the decimate i/o.npz dir is removed after use
+        np.savez(T_ + '/i.npz', v=B.warp(k.vertices), f=k.faces)
+        subprocess.run([os.environ.get('BLENDER', '/opt/blender/blender'), '-b', '-P', os.path.join(HERE, 'dec.py'), '--', T_ + '/i.npz', T_ + '/o.npz', str(tris)], stdout=subprocess.DEVNULL, check=True); d = np.load(T_ + '/o.npz'); t = trimesh.Trimesh(B.warp(d['v'], True), d['f'], process=False)
     print('dec', len(t.faces), 'closed', t.is_watertight, 'parts', t.body_count, 'euler', t.euler_number, t.bounds.round(3).tolist()); assert t.is_watertight and t.body_count == 1 and t.euler_number == 2, 'not one closed sphere (a handle?)'
     B.finish(np.array(t.vertices), np.array(t.faces), out)
 def hexes(*s): return np.array([C8(x) for x in s]) / 255.
